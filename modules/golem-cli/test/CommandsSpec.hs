@@ -78,12 +78,12 @@ fontApprovalTests =
         createDirectoryIfMissing True (takeDirectory priorPdf)
         createDirectoryIfMissing True stage
         BS.writeFile projectFont input
-        writeFile (project </> licenseFile) "Fixture license\n"
-        writeFile priorPdf "previous"
-        writeFile (project </> "manifest.toml") $
+        writeUtf8 (project </> licenseFile) "Fixture license\n"
+        writeUtf8 priorPdf "previous"
+        writeUtf8 (project </> "manifest.toml") $
           T.unpack (manifestToml testManifest {tmChapters = ["chapters/01.gm"], tmLanguage = "en", tmTargets = []}) <> "\n[targets.pdf]\n\n[targets.html]\nfonts = \"embed\"\n\n[targets.epub]\nfonts = \"embed\"\n"
         -- External approval owns its check even when the manifest opts into ktav.
-        appendFile (project </> "manifest.toml") "\n[font-licenses]\ncheck = \"ktav\"\n"
+        appendUtf8 (project </> "manifest.toml") "\n[font-licenses]\ncheck = \"ktav\"\n"
         let command = (proc "golem" ["build", "--font-approval", "--staging-dir", stage, "--format", "json", "--target", "pdf", "--target", "html", "--target", "epub"]) {cwd = Just project, std_in = CreatePipe, std_out = CreatePipe, std_err = CreatePipe}
         withCreateProcess command $ \inputHandle outputHandle errorsHandle process -> case (inputHandle, outputHandle, errorsHandle) of
           (Just stdin, Just stdout, Just stderr) -> do
@@ -122,7 +122,7 @@ fontApprovalTests =
                 (complete, confirmedPlan, written) <- either assertFailure pure $ J.eitherDecodeStrict' out >>= parseEither parseComplete
                 complete @?= ("build-complete" :: T.Text)
                 confirmedPlan @?= plan
-                filesUnder stage >>= (@?= sort written)
+                filesUnder stage >>= (@?= sort (map slashes written))
                 doesFileExist (stage </> "build/epub/book.epub") >>= (@?= True)
                 doesFileExist (stage </> "build/html/index.html") >>= (@?= True)
                 pdfs <- filter (isSuffixOf ".pdf") <$> listDirectory (stage </> "build/pdf")
@@ -165,7 +165,7 @@ ktavFontTests =
       testCase "root ADR 0592 I3: publishing preserves output for an unselected target" $
         checkedFixture True $ \project ktav -> do
           createDirectoryIfMissing True (project </> "build/html")
-          writeFile (project </> "build/html/index.html") "previous HTML"
+          writeUtf8 (project </> "build/html/index.html") "previous HTML"
           (code, _, errs) <- golemAt project ["build", "--ktav", ktav, "--target", "pdf"]
           assertEqual errs ExitSuccess code
           readFile (project </> "build/html/index.html") >>= (@?= "previous HTML")
@@ -173,12 +173,12 @@ ktavFontTests =
           length pdfs @?= 1,
       testCase "root ADR 0592 I1, I3, root ADR 0600 I2: CLI flag rejects an invalid ktav answer with G08126 only" $
         checkedFixture False $ \project ktav -> do
-          writeFile (project </> "mode") "invalid"
+          writeUtf8 (project </> "mode") "invalid"
           assertRejected project ktav ["--check-font-licenses"],
       testCase "root ADR 0592 I1: generic HTML does not consult ktav" $
         checkedFixture True $ \project ktav -> do
           manifest <- readFile (project </> "manifest.toml")
-          length manifest `seq` writeFile (project </> "manifest.toml") (unlines (map (\line -> if line == "fonts = \"embed\"" then "fonts = \"generic\"" else line) (lines manifest)))
+          length manifest `seq` writeUtf8 (project </> "manifest.toml") (unlines (map (\line -> if line == "fonts = \"embed\"" then "fonts = \"generic\"" else line) (lines manifest)))
           let args = ["build", "--target", "html", "--ktav", ktav <> "-missing"]
           (code, _, errs) <- golemAt project args
           assertEqual errs ExitSuccess code
@@ -198,13 +198,13 @@ ktavFontTests =
             ktav = root </> "ktav"
         createDirectoryIfMissing True (project </> "fonts")
         BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" >>= BS.writeFile (project </> fontPath)
-        writeFile (project </> "fonts/LICENSE-SourceSerif4.md") "Fixture license\n"
-        writeFile (project </> "manifest.toml") $
+        writeUtf8 (project </> "fonts/LICENSE-SourceSerif4.md") "Fixture license\n"
+        writeUtf8 (project </> "manifest.toml") $
           T.unpack (manifestToml testManifest {tmChapters = ["chapters/01.gm"], tmLanguage = "en", tmTargets = []})
             <> "\n[targets.pdf]\n\n[targets.html]\nfonts = \"embed\"\n\n[targets.epub]\nfonts = \"embed\"\n"
             <> (if enable then "\n[font-licenses]\ncheck = \"ktav\"\n" else "")
-        writeFile (project </> "mode") "allow"
-        writeFile ktav fakeKtav
+        writeUtf8 (project </> "mode") "allow"
+        writeUtf8 ktav fakeKtav
         getPermissions ktav >>= setPermissions ktav . setOwnerExecutable True
         action project ktav
     fakeKtav =
@@ -236,13 +236,13 @@ ktavFontTests =
         ]
     failureCase mode =
       testCase ("root ADR 0592 I2, I3, A2, root ADR 0600 I2: " <> mode) $ checkedFixture True $ \project ktav -> do
-        writeFile (project </> "mode") mode
+        writeUtf8 (project </> "mode") mode
         assertRejected project ktav []
     assertRejected project ktav extra = do
       let paths = ["build/pdf/previous.pdf", "build/html/index.html", "build/epub/book.epub"]
       forM_ paths $ \path -> do
         createDirectoryIfMissing True (project </> takeDirectory path)
-        writeFile (project </> path) "previous"
+        writeUtf8 (project </> path) "previous"
       (code, out, errs) <- checkedBuild project ktav extra
       assertBool (show (code, out, errs)) (code /= ExitSuccess && "G08126" `isInfixOf` errs)
       assertBool (show (out, errs)) (not ("G08128" `isInfixOf` (out <> errs)))
@@ -255,7 +255,7 @@ standaloneSvgTests =
     "standalone SVG"
     [ testCase "root ADR 0584 I1, I2, A1: path order and dimensions are independent of a manifest" $
         withSystemTempDirectory "golem-standalone-svg" $ \root -> do
-          writeFile (root </> "art.gm") "@path d=\"M 1 2 L 3 4\" unit=pt\n\n@path d=\"M 10 11 C 12 13 14 15 16 17\" unit=pt\n"
+          writeUtf8 (root </> "art.gm") "@path d=\"M 1 2 L 3 4\" unit=pt\n\n@path d=\"M 10 11 C 12 13 14 15 16 17\" unit=pt\n"
           let args = ["svg", "art.gm", "--width", "100pt", "--height", "60pt"]
           (before, svg, errors) <- golemAt root args
           assertEqual errors ExitSuccess before
@@ -264,12 +264,12 @@ standaloneSvgTests =
           case readSvg (TE.encodeUtf8 (T.pack svg)) of
             Left problem -> assertFailure (show problem)
             Right _ -> pure ()
-          writeFile (root </> "manifest.toml") "this file cannot be read as TOML"
+          writeUtf8 (root </> "manifest.toml") "this file cannot be read as TOML"
           golemAt root args >>= (@?= (ExitSuccess, svg, "")),
       testCase "root ADR 0584 I2, I3, A1, A3: Emet dimensions, alternate text, and a positive hairline survive export" $
         withSystemTempDirectory "golem-standalone-svg" $ \root -> do
-          writeFile (root </> "art.emet") "import Golem.Layout\npub block art :: Layout.Drawing\nart = Layout.Drawing 100 60 \"Shapes < & >\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 0.00002)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]\n"
-          writeFile (root </> "paint.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
+          writeUtf8 (root </> "art.emet") "import Golem.Layout\npub block art :: Layout.Drawing\nart = Layout.Drawing 100 60 \"Shapes < & >\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 0.00002)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]\n"
+          writeUtf8 (root </> "paint.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
           let args = ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
           (code, svg, errors) <- golemAt root args
           assertEqual errors ExitSuccess code
@@ -277,15 +277,15 @@ standaloneSvgTests =
           assertBool svg ("stroke-width=\"0.00002\"" `isInfixOf` svg)
           golemAt root (args <> ["-o", "out.svg"]) >>= (@?= (ExitSuccess, "", ""))
           readFile (root </> "out.svg") >>= (@?= svg)
-          writeFile (root </> "manifest.toml") "broken = ["
-          writeFile (root </> "style.toml") "ignored = ["
+          writeUtf8 (root </> "manifest.toml") "broken = ["
+          writeUtf8 (root </> "style.toml") "ignored = ["
           golemAt root args >>= (@?= (ExitSuccess, svg, ""))
           golemAt root (args <> ["-o", "out.svg"]) >>= (@?= (ExitSuccess, "", ""))
           readFile (root </> "out.svg") >>= (@?= svg),
       testCase "root ADR 0584 I2, I3, A2: a radial gradient and its local transform round trip" $
         withSystemTempDirectory "golem-svg-gradient" $ \root -> do
-          writeFile (root </> "art.emet") "import Golem.Layout\npub block art :: Layout.Drawing\nart = Layout.Drawing 100 90 \"Gradient\" [Layout.Group (Layout.Translate 4 8) [Layout.Path (Just (Layout.GradientFill \"focal\")) Nothing [Layout.MoveTo 3 4, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath]]]\n"
-          writeFile (root </> "paint.toml") (unlines ["[color.swatches]", "black = { cmyk = [0, 0, 0, 100] }", "white = { cmyk = [0, 0, 0, 0] }", "[gradients.focal]", "kind = \"radial\"", "center = [\"10pt\", \"11pt\"]", "radius = \"12pt\"", "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]"])
+          writeUtf8 (root </> "art.emet") "import Golem.Layout\npub block art :: Layout.Drawing\nart = Layout.Drawing 100 90 \"Gradient\" [Layout.Group (Layout.Translate 4 8) [Layout.Path (Just (Layout.GradientFill \"focal\")) Nothing [Layout.MoveTo 3 4, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath]]]\n"
+          writeUtf8 (root </> "paint.toml") (unlines ["[color.swatches]", "black = { cmyk = [0, 0, 0, 100] }", "white = { cmyk = [0, 0, 0, 0] }", "[gradients.focal]", "kind = \"radial\"", "center = [\"10pt\", \"11pt\"]", "radius = \"12pt\"", "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]"])
           (code, svg, errors) <- golemAt root ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
           assertEqual errors ExitSuccess code
           forM_ ["matrix(1 0 0 1 4 8)", "<radialGradient", "gradientUnits=\"userSpaceOnUse\"", "cx=\"10\" cy=\"11\" r=\"12\"", "fill=\"url(#g-0-0-0)\""] $ \part ->
@@ -295,7 +295,7 @@ standaloneSvgTests =
             Right _ -> pure (),
       testCase "root ADR 0584 I2, I3, A2: the SVG reader preserves both curved fills in their translated group" $
         withSystemTempDirectory "golem-svg-gradients" $ \root -> do
-          writeFile (root </> "art.emet") $
+          writeUtf8 (root </> "art.emet") $
             unlines
               [ "import Golem.Layout",
                 "pub block art :: Layout.Drawing",
@@ -306,7 +306,7 @@ standaloneSvgTests =
                 "  ]",
                 "]"
               ]
-          writeFile (root </> "paint.toml") $
+          writeUtf8 (root </> "paint.toml") $
             unlines
               [ "[color.swatches]",
                 "black = { cmyk = [0, 0, 0, 100] }",
@@ -346,9 +346,9 @@ standaloneSvgTests =
                 operations -> assertFailure (show operations),
       testCase "root ADR 0584 I1, I2, A1: a manuscript imports and places a local Emet drawing" $
         withSystemTempDirectory "golem-svg-source-import" $ \root -> do
-          writeFile (root </> "art.gm") "@import art.emet * as art\n\n@path d=\"M 1 2 L 3 4\" unit=pt\n\n@art.draw\n"
-          writeFile (root </> "art.emet") "import Golem.Layout\npub block draw :: Layout.Drawing\ndraw = Layout.Drawing 9 8 \"Imported figure\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 1)) [Layout.MoveTo 5 6, Layout.LineTo 8 9]]\n"
-          writeFile (root </> "paint.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
+          writeUtf8 (root </> "art.gm") "@import art.emet * as art\n\n@path d=\"M 1 2 L 3 4\" unit=pt\n\n@art.draw\n"
+          writeUtf8 (root </> "art.emet") "import Golem.Layout\npub block draw :: Layout.Drawing\ndraw = Layout.Drawing 9 8 \"Imported figure\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 1)) [Layout.MoveTo 5 6, Layout.LineTo 8 9]]\n"
+          writeUtf8 (root </> "paint.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
           (code, svg, errors) <- golemAt root ["svg", "art.gm", "--width", "100pt", "--height", "60pt", "--style", "paint.toml"]
           assertEqual errors ExitSuccess code
           assertBool svg ("viewBox=\"0 0 100 60\"" `isInfixOf` svg)
@@ -356,9 +356,9 @@ standaloneSvgTests =
           assertBool svg ("<desc>Imported figure</desc>" `T.isInfixOf` afterFirstPath && "M 5 6 L 8 9" `T.isInfixOf` afterFirstPath),
       testCase "root ADR 0584 I4: invalid export preserves the destination" $
         withSystemTempDirectory "golem-standalone-svg" $ \root -> do
-          writeFile (root </> "art.gm") "Body text.\n"
-          writeFile (root </> "art.emet") "import Golem.Block\npub block text :: Blocks\ntext = []\n"
-          writeFile (root </> "out.svg") "previous"
+          writeUtf8 (root </> "art.gm") "Body text.\n"
+          writeUtf8 (root </> "art.emet") "import Golem.Block\npub block text :: Blocks\ntext = []\n"
+          writeUtf8 (root </> "out.svg") "previous"
           forM_
             [ ("art.gm", ["--width", "0pt", "--height", "60pt"]),
               ("art.gm", ["--width", "100pt", "--height", "60pt"]),
@@ -380,8 +380,8 @@ projectFigureSvgTests =
     [ testCase "root ADR 0586 I1, I2, I3, A1, A2: figure references, intrinsic SVG and project order" $
         withSystemTempDirectory "golem-figure-svg" $ \root -> do
           writeFigureProject root
-          writeFile (root </> "a.gm") (drawingImport <> "@set first = 7\n\n" <> drawingFigure (Just "first") "" "@gallery.draw [= first]" <> "See [ref-number first].\n")
-          writeFile (root </> "b.gm") (drawingImport <> drawingFigure Nothing "" "@gallery.draw 11" <> drawingFigure (Just "last") "alt=\"Override < & >\"" "@gallery.glow 19" <> "See [ref-number last].\n")
+          writeUtf8 (root </> "a.gm") (drawingImport <> "@set first = 7\n\n" <> drawingFigure (Just "first") "" "@gallery.draw [= first]" <> "See [ref-number first].\n")
+          writeUtf8 (root </> "b.gm") (drawingImport <> drawingFigure Nothing "" "@gallery.draw 11" <> drawingFigure (Just "last") "alt=\"Override < & >\"" "@gallery.glow 19" <> "See [ref-number last].\n")
           evaluated <- evaluateProject Dev root
           case evaluated of
             Left failure -> assertFailure (show (pfDiagnostics failure))
@@ -425,7 +425,7 @@ projectFigureSvgTests =
                   (drawingFigure Nothing "web=\"fallback.svg\"" "@gallery.draw 7", "a.gm:3:")
                 ]
           forM_ misplaced $ \(body, location) -> do
-            writeFile (root </> "a.gm") (drawingImport <> body)
+            writeUtf8 (root </> "a.gm") (drawingImport <> body)
             (code, _, errors) <- golemAt root ["svg", "manifest.toml", "--figures", "--out-dir", "svg"]
             assertEqual errors (ExitFailure 1) code
             assertBool errors (location `isInfixOf` errors)
@@ -433,10 +433,10 @@ projectFigureSvgTests =
       testCase "root ADR 0586 I2, I3, I4: unknown labels, both collision sites and unresolved colors preserve files" $
         withSystemTempDirectory "golem-figure-svg" $ \root -> do
           writeFigureProject root
-          writeFile (root </> "a.gm") (drawingImport <> drawingFigure (Just "figure-0002") "" "@gallery.draw 7")
-          writeFile (root </> "b.gm") (drawingImport <> drawingFigure Nothing "" "@gallery.draw 8")
+          writeUtf8 (root </> "a.gm") (drawingImport <> drawingFigure (Just "figure-0002") "" "@gallery.draw 7")
+          writeUtf8 (root </> "b.gm") (drawingImport <> drawingFigure Nothing "" "@gallery.draw 8")
           createDirectoryIfMissing True (root </> "svg")
-          writeFile (root </> "svg" </> "figure-0002.svg") "previous"
+          writeUtf8 (root </> "svg" </> "figure-0002.svg") "previous"
           let bulk = ["svg", "manifest.toml", "--figures", "--out-dir", "svg"]
               failed args sites = do
                 (code, out, errors) <- golemAt root args
@@ -446,15 +446,15 @@ projectFigureSvgTests =
                 readFile (root </> "svg" </> "figure-0002.svg") >>= (@?= "previous")
           failed ["svg", "manifest.toml", "--figure", "unknown", "-o", "svg/figure-0002.svg"] ["manifest.toml", "unknown"]
           failed bulk ["a.gm:4:", "b.gm:3:", "figure-0002.svg"]
-          writeFile (root </> "style.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
+          writeUtf8 (root </> "style.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
           failed bulk ["a.gm:6:"],
       testCase "root ADR 0586 I4: a failed atomic write preserves the destination" $
         withSystemTempDirectory "golem-figure-svg" $ \root -> do
           writeFigureProject root
-          writeFile (root </> "a.gm") (drawingImport <> drawingFigure (Just "figure") "" "@gallery.draw 7")
+          writeUtf8 (root </> "a.gm") (drawingImport <> drawingFigure (Just "figure") "" "@gallery.draw 7")
           let destination = root </> "svg" </> "figure.svg"
           createDirectoryIfMissing True destination
-          writeFile (destination </> "previous.txt") "previous"
+          writeUtf8 (destination </> "previous.txt") "previous"
           (code, out, errors) <- golemAt root ["svg", "manifest.toml", "--figures", "--out-dir", "svg"]
           assertEqual errors (ExitFailure 1) code
           out @?= ""
@@ -465,10 +465,10 @@ projectFigureSvgTests =
 
 writeFigureProject :: FilePath -> IO ()
 writeFigureProject root = do
-  writeFile (root </> "manifest.toml") (manifestWith ["a.gm", "b.gm"])
-  writeFile (root </> "a.gm") "One.\n"
-  writeFile (root </> "b.gm") "Two.\n"
-  writeFile (root </> "gallery.emet") $
+  writeUtf8 (root </> "manifest.toml") (manifestWith ["a.gm", "b.gm"])
+  writeUtf8 (root </> "a.gm") "One.\n"
+  writeUtf8 (root </> "b.gm") "Two.\n"
+  writeUtf8 (root </> "gallery.emet") $
     unlines
       [ "import Golem.Block",
         "import Golem.Layout",
@@ -481,7 +481,7 @@ writeFigureProject root = do
         "pub block empty :: Blocks",
         "empty = []"
       ]
-  writeFile (root </> "style.toml") $
+  writeUtf8 (root </> "style.toml") $
     unlines
       [ "[figures]",
         "number = \"Figure {n}\"",
@@ -619,7 +619,7 @@ statsTests =
       font <- BL.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
       createDirectoryIfMissing True (root </> "fonts")
       BL.writeFile (root </> "fonts/SourceSerif4-Regular.otf") font
-      appendFile (root </> "style.toml") "\n[sidenotes]\nwidth = \"2zw\"\ngap = \"0.25zw\"\nmarker = \"none\"\n"
+      appendUtf8 (root </> "style.toml") "\n[sidenotes]\nwidth = \"2zw\"\ngap = \"0.25zw\"\nmarker = \"none\"\n"
       test $ \source args -> do
         writeFiles root [("chapters/01.gm", source)]
         (status, out, err) <- golemAt root ("stats" : args)
@@ -711,7 +711,16 @@ replTests =
 writeFiles :: FilePath -> [(FilePath, String)] -> IO ()
 writeFiles dir = mapM_ $ \(p, c) -> do
   createDirectoryIfMissing True (takeDirectory (dir </> p))
-  BS.writeFile (dir </> p) (TE.encodeUtf8 (T.pack c))
+  writeUtf8 (dir </> p) c
+
+writeUtf8 :: FilePath -> String -> IO ()
+writeUtf8 p c = BS.writeFile p (TE.encodeUtf8 (T.pack c))
+
+appendUtf8 :: FilePath -> String -> IO ()
+appendUtf8 p c = BS.appendFile p (TE.encodeUtf8 (T.pack c))
+
+slashes :: String -> String
+slashes = map (\c -> if c == '\\' then '/' else c)
 
 readUtf8 :: FilePath -> IO String
 readUtf8 p = T.unpack . TE.decodeUtf8 <$> BS.readFile p
@@ -740,7 +749,7 @@ filesUnder root = sort <$> go ""
       concat
         <$> mapM
           ( \n -> do
-              let p = if null rel then n else rel </> n
+              let p = if null rel then n else rel <> "/" <> n
               isDir <- doesDirectoryExist (root </> p)
               if isDir then go p else pure [p]
           )
@@ -835,14 +844,14 @@ newTests =
         assertBool style (not ("bleed =" `isInfixOf` style)),
       testCase "--no-fonts names the Japanese font and its licence to place, with their URLs" $ withSystemTempDirectory "golem-new" $ \tmp -> do
         (_, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
-        lines err
+        lines (slashes err)
           @?= [ "フォントを取得しませんでした。次のファイルを置いてください。",
                 "  book/fonts/NotoSerifJP-Regular.otf (https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/SubsetOTF/JP/NotoSerifJP-Regular.otf)",
                 "  book/fonts/LICENSE-NotoSerifJP.txt (https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/LICENSE)"
               ],
       testCase "--language en --no-fonts names the Latin font and its licence" $ withSystemTempDirectory "golem-new" $ \tmp -> do
         (_, _, err) <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
-        lines err
+        lines (slashes err)
           @?= [ "フォントを取得しませんでした。次のファイルを置いてください。",
                 "  book/fonts/SourceSerif4-Regular.otf (https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/OTF/SourceSerif4-Regular.otf)",
                 "  book/fonts/LICENSE-SourceSerif4.md (https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/LICENSE.md)"
@@ -925,7 +934,7 @@ newTests =
       testCase "I5: G03131 for each project file, nothing else" $ withSystemTempDirectory "golem-new" $ \tmp -> do
         writeFiles tmp [("book/manifest.toml", "x"), ("book/style.toml", "x"), ("book/preflight.toml", "x")]
         (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
-        (code, err)
+        (code, slashes err)
           @?= ( ExitFailure 1,
                 "book/manifest.toml:1:1: error[G03131]: プロジェクトのファイルがすでにあります: book/manifest.toml\n  | \n"
                   <> "book/style.toml:1:1: error[G03131]: プロジェクトのファイルがすでにあります: book/style.toml\n  | \n"
@@ -938,7 +947,7 @@ newTests =
       testCase "I5: G03132 for each taken path, in order" $ withSystemTempDirectory "golem-new" $ \tmp -> do
         writeFiles tmp [("book/preflight.toml", "x"), ("book/chapters/01.gm", "x")]
         (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
-        (code, err)
+        (code, slashes err)
           @?= ( ExitFailure 1,
                 "book/chapters/01.gm:1:1: error[G03132]: 雛形のファイルを書くパスに、すでにエントリがあります: book/chapters/01.gm\n  | \n"
                   <> "book/preflight.toml:1:1: error[G03132]: 雛形のファイルを書くパスに、すでにエントリがあります: book/preflight.toml\n  | \n"
@@ -948,14 +957,14 @@ newTests =
       testCase "I5: G03133 for an argument that is a file, without an exception" $ withSystemTempDirectory "golem-new" $ \tmp -> do
         writeFiles tmp [("afile", "x")]
         (code, _, err) <- golemAt tmp ["new", "afile", "--no-fonts"]
-        (code, err) @?= (ExitFailure 1, "afile:1:1: error[G03133]: ディレクトリではありません: afile\n  | \n" <> explainLine "G03133")
+        (code, slashes err) @?= (ExitFailure 1, "afile:1:1: error[G03133]: ディレクトリではありません: afile\n  | \n" <> explainLine "G03133")
         (code', _, err') <- golemAt tmp ["new", "afile/book", "--no-fonts"]
-        (code', err') @?= (ExitFailure 1, "afile/book:1:1: error[G03133]: ディレクトリではありません: afile/book\n  | \n" <> explainLine "G03133"),
+        (code', slashes err') @?= (ExitFailure 1, "afile/book:1:1: error[G03133]: ディレクトリではありません: afile/book\n  | \n" <> explainLine "G03133"),
       testCase "I5: G03134 for an existing .gitignore, which is left alone: 0" $ withSystemTempDirectory "golem-new" $ \tmp -> do
         writeFiles tmp [("book/.gitignore", "node_modules/\n")]
         (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
         code @?= ExitSuccess
-        take 3 (lines err)
+        take 3 (lines (slashes err))
           @?= [ "book/.gitignore:1:1: notice[G03134]: .gitignore がすでにあるので書きませんでした。build/ を除外してください: book/.gitignore",
                 "  | ",
                 init (explainLine "G03134")

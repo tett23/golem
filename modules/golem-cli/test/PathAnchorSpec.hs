@@ -5,7 +5,8 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.List (isSuffixOf, sort)
-import Data.Text.IO qualified as TIO
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Pdf.Import (ImportedPage (ipContent), contentOperations, importPage)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import System.Directory (copyFile, createDirectory, listDirectory)
@@ -55,8 +56,8 @@ pathAnchorTests =
 
 withProject :: String -> (FilePath -> IO ()) -> IO ()
 withProject manuscript test = withSystemTempDirectory "golem-path-anchors" $ \root -> do
-  TIO.writeFile (root </> "manifest.toml") $ manifestToml testManifest {tmLanguage = "en", tmTargets = ["pdf"]}
-  writeFile (root </> "a.gm") manuscript
+  BS.writeFile (root </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmLanguage = "en", tmTargets = ["pdf"]}))
+  BS.writeFile (root </> "a.gm") (TE.encodeUtf8 (T.pack manuscript))
   createDirectory (root </> "fonts")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (root </> "fonts/body.otf")
   test root
@@ -111,7 +112,7 @@ type Operation = (ByteString, [ByteString])
 
 buildPdf :: FilePath -> String -> IO ByteString
 buildPdf root style = do
-  writeFile (root </> "style.toml") (baseStyle <> style)
+  BS.writeFile (root </> "style.toml") (TE.encodeUtf8 (T.pack (baseStyle <> style)))
   (code, _, diagnostics) <- readCreateProcessWithExitCode (proc "golem" ["build", "--target", "pdf", "--format", "json"]) {cwd = Just root} ""
   assertEqual diagnostics ExitSuccess code
   let output = root </> "build/pdf"
