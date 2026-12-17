@@ -14765,7 +14765,9 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem plugin fetch` | `plugins.lock` のとおりにプラグインを取得し、キャッシュする |
 | `golem plugin lock` | `plugins.lock` を更新する |
 | `golem import aozora INPUT --output OUTPUT` | 青空文庫のテキストを UTF-8 の Golem 原稿に変換する（[root ADR 0541](adr/0541-import-aozora-manuscripts-explicitly.md)） |
-| `golem import markdown INPUT --output OUTPUT` | Markdown を UTF-8 の Golem 原稿に変換する。`-` は標準入力と標準出力（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)） |
+| `golem import markdown INPUT --output OUTPUT [--dialect gfm\|zenn] [--figure-alt FILE]` | Markdown（GFM または Zenn）を UTF-8 の Golem 原稿に変換する。`-` は標準入力と標準出力（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)、[root ADR 0666](adr/0666-manuscript-conversion.md)） |
+| `golem import latex INPUT --output OUTPUT [--figure-alt FILE]` | LaTeX を UTF-8 の Golem 原稿に変換する（[root ADR 0666](adr/0666-manuscript-conversion.md)） |
+| `golem import tikz INPUT --output OUTPUT [--figure-alt FILE]` | 単体の TikZ を UTF-8 の Golem 原稿に変換する（[root ADR 0666](adr/0666-manuscript-conversion.md)） |
 | `golem import bibtex INPUT --output OUTPUT` | UTF-8 の BibTeX 書誌を新規の CSL-JSON ファイルに変換する（[root ADR 0682](adr/0682-bibtex-to-csl-json.md)） |
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
@@ -14997,9 +14999,13 @@ G07002 は、`[page]` の `bleed` に 0 より大きい長さを書くよう案�
 変換を終えた原稿だけを出力先に置く。
 出力先が既にある場合はエラーにする。
 
-### golem import markdown
+### golem import markdown / latex / tikz
 
-`golem import markdown INPUT --output OUTPUT` は、Markdown を UTF-8 の Golem 原稿に変換する（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)）。
+`golem import markdown INPUT --output OUTPUT [--dialect gfm|zenn] [--figure-alt FILE]`、`golem import latex INPUT --output OUTPUT [--figure-alt FILE]`、`golem import tikz INPUT --output OUTPUT [--figure-alt FILE]` は、Markdown（GFM と Zenn）、LaTeX、単体の TikZ を共通の中間表現と `.gm` 書き出し器で UTF-8 の Golem 原稿に変換する（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)、[root ADR 0666](adr/0666-manuscript-conversion.md)）。
+`--dialect` の既定は `gfm` である。
+Zenn 拡張では、コードブロックの `言語:ファイル名` を `@caption` に、`$…$` と `$$…$$` を数式に、`:::message`、`:::message alert`、`:::details 見出し` をそれぞれ注記と見出しと本文に変換し、未知の属性、終端不足、Zenn の埋め込みは原文バイト列のまま保持して警告（G10100）を出す。
+LaTeX は `section`、`subsection`、`subsubsection`、`emph`、`textbf`、`textit`、`itemize`、`enumerate`、`description`、`verbatim`、`footnote`、`label`、`ref`、`tabular`（`l`、`c`、`r` 列と `booktabs`）、`amsmath`、`amssymb`、`unicode-math` の数式、`graphicx`（`\includegraphics`）、`hyperref`（`\href` と `\url`）、および `tikzpicture`、`tikzcd`、`axis` を変換し、プリアンブル（G10102）と未対応構文（G10100）は原文バイト列のまま保持する。
+図の代替文は入力順に対応させた `--figure-alt FILE` の UTF-8 JSON 文字列配列から取得し、指定のない図には空の `alt=""` と警告（G10101）を出す。
 INPUT が `-` なら標準入力から読み、OUTPUT が `-` なら標準出力に書く。
 出力先のファイルが既にあれば、`golem import aozora` と同じくエラーにして終了コード 1 とし、そのファイルを変えない。
 変換は、警告を出しても最後まで行う。

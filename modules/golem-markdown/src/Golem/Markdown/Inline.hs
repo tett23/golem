@@ -47,7 +47,8 @@ type Destination = (Text, Maybe DestinationSpan)
 
 data Context = Context
   { ctxRefs :: Map Text (Destination, Text),
-    ctxNotes :: Set Text
+    ctxNotes :: Set Text,
+    ctxZennMath :: Bool
   }
 
 data Node
@@ -122,11 +123,27 @@ scan ctx prev acc = \case
     '[' -> scan ctx (Just '[') (NO (Opener False True o rest) : acc) rest
     '!' | ('[', _) : r <- rest -> scan ctx (Just '[') (NO (Opener True True o r) : acc) r
     ']' -> closeBracket ctx o acc rest
+    '$' | ctxZennMath ctx -> case zennMathSpan rest of
+      Just (math, r) -> scan ctx (Just '$') (NI (MathInline math) : acc) r
+      Nothing -> scan ctx (Just '$') (str "$" : acc) rest
+    '$' -> scan ctx (Just '$') (str "$" : acc) rest
     _ -> textRun ctx prev acc s
+
+zennMathSpan :: Src -> Maybe (Text, Src)
+zennMathSpan = go []
+  where
+    go acc = \case
+      ('$', _) : r
+        | not (null acc) -> Just (T.pack (reverse acc), r)
+        | otherwise -> Nothing
+      ('\n', _) : _ -> Nothing
+      ('\\', _) : (d, _) : r -> go (d : '\\' : acc) r
+      (c, _) : r -> go (c : acc) r
+      [] -> Nothing
 
 -- | The characters that end a run of text.
 special :: Char -> Bool
-special c = c `elem` ("\n\\`&<*_~[]!" :: String)
+special c = c `elem` ("\n\\`&<*_~[]!$" :: String)
 
 textRun :: Context -> Maybe Char -> [Node] -> Src -> [Node]
 textRun ctx prev0 acc = go [] prev0

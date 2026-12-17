@@ -91,7 +91,39 @@ markdownImportTests =
       testCase "root ADR 0607 I3: ruby in HTML is the ruby of Golem" $
         case golemFile "<ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby>\n" of
           [G.Paragraph [G.Located _ (G.Command (G.Located _ "ruby") [G.Located _ (G.Positional (G.Word "かんじ"))] [[G.Located _ (G.Text "漢字")]])]] -> pure ()
-          other -> assertFailure (show other)
+          other -> assertFailure (show other),
+      testCase "root_adr0666_a1_help: import subcommands, help, missing args, and unknown options" $
+        withSystemTempDirectory "golem-import-help" $ \root -> do
+          (c1, out1, _) <- golemAt root ["import", "--help"] ""
+          c1 @?= ExitSuccess
+          assertBool out1 ("markdown" `isInfixOf` out1 && "latex" `isInfixOf` out1 && "tikz" `isInfixOf` out1)
+          (c2, out2, _) <- golemAt root ["import", "markdown", "--help"] ""
+          c2 @?= ExitSuccess
+          assertBool out2 ("--dialect" `isInfixOf` out2 && "--figure-alt" `isInfixOf` out2)
+          (c3, _, _) <- golemAt root ["import", "latex"] ""
+          c3 @?= ExitFailure 2
+          (c4, _, _) <- golemAt root ["import", "tikz", "a.tex", "--output", "a.gm", "--unknown-flag"] ""
+          c4 @?= ExitFailure 2,
+      testCase "root_adr0666_a1_convert: CLI converts Zenn, LaTeX, and TikZ with --figure-alt and produces parseable .gm" $
+        withSystemTempDirectory "golem-import-0666" $ \root -> do
+          BS.writeFile (root </> "alt.json") (TE.encodeUtf8 "[\"図の説明\"]")
+          BS.writeFile (root </> "article.md") (TE.encodeUtf8 ":::message alert\n注意本文\n:::\n\n$$a^2+b^2=c^2$$\n")
+          (cz, _, errz) <- golemAt root ["import", "markdown", "article.md", "--dialect", "zenn", "--output", "article.gm"] ""
+          assertEqual errz ExitSuccess cz
+          zGm <- TE.decodeUtf8 <$> BS.readFile (root </> "article.gm")
+          assertBool (T.unpack zGm) ("注意: 注意本文" `T.isInfixOf` zGm)
+          let (_, _, zDs) = parseAst (FileId 0) zGm
+          filter (\(Diagnostic {diagCode = DiagnosticCode c}) -> "G01" `T.isPrefixOf` c) zDs @?= []
+          BS.writeFile (root </> "paper.tex") (TE.encodeUtf8 "\\section{概要}\n本文\\includegraphics{img.png}\n")
+          (cl, _, errl) <- golemAt root ["import", "latex", "paper.tex", "--output", "paper.gm", "--figure-alt", "alt.json"] ""
+          assertEqual errl ExitSuccess cl
+          lGm <- TE.decodeUtf8 <$> BS.readFile (root </> "paper.gm")
+          assertBool (T.unpack lGm) ("@figure img.png alt=\"図の説明\"" `T.isInfixOf` lGm)
+          BS.writeFile (root </> "chart.tex") (TE.encodeUtf8 "\\begin{tikzcd}\nA \\arrow[r] & B\n\\end{tikzcd}\n")
+          (ct, _, errt) <- golemAt root ["import", "tikz", "chart.tex", "--output", "chart.gm", "--figure-alt", "alt.json"] ""
+          assertEqual errt ExitSuccess ct
+          tGm <- TE.decodeUtf8 <$> BS.readFile (root </> "chart.gm")
+          assertBool (T.unpack tGm) ("```tikz alt=\"図の説明\"" `T.isInfixOf` tGm)
     ]
 
 golemAt :: FilePath -> [String] -> String -> IO (ExitCode, String, String)
@@ -183,6 +215,7 @@ markdownText = T.filter (not . isSpace) . T.concat . concatMap (block True) . pa
       M.Image _ _ _ desc -> inlineText desc
       M.RawHtml _ t -> t
       M.FootnoteRef _ l -> "[^" <> l <> "]"
+      M.MathInline t -> "$" <> t <> "$"
 
 {- | The characters of a Golem source, white space left out: text and
 escaped characters, the arguments of commands but those of @style and

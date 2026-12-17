@@ -10,6 +10,7 @@ import Data.Text.Encoding (decodeUtf8, encodeUtf8)
 import Golem.Assemble
 import Golem.Doc.IR
 import Golem.Markdown
+import Golem.Markdown.Convert (ByteSpan (..), ConversionWarning (..), Dialect (..), MarkdownDialect (..), importManuscript)
 import Golem.Markdown.Import (convertMarkdown, importMarkdown)
 import Golem.Markdown.Parse (parseLinkDestinations, parseMarkdown)
 import Golem.Markdown.Tree (DestinationSpan (..))
@@ -408,7 +409,66 @@ tests commonMark gfm =
         one [CodeBlock (Code (Just "sh") Nothing Nothing Nothing False [CodeLine "echo $HOME" Nothing Nothing False [] Nothing] False)]
           @?= "```sh\necho $HOME\n```\n"
         one [MathBlock (MathBlockBody "a+b" "equation" [])]
-          @?= "$$\na+b\n$$\n"
+          @?= "$$\na+b\n$$\n",
+      testCase "root_adr0666_i2_grammar: Zenn extensions do not trigger inside code blocks and 4-colon wraps 3-colon" $ do
+        let md = encodeUtf8 "```hs:Main.hs\n:::message\nhi\n:::\n```\n\n::::details 外側\n:::message\n内側\n:::\n::::\n"
+            (mOut, ws, ds) = importManuscript (Markdown Zenn) [] (FileId 0) md
+        ds @?= []
+        ws @?= []
+        case mOut of
+          Nothing -> assertFailure "expected Just"
+          Just out -> do
+            let txtOut = decodeUtf8 out
+            assertBool (T.unpack txtOut) ("@caption Main.hs\n```hs\n:::message\nhi\n:::\n```" `T.isInfixOf` txtOut)
+            assertBool (T.unpack txtOut) ("### 外側\n\n注: 内側" `T.isInfixOf` txtOut),
+      testCase "root_adr0666_i1_raw: CRLF, unknown env/cmd, unclosed Zenn, unknown attr, Zenn embed preserve exact bytes" $ do
+        let slice bs (ByteSpan s e) = BS.take (e - s) (BS.drop s bs)
+            cases =
+              [ (Markdown Zenn, ":::unknown\r\nhi\r\n:::\r\n"),
+                (Markdown Zenn, ":::message\r\nunclosed"),
+                (Markdown Zenn, "@[youtube](dQw4w9WgXcQ)\r\n"),
+                (Latex, "\\documentclass{article}\r\n\\begin{document}\r\n\\unknowncmd[a]{b}\r\n\\begin{customenv}\r\ninner\r\n\\end{customenv}\r\n\\end{document}\r\n"),
+                (Tikz, "\\begin{unknown}\r\nx\r\n\\end{unknown}\r\n")
+              ]
+        mapM_
+          ( \(d, inp) -> do
+              let bs = encodeUtf8 inp
+                  (mOut, ws, _) = importManuscript d [] (FileId 0) bs
+              case mOut of
+                Nothing -> assertFailure ("expected Just for " <> show d)
+                Just out -> do
+                  assertBool "expected warnings" (not (null ws))
+                  mapM_ (\w -> slice out (cwOutput w) @?= slice bs (cwSource w)) ws
+          )
+          cases,
+      testCase "root_adr0666_i2_dialect: same input switches behavior between GFM and Zenn" $ do
+        let inp = encodeUtf8 ":::message\nhello\n:::\n\n$x+1$\n"
+            (mGfm, _, _) = importManuscript (Markdown Gfm) [] (FileId 0) inp
+            (mZenn, _, _) = importManuscript (Markdown Zenn) [] (FileId 0) inp
+        fmap decodeUtf8 mGfm @?= Just ":::message hello :::\n\n$x+1$\n"
+        fmap decodeUtf8 mZenn @?= Just "注: hello\n\n$x+1$\n",
+      testCase "root_adr0666_a1_convert: LaTeX and TikZ convert supported constructs and warn on missing figure alt" $ do
+        let tex = encodeUtf8 "\\section{導入}\\label{sec:intro}\n\\textbf{太字}と\\emph{斜体}、\\href{https://example.com}{例}、\\footnote{脚注}。\n\\begin{itemize}\\item 一\\item 二\\end{itemize}\n\\begin{tabular}{lr}\\toprule A & B \\\\ \\midrule 1 & 2 \\\\ \\bottomrule\\end{tabular}\n\\includegraphics{fig.png}\n"
+            (mTexOut, texWs, _) = importManuscript Latex [] (FileId 0) tex
+        case mTexOut of
+          Nothing -> assertFailure "expected Just for LaTeX"
+          Just out -> do
+            let t = decodeUtf8 out
+            assertBool (T.unpack t) ("# 導入" `T.isInfixOf` t)
+            assertBool (T.unpack t) ("[strong: 太字]" `T.isInfixOf` t)
+            assertBool (T.unpack t) ("[italic: 斜体]" `T.isInfixOf` t)
+            assertBool (T.unpack t) ("[link \"https://example.com\": 例]" `T.isInfixOf` t)
+            assertBool (T.unpack t) ("@figure fig.png alt=\"\"" `T.isInfixOf` t)
+            assertBool (show texWs) (any (\w -> cwCode w == "G10101") texWs)
+        let tikz = encodeUtf8 "\\begin{tikzpicture}[scale=2]\n\\draw (0,0) -- (1,1);\n\\end{tikzpicture}\n"
+            (mTikzOut, tikzWs, _) = importManuscript Tikz ["矢印の図"] (FileId 0) tikz
+        tikzWs @?= []
+        case mTikzOut of
+          Nothing -> assertFailure "expected Just for TikZ"
+          Just out -> do
+            let t = decodeUtf8 out
+            assertBool (T.unpack t) ("```tikz options=\"scale=2\" alt=\"矢印の図\"" `T.isInfixOf` t)
+            assertBool (T.unpack t) ("\\draw (0,0) -- (1,1);" `T.isInfixOf` t)
     ]
 
 checkDestinations :: IO ()

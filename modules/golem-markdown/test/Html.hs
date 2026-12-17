@@ -87,6 +87,7 @@ inline = \case
   Image _ url title is -> "<img src=\"" <> href url <> "\" alt=\"" <> plain is <> "\"" <> titled title <> " />"
   RawHtml _ t -> t
   FootnoteRef _ l -> escape ("[^" <> l <> "]")
+  MathInline t -> "$" <> escape t <> "$"
   where
     titled t
       | T.null t = ""
@@ -109,6 +110,7 @@ plain = T.concat . map go
       Image _ _ _ is -> plain is
       RawHtml _ t -> escape t
       FootnoteRef _ l -> escape ("[^" <> l <> "]")
+      MathInline t -> escape ("$" <> t <> "$")
 
 escape :: Text -> Text
 escape = T.concatMap $ \case
