@@ -17,10 +17,10 @@
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-EMET_COMMIT=570fe75c07ea396715f58370844c68993072f413
-EMET_SHA=789353f64dbcc0027009166a92dbabc6b7bb3dba9c753862f880d58ce3c898b8
-MIMOID_COMMIT=bd58e5299905920d31942425c2497320c3ed3622
-MIMOID_SHA=a4c0d1639239b5f04c606cafb35a740435b3d5c6068d22585a26cfd63621e104
+EMET_COMMIT=b34bbb81a4195e2f701dee0d7980229004cc2235
+EMET_SHA=9d343bf7d64a02a837ab5be919c4eefb3cd2505e476604f22a3e7ea8b12fe4ff
+MIMOID_COMMIT=755c17731763d79c7d50194cfd0f4f3ecce73952
+MIMOID_SHA=2ba38ca5ac28415da51ab6c5e4290fedd7d5c0525733d7fd439605fa3ce34b80
 RUST_VERSION=1.100.0
 
 native_target() {
@@ -165,6 +165,12 @@ MIMOID=$TMP/vendor/mimoid-$MIMOID_COMMIT
 # Use the already verified archive as Cargo's local source for the locked
 # git dependency. The archive's SHA-256 covers every file in this directory.
 printf '%s\n' '{"files":{},"package":null}' >"$MIMOID/.cargo-checksum.json"
+for subcrate in "$MIMOID"/crates/*; do
+  if [ -f "$subcrate/Cargo.toml" ]; then
+    printf '%s\n' '{"files":{},"package":null}' >"$subcrate/.cargo-checksum.json"
+    ln -s "$subcrate" "$TMP/vendor/$(basename "$subcrate")"
+  fi
+done
 mkdir -p "$SRC/.cargo"
 cat >"$SRC/.cargo/config.toml" <<EOF_CONFIG
 [source.mimoid-git]
