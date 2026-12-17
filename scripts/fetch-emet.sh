@@ -45,9 +45,9 @@ usage() {
 PATH_ONLY=false
 if [ "${1:-}" = --path ]; then PATH_ONLY=true; shift; fi
 case "${1:-}" in
-  '') [ "$#" -eq 0 ] || usage; TARGET=$(native_target) ;;
-  --wasm) [ "$#" -eq 1 ] || usage; TARGET=wasm32-wasip1 ;;
-  --target) [ "$#" -eq 2 ] || usage; TARGET=$2 ;;
+  '') [ "$#" -eq 0 ] || usage; TARGET=$(native_target); PROJECTS=cabal.project.local ;;
+  --wasm) [ "$#" -eq 1 ] || usage; TARGET=wasm32-wasip1; PROJECTS='cabal.project.wasm.local cabal.project.wasm-tests.local' ;;
+  --target) [ "$#" -eq 2 ] || usage; TARGET=$2; PROJECTS='' ;;
   *) usage ;;
 esac
 
@@ -61,9 +61,19 @@ BASE=$ROOT/third_party/emet
 DEST=$BASE/$TARGET
 if [ "$PATH_ONLY" = true ]; then printf '%s\n' "$DEST"; exit 0; fi
 ID="$EMET_COMMIT $EMET_SHA $MIMOID_COMMIT $MIMOID_SHA $RUST_VERSION $TARGET private-runtime-v1"
+write_cabal_local() {
+  for project in $PROJECTS; do
+    local_file=$ROOT/$project
+    if ! grep -Fq "extra-lib-dirs: $DEST/lib" "$local_file" 2>/dev/null; then
+      printf '\n-- written by scripts/fetch-emet.sh\npackage golem-emet\n  extra-include-dirs: %s/include\n  extra-lib-dirs: %s/lib\n' \
+        "$DEST" "$DEST" >>"$local_file"
+    fi
+  done
+}
 if [ -r "$DEST/VERSION" ] && [ "$(cat "$DEST/VERSION")" = "$ID" ] &&
    [ -s "$DEST/include/emet.h" ] && [ -s "$DEST/lib/libemet.a" ] &&
    [ -s "$DEST/LICENSE" ] && [ -s "$DEST/mimoid-LICENSE" ]; then
+  write_cabal_local
   exit 0
 fi
 
@@ -180,3 +190,4 @@ privatize_rust_personality "$TMP/package/lib/libemet.a"
 printf '%s\n' "$ID" >"$TMP/package/VERSION"
 rm -rf "${DEST:?}"
 mv "$TMP/package" "$DEST"
+write_cabal_local

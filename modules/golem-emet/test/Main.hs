@@ -1,3 +1,5 @@
+{-# LANGUAGE CPP #-}
+
 module Main (main) where
 
 import AliasCycleSpec (aliasCycleTests)
@@ -6,6 +8,9 @@ import Data.Map.Strict qualified as Map
 import Data.Ratio ((%))
 import Data.Text (Text)
 import DiagnosticSplitSpec (diagnosticSplitTests)
+#if !defined(mingw32_HOST_OS)
+import EmbedSpec (embedTests)
+#endif
 import ExportSpec (exportTests)
 import FmtSpec (fmtTests)
 import GmFigureSpec (gmFigureTests, gmPathTests)
@@ -49,12 +54,22 @@ works around a GHC bug and is not a property of Golem: an ADR lifts it
 once a GHC that fixes #28001 is in use.
 -}
 main :: IO ()
-main = enterPackageDirectory >> defaultMain (watchTests 300 (localOption (NumThreads 1) tests))
+main =
+  enterPackageDirectory
+    >> defaultMain
+      (watchTests 300 (localOption (NumThreads 1) (testGroup "golem-emet" (platformEmbedTests <> [tests]))))
+
+platformEmbedTests :: [TestTree]
+#if !defined(mingw32_HOST_OS)
+platformEmbedTests = [embedTests]
+#else
+platformEmbedTests = []
+#endif
 
 tests :: TestTree
 tests =
   testGroup
-    "golem-emet"
+    "core"
     [ testCase "root ADR 0470: Emet identity retains citation forms, locators and affixes" $ do
         let sp = S.callSpan
             year = D.CiteYearItem "a" (Just (D.Locator D.LocatorChapter (D.LocNumber 3))) [D.Text sp "<see>& "] [D.Text sp "!"]

@@ -63,6 +63,9 @@ package golem-typeset
 package golem-wasm
   shared: False
 
+package golem-emet
+  shared: False
+
 -- the plugins (golem-plugin, wasmtime) and golem new are left out
 -- (docs/adr/0199 section 3): golem new of golem-driver, and the plugins of
 -- golem-evaluate (root ADR 0434)
@@ -71,6 +74,7 @@ package golem-driver
   flags: -plugins
 
 package golem-evaluate
+  shared: False
   flags: -plugins
 
 -- the same commit as cabal.project (golem-parser ADR 0002)

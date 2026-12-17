@@ -1,0 +1,616 @@
+{-# LANGUAGE ForeignFunctionInterface #-}
+
+{- | Embedded tett23/emet runtime and Golem prelude wrapper (root ADR 0659).
+Provides 'loadEntry', 'callEntry', 'appendPrelude', 'relocateDiagnostic',
+and 'closeEntry' over the pinned @libemet.a@ C ABI.
+-}
+module Golem.Emet.Embed
+  ( EmbedEntry,
+    EmbedDiagnostic (..),
+    EmbedError (..),
+    EmbedArg (..),
+    EmbedValue (..),
+    loadEntry,
+    callEntry,
+    appendPrelude,
+    relocateDiagnostic,
+    closeEntry,
+  )
+where
+
+import Codec.CBOR.Read (deserialiseFromBytes)
+import Codec.CBOR.Term (Term (..), decodeTerm, encodeTerm)
+import Codec.CBOR.Write (toStrictByteString)
+import Control.Exception (bracket, evaluate)
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
+import Data.ByteString.Lazy qualified as BL
+import Data.ByteString.Unsafe (unsafePackCStringLen, unsafeUseAsCStringLen)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Ratio ((%))
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Foreign.C.Types (CInt (..), CSize (..), CUChar)
+import Foreign.Marshal.Alloc (alloca, mallocBytes)
+import Foreign.Marshal.Utils (copyBytes)
+import Foreign.Ptr (FunPtr, Ptr, castPtr, freeHaskellFunPtr, nullPtr)
+import Foreign.Storable (peek, poke)
+import Golem.Doc.IR (Block, Inline)
+import Golem.Emet.Embed.Prelude
+import Golem.Emet.Eval (Result (..))
+import Golem.Emet.IR (decodeBlocks, decodeInlines, emptyCarried)
+import Golem.Eval.Value (Value (..))
+import Golem.Syntax (FileId (..), mkSpan)
+import Numeric.Natural (Natural)
+import Text.Read (readMaybe)
+
+data EmetEngine
+
+data EmetProgram
+
+type HostEffectCallback =
+  Ptr CChar ->
+  CSize ->
+  Ptr CChar ->
+  CSize ->
+  Ptr CChar ->
+  CSize ->
+  Ptr (Ptr CChar) ->
+  Ptr CSize ->
+  IO CInt
+
+type HostModuleCallback =
+  Ptr CChar ->
+  CSize ->
+  Ptr CChar ->
+  CSize ->
+  Ptr CChar ->
+  CSize ->
+  Ptr (Ptr CChar) ->
+  Ptr CSize ->
+  IO CInt
+
+type CChar = Word8_
+
+type Word8_ = CUChar
+
+foreign import ccall safe "golem_emet_engine_new"
+  c_engineNew :: IO (Ptr EmetEngine)
+
+foreign import ccall safe "golem_emet_engine_free"
+  c_engineFree :: Ptr EmetEngine -> IO ()
+
+foreign import ccall safe "golem_emet_set_host_callback"
+  c_setHostCallback :: Ptr EmetEngine -> FunPtr HostEffectCallback -> IO CInt
+
+foreign import ccall safe "golem_emet_register_host_module"
+  c_registerHostModule ::
+    Ptr EmetEngine ->
+    Ptr Word8_ ->
+    CSize ->
+    FunPtr HostModuleCallback ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    IO CInt
+
+foreign import ccall safe "golem_emet_load_memory_project"
+  c_loadMemoryProject ::
+    Ptr EmetEngine ->
+    Ptr Word8_ ->
+    CSize ->
+    Ptr (Ptr EmetProgram) ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    IO CInt
+
+foreign import ccall safe "golem_emet_program_free"
+  c_programFree :: Ptr EmetProgram -> IO ()
+
+foreign import ccall safe "golem_emet_call_cbor"
+  c_callCbor ::
+    Ptr EmetProgram ->
+    Ptr Word8_ ->
+    CSize ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    IO CInt
+
+foreign import ccall safe "golem_emet_ide_query_cbor"
+  c_ideQueryCbor ::
+    Ptr EmetEngine ->
+    Ptr Word8_ ->
+    CSize ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    IO CInt
+
+foreign import ccall safe "golem_emet_bytes_free"
+  c_bytesFree :: Ptr Word8_ -> CSize -> CSize -> IO ()
+
+foreign import ccall "wrapper"
+  mkHostEffectCallback :: HostEffectCallback -> IO (FunPtr HostEffectCallback)
+
+foreign import ccall "wrapper"
+  mkHostModuleCallback :: HostModuleCallback -> IO (FunPtr HostModuleCallback)
+
+data EmbedEntry = EmbedEntry
+  { eeEngine :: !(Ptr EmetEngine),
+    eeProgram :: !(Ptr EmetProgram),
+    eeEffectCb :: !(FunPtr HostEffectCallback),
+    eeModuleCb :: !(FunPtr HostModuleCallback)
+  }
+
+data EmbedDiagnostic = EmbedDiagnostic
+  { edCode :: !Text,
+    edSeverity :: !Text,
+    edMessage :: !Text,
+    edFile :: !Text,
+    edLine :: !Int,
+    edColumn :: !Int
+  }
+  deriving stock (Eq, Show)
+
+data EmbedError
+  = EmbedLoadFailed ![EmbedDiagnostic]
+  | EmbedCallFailed !Text ![EmbedDiagnostic]
+  | EmbedUnconvertibleData !Text !(Maybe Text)
+  | EmbedDecodeFailed !Text
+  deriving stock (Eq, Show)
+
+data EmbedArg
+  = ArgUnit
+  | ArgBool !Bool
+  | ArgInt !Integer
+  | ArgNat !Natural
+  | ArgString !Text
+  | ArgSymbol !Text
+  | ArgList ![EmbedArg]
+  deriving stock (Eq, Show)
+
+data EmbedValue
+  = ValUnit
+  | ValBool !Bool
+  | ValInt !Integer
+  | ValRat !Rational
+  | ValChar !Char
+  | ValString !Text
+  | ValSymbol !Text
+  | ValTuple ![EmbedValue]
+  | ValList ![EmbedValue]
+  | ValInlines ![Inline]
+  | ValBlocks ![Block]
+  deriving stock (Eq, Show)
+
+-- | Append Golem prelude imports to a source file when it has no @golem::@ import.
+appendPrelude :: Text -> [Text] -> Text
+appendPrelude src imports
+  | any (T.isPrefixOf "golem::") imports = src
+  | otherwise =
+      let suffix = T.intercalate "\n" preludeImportLines <> "\n"
+       in if T.null src
+            then suffix
+            else
+              if "\n" `T.isSuffixOf` src
+                then src <> suffix
+                else src <> "\n" <> suffix
+
+-- | Map a diagnostic on appended prelude lines back to the end of the user's file.
+relocateDiagnostic :: Text -> EmbedDiagnostic -> EmbedDiagnostic
+relocateDiagnostic userSrc diag =
+  let origLines = splitSourceLines userSrc
+      nLines = length origLines
+   in if edLine diag <= nLines
+        then diag
+        else
+          let lastLen = maybe 0 T.length (lastMaybe origLines)
+           in diag {edLine = max 1 nLines, edColumn = lastLen + 1}
+
+splitSourceLines :: Text -> [Text]
+splitSourceLines = T.splitOn "\n"
+
+lastMaybe :: [a] -> Maybe a
+lastMaybe [] = Nothing
+lastMaybe [x] = Just x
+lastMaybe (_ : xs) = lastMaybe xs
+
+-- | Load an entry module and its import closure into an isolated emet project.
+loadEntry :: FilePath -> Map FilePath Text -> IO (Either EmbedError EmbedEntry)
+loadEntry entryPath closureSources = do
+  engine <- c_engineNew
+  if engine == nullPtr
+    then pure (Left (EmbedDecodeFailed "failed to allocate EmetEngine"))
+    else do
+      effCb <- mkHostEffectCallback defaultHostEffectHandler
+      modCb <- mkHostModuleCallback defaultHostModuleHandler
+      _ <- c_setHostCallback engine effCb
+      (regRc, regBytes) <- withCborBytes hostModuleSpecTerm $ \ptr len ->
+        callOutBytes (c_registerHostModule engine ptr len modCb)
+      if regRc /= 0
+        then do
+          c_engineFree engine
+          freeHaskellFunPtr effCb
+          freeHaskellFunPtr modCb
+          pure (Left (EmbedLoadFailed (extractDiagnostics regBytes)))
+        else do
+          userPairs <- mapM (prepareUserFile engine) (Map.toList closureSources)
+          let userMap = Map.fromList userPairs
+              manifest =
+                T.unlines
+                  [ "[package]",
+                    "name = \"user\"",
+                    "version = \"0.1.0\"",
+                    "entry = " <> quoteToml (T.pack entryPath),
+                    "",
+                    "[dependencies]",
+                    "golem = { path = \"deps/golem\" }"
+                  ]
+              allFiles =
+                Map.insert "emet.toml" manifest $
+                  Map.union userMap golemPreludeFiles
+              reqTerm =
+                TMap
+                  [ (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles]),
+                    (TString "closure_only", TBool True),
+                    (TString "allowed_effects", TList (map TString golemAllowedEffects))
+                  ]
+          (loadRc, prog, diagBytes) <- alloca $ \progPtr ->
+            withCborBytes reqTerm $ \ptr len -> do
+              (rc, bytes) <- callOutBytes (c_loadMemoryProject engine ptr len progPtr)
+              p <- peek progPtr
+              pure (rc, p, bytes)
+          if loadRc /= 0 || prog == nullPtr
+            then do
+              c_engineFree engine
+              freeHaskellFunPtr effCb
+              freeHaskellFunPtr modCb
+              let origByFile = Map.mapKeys T.pack closureSources
+                  relocate d = case Map.lookup (edFile d) origByFile of
+                    Just orig -> relocateDiagnostic orig d
+                    Nothing -> d
+              pure (Left (EmbedLoadFailed (map relocate (extractDiagnostics diagBytes))))
+            else
+              pure (Right (EmbedEntry engine prog effCb modCb))
+
+prepareUserFile :: Ptr EmetEngine -> (FilePath, Text) -> IO (Text, Text)
+prepareUserFile engine (path, src) = do
+  let pathT = T.pack path
+      queryTerm =
+        TMap
+          [ (TString "kind", TString "imports"),
+            (TString "file", TString pathT),
+            (TString "source", TString src)
+          ]
+  (rc, respBytes) <- withCborBytes queryTerm $ \ptr len ->
+    callOutBytes (c_ideQueryCbor engine ptr len)
+  let imports =
+        if rc == 0
+          then extractImportModules respBytes
+          else []
+  pure (pathT, appendPrelude src imports)
+
+-- | Call an exported function in the loaded entry module.
+callEntry :: EmbedEntry -> Text -> [EmbedArg] -> IO (Either EmbedError EmbedValue)
+callEntry entry fnName args = do
+  let reqTerm =
+        TMap
+          [ (TString "fn", TString fnName),
+            (TString "args", TList (map argToTerm args))
+          ]
+  (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
+    callOutBytes (c_callCbor (eeProgram entry) ptr len)
+  case decodeTermFromBytes respBytes of
+    Left err -> pure (Left (EmbedDecodeFailed err))
+    Right term ->
+      if rc /= 0
+        then
+          let errMsg = fromMaybe "call failed" (lookupString "error" term)
+              diags = extractDiagnosticsFromTerm term
+           in pure (Left (EmbedCallFailed errMsg diags))
+        else case lookupField "value" term of
+          Nothing -> pure (Left (EmbedDecodeFailed "missing `value` field in call response"))
+          Just valTerm -> pure (decodeEmbedValue valTerm)
+
+-- | Release resources held by a loaded entry.
+closeEntry :: EmbedEntry -> IO ()
+closeEntry entry = do
+  c_programFree (eeProgram entry)
+  c_engineFree (eeEngine entry)
+  freeHaskellFunPtr (eeEffectCb entry)
+  freeHaskellFunPtr (eeModuleCb entry)
+
+defaultHostEffectHandler :: HostEffectCallback
+defaultHostEffectHandler effPtr effLen opPtr opLen _ _ outPtr outLen = do
+  eff <- peekUtf8 effPtr effLen
+  op <- peekUtf8 opPtr opLen
+  let reply = case (eff, op) of
+        ("GolemSetting", "writingMode") -> TString "Horizontal"
+        ("GolemSetting", "verticalNumbers") -> TString "Auto"
+        _ -> TString ""
+  writeCallbackCbor reply outPtr outLen
+  pure 0
+
+defaultHostModuleHandler :: HostModuleCallback
+defaultHostModuleHandler _ _ _ _ _ _ outPtr outLen = do
+  writeCallbackCbor TNull outPtr outLen
+  pure 0
+
+peekUtf8 :: Ptr Word8_ -> CSize -> IO Text
+peekUtf8 ptr len
+  | ptr == nullPtr || len == 0 = pure ""
+  | otherwise = do
+      bs <- unsafePackCStringLen (castPtr ptr, fromIntegral len)
+      pure (TE.decodeUtf8 bs)
+
+writeCallbackCbor :: Term -> Ptr (Ptr Word8_) -> Ptr CSize -> IO ()
+writeCallbackCbor term outPtr outLen = do
+  let bs = toStrictByteString (encodeTerm term)
+  unsafeUseAsCStringLen bs $ \(srcPtr, len) -> do
+    buf <- mallocBytes len
+    copyBytes buf (castPtr srcPtr) len
+    poke outPtr buf
+    poke outLen (fromIntegral len)
+
+hostModuleSpecTerm :: Term
+hostModuleSpecTerm =
+  TMap
+    [ (TString "module_name", TString golemHostModuleName),
+      (TString "opaque_types", TList []),
+      (TString "functions", TList []),
+      ( TString "effects",
+        TList
+          [ TMap
+              [ (TString "name", TString "GolemSetting"),
+                ( TString "ops",
+                  TList
+                    [ TMap [(TString "op", TString "writingMode"), (TString "args", TList [TString "Unit"]), (TString "ret", TString "String")],
+                      TMap [(TString "op", TString "verticalNumbers"), (TString "args", TList [TString "Unit"]), (TString "ret", TString "String")]
+                    ]
+                )
+              ],
+            TMap
+              [ (TString "name", TString "GolemCommand"),
+                ( TString "ops",
+                  TList
+                    [TMap [(TString "op", TString "call"), (TString "args", TList [TString "String"]), (TString "ret", TString "String")]]
+                )
+              ],
+            TMap
+              [ (TString "name", TString "GolemFile"),
+                ( TString "ops",
+                  TList
+                    [TMap [(TString "op", TString "read"), (TString "args", TList [TString "String"]), (TString "ret", TString "String")]]
+                )
+              ],
+            TMap [(TString "name", TString "GolemNote"), (TString "ops", TList [])],
+            TMap [(TString "name", TString "GolemInline"), (TString "ops", TList [])],
+            TMap [(TString "name", TString "GolemBlock"), (TString "ops", TList [])]
+          ]
+      )
+    ]
+
+argToTerm :: EmbedArg -> Term
+argToTerm = \case
+  ArgUnit -> TNull
+  ArgBool b -> TBool b
+  ArgInt i -> TInteger i
+  ArgNat n -> TMap [(TString "$nat", TString (T.pack (show n)))]
+  ArgString s -> TString s
+  ArgSymbol s -> TMap [(TString "$symbol", TString s)]
+  ArgList xs -> TList (map argToTerm xs)
+
+decodeEmbedValue :: Term -> Either EmbedError EmbedValue
+decodeEmbedValue = \case
+  TList xs
+    | not (null xs),
+      all isGolemInlineTerm xs -> do
+        rs <- mapM termToResult xs
+        case decodeInlines emptyCarried (mkSpan (FileId 0) 0 0) (RList rs) of
+          Left err -> Left (EmbedDecodeFailed err)
+          Right ins -> Right (ValInlines ins)
+    | not (null xs),
+      all isGolemBlockTerm xs -> do
+        rs <- mapM termToResult xs
+        case decodeBlocks emptyCarried (mkSpan (FileId 0) 0 0) (RList rs) of
+          Left err -> Left (EmbedDecodeFailed err)
+          Right bs -> Right (ValBlocks bs)
+    | otherwise -> ValList <$> mapM decodeEmbedValue xs
+  TMap [(TString "$data", obj)]
+    | isGolemInlineObj obj -> do
+        r <- dataObjToResult obj
+        case decodeInlines emptyCarried (mkSpan (FileId 0) 0 0) (RList [r]) of
+          Left err -> Left (EmbedDecodeFailed err)
+          Right ins -> Right (ValInlines ins)
+    | isGolemBlockObj obj -> do
+        r <- dataObjToResult obj
+        case decodeBlocks emptyCarried (mkSpan (FileId 0) 0 0) (RList [r]) of
+          Left err -> Left (EmbedDecodeFailed err)
+          Right bs -> Right (ValBlocks bs)
+    | otherwise ->
+        let tName = fromMaybe "" (lookupString "type" obj)
+            mName = lookupString "module" obj
+         in Left (EmbedUnconvertibleData tName mName)
+  TNull -> Right ValUnit
+  TBool b -> Right (ValBool b)
+  TInt i -> Right (ValInt (fromIntegral i))
+  TInteger i -> Right (ValInt i)
+  TString s -> Right (ValString s)
+  TMap [(TString "$nat", TString s)] -> case readMaybe (T.unpack s) of
+    Just n -> Right (ValInt n)
+    Nothing -> Left (EmbedDecodeFailed ("invalid $nat: " <> s))
+  TMap [(TString "$int", TString s)] -> case readMaybe (T.unpack s) of
+    Just i -> Right (ValInt i)
+    Nothing -> Left (EmbedDecodeFailed ("invalid $int: " <> s))
+  TMap [(TString "$rat", TString s)] -> case parseRationalText s of
+    Just r -> Right (ValRat r)
+    Nothing -> Left (EmbedDecodeFailed ("invalid $rat: " <> s))
+  TMap [(TString "$char", TString s)] -> case T.uncons s of
+    Just (c, rest) | T.null rest -> Right (ValChar c)
+    _ -> Left (EmbedDecodeFailed ("invalid $char: " <> s))
+  TMap [(TString "$symbol", TString s)] -> Right (ValSymbol s)
+  TMap [(TString "$tuple", TList xs)] -> ValTuple <$> mapM decodeEmbedValue xs
+  other -> Left (EmbedDecodeFailed ("unsupported CBOR value: " <> T.pack (show other)))
+
+isGolemInlineTerm :: Term -> Bool
+isGolemInlineTerm (TMap [(TString "$data", obj)]) = isGolemInlineObj obj
+isGolemInlineTerm _ = False
+
+isGolemInlineObj :: Term -> Bool
+isGolemInlineObj obj =
+  lookupString "module" obj == Just "golem::types"
+    && lookupString "type" obj == Just "Inline"
+
+isGolemBlockTerm :: Term -> Bool
+isGolemBlockTerm (TMap [(TString "$data", obj)]) = isGolemBlockObj obj
+isGolemBlockTerm _ = False
+
+isGolemBlockObj :: Term -> Bool
+isGolemBlockObj obj =
+  lookupString "module" obj == Just "golem::types"
+    && lookupString "type" obj == Just "Block"
+
+termToResult :: Term -> Either EmbedError Result
+termToResult = \case
+  TNull -> Right (RPrim VNil)
+  TBool b -> Right (RPrim (VBool b))
+  TInt i -> Right (RPrim (VInt (fromIntegral i)))
+  TInteger i -> Right (RPrim (VInt i))
+  TString s -> Right (RPrim (VString s))
+  TList xs -> RList <$> mapM termToResult xs
+  TMap [(TString "$nat", TString s)] -> case readMaybe (T.unpack s) of
+    Just n -> Right (RPrim (VNat n))
+    Nothing -> Left (EmbedDecodeFailed ("invalid $nat: " <> s))
+  TMap [(TString "$int", TString s)] -> case readMaybe (T.unpack s) of
+    Just i -> Right (RPrim (VInt i))
+    Nothing -> Left (EmbedDecodeFailed ("invalid $int: " <> s))
+  TMap [(TString "$rat", TString s)] -> case parseRationalText s of
+    Just r -> Right (RPrim (VRat r))
+    Nothing -> Left (EmbedDecodeFailed ("invalid $rat: " <> s))
+  TMap [(TString "$char", TString s)] -> case T.uncons s of
+    Just (c, rest) | T.null rest -> Right (RChar c)
+    _ -> Left (EmbedDecodeFailed ("invalid $char: " <> s))
+  TMap [(TString "$symbol", TString s)] -> Right (RPrim (VSymbol s))
+  TMap [(TString "$tuple", TList xs)] -> RTuple <$> mapM termToResult xs
+  TMap [(TString "$data", obj)] -> dataObjToResult obj
+  other -> Left (EmbedDecodeFailed ("cannot convert CBOR value to Result: " <> T.pack (show other)))
+
+dataObjToResult :: Term -> Either EmbedError Result
+dataObjToResult obj =
+  let tName = fromMaybe "" (lookupString "type" obj)
+      ctor = fromMaybe "" (lookupString "ctor" obj)
+      modName = lookupString "module" obj
+      isAllowedModule =
+        modName == Just "golem::types"
+          || ctor `elem` ["Nothing", "Just"]
+   in if not isAllowedModule
+        then Left (EmbedUnconvertibleData tName modName)
+        else case lookupField "fields" obj of
+          Just (TList fs) -> RCon ctor <$> mapM termToResult fs
+          _ -> Left (EmbedDecodeFailed ("missing fields in $data: " <> ctor))
+
+parseRationalText :: Text -> Maybe Rational
+parseRationalText s = case T.splitOn "/" s of
+  [a] -> (% 1) <$> readMaybe (T.unpack a)
+  [a, b] -> do
+    num <- readMaybe (T.unpack a)
+    den <- readMaybe (T.unpack b)
+    if den == 0 then Nothing else Just (num % den)
+  _ -> Nothing
+
+extractImportModules :: ByteString -> [Text]
+extractImportModules bs = case decodeTermFromBytes bs of
+  Right (TMap entries) -> case lookup "result" [(k, v) | (TString k, v) <- entries] of
+    Just (TList items) -> mapMaybe importItemModule items
+    _ -> []
+  Right (TList items) -> mapMaybe importItemModule items
+  _ -> []
+  where
+    importItemModule item = case lookupField "module_path" item of
+      Just (TList segs) ->
+        let parts = [s | TString s <- segs]
+         in if null parts then Nothing else Just (T.intercalate "::" parts)
+      _ -> Nothing
+
+extractDiagnostics :: ByteString -> [EmbedDiagnostic]
+extractDiagnostics bs = case decodeTermFromBytes bs of
+  Right term -> extractDiagnosticsFromTerm term
+  Left err -> [EmbedDiagnostic "emet/DECODE" "Error" err "" 1 1]
+
+extractDiagnosticsFromTerm :: Term -> [EmbedDiagnostic]
+extractDiagnosticsFromTerm term = case lookupField "diagnostics" term of
+  Just (TList items) -> mapMaybe parseDiag items
+  _ -> []
+  where
+    parseDiag item = do
+      rawCode <- lookupString "code" item
+      let code = if "emet/" `T.isPrefixOf` rawCode then rawCode else "emet/" <> rawCode
+          sev = fromMaybe "Error" (lookupString "severity" item)
+          msg = fromMaybe "" (lookupString "message" item)
+          file = fromMaybe "" (lookupString "file" item)
+          line = fromMaybe 1 (lookupInt "line" item)
+          col = fromMaybe 1 (lookupInt "column" item)
+      pure (EmbedDiagnostic code sev msg file line col)
+
+lookupField :: Text -> Term -> Maybe Term
+lookupField key (TMap entries) = lookup key [(k, v) | (TString k, v) <- entries]
+lookupField _ _ = Nothing
+
+lookupString :: Text -> Term -> Maybe Text
+lookupString key term = case lookupField key term of
+  Just (TString s) -> Just s
+  _ -> Nothing
+
+lookupInt :: Text -> Term -> Maybe Int
+lookupInt key term = case lookupField key term of
+  Just (TInt i) -> Just i
+  Just (TInteger i) -> Just (fromIntegral i)
+  Just (TString s) -> readMaybe (T.unpack s)
+  _ -> Nothing
+
+quoteToml :: Text -> Text
+quoteToml t = "\"" <> T.concatMap esc t <> "\""
+  where
+    esc '\\' = "\\\\"
+    esc '"' = "\\\""
+    esc c = T.singleton c
+
+withCborBytes :: Term -> (Ptr Word8_ -> CSize -> IO a) -> IO a
+withCborBytes term action = do
+  let bs = toStrictByteString (encodeTerm term)
+  unsafeUseAsCStringLen bs $ \(ptr, len) ->
+    action (castPtr ptr) (fromIntegral len)
+
+callOutBytes ::
+  (Ptr (Ptr Word8_) -> Ptr CSize -> Ptr CSize -> IO CInt) ->
+  IO (CInt, ByteString)
+callOutBytes action =
+  alloca $ \ptrOut ->
+    alloca $ \lenOut ->
+      alloca $ \capOut -> do
+        poke ptrOut nullPtr
+        poke lenOut 0
+        poke capOut 0
+        rc <- action ptrOut lenOut capOut
+        ptr <- peek ptrOut
+        len <- peek lenOut
+        cap <- peek capOut
+        bs <-
+          if ptr == nullPtr || len == 0
+            then pure BS.empty
+            else bracket (pure ()) (\_ -> c_bytesFree ptr len cap) $ \_ -> do
+              packed <- unsafePackCStringLen (castPtr ptr, fromIntegral len)
+              evaluate (BS.copy packed)
+        pure (rc, bs)
+
+decodeTermFromBytes :: ByteString -> Either Text Term
+decodeTermFromBytes bs = case deserialiseFromBytes decodeTerm (BL.fromStrict bs) of
+  Left err -> Left (T.pack (show err))
+  Right (rest, term)
+    | BL.null rest -> Right term
+    | otherwise -> Left "trailing bytes in CBOR response"

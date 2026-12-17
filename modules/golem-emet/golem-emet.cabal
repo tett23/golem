@@ -49,9 +49,20 @@ library
     Golem.Emet.Solve
     Golem.Emet.Syntax
     Golem.Emet.Types
+  if !os(windows)
+    exposed-modules:
+      Golem.Emet.Embed
+    other-modules:
+      Golem.Emet.Embed.Prelude
+    include-dirs:     cbits
+    c-sources:        cbits/golem_emet.c
+    extra-libraries:  emet
+    if os(linux)
+      extra-libraries: dl m pthread
   build-depends:
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13
+    , cborg         >=0.2  && <0.3
     , containers    >=0.6  && <0.8
     , filepath      >=1.4  && <1.6
     , mtl           >=2.3  && <2.4
@@ -68,6 +79,8 @@ test-suite golem-emet-test
   hs-source-dirs:   test
   main-is:          Main.hs
   other-modules:    AliasCycleSpec BookSpec DiagnosticSplitSpec ExportSpec FmtSpec GmFigureSpec HostSpec IdeSpec ImportSpec InheritSpec LanguageSpec LintSpec RequirementSpec SettingSpec SpanSpec SpreadSpec Support
+  if !os(windows)
+    other-modules:  EmbedSpec
   build-depends:
     , base
     , bytestring

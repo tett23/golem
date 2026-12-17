@@ -102,6 +102,9 @@ jobs:
       - name: Compare table formatting in Haskell and Lean
         if: matrix.model == 'tables/Table'
         run: sh experiments/parser-fmt-proof/tables/compare-format.sh
+      - name: emet C API for eval/Eval (root ADR 0659)
+        if: matrix.model == 'eval/Eval'
+        run: sh scripts/fetch-emet.sh
       - name: Compare Emet evaluations in Haskell and Lean
         if: matrix.model == 'eval/Eval'
         run: sh experiments/parser-fmt-proof/eval/compare-eval.sh
@@ -142,6 +145,7 @@ jobs:
         run: |
           scripts/fetch-wasmtime.sh
           sh scripts/fetch-sofel.sh
+          sh scripts/fetch-emet.sh
           cabal update
           cabal build exe:golem
           echo "GOLEM=$(cabal list-bin exe:golem)" >> "$GITHUB_ENV"

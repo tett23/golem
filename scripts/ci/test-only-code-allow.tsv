@@ -23,3 +23,6 @@ modules/golem-project/src/Golem/Project/SuiteLock.hs	finalizeSuiteLock	docs/adr/
 modules/golem-project/src/Golem/Project/SuiteLock.hs	verifySuiteAbi	docs/adr/0665-suite-lock.md
 modules/golem-project/src/Golem/Project/SuiteLock.hs	verifyToolArtifact	docs/adr/0665-suite-lock.md
 modules/golem-project/src/Golem/Project/SuiteLock.hs	verifyVerificationHash	docs/adr/0665-suite-lock.md
+modules/golem-emet/src/Golem/Emet/Embed.hs	callEntry	docs/adr/0659-embed-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Embed.hs	closeEntry	docs/adr/0659-embed-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Embed.hs	loadEntry	docs/adr/0659-embed-tett23-emet.md
