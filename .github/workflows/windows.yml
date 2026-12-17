@@ -130,9 +130,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dist-newstyle
-          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-${{ github.sha }}
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-${{ github.sha }}
           restore-keys: |
-            dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-
+            dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-
       # Windows saves its caches after cabal build, even when the build
       # failed, so that a long first build is not lost
       - id: store
@@ -172,6 +172,11 @@ jobs:
         timeout-minutes: 15
         shell: bash
         run: sh scripts/fetch-sofel.sh
+      - name: emet C API (Linux; root ADR 0659)
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        shell: bash
+        run: sh scripts/fetch-emet.sh
       # sofel is built from its pinned source for x86_64-pc-windows-msvc,
       # and wasmtime is its MSVC release; both are DLLs, which go on PATH
       - name: wasmtime and sofel (Windows; root ADR 0668)
