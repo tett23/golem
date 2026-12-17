@@ -67,9 +67,9 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 - **`.gm` に返す値の延べの大きさの上限（未実装）**：Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べ、超えたら E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。実装は入ったが、受けいれ条件 A2 の `@fn.big 200000 10` が 10 秒以内に終わることを満たしていない。上の評価器の項目を直した後に測り直す。
 ### DNP の RIP 検査に向けた特色と加工版
 
-- **DNP での実機検査**：入稿形式と版名を確認し、抜き、重ね刷り、濃度と総インキ量の境界を含む見本を作る。
-  Acrobat と shem の分版を DNP に依頼する RIP 検査の結果と照合し、不一致を直して再検査する。
-  検証と公開許諾を終えた工程だけを入稿用プリセットにする（[root ADR 0667](adr/0667-verified-printer-presets.md) 、未実装）。
+- **DNP での実機 RIP 検査とプリセット登録**：[root ADR 0667](adr/0667-verified-printer-presets.md) が定めた検証手順に従い、DNP への入稿形式と正式な版名を確認した上で、抜き、重ね刷り、濃度と総インキ量の境界を含む見本を作る。
+  Acrobat と shem の分版を DNP の実機 RIP 検査の結果と照合し、不一致を直して再検査する。
+  実機の結果と受け入れ基準が一致し、公開許諾を得た工程だけを `based-on = "printer/<id>/<revision>"` の組み込みプリセットに登録し、`preflight.toml` のスキーマ、LSP の補完、および [root ADR 0676](adr/0676-font-integrity-preflight.md) のフォント整合性検査表にも反映する（着手時に実装用の ADR を作成する）。
 
 ### フォント、PDF、EPUB の出力
 

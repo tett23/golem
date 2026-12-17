@@ -1,6 +1,6 @@
 # ADR 0684: 出版用の出力形式と仕様書に載せる対応範囲を定める
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
