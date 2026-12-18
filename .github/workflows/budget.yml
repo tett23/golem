@@ -47,6 +47,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/budget-inputs/ci-jobs"
           sh scripts/ci/ci-critical-path.sh --collect "$RUNNER_TEMP/budget-inputs/ci-jobs"
           sh scripts/ci/github-api-read.sh "repos/$GH_REPO/actions/cache/usage" > "$RUNNER_TEMP/budget-inputs/cache-usage.json"
+          sh scripts/ci/test-skips.sh --collect "$RUNNER_TEMP/budget-inputs/ci-skips.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: budget-inputs
@@ -129,10 +130,11 @@ jobs:
         with:
           name: budget-inputs
           path: ${{ runner.temp }}/budget-inputs
-      - name: Measure the budgets (root ADR 0706, dotfiles ADR 0132)
+      - name: Measure the budgets (root ADR 0706, dotfiles ADR 0132, root ADR 0735)
         run: |
           export GOLEM_CI_JOBS_DIR="$RUNNER_TEMP/budget-inputs/ci-jobs"
           export GOLEM_CACHE_USAGE="$RUNNER_TEMP/budget-inputs/cache-usage.json"
+          export GOLEM_CI_SKIPS_FILE="$RUNNER_TEMP/budget-inputs/ci-skips.txt"
           sh .ci-tools/bin/budget-check --measure-to "$RUNNER_TEMP/budget/results"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

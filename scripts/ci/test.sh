@@ -8114,5 +8114,107 @@ run sh "$HERE/output-formats.sh" "$HERE/../.."
 expect "root ADR 0684 I4: the formats of the specification rest on accepted ADRs" 0
 : >"$WORK/out"; : >"$WORK/err"
 
+# ---------------------------------------------------------------- test-skips.sh
+# (root ADR 0735): the budget "テストの skip" (<= 0)
+TS=$WORK/test-skips
+mkdir -p "$TS/bin" "$TS/logs"
+TS_NOGH=$TS/nogh
+mkdir -p "$TS_NOGH"
+cat >"$TS_NOGH/gh" <<FAKE
+#!/bin/sh
+echo "\$*" >>"$TS/nogh-called"
+exit 97
+FAKE
+chmod +x "$TS_NOGH/gh"
+
+run sh "$HERE/test-skips.sh" --help
+expect "root ADR 0735: --help prints usage" 0 "usage: test-skips.sh [--collect FILE] [--help]"
+
+# I2: GOLEM_CI_SKIPS_FILE reads the non-negative integer without calling gh
+printf '5\n' >"$TS/skips-5.txt"
+rm -f "$TS/nogh-called"
+run env PATH="$TS_NOGH:$PATH" GOLEM_CI_SKIPS_FILE="$TS/skips-5.txt" sh "$HERE/test-skips.sh"
+if [ "$CODE" = 0 ] && [ "$(cat "$WORK/out")" = "5" ] && [ ! -e "$TS/nogh-called" ]; then ok; else
+  ng "root ADR 0735 I2: GOLEM_CI_SKIPS_FILE of 5 outputs 5 without gh"
+fi
+
+printf 'not-a-number\n' >"$TS/skips-bad.txt"
+rm -f "$TS/nogh-called"
+run env PATH="$TS_NOGH:$PATH" GOLEM_CI_SKIPS_FILE="$TS/skips-bad.txt" sh "$HERE/test-skips.sh"
+if [ "$CODE" != 0 ] && [ ! -e "$TS/nogh-called" ]; then ok; else
+  ng "root ADR 0735 I2: non-integer GOLEM_CI_SKIPS_FILE fails without gh"
+fi
+
+rm -f "$TS/nogh-called"
+run env PATH="$TS_NOGH:$PATH" GOLEM_CI_SKIPS_FILE="$TS/missing.txt" sh "$HERE/test-skips.sh"
+if [ "$CODE" != 0 ] && [ ! -e "$TS/nogh-called" ]; then ok; else
+  ng "root ADR 0735 I2: missing GOLEM_CI_SKIPS_FILE fails without gh"
+fi
+
+# I1: fake gh with zero skips and with mixed skips (7 = 2 + 3 + 2, no double count)
+cat >"$TS/bin/gh" <<'FAKE'
+#!/bin/sh
+case "$*" in
+  *"run list"*)
+    printf '%s\n' 202 201
+    ;;
+  *"actions/runs/202/jobs"*)
+    printf '{"jobs":[{"id":2021,"name":"build (ubuntu-24.04, tests-rest-b)","conclusion":"skipped"},{"id":2022,"name":"scripts-linux","conclusion":"skipped"},{"id":2023,"name":"scripts-macos","conclusion":"skipped"}]}\n'
+    ;;
+  *"actions/runs/201/jobs"*)
+    printf '{"jobs":[{"id":2011,"name":"build (ubuntu-24.04, tests-rest-b)","conclusion":"success"},{"id":2012,"name":"build (ubuntu-24.04-arm, tests-rest-b)","conclusion":"success"},{"id":2013,"name":"scripts-linux","conclusion":"success"},{"id":2014,"name":"scripts-macos","conclusion":"success"},{"id":2015,"name":"other","conclusion":"success"}]}\n'
+    ;;
+  *"actions/jobs/"*"/logs"*)
+    id=$(printf '%s\n' "$*" | sed -n 's#.*actions/jobs/\([0-9]*\)/logs.*#\1#p')
+    cat "$TS_LOG_DIR/$id.log"
+    ;;
+  *)
+    echo "fake gh: unexpected: $*" >&2
+    exit 1
+    ;;
+esac
+FAKE
+chmod +x "$TS/bin/gh"
+
+# zero skips
+: >"$TS/logs/2011.log"
+: >"$TS/logs/2012.log"
+printf '2026-12-17T21:38:37Z 1672 tests, 0 failures, 0 skipped\n' >"$TS/logs/2013.log"
+: >"$TS/logs/2014.log"
+run env PATH="$TS/bin:$PATH" TS_LOG_DIR="$TS/logs" GH_REPO=tett23/golem sh "$HERE/test-skips.sh"
+expect "root ADR 0735 I1: zero skips outputs 0" 0 "0"
+
+# 7 skips: 1+1 in build, 3 in scripts-linux (not 3+3), 2 in scripts-macos
+printf '2026-12-17T21:40:41.8885310Z 1 tests skipped: no Japanese locale is installed\n' >"$TS/logs/2011.log"
+printf '2026-12-17T21:40:42.1234567Z 1 tests skipped: no Japanese locale is installed\n' >"$TS/logs/2012.log"
+cat >"$TS/logs/2013.log" <<'LOG'
+2026-12-17T21:37:27.5319482Z SKIP 3 safari-versions: plutil is of macOS
+2026-12-17T21:38:37.1919939Z 1672 tests, 0 failures, 3 skipped
+LOG
+cat >"$TS/logs/2014.log" <<'LOG'
+2026-12-17T21:41:52.8819030Z ==> scripts/ci/test.sh: exit 0, 373 s
+2026-12-17T21:41:52.8889650Z 1607 tests, 0 failures, 0 skipped
+2026-12-17T21:41:52.8933820Z ==> scripts/release/test.sh: exit 0, 102 s
+2026-12-17T21:41:52.8961410Z skip: Claude Code 2.1.322 is not installed
+2026-12-17T21:41:52.8962160Z SKIP build-linux: no Docker
+LOG
+run env PATH="$TS/bin:$PATH" TS_LOG_DIR="$TS/logs" GH_REPO=tett23/golem sh "$HERE/test-skips.sh"
+expect "root ADR 0735 I1: sums build, scripts-linux and scripts-macos without double counting" 0 "7"
+
+run env PATH="$TS/bin:$PATH" TS_LOG_DIR="$TS/logs" GH_REPO=tett23/golem sh "$HERE/test-skips.sh" --collect "$TS/collected.txt"
+if [ "$CODE" = 0 ] && [ "$(cat "$TS/collected.txt" 2>/dev/null)" = "7" ]; then ok; else
+  ng "root ADR 0735 I1: --collect writes 7 to FILE"
+fi
+
+# I3: budget.yml collect uses --collect and measure uses GOLEM_CI_SKIPS_FILE
+TS_BUDGET_YML=$HERE/../../.github/workflows/budget.yml
+if awk '/^  collect:/{c=1} c && /^  [a-z]/ && !/^  collect:/{c=0} c' "$TS_BUDGET_YML" | grep -qF 'scripts/ci/test-skips.sh --collect "$RUNNER_TEMP/budget-inputs/ci-skips.txt"' &&
+   awk '/^  measure:/{m=1} m && /^  [a-z]/ && !/^  measure:/{m=0} m' "$TS_BUDGET_YML" | grep -qF 'export GOLEM_CI_SKIPS_FILE="$RUNNER_TEMP/budget-inputs/ci-skips.txt"'; then
+  ok
+else
+  ng "root ADR 0735 I3: budget.yml collect runs test-skips.sh --collect and measure sets GOLEM_CI_SKIPS_FILE"
+fi
+: >"$WORK/out"; : >"$WORK/err"
+
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
 [ "$FAILURES" -eq 0 ]

@@ -1,6 +1,6 @@
 # ADR 0735: テストのスキップを 0 件の予算にする
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
