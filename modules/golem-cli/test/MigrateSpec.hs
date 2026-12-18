@@ -242,7 +242,7 @@ migrateTests =
       testCase "root ADR 0657: --list shows the rules in their order, whether by default, what they do and their ADR" $ do
         ([(code, out, err)], _) <- runs [] [["migrate", "--list"]]
         (code, err) @?= (ExitSuccess, "")
-        map (takeWhile (/= '\t')) (lines out) @?= ["index-levels-0511", "import-star-0451", "import-alias-0458", "ruby-0511", "table-style-0542", "index-escape-0544"]
+        map (takeWhile (/= '\t')) (lines out) @?= ["index-levels-0511", "import-star-0451", "import-alias-0458", "ruby-0511", "table-style-0542", "index-escape-0544", "emet-tett23-0731"]
         assertBool out ("index-levels-0511\t既定で当てない\t" `isPrefixOf` out)
         assertBool out (all (\l -> length (filter (== '\t') l) == 3) (lines out)),
       i8Tests
