@@ -255,21 +255,22 @@ panelBoundaryArtworkPdf wMm hMm =
 verifyQpdfBoxes :: ByteString -> IO ()
 verifyQpdfBoxes raw = case eitherDecodeStrict' raw of
   Left err -> assertFailure ("qpdf --json decode failed: " <> err)
-  Right (Object top) -> do
-    let objs = case KeyMap.lookup "objects" top of
-          Just (Object m) -> KeyMap.elems m
-          _ -> []
-        findBox key = headMaybe [nums | Object obj <- objs, Just (Object val) <- [KeyMap.lookup "value" obj], Just (Array arr) <- [KeyMap.lookup key val], Just nums <- [traverse asDouble (toList arr)], length nums == 4]
-    media <- maybe (assertFailure "qpdf --json missing /MediaBox") pure (findBox "/MediaBox")
-    bleed <- maybe (assertFailure "qpdf --json missing /BleedBox") pure (findBox "/BleedBox")
-    trim <- maybe (assertFailure "qpdf --json missing /TrimBox") pure (findBox "/TrimBox")
+  Right top -> do
+    media <- maybe (assertFailure "qpdf --json missing /MediaBox") pure (findBox "/MediaBox" top)
+    bleed <- maybe (assertFailure "qpdf --json missing /BleedBox") pure (findBox "/BleedBox" top)
+    trim <- maybe (assertFailure "qpdf --json missing /TrimBox") pure (findBox "/TrimBox" top)
     assertBoxClose "MediaBox" [0, 0, 765.3543, 467.7165] media
     assertBoxClose "BleedBox" [11.3386, 8.5039, 751.1811, 450.7087] bleed
     assertBoxClose "TrimBox" [19.8425, 17.0079, 742.6772, 442.2047] trim
     assertContains "MediaBox contains BleedBox" media bleed
     assertContains "BleedBox contains TrimBox" bleed trim
-  Right _ -> assertFailure "expected qpdf --json object"
   where
+    findBox key (Object m) =
+      case KeyMap.lookup key m of
+        Just (Array arr) | Just nums <- traverse asDouble (toList arr), length nums == 4 -> Just nums
+        _ -> headMaybe [found | v <- KeyMap.elems m, Just found <- [findBox key v]]
+    findBox key (Array arr) = headMaybe [found | v <- toList arr, Just found <- [findBox key v]]
+    findBox _ _ = Nothing
     headMaybe [] = Nothing
     headMaybe (x : _) = Just x
     asDouble (Number n) = Just (toRealFloat n :: Double)
