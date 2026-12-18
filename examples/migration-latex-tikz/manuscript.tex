@@ -1,0 +1,25 @@
+\documentclass{article}
+\title{LaTeX と TikZ の移行見本}
+
+\begin{document}
+
+\section{概要}
+
+この原稿は、既存の LaTeX ファイルから Golem へ移行する手順を示す見本である。変換後も元の manuscript.tex は削除も変更もされず、そのまま手元に残る。
+
+\section{数式と図版}
+
+段落の中の \textbf{太字} や \emph{斜体}、インライン数式 $a^2 + b^2 = c^2$ に加えて、次の別行立て数式も変換できる。
+
+\[
+\int_{0}^{1} x^2 \, dx = \frac{1}{3}
+\]
+
+次の TikZ 環境は tikz コードブロックへ変換され、Golem が直接描画する。
+
+\begin{tikzpicture}
+  \draw[->] (0,0) -- (3,0);
+  \draw (1.5,1) circle (0.6);
+\end{tikzpicture}
+
+\end{document}

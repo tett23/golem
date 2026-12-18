@@ -1,0 +1,23 @@
+[page]
+size = "A5"
+binding = "left"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "10pt"
+characters = 30
+lines = 30
+line-pitch = "15pt"
+columns = 1
+position = { top = "18mm", gutter = "20mm" }
+
+[fonts.body]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+[fonts.math]
+latin = "fonts/math.otf"
+
+[fonts.code]
+ja = "fonts/ja.otf"
+latin = "fonts/code.otf"
