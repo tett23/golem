@@ -199,5 +199,5 @@ emetCompileTests =
           createDirectoryIfMissing True (tmp </> "fn")
           writeUtf8Lf (tmp </> "fn/helper.emet") "pub twice :: Nat -> Nat -> Nat\ntwice n unused = n * 2\n"
           (cLint, outLint, errLint) <- golemAt tmp ["lint"]
-          assertBool ("expected lint diagnostic, got code=" <> show cLint <> " out=" <> outLint <> " err=" <> errLint) (cLint /= ExitSuccess || not (null outLint) || not (null errLint))
+          assertBool ("expected emet lint diagnostic, got code=" <> show cLint <> " out=" <> outLint <> " err=" <> errLint) (cLint /= ExitSuccess && "emet/" `isInfixOf` errLint)
     ]

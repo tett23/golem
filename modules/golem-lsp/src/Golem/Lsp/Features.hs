@@ -1437,48 +1437,49 @@ resolveEmetTargetIO ws manifest path off = case emetText ws path of
           (name, start, end) = identifierAtByte text off
       res <- ideHover files path line col
       case res of
-        Right (Just _) | not (T.null name) ->
-          pure $
-            Right
-              ( RenameTargetIO
-                  (Location path start end)
-                  name
-                  ( \new -> do
-                      rnRes <- ideRename files path line col new
-                      pure $ case rnRes of
-                        Left err -> Left (EmetRename (RenameFailed (T.pack (show err))))
-                        Right editsMap ->
-                          let emetEdits =
-                                [ (l, eiteNewText ed)
-                                | (fp, eds) <- Map.toList editsMap,
-                                  ed <- eds,
-                                  Just l <- [emetRangeToLocation files fp (eiteRange ed)]
-                                ]
-                              gmEdits = case lastProgramOf ws of
-                                Nothing -> []
-                                Just prog ->
-                                  [ (l, new)
-                                  | e <- Map.findWithDefault [] path (programExports prog),
-                                    exFunction e == name,
-                                    exKind e `elem` [KindFn, KindInline, KindBlock],
-                                    new /= name,
-                                    Just l <- map (nameIn name) (filter (`notElem` byAlias) (callsIn prog ws e))
-                                  ]
-                                    <> [ (l, new)
-                                       | e <- Map.findWithDefault [] path (programExports prog),
-                                         exFunction e == name,
-                                         exKind e == KindFilter,
-                                         l <- filterNames "[[filters]]" manifest path name
-                                       ]
-                                    <> [ (l, new)
-                                       | e <- Map.findWithDefault [] path (programExports prog),
-                                         exFunction e == name,
-                                         exKind e == KindBook,
-                                         l <- filterNames "[[book-filters]]" manifest path name
-                                       ]
-                           in Right (emetEdits <> gmEdits)
+        Right (Just _)
+          | not (T.null name) ->
+              pure $
+                Right
+                  ( RenameTargetIO
+                      (Location path start end)
+                      name
+                      ( \new -> do
+                          rnRes <- ideRename files path line col new
+                          pure $ case rnRes of
+                            Left err -> Left (EmetRename (RenameFailed (T.pack (show err))))
+                            Right editsMap ->
+                              let emetEdits =
+                                    [ (l, eiteNewText ed)
+                                    | (fp, eds) <- Map.toList editsMap,
+                                      ed <- eds,
+                                      Just l <- [emetRangeToLocation files fp (eiteRange ed)]
+                                    ]
+                                  gmEdits = case lastProgramOf ws of
+                                    Nothing -> []
+                                    Just prog ->
+                                      [ (l, new)
+                                      | e <- Map.findWithDefault [] path (programExports prog),
+                                        exFunction e == name,
+                                        exKind e `elem` [KindFn, KindInline, KindBlock],
+                                        new /= name,
+                                        Just l <- map (nameIn name) (filter (`notElem` byAlias) (callsIn prog ws e))
+                                      ]
+                                        <> [ (l, new)
+                                           | e <- Map.findWithDefault [] path (programExports prog),
+                                             exFunction e == name,
+                                             exKind e == KindFilter,
+                                             l <- filterNames "[[filters]]" manifest path name
+                                           ]
+                                        <> [ (l, new)
+                                           | e <- Map.findWithDefault [] path (programExports prog),
+                                             exFunction e == name,
+                                             exKind e == KindBook,
+                                             l <- filterNames "[[book-filters]]" manifest path name
+                                           ]
+                               in Right (emetEdits <> gmEdits)
+                      )
                   )
-              )
         _ -> pure (Left (EmetRename RenameNotAName))
   where
     identifierAtByte text bOff =

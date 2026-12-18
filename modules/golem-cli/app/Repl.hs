@@ -156,10 +156,11 @@ submit files (Session declarations _) interactive input
           Left (EmbedLoadFailed eds) ->
             let extractFound msg =
                   case T.breakOn "found " msg of
-                    (_, rest) | not (T.null rest) ->
-                      let raw = T.strip (T.drop 6 rest)
-                          ty = T.takeWhile (\c -> c /= '`' && c /= '\n' && c /= ';' && c /= ')') (T.dropWhile (== '`') raw)
-                       in if T.null ty then Nothing else Just (T.strip ty)
+                    (_, rest)
+                      | not (T.null rest) ->
+                          let raw = T.strip (T.drop 6 rest)
+                              ty = T.takeWhile (\c -> c /= '`' && c /= '\n' && c /= ';' && c /= ')') (T.dropWhile (== '`') raw)
+                           in if T.null ty then Nothing else Just (T.strip ty)
                     _ -> Nothing
              in pure (fromMaybe "Nat" (listToMaybe (mapMaybe (extractFound . edMessage) eds)))
           Left _ -> pure "Nat"
@@ -168,7 +169,7 @@ submit files (Session declarations _) interactive input
       loadEntry sessionFile sources >>= \case
         Left (EmbedLoadFailed eds) -> do
           let ds = map (embedDiagToRepl exprSrc) eds
-          if incomplete exprSrc eds
+          if incomplete input exprSrc eds
             then pure (True, More input ds)
             else mapM_ report ds >> pure (False, Ready)
         Left err -> TIO.hPutStrLn stderr (T.pack (show err)) >> pure (False, Ready)
@@ -184,12 +185,14 @@ submit files (Session declarations _) interactive input
               hFlush stdout
               pure (True, Ready)
 
-incomplete :: T.Text -> [EmbedDiagnostic] -> Bool
-incomplete src eds =
+incomplete :: BS.ByteString -> T.Text -> [EmbedDiagnostic] -> Bool
+incomplete rawInput src eds =
   let totalLines = max 1 (length (T.splitOn "\n" src))
+      trimmed = T.stripEnd (TE.decodeUtf8Lenient rawInput)
+      endsOpen = not (T.null trimmed) && T.last trimmed `elem` ("+-*/(=[{," :: String)
       atEnd ed =
         let code = fromMaybe (edCode ed) (T.stripPrefix "emet/" (edCode ed))
-         in code `elem` ["E01100", "E01101", "E01001", "E01002"] && edLine ed >= totalLines - 1
+         in (code `elem` ["E01100", "E01101", "E01001", "E01002"] || (code == "E01009" && endsOpen)) && edLine ed >= totalLines - 1
    in not (null eds) && any atEnd eds
 
 -- Haskeline supplies the prefix in reverse order, with the suffix left in the editor.
@@ -281,7 +284,7 @@ run = do
                 let srcTxt = TE.decodeUtf8Lenient src
                 sources <- collectSessionSources files srcTxt
                 loadEntry sessionFile sources >>= \case
-                  Left (EmbedLoadFailed eds) | incomplete srcTxt eds -> loop ok (Declaration (src <> "\n" <> s))
+                  Left (EmbedLoadFailed eds) | incomplete src srcTxt eds -> loop ok (Declaration (src <> "\n" <> s))
                   _ -> commit ok src
             | otherwise -> loop ok (Declaration (src <> "\n" <> s))
           Ready | "import" : _ <- B8.words s -> commit ok s

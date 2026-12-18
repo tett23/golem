@@ -121,7 +121,6 @@ project, the texts of the editor by their paths, the first FileId of the
 .emet, given in the order they are read, and the manifest. ADR 0162 calls
 it with the .emet that @import of .gm and [[filters]] reach.
 -}
-
 loadFunctions :: Files -> Map FilePath Text -> FileId -> Manifest -> [FilePath] -> IO LoadedFunctions
 loadFunctions files overlay base manifest roots = do
   (diags, sources, prog) <- loadFunctionsWith loadEmbedProgram (requirementDiagnostics manifest) files overlay base roots
