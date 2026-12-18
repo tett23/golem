@@ -15,9 +15,8 @@
 @style theorem
 係数が有理数の楕円曲線 $E$ について、$E(\mathbb{Q})$ は有限生成アーベル群である。すなわち、有限個の点 $P_1, \ldots, P_r$ と有限群 $T$ があって、次の同型が成り立つ。
 
-@label eq-mordell
 ```math
-E(\mathbb{Q}) \cong T \oplus \mathbb{Z}^r, \qquad T = E(\mathbb{Q})_{\mathrm{tors}}
+E(\mathbb{Q}) \cong T \oplus \mathbb{Z}^r, \qquad T = E(\mathbb{Q})_{\mathrm{tors}} \label{eq-mordell}
 ```
 
 定理 [ref-number thm-mordell] は、1922 年にモーデルが証明した。のちにヴェイユが、数体の上の楕円曲線やアーベル多様体へ一般化したので、モーデル・ヴェイユの定理とも呼ばれる。$T$ は位数が有限の点のなす部分群で、[strong: ねじれ部分群]という。$r$ を $E$ の[strong: 階数]という。
@@ -85,10 +84,9 @@ $G/2G$ の代表元を $Q_1, \ldots, Q_s$ とする。任意の $P \in G$ に対
 
 点 $P = (x, y)$ に対し、三つの有理数 $x - e_1$, $x - e_2$, $x - e_3$ を考える。その積は $y^2$ なので平方数である。そこで、それぞれを平方数の掛け算の違いを無視して、すなわち $\mathbb{Q}^\times/(\mathbb{Q}^\times)^2$ の元として見る。$y = 0$ の点 $(e_i, 0)$ では $x - e_i = 0$ となって困るが、その成分だけは残りの二つの積で置き換える。こうして得られる写像を次のように書く。
 
-@label eq-descent-map
 ```math
 \varphi \colon E(\mathbb{Q}) \to \left( \mathbb{Q}^\times / (\mathbb{Q}^\times)^2 \right)^3, \qquad
-P \mapsto (x - e_1,\ x - e_2,\ x - e_3)
+P \mapsto (x - e_1,\ x - e_2,\ x - e_3) \label{eq-descent-map}
 ```
 
 @label thm-descent-map

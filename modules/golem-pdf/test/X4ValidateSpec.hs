@@ -29,7 +29,7 @@ withLedger :: (Ledger -> Assertion) -> Assertion
 withLedger k = loadLedger ledgerDir >>= either (assertFailure . T.unpack) k
 
 none :: Callers
-none = Callers [] []
+none = Callers [] [] []
 
 -- | The rows whose implementation is complete (Golem.Pdf.X4.Validate), and the reading of the file.
 completeRows :: [Text]
@@ -117,6 +117,7 @@ x4ValidateTests =
     "golem-pdf ADR 0017: the PDF/X-4 file-conformance checker"
     [ testCase "golem-pdf ADR 0017: the minimal PDF/X-4 of the tests has no preflight finding" $
         map x4Rule (verifyPdf (render minimalPdf)) @?= [],
+      externalProfileTests,
       testCase "golem-pdf ADR 0017 I2, I9: with the complete rules, the minimal PDF/X-4 conforms to the file requirements and lists the requirements outside the file" $
         withLedger $ \full -> do
           let v = check (only completeRows full) minimalPdf
@@ -164,7 +165,7 @@ x4ValidateTests =
           states (check full hexed) @?= states (check full direct'),
       testCase "golem-pdf ADR 0017 I5: the same PDF, ledger and lists give the same result twice" $
         withLedger $ \full -> do
-          let callers = Callers ["Corporate Blue"] ["Rouge"]
+          let callers = Callers ["Corporate Blue"] ["Rouge"] []
               pdf = render (separationPdf ["Corporate Blue", "シアン", "DIC 156"])
           validate full callers pdf @?= validate full callers pdf,
       testCase "golem-pdf ADR 0017 I6: a PDF whose broken cross-reference a repair could read does not conform" $
@@ -209,7 +210,7 @@ x4ValidateTests =
         withLedger $ \full -> do
           let pdf = render (separationPdf ["ｼｱﾝ", "cyan", "シアン 2"])
               v = validate full none pdf
-              plain = validate full (Callers ["ｼｱﾝ", "cyan", "シアン 2"] []) pdf
+              plain = validate full (Callers ["ｼｱﾝ", "cyan", "シアン 2"] [] []) pdf
           fmap adviceOutcome (adviceOf "X4-REC-10" v) @?= Just DoesNotFollow
           fmap adviceFindings (adviceOf "X4-REC-10" v) @?= Just (sort ["ｼｱﾝ", "cyan"])
           validationConclusion v @?= validationConclusion plain
@@ -218,10 +219,10 @@ x4ValidateTests =
         withLedger $ \full -> do
           let v = check full (separationPdf ["DIC 156", "Corporate Blue"])
           fmap adviceFindings (adviceOf "X4-REC-09" v) @?= Just ["Corporate Blue"]
-          validationConclusion v @?= validationConclusion (validate full (Callers ["Corporate Blue"] []) (render (separationPdf ["DIC 156", "Corporate Blue"])))
+          validationConclusion v @?= validationConclusion (validate full (Callers ["Corporate Blue"] [] []) (render (separationPdf ["DIC 156", "Corporate Blue"])))
           fmap adviceOutcome (adviceOf "X4-REC-09" (check full (separationPdf ["DIC 156", "PANTONE 185 C", "hks 43 k"]))) @?= Just Follows
-          fmap adviceOutcome (adviceOf "X4-REC-09" (validate full (Callers ["Corporate Blue"] []) (render (separationPdf ["CORPORATE BLUE"])))) @?= Just Follows
-          fmap adviceOutcome (adviceOf "X4-REC-10" (validate full (Callers [] ["Rouge"]) (render (separationPdf ["rouge"])))) @?= Just DoesNotFollow,
+          fmap adviceOutcome (adviceOf "X4-REC-09" (validate full (Callers ["Corporate Blue"] [] []) (render (separationPdf ["CORPORATE BLUE"])))) @?= Just Follows
+          fmap adviceOutcome (adviceOf "X4-REC-10" (validate full (Callers [] ["Rouge"] []) (render (separationPdf ["rouge"])))) @?= Just DoesNotFollow,
       testCase "golem-pdf ADR 0017 I9: the result lists the requirements outside the file and the SHA-256 of every table, whatever the conclusion" $
         withLedger $ \full ->
           forM_ [minimalPdf, pageWith "/PresSteps << >>" "" minimalPdf] $ \p -> do
@@ -469,3 +470,51 @@ evidenceTests =
     ]
   where
     repeated r = (r, r)
+
+externalProfileTests :: TestTree
+externalProfileTests =
+  testGroup
+    "golem-pdf ADR 0017: PDF/X-4p external profiles and embedded ledger"
+    [ testCase "golem-pdf ADR 0017: embeddedLedger matches loadLedger" $ do
+        disk <- loadLedger ledgerDir >>= either (assertFailure . T.unpack) pure
+        emb <- either (assertFailure . T.unpack) pure embeddedLedger
+        ledgerHashes emb @?= ledgerHashes disk,
+      testCase "golem-pdf ADR 0017: readExternalProfile rejects non-ICC bytes and accepts valid ICC profile" $ do
+        case readExternalProfile "not an icc profile" of
+          Left _ -> pure ()
+          Right _ -> assertFailure "expected non-ICC bytes to fail"
+        case readExternalProfile fakeCmykProfile of
+          Left err -> assertFailure (T.unpack err)
+          Right ep -> epSpace ep @?= "DeviceCMYK",
+      testCase "golem-pdf ADR 0017: PDF/X-4p without external profile is undecided on profile-dependent rules" $
+        withLedger $ \full -> do
+          let v = validate (only (completeRows <> ["X4P-01", "X4P-07", "X4P-08", "X4P-09", "X4P-10", "X4P-11", "X4P-12", "X4P-13", "X4P-14", "X4P-16", "X4P-19"]) full) (Callers [] [] []) (render pdfX4pMinimal)
+          validationConclusion v @?= Undecided
+          outcomeOf "X4P-07" v @?= Just Conforms
+          outcomeOf "X4P-16" v @?= Just Conforms
+          outcomeOf "X4P-19" v @?= Just Conforms
+          outcomeOf "X4P-11" v @?= Just (Undetermined Unreadable),
+      testCase "golem-pdf ADR 0017: PDF/X-4p with matching external profile conforms" $
+        withLedger $ \full -> do
+          let v = validate (only (completeRows <> ["X4P-01", "X4P-07", "X4P-08", "X4P-09", "X4P-10", "X4P-11", "X4P-12", "X4P-13", "X4P-14", "X4P-16", "X4P-19"]) full) (Callers [] [] [fakeCmykProfile]) (render pdfX4pMinimal)
+          validationConclusion v @?= ConformsToFileRequirements
+          outcomeOf "X4P-11" v @?= Just Conforms
+          outcomeOf "X4P-12" v @?= Just Conforms
+          outcomeOf "X4P-13" v @?= Just Conforms,
+      testCase "golem-pdf ADR 0017: PDF/X-4p with mismatching external profile violates X4P-11" $
+        withLedger $ \full -> do
+          let otherProfile = BS.take 128 fakeCmykProfile <> "\0\0\0\1" <> BS.drop 132 fakeCmykProfile
+              v = validate (only (completeRows <> ["X4P-01", "X4P-07", "X4P-08", "X4P-09", "X4P-10", "X4P-11", "X4P-12", "X4P-13", "X4P-14", "X4P-16", "X4P-19"]) full) (Callers [] [] [otherProfile]) (render pdfX4pMinimal)
+          validationConclusion v @?= Nonconforming
+          outcomeOf "X4P-11" v @?= Just Violates
+    ]
+  where
+    pdfX4pMinimal =
+      let xmp4p =
+            let (before, rest) = BS.breakSubstring "<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>" minimalXmp
+             in before <> "<pdfxid:GTS_PDFXVersion>PDF/X-4p</pdfxid:GTS_PDFXVersion>" <> BS.drop (BS.length "<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>") rest
+          intent4p =
+            "<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (JC200103) /RegistryName (http://www.color.org) /DestOutputProfileRef << /ProfileName (Fake CMYK) /URLs [<< /FS /URL /F (https://example.com/fake.icc) >>] /CheckSum <"
+              <> hexOf (either (error . T.unpack) epMd5 (readExternalProfile fakeCmykProfile))
+              <> "> /ProfileCS (CMYK) /ICCVersion <02100000> >> >>"
+       in setObject 4 intent4p (setObject 3 (stream "/Type /Metadata /Subtype /XML" xmp4p) minimalPdf)

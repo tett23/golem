@@ -9,44 +9,41 @@
 
 @label lem-po-type-subst
 @style lemma
-$\Gamma \vdash M : A$ ならば、任意の型 $B$ について $\Gamma[\alpha := B] \vdash M[\alpha := B] : A[\alpha := B]$ である。ここで $[\alpha := B]$ は、文脈、項の注釈、型の中の $\alpha$ をすべて $B$ に置き換える代入である。
+$\Gamma \vdash M : A$ ならば、任意の型 $B$ について $\Gamma\lbrack \alpha := B] \vdash M\lbrack \alpha := B] : A\lbrack \alpha := B]$ である。ここで $\lbrack \alpha := B]$ は、文脈、項の注釈、型の中の $\alpha$ をすべて $B$ に置き換える代入である。
 
 補題 [ref-number lem-po-type-subst] は、導出木の全体に同じ代入を施せば示せる。
 
 しかし、この補題だけでは足りない。代入は項の外から一度だけ施すものであり、一つのプログラムの中で同じ関数を二つの型で使うことはできない。たとえば次の項は、関数 $f$ を $\mathsf{Bool}$ と $\mathsf{Nat}$ の両方に適用しようとしている。
 
-@label eq-po-twouses
 ```math
-(\lambda f{:}\alpha \to \alpha.\, \mathsf{if}\ f\, \mathsf{true}\ \mathsf{then}\ f\, \mathsf{0}\ \mathsf{else}\ \mathsf{0})\, (\lambda x{:}\alpha.\, x)
+(\lambda f{:}\alpha \to \alpha.\, \mathsf{if}\ f\, \mathsf{true}\ \mathsf{then}\ f\, \mathsf{0}\ \mathsf{else}\ \mathsf{0})\, (\lambda x{:}\alpha.\, x) \label{eq-po-twouses}
 ```
 
 $f\, \mathsf{true}$ の型付けには $\alpha = \mathsf{Bool}$ が、$f\, \mathsf{0}$ の型付けには $\alpha = \mathsf{Nat}$ が要る。$\alpha$ にどんな型を代入しても両方は満たせないので、式 [ref-number eq-po-twouses] には型がつかない。一つの項を複数の型で使えるようにする仕組みを[strong: 多相]（parametric polymorphism）という。この章では、型を項の引数として明示的に渡す System F と、多相を型推論と両立させる Hindley–Milner の型システムを順に見る。
 
 ## System F
 
-System F は、ジラールとレイノルズが独立に導入した体系である。型の中に全称量化 $\forall \alpha.\, A$ を置き、項の側には型を受け取る抽象 $\Lambda \alpha.\, M$ と、項に型を渡す適用 $M\, [A]$ を置く。例を書くため、基本型 $\mathsf{Bool}$, $\mathsf{Nat}$ と定数も残しておく。
+System F は、ジラールとレイノルズが独立に導入した体系である。型の中に全称量化 $\forall \alpha.\, A$ を置き、項の側には型を受け取る抽象 $\Lambda \alpha.\, M$ と、項に型を渡す適用 $M\, \lbrack A]$ を置く。例を書くため、基本型 $\mathsf{Bool}$, $\mathsf{Nat}$ と定数も残しておく。
 
-@label eq-po-f-syntax
 ```math
 \begin{aligned}
 A, B &::= \alpha \mid \mathsf{Bool} \mid \mathsf{Nat} \mid A \to B \mid \forall \alpha.\, A \\
 M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \Lambda \alpha.\, M \mid M\, [A] \mid \mathsf{true} \mid \cdots \\
 \Gamma &::= \emptyset \mid \Gamma, x : A \mid \Gamma, \alpha
-\end{aligned}
+\end{aligned} \label{eq-po-f-syntax}
 ```
 
-$\forall \alpha.\, A$ の $\alpha$ は $A$ の中で束縛され、束縛された型変数の名前は付け替えてよい。型の代入 $A[\alpha := B]$ は、項の代入と同じく捕獲を避けて行う。文脈は項の変数の型の宣言に加えて、型変数の宣言 $\alpha$ を持つ。型変数の宣言は、その型変数がそこから先で使われてよいことを表す。
+$\forall \alpha.\, A$ の $\alpha$ は $A$ の中で束縛され、束縛された型変数の名前は付け替えてよい。型の代入 $A\lbrack \alpha := B]$ は、項の代入と同じく捕獲を避けて行う。文脈は項の変数の型の宣言に加えて、型変数の宣言 $\alpha$ を持つ。型変数の宣言は、その型変数がそこから先で使われてよいことを表す。
 
 @label def-po-f-typing
 @style definition
 :::
 System F の型付け規則は、T‐Var、T‐Abs、T‐App に次の二つを加えたものである。
 
-@nonumber
 ```math
-\infrule{T‐TAbs}{\Gamma, \alpha \vdash M : A}{\Gamma \vdash \Lambda \alpha.\, M : \forall \alpha.\, A}
+\dfrac{\Gamma, \alpha \vdash M : A}{\Gamma \vdash \Lambda \alpha.\, M : \forall \alpha.\, A}\;\mathsf{T‐TAbs}
 \qquad
-\infrule{T‐TApp}{\Gamma \vdash M : \forall \alpha.\, A}{\Gamma \vdash M\, [B] : A[\alpha := B]}
+\dfrac{\Gamma \vdash M : \forall \alpha.\, A}{\Gamma \vdash M\, [B] : A[\alpha := B]}\;\mathsf{T‐TApp}
 ```
 
 T‐TAbs では、$\alpha$ が $\Gamma$ に現れないことを条件とする。必要なら束縛された $\alpha$ の名前を付け替える。
@@ -54,11 +51,10 @@ T‐TAbs では、$\alpha$ が $\Gamma$ に現れないことを条件とする�
 
 T‐TAbs の条件は重要である。$\Gamma$ がすでに $\alpha$ について何かを仮定しているなら、$M$ が「どんな $\alpha$ についても」型 $A$ を持つとは言えないからである。評価の規則には、通常の $\beta$ 簡約に加えて、型の適用を消す次の規則を置く。
 
-@label eq-po-tbeta
 ```math
 (\lambda x{:}A.\, M)\, N \to_\beta M[x := N]
 \qquad
-(\Lambda \alpha.\, M)\, [B] \to_\beta M[\alpha := B]
+(\Lambda \alpha.\, M)\, [B] \to_\beta M[\alpha := B] \label{eq-po-tbeta}
 ```
 
 @label ex-po-id
@@ -66,26 +62,23 @@ T‐TAbs の条件は重要である。$\Gamma$ がすでに $\alpha$ につい�
 :::
 多相の恒等関数 $\mathsf{id} = \Lambda \alpha.\, \lambda x{:}\alpha.\, x$ の導出木は次のとおりである。
 
-@nonumber
 ```math
-\infrule{T‐TAbs}{\infrule{T‐Abs}{\infrule{T‐Var}{x : \alpha \in (\alpha, x : \alpha)}{\alpha, x : \alpha \vdash x : \alpha}}{\alpha \vdash \lambda x{:}\alpha.\, x : \alpha \to \alpha}}{\vdash \Lambda \alpha.\, \lambda x{:}\alpha.\, x : \forall \alpha.\, \alpha \to \alpha}
+\dfrac{\dfrac{\dfrac{x : \alpha \in (\alpha, x : \alpha)}{\alpha, x : \alpha \vdash x : \alpha}\;\mathsf{T‐Var}}{\alpha \vdash \lambda x{:}\alpha.\, x : \alpha \to \alpha}\;\mathsf{T‐Abs}}{\vdash \Lambda \alpha.\, \lambda x{:}\alpha.\, x : \forall \alpha.\, \alpha \to \alpha}\;\mathsf{T‐TAbs}
 ```
 
 この導出を $\mathcal{D}_{\mathsf{id}}$ とおく。$\mathsf{id}$ を $\mathsf{Bool}$ で使うには、型 $\mathsf{Bool}$ を渡してから値を渡す。
 
-@nonumber
 ```math
-\infrule{T‐App}{\infrule{T‐TApp}{\dfrac{\mathcal{D}_{\mathsf{id}}}{\vdash \mathsf{id} : \forall \alpha.\, \alpha \to \alpha}}{\vdash \mathsf{id}\, [\mathsf{Bool}] : \mathsf{Bool} \to \mathsf{Bool}} \qquad \infrule{T‐True}{}{\vdash \mathsf{true} : \mathsf{Bool}}}{\vdash \mathsf{id}\, [\mathsf{Bool}]\, \mathsf{true} : \mathsf{Bool}}
+\dfrac{\dfrac{\dfrac{\mathcal{D}_{\mathsf{id}}}{\vdash \mathsf{id} : \forall \alpha.\, \alpha \to \alpha}}{\vdash \mathsf{id}\, [\mathsf{Bool}] : \mathsf{Bool} \to \mathsf{Bool}}\;\mathsf{T‐TApp} \qquad \dfrac{}{\vdash \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐True}}{\vdash \mathsf{id}\, [\mathsf{Bool}]\, \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐App}
 ```
 
-評価は $\mathsf{id}\, [\mathsf{Bool}]\, \mathsf{true} \to_\beta (\lambda x{:}\mathsf{Bool}.\, x)\, \mathsf{true} \to_\beta \mathsf{true}$ と進む。$\mathsf{id}\, [\mathsf{Nat}]\, \mathsf{0}$ も同じ $\mathsf{id}$ から型がつく。
+評価は $\mathsf{id}\, \lbrack \mathsf{Bool}]\, \mathsf{true} \to_\beta (\lambda x{:}\mathsf{Bool}.\, x)\, \mathsf{true} \to_\beta \mathsf{true}$ と進む。$\mathsf{id}\, \lbrack \mathsf{Nat}]\, \mathsf{0}$ も同じ $\mathsf{id}$ から型がつく。
 :::
 
 System F では、関数の引数を多相にすることもできる。式 [ref-number eq-po-twouses] の $f$ に型 $\forall \alpha.\, \alpha \to \alpha$ をつけ、使う場所ごとに型を渡せばよい。もっと極端な例が自己適用である。型 $\forall \alpha.\, \alpha \to \alpha$ を $I$ と略記し、文脈 $x : I$ を $\Gamma_x$ とおく。
 
-@label eq-po-selfapp
 ```math
-\infrule{T‐Abs}{\infrule{T‐App}{\infrule{T‐TApp}{\infrule{T‐Var}{}{\Gamma_x \vdash x : I}}{\Gamma_x \vdash x\, [I] : I \to I} \qquad \infrule{T‐Var}{}{\Gamma_x \vdash x : I}}{\Gamma_x \vdash x\, [I]\, x : I}}{\vdash \lambda x{:}I.\, x\, [I]\, x : I \to I}
+\dfrac{\dfrac{\dfrac{\dfrac{}{\Gamma_x \vdash x : I}\;\mathsf{T‐Var}}{\Gamma_x \vdash x\, [I] : I \to I}\;\mathsf{T‐TApp} \qquad \dfrac{}{\Gamma_x \vdash x : I}\;\mathsf{T‐Var}}{\Gamma_x \vdash x\, [I]\, x : I}\;\mathsf{T‐App}}{\vdash \lambda x{:}I.\, x\, [I]\, x : I \to I}\;\mathsf{T‐Abs} \label{eq-po-selfapp}
 ```
 
 T‐TApp で $\alpha$ に代入した $I$ は、$\forall$ を含む型、しかも $x$ の型そのものである。$\forall \alpha$ の $\alpha$ は $\forall$ を含むすべての型を動く。この性質を[strong: 非可述性]（impredicativity）という。単純型付きラムダ計算では、$\lambda x.\, x\, x$ に型がつかないことを第 [ref-number ch-stlc] 章で見た。System F では、型の適用をはさむことで自己適用に型がつく。
@@ -101,7 +94,6 @@ System F では、真偽値や自然数を基本型として持たなくても�
 :::
 真偽値の型と自然数の型を次のように定める。
 
-@nonumber
 ```math
 \mathsf{Bool}_F = \forall \alpha.\, \alpha \to \alpha \to \alpha
 \qquad
@@ -113,30 +105,26 @@ System F では、真偽値や自然数を基本型として持たなくても�
 
 $\mathsf{Nat}_F$ の型は、自然数を「関数 $s$ を何回繰り返すか」として読むことを型で表している。結果の型 $\alpha$ は使う側が選ぶ。ペアノ数の後者関数は次のように書ける。
 
-@label eq-po-succ
 ```math
-\mathsf{succ} = \lambda n{:}\mathsf{Nat}_F.\, \Lambda \alpha.\, \lambda s{:}\alpha \to \alpha.\, \lambda z{:}\alpha.\, s\, (n\, [\alpha]\, s\, z)
+\mathsf{succ} = \lambda n{:}\mathsf{Nat}_F.\, \Lambda \alpha.\, \lambda s{:}\alpha \to \alpha.\, \lambda z{:}\alpha.\, s\, (n\, [\alpha]\, s\, z) \label{eq-po-succ}
 ```
 
-$n$ が $c_k$ なら、$n\, [\alpha]\, s\, z$ は $s^k\, z$ に簡約され、その外側にもう一つ $s$ がつく。$\mathsf{succ}$ の型が $\mathsf{Nat}_F \to \mathsf{Nat}_F$ であることを導出木で確かめる。文脈 $n : \mathsf{Nat}_F,\ \alpha,\ s : \alpha \to \alpha,\ z : \alpha$ を $\Gamma_3$ とおく。まず $n$ に型と関数 $s$ を渡す部分の導出木を $\mathcal{D}_3$ とする。
+$n$ が $c_k$ なら、$n\, \lbrack \alpha]\, s\, z$ は $s^k\, z$ に簡約され、その外側にもう一つ $s$ がつく。$\mathsf{succ}$ の型が $\mathsf{Nat}_F \to \mathsf{Nat}_F$ であることを導出木で確かめる。文脈 $n : \mathsf{Nat}_F,\ \alpha,\ s : \alpha \to \alpha,\ z : \alpha$ を $\Gamma_3$ とおく。まず $n$ に型と関数 $s$ を渡す部分の導出木を $\mathcal{D}_3$ とする。
 
-@nonumber
 ```math
-\mathcal{D}_3 =\ \infrule{T‐App}{\infrule{T‐TApp}{\infrule{T‐Var}{}{\Gamma_3 \vdash n : \mathsf{Nat}_F}}{\Gamma_3 \vdash n\, [\alpha] : (\alpha \to \alpha) \to \alpha \to \alpha} \quad \infrule{T‐Var}{}{\Gamma_3 \vdash s : \alpha \to \alpha}}{\Gamma_3 \vdash n\, [\alpha]\, s : \alpha \to \alpha}
+\mathcal{D}_3 =\ \dfrac{\dfrac{\dfrac{}{\Gamma_3 \vdash n : \mathsf{Nat}_F}\;\mathsf{T‐Var}}{\Gamma_3 \vdash n\, [\alpha] : (\alpha \to \alpha) \to \alpha \to \alpha}\;\mathsf{T‐TApp} \quad \dfrac{}{\Gamma_3 \vdash s : \alpha \to \alpha}\;\mathsf{T‐Var}}{\Gamma_3 \vdash n\, [\alpha]\, s : \alpha \to \alpha}\;\mathsf{T‐App}
 ```
 
 $\mathcal{D}_3$ の下に T‐App を二段足すと本体の型がわかる。
 
-@nonumber
 ```math
-\infrule{T‐App}{\infrule{T‐Var}{}{\Gamma_3 \vdash s : \alpha \to \alpha} \quad \infrule{T‐App}{\dfrac{\mathcal{D}_3}{\Gamma_3 \vdash n\, [\alpha]\, s : \alpha \to \alpha} \quad \infrule{T‐Var}{}{\Gamma_3 \vdash z : \alpha}}{\Gamma_3 \vdash n\, [\alpha]\, s\, z : \alpha}}{\Gamma_3 \vdash s\, (n\, [\alpha]\, s\, z) : \alpha}
+\dfrac{\dfrac{}{\Gamma_3 \vdash s : \alpha \to \alpha}\;\mathsf{T‐Var} \quad \dfrac{\dfrac{\mathcal{D}_3}{\Gamma_3 \vdash n\, [\alpha]\, s : \alpha \to \alpha} \quad \dfrac{}{\Gamma_3 \vdash z : \alpha}\;\mathsf{T‐Var}}{\Gamma_3 \vdash n\, [\alpha]\, s\, z : \alpha}\;\mathsf{T‐App}}{\Gamma_3 \vdash s\, (n\, [\alpha]\, s\, z) : \alpha}\;\mathsf{T‐App}
 ```
 
 ここから T‐Abs を二回（$z$ と $s$）、T‐TAbs を一回、T‐Abs を一回（$n$）使うと $\vdash \mathsf{succ} : \mathsf{Nat}_F \to \mathsf{Nat}_F$ が得られる。T‐TAbs の段の文脈は $n : \mathsf{Nat}_F$ だけであり、$\mathsf{Nat}_F$ の中の $\alpha$ は束縛されているので、条件「$\alpha$ が文脈に現れない」は満たされる。
 
 $\mathsf{succ}\, c_1$ を簡約すると $c_2$ になる。一段目は項の $\beta$ 簡約、二段目は型の $\beta$ 簡約で、最後に項の $\beta$ 簡約を二回使う。
 
-@nonumber
 ```math
 \begin{aligned}
 \mathsf{succ}\, c_1
@@ -148,7 +136,6 @@ $\mathsf{succ}\, c_1$ を簡約すると $c_2$ になる。一段目は項の $\
 
 加法も同じ考えで書ける。
 
-@nonumber
 ```math
 \mathsf{plus} = \lambda m{:}\mathsf{Nat}_F.\, \lambda n{:}\mathsf{Nat}_F.\, \Lambda \alpha.\, \lambda s{:}\alpha \to \alpha.\, \lambda z{:}\alpha.\, m\, [\alpha]\, s\, (n\, [\alpha]\, s\, z)
 ```
@@ -168,7 +155,6 @@ System F は表現力が高い反面、型の注釈を書かずに済ませる�
 
 ML や Haskell の型システムの核は、ヒンドリーとミルナーが独立に見つけた体系である。以下では HM と略す。HM は二つの制限によって型推論を可能にする。一つめに、$\forall$ は型の一番外側にしか置けない。二つめに、多相な型を持てるのは $\mathsf{let}$ で束縛した変数だけで、$\lambda$ で束縛した変数は一つの型しか持たない。
 
-@nonumber
 ```math
 \begin{aligned}
 \tau &::= \alpha \mid \mathsf{Bool} \mid \mathsf{Nat} \mid \tau_1 \to \tau_2 & &\text{（単相型）} \\
@@ -177,55 +163,51 @@ M, N &::= x \mid \lambda x.\, M \mid M\, N \mid \mathsf{let}\ x = M\ \mathsf{in}
 \end{aligned}
 ```
 
-項には型の注釈が無い。型スキーム $\sigma = \forall \alpha_1 \ldots \forall \alpha_n.\, \tau$ の束縛変数に単相型 $\tau_1, \ldots, \tau_n$ を代入した型 $\tau[\alpha_1 := \tau_1, \ldots, \alpha_n := \tau_n]$ を $\sigma$ の[strong: 具体化]（instance）といい、$\sigma \geq \tau'$ と書く。文脈 $\Gamma$ は変数に型スキームを割り当て、$\Gamma$ に自由に現れる型変数の集合を $\mathrm{FTV}(\Gamma)$ と書く。
+項には型の注釈が無い。型スキーム $\sigma = \forall \alpha_1 \ldots \forall \alpha_n.\, \tau$ の束縛変数に単相型 $\tau_1, \ldots, \tau_n$ を代入した型 $\tau\lbrack \alpha_1 := \tau_1, \ldots, \alpha_n := \tau_n]$ を $\sigma$ の[strong: 具体化]（instance）といい、$\sigma \geq \tau'$ と書く。文脈 $\Gamma$ は変数に型スキームを割り当て、$\Gamma$ に自由に現れる型変数の集合を $\mathrm{FTV}(\Gamma)$ と書く。
 
 @label def-po-hm
 @style definition
 :::
 HM の型付け規則を次のように定める。HM‐Gen では $\alpha \notin \mathrm{FTV}(\Gamma)$ を条件とする。
 
-@nonumber
 ```math
 \begin{gather*}
-\infrule{HM‐Var}{x : \sigma \in \Gamma}{\Gamma \vdash x : \sigma}
+\dfrac{x : \sigma \in \Gamma}{\Gamma \vdash x : \sigma}\;\mathsf{HM‐Var}
 \qquad
-\infrule{HM‐Inst}{\Gamma \vdash M : \forall \alpha.\, \sigma}{\Gamma \vdash M : \sigma[\alpha := \tau]}
+\dfrac{\Gamma \vdash M : \forall \alpha.\, \sigma}{\Gamma \vdash M : \sigma[\alpha := \tau]}\;\mathsf{HM‐Inst}
 \qquad
-\infrule{HM‐Gen}{\Gamma \vdash M : \sigma}{\Gamma \vdash M : \forall \alpha.\, \sigma}
+\dfrac{\Gamma \vdash M : \sigma}{\Gamma \vdash M : \forall \alpha.\, \sigma}\;\mathsf{HM‐Gen}
 \\[2ex]
-\infrule{HM‐Abs}{\Gamma, x : \tau_1 \vdash M : \tau_2}{\Gamma \vdash \lambda x.\, M : \tau_1 \to \tau_2}
+\dfrac{\Gamma, x : \tau_1 \vdash M : \tau_2}{\Gamma \vdash \lambda x.\, M : \tau_1 \to \tau_2}\;\mathsf{HM‐Abs}
 \qquad
-\infrule{HM‐App}{\Gamma \vdash M : \tau_1 \to \tau_2 \qquad \Gamma \vdash N : \tau_1}{\Gamma \vdash M\, N : \tau_2}
+\dfrac{\Gamma \vdash M : \tau_1 \to \tau_2 \qquad \Gamma \vdash N : \tau_1}{\Gamma \vdash M\, N : \tau_2}\;\mathsf{HM‐App}
 \\[2ex]
-\infrule{HM‐Let}{\Gamma \vdash M : \sigma \qquad \Gamma, x : \sigma \vdash N : \tau}{\Gamma \vdash \mathsf{let}\ x = M\ \mathsf{in}\ N : \tau}
+\dfrac{\Gamma \vdash M : \sigma \qquad \Gamma, x : \sigma \vdash N : \tau}{\Gamma \vdash \mathsf{let}\ x = M\ \mathsf{in}\ N : \tau}\;\mathsf{HM‐Let}
 \end{gather*}
 ```
 :::
 
-HM‐Abs の仮定 $x : \tau_1$ が単相型であり、HM‐Let の仮定 $x : \sigma$ が型スキームであることが、二つめの制限を表している。HM‐Gen は、文脈が何も仮定していない型変数を量化して一般化する。HM‐Inst は、量化された型変数に単相型を入れて具体化する。System F の T‐TAbs と T‐TApp が項の中に $\Lambda$ と $[\,\cdot\,]$ として現れたのに対し、HM ではこの二つが項に跡を残さない。
+HM‐Abs の仮定 $x : \tau_1$ が単相型であり、HM‐Let の仮定 $x : \sigma$ が型スキームであることが、二つめの制限を表している。HM‐Gen は、文脈が何も仮定していない型変数を量化して一般化する。HM‐Inst は、量化された型変数に単相型を入れて具体化する。System F の T‐TAbs と T‐TApp が項の中に $\Lambda$ と $\lbrack \,\cdot\,]$ として現れたのに対し、HM ではこの二つが項に跡を残さない。
 
 @label ex-po-let
 @style example
 :::
 $\mathsf{let}\ i = \lambda x.\, x\ \mathsf{in}\ i\, i$ に型をつける。まず $\lambda x.\, x$ を一般化する導出木 $\mathcal{D}_4$ を作る。文脈が空なので HM‐Gen の条件は満たされる。
 
-@nonumber
 ```math
-\mathcal{D}_4 =\ \infrule{HM‐Gen}{\infrule{HM‐Abs}{\infrule{HM‐Var}{}{x : \alpha \vdash x : \alpha}}{\vdash \lambda x.\, x : \alpha \to \alpha}}{\vdash \lambda x.\, x : \forall \alpha.\, \alpha \to \alpha}
+\mathcal{D}_4 =\ \dfrac{\dfrac{\dfrac{}{x : \alpha \vdash x : \alpha}\;\mathsf{HM‐Var}}{\vdash \lambda x.\, x : \alpha \to \alpha}\;\mathsf{HM‐Abs}}{\vdash \lambda x.\, x : \forall \alpha.\, \alpha \to \alpha}\;\mathsf{HM‐Gen}
 ```
 
 型スキーム $\forall \alpha.\, \alpha \to \alpha$ を $\sigma_I$、文脈 $i : \sigma_I$ を $\Gamma_i$ とおく。本体では $i$ を二回、別の型に具体化する。左の $i$ では $\alpha := \beta \to \beta$、右の $i$ では $\alpha := \beta$ である。次の導出木を $\mathcal{D}_5$ とおく。
 
-@nonumber
 ```math
-\infrule{HM‐App}{\infrule{HM‐Inst}{\infrule{HM‐Var}{}{\Gamma_i \vdash i : \sigma_I}}{\Gamma_i \vdash i : (\beta \to \beta) \to (\beta \to \beta)} \quad \infrule{HM‐Inst}{\infrule{HM‐Var}{}{\Gamma_i \vdash i : \sigma_I}}{\Gamma_i \vdash i : \beta \to \beta}}{\Gamma_i \vdash i\, i : \beta \to \beta}
+\dfrac{\dfrac{\dfrac{}{\Gamma_i \vdash i : \sigma_I}\;\mathsf{HM‐Var}}{\Gamma_i \vdash i : (\beta \to \beta) \to (\beta \to \beta)}\;\mathsf{HM‐Inst} \quad \dfrac{\dfrac{}{\Gamma_i \vdash i : \sigma_I}\;\mathsf{HM‐Var}}{\Gamma_i \vdash i : \beta \to \beta}\;\mathsf{HM‐Inst}}{\Gamma_i \vdash i\, i : \beta \to \beta}\;\mathsf{HM‐App}
 ```
 
 二つを HM‐Let でつなぐと、項全体の型 $\beta \to \beta$ が得られる。最後に HM‐Gen を使えば $\forall \beta.\, \beta \to \beta$ にもなる。
 
-@nonumber
 ```math
-\infrule{HM‐Let}{\dfrac{\mathcal{D}_4}{\vdash \lambda x.\, x : \forall \alpha.\, \alpha \to \alpha} \qquad \dfrac{\mathcal{D}_5}{\Gamma_i \vdash i\, i : \beta \to \beta}}{\vdash \mathsf{let}\ i = \lambda x.\, x\ \mathsf{in}\ i\, i : \beta \to \beta}
+\dfrac{\dfrac{\mathcal{D}_4}{\vdash \lambda x.\, x : \forall \alpha.\, \alpha \to \alpha} \qquad \dfrac{\mathcal{D}_5}{\Gamma_i \vdash i\, i : \beta \to \beta}}{\vdash \mathsf{let}\ i = \lambda x.\, x\ \mathsf{in}\ i\, i : \beta \to \beta}\;\mathsf{HM‐Let}
 ```
 :::
 
@@ -233,12 +215,11 @@ $\mathsf{let}\ i = \lambda x.\, x\ \mathsf{in}\ i\, i$ に型をつける。ま�
 
 定義 [ref-number def-po-hm] の規則は、HM‐Inst と HM‐Gen をどこで使ってもよいので、項の形から導出木の形が一つに決まらない。型推論の算法は、二つの規則の使い場所を固定した次の形を使う。型スキームの一般化を $\mathrm{Gen}(\Gamma, \tau) = \forall \vec{\alpha}.\, \tau$（$\vec{\alpha}$ は $\tau$ に自由に現れて $\Gamma$ に自由に現れない型変数のすべて）と書く。
 
-@nonumber
 ```math
 \begin{gather*}
-\infrule{HM‐Var'}{x : \sigma \in \Gamma \qquad \sigma \geq \tau}{\Gamma \vdash x : \tau}
+\dfrac{x : \sigma \in \Gamma \qquad \sigma \geq \tau}{\Gamma \vdash x : \tau}\;\mathsf{HM‐Var'}
 \\[2ex]
-\infrule{HM‐Let'}{\Gamma \vdash M : \tau_1 \qquad \Gamma, x : \mathrm{Gen}(\Gamma, \tau_1) \vdash N : \tau_2}{\Gamma \vdash \mathsf{let}\ x = M\ \mathsf{in}\ N : \tau_2}
+\dfrac{\Gamma \vdash M : \tau_1 \qquad \Gamma, x : \mathrm{Gen}(\Gamma, \tau_1) \vdash N : \tau_2}{\Gamma \vdash \mathsf{let}\ x = M\ \mathsf{in}\ N : \tau_2}\;\mathsf{HM‐Let'}
 \end{gather*}
 ```
 
@@ -253,14 +234,13 @@ $\mathsf{let}\ i = \lambda x.\, x\ \mathsf{in}\ i\, i$ に型をつける。ま�
 :::
 判断 $\Gamma \vdash M : \tau \mid C$ は「$M$ の型は $\tau$ であり、そのためには等式の集合 $C$ が成り立たねばならない」と読む。$\mathsf{let}$ と定数を除いた部分の規則は次のとおりである。C‐Abs の $\alpha$ と C‐App の $\beta$ は、ほかのどこにも現れない新しい型変数とする。
 
-@nonumber
 ```math
 \begin{gather*}
-\infrule{C‐Var}{x : \tau \in \Gamma}{\Gamma \vdash x : \tau \mid \emptyset}
+\dfrac{x : \tau \in \Gamma}{\Gamma \vdash x : \tau \mid \emptyset}\;\mathsf{C‐Var}
 \qquad
-\infrule{C‐Abs}{\Gamma, x : \alpha \vdash M : \tau \mid C}{\Gamma \vdash \lambda x.\, M : \alpha \to \tau \mid C}
+\dfrac{\Gamma, x : \alpha \vdash M : \tau \mid C}{\Gamma \vdash \lambda x.\, M : \alpha \to \tau \mid C}\;\mathsf{C‐Abs}
 \\[2ex]
-\infrule{C‐App}{\Gamma \vdash M : \tau_1 \mid C_1 \qquad \Gamma \vdash N : \tau_2 \mid C_2}{\Gamma \vdash M\, N : \beta \mid C_1 \cup C_2 \cup \{\tau_1 = \tau_2 \to \beta\}}
+\dfrac{\Gamma \vdash M : \tau_1 \mid C_1 \qquad \Gamma \vdash N : \tau_2 \mid C_2}{\Gamma \vdash M\, N : \beta \mid C_1 \cup C_2 \cup \{\tau_1 = \tau_2 \to \beta\}}\;\mathsf{C‐App}
 \end{gather*}
 ```
 :::
@@ -270,25 +250,24 @@ $\mathsf{let}\ i = \lambda x.\, x\ \mathsf{in}\ i\, i$ に型をつける。ま�
 @label def-po-unify
 @style definition
 :::
-単一化の規則を次のように定める。$\theta \circ [\alpha := \tau]$ は、先に $[\alpha := \tau]$ を、次に $\theta$ を施す代入であり、$C[\alpha := \tau]$ は $C$ のすべての等式の両辺に $[\alpha := \tau]$ を施したものである。
+単一化の規則を次のように定める。$\theta \circ \lbrack \alpha := \tau]$ は、先に $\lbrack \alpha := \tau]$ を、次に $\theta$ を施す代入であり、$C\lbrack \alpha := \tau]$ は $C$ のすべての等式の両辺に $\lbrack \alpha := \tau]$ を施したものである。
 
-@nonumber
 ```math
 \begin{gather*}
-\infrule{U‐Empty}{}{\emptyset \Downarrow [\,]}
+\dfrac{}{\emptyset \Downarrow [\,]}\;\mathsf{U‐Empty}
 \qquad
-\infrule{U‐Same}{C \Downarrow \theta}{\{\tau = \tau\} \cup C \Downarrow \theta}
+\dfrac{C \Downarrow \theta}{\{\tau = \tau\} \cup C \Downarrow \theta}\;\mathsf{U‐Same}
 \\[2ex]
-\infrule{U‐VarL}{\alpha \notin \mathrm{FTV}(\tau) \qquad C[\alpha := \tau] \Downarrow \theta}{\{\alpha = \tau\} \cup C \Downarrow \theta \circ [\alpha := \tau]}
+\dfrac{\alpha \notin \mathrm{FTV}(\tau) \qquad C[\alpha := \tau] \Downarrow \theta}{\{\alpha = \tau\} \cup C \Downarrow \theta \circ [\alpha := \tau]}\;\mathsf{U‐VarL}
 \\[2ex]
-\infrule{U‐VarR}{\alpha \notin \mathrm{FTV}(\tau) \qquad C[\alpha := \tau] \Downarrow \theta}{\{\tau = \alpha\} \cup C \Downarrow \theta \circ [\alpha := \tau]}
+\dfrac{\alpha \notin \mathrm{FTV}(\tau) \qquad C[\alpha := \tau] \Downarrow \theta}{\{\tau = \alpha\} \cup C \Downarrow \theta \circ [\alpha := \tau]}\;\mathsf{U‐VarR}
 \\[2ex]
-\infrule{U‐Arrow}{\{\tau_1 = \tau'_1,\ \tau_2 = \tau'_2\} \cup C \Downarrow \theta}{\{\tau_1 \to \tau_2 = \tau'_1 \to \tau'_2\} \cup C \Downarrow \theta}
+\dfrac{\{\tau_1 = \tau'_1,\ \tau_2 = \tau'_2\} \cup C \Downarrow \theta}{\{\tau_1 \to \tau_2 = \tau'_1 \to \tau'_2\} \cup C \Downarrow \theta}\;\mathsf{U‐Arrow}
 \end{gather*}
 ```
 :::
 
-$[\,]$ は何も変えない恒等の代入である。U‐VarL と U‐VarR の前提 $\alpha \notin \mathrm{FTV}(\tau)$ を[strong: 出現検査]（occurs check）という。どの規則も使えない等式が残ると、単一化は失敗する。失敗するのは、$\mathsf{Bool} = \tau_1 \to \tau_2$ のように形の違う型の等式が残る場合と、$\alpha = \alpha \to \beta$ のように出現検査に引っかかる等式が残る場合である。
+$\lbrack \,]$ は何も変えない恒等の代入である。U‐VarL と U‐VarR の前提 $\alpha \notin \mathrm{FTV}(\tau)$ を[strong: 出現検査]（occurs check）という。どの規則も使えない等式が残ると、単一化は失敗する。失敗するのは、$\mathsf{Bool} = \tau_1 \to \tau_2$ のように形の違う型の等式が残る場合と、$\alpha = \alpha \to \beta$ のように出現検査に引っかかる等式が残る場合である。
 
 @label thm-po-robinson
 @style theorem
@@ -302,9 +281,8 @@ $C$ に単一化子があれば、定義 [ref-number def-po-unify] の規則で 
 
 項 $\lambda f.\, \lambda x.\, f\, (f\, x)$ の型を推論する。C‐Abs で $f : \alpha$、$x : \beta$ とおき、文脈 $f : \alpha,\ x : \beta$ を $\Gamma_6$ とする。内側の $f\, x$ には新しい型変数 $\gamma$ を、外側の適用には $\delta$ を割り当てる。集まる制約を $C_0 = \{\alpha = \beta \to \gamma,\ \alpha = \gamma \to \delta\}$ とおく。
 
-@nonumber
 ```math
-\infrule{C‐App}{\infrule{C‐Var}{}{\Gamma_6 \vdash f : \alpha \mid \emptyset} \;\;\infrule{C‐App}{\infrule{C‐Var}{}{\Gamma_6 \vdash f : \alpha \mid \emptyset} \;\;\infrule{C‐Var}{}{\Gamma_6 \vdash x : \beta \mid \emptyset}}{\Gamma_6 \vdash f\, x : \gamma \mid \{\alpha = \beta \to \gamma\}}}{\Gamma_6 \vdash f\, (f\, x) : \delta \mid C_0}
+\dfrac{\dfrac{}{\Gamma_6 \vdash f : \alpha \mid \emptyset}\;\mathsf{C‐Var} \;\;\dfrac{\dfrac{}{\Gamma_6 \vdash f : \alpha \mid \emptyset}\;\mathsf{C‐Var} \;\;\dfrac{}{\Gamma_6 \vdash x : \beta \mid \emptyset}\;\mathsf{C‐Var}}{\Gamma_6 \vdash f\, x : \gamma \mid \{\alpha = \beta \to \gamma\}}\;\mathsf{C‐App}}{\Gamma_6 \vdash f\, (f\, x) : \delta \mid C_0}\;\mathsf{C‐App}
 ```
 
 C‐Abs を二回使うと、$\vdash \lambda f.\, \lambda x.\, f\, (f\, x) : \alpha \to \beta \to \delta \mid C_0$ となる。$C_0$ を単一化する過程を表 [ref-number tab-po-unify] に示す。
@@ -320,11 +298,10 @@ C‐Abs を二回使うと、$\vdash \lambda f.\, \lambda x.\, f\, (f\, x) : \al
 | 4 | U‐VarL | （なし） | $\gamma := \delta$ |
 | 5 | U‐Empty | | |
 
-段 1 では、$\alpha$ を $\beta \to \gamma$ に置き換えたので、二つめの等式の左辺が $\beta \to \gamma$ になった。得られる最汎単一化子は $\theta = [\gamma := \delta] \circ [\beta := \gamma] \circ [\alpha := \beta \to \gamma]$ である。これを型 $\alpha \to \beta \to \delta$ に施すと、$\alpha$ は $\beta \to \gamma$、$\gamma \to \gamma$、$\delta \to \delta$ と順に書き換わり、$\beta$ は $\delta$ になる。
+段 1 では、$\alpha$ を $\beta \to \gamma$ に置き換えたので、二つめの等式の左辺が $\beta \to \gamma$ になった。得られる最汎単一化子は $\theta = \lbrack \gamma := \delta] \circ \lbrack \beta := \gamma] \circ \lbrack \alpha := \beta \to \gamma]$ である。これを型 $\alpha \to \beta \to \delta$ に施すと、$\alpha$ は $\beta \to \gamma$、$\gamma \to \gamma$、$\delta \to \delta$ と順に書き換わり、$\beta$ は $\delta$ になる。
 
-@label eq-po-twice-type
 ```math
-\theta(\alpha \to \beta \to \delta) = (\delta \to \delta) \to \delta \to \delta
+\theta(\alpha \to \beta \to \delta) = (\delta \to \delta) \to \delta \to \delta \label{eq-po-twice-type}
 ```
 
 式 [ref-number eq-po-twice-type] を一般化すれば $\forall \delta.\, (\delta \to \delta) \to \delta \to \delta$ となる。これは定義 [ref-number def-po-church] の $\mathsf{Nat}_F$ と同じ形である。実際、$\lambda f.\, \lambda x.\, f\, (f\, x)$ はチャーチ数の $2$ であり、HM はその型を注釈なしで見つけたことになる。ただし HM の型スキームの $\forall$ は一番外側にしか無いので、$\mathsf{Nat}_F$ を引数として受け取る関数は書けない。

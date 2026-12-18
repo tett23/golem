@@ -10,7 +10,6 @@
 :::
 [strong: 型]と[strong: 項]を、次のように定義する。
 
-@nonumber
 ```math
 \begin{aligned}
 A, B &::= \mathsf{Bool} \mid \mathsf{Nat} \mid A \to B \\
@@ -24,7 +23,7 @@ $\mathsf{Bool}$ と $\mathsf{Nat}$ を[strong: 基本型]、$A \to B$ を[strong
 
 関数型の矢印は右に結合する。$\mathsf{Nat} \to \mathsf{Nat} \to \mathsf{Bool}$ は $\mathsf{Nat} \to (\mathsf{Nat} \to \mathsf{Bool})$ であり、カリー化された二引数の関数の型である。型なしの場合との違いは二つある。一つは、抽象 $\lambda x{:}A.\, M$ が引数の型 $A$ を注釈として持つことである。もう一つは、真偽値と自然数を、チャーチ符号化ではなく定数として持つことである。$\mathsf{succ}$ などは関数ではなく、項を作る構文の一部である。
 
-項の自由変数、α 同値、捕獲を避ける代入 $M[x := N]$ は、第 [ref-number ch-lambda] 章と同じく定める。$\lambda x{:}A$ は $x$ を束縛し、型注釈 $A$ は代入で変わらない。
+項の自由変数、α 同値、捕獲を避ける代入 $M\lbrack x := N]$ は、第 [ref-number ch-lambda] 章と同じく定める。$\lambda x{:}A$ は $x$ を束縛し、型注釈 $A$ は代入で変わらない。
 
 項に型をつけるには、自由変数の型を知らなければならない。$x\, \mathsf{0}$ が型を持つかどうかは、$x$ が関数かどうかで決まる。
 
@@ -33,7 +32,6 @@ $\mathsf{Bool}$ と $\mathsf{Nat}$ を[strong: 基本型]、$A \to B$ を[strong
 :::
 [strong: 文脈]を、変数と型の組の有限列として定義する。
 
-@nonumber
 ```math
 \Gamma ::= \emptyset \mid \Gamma, x{:}A
 ```
@@ -52,29 +50,28 @@ $\Gamma, x{:}A$ と書くときは、$x$ が $\Gamma$ に無いことを前提�
 :::
 型付け判断 $\Gamma \vdash M : A$ を、次の規則で定義する。
 
-@label eq-st-typing-rules
 ```math
 \begin{gathered}
-\infrule{T‐Var}{x{:}A \in \Gamma}{\Gamma \vdash x : A}
+\dfrac{x{:}A \in \Gamma}{\Gamma \vdash x : A}\;\mathsf{T‐Var}
 \qquad
-\infrule{T‐Abs}{\Gamma, x{:}A \vdash M : B}{\Gamma \vdash \lambda x{:}A.\, M : A \to B}
+\dfrac{\Gamma, x{:}A \vdash M : B}{\Gamma \vdash \lambda x{:}A.\, M : A \to B}\;\mathsf{T‐Abs}
 \\[2ex]
-\infrule{T‐App}{\Gamma \vdash M : A \to B \qquad \Gamma \vdash N : A}{\Gamma \vdash M\, N : B}
+\dfrac{\Gamma \vdash M : A \to B \qquad \Gamma \vdash N : A}{\Gamma \vdash M\, N : B}\;\mathsf{T‐App}
 \\[2ex]
-\infrule{T‐True}{}{\Gamma \vdash \mathsf{true} : \mathsf{Bool}}
+\dfrac{}{\Gamma \vdash \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐True}
 \qquad
-\infrule{T‐False}{}{\Gamma \vdash \mathsf{false} : \mathsf{Bool}}
+\dfrac{}{\Gamma \vdash \mathsf{false} : \mathsf{Bool}}\;\mathsf{T‐False}
 \\[2ex]
-\infrule{T‐If}{\Gamma \vdash M : \mathsf{Bool} \qquad \Gamma \vdash N_1 : A \qquad \Gamma \vdash N_2 : A}{\Gamma \vdash \mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 : A}
+\dfrac{\Gamma \vdash M : \mathsf{Bool} \qquad \Gamma \vdash N_1 : A \qquad \Gamma \vdash N_2 : A}{\Gamma \vdash \mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 : A}\;\mathsf{T‐If}
 \\[2ex]
-\infrule{T‐Zero}{}{\Gamma \vdash \mathsf{0} : \mathsf{Nat}}
+\dfrac{}{\Gamma \vdash \mathsf{0} : \mathsf{Nat}}\;\mathsf{T‐Zero}
 \qquad
-\infrule{T‐Succ}{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{succ}\ M : \mathsf{Nat}}
+\dfrac{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{succ}\ M : \mathsf{Nat}}\;\mathsf{T‐Succ}
 \\[2ex]
-\infrule{T‐Pred}{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{pred}\ M : \mathsf{Nat}}
+\dfrac{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{pred}\ M : \mathsf{Nat}}\;\mathsf{T‐Pred}
 \qquad
-\infrule{T‐IsZero}{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{iszero}\ M : \mathsf{Bool}}
-\end{gathered}
+\dfrac{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{iszero}\ M : \mathsf{Bool}}\;\mathsf{T‐IsZero}
+\end{gathered} \label{eq-st-typing-rules}
 ```
 :::
 
@@ -91,16 +88,14 @@ $\Gamma, x{:}A$ と書くときは、$x$ が $\Gamma$ に無いことを前提�
 :::
 否定 $\mathit{not} = \lambda x{:}\mathsf{Bool}.\, M_0$、ただし $M_0 = \mathsf{if}\ x\ \mathsf{then}\ \mathsf{false}\ \mathsf{else}\ \mathsf{true}$ の型は $\mathsf{Bool} \to \mathsf{Bool}$ である。文脈 $x{:}\mathsf{Bool}$ を $\Gamma_1$ と略記する。まず本体 $M_0$ の導出木 $\mathcal{D}_0$ を作る。
 
-@nonumber
 ```math
-\infrule{T‐If}{\infrule{T‐Var}{x{:}\mathsf{Bool} \in \Gamma_1}{\Gamma_1 \vdash x : \mathsf{Bool}} \quad \infrule{T‐False}{}{\Gamma_1 \vdash \mathsf{false} : \mathsf{Bool}} \quad \infrule{T‐True}{}{\Gamma_1 \vdash \mathsf{true} : \mathsf{Bool}}}{\Gamma_1 \vdash \mathsf{if}\ x\ \mathsf{then}\ \mathsf{false}\ \mathsf{else}\ \mathsf{true} : \mathsf{Bool}}
+\dfrac{\dfrac{x{:}\mathsf{Bool} \in \Gamma_1}{\Gamma_1 \vdash x : \mathsf{Bool}}\;\mathsf{T‐Var} \quad \dfrac{}{\Gamma_1 \vdash \mathsf{false} : \mathsf{Bool}}\;\mathsf{T‐False} \quad \dfrac{}{\Gamma_1 \vdash \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐True}}{\Gamma_1 \vdash \mathsf{if}\ x\ \mathsf{then}\ \mathsf{false}\ \mathsf{else}\ \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐If}
 ```
 
 これに T‐Abs を一段重ねると、文脈から $x{:}\mathsf{Bool}$ が外れ、型に $\mathsf{Bool} \to$ が加わる。
 
-@nonumber
 ```math
-\infrule{T‐Abs}{\dfrac{\mathcal{D}_0}{\Gamma_1 \vdash M_0 : \mathsf{Bool}}}{\vdash \lambda x{:}\mathsf{Bool}.\, M_0 : \mathsf{Bool} \to \mathsf{Bool}}
+\dfrac{\dfrac{\mathcal{D}_0}{\Gamma_1 \vdash M_0 : \mathsf{Bool}}}{\vdash \lambda x{:}\mathsf{Bool}.\, M_0 : \mathsf{Bool} \to \mathsf{Bool}}\;\mathsf{T‐Abs}
 ```
 :::
 
@@ -109,9 +104,8 @@ $\Gamma, x{:}A$ と書くときは、$x$ が $\Gamma$ に無いことを前提�
 :::
 項 $(\lambda x{:}\mathsf{Nat}.\, \mathsf{succ}\ x)\, (\mathsf{succ}\ \mathsf{0})$ は型 $\mathsf{Nat}$ を持つ。T‐App の左の前提で関数の型 $\mathsf{Nat} \to \mathsf{Nat}$ が、右の前提で引数の型 $\mathsf{Nat}$ が求まり、二つの $\mathsf{Nat}$ が一致するので、結論が得られる。
 
-@nonumber
 ```math
-\infrule{T‐App}{\infrule{T‐Abs}{\infrule{T‐Succ}{\infrule{T‐Var}{x{:}\mathsf{Nat} \in x{:}\mathsf{Nat}}{x{:}\mathsf{Nat} \vdash x : \mathsf{Nat}}}{x{:}\mathsf{Nat} \vdash \mathsf{succ}\ x : \mathsf{Nat}}}{\vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{succ}\ x : \mathsf{Nat} \to \mathsf{Nat}} \qquad \infrule{T‐Succ}{\infrule{T‐Zero}{}{\vdash \mathsf{0} : \mathsf{Nat}}}{\vdash \mathsf{succ}\ \mathsf{0} : \mathsf{Nat}}}{\vdash (\lambda x{:}\mathsf{Nat}.\, \mathsf{succ}\ x)\, (\mathsf{succ}\ \mathsf{0}) : \mathsf{Nat}}
+\dfrac{\dfrac{\dfrac{\dfrac{x{:}\mathsf{Nat} \in x{:}\mathsf{Nat}}{x{:}\mathsf{Nat} \vdash x : \mathsf{Nat}}\;\mathsf{T‐Var}}{x{:}\mathsf{Nat} \vdash \mathsf{succ}\ x : \mathsf{Nat}}\;\mathsf{T‐Succ}}{\vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{succ}\ x : \mathsf{Nat} \to \mathsf{Nat}}\;\mathsf{T‐Abs} \qquad \dfrac{\dfrac{}{\vdash \mathsf{0} : \mathsf{Nat}}\;\mathsf{T‐Zero}}{\vdash \mathsf{succ}\ \mathsf{0} : \mathsf{Nat}}\;\mathsf{T‐Succ}}{\vdash (\lambda x{:}\mathsf{Nat}.\, \mathsf{succ}\ x)\, (\mathsf{succ}\ \mathsf{0}) : \mathsf{Nat}}\;\mathsf{T‐App}
 ```
 :::
 
@@ -122,9 +116,8 @@ $\Gamma, x{:}A$ と書くときは、$x$ が $\Gamma$ に無いことを前提�
 :::
 $\vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ x)) : \mathsf{Nat} \to \mathsf{Bool}$ の導出木は、規則が5段重なる一本の柱である。$x{:}\mathsf{Nat}$ を $\Gamma_3$ と略記する。
 
-@nonumber
 ```math
-\infrule{T‐Abs}{\infrule{T‐IsZero}{\infrule{T‐Pred}{\infrule{T‐Succ}{\infrule{T‐Var}{x{:}\mathsf{Nat} \in \Gamma_3}{\Gamma_3 \vdash x : \mathsf{Nat}}}{\Gamma_3 \vdash \mathsf{succ}\ x : \mathsf{Nat}}}{\Gamma_3 \vdash \mathsf{pred}\ (\mathsf{succ}\ x) : \mathsf{Nat}}}{\Gamma_3 \vdash \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ x)) : \mathsf{Bool}}}{\vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ x)) : \mathsf{Nat} \to \mathsf{Bool}}
+\dfrac{\dfrac{\dfrac{\dfrac{\dfrac{x{:}\mathsf{Nat} \in \Gamma_3}{\Gamma_3 \vdash x : \mathsf{Nat}}\;\mathsf{T‐Var}}{\Gamma_3 \vdash \mathsf{succ}\ x : \mathsf{Nat}}\;\mathsf{T‐Succ}}{\Gamma_3 \vdash \mathsf{pred}\ (\mathsf{succ}\ x) : \mathsf{Nat}}\;\mathsf{T‐Pred}}{\Gamma_3 \vdash \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ x)) : \mathsf{Bool}}\;\mathsf{T‐IsZero}}{\vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ x)) : \mathsf{Nat} \to \mathsf{Bool}}\;\mathsf{T‐Abs}
 ```
 
 型は葉の $\mathsf{Nat}$ から下へ運ばれ、T‐IsZero で $\mathsf{Bool}$ に変わり、最後の T‐Abs で関数型になる。
@@ -137,16 +130,14 @@ $\vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{su
 :::
 $\mathit{twice} = \lambda f{:}\mathsf{Nat} \to \mathsf{Nat}.\, \lambda x{:}\mathsf{Nat}.\, f\, (f\, x)$ とおく。文脈 $f{:}\mathsf{Nat} \to \mathsf{Nat}, x{:}\mathsf{Nat}$ を $\Gamma_0$ と略記し、関数型 $\mathsf{Nat} \to \mathsf{Nat}$ を $N_2$ と略記する。本体 $f\, (f\, x)$ の導出木は、T‐App が二段重なった次の木 $\mathcal{D}_2$ である。
 
-@nonumber
 ```math
-\infrule{T‐App}{\infrule{T‐Var}{f{:}N_2 \in \Gamma_0}{\Gamma_0 \vdash f : N_2} \quad \infrule{T‐App}{\infrule{T‐Var}{f{:}N_2 \in \Gamma_0}{\Gamma_0 \vdash f : N_2} \quad \infrule{T‐Var}{x{:}\mathsf{Nat} \in \Gamma_0}{\Gamma_0 \vdash x : \mathsf{Nat}}}{\Gamma_0 \vdash f\, x : \mathsf{Nat}}}{\Gamma_0 \vdash f\, (f\, x) : \mathsf{Nat}}
+\dfrac{\dfrac{f{:}N_2 \in \Gamma_0}{\Gamma_0 \vdash f : N_2}\;\mathsf{T‐Var} \quad \dfrac{\dfrac{f{:}N_2 \in \Gamma_0}{\Gamma_0 \vdash f : N_2}\;\mathsf{T‐Var} \quad \dfrac{x{:}\mathsf{Nat} \in \Gamma_0}{\Gamma_0 \vdash x : \mathsf{Nat}}\;\mathsf{T‐Var}}{\Gamma_0 \vdash f\, x : \mathsf{Nat}}\;\mathsf{T‐App}}{\Gamma_0 \vdash f\, (f\, x) : \mathsf{Nat}}\;\mathsf{T‐App}
 ```
 
 その下に T‐Abs を二段重ねて、文脈の $x$ と $f$ を順に外すと、$\vdash \mathit{twice} : N_2 \to N_2$ の導出木が得られる。
 
-@nonumber
 ```math
-\infrule{T‐Abs}{\infrule{T‐Abs}{\dfrac{\mathcal{D}_2}{\Gamma_0 \vdash f\, (f\, x) : \mathsf{Nat}}}{f{:}N_2 \vdash \lambda x{:}\mathsf{Nat}.\, f\, (f\, x) : N_2}}{\vdash \mathit{twice} : N_2 \to N_2}
+\dfrac{\dfrac{\dfrac{\mathcal{D}_2}{\Gamma_0 \vdash f\, (f\, x) : \mathsf{Nat}}}{f{:}N_2 \vdash \lambda x{:}\mathsf{Nat}.\, f\, (f\, x) : N_2}\;\mathsf{T‐Abs}}{\vdash \mathit{twice} : N_2 \to N_2}\;\mathsf{T‐Abs}
 ```
 
 最下段の結論の型 $N_2 \to N_2$ は、矢印が右に結合するので $(\mathsf{Nat} \to \mathsf{Nat}) \to \mathsf{Nat} \to \mathsf{Nat}$ である。
@@ -157,9 +148,8 @@ $\mathit{twice} = \lambda f{:}\mathsf{Nat} \to \mathsf{Nat}.\, \lambda x{:}\math
 :::
 例 [ref-number ex-st-twice] で得た $\vdash \mathit{twice} : N_2 \to N_2$ の導出木を $\mathcal{D}_1$ とおく。$\mathit{twice}$ に後者関数 $S = \lambda y{:}\mathsf{Nat}.\, \mathsf{succ}\ y$ を渡した項 $\mathit{twice}\, S$ の導出木は、$\mathcal{D}_1$ を部分木として含む。$y{:}\mathsf{Nat}$ を $\Gamma_2$ と略記する。
 
-@nonumber
 ```math
-\infrule{T‐App}{\dfrac{\mathcal{D}_1}{\vdash \mathit{twice} : N_2 \to N_2} \quad \infrule{T‐Abs}{\infrule{T‐Succ}{\infrule{T‐Var}{y{:}\mathsf{Nat} \in \Gamma_2}{\Gamma_2 \vdash y : \mathsf{Nat}}}{\Gamma_2 \vdash \mathsf{succ}\ y : \mathsf{Nat}}}{\vdash S : N_2}}{\vdash \mathit{twice}\, S : N_2}
+\dfrac{\dfrac{\mathcal{D}_1}{\vdash \mathit{twice} : N_2 \to N_2} \quad \dfrac{\dfrac{\dfrac{y{:}\mathsf{Nat} \in \Gamma_2}{\Gamma_2 \vdash y : \mathsf{Nat}}\;\mathsf{T‐Var}}{\Gamma_2 \vdash \mathsf{succ}\ y : \mathsf{Nat}}\;\mathsf{T‐Succ}}{\vdash S : N_2}\;\mathsf{T‐Abs}}{\vdash \mathit{twice}\, S : N_2}\;\mathsf{T‐App}
 ```
 
 $\mathcal{D}_1$ を展開すると、根から葉まで規則が6段重なる。この結論と T‐Zero の $\vdash \mathsf{0} : \mathsf{Nat}$ を T‐App で組めば、$\vdash \mathit{twice}\, S\, \mathsf{0} : \mathsf{Nat}$ が得られる。
@@ -195,7 +185,6 @@ $\mathcal{D}_1$ を展開すると、根から葉まで規則が6段重なる。
 :::
 [strong: 値] $v$ と[strong: 数値] $\mathit{nv}$ を次のように定める。
 
-@nonumber
 ```math
 v ::= \lambda x{:}A.\, M \mid \mathsf{true} \mid \mathsf{false} \mid \mathit{nv}
 \qquad
@@ -204,42 +193,40 @@ v ::= \lambda x{:}A.\, M \mid \mathsf{true} \mid \mathsf{false} \mid \mathit{nv}
 
 一段の[strong: 評価] $M \longrightarrow M'$ を、次の規則で定義する。$\longrightarrow$ を0回以上繰り返した関係を $\longrightarrow^{*}$ と書く。関数と条件分岐についての規則は次のとおりである。
 
-@label eq-st-eval-rules
 ```math
 \begin{gathered}
-\infrule{E‐App1}{M \longrightarrow M'}{M\, N \longrightarrow M'\, N}
+\dfrac{M \longrightarrow M'}{M\, N \longrightarrow M'\, N}\;\mathsf{E‐App1}
 \qquad
-\infrule{E‐App2}{N \longrightarrow N'}{v\, N \longrightarrow v\, N'}
+\dfrac{N \longrightarrow N'}{v\, N \longrightarrow v\, N'}\;\mathsf{E‐App2}
 \\[2ex]
-\infrule{E‐AppAbs}{}{(\lambda x{:}A.\, M)\, v \longrightarrow M[x := v]}
+\dfrac{}{(\lambda x{:}A.\, M)\, v \longrightarrow M[x := v]}\;\mathsf{E‐AppAbs}
 \\[2ex]
-\infrule{E‐IfTrue}{}{\mathsf{if}\ \mathsf{true}\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow N_1}
+\dfrac{}{\mathsf{if}\ \mathsf{true}\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow N_1}\;\mathsf{E‐IfTrue}
 \\[2ex]
-\infrule{E‐IfFalse}{}{\mathsf{if}\ \mathsf{false}\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow N_2}
+\dfrac{}{\mathsf{if}\ \mathsf{false}\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow N_2}\;\mathsf{E‐IfFalse}
 \\[2ex]
-\infrule{E‐If}{M \longrightarrow M'}{\mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow \mathsf{if}\ M'\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2}
-\end{gathered}
+\dfrac{M \longrightarrow M'}{\mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow \mathsf{if}\ M'\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2}\;\mathsf{E‐If}
+\end{gathered} \label{eq-st-eval-rules}
 ```
 
 数についての規則は次のとおりである。
 
-@label eq-st-eval-nat
 ```math
 \begin{gathered}
-\infrule{E‐Succ}{M \longrightarrow M'}{\mathsf{succ}\ M \longrightarrow \mathsf{succ}\ M'}
+\dfrac{M \longrightarrow M'}{\mathsf{succ}\ M \longrightarrow \mathsf{succ}\ M'}\;\mathsf{E‐Succ}
 \qquad
-\infrule{E‐Pred}{M \longrightarrow M'}{\mathsf{pred}\ M \longrightarrow \mathsf{pred}\ M'}
+\dfrac{M \longrightarrow M'}{\mathsf{pred}\ M \longrightarrow \mathsf{pred}\ M'}\;\mathsf{E‐Pred}
 \\[2ex]
-\infrule{E‐PredZero}{}{\mathsf{pred}\ \mathsf{0} \longrightarrow \mathsf{0}}
+\dfrac{}{\mathsf{pred}\ \mathsf{0} \longrightarrow \mathsf{0}}\;\mathsf{E‐PredZero}
 \qquad
-\infrule{E‐PredSucc}{}{\mathsf{pred}\ (\mathsf{succ}\ \mathit{nv}) \longrightarrow \mathit{nv}}
+\dfrac{}{\mathsf{pred}\ (\mathsf{succ}\ \mathit{nv}) \longrightarrow \mathit{nv}}\;\mathsf{E‐PredSucc}
 \\[2ex]
-\infrule{E‐IsZero}{M \longrightarrow M'}{\mathsf{iszero}\ M \longrightarrow \mathsf{iszero}\ M'}
+\dfrac{M \longrightarrow M'}{\mathsf{iszero}\ M \longrightarrow \mathsf{iszero}\ M'}\;\mathsf{E‐IsZero}
 \qquad
-\infrule{E‐IsZeroZero}{}{\mathsf{iszero}\ \mathsf{0} \longrightarrow \mathsf{true}}
+\dfrac{}{\mathsf{iszero}\ \mathsf{0} \longrightarrow \mathsf{true}}\;\mathsf{E‐IsZeroZero}
 \\[2ex]
-\infrule{E‐IsZeroSucc}{}{\mathsf{iszero}\ (\mathsf{succ}\ \mathit{nv}) \longrightarrow \mathsf{false}}
-\end{gathered}
+\dfrac{}{\mathsf{iszero}\ (\mathsf{succ}\ \mathit{nv}) \longrightarrow \mathsf{false}}\;\mathsf{E‐IsZeroSucc}
+\end{gathered} \label{eq-st-eval-nat}
 ```
 :::
 
@@ -250,7 +237,6 @@ E‐App2 は関数の側が値になってから引数を評価することを�
 :::
 $\mathit{isone} = \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ x)$ とおくと、$\mathit{isone}\, (\mathsf{succ}\ \mathsf{0})$ は次のように評価される。
 
-@nonumber
 ```math
 \begin{aligned}
 \mathit{isone}\, (\mathsf{succ}\ \mathsf{0})
@@ -262,9 +248,8 @@ $\mathit{isone} = \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ x
 
 二段目は、E‐PredSucc の上に E‐IsZero を重ねた導出木で示される。
 
-@nonumber
 ```math
-\infrule{E‐IsZero}{\infrule{E‐PredSucc}{}{\mathsf{pred}\ (\mathsf{succ}\ \mathsf{0}) \longrightarrow \mathsf{0}}}{\mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ \mathsf{0})) \longrightarrow \mathsf{iszero}\ \mathsf{0}}
+\dfrac{\dfrac{}{\mathsf{pred}\ (\mathsf{succ}\ \mathsf{0}) \longrightarrow \mathsf{0}}\;\mathsf{E‐PredSucc}}{\mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ \mathsf{0})) \longrightarrow \mathsf{iszero}\ \mathsf{0}}\;\mathsf{E‐IsZero}
 ```
 :::
 
@@ -302,14 +287,14 @@ $\vdash M : A$ の導出木についての帰納法で示す。文脈が空な�
 
 @label lem-st-subst
 @style lemma
-（代入補題）$\Gamma, x{:}A \vdash M : B$ かつ $\Gamma \vdash N : A$ ならば、$\Gamma \vdash M[x := N] : B$ である。
+（代入補題）$\Gamma, x{:}A \vdash M : B$ かつ $\Gamma \vdash N : A$ ならば、$\Gamma \vdash M\lbrack x := N] : B$ である。
 
 @label prf-st-subst
 @style proof
 :::
-$M$ の構造についての帰納法で示す。$M$ が変数 $x$ なら、逆転補題より $B = A$ であり、$M[x := N] = N$ なので仮定そのものである。$M$ が $x$ と異なる変数 $y$ なら、$M[x := N] = y$ であり、$y{:}B \in \Gamma$ なので T‐Var で型がつく。
+$M$ の構造についての帰納法で示す。$M$ が変数 $x$ なら、逆転補題より $B = A$ であり、$M\lbrack x := N] = N$ なので仮定そのものである。$M$ が $x$ と異なる変数 $y$ なら、$M\lbrack x := N] = y$ であり、$y{:}B \in \Gamma$ なので T‐Var で型がつく。
 
-$M = \lambda y{:}C.\, M_1$ のときは、α 変換して $y \neq x$ かつ $y \notin \mathrm{FV}(N)$ としてよい。逆転補題より $B = C \to D$ かつ $\Gamma, x{:}A, y{:}C \vdash M_1 : D$ である。文脈の中の順序を入れ替えて $\Gamma, y{:}C, x{:}A \vdash M_1 : D$ とし、仮定 $\Gamma \vdash N : A$ の文脈に使われない $y{:}C$ を加えて $\Gamma, y{:}C \vdash N : A$ とする。この二つの操作で型付け判断が保たれることは、導出木についての帰納法で示せる。帰納法の仮定から $\Gamma, y{:}C \vdash M_1[x := N] : D$ が得られ、T‐Abs で $\Gamma \vdash \lambda y{:}C.\, M_1[x := N] : C \to D$ となる。残りの場合は、部分項に帰納法の仮定を使って同じ規則を当てはめればよい。
+$M = \lambda y{:}C.\, M_1$ のときは、α 変換して $y \neq x$ かつ $y \notin \mathrm{FV}(N)$ としてよい。逆転補題より $B = C \to D$ かつ $\Gamma, x{:}A, y{:}C \vdash M_1 : D$ である。文脈の中の順序を入れ替えて $\Gamma, y{:}C, x{:}A \vdash M_1 : D$ とし、仮定 $\Gamma \vdash N : A$ の文脈に使われない $y{:}C$ を加えて $\Gamma, y{:}C \vdash N : A$ とする。この二つの操作で型付け判断が保たれることは、導出木についての帰納法で示せる。帰納法の仮定から $\Gamma, y{:}C \vdash M_1\lbrack x := N] : D$ が得られ、T‐Abs で $\Gamma \vdash \lambda y{:}C.\, M_1\lbrack x := N] : C \to D$ となる。残りの場合は、部分項に帰納法の仮定を使って同じ規則を当てはめればよい。
 :::
 
 @label thm-st-preservation
@@ -323,7 +308,7 @@ $\Gamma \vdash M : A$ の導出木についての帰納法で示す。主要な�
 
 E‐App1 なら $M' = M_1'\, M_2$ で $M_1 \longrightarrow M_1'$ である。帰納法の仮定より $\Gamma \vdash M_1' : B \to A$ なので、T‐App で $\Gamma \vdash M' : A$ を得る。E‐App2 も同様である。
 
-E‐AppAbs なら $M_1 = \lambda x{:}B'.\, N$、$M_2$ は値で、$M' = N[x := M_2]$ である。逆転補題より $B' \to A_0 = B \to A$ かつ $\Gamma, x{:}B' \vdash N : A_0$ なので、$B' = B$、$A_0 = A$ である。代入補題 [ref-number lem-st-subst] より $\Gamma \vdash N[x := M_2] : A$ を得る。
+E‐AppAbs なら $M_1 = \lambda x{:}B'.\, N$、$M_2$ は値で、$M' = N\lbrack x := M_2]$ である。逆転補題より $B' \to A_0 = B \to A$ かつ $\Gamma, x{:}B' \vdash N : A_0$ なので、$B' = B$、$A_0 = A$ である。代入補題 [ref-number lem-st-subst] より $\Gamma \vdash N\lbrack x := M_2] : A$ を得る。
 
 T‐If で E‐IfTrue の場合は、$M' = N_1$ であり、T‐If の前提に $\Gamma \vdash N_1 : A$ がある。ほかの場合も、同じように前提か帰納法の仮定から結論が出る。
 :::
@@ -356,12 +341,11 @@ $\Gamma \vdash \lambda x{:}A.\, x\, x : C$ と仮定する。逆転補題より 
 
 $\Omega$ と、第 [ref-number ch-lambda] 章の不動点コンビネータ $Y$ と $\Theta$ は、どれも自分自身への適用 $x\, x$ を含むので、同じ理由で型付けできない。強正規化の代償として、単純型付きラムダ計算では一般の再帰が書けない。実用の言語は、項 $\mathsf{fix}\ M$ と規則
 
-@nonumber
 ```math
-\infrule{T‐Fix}{\Gamma \vdash M : A \to A}{\Gamma \vdash \mathsf{fix}\ M : A}
+\dfrac{\Gamma \vdash M : A \to A}{\Gamma \vdash \mathsf{fix}\ M : A}\;\mathsf{T‐Fix}
 ```
 
-を加え、$\mathsf{fix}\ (\lambda f{:}A.\, M) \longrightarrow M[f := \mathsf{fix}\ (\lambda f{:}A.\, M)]$ で再帰を取り戻す。そのとき強正規化は失われるが、進行定理と保存定理は保たれる。型が保証する「行き詰まらない」と「止まる」は、別々の性質なのである。
+を加え、$\mathsf{fix}\ (\lambda f{:}A.\, M) \longrightarrow M\lbrack f := \mathsf{fix}\ (\lambda f{:}A.\, M)]$ で再帰を取り戻す。そのとき強正規化は失われるが、進行定理と保存定理は保たれる。型が保証する「行き詰まらない」と「止まる」は、別々の性質なのである。
 
 ## 演習問題
 

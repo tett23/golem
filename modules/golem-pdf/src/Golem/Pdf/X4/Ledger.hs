@@ -25,6 +25,7 @@ module Golem.Pdf.X4.Ledger
     checkerRegistryNames,
     parseLedger,
     loadLedger,
+    embeddedLedger,
   )
 where
 
@@ -42,6 +43,7 @@ import Data.Text.Encoding.Error (lenientDecode)
 import Golem.Pdf.Import (maxDecodedBytes, maxNesting, maxRevisions, maxXrefEntries)
 import Golem.Pdf.Sha256 (sha256)
 import Golem.Pdf.X4.Check (Reason (..), reasonText)
+import Golem.Pdf.X4.Ledger.Embedded (embeddedLedgerFiles)
 import System.Directory (listDirectory)
 import System.FilePath (takeExtension, (</>))
 import Text.Printf (printf)
@@ -334,3 +336,7 @@ loadLedger dir = do
   names <- filter ((== ".tsv") . takeExtension) <$> listDirectory dir
   files <- traverse (\n -> (n,) <$> BS.readFile (dir </> n)) names
   pure (parseLedger files)
+
+-- | The ledger embedded in the library at build time (golem-cli ADR 0010).
+embeddedLedger :: Either Text Ledger
+embeddedLedger = parseLedger embeddedLedgerFiles

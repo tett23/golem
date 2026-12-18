@@ -102,16 +102,14 @@ $n \ge 3$ とし、平面の上に正 $n$ 角形を置く。この図形をそ�
 
 $r$ と $s$ のあいだには次の関係がある。
 
-@label eq-gr-dihedral
 ```math
-r^n = e, \qquad s^2 = e, \qquad srs = r^{-1}
+r^n = e, \qquad s^2 = e, \qquad srs = r^{-1} \label{eq-gr-dihedral}
 ```
 
 三つめの等式は、裏返してから回し、もう一度裏返すと、逆向きに回したことになるという意味である。式 [ref-number eq-gr-dihedral] から $r^k s = s r^{-k}$ が従い、$D_n$ の二つの元の積は、すべて $s^a r^b$ の形に書き直せる。
 
-@label eq-gr-dihedral-product
 ```math
-(s^a r^b)(s^c r^d) = s^{a+c}\, r^{(-1)^c b + d} \qquad (a, c \in \{0, 1\},\ b, d \in \mathbb{Z})
+(s^a r^b)(s^c r^d) = s^{a+c}\, r^{(-1)^c b + d} \qquad (a, c \in \{0, 1\},\ b, d \in \mathbb{Z}) \label{eq-gr-dihedral-product}
 ```
 
 式 [ref-number eq-gr-dihedral-product] を使って $D_4$ の乗積表を作ると、表 [ref-number tab-gr-d4] のようになる。この表から、$D_4$ は可換でないこと ($rs = sr^3 \ne sr$)、回転のなす部分 $\{e, r, r^2, r^3\}$ が左上の $4 \times 4$ の区画に閉じていることが読み取れる。
@@ -135,9 +133,8 @@ r^n = e, \qquad s^2 = e, \qquad srs = r^{-1}
 
 置換 $\sigma \in S_n$ は、上の行に $1, \ldots, n$ を、下の行にその行き先を書いて表せる。たとえば $S_6$ の元
 
-@label eq-gr-two-line
 ```math
-\sigma = \begin{pmatrix} 1 & 2 & 3 & 4 & 5 & 6 \\ 3 & 5 & 4 & 1 & 2 & 6 \end{pmatrix}
+\sigma = \begin{pmatrix} 1 & 2 & 3 & 4 & 5 & 6 \\ 3 & 5 & 4 & 1 & 2 & 6 \end{pmatrix} \label{eq-gr-two-line}
 ```
 
 は $1 \mapsto 3 \mapsto 4 \mapsto 1$ と $2 \mapsto 5 \mapsto 2$ の二つの輪に分かれ、$6$ を動かさない。この様子を図 [ref-number fig-gr-cycles] に描いた。
@@ -169,16 +166,14 @@ $\sigma \in S_n$ について、$a \sim b$ を「ある整数 $k$ について $
 
 巡回置換は互換の積に書ける。実際、次の等式が成り立つ。
 
-@nonumber
 ```math
 (a_1\ a_2\ \cdots\ a_k) = (a_1\ a_k)(a_1\ a_{k-1}) \cdots (a_1\ a_2)
 ```
 
 したがって、定理 [ref-number thm-gr-cycle-decomposition] から、すべての置換は互換の積に書ける。書き方は一通りではないが、使う互換の個数の偶奇は置換によって決まることが知られている。そこで次のように符号を定める。
 
-@label eq-gr-sign
 ```math
-\operatorname{sgn}(\sigma) = \begin{cases} 1 & (\sigma \text{ が偶数個の互換の積のとき}) \\ -1 & (\sigma \text{ が奇数個の互換の積のとき}) \end{cases}
+\operatorname{sgn}(\sigma) = \begin{cases} 1 & (\sigma \text{ が偶数個の互換の積のとき}) \\ -1 & (\sigma \text{ が奇数個の互換の積のとき}) \end{cases} \label{eq-gr-sign}
 ```
 
 符号が $1$ の置換を[strong: 偶置換]、$-1$ の置換を[strong: 奇置換]という。二つの置換の積の符号は、それぞれの符号の積に等しい。長さ $k$ の巡回置換の符号は $(-1)^{k-1}$ である。偶置換の全体を $A_n$ と書き、[strong: 交代群]と呼ぶ。
@@ -202,18 +197,16 @@ $S_3$ の乗積表を表 [ref-number tab-gr-s3] に示す。$S_3$ は可換で�
 
 平面の回転と鏡映は、次の行列で表せる。
 
-@label eq-gr-rotation
 ```math
-R_\theta = \begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix}, \qquad S = \begin{pmatrix} 1 & 0 \\ 0 & -1 \end{pmatrix}
+R_\theta = \begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix}, \qquad S = \begin{pmatrix} 1 & 0 \\ 0 & -1 \end{pmatrix} \label{eq-gr-rotation}
 ```
 
 $R_\alpha R_\beta = R_{\alpha + \beta}$ と $S R_\theta S = R_{-\theta}$ は、成分を計算すれば確かめられる。したがって $r = R_{2\pi/n}$, $s = S$ とおけば式 [ref-number eq-gr-dihedral] が成り立ち、$\{\, S^a R_{2\pi k/n} \mid a \in \{0, 1\},\ 0 \le k < n \,\}$ は $\mathrm{GL}_2(\mathbb{R})$ のなかで $D_n$ と同じ乗積表を持つ群になる。
 
 複素数の行列からは、もう一つの位数 $8$ の群が得られる。
 
-@label eq-gr-quaternion
 ```math
-\mathbf{1} = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}, \quad \mathbf{i} = \begin{pmatrix} i & 0 \\ 0 & -i \end{pmatrix}, \quad \mathbf{j} = \begin{pmatrix} 0 & 1 \\ -1 & 0 \end{pmatrix}, \quad \mathbf{k} = \begin{pmatrix} 0 & i \\ i & 0 \end{pmatrix}
+\mathbf{1} = \begin{pmatrix} 1 & 0 \\ 0 & 1 \end{pmatrix}, \quad \mathbf{i} = \begin{pmatrix} i & 0 \\ 0 & -i \end{pmatrix}, \quad \mathbf{j} = \begin{pmatrix} 0 & 1 \\ -1 & 0 \end{pmatrix}, \quad \mathbf{k} = \begin{pmatrix} 0 & i \\ i & 0 \end{pmatrix} \label{eq-gr-quaternion}
 ```
 
 式 [ref-number eq-gr-quaternion] の四つの行列とその $-1$ 倍の計 $8$ 個は積について閉じており、$\mathbf{i}^2 = \mathbf{j}^2 = \mathbf{k}^2 = -\mathbf{1}$, $\mathbf{i}\mathbf{j} = \mathbf{k}$, $\mathbf{j}\mathbf{i} = -\mathbf{k}$ を満たす。これを[strong: 四元数群]と呼び、$Q_8$ と書く。以下では太字を省いて $Q_8 = \{\pm 1, \pm i, \pm j, \pm k\}$ と書く。乗積表は表 [ref-number tab-gr-q8] のとおりである。$D_4$ と $Q_8$ はどちらも位数 $8$ の非可換群だが、$D_4$ には位数 $2$ の元が $5$ 個あり、$Q_8$ には $-1$ の一つしかない。

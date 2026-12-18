@@ -17,16 +17,14 @@
 
 教室 $j$ の真の平均の伸びを $\theta_j$ とする。$n_j$ がそこそこ大きいので、$y_j$ は正規分布で近似できる。
 
-@label eq-hier-obs
 ```math
-y_j \mid \theta_j \sim \mathcal{N}(\theta_j, \sigma_j^2), \qquad j = 1, \ldots, 8
+y_j \mid \theta_j \sim \mathcal{N}(\theta_j, \sigma_j^2), \qquad j = 1, \ldots, 8 \label{eq-hier-obs}
 ```
 
 $\theta_j$ の推定には、両極端の二つのやり方がある。一つは、教室ごとに無関係に推定するやり方で、[strong: プールしない]推定と呼ぶ。推定値は $\hat{\theta}_j = y_j$ である。もう一つは、すべての教室が同じ $\theta$ を持つとみなすやり方で、[strong: 完全プール]推定と呼ぶ。推定値は精度で重み付けた平均
 
-@label eq-hier-pooled
 ```math
-\hat{\theta}_{\mathrm{pool}} = \frac{\sum_{j} y_j / \sigma_j^2}{\sum_{j} 1 / \sigma_j^2} \approx 10{.}44
+\hat{\theta}_{\mathrm{pool}} = \frac{\sum_{j} y_j / \sigma_j^2}{\sum_{j} 1 / \sigma_j^2} \approx 10{.}44 \label{eq-hier-pooled}
 ```
 
 であり、その標準誤差は $(\sum_j 1/\sigma_j^2)^{-1/2} \approx 0{.}99$ である。図 [ref-number fig-hier-data] に、各教室の $y_j \pm 1{.}96\sigma_j$ と完全プール推定値を示す。
@@ -101,9 +99,8 @@ $\tau$ はグループ間のばらつきの大きさを表す。$\tau = 0$ な�
 :::
 $(\mu, \tau)$ を与えたとき、$\theta_1, \ldots, \theta_J$ は $y$ のもとで独立であり、
 
-@label eq-hier-cond
 ```math
-\theta_j \mid \mu, \tau, y \sim \mathcal{N}\bigl( (1 - B_j)\, y_j + B_j\, \mu,\ (1 - B_j)\, \sigma_j^2 \bigr), \qquad B_j = \frac{\sigma_j^2}{\sigma_j^2 + \tau^2}
+\theta_j \mid \mu, \tau, y \sim \mathcal{N}\bigl( (1 - B_j)\, y_j + B_j\, \mu,\ (1 - B_j)\, \sigma_j^2 \bigr), \qquad B_j = \frac{\sigma_j^2}{\sigma_j^2 + \tau^2} \label{eq-hier-cond}
 ```
 
 である。$B_j$ を[strong: 縮小係数]と呼ぶ。
@@ -163,7 +160,7 @@ p(\tau \mid y) &\propto V_\mu(\tau)^{1/2} \prod_{j=1}^{J} w_j^{1/2} \exp\Bigl( -
 @style proof
 $\tau$ を固定すると、$p(\mu \mid \tau, y)$ は $\prod_j w_j^{1/2} \exp(-w_j (y_j - \mu)^2/2)$ に比例する。指数部分は $\mu$ の二次式であり、平方完成すると $-(\mu - \hat{\mu})^2/(2V_\mu)$ に $-\sum_j w_j (y_j - \hat{\mu})^2/2$ を加えた形になる。前者から $\mu$ の条件付き事後分布が得られる。$\mu$ について積分すると前者の因子は $\sqrt{2\pi V_\mu}$ になり、後者と $\prod_j w_j^{1/2}$ が残るので、式 [ref-number eq-hier-taupost] が得られる。
 
-式 [ref-number eq-hier-taupost] は一変数の関数なので、細かい格子の上で計算して正規化すれば十分である。$\tau$ を $0$ から $30$ まで $0{.}01$ 刻みで計算した結果が図 [ref-number fig-hier-tau] である。事後最頻値はおよそ $4{.}0$、事後中央値は $4{.}69$、$95\%$ 等裾区間は $[1{.}8, 11{.}3]$ である。$\tau = 0$（完全プール）での密度は $0$ ではないが小さく、教室の間に差があることをデータは支持している。
+式 [ref-number eq-hier-taupost] は一変数の関数なので、細かい格子の上で計算して正規化すれば十分である。$\tau$ を $0$ から $30$ まで $0{.}01$ 刻みで計算した結果が図 [ref-number fig-hier-tau] である。事後最頻値はおよそ $4{.}0$、事後中央値は $4{.}69$、$95\%$ 等裾区間は $\lbrack 1{.}8, 11{.}3]$ である。$\tau = 0$（完全プール）での密度は $0$ ではないが小さく、教室の間に差があることをデータは支持している。
 
 @label fig-hier-tau
 ```tikz caption="グループ間の標準偏差 $\tau$ の周辺事後分布（$95\%$ 等裾区間を塗った）" alt="横軸 tau。4 付近に山を持ち右に長く裾を引く曲線で、1.8 から 11.3 までの下側が塗られている"
@@ -255,9 +252,8 @@ $\theta_j$ の周辺事後分布は、定理 [ref-number thm-hier-conditional] �
 :::
 周辺尤度 $p(y \mid \mu, \tau) = \int p(y \mid \theta)\, p(\theta \mid \mu, \tau)\, d\theta$ を最大にする $(\hat{\mu}, \hat{\tau})$ を求め、
 
-@label eq-hier-eb
 ```math
-p(\theta \mid y, \hat{\mu}, \hat{\tau})
+p(\theta \mid y, \hat{\mu}, \hat{\tau}) \label{eq-hier-eb}
 ```
 
 を $\theta$ の推定に使う方法を[strong: 経験ベイズ法]と呼ぶ。

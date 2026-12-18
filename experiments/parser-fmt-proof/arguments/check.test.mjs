@@ -26,8 +26,8 @@ function checkRoundTrip(original, check, caseName, reference = original) {
     cpSync(join(root, 'samples/kanikosen/fonts/NotoSerifJP-Regular.otf'), join(dir, 'fonts/ja.otf'));
     cpSync(join(root, 'modules/golem-font/test/fonts/SourceSansPro-Regular.otf'), join(dir, 'fonts/latin.otf'));
     appendFileSync(join(dir, 'fn/book.emet'), [
-      '', 'pub inline triple :: Nat -> Nat -> Nat -> Inlines',
-      'triple a b c = Inline.text (String.fromNat (a + b + c))', '',
+      '', '@inline', 'pub triple :: Nat -> Nat -> Nat -> Inlines',
+      'triple a b c = inline::text (String.fromNat (a + b + c))', '',
     ].join('\n'));
     writeFileSync(source, original);
     check(source, run);

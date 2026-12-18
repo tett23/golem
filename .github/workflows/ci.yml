@@ -1419,6 +1419,7 @@ jobs:
             !modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs
             !modules/golem-driver/src/Golem/Driver/Version/Embedded.hs
             !modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs
+            !modules/golem-pdf/src/Golem/Pdf/X4/Ledger/Embedded.hs
             !modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs
             !modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs
             !modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs
@@ -1447,7 +1448,7 @@ jobs:
           path: third_party/downloads
           key: ${{ steps.downloads.outputs.cache-primary-key }}
       # -j checks the files on every core of the runner (docs/adr/0037)
-      - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-parser/test/MemoAllGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs"'
+      - run: '"$HOME/.local/bin/hlint" -j modules --ignore-glob="modules/golem-parser/src/Golem/Parser/Generated.hs" --ignore-glob="modules/golem-parser/test/StrippedGrammar.hs" --ignore-glob="modules/golem-parser/test/MemoAllGrammar.hs" --ignore-glob="modules/golem-emet/src/Golem/Emet/Generated.hs" --ignore-glob="modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" --ignore-glob="modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" --ignore-glob="modules/golem-driver/src/Golem/Driver/Version/Embedded.hs" --ignore-glob="modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs" --ignore-glob="modules/golem-pdf/src/Golem/Pdf/X4/Ledger/Embedded.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs" --ignore-glob="modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs"'
 
   # The sample plugins and their helper crate (docs/adr/0106, root ADR
   # 0604): the tests of the crates, and the committed extensions/*.wasm are
@@ -1780,12 +1781,29 @@ jobs:
       - name: Check the line-breaking proof (root ADR 0670)
         run: sh experiments/line-breaking-proof/check.sh --complete
 
+  # The Lean proof of manuscript conversion (root ADR 0679): 9 theorems pass
+  # check.sh --complete without sorryAx, and the model invariants and 4-dialect
+  # correspondence tests pass.
+  manuscript-conversion-proof:
+    needs: [changes]
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Lean 4.7.0
+        run: sh scripts/ci/install-parser-proof-lean.sh
+      - name: Check manuscript conversion proofs and 4-dialect model (root ADR 0679)
+        run: sh experiments/manuscript-conversion-proof/test.sh
+
   # The required result of ci.yml: gate.sh allows skips only when changes
   # classified the update as documents only (root ADR 0681).
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:
-    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, emet]
+    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, manuscript-conversion-proof, emet]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
