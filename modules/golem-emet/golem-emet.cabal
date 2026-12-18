@@ -51,6 +51,7 @@ library
     Golem.Emet.Solve
     Golem.Emet.Syntax
     Golem.Emet.Types
+    Golem.Emet.Wasm
   other-modules:
     Golem.Emet.Embed.Prelude
   include-dirs:     cbits
@@ -69,6 +70,7 @@ library
     , golem-doc
     , golem-eval
     , golem-syntax
+    , peg-grammar   >=0.1  && <0.2
     , peg-runtime   >=0.1  && <0.2
     , text          >=2.0  && <2.2
   default-language: GHC2021
@@ -78,7 +80,7 @@ test-suite golem-emet-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    AliasCycleSpec BookSpec DiagnosticSplitSpec EmbedSpec ExportSpec FmtSpec GmFigureSpec HostSpec IdeSpec ImportSpec InheritSpec LanguageSpec LintSpec RecipesSpec RequirementSpec SettingSpec SpanSpec SpreadSpec Support
+  other-modules:    AliasCycleSpec BookSpec CompileSpec DiagnosticSplitSpec EmbedSpec ExportSpec FmtSpec GmFigureSpec HostSpec IdeSpec ImportSpec InheritSpec LanguageSpec LintSpec RecipesSpec RequirementSpec SettingSpec SpanSpec SpreadSpec Support
   build-depends:
     , base
     , bytestring

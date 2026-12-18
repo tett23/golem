@@ -1,6 +1,6 @@
 # ADR 0557: Emet のインラインコマンドを Wasm プラグインにコンパイルする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

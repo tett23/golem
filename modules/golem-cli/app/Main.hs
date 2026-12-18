@@ -39,6 +39,8 @@ import Golem.Driver.Galley (GalleyRequest (..))
 import Golem.Driver.New
 import Golem.Driver.Publication (PublicationInputs (..), loadPublication)
 import Golem.Driver.Version (golemVersion)
+import Golem.Emet.Embed (EmbedDiagnostic (..))
+import Golem.Emet.Wasm (compileEmetToWasm)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
 import Golem.Evaluate.Functions (formatFunctionFile)
@@ -53,7 +55,7 @@ import Golem.Parser (ParserOptions (..), defaultParserOptions, parseAst, parseFi
 import Golem.Parser.CST (pretty)
 import Golem.Parser.Lower (concealedSource)
 import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
-import Golem.Plugin (pluginCodeForm)
+import Golem.Plugin (describePluginError, loadPlugin, pluginCodeForm)
 import Golem.Plugin.Lock (defaultCacheDir, fetchPlugins, httpsFetcher, lockPlugins, parseLock, renderLock)
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..), loadProjectWith)
 import Golem.Project.Files (Files, diskFiles)
@@ -71,10 +73,10 @@ import Options.Applicative.Extra (helperWith)
 import Repl qualified
 import Specimen qualified
 import Stats (printStats)
-import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, getCurrentDirectory, makeAbsolute, pathIsSymbolicLink, removeFile, renameFile)
+import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, getCurrentDirectory, listDirectory, makeAbsolute, pathIsSymbolicLink, removeFile, renameFile)
 import System.Environment (getArgs)
 import System.Exit (ExitCode (..), exitWith)
-import System.FilePath (isPathSeparator, joinPath, makeRelative, normalise, splitDirectories, takeDirectory, takeExtension, (</>))
+import System.FilePath (isPathSeparator, joinPath, makeRelative, normalise, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
 import System.IO (hClose, hFlush, hPutStrLn, hSetEncoding, openBinaryTempFile, stderr, stdin, stdout, utf8)
 import Text.Printf (printf)
 
@@ -99,6 +101,7 @@ data Command
   | ImportAozora AozoraImport.Encoding AozoraMode FilePath FilePath
   | ImportManuscript Dialect FilePath FilePath (Maybe FilePath)
   | ImportBibtex FilePath FilePath
+  | EmetCompile FilePath FilePath
   | EmetRepl
   | Lsp
   | Explain [T.Text]
@@ -311,6 +314,15 @@ commands =
           )
           "外部の原稿と書誌を取り込む"
         <> cmd "cover" coverOptions "本体表紙またはカバーを作る"
+        <> cmd
+          "emet"
+          ( subparser
+              ( commandGroup "コマンド:"
+                  <> metavar "COMMAND"
+                  <> cmd "compile" emetCompileOptions "Emet のインラインコマンドを Wasm プラグインにコンパイルする"
+              )
+          )
+          "Emet ファイルを扱う"
         <> cmd "repl" (subparser (commandGroup "コマンド:" <> metavar "LANGUAGE" <> cmd "emet" (pure EmetRepl) "Emet の式を対話的に評価する")) "対話的に式を評価する"
         <> cmd "lsp" (pure Lsp) "標準入出力で LSP サーバーを動かす"
         <> cmd "stats" (Stats <$> statsDimension "chars-per-line" "換算する1行の文字数" <*> statsDimension "lines-per-page" "換算する1ページの行数") "本文の文字数、ワード数、組版行数と換算ページ数を表示する"
@@ -410,6 +422,12 @@ coverOptions =
             <|> (CoverFiles <$> strOption (long "output" <> metavar "DIR" <> help "PDF と加工情報を新しいディレクトリに書く"))
         )
 
+emetCompileOptions :: Parser Command
+emetCompileOptions =
+  EmetCompile
+    <$> strArgument (metavar "FILE" <> help "インラインコマンドを一つ公開する Emet の入口")
+    <*> strOption (long "output" <> metavar "FILE.wasm" <> help "出力する Wasm プラグイン")
+
 aozoraOptions :: Parser Command
 aozoraOptions =
   ImportAozora
@@ -468,6 +486,7 @@ localize = intercalate "\n" . go . lines
 
 run :: Command -> IO ExitCode
 run = \case
+  EmetCompile entryFile outputFile -> emetCompileRun entryFile outputFile
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
   Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot publication galley timingsArgs
@@ -608,6 +627,90 @@ writeSvg output bytes =
     (openBinaryTempFile (takeDirectory output) ".golem-svg")
     (\(temp, handle) -> hClose handle `finally` removeFile temp)
     (\(temp, handle) -> BS.hPut handle bytes >> hClose handle >> renameFile temp output)
+
+emetCompileRun :: FilePath -> FilePath -> IO ExitCode
+emetCompileRun entryFile outputFile = do
+  srcResult <- readUtf8File entryFile
+  case srcResult of
+    Left problem -> do
+      TIO.hPutStrLn stderr (T.pack entryFile <> ": " <> problem)
+      pure (ExitFailure 1)
+    Right entrySrc -> do
+      let entryDir = takeDirectory entryFile
+          entryRel = takeFileName entryFile
+      dirFiles <- collectEmetFiles entryDir entryDir
+      let closureSources = Map.insert entryRel entrySrc dirFiles
+      compileEmetToWasm entryRel closureSources >>= \case
+        Left diags -> do
+          forM_ diags $ \d ->
+            TIO.hPutStrLn stderr $
+              edFile d
+                <> ":"
+                <> T.pack (show (edLine d))
+                <> ":"
+                <> T.pack (show (edColumn d))
+                <> ": "
+                <> edCode d
+                <> ": "
+                <> edMessage d
+          pure (ExitFailure 1)
+        Right (_, wasmBytes) ->
+          loadPlugin wasmBytes >>= \case
+            Left pluginErr -> do
+              TIO.hPutStrLn stderr ("golem emet compile: Wasm プラグインの検証に失敗しました: " <> describePluginError pluginErr)
+              pure (ExitFailure 1)
+            Right _ -> do
+              writeResult <- try @IOException $ do
+                let outDir = takeDirectory outputFile
+                createDirectoryIfMissing True outDir
+                bracketOnError
+                  (openBinaryTempFile outDir ".golem-emet-wasm")
+                  (\(temp, handle) -> hClose handle `finally` removeFile temp)
+                  (\(temp, handle) -> BS.hPut handle wasmBytes >> hClose handle >> renameFile temp outputFile)
+              case writeResult of
+                Left problem -> do
+                  TIO.hPutStrLn stderr (T.pack outputFile <> ": " <> T.pack (show problem))
+                  pure (ExitFailure 1)
+                Right () -> pure ExitSuccess
+  where
+    collectEmetFiles :: FilePath -> FilePath -> IO (Map.Map FilePath T.Text)
+    collectEmetFiles baseDir dir = do
+      exists <- doesDirectoryExist dir
+      if not exists
+        then pure Map.empty
+        else do
+          entries <- listDirectory dir
+          foldl' (step baseDir dir) (pure Map.empty) entries
+
+    step :: FilePath -> FilePath -> IO (Map.Map FilePath T.Text) -> FilePath -> IO (Map.Map FilePath T.Text)
+    step baseDir dir accIO name = do
+      acc <- accIO
+      let p = dir </> name
+      isDir <- doesDirectoryExist p
+      if isDir
+        then
+          if name == ".git" || name == "dist-newstyle" || name == "build"
+            then pure acc
+            else Map.union acc <$> collectEmetFiles baseDir p
+        else
+          if takeExtension name == ".emet"
+            then do
+              res <- readUtf8File p
+              case res of
+                Left _ -> pure acc
+                Right txt ->
+                  let relPosix = map (\c -> if c == '\\' then '/' else c) (makeRelative baseDir p)
+                   in pure (Map.insert relPosix txt acc)
+            else pure acc
+
+    readUtf8File :: FilePath -> IO (Either T.Text T.Text)
+    readUtf8File path =
+      try @IOException (BS.readFile path) >>= \case
+        Left problem -> pure (Left (T.pack (show problem)))
+        Right bytes ->
+          pure $ case TE.decodeUtf8' bytes of
+            Left utfErr -> Left (T.pack (show utfErr))
+            Right txt -> Right txt
 
 -- | Pass the LSP only the face metadata it needs for completion.
 readFontMetadata :: FontMetadataReader

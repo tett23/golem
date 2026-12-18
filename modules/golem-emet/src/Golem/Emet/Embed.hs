@@ -17,12 +17,15 @@ module Golem.Emet.Embed
     EmbedParam (..),
     EmbedExport (..),
     ResolvedExport (..),
+    CompiledCtor (..),
+    CompiledArtifact (..),
     loadEntry,
     entryExports,
     resolveExportKind,
     resolveCallArgs,
     callEntry,
     callEntryNamed,
+    compileEntry,
     appendPrelude,
     relocateDiagnostic,
     closeEntry,
@@ -44,6 +47,7 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Word (Word32)
 import Foreign.C.Types (CInt (..), CSize (..), CUChar)
 import Foreign.Marshal.Alloc (alloca, mallocBytes)
 import Foreign.Marshal.Utils (copyBytes)
@@ -56,6 +60,11 @@ import Golem.Emet.IR (decodeBlocks, decodeInlines, emptyCarried)
 import Golem.Eval.Value (Value (..))
 import Golem.Syntax (FileId (..), mkSpan)
 import Numeric.Natural (Natural)
+import Peg.Grammar.Check (check)
+import Peg.Grammar.Interpret (Interpreter, interpretRecover, interpreter, interpreterKindName)
+import Peg.Grammar.Parser (parseGrammar)
+import Peg.Grammar.Templates (expandTemplates)
+import Peg.Runtime.Entry (parseCborCst)
 import Text.Read (readMaybe)
 
 data EmetEngine
@@ -132,6 +141,19 @@ foreign import ccall safe "golem_emet_call_cbor"
     Ptr CSize ->
     IO CInt
 
+foreign import ccall safe "golem_emet_compile_cbor"
+  c_compileCbor ::
+    Ptr EmetProgram ->
+    Ptr Word8_ ->
+    CSize ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    IO CInt
+
 foreign import ccall safe "golem_emet_ide_query_cbor"
   c_ideQueryCbor ::
     Ptr EmetEngine ->
@@ -144,6 +166,25 @@ foreign import ccall safe "golem_emet_ide_query_cbor"
 
 foreign import ccall safe "golem_emet_bytes_free"
   c_bytesFree :: Ptr Word8_ -> CSize -> CSize -> IO ()
+
+type ParserCallback =
+  Ptr Word8_ ->
+  CSize ->
+  Ptr (Ptr Word8_) ->
+  Ptr CSize ->
+  IO CInt
+
+foreign import ccall safe "golem_emet_parser_is_registered"
+  c_parserIsRegistered :: IO CInt
+
+foreign import ccall safe "golem_emet_grammar_source"
+  c_grammarSource :: Ptr (Ptr Word8_) -> Ptr CSize -> Ptr CSize -> IO CInt
+
+foreign import ccall safe "golem_emet_set_parser_callback"
+  c_setParserCallback :: FunPtr ParserCallback -> IO CInt
+
+foreign import ccall "wrapper"
+  mkParserCallback :: ParserCallback -> IO (FunPtr ParserCallback)
 
 foreign import ccall "wrapper"
   mkHostEffectCallback :: HostEffectCallback -> IO (FunPtr HostEffectCallback)
@@ -210,6 +251,19 @@ data ResolvedExport = ResolvedExport
     rePublicName :: !Text,
     reKind :: !EmbedExportKind,
     reExport :: !EmbedExport
+  }
+  deriving stock (Eq, Show)
+
+data CompiledCtor = CompiledCtor
+  { ccName :: !Text,
+    ccTag :: !Word32,
+    ccArity :: !Word32
+  }
+  deriving stock (Eq, Show)
+
+data CompiledArtifact = CompiledArtifact
+  { caWasm :: !ByteString,
+    caCtors :: ![CompiledCtor]
   }
   deriving stock (Eq, Show)
 
@@ -286,10 +340,61 @@ lastMaybe [] = Nothing
 lastMaybe [x] = Just x
 lastMaybe (_ : xs) = lastMaybe xs
 
+-- | Register the embedded peg-hs interpreter as tett23/emet's parser callback once per process.
+ensureParserCallback :: IO (Either EmbedError ())
+ensureParserCallback = do
+  registered <- c_parserIsRegistered
+  if registered /= 0
+    then pure (Right ())
+    else do
+      (rc, grammarBytes) <- callOutBytes c_grammarSource
+      if rc /= 0 || BS.null grammarBytes
+        then pure (Left (EmbedDecodeFailed "failed to load emet_grammar_source()"))
+        else do
+          let grammarText = TE.decodeUtf8Lenient grammarBytes
+              built = do
+                g0 <- parseGrammar grammarText
+                g1 <- expandTemplates g0
+                an <- check g1
+                interpreter g1 an
+          case built of
+            Left diags ->
+              pure (Left (EmbedDecodeFailed ("failed to initialize emet peg-hs interpreter: " <> T.pack (show diags))))
+            Right ip -> do
+              cb <- mkParserCallback (runPegParser ip)
+              setRc <- c_setParserCallback cb
+              if setRc /= 0
+                then pure (Left (EmbedDecodeFailed "golem_emet_set_parser_callback failed"))
+                else pure (Right ())
+
+runPegParser :: Interpreter -> ParserCallback
+runPegParser ip srcPtr srcLen outPtr outLen = do
+  srcBytes <-
+    if srcPtr == nullPtr || srcLen == 0
+      then pure BS.empty
+      else do
+        packed <- unsafePackCStringLen (castPtr srcPtr, fromIntegral srcLen)
+        evaluate (BS.copy packed)
+  let (code, cborBytes) = parseCborCst (interpretRecover ip Nothing) (interpreterKindName ip) srcBytes
+  unsafeUseAsCStringLen cborBytes $ \(ptr, len) -> do
+    buf <- mallocBytes len
+    copyBytes buf (castPtr ptr) len
+    poke outPtr buf
+    poke outLen (fromIntegral len)
+  pure (fromIntegral code)
+
 -- | Load an entry module and its import closure into an isolated emet project.
 loadEntry :: FilePath -> Map FilePath Text -> IO (Either EmbedError EmbedEntry)
 loadEntry entryPath closureSources = do
-  engine <- c_engineNew
+  reg <- ensureParserCallback
+  case reg of
+    Left err -> pure (Left err)
+    Right () -> do
+      engine <- c_engineNew
+      loadEntryWithEngine entryPath closureSources engine
+
+loadEntryWithEngine :: FilePath -> Map FilePath Text -> Ptr EmetEngine -> IO (Either EmbedError EmbedEntry)
+loadEntryWithEngine entryPath closureSources engine =
   if engine == nullPtr
     then pure (Left (EmbedDecodeFailed "failed to allocate EmetEngine"))
     else do
@@ -664,6 +769,73 @@ callEntry entry fnName args = do
         else case lookupField "value" term of
           Nothing -> pure (Left (EmbedDecodeFailed "missing `value` field in call response"))
           Just valTerm -> pure (decodeEmbedValue valTerm)
+
+-- | Compile a single exported function to a zero-import Wasm module via @emet_compile_cbor@.
+compileEntry :: EmbedEntry -> Text -> IO (Either EmbedError CompiledArtifact)
+compileEntry entry sourceName = do
+  let reqTerm =
+        TMap
+          [ (TString "target", TString "wasm32-unknown-unknown"),
+            (TString "emit", TString "wasm"),
+            (TString "optimize", TBool True),
+            (TString "entry_exports", TList [TString sourceName]),
+            ( TString "constraints",
+              TMap
+                [ (TString "forbid_effects", TBool True),
+                  (TString "forbid_host_imports", TBool True),
+                  (TString "forbid_recursion", TBool True),
+                  (TString "forbid_lazy", TBool True)
+                ]
+            )
+          ]
+  (rc, artBytes, respBytes) <- withCborBytes reqTerm $ \ptr len ->
+    callTwoOutBytes (c_compileCbor (eeProgram entry) ptr len)
+  case decodeTermFromBytes respBytes of
+    Left err -> pure (Left (EmbedDecodeFailed err))
+    Right term ->
+      if rc /= 0
+        then
+          let errMsg = fromMaybe "compile failed" (lookupString "error" term)
+              diags = extractDiagnosticsFromTerm term
+           in pure (Left (EmbedCallFailed errMsg diags))
+        else pure (Right (CompiledArtifact artBytes (extractCompiledCtors term)))
+  where
+    extractCompiledCtors term = case lookupField "abi" term >>= lookupField "ctors" of
+      Just (TList items) -> mapMaybe parseCtor items
+      _ -> []
+    parseCtor item = do
+      name <- lookupString "name" item
+      tag <- lookupInt "tag" item
+      arity <- lookupInt "arity" item
+      pure (CompiledCtor name (fromIntegral tag) (fromIntegral arity))
+
+    callTwoOutBytes action =
+      alloca $ \p1 ->
+        alloca $ \l1 ->
+          alloca $ \c1 ->
+            alloca $ \p2 ->
+              alloca $ \l2 ->
+                alloca $ \c2 -> do
+                  poke p1 nullPtr
+                  poke l1 0
+                  poke c1 0
+                  poke p2 nullPtr
+                  poke l2 0
+                  poke c2 0
+                  rc <- action p1 l1 c1 p2 l2 c2
+                  b1 <- takeOutBytes p1 l1 c1
+                  b2 <- takeOutBytes p2 l2 c2
+                  pure (rc, b1, b2)
+
+    takeOutBytes ptrOut lenOut capOut = do
+      ptr <- peek ptrOut
+      len <- peek lenOut
+      cap <- peek capOut
+      if ptr == nullPtr || len == 0
+        then pure BS.empty
+        else bracket (pure ()) (\_ -> c_bytesFree ptr len cap) $ \_ -> do
+          packed <- unsafePackCStringLen (castPtr ptr, fromIntegral len)
+          evaluate (BS.copy packed)
 
 -- | Release resources held by a loaded entry.
 closeEntry :: EmbedEntry -> IO ()

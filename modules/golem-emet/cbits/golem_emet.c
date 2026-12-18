@@ -126,6 +126,25 @@ int32_t golem_emet_call_cbor(
   return rc;
 }
 
+int32_t golem_emet_compile_cbor(
+    const EmetProgram *program,
+    const uint8_t *req_cbor_ptr,
+    size_t req_cbor_len,
+    uint8_t **out_art_ptr,
+    size_t *out_art_len,
+    size_t *out_art_cap,
+    uint8_t **out_resp_ptr,
+    size_t *out_resp_len,
+    size_t *out_resp_cap
+) {
+  EmetBytes artifact = {NULL, 0, 0};
+  EmetBytes resp = {NULL, 0, 0};
+  int32_t rc = emet_compile_cbor(program, req_cbor_ptr, req_cbor_len, &artifact, &resp);
+  write_out(artifact, out_art_ptr, out_art_len, out_art_cap);
+  write_out(resp, out_resp_ptr, out_resp_len, out_resp_cap);
+  return rc;
+}
+
 int32_t golem_emet_ide_query_cbor(
     const EmetEngine *engine,
     const uint8_t *req_cbor_ptr,
@@ -156,4 +175,52 @@ int32_t golem_emet_explain_cbor(
 void golem_emet_bytes_free(uint8_t *ptr, size_t len, size_t cap) {
   EmetBytes buf = {ptr, len, cap};
   emet_buffer_free(buf);
+}
+
+static int32_t parser_registered = 0;
+
+static int32_t parser_trampoline(
+    void *user,
+    const uint8_t *source,
+    size_t source_len,
+    uint8_t **out_cbor,
+    size_t *out_len
+) {
+  GolemEmetParserFn fn = (GolemEmetParserFn)user;
+  if (!fn) return 2;
+  return fn(source, source_len, out_cbor, out_len);
+}
+
+static void parser_free(void *user, uint8_t *ptr, size_t len) {
+  (void)user;
+  (void)len;
+  free(ptr);
+}
+
+int32_t golem_emet_parser_is_registered(void) {
+  return parser_registered;
+}
+
+int32_t golem_emet_grammar_source(
+    uint8_t **out_ptr,
+    size_t *out_len,
+    size_t *out_cap
+) {
+  EmetBytes buf = emet_grammar_source();
+  write_out(buf, out_ptr, out_len, out_cap);
+  return (buf.ptr && buf.len > 0) ? 0 : 1;
+}
+
+int32_t golem_emet_set_parser_callback(
+    GolemEmetParserFn callback
+) {
+  if (!callback) {
+    parser_registered = 0;
+    return emet_clear_parser_callback();
+  }
+  int32_t rc = emet_set_parser_callback(parser_trampoline, parser_free, (void *)callback);
+  if (rc == 0) {
+    parser_registered = 1;
+  }
+  return rc;
 }
