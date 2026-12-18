@@ -15,19 +15,20 @@ module Golem.Cli.Migrate
 where
 
 import Control.Exception (IOException, try)
-import Control.Monad (void)
+import Control.Monad (filterM, void)
 import Data.ByteString qualified as BS
 import Data.Containers.ListUtils (nubOrdOn)
 import Data.Either (fromRight, isLeft, lefts, partitionEithers)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isNothing)
+import Data.Maybe (catMaybes, fromMaybe, isNothing)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import Golem.Cli.Migrate.Emet (emetRuleAdr, emetRuleName, emetRuleSummary, migrateEmet)
 import Golem.Fmt.Migrate (Overrides (..), Rule, allRules, migrate, ruleAdr, ruleByDefault, ruleName, ruleSummary)
 import Golem.Fmt.Migrate qualified as Rules
 import Golem.Parser (parseAst)
@@ -35,7 +36,7 @@ import Golem.Parser.Lower (concealedSource)
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..), loadProjectWith)
 import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Project.Imports (ImportSite (..), importsOf)
-import Golem.Project.Manifest (Manifest (..), PluginDecl (..), chapterFiles, chapterSites, parseManifest)
+import Golem.Project.Manifest (BookFilterDecl (..), FilterDecl (..), FilterSource (..), Manifest (..), PluginDecl (..), chapterFiles, chapterSites, parseManifest)
 import Golem.Project.Paths (PathError (..), pathErrorMessage)
 import Golem.Syntax
 import System.Directory (canonicalizePath, copyPermissions, doesFileExist, pathIsSymbolicLink, removeFile, renameFile)
@@ -59,6 +60,7 @@ data Planned = Planned
 listRules :: IO ExitCode
 listRules = do
   mapM_ (\r -> TIO.putStrLn (T.intercalate "\t" [ruleName r, if ruleByDefault r then "既定で当てる" else "既定で当てない", ruleSummary r, ruleAdr r])) allRules
+  TIO.putStrLn (T.intercalate "\t" [emetRuleName, "既定で当てる", emetRuleSummary, emetRuleAdr])
   pure ExitSuccess
 
 {- | golem migrate with the names of --rule, --check and the paths given.
@@ -68,14 +70,19 @@ byte order of their paths; without --rule, the rules applied by default.
 migrateCommand :: Report -> [Text] -> Bool -> [FilePath] -> IO ExitCode
 migrateCommand showDiagnostics names check paths = do
   report <- reportOnce showDiagnostics
-  let (unknown, named) = partitionEithers [maybe (Left n) Right (lookup n [(ruleName r, r) | r <- allRules]) | n <- names]
+  let parseNamed n
+        | n == emetRuleName = Right Nothing
+        | otherwise = maybe (Left n) (Right . Just) (lookup n [(ruleName r, r) | r <- allRules])
+      (unknown, parsed) = partitionEithers (map parseNamed names)
+      named = catMaybes parsed
       chosen = if null names then filter ruleByDefault allRules else named
+      applyEmet = null names || emetRuleName `elem` names
   mapM_ (\n -> pathError report "--rule" "G03327" ("知らない移行の規則です（golem migrate --list で一覧できます）: " <> n)) unknown
   targets <- if null paths then projectTargets report else pure (Right paths)
   overrides <- projectOverrides
   checked <- mapM (\p -> checkFile report (p, p)) (either id id targets)
   let readable = nubOrdOn fst [(real, (shown, bytes, text)) | Just (real, shown, bytes, text) <- checked]
-  planned <- mapM (planFile report overrides chosen) readable
+  planned <- mapM (planFile report overrides chosen applyEmet) readable
   let failed = isLeft targets || not (null unknown) || any isNothing checked || any isLeft planned
       changed = [p | Right (Just p) <- planned]
   if
@@ -117,7 +124,20 @@ projectTargets report = go Map.empty
   where
     go overlay =
       try @IOException (loadProjectWith (diskFiles ".") overlay ".") >>= \case
-        Right (Right p) -> pure (Right (sort (map sfPath (Map.elems (projectSources p)))))
+        Right (Right p) -> do
+          let gmPaths = map sfPath (Map.elems (projectSources p))
+              emetImports =
+                [ T.unpack (isPath site)
+                | sf <- Map.elems (projectSources p),
+                  Right site <- importsOf (sfAst sf),
+                  takeExtension (T.unpack (isPath site)) == ".emet"
+                ]
+              m = projectManifest p
+              emetFilters =
+                [fp | FilterFunction fp <- map fdSource (manifestFilters m), takeExtension fp == ".emet"]
+                  <> [bfFunction bf | bf <- manifestBookFilters m, takeExtension (bfFunction bf) == ".emet"]
+          existingEmet <- filterM doesFileExist (emetImports <> emetFilters)
+          pure (Right (sort (gmPaths <> existingEmet)))
         Right (Left f) -> case starless f of
           Just paths -> do
             fixed <- try @IOException (mapM (\path -> (path,) . withStar <$> maybe (TE.decodeUtf8Lenient <$> BS.readFile path) pure (Map.lookup path overlay)) paths)
@@ -208,7 +228,7 @@ and its text; Nothing, with the diagnostic shown, for a path that is not
 -}
 checkFile :: Report -> (FilePath, FilePath) -> IO (Maybe (FilePath, FilePath, BS.ByteString, Text))
 checkFile report (shown, path)
-  | takeExtension path /= ".gm" = refuse "G03328" ".gm でないファイルは移行しません: "
+  | takeExtension path `notElem` [".gm", ".emet"] = refuse "G03328" ".gm または .emet でないファイルは移行しません: "
   | otherwise = do
       link <- fromRight False <$> try @IOException (pathIsSymbolicLink path)
       exists <- doesFileExist path
@@ -228,13 +248,23 @@ checkFile report (shown, path)
 when it does not; Left, with the diagnostics shown, when the source or a
 rule's result has a syntax error or a legacy form has no known mapping.
 -}
-planFile :: Report -> Overrides -> [Rule] -> (FilePath, (FilePath, BS.ByteString, Text)) -> IO (Either () (Maybe Planned))
-planFile report overrides chosen (real, (shown, bytes, text)) = case migrate overrides chosen text of
-  Left ds -> shownIn ds >> pure (Left ())
-  Right (out, notices) -> do
-    shownIn notices
-    let migrated = TE.encodeUtf8 out
-    pure (Right (if migrated == bytes then Nothing else Just (Planned shown real bytes migrated)))
+planFile :: Report -> Overrides -> [Rule] -> Bool -> (FilePath, (FilePath, BS.ByteString, Text)) -> IO (Either () (Maybe Planned))
+planFile report overrides chosen applyEmet (real, (shown, bytes, text))
+  | takeExtension shown == ".emet" =
+      if not applyEmet
+        then pure (Right Nothing)
+        else case migrateEmet text of
+          Left ds ->
+            report (Map.singleton (FileId 0) (SourceInfo shown (mkLineIndex text))) ds >> pure (Left ())
+          Right out ->
+            let migrated = TE.encodeUtf8 out
+             in pure (Right (if migrated == bytes then Nothing else Just (Planned shown real bytes migrated)))
+  | otherwise = case migrate overrides chosen text of
+      Left ds -> shownIn ds >> pure (Left ())
+      Right (out, notices) -> do
+        shownIn notices
+        let migrated = TE.encodeUtf8 out
+        pure (Right (if migrated == bytes then Nothing else Just (Planned shown real bytes migrated)))
   where
     shownIn [] = pure ()
     shownIn ds =

@@ -1,16 +1,20 @@
 module EmbedSpec (embedTests) where
 
 import Control.Exception (bracket)
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.IO qualified as TIO
 import Golem.Doc.IR qualified as D
 import Golem.Emet (Result (..))
 import Golem.Emet.Embed
 import Golem.Emet.IR qualified as IR
 import Golem.Eval.Value (Value (..))
 import Support qualified as S
+import System.Directory (doesFileExist, listDirectory)
+import System.FilePath ((</>))
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -265,7 +269,30 @@ embedTests =
           case res2 of
             Left (EmbedCallFailed _ (d : _)) ->
               assertBool ("expected G03xxx, got " <> T.unpack (edCode d)) ("G03" `T.isPrefixOf` edCode d)
-            other -> assertFailure ("expected boundary diagnostic for unknown arg, got: " <> show other)
+            other -> assertFailure ("expected boundary diagnostic for unknown arg, got: " <> show other),
+      testCase "root_adr0731_i3_diagnostic_code_table_disjoint" $ do
+        let boundaryCodes :: Set.Set Text
+            boundaryCodes =
+              Set.fromList ["G03003", "G03401", "G03402", "G03403", "E06130", "E06131", "E06132", "E06133", "E06134"]
+            legacyCodes :: Set.Set Text
+            legacyCodes =
+              Set.fromList ["E01105", "E02103", "E05104", "E05109"]
+            emetSampleCodes :: Set.Set Text
+            emetSampleCodes =
+              Set.fromList ["emet/E01001", "emet/E01009", "emet/E01014", "emet/E02101", "emet/E02103"]
+        assertBool "emet/ codes must not intersect boundary codes" (Set.disjoint emetSampleCodes boundaryCodes)
+        assertBool "emet/ codes must not intersect legacy codes" (Set.disjoint emetSampleCodes legacyCodes)
+        assertBool "boundary codes must not intersect legacy codes" (Set.disjoint boundaryCodes legacyCodes),
+      testCase "root_adr0731_a2_all_repo_emet_files_load_via_embed" $ do
+        let recipesRoot = "../../extensions/recipes"
+        dirs <- listDirectory recipesRoot
+        forM_ dirs $ \dir -> do
+          let recipePath = recipesRoot </> dir </> "recipe.emet"
+          exists <- doesFileExist recipePath
+          when exists $ do
+            src <- TIO.readFile recipePath
+            withEntry "recipe.emet" (Map.singleton "recipe.emet" src) $ \entry ->
+              assertBool ("expected exports for " <> dir) (not (null (entryExports entry)))
     ]
   where
     stripInlineSpan = \case

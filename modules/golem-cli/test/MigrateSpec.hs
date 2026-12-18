@@ -13,6 +13,7 @@ import Data.List (isInfixOf, isPrefixOf, sort)
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Golem.Cli.Migrate (Planned (..), replaceFiles)
+import Golem.Cli.Migrate.Emet (migrateEmet)
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import System.Directory qualified as Directory
@@ -124,6 +125,23 @@ migrateTests =
           (code, out, err) <- golemIn tmp ["migrate", "a.gm", "b.gm"]
           (code, out, codesIn err) @?= (ExitFailure 1, "", ["G03330"])
           BS.readFile (tmp </> "a.gm") >>= (@?= TE.encodeUtf8 oldRuby),
+      testCase "root_adr0731_i1_i2_migrate_emet_rules_and_idempotence" $ do
+        let oldEmet =
+              "import Golem.Inline\n\npub inline \"em-tag\" emTag :: String -> (prefix :: String = \"!\") -> Inlines\nemTag s p = inline::text (p ++ s)\n"
+            wantEmet =
+              "import golem::inline\n\n@defaults(prefix = \"!\")\n@inline(\"em-tag\")\npub emTag :: String -> String -> Inlines\nemTag s p = inline::text (p ++ s)\n"
+            badEmet =
+              "pub inline items :: Varargs String -> Inlines\nitems xs = inline::text \"x\"\n"
+            files = project ["a.gm"] [("a.gm", "本文。\n"), ("fn/ok.emet", oldEmet)]
+        ([(c1, o1, e1), (c2, o2, e2)], after1) <- runs files [["migrate", "fn/ok.emet"], ["migrate", "fn/ok.emet"]]
+        (c1, o1, e1) @?= (ExitSuccess, "fn/ok.emet\n", "")
+        (c2, o2, e2) @?= (ExitSuccess, "", "")
+        lookup "fn/ok.emet" after1 @?= Just wantEmet
+        migrateEmet wantEmet @?= Right wantEmet
+        let badFiles = project ["a.gm"] [("a.gm", "本文。\n"), ("fn/bad.emet", badEmet)]
+        ([(cb, ob, eb)], afterBad) <- runs badFiles [["migrate", "fn/bad.emet"]]
+        (cb, ob, codesIn eb) @?= (ExitFailure 1, "", ["G03403"])
+        lookup "fn/bad.emet" afterBad @?= Just badEmet,
       testCase "root ADR 0657 I4: a symbolic link is G03331 and an unreadable file G03329, and no file changes" $
         withSystemTempDirectory "golem-migrate" $ \tmp -> do
           write tmp (project ["a.gm"] [("a.gm", oldRuby), ("b.gm", oldRuby)])
@@ -224,7 +242,7 @@ migrateTests =
       testCase "root ADR 0657: --list shows the rules in their order, whether by default, what they do and their ADR" $ do
         ([(code, out, err)], _) <- runs [] [["migrate", "--list"]]
         (code, err) @?= (ExitSuccess, "")
-        map (takeWhile (/= '\t')) (lines out) @?= ["index-levels-0511", "import-star-0451", "import-alias-0458", "ruby-0511", "table-style-0542", "index-escape-0544"]
+        map (takeWhile (/= '\t')) (lines out) @?= ["index-levels-0511", "import-star-0451", "import-alias-0458", "ruby-0511", "table-style-0542", "index-escape-0544", "emet-tett23-0731"]
         assertBool out ("index-levels-0511\t既定で当てない\t" `isPrefixOf` out)
         assertBool out (all (\l -> length (filter (== '\t') l) == 3) (lines out)),
       i8Tests

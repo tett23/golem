@@ -1010,6 +1010,8 @@ golem-lsp のライブラリは、golem-pdf を除くこれらに届かず、gol
 
 golem-emet は関数を書く言語 Emet（`.emet`）の読み込み、型の検査、評価、整形を持ち、数の演算を golem-eval と共有する（[docs/adr/0160](adr/0160-emet-function-language-core.md)、仕様は [golem-emet の仕様書](golem-emet/specifications.md)）。
 また、golem-emet は `tett23/emet` の静的ライブラリを `Golem.Emet.Embed` として包み、`golem` パッケージの prelude（`golem::types`、`golem::inline`、`golem::block`、`golem::layout`、`golem::pdf`、`golem::file`、`golem::setting`、`golem::prelude`）と `allowed_effects` の制限（`GolemSetting` などのホストエフェクトのみを許可）、ならびに `@inline`、`@block`、`@filter`、戻り値型による公開種別判定（`resolveExportKind`）、および名前付き引数と `@default` 既定値解決（`callEntryNamed`）を提供する（[root ADR 0659](adr/0659-embed-tett23-emet.md)、[root ADR 0730](adr/0730-update-emet-pin-and-embed-export-conventions.md)）。
+さらに、`golem migrate` は `.emet` ファイルも対象とし、規則 `emet-tett23-0731` により `pub inline`、`pub block`、`pub filter` の注釈化、既定値の `@defaults` 化、および `Golem.*` import の `golem::*` 化を行い、自動変換できない構文は `G03403` で拒否する（[root ADR 0731](adr/0731-migrate-emet-files-and-deprecate-legacy-diagnostics.md)）。
+旧 `Golem.Emet` 固有 diagnostic コード（`E01105`、`E02103`、`E05104`、`E05109`）は `tett23/emet` の `emet/E0xxxx` 体系へ対応づけて通常組版の切り替え後に新規送出を停止し、Haskell 実装撤去時に番号を再利用禁止のまま廃止する（境界コード `G03003`、`G03401`〜`G03403`、`E06130`〜`E06134` は Golem 境界として存続する）。
 さらに、`extensions/recipes.toml` と `extensions/recipes/` にある実用レシピの目録を `Golem.Emet.Recipes` で読み込み、ID の重複、依存の循環、領域外のパス、SHA-256 の不一致を検査した上で重複なく複製する（[root ADR 0669](adr/0669-emet-recipes.md)）。
 golem-emet は golem-doc にも依存し、意味論 IR を `.emet` のデータ型に写す（[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)）。
 golem-evaluate は golem-emet に依存し、関数の要求を処理するハンドラを持ち、`.gm` が使う関数の表を golem-emet から作る（[docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md)、[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
@@ -14772,6 +14774,9 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
 | `golem kinsoku [PATH] [--schema 1\|2] [--snapshot-stdin]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)、[root ADR 0675](adr/0675-custom-kinsoku.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
+| `golem aleph regex-matches [PROJECT] [--snapshot-stdin]` | `Dev` プロファイルでプロジェクトを評価し、正規表現スタイルの照合結果を一行の JSON で標準出力に書く（[root ADR 0736](adr/0736-cli-expose-regex-matches-and-anchor.md)）。「[golem aleph](#golem-aleph)」の節を参照 |
+| `golem aleph anchor encode --start BYTES --end BYTES [FILE]` | 原稿バイト列の半開区間 `[start, end)` から CST アンカーを計算し、一行の JSON で標準出力に書く（[root ADR 0736](adr/0736-cli-expose-regex-matches-and-anchor.md)）。「[golem aleph](#golem-aleph)」の節を参照 |
+| `golem aleph anchor resolve --path JSON [FILE]` | `AnchorStep` 配列から原稿内の絶対バイト範囲を解決し、一行の JSON で標準出力に書く（[root ADR 0736](adr/0736-cli-expose-regex-matches-and-anchor.md)）。「[golem aleph](#golem-aleph)」の節を参照 |
 | `golem svg FILE [--width LENGTH] [--height LENGTH] [--entry NAME] [--style FILE] [-o FILE] [--format human\|json]` | 原稿の図形を単体の SVG に書く。「[golem svg](#golem-svg)」の節を参照 |
 | `golem svg manifest.toml --figure LABEL [-o FILE] [--format human\|json]` | ラベルで指定したレイアウト図版の SVG を書く |
 | `golem svg manifest.toml --figures --out-dir DIR [--format human\|json]` | プロジェクトのレイアウト図版を図版ごとの SVG に書く |
@@ -15216,6 +15221,21 @@ notice（G03100 など）だけのときは、それを標準エラー出力に�
 diagnostic のファイルのパスは、今のフォルダが根とは限らないので、`style.toml` の絶対パスとする。
 引数が二つ以上あるなどの使い方の誤りは、終了コード 2 とする。
 
+### golem aleph
+
+`golem aleph` は、Aleph 連携用の検査と補助情報を標準出力に一行の JSON で出力するサブコマンド群である（[root ADR 0736](adr/0736-cli-expose-regex-matches-and-anchor.md)）。
+
+`golem aleph regex-matches [PROJECT] [--snapshot-stdin]` は、`PROJECT`（省略時は `.`）を `Dev` プロファイルで評価し、`regexMatchesV1` の照合結果を JSON で出力する。
+`--snapshot-stdin` を指定すると、`golem build --snapshot-stdin` と同じ形式の JSON を標準入力から読み、ディスク上のファイルを書き換えずに未保存の原稿と設定（`style.toml` を含む）を `inputs` と評価結果の両方へ反映する。
+出力 JSON は `version`（`1`）、`input_sha256`、`diagnostics`（`--format json` と同じ構造で `line` と `column` は 1 始まり）、および `candidates`（`rule`、`paragraph`、`spans`、`styled`、`boxed`、`width_em`、`reason`、`conflict`）を持つ。
+入力の読み込み、スナップショットの解析、または評価で回復不能なエラーが生じたときは終了コード `1`、CLI 引数の誤りは終了コード `2` で標準エラー出力へ書く。
+
+`golem aleph anchor encode --start BYTES --end BYTES [FILE]` と `golem aleph anchor resolve --path JSON [FILE]` は、原稿の CST アンカーを計算または解決する（[root ADR 0663](adr/0663-layout-source-map.md)、[root ADR 0736](adr/0736-cli-expose-regex-matches-and-anchor.md)）。
+`FILE` を省略するか `-` を指定したときは標準入力から UTF-8 の原稿バイト列を読む。
+`AnchorStep` は `{"kind": <文字列>, "index": <0 始まりの整数>}`、`start_pos` と `end_pos` は `offsetToUtf16LineCol` に準拠した 0 始まりの `{"line": <整数>, "utf16_col": <整数>}` とする。
+`encode` は `anchorV1` で `[start, end)` のアンカーを計算し、`sha256`、`path`、ノード内相対範囲 `start`/`end`、および `start_pos`/`end_pos` を出力する（範囲不正、不正 UTF-8、`checkText` 失敗、ファイル不在は終了コード `1`、引数形式不正は `2`）。
+`resolve` は `--path` の `AnchorStep` 配列を `resolveAnchorV1` で解決し、見つかれば `{"found":true,"start":<整数>,"end":<整数>,"start_pos":...,"end_pos":...}`、原稿が有効で経路が見つからなければ `{"found":false}` を終了コード `0` で出力する（`--path` 不正は終了コード `2`、ファイル不在、不正 UTF-8、`checkText` 失敗は `1`）。
+
 ### golem explain
 
 `golem explain` は、diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)、[golem-cli ADR 0009](golem-cli/adr/0009-explain-several-codes.md)、[docs/adr/0151](adr/0151-explain-uses-plugin-code-rule.md)、[docs/adr/0164](adr/0164-explain-dedup-and-plugin-code-messages.md)）。
@@ -15368,9 +15388,17 @@ G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.j
 #### 出版 CI イメージの共通実行手順
 
 公式の出版 CI イメージ（[root ADR 0677](adr/0677-publication-ci-image.md)）の共通実行部 `scripts/publication/run.sh`（`docker/publication/Dockerfile` の既定エントリポイント）は、入力ディレクトリ（既定 `/book`）と出力ディレクトリ（既定 `/out`）を受け取り、入力と出力の重なりやシンボリックリンクによる領域外参照を拒否したうえで、一時作業領域に安全な入力だけを複製する。
+出版プロファイルの隣または作業領域のルートに `suite.lock.toml` があるときは、各工程の前に `golem suite-lock verify --lock <path>` を実行してロックの妥当性を確かめる。
 実行部は、`golem build --publication <file> --target pdf --target epub --format json`、校正（`panini` が導入されている場合）、`golem preflight --publication <file> --format json` を独立した工程として実行し、相対パスのみかつ時刻や一時パスを含まない `report.json`、各工程の JSON、成果物を `/out` に書き出す。
 いずれかの工程が失敗または必須出力が欠落した場合でも、得られた diagnostic JSON はすべて `/out` に残し、`publishable` を `false` として非零で終了する。
 GitHub Actions 用の書き出しテンプレートは `scripts/publication/publication.yml.tmpl` に置き、すべてのアクションを完全なコミット SHA で固定する。
+
+### golem suite-lock
+
+`golem suite-lock` は、版 1 の `suite.lock.toml`（[root ADR 0665](adr/0665-suite-lock.md)）の算出、確定、検査を担う。
+`golem suite-lock tree-hash [--repo DIR] [--commit REF]` は、指定した Git リポジトリとコミットツリーの相対パスを UTF-8 順に並べ、6 桁八進モード、パス、内容のそれぞれに 64 ビットビッグエンディアンの長さを前置して連結した SHA-256 を標準出力に返す。
+`golem suite-lock finalize --verification-lock FILE [--artifact TOOL:TARGET=FILE]... [--out FILE]` は、署名前の検査用ロックに指定した配布物の名前と SHA-256、および検査用ロック自身の `verification-sha256` を埋め込んだ最終ロックを出力する。
+`golem suite-lock verify --lock FILE [--verification-lock FILE] [--artifact TOOL:TARGET=FILE]... [--abi TOOL=ABI]...` は、ロックの形式と必須ツール九件、任意の検査用ロックの `verification-sha256`、配布物の SHA-256、期待するツールの ABI を照合し、不一致があれば非零で終了する。
 
 ### golem cover
 

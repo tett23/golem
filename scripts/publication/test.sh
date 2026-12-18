@@ -40,6 +40,19 @@ case "$CMD" in
     fi
     printf '{"diagnostics":[]}\n'
     ;;
+  suite-lock)
+    lock_arg=""
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --lock) lock_arg="$2"; shift 2 ;;
+        *) shift ;;
+      esac
+    done
+    if [ -n "$lock_arg" ] && grep -q 'invalid-suite-lock' "$lock_arg" 2>/dev/null; then
+      printf 'invalid suite.lock.toml\n' >&2
+      exit 1
+    fi
+    ;;
   *)
     exit 2
     ;;
@@ -102,6 +115,17 @@ if "$RUNNER" --input "$BOOK1" --output "$TMP_ROOT/out-dict" --golem "$FAKE_GOLEM
 fi
 AFTER_TAMPER=$(tree_hashes "$BOOK1")
 [ "$BEFORE_TAMPER" = "$AFTER_TAMPER" ] || { printf 'FAIL: input modified on dictionary failure\n' >&2; exit 1; }
+
+printf 'expected-dict' > "$BOOK1/dictionary.txt"
+printf 'invalid-suite-lock\n' > "$BOOK1/suite.lock.toml"
+BEFORE_SUITE=$(tree_hashes "$BOOK1")
+if "$RUNNER" --input "$BOOK1" --output "$TMP_ROOT/out-suite" --golem "$FAKE_GOLEM" --panini "$TMP_ROOT/no-panini" 2>/dev/null; then
+  printf 'FAIL: invalid suite.lock.toml was accepted\n' >&2
+  exit 1
+fi
+AFTER_SUITE=$(tree_hashes "$BOOK1")
+[ "$BEFORE_SUITE" = "$AFTER_SUITE" ] || { printf 'FAIL: input modified on suite.lock.toml failure\n' >&2; exit 1; }
+rm "$BOOK1/suite.lock.toml"
 
 # 3. root_adr0677_a1_handoff: failing preflight keeps diagnostics and fails; fixing passes
 BOOK_FIX="$TMP_ROOT/book-fix"
