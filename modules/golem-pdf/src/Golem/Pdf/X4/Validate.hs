@@ -159,9 +159,9 @@ validate ledger callers bytes =
               | external && ruleId r == externalStreamRule = Violates
               | ruleId r == readRule = structure
               | otherwise = Undetermined reason
-            in ( [RuleResult (ruleId r) (ruleImplementations r) (outcome r) [] [] | r <- fileRules],
-                 [AdviceResult (ruleId r) (ruleImplementations r) (AdviceUndetermined reason) [] | r <- recommendations]
-               )
+         in ( [RuleResult (ruleId r) (ruleImplementations r) (outcome r) [] [] | r <- fileRules],
+              [AdviceResult (ruleId r) (ruleImplementations r) (AdviceUndetermined reason) [] | r <- recommendations]
+            )
       Right (objects, trailer) ->
         let inv = inventory objects trailer
             annexA = verifyAnnexA objects trailer (invPdfxVersion inv) (callerExternalProfiles callers)
@@ -534,13 +534,14 @@ verifyAnnexA objects trailer mPdfxVersion extBytes =
               Just d@(ODict _) ->
                 let mCheckSum = field "CheckSum" d >>= string . resolve'
                     r11 = case mCheckSum of
-                      Just cs | BS.length cs == 16 ->
-                        if null extBytes
-                          then (Undetermined Unreadable, [])
-                          else
-                            if any (\ep -> epMd5 ep == cs) extProfiles
-                              then (Conforms, [])
-                              else failAt refObjNum "外部プロファイルの MD5 が CheckSum と一致しません"
+                      Just cs
+                        | BS.length cs == 16 ->
+                            if null extBytes
+                              then (Undetermined Unreadable, [])
+                              else
+                                if any (\ep -> epMd5 ep == cs) extProfiles
+                                  then (Conforms, [])
+                                  else failAt refObjNum "外部プロファイルの MD5 が CheckSum と一致しません"
                       _ -> failAt refObjNum "CheckSum は 16 バイトの文字列である必要があります"
                     matched = case mCheckSum of
                       Just cs -> case [ep | ep <- extProfiles, epMd5 ep == cs] of

@@ -66,11 +66,13 @@ descStrings bytes =
     word32 start = BS.foldl' (\n w -> n * 256 + fromIntegral w) 0 (slice start 4)
     count = word32 128
     parseDescTag tag
-      | BS.take 4 tag == "desc", BS.length tag >= 12 =
+      | BS.take 4 tag == "desc",
+        BS.length tag >= 12 =
           let asciiLen = BS.foldl' (\n w -> n * 256 + fromIntegral w) 0 (BS.take 4 (BS.drop 8 tag))
               raw = BS.take (max 0 (asciiLen - 1)) (BS.drop 12 tag)
            in [TE.decodeUtf8With lenientDecode (BS.takeWhile (/= 0) raw)]
-      | BS.take 4 tag == "mluc", BS.length tag >= 16 =
+      | BS.take 4 tag == "mluc",
+        BS.length tag >= 16 =
           let recCount = BS.foldl' (\n w -> n * 256 + fromIntegral w) 0 (BS.take 4 (BS.drop 8 tag))
               recSize = BS.foldl' (\n w -> n * 256 + fromIntegral w) 0 (BS.take 4 (BS.drop 12 tag))
            in [ TE.decodeUtf16BEWith lenientDecode (BS.take len (BS.drop off tag))

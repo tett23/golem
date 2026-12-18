@@ -1419,6 +1419,7 @@ jobs:
             !modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs
             !modules/golem-driver/src/Golem/Driver/Version/Embedded.hs
             !modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs
+            !modules/golem-pdf/src/Golem/Pdf/X4/Ledger/Embedded.hs
             !modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs
             !modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs
             !modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs

@@ -245,7 +245,7 @@ separationPdf :: [Text] -> ([ByteString], ByteString)
 separationPdf names =
   let (bodies, tr) = minimalPdf
       escName = BS.concatMap (\b -> if b == 0x20 then "#20" else BS.singleton b) . TE.encodeUtf8
-      entries = BS.concat [ "/C" <> BC.pack (show i) <> " [/Separation /" <> escName n <> " /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0 0 1] /N 1 >>] " | (i, n) <- zip [1 :: Int ..] names ]
+      entries = BS.concat ["/C" <> BC.pack (show i) <> " [/Separation /" <> escName n <> " /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0 0 1] /N 1 >>] " | (i, n) <- zip [1 :: Int ..] names]
    in (take 4 bodies <> ["<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /TrimBox [10 10 585 832] /Resources << /ColorSpace << " <> entries <> ">> >> /Contents 7 0 R >>"] <> drop 5 bodies, tr)
 
 render :: ([ByteString], ByteString) -> ByteString
