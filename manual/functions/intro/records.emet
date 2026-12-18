@@ -1,6 +1,6 @@
 data Size = A5 | B6 | Shiroku
 
-data Book = Book { title :: String, size :: Size, pages :: Nat }
+data Book = Book{title :: String, size :: Size, pages :: Nat}
 
 sizeName :: Size -> String
 sizeName A5 = "A5判"

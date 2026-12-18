@@ -55,11 +55,15 @@ inMemo b = b
 -- data/units.tsv の 1 列目と 3 列目の表
 @block("unit-table")
 pub unitTable :: <GolemFile> Blocks
-unitTable = block::table header (List.concatMap row (rows text))
+unitTable = block::table [h1, h2] (tableRows text)
   where {
-    header = [inline::text "単位", inline::text "ポイント"]
+    h1 = inline::text "単位"
+    h2 = inline::text "ポイント"
     text = file::read "data/units.tsv"
   }
+
+tableRows :: String -> List (List Inlines)
+tableRows s = List.concatMap row (rows s)
 
 rows :: String -> List (List String)
 rows s = List.drop 1 (List.map cells (String.lines s))
