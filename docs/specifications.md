@@ -15370,9 +15370,17 @@ G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.j
 #### 出版 CI イメージの共通実行手順
 
 公式の出版 CI イメージ（[root ADR 0677](adr/0677-publication-ci-image.md)）の共通実行部 `scripts/publication/run.sh`（`docker/publication/Dockerfile` の既定エントリポイント）は、入力ディレクトリ（既定 `/book`）と出力ディレクトリ（既定 `/out`）を受け取り、入力と出力の重なりやシンボリックリンクによる領域外参照を拒否したうえで、一時作業領域に安全な入力だけを複製する。
+出版プロファイルの隣または作業領域のルートに `suite.lock.toml` があるときは、各工程の前に `golem suite-lock verify --lock <path>` を実行してロックの妥当性を確かめる。
 実行部は、`golem build --publication <file> --target pdf --target epub --format json`、校正（`panini` が導入されている場合）、`golem preflight --publication <file> --format json` を独立した工程として実行し、相対パスのみかつ時刻や一時パスを含まない `report.json`、各工程の JSON、成果物を `/out` に書き出す。
 いずれかの工程が失敗または必須出力が欠落した場合でも、得られた diagnostic JSON はすべて `/out` に残し、`publishable` を `false` として非零で終了する。
 GitHub Actions 用の書き出しテンプレートは `scripts/publication/publication.yml.tmpl` に置き、すべてのアクションを完全なコミット SHA で固定する。
+
+### golem suite-lock
+
+`golem suite-lock` は、版 1 の `suite.lock.toml`（[root ADR 0665](adr/0665-suite-lock.md)）の算出、確定、検査を担う。
+`golem suite-lock tree-hash [--repo DIR] [--commit REF]` は、指定した Git リポジトリとコミットツリーの相対パスを UTF-8 順に並べ、6 桁八進モード、パス、内容のそれぞれに 64 ビットビッグエンディアンの長さを前置して連結した SHA-256 を標準出力に返す。
+`golem suite-lock finalize --verification-lock FILE [--artifact TOOL:TARGET=FILE]... [--out FILE]` は、署名前の検査用ロックに指定した配布物の名前と SHA-256、および検査用ロック自身の `verification-sha256` を埋め込んだ最終ロックを出力する。
+`golem suite-lock verify --lock FILE [--verification-lock FILE] [--artifact TOOL:TARGET=FILE]... [--abi TOOL=ABI]...` は、ロックの形式と必須ツール九件、任意の検査用ロックの `verification-sha256`、配布物の SHA-256、期待するツールの ABI を照合し、不一致があれば非零で終了する。
 
 ### golem cover
 
