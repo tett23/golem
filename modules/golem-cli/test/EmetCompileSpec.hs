@@ -6,6 +6,7 @@ import Data.ByteString qualified as BS
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Doc.IR qualified as D
 import Golem.Emet.Embed (EmbedArg (..), EmbedValue (..), callEntry, closeEntry, loadEntry)
@@ -23,6 +24,9 @@ import Test.Tasty.HUnit
 
 golemAt :: FilePath -> [String] -> IO (ExitCode, String, String)
 golemAt dir args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just dir} ""
+
+writeUtf8Lf :: FilePath -> T.Text -> IO ()
+writeUtf8Lf path = BS.writeFile path . TE.encodeUtf8
 
 emetCompileTests :: TestTree
 emetCompileTests =
@@ -111,7 +115,7 @@ emetCompileTests =
               outPath = tmp </> "out.wasm"
               badEmet = tmp </> "bad.emet"
           BS.writeFile outPath sentinel
-          TIO.writeFile
+          writeUtf8Lf
             badEmet
             ( T.unlines
                 [ "pub bad :: String -> <GolemFile> Inlines",
@@ -129,7 +133,7 @@ emetCompileTests =
               manifest =
                 manifestToml testManifest {tmTargets = ["text"]}
                   <> "\n[plugins.prefix]\npath = \"prefix.wasm\"\n"
-          TIO.writeFile
+          writeUtf8Lf
             emetPath
             ( T.unlines
                 [ "pub prefix :: String -> Inlines",
@@ -139,9 +143,9 @@ emetCompileTests =
           (cCompile, _, errCompile) <- golemAt tmp ["emet", "compile", "prefix.emet", "--output", "prefix.wasm"]
           assertEqual errCompile ExitSuccess cCompile
 
-          TIO.writeFile (tmp </> "manifest.toml") manifest
-          TIO.writeFile (tmp </> "style.toml") ""
-          TIO.writeFile (tmp </> "a.gm") "[prefix \"本文\"]\n"
+          writeUtf8Lf (tmp </> "manifest.toml") manifest
+          writeUtf8Lf (tmp </> "style.toml") ""
+          writeUtf8Lf (tmp </> "a.gm") "[prefix \"本文\"]\n"
 
           (cBuild, _, errBuild) <- golemAt tmp ["build", "--target", "text"]
           assertEqual errBuild ExitSuccess cBuild

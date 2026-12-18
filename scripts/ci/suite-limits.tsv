@@ -93,7 +93,7 @@ x86_64	aws	golem-unicode-test	10
 x86_64	aws	golem-wasm-test	10
 x86_64	azure	golem-assemble-test	10
 x86_64	azure	golem-bibliography-test	10
-x86_64	azure	golem-cli-test	64
+x86_64	azure	golem-cli-test	76
 x86_64	azure	golem-color-test	10
 x86_64	azure	golem-doc-gen-test	10
 x86_64	azure	golem-doc-test	10
