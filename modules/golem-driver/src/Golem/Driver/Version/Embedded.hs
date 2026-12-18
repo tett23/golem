@@ -14,6 +14,6 @@ versionText :: Text
 versionText =
   T.intercalate
     "\n"
-    [ "0.1.0-rc4",
+    [ "0.1.0-rc5",
       ""
     ]

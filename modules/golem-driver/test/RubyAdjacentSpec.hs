@@ -90,11 +90,4 @@ rubyAdjacentTests =
     pdfCase k mode = testCase ("root ADR 0511 I4: " <> show k <> " adjacent rubies set the " <> mode <> " PDF of one ruby of " <> show k <> " segments") $ do
       (p, _, _) <- outputs (T.pack mode) k
       recorded <- BS.readFile (goldenAt k (mode <> ".pdf"))
-      assertBool "the PDFs differ" (withoutInstanceId (BL.toStrict p) == withoutInstanceId recorded)
-
--- | A PDF with the second element of its /ID, the instance ID of the inputs, made zeros.
-withoutInstanceId :: BS.ByteString -> BS.ByteString
-withoutInstanceId pdf =
-  let (before, rest) = BS.breakSubstring "/ID [<" pdf
-      (kept, others) = BS.splitAt (BS.length "/ID [<" + 32 + BS.length "> <") rest
-   in before <> kept <> BS.replicate 32 48 <> BS.drop 32 others
+      assertBool "the PDFs differ" (normalisePdf (BL.toStrict p) == normalisePdf recorded)

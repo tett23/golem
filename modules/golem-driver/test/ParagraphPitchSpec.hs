@@ -17,7 +17,6 @@ import Golem.Typeset (PdfLayout (..), SetLine (..))
 import Support hiding (pt)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
-import Test.Tasty.Golden (goldenVsString)
 import Test.Tasty.HUnit
 
 freeStyle :: BS.ByteString
@@ -39,12 +38,18 @@ pitchBook tight = withSystemTempDirectory "golem-0489" $ \tmp -> do
     [p] -> (,brDiagnostics r) . BL.fromStrict <$> BS.readFile p
     _ -> assertFailure (show (brDiagnostics r))
 
+pdfCase :: TestName -> FilePath -> Bool -> TestTree
+pdfCase name goldenPath tight = testCase name $ do
+  (p, _) <- pitchBook tight
+  recorded <- BS.readFile goldenPath
+  assertBool "the PDFs differ" (normalisePdf (BL.toStrict p) == normalisePdf recorded)
+
 paragraphPitchTests :: TestTree
 paragraphPitchTests =
   testGroup
     "physical paragraph layout"
-    [ goldenVsString "root ADR 0489 I3: a book with a paragraph of line pitch 1pt sets the PDF it set before G03308" "test/golden/adr-0489-i3-tight.pdf" (fst <$> pitchBook True),
-      goldenVsString "root ADR 0489 I3: the book without it sets the PDF it set before G03308" "test/golden/adr-0489-i3-plain.pdf" (fst <$> pitchBook False),
+    [ pdfCase "root ADR 0489 I3: a book with a paragraph of line pitch 1pt sets the PDF it set before G03308" "test/golden/adr-0489-i3-tight.pdf" True,
+      pdfCase "root ADR 0489 I3: the book without it sets the PDF it set before G03308" "test/golden/adr-0489-i3-plain.pdf" False,
       testCase "root ADR 0489 I1: a build reports G03308 once as a warning for tight, and none without it" $ do
         (_, tight) <- pitchBook True
         (_, plain) <- pitchBook False
