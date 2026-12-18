@@ -1424,21 +1424,22 @@ resolveHostEmbedValues fallback origBlocks iSpans bSpans callMap carried0 root =
       FigureBlock f -> concatMap collectAllInlines (figCaption f)
       _ -> []
     flatInl :: Inline -> [Inline]
-    flatInl i = i : case i of
-      Kenten _ _ xs -> concatMap flatInl xs
-      Color _ _ xs -> concatMap flatInl xs
-      CharStyle _ _ xs -> concatMap flatInl xs
-      Link _ _ xs -> concatMap flatInl xs
-      Lang _ _ xs -> concatMap flatInl xs
-      Note _ _ _ bs -> concatMap collectAllInlines bs
-      Sidenote _ _ _ bs -> concatMap collectAllInlines bs
-      Endnote _ _ _ bs -> concatMap collectAllInlines bs
-      OpenTypeFeatures _ _ _ xs -> concatMap flatInl xs
-      FontAxes _ _ _ xs -> concatMap flatInl xs
-      FontFallback _ _ xs -> concatMap flatInl xs
-      Outlined _ xs -> concatMap flatInl xs
-      Distribute _ _ xs -> concatMap flatInl xs
-      _ -> []
+    flatInl i =
+      i : case i of
+        Kenten _ _ xs -> concatMap flatInl xs
+        Color _ _ xs -> concatMap flatInl xs
+        CharStyle _ _ xs -> concatMap flatInl xs
+        Link _ _ xs -> concatMap flatInl xs
+        Lang _ _ xs -> concatMap flatInl xs
+        Note _ _ _ bs -> concatMap collectAllInlines bs
+        Sidenote _ _ _ bs -> concatMap collectAllInlines bs
+        Endnote _ _ _ bs -> concatMap collectAllInlines bs
+        OpenTypeFeatures _ _ _ xs -> concatMap flatInl xs
+        FontAxes _ _ _ xs -> concatMap flatInl xs
+        FontFallback _ _ xs -> concatMap flatInl xs
+        Outlined _ xs -> concatMap flatInl xs
+        Distribute _ _ xs -> concatMap flatInl xs
+        _ -> []
     stripInlMeta :: InlineF r -> InlineF r
     stripInlMeta = \case
       Text _ t -> Text zeroSp t

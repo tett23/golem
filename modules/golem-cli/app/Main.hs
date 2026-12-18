@@ -1056,11 +1056,12 @@ formatFiles check files0 = do
             FmtSource -> formatOne opts path bytes src
     formatOne opts path bytes src
       -- a .emet, through golem-driver (docs/adr/0162)
-      | ".emet" `isSuffixOf` path = formatFunctionFileIO path src >>= \case
-          Left ds -> do
-            putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
-            pure False
-          Right out -> written path bytes out
+      | ".emet" `isSuffixOf` path =
+          formatFunctionFileIO path src >>= \case
+            Left ds -> do
+              putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
+              pure False
+            Right out -> written path bytes out
       | otherwise = case formatWithOptions opts src of
           Unformattable ds -> do
             let fid = FileId 0
