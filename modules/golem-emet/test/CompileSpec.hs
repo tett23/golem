@@ -1,6 +1,6 @@
 module CompileSpec (compileTests) where
 
-import Data.Bits ((.&.), (.|.), shiftL)
+import Data.Bits (shiftL, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
@@ -113,24 +113,24 @@ compileTests =
 inspectWasmImportsAndExports :: ByteString -> (Int, Set.Set Text)
 inspectWasmImportsAndExports bs
   | BS.take 8 bs /= BS.pack [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00] =
-      error "invalid wasm magic/version"
+    error "invalid wasm magic/version"
   | otherwise = go 8 0 Set.empty
   where
     go pos impCount exps
       | pos >= BS.length bs = (impCount, exps)
       | otherwise =
-          let secId = BS.index bs pos
-              (secLen, p1) = readUleb (pos + 1)
-              secEnd = p1 + fromIntegral secLen
-           in case secId of
-                2 ->
-                  let (cnt, _) = readUleb p1
-                   in go secEnd (impCount + fromIntegral cnt) exps
-                7 ->
-                  let (cnt, p2) = readUleb p1
-                      exps' = parseExports (fromIntegral cnt) p2 exps
-                   in go secEnd impCount exps'
-                _ -> go secEnd impCount exps
+        let secId = BS.index bs pos
+            (secLen, p1) = readUleb (pos + 1)
+            secEnd = p1 + fromIntegral secLen
+         in case secId of
+              2 ->
+                let (cnt, _) = readUleb p1
+                 in go secEnd (impCount + fromIntegral cnt) exps
+              7 ->
+                let (cnt, p2) = readUleb p1
+                    exps' = parseExports (fromIntegral cnt) p2 exps
+                 in go secEnd impCount exps'
+              _ -> go secEnd impCount exps
 
     parseExports :: Int -> Int -> Set.Set Text -> Set.Set Text
     parseExports 0 _ acc = acc

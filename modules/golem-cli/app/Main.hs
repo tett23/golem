@@ -34,12 +34,12 @@ import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snaps
 import Golem.Cli.SuiteLock (SuiteLockCmd, runSuiteLock, suiteLockOptions)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
-import Golem.Emet.Embed (EmbedDiagnostic (..))
-import Golem.Emet.Wasm (compileEmetToWasm)
 import Golem.Driver.Galley (GalleyRequest (..))
 import Golem.Driver.New
 import Golem.Driver.Publication (PublicationInputs (..), loadPublication)
 import Golem.Driver.Version (golemVersion)
+import Golem.Emet.Embed (EmbedDiagnostic (..))
+import Golem.Emet.Wasm (compileEmetToWasm)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
 import Golem.Evaluate.Functions (formatFunctionFile)

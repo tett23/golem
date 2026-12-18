@@ -16,7 +16,6 @@ import Control.Exception (finally)
 #endif
 import Control.Monad (forM_, when)
 import CoverSpec (coverTests)
-import EmetCompileSpec (emetCompileTests)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (parseEither)
 import Data.ByteString qualified as BS
@@ -28,6 +27,7 @@ import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import EmetCompileSpec (emetCompileTests)
 import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
 import FrameSnapshotSpec (frameSnapshotTests)
@@ -56,8 +56,8 @@ import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileE
 import System.Environment (getExecutablePath, lookupEnv, setEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, takeFileName, (</>))
-import System.Info (os)
 import System.IO.Temp (withSystemTempDirectory)
+import System.Info (os)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 import Test.Tasty
 import Test.Tasty.Golden (goldenVsString)
