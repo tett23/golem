@@ -159,6 +159,10 @@ functionsLspTests =
           hover ws "fn/book.emet" (offsetIn bookEmet "xs +" 0) @?= Just "xs :: List Nat"
           ws' <- updateFile ws "fn/book.emet" (bookEmet <> "\nbroken :: Nat\nbroken = \"x\"\n")
           hover ws' "fn/book.emet" (offsetIn bookEmet "xs +" 0) @?= Nothing,
+      testCase "hover: falls back to local .emet syntax signatures when project evaluation fails" $
+        withFunctions $ \_ ws -> do
+          ws' <- updateFile ws "a.gm" "[nope: x]\n"
+          hover ws' "fn/book.emet" (offsetIn bookEmet "twice n" 0) @?= Just "twice :: Nat -> Nat",
       tokenTests,
       typeDefinitionTests,
       sessionTests,
