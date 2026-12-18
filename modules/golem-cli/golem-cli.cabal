@@ -35,6 +35,7 @@ executable golem
                     Golem.Cli.Migrate.Emet
                     Golem.Cli.Validate
                     Golem.Cli.FontLicense
+                    Golem.Cli.Help
                     Golem.Cli.Snapshot
                     Golem.Cli.SuiteLock
                     Golem.Cli.NewFile
