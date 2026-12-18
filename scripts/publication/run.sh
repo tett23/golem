@@ -129,6 +129,17 @@ trap cleanup EXIT INT TERM
 done)
 
 # Verify suite.lock.toml if present before running steps.
+SUITE_LOCK_REL=""
+if [ "$LOCK_DIR" != "." ] && [ -f "$WORK_DIR/$LOCK_DIR/suite.lock.toml" ]; then
+  SUITE_LOCK_REL="$LOCK_DIR/suite.lock.toml"
+elif [ -f "$WORK_DIR/suite.lock.toml" ]; then
+  SUITE_LOCK_REL="suite.lock.toml"
+fi
+if [ -n "$SUITE_LOCK_REL" ]; then
+  if ! "$GOLEM_BIN" suite-lock verify --lock "$WORK_DIR/$SUITE_LOCK_REL" >&2; then
+    exit 1
+  fi
+fi
 # 1) Step: build (PDF + EPUB)
 BUILD_STATUS="passed"
 set +e

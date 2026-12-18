@@ -30,6 +30,7 @@ import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckC
 import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Cli.NewFile (writeNew)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
+import Golem.Cli.SuiteLock (SuiteLockCmd, runSuiteLock, suiteLockOptions)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
 import Golem.Driver.Galley (GalleyRequest (..))
@@ -101,6 +102,7 @@ data Command
   | Explain [T.Text]
   | Kinsoku (Maybe FilePath) Int Bool
   | Svg FilePath SvgMode Format
+  | SuiteLock SuiteLockCmd
 
 main :: IO ()
 main = do
@@ -312,6 +314,7 @@ commands =
         <> cmd "explain" (Explain <$> many (strArgument (metavar "CODE..."))) "診断のコードの説明を表示する"
         <> cmd "svg" svgOptions "原稿の図形を単体の SVG に書き出す"
         <> cmd "kinsoku" kinsokuOptions "プロジェクトの禁則とぶら下げの設定を JSON で表示する"
+        <> cmd "suite-lock" (SuiteLock <$> suiteLockOptions) "suite.lock.toml の計算・確定・検査を行う"
     )
   where
     cmd name p desc = command name (info (p <**> helpOption) (progDesc desc))
@@ -472,6 +475,7 @@ run = \case
   Explain code -> explain code
   Kinsoku path schema snapshot -> kinsoku (fromMaybe "." path) schema snapshot
   Svg file mode format -> svgRun file mode format
+  SuiteLock sc -> runSuiteLock sc
 
 -- | One versioned exchange before any output is written (root ADR 0591).
 runApprovedBuild :: FilePath -> [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> IO ExitCode

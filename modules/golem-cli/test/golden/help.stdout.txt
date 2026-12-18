@@ -25,3 +25,4 @@
   explain                  診断のコードの説明を表示する
   svg                      原稿の図形を単体の SVG に書き出す
   kinsoku                  プロジェクトの禁則とぶら下げの設定を JSON で表示する
+  suite-lock               suite.lock.toml の計算・確定・検査を行う

@@ -18,11 +18,6 @@ modules/golem-evaluate/src/Golem/Evaluate.hs	evReassemble	docs/golem-lsp/adr/000
 modules/golem-parser/src/Golem/Parser/Anchor.hs	anchorV1	docs/adr/0663-layout-source-map.md
 modules/golem-parser/src/Golem/Parser/Anchor.hs	resolveAnchorV1	docs/adr/0663-layout-source-map.md
 modules/golem-driver/src/Golem/Driver/RegexMatches.hs	regexMatchesV1	docs/adr/0661-regex-style-boxes.md
-modules/golem-project/src/Golem/Project/SuiteLock.hs	computeTreeSourceSha256	docs/adr/0665-suite-lock.md
-modules/golem-project/src/Golem/Project/SuiteLock.hs	finalizeSuiteLock	docs/adr/0665-suite-lock.md
-modules/golem-project/src/Golem/Project/SuiteLock.hs	verifySuiteAbi	docs/adr/0665-suite-lock.md
-modules/golem-project/src/Golem/Project/SuiteLock.hs	verifyToolArtifact	docs/adr/0665-suite-lock.md
-modules/golem-project/src/Golem/Project/SuiteLock.hs	verifyVerificationHash	docs/adr/0665-suite-lock.md
 modules/golem-emet/src/Golem/Emet/Embed.hs	callEntryNamed	docs/adr/0730-update-emet-pin-and-embed-export-conventions.md
 modules/golem-emet/src/Golem/Emet/Embed.hs	closeEntry	docs/adr/0659-embed-tett23-emet.md
 modules/golem-emet/src/Golem/Emet/Embed.hs	entryExports	docs/adr/0730-update-emet-pin-and-embed-export-conventions.md
