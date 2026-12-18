@@ -1,6 +1,6 @@
 # ADR 0736: `regex-matches-v1` と `anchor-v1` を CLI サブコマンドとして公開する
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

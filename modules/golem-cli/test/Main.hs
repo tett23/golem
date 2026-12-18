@@ -5,6 +5,7 @@
 -}
 module Main (main) where
 
+import AlephSpec (alephTests)
 import BibtexImportSpec (bibtexImportTests)
 import CffRandomSpec (cffRandomTests)
 import CommandsSpec (commandsTests)
@@ -291,6 +292,7 @@ tests =
       pathAnchorTests,
       halftoneTests,
       kinsokuTests,
+      alephTests,
       markdownImportTests,
       kinsokuSetsTests,
       frameSnapshotTests,

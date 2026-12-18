@@ -24,7 +24,8 @@ flag debug-rts
 executable golem
   hs-source-dirs:   app shared
   main-is:          Main.hs
-  other-modules:    AozoraImport
+  other-modules:    Aleph
+                    AozoraImport
                     MarkdownImport
                     Golem.Cli.Bibtex.Generated
                     Golem.Cli.Bibtex.Source
@@ -101,7 +102,8 @@ test-suite golem-cli-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test shared
   main-is:          Main.hs
-  other-modules:    Golem.Cli.BuildCommand
+  other-modules:    AlephSpec
+                    Golem.Cli.BuildCommand
                     Golem.Cli.Migrate
                     Golem.Cli.Migrate.Emet
                     BibtexImportSpec

@@ -1,6 +1,7 @@
 -- | The golem command (golem-cli ADR 0001): a thin layer over the modules.
 module Main (main) where
 
+import Aleph (AlephAnchorCommand (..), AlephCommand (..), runAleph)
 import AozoraImport qualified
 import Control.Exception (IOException, SomeException, bracketOnError, evaluate, finally, try)
 import Control.Monad (forM_, unless, when)
@@ -101,6 +102,7 @@ data Command
   | Explain [T.Text]
   | Kinsoku (Maybe FilePath) Int Bool
   | Svg FilePath SvgMode Format
+  | Aleph AlephCommand
 
 main :: IO ()
 main = do
@@ -312,9 +314,28 @@ commands =
         <> cmd "explain" (Explain <$> many (strArgument (metavar "CODE..."))) "診断のコードの説明を表示する"
         <> cmd "svg" svgOptions "原稿の図形を単体の SVG に書き出す"
         <> cmd "kinsoku" kinsokuOptions "プロジェクトの禁則とぶら下げの設定を JSON で表示する"
+        <> cmd "aleph" alephOptions "Aleph 連携用の検査と補助情報を出力する"
     )
   where
     cmd name p desc = command name (info (p <**> helpOption) (progDesc desc))
+    alephOptions =
+      Aleph
+        <$> subparser
+          ( commandGroup "コマンド:"
+              <> metavar "COMMAND"
+              <> cmd "regex-matches" (AlephRegexMatches <$> optional (strArgument (metavar "PROJECT")) <*> switch (long "snapshot-stdin" <> help "標準入力の未保存スナップショットを使う")) "正規表現スタイルの照合結果を JSON で出力する"
+              <> cmd
+                "anchor"
+                ( AlephAnchor
+                    <$> subparser
+                      ( commandGroup "コマンド:"
+                          <> metavar "COMMAND"
+                          <> cmd "encode" (AlephAnchorEncode <$> option auto (long "start" <> metavar "BYTES" <> help "開始 UTF-8 バイト位置（0 始まり）") <*> option auto (long "end" <> metavar "BYTES" <> help "終了 UTF-8 バイト位置（半開区間）") <*> optional (strArgument (metavar "FILE"))) "バイト範囲からアンカーを計算する"
+                          <> cmd "resolve" (AlephAnchorResolve <$> strOption (long "path" <> metavar "JSON" <> help "AnchorStep 配列の JSON") <*> optional (strArgument (metavar "FILE"))) "アンカー経路からバイト範囲を解決する"
+                      )
+                )
+                "原稿の CST アンカーを計算または解決する"
+          )
 
 data SvgMode
   = SvgStandalone (Maybe T.Text) (Maybe T.Text) (Maybe T.Text) (Maybe FilePath) (Maybe FilePath)
@@ -472,6 +493,7 @@ run = \case
   Explain code -> explain code
   Kinsoku path schema snapshot -> kinsoku (fromMaybe "." path) schema snapshot
   Svg file mode format -> svgRun file mode format
+  Aleph sub -> runAleph putHuman sub
 
 -- | One versioned exchange before any output is written (root ADR 0591).
 runApprovedBuild :: FilePath -> [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> IO ExitCode
