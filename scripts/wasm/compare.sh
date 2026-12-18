@@ -199,7 +199,7 @@ for name in kanikosen determinism pdf complex-vertical complex-horizontal broken
     code=timeout
     echo "compare.sh: $name: stopped after $LIMIT s" >&2
   # a host that failed (not the exit code of golem build) says why
-  elif [ "$MODE" != native ] && { [ "$code" -gt 1 ] || { [ "$code" -eq 1 ] && [ "${name#complex-}" != "$name" ]; }; }; then
+  elif [ "$MODE" != native ] && [ "$code" -gt 1 ]; then
     echo "compare.sh: $name: the host exited $code:" >&2
     cat "$WORK/json" >&2
   fi

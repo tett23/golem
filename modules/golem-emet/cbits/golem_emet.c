@@ -23,6 +23,9 @@ static void write_out(EmetBytes buf, uint8_t **out_ptr, size_t *out_len, size_t 
   if (out_cap) *out_cap = buf.cap;
 }
 
+static GolemEmetHostEffectFn g_host_effect_fn = NULL;
+static GolemEmetHostModuleFn g_host_module_fn = NULL;
+
 static int32_t host_effect_trampoline(
     void *user_data,
     const uint8_t *effect_ptr,
@@ -33,11 +36,11 @@ static int32_t host_effect_trampoline(
     size_t args_cbor_len,
     EmetBytes *out_result_cbor
 ) {
-  GolemEmetHostEffectFn fn = (GolemEmetHostEffectFn)user_data;
+  GolemEmetHostEffectFn fn = g_host_effect_fn;
   if (!fn) return 1;
   uint8_t *res_ptr = NULL;
   size_t res_len = 0;
-  int32_t rc = fn(effect_ptr, effect_len, op_ptr, op_len, args_cbor_ptr, args_cbor_len, &res_ptr, &res_len);
+  int32_t rc = fn((uintptr_t)user_data, effect_ptr, effect_len, op_ptr, op_len, args_cbor_ptr, args_cbor_len, &res_ptr, &res_len);
   if (out_result_cbor) {
     *out_result_cbor = emet_bytes_new(res_ptr, res_len);
   }
@@ -55,11 +58,11 @@ static int32_t host_module_trampoline(
     size_t args_cbor_len,
     EmetBytes *out_result_cbor
 ) {
-  GolemEmetHostModuleFn fn = (GolemEmetHostModuleFn)user_data;
+  GolemEmetHostModuleFn fn = g_host_module_fn;
   if (!fn) return 1;
   uint8_t *res_ptr = NULL;
   size_t res_len = 0;
-  int32_t rc = fn(module_ptr, module_len, fn_ptr, fn_len, args_cbor_ptr, args_cbor_len, &res_ptr, &res_len);
+  int32_t rc = fn((uintptr_t)user_data, module_ptr, module_len, fn_ptr, fn_len, args_cbor_ptr, args_cbor_len, &res_ptr, &res_len);
   if (out_result_cbor) {
     *out_result_cbor = emet_bytes_new(res_ptr, res_len);
   }
@@ -77,12 +80,14 @@ void golem_emet_engine_free(EmetEngine *engine) {
 
 int32_t golem_emet_set_host_callback(
     EmetEngine *engine,
-    GolemEmetHostEffectFn callback
+    GolemEmetHostEffectFn callback,
+    uintptr_t user_key
 ) {
   if (!callback) {
     return emet_engine_set_host_callback(engine, NULL, NULL);
   }
-  return emet_engine_set_host_callback(engine, host_effect_trampoline, (void *)callback);
+  g_host_effect_fn = callback;
+  return emet_engine_set_host_callback(engine, host_effect_trampoline, (void *)user_key);
 }
 
 int32_t golem_emet_register_host_module(
@@ -90,17 +95,21 @@ int32_t golem_emet_register_host_module(
     const uint8_t *spec_cbor_ptr,
     size_t spec_cbor_len,
     GolemEmetHostModuleFn callback,
+    uintptr_t user_key,
     uint8_t **out_ptr,
     size_t *out_len,
     size_t *out_cap
 ) {
   EmetBytes diag = {NULL, 0, 0};
+  if (callback) {
+    g_host_module_fn = callback;
+  }
   int32_t rc = emet_engine_register_host_module_cbor(
       engine,
       spec_cbor_ptr,
       spec_cbor_len,
       callback ? host_module_trampoline : NULL,
-      (void *)callback,
+      (void *)user_key,
       &diag
   );
   write_out(diag, out_ptr, out_len, out_cap);
