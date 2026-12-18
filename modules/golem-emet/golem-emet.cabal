@@ -70,6 +70,7 @@ library
     , golem-doc
     , golem-eval
     , golem-syntax
+    , peg-grammar   >=0.1  && <0.2
     , peg-runtime   >=0.1  && <0.2
     , text          >=2.0  && <2.2
   default-language: GHC2021

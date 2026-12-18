@@ -107,25 +107,25 @@ compileEmetToWasm entryPath closureSources = do
             ]
         Right (Just res)
           | reKind res /= ExportInline ->
-            Left
-              [ EmbedDiagnostic
-                  "G03403"
-                  "Error"
-                  ("インラインコマンドのみコンパイルできます: " <> exName ex)
-                  (T.pack entryPath)
-                  (exDeclarationLine ex)
-                  1
-              ]
+              Left
+                [ EmbedDiagnostic
+                    "G03403"
+                    "Error"
+                    ("インラインコマンドのみコンパイルできます: " <> exName ex)
+                    (T.pack entryPath)
+                    (exDeclarationLine ex)
+                    1
+                ]
           | not (isStringToInlines ex) ->
-            Left
-              [ EmbedDiagnostic
-                  "G03403"
-                  "Error"
-                  ("公開コマンドの型は String -> Inlines である必要があります: " <> exName ex)
-                  (T.pack entryPath)
-                  (exDeclarationLine ex)
-                  1
-              ]
+              Left
+                [ EmbedDiagnostic
+                    "G03403"
+                    "Error"
+                    ("公開コマンドの型は String -> Inlines である必要があります: " <> exName ex)
+                    (T.pack entryPath)
+                    (exDeclarationLine ex)
+                    1
+                ]
           | otherwise -> Right res
 
 isStringToInlines :: EmbedExport -> Bool
@@ -368,31 +368,63 @@ bodySkipCbor fnSkipCbor =
     opI32LtU
     opIfVoid
       (opLocalGet 4 >> opI64ExtendI32U >> opLocalSet 7 >> opLocalGet 0 >> opI32Const 1 >> opI32Add >> opLocalSet 5)
-      ( opLocalGet 4 >> opI32Const 24 >> opI32Eq
+      ( opLocalGet 4
+          >> opI32Const 24
+          >> opI32Eq
           >> opIfVoid
-            ( opLocalGet 0 >> opI32Const 2 >> opI32Add >> opLocalTee 5 >> opLocalGet 1 >> opI32GtU >> opIfVoid opUnreachable (pure ())
+            ( opLocalGet 0
+                >> opI32Const 2
+                >> opI32Add
+                >> opLocalTee 5
+                >> opLocalGet 1
+                >> opI32GtU
+                >> opIfVoid opUnreachable (pure ())
                 >> opLocalGet 0
                 >> opI32Load8U 1
                 >> opI64ExtendI32U
                 >> opLocalSet 7
             )
-            ( opLocalGet 4 >> opI32Const 25 >> opI32Eq
+            ( opLocalGet 4
+                >> opI32Const 25
+                >> opI32Eq
                 >> opIfVoid
-                  ( opLocalGet 0 >> opI32Const 3 >> opI32Add >> opLocalTee 5 >> opLocalGet 1 >> opI32GtU >> opIfVoid opUnreachable (pure ())
+                  ( opLocalGet 0
+                      >> opI32Const 3
+                      >> opI32Add
+                      >> opLocalTee 5
+                      >> opLocalGet 1
+                      >> opI32GtU
+                      >> opIfVoid opUnreachable (pure ())
                       >> readBe16Expr (opLocalGet 0) 1
                       >> opI64ExtendI32U
                       >> opLocalSet 7
                   )
-                  ( opLocalGet 4 >> opI32Const 26 >> opI32Eq
+                  ( opLocalGet 4
+                      >> opI32Const 26
+                      >> opI32Eq
                       >> opIfVoid
-                        ( opLocalGet 0 >> opI32Const 5 >> opI32Add >> opLocalTee 5 >> opLocalGet 1 >> opI32GtU >> opIfVoid opUnreachable (pure ())
+                        ( opLocalGet 0
+                            >> opI32Const 5
+                            >> opI32Add
+                            >> opLocalTee 5
+                            >> opLocalGet 1
+                            >> opI32GtU
+                            >> opIfVoid opUnreachable (pure ())
                             >> readBe32Expr (opLocalGet 0) 1
                             >> opI64ExtendI32U
                             >> opLocalSet 7
                         )
-                        ( opLocalGet 4 >> opI32Const 27 >> opI32Eq
+                        ( opLocalGet 4
+                            >> opI32Const 27
+                            >> opI32Eq
                             >> opIfVoid
-                              ( opLocalGet 0 >> opI32Const 9 >> opI32Add >> opLocalTee 5 >> opLocalGet 1 >> opI32GtU >> opIfVoid opUnreachable (pure ())
+                              ( opLocalGet 0
+                                  >> opI32Const 9
+                                  >> opI32Add
+                                  >> opLocalTee 5
+                                  >> opLocalGet 1
+                                  >> opI32GtU
+                                  >> opIfVoid opUnreachable (pure ())
                                   >> readBe64Expr (opLocalGet 0) 1
                                   >> opLocalSet 7
                               )
@@ -426,7 +458,10 @@ bodySkipCbor fnSkipCbor =
     opI32Eq
     opI32Or
     opIfVoid
-      ( opLocalGet 7 >> opI64Const 0x7fffffff >> opI64GtU >> opIfVoid opUnreachable (pure ())
+      ( opLocalGet 7
+          >> opI64Const 0x7fffffff
+          >> opI64GtU
+          >> opIfVoid opUnreachable (pure ())
           >> opLocalGet 5
           >> opLocalGet 7
           >> opI32WrapI64
@@ -506,7 +541,11 @@ bodyWriteCborHdr = buildFuncBody [] $ do
   opI32Const 256
   opI32LtU
   opIfVoid
-    ( opLocalGet 0 >> opLocalGet 1 >> opI32Const 24 >> opI32Or >> opI32Store8 0
+    ( opLocalGet 0
+        >> opLocalGet 1
+        >> opI32Const 24
+        >> opI32Or
+        >> opI32Store8 0
         >> opLocalGet 0
         >> opLocalGet 2
         >> opI32Store8 1
@@ -520,7 +559,11 @@ bodyWriteCborHdr = buildFuncBody [] $ do
   opI32Const 65536
   opI32LtU
   opIfVoid
-    ( opLocalGet 0 >> opLocalGet 1 >> opI32Const 25 >> opI32Or >> opI32Store8 0
+    ( opLocalGet 0
+        >> opLocalGet 1
+        >> opI32Const 25
+        >> opI32Or
+        >> opI32Store8 0
         >> opLocalGet 0
         >> opLocalGet 2
         >> opI32Const 8
@@ -573,22 +616,46 @@ bodyReadCborHdr =
     opI32LtU
     opIfVoid
       (opLocalGet 4 >> opLocalSet 6 >> opLocalGet 0 >> opI32Const 1 >> opI32Add >> opLocalSet 5)
-      ( opLocalGet 4 >> opI32Const 24 >> opI32Eq
+      ( opLocalGet 4
+          >> opI32Const 24
+          >> opI32Eq
           >> opIfVoid
-            ( opLocalGet 0 >> opI32Const 2 >> opI32Add >> opLocalTee 5 >> opLocalGet 1 >> opI32GtU >> opIfVoid opUnreachable (pure ())
+            ( opLocalGet 0
+                >> opI32Const 2
+                >> opI32Add
+                >> opLocalTee 5
+                >> opLocalGet 1
+                >> opI32GtU
+                >> opIfVoid opUnreachable (pure ())
                 >> opLocalGet 0
                 >> opI32Load8U 1
                 >> opLocalSet 6
             )
-            ( opLocalGet 4 >> opI32Const 25 >> opI32Eq
+            ( opLocalGet 4
+                >> opI32Const 25
+                >> opI32Eq
                 >> opIfVoid
-                  ( opLocalGet 0 >> opI32Const 3 >> opI32Add >> opLocalTee 5 >> opLocalGet 1 >> opI32GtU >> opIfVoid opUnreachable (pure ())
+                  ( opLocalGet 0
+                      >> opI32Const 3
+                      >> opI32Add
+                      >> opLocalTee 5
+                      >> opLocalGet 1
+                      >> opI32GtU
+                      >> opIfVoid opUnreachable (pure ())
                       >> readBe16Expr (opLocalGet 0) 1
                       >> opLocalSet 6
                   )
-                  ( opLocalGet 4 >> opI32Const 26 >> opI32Eq
+                  ( opLocalGet 4
+                      >> opI32Const 26
+                      >> opI32Eq
                       >> opIfVoid
-                        ( opLocalGet 0 >> opI32Const 5 >> opI32Add >> opLocalTee 5 >> opLocalGet 1 >> opI32GtU >> opIfVoid opUnreachable (pure ())
+                        ( opLocalGet 0
+                            >> opI32Const 5
+                            >> opI32Add
+                            >> opLocalTee 5
+                            >> opLocalGet 1
+                            >> opI32GtU
+                            >> opIfVoid opUnreachable (pure ())
                             >> readBe32Expr (opLocalGet 0) 1
                             >> opLocalSet 6
                         )
@@ -949,12 +1016,12 @@ readBe64Expr base off = do
 
 buildFuncBody :: [(Word32, Word8)] -> Emit -> ByteString
 buildFuncBody locals expr =
-  BL.toStrict $
-    BB.toLazyByteString $
-      putUleb (fromIntegral (length locals))
-        <> foldMap (\(cnt, vt) -> putUleb cnt <> BB.word8 vt) locals
-        <> execWriter expr
-        <> BB.word8 0x0b
+  BL.toStrict
+    $ BB.toLazyByteString
+    $ putUleb (fromIntegral (length locals))
+      <> foldMap (\(cnt, vt) -> putUleb cnt <> BB.word8 vt) locals
+      <> execWriter expr
+      <> BB.word8 0x0b
 
 opUnreachable, opReturn :: Emit
 opUnreachable = tell (BB.word8 0x00)
@@ -1076,16 +1143,16 @@ parseVec p = do
 parseWasmSections :: ByteString -> Either Text [WasmSection]
 parseWasmSections bs
   | BS.take 8 bs /= BS.pack [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00] =
-    Left "invalid Wasm magic or version"
+      Left "invalid Wasm magic or version"
   | otherwise = go (BS.drop 8 bs)
   where
     go rest
       | BS.null rest = Right []
       | otherwise = do
-        (secId, rest1) <- runParse parseByte rest
-        (secLen, rest2) <- runParse parseUleb rest1
-        (payload, rest3) <- runParse (parseBytes (fromIntegral secLen)) rest2
-        (WasmSection secId payload :) <$> go rest3
+          (secId, rest1) <- runParse parseByte rest
+          (secLen, rest2) <- runParse parseUleb rest1
+          (payload, rest3) <- runParse (parseBytes (fromIntegral secLen)) rest2
+          (WasmSection secId payload :) <$> go rest3
 
 lookupSection :: Word8 -> [WasmSection] -> Maybe ByteString
 lookupSection target = foldr (\(WasmSection sid p) acc -> if sid == target then Just p else acc) Nothing
@@ -1121,9 +1188,9 @@ parseCodeSection bs = fst <$> runParse (parseVec parseBody) bs
 
 encodeTypeSection :: [WasmFuncType] -> ByteString
 encodeTypeSection ts =
-  BL.toStrict $
-    BB.toLazyByteString $
-      putUleb (fromIntegral (length ts)) <> foldMap enc ts
+  BL.toStrict
+    $ BB.toLazyByteString
+    $ putUleb (fromIntegral (length ts)) <> foldMap enc ts
   where
     enc (WasmFuncType ps rs) =
       BB.word8 0x60
@@ -1134,15 +1201,15 @@ encodeTypeSection ts =
 
 encodeFuncSection :: [Word32] -> ByteString
 encodeFuncSection xs =
-  BL.toStrict $
-    BB.toLazyByteString $
-      putUleb (fromIntegral (length xs)) <> foldMap putUleb xs
+  BL.toStrict
+    $ BB.toLazyByteString
+    $ putUleb (fromIntegral (length xs)) <> foldMap putUleb xs
 
 encodeExportSection :: [WasmExportEntry] -> ByteString
 encodeExportSection exps =
-  BL.toStrict $
-    BB.toLazyByteString $
-      putUleb (fromIntegral (length exps)) <> foldMap enc exps
+  BL.toStrict
+    $ BB.toLazyByteString
+    $ putUleb (fromIntegral (length exps)) <> foldMap enc exps
   where
     enc (WasmExportEntry name kind idx) =
       putUleb (fromIntegral (BS.length name))
@@ -1152,18 +1219,18 @@ encodeExportSection exps =
 
 encodeCodeSection :: [ByteString] -> ByteString
 encodeCodeSection bodies =
-  BL.toStrict $
-    BB.toLazyByteString $
-      putUleb (fromIntegral (length bodies)) <> foldMap enc bodies
+  BL.toStrict
+    $ BB.toLazyByteString
+    $ putUleb (fromIntegral (length bodies)) <> foldMap enc bodies
   where
     enc body = putUleb (fromIntegral (BS.length body)) <> BB.byteString body
 
 encodeWasmModule :: [WasmSection] -> ByteString
 encodeWasmModule secs =
-  BL.toStrict $
-    BB.toLazyByteString $
-      BB.byteString (BS.pack [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
-        <> foldMap encSec secs
+  BL.toStrict
+    $ BB.toLazyByteString
+    $ BB.byteString (BS.pack [0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
+      <> foldMap encSec secs
   where
     encSec (WasmSection sid payload) =
       BB.word8 sid <> putUleb (fromIntegral (BS.length payload)) <> BB.byteString payload

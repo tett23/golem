@@ -99,4 +99,23 @@ int32_t golem_emet_explain_cbor(
 
 void golem_emet_bytes_free(uint8_t *ptr, size_t len, size_t cap);
 
+typedef int32_t (*GolemEmetParserFn)(
+    const uint8_t *source,
+    size_t source_len,
+    uint8_t **out_cbor,
+    size_t *out_len
+);
+
+int32_t golem_emet_parser_is_registered(void);
+
+int32_t golem_emet_grammar_source(
+    uint8_t **out_ptr,
+    size_t *out_len,
+    size_t *out_cap
+);
+
+int32_t golem_emet_set_parser_callback(
+    GolemEmetParserFn callback
+);
+
 #endif /* GOLEM_EMET_H */

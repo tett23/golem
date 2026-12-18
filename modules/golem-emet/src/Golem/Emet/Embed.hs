@@ -60,6 +60,11 @@ import Golem.Emet.IR (decodeBlocks, decodeInlines, emptyCarried)
 import Golem.Eval.Value (Value (..))
 import Golem.Syntax (FileId (..), mkSpan)
 import Numeric.Natural (Natural)
+import Peg.Grammar.Check (check)
+import Peg.Grammar.Interpret (Interpreter, interpretRecover, interpreter, interpreterKindName)
+import Peg.Grammar.Parser (parseGrammar)
+import Peg.Grammar.Templates (expandTemplates)
+import Peg.Runtime.Entry (parseCborCst)
 import Text.Read (readMaybe)
 
 data EmetEngine
@@ -161,6 +166,25 @@ foreign import ccall safe "golem_emet_ide_query_cbor"
 
 foreign import ccall safe "golem_emet_bytes_free"
   c_bytesFree :: Ptr Word8_ -> CSize -> CSize -> IO ()
+
+type ParserCallback =
+  Ptr Word8_ ->
+  CSize ->
+  Ptr (Ptr Word8_) ->
+  Ptr CSize ->
+  IO CInt
+
+foreign import ccall safe "golem_emet_parser_is_registered"
+  c_parserIsRegistered :: IO CInt
+
+foreign import ccall safe "golem_emet_grammar_source"
+  c_grammarSource :: Ptr (Ptr Word8_) -> Ptr CSize -> Ptr CSize -> IO CInt
+
+foreign import ccall safe "golem_emet_set_parser_callback"
+  c_setParserCallback :: FunPtr ParserCallback -> IO CInt
+
+foreign import ccall "wrapper"
+  mkParserCallback :: ParserCallback -> IO (FunPtr ParserCallback)
 
 foreign import ccall "wrapper"
   mkHostEffectCallback :: HostEffectCallback -> IO (FunPtr HostEffectCallback)
@@ -316,10 +340,61 @@ lastMaybe [] = Nothing
 lastMaybe [x] = Just x
 lastMaybe (_ : xs) = lastMaybe xs
 
+-- | Register the embedded peg-hs interpreter as tett23/emet's parser callback once per process.
+ensureParserCallback :: IO (Either EmbedError ())
+ensureParserCallback = do
+  registered <- c_parserIsRegistered
+  if registered /= 0
+    then pure (Right ())
+    else do
+      (rc, grammarBytes) <- callOutBytes c_grammarSource
+      if rc /= 0 || BS.null grammarBytes
+        then pure (Left (EmbedDecodeFailed "failed to load emet_grammar_source()"))
+        else do
+          let grammarText = TE.decodeUtf8Lenient grammarBytes
+              built = do
+                g0 <- parseGrammar grammarText
+                g1 <- expandTemplates g0
+                an <- check g1
+                interpreter g1 an
+          case built of
+            Left diags ->
+              pure (Left (EmbedDecodeFailed ("failed to initialize emet peg-hs interpreter: " <> T.pack (show diags))))
+            Right ip -> do
+              cb <- mkParserCallback (runPegParser ip)
+              setRc <- c_setParserCallback cb
+              if setRc /= 0
+                then pure (Left (EmbedDecodeFailed "golem_emet_set_parser_callback failed"))
+                else pure (Right ())
+
+runPegParser :: Interpreter -> ParserCallback
+runPegParser ip srcPtr srcLen outPtr outLen = do
+  srcBytes <-
+    if srcPtr == nullPtr || srcLen == 0
+      then pure BS.empty
+      else do
+        packed <- unsafePackCStringLen (castPtr srcPtr, fromIntegral srcLen)
+        evaluate (BS.copy packed)
+  let (code, cborBytes) = parseCborCst (interpretRecover ip Nothing) (interpreterKindName ip) srcBytes
+  unsafeUseAsCStringLen cborBytes $ \(ptr, len) -> do
+    buf <- mallocBytes len
+    copyBytes buf (castPtr ptr) len
+    poke outPtr buf
+    poke outLen (fromIntegral len)
+  pure (fromIntegral code)
+
 -- | Load an entry module and its import closure into an isolated emet project.
 loadEntry :: FilePath -> Map FilePath Text -> IO (Either EmbedError EmbedEntry)
 loadEntry entryPath closureSources = do
-  engine <- c_engineNew
+  reg <- ensureParserCallback
+  case reg of
+    Left err -> pure (Left err)
+    Right () -> do
+      engine <- c_engineNew
+      loadEntryWithEngine entryPath closureSources engine
+
+loadEntryWithEngine :: FilePath -> Map FilePath Text -> Ptr EmetEngine -> IO (Either EmbedError EmbedEntry)
+loadEntryWithEngine entryPath closureSources engine =
   if engine == nullPtr
     then pure (Left (EmbedDecodeFailed "failed to allocate EmetEngine"))
     else do
