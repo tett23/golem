@@ -117,6 +117,7 @@ project, the texts of the editor by their paths, the first FileId of the
 .emet, given in the order they are read, and the manifest. ADR 0162 calls
 it with the .emet that @import of .gm and [[filters]] reach.
 -}
+
 -- | Legacy Haskell Emet functions loaded for LSP until root ADR 0733.
 data LoadedLegacyFunctions = LoadedLegacyFunctions
   { llfDiagnostics :: ![Diagnostic],
