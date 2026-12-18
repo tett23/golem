@@ -173,7 +173,7 @@ printf '%s\n' '{"files":{},"package":null}' >"$MIMOID/.cargo-checksum.json"
 for subcrate in "$MIMOID"/crates/* "$MIMOID"/languages/*; do
   if [ -f "$subcrate/Cargo.toml" ]; then
     printf '%s\n' '{"files":{},"package":null}' >"$subcrate/.cargo-checksum.json"
-    ln -s "$subcrate" "$TMP/vendor/mimoid-$(basename "$(dirname "$subcrate")")-$(basename "$subcrate")"
+    ln -s "$subcrate" "$TMP/vendor/$(basename "$subcrate")"
   fi
 done
 mkdir -p "$SRC/.cargo"
