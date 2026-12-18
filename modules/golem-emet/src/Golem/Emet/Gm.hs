@@ -28,11 +28,11 @@ where
 
 import Codec.CBOR.Term (Term (..))
 import Control.Monad (guard, zipWithM, (>=>))
-import Control.Monad.State.Strict (evalState, get, put)
+import Control.Monad.State.Strict (evalState, get, put, runState)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Either (partitionEithers)
-import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -500,33 +500,47 @@ restoreBlocks inputs outputs = evalState (traverse restoreOne outputs) inputs
         _ -> case break (\orig -> blockKindKey orig == blockKindKey b && blockPlainText orig == blockPlainText b) remInputs of
           (pre, orig : post) -> do
             put (pre <> post)
-            case body of
-              Heading {} ->
+            case (body, blockBody orig) of
+              (Heading {}, _) ->
                 let sp = case blockBody orig of
                       Heading _ _ (x : _) -> inlineSpan x
                       _ -> blockSpan orig
                  in pure b {blockSpan = sp}
+              (TableBlock tbl, TableBlock origTbl) ->
+                pure
+                  b
+                    { blockSpan = blockSpan orig,
+                      blockLabel = blockLabel orig,
+                      blockLang = blockLang orig,
+                      blockBody = TableBlock tbl {tableStyleName = tableStyleName origTbl, tableRuleRow = tableRuleRow origTbl}
+                    }
               _ -> pure b {blockSpan = blockSpan orig, blockLabel = blockLabel orig, blockLang = blockLang orig}
-          _ -> case body of
-            BulletList items -> do
-              items' <- traverse restoreItem items
-              pure b {blockBody = BulletList items'}
-            OrderedList items -> do
-              items' <- traverse restoreItem items
-              pure b {blockBody = OrderedList items'}
-            FrameBlock n bs -> do
-              bs' <- traverse restoreOne bs
-              pure b {blockBody = FrameBlock n bs'}
-            QuoteBlock bs -> do
-              bs' <- traverse restoreOne bs
-              pure b {blockBody = QuoteBlock bs'}
-            DefList items -> do
-              items' <- traverse (\dg -> (\ds -> dg {dgDefs = ds}) <$> traverse (traverse restoreOne) (dgDefs dg)) items
-              pure b {blockBody = DefList items'}
-            FigureBlock fig -> do
-              cap' <- traverse restoreOne (figCaption fig)
-              pure b {blockBody = FigureBlock fig {figCaption = cap'}}
-            _ -> pure b
+          _ -> case break (\orig -> stripBlockMeta orig == stripBlockMeta b) inputs of
+            (_, orig : _) -> pure orig
+            _ -> case body of
+              BulletList items -> do
+                items' <- traverse restoreItem items
+                pure b {blockBody = BulletList items'}
+              OrderedList items -> do
+                items' <- traverse restoreItem items
+                pure b {blockBody = OrderedList items'}
+              FrameBlock n bs -> do
+                bs' <- traverse restoreOne bs
+                pure b {blockBody = FrameBlock n bs'}
+              QuoteBlock bs -> do
+                bs' <- traverse restoreOne bs
+                pure b {blockBody = QuoteBlock bs'}
+              DefList items -> do
+                items' <- traverse (\dg -> (\ds -> dg {dgDefs = ds}) <$> traverse (traverse restoreOne) (dgDefs dg)) items
+                pure b {blockBody = DefList items'}
+              FigureBlock fig -> do
+                cap' <- traverse restoreOne (figCaption fig)
+                pure b {blockBody = FigureBlock fig {figCaption = cap'}}
+              TableBlock tbl ->
+                case [origTbl | Block _ _ _ (TableBlock origTbl) <- remInputs, length (tableHeader origTbl) == length (tableHeader tbl), length (tableRows origTbl) == length (tableRows tbl)] of
+                  origTbl : _ -> pure b {blockBody = TableBlock tbl {tableStyleName = tableStyleName origTbl, tableRuleRow = tableRuleRow origTbl}}
+                  [] -> pure b
+              _ -> pure b
     restoreItem it = do
       bs' <- traverse restoreOne (itemBlocks it)
       pure it {itemBlocks = bs'}
@@ -725,7 +739,10 @@ loadEmbedProgram source roots = do
                         let fid = maybe (FileId 0) fst (Map.lookup root fileIdx)
                         modifyIORef' diagsRef (diagnostic "G03401" Error (mkSpan fid 0 0) (T.pack (show err)) :)
                         pure []
-                      Right items ->
+                      Right items -> do
+                        fileIdx <- readIORef fileIdxRef
+                        let loadDiags = map (embedDiagToGolem fileIdx root) (filter (\d -> edSeverity d /= "Error") (entryDiagnostics entry))
+                        modifyIORef' diagsRef (reverse loadDiags <>)
                         let resolvedList = catMaybes items
                             exprList = [ex | (ex, Nothing) <- zip (entryExports entry) items]
                          in pure [(root, entry, resolvedList, exprList)]
@@ -808,7 +825,10 @@ embedDiagToGolem fileIdx fallbackPath ed =
            in mkSpan f off off
       rawCode = edCode ed
       code
-        | rawCode == "emet/E02109" || rawCode == "E02109" = "E02109"
+        | Just stripped <- T.stripPrefix "emet/" rawCode,
+          stripped `elem` ["E02109", "E04100", "E04101", "E04102"] =
+            stripped
+        | rawCode `elem` ["E02109", "E04100", "E04101", "E04102"] = rawCode
         | "G03" `T.isPrefixOf` rawCode || "E0" `T.isPrefixOf` rawCode || "emet/" `T.isPrefixOf` rawCode = rawCode
         | otherwise = "emet/" <> rawCode
       sev
@@ -835,10 +855,9 @@ embedMapCallError prog path rex limit caller = \case
         let decl = embedDeclSpan prog path rex caller
             d = diagnostic "E04103" Error decl ("関数が返した値の延べの大きさが上限（" <> T.pack (show limit) <> "）を超えました: " <> reSourceName rex)
          in [d {diagRelated = [(caller, "呼び出しの元")]}]
-    | any (\d -> edCode d == "E04100") eds ->
-        let decl = embedDeclSpan prog path rex caller
-            d = diagnostic "E04100" Error decl msg
-         in [d {diagRelated = [(caller, "呼び出しの元")]}]
+    | any (\d -> edCode d `elem` ["E04100", "emet/E04100", "E04102", "emet/E04102"]) eds ->
+        let mapped = map (embedDiagToGolem (epFileIds prog) path) eds
+         in [d {diagRelated = [(caller, "呼び出しの元")]} | d <- mapped]
     | not (null eds) ->
         map (embedDiagToGolem (epFileIds prog) path) eds
     | otherwise ->
@@ -1131,10 +1150,10 @@ embedSeparatorFunction hs prog site path rex =
       Nothing -> Left [embedInvalid sp path rex "モジュールが見つかりません"]
       Just entry -> unsafePerformIO $ do
         let cfg = EmbedCallConfig hs (Just stepLimit) (Just stepLimit) Nothing
-        res <- callEntryWithConfig entry cfg (reSourceName rex) []
+        res <- Embed.callEntryRawWithWarnings entry cfg (reSourceName rex) []
         pure $ case res of
           Left err -> Left (embedMapCallError prog path rex stepLimit site err)
-          Right (val, _) ->
+          Right (val, _, _) ->
             let decoded = case val of
                   ValBlocks out -> Right out
                   ValList [] -> Right []
@@ -1188,30 +1207,53 @@ embedFilterOf hs prog path name = do
   Just $ \site bytes commands0 doc -> unsafePerformIO $ do
     let top = mkSpan (docFile doc) 0 0
         caller = fromMaybe top site
+        decl = embedDeclSpan prog path rex caller
         limit = filterFuel bytes
         (arg, carried0) = runEnc (encodeBlocksValue (docBlocks doc))
-        hs' = (withNodes carried0 hs) {handleCaller = Just caller}
+        inlineSpans = collectInlineSpans (docBlocks doc)
+        blockSpans = collectBlockSpans (docBlocks doc)
+    stateRef <- newIORef (commands0, carried0, 1 :: Integer, Map.empty :: Map.Map Integer [EmbedValue])
+    let runCommandCall payload = case decodeCallPayload payload of
+          Nothing -> pure (0, [])
+          Just (txt, i, j, cmdName, cargs) -> do
+            let sp = case resolveSpanRef caller inlineSpans blockSpans txt i j of
+                  Right s -> s
+                  Left _ -> caller
+            (h, c, nextId, callMap) <- readIORef stateRef
+            let CommandCall out ds _ h' = chCall h limit sp cmdName cargs
+                (r, c') = runEncWith c (encodeInlines out)
+                vals = case resultToEmbedValue r of
+                  ValList vs -> vs
+                  other -> [other]
+            atomicModifyIORef' stateRef (\_ -> ((h', c', nextId + 1, Map.insert nextId vals callMap), ()))
+            pure (nextId, ds)
+        hs' = (withNodes carried0 hs) {handleCaller = Just caller, handleCommand = runCommandCall}
         cfg = EmbedCallConfig hs' (Just limit) (Just limit) Nothing
     res <- Embed.callEntryRawWithWarnings entry cfg (reSourceName rex) [Embed.ArgValue arg]
+    (commands', carried1, _, callMap) <- readIORef stateRef
     pure $ case res of
       Left err -> Left (embedMapCallError prog path rex limit caller err)
       Right (val, _, warnings) ->
-        let decoded = case val of
-              ValBlocks out0 -> Right out0
-              ValList [] -> Right []
-              _ -> decodeFilterBlocksValue carried0 top caller val
-         in case decoded of
-              Left why -> Left [embedInvalid top path rex why]
-              Right out0 ->
-                let doc' = settleMade (Document (docFile doc) (restoreBlocks (docBlocks doc) out0))
-                    out = docBlocks doc'
-                    figures = [b | b@(Block _ _ _ (FigureBlock _)) <- allBlocks (docBlocks doc)]
-                    newFigures = [bsp | b@(Block bsp _ _ (FigureBlock _)) <- allBlocks out, b `notElem` figures]
-                 in case [(bsp, "フィルタが作った図版です") | bsp <- newFigures]
-                      <> validateDocument (const (Just maxBound)) (carriedDeferred carried0) doc'
-                      <> map (top,) (pathErrors (pathNumbers (docBlocks doc)) out) of
-                      [] -> Right (doc', warnings, commands0)
-                      errs -> Left [embedInvalid at path rex why | (at, why) <- errs]
+        let (val', carried', hostErrs, hostWarns) = resolveHostEmbedValues decl (docBlocks doc) inlineSpans blockSpans callMap carried1 val
+         in if not (null hostErrs)
+              then Left hostErrs
+              else
+                let decoded = case val' of
+                      ValBlocks out0 -> Right out0
+                      ValList [] -> Right []
+                      _ -> decodeFilterBlocksValue carried' top decl val'
+                 in case decoded of
+                      Left why -> Left [embedInvalid top path rex why]
+                      Right out0 ->
+                        let doc' = settleMade (Document (docFile doc) (restoreBlocks (docBlocks doc) out0))
+                            out = docBlocks doc'
+                            figures = [b | b@(Block _ _ _ (FigureBlock _)) <- allBlocks (docBlocks doc)]
+                            newFigures = [bsp | b@(Block bsp _ _ (FigureBlock _)) <- allBlocks out, b `notElem` figures]
+                         in case [(bsp, "フィルタが作った図版です") | bsp <- newFigures]
+                              <> validateDocument (const (Just maxBound)) (carriedDeferred carried') doc'
+                              <> map (top,) (pathErrors (pathNumbers (docBlocks doc)) out) of
+                              [] -> Right (doc', warnings <> hostWarns, commands')
+                              errs -> Left [embedInvalid at path rex why | (at, why) <- errs]
 
 embedBookFilterOf ::
   Handlers ->
@@ -1244,11 +1286,11 @@ embedBookFilterOf hs prog path name = do
               decoded = case x of
                 ValBlocks out0 -> Right out0
                 ValList [] -> Right []
-                _ -> decodeFilterBlocksValue carried fileTop caller x
+                _ -> decodeFilterBlocksValue carried fileTop declared x
            in case decoded of
                 Left why -> Left [embedInvalid fileTop path rex why]
                 Right out0 ->
-                  let doc' = settleMade (Document (docFile doc) (restoreBlocks (docBlocks doc) out0))
+                  let doc' = settleMade (Document (docFile doc) (restoreBlocks (concatMap docBlocks docs) out0))
                       out = allBlocks (docBlocks doc')
                       known = pathNumbers (docBlocks doc)
                       numbers = [(bsp, n) | Block bsp _ _ (PathBlock (PathNumber n)) <- out]
@@ -1268,3 +1310,239 @@ embedBookFilterOf hs prog path name = do
             ([], docs') -> Right (docs', warnings)
             (errs, _) -> Left (concat errs)
       Right _ -> Left [embedInvalid top path rex "本のフィルタの戻り値が一覧ではありません"]
+
+collectInlineSpans :: [Block] -> [(Text, SrcSpan)]
+collectInlineSpans bs = concatMap inlineChildren (allBlocks bs)
+  where
+    inlineChildren (Block _ _ _ body) = case body of
+      Paragraph _ is -> concatMap flatInlines is
+      Heading _ _ is -> concatMap flatInlines is
+      BulletList items -> concatMap (concatMap inlineChildren . itemBlocks) items
+      OrderedList items -> concatMap (concatMap inlineChildren . itemBlocks) items
+      DefList gs -> concatMap (concatMap flatInlines) (concatMap dgTerms gs) <> concatMap (concatMap (concatMap inlineChildren) . dgDefs) gs
+      TableBlock tbl ->
+        maybe [] (concatMap flatInlines) (tableCaption tbl)
+          <> concatMap (concatMap flatInlines) (tableHeader tbl)
+          <> concatMap (concatMap (concatMap flatInlines)) (tableRows tbl)
+      FrameBlock _ inner -> concatMap inlineChildren inner
+      QuoteBlock inner -> concatMap inlineChildren inner
+      FigureBlock fig -> concatMap inlineChildren (figCaption fig)
+      _ -> []
+    flatInlines :: InlineF r -> [(Text, SrcSpan)]
+    flatInlines i = case i of
+      Text sp t -> [(t, sp)]
+      Ruby _ _ a -> concatMap flatInlines (raBase a)
+      Kenten _ _ xs -> concatMap flatInlines xs
+      Color _ _ xs -> concatMap flatInlines xs
+      CharStyle _ _ xs -> concatMap flatInlines xs
+      Link _ _ xs -> concatMap flatInlines xs
+      Lang _ _ xs -> concatMap flatInlines xs
+      Note _ _ _ inner -> concatMap inlineChildren inner
+      Sidenote _ _ _ inner -> concatMap inlineChildren inner
+      Endnote _ _ _ inner -> concatMap inlineChildren inner
+      OpenTypeFeatures _ _ _ xs -> concatMap flatInlines xs
+      FontAxes _ _ _ xs -> concatMap flatInlines xs
+      FontFallback _ _ xs -> concatMap flatInlines xs
+      Outlined _ xs -> concatMap flatInlines xs
+      Distribute _ _ xs -> concatMap flatInlines xs
+      _ -> []
+
+decodeCallPayload :: Text -> Maybe (Text, Int, Int, Text, [CommandArg])
+decodeCallPayload payload = case T.splitOn "\t" payload of
+  txtRaw : iRaw : jRaw : nameRaw : argRaws -> do
+    i <- readMaybe (T.unpack iRaw)
+    j <- readMaybe (T.unpack jRaw)
+    args <- traverse parseArg argRaws
+    pure (unescapeField txtRaw, i, j, unescapeField nameRaw, args)
+  _ -> Nothing
+  where
+    parseArg t
+      | Just rest <- T.stripPrefix "W:" t = Just (CommandWord (unescapeField rest))
+      | Just rest <- T.stripPrefix "K:" t =
+          let (k, v) = T.breakOn "=" rest
+           in if T.null v
+                then Nothing
+                else Just (CommandKeyword (unescapeField k) (unescapeField (T.drop 1 v)))
+      | otherwise = Nothing
+    unescapeField = go . T.unpack
+      where
+        go [] = ""
+        go ('\\' : '\\' : xs) = "\\" <> go xs
+        go ('\\' : 't' : xs) = "\t" <> go xs
+        go ('\\' : 'n' : xs) = "\n" <> go xs
+        go (x : xs) = T.singleton x <> go xs
+
+collectBlockSpans :: [Block] -> [(Text, SrcSpan)]
+collectBlockSpans bs = [(blockPlainText b, blockSpan b) | b <- allBlocks bs]
+  where
+    blockPlainText (Block _ _ _ bd) = case bd of
+      Paragraph _ is -> T.concat (map inlinePlain is)
+      Heading _ _ is -> T.concat (map inlinePlain is)
+      _ -> ""
+    inlinePlain = \case
+      Text _ t -> t
+      Kenten _ _ is -> T.concat (map inlinePlain is)
+      Color _ _ is -> T.concat (map inlinePlain is)
+      CharStyle _ _ is -> T.concat (map inlinePlain is)
+      Tcy _ (TcyLiteral t) -> t
+      Link _ _ is -> T.concat (map inlinePlain is)
+      Lang _ _ is -> T.concat (map inlinePlain is)
+      _ -> ""
+
+resolveSpanRef :: SrcSpan -> [(Text, SrcSpan)] -> [(Text, SrcSpan)] -> Text -> Int -> Int -> Either Diagnostic SrcSpan
+resolveSpanRef fallback iSpans bSpans rawTxt i j
+  | Just bTxt <- T.stripPrefix "B:" rawTxt = Right (fromMaybe fallback (lookup bTxt bSpans))
+  | otherwise = resolveInlineSpan fallback iSpans rawTxt i j
+
+resolveInlineSpan :: SrcSpan -> [(Text, SrcSpan)] -> Text -> Int -> Int -> Either Diagnostic SrcSpan
+resolveInlineSpan fallback spans txt i j =
+  let len = T.length txt
+   in if i < 0 || j < i || j > len
+        then Left (diagnostic "G02355" Error fallback ("Inline.spanOf の範囲が地の文の外です: " <> T.pack (show i) <> " から " <> T.pack (show j) <> "（地の文の長さ " <> T.pack (show len) <> "）"))
+        else case lookup txt spans of
+          Nothing -> Right fallback
+          Just sp -> Right (fromMaybe sp (originSpan sp txt i j))
+
+resolveHostEmbedValues :: SrcSpan -> [Block] -> [(Text, SrcSpan)] -> [(Text, SrcSpan)] -> Map Integer [EmbedValue] -> Carried -> EmbedValue -> (EmbedValue, Carried, [Diagnostic], [Diagnostic])
+resolveHostEmbedValues fallback origBlocks iSpans bSpans callMap carried0 root =
+  let (val', (cOut, errs, warns)) = runState (go root) (carried0, [], [])
+   in (val', cOut, reverse errs, reverse warns)
+  where
+    allOrigInlines = concatMap collectAllInlines (allBlocks origBlocks)
+    collectAllInlines (Block _ _ _ bd) = case bd of
+      Paragraph _ is -> concatMap flatInl is
+      Heading _ _ is -> concatMap flatInl is
+      BulletList its -> concatMap (concatMap collectAllInlines . itemBlocks) its
+      OrderedList its -> concatMap (concatMap collectAllInlines . itemBlocks) its
+      DefList gs -> concatMap (concatMap flatInl) (concatMap dgTerms gs) <> concatMap (concatMap (concatMap collectAllInlines) . dgDefs) gs
+      TableBlock tbl ->
+        maybe [] (concatMap flatInl) (tableCaption tbl)
+          <> concatMap (concatMap flatInl) (tableHeader tbl)
+          <> concatMap (concatMap (concatMap flatInl)) (tableRows tbl)
+      FrameBlock _ bs -> concatMap collectAllInlines bs
+      QuoteBlock bs -> concatMap collectAllInlines bs
+      FigureBlock f -> concatMap collectAllInlines (figCaption f)
+      _ -> []
+    flatInl :: Inline -> [Inline]
+    flatInl i = i : case i of
+      Kenten _ _ xs -> concatMap flatInl xs
+      Color _ _ xs -> concatMap flatInl xs
+      CharStyle _ _ xs -> concatMap flatInl xs
+      Link _ _ xs -> concatMap flatInl xs
+      Lang _ _ xs -> concatMap flatInl xs
+      Note _ _ _ bs -> concatMap collectAllInlines bs
+      Sidenote _ _ _ bs -> concatMap collectAllInlines bs
+      Endnote _ _ _ bs -> concatMap collectAllInlines bs
+      OpenTypeFeatures _ _ _ xs -> concatMap flatInl xs
+      FontAxes _ _ _ xs -> concatMap flatInl xs
+      FontFallback _ _ xs -> concatMap flatInl xs
+      Outlined _ xs -> concatMap flatInl xs
+      Distribute _ _ xs -> concatMap flatInl xs
+      _ -> []
+    stripInlMeta :: InlineF r -> InlineF r
+    stripInlMeta = \case
+      Text _ t -> Text zeroSp t
+      Ruby _ r a -> Ruby zeroSp r (a {raBase = map stripInlMeta (raBase a), raOptions = defaultRubyOptions})
+      Kenten _ k xs -> Kenten zeroSp k (map stripInlMeta xs)
+      Color _ c xs -> Color zeroSp c (map stripInlMeta xs)
+      CharStyle _ c xs -> CharStyle zeroSp c (map stripInlMeta xs)
+      Tcy _ t -> Tcy zeroSp t
+      Warichu _ t -> Warichu zeroSp t
+      Upright _ t -> Upright zeroSp t
+      Number _ n st -> Number zeroSp n st
+      Ref _ k l -> Ref zeroSp k l
+      Note _ _ _ bs -> Note zeroSp 0 Nothing (map stripBlkMeta bs)
+      Sidenote _ _ _ bs -> Sidenote zeroSp 0 Nothing (map stripBlkMeta bs)
+      Endnote _ _ _ bs -> Endnote zeroSp 0 Nothing (map stripBlkMeta bs)
+      Link _ u xs -> Link zeroSp u (map stripInlMeta xs)
+      Lang _ l xs -> Lang zeroSp l (map stripInlMeta xs)
+      x -> x
+    stripBlkMeta (Block _ _ _ bd) = Block zeroSp Nothing Nothing (stripBdMeta bd)
+    stripBdMeta = \case
+      Paragraph st is -> Paragraph st (map stripInlMeta is)
+      Heading lv atts is -> Heading lv atts {haTocTitle = map stripInlMeta <$> haTocTitle atts} (map stripInlMeta is)
+      BulletList its -> BulletList [it {itemBlocks = map stripBlkMeta (itemBlocks it)} | it <- its]
+      OrderedList its -> OrderedList [it {itemBlocks = map stripBlkMeta (itemBlocks it)} | it <- its]
+      DefList gs -> DefList [DefGroup (map (map stripInlMeta) (dgTerms dg)) (map (map stripBlkMeta) (dgDefs dg)) | dg <- gs]
+      TableBlock tbl ->
+        TableBlock
+          tbl
+            { tableCaption = map stripInlMeta <$> tableCaption tbl,
+              tableHeader = map (map stripInlMeta) (tableHeader tbl),
+              tableRows = map (map (map stripInlMeta)) (tableRows tbl),
+              tableStyleName = Nothing,
+              tableRuleRow = False
+            }
+      FrameBlock n bs -> FrameBlock n (map stripBlkMeta bs)
+      QuoteBlock bs -> QuoteBlock (map stripBlkMeta bs)
+      x -> x
+    zeroSp = mkSpan (FileId 0) 0 0
+    go = \case
+      ValList xs -> ValList . coalesceTexts . concat <$> traverse goElem xs
+      ValTuple xs -> ValTuple <$> traverse go xs
+      ValCon "HostDiag" [ValString code, spVal, ValString txt] -> do
+        sp <- resolveSp spVal
+        let msg = case code of
+              "G02348" -> "表に無い絵文字の短縮名です: " <> txt
+              "G02350" -> "数の糖衣構文の形が合いません: " <> txt
+              "G02351" -> "ルビの糖衣構文に親文字か読みがありません: " <> txt
+              _ -> txt
+            d = diagnostic code Warning sp msg
+        (c, es, ws) <- get
+        put (c, es, d : ws)
+        attachSpan sp (ValCon "Text" [ValString txt])
+      ValCon "InlineAt" [spVal, inner] -> do
+        sp <- resolveSp spVal
+        inner' <- go inner
+        attachSpan sp inner'
+      ValCon "InlineInherit" [origVal, newVal] -> do
+        new' <- go newVal
+        case decodeInlinesValue emptyCarried fallback (ValList [origVal]) of
+          Right [origStub] ->
+            let key = stripInlMeta origStub
+             in case [o | o <- allOrigInlines, stripInlMeta o == key] of
+                  orig : _ -> case orig of
+                    Note osp n lbl _ -> attachMeta osp lbl Nothing n new'
+                    Sidenote osp n lbl _ -> attachMeta osp lbl Nothing n new'
+                    Endnote osp n lbl _ -> attachMeta osp lbl Nothing n new'
+                    _ -> attachSpan (inlineSpan orig) new'
+                  [] -> pure new'
+          _ -> pure new'
+      ValCon "BlockInherit" [origVal, newVal] -> do
+        new' <- go newVal
+        case decodeBlocksValue emptyCarried fallback (ValList [origVal]) of
+          Right [origStub] ->
+            let key = stripBlkMeta origStub
+             in case [o | o <- allBlocks origBlocks, stripBlkMeta o == key] of
+                  orig : _ -> attachMeta (blockSpan orig) (blockLabel orig) (blockLang orig) 0 new'
+                  [] -> pure new'
+          _ -> pure new'
+      ValCon ctor fields -> ValCon ctor <$> traverse go fields
+      other -> pure other
+    attachSpan sp = attachMeta sp Nothing Nothing 0
+    attachMeta sp lbl lng noteNum = \case
+      ValCon ctor fields -> do
+        (c, es, ws) <- get
+        let (idx, c') = pushCarriedMeta sp lbl lng noteNum c
+        put (c', es, ws)
+        pure (ValCon ctor (fields <> [ValCon "$in" [ValInt idx]]))
+      other -> pure other
+    goElem = \case
+      ValCon "HostCall" [ValInt hid] -> pure (Map.findWithDefault [] hid callMap)
+      other -> (: []) <$> go other
+    coalesceTexts :: [EmbedValue] -> [EmbedValue]
+    coalesceTexts (ValCon "Text" (ValString a : restA) : ValCon "Text" (ValString b : _) : rest) =
+      coalesceTexts (ValCon "Text" (ValString (a <> b) : restA) : rest)
+    coalesceTexts (x : rest) = x : coalesceTexts rest
+    coalesceTexts [] = []
+    resolveSp = \case
+      ValCon "InlineSpan" [ValString txt, ValInt i, ValInt j] ->
+        case resolveInlineSpan fallback iSpans txt (fromInteger i) (fromInteger j) of
+          Right sp -> pure sp
+          Left d -> do
+            (c, es, ws) <- get
+            put (c, d : es, ws)
+            pure fallback
+      ValCon "BlockSpan" [ValString txt] ->
+        pure (fromMaybe fallback (lookup txt bSpans))
+      _ -> pure fallback

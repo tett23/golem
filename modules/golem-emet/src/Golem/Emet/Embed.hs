@@ -22,6 +22,8 @@ module Golem.Emet.Embed
     ResolvedExport (..),
     loadEntry,
     entryExports,
+    entryDiagnostics,
+    formatEmbedSource,
     resolveExportKind,
     resolveCallArgs,
     callEntry,
@@ -195,6 +197,7 @@ data EmbedEntry = EmbedEntry
     eeEffectCb :: !(FunPtr HostEffectCallback),
     eeModuleCb :: !(FunPtr HostModuleCallback),
     eeExports :: ![EmbedExport],
+    eeDiagnostics :: ![EmbedDiagnostic],
     eeHandlers :: !(IORef Handlers),
     eeWarnings :: !(IORef [Diagnostic]),
     eeLock :: !(MVar ()),
@@ -374,21 +377,42 @@ loadEntry entryPath closureSources = do
               (rc, bytes) <- callOutBytes (c_loadMemoryProject engine ptr len progPtr)
               p <- peek progPtr
               pure (rc, p, bytes)
+          let origByFile = Map.mapKeys T.pack closureSources
+              relocate d = case Map.lookup (edFile d) origByFile of
+                Just orig -> relocateDiagnostic orig d
+                Nothing -> d
+              loadDiags = map relocate (extractDiagnostics diagBytes)
           if loadRc /= 0 || prog == nullPtr
             then do
               c_engineFree engine
               freeHaskellFunPtr effCb
               freeHaskellFunPtr modCb
-              let origByFile = Map.mapKeys T.pack closureSources
-                  relocate d = case Map.lookup (edFile d) origByFile of
-                    Just orig -> relocateDiagnostic orig d
-                    Nothing -> d
-              pure (Left (EmbedLoadFailed (map relocate (extractDiagnostics diagBytes))))
+              pure (Left (EmbedLoadFailed loadDiags))
             else do
               exports <- queryEntryExports engine (T.pack entryPath) allFiles
+              lintDiags <-
+                if any ("where" `T.isInfixOf`) (Map.elems closureSources)
+                  then do
+                    let lintReq =
+                          TMap
+                            [ (TString "kind", TString "lint"),
+                              (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles])
+                            ]
+                    (lintRc, lintBytes) <- withCborBytes lintReq $ \ptr len ->
+                      callOutBytes (c_ideQueryCbor engine ptr len)
+                    pure $
+                      if lintRc == 0
+                        then
+                          [ relocate d
+                          | d <- extractResultDiagnostics lintBytes,
+                            edFile d `Map.member` origByFile,
+                            edCode d `elem` ["E02109", "emet/E02109"]
+                          ]
+                        else []
+                  else pure []
               lock <- newMVar ()
               closedRef <- newIORef False
-              let entry = EmbedEntry engine prog effCb modCb exports handlersRef warningsRef lock closedRef
+              let entry = EmbedEntry engine prog effCb modCb exports (loadDiags <> lintDiags) handlersRef warningsRef lock closedRef
               _ <- mkWeakIORef closedRef (finalizeEntry entry)
               pure (Right entry)
 
@@ -415,6 +439,33 @@ prepareUserFile engine (path, src) = do
 -- | Return the public exports reported by @tett23/emet@ for the loaded entry module.
 entryExports :: EmbedEntry -> [EmbedExport]
 entryExports = eeExports
+
+-- | Return diagnostics (e.g. notices/warnings) reported while loading the entry module.
+entryDiagnostics :: EmbedEntry -> [EmbedDiagnostic]
+entryDiagnostics = eeDiagnostics
+
+-- | Format an @.emet@ source string using @tett23/emet@'s formatter.
+formatEmbedSource :: FilePath -> Text -> IO (Either [EmbedDiagnostic] Text)
+formatEmbedSource path src = do
+  ensurePegHsEnv
+  engine <- c_engineNew
+  if engine == nullPtr
+    then pure (Left [EmbedDiagnostic "emet/ENGINE" "Error" "failed to allocate EmetEngine" (T.pack path) 1 1])
+    else do
+      let reqTerm =
+            TMap
+              [ (TString "kind", TString "format"),
+                (TString "file", TString (T.pack path)),
+                (TString "source", TString src)
+              ]
+      (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
+        callOutBytes (c_ideQueryCbor engine ptr len)
+      c_engineFree engine
+      if rc /= 0
+        then pure (Left (extractDiagnostics respBytes))
+        else case decodeTermFromBytes respBytes of
+          Right term | Just formatted <- lookupString "result" term -> pure (Right formatted)
+          _ -> pure (Left [EmbedDiagnostic "emet/DECODE" "Error" "failed to decode format result" (T.pack path) 1 1])
 
 -- | Resolve the Golem export kind and public name from annotations or return type (root ADR 0730 I1).
 resolveExportKind :: EmbedExport -> Either EmbedError (Maybe ResolvedExport)
@@ -784,6 +835,12 @@ handlersHostEffectHandler handlersRef warningsRef effPtr effLen opPtr opLen args
     ("GolemFile", "read") -> case argsTerm of
       TList [TString path] -> pure (TString (fromMaybe "" (handleFile hs path)))
       _ -> pure (TString "")
+    ("GolemCommand", "call") -> case argsTerm of
+      TList [TString payload] -> do
+        (hid, ds) <- handleCommand hs payload
+        atomicModifyIORef' warningsRef (\acc -> (reverse ds <> acc, ()))
+        pure (TMap [(TString "$nat", TString (T.pack (show hid)))])
+      _ -> pure (TMap [(TString "$nat", TString "0")])
     ("GolemInline", "warn") -> case argsTerm of
       TList [TString code, TString text] -> do
         let prefix = case code of
@@ -843,7 +900,7 @@ hostModuleSpecTerm =
               [ (TString "name", TString "GolemCommand"),
                 ( TString "ops",
                   TList
-                    [TMap [(TString "op", TString "call"), (TString "args", TList [TString "String"]), (TString "ret", TString "String")]]
+                    [TMap [(TString "op", TString "call"), (TString "args", TList [TString "String"]), (TString "ret", TString "Nat")]]
                 )
               ],
             TMap
@@ -1242,6 +1299,23 @@ extractDiagnosticsFromTerm :: Term -> [EmbedDiagnostic]
 extractDiagnosticsFromTerm term = case lookupField "diagnostics" term of
   Just (TList items) -> mapMaybe parseDiag items
   _ -> []
+  where
+    parseDiag item = do
+      rawCode <- lookupString "code" item
+      let code = if "emet/" `T.isPrefixOf` rawCode then rawCode else "emet/" <> rawCode
+          sev = fromMaybe "Error" (lookupString "severity" item)
+          msg = fromMaybe "" (lookupString "message" item)
+          file = fromMaybe "" (lookupString "file" item)
+          line = fromMaybe 1 (lookupInt "line" item)
+          col = fromMaybe 1 (lookupInt "column" item)
+      pure (EmbedDiagnostic code sev msg file line col)
+
+extractResultDiagnostics :: ByteString -> [EmbedDiagnostic]
+extractResultDiagnostics bs = case decodeTermFromBytes bs of
+  Right term -> case lookupField "result" term of
+    Just (TList items) -> mapMaybe parseDiag items
+    _ -> []
+  Left _ -> []
   where
     parseDiag item = do
       rawCode <- lookupString "code" item

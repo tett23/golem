@@ -40,7 +40,7 @@ import Golem.Driver.Publication (PublicationInputs (..), loadPublication)
 import Golem.Driver.Version (golemVersion)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
-import Golem.Evaluate.Functions (formatFunctionFile)
+import Golem.Evaluate.Functions (formatFunctionFileIO)
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Fixtures.Aozora (AozoraMode (..))
 import Golem.Fmt (FormatResult (..), formatTable, formatWithOptions, preprocess)
@@ -1056,7 +1056,7 @@ formatFiles check files0 = do
             FmtSource -> formatOne opts path bytes src
     formatOne opts path bytes src
       -- a .emet, through golem-driver (docs/adr/0162)
-      | ".emet" `isSuffixOf` path = case formatFunctionFile src of
+      | ".emet" `isSuffixOf` path = formatFunctionFileIO path src >>= \case
           Left ds -> do
             putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
             pure False

@@ -121,7 +121,7 @@ diagnosticSiteTests =
         withSystemTempDirectory "golem-sites" $ \tmp -> do
           let source = "@import names.emet * as names\n\n@separator missing\n\n@names.make\n"
               location written = T.length (fst (T.breakOn written source))
-              function = "@block\npub make :: Blocks\nmake = block::separator \"generated-style\"\n"
+              function = "import golem_host\n@block\npub make :: Blocks\nmake = block::separator (Symbol.fromString \"generated-style\")\n"
           writeProject tmp miniManifest horizontalStyle source [("names.emet", function)]
           evaluated <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
           irNameSites (evDiagnostics evaluated)

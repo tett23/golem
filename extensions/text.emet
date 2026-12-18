@@ -1,12 +1,12 @@
 -- 文字と段落の書き方：全角の英数字、「ママ」のルビ、題辞。
 -- 原稿では `@import functions/text.emet * as text` で取り込む。
 
-
 -- 散文スロットの中の半角の英字と数字を全角にする。縦組みで英数字を
 -- 一字ずつ立てて組むときに使う。散文スロットの直下の文字だけを変え、
 -- 文字スタイル、ルビ、コードなどの中は変えない。
 -- >>> [text.zenkaku: A5判、全320ページ]
 -- Ａ５判、全３２０ページ
+import golem_host
 @inline
 pub zenkaku :: Inlines -> Inlines
 zenkaku xs = List.map toZenkaku xs
@@ -27,7 +27,9 @@ widths = List.zip (String.chars (upper ++ lower ++ "0123456789")) (String.chars 
 
 lookupChar :: List (Char, Char) -> Char -> Char
 lookupChar [] c = c
-lookupChar ((from, to) : rest) c = case from == c of { True -> to; False -> lookupChar rest c }
+lookupChar ((from, to) : rest) c = case from == c of {
+  True -> to; False -> lookupChar rest c
+}
 
 -- 原文のままであることを示す「ママ」のルビ。引用の誤字や、今では使わない
 -- 表記を、直さずに載せるときに使う。
@@ -53,9 +55,9 @@ pub epigraph :: String -> String -> Blocks -> Blocks
 epigraph source style body = List.map (restyle style) body ++ sourceLine source style
 
 restyle :: String -> Block -> Block
-restyle style (Paragraph _ xs) = Paragraph (Just style) xs
+restyle style (Paragraph _ xs) = Paragraph (Just (Symbol.fromString style)) xs
 restyle _ b = b
 
 sourceLine :: String -> String -> Blocks
 sourceLine "" _ = []
-sourceLine s style = block::styled (style ++ "-source") (inline::text ("――" ++ s))
+sourceLine s style = block::styled (Symbol.fromString (style ++ "-source")) (inline::text ("――" ++ s))

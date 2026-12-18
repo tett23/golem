@@ -15,7 +15,7 @@ module Golem.Evaluate.Functions
     LoadedLegacyFunctions (..),
     loadLegacyFunctions,
     requirementDiagnostics,
-    formatFunctionFile,
+    formatFunctionFileIO,
   )
 where
 
@@ -33,6 +33,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet (Program, formatEmet, loadProgram, programRequirements)
+import Golem.Emet.Embed (EmbedDiagnostic (..), formatEmbedSource)
 import Golem.Emet.Gm (EmbedProgram, embedProgramRequirements, loadEmbedProgram)
 import Golem.Emet.Host (BookSettings (..), Handlers (..), Req (..), SourceProblem (..), fileHandlers, showReq)
 import Golem.Evaluate.Plugins (maxDataBytes)
@@ -95,11 +96,19 @@ loadRequiredFiles files overlay mfid mtext manifest = go [] [] Map.empty (nubBy 
     tshow :: (Show a) => a -> Text
     tshow = T.pack . show
 
-{- | golem fmt of a .emet (docs/adr/0160, docs/adr/0162): the formatted
-text, or the errors that keep it from being read.
--}
-formatFunctionFile :: Text -> Either [Diagnostic] Text
-formatFunctionFile = formatEmet
+-- | Format a @.emet@ file, falling back to @tett23/emet@ for updated syntax.
+formatFunctionFileIO :: FilePath -> Text -> IO (Either [Diagnostic] Text)
+formatFunctionFileIO path src = case formatEmet src of
+  Right out -> pure (Right out)
+  Left ds -> do
+    res <- formatEmbedSource path src
+    pure $ case res of
+      Right out -> Right out
+      Left eds -> Left (if null eds then ds else map toDiag eds)
+  where
+    toDiag ed =
+      let sp = mkSpan (FileId 0) 0 0
+       in diagnostic (edCode ed) Error sp (edMessage ed)
 
 -- | The functions of the .emet a program reaches, checked.
 data LoadedFunctions = LoadedFunctions

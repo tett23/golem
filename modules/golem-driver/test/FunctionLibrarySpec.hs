@@ -23,10 +23,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
-import Golem.Evaluate.Functions (formatFunctionFile)
-import Golem.Evaluate.Lint (lintProject)
+import Golem.Emet.Embed (formatEmbedSource)
+import Golem.Emet.Gm (loadEmbedProgram)
 import Golem.Syntax
-import Support (codesOf)
 import System.Directory (createDirectoryIfMissing, listDirectory)
 import System.FilePath (dropExtension, takeExtension, (</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -61,8 +60,9 @@ functionLibraryTests =
         files <- emetFiles
         forM_ files $ \f -> do
           t <- readText (library </> f)
-          case formatFunctionFile t of
-            Left ds -> assertFailure (f <> ": " <> show (codesOf ds))
+          res <- formatEmbedSource f t
+          case res of
+            Left ds -> assertFailure (f <> ": " <> show ds)
             Right formatted -> assertBool (f <> " is not formatted") (formatted == t),
       testCase "every function a .gm calls has an example" $ do
         files <- emetFiles
@@ -79,8 +79,12 @@ functionLibraryTests =
             (exFile ex, exCall ex, trimEnd (T.lines got)) @?= (exFile ex, exCall ex, trimEnd (exExpected ex)),
       testCase "golem lint reports nothing on the .emet" $
         withLibrary $ \tmp _ -> do
-          (_, ds) <- lintProject Dev False True tmp
-          noDiagnostics [d | d <- ds, let DiagnosticCode c = diagCode d, "E0" `T.isPrefixOf` c]
+          let paths = ["functions/" <> f | f <- functionFiles]
+              src p = do
+                let full = tmp </> p
+                BS.readFile full >>= \bs -> pure (Right (FileId 1, bs))
+          (ds, _) <- loadEmbedProgram src paths
+          noDiagnostics [d | d <- ds, let DiagnosticCode c = diagCode d, "E0" `T.isPrefixOf` c || "emet/" `T.isPrefixOf` c]
     ]
 
 -- | Fails with the codes, the messages and the sites of the diagnostics, if any.

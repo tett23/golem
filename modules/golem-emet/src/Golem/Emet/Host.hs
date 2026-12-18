@@ -176,12 +176,13 @@ data Handlers = Handlers
   { handleFile :: Text -> Maybe Text,
     handleNode :: Integer -> Maybe SrcSpan,
     handleCaller :: Maybe SrcSpan,
-    handleSettings :: !BookSettings
+    handleSettings :: !BookSettings,
+    handleCommand :: Text -> IO (Integer, [Diagnostic])
   }
 
 -- | Default handlers with no files and default book settings.
 noHandlers :: Handlers
-noHandlers = Handlers (const Nothing) (const Nothing) Nothing defaultBookSettings
+noHandlers = Handlers (const Nothing) (const Nothing) Nothing defaultBookSettings (\_ -> pure (0, []))
 
 -- | Handlers backed by an in-memory map of required file contents.
 fileHandlers :: Map Text Text -> Handlers

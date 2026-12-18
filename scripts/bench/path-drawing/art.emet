@@ -6,11 +6,12 @@
 -- generator written with %, * and +, so that the same seed gives the
 -- same shapes.
 
-import Golem.Block
+import golem_host
 
 -- The figure of the shapes of a page, its SVG in a data: source.
-pub block page :: Nat -> Nat -> Nat -> Blocks
-page seed n count = [Block.FigureBlock (Block.Figure (Block.FigureFile (source seed n count)) Nothing ("乱数の図形 " ++ String.fromNat n) Nothing Nothing [] Nothing False True)]
+@block
+pub page :: Nat -> Nat -> Nat -> Blocks
+page seed n count = [FigureBlock (Figure (FigureFile (source seed n count)) Nothing ("乱数の図形 " ++ String.fromNat n) Nothing Nothing [] Nothing False True)]
 
 -- The SVG of a page. The shapes are joined by String.join, as adding
 -- each to the string with ++ takes steps in the square of their number.
@@ -42,7 +43,7 @@ shapes k (x1 : x2 : x3 : x4 : x5 : x6 : x7 : x8 : x9 : x10 : x11 : x12 : x13 : x
 shapes _ _ = []
 
 shape :: Bool -> List String -> Nat -> Nat -> String
-shape polygon ps fill stroke = "<path d=\"" ++ (polygon ? straight ps : curved ps) ++ "\" fill=\"#" ++ hex fill ++ "\" stroke=\"#" ++ hex stroke ++ "\" stroke-width=\"2\"/>"
+shape polygon ps fill stroke = "<path d=\"" ++ (case polygon of { True -> straight ps; False -> curved ps }) ++ "\" fill=\"#" ++ hex fill ++ "\" stroke=\"#" ++ hex stroke ++ "\" stroke-width=\"2\"/>"
 
 -- The points around a centre, each at most 80 from it on each axis.
 points :: Nat -> Nat -> List Nat -> List String

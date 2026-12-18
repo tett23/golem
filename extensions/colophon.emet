@@ -2,6 +2,7 @@
 -- 原稿では `@import functions/colophon.emet * as colophon` で取り込む。
 -- functions/numbers.emet と functions/dates.emet を使う。
 
+import golem_host
 import "./numbers.emet"
 import "./dates.emet"
 
@@ -21,7 +22,11 @@ isbn s = inline::text ("ISBN" ++ isbnString s)
 
 isbnString :: String -> String
 isbnString s = case isbnDigits s of {
-  Just ds -> case List.length ds == 12 of { True -> s ++ "-" ++ String.fromNat (checkDigit ds); False -> case validIsbn ds of { True -> s; False -> s ++ "〓" } }
+  Just ds -> case List.length ds == 12 of {
+    True -> s ++ "-" ++ String.fromNat (checkDigit ds); False -> case validIsbn ds of {
+      True -> s; False -> s ++ "〓"
+    }
+  }
   Nothing -> s ++ "〓"
 }
 
@@ -42,7 +47,18 @@ digitsOf (c : cs) acc = case String.toNat (String.fromChar c) of {
 -- ISBN-13 の検査数字：12 桁に 1 と 3 を交互に掛けた和を 10 から引いた
 -- 一の位。
 pub checkDigit :: List Nat -> Nat
-checkDigit ds = (10 - weighted ds True 0 % 10) % 10
+checkDigit ds = case weighted ds True 0 % 10 of {
+  0 -> 0
+  1 -> 9
+  2 -> 8
+  3 -> 7
+  4 -> 6
+  5 -> 5
+  6 -> 4
+  7 -> 3
+  8 -> 2
+  _ -> 1
+}
 
 weighted :: List Nat -> Bool -> Nat -> Nat
 weighted [] _ acc = acc
@@ -88,7 +104,9 @@ pub issued :: String -> Nat -> Nat -> Bool -> Inlines
 issued date e p w = inline::text (issuedLine w date e p)
 
 issuedLine :: Bool -> String -> Nat -> Nat -> String
-issuedLine w date e p = (case w of { True -> isoWareki date; False -> isoDate date }) ++ "　" ++ edition e p ++ "発行"
+issuedLine w date e p = (case w of {
+  True -> isoWareki date; False -> isoDate date
+}) ++ "　" ++ edition e p ++ "発行"
 
 -- 刷の履歴：刷ごとの発行の日付を古い順に並べると、一つめを第1刷として、
 -- 一行ずつ発行の行を書いた段落を組む。刷り直すたびに日付を一つ足す。

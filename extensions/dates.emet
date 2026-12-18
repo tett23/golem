@@ -2,10 +2,11 @@
 -- 原稿では `@import functions/dates.emet * as dates` で取り込む。
 -- 漢数字のために functions/numbers.emet を使う。
 
+import golem_host
 import "./numbers.emet"
 
 -- 元号：名前と、始まった年、月、日。新しいものから並べる。
-data Era = Era String Nat Nat Nat
+pub data Era = Era String Nat Nat Nat
 
 eras :: List Era
 eras = [Era "令和" 2019 5 1, Era "平成" 1989 1 8, Era "昭和" 1926 12 25, Era "大正" 1912 7 30, Era "明治" 1868 10 23]
@@ -27,7 +28,9 @@ eras = [Era "令和" 2019 5 1, Era "平成" 1989 1 8, Era "昭和" 1926 12 25, E
 @inline
 @defaults(month = 0, day = 0, kanji = False)
 pub wareki :: Nat -> Nat -> Nat -> Bool -> Inlines
-wareki year month day k = inline::text (warekiString (case k of { True -> kanji; False -> String.fromNat }) year month day)
+wareki year month day k = inline::text (warekiString (case k of {
+  True -> kanji; False -> String.fromNat
+}) year month day)
 
 -- 和暦の文字列。一つめの引数は数の書き方。
 pub warekiString :: (Nat -> String) -> Nat -> Nat -> Nat -> String
@@ -102,7 +105,9 @@ isoWareki s = case isoParts s of {
 -- ISO 8601 の日付の年、月、日。グレゴリオ暦にない日付は Nothing。
 pub isoParts :: String -> Maybe (Nat, Nat, Nat)
 isoParts s = case String.split "-" s of {
-  [y, m, d] -> case String.length y == 4 && String.length m == 2 && String.length d == 2 of { True -> validDate (String.toNat y) (String.toNat m) (String.toNat d); False -> Nothing }
+  [y, m, d] -> case String.length y == 4 && String.length m == 2 && String.length d == 2 of {
+    True -> validDate (String.toNat y) (String.toNat m) (String.toNat d); False -> Nothing
+  }
   _ -> Nothing
 }
 
@@ -113,7 +118,9 @@ validDate (Just y) (Just m) (Just d)
 validDate _ _ _ = Nothing
 
 daysIn :: Nat -> Nat -> Nat
-daysIn y 2 = case leap y of { True -> 29; False -> 28 }
+daysIn y 2 = case leap y of {
+  True -> 29; False -> 28
+}
 daysIn _ 4 = 30
 daysIn _ 6 = 30
 daysIn _ 9 = 30

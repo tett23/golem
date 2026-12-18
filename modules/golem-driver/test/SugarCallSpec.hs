@@ -130,7 +130,7 @@ callsFilter command args =
   ( "functions/calls.emet",
     TE.encodeUtf8 $
       T.unlines
-        [ "",
+        [ "import golem_host",
           "",
           "@filter(\"calls\")\npub calls :: Blocks -> <GolemCommand> Blocks",
           "calls bs = List.concatMap callAfter bs",
