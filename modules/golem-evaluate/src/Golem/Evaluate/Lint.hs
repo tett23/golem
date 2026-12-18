@@ -12,7 +12,6 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Golem.Assemble (Book (..), LabelTarget (..))
-import Golem.Emet.Lint (lintProgram)
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Evaluate
 import Golem.Evaluate.TitleFormats (titleFormatVariables)
@@ -47,7 +46,7 @@ ADR 0005, 0014). The rules of .emet (E07100 to E07102) apply to the .emet
 the project uses, when they load (docs/adr/0162).
 -}
 lintEvaluated :: Evaluated -> [Diagnostic]
-lintEvaluated e = lintGm e <> maybe [] lintProgram (evFunctions e)
+lintEvaluated e = lintGm e
 
 {- | The notices of the lint rules that golem check reports too: G05101,
 of the lines that start with a number and a period (root ADR 0647).

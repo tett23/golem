@@ -76,18 +76,16 @@ import Golem.Emet.Builtins (builtinSources, bundledCommandsSource, bundledHostSo
 import Golem.Emet.Check
 import Golem.Emet.Eval
 import Golem.Emet.Fmt (formatEmet)
-import Golem.Emet.Host
+import Golem.Emet.Host hiding (BundledResult, runBundled, runBundledBodyWithLimit, runBundledInlinesWithLimit, runBundledWithLimit)
 import Golem.Emet.IR qualified as IR
 import Golem.Emet.Parse (parseModule, readEmet)
 import Golem.Emet.Path (normalizePath)
 import Golem.Emet.Syntax
-import Golem.Emet.Types (Req (..), Row (..), Scheme (..), Ty (..), showReq, showScheme, showTy)
+import Golem.Emet.Types (Row (..), Scheme (..), Ty (..), showScheme, showTy)
 import Golem.Eval.Value (Value (VString, VSymbol))
 import Golem.Syntax
 
--- | Why a file could not be read: it is missing, or it resolves outside the root.
-data SourceProblem = MissingFile | OutsideRoot
-  deriving stock (Eq, Show)
+-- | Re-exported from 'Golem.Emet.Host'.
 
 -- | The checked modules of a project, ready to call.
 data Program = Program
@@ -640,8 +638,7 @@ rowsOfSig sig = maybe id (:) (sigRow sig) (go (sigType sig))
 paths from the root (docs/adr/0161), which the driver reads when the
 project is loaded.
 -}
-fileHandlers :: Map Text Text -> Handlers
-fileHandlers files = noHandlers {handleFile = (`Map.lookup` files)}
+-- | 'fileHandlers' is re-exported from 'Golem.Emet.Host'.
 
 {- | Calls a function of a module of the program with the handlers of the
 requirements. @at@ is the span of the call in .gm, where the limits of

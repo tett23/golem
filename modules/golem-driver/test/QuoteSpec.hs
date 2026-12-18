@@ -43,7 +43,7 @@ between paragraphs, with the manifest given more.
 evaluatedBlocks :: T.Text -> IO [Block]
 evaluatedBlocks extra = withSystemTempDirectory "golem-quote" $ \tmp -> do
   writeProject tmp (TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["pdf"]} <> extra)) horizontalStyle "前。\n\n> 一。\n>\n> 二。\n\n後。\n" []
-  BS.writeFile (tmp </> "f.emet") "pub filter same :: Blocks -> Blocks\nsame bs = bs\n"
+  BS.writeFile (tmp </> "f.emet") "@filter\npub same :: Blocks -> Blocks\nsame bs = bs\n"
   e <- evaluateProject Dev tmp >>= either (\f -> assertFailure (show (map diagCode (pfDiagnostics f))) >> fail "unreachable") pure
   pure [b | (fid, sf) <- Map.toList (projectSources (evProject e)), sfPath sf == "a.gm", Just r <- [Map.lookup fid (evResults e)], b <- docBlocks (erDocument r)]
 

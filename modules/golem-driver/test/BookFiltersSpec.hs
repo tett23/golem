@@ -5,9 +5,9 @@ before S1, one after another, each getting the blocks of every chapter.
 module BookFiltersSpec (bookFiltersTests) where
 
 import Control.Monad (forM, forM_)
+import Control.Monad.IO.Class (liftIO)
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
-import Data.Functor.Identity (runIdentity)
 import Data.List (isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -19,8 +19,8 @@ import Golem.Assemble (Book (..))
 import Golem.Doc.IR
 import Golem.DocGen (genDocument)
 import Golem.Driver
-import Golem.Emet (SourceProblem (..), loadProgram, noHandlers)
-import Golem.Emet.Gm (bookFilterOf)
+import Golem.Emet.Gm (embedBookFilterOf, loadEmbedProgram)
+import Golem.Emet.Host (SourceProblem (..), noHandlers)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Syntax
@@ -49,47 +49,59 @@ bookItems :: [Text] -> Text
 bookItems names = T.concat ["[[book-filters]]\nfunction = \"b.emet\"\nfilter = \"" <> n <> "\"\n\n" | n <- names]
 
 header :: Text
-header = "import Golem.Inline\nimport Golem.Block\n"
+header = ""
 
 -- | Book filters that each add a paragraph of their name to the end of the last chapter, and ones that change the count.
 filters :: Text
 filters =
   T.unlines
     [ header,
-      "pub book \"one\" one :: List Blocks -> List Blocks",
+      "@book(\"one\")",
+      "pub one :: List Blocks -> List Blocks",
       "one bs = addLast \"one\" bs",
-      "pub book \"two\" two :: List Blocks -> List Blocks",
+      "@book(\"two\")",
+      "pub two :: List Blocks -> List Blocks",
       "two bs = addLast \"two\" bs",
-      "pub book \"identity\" identity :: List Blocks -> List Blocks",
+      "@book(\"identity\")",
+      "pub identity :: List Blocks -> List Blocks",
       "identity bs = bs",
-      "pub book \"reverse\" rev :: List Blocks -> List Blocks",
+      "@book(\"reverse\")",
+      "pub rev :: List Blocks -> List Blocks",
       "rev bs = List.reverse bs",
-      "pub book \"more\" more :: List Blocks -> List Blocks",
+      "@book(\"more\")",
+      "pub more :: List Blocks -> List Blocks",
       "more bs = bs ++ [[]]",
-      "pub book \"less\" less :: List Blocks -> List Blocks",
+      "@book(\"less\")",
+      "pub less :: List Blocks -> List Blocks",
       "less bs = List.drop 1 bs",
-      "pub book \"same\" same :: List Blocks -> List Blocks",
+      "@book(\"same\")",
+      "pub same :: List Blocks -> List Blocks",
       "same bs = List.map keep bs",
-      "pub book \"twice\" twice :: List Blocks -> List Blocks",
+      "@book(\"twice\")",
+      "pub twice :: List Blocks -> List Blocks",
       "twice bs = List.map double bs",
-      "pub book \"to-last\" toLast :: List Blocks -> List Blocks",
+      "@book(\"to-last\")",
+      "pub toLast :: List Blocks -> List Blocks",
       "toLast bs = List.map clear (List.drop 1 bs) ++ [List.concat bs]",
-      "pub book \"figure\" figure :: List Blocks -> List Blocks",
+      "@book(\"figure\")",
+      "pub figure :: List Blocks -> List Blocks",
       "figure bs = List.map withFigure bs",
       "withFigure :: Blocks -> Blocks",
-      "withFigure b = b ++ [Block.FigureBlock (Block.Figure (Block.FigureFile \"data:image/svg+xml,<svg xmlns=\\\"http://www.w3.org/2000/svg\\\"></svg>\") Nothing \"x\" Nothing Nothing [] Nothing False True)]",
-      "pub book \"table\" table :: List Blocks -> List Blocks",
+      "withFigure b = b ++ [FigureBlock (Figure (FigureFile \"data:image/svg+xml,<svg xmlns=\\\"http://www.w3.org/2000/svg\\\"></svg>\") Nothing \"x\" Nothing Nothing [] Nothing False True)]",
+      "@book(\"table\")",
+      "pub table :: List Blocks -> List Blocks",
       "table bs = List.map withTable bs",
       "withTable :: Blocks -> Blocks",
-      "withTable b = b ++ [Block.TableBlock (Block.Table [Block.AlignDefault] [] Nothing False (Just (:small)) [Inline.text \"項\"] [[Inline.text \"幅\"]])]",
-      "pub book \"cycle\" cycle :: List Blocks -> List Blocks",
-      "cycle bs = (a == 0) ? bs : bs",
+      "withTable b = b ++ [TableBlock (Table [AlignDefault] [] Nothing False (Just :small) [inline::text \"項\"] [[inline::text \"幅\"]])]",
+      "@book(\"cycle\")",
+      "pub cycle :: List Blocks -> List Blocks",
+      "cycle bs = case a == 0 of { True -> bs; False -> bs }",
       "  where {",
-      "    a :: Nat",
       "    a = a + 1",
       "  }",
-      "pub filter \"file\" file :: Blocks -> Blocks",
-      "file bs = bs ++ Block.paragraph (Inline.text \"ファイル\")",
+      "@filter(\"file\")",
+      "pub file :: Blocks -> Blocks",
+      "file bs = bs ++ block::paragraph (inline::text \"ファイル\")",
       "keep :: Blocks -> Blocks",
       "keep b = b",
       "double :: Blocks -> Blocks",
@@ -97,9 +109,11 @@ filters =
       "clear :: Blocks -> Blocks",
       "clear _ = []",
       "addLast :: String -> List Blocks -> List Blocks",
-      "addLast s [] = []",
-      "addLast s (b : []) = [b ++ Block.paragraph (Inline.text s)]",
-      "addLast s (b : rest) = b : addLast s rest"
+      "addLast s xs = case xs of {",
+      "  [] -> []",
+      "  [b] -> [b ++ block::paragraph (inline::text s)]",
+      "  (b : rest) -> b : addLast s rest",
+      "}"
     ]
 
 evaluated :: FilePath -> IO Evaluated
@@ -208,14 +222,14 @@ bookFiltersTests =
     [ testCase "root ADR 0610 I1: without book filters the book is unchanged" $
         withBook chapters3 [("b.emet", filters)] "" $ \tmp -> do
           e <- evaluated tmp
-          codesIn e @?= []
+          assertEqual (show (evDiagnostics e)) [] (codesIn e)
           -- the book S1 makes from the results of S0, as before: the chapters of S0 as they are
           [texts (bookBlocks e p) | (p, _) <- chapters3] @?= [texts (s0Blocks e p) | (p, _) <- chapters3]
           fmap bookDocs (fst (evReassemble e (evResults e))) @?= fmap bookDocs (evBook e),
       testCase "root ADR 0610 I2: book filters apply once each in their order" $
         withBook chapters3 [("b.emet", filters)] (bookItems ["one", "two"]) $ \tmp -> do
           e <- evaluated tmp
-          codesIn e @?= []
+          assertEqual (show (evDiagnostics e)) [] (codesIn e)
           texts (bookBlocks e "c.gm") @?= [["三の章。"], ["one"], ["two"]]
           [texts (bookBlocks e p) | p <- ["a.gm", "b.gm"]] @?= [[["一の章。"]], [["二の章。"]]]
           -- the other order, the other way round
@@ -230,7 +244,7 @@ bookFiltersTests =
         $ \tmp -> do
           TIO.appendFile (tmp </> "style.toml") "\n[character-styles.n]\nsynthetic-bold = true\n\n[paragraph-styles.body]\nregex-styles = [{ pattern = '一', style = \"n\" }]\n"
           e <- evaluated tmp
-          codesIn e @?= []
+          assertEqual (show (evDiagnostics e)) [] (codesIn e)
           -- the chapters in the other order: each file has the blocks of S0 of the file across
           [map blockBody (bookBlocks e p) | p <- ["a.gm", "b.gm", "c.gm"]] @?= [map blockBody (s0Blocks e p) | p <- ["c.gm", "b.gm", "a.gm"]]
           -- the file filter and the regex style are in the blocks of S0 of a.gm
@@ -247,7 +261,7 @@ bookFiltersTests =
       testCase "root ADR 0610 I3, I4: an element of no blocks makes the file empty, with no error" $
         withBook chapters3 [("b.emet", filters)] (bookItems ["to-last"]) $ \tmp -> do
           e <- evaluated tmp
-          codesIn e @?= []
+          assertEqual (show (evDiagnostics e)) [] (codesIn e)
           [texts (bookBlocks e p) | p <- ["a.gm", "b.gm"]] @?= [[], []]
           texts (bookBlocks e "c.gm") @?= [["一の章。"], ["二の章。"], ["三の章。"]],
       testCase "root ADR 0610 I5: book filters do not run after an error of S0" $
@@ -269,10 +283,11 @@ bookFiltersTests =
           [] -> assertFailure "no run",
       testProperty "root ADR 0610 I7: a deferred value a book filter returns is one it received" $ property $ do
         docs <- forAll (Gen.list (Range.linear 0 4) genDocument)
-        let src = header <> "pub book f :: List Blocks -> List Blocks\nf bs = List.reverse (List.map backwards bs)\nbackwards :: Blocks -> Blocks\nbackwards b = List.reverse b\n"
+        let src = "@book\npub f :: List Blocks -> List Blocks\nf bs = List.reverse (List.map backwards bs)\nbackwards :: Blocks -> Blocks\nbackwards b = List.reverse b\n"
             files = zipWith (\i d -> d {docFile = FileId i}) [1 ..] docs
-        case runIdentity (loadProgram (\path -> pure (if path == "main.emet" then Right (FileId 100, TE.encodeUtf8 src) else Left MissingFile)) ["main.emet"]) of
-          (_, Just prog) | Just run <- bookFilterOf noHandlers prog "main.emet" "f" -> case run Nothing 0 files of
+        loaded <- liftIO (loadEmbedProgram (\path -> pure (if path == "main.emet" then Right (FileId 100, TE.encodeUtf8 src) else Left MissingFile)) ["main.emet"])
+        case loaded of
+          (_, Just prog) | Just run <- embedBookFilterOf noHandlers prog "main.emet" "f" -> case run Nothing 0 files of
             Right (out, _) -> do
               let received = Set.fromList (map show (concatMap (deferredIn . docBlocks) files))
               assert (all (all ((`Set.member` received) . show) . deferredIn . docBlocks) out)
@@ -340,39 +355,43 @@ bookFiltersTests =
       testCase "root ADR 0610 I17: the handlers of book filters return what those of S0 return" $ do
         let emet =
               T.unlines
-                [ header <> "import Golem.File",
-                  "pub book \"read\" readBook :: List Blocks -> <file \"data/x.tsv\"> List Blocks",
-                  "readBook bs = List.map (withText (\"本:\" ++ File.read \"data/x.tsv\")) bs",
+                [ "import golem_host",
+                  "@book(\"read\")",
+                  "pub readBook :: List Blocks -> <GolemFile> List Blocks",
+                  "readBook bs = List.map (withText (\"本:\" ++ file::read \"data/x.tsv\")) bs",
                   "withText :: String -> Blocks -> Blocks",
-                  "withText s b = b ++ Block.paragraph (Inline.text s)",
-                  "pub filter \"read\" readFile :: Blocks -> <file \"data/x.tsv\"> Blocks",
-                  "readFile bs = bs ++ Block.paragraph (Inline.text (\"ファイル:\" ++ File.read \"data/x.tsv\"))"
+                  "withText s b = b ++ block::paragraph (inline::text s)",
+                  "@filter(\"read\")",
+                  "pub readFile :: Blocks -> <GolemFile> Blocks",
+                  "readFile bs = bs ++ block::paragraph (inline::text (\"ファイル:\" ++ file::read \"data/x.tsv\"))"
                 ]
         withBook [("a.gm", "一の章。\n")] [("b.emet", emet), ("data/x.tsv", "語\tご\n")] ("[functions.requires]\nfile = [\"data/x.tsv\"]\n\n[[filters]]\nfunction = \"b.emet\"\nfilter = \"read\"\nfiles = [\"a.gm\"]\n\n" <> bookItems ["read"]) $ \tmp -> do
           e <- evaluated tmp
-          codesIn e @?= []
+          assertEqual (show (evDiagnostics e)) [] (codesIn e)
           texts (bookBlocks e "a.gm") @?= [["一の章。"], ["ファイル:語\tご\n"], ["本:語\tご\n"]]
         -- the setting of the book (root ADR 0614) is the same in S0 and in the book filters
         let modes =
               T.unlines
-                [ header <> "import Golem.Setting",
-                  "pub book \"mode\" bookMode :: List Blocks -> <setting \"writing-mode\"> List Blocks",
+                [ "import golem_host",
+                  "@book(\"mode\")",
+                  "pub bookMode :: List Blocks -> <GolemSetting> List Blocks",
                   "bookMode bs = List.map (withText (\"本:\" ++ modeText)) bs",
-                  "pub filter \"mode\" fileMode :: Blocks -> <setting \"writing-mode\"> Blocks",
+                  "@filter(\"mode\")",
+                  "pub fileMode :: Blocks -> <GolemSetting> Blocks",
                   "fileMode bs = withText (\"ファイル:\" ++ modeText) bs",
-                  "modeText :: <setting \"writing-mode\"> String",
-                  "modeText = case Setting.writingMode of {",
-                  "  Setting.Vertical -> \"v\"",
-                  "  Setting.Horizontal -> \"h\"",
+                  "modeText :: <GolemSetting> String",
+                  "modeText = case setting::writingMode () of {",
+                  "  setting::Vertical -> \"v\"",
+                  "  setting::Horizontal -> \"h\"",
                   "}",
                   "withText :: String -> Blocks -> Blocks",
-                  "withText s b = b ++ Block.paragraph (Inline.text s)"
+                  "withText s b = b ++ block::paragraph (inline::text s)"
                 ]
         forM_ [("", "h"), ("[page]\nsize = \"A5\"\nwriting-mode = \"vertical\"\n", "v")] $ \(style, mode) ->
           withBook [("a.gm", "一の章。\n")] [("b.emet", modes)] ("[[filters]]\nfunction = \"b.emet\"\nfilter = \"mode\"\nfiles = [\"a.gm\"]\n\n" <> bookItems ["mode"]) $ \tmp -> do
             TIO.appendFile (tmp </> "style.toml") style
             e <- evaluated tmp
-            codesIn e @?= []
+            assertEqual (show (evDiagnostics e)) [] (codesIn e)
             texts (bookBlocks e "a.gm") @?= [["一の章。"], ["ファイル:" <> mode], ["本:" <> mode]],
       testCase "root ADR 0610 A1: a book filter adds the terms of every chapter to the end of the last one" $
         withFixture $ \tmp -> do
@@ -381,7 +400,7 @@ bookFiltersTests =
       testCase "root ADR 0610 A2: ruby only on the first occurrence in the whole book" $
         withFixture $ \tmp -> do
           e <- evaluated tmp
-          codesIn e @?= []
+          assertEqual (show (evDiagnostics e)) [] (codesIn e)
           let rubies p = [raReading a | Block _ _ _ (Paragraph _ is) <- bookBlocks e p, Ruby _ _ a <- is]
           rubies "01.gm" @?= ["もじ"]
           rubies "02.gm" @?= [],

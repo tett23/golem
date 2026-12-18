@@ -207,7 +207,7 @@ cellLimitTests =
       -- E06104, and the output of a plugin), so no test of rows of
       -- different lengths reaches the PDF
       localOption hangTimeout $
-        testCase "T4: a table of N + 1 cells from a CSV, a TSV, a | table of .gm and Block.table of Emet is the same G07108" $ do
+        testCase "T4: a table of N + 1 cells from a CSV, a TSV, a | table of .gm and block::table of Emet is the same G07108" $ do
           -- 100,001 = 9,091 rows of 11 cells, the header row one of them
           let rows = replicate 9091 11
           csv <- pdfDiagnostics False [("a.gm", "@table data/t.csv\n"), ("data/t.csv", csvOf rows)]
@@ -245,16 +245,16 @@ cellLimitTests =
     emetFile =
       ( "functions/book.emet",
         TE.encodeUtf8 . T.unlines $
-          [ "import Golem.Inline",
-            "import Golem.Block",
-            "pub block big :: Blocks",
-            "big = Block.table (cells 11) (List.map (row 11) (List.range 1 9090))",
+          [ "",
             "",
-            "pub block \"blank-header\" blankHeader :: Blocks",
-            "blankHeader = Block.table (List.map blank (List.range 1 11)) (List.map (row 11) (List.range 1 9090))",
+            "@block\npub big :: Blocks",
+            "big = block::table (cells 11) (List.map (row 11) (List.range 1 9090))",
+            "",
+            "@block(\"blank-header\")\npub blankHeader :: Blocks",
+            "blankHeader = block::table (List.map blank (List.range 1 11)) (List.map (row 11) (List.range 1 9090))",
             "",
             "blank :: Int -> Inlines",
-            "blank _ = Inline.text \"\"",
+            "blank _ = inline::text \"\"",
             "",
             "row :: Int -> Int -> List Inlines",
             "row n _ = cells n",
@@ -263,7 +263,7 @@ cellLimitTests =
             "cells n = List.map cell (List.range 1 n)",
             "",
             "cell :: Int -> Inlines",
-            "cell _ = Inline.text \"x\""
+            "cell _ = inline::text \"x\""
           ]
       )
     -- the diagnostics of a PDF build of the files (a.gm first): code, message, position

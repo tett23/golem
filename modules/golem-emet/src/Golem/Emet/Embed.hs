@@ -10,6 +10,8 @@ module Golem.Emet.Embed
     EmbedError (..),
     EmbedArg (..),
     EmbedValue (..),
+    EmbedCallConfig (..),
+    defaultEmbedCallConfig,
     EmbedExportKind (..),
     EmbedAnnotationArg (..),
     EmbedAnnotation (..),
@@ -22,7 +24,10 @@ module Golem.Emet.Embed
     resolveExportKind,
     resolveCallArgs,
     callEntry,
+    callEntryWithConfig,
+    callEntryWithWarnings,
     callEntryNamed,
+    callEntryNamedWithConfig,
     appendPrelude,
     relocateDiagnostic,
     closeEntry,
@@ -32,15 +37,20 @@ where
 import Codec.CBOR.Read (deserialiseFromBytes)
 import Codec.CBOR.Term (Term (..), decodeTerm, encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
+import Control.Concurrent.MVar (MVar, newMVar, withMVar)
+import Control.Monad (when)
 import Control.Exception (bracket, evaluate)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Unsafe (unsafePackCStringLen, unsafeUseAsCStringLen)
+import Data.IORef (IORef, atomicModifyIORef', mkWeakIORef, newIORef, readIORef, writeIORef)
+import Data.Int (Int64)
+import Data.List (find, isPrefixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, mapMaybe)
-import Data.Ratio ((%))
+import Data.Ratio ((%), denominator, numerator)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -49,13 +59,15 @@ import Foreign.Marshal.Alloc (alloca, mallocBytes)
 import Foreign.Marshal.Utils (copyBytes)
 import Foreign.Ptr (FunPtr, Ptr, castPtr, freeHaskellFunPtr, nullPtr)
 import Foreign.Storable (peek, poke)
-import Golem.Doc.IR (Block, Inline)
 import Golem.Emet.Embed.Prelude
-import Golem.Emet.Eval (Result (..))
-import Golem.Emet.IR (decodeBlocks, decodeInlines, emptyCarried)
-import Golem.Eval.Value (Value (..))
-import Golem.Syntax (FileId (..), mkSpan)
+import Golem.Emet.Host (BookSettings (..), EmbedValue (..), Handlers (..), noHandlers, settingConstructor)
+import Golem.Emet.IR (decodeBlocksValue, decodeInlinesValue, emptyCarried)
+import Golem.Syntax (Diagnostic, FileId (..), Severity (..), diagnostic, mkSpan)
 import Numeric.Natural (Natural)
+import System.Directory (doesDirectoryExist, doesFileExist, listDirectory)
+import System.Environment (getExecutablePath, lookupEnv, setEnv)
+import System.FilePath (takeDirectory, takeFileName, (</>))
+import System.Info (os)
 import Text.Read (readMaybe)
 
 data EmetEngine
@@ -156,13 +168,28 @@ data EmbedEntry = EmbedEntry
     eeProgram :: !(Ptr EmetProgram),
     eeEffectCb :: !(FunPtr HostEffectCallback),
     eeModuleCb :: !(FunPtr HostModuleCallback),
-    eeExports :: ![EmbedExport]
+    eeExports :: ![EmbedExport],
+    eeHandlers :: !(IORef Handlers),
+    eeWarnings :: !(IORef [Diagnostic]),
+    eeLock :: !(MVar ()),
+    eeClosed :: !(IORef Bool)
   }
+
+data EmbedCallConfig = EmbedCallConfig
+  { eccHandlers :: !Handlers,
+    eccStepLimit :: !(Maybe Int64),
+    eccMaxReturnSpread :: !(Maybe Int64),
+    eccAllowedEffects :: !(Maybe [Text])
+  }
+
+defaultEmbedCallConfig :: EmbedCallConfig
+defaultEmbedCallConfig = EmbedCallConfig noHandlers Nothing Nothing Nothing
 
 data EmbedExportKind
   = ExportInline
   | ExportBlock
   | ExportFilter
+  | ExportBook
   deriving stock (Eq, Ord, Show)
 
 data EmbedAnnotationArg = EmbedAnnotationArg
@@ -238,20 +265,7 @@ data EmbedArg
   | ArgString !Text
   | ArgSymbol !Text
   | ArgList ![EmbedArg]
-  deriving stock (Eq, Show)
-
-data EmbedValue
-  = ValUnit
-  | ValBool !Bool
-  | ValInt !Integer
-  | ValRat !Rational
-  | ValChar !Char
-  | ValString !Text
-  | ValSymbol !Text
-  | ValTuple ![EmbedValue]
-  | ValList ![EmbedValue]
-  | ValInlines ![Inline]
-  | ValBlocks ![Block]
+  | ArgValue !EmbedValue
   deriving stock (Eq, Show)
 
 -- | Append Golem prelude imports to a source file when it has no @golem::@ import.
@@ -289,11 +303,14 @@ lastMaybe (_ : xs) = lastMaybe xs
 -- | Load an entry module and its import closure into an isolated emet project.
 loadEntry :: FilePath -> Map FilePath Text -> IO (Either EmbedError EmbedEntry)
 loadEntry entryPath closureSources = do
+  ensurePegHsEnv
   engine <- c_engineNew
   if engine == nullPtr
     then pure (Left (EmbedDecodeFailed "failed to allocate EmetEngine"))
     else do
-      effCb <- mkHostEffectCallback defaultHostEffectHandler
+      handlersRef <- newIORef noHandlers
+      warningsRef <- newIORef []
+      effCb <- mkHostEffectCallback (handlersHostEffectHandler handlersRef warningsRef)
       modCb <- mkHostModuleCallback defaultHostModuleHandler
       _ <- c_setHostCallback engine effCb
       (regRc, regBytes) <- withCborBytes hostModuleSpecTerm $ \ptr len ->
@@ -343,24 +360,31 @@ loadEntry entryPath closureSources = do
               pure (Left (EmbedLoadFailed (map relocate (extractDiagnostics diagBytes))))
             else do
               exports <- queryEntryExports engine (T.pack entryPath) allFiles
-              pure (Right (EmbedEntry engine prog effCb modCb exports))
+              lock <- newMVar ()
+              closedRef <- newIORef False
+              let entry = EmbedEntry engine prog effCb modCb exports handlersRef warningsRef lock closedRef
+              _ <- mkWeakIORef closedRef (finalizeEntry entry)
+              pure (Right entry)
 
 prepareUserFile :: Ptr EmetEngine -> (FilePath, Text) -> IO (Text, Text)
 prepareUserFile engine (path, src) = do
   let pathT = T.pack path
-      queryTerm =
-        TMap
-          [ (TString "kind", TString "imports"),
-            (TString "file", TString pathT),
-            (TString "source", TString src)
-          ]
-  (rc, respBytes) <- withCborBytes queryTerm $ \ptr len ->
-    callOutBytes (c_ideQueryCbor engine ptr len)
-  let imports =
-        if rc == 0
-          then extractImportModules respBytes
-          else []
-  pure (pathT, appendPrelude src imports)
+  if not ("golem::" `T.isInfixOf` src)
+    then pure (pathT, appendPrelude src [])
+    else do
+      let queryTerm =
+            TMap
+              [ (TString "kind", TString "imports"),
+                (TString "file", TString pathT),
+                (TString "source", TString src)
+              ]
+      (rc, respBytes) <- withCborBytes queryTerm $ \ptr len ->
+        callOutBytes (c_ideQueryCbor engine ptr len)
+      let imports =
+            if rc == 0
+              then extractImportModules respBytes
+              else []
+      pure (pathT, appendPrelude src imports)
 
 -- | Return the public exports reported by @tett23/emet@ for the loaded entry module.
 entryExports :: EmbedEntry -> [EmbedExport]
@@ -369,7 +393,7 @@ entryExports = eeExports
 -- | Resolve the Golem export kind and public name from annotations or return type (root ADR 0730 I1).
 resolveExportKind :: EmbedExport -> Either EmbedError (Maybe ResolvedExport)
 resolveExportKind ex = do
-  let kindAnns = filter (\a -> eaName a `elem` ["inline", "block", "filter"]) (exAnnotations ex)
+  let kindAnns = filter (\a -> eaName a `elem` ["inline", "block", "filter", "book"]) (exAnnotations ex)
   case kindAnns of
     [] ->
       pure $
@@ -381,6 +405,7 @@ resolveExportKind ex = do
         "inline" -> Right ExportInline
         "block" -> Right ExportBlock
         "filter" -> Right ExportFilter
+        "book" -> Right ExportBook
         other -> Left (boundaryError "G03401" ("unknown export annotation: @" <> other) (exDeclarationLine ex))
       pubName <- case eaArgs ann of
         [] -> Right (exName ex)
@@ -550,7 +575,12 @@ boundaryError code msg line =
 
 -- | Call an exported function using positional and named arguments with default resolution.
 callEntryNamed :: EmbedEntry -> Text -> [EmbedArg] -> [(Text, EmbedArg)] -> IO (Either EmbedError EmbedValue)
-callEntryNamed entry fnName posArgs namedArgs = do
+callEntryNamed entry fnName posArgs namedArgs =
+  fmap fst <$> callEntryNamedWithConfig entry defaultEmbedCallConfig fnName posArgs namedArgs
+
+-- | Call an exported function using positional/named arguments and an explicit 'EmbedCallConfig'.
+callEntryNamedWithConfig :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> [(Text, EmbedArg)] -> IO (Either EmbedError (EmbedValue, Int64))
+callEntryNamedWithConfig entry cfg fnName posArgs namedArgs = do
   let findMatching [] = Right Nothing
       findMatching (ex : rest)
         | exName ex == fnName = Right (Just ex)
@@ -564,7 +594,7 @@ callEntryNamed entry fnName posArgs namedArgs = do
       pure (Left (boundaryError "G03402" ("unknown export: " <> fnName) 1))
     Right (Just ex) -> case resolveCallArgs ex posArgs namedArgs of
       Left err -> pure (Left err)
-      Right resolvedArgs -> callEntry entry (exName ex) resolvedArgs
+      Right resolvedArgs -> callEntryWithConfig entry cfg (exName ex) resolvedArgs
 
 queryEntryExports :: Ptr EmetEngine -> Text -> Map Text Text -> IO [EmbedExport]
 queryEntryExports engine entryKey allFiles = do
@@ -645,14 +675,32 @@ parseExportsResponse bs = case decodeTermFromBytes bs of
 
 -- | Call an exported function in the loaded entry module.
 callEntry :: EmbedEntry -> Text -> [EmbedArg] -> IO (Either EmbedError EmbedValue)
-callEntry entry fnName args = do
-  let reqTerm =
-        TMap
+callEntry entry fnName args =
+  fmap fst <$> callEntryWithConfig entry defaultEmbedCallConfig fnName args
+
+-- | Call an exported function in the loaded entry module with an explicit 'EmbedCallConfig'.
+callEntryWithConfig :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64))
+callEntryWithConfig entry cfg fnName args =
+  fmap (\(v, s, _) -> (v, s)) <$> callEntryWithWarnings entry cfg fnName args
+
+-- | Call an exported function in the loaded entry module, returning value, steps, and host warnings.
+callEntryWithWarnings :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64, [Diagnostic]))
+callEntryWithWarnings entry cfg fnName args = withMVar (eeLock entry) $ \_ -> do
+  writeIORef (eeHandlers entry) (eccHandlers cfg)
+  writeIORef (eeWarnings entry) []
+  let configFields =
+        [(TString "step_limit", TInteger (toInteger s)) | Just s <- [eccStepLimit cfg]]
+          <> [(TString "max_return_spread", TInteger (toInteger sp)) | Just sp <- [eccMaxReturnSpread cfg]]
+          <> [(TString "allowed_effects", TList (map TString es)) | Just es <- [eccAllowedEffects cfg]]
+      reqTerm =
+        TMap $
           [ (TString "fn", TString fnName),
             (TString "args", TList (map argToTerm args))
           ]
+            <> [(TString "config", TMap configFields) | not (null configFields)]
   (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
     callOutBytes (c_callCbor (eeProgram entry) ptr len)
+  warnings <- reverse <$> readIORef (eeWarnings entry)
   case decodeTermFromBytes respBytes of
     Left err -> pure (Left (EmbedDecodeFailed err))
     Right term ->
@@ -663,24 +711,58 @@ callEntry entry fnName args = do
            in pure (Left (EmbedCallFailed errMsg diags))
         else case lookupField "value" term of
           Nothing -> pure (Left (EmbedDecodeFailed "missing `value` field in call response"))
-          Just valTerm -> pure (decodeEmbedValue valTerm)
+          Just valTerm ->
+            let steps = maybe 0 fromIntegral (lookupField "stats" term >>= lookupInt "steps")
+             in pure (fmap (\v -> (v, steps, warnings)) (decodeEmbedValue valTerm))
 
 -- | Release resources held by a loaded entry.
 closeEntry :: EmbedEntry -> IO ()
-closeEntry entry = do
-  c_programFree (eeProgram entry)
-  c_engineFree (eeEngine entry)
-  freeHaskellFunPtr (eeEffectCb entry)
-  freeHaskellFunPtr (eeModuleCb entry)
+closeEntry = finalizeEntry
 
-defaultHostEffectHandler :: HostEffectCallback
-defaultHostEffectHandler effPtr effLen opPtr opLen _ _ outPtr outLen = do
+finalizeEntry :: EmbedEntry -> IO ()
+finalizeEntry entry = do
+  alreadyClosed <- atomicModifyIORef' (eeClosed entry) (\c -> (True, c))
+  if alreadyClosed
+    then pure ()
+    else do
+      c_programFree (eeProgram entry)
+      c_engineFree (eeEngine entry)
+      freeHaskellFunPtr (eeEffectCb entry)
+      freeHaskellFunPtr (eeModuleCb entry)
+
+handlersHostEffectHandler :: IORef Handlers -> IORef [Diagnostic] -> HostEffectCallback
+handlersHostEffectHandler handlersRef warningsRef effPtr effLen opPtr opLen argsPtr argsLen outPtr outLen = do
   eff <- peekUtf8 effPtr effLen
   op <- peekUtf8 opPtr opLen
-  let reply = case (eff, op) of
-        ("GolemSetting", "writingMode") -> TString "Horizontal"
-        ("GolemSetting", "verticalNumbers") -> TString "Auto"
-        _ -> TString ""
+  hs <- readIORef handlersRef
+  argsTerm <-
+    if argsPtr == nullPtr || argsLen == 0
+      then pure (TList [])
+      else do
+        bs <- unsafePackCStringLen (castPtr argsPtr, fromIntegral argsLen)
+        pure (either (const (TList [])) id (decodeTermFromBytes bs))
+  let settings = handleSettings hs
+      callerSp = fromMaybe (mkSpan (FileId 0) 0 0) (handleCaller hs)
+  reply <- case (eff, op) of
+    ("GolemSetting", "writingMode") -> pure (TString (settingConstructor (bookWritingMode settings)))
+    ("GolemSetting", "verticalNumbers") -> pure (TString (settingConstructor (bookVerticalNumbers settings)))
+    ("GolemFile", "read") -> case argsTerm of
+      TList [TString path] -> pure (TString (fromMaybe "" (handleFile hs path)))
+      _ -> pure (TString "")
+    ("GolemInline", "warn") -> case argsTerm of
+      TList [TString code, TString text] -> do
+        let prefix = case code of
+              "G02348" -> "表に無い絵文字の短縮名です: "
+              "G02350" -> "数の糖衣構文の形が合いません: "
+              "G02351" -> "ルビの糖衣構文に親文字か読みがありません: "
+              "G02352" -> "kunoji の引数が不正です: "
+              _ -> ""
+            sev = if code == "G02352" then Error else Warning
+            d = diagnostic code sev callerSp (prefix <> text)
+        atomicModifyIORef' warningsRef (\ds -> (d : ds, ()))
+        pure TNull
+      _ -> pure TNull
+    _ -> pure (TString "")
   writeCallbackCbor reply outPtr outLen
   pure 0
 
@@ -737,7 +819,13 @@ hostModuleSpecTerm =
                 )
               ],
             TMap [(TString "name", TString "GolemNote"), (TString "ops", TList [])],
-            TMap [(TString "name", TString "GolemInline"), (TString "ops", TList [])],
+            TMap
+              [ (TString "name", TString "GolemInline"),
+                ( TString "ops",
+                  TList
+                    [TMap [(TString "op", TString "warn"), (TString "args", TList [TString "String", TString "String"]), (TString "ret", TString "Unit")]]
+                )
+              ],
             TMap [(TString "name", TString "GolemBlock"), (TString "ops", TList [])]
           ]
       )
@@ -752,38 +840,122 @@ argToTerm = \case
   ArgString s -> TString s
   ArgSymbol s -> TMap [(TString "$symbol", TString s)]
   ArgList xs -> TList (map argToTerm xs)
+  ArgValue v -> embedValueToTerm v
+
+embedValueToTerm :: EmbedValue -> Term
+embedValueToTerm = \case
+  ValUnit -> TNull
+  ValBool b -> TBool b
+  ValInt i ->
+    if i >= 0
+      then TMap [(TString "$nat", TString (T.pack (show i)))]
+      else TInteger i
+  ValRat r ->
+    TMap [(TString "$rat", TString (T.pack (show (numerator r)) <> "/" <> T.pack (show (denominator r))))]
+  ValChar c -> TMap [(TString "$char", TString (T.singleton c))]
+  ValString s -> TString s
+  ValSymbol s -> TMap [(TString "$symbol", TString s)]
+  ValTuple xs -> TMap [(TString "$tuple", TList (map embedValueToTerm xs))]
+  ValList xs -> TList (map embedValueToTerm xs)
+  ValCon ctor fields ->
+    let (tyName, modTerm) = golemDataInfo ctor
+     in TMap
+          [ ( TString "$data",
+              TMap
+                [ (TString "type", TString tyName),
+                  (TString "ctor", TString ctor),
+                  (TString "module", modTerm),
+                  (TString "fields", TList (map embedValueToTerm fields))
+                ]
+            )
+          ]
+  ValInlines _ -> TList []
+  ValBlocks _ -> TList []
+
+golemDataInfo :: Text -> (Text, Term)
+golemDataInfo ctor = case ctor of
+  "Nothing" -> ("Maybe", TNull)
+  "Just" -> ("Maybe", TNull)
+  "MonoRuby" -> ("RubyAnnotation", TString "golem::types")
+  "GroupRuby" -> ("RubyAnnotation", TString "golem::types")
+  "JukugoRuby" -> ("RubyAnnotation", TString "golem::types")
+  "Sesame" -> ("KentenShape", TString "golem::types")
+  "FilledCircle" -> ("KentenShape", TString "golem::types")
+  "OpenCircle" -> ("KentenShape", TString "golem::types")
+  "FilledTriangle" -> ("KentenShape", TString "golem::types")
+  "OpenTriangle" -> ("KentenShape", TString "golem::types")
+  "DoubleCircle" -> ("KentenShape", TString "golem::types")
+  "Bullseye" -> ("KentenShape", TString "golem::types")
+  "FilledDiamond" -> ("KentenShape", TString "golem::types")
+  "OpenDiamond" -> ("KentenShape", TString "golem::types")
+  "Roman" -> ("NumberStyle", TString "golem::types")
+  "Kanji" -> ("NumberStyle", TString "golem::types")
+  "Kansuji" -> ("NumberStyle", TString "golem::types")
+  "Fullwidth" -> ("NumberStyle", TString "golem::types")
+  "InlineTcy" -> ("TcyContent", TString "golem::types")
+  "TcyText" -> ("TcyContent", TString "golem::types")
+  "TcyNumber" -> ("TcyContent", TString "golem::types")
+  "TcyRef" -> ("TcyContent", TString "golem::types")
+  "CrossRef" -> ("RefKind", TString "golem::types")
+  "PageRef" -> ("RefKind", TString "golem::types")
+  "NormalIndex" -> ("IndexKind", TString "golem::types")
+  "MainIndex" -> ("IndexKind", TString "golem::types")
+  "AlignLeft" -> ("Alignment", TString "golem::types")
+  "AlignCenter" -> ("Alignment", TString "golem::types")
+  "AlignRight" -> ("Alignment", TString "golem::types")
+  "Cell" -> ("TableCell", TString "golem::types")
+  "DefGroup" -> ("DefGroup", TString "golem::types")
+  "Figure" -> ("Figure", TString "golem::types")
+  "ListItem" -> ("ListItem", TString "golem::types")
+  "RawText" -> ("Deferred", TString "golem::types")
+  "DeferredNumber" -> ("Deferred", TString "golem::types")
+  "Paragraph" -> ("Block", TString "golem::types")
+  "Heading" -> ("Block", TString "golem::types")
+  "BulletList" -> ("Block", TString "golem::types")
+  "OrderedList" -> ("Block", TString "golem::types")
+  "DefList" -> ("Block", TString "golem::types")
+  "TableBlock" -> ("Block", TString "golem::types")
+  "CodeBlock" -> ("Block", TString "golem::types")
+  "FigureBlock" -> ("Block", TString "golem::types")
+  "FrameBlock" -> ("Block", TString "golem::types")
+  "QuoteBlock" -> ("Block", TString "golem::types")
+  "Separator" -> ("Block", TString "golem::types")
+  "BlankLines" -> ("Block", TString "golem::types")
+  "ChannelOutput" -> ("Block", TString "golem::types")
+  "TableOfContents" -> ("ChannelOutput", TString "golem::types")
+  "EndnotesOutput" -> ("ChannelOutput", TString "golem::types")
+  "IndexOutput" -> ("ChannelOutput", TString "golem::types")
+  "RawOutput" -> ("ChannelOutput", TString "golem::types")
+  _ -> ("Inline", TString "golem::types")
 
 decodeEmbedValue :: Term -> Either EmbedError EmbedValue
 decodeEmbedValue = \case
   TList xs
     | not (null xs),
       all isGolemInlineTerm xs -> do
-        rs <- mapM termToResult xs
-        case decodeInlines emptyCarried (mkSpan (FileId 0) 0 0) (RList rs) of
+        rs <- mapM termToEmbedData xs
+        case decodeInlinesValue emptyCarried (mkSpan (FileId 0) 0 0) (ValList rs) of
           Left err -> Left (EmbedDecodeFailed err)
           Right ins -> Right (ValInlines ins)
     | not (null xs),
       all isGolemBlockTerm xs -> do
-        rs <- mapM termToResult xs
-        case decodeBlocks emptyCarried (mkSpan (FileId 0) 0 0) (RList rs) of
+        rs <- mapM termToEmbedData xs
+        case decodeBlocksValue emptyCarried (mkSpan (FileId 0) 0 0) (ValList rs) of
           Left err -> Left (EmbedDecodeFailed err)
           Right bs -> Right (ValBlocks bs)
     | otherwise -> ValList <$> mapM decodeEmbedValue xs
   TMap [(TString "$data", obj)]
     | isGolemInlineObj obj -> do
-        r <- dataObjToResult obj
-        case decodeInlines emptyCarried (mkSpan (FileId 0) 0 0) (RList [r]) of
+        r <- dataObjToEmbedData obj
+        case decodeInlinesValue emptyCarried (mkSpan (FileId 0) 0 0) (ValList [r]) of
           Left err -> Left (EmbedDecodeFailed err)
           Right ins -> Right (ValInlines ins)
     | isGolemBlockObj obj -> do
-        r <- dataObjToResult obj
-        case decodeBlocks emptyCarried (mkSpan (FileId 0) 0 0) (RList [r]) of
+        r <- dataObjToEmbedData obj
+        case decodeBlocksValue emptyCarried (mkSpan (FileId 0) 0 0) (ValList [r]) of
           Left err -> Left (EmbedDecodeFailed err)
           Right bs -> Right (ValBlocks bs)
-    | otherwise ->
-        let tName = fromMaybe "" (lookupString "type" obj)
-            mName = lookupString "module" obj
-         in Left (EmbedUnconvertibleData tName mName)
+    | otherwise -> dataObjToEmbedData obj
   TNull -> Right ValUnit
   TBool b -> Right (ValBool b)
   TInt i -> Right (ValInt (fromIntegral i))
@@ -823,33 +995,33 @@ isGolemBlockObj obj =
   lookupString "module" obj == Just "golem::types"
     && lookupString "type" obj == Just "Block"
 
-termToResult :: Term -> Either EmbedError Result
-termToResult = \case
-  TNull -> Right (RPrim VNil)
-  TBool b -> Right (RPrim (VBool b))
-  TInt i -> Right (RPrim (VInt (fromIntegral i)))
-  TInteger i -> Right (RPrim (VInt i))
-  TString s -> Right (RPrim (VString s))
-  TList xs -> RList <$> mapM termToResult xs
+termToEmbedData :: Term -> Either EmbedError EmbedValue
+termToEmbedData = \case
+  TNull -> Right ValUnit
+  TBool b -> Right (ValBool b)
+  TInt i -> Right (ValInt (fromIntegral i))
+  TInteger i -> Right (ValInt i)
+  TString s -> Right (ValString s)
+  TList xs -> ValList <$> mapM termToEmbedData xs
   TMap [(TString "$nat", TString s)] -> case readMaybe (T.unpack s) of
-    Just n -> Right (RPrim (VNat n))
+    Just n -> Right (ValInt n)
     Nothing -> Left (EmbedDecodeFailed ("invalid $nat: " <> s))
   TMap [(TString "$int", TString s)] -> case readMaybe (T.unpack s) of
-    Just i -> Right (RPrim (VInt i))
+    Just i -> Right (ValInt i)
     Nothing -> Left (EmbedDecodeFailed ("invalid $int: " <> s))
   TMap [(TString "$rat", TString s)] -> case parseRationalText s of
-    Just r -> Right (RPrim (VRat r))
+    Just r -> Right (ValRat r)
     Nothing -> Left (EmbedDecodeFailed ("invalid $rat: " <> s))
   TMap [(TString "$char", TString s)] -> case T.uncons s of
-    Just (c, rest) | T.null rest -> Right (RChar c)
+    Just (c, rest) | T.null rest -> Right (ValChar c)
     _ -> Left (EmbedDecodeFailed ("invalid $char: " <> s))
-  TMap [(TString "$symbol", TString s)] -> Right (RPrim (VSymbol s))
-  TMap [(TString "$tuple", TList xs)] -> RTuple <$> mapM termToResult xs
-  TMap [(TString "$data", obj)] -> dataObjToResult obj
-  other -> Left (EmbedDecodeFailed ("cannot convert CBOR value to Result: " <> T.pack (show other)))
+  TMap [(TString "$symbol", TString s)] -> Right (ValSymbol s)
+  TMap [(TString "$tuple", TList xs)] -> ValTuple <$> mapM termToEmbedData xs
+  TMap [(TString "$data", obj)] -> dataObjToEmbedData obj
+  other -> Left (EmbedDecodeFailed ("cannot convert CBOR value to EmbedValue: " <> T.pack (show other)))
 
-dataObjToResult :: Term -> Either EmbedError Result
-dataObjToResult obj =
+dataObjToEmbedData :: Term -> Either EmbedError EmbedValue
+dataObjToEmbedData obj =
   let tName = fromMaybe "" (lookupString "type" obj)
       ctor = fromMaybe "" (lookupString "ctor" obj)
       modName = lookupString "module" obj
@@ -859,7 +1031,7 @@ dataObjToResult obj =
    in if not isAllowedModule
         then Left (EmbedUnconvertibleData tName modName)
         else case lookupField "fields" obj of
-          Just (TList fs) -> RCon ctor <$> mapM termToResult fs
+          Just (TList fs) -> ValCon ctor <$> mapM termToEmbedData fs
           _ -> Left (EmbedDecodeFailed ("missing fields in $data: " <> ctor))
 
 parseRationalText :: Text -> Maybe Rational
@@ -870,6 +1042,84 @@ parseRationalText s = case T.splitOn "/" s of
     den <- readMaybe (T.unpack b)
     if den == 0 then Nothing else Just (num % den)
   _ -> Nothing
+
+ensurePegHsEnv :: IO ()
+ensurePegHsEnv = do
+  existing <- lookupEnv "PEG_HS"
+  when (existing == Nothing) $ do
+    exe <- getExecutablePath
+    case findDistDir exe of
+      Nothing -> pure ()
+      Just distDir -> do
+        let planPath = distDir </> "cache" </> "plan.json"
+            exeSuffix = if os == "mingw32" then "peg-hs.exe" else "peg-hs"
+        hasPlan <- doesFileExist planPath
+        planBin <-
+          if hasPlan
+            then do
+              bytes <- BS.readFile planPath
+              pure (extractPegHsBin exeSuffix (TE.decodeUtf8Lenient bytes))
+            else pure Nothing
+        foundBin <- case planBin of
+          Just b -> do
+            ok <- doesFileExist b
+            if ok then pure (Just b) else findBuiltPegHs (distDir </> "build") exeSuffix
+          Nothing -> findBuiltPegHs (distDir </> "build") exeSuffix
+        case foundBin of
+          Just binPath -> setEnv "PEG_HS" binPath
+          Nothing -> pure ()
+  where
+    findBuiltPegHs buildDir exeSuffix = do
+      hasBuild <- doesDirectoryExist buildDir
+      if not hasBuild
+        then pure Nothing
+        else do
+          platforms <- listDirectory buildDir
+          goPlatforms buildDir exeSuffix platforms
+    goPlatforms _ _ [] = pure Nothing
+    goPlatforms buildDir exeSuffix (plat : rest) = do
+      let platDir = buildDir </> plat
+      hasPlat <- doesDirectoryExist platDir
+      if not hasPlat
+        then goPlatforms buildDir exeSuffix rest
+        else do
+          ghcs <- listDirectory platDir
+          res <- goGhcs platDir exeSuffix ghcs
+          case res of
+            Just p -> pure (Just p)
+            Nothing -> goPlatforms buildDir exeSuffix rest
+    goGhcs _ _ [] = pure Nothing
+    goGhcs platDir exeSuffix (ghcDir : rest) = do
+      let gDir = platDir </> ghcDir
+      hasGhc <- doesDirectoryExist gDir
+      if not hasGhc
+        then goGhcs platDir exeSuffix rest
+        else do
+          pkgs <- listDirectory gDir
+          case find ("peg-hs" `isPrefixOf`) pkgs of
+            Just pkg -> do
+              let cand = gDir </> pkg </> "x" </> "peg-hs" </> "build" </> "peg-hs" </> exeSuffix
+              ok <- doesFileExist cand
+              if ok then pure (Just cand) else goGhcs platDir exeSuffix rest
+            Nothing -> goGhcs platDir exeSuffix rest
+    findDistDir p
+      | takeFileName p == "dist-newstyle" = Just p
+      | takeDirectory p == p = Nothing
+      | otherwise = findDistDir (takeDirectory p)
+    extractPegHsBin exeSuffix planText =
+      let needle = T.pack (takeDirectory ("/" </> exeSuffix)) `seq` T.pack exeSuffix
+          matchChunk t =
+            let (_, after) = T.breakOn needle t
+             in if T.null after
+                  then Nothing
+                  else
+                    let before = T.take (T.length t - T.length after) t
+                        prefix = T.reverse (T.takeWhile (\c -> c /= '"' && c /= '\n' && c /= '\r') (T.reverse before))
+                        candidate = T.unpack (prefix <> needle)
+                     in if takeFileName candidate == exeSuffix && ("bin" `T.isInfixOf` prefix || "peg-hs" `T.isInfixOf` prefix)
+                          then Just candidate
+                          else matchChunk (T.drop (T.length needle) after)
+       in matchChunk planText
 
 extractImportModules :: ByteString -> [Text]
 extractImportModules bs = case decodeTermFromBytes bs of

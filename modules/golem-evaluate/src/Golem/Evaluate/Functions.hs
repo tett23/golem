@@ -30,7 +30,9 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Emet
+import Golem.Emet (formatEmet)
+import Golem.Emet.Gm (EmbedProgram, embedProgramRequirements, loadEmbedProgram)
+import Golem.Emet.Host (BookSettings (..), Handlers (..), Req (..), SourceProblem (..), fileHandlers, showReq)
 import Golem.Evaluate.Plugins (maxDataBytes)
 import Golem.Project.Files (Files (..))
 import Golem.Project.Manifest (Manifest (..), ValuePath (..), manifestValueAt)
@@ -103,7 +105,7 @@ data LoadedFunctions = LoadedFunctions
     -- | the .emet read, where their diagnostics point
     lfSources :: !(Map FileId SourceInfo),
     -- | the checked program; Nothing after an error
-    lfProgram :: !(Maybe Program)
+    lfProgram :: !(Maybe EmbedProgram)
   }
 
 {- | Loads the .emet of these root files (paths from the root of the
@@ -127,7 +129,7 @@ loadFunctions files overlay (FileId base) manifest roots = do
             modifyIORef' next (+ 1)
             modifyIORef' infos (Map.insert (FileId n) (SourceInfo rel (mkLineIndex (TE.decodeUtf8Lenient bytes))))
             pure (Right (FileId n, bytes))
-  (ds, program) <- loadProgram source roots
+  (ds, program) <- loadEmbedProgram source roots
   sources <- readIORef infos
   let reqDiags = maybe [] (requirementDiagnostics manifest) program
       diags = ds <> reqDiags
@@ -138,10 +140,10 @@ loadFunctions files overlay (FileId base) manifest roots = do
 manifest.toml; G03004 instead for a path that differs from one of the
 manifest only in case.
 -}
-requirementDiagnostics :: Manifest -> Program -> [Diagnostic]
+requirementDiagnostics :: Manifest -> EmbedProgram -> [Diagnostic]
 requirementDiagnostics manifest program =
   [ d
-  | (ReqFile p, sp) <- programRequirements program,
+  | (ReqFile p, sp) <- embedProgramRequirements program,
     not (Set.member p allowed),
     let d = case [o | o <- Set.toList allowed, T.toLower o == T.toLower p] of
           other : _ -> diagnostic "G03004" Error sp ("大文字と小文字だけが異なるパスです: " <> p <> " と " <> other)

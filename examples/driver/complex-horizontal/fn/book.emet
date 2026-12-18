@@ -2,19 +2,19 @@
 -- function, a block function that reads a TSV with File.read and makes a
 -- table, and a filter that changes the first heading of a file.
 
-import Golem.Inline
-import Golem.Block
-import Golem.File
 
-pub inline kib :: Nat -> Inlines
-kib n = Inline.text (String.fromNat (div n 1024) ++ " KiB")
+import golem_host
+@inline
+pub kib :: Nat -> Inlines
+kib n = inline::text (String.fromNat (div n 1024) ++ " KiB")
 
-pub block "option-table" optionTable :: Blocks -> <file "data/options.tsv"> Blocks
-optionTable body = body ++ table (rows (File.read "data/options.tsv"))
+@block("option-table")
+pub optionTable :: Blocks -> <GolemFile> Blocks
+optionTable body = body ++ table (rows (file::read "data/options.tsv"))
 
 table :: List (List String) -> Blocks
 table [] = []
-table (header : rest) = Block.table (List.map Inline.text header) (List.map row rest)
+table (header : rest) = block::table (List.map inline::text header) (List.map row rest)
 
 rows :: String -> List (List String)
 rows text = List.map cells (List.select filled (String.lines text))
@@ -24,9 +24,10 @@ rows text = List.map cells (List.select filled (String.lines text))
   }
 
 row :: List String -> List Inlines
-row cells = List.map Inline.text cells
+row cells = List.map inline::text cells
 
 -- kenten on the first heading of a file
-pub filter "mark-first" markFirst :: Blocks -> Blocks
-markFirst (Block.Heading l attrs xs : rest) = Block.Heading l attrs (Inline.kenten xs) : rest
+@filter("mark-first")
+pub markFirst :: Blocks -> Blocks
+markFirst (Heading l attrs xs : rest) = Heading l attrs (inline::kenten xs) : rest
 markFirst bs = bs

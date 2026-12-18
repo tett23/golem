@@ -1,8 +1,6 @@
 -- Helpers that the other .emet files share through `import "fn/lib.emet"`.
 -- Bare `pub` functions: they are not commands of .gm.
 
-import Golem.Inline
-import Golem.Block
 
 -- The rows of a TSV: one list of cells for each line that is not empty
 -- and does not start with `#`.
@@ -43,12 +41,12 @@ insertByLength ((w, v) : rest) (k, kv)
 -- The first pair whose key starts the string.
 pub firstMatch :: List (String, a) -> String -> Maybe (String, a)
 firstMatch [] _ = Nothing
-firstMatch ((w, v) : rest) s = String.startsWith w s ? Just (w, v) : firstMatch rest s
+firstMatch ((w, v) : rest) s = case String.startsWith w s of { True -> Just (w, v); False -> firstMatch rest s }
 
 -- The character a table maps a character to, or the character itself.
 pub lookupChar :: List (Char, Char) -> Char -> Char
 lookupChar [] c = c
-lookupChar ((from, to) : rest) c = from == c ? to : lookupChar rest c
+lookupChar ((from, to) : rest) c = case from == c of { True -> to; False -> lookupChar rest c }
 
 -- Rewrites the text of the blocks in document order, carrying a state.
 -- The function gets the state and the string of a Text node and gives
@@ -75,7 +73,7 @@ stateless f st s = (f s, st)
 -- Walks a list with a function that may change an element; Just the new
 -- list if any element changed.
 listGo :: (s -> a -> (Maybe a, s)) -> s -> List a -> List a -> Bool -> (Maybe (List a), s)
-listGo _ st [] acc changed = (changed ? Just (List.reverse acc) : Nothing, st)
+listGo _ st [] acc changed = case (changed of { True -> Just (List.reverse acc); False -> Nothing, st) }
 listGo g st (x : xs) acc changed = case g st x of {
   (Just y, st2) -> listGo g st2 xs (y : acc) True
   (Nothing, st2) -> listGo g st2 xs (x : acc) changed
@@ -85,20 +83,20 @@ rewrap :: (a -> b) -> (Maybe a, s) -> (Maybe b, s)
 rewrap k (Just x, st) = (Just (k x), st)
 rewrap _ (Nothing, st) = (Nothing, st)
 
-walkBlock :: (s -> String -> (Maybe Inlines, s)) -> Bool -> s -> Block.Block -> (Maybe Block.Block, s)
-walkBlock f _ st (Block.Paragraph style xs) = rewrap (Block.Paragraph style) (walkInlines f st xs)
-walkBlock f True st (Block.Heading level attrs xs) = rewrap (Block.Heading level attrs) (walkInlines f st xs)
-walkBlock f headings st (Block.BulletList items) = rewrap Block.BulletList (listGo (walkItem f headings) st items [] False)
-walkBlock f headings st (Block.OrderedList items) = rewrap Block.OrderedList (listGo (walkItem f headings) st items [] False)
-walkBlock f headings st (Block.DefList groups) = rewrap Block.DefList (listGo (walkGroup f headings) st groups [] False)
-walkBlock f _ st (Block.TableBlock (Block.Table aligns widths caption nonumber style header rows)) = walkTable f st (retable aligns widths caption nonumber style) header rows
+walkBlock :: (s -> String -> (Maybe Inlines, s)) -> Bool -> s -> Block -> (Maybe Block, s)
+walkBlock f _ st (Paragraph style xs) = rewrap (Paragraph style) (walkInlines f st xs)
+walkBlock f True st (Heading level attrs xs) = rewrap (Heading level attrs) (walkInlines f st xs)
+walkBlock f headings st (BulletList items) = rewrap BulletList (listGo (walkItem f headings) st items [] False)
+walkBlock f headings st (OrderedList items) = rewrap OrderedList (listGo (walkItem f headings) st items [] False)
+walkBlock f headings st (DefList groups) = rewrap DefList (listGo (walkGroup f headings) st groups [] False)
+walkBlock f _ st (TableBlock (Table aligns widths caption nonumber style header rows)) = walkTable f st (retable aligns widths caption nonumber style) header rows
 walkBlock _ _ st _ = (Nothing, st)
 
 -- A table of the same fields but the header row and the body rows.
-retable :: List Block.Alignment -> List Block.ColumnWidth -> Maybe Inlines -> Bool -> Maybe Symbol -> List Inlines -> List (List Inlines) -> Block.Block
-retable aligns widths caption nonumber style header rows = Block.TableBlock (Block.Table aligns widths caption nonumber style header rows)
+retable :: List Alignment -> List ColumnWidth -> Maybe Inlines -> Bool -> Maybe Symbol -> List Inlines -> List (List Inlines) -> Block
+retable aligns widths caption nonumber style header rows = TableBlock (Table aligns widths caption nonumber style header rows)
 
-walkTable :: (s -> String -> (Maybe Inlines, s)) -> s -> (List Inlines -> List (List Inlines) -> Block.Block) -> List Inlines -> List (List Inlines) -> (Maybe Block.Block, s)
+walkTable :: (s -> String -> (Maybe Inlines, s)) -> s -> (List Inlines -> List (List Inlines) -> Block) -> List Inlines -> List (List Inlines) -> (Maybe Block, s)
 walkTable f st mk header rows = case listGo (walkInlines f) st header [] False of {
   (h, st2) -> case listGo (listGo1 (walkInlines f)) st2 rows [] False of {
     (Nothing, st3) -> (table mk h header Nothing rows, st3)
@@ -109,53 +107,53 @@ walkTable f st mk header rows = case listGo (walkInlines f) st header [] False o
 listGo1 :: (s -> a -> (Maybe a, s)) -> s -> List a -> (Maybe (List a), s)
 listGo1 g st xs = listGo g st xs [] False
 
-table :: (List Inlines -> List (List Inlines) -> Block.Block) -> Maybe (List Inlines) -> List Inlines -> Maybe (List (List Inlines)) -> List (List Inlines) -> Maybe Block.Block
+table :: (List Inlines -> List (List Inlines) -> Block) -> Maybe (List Inlines) -> List Inlines -> Maybe (List (List Inlines)) -> List (List Inlines) -> Maybe Block
 table _ Nothing _ Nothing _ = Nothing
 table mk (Just h) _ (Just rs) _ = Just (mk h rs)
 table mk (Just h) _ Nothing rows = Just (mk h rows)
 table mk Nothing header (Just rs) _ = Just (mk header rs)
 
-walkItem :: (s -> String -> (Maybe Inlines, s)) -> Bool -> s -> Block.ListItem -> (Maybe Block.ListItem, s)
-walkItem f headings st (Block.ListItem n bs) = rewrap (Block.ListItem n) (listGo (walkBlock f headings) st bs [] False)
+walkItem :: (s -> String -> (Maybe Inlines, s)) -> Bool -> s -> ListItem -> (Maybe ListItem, s)
+walkItem f headings st (ListItem n bs) = rewrap (ListItem n) (listGo (walkBlock f headings) st bs [] False)
 
-walkGroup :: (s -> String -> (Maybe Inlines, s)) -> Bool -> s -> Block.DefGroup -> (Maybe Block.DefGroup, s)
-walkGroup f headings st (Block.DefGroup terms defs) = case listGo (walkInlines f) st terms [] False of {
+walkGroup :: (s -> String -> (Maybe Inlines, s)) -> Bool -> s -> DefGroup -> (Maybe DefGroup, s)
+walkGroup f headings st (DefGroup terms defs) = case listGo (walkInlines f) st terms [] False of {
   (ts, st2) -> case listGo (listGo1 (walkBlock f headings)) st2 defs [] False of {
     (Nothing, st3) -> (rewrapGroup ts terms Nothing defs, st3)
     (Just ds, st3) -> (rewrapGroup ts terms (Just ds) defs, st3)
   }
 }
 
-rewrapGroup :: Maybe (List Inlines) -> List Inlines -> Maybe (List Blocks) -> List Blocks -> Maybe Block.DefGroup
+rewrapGroup :: Maybe (List Inlines) -> List Inlines -> Maybe (List Blocks) -> List Blocks -> Maybe DefGroup
 rewrapGroup Nothing _ Nothing _ = Nothing
-rewrapGroup (Just ts) _ (Just ds) _ = Just (Block.DefGroup ts ds)
-rewrapGroup (Just ts) _ Nothing defs = Just (Block.DefGroup ts defs)
-rewrapGroup Nothing terms (Just ds) _ = Just (Block.DefGroup terms ds)
+rewrapGroup (Just ts) _ (Just ds) _ = Just (DefGroup ts ds)
+rewrapGroup (Just ts) _ Nothing defs = Just (DefGroup ts defs)
+rewrapGroup Nothing terms (Just ds) _ = Just (DefGroup terms ds)
 
 walkInlines :: (s -> String -> (Maybe Inlines, s)) -> s -> Inlines -> (Maybe Inlines, s)
 walkInlines f st xs = inlinesGo f st xs [] False
 
 inlinesGo :: (s -> String -> (Maybe Inlines, s)) -> s -> Inlines -> List Inlines -> Bool -> (Maybe Inlines, s)
-inlinesGo _ st [] acc changed = (changed ? Just (List.concat (List.reverse acc)) : Nothing, st)
+inlinesGo _ st [] acc changed = case (changed of { True -> Just (List.concat (List.reverse acc)); False -> Nothing, st) }
 inlinesGo f st (x : xs) acc changed = case walkInline f st x of {
   (Just ys, st2) -> inlinesGo f st2 xs (ys : acc) True
   (Nothing, st2) -> inlinesGo f st2 xs ([x] : acc) changed
 }
 
 -- One inline as a list of inlines: a Text node may become several.
-walkInline :: (s -> String -> (Maybe Inlines, s)) -> s -> Inline.Inline -> (Maybe Inlines, s)
-walkInline f st (Inline.Text s) = f st s
-walkInline f st (Inline.CharStyle name xs) = rewrap (one (Inline.CharStyle name)) (walkInlines f st xs)
-walkInline f st (Inline.Color name xs) = rewrap (one (Inline.Color name)) (walkInlines f st xs)
-walkInline f st (Inline.Kenten shape xs) = rewrap (one (Inline.Kenten shape)) (walkInlines f st xs)
-walkInline f st (Inline.Note bs) = rewrap (oneNote Inline.Note) (listGo (walkBlock f False) st bs [] False)
-walkInline f st (Inline.Sidenote bs) = rewrap (oneNote Inline.Sidenote) (listGo (walkBlock f False) st bs [] False)
-walkInline f st (Inline.Link url xs) = rewrap (one (Inline.Link url)) (walkInlines f st xs)
+walkInline :: (s -> String -> (Maybe Inlines, s)) -> s -> Inline -> (Maybe Inlines, s)
+walkInline f st (Text s) = f st s
+walkInline f st (CharStyle name xs) = rewrap (one (CharStyle name)) (walkInlines f st xs)
+walkInline f st (Color name xs) = rewrap (one (Color name)) (walkInlines f st xs)
+walkInline f st (Kenten shape xs) = rewrap (one (Kenten shape)) (walkInlines f st xs)
+walkInline f st (Note bs) = rewrap (oneNote Note) (listGo (walkBlock f False) st bs [] False)
+walkInline f st (Sidenote bs) = rewrap (oneNote Sidenote) (listGo (walkBlock f False) st bs [] False)
+walkInline f st (Link url xs) = rewrap (one (Link url)) (walkInlines f st xs)
 walkInline _ st _ = (Nothing, st)
 
-one :: (Inlines -> Inline.Inline) -> Inlines -> Inlines
+one :: (Inlines -> Inline) -> Inlines -> Inlines
 one k xs = [k xs]
 
 -- A note as a list of inlines: its body is the paragraphs (docs/adr/0263).
-oneNote :: (Blocks -> Inline.Inline) -> Blocks -> Inlines
+oneNote :: (Blocks -> Inline) -> Blocks -> Inlines
 oneNote k bs = [k bs]

@@ -69,8 +69,9 @@ import Golem.Bibliography.Names qualified as BibNames
 import Golem.Bibliography.Style qualified as Bib
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
-import Golem.Emet (BookSettings (..), Export (..), Handlers (..), Kind (..), Program, Req (..), noHandlers, programExports, programRequirements)
-import Golem.Emet.Gm (bookFilterOf, filterOf, functionNamespaces, separatorFunction)
+import Golem.Emet.Embed (EmbedExport (..), EmbedExportKind (..), ResolvedExport (..))
+import Golem.Emet.Gm (EmbedProgram, embedBookFilterOf, embedFilterOf, embedFunctionNamespaces, embedProgramExports, embedProgramRequirements, embedSeparatorFunction)
+import Golem.Emet.Host (BookSettings (..), Handlers (..), Req (..), noHandlers)
 import Golem.Eval.Builtin (unPluginCommandName)
 import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
 import Golem.Eval.File.Block (afterFilters, evalFile, fileOverrides, prepareFileEvaluation, styleMathMacroDiags)
@@ -139,7 +140,7 @@ data Evaluated = Evaluated
     -} evPluginCommands :: ![Text],
     {- | the functions of the .emet the project uses (docs/adr/0162): the
     program, Nothing after an error, and the .emet read
-    -} evFunctions :: !(Maybe Program),
+    -} evFunctions :: !(Maybe EmbedProgram),
     evFunctionSources :: !(Map FileId SourceInfo),
     -- | Findings of the PDF source pass, evaluated only for PDF targets.
     evPdfStaticByFile :: !(Map FileId [Diagnostic]),
@@ -299,7 +300,7 @@ evaluateProjectWithBookChecksCached evalCacheDir bookChecks files overlay profil
               pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style <> displayMathStyleWarnings styleFid (fromMaybe "" styleText)
               -- style.toml, which the context comes from, when a plugin asks for it (docs/adr/0121)
               -- or a signature of .emet asks for setting (root ADR 0614): the LSP watches it
-              readsSettings = or [True | Just p <- [lfProgram functions], (ReqSetting _, _) <- programRequirements p]
+              readsSettings = or [True | Just p <- [lfProgram functions], (ReqSetting _, _) <- embedProgramRequirements p]
               contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook)) || readsSettings]
               pdfCheck settings source
                 | hasErrors (sfSyntaxDiagnostics source) = []
@@ -578,7 +579,7 @@ stage or of S0 have an error that prevents assembly. The book filters
 rewrite the chapters first, their outputs checked in the context of each
 file that @contextOf@ gives (root ADR 0610).
 -}
-assembleResults :: Map Text ChannelDecl -> Handlers -> Maybe Program -> (FileId -> Maybe EvalContext) -> Style -> FileId -> Text -> Manifest -> Project -> [Diagnostic] -> Map FileId EvalResult -> (Maybe Book, [Diagnostic])
+assembleResults :: Map Text ChannelDecl -> Handlers -> Maybe EmbedProgram -> (FileId -> Maybe EvalContext) -> Style -> FileId -> Text -> Manifest -> Project -> [Diagnostic] -> Map FileId EvalResult -> (Maybe Book, [Diagnostic])
 assembleResults channels handlers program contextOf style styleFid styleText manifest project projectDiags results
   | hasErrors (projectDiags <> filter (not . repeatedNameCheck) sourceDiags <> localFormatDiags) = (Nothing, localFormatDiags)
   | otherwise =
@@ -658,7 +659,7 @@ rewrites after the filters in the context of its file ('afterFilters'),
 whose diagnostics are no failure. Without a program, the .emet has an
 error already reported, and nothing is applied.
 -}
-applyBookFilters :: Handlers -> Maybe Program -> Project -> (FileId -> Maybe EvalContext) -> [Document] -> ([Document], [Diagnostic])
+applyBookFilters :: Handlers -> Maybe EmbedProgram -> Project -> (FileId -> Maybe EvalContext) -> [Document] -> ([Document], [Diagnostic])
 applyBookFilters handlers program project contextOf docs0 = case (manifestBookFilters (projectManifest project), program) of
   ([], _) -> (docs0, [])
   (_, Nothing) -> (docs0, [])
@@ -667,7 +668,7 @@ applyBookFilters handlers program project contextOf docs0 = case (manifestBookFi
     bytes = sum [lengthWord8 (sfText sf) | Document fid _ <- docs0, Just sf <- [Map.lookup fid (projectSources project)]]
     chain _ [] docs warnings = let (checked, ds) = unzip (map after docs) in (checked, warnings <> concat ds)
     chain p (BookFilterDecl emet name _ site : rest) docs warnings =
-      case either (const Nothing) Just (normalizeRelative emet) >>= \rel -> bookFilterOf handlers p rel name of
+      case either (const Nothing) Just (normalizeRelative emet) >>= \rel -> embedBookFilterOf handlers p rel name of
         -- G03141 of the project stage, which stops assembly before this
         Nothing -> (docs0, warnings)
         Just f -> case f site bytes docs of
@@ -710,7 +711,7 @@ framesIn = concatMap $ \b -> case blockBody b of
   _ -> []
 
 -- | Resolve names only after plugin and Emet filters have run (root ADR 0398).
-resolveSeparators :: Handlers -> Maybe Program -> Style -> FileId -> Text -> [Document] -> ([Document], Map (SrcSpan, Text) SeparatorAppearance, [Diagnostic])
+resolveSeparators :: Handlers -> Maybe EmbedProgram -> Style -> FileId -> Text -> [Document] -> ([Document], Map (SrcSpan, Text) SeparatorAppearance, [Diagnostic])
 resolveSeparators handlers program style styleFid styleText docs =
   let (docs', pairs) = unzip [let (bss, entries) = unzip (map resolveBlock bs) in (Document fid (concat bss), concat entries) | Document fid bs <- docs]
       appearances = Map.fromList [(key, appearance) | Right (key, appearance) <- concat pairs]
@@ -735,11 +736,11 @@ resolveSeparators handlers program style styleFid styleText docs =
             Just (SeparatorRule before after align rule) ->
               ([b], [Right ((sp, name), SeparatorRuleAppearance before after align (dimension <$> rsLength rule) (unSp (rsWeight rule)) (rsColor rule) (stroke (rsStyle rule)))])
             Just (SeparatorFunction path command) ->
-              let named = [e | p <- maybe [] pure program, e <- Map.findWithDefault [] path (programExports p), exKind e == KindBlock, exName e == command]
+              let named = [e | p <- maybe [] pure program, e <- Map.findWithDefault [] path (embedProgramExports p), reKind e == ExportBlock, rePublicName e == command]
                   site = separatorSettingSite styleFid styleText name "command"
-               in case filter (null . exArgs) named of
+               in case filter (null . exParams . reExport) named of
                     e : _ | Just p <- program ->
-                      case bfCall (separatorFunction handlers p site e) [] Nothing [] sp of
+                      case bfCall (embedSeparatorFunction handlers p site path e) [] Nothing [] sp of
                         Right blocks' -> (blocks', [])
                         Left ds -> ([], map Left ds)
                     -- a function the .emet does not have G03141, one with arguments G03170 (root ADR 0547)
@@ -942,11 +943,11 @@ evaluateDrawingEntry root path style entry = do
       | not (null (lfDiagnostics loaded)) -> Left (ProjectFailure (lfDiagnostics loaded) (infos <> fallback))
       | otherwise -> bad ".emet を読み込めません"
     Just program ->
-      case [sig | sig <- Map.findWithDefault [] path (programExports program), exKind sig == KindBlock, exName sig == entry] of
+      case [sig | sig <- Map.findWithDefault [] path (embedProgramExports program), reKind sig == ExportBlock, rePublicName sig == entry] of
         [] -> bad ("公開ブロック関数がありません: " <> entry)
         (sig : _)
-          | not (null (exArgs sig)) -> bad ("引数なしの公開ブロック関数が必要です: " <> entry)
-          | Just DrawingBlockFunction {bfCallDrawing = call} <- Map.lookup path (functionNamespaces (drawingHandlers style) program) >>= Map.lookup entry . fnBlock ->
+          | not (null (exParams (reExport sig))) -> bad ("引数なしの公開ブロック関数が必要です: " <> entry)
+          | Just DrawingBlockFunction {bfCallDrawing = call} <- Map.lookup path (embedFunctionNamespaces (drawingHandlers style) program) >>= Map.lookup entry . fnBlock ->
               case fst (call Nothing [] Nothing [] at) of
                 Left ds -> Left (ProjectFailure ds infos)
                 Right declared -> either bad Right (resolveDrawing style declared)
@@ -1162,7 +1163,7 @@ functionTableOf :: Handlers -> Project -> [FilePath] -> LoadedFunctions -> Funct
 functionTableOf hs project roots lf =
   let filterFiles = Set.fromList [rel | FilterDecl (FilterFunction _) _ fs _ _ _ <- manifestFilters (projectManifest project), f <- fs, Right rel <- [normalizeRelative f]]
    in case lfProgram lf of
-        Just p -> FunctionTable (functionNamespaces hs p) False filterFiles
+        Just p -> FunctionTable (embedFunctionNamespaces hs p) False filterFiles
         Nothing
           | null roots -> noFunctions
           | otherwise -> FunctionTable Map.empty True filterFiles
@@ -1170,11 +1171,11 @@ functionTableOf hs project roots lf =
 {- | The filters of the .emet (docs/adr/0162), with the size of each .gm in
 bytes for their limit of steps. None after an error of the .emet.
 -}
-functionFilterOf :: Handlers -> Project -> Maybe Program -> FunctionFilter
+functionFilterOf :: Handlers -> Project -> Maybe EmbedProgram -> FunctionFilter
 functionFilterOf hs project program emet name site _path commands doc = do
   p <- program
   rel <- either (const Nothing) Just (normalizeRelative emet)
-  f <- filterOf hs p rel name
+  f <- embedFilterOf hs p rel name
   let bytes = maybe 0 (lengthWord8 . sfText) (Map.lookup (docFile doc) (projectSources project))
   pure (f site bytes commands doc)
 
@@ -1183,19 +1184,19 @@ functionFilterOf hs project program emet name site _path commands doc = do
 not have (root ADR 0610), at the value filter of the item (root ADR 0609).
 A name of a filter of the other kind says where to write it.
 -}
-unknownFilters :: Project -> Maybe Program -> [Diagnostic]
+unknownFilters :: Project -> Maybe EmbedProgram -> [Diagnostic]
 unknownFilters project = \case
   Nothing -> []
   Just p ->
-    [ diagnostic "G03141" Error (at site) ("function の .emet にないフィルタです: " <> T.pack emet <> " の " <> name <> hint "。本のフィルタなので、[[book-filters]] に書きます" (bookFilterOf noHandlers p rel name))
+    [ diagnostic "G03141" Error (at site) ("function の .emet にないフィルタです: " <> T.pack emet <> " の " <> name <> hint "。本のフィルタなので、[[book-filters]] に書きます" (embedBookFilterOf noHandlers p rel name))
     | FilterDecl (FilterFunction emet) name _ _ site _ <- manifestFilters (projectManifest project),
       Right rel <- [normalizeRelative emet],
-      Nothing <- [filterOf noHandlers p rel name]
+      Nothing <- [embedFilterOf noHandlers p rel name]
     ]
-      <> [ diagnostic "G03141" Error (at site) ("function の .emet にない本のフィルタです: " <> T.pack emet <> " の " <> name <> hint "。ファイルのフィルタなので、[[filters]] に書きます" (filterOf noHandlers p rel name))
+      <> [ diagnostic "G03141" Error (at site) ("function の .emet にない本のフィルタです: " <> T.pack emet <> " の " <> name <> hint "。ファイルのフィルタなので、[[filters]] に書きます" (embedFilterOf noHandlers p rel name))
          | BookFilterDecl emet name _ site <- manifestBookFilters (projectManifest project),
            Right rel <- [normalizeRelative emet],
-           Nothing <- [bookFilterOf noHandlers p rel name]
+           Nothing <- [embedBookFilterOf noHandlers p rel name]
          ]
   where
     at = fromMaybe (mkSpan (projectManifestFile project) 0 0)

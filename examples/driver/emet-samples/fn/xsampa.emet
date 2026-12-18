@@ -1,13 +1,13 @@
 -- X-SAMPA to Unicode IPA. See Wells's published inventory.
 -- https://www.phon.ucl.ac.uk/home/sampa/ipasam-x.pdf
-import Golem.Inline
 import "fn/lib.emet"
 
-pub fn convert :: String -> String
+pub convert :: String -> String
 convert source = String.join "" (List.reverse (scan (longestFirst symbols) source []))
 
-pub inline ipa :: String -> Inlines
-ipa source = [Inline.Text (convert source)]
+@inline
+pub ipa :: String -> Inlines
+ipa source = [Text (convert source)]
 
 scan :: List (String, String) -> String -> List String -> List String
 scan table source acc

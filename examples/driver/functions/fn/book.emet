@@ -2,21 +2,25 @@
 -- kind, keyword and variable arguments, File.read of a TSV and a tail
 -- recursion.
 
-import Golem.Inline
-import Golem.Block
-import Golem.File
 
-pub inline "tax-included" taxIncluded :: Nat -> Inlines
-taxIncluded n = Inline.text (String.fromNat (div (n * 110) 100) ++ "円（税込）")
+import golem_host
+@inline("tax-included")
+pub taxIncluded :: Nat -> Inlines
+taxIncluded n = inline::text (String.fromNat (div (n * 110) 100) ++ "円（税込）")
 
-pub inline price :: Nat -> (tax :: Bool = True) -> (unit :: String = "円") -> Inlines
-price n tax unit = Inline.text (String.fromNat n ++ unit ++ (tax ? "（税込）" : ""))
+@inline
+@defaults(tax = True, unit = "円")
+pub price :: Nat -> Bool -> String -> Inlines
+price n tax unit = case inline::text (String.fromNat n ++ unit ++ (tax of { True -> "（税込）"; False -> "")) }
 
-pub inline tags :: String -> Varargs String -> Inlines
-tags sep words = Inline.text (String.join sep words)
+@inline
+@varargs
+pub tags :: String -> List String -> Inlines
+tags sep words = inline::text (String.join sep words)
 
-pub block "word-table" wordTable :: Blocks -> <file "data/words.tsv"> Blocks
-wordTable body = body ++ Block.table [Inline.text "語", Inline.text "読み"] (List.map row (rows (File.read "data/words.tsv")))
+@block("word-table")
+pub wordTable :: Blocks -> <GolemFile> Blocks
+wordTable body = body ++ block::table [inline::text "語", inline::text "読み"] (List.map row (rows (file::read "data/words.tsv")))
 
 rows :: String -> List (List String)
 rows text = List.map cells (List.select filled (String.lines text))
@@ -26,9 +30,10 @@ rows text = List.map cells (List.select filled (String.lines text))
   }
 
 row :: List String -> List Inlines
-row cells = List.map Inline.text cells
+row cells = List.map inline::text cells
 
-pub inline repeat :: Nat -> Inlines -> Inlines
+@inline
+pub repeat :: Nat -> Inlines -> Inlines
 repeat n xs = go n xs []
 
 -- a tail recursion
@@ -37,15 +42,17 @@ go k xs acc
   | k <= 0 = acc
   | otherwise = go (k - 1) xs (acc ++ xs)
 
-pub fn total :: List Nat -> Nat
+pub total :: List Nat -> Nat
 total xs = List.foldl add 0 xs
   where {
     add a b = a + b
   }
 
-pub fn sum :: Varargs Nat -> Nat
+@varargs
+pub sum :: List Nat -> Nat
 sum xs = total xs
 
-pub filter "mark-first" markFirst :: Blocks -> Blocks
-markFirst (Block.Heading l attrs xs : rest) = Block.Heading l attrs (Inline.kenten xs) : rest
+@filter("mark-first")
+pub markFirst :: Blocks -> Blocks
+markFirst (Heading l attrs xs : rest) = Heading l attrs (inline::kenten xs) : rest
 markFirst bs = bs

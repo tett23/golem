@@ -12,7 +12,7 @@ import Data.Text qualified as T
 import Golem.Doc.IR qualified as IR
 import Golem.Doc.Validate (validateInlines)
 import Golem.Emet (BundledSources (..), FunInfo (..), Kind (..), ModInfo (..), bundledEntryFor, bundledProgram, checkBundledSources, productBundledSources, runBundled, runBundledBodyWithLimit, runBundledInlinesWithLimit, runBundledWithLimit, showScheme)
-import Golem.Emet.Host
+import Golem.Emet.Host hiding (BundledResult, runBundled, runBundledBodyWithLimit, runBundledInlinesWithLimit, runBundledWithLimit)
 import Golem.Emet.IR qualified as Codec
 import Golem.Syntax
 import Support qualified as S

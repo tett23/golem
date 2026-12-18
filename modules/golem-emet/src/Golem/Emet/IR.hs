@@ -31,6 +31,13 @@ module Golem.Emet.IR
     hiddenSpan,
     decodeDrawing,
     decodePdfProgram,
+    encodeInlinesValue,
+    encodeBlocksValue,
+    decodeInlinesValue,
+    decodeBlocksValue,
+    decodeFilterBlocksValue,
+    decodeDrawingValue,
+    decodePdfProgramValue,
   )
 where
 
@@ -47,7 +54,7 @@ import Data.Void (absurd)
 import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR
 import Golem.Emet.Eval (Result (..))
-import Golem.Emet.Host (TableMaterial (..))
+import Golem.Emet.Host (EmbedValue (..), TableMaterial (..))
 import Golem.Eval.Value (Value (..), kentenConstructor, kentenShapeWire, legacyKentenShape, numberOf)
 import Golem.Syntax
 import Numeric.Natural (Natural)
@@ -1136,3 +1143,111 @@ decodePdfProgram = \case
       RCon "StrokeColor" [c] -> D.PdfStrokeColor <$> strD c
       RCon "Shading" [s] -> D.PdfShading <$> strD s
       _ -> bad "Pdf.Operator の値が不正です"
+
+resultToEmbedValue :: Result -> EmbedValue
+resultToEmbedValue = \case
+  RPrim VNil -> ValUnit
+  RPrim (VBool b) -> ValBool b
+  RPrim (VNat n) -> ValInt (toInteger n)
+  RPrim (VInt i) -> ValInt i
+  RPrim (VRat r) -> ValRat r
+  RPrim (VString s) -> ValString s
+  RPrim (VSymbol s) -> ValSymbol s
+  RPrim _ -> ValUnit
+  RChar c -> ValChar c
+  RCon name fields -> ValCon name (map resultToEmbedValue fields)
+  RList xs -> ValList (map resultToEmbedValue xs)
+  RTuple xs -> ValTuple (map resultToEmbedValue xs)
+  _ -> ValUnit
+
+embedValueToResult :: EmbedValue -> Result
+embedValueToResult = \case
+  ValUnit -> RPrim VNil
+  ValBool b -> RPrim (VBool b)
+  ValInt i -> RPrim (if i >= 0 then VNat (fromInteger i) else VInt i)
+  ValRat r -> RPrim (VRat r)
+  ValChar c -> RChar c
+  ValString s -> RPrim (VString s)
+  ValSymbol s -> RPrim (VSymbol s)
+  ValTuple xs -> RTuple (map embedValueToResult xs)
+  ValList xs -> RList (map embedValueToResult xs)
+  ValCon name fields -> RCon name (map embedValueToResult fields)
+  ValInlines _ -> RList []
+  ValBlocks _ -> RList []
+
+encodeInlinesValue :: [Inline] -> Enc EmbedValue
+encodeInlinesValue = fmap (stripCarriedVal . resultToEmbedValue) . encodeInlines
+
+encodeBlocksValue :: [Block] -> Enc EmbedValue
+encodeBlocksValue = fmap (stripCarriedVal . resultToEmbedValue) . encodeBlocks
+
+stripCarriedVal :: EmbedValue -> EmbedValue
+stripCarriedVal = \case
+  ValList xs -> ValList (map stripCarriedVal xs)
+  ValTuple xs -> ValTuple (map stripCarriedVal xs)
+  ValCon ctor fields ->
+    let stripped = map stripCarriedVal fields
+        trimmed =
+          if isNodeCtor ctor && not (null stripped)
+            then case reverse stripped of
+              (ValInt _ : rest) -> reverse rest
+              _ -> stripped
+            else stripped
+     in ValCon ctor trimmed
+  other -> other
+  where
+    isNodeCtor c =
+      c
+        `elem` [ "Text",
+                 "Ruby",
+                 "Kenten",
+                 "Color",
+                 "CharStyle",
+                 "Tcy",
+                 "Warichu",
+                 "Upright",
+                 "Number",
+                 "Ref",
+                 "Deferred",
+                 "Note",
+                 "Sidenote",
+                 "Endnote",
+                 "IndexMark",
+                 "Paragraph",
+                 "Heading",
+                 "BulletList",
+                 "OrderedList",
+                 "DefList",
+                 "TableBlock",
+                 "CodeBlock",
+                 "FigureBlock",
+                 "FrameBlock",
+                 "QuoteBlock",
+                 "Separator",
+                 "BlankLines",
+                 "ChannelOutput",
+                 "ForcedBreak",
+                 "PageControl",
+                 "PathBlock",
+                 "MasterBlock",
+                 "HideBlock",
+                 "HidePage",
+                 "TextArtBlock",
+                 "MathBlock",
+                 "TheoremBlock"
+               ]
+
+decodeInlinesValue :: Carried -> SrcSpan -> EmbedValue -> Either Text [Inline]
+decodeInlinesValue carried sp = decodeInlines carried sp . embedValueToResult
+
+decodeBlocksValue :: Carried -> SrcSpan -> EmbedValue -> Either Text [Block]
+decodeBlocksValue carried sp = decodeBlocks carried sp . embedValueToResult
+
+decodeFilterBlocksValue :: Carried -> SrcSpan -> SrcSpan -> EmbedValue -> Either Text [Block]
+decodeFilterBlocksValue carried docSp newSp = decodeFilterBlocks carried docSp newSp . embedValueToResult
+
+decodeDrawingValue :: EmbedValue -> Either Text D.DeclaredDrawing
+decodeDrawingValue = decodeDrawing . embedValueToResult
+
+decodePdfProgramValue :: EmbedValue -> Either Text D.DeclaredDrawing
+decodePdfProgramValue = decodePdfProgram . embedValueToResult

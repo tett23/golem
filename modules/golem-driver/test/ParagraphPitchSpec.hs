@@ -93,7 +93,7 @@ paragraphPitchTests =
         map (map fst . poSlots) (plPages local) @?= [[0, pt 24]],
       testCase "root ADR 0397 I7: Emet styled output has the same physical slots" $ do
         let style = freeStyle <> "\n[paragraph-styles.dialogue]\nline-pitch = \"18pt\"\nspace-between = \"6pt\"\n"
-            library = "import Golem.Block\npub block dialogue :: Blocks -> Blocks\ndialogue body = List.map styled body\nstyled :: Block.Block -> Block.Block\nstyled (Block.Paragraph _ xs) = Block.Paragraph (Just \"dialogue\") xs\nstyled b = b\n"
+            library = "@block\npub dialogue :: Blocks -> Blocks\ndialogue body = List.map styled body\nstyled :: Block -> Block\nstyled (Paragraph _ xs) = Paragraph (Just \"dialogue\") xs\nstyled b = b\n"
         (_, direct) <- layoutOk style "@style dialogue\nあ\n\n@style dialogue\nい\n" []
         (_, emitted) <- layoutOk style "@import script.emet * as script\n\n@script.dialogue\n  あ\n\n@script.dialogue\n  い\n" [("script.emet", library)]
         map poSlots (plPages emitted) @?= map poSlots (plPages direct),

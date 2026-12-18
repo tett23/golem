@@ -25,6 +25,10 @@ modules/golem-project/src/Golem/Project/SuiteLock.hs	verifyToolArtifact	docs/adr
 modules/golem-project/src/Golem/Project/SuiteLock.hs	verifyVerificationHash	docs/adr/0665-suite-lock.md
 modules/golem-emet/src/Golem/Emet/Embed.hs	callEntryNamed	docs/adr/0730-update-emet-pin-and-embed-export-conventions.md
 modules/golem-emet/src/Golem/Emet/Embed.hs	closeEntry	docs/adr/0659-embed-tett23-emet.md
-modules/golem-emet/src/Golem/Emet/Embed.hs	entryExports	docs/adr/0730-update-emet-pin-and-embed-export-conventions.md
-modules/golem-emet/src/Golem/Emet/Embed.hs	loadEntry	docs/adr/0659-embed-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Embed.hs	callEntry	docs/adr/0732-switch-normal-typesetting-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet.hs	programRequirements	docs/adr/0732-switch-normal-typesetting-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Gm.hs	bookFilterOf	docs/adr/0732-switch-normal-typesetting-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Gm.hs	filterOf	docs/adr/0732-switch-normal-typesetting-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Gm.hs	separatorFunction	docs/adr/0732-switch-normal-typesetting-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Lint.hs	lintProgram	docs/adr/0732-switch-normal-typesetting-to-tett23-emet.md
 modules/golem-emet/src/Golem/Emet/Recipes.hs	copyRecipes	docs/adr/0669-emet-recipes.md

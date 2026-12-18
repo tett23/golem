@@ -1,26 +1,25 @@
 -- Apply tate-chu-yoko to isolated pairs of ASCII digits in vertical prose.
 -- The manifest can select this filter as "auto-tcy-digits".
 
-import Golem.Block
-import Golem.Inline
-import Golem.Setting
 
-pub filter "auto-tcy-digits" autoTcyDigits :: Blocks -> <setting "writing-mode"> Blocks
-autoTcyDigits blocks = case Setting.writingMode of {
-  Setting.Horizontal -> blocks
-  Setting.Vertical -> List.map convertParagraph blocks
+import golem_host
+@filter("auto-tcy-digits")
+pub autoTcyDigits :: Blocks -> <GolemSetting> Blocks
+autoTcyDigits blocks = case setting::writingMode of {
+  setting::Horizontal -> blocks
+  setting::Vertical -> List.map convertParagraph blocks
 }
 
-convertParagraph :: Block.Block -> Block.Block
+convertParagraph :: Block -> Block
 convertParagraph original = case original of {
-  Block.Paragraph style [Inline.Text text] -> convertText original (Block.Paragraph style) text
-  Block.KeyedParagraph style keys [Inline.Text text] -> convertText original (Block.KeyedParagraph style keys) text
+  Paragraph style [Text text] -> convertText original (Paragraph style) text
+  KeyedParagraph style keys [Text text] -> convertText original (KeyedParagraph style keys) text
   _ -> original
 }
 
-convertText :: Block.Block -> (Inlines -> Block.Block) -> String -> Block.Block
+convertText :: Block -> (Inlines -> Block) -> String -> Block
 convertText original paragraph text = case scan (String.chars text) [] [] of {
-  Just inlines -> Block.inherit original (paragraph inlines)
+  Just inlines -> block::inherit original (paragraph inlines)
   Nothing -> original
 }
 
@@ -43,12 +42,12 @@ takeCandidate (c : rest) candidate
 
 emitCandidate :: List Char -> List Char -> List Char -> List Inlines -> Maybe Inlines
 emitCandidate [b, a] suffix pending chunks
-  | asciiDigit a && asciiDigit b = scan suffix [] (Inline.tcy (String.fromChars [a, b]) : flush pending : chunks)
+  | asciiDigit a && asciiDigit b = scan suffix [] (inline::tcy (String.fromChars [a, b]) : flush pending : chunks)
 emitCandidate candidate suffix pending chunks = scan suffix (candidate ++ pending) chunks
 
 flush :: List Char -> Inlines
 flush [] = []
-flush chars = Inline.text (String.fromChars (List.reverse chars))
+flush chars = inline::text (String.fromChars (List.reverse chars))
 
 asciiDigit :: Char -> Bool
 asciiDigit c = String.contains (String.fromChar c) "0123456789"

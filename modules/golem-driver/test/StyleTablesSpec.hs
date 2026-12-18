@@ -31,23 +31,23 @@ style =
 functions :: BS.ByteString
 functions =
   TE.encodeUtf8 . T.unlines $
-    [ "import Golem.Inline",
-      "import Golem.Block",
+    [ "",
       "",
-      "pub block \"t\" t :: Blocks",
+      "",
+      "@block(\"t\")\npub t :: Blocks",
       "t = one",
       "",
-      "pub block \"p\" p :: Blocks",
-      "p = [Block.Paragraph Nothing (Inline.text \"x\")]",
+      "@block(\"p\")\npub p :: Blocks",
+      "p = [Paragraph Nothing (inline::text \"x\")]",
       "",
-      "pub block \"tp\" tp :: Blocks",
-      "tp = one ++ [Block.Paragraph Nothing (Inline.text \"x\")]",
+      "@block(\"tp\")\npub tp :: Blocks",
+      "tp = one ++ [Paragraph Nothing (inline::text \"x\")]",
       "",
-      "pub block \"none\" none :: Blocks",
+      "@block(\"none\")\npub none :: Blocks",
       "none = []",
       "",
       "one :: Blocks",
-      "one = [Block.TableBlock (Block.Table [Block.AlignDefault] [Block.ColumnAuto] Nothing False Nothing [Inline.text \"h\"] [[Inline.text \"a\"]])]"
+      "one = [TableBlock (Table [AlignDefault] [ColumnAuto] Nothing False Nothing [inline::text \"h\"] [[inline::text \"a\"]])]"
     ]
 
 -- | The blocks of a.gm and the codes of the diagnostics of the project.

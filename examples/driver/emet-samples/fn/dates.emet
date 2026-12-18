@@ -1,7 +1,6 @@
 -- Dates: the Japanese era and the dates of the colophon.
 -- In .gm: `@import fn/dates.emet * as d`.
 
-import Golem.Inline
 import "fn/numbers.emet"
 
 -- An era: its name, and the year, month and day it began.
@@ -15,8 +14,10 @@ eras = [Era "令和" 2019 5 1, Era "平成" 1989 1 8, Era "昭和" 1926 12 25, E
 -- year only, a year in which the era changed is given in the new era.
 -- Years before 明治 are left in the western calendar.
 -- `[d.wareki 2026]` → 令和八年; `[d.wareki 1989 month=1 day=7]` → 昭和六十四年一月七日
-pub inline wareki :: Nat -> (month :: Nat = 0) -> (day :: Nat = 0) -> Inlines
-wareki year month day = Inline.text (warekiString year month day)
+@inline
+@defaults(month = 0, day = 0)
+pub wareki :: Nat -> Nat -> Nat -> Inlines
+wareki year month day = inline::text (warekiString year month day)
 
 pub warekiString :: Nat -> Nat -> Nat -> String
 warekiString year month day = eraOf eras year (key year month day) ++ monthDay month day
@@ -49,7 +50,7 @@ monthDay month day = kanji month ++ "月" ++ kanji day ++ "日"
 -- 17. An ISO date in Japanese: "2026-11-06" → "2026年11月6日". A string
 -- that is not a date of the form YYYY-MM-DD is given back as it is.
 -- `[= d.jdate("2026-11-06")]` → 2026年11月6日
-pub fn jdate :: String -> String
+pub jdate :: String -> String
 jdate s = case String.split "-" s of {
   [y, m, d] -> fromParts (String.toNat y) (String.toNat m) (String.toNat d) s
   _ -> s

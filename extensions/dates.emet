@@ -2,8 +2,7 @@
 -- 原稿では `@import functions/dates.emet * as dates` で取り込む。
 -- 漢数字のために functions/numbers.emet を使う。
 
-import Golem.Inline
-import "functions/numbers.emet"
+import "./numbers.emet"
 
 -- 元号：名前と、始まった年、月、日。新しいものから並べる。
 data Era = Era String Nat Nat Nat
@@ -25,8 +24,10 @@ eras = [Era "令和" 2019 5 1, Era "平成" 1989 1 8, Era "昭和" 1926 12 25, E
 -- 令和八年十一月八日
 -- >>> [dates.wareki 1867]
 -- 1867年
-pub inline wareki :: Nat -> (month :: Nat = 0) -> (day :: Nat = 0) -> (kanji :: Bool = False) -> Inlines
-wareki year month day k = Inline.text (warekiString (k ? kanji : String.fromNat) year month day)
+@inline
+@defaults(month = 0, day = 0, kanji = False)
+pub wareki :: Nat -> Nat -> Nat -> Bool -> Inlines
+wareki year month day k = case inline::text (warekiString (k of { True -> kanji; False -> String.fromNat) year month day) }
 
 -- 和暦の文字列。一つめの引数は数の書き方。
 pub warekiString :: (Nat -> String) -> Nat -> Nat -> Nat -> String
@@ -65,8 +66,9 @@ monthDay num month day = num month ++ "月" ++ num day ++ "日"
 -- 1989（平成元）年
 -- >>> [dates.year-both 1867]
 -- 1867年
-pub inline "year-both" yearBoth :: Nat -> Inlines
-yearBoth year = Inline.text (yearBothString year eras)
+@inline("year-both")
+pub yearBoth :: Nat -> Inlines
+yearBoth year = inline::text (yearBothString year eras)
 
 yearBothString :: Nat -> List Era -> String
 yearBothString year [] = String.fromNat year ++ "年"
@@ -80,7 +82,7 @@ yearBothString year (Era name y _ _ : rest)
 -- 2026年11月8日
 -- >>> [= dates.isoDate("2026-02-29")]
 -- 2026-02-29
-pub fn isoDate :: String -> String
+pub isoDate :: String -> String
 isoDate s = case isoParts s of {
   Just (y, m, d) -> String.fromNat y ++ "年" ++ String.fromNat m ++ "月" ++ String.fromNat d ++ "日"
   Nothing -> s
@@ -91,7 +93,7 @@ isoDate s = case isoParts s of {
 -- 平成31年4月30日
 -- >>> [= dates.isoWareki("近刊")]
 -- 近刊
-pub fn isoWareki :: String -> String
+pub isoWareki :: String -> String
 isoWareki s = case isoParts s of {
   Just (y, m, d) -> warekiString String.fromNat y m d
   Nothing -> s
@@ -100,7 +102,7 @@ isoWareki s = case isoParts s of {
 -- ISO 8601 の日付の年、月、日。グレゴリオ暦にない日付は Nothing。
 pub isoParts :: String -> Maybe (Nat, Nat, Nat)
 isoParts s = case String.split "-" s of {
-  [y, m, d] -> String.length y == 4 && String.length m == 2 && String.length d == 2 ? validDate (String.toNat y) (String.toNat m) (String.toNat d) : Nothing
+  [y, m, d] -> String.length y =case = 4 && String.length m == 2 && String.length d == 2 of { True -> validDate (String.toNat y) (String.toNat m) (String.toNat d); False -> Nothing }
   _ -> Nothing
 }
 
@@ -111,7 +113,7 @@ validDate (Just y) (Just m) (Just d)
 validDate _ _ _ = Nothing
 
 daysIn :: Nat -> Nat -> Nat
-daysIn y 2 = leap y ? 29 : 28
+daysIn y 2 = case leap y of { True -> 29; False -> 28 }
 daysIn _ 4 = 30
 daysIn _ 6 = 30
 daysIn _ 9 = 30

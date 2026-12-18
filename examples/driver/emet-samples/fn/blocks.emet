@@ -1,37 +1,39 @@
 -- Blocks: boxes, a glossary, a price table and a checklist.
 -- In .gm: `@import fn/blocks.emet * as b`.
 
-import Golem.Inline
-import Golem.Block
-import Golem.File
+import golem_host
 import "fn/lib.emet"
 import "fn/numbers.emet"
 
 -- 12. A box for a caution or a column: a title paragraph in the style
 -- `box-title` and the paragraphs of the body in the style `box`.
 -- `@b.box` (title 注意) or `@b.box title=コラム`, with the body indented
-pub block box :: (title :: String = "注意") -> Blocks -> Blocks
-box title body = Block.styled (:box-title) (Inline.text ("【" ++ title ++ "】")) ++ List.map inBox body
+@block
+@defaults(title = "注意")
+pub box :: String -> Blocks -> Blocks
+box title body = block::styled (:box-title) (inline::text ("【" ++ title ++ "】")) ++ List.map inBox body
 
-inBox :: Block.Block -> Block.Block
-inBox (Block.Paragraph _ xs) = Block.Paragraph (Just (:box)) xs
+inBox :: Block -> Block
+inBox (Paragraph _ xs) = Paragraph (Just (:box)) xs
 inBox b = b
 
 -- 13. The glossary of data/glossary.tsv (word, reading, description) as a
 -- definition list, each word with its reading as ruby.
 -- `@b.glossary`
-pub block glossary :: <file "data/glossary.tsv"> Blocks
-glossary = Block.definitions (List.concatMap entry (tsv (File.read "data/glossary.tsv")))
+@block
+pub glossary :: <GolemFile> Blocks
+glossary = block::definitions (List.concatMap entry (tsv (file::read "data/glossary.tsv")))
 
 entry :: List String -> List (Inlines, Blocks)
-entry [word, reading, description] = [(Inline.ruby reading (Inline.text word), Block.paragraph (Inline.text description))]
+entry [word, reading, description] = [(inline::ruby reading (inline::text word), block::paragraph (inline::text description))]
 entry _ = []
 
 -- 14. The table of data/prices.tsv: the first row is the header; a column
 -- whose cells are all numbers is aligned right, with commas.
 -- `@b.price-table`
-pub block "price-table" priceTable :: <file "data/prices.tsv"> Blocks
-priceTable = tsvTable (File.read "data/prices.tsv")
+@block("price-table")
+pub priceTable :: <GolemFile> Blocks
+priceTable = tsvTable (file::read "data/prices.tsv")
 
 pub tsvTable :: String -> Blocks
 tsvTable text = case tsv text of {
@@ -40,7 +42,7 @@ tsvTable text = case tsv text of {
 }
 
 tableOf :: List String -> List (List String) -> List Bool -> Blocks
-tableOf header rows flags = [Block.TableBlock (Block.Table (aligns header flags) [] Nothing False Nothing (List.map Inline.text header) (List.map (row flags) rows))]
+tableOf header rows flags = [TableBlock (Table (aligns header flags) [] Nothing False Nothing (List.map inline::text header) (List.map (row flags) rows))]
 
 always :: String -> Bool
 always _ = True
@@ -59,11 +61,11 @@ isNumber s = case String.toNat (String.replace "," "" s) of {
   Nothing -> False
 }
 
-aligns :: List String -> List Bool -> List Block.Alignment
+aligns :: List String -> List Bool -> List Alignment
 aligns [] _ = []
-aligns (_ : hs) (True : fs) = Block.AlignRight : aligns hs fs
-aligns (_ : hs) (False : fs) = Block.AlignDefault : aligns hs fs
-aligns (_ : hs) [] = Block.AlignDefault : aligns hs []
+aligns (_ : hs) (True : fs) = AlignRight : aligns hs fs
+aligns (_ : hs) (False : fs) = AlignDefault : aligns hs fs
+aligns (_ : hs) [] = AlignDefault : aligns hs []
 
 row :: List Bool -> List String -> List Inlines
 row flags cells = List.map cell (List.zip (flags ++ List.map never cells) cells)
@@ -72,8 +74,8 @@ row flags cells = List.map cell (List.zip (flags ++ List.map never cells) cells)
   }
 
 cell :: (Bool, String) -> Inlines
-cell (True, c) = Inline.text (numberText c)
-cell (False, c) = Inline.text c
+cell (True, c) = inline::text (numberText c)
+cell (False, c) = inline::text c
 
 numberText :: String -> String
 numberText c = case String.toNat (String.replace "," "" c) of {
@@ -83,8 +85,10 @@ numberText c = case String.toNat (String.replace "," "" c) of {
 
 -- 15. A checklist: a bullet list of the items, each with a ballot box.
 -- `@b.checklist 初校 再校 索引 奥付`
-pub block checklist :: Varargs String -> Blocks
-checklist items = Block.bullets (List.map item items)
+@block
+@varargs
+pub checklist :: List String -> Blocks
+checklist items = block::bullets (List.map item items)
 
 item :: String -> Blocks
-item s = Block.paragraph (Inline.text ("☐ " ++ s))
+item s = block::paragraph (inline::text ("☐ " ++ s))

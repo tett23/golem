@@ -1,4 +1,3 @@
-import Golem.Inline
 
 -- くの字点の二字を返すインライン命令（root ADR 0604）。
 -- 原稿では `@import functions/kunoji.emet { kunoji }` で取り込む。
@@ -9,7 +8,9 @@ import Golem.Inline
 -- 決まりが守る。
 -- >>> いよいよ[kunoji]、さまざま[kunoji voiced]
 -- いよいよ〳〵、さまざま〴〵
-pub inline kunoji :: Varargs String -> Inlines
-kunoji [] = Inline.text "〳〵"
-kunoji [a] = a == "voiced" ? Inline.text "〴〵" : Inline.unknownKunojiArgument a
-kunoji args = Inline.unknownKunojiArgument (String.join " " args)
+@inline
+@varargs
+pub kunoji :: List String -> Inlines
+kunoji [] = inline::text "〳〵"
+kunoji [a] = case a == "voiced" of { True -> inline::text "〴〵"; False -> inline::unknownKunojiArgument a }
+kunoji args = inline::unknownKunojiArgument (String.join " " args)

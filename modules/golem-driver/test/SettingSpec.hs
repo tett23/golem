@@ -31,38 +31,38 @@ import Test.Tasty.HUnit
 settings :: Text
 settings =
   T.unlines
-    [ "import Golem.Inline",
-      "import Golem.Block",
-      "import Golem.Setting",
+    [ "",
       "",
-      "pub inline values :: <setting \"writing-mode\", setting \"vertical-numbers\"> Inlines",
-      "values = Inline.text (modeName ++ \"/\" ++ numbersName)",
+      "import golem_host",
+      "",
+      "@inline\npub values :: <setting \"writing-mode\", setting \"vertical-numbers\"> Inlines",
+      "values = inline::text (modeName ++ \"/\" ++ numbersName)",
       "",
       "modeName :: <setting \"writing-mode\"> String",
-      "modeName = case Setting.writingMode of {",
-      "  Setting.Horizontal -> \"horizontal\"",
-      "  Setting.Vertical -> \"vertical\"",
+      "modeName = case setting::writingMode of {",
+      "  setting::Horizontal -> \"horizontal\"",
+      "  setting::Vertical -> \"vertical\"",
       "}",
       "",
       "numbersName :: <setting \"vertical-numbers\"> String",
-      "numbersName = case Setting.verticalNumbers of {",
-      "  Setting.Kanji -> \"kanji\"",
-      "  Setting.KanjiDigits -> \"kanji-digits\"",
-      "  Setting.Tcy -> \"tcy\"",
-      "  Setting.Auto -> \"auto\"",
-      "  Setting.AutoDigits -> \"auto-digits\"",
+      "numbersName = case setting::verticalNumbers of {",
+      "  setting::Kanji -> \"kanji\"",
+      "  setting::KanjiDigits -> \"kanji-digits\"",
+      "  setting::Tcy -> \"tcy\"",
+      "  setting::Auto -> \"auto\"",
+      "  setting::AutoDigits -> \"auto-digits\"",
       "}",
       "",
-      "pub filter \"mark\" mark :: Blocks -> <setting \"writing-mode\", setting \"vertical-numbers\"> Blocks",
-      "mark bs = bs ++ Block.paragraph values",
+      "@filter(\"mark\")\npub mark :: Blocks -> <setting \"writing-mode\", setting \"vertical-numbers\"> Blocks",
+      "mark bs = bs ++ block::paragraph values",
       "",
-      "pub filter \"numerals\" numerals :: Blocks -> <setting \"writing-mode\"> Blocks",
-      "numerals bs = bs ++ Block.paragraph (Inline.text (digits 123))",
+      "@filter(\"numerals\")\npub numerals :: Blocks -> <GolemSetting> Blocks",
+      "numerals bs = bs ++ block::paragraph (inline::text (digits 123))",
       "",
       "digits :: Nat -> <setting \"writing-mode\"> String",
-      "digits n = case Setting.writingMode of {",
-      "  Setting.Vertical -> String.map kanji (String.fromNat n)",
-      "  Setting.Horizontal -> String.fromNat n",
+      "digits n = case setting::writingMode of {",
+      "  setting::Vertical -> String.map kanji (String.fromNat n)",
+      "  setting::Horizontal -> String.fromNat n",
       "}",
       "",
       "kanji :: Char -> Char",
@@ -160,7 +160,7 @@ settingTests =
           e <- evaluated tmp
           assertBool (show (evTableFiles e)) ("style.toml" `elem` evTableFiles e)
         withBook "" [("a.gm", "本文。\n")] "" $ \tmp -> do
-          BS.writeFile (tmp </> "functions/settings.emet") "import Golem.Inline\npub inline plain :: Inlines\nplain = Inline.text \"x\"\n"
+          BS.writeFile (tmp </> "functions/settings.emet") "@inline\npub plain :: Inlines\nplain = inline::text \"x\"\n"
           BS.writeFile (tmp </> "a.gm") "@import functions/settings.emet * as s\n\n[s.plain]\n"
           e <- evaluated tmp
           codesIn e @?= []
@@ -177,7 +177,7 @@ settingTests =
             assertBool "the mark in the outputs" (any (BS.isInfixOf (TE.encodeUtf8 "vertical/auto") . snd) (snd run0))
             mapM_ (@?= run0) rest
           [] -> assertFailure "no run",
-      testCase "root ADR 0614 A1: a filter that reads Setting.writingMode gives kanji in a vertical book and Arabic numerals in a horizontal one" $
+      testCase "root ADR 0614 A1: a filter that reads setting::writingMode gives kanji in a vertical book and Arabic numerals in a horizontal one" $
         forM_ [(pdfStyle, "一二三", "123"), (horizontalStyle, "123", "一二三")] $ \(style, wanted, unwanted) ->
           withBook style [("a.gm", "本文。\n")] (filterOn "numerals" ["a.gm"]) $ \tmp -> do
             r <- build (defaultOptions tmp)
@@ -191,15 +191,15 @@ settingTests =
           BS.writeFile (root </> "art.emet")
             $ TE.encodeUtf8
             $ T.unlines
-              [ "import Golem.Layout",
-                "import Golem.Setting",
-                "pub block art :: <setting \"writing-mode\"> Layout.Drawing",
+              [ "",
+                "import golem_host",
+                "@block\npub art :: <GolemSetting> layout::Drawing",
                 "art = Layout.Drawing 10 10 alt []",
                 "",
                 "alt :: <setting \"writing-mode\"> String",
-                "alt = case Setting.writingMode of {",
-                "  Setting.Horizontal -> \"horizontal-art\"",
-                "  Setting.Vertical -> \"vertical-art\"",
+                "alt = case setting::writingMode of {",
+                "  setting::Horizontal -> \"horizontal-art\"",
+                "  setting::Vertical -> \"vertical-art\"",
                 "}"
               ]
           BS.writeFile (root </> "vertical.toml") pdfStyle

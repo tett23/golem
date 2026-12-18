@@ -1,7 +1,7 @@
 module EmbedSpec (embedTests) where
 
 import Control.Exception (bracket)
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -289,12 +289,32 @@ embedTests =
         forM_ dirs $ \dir -> do
           let recipePath = recipesRoot </> dir </> "recipe.emet"
           exists <- doesFileExist recipePath
-          if exists
-            then do
-              src <- TIO.readFile recipePath
-              withEntry "recipe.emet" (Map.singleton "recipe.emet" src) $ \entry ->
-                assertBool ("expected exports for " <> dir) (not (null (entryExports entry)))
-            else pure ()
+          when exists $ do
+            src <- TIO.readFile recipePath
+            withEntry "recipe.emet" (Map.singleton "recipe.emet" src) $ \entry ->
+              assertBool ("expected exports for " <> dir) (not (null (entryExports entry))),
+      testCase "root_adr0732_i2_step_and_expanded_size_limits" $ do
+        let src =
+              T.unlines
+                [ "pub spin :: Nat -> Nat",
+                  "spin n = spin (n + 1)",
+                  "",
+                  "pub big :: Int -> List Int",
+                  "big n = List.range 1 n"
+                ]
+        withEntry "src/main.emet" (Map.singleton "src/main.emet" src) $ \entry -> do
+          let stepCfg = defaultEmbedCallConfig {eccStepLimit = Just 50}
+          stepRes <- callEntryWithConfig entry stepCfg "spin" [ArgNat 0]
+          case stepRes of
+            Left (EmbedCallFailed _ ds) ->
+              assertBool ("expected E04100, got " <> show ds) (any (\d -> edCode d == "E04100") ds)
+            other -> assertFailure ("expected step limit failure, got: " <> show other)
+          let spreadCfg = defaultEmbedCallConfig {eccMaxReturnSpread = Just 20}
+          spreadRes <- callEntryWithConfig entry spreadCfg "big" [ArgInt 100]
+          case spreadRes of
+            Left (EmbedCallFailed _ ds) ->
+              assertBool ("expected E04107, got " <> show ds) (any (\d -> edCode d == "E04107") ds)
+            other -> assertFailure ("expected spread limit failure, got: " <> show other)
     ]
   where
     stripInlineSpan = \case

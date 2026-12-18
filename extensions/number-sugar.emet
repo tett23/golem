@@ -21,55 +21,55 @@
 -- >>> 令和##6##年##10##月
 -- 令和[number-text 6]年[number-text 10]月 と同じ
 
-import Golem.Inline
-import Golem.Block
 
-pub filter "number-sugar" numberSugar :: Blocks -> <command> Blocks
+import golem_host
+@filter("number-sugar")
+pub numberSugar :: Blocks -> <GolemCommand> Blocks
 numberSugar bs = keep (walkBlocks numberIn bs) bs
 
 -- 地の文 t の中の糖衣構文を数にする。一つも無ければ Nothing。
-numberIn :: Inline.Inline -> String -> <command> Maybe Inlines
-numberIn t s = String.contains "##" s ? scan t (String.chars s) 0 0 [] [] False : Nothing
+numberIn :: Inline -> String -> <GolemCommand> Maybe Inlines
+numberIn t s = case String.contains "##" s of { True -> scan t (String.chars s) 0 0 [] [] False; False -> Nothing }
 
 -- 文字を前から読む。i は先頭の文字の t の中の位置、p は plain の始まりの
 -- 位置、plain はまだ出していない文字（後ろから）、out は出したインライン
 -- （後ろから）、made は数を一つでも作ったか。
-scan :: Inline.Inline -> List Char -> Nat -> Nat -> List Char -> Inlines -> Bool -> <command> Maybe Inlines
-scan t [] i p plain out made = made ? Just (List.reverse (flush t p i plain out)) : Nothing
-scan t ('#' : '#' : c : rest) i p plain out made = digit c ? opened t (c : rest) i p plain out made : scan t ('#' : c : rest) (i + 1) p ('#' : plain) out made
+scan :: Inline -> List Char -> Nat -> Nat -> List Char -> Inlines -> Bool -> <GolemCommand> Maybe Inlines
+scan t [] i p plain out made = case made of { True -> Just (List.reverse (flush t p i plain out)); False -> Nothing }
+scan t ('#' : '#' : c : rest) i p plain out made = case digit c of { True -> opened t (c; False -> rest) i p plain out made : scan t ('#' : c : rest) (i + 1) p ('#' : plain) out made }
 scan t (c : rest) i p plain out made = scan t rest (i + 1) p (c : plain) out made
 
 -- `##` の後ろ。i は `##` の位置。中身は、閉じの `##` か、中に書けない字の前までである。
-opened :: Inline.Inline -> List Char -> Nat -> Nat -> List Char -> Inlines -> Bool -> <command> Maybe Inlines
+opened :: Inline -> List Char -> Nat -> Nat -> List Char -> Inlines -> Bool -> <GolemCommand> Maybe Inlines
 opened t cs i p plain out made = case body cs [] of {
   (inside, '#' : '#' : after) -> closed t inside after i (i + 4 + List.length inside) p plain out made
   (inside, after) -> scan t after (i + 2 + List.length inside) p (kept t i (i + 2 + List.length inside) ("##" ++ String.fromChars inside) plain) out made
 }
 
 -- 閉じた糖衣構文。i から j の手前までが、書いた範囲である。
-closed :: Inline.Inline -> List Char -> List Char -> Nat -> Nat -> Nat -> List Char -> Inlines -> Bool -> <command> Maybe Inlines
+closed :: Inline -> List Char -> List Char -> Nat -> Nat -> Nat -> List Char -> Inlines -> Bool -> <GolemCommand> Maybe Inlines
 closed t inside after i j p plain out made = case argumentsOf inside of {
-  Just args -> scan t after j j [] (List.reverse (Inline.call (Inline.spanOf t i j) "number-text" args) ++ flush t p i plain out) True
+  Just args -> scan t after j j [] (List.reverse (inline::call (inline::spanOf t i j) "number-text" args) ++ flush t p i plain out) True
   Nothing -> scan t after j p (kept t i j ("##" ++ String.fromChars inside ++ "##") plain) out made
 }
 
 -- 形が合わない糖衣構文は、書いた範囲に警告を出して、書いたとおりの文字に戻す。
-kept :: Inline.Inline -> Nat -> Nat -> String -> List Char -> List Char
-kept t i j text plain = List.reverse (String.chars (Inline.plain (Inline.malformedNumberSugar (Inline.spanOf t i j) text))) ++ plain
+kept :: Inline -> Nat -> Nat -> String -> List Char -> List Char
+kept t i j text plain = List.reverse (String.chars (inline::plain (inline::malformedNumberSugar (inline::spanOf t i j) text))) ++ plain
 
 -- 中身の字と、その後ろ。
 body :: List Char -> List Char -> (List Char, List Char)
 body [] acc = (List.reverse acc, [])
-body (c : rest) acc = stop c ? (List.reverse acc, c : rest) : body rest (c : acc)
+body (c : rest) acc = case stop c of { True -> (List.reverse acc, c; False -> rest) : body rest (c : acc) }
 
 stop :: Char -> Bool
 stop c = c == '#' || c == '[' || c == ']' || c == '|' || c == '\\' || c == '\n'
 
 -- number-text に渡す語。N か S の形が合わなければ Nothing。
-argumentsOf :: List Char -> Maybe (List Inline.Arg)
+argumentsOf :: List Char -> Maybe (List Arg)
 argumentsOf cs = case colon cs [] of {
-  (n, Nothing) -> numeral n ? Just [Inline.Word (String.fromChars n)] : Nothing
-  (n, Just st) -> (numeral n && styleName st) ? Just [Inline.Word (String.fromChars n), Inline.Keyword "style" (String.fromChars st)] : Nothing
+  (n, Nothing) -> case numeral n of { True -> Just [Word (String.fromChars n)]; False -> Nothing }
+  (n, Just st) -> case (numeral n && styleName st) of { True -> Just [Word (String.fromChars n), Keyword "style" (String.fromChars st)]; False -> Nothing }
 }
 
 -- 最初の `:` の前と、後ろ。
@@ -117,9 +117,9 @@ digit :: Char -> Bool
 digit c = c >= '0' && c <= '9'
 
 -- まだ出していない文字を、t の p から i の手前までの範囲の地の文にして出す。
-flush :: Inline.Inline -> Nat -> Nat -> List Char -> Inlines -> Inlines
+flush :: Inline -> Nat -> Nat -> List Char -> Inlines -> Inlines
 flush _ _ _ [] out = out
-flush t p i plain out = Inline.at (Inline.spanOf t p i) (Inline.Text (String.fromChars (List.reverse plain))) : out
+flush t p i plain out = inline::at (inline::spanOf t p i) (Text (String.fromChars (List.reverse plain))) : out
 
 -- 以下は、三つの見本のフィルタに同じものを置く、文書をたどる関数である。
 -- 段落、見出し、箇条書き、定義リスト、表、フレーム、注、色、圏点、リンク、
@@ -138,92 +138,92 @@ wrap _ Nothing = Nothing
 
 -- 変わった要素があれば、Just の新しいリスト。
 listGo :: (a -> e (Maybe a)) -> List a -> List a -> Bool -> e (Maybe (List a))
-listGo _ [] acc changed = changed ? Just (List.reverse acc) : Nothing
+listGo _ [] acc changed = case changed of { True -> Just (List.reverse acc); False -> Nothing }
 listGo g (x : xs) acc changed = case g x of {
   Just y -> listGo g xs (y : acc) True
   Nothing -> listGo g xs (x : acc) changed
 }
 
-walkBlocks :: (Inline.Inline -> String -> e (Maybe Inlines)) -> Blocks -> e (Maybe Blocks)
+walkBlocks :: (Inline -> String -> e (Maybe Inlines)) -> Blocks -> e (Maybe Blocks)
 walkBlocks f bs = listGo (walkBlock f) bs [] False
 
-walkBlock :: (Inline.Inline -> String -> e (Maybe Inlines)) -> Block.Block -> e (Maybe Block.Block)
-walkBlock f b = wrap (Block.inherit b) (rebuiltBlock f b)
+walkBlock :: (Inline -> String -> e (Maybe Inlines)) -> Block -> e (Maybe Block)
+walkBlock f b = wrap (block::inherit b) (rebuiltBlock f b)
 
-rebuiltBlock :: (Inline.Inline -> String -> e (Maybe Inlines)) -> Block.Block -> e (Maybe Block.Block)
-rebuiltBlock f (Block.Paragraph st xs) = wrap (Block.Paragraph st) (walkInlines f xs)
-rebuiltBlock f (Block.KeyedParagraph st ks xs) = wrap (Block.KeyedParagraph st ks) (walkInlines f xs)
-rebuiltBlock f (Block.Heading n attrs xs) = wrap (Block.Heading n attrs) (walkInlines f xs)
-rebuiltBlock f (Block.BulletList items) = wrap Block.BulletList (listGo (walkItem f) items [] False)
-rebuiltBlock f (Block.OrderedList items) = wrap Block.OrderedList (listGo (walkItem f) items [] False)
-rebuiltBlock f (Block.DefList groups) = wrap Block.DefList (listGo (walkGroup f) groups [] False)
-rebuiltBlock f (Block.TableBlock (Block.Table a w c n st h r)) = wrap Block.TableBlock (walkTable f a w c n st h r)
-rebuiltBlock f (Block.KeyedTableBlock (Block.Table a w c n st h r) ks) = wrap (keyedTable ks) (walkTable f a w c n st h r)
-rebuiltBlock f (Block.FrameBlock name bs) = wrap (Block.FrameBlock name) (walkBlocks f bs)
+rebuiltBlock :: (Inline -> String -> e (Maybe Inlines)) -> Block -> e (Maybe Block)
+rebuiltBlock f (Paragraph st xs) = wrap (Paragraph st) (walkInlines f xs)
+rebuiltBlock f (KeyedParagraph st ks xs) = wrap (KeyedParagraph st ks) (walkInlines f xs)
+rebuiltBlock f (Heading n attrs xs) = wrap (Heading n attrs) (walkInlines f xs)
+rebuiltBlock f (BulletList items) = wrap BulletList (listGo (walkItem f) items [] False)
+rebuiltBlock f (OrderedList items) = wrap OrderedList (listGo (walkItem f) items [] False)
+rebuiltBlock f (DefList groups) = wrap DefList (listGo (walkGroup f) groups [] False)
+rebuiltBlock f (TableBlock (Table a w c n st h r)) = wrap TableBlock (walkTable f a w c n st h r)
+rebuiltBlock f (KeyedTableBlock (Table a w c n st h r) ks) = wrap (keyedTable ks) (walkTable f a w c n st h r)
+rebuiltBlock f (FrameBlock name bs) = wrap (FrameBlock name) (walkBlocks f bs)
 rebuiltBlock _ _ = Nothing
 
-keyedTable :: List Block.StyleKey -> Block.Table -> Block.Block
-keyedTable ks t = Block.KeyedTableBlock t ks
+keyedTable :: List StyleKey -> Table -> Block
+keyedTable ks t = KeyedTableBlock t ks
 
-walkTable :: (Inline.Inline -> String -> e (Maybe Inlines)) -> List Block.Alignment -> List Block.ColumnWidth -> Maybe Inlines -> Bool -> Maybe Symbol -> List Inlines -> List (List Inlines) -> e (Maybe Block.Table)
+walkTable :: (Inline -> String -> e (Maybe Inlines)) -> List Alignment -> List ColumnWidth -> Maybe Inlines -> Bool -> Maybe Symbol -> List Inlines -> List (List Inlines) -> e (Maybe Table)
 walkTable f a w c n st h r = case (walkCaption f c, listGo (walkInlines f) h [] False, listGo (walkRow f) r [] False) of {
   (Nothing, Nothing, Nothing) -> Nothing
-  (c2, h2, r2) -> Just (Block.Table a w (keep c2 c) n st (keep h2 h) (keep r2 r))
+  (c2, h2, r2) -> Just (Table a w (keep c2 c) n st (keep h2 h) (keep r2 r))
 }
 
-walkCaption :: (Inline.Inline -> String -> e (Maybe Inlines)) -> Maybe Inlines -> e (Maybe (Maybe Inlines))
+walkCaption :: (Inline -> String -> e (Maybe Inlines)) -> Maybe Inlines -> e (Maybe (Maybe Inlines))
 walkCaption f (Just xs) = wrap Just (walkInlines f xs)
 walkCaption _ Nothing = Nothing
 
-walkRow :: (Inline.Inline -> String -> e (Maybe Inlines)) -> List Inlines -> e (Maybe (List Inlines))
+walkRow :: (Inline -> String -> e (Maybe Inlines)) -> List Inlines -> e (Maybe (List Inlines))
 walkRow f cells = listGo (walkInlines f) cells [] False
 
-walkItem :: (Inline.Inline -> String -> e (Maybe Inlines)) -> Block.ListItem -> e (Maybe Block.ListItem)
-walkItem f (Block.ListItem n bs) = wrap (Block.ListItem n) (walkBlocks f bs)
+walkItem :: (Inline -> String -> e (Maybe Inlines)) -> ListItem -> e (Maybe ListItem)
+walkItem f (ListItem n bs) = wrap (ListItem n) (walkBlocks f bs)
 
-walkGroup :: (Inline.Inline -> String -> e (Maybe Inlines)) -> Block.DefGroup -> e (Maybe Block.DefGroup)
-walkGroup f (Block.DefGroup terms defs) = case (listGo (walkInlines f) terms [] False, listGo (walkBlocks f) defs [] False) of {
+walkGroup :: (Inline -> String -> e (Maybe Inlines)) -> DefGroup -> e (Maybe DefGroup)
+walkGroup f (DefGroup terms defs) = case (listGo (walkInlines f) terms [] False, listGo (walkBlocks f) defs [] False) of {
   (Nothing, Nothing) -> Nothing
-  (t2, d2) -> Just (Block.DefGroup (keep t2 terms) (keep d2 defs))
+  (t2, d2) -> Just (DefGroup (keep t2 terms) (keep d2 defs))
 }
 
-walkInlines :: (Inline.Inline -> String -> e (Maybe Inlines)) -> Inlines -> e (Maybe Inlines)
+walkInlines :: (Inline -> String -> e (Maybe Inlines)) -> Inlines -> e (Maybe Inlines)
 walkInlines f xs = inlinesGo f xs [] False
 
-inlinesGo :: (Inline.Inline -> String -> e (Maybe Inlines)) -> Inlines -> List Inlines -> Bool -> e (Maybe Inlines)
-inlinesGo _ [] acc changed = changed ? Just (joinTexts (List.concat (List.reverse acc))) : Nothing
+inlinesGo :: (Inline -> String -> e (Maybe Inlines)) -> Inlines -> List Inlines -> Bool -> e (Maybe Inlines)
+inlinesGo _ [] acc changed = case changed of { True -> Just (joinTexts (List.concat (List.reverse acc))); False -> Nothing }
 inlinesGo f (x : xs) acc changed = case walkInline f x of {
   Just ys -> inlinesGo f xs (ys : acc) True
   Nothing -> inlinesGo f xs ([x] : acc) changed
 }
 
 -- 地の文には f を当て、ほかのインラインは中を書き換えて元の隠れた欄を受け継ぐ。
-walkInline :: (Inline.Inline -> String -> e (Maybe Inlines)) -> Inline.Inline -> e (Maybe Inlines)
+walkInline :: (Inline -> String -> e (Maybe Inlines)) -> Inline -> e (Maybe Inlines)
 walkInline f x = case textOf x of {
   Just s -> f x s
-  Nothing -> wrap (one (Inline.inherit x)) (rebuiltInline f x)
+  Nothing -> wrap (one (inline::inherit x)) (rebuiltInline f x)
 }
 
-rebuiltInline :: (Inline.Inline -> String -> e (Maybe Inlines)) -> Inline.Inline -> e (Maybe Inline.Inline)
-rebuiltInline f (Inline.CharStyle name xs) = Symbol.name name == "code" ? Nothing : wrap (Inline.CharStyle name) (walkInlines f xs)
-rebuiltInline f (Inline.Color name xs) = wrap (Inline.Color name) (walkInlines f xs)
-rebuiltInline f (Inline.Kenten shape xs) = wrap (Inline.Kenten shape) (walkInlines f xs)
-rebuiltInline f (Inline.Link url xs) = wrap (Inline.Link url) (walkInlines f xs)
-rebuiltInline f (Inline.Lang tag xs) = wrap (Inline.Lang tag) (walkInlines f xs)
-rebuiltInline f (Inline.Note bs) = wrap Inline.Note (walkBlocks f bs)
-rebuiltInline f (Inline.Sidenote bs) = wrap Inline.Sidenote (walkBlocks f bs)
-rebuiltInline f (Inline.Endnote bs) = wrap Inline.Endnote (walkBlocks f bs)
+rebuiltInline :: (Inline -> String -> e (Maybe Inlines)) -> Inline -> e (Maybe Inline)
+rebuiltInline f (CharStyle name xs) = case Symbol.name name == "code" of { True -> Nothing; False -> wrap (CharStyle name) (walkInlines f xs) }
+rebuiltInline f (Color name xs) = wrap (Color name) (walkInlines f xs)
+rebuiltInline f (Kenten shape xs) = wrap (Kenten shape) (walkInlines f xs)
+rebuiltInline f (Link url xs) = wrap (Link url) (walkInlines f xs)
+rebuiltInline f (Lang tag xs) = wrap (Lang tag) (walkInlines f xs)
+rebuiltInline f (Note bs) = wrap Note (walkBlocks f bs)
+rebuiltInline f (Sidenote bs) = wrap Sidenote (walkBlocks f bs)
+rebuiltInline f (Endnote bs) = wrap Endnote (walkBlocks f bs)
 rebuiltInline _ _ = Nothing
 
-textOf :: Inline.Inline -> Maybe String
-textOf (Inline.Text s) = Just s
+textOf :: Inline -> Maybe String
+textOf (Text s) = Just s
 textOf _ = Nothing
 
 -- 隣りあう地の文を一つにする。評価がつなぐのと同じ形にするためである。
 -- つないだ地の文は、前の地の文の原稿の位置を受け継ぐ。
 joinTexts :: Inlines -> Inlines
 joinTexts (x : y : rest) = case (textOf x, textOf y) of {
-  (Just a, Just b) -> joinTexts (Inline.inherit x (Inline.Text (a ++ b)) : rest)
+  (Just a, Just b) -> joinTexts (inline::inherit x (Text (a ++ b)) : rest)
   _ -> x : joinTexts (y : rest)
 }
 joinTexts xs = xs

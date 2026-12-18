@@ -130,12 +130,12 @@ callsFilter command args =
   ( "functions/calls.emet",
     TE.encodeUtf8 $
       T.unlines
-        [ "import Golem.Inline",
-          "import Golem.Block",
-          "pub filter \"calls\" calls :: Blocks -> <command> Blocks",
+        [ "",
+          "",
+          "@filter(\"calls\")\npub calls :: Blocks -> <GolemCommand> Blocks",
           "calls bs = List.concatMap callAfter bs",
-          "callAfter :: Block.Block -> <command> Blocks",
-          "callAfter b = [b, Block.Paragraph Nothing (Inline.call (Block.spanOf b) \"" <> command <> "\" " <> args <> ")]"
+          "callAfter :: Block -> <GolemCommand> Blocks",
+          "callAfter b = [b, Paragraph Nothing (inline::call (block::spanOf b) \"" <> command <> "\" " <> args <> ")]"
         ]
   )
 
@@ -151,7 +151,7 @@ noteNumbers :: [Block] -> [Int]
 noteNumbers bs = [n | is <- inlinesIn bs, Note _ n _ _ <- is]
 
 overEmet :: (FilePath, BS.ByteString)
-overEmet = ("functions/over.emet", "import Golem.Inline\npub inline \"number-text\" over :: Int -> Inlines\nover n = Inline.text (\"N\" ++ String.fromInt n)\n")
+overEmet = ("functions/over.emet", "@inline(\"number-text\")\npub over :: Int -> Inlines\nover n = inline::text (\"N\" ++ String.fromInt n)\n")
 
 sugarCallTests :: TestTree
 sugarCallTests =
@@ -212,14 +212,14 @@ sugarCallTests =
         positionless (runBlocks a) @?= positionless (runBlocks b),
       testCase "root ADR 0608 I7: a call of a command that makes a note is one G02354, nothing, and the numbers of the notes stay" $ do
         let source = "本文[note: 注]。\n"
-        a <- runWith callsToml "" [callsFilter "note" "[Inline.Word \"n1\"]"] source
+        a <- runWith callsToml "" [callsFilter "note" "[Word \"n1\"]"] source
         b <- run "" source
         map (\d -> (diagCode d, diagSeverity d)) (withCode "G02354" (runDiagnostics a)) @?= [(DiagnosticCode "G02354", Error)]
         map diagSpan (withCode "G02354" (runDiagnostics a)) @?= [rangeOf a source 0 source]
         drop 1 (inlinesIn (runBlocks a)) @?= [[]]
         noteNumbers (runBlocks a) @?= noteNumbers (runBlocks b),
       testCase "root ADR 0608 I7: a call of a command that keeps the state is no G02354" $ do
-        a <- runWith callsToml "" [callsFilter "number-text" "[Inline.Word \"6\"]"] "x\n"
+        a <- runWith callsToml "" [callsFilter "number-text" "[Word \"6\"]"] "x\n"
         withCode "G02354" (runDiagnostics a) @?= [],
       testCase "root ADR 0608 I8: ##N## and ##N:S## of the three styles are as [number-text]" $
         forM_ [("##17:tcy##", "[number-text 17 style=tcy]"), ("##6:kanji##", "[number-text 6 style=kanji]"), ("##6:kanji-digits##", "[number-text 6 style=kanji-digits]"), ("##6##", "[number-text 6]")] $ \(sugar, explicit) -> do
@@ -259,32 +259,32 @@ sugarCallTests =
       testCase "root ADR 0608 I15: without the filter the import listed and not used is G05003" $ do
         a <- runWith numberSugar "" [overEmet] "@import functions/over.emet { number-text }\n\n令和六年\n"
         map diagCode (withCode "G05003" (runLint a)) @?= [DiagnosticCode "G05003"],
-      testCase "root ADR 0608 I9: Inline.call of number-text is the number [number-text 6] makes" $ do
-        a <- runWith callsToml "" [callsFilter "number-text" "[Inline.Word \"6\"]"] "x\n"
+      testCase "root ADR 0608 I9: inline::call of number-text is the number [number-text 6] makes" $ do
+        a <- runWith callsToml "" [callsFilter "number-text" "[Word \"6\"]"] "x\n"
         b <- run "" "x\n\n[number-text 6]\n"
         positionless (runBlocks a) @?= positionless (runBlocks b)
         kinds (runDiagnostics a) @?= kinds (runDiagnostics b)
         case drop 1 (inlinesIn (runBlocks a)) of
           [[Number {}]] -> pure ()
           other -> assertFailure (show other),
-      testCase "root ADR 0608 I9: Inline.call of number-text with a style is as the keyword written" $ do
-        a <- runWith callsToml "" [callsFilter "number-text" "[Inline.Word \"6\", Inline.Keyword \"style\" \"kanji\"]"] "x\n"
+      testCase "root ADR 0608 I9: inline::call of number-text with a style is as the keyword written" $ do
+        a <- runWith callsToml "" [callsFilter "number-text" "[Word \"6\", Keyword \"style\" \"kanji\"]"] "x\n"
         b <- run "" "x\n\n[number-text 6 style=kanji]\n"
         positionless (runBlocks a) @?= positionless (runBlocks b)
         kinds (runDiagnostics a) @?= kinds (runDiagnostics b),
-      testCase "root ADR 0608 I9: Inline.call of an unknown name is the code of the source, once, at the range given" $ do
+      testCase "root ADR 0608 I9: inline::call of an unknown name is the code of the source, once, at the range given" $ do
         a <- runWith callsToml "" [callsFilter "nosuchcommand" "[]"] "x\n"
         b <- run "" "x\n\n[nosuchcommand]\n"
         kinds (runDiagnostics a) @?= kinds (runDiagnostics b)
         map diagSpan (own (runDiagnostics a)) @?= [rangeOf a "x\n" 0 "x\n"]
         drop 1 (inlinesIn (runBlocks a)) @?= [[]],
-      testCase "root ADR 0608 I9: Inline.call with a wrong number of arguments is the code of the source, at the range given" $ do
-        a <- runWith callsToml "" [callsFilter "number-text" "[Inline.Word \"6\", Inline.Word \"7\"]"] "x\n"
+      testCase "root ADR 0608 I9: inline::call with a wrong number of arguments is the code of the source, at the range given" $ do
+        a <- runWith callsToml "" [callsFilter "number-text" "[Word \"6\", Word \"7\"]"] "x\n"
         b <- run "" "x\n\n[number-text 6 7]\n"
         kinds (runDiagnostics a) @?= kinds (runDiagnostics b)
         map diagSpan (own (runDiagnostics a)) @?= [rangeOf a "x\n" 0 "x\n" | _ <- own (runDiagnostics a)],
-      testCase "root ADR 0608 I9: Inline.call of number-text with an unknown style is G02162 at the range given" $ do
-        a <- runWith callsToml "" [callsFilter "number-text" "[Inline.Word \"6\", Inline.Keyword \"style\" \"roman\"]"] "x\n"
+      testCase "root ADR 0608 I9: inline::call of number-text with an unknown style is G02162 at the range given" $ do
+        a <- runWith callsToml "" [callsFilter "number-text" "[Word \"6\", Keyword \"style\" \"roman\"]"] "x\n"
         b <- run "" "x\n\n[number-text 6 style=roman]\n"
         positionless (runBlocks a) @?= positionless (runBlocks b)
         kinds (runDiagnostics a) @?= kinds (runDiagnostics b)
