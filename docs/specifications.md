@@ -15375,10 +15375,10 @@ GitHub Actions 用の書き出しテンプレートは `scripts/publication/publ
 
 ### golem suite-lock
 
-`golem suite-lock` は、版 1 の `suite.lock.toml`（[root ADR 0665](adr/0665-suite-lock.md)）の算出、確定、検査を行う。
-`golem suite-lock tree-hash [--repo DIR] [--commit REF]` は、指定した Git リポジトリとコミットツリーの相対パスを UTF-8 順に並べ、6 桁八進モード・パス・内容のそれぞれに 64 ビットビッグエンディアンの長さを前置して連結した SHA-256 を標準出力に返す。
+`golem suite-lock` は、版 1 の `suite.lock.toml`（[root ADR 0665](adr/0665-suite-lock.md)）の算出、確定、検査を担う。
+`golem suite-lock tree-hash [--repo DIR] [--commit REF]` は、指定した Git リポジトリとコミットツリーの相対パスを UTF-8 順に並べ、6 桁八進モード、パス、内容のそれぞれに 64 ビットビッグエンディアンの長さを前置して連結した SHA-256 を標準出力に返す。
 `golem suite-lock finalize --verification-lock FILE [--artifact TOOL:TARGET=FILE]... [--out FILE]` は、署名前の検査用ロックに指定した配布物の名前と SHA-256、および検査用ロック自身の `verification-sha256` を埋め込んだ最終ロックを出力する。
-`golem suite-lock verify --lock FILE [--verification-lock FILE] [--artifact TOOL:TARGET=FILE]... [--abi TOOL=ABI]...` は、ロックの形式と必須ツール九件、任意の検査用ロックの `verification-sha256`、配布物の SHA-256、および期待するツールの ABI を照合し、不一致があれば非零で終了する。
+`golem suite-lock verify --lock FILE [--verification-lock FILE] [--artifact TOOL:TARGET=FILE]... [--abi TOOL=ABI]...` は、ロックの形式と必須ツール九件、任意の検査用ロックの `verification-sha256`、配布物の SHA-256、期待するツールの ABI を照合し、不一致があれば非零で終了する。
 
 ### golem cover
 

@@ -17,6 +17,7 @@ import Control.Monad (forM, forM_, unless)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.Either (lefts)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
@@ -228,7 +229,7 @@ runVerify lockPath mVerPath artSpecs abiSpecs = do
               pure $ case bytesRes of
                 Left err -> Left err
                 Right bs -> verifyToolArtifact lock (artTool spec) (artTarget spec) bs
-            case [e | Left e <- artErrs] of
+            case lefts artErrs of
               (e : _) -> TIO.hPutStrLn stderr e >> pure (ExitFailure 1)
               [] ->
                 if null abiSpecs
