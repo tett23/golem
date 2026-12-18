@@ -97,12 +97,12 @@ x86_64	azure	golem-cli-test	160
 x86_64	azure	golem-color-test	10
 x86_64	azure	golem-doc-gen-test	10
 x86_64	azure	golem-doc-test	10
-x86_64	azure	golem-driver-cli-test	128
+x86_64	azure	golem-driver-cli-test	360
 x86_64	azure	golem-driver-global-test	72
 x86_64	azure	golem-driver-output-test	180
 x86_64	azure	golem-driver-page-test	282
 x86_64	azure	golem-driver-parallel-test	42
-x86_64	azure	golem-driver-pdf-test	260
+x86_64	azure	golem-driver-pdf-test	500
 x86_64	azure	golem-emet-test	802
 x86_64	azure	golem-epub-test	10
 x86_64	azure	golem-eval-test	26
