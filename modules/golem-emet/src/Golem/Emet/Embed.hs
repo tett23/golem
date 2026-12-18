@@ -194,13 +194,13 @@ foreign export ccall "golem_emet_hs_host_effect"
 foreign export ccall "golem_emet_hs_host_module"
   hsHostModuleCallback :: HostModuleCallback
 
-foreign import ccall "&golem_emet_hs_parse"
+foreign import ccall safe "&golem_emet_hs_parse"
   c_hsParseCallback :: FunPtr ParserCallback
 
-foreign import ccall "&golem_emet_hs_host_effect"
+foreign import ccall safe "&golem_emet_hs_host_effect"
   c_hsHostEffectCallback :: FunPtr HostEffectCallback
 
-foreign import ccall "&golem_emet_hs_host_module"
+foreign import ccall safe "&golem_emet_hs_host_module"
   c_hsHostModuleCallback :: FunPtr HostModuleCallback
 
 data EmbedEntry = EmbedEntry
