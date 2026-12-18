@@ -21,7 +21,7 @@ rubyText table seen s = rubyGo table seen s "" [] False
 
 rubyGo :: List (String, String) -> List String -> String -> String -> Inlines -> Bool -> (Maybe Inlines, List String)
 rubyGo table seen rest acc out changed
-  | String.length rest =case = 0 = (changed of { True -> Just (out ++ flush acc); False -> Nothing, seen) }
+  | String.length rest == 0 = (case changed of { True -> Just (out ++ flush acc); False -> Nothing }, seen)
   | otherwise = case firstMatch table rest of {
     Just (w, r) -> case List.any (same w) seen of { True -> rubyGo table seen (String.drop (String.length w) rest) (acc ++ w) out changed; False -> rubyGo table (w : seen) (String.drop (String.length w) rest) "" (out ++ flush acc ++ inline::ruby r (inline::text w)) True }
     Nothing -> rubyGo table seen (String.drop 1 rest) (acc ++ String.take 1 rest) out changed
@@ -44,7 +44,7 @@ replaceText table s = replaceGo table s "" False
 
 replaceGo :: List (String, String) -> String -> String -> Bool -> Maybe Inlines
 replaceGo table rest acc changed
-  | String.length rest =case = 0 = changed of { True -> Just (inline::text acc); False -> Nothing }
+  | String.length rest == 0 = case changed of { True -> Just (inline::text acc); False -> Nothing }
   | otherwise = case firstMatch table rest of {
     Just (w, to) -> replaceGo table (String.drop (String.length w) rest) (acc ++ to) True
     Nothing -> replaceGo table (String.drop 1 rest) (acc ++ String.take 1 rest) changed

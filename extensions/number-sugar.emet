@@ -36,7 +36,7 @@ numberIn t s = case String.contains "##" s of { True -> scan t (String.chars s) 
 -- （後ろから）、made は数を一つでも作ったか。
 scan :: Inline -> List Char -> Nat -> Nat -> List Char -> Inlines -> Bool -> <GolemCommand> Maybe Inlines
 scan t [] i p plain out made = case made of { True -> Just (List.reverse (flush t p i plain out)); False -> Nothing }
-scan t ('#' : '#' : c : rest) i p plain out made = case digit c of { True -> opened t (c; False -> rest) i p plain out made : scan t ('#' : c : rest) (i + 1) p ('#' : plain) out made }
+scan t ('#' : '#' : c : rest) i p plain out made = case digit c of { True -> opened t (c : rest) i p plain out made; False -> scan t ('#' : c : rest) (i + 1) p ('#' : plain) out made }
 scan t (c : rest) i p plain out made = scan t rest (i + 1) p (c : plain) out made
 
 -- `##` の後ろ。i は `##` の位置。中身は、閉じの `##` か、中に書けない字の前までである。
@@ -60,7 +60,7 @@ kept t i j text plain = List.reverse (String.chars (inline::plain (inline::malfo
 -- 中身の字と、その後ろ。
 body :: List Char -> List Char -> (List Char, List Char)
 body [] acc = (List.reverse acc, [])
-body (c : rest) acc = case stop c of { True -> (List.reverse acc, c; False -> rest) : body rest (c : acc) }
+body (c : rest) acc = case stop c of { True -> (List.reverse acc, c : rest); False -> body rest (c : acc) }
 
 stop :: Char -> Bool
 stop c = c == '#' || c == '[' || c == ']' || c == '|' || c == '\\' || c == '\n'

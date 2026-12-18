@@ -11,7 +11,7 @@ taxIncluded n = inline::text (String.fromNat (div (n * 110) 100) ++ "円（税�
 @inline
 @defaults(tax = True, unit = "円")
 pub price :: Nat -> Bool -> String -> Inlines
-price n tax unit = case inline::text (String.fromNat n ++ unit ++ (tax of { True -> "（税込）"; False -> "")) }
+price n tax unit = inline::text (String.fromNat n ++ unit ++ (case tax of { True -> "（税込）"; False -> "" }))
 
 @inline
 @varargs
@@ -34,13 +34,13 @@ row cells = List.map inline::text cells
 
 @inline
 pub repeat :: Nat -> Inlines -> Inlines
-repeat n xs = go n xs []
+repeat n xs = go n 0 xs []
 
 -- a tail recursion
-go :: Int -> Inlines -> Inlines -> Inlines
-go k xs acc
-  | k <= 0 = acc
-  | otherwise = go (k - 1) xs (acc ++ xs)
+go :: Nat -> Nat -> Inlines -> Inlines -> Inlines
+go n k xs acc
+  | k >= n = acc
+  | otherwise = go n (k + 1) xs (acc ++ xs)
 
 pub total :: List Nat -> Nat
 total xs = List.foldl add 0 xs

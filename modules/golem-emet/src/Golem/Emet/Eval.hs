@@ -176,6 +176,7 @@ the function when it is not the span of the call: the value of @filter@
 of the item of [[filters]] for a filter (root ADR 0609). @settings@ are
 the settings of the book the requirement @setting@ reads (root ADR 0614).
 -}
+
 -- | 'Handlers' and 'BookSettings' are re-exported from 'Golem.Emet.Host'.
 
 {- | Calls a top-level function with arguments. @at@ is the span of the

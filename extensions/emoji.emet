@@ -27,7 +27,7 @@ replaceIn x = [x]
 -- 文字（後ろから）、out は出したインライン（後ろから）。
 scan :: Bool -> List Char -> List Char -> Inlines -> Inlines
 scan _ [] plain out = List.reverse (flush plain out)
-scan before (':' : rest) plain out = case case (before of { True -> Nothing; False -> shortcodeAt rest []) of { }
+scan before (':' : rest) plain out = case (case before of { True -> Nothing; False -> shortcodeAt rest [] }) of {
   Just (name, after) -> scan False after [] (List.reverse (emojiFor name) ++ flush plain out)
   Nothing -> scan False rest (':' : plain) out
 }
@@ -43,7 +43,7 @@ flush plain out = Text (String.fromChars (List.reverse plain)) : out
 shortcodeAt :: List Char -> List Char -> Maybe (String, List Char)
 shortcodeAt [] _ = Nothing
 shortcodeAt (':' : after) name = case (List.isEmpty name || startsAlnum after) of { True -> Nothing; False -> Just (String.fromChars (List.reverse name), after) }
-shortcodeAt (c : more) name = case nameChar c of { True -> shortcodeAt more (c; False -> name) : Nothing }
+shortcodeAt (c : more) name = case nameChar c of { True -> shortcodeAt more (c : name); False -> Nothing }
 
 -- 名前の絵文字。表に無い名前は、そのまま残して警告を出す。
 emojiFor :: String -> Inlines

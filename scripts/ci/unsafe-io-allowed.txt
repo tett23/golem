@@ -13,6 +13,7 @@ modules/golem-font/src/Golem/Font.hs:variationGlyph # sofel looks up the base an
 modules/golem-font/src/Golem/Font.hs:shapeUnits # the pure layout shapes texts as it goes; sofel uses a fresh shaping buffer and plan
 modules/golem-font/src/Golem/Font.hs:fontMathTable # the pure math layout reads the immutable OpenType MATH table of a loaded font (root ADR 0640)
 modules/golem-plugin/src/Golem/Plugin.hs:invokeRawFuel # the pure evaluator calls plugins; a fresh wasm instance per call, no imports, fuel and memory limits; the fuel used is counted in instructions (docs/adr/0124)
+modules/golem-emet/src/Golem/Emet/Embed.hs:parserInitLock # registers the immutable in-process Emet parser callback once under an MVar lock (root ADR 0732)
 modules/golem-emet/src/Golem/Emet/Gm.hs:embedBlockFunction # the pure evaluator calls loaded libemet.a entry under per-entry MVar lock with deterministic step/spread limits and immutable handlers (root ADR 0732)
 modules/golem-emet/src/Golem/Emet/Gm.hs:embedBookFilterOf # the pure evaluator calls loaded libemet.a book filter under per-entry MVar lock with deterministic step/spread limits and immutable handlers (root ADR 0732)
 modules/golem-emet/src/Golem/Emet/Gm.hs:embedExprFunction # the pure evaluator calls loaded libemet.a expr function under per-entry MVar lock with deterministic step/spread limits and immutable handlers (root ADR 0732)

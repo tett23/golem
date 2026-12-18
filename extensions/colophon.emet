@@ -88,7 +88,7 @@ pub issued :: String -> Nat -> Nat -> Bool -> Inlines
 issued date e p w = inline::text (issuedLine w date e p)
 
 issuedLine :: Bool -> String -> Nat -> Nat -> String
-issuedLine w date e p = case (w of { True -> isoWareki date; False -> isoDate date) ++ "　" ++ edition e p ++ "発行" }
+issuedLine w date e p = (case w of { True -> isoWareki date; False -> isoDate date }) ++ "　" ++ edition e p ++ "発行"
 
 -- 刷の履歴：刷ごとの発行の日付を古い順に並べると、一つめを第1刷として、
 -- 一行ずつ発行の行を書いた段落を組む。刷り直すたびに日付を一つ足す。

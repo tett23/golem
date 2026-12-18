@@ -73,7 +73,7 @@ stateless f st s = (f s, st)
 -- Walks a list with a function that may change an element; Just the new
 -- list if any element changed.
 listGo :: (s -> a -> (Maybe a, s)) -> s -> List a -> List a -> Bool -> (Maybe (List a), s)
-listGo _ st [] acc changed = case (changed of { True -> Just (List.reverse acc); False -> Nothing, st) }
+listGo _ st [] acc changed = (case changed of { True -> Just (List.reverse acc); False -> Nothing }, st)
 listGo g st (x : xs) acc changed = case g st x of {
   (Just y, st2) -> listGo g st2 xs (y : acc) True
   (Nothing, st2) -> listGo g st2 xs (x : acc) changed
@@ -134,7 +134,7 @@ walkInlines :: (s -> String -> (Maybe Inlines, s)) -> s -> Inlines -> (Maybe Inl
 walkInlines f st xs = inlinesGo f st xs [] False
 
 inlinesGo :: (s -> String -> (Maybe Inlines, s)) -> s -> Inlines -> List Inlines -> Bool -> (Maybe Inlines, s)
-inlinesGo _ st [] acc changed = case (changed of { True -> Just (List.concat (List.reverse acc)); False -> Nothing, st) }
+inlinesGo _ st [] acc changed = (case changed of { True -> Just (List.concat (List.reverse acc)); False -> Nothing }, st)
 inlinesGo f st (x : xs) acc changed = case walkInline f st x of {
   (Just ys, st2) -> inlinesGo f st2 xs (ys : acc) True
   (Nothing, st2) -> inlinesGo f st2 xs ([x] : acc) changed

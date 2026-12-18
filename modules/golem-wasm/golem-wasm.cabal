@@ -32,7 +32,7 @@ executable golem-wasm
   main-is:          Main.hs
   ghc-options:
     -no-hs-main -optl-mexec-model=reactor
-    "-optl-Wl,--export=hs_init,--export=golem_alloc,--export=golem_free,--export=golem_build_pdf,--export=golem_result_len,--export=golem_version"
+    "-optl-Wl,--allow-multiple-definition,--export=hs_init,--export=golem_alloc,--export=golem_free,--export=golem_build_pdf,--export=golem_result_len,--export=golem_version"
   build-depends:
     , base
     , bytestring

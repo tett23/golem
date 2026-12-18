@@ -1190,6 +1190,7 @@ stripCarriedVal = \case
         trimmed =
           if isNodeCtor ctor && not (null stripped)
             then case reverse stripped of
+              (ValCon "$in" _ : rest) -> reverse rest
               (ValInt _ : rest) -> reverse rest
               _ -> stripped
             else stripped

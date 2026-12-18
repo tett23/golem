@@ -62,6 +62,10 @@ function items($, item) {
   return seq(optional(item), repeat(seq($._separator, optional(item))));
 }
 
+function caseItems($, item) {
+  return seq(optional(item), repeat(seq(choice($._separator, ';'), optional(item))));
+}
+
 function commaSep(item) {
   return optional(seq(item, repeat(seq(',', item))));
 }
@@ -135,20 +139,28 @@ module.exports = grammar({
 
     _declaration: $ => choice(
       $.import,
+      $.annotation,
       $.data,
       $.type_alias,
       $.signature,
       $.equation,
     ),
 
+    annotation: $ => seq(
+      '@',
+      field('name', $.variable),
+      optional(seq('(', commaSep(choice($.field_assignment, $._expression)), ')')),
+    ),
+
     comment: _ => token(seq('--', /[^\n]*/)),
 
     // ---------------------------------------------------------- declarations
 
-    // import "fn/lib.emet", import Golem.Inline (root ADR 0616)
+    // import "fn/lib.emet", import Golem.Inline, import golem_host (root ADR 0616, 0732)
     import: $ => seq('import', choice(
       field('path', $.string),
       field('module', alias($._module_name, $.module)),
+      field('module', alias($.variable, $.module)),
     )),
 
     _module_name: _ => /[A-Z][A-Za-z0-9_]*(\.[A-Z][A-Za-z0-9_]*)*/,
@@ -254,7 +266,7 @@ module.exports = grammar({
       '>',
     ),
 
-    requirement: $ => seq(field('kind', alias($.variable, $.requirement_kind)), repeat(field('argument', $.string))),
+    requirement: $ => seq(field('kind', alias(choice($.variable, $._upper), $.requirement_kind)), repeat(field('argument', $.string))),
 
     _row_variable: $ => alias($.variable, $.row_variable),
 
@@ -328,7 +340,7 @@ module.exports = grammar({
       field('scrutinee', $._expression),
       'of',
       '{',
-      items($, $.alternative),
+      caseItems($, $.alternative),
       '}',
     ),
 
@@ -436,17 +448,31 @@ module.exports = grammar({
       field('name', alias($._immediate_upper, $.constructor)),
     ),
 
-    // List.map, String.fromNat
-    qualified_variable: $ => seq(
-      field('module', alias($._upper, $.module)),
-      token.immediate('.'),
-      field('name', alias($._immediate_lower, $.variable)),
+    // List.map, String.fromNat, inline::text
+    qualified_variable: $ => choice(
+      seq(
+        field('module', alias($._upper, $.module)),
+        token.immediate('.'),
+        field('name', alias($._immediate_lower, $.variable)),
+      ),
+      seq(
+        field('module', alias($.variable, $.module)),
+        token.immediate('::'),
+        field('name', alias($._immediate_lower, $.variable)),
+      ),
     ),
 
-    _qualified_function: $ => seq(
-      field('module', alias($._upper, $.module)),
-      token.immediate('.'),
-      field('name', alias($._immediate_lower, $.function)),
+    _qualified_function: $ => choice(
+      seq(
+        field('module', alias($._upper, $.module)),
+        token.immediate('.'),
+        field('name', alias($._immediate_lower, $.function)),
+      ),
+      seq(
+        field('module', alias($.variable, $.module)),
+        token.immediate('::'),
+        field('name', alias($._immediate_lower, $.function)),
+      ),
     ),
 
     variable: _ => /[a-z_][A-Za-z0-9_]*/,

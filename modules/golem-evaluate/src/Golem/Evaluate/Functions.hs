@@ -12,6 +12,8 @@ module Golem.Evaluate.Functions
     requirementHandlers,
     LoadedFunctions (..),
     loadFunctions,
+    LoadedLegacyFunctions (..),
+    loadLegacyFunctions,
     requirementDiagnostics,
     formatFunctionFile,
   )
@@ -30,7 +32,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Emet (formatEmet)
+import Golem.Emet (Program, formatEmet, loadProgram, programRequirements)
 import Golem.Emet.Gm (EmbedProgram, embedProgramRequirements, loadEmbedProgram)
 import Golem.Emet.Host (BookSettings (..), Handlers (..), Req (..), SourceProblem (..), fileHandlers, showReq)
 import Golem.Evaluate.Plugins (maxDataBytes)
@@ -115,8 +117,33 @@ project, the texts of the editor by their paths, the first FileId of the
 .emet, given in the order they are read, and the manifest. ADR 0162 calls
 it with the .emet that @import of .gm and [[filters]] reach.
 -}
+-- | Legacy Haskell Emet functions loaded for LSP until root ADR 0733.
+data LoadedLegacyFunctions = LoadedLegacyFunctions
+  { llfDiagnostics :: ![Diagnostic],
+    llfSources :: !(Map FileId SourceInfo),
+    llfProgram :: !(Maybe Program)
+  }
+
 loadFunctions :: Files -> Map FilePath Text -> FileId -> Manifest -> [FilePath] -> IO LoadedFunctions
-loadFunctions files overlay (FileId base) manifest roots = do
+loadFunctions files overlay base manifest roots = do
+  (diags, sources, prog) <- loadFunctionsWith loadEmbedProgram (requirementDiagnostics manifest) files overlay base roots
+  pure (LoadedFunctions diags sources prog)
+
+-- | Legacy Haskell Emet loader used by LSP until root ADR 0733.
+loadLegacyFunctions :: Files -> Map FilePath Text -> FileId -> Manifest -> [FilePath] -> IO LoadedLegacyFunctions
+loadLegacyFunctions files overlay base manifest roots = do
+  (diags, sources, prog) <- loadFunctionsWith loadProgram (requirementDiagnosticsWith programRequirements manifest) files overlay base roots
+  pure (LoadedLegacyFunctions diags sources prog)
+
+loadFunctionsWith ::
+  ((FilePath -> IO (Either SourceProblem (FileId, BS.ByteString))) -> [FilePath] -> IO ([Diagnostic], Maybe a)) ->
+  (a -> [Diagnostic]) ->
+  Files ->
+  Map FilePath Text ->
+  FileId ->
+  [FilePath] ->
+  IO ([Diagnostic], Map FileId SourceInfo, Maybe a)
+loadFunctionsWith loader reqDiagsOf files overlay (FileId base) roots = do
   next <- newIORef base
   infos <- newIORef Map.empty
   let source p =
@@ -129,11 +156,11 @@ loadFunctions files overlay (FileId base) manifest roots = do
             modifyIORef' next (+ 1)
             modifyIORef' infos (Map.insert (FileId n) (SourceInfo rel (mkLineIndex (TE.decodeUtf8Lenient bytes))))
             pure (Right (FileId n, bytes))
-  (ds, program) <- loadEmbedProgram source roots
+  (ds, program) <- loader source roots
   sources <- readIORef infos
-  let reqDiags = maybe [] (requirementDiagnostics manifest) program
+  let reqDiags = maybe [] reqDiagsOf program
       diags = ds <> reqDiags
-  pure (LoadedFunctions diags sources (if any isError diags then Nothing else program))
+  pure (diags, sources, if any isError diags then Nothing else program)
 
 {- | E05104 at each requirement of a signature of the program that
 [functions.requires] does not have, with the line to add to
@@ -141,9 +168,12 @@ manifest.toml; G03004 instead for a path that differs from one of the
 manifest only in case.
 -}
 requirementDiagnostics :: Manifest -> EmbedProgram -> [Diagnostic]
-requirementDiagnostics manifest program =
+requirementDiagnostics = requirementDiagnosticsWith embedProgramRequirements
+
+requirementDiagnosticsWith :: (a -> [(Req, SrcSpan)]) -> Manifest -> a -> [Diagnostic]
+requirementDiagnosticsWith reqsOf manifest program =
   [ d
-  | (ReqFile p, sp) <- embedProgramRequirements program,
+  | (ReqFile p, sp) <- reqsOf program,
     not (Set.member p allowed),
     let d = case [o | o <- Set.toList allowed, T.toLower o == T.toLower p] of
           other : _ -> diagnostic "G03004" Error sp ("大文字と小文字だけが異なるパスです: " <> p <> " と " <> other)

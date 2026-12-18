@@ -60,7 +60,7 @@ kept t i j text plain = List.reverse (String.chars (inline::plain (inline::malfo
 
 -- まだ出していない文字（後ろから）の末尾の漢字の連なりと、その前の文字（後ろから）。
 baseOf :: List Char -> List Char -> (List Char, List Char)
-baseOf (c : rest) acc = case kanji c of { True -> baseOf rest (c; False -> acc) : (acc, c : rest) }
+baseOf (c : rest) acc = case kanji c of { True -> baseOf rest (c : acc); False -> (acc, c : rest) }
 baseOf [] acc = (acc, [])
 
 -- Unicode の Han の文字（Scripts.txt の Han）と、`々`、`〆`、`ヶ`。

@@ -51,7 +51,7 @@ bigUnit i = case List.at i ["", "万", "億", "兆", "京"] of {
 @inline
 @defaults(units = False)
 pub yen :: Nat -> Bool -> Inlines
-yen n units = case inline::text ((units of { True -> withUnits n; False -> commas n) ++ "円") }
+yen n units = inline::text ((case units of { True -> withUnits n; False -> commas n }) ++ "円")
 
 -- 位取りの漢数字（千二百三十四）。0 は〇、京の位まで。
 -- 原稿からは呼べず、ほかの .emet のファイルが使う。数を漢数字で組む

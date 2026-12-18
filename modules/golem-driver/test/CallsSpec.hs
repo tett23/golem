@@ -35,19 +35,19 @@ import Test.Tasty.Hedgehog (testProperty)
 book :: Text
 book =
   T.unlines
-    [ "",
+    [ "import golem_host",
       "",
       "@inline(\"tax-included\")\npub taxIncluded :: Nat -> Inlines",
       "taxIncluded n = inline::text (String.fromNat (div (n * 11) 10) ++ \"円\")",
       "",
       "@defaults(tax = True, unit = \"円\")\n@inline\npub price :: Nat -> Bool -> String -> Inlines",
-      "price n tax unit = inline::text (String.fromNat n ++ unit ++ (tax ? \"（税込）\" : \"\"))",
+      "price n tax unit = inline::text (String.fromNat n ++ unit ++ (case tax of { True -> \"（税込）\"; False -> \"\" }))",
       "",
       "@inline(\"emph-twice\")\npub emphTwice :: Inlines -> Inlines",
-      "emphTwice xs = inline::style \"strong\" (xs ++ xs)",
+      "emphTwice xs = inline::style :strong (xs ++ xs)",
       "",
       "@inline(\"first-text\")\npub firstText :: Inlines -> Inlines",
-      "firstText (Text s : _) = inline::text (\"[\" ++ s ++ \"]\")",
+      "firstText (x : _) = case x of { Text s -> inline::text (\"[\" ++ s ++ \"]\"); _ -> [] }",
       "firstText _ = []",
       "",
       "@varargs\n@inline\npub tags :: String -> List String -> Inlines",
@@ -63,7 +63,7 @@ book =
       "heading = [Heading 1 (HeadingAttrs Nothing Nothing False False) (inline::text \"見出し\")]",
       "",
       "@block\npub styled :: Blocks",
-      "styled = block::styled \"nonexistent\" (inline::text \"x\")",
+      "styled = block::styled :nonexistent (inline::text \"x\")",
       "",
       "pub total :: List Nat -> Nat",
       "total xs = List.foldl add 0 xs",
@@ -85,7 +85,7 @@ keywordBook :: Text
 keywordBook =
   T.unlines
     [ "@defaults(tax = True, unit = \"円\")\npub yen :: Nat -> Bool -> String -> String",
-      "yen n tax unit = String.fromNat n ++ unit ++ (tax ? \"（税込）\" : \"\")",
+      "yen n tax unit = String.fromNat n ++ unit ++ (case tax of { True -> \"（税込）\"; False -> \"\" })",
       "",
       "pub positional :: Nat -> Bool -> String -> String",
       "positional n tax unit = yen n tax unit",
@@ -218,7 +218,7 @@ callsTests =
           e <- evaluated tmp
           sort (codesIn e) @?= ["G02121", "G02121", "G02121"],
       testCase "root ADR 0398 I6: two generated separator names at one span resolve separately" $
-        withBook [("a.gm", "@import functions/scene.emet * as scene\n\n@scene.two\n")] [("style.toml", "[separators.scene]\nkind = \"text\"\ntext = \"＊\"\n[separators.rule]\nkind = \"rule\"\n"), ("functions/scene.emet", "@block\npub two :: Blocks\ntwo = block::separator \"scene\" ++ block::separator \"rule\"\n")] "" $ \tmp -> do
+        withBook [("a.gm", "@import functions/scene.emet * as scene\n\n@scene.two\n")] [("style.toml", "[separators.scene]\nkind = \"text\"\ntext = \"＊\"\n[separators.rule]\nkind = \"rule\"\n"), ("functions/scene.emet", "import golem_host\n@block\npub two :: Blocks\ntwo = block::separator :scene ++ block::separator :rule\n")] "" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= []
           map (Map.size . bookSeparators) (maybe [] pure (evBook e)) @?= [2],
@@ -329,7 +329,7 @@ callsTests =
           e <- evaluated tmp
           codesIn e @?= ["G02119", "G02120", "G02121", "G02122", "G02123"],
       testCase "pub fn in the expression context; a function that is no pub fn is G02100 (root ADR 0547), which tells why" $
-        withBook [("a.gm", imported "[= book.total([1, 2])]、[= book.sum(1, 2, 3)]、[= book.sum()]\n\n[= book.helper()]\n")] [("functions/book.emet", book)] "" $ \tmp -> do
+        withBook [("a.gm", imported "[= book.total([1, 2])]、[= book.sum(1, 2, 3)]、[= book.sum()]\n\n[= book.rule()]\n")] [("functions/book.emet", book)] "" $ \tmp -> do
           e <- evaluated tmp
           codesIn e @?= ["G02100"]
           take 1 (texts e "a.gm") @?= [["3、6、0"]]
@@ -384,16 +384,16 @@ callsTests =
       testCase "root ADR 0461 I1, I6: a .emet with an error of types: G02279 at each call through its namespace" $
         withBook [("a.gm", imported "[book.x 1]\n\n@book.y\n\n[= book.z(1)]\n")] [("functions/book.emet", badEmet)] "" $ \tmp -> do
           e <- evaluated tmp
-          sort (codesIn e) @?= ["E02101", "G02279", "G02279", "G02279"],
+          sort (codesIn e) @?= ["G02279", "G02279", "G02279", "emet/E02101"],
       testCase "root ADR 0461 I1, I6: { total } of a .emet with an error of types and [= total(1)] twice: its error and G02279 twice" $
         withBook [("a.gm", "@import functions/book.emet { total }\n\n[= total(1)]\n\n[= total(1)]\n")] [("functions/book.emet", badEmet)] "" $ \tmp -> do
           e <- evaluated tmp
-          sort (codesIn e) @?= ["E02101", "G02279", "G02279"]
+          sort (codesIn e) @?= ["G02279", "G02279", "emet/E02101"]
           [diagMessage d | d <- evDiagnostics e, diagCode d == DiagnosticCode "G02279"] @?= replicate 2 ".emet の誤りのため、この名前を呼べません: total",
       testCase "root ADR 0461 I1: a name of a .emet with an error and one of a .emet without, called once each: G02279 twice" $
         withBook [("a.gm", "@import functions/bad.emet { f }\n@import functions/good.emet { g }\n\n[= f(1)]\n\n[= g(1)]\n")] [("functions/bad.emet", badEmet), ("functions/good.emet", "pub g :: Nat -> Nat\ng n = n\n")] "" $ \tmp -> do
           e <- evaluated tmp
-          sort (codesIn e) @?= ["E02101", "G02279", "G02279"],
+          sort (codesIn e) @?= ["G02279", "G02279", "emet/E02101"],
       testCase "root ADR 0461 I6: the calls of a .emet without errors are as before" $
         withBook [("a.gm", "@import functions/good.emet { g }\n\n[= g(1)]\n")] [("functions/good.emet", "pub g :: Nat -> Nat\ng n = n\n")] "" $ \tmp -> do
           e <- evaluated tmp
@@ -469,5 +469,5 @@ callsTests =
       testCase "the diagnostics of a .emet point into it" $
         withBook [("a.gm", imported "[book.x]\n")] [("functions/book.emet", "@inline\npub f :: Nat -> Inlines\nf n = n\n")] "" $ \tmp -> do
           e <- evaluated tmp
-          sort [siPath si | d <- evDiagnostics e, diagCode d == DiagnosticCode "E02101", Just si <- [Map.lookup (spanFile (diagSpan d)) (evAssetSources e)]] @?= ["functions/book.emet"]
+          sort [siPath si | d <- evDiagnostics e, diagCode d == DiagnosticCode "emet/E02101", Just si <- [Map.lookup (spanFile (diagSpan d)) (evAssetSources e)]] @?= ["functions/book.emet"]
     ]

@@ -31,7 +31,7 @@ emojiIn t s = case String.contains ":" s of { True -> scan t False (String.chars
 -- 絵文字を一つでも置き換えたか。
 scan :: Inline -> Bool -> List Char -> Nat -> Nat -> List Char -> Inlines -> Bool -> Maybe Inlines
 scan t _ [] i p plain out made = case made of { True -> Just (List.reverse (flush t p i plain out)); False -> Nothing }
-scan t before (':' : rest) i p plain out made = case case (before of { True -> Nothing; False -> shortcodeAt rest []) of { }
+scan t before (':' : rest) i p plain out made = case (case before of { True -> Nothing; False -> shortcodeAt rest [] }) of {
   Just (name, after) -> replaced t name after (i + 2 + String.length name) i p plain out made
   Nothing -> scan t False rest (i + 1) p (':' : plain) out made
 }
@@ -50,7 +50,7 @@ replaced t name after j i p plain out made = case emojiOf name of {
 shortcodeAt :: List Char -> List Char -> Maybe (String, List Char)
 shortcodeAt [] _ = Nothing
 shortcodeAt (':' : after) name = case (List.isEmpty name || startsAlnum after) of { True -> Nothing; False -> Just (String.fromChars (List.reverse name), after) }
-shortcodeAt (c : more) name = case nameChar c of { True -> shortcodeAt more (c; False -> name) : Nothing }
+shortcodeAt (c : more) name = case nameChar c of { True -> shortcodeAt more (c : name); False -> Nothing }
 
 startsAlnum :: List Char -> Bool
 startsAlnum (c : _) = alnum c

@@ -30,7 +30,7 @@ pad3 n
 @inline
 @defaults(digits = False)
 pub kansuji :: Nat -> Bool -> Inlines
-kansuji n digits = case inline::text (digits of { True -> kanjiDigits n; False -> kanji n) }
+kansuji n digits = inline::text (case digits of { True -> kanjiDigits n; False -> kanji n })
 
 -- The kansuji of a number with the units of place, up to 京; 〇 for 0.
 pub kanji :: Nat -> String

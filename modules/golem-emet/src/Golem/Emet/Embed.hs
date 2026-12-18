@@ -26,6 +26,7 @@ module Golem.Emet.Embed
     callEntry,
     callEntryWithConfig,
     callEntryWithWarnings,
+    callEntryRawWithWarnings,
     callEntryNamed,
     callEntryNamedWithConfig,
     appendPrelude,
@@ -37,9 +38,9 @@ where
 import Codec.CBOR.Read (deserialiseFromBytes)
 import Codec.CBOR.Term (Term (..), decodeTerm, encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
-import Control.Concurrent.MVar (MVar, newMVar, withMVar)
-import Control.Monad (when)
+import Control.Concurrent.MVar (MVar, modifyMVar, newMVar, readMVar, withMVar)
 import Control.Exception (bracket, evaluate)
+import Control.Monad (when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
@@ -50,7 +51,7 @@ import Data.List (find, isPrefixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, mapMaybe)
-import Data.Ratio ((%), denominator, numerator)
+import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -64,9 +65,15 @@ import Golem.Emet.Host (BookSettings (..), EmbedValue (..), Handlers (..), noHan
 import Golem.Emet.IR (decodeBlocksValue, decodeInlinesValue, emptyCarried)
 import Golem.Syntax (Diagnostic, FileId (..), Severity (..), diagnostic, mkSpan)
 import Numeric.Natural (Natural)
+import Peg.Grammar.Check qualified as PGCheck
+import Peg.Grammar.Interpret qualified as PGInterp
+import Peg.Grammar.Parser qualified as PGParser
+import Peg.Grammar.Templates qualified as PGTemplates
+import Peg.Runtime.Entry qualified as PREntry
 import System.Directory (doesDirectoryExist, doesFileExist, listDirectory)
 import System.Environment (getExecutablePath, lookupEnv, setEnv)
 import System.FilePath (takeDirectory, takeFileName, (</>))
+import System.IO.Unsafe (unsafePerformIO)
 import System.Info (os)
 import Text.Read (readMaybe)
 
@@ -93,6 +100,13 @@ type HostModuleCallback =
   Ptr CChar ->
   CSize ->
   Ptr (Ptr CChar) ->
+  Ptr CSize ->
+  IO CInt
+
+type ParserCallback =
+  Ptr Word8_ ->
+  CSize ->
+  Ptr (Ptr Word8_) ->
   Ptr CSize ->
   IO CInt
 
@@ -156,6 +170,15 @@ foreign import ccall safe "golem_emet_ide_query_cbor"
 
 foreign import ccall safe "golem_emet_bytes_free"
   c_bytesFree :: Ptr Word8_ -> CSize -> CSize -> IO ()
+
+foreign import ccall safe "golem_emet_set_parser_callback"
+  c_setParserCallback :: FunPtr ParserCallback -> IO CInt
+
+foreign import ccall safe "golem_emet_grammar_source"
+  c_grammarSource :: Ptr (Ptr Word8_) -> Ptr CSize -> Ptr CSize -> IO ()
+
+foreign import ccall "wrapper"
+  mkParserCallback :: ParserCallback -> IO (FunPtr ParserCallback)
 
 foreign import ccall "wrapper"
   mkHostEffectCallback :: HostEffectCallback -> IO (FunPtr HostEffectCallback)
@@ -685,7 +708,14 @@ callEntryWithConfig entry cfg fnName args =
 
 -- | Call an exported function in the loaded entry module, returning value, steps, and host warnings.
 callEntryWithWarnings :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64, [Diagnostic]))
-callEntryWithWarnings entry cfg fnName args = withMVar (eeLock entry) $ \_ -> do
+callEntryWithWarnings = callEntryWithWarningsUsing decodeEmbedValue
+
+-- | Like 'callEntryWithWarnings', but leaves @GolemInline@/@GolemBlock@ values as 'ValCon'/'ValList' for caller-side 'Carried' decoding.
+callEntryRawWithWarnings :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64, [Diagnostic]))
+callEntryRawWithWarnings = callEntryWithWarningsUsing (decodeEmbedValueWith False)
+
+callEntryWithWarningsUsing :: (Term -> Either EmbedError EmbedValue) -> EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64, [Diagnostic]))
+callEntryWithWarningsUsing decoder entry cfg fnName args = withMVar (eeLock entry) $ \_ -> do
   writeIORef (eeHandlers entry) (eccHandlers cfg)
   writeIORef (eeWarnings entry) []
   let configFields =
@@ -713,7 +743,7 @@ callEntryWithWarnings entry cfg fnName args = withMVar (eeLock entry) $ \_ -> do
           Nothing -> pure (Left (EmbedDecodeFailed "missing `value` field in call response"))
           Just valTerm ->
             let steps = maybe 0 fromIntegral (lookupField "stats" term >>= lookupInt "steps")
-             in pure (fmap (\v -> (v, steps, warnings)) (decodeEmbedValue valTerm))
+             in pure (fmap (\v -> (v, steps, warnings)) (decoder valTerm))
 
 -- | Release resources held by a loaded entry.
 closeEntry :: EmbedEntry -> IO ()
@@ -929,28 +959,35 @@ golemDataInfo ctor = case ctor of
   _ -> ("Inline", TString "golem::types")
 
 decodeEmbedValue :: Term -> Either EmbedError EmbedValue
-decodeEmbedValue = \case
+decodeEmbedValue = decodeEmbedValueWith True
+
+decodeEmbedValueWith :: Bool -> Term -> Either EmbedError EmbedValue
+decodeEmbedValueWith decodeIr = \case
   TList xs
-    | not (null xs),
+    | decodeIr,
+      not (null xs),
       all isGolemInlineTerm xs -> do
         rs <- mapM termToEmbedData xs
         case decodeInlinesValue emptyCarried (mkSpan (FileId 0) 0 0) (ValList rs) of
           Left err -> Left (EmbedDecodeFailed err)
           Right ins -> Right (ValInlines ins)
-    | not (null xs),
+    | decodeIr,
+      not (null xs),
       all isGolemBlockTerm xs -> do
         rs <- mapM termToEmbedData xs
         case decodeBlocksValue emptyCarried (mkSpan (FileId 0) 0 0) (ValList rs) of
           Left err -> Left (EmbedDecodeFailed err)
           Right bs -> Right (ValBlocks bs)
-    | otherwise -> ValList <$> mapM decodeEmbedValue xs
+    | otherwise -> ValList <$> mapM (decodeEmbedValueWith decodeIr) xs
   TMap [(TString "$data", obj)]
-    | isGolemInlineObj obj -> do
+    | decodeIr,
+      isGolemInlineObj obj -> do
         r <- dataObjToEmbedData obj
         case decodeInlinesValue emptyCarried (mkSpan (FileId 0) 0 0) (ValList [r]) of
           Left err -> Left (EmbedDecodeFailed err)
           Right ins -> Right (ValInlines ins)
-    | isGolemBlockObj obj -> do
+    | decodeIr,
+      isGolemBlockObj obj -> do
         r <- dataObjToEmbedData obj
         case decodeBlocksValue emptyCarried (mkSpan (FileId 0) 0 0) (ValList [r]) of
           Left err -> Left (EmbedDecodeFailed err)
@@ -974,7 +1011,7 @@ decodeEmbedValue = \case
     Just (c, rest) | T.null rest -> Right (ValChar c)
     _ -> Left (EmbedDecodeFailed ("invalid $char: " <> s))
   TMap [(TString "$symbol", TString s)] -> Right (ValSymbol s)
-  TMap [(TString "$tuple", TList xs)] -> ValTuple <$> mapM decodeEmbedValue xs
+  TMap [(TString "$tuple", TList xs)] -> ValTuple <$> mapM (decodeEmbedValueWith decodeIr) xs
   other -> Left (EmbedDecodeFailed ("unsupported CBOR value: " <> T.pack (show other)))
 
 isGolemInlineTerm :: Term -> Bool
@@ -1043,31 +1080,80 @@ parseRationalText s = case T.splitOn "/" s of
     if den == 0 then Nothing else Just (num % den)
   _ -> Nothing
 
+{-# NOINLINE parserInitLock #-}
+parserInitLock :: MVar Bool
+parserInitLock = unsafePerformIO (newMVar False)
+
+ensureInProcessParser :: IO Bool
+ensureInProcessParser = do
+  done <- readMVar parserInitLock
+  if done
+    then pure True
+    else modifyMVar parserInitLock $ \already ->
+      if already
+        then pure (True, True)
+        else do
+          (_, gramBytes) <- callOutBytes (\p l c -> c_grammarSource p l c >> pure 0)
+          case TE.decodeUtf8' gramBytes of
+            Left _ -> pure (False, False)
+            Right gramTxt ->
+              case PGParser.parseGrammar gramTxt >>= PGTemplates.expandTemplates >>= \g -> PGCheck.check g >>= \a -> snd (PGInterp.interpreterIgnoringPredicates g a) of
+                Left _ -> pure (False, False)
+                Right ip -> do
+                  cb <- mkParserCallback (inProcessParser ip)
+                  rc <- c_setParserCallback cb
+                  if rc == 0
+                    then pure (True, True)
+                    else do
+                      freeHaskellFunPtr cb
+                      pure (False, False)
+  where
+    inProcessParser ip srcPtr srcLen outPtr outLen = do
+      if srcPtr == nullPtr
+        then pure 2
+        else do
+          bs <- unsafePackCStringLen (castPtr srcPtr, fromIntegral srcLen)
+          let (code, cborBs) = PREntry.parseCborCst (\t -> PGInterp.interpretRecover ip Nothing t) (PGInterp.interpreterKindName ip) bs
+          if BS.null cborBs
+            then do
+              poke outPtr nullPtr
+              poke outLen 0
+              pure (fromIntegral code)
+            else do
+              let len = BS.length cborBs
+              buf <- mallocBytes len
+              unsafeUseAsCStringLen cborBs $ \(p, l) -> copyBytes buf (castPtr p) l
+              poke outPtr buf
+              poke outLen (fromIntegral len)
+              pure (fromIntegral code)
+
 ensurePegHsEnv :: IO ()
 ensurePegHsEnv = do
-  existing <- lookupEnv "PEG_HS"
-  when (existing == Nothing) $ do
-    exe <- getExecutablePath
-    case findDistDir exe of
-      Nothing -> pure ()
-      Just distDir -> do
-        let planPath = distDir </> "cache" </> "plan.json"
-            exeSuffix = if os == "mingw32" then "peg-hs.exe" else "peg-hs"
-        hasPlan <- doesFileExist planPath
-        planBin <-
-          if hasPlan
-            then do
-              bytes <- BS.readFile planPath
-              pure (extractPegHsBin exeSuffix (TE.decodeUtf8Lenient bytes))
-            else pure Nothing
-        foundBin <- case planBin of
-          Just b -> do
-            ok <- doesFileExist b
-            if ok then pure (Just b) else findBuiltPegHs (distDir </> "build") exeSuffix
-          Nothing -> findBuiltPegHs (distDir </> "build") exeSuffix
-        case foundBin of
-          Just binPath -> setEnv "PEG_HS" binPath
-          Nothing -> pure ()
+  inProcOk <- ensureInProcessParser
+  when (not inProcOk) $ do
+    existing <- lookupEnv "PEG_HS"
+    when (existing == Nothing) $ do
+      exe <- getExecutablePath
+      case findDistDir exe of
+        Nothing -> pure ()
+        Just distDir -> do
+          let planPath = distDir </> "cache" </> "plan.json"
+              exeSuffix = if os == "mingw32" then "peg-hs.exe" else "peg-hs"
+          hasPlan <- doesFileExist planPath
+          planBin <-
+            if hasPlan
+              then do
+                bytes <- BS.readFile planPath
+                pure (extractPegHsBin exeSuffix (TE.decodeUtf8Lenient bytes))
+              else pure Nothing
+          foundBin <- case planBin of
+            Just b -> do
+              ok <- doesFileExist b
+              if ok then pure (Just b) else findBuiltPegHs (distDir </> "build") exeSuffix
+            Nothing -> findBuiltPegHs (distDir </> "build") exeSuffix
+          case foundBin of
+            Just binPath -> setEnv "PEG_HS" binPath
+            Nothing -> pure ()
   where
     findBuiltPegHs buildDir exeSuffix = do
       hasBuild <- doesDirectoryExist buildDir

@@ -638,6 +638,7 @@ rowsOfSig sig = maybe id (:) (sigRow sig) (go (sigType sig))
 paths from the root (docs/adr/0161), which the driver reads when the
 project is loaded.
 -}
+
 -- | 'fileHandlers' is re-exported from 'Golem.Emet.Host'.
 
 {- | Calls a function of a module of the program with the handlers of the

@@ -365,7 +365,7 @@ callNameSpan bytes sp name =
 
 -- | The functions of the .emet of the project (docs/adr/0162), when they loaded.
 programOf :: Workspace -> Maybe Program
-programOf ws = wsEvaluated ws >>= evFunctions
+programOf ws = wsEvaluated ws >>= evLegacyFunctions
 
 {- | The namespaces of the .emet a source imports, with their paths: from
 its syntax, so that a file being typed with an error keeps them.

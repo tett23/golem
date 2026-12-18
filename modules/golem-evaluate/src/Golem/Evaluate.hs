@@ -9,6 +9,7 @@ module Golem.Evaluate
     evRecheckPdfSourceFor,
     evaluateProject,
     evaluateProjectWith,
+    evaluateProjectWithLegacyFunctions,
     evaluateProjectWithCache,
     evaluateProjectWithBookChecks,
     evaluateLoose,
@@ -69,8 +70,9 @@ import Golem.Bibliography.Names qualified as BibNames
 import Golem.Bibliography.Style qualified as Bib
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
+import Golem.Emet qualified as Emet
 import Golem.Emet.Embed (EmbedExport (..), EmbedExportKind (..), ResolvedExport (..))
-import Golem.Emet.Gm (EmbedProgram, embedBookFilterOf, embedFilterOf, embedFunctionNamespaces, embedProgramExports, embedProgramRequirements, embedSeparatorFunction)
+import Golem.Emet.Gm (EmbedProgram, bookFilterOf, embedBookFilterOf, embedFilterOf, embedFunctionNamespaces, embedProgramExports, embedProgramRequirements, embedSeparatorFunction, filterOf, functionNamespaces)
 import Golem.Emet.Host (BookSettings (..), Handlers (..), Req (..), noHandlers)
 import Golem.Eval.Builtin (unPluginCommandName)
 import Golem.Eval.Expr (embedValue, evalExpr, plainEnv)
@@ -83,7 +85,7 @@ import Golem.Eval.PdfStatic (pdfSourceDiagnostics)
 import Golem.Eval.Value
 import Golem.Evaluate.Bundled (declareBundledImport, withBundledCommands)
 import Golem.Evaluate.Cache (evalCacheKey, loadEvalCache, saveEvalCache)
-import Golem.Evaluate.Functions (LoadedFunctions (..), RequiredFiles (..), loadFunctions, loadRequiredFiles, requiredFileSet, requirementHandlers)
+import Golem.Evaluate.Functions (LoadedFunctions (..), LoadedLegacyFunctions (..), RequiredFiles (..), loadFunctions, loadLegacyFunctions, loadRequiredFiles, requiredFileSet, requirementHandlers)
 import Golem.Evaluate.Plugins (FunctionFilter, HostContext (..), LoadedPlugins (..), defaultCacheDir, loadPlugins)
 import Golem.Evaluate.ProjectVars (projectVarDiagnostics, projectVarTexts)
 import Golem.Evaluate.TitleFormats (localTitleFormatDiagnostics, resolveTitleFormats, titleFormatSetDiagnostics, titleFormatStyleDiagnostics, titleFormatsOf)
@@ -141,6 +143,7 @@ data Evaluated = Evaluated
     {- | the functions of the .emet the project uses (docs/adr/0162): the
     program, Nothing after an error, and the .emet read
     -} evFunctions :: !(Maybe EmbedProgram),
+    evLegacyFunctions :: !(Maybe Emet.Program),
     evFunctionSources :: !(Map FileId SourceInfo),
     -- | Findings of the PDF source pass, evaluated only for PDF targets.
     evPdfStaticByFile :: !(Map FileId [Diagnostic]),
@@ -238,6 +241,11 @@ evaluateProjectWithBookChecks ::
   IO (Either ProjectFailure (Evaluated, [Diagnostic]))
 evaluateProjectWithBookChecks = evaluateProjectWithBookChecksCached Nothing
 
+-- | Like 'evaluateProjectWith', using the legacy Haskell Emet loader for LSP until root ADR 0733.
+evaluateProjectWithLegacyFunctions :: Files -> Map FilePath Text -> Profile -> FilePath -> IO (Either ProjectFailure Evaluated)
+evaluateProjectWithLegacyFunctions files overlay profile root =
+  fmap (fmap fst) (evaluateProjectInternal True Nothing Nothing files overlay profile root)
+
 evaluateProjectWithBookChecksCached ::
   Maybe FilePath ->
   Maybe (Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]) ->
@@ -246,7 +254,18 @@ evaluateProjectWithBookChecksCached ::
   Profile ->
   FilePath ->
   IO (Either ProjectFailure (Evaluated, [Diagnostic]))
-evaluateProjectWithBookChecksCached evalCacheDir bookChecks files overlay profile root = do
+evaluateProjectWithBookChecksCached = evaluateProjectInternal False
+
+evaluateProjectInternal ::
+  Bool ->
+  Maybe FilePath ->
+  Maybe (Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]) ->
+  Files ->
+  Map FilePath Text ->
+  Profile ->
+  FilePath ->
+  IO (Either ProjectFailure (Evaluated, [Diagnostic]))
+evaluateProjectInternal useLegacy evalCacheDir bookChecks files overlay profile root = do
   lp <- loadProjectWithImportDeclaration declareBundledImport files overlay root
   case lp of
     Left f -> pure (Left f)
@@ -277,20 +296,45 @@ evaluateProjectWithBookChecksCached evalCacheDir bookChecks files overlay profil
           required <- loadRequiredFiles files overlay (projectManifestFile project) (projectManifestText project) manifest0
           -- the functions of the .emet of @import and [[filters]] (docs/adr/0162)
           (filterRootDiags, emetRoots) <- functionRoots files project style
-          functions <-
-            if null emetRoots
-              then pure (LoadedFunctions [] Map.empty Nothing)
-              else loadFunctions files overlay (functionsFileBase project) manifest0 emetRoots
           let handlers = requirementHandlers (bookSettings style) required
-              table = functionTableOf handlers project emetRoots functions
-              functionFilter = functionFilterOf handlers project (lfProgram functions)
-              filterNameDiags = unknownFilters project (lfProgram functions)
+          (fnDiags, fnSources, fnProg, fnLegacyProg, table, functionFilter, filterNameDiags, readsSettings) <-
+            if useLegacy
+              then do
+                lf <-
+                  if null emetRoots
+                    then pure (LoadedLegacyFunctions [] Map.empty Nothing)
+                    else loadLegacyFunctions files overlay (functionsFileBase project) manifest0 emetRoots
+                pure
+                  ( llfDiagnostics lf,
+                    llfSources lf,
+                    Nothing,
+                    llfProgram lf,
+                    legacyFunctionTableOf handlers project emetRoots lf,
+                    legacyFunctionFilterOf handlers project (llfProgram lf),
+                    legacyUnknownFilters project (llfProgram lf),
+                    or [True | Just p <- [llfProgram lf], (ReqSetting _, _) <- Emet.programRequirements p]
+                  )
+              else do
+                functions <-
+                  if null emetRoots
+                    then pure (LoadedFunctions [] Map.empty Nothing)
+                    else loadFunctions files overlay (functionsFileBase project) manifest0 emetRoots
+                pure
+                  ( lfDiagnostics functions,
+                    lfSources functions,
+                    lfProgram functions,
+                    Nothing,
+                    functionTableOf handlers project emetRoots functions,
+                    functionFilterOf handlers project (lfProgram functions),
+                    unknownFilters project (lfProgram functions),
+                    or [True | Just p <- [lfProgram functions], (ReqSetting _, _) <- embedProgramRequirements p]
+                  )
           LoadedPlugins hookE checkWarnings pluginSources <- loadPlugins root overlay cacheDir (projectManifestFile project) (projectManifestText project) (lockFileId project) (fromMaybe "" lockText) (dataFileBase project) (hostContext style) functionFilter manifest0
           -- after the plugins failed, a name one might have given is G02282 (root ADR 0461)
           let (pluginErrors, hook) = either (,noPlugins {phFailed = True}) ([],) hookE
               -- the warnings of the checks of the data (docs/adr/0120) do not stop the plugins
-              pluginDiags = pluginErrors <> checkWarnings <> rqDiagnostics required <> filterRootDiags <> lfDiagnostics functions <> filterNameDiags
-              functionFiles = Set.fromList [siPath si | si <- Map.elems (lfSources functions)]
+              pluginDiags = pluginErrors <> checkWarnings <> rqDiagnostics required <> filterRootDiags <> fnDiags <> filterNameDiags
+              functionFiles = Set.fromList [siPath si | si <- Map.elems fnSources]
               pluginCommands = sort (map unPluginCommandName (Map.keys (phCommands hook)))
               -- G03111 and G03112 of {vars.<name>} of the running heads, once for the project (docs/adr/0185)
               -- and G03297 to G03299 of the title formats of style.toml, once for each slot (root ADR 0463)
@@ -300,7 +344,6 @@ evaluateProjectWithBookChecksCached evalCacheDir bookChecks files overlay profil
               pitchDiags = linePitchDiagnostics styleFid (fromMaybe "" styleText) style <> pathStyleWarnings styleFid (fromMaybe "" styleText) style <> displayMathStyleWarnings styleFid (fromMaybe "" styleText)
               -- style.toml, which the context comes from, when a plugin asks for it (docs/adr/0121)
               -- or a signature of .emet asks for setting (root ADR 0614): the LSP watches it
-              readsSettings = or [True | Just p <- [lfProgram functions], (ReqSetting _, _) <- embedProgramRequirements p]
               contextFiles = Set.fromList ["style.toml" | not (null (phContextNames hook)) || readsSettings]
               pdfCheck settings source
                 | hasErrors (sfSyntaxDiagnostics source) = []
@@ -340,7 +383,7 @@ evaluateProjectWithBookChecksCached evalCacheDir bookChecks files overlay profil
                   staticDiags = concatMap fst (Map.elems checks)
                   staticBook = bookDiagnostics checks
                   projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> staticDiags
-              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (\_ _ -> (Nothing, [])) (\current -> reeval profile current style assets citeKeys hook table) pluginCommands (lfProgram functions) (lfSources functions) pdfByFile intentDiags pdfCheck, staticBook))
+              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (\_ _ -> (Nothing, [])) (\current -> reeval profile current style assets citeKeys hook table) pluginCommands fnProg fnLegacyProg fnSources pdfByFile intentDiags pdfCheck, staticBook))
             else do
               let manifest = manifest0
                   -- one G03007 for each name, in the order of the chapters (golem-project ADR 0006)
@@ -355,7 +398,7 @@ evaluateProjectWithBookChecksCached evalCacheDir bookChecks files overlay profil
               let assets = laAssets loaded
               -- G03026 and G03003 of the bibliography, for every target (golem-doc ADR 0004)
               (bibDiags, citeKeys, records) <- loadBibliographyRecords files project
-              emetBytes <- forM (Map.elems (lfSources functions)) (\si -> (siPath si,) <$> readMaybeBytes files (siPath si))
+              emetBytes <- forM (Map.elems fnSources) (\si -> (siPath si,) <$> readMaybeBytes files (siPath si))
               let checks = checksFor assets citeKeys
                   staticBook = bookDiagnostics checks
                   projectKey =
@@ -381,13 +424,13 @@ evaluateProjectWithBookChecksCached evalCacheDir bookChecks files overlay profil
                     let bookTable = table {ftFilterFiles = Set.insert (sfPath sf) (ftFilterFiles table)}
                     pure (withFileStyles (erStyles r) (projectEvalContext profile current style assets citeKeys hook bookTable fid sf))
                   reassemble current values =
-                    let (assembled, diagnostics) = assembleResults (phChannels hook) handlers (lfProgram functions) (contextOf current values) style styleFid (fromMaybe "" styleText) manifest current projectDiags values
+                    let (assembled, diagnostics) = assembleResults (phChannels hook) handlers fnProg (contextOf current values) style styleFid (fromMaybe "" styleText) manifest current projectDiags values
                      in case assembled of
                           Nothing -> (Nothing, diagnostics)
                           Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved, diagnostics <> extra)
                   (book, s1Diags) = reassemble project results
                   again current = reeval profile current style assets citeKeys hook table
-              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> lfSources functions) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands (lfProgram functions) (lfSources functions) pdfByFile intentDiags pdfCheck, staticBook))
+              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands fnProg fnLegacyProg fnSources pdfByFile intentDiags pdfCheck, staticBook))
 
 {- | PDF-only findings of the source walk (root ADR 0516). Target selection
 remains with the caller, so these diagnostics never prevent web output.
@@ -1197,6 +1240,41 @@ unknownFilters project = \case
          | BookFilterDecl emet name _ site <- manifestBookFilters (projectManifest project),
            Right rel <- [normalizeRelative emet],
            Nothing <- [embedBookFilterOf noHandlers p rel name]
+         ]
+  where
+    at = fromMaybe (mkSpan (projectManifestFile project) 0 0)
+    hint text = maybe "" (const text)
+
+legacyFunctionTableOf :: Handlers -> Project -> [FilePath] -> LoadedLegacyFunctions -> FunctionTable
+legacyFunctionTableOf hs project roots lf =
+  let filterFiles = Set.fromList [rel | FilterDecl (FilterFunction _) _ fs _ _ _ <- manifestFilters (projectManifest project), f <- fs, Right rel <- [normalizeRelative f]]
+   in case llfProgram lf of
+        Just p -> FunctionTable (functionNamespaces hs p) False filterFiles
+        Nothing
+          | null roots -> noFunctions
+          | otherwise -> FunctionTable Map.empty True filterFiles
+
+legacyFunctionFilterOf :: Handlers -> Project -> Maybe Emet.Program -> FunctionFilter
+legacyFunctionFilterOf hs project program emet name site _path commands doc = do
+  p <- program
+  rel <- either (const Nothing) Just (normalizeRelative emet)
+  f <- filterOf hs p rel name
+  let bytes = maybe 0 (lengthWord8 . sfText) (Map.lookup (docFile doc) (projectSources project))
+  pure (f site bytes commands doc)
+
+legacyUnknownFilters :: Project -> Maybe Emet.Program -> [Diagnostic]
+legacyUnknownFilters project = \case
+  Nothing -> []
+  Just p ->
+    [ diagnostic "G03141" Error (at site) ("function の .emet にないフィルタです: " <> T.pack emet <> " の " <> name <> hint "。本のフィルタなので、[[book-filters]] に書きます" (bookFilterOf noHandlers p rel name))
+    | FilterDecl (FilterFunction emet) name _ _ site _ <- manifestFilters (projectManifest project),
+      Right rel <- [normalizeRelative emet],
+      Nothing <- [filterOf noHandlers p rel name]
+    ]
+      <> [ diagnostic "G03141" Error (at site) ("function の .emet にない本のフィルタです: " <> T.pack emet <> " の " <> name <> hint "。ファイルのフィルタなので、[[filters]] に書きます" (filterOf noHandlers p rel name))
+         | BookFilterDecl emet name _ site <- manifestBookFilters (projectManifest project),
+           Right rel <- [normalizeRelative emet],
+           Nothing <- [bookFilterOf noHandlers p rel name]
          ]
   where
     at = fromMaybe (mkSpan (projectManifestFile project) 0 0)

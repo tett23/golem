@@ -83,6 +83,7 @@ source-repository-package
   location: https://github.com/tett23/peg-hs
   tag: 14cf6ae045563b9c17905bcbac091714ecbfddab
   subdir: packages/peg-runtime
+          packages/peg-grammar
 
 -- docs/adr/0202 section 2: cborg of the upstream commit, which builds on
 -- 32-bit targets; 0.2.10.0 of Hackage does not

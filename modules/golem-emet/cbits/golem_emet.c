@@ -153,6 +153,32 @@ int32_t golem_emet_explain_cbor(
   return rc;
 }
 
+static int32_t parser_trampoline(
+    void *user_data,
+    const uint8_t *src,
+    size_t src_len,
+    uint8_t **out_cbor,
+    size_t *out_len
+) {
+  GolemEmetParserFn fn = (GolemEmetParserFn)user_data;
+  if (!fn) return 2;
+  return fn(src, src_len, out_cbor, out_len);
+}
+
+static void parser_free(void *user_data, uint8_t *ptr, size_t len) {
+  (void)user_data;
+  (void)len;
+  free(ptr);
+}
+
+int32_t golem_emet_set_parser_callback(GolemEmetParserFn fn) {
+  return emet_set_parser_callback(parser_trampoline, parser_free, (void *)fn);
+}
+
+void golem_emet_grammar_source(uint8_t **out_ptr, size_t *out_len, size_t *out_cap) {
+  write_out(emet_grammar_source(), out_ptr, out_len, out_cap);
+}
+
 void golem_emet_bytes_free(uint8_t *ptr, size_t len, size_t cap) {
   EmetBytes buf = {ptr, len, cap};
   emet_buffer_free(buf);
