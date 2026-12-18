@@ -12,9 +12,8 @@
 :::
 集合 $A$ から $B$ への関係 $f \subseteq A \times B$ が次の条件を満たすとき、$f$ を $A$ から $B$ への[strong: 写像]といい、$f \colon A \to B$ と書く。
 
-@label eq-maps-graph
 ```math
-\forall a \in A,\ \exists!\, b \in B,\ (a, b) \in f
+\forall a \in A,\ \exists!\, b \in B,\ (a, b) \in f \label{eq-maps-graph}
 ```
 
 ここで $\exists!$ は「ちょうど一つ存在する」を表す。$(a, b) \in f$ のとき $b = f(a)$ と書き、$a \mapsto f(a)$ とも表す。$A$ を $f$ の[strong: 定義域]、$B$ を[strong: 終域]という。
@@ -55,13 +54,12 @@
 - 包含写像 $\iota \colon S \to A$、$s \mapsto s$。ここで $S \subseteq A$ である。
 - 絶対値 $\mathbb{R} \to \mathbb{R}$ や、次のように場合分けで定める写像 $g \colon \mathbb{Z} \to \mathbb{Z}$。
 
-@label eq-maps-cases
 ```math
 g(n) =
 \begin{cases}
 n / 2 & (n \text{ が偶数のとき}) \\
 3n + 1 & (n \text{ が奇数のとき})
-\end{cases}
+\end{cases} \label{eq-maps-cases}
 ```
 
 場合分けで写像を定めるときは、場合が $A$ を漏れなく、重なりなく覆っていることを確かめる必要がある。重なる場合があれば、そこで値が一致していなければならない。
@@ -112,7 +110,6 @@ f^{-1}(B \setminus T_1) &= A \setminus f^{-1}(T_1) \label{eq-maps-pre-comp}
 :::
 式 [ref-number eq-maps-image-cup] を示す。$b$ について、次の同値が成り立つ。
 
-@nonumber
 ```math
 \begin{aligned}
 b \in f(S_1 \cup S_2)
@@ -166,7 +163,6 @@ f^{-1}\Bigl(\bigcap_{i \in I} T_i\Bigr) &= \bigcap_{i \in I} f^{-1}(T_i) \label{
 :::
 式 [ref-number eq-maps-family-cap] を示す。ほかの二つも同じ形の言い換えで示せる。$a \in A$ について、次の同値が成り立つ。
 
-@nonumber
 ```math
 \begin{aligned}
 a \in f^{-1}\Bigl(\bigcap_{i \in I} T_i\Bigr)
@@ -250,7 +246,6 @@ a \in f^{-1}\Bigl(\bigcap_{i \in I} T_i\Bigr)
 :::
 例 [ref-number ex-maps-examples] の場合分けの写像 $g$ を調べる。$g(n) = 4$ となる $n$ は、偶数なら $n/2 = 4$ から $n = 8$、奇数なら $3n + 1 = 4$ から $n = 1$ である。したがって次が成り立ち、$g$ は単射ではない。
 
-@nonumber
 ```math
 g^{-1}(\{4\}) = \{1, 8\}
 ```
@@ -279,9 +274,8 @@ A \arrow[r, "f"] \arrow[rd, "g \circ f"'] & B \arrow[d, "g"] \\
 :::
 $f \colon A \to B$、$g \colon B \to C$、$h \colon C \to D$ について、次が成り立つ。
 
-@label eq-maps-assoc
 ```math
-h \circ (g \circ f) = (h \circ g) \circ f, \qquad f \circ \mathrm{id}_A = f = \mathrm{id}_B \circ f
+h \circ (g \circ f) = (h \circ g) \circ f, \qquad f \circ \mathrm{id}_A = f = \mathrm{id}_B \circ f \label{eq-maps-assoc}
 ```
 :::
 
@@ -336,9 +330,8 @@ $f$ が全単射なら、各 $b \in B$ に対し $f(a) = b$ となる $a$ がち
 
 たとえば $f \colon \mathbb{R} \to \mathbb{R}$、$f(x) = 2x + 1$ は全単射であり、逆写像は次の式で与えられる。
 
-@label eq-maps-inverse-example
 ```math
-f^{-1}(y) = \frac{y - 1}{2}
+f^{-1}(y) = \frac{y - 1}{2} \label{eq-maps-inverse-example}
 ```
 
 定理 [ref-number thm-maps-inverse] の二つの条件を片方ずつに分けると、単射と全射がそれぞれ特徴づけられる。$g \circ f = \mathrm{id}_A$ を満たす $g$ を $f$ の[strong: 左逆]、$f \circ h = \mathrm{id}_B$ を満たす $h$ を[strong: 右逆]という。
@@ -365,27 +358,25 @@ $A \neq \emptyset$ とし、$f \colon A \to B$ とする。$f$ が単射であ�
 @label ex-maps-restriction
 @style example
 :::
-$\sin \colon \mathbb{R} \to \mathbb{R}$ は単射でも全射でもない。しかし定義域を区間 $I = [-\pi/2, \pi/2]$ に制限し、終域を $[-1, 1]$ に狭めた写像 $I \to [-1, 1]$ は全単射になる。その逆写像が $\arcsin \colon [-1, 1] \to I$ である。逆三角関数は、このように制限を経て定義される。
+$\sin \colon \mathbb{R} \to \mathbb{R}$ は単射でも全射でもない。しかし定義域を区間 $I = \lbrack -\pi/2, \pi/2]$ に制限し、終域を $\lbrack -1, 1]$ に狭めた写像 $I \to \lbrack -1, 1]$ は全単射になる。その逆写像が $\arcsin \colon \lbrack -1, 1] \to I$ である。逆三角関数は、このように制限を経て定義される。
 :::
 
 [strong: 特性関数。] 集合 $X$ の部分集合 $S$ に対し、次の写像 $\chi_S \colon X \to \{0, 1\}$ を $S$ の[strong: 特性関数]という。
 
-@label eq-maps-characteristic
 ```math
 \chi_S(x) =
 \begin{cases}
 1 & (x \in S) \\
 0 & (x \notin S)
-\end{cases}
+\end{cases} \label{eq-maps-characteristic}
 ```
 
 特性関数を使うと、集合の演算が数の演算に変わる。たとえば $\chi_{S \cap T}(x) = \chi_S(x)\,\chi_T(x)$、$\chi_{X \setminus S}(x) = 1 - \chi_S(x)$ が成り立つ。
 
 [strong: 写像の集合。] 集合 $A$ から $B$ への写像全体の集合を $B^A$ と書く。$A$ と $B$ が有限集合なら、$A$ の各要素ごとに行き先を $\lvert B \rvert$ 通り選べるので、次が成り立つ。
 
-@label eq-maps-count
 ```math
-\lvert B^A \rvert = \lvert B \rvert^{\lvert A \rvert}
+\lvert B^A \rvert = \lvert B \rvert^{\lvert A \rvert} \label{eq-maps-count}
 ```
 
 $B^A$ という記号は、この等式から来ている。$A = \emptyset$ のとき、$B^{\emptyset}$ は空写像ただ一つからなる。
@@ -401,9 +392,8 @@ $\varphi \in \{0, 1\}^X$ に対して $\Psi(\varphi) = \varphi^{-1}(\{1\})$ と�
 
 [strong: 写像の族と直積。] 集合 $I$ から集合への対応 $i \mapsto X_i$ を、$I$ で添字づけた集合の族といい、$(X_i)_{i \in I}$ と書く。その[strong: 直積]を次のように定める。
 
-@label eq-maps-product
 ```math
-\prod_{i \in I} X_i = \Bigl\{\, x \colon I \to \bigcup_{i \in I} X_i \Bigm| \forall i \in I,\ x(i) \in X_i \,\Bigr\}
+\prod_{i \in I} X_i = \Bigl\{\, x \colon I \to \bigcup_{i \in I} X_i \Bigm| \forall i \in I,\ x(i) \in X_i \,\Bigr\} \label{eq-maps-product}
 ```
 
 $x(i)$ を $x_i$ と書けば、直積の要素は「各 $i$ に $X_i$ の要素を一つずつ割り当てたもの」$(x_i)_{i \in I}$ である。$I = \{1, 2\}$ のときは、$x$ を組 $(x_1, x_2)$ と同一視すれば、$X_1 \times X_2$ と同じものになる。すべての $X_i$ が同じ集合 $X$ なら、$\prod_{i \in I} X_i = X^I$ である。$x \mapsto x_i$ で定まる写像 $p_i \colon \prod_{i \in I} X_i \to X_i$ を、第 $i$ 成分への[strong: 射影]という。
@@ -437,9 +427,8 @@ X_1 & X_1 \times X_2 \arrow[l, "p_1"] \arrow[r, "p_2"'] & X_2
 
 [strong: 標準射影。] 集合 $A$ 上の同値関係 $\sim$ について、各要素をその同値類に移す写像
 
-@label eq-maps-projection
 ```math
-\pi \colon A \to A/{\sim}, \qquad \pi(a) = [a]
+\pi \colon A \to A/{\sim}, \qquad \pi(a) = [a] \label{eq-maps-projection}
 ```
 
 を[strong: 標準射影]という。どの同値類も代表元を持つので、$\pi$ は全射である。また $\pi(a) = \pi(a')$ と $a \sim a'$ は、第 [ref-number ch-rel] 章で見たとおり同値である。
@@ -449,7 +438,7 @@ X_1 & X_1 \times X_2 \arrow[l, "p_1"] \arrow[r, "p_2"'] & X_2
 @label thm-maps-factor
 @style theorem
 :::
-$f \colon A \to B$ とし、$\pi \colon A \to A/{\sim_f}$ を標準射影とする。$\bar{f}([a]) = f(a)$ で定まる写像 $\bar{f} \colon A/{\sim_f} \to f(A)$ は全単射であり、包含写像 $\iota \colon f(A) \to B$ について $f = \iota \circ \bar{f} \circ \pi$ が成り立つ（図 [ref-number fig-maps-factor]）。
+$f \colon A \to B$ とし、$\pi \colon A \to A/{\sim_f}$ を標準射影とする。$\bar{f}(\lbrack a]) = f(a)$ で定まる写像 $\bar{f} \colon A/{\sim_f} \to f(A)$ は全単射であり、包含写像 $\iota \colon f(A) \to B$ について $f = \iota \circ \bar{f} \circ \pi$ が成り立つ（図 [ref-number fig-maps-factor]）。
 :::
 
 @label fig-maps-factor
@@ -462,9 +451,9 @@ A/{\sim_f} \arrow[r, "\bar{f}"'] & f(A) \arrow[u, "\iota"']
 
 @style proof
 :::
-$\bar{f}$ が写像として定まることを、まず確かめる。$[a] = [a']$ なら $a \sim_f a'$、すなわち $f(a) = f(a')$ なので、$\bar{f}([a])$ の値は代表元の選び方によらない。
+$\bar{f}$ が写像として定まることを、まず確かめる。$\lbrack a] = \lbrack a']$ なら $a \sim_f a'$、すなわち $f(a) = f(a')$ なので、$\bar{f}(\lbrack a])$ の値は代表元の選び方によらない。
 
-$\bar{f}([a]) = \bar{f}([a'])$ なら $f(a) = f(a')$ なので $[a] = [a']$ であり、$\bar{f}$ は単射である。$f(A)$ の要素は $f(a) = \bar{f}([a])$ と書けるので、$\bar{f}$ は全射である。最後の等式は、各 $a$ について $\iota(\bar{f}(\pi(a))) = f(a)$ となることから従う。
+$\bar{f}(\lbrack a]) = \bar{f}(\lbrack a'])$ なら $f(a) = f(a')$ なので $\lbrack a] = \lbrack a']$ であり、$\bar{f}$ は単射である。$f(A)$ の要素は $f(a) = \bar{f}(\lbrack a])$ と書けるので、$\bar{f}$ は全射である。最後の等式は、各 $a$ について $\iota(\bar{f}(\pi(a))) = f(a)$ となることから従う。
 :::
 
 この定理は、どんな写像も「全射、全単射、単射」の三段に分けられることを述べている。同値関係と写像という二つの章の題材は、ここで一つにつながる。
@@ -479,5 +468,5 @@ $\bar{f}([a]) = \bar{f}([a'])$ なら $f(a) = f(a')$ なので $[a] = [a']$ で�
 + 定理 [ref-number thm-maps-product] の $h = (f_1, f_2)$ について、$h$ が単射であることと、「$f_1(c) = f_1(c')$ かつ $f_2(c) = f_2(c')$ なら $c = c'$」が同値であることを示せ。
 + $f \colon A \to B$ と $g \colon B \to C$ がともに全単射のとき、$(g \circ f)^{-1} = f^{-1} \circ g^{-1}$ を示せ。
 + 部分集合 $S, T \subseteq X$ について、$\chi_{S \cup T} = \chi_S + \chi_T - \chi_S \chi_T$ を示せ。これを使って、有限集合について $\lvert S \cup T \rvert = \lvert S \rvert + \lvert T \rvert - \lvert S \cap T \rvert$ を導け。
-+ $f \colon \mathbb{Z} \to \mathbb{Z}/3\mathbb{Z}$、$f(n) = [n]$ について、同値関係 $\sim_f$ は何か。定理 [ref-number thm-maps-factor] の $\bar{f}$ を具体的に書け。
++ $f \colon \mathbb{Z} \to \mathbb{Z}/3\mathbb{Z}$、$f(n) = \lbrack n]$ について、同値関係 $\sim_f$ は何か。定理 [ref-number thm-maps-factor] の $\bar{f}$ を具体的に書け。
 + 写像 $f \colon A \to B$ は、関係として $A \times B$ の部分集合である。$f$ の逆関係 $f^{-1} \subseteq B \times A$ が $B$ から $A$ への写像になるのは、$f$ が全単射のときに限ることを示せ。

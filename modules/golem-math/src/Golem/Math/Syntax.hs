@@ -36,6 +36,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR (MathExpr (..))
 import Golem.Math.Symbols
 import Golem.Syntax.Span (SrcSpan)
+import Text.Read (readMaybe)
 
 data Style = SDisplay | SText | SScript | SScriptScript
   deriving stock (Eq, Ord, Show, Enum, Bounded)
@@ -1152,6 +1153,9 @@ mathExprToNode = \case
     ("mover", [b, up]) -> NOver Op (mathExprToNodes b) (Just (mathExprToNodes up)) Nothing
     ("munder", [b, lo]) -> NOver Op (mathExprToNodes b) Nothing (Just (mathExprToNodes lo))
     ("merror", [MathAtom t]) -> NError (T.dropWhile (== '\\') t)
+    ("mspace", [MathAtom t]) ->
+      let em = fromMaybe 0 (T.stripSuffix "em" t >>= readMaybe . T.unpack :: Maybe Double)
+       in NSpace (toRational em * 18)
     _ -> NGroup (concatMap mathExprToNodes args)
   where
     textToNode cls t = case T.uncons t of

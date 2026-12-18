@@ -31,9 +31,8 @@ $\mathbb{F}_p$ の元は $p$ 個しかないので、点はすべて数え上げ
 
 数え上げの手順は、次の公式にまとめられる。$\left(\frac{t}{p}\right)$ はルジャンドル記号で、$t$ が $0$ でない平方数なら $1$、平方数でないなら $-1$、$t \equiv 0$ なら $0$ である。
 
-@label eq-count
 ```math
-\# E(\mathbb{F}_p) = p + 1 + \sum_{x \in \mathbb{F}_p} \left( \frac{x^3 + ax + b}{p} \right)
+\# E(\mathbb{F}_p) = p + 1 + \sum_{x \in \mathbb{F}_p} \left( \frac{x^3 + ax + b}{p} \right) \label{eq-count}
 ```
 
 各 $x$ について、$f(x)$ が $0$ でない平方数なら二点、$0$ なら一点、平方数でないなら点がない。これは $1 + \left(\frac{f(x)}{p}\right)$ 個と書けるので、$x$ について足して $O$ の一個を加えると、式 [ref-number eq-count] になる。ルジャンドル記号は、オイラーの規準 $\left(\frac{t}{p}\right) \equiv t^{(p-1)/2} \pmod{p}$ で計算できる。
@@ -69,9 +68,8 @@ $y \neq 0$ の点 $(x, y)$ には、いつも $(x, p - y)$ が対になる。$-y
 @style theorem
 $\mathbb{F}_p$ 上の楕円曲線 $E$ について、$a_p = p + 1 - \# E(\mathbb{F}_p)$ とおくと、次の不等式が成り立つ。
 
-@label eq-hasse
 ```math
-\lvert a_p \rvert \le 2\sqrt{p}
+\lvert a_p \rvert \le 2\sqrt{p} \label{eq-hasse}
 ```
 
 定理 [ref-number thm-hasse] は、1930 年代にハッセが証明した。証明には、$\mathbb{F}_p$ の代数的閉包の上で $(x, y) \mapsto (x^p, y^p)$ と定める[strong: フロベニウス写像] $\phi$ を使う。$E(\mathbb{F}_p)$ は $\phi$ で動かない点の全体なので、$\# E(\mathbb{F}_p)$ は写像 $1 - \phi$ の次数に等しい。次数を二次形式として調べると、$\phi$ は $\phi^2 - a_p \phi + p = 0$ を満たし、その判別式 $a_p^2 - 4p$ が負または $0$ であることが示される。これが式 [ref-number eq-hasse] である。
@@ -105,7 +103,7 @@ $\mathbb{F}_p$ 上の楕円曲線 $E$ について、$a_p = p + 1 - \# E(\mathbb
 
 正規化した値 $a_p/(2\sqrt{p})$ は $-1$ と $1$ の間にあるが、その分布は一様ではない。複素数の掛け算の対称性を持たない曲線では、$a_p/(2\sqrt{p}) = \cos\theta_p$ と書いたときの角度 $\theta_p$ が、$\frac{2}{\pi}\sin^2\theta$ の密度で分布することが知られている。これを[strong: 佐藤・テイト予想]といい、2011 年までにテイラーらによって証明された。図 [ref-number fig-hasse] で点が中央に多く端に少ないのは、この分布の反映である。
 
-図 [ref-number fig-sato-tate] は、$5 \le p < 20000$ の $2259$ 個の素数（$p = 23$ を除く）について $\theta_p$ を求め、区間 $[0, \pi]$ を十二等分して数えた割合を、区間の幅で割って描いたものである。破線の密度 $\frac{2}{\pi}\sin^2\theta$ とよく合っている。$\theta_p$ が $\pi/2$ に近い、すなわち $a_p$ が $0$ に近い素数が多く、$\theta_p$ が $0$ や $\pi$ に近い、すなわち $a_p$ がハッセの上限に近い素数は少ない。
+図 [ref-number fig-sato-tate] は、$5 \le p < 20000$ の $2259$ 個の素数（$p = 23$ を除く）について $\theta_p$ を求め、区間 $\lbrack 0, \pi]$ を十二等分して数えた割合を、区間の幅で割って描いたものである。破線の密度 $\frac{2}{\pi}\sin^2\theta$ とよく合っている。$\theta_p$ が $\pi/2$ に近い、すなわち $a_p$ が $0$ に近い素数が多く、$\theta_p$ が $0$ や $\pi$ に近い、すなわち $a_p$ がハッセの上限に近い素数は少ない。
 
 @label fig-sato-tate
 ```tikz caption="曲線 $E_1$ の $\theta_p$ の分布（実線）と、密度 $\frac{2}{\pi}\sin^2\theta$（破線）" alt="横軸 0 から pi の階段状のヒストグラムが、中央が高く両端が低い山形をなし、同じ形の破線の曲線とほぼ重なっている図"
@@ -123,7 +121,7 @@ $\mathbb{F}_p$ 上の楕円曲線 $E$ について、$a_p = p + 1 - \# E(\mathbb
 @style theorem
 $\mathbb{F}_p$ 上の楕円曲線について、正の整数 $n_1$, $n_2$ があって、$n_1$ は $n_2$ と $p - 1$ を割り切り、$E(\mathbb{F}_p) \cong \mathbb{Z}/n_1 \oplus \mathbb{Z}/n_2$ となる。
 
-$E(\mathbb{F}_p)$ は複素数の上の $E[n]$ と同じく高々二つの巡回群の和である。$n_1 \mid p - 1$ という条件は、$1$ の $n_1$ 乗根が $\mathbb{F}_p$ になければならないことから来る。$E_1(\mathbb{F}_7)$ は $n_1 = 1$, $n_2 = 12$ の場合である。
+$E(\mathbb{F}_p)$ は複素数の上の $E\lbrack n]$ と同じく高々二つの巡回群の和である。$n_1 \mid p - 1$ という条件は、$1$ の $n_1$ 乗根が $\mathbb{F}_p$ になければならないことから来る。$E_1(\mathbb{F}_7)$ は $n_1 = 1$, $n_2 = 12$ の場合である。
 
 ## 拡大体の上の点の個数
 
@@ -133,9 +131,8 @@ $\mathbb{F}_p$ のほかに、$p^n$ 個の元からなる有限体 $\mathbb{F}_{
 @label thm-extension-count
 $\alpha$, $\beta$ を二次方程式 $t^2 - a_p t + p = 0$ の二つの根とする。このとき、すべての $n \ge 1$ について次の式が成り立つ。
 
-@label eq-extension-count
 ```math
-\# E(\mathbb{F}_{p^n}) = p^n + 1 - \alpha^n - \beta^n
+\# E(\mathbb{F}_{p^n}) = p^n + 1 - \alpha^n - \beta^n \label{eq-extension-count}
 ```
 
 証明には、フロベニウス写像 $\phi$ が二次方程式 $\phi^2 - a_p \phi + p = 0$ を満たすことと、$\phi^n$ で動かない点の全体が $E(\mathbb{F}_{p^n})$ であることを使う。ここでは結果だけを使う。ハッセの定理から $a_p^2 \le 4p$ なので、$\alpha$ と $\beta$ は互いに共役な複素数であり、$\lvert \alpha \rvert = \lvert \beta \rvert = \sqrt{p}$ となる。したがって、定理 [ref-number thm-extension-count] からすべての $n$ についてのハッセの不等式 $\lvert \# E(\mathbb{F}_{p^n}) - p^n - 1 \rvert \le 2p^{n/2}$ が従う。

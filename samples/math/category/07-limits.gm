@@ -50,9 +50,8 @@ $\mathcal{J}$ を小さな圏とする。圏 $\mathcal{C}$ の中の形 $\mathca
 @style definition
 図式 $D \colon \mathcal{J} \to \mathcal{C}$ 上の[strong: 錐]とは、対象 $L$ と、$\mathcal{J}$ の各対象 $j$ ごとの射 $\lambda_j \colon L \to D_j$ の族の組 $(L, (\lambda_j)_j)$ であって、$\mathcal{J}$ の任意の射 $u \colon i \to j$ について式 [ref-number c7-eq-cone] を満たすものである。$L$ を錐の[strong: 頂点]、各 $\lambda_j$ を錐の[strong: 脚]と呼ぶ。
 
-@label c7-eq-cone
 ```math
-D(u) \circ \lambda_i = \lambda_j
+D(u) \circ \lambda_i = \lambda_j \label{c7-eq-cone}
 ```
 
 式 [ref-number c7-eq-cone] は、図 [ref-number c7-fig-cone] の三角形が $\mathcal{J}$ のすべての射について可換であることを言っている。頂点 $L$ を上に、図式を下に描くと、頂点から図式へ広がる射の束が円錐のように見える。これが名前の由来である。
@@ -171,9 +170,8 @@ X_0 \arrow[r, hook] \arrow[drr, hook, bend right=20] & X_1 \arrow[r, hook] \arro
 
 圏がどの極限を持つかを一つずつ確かめるのは手間がかかる。ところが、積とイコライザさえあれば、ほかのすべての極限を組み立てられる。図式 $D \colon \mathcal{J} \to \mathcal{C}$ について、二つの積を次のように置く。
 
-@label c7-eq-pq
 ```math
-P = \prod_{j \in \operatorname{Ob}(\mathcal{J})} D_j, \qquad Q = \prod_{u \colon i \to j} D_j
+P = \prod_{j \in \operatorname{Ob}(\mathcal{J})} D_j, \qquad Q = \prod_{u \colon i \to j} D_j \label{c7-eq-pq}
 ```
 
 $Q$ の積は $\mathcal{J}$ のすべての射 $u \colon i \to j$ にわたり、$u$ に対応する成分は行き先 $D_j$ である。射影を $\pi_j \colon P \to D_j$, $\pi_u \colon Q \to D_j$ と書く。積の普遍性により、二つの射 $s, t \colon P \to Q$ を、各 $u \colon i \to j$ について次の式で定めることができる。
@@ -207,9 +205,8 @@ $\mathcal{J}$ は小さいので、$P$ と $Q$ は小さな積であり、存在
 
 定理 [ref-number c7-thm-construct] を $\mathbf{Set}$ に当てはめると、極限の具体形が得られる。$\mathbf{Set}$ は任意の族の直積集合と、イコライザ $\{x \mid f(x) = g(x)\}$ を持つ。したがって $\mathbf{Set}$ は完備で、図式 $D$ の極限は次の部分集合と、そこへの射影の制限で与えられる。
 
-@label c7-eq-setlim
 ```math
-\lim D = \Bigl\{ (x_j)_j \in \prod_{j \in \operatorname{Ob}(\mathcal{J})} D_j \Bigm| \forall (u \colon i \to j),\ D(u)(x_i) = x_j \Bigr\}
+\lim D = \Bigl\{ (x_j)_j \in \prod_{j \in \operatorname{Ob}(\mathcal{J})} D_j \Bigm| \forall (u \colon i \to j),\ D(u)(x_i) = x_j \Bigr\} \label{c7-eq-setlim}
 ```
 
 例 [ref-number c7-ex-padic] の $\mathbb{Z}_p$ は、式 [ref-number c7-eq-setlim] をその図式に当てはめたものである。$\mathbf{Grp}$, $\mathbf{Ab}$, $\mathbf{Ring}$, $\mathbf{Top}$ も完備であり、極限の台集合は式 [ref-number c7-eq-setlim] と同じ集合になる。双対に、余極限は直和を整合性の同値関係で割って作れるので、$\mathbf{Set}$ は余完備でもある。
@@ -233,12 +230,10 @@ $\mathcal{J}$ は小さいので、$P$ と $Q$ は小さな積であり、存在
 
 双対に、$\operatorname{Hom}(-, A)$ は余極限を極限に移す。次の全単射があり、二つ目はその特別な場合である。
 
-@nonumber
 ```math
 \operatorname{Hom}(\operatorname{colim} D, A) \cong \lim_j \operatorname{Hom}(D_j, A)
 ```
 
-@nonumber
 ```math
 \operatorname{Hom}(B \sqcup C, A) \cong \operatorname{Hom}(B, A) \times \operatorname{Hom}(C, A)
 ```

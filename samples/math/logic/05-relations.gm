@@ -18,7 +18,6 @@
 :::
 $A = \{1, 2, 3\}$ 上の大小関係 $<$ は、次の三つの組からなる集合である。
 
-@nonumber
 ```math
 {<} = \{(1, 2), (1, 3), (2, 3)\} \subseteq A \times A
 ```
@@ -30,9 +29,8 @@ $A \times A$ の要素は九つあるので、$A$ 上の関係は全部で $2^{9
 
 関係は、写像と同じように合成できる。$R \subseteq A \times B$ と $S \subseteq B \times C$ について、次の関係を $R$ と $S$ の[strong: 合成]といい、$S \circ R$ と書く。
 
-@label eq-rel-compose
 ```math
-S \circ R = \{\, (a, c) \in A \times C \mid \exists b \in B,\ (a, b) \in R \land (b, c) \in S \,\}
+S \circ R = \{\, (a, c) \in A \times C \mid \exists b \in B,\ (a, b) \in R \land (b, c) \in S \,\} \label{eq-rel-compose}
 ```
 
 $a$ から $R$ で $b$ へ進み、$b$ から $S$ で $c$ へ進める、ということである。たとえば $\mathbb{Z}$ 上で $R = \{\, (n, n + 1) \mid n \in \mathbb{Z} \,\}$ とすれば、$R \circ R = \{\, (n, n + 2) \mid n \in \mathbb{Z} \,\}$ となる。次の節で見る推移性は、合成を使えば $R \circ R \subseteq R$ と短く書ける。
@@ -84,7 +82,7 @@ $\mathbb{Z}$ 上の整除 $\mid$ が反対称的でないのは、$2 \mid -2$ �
 
 @label def-rel-equivalence
 @style definition
-反射的、対称的、推移的な関係を[strong: 同値関係]という。同値関係はしばしば $\sim$ で表す。$A$ 上の同値関係 $\sim$ と $a \in A$ に対し、$[a] = \{\, x \in A \mid x \sim a \,\}$ を $a$ の[strong: 同値類]といい、$a$ をその代表元という。
+反射的、対称的、推移的な関係を[strong: 同値関係]という。同値関係はしばしば $\sim$ で表す。$A$ 上の同値関係 $\sim$ と $a \in A$ に対し、$\lbrack a] = \{\, x \in A \mid x \sim a \,\}$ を $a$ の[strong: 同値類]といい、$a$ をその代表元という。
 
 同値類は、$a$ と同じとみなされる要素をすべて集めた集合である。同値類どうしは、一致するか交わらないかのどちらかになる。
 
@@ -114,11 +112,11 @@ $\sim$ を $A$ 上の同値関係とする。$a, b \in A$ について、次の�
 
 @style proof
 :::
-(i) から (ii) を示す。$a \sim b$ とする。$x \in [a]$ なら $x \sim a$ であり、推移性から $x \sim b$、すなわち $x \in [b]$ となる。対称性から $b \sim a$ でもあるので、同じ議論で $[b] \subseteq [a]$ が出る。
+(i) から (ii) を示す。$a \sim b$ とする。$x \in \lbrack a]$ なら $x \sim a$ であり、推移性から $x \sim b$、すなわち $x \in \lbrack b]$ となる。対称性から $b \sim a$ でもあるので、同じ議論で $\lbrack b] \subseteq \lbrack a]$ が出る。
 
-(ii) から (iii) を示す。反射性から $a \in [a] = [b]$ なので、$[a] \cap [b]$ は $a$ を含む。
+(ii) から (iii) を示す。反射性から $a \in \lbrack a] = \lbrack b]$ なので、$\lbrack a] \cap \lbrack b]$ は $a$ を含む。
 
-(iii) から (i) を示す。$x \in [a] \cap [b]$ を取ると $x \sim a$ かつ $x \sim b$ である。対称性から $a \sim x$ となり、推移性から $a \sim b$ が従う。
+(iii) から (i) を示す。$x \in \lbrack a] \cap \lbrack b]$ を取ると $x \sim a$ かつ $x \sim b$ である。対称性から $a \sim x$ となり、推移性から $a \sim b$ が従う。
 :::
 
 ## 商集合と分割
@@ -130,9 +128,8 @@ $\sim$ を $A$ 上の同値関係とする。$a, b \in A$ について、次の�
 :::
 $A$ 上の同値関係 $\sim$ について、同値類全体の集合
 
-@label eq-rel-quotient
 ```math
-A/{\sim} = \{\, [a] \mid a \in A \,\}
+A/{\sim} = \{\, [a] \mid a \in A \,\} \label{eq-rel-quotient}
 ```
 
 を、$A$ の $\sim$ による[strong: 商集合]という。
@@ -159,9 +156,9 @@ $A$ の部分集合の族 $\mathcal{P}$ が次の三つを満たすとき、$\ma
 
 @style proof
 :::
-前半を示す。反射性から $a \in [a]$ なので、同値類は空でなく、その合併は $A$ になる。異なる同値類が交わらないことは、補題 [ref-number lem-rel-classes] の (iii) から (ii) が出ることにほかならない。
+前半を示す。反射性から $a \in \lbrack a]$ なので、同値類は空でなく、その合併は $A$ になる。異なる同値類が交わらないことは、補題 [ref-number lem-rel-classes] の (iii) から (ii) が出ることにほかならない。
 
-後半を示す。条件 (2) から各 $a$ はある $P$ に属するので、$\approx$ は反射的である。対称性は定義から明らかである。$a \approx b$ と $b \approx c$ がそれぞれ $P$ と $Q$ で成り立つとき、$b \in P \cap Q$ なので条件 (3) から $P = Q$ となり、$a \approx c$ が出る。$a \in P$ のとき $[a] = P$ となることも、同じく条件 (3) から分かる。
+後半を示す。条件 (2) から各 $a$ はある $P$ に属するので、$\approx$ は反射的である。対称性は定義から明らかである。$a \approx b$ と $b \approx c$ がそれぞれ $P$ と $Q$ で成り立つとき、$b \in P \cap Q$ なので条件 (3) から $P = Q$ となり、$a \approx c$ が出る。$a \in P$ のとき $\lbrack a] = P$ となることも、同じく条件 (3) から分かる。
 
 最後に、$\sim$ から作った分割 $A/{\sim}$ で $a \approx b$ となるのは、ある同値類が $a$ と $b$ を含むとき、すなわち補題 [ref-number lem-rel-classes] から $a \sim b$ のときである。よって $\approx$ は $\sim$ と一致する。
 :::
@@ -173,14 +170,13 @@ $A$ の部分集合の族 $\mathcal{P}$ が次の三つを満たすとき、$\ma
 :::
 $X = \mathbb{Z} \times (\mathbb{Z} \setminus \{0\})$ の上で、次の関係を考える。
 
-@label eq-rel-rational
 ```math
-(a, b) \sim (c, d) \iff ad = bc
+(a, b) \sim (c, d) \iff ad = bc \label{eq-rel-rational}
 ```
 
 $(a, b)$ を分数 $a/b$ と読めば、$\sim$ は「同じ値を表す」という関係である。反射性と対称性は明らかである。推移性を確かめる。$(a, b) \sim (c, d)$ かつ $(c, d) \sim (e, f)$ とすると $ad = bc$ かつ $cf = de$ である。両辺に $f$ と $b$ を掛けて $adf = bcf = bde$ を得る。$d \neq 0$ なので $af = be$ となり、$(a, b) \sim (e, f)$ が出る。
 
-この同値関係による商集合 $X/{\sim}$ が、有理数の集合 $\mathbb{Q}$ の一つの作り方である。$[(1, 2)] = [(2, 4)] = [(-3, -6)]$ はどれも同じ有理数 $1/2$ を表す。分数の表し方の違いを、同値類が吸収するのである。
+この同値関係による商集合 $X/{\sim}$ が、有理数の集合 $\mathbb{Q}$ の一つの作り方である。$\lbrack (1, 2)] = \lbrack (2, 4)] = \lbrack (-3, -6)]$ はどれも同じ有理数 $1/2$ を表す。分数の表し方の違いを、同値類が吸収するのである。
 :::
 
 与えられた関係が同値関係でないとき、それを含む最小の同値関係を作りたいことがある。たとえば「$a$ と $b$ は直接の知り合いである」という関係から、「知り合いをたどって行き着ける」という同値関係を作る場面である。
@@ -215,9 +211,8 @@ $E = (R \cup R^{-1})^{*}$ とおく。$E$ は定義から反射的である。�
 :::
 正の整数 $n$ を一つ固定する。整数 $a, b$ について、$n \mid (a - b)$ のとき、$a$ と $b$ は $n$ を法として[strong: 合同]であるといい、次のように書く。
 
-@label eq-rel-congruence
 ```math
-a \equiv b \pmod{n}
+a \equiv b \pmod{n} \label{eq-rel-congruence}
 ```
 :::
 
@@ -239,25 +234,24 @@ $a - a = 0 = n \cdot 0$ なので反射的である。$a - b = nk$ なら $b - a
 \end{align*}
 ```
 
-この商集合を $\mathbb{Z}/n\mathbb{Z}$ と書き、各同値類を[strong: 剰余類]という。$n = 2$ のとき $\mathbb{Z}/2\mathbb{Z} = \{[0], [1]\}$ は偶数と奇数への分割である。
+この商集合を $\mathbb{Z}/n\mathbb{Z}$ と書き、各同値類を[strong: 剰余類]という。$n = 2$ のとき $\mathbb{Z}/2\mathbb{Z} = \{\lbrack 0], \lbrack 1]\}$ は偶数と奇数への分割である。
 
-剰余類どうしには足し算と掛け算が定まる。$[a] + [b] = [a + b]$、$[a][b] = [ab]$ と定めたいが、右辺が代表元の選び方によらないことを確かめる必要がある。
+剰余類どうしには足し算と掛け算が定まる。$\lbrack a] + \lbrack b] = \lbrack a + b]$、$\lbrack a]\lbrack b] = \lbrack ab]$ と定めたいが、右辺が代表元の選び方によらないことを確かめる必要がある。
 
 @label prop-rel-well-defined
 @style proposition
 :::
 $a \equiv a' \pmod{n}$ かつ $b \equiv b' \pmod{n}$ なら、次が成り立つ。
 
-@label eq-rel-well-defined
 ```math
-a + b \equiv a' + b' \pmod{n}, \qquad ab \equiv a'b' \pmod{n}
+a + b \equiv a' + b' \pmod{n}, \qquad ab \equiv a'b' \pmod{n} \label{eq-rel-well-defined}
 ```
 :::
 
 @style proof
 $a' = a + nk$、$b' = b + nl$ とおく。$(a' + b') - (a + b) = n(k + l)$ である。また $a'b' - ab = n(al + bk + nkl)$ である。どちらも $n$ の倍数なので、結論が成り立つ。
 
-たとえば $\mathbb{Z}/12\mathbb{Z}$ では $[9] + [5] = [14] = [2]$ となる。時計の針の計算は、この足し算にほかならない。
+たとえば $\mathbb{Z}/12\mathbb{Z}$ では $\lbrack 9] + \lbrack 5] = \lbrack 14] = \lbrack 2]$ となる。時計の針の計算は、この足し算にほかならない。
 
 ## 順序関係
 
@@ -324,9 +318,8 @@ $\le$ を $A$ 上の半順序とし、$a < b \iff a \le b \land a \neq b$ と定
 :::
 $\mathbb{N} \times \mathbb{N}$ の上で、次の関係 $\le_{\mathrm{lex}}$ を考える。
 
-@label eq-rel-lex
 ```math
-(a, b) \le_{\mathrm{lex}} (c, d) \iff a < c \lor (a = c \land b \le d)
+(a, b) \le_{\mathrm{lex}} (c, d) \iff a < c \lor (a = c \land b \le d) \label{eq-rel-lex}
 ```
 
 まず第一成分で比べ、等しいときだけ第二成分で比べる。辞書で単語を並べるときと同じなので、これを[strong: 辞書式順序]という。辞書式順序は全順序である。たとえば $(1, 100) \le_{\mathrm{lex}} (2, 0)$ であり、第二成分がいくら大きくても第一成分の差は覆らない。
@@ -399,7 +392,7 @@ $(\mathbb{N}, \le)$ は整列集合である。これは第 [ref-number ch-proof
 + $\mathbb{R}^2$ 上で $(x, y) \sim (x', y') \iff x^2 + y^2 = x'^2 + y'^2$ と定める。$\sim$ が同値関係であることを示し、同値類を図形として述べよ。
 + $A = \{1, 2, 3, 4\}$ の分割 $\{\{1, 2\}, \{3\}, \{4\}\}$ に対応する同値関係を、$A \times A$ の部分集合として書き出せ。
 + $a \equiv b \pmod{n}$ なら、任意の $k \in \mathbb{N}$ で $a^k \equiv b^k \pmod{n}$ であることを示せ。これを使って $7^{100} \bmod 6$ を求めよ。
-+ $\mathbb{Z}/6\mathbb{Z}$ の足し算と掛け算の表を書け。$[a][b] = [0]$ だが $[a] \neq [0]$ かつ $[b] \neq [0]$ となる組を挙げよ。
++ $\mathbb{Z}/6\mathbb{Z}$ の足し算と掛け算の表を書け。$\lbrack a]\lbrack b] = \lbrack 0]$ だが $\lbrack a] \neq \lbrack 0]$ かつ $\lbrack b] \neq \lbrack 0]$ となる組を挙げよ。
 + $30$ の約数の集合に整除で順序を入れたハッセ図を描け。図 [ref-number fig-rel-hasse-power] と見比べて、気づいたことを述べよ。
 + $\{1, 2, 3, 4, 5, 6\}$ 上の関係 $R = \{(1, 2), (2, 3), (5, 4)\}$ が生成する同値関係 $\langle R \rangle$ の同値類をすべて求めよ。また、反射推移閉包 $R^{*}$ が同値関係でないことを確かめよ。
 + 整列集合の部分集合は、同じ順序で整列集合になることを示せ。また、$\{\, 1 - 1/n \mid n \ge 1 \,\} \cup \{1\}$ は $\le$ で整列集合になるか。

@@ -2757,10 +2757,10 @@ needs() { # needs NAME=RESULT...: the JSON of the needs context
   done
   printf '}\n'
 }
-needs true changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success emet=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success manuscript-conversion-proof=success emet=success >"$WORK/in"
 run gate
 expect "gate: all succeeded" 0
-needs false changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped emet=skipped >"$WORK/in"
+needs false changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped manuscript-conversion-proof=skipped emet=skipped >"$WORK/in"
 run gate
 expect "gate: docs only" 0
 needs true changes=success scripts-linux=success build=failure determinism=skipped visual=skipped release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
@@ -5490,9 +5490,9 @@ wasm: changes'
 CP_CURRENT_NEEDS=$(
   {
     printf '%s\n' "$CP_NEEDS" | sed \
-      -e '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof emet/' \
+      -e '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof manuscript-conversion-proof emet/' \
       -e '/^scripts-linux:/s/$/ changes/' -e '/^editors:/s/$/ changes/'
-    printf '%s\n' 'parser-fmt-manuscripts: changes build' 'parser-fmt-proofs: changes' 'sample-papers: changes build' 'line-breaking-proof: changes'
+    printf '%s\n' 'parser-fmt-manuscripts: changes build' 'parser-fmt-proofs: changes' 'sample-papers: changes build' 'line-breaking-proof: changes' 'manuscript-conversion-proof: changes'
     # Root ADR 0659 A2 adds the job that builds emet.
     printf '%s\n' 'emet: changes'
   } | cp_norm
@@ -6166,8 +6166,9 @@ CC=$HERE/testdata/ci-checks
     # golem-parser ADR 0015 adds the grammar without its %nomemo-repeat lines.
     sed 's|modules/golem-cli/app/Golem/Cli/Bibtex/Generated\.hs|& modules/golem-parser/test/MemoAllGrammar.hs|'
   # root ADR 0670 adds the job of the line-breaking proof
+  # root ADR 0679 adds the job of the manuscript-conversion proof
   # Root ADR 0659 A2 adds the job that builds emet.
-  printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof emet
+  printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof manuscript-conversion-proof emet
 } | LC_ALL=C sort >"$WORK/before"
 run sh "$HERE/ci-checks.sh" "$CI_YML"
 # The plan and sdist checks, and the golem-color dependency check and suite,

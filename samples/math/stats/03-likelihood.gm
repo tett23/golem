@@ -13,9 +13,8 @@
 
 この本で繰り返し使う硬貨の例で考える。表の出る確率が $\theta$ の硬貨を $20$ 回投げ、表が $14$ 回出た。二項分布の式から、尤度関数は次のようになる。
 
-@label eq-lik-coin
 ```math
-L(\theta) = \binom{20}{14} \theta^{14} (1 - \theta)^{6}, \qquad \ell(\theta) = 14 \log \theta + 6 \log (1 - \theta) + \text{定数}
+L(\theta) = \binom{20}{14} \theta^{14} (1 - \theta)^{6}, \qquad \ell(\theta) = 14 \log \theta + 6 \log (1 - \theta) + \text{定数} \label{eq-lik-coin}
 ```
 
 図 [ref-number fig-lik-coin] の左は、尤度をその最大値で割った[strong: 相対尤度] $L(\theta) / L(\hat\theta)$ を、右は対数尤度を描いたものである。尤度は $\theta = 0{.}7$ で最大になり、そこから離れるにつれて急に小さくなる。$\theta = 0{.}5$ の相対尤度は約 $0{.}19$ であり、公平な硬貨という仮説は、データから見て最も支持される値の五分の一程度の支持しか受けていない。
@@ -38,9 +37,8 @@ L(\theta) = \binom{20}{14} \theta^{14} (1 - \theta)^{6}, \qquad \ell(\theta) = 1
 
 独立なデータ $y_1, \ldots, y_n$ では、尤度は各データの確率の積になり、対数尤度は和になる。
 
-@label eq-lik-sum
 ```math
-\ell(\theta) = \sum_{i=1}^{n} \log p(y_i \mid \theta)
+\ell(\theta) = \sum_{i=1}^{n} \log p(y_i \mid \theta) \label{eq-lik-sum}
 ```
 
 積を和に変えられることが、対数尤度を使う第一の理由である。計算機の上でも、小さな数の積は桁があふれて $0$ になりやすいが、対数の和ならその心配がない。
@@ -75,9 +73,8 @@ L(\theta) = \binom{20}{14} \theta^{14} (1 - \theta)^{6}, \qquad \ell(\theta) = 1
 :::
 $y_1, \ldots, y_n$ が独立に $\mathrm{Pois}(\lambda)$ に従うとき、式 [ref-number eq-lik-sum] から対数尤度は次のようになる。
 
-@label eq-lik-poisson
 ```math
-\ell(\lambda) = \sum_{i=1}^{n} \bigl( y_i \log\lambda - \lambda - \log y_i! \bigr) = S \log\lambda - n\lambda + \text{定数}, \qquad S = \sum_{i=1}^{n} y_i
+\ell(\lambda) = \sum_{i=1}^{n} \bigl( y_i \log\lambda - \lambda - \log y_i! \bigr) = S \log\lambda - n\lambda + \text{定数}, \qquad S = \sum_{i=1}^{n} y_i \label{eq-lik-poisson}
 ```
 
 $\ell'(\lambda) = S/\lambda - n = 0$ から $\hat\lambda = S / n = \bar{y}$ を得る。最尤推定値は標本平均である。
@@ -121,9 +118,8 @@ $\eta$ で書いた尤度は $\tilde{L}(\eta) = L(g^{-1}(\eta))$ である。$\t
 
 対数尤度は次のようになる。
 
-@label eq-lik-normal
 ```math
-\ell(\mu, \sigma) = -n \log \sigma - \frac{1}{2\sigma^2} \sum_{i=1}^{n} (y_i - \mu)^2 + \text{定数}
+\ell(\mu, \sigma) = -n \log \sigma - \frac{1}{2\sigma^2} \sum_{i=1}^{n} (y_i - \mu)^2 + \text{定数} \label{eq-lik-normal}
 ```
 
 @label prop-lik-normal-mle
@@ -134,7 +130,6 @@ $\eta$ で書いた尤度は $\tilde{L}(\eta) = L(g^{-1}(\eta))$ である。$\t
 :::
 $\sum (y_i - \mu)^2 = \sum (y_i - \bar{y})^2 + n (\bar{y} - \mu)^2$ と分けられるので、$\sigma$ を固定すれば $\mu = \bar{y}$ で最大になる。そこで $\mu = \bar{y}$ を代入し、$\sigma$ で微分して $0$ と置く。
 
-@nonumber
 ```math
 -\frac{n}{\sigma} + \frac{1}{\sigma^3} \sum_{i=1}^{n} (y_i - \bar{y})^2 = 0
 ```
@@ -167,24 +162,22 @@ $\sum (y_i - \mu)^2 = \sum (y_i - \bar{y})^2 + n (\bar{y} - \mu)^2$ と分けら
 :::
 対数尤度の二階微分の符号を変えた $J(\theta) = -\ell''(\theta)$ を[strong: 観測情報量]という。また、データの分布についての期待値
 
-@label eq-lik-fisher
 ```math
-I(\theta) = \mathbb{E}\bigl[ -\ell''(\theta) \bigr] = \mathbb{E}\bigl[ \ell'(\theta)^2 \bigr]
+I(\theta) = \mathbb{E}\bigl[ -\ell''(\theta) \bigr] = \mathbb{E}\bigl[ \ell'(\theta)^2 \bigr] \label{eq-lik-fisher}
 ```
 
 を[strong: フィッシャー情報量]という。
 :::
 
-二項分布では $\mathbb{E}[y] = n\theta$ から $I(\theta) = n / \{\theta(1 - \theta)\}$ となる。ポアソン分布では $I(\lambda) = n / \lambda$ である。どちらも $n$ に比例しており、データが増えるほど情報も増える。次の定理は、最尤推定量の分布がデータの多いときに正規分布で近似できることを述べる。
+二項分布では $\mathbb{E}\lbrack y] = n\theta$ から $I(\theta) = n / \{\theta(1 - \theta)\}$ となる。ポアソン分布では $I(\lambda) = n / \lambda$ である。どちらも $n$ に比例しており、データが増えるほど情報も増える。次の定理は、最尤推定量の分布がデータの多いときに正規分布で近似できることを述べる。
 
 @label thm-lik-asymptotic
 @style theorem
 :::
 適当な正則条件のもとで、真のパラメータを $\theta_0$ とすると、$n \to \infty$ のとき最尤推定量 $\hat\theta$ の分布は次の正規分布に近づく。
 
-@label eq-lik-asymptotic
 ```math
-\hat\theta \ \approx\ \mathcal{N}\left( \theta_0,\ \frac{1}{I(\theta_0)} \right)
+\hat\theta \ \approx\ \mathcal{N}\left( \theta_0,\ \frac{1}{I(\theta_0)} \right) \label{eq-lik-asymptotic}
 ```
 :::
 
@@ -231,9 +224,8 @@ I(\theta) = \mathbb{E}\bigl[ -\ell''(\theta) \bigr] = \mathbb{E}\bigl[ \ell'(\th
 
 図 [ref-number fig-lik-quadratic] は、同じことを対数尤度で見たものである。正規近似は、対数尤度を最尤推定値のまわりで二次式で近似することにあたる。
 
-@label eq-lik-quadratic
 ```math
-\ell(\theta) \approx \ell(\hat\theta) - \frac{1}{2} J(\hat\theta) (\theta - \hat\theta)^2
+\ell(\theta) \approx \ell(\hat\theta) - \frac{1}{2} J(\hat\theta) (\theta - \hat\theta)^2 \label{eq-lik-quadratic}
 ```
 
 $n = 20$ では、対数尤度は $\theta$ の大きい側で二次式より急に下がり、小さい側でゆるやかに下がる。尤度の山が左右非対称であることの表れであり、この非対称は $n$ が大きくなると目立たなくなる。
@@ -253,9 +245,9 @@ $n = 20$ では、対数尤度は $\theta$ の大きい側で二次式より急�
 @caption 最尤推定値、標準誤差と二通りの区間
 | データ | $\hat\theta$ | 標準誤差 | 正規近似の区間 | 尤度による区間 |
 |:---|---:|---:|:---|:---|
-| $20$ 回中 $14$ 回 | 0.700 | 0.102 | $[0{.}499,\ 0{.}901]$ | $[0{.}483,\ 0{.}868]$ |
-| $80$ 回中 $56$ 回 | 0.700 | 0.051 | $[0{.}600,\ 0{.}800]$ | $[0{.}594,\ 0{.}793]$ |
-| 問い合わせ件数 | 3.667 | 0.553 | $[2{.}58,\ 4{.}75]$ | $[2{.}69,\ 4{.}86]$ |
+| $20$ 回中 $14$ 回 | 0.700 | 0.102 | $\lbrack 0{.}499,\ 0{.}901]$ | $\lbrack 0{.}483,\ 0{.}868]$ |
+| $80$ 回中 $56$ 回 | 0.700 | 0.051 | $\lbrack 0{.}600,\ 0{.}800]$ | $\lbrack 0{.}594,\ 0{.}793]$ |
+| 問い合わせ件数 | 3.667 | 0.553 | $\lbrack 2{.}58,\ 4{.}75]$ | $\lbrack 2{.}69,\ 4{.}86]$ |
 
 尤度による区間は、山の非対称を反映して最尤推定値の左右で長さが違う。$n = 80$ では二つの区間はほぼ一致している。
 
@@ -265,9 +257,8 @@ $n = 20$ では、対数尤度は $\theta$ の大きい側で二次式より急�
 
 ベイズ流の推論は、尤度に事前分布を掛けることでこの二つに答える。第 [ref-number ch-prob] 章のベイズの定理を、離散の原因 $B_j$ の代わりに連続なパラメータ $\theta$ に当てはめると、次の式を得る。
 
-@label eq-lik-posterior
 ```math
-p(\theta \mid y) = \frac{p(y \mid \theta)\, p(\theta)}{\int p(y \mid \theta')\, p(\theta')\, d\theta'} \ \propto\ L(\theta)\, p(\theta)
+p(\theta \mid y) = \frac{p(y \mid \theta)\, p(\theta)}{\int p(y \mid \theta')\, p(\theta')\, d\theta'} \ \propto\ L(\theta)\, p(\theta) \label{eq-lik-posterior}
 ```
 
 式 [ref-number eq-lik-posterior] の左辺が[strong: 事後分布]、$p(\theta)$ が[strong: 事前分布]である。事後分布は $\theta$ の本当の確率分布なので、「$\theta$ が $0{.}5$ と $0{.}9$ の間にある確率」のような問いに直接答えられる。データは尤度を通してのみ事後分布に入るので、尤度が同じなら、データの集め方が違っても事後分布は同じになる。これを[strong: 尤度原理]という。たとえば、「$20$ 回投げると決めて $14$ 回表が出た」場合と、「裏が $6$ 回出るまで投げ続けたら $20$ 回かかった」場合とでは、データの確率は係数だけが違い、尤度はどちらも $\theta^{14}(1-\theta)^{6}$ に比例する。ベイズ流の推論は二つを区別しないが、第 [ref-number ch-freq] 章で見るように、p 値は二つの場合で異なる。

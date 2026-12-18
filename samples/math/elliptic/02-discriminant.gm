@@ -7,20 +7,18 @@
 
 $f$ の根を、複素数の範囲で $e_1$, $e_2$, $e_3$ とする。根と係数の関係から、次の三つの式が成り立つ。$x^2$ の係数が $0$ なので、根の和は $0$ である。
 
-@label eq-vieta
 ```math
 e_1 + e_2 + e_3 = 0, \qquad
 e_1 e_2 + e_2 e_3 + e_3 e_1 = a, \qquad
-e_1 e_2 e_3 = -b
+e_1 e_2 e_3 = -b \label{eq-vieta}
 ```
 
 @label prop-disc-roots
 @style proposition
 判別式は根の差の積で書ける。
 
-@label eq-disc-roots
 ```math
-\Delta = 16\,(e_1 - e_2)^2 (e_2 - e_3)^2 (e_3 - e_1)^2
+\Delta = 16\,(e_1 - e_2)^2 (e_2 - e_3)^2 (e_3 - e_1)^2 \label{eq-disc-roots}
 ```
 
 @style proof
@@ -41,9 +39,8 @@ $a$, $b$ が実数で $\Delta \neq 0$ のとき、$\Delta > 0$ であること�
 
 判別式が符号を変えるとき、曲線の形がどう移り変わるかを見ておこう。$a = -3$ と固定し、$b$ を動かした曲線の族 $y^2 = x^3 - 3x + b$ を考える。判別式は次のとおりである。
 
-@label eq-family-disc
 ```math
-\Delta = -16\,(4 \cdot (-27) + 27b^2) = 432\,(4 - b^2)
+\Delta = -16\,(4 \cdot (-27) + 27b^2) = 432\,(4 - b^2) \label{eq-family-disc}
 ```
 
 $\lvert b \rvert < 2$ で $\Delta > 0$、$b = \pm 2$ で $\Delta = 0$、$\lvert b \rvert > 2$ で $\Delta < 0$ となる。三次式 $x^3 - 3x + b$ は $x = -1$ で極大値 $b + 2$ を、$x = 1$ で極小値 $b - 2$ をとる。卵形ができるのは、極小値が負で極大値が正のとき、すなわち $\lvert b \rvert < 2$ のときである。
@@ -76,16 +73,14 @@ $\lvert b \rvert < 2$ で $\Delta > 0$、$b = \pm 2$ で $\Delta = 0$、$\lvert 
 
 二つの方程式が見かけ上違っていても、変数を取り替えると同じ曲線になることがある。標準形を保ち、無限遠点 $O$ を $O$ に移す取り替えは、次の形のものに限られることが知られている。
 
-@label eq-change
 ```math
-x = u^2 x', \qquad y = u^3 y' \qquad (u \in K,\ u \neq 0)
+x = u^2 x', \qquad y = u^3 y' \qquad (u \in K,\ u \neq 0) \label{eq-change}
 ```
 
 これを $y^2 = x^3 + ax + b$ に代入すると $u^6 y'^2 = u^6 x'^3 + a u^2 x' + b$ となり、両辺を $u^6$ で割ると、新しい係数が次のように得られる。
 
-@label eq-change-coeff
 ```math
-a' = u^{-4} a, \qquad b' = u^{-6} b, \qquad \Delta' = u^{-12} \Delta
+a' = u^{-4} a, \qquad b' = u^{-6} b, \qquad \Delta' = u^{-12} \Delta \label{eq-change-coeff}
 ```
 
 @label def-isomorphic
@@ -102,9 +97,8 @@ $a$ には重み $4$、$b$ には重み $6$、$\Delta$ には重み $12$ が付�
 @style definition
 楕円曲線 $y^2 = x^3 + ax + b$ の[strong: j 不変量]を次の式で定める。
 
-@label eq-j
 ```math
-j = -1728\,\frac{(4a)^3}{\Delta} = 1728\,\frac{4a^3}{4a^3 + 27b^2}
+j = -1728\,\frac{(4a)^3}{\Delta} = 1728\,\frac{4a^3}{4a^3 + 27b^2} \label{eq-j}
 ```
 
 分母の $4a^3 + 27b^2$ は $0$ でないので、$j$ はいつも定まる。$j = 0$ と $a = 0$ は同値であり、$j = 1728$ と $b = 0$ は同値である。定数 $1728 = 12^3$ は、複素数の理論や標数 $2$, $3$ の理論との整合のために付けたもので、第 [ref-number ch-lattice] 章で意味を持つ。
@@ -162,9 +156,8 @@ $j_0 = 0$ なら $y^2 = x^3 + 1$ を、$j_0 = 1728$ なら $y^2 = x^3 + x$ を�
 
 係数の組 $(a, b)$ を平面の点と見ると、ここまでの話を一枚の図にまとめられる。判別式が $0$ になるのは $4a^3 + 27b^2 = 0$ のときであり、これは $a \le 0$ の範囲の曲線
 
-@label eq-disc-curve
 ```math
-b = \pm \frac{2}{3\sqrt{3}}\,(-a)^{3/2}
+b = \pm \frac{2}{3\sqrt{3}}\,(-a)^{3/2} \label{eq-disc-curve}
 ```
 
 である。この曲線は原点で尖っている。曲線の内側、すなわち $4a^3 + 27b^2 < 0$ となる部分では $\Delta > 0$ であり、実数の点は二つの部分からなる。外側では $\Delta < 0$ であり、実数の点はひとつながりである。

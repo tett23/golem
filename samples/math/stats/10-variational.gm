@@ -13,9 +13,8 @@
 @style definition
 密度 $q$ と $p$ について、次の量を $q$ から $p$ への[strong: カルバック・ライブラー情報量]（KL 情報量）という。
 
-@label eq-vi-kl
 ```math
-\mathrm{KL}(q \,\|\, p) = \int q(\theta) \log \frac{q(\theta)}{p(\theta)}\, d\theta = \mathbb{E}_q\bigl[\log q(\theta) - \log p(\theta)\bigr]
+\mathrm{KL}(q \,\|\, p) = \int q(\theta) \log \frac{q(\theta)}{p(\theta)}\, d\theta = \mathbb{E}_q\bigl[\log q(\theta) - \log p(\theta)\bigr] \label{eq-vi-kl}
 ```
 
 @label thm-vi-gibbs
@@ -65,18 +64,16 @@ $\mathrm{KL}(q \,\|\, p(\cdot \mid y))$ をそのまま計算しようとする�
 @style definition
 密度 $q$ について、次の量を[strong: 証拠の下界]（ELBO, evidence lower bound）という。
 
-@label eq-vi-elbo
 ```math
-\mathcal{L}(q) = \mathbb{E}_q\bigl[\log p(y, \theta)\bigr] - \mathbb{E}_q\bigl[\log q(\theta)\bigr]
+\mathcal{L}(q) = \mathbb{E}_q\bigl[\log p(y, \theta)\bigr] - \mathbb{E}_q\bigl[\log q(\theta)\bigr] \label{eq-vi-elbo}
 ```
 
 @label thm-vi-elbo
 @style theorem
 任意の密度 $q$ について次が成り立つ。
 
-@label eq-vi-decomp
 ```math
-\log p(y) = \mathcal{L}(q) + \mathrm{KL}\bigl(q \,\|\, p(\cdot \mid y)\bigr)
+\log p(y) = \mathcal{L}(q) + \mathrm{KL}\bigl(q \,\|\, p(\cdot \mid y)\bigr) \label{eq-vi-decomp}
 ```
 
 @style proof
@@ -122,9 +119,8 @@ ELBO を最大にする $q$ を探す範囲 $\mathcal{Q}$ を、最もよく使�
 @style definition
 次の形の分布の族を[strong: 平均場]の族という。
 
-@label eq-vi-mf
 ```math
-q(\theta) = \prod_{j=1}^{m} q_j(\theta_j)
+q(\theta) = \prod_{j=1}^{m} q_j(\theta_j) \label{eq-vi-mf}
 ```
 
 各因子 $q_j$ の形は決めなくてよい。積の形という制約だけから、最適な因子の形が決まるからである。
@@ -133,9 +129,8 @@ q(\theta) = \prod_{j=1}^{m} q_j(\theta_j)
 @style theorem
 ほかの因子 $q_{-j}$ を固定したとき、ELBO を最大にする $q_j$ は次で与えられる。ここで $\mathbb{E}_{-j}$ は $q_j$ 以外の因子についての期待値である。
 
-@label eq-vi-opt
 ```math
-q_j^{*}(\theta_j) \propto \exp\Bigl( \mathbb{E}_{-j}\bigl[ \log p(y, \theta) \bigr] \Bigr)
+q_j^{*}(\theta_j) \propto \exp\Bigl( \mathbb{E}_{-j}\bigl[ \log p(y, \theta) \bigr] \Bigr) \label{eq-vi-opt}
 ```
 
 @style proof
@@ -156,9 +151,8 @@ $q_j$ にかかわる項だけを取り出すと、ELBO は次のように書け
 
 平均場近似がどのような誤差を生むかは、目標が正規分布の場合にはっきり計算できる。平均 $0$、共分散行列 $\Sigma$ の二変量正規分布を目標とし、精度行列を $\Lambda = \Sigma^{-1}$ とおく。式 [ref-number eq-vi-opt] から、$\log p$ は $\theta_1$ について二次式なので $q_1$ は正規分布になり、その分散は $1/\Lambda_{11}$ である。
 
-@label eq-vi-mfvar
 ```math
-\mathrm{Var}_{q}[\theta_1] = \frac{1}{\Lambda_{11}} = \Sigma_{11}\,(1 - \rho^2) \le \Sigma_{11}
+\mathrm{Var}_{q}[\theta_1] = \frac{1}{\Lambda_{11}} = \Sigma_{11}\,(1 - \rho^2) \le \Sigma_{11} \label{eq-vi-mfvar}
 ```
 
 $1/\Lambda_{11}$ は、$\theta_2$ を固定したときの $\theta_1$ の条件付き分散である。平均場近似は、周辺分布の分散ではなく、条件付き分散を答えてしまうのである。相関 $\rho$ が強いほど、分散の過小評価は大きくなる。
@@ -181,16 +175,14 @@ $1/\Lambda_{11}$ は、$\theta_2$ を固定したときの $\theta_1$ の条件�
 
 具体的なモデルで CAVI を導き、実際に動かしてみる。データ $y_1, \ldots, y_n \sim \mathcal{N}(\mu, 1/\tau)$ に、次の正規・ガンマ事前分布を置く。
 
-@label eq-vi-prior
 ```math
-\mu \mid \tau \sim \mathcal{N}\bigl(\mu_0, (\lambda_0 \tau)^{-1}\bigr), \qquad \tau \sim \mathrm{Gamma}(a_0, b_0)
+\mu \mid \tau \sim \mathcal{N}\bigl(\mu_0, (\lambda_0 \tau)^{-1}\bigr), \qquad \tau \sim \mathrm{Gamma}(a_0, b_0) \label{eq-vi-prior}
 ```
 
 この事前分布は共役なので、正確な事後分布も求まる。それと比べることで、近似の良し悪しを確かめられる。平均場の族 $q(\mu, \tau) = q(\mu)\, q(\tau)$ をとる。同時分布の対数は、定数を除いて次のとおりである。
 
-@label eq-vi-logjoint
 ```math
-\log p(y, \mu, \tau) = \Bigl(a_0 - 1 + \frac{n+1}{2}\Bigr) \log \tau - \frac{\tau}{2} \Bigl[ \sum_{i=1}^{n} (y_i - \mu)^2 + \lambda_0 (\mu - \mu_0)^2 \Bigr] - b_0 \tau
+\log p(y, \mu, \tau) = \Bigl(a_0 - 1 + \frac{n+1}{2}\Bigr) \log \tau - \frac{\tau}{2} \Bigl[ \sum_{i=1}^{n} (y_i - \mu)^2 + \lambda_0 (\mu - \mu_0)^2 \Bigr] - b_0 \tau \label{eq-vi-logjoint}
 ```
 
 式 [ref-number eq-vi-logjoint] の $\tau$ についての期待値をとると、$\mu$ の二次式が残る。式 [ref-number eq-vi-opt] より $q(\mu)$ は正規分布 $\mathcal{N}(\mu_N, \lambda_N^{-1})$ になる。同じく $\mu$ についての期待値をとると、$\log \tau$ と $\tau$ の一次式が残り、$q(\tau)$ はガンマ分布 $\mathrm{Gamma}(a_N, b_N)$ になる。係数を比べると、更新式は次のようになる。
@@ -203,17 +195,17 @@ b_N &= b_0 + \frac{1}{2} \Bigl[ \sum_{i=1}^{n} (y_i - \mu_N)^2 + \frac{n}{\lambd
 \end{align}
 ```
 
-式 [ref-number eq-vi-bn] では $\mathbb{E}_q[(y_i - \mu)^2] = (y_i - \mu_N)^2 + 1/\lambda_N$ を使った。$\mathbb{E}_q[\tau] = a_N/b_N$ なので、式 [ref-number eq-vi-qmu] の $\lambda_N$ と式 [ref-number eq-vi-bn] の $b_N$ が互いに相手を含み、交互に更新することになる。$\mu_N$ と $a_N$ は一度決まれば変わらない。
+式 [ref-number eq-vi-bn] では $\mathbb{E}_q\lbrack (y_i - \mu)^2] = (y_i - \mu_N)^2 + 1/\lambda_N$ を使った。$\mathbb{E}_q\lbrack \tau] = a_N/b_N$ なので、式 [ref-number eq-vi-qmu] の $\lambda_N$ と式 [ref-number eq-vi-bn] の $b_N$ が互いに相手を含み、交互に更新することになる。$\mu_N$ と $a_N$ は一度決まれば変わらない。
 
 @label ex-vi-cavi
 @style example
 :::
-$n = 10$ 個のデータ 5.1, 6.8, 6.5, 7.4, 5.2, 6.9, 6.4, 4.3, 7.4, 4.5（$\bar{y} = 6{.}05$、偏差平方和 $12{.}345$）に、$\mu_0 = 0$、$\lambda_0 = 0{.}1$、$a_0 = b_0 = 1$ の事前分布を置く。$\mu_N = 5{.}9901$、$a_N = 6{.}5$ であり、初期値を $\mathbb{E}_q[\tau] = 1$ として更新を繰り返した結果を表 [ref-number tab-vi-cavi] に示す。ELBO は一回目の更新の後から単調に増え、四回ほどで小数第四位まで動かなくなる。
+$n = 10$ 個のデータ 5.1, 6.8, 6.5, 7.4, 5.2, 6.9, 6.4, 4.3, 7.4, 4.5（$\bar{y} = 6{.}05$、偏差平方和 $12{.}345$）に、$\mu_0 = 0$、$\lambda_0 = 0{.}1$、$a_0 = b_0 = 1$ の事前分布を置く。$\mu_N = 5{.}9901$、$a_N = 6{.}5$ であり、初期値を $\mathbb{E}_q\lbrack \tau] = 1$ として更新を繰り返した結果を表 [ref-number tab-vi-cavi] に示す。ELBO は一回目の更新の後から単調に増え、四回ほどで小数第四位まで動かなくなる。
 :::
 
 @label tab-vi-cavi
 @caption CAVI の反復
-| 反復 | $\lambda_N$ | $b_N$ | $\mathbb{E}_q[\tau]$ | ELBO |
+| 反復 | $\lambda_N$ | $b_N$ | $\mathbb{E}_q\lbrack \tau]$ | ELBO |
 |:---:|---:|---:|---:|---:|
 | 1 | 10.1000 | 9.4845 | 0.6853 | $-19{.}9572$ |
 | 2 | 6.9218 | 9.7141 | 0.6691 | $-19{.}9237$ |
@@ -258,12 +250,11 @@ CAVI は、更新式を手で導けるモデル、つまり条件付き共役な
 
 二つめは[strong: 自動微分変分推論]である。$q$ を正規分布 $\mathcal{N}(m, \mathrm{diag}(s^2))$ などに固定し、$\theta = m + s \circ \varepsilon$、$\varepsilon \sim \mathcal{N}(0, I)$ と書き直す（$\circ$ は成分ごとの積。再パラメータ化という）。こうすると ELBO の勾配は次の期待値になり、$\varepsilon$ を少数引いて推定できる。
 
-@label eq-vi-reparam
 ```math
-\nabla_{m, s}\, \mathcal{L} = \mathbb{E}_{\varepsilon}\Bigl[ \nabla_{m, s} \log p\bigl(y, m + s \circ \varepsilon\bigr) \Bigr] + \nabla_{m, s}\, \mathbb{H}[q]
+\nabla_{m, s}\, \mathcal{L} = \mathbb{E}_{\varepsilon}\Bigl[ \nabla_{m, s} \log p\bigl(y, m + s \circ \varepsilon\bigr) \Bigr] + \nabla_{m, s}\, \mathbb{H}[q] \label{eq-vi-reparam}
 ```
 
-$\mathbb{H}[q]$ は $q$ のエントロピーで、正規分布なら $\sum_j \log s_j$ に定数を足したものである。対数同時密度の勾配さえ自動微分で計算できれば、モデルごとの導出は要らない。
+$\mathbb{H}\lbrack q]$ は $q$ のエントロピーで、正規分布なら $\sum_j \log s_j$ に定数を足したものである。対数同時密度の勾配さえ自動微分で計算できれば、モデルごとの導出は要らない。
 
 どちらの方法でも、得られる近似は前の節で見た性格を受け継ぐ。事後分布の平均の位置はよく合うことが多いが、分散は過小評価されやすく、多峰の事後分布では一つの山しか捉えない。予測の不確かさを重視する場面では、MCMC の結果と比べて確かめるのが望ましい。
 
@@ -273,5 +264,5 @@ $\mathbb{H}[q]$ は $q$ のエントロピーで、正規分布なら $\sum_j \l
 + 正規分布の族 $q = \mathcal{N}(m, s^2)$ の中で $\mathrm{KL}(p \,\|\, q)$ を最小にする $q$ は、$p$ の平均と分散をもつものであることを示せ。
 + 例 [ref-number ex-vi-asym] で、$q = \mathcal{N}(0, 2{.}12^2)$ のとき $\mathrm{KL}(q \,\|\, p)$ が片方の山にはまった近似の値 $0{.}686$ より大きくなる理由を、図 [ref-number fig-vi-asym] を見て説明せよ。
 + 式 [ref-number eq-vi-logjoint] から式 [ref-number eq-vi-an] と式 [ref-number eq-vi-bn] を導け。
-+ 例 [ref-number ex-vi-cavi] で、$\mu_N$ が $\mathbb{E}_q[\tau]$ によらないのはなぜか。$\mu$ の事前分布が $\tau$ によらない形 $\mathcal{N}(\mu_0, s_0^2)$ だとどうなるか。
++ 例 [ref-number ex-vi-cavi] で、$\mu_N$ が $\mathbb{E}_q\lbrack \tau]$ によらないのはなぜか。$\mu$ の事前分布が $\tau$ によらない形 $\mathcal{N}(\mu_0, s_0^2)$ だとどうなるか。
 + $d$ 次元の正規分布を平均場近似したとき、近似の各成分の分散が $1/\Lambda_{jj}$ になることを示し、$1/\Lambda_{jj} \le \Sigma_{jj}$ を証明せよ。

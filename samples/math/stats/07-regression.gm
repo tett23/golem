@@ -7,11 +7,10 @@
 
 $n$ 組の観測 $(x_1, y_1), \ldots, (x_n, y_n)$ に対し、応答を縦に並べたベクトルを $\mathbf{y}$、各行が一つの観測の説明変数からなる行列を $X$ と書く。切片と傾きをもつ直線の模型では、$X$ は次の形の $n \times 2$ 行列である。
 
-@label eq-reg-design
 ```math
 X = \begin{pmatrix} 1 & x_1 \\ 1 & x_2 \\ \vdots & \vdots \\ 1 & x_n \end{pmatrix}, \qquad
 \mathbf{y} = \begin{pmatrix} y_1 \\ y_2 \\ \vdots \\ y_n \end{pmatrix}, \qquad
-\boldsymbol{\beta} = \begin{pmatrix} \beta_0 \\ \beta_1 \end{pmatrix}
+\boldsymbol{\beta} = \begin{pmatrix} \beta_0 \\ \beta_1 \end{pmatrix} \label{eq-reg-design}
 ```
 
 @label def-reg-model
@@ -20,14 +19,13 @@ X = \begin{pmatrix} 1 & x_1 \\ 1 & x_2 \\ \vdots & \vdots \\ 1 & x_n \end{pmatri
 
 誤差が独立に同じ正規分布に従うので、尤度は $n$ 個の正規密度の積になり、指数の部分は残差の平方和にまとまる。
 
-@label eq-reg-lik
 ```math
-p(\mathbf{y} \mid \boldsymbol{\beta}) = (2\pi\sigma^2)^{-n/2} \exp\left( -\frac{1}{2\sigma^2} \lVert \mathbf{y} - X\boldsymbol{\beta} \rVert^2 \right)
+p(\mathbf{y} \mid \boldsymbol{\beta}) = (2\pi\sigma^2)^{-n/2} \exp\left( -\frac{1}{2\sigma^2} \lVert \mathbf{y} - X\boldsymbol{\beta} \rVert^2 \right) \label{eq-reg-lik}
 ```
 
 尤度を最大にする $\boldsymbol{\beta}$ は残差の平方和を最小にするものであり、$X^\top X$ が正則なら最小二乗推定量 $\hat{\boldsymbol{\beta}} = (X^\top X)^{-1} X^\top \mathbf{y}$ に一致する。最尤法の考え方は第 [ref-number ch-lik] 章で扱った。ベイズの立場では、この一点だけを答えにせず、$\boldsymbol{\beta}$ のありうる値の全体に確率を割り当てる。
 
-この節の終わりに、以後の例で使うデータを用意しておく。区間 $[0, 5]$ から一様に選んだ $30$ 個の $x_i$ に対し、$y_i = 1 + 0{.}8\,x_i + \varepsilon_i$、$\varepsilon_i \sim \mathcal{N}(0, 0{.}6^2)$ として乱数で作った。真の係数は $\beta_0 = 1$、$\beta_1 = 0{.}8$ であるが、以下では誤差の標準偏差 $\sigma = 0{.}6$ だけを既知とし、係数は知らないものとして推論する。
+この節の終わりに、以後の例で使うデータを用意しておく。区間 $\lbrack 0, 5]$ から一様に選んだ $30$ 個の $x_i$ に対し、$y_i = 1 + 0{.}8\,x_i + \varepsilon_i$、$\varepsilon_i \sim \mathcal{N}(0, 0{.}6^2)$ として乱数で作った。真の係数は $\beta_0 = 1$、$\beta_1 = 0{.}8$ であるが、以下では誤差の標準偏差 $\sigma = 0{.}6$ だけを既知とし、係数は知らないものとして推論する。
 
 ## 係数の事後分布
 
@@ -123,9 +121,8 @@ S_n^{-1} &= S_0^{-1} + \frac{1}{\sigma^2} X^\top X \label{eq-reg-postcov} \\
 :::
 事前分布が $\mathcal{N}(\mathbf{0}, \tau^2 I_d)$ のとき、$\lambda = \sigma^2 / \tau^2$ とおけば、事後平均と事後モード（MAP 推定値）はともに次の式で与えられる。
 
-@label eq-reg-ridge
 ```math
-\mathbf{m}_n = (X^\top X + \lambda I_d)^{-1} X^\top \mathbf{y}
+\mathbf{m}_n = (X^\top X + \lambda I_d)^{-1} X^\top \mathbf{y} \label{eq-reg-ridge}
 ```
 
 これは、罰則つきの最小二乗 $\lVert \mathbf{y} - X\boldsymbol{\beta} \rVert^2 + \lambda \lVert \boldsymbol{\beta} \rVert^2$ を最小にする $\boldsymbol{\beta}$ に等しい。
@@ -161,9 +158,8 @@ S_n^{-1} &= S_0^{-1} + \frac{1}{\sigma^2} X^\top X \label{eq-reg-postcov} \\
 :::
 定理 [ref-number thm-reg-post] の設定で、$y_*$ の事後予測分布は次の正規分布である。
 
-@label eq-reg-pred
 ```math
-y_* \mid \mathbf{y} \sim \mathcal{N}\left( \mathbf{x}_*^\top \mathbf{m}_n,\ \sigma^2 + \mathbf{x}_*^\top S_n \mathbf{x}_* \right)
+y_* \mid \mathbf{y} \sim \mathcal{N}\left( \mathbf{x}_*^\top \mathbf{m}_n,\ \sigma^2 + \mathbf{x}_*^\top S_n \mathbf{x}_* \right) \label{eq-reg-pred}
 ```
 :::
 
@@ -230,7 +226,7 @@ $\boldsymbol{\beta} \mid \mathbf{y}$ が正規分布に従うので、その一�
 
 計画行列 $X$ の列は、$x$ そのものでなくてもよい。$x$ の関数 $\phi_0(x), \ldots, \phi_{d-1}(x)$ を選び、$X$ の第 $i$ 行を $(\phi_0(x_i), \ldots, \phi_{d-1}(x_i))$ とすれば、模型は $\boldsymbol{\beta}$ について線形のまま、$x$ について曲がった関数を表せる。このような $\phi_k$ を[strong: 基底関数]という。定理 [ref-number thm-reg-post] と定理 [ref-number thm-reg-pred] は $X$ の中身によらないので、そのまま使える。
 
-ここでは次数 $D$ の多項式 $\phi_k(x) = u^k$（$k = 0, 1, \ldots, D$）を使う。ただし $u = (x - 2{.}5)/2{.}5$ は $x \in [0, 5]$ を $[-1, 1]$ に移した変数であり、高い次数で計算が不安定になるのを防ぐ。データは、真の関数 $f(x) = 0{.}5 + 1{.}5 \sin(0{.}9x)$ に標準偏差 $0{.}3$ の正規誤差を加えた $12$ 点である。
+ここでは次数 $D$ の多項式 $\phi_k(x) = u^k$（$k = 0, 1, \ldots, D$）を使う。ただし $u = (x - 2{.}5)/2{.}5$ は $x \in \lbrack 0, 5]$ を $\lbrack -1, 1]$ に移した変数であり、高い次数で計算が不安定になるのを防ぐ。データは、真の関数 $f(x) = 0{.}5 + 1{.}5 \sin(0{.}9x)$ に標準偏差 $0{.}3$ の正規誤差を加えた $12$ 点である。
 
 図 [ref-number fig-reg-poly] の左は、最小二乗法で次数 $1$（灰）、$3$（青）、$9$（赤）の多項式を当てはめた結果である。破線は真の関数 $f$ である。一次式は曲がりを捉えられず、九次式は $12$ 点のほとんどを通ろうとして点のあいだで大きく振れる。九次式の係数の最小二乗推定値には $-998$ や $967$ のような大きな値が並び、わずかな誤差を説明するために係数どうしが打ち消し合っている。
 
@@ -262,10 +258,9 @@ $\boldsymbol{\beta} \mid \mathbf{y}$ が正規分布に従うので、その一�
 
 ここまでは $\sigma^2$ を既知としてきた。実際の問題では $\sigma^2$ もデータから推定する必要がある。共役な事前分布として、次の[strong: 正規・逆ガンマ分布]がよく使われる。
 
-@label eq-reg-nig
 ```math
 \sigma^2 \sim \mathrm{InvGamma}(a_0, b_0), \qquad
-\boldsymbol{\beta} \mid \sigma^2 \sim \mathcal{N}(\mathbf{m}_0, \sigma^2 V_0)
+\boldsymbol{\beta} \mid \sigma^2 \sim \mathcal{N}(\mathbf{m}_0, \sigma^2 V_0) \label{eq-reg-nig}
 ```
 
 $\boldsymbol{\beta}$ の事前分散が $\sigma^2$ に比例しているのが要点である。こうしておくと、事後分布も同じ形 $\mathrm{InvGamma}(a_n, b_n)$ と $\mathcal{N}(\mathbf{m}_n, \sigma^2 V_n)$ の組になり、パラメータは次のように更新される。
@@ -282,7 +277,7 @@ a_n &= a_0 + \frac{n}{2}, \qquad b_n = b_0 + \frac{1}{2} \left( \mathbf{y}^\top 
 @label ex-reg-nig
 @style example
 :::
-$30$ 点のデータで、$a_0 = 2$、$b_0 = 0{.}5$、$\mathbf{m}_0 = \mathbf{0}$、$V_0 = 10\, I_2$ とおく。式 [ref-number eq-reg-nig-sigma] から $a_n = 17$、$b_n \approx 5{.}51$ を得る。$\sigma^2$ の事後平均は $b_n / (a_n - 1) \approx 0{.}344$、$95\%$ 確信区間はおよそ $[0{.}21, 0{.}56]$ であり、真の値 $0{.}36$ を含む。
+$30$ 点のデータで、$a_0 = 2$、$b_0 = 0{.}5$、$\mathbf{m}_0 = \mathbf{0}$、$V_0 = 10\, I_2$ とおく。式 [ref-number eq-reg-nig-sigma] から $a_n = 17$、$b_n \approx 5{.}51$ を得る。$\sigma^2$ の事後平均は $b_n / (a_n - 1) \approx 0{.}344$、$95\%$ 確信区間はおよそ $\lbrack 0{.}21, 0{.}56]$ であり、真の値 $0{.}36$ を含む。
 :::
 
 図 [ref-number fig-reg-sigma] は、$\sigma^2$ の事前密度（破線）と事後密度（実線）を比べたものである。網掛けは $95\%$ 確信区間、縦線は真の値 $0{.}36$ を示す。事前分布 $\mathrm{InvGamma}(2, 0{.}5)$ は $0$ の近くに山をもつ裾の重い分布であるが、$30$ 個の観測によって事後分布は真の値のまわりに集まる。

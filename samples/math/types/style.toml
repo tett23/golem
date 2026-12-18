@@ -138,4 +138,3 @@ name = "注意"
 
 # PROTOTYPE: TeX commands the math reader lacks
 [math.macros]
-infrule = '\dfrac{#2}{#3}\;\mathsf{#1}'

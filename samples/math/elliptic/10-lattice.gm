@@ -9,9 +9,8 @@
 @style definition
 複素数 $\omega_1$, $\omega_2$ が $\mathbb{R}$ 上一次独立（どちらも $0$ でなく、比 $\omega_2/\omega_1$ が実数でない）とき、次の集合を $\omega_1$, $\omega_2$ で生成される[strong: 格子]という。
 
-@label eq-lattice
 ```math
-\Lambda = \mathbb{Z}\omega_1 + \mathbb{Z}\omega_2 = \{\, m\omega_1 + n\omega_2 \mid m, n \in \mathbb{Z} \,\}
+\Lambda = \mathbb{Z}\omega_1 + \mathbb{Z}\omega_2 = \{\, m\omega_1 + n\omega_2 \mid m, n \in \mathbb{Z} \,\} \label{eq-lattice}
 ```
 
 $0$, $\omega_1$, $\omega_1 + \omega_2$, $\omega_2$ を頂点とする平行四辺形を[strong: 基本平行四辺形]という。図 [ref-number fig-lattice] のように、平面は基本平行四辺形を格子の点だけ平行移動したものですき間なく覆われる。
@@ -34,12 +33,11 @@ $0$, $\omega_1$, $\omega_1 + \omega_2$, $\omega_2$ を頂点とする平行四�
 
 同じ格子を生成する組は一通りではない。$(\omega_1, \omega_2)$ を、整数を成分とし行列式が $\pm 1$ の行列で変換した組も、同じ格子を生成する。
 
-@label eq-basis-change
 ```math
 \begin{pmatrix} \omega_1' \\ \omega_2' \end{pmatrix} =
 \begin{pmatrix} a & b \\ c & d \end{pmatrix}
 \begin{pmatrix} \omega_1 \\ \omega_2 \end{pmatrix}, \qquad
-a, b, c, d \in \mathbb{Z},\ ad - bc = \pm 1
+a, b, c, d \in \mathbb{Z},\ ad - bc = \pm 1 \label{eq-basis-change}
 ```
 
 格子を複素数 $c \neq 0$ 倍しても、形は変わらず、大きさと向きが変わるだけである。そこで $\omega_1$ で割り、比 $\tau = \omega_2/\omega_1$ を考える。必要なら $\omega_2$ の符号を変えて、$\tau$ の虚部が正であるようにしておく。格子 $\Lambda_\tau = \mathbb{Z} + \mathbb{Z}\tau$ が、格子の形を代表する。
@@ -95,16 +93,14 @@ a, b, c, d \in \mathbb{Z},\ ad - bc = \pm 1
 @style definition
 整数 $k \ge 3$ に対し、格子 $\Lambda$ の[strong: アイゼンシュタイン級数]を次の式で定める。
 
-@label eq-eisenstein
 ```math
-G_k(\Lambda) = \sum_{\omega \in \Lambda \setminus \{0\}} \frac{1}{\omega^k}
+G_k(\Lambda) = \sum_{\omega \in \Lambda \setminus \{0\}} \frac{1}{\omega^k} \label{eq-eisenstein}
 ```
 
 補題 [ref-number lem-lattice-sum] から、この級数は絶対収束する。$k$ が奇数なら、$\omega$ と $-\omega$ の項が打ち消し合うので $G_k = 0$ である。また、格子を $c$ 倍すると $G_k(c\Lambda) = c^{-k} G_k(\Lambda)$ となる。とくに重要なのは $G_4$ と $G_6$ であり、次の記号を使う。
 
-@label eq-g2g3
 ```math
-g_2 = 60\,G_4(\Lambda), \qquad g_3 = 140\,G_6(\Lambda)
+g_2 = 60\,G_4(\Lambda), \qquad g_3 = 140\,G_6(\Lambda) \label{eq-g2g3}
 ```
 
 係数 $60$ と $140$ の由来は、この章の後半で明らかになる。$g_2$ と $g_3$ には、第 [ref-number ch-discriminant] 章の $a$ と $b$ と同じく、重み $4$ と $6$ が付いている。
@@ -115,9 +111,8 @@ g_2 = 60\,G_4(\Lambda), \qquad g_3 = 140\,G_6(\Lambda)
 @style definition
 格子 $\Lambda$ の[strong: ワイエルシュトラスのペー関数]を、次の級数で定める。
 
-@label eq-wp
 ```math
-\wp(z) = \frac{1}{z^2} + \sum_{\omega \in \Lambda \setminus \{0\}} \left( \frac{1}{(z - \omega)^2} - \frac{1}{\omega^2} \right)
+\wp(z) = \frac{1}{z^2} + \sum_{\omega \in \Lambda \setminus \{0\}} \left( \frac{1}{(z - \omega)^2} - \frac{1}{\omega^2} \right) \label{eq-wp}
 ```
 
 括弧の中の引き算は、級数を収束させるための工夫である。$1/(z - \omega)^2$ だけを足すと、$\lvert \omega \rvert^{-2}$ の和が発散してしまう。$\lvert \omega \rvert$ が $\lvert z \rvert$ に比べて大きいとき、括弧の中は $(2z\omega - z^2)/\bigl(\omega^2 (z - \omega)^2\bigr)$ であり、その大きさは $\lvert \omega \rvert^{-3}$ の定数倍で抑えられる。補題 [ref-number lem-lattice-sum] から、級数は格子の点を除いた場所で広義一様に絶対収束する。
@@ -133,9 +128,8 @@ $\wp$ は複素平面全体で有理型であり、極は格子の点にある�
 
 原点の近くで $\wp$ を展開する。$\lvert z \rvert < \lvert \omega \rvert$ のとき、等比級数の微分から次の展開が成り立つ。
 
-@label eq-term-expansion
 ```math
-\frac{1}{(z - \omega)^2} - \frac{1}{\omega^2} = \sum_{n=1}^{\infty} \frac{(n + 1)\, z^n}{\omega^{n+2}}
+\frac{1}{(z - \omega)^2} - \frac{1}{\omega^2} = \sum_{n=1}^{\infty} \frac{(n + 1)\, z^n}{\omega^{n+2}} \label{eq-term-expansion}
 ```
 
 これを $\omega$ について足すと、$z^n$ の係数は $(n + 1) G_{n+2}$ となる。$n$ が奇数の項は $G_{n+2} = 0$ によって消えるので、偶数の $n = 2k$ だけが残る。
@@ -144,9 +138,8 @@ $\wp$ は複素平面全体で有理型であり、極は格子の点にある�
 @style theorem
 原点の近くで、$\wp$ は次のように展開される。
 
-@label eq-laurent
 ```math
-\wp(z) = \frac{1}{z^2} + \sum_{k=1}^{\infty} (2k + 1)\, G_{2k+2}\, z^{2k} = \frac{1}{z^2} + \frac{g_2}{20} z^2 + \frac{g_3}{28} z^4 + O(z^6)
+\wp(z) = \frac{1}{z^2} + \sum_{k=1}^{\infty} (2k + 1)\, G_{2k+2}\, z^{2k} = \frac{1}{z^2} + \frac{g_2}{20} z^2 + \frac{g_3}{28} z^4 + O(z^6) \label{eq-laurent}
 ```
 
 $3G_4 = g_2/20$ と $5G_6 = g_3/28$ は、式 [ref-number eq-g2g3] から確かめられる。
@@ -155,22 +148,20 @@ $3G_4 = g_2/20$ と $5G_6 = g_3/28$ は、式 [ref-number eq-g2g3] から確か�
 
 ローラン展開を使うと、$\wp$ が満たす微分方程式が得られる。式 [ref-number eq-laurent] から、$\wp$ と $\wp'$ の展開の最初の項は次のとおりである。
 
-@label eq-laurent-terms
 ```math
 \begin{aligned}
 \wp'(z) &= -\frac{2}{z^3} + 6G_4\, z + 20G_6\, z^3 + \cdots, \\
 \wp'(z)^2 &= \frac{4}{z^6} - \frac{24 G_4}{z^2} - 80 G_6 + O(z^2), \\
 \wp(z)^3 &= \frac{1}{z^6} + \frac{9 G_4}{z^2} + 15 G_6 + O(z^2)
-\end{aligned}
+\end{aligned} \label{eq-laurent-terms}
 ```
 
 @label thm-wp-ode
 @style theorem
 $\wp$ は次の微分方程式を満たす。
 
-@label eq-ode
 ```math
-\wp'(z)^2 = 4\wp(z)^3 - g_2\,\wp(z) - g_3
+\wp'(z)^2 = 4\wp(z)^3 - g_2\,\wp(z) - g_3 \label{eq-ode}
 ```
 
 @style proof
@@ -182,11 +173,10 @@ $\wp$ は次の微分方程式を満たす。
 
 $\wp'$ は奇関数で周期 $\Lambda$ を持つ。半周期 $\omega_1/2$ では $\wp'(\omega_1/2) = -\wp'(-\omega_1/2) = -\wp'(\omega_1/2)$ なので、$\wp'(\omega_1/2) = 0$ である。$\omega_2/2$ と $(\omega_1 + \omega_2)/2$ でも同じである。そこで、半周期での $\wp$ の値を次のように書く。
 
-@label eq-half-periods
 ```math
 e_1 = \wp\!\left(\frac{\omega_1}{2}\right), \qquad
 e_2 = \wp\!\left(\frac{\omega_1 + \omega_2}{2}\right), \qquad
-e_3 = \wp\!\left(\frac{\omega_2}{2}\right)
+e_3 = \wp\!\left(\frac{\omega_2}{2}\right) \label{eq-half-periods}
 ```
 
 @label prop-ei-distinct
@@ -223,7 +213,7 @@ $e_1$, $e_2$, $e_3$ は三次式 $4X^3 - g_2 X - g_3$ の根であり、互い�
 \end{axis}
 ```
 
-実線の $\wp(t)$ は $[e_1, \infty)$ を、破線の $\wp(t + i/2)$ は $[e_3, e_2]$ を動く。対応する曲線 $y^2 = x^3 - (g_2/4)x$ では、前者が右へ伸びる枝に、後者が卵形に当たる。第 [ref-number ch-curves] 章で見た実数の点の二つの部分が、格子の二本の横線から来ているのである。この対応は次の章で詳しく調べる。
+実線の $\wp(t)$ は $\lbrack e_1, \infty)$ を、破線の $\wp(t + i/2)$ は $\lbrack e_3, e_2]$ を動く。対応する曲線 $y^2 = x^3 - (g_2/4)x$ では、前者が右へ伸びる枝に、後者が卵形に当たる。第 [ref-number ch-curves] 章で見た実数の点の二つの部分が、格子の二本の横線から来ているのである。この対応は次の章で詳しく調べる。
 
 ## 格子の形と j 不変量
 
@@ -231,9 +221,8 @@ j 不変量は、格子の形だけで決まる。格子を $c$ 倍すると、$
 
 基底の取り替え [ref-number eq-basis-change] と大きさの変更を合わせると、$\tau$ を
 
-@label eq-modular
 ```math
-\tau' = \frac{a\tau + b}{c\tau + d} \qquad (a, b, c, d \in \mathbb{Z},\ ad - bc = 1)
+\tau' = \frac{a\tau + b}{c\tau + d} \qquad (a, b, c, d \in \mathbb{Z},\ ad - bc = 1) \label{eq-modular}
 ```
 
 に変えても、格子の形は変わらない。したがって $j(\tau') = j(\tau)$ である。とくに $j(\tau + 1) = j(\tau)$ と $j(-1/\tau) = j(\tau)$ が成り立つ。
@@ -267,9 +256,8 @@ $F$ の境界と虚軸の上では、$j$ は実数の値をとる。虚軸の上
 
 $\tau = it$ で $t$ を大きくすると、$j$ は急に大きくなる。$q = e^{2\pi i\tau}$ とおくと、$j$ には
 
-@label eq-q-expansion
 ```math
-j(\tau) = \frac{1}{q} + 744 + 196884\,q + 21493760\,q^2 + \cdots
+j(\tau) = \frac{1}{q} + 744 + 196884\,q + 21493760\,q^2 + \cdots \label{eq-q-expansion}
 ```
 
 という展開がある。$\tau = it$ では $q = e^{-2\pi t}$ なので、$t$ が大きいとき $j \approx e^{2\pi t} + 744$ となる。表 [ref-number tbl-j-axis] はこの近似を、級数 [ref-number eq-eisenstein] から計算した値と比べたものである。

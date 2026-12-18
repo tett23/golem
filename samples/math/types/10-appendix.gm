@@ -12,34 +12,40 @@
 
 第 [ref-number ch-rules] 章で導入した規則である。
 
-@nonumber
 ```math
-\infrule{N‐Zero}{}{\mathsf{Z}\ \mathsf{nat}} \qquad \infrule{N‐Succ}{n\ \mathsf{nat}}{\mathsf{S}\,n\ \mathsf{nat}} \qquad \infrule{P‐Zero}{m\ \mathsf{nat}}{\mathsf{plus}(m, \mathsf{Z}, m)}
+\begin{gather*}
+\dfrac{}{\mathsf{Z}\ \mathsf{nat}}\;\mathsf{N‐Zero} \qquad \dfrac{n\ \mathsf{nat}}{\mathsf{S}\,n\ \mathsf{nat}}\;\mathsf{N‐Succ} \qquad \dfrac{m\ \mathsf{nat}}{\mathsf{plus}(m, \mathsf{Z}, m)}\;\mathsf{P‐Zero}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{P‐Succ}{\mathsf{plus}(m, n, p)}{\mathsf{plus}(m, \mathsf{S}\,n, \mathsf{S}\,p)} \qquad \infrule{E‐Zero}{}{\mathsf{Z}\ \mathsf{even}}
+\begin{gather*}
+\dfrac{\mathsf{plus}(m, n, p)}{\mathsf{plus}(m, \mathsf{S}\,n, \mathsf{S}\,p)}\;\mathsf{P‐Succ} \qquad \dfrac{}{\mathsf{Z}\ \mathsf{even}}\;\mathsf{E‐Zero}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{E‐Succ}{n\ \mathsf{odd}}{\mathsf{S}\,n\ \mathsf{even}} \qquad \infrule{O‐Succ}{n\ \mathsf{even}}{\mathsf{S}\,n\ \mathsf{odd}}
+\begin{gather*}
+\dfrac{n\ \mathsf{odd}}{\mathsf{S}\,n\ \mathsf{even}}\;\mathsf{E‐Succ} \qquad \dfrac{n\ \mathsf{even}}{\mathsf{S}\,n\ \mathsf{odd}}\;\mathsf{O‐Succ}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{Tr‐Leaf}{}{\mathsf{leaf}\ \mathsf{tree}} \qquad \infrule{Tr‐Node}{t_1\ \mathsf{tree} \qquad t_2\ \mathsf{tree}}{\mathsf{node}(t_1, t_2)\ \mathsf{tree}}
+\begin{gather*}
+\dfrac{}{\mathsf{leaf}\ \mathsf{tree}}\;\mathsf{Tr‐Leaf} \qquad \dfrac{t_1\ \mathsf{tree} \qquad t_2\ \mathsf{tree}}{\mathsf{node}(t_1, t_2)\ \mathsf{tree}}\;\mathsf{Tr‐Node}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{St‐Empty}{}{\varepsilon\ \mathsf{str}} \qquad \infrule{St‐Snoc}{w\ \mathsf{str}}{w a\ \mathsf{str}} \qquad \infrule{D‐Empty}{}{\delta^{*}(q, \varepsilon) = q}
+\begin{gather*}
+\dfrac{}{\varepsilon\ \mathsf{str}}\;\mathsf{St‐Empty} \qquad \dfrac{w\ \mathsf{str}}{w a\ \mathsf{str}}\;\mathsf{St‐Snoc} \qquad \dfrac{}{\delta^{*}(q, \varepsilon) = q}\;\mathsf{D‐Empty}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{D‐Step}{\delta^{*}(q, w) = q'}{\delta^{*}(q, w a) = \delta(q', a)}
+\begin{gather*}
+\dfrac{\delta^{*}(q, w) = q'}{\delta^{*}(q, w a) = \delta(q', a)}\;\mathsf{D‐Step}
+\end{gather*}
 ```
 
 @nonumber
@@ -47,24 +53,28 @@
 
 第 [ref-number ch-lambda] 章で導入した規則である。
 
-@nonumber
 ```math
-\infrule{FV‐Var}{}{x \in \mathrm{FV}(x)} \qquad \infrule{FV‐Abs}{x \in \mathrm{FV}(M) \qquad x \neq y}{x \in \mathrm{FV}(\lambda y.\, M)}
+\begin{gather*}
+\dfrac{}{x \in \mathrm{FV}(x)}\;\mathsf{FV‐Var} \qquad \dfrac{x \in \mathrm{FV}(M) \qquad x \neq y}{x \in \mathrm{FV}(\lambda y.\, M)}\;\mathsf{FV‐Abs}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{FV‐AppL}{x \in \mathrm{FV}(M)}{x \in \mathrm{FV}(M\, N)} \qquad \infrule{FV‐AppR}{x \in \mathrm{FV}(N)}{x \in \mathrm{FV}(M\, N)}
+\begin{gather*}
+\dfrac{x \in \mathrm{FV}(M)}{x \in \mathrm{FV}(M\, N)}\;\mathsf{FV‐AppL} \qquad \dfrac{x \in \mathrm{FV}(N)}{x \in \mathrm{FV}(M\, N)}\;\mathsf{FV‐AppR}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{R‐Beta}{}{(\lambda x.\, M)\, N \to_\beta M[x := N]} \qquad \infrule{R‐Abs}{M \to_\beta M'}{\lambda x.\, M \to_\beta \lambda x.\, M'}
+\begin{gather*}
+\dfrac{}{(\lambda x.\, M)\, N \to_\beta M[x := N]}\;\mathsf{R‐Beta} \qquad \dfrac{M \to_\beta M'}{\lambda x.\, M \to_\beta \lambda x.\, M'}\;\mathsf{R‐Abs}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{R‐AppL}{M \to_\beta M'}{M\, N \to_\beta M'\, N} \qquad \infrule{R‐AppR}{N \to_\beta N'}{M\, N \to_\beta M\, N'}
+\begin{gather*}
+\dfrac{M \to_\beta M'}{M\, N \to_\beta M'\, N}\;\mathsf{R‐AppL} \qquad \dfrac{N \to_\beta N'}{M\, N \to_\beta M\, N'}\;\mathsf{R‐AppR}
+\end{gather*}
 ```
 
 @nonumber
@@ -72,84 +82,100 @@
 
 第 [ref-number ch-stlc] 章で導入した規則である。
 
-@nonumber
 ```math
-\infrule{T‐Var}{x{:}A \in \Gamma}{\Gamma \vdash x : A} \qquad \infrule{T‐Abs}{\Gamma, x{:}A \vdash M : B}{\Gamma \vdash \lambda x{:}A.\, M : A \to B}
+\begin{gather*}
+\dfrac{x{:}A \in \Gamma}{\Gamma \vdash x : A}\;\mathsf{T‐Var} \qquad \dfrac{\Gamma, x{:}A \vdash M : B}{\Gamma \vdash \lambda x{:}A.\, M : A \to B}\;\mathsf{T‐Abs}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{T‐App}{\Gamma \vdash M : A \to B \qquad \Gamma \vdash N : A}{\Gamma \vdash M\, N : B}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : A \to B \qquad \Gamma \vdash N : A}{\Gamma \vdash M\, N : B}\;\mathsf{T‐App}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{T‐True}{}{\Gamma \vdash \mathsf{true} : \mathsf{Bool}} \qquad \infrule{T‐False}{}{\Gamma \vdash \mathsf{false} : \mathsf{Bool}}
+\begin{gather*}
+\dfrac{}{\Gamma \vdash \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐True} \qquad \dfrac{}{\Gamma \vdash \mathsf{false} : \mathsf{Bool}}\;\mathsf{T‐False}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{T‐If}{\Gamma \vdash M : \mathsf{Bool} \qquad \Gamma \vdash N_1 : A \qquad \Gamma \vdash N_2 : A}{\Gamma \vdash \mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 : A} \qquad \infrule{T‐Zero}{}{\Gamma \vdash \mathsf{0} : \mathsf{Nat}}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : \mathsf{Bool} \qquad \Gamma \vdash N_1 : A \qquad \Gamma \vdash N_2 : A}{\Gamma \vdash \mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 : A}\;\mathsf{T‐If} \qquad \dfrac{}{\Gamma \vdash \mathsf{0} : \mathsf{Nat}}\;\mathsf{T‐Zero}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{T‐Succ}{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{succ}\ M : \mathsf{Nat}} \qquad \infrule{T‐Pred}{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{pred}\ M : \mathsf{Nat}}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{succ}\ M : \mathsf{Nat}}\;\mathsf{T‐Succ} \qquad \dfrac{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{pred}\ M : \mathsf{Nat}}\;\mathsf{T‐Pred}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{T‐IsZero}{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{iszero}\ M : \mathsf{Bool}} \qquad \infrule{E‐App1}{M \longrightarrow M'}{M\, N \longrightarrow M'\, N}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : \mathsf{Nat}}{\Gamma \vdash \mathsf{iszero}\ M : \mathsf{Bool}}\;\mathsf{T‐IsZero} \qquad \dfrac{M \longrightarrow M'}{M\, N \longrightarrow M'\, N}\;\mathsf{E‐App1}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{E‐App2}{N \longrightarrow N'}{v\, N \longrightarrow v\, N'} \qquad \infrule{E‐AppAbs}{}{(\lambda x{:}A.\, M)\, v \longrightarrow M[x := v]}
+\begin{gather*}
+\dfrac{N \longrightarrow N'}{v\, N \longrightarrow v\, N'}\;\mathsf{E‐App2} \qquad \dfrac{}{(\lambda x{:}A.\, M)\, v \longrightarrow M[x := v]}\;\mathsf{E‐AppAbs}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{E‐IfTrue}{}{\mathsf{if}\ \mathsf{true}\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow N_1}
+\begin{gather*}
+\dfrac{}{\mathsf{if}\ \mathsf{true}\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow N_1}\;\mathsf{E‐IfTrue}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{E‐IfFalse}{}{\mathsf{if}\ \mathsf{false}\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow N_2}
+\begin{gather*}
+\dfrac{}{\mathsf{if}\ \mathsf{false}\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow N_2}\;\mathsf{E‐IfFalse}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{E‐If}{M \longrightarrow M'}{\mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow \mathsf{if}\ M'\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2}
+\begin{gather*}
+\dfrac{M \longrightarrow M'}{\mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow \mathsf{if}\ M'\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2}\;\mathsf{E‐If}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{E‐Pred}{M \longrightarrow M'}{\mathsf{pred}\ M \longrightarrow \mathsf{pred}\ M'} \qquad \infrule{E‐PredZero}{}{\mathsf{pred}\ \mathsf{0} \longrightarrow \mathsf{0}}
+\begin{gather*}
+\dfrac{M \longrightarrow M'}{\mathsf{pred}\ M \longrightarrow \mathsf{pred}\ M'}\;\mathsf{E‐Pred} \qquad \dfrac{}{\mathsf{pred}\ \mathsf{0} \longrightarrow \mathsf{0}}\;\mathsf{E‐PredZero}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{E‐PredSucc}{}{\mathsf{pred}\ (\mathsf{succ}\ \mathit{nv}) \longrightarrow \mathit{nv}}
+\begin{gather*}
+\dfrac{}{\mathsf{pred}\ (\mathsf{succ}\ \mathit{nv}) \longrightarrow \mathit{nv}}\;\mathsf{E‐PredSucc}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{E‐IsZero}{M \longrightarrow M'}{\mathsf{iszero}\ M \longrightarrow \mathsf{iszero}\ M'}
+\begin{gather*}
+\dfrac{M \longrightarrow M'}{\mathsf{iszero}\ M \longrightarrow \mathsf{iszero}\ M'}\;\mathsf{E‐IsZero}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{E‐IsZeroZero}{}{\mathsf{iszero}\ \mathsf{0} \longrightarrow \mathsf{true}}
+\begin{gather*}
+\dfrac{}{\mathsf{iszero}\ \mathsf{0} \longrightarrow \mathsf{true}}\;\mathsf{E‐IsZeroZero}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{E‐IsZeroSucc}{}{\mathsf{iszero}\ (\mathsf{succ}\ \mathit{nv}) \longrightarrow \mathsf{false}}
+\begin{gather*}
+\dfrac{}{\mathsf{iszero}\ (\mathsf{succ}\ \mathit{nv}) \longrightarrow \mathsf{false}}\;\mathsf{E‐IsZeroSucc}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{T‐Fix}{\Gamma \vdash M : A \to A}{\Gamma \vdash \mathsf{fix}\ M : A}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : A \to A}{\Gamma \vdash \mathsf{fix}\ M : A}\;\mathsf{T‐Fix}
+\end{gather*}
 ```
 
 @nonumber
@@ -157,39 +183,46 @@
 
 第 [ref-number ch-ch] 章で導入した規則である。
 
-@nonumber
 ```math
-\infrule{Ax}{A \in \Gamma}{\Gamma \vdash A} \qquad \infrule{{\to}I}{\Gamma, A \vdash B}{\Gamma \vdash A \to B} \qquad \infrule{{\to}E}{\Gamma \vdash A \to B \qquad \Gamma \vdash A}{\Gamma \vdash B}
+\begin{gather*}
+\dfrac{A \in \Gamma}{\Gamma \vdash A}\;\mathsf{Ax} \qquad \dfrac{\Gamma, A \vdash B}{\Gamma \vdash A \to B}\;\mathsf{{\to}I} \qquad \dfrac{\Gamma \vdash A \to B \qquad \Gamma \vdash A}{\Gamma \vdash B}\;\mathsf{{\to}E}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{{\land}I}{\Gamma \vdash A \qquad \Gamma \vdash B}{\Gamma \vdash A \land B} \qquad \infrule{{\land}E_1}{\Gamma \vdash A \land B}{\Gamma \vdash A} \qquad \infrule{{\land}E_2}{\Gamma \vdash A \land B}{\Gamma \vdash B}
+\begin{gather*}
+\dfrac{\Gamma \vdash A \qquad \Gamma \vdash B}{\Gamma \vdash A \land B}\;\mathsf{{\land}I} \qquad \dfrac{\Gamma \vdash A \land B}{\Gamma \vdash A}\;\mathsf{{\land}E_1} \qquad \dfrac{\Gamma \vdash A \land B}{\Gamma \vdash B}\;\mathsf{{\land}E_2}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{{\lor}I_1}{\Gamma \vdash A}{\Gamma \vdash A \lor B} \qquad \infrule{{\lor}I_2}{\Gamma \vdash B}{\Gamma \vdash A \lor B} \qquad \infrule{{\bot}E}{\Gamma \vdash \bot}{\Gamma \vdash C}
+\begin{gather*}
+\dfrac{\Gamma \vdash A}{\Gamma \vdash A \lor B}\;\mathsf{{\lor}I_1} \qquad \dfrac{\Gamma \vdash B}{\Gamma \vdash A \lor B}\;\mathsf{{\lor}I_2} \qquad \dfrac{\Gamma \vdash \bot}{\Gamma \vdash C}\;\mathsf{{\bot}E}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{{\lor}E}{\Gamma \vdash A \lor B \qquad \Gamma, A \vdash C \qquad \Gamma, B \vdash C}{\Gamma \vdash C} \qquad \infrule{T‐Pair}{\Gamma \vdash M : A \qquad \Gamma \vdash N : B}{\Gamma \vdash \langle M, N \rangle : A \times B}
+\begin{gather*}
+\dfrac{\Gamma \vdash A \lor B \qquad \Gamma, A \vdash C \qquad \Gamma, B \vdash C}{\Gamma \vdash C}\;\mathsf{{\lor}E} \qquad \dfrac{\Gamma \vdash M : A \qquad \Gamma \vdash N : B}{\Gamma \vdash \langle M, N \rangle : A \times B}\;\mathsf{T‐Pair}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{T‐Abort}{\Gamma \vdash M : \bot}{\Gamma \vdash \mathsf{abort}\, M : C} \qquad \infrule{T‐Fst}{\Gamma \vdash M : A \times B}{\Gamma \vdash \pi_1 M : A} \qquad \infrule{T‐Snd}{\Gamma \vdash M : A \times B}{\Gamma \vdash \pi_2 M : B}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : \bot}{\Gamma \vdash \mathsf{abort}\, M : C}\;\mathsf{T‐Abort} \qquad \dfrac{\Gamma \vdash M : A \times B}{\Gamma \vdash \pi_1 M : A}\;\mathsf{T‐Fst} \qquad \dfrac{\Gamma \vdash M : A \times B}{\Gamma \vdash \pi_2 M : B}\;\mathsf{T‐Snd}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{T‐Inl}{\Gamma \vdash M : A}{\Gamma \vdash \mathsf{inl}\, M : A + B} \qquad \infrule{T‐Inr}{\Gamma \vdash M : B}{\Gamma \vdash \mathsf{inr}\, M : A + B}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : A}{\Gamma \vdash \mathsf{inl}\, M : A + B}\;\mathsf{T‐Inl} \qquad \dfrac{\Gamma \vdash M : B}{\Gamma \vdash \mathsf{inr}\, M : A + B}\;\mathsf{T‐Inr}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{T‐Case}{\Gamma \vdash M : A + B \qquad \Gamma, x : A \vdash N_1 : C \qquad \Gamma, y : B \vdash N_2 : C}{\Gamma \vdash \mathsf{case}(M;\, x.N_1;\, y.N_2) : C}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : A + B \qquad \Gamma, x : A \vdash N_1 : C \qquad \Gamma, y : B \vdash N_2 : C}{\Gamma \vdash \mathsf{case}(M;\, x.N_1;\, y.N_2) : C}\;\mathsf{T‐Case}
+\end{gather*}
 ```
 
 @nonumber
@@ -197,54 +230,64 @@
 
 第 [ref-number ch-poly] 章で導入した規則である。
 
-@nonumber
 ```math
-\infrule{T‐TAbs}{\Gamma, \alpha \vdash M : A}{\Gamma \vdash \Lambda \alpha.\, M : \forall \alpha.\, A} \qquad \infrule{T‐TApp}{\Gamma \vdash M : \forall \alpha.\, A}{\Gamma \vdash M\, [B] : A[\alpha := B]}
+\begin{gather*}
+\dfrac{\Gamma, \alpha \vdash M : A}{\Gamma \vdash \Lambda \alpha.\, M : \forall \alpha.\, A}\;\mathsf{T‐TAbs} \qquad \dfrac{\Gamma \vdash M : \forall \alpha.\, A}{\Gamma \vdash M\, [B] : A[\alpha := B]}\;\mathsf{T‐TApp}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{HM‐Var}{x : \sigma \in \Gamma}{\Gamma \vdash x : \sigma} \qquad \infrule{HM‐Inst}{\Gamma \vdash M : \forall \alpha.\, \sigma}{\Gamma \vdash M : \sigma[\alpha := \tau]} \qquad \infrule{HM‐Gen}{\Gamma \vdash M : \sigma}{\Gamma \vdash M : \forall \alpha.\, \sigma}
+\begin{gather*}
+\dfrac{x : \sigma \in \Gamma}{\Gamma \vdash x : \sigma}\;\mathsf{HM‐Var} \qquad \dfrac{\Gamma \vdash M : \forall \alpha.\, \sigma}{\Gamma \vdash M : \sigma[\alpha := \tau]}\;\mathsf{HM‐Inst} \qquad \dfrac{\Gamma \vdash M : \sigma}{\Gamma \vdash M : \forall \alpha.\, \sigma}\;\mathsf{HM‐Gen}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{HM‐Abs}{\Gamma, x : \tau_1 \vdash M : \tau_2}{\Gamma \vdash \lambda x.\, M : \tau_1 \to \tau_2} \qquad \infrule{HM‐App}{\Gamma \vdash M : \tau_1 \to \tau_2 \qquad \Gamma \vdash N : \tau_1}{\Gamma \vdash M\, N : \tau_2}
+\begin{gather*}
+\dfrac{\Gamma, x : \tau_1 \vdash M : \tau_2}{\Gamma \vdash \lambda x.\, M : \tau_1 \to \tau_2}\;\mathsf{HM‐Abs} \qquad \dfrac{\Gamma \vdash M : \tau_1 \to \tau_2 \qquad \Gamma \vdash N : \tau_1}{\Gamma \vdash M\, N : \tau_2}\;\mathsf{HM‐App}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{HM‐Let}{\Gamma \vdash M : \sigma \qquad \Gamma, x : \sigma \vdash N : \tau}{\Gamma \vdash \mathsf{let}\ x = M\ \mathsf{in}\ N : \tau} \qquad \infrule{HM‐Var'}{x : \sigma \in \Gamma \qquad \sigma \geq \tau}{\Gamma \vdash x : \tau}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : \sigma \qquad \Gamma, x : \sigma \vdash N : \tau}{\Gamma \vdash \mathsf{let}\ x = M\ \mathsf{in}\ N : \tau}\;\mathsf{HM‐Let} \qquad \dfrac{x : \sigma \in \Gamma \qquad \sigma \geq \tau}{\Gamma \vdash x : \tau}\;\mathsf{HM‐Var'}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{HM‐Let'}{\Gamma \vdash M : \tau_1 \qquad \Gamma, x : \mathrm{Gen}(\Gamma, \tau_1) \vdash N : \tau_2}{\Gamma \vdash \mathsf{let}\ x = M\ \mathsf{in}\ N : \tau_2} \qquad \infrule{C‐Var}{x : \tau \in \Gamma}{\Gamma \vdash x : \tau \mid \emptyset}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : \tau_1 \qquad \Gamma, x : \mathrm{Gen}(\Gamma, \tau_1) \vdash N : \tau_2}{\Gamma \vdash \mathsf{let}\ x = M\ \mathsf{in}\ N : \tau_2}\;\mathsf{HM‐Let'} \qquad \dfrac{x : \tau \in \Gamma}{\Gamma \vdash x : \tau \mid \emptyset}\;\mathsf{C‐Var}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{C‐Abs}{\Gamma, x : \alpha \vdash M : \tau \mid C}{\Gamma \vdash \lambda x.\, M : \alpha \to \tau \mid C} \qquad \infrule{C‐App}{\Gamma \vdash M : \tau_1 \mid C_1 \qquad \Gamma \vdash N : \tau_2 \mid C_2}{\Gamma \vdash M\, N : \beta \mid C_1 \cup C_2 \cup \{\tau_1 = \tau_2 \to \beta\}}
+\begin{gather*}
+\dfrac{\Gamma, x : \alpha \vdash M : \tau \mid C}{\Gamma \vdash \lambda x.\, M : \alpha \to \tau \mid C}\;\mathsf{C‐Abs} \qquad \dfrac{\Gamma \vdash M : \tau_1 \mid C_1 \qquad \Gamma \vdash N : \tau_2 \mid C_2}{\Gamma \vdash M\, N : \beta \mid C_1 \cup C_2 \cup \{\tau_1 = \tau_2 \to \beta\}}\;\mathsf{C‐App}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{U‐Empty}{}{\emptyset \Downarrow [\,]} \qquad \infrule{U‐Same}{C \Downarrow \theta}{\{\tau = \tau\} \cup C \Downarrow \theta}
+\begin{gather*}
+\dfrac{}{\emptyset \Downarrow [\,]}\;\mathsf{U‐Empty} \qquad \dfrac{C \Downarrow \theta}{\{\tau = \tau\} \cup C \Downarrow \theta}\;\mathsf{U‐Same}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{U‐VarL}{\alpha \notin \mathrm{FTV}(\tau) \qquad C[\alpha := \tau] \Downarrow \theta}{\{\alpha = \tau\} \cup C \Downarrow \theta \circ [\alpha := \tau]}
+\begin{gather*}
+\dfrac{\alpha \notin \mathrm{FTV}(\tau) \qquad C[\alpha := \tau] \Downarrow \theta}{\{\alpha = \tau\} \cup C \Downarrow \theta \circ [\alpha := \tau]}\;\mathsf{U‐VarL}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{U‐VarR}{\alpha \notin \mathrm{FTV}(\tau) \qquad C[\alpha := \tau] \Downarrow \theta}{\{\tau = \alpha\} \cup C \Downarrow \theta \circ [\alpha := \tau]}
+\begin{gather*}
+\dfrac{\alpha \notin \mathrm{FTV}(\tau) \qquad C[\alpha := \tau] \Downarrow \theta}{\{\tau = \alpha\} \cup C \Downarrow \theta \circ [\alpha := \tau]}\;\mathsf{U‐VarR}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{U‐Arrow}{\{\tau_1 = \tau'_1,\ \tau_2 = \tau'_2\} \cup C \Downarrow \theta}{\{\tau_1 \to \tau_2 = \tau'_1 \to \tau'_2\} \cup C \Downarrow \theta}
+\begin{gather*}
+\dfrac{\{\tau_1 = \tau'_1,\ \tau_2 = \tau'_2\} \cup C \Downarrow \theta}{\{\tau_1 \to \tau_2 = \tau'_1 \to \tau'_2\} \cup C \Downarrow \theta}\;\mathsf{U‐Arrow}
+\end{gather*}
 ```
 
 @nonumber
@@ -252,64 +295,76 @@
 
 第 [ref-number ch-sub] 章で導入した規則である。
 
-@nonumber
 ```math
-\infrule{T‐Sub}{\Gamma \vdash M : S \qquad S <: T}{\Gamma \vdash M : T} \qquad \infrule{S‐Refl}{}{S <: S} \qquad \infrule{S‐Trans}{S <: U \qquad U <: T}{S <: T}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : S \qquad S <: T}{\Gamma \vdash M : T}\;\mathsf{T‐Sub} \qquad \dfrac{}{S <: S}\;\mathsf{S‐Refl} \qquad \dfrac{S <: U \qquad U <: T}{S <: T}\;\mathsf{S‐Trans}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{S‐Top}{}{S <: \mathsf{Top}}
+\begin{gather*}
+\dfrac{}{S <: \mathsf{Top}}\;\mathsf{S‐Top}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{T‐Rcd}{\Gamma \vdash M_i : T_i \quad (i \in 1..n)}{\Gamma \vdash \{\, l_i = M_i \,\}_{i \in 1..n} : \{\, l_i : T_i \,\}_{i \in 1..n}}
+\begin{gather*}
+\dfrac{\Gamma \vdash M_i : T_i \quad (i \in 1..n)}{\Gamma \vdash \{\, l_i = M_i \,\}_{i \in 1..n} : \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{T‐Rcd}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{T‐Proj}{\Gamma \vdash M : \{\, l_i : T_i \,\}_{i \in 1..n}}{\Gamma \vdash M.l_j : T_j}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : \{\, l_i : T_i \,\}_{i \in 1..n}}{\Gamma \vdash M.l_j : T_j}\;\mathsf{T‐Proj}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{S‐RcdWidth}{}{\{\, l_i : T_i \,\}_{i \in 1..n+k} <: \{\, l_i : T_i \,\}_{i \in 1..n}}
+\begin{gather*}
+\dfrac{}{\{\, l_i : T_i \,\}_{i \in 1..n+k} <: \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{S‐RcdWidth}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{S‐RcdDepth}{S_i <: T_i \quad (i \in 1..n)}{\{\, l_i : S_i \,\}_{i \in 1..n} <: \{\, l_i : T_i \,\}_{i \in 1..n}}
+\begin{gather*}
+\dfrac{S_i <: T_i \quad (i \in 1..n)}{\{\, l_i : S_i \,\}_{i \in 1..n} <: \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{S‐RcdDepth}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{S‐RcdPerm}{\{\, k_j : S_j \,\}_{j \in 1..n} \text{ は } \{\, l_i : T_i \,\}_{i \in 1..n} \text{ の並べ替え}}{\{\, k_j : S_j \,\}_{j \in 1..n} <: \{\, l_i : T_i \,\}_{i \in 1..n}}
+\begin{gather*}
+\dfrac{\{\, k_j : S_j \,\}_{j \in 1..n} \text{ は } \{\, l_i : T_i \,\}_{i \in 1..n} \text{ の並べ替え}}{\{\, k_j : S_j \,\}_{j \in 1..n} <: \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{S‐RcdPerm}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{S‐Arrow}{T_1 <: S_1 \qquad S_2 <: T_2}{S_1 \to S_2 <: T_1 \to T_2} \qquad \infrule{S‐Ref}{S <: T \qquad T <: S}{\mathsf{Ref}\ S <: \mathsf{Ref}\ T}
+\begin{gather*}
+\dfrac{T_1 <: S_1 \qquad S_2 <: T_2}{S_1 \to S_2 <: T_1 \to T_2}\;\mathsf{S‐Arrow} \qquad \dfrac{S <: T \qquad T <: S}{\mathsf{Ref}\ S <: \mathsf{Ref}\ T}\;\mathsf{S‐Ref}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{S‐Bot}{}{\mathsf{Bot} <: T} \qquad \infrule{SA‐Top}{}{\mapsto S <: \mathsf{Top}} \qquad \infrule{SA‐Base}{}{\mapsto B <: B}
+\begin{gather*}
+\dfrac{}{\mathsf{Bot} <: T}\;\mathsf{S‐Bot} \qquad \dfrac{}{\mapsto S <: \mathsf{Top}}\;\mathsf{SA‐Top} \qquad \dfrac{}{\mapsto B <: B}\;\mathsf{SA‐Base}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{SA‐Arrow}{\mapsto T_1 <: S_1 \qquad \mapsto S_2 <: T_2}{\mapsto S_1 \to S_2 <: T_1 \to T_2}
+\begin{gather*}
+\dfrac{\mapsto T_1 <: S_1 \qquad \mapsto S_2 <: T_2}{\mapsto S_1 \to S_2 <: T_1 \to T_2}\;\mathsf{SA‐Arrow}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{SA‐Rcd}{\{\, l_i \,\}_{i} \subseteq \{\, k_j \,\}_{j} \qquad \mapsto S_j <: T_i \ \ (k_j = l_i)}{\mapsto \{\, k_j : S_j \,\}_{j \in 1..m} <: \{\, l_i : T_i \,\}_{i \in 1..n}}
+\begin{gather*}
+\dfrac{\{\, l_i \,\}_{i} \subseteq \{\, k_j \,\}_{j} \qquad \mapsto S_j <: T_i \ \ (k_j = l_i)}{\mapsto \{\, k_j : S_j \,\}_{j \in 1..m} <: \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{SA‐Rcd}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{TA‐App}{\Gamma \vdash_{\mathsf{a}} M : T_1 \to T_2 \qquad \Gamma \vdash_{\mathsf{a}} N : S \qquad \mapsto S <: T_1}{\Gamma \vdash_{\mathsf{a}} M\ N : T_2}
+\begin{gather*}
+\dfrac{\Gamma \vdash_{\mathsf{a}} M : T_1 \to T_2 \qquad \Gamma \vdash_{\mathsf{a}} N : S \qquad \mapsto S <: T_1}{\Gamma \vdash_{\mathsf{a}} M\ N : T_2}\;\mathsf{TA‐App}
+\end{gather*}
 ```
 
 @nonumber
@@ -317,44 +372,52 @@
 
 第 [ref-number ch-ts] 章で導入した規則である。
 
-@nonumber
 ```math
-\infrule{S‐Lit}{\ell \text{ は基本型 } B \text{ のリテラル}}{\ell <: B} \qquad \infrule{S‐UnionL}{S_1 <: T \qquad S_2 <: T}{S_1 \mid S_2 <: T}
+\begin{gather*}
+\dfrac{\ell \text{ は基本型 } B \text{ のリテラル}}{\ell <: B}\;\mathsf{S‐Lit} \qquad \dfrac{S_1 <: T \qquad S_2 <: T}{S_1 \mid S_2 <: T}\;\mathsf{S‐UnionL}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{S‐UnionR1}{S <: T_1}{S <: T_1 \mid T_2} \qquad \infrule{S‐UnionR2}{S <: T_2}{S <: T_1 \mid T_2}
+\begin{gather*}
+\dfrac{S <: T_1}{S <: T_1 \mid T_2}\;\mathsf{S‐UnionR1} \qquad \dfrac{S <: T_2}{S <: T_1 \mid T_2}\;\mathsf{S‐UnionR2}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{S‐InterL1}{S_1 <: T}{S_1 \;\&\; S_2 <: T} \qquad \infrule{S‐InterL2}{S_2 <: T}{S_1 \;\&\; S_2 <: T}
+\begin{gather*}
+\dfrac{S_1 <: T}{S_1 \;\&\; S_2 <: T}\;\mathsf{S‐InterL1} \qquad \dfrac{S_2 <: T}{S_1 \;\&\; S_2 <: T}\;\mathsf{S‐InterL2}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{S‐InterR}{S <: T_1 \qquad S <: T_2}{S <: T_1 \;\&\; T_2}
+\begin{gather*}
+\dfrac{S <: T_1 \qquad S <: T_2}{S <: T_1 \;\&\; T_2}\;\mathsf{S‐InterR}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{N‐If}{\Gamma \vdash x : T \qquad \Gamma,\, x : T \downarrow P_g \vdash s_1 \qquad \Gamma,\, x : T \setminus P_g \vdash s_2}{\Gamma \vdash \mathtt{if}\ (g)\ s_1\ \mathtt{else}\ s_2}
+\begin{gather*}
+\dfrac{\Gamma \vdash x : T \qquad \Gamma,\, x : T \downarrow P_g \vdash s_1 \qquad \Gamma,\, x : T \setminus P_g \vdash s_2}{\Gamma \vdash \mathtt{if}\ (g)\ s_1\ \mathtt{else}\ s_2}\;\mathsf{N‐If}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{S‐Unknown}{}{T <: \mathtt{unknown}} \qquad \infrule{S‐Never}{}{\mathtt{never} <: T}
+\begin{gather*}
+\dfrac{}{T <: \mathtt{unknown}}\;\mathsf{S‐Unknown} \qquad \dfrac{}{\mathtt{never} <: T}\;\mathsf{S‐Never}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{S‐Method}{S_1 <: T_1 \text{ または } T_1 <: S_1 \qquad S_2 <: T_2}{\{\, m(x{:}S_1) : S_2 \,\} <: \{\, m(x{:}T_1) : T_2 \,\}}
+\begin{gather*}
+\dfrac{S_1 <: T_1 \text{ または } T_1 <: S_1 \qquad S_2 <: T_2}{\{\, m(x{:}S_1) : S_2 \,\} <: \{\, m(x{:}T_1) : T_2 \,\}}\;\mathsf{S‐Method}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{S‐Array}{S <: T}{S[\,] <: T[\,]}
+\begin{gather*}
+\dfrac{S <: T}{S[\,] <: T[\,]}\;\mathsf{S‐Array}
+\end{gather*}
 ```
 
 @nonumber
@@ -362,57 +425,68 @@
 
 第 [ref-number ch-tl] 章で導入した規則である。
 
-@nonumber
 ```math
-\infrule{T‐BTAbs}{\Gamma, \alpha <: U \vdash M : A}{\Gamma \vdash \Lambda \alpha <: U.\, M : \forall \alpha <: U.\, A}
+\begin{gather*}
+\dfrac{\Gamma, \alpha <: U \vdash M : A}{\Gamma \vdash \Lambda \alpha <: U.\, M : \forall \alpha <: U.\, A}\;\mathsf{T‐BTAbs}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{T‐BTApp}{\Gamma \vdash M : \forall \alpha <: U.\, A \qquad \Gamma \vdash B <: U}{\Gamma \vdash M\,[B] : A[\alpha := B]}
+\begin{gather*}
+\dfrac{\Gamma \vdash M : \forall \alpha <: U.\, A \qquad \Gamma \vdash B <: U}{\Gamma \vdash M\,[B] : A[\alpha := B]}\;\mathsf{T‐BTApp}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{C‐True}{A <: B}{(A\ \mathtt{extends}\ B\ \mathtt{?}\ X\ \mathtt{:}\ Y) \longrightarrow X}
+\begin{gather*}
+\dfrac{A <: B}{(A\ \mathtt{extends}\ B\ \mathtt{?}\ X\ \mathtt{:}\ Y) \longrightarrow X}\;\mathsf{C‐True}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{C‐False}{A <: B\ \text{が成り立たない}}{(A\ \mathtt{extends}\ B\ \mathtt{?}\ X\ \mathtt{:}\ Y) \longrightarrow Y}
+\begin{gather*}
+\dfrac{A <: B\ \text{が成り立たない}}{(A\ \mathtt{extends}\ B\ \mathtt{?}\ X\ \mathtt{:}\ Y) \longrightarrow Y}\;\mathsf{C‐False}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{C‐Dist}{}{C[A_1 \mid A_2] \longrightarrow C[A_1] \mid C[A_2]} \qquad \infrule{C‐Never}{}{C[\mathtt{never}] \longrightarrow \mathtt{never}}
+\begin{gather*}
+\dfrac{}{C[A_1 \mid A_2] \longrightarrow C[A_1] \mid C[A_2]}\;\mathsf{C‐Dist} \qquad \dfrac{}{C[\mathtt{never}] \longrightarrow \mathtt{never}}\;\mathsf{C‐Never}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{C‐Infer}{A <: P\sigma}{(A\ \mathtt{extends}\ P\ \mathtt{?}\ X\ \mathtt{:}\ Y) \longrightarrow X\sigma}
+\begin{gather*}
+\dfrac{A <: P\sigma}{(A\ \mathtt{extends}\ P\ \mathtt{?}\ X\ \mathtt{:}\ Y) \longrightarrow X\sigma}\;\mathsf{C‐Infer}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{M‐Map}{}{\{\, [K\ \mathtt{in}\ k_1 \mid \cdots \mid k_n] : F \,\} \longrightarrow \{\, k_1 : F_1;\ \ldots;\ k_n : F_n \,\}}
+\begin{gather*}
+\dfrac{}{\{\, [K\ \mathtt{in}\ k_1 \mid \cdots \mid k_n] : F \,\} \longrightarrow \{\, k_1 : F_1;\ \ldots;\ k_n : F_n \,\}}\;\mathsf{M‐Map}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{A‐Zero}{}{\mathtt{Add}\langle M, \overline{0} \rangle \Downarrow M} \qquad \infrule{A‐Succ}{\mathtt{Add}\langle M, P \rangle \Downarrow R}{\mathtt{Add}\langle M, \mathtt{Succ}\langle P \rangle \rangle \Downarrow \mathtt{Succ}\langle R \rangle}
+\begin{gather*}
+\dfrac{}{\mathtt{Add}\langle M, \overline{0} \rangle \Downarrow M}\;\mathsf{A‐Zero} \qquad \dfrac{\mathtt{Add}\langle M, P \rangle \Downarrow R}{\mathtt{Add}\langle M, \mathtt{Succ}\langle P \rangle \rangle \Downarrow \mathtt{Succ}\langle R \rangle}\;\mathsf{A‐Succ}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{M‐Zero}{}{\mathtt{Mul}\langle M, \overline{0} \rangle \Downarrow \overline{0}} \qquad \infrule{M‐Succ}{\mathtt{Mul}\langle M, P \rangle \Downarrow R \qquad \mathtt{Add}\langle R, M \rangle \Downarrow S}{\mathtt{Mul}\langle M, \mathtt{Succ}\langle P \rangle \rangle \Downarrow S}
+\begin{gather*}
+\dfrac{}{\mathtt{Mul}\langle M, \overline{0} \rangle \Downarrow \overline{0}}\;\mathsf{M‐Zero} \qquad \dfrac{\mathtt{Mul}\langle M, P \rangle \Downarrow R \qquad \mathtt{Add}\langle R, M \rangle \Downarrow S}{\mathtt{Mul}\langle M, \mathtt{Succ}\langle P \rangle \rangle \Downarrow S}\;\mathsf{M‐Succ}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{L‐Zero}{}{\mathtt{Leq}\langle \overline{0}, N \rangle \Downarrow \mathtt{true}} \qquad \infrule{L‐Fail}{}{\mathtt{Leq}\langle \mathtt{Succ}\langle P \rangle, \overline{0} \rangle \Downarrow \mathtt{false}}
+\begin{gather*}
+\dfrac{}{\mathtt{Leq}\langle \overline{0}, N \rangle \Downarrow \mathtt{true}}\;\mathsf{L‐Zero} \qquad \dfrac{}{\mathtt{Leq}\langle \mathtt{Succ}\langle P \rangle, \overline{0} \rangle \Downarrow \mathtt{false}}\;\mathsf{L‐Fail}
+\end{gather*}
 ```
 
-@nonumber
 ```math
-\infrule{L‐Succ}{\mathtt{Leq}\langle P, Q \rangle \Downarrow b}{\mathtt{Leq}\langle \mathtt{Succ}\langle P \rangle, \mathtt{Succ}\langle Q \rangle \rangle \Downarrow b}
+\begin{gather*}
+\dfrac{\mathtt{Leq}\langle P, Q \rangle \Downarrow b}{\mathtt{Leq}\langle \mathtt{Succ}\langle P \rangle, \mathtt{Succ}\langle Q \rangle \rangle \Downarrow b}\;\mathsf{L‐Succ}
+\end{gather*}
 ```

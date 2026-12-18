@@ -17,9 +17,11 @@ cabal.project.wasm-tests.local
 # the fonts CI copies into the book of the license documents of fonts (docs/adr/0433)
 /examples/driver/font-licenses/fonts/
 # Fonts copied from the bundled examples to build the other examples by hand.
+/examples/driver/book-filters/fonts/
 /examples/driver/complex-vertical/fonts/
 /examples/driver/complex-horizontal/fonts/
 /examples/driver/conformance/fonts/
+/examples/driver/emet-samples/auto-tcy-digits/fonts/
 /examples/driver/figures/fonts/
 /examples/driver/int-width/fonts/
 /examples/driver/languages/fonts/

@@ -7,9 +7,8 @@
 
 推論規則が扱うのは[strong: 判断]（judgement）である。判断とは「$n$ は自然数である」「$m$ と $n$ を足すと $p$ になる」のような、成り立つか成り立たないかが問われる主張のことをいう。この本では判断を $n\ \mathsf{nat}$ や $\mathsf{plus}(m, n, p)$ のような記号の列で書く。推論規則は、いくつかの判断（[strong: 前提]）から一つの判断（[strong: 結論]）を導いてよいという許可であり、次の形に書く。
 
-@nonumber
 ```math
-\infrule{R}{J_1 \qquad J_2 \qquad \cdots \qquad J_k}{J}
+\dfrac{J_1 \qquad J_2 \qquad \cdots \qquad J_k}{J}\;\mathsf{R}
 ```
 
 横線の上が前提、下が結論、右の $\mathsf{R}$ が規則の名前である。前提が一つも無い規則を[strong: 公理]という。規則の中の $n$ や $m$ は、どんな項に置き換えてもよい変数であり、規則は実際には置き換え方の数だけある規則をまとめて書いた「型紙」である。変数に具体的な項を入れたものを、規則の[strong: 例]（instance）という。
@@ -21,11 +20,10 @@
 :::
 判断 $n\ \mathsf{nat}$ を、次の二つの規則で定める。
 
-@label eq-ru-nat
 ```math
-\infrule{N‐Zero}{}{\mathsf{Z}\ \mathsf{nat}}
+\dfrac{}{\mathsf{Z}\ \mathsf{nat}}\;\mathsf{N‐Zero}
 \qquad\qquad
-\infrule{N‐Succ}{n\ \mathsf{nat}}{\mathsf{S}\,n\ \mathsf{nat}}
+\dfrac{n\ \mathsf{nat}}{\mathsf{S}\,n\ \mathsf{nat}}\;\mathsf{N‐Succ} \label{eq-ru-nat}
 ```
 
 規則を使って導ける判断だけが成り立つものとし、それ以外は成り立たないとする。
@@ -37,9 +35,8 @@
 
 判断が規則で導けることは、規則を積み重ねた木で示す。この木を[strong: 導出木]（derivation）という。導出木の各段は一つの規則の例であり、上の段の結論が下の段の前提になる。葉には公理が置かれ、根に示したい判断が来る。たとえば $\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}$ の導出木は次のとおりである。
 
-@nonumber
 ```math
-\infrule{N‐Succ}{\infrule{N‐Succ}{\infrule{N‐Zero}{}{\mathsf{Z}\ \mathsf{nat}}}{\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}}{\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}
+\dfrac{\dfrac{\dfrac{}{\mathsf{Z}\ \mathsf{nat}}\;\mathsf{N‐Zero}}{\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}\;\mathsf{N‐Succ}}{\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}\;\mathsf{N‐Succ}
 ```
 
 導出木は上から読むと「$\mathsf{Z}$ は自然数、だからその後者も自然数、だからさらにその後者も自然数」という推論の記録になる。下から読むと「$\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}$ を示すには、どの規則を使えばよいか」と問いを分解していく探索の記録になる。実際に導出木を組むときは、たいてい下から考える。結論の形を見て使える規則を選び、その前提を新しい目標にする。
@@ -51,11 +48,10 @@
 :::
 判断 $\mathsf{plus}(m, n, p)$ を、次の二つの規則で帰納的に定める。
 
-@label eq-ru-plus
 ```math
-\infrule{P‐Zero}{m\ \mathsf{nat}}{\mathsf{plus}(m, \mathsf{Z}, m)}
+\dfrac{m\ \mathsf{nat}}{\mathsf{plus}(m, \mathsf{Z}, m)}\;\mathsf{P‐Zero}
 \qquad\qquad
-\infrule{P‐Succ}{\mathsf{plus}(m, n, p)}{\mathsf{plus}(m, \mathsf{S}\,n, \mathsf{S}\,p)}
+\dfrac{\mathsf{plus}(m, n, p)}{\mathsf{plus}(m, \mathsf{S}\,n, \mathsf{S}\,p)}\;\mathsf{P‐Succ} \label{eq-ru-plus}
 ```
 :::
 
@@ -66,9 +62,8 @@
 :::
 $\mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z})$、つまり $2 + 1 = 3$ の導出木は次のとおりである。
 
-@nonumber
 ```math
-\infrule{P‐Succ}{\infrule{P‐Zero}{\infrule{N‐Succ}{\infrule{N‐Succ}{\infrule{N‐Zero}{}{\mathsf{Z}\ \mathsf{nat}}}{\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}}{\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}}{\mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{Z})}}{\mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z})}
+\dfrac{\dfrac{\dfrac{\dfrac{\dfrac{}{\mathsf{Z}\ \mathsf{nat}}\;\mathsf{N‐Zero}}{\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}\;\mathsf{N‐Succ}}{\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}\;\mathsf{N‐Succ}}{\mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{Z})}\;\mathsf{P‐Zero}}{\mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z})}\;\mathsf{P‐Succ}
 ```
 
 根から上へ読むと、P‐Succ で第2引数と第3引数の $\mathsf{S}$ を一つずつはがし、第2引数が $\mathsf{Z}$ になったところで P‐Zero に切り替えている。上の三段は、第1引数が自然数であることの確認である。
@@ -83,21 +78,19 @@ $\mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{Z}, \math
 :::
 判断 $n\ \mathsf{even}$ と $n\ \mathsf{odd}$ を、次の三つの規則で同時に定める。
 
-@label eq-ru-parity
 ```math
-\infrule{E‐Zero}{}{\mathsf{Z}\ \mathsf{even}}
+\dfrac{}{\mathsf{Z}\ \mathsf{even}}\;\mathsf{E‐Zero}
 \qquad
-\infrule{E‐Succ}{n\ \mathsf{odd}}{\mathsf{S}\,n\ \mathsf{even}}
+\dfrac{n\ \mathsf{odd}}{\mathsf{S}\,n\ \mathsf{even}}\;\mathsf{E‐Succ}
 \qquad
-\infrule{O‐Succ}{n\ \mathsf{even}}{\mathsf{S}\,n\ \mathsf{odd}}
+\dfrac{n\ \mathsf{even}}{\mathsf{S}\,n\ \mathsf{odd}}\;\mathsf{O‐Succ} \label{eq-ru-parity}
 ```
 :::
 
 二つの判断を一度に定めるので、このような定義を[strong: 相互帰納的定義]という。$\mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{odd}$ の導出木では、E と O の規則が交互に現れる。
 
-@nonumber
 ```math
-\infrule{O‐Succ}{\infrule{E‐Succ}{\infrule{O‐Succ}{\infrule{E‐Zero}{}{\mathsf{Z}\ \mathsf{even}}}{\mathsf{S}\,\mathsf{Z}\ \mathsf{odd}}}{\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{even}}}{\mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{odd}}
+\dfrac{\dfrac{\dfrac{\dfrac{}{\mathsf{Z}\ \mathsf{even}}\;\mathsf{E‐Zero}}{\mathsf{S}\,\mathsf{Z}\ \mathsf{odd}}\;\mathsf{O‐Succ}}{\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{even}}\;\mathsf{E‐Succ}}{\mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{odd}}\;\mathsf{O‐Succ}
 ```
 
 一方、$\mathsf{Z}\ \mathsf{odd}$ の導出木はどう探しても見つからない。結論が $\cdots\ \mathsf{odd}$ の形をした規則は O‐Succ だけであり、その結論は $\mathsf{S}\,n\ \mathsf{odd}$ の形をしていて $\mathsf{Z}$ とは合わないからである。導けないことを示すこの種の議論は、後で逆転補題として整理する。
@@ -111,9 +104,8 @@ $\mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{Z}, \math
 :::
 規則の集まりで定めた判断について、性質 $P$ が次を満たすとする。どの規則の例
 
-@nonumber
 ```math
-\infrule{R}{J_1 \qquad \cdots \qquad J_k}{J}
+\dfrac{J_1 \qquad \cdots \qquad J_k}{J}\;\mathsf{R}
 ```
 
 についても、$P(J_1), \ldots, P(J_k)$ がすべて成り立つならば $P(J)$ が成り立つ。このとき、導出木を持つすべての判断 $J$ について $P(J)$ が成り立つ。
@@ -184,19 +176,17 @@ $\mathsf{plus}(m, n, p)$ と $\mathsf{plus}(m, n, q)$ がともに導けるな�
 :::
 判断 $t\ \mathsf{tree}$ を次の規則で定める。$t\ \mathsf{tree}$ が導ける $t$ を[strong: 二分木]という。
 
-@label eq-ru-tree
 ```math
-\infrule{Tr‐Leaf}{}{\mathsf{leaf}\ \mathsf{tree}}
+\dfrac{}{\mathsf{leaf}\ \mathsf{tree}}\;\mathsf{Tr‐Leaf}
 \qquad\qquad
-\infrule{Tr‐Node}{t_1\ \mathsf{tree} \qquad t_2\ \mathsf{tree}}{\mathsf{node}(t_1, t_2)\ \mathsf{tree}}
+\dfrac{t_1\ \mathsf{tree} \qquad t_2\ \mathsf{tree}}{\mathsf{node}(t_1, t_2)\ \mathsf{tree}}\;\mathsf{Tr‐Node} \label{eq-ru-tree}
 ```
 :::
 
 $\mathsf{node}(\mathsf{leaf}, \mathsf{node}(\mathsf{leaf}, \mathsf{leaf}))\ \mathsf{tree}$ の導出木を次に示す。Tr‐Node は前提を二つ持つので、導出木は枝分かれする。
 
-@nonumber
 ```math
-\infrule{Tr‐Node}{\infrule{Tr‐Leaf}{}{\mathsf{leaf}\ \mathsf{tree}} \qquad \infrule{Tr‐Node}{\infrule{Tr‐Leaf}{}{\mathsf{leaf}\ \mathsf{tree}} \qquad \infrule{Tr‐Leaf}{}{\mathsf{leaf}\ \mathsf{tree}}}{\mathsf{node}(\mathsf{leaf}, \mathsf{leaf})\ \mathsf{tree}}}{\mathsf{node}(\mathsf{leaf}, \mathsf{node}(\mathsf{leaf}, \mathsf{leaf}))\ \mathsf{tree}}
+\dfrac{\dfrac{}{\mathsf{leaf}\ \mathsf{tree}}\;\mathsf{Tr‐Leaf} \qquad \dfrac{\dfrac{}{\mathsf{leaf}\ \mathsf{tree}}\;\mathsf{Tr‐Leaf} \qquad \dfrac{}{\mathsf{leaf}\ \mathsf{tree}}\;\mathsf{Tr‐Leaf}}{\mathsf{node}(\mathsf{leaf}, \mathsf{leaf})\ \mathsf{tree}}\;\mathsf{Tr‐Node}}{\mathsf{node}(\mathsf{leaf}, \mathsf{node}(\mathsf{leaf}, \mathsf{leaf}))\ \mathsf{tree}}\;\mathsf{Tr‐Node}
 ```
 
 導出木の形が、定義される二分木の形をそのまま写していることに注目してほしい。二分木の葉の数 $\mathrm{lf}(t)$ と節の数 $\mathrm{nd}(t)$ を、$\mathrm{lf}(\mathsf{leaf}) = 1$、$\mathrm{lf}(\mathsf{node}(t_1, t_2)) = \mathrm{lf}(t_1) + \mathrm{lf}(t_2)$、$\mathrm{nd}(\mathsf{leaf}) = 0$、$\mathrm{nd}(\mathsf{node}(t_1, t_2)) = \mathrm{nd}(t_1) + \mathrm{nd}(t_2) + 1$ で定める。
@@ -215,12 +205,11 @@ $\mathsf{node}(\mathsf{leaf}, \mathsf{node}(\mathsf{leaf}, \mathsf{leaf}))\ \mat
 :::
 判断 $w\ \mathsf{str}$ を次の規則で定める。$wa$ は、文字列 $w$ の右端に文字 $a$ を一つつないだものである。
 
-@label eq-ru-string
 ```math
-\infrule{St‐Empty}{}{\varepsilon\ \mathsf{str}}
+\dfrac{}{\varepsilon\ \mathsf{str}}\;\mathsf{St‐Empty}
 \qquad\qquad
-\infrule{St‐Snoc}{w\ \mathsf{str}}{w a\ \mathsf{str}}
-\quad (a \in \Sigma)
+\dfrac{w\ \mathsf{str}}{w a\ \mathsf{str}}\;\mathsf{St‐Snoc}
+\quad (a \in \Sigma) \label{eq-ru-string}
 ```
 :::
 
@@ -270,11 +259,10 @@ DFA が文字列全体を読んだ後にいる状態は、遷移関数を繰り�
 :::
 判断 $\delta^{*}(q, w) = q'$ を次の規則で定める。
 
-@label eq-ru-delta-star
 ```math
-\infrule{D‐Empty}{}{\delta^{*}(q, \varepsilon) = q}
+\dfrac{}{\delta^{*}(q, \varepsilon) = q}\;\mathsf{D‐Empty}
 \qquad\qquad
-\infrule{D‐Step}{\delta^{*}(q, w) = q'}{\delta^{*}(q, w a) = \delta(q', a)}
+\dfrac{\delta^{*}(q, w) = q'}{\delta^{*}(q, w a) = \delta(q', a)}\;\mathsf{D‐Step} \label{eq-ru-delta-star}
 ```
 
 $\delta^{*}(q_0, w) = q_0$ が導けるとき、$M_3$ は $w$ を[strong: 受理する]という。
@@ -287,9 +275,8 @@ D‐Step の結論の右辺 $\delta(q', a)$ は、遷移表を引いて得られ
 :::
 $w = 110$（値は $6$）の導出木は次のとおりである。表 [ref-number tab-ru-dfa] から $\delta(q_0, 1) = q_1$、$\delta(q_1, 1) = q_0$、$\delta(q_0, 0) = q_0$ である。
 
-@nonumber
 ```math
-\infrule{D‐Step}{\infrule{D‐Step}{\infrule{D‐Step}{\infrule{D‐Empty}{}{\delta^{*}(q_0, \varepsilon) = q_0}}{\delta^{*}(q_0, 1) = q_1}}{\delta^{*}(q_0, 11) = q_0}}{\delta^{*}(q_0, 110) = q_0}
+\dfrac{\dfrac{\dfrac{\dfrac{}{\delta^{*}(q_0, \varepsilon) = q_0}\;\mathsf{D‐Empty}}{\delta^{*}(q_0, 1) = q_1}\;\mathsf{D‐Step}}{\delta^{*}(q_0, 11) = q_0}\;\mathsf{D‐Step}}{\delta^{*}(q_0, 110) = q_0}\;\mathsf{D‐Step}
 ```
 
 根の右辺が受理状態 $q_0$ なので、$M_3$ は $110$ を受理する。一方、$111$（値は $7$）では最後の一段が $\delta(q_0, 1) = q_1$ となり、受理されない。

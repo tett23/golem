@@ -13,20 +13,18 @@
 
 この直観を型付け規則に移したものが[strong: 包摂]（subsumption）の規則である。項 $M$ が型 $S$ を持ち、$S <: T$ ならば、$M$ は型 $T$ も持つ。
 
-@label eq-sb-tsub
 ```math
-\infrule{T‐Sub}{\Gamma \vdash M : S \qquad S <: T}{\Gamma \vdash M : T}
+\dfrac{\Gamma \vdash M : S \qquad S <: T}{\Gamma \vdash M : T}\;\mathsf{T‐Sub} \label{eq-sb-tsub}
 ```
 
 規則 T‐Sub の前提 $S <: T$ も判断であり、それ自身を推論規則で定める。どの型の組にも成り立ってほしい基本の性質は、反射律、推移律、そして最大の型 $\mathsf{Top}$ の存在の三つである。
 
-@label eq-sb-basic
 ```math
-\infrule{S‐Refl}{}{S <: S}
+\dfrac{}{S <: S}\;\mathsf{S‐Refl}
 \qquad
-\infrule{S‐Trans}{S <: U \qquad U <: T}{S <: T}
+\dfrac{S <: U \qquad U <: T}{S <: T}\;\mathsf{S‐Trans}
 \qquad
-\infrule{S‐Top}{}{S <: \mathsf{Top}}
+\dfrac{}{S <: \mathsf{Top}}\;\mathsf{S‐Top} \label{eq-sb-basic}
 ```
 
 S‐Refl と S‐Trans により、$<:$ は型の上の前順序になる。前順序であって半順序でないのは、後で見るレコードの並べ替えのように、互いに部分型でありながら字面の異なる型の組があるからである。$\mathsf{Top}$ はすべての型の上位型であり、「何であってもよい値」の型である。$\mathsf{Top}$ の値に対してできる操作はほとんど無いが、それでも引数として受け取って捨てる関数や、値をそのまま格納する容器には使える。
@@ -39,14 +37,12 @@ T‐Sub の結論 $\Gamma \vdash M : T$ には、$M$ の形についての制約
 
 部分型の典型の例はレコードである。$l_1, \ldots, l_n$ を互いに異なるラベルとして、レコード型を $\{\, l_i : T_i \,\}_{i \in 1..n}$、レコードの項を $\{\, l_i = M_i \,\}_{i \in 1..n}$、射影を $M.l_j$ と書く。型付け規則は次のとおりである。
 
-@nonumber
 ```math
-\infrule{T‐Rcd}{\Gamma \vdash M_i : T_i \quad (i \in 1..n)}{\Gamma \vdash \{\, l_i = M_i \,\}_{i \in 1..n} : \{\, l_i : T_i \,\}_{i \in 1..n}}
+\dfrac{\Gamma \vdash M_i : T_i \quad (i \in 1..n)}{\Gamma \vdash \{\, l_i = M_i \,\}_{i \in 1..n} : \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{T‐Rcd}
 ```
 
-@nonumber
 ```math
-\infrule{T‐Proj}{\Gamma \vdash M : \{\, l_i : T_i \,\}_{i \in 1..n}}{\Gamma \vdash M.l_j : T_j}
+\dfrac{\Gamma \vdash M : \{\, l_i : T_i \,\}_{i \in 1..n}}{\Gamma \vdash M.l_j : T_j}\;\mathsf{T‐Proj}
 ```
 
 レコード型の部分型関係は、三つの規則で定める。
@@ -56,19 +52,16 @@ T‐Sub の結論 $\Gamma \vdash M : T$ には、$M$ の形についての制約
 :::
 レコード型の部分型関係を、次の S‐RcdWidth、S‐RcdDepth、S‐RcdPerm で定める。
 
-@nonumber
 ```math
-\infrule{S‐RcdWidth}{}{\{\, l_i : T_i \,\}_{i \in 1..n+k} <: \{\, l_i : T_i \,\}_{i \in 1..n}}
+\dfrac{}{\{\, l_i : T_i \,\}_{i \in 1..n+k} <: \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{S‐RcdWidth}
 ```
 
-@nonumber
 ```math
-\infrule{S‐RcdDepth}{S_i <: T_i \quad (i \in 1..n)}{\{\, l_i : S_i \,\}_{i \in 1..n} <: \{\, l_i : T_i \,\}_{i \in 1..n}}
+\dfrac{S_i <: T_i \quad (i \in 1..n)}{\{\, l_i : S_i \,\}_{i \in 1..n} <: \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{S‐RcdDepth}
 ```
 
-@nonumber
 ```math
-\infrule{S‐RcdPerm}{\{\, k_j : S_j \,\}_{j \in 1..n} \text{ は } \{\, l_i : T_i \,\}_{i \in 1..n} \text{ の並べ替え}}{\{\, k_j : S_j \,\}_{j \in 1..n} <: \{\, l_i : T_i \,\}_{i \in 1..n}}
+\dfrac{\{\, k_j : S_j \,\}_{j \in 1..n} \text{ は } \{\, l_i : T_i \,\}_{i \in 1..n} \text{ の並べ替え}}{\{\, k_j : S_j \,\}_{j \in 1..n} <: \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{S‐RcdPerm}
 ```
 
 S‐RcdWidth は「フィールドの多いほうが部分型」、S‐RcdDepth は「各フィールドの型を部分型に取り替えてよい」、S‐RcdPerm は「フィールドの順序は問わない」ことを表す。
@@ -83,9 +76,8 @@ S‐RcdWidth は「フィールドの多いほうが部分型」、S‐RcdDepth 
 :::
 $R = \{\, a : \mathsf{Nat},\ b : \mathsf{Bool} \,\}$、$Q = \{\, a : \mathsf{Nat} \,\}$、$P = \{\, y : R,\ x : \mathsf{Nat} \,\}$ とおく。$P <: \{\, y : Q \,\}$ の導出木は次のとおりである。
 
-@nonumber
 ```math
-\infrule{S‐Trans}{\infrule{S‐RcdWidth}{}{P <: \{\, y : R \,\}} \quad \infrule{S‐RcdDepth}{\infrule{S‐RcdWidth}{}{R <: Q}}{\{\, y : R \,\} <: \{\, y : Q \,\}}}{P <: \{\, y : Q \,\}}
+\dfrac{\dfrac{}{P <: \{\, y : R \,\}}\;\mathsf{S‐RcdWidth} \quad \dfrac{\dfrac{}{R <: Q}\;\mathsf{S‐RcdWidth}}{\{\, y : R \,\} <: \{\, y : Q \,\}}\;\mathsf{S‐RcdDepth}}{P <: \{\, y : Q \,\}}\;\mathsf{S‐Trans}
 ```
 
 左の枝で外側のフィールド $x$ を落とし、右の枝で内側のフィールド $b$ を落としている。二つを S‐Trans でつないで結論を得る。
@@ -98,35 +90,30 @@ $R = \{\, a : \mathsf{Nat},\ b : \mathsf{Bool} \,\}$、$Q = \{\, a : \mathsf{Nat
 :::
 $\vdash (\lambda r{:}\{\, x : \mathsf{Nat} \,\}.\, r.x)\ \{\, x = 0,\ y = \mathsf{true} \,\} : \mathsf{Nat}$ を導く。文脈 $r : \{\, x : \mathsf{Nat} \,\}$ を $\Gamma_r$ と書く。関数の側の導出 $\mathcal{D}_1$ は次のとおりである。
 
-@nonumber
 ```math
-\mathcal{D}_1 = \infrule{T‐Abs}{\infrule{T‐Proj}{\infrule{T‐Var}{r : \{\, x : \mathsf{Nat} \,\} \in \Gamma_r}{\Gamma_r \vdash r : \{\, x : \mathsf{Nat} \,\}}}{\Gamma_r \vdash r.x : \mathsf{Nat}}}{\vdash \lambda r{:}\{\, x : \mathsf{Nat} \,\}.\, r.x : \{\, x : \mathsf{Nat} \,\} \to \mathsf{Nat}}
+\mathcal{D}_1 = \dfrac{\dfrac{\dfrac{r : \{\, x : \mathsf{Nat} \,\} \in \Gamma_r}{\Gamma_r \vdash r : \{\, x : \mathsf{Nat} \,\}}\;\mathsf{T‐Var}}{\Gamma_r \vdash r.x : \mathsf{Nat}}\;\mathsf{T‐Proj}}{\vdash \lambda r{:}\{\, x : \mathsf{Nat} \,\}.\, r.x : \{\, x : \mathsf{Nat} \,\} \to \mathsf{Nat}}\;\mathsf{T‐Abs}
 ```
 
 引数の側の導出 $\mathcal{D}_2$ では、T‐Rcd で得た型を T‐Sub で上位型に移す。レコードの項を $v = \{\, x = 0,\ y = \mathsf{true} \,\}$、その型を $R_2 = \{\, x : \mathsf{Nat},\ y : \mathsf{Bool} \,\}$、$A = \{\, x : \mathsf{Nat} \,\}$ と略す。まず二つの部分木 $\mathcal{D}_3$, $\mathcal{D}_4$ を作る。
 
-@nonumber
 ```math
-\mathcal{D}_3 = \infrule{T‐Rcd}{\infrule{T‐Zero}{}{\vdash 0 : \mathsf{Nat}} \qquad \infrule{T‐True}{}{\vdash \mathsf{true} : \mathsf{Bool}}}{\vdash v : R_2}
+\mathcal{D}_3 = \dfrac{\dfrac{}{\vdash 0 : \mathsf{Nat}}\;\mathsf{T‐Zero} \qquad \dfrac{}{\vdash \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐True}}{\vdash v : R_2}\;\mathsf{T‐Rcd}
 ```
 
-@nonumber
 ```math
-\mathcal{D}_4 = \infrule{S‐RcdWidth}{}{R_2 <: A}
+\mathcal{D}_4 = \dfrac{}{R_2 <: A}\;\mathsf{S‐RcdWidth}
 ```
 
 この二つを T‐Sub でつないだものが $\mathcal{D}_2$ である。
 
-@nonumber
 ```math
-\mathcal{D}_2 = \infrule{T‐Sub}{\mathcal{D}_3 \qquad \mathcal{D}_4}{\vdash v : A}
+\mathcal{D}_2 = \dfrac{\mathcal{D}_3 \qquad \mathcal{D}_4}{\vdash v : A}\;\mathsf{T‐Sub}
 ```
 
 最後に T‐App で二つをつなぐ。
 
-@nonumber
 ```math
-\infrule{T‐App}{\mathcal{D}_1 \qquad \mathcal{D}_2}{\vdash (\lambda r{:}\{\, x : \mathsf{Nat} \,\}.\, r.x)\ v : \mathsf{Nat}}
+\dfrac{\mathcal{D}_1 \qquad \mathcal{D}_2}{\vdash (\lambda r{:}\{\, x : \mathsf{Nat} \,\}.\, r.x)\ v : \mathsf{Nat}}\;\mathsf{T‐App}
 ```
 
 T‐App の二つの前提で、関数の引数の型と実引数の型がそろっている。そろえたのは $\mathcal{D}_2$ の最後の T‐Sub である。
@@ -138,9 +125,8 @@ T‐App の二つの前提で、関数の引数の型と実引数の型がそろ
 
 関数型どうしの部分型関係は、次の規則で定める。
 
-@label eq-sb-arrow
 ```math
-\infrule{S‐Arrow}{T_1 <: S_1 \qquad S_2 <: T_2}{S_1 \to S_2 <: T_1 \to T_2}
+\dfrac{T_1 <: S_1 \qquad S_2 <: T_2}{S_1 \to S_2 <: T_1 \to T_2}\;\mathsf{S‐Arrow} \label{eq-sb-arrow}
 ```
 
 結果の型 $S_2 <: T_2$ は矢印と同じ向きに並び、引数の型 $T_1 <: S_1$ は逆向きに並ぶ。この性質を、関数型は結果について[strong: 共変]（covariant）、引数について[strong: 反変]（contravariant）であるという。
@@ -152,9 +138,8 @@ T‐App の二つの前提で、関数の引数の型と実引数の型がそろ
 :::
 引数も共変だと誤って定めると何が起こるかを見る。仮に次の規則を採ったとする。
 
-@nonumber
 ```math
-\infrule{S‐ArrowBad}{S_1 <: T_1 \qquad S_2 <: T_2}{S_1 \to S_2 <: T_1 \to T_2}
+\dfrac{S_1 <: T_1 \qquad S_2 <: T_2}{S_1 \to S_2 <: T_1 \to T_2}\;\mathsf{S‐ArrowBad}
 ```
 
 S‐RcdWidth により $\{\, x : \mathsf{Nat} \,\} <: \{\,\}$ が導けるので、S‐ArrowBad によって $\{\, x : \mathsf{Nat} \,\} \to \mathsf{Nat} <: \{\,\} \to \mathsf{Nat}$ が導ける。すると関数 $g = \lambda r{:}\{\, x : \mathsf{Nat} \,\}.\, r.x$ は T‐Sub によって型 $\{\,\} \to \mathsf{Nat}$ を持ち、$g\ \{\,\}$ が型 $\mathsf{Nat}$ を持つことになる。この項を評価すると $\{\,\}.x$ に行き着き、そこで止まる。型の付いた項が値でもなく簡約もできない状態に行き着くので、進行定理が成り立たない。
@@ -167,9 +152,8 @@ S‐Arrow が正しい向きであることは、導出の上でも確かめら�
 :::
 $\{\,\} \to \{\, x : \mathsf{Nat},\ y : \mathsf{Nat} \,\} <: \{\, x : \mathsf{Nat} \,\} \to \{\, x : \mathsf{Nat} \,\}$ を導く。引数の側では $\{\, x : \mathsf{Nat} \,\} <: \{\,\}$ を、結果の側では $\{\, x : \mathsf{Nat},\ y : \mathsf{Nat} \,\} <: \{\, x : \mathsf{Nat} \,\}$ を示せばよい。どちらも S‐RcdWidth の一段で済む。$A = \{\, x : \mathsf{Nat} \,\}$、$B = \{\, x : \mathsf{Nat},\ y : \mathsf{Nat} \,\}$ と略すと、導出木は次のとおりである。
 
-@nonumber
 ```math
-\infrule{S‐Arrow}{\infrule{S‐RcdWidth}{}{A <: \{\,\}} \qquad \infrule{S‐RcdWidth}{}{B <: A}}{\{\,\} \to B <: A \to A}
+\dfrac{\dfrac{}{A <: \{\,\}}\;\mathsf{S‐RcdWidth} \qquad \dfrac{}{B <: A}\;\mathsf{S‐RcdWidth}}{\{\,\} \to B <: A \to A}\;\mathsf{S‐Arrow}
 ```
 
 左辺の関数は何も要求せず、多くを返す。右辺の型が求めるのは、$x$ を持つ値を受け取り、$x$ を持つ値を返すことである。要求が少なく、約束が多い関数は、どこでも使える。
@@ -207,9 +191,8 @@ $\{\,\} \to \{\, x : \mathsf{Nat},\ y : \mathsf{Nat} \,\} <: \{\, x : \mathsf{Na
 
 参照 $\mathsf{Ref}\ T$ は、$T$ 型の値を格納し、読み出し（$!r$）と書き込み（$r := M$）ができるセルの型である。読み出しだけを考えれば共変でよく、書き込みだけを考えれば反変でよい。両方ができるので、規則は両方向の部分型を要求する。
 
-@label eq-sb-ref
 ```math
-\infrule{S‐Ref}{S <: T \qquad T <: S}{\mathsf{Ref}\ S <: \mathsf{Ref}\ T}
+\dfrac{S <: T \qquad T <: S}{\mathsf{Ref}\ S <: \mathsf{Ref}\ T}\;\mathsf{S‐Ref} \label{eq-sb-ref}
 ```
 
 @label ex-sb-ref-covariant-bad
@@ -224,9 +207,8 @@ $\{\,\} \to \{\, x : \mathsf{Nat},\ y : \mathsf{Nat} \,\} <: \{\, x : \mathsf{Na
 
 $\mathsf{Top}$ と対になる、最小の型 $\mathsf{Bot}$ を入れることもある。
 
-@label eq-sb-bot
 ```math
-\infrule{S‐Bot}{}{\mathsf{Bot} <: T}
+\dfrac{}{\mathsf{Bot} <: T}\;\mathsf{S‐Bot} \label{eq-sb-bot}
 ```
 
 $\mathsf{Bot}$ 型の閉じた値は存在しない。もし値 $v : \mathsf{Bot}$ があれば、$v$ は T‐Sub によって $\mathsf{Bool}$ 型も $\mathsf{Nat} \to \mathsf{Nat}$ 型も持つことになり、正準形補題により真偽値でもあり関数でもなければならないからである。値を持たない型は、正常に値を返さない計算、たとえば例外を投げる項や止まらない項の型として役に立つ。$\mathsf{error} : \mathsf{Bot}$ と型付ければ、$\mathsf{error}$ をどの型が期待される場所にも置ける。
@@ -239,9 +221,8 @@ $\mathsf{Bot}$ 型の閉じた値は存在しない。もし値 $v : \mathsf{Bot
 
 結びと交わりは前順序についての定義なので、存在しても一つには決まらず、互いに部分型である型の範囲で決まる。結びを使うと、条件式の型付け規則は次のように書ける。
 
-@label eq-sb-if-join
 ```math
-\infrule{T‐If}{\Gamma \vdash M : \mathsf{Bool} \qquad \Gamma \vdash N_1 : T_1 \qquad \Gamma \vdash N_2 : T_2}{\Gamma \vdash \mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 : T_1 \vee T_2}
+\dfrac{\Gamma \vdash M : \mathsf{Bool} \qquad \Gamma \vdash N_1 : T_1 \qquad \Gamma \vdash N_2 : T_2}{\Gamma \vdash \mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 : T_1 \vee T_2}\;\mathsf{T‐If} \label{eq-sb-if-join}
 ```
 
 レコード型の結びは、共通するラベルだけを残し、各ラベルの型の結びをとったものである。関数型の結びと交わりは、変性に従って入れ替わる。
@@ -268,21 +249,18 @@ $\mathsf{Top}$、関数型、レコード型からなる体系では、どの二
 
 そこで、同じ関係を構文主導の規則で定め直す。$\mapsto S <: T$ を[strong: アルゴリズム的部分型関係]とし、次の規則で定める。$S$ と $T$ の形を見れば、使える規則が高々一つに決まる。
 
-@nonumber
 ```math
-\infrule{SA‐Top}{}{\mapsto S <: \mathsf{Top}}
+\dfrac{}{\mapsto S <: \mathsf{Top}}\;\mathsf{SA‐Top}
 \qquad
-\infrule{SA‐Base}{}{\mapsto B <: B}
+\dfrac{}{\mapsto B <: B}\;\mathsf{SA‐Base}
 ```
 
-@nonumber
 ```math
-\infrule{SA‐Arrow}{\mapsto T_1 <: S_1 \qquad \mapsto S_2 <: T_2}{\mapsto S_1 \to S_2 <: T_1 \to T_2}
+\dfrac{\mapsto T_1 <: S_1 \qquad \mapsto S_2 <: T_2}{\mapsto S_1 \to S_2 <: T_1 \to T_2}\;\mathsf{SA‐Arrow}
 ```
 
-@nonumber
 ```math
-\infrule{SA‐Rcd}{\{\, l_i \,\}_{i} \subseteq \{\, k_j \,\}_{j} \qquad \mapsto S_j <: T_i \ \ (k_j = l_i)}{\mapsto \{\, k_j : S_j \,\}_{j \in 1..m} <: \{\, l_i : T_i \,\}_{i \in 1..n}}
+\dfrac{\{\, l_i \,\}_{i} \subseteq \{\, k_j \,\}_{j} \qquad \mapsto S_j <: T_i \ \ (k_j = l_i)}{\mapsto \{\, k_j : S_j \,\}_{j \in 1..m} <: \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{SA‐Rcd}
 ```
 
 SA‐Base の $B$ は $\mathsf{Bool}$ や $\mathsf{Nat}$ などの基本型である。SA‐Rcd は、幅、深さ、並べ替えの三つの規則を一つにまとめている。S‐Trans と、基本型以外の S‐Refl は規則に無い。
@@ -300,9 +278,8 @@ $\vdash S <: T$ が S‐Refl、S‐Trans、S‐Top、S‐Arrow とレコード�
 
 型付けの側では、T‐Sub を取り除き、部分型を使う必要のある唯一の場所である適用の規則に部分型の確かめを入れる。
 
-@label eq-sb-ta-app
 ```math
-\infrule{TA‐App}{\Gamma \vdash_{\mathsf{a}} M : T_1 \to T_2 \qquad \Gamma \vdash_{\mathsf{a}} N : S \qquad \mapsto S <: T_1}{\Gamma \vdash_{\mathsf{a}} M\ N : T_2}
+\dfrac{\Gamma \vdash_{\mathsf{a}} M : T_1 \to T_2 \qquad \Gamma \vdash_{\mathsf{a}} N : S \qquad \mapsto S <: T_1}{\Gamma \vdash_{\mathsf{a}} M\ N : T_2}\;\mathsf{TA‐App} \label{eq-sb-ta-app}
 ```
 
 他の規則は T‐Sub を除いた元の規則と同じであり、条件式には結びを使う式 [ref-number eq-sb-if-join] の規則を採る。こうして得られる $\vdash_{\mathsf{a}}$ は、各項に[strong: 最小の型]を与える。すなわち $\Gamma \vdash M : T$ ならば、ある $S <: T$ について $\Gamma \vdash_{\mathsf{a}} M : S$ が成り立ち、逆に $\Gamma \vdash_{\mathsf{a}} M : S$ ならば $\Gamma \vdash M : S$ である。証明は $\Gamma \vdash M : T$ の導出についての帰納法で、T‐Sub の段では帰納法の仮定と S‐Trans を、T‐App の段では帰納法の仮定と S‐Arrow の逆転を使う。型検査器は $\vdash_{\mathsf{a}}$ で最小の型を計算し、期待される型と $\mapsto$ で比べればよい。

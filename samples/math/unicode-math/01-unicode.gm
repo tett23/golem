@@ -17,14 +17,16 @@ unicode-math の流儀では、数式の中に Unicode の字を直に書ける�
 
 大型演算子も字で書ける。$∑$ と $∫$ を直に書いた式を、命令の式と並べる。
 
-@label eq-sum-direct
 ```math
-∑_{k=1}^{n} k^2 = \frac{n(n+1)(2n+1)}{6}, \qquad ∫_0^1 x^2 \, dx = \frac{1}{3}
+\begin{align}
+∑_{k=1}^{n} k^2 = \frac{n(n+1)(2n+1)}{6}, \qquad ∫_0^1 x^2 \, dx = \frac{1}{3} \label{eq-sum-direct}
+\end{align}
 ```
 
-@label eq-sum-command
 ```math
-\sum_{k=1}^{n} k^2 = \frac{n(n+1)(2n+1)}{6}, \qquad \int_0^1 x^2 \, dx = \frac{1}{3}
+\begin{align}
+\sum_{k=1}^{n} k^2 = \frac{n(n+1)(2n+1)}{6}, \qquad \int_0^1 x^2 \, dx = \frac{1}{3} \label{eq-sum-command}
+\end{align}
 ```
 
 式 [ref-number eq-sum-direct] と式 [ref-number eq-sum-command] は同じ形に組まれる。内積 $⟨u, v⟩ = \langle u, v \rangle$、写像 $f : X → Y$、$x ↦ x^2$ も字で書ける。
@@ -41,9 +43,8 @@ TeX の既定では、小文字のギリシャ文字は斜体に、大文字は�
 
 プライムは \\prime と ' の二通りで書ける。$f'(x)$、$f''(x)$、$g'''$、$P^{\prime}$、$h'_1$、$y'^2$ を見る。
 
-@label eq-prime
 ```math
-f'(x) = \lim_{h \to 0} \frac{f(x+h) - f(x)}{h}, \qquad (f g)' = f' g + f g'
+f'(x) = \lim_{h \to 0} \frac{f(x+h) - f(x)}{h}, \qquad (f g)' = f' g + f g' \label{eq-prime}
 ```
 
 合同式は \\pmod で、剰余の演算は \\bmod で書く。$a \equiv b \pmod{n}$ のとき $a \bmod n = b \bmod n$ であり、$\gcd(a, n) = 1$ なら $a^{\varphi(n)} \equiv 1 \pmod{n}$ が成り立つ。
