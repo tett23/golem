@@ -46,6 +46,7 @@ import MigrateSpec (migrateTests)
 import PathAnchorSpec (pathAnchorTests)
 import RtsSpec (rtsTests)
 import SpecimenSpec (specimenTests)
+import SuiteLockCliSpec (suiteLockCliTests)
 #if defined(mingw32_HOST_OS)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist)
 #else
@@ -302,6 +303,7 @@ tests =
       localeTests,
       rtsTests,
       specimenTests,
+      suiteLockCliTests,
       timingsTests,
       testCase "root ADR 0565 A1: golem check lists the two missing positions in declaration order" $ do
         let files =

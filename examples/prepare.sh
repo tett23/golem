@@ -33,6 +33,12 @@ copy_test_fonts() {
   cp "$latin/SourceSansPro-Regular.otf" "$1/fonts/latin.otf"
 }
 
+copy_migration_fonts() {
+  copy_test_fonts "$1"
+  cp "$root/samples/math/fonts/STIX2Math.otf" "$1/fonts/math.otf"
+  cp "$root/samples/math/fonts/SourceCodePro-Regular.otf" "$1/fonts/code.otf"
+}
+
 prepare_specimen() {
   copy_test_fonts "$1"
   case "$1" in
@@ -102,6 +108,9 @@ prepare_all() {
   prepare_font_licenses
   prepare_all_specimens
   prepare_epub_forms
+  for name in migration-markdown-mermaid migration-latex-tikz; do
+    copy_migration_fonts "$examples/$name"
+  done
 }
 
 prepare_target() {
@@ -152,6 +161,9 @@ prepare_target() {
           prepare_specimen "${manifest%/manifest.toml}"
         done
       fi
+      ;;
+    "$examples/migration-markdown-mermaid" | "$examples/migration-latex-tikz")
+      copy_migration_fonts "$target"
       ;;
     "$driver/sample" | "$driver/bibliographies" | \
     "$driver"/functions | "$driver/emet-samples" | \
