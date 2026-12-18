@@ -71,5 +71,6 @@ rows s = List.drop 1 (List.map cells (String.lines s))
   }
 
 row :: List String -> List (List Inlines)
-row [unit, _, pt] = [[inline::text unit, inline::text pt]]
+row [unit, _, pt] =
+  [[inline::text unit, inline::text pt]]
 row _ = []

@@ -582,7 +582,12 @@ restoreBlocks inputs outputs = evalState (traverse restoreOne outputs) inputs
               tableStyleName = Nothing,
               tableRuleRow = False
             }
-      CodeBlock c -> CodeBlock c {codeCaption = map stripInlineMeta <$> codeCaption c}
+      CodeBlock c ->
+        CodeBlock
+          c
+            { codeCaption = map stripInlineMeta <$> codeCaption c,
+              codeLines = [cl {clSpan = Nothing} | cl <- codeLines c]
+            }
       FigureBlock f ->
         FigureBlock
           f
