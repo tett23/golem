@@ -15,18 +15,16 @@
 @style definition
 圏 $\mathcal{C}$, $\mathcal{D}$ と関手 $F \colon \mathcal{C} \to \mathcal{D}$, $G \colon \mathcal{D} \to \mathcal{C}$ を考える。$\mathcal{C}$ の各対象 $A$ と $\mathcal{D}$ の各対象 $B$ に全単射
 
-@label c9-eq-hom-iso
 ```math
-\varphi_{A,B} \colon \operatorname{Hom}_{\mathcal{D}}(FA, B) \to \operatorname{Hom}_{\mathcal{C}}(A, GB)
+\varphi_{A,B} \colon \operatorname{Hom}_{\mathcal{D}}(FA, B) \to \operatorname{Hom}_{\mathcal{C}}(A, GB) \label{c9-eq-hom-iso}
 ```
 
 が与えられ、それが $A$ と $B$ について自然であるとき、$F$ を $G$ の[strong: 左随伴]、$G$ を $F$ の[strong: 右随伴]といい、$F \dashv G$ と書く。この組 $(F, G, \varphi)$ を[strong: 随伴]という。
 
 ここで「$A$ と $B$ について自然」とは、射 $h \colon A' \to A$ と $g \colon B \to B'$ と $k \colon FA \to B$ について、次の等式が成り立つことをいう。
 
-@label c9-eq-hom-nat
 ```math
-\varphi_{A',B'}(g \circ k \circ F(h)) = G(g) \circ \varphi_{A,B}(k) \circ h
+\varphi_{A',B'}(g \circ k \circ F(h)) = G(g) \circ \varphi_{A,B}(k) \circ h \label{c9-eq-hom-nat}
 ```
 
 左辺では $k$ の前後に $\mathcal{D}$ の射 $F(h)$ と $g$ を合成し、右辺では $\varphi(k)$ の前後に $\mathcal{C}$ の射 $h$ と $G(g)$ を合成している。式 [ref-number c9-eq-hom-nat] は、$\varphi$ がこの二通りの操作と両立することを述べている。$\operatorname{Hom}_{\mathcal{D}}(F-, -)$ と $\operatorname{Hom}_{\mathcal{C}}(-, G-)$ をどちらも $\mathcal{C}^{\mathrm{op}} \times \mathcal{D}$ から $\mathbf{Set}$ への関手と見れば、$\varphi$ はその間の自然同型であり、式 [ref-number c9-eq-hom-nat] は図 [ref-number c9-fig-hom-nat] の四角形の可換性にほかならない。$h$ と $g$ の一方を恒等射にとれば、$\varphi$ は $A$ と $B$ の一方ずつについて自然である。
@@ -57,9 +55,8 @@
 @style definition
 随伴 $F \dashv G$ について、$\mathcal{C}$ の対象 $A$ と $\mathcal{D}$ の対象 $B$ に対し、射
 
-@label c9-eq-unit-counit
 ```math
-\eta_A = \varphi_{A,FA}(\mathrm{id}_{FA}) \colon A \to GFA, \qquad \varepsilon_B = \varphi^{-1}_{GB,B}(\mathrm{id}_{GB}) \colon FGB \to B
+\eta_A = \varphi_{A,FA}(\mathrm{id}_{FA}) \colon A \to GFA, \qquad \varepsilon_B = \varphi^{-1}_{GB,B}(\mathrm{id}_{GB}) \colon FGB \to B \label{c9-eq-unit-counit}
 ```
 
 を定める。$\eta$ を随伴の[strong: 単位]、$\varepsilon$ を[strong: 余単位]という。
@@ -68,9 +65,8 @@
 @style lemma
 $\eta$ は自然変換 $\mathrm{id}_{\mathcal{C}} \Rightarrow GF$、$\varepsilon$ は自然変換 $FG \Rightarrow \mathrm{id}_{\mathcal{D}}$ である。また、$k \colon FA \to B$ と $f \colon A \to GB$ について次が成り立つ。
 
-@label c9-eq-transpose
 ```math
-\varphi(k) = G(k) \circ \eta_A, \qquad \varphi^{-1}(f) = \varepsilon_B \circ F(f)
+\varphi(k) = G(k) \circ \eta_A, \qquad \varphi^{-1}(f) = \varepsilon_B \circ F(f) \label{c9-eq-transpose}
 ```
 
 @style proof
@@ -129,9 +125,8 @@ FA \arrow[r, "F(\eta_A)"] \arrow[dr, equal] & FGFA \arrow[d, "\varepsilon_{FA}"]
 
 (b) から (a) を作るときは、補題 [ref-number c9-lem-transpose] の式を定義として使う。すなわち、二つの写像を次で定める。
 
-@label c9-eq-phi-psi
 ```math
-\varphi(k) = G(k) \circ \eta_A, \qquad \psi(f) = \varepsilon_B \circ F(f)
+\varphi(k) = G(k) \circ \eta_A, \qquad \psi(f) = \varepsilon_B \circ F(f) \label{c9-eq-phi-psi}
 ```
 
 @style proof
@@ -164,16 +159,15 @@ A \arrow[r, "\eta_A"] \arrow[dr, "f"'] & GFA \arrow[d, dashed, "G(k)"] & FA \arr
 
 @label c9-ex-free-monoid
 @style example
-集合 $X$ に、$X$ の元の有限列の全体 $X^{\ast}$ を連結で積とするモノイドを対応させる自由関手 $F \colon \mathbf{Set} \to \mathbf{Mon}$ と、忘却関手 $U \colon \mathbf{Mon} \to \mathbf{Set}$ について、$F \dashv U$ である。写像 $f \colon X \to U(M)$ の転置は準同型 $[x_1, \ldots, x_n] \mapsto f(x_1) \cdots f(x_n)$ であり、空の列は単位元に移る。
+集合 $X$ に、$X$ の元の有限列の全体 $X^{\ast}$ を連結で積とするモノイドを対応させる自由関手 $F \colon \mathbf{Set} \to \mathbf{Mon}$ と、忘却関手 $U \colon \mathbf{Mon} \to \mathbf{Set}$ について、$F \dashv U$ である。写像 $f \colon X \to U(M)$ の転置は準同型 $\lbrack x_1, \ldots, x_n] \mapsto f(x_1) \cdots f(x_n)$ であり、空の列は単位元に移る。
 
 この随伴の単位と余単位は、次のとおり具体的に書ける。
 
-@label c9-eq-monoid-unit
 ```math
-\eta_X(x) = [x], \qquad \varepsilon_M([m_1, \ldots, m_n]) = m_1 m_2 \cdots m_n
+\eta_X(x) = [x], \qquad \varepsilon_M([m_1, \ldots, m_n]) = m_1 m_2 \cdots m_n \label{c9-eq-monoid-unit}
 ```
 
-単位は元を長さ1の列として包み、余単位は列をモノイドの積で一つの元に潰す。三角等式 [ref-number c9-eq-tri-2] は、元 $m$ を長さ1の列 $[m]$ にしてから潰すと $m$ に戻ることを言っている。式 [ref-number c9-eq-tri-1] は、列 $[x_1, \ldots, x_n]$ の各文字を包んで列の列 $[[x_1], \ldots, [x_n]]$ にしてから連結で潰すと元の列に戻ることを言っている。
+単位は元を長さ1の列として包み、余単位は列をモノイドの積で一つの元に潰す。三角等式 [ref-number c9-eq-tri-2] は、元 $m$ を長さ1の列 $\lbrack m]$ にしてから潰すと $m$ に戻ることを言っている。式 [ref-number c9-eq-tri-1] は、列 $\lbrack x_1, \ldots, x_n]$ の各文字を包んで列の列 $\lbrack \lbrack x_1], \ldots, \lbrack x_n]]$ にしてから連結で潰すと元の列に戻ることを言っている。
 
 ### 自由ベクトル空間と忘却
 
@@ -202,7 +196,6 @@ $\mathcal{C}$ がすべての二つの対象の積を持つとき、式 [ref-num
 @style example
 集合 $A$ を一つ固定する。関手 $(-) \times A \colon \mathbf{Set} \to \mathbf{Set}$ と、$A$ から $Y$ への写像の集合 $Y^A$ を対応させる関手 $(-)^A$ について、$(-) \times A \dashv (-)^A$ である。全単射は二変数の写像を一変数ずつに分ける[strong: カリー化]である。
 
-@nonumber
 ```math
 \varphi(f)(x) = (a \mapsto f(x, a)) \qquad (f \colon X \times A \to Y)
 ```
@@ -225,9 +218,8 @@ X \times A \arrow[u, dashed, "\varphi(f) \times \mathrm{id}_A"] \arrow[ur, "f"']
 @style definition
 半順序集合 $P$, $Q$ のあいだの単調写像 $f \colon P \to Q$, $g \colon Q \to P$ が、すべての $p \in P$, $q \in Q$ について
 
-@label c9-eq-galois
 ```math
-f(p) \le q \iff p \le g(q)
+f(p) \le q \iff p \le g(q) \label{c9-eq-galois}
 ```
 
 を満たすとき、組 $(f, g)$ を[strong: ガロア接続]という。これは $f \dashv g$ にほかならない。
@@ -264,7 +256,6 @@ f(p) \le q \iff p \le g(q)
 @style example
 写像 $f \colon X \to Y$ に対し、部分集合の半順序集合 $\mathcal{P}(X)$, $\mathcal{P}(Y)$ のあいだに、逆像 $f^{-1} \colon \mathcal{P}(Y) \to \mathcal{P}(X)$ と、次の二つの写像 $\mathcal{P}(X) \to \mathcal{P}(Y)$ を考える。
 
-@nonumber
 ```math
 \exists_f(S) = \{\, f(x) \mid x \in S \,\}, \qquad \forall_f(S) = \{\, y \in Y \mid f^{-1}(\{y\}) \subseteq S \,\}
 ```
@@ -279,9 +270,8 @@ $F \dashv G$ かつ $F \dashv G'$ ならば、$G$ と $G'$ は自然同型であ
 
 証明では、$\mathcal{D}$ の対象 $B$ を固定して、二つの随伴の全単射を次のように合成する。
 
-@label c9-eq-unique
 ```math
-\operatorname{Hom}(A, GB) \cong \operatorname{Hom}(FA, B) \cong \operatorname{Hom}(A, G'B)
+\operatorname{Hom}(A, GB) \cong \operatorname{Hom}(FA, B) \cong \operatorname{Hom}(A, G'B) \label{c9-eq-unique}
 ```
 
 @style proof
@@ -295,9 +285,8 @@ $F \dashv G$ かつ $F \dashv G'$ ならば、$G$ と $G'$ は自然同型であ
 
 $\mathcal{C}$ の対象 $A$ と $\mathcal{E}$ の対象 $B$ について、二つの随伴の全単射を合成すると次が得られる。
 
-@label c9-eq-compose
 ```math
-\operatorname{Hom}_{\mathcal{E}}(F'FA, B) \cong \operatorname{Hom}_{\mathcal{D}}(FA, G'B) \cong \operatorname{Hom}_{\mathcal{C}}(A, GG'B)
+\operatorname{Hom}_{\mathcal{E}}(F'FA, B) \cong \operatorname{Hom}_{\mathcal{D}}(FA, G'B) \cong \operatorname{Hom}_{\mathcal{C}}(A, GG'B) \label{c9-eq-compose}
 ```
 
 @style proof
@@ -322,9 +311,8 @@ $F \dashv G$ とし、$G \colon \mathcal{D} \to \mathcal{C}$ とする。図式 
 
 証明の要点は、$\mathcal{C}$ の対象 $A$ について、次の全単射の列が得られることである。ここで $\operatorname{Cone}(A, D)$ は頂点 $A$ の $D$ への錐の集合を表す。
 
-@label c9-eq-rapl
 ```math
-\operatorname{Hom}_{\mathcal{C}}(A, GL) \cong \operatorname{Hom}_{\mathcal{D}}(FA, L) \cong \operatorname{Cone}(FA, D) \cong \operatorname{Cone}(A, GD)
+\operatorname{Hom}_{\mathcal{C}}(A, GL) \cong \operatorname{Hom}_{\mathcal{D}}(FA, L) \cong \operatorname{Cone}(FA, D) \cong \operatorname{Cone}(A, GD) \label{c9-eq-rapl}
 ```
 
 @style proof

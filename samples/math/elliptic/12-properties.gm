@@ -67,9 +67,8 @@ $f - c$ も楕円関数であり、極は $f$ と同じである。$g = (f - c)'
 @style theorem
 楕円関数 $f$ の $D$ の中の零点を $a_1, \ldots, a_n$、極を $b_1, \ldots, b_n$ とする（重複度の分だけ繰り返して並べる）。このとき次が成り立つ。
 
-@label eq-abel
 ```math
-a_1 + a_2 + \cdots + a_n \equiv b_1 + b_2 + \cdots + b_n \pmod{\Lambda}
+a_1 + a_2 + \cdots + a_n \equiv b_1 + b_2 + \cdots + b_n \pmod{\Lambda} \label{eq-abel}
 ```
 
 @style proof
@@ -94,9 +93,8 @@ $f(z) = \frac{f(z) + f(-z)}{2} + \wp'(z) \cdot \frac{f(z) - f(-z)}{2\wp'(z)}$ �
 @style theorem
 $z$, $w$, $z \pm w$ がどれも $\Lambda$ に入らないとき、次の等式が成り立つ。
 
-@label eq-wp-addition
 ```math
-\wp(z + w) = -\wp(z) - \wp(w) + \frac{1}{4} \left( \frac{\wp'(z) - \wp'(w)}{\wp(z) - \wp(w)} \right)^{2}
+\wp(z + w) = -\wp(z) - \wp(w) + \frac{1}{4} \left( \frac{\wp'(z) - \wp'(w)}{\wp(z) - \wp(w)} \right)^{2} \label{eq-wp-addition}
 ```
 
 @style proof
@@ -104,13 +102,12 @@ $A$, $B$ を $\wp'(z) = A\wp(z) + B$, $\wp'(w) = A\wp(w) + B$ となるように
 
 証明の中身は、三点 $(\wp(u), \wp'(u))$（$u = z, w, -(z + w)$）が一直線に並ぶということである。これを行列式で書くと、対称な形の加法定理になる。
 
-@label eq-wp-determinant
 ```math
 \det \begin{pmatrix}
 1 & \wp(z) & \wp'(z) \\
 1 & \wp(w) & \wp'(w) \\
 1 & \wp(z + w) & -\wp'(z + w)
-\end{pmatrix} = 0
+\end{pmatrix} = 0 \label{eq-wp-determinant}
 ```
 
 $x_1 = \wp(z)$, $x_2 = \wp(w)$, $y_i = \wp'/2$ と置くと、式 [ref-number eq-wp-addition] の括弧の中は $2\lambda$ に等しく、$\frac{1}{4}(2\lambda)^2 = \lambda^2$ となる。つまり式 [ref-number eq-wp-addition] は、第 [ref-number ch-formulas] 章の式 [ref-number eq-x3] とまったく同じ形である。$y$ 座標についても同様である。これで、定理 [ref-number thm-uniformization] の写像 $\Phi$ が群の準同型であることが示された。
@@ -119,9 +116,8 @@ $x_1 = \wp(z)$, $x_2 = \wp(w)$, $y_i = \wp'/2$ と置くと、式 [ref-number eq
 
 式 [ref-number eq-wp-addition] で $w \to z$ とすると、倍角公式が得られる。括弧の中は $\wp''(z)/\wp'(z)$ に近づく。微分方程式 [ref-number eq-ode] を微分すると $2\wp'\wp'' = 12\wp^2\wp' - g_2\wp'$ なので、$\wp'' = 6\wp^2 - g_2/2$ である。
 
-@label eq-wp-duplication
 ```math
-\wp(2z) = -2\wp(z) + \frac{1}{4} \left( \frac{6\wp(z)^2 - g_2/2}{\wp'(z)} \right)^{2}
+\wp(2z) = -2\wp(z) + \frac{1}{4} \left( \frac{6\wp(z)^2 - g_2/2}{\wp'(z)} \right)^{2} \label{eq-wp-duplication}
 ```
 
 格子 $\Lambda = \mathbb{Z} + (0.3 + 1.1i)\mathbb{Z}$ と $z = 0.21 + 0.13i$, $w = 0.4 - 0.27i$ で数値を確かめると、式 [ref-number eq-wp-addition] と式 [ref-number eq-wp-duplication] の両辺の差は、どちらも数値微分の誤差の程度（$10^{-7}$ 程度）に収まる。
@@ -143,16 +139,14 @@ $x_1 = \wp(z)$, $x_2 = \wp(w)$, $y_i = \wp'/2$ と置くと、式 [ref-number eq
 
 $\wp$ の「積分」にあたる関数も重要である。ワイエルシュトラスの[strong: シグマ関数]を次の無限積で定める。
 
-@label eq-sigma
 ```math
-\sigma(z) = z \prod_{\omega \in \Lambda \setminus \{0\}} \left( 1 - \frac{z}{\omega} \right) \exp\!\left( \frac{z}{\omega} + \frac{z^2}{2\omega^2} \right)
+\sigma(z) = z \prod_{\omega \in \Lambda \setminus \{0\}} \left( 1 - \frac{z}{\omega} \right) \exp\!\left( \frac{z}{\omega} + \frac{z^2}{2\omega^2} \right) \label{eq-sigma}
 ```
 
 $\sigma$ は整関数で、零点は格子の点の一位の零点だけである。その対数微分 $\zeta(z) = \sigma'(z)/\sigma(z)$ を[strong: ゼータ関数]といい、$\zeta'(z) = -\wp(z)$ が成り立つ。$\zeta$ は周期関数ではない。$\zeta(z + \omega_i) - \zeta(z)$ は、$\wp$ の周期性から定数であり、これを $\eta_i$ と書く。
 
-@label eq-legendre-eta
 ```math
-\eta_1 \omega_2 - \eta_2 \omega_1 = 2\pi i \qquad (\mathrm{Im}(\omega_2/\omega_1) > 0)
+\eta_1 \omega_2 - \eta_2 \omega_1 = 2\pi i \qquad (\mathrm{Im}(\omega_2/\omega_1) > 0) \label{eq-legendre-eta}
 ```
 
 式 [ref-number eq-legendre-eta] は、$\zeta$ を図 [ref-number fig-contour] の境界に沿って積分すると得られる。$D$ の中の $\zeta$ の極は留数 $1$ の一つだけなので、積分は $2\pi i$ であり、向かい合う辺の差から左辺が現れる。正方形の格子 $\mathbb{Z} + \mathbb{Z}i$ では $\eta_1 = \pi$, $\eta_2 = -\pi i$ であり、$\pi \cdot i - (-\pi i) \cdot 1 = 2\pi i$ と確かめられる。これは第 [ref-number ch-integrals] 章のルジャンドルの関係式 [ref-number eq-legendre-relation] と同じ内容を、格子の言葉で述べたものである。

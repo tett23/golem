@@ -46,9 +46,8 @@ $T'$ は終対象なので、射 $u \colon T \to T'$ がただ一つある。同
 @style definition
 圏 $\mathcal{C}$ の対象 $A$, $B$ の[strong: 積]とは、対象 $P$ と二つの射 $\pi_1 \colon P \to A$, $\pi_2 \colon P \to B$ の組 $(P, \pi_1, \pi_2)$ であって、次の性質を持つものをいう。任意の対象 $X$ と射 $f \colon X \to A$, $g \colon X \to B$ に対して、次の二つの等式を満たす射 $u \colon X \to P$ がただ一つ存在する。
 
-@label c5-eq-product
 ```math
-\pi_1 \circ u = f, \qquad \pi_2 \circ u = g
+\pi_1 \circ u = f, \qquad \pi_2 \circ u = g \label{c5-eq-product}
 ```
 
 積の対象 $P$ を $A \times B$ と書き、$\pi_1$, $\pi_2$ を[strong: 射影]と呼ぶ。式 [ref-number c5-eq-product] を満たすただ一つの射 $u$ を $\langle f, g \rangle$ と書く。この性質は、図 [ref-number c5-fig-product] の図式が可換になる $u$ がただ一つある、と言い換えられる。破線の矢印は、図の残りの部分からただ一つに決まる射を表す慣習である。
@@ -63,9 +62,8 @@ A & A \times B \arrow[l, "\pi_1"] \arrow[r, "\pi_2"'] & B
 
 $X$ から $A \times B$ への射を与えることは、$X$ から $A$ への射と $B$ への射の組を与えることと同じである。これを集合の全単射として書けば、次のようになる。
 
-@label c5-eq-product-hom
 ```math
-\operatorname{Hom}(X, A \times B) \cong \operatorname{Hom}(X, A) \times \operatorname{Hom}(X, B)
+\operatorname{Hom}(X, A \times B) \cong \operatorname{Hom}(X, A) \times \operatorname{Hom}(X, B) \label{c5-eq-product-hom}
 ```
 
 式 [ref-number c5-eq-product-hom] の左から右への写像は $u \mapsto (\pi_1 \circ u, \pi_2 \circ u)$ であり、右から左への写像は $(f, g) \mapsto \langle f, g \rangle$ である。積の普遍性は、この写像が全単射であることにほかならない。特に $X = A \times B$ とし、$f = \pi_1$, $g = \pi_2$ とすれば、一意性から $\langle \pi_1, \pi_2 \rangle = \mathrm{id}_{A \times B}$ を得る。また、射 $h \colon Y \to X$ に対して $\langle f, g \rangle \circ h = \langle f \circ h, g \circ h \rangle$ が成り立つ（図 [ref-number c5-fig-pairing-comp]）。右辺も左辺も、射影との合成が $f \circ h$ と $g \circ h$ になるからである。
@@ -121,9 +119,8 @@ A & P' \arrow[l, "\pi'_1"] \arrow[r, "\pi'_2"'] \arrow[u, shift left, "\theta'"]
 
 二項積を持つ圏では、射どうしの積も定まる。射 $f \colon A \to A'$ と $g \colon B \to B'$ に対し、射 $f \times g \colon A \times B \to A' \times B'$ を次の式で定める。
 
-@label c5-eq-arrow-product
 ```math
-f \times g = \langle f \circ \pi_1, \, g \circ \pi_2 \rangle
+f \times g = \langle f \circ \pi_1, \, g \circ \pi_2 \rangle \label{c5-eq-arrow-product}
 ```
 
 式 [ref-number c5-eq-arrow-product] は、図 [ref-number c5-fig-arrow-product] の二つの四角形が可換になる射として $f \times g$ を定めることと同じである。$\mathbf{Set}$ では $(f \times g)(a, b) = (f(a), g(b))$ となる。
@@ -146,9 +143,8 @@ A' & A' \times B' \arrow[l, "\pi'_1"] \arrow[r, "\pi'_2"'] & B'
 @style proposition
 $\mathcal{C}$ が二項積と終対象 $1$ を持つとき、対象 $A$, $B$, $C$ について、次の同型がある。
 
-@label c5-eq-assoc-unit
 ```math
-A \times (B \times C) \cong (A \times B) \times C, \qquad A \times 1 \cong A, \qquad A \times B \cong B \times A
+A \times (B \times C) \cong (A \times B) \times C, \qquad A \times 1 \cong A, \qquad A \times B \cong B \times A \label{c5-eq-assoc-unit}
 ```
 
 @style proof
@@ -172,13 +168,12 @@ $I$ が二元集合なら二項積であり、$I$ が空集合なら条件は「
 
 @label c5-def-coproduct
 @style definition
-対象 $A$, $B$ の[strong: 余積]とは、対象 $A \sqcup B$ と二つの射 $\iota_1 \colon A \to A \sqcup B$, $\iota_2 \colon B \to A \sqcup B$ の組であって、任意の対象 $X$ と射 $f \colon A \to X$, $g \colon B \to X$ に対して $u \circ \iota_1 = f$ と $u \circ \iota_2 = g$ を満たす射 $u \colon A \sqcup B \to X$ がただ一つ存在するものをいう。この $u$ を $[f, g]$ と書き、$\iota_1$, $\iota_2$ を[strong: 入射]と呼ぶ。
+対象 $A$, $B$ の[strong: 余積]とは、対象 $A \sqcup B$ と二つの射 $\iota_1 \colon A \to A \sqcup B$, $\iota_2 \colon B \to A \sqcup B$ の組であって、任意の対象 $X$ と射 $f \colon A \to X$, $g \colon B \to X$ に対して $u \circ \iota_1 = f$ と $u \circ \iota_2 = g$ を満たす射 $u \colon A \sqcup B \to X$ がただ一つ存在するものをいう。この $u$ を $\lbrack f, g]$ と書き、$\iota_1$, $\iota_2$ を[strong: 入射]と呼ぶ。
 
-言い換えれば、$\mathcal{C}$ の余積は $\mathcal{C}^{\mathrm{op}}$ の積である。双対原理によって、命題 [ref-number c5-prop-product-unique] から余積の同型を除く一意性が従い、空な族の余積は始対象になる。余組 $[f, g]$ が満たす等式を並べると、次のようになる。
+言い換えれば、$\mathcal{C}$ の余積は $\mathcal{C}^{\mathrm{op}}$ の積である。双対原理によって、命題 [ref-number c5-prop-product-unique] から余積の同型を除く一意性が従い、空な族の余積は始対象になる。余組 $\lbrack f, g]$ が満たす等式を並べると、次のようになる。
 
-@label c5-eq-copairing
 ```math
-[f, g] \circ \iota_1 = f, \qquad [f, g] \circ \iota_2 = g, \qquad [\iota_1, \iota_2] = \mathrm{id}_{A \sqcup B}
+[f, g] \circ \iota_1 = f, \qquad [f, g] \circ \iota_2 = g, \qquad [\iota_1, \iota_2] = \mathrm{id}_{A \sqcup B} \label{c5-eq-copairing}
 ```
 
 図 [ref-number c5-fig-coproduct] は、図 [ref-number c5-fig-product] の矢印をすべて逆にしたものである。
@@ -193,11 +188,11 @@ A \arrow[r, "\iota_1"] \arrow[dr, "f"'] & A \,⊔\, B \arrow[d, dashed, "{[f, g]
 
 @label c5-ex-coproduct-set
 @style example
-$\mathbf{Set}$ では、直和 $A \sqcup B = (\{1\} \times A) \cup (\{2\} \times B)$ が余積である。入射は $\iota_1(a) = (1, a)$, $\iota_2(b) = (2, b)$ であり、$[f, g]$ は $(1, a) \mapsto f(a)$, $(2, b) \mapsto g(b)$ と場合分けで定める写像である。$A$ と $B$ に共通の元があっても、印の $1$, $2$ で区別するので、$A \sqcup B$ の元の個数は $A$ と $B$ の元の個数の和になる。和集合 $A \cup B$ は、$A \cap B \ne \varnothing$ のとき余積にならない。共通の元 $c$ に $f(c)$ と $g(c)$ の二つの行き先が求められるからである。
+$\mathbf{Set}$ では、直和 $A \sqcup B = (\{1\} \times A) \cup (\{2\} \times B)$ が余積である。入射は $\iota_1(a) = (1, a)$, $\iota_2(b) = (2, b)$ であり、$\lbrack f, g]$ は $(1, a) \mapsto f(a)$, $(2, b) \mapsto g(b)$ と場合分けで定める写像である。$A$ と $B$ に共通の元があっても、印の $1$, $2$ で区別するので、$A \sqcup B$ の元の個数は $A$ と $B$ の元の個数の和になる。和集合 $A \cup B$ は、$A \cap B \ne \varnothing$ のとき余積にならない。共通の元 $c$ に $f(c)$ と $g(c)$ の二つの行き先が求められるからである。
 
 @label c5-ex-coproduct-vect
 @style example
-$\mathbf{Vect}_K$ では、直和 $V \oplus W$ が積であると同時に余積でもある。入射は $\iota_1(v) = (v, 0)$, $\iota_2(w) = (0, w)$ であり、線形写像 $f \colon V \to U$, $g \colon W \to U$ に対して $[f, g](v, w) = f(v) + g(w)$ と定めればよい。このように積と余積が一致するのは、和をとる演算が圏の中にあるからである。$\mathbf{Ab}$ でも同じことが起こる。
+$\mathbf{Vect}_K$ では、直和 $V \oplus W$ が積であると同時に余積でもある。入射は $\iota_1(v) = (v, 0)$, $\iota_2(w) = (0, w)$ であり、線形写像 $f \colon V \to U$, $g \colon W \to U$ に対して $\lbrack f, g](v, w) = f(v) + g(w)$ と定めればよい。このように積と余積が一致するのは、和をとる演算が圏の中にあるからである。$\mathbf{Ab}$ でも同じことが起こる。
 
 @label c5-ex-coproduct-grp
 @style example
@@ -215,9 +210,8 @@ $\mathbf{Grp}$ の余積は直積群ではなく、[strong: 自由積] $G \ast H
 @style proposition
 $\mathcal{C}$ が二項積と二項余積を持つとき、対象 $A$, $B$, $C$ について、次の標準的な射 $\delta$ がある。$\mathcal{C} = \mathbf{Set}$ では $\delta$ は同型射である。
 
-@label c5-eq-distributive
 ```math
-\delta = [\mathrm{id}_A \times \iota_1, \, \mathrm{id}_A \times \iota_2] \colon (A \times B) \sqcup (A \times C) \to A \times (B \sqcup C)
+\delta = [\mathrm{id}_A \times \iota_1, \, \mathrm{id}_A \times \iota_2] \colon (A \times B) \sqcup (A \times C) \to A \times (B \sqcup C) \label{c5-eq-distributive}
 ```
 
 @style proof
@@ -251,4 +245,4 @@ $\mathbf{Set}$ において、$A \times \varnothing \cong \varnothing$ を示せ
 $\mathbf{Top}$ の余積を求め、余積の普遍性を確かめよ。
 
 @style exercise
-$f \colon A \to A'$ と $g \colon B \to B'$ に対し、余積の射 $f \sqcup g = [\iota_1 \circ f, \iota_2 \circ g]$ を定め、$(f' \circ f) \sqcup (g' \circ g) = (f' \sqcup g') \circ (f \sqcup g)$ を示せ。
+$f \colon A \to A'$ と $g \colon B \to B'$ に対し、余積の射 $f \sqcup g = \lbrack \iota_1 \circ f, \iota_2 \circ g]$ を定め、$(f' \circ f) \sqcup (g' \circ g) = (f' \sqcup g') \circ (f \sqcup g)$ を示せ。

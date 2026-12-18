@@ -1588,6 +1588,7 @@ styledOutput ctx ps b = case blockBody b of
 hasParagraphOrTable :: [Block] -> Bool
 hasParagraphOrTable = any $ \b -> case blockBody b of
   Paragraph {} -> True
+  TheoremBlock {} -> True
   TableBlock _ -> True
   BulletList items -> any (hasParagraphOrTable . itemBlocks) items
   OrderedList items -> any (hasParagraphOrTable . itemBlocks) items

@@ -154,9 +154,8 @@ S \circ R &= \{ (a, c) \in A \times C \mid \exists b \in B,\ (a, b) \in R \land 
 
 図 [ref-number c1-fig-tri-sq] の左の三角形が可換であるとは $h = g \circ f$ が成り立つことであり、右の四角形が可換であるとは次の式が成り立つことである。
 
-@label c1-eq-square
 ```math
-g' \circ f = f' \circ g
+g' \circ f = f' \circ g \label{c1-eq-square}
 ```
 
 @label c1-fig-tri-sq
@@ -203,9 +202,8 @@ c \circ (f' \circ f) &= (c \circ f') \circ f = (g' \circ b) \circ f \notag \\
 @style definition
 圏 $\mathcal{C}$ と $\mathcal{D}$ の[strong: 積圏] $\mathcal{C} \times \mathcal{D}$ は、対象を組 $(A, B)$($A \in \operatorname{Ob}(\mathcal{C})$, $B \in \operatorname{Ob}(\mathcal{D})$)、$(A, B)$ から $(A', B')$ への射を組 $(f, g)$($f \colon A \to A'$, $g \colon B \to B'$) とする圏である。合成と恒等射は成分ごとに定める。
 
-@label c1-eq-product
 ```math
-(f', g') \circ (f, g) = (f' \circ f,\ g' \circ g), \qquad \mathrm{id}_{(A, B)} = (\mathrm{id}_A, \mathrm{id}_B)
+(f', g') \circ (f, g) = (f' \circ f,\ g' \circ g), \qquad \mathrm{id}_{(A, B)} = (\mathrm{id}_A, \mathrm{id}_B) \label{c1-eq-product}
 ```
 
 式 [ref-number c1-eq-product] の合成が法則を満たすことは、各成分で法則が成り立つことから従う。図 [ref-number c1-fig-product] は、積圏での合成が二つの圏での合成を並べたものであることを示している。
@@ -268,7 +266,7 @@ A' \arrow[r, "f'"'] & B'
 \end{tikzcd}
 ```
 
-合成がまた矢印圏の射になることは、四角形を縦に貼り合わせれば外側が可換になること、すなわち命題 [ref-number c1-prop-paste] を縦に読んだものからわかる。矢印圏 $\mathcal{C}^{\to}$ は、第4章で関手圏 $[\mathbf{2}, \mathcal{C}]$ として見直すことになる。
+合成がまた矢印圏の射になることは、四角形を縦に貼り合わせれば外側が可換になること、すなわち命題 [ref-number c1-prop-paste] を縦に読んだものからわかる。矢印圏 $\mathcal{C}^{\to}$ は、第4章で関手圏 $\lbrack \mathbf{2}, \mathcal{C}]$ として見直すことになる。
 
 ## 演習問題
 

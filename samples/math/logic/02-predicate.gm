@@ -60,7 +60,6 @@ $\forall x \in \mathbb{R},\ x^{2} \geq 0$ という命題で、変数 $x$ は量
 :::
 $\exists y \in \mathbb{Z},\ x = 2y$ という論理式で、$y$ は束縛変数、$x$ は自由変数である。この論理式は「$x$ は偶数である」という $x$ についての述語であり、$x$ に値を入れて初めて真偽が決まる。これに全称量化子をつけた
 
-@nonumber
 ```math
 \forall x \in \mathbb{Z},\ \exists y \in \mathbb{Z},\ x = 2y
 ```
@@ -79,14 +78,12 @@ $\exists y \in \mathbb{Z},\ x = 2y$ という論理式で、$y$ は束縛変数�
 :::
 $P(x)$ を集合 $X$ 上の述語とすると、次が成り立つ。
 
-@label eq-pred-neg-forall
 ```math
-\neg \bigl(\forall x \in X,\ P(x)\bigr) \leftrightarrow \exists x \in X,\ \neg P(x)
+\neg \bigl(\forall x \in X,\ P(x)\bigr) \leftrightarrow \exists x \in X,\ \neg P(x) \label{eq-pred-neg-forall}
 ```
 
-@label eq-pred-neg-exists
 ```math
-\neg \bigl(\exists x \in X,\ P(x)\bigr) \leftrightarrow \forall x \in X,\ \neg P(x)
+\neg \bigl(\exists x \in X,\ P(x)\bigr) \leftrightarrow \forall x \in X,\ \neg P(x) \label{eq-pred-neg-exists}
 ```
 :::
 
@@ -102,7 +99,6 @@ $X$ が有限のときは、定理 [ref-number thm-pred-negation] は式 [ref-nu
 :::
 実数列 $(a_n)$ が上に有界であるとは、次が成り立つことである。
 
-@nonumber
 ```math
 \exists M \in \mathbb{R},\ \forall n \in \mathbb{N},\ a_n \leq M
 ```
@@ -146,7 +142,6 @@ $\forall$ と $\lor$、$\exists$ と $\land$ の組では、同じ形の同値�
 
 同じ種類の量化子どうしは、順序を入れ替えてもよい。たとえば次の二つは、どちらも「すべての組 $(x, y)$ で $P(x, y)$ が成り立つ」を意味する。
 
-@nonumber
 ```math
 \forall x \in X,\ \forall y \in Y,\ P(x, y) \qquad \forall y \in Y,\ \forall x \in X,\ P(x, y)
 ```
@@ -158,14 +153,12 @@ $\exists$ どうしも同じである。しかし、$\forall$ と $\exists$ を�
 :::
 次の二つの命題を比べる。
 
-@label eq-pred-forall-exists
 ```math
-\forall x \in \mathbb{R},\ \exists y \in \mathbb{R},\ y > x
+\forall x \in \mathbb{R},\ \exists y \in \mathbb{R},\ y > x \label{eq-pred-forall-exists}
 ```
 
-@label eq-pred-exists-forall
 ```math
-\exists y \in \mathbb{R},\ \forall x \in \mathbb{R},\ y > x
+\exists y \in \mathbb{R},\ \forall x \in \mathbb{R},\ y > x \label{eq-pred-exists-forall}
 ```
 
 式 [ref-number eq-pred-forall-exists] は「どの実数にも、それより大きい実数がある」と述べており、$y = x + 1$ を選べばよいので真である。式 [ref-number eq-pred-exists-forall] は「すべての実数より大きい実数がある」と述べており、偽である。$y$ をどう選んでも $x = y$ が反例になるからである。
@@ -196,9 +189,8 @@ $\exists$ どうしも同じである。しかし、$\forall$ と $\exists$ を�
 :::
 $x \in X$ と $y \in Y$ についての述語 $P(x, y)$ に対し、次の含意が成り立つ。
 
-@label eq-pred-swap
 ```math
-\bigl(\exists y \in Y,\ \forall x \in X,\ P(x, y)\bigr) \to \bigl(\forall x \in X,\ \exists y \in Y,\ P(x, y)\bigr)
+\bigl(\exists y \in Y,\ \forall x \in X,\ P(x, y)\bigr) \to \bigl(\forall x \in X,\ \exists y \in Y,\ P(x, y)\bigr) \label{eq-pred-swap}
 ```
 
 逆向きの含意は、一般には成り立たない。
@@ -209,18 +201,16 @@ $x \in X$ と $y \in Y$ についての述語 $P(x, y)$ に対し、次の含意
 
 量化子の順序の違いがはっきり表れるのが、解析学の連続性の定義である。関数 $f \colon \mathbb{R} \to \mathbb{R}$ が点 $a$ で連続であるとは、次が成り立つことをいう。
 
-@label eq-pred-continuity
 ```math
-\forall \varepsilon > 0,\ \exists \delta > 0,\ \forall x \in \mathbb{R},\ \bigl(\lvert x - a \rvert < \delta \to \lvert f(x) - f(a) \rvert < \varepsilon\bigr)
+\forall \varepsilon > 0,\ \exists \delta > 0,\ \forall x \in \mathbb{R},\ \bigl(\lvert x - a \rvert < \delta \to \lvert f(x) - f(a) \rvert < \varepsilon\bigr) \label{eq-pred-continuity}
 ```
 
 ここでは $\delta$ を $\varepsilon$ に応じて選んでよい。$\exists \delta$ を $\forall \varepsilon$ の前に出すと、ひとつの $\delta$ がどの $\varepsilon$ にも通用することになり、$\lvert x - a \rvert < \delta$ ならば $f(x) = f(a)$ という、まったく別の強い主張になる。
 
 $f$ がすべての点で連続であるとは、式 [ref-number eq-pred-continuity] の前に $\forall a \in \mathbb{R}$ を置いた命題が成り立つことである。同じ種類の量化子は入れ替えられるので、これは $\forall \varepsilon\ \forall a\ \exists \delta\ \forall x$ の形に書ける。ここで $\exists \delta$ と $\forall a$ の順序を入れ替えたものが、[strong: 一様連続]の定義である。
 
-@label eq-pred-uniform
 ```math
-\forall \varepsilon > 0,\ \exists \delta > 0,\ \forall a, x \in \mathbb{R},\ \bigl(\lvert x - a \rvert < \delta \to \lvert f(x) - f(a) \rvert < \varepsilon\bigr)
+\forall \varepsilon > 0,\ \exists \delta > 0,\ \forall a, x \in \mathbb{R},\ \bigl(\lvert x - a \rvert < \delta \to \lvert f(x) - f(a) \rvert < \varepsilon\bigr) \label{eq-pred-uniform}
 ```
 
 各点での連続性では $\delta$ を $\varepsilon$ と $a$ の両方に応じて選んでよいが、一様連続性では $a$ によらない $\delta$ を選ばなければならない。命題 [ref-number prop-pred-swap] と同じ理由で、一様連続な関数はすべての点で連続である。逆は成り立たない。たとえば $f(x) = x^{2}$ はすべての点で連続だが、$\lvert x^{2} - a^{2} \rvert = \lvert x - a \rvert \lvert x + a \rvert$ なので、$\lvert x - a \rvert$ を小さく抑えても $a$ が大きいと差はいくらでも大きくなり、一様連続ではない。
@@ -264,9 +254,8 @@ $P(x)$ と $Q(x)$ を $X$ 上の述語とする。「$P(x)$ を満たすすべ�
 :::
 $\exists ! x \in X,\ P(x)$ を、次の論理式の略記とし、「$P(x)$ を満たす $x \in X$ がただ一つある」と読む。
 
-@label eq-pred-unique
 ```math
-\exists x \in X,\ \bigl(P(x) \land \forall y \in X,\ (P(y) \to y = x)\bigr)
+\exists x \in X,\ \bigl(P(x) \land \forall y \in X,\ (P(y) \to y = x)\bigr) \label{eq-pred-unique}
 ```
 
 これを[strong: 一意存在]という。
@@ -304,16 +293,14 @@ $\exists ! x \in \mathbb{R},\ 2x + 1 = 5$ は真である。$x = 2$ が満たし
 
 整数 $a$, $b$ について、$a$ が $b$ を割り切ることを $a \mid b$ と書く。これは次の論理式の略記である。
 
-@nonumber
 ```math
 a \mid b \leftrightarrow \exists k \in \mathbb{Z},\ b = ak
 ```
 
 この記号を使うと、「$p$ は素数である」という述語 $\operatorname{Prime}(p)$ を、自然数 $p$ について次のように定義できる。
 
-@label eq-pred-prime
 ```math
-\operatorname{Prime}(p) \leftrightarrow p \geq 2 \land \forall d \in \mathbb{N},\ \bigl(d \mid p \to (d = 1 \lor d = p)\bigr)
+\operatorname{Prime}(p) \leftrightarrow p \geq 2 \land \forall d \in \mathbb{N},\ \bigl(d \mid p \to (d = 1 \lor d = p)\bigr) \label{eq-pred-prime}
 ```
 
 @label ex-pred-formalize
@@ -321,23 +308,20 @@ a \mid b \leftrightarrow \exists k \in \mathbb{Z},\ b = ak
 :::
 「どの自然数にも、それより大きい素数がある」は、次のように書ける。存在の制限つき量化なので、連言を使う。
 
-@nonumber
 ```math
 \forall n \in \mathbb{N},\ \exists p \in \mathbb{N},\ \bigl(p > n \land \operatorname{Prime}(p)\bigr)
 ```
 
 「$2$ より大きい偶数はどれも素数でない」は、全称の制限つき量化なので、含意を使って次のように書ける。
 
-@nonumber
 ```math
 \forall n \in \mathbb{N},\ \bigl((n > 2 \land 2 \mid n) \to \neg \operatorname{Prime}(n)\bigr)
 ```
 
 「関数 $f \colon \mathbb{R} \to \mathbb{R}$ は最大値を持つ」は、次のように書ける。
 
-@label eq-pred-maximum
 ```math
-\exists a \in \mathbb{R},\ \forall x \in \mathbb{R},\ f(x) \leq f(a)
+\exists a \in \mathbb{R},\ \forall x \in \mathbb{R},\ f(x) \leq f(a) \label{eq-pred-maximum}
 ```
 
 この $a$ が最大値をとる点である。
@@ -345,7 +329,6 @@ a \mid b \leftrightarrow \exists k \in \mathbb{Z},\ b = ak
 
 式 [ref-number eq-pred-maximum] の否定は、定理 [ref-number thm-pred-negation] を二回使って次のように求まる。
 
-@nonumber
 ```math
 \forall a \in \mathbb{R},\ \exists x \in \mathbb{R},\ f(x) > f(a)
 ```
@@ -386,7 +369,6 @@ a \mid b \leftrightarrow \exists k \in \mathbb{Z},\ b = ak
 + 命題 [ref-number prop-pred-distribute] で一方向だけ成り立つと述べた二つの含意について、それぞれどちら向きの含意が成り立つかを答え、それを証明せよ。
 + 数列 $(a_n)$ が実数 $\alpha$ に収束するとは、次が成り立つことである。$(a_n)$ が $\alpha$ に収束しないことを記号で書け。
 
-  @nonumber
   ```math
   \forall \varepsilon > 0,\ \exists N \in \mathbb{N},\ \forall n \in \mathbb{N},\ \bigl(n \geq N \to \lvert a_n - \alpha \rvert < \varepsilon\bigr)
   ```

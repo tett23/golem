@@ -35,9 +35,8 @@ $n \in N$, $m \in M$ について、交換子 $nmn^{-1}m^{-1}$ は、$M$ の正�
 @style theorem
 （有限アーベル群の基本定理）有限可換群 $A$ は、素数のべきを位数に持つ巡回群の直和と同型である。
 
-@label eq-ab-elementary
 ```math
-A \cong \mathbb{Z}/p_1^{e_1}\mathbb{Z} \oplus \mathbb{Z}/p_2^{e_2}\mathbb{Z} \oplus \cdots \oplus \mathbb{Z}/p_k^{e_k}\mathbb{Z}
+A \cong \mathbb{Z}/p_1^{e_1}\mathbb{Z} \oplus \mathbb{Z}/p_2^{e_2}\mathbb{Z} \oplus \cdots \oplus \mathbb{Z}/p_k^{e_k}\mathbb{Z} \label{eq-ab-elementary}
 ```
 
 ここで $p_i$ は素数（等しいものがあってもよい）であり、組 $(p_1^{e_1}, \ldots, p_k^{e_k})$ は並べ替えを除いて $A$ で決まる。この組を $A$ の[strong: 単因子]という。
@@ -57,9 +56,8 @@ $n = \lvert A \rvert$, $n_i = n / p_i^{m_i}$ とおくと、$\gcd(n_1, \ldots, n
 
 中国剰余定理を使って、同じ素数でない単因子を一つの巡回群にまとめていくと、基本定理を次の形にも書ける。
 
-@label eq-ab-invariant
 ```math
-A \cong \mathbb{Z}/d_1\mathbb{Z} \oplus \mathbb{Z}/d_2\mathbb{Z} \oplus \cdots \oplus \mathbb{Z}/d_l\mathbb{Z}, \qquad d_1 \mid d_2 \mid \cdots \mid d_l
+A \cong \mathbb{Z}/d_1\mathbb{Z} \oplus \mathbb{Z}/d_2\mathbb{Z} \oplus \cdots \oplus \mathbb{Z}/d_l\mathbb{Z}, \qquad d_1 \mid d_2 \mid \cdots \mid d_l \label{eq-ab-invariant}
 ```
 
 式 [ref-number eq-ab-invariant] の $d_1, \ldots, d_l$ ($d_1 > 1$) も $A$ で決まり、[strong: 不変因子]と呼ばれる。いちばん大きい $d_l$ は、$A$ の元の位数の最大値である。

@@ -55,13 +55,12 @@
 @style theorem
 次の写像 $\Phi$ は、$\mathbb{C}/\Lambda$ から $E_\Lambda(\mathbb{C})$ への全単射であり、群の同型である。
 
-@label eq-uniformization
 ```math
 \Phi(z) =
 \begin{cases}
 \left( \wp(z),\ \tfrac{1}{2}\wp'(z) \right) & (z \notin \Lambda) \\[1ex]
 O & (z \in \Lambda)
-\end{cases}
+\end{cases} \label{eq-uniformization}
 ```
 
 @style proof
@@ -81,14 +80,13 @@ O & (z \in \Lambda)
 
 定理 [ref-number thm-uniformization] から、$E(\mathbb{C})$ のねじれ点の構造がすぐにわかる。$nP = O$ は、トーラスの上で $nz \in \Lambda$ を意味する。そのような $z$ は、基本平行四辺形の中では次の $n^2$ 個である。
 
-@label eq-n-torsion
 ```math
-z = \frac{r}{n}\,\omega_1 + \frac{s}{n}\,\omega_2 \qquad (0 \le r, s \le n - 1)
+z = \frac{r}{n}\,\omega_1 + \frac{s}{n}\,\omega_2 \qquad (0 \le r, s \le n - 1) \label{eq-n-torsion}
 ```
 
 @label thm-torsion-structure
 @style theorem
-複素数の上の楕円曲線について、$E[n] \cong \mathbb{Z}/n \oplus \mathbb{Z}/n$ である。とくに $E[n]$ はちょうど $n^2$ 個の点からなる。
+複素数の上の楕円曲線について、$E\lbrack n] \cong \mathbb{Z}/n \oplus \mathbb{Z}/n$ である。とくに $E\lbrack n]$ はちょうど $n^2$ 個の点からなる。
 
 図 [ref-number fig-torsion3] は $n = 3$ の場合の九つの点である。原点を除く八つが位数 $3$ の点であり、第 [ref-number ch-torsion] 章で見た「$\psi_3$ の四つの根と、それぞれの $\pm y$」の八点に対応する。
 
@@ -110,7 +108,7 @@ z = \frac{r}{n}\,\omega_1 + \frac{s}{n}\,\omega_2 \qquad (0 \le r, s \le n - 1)
 \fill (3.8,2.2) circle (0.07);
 ```
 
-有理数の上の曲線では、$E(\mathbb{Q})$ のねじれ部分群はずっと小さかった。$E[n]$ の $n^2$ 個の点は、一般には座標に複素数や無理数を含み、有理点になるのはそのごく一部である。たとえば $E[2]$ の三つの点 $(e_i, 0)$ がすべて有理点になるのは、$f$ が有理数の根を三つ持つときに限られる。
+有理数の上の曲線では、$E(\mathbb{Q})$ のねじれ部分群はずっと小さかった。$E\lbrack n]$ の $n^2$ 個の点は、一般には座標に複素数や無理数を含み、有理点になるのはそのごく一部である。たとえば $E\lbrack 2]$ の三つの点 $(e_i, 0)$ がすべて有理点になるのは、$f$ が有理数の根を三つ持つときに限られる。
 
 ## 実数の点と格子
 
@@ -141,13 +139,12 @@ $g_2$, $g_3$ が実数で判別式が $0$ でないとき、格子 $\Lambda$ は
 
 図 [ref-number fig-real-locus] の下の辺 $0 \le z \le \omega_1$ は右へ伸びる枝に、中央の横線 $z = t + \omega_2/2$ は卵形に移る。前の章の図 [ref-number fig-wp-real] は、正方形の格子でこの様子を数値で示したものだった。どちらの横線もトーラスの上では円なので、実数の点の群は次のようになる。
 
-@label eq-real-group
 ```math
 E(\mathbb{R}) \cong
 \begin{cases}
 S^1 \times \mathbb{Z}/2 & (\Delta > 0) \\
 S^1 & (\Delta < 0)
-\end{cases}
+\end{cases} \label{eq-real-group}
 ```
 
 ここで $S^1$ は円周 $\mathbb{R}/\mathbb{Z}$ の加法群である。$E(\mathbb{R})$ の位数 $3$ の点が二つしかないこと（第 [ref-number ch-torsion] 章）は、$S^1$ の中の位数 $3$ の元が $1/3$ と $2/3$ の二つだけであることの反映である。
@@ -156,9 +153,8 @@ S^1 & (\Delta < 0)
 
 曲線が与えられたとき、その格子の周期は楕円積分で計算できる。$4x^3 - g_2 x - g_3$ が三つの実根 $r_1 > r_2 > r_3$ を持つとき、実の周期は、右へ伸びる枝に沿った積分である。
 
-@label eq-real-period
 ```math
-\omega_1 = 2\int_{r_1}^{\infty} \frac{dx}{\sqrt{4x^3 - g_2 x - g_3}} = \frac{\pi}{M\!\left(\sqrt{r_1 - r_3},\ \sqrt{r_1 - r_2}\right)}
+\omega_1 = 2\int_{r_1}^{\infty} \frac{dx}{\sqrt{4x^3 - g_2 x - g_3}} = \frac{\pi}{M\!\left(\sqrt{r_1 - r_3},\ \sqrt{r_1 - r_2}\right)} \label{eq-real-period}
 ```
 
 右の等号は、第 [ref-number ch-integrals] 章の算術幾何平均の定理 [ref-number thm-agm] を書き直したものである。虚の周期は $\omega_2 = i\pi/M\bigl(\sqrt{r_1 - r_3}, \sqrt{r_2 - r_3}\bigr)$ で与えられる。
@@ -174,7 +170,7 @@ $\Delta < 0$ の曲線では、実根が一つしかないので式 [ref-number 
 ## 演習問題
 
 + $\mathbb{C}/\Lambda$ の足し算が、代表元の選び方によらずに定まることを確かめよ。
-+ $E[2]$ の三つの点が、トーラスの上の $\omega_1/2$, $\omega_2/2$, $(\omega_1 + \omega_2)/2$ に対応することを確かめよ。
-+ $E[4]$ の点のうち、位数がちょうど $4$ のものはいくつあるか。
++ $E\lbrack 2]$ の三つの点が、トーラスの上の $\omega_1/2$, $\omega_2/2$, $(\omega_1 + \omega_2)/2$ に対応することを確かめよ。
++ $E\lbrack 4]$ の点のうち、位数がちょうど $4$ のものはいくつあるか。
 + 長方形の格子で、縦線 $\mathrm{Re}\,z = \omega_1/2$ の上の $\wp(z)$ が実数であることを示し、その値の範囲を求めよ。
 + 曲線 $y^2 = x^3 - 36x$ の格子の周期 $\omega_1$, $\omega_2$ を、算術幾何平均で表せ。

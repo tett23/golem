@@ -10,7 +10,6 @@
 :::
 変数の可算無限集合 $V$ を固定する。[strong: ラムダ項]（以下、単に項）の集合 $\Lambda$ を、次の三つの形で帰納的に定義する。
 
-@nonumber
 ```math
 M, N ::= x \mid \lambda x.\, M \mid M\, N \qquad (x \in V)
 ```
@@ -38,17 +37,16 @@ $x$ を[strong: 変数]、$\lambda x.\, M$ を[strong: 抽象]、$M\, N$ を[str
 :::
 判断 $x \in \mathrm{FV}(M)$（$x$ は $M$ の[strong: 自由変数]である）を、次の規則で帰納的に定義する。
 
-@label eq-la-fv-rules
 ```math
 \begin{gathered}
-\infrule{FV‐Var}{}{x \in \mathrm{FV}(x)}
+\dfrac{}{x \in \mathrm{FV}(x)}\;\mathsf{FV‐Var}
 \qquad
-\infrule{FV‐Abs}{x \in \mathrm{FV}(M) \qquad x \neq y}{x \in \mathrm{FV}(\lambda y.\, M)}
+\dfrac{x \in \mathrm{FV}(M) \qquad x \neq y}{x \in \mathrm{FV}(\lambda y.\, M)}\;\mathsf{FV‐Abs}
 \\[2ex]
-\infrule{FV‐AppL}{x \in \mathrm{FV}(M)}{x \in \mathrm{FV}(M\, N)}
+\dfrac{x \in \mathrm{FV}(M)}{x \in \mathrm{FV}(M\, N)}\;\mathsf{FV‐AppL}
 \qquad
-\infrule{FV‐AppR}{x \in \mathrm{FV}(N)}{x \in \mathrm{FV}(M\, N)}
-\end{gathered}
+\dfrac{x \in \mathrm{FV}(N)}{x \in \mathrm{FV}(M\, N)}\;\mathsf{FV‐AppR}
+\end{gathered} \label{eq-la-fv-rules}
 ```
 
 $M$ の中に現れるが自由でない変数を[strong: 束縛変数]という。自由変数を持たない項を[strong: 閉じた項]という。
@@ -56,9 +54,8 @@ $M$ の中に現れるが自由でない変数を[strong: 束縛変数]という
 
 規則 FV‐Abs の前提 $x \neq y$ は、抽象 $\lambda y$ が $y$ を束縛し、その外へは $y$ を自由変数として出さないことを表す。たとえば $y \in \mathrm{FV}((\lambda x.\, x\, y)\, z)$ は、次の導出木で示せる。右端の $(y \neq x)$ は FV‐Abs の付帯条件である。
 
-@nonumber
 ```math
-\dfrac{\infrule{FV‐AppR}{\infrule{FV‐Var}{}{y \in \mathrm{FV}(y)}}{y \in \mathrm{FV}(x\, y)}}{y \in \mathrm{FV}(\lambda x.\, x\, y)}\;\mathsf{FV‐Abs}\ (y \neq x)
+\dfrac{\dfrac{\dfrac{}{y \in \mathrm{FV}(y)}\;\mathsf{FV‐Var}}{y \in \mathrm{FV}(x\, y)}\;\mathsf{FV‐AppR}}{y \in \mathrm{FV}(\lambda x.\, x\, y)}\;\mathsf{FV‐Abs}\ (y \neq x)
 ```
 
 これに FV‐AppL を一段重ねれば、目標の判断が得られる。一方、$x \in \mathrm{FV}(\lambda x.\, x\, y)$ を結論とする導出木は無い。結論の形から最後の規則は FV‐Abs しかありえず、その付帯条件 $x \neq x$ が成り立たないからである。
@@ -70,9 +67,8 @@ $M$ の中に現れるが自由でない変数を[strong: 束縛変数]という
 @label def-la-subst
 @style definition
 :::
-項 $M$ の自由な $x$ を $N$ で置き換えた項 $M[x := N]$ を、$M$ の構造について次のように定義する。
+項 $M$ の自由な $x$ を $N$ で置き換えた項 $M\lbrack x := N]$ を、$M$ の構造について次のように定義する。
 
-@nonumber
 ```math
 \begin{aligned}
 x[x := N] &= N \\
@@ -86,28 +82,27 @@ y[x := N] &= y && (y \neq x) \\
 最後の場合で $y \in \mathrm{FV}(N)$ のときは、先に $\lambda y.\, M$ を α 変換して、束縛変数を $N$ にも $M$ にも現れない名前に替えてから適用する。
 :::
 
-この代入を[strong: 捕獲を避ける代入]という。先の例では $\lambda y.\, x$ を $\lambda w.\, x$ に α 変換してから代入するので、$(\lambda y.\, x)[x := y] = \lambda w.\, y$ となり、「何を受け取っても $y$ を返す関数」が正しく得られる。
+この代入を[strong: 捕獲を避ける代入]という。先の例では $\lambda y.\, x$ を $\lambda w.\, x$ に α 変換してから代入するので、$(\lambda y.\, x)\lbrack x := y] = \lambda w.\, y$ となり、「何を受け取っても $y$ を返す関数」が正しく得られる。
 
 ## β 簡約と合流性
 
-関数をその引数に適用した項 $(\lambda x.\, M)\, N$ を[strong: β 基]（β redex）という。β 基を $M[x := N]$ に書き換えることが、ラムダ計算の唯一の計算規則である。
+関数をその引数に適用した項 $(\lambda x.\, M)\, N$ を[strong: β 基]（β redex）という。β 基を $M\lbrack x := N]$ に書き換えることが、ラムダ計算の唯一の計算規則である。
 
 @label def-la-beta
 @style definition
 :::
 一段の[strong: β 簡約] $M \to_\beta N$ を、次の規則で定義する。
 
-@label eq-la-beta-rules
 ```math
 \begin{gathered}
-\infrule{R‐Beta}{}{(\lambda x.\, M)\, N \to_\beta M[x := N]}
+\dfrac{}{(\lambda x.\, M)\, N \to_\beta M[x := N]}\;\mathsf{R‐Beta}
 \qquad
-\infrule{R‐Abs}{M \to_\beta M'}{\lambda x.\, M \to_\beta \lambda x.\, M'}
+\dfrac{M \to_\beta M'}{\lambda x.\, M \to_\beta \lambda x.\, M'}\;\mathsf{R‐Abs}
 \\[2ex]
-\infrule{R‐AppL}{M \to_\beta M'}{M\, N \to_\beta M'\, N}
+\dfrac{M \to_\beta M'}{M\, N \to_\beta M'\, N}\;\mathsf{R‐AppL}
 \qquad
-\infrule{R‐AppR}{N \to_\beta N'}{M\, N \to_\beta M\, N'}
-\end{gathered}
+\dfrac{N \to_\beta N'}{M\, N \to_\beta M\, N'}\;\mathsf{R‐AppR}
+\end{gathered} \label{eq-la-beta-rules}
 ```
 
 $\to_\beta$ を0回以上繰り返した関係を $\to_\beta^{*}$ と書き、[strong: 多段簡約]という。$\to_\beta$ と逆向きの $\to_\beta$ とで生成される同値関係を[strong: β 同値]といい、$M =_\beta N$ と書く。
@@ -120,9 +115,8 @@ R‐Beta だけが実際に計算し、ほかの三つの規則は「項のど�
 :::
 項 $\lambda z.\, (\lambda x.\, x)\, ((\lambda y.\, y)\, z)$ は二つの β 基を含む。内側の $(\lambda y.\, y)\, z$ を簡約する一段は、次の導出木で示される。
 
-@nonumber
 ```math
-\infrule{R‐Abs}{\infrule{R‐AppR}{\infrule{R‐Beta}{}{(\lambda y.\, y)\, z \to_\beta z}}{(\lambda x.\, x)\, ((\lambda y.\, y)\, z) \to_\beta (\lambda x.\, x)\, z}}{\lambda z.\, (\lambda x.\, x)\, ((\lambda y.\, y)\, z) \to_\beta \lambda z.\, (\lambda x.\, x)\, z}
+\dfrac{\dfrac{\dfrac{}{(\lambda y.\, y)\, z \to_\beta z}\;\mathsf{R‐Beta}}{(\lambda x.\, x)\, ((\lambda y.\, y)\, z) \to_\beta (\lambda x.\, x)\, z}\;\mathsf{R‐AppR}}{\lambda z.\, (\lambda x.\, x)\, ((\lambda y.\, y)\, z) \to_\beta \lambda z.\, (\lambda x.\, x)\, z}\;\mathsf{R‐Abs}
 ```
 
 外側の β 基を先に簡約するなら、R‐Beta の上に R‐Abs だけを重ねて $\lambda z.\, (\lambda y.\, y)\, z$ を得る。どちらの道からも、もう一段で $\lambda z.\, z$ に着く。
@@ -130,7 +124,6 @@ R‐Beta だけが実際に計算し、ほかの三つの規則は「項のど�
 
 β 基を含まない項を[strong: 正規形]という。$M \to_\beta^{*} N$ で $N$ が正規形のとき、$N$ を $M$ の正規形という。すべての項が正規形を持つわけではない。$\omega = \lambda x.\, x\, x$ として $\Omega = \omega\, \omega$ とおくと、$\Omega$ が含む β 基は全体だけで、
 
-@nonumber
 ```math
 \Omega = (\lambda x.\, x\, x)\, \omega \to_\beta (x\, x)[x := \omega] = \omega\, \omega = \Omega
 ```
@@ -195,7 +188,6 @@ $N_1$ と $N_2$ がともに $M$ の正規形だとする。定理 [ref-number t
 :::
 自然数 $n$ の[strong: チャーチ数]を $c_n = \lambda f.\, \lambda x.\, f^{n}\, x$ とおく。たとえば $c_0 = \lambda f.\, \lambda x.\, x$、$c_2 = \lambda f.\, \lambda x.\, f\, (f\, x)$ である。演算を次のように定める。
 
-@nonumber
 ```math
 \begin{aligned}
 \mathsf{succ} &= \lambda n.\, \lambda f.\, \lambda x.\, f\, (n\, f\, x) \\
@@ -207,7 +199,6 @@ $N_1$ と $N_2$ がともに $M$ の正規形だとする。定理 [ref-number t
 
 $\mathsf{succ}$ は「$n$ 回繰り返した後に、もう1回 $f$ を施す」関数であり、$\mathsf{plus}$ は「$n$ 回の後に $m$ 回」、$\mathsf{mult}$ は「$n$ 回の繰り返しを一つの関数として $m$ 回」である。実際に $\mathsf{succ}\, c_1$ を簡約してみる。$c_1$ を α 変換して $\lambda g.\, \lambda y.\, g\, y$ と書くと、
 
-@nonumber
 ```math
 \begin{aligned}
 \mathsf{succ}\, c_1
@@ -219,7 +210,6 @@ $\mathsf{succ}$ は「$n$ 回繰り返した後に、もう1回 $f$ を施す」
 
 となる。二段目と三段目は抽象の本体の中の簡約なので、R‐Abs を使っている。同じように $\mathsf{mult}\, c_2\, c_2$ は次のように $c_4$ に着く。
 
-@nonumber
 ```math
 \begin{aligned}
 \mathsf{mult}\, c_2\, c_2
@@ -245,7 +235,6 @@ $c_n\, F\, X$ の外側の β 基を2回簡約すると、$(\lambda x.\, F^{n}\,
 :::
 すべての自然数 $m$、$n$ について、次が成り立つ。
 
-@nonumber
 ```math
 \mathsf{succ}\, c_n \to_\beta^{*} c_{n+1}, \qquad
 \mathsf{plus}\, c_m\, c_n \to_\beta^{*} c_{m+n}, \qquad
@@ -272,7 +261,6 @@ $\mathsf{mult}$ は $\lambda f.\, c_m\, (c_n\, f)$ を経る。$c_n\, f \to_\bet
 :::
 真偽値、条件分岐、論理積、対、零の判定を次のように定める。
 
-@nonumber
 ```math
 \begin{aligned}
 \mathsf{tru} &= \lambda t.\, \lambda f.\, t &
@@ -289,7 +277,6 @@ $\mathsf{mult}$ は $\lambda f.\, c_m\, (c_n\, f)$ を経る。$c_n\, f \to_\bet
 
 これらは、次のように期待どおりに働く。
 
-@nonumber
 ```math
 \begin{aligned}
 \mathsf{test}\, \mathsf{tru}\, M\, N &\to_\beta^{*} M &
@@ -303,7 +290,6 @@ $\mathsf{mult}$ は $\lambda f.\, c_m\, (c_n\, f)$ を経る。$c_n\, f \to_\bet
 
 前者関数は、対を使うと書ける。対 $(i, j)$ を $(j, j+1)$ に送る関数を $n$ 回繰り返せば、$n \geq 1$ のとき $(0, 0)$ は $(n-1, n)$ に移るので、その一つ目を取り出せばよい。
 
-@nonumber
 ```math
 \mathsf{pred} = \lambda n.\, \mathsf{fst}\, (n\, (\lambda p.\, \mathsf{pair}\, (\mathsf{snd}\, p)\, (\mathsf{succ}\, (\mathsf{snd}\, p)))\, (\mathsf{pair}\, c_0\, c_0))
 ```
@@ -312,14 +298,12 @@ $\mathsf{pred}\, c_0$ は $c_0$ に簡約されるので、これはペアノ数
 
 残るのは再帰である。階乗を
 
-@nonumber
 ```math
 \mathit{fact} = \lambda n.\, \mathsf{test}\, (\mathsf{iszero}\, n)\, c_1\, (\mathsf{mult}\, n\, (\mathit{fact}\, (\mathsf{pred}\, n)))
 ```
 
 と書きたいが、ラムダ項は自分の名前を参照できない。そこで、自分自身を引数として受け取る形にした項
 
-@nonumber
 ```math
 G = \lambda f.\, \lambda n.\, \mathsf{test}\, (\mathsf{iszero}\, n)\, c_1\, (\mathsf{mult}\, n\, (f\, (\mathsf{pred}\, n)))
 ```
@@ -331,7 +315,6 @@ G = \lambda f.\, \lambda n.\, \mathsf{test}\, (\mathsf{iszero}\, n)\, c_1\, (\ma
 :::
 $Y = \lambda f.\, (\lambda x.\, f\, (x\, x))\, (\lambda x.\, f\, (x\, x))$、$A = \lambda x.\, \lambda f.\, f\, (x\, x\, f)$、$\Theta = A\, A$ とおく。任意の項 $F$ について、次が成り立つ。
 
-@nonumber
 ```math
 Y\, F =_\beta F\, (Y\, F), \qquad \Theta\, F \to_\beta^{*} F\, (\Theta\, F)
 ```
@@ -349,7 +332,6 @@ $Y\, F$ と $F\, (Y\, F)$ は β 同値だが、一方から他方へ簡約で�
 
 $\mathit{fact} = Y\, G$ とおくと、$\mathit{fact} =_\beta G\, \mathit{fact}$ だから、
 
-@nonumber
 ```math
 \begin{aligned}
 \mathit{fact}\, c_2
@@ -371,7 +353,7 @@ $\mathit{fact} = Y\, G$ とおくと、$\mathit{fact} =_\beta G\, \mathit{fact}$
 
 + 次の項の括弧を省かずに書け。$\lambda x.\, \lambda y.\, x\, y\, (\lambda z.\, z\, y)$
 + $\mathrm{FV}(\lambda x.\, (\lambda y.\, y\, x)\, y)$ を求め、$y$ が自由変数であることを規則 [ref-number eq-la-fv-rules] の導出木で示せ。
-+ $(\lambda x.\, \lambda y.\, x\, y)[x := y]$ と $(\lambda y.\, x\, (\lambda x.\, x))[x := \lambda z.\, z]$ を計算せよ。
++ $(\lambda x.\, \lambda y.\, x\, y)\lbrack x := y]$ と $(\lambda y.\, x\, (\lambda x.\, x))\lbrack x := \lambda z.\, z]$ を計算せよ。
 + 項 $(\lambda x.\, x\, x)\, ((\lambda y.\, y)\, z)$ の正規形を、正規順序と値呼びの両方で求め、簡約の段数を比べよ。
 + $\mathsf{plus}\, c_1\, c_2 \to_\beta^{*} c_3$ を、一段ずつ書き下せ。
 + 真偽値の否定 $\mathsf{not}$ と論理和 $\mathsf{or}$ を定義し、真理値表のとおりに簡約されることを確かめよ。

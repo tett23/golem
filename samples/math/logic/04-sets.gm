@@ -7,9 +7,8 @@
 
 集合を表すには二つの書き方がある。一つは、要素を波括弧の中に並べる[strong: 外延的記法]である。もう一つは、ある集合 $X$ の要素のうち条件 $P(x)$ を満たすものを切り出す[strong: 内包的記法]であり、$\{\, x \in X \mid P(x) \,\}$ と書く。縦線は「ただし」と読めばよい。
 
-@label eq-sets-builder
 ```math
-A = \{1, 2, 3, 4\}, \qquad B = \{\, x \in \mathbb{Z} \mid x^2 < 10 \,\}
+A = \{1, 2, 3, 4\}, \qquad B = \{\, x \in \mathbb{Z} \mid x^2 < 10 \,\} \label{eq-sets-builder}
 ```
 
 式 [ref-number eq-sets-builder] の $B$ を外延的に書けば $\{-3, -2, -1, 0, 1, 2, 3\}$ である。外延的記法では、要素を並べる順序と重複は意味を持たない。たとえば $\{1, 2, 2\}$ と $\{2, 1\}$ は同じ集合である。偶数の集合のように要素が無限にあるときは、$\{0, 2, 4, \ldots\}$ と規則が読みとれるように書くこともあるが、厳密には $\{\, n \in \mathbb{N} \mid \exists k \in \mathbb{N}\ (n = 2k) \,\}$ のように内包的に書く。
@@ -44,9 +43,8 @@ A = \{1, 2, 3, 4\}, \qquad B = \{\, x \in \mathbb{Z} \mid x^2 < 10 \,\}
 :::
 集合 $A$, $B$ について、次が成り立つ。
 
-@label eq-sets-ext
 ```math
-A = B \iff (A \subseteq B) \land (B \subseteq A)
+A = B \iff (A \subseteq B) \land (B \subseteq A) \label{eq-sets-ext}
 ```
 :::
 
@@ -199,12 +197,11 @@ A \cup (B \cap C) &= (A \cup B) \cap (A \cup C) \label{eq-sets-dist2} \\
 :::
 全体集合 $U$ の部分集合 $A$, $B$ について、次が成り立つ。
 
-@label eq-sets-demorgan
 ```math
 \begin{aligned}
 (A \cup B)^{c} &= A^{c} \cap B^{c} \\
 (A \cap B)^{c} &= A^{c} \cup B^{c}
-\end{aligned}
+\end{aligned} \label{eq-sets-demorgan}
 ```
 :::
 
@@ -320,10 +317,9 @@ $I = \{1, 2, \ldots, n\}$ のときは、$\bigcup_{i \in I} A_i$ を $\bigcup_{i
 
 分配法則も集合族に広がる。集合 $B$ と族 $\{A_i\}_{i \in I}$ について、次が成り立つ。
 
-@label eq-sets-dist-family
 ```math
 B \cap \bigcup_{i \in I} A_i = \bigcup_{i \in I} (B \cap A_i), \qquad
-B \cup \bigcap_{i \in I} A_i = \bigcap_{i \in I} (B \cup A_i)
+B \cup \bigcap_{i \in I} A_i = \bigcap_{i \in I} (B \cup A_i) \label{eq-sets-dist-family}
 ```
 
 一つめの左辺に $x$ が属することは $x \in B \land \exists i \in I\ (x \in A_i)$ と同じであり、$i$ を含まない命題は存在量化子の中に入れてよいから、これは $\exists i \in I\ (x \in B \land x \in A_i)$ と同値である。二つめも、全称量化子と選言について同じことを使えば示せる。
@@ -357,9 +353,8 @@ $x \in U$ について、$x$ が左の等式の左辺に属することは $\neg
 :::
 有限集合 $A$ について、次が成り立つ。
 
-@label eq-sets-power-count
 ```math
-\lvert \mathcal{P}(A) \rvert = 2^{\lvert A \rvert}
+\lvert \mathcal{P}(A) \rvert = 2^{\lvert A \rvert} \label{eq-sets-power-count}
 ```
 :::
 
@@ -411,9 +406,8 @@ $n$ 個の要素を持つすべての集合で式 [ref-number eq-sets-power-coun
 :::
 集合 $A$, $B$, $C$, $D$ について、次が成り立つ。
 
-@label eq-sets-product-cap
 ```math
-(A \times B) \cap (C \times D) = (A \cap C) \times (B \cap D)
+(A \times B) \cap (C \times D) = (A \cap C) \times (B \cap D) \label{eq-sets-product-cap}
 ```
 :::
 
