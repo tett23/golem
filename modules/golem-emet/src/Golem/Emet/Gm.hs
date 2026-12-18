@@ -1225,7 +1225,7 @@ embedFilterOf hs prog path name = do
                 vals = case resultToEmbedValue r of
                   ValList vs -> vs
                   other -> [other]
-            atomicModifyIORef' stateRef (\_ -> ((h', c', nextId + 1, Map.insert nextId vals callMap), ()))
+            atomicModifyIORef' stateRef (const ((h', c', nextId + 1, Map.insert nextId vals callMap), ()))
             pure (nextId, ds)
         hs' = (withNodes carried0 hs) {handleCaller = Just caller, handleCommand = runCommandCall}
         cfg = EmbedCallConfig hs' (Just limit) (Just limit) Nothing
