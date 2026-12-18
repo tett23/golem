@@ -170,10 +170,10 @@ MIMOID=$TMP/vendor/mimoid-$MIMOID_COMMIT
 # Use the already verified archive as Cargo's local source for the locked
 # git dependency. The archive's SHA-256 covers every file in this directory.
 printf '%s\n' '{"files":{},"package":null}' >"$MIMOID/.cargo-checksum.json"
-for subcrate in "$MIMOID"/crates/*; do
+for subcrate in "$MIMOID"/crates/* "$MIMOID"/languages/*; do
   if [ -f "$subcrate/Cargo.toml" ]; then
     printf '%s\n' '{"files":{},"package":null}' >"$subcrate/.cargo-checksum.json"
-    ln -s "$subcrate" "$TMP/vendor/$(basename "$subcrate")"
+    ln -s "$subcrate" "$TMP/vendor/mimoid-$(basename "$(dirname "$subcrate")")-$(basename "$subcrate")"
   fi
 done
 mkdir -p "$SRC/.cargo"
