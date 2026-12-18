@@ -68,9 +68,9 @@ private theorem optional_ws (env : Params) (input : List Char) (extra : Nat) :
       cases hit : whitespace c <;> simp [wsResult, hit, List.dropWhile] <;> rfl
 
 def afterNl : List Char → Option (List Char)
-  | [] => none
+  | '\r' :: '\n' :: rest => some rest
   | '\n' :: rest => some rest
-  | _ :: _ => none
+  | _ => none
 
 def blankResult (input : List Char) : Option (List Char) :=
   (afterNl (input.dropWhile whitespace)).orElse (fun _ =>
@@ -126,7 +126,7 @@ theorem generated_sp (env : Params) (input : List Char) (extra : Nat) :
 theorem generated_eol (env : Params) (input : List Char) (extra : Nat) :
     recognizeEnv Generated.pegGrammar env (input.length + 9 + extra) (.ref "EOL" []) input =
       .ok (match input.dropWhile whitespace with
-        | [] => some [] | '\n' :: rest => some rest | _ :: _ => none) := by
+        | [] => some [] | '\r' :: '\n' :: rest => some rest | '\n' :: rest => some rest | _ => none) := by
   let inner := input.length + 7 + extra
   rw [show input.length + 9 + extra = inner + 1 + 1 by dsimp [inner]; omega]
   let endChoice := Expr.choice [[.ref "Nl" []], [.notPred .any]]
@@ -143,9 +143,25 @@ theorem generated_eol (env : Params) (input : List Char) (extra : Nat) :
       simp [runChoices, foldChoice, runSequence, List.foldlM, sp, suffix] at endAt ⊢
       rw [endAt]; rfl
   | cons c rest =>
-      by_cases line : c = '\n' <;>
-        simp [runChoices, foldChoice, runSequence, List.foldlM, sp, suffix, line] at endAt ⊢ <;>
-        rw [endAt] <;> rfl
+      by_cases line : c = '\n'
+      · subst c
+        simp [runChoices, foldChoice, runSequence, List.foldlM, sp, suffix] at endAt ⊢
+        rw [endAt]; rfl
+      · by_cases cr : c = '\r'
+        · subst c
+          cases rest with
+          | nil =>
+              simp [runChoices, foldChoice, runSequence, List.foldlM, sp, suffix] at endAt ⊢
+              rw [endAt]; rfl
+          | cons c2 rest2 =>
+              by_cases h2 : c2 = '\n'
+              · subst c2
+                simp [runChoices, foldChoice, runSequence, List.foldlM, sp, suffix] at endAt ⊢
+                rw [endAt]; rfl
+              · simp [runChoices, foldChoice, runSequence, List.foldlM, sp, suffix, h2] at endAt ⊢
+                rw [endAt]; rfl
+        · simp [runChoices, foldChoice, runSequence, List.foldlM, sp, suffix, line, cr] at endAt ⊢
+          rw [endAt]; rfl
 
 def eof (input : List Char) : Option (List Char) :=
   if input.isEmpty then some input else none
@@ -196,15 +212,23 @@ theorem generated_para_end (env : Params) (input : List Char) (extra : Nat) :
         simp [paraAlts, paraResult, nl, endAt, first, last, Option.orElse, runChoices, runSequence,
           foldChoice, List.foldlM, Bind.bind, Except.bind, pure, Except.pure, Except.map]
   | some rest =>
-      have lengthEq : input.length = rest.length + 1 := by
+      have lengthLe : rest.length + 1 ≤ input.length := by
         cases input with
         | nil => contradiction
         | cons c tail =>
-            by_cases h : c = '\n'
-            · subst c; simp [afterNl] at first; subst rest; rfl
-            · simp [afterNl, h] at first
-      have next := blank_or_eof [] rest (extra + 1)
-      rw [show rest.length + 8 + (extra + 1) = inner by dsimp [inner]; omega] at next
+            by_cases hn : c = '\n'
+            · subst c; simp [afterNl] at first; subst rest; simp
+            · by_cases hr : c = '\r'
+              · subst c
+                cases tail with
+                | nil => simp [afterNl] at first
+                | cons c2 tail2 =>
+                    by_cases h2 : c2 = '\n'
+                    · subst c2; simp [afterNl] at first; subst rest; simp; omega
+                    · simp [afterNl, h2] at first
+              · simp [afterNl, hn, hr] at first
+      have next := blank_or_eof [] rest (input.length - rest.length + extra)
+      rw [show rest.length + 8 + (input.length - rest.length + extra) = inner by dsimp [inner]; omega] at next
       cases picked : blankResult rest <;> cases e : eof rest <;> cases last : eof input <;>
         simp [picked, e, Option.orElse] at next <;>
         simp [paraAlts, paraResult, nl, endAt, first, next, picked, e, last, Option.orElse, runChoices,
@@ -232,12 +256,32 @@ theorem blank_shortens (input rest : List Char) (hit : blankResult input = some 
       by_cases nl : c = '\n'
       · subst c; simp [blankResult, trim, afterNl, Option.orElse] at hit; subst rest
         simp at bound; omega
-      · simp [blankResult, trim, afterNl, nl, Option.orElse] at hit
-        cases input with
-        | nil => contradiction
-        | cons first tail =>
-            cases space : whitespace first <;> simp [wsResult, space] at hit
-            rw [← hit.1]; have len := strip_length tail; simp; omega
+      · by_cases cr : c = '\r'
+        · subst c
+          cases cs with
+          | nil =>
+              simp [blankResult, trim, afterNl, Option.orElse] at hit
+              cases input with
+              | nil => contradiction
+              | cons first tail =>
+                  cases space : whitespace first <;> simp [wsResult, space] at hit
+                  rw [← hit.1]; have len := strip_length tail; simp; omega
+          | cons c2 cs2 =>
+              by_cases h2 : c2 = '\n'
+              · subst c2; simp [blankResult, trim, afterNl, Option.orElse] at hit; subst rest
+                simp at bound; omega
+              · simp [blankResult, trim, afterNl, h2, Option.orElse] at hit
+                cases input with
+                | nil => contradiction
+                | cons first tail =>
+                    cases space : whitespace first <;> simp [wsResult, space] at hit
+                    rw [← hit.1]; have len := strip_length tail; simp; omega
+        · simp [blankResult, trim, afterNl, nl, cr, Option.orElse] at hit
+          cases input with
+          | nil => contradiction
+          | cons first tail =>
+              cases space : whitespace first <;> simp [wsResult, space] at hit
+              rw [← hit.1]; have len := strip_length tail; simp; omega
 
 def afterBlanks (input : List Char) : List Char :=
   match h : blankResult input with

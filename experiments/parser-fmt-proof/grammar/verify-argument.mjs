@@ -29,7 +29,7 @@ export function verifyArgument({here,work,lean,growthEnv,original,model,generato
   const source=readFileSync(join(here,'ArgumentTrace.lean'),'utf8');
   const modelSource=readFileSync(join(here,'ArgumentTraceModel.lean'),'utf8');
   const mutants=[
-    ['InlineNode','KeywordTrace.body grammar "Argument"','KeywordTrace.body {grammar with inline := "Argument"::grammar.inline} "Argument"'],
+    ['InlineNode','KeywordTrace.bodyEnv grammar [] "Argument" args','KeywordTrace.bodyEnv {grammar with inline := "Argument"::grammar.inline} [] "Argument" args'],
     ['WrongDispatch','name == "ArgValue"','name == "StringLit"'],
     ['WrongValue','.map Argument.positional','.map (fun _ => Argument.positional (.word []))'],
   ];
@@ -61,7 +61,7 @@ export function verifyArgument({here,work,lean,growthEnv,original,model,generato
   copyFileSync(join(work,'PegModel.olean'),join(controls,'PegModel.olean'));
   copyFileSync(join(here,'ArgumentMetadata.lean'),join(controls,'ArgumentMetadata.lean'));
   const grammar=join(work,'Argument-native.hpeg');const input=join(work,'Argument-native.gm');
-  const entry=text=>text.replace('%syntax\n','%syntax\n%entry ArgumentProbe\n')+'\nArgumentProbe :: ()\nArgumentProbe <- Argument .* { () }\n';
+  const entry=text=>text.replace('%syntax\n','%syntax\n%entry ArgumentProbe\n')+'\nArgumentProbe :: ()\nArgumentProbe <- Argument(False) .* { () }\n';
   const native=text=>{
     writeFileSync(input,text);
     return spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','ArgumentProbe','--format','cst',grammar,input],
@@ -78,7 +78,7 @@ export function verifyArgument({here,work,lean,growthEnv,original,model,generato
   assert.match(compile('ArgumentScope'),/expression capture remains outside this increment/);
   const sourceMutants=[
     ['InlineArgument','%syntax\n','%syntax\n%inline Argument\n'],
-    ['WrongChild','Argument <- ArgValue','Argument <- StringLit'],
+    ['WrongChild','Argument <- ArgValue(allowSymbol)','Argument <- StringLit'],
   ];
   for(const [name,before,after] of sourceMutants) {
     const changed=original.replace(before,after);assert.notEqual(changed,original,name);

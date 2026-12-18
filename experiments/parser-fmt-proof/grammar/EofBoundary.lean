@@ -18,7 +18,7 @@ example (word : WordRoundTrip.Word) (extra : Nat)
 example (word : WordRoundTrip.Word) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false) :
     KeywordTrace.erase (ArgumentTrace.read Generated.pegGrammar (word.chars.length+12+extra) word.chars) =
-      PegModel.recognizeEnv Generated.pegGrammar [] (word.chars.length+12+extra) (.ref "Argument" []) word.chars :=
+      PegModel.recognizeEnv Generated.pegGrammar [] (word.chars.length+12+extra) (.ref "Argument" ["False"]) word.chars :=
   ArgumentEof.I1_erasure word extra safe
 
 example (word : WordRoundTrip.Word) (extra : Nat)
@@ -34,7 +34,7 @@ example (word : WordRoundTrip.Word) (extra : Nat)
 example (word : WordRoundTrip.Word) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false) :
     KeywordTrace.erase (PosArgTrace.read Generated.pegGrammar (word.chars.length+14+extra) word.chars) =
-      PegModel.recognizeEnv Generated.pegGrammar [] (word.chars.length+14+extra) (.ref "PosArg" []) word.chars :=
+      PegModel.recognizeEnv Generated.pegGrammar [] (word.chars.length+14+extra) (.ref "PosArg" ["False"]) word.chars :=
   PosArgEof.I1_erasure word extra safe
 
 #eval show IO Unit from do
@@ -52,7 +52,7 @@ example (word : WordRoundTrip.Word) (extra : Nat)
     | .ok (some ([],[.positional (.word raw)])) =>
       unless raw == input do throw (IO.userError "different EOF positional AST")
     | other => throw (IO.userError s!"missing EOF positional AST {repr other}")
-    match PegModel.recognizeEnv Generated.pegGrammar [] (input.length+14) (.ref "PosArg" []) input with
+    match PegModel.recognizeEnv Generated.pegGrammar [] (input.length+14) (.ref "PosArg" ["False"]) input with
     | .ok (some []) => pure ()
     | other => throw (IO.userError s!"different EOF positional recognizer {repr other}")
   for text in ["","%%","%%=discard"] do

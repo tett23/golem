@@ -19,7 +19,7 @@ example (word : WordRoundTrip.Word) (tail : List Char) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false) :
     let input := word.chars ++ ' ' :: tail
     KeywordTrace.erase (PosArgTrace.read Generated.pegGrammar (input.length + 14 + extra) input) =
-      recognizeEnv Generated.pegGrammar [] (input.length + 14 + extra) (.ref "PosArg" []) input :=
+      recognizeEnv Generated.pegGrammar [] (input.length + 14 + extra) (.ref "PosArg" ["False"]) input :=
   PosArgTrace.I1_word_erasure_space word tail extra safe
 
 #eval show IO Unit from do
@@ -39,7 +39,7 @@ example (word : WordRoundTrip.Word) (tail : List Char) (extra : Nat)
       unless rest == (" "++tail).toList && text == raw.toList do
         throw (IO.userError "root ADR 0351: incorrect positional word AST")
     | _ => throw (IO.userError "root ADR 0351: missing positional word AST")
-    match PegModel.recognizeEnv Generated.pegGrammar [] budget (.ref "PosArg" []) input with
+    match PegModel.recognizeEnv Generated.pegGrammar [] budget (.ref "PosArg" ["False"]) input with
     | .ok (some rest) => unless rest == (" "++tail).toList do
         throw (IO.userError "root ADR 0351: incorrect positional word erasure")
     | _ => throw (IO.userError "root ADR 0351: missing positional word erasure")

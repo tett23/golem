@@ -54,18 +54,26 @@ def isLabelFailure (reason : String) : Bool :=
 
 abbrev Params := List (String × Nat)
 
--- The helpers of the grammar's Haskell block (root ADR 0459): an indentation
--- parameter is the number of spaces, plus fenceBit between ::: lines.
+-- The helpers of the grammar's Haskell block (root ADR 0459, 0696): an
+-- indentation parameter is the number of spaces, plus fenceBit between :::
+-- lines, quoteBit in quotes, proseBit in prose fences.
 -- generate.mjs refuses a grammar whose helper block differs from these.
 def fenceBit : Nat := 1048576
+def quoteBit : Nat := 2097152
+def proseBit : Nat := 4194304
 
 def plainAtom (env : Params) (source : String) : Option Nat :=
-  source.toNat?.orElse (fun _ => (env.find? (fun pair => pair.1 == source)).map Prod.snd)
+  match source.trim with
+  | "True" => some 1
+  | "False" => some 0
+  | s => s.toNat?.orElse (fun _ => (env.find? (fun pair => pair.1 == s)).map Prod.snd)
 
 def atom (env : Params) (source : String) : Option Nat :=
   match source.splitOn " " with
   | ["col", name] => (plainAtom env name).map (· % fenceBit)
   | ["fenced", name] => (plainAtom env name).map (fun n => n % fenceBit + fenceBit)
+  | ["quoted", name] => (plainAtom env name).map (fun n => n % quoteBit + quoteBit)
+  | ["prosed", name] => (plainAtom env name).map (fun n => n % quoteBit + proseBit)
   | _ => plainAtom env source
 
 def integer (env : Params) (source : String) : Option Nat :=
@@ -82,10 +90,29 @@ def integer (env : Params) (source : String) : Option Nat :=
           if delta ≤ base then some (base - delta) else none
       | _ => atom env source
 
-def predicate (env : Params) (source : String) : Option Bool :=
+def boolAtom (env : Params) (source : String) : Option Bool :=
   match source.trim with
   | "True" => some true
   | "False" => some false
+  | "allowSymbol" => (plainAtom env "allowSymbol").map (fun n => decide (n ≠ 0))
+  | s =>
+      match s.splitOn " " with
+      | ["inFence", name] => (plainAtom env name).map (fun n => decide (fenceBit ≤ n % quoteBit))
+      | ["inQuote", name] => (plainAtom env name).map (fun n => decide (quoteBit ≤ n % proseBit))
+      | ["inProse", name] => (plainAtom env name).map (fun n => decide (proseBit ≤ n))
+      | _ => none
+
+def evalDisj (env : Params) (source : String) : Option Bool :=
+  match source.splitOn " || " with
+  | [a] => boolAtom env a
+  | [a, b] => do
+      let va ← boolAtom env a
+      let vb ← boolAtom env b
+      some (va || vb)
+  | _ => none
+
+def predicate (env : Params) (source : String) : Option Bool :=
+  match source.trim with
   | "or (take 1 (reverse cs))" => do
       let value ← plainAtom env "cs"
       if value == 0 then some false else if value == 1 then some true else none
@@ -93,15 +120,19 @@ def predicate (env : Params) (source : String) : Option Bool :=
       let value ← plainAtom env "cs"
       if value == 0 then some true else if value == 1 then some false else none
   | condition =>
-      match condition.splitOn " " with
-      | ["inFence", name] => (plainAtom env name).map (fun n => decide (fenceBit ≤ n))
-      | _ =>
-      match condition.splitOn " == " with
-      | [left, right] => do
-          let a ← integer env left
-          let b ← integer env right
-          some (a == b)
-      | _ => none
+      if condition.startsWith "not (" && condition.endsWith ")" then
+        let inner := (condition.drop 5).dropRight 1
+        (evalDisj env inner).map (! ·)
+      else
+        match boolAtom env condition with
+        | some b => some b
+        | none =>
+            match condition.splitOn " == " with
+            | [left, right] => do
+                let a ← integer env left
+                let b ← integer env right
+                some (a == b)
+            | _ => none
 
 def directSuffix (name : String) (alt : Alt) : Option (List Expr) :=
   match alt.items with
@@ -199,18 +230,52 @@ def optional (read : Read) (env : Params) : Nat → Expr → List Char → FlagR
   | fuel+2, child, input => flag (fun rest => read env fuel child rest) input
 
 def setItems : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .ref "SetIdent" [], .ref "Ws" [], .ref "SetName" [], .ref "Sp" [], .ref "Eq" [], .ref "ExprBody" [], .choice [[.ref "Nl" []], [.notPred .any]]]
-def callPrefix : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .ref "Ident" [], .ref "Arguments" [], .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]]]
+def lineTextPrefix : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .andPred (.ref "LineTextName" []), .ref "Ident" [], .opt (.ref "LineText" []), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]]]
+def callPrefix : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .bind (some "symbols") (.ref "BlockSymbolCommand" []), .ref "Ident" [], .ref "Arguments" ["symbols"], .opt (.choice [[.ref "Sp" [], .ref "Colon" [], .ref "BlockProse" ["ind"]]]), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]]]
+
+def walkScope (read : Params → Expr → List Char → ParseResult)
+    (bound : Params → Expr → List Char → Except String (Option Nat))
+    (env : Params) (items : List Expr) (input : List Char) : Except String (Option (List Char × Params)) :=
+  items.foldlM (fun state item =>
+    match state with
+    | none => pure none
+    | some (rest, scope) => do
+        match read scope item rest with
+        | .error reason => Except.error reason
+        | .ok none => pure none
+        | .ok (some next) =>
+            match item with
+            | .bind (some name) _ =>
+                match bound scope item rest with
+                | .error reason => Except.error reason
+                | .ok none => pure (some (next, scope))
+                | .ok (some value) => pure (some (next, (name, value) :: scope))
+            | _ => pure (some (next, scope))) (some (input, env))
+
+def symCheck (read : Read) (fuel : Nat) : Params → Expr → List Char → Except String (Option Nat)
+  | _, .bind (some "symbols") (.ref "BlockSymbolCommand" []), before =>
+    match read [] fuel (.choice [[.andPred (.choice [[.ref "SymbolBlockName" [], .notPred (.charClass [(97, 122), (48, 57), (46, 46), (45, 45)] "[a-z0-9.\\-]")]])]]) before with
+    | .error reason => .error reason
+    | .ok none => .ok (some 0)
+    | .ok (some _) => .ok (some 1)
+  | _, _, _ => .ok none
 
 def command (read : Read) (ind fuel : Nat) (input : List Char) : FlagResult :=
   let env := [("ind",ind)]
   let child := fun item rest => read env fuel item rest
-  foldChoice (fun isCall =>
-    if isCall then
-      match walk child callPrefix input with
+  foldChoice (fun mode =>
+    match mode with
+    | 0 => (walk child setItems input).map (Option.map (fun rest => (rest,false)))
+    | 1 =>
+      match walkScope (fun scope item rest => read scope fuel item rest) (symCheck read fuel) env lineTextPrefix input with
       | .error reason => .error reason
       | .ok none => .ok none
-      | .ok (some rest) => optional read env fuel (.ref "CommandBody" ["ind"]) rest
-    else (walk child setItems input).map (Option.map (fun rest => (rest,false)))) [false,true]
+      | .ok (some (rest, scope)) => optional read scope fuel (.ref "CommandBody" ["ind"]) rest
+    | _ =>
+      match walkScope (fun scope item rest => read scope fuel item rest) (symCheck read fuel) env callPrefix input with
+      | .error reason => .error reason
+      | .ok none => .ok none
+      | .ok (some (rest, scope)) => optional read scope fuel (.ref "CommandBody" ["ind"]) rest) [0, 1, 2]
 
 def reference (read : Read) (ind : Nat) : Nat → List Char → FlagResult
   | 0, _ => .error "fuel exhausted"
@@ -253,14 +318,16 @@ def supported (grammar : Grammar) : Bool :=
   | some rule =>
     if rule.params != ["ind"] || !rule.templateParams.isEmpty || rule.resultType != "Bool" then false
     else match rule.alts with
-    | [first,second] =>
-      match first.items, second.items with
+    | [first, second, third] =>
+      match first.items, second.items, third.items with
       | [.ref "Ind" ["ind"], .ref "At" [], .ref "SetIdent" [], .ref "Ws" [], .ref "SetName" [], .ref "Sp" [], .ref "Eq" [], .ref "ExprBody" [], .choice [[.ref "Nl" []], [.notPred .any]]],
-        [.ref "Ind" ["ind"], .ref "At" [], .ref "Ident" [], .ref "Arguments" [], .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]], .bind (some "b") (.opt (.ref "CommandBody" ["ind"]))] =>
-        first.constructor.isNone && second.constructor.isNone &&
+        [.ref "Ind" ["ind"], .ref "At" [], .andPred (.ref "LineTextName" []), .ref "Ident" [], .opt (.ref "LineText" []), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]], .bind (some "b") (.opt (.ref "CommandBody" ["ind"]))],
+        [.ref "Ind" ["ind"], .ref "At" [], .bind (some "symbols") (.ref "BlockSymbolCommand" []), .ref "Ident" [], .ref "Arguments" ["symbols"], .opt (.choice [[.ref "Sp" [], .ref "Colon" [], .ref "BlockProse" ["ind"]]]), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]], .bind (some "b") (.opt (.ref "CommandBody" ["ind"]))] =>
+        first.constructor.isNone && second.constructor.isNone && third.constructor.isNone &&
           first.action.map String.trim == some "False" &&
-          second.action.map String.trim == some "maybe False (const True) b"
-      | _, _ => false
+          second.action.map String.trim == some "maybe False (const True) b" &&
+          third.action.map String.trim == some "maybe False (const True) b"
+      | _, _, _ => false
     | _ => false
 end BoolPayload
 
@@ -288,6 +355,17 @@ abbrev Interpreter := Params → Expr → List Char → ParseResult
             | none => return .ok none
             | some rule =>
                 match args.mapM (integer scope), rule.alts with
+                | some values, [alt0, alt1] =>
+                    if rule.resultType.trim == "Bool" &&
+                       alt0.action.map String.trim == some "True" &&
+                       alt1.action.map String.trim == some "False" &&
+                       alt1.items.isEmpty then
+                      let params := List.zip rule.params values
+                      match previous params (.choice [alt0.items]) before with
+                      | .error reason => return .error reason
+                      | .ok none => return .ok (some 0)
+                      | .ok (some _) => return .ok (some 1)
+                    else return .ok none
                 | some values, [alt] =>
                     match alt.items with
                     | leading :: .bind (some captured) (.plus child) :: _ =>
@@ -406,6 +484,17 @@ def recognizeEnv (grammar : Grammar) (env : Params) : Nat → Expr → List Char
             | none => return .ok none
             | some rule =>
                 match args.mapM (integer scope), rule.alts with
+                | some values, [alt0, alt1] =>
+                    if rule.resultType.trim == "Bool" &&
+                       alt0.action.map String.trim == some "True" &&
+                       alt1.action.map String.trim == some "False" &&
+                       alt1.items.isEmpty then
+                      let params := List.zip rule.params values
+                      match recognizeEnv grammar params fuel (.choice [alt0.items]) before with
+                      | .error reason => return .error reason
+                      | .ok none => return .ok (some 0)
+                      | .ok (some _) => return .ok (some 1)
+                    else return .ok none
                 | some values, [alt] =>
                     match alt.items with
                     | leading :: .bind (some captured) (.plus child) :: _ =>

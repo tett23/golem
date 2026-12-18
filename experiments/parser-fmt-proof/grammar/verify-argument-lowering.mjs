@@ -20,7 +20,7 @@ export function verifyArgumentLowering({here,work,lean,growthEnv}){
  const pure=original.slice(0,end)+'\nend ArgumentTrace\n';
  const model=readFileSync(join(here,'ArgumentTraceModel.lean'),'utf8');
  const shape=readFileSync(join(here,'ArgumentLoweringShape.lean'),'utf8');
- const dropped=model.replace('else KeywordTrace.body grammar "Argument"','else (KeywordTrace.body grammar "Argument"').replace('source) input','source) input).map (fun answer => answer.map fun (rest,_) => (rest,[]))');assert.notEqual(dropped,model);
+ const dropped=model.replace('else KeywordTrace.bodyEnv grammar [] "Argument" args','else (KeywordTrace.bodyEnv grammar [] "Argument" args').replace('source) input','source) input).map (fun answer => answer.map fun (rest,_) => (rest,[]))');assert.notEqual(dropped,model);
  const lowerDrop=pure.replace('(rest,arguments children)','(rest,[])');assert.notEqual(lowerDrop,pure);
  const valueEmpty=pure.replace('(rest,arguments children)','(rest,[Argument.positional (.word [])])');assert.notEqual(valueEmpty,pure);
  const runtime=`import ArgumentTrace

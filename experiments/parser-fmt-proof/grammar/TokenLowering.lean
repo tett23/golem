@@ -21,13 +21,14 @@ def read (grammar : PegModel.Grammar) (name : String) (fuel : Nat)
 
 theorem I1_generated_word_value (word : WordRoundTrip.Word) (sep : Char) (tail : List Char)
     (extra : Nat) (children : List Element)
-    (safe : WordRoundTrip.startsComment word.chars = false) (blocked : WordRoundTrip.allowed sep = false) :
+    (safe : WordRoundTrip.startsComment word.chars = false) (blocked : WordRoundTrip.allowed sep = false)
+    (noCrlf : ¬(word.chars.getLast? = some '\r' ∧ sep = '\n')) :
     let input := word.chars ++ sep::tail
     read Generated.pegGrammar "Word" (input.length+8+extra) input children =
       .ok (some (sep::tail,some (.word word.chars))) := by
   dsimp only
   unfold read
-  rw [CstWrapper.I1_generated_word_token word sep tail extra children safe blocked]
+  rw [CstWrapper.I1_generated_word_token word sep tail extra children safe blocked noCrlf]
   rfl
 
 theorem I1_generated_quoted_value (parts : List StringRoundTrip.Part) (suffix : List Char)

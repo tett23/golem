@@ -89,7 +89,6 @@ private def alternative (name : String) (idx : Nat) : Option (List Expr) := do
 
 private def chains : List (String × Nat × List String) :=
   [("KwArg", 0, ["KeywordArgument"]),
-   ("KeywordArgument", 0, ["Word", "Eq", "ArgValue"]),
    ("RangeExpr", 1, ["ReservedRange"]), ("RangeExpr", 2, ["AddExpr", "ES", "ReservedRange"]),
    ("RangeExpr", 4, ["CompareExpr"]),
    ("CompareExpr", 0, ["AddExpr", "ES", "CmpOp", "ES", "AddExpr"]), ("CompareExpr", 1, ["AddExpr"]),
@@ -101,6 +100,9 @@ private def chains : List (String × Nat × List String) :=
 theorem generated_chains :
     chains.map (fun (name, idx, _) => alternative name idx) =
       chains.map (fun (_, _, names) => some (expressions names)) := by rfl
+
+theorem generated_keyword_argument :
+    alternative "KeywordArgument" 0 = some [.ref "Word" [], .ref "Eq" [], .ref "ArgValue" ["True"]] := by rfl
 
 private def closedItems (opening : String) : List Expr :=
   [.ref opening [], .ref "ExprBody" [], .label (.choice [[.ref "RBr" []]]) "close"]

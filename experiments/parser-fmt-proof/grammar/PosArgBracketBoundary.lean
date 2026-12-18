@@ -20,7 +20,7 @@ example (word : Word) (tail : List Char) (extra : Nat)
     (single : word.chars ≠ ['*']) (double : word.chars ≠ ['*','*']) :
     let input := word.chars ++ '[' :: tail
     KeywordTrace.erase (read Generated.pegGrammar (input.length+14+extra) input) =
-      recognizeEnv Generated.pegGrammar [] (input.length+14+extra) (.ref "PosArg" []) input :=
+      recognizeEnv Generated.pegGrammar [] (input.length+14+extra) (.ref "PosArg" ["False"]) input :=
   PosArgDelimited.I1_bracket_erasure word tail extra safe single double
 
 example : "*[".toList.isPrefixOf (['*'] ++ "[7]".toList) = true := by decide
@@ -49,7 +49,7 @@ example : "**[".toList.isPrefixOf ("***".toList ++ "[7]".toList) = false := by d
         unless suffix == rest.toList && raw == word.toList do
           throw (IO.userError "wrong bracket word AST")
       | _ => throw (IO.userError "missing bracket word AST")
-      match PegModel.recognizeEnv Generated.pegGrammar [] budget (.ref "PosArg" []) input with
+      match PegModel.recognizeEnv Generated.pegGrammar [] budget (.ref "PosArg" ["False"]) input with
       | .ok (some suffix) => unless suffix == rest.toList do throw (IO.userError "wrong bracket word erasure")
       | _ => throw (IO.userError "missing bracket word erasure")
   match PosArgTrace.read Generated.pegGrammar 512 "*[7]".toList with

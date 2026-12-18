@@ -45,7 +45,8 @@ theorem mixed_step (name : Word) (parts : Input)
     (safe : startsComment name.chars = false) (restSafe : safeNames args)
     (values : safeValues ((name,parts)::args))
     (large : 81 ≤ budget)
-    (enough : (printArgs ((name,parts)::args) ++ suffix).length + valueWeight parts + 24 ≤ budget) :
+    (enough : (printArgs ((name,parts)::args) ++ suffix).length + valueWeight parts + 24 ≤ budget)
+    (noCr : ∀ w, parts = .word w → w.chars.getLast? ≠ some '\r') :
     recognizeEnv Generated.pegGrammar [] budget keywordRepetitionChild (printArgs ((name,parts)::args) ++ suffix) =
       .ok (some (printArgs args ++ suffix)) := by
   have comments := mixed_comments args suffix (budget-1) restSafe (by omega)
@@ -56,7 +57,7 @@ theorem mixed_step (name : Word) (parts : Input)
       safe (values (name,.word value) (by simp)) blocked (by
         simp only [printArgs,spelling,printed,List.append_assoc,List.length_append,List.length_cons,valueWeight] at enough ⊢
         omega) (by
-        simpa [leadingComments,printed] using comments)
+        simpa [leadingComments,printed] using comments) (fun ⟨hcr, _⟩ => noCr value rfl hcr)
     simpa [printArgs,spelling,printed,List.append_assoc] using result
   | string parts =>
     let tail := printArgs args ++ suffix
@@ -85,7 +86,8 @@ theorem mixed_step (name : Word) (parts : Input)
     simpa [printArgs,spelling,body,tail,List.append_assoc] using result
 
 theorem mixed_hits (args : List Entry) (suffix : List Char) (extra : Nat)
-    (safe : safeNames args) (values : safeValues args) (enough : (printArgs args ++ suffix).length + weight args ≤ extra) :
+    (safe : safeNames args) (values : safeValues args) (enough : (printArgs args ++ suffix).length + weight args ≤ extra)
+    (noCr : ∀ pair ∈ args, ∀ w, pair.2 = .word w → w.chars.getLast? ≠ some '\r') :
     CanonicalKeywordHits extra suffix (chunks args) := by
   induction args with
   | nil => trivial
@@ -101,26 +103,31 @@ theorem mixed_hits (args : List Entry) (suffix : List Char) (extra : Nat)
     have restValues : safeValues args := by
       intro entry member
       exact values entry (by simp [member])
-    have more := ih restSafe restValues restEnough
+    have restNoCr : ∀ pair ∈ args, ∀ w, pair.2 = .word w → w.chars.getLast? ≠ some '\r' := by
+      intro pair member w hw
+      exact noCr pair (by simp [member]) w hw
+    have more := ih restSafe restValues restEnough restNoCr
     have step := mixed_step name parts args suffix (extra+80+(chunks args).length+1)
       firstSafe restSafe values (by omega) (by simp only [weight] at enough; omega)
+      (fun w hw => noCr (name, parts) (by simp) w hw)
     rw [chunks_join ((name,parts)::args) suffix,chunks_join args suffix] at step
     exact ⟨step,by simp [chunk],more⟩
 
 theorem mixed_keywords (args : List Entry) (suffix : List Char) (extra : Nat)
-    (safe : safeNames args) (values : safeValues args) (enough : (printArgs args ++ suffix).length + weight args ≤ extra) :
+    (safe : safeNames args) (values : safeValues args) (enough : (printArgs args ++ suffix).length + weight args ≤ extra)
+    (noCr : ∀ pair ∈ args, ∀ w, pair.2 = .word w → w.chars.getLast? ≠ some '\r') :
     recognizeEnv Generated.pegGrammar [] (extra+80+args.length+1)
       (.star keywordRepetitionChild) (printArgs args ++ suffix) = .ok (some ('\n'::suffix)) := by
   rw [chunks_join args suffix,←chunks_length args]
   exact canonical_star_chunks Generated.pegGrammar [] keywordRepetitionChild (extra+80) ('\n'::suffix)
-    (chunks args) (keyword_hits_to_star_steps extra suffix (chunks args) (mixed_hits args suffix extra safe values enough))
+    (chunks args) (keyword_hits_to_star_steps extra suffix (chunks args) (mixed_hits args suffix extra safe values enough noCr))
 #print axioms mixed_hits
 #print axioms mixed_keywords
 theorem mixed_positional (extra : Nat) (args : List Entry)
     (safe : safeNames args) (suffix : List Char) :
     let input := printArgs args ++ suffix
-    PegModel.recognizeEnv Generated.pegGrammar [] (input.length + extra + 20)
-      (.star positionalItem) input = .ok (some input) := by
+    PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + extra + 20)
+      (.star (positionalItem "allowSymbol")) input = .ok (some input) := by
   cases args with
   | nil => rfl
   | cons pair rest =>
@@ -128,53 +135,46 @@ theorem mixed_positional (extra : Nat) (args : List Entry)
     let tail := spelling value ++ (printArgs rest ++ suffix)
     let body := name.chars ++ '=' :: tail
     let fuel := (' ' :: body).length + extra
-    have rejected := printed_keyword_posarg_miss name tail (extra + 7) (safe (name, value) (by simp))
-    have pos : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 18)
-        (.ref "PosArg" []) body = .ok none := by
-      change PegModel.recognizeEnv Generated.pegGrammar [] (body.length + 12 + (extra + 7)) _ body = _ at rejected
+    have rejected := printed_spaced_keyword_posarg_miss name tail (extra + 7) (safe (name, value) (by simp))
+    have pos : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 18)
+        (.ref "PosArg" ["allowSymbol"]) (' ' :: body) = .ok none := by
+      change PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (body.length + 12 + (extra + 7)) _ (' ' :: body) = _ at rejected
       simpa only [fuel, List.length_cons, show body.length + 1 + extra + 18 =
         body.length + 12 + (extra + 7) by omega] using rejected
-    have space : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 18)
-        (.ref "Sp" []) (' ' :: body) = .ok (some body) := by
-      cases h : name.chars with
-      | nil => exact False.elim (name.nonempty h)
-      | cons c cs =>
-        have sp := WordRoundTrip.canonical_space_before_word (fuel + 8) c (cs ++ '=' :: tail)
-          (name.valid c (by simp [h]))
-        simpa only [body, h, List.cons_append] using sp
-    have miss : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 19)
-        positionalItem (' ' :: body) = .ok none := by
+    have miss : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 19)
+        (positionalItem "allowSymbol") (' ' :: body) = .ok none := by
       change PegModel.runChoices (fun items => PegModel.runSequence
         (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 18) item s)
-        _ [] items (' ' :: body)) [[.ref "Sp" [], .ref "PosArg" [], leadingComments]] = _
-      simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, List.foldlM, space, pos, Except.map] <;> rfl
-    have star : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 20)
-        (.star positionalItem) (' ' :: body) = .ok (some (' ' :: body)) := by
-      change (match PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 19) positionalItem (' ' :: body) with
+        _ [("allowSymbol", 0)] items (' ' :: body)) [[.ref "PosArg" ["allowSymbol"], leadingComments]] = _
+      simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, List.foldlM, pos, Except.map] <;> rfl
+    have star : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 20)
+        (.star (positionalItem "allowSymbol")) (' ' :: body) = .ok (some (' ' :: body)) := by
+      change (match PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 19) (positionalItem "allowSymbol") (' ' :: body) with
         | .error e => Except.error e
         | .ok none => Except.ok (some (' ' :: body))
         | .ok (some remaining) => if remaining.length < (' ' :: body).length then
-            PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 19) (.star positionalItem) remaining
+            PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 19) (.star (positionalItem "allowSymbol")) remaining
           else Except.error "zero-width repetition") = _
       rw [miss]
     simpa [fuel, body, tail, printArgs, List.append_assoc] using star
 
 theorem I1_generated_mixed_arguments (args : List Entry) (suffix : List Char) (extra : Nat)
-    (safe : safeNames args) (values : safeValues args) :
+    (safe : safeNames args) (values : safeValues args)
+    (noCr : ∀ pair ∈ args, ∀ w, pair.2 = .word w → w.chars.getLast? ≠ some '\r') :
     let input := printArgs args ++ suffix
     recognizeEnv Generated.pegGrammar [] (input.length + weight args + extra + args.length + 83)
-      (.ref "Arguments" []) input = .ok (some ('\n'::suffix)) := by
+      (.ref "Arguments" ["False"]) input = .ok (some ('\n'::suffix)) := by
   let input := printArgs args ++ suffix
   let budget := input.length + weight args + extra + args.length + 1
   have comments := mixed_comments args suffix (budget+80) safe (by omega)
   have positions := mixed_positional (weight args+extra+args.length+61) args safe suffix
-  have keywords := mixed_keywords args suffix (input.length+weight args+extra) safe values (by dsimp [input]; omega)
+  have keywords := mixed_keywords args suffix (input.length+weight args+extra) safe values (by dsimp [input]; omega) noCr
   change recognizeEnv Generated.pegGrammar [] (input.length+weight args+extra+args.length+83)
-    (.ref "Arguments" []) input = _
+    (.ref "Arguments" ["False"]) input = _
   apply canonical_arguments_from_repetitions budget input suffix
   · exact comments
-  · change recognizeEnv Generated.pegGrammar []
-      (input.length+(weight args+extra+args.length+61)+20) (.star positionalItem) input = _ at positions
+  · change recognizeEnv Generated.pegGrammar [("allowSymbol", 0)]
+      (input.length+(weight args+extra+args.length+61)+20) (.star (positionalItem "allowSymbol")) input = _ at positions
     rwa [show budget+80=input.length+(weight args+extra+args.length+61)+20 by dsimp [budget]; omega]
   · rwa [show budget+80=input.length+weight args+extra+80+args.length+1 by dsimp [budget]; omega]
 #print axioms I1_generated_mixed_arguments

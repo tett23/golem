@@ -112,8 +112,8 @@ theorem quoted_keywords (args : List Entry) (suffix : List Char) (extra : Nat)
 theorem quoted_positional (extra : Nat) (args : List Entry)
     (safe : safeNames args) (suffix : List Char) :
     let input := printArgs args ++ suffix
-    PegModel.recognizeEnv Generated.pegGrammar [] (input.length + extra + 20)
-      (.star positionalItem) input = .ok (some input) := by
+    PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + extra + 20)
+      (.star (positionalItem "allowSymbol")) input = .ok (some input) := by
   cases args with
   | nil => rfl
   | cons pair rest =>
@@ -121,33 +121,25 @@ theorem quoted_positional (extra : Nat) (args : List Entry)
     let tail := '"' :: (StringRoundTrip.spell value ++ '"' :: (printArgs rest ++ suffix))
     let body := name.chars ++ '=' :: tail
     let fuel := (' ' :: body).length + extra
-    have rejected := printed_keyword_posarg_miss name tail (extra + 7) (safe (name, value) (by simp))
-    have pos : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 18)
-        (.ref "PosArg" []) body = .ok none := by
-      change PegModel.recognizeEnv Generated.pegGrammar [] (body.length + 12 + (extra + 7)) _ body = _ at rejected
+    have rejected := printed_spaced_keyword_posarg_miss name tail (extra + 7) (safe (name, value) (by simp))
+    have pos : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 18)
+        (.ref "PosArg" ["allowSymbol"]) (' ' :: body) = .ok none := by
+      change PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (body.length + 12 + (extra + 7)) _ (' ' :: body) = _ at rejected
       simpa only [fuel, List.length_cons, show body.length + 1 + extra + 18 =
         body.length + 12 + (extra + 7) by omega] using rejected
-    have space : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 18)
-        (.ref "Sp" []) (' ' :: body) = .ok (some body) := by
-      cases h : name.chars with
-      | nil => exact False.elim (name.nonempty h)
-      | cons c cs =>
-        have sp := WordRoundTrip.canonical_space_before_word (fuel + 8) c (cs ++ '=' :: tail)
-          (name.valid c (by simp [h]))
-        simpa only [body, h, List.cons_append] using sp
-    have miss : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 19)
-        positionalItem (' ' :: body) = .ok none := by
+    have miss : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 19)
+        (positionalItem "allowSymbol") (' ' :: body) = .ok none := by
       change PegModel.runChoices (fun items => PegModel.runSequence
         (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 18) item s)
-        _ [] items (' ' :: body)) [[.ref "Sp" [], .ref "PosArg" [], leadingComments]] = _
-      simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, List.foldlM, space, pos, Except.map] <;> rfl
-    have star : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 20)
-        (.star positionalItem) (' ' :: body) = .ok (some (' ' :: body)) := by
-      change (match PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 19) positionalItem (' ' :: body) with
+        _ [("allowSymbol", 0)] items (' ' :: body)) [[.ref "PosArg" ["allowSymbol"], leadingComments]] = _
+      simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, List.foldlM, pos, Except.map] <;> rfl
+    have star : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 20)
+        (.star (positionalItem "allowSymbol")) (' ' :: body) = .ok (some (' ' :: body)) := by
+      change (match PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 19) (positionalItem "allowSymbol") (' ' :: body) with
         | .error e => Except.error e
         | .ok none => Except.ok (some (' ' :: body))
         | .ok (some remaining) => if remaining.length < (' ' :: body).length then
-            PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 19) (.star positionalItem) remaining
+            PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 19) (.star (positionalItem "allowSymbol")) remaining
           else Except.error "zero-width repetition") = _
       rw [miss]
     simpa [fuel, body, tail, printArgs, List.append_assoc] using star
@@ -156,18 +148,18 @@ theorem I1_generated_quoted_arguments (args : List Entry) (suffix : List Char) (
     (safe : safeNames args) :
     let input := printArgs args ++ suffix
     recognizeEnv Generated.pegGrammar [] (input.length + weight args + extra + args.length + 83)
-      (.ref "Arguments" []) input = .ok (some ('\n'::suffix)) := by
+      (.ref "Arguments" ["False"]) input = .ok (some ('\n'::suffix)) := by
   let input := printArgs args ++ suffix
   let budget := input.length + weight args + extra + args.length + 1
   have comments := quoted_comments args suffix (budget+80) safe (by omega)
   have positions := quoted_positional (weight args+extra+args.length+61) args safe suffix
   have keywords := quoted_keywords args suffix (input.length+weight args+extra) safe (by dsimp [input]; omega)
   change recognizeEnv Generated.pegGrammar [] (input.length+weight args+extra+args.length+83)
-    (.ref "Arguments" []) input = _
+    (.ref "Arguments" ["False"]) input = _
   apply canonical_arguments_from_repetitions budget input suffix
   · exact comments
-  · change recognizeEnv Generated.pegGrammar []
-      (input.length+(weight args+extra+args.length+61)+20) (.star positionalItem) input = _ at positions
+  · change recognizeEnv Generated.pegGrammar [("allowSymbol", 0)]
+      (input.length+(weight args+extra+args.length+61)+20) (.star (positionalItem "allowSymbol")) input = _ at positions
     rwa [show budget+80=input.length+(weight args+extra+args.length+61)+20 by dsimp [budget]; omega]
   · rwa [show budget+80=input.length+weight args+extra+80+args.length+1 by dsimp [budget]; omega]
 #print axioms I1_generated_quoted_arguments

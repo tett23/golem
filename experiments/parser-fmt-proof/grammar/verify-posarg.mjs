@@ -24,7 +24,7 @@ export function verifyPosArg({here,work,lean,growthEnv,original,model,generator}
   }
   const fixtures=argumentModelProgram().replace('import ArgumentTrace','import PosArgQuoted')
     .replaceAll('ArgumentTrace.read Generated.pegGrammar','PosArgTrace.read Generated.pegGrammar')
-    .replace('(.ref "Argument" [])','(.ref "PosArg" [])');
+    .replace('(.ref "Argument" ["False"])','(.ref "PosArg" ["False"])');
   writeFileSync(join(work,'PosArgFixtures.lean'),fixtures);
   const rows=compile('PosArgFixtures').trim().split(String.fromCharCode(10)).map(JSON.parse);
   assert.equal(rows.length,argumentCases.length);
@@ -37,7 +37,7 @@ export function verifyPosArg({here,work,lean,growthEnv,original,model,generator}
       '(fun result => result.map fun rest => (rest,[Element.token "Guard" []]))'],
   ];
   for(const [name,before,after] of mutants) {
-    const changed=source.replace(before,after);assert.notEqual(changed,source,name);
+    const changed=source.replaceAll(before,after);assert.notEqual(changed,source,name);
     try{
       writeFileSync(join(work,'PosArgTrace.lean'),changed);compile('PosArgTrace',true);
       compile('PosArgQuoted',false,true);
@@ -48,7 +48,7 @@ export function verifyPosArg({here,work,lean,growthEnv,original,model,generator}
   }
   // Removing guards changes inputs outside the quoted theorem's domain.
   // The quoted theorem still succeeds; the explicit rejected-prefix checks fail.
-  const guardBefore='(recognizeEnv grammar [] fuel (.notPred predicate) input).map\n      (fun result => result.map fun rest => (rest,[]))';
+  const guardBefore='(recognizeEnv grammar env fuel (.notPred predicate) input).map\n      (fun result => result.map fun rest => (rest,[]))';
   const guardAfter='Except.ok (some (input,[]))';
   const unguarded=source.replace(guardBefore,guardAfter);assert.notEqual(unguarded,source);
   try{
@@ -62,7 +62,7 @@ export function verifyPosArg({here,work,lean,growthEnv,original,model,generator}
   copyFileSync(join(work,'PegModel.olean'),join(controls,'PegModel.olean'));
   copyFileSync(join(here,'PosArgMetadata.lean'),join(controls,'PosArgMetadata.lean'));
   const grammar=join(work,'PosArg-native.hpeg');const input=join(work,'PosArg-native.gm');
-  const entry=text=>text.replace('%syntax\n','%syntax\n%entry PosArgProbe\n')+'\nPosArgProbe :: ()\nPosArgProbe <- PosArg .* { () }\n';
+  const entry=text=>text.replace('%syntax\n','%syntax\n%entry PosArgProbe\n')+'\nPosArgProbe :: ()\nPosArgProbe <- PosArg(False) .* { () }\n';
   const native=text=>{
     writeFileSync(input,text);
     return spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','PosArgProbe','--format','cst',grammar,input],
@@ -76,11 +76,10 @@ export function verifyPosArg({here,work,lean,growthEnv,original,model,generator}
   }
   const scope=native('*[1]');assert.equal(scope.status,0,scope.stdout+scope.stderr);assert.match(scope.stdout,/SplatArgument@/);
   const sourceMutants=[
-    ['PositiveComment',text=>text.replace("PosArg <- !'%%'","PosArg <- &'%%'")
-      .replace("        / !'%%' !(Word Eq) !Splat","        / &'%%' !(Word Eq) !Splat")],
+    ['PositiveComment',text=>text.replace("Sp !'%%' !(Word Eq) !'**['","Sp &'%%' !(Word Eq) !'**['")
+      .replace("Sp !'%%' !(Word Eq) !Splat","Sp &'%%' !(Word Eq) !Splat")],
     ['NodeInsteadOfInline',text=>text.replace('%inline PosArg\n','')],
-    ['MissingArgumentNode',text=>text.replace("/ !'%%' !(Word Eq) !Splat Argument", "/ !'%%' !(Word Eq) !Splat ArgValue")
-      .replace('%syntax\n','%syntax\n%entry Argument\n')],
+    ['MissingArgumentNode',text=>text.replace("Sp !'%%' !(Word Eq) !Splat Argument(False)", "Sp !'%%' !(Word Eq) !Splat ArgValue(False)")],
   ];
   for(const [name,mutate] of sourceMutants) {
     const changed=mutate(original);assert.notEqual(changed,original,name);

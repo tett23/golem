@@ -7,14 +7,18 @@ open PegModel PegModelTest
 structure Run where
   ranges : List (Nat × Nat)
   written : String
+  crlf : Bool := true
 
 def forbidden (r : Run) (c : Char) := r.ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi)
 def allowed (r : Run) : List Char → Bool
   | [] => false
-  | c :: cs => !(forbidden r c || "%%".toList.isPrefixOf (c :: cs))
+  | c :: cs => !(forbidden r c || (r.crlf && "\r\n".toList.isPrefixOf (c :: cs)) || "%%".toList.isPrefixOf (c :: cs))
 
 private def items (r : Run) : List Expr :=
-  [.notPred (.charClass r.ranges r.written), .notPred (.lit "%%" "'%%'"), .any]
+  if r.crlf then
+    [.notPred (.charClass r.ranges r.written), .notPred (.lit "\r\n" "'\\r\\n'"), .notPred (.lit "%%" "'%%'"), .any]
+  else
+    [.notPred (.charClass r.ranges r.written), .notPred (.lit "%%" "'%%'"), .any]
 
 private def child (r : Run) := Expr.choice [items r]
 
@@ -24,17 +28,21 @@ private theorem step (r : Run) (input : List Char) (fuel : Nat) :
   change runChoices (fun xs => runSequence (fun sc item rest => recognizeEnv Generated.pegGrammar sc
     (fuel + 4) item rest) _ [] xs input) [items r] = _
   have cls := not_class Generated.pegGrammar [] (fuel + 2) r.ranges r.written input
+  have crlf := not_literal_total Generated.pegGrammar [] (fuel + 2) "\r\n" "'\\r\\n'" input
   have delim := not_literal_total Generated.pegGrammar [] (fuel + 2) "%%" "'%%'" input
   have any : recognizeEnv Generated.pegGrammar [] (fuel + 4) .any input = .ok input.tail? := by cases input <;> rfl
   cases input with
   | nil =>
-      simp [child, items, allowed, cls, delim, any,
-        runChoices, runSequence, foldChoice, List.foldlM, Bind.bind, Except.bind, pure, Except.pure, Except.map] <;> rfl
+      cases hcr : r.crlf <;>
+        simp [child, items, hcr, allowed, cls, crlf, delim, any,
+          runChoices, runSequence, foldChoice, List.foldlM, Bind.bind, Except.bind, pure, Except.pure, Except.map] <;> rfl
   | cons c cs =>
       change _ = .ok (if forbidden r c then none else some (c :: cs)) at cls
-      cases cl : forbidden r c <;> cases de : "%%".toList.isPrefixOf (c :: cs) <;>
-        simp [items, allowed, cl, de, cls, delim, any, runChoices, runSequence, foldChoice,
-          List.foldlM, Bind.bind, Except.bind, pure, Except.pure, Except.map]
+      cases hcr : r.crlf <;> cases cl : forbidden r c <;>
+        cases cr : "\r\n".toList.isPrefixOf (c :: cs) <;>
+        cases de : "%%".toList.isPrefixOf (c :: cs) <;>
+        (dsimp only [items]; simp only [hcr, ite_true, ite_false, allowed, cl, cr, de, cls, crlf, delim, any,
+          runChoices, runSequence, foldChoice, List.foldlM, Bind.bind, Except.bind, pure, Except.pure, Except.map]; rfl)
 
 def suffix (r : Run) : List Char → List Char
   | [] => []
@@ -50,7 +58,9 @@ private theorem star (r : Run) (input : List Char) (extra : Nat) :
   induction input with
   | nil =>
       rw [show ([] : List Char).length + 6 + extra = extra + 5 + 1 by simp; omega]
+      have hit := step r [] extra
       conv => lhs; unfold recognizeEnv
+      simp [hit, suffix, Id.run]
   | cons c cs ih =>
       let inner := cs.length + 6 + extra
       rw [show (c :: cs).length + 6 + extra = inner + 1 by dsimp [inner]; omega]
@@ -66,7 +76,9 @@ private theorem plus (r : Run) (input : List Char) (extra : Nat) :
   cases input with
   | nil =>
       rw [show ([] : List Char).length + 6 + extra = extra + 5 + 1 by simp; omega]
+      have hit := step r [] extra
       conv => lhs; unfold recognizeEnv
+      simp [hit, result, Id.run]
   | cons c cs =>
       let inner := cs.length + 6 + extra
       rw [show (c :: cs).length + 6 + extra = inner + 1 by dsimp [inner]; omega]
@@ -84,9 +96,9 @@ def TextKind.ruleName : TextKind → String
   | .prose => "Text" | .slot => "SlotText" | .cell => "CellText"
 
 def TextKind.run : TextKind → Run
-  | .prose => ⟨[(91, 91), (92, 92), (10, 10)], "[\\[\\\\\\n]"⟩
-  | .slot => ⟨[(91, 91), (92, 92), (10, 10), (124, 124), (93, 93)], "[\\[\\\\\\n|\\]]"⟩
-  | .cell => ⟨[(91, 91), (92, 92), (10, 10), (124, 124)], "[\\[\\\\\\n|]"⟩
+  | .prose => ⟨[(91, 91), (92, 92), (10, 10)], "[\\[\\\\\\n]", true⟩
+  | .slot => ⟨[(91, 91), (92, 92), (10, 10), (124, 124), (93, 93)], "[\\[\\\\\\n|\\]]", true⟩
+  | .cell => ⟨[(91, 91), (92, 92), (10, 10), (124, 124)], "[\\[\\\\\\n|]", true⟩
 
 theorem generated_text_run (kind : TextKind) (env : Params) (input : List Char) (extra : Nat) :
     recognizeEnv Generated.pegGrammar env (input.length + 8 + extra) (.ref kind.ruleName []) input =
@@ -95,7 +107,7 @@ theorem generated_text_run (kind : TextKind) (env : Params) (input : List Char) 
   rw [show input.length + 8 + extra = inner + 1 + 1 by dsimp [inner]; omega]
   have expand : recognizeEnv Generated.pegGrammar env (inner + 1 + 1) (.ref kind.ruleName []) input =
       recognizeEnv Generated.pegGrammar [] (inner + 1) (.choice [[.plus (child kind.run)]]) input := by
-    cases kind <;> rfl
+    cases kind <;> (dsimp [TextKind.run, child, items]; rfl)
   rw [expand]
   change runChoices (fun xs => runSequence
     (fun sc item rest => recognizeEnv Generated.pegGrammar sc inner item rest)

@@ -80,43 +80,57 @@ theorem I1_I2_generated_prose_slots (ind fuel : Nat) (input : List Char) :
 private def fenceGuard : Expr :=
   .notPred (.choice [[.semanticPred true " inFence ind ", .ref "DivLine" []]])
 
+private def quoteCont : List Expr :=
+  [.semanticPred true " inQuote ind ", .ref "Nl" [], .ref "Ind" ["ind"], .ref "QuoteMark" [], .ref "Ws" [], .notPred (.choice [[.ref "Nl" []], [.notPred .any]])]
+
+private def proseCont : List Expr :=
+  [.semanticPred true " inProse ind ", .ref "Nl" [], .notPred (.ref "BlankLine" []), .notPred (.ref "CodeClose" ["ind"]), .ref "Ind" ["ind"]]
+
+private def normalCont : List Expr :=
+  [.semanticPred true " not (inQuote ind || inProse ind) ", .ref "Nl" [], .notPred (.ref "BlankLine" []), .ref "Ind" ["ind"], .notPred (.ref "BlockStart" []), fenceGuard]
+
+private def chooseCont : List ParseResult → ParseResult
+  | [] => .ok none
+  | result :: rest =>
+      match result with
+      | .error reason => .error reason
+      | .ok (some tail) => .ok (some tail)
+      | .ok none => chooseCont rest
+
+private theorem choices_eq {α : Type} (parse : α → ParseResult) (alts : List α) :
+    foldChoice parse alts = chooseCont (alts.map parse) := by
+  induction alts with
+  | nil => rfl
+  | cons a alts ih =>
+    simp only [foldChoice, List.foldlM, List.map]
+    cases result : parse a with
+    | error reason => simp [result, chooseCont, Bind.bind, Except.bind]
+    | ok value => cases value with
+      | none => simpa only [result, chooseCont, Bind.bind, Except.bind, pure, Except.pure] using ih
+      | some rest =>
+        simp only [result, chooseCont, Bind.bind, Except.bind, pure, Except.pure]
+        clear ih
+        induction alts with
+        | nil => rfl
+        | cons item tail ih => simpa only [List.foldlM] using ih
+
+private theorem one_choice (sequence : List Expr → ParseResult) (items : List Expr) :
+    runChoices sequence [items] = sequence items := by
+  cases result : sequence items with
+  | error reason => simp [runChoices, foldChoice, List.foldlM, result]
+  | ok value => simp [runChoices, foldChoice, List.foldlM, result]
+
 /-- Canonical LineContinuation for every input suffix and fuel budget, including
-    ordinary misses and errors. The last guard stops a paragraph at a line of
-    ::: between ::: lines (root ADR 0459); IndentedMarkerLine.fence_guard_outside
-    and fence_guard_inside give its value. This is a recognition composition
-    theorem; Haskell actions, AST equality and formatting are separate obligations. -/
+    ordinary misses and errors. Handles quote, prose-fence, and ordinary
+    continuations (root ADR 0459, 0696). -/
 theorem I1_I2_generated_continuation (ind fuel : Nat) (input : List Char) :
     recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 3) (.ref "LineContinuation" ["ind"]) input =
-      next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Nl" []) input) (fun rest0 =>
-        next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.notPred (.ref "BlankLine" [])) rest0) (fun rest1 =>
-        next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Ind" ["ind"]) rest1) (fun rest2 =>
-        next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.notPred (.ref "BlockStart" [])) rest2) (fun rest3 =>
-        recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) fenceGuard rest3)))) := by
-  change recognizeEnv _ [("ind", ind)] (fuel + 2) (.choice [[.ref "Nl" [], .notPred (.ref "BlankLine" []), .ref "Ind" ["ind"], .notPred (.ref "BlockStart" []), fenceGuard]]) input = _
-  change runChoices (fun xs => runSequence (fun sc item rest => recognizeEnv Generated.pegGrammar sc
-    (fuel + 1) item rest) _ [("ind", ind)] xs input) [[.ref "Nl" [], .notPred (.ref "BlankLine" []), .ref "Ind" ["ind"], .notPred (.ref "BlockStart" []), fenceGuard]] = _
-  cases read0 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Nl" []) input with
-  | error reason => simp [runChoices, foldChoice, runSequence, next, read0]; rfl
-  | ok value => cases value with
-    | none => simp [runChoices, foldChoice, runSequence, next, read0]; rfl
-    | some rest0 =>
-      cases read1 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.notPred (.ref "BlankLine" [])) rest0 with
-      | error reason => simp [runChoices, foldChoice, runSequence, next, read0, read1]; rfl
-      | ok value => cases value with
-        | none => simp [runChoices, foldChoice, runSequence, next, read0, read1]; rfl
-        | some rest1 =>
-          cases read2 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Ind" ["ind"]) rest1 with
-          | error reason => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2]; rfl
-          | ok value => cases value with
-            | none => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2]; rfl
-            | some rest2 =>
-              cases read3 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.notPred (.ref "BlockStart" [])) rest2 with
-              | error reason => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2, read3]; rfl
-              | ok value => cases value with
-                | none => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2, read3]; rfl
-                | some rest3 =>
-                  cases read4 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) fenceGuard rest3 with
-                  | error reason => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2, read3, read4]; rfl
-                  | ok value => cases value <;> simp [runChoices, foldChoice, runSequence, next, read0, read1, read2, read3, read4] <;> rfl
+      chooseCont ([quoteCont, proseCont, normalCont].map (fun items =>
+        recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 2) (.choice [items]) input)) := by
+  change recognizeEnv _ [("ind", ind)] (fuel + 2) (.choice [quoteCont, proseCont, normalCont]) input = _
+  conv => rhs; arg 1; arg 1; ext items; unfold recognizeEnv; simp only [one_choice]
+  unfold recognizeEnv
+  dsimp only [Id.run, runChoices]
+  exact choices_eq _ [quoteCont, proseCont, normalCont]
 
 end SyntaxComposition

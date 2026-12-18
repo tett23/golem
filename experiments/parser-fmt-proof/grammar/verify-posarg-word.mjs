@@ -36,7 +36,7 @@ export function verifyPosargWord({here,work,lean,growthEnv}) {
     ['CapturedGuard','(fun result => result.map fun rest => (rest,[]))','(fun result => result.map fun rest => (rest,[Element.token "Guard" []]))'],
   ];
   for(const [name,before,after] of mutants) {
-    const changed=source.replace(before,after);assert.notEqual(changed,source,name);
+    const changed=source.replaceAll(before,after);assert.notEqual(changed,source,name);
     try {
       writeFileSync(join(work,'PosArgTrace.lean'),changed);compile('PosArgTrace',true);
       compile('PosArgWord',false,true);

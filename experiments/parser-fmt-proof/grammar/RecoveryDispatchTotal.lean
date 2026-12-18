@@ -5,7 +5,7 @@ open PegModel
 def alternatives : List (List Expr) :=
   [[.lit "[!" "'[!'", .ref "ReservedBracketBody" [], .lit "]" "']'"],
    [.lit "[!" "'[!'"],
-   [.lit "@!" "'@!'", .star (.choice [[.notPred (.charClass [(10,10)] "[\\n]"), .any]])],
+   [.lit "@!" "'@!'", .star (.choice [[.notPred (.ref "Nl" []), .any]])],
    [.lit ".." "'..'"]]
 
 private def sourceRule : Rule :=

@@ -10,8 +10,8 @@ theorem keyword_lossless (grammar : Grammar) (fuel : Nat) (input : List Char) :
   simp only [keyword]
   split
   · trivial
-  · apply TraceReaderLossless.body_lossless
-    intro name args source
+  · apply TraceReaderLossless.bodyEnv_lossless
+    intro _ name args source
     split
     · exact ArgumentLossless.value_lossless grammar (fuel-2) source
     · exact ArgumentLossless.leaf_lossless grammar (fuel-2) name args source

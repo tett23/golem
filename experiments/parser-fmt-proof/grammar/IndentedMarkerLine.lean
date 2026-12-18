@@ -25,6 +25,7 @@ private theorem token_total (m : Marker) (env : Params) (fuel : Nat) (input : Li
 
 private def endLine : List Char → Option (List Char)
   | [] => some []
+  | '\r' :: '\n' :: rest => some rest
   | '\n' :: rest => some rest
   | _ => none
 
@@ -74,7 +75,14 @@ theorem total (m : Marker) (ind extra : Nat) (input : List Char) :
             rw [show ending = .choice [[.ref "Nl" []], [.notPred .any]] by rfl, endingAt]
             cases tail.dropWhile LineBoundaryTotal.whitespace with
             | nil => rfl
-            | cons c cs => by_cases h : c = '\n' <;> simp [h, endLine]
+            | cons c cs =>
+                by_cases h : c = '\n'
+                · simp [h, endLine]
+                · by_cases cr : c = '\r'
+                  · cases cs with
+                    | nil => simp [h, cr, endLine]
+                    | cons c2 cs2 => by_cases h2 : c2 = '\n' <;> simp [h, cr, h2, endLine]
+                  · simp [h, cr, endLine]
           cases e : endLine (tail.dropWhile LineBoundaryTotal.whitespace) <;>
             simp [items, runChoices, foldChoice, runSequence, indAt, i, mark, t, space, lineEnd, e, expected] <;> rfl
 
@@ -123,8 +131,21 @@ theorem separator_total (ind extra : Nat) (input : List Char) :
               · subst line
                 simp [items, runChoices, foldChoice, runSequence, indAt, i, mark, hp, drop3, eol, suffix,
                   separatorExpected, endLine] <;> rfl
-              · simp [items, runChoices, foldChoice, runSequence, indAt, i, mark, hp, drop3, eol, suffix,
-                  line, separatorExpected, endLine] <;> rfl
+              · by_cases hr : c = '\r'
+                · subst hr
+                  cases cs with
+                  | nil =>
+                      simp [items, runChoices, foldChoice, runSequence, indAt, i, mark, hp, drop3, eol, suffix,
+                        line, separatorExpected, endLine] <;> rfl
+                  | cons c2 cs2 =>
+                      by_cases h2 : c2 = '\n'
+                      · subst h2
+                        simp [items, runChoices, foldChoice, runSequence, indAt, i, mark, hp, drop3, eol, suffix,
+                          separatorExpected, endLine] <;> rfl
+                      · simp [items, runChoices, foldChoice, runSequence, indAt, i, mark, hp, drop3, eol, suffix,
+                          h2, separatorExpected, endLine] <;> rfl
+                · simp [items, runChoices, foldChoice, runSequence, indAt, i, mark, hp, drop3, eol, suffix,
+                    line, hr, separatorExpected, endLine] <;> rfl
 
 /-- The fence line of root ADR 0459: `':::' Sp (Nl / !.)`, without indentation. -/
 def divLineExpected (input : List Char) : Option (List Char) := do
@@ -161,7 +182,14 @@ theorem div_line_total (env : Params) (extra : Nat) (input : List Char) :
         rw [show ending = .choice [[.ref "Nl" []], [.notPred .any]] by rfl, endingAt]
         cases tail.dropWhile LineBoundaryTotal.whitespace with
         | nil => rfl
-        | cons c cs => by_cases h : c = '\n' <;> simp [h, endLine]
+        | cons c cs =>
+            by_cases h : c = '\n'
+            · simp [h, endLine]
+            · by_cases cr : c = '\r'
+              · cases cs with
+                | nil => simp [h, cr, endLine]
+                | cons c2 cs2 => by_cases h2 : c2 = '\n' <;> simp [h, cr, h2, endLine]
+              · simp [h, cr, endLine]
       cases e : endLine (tail.dropWhile LineBoundaryTotal.whitespace) <;>
         simp [items, runChoices, foldChoice, runSequence, mark, hp, drop3, space, lineEnd, e,
           divLineExpected, tail] <;> rfl
@@ -173,7 +201,8 @@ private def fenceGuard : Expr :=
 
 theorem fence_guard_outside (ind fuel : Nat) (input : List Char) (outside : ind < fenceBit) :
     recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 3) fenceGuard input = .ok (some input) := by
-  have miss : decide (fenceBit ≤ ind) = false := by simp; exact outside
+  have mod_eq : ind % quoteBit = ind := Nat.mod_eq_of_lt (Nat.lt_trans outside (by decide))
+  have miss : decide (fenceBit ≤ ind % quoteBit) = false := by simp [mod_eq]; exact outside
   change (match recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 2)
       (.choice [[.semanticPred true " inFence ind ", .ref "DivLine" []]]) input with
     | .error reason => if isLabelFailure reason then Except.ok (some input) else Except.error reason
@@ -181,7 +210,7 @@ theorem fence_guard_outside (ind fuel : Nat) (input : List Char) (outside : ind 
     | .ok (some _) => Except.ok none) = _
   have pred : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1)
       (.semanticPred true " inFence ind ") input = .ok none := by
-    change Except.ok (if decide (fenceBit ≤ ind) == true then some input else none) = _
+    change Except.ok (if decide (fenceBit ≤ ind % quoteBit) == true then some input else none) = _
     simp [miss]
   change (match runChoices (fun xs => runSequence (fun scope e x => recognizeEnv Generated.pegGrammar scope (fuel + 1) e x)
       _ [("ind", ind)] xs input) [[.semanticPred true " inFence ind ", .ref "DivLine" []]] with
@@ -191,15 +220,15 @@ theorem fence_guard_outside (ind fuel : Nat) (input : List Char) (outside : ind 
   simp [runChoices, foldChoice, runSequence, pred]
   rfl
 
-theorem fence_guard_inside (ind extra : Nat) (input : List Char) (inside : fenceBit ≤ ind) :
+theorem fence_guard_inside (ind extra : Nat) (input : List Char) (inside : fenceBit ≤ ind % quoteBit) :
     recognizeEnv Generated.pegGrammar [("ind", ind)] (input.length + 9 + extra + 4) fenceGuard input =
       .ok (if (divLineExpected input).isSome then none else some input) := by
-  have hit : decide (fenceBit ≤ ind) = true := by simp; exact inside
+  have hit : decide (fenceBit ≤ ind % quoteBit) = true := by simp; exact inside
   let n := input.length + 9 + extra
   have line := div_line_total [("ind", ind)] extra input
   have pred : recognizeEnv Generated.pegGrammar [("ind", ind)] (n + 2)
       (.semanticPred true " inFence ind ") input = .ok (some input) := by
-    change Except.ok (if decide (fenceBit ≤ ind) == true then some input else none) = _
+    change Except.ok (if decide (fenceBit ≤ ind % quoteBit) == true then some input else none) = _
     simp [hit]
   change (match runChoices (fun xs => runSequence (fun scope e x => recognizeEnv Generated.pegGrammar scope (n + 2) e x)
       _ [("ind", ind)] xs input) [[.semanticPred true " inFence ind ", .ref "DivLine" []]] with

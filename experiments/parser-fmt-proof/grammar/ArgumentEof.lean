@@ -16,7 +16,7 @@ private theorem token_at_eof (word : WordRoundTrip.Word) (extra : Nat) (children
 private theorem value_at_eof (word : WordRoundTrip.Word) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false) :
     let input := word.chars
-    value Generated.pegGrammar (input.length+10+extra) input =
+    valueEnv Generated.pegGrammar (input.length+10+extra) ["False"] input =
       .ok (some ([],[Element.token "Word" word.chars])) := by
   dsimp only
   let input := word.chars
@@ -44,16 +44,17 @@ private theorem value_at_eof (word : WordRoundTrip.Word) (extra : Nat)
     have missInline : leaf Generated.pegGrammar (input.length+8+extra) "InlineCommand" ["0"] input = .ok none := by
       simp [leaf,notInline]
     rw [←inputEq]
-    change value Generated.pegGrammar (input.length+10+extra) input = _
-    unfold value
+    change valueEnv Generated.pegGrammar (input.length+10+extra) ["False"] input = _
+    unfold valueEnv
     rw [if_neg (by omega)]
-    unfold body
+    unfold bodyEnv
     rw [QuotedArgumentRules.value_found]
     change finish Generated.pegGrammar "ArgValue" input
-      (choices (leaf Generated.pegGrammar (input.length+10+extra-2))
+      (choicesEnv [("allowSymbol", 0)] (fun _ => leaf Generated.pegGrammar (input.length+10+extra-2))
         QuotedArgumentRules.valueItems input) = _
     rw [show input.length+10+extra-2=input.length+8+extra by omega]
-    simp [QuotedArgumentRules.valueItems,choices,sequence,missString,missExpr,missReserved,missInline,wordHit,
+    have predFalse : PegModel.predicate [("allowSymbol", 0)] " allowSymbol " = some false := by rfl
+    simp [QuotedArgumentRules.valueItems,choicesEnv,sequenceEnv,predFalse,missString,missExpr,missReserved,missInline,wordHit,
       finish,Except.map,CstWrapper.I1_generated_argvalue_inline] <;> exact chars
 
 
@@ -65,13 +66,15 @@ theorem I1_capture (word : WordRoundTrip.Word) (extra : Nat)
   dsimp only
   unfold ArgumentTrace.read
   rw [if_neg (by omega)]
-  unfold KeywordTrace.body
+  unfold KeywordTrace.bodyEnv
   rw [ArgumentTrace.argument_found]
-  change KeywordTrace.finish Generated.pegGrammar "Argument" _
-    (KeywordTrace.choices _ [[.ref "ArgValue" []]] _) = _
   have budget : (word.chars).length+12+extra-2 =
       (word.chars).length+10+extra := by omega
-  simp only [KeywordTrace.choices,KeywordTrace.sequence,List.isEmpty,budget]
+  have hMap : List.mapM (integer [("allowSymbol", 0)]) ["allowSymbol"] = some [0] := by rfl
+  change KeywordTrace.finish Generated.pegGrammar "Argument" _
+    (KeywordTrace.choicesEnv [("allowSymbol", 0)] _ [[.ref "ArgValue" ["allowSymbol"]]] _) = _
+  simp only [KeywordTrace.choicesEnv,KeywordTrace.sequenceEnv,List.isEmpty,budget,
+    hMap,List.map,beq_self_eq_true,ite_true]
   rw [value_at_eof word extra safe]
   simp [KeywordTrace.finish,Except.map,CstWrapper.wrap,ArgumentTrace.argument_not_inline,ArgumentTrace.argument_not_token]
 
@@ -86,12 +89,13 @@ private theorem value_recognizer_at_eof (value : WordRoundTrip.Word)
     (extra : Nat)
     (safe : WordRoundTrip.startsComment value.chars = false) :
     let input := value.chars
-    PegModel.recognizeEnv Generated.pegGrammar []
-      (input.length + extra + 10) (.ref "ArgValue" []) input =
+    PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)]
+      (input.length + extra + 10) (.ref "ArgValue" ["allowSymbol"]) input =
         .ok (some ([])) := by
   dsimp only
   have safeStart := safe
   have word := WordEof.I1_word_at_eof value extra safeStart
+  rw [show value.chars.length + extra + 10 = (value.chars.length + extra + 7) + 3 by omega]
   cases chars : value.chars with
   | nil => exact False.elim (value.nonempty chars)
   | cons c rest =>
@@ -103,36 +107,59 @@ private theorem value_recognizer_at_eof (value : WordRoundTrip.Word)
         simp [chars]
       rw [← inputEq] at notString notExpr notReserved notInline
       have fuelWord : (value.chars).length + 8 + extra =
-          ((value.chars).length + extra + 7) + 1 := by omega
+          ((c :: rest).length + extra + 7) + 1 := by simp [chars]; omega
       have fuelMiss : (value.chars).length + extra + 8 =
-          ((value.chars).length + extra + 7) + 1 := by omega
+          ((c :: rest).length + extra + 7) + 1 := by simp [chars]
       rw [fuelWord] at word
       rw [fuelMiss] at notString notExpr notReserved notInline
-      have result := ArgumentsRoundTrip.canonical_argvalue_word
-        ((value.chars).length + extra + 7)
-        (value.chars) ([])
-        notString notExpr notReserved notInline word
-      have fuelResult : ((value.chars).length + extra + 7) + 3 =
-          (value.chars).length + extra + 10 := by omega
-      rw [fuelResult] at result
-      simpa only [chars] using result
+      rw [QuotedArgumentRules.value_ref _ [("allowSymbol", 0)] "allowSymbol" 0 (by rfl) _ _
+        (QuotedArgumentRules.sourceRule "ArgValue") QuotedArgumentRules.value_found]
+      have predFalse : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)]
+          ((c :: rest).length + extra + 7 + 1)
+          (.semanticPred true " allowSymbol ") (c :: rest) = .ok none := by rfl
+      have hW : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)]
+          ((c :: rest).length + extra + 7 + 1)
+          (.ref "Word" []) (c :: rest) = .ok (some []) := by
+        simpa [chars] using word
+      have hS : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)]
+          ((c :: rest).length + extra + 7 + 1)
+          (.ref "StringLit" []) (c :: rest) = .ok none := by
+        simpa [chars] using notString
+      have hE : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)]
+          ((c :: rest).length + extra + 7 + 1)
+          (.ref "ExprCtx" []) (c :: rest) = .ok none := by
+        simpa [chars] using notExpr
+      have hR : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)]
+          ((c :: rest).length + extra + 7 + 1)
+          (.ref "ReservedBracket" []) (c :: rest) = .ok none := by
+        simpa [chars] using notReserved
+      have hI : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)]
+          ((c :: rest).length + extra + 7 + 1)
+          (.ref "InlineCommand" ["0"]) (c :: rest) = .ok none := by
+        simpa [chars] using notInline
+      change runChoices (fun items => runSequence
+        (fun scope item source => recognizeEnv Generated.pegGrammar scope
+          ((c :: rest).length + extra + 7 + 1) item source)
+        _ [("allowSymbol", 0)] items (c :: rest)) QuotedArgumentRules.valueItems = _
+      simp only [QuotedArgumentRules.valueItems, runChoices, foldChoice, runSequence, List.foldlM,
+        predFalse, hS, hE, hR, hI, hW, Except.map] <;> rfl
 
 
 
 private theorem argument_of_value_at_eof (fuel : Nat) (input rest : List Char)
-    (hit : recognizeEnv Generated.pegGrammar [] fuel (.ref "ArgValue" []) input = .ok (some rest)) :
-    recognizeEnv Generated.pegGrammar [] (fuel+2) (.ref "Argument" []) input = .ok (some rest) := by
+    (hit : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] fuel (.ref "ArgValue" ["allowSymbol"]) input = .ok (some rest)) :
+    recognizeEnv Generated.pegGrammar [] (fuel+2) (.ref "Argument" ["False"]) input = .ok (some rest) := by
   conv => lhs; unfold recognizeEnv; dsimp only; rw [ArgumentTrace.argument_found]
   change runChoices (fun items => runSequence
     (fun scope item source => recognizeEnv Generated.pegGrammar scope fuel item source)
-    _ [] items input) [[.ref "ArgValue" []]] = _
+    _ [("allowSymbol", 0)] items input) [[.ref "ArgValue" ["allowSymbol"]]] = _
   simp [runChoices,foldChoice,runSequence,hit,Except.map] <;> rfl
 
 
 theorem I1_erasure (word : WordRoundTrip.Word) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false) :
     KeywordTrace.erase (ArgumentTrace.read Generated.pegGrammar (word.chars.length+12+extra) word.chars) =
-      recognizeEnv Generated.pegGrammar [] (word.chars.length+12+extra) (.ref "Argument" []) word.chars := by
+      recognizeEnv Generated.pegGrammar [] (word.chars.length+12+extra) (.ref "Argument" ["False"]) word.chars := by
   rw [I1_capture word extra safe]
   have child := value_recognizer_at_eof word extra safe
   dsimp only at child

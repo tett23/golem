@@ -78,4 +78,77 @@ theorem body_lossless (grammar : Grammar) (name : String) (read : Reader) (input
     · exact finish_lossless _ _ _ _ (choices_lossless read contract _ input)
     · trivial
 
+theorem sequenceEnv_lossless (env : Params) (read : ReaderEnv)
+    (contract : ∀ scope name args input, Lossless input (read scope name args input))
+    (items : List Expr) (input : List Char) : Lossless input (KeywordTrace.sequenceEnv env read items input) := by
+  induction items generalizing input with
+  | nil => rfl
+  | cons item items ih =>
+    cases item <;> try trivial
+    case semanticPred expected cond =>
+      simp only [KeywordTrace.sequenceEnv]
+      cases predicate env cond with
+      | none => trivial
+      | some actual =>
+        dsimp only
+        split
+        · exact ih input
+        · trivial
+    case ref name args =>
+      have first := contract env name args input
+      simp only [KeywordTrace.sequenceEnv]
+      cases hit : read env name args input with
+      | error reason => trivial
+      | ok value => cases value with
+        | none => trivial
+        | some pair =>
+          rcases pair with ⟨after,front⟩
+          rw [hit] at first
+          have later := ih after
+          simp only
+          cases tailHit : KeywordTrace.sequenceEnv env read items after with
+          | error reason => trivial
+          | ok value => cases value with
+            | none => trivial
+            | some pair =>
+              rcases pair with ⟨rest,back⟩
+              rw [tailHit] at later
+              change CstRender.render (front ++ back) ++ rest = input
+              change CstRender.render front ++ after = input at first
+              change CstRender.render back ++ rest = after at later
+              rw [CstRender.render_append,List.append_assoc,later,first]
+
+theorem choicesEnv_lossless (env : Params) (read : ReaderEnv)
+    (contract : ∀ scope name args input, Lossless input (read scope name args input))
+    (alts : List (List Expr)) (input : List Char) : Lossless input (choicesEnv env read alts input) := by
+  induction alts with
+  | nil => trivial
+  | cons items alts ih =>
+    have first := sequenceEnv_lossless env read contract items input
+    simp only [choicesEnv]
+    cases hit : KeywordTrace.sequenceEnv env read items input with
+    | error reason => trivial
+    | ok value => cases value with
+      | none => exact ih
+      | some pair => rw [hit] at first; exact first
+
+theorem bodyEnv_lossless (grammar : Grammar) (env : Params) (name : String) (args : List String)
+    (read : ReaderEnv) (input : List Char)
+    (contract : ∀ scope name args input, Lossless input (read scope name args input)) :
+    Lossless input (bodyEnv grammar env name args read input) := by
+  simp only [bodyEnv]
+  cases grammar.rules.find? (fun rule => rule.name == name) with
+  | none => trivial
+  | some rule =>
+    dsimp only
+    split
+    · cases args.mapM (integer env) with
+      | none => trivial
+      | some values =>
+        dsimp only
+        split
+        · exact finish_lossless _ _ _ _ (choicesEnv_lossless _ read contract _ input)
+        · trivial
+    · trivial
+
 end TraceReaderLossless

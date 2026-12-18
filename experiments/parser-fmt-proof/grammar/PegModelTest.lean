@@ -21,7 +21,7 @@ theorem literal_roundtrip (grammar : PegModel.Grammar) (value written : String)
   simp [PegModel.recognize, PegModel.recognizeEnv, prefix_self_append, drop_self_append, Id.run]
   rfl
 
-theorem literal_production_count : Generated.literalProductions.length = 23 := by rfl
+theorem literal_production_count : Generated.literalProductions.length = 22 := by rfl
 
 theorem class_plus_production_count : Generated.classPlusProductions.length = 2 := by rfl
 
@@ -29,7 +29,7 @@ theorem optional_ref_production_count : Generated.optionalRefProductions.length 
 
 theorem alias_production_count : Generated.aliasProductions.length = 1 := by rfl
 
-theorem ordered_literal_production_count : Generated.orderedLiteralProductions.length = 4 := by rfl
+theorem ordered_literal_production_count : Generated.orderedLiteralProductions.length = 5 := by rfl
 
 theorem class_hit (grammar : PegModel.Grammar) (ranges : List (Nat × Nat))
     (written : String) (c : Char) (rest : List Char) (fuel : Nat)
@@ -346,7 +346,7 @@ private def leadingChoice (name : String) : Option PegModel.Expr := do
   alt.items.head?
 
 private def blockRefs : List (String × List String) :=
-  ["Heading", "BulletList", "OrderedList", "DefList", "Table", "CodeBlock", "Paragraph"].map
+  ["Heading", "BulletList", "OrderedList", "DefList", "Table", "Quote", "ProseBlock", "CodeBlock", "Paragraph"].map
     (fun name => (name, ["ind"]))
 
 private def hashKeyRefs : List (String × List String) := [("ExprIdent", []), ("StringLit", [])]
@@ -374,7 +374,12 @@ theorem single_group (grammar : PegModel.Grammar) (env : PegModel.Params)
       cases result with
       | none => simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, hit]; rfl
       | some rest =>
-          cases item <;> simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, hit] <;> try rfl
+          cases item with
+          | bind n e =>
+              cases n with
+              | none => simp only [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, hit, List.foldlM, Except.map, Except.bind, pure]; rfl
+              | some n => exact absurd rfl (unbound n e)
+          | _ => simp only [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, hit, List.foldlM, Except.map, Except.bind, pure]; rfl
 
 theorem attributed_block_dispatch (n : Nat) (input : List Char) (fuel : Nat) :
     PegModel.recognizeEnv Generated.pegGrammar [("ind", n)] (fuel + 3)
@@ -503,7 +508,7 @@ theorem newline_or_eof (grammar : PegModel.Grammar) (env : PegModel.Params)
 theorem generated_nl_ast :
     (Generated.pegGrammar.rules.find? (fun rule => rule.name == "Nl")).map
       (fun rule => rule.alts.map PegModel.Alt.items) =
-      some [[.lit "\n" "'\\n'"]] := by rfl
+      some [[.lit "\r\n" "'\\r\\n'"], [.lit "\n" "'\\n'"]] := by rfl
 
 theorem generated_eol_ast :
     (Generated.pegGrammar.rules.find? (fun rule => rule.name == "EOL")).map
@@ -528,44 +533,74 @@ theorem single_literal_choice (grammar : PegModel.Grammar) (env : PegModel.Param
 
 theorem generated_nl_reference (env : PegModel.Params) (fuel : Nat) (input : List Char) :
     PegModel.recognizeEnv Generated.pegGrammar env (fuel + 4) (.ref "Nl" []) input =
-      PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2)
-        (.lit "\n" "'\\n'") input := by
-  calc
-    _ = PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 3)
-      (.choice [[.lit "\n" "'\\n'"]]) input := by rfl
-    _ = _ := single_literal_choice Generated.pegGrammar [] (fuel + 1) "\n" "'\\n'" input
+      PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 3)
+        (.choice [[.lit "\r\n" "'\\r\\n'"], [.lit "\n" "'\\n'"]]) input := rfl
 
 theorem generated_nl_eval (env : PegModel.Params) (fuel : Nat) (input : List Char) :
     PegModel.recognizeEnv Generated.pegGrammar env (fuel + 4) (.ref "Nl" []) input =
       .ok (match input with
-        | [] => none
+        | '\r' :: '\n' :: rest => some rest
         | '\n' :: rest => some rest
-        | _ :: _ => none) := by
+        | _ => none) := by
   rw [generated_nl_reference]
+  change PegModel.runChoices
+    (fun items => PegModel.runSequence
+      (fun scope item rest => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 2) item rest)
+      _ [] items input) [[.lit "\r\n" "'\\r\\n'"], [.lit "\n" "'\\n'"]] = _
   cases input with
   | nil => rfl
   | cons c rest =>
-      by_cases h : c = '\n'
+      by_cases hn : c = '\n'
       · subst c
-        simp [PegModel.recognizeEnv, List.isPrefixOf, List.drop]
-        rfl
-      · have hc : '\n' ≠ c := Ne.symm h
-        simp [PegModel.recognizeEnv, List.isPrefixOf, h, hc]
-        rfl
+        have h1 : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2) (.lit "\r\n" "'\\r\\n'") ('\n' :: rest) = .ok none := rfl
+        have h2 : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2) (.lit "\n" "'\\n'") ('\n' :: rest) = .ok (some rest) := by
+          simpa [Nat.add_assoc] using literal_roundtrip Generated.pegGrammar "\n" "'\\n'" rest (fuel + 1)
+        simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, h1, h2, Except.map]; rfl
+      · by_cases hr : c = '\r'
+        · subst c
+          cases rest with
+          | nil => rfl
+          | cons c2 rest2 =>
+              by_cases h2 : c2 = '\n'
+              · subst c2
+                have h1 : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2) (.lit "\r\n" "'\\r\\n'") ('\r' :: '\n' :: rest2) = .ok (some rest2) := by
+                  simpa [Nat.add_assoc] using literal_roundtrip Generated.pegGrammar "\r\n" "'\\r\\n'" rest2 (fuel + 1)
+                simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, h1, Except.map]; rfl
+              · have hne : ('\n' == c2) = false := beq_false_of_ne (Ne.symm h2)
+                have h1 : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2) (.lit "\r\n" "'\\r\\n'") ('\r' :: c2 :: rest2) = .ok none := by
+                  have l : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2) (.lit "\r\n" "'\\r\\n'") ('\r' :: c2 :: rest2) =
+                      .ok (if "\r\n".toList.isPrefixOf ('\r' :: c2 :: rest2) then some rest2 else none) := rfl
+                  rw [l]; simp only [List.isPrefixOf, beq_self_eq_true, hne, Bool.true_and, ite_false]; rfl
+                have h2' : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2) (.lit "\n" "'\\n'") ('\r' :: c2 :: rest2) = .ok none := rfl
+                simp only [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, h1, h2', List.foldlM, Except.map, Except.bind, pure, Except.pure]
+                simp [h2]; rfl
+        · have hne1 : ('\r' == c) = false := beq_false_of_ne (Ne.symm hr)
+          have hne2 : ('\n' == c) = false := beq_false_of_ne (Ne.symm hn)
+          have h1 : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2) (.lit "\r\n" "'\\r\\n'") (c :: rest) = .ok none := by
+            have l : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2) (.lit "\r\n" "'\\r\\n'") (c :: rest) =
+                .ok (if "\r\n".toList.isPrefixOf (c :: rest) then some ((c :: rest).drop 2) else none) := rfl
+            rw [l]; simp only [List.isPrefixOf, hne1, Bool.false_and, ite_false]
+          have h2 : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2) (.lit "\n" "'\\n'") (c :: rest) = .ok none := by
+            have l : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2) (.lit "\n" "'\\n'") (c :: rest) =
+                .ok (if "\n".toList.isPrefixOf (c :: rest) then some rest else none) := rfl
+            rw [l]; simp only [List.isPrefixOf, hne2, Bool.false_and, ite_false]
+          simp only [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, h1, h2, List.foldlM, Except.map, Except.bind, pure, Except.pure]
+          cases rest <;> simp [hr, hn] <;> rfl
 
 theorem generated_newline_or_eof (env : PegModel.Params) (fuel : Nat) (input : List Char) :
     PegModel.recognizeEnv Generated.pegGrammar env (fuel + 6)
       (.choice [[.ref "Nl" []], [.notPred .any]]) input =
       .ok (match input with
         | [] => some []
+        | '\r' :: '\n' :: rest => some rest
         | '\n' :: rest => some rest
         | _ :: _ => none) := by
   have nl : PegModel.recognizeEnv Generated.pegGrammar env (fuel + 5)
       (.ref "Nl" []) input =
       .ok (match input with
-        | [] => none
+        | '\r' :: '\n' :: rest => some rest
         | '\n' :: rest => some rest
-        | _ :: _ => none) := by
+        | _ => none) := by
     simpa [Nat.add_assoc] using generated_nl_eval env (fuel + 1) input
   have eof : PegModel.recognizeEnv Generated.pegGrammar env (fuel + 5)
       (.notPred .any) input =
@@ -579,12 +614,25 @@ theorem generated_newline_or_eof (env : PegModel.Params) (fuel : Nat) (input : L
   | nil => simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence,
       nl, eof, Except.map]; rfl
   | cons c rest =>
-      by_cases h : c = '\n'
+      by_cases hn : c = '\n'
       · subst c
         simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence,
           nl, eof, Except.map]; rfl
-      · simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence,
-          nl, eof, h, Except.map]; rfl
+      · by_cases hr : c = '\r'
+        · subst c
+          cases rest with
+          | nil =>
+              simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence,
+                nl, eof, Except.map]; rfl
+          | cons c2 rest2 =>
+              by_cases h2 : c2 = '\n'
+              · subst c2
+                simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence,
+                  nl, eof, Except.map]; rfl
+              · simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence,
+                  nl, eof, h2, Except.map]; rfl
+        · simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence,
+            nl, eof, hr, hn, Except.map]; rfl
 
 theorem class_lookahead (grammar : PegModel.Grammar) (env : PegModel.Params) (fuel : Nat)
     (ranges : List (Nat × Nat)) (written : String) (input : List Char) :
@@ -696,7 +744,7 @@ theorem generated_word_ordinary_shape :
       some [.plus (.choice [[.notPred (.charClass
         [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
           (61, 61), (91, 91), (34, 34), (92, 92)]
-        "[ \\t\\n\\]:|=\\[\"\\\\]"), .any]])] := by rfl
+        "[ \\t\\n\\]:|=\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])] := by rfl
 
 theorem star_nonclass (grammar : PegModel.Grammar) (env : PegModel.Params)
     (ranges : List (Nat × Nat)) (written : String)
@@ -805,19 +853,241 @@ private theorem run_sequence_plus (parse : PegModel.Params → PegModel.Expr →
       | none => simp [PegModel.runSequence, hit]; rfl
       | some rest => simp [PegModel.runSequence, hit]; rfl
 
+private theorem not_lit_prefix (grammar : PegModel.Grammar) (env : PegModel.Params)
+    (fuel : Nat) (value written : String) (input : List Char) :
+    PegModel.recognizeEnv grammar env (fuel + 2) (.notPred (.lit value written)) input =
+      .ok (if value.toList.isPrefixOf input then none else some input) := by
+  have fuelEq : fuel + 2 = (fuel + 1) + 1 := by omega
+  rw [fuelEq]
+  change (match PegModel.recognizeEnv grammar env (fuel + 1) (.lit value written) input with
+    | Except.error reason => if PegModel.isLabelFailure reason then Except.ok (some input) else Except.error reason
+    | Except.ok none => Except.ok (some input)
+    | Except.ok (some _) => Except.ok none) = _
+  have lit : PegModel.recognizeEnv grammar env (fuel + 1) (.lit value written) input =
+      .ok (if value.toList.isPrefixOf input then some (input.drop value.toList.length) else none) := rfl
+  rw [lit]
+  cases h : value.toList.isPrefixOf input <;> simp [h]
+
+private theorem match_ne_cr {α : Type} (c : Char) (rest : List Char) (hr : c ≠ '\r') (d : α) (f : Char → List Char → α) :
+    (match c :: rest with | [] => d | '\r' :: '\n' :: _ => d | x :: xs => f x xs) = f c rest := by
+  cases rest <;> simp [hr]
+
 set_option maxHeartbeats 1000000 in
+
+theorem nonclass_crlf_any (grammar : PegModel.Grammar) (env : PegModel.Params) (fuel : Nat)
+    (ranges : List (Nat × Nat)) (written : String) (input : List Char) :
+    PegModel.recognizeEnv grammar env (fuel + 4)
+      (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]) input =
+      .ok (match input with
+        | [] => none
+        | '\r' :: '\n' :: _ => none
+        | c :: rest => if ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi)
+            then none else some rest) := by
+  change PegModel.runChoices
+    (fun items => PegModel.runSequence
+      (fun scope item rest => PegModel.recognizeEnv grammar scope (fuel + 3) item rest)
+      _ env items input) [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]] = _
+  cases input with
+  | nil =>
+      have pred : PegModel.recognizeEnv grammar env (fuel + 3) (.notPred (.charClass ranges written)) [] = .ok (some []) :=
+        not_class grammar env (fuel + 1) ranges written []
+      simp only [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, pred, List.foldlM, Except.map, Except.bind, pure, Except.pure]; rfl
+  | cons c rest =>
+      by_cases hr : c = '\r'
+      · subst c
+        cases rest with
+        | nil =>
+            have pred : PegModel.recognizeEnv grammar env (fuel + 3) (.notPred (.charClass ranges written)) ['\r'] =
+                .ok (if ranges.any (fun (lo, hi) => lo ≤ '\r'.toNat && '\r'.toNat ≤ hi) then none else some ['\r']) :=
+              not_class grammar env (fuel + 1) ranges written ['\r']
+            have ncrlf : PegModel.recognizeEnv grammar env (fuel + 3) (.notPred (.lit "\r\n" "'\\r\\n'")) ['\r'] = .ok (some ['\r']) :=
+              not_lit_prefix grammar env (fuel + 1) "\r\n" "'\\r\\n'" ['\r']
+            have any : PegModel.recognizeEnv grammar env (fuel + 3) .any ['\r'] = .ok (some []) := rfl
+            cases h : ranges.any (fun (lo, hi) => lo ≤ '\r'.toNat && '\r'.toNat ≤ hi) with
+            | true =>
+                unfold PegModel.runChoices PegModel.foldChoice PegModel.runSequence
+                simp only [List.foldlM, Except.map, Except.bind, pure, Except.pure]
+                rw [pred, h]; rfl
+            | false =>
+                have ncrlf13 : PegModel.recognizeEnv grammar env (fuel + 3) (.notPred (.lit "\r\n" "'\\r\\n'")) [Char.ofNat 13] = .ok (some [Char.ofNat 13]) := ncrlf
+                have any13 : PegModel.recognizeEnv grammar env (fuel + 3) .any [Char.ofNat 13] = .ok (some []) := any
+                unfold PegModel.runChoices PegModel.foldChoice PegModel.runSequence
+                simp only [List.foldlM, Except.map, Except.bind, pure, Except.pure]
+                rw [pred, h]; simp only [ite_true, ite_false, Except.bind, bind]; rw [ncrlf13]; simp only [Except.bind, bind]; rw [any13]; rfl
+        | cons c2 rest2 =>
+            by_cases h2 : c2 = '\n'
+            · subst c2
+              have pred : PegModel.recognizeEnv grammar env (fuel + 3) (.notPred (.charClass ranges written)) (Char.ofNat 13 :: Char.ofNat 10 :: rest2) =
+                  .ok (if ranges.any (fun (lo, hi) => lo ≤ '\r'.toNat && '\r'.toNat ≤ hi) then none else some (Char.ofNat 13 :: Char.ofNat 10 :: rest2)) :=
+                not_class grammar env (fuel + 1) ranges written ('\r' :: '\n' :: rest2)
+              have hpref : "\r\n".toList.isPrefixOf ('\r' :: '\n' :: rest2) = true := by simp [List.isPrefixOf]
+              have ncrlf13 : PegModel.recognizeEnv grammar env (fuel + 3) (.notPred (.lit "\r\n" "'\\r\\n'")) (Char.ofNat 13 :: Char.ofNat 10 :: rest2) = .ok none := by
+                simpa [hpref] using not_lit_prefix grammar env (fuel + 1) "\r\n" "'\\r\\n'" ('\r' :: '\n' :: rest2)
+              cases h : ranges.any (fun (lo, hi) => lo ≤ '\r'.toNat && '\r'.toNat ≤ hi) with
+              | true =>
+                  unfold PegModel.runChoices PegModel.foldChoice PegModel.runSequence
+                  simp only [List.foldlM, Except.map, Except.bind, pure, Except.pure]
+                  rw [pred, h]; rfl
+              | false =>
+                  unfold PegModel.runChoices PegModel.foldChoice PegModel.runSequence
+                  simp only [List.foldlM, Except.map, Except.bind, pure, Except.pure]
+                  rw [pred, h]; simp only [ite_true, ite_false, Except.bind, bind]; rw [ncrlf13]; rfl
+            · have pred : PegModel.recognizeEnv grammar env (fuel + 3) (.notPred (.charClass ranges written)) (Char.ofNat 13 :: c2 :: rest2) =
+                  .ok (if ranges.any (fun (lo, hi) => lo ≤ '\r'.toNat && '\r'.toNat ≤ hi) then none else some (Char.ofNat 13 :: c2 :: rest2)) :=
+                not_class grammar env (fuel + 1) ranges written ('\r' :: c2 :: rest2)
+              have ne : "\r\n".toList.isPrefixOf ('\r' :: c2 :: rest2) = false := by
+                have hne : ('\n' == c2) = false := beq_false_of_ne (Ne.symm h2)
+                simp [List.isPrefixOf, hne]
+              have ncrlf13 : PegModel.recognizeEnv grammar env (fuel + 3) (.notPred (.lit "\r\n" "'\\r\\n'")) (Char.ofNat 13 :: c2 :: rest2) = .ok (some (Char.ofNat 13 :: c2 :: rest2)) := by
+                simpa [ne] using not_lit_prefix grammar env (fuel + 1) "\r\n" "'\\r\\n'" ('\r' :: c2 :: rest2)
+              have any13 : PegModel.recognizeEnv grammar env (fuel + 3) .any (Char.ofNat 13 :: c2 :: rest2) = .ok (some (c2 :: rest2)) := rfl
+              cases h : ranges.any (fun (lo, hi) => lo ≤ '\r'.toNat && '\r'.toNat ≤ hi) with
+              | true =>
+                  have h13 : (ranges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = true := h
+                  unfold PegModel.runChoices PegModel.foldChoice PegModel.runSequence
+                  simp only [List.foldlM, Except.map, Except.bind, pure, Except.pure]
+                  rw [pred, h]; simp [-List.any_eq_true, h13, h2, Except.bind, bind]
+              | false =>
+                  have h13 : (ranges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = false := h
+                  unfold PegModel.runChoices PegModel.foldChoice PegModel.runSequence
+                  simp only [List.foldlM, Except.map, Except.bind, pure, Except.pure]
+                  rw [pred, h]; simp only [ite_true, ite_false, Except.bind, bind]; rw [ncrlf13]; simp only [Except.bind, bind]; rw [any13]; simp [-List.any_eq_true, h13, h2, Except.bind, bind]
+      · have pred : PegModel.recognizeEnv grammar env (fuel + 3) (.notPred (.charClass ranges written)) (c :: rest) =
+            .ok (if ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) then none else some (c :: rest)) :=
+          not_class grammar env (fuel + 1) ranges written (c :: rest)
+        have ne : "\r\n".toList.isPrefixOf (c :: rest) = false := by
+          have hne : ('\r' == c) = false := beq_false_of_ne (Ne.symm hr)
+          simp [List.isPrefixOf, hne]
+        have ncrlf : PegModel.recognizeEnv grammar env (fuel + 3) (.notPred (.lit "\r\n" "'\\r\\n'")) (c :: rest) = .ok (some (c :: rest)) := by
+          simpa [ne] using not_lit_prefix grammar env (fuel + 1) "\r\n" "'\\r\\n'" (c :: rest)
+        have any : PegModel.recognizeEnv grammar env (fuel + 3) .any (c :: rest) = .ok (some rest) := rfl
+        cases h : ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) with
+        | true =>
+            unfold PegModel.runChoices PegModel.foldChoice PegModel.runSequence
+            simp only [List.foldlM, Except.map, Except.bind, pure, Except.pure]
+            rw [pred, h, match_ne_cr c rest hr]; dsimp only; rw [h]; rfl
+        | false =>
+            unfold PegModel.runChoices PegModel.foldChoice PegModel.runSequence
+            simp only [List.foldlM, Except.map, Except.bind, pure, Except.pure]
+            rw [pred, h]; simp only [ite_true, ite_false, Except.bind, bind]; rw [ncrlf]; simp only [Except.bind, bind]; rw [any, match_ne_cr c rest hr]; simp only [ite_true, ite_false, Except.bind, bind]; rw [h]; rfl
+
+theorem star_nonclass_crlf (grammar : PegModel.Grammar) (env : PegModel.Params)
+    (ranges : List (Nat × Nat)) (written : String)
+    (chars suffix : List Char)
+    (allowed : ∀ c ∈ chars, ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) = false)
+    (noCr : ∀ c ∈ chars, c ≠ '\r')
+    (boundary : match suffix with
+      | [] => True
+      | c :: _ => ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) = true) :
+    PegModel.recognizeEnv grammar env (chars.length + 5)
+      (.star (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]))
+      (chars ++ suffix) = .ok (some suffix) := by
+  induction chars with
+  | nil =>
+      cases suffix with
+      | nil => rfl
+      | cons c rest =>
+          have hb : ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) = true := boundary
+          have hit := nonclass_crlf_any grammar env 0 ranges written (c :: rest)
+          have stop : PegModel.recognizeEnv grammar env 4
+              (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]) (c :: rest) =
+              .ok none := by
+            by_cases hr : c = '\r'
+            · subst c
+              have hb13 : (ranges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = true := hb
+              cases rest with
+              | nil => rw [hit]; simp [-List.any_eq_true, hb13]
+              | cons c2 rest2 =>
+                  by_cases h2 : c2 = '\n'
+                  · subst c2; rw [hit]; rfl
+                  · rw [hit]; simp [-List.any_eq_true, hb13, h2]
+            · rw [hit, match_ne_cr c rest hr]; simp [-List.any_eq_true, hb]
+          change (match PegModel.recognizeEnv grammar env 4
+              (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]) (c :: rest) with
+            | Except.error reason => Except.error reason
+            | Except.ok none => Except.ok (some (c :: rest))
+            | Except.ok (some next) =>
+                if next.length < (c :: rest).length then
+                  PegModel.recognizeEnv grammar env 4
+                    (.star (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])) next
+                else Except.error "zero-width repetition") = _
+          rw [stop]
+  | cons c tail ih =>
+      have hc := allowed c (by simp)
+      have hcr := noCr c (by simp)
+      have ht : ∀ x ∈ tail, ranges.any (fun (lo, hi) => lo ≤ x.toNat && x.toNat ≤ hi) = false :=
+        fun x hx => allowed x (by simp [hx])
+      have hcrt : ∀ x ∈ tail, x ≠ '\r' := fun x hx => noCr x (by simp [hx])
+      have hit := nonclass_crlf_any grammar env (tail.length + 1) ranges written (c :: tail ++ suffix)
+      have childHit : PegModel.recognizeEnv grammar env (tail.length + 5)
+          (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])
+          (c :: tail ++ suffix) = .ok (some (tail ++ suffix)) := by
+        simpa [hc, hcr, Nat.add_assoc] using hit
+      have progress : (tail ++ suffix).length < (c :: tail ++ suffix).length := by simp
+      have tailResult := ih ht hcrt
+      change (match PegModel.recognizeEnv grammar env (tail.length + 5)
+          (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])
+          (c :: tail ++ suffix) with
+        | Except.error reason => Except.error reason
+        | Except.ok none => Except.ok (some (c :: tail ++ suffix))
+        | Except.ok (some next) =>
+            if next.length < (c :: tail ++ suffix).length then
+              PegModel.recognizeEnv grammar env (tail.length + 5)
+                (.star (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])) next
+            else Except.error "zero-width repetition") = _
+      rw [childHit]
+      simp [progress, tailResult]
+
+theorem plus_nonclass_crlf (grammar : PegModel.Grammar) (env : PegModel.Params)
+    (ranges : List (Nat × Nat)) (written : String)
+    (first : Char) (tail suffix : List Char)
+    (allowed : ∀ c ∈ first :: tail,
+      ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) = false)
+    (noCr : ∀ c ∈ first :: tail, c ≠ '\r')
+    (boundary : match suffix with
+      | [] => True
+      | c :: _ => ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) = true) :
+    PegModel.recognizeEnv grammar env ((first :: tail).length + 5)
+      (.plus (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]))
+      ((first :: tail) ++ suffix) = .ok (some suffix) := by
+  have hf := allowed first (by simp)
+  have hfcr := noCr first (by simp)
+  have ht : ∀ c ∈ tail, ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) = false :=
+    fun c hc => allowed c (by simp [hc])
+  have hcrt : ∀ c ∈ tail, c ≠ '\r' := fun c hc => noCr c (by simp [hc])
+  have childHit : PegModel.recognizeEnv grammar env (tail.length + 5)
+      (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])
+      (first :: tail ++ suffix) = .ok (some (tail ++ suffix)) := by
+    simpa [hf, hfcr, Nat.add_assoc] using
+      nonclass_crlf_any grammar env (tail.length + 1) ranges written (first :: tail ++ suffix)
+  have progress : (tail ++ suffix).length < (first :: tail ++ suffix).length := by simp
+  have tailResult := star_nonclass_crlf grammar env ranges written tail suffix ht hcrt boundary
+  change (match PegModel.recognizeEnv grammar env (tail.length + 5)
+      (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])
+      (first :: tail ++ suffix) with
+    | Except.error reason => Except.error reason
+    | Except.ok none => Except.ok none
+    | Except.ok (some next) =>
+        if next.length < (first :: tail ++ suffix).length then
+          PegModel.recognizeEnv grammar env (tail.length + 5)
+            (.star (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])) next
+        else Except.error "zero-width repetition") = _
+  rw [childHit]
+  simp [progress, tailResult]
+
 theorem word_choice_ordinary (grammar : PegModel.Grammar) (env : PegModel.Params)
     (ranges : List (Nat × Nat)) (written : String) (special : PegModel.Expr)
     (first : Char) (tail suffix : List Char)
     (allowed : ∀ c ∈ first :: tail,
       ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) = false)
+    (noCr : ∀ c ∈ first :: tail, c ≠ '\r')
     (boundary : match suffix with
       | [] => True
       | c :: _ => ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) = true)
     (missPrefix : ("%%=".toList).isPrefixOf ((first :: tail) ++ suffix) = false) :
     PegModel.recognizeEnv grammar env ((first :: tail).length + 6)
       (.choice [[.lit "%%=" "'%%='", special],
-        [.plus (.choice [[.notPred (.charClass ranges written), .any]])]])
+        [.plus (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])]])
       ((first :: tail) ++ suffix) = .ok (some suffix) := by
   have miss : PegModel.recognizeEnv grammar env ((first :: tail).length + 5)
       (.lit "%%=" "'%%='") ((first :: tail) ++ suffix) = .ok none := by
@@ -827,15 +1097,15 @@ theorem word_choice_ordinary (grammar : PegModel.Grammar) (env : PegModel.Params
     rw [missPrefix]
     rfl
   have ordinary : PegModel.recognizeEnv grammar env ((first :: tail).length + 5)
-      (.plus (.choice [[.notPred (.charClass ranges written), .any]]))
+      (.plus (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]))
       ((first :: tail) ++ suffix) = .ok (some suffix) :=
-    plus_nonclass grammar env ranges written first tail suffix allowed boundary
+    plus_nonclass_crlf grammar env ranges written first tail suffix allowed noCr boundary
   change PegModel.runChoices
     (fun items => PegModel.runSequence
       (fun scope item rest => PegModel.recognizeEnv grammar scope ((first :: tail).length + 5) item rest)
       _ env items ((first :: tail) ++ suffix))
     [[.lit "%%=" "'%%='", special],
-      [.plus (.choice [[.notPred (.charClass ranges written), .any]])]] = _
+      [.plus (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])]] = _
   simp only [PegModel.runChoices, PegModel.foldChoice, List.foldlM]
   rw [sequence_head_miss _ _ env (.lit "%%=" "'%%='") [special] _ miss]
   rw [run_sequence_plus]
@@ -847,6 +1117,7 @@ theorem generated_word_ordinary (first : Char) (tail suffix : List Char)
       ([(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
         (61, 61), (91, 91), (34, 34), (92, 92)] : List (Nat × Nat)).any
         (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) = false)
+    (noCr : ∀ c ∈ first :: tail, c ≠ '\r')
     (boundary : match suffix with
       | [] => True
       | c :: _ => ([(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
@@ -859,10 +1130,10 @@ theorem generated_word_ordinary (first : Char) (tail suffix : List Char)
     (.choice [
       [.lit "%%=" "'%%='", .star (.choice [[.notPred (.charClass
         [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
-          (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|\\[\"\\\\]"), .any]])],
+          (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])],
       [.plus (.choice [[.notPred (.charClass
         [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
-          (61, 61), (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|=\\[\"\\\\]"), .any]])]])
+          (61, 61), (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|=\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])]])
     ((first :: tail) ++ suffix) = _
   exact word_choice_ordinary Generated.pegGrammar []
     [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
@@ -870,8 +1141,8 @@ theorem generated_word_ordinary (first : Char) (tail suffix : List Char)
     "[ \\t\\n\\]:|=\\[\"\\\\]"
     (.star (.choice [[.notPred (.charClass
       [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
-        (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|\\[\"\\\\]"), .any]]))
-    first tail suffix allowed boundary missPrefix
+        (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]))
+    first tail suffix allowed noCr boundary missPrefix
 
 example : PegModel.recognize Generated.pegGrammar 8 (.ref "HashMark" []) "######!".toList =
     .ok (some "!".toList) := by rfl
@@ -1184,14 +1455,141 @@ private theorem run_lit_star_hit (parse : PegModel.Params → PegModel.Expr → 
   simp [PegModel.runSequence, first, second, Except.map]
   rfl
 
+
+def wordTail (ranges : List (Nat × Nat)) : List Char → List Char
+  | [] => []
+  | '\r' :: '\n' :: rest => '\r' :: '\n' :: rest
+  | c :: rest =>
+      if ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) then c :: rest
+      else wordTail ranges rest
+
+private theorem wordTail_cons_ne_cr (ranges : List (Nat × Nat)) (c : Char) (rest : List Char) (hr : c ≠ '\r') :
+    wordTail ranges (c :: rest) = if ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) then c :: rest else wordTail ranges rest := by
+  cases rest <;> simp [wordTail, hr]
+
+theorem star_nonclass_crlf_total (grammar : PegModel.Grammar) (env : PegModel.Params)
+    (ranges : List (Nat × Nat)) (written : String) (input : List Char) (extra : Nat) :
+    PegModel.recognizeEnv grammar env (input.length + 5 + extra)
+      (.star (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])) input =
+      .ok (some (wordTail ranges input)) := by
+  induction input with
+  | nil =>
+      have child := nonclass_crlf_any grammar env extra ranges written []
+      have fuelEq : extra + 4 = 4 + extra := by omega
+      rw [fuelEq] at child
+      simp only [List.length_nil, Nat.zero_add]
+      have outerEq : 5 + extra = (4 + extra) + 1 := by omega
+      rw [outerEq]
+      change (match PegModel.recognizeEnv grammar env (4 + extra)
+          (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]) [] with
+        | Except.error reason => Except.error reason
+        | Except.ok none => Except.ok (some [])
+        | Except.ok (some next) =>
+            if next.length < 0 then
+              PegModel.recognizeEnv grammar env (4 + extra)
+                (.star (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])) next
+            else Except.error "zero-width repetition") = _
+      rw [child]; rfl
+  | cons c rest ih =>
+      have child := nonclass_crlf_any grammar env (rest.length + 1 + extra) ranges written (c :: rest)
+      have fuelEq : rest.length + 1 + extra + 4 = rest.length + 5 + extra := by omega
+      rw [fuelEq] at child
+      have outerEq : (c :: rest).length + 5 + extra = rest.length + 5 + extra + 1 := by
+        simp [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
+      rw [outerEq]
+      change (match PegModel.recognizeEnv grammar env (rest.length + 5 + extra)
+          (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]) (c :: rest) with
+        | Except.error reason => Except.error reason
+        | Except.ok none => Except.ok (some (c :: rest))
+        | Except.ok (some next) =>
+            if next.length < (c :: rest).length then
+              PegModel.recognizeEnv grammar env (rest.length + 5 + extra)
+                (.star (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])) next
+            else Except.error "zero-width repetition") = _
+      rw [child]
+      by_cases hr : c = '\r'
+      · subst c
+        cases rest with
+        | nil =>
+            cases h : ranges.any (fun (lo, hi) => lo ≤ '\r'.toNat && '\r'.toNat ≤ hi) <;>
+              (have h13 : (ranges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = _ := h; simp [-List.any_eq_true, wordTail, h13]; try exact ih)
+        | cons c2 rest2 =>
+            by_cases h2 : c2 = '\n'
+            · subst c2; simp only [wordTail]
+            · cases h : ranges.any (fun (lo, hi) => lo ≤ '\r'.toNat && '\r'.toNat ≤ hi) <;>
+                (have h13 : (ranges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = _ := h; simp [-List.any_eq_true, wordTail, h13, h2]; try exact ih)
+      · cases h : ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) <;>
+          (try rw [match_ne_cr c rest hr]) <;> (try rw [match_ne_cr c rest hr]) <;>
+          (rw [wordTail_cons_ne_cr ranges c rest hr, h]; simp only [ite_true, ite_false, List.length_cons, Nat.lt_succ_self]; try exact ih)
+
+theorem plus_nonclass_crlf_total (grammar : PegModel.Grammar) (env : PegModel.Params)
+    (ranges : List (Nat × Nat)) (written : String) (input : List Char) (extra : Nat) :
+    PegModel.recognizeEnv grammar env (input.length + 5 + extra)
+      (.plus (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])) input =
+      .ok (match input with
+        | [] => none
+        | '\r' :: '\n' :: _ => none
+        | c :: rest => if ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi)
+            then none else some (wordTail ranges rest)) := by
+  cases input with
+  | nil =>
+      simp only [List.length_nil, Nat.zero_add]
+      have outerEq : 5 + extra = (4 + extra) + 1 := by omega
+      rw [outerEq]
+      have child := nonclass_crlf_any grammar env extra ranges written []
+      have fuelEq : extra + 4 = 4 + extra := by omega
+      rw [fuelEq] at child
+      change (match PegModel.recognizeEnv grammar env (4 + extra)
+          (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]) [] with
+        | Except.error reason => Except.error reason
+        | Except.ok none => Except.ok none
+        | Except.ok (some next) =>
+            if next.length < 0 then
+              PegModel.recognizeEnv grammar env (4 + extra)
+                (.star (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])) next
+            else Except.error "zero-width repetition") = _
+      rw [child]
+  | cons c rest =>
+      have child := nonclass_crlf_any grammar env (rest.length + 1 + extra) ranges written (c :: rest)
+      have fuelEq : rest.length + 1 + extra + 4 = rest.length + 5 + extra := by omega
+      rw [fuelEq] at child
+      have outerEq : (c :: rest).length + 5 + extra = rest.length + 5 + extra + 1 := by
+        simp [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
+      rw [outerEq]
+      have tailResult := star_nonclass_crlf_total grammar env ranges written rest extra
+      change (match PegModel.recognizeEnv grammar env (rest.length + 5 + extra)
+          (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]) (c :: rest) with
+        | Except.error reason => Except.error reason
+        | Except.ok none => Except.ok none
+        | Except.ok (some next) =>
+            if next.length < (c :: rest).length then
+              PegModel.recognizeEnv grammar env (rest.length + 5 + extra)
+                (.star (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])) next
+            else Except.error "zero-width repetition") = _
+      rw [child]
+      by_cases hr : c = '\r'
+      · subst c
+        cases rest with
+        | nil =>
+            cases h : ranges.any (fun (lo, hi) => lo ≤ '\r'.toNat && '\r'.toNat ≤ hi) <;>
+              (have h13 : (ranges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = _ := h; simp [-List.any_eq_true, h13]; try simpa using tailResult)
+        | cons c2 rest2 =>
+            by_cases h2 : c2 = '\n'
+            · subst c2; rfl
+            · cases h : ranges.any (fun (lo, hi) => lo ≤ '\r'.toNat && '\r'.toNat ≤ hi) <;>
+                (have h13 : (ranges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = _ := h; simp [-List.any_eq_true, h13, h2]; try simpa using tailResult)
+      · cases h : ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) <;>
+          (try rw [match_ne_cr c rest hr]) <;> (try rw [match_ne_cr c rest hr]) <;>
+          (rw [h]; simp only [ite_true, ite_false, List.length_cons, Nat.lt_succ_self]; try simpa using tailResult)
+
 theorem special_word_choice (grammar : PegModel.Grammar) (env : PegModel.Params)
     (ranges : List (Nat × Nat)) (written : String) (other : List PegModel.Expr)
     (suffix : List Char) (extra : Nat) :
     PegModel.recognizeEnv grammar env (suffix.length + 7 + extra)
       (.choice [[.lit "%%=" "'%%='",
-        .star (.choice [[.notPred (.charClass ranges written), .any]])], other])
+        .star (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])], other])
       ("%%=".toList ++ suffix) =
-      .ok (some (suffix.dropWhile (permitted ranges))) := by
+      .ok (some (wordTail ranges suffix)) := by
   have literal : PegModel.recognizeEnv grammar env (suffix.length + 6 + extra)
       (.lit "%%=" "'%%='") ("%%=".toList ++ suffix) = .ok (some suffix) := by
     have fuelEq : suffix.length + 6 + extra = (suffix.length + 5 + extra) + 1 := by omega
@@ -1202,11 +1600,11 @@ theorem special_word_choice (grammar : PegModel.Grammar) (env : PegModel.Params)
       _ = .ok (some suffix) :=
         literal_roundtrip grammar "%%=" "'%%='" suffix (suffix.length + 5 + extra)
   have star : PegModel.recognizeEnv grammar env (suffix.length + 6 + extra)
-      (.star (.choice [[.notPred (.charClass ranges written), .any]])) suffix =
-      .ok (some (suffix.dropWhile (permitted ranges))) := by
+      (.star (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])) suffix =
+      .ok (some (wordTail ranges suffix)) := by
     have eqFuel : suffix.length + 5 + (1 + extra) = suffix.length + 6 + extra := by omega
     rw [← eqFuel]
-    exact star_nonclass_total grammar env ranges written suffix (1 + extra)
+    exact star_nonclass_crlf_total grammar env ranges written suffix (1 + extra)
   have outerEq : suffix.length + 7 + extra = (suffix.length + 6 + extra) + 1 := by omega
   rw [outerEq]
   change PegModel.runChoices
@@ -1214,29 +1612,29 @@ theorem special_word_choice (grammar : PegModel.Grammar) (env : PegModel.Params)
       (fun scope item rest => PegModel.recognizeEnv grammar scope (suffix.length + 6 + extra) item rest)
       _ env items ("%%=".toList ++ suffix))
     [[.lit "%%=" "'%%='",
-      .star (.choice [[.notPred (.charClass ranges written), .any]])], other] = _
+      .star (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])], other] = _
   simp only [PegModel.runChoices, PegModel.foldChoice, List.foldlM]
   rw [run_lit_star_hit _ _ env "%%=" "'%%='"
-    (.choice [[.notPred (.charClass ranges written), .any]])
-    ("%%=".toList ++ suffix) suffix (suffix.dropWhile (permitted ranges)) literal star]
+    (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])
+    ("%%=".toList ++ suffix) suffix (wordTail ranges suffix) literal star]
   rfl
 
 theorem generated_word_special (suffix : List Char) (extra : Nat) :
     PegModel.recognizeEnv Generated.pegGrammar [] (suffix.length + 8 + extra)
       (.ref "Word" []) ("%%=".toList ++ suffix) =
-      .ok (some (suffix.dropWhile (permitted
+      .ok (some (wordTail
         [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
-          (91, 91), (34, 34), (92, 92)]))) := by
+          (91, 91), (34, 34), (92, 92)] suffix)) := by
   have fuelEq : suffix.length + 8 + extra = (suffix.length + 7 + extra) + 1 := by omega
   rw [fuelEq]
   change PegModel.recognizeEnv Generated.pegGrammar [] (suffix.length + 7 + extra)
     (.choice [
       [.lit "%%=" "'%%='", .star (.choice [[.notPred (.charClass
         [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
-          (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|\\[\"\\\\]"), .any]])],
+          (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])],
       [.plus (.choice [[.notPred (.charClass
         [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
-          (61, 61), (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|=\\[\"\\\\]"), .any]])]])
+          (61, 61), (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|=\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])]])
     ("%%=".toList ++ suffix) = _
   exact special_word_choice Generated.pegGrammar []
     [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
@@ -1244,7 +1642,7 @@ theorem generated_word_special (suffix : List Char) (extra : Nat) :
     "[ \\t\\n\\]:|\\[\"\\\\]"
     [.plus (.choice [[.notPred (.charClass
       [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
-        (61, 61), (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|=\\[\"\\\\]"), .any]])]
+        (61, 61), (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|=\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])]
     suffix extra
 
 theorem ordinary_word_total (grammar : PegModel.Grammar) (env : PegModel.Params)
@@ -1253,11 +1651,12 @@ theorem ordinary_word_total (grammar : PegModel.Grammar) (env : PegModel.Params)
     (missPrefix : ("%%=".toList).isPrefixOf input = false) :
     PegModel.recognizeEnv grammar env (input.length + 7 + extra)
       (.choice [[.lit "%%=" "'%%='", special],
-        [.plus (.choice [[.notPred (.charClass ranges written), .any]])]])
+        [.plus (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])]])
       input = .ok (match input with
         | [] => none
+        | '\r' :: '\n' :: _ => none
         | c :: rest => if ranges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi)
-          then none else some (rest.dropWhile (permitted ranges))) := by
+          then none else some (wordTail ranges rest)) := by
   have miss : PegModel.recognizeEnv grammar env (input.length + 6 + extra)
       (.lit "%%=" "'%%='") input = .ok none := by
     have missFuel : input.length + 6 + extra = (input.length + 5 + extra) + 1 := by omega
@@ -1266,7 +1665,7 @@ theorem ordinary_word_total (grammar : PegModel.Grammar) (env : PegModel.Params)
       some (input.drop "%%=".toList.length) else none) : PegModel.ParseResult) = .ok none
     rw [missPrefix]
     rfl
-  have ordinary := plus_nonclass_total grammar env ranges written input (1 + extra)
+  have ordinary := plus_nonclass_crlf_total grammar env ranges written input (1 + extra)
   have fuelEq : input.length + 5 + (1 + extra) = input.length + 6 + extra := by omega
   rw [fuelEq] at ordinary
   have outerEq : input.length + 7 + extra = (input.length + 6 + extra) + 1 := by omega
@@ -1276,14 +1675,23 @@ theorem ordinary_word_total (grammar : PegModel.Grammar) (env : PegModel.Params)
       (fun scope item rest => PegModel.recognizeEnv grammar scope (input.length + 6 + extra) item rest)
       _ env items input)
     [[.lit "%%=" "'%%='", special],
-      [.plus (.choice [[.notPred (.charClass ranges written), .any]])]] = _
+      [.plus (.choice [[.notPred (.charClass ranges written), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])]] = _
   simp only [PegModel.runChoices, PegModel.foldChoice, List.foldlM]
   rw [sequence_head_miss _ _ env (.lit "%%=" "'%%='") [special] _ miss]
   rw [run_sequence_plus]
   rw [ordinary]
   cases input with
   | nil => rfl
-  | cons c rest => rfl
+  | cons c rest =>
+      by_cases hr : c = '\r'
+      · subst c
+        cases rest with
+        | nil => rfl
+        | cons c2 rest2 =>
+            by_cases h2 : c2 = '\n'
+            · subst c2; rfl
+            · simp [h2, Except.bind, Except.pure, bind, pure]
+      · simp [hr, Except.bind, Except.pure, bind, pure]
 
 theorem generated_word_ordinary_total (input : List Char) (extra : Nat)
     (missPrefix : ("%%=".toList).isPrefixOf input = false) :
@@ -1291,22 +1699,23 @@ theorem generated_word_ordinary_total (input : List Char) (extra : Nat)
       (.ref "Word" []) input =
       .ok (match input with
         | [] => none
+        | '\r' :: '\n' :: _ => none
         | c :: rest => if ([(32, 32), (9, 9), (10, 10), (93, 93), (58, 58),
           (124, 124), (61, 61), (91, 91), (34, 34), (92, 92)] : List (Nat × Nat)).any
             (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi)
-          then none else some (rest.dropWhile (permitted
+          then none else some (wordTail
             [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58),
-             (124, 124), (61, 61), (91, 91), (34, 34), (92, 92)]))) := by
+             (124, 124), (61, 61), (91, 91), (34, 34), (92, 92)] rest)) := by
   have fuelEq : input.length + 8 + extra = (input.length + 7 + extra) + 1 := by omega
   rw [fuelEq]
   change PegModel.recognizeEnv Generated.pegGrammar [] (input.length + 7 + extra)
     (.choice [
       [.lit "%%=" "'%%='", .star (.choice [[.notPred (.charClass
         [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
-          (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|\\[\"\\\\]"), .any]])],
+          (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])],
       [.plus (.choice [[.notPred (.charClass
         [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
-          (61, 61), (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|=\\[\"\\\\]"), .any]])]])
+          (61, 61), (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|=\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])]])
     input = _
   exact ordinary_word_total Generated.pegGrammar []
     [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
@@ -1314,7 +1723,7 @@ theorem generated_word_ordinary_total (input : List Char) (extra : Nat)
     "[ \\t\\n\\]:|=\\[\"\\\\]"
     (.star (.choice [[.notPred (.charClass
       [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
-        (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|\\[\"\\\\]"), .any]]))
+        (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]))
     input extra missPrefix
 
 theorem literal_total (grammar : PegModel.Grammar) (env : PegModel.Params)
@@ -1631,44 +2040,163 @@ theorem generated_skip_all (input : List Char) (extra : Nat) :
   simp [PegModel.runSequence, star]
   rfl
 
+def skipLineExpected : List Char → List Char
+  | [] => []
+  | '\n' :: rest => '\n' :: rest
+  | '\r' :: '\n' :: rest => '\r' :: '\n' :: rest
+  | _ :: rest => skipLineExpected rest
+
+theorem not_nl_any (env : PegModel.Params) (fuel : Nat) (input : List Char) :
+    PegModel.recognizeEnv Generated.pegGrammar env (fuel + 7)
+      (.choice [[.notPred (.ref "Nl" []), .any]]) input =
+      .ok (match input with
+        | [] => none
+        | '\n' :: _ => none
+        | '\r' :: '\n' :: _ => none
+        | _ :: rest => some rest) := by
+  have nl := generated_nl_eval env (fuel + 1) input
+  have fuelEq : fuel + 1 + 4 = fuel + 5 := by omega
+  rw [fuelEq] at nl
+  have notNl : PegModel.recognizeEnv Generated.pegGrammar env (fuel + 6)
+      (.notPred (.ref "Nl" [])) input =
+      .ok (match input with
+        | '\r' :: '\n' :: _ => none
+        | '\n' :: _ => none
+        | _ => some input) := by
+    change (match PegModel.recognizeEnv Generated.pegGrammar env (fuel + 5) (.ref "Nl" []) input with
+      | Except.error reason => if PegModel.isLabelFailure reason then Except.ok (some input) else Except.error reason
+      | Except.ok none => Except.ok (some input)
+      | Except.ok (some _) => Except.ok none) = _
+    rw [nl]
+    cases input with
+    | nil => rfl
+    | cons c rest =>
+        by_cases hn : c = '\n'
+        · subst c; simp
+        · by_cases hr : c = '\r'
+          · subst c
+            cases rest with
+            | nil => simp [hn]
+            | cons c2 rest2 =>
+                by_cases h2 : c2 = '\n'
+                · subst c2; simp
+                · simp [h2]
+          · simp [hn, hr]
+  change PegModel.runChoices
+    (fun items => PegModel.runSequence
+      (fun scope item rest => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 6) item rest)
+      _ env items input) [[.notPred (.ref "Nl" []), .any]] = _
+  cases input with
+  | nil => simp only [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, notNl, List.foldlM, Except.map, Except.bind, pure]; rfl
+  | cons c rest =>
+      have anyHit : PegModel.recognizeEnv Generated.pegGrammar env (fuel + 6) .any (c :: rest) = .ok (some rest) := rfl
+      by_cases hn : c = '\n'
+      · subst c
+        simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, notNl]; rfl
+      · by_cases hr : c = '\r'
+        · subst c
+          cases rest with
+          | nil =>
+              simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, notNl, anyHit, hn]; rfl
+          | cons c2 rest2 =>
+              by_cases h2 : c2 = '\n'
+              · subst c2
+                simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, notNl]; rfl
+              · simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, notNl, anyHit, h2]; rfl
+        · simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, notNl, anyHit, hn, hr]; rfl
+
+theorem star_not_nl_total (input : List Char) (extra : Nat) :
+    PegModel.recognizeEnv Generated.pegGrammar [] (input.length + 8 + extra)
+      (.star (.choice [[.notPred (.ref "Nl" []), .any]])) input =
+      .ok (some (skipLineExpected input)) := by
+  induction input with
+  | nil =>
+      have child := not_nl_any [] extra []
+      have fuelEq : extra + 7 = 7 + extra := by omega
+      rw [fuelEq] at child
+      simp only [List.length_nil, Nat.zero_add]
+      have outerEq : 8 + extra = (7 + extra) + 1 := by omega
+      rw [outerEq]
+      change (match PegModel.recognizeEnv Generated.pegGrammar [] (7 + extra)
+          (.choice [[.notPred (.ref "Nl" []), .any]]) [] with
+        | Except.error reason => Except.error reason
+        | Except.ok none => Except.ok (some [])
+        | Except.ok (some next) =>
+            if next.length < 0 then
+              PegModel.recognizeEnv Generated.pegGrammar [] (7 + extra)
+                (.star (.choice [[.notPred (.ref "Nl" []), .any]])) next
+            else Except.error "zero-width repetition") = _
+      rw [child]
+      rfl
+  | cons c rest ih =>
+      have child := not_nl_any [] (rest.length + 1 + extra) (c :: rest)
+      have fuelEq : rest.length + 1 + extra + 7 = rest.length + 8 + extra := by omega
+      rw [fuelEq] at child
+      have outerEq : (c :: rest).length + 8 + extra = (rest.length + 8 + extra) + 1 := by
+        simp [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm]
+      rw [outerEq]
+      change (match PegModel.recognizeEnv Generated.pegGrammar [] (rest.length + 8 + extra)
+          (.choice [[.notPred (.ref "Nl" []), .any]]) (c :: rest) with
+        | Except.error reason => Except.error reason
+        | Except.ok none => Except.ok (some (c :: rest))
+        | Except.ok (some next) =>
+            if next.length < (c :: rest).length then
+              PegModel.recognizeEnv Generated.pegGrammar [] (rest.length + 8 + extra)
+                (.star (.choice [[.notPred (.ref "Nl" []), .any]])) next
+            else Except.error "zero-width repetition") = _
+      rw [child]
+      by_cases hn : c = '\n'
+      · subst c; simp [skipLineExpected]
+      · by_cases hr : c = '\r'
+        · subst c
+          cases rest with
+          | nil =>
+              simpa [skipLineExpected, hn] using ih
+          | cons c2 rest2 =>
+              by_cases h2 : c2 = '\n'
+              · subst c2; simp [skipLineExpected]
+              · simpa [skipLineExpected, h2] using ih
+        · simp [skipLineExpected, hn, hr, ih]
+
 theorem generated_skip_line (input : List Char) (extra : Nat) :
-    PegModel.recognizeEnv Generated.pegGrammar [] (input.length + 7 + extra)
+    PegModel.recognizeEnv Generated.pegGrammar [] (input.length + 10 + extra)
       (.ref "SkipLine" []) input =
-      .ok (some (input.dropWhile (permitted [(10, 10)]))) := by
-  have refFuel : input.length + 7 + extra = (input.length + 6 + extra) + 1 := by omega
+      .ok (some (skipLineExpected input)) := by
+  have refFuel : input.length + 10 + extra = (input.length + 9 + extra) + 1 := by omega
   rw [refFuel]
-  change PegModel.recognizeEnv Generated.pegGrammar [] (input.length + 6 + extra)
-    (.choice [[.star (.choice [[.notPred (.charClass [(10, 10)] "[\\n]"), .any]])]]) input = _
-  have choiceFuel : input.length + 6 + extra = (input.length + 5 + extra) + 1 := by omega
+  change PegModel.recognizeEnv Generated.pegGrammar [] (input.length + 9 + extra)
+    (.choice [[.star (.choice [[.notPred (.ref "Nl" []), .any]])]]) input = _
+  have choiceFuel : input.length + 9 + extra = (input.length + 8 + extra) + 1 := by omega
   rw [choiceFuel]
   change PegModel.runChoices
     (fun items => PegModel.runSequence
-      (fun scope item rest => PegModel.recognizeEnv Generated.pegGrammar scope (input.length + 5 + extra) item rest)
+      (fun scope item rest => PegModel.recognizeEnv Generated.pegGrammar scope (input.length + 8 + extra) item rest)
       _ [] items input)
-    [[.star (.choice [[.notPred (.charClass [(10, 10)] "[\\n]"), .any]])]] = _
+    [[.star (.choice [[.notPred (.ref "Nl" []), .any]])]] = _
   simp only [PegModel.runChoices, PegModel.foldChoice, List.foldlM]
-  have star := star_nonclass_total Generated.pegGrammar [] [(10, 10)] "[\\n]" input extra
+  have star := star_not_nl_total input extra
   simp [PegModel.runSequence, star]
   rfl
 
 def codeLineExpected (input : List Char) : Option (List Char) :=
-  match input.dropWhile (permitted [(10, 10)]) with
+  match skipLineExpected input with
+  | '\r' :: '\n' :: rest => some rest
   | '\n' :: rest => some rest
   | _ => none
 
 theorem code_line_sequence (input : List Char) (extra : Nat)
     (boundLength : PegModel.Params → PegModel.Expr → List Char → Except String (Option Nat)) :
     PegModel.runSequence
-      (fun scope item rest => PegModel.recognizeEnv Generated.pegGrammar scope (input.length + 5 + extra) item rest)
+      (fun scope item rest => PegModel.recognizeEnv Generated.pegGrammar scope (input.length + 8 + extra) item rest)
       boundLength []
-      [.star (.choice [[.notPred (.charClass [(10, 10)] "[\\n]"), .any]]), .ref "Nl" []]
+      [.star (.choice [[.notPred (.ref "Nl" []), .any]]), .ref "Nl" []]
       input = .ok (codeLineExpected input) := by
-  let suffix := input.dropWhile (permitted [(10, 10)])
-  have star := star_nonclass_total Generated.pegGrammar [] [(10, 10)] "[\\n]" input extra
-  have suffixEq : input.dropWhile (permitted [(10, 10)]) = suffix := rfl
+  let suffix := skipLineExpected input
+  have star := star_not_nl_total input extra
+  have suffixEq : skipLineExpected input = suffix := rfl
   rw [suffixEq] at star
-  have nl := generated_nl_eval [] (input.length + 1 + extra) suffix
-  have fuelEq : input.length + 1 + extra + 4 = input.length + 5 + extra := by omega
+  have nl := generated_nl_eval [] (input.length + 4 + extra) suffix
+  have fuelEq : input.length + 4 + extra + 4 = input.length + 8 + extra := by omega
   rw [fuelEq] at nl
   unfold codeLineExpected
   rw [suffixEq]
@@ -1678,31 +2206,42 @@ theorem code_line_sequence (input : List Char) (extra : Nat)
       simp [PegModel.runSequence, star, nl, hs] <;> rfl
   | cons c rest =>
       rw [hs] at nl
-      by_cases hc : c = '\n'
+      by_cases hn : c = '\n'
       · subst c
         simp [PegModel.runSequence, star, nl, hs] <;> rfl
-      · simp [PegModel.runSequence, star, nl, hs, hc] <;> rfl
+      · by_cases hr : c = '\r'
+        · subst c
+          cases rest with
+          | nil =>
+              simp [PegModel.runSequence, star, nl, hs] <;> rfl
+          | cons c2 rest2 =>
+              by_cases h2 : c2 = '\n'
+              · subst c2
+                simp [PegModel.runSequence, star, nl, hs] <;> rfl
+              · simp [PegModel.runSequence, star, nl, hs, h2] <;> rfl
+        · simp [PegModel.runSequence, star, nl, hs, hn, hr] <;> rfl
 
 theorem generated_code_line (input : List Char) (extra : Nat) :
-    PegModel.recognizeEnv Generated.pegGrammar [] (input.length + 7 + extra)
+    PegModel.recognizeEnv Generated.pegGrammar [] (input.length + 10 + extra)
       (.ref "CodeLine" []) input = .ok (codeLineExpected input) := by
-  have refFuel : input.length + 7 + extra = (input.length + 6 + extra) + 1 := by omega
+  have refFuel : input.length + 10 + extra = (input.length + 9 + extra) + 1 := by omega
   rw [refFuel]
-  change PegModel.recognizeEnv Generated.pegGrammar [] (input.length + 6 + extra)
-    (.choice [[.star (.choice [[.notPred (.charClass [(10, 10)] "[\\n]"), .any]]),
+  change PegModel.recognizeEnv Generated.pegGrammar [] (input.length + 9 + extra)
+    (.choice [[.star (.choice [[.notPred (.ref "Nl" []), .any]]),
       .ref "Nl" []]]) input = _
-  have choiceFuel : input.length + 6 + extra = (input.length + 5 + extra) + 1 := by omega
+  have choiceFuel : input.length + 9 + extra = (input.length + 8 + extra) + 1 := by omega
   rw [choiceFuel]
   change PegModel.runChoices
     (fun items => PegModel.runSequence
-      (fun scope item rest => PegModel.recognizeEnv Generated.pegGrammar scope (input.length + 5 + extra) item rest)
+      (fun scope item rest => PegModel.recognizeEnv Generated.pegGrammar scope (input.length + 8 + extra) item rest)
       _ [] items input)
-    [[.star (.choice [[.notPred (.charClass [(10, 10)] "[\\n]"), .any]]), .ref "Nl" []]] = _
+    [[.star (.choice [[.notPred (.ref "Nl" []), .any]]), .ref "Nl" []]] = _
   simp only [PegModel.runChoices, PegModel.foldChoice, List.foldlM]
   rw [code_line_sequence input extra]
   rfl
 
 example : codeLineExpected "abc\nnext".toList = some "next".toList := by rfl
+example : codeLineExpected "abc\r\nnext".toList = some "next".toList := by rfl
 example : codeLineExpected "abc".toList = none := by rfl
 
 theorem seventhHashFails (extra : Nat) (tail : List Char) :
