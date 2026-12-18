@@ -23,7 +23,7 @@ import Golem.Syntax (FileId (..), mkSpan)
 -- one set of columns, as the removed paginate of golem-layout was (root
 -- ADR 0495).
 paginate :: Int -> Int -> [Flow] -> [PageOut]
-paginate columns = paginateHardPrefixes mempty (\_ _ _ _ -> []) mempty maxBound 1 (ColumnSet columns 0 0 0)
+paginate columns = paginateHardPrefixes (PageBreaking 1 1) mempty (\_ _ _ _ -> []) mempty maxBound 1 (ColumnSet columns 0 0 0)
 
 lines' :: Int -> Int -> [LineBox]
 lines' base n = [LineBox (base + i) [] [] [] 0 | i <- [0 .. n - 1]]
