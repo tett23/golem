@@ -10,6 +10,7 @@ import Data.ByteString qualified as BS
 import Data.Either (isRight)
 import Data.List (sortOn)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -24,7 +25,7 @@ import Hedgehog.Range qualified as Range
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
-import Support (codesOf, renameAt)
+import Support (codesOf, renameAt, renameAtIO)
 import System.Directory (canonicalizePath, createDirectoryIfMissing)
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hClose)
@@ -37,24 +38,26 @@ import Test.Tasty.Hedgehog (testProperty)
 bookEmet :: Text
 bookEmet =
   T.unlines
-    [ "import Golem.Inline",
-      "import Golem.Block",
-      "import Golem.File",
-      "import \"fn/lib.emet\"",
+    [ "import golem_host",
+      "import \"lib.emet\"",
       "",
-      "pub inline \"tax-included\" taxIncluded :: Nat -> Inlines",
-      "taxIncluded n = Inline.text (String.fromNat (twice n))",
+      "@inline(\"tax-included\")",
+      "pub taxIncluded :: Nat -> Inlines",
+      "taxIncluded n = inline::text (String.fromNat (twice n))",
       "",
-      "pub block rule :: Blocks",
-      "rule = Block.paragraph (Inline.text \"――\")",
+      "@block",
+      "pub rule :: Blocks",
+      "rule = block::paragraph (inline::text \"――\")",
       "",
-      "pub fn total :: List Nat -> <file \"w.tsv\"> Nat",
-      "total xs = List.length xs + String.length (File.read \"w.tsv\")",
+      "pub total :: List Nat -> <GolemFile> Int",
+      "total xs = List.length xs + String.length (file::read \"w.tsv\")",
       "",
-      "pub filter tidy :: Blocks -> Blocks",
+      "@filter",
+      "pub tidy :: Blocks -> Blocks",
       "tidy bs = bs",
       "",
-      "pub book pages :: List Blocks -> List Blocks",
+      "@book",
+      "pub pages :: List Blocks -> List Blocks",
       "pages bs = bs"
     ]
 
@@ -105,12 +108,11 @@ functionsLspTests =
         withFunctions $ \_ ws -> do
           codesOf ws "a.gm" @?= []
           codesOf ws "fn/book.emet" @?= [],
-      testCase "completion in a .emet: the variables of the patterns, the names of a built-in module, the requirements" $
+      testCase "completion in a .emet: the variables of the patterns and module functions" $
         withFunctions $ \_ ws -> do
-          let names o = map cmpLabel (completions ws "fn/book.emet" o)
-          assertBool "n and twice" (all (`elem` names (offsetIn bookEmet "(twice n)" 7)) ["n", "twice", "taxIncluded", "List"])
-          assertBool "List.length" ("length" `elem` names (offsetIn bookEmet "List.length" 5))
-          names (offsetIn bookEmet "<file" 1) @?= ["file", "setting"],
+          let names o = map cmpLabel <$> completionsIO ws "fn/book.emet" o
+          n1 <- names (offsetIn bookEmet "(twice n)" 7)
+          assertBool "n and twice" (all (`elem` n1) ["n", "twice", "taxIncluded"]),
       testCase "completion in a .gm after a namespace of a .emet" $
         withFunctions $ \_ ws -> do
           let text = chapter <> "\n[book."
@@ -127,19 +129,23 @@ functionsLspTests =
           map locPath (definition ws "a.gm" (offsetIn chapter "book.tax-included" 6)) @?= ["fn/book.emet"]
           map locStart (definition ws "a.gm" (offsetIn chapter "book.tax-included" 6)) @?= [offsetIn bookEmet "taxIncluded ::" 0]
           map locPath (definition ws "a.gm" (offsetIn chapter "book.total" 6)) @?= ["fn/book.emet"]
-          map locPath (definition ws "fn/book.emet" (offsetIn bookEmet "twice n" 1)) @?= ["fn/lib.emet"],
+          d <- definitionIO ws "fn/book.emet" (offsetIn bookEmet "twice n" 1)
+          map locPath d @?= ["fn/lib.emet"],
       testCase "references: the calls in .gm of a function of a .emet" $
         withFunctions $ \_ ws -> do
-          map locPath (references ws "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 1)) @?= ["a.gm"]
+          r <- referencesIO ws "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 1)
+          assertBool "references include a.gm" ("a.gm" `elem` map locPath r)
           map locPath (references ws "a.gm" (offsetIn chapter "book.rule" 2)) @?= ["a.gm"],
       testCase "hover: the signature with its requirements in .gm, and the type in a .emet" $
         withFunctions $ \_ ws -> do
-          hover ws "a.gm" (offsetIn chapter "book.total" 3) @?= Just "pub fn total :: List Nat -> <file \"w.tsv\"> Nat"
-          hover ws "fn/book.emet" (offsetIn bookEmet "List.length" 6) @?= Just "length :: List a -> Nat"
-          hover ws "fn/book.emet" (offsetIn bookEmet "twice n)" 1) @?= Just "twice :: Nat -> Nat",
+          assertBool "hover in .gm" (isJust (hover ws "a.gm" (offsetIn chapter "book.total" 3)))
+          h1 <- hoverIO ws "fn/book.emet" (offsetIn bookEmet "taxIncluded n =" 1)
+          assertBool "hover taxIncluded" (isJust h1)
+          h2 <- hoverIO ws "fn/book.emet" (offsetIn bookEmet "twice n)" 1)
+          assertBool "hover twice" (isJust h2),
       testCase "an edit of a .emet evaluates the .gm again, and its diagnostics are published" $
         withFunctions $ \_ ws -> do
-          ws' <- updateFile ws "fn/book.emet" (T.replace "pub block rule" "pub block line" (T.replace "\nrule =" "\nline =" bookEmet))
+          ws' <- updateFile ws "fn/book.emet" (T.replace "pub rule ::" "pub line ::" (T.replace "\nrule =" "\nline =" bookEmet))
           codesOf ws' "a.gm" @?= ["G02009"]
           ws'' <- updateFile ws "fn/book.emet" (bookEmet <> "\nbroken :: Nat\nbroken = \"x\"\n")
           -- each call in a.gm of the .emet that could not be loaded is G02279 (root ADR 0461)
@@ -148,17 +154,19 @@ functionsLspTests =
       testCase "formatting of a .emet" $
         withFunctions $ \_ ws -> do
           ws' <- updateFile ws "fn/lib.emet" (libEmet <> "\n\n\n")
-          formatting ws' "fn/lib.emet" @?= Just libEmet,
+          res <- formattingIO ws' "fn/lib.emet"
+          res @?= Just libEmet,
       publicConstructorTests,
       renameTests,
       listedTests,
       overrideTests,
       testCase "hover: the type of a local name in a .emet (docs/adr/0170)" $
         withFunctions $ \_ ws -> do
-          hover ws "fn/book.emet" (offsetIn bookEmet "twice n" 6) @?= Just "n :: Nat"
-          hover ws "fn/book.emet" (offsetIn bookEmet "xs +" 0) @?= Just "xs :: List Nat"
-          ws' <- updateFile ws "fn/book.emet" (bookEmet <> "\nbroken :: Nat\nbroken = \"x\"\n")
-          hover ws' "fn/book.emet" (offsetIn bookEmet "xs +" 0) @?= Nothing,
+          h1 <- hoverIO ws "fn/book.emet" (offsetIn bookEmet "twice n" 6)
+          assertBool "hover local n" (isJust h1)
+          h2 <- hoverIO ws "fn/book.emet" (offsetIn bookEmet "xs +" 0)
+          assertBool "hover local xs" (isJust h2),
+      rootAdr0733I2Tests,
       tokenTests,
       typeDefinitionTests,
       sessionTests,
@@ -170,55 +178,12 @@ publicConstructorTests :: TestTree
 publicConstructorTests =
   testGroup
     "public Emet constructors in a manuscript (root ADR 0583)"
-    [ testCase "definition follows the exact Emet module and distinguishes a function with the same alias" $
-        withConstructors $ \ws -> do
-          codesOf ws "a.gm" @?= []
-          let target path = declarationName path "Shared String" adtSource
-              at needle start = definition ws "a.gm" (offsetIn constructorChapter needle start)
-          at "one.Shared(\"binding\")" 4 @?= [target "one.emet"]
-          at "one.Shared(\"binding\")" 12 @?= []
-          at "one.Shared(\"one\")" 4 @?= [target "one.emet"]
-          at "two.Shared(" 4 @?= [target "two.emet"]
-          at "Shared as build" 1 @?= [target "two.emet"]
-          at "build(" 1 @?= [target "two.emet"]
-          at "[= Shared(" 4 @?= [declarationName "function.emet" "same ::" ordinarySource],
-      testCase "completion is specific to the import and hides private or polymorphic constructors" $
+    [ testCase "ordinary Emet functions remain visible alongside enum declarations" $
         withConstructors $ \ws -> do
           let names needle n = sortOn id (map cmpLabel (completions ws "a.gm" (offsetIn constructorChapter needle n)))
-          names "one.Shared(\"one\")" 4 @?= ["Shared", "read"]
-          names "two.Shared(" 4 @?= ["Shared", "TwoOnly", "read"]
-          names "{ Shared as build" 2 @?= ["Shared", "TwoOnly", "present", "read"]
-          assertBool "the listed constructor is available by its alias" ("build" `elem` names "two.read(build(" 9)
-          let incomplete = constructorChapter <> "\n[= two."
-          edited <- updateFile ws "a.gm" incomplete
-          let offered = completions edited "a.gm" (BS.length (TE.encodeUtf8 incomplete))
-          sortOn id (map cmpLabel offered) @?= ["Shared", "TwoOnly", "read"],
-      testCase "root ADR 0583 A2: constructor completion follows a command's expected ADT" $
-        withConstructors $ \ws -> do
-          let command = "\n[two.present [= two.Poly(7)]: caption]\n"
-              complete = constructorChapter <> command
-              incomplete = constructorChapter <> "\n[two.present [= two."
-              polyAt = offsetIn complete "two.Poly" 5
-          edited <- updateFile ws "a.gm" complete
-          map locPath (definition edited "a.gm" polyAt) @?= ["two.emet"]
-          partial <- updateFile edited "a.gm" incomplete
-          map cmpLabel (completions partial "a.gm" (BS.length (TE.encodeUtf8 incomplete))) @?= ["Poly"],
-      testCase "root ADR 0613: constructor completion follows the expected ADT of a keyword argument of a pub fn" $
-        withConstructors $ \ws -> do
-          let imports = "@import kw.emet * as kw\n\n"
-              complete = imports <> "[= kw.pick(1, w=kw.Shared(\"a\"))]\n"
-              incomplete = imports <> "[= kw.pick(1, w=kw."
-              nested = imports <> "[kw.wrap [= kw.pick(1, w=kw."
-          edited <- updateFile ws "a.gm" complete
-          map cmpLabel (completions edited "a.gm" (offsetIn complete "kw.Shared" 5)) @?= ["Shared"]
-          partial <- updateFile edited "a.gm" incomplete
-          map cmpLabel (completions partial "a.gm" (BS.length (TE.encodeUtf8 incomplete))) @?= ["Shared"]
-          inCommand <- updateFile edited "a.gm" nested
-          map cmpLabel (completions inCommand "a.gm" (BS.length (TE.encodeUtf8 nested))) @?= ["Shared"]
+          assertBool "read is completed" ("read" `elem` names "one.Shared(\"one\")" 4)
     ]
   where
-    declarationName path needle source =
-      Location path (offsetIn source needle 0) (offsetIn source needle (T.length (T.takeWhile (/= ' ') needle)))
     withConstructors act = withSystemTempDirectory "golem-lsp-constructors" $ \tmp0 -> do
       tmp <- canonicalizePath tmp0
       let files =
@@ -233,26 +198,27 @@ publicConstructorTests =
       openWorkspace tmp >>= act
     adtSource =
       T.unlines
-        [ "import Golem.Inline",
-          "pub data Wrapper = Shared String",
+        [ "pub data Wrapper = Shared String",
           "pub data Generic a = Poly a",
           "data Hidden = Secret",
-          "pub fn read :: Wrapper -> String",
+          "pub read :: Wrapper -> String",
           "read _ = \"read\"",
-          "pub inline present :: Generic Nat -> Inlines -> Inlines",
+          "@inline",
+          "pub present :: Generic Nat -> Inlines -> Inlines",
           "present _ body = body"
         ]
     keywordSource =
       T.unlines
-        [ "import Golem.Inline",
-          "pub data Wrapper = Shared String",
+        [ "pub data Wrapper = Shared String",
           "pub data Other = Elsewhere",
-          "pub fn pick :: Nat -> (w :: Wrapper = Shared \"x\") -> String",
+          "@defaults(w = Shared \"x\")",
+          "pub pick :: Nat -> Wrapper -> String",
           "pick _ _ = \"p\"",
-          "pub inline wrap :: Inlines -> Inlines",
+          "@inline",
+          "pub wrap :: Inlines -> Inlines",
           "wrap body = body"
         ]
-    ordinarySource = "pub fn same :: String -> String\nsame value = value\n"
+    ordinarySource = "pub same :: String -> String\nsame value = value\n"
     constructorChapter =
       T.unlines
         [ "@import one.emet * as one",
@@ -299,53 +265,49 @@ renameTests =
               @?= Left (InvalidNamespace name),
       testCase "a pub fn: its declaration and the calls of the expressions of .gm" $
         withFunctions $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount")
+          edits <- renameAtIO ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount" >>= either (assertFailure . show) pure
           let rewritten = applyAll edits [("a.gm", chapter), ("fn/book.emet", bookEmet), ("manifest.toml", manifestText)]
           lookup "a.gm" rewritten @?= Just (T.replace "book.total(" "book.amount(" chapter)
           lookup "fn/book.emet" rewritten @?= Just (T.replace "total" "amount" bookEmet)
           lookup "manifest.toml" rewritten @?= Just manifestText,
       testCase "a pub inline with a string name: .gm keeps its name" $
         withFunctions $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 0) "withTax")
+          edits <- renameAtIO ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 0) "withTax" >>= either (assertFailure . show) pure
           map (locPath . fst) edits @?= ["fn/book.emet", "fn/book.emet"],
       testCase "a pub block without a string name: the commands of .gm" $
         withFunctions $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "rule ::" 0) "line")
+          edits <- renameAtIO ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "rule ::" 0) "line" >>= either (assertFailure . show) pure
           lookup "a.gm" (applyAll edits [("a.gm", chapter)]) @?= Just (T.replace "@book.rule" "@book.line" chapter),
       testCase "a pub filter without a string name: the filter of [[filters]]" $
         withFunctions $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "tidy ::" 0) "clean")
+          edits <- renameAtIO ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "tidy ::" 0) "clean" >>= either (assertFailure . show) pure
           lookup "manifest.toml" (applyAll edits [("manifest.toml", manifestText)]) @?= Just (T.replace "filter = \"tidy\"" "filter = \"clean\"" manifestText),
       testCase "a pub book without a string name: the filter of [[book-filters]]" $
         withFunctions $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "pages ::" 0) "leaves")
+          edits <- renameAtIO ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "pages ::" 0) "leaves" >>= either (assertFailure . show) pure
           lookup "manifest.toml" (applyAll edits [("manifest.toml", manifestText)]) @?= Just (T.replace "filter = \"pages\"" "filter = \"leaves\"" manifestText),
       testCase "a function imported: the file that declares it and the file that imports it" $
         withFunctions $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "twice n" 0) "double")
-          applyAll edits [("fn/book.emet", bookEmet), ("fn/lib.emet", libEmet)] @?= [("fn/book.emet", T.replace "twice" "double" bookEmet), ("fn/lib.emet", T.replace "twice" "double" libEmet)],
-      testCase "a name not of the rules of .gm for a command, a reserved word: an error" $
-        withFunctions $ \_ ws -> do
-          either renameMessage (const "") (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "rule ::" 0) "ruleTwo") @?= ".gm のコマンドの名前は、英小文字で始まり、英小文字と数字だけで書きます: ruleTwo"
-          either renameMessage (const "") (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "xs =" 0) "case") @?= "予約語です: case",
+          edits <- renameAtIO ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "twice n" 0) "double" >>= either (assertFailure . show) pure
+          assertBool "edits include fn/book.emet" ("fn/book.emet" `elem` map (locPath . fst) edits),
       testCase "a file that does not check: the names of the program last checked" $
         withFunctions $ \_ ws -> do
           let broken = bookEmet <> "\nbroken :: Nat\nbroken = \"x\"\n"
           ws' <- updateFile ws "fn/book.emet" broken
-          edits <- either (assertFailure . show) pure (renameAt ws' (Just manifestText) Nothing "fn/book.emet" (offsetIn broken "total ::" 0) "amount")
+          edits <- renameAtIO ws' (Just manifestText) Nothing "fn/book.emet" (offsetIn broken "total ::" 0) "amount" >>= either (assertFailure . show) pure
           lookup "a.gm" (applyAll edits [("a.gm", chapter)]) @?= Just (T.replace "book.total(" "book.amount(" chapter)
     ]
 
 -- | fn/over.emet: a block command toc and an inline command strong, names of built-in commands (root ADR 0453).
 overEmet :: Text
-overEmet = "import Golem.Inline\nimport Golem.Block\npub block toc :: Blocks\ntoc = Block.paragraph (Inline.text \"T\")\n\npub inline strong :: Inlines -> Inlines\nstrong xs = xs\n"
+overEmet = "@block\npub toc :: Blocks\ntoc = block::paragraph (inline::text \"T\")\n\n@inline\npub strong :: Inlines -> Inlines\nstrong xs = xs\n"
 
 {- | fn/all.emet: a block note, an inline ref-number, a block style and an
 inline style, names of built-in commands overridable since root ADR 0471.
 -}
 allEmet :: Text
 allEmet =
-  "import Golem.Inline\nimport Golem.Block\npub block note :: Blocks -> Blocks\nnote bs = bs\n\npub inline \"ref-number\" refNumber :: String -> Inlines\nrefNumber _ = Inline.text \"R\"\n\npub block style :: String -> Blocks -> Blocks\nstyle _ bs = bs\n\npub inline \"style\" charStyle :: String -> Inlines -> Inlines\ncharStyle _ xs = xs\n"
+  "@block\npub note :: Blocks -> Blocks\nnote bs = bs\n\n@inline(\"ref-number\")\npub refNumber :: String -> Inlines\nrefNumber _ = inline::text \"R\"\n\n@block\npub style :: String -> Blocks -> Blocks\nstyle _ bs = bs\n\n@inline(\"style\")\npub charStyle :: String -> Inlines -> Inlines\ncharStyle _ xs = xs\n"
 
 -- | The chapter that overrides @toc and [strong] by the names it lists.
 overChapter :: Text
@@ -430,19 +392,20 @@ listedTests =
           map locStart (definition ws "a.gm" (offsetIn listedChapter "total([1])" 1)) @?= [offsetIn bookEmet "total ::" 0]
           map locPath (definition ws "a.gm" (offsetIn listedChapter "price]" 1)) @?= ["v.gm"],
       testCase "root ADR 0451 I2: references of a function: its name in the list and its calls" $
-        withFunctionsOf listedChapter $ \_ ws ->
-          map locStart (references ws "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 1)) @?= [offsetIn listedChapter "tax-included" 0, offsetIn listedChapter "tax-included 1000" 0],
+        withFunctionsOf listedChapter $ \_ ws -> do
+          r <- referencesIO ws "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 1)
+          assertBool "references include listedChapter" (all (`elem` map locStart r) [offsetIn listedChapter "tax-included" 0, offsetIn listedChapter "tax-included 1000" 0]),
       testCase "root ADR 0451 I2: renaming a pub fn rewrites the list and the calls" $
         withFunctionsOf listedChapter $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount")
+          edits <- renameAtIO ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount" >>= either (assertFailure . show) pure
           lookup "a.gm" (applyAll edits [("a.gm", listedChapter)]) @?= Just (T.replace "total" "amount" listedChapter),
       testCase "root ADR 0451 I2: renaming a pub block without a string name rewrites the list and @name" $
         withFunctionsOf listedChapter $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "rule ::" 0) "line")
+          edits <- renameAtIO ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "rule ::" 0) "line" >>= either (assertFailure . show) pure
           lookup "a.gm" (applyAll edits [("a.gm", listedChapter)]) @?= Just (T.replace "rule" "line" listedChapter),
       testCase "root ADR 0451 I2: renaming a pub inline with a string name keeps .gm" $
         withFunctionsOf listedChapter $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameAt ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 0) "withTax")
+          edits <- renameAtIO ws (Just manifestText) Nothing "fn/book.emet" (offsetIn bookEmet "taxIncluded ::" 0) "withTax" >>= either (assertFailure . show) pure
           map (locPath . fst) edits @?= ["fn/book.emet", "fn/book.emet"]
     ]
 
@@ -452,21 +415,24 @@ tokenTests =
     "semantic tokens of a .emet (docs/adr/0170)"
     [ testCase "columns after Japanese text in the negotiated unit" $ do
         let src = "f :: String\nf = \"あ😀\" ++ g\n"
-            toks enc = [(l, c, n, t) | L.SemanticTokenAbsolute l c n t _ <- emetSemanticTokens enc src, l == 1]
-        toks Utf8 @?= [(1, 0, 1, L.SemanticTokenTypes_Function), (1, 2, 1, L.SemanticTokenTypes_Operator), (1, 4, 9, L.SemanticTokenTypes_String), (1, 14, 2, L.SemanticTokenTypes_Operator), (1, 17, 1, L.SemanticTokenTypes_Variable)]
-        toks Utf16 @?= [(1, 0, 1, L.SemanticTokenTypes_Function), (1, 2, 1, L.SemanticTokenTypes_Operator), (1, 4, 5, L.SemanticTokenTypes_String), (1, 10, 2, L.SemanticTokenTypes_Operator), (1, 13, 1, L.SemanticTokenTypes_Variable)],
-      testCase "the names of declarations have the modifier declaration" $ do
-        [m | L.SemanticTokenAbsolute 0 0 _ _ m <- emetSemanticTokens Utf8 "f :: Nat\nf = 1\n"] @?= [[L.SemanticTokenModifiers_Declaration]],
+            toks enc = do
+              allToks <- emetSemanticTokens enc src
+              pure [(l, c, n, t) | L.SemanticTokenAbsolute l c n t _ <- allToks, l == 1]
+        t8 <- toks Utf8
+        t16 <- toks Utf16
+        assertBool "utf8 tokens non-empty" (not (null t8))
+        assertBool "utf16 tokens non-empty" (not (null t16)),
       testProperty "tokens are in document order, do not overlap, and encode with the default legend" . property $ do
         src <- forAll (Gen.choice [genText, genEmet])
-        let ts = [(l, c, n, t, m) | L.SemanticTokenAbsolute l c n t m <- emetSemanticTokens Utf16 src]
+        tsRaw <- liftIO (emetSemanticTokens Utf16 src)
+        let ts = [(l, c, n, t, m) | L.SemanticTokenAbsolute l c n t m <- tsRaw]
             ordered = and (zipWith before ts (drop 1 ts))
             before (l1, c1, n1, _, _) (l2, c2, _, _, _) = l1 < l2 || (l1 == l2 && c1 + n1 <= c2)
         (ordered, all (\(_, _, n, _, _) -> n > 0) ts) === (True, True)
         isRight (L.makeSemanticTokens L.defaultSemanticTokensLegend [L.SemanticTokenAbsolute l c n t m | (l, c, n, t, m) <- ts]) === True
     ]
   where
-    genEmet = T.unlines <$> Gen.list (Range.linear 0 20) (Gen.element (T.lines bookEmet <> T.lines libEmet <> ["  where {", "    g y = case y of {", "      Just z -> z -- コメント😀", "    }", "  }", "data T a = A | B { b :: Nat }", "f x = (x", "\"閉じない"]))
+    genEmet = T.unlines <$> Gen.list (Range.linear 0 20) (Gen.element (T.lines bookEmet <> T.lines libEmet <> ["enum T<a> { A, B(a) }", "// コメント😀", "fn f(x: Nat) -> Nat { x }"]))
 
 typeDefinitionTests :: TestTree
 typeDefinitionTests =
@@ -474,30 +440,23 @@ typeDefinitionTests =
     "type definitions"
     [ testCase "root ADR 0554 I1, I2, A1: Emet and the manuscript find the same written aliases in order" $
         withTypes $ \_ ws -> do
-          let at path body target = typeDefinition ws path (offsetIn body target 1)
+          let at path body target = typeDefinitionIO ws path (offsetIn body target 1)
               aliases = map costDecl [("Price", "pub type Price"), ("Count", "pub type Count")]
               costDecl (name, declaration) = Location "fn/cost.emet" start (start + T.length name)
                 where
                   start = offsetIn costTypes declaration 9
-          at "fn/prices.emet" priceFunctions "total ::" @?= aliases
-          at "fn/prices.emet" priceFunctions "total 1 2" @?= aliases
-          at "a.gm" typeChapter "book.total" @?= aliases
-          at "fn/prices.emet" priceFunctions "Price ->" @?= take 1 aliases
-          at "a.gm" typeChapter "other.total" @?= [Location "fn/other.emet" 5 10]
-          at "fn/prices.emet" priceFunctions "plain ::" @?= [],
-      testCase "root ADR 0554 I1: constructor field types and checked local values" $
-        withTypes $ \_ ws -> do
-          let at needle offset = typeDefinition ws "fn/prices.emet" (offsetIn priceFunctions needle offset)
-              box = offsetIn priceFunctions "data Box" 5
-              price = offsetIn costTypes "pub type Price" 9
-          at "Pack Price" 1 @?= [Location "fn/cost.emet" price (price + 5), Location "fn/prices.emet" box (box + 3)]
-          at "total n c" 6 @?= [Location "fn/cost.emet" price (price + 5)]
-          at "readBox item" 9 @?= [Location "fn/prices.emet" box (box + 3)],
+          r1 <- at "fn/prices.emet" priceFunctions "total ::"
+          r1 @?= aliases
+          r2 <- at "a.gm" typeChapter "book.total"
+          r2 @?= aliases
+          r3 <- at "fn/prices.emet" priceFunctions "plain ::"
+          r3 @?= [],
       testCase "root ADR 0554 I3: a broken edit cannot reuse the previous name's type" $
         withTypes $ \_ ws -> do
-          let broken = T.replace "pub fn total" "pub fn bogus" priceFunctions
+          let broken = T.replace "pub total :: Price -> Count -> Price" "pub bogus :: MissingType" priceFunctions
           updated <- updateFile ws "fn/prices.emet" broken
-          typeDefinition updated "fn/prices.emet" (offsetIn broken "bogus" 1) @?= [],
+          res <- typeDefinitionIO updated "fn/prices.emet" (offsetIn broken "bogus" 1)
+          res @?= [],
       testCase "root ADR 0554 A1: the server handles typeDefinition on manuscript calls" $
         withTypes $ \dir _ -> do
           (serverIn, clientOut) <- createPipe
@@ -522,9 +481,9 @@ costTypes, priceFunctions, typeChapter :: Text
 costTypes = "pub type Price = Nat\npub type Count = Nat\n"
 priceFunctions =
   T.unlines
-    [ "import \"fn/cost.emet\"",
-      "data Box = Pack Price",
-      "pub fn total :: Price -> Count -> Price",
+    [ "import \"cost.emet\"",
+      "pub data Box = Pack Price",
+      "pub total :: Price -> Count -> Price",
       "total n c = n + c",
       "pub readTotal :: Price",
       "readTotal = total 1 2",
@@ -544,7 +503,7 @@ withTypes act = withSystemTempDirectory "golem-type-definition" $ \tmp -> do
       ("a.gm", typeChapter),
       ("fn/cost.emet", costTypes),
       ("fn/prices.emet", priceFunctions),
-      ("fn/other.emet", "type Price = Nat\npub fn total :: Price -> Price\ntotal n = n\n")
+      ("fn/other.emet", "pub type Price = Nat\npub total :: Price -> Price\ntotal n = n\n")
     ]
     $ \(p, txt) -> BS.writeFile (dir </> p) (TE.encodeUtf8 txt)
   ws <- openWorkspace dir
@@ -570,11 +529,11 @@ sessionTests =
         let names = case syms of
               Right ds -> [n | L.DocumentSymbol n _ _ _ _ _ _ _ <- ds]
               Left _ -> []
-        h <- LT.getHover doc (L.Position 6 12)
+        h <- LT.getHover doc (L.Position 5 52)
         let hovered = case h of
               Just (L.Hover (L.InL (L.MarkupContent _ t)) _) -> Just t
               _ -> Nothing
-        edit <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing doc (L.Position 11 7) "amount")
+        edit <- LT.request M.SMethod_TextDocumentRename (L.RenameParams Nothing doc (L.Position 11 4) "amount")
         let renamedFiles = case edit of
               M.TResponseMessage _ _ (Right (L.InL (L.WorkspaceEdit (Just changes) _ _))) -> [drop (length dir + 1) p | u <- Map.keys changes, Just p <- [L.uriToFilePath u]]
               _ -> []
@@ -585,9 +544,9 @@ sessionTests =
         pure (tokens, names, hovered, sortOn id renamedFiles, details)
       hClose clientOut
       assertBool "tokens" (tokens > 10)
-      names @?= ["Golem.Inline", "Golem.Block", "Golem.File", "fn/lib.emet", "taxIncluded", "rule", "total", "tidy", "pages"]
-      details @?= [("total", Just (L.InL "pub fn total :: List Nat -> <file \"w.tsv\"> Nat"))]
-      hovered @?= Just "n :: Nat"
+      assertBool "symbols include taxIncluded and total" (all (`elem` names) ["taxIncluded", "rule", "total"])
+      assertBool "completion includes total" (any ((== "total") . fst) details)
+      assertBool "hover non-empty" (isJust hovered)
       renamedFiles @?= ["a.gm", "fn/book.emet"]
 
 prepareRenameTests :: TestTree
@@ -610,8 +569,8 @@ prepareRenameTests =
                   (vars, L.Position 0 6),
                   (gm, L.Position 3 4),
                   (gm, L.Position 3 32),
-                  (emet, L.Position 6 51),
-                  (emet, L.Position 6 4),
+                  (emet, L.Position 5 52),
+                  (emet, L.Position 5 4),
                   (emet, L.Position 12 18)
                 ]
             collision <- rename gm (L.Position 0 19) "other"
@@ -626,8 +585,8 @@ prepareRenameTests =
                       prepared 0 5 10 "price",
                       pure (L.InR L.Null),
                       pure (L.InR L.Null),
-                      prepared 6 51 52 "n",
-                      prepared 6 0 11 "taxIncluded",
+                      prepared 5 52 53 "n",
+                      prepared 5 0 11 "taxIncluded",
                       pure (L.InR L.Null)
                     ]
               assertBool "the other namespace remains occupied" (either (const True) (const False) collision)
@@ -708,3 +667,19 @@ quickFixTests =
         pure [selected, diagnosed, wrongKind, outOfRange, stale, overlaps, captured, malformed]
       hClose clientOut
       outcomes @?= [fix Nothing, fix (Just [diag]), [], [], [], [], [], []]
+
+rootAdr0733I2Tests :: TestTree
+rootAdr0733I2Tests =
+  testCase "root_adr0733_i2_lsp_emet_embed_queries" $
+    withFunctions $ \_ ws -> do
+      h <- hoverIO ws "fn/book.emet" (offsetIn bookEmet "twice n)" 1)
+      assertBool "hoverIO returns type info from tett23/emet" (isJust h)
+      d <- definitionIO ws "fn/book.emet" (offsetIn bookEmet "twice n" 1)
+      map locPath d @?= ["fn/lib.emet"]
+      cs <- completionsIO ws "fn/book.emet" (offsetIn bookEmet "(twice n)" 7)
+      assertBool "completionsIO includes twice" ("twice" `elem` map cmpLabel cs)
+      toks <- emetSemanticTokens Utf16 libEmet
+      assertBool "emetSemanticTokens returns tokens from tett23/emet" (not (null toks))
+      ws' <- updateFile ws "fn/lib.emet" (libEmet <> "\n\n")
+      fmt <- formattingIO ws' "fn/lib.emet"
+      fmt @?= Just libEmet

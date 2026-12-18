@@ -660,7 +660,8 @@ data EmbedProgram = EmbedProgram
     epExports :: !(Map FilePath [ResolvedExport]),
     epExprExports :: !(Map FilePath [Embed.EmbedExport]),
     epRequirements :: ![(Req, SrcSpan)],
-    epFileIds :: !(Map FilePath (FileId, LineIndex))
+    epFileIds :: !(Map FilePath (FileId, LineIndex)),
+    epSources :: !(Map FilePath Text)
   }
 
 embedProgramExports :: EmbedProgram -> Map FilePath [ResolvedExport]
@@ -771,7 +772,8 @@ loadEmbedProgram source roots = do
   let entryMap = Map.fromList [(r, e) | (r, e, _, _) <- entriesAndExports]
       exportMap = Map.fromList [(r, xs) | (r, _, xs, _) <- entriesAndExports]
       exprMap = Map.fromList [(r, exs) | (r, _, _, exs) <- entriesAndExports]
-      prog = EmbedProgram entryMap exportMap exprMap reqs fileIdx
+      srcMap = Map.mapMaybe (fmap (\(_, _, txt) -> txt)) cache
+      prog = EmbedProgram entryMap exportMap exprMap reqs fileIdx srcMap
   pure (ds, if any isError ds then Nothing else Just prog)
 
 extractImportPaths :: Text -> [Text]

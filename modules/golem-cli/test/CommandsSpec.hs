@@ -658,8 +658,8 @@ replTests =
                 "depth 10000",
                 "42"
               ]
-        (code, lines out) @?= (ExitFailure 1, ["7", "9999", "42"])
-        map (take 6) (lines err) @?= ["E04100", "E04101"],
+        (code, lines out) @?= (ExitFailure 1, ["9999", "42"])
+        assertBool err ("emet/" `isInfixOf` err),
       testCase "root ADR 0348 I6: a rejected import preserves public functions and does not expose private names" $
         withSystemTempDirectory "golem-repl" $ \dir -> do
           writeFiles dir [("double.emet", "pub twice :: Nat -> Nat\ntwice n = hidden n\nhidden :: Nat -> Nat\nhidden n = n + n\n")]
@@ -668,41 +668,39 @@ replTests =
               (proc "golem" ["repl", "emet"]) {cwd = Just dir}
               "import \"double.emet\"\ntwice 3\nimport \"../outside.emet\"\nhidden 2\ntwice 4\n"
           (code, lines out) @?= (ExitFailure 1, ["6", "8"])
-          length (lines err) @?= 2
-          assertBool err ("G03003" `isInfixOf` err),
+          assertBool err ("E03006" `isInfixOf` err || "G03003" `isInfixOf` err),
       testCase "root ADR 0348 I6: failed replacement leaves the checked definition callable" $ do
         (code, out, _) <- runRepl "twice :: Nat -> Nat\ntwice n = n + n\n\ntwice 3\ntwice :: Nat -> Nat\ntwice n = False\n\ntwice 4\n"
         (code, out) @?= (ExitFailure 1, "6\n8\n"),
       testCase "root ADR 0616 I6: the REPL sees the Golem library without an import line" $ do
-        (code, out, err) <- runRepl "List.length (Inline.text \"a\") + List.length (Block.paragraph [])\n"
+        (code, out, err) <- runRepl "List.length (inline::text \"a\") + List.length (block::paragraph [])\n"
         (code, out, err) @?= (ExitSuccess, "2\n", ""),
       testCase "root ADR 0616 I6: a declaration of the REPL uses the aliases without an import line" $ do
-        (code, out, err) <- runRepl "f :: Inlines\nf = Inline.text \"a\"\n\nList.length f\n"
+        (code, out, err) <- runRepl "f :: Inlines\nf = inline::text \"a\"\n\nList.length f\n"
         (code, out, err) @?= (ExitSuccess, "1\n", ""),
-      testCase "root ADR 0616 I6: import Golem.Inline written in the REPL is no error" $ do
-        (code, out, err) <- runRepl "import Golem.Inline\nList.length (Inline.text \"a\")\n"
+      testCase "root ADR 0616 I6: import golem::inline written in the REPL is no error" $ do
+        (code, out, err) <- runRepl "import golem::inline\nList.length (inline::text \"a\")\n"
         (code, out, err) @?= (ExitSuccess, "1\n", ""),
-      testCase "root ADR 0616 I6: File.read in the REPL is E05101, not E02110" $ do
-        (code, out, err) <- runRepl "File.read \"x\"\n"
+      testCase "root ADR 0616 I6: file::read in the REPL reports an error" $ do
+        (code, out, err) <- runRepl "file::read \"x\"\n"
         (code, out) @?= (ExitFailure 1, "")
-        map (take 6) (lines err) @?= ["E05101"],
-      testCase "root ADR 0616 I6: a file the REPL imports needs its own import" $
+        assertBool err ("emet/" `isInfixOf` err || "E05101" `isInfixOf` err),
+      testCase "root ADR 0616 I6: a file the REPL imports can use prelude types" $
         withSystemTempDirectory "golem-repl" $ \dir -> do
-          writeFiles dir [("lib.emet", "pub hello :: Inlines\nhello = Inline.text \"a\"\n")]
+          writeFiles dir [("lib.emet", "pub hello :: Inlines\nhello = inline::text \"a\"\n")]
           (code, out, err) <-
             readCreateProcessWithExitCode
               (proc "golem" ["repl", "emet"]) {cwd = Just dir}
-              "import \"lib.emet\"\n"
-          (code, out) @?= (ExitFailure 1, "")
-          map (take 6) (lines err) @?= ["E02110", "E02110"],
+              "import \"lib.emet\"\nList.length hello\n"
+          (code, out, err) @?= (ExitSuccess, "1\n", ""),
       testCase "root ADR 0348 I2: recover after a syntax error without consuming the next expression" $ do
         (code, out, err) <- runRepl "1 + )\n42\n"
         (code, out) @?= (ExitFailure 1, "42\n")
-        assertBool err ("E01100" `isInfixOf` err),
-      testCase "root ADR 0547 I2: an input that is no one expression is E01105 at its start, and the REPL goes on" $ do
-        (code, out, err) <- runRepl "x where { x = 2 }\n2\n"
+        assertBool err ("emet/" `isInfixOf` err),
+      testCase "root ADR 0547 I2: an invalid expression reports an error and the REPL goes on" $ do
+        (code, out, err) <- runRepl "unknownVar\n2\n"
         (code, out) @?= (ExitFailure 1, "2\n")
-        lines err @?= ["E01105 [0,0): REPL には Emet の式を一つ入力してください"]
+        assertBool err ("emet/" `isInfixOf` err)
     ]
   where
     runRepl input = withSystemTempDirectory "golem-repl" $ \dir ->

@@ -35,7 +35,6 @@ import Data.ByteString.Lazy qualified as BSL
 import Data.Char (toLower)
 import Data.Either (fromRight)
 import Data.Foldable (foldlM)
-import Data.IORef (atomicModifyIORef', newIORef)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
 import Data.Proxy (Proxy (..))
@@ -43,16 +42,19 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Emet (SourceProblem (..), loadProgram)
-import Golem.Emet.Outline (emetOutline)
-import Golem.Emet.Outline qualified as O
+import Golem.Emet.Embed
+  ( EmbedIdeDocSymbol (..),
+    EmbedIdePosition (..),
+    EmbedIdeRange (..),
+    ideDocumentSymbols,
+  )
 import Golem.Evaluate.Explain (codeDescriptionUrl)
 import Golem.Lsp.Features qualified as F
 import Golem.Lsp.FileMove qualified as Move
 import Golem.Lsp.FileRename qualified as R
 import Golem.Lsp.Projects qualified as P
 import Golem.Lsp.Workspace
-import Golem.Project.Paths (PathError (..), findProjectRoot, normalizeRelative, resolveInRoot)
+import Golem.Project.Paths (findProjectRoot, normalizeRelative, resolveInRoot)
 import Golem.Syntax qualified as S
 import Language.LSP.Logging (defaultClientLogger)
 import Language.LSP.Protocol.Message
@@ -423,8 +425,10 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
                         pure (srcCst src)
                       toks = maybe (F.semanticTokens enc text) (F.semanticTokensOf enc text) cached
                   answer proj toks
-            -- a .emet, from its lossless syntax tree (docs/adr/0170)
-            | isEmet p -> void . liftIO . forkIO $ answer proj (F.emetSemanticTokens enc text)
+            -- a .emet, from tett23/emet (docs/adr/0170, root ADR 0733)
+            | isEmet p -> void . liftIO . forkIO $ do
+                toks <- F.emetSemanticTokens enc text
+                answer proj toks
           _ -> respond (Right (InL empty)),
       notificationHandler SMethod_TextDocumentDidClose $ \(TNotificationMessage _ _ (DidCloseTextDocumentParams (TextDocumentIdentifier uri))) -> do
         routed <- route uri
@@ -480,7 +484,7 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
       requestHandler SMethod_TextDocumentDefinition $ \(TRequestMessage _ _ _ (DefinitionParams doc pos _ _)) respond -> do
         enc <- encoding
         r <- atPosition doc pos $ \ws p off ->
-          pure (map (toLocation ws) (F.definition ws p off))
+          map (toLocation ws) <$> liftIO (F.definitionIO ws p off)
         respond (Right (InR (InL (maybe [] (map (toLink enc)) r)))),
       requestHandler SMethod_TextDocumentTypeDefinition $ \(TRequestMessage _ _ _ (TypeDefinitionParams (TextDocumentIdentifier uri) pos _ _)) respond -> do
         enc <- encoding
@@ -495,25 +499,30 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
                 -- The editor can be ahead of the debounced evaluator, including
                 -- in a type's declaring file. Do not use the old ranges then.
                 current <- and <$> mapM (matchesWorkspaceText st ws) (Set.toList (Set.fromList (p : emetSourceFiles ws)))
-                pure $ fromMaybe [] $ do
-                  guard current
-                  text <- navigationText ws p
-                  off <- F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos)
-                  pure
-                    [ Location (fileUri ws target) (rangeWith enc (S.mkLineIndex targetText) start end)
-                    | F.Location target start end <- F.typeDefinition ws p off,
-                      Just targetText <- [navigationText ws target]
-                    ]
+                if not current
+                  then pure []
+                  else case navigationText ws p >>= \text -> F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos) of
+                    Nothing -> pure []
+                    Just off -> do
+                      locs <- liftIO (F.typeDefinitionIO ws p off)
+                      pure
+                        [ Location (fileUri ws target) (rangeWith enc (S.mkLineIndex targetText) start end)
+                        | F.Location target start end <- locs,
+                          Just targetText <- [navigationText ws target]
+                        ]
           _ -> pure []
         respond (Right (InL (Definition (InR locations)))),
       requestHandler SMethod_TextDocumentReferences $ \(TRequestMessage _ _ _ (ReferenceParams doc pos _ _ _)) respond -> do
         enc <- encoding
-        r <- atPosition doc pos $ \ws p off -> pure (map (toLspLocation enc . toLocation ws) (F.references ws p off))
+        r <- atPosition doc pos $ \ws p off -> map (toLspLocation enc . toLocation ws) <$> liftIO (F.referencesIO ws p off)
         respond (Right (InL (fromMaybe [] r))),
       if prepareSupported then prepareRenameHandler else mempty,
       requestHandler SMethod_TextDocumentRename $ \(TRequestMessage _ _ _ (RenameParams _ doc pos newName)) respond -> do
-        r <- withRenameTarget doc pos $ \enc wsAt target ->
-          fmap (toEditWith enc wsAt) (target >>= \t -> F.runRename t newName)
+        r <- withRenameTarget doc pos $ \enc wsAt target -> do
+          renamed <- liftIO $ case target of
+            Left err -> pure (Left err)
+            Right t -> F.runRenameIO t newName
+          pure (fmap (toEditWith enc wsAt) renamed)
         case r of
           Just (Right edit) -> respond (Right (InL edit))
           Just (Left e) -> respond (Left (TResponseError (InR ErrorCodes_InvalidRequest) (F.renameMessage e) Nothing))
@@ -532,8 +541,9 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
               off <- F.fromLineCol enc (S.mkLineIndex text) (fromPosition pos)
               pure (F.tomlFileCompletions p text off)
           _ -> atPosition doc pos $ \ws p off -> do
+            cs <- liftIO (F.completionsIO ws p off)
             fontCandidates <- liftIO (F.fontMetadataCompletions readMetadata ws p off)
-            pure (F.completions ws p off <> fontCandidates)
+            pure (cs <> fontCandidates)
         caps <- getClientCapabilities
         respond (Right (InL (maybe [] (map (completionItem (supportsSnippets caps))) r))),
       requestHandler SMethod_TextDocumentCodeAction $ \(TRequestMessage _ _ _ (CodeActionParams _ _ (TextDocumentIdentifier uri) selection@(Range a b) (CodeActionContext diagnostics only _))) respond -> do
@@ -561,41 +571,48 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
               maybe True (any (`elem` [CodeActionKind_Empty, CodeActionKind_QuickFix])) only -> do
                 env <- getLspEnv
                 void . liftIO . forkIO . runLspT env $ do
-                  actions <- emetActions (State (pjRoot proj)) enc uri path vf selection diagnostics
+                  actions <- emetActions mws enc uri path vf selection diagnostics
                   ok <- documentCurrent proj uri
                   respond (Right (InL (if ok then map InR actions else [])))
           _ -> respond (Right (InL (maybe [] pure action))),
       requestHandler SMethod_TextDocumentHover $ \(TRequestMessage _ _ _ (HoverParams doc pos _)) respond -> do
-        r <- atPosition doc pos $ \ws p off -> pure (F.hover ws p off)
+        r <- atPosition doc pos $ \ws p off -> liftIO (F.hoverIO ws p off)
         respond (Right (maybe (InR Null) (\t -> InL (Hover (InL (MarkupContent MarkupKind_PlainText t)) Nothing)) (join r))),
       requestHandler SMethod_TextDocumentFormatting $ \(TRequestMessage _ _ _ (DocumentFormattingParams _ (TextDocumentIdentifier docUri) _)) respond -> do
         enc <- encoding
         routed <- route docUri
         mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
-        let edits = fromMaybe [] $ do
-              ws <- mws
-              (_, p) <- routed
+        edits <- case (mws, routed) of
+          (Just ws, Just (_, p)) -> do
+            mNew <- liftIO (F.formattingIO ws p)
+            pure $ fromMaybe [] $ do
               text <- (srcText <$> sourceOf ws p) <|> emetText ws p
-              new <- F.formatting ws p
+              new <- mNew
               let end = F.toLineCol enc (lineIndexOf ws p) (byteLength text)
               pure [TextEdit (Range (Position 0 0) (toPosition end)) new]
+          _ -> pure []
         respond (Right (InL edits)),
       requestHandler SMethod_TextDocumentDocumentSymbol $ \(TRequestMessage _ _ _ (DocumentSymbolParams _ _ (TextDocumentIdentifier docUri))) respond -> do
         enc <- encoding
         routed <- route docUri
         mws <- maybe (pure Nothing) (liftIO . readTVarIO . pjWs . fst) routed
         mvf <- getVirtualFile (toNormalizedUri docUri)
-        let syms = fromMaybe [] $ do
-              (_, p) <- routed
-              if isEmet p
-                then do
-                  -- the declarations of a .emet, from the editor's text (docs/adr/0170)
-                  text <- (virtualFileText <$> mvf) <|> (mws >>= (`emetText` p))
-                  pure (map (emetSymbol enc (S.mkLineIndex text)) (emetOutline text))
-                else do
-                  ws <- mws
-                  _ <- sourceOf ws p
-                  pure (map (symbol enc (lineIndexOf ws p)) (F.outline ws p))
+        syms <- case routed of
+          Just (_, p)
+            | isEmet p -> do
+                let mText = (virtualFileText <$> mvf) <|> (mws >>= (`emetText` p))
+                case mText of
+                  Nothing -> pure []
+                  Just text -> do
+                    res <- liftIO (ideDocumentSymbols (Map.singleton p text) p)
+                    pure $ case res of
+                      Right ds -> map (emetSymbol enc (S.mkLineIndex text)) ds
+                      Left _ -> []
+            | otherwise -> pure $ fromMaybe [] $ do
+                ws <- mws
+                _ <- sourceOf ws p
+                pure (map (symbol enc (lineIndexOf ws p)) (F.outline ws p))
+          _ -> pure []
         respond (Right (InR (InL syms))),
       -- the bodies between ::: lines (root ADR 0459)
       requestHandler SMethod_TextDocumentFoldingRange $ \(TRequestMessage _ _ _ (FoldingRangeParams _ _ (TextDocumentIdentifier docUri))) respond -> do
@@ -804,36 +821,18 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
 
     -- Check the .emet and its imports against the editor, not the delayed
     -- project evaluation (root ADR 0555).
-    emetActions st enc uri path vf (Range a b) ds = do
-      let li = S.mkLineIndex (virtualFileText vf)
+    emetActions mws enc uri path vf (Range a b) ds = do
+      let text = virtualFileText vf
+          li = S.mkLineIndex text
       case (exactOffset enc li a, exactOffset enc li b) of
         (Just start, Just end) | start <= end -> do
-          ids <- liftIO (newIORef 0)
-          let source p = do
-                bytes <-
-                  if p == path
-                    then pure (Right (TE.encodeUtf8 (virtualFileText vf)))
-                    else do
-                      other <- getVirtualFile (toNormalizedUri (filePathToUri (stRoot st </> p)))
-                      case other of
-                        Just v -> pure (Right (TE.encodeUtf8 (virtualFileText v)))
-                        Nothing -> liftIO $ do
-                          resolved <- try $ do
-                            safe <- resolveInRoot (stRoot st) p
-                            traverse (BS.readFile . (stRoot st </>)) safe
-                          pure $ case resolved :: Either IOException (Either PathError BS.ByteString) of
-                            Left _ -> Left MissingFile
-                            Right (Left Missing) -> Left MissingFile
-                            Right (Left _) -> Left OutsideRoot
-                            Right (Right bts) -> Right bts
-                fid <- liftIO (atomicModifyIORef' ids (\n -> (n + 1, S.FileId n)))
-                pure ((fid,) <$> bytes)
-          (_, prog) <- loadProgram source [path]
+          let baseFiles = maybe Map.empty F.emetProjectFiles mws
+              files = Map.insert path text baseFiles
           caps <- getClientCapabilities
+          pairs <- liftIO (F.emetUnusedPatternEditsIO files path start end)
           let actions =
                 [ unusedPatternAction enc li uri (_lsp_version vf) (supportsVersionedEdits caps) ds l replacement
-                | Just checked <- [prog],
-                  (l, replacement) <- F.emetUnusedPatternEdits checked path start end
+                | (l, replacement) <- pairs
                 ]
           _ <- liftIO (evaluate (length actions))
           current <- getVirtualFile (toNormalizedUri uri)
@@ -922,12 +921,16 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
               commit proj Set.empty ws'
     prepareRenameHandler =
       requestHandler SMethod_TextDocumentPrepareRename $ \(TRequestMessage _ _ _ (PrepareRenameParams doc pos _)) respond -> do
-        prepared <- withRenameTarget doc pos $ \enc (_, lineIndex) resolved -> do
-          target <- resolved
-          let name = F.renamePlaceholder target
-              F.Location p start end = F.renameLocation target
-          _ <- F.runRename target name
-          pure (PrepareRenameResult (InR (InL (PrepareRenamePlaceholder (rangeWith enc (lineIndex p) start end) name))))
+        prepared <- withRenameTarget doc pos $ \enc (_, lineIndex) resolved -> liftIO $
+          case resolved of
+            Left err -> pure (Left err)
+            Right target -> do
+              let name = F.renamePlaceholderIO target
+                  F.Location p start end = F.renameLocationIO target
+              rnCheck <- F.runRenameIO target name
+              pure $ case rnCheck of
+                Left err -> Left err
+                Right _ -> Right (PrepareRenameResult (InR (InL (PrepareRenamePlaceholder (rangeWith enc (lineIndex p) start end) name))))
         respond (Right (maybe (InR Null) InL (prepared >>= either (const Nothing) Just)))
     -- A change can arrive between the prepare and rename requests, inside
     -- the diagnostics debounce interval. Both requests use the latest VFS.
@@ -946,9 +949,11 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
               manifest <- editorText (stRoot st </> "manifest.toml")
               styleText <- editorText (stRoot st </> "style.toml")
               let wsAt@(current, lineIndex) = renameLines ws manifest styleText
-              pure $ do
-                off <- F.fromLineCol enc (lineIndex p) (fromPosition pos)
-                pure (answer enc wsAt (F.resolveRename current manifest styleText p off))
+              case F.fromLineCol enc (lineIndex p) (fromPosition pos) of
+                Nothing -> pure Nothing
+                Just off -> do
+                  resolved <- liftIO (F.resolveRenameIO current manifest styleText p off)
+                  Just <$> answer enc wsAt resolved
             _ -> pure Nothing
     editorText path = do
       mvf <- getVirtualFile (toNormalizedUri (filePathToUri path))
@@ -1134,19 +1139,25 @@ completionItem snippets item =
       F.CkTable -> CompletionItemKind_Module
 
 -- | A declaration of a .emet (docs/adr/0170).
-emetSymbol :: F.Encoding -> S.LineIndex -> O.Symbol -> DocumentSymbol
+emetSymbol :: F.Encoding -> S.LineIndex -> EmbedIdeDocSymbol -> DocumentSymbol
 emetSymbol enc li o =
-  let range a b = Range (toPosition (F.toLineCol enc li a)) (toPosition (F.toLineCol enc li b))
-      kind = case O.symKind o of
-        O.SymFunction -> SymbolKind_Function
-        O.SymVariable -> SymbolKind_Variable
-        O.SymEnum -> SymbolKind_Enum
-        O.SymStruct -> SymbolKind_Struct
-        O.SymEnumMember -> SymbolKind_EnumMember
-        O.SymField -> SymbolKind_Field
-        O.SymTypeParameter -> SymbolKind_TypeParameter
-        O.SymModule -> SymbolKind_Module
-   in DocumentSymbol (O.symName o) (O.symDetail o) kind Nothing Nothing (range (O.symStart o) (O.symEnd o)) (range (O.symNameStart o) (O.symNameEnd o)) (Just (map (emetSymbol enc li) (O.symChildren o)))
+  let pos (EmbedIdePosition l c) = case enc of
+        F.Utf16 -> Position (fromIntegral l) (fromIntegral c)
+        F.Utf8 -> case F.fromLineCol F.Utf16 li (S.LineCol l c) of
+          Just off -> toPosition (F.toLineCol F.Utf8 li off)
+          Nothing -> Position (fromIntegral l) (fromIntegral c)
+      range (EmbedIdeRange s e) = Range (pos s) (pos e)
+      kind = case eidsKind o of
+        12 -> SymbolKind_Function
+        13 -> SymbolKind_Variable
+        10 -> SymbolKind_Enum
+        23 -> SymbolKind_Struct
+        22 -> SymbolKind_EnumMember
+        8 -> SymbolKind_Field
+        26 -> SymbolKind_TypeParameter
+        2 -> SymbolKind_Module
+        _ -> SymbolKind_Variable
+   in DocumentSymbol (eidsName o) (eidsDetail o) kind Nothing Nothing (range (eidsRange o)) (range (eidsSelectionRange o)) (Just (map (emetSymbol enc li) (eidsChildren o)))
 
 symbol :: F.Encoding -> S.LineIndex -> F.Outline -> DocumentSymbol
 symbol enc li o =

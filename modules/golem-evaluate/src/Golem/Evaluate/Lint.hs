@@ -8,18 +8,23 @@ module Golem.Evaluate.Lint
   )
 where
 
+import Data.ByteString qualified as BS
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Set qualified as Set
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Assemble (Book (..), LabelTarget (..))
-import Golem.Emet.Lint (lintProgram)
+import Golem.Emet.Embed (EmbedDiagnostic (..), ideLint)
+import Golem.Emet.Gm (EmbedProgram (..))
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Evaluate
 import Golem.Evaluate.TitleFormats (titleFormatVariables)
 import Golem.Lint
 import Golem.Parser (commentBoundaryInfos)
 import Golem.Project
-import Golem.Project.Files (diskFiles)
 import Golem.Syntax
 
 {- | The diagnostics of golem lint; with @noNotices@ (--no-notices) no
@@ -29,16 +34,35 @@ and otherwise no info (docs/adr 0104).
 -}
 lintProject :: Profile -> Bool -> Bool -> FilePath -> IO (Map FileId SourceInfo, [Diagnostic])
 lintProject profile noNotices verbose root = do
-  ev <- evaluateProjectWithLegacyFunctions (diskFiles root) Map.empty profile root
-  pure $ case ev of
-    Left f -> (pfSources f, finish Set.empty Set.empty (pfDiagnostics f))
-    Right e ->
+  ev <- evaluateProject profile root
+  case ev of
+    Left f -> pure (pfSources f, finish Set.empty Set.empty (pfDiagnostics f))
+    Right e -> do
+      emetDiags <- case evFunctions e of
+        Nothing -> pure []
+        Just prog ->
+          ideLint (epSources prog) >>= \case
+            Left _ -> pure []
+            Right eds -> pure (mapMaybe (toEmetDiag prog) eds)
       let m = projectManifest (evProject e)
           boundaryInfos = concat [commentBoundaryInfos fid (sfCst sf) | (fid, sf) <- Map.toList (projectSources (evProject e))]
-          regular = finish (manifestSilencedNotices m) (manifestSilencedInfo m) (evDiagnostics e <> lintEvaluated e)
+          regular = finish (manifestSilencedNotices m) (manifestSilencedInfo m) (evDiagnostics e <> lintEvaluated e <> emetDiags)
           visible = silenceInfo (manifestSilencedInfo m) boundaryInfos
-       in (withEvaluatedSources e (sourceInfos (evProject e)), sortDiagnostics (regular <> visible))
+      pure (withEvaluatedSources e (sourceInfos (evProject e)), sortDiagnostics (regular <> visible))
   where
+    toEmetDiag prog ed = do
+      let file = T.unpack (edFile ed)
+      (fid, _) <- Map.lookup file (epFileIds prog)
+      src <- Map.lookup file (epSources prog)
+      let off = lineOffset src (edLine ed) (edColumn ed)
+      pure (diagnostic (edCode ed) Error (mkSpan fid off off) (edMessage ed))
+    lineOffset :: Text -> Int -> Int -> Int
+    lineOffset src line1 col1 =
+      let ls = T.splitOn "\n" src
+          idx = max 0 (line1 - 1)
+          lineBytes = sum [BS.length (TE.encodeUtf8 l) + 1 | l <- take idx ls]
+          colBytes = BS.length (TE.encodeUtf8 (T.take (max 0 (col1 - 1)) (fromMaybe "" (listToMaybe (drop idx ls)))))
+       in lineBytes + colBytes
     finish silenced silencedInfo =
       finishDiagnostics profile (if noNotices then Nothing else Just silenced) silencedInfo verbose
 
@@ -48,7 +72,7 @@ ADR 0005, 0014). The rules of .emet (E07100 to E07102) apply to the .emet
 the project uses, when they load (docs/adr/0162).
 -}
 lintEvaluated :: Evaluated -> [Diagnostic]
-lintEvaluated e = lintGm e <> maybe [] lintProgram (evLegacyFunctions e)
+lintEvaluated = lintGm
 
 {- | The notices of the lint rules that golem check reports too: G05101,
 of the lines that start with a number and a period (root ADR 0647).

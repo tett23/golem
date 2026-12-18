@@ -66,7 +66,7 @@ fileRenameTests =
           createDirectory (root </> "fn")
           TIO.writeFile (root </> "manifest.toml") "chapters=[\"a.gm\"]\n[metadata]\nid=\"urn:uuid:11111111-2222-4333-8444-555555555555\"\ntitle=\"T\"\nlanguage=\"ja\"\ndate=2026-10-11\n[targets.html]\n"
           TIO.writeFile (root </> "a.gm") "@import fn/book.emet * as book\n"
-          TIO.writeFile (root </> "fn/book.emet") "import \"fn/lib.emet\"\npub twice :: Nat -> Nat\ntwice n = 2 * n\n"
+          TIO.writeFile (root </> "fn/book.emet") "import \"lib.emet\"\npub twice :: Nat -> Nat\ntwice n = 2 * n\n"
           TIO.writeFile (root </> "fn/lib.emet") "pub three :: Nat\nthree = 3\n"
           ws <- openWorkspace root
           emetSourceFiles ws @?= ["fn/book.emet", "fn/lib.emet"],

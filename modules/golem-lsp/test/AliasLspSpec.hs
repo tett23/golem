@@ -14,7 +14,7 @@ import Golem.Lsp.Features
 import Golem.Lsp.Workspace
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
-import Support (codesOf, renameAt)
+import Support (codesOf, renameAt, renameAtIO)
 import System.Directory (canonicalizePath, createDirectoryIfMissing)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -24,15 +24,15 @@ import Test.Tasty.HUnit
 bookEmet :: Text
 bookEmet =
   T.unlines
-    [ "import Golem.Inline",
-      "import Golem.Block",
-      "pub inline \"tax-included\" taxIncluded :: Nat -> Inlines",
-      "taxIncluded n = Inline.text (String.fromNat n)",
+    [ "@inline(\"tax-included\")",
+      "pub taxIncluded :: Nat -> Inlines",
+      "taxIncluded n = inline::text (String.fromNat n)",
       "",
-      "pub block rule :: Blocks",
-      "rule = Block.paragraph (Inline.text \"――\")",
+      "@block",
+      "pub rule :: Blocks",
+      "rule = block::paragraph (inline::text \"――\")",
       "",
-      "pub fn total :: List Nat -> Nat",
+      "pub total :: List Nat -> Int",
       "total xs = List.length xs"
     ]
 
@@ -164,10 +164,10 @@ aliasLspTests =
           at "price as" 1 @?= [("v.gm", 5)],
       testCase "root ADR 0458: references from the definition include the references by an alias" $
         withProject baseFiles $ \_ ws -> do
-          let starts p off = [(locPath l, locStart l) | l <- references ws p off]
-              found = starts "fn/book.emet" (offsetIn bookEmet "total ::" 1)
+          let starts p off = map (\l -> (locPath l, locStart l)) <$> referencesIO ws p off
+          found <- starts "fn/book.emet" (offsetIn bookEmet "total ::" 1)
           assertBool (show found) (all (`elem` found) [("a.gm", offsetIn aText "sum([1])" 0), ("a.gm", offsetIn aText "total([2])" 0), ("a.gm", offsetIn aText "sum," 0)])
-          let vars = starts "v.gm" 5
+          vars <- starts "v.gm" 5
           assertBool (show vars) (all (`elem` vars) [("a.gm", offsetIn aText "cost]" 0), ("a.gm", offsetIn aText "cost }" 0), ("b.gm", offsetIn bText "price]" 0)]),
       testCase "root ADR 0458: references from an alias: the alias, its references in the file, the original definition" $
         withProject baseFiles $ \_ ws -> do
@@ -177,10 +177,10 @@ aliasLspTests =
           locs (references ws "a.gm" (offsetIn aText "cost]" 1)) @?= sort [("v.gm", 5, 10), place "a.gm" aText "cost }" 0 4, place "a.gm" aText "cost]" 0 4],
       testCase "root ADR 0458 I7: renaming the definition rewrites the original names of the lists, not the aliases" $
         withProject baseFiles $ \_ ws -> do
-          edits <- either (assertFailure . show) pure (renameAt ws Nothing Nothing "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount")
+          edits <- renameAtIO ws Nothing Nothing "fn/book.emet" (offsetIn bookEmet "total ::" 0) "amount" >>= either (assertFailure . show) pure
           lookup "a.gm" (applied [("a.gm", aText)] edits)
             @?= Just (T.replace "total as sum, total }" "amount as sum, amount }" (T.replace "total([2])" "amount([2])" aText))
-          es <- either (\e -> assertFailure (T.unpack (renameMessage e)) >> pure []) pure (renameAt ws Nothing Nothing "v.gm" 5 "worth")
+          es <- renameAtIO ws Nothing Nothing "v.gm" 5 "worth" >>= either (\e -> assertFailure (T.unpack (renameMessage e)) >> pure []) pure
           lookup "a.gm" (applied [("a.gm", aText)] es) @?= Just (T.replace "price as cost" "worth as cost" aText)
           lookup "b.gm" (applied [("b.gm", bText)] es) @?= Just (T.replace "price" "worth" bText),
       testCase "root ADR 0458 I7: renaming an alias writes only the alias and its references in the file" $
