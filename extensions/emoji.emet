@@ -7,14 +7,15 @@
 -- 残し、一つごとに警告（G02348）を出す。
 -- >>> [emoji: 完成しました :tada:]
 -- 完成しました 🎉
+import golem_host
 import "./emoji-names.emet"
 
 @inline
-pub emoji :: Inlines -> Inlines
+pub emoji :: Inlines -> <GolemInline> Inlines
 emoji xs = List.concatMap replaceIn xs
 
 -- 文字列の中を置き換え、文字スタイルなどの中にも及ぼす。
-replaceIn :: Inline -> Inlines
+replaceIn :: Inline -> <GolemInline> Inlines
 replaceIn (Text s) = scan False (String.chars s) [] []
 replaceIn (CharStyle n ys) = [CharStyle n (emoji ys)]
 replaceIn (Color n ys) = [Color n (emoji ys)]
@@ -25,7 +26,7 @@ replaceIn x = [x]
 
 -- 文字を前から読む。before は前の文字が英数字か、plain はまだ出していない
 -- 文字（後ろから）、out は出したインライン（後ろから）。
-scan :: Bool -> List Char -> List Char -> Inlines -> Inlines
+scan :: Bool -> List Char -> List Char -> Inlines -> <GolemInline> Inlines
 scan _ [] plain out = List.reverse (flush plain out)
 scan before (':' : rest) plain out = case (case before of { True -> Nothing; False -> shortcodeAt rest [] }) of {
   Just (name, after) -> scan False after [] (List.reverse (emojiFor name) ++ flush plain out)
@@ -46,7 +47,7 @@ shortcodeAt (':' : after) name = case (List.isEmpty name || startsAlnum after) o
 shortcodeAt (c : more) name = case nameChar c of { True -> shortcodeAt more (c : name); False -> Nothing }
 
 -- 名前の絵文字。表に無い名前は、そのまま残して警告を出す。
-emojiFor :: String -> Inlines
+emojiFor :: String -> <GolemInline> Inlines
 emojiFor name = case emojiOf name of {
   Just e -> [Text e]
   Nothing -> inline::unknownEmojiShortcode (":" ++ name ++ ":")

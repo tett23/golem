@@ -8,6 +8,8 @@
 -- 読みで、PDF の Span の /Alt と HTML の aria-label になる。
 -- >>> [kaomoji: (´・ω・`)]
 -- (´・ω・`)
+import golem_host
+
 @inline
 @defaults(font = "", vertical = "sideways", alt = "")
 pub kaomoji :: String -> String -> String -> Inlines -> Inlines
@@ -16,9 +18,13 @@ kaomoji font vertical alt xs = unit font vertical alt (inline::plain xs)
 -- 文字列の塊。空の本文は何も返さない。
 unit :: String -> String -> String -> String -> Inlines
 unit _ _ _ "" = []
-unit font vertical alt s = [Unit (optional font) UnitIdeograph (orientation vertical) (optional alt) s]
+unit font vertical alt s = [Unit (optionalSymbol font) UnitIdeograph (orientation vertical) (optional alt) s]
 
 -- 空の文字列は、書かなかったものとする。
+optionalSymbol :: String -> Maybe Symbol
+optionalSymbol "" = Nothing
+optionalSymbol s = Just (Symbol.fromString s)
+
 optional :: String -> Maybe String
 optional "" = Nothing
 optional s = Just s

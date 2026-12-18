@@ -1223,6 +1223,7 @@ stripCarriedVal = \case
                  "TableBlock",
                  "KeyedTableBlock",
                  "CodeBlock",
+                 "CodeLine",
                  "FigureBlock",
                  "FrameBlock",
                  "QuoteBlock",
@@ -1237,6 +1238,7 @@ stripCarriedVal = \case
                  "HidePage",
                  "TextArtBlock",
                  "MathBlock",
+                 "MathRow",
                  "TheoremBlock"
                ]
 

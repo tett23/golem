@@ -7,12 +7,18 @@
 -- 残すときは、本体をコードブロック（```）で書く。font を省くと code の役割
 -- （無ければ本文の役割）で組む。alt は絵の読みで、省くと警告（G02349）が出る。
 -- min-scale は縮める倍率の下限の目安で、これより小さく縮めると警告（G07167）が出る。
+import golem_host
+
 @block
-@defaults(font = "", alt = "", min-scale = 0.5)
+@defaults(font = "", alt = "", minScale = 0.5)
 pub aa :: String -> String -> Rat -> Blocks -> Blocks
-aa font alt minScale body = [TextArtBlock (List.concatMap linesOf body) (optional font) (optional alt) minScale]
+aa font alt minScale body = [TextArtBlock (List.concatMap linesOf body) (optionalSymbol font) (optional alt) minScale]
 
 -- 空の文字列は、書かなかったものとする。
+optionalSymbol :: String -> Maybe Symbol
+optionalSymbol "" = Nothing
+optionalSymbol s = Just (Symbol.fromString s)
+
 optional :: String -> Maybe String
 optional "" = Nothing
 optional s = Just s

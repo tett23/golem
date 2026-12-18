@@ -37,6 +37,7 @@ import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, listToMaybe, mapMaybe)
+import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -57,6 +58,7 @@ import Golem.Eval.Value (Value (..))
 import Golem.Syntax
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Unsafe (unsafePerformIO)
+import Text.Read (readMaybe)
 
 -- | The namespace of each module of the program, by its path.
 functionNamespaces :: Handlers -> Program -> Map FilePath FunctionNamespace
@@ -908,8 +910,21 @@ embedExportArgs rex =
     termToArg (TString s) = Embed.ArgString s
     termToArg (TInt i) = Embed.ArgInt (fromIntegral i)
     termToArg (TInteger i) = Embed.ArgInt i
+    termToArg (THalf f) = Embed.ArgValue (ValRat (toRational f))
+    termToArg (TFloat f) = Embed.ArgValue (ValRat (toRational f))
+    termToArg (TDouble d) = Embed.ArgValue (ValRat (toRational d))
     termToArg (TList xs) = Embed.ArgList (map termToArg xs)
+    termToArg (TMap [(TString "$nat", TString s)]) = maybe Embed.ArgUnit Embed.ArgInt (readMaybe (T.unpack s))
+    termToArg (TMap [(TString "$int", TString s)]) = maybe Embed.ArgUnit Embed.ArgInt (readMaybe (T.unpack s))
+    termToArg (TMap [(TString "$rat", TString s)]) = maybe Embed.ArgUnit (Embed.ArgValue . ValRat) (parseRat s)
+    termToArg (TMap [(TString "$symbol", TString s)]) = Embed.ArgSymbol s
     termToArg _ = Embed.ArgUnit
+    parseRat s = case T.splitOn "/" s of
+      [numT, denT] -> do
+        n <- readMaybe (T.unpack numT)
+        d <- readMaybe (T.unpack denT)
+        if d == 0 then Nothing else Just (n % d)
+      _ -> Nothing
 
 embedParamsOf :: ResolvedExport -> Params
 embedParamsOf rex =

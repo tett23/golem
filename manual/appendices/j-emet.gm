@@ -382,7 +382,7 @@ Emet の関数の名前には [code: -] を使えないので、[code: -] を含
 読むファイルは、関数のシグネチャと [code: manifest.toml] の両方に書きます。
 次の関数は、[code: data/units.tsv] の 1 列目と 3 列目を表にします。
 
-@listing functions/book.emet lines=56...76 lang=haskell numbers=true
+@listing functions/book.emet lines=56...75 lang=haskell numbers=true
 
 57 行目の [code: <file "data/units.tsv">] が、この関数がファイルを読むことの宣言です（要求）。[index reading=ようきゅう: 要求]
 要求は、型の [code: ->] の後ろ、返す値の型の前に [code: < >] で囲んで書きます。

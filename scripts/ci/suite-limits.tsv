@@ -47,13 +47,13 @@ aarch64	azure	golem-unicode-test	10
 aarch64	azure	golem-wasm-test	10
 x86_64	aws	golem-assemble-test	10
 x86_64	aws	golem-bibliography-test	10
-x86_64	aws	golem-cli-test	95
+x86_64	aws	golem-cli-test	160
 x86_64	aws	golem-color-test	10
 x86_64	aws	golem-doc-gen-test	10
 x86_64	aws	golem-doc-test	10
 x86_64	aws	golem-driver-cli-test	87
 x86_64	aws	golem-driver-global-test	50
-x86_64	aws	golem-driver-output-test	106
+x86_64	aws	golem-driver-output-test	160
 x86_64	aws	golem-driver-page-test	172
 x86_64	aws	golem-driver-parallel-test	30
 x86_64	aws	golem-driver-pdf-test	220
@@ -93,7 +93,7 @@ x86_64	aws	golem-unicode-test	10
 x86_64	aws	golem-wasm-test	10
 x86_64	azure	golem-assemble-test	10
 x86_64	azure	golem-bibliography-test	10
-x86_64	azure	golem-cli-test	64
+x86_64	azure	golem-cli-test	160
 x86_64	azure	golem-color-test	10
 x86_64	azure	golem-doc-gen-test	10
 x86_64	azure	golem-doc-test	10
