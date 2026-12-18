@@ -1,12 +1,13 @@
 -- カバーの図。小さな印の格子の中に、太い λ の形を浮かび上がらせる。
 -- 座標の単位は pt で、原点は図の左上である。
-import Golem.Layout
+import golem_host
 
 -- カバーの全体（537.5 × 232 mm）のうち、幅 1519 pt の範囲に描く。
 -- 表1 は 780.9 pt から 1296.8 pt、表4 は 226.8 pt から 742.7 pt の範囲にある。
 -- 袖と背には描かない。
-pub block spread :: Layout.Drawing
-spread = Layout.Drawing 1519 600 "藍の地に、矢印と λ と円の小さな印が格子に並ぶ。表紙の側では、明るい印が大きな λ の形を描く。" (List.concatMap (cell 11) (List.range 0 (69 * 27 - 1)))
+@block
+pub spread :: Drawing
+spread = Drawing 1519 600 "藍の地に、矢印と λ と円の小さな印が格子に並ぶ。表紙の側では、明るい印が大きな λ の形を描く。" (List.concatMap (cell 11) (List.range 0 (69 * 27 - 1)))
 
 size :: Rat
 size = 22
@@ -15,29 +16,49 @@ noise :: Int -> Int -> Int -> Int
 noise seed index channel =
   (((seed * 7919 % 997) + index * 59 + channel * 131) * ((index + 31) * 17 + channel * 43) + 719) % 997
 
-cell :: Int -> Int -> List Layout.Item
+cell :: Int -> Int -> List DrawingItem
 cell seed index = panel seed index (((index % 69) / 1) * size) (((div index 69) / 1) * size)
 
-panel :: Int -> Int -> Rat -> Rat -> List Layout.Item
-panel seed index x y = x >= 784 && x + size <= 1294 ? place seed index x y : x >= 230 && x + size <= 740 ? quiet seed index x y : []
+panel :: Int -> Int -> Rat -> Rat -> List DrawingItem
+panel seed index x y = case x >= 784 && x + size <= 1294 of {
+  True -> place seed index x y
+  False -> case x >= 230 && x + size <= 740 of {
+    True -> quiet seed index x y
+    False -> []
+  }
+}
 
 -- 文字を置く帯（表1 の書名の下、表4 の紹介文のまわり）には十字だけを置く。
-quiet :: Int -> Int -> Rat -> Rat -> List Layout.Item
-quiet seed index x y = y >= 360 ? [tick x y] : faint (noise seed index 3 % 5) x y
+quiet :: Int -> Int -> Rat -> Rat -> List DrawingItem
+quiet seed index x y = case y >= 360 of {
+  True -> [tick x y]
+  False -> faint (noise seed index 3 % 5) x y
+}
 
-place :: Int -> Int -> Rat -> Rat -> List Layout.Item
-place seed index x y =
-  inLambda (x + 11) (y + 11) ? glyph (noise seed index 1 % 4) (bright (noise seed index 2 % 3)) x y : y >= 380 ? [tick x y] : faint (noise seed index 3 % 6) x y
+place :: Int -> Int -> Rat -> Rat -> List DrawingItem
+place seed index x y = case inLambda (x + 11) (y + 11) of {
+  True -> glyph (noise seed index 1 % 4) (bright (noise seed index 2 % 3)) x y
+  False -> case y >= 380 of {
+    True -> [tick x y]
+    False -> faint (noise seed index 3 % 6) x y
+  }
+}
 
-bright :: Int -> String
-bright n = n == 0 ? "teal" : n == 1 ? "sky" : "paper"
+bright :: Int -> Symbol
+bright 0 = Symbol.fromString "teal"
+bright 1 = Symbol.fromString "sky"
+bright _ = Symbol.fromString "paper"
 
-faint :: Int -> Rat -> Rat -> List Layout.Item
-faint n x y = n == 0 ? [arrow "grid" x y] : n == 1 ? [lambda "grid" x y] : [tick x y]
+faint :: Int -> Rat -> Rat -> List DrawingItem
+faint 0 x y = [arrow (Symbol.fromString "grid") x y]
+faint 1 x y = [lambda (Symbol.fromString "grid") x y]
+faint _ x y = [tick x y]
 
-glyph :: Int -> String -> Rat -> Rat -> List Layout.Item
-glyph kind ink x y =
-  kind == 0 ? [arrow ink x y] : kind == 1 ? [lambda ink x y] : kind == 2 ? [dot ink x y] : [frame ink x y]
+glyph :: Int -> Symbol -> Rat -> Rat -> List DrawingItem
+glyph 0 ink x y = [arrow ink x y]
+glyph 1 ink x y = [lambda ink x y]
+glyph 2 ink x y = [dot ink x y]
+glyph _ ink x y = [frame ink x y]
 
 -- 大きな λ の二画。点が画の線分から 30 pt 以内にあれば λ の内側とする。
 inLambda :: Rat -> Rat -> Bool
@@ -54,42 +75,45 @@ foot :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat
 foot px py ax ay dx dy t = (px - ax - t * dx) * (px - ax - t * dx) + (py - ay - t * dy) * (py - ay - t * dy)
 
 clamp :: Rat -> Rat
-clamp t = t < 0 ? 0 / 1 : t > 1 ? 1 / 1 : t
+clamp t = case t < 0 of {
+  True -> 0 / 1
+  False -> case t > 1 of { True -> 1 / 1; False -> t }
+}
 
-stroke :: String -> Rat -> List Layout.Segment -> Layout.Item
-stroke ink width path = Layout.Path Nothing (Just (Layout.Stroke ink width)) path
+stroke :: Symbol -> Rat -> List Segment -> DrawingItem
+stroke ink width path = Path Nothing (Just (layout::stroke ink width)) path
 
-fill :: String -> List Layout.Segment -> Layout.Item
-fill ink path = Layout.Path (Just (Layout.SolidFill ink)) Nothing path
+fill :: Symbol -> List Segment -> DrawingItem
+fill ink path = Path (Just (SolidFill ink)) Nothing path
 
-arrow :: String -> Rat -> Rat -> Layout.Item
+arrow :: Symbol -> Rat -> Rat -> DrawingItem
 arrow ink x y =
-  stroke ink 1.4 [Layout.MoveTo (x + 4) (y + 11), Layout.LineTo (x + 18) (y + 11),
-     Layout.MoveTo (x + 13) (y + 7), Layout.LineTo (x + 18) (y + 11), Layout.LineTo (x + 13) (y + 15)]
+  stroke ink 1.4 [layout::moveTo (x + 4) (y + 11), layout::lineTo (x + 18) (y + 11),
+     layout::moveTo (x + 13) (y + 7), layout::lineTo (x + 18) (y + 11), layout::lineTo (x + 13) (y + 15)]
 
-lambda :: String -> Rat -> Rat -> Layout.Item
+lambda :: Symbol -> Rat -> Rat -> DrawingItem
 lambda ink x y =
-  stroke ink 1.6 [Layout.MoveTo (x + 6) (y + 4), Layout.LineTo (x + 17) (y + 18),
-     Layout.MoveTo (x + 11.5) (y + 11), Layout.LineTo (x + 5) (y + 18)]
+  stroke ink 1.6 [layout::moveTo (x + 6) (y + 4), layout::lineTo (x + 17) (y + 18),
+     layout::moveTo (x + 11.5) (y + 11), layout::lineTo (x + 5) (y + 18)]
 
-dot :: String -> Rat -> Rat -> Layout.Item
+dot :: Symbol -> Rat -> Rat -> DrawingItem
 dot ink x y = fill ink (circle (x + 11) (y + 11) 3)
 
-frame :: String -> Rat -> Rat -> Layout.Item
+frame :: Symbol -> Rat -> Rat -> DrawingItem
 frame ink x y =
-  stroke ink 1.1 [Layout.MoveTo (x + 5) (y + 5), Layout.LineTo (x + 17) (y + 5), Layout.LineTo (x + 17) (y + 17),
-     Layout.LineTo (x + 5) (y + 17), Layout.ClosePath]
+  stroke ink 1.1 [layout::moveTo (x + 5) (y + 5), layout::lineTo (x + 17) (y + 5), layout::lineTo (x + 17) (y + 17),
+     layout::lineTo (x + 5) (y + 17), layout::closePath]
 
-tick :: Rat -> Rat -> Layout.Item
+tick :: Rat -> Rat -> DrawingItem
 tick x y =
-  stroke "grid" 0.5 [Layout.MoveTo (x + 9) (y + 11), Layout.LineTo (x + 13) (y + 11),
-     Layout.MoveTo (x + 11) (y + 9), Layout.LineTo (x + 11) (y + 13)]
+  stroke (Symbol.fromString "grid") 0.5 [layout::moveTo (x + 9) (y + 11), layout::lineTo (x + 13) (y + 11),
+     layout::moveTo (x + 11) (y + 9), layout::lineTo (x + 11) (y + 13)]
 
-circle :: Rat -> Rat -> Rat -> List Layout.Segment
+circle :: Rat -> Rat -> Rat -> List Segment
 circle x y r =
-  [Layout.MoveTo (x + r) y,
-   Layout.CurveTo (x + r) (y + 0.5522847498 * r) (x + 0.5522847498 * r) (y + r) x (y + r),
-   Layout.CurveTo (x - 0.5522847498 * r) (y + r) (x - r) (y + 0.5522847498 * r) (x - r) y,
-   Layout.CurveTo (x - r) (y - 0.5522847498 * r) (x - 0.5522847498 * r) (y - r) x (y - r),
-   Layout.CurveTo (x + 0.5522847498 * r) (y - r) (x + r) (y - 0.5522847498 * r) (x + r) y,
-   Layout.ClosePath]
+  [layout::moveTo (x + r) y,
+   layout::curveTo (x + r) (y + 0.5522847498 * r) (x + 0.5522847498 * r) (y + r) x (y + r),
+   layout::curveTo (x - 0.5522847498 * r) (y + r) (x - r) (y + 0.5522847498 * r) (x - r) y,
+   layout::curveTo (x - r) (y - 0.5522847498 * r) (x - r) (y - 0.5522847498 * r) x (y - r),
+   layout::curveTo (x + 0.5522847498 * r) (y - r) (x + r) (y - 0.5522847498 * r) (x + r) y,
+   layout::closePath]

@@ -1,9 +1,10 @@
 -- 表紙の図。表1 の中央に、小さな円を並べて描いた λ の紋章を一つ置く。
 -- 表紙の幅は 377.5 mm（1070.1 pt）で、表1 は 554.2 pt から 1070.1 pt の範囲にある。
-import Golem.Layout
+import golem_host
 
-pub block spread :: Layout.Drawing
-spread = Layout.Drawing 1065 440 "淡い地の表紙の中央に、藍と青緑の小さな円を並べた λ の紋章がある。" (List.concatMap cell (List.range 0 (15 * 15 - 1)))
+@block
+pub spread :: Drawing
+spread = Drawing 1065 440 "淡い地の表紙の中央に、藍と青緑の小さな円を並べた λ の紋章がある。" (List.concatMap cell (List.range 0 (15 * 15 - 1)))
 
 size :: Rat
 size = 14
@@ -15,11 +16,14 @@ left = 707
 top :: Rat
 top = 150
 
-cell :: Int -> List Layout.Item
+cell :: Int -> List DrawingItem
 cell index = mark index (left + ((index % 15) / 1) * size) (top + ((div index 15) / 1) * size) (((index % 15) / 1) * size + 7) (((div index 15) / 1) * size + 7)
 
-mark :: Int -> Rat -> Rat -> Rat -> Rat -> List Layout.Item
-mark index x y u v = inLambda u v ? [dot (index % 3 == 0 ? "teal" : "night") x y] : []
+mark :: Int -> Rat -> Rat -> Rat -> Rat -> List DrawingItem
+mark index x y u v = case inLambda u v of {
+  True -> [dot (Symbol.fromString (case index % 3 == 0 of { True -> "teal"; False -> "night" })) x y]
+  False -> []
+}
 
 inLambda :: Rat -> Rat -> Bool
 inLambda u v = near u v 40 15 190 195 || near u v 118 105 35 195
@@ -34,16 +38,19 @@ foot :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat
 foot px py ax ay dx dy t = (px - ax - t * dx) * (px - ax - t * dx) + (py - ay - t * dy) * (py - ay - t * dy)
 
 clamp :: Rat -> Rat
-clamp t = t < 0 ? 0 / 1 : t > 1 ? 1 / 1 : t
+clamp t = case t < 0 of {
+  True -> 0 / 1
+  False -> case t > 1 of { True -> 1 / 1; False -> t }
+}
 
-dot :: String -> Rat -> Rat -> Layout.Item
-dot ink x y = Layout.Path (Just (Layout.SolidFill ink)) Nothing (circle (x + 7) (y + 7) 4.2)
+dot :: Symbol -> Rat -> Rat -> DrawingItem
+dot ink x y = Path (Just (SolidFill ink)) Nothing (circle (x + 7) (y + 7) 4.2)
 
-circle :: Rat -> Rat -> Rat -> List Layout.Segment
+circle :: Rat -> Rat -> Rat -> List Segment
 circle x y r =
-  [Layout.MoveTo (x + r) y,
-   Layout.CurveTo (x + r) (y + 0.5522847498 * r) (x + 0.5522847498 * r) (y + r) x (y + r),
-   Layout.CurveTo (x - 0.5522847498 * r) (y + r) (x - r) (y + 0.5522847498 * r) (x - r) y,
-   Layout.CurveTo (x - r) (y - 0.5522847498 * r) (x - 0.5522847498 * r) (y - r) x (y - r),
-   Layout.CurveTo (x + 0.5522847498 * r) (y - r) (x + r) (y - 0.5522847498 * r) (x + r) y,
-   Layout.ClosePath]
+  [layout::moveTo (x + r) y,
+   layout::curveTo (x + r) (y + 0.5522847498 * r) (x + 0.5522847498 * r) (y + r) x (y + r),
+   layout::curveTo (x - 0.5522847498 * r) (y + r) (x - r) (y + 0.5522847498 * r) (x - r) y,
+   layout::curveTo (x - r) (y - 0.5522847498 * r) (x - r) (y - 0.5522847498 * r) x (y - r),
+   layout::curveTo (x + 0.5522847498 * r) (y - r) (x + r) (y - 0.5522847498 * r) (x + r) y,
+   layout::closePath]

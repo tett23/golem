@@ -1,5 +1,5 @@
-import Golem.Inline
-import Golem.File
+import golem_host
 
-pub inline "word-count" wordCount :: <file "data/words.tsv"> Inlines
-wordCount = Inline.text (String.fromNat (List.length (String.lines (File.read "data/words.tsv"))))
+@inline("word-count")
+pub wordCount :: <GolemFile> Inlines
+wordCount = inline::text (String.fromInt (List.length (String.lines (file::read "data/words.tsv"))))

@@ -1,2 +1,3 @@
-pub inline hello :: String -> Inlines
-hello name = Inline.text (name ++ "さん、こんにちは")
+@inline
+pub hello :: String -> Inlines
+hello name = inline::text (name ++ "さん、こんにちは")

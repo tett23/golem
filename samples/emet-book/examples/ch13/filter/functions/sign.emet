@@ -1,6 +1,6 @@
-import Golem.Inline
-import Golem.Block
+import golem_host
 
 -- ファイルの終わりに一段落を足すフィルタ
-pub filter sign :: Blocks -> Blocks
-sign blocks = blocks ++ Block.paragraph (Inline.text "（以上）")
+@filter
+pub sign :: Blocks -> Blocks
+sign blocks = blocks ++ block::paragraph (inline::text "（以上）")

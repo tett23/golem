@@ -2,84 +2,88 @@
 -- The cover draws the minimal DFA of (a|b)*abb over a field of dots.
 -- Openers draw a chain of states whose length is the chapter number.
 -- Drawings start in a 600 by 440 coordinate space scaled to the column.
+import golem_host
 
-pub block cover :: Layout.Drawing
-cover = plate "The minimal deterministic automaton of (a|b)*abb: four states joined by arrows over a field of dots." 440 (coverItems "accent" "paper")
+@block
+pub cover :: Drawing
+cover = plate "The minimal deterministic automaton of (a|b)*abb: four states joined by arrows over a field of dots." 440 (coverItems (Symbol.fromString "accent") (Symbol.fromString "paper"))
 
-pub block hardcover :: Layout.Drawing
-hardcover = plate "The minimal deterministic automaton of (a|b)*abb drawn in thin navy lines." 440 (coverItems "ink" "ink")
+@block
+pub hardcover :: Drawing
+hardcover = plate "The minimal deterministic automaton of (a|b)*abb drawn in thin navy lines." 440 (coverItems (Symbol.fromString "ink") (Symbol.fromString "ink"))
 
 -- Chapter n draws n + 1 states: the start state and one more per chapter.
-pub block opener :: Int -> Layout.Drawing
+@block
+pub opener :: Int -> Drawing
 opener n = plate "A chain of automaton states." 150 (chain (n + 1))
 
-plate :: String -> Int -> List Layout.Item -> Layout.Drawing
+plate :: String -> Int -> List DrawingItem -> Drawing
 plate alt height items =
-  Layout.Drawing (600 * scale) (height * scale) alt [Layout.Group (Layout.Matrix scale 0 0 scale 0 0) items]
+  Drawing (600 * scale) (height * scale) alt [Group (Matrix scale 0 0 scale 0 0) items]
 
 scale :: Rat
 scale = 313 / 600
 
 -- ---- primitives ----
 
-filled :: String -> List Layout.Segment -> Layout.Item
-filled swatch path = Layout.Path (Just (Layout.SolidFill swatch)) Nothing path
+filled :: Symbol -> List Segment -> DrawingItem
+filled swatch path = Path (Just (SolidFill swatch)) Nothing path
 
-line :: String -> Rat -> List Layout.Segment -> Layout.Item
-line swatch width path = Layout.Path Nothing (Just (Layout.Stroke swatch width)) path
+line :: Symbol -> Rat -> List Segment -> DrawingItem
+line swatch width path = Path Nothing (Just (layout::stroke swatch width)) path
 
-m :: Int -> Int -> Layout.Segment
-m x y = Layout.MoveTo (x / 1) (y / 1)
+m :: Int -> Int -> Segment
+m x y = layout::moveTo (x / 1) (y / 1)
 
-l :: Int -> Int -> Layout.Segment
-l x y = Layout.LineTo (x / 1) (y / 1)
+l :: Int -> Int -> Segment
+l x y = layout::lineTo (x / 1) (y / 1)
 
-c :: Int -> Int -> Int -> Int -> Int -> Int -> Layout.Segment
-c x1 y1 x2 y2 x y = Layout.CurveTo (x1 / 1) (y1 / 1) (x2 / 1) (y2 / 1) (x / 1) (y / 1)
+c :: Int -> Int -> Int -> Int -> Int -> Int -> Segment
+c x1 y1 x2 y2 x y = layout::curveTo (x1 / 1) (y1 / 1) (x2 / 1) (y2 / 1) (x / 1) (y / 1)
 
-circle :: Rat -> Rat -> Rat -> List Layout.Segment
+circle :: Rat -> Rat -> Rat -> List Segment
 circle x y r =
-  [Layout.MoveTo (x + r) y,
-  Layout.CurveTo (x + r) (y + 0.5522847498 * r) (x + 0.5522847498 * r) (y + r) x (y + r),
-  Layout.CurveTo (x - 0.5522847498 * r) (y + r) (x - r) (y + 0.5522847498 * r) (x - r) y,
-  Layout.CurveTo (x - r) (y - 0.5522847498 * r) (x - 0.5522847498 * r) (y - r) x (y - r),
-  Layout.CurveTo (x + 0.5522847498 * r) (y - r) (x + r) (y - 0.5522847498 * r) (x + r) y,
-  Layout.ClosePath]
+  [layout::moveTo (x + r) y,
+  layout::curveTo (x + r) (y + 0.5522847498 * r) (x + 0.5522847498 * r) (y + r) x (y + r),
+  layout::curveTo (x - 0.5522847498 * r) (y + r) (x - r) (y + 0.5522847498 * r) (x - r) y,
+  layout::curveTo (x - r) (y - 0.5522847498 * r) (x - r) (y - 0.5522847498 * r) x (y - r),
+  layout::curveTo (x + 0.5522847498 * r) (y - r) (x + r) (y - 0.5522847498 * r) (x + r) y,
+  layout::closePath]
 
-disc :: String -> Int -> Int -> Rat -> Layout.Item
+disc :: Symbol -> Int -> Int -> Rat -> DrawingItem
 disc swatch x y r = filled swatch (circle (x / 1) (y / 1) r)
 
-ring :: String -> Rat -> Int -> Int -> Rat -> Layout.Item
+ring :: Symbol -> Rat -> Int -> Int -> Rat -> DrawingItem
 ring swatch width x y r = line swatch width (circle (x / 1) (y / 1) r)
 
 -- An arrowhead whose tip is (x, y), pointing along (dx, dy), a unit axis or diagonal.
-head :: String -> Int -> Int -> Int -> Int -> Layout.Item
+head :: Symbol -> Int -> Int -> Int -> Int -> DrawingItem
 head swatch x y dx dy =
-  filled swatch [m x y, l (x - 14 * dx - 6 * dy) (y - 14 * dy + 6 * dx), l (x - 14 * dx + 6 * dy) (y - 14 * dy - 6 * dx), Layout.ClosePath]
+  filled swatch [m x y, l (x - 14 * dx - 6 * dy) (y - 14 * dy + 6 * dx), l (x - 14 * dx + 6 * dy) (y - 14 * dy - 6 * dx), layout::closePath]
 
 -- ---- the cover ----
 
-dots :: String -> List Layout.Item
+dots :: Symbol -> List DrawingItem
 dots swatch = List.concat (List.map (dotRow swatch) (List.range 0 14))
 
-dotRow :: String -> Int -> List Layout.Item
+dotRow :: Symbol -> Int -> List DrawingItem
 dotRow swatch row = List.map (dot swatch row) (List.range 0 19)
 
-dot :: String -> Int -> Int -> Layout.Item
-dot swatch row col = disc swatch (15 + col * 30) (12 + row * 30) ((row * 20 + col) % 7 == 0 ? 2.2 : 1)
+dot :: Symbol -> Int -> Int -> DrawingItem
+dot swatch row col = disc swatch (15 + col * 30) (12 + row * 30) (case (row * 20 + col) % 7 == 0 of { True -> 2.2; False -> 1 })
 
-coverItems :: String -> String -> List Layout.Item
+coverItems :: Symbol -> Symbol -> List DrawingItem
 coverItems strong weak =
-  dots "ink-light"
+  dots (Symbol.fromString "ink-light")
   ++ [state weak 90 220, state weak 230 220, state weak 370 220, state weak 510 220,
   ring strong 3 510 220 34,
   disc strong 90 220 9]
   ++ edges strong weak
 
-state :: String -> Int -> Int -> Layout.Item
+state :: Symbol -> Int -> Int -> DrawingItem
 state swatch x y = ring swatch 3 x y 26
 
-edges :: String -> String -> List Layout.Item
+edges :: Symbol -> Symbol -> List DrawingItem
 edges strong weak =
   [ -- start arrow
   line weak 3 [m 10 220, l 62 220], head weak 64 220 1 0,
@@ -99,20 +103,21 @@ edges strong weak =
 
 -- ---- chapter openers ----
 
-chain :: Int -> List Layout.Item
+chain :: Int -> List DrawingItem
 chain n =
   List.concat (List.map (link n) (List.range 0 (n - 1)))
-  ++ [line "ink" 2 [m 0 75, l 18 75], head "ink" 20 75 1 0]
+  ++ [line (Symbol.fromString "ink") 2 [m 0 75, l 18 75], head (Symbol.fromString "ink") 20 75 1 0]
 
 -- The x of the centre of state i among n states.
 cx :: Int -> Int -> Rat
-cx n i = n <= 1 ? 300 / 1 : 40 + 520 * i / (n - 1)
+cx n i = case n <= 1 of { True -> 300 / 1; False -> 40 + 520 * i / (n - 1) }
 
-link :: Int -> Int -> List Layout.Item
+link :: Int -> Int -> List DrawingItem
 link n i =
-  [Layout.Path Nothing (Just (Layout.Stroke (i == n - 1 ? "accent" : "ink") 2)) (circle (cx n i) 75 18)]
-  ++ (i == n - 1
-  ? [Layout.Path Nothing (Just (Layout.Stroke "accent" 2)) (circle (cx n i) 75 24)]
-  : [Layout.Path Nothing (Just (Layout.Stroke "ink" 2)) [Layout.MoveTo (cx n i + 18) 75, Layout.LineTo (cx n (i + 1) - 20) 75],
-  Layout.Path (Just (Layout.SolidFill "ink")) Nothing
-  [Layout.MoveTo (cx n (i + 1) - 18) 75, Layout.LineTo (cx n (i + 1) - 32) 69, Layout.LineTo (cx n (i + 1) - 32) 81, Layout.ClosePath]])
+  [Path Nothing (Just (layout::stroke (Symbol.fromString (case i == n - 1 of { True -> "accent"; False -> "ink" })) 2)) (circle (cx n i) 75 18)]
+  ++ (case i == n - 1 of {
+    True -> [Path Nothing (Just (layout::stroke (Symbol.fromString "accent") 2)) (circle (cx n i) 75 24)]
+    False -> [Path Nothing (Just (layout::stroke (Symbol.fromString "ink") 2)) [layout::moveTo (cx n i + 18) 75, layout::lineTo (cx n (i + 1) - 20) 75],
+      Path (Just (SolidFill (Symbol.fromString "ink"))) Nothing
+        [layout::moveTo (cx n (i + 1) - 18) 75, layout::lineTo (cx n (i + 1) - 32) 69, layout::lineTo (cx n (i + 1) - 32) 81, layout::closePath]]
+  })
