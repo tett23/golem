@@ -1,6 +1,6 @@
 # ADR 0697: 用紙と背幅を指定して本体表紙とカバーを作る
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

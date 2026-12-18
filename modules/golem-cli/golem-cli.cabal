@@ -150,6 +150,7 @@ test-suite golem-cli-test
     , golem-eval
     , golem-fmt
     , golem-layout
+    , golem-length
     , golem-markdown
     , golem-parser
     , golem-pdf

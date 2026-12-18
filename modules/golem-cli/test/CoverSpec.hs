@@ -5,12 +5,18 @@ import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
+import Data.Foldable (toList)
+import Data.Map.Strict qualified as Map
 import Data.Ratio ((%))
+import Data.Scientific (toRealFloat)
 import Data.Text qualified as T
 import Golem.Cli.Cover.Config
+import Golem.Length qualified as Length
 import Golem.Pdf qualified as Pdf
+import Golem.Pdf.Rect (Rect (..))
+import Golem.TestSupport.ExternalTool (needsTool)
 import Numeric (showHex)
-import System.Directory (createDirectory, listDirectory)
+import System.Directory (createDirectory, findExecutable, listDirectory)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -96,7 +102,45 @@ coverTests =
           createDirectory existing
           (failed, _, _) <- readProcessWithExitCode "golem" ["cover", input, "--output", existing] ""
           failed @?= ExitFailure 1
-          listDirectory existing >>= (@?= [])
+          listDirectory existing >>= (@?= []),
+      testCase "root ADR 0697 A2: artwork with panel-boundary colours keeps physical dimensions and boxes" $
+        withSystemTempDirectory "golem-cover-art-test" $ \root -> do
+          let artPath = root </> "artwork.pdf"
+              input = root </> "jacket.json"
+              out = root </> "out"
+          BS.writeFile artPath (panelBoundaryArtworkPdf 270 165)
+          BS.writeFile input (config "jacket" "right" thickness explicit (jacket <> ["\"artwork\": \"artwork.pdf\""]))
+          writeBundle input out
+          pdf <- BS.readFile (out </> "jacket.pdf")
+          checkFinishing "pp-matte" pdf out
+          decoded <- eitherDecodeStrict' <$> BS.readFile (out </> "finishing.json")
+          case decoded of
+            Right (Object fields) -> KeyMap.lookup "template" fields @?= Just (Bool False)
+            Right _ -> assertFailure "expected a finishing object"
+            Left err -> assertFailure err
+          case Pdf.importPage 1 pdf of
+            Left err -> assertFailure (T.unpack (Pdf.importErrorText err))
+            Right imported -> do
+              let (wPt, hPt) = Pdf.ipSize imported
+              assertBool "media width is 270mm" (abs (wPt - 270 * 72 / 25.4) < 1 % 1000)
+              assertBool "media height is 165mm" (abs (hPt - 165 * 72 / 25.4) < 1 % 1000)
+          assertBool "MediaBox present" ("/MediaBox [0 0 765.3543 467.7165]" `BS.isInfixOf` pdf),
+      needsTool "qpdf" (findExecutable "qpdf") $ \locateQpdf ->
+        testCase "root ADR 0697 A2: qpdf --check and --json verify cover PDF boxes" $
+          withSystemTempDirectory "golem-cover-qpdf-test" $ \root -> do
+            qpdf <- locateQpdf
+            let artPath = root </> "artwork.pdf"
+                input = root </> "jacket.json"
+                out = root </> "out"
+                pdfPath = out </> "jacket.pdf"
+            BS.writeFile artPath (panelBoundaryArtworkPdf 270 165)
+            BS.writeFile input (config "jacket" "right" thickness explicit (jacket <> ["\"artwork\": \"artwork.pdf\""]))
+            writeBundle input out
+            (chkCode, _, chkErr) <- readProcessWithExitCode qpdf ["--check", pdfPath] ""
+            assertBool ("qpdf --check failed: " <> chkErr) (chkCode == ExitSuccess)
+            (jsonCode, jsonOut, jsonErr) <- readProcessWithExitCode qpdf ["--json", pdfPath] ""
+            assertBool ("qpdf --json failed: " <> jsonErr) (jsonCode == ExitSuccess)
+            verifyQpdfBoxes (BC.pack jsonOut)
     ]
   where
     width input = planSpineMm <$> checked (config "cover" "left" thickness input [])
@@ -166,3 +210,75 @@ jacket =
 
 panels :: [Rational] -> [Rational] -> [MmRect]
 panels = zipWith (\x w -> MmRect x 9 w 150)
+
+panelBoundaryArtworkPdf :: Rational -> Rational -> ByteString
+panelBoundaryArtworkPdf wMm hMm =
+  let mm = Length.toSp Length.Mm
+      media = Rect 0 0 (mm wMm) (mm hMm)
+      panelBands =
+        [ (0, 27, Pdf.Swatch 100 0 0 0),
+          (27, 127, Pdf.Swatch 0 100 0 0),
+          (127, 132, Pdf.Swatch 0 0 100 0),
+          (132, 232, Pdf.Swatch 0 0 0 100),
+          (232, wMm, Pdf.Swatch 0 0 0 50)
+        ]
+      band (x0, x1, color) =
+        let l = mm x0
+            r = mm x1
+            t = mm hMm
+            rectPath = Pdf.Path [Pdf.SubPath (l, 0) (map Pdf.LineTo [(r, 0), (r, t), (l, t)]) True]
+         in [Pdf.SetColor color, Pdf.FilledPath Pdf.NonZero rectPath]
+      marks = concatMap band panelBands
+      page = Pdf.Page media media media [Pdf.Artifact Pdf.Layout marks] []
+      instanceId = Pdf.instanceId ["panel-boundary-artwork", BC.pack (show page)]
+   in Pdf.writePdfWith
+        id
+        Pdf.Document
+          { Pdf.docPages = [page],
+            Pdf.docFonts = Map.empty,
+            Pdf.docImages = Map.empty,
+            Pdf.docForms = Map.empty,
+            Pdf.docTitle = "artwork",
+            Pdf.docDate = (1970, 1, 1),
+            Pdf.docId = Pdf.documentId "urn:golem:cover:test-artwork",
+            Pdf.docInstanceId = instanceId,
+            Pdf.docProducer = "Golem",
+            Pdf.docPdfX = Nothing,
+            Pdf.docLang = "ja",
+            Pdf.docPdfUa = Nothing,
+            Pdf.docStructure = Pdf.structElem Pdf.SDocument [],
+            Pdf.docPageLabels = [],
+            Pdf.docOutline = [],
+            Pdf.docScreen = False
+          }
+
+verifyQpdfBoxes :: ByteString -> IO ()
+verifyQpdfBoxes raw = case eitherDecodeStrict' raw of
+  Left err -> assertFailure ("qpdf --json decode failed: " <> err)
+  Right (Object top) -> do
+    let objs = case KeyMap.lookup "objects" top of
+          Just (Object m) -> KeyMap.elems m
+          _ -> []
+        findBox key = headMaybe [nums | Object obj <- objs, Just (Object val) <- [KeyMap.lookup "value" obj], Just (Array arr) <- [KeyMap.lookup key val], Just nums <- [traverse asDouble (toList arr)], length nums == 4]
+    media <- maybe (assertFailure "qpdf --json missing /MediaBox") pure (findBox "/MediaBox")
+    bleed <- maybe (assertFailure "qpdf --json missing /BleedBox") pure (findBox "/BleedBox")
+    trim <- maybe (assertFailure "qpdf --json missing /TrimBox") pure (findBox "/TrimBox")
+    assertBoxClose "MediaBox" [0, 0, 765.3543, 467.7165] media
+    assertBoxClose "BleedBox" [11.3386, 8.5039, 751.1811, 450.7087] bleed
+    assertBoxClose "TrimBox" [19.8425, 17.0079, 742.6772, 442.2047] trim
+    assertContains "MediaBox contains BleedBox" media bleed
+    assertContains "BleedBox contains TrimBox" bleed trim
+  Right _ -> assertFailure "expected qpdf --json object"
+  where
+    headMaybe [] = Nothing
+    headMaybe (x : _) = Just x
+    asDouble (Number n) = Just (toRealFloat n :: Double)
+    asDouble _ = Nothing
+    assertBoxClose label expected actual =
+      assertBool
+        (label <> " mismatch: expected " <> show expected <> ", got " <> show actual)
+        (all (< 0.002) (zipWith (\e a -> abs (e - a)) expected actual))
+    assertContains label outer inner = case (outer, inner) of
+      ([ol, ob, or', ot], [il, ib, ir, it]) ->
+        assertBool label (ol <= il && ob <= ib && ir <= or' && it <= ot)
+      _ -> assertFailure label
