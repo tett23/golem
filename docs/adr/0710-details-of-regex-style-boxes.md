@@ -1,6 +1,6 @@
 # ADR 0710: 正規表現スタイルの箱の細部を決める
 
-Status: accepted
+Status: superseded [{"part":"照合の記録（CLI は足さないこと）","by":["docs/adr/0736-cli-expose-regex-matches-and-anchor.md"],"kind":"replace"}]
 
 ## 文脈
 

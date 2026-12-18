@@ -24,7 +24,8 @@ flag debug-rts
 executable golem
   hs-source-dirs:   app shared
   main-is:          Main.hs
-  other-modules:    AozoraImport
+  other-modules:    Aleph
+                    AozoraImport
                     MarkdownImport
                     Golem.Cli.Bibtex.Generated
                     Golem.Cli.Bibtex.Source
@@ -34,6 +35,7 @@ executable golem
                     Golem.Cli.Migrate.Emet
                     Golem.Cli.FontLicense
                     Golem.Cli.Snapshot
+                    Golem.Cli.SuiteLock
                     Golem.Cli.NewFile
                     Golem.Cli.Cover
                     Golem.Cli.Cover.Config
@@ -101,7 +103,8 @@ test-suite golem-cli-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test shared
   main-is:          Main.hs
-  other-modules:    Golem.Cli.BuildCommand
+  other-modules:    AlephSpec
+                    Golem.Cli.BuildCommand
                     Golem.Cli.Migrate
                     Golem.Cli.Migrate.Emet
                     BibtexImportSpec
@@ -123,6 +126,7 @@ test-suite golem-cli-test
                     PathAnchorSpec
                     RtsSpec
                     SpecimenSpec
+                    SuiteLockCliSpec
                     TimingsSpec
   -- -N: one capability per processor from the start, so that the count
   -- never changes while the suite runs (scripts/ci/rts-capabilities.sh)
