@@ -102,12 +102,13 @@ prepare_all_specimens() {
 
 prepare_all() {
   sh "$root/scripts/fixtures/copy-fonts.sh"
-  for name in complex-horizontal complex-vertical conformance figures int-width languages; do
+  for name in book-filters complex-horizontal complex-vertical conformance figures int-width languages; do
     copy_test_fonts "$driver/$name"
   done
   prepare_font_licenses
   prepare_all_specimens
   prepare_epub_forms
+  copy_test_fonts "$driver/emet-samples/auto-tcy-digits"
   for name in migration-markdown-mermaid migration-latex-tikz; do
     copy_migration_fonts "$examples/$name"
   done
@@ -119,7 +120,7 @@ prepare_target() {
     "$examples" | "$driver")
       prepare_all
       ;;
-    "$driver/complex-horizontal" | "$driver/complex-vertical" | \
+    "$driver/book-filters" | "$driver/complex-horizontal" | "$driver/complex-vertical" | \
     "$driver/conformance" | "$driver/figures" | \
     "$driver/int-width" | "$driver/languages")
       copy_test_fonts "$target"
@@ -129,6 +130,7 @@ prepare_target() {
       ;;
     "$driver/epub-forms")
       prepare_epub_forms
+  copy_test_fonts "$driver/emet-samples/auto-tcy-digits"
       ;;
     "$driver/single-page")
       prepare_single_page
@@ -168,6 +170,9 @@ prepare_target() {
     "$driver/sample" | "$driver/bibliographies" | \
     "$driver"/functions | "$driver/emet-samples" | \
     "$examples/emet-generative-art")
+      ;;
+    "$driver/emet-samples/auto-tcy-digits")
+      copy_test_fonts "$target"
       ;;
     *)
       printf 'Unknown example directory: %s\n' "$1" >&2

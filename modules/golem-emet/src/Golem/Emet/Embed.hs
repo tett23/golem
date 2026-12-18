@@ -20,6 +20,8 @@ module Golem.Emet.Embed
     EmbedParam (..),
     EmbedExport (..),
     ResolvedExport (..),
+    CompiledCtor (..),
+    CompiledArtifact (..),
     loadEntry,
     entryExports,
     entryDiagnostics,
@@ -32,6 +34,7 @@ module Golem.Emet.Embed
     callEntryRawWithWarnings,
     callEntryNamed,
     callEntryNamedWithConfig,
+    compileEntry,
     appendPrelude,
     relocateDiagnostic,
     closeEntry,
@@ -60,6 +63,7 @@ import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Word (Word32)
 import Foreign.C.Types (CInt (..), CSize (..), CUChar, CUIntPtr (..))
 import Foreign.Marshal.Alloc (alloca, mallocBytes)
 import Foreign.Marshal.Utils (copyBytes)
@@ -161,6 +165,19 @@ foreign import ccall safe "golem_emet_call_cbor"
     Ptr EmetProgram ->
     Ptr Word8_ ->
     CSize ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    IO CInt
+
+foreign import ccall safe "golem_emet_compile_cbor"
+  c_compileCbor ::
+    Ptr EmetProgram ->
+    Ptr Word8_ ->
+    CSize ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
     Ptr (Ptr Word8_) ->
     Ptr CSize ->
     Ptr CSize ->
@@ -277,6 +294,19 @@ data ResolvedExport = ResolvedExport
     rePublicName :: !Text,
     reKind :: !EmbedExportKind,
     reExport :: !EmbedExport
+  }
+  deriving stock (Eq, Show)
+
+data CompiledCtor = CompiledCtor
+  { ccName :: !Text,
+    ccTag :: !Word32,
+    ccArity :: !Word32
+  }
+  deriving stock (Eq, Show)
+
+data CompiledArtifact = CompiledArtifact
+  { caWasm :: !ByteString,
+    caCtors :: ![CompiledCtor]
   }
   deriving stock (Eq, Show)
 
@@ -809,6 +839,73 @@ callEntryWithWarningsUsing decoder entry cfg fnName args = withMVar (eeLock entr
              in pure $ case decoder valTerm of
                   Left err -> Left err
                   Right v -> Right (v, steps, warnings)
+
+-- | Compile a single exported function to a zero-import Wasm module via @emet_compile_cbor@.
+compileEntry :: EmbedEntry -> Text -> IO (Either EmbedError CompiledArtifact)
+compileEntry entry sourceName = do
+  let reqTerm =
+        TMap
+          [ (TString "target", TString "wasm32-unknown-unknown"),
+            (TString "emit", TString "wasm"),
+            (TString "optimize", TBool True),
+            (TString "entry_exports", TList [TString sourceName]),
+            ( TString "constraints",
+              TMap
+                [ (TString "forbid_effects", TBool True),
+                  (TString "forbid_host_imports", TBool True),
+                  (TString "forbid_recursion", TBool True),
+                  (TString "forbid_lazy", TBool True)
+                ]
+            )
+          ]
+  (rc, artBytes, respBytes) <- withCborBytes reqTerm $ \ptr len ->
+    callTwoOutBytes (c_compileCbor (eeProgram entry) ptr len)
+  case decodeTermFromBytes respBytes of
+    Left err -> pure (Left (EmbedDecodeFailed err))
+    Right term ->
+      if rc /= 0
+        then
+          let errMsg = fromMaybe "compile failed" (lookupString "error" term)
+              diags = extractDiagnosticsFromTerm term
+           in pure (Left (EmbedCallFailed errMsg diags))
+        else pure (Right (CompiledArtifact artBytes (extractCompiledCtors term)))
+  where
+    extractCompiledCtors term = case lookupField "abi" term >>= lookupField "ctors" of
+      Just (TList items) -> mapMaybe parseCtor items
+      _ -> []
+    parseCtor item = do
+      name <- lookupString "name" item
+      tag <- lookupInt "tag" item
+      arity <- lookupInt "arity" item
+      pure (CompiledCtor name (fromIntegral tag) (fromIntegral arity))
+
+    callTwoOutBytes action =
+      alloca $ \p1 ->
+        alloca $ \l1 ->
+          alloca $ \c1 ->
+            alloca $ \p2 ->
+              alloca $ \l2 ->
+                alloca $ \c2 -> do
+                  poke p1 nullPtr
+                  poke l1 0
+                  poke c1 0
+                  poke p2 nullPtr
+                  poke l2 0
+                  poke c2 0
+                  rc <- action p1 l1 c1 p2 l2 c2
+                  b1 <- takeOutBytes p1 l1 c1
+                  b2 <- takeOutBytes p2 l2 c2
+                  pure (rc, b1, b2)
+
+    takeOutBytes ptrOut lenOut capOut = do
+      ptr <- peek ptrOut
+      len <- peek lenOut
+      cap <- peek capOut
+      if ptr == nullPtr || len == 0
+        then pure BS.empty
+        else bracket (pure ()) (\_ -> c_bytesFree ptr len cap) $ \_ -> do
+          packed <- unsafePackCStringLen (castPtr ptr, fromIntegral len)
+          evaluate (BS.copy packed)
 
 -- | Release resources held by a loaded entry.
 closeEntry :: EmbedEntry -> IO ()

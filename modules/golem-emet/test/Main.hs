@@ -2,6 +2,7 @@ module Main (main) where
 
 import AliasCycleSpec (aliasCycleTests)
 import BookSpec (bookTests)
+import CompileSpec (compileTests)
 import Control.Monad (when)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isNothing)
@@ -103,7 +104,7 @@ ensurePegHsEnv = do
                       else go tailText
 
 platformEmbedTests :: [TestTree]
-platformEmbedTests = [embedTests, recipesTests]
+platformEmbedTests = [embedTests, compileTests, recipesTests]
 
 tests :: TestTree
 tests =

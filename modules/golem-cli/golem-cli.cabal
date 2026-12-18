@@ -33,6 +33,7 @@ executable golem
                     Golem.Cli.BuildCommand
                     Golem.Cli.Migrate
                     Golem.Cli.Migrate.Emet
+                    Golem.Cli.Validate
                     Golem.Cli.FontLicense
                     Golem.Cli.Snapshot
                     Golem.Cli.SuiteLock
@@ -107,10 +108,12 @@ test-suite golem-cli-test
                     Golem.Cli.BuildCommand
                     Golem.Cli.Migrate
                     Golem.Cli.Migrate.Emet
+                    Golem.Cli.Validate
                     BibtexImportSpec
                     CffRandomSpec
                     CommandsSpec
                     CoverSpec
+                    EmetCompileSpec
                     Golem.Cli.Cover.Config
                     FmtRubySpec
                     FmtTableSpec
@@ -128,6 +131,7 @@ test-suite golem-cli-test
                     SpecimenSpec
                     SuiteLockCliSpec
                     TimingsSpec
+                    ValidateSpec
   -- -N: one capability per processor from the start, so that the count
   -- never changes while the suite runs (scripts/ci/rts-capabilities.sh)
   ghc-options: -threaded "-with-rtsopts=-N" -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
@@ -146,13 +150,16 @@ test-suite golem-cli-test
     , golem-assemble
     , golem-doc
     , golem-driver
+    , golem-emet
     , golem-evaluate
     , golem-eval
     , golem-fmt
     , golem-layout
+    , golem-length
     , golem-markdown
     , golem-parser
     , golem-pdf
+    , golem-plugin
     , golem-project
     , golem-svg
     , golem-syntax
@@ -167,4 +174,5 @@ test-suite golem-cli-test
     , tasty-hunit    >=0.10 && <0.11
     , temporary      >=1.3 && <1.4
     , text
+    , vector         >=0.13 && <0.14
   default-language: GHC2021

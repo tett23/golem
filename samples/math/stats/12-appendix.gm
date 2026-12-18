@@ -93,7 +93,7 @@ $d$ 次元の多変量正規分布 $\mathcal{N}_d(\mu, \Sigma)$ は、平均ベ�
 | $p(y)$ | 周辺尤度（証拠） |
 | $\tilde{y}$ | 将来のデータ（予測の対象） |
 | $X \sim F$ | $X$ が分布 $F$ に従う |
-| $\mathbb{E}[\cdot]$, $\mathrm{Var}[\cdot]$ | 期待値と分散 |
+| $\mathbb{E}\lbrack \cdot]$, $\mathrm{Var}\lbrack \cdot]$ | 期待値と分散 |
 | $\mathrm{KL}(q \,\lVert\, p)$ | カルバック・ライブラー情報量 |
 | $\propto$ | 定数倍を除いて等しい |
 | $\hat{\theta}$ | 推定量（最尤推定量など） |

@@ -40,12 +40,13 @@ LaTeX の \\mathbf などの命令は、unicode-math では対応する \\sym �
 
 書体の違いは意味の違いを表すことが多い。ベクトルを太字の立体で、行列を太字の斜体で、集合族を筆記体で、リー環をフラクトゥールで書く流儀では、次のような式になる。
 
-@label eq-styles
 ```math
+\begin{align}
 \symbf{y} = \symbfit{A}\,\symbf{x} + \symbf{b}, \qquad
 \symcal{F} \subseteq \symcal{P}(X), \qquad
 [\symfrak{g}, \symfrak{g}] \subseteq \symfrak{g}, \qquad
-\symbb{E}[X] = ∑_{x} x\, \symbb{P}(X = x)
+\symbb{E}[X] = ∑_{x} x\, \symbb{P}(X = x) \label{eq-styles}
+\end{align}
 ```
 
 式 [ref-number eq-styles] の最後の式は、期待値と確率に黒板太字を使っている。

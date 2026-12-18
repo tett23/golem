@@ -25,9 +25,8 @@
 
 どれを使うべきかは、推定を誤ったときの損失をどう測るかで決まる。真の値が $\theta$ のときに $a$ と答えた損失を $L(\theta, a)$ とし、事後分布のもとでの期待損失
 
-@label eq-summ-risk
 ```math
-\rho(a \mid y) = \int L(\theta, a)\, p(\theta \mid y)\, d\theta
+\rho(a \mid y) = \int L(\theta, a)\, p(\theta \mid y)\, d\theta \label{eq-summ-risk}
 ```
 
 を最小にする $a$ を[strong: ベイズ推定値]と呼ぶ。
@@ -44,7 +43,7 @@
 
 @style proof
 :::
-二乗損失では、$\mu = \mathbb{E}[\theta \mid y]$ とおくと次のように分解できる。
+二乗損失では、$\mu = \mathbb{E}\lbrack \theta \mid y]$ とおくと次のように分解できる。
 
 ```math
 \rho(a \mid y) = \mathbb{E}\bigl[(\theta - \mu)^2 \mid y\bigr] + (\mu - a)^2
@@ -107,9 +106,8 @@ $0 < \alpha < 1$ とする。$P(\theta \in C \mid y) = 1 - \alpha$ を満たす�
 :::
 $P(\theta \in C \mid y) = 1 - \alpha$ を満たす集合のうち、次の形のものを $100(1 - \alpha)\%$ [strong: 最高事後密度区間]（HPD 区間）と呼ぶ。
 
-@label eq-summ-hpd
 ```math
-C = \{\, \theta \mid p(\theta \mid y) \ge k \,\}
+C = \{\, \theta \mid p(\theta \mid y) \ge k \,\} \label{eq-summ-hpd}
 ```
 
 ここで $k$ は、確率が $1 - \alpha$ になるように選んだ定数である。
@@ -120,11 +118,11 @@ C = \{\, \theta \mid p(\theta \mid y) \ge k \,\}
 事後密度が単峰で連続なら、HPD 区間は区間であり、確率 $1 - \alpha$ を持つ区間のうちで長さが最小である。また両端の密度は等しい。
 
 @style proof
-単峰性から、集合 [ref-number eq-summ-hpd] は一つの区間 $[l, u]$ になり、端点では $p(l \mid y) = p(u \mid y) = k$ である。同じ確率を持つ別の区間 $[l', u']$ を考える。$[l', u']$ にあって $[l, u]$ にない部分の密度は $k$ 以下、$[l, u]$ にあって $[l', u']$ にない部分の密度は $k$ 以上である。両者の確率は等しいので、前者の長さは後者の長さ以上でなければならない。よって $u' - l' \ge u - l$ である。
+単峰性から、集合 [ref-number eq-summ-hpd] は一つの区間 $\lbrack l, u]$ になり、端点では $p(l \mid y) = p(u \mid y) = k$ である。同じ確率を持つ別の区間 $\lbrack l', u']$ を考える。$\lbrack l', u']$ にあって $\lbrack l, u]$ にない部分の密度は $k$ 以下、$\lbrack l, u]$ にあって $\lbrack l', u']$ にない部分の密度は $k$ 以上である。両者の確率は等しいので、前者の長さは後者の長さ以上でなければならない。よって $u' - l' \ge u - l$ である。
 
 @label ex-summ-skewed
 @style example
-ある不良品率 $\theta$ の事後分布が $\mathrm{Beta}(3, 15)$ であったとする。これは $\theta = 0{.}125$ に山を持ち、右に長く裾を引く。数値積分で求めると、$95\%$ 等裾区間は $[0{.}038, 0{.}364]$（幅 $0{.}326$）、$95\%$ HPD 区間は $[0{.}023, 0{.}334]$（幅 $0{.}311$）である。HPD 区間の両端の密度はどちらもおよそ $0{.}77$ である。
+ある不良品率 $\theta$ の事後分布が $\mathrm{Beta}(3, 15)$ であったとする。これは $\theta = 0{.}125$ に山を持ち、右に長く裾を引く。数値積分で求めると、$95\%$ 等裾区間は $\lbrack 0{.}038, 0{.}364]$（幅 $0{.}326$）、$95\%$ HPD 区間は $\lbrack 0{.}023, 0{.}334]$（幅 $0{.}311$）である。HPD 区間の両端の密度はどちらもおよそ $0{.}77$ である。
 
 @label fig-summ-et-hpd
 ```tikz caption="$\mathrm{Beta}(3,15)$ の $95\%$ 等裾区間（左）と HPD 区間（右）" alt="右に裾を引く密度曲線の下を塗った二つのパネル。右のパネルの塗りは左より少し左にずれ、両端の高さが等しいことを示す水平の破線がある"
@@ -149,9 +147,9 @@ C = \{\, \theta \mid p(\theta \mid y) \ge k \,\}
 @caption 事後分布の要約（区間の確率は 0.95）
 | 事後分布 | 平均 | 中央値 | 最頻値 | 等裾区間 | HPD 区間 |
 |:---|---:|---:|---:|:---:|:---:|
-| $\mathrm{Beta}(16, 8)$ | $0{.}667$ | $0{.}671$ | $0{.}682$ | $[0{.}471, 0{.}836]$ | $[0{.}481, 0{.}845]$ |
-| $\mathrm{Beta}(3, 15)$ | $0{.}167$ | $0{.}154$ | $0{.}125$ | $[0{.}038, 0{.}364]$ | $[0{.}023, 0{.}334]$ |
-| $\mathrm{Gamma}(46, 13)$ | $3{.}538$ | $3{.}513$ | $3{.}462$ | $[2{.}591, 4{.}632]$ | $[2{.}544, 4{.}575]$ |
+| $\mathrm{Beta}(16, 8)$ | $0{.}667$ | $0{.}671$ | $0{.}682$ | $\lbrack 0{.}471, 0{.}836]$ | $\lbrack 0{.}481, 0{.}845]$ |
+| $\mathrm{Beta}(3, 15)$ | $0{.}167$ | $0{.}154$ | $0{.}125$ | $\lbrack 0{.}038, 0{.}364]$ | $\lbrack 0{.}023, 0{.}334]$ |
+| $\mathrm{Gamma}(46, 13)$ | $3{.}538$ | $3{.}513$ | $3{.}462$ | $\lbrack 2{.}591, 4{.}632]$ | $\lbrack 2{.}544, 4{.}575]$ |
 
 HPD 区間は単調な変換で写り合わない。$\theta$ の HPD 区間を対数オッズに写したものは、対数オッズの事後分布の HPD 区間とは一般に異なる。報告する区間がどの尺度での HPD かは、明記しておく必要がある。
 
@@ -164,9 +162,8 @@ HPD 区間は単調な変換で写り合わない。$\theta$ の HPD 区間を�
 :::
 $\tilde{y}$ と $y$ が $\theta$ を与えたもとで条件付き独立であるとき、
 
-@label eq-summ-predictive
 ```math
-p(\tilde{y} \mid y) = \int p(\tilde{y} \mid \theta)\, p(\theta \mid y)\, d\theta
+p(\tilde{y} \mid y) = \int p(\tilde{y} \mid \theta)\, p(\theta \mid y)\, d\theta \label{eq-summ-predictive}
 ```
 
 を[strong: 事後予測分布]と呼ぶ。
@@ -179,9 +176,8 @@ p(\tilde{y} \mid y) = \int p(\tilde{y} \mid \theta)\, p(\theta \mid y)\, d\theta
 :::
 事後分布を $\theta \mid y \sim \mathrm{Beta}(a, b)$ とし、新しく $m$ 回の試行を行うとする。成功回数 $\tilde{y}$ の事後予測分布は、次の[strong: ベータ二項分布]である。
 
-@label eq-summ-betabinom
 ```math
-p(\tilde{y} \mid y) = \binom{m}{\tilde{y}} \frac{B(a + \tilde{y},\ b + m - \tilde{y})}{B(a, b)}, \qquad \tilde{y} = 0, 1, \ldots, m
+p(\tilde{y} \mid y) = \binom{m}{\tilde{y}} \frac{B(a + \tilde{y},\ b + m - \tilde{y})}{B(a, b)}, \qquad \tilde{y} = 0, 1, \ldots, m \label{eq-summ-betabinom}
 ```
 
 ここで $B$ はベータ関数である。平均は $ma/(a + b)$、分散は $mab(a + b + m)/\{(a + b)^2(a + b + 1)\}$ である。
@@ -195,7 +191,7 @@ p(\tilde{y} \mid y) = \binom{m}{\tilde{y}} \frac{B(a + \tilde{y},\ b + m - \tild
 p(\tilde{y} \mid y) = \int_0^1 \binom{m}{\tilde{y}} \theta^{\tilde{y}} (1 - \theta)^{m - \tilde{y}} \frac{\theta^{a - 1}(1 - \theta)^{b - 1}}{B(a, b)}\, d\theta
 ```
 
-被積分関数の $\theta$ を含む部分は $\theta^{a + \tilde{y} - 1}(1 - \theta)^{b + m - \tilde{y} - 1}$ であり、その積分はベータ関数の定義から $B(a + \tilde{y}, b + m - \tilde{y})$ に等しい。平均と分散は、全期待値の法則 $\mathbb{E}[\tilde{y}] = \mathbb{E}[m\theta]$ と全分散の法則 $\operatorname{Var}[\tilde{y}] = \mathbb{E}[m\theta(1 - \theta)] + \operatorname{Var}[m\theta]$ に、ベータ分布の平均と分散を代入して整理すれば得られる。
+被積分関数の $\theta$ を含む部分は $\theta^{a + \tilde{y} - 1}(1 - \theta)^{b + m - \tilde{y} - 1}$ であり、その積分はベータ関数の定義から $B(a + \tilde{y}, b + m - \tilde{y})$ に等しい。平均と分散は、全期待値の法則 $\mathbb{E}\lbrack \tilde{y}] = \mathbb{E}\lbrack m\theta]$ と全分散の法則 $\operatorname{Var}\lbrack \tilde{y}] = \mathbb{E}\lbrack m\theta(1 - \theta)] + \operatorname{Var}\lbrack m\theta]$ に、ベータ分布の平均と分散を代入して整理すれば得られる。
 :::
 
 クリックの例で、次の $10$ 人のうち何人がクリックするかを予測する。事後分布 $\mathrm{Beta}(16, 8)$ からの予測は平均 $6{.}67$、分散 $3{.}02$ のベータ二項分布である。事後平均 $\hat{\theta} = 2/3$ を代入したプラグイン予測 $\mathrm{Bin}(10, 2/3)$ は、平均は同じだが分散は $2{.}22$ しかない。図 [ref-number fig-summ-betabinom] のとおり、ベータ二項分布は両側の裾が厚い。
@@ -234,9 +230,8 @@ p(\tilde{y} \mid y) = \int_0^1 \binom{m}{\tilde{y}} \theta^{\tilde{y}} (1 - \the
 
 ポアソンの場合も同様に計算できる。事後分布が $\mathrm{Gamma}(\alpha, \beta)$ のとき、次の一日の件数 $\tilde{y}$ の事後予測分布は
 
-@label eq-summ-negbin
 ```math
-p(\tilde{y} \mid y) = \frac{\Gamma(\alpha + \tilde{y})}{\Gamma(\alpha)\, \tilde{y}!} \left( \frac{\beta}{\beta + 1} \right)^{\alpha} \left( \frac{1}{\beta + 1} \right)^{\tilde{y}}
+p(\tilde{y} \mid y) = \frac{\Gamma(\alpha + \tilde{y})}{\Gamma(\alpha)\, \tilde{y}!} \left( \frac{\beta}{\beta + 1} \right)^{\alpha} \left( \frac{1}{\beta + 1} \right)^{\tilde{y}} \label{eq-summ-negbin}
 ```
 
 であり、これは負の二項分布である。平均は $\alpha/\beta$、分散は $(\alpha/\beta)(1 + 1/\beta)$ で、ポアソン分布の分散（平均と等しい）より $1/\beta$ の割合だけ大きい。事後分布 $\mathrm{Gamma}(46, 13)$ では、平均 $3{.}54$ に対し分散 $3{.}81$ である。図 [ref-number fig-summ-negbin] は、これをプラグインのポアソン分布 $\mathrm{Pois}(3{.}54)$ と比べたものである。データが $12$ 日分あるので、二つの差は図 [ref-number fig-summ-betabinom] より小さい。
@@ -284,9 +279,8 @@ p(\tilde{y} \mid y) = \frac{\Gamma(\alpha + \tilde{y})}{\Gamma(\alpha)\, \tilde{
 :::
 データの性質を測る統計量 $T(y)$ を選ぶ。$\theta^{(s)} \sim p(\theta \mid y)$ を引き、続けて $y^{\mathrm{rep},(s)} \sim p(y \mid \theta^{(s)})$ を引くことを $s = 1, \ldots, S$ について繰り返す。
 
-@label eq-summ-ppp
 ```math
-p_{\mathrm{B}} = \frac{1}{S} \sum_{s=1}^{S} \mathbf{1}\bigl[ T(y^{\mathrm{rep},(s)}) \ge T(y) \bigr]
+p_{\mathrm{B}} = \frac{1}{S} \sum_{s=1}^{S} \mathbf{1}\bigl[ T(y^{\mathrm{rep},(s)}) \ge T(y) \bigr] \label{eq-summ-ppp}
 ```
 
 を[strong: 事後予測 $p$ 値]と呼ぶ。$p_{\mathrm{B}}$ が $0$ や $1$ に近いとき、$T$ で測った性質についてモデルはデータと合っていない。
@@ -294,9 +288,8 @@ p_{\mathrm{B}} = \frac{1}{S} \sum_{s=1}^{S} \mathbf{1}\bigl[ T(y^{\mathrm{rep},(
 
 ポアソンモデルは平均と分散が等しいという強い制約を持つ。実際のデータの分散が平均より大きいこと（過分散）はよくあるので、$T(y)$ に標本分散を選んで確かめる。式 [ref-number eq-summ-counts-rep] のように、データと同じ $12$ 日分の複製を $S = 2000$ 組作った。
 
-@label eq-summ-counts-rep
 ```math
-\lambda^{(s)} \sim \mathrm{Gamma}(46, 13), \qquad y_i^{\mathrm{rep},(s)} \sim \mathrm{Pois}(\lambda^{(s)}), \quad i = 1, \ldots, 12
+\lambda^{(s)} \sim \mathrm{Gamma}(46, 13), \qquad y_i^{\mathrm{rep},(s)} \sim \mathrm{Pois}(\lambda^{(s)}), \quad i = 1, \ldots, 12 \label{eq-summ-counts-rep}
 ```
 
 観測データの標本分散は $2{.}97$、最大値は $7$ である。複製での標本分散が $2{.}97$ 以上になった割合は $0{.}58$、最大値が $7$ 以上になった割合は $0{.}56$ であった。図 [ref-number fig-summ-ppc] の二つのヒストグラムで、観測値（赤い線）は複製の分布の中ほどにある。このデータについては、ポアソンモデルに目立った問題は見られない。

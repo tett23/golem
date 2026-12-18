@@ -11,9 +11,8 @@
 @style definition
 圏 $\mathcal{C}$ の射 $f \colon A \to B$ が[strong: モノ射]（あるいは単にモノ）であるとは、どの対象 $Z$ と、どの射 $g_1, g_2 \colon Z \to A$ についても、次が成り立つことをいう。
 
-@label c2-eq-mono
 ```math
-f \circ g_1 = f \circ g_2 \implies g_1 = g_2
+f \circ g_1 = f \circ g_2 \implies g_1 = g_2 \label{c2-eq-mono}
 ```
 
 式 [ref-number c2-eq-mono] は、$f$ を後ろから合成する操作が左から消去できること、すなわち $f$ が「左簡約可能」であることを述べている。図 [ref-number c2-fig-mono] のように、$Z$ から $B$ への二つの道が一致すれば、手前の二本の射がすでに一致している、と読める。モノ射を図に描くときは、$A \hookrightarrow B$ のように鉤のついた矢印を使うことがある。
@@ -42,9 +41,8 @@ $f$ が単射であるとし、$f \circ g_1 = f \circ g_2$ とする。各 $z \i
 @style definition
 圏 $\mathcal{C}$ の射 $f \colon A \to B$ が[strong: エピ射]（あるいは単にエピ）であるとは、どの対象 $Z$ と、どの射 $g_1, g_2 \colon B \to Z$ についても、次が成り立つことをいう。
 
-@label c2-eq-epi
 ```math
-g_1 \circ f = g_2 \circ f \implies g_1 = g_2
+g_1 \circ f = g_2 \circ f \implies g_1 = g_2 \label{c2-eq-epi}
 ```
 
 エピ射は右から消去できる射である。図 [ref-number c2-fig-epi] では、$f$ の後に続く二本の射が $f$ の上で一致すれば、それらは初めから一致している。エピ射を図に描くときは、$A \twoheadrightarrow B$ のように二重の矢じりを使うことがある。
@@ -83,9 +81,8 @@ $i$ はもちろん全射ではない。環準同型は、整数での値が決�
 
 同じ現象はモノイドの圏でも起こる。$\mathbf{Mon}$ で、自然数の加法モノイド $\mathbb{N} = \{0, 1, 2, \ldots\}$ から整数の加法群 $\mathbb{Z}$ への包含写像 $j$ を考える。モノイド準同型 $g, h \colon \mathbb{Z} \to M$ が $\mathbb{N}$ の上で一致するとき、$n \in \mathbb{N}$ について次の計算ができる。ここで $M$ の演算を $\cdot$、単位元を $e$ と書いた。
 
-@label c2-eq-mon
 ```math
-g(-n) = g(-n) \cdot g(n) \cdot h(-n) = g(0) \cdot h(-n) = h(-n)
+g(-n) = g(-n) \cdot g(n) \cdot h(-n) = g(0) \cdot h(-n) = h(-n) \label{c2-eq-mon}
 ```
 
 式 [ref-number c2-eq-mon] の最初の等号は、$g(n) = h(n)$ と $h(n) \cdot h(-n) = h(0) = e$ による。したがって $g = h$ であり、$j$ は全射でないエピ射である。
@@ -104,9 +101,8 @@ g(-n) = g(-n) \cdot g(n) \cdot h(-n) = g(0) \cdot h(-n) = h(-n)
 
 逆射 $g$, $g'$ がともに定義の条件を満たすとき、次の計算が成り立つ。
 
-@label c2-eq-inverse
 ```math
-g' = g' \circ \mathrm{id}_B = g' \circ (f \circ g) = (g' \circ f) \circ g = \mathrm{id}_A \circ g = g
+g' = g' \circ \mathrm{id}_B = g' \circ (f \circ g) = (g' \circ f) \circ g = \mathrm{id}_A \circ g = g \label{c2-eq-inverse}
 ```
 
 @style proof
@@ -186,9 +182,8 @@ Z \arrow[r, shift left, "h_1"] \arrow[r, shift right, "h_2"'] & A \arrow[r, "f"'
 @style definition
 圏 $\mathcal{C}$ の[strong: 双対圏] $\mathcal{C}^{\mathrm{op}}$ は、対象を $\mathcal{C}$ と同じにし、射の集合を $\operatorname{Hom}_{\mathcal{C}^{\mathrm{op}}}(A, B) = \operatorname{Hom}_{\mathcal{C}}(B, A)$ とする圏である。$\mathcal{C}$ の射 $f \colon A \to B$ を $\mathcal{C}^{\mathrm{op}}$ の射と見たものを $f^{\mathrm{op}} \colon B \to A$ と書き、合成と恒等射を次で定める。
 
-@label c2-eq-op
 ```math
-f^{\mathrm{op}} \circ g^{\mathrm{op}} = (g \circ f)^{\mathrm{op}}, \qquad \mathrm{id}_A^{\mathrm{op}} = \mathrm{id}_A
+f^{\mathrm{op}} \circ g^{\mathrm{op}} = (g \circ f)^{\mathrm{op}}, \qquad \mathrm{id}_A^{\mathrm{op}} = \mathrm{id}_A \label{c2-eq-op}
 ```
 
 式 [ref-number c2-eq-op] の左辺で、$f \colon A \to B$, $g \colon B \to C$ のとき $g^{\mathrm{op}} \colon C \to B$, $f^{\mathrm{op}} \colon B \to A$ なので、合成 $f^{\mathrm{op}} \circ g^{\mathrm{op}} \colon C \to A$ が定まり、右辺の $(g \circ f)^{\mathrm{op}} \colon C \to A$ と始域と終域が合う。結合法則と単位法則は、$\mathcal{C}$ での法則を逆順に読めば得られる。図 [ref-number c2-fig-op] は、射の向きと合成の順序が入れ替わる様子を描いたものである。

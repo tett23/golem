@@ -7,10 +7,9 @@
 
 扱う論理は命題論理である。論理式は、原子命題 $P, Q, \ldots$ から含意、連言、選言と偽 $\bot$ で組み立てる。否定は独立の結合子とせず、$\bot$ への含意の略記とする。
 
-@label eq-cu-formula
 ```math
 A, B, C ::= P \mid A \to B \mid A \land B \mid A \lor B \mid \bot
-\qquad \neg A := A \to \bot
+\qquad \neg A := A \to \bot \label{eq-cu-formula}
 ```
 
 証明の体系として、ゲンツェンに始まる[strong: 自然演繹]を使う。自然演繹では、結合子ごとに、その結合子を含む論理式を結論に導く[strong: 導入規則]と、その結合子を含む論理式から何かを取り出す[strong: 除去規則]を置く。ここでは、仮定の集まりを明示する形で判断を書く。判断 $\Gamma \vdash A$ は「仮定の列 $\Gamma$ から $A$ が証明できる」と読む。$\Gamma$ は論理式の有限列である。
@@ -20,28 +19,27 @@ A, B, C ::= P \mid A \to B \mid A \land B \mid A \lor B \mid \bot
 :::
 自然演繹の規則を次のように定める。規則 $\mathsf{Ax}$ は仮定をそのまま使う規則であり、$A \in \Gamma$ は $A$ が列 $\Gamma$ に現れることを表す。
 
-@nonumber
 ```math
 \begin{gather*}
-\infrule{Ax}{A \in \Gamma}{\Gamma \vdash A}
+\dfrac{A \in \Gamma}{\Gamma \vdash A}\;\mathsf{Ax}
 \qquad
-\infrule{{\to}I}{\Gamma, A \vdash B}{\Gamma \vdash A \to B}
+\dfrac{\Gamma, A \vdash B}{\Gamma \vdash A \to B}\;\mathsf{{\to}I}
 \qquad
-\infrule{{\to}E}{\Gamma \vdash A \to B \qquad \Gamma \vdash A}{\Gamma \vdash B}
+\dfrac{\Gamma \vdash A \to B \qquad \Gamma \vdash A}{\Gamma \vdash B}\;\mathsf{{\to}E}
 \\[2ex]
-\infrule{{\land}I}{\Gamma \vdash A \qquad \Gamma \vdash B}{\Gamma \vdash A \land B}
+\dfrac{\Gamma \vdash A \qquad \Gamma \vdash B}{\Gamma \vdash A \land B}\;\mathsf{{\land}I}
 \qquad
-\infrule{{\land}E_1}{\Gamma \vdash A \land B}{\Gamma \vdash A}
+\dfrac{\Gamma \vdash A \land B}{\Gamma \vdash A}\;\mathsf{{\land}E_1}
 \qquad
-\infrule{{\land}E_2}{\Gamma \vdash A \land B}{\Gamma \vdash B}
+\dfrac{\Gamma \vdash A \land B}{\Gamma \vdash B}\;\mathsf{{\land}E_2}
 \\[2ex]
-\infrule{{\lor}I_1}{\Gamma \vdash A}{\Gamma \vdash A \lor B}
+\dfrac{\Gamma \vdash A}{\Gamma \vdash A \lor B}\;\mathsf{{\lor}I_1}
 \qquad
-\infrule{{\lor}I_2}{\Gamma \vdash B}{\Gamma \vdash A \lor B}
+\dfrac{\Gamma \vdash B}{\Gamma \vdash A \lor B}\;\mathsf{{\lor}I_2}
 \qquad
-\infrule{{\bot}E}{\Gamma \vdash \bot}{\Gamma \vdash C}
+\dfrac{\Gamma \vdash \bot}{\Gamma \vdash C}\;\mathsf{{\bot}E}
 \\[2ex]
-\infrule{{\lor}E}{\Gamma \vdash A \lor B \qquad \Gamma, A \vdash C \qquad \Gamma, B \vdash C}{\Gamma \vdash C}
+\dfrac{\Gamma \vdash A \lor B \qquad \Gamma, A \vdash C \qquad \Gamma, B \vdash C}{\Gamma \vdash C}\;\mathsf{{\lor}E}
 \end{gather*}
 ```
 :::
@@ -53,9 +51,8 @@ A, B, C ::= P \mid A \to B \mid A \land B \mid A \lor B \mid \bot
 :::
 $\vdash A \to (B \to A)$ の導出木は次のとおりである。仮定 $A$ と $B$ を順に置き、仮定 $A$ をそのまま使い、二回の $\mathsf{{\to}I}$ で仮定を取り下げる。仮定 $B$ は一度も使わない。
 
-@nonumber
 ```math
-\infrule{{\to}I}{\infrule{{\to}I}{\infrule{Ax}{A \in (A, B)}{A, B \vdash A}}{A \vdash B \to A}}{\vdash A \to (B \to A)}
+\dfrac{\dfrac{\dfrac{A \in (A, B)}{A, B \vdash A}\;\mathsf{Ax}}{A \vdash B \to A}\;\mathsf{{\to}I}}{\vdash A \to (B \to A)}\;\mathsf{{\to}I}
 ```
 :::
 
@@ -67,13 +64,12 @@ $\vdash A \to (B \to A)$ の導出木は次のとおりである。仮定 $A$ �
 
 この見方を連言、選言、偽に広げるため、単純型付きラムダ計算に型と項を足す。型の $A \times B$ は対の型、$A + B$ は二つの場合のどちらかを持つ値の型である。型 $\bot$ は値を一つも持たない空の型である。
 
-@label eq-cu-terms
 ```math
 \begin{aligned}
 A, B &::= P \mid A \to B \mid A \times B \mid A + B \mid \bot \\
 M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \langle M, N \rangle \mid \pi_1 M \mid \pi_2 M \\
 &\phantom{::=}\ \mid \mathsf{inl}\, M \mid \mathsf{inr}\, M \mid \mathsf{case}(M;\, x.N_1;\, y.N_2) \mid \mathsf{abort}\, M
-\end{aligned}
+\end{aligned} \label{eq-cu-terms}
 ```
 
 $\langle M, N \rangle$ は対で、$\pi_1$ と $\pi_2$ はその第一成分と第二成分を取り出す。$\mathsf{inl}\, M$ と $\mathsf{inr}\, M$ は和の左と右に値を入れる。$\mathsf{case}(M;\, x.N_1;\, y.N_2)$ は $M$ が $\mathsf{inl}$ で作られていればその中身を $x$ として $N_1$ を、$\mathsf{inr}$ で作られていれば中身を $y$ として $N_2$ を計算する。$x$ は $N_1$ の中で、$y$ は $N_2$ の中で束縛される。$\mathsf{abort}\, M$ は空の型の値から任意の型の値を作る。空の型に値は無いので、この項が実際に計算されることは無い。
@@ -83,22 +79,21 @@ $\langle M, N \rangle$ は対で、$\pi_1$ と $\pi_2$ はその第一成分と�
 :::
 型付け規則の T‐Var、T‐Abs、T‐App は第 [ref-number ch-stlc] 章と同じとし、次の規則を足す。
 
-@nonumber
 ```math
 \begin{gather*}
-\infrule{T‐Pair}{\Gamma \vdash M : A \qquad \Gamma \vdash N : B}{\Gamma \vdash \langle M, N \rangle : A \times B}
+\dfrac{\Gamma \vdash M : A \qquad \Gamma \vdash N : B}{\Gamma \vdash \langle M, N \rangle : A \times B}\;\mathsf{T‐Pair}
 \qquad
-\infrule{T‐Abort}{\Gamma \vdash M : \bot}{\Gamma \vdash \mathsf{abort}\, M : C}
+\dfrac{\Gamma \vdash M : \bot}{\Gamma \vdash \mathsf{abort}\, M : C}\;\mathsf{T‐Abort}
 \\[2ex]
-\infrule{T‐Fst}{\Gamma \vdash M : A \times B}{\Gamma \vdash \pi_1 M : A}
+\dfrac{\Gamma \vdash M : A \times B}{\Gamma \vdash \pi_1 M : A}\;\mathsf{T‐Fst}
 \qquad
-\infrule{T‐Snd}{\Gamma \vdash M : A \times B}{\Gamma \vdash \pi_2 M : B}
+\dfrac{\Gamma \vdash M : A \times B}{\Gamma \vdash \pi_2 M : B}\;\mathsf{T‐Snd}
 \\[2ex]
-\infrule{T‐Inl}{\Gamma \vdash M : A}{\Gamma \vdash \mathsf{inl}\, M : A + B}
+\dfrac{\Gamma \vdash M : A}{\Gamma \vdash \mathsf{inl}\, M : A + B}\;\mathsf{T‐Inl}
 \qquad
-\infrule{T‐Inr}{\Gamma \vdash M : B}{\Gamma \vdash \mathsf{inr}\, M : A + B}
+\dfrac{\Gamma \vdash M : B}{\Gamma \vdash \mathsf{inr}\, M : A + B}\;\mathsf{T‐Inr}
 \\[2ex]
-\infrule{T‐Case}{\Gamma \vdash M : A + B \qquad \Gamma, x : A \vdash N_1 : C \qquad \Gamma, y : B \vdash N_2 : C}{\Gamma \vdash \mathsf{case}(M;\, x.N_1;\, y.N_2) : C}
+\dfrac{\Gamma \vdash M : A + B \qquad \Gamma, x : A \vdash N_1 : C \qquad \Gamma, y : B \vdash N_2 : C}{\Gamma \vdash \mathsf{case}(M;\, x.N_1;\, y.N_2) : C}\;\mathsf{T‐Case}
 \end{gather*}
 ```
 :::
@@ -141,36 +136,32 @@ $\langle M, N \rangle$ は対で、$\pi_1$ と $\pi_2$ はその第一成分と�
 
 例 [ref-number ex-cu-k] の導出木と、対応する項 $\lambda x{:}A.\, \lambda y{:}B.\, x$ の型付けの導出木を並べると次のようになる。左が自然演繹、右が型付けである。
 
-@label eq-cu-k-pair
 ```math
-\infrule{{\to}I}{\infrule{{\to}I}{\infrule{Ax}{}{A, B \vdash A}}{A \vdash B \to A}}{\vdash A \to (B \to A)}
+\dfrac{\dfrac{\dfrac{}{A, B \vdash A}\;\mathsf{Ax}}{A \vdash B \to A}\;\mathsf{{\to}I}}{\vdash A \to (B \to A)}\;\mathsf{{\to}I}
 \qquad
-\infrule{T‐Abs}{\infrule{T‐Abs}{\infrule{T‐Var}{}{x : A, y : B \vdash x : A}}{x : A \vdash \lambda y{:}B.\, x : B \to A}}{\vdash \lambda x{:}A.\, \lambda y{:}B.\, x : A \to B \to A}
+\dfrac{\dfrac{\dfrac{}{x : A, y : B \vdash x : A}\;\mathsf{T‐Var}}{x : A \vdash \lambda y{:}B.\, x : B \to A}\;\mathsf{T‐Abs}}{\vdash \lambda x{:}A.\, \lambda y{:}B.\, x : A \to B \to A}\;\mathsf{T‐Abs} \label{eq-cu-k-pair}
 ```
 
 式 [ref-number eq-cu-k-pair] では、葉の所属の前提を省いた。二つの木は形がまったく同じで、右の木の各判断から「変数 $:$」と項を消すと左の木になる。右の木の項は、左の木の構造を一行に書き下したものと見てよい。項 $\lambda x.\, \lambda y.\, x$ を見るだけで、「仮定 $x$ を置き、仮定 $y$ を置き、$x$ を結論とした」という証明の筋が読み取れる。
 
 次に連言の交換法則 $(A \land B) \to (B \land A)$ を証明する。証明項は、対の二つの成分を入れ替える $\lambda p{:}A \times B.\, \langle \pi_2 p, \pi_1 p \rangle$ である。木の幅が版面に収まらないので、二つの木を上下に置く。
 
-@label eq-cu-swap-nd
 ```math
-\infrule{{\to}I}{\infrule{{\land}I}{\infrule{{\land}E_2}{\infrule{Ax}{}{A \land B \vdash A \land B}}{A \land B \vdash B} \qquad \infrule{{\land}E_1}{\infrule{Ax}{}{A \land B \vdash A \land B}}{A \land B \vdash A}}{A \land B \vdash B \land A}}{\vdash (A \land B) \to (B \land A)}
+\dfrac{\dfrac{\dfrac{\dfrac{}{A \land B \vdash A \land B}\;\mathsf{Ax}}{A \land B \vdash B}\;\mathsf{{\land}E_2} \qquad \dfrac{\dfrac{}{A \land B \vdash A \land B}\;\mathsf{Ax}}{A \land B \vdash A}\;\mathsf{{\land}E_1}}{A \land B \vdash B \land A}\;\mathsf{{\land}I}}{\vdash (A \land B) \to (B \land A)}\;\mathsf{{\to}I} \label{eq-cu-swap-nd}
 ```
 
 文脈 $p : A \times B$ を $\Gamma_p$ と略記すると、型付けの導出木は次のとおりである。ただし、最後の T‐Abs の一段は略した。
 
-@label eq-cu-swap-ty
 ```math
-\infrule{T‐Pair}{\infrule{T‐Snd}{\infrule{T‐Var}{}{\Gamma_p \vdash p : A \times B}}{\Gamma_p \vdash \pi_2 p : B} \qquad \infrule{T‐Fst}{\infrule{T‐Var}{}{\Gamma_p \vdash p : A \times B}}{\Gamma_p \vdash \pi_1 p : A}}{\Gamma_p \vdash \langle \pi_2 p, \pi_1 p \rangle : B \times A}
+\dfrac{\dfrac{\dfrac{}{\Gamma_p \vdash p : A \times B}\;\mathsf{T‐Var}}{\Gamma_p \vdash \pi_2 p : B}\;\mathsf{T‐Snd} \qquad \dfrac{\dfrac{}{\Gamma_p \vdash p : A \times B}\;\mathsf{T‐Var}}{\Gamma_p \vdash \pi_1 p : A}\;\mathsf{T‐Fst}}{\Gamma_p \vdash \langle \pi_2 p, \pi_1 p \rangle : B \times A}\;\mathsf{T‐Pair} \label{eq-cu-swap-ty}
 ```
 
 式 [ref-number eq-cu-swap-nd] で仮定 $A \land B$ を二回使っていることが、式 [ref-number eq-cu-swap-ty] では変数 $p$ が二回現れることに対応する。証明の中で仮定を何回使うかは、項の中で変数が何回現れるかとして見える。例 [ref-number ex-cu-k] で $B$ を一度も使わなかったことは、$\lambda y.\, x$ の本体に $y$ が現れないことに対応していた。
 
 選言を含む例として $(A \lor B) \to (B \lor A)$ を取り上げる。証明項は場合分けを使った $\lambda s{:}A + B.\, \mathsf{case}(s;\, x.\mathsf{inr}\, x;\, y.\mathsf{inl}\, y)$ である。文脈を $\Gamma_s = s : A + B$ と略記し、$\Gamma_x = \Gamma_s, x : A$、$\Gamma_y = \Gamma_s, y : B$ とおく。本体の導出木は次のとおりである。
 
-@nonumber
 ```math
-\infrule{T‐Case}{\infrule{T‐Var}{}{\Gamma_s \vdash s : A + B} \quad \infrule{T‐Inr}{\infrule{T‐Var}{}{\Gamma_x \vdash x : A}}{\Gamma_x \vdash \mathsf{inr}\, x : B + A} \quad \infrule{T‐Inl}{\infrule{T‐Var}{}{\Gamma_y \vdash y : B}}{\Gamma_y \vdash \mathsf{inl}\, y : B + A}}{\Gamma_s \vdash \mathsf{case}(s;\, x.\mathsf{inr}\, x;\, y.\mathsf{inl}\, y) : B + A}
+\dfrac{\dfrac{}{\Gamma_s \vdash s : A + B}\;\mathsf{T‐Var} \quad \dfrac{\dfrac{}{\Gamma_x \vdash x : A}\;\mathsf{T‐Var}}{\Gamma_x \vdash \mathsf{inr}\, x : B + A}\;\mathsf{T‐Inr} \quad \dfrac{\dfrac{}{\Gamma_y \vdash y : B}\;\mathsf{T‐Var}}{\Gamma_y \vdash \mathsf{inl}\, y : B + A}\;\mathsf{T‐Inl}}{\Gamma_s \vdash \mathsf{case}(s;\, x.\mathsf{inr}\, x;\, y.\mathsf{inl}\, y) : B + A}\;\mathsf{T‐Case}
 ```
 
 この木の下に T‐Abs を一段置けば、閉じた項の導出木になる。自然演繹の側では $\mathsf{{\lor}E}$ が場合分けをし、左の場合では $\mathsf{{\lor}I_2}$、右の場合では $\mathsf{{\lor}I_1}$ を使う。$\mathsf{case}$ の二つの枝が、場合分けの二つの場合そのものである。
@@ -179,9 +170,8 @@ $\langle M, N \rangle$ は対で、$\pi_1$ と $\pi_2$ はその第一成分と�
 
 導入規則で作った論理式を、すぐ次の段の除去規則で分解する証明を考える。たとえば $A \to B$ を $\mathsf{{\to}I}$ で示し、直後に $\mathsf{{\to}E}$ で $A$ に適用して $B$ を得るのは、遠回りである。$A$ の証明を、$A \to B$ の証明の中で仮定 $A$ を使った場所に直接はめ込めば、$B$ の証明が直に得られる。このような導入の直後の除去を[strong: 回り道]（detour）といい、回り道を取り除く変形を[strong: 証明の正規化]という。
 
-項の言葉では、回り道は $(\lambda x{:}A.\, M)\, N$ のような形の部分項、すなわち $\beta$ 基である。仮定をはめ込む操作は代入 $M[x := N]$ にほかならない。連言と選言の回り道も同じように簡約規則として書ける。
+項の言葉では、回り道は $(\lambda x{:}A.\, M)\, N$ のような形の部分項、すなわち $\beta$ 基である。仮定をはめ込む操作は代入 $M\lbrack x := N]$ にほかならない。連言と選言の回り道も同じように簡約規則として書ける。
 
-@label eq-cu-reduction
 ```math
 \begin{aligned}
 (\lambda x{:}A.\, M)\, N &\to_\beta M[x := N] \\
@@ -189,7 +179,7 @@ $\langle M, N \rangle$ は対で、$\pi_1$ と $\pi_2$ はその第一成分と�
 \pi_2 \langle M_1, M_2 \rangle &\to_\beta M_2 \\
 \mathsf{case}(\mathsf{inl}\, M;\, x.N_1;\, y.N_2) &\to_\beta N_1[x := M] \\
 \mathsf{case}(\mathsf{inr}\, M;\, x.N_1;\, y.N_2) &\to_\beta N_2[y := M]
-\end{aligned}
+\end{aligned} \label{eq-cu-reduction}
 ```
 
 @label ex-cu-detour
@@ -197,9 +187,8 @@ $\langle M, N \rangle$ は対で、$\pi_1$ と $\pi_2$ はその第一成分と�
 :::
 文脈 $\Gamma_1 = a : A,\ b : B$ のもとで、項 $\pi_1 \langle a, b \rangle$ は $A$ の証明である。その導出木は $\mathsf{{\land}I}$ の直後に $\mathsf{{\land}E_1}$ を使う回り道を含む。
 
-@nonumber
 ```math
-\infrule{T‐Fst}{\infrule{T‐Pair}{\infrule{T‐Var}{}{\Gamma_1 \vdash a : A} \qquad \infrule{T‐Var}{}{\Gamma_1 \vdash b : B}}{\Gamma_1 \vdash \langle a, b \rangle : A \times B}}{\Gamma_1 \vdash \pi_1 \langle a, b \rangle : A}
+\dfrac{\dfrac{\dfrac{}{\Gamma_1 \vdash a : A}\;\mathsf{T‐Var} \qquad \dfrac{}{\Gamma_1 \vdash b : B}\;\mathsf{T‐Var}}{\Gamma_1 \vdash \langle a, b \rangle : A \times B}\;\mathsf{T‐Pair}}{\Gamma_1 \vdash \pi_1 \langle a, b \rangle : A}\;\mathsf{T‐Fst}
 ```
 
 簡約 $\pi_1 \langle a, b \rangle \to_\beta a$ の後の導出木は、左の部分木だけが残った T‐Var の一段である。$B$ の証明は結論に寄与していなかったので、木から消える。
@@ -257,30 +246,27 @@ $M = \mathsf{inl}\, M_1$ なら $\vdash M_1 : P$ である。$M_1$ は導入形�
 
 一方、排中律の二重否定 $\neg\neg(A \lor \neg A)$ は証明できる。型 $A + (A \to \bot)$ を $E$ と略すと、証明項は次のとおりである。
 
-@label eq-cu-nnlem
 ```math
-\lambda k{:}E \to \bot.\, k\, \bigl(\mathsf{inr}\, (\lambda a{:}A.\, k\, (\mathsf{inl}\, a))\bigr)
+\lambda k{:}E \to \bot.\, k\, \bigl(\mathsf{inr}\, (\lambda a{:}A.\, k\, (\mathsf{inl}\, a))\bigr) \label{eq-cu-nnlem}
 ```
 
 文脈を $\Gamma_k = k : E \to \bot$、$\Gamma_a = \Gamma_k, a : A$ とおく。まず内側の部分木 $\mathcal{D}_1$ を示す。
 
-@nonumber
 ```math
-\mathcal{D}_1 =\ \infrule{T‐App}{\infrule{T‐Var}{}{\Gamma_a \vdash k : E \to \bot} \qquad \infrule{T‐Inl}{\infrule{T‐Var}{}{\Gamma_a \vdash a : A}}{\Gamma_a \vdash \mathsf{inl}\, a : E}}{\Gamma_a \vdash k\, (\mathsf{inl}\, a) : \bot}
+\mathcal{D}_1 =\ \dfrac{\dfrac{}{\Gamma_a \vdash k : E \to \bot}\;\mathsf{T‐Var} \qquad \dfrac{\dfrac{}{\Gamma_a \vdash a : A}\;\mathsf{T‐Var}}{\Gamma_a \vdash \mathsf{inl}\, a : E}\;\mathsf{T‐Inl}}{\Gamma_a \vdash k\, (\mathsf{inl}\, a) : \bot}\;\mathsf{T‐App}
 ```
 
 これを使うと、本体の導出木は次のようになる。この下に T‐Abs を一段置けば、式 [ref-number eq-cu-nnlem] の型付けになる。
 
-@nonumber
 ```math
-\infrule{T‐App}{\infrule{T‐Var}{}{\Gamma_k \vdash k : E \to \bot} \qquad \infrule{T‐Inr}{\infrule{T‐Abs}{\mathcal{D}_1}{\Gamma_k \vdash \lambda a{:}A.\, k\, (\mathsf{inl}\, a) : A \to \bot}}{\Gamma_k \vdash \mathsf{inr}\, (\cdots) : E}}{\Gamma_k \vdash k\, (\mathsf{inr}\, (\cdots)) : \bot}
+\dfrac{\dfrac{}{\Gamma_k \vdash k : E \to \bot}\;\mathsf{T‐Var} \qquad \dfrac{\dfrac{\mathcal{D}_1}{\Gamma_k \vdash \lambda a{:}A.\, k\, (\mathsf{inl}\, a) : A \to \bot}\;\mathsf{T‐Abs}}{\Gamma_k \vdash \mathsf{inr}\, (\cdots) : E}\;\mathsf{T‐Inr}}{\Gamma_k \vdash k\, (\mathsf{inr}\, (\cdots)) : \bot}\;\mathsf{T‐App}
 ```
 
 この項の動きは巧妙である。$k$ は「$E$ の値を渡されたら矛盾を返す」関数である。項はまず「$A$ ではない」と主張して $\mathsf{inr}$ を $k$ に渡す。その中身の関数が $A$ の値 $a$ を受け取ったときには、前言を翻して $\mathsf{inl}\, a$ を $k$ に渡し直す。古典論理を継続の操作で解釈する研究は、この種の項の振る舞いを出発点にしている。
 
 ## TypeScript で見る対応
 
-TypeScript の型でも、ここまでの対応の一部を見ることができる。連言は組の型 $\mathtt{[A, B]}$、選言は判別ユニオン、$\bot$ は値を持たない型 $\mathtt{never}$ に当たる。型変数 $\mathtt{A}$, $\mathtt{B}$ を持つ関数は、すべての命題について成り立つ論理式の証明と読める。型変数による多相は第 [ref-number ch-poly] 章で扱う。
+TypeScript の型でも、ここまでの対応の一部を見ることができる。連言は組の型 $\mathtt{\lbrack A, B]}$、選言は判別ユニオン、$\bot$ は値を持たない型 $\mathtt{never}$ に当たる。型変数 $\mathtt{A}$, $\mathtt{B}$ を持つ関数は、すべての命題について成り立つ論理式の証明と読める。型変数による多相は第 [ref-number ch-poly] 章で扱う。
 
 @label lst-cu-ts
 @caption TypeScript で書いた証明項

@@ -149,6 +149,25 @@ int32_t golem_emet_call_cbor(
   return rc;
 }
 
+int32_t golem_emet_compile_cbor(
+    const EmetProgram *program,
+    const uint8_t *req_cbor_ptr,
+    size_t req_cbor_len,
+    uint8_t **out_art_ptr,
+    size_t *out_art_len,
+    size_t *out_art_cap,
+    uint8_t **out_resp_ptr,
+    size_t *out_resp_len,
+    size_t *out_resp_cap
+) {
+  EmetBytes artifact = {NULL, 0, 0};
+  EmetBytes resp = {NULL, 0, 0};
+  int32_t rc = emet_compile_cbor(program, req_cbor_ptr, req_cbor_len, &artifact, &resp);
+  write_out(artifact, out_art_ptr, out_art_len, out_art_cap);
+  write_out(resp, out_resp_ptr, out_resp_len, out_resp_cap);
+  return rc;
+}
+
 int32_t golem_emet_ide_query_cbor(
     const EmetEngine *engine,
     const uint8_t *req_cbor_ptr,

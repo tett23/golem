@@ -55,15 +55,14 @@ C \arrow[r, "k"'] & D & & & F(C) \arrow[r, "F(k)"'] & F(D)
 @style example
 集合 $X$ の元の有限列 $(x_1, \ldots, x_n)$($n \ge 0$) の全体を $X^{\ast}$ と書く。連結を積、空列 $()$ を単位元として、$X^{\ast}$ はモノイドになる。これを $X$ 上の[strong: 自由モノイド]と呼ぶ。プログラミングの言葉でいえば、型 $X$ の値のリストの全体である。写像 $f \colon X \to Y$ に対し、各成分に $f$ を施す写像を次で定める。
 
-@label c3-eq-map
 ```math
-f^{\ast}(x_1, \ldots, x_n) = (f(x_1), \ldots, f(x_n))
+f^{\ast}(x_1, \ldots, x_n) = (f(x_1), \ldots, f(x_n)) \label{c3-eq-map}
 ```
 
 式 [ref-number c3-eq-map] の $f^{\ast}$ は連結と空列を保つのでモノイドの準同型であり、$(g \circ f)^{\ast} = g^{\ast} \circ f^{\ast}$ と $(\mathrm{id}_X)^{\ast} = \mathrm{id}_{X^{\ast}}$ も成分ごとに見れば明らかである。こうして関手 $(-)^{\ast} \colon \mathbf{Set} \to \mathbf{Mon}$ が得られる。関数型言語の  map  は、この関手の射への作用にほかならない。
 
 @style example
-体 $K$ と集合 $X$ に対し、$X$ の元を基底とするベクトル空間 $K[X]$ を、有限個の $x$ を除いて $0$ となる写像 $X \to K$ の全体として定める。元は形式的な一次結合 $\sum_i a_i x_i$ と書ける。写像 $f \colon X \to Y$ を基底の行き先と見て線形に延ばすと、線形写像 $K[f] \colon K[X] \to K[Y]$, $\sum_i a_i x_i \mapsto \sum_i a_i f(x_i)$ が得られる。これは関手 $K[-] \colon \mathbf{Set} \to \mathbf{Vect}_K$ であり、[strong: 自由ベクトル空間]の関手と呼ばれる。同じように、集合 $X$ 上の自由群 $F(X)$ も関手 $\mathbf{Set} \to \mathbf{Grp}$ を与える。
+体 $K$ と集合 $X$ に対し、$X$ の元を基底とするベクトル空間 $K\lbrack X]$ を、有限個の $x$ を除いて $0$ となる写像 $X \to K$ の全体として定める。元は形式的な一次結合 $\sum_i a_i x_i$ と書ける。写像 $f \colon X \to Y$ を基底の行き先と見て線形に延ばすと、線形写像 $K\lbrack f] \colon K\lbrack X] \to K\lbrack Y]$, $\sum_i a_i x_i \mapsto \sum_i a_i f(x_i)$ が得られる。これは関手 $K\lbrack -] \colon \mathbf{Set} \to \mathbf{Vect}_K$ であり、[strong: 自由ベクトル空間]の関手と呼ばれる。同じように、集合 $X$ 上の自由群 $F(X)$ も関手 $\mathbf{Set} \to \mathbf{Grp}$ を与える。
 
 @label c3-ex-power-cov
 @style example
@@ -73,9 +72,8 @@ f^{\ast}(x_1, \ldots, x_n) = (f(x_1), \ldots, f(x_n))
 
 部分集合の像の代わりに逆像をとると、矢印の向きが逆になる。写像 $f \colon X \to Y$ に対し、逆像は $f^{-1} \colon \mathcal{P}(Y) \to \mathcal{P}(X)$ という、$Y$ の側から $X$ の側への写像である。さらに合成の順序も入れ替わる。
 
-@label c3-eq-preimage
 ```math
-(g \circ f)^{-1}(T) = f^{-1}(g^{-1}(T)), \quad \text{すなわち} \quad (g \circ f)^{-1} = f^{-1} \circ g^{-1}
+(g \circ f)^{-1}(T) = f^{-1}(g^{-1}(T)), \quad \text{すなわち} \quad (g \circ f)^{-1} = f^{-1} \circ g^{-1} \label{c3-eq-preimage}
 ```
 
 式 [ref-number c3-eq-preimage] の形の対応を扱うには、第2章の双対圏を使えばよい。
@@ -118,9 +116,8 @@ A \arrow[r, "h"] \arrow[dr, "f \circ h"'] & X \arrow[d, "f"] & & X \arrow[r, "f"
 @style definition
 [strong: 二変数の Hom 関手] $\operatorname{Hom} \colon \mathcal{C}^{\mathrm{op}} \times \mathcal{C} \to \mathbf{Set}$ は、$(X, Y)$ を $\operatorname{Hom}(X, Y)$ に移し、射の組 $(f, g)$ を次の写像に移す。
 
-@label c3-eq-hom2
 ```math
-\operatorname{Hom}(f, g) \colon \operatorname{Hom}(X, Y) \to \operatorname{Hom}(X', Y'), \qquad h \mapsto g \circ h \circ f
+\operatorname{Hom}(f, g) \colon \operatorname{Hom}(X, Y) \to \operatorname{Hom}(X', Y'), \qquad h \mapsto g \circ h \circ f \label{c3-eq-hom2}
 ```
 
 式 [ref-number c3-eq-hom2] は、図 [ref-number c3-fig-hom2] の上の道を下の破線の射に移すことを表す。$f = \mathrm{id}$ とおけば $\operatorname{Hom}(X, -)$ の作用が、$g = \mathrm{id}$ とおけば $\operatorname{Hom}(-, Y)$ の作用が得られる。
@@ -164,9 +161,8 @@ $\mathbf{Set}$ への関手のうち、Hom 関手と「同じ」ものは特別�
 
 関手 $F \colon \mathcal{C} \to \mathcal{D}$ と $G \colon \mathcal{D} \to \mathcal{E}$ があれば、対象と射の両方で続けて移すことで、[strong: 合成] $G \circ F \colon \mathcal{C} \to \mathcal{E}$ が定まる。これを $GF$ とも書く。$GF$ が関手であることは、次の計算でわかる。
 
-@label c3-eq-gf
 ```math
-GF(g \circ f) = G(F(g) \circ F(f)) = GF(g) \circ GF(f)
+GF(g \circ f) = G(F(g) \circ F(f)) = GF(g) \circ GF(f) \label{c3-eq-gf}
 ```
 
 恒等射についても $GF(\mathrm{id}_A) = G(\mathrm{id}_{F(A)}) = \mathrm{id}_{GF(A)}$ である。関手の合成は対象と射の上の写像の合成なので結合的であり、恒等関手はその単位になる。図 [ref-number c3-fig-compose] は三つの圏と二つの関手、およびその合成を描いたものである。
@@ -200,9 +196,8 @@ $\mathbf{Cat}$ そのものは小さくない。$\mathbf{Cat}$ の対象には�
 
 関手 $F \colon \mathcal{C} \to \mathcal{D}$ は、対象の各組 $A$, $B$ について、射の集合のあいだの写像を定める。
 
-@label c3-eq-fab
 ```math
-F_{A,B} \colon \operatorname{Hom}_{\mathcal{C}}(A, B) \to \operatorname{Hom}_{\mathcal{D}}(F(A), F(B)), \qquad f \mapsto F(f)
+F_{A,B} \colon \operatorname{Hom}_{\mathcal{C}}(A, B) \to \operatorname{Hom}_{\mathcal{D}}(F(A), F(B)), \qquad f \mapsto F(f) \label{c3-eq-fab}
 ```
 
 @label c3-def-ff
@@ -268,9 +263,8 @@ $F$ は充満なので、$F(f)^{-1} = F(g)$ となる $g \colon B \to A$ があ�
 
 関手の行き先を $\mathbf{Set}$ にすると、さらに興味深い概念が現れる。モノイド $M$ から $\mathbf{Set}$ への関手 $F$ は、集合 $X = F(\ast)$ と、各 $m \in M$ に対する写像 $F(m) \colon X \to X$ からなる。$m \cdot x = F(m)(x)$ と書けば、関手の二つの等式は次のようになる。
 
-@label c3-eq-action
 ```math
-(m \cdot n) \cdot x = m \cdot (n \cdot x), \qquad e \cdot x = x
+(m \cdot n) \cdot x = m \cdot (n \cdot x), \qquad e \cdot x = x \label{c3-eq-action}
 ```
 
 式 [ref-number c3-eq-action] は、$M$ の $X$ への左作用の公理そのものである。つまり関手 $M \to \mathbf{Set}$ は、$M$ が作用する集合（$M$-集合）にほかならない。$M$ が群なら、群の作用である。たとえば加法モノイド $\mathbb{N}$ から $\mathbf{Set}$ への関手は、集合 $X$ と一つの写像 $s = F(1) \colon X \to X$ で決まり、$n$ は $s$ の $n$ 回の反復 $s^n$ に移る。状態 $X$ と遷移 $s$ を持つ離散時間の力学系である。

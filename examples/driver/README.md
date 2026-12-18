@@ -52,7 +52,7 @@ Run the command for your project in the directory containing its manifest. A pro
 
 | Projects | Command |
 |---|---|
-| `sample/`, `bibliographies/`, `functions/`, `emet-samples/` | `golem build --target html --target epub --target text` |
+| `sample/`, `bibliographies/`, `functions/`, `emet-samples/`, `bundled/` | `golem build --target html --target epub --target text` |
 | `epub-forms/`, `font-licenses/` | `golem build --target html --target epub` |
 | All other projects in this directory | `golem build --target pdf` |
 

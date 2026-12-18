@@ -76,7 +76,6 @@
 :::
 自然数 $m$, $n$ の[strong: 和] $m + n$ を、$n$ についての次の等式で定める。
 
-@nonumber
 ```math
 \begin{align}
 m + 0 &= m \\
@@ -86,7 +85,6 @@ m + S(n) &= S(m + n)
 
 同じく[strong: 積] $m \cdot n$ を次で定める。
 
-@nonumber
 ```math
 \begin{align}
 m \cdot 0 &= 0 \\
@@ -99,7 +97,6 @@ m \cdot S(n) &= m \cdot n + m
 
 この定義は、右辺に左辺より小さい第2引数しか現れないので、どの $n$ についても有限回の書き換えで値が決まる。このような定義を[strong: 再帰的定義]（原始再帰）という。たとえば $2 + 2$ は次のように計算される。
 
-@nonumber
 ```math
 S(S(0)) + S(S(0)) = S(S(S(0)) + S(0)) = S(S(S(S(0)) + 0)) = S(S(S(S(0))))
 ```
