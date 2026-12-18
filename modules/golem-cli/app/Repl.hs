@@ -81,7 +81,10 @@ embedDiagToRepl src ed =
       lineTxt = if lineIdx < length linesList then linesList !! lineIdx else ""
       colOffset = BS.length (TE.encodeUtf8 (T.take colIdx lineTxt))
       off = min (BS.length (TE.encodeUtf8 src)) (lineOffset + colOffset)
-      sev = if edSeverity ed == "Warning" then Warning else if edSeverity ed == "Notice" then Notice else Error
+      sev
+        | edSeverity ed == "Warning" = Warning
+        | edSeverity ed == "Notice" = Notice
+        | otherwise = Error
    in Diagnostic (DiagnosticCode (edCode ed)) sev (mkSpan (FileId 0) off off) (edMessage ed) [] [] []
 
 declare :: Files -> IORef Session -> BS.ByteString -> IO Bool

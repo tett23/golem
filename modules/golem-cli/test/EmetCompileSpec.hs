@@ -1,7 +1,7 @@
 module EmetCompileSpec (emetCompileTests) where
 
 import Control.Exception (bracket)
-import Control.Monad (forM_)
+import Control.Monad (forM, forM_)
 import Data.ByteString qualified as BS
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf)
 import Data.Map.Strict qualified as Map
@@ -170,7 +170,7 @@ emetCompileTests =
                 && modName `notElem` allowed
             walk dir = do
               entries <- listDirectory dir
-              fmap concat . flip mapM entries $ \e -> do
+              fmap concat . forM entries $ \e -> do
                 let p = dir </> e
                 isDir <- doesDirectoryExist p
                 if isDir
@@ -179,7 +179,7 @@ emetCompileTests =
         hasModules <- doesDirectoryExist "modules"
         let modulesDir = if hasModules then "modules" else ".."
         hsFiles <- walk modulesDir
-        offenders <- fmap concat . flip mapM hsFiles $ \fp -> do
+        offenders <- fmap concat . forM hsFiles $ \fp -> do
           txt <- TE.decodeUtf8 <$> BS.readFile fp
           pure [(fp, l) | l <- lines (T.unpack txt), isLegacyImportLine l]
         offenders @?= [],

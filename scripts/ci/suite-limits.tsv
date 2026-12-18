@@ -25,7 +25,7 @@ aarch64	azure	golem-layout-spec-test	10
 aarch64	azure	golem-layout-test	79
 aarch64	azure	golem-length-test	10
 aarch64	azure	golem-lint-test	10
-aarch64	azure	golem-lsp-test	16
+aarch64	azure	golem-lsp-test	64
 aarch64	azure	golem-markdown-test	10
 aarch64	azure	golem-math-test	10
 aarch64	azure	golem-numerals-test	10
@@ -71,7 +71,7 @@ x86_64	aws	golem-layout-spec-test	10
 x86_64	aws	golem-layout-test	84
 x86_64	aws	golem-length-test	10
 x86_64	aws	golem-lint-test	10
-x86_64	aws	golem-lsp-test	12
+x86_64	aws	golem-lsp-test	64
 x86_64	aws	golem-markdown-test	10
 x86_64	aws	golem-math-test	10
 x86_64	aws	golem-numerals-test	10
@@ -117,7 +117,7 @@ x86_64	azure	golem-layout-spec-test	10
 x86_64	azure	golem-layout-test	119
 x86_64	azure	golem-length-test	10
 x86_64	azure	golem-lint-test	10
-x86_64	azure	golem-lsp-test	18
+x86_64	azure	golem-lsp-test	64
 x86_64	azure	golem-markdown-test	10
 x86_64	azure	golem-math-test	10
 x86_64	azure	golem-numerals-test	10

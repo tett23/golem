@@ -202,7 +202,7 @@ scanEmetPathSites bytes = go 0
       (i == 0 || not (isIdentByte (BS.index bytes (i - 1))))
         && BS.isPrefixOf kw (BS.drop i bytes)
         && (i + BS.length kw >= len || not (isIdentByte (BS.index bytes (i + BS.length kw))))
-    isCallAt i kw = isWordAt i kw
+    isCallAt = isWordAt
     quotedAfter j =
       let k = skipWs j
        in if k < len && BS.index bytes k == 34
