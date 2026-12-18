@@ -133,7 +133,7 @@ private def blockMarkers : List (Nat × Marker) :=
    (3, .followedBy "+" "'+'" [(32, 32), (9, 9)] "[ \\t]"),
    (4, .followedBy "=" "'='" [(32, 32), (9, 9), (58, 58)] "[ \\t:]"),
    (5, .literal "|" "'|'"), (6, .literal "```" "'```'"),
-   (7, .followedBy "@" "'@'" [(97, 122)] "[a-z]"), (8, .literal "@!" "'@!'")]
+   (8, .followedBy "@" "'@'" [(97, 122)] "[a-z]"), (9, .literal "@!" "'@!'")]
 
 theorem generated_block_marker_shapes :
     ((Generated.pegGrammar.rules.find? (fun r => r.name == "BlockStart")).map
@@ -152,7 +152,7 @@ theorem generated_separator_start_shape :
 def separatorStartExpected (input : List Char) : Option (List Char) :=
   if "---".toList.isPrefixOf input then
     match (input.drop 3).dropWhile LineBoundaryTotal.whitespace with
-    | [] => some [] | '\n' :: rest => some rest | _ :: _ => none
+    | [] => some [] | '\r' :: '\n' :: rest => some rest | '\n' :: rest => some rest | _ :: _ => none
   else none
 
 theorem separator_start_sequence (input : List Char) (extra : Nat)
@@ -185,7 +185,20 @@ theorem separator_start_sequence (input : List Char) (extra : Nat)
           · subst line
             simp [separatorStartItems, PegModel.runSequence, lit, hp, drop3, sp, suffix, ending,
               separatorStartExpected] <;> rfl
-          · simp [separatorStartItems, PegModel.runSequence, lit, hp, drop3, sp, suffix, ending, line,
-              separatorStartExpected] <;> rfl
+          · by_cases hr : c = '\r'
+            · subst hr
+              cases rest with
+              | nil =>
+                  simp [separatorStartItems, PegModel.runSequence, lit, hp, drop3, sp, suffix, ending, line,
+                    separatorStartExpected] <;> rfl
+              | cons c2 rest2 =>
+                  by_cases h2 : c2 = '\n'
+                  · subst h2
+                    simp [separatorStartItems, PegModel.runSequence, lit, hp, drop3, sp, suffix, ending,
+                      separatorStartExpected] <;> rfl
+                  · simp [separatorStartItems, PegModel.runSequence, lit, hp, drop3, sp, suffix, ending, h2,
+                      separatorStartExpected] <;> rfl
+            · simp [separatorStartItems, PegModel.runSequence, lit, hp, drop3, sp, suffix, ending, line, hr,
+                separatorStartExpected] <;> rfl
 
 end PrefixBoundaryTotal

@@ -25,7 +25,7 @@ export function verifyKeywordLowering({here,work,lean,growthEnv}){
  const argumentPure=argument.slice(0,end)+'end ArgumentTrace\n';
  const proof=readFileSync(join(here,'KeywordLoweringShape.lean'),'utf8');
  const start=keyword.indexOf('def keyword');assert.ok(start>=0);
- const dropped=keyword.slice(0,start)+keyword.slice(start).replace('else body grammar "KeywordArgument"','else (body grammar "KeywordArgument"').replace('source) input','source) input).map (fun answer => answer.map fun (rest,_) => (rest,[]))');assert.notEqual(dropped,keyword);
+ const dropped=keyword.slice(0,start)+keyword.slice(start).replace('else bodyEnv grammar [] "KeywordArgument" []','else (bodyEnv grammar [] "KeywordArgument" []').replace('source) input','source) input).map (fun answer => answer.map fun (rest,_) => (rest,[]))');assert.notEqual(dropped,keyword);
  const nameEmpty=pure.replace('(rest,TokenLowering.arguments children)','(rest,(TokenLowering.arguments children).map fun (_,value) => ([],value))');assert.notEqual(nameEmpty,pure);
  const valueEmpty=pure.replace('(rest,TokenLowering.arguments children)','(rest,(TokenLowering.arguments children).map fun (name,_) => (name,QuotedKeywords.Value.word []))');assert.notEqual(valueEmpty,pure);
  const runtime=`import KeywordTrace

@@ -11,6 +11,7 @@ private def next (result : ParseResult) (read : List Char → ParseResult) : Par
   | other => other
 
 private def callNamespace := Expr.choice [[.ref "ES" [], .ref "Dot" [], .ref "ES" [], .ref "ExprIdent" []]]
+private def callArgsOpt := Expr.choice [[.ref "CallArgs" [], .ref "ES" []]]
 
 /-- Calls preserve the single optional namespace and the complete argument
     group. The collection proof covers arbitrary repetitions and error propagation;
@@ -22,46 +23,44 @@ theorem I1_I2_generated_call (env : Params) (fuel : Nat) (input : List Char) :
         next (recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "ES" []) rest1) (fun rest2 =>
         next (recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "LParen" []) rest2) (fun rest3 =>
         next (recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "ES" []) rest3) (fun rest4 =>
-        next (RuleRepetition.readEntries "Expr" fuel rest4) (fun rest5 =>
+        next (recognizeEnv Generated.pegGrammar [] (fuel + 2) (.opt callArgsOpt) rest4) (fun rest5 =>
         recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "RParen" []) rest5)))))) := by
-  change recognizeEnv _ [] (fuel + 3) (.choice [[.ref "ExprIdent" [], .opt callNamespace, .ref "ES" [], .ref "LParen" [], .ref "ES" [], RuleRepetition.entries "Expr", .ref "RParen" []]]) input = _
+  change recognizeEnv _ [] (fuel + 3) (.choice [[.ref "ExprIdent" [], .opt callNamespace, .ref "ES" [], .ref "LParen" [], .ref "ES" [], .opt callArgsOpt, .ref "RParen" []]]) input = _
   change runChoices (fun xs => runSequence (fun sc item rest => recognizeEnv Generated.pegGrammar sc
-    (fuel + 2) item rest) _ [] xs input) [[.ref "ExprIdent" [], .opt callNamespace, .ref "ES" [], .ref "LParen" [], .ref "ES" [], RuleRepetition.entries "Expr", .ref "RParen" []]] = _
-  have arguments := RuleRepetition.entries_eq "Expr" fuel
-  simp only [RuleRepetition.entries] at arguments ⊢
+    (fuel + 2) item rest) _ [] xs input) [[.ref "ExprIdent" [], .opt callNamespace, .ref "ES" [], .ref "LParen" [], .ref "ES" [], .opt callArgsOpt, .ref "RParen" []]] = _
   cases read0 : recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "ExprIdent" []) input with
-  | error reason => simp [runChoices, foldChoice, runSequence, next, arguments, read0]; rfl
+  | error reason => simp [runChoices, foldChoice, runSequence, next, read0]; rfl
   | ok value => cases value with
-    | none => simp [runChoices, foldChoice, runSequence, next, arguments, read0]; rfl
+    | none => simp [runChoices, foldChoice, runSequence, next, read0]; rfl
     | some rest0 =>
       cases read1 : recognizeEnv Generated.pegGrammar [] (fuel + 2) (.opt callNamespace) rest0 with
-      | error reason => simp [runChoices, foldChoice, runSequence, next, arguments, read0, read1]; rfl
+      | error reason => simp [runChoices, foldChoice, runSequence, next, read0, read1]; rfl
       | ok value => cases value with
-        | none => simp [runChoices, foldChoice, runSequence, next, arguments, read0, read1]; rfl
+        | none => simp [runChoices, foldChoice, runSequence, next, read0, read1]; rfl
         | some rest1 =>
           cases read2 : recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "ES" []) rest1 with
-          | error reason => simp [runChoices, foldChoice, runSequence, next, arguments, read0, read1, read2]; rfl
+          | error reason => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2]; rfl
           | ok value => cases value with
-            | none => simp [runChoices, foldChoice, runSequence, next, arguments, read0, read1, read2]; rfl
+            | none => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2]; rfl
             | some rest2 =>
               cases read3 : recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "LParen" []) rest2 with
-              | error reason => simp [runChoices, foldChoice, runSequence, next, arguments, read0, read1, read2, read3]; rfl
+              | error reason => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2, read3]; rfl
               | ok value => cases value with
-                | none => simp [runChoices, foldChoice, runSequence, next, arguments, read0, read1, read2, read3]; rfl
+                | none => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2, read3]; rfl
                 | some rest3 =>
                   cases read4 : recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "ES" []) rest3 with
-                  | error reason => simp [runChoices, foldChoice, runSequence, next, arguments, read0, read1, read2, read3, read4]; rfl
+                  | error reason => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2, read3, read4]; rfl
                   | ok value => cases value with
-                    | none => simp [runChoices, foldChoice, runSequence, next, arguments, read0, read1, read2, read3, read4]; rfl
+                    | none => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2, read3, read4]; rfl
                     | some rest4 =>
-                      cases read5 : RuleRepetition.readEntries "Expr" fuel rest4 with
-                      | error reason => simp [runChoices, foldChoice, runSequence, next, arguments, read0, read1, read2, read3, read4, read5]; rfl
+                      cases read5 : recognizeEnv Generated.pegGrammar [] (fuel + 2) (.opt callArgsOpt) rest4 with
+                      | error reason => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2, read3, read4, read5]; rfl
                       | ok value => cases value with
-                        | none => simp [runChoices, foldChoice, runSequence, next, arguments, read0, read1, read2, read3, read4, read5]; rfl
+                        | none => simp [runChoices, foldChoice, runSequence, next, read0, read1, read2, read3, read4, read5]; rfl
                         | some rest5 =>
                           cases read6 : recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "RParen" []) rest5 with
-                          | error reason => simp [runChoices, foldChoice, runSequence, next, arguments, read0, read1, read2, read3, read4, read5, read6]; rfl
-                          | ok value => cases value <;> simp [runChoices, foldChoice, runSequence, next, arguments, read0, read1, read2, read3, read4, read5, read6] <;> rfl
+                          | error reason => simp only [runChoices, foldChoice, runSequence, next, read0, read1, read2, read3, read4, read5, read6, List.foldlM, Bind.bind, Except.bind, pure, Except.pure, Except.map]
+                          | ok value => cases value <;> simp only [runChoices, foldChoice, runSequence, next, read0, read1, read2, read3, read4, read5, read6, List.foldlM, Bind.bind, Except.bind, pure, Except.pure, Except.map] <;> rfl
 
 /-- PEG chooses the first success or error; only an ordinary miss permits
     a later alternative. Unselected errors cannot replace an earlier success. -/

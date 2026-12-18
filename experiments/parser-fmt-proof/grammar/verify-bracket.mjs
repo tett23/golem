@@ -36,7 +36,7 @@ export function verifyBracket({here,work,lean,growthEnv,original,model,generator
     ['GuardCapture','(fun result => result.map fun rest => (rest,[]))','(fun result => result.map fun rest => (rest,[Element.token "Guard" []]))'],
   ];
   for(const [name,before,after] of mutants){
-    const changed=source.replace(before,after);assert.notEqual(changed,source,name);
+    const changed=source.replaceAll(before,after);assert.notEqual(changed,source,name);
     try{
       writeFileSync(join(work,'PosArgTrace.lean'),changed);compile('PosArgTrace',true);
       compile('PosArgDelimited',false,true);
@@ -47,7 +47,7 @@ export function verifyBracket({here,work,lean,growthEnv,original,model,generator
   }
   const grammar=join(work,'BracketNative.hpeg'),input=join(work,'BracketNative.gm');
   const entry=text=>text.replace('%syntax\n','%syntax\n%entry BracketProbe\n%token BracketRest\n')+
-    '\nBracketProbe :: ()\nBracketProbe <- PosArg BracketRest { () }\nBracketRest :: ()\nBracketRest <- .* { () }\n';
+    '\nBracketProbe :: ()\nBracketProbe <- PosArg(False) BracketRest { () }\nBracketRest :: ()\nBracketRest <- .* { () }\n';
   const native=text=>{
     writeFileSync(input,text);const result=spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','BracketProbe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'bracket-native-cache')}});
@@ -63,7 +63,7 @@ export function verifyBracket({here,work,lean,growthEnv,original,model,generator
     assert.equal(token(result.stdout,'Word'),row.word);assert.equal(token(result.stdout,'BracketRest'),row.suffix);
   }
   for(const rejected of ['**[7]']){
-    const result=native(rejected);assert.ok(result.status>0);assert.match(result.stderr,/^1:1: parse error/m);
+    const result=native(rejected);assert.ok(result.status>0);assert.match(result.stderr,/^1:1: (?:parse error|expected )/m);
   }
   const splat=native('*[7]');assert.equal(splat.status,0,splat.stdout+splat.stderr);assert.match(splat.stdout,/^\s+SplatArgument@/m);
   const changed=original.replace("Splat <- '**[' { () } / '*[' { () }","Splat <- '**[' { () } / '*' { () }");

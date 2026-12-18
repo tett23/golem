@@ -43,15 +43,15 @@ theorem generated_reserved_range (input : List Char) (fuel : Nat) :
     PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 7)
       (.ref "ReservedRange" []) input =
       (if ("...".toList).isPrefixOf input then .ok none else
-        if ("..".toList).isPrefixOf input then .error "label: reserved" else .ok none) := by
+        if ("..".toList).isPrefixOf input then .error "label: reserved_range" else .ok none) := by
   have refFuel : fuel + 7 = (fuel + 6) + 1 := by omega
   rw [refFuel]
   change PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 6)
     (.choice [[.notPred (.lit "..." "'...'"), .andPred (.lit ".." "'..'"),
-      .label (.choice [[.semanticPred true " False ", .lit ".." "'..'"]]) "reserved"] ++
+      .label (.choice [[.semanticPred true " False ", .lit ".." "'..'"]]) "reserved_range"] ++
       generatedTail]) input = _
   exact guarded_throwing_prefix Generated.pegGrammar [] fuel "..." "'...'"
-    ".." "'..'" "reserved" generatedTail input
+    ".." "'..'" "reserved_range" generatedTail input
 
 example : PegModel.recognizeEnv Generated.pegGrammar [] 7
     (.ref "ReservedRange" []) "".toList = .ok none := by
@@ -62,7 +62,7 @@ example : PegModel.recognizeEnv Generated.pegGrammar [] 7
   simpa using generated_reserved_range ".".toList 0
 
 example : PegModel.recognizeEnv Generated.pegGrammar [] 7
-    (.ref "ReservedRange" []) "..".toList = .error "label: reserved" := by
+    (.ref "ReservedRange" []) "..".toList = .error "label: reserved_range" := by
   simpa using generated_reserved_range "..".toList 0
 
 example : PegModel.recognizeEnv Generated.pegGrammar [] 7
@@ -70,7 +70,7 @@ example : PegModel.recognizeEnv Generated.pegGrammar [] 7
   simpa using generated_reserved_range "...2".toList 0
 
 example : PegModel.recognizeEnv Generated.pegGrammar [] 7
-    (.ref "ReservedRange" []) "..1...2".toList = .error "label: reserved" := by
+    (.ref "ReservedRange" []) "..1...2".toList = .error "label: reserved_range" := by
   simpa using generated_reserved_range "..1...2".toList 0
 
 #print axioms guarded_throwing_prefix

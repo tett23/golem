@@ -36,7 +36,7 @@ export function verifyDelimited({here,work,lean,growthEnv,original,model,generat
     ['GuardCapture','(fun result => result.map fun rest => (rest,[]))','(fun result => result.map fun rest => (rest,[Element.token "Guard" []]))'],
   ];
   for(const [name,before,after] of mutants){
-    const changed=source.replace(before,after);assert.notEqual(changed,source,name);
+    const changed=source.replaceAll(before,after);assert.notEqual(changed,source,name);
     try{
       writeFileSync(join(work,'PosArgTrace.lean'),changed);compile('PosArgTrace',true);
       compile('PosArgDelimited',false,true);
@@ -47,7 +47,7 @@ export function verifyDelimited({here,work,lean,growthEnv,original,model,generat
   }
   const grammar=join(work,'DelimitedNative.hpeg'),input=join(work,'DelimitedNative.gm');
   const entry=text=>text.replace('%syntax\n','%syntax\n%entry DelimitedProbe\n%token DelimitedRest\n')+
-    '\nDelimitedProbe :: ()\nDelimitedProbe <- PosArg DelimitedRest { () }\nDelimitedRest :: ()\nDelimitedRest <- .* { () }\n';
+    '\nDelimitedProbe :: ()\nDelimitedProbe <- PosArg(False) DelimitedRest { () }\nDelimitedRest :: ()\nDelimitedRest <- .* { () }\n';
   const native=text=>{
     writeFileSync(input,text);const result=spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','DelimitedProbe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'delimited-native-cache')}});
@@ -63,7 +63,7 @@ export function verifyDelimited({here,work,lean,growthEnv,original,model,generat
     assert.equal(token(result.stdout,'Word'),row.word);assert.equal(token(result.stdout,'DelimitedRest'),row.suffix);
   }
   for(const rejected of ['cinder=7','**[7]']){
-    const result=native(rejected);assert.ok(result.status>0);assert.match(result.stderr,/^1:1: parse error/m);
+    const result=native(rejected);assert.ok(result.status>0);assert.match(result.stderr,/^1:1: (?:parse error|expected )/m);
   }
   const splat=native('*[7]');assert.equal(splat.status,0,splat.stdout+splat.stderr);assert.match(splat.stdout,/^\s+SplatArgument@/m);
   const longer=native('cinder[7]');assert.equal(longer.status,0,longer.stdout+longer.stderr);assert.equal(token(longer.stdout,'Word'),'cinder');assert.equal(token(longer.stdout,'DelimitedRest'),'[7]');

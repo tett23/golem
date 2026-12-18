@@ -50,7 +50,7 @@ try {
 const sourceRules = [];
 let activeRule = false;
 for (const [lineNumber, line] of grammar.split('\n').entries()) {
-  const start = line.match(/^([A-Za-z][A-Za-z0-9]*) <- (.*)$/);
+  const start = line.match(/^([A-Za-z][A-Za-z0-9]*) <-\s*(.*)$/);
   if (start) {
     sourceRules.push([start[1], start[2], lineNumber + 1]);
     activeRule = true;
@@ -97,6 +97,7 @@ function nestedChoices(expr, visit) {
       if (expr.alts.length > 1 && !expr.alts.every(items =>
           items.length === 1 && items[0].bind === null && items[0].expr.tag === 'ref') &&
           !provedNlEofChoice(expr) &&
+          !provedClassNlEofChoice(expr) &&
           !provedLiteralNlEofChoice(expr) && !provedClassLookaheadOrEof(expr))
         expr.alts.filter(items => !provedEscapeItems(items) && !provedReservedOrdinary(items) &&
           !provedReservedComment(items)).forEach(visit);
@@ -131,14 +132,13 @@ function rule(name) {
 }
 
 const string = rule('StringLit');
-const quoted = /^'"' \((.*)\)\* '"'$/;
-const match = string.match(quoted);
-const alternatives = match?.[1].split(' / ') ?? [];
-const escape = String.raw`'\\' .`;
-const ordinary = String.raw`!["\n] .`;
-const stringSupported = alternatives.length === 2 && alternatives.includes(escape) && alternatives.includes(ordinary);
+const escape = String.raw`'\\' ('\r\n' / .)`;
+const ordinary = String.raw`!["\n] !'\r\n' .`;
+const stringEscapeFirst = string === `'"' (${escape} / ${ordinary})* '"'`;
+const stringOrdinaryFirst = string === `'"' (${ordinary} / ${escape})* '"'`;
+const stringSupported = stringEscapeFirst || stringOrdinaryFirst;
 if (!stringSupported) {
-  errors.push(`StringLit: unsupported alternatives ${JSON.stringify(alternatives.length ? alternatives : string)}`);
+  errors.push(`StringLit: unsupported production ${JSON.stringify(string)}`);
 }
 
 const ident = rule('Ident');
@@ -174,20 +174,18 @@ const productions = { Ident: ident, Word: word, Arguments: args, ArgValue: argVa
 const shapes = {
   Ident: ["[a-z] [a-z0-9\\-]* ('.' [a-z] [a-z0-9\\-]*)? !('.' [a-z])"],
   Word: [
-    '(![ \\t\\n\\]:|=\\["\\\\] .)+',
-    '\'%%=\' (![ \\t\\n\\]:|\\["\\\\] .)* / (![ \\t\\n\\]:|=\\["\\\\] .)+'
+    '\'%%=\' (![ \\t\\n\\]:|\\["\\\\] !\'\\r\\n\' .)* / (![ \\t\\n\\]:|=\\["\\\\] !\'\\r\\n\' .)+'
   ],
   Arguments: [
-    '(Sp PosArg)* (Sp KwArg)* (!(Sp PosArg))^arg_order',
-    '(Sp ArgComment)* (Sp PosArg (Sp ArgComment)*)* (Sp KwArg (Sp ArgComment)*)* (!(Sp PosArg))^arg_order'
+    '(Sp ArgComment)* (PosArg(allowSymbol) (Sp ArgComment)*)* (Sp KwArg (Sp ArgComment)*)* (!PosArg(allowSymbol))^arg_order'
   ],
-  ArgValue: ['StringLit / ExprCtx / ReservedBracket / InlineCommand(0) / Word'],
-  KeywordArgument: ['Word Eq ArgValue']
+  ArgValue: ['&{ allowSymbol } SymbolLit / StringLit / ExprCtx / ReservedBracket / InlineCommand(0) / Word'],
+  KeywordArgument: ['Word Eq ArgValue(True)']
 };
 // PegModelTest.generated_word_special and generated_word_ordinary_total cover
 // both outcomes for every input of this exact canonical Word production.
 const wordAst = ast?.rules.find(rule => rule.name === 'Word');
-const wordFullyProved = word === shapes.Word[1] &&
+const wordFullyProved = word === shapes.Word[0] &&
   wordAst?.params.length === 0 && wordAst.templateParams.length === 0 &&
   wordAst.alts.length === 2 && wordAst.alts.every(alt =>
     alt.action?.trim() === '()' && alt.constructor === null &&
@@ -225,14 +223,14 @@ const skipAllFullyProved = rule('SkipAll') === '.*' &&
   skipAllAst.alts[0].action?.trim() === '()' && skipAllAst.alts[0].constructor === null;
 // PegModelTest.generated_skip_line proves consumption up to the next newline.
 const skipLineAst = ast?.rules.find(rule => rule.name === 'SkipLine');
-const skipLineFullyProved = rule('SkipLine') === String.raw`(![\n] .)*` &&
+const skipLineFullyProved = rule('SkipLine') === '(!Nl .)*' &&
   skipLineAst?.params.length === 0 && skipLineAst.templateParams.length === 0 &&
   skipLineAst.alts.length === 1 && skipLineAst.alts[0].items.length === 1 &&
   skipLineAst.alts[0].items[0].bind === null &&
   skipLineAst.alts[0].action?.trim() === '()' && skipLineAst.alts[0].constructor === null;
 // PegModelTest.generated_code_line composes the scan with a required Nl.
 const codeLineAst = ast?.rules.find(rule => rule.name === 'CodeLine');
-const codeLineFullyProved = rule('CodeLine') === String.raw`(![\n] .)* Nl` &&
+const codeLineFullyProved = rule('CodeLine') === '(!Nl .)* Nl' &&
   codeLineAst?.params.length === 0 && codeLineAst.templateParams.length === 0 &&
   codeLineAst.alts.length === 1 && codeLineAst.alts[0].items.length === 2 &&
   codeLineAst.alts[0].items.every(item => item.bind === null) &&
@@ -286,27 +284,32 @@ const badBracketFullyProved = rule('BadBracket') === '&LBr (&{ False } LBr)^brac
 function provedEscapeItems(items) {
   return items.length === 3 && items.every(item => item.bind === null) &&
     items[0].expr.tag === 'lit' && items[1].expr.tag === 'not' &&
-    items[1].expr.expr.tag === 'class' && items[2].expr.tag === 'any';
+    ((items[1].expr.expr.tag === 'ref' && items[1].expr.expr.name === 'Nl' && items[1].expr.expr.args.length === 0) ||
+     items[1].expr.expr.tag === 'class') &&
+    items[2].expr.tag === 'any';
 }
 const backslashAst = ast?.rules.find(rule => rule.name === 'Backslash');
-const backslashFullyProved = rule('Backslash') === String.raw`'\\' &'\n'` &&
+const backslashFullyProved = rule('Backslash') === String.raw`'\\' &Nl` &&
   backslashAst?.params.length === 0 && backslashAst.templateParams.length === 0 &&
   backslashAst.alts.length === 1 && backslashAst.alts[0].items.length === 2 &&
   backslashAst.alts[0].items.every(item => item.bind === null) &&
   backslashAst.alts[0].action?.trim() === '()' && backslashAst.alts[0].constructor === null;
 function provedReservedOrdinary(items) {
-  return items.length === 2 && items.every(item => item.bind === null) &&
+  return items.length === 3 && items.every(item => item.bind === null) &&
     items[0].expr.tag === 'not' && items[0].expr.expr.tag === 'class' &&
-    items[0].expr.expr.written === String.raw`[\[\]\\\n]` && items[1].expr.tag === 'any';
+    items[0].expr.expr.written === String.raw`[\[\]\\\n]` &&
+    items[1].expr.tag === 'not' && items[1].expr.expr.tag === 'lit' &&
+    items[1].expr.expr.written === String.raw`'\r\n'` &&
+    items[2].expr.tag === 'any';
 }
 // ReservedCommentTotal proves the complete same-line delimited comment for
 // arbitrary input, and identifies this branch in the exported actual grammar.
 function provedReservedComment(items) {
   return items.length === 3 && items.every(item => item.bind === null) &&
-    describeItems(items) === String.raw`'%%' (!'%%' ![\n] .)* '%%'`;
+    describeItems(items) === String.raw`'%%' (!'%%' !Nl .)* '%%'`;
 }
 const escapeAst = ast?.rules.find(rule => rule.name === 'Escape');
-const escapeFullyProved = rule('Escape') === String.raw`'\\' ![\n] .` &&
+const escapeFullyProved = rule('Escape') === String.raw`'\\' !Nl .` &&
   escapeAst?.params.length === 0 && escapeAst.templateParams.length === 0 &&
   escapeAst.alts.length === 1 && provedEscapeItems(escapeAst.alts[0].items) &&
   escapeAst.alts[0].action?.trim() === '()' && escapeAst.alts[0].constructor === null;
@@ -349,7 +352,7 @@ const orderedRefNames = new Set(orderedRefRules.map(rule => rule.name));
 // PegModelTest.generated_newline_or_eof proves this exact choice for any
 // parameter environment. The enclosing alternatives still need proofs.
 function provedNlEofChoice(expr) {
-  if (!literalNames.has('Nl') || expr.tag !== 'choice' || expr.alts.length !== 2 ||
+  if (!nlProved || expr.tag !== 'choice' || expr.alts.length !== 2 ||
       expr.alts.some(items => items.length !== 1)) return false;
   const [[nl], [eof]] = expr.alts;
   return nl?.bind === null && nl.expr.tag === 'ref' && nl.expr.name === 'Nl' && nl.expr.args.length === 0 &&
@@ -365,6 +368,14 @@ function provedLiteralNlEofChoice(expr) {
     eof.expr.expr.tag === 'any';
 }
 // PegModelTest.class_lookahead_or_eof covers any character class in this form.
+function provedClassNlEofChoice(expr) {
+  if (!nlProved || expr.tag !== 'choice' || expr.alts.length !== 3 ||
+      expr.alts.some(items => items.length !== 1)) return false;
+  const [[cls], [nl], [eof]] = expr.alts;
+  return cls?.bind === null && cls.expr.tag === 'class' &&
+    nl?.bind === null && nl.expr.tag === 'ref' && nl.expr.name === 'Nl' && nl.expr.args.length === 0 &&
+    eof?.bind === null && eof.expr.tag === 'not' && eof.expr.expr.tag === 'any';
+}
 function provedClassLookaheadOrEof(expr) {
   if (expr.tag !== 'choice' || expr.alts.length !== 2 ||
       expr.alts.some(items => items.length !== 1)) return false;
@@ -372,8 +383,12 @@ function provedClassLookaheadOrEof(expr) {
   return hit?.bind === null && hit.expr.tag === 'and' && hit.expr.expr.tag === 'class' &&
     eof?.bind === null && eof.expr.tag === 'not' && eof.expr.expr.tag === 'any';
 }
-const lineLeavesProved = classPlusNames.has('Ws') && rule('Ws') === '[ \\t]+' &&
-  literalNames.has('Nl') && rule('Nl') === "'\\n'";
+const nlRule = ast?.rules.find(r => r.name === 'Nl');
+const nlProved = nlRule?.params.length === 0 && nlRule.templateParams.length === 0 &&
+  nlRule.alts.length === 2 && nlRule.alts.every(alt => alt.action?.trim() === '()' && alt.constructor === null &&
+    alt.items.length === 1 && alt.items[0].bind === null && alt.items[0].expr.tag === 'lit') &&
+  describeItems(nlRule.alts[0].items) === "'\\r\\n'" && describeItems(nlRule.alts[1].items) === "'\\n'";
+const lineLeavesProved = classPlusNames.has('Ws') && rule('Ws') === '[ \\t]+' && nlProved;
 const blankRule = ast?.rules.find(rule => rule.name === 'BlankLine');
 const blankLineProved = lineLeavesProved && blankRule?.params.length === 0 && blankRule.templateParams.length === 0 &&
   blankRule.alts.length === 2 && blankRule.alts.every(alt => alt.action?.trim() === '()' && alt.constructor === null) &&
@@ -394,7 +409,13 @@ const helpersProved = helperBlocks.length === 1 && helperBlocks[0] === [
   'fenceBit :: Int', 'fenceBit = 1048576',
   'col :: Int -> Int', 'col n = mod n fenceBit',
   'fenced :: Int -> Int', 'fenced n = col n + fenceBit',
-  'inFence :: Int -> Bool', 'inFence n = n >= fenceBit',
+  'inFence :: Int -> Bool', 'inFence n = mod n quoteBit >= fenceBit',
+  'quoteBit :: Int', 'quoteBit = 2097152',
+  'proseBit :: Int', 'proseBit = 4194304',
+  'quoted :: Int -> Int', 'quoted n = mod n quoteBit + quoteBit',
+  'prosed :: Int -> Int', 'prosed n = mod n quoteBit + proseBit',
+  'inQuote :: Int -> Bool', 'inQuote n = mod n proseBit >= quoteBit',
+  'inProse :: Int -> Bool', 'inProse n = n >= proseBit',
 ].join('\n');
 const indentRule = ast?.rules.find(rule => rule.name === 'Ind');
 const indentFullyProved = helpersProved && indentRule?.params.length === 1 && indentRule.params[0] === 'n' &&
@@ -403,16 +424,17 @@ const indentFullyProved = helpersProved && indentRule?.params.length === 1 && in
   describeItems(indentRule.alts[1].items) === "' ' Ind(n - 1)" &&
   indentRule.alts.every(alt => alt.action?.trim() === '()' && alt.constructor === null);
 const textRuns = new Map([
-  ['Text', "(![\\[\\\\\\n] !'%%' .)+"],
-  ['SlotText', "(![\\[\\\\\\n|\\]] !'%%' .)+"],
-  ['CellText', "(![\\[\\\\\\n|] !'%%' .)+"],
+  ['Text', "(![\\[\\\\\\n] !'\\r\\n' !'%%' .)+"],
+  ['SlotText', "(![\\[\\\\\\n|\\]] !'\\r\\n' !'%%' .)+"],
+  ['CellText', "(![\\[\\\\\\n|] !'\\r\\n' !'%%' .)+"],
+  ['LineTextWord', "(![ \\t\\n\\[\\\\] !'%%' .)+"],
 ]);
 function singleUnitRuleMatches(rule, expected) {
   return rule?.params.length === 0 && rule.templateParams.length === 0 && rule.alts.length === 1 &&
     rule.alts[0].action?.trim() === '()' && rule.alts[0].constructor === null &&
     describeItems(rule.alts[0].items) === expected;
 }
-const attributedBranches = ['Heading', 'BulletList', 'OrderedList', 'DefList', 'Table', 'CodeBlock', 'Paragraph'];
+const attributedBranches = ['Heading', 'BulletList', 'OrderedList', 'DefList', 'Table', 'Quote', 'ProseBlock', 'CodeBlock', 'Paragraph'];
 const blockBranches = ['BadIndent', 'OrphanDef', 'ReservedBlock', 'SeparatorLine', 'BlockGroup', ...attributedBranches];
 const blockDispatch = new Map([
   ['AttributedBlock', '(' + attributedBranches.map(name => name + '(ind)').join(' / ') + ')'],
@@ -463,7 +485,7 @@ const proseSlotsProved = spUsesWs && lineLeavesProved &&
   indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'ProseSlot'), 'SlotInline(ind)*') &&
   indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'ProseSlots'), 'Sp Colon Sp ProseSlot(ind) (Sp Pipe Sp ProseSlot(ind))*');
 const expectedBlockStarts = ["'---' Sp (Nl / !.)", "'#'", String.raw`'-' [ \t]`, String.raw`'+' [ \t]`,
-  String.raw`'=' [ \t:]`, "'|'", "'```'", String.raw`'@' [a-z]`, "'@!'"];
+  String.raw`'=' [ \t:]`, "'|'", "'```'", "'>' ([ \\t] / Nl / !.)", String.raw`'@' [a-z]`, "'@!'"];
 const blockStartRule = ast?.rules.find(r => r.name === 'BlockStart');
 const blockStartsProved = blockStartRule?.params.length === 0 &&
   blockStartRule.templateParams.length === 0 && blockStartRule.alts.length === expectedBlockStarts.length &&
@@ -473,9 +495,14 @@ const blockStartsProved = blockStartRule?.params.length === 0 &&
 // every input, and fence_guard_outside/inside the guard of a continuation.
 const divLineProved = lineLeavesProved && spUsesWs &&
   singleUnitRuleMatches(ast?.rules.find(r => r.name === 'DivLine'), "':::' Sp (Nl / !.)");
+const continuationRule = ast?.rules.find(r => r.name === 'LineContinuation');
 const continuationProved = lineLeavesProved && blankLineProved && indentFullyProved && blockStartsProved &&
-  divLineProved && indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'LineContinuation'),
-    'Nl !BlankLine Ind(ind) !BlockStart !(&{ inFence ind } DivLine)');
+  divLineProved && spUsesWs && continuationRule?.params.length === 1 && continuationRule.params[0] === 'ind' &&
+  continuationRule.templateParams.length === 0 && continuationRule.alts.length === 3 &&
+  continuationRule.alts.every(alt => alt.action?.trim() === '()' && alt.constructor === null) &&
+  describeItems(continuationRule.alts[0].items) === '&{ inQuote ind } Nl Ind(ind) QuoteMark Ws !(Nl / !.)' &&
+  describeItems(continuationRule.alts[1].items) === '&{ inProse ind } Nl !BlankLine !CodeClose(ind) Ind(ind)' &&
+  describeItems(continuationRule.alts[2].items) === '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart !(&{ inFence ind } DivLine)';
 // ExpressionComposition retains every alternative, its priority, and both
 // range_end labels. Label recovery and action/AST values remain unproved.
 function unitAlternativesMatch(r, expected) {
@@ -487,7 +514,13 @@ const callProved = expressionSpaceProved &&
   singleUnitRuleMatches(ast?.rules.find(r => r.name === 'ExprIdent'), '[a-zA-Z_] [a-zA-Z0-9_]*') &&
   [['Dot', "'.'"], ['Comma', "','"], ['LParen', "'('"], ['RParen', "')'"]].every(([name, rhs]) =>
     singleUnitRuleMatches(ast?.rules.find(r => r.name === name), rhs)) &&
-  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'CallExpr'), 'ExprIdent (ES Dot ES ExprIdent)? ES LParen ES (Expr ES (Comma ES Expr ES)*)? RParen');
+  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'CallKwHead'), "ExprIdent ES Eq !'='") &&
+  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'CallKwArg'), 'CallKwHead ES Expr') &&
+  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'CallKwArgs'), 'CallKwArg (ES Comma ES CallKwArg)* ES (!Comma)^call_arg_order') &&
+  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'CallPosArg'), '!CallKwHead Expr') &&
+  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'CallPosArgs'), 'CallPosArg (ES Comma ES CallPosArg)*') &&
+  unitAlternativesMatch(ast?.rules.find(r => r.name === 'CallArgs'), ['CallPosArgs (ES Comma ES CallKwArgs)?', 'CallKwArgs']) &&
+  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'CallExpr'), 'ExprIdent (ES Dot ES ExprIdent)? ES LParen ES (CallArgs ES)? RParen');
 const expectedRanges = ["&'...' (&{ False } '...')^range_end", 'ReservedRange', 'AddExpr ES ReservedRange',
   "AddExpr ES RangeOp ES (AddExpr)^range_end (!(ES '..'))^range_end", 'CompareExpr'];
 const rangeProved = expressionSpaceProved &&
@@ -500,30 +533,61 @@ const rangeProved = expressionSpaceProved &&
 // its two nested choices; no recognizer or action hypothesis is assumed.
 const reservedRangeFullyProved = singleUnitRuleMatches(
   ast?.rules.find(r => r.name === 'ReservedRange'),
-  "!'...' &'..' (&{ False } '..')^reserved (ES AddExpr)? (ES (ReservedRange / RangeOp (ES AddExpr)?))*");
+  "!'...' &'..' (&{ False } '..')^reserved_range (ES AddExpr)? (ES (ReservedRange / RangeOp (ES AddExpr)?))*");
 // ArgumentsComposition preserves the positional/keyword split, comment
 // repetitions and the labelled ordering/closing guards of these exact rules.
-const positionalProved = wordFullyProved &&
+function paramUnitRuleMatches(r, param, expected) {
+  return r?.params.length === 1 && r.params[0] === param && r.templateParams.length === 0 &&
+    r.alts.length === 1 && r.alts[0].action?.trim() === '()' && r.alts[0].constructor === null &&
+    describeItems(r.alts[0].items) === expected;
+}
+function paramAlternativesMatch(r, param, expected) {
+  return r?.params.length === 1 && r.params[0] === param && r.templateParams.length === 0 &&
+    r.type.trim() === '()' && r.alts.length === expected.length &&
+    r.alts.every((alt, index) => alt.action?.trim() === '()' && alt.constructor === null &&
+      describeItems(alt.items) === expected[index]);
+}
+const symbolLitProved = stringSupported &&
+  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'SymbolLit'), "':' (StringLit / [a-zA-Z_] [a-zA-Z0-9_\\-]*)");
+const symbolCommandRule = ast?.rules.find(r => r.name === 'SymbolCommand');
+const symbolCommandProved = symbolCommandRule?.params.length === 0 && symbolCommandRule.templateParams.length === 0 &&
+  symbolCommandRule.type.trim() === 'Bool' && symbolCommandRule.alts.length === 2 &&
+  symbolCommandRule.alts.every(alt => alt.constructor === null) &&
+  symbolCommandRule.alts[0].action?.trim() === 'True' &&
+  describeItems(symbolCommandRule.alts[0].items) === "&('style' / 'color') !(('style' / 'color') [a-z0-9.\\-])" &&
+  symbolCommandRule.alts[1].action?.trim() === 'False' &&
+  describeItems(symbolCommandRule.alts[1].items) === '';
+const symbolBlockNameProved = singleUnitRuleMatches(ast?.rules.find(r => r.name === 'SymbolBlockName'),
+  "('style-def' / 'style' / 'master' / 'frame' / 'separator')");
+const blockSymbolCommandRule = ast?.rules.find(r => r.name === 'BlockSymbolCommand');
+const blockSymbolCommandProved = symbolBlockNameProved && blockSymbolCommandRule?.params.length === 0 &&
+  blockSymbolCommandRule.templateParams.length === 0 && blockSymbolCommandRule.type.trim() === 'Bool' &&
+  blockSymbolCommandRule.alts.length === 2 && blockSymbolCommandRule.alts.every(alt => alt.constructor === null) &&
+  blockSymbolCommandRule.alts[0].action?.trim() === 'True' &&
+  describeItems(blockSymbolCommandRule.alts[0].items) === '&(SymbolBlockName ![a-z0-9.\\-])' &&
+  blockSymbolCommandRule.alts[1].action?.trim() === 'False' &&
+  describeItems(blockSymbolCommandRule.alts[1].items) === '';
+const positionalProved = wordFullyProved && symbolLitProved &&
   singleUnitRuleMatches(ast?.rules.find(r => r.name === 'Eq'), "'='") &&
   unitAlternativesMatch(ast?.rules.find(r => r.name === 'Splat'), ["'**['", "'*['"]) &&
   singleUnitRuleMatches(ast?.rules.find(r => r.name === 'SplatArgument'), 'Splat ExprBody (RBr)^close') &&
-  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'Argument'), 'ArgValue') &&
-  unitAlternativesMatch(ast?.rules.find(r => r.name === 'ArgValue'),
-    ['StringLit', 'ExprCtx', 'ReservedBracket', 'InlineCommand(0)', 'Word']) &&
-  unitAlternativesMatch(ast?.rules.find(r => r.name === 'PosArg'),
-    ["!'%%' !(Word Eq) !'**[' SplatArgument", "!'%%' !(Word Eq) !Splat Argument"]);
+  paramUnitRuleMatches(ast?.rules.find(r => r.name === 'Argument'), 'allowSymbol', 'ArgValue(allowSymbol)') &&
+  paramAlternativesMatch(ast?.rules.find(r => r.name === 'ArgValue'), 'allowSymbol',
+    ['&{ allowSymbol } SymbolLit', 'StringLit', 'ExprCtx', 'ReservedBracket', 'InlineCommand(0)', 'Word']) &&
+  paramAlternativesMatch(ast?.rules.find(r => r.name === 'PosArg'), 'allowSymbol',
+    ["&{ allowSymbol } Ws &SymbolLit Argument(True)", "Sp !'%%' !(Word Eq) !'**[' SplatArgument", "Sp !'%%' !(Word Eq) !Splat Argument(False)"]);
 const argumentListProved = positionalProved && spUsesWs && lineLeavesProved &&
   unitAlternativesMatch(ast?.rules.find(r => r.name === 'ArgComment'), ['ProofComment', 'Comment']) &&
-  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'KeywordArgument'), 'Word Eq ArgValue') &&
+  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'KeywordArgument'), 'Word Eq ArgValue(True)') &&
   unitAlternativesMatch(ast?.rules.find(r => r.name === 'KwArg'), ['KeywordArgument', "&'**[' SplatArgument"]) &&
-  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'Arguments'),
-    '(Sp ArgComment)* (Sp PosArg (Sp ArgComment)*)* (Sp KwArg (Sp ArgComment)*)* (!(Sp PosArg))^arg_order');
-const inlineCommandProved = argumentListProved && proseSlotsProved &&
+  paramUnitRuleMatches(ast?.rules.find(r => r.name === 'Arguments'), 'allowSymbol',
+    '(Sp ArgComment)* (PosArg(allowSymbol) (Sp ArgComment)*)* (Sp KwArg (Sp ArgComment)*)* (!PosArg(allowSymbol))^arg_order');
+const inlineCommandProved = argumentListProved && symbolCommandProved && proseSlotsProved &&
   singleUnitRuleMatches(ast?.rules.find(r => r.name === 'Ident'), lexicalRules.get('Ident')) &&
   singleUnitRuleMatches(ast?.rules.find(r => r.name === 'LBr'), "'['") &&
   singleUnitRuleMatches(ast?.rules.find(r => r.name === 'RBr'), "']'") &&
   indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'InlineCommand'),
-    'LBr Ident Arguments ProseSlots(ind)? (Sp RBr)^close');
+    'LBr symbols:SymbolCommand Ident Arguments(symbols) ProseSlots(ind)? (Sp RBr)^close');
 // BlockComposition keeps the guarded paragraph/term sequences and the
 // code fence's closing lookahead/repetition/label in their canonical order.
 function indentedAlternativesMatch(r, expected) {
@@ -549,16 +613,35 @@ const codeBlockProved = indentFullyProved && lineLeavesProved && argumentListPro
   singleUnitRuleMatches(ast?.rules.find(r => r.name === 'Lang'), String.raw`[a-zA-Z0-9_+\-]+`) &&
   indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'CodeClose'), 'Ind(ind) Fence Sp (Nl / !.)') &&
   indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'CodeBlock'),
-    'Ind(ind) Fence Lang? Arguments Sp Nl (!CodeClose(ind) CodeLine)* (CodeClose(ind))^code_close');
+    'Ind(ind) Fence !(ProseLang Sp Nl) Lang? Arguments(False) Sp Nl (!CodeClose(ind) CodeLine)* (CodeClose(ind))^code_close');
+const quoteMarkProved = lineLeavesProved &&
+  singleUnitRuleMatches(ast?.rules.find(r => r.name === 'QuoteMark'), "'>' &([ \\t] / Nl / !.)");
+const quoteProved = quoteMarkProved && indentFullyProved && spUsesWs && lineLeavesProved &&
+  indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'QuoteGap'), 'Ind(ind) QuoteMark Sp (Nl / !.)') &&
+  indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'QuoteParagraph'), 'Ind(ind) QuoteMark Ws Inline(quoted ind)+ (Nl / !.)') &&
+  indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'Quote'), '(QuoteGap(ind) / QuoteParagraph(ind))+');
+const proseLangProved = singleUnitRuleMatches(ast?.rules.find(r => r.name === 'ProseLang'), "('quote' / 'prose') ![a-zA-Z0-9_+\\-]");
+const proseBlockProved = proseLangProved && indentFullyProved && spUsesWs && lineLeavesProved &&
+  indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'ProseParagraph'), 'Ind(ind) Sp Inline(prosed ind)+ (Nl / !.)') &&
+  indentedUnitRuleMatches(ast?.rules.find(r => r.name === 'ProseBlock'),
+    'Ind(ind) Fence ProseLang Sp Nl (BlankLines? !CodeClose(ind) ProseParagraph(ind))* BlankLines? (CodeClose(ind))^code_close');
 if (!fragment && ast) {
   for (const rule of ast.rules) {
     if (paragraphProved && rule.name === 'Paragraph') continue;
     if (definitionTermProved && rule.name === 'DefTerm') continue;
     if (codeBlockProved && rule.name === 'CodeBlock') continue;
-    if (positionalProved && rule.name === 'PosArg') continue;
-    if (argumentListProved && rule.name === 'Arguments') continue;
+    if (quoteMarkProved && rule.name === 'QuoteMark') continue;
+    if (quoteProved && (rule.name === 'Quote' || rule.name === 'QuoteGap' || rule.name === 'QuoteParagraph')) continue;
+    if (proseLangProved && rule.name === 'ProseLang') continue;
+    if (proseBlockProved && (rule.name === 'ProseBlock' || rule.name === 'ProseParagraph')) continue;
+    if (positionalProved && (rule.name === 'PosArg' || rule.name === 'ArgValue' || rule.name === 'Argument')) continue;
+    if (argumentListProved && (rule.name === 'Arguments' || rule.name === 'KeywordArgument')) continue;
+    if (symbolLitProved && rule.name === 'SymbolLit') continue;
+    if (symbolCommandProved && rule.name === 'SymbolCommand') continue;
+    if (blockSymbolCommandProved && (rule.name === 'BlockSymbolCommand' || rule.name === 'SymbolBlockName')) continue;
     if (inlineCommandProved && rule.name === 'InlineCommand') continue;
-    if (callProved && rule.name === 'CallExpr') continue;
+    if (callProved && (rule.name === 'CallExpr' || rule.name === 'CallArgs' || rule.name === 'CallPosArgs' ||
+        rule.name === 'CallPosArg' || rule.name === 'CallKwArgs' || rule.name === 'CallKwHead' || rule.name === 'CallKwArg')) continue;
     if (rangeProved && rule.name === 'RangeExpr') continue;
     if (reservedRangeFullyProved && rule.name === 'ReservedRange') continue;
     if (variableProved && rule.name === 'VarExpr') continue;
@@ -624,7 +707,15 @@ if (!fragment && ast) {
     if (rule.name === 'HashEntry' && singleUnitRuleMatches(rule, '(ExprIdent / StringLit) ES Colon ES Expr')) continue;
     if (rule.name === 'ExprBody' && singleUnitRuleMatches(rule, 'ES (Expr)^expr ES')) continue;
     if (rule.name === 'TableCell' && singleUnitRuleMatches(rule, 'CellInline*')) continue;
-    if (rule.name === 'SkippedArgs' && singleUnitRuleMatches(rule, '(Sp PosArg)+')) continue;
+    if (rule.name === 'SkippedArgs' && singleUnitRuleMatches(rule, '(PosArg(False))+')) continue;
+    if (rule.name === 'SkippedCallArgs' && singleUnitRuleMatches(rule, '(ES Comma ES (CallKwArg / Expr)?)+')) continue;
+    if (rule.name === 'LineTextName' && singleUnitRuleMatches(rule, "('caption' / 'toc-title') ![a-z0-9.\\-]")) continue;
+    if (rule.name === 'LineTextQuoted' && lineLeavesProved && stringSupported &&
+        singleUnitRuleMatches(rule, 'StringLit &([ \\t] / Nl / !.)')) continue;
+    if (rule.name === 'LineText' && spUsesWs && lineLeavesProved && stringSupported &&
+        singleUnitRuleMatches(rule, '(Ws (LineTextQuoted / LineTextPart+))+')) continue;
+    if (rule.name === 'BlockProse' && spUsesWs && lineLeavesProved &&
+        indentedAlternativesMatch(rule, ['Ws HeadInline(ind)*', '&(Sp (Nl / !.))'])) continue;
     if (rule.name === 'ProseSlot' && rule.params.length === 1 && rule.params[0] === 'ind' &&
         rule.templateParams.length === 0 && rule.alts.length === 1 && rule.alts[0].action?.trim() === '()' &&
         rule.alts[0].constructor === null && describeItems(rule.alts[0].items) === 'SlotInline(ind)*') continue;
@@ -713,21 +804,24 @@ if (!fragment && ast) {
     // the actual nested bracket alternative without assuming child results.
     if (rule.name === 'SkippedReserved' && rule.params.length === 0 && rule.templateParams.length === 0 &&
         rule.alts.length === 4 && rule.alts.every(alt => alt.action?.trim() === '()' && alt.constructor === null)) {
-      const shapes = ["'[!' ReservedBracketBody ']'", "'[!'", "'@!' (![\\n] .)*", "'..'"];
+      const shapes = ["'[!' ReservedBracketBody ']'", "'[!'", "'@!' (!Nl .)*", "'..'"];
       if (rule.alts.every((alt, index) => describeItems(alt.items) === shapes[index])) continue;
     }
     if (rule.name === 'ReservedBracketBody' && rule.params.length === 0 && rule.templateParams.length === 0 &&
         rule.alts.length === 1 && rule.alts[0].action?.trim() === '()' && rule.alts[0].constructor === null &&
-        describeItems(rule.alts[0].items) === "('\\\\' ![\\n] . / '%%' (!'%%' ![\\n] .)* '%%' / '[' ReservedBracketBody ']' / ![\\[\\]\\\\\\n] .)*") continue;
+        describeItems(rule.alts[0].items) === "('\\\\' !Nl . / '%%' (!'%%' !Nl .)* '%%' / '[' ReservedBracketBody ']' / ![\\[\\]\\\\\\n] !'\\r\\n' .)*") continue;
     if (rule.name === 'TableRow' && rule.type === 'Int' && rule.params.length === 1 && rule.params[0] === 'ind' &&
         rule.templateParams.length === 0 && rule.alts.length === 1 && rule.alts[0].constructor === null &&
         rule.alts[0].action?.trim() === 'length cs' &&
         describeItems(rule.alts[0].items) === 'Ind(ind) cs:TableCellAndPipe+ Pipe Sp RowBreak?') continue;
     if (rule.name === 'BlockCommand' && rule.type === 'Bool' && rule.params.length === 1 && rule.params[0] === 'ind' &&
-        rule.templateParams.length === 0 && rule.alts.length === 2 && rule.alts.every(alt => alt.constructor === null) &&
-        rule.alts[0].action?.trim() === 'False' && rule.alts[1].action?.trim() === 'maybe False (const True) b' &&
+        rule.templateParams.length === 0 && rule.alts.length === 3 && rule.alts.every(alt => alt.constructor === null) &&
+        rule.alts[0].action?.trim() === 'False' &&
+        rule.alts[1].action?.trim() === 'maybe False (const True) b' &&
+        rule.alts[2].action?.trim() === 'maybe False (const True) b' &&
         describeItems(rule.alts[0].items) === 'Ind(ind) At SetIdent Ws SetName Sp Eq ExprBody (Nl / !.)' &&
-        describeItems(rule.alts[1].items) === 'Ind(ind) At Ident Arguments Sp (Nl / !.) b:CommandBody(ind)?') continue;
+        describeItems(rule.alts[1].items) === 'Ind(ind) At &LineTextName Ident LineText? Sp (Nl / !.) b:CommandBody(ind)?' &&
+        describeItems(rule.alts[2].items) === 'Ind(ind) At symbols:BlockSymbolCommand Ident Arguments(symbols) (Sp Colon BlockProse(ind))? Sp (Nl / !.) b:CommandBody(ind)?') continue;
     if ((rule.name === 'Table' || rule.name === 'TableBodyRow') && rule.type === '()' &&
         rule.templateParams.length === 0 && rule.alts.length === 1 && rule.alts[0].constructor === null &&
         rule.alts[0].action?.trim() === '()') {
@@ -745,7 +839,7 @@ if (!fragment && ast) {
         rule.alts.length === 1 && rule.alts[0].constructor === null && rule.alts[0].action?.trim() === '()' &&
         describeItems(rule.alts[0].items) === 'cs:BlockCommand(ind)+ (&{ or (take 1 (reverse cs)) } / GroupBody(ind) / !(Ind(ind) DivLine))') continue;
     if (rule.name === 'Ind' && indentFullyProved) continue;
-    if (rule.name === 'StringLit' && stringSupported && alternatives[0] === escape &&
+    if (rule.name === 'StringLit' && stringSupported && stringEscapeFirst &&
         rule.params.length === 0 && rule.templateParams.length === 0 && rule.alts.length === 1 &&
         describeItems(rule.alts[0].items) === string && rule.alts[0].action?.trim() === '()' &&
         rule.alts[0].constructor === null) continue;
@@ -763,8 +857,9 @@ if (!fragment && ast) {
         rule.alts[0].action?.trim() === '()' && rule.alts[0].constructor === null &&
         describeItems(rule.alts[0].items) === 'Ind(ind) HashMark (TooDeep / Ws HeadInline(ind)* EOL)') continue;
     if (tooDeepFullyProved && rule.name === 'TooDeep') continue;
+    if (nlProved && rule.name === 'Nl') continue;
     if (badBreakFullyProved && rule.name === 'RowBreak' &&
-        singleUnitRuleMatches(rule, String.raw`&('\\' ('\n' / !.)) BadBreak`)) continue;
+        singleUnitRuleMatches(rule, String.raw`&('\\' (Nl / !.)) BadBreak`)) continue;
     if (badBreakFullyProved && rule.name === 'BadBreak') continue;
     if (badBracketFullyProved && rule.name === 'BadBracket') continue;
     if (backslashFullyProved && rule.name === 'HardBreak' && rule.params.length === 1 &&
@@ -804,9 +899,12 @@ if (!fragment && ast) {
           alt.action?.trim() === '()' && alt.constructor === null &&
           alt.items.every(item => item.bind === null) && alt.items[0]?.expr.tag === 'lit' &&
           (alt.items.length === 1 || (alt.items.length === 2 && alt.items[1].expr.tag === 'class'))) continue;
+      if (rule.name === 'BlockStart' && lineLeavesProved && rule.params.length === 0 &&
+          rule.templateParams.length === 0 && alt.action?.trim() === '()' && alt.constructor === null &&
+          describeItems(alt.items) === "'>' ([ \\t] / Nl / !.)") continue;
       if (rule.name === 'SkippedReserved' && alt === rule.alts[2] &&
           rule.params.length === 0 && rule.templateParams.length === 0 &&
-          describeItems(alt.items) === "'@!' (![\\n] .)*" &&
+          describeItems(alt.items) === "'@!' (!Nl .)*" &&
           alt.action?.trim() === '()' && alt.constructor === null) continue;
       // generated_skipped_literal_shapes identifies these alternatives;
       // sequence_literal_total gives their result for every input suffix.
@@ -867,7 +965,7 @@ writeFileSync(output, [
   'import PegModel',
   'namespace Generated',
   `def sourceSha256 : String := ${leanString(sha)}`,
-  `def stringLitEscapeFirst : Bool := ${alternatives[0] === escape}`,
+  `def stringLitEscapeFirst : Bool := ${stringEscapeFirst}`,
   `def wordForbidden : List Char := ${leanString(forbidden?.join('') ?? '').replace(/^/, '(').replace(/$/, ').toList')}`,
   `def literalProductions : List (String × String × String) := ${leanList(literalRules, rule => `(${leanString(rule.name)}, ${leanString(rule.alts[0].items[0].expr.value)}, ${leanString(rule.alts[0].items[0].expr.written)})`)}`,
   `def classPlusProductions : List (String × List (Nat × Nat) × String) := ${leanList(classPlusRules, rule => { const cls = rule.alts[0].items[0].expr.expr; return `(${leanString(rule.name)}, ${leanList(cls.ranges, ([lo, hi]) => `(${lo}, ${hi})`)}, ${leanString(cls.written)})`; })}`,

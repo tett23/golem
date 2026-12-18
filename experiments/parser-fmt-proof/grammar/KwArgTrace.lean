@@ -35,7 +35,8 @@ theorem I1_quoted_capture (name : WordRoundTrip.Word) (parts : List StringRoundT
 
 theorem I1_word_capture (name word : WordRoundTrip.Word) (sep : Char) (tail : List Char)
     (extra : Nat) (safeName : WordRoundTrip.startsComment name.chars = false)
-    (safeValue : WordRoundTrip.startsComment word.chars = false) (blocked : WordRoundTrip.allowed sep = false) :
+    (safeValue : WordRoundTrip.startsComment word.chars = false) (blocked : WordRoundTrip.allowed sep = false)
+    (noCrlf : ¬(word.chars.getLast? = some '\r' ∧ sep = '\n')) :
     let input := name.chars ++ '='::(word.chars++sep::tail)
     read Generated.pegGrammar (input.length+22+extra) input =
       .ok (some (sep::tail,[Element.node "KeywordArgument"
@@ -60,7 +61,7 @@ theorem I1_word_capture (name word : WordRoundTrip.Word) (sep : Char) (tail : Li
     simp only [KeywordTrace.choices,KeywordTrace.sequence]
     rw [budget]
     simp only [List.isEmpty]
-    rw [KeywordTrace.I1_word_keyword name word sep tail extra safeName safeValue blocked]
+    rw [KeywordTrace.I1_word_keyword name word sep tail extra safeName safeValue blocked noCrlf]
     simp [KeywordTrace.finish,KeywordTrace.sequence,CstWrapper.wrap,kwarg_inline,Except.map]
 
 theorem I1_quoted_erasure (name : WordRoundTrip.Word) (parts : List StringRoundTrip.Part)
@@ -89,16 +90,17 @@ theorem I1_quoted_erasure (name : WordRoundTrip.Word) (parts : List StringRoundT
 
 theorem I1_word_erasure (name word : WordRoundTrip.Word) (sep : Char) (tail : List Char)
     (extra : Nat) (safeName : WordRoundTrip.startsComment name.chars = false)
-    (safeValue : WordRoundTrip.startsComment word.chars = false) (blocked : WordRoundTrip.allowed sep = false) :
+    (safeValue : WordRoundTrip.startsComment word.chars = false) (blocked : WordRoundTrip.allowed sep = false)
+    (noCrlf : ¬(word.chars.getLast? = some '\r' ∧ sep = '\n')) :
     let input := name.chars ++ '='::(word.chars++sep::tail)
     let fuel := input.length+22+extra
     KeywordTrace.erase (read Generated.pegGrammar fuel input) =
       recognizeEnv Generated.pegGrammar [] fuel (.ref "KwArg" []) input := by
   dsimp only
-  rw [I1_word_capture name word sep tail extra safeName safeValue blocked]
-  have child := KeywordTrace.I1_word_erasure name word sep tail extra safeName safeValue blocked
+  rw [I1_word_capture name word sep tail extra safeName safeValue blocked noCrlf]
+  have child := KeywordTrace.I1_word_erasure name word sep tail extra safeName safeValue blocked noCrlf
   dsimp only at child
-  rw [KeywordTrace.I1_word_keyword name word sep tail extra safeName safeValue blocked] at child
+  rw [KeywordTrace.I1_word_keyword name word sep tail extra safeName safeValue blocked noCrlf] at child
   let input := name.chars ++ '='::(word.chars++sep::tail)
   have childHit : recognizeEnv Generated.pegGrammar [] (input.length+19+extra+1)
       (.ref "KeywordArgument" []) input = .ok (some (sep::tail)) := by
@@ -124,12 +126,13 @@ theorem I1_quoted_ast (name : WordRoundTrip.Word) (parts : List StringRoundTrip.
 
 theorem I1_word_ast (name word : WordRoundTrip.Word) (sep : Char) (tail : List Char)
     (extra : Nat) (safeName : WordRoundTrip.startsComment name.chars = false)
-    (safeValue : WordRoundTrip.startsComment word.chars = false) (blocked : WordRoundTrip.allowed sep = false) :
+    (safeValue : WordRoundTrip.startsComment word.chars = false) (blocked : WordRoundTrip.allowed sep = false)
+    (noCrlf : ¬(word.chars.getLast? = some '\r' ∧ sep = '\n')) :
     let input := name.chars ++ '='::(word.chars++sep::tail)
     KeywordTrace.lower (read Generated.pegGrammar (input.length+22+extra) input) =
       .ok (some (sep::tail,[(name.chars,QuotedKeywords.Value.word word.chars)])) := by
   dsimp only
-  rw [I1_word_capture name word sep tail extra safeName safeValue blocked]
+  rw [I1_word_capture name word sep tail extra safeName safeValue blocked noCrlf]
   simp [KeywordTrace.lower,Except.map,TokenLowering.arguments,List.filterMap,
     TokenLowering.I1_converted_keyword,MixedKeywords.abstract,MixedKeywords.abstractValue]
 

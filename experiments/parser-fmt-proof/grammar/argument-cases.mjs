@@ -24,7 +24,7 @@ open CstWrapper
     let .ok (some (rest,[Element.node "Argument" fields])) := got
       | throw (IO.userError s!"missing argument capture {repr got}")
     unless rest == [']','\\n'] do throw (IO.userError "wrong positional suffix")
-    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] 512 (.ref "Argument" []) input.toList
+    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] 512 (.ref "Argument" ["False"]) input.toList
     unless (match recognized with | .ok (some suffix) => suffix == rest | _ => false) do
       throw (IO.userError "actual Argument recognition mismatch")
     let raw : List Lean.Json ← fields.mapM fun field => match field with

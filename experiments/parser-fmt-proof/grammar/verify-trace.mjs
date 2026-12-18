@@ -42,11 +42,11 @@ export function verifyTrace({here,work,lean,growthEnv,grammar}) {
   const mutants=[
     ['DropChildren','(rest,first++last)','(rest,[])'],
     ['ReverseChildren','(rest,first++last)','(rest,last++first)'],
-    ['ResetInput','sequence read more after','sequence read more input'],
+    ['ResetInput','sequenceEnv env read more after','sequenceEnv env read more input'],
     ['DropNode','(rest,wrap grammar name input rest children)','(rest,children)'],
     ['IgnoreInline','wrap grammar name input rest children','wrap {grammar with inline:=[]} name input rest children'],
     ['SkipFirst','rule.alts.map (·.items)','(rule.alts.drop 1).map (·.items)'],
-    ['WrongDispatch','if name == "ArgValue" && args.isEmpty','if name == "Word" && args.isEmpty'],
+    ['WrongDispatch','if name == "ArgValue" && args == ["True"]','if name == "Word" && args == ["True"]'],
     ['IgnoreQuoteCode','if WordRoundTrip.containsDoublePercent chars then some "G01102" else none','none'],
     ['NameQuoteCode','(wordTokens fields).drop 1','(wordTokens fields).drop 0'],
     ['DropQuoteProjection','.node "KeywordArgument" fields => keywordQuoteCodes fields','.node "KeywordArgument" fields => []'],
@@ -54,7 +54,7 @@ export function verifyTrace({here,work,lean,growthEnv,grammar}) {
   for(const [name,before,after] of mutants) {
     if(modelSource.includes(before)){
       const directory=join(work,'trace-model-'+name);mkdirSync(directory);
-      writeFileSync(join(directory,'KeywordTraceModel.lean'),modelSource.replace(before,after));
+      writeFileSync(join(directory,'KeywordTraceModel.lean'),modelSource.replaceAll(before,after));
       compile('KeywordTraceModel',true,false,undefined,directory);
       writeFileSync(join(directory,'WrongTrace'+name+'.lean'),source);
       compile('WrongTrace'+name,false,true,undefined,directory);

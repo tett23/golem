@@ -48,7 +48,7 @@ theorem generated_table_cell (env : Params) (fuel : Nat) (input : List Char) :
     (.choice [[.star (.ref "CellInline" [])]]) input = _
   rw [PegModelTest.single_group _ _ _ _ _ (by simp), star]
 
-private def recoveryArgument : Expr := .choice [[.ref "Sp" [], .ref "PosArg" []]]
+private def recoveryArgument : Expr := .choice [[.ref "PosArg" ["False"]]]
 
 theorem generated_skipped (env : Params) (fuel : Nat) (input : List Char) :
     recognizeEnv Generated.pegGrammar env (fuel + 3) (.ref "SkippedArgs" []) input =

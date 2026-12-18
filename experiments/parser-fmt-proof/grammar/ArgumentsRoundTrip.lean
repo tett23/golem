@@ -106,8 +106,8 @@ theorem canonical_keyword_child_misses_newline (extra : Nat) (suffix : List Char
   rfl
 
 theorem canonical_arg_order_accepts_newline (extra : Nat) (suffix : List Char) :
-    PegModel.recognizeEnv Generated.pegGrammar [] (extra + 80)
-      (.label (.choice [[.notPred (.choice [[.ref "Sp" [], .ref "PosArg" []]])]])
+    PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (extra + 80)
+      (.label (.choice [[.notPred (.ref "PosArg" ["allowSymbol"])]])
         "arg_order") ('\n' :: suffix) = .ok (some ('\n' :: suffix)) := by
   rfl
 
@@ -161,31 +161,32 @@ def ruleItems (name : String) : Option (List (List PegModel.Expr)) :=
 private theorem arguments_rule :
     ruleItems "Arguments" = some [[
       .star (.choice [[.ref "Sp" [], .ref "ArgComment" []]]),
-      .star (.choice [[.ref "Sp" [], .ref "PosArg" [],
+      .star (.choice [[.ref "PosArg" ["allowSymbol"],
         .star (.choice [[.ref "Sp" [], .ref "ArgComment" []]])]]),
       .star (.choice [[.ref "Sp" [], .ref "KwArg" [],
         .star (.choice [[.ref "Sp" [], .ref "ArgComment" []]])]]),
-      .label (.choice [[.notPred (.choice [[.ref "Sp" [], .ref "PosArg" []]])]])
+      .label (.choice [[.notPred (.ref "PosArg" ["allowSymbol"])]])
         "arg_order"]] := by
   rfl
 
 private theorem keyword_repetition_is_generated :
     ruleItems "Arguments" = some [[
       .star (.choice [[.ref "Sp" [], .ref "ArgComment" []]]),
-      .star (.choice [[.ref "Sp" [], .ref "PosArg" [],
+      .star (.choice [[.ref "PosArg" ["allowSymbol"],
         .star (.choice [[.ref "Sp" [], .ref "ArgComment" []]])]]),
       .star keywordRepetitionChild,
-      .label (.choice [[.notPred (.choice [[.ref "Sp" [], .ref "PosArg" []]])]])
+      .label (.choice [[.notPred (.ref "PosArg" ["allowSymbol"])]])
         "arg_order"]] := by
   rfl
 
 private theorem keyword_argument_rule :
     ruleItems "KeywordArgument" =
-      some [[.ref "Word" [], .ref "Eq" [], .ref "ArgValue" []]] := by
+      some [[.ref "Word" [], .ref "Eq" [], .ref "ArgValue" ["True"]]] := by
   rfl
 
 private theorem argument_value_rule :
     ruleItems "ArgValue" = some [
+      [.semanticPred true " allowSymbol ", .ref "SymbolLit" []],
       [.ref "StringLit" []], [.ref "ExprCtx" []],
       [.ref "ReservedBracket" []], [.ref "InlineCommand" ["0"]],
       [.ref "Word" []]] := by
@@ -202,11 +203,11 @@ def wordShape : List (List PegModel.Expr) := [
     .star (.choice [[.notPred (.charClass
       [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
        (91, 91), (34, 34), (92, 92)]
-      "[ \\t\\n\\]:|\\[\"\\\\]"), .any]])],
+      "[ \\t\\n\\]:|\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])],
   [.plus (.choice [[.notPred (.charClass
     [(32, 32), (9, 9), (10, 10), (93, 93), (58, 58), (124, 124),
      (61, 61), (91, 91), (34, 34), (92, 92)]
-    "[ \\t\\n\\]:|=\\[\"\\\\]"), .any]])]]
+    "[ \\t\\n\\]:|=\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]])]]
 
 private theorem word_rule : ruleItems "Word" = some wordShape := by
   rfl
@@ -281,6 +282,82 @@ private theorem safe_name_misses_special (name : WordRoundTrip.Word)
       have comment := special_prefix_implies_comment _ hasPrefix
       simp [guarded] at comment
 
+private theorem wordTail_append_sep (chars tail : List Char) (sep : Char)
+    (valid : ∀ c ∈ chars, WordRoundTrip.allowed c = true)
+    (blocked : WordRoundTrip.allowed sep = false)
+    (noCrlf : ¬(chars.getLast? = some '\r' ∧ sep = '\n')) :
+    PegModelTest.wordTail WordRoundTrip.ordinaryWordRanges (chars ++ sep :: tail) = sep :: tail := by
+  have rangeHit : WordRoundTrip.ordinaryWordRanges.any
+      (fun (lo, hi) => lo ≤ sep.toNat && sep.toNat ≤ hi) = true := by
+    rw [WordRoundTrip.ordinary_ranges_allowed, blocked]; rfl
+  induction chars with
+  | nil =>
+      simp only [List.nil_append]
+      cases tail with
+      | nil => simp [PegModelTest.wordTail, rangeHit]
+      | cons c2 rest2 =>
+          by_cases hr : sep = '\r'
+          · subst hr
+            have rangeHit13 : (WordRoundTrip.ordinaryWordRanges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = true := rangeHit
+            by_cases h2 : c2 = '\n'
+            · subst h2; rfl
+            · simp [-List.any_eq_true, PegModelTest.wordTail, h2, rangeHit13]
+          · simp [-List.any_eq_true, PegModelTest.wordTail, hr, rangeHit]
+  | cons c rest ih =>
+      have hc : WordRoundTrip.allowed c = true := valid c (by simp)
+      have rangeMiss : WordRoundTrip.ordinaryWordRanges.any
+          (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) = false := by
+        rw [WordRoundTrip.ordinary_ranges_allowed, hc]; rfl
+      have validRest : ∀ d ∈ rest, WordRoundTrip.allowed d = true :=
+        fun d hd => valid d (by simp [hd])
+      cases rest with
+      | nil =>
+          simp only [List.cons_append, List.nil_append]
+          by_cases hr : c = '\r'
+          · subst hr
+            have hne : sep ≠ '\n' := fun h => noCrlf ⟨rfl, h⟩
+            have rangeMiss13 : (WordRoundTrip.ordinaryWordRanges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = false := rangeMiss
+            simp [-List.any_eq_true, PegModelTest.wordTail, hne, rangeMiss13]
+            cases tail with
+            | nil => simp [-List.any_eq_true, PegModelTest.wordTail, rangeHit]
+            | cons c2 rest2 =>
+                by_cases hr2 : sep = '\r'
+                · subst hr2
+                  have rangeHit13 : (WordRoundTrip.ordinaryWordRanges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = true := rangeHit
+                  by_cases h2 : c2 = '\n'
+                  · subst h2; rfl
+                  · simp [-List.any_eq_true, PegModelTest.wordTail, h2, rangeHit13]
+                · simp [-List.any_eq_true, PegModelTest.wordTail, hr2, rangeHit]
+          · simp [-List.any_eq_true, PegModelTest.wordTail, hr, rangeMiss]
+            cases tail with
+            | nil => simp [-List.any_eq_true, PegModelTest.wordTail, rangeHit]
+            | cons c2 rest2 =>
+                by_cases hr2 : sep = '\r'
+                · subst hr2
+                  have rangeHit13 : (WordRoundTrip.ordinaryWordRanges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = true := rangeHit
+                  by_cases h2 : c2 = '\n'
+                  · subst h2; rfl
+                  · simp [-List.any_eq_true, PegModelTest.wordTail, h2, rangeHit13]
+                · simp [-List.any_eq_true, PegModelTest.wordTail, hr2, rangeHit]
+      | cons c2 rest2 =>
+          have hc2 : WordRoundTrip.allowed c2 = true := valid c2 (by simp)
+          have hne2 : c2 ≠ '\n' := fun h => by subst h; exact absurd hc2 (by decide)
+          have noCrlfRest : ¬((c2 :: rest2).getLast? = some '\r' ∧ sep = '\n') := by
+            simpa [List.getLast?] using noCrlf
+          have step := ih validRest noCrlfRest
+          simp only [List.cons_append] at step ⊢
+          by_cases hr : c = '\r'
+          · subst hr
+            have rangeMiss13 : (WordRoundTrip.ordinaryWordRanges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = false := rangeMiss
+            simp [-List.any_eq_true, PegModelTest.wordTail, hne2, rangeMiss13]
+            exact step
+          · have hw : PegModelTest.wordTail WordRoundTrip.ordinaryWordRanges (c :: c2 :: (rest2 ++ sep :: tail)) =
+                if WordRoundTrip.ordinaryWordRanges.any (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) then
+                  c :: c2 :: (rest2 ++ sep :: tail)
+                else PegModelTest.wordTail WordRoundTrip.ordinaryWordRanges (c2 :: (rest2 ++ sep :: tail)) := by
+              simp [PegModelTest.wordTail, hr]
+            rw [hw, rangeMiss, step]; rfl
+
 theorem canonical_word_before_equals (name : WordRoundTrip.Word)
     (tail : List Char) (extra : Nat)
     (safe : WordRoundTrip.startsComment name.chars = false) :
@@ -289,9 +366,6 @@ theorem canonical_word_before_equals (name : WordRoundTrip.Word)
       (.ref "Word" []) (name.chars ++ '=' :: tail) =
         .ok (some ('=' :: tail)) := by
   have miss := safe_name_misses_special name tail safe
-  have dropped : (name.chars ++ '=' :: tail).dropWhile WordRoundTrip.allowed =
-      '=' :: tail :=
-    WordRoundTrip.drop_append name.chars tail '=' name.valid (by decide)
   cases chars : name.chars with
   | nil => exact False.elim (name.nonempty chars)
   | cons c rest =>
@@ -300,16 +374,25 @@ theorem canonical_word_before_equals (name : WordRoundTrip.Word)
       have model := PegModelTest.generated_word_ordinary_total
         ((c :: rest) ++ '=' :: tail) extra miss'
       rw [← generated_ordinary_ranges] at model
-      rw [ordinary_permitted_is_allowed] at model
       have allowed : WordRoundTrip.allowed c = true := name.valid c (by simp [chars])
       have rangeMiss : WordRoundTrip.ordinaryWordRanges.any
           (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) = false := by
         rw [WordRoundTrip.ordinary_ranges_allowed, allowed]
         rfl
-      have droppedRest : (rest ++ '=' :: tail).dropWhile WordRoundTrip.allowed =
-          '=' :: tail := by
-        simpa [chars, List.dropWhile, allowed] using dropped
-      simpa [chars, rangeMiss, droppedRest] using model
+      have validRest : ∀ d ∈ rest, WordRoundTrip.allowed d = true :=
+        fun d hd => name.valid d (by simp [chars, hd])
+      have tailed := wordTail_append_sep rest tail '=' validRest (by decide) (by intro ⟨_, h⟩; cases h)
+      by_cases hr : c = '\r'
+      · subst hr
+        have rangeMiss13 : (WordRoundTrip.ordinaryWordRanges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = false := rangeMiss
+        cases rest with
+        | nil => simp [-List.any_eq_true, chars, rangeMiss13, tailed] at model ⊢; exact model
+        | cons c2 rest2 =>
+            have hc2 : WordRoundTrip.allowed c2 = true := validRest c2 (by simp)
+            have hne2 : c2 ≠ '\n' := fun h => by subst h; exact absurd hc2 (by decide)
+            have tailed' : PegModelTest.wordTail WordRoundTrip.ordinaryWordRanges (c2 :: (rest2 ++ '=' :: tail)) = '=' :: tail := tailed
+            simpa [-List.any_eq_true, chars, hne2, rangeMiss13, tailed'] using model
+      · simpa [-List.any_eq_true, chars, hr, rangeMiss, tailed] using model
 
 private theorem safe_word_before_separator (word : WordRoundTrip.Word)
     (sep : Char) (tail : List Char)
@@ -355,14 +438,13 @@ private theorem safe_word_misses_special (word : WordRoundTrip.Word)
 theorem canonical_word_before_separator (word : WordRoundTrip.Word)
     (sep : Char) (tail : List Char) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false)
-    (blocked : WordRoundTrip.allowed sep = false) :
+    (blocked : WordRoundTrip.allowed sep = false)
+    (noCrlf : ¬(word.chars.getLast? = some '\r' ∧ sep = '\n')) :
     PegModel.recognizeEnv Generated.pegGrammar []
       ((word.chars ++ sep :: tail).length + 8 + extra)
       (.ref "Word" []) (word.chars ++ sep :: tail) =
         .ok (some (sep :: tail)) := by
   have miss := safe_word_misses_special word sep tail safe blocked
-  have dropped : (word.chars ++ sep :: tail).dropWhile WordRoundTrip.allowed =
-      sep :: tail := WordRoundTrip.drop_append word.chars tail sep word.valid blocked
   cases chars : word.chars with
   | nil => exact False.elim (word.nonempty chars)
   | cons c rest =>
@@ -371,22 +453,40 @@ theorem canonical_word_before_separator (word : WordRoundTrip.Word)
       have model := PegModelTest.generated_word_ordinary_total
         ((c :: rest) ++ sep :: tail) extra miss'
       rw [← generated_ordinary_ranges] at model
-      rw [ordinary_permitted_is_allowed] at model
       have allowed : WordRoundTrip.allowed c = true := word.valid c (by simp [chars])
       have rangeMiss : WordRoundTrip.ordinaryWordRanges.any
           (fun (lo, hi) => lo ≤ c.toNat && c.toNat ≤ hi) = false := by
         rw [WordRoundTrip.ordinary_ranges_allowed, allowed]
         rfl
-      have droppedRest : (rest ++ sep :: tail).dropWhile WordRoundTrip.allowed =
-          sep :: tail := by
-        simpa [chars, List.dropWhile, allowed] using dropped
-      simpa [chars, rangeMiss, droppedRest] using model
+      have validRest : ∀ d ∈ rest, WordRoundTrip.allowed d = true :=
+        fun d hd => word.valid d (by simp [chars, hd])
+      have noCrlfRest : ¬(rest.getLast? = some '\r' ∧ sep = '\n') := by
+        cases rest with
+        | nil => simp
+        | cons c2 rest2 => simpa [chars, List.getLast?] using noCrlf
+      have tailed := wordTail_append_sep rest tail sep validRest blocked noCrlfRest
+      by_cases hr : c = '\r'
+      · subst hr
+        cases rest with
+        | nil =>
+            have hne : sep ≠ '\n' := fun h => noCrlf ⟨by rw [chars]; rfl, h⟩
+            have rangeMiss13 : (WordRoundTrip.ordinaryWordRanges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = false := rangeMiss
+            have tailed' : PegModelTest.wordTail WordRoundTrip.ordinaryWordRanges (sep :: tail) = sep :: tail := tailed
+            simpa [-List.any_eq_true, chars, hne, rangeMiss13, tailed'] using model
+        | cons c2 rest2 =>
+            have hc2 : WordRoundTrip.allowed c2 = true := validRest c2 (by simp)
+            have hne2 : c2 ≠ '\n' := fun h => by subst h; exact absurd hc2 (by decide)
+            have rangeMiss13 : (WordRoundTrip.ordinaryWordRanges.any fun (lo, hi) => lo ≤ 13 && 13 ≤ hi) = false := rangeMiss
+            have tailed' : PegModelTest.wordTail WordRoundTrip.ordinaryWordRanges (c2 :: (rest2 ++ sep :: tail)) = sep :: tail := tailed
+            simpa [-List.any_eq_true, chars, hne2, rangeMiss13, tailed'] using model
+      · simpa [-List.any_eq_true, chars, hr, rangeMiss, tailed] using model
 
 theorem canonical_word_at_budget (word : WordRoundTrip.Word)
     (sep : Char) (tail : List Char) (budget : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false)
     (blocked : WordRoundTrip.allowed sep = false)
-    (enough : (word.chars ++ sep :: tail).length + 8 ≤ budget) :
+    (enough : (word.chars ++ sep :: tail).length + 8 ≤ budget)
+    (noCrlf : ¬(word.chars.getLast? = some '\r' ∧ sep = '\n')) :
     PegModel.recognizeEnv Generated.pegGrammar [] budget
       (.ref "Word" []) (word.chars ++ sep :: tail) =
         .ok (some (sep :: tail)) := by
@@ -394,7 +494,7 @@ theorem canonical_word_at_budget (word : WordRoundTrip.Word)
   have eq : (word.chars ++ sep :: tail).length + 8 + extra = budget := by
     dsimp [extra]
     omega
-  have result := canonical_word_before_separator word sep tail extra safe blocked
+  have result := canonical_word_before_separator word sep tail extra safe blocked noCrlf
   rw [eq] at result
   exact result
 
@@ -447,11 +547,11 @@ inductive PegWordKeywordDerives : List Char → List Char → List (List Char ×
   | done (suffix : List Char)
       (arguments : ruleItems "Arguments" = some [[
         .star (.choice [[.ref "Sp" [], .ref "ArgComment" []]]),
-        .star (.choice [[.ref "Sp" [], .ref "PosArg" [],
+        .star (.choice [[.ref "PosArg" ["allowSymbol"],
           .star (.choice [[.ref "Sp" [], .ref "ArgComment" []]])]]),
         .star (.choice [[.ref "Sp" [], .ref "KwArg" [],
           .star (.choice [[.ref "Sp" [], .ref "ArgComment" []]])]]),
-        .label (.choice [[.notPred (.choice [[.ref "Sp" [], .ref "PosArg" []]])]])
+        .label (.choice [[.notPred (.ref "PosArg" ["allowSymbol"])]])
           "arg_order"]]) :
       PegWordKeywordDerives suffix suffix []
   | step (input remaining suffix : List Char) (name value : List Char)
@@ -460,10 +560,11 @@ inductive PegWordKeywordDerives : List Char → List Char → List (List Char ×
         [.ref "KeywordArgument" []],
         [.andPred (.lit "**[" "'**['"), .ref "SplatArgument" []]])
       (keyword : ruleItems "KeywordArgument" =
-        some [[.ref "Word" [], .ref "Eq" [], .ref "ArgValue" []]])
+        some [[.ref "Word" [], .ref "Eq" [], .ref "ArgValue" ["True"]]])
       (word : ruleItems "Word" = some wordShape)
       (equals : ruleItems "Eq" = some [[.lit "=" "'='"]])
       (valueRule : ruleItems "ArgValue" = some [
+        [.semanticPred true " allowSymbol ", .ref "SymbolLit" []],
         [.ref "StringLit" []], [.ref "ExprCtx" []],
         [.ref "ReservedBracket" []], [.ref "InlineCommand" ["0"]],
         [.ref "Word" []]])
@@ -515,20 +616,21 @@ theorem I1_I4_peg_word_keyword_sequences
     (enough : args.length ≤ fuel) :
     ruleItems "Arguments" = some [[
       .star (.choice [[.ref "Sp" [], .ref "ArgComment" []]]),
-      .star (.choice [[.ref "Sp" [], .ref "PosArg" [],
+      .star (.choice [[.ref "PosArg" ["allowSymbol"],
         .star (.choice [[.ref "Sp" [], .ref "ArgComment" []]])]]),
       .star (.choice [[.ref "Sp" [], .ref "KwArg" [],
         .star (.choice [[.ref "Sp" [], .ref "ArgComment" []]])]]),
-      .label (.choice [[.notPred (.choice [[.ref "Sp" [], .ref "PosArg" []]])]])
+      .label (.choice [[.notPred (.ref "PosArg" ["allowSymbol"])]])
         "arg_order"]] ∧
     ruleItems "KwArg" = some [
       [.ref "KeywordArgument" []],
       [.andPred (.lit "**[" "'**['"), .ref "SplatArgument" []]] ∧
     ruleItems "KeywordArgument" =
-      some [[.ref "Word" [], .ref "Eq" [], .ref "ArgValue" []]] ∧
+      some [[.ref "Word" [], .ref "Eq" [], .ref "ArgValue" ["True"]]] ∧
     ruleItems "Word" = some wordShape ∧
     ruleItems "Eq" = some [[.lit "=" "'='"]] ∧
     ruleItems "ArgValue" = some [
+      [.semanticPred true " allowSymbol ", .ref "SymbolLit" []],
       [.ref "StringLit" []], [.ref "ExprCtx" []],
       [.ref "ReservedBracket" []], [.ref "InlineCommand" ["0"]],
       [.ref "Word" []]] ∧
@@ -563,99 +665,134 @@ theorem canonical_kwarg_of_keyword (fuel : Nat) (input rest : List Char)
 
 -- Canonical PegModel ref: once Word Eq succeeds, both PosArg alternatives
 -- fail their ordered negative lookahead.
-theorem canonical_posarg_rejects_keyword (fuel : Nat) (input afterEq : List Char)
+theorem canonical_posarg_rejects_keyword (fuel : Nat) (input afterWord afterEq : List Char)
+    (noSp : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "Sp" []) input = .ok (some input))
     (noProofPrefix : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
       (.lit "%%" "'%%'") input = .ok none)
-    (wordEq : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
-      (.choice [[.ref "Word" [], .ref "Eq" []]]) input = .ok (some afterEq)) :
+    (wordHit : PegModel.recognizeEnv Generated.pegGrammar [] fuel (.ref "Word" []) input = .ok (some afterWord))
+    (eqHit : PegModel.recognizeEnv Generated.pegGrammar [] fuel (.ref "Eq" []) afterWord = .ok (some afterEq)) :
     PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 4)
-      (.ref "PosArg" []) input = .ok none := by
+      (.ref "PosArg" ["False"]) input = .ok none := by
+  have noSp' : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 2) (.ref "Sp" []) input = .ok (some input) := noSp
+  have noProof' : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 1) (.lit "%%" "'%%'") input = .ok none := noProofPrefix
+  have w1 : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] fuel (.ref "Word" []) input = .ok (some afterWord) := by
+    cases fuel <;> exact wordHit
+  have e1 : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] fuel (.ref "Eq" []) afterWord = .ok (some afterEq) := by
+    cases fuel <;> exact eqHit
+  have wordEq' : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 1)
+      (.choice [[.ref "Word" [], .ref "Eq" []]]) input = .ok (some afterEq) := by
+    change PegModel.runChoices (fun items => PegModel.runSequence
+      (fun scope item source => PegModel.recognizeEnv Generated.pegGrammar scope fuel item source)
+      _ [("allowSymbol", 0)] items input) [[.ref "Word" [], .ref "Eq" []]] = _
+    simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, w1, e1, Except.map]; rfl
   change PegModel.runChoices
     (fun items => PegModel.runSequence
       (fun scope item source => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 2) item source)
-      _ [] items input)
-    [[.notPred (.lit "%%" "'%%'"),
+      _ [("allowSymbol", 0)] items input)
+    [[.semanticPred true " allowSymbol ", .ref "Ws" [], .andPred (.ref "SymbolLit" []), .ref "Argument" ["True"]],
+     [.ref "Sp" [], .notPred (.lit "%%" "'%%'"),
       .notPred (.choice [[.ref "Word" [], .ref "Eq" []]]),
       .notPred (.lit "**[" "'**['"), .ref "SplatArgument" []],
-     [.notPred (.lit "%%" "'%%'"),
+     [.ref "Sp" [], .notPred (.lit "%%" "'%%'"),
       .notPred (.choice [[.ref "Word" [], .ref "Eq" []]]),
-      .notPred (.ref "Splat" []), .ref "Argument" []]] = .ok none
-  have noPrefix : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2)
+      .notPred (.ref "Splat" []), .ref "Argument" ["False"]]] = .ok none
+  have noSym : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 2)
+      (.semanticPred true " allowSymbol ") input = .ok none := rfl
+  have noPrefix : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 2)
       (.notPred (.lit "%%" "'%%'")) input = .ok (some input) := by
-    change (match PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
+    change (match PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 1)
       (.lit "%%" "'%%'") input with
       | .error reason => if PegModel.isLabelFailure reason then Except.ok (some input) else Except.error reason
       | .ok none => Except.ok (some input)
       | .ok (some _) => Except.ok none) = Except.ok (some input)
-    rw [noProofPrefix]
-  have noPos : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 2)
+    rw [noProof']
+  have noPos : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 2)
       (.notPred (.choice [[.ref "Word" [], .ref "Eq" []]])) input = .ok none := by
-    change (match PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
+    change (match PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 1)
       (.choice [[.ref "Word" [], .ref "Eq" []]]) input with
       | .error reason => if PegModel.isLabelFailure reason then Except.ok (some input) else Except.error reason
       | .ok none => Except.ok (some input)
       | .ok (some _) => Except.ok none) = Except.ok none
-    rw [wordEq]
+    rw [wordEq']
   simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence,
-    noPrefix, noPos, Except.map] <;> rfl
+    noSym, noSp', noPrefix, noPos, Except.map] <;> rfl
 
--- Canonical PegModel ref: ArgValue reaches Word only after its four earlier
--- alternatives fail.  Their failure is an explicit premise, not inferred
--- from the WordRoundTrip validity predicate.
+-- Canonical PegModel ref: ArgValue reaches Word only after its earlier
+-- alternatives fail.
 theorem canonical_argvalue_word (fuel : Nat) (input rest : List Char)
-    (notString : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
+    (notSymbol : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1)] (fuel + 1)
+      (.ref "SymbolLit" []) input = .ok none)
+    (notString : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1)] (fuel + 1)
       (.ref "StringLit" []) input = .ok none)
-    (notExpr : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
+    (notExpr : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1)] (fuel + 1)
       (.ref "ExprCtx" []) input = .ok none)
-    (notReserved : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
+    (notReserved : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1)] (fuel + 1)
       (.ref "ReservedBracket" []) input = .ok none)
-    (notInline : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
+    (notInline : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1)] (fuel + 1)
       (.ref "InlineCommand" ["0"]) input = .ok none)
-    (word : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
+    (word : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1)] (fuel + 1)
       (.ref "Word" []) input = .ok (some rest)) :
     PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 3)
-      (.ref "ArgValue" []) input = .ok (some rest) := by
+      (.ref "ArgValue" ["True"]) input = .ok (some rest) := by
   change PegModel.runChoices
     (fun items => PegModel.runSequence
       (fun scope item source => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 1) item source)
-      _ [] items input)
-    [[.ref "StringLit" []], [.ref "ExprCtx" []], [.ref "ReservedBracket" []],
+      _ [("allowSymbol", 1)] items input)
+    [[.semanticPred true " allowSymbol ", .ref "SymbolLit" []],
+     [.ref "StringLit" []], [.ref "ExprCtx" []], [.ref "ReservedBracket" []],
      [.ref "InlineCommand" ["0"]], [.ref "Word" []]] = .ok (some rest)
+  have symPred : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1)] (fuel + 1)
+      (.semanticPred true " allowSymbol ") input = .ok (some input) := rfl
   simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence,
-    notString, notExpr, notReserved, notInline, word, Except.map] <;> rfl
+    symPred, notSymbol, notString, notExpr, notReserved, notInline, word, Except.map] <;> rfl
 
 set_option maxHeartbeats 1000000 in
 theorem canonical_argvalue_of_safe_word (value : WordRoundTrip.Word)
     (sep : Char) (tail : List Char) (extra : Nat)
     (safe : WordRoundTrip.containsDoublePercent value.chars = false)
-    (blocked : WordRoundTrip.allowed sep = false) :
+    (blocked : WordRoundTrip.allowed sep = false)
+    (noCrlf : ¬(value.chars.getLast? = some '\r' ∧ sep = '\n')) :
     let input := value.chars ++ sep :: tail
     PegModel.recognizeEnv Generated.pegGrammar []
-      (input.length + extra + 10) (.ref "ArgValue" []) input =
+      (input.length + extra + 10) (.ref "ArgValue" ["True"]) input =
         .ok (some (sep :: tail)) := by
   dsimp only
   have safeStart := safe_value_starts_comment value.chars safe
-  have word := canonical_word_before_separator value sep tail extra safeStart blocked
+  have word := canonical_word_before_separator value sep tail extra safeStart blocked noCrlf
   cases chars : value.chars with
   | nil => exact False.elim (value.nonempty chars)
   | cons c rest =>
       have allowed : WordRoundTrip.allowed c = true := value.valid c (by simp [chars])
+      have notColon : c ≠ ':' := fun h => by subst h; exact absurd allowed (by decide)
+      have notSymbol : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1)]
+          ((value.chars ++ sep :: tail).length + extra + 8) (.ref "SymbolLit" []) (c :: (rest ++ sep :: tail)) = .ok none := by
+        have hne : (':' == c) = false := beq_false_of_ne (Ne.symm notColon)
+        have hlit : PegModel.recognizeEnv Generated.pegGrammar [] ((value.chars ++ sep :: tail).length + extra + 6)
+            (.lit ":" "':'") (c :: (rest ++ sep :: tail)) = .ok none := by
+          have l : PegModel.recognizeEnv Generated.pegGrammar [] ((value.chars ++ sep :: tail).length + extra + 6)
+              (.lit ":" "':'") (c :: (rest ++ sep :: tail)) =
+              .ok (if ":".toList.isPrefixOf (c :: (rest ++ sep :: tail)) then some (rest ++ sep :: tail) else none) := rfl
+          rw [l]; simp only [List.isPrefixOf, hne, Bool.false_and, ite_false]
+        change PegModel.runChoices (fun items => PegModel.runSequence
+          (fun scope item rest => PegModel.recognizeEnv Generated.pegGrammar scope ((value.chars ++ sep :: tail).length + extra + 6) item rest)
+          _ [] items (c :: (rest ++ sep :: tail))) [[.lit ":" "':'", .choice [[.ref "StringLit" []], [.charClass [(97, 122), (65, 90), (95, 95)] "[a-zA-Z_]", .star (.charClass [(97, 122), (65, 90), (48, 57), (95, 95), (45, 45)] "[a-zA-Z0-9_\\-]")]]]] = _
+        simp only [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, hlit, List.foldlM, Except.map, Bind.bind, Except.bind, pure, Except.pure]; rfl
       have misses := WordRoundTrip.ordinary_value_precedence
         ((value.chars ++ sep :: tail).length + extra) c (rest ++ sep :: tail) allowed
       rcases misses with ⟨notString, notExpr, notReserved, notInline⟩
       have inputEq : value.chars ++ sep :: tail = c :: (rest ++ sep :: tail) := by
         simp [chars]
-      rw [← inputEq] at notString notExpr notReserved notInline
+      rw [← inputEq] at notSymbol notString notExpr notReserved notInline
       have fuelWord : (value.chars ++ sep :: tail).length + 8 + extra =
           ((value.chars ++ sep :: tail).length + extra + 7) + 1 := by omega
       have fuelMiss : (value.chars ++ sep :: tail).length + extra + 8 =
           ((value.chars ++ sep :: tail).length + extra + 7) + 1 := by omega
       rw [fuelWord] at word
-      rw [fuelMiss] at notString notExpr notReserved notInline
+      rw [fuelMiss] at notSymbol notString notExpr notReserved notInline
       have result := canonical_argvalue_word
         ((value.chars ++ sep :: tail).length + extra + 7)
         (value.chars ++ sep :: tail) (sep :: tail)
-        notString notExpr notReserved notInline word
+        notSymbol notString notExpr notReserved notInline word
       have fuelResult : ((value.chars ++ sep :: tail).length + extra + 7) + 3 =
           (value.chars ++ sep :: tail).length + extra + 10 := by omega
       rw [fuelResult] at result
@@ -665,15 +802,16 @@ theorem canonical_argvalue_at_budget (value : WordRoundTrip.Word)
     (sep : Char) (tail : List Char) (budget : Nat)
     (safe : WordRoundTrip.containsDoublePercent value.chars = false)
     (blocked : WordRoundTrip.allowed sep = false)
-    (enough : (value.chars ++ sep :: tail).length + 10 ≤ budget) :
+    (enough : (value.chars ++ sep :: tail).length + 10 ≤ budget)
+    (noCrlf : ¬(value.chars.getLast? = some '\r' ∧ sep = '\n')) :
     PegModel.recognizeEnv Generated.pegGrammar [] budget
-      (.ref "ArgValue" []) (value.chars ++ sep :: tail) =
+      (.ref "ArgValue" ["True"]) (value.chars ++ sep :: tail) =
         .ok (some (sep :: tail)) := by
   let extra := budget - ((value.chars ++ sep :: tail).length + 10)
   have eq : (value.chars ++ sep :: tail).length + extra + 10 = budget := by
     dsimp [extra]
     omega
-  have result := canonical_argvalue_of_safe_word value sep tail extra safe blocked
+  have result := canonical_argvalue_of_safe_word value sep tail extra safe blocked noCrlf
   dsimp only at result
   rw [eq] at result
   exact result
@@ -687,14 +825,14 @@ theorem canonical_keyword_of_parts (fuel : Nat)
     (eqHit : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
       (.ref "Eq" []) afterName = .ok (some afterEq))
     (valueHit : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
-      (.ref "ArgValue" []) afterEq = .ok (some rest)) :
+      (.ref "ArgValue" ["True"]) afterEq = .ok (some rest)) :
     PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 3)
       (.ref "KeywordArgument" []) input = .ok (some rest) := by
   change PegModel.runChoices
     (fun items => PegModel.runSequence
       (fun scope item source => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 1) item source)
       _ [] items input)
-    [[.ref "Word" [], .ref "Eq" [], .ref "ArgValue" []]] = .ok (some rest)
+    [[.ref "Word" [], .ref "Eq" [], .ref "ArgValue" ["True"]]] = .ok (some rest)
   simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence,
     nameHit, eqHit, valueHit, Except.map] <;> rfl
 
@@ -709,7 +847,7 @@ theorem canonical_kwarg_matches_parseOne_given_parts (fuel : Nat)
     (eqHit : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
       (.ref "Eq" []) afterName = .ok (some afterEq))
     (valueHit : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 1)
-      (.ref "ArgValue" []) afterEq = .ok (some rest)) :
+      (.ref "ArgValue" ["True"]) afterEq = .ok (some rest)) :
     PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 5)
       (.ref "KwArg" []) input = .ok (some rest) := by
   have keyword := canonical_keyword_of_parts fuel input afterName afterEq rest
@@ -777,7 +915,8 @@ theorem canonical_printed_keyword_step
     (enough : (' ' :: name.chars ++ '=' :: value.chars ++ sep :: tail).length + 20 ≤ budget)
     (comments : PegModel.recognizeEnv Generated.pegGrammar [] (budget - 1)
       (.star (.choice [[.ref "Sp" [], .ref "ArgComment" []]])) (sep :: tail) =
-        .ok (some (sep :: tail))) :
+        .ok (some (sep :: tail)))
+    (noCrlf : ¬(value.chars.getLast? = some '\r' ∧ sep = '\n')) :
     PegModel.recognizeEnv Generated.pegGrammar [] budget keywordRepetitionChild
       (' ' :: name.chars ++ '=' :: value.chars ++ sep :: tail) =
         .ok (some (sep :: tail)) := by
@@ -790,9 +929,9 @@ theorem canonical_printed_keyword_step
     omega
   have nameHit := canonical_word_at_budget name '=' (value.chars ++ sep :: tail)
     (budget - 5) nameSafe (by decide) (by
-      simpa only [List.append_assoc] using nameEnough)
+      simpa only [List.append_assoc] using nameEnough) (by intro ⟨_, h⟩; cases h)
   have valueHit := canonical_argvalue_at_budget value sep tail (budget - 5)
-    valueSafe blocked valueEnough
+    valueSafe blocked valueEnough noCrlf
   have eqHit : PegModel.recognizeEnv Generated.pegGrammar [] (budget - 5)
       (.ref "Eq" []) ('=' :: value.chars ++ sep :: tail) =
         .ok (some (value.chars ++ sep :: tail)) := by
@@ -871,14 +1010,17 @@ theorem canonical_keyword_hits_of_printed
     (suffix : List Char) :
     ∀ extra, (WordRoundTrip.printArgs args ++ suffix).length ≤ extra →
       WordRoundTrip.safeNames args → WordRoundTrip.safeValues args →
+      (∀ pair ∈ args, pair.2.chars.getLast? ≠ some '\r') →
       CanonicalKeywordHits extra suffix (printedKeywordChunks args) := by
   induction args with
   | nil =>
-      intro _ _ _ _
+      intro _ _ _ _ _
       trivial
   | cons pair rest ih =>
-      intro extra bound namesSafe valuesSafe
+      intro extra bound namesSafe valuesSafe noCr
       rcases pair with ⟨name, value⟩
+      have valueNoCr : value.chars.getLast? ≠ some '\r' := noCr (name, value) (by simp)
+      have restNoCr : ∀ p ∈ rest, p.2.chars.getLast? ≠ some '\r' := fun p hp => noCr p (by simp [hp])
       have nameSafe : WordRoundTrip.startsComment name.chars = false :=
         namesSafe (name, value) (by simp)
       have valueSafe : WordRoundTrip.containsDoublePercent value.chars = false :=
@@ -893,7 +1035,7 @@ theorem canonical_keyword_hits_of_printed
         simp only [WordRoundTrip.printArgs, List.length_append, List.length_cons] at bound
         simp only [List.length_append]
         omega
-      have more := ih extra restBound restNames restValues
+      have more := ih extra restBound restNames restValues restNoCr
       obtain ⟨sep, tail, printed, blocked⟩ := WordRoundTrip.printed_tail rest
       let budget := extra + 80 + (printedKeywordChunks rest).length + 1
       have commentBudget : 80 ≤ budget - 1 := by
@@ -914,7 +1056,7 @@ theorem canonical_keyword_hits_of_printed
         dsimp [budget]
         omega
       have step := canonical_printed_keyword_step name value sep (tail ++ suffix)
-        budget nameSafe valueSafe blocked enough comments'
+        budget nameSafe valueSafe blocked enough comments' (fun ⟨h, _⟩ => valueNoCr h)
       have normalized : PegModel.recognizeEnv Generated.pegGrammar [] budget
           keywordRepetitionChild (WordRoundTrip.printArgs ((name, value) :: rest) ++ suffix) =
             .ok (some (WordRoundTrip.printArgs rest ++ suffix)) := by
@@ -936,7 +1078,7 @@ theorem canonical_keyword_hits_of_printed
 example : PegModel.recognize Generated.pegGrammar 80 (.ref "Sp" [])
     " a=x\n".toList = .ok (some "a=x\n".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 80 (.ref "PosArg" [])
+example : PegModel.recognize Generated.pegGrammar 80 (.ref "PosArg" ["False"])
     "a=x\n".toList = .ok none := by rfl
 
 example : PegModel.recognize Generated.pegGrammar 80 (.ref "KwArg" [])
@@ -945,16 +1087,16 @@ example : PegModel.recognize Generated.pegGrammar 80 (.ref "KwArg" [])
 example : PegModel.recognize Generated.pegGrammar 80 (.ref "ArgComment" [])
     "\n".toList = .ok none := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 80 (.ref "Arguments" [])
+example : PegModel.recognize Generated.pegGrammar 80 (.ref "Arguments" ["False"])
     "\n".toList = .ok (some "\n".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 80 (.ref "Arguments" [])
+example : PegModel.recognize Generated.pegGrammar 80 (.ref "Arguments" ["False"])
     " a=x\n".toList = .ok (some "\n".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 120 (.ref "Arguments" [])
+example : PegModel.recognize Generated.pegGrammar 120 (.ref "Arguments" ["False"])
     " a=x b=y c=z\n".toList = .ok (some "\n".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 80 (.ref "Arguments" [])
+example : PegModel.recognize Generated.pegGrammar 80 (.ref "Arguments" ["False"])
     " a=x q\n".toList = .error "label: arg_order" := by rfl
 
 theorem strict_reserved_prefix (extra : Nat) (suffix : List Char) :

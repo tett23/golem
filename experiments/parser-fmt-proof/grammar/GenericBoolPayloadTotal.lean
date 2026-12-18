@@ -2,25 +2,38 @@ import CommandCollectionTotal
 namespace GenericBoolPayloadTotal
 open PegModel OptionalBoolTotal BoolRepetitionTotal
 abbrev Read := Params → Nat → Expr → List Char → ParseResult
-private def callPrefix : List Expr := CommandRecognitionTotal.callItems.take 6
-private def body : Expr := .ref "CommandBody" ["ind"]
+def lineTextPrefix : List Expr := CommandRecognitionTotal.lineTextItems.take 7
+def callPrefix : List Expr := CommandRecognitionTotal.callItems.take 8
+def body : Expr := .ref "CommandBody" ["ind"]
 def optional (read : Read) (env : Params) : Nat → Expr → List Char → BoolResult
   | 0, _, _ => .error "fuel exhausted"
   | 1, _, _ => .error "fuel exhausted"
   | fuel+2, child, input => flag (fun rest => read env fuel child rest) input
 
-def call (read : Read) (ind fuel : Nat) (input : List Char) : BoolResult :=
-  match UnboundSequenceTotal.follow (fun item rest => read [("ind",ind)] fuel item rest) callPrefix input with
+def lineText (read : Read) (ind fuel : Nat) (input : List Char) : BoolResult :=
+  match CommandBoolProjectionTotal.runPrefix (fun scope item rest => read scope fuel item rest)
+      (CommandRecognitionTotal.boundSym (fun scope item rest => read scope fuel item rest))
+      [("ind",ind)] lineTextPrefix input with
   | .error reason => .error reason
   | .ok none => .ok none
-  | .ok (some rest) => optional read [("ind",ind)] fuel body rest
+  | .ok (some (rest, scope)) => optional read scope fuel body rest
 
-def reader (read : Read) (ind fuel : Nat) (input : List Char) (isCall : Bool) : BoolResult :=
-  if isCall then call read ind fuel input else PayloadSequenceTotal.markFalse
+def call (read : Read) (ind fuel : Nat) (input : List Char) : BoolResult :=
+  match CommandBoolProjectionTotal.runPrefix (fun scope item rest => read scope fuel item rest)
+      (CommandRecognitionTotal.boundSym (fun scope item rest => read scope fuel item rest))
+      [("ind",ind)] callPrefix input with
+  | .error reason => .error reason
+  | .ok none => .ok none
+  | .ok (some (rest, scope)) => optional read scope fuel body rest
+
+def reader (read : Read) (ind fuel : Nat) (input : List Char) : CommandBoolProjectionTotal.AltKind → BoolResult
+  | .set => PayloadSequenceTotal.markFalse
     (UnboundSequenceTotal.follow (fun item rest => read [("ind",ind)] fuel item rest)
       CommandRecognitionTotal.setItems input)
+  | .lineText => lineText read ind fuel input
+  | .call => call read ind fuel input
 def command (read : Read) (ind fuel : Nat) (input : List Char) : BoolResult :=
-  foldChoice (reader read ind fuel input) [false,true]
+  foldChoice (reader read ind fuel input) [.set, .lineText, .call]
 def reference (read : Read) (ind : Nat) : Nat → List Char → BoolResult
   | 0, _ => .error "fuel exhausted"
   | 1, _ => .error "fuel exhausted"
@@ -51,23 +64,46 @@ theorem optional_clip (read : Read) (cap fuel : Nat) (env : Params) (child : Exp
       have lower : fuel ≤ cap := drop_two bound
       simp [optional,clip,Nat.min_eq_left lower]
 
-theorem call_clip (read : Read) (cap ind fuel : Nat) (input : List Char) (bound : fuel ≤ cap) :
-    call (clip read cap) ind fuel input = call read ind fuel input := by
-  simp only [call,clip,Nat.min_eq_left bound]
-  cases result : UnboundSequenceTotal.follow
-      (fun item rest => read [("ind",ind)] fuel item rest) callPrefix input with
+theorem runPrefix_clip (read : Read) (cap fuel : Nat) (env : Params) (items : List Expr) (input : List Char)
+    (bound : fuel ≤ cap) :
+    CommandBoolProjectionTotal.runPrefix (fun scope item rest => clip read cap scope fuel item rest)
+      (CommandRecognitionTotal.boundSym (fun scope item rest => clip read cap scope fuel item rest))
+      env items input =
+    CommandBoolProjectionTotal.runPrefix (fun scope item rest => read scope fuel item rest)
+      (CommandRecognitionTotal.boundSym (fun scope item rest => read scope fuel item rest))
+      env items input := by
+  simp only [CommandBoolProjectionTotal.runPrefix, clip, CommandRecognitionTotal.boundSym, Nat.min_eq_left bound]
+
+theorem lineText_clip (read : Read) (cap ind fuel : Nat) (input : List Char) (bound : fuel ≤ cap) :
+    lineText (clip read cap) ind fuel input = lineText read ind fuel input := by
+  simp only [lineText, runPrefix_clip read cap fuel [("ind", ind)] lineTextPrefix input bound]
+  cases result : CommandBoolProjectionTotal.runPrefix (fun scope item rest => read scope fuel item rest)
+      (CommandRecognitionTotal.boundSym (fun scope item rest => read scope fuel item rest))
+      [("ind",ind)] lineTextPrefix input with
   | error reason => rfl
   | ok value => cases value with
     | none => rfl
-    | some rest => exact optional_clip read cap fuel _ _ _ bound
+    | some pair => exact optional_clip read cap fuel _ _ _ bound
+
+theorem call_clip (read : Read) (cap ind fuel : Nat) (input : List Char) (bound : fuel ≤ cap) :
+    call (clip read cap) ind fuel input = call read ind fuel input := by
+  simp only [call, runPrefix_clip read cap fuel [("ind", ind)] callPrefix input bound]
+  cases result : CommandBoolProjectionTotal.runPrefix (fun scope item rest => read scope fuel item rest)
+      (CommandRecognitionTotal.boundSym (fun scope item rest => read scope fuel item rest))
+      [("ind",ind)] callPrefix input with
+  | error reason => rfl
+  | ok value => cases value with
+    | none => rfl
+    | some pair => exact optional_clip read cap fuel _ _ _ bound
 
 theorem command_clip (read : Read) (cap ind fuel : Nat) (input : List Char) (bound : fuel ≤ cap) :
     command (clip read cap) ind fuel input = command read ind fuel input := by
   have same : reader (clip read cap) ind fuel input = reader read ind fuel input := by
-    funext isCall
-    cases isCall with
-    | false => simp [reader,clip,Nat.min_eq_left bound]
-    | true => exact call_clip read cap ind fuel input bound
+    funext kind
+    cases kind with
+    | set => simp [reader,clip,Nat.min_eq_left bound]
+    | lineText => exact lineText_clip read cap ind fuel input bound
+    | call => exact call_clip read cap ind fuel input bound
   simp only [command,same]
 
 theorem reference_clip (read : Read) (cap ind fuel : Nat) (input : List Char) (bound : fuel ≤ cap) :

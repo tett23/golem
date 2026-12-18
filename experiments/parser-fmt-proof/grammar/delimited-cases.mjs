@@ -16,7 +16,7 @@ open CstWrapper
     let .ok (some (suffix,[.positional (.word value)])) := ArgumentTrace.lower got
       | throw (IO.userError "missing delimited AST")
     unless suffix == rest do throw (IO.userError "different delimited AST suffix")
-    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] (input.length+14) (.ref "PosArg" []) input
+    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] (input.length+14) (.ref "PosArg" ["False"]) input
     unless (match recognized with | .ok (some r) => r == rest | _ => false) do
       throw (IO.userError "different delimited recognition suffix")
     IO.println (Lean.Json.compress (Lean.Json.mkObj [

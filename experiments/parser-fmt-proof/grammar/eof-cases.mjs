@@ -15,7 +15,7 @@ open CstWrapper
       | throw (IO.userError s!"missing EOF capture {repr got}")
     let .ok (some ([],[.positional (.word value)])) := ArgumentTrace.lower got
       | throw (IO.userError "missing EOF AST")
-    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] (input.length+14) (.ref "PosArg" []) input
+    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] (input.length+14) (.ref "PosArg" ["False"]) input
     unless (match recognized with | .ok (some []) => true | _ => false) do
       throw (IO.userError "different EOF recognition suffix")
     IO.println (Lean.Json.compress (Lean.Json.mkObj [

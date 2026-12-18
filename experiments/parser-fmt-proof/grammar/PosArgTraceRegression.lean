@@ -11,7 +11,7 @@ open PegModel CstWrapper
       unless rest == [']','\n'] && actualRaw == raw.toList do
         throw (IO.userError s!"wrong guarded positional capture {repr got}")
     | _ => throw (IO.userError s!"missing guarded positional capture {repr got}")
-    match KeywordTrace.erase got, recognizeEnv Generated.pegGrammar [] 512 (.ref "PosArg" []) input with
+    match KeywordTrace.erase got, recognizeEnv Generated.pegGrammar [] 512 (.ref "PosArg" ["False"]) input with
     | .ok (some projected), .ok (some actual) =>
       unless projected == actual do
         throw (IO.userError "guarded positional erasure disagrees with actual recognition")

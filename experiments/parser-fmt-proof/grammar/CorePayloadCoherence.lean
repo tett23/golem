@@ -12,16 +12,91 @@ theorem optional (read : BoolPayload.Read) (env : Params) (fuel : Nat)
 
 theorem command (read : BoolPayload.Read) (ind fuel : Nat) (input : List Char) :
     BoolPayload.command read ind fuel input = GenericBoolPayloadTotal.command read ind fuel input := by
-  dsimp only [BoolPayload.command,GenericBoolPayloadTotal.command]
-  apply congrArg (fun reader => foldChoice reader [false,true])
-  funext isCall
-  cases isCall with
-  | false =>
-    simp only [GenericBoolPayloadTotal.reader,CoreWalkerCoherence.walk]
+  dsimp only [BoolPayload.command, GenericBoolPayloadTotal.command, foldChoice, List.foldlM]
+  have hsym : BoolPayload.symCheck read fuel =
+      CommandRecognitionTotal.boundSym (fun scope item rest => read scope fuel item rest) := by
+    funext scope item before
+    cases item with
+    | bind name child =>
+      cases name with
+      | none => rfl
+      | some s =>
+        by_cases hs : s = "symbols"
+        · subst hs
+          cases child with
+          | ref target args =>
+            by_cases ht : target = "BlockSymbolCommand"
+            · subst ht
+              cases args with
+              | nil => rfl
+              | cons _ _ => rfl
+            · simp [BoolPayload.symCheck, CommandRecognitionTotal.boundSym, ht]
+          | _ => rfl
+        · simp [BoolPayload.symCheck, CommandRecognitionTotal.boundSym, hs]
+    | _ => rfl
+  have h0 : (BoolPayload.walk (fun item rest => read [("ind", ind)] fuel item rest) BoolPayload.setItems input).map
+        (Option.map (fun rest => (rest, false))) =
+      GenericBoolPayloadTotal.reader read ind fuel input .set := by
+    simp only [GenericBoolPayloadTotal.reader, CoreWalkerCoherence.walk]
     rfl
-  | true =>
-    simp only [GenericBoolPayloadTotal.reader,GenericBoolPayloadTotal.call,CoreWalkerCoherence.walk,optional]
-    rfl
+  have h1 : (match BoolPayload.walkScope (fun scope item rest => read scope fuel item rest) (BoolPayload.symCheck read fuel)
+        [("ind", ind)] BoolPayload.lineTextPrefix input with
+      | .error reason => .error reason
+      | .ok none => .ok none
+      | .ok (some (rest, scope)) => BoolPayload.optional read scope fuel (.ref "CommandBody" ["ind"]) rest) =
+      GenericBoolPayloadTotal.reader read ind fuel input .lineText := by
+    simp only [GenericBoolPayloadTotal.reader, GenericBoolPayloadTotal.lineText, hsym]
+    rw [show GenericBoolPayloadTotal.lineTextPrefix = BoolPayload.lineTextPrefix from rfl,
+        show GenericBoolPayloadTotal.body = .ref "CommandBody" ["ind"] from rfl]
+    change (match BoolPayload.walkScope (fun scope item rest => read scope fuel item rest)
+        (CommandRecognitionTotal.boundSym (fun scope item rest => read scope fuel item rest))
+        [("ind", ind)] BoolPayload.lineTextPrefix input with
+      | Except.error reason => Except.error reason
+      | Except.ok Option.none => Except.ok Option.none
+      | Except.ok (Option.some (rest, scope)) => BoolPayload.optional read scope fuel (.ref "CommandBody" ["ind"]) rest) =
+      (match BoolPayload.walkScope (fun scope item rest => read scope fuel item rest)
+          (CommandRecognitionTotal.boundSym (fun scope item rest => read scope fuel item rest))
+          [("ind", ind)] BoolPayload.lineTextPrefix input with
+        | Except.error reason => Except.error reason
+        | Except.ok Option.none => Except.ok Option.none
+        | Except.ok (Option.some (rest, scope)) => GenericBoolPayloadTotal.optional read scope fuel (.ref "CommandBody" ["ind"]) rest)
+    cases BoolPayload.walkScope (fun scope item rest => read scope fuel item rest)
+        (CommandRecognitionTotal.boundSym (fun scope item rest => read scope fuel item rest))
+        [("ind", ind)] BoolPayload.lineTextPrefix input with
+    | error _ => rfl
+    | ok v => cases v with
+      | none => rfl
+      | some pair => simp [optional]
+  have h2 : (match BoolPayload.walkScope (fun scope item rest => read scope fuel item rest) (BoolPayload.symCheck read fuel)
+        [("ind", ind)] BoolPayload.callPrefix input with
+      | .error reason => .error reason
+      | .ok none => .ok none
+      | .ok (some (rest, scope)) => BoolPayload.optional read scope fuel (.ref "CommandBody" ["ind"]) rest) =
+      GenericBoolPayloadTotal.reader read ind fuel input .call := by
+    simp only [GenericBoolPayloadTotal.reader, GenericBoolPayloadTotal.call, hsym]
+    rw [show GenericBoolPayloadTotal.callPrefix = BoolPayload.callPrefix from rfl,
+        show GenericBoolPayloadTotal.body = .ref "CommandBody" ["ind"] from rfl]
+    change (match BoolPayload.walkScope (fun scope item rest => read scope fuel item rest)
+        (CommandRecognitionTotal.boundSym (fun scope item rest => read scope fuel item rest))
+        [("ind", ind)] BoolPayload.callPrefix input with
+      | Except.error reason => Except.error reason
+      | Except.ok Option.none => Except.ok Option.none
+      | Except.ok (Option.some (rest, scope)) => BoolPayload.optional read scope fuel (.ref "CommandBody" ["ind"]) rest) =
+      (match BoolPayload.walkScope (fun scope item rest => read scope fuel item rest)
+          (CommandRecognitionTotal.boundSym (fun scope item rest => read scope fuel item rest))
+          [("ind", ind)] BoolPayload.callPrefix input with
+        | Except.error reason => Except.error reason
+        | Except.ok Option.none => Except.ok Option.none
+        | Except.ok (Option.some (rest, scope)) => GenericBoolPayloadTotal.optional read scope fuel (.ref "CommandBody" ["ind"]) rest)
+    cases BoolPayload.walkScope (fun scope item rest => read scope fuel item rest)
+        (CommandRecognitionTotal.boundSym (fun scope item rest => read scope fuel item rest))
+        [("ind", ind)] BoolPayload.callPrefix input with
+    | error _ => rfl
+    | ok v => cases v with
+      | none => rfl
+      | some pair => simp [optional]
+  rw [h0]
+  congr 1
 
 theorem reference (read : BoolPayload.Read) (ind fuel : Nat) (input : List Char) :
     BoolPayload.reference read ind fuel input = GenericBoolPayloadTotal.reference read ind fuel input := by

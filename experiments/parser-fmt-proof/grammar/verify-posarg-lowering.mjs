@@ -40,7 +40,7 @@ export function verifyPosArgLowering({here,work,lean,growthEnv}) {
     '    (∃ chars,');
   initial=replaceOnce(initial,'(KeywordLowering.unquote chars))])))) := by','(KeywordLowering.unquote chars))]))) := by');
   initial=replaceOnce(initial,'  refine ⟨child,?_⟩\n','');
-  assert.equal(sha(initial),'42e9cbfa7d0fca603177facb4876bef7cd1de39a07ddea2f5d11149dbd0884f4','saved initial source');
+  assert.equal(sha(initial),'5006441edb4bc58020de32fd7fbd03e47f1d26e6b59f0afb3a6076b25a5190aa','saved initial source');
   const publicType=text=>{
     const start=text.indexOf('theorem I1_capture_lower'),end=text.indexOf(' := by',start);
     assert.ok(start>=0&&end>start);return text.slice(start,end);
@@ -63,7 +63,7 @@ import ArgumentLoweringCorrespondence
   for(const mode of ['guard-drop','wrong-wrapper']){
     const dir=join(work,'posarg-lowering-'+mode);mkdirSync(dir);
     const changed=mode==='guard-drop'
-      ?replaceOnce(model,'fun result => result.map fun rest => (rest,[])','fun result => result.map fun rest => (rest.drop 1,[])')
+      ?replaceOnce(model,'| .notPred predicate,input =>\n    (recognizeEnv grammar env fuel (.notPred predicate) input).map\n      (fun result => result.map fun rest => (rest,[]))','| .notPred predicate,input =>\n    (recognizeEnv grammar env fuel (.notPred predicate) input).map\n      (fun result => result.map fun rest => (rest.drop 1,[]))')
       :replaceOnce(model,'KeywordTrace.finish grammar "PosArg" input','KeywordTrace.finish grammar "Argument" input');
     put(dir,'PosArgTrace',changed);run(dir,'PosArgTrace',{output:true});
     for(const name of ['ArgumentTrace','ArgumentLoweringCorrespondence']){

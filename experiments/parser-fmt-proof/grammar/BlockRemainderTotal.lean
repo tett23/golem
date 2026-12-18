@@ -164,7 +164,7 @@ theorem generated_div (ind fuel : Nat) (input : List Char) :
                       | error reason => simp [runChoices, foldChoice, runSequence, next, r0, r1, r2, r3, r4, r5]; rfl
                       | ok value => cases value with
                         | none => simp [runChoices, foldChoice, runSequence, next, r0, r1, r2, r3, r4, r5]; rfl
-                        | some rest5 => simp [runChoices, foldChoice, runSequence, next, r0, r1, r2, r3, r4, r5]; rfl
+                        | some rest5 => simp only [runChoices, foldChoice, runSequence, next, r0, r1, r2, r3, r4, r5, List.foldlM, Except.map, Except.bind, bind, pure, Except.pure]; rfl
 
 #print axioms generated_list_item
 #print axioms generated_div

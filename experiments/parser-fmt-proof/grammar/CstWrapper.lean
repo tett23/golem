@@ -44,11 +44,12 @@ theorem wrap_node (grammar : PegModel.Grammar) (name : String) (input rest : Lis
 
 theorem I1_generated_word_token (word : WordRoundTrip.Word) (sep : Char) (tail : List Char)
     (extra : Nat) (children : List Element)
-    (safe : WordRoundTrip.startsComment word.chars = false) (blocked : WordRoundTrip.allowed sep = false) :
+    (safe : WordRoundTrip.startsComment word.chars = false) (blocked : WordRoundTrip.allowed sep = false)
+    (noCrlf : ¬(word.chars.getLast? = some '\r' ∧ sep = '\n')) :
     let input := word.chars ++ sep::tail
     project Generated.pegGrammar "Word" (input.length+8+extra) input children =
       .ok (some (sep::tail,[.token "Word" word.chars])) := by
-  have hit := ArgumentsRoundTrip.canonical_word_before_separator word sep tail extra safe blocked
+  have hit := ArgumentsRoundTrip.canonical_word_before_separator word sep tail extra safe blocked noCrlf
   dsimp only
   unfold project
   rw [hit]

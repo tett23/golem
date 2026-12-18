@@ -104,21 +104,29 @@ private theorem choice_follow_compatible (read : Reader) (raw : Expr → List Ch
   intro items _
   exact sequence_compatible read raw contract items input
 
+private theorem choices_unbound_env (parse : Params → Expr → List Char → ParseResult)
+    (bound : Params → Expr → List Char → Except String (Option Nat))
+    (env : Params) (alts : List (List Expr)) (input : List Char)
+    (unbound : ∀ items ∈ alts, ∀ item ∈ items, ∀ name child, item ≠ .bind (some name) child) :
+    runChoices (fun items => runSequence parse bound env items input) alts =
+      runChoices (fun items => UnboundSequenceTotal.follow (parse env) items input) alts := by
+  induction alts with
+  | nil => rfl
+  | cons items alts ih =>
+    rw [choice_cons,choice_cons,UnboundSequenceTotal.sequence _ _ _ _ _ (unbound items (by simp))]
+    cases UnboundSequenceTotal.follow (parse env) items input with
+    | error _ => rfl
+    | ok answer => cases answer with
+      | some _ => rfl
+      | none => exact ih (fun items member => unbound items (by simp [member]))
+
 private theorem choices_unbound (parse : Params → Expr → List Char → ParseResult)
     (bound : Params → Expr → List Char → Except String (Option Nat))
     (alts : List (List Expr)) (input : List Char)
     (unbound : ∀ items ∈ alts, ∀ item ∈ items, ∀ name child, item ≠ .bind (some name) child) :
     runChoices (fun items => runSequence parse bound [] items input) alts =
-      runChoices (fun items => UnboundSequenceTotal.follow (parse []) items input) alts := by
-  induction alts with
-  | nil => rfl
-  | cons items alts ih =>
-    rw [choice_cons,choice_cons,UnboundSequenceTotal.sequence _ _ _ _ _ (unbound items (by simp))]
-    cases UnboundSequenceTotal.follow (parse []) items input with
-    | error _ => rfl
-    | ok answer => cases answer with
-      | some _ => rfl
-      | none => exact ih (fun items member => unbound items (by simp [member]))
+      runChoices (fun items => UnboundSequenceTotal.follow (parse []) items input) alts :=
+  choices_unbound_env parse bound [] alts input unbound
 
 theorem keyword_compatible (fuel : Nat) (input : List Char) :
     Compatible (keyword Generated.pegGrammar fuel input)
@@ -130,10 +138,25 @@ theorem keyword_compatible (fuel : Nat) (input : List Char) :
     | succ fuel =>
       unfold keyword
       rw [if_neg (by omega)]
-      unfold body
+      unfold bodyEnv
       rw [QuotedArgumentRules.keyword_found]
-      change Compatible (finish Generated.pegGrammar "KeywordArgument" input
-        (choices _ [QuotedArgumentRules.keywordItems] input)) _
+      have htpl : (QuotedArgumentRules.keywordLayout (QuotedArgumentRules.sourceRule "KeywordArgument")).templateParams = [] := by rfl
+      have hpar : (QuotedArgumentRules.keywordLayout (QuotedArgumentRules.sourceRule "KeywordArgument")).params = [] := by rfl
+      have halts : (QuotedArgumentRules.keywordLayout (QuotedArgumentRules.sourceRule "KeywordArgument")).alts.map (·.items) =
+          [QuotedArgumentRules.keywordItems] := by rfl
+      have hmap : List.mapM (integer []) [] = some ([] : List Nat) := by rfl
+      dsimp only
+      rw [htpl, hpar, halts, hmap]
+      dsimp only [List.isEmpty, ite_true, List.length, beq_self_eq_true, List.zip, List.zipWith]
+      have hch : choicesEnv [] (fun _ name args source =>
+          if name == "ArgValue" && args == ["True"] then value Generated.pegGrammar (Nat.succ (Nat.succ fuel) - 2) source
+          else leaf Generated.pegGrammar (Nat.succ (Nat.succ fuel) - 2) name args source)
+          [QuotedArgumentRules.keywordItems] input =
+          choices (fun name args source =>
+            if name == "ArgValue" && args == ["True"] then value Generated.pegGrammar fuel source
+            else leaf Generated.pegGrammar fuel name args source)
+            [QuotedArgumentRules.keywordItems] input := by rfl
+      rw [hch]
       apply finish_compatible
       rw [QuotedArgumentRules.keyword_ref _ (fuel+1) _ _ QuotedArgumentRules.keyword_found]
       unfold recognizeEnv
@@ -151,7 +174,9 @@ theorem keyword_compatible (fuel : Nat) (input : List Char) :
       intro name args source
       split
       · rename_i selected
-        have both : name = "ArgValue" ∧ args = [] := by cases args <;> simpa [List.isEmpty] using selected
+        have both : name = "ArgValue" ∧ args = ["True"] := by
+          simp only [Bool.and_eq_true, beq_iff_eq] at selected
+          exact selected
         rcases both with ⟨rfl,rfl⟩
         exact value_compatible fuel source
       · exact leaf_compatible _ _ _ _ _
@@ -198,78 +223,100 @@ theorem kwarg_compatible (fuel : Nat) (input : List Char) :
         exact keyword_compatible fuel source
       · exact leaf_compatible _ _ _ _ _
 
-private theorem expression_compatible (fuel : Nat) (read : Reader)
-    (contract : ∀ name args input, Compatible (read name args input)
-      (recognizeEnv Generated.pegGrammar [] fuel (.ref name args) input))
-    (expr : Expr) (input : List Char) :
-    Compatible (PosArgTrace.expression Generated.pegGrammar fuel read expr input)
-      (recognizeEnv Generated.pegGrammar [] fuel expr input) := by
+private theorem expressionEnv_compatible (env : Params) (fuel : Nat) (pos : 0 < fuel) (read : ReaderEnv)
+    (expr : Expr)
+    (contract : ∀ name args, expr = .ref name args → ∀ input, Compatible (read env name args input)
+      (recognizeEnv Generated.pegGrammar env fuel (.ref name args) input))
+    (input : List Char) :
+    Compatible (PosArgTrace.expressionEnv Generated.pegGrammar env fuel read expr input)
+      (recognizeEnv Generated.pegGrammar env fuel expr input) := by
   cases expr <;> try trivial
-  case ref name args => exact contract name args input
-  case notPred child =>
-    simp only [PosArgTrace.expression]
-    cases recognizeEnv Generated.pegGrammar [] fuel (.notPred child) input with
+  case ref name args => exact contract name args rfl input
+  case andPred child =>
+    simp only [PosArgTrace.expressionEnv]
+    cases recognizeEnv Generated.pegGrammar env fuel (.andPred child) input with
     | error _ => trivial
     | ok answer => cases answer <;> rfl
+  case notPred child =>
+    simp only [PosArgTrace.expressionEnv]
+    cases recognizeEnv Generated.pegGrammar env fuel (.notPred child) input with
+    | error _ => trivial
+    | ok answer => cases answer <;> rfl
+  case semanticPred expected cond =>
+    cases fuel with
+    | zero => exact False.elim (Nat.lt_irrefl 0 pos)
+    | succ f =>
+      simp only [PosArgTrace.expressionEnv]
+      cases hp : predicate env cond with
+      | none => simp [hp]; trivial
+      | some actual =>
+        have hsem : recognizeEnv Generated.pegGrammar env (f + 1) (.semanticPred expected cond) input =
+            if actual == expected then .ok (some input) else .ok none := by
+          unfold recognizeEnv; dsimp only; rw [hp]; cases actual <;> cases expected <;> rfl
+        simp [hp, hsem]
+        cases actual <;> cases expected <;> rfl
 
-private theorem pos_sequence (fuel : Nat) (read : Reader)
-    (contract : ∀ name args input, Compatible (read name args input)
-      (recognizeEnv Generated.pegGrammar [] fuel (.ref name args) input))
-    (items : List Expr) (input : List Char) :
-    Compatible (PosArgTrace.sequence Generated.pegGrammar fuel read items input)
-      (UnboundSequenceTotal.follow (recognizeEnv Generated.pegGrammar [] fuel) items input) := by
+private theorem pos_sequenceEnv (env : Params) (fuel : Nat) (pos : 0 < fuel) (read : ReaderEnv)
+    (items : List Expr)
+    (contract : ∀ name args input, .ref name args ∈ items → Compatible (read env name args input)
+      (recognizeEnv Generated.pegGrammar env fuel (.ref name args) input))
+    (input : List Char) :
+    Compatible (PosArgTrace.sequenceEnv Generated.pegGrammar env fuel read items input)
+      (UnboundSequenceTotal.follow (recognizeEnv Generated.pegGrammar env fuel) items input) := by
   induction items generalizing input with
   | nil => rfl
   | cons item items ih =>
-    have first := expression_compatible fuel read contract item input
-    simp only [PosArgTrace.sequence,UnboundSequenceTotal.follow]
-    cases hit : PosArgTrace.expression Generated.pegGrammar fuel read item input with
+    have first := expressionEnv_compatible env fuel pos read item
+      (fun name args heq s => contract name args s (by simp [heq])) input
+    simp only [PosArgTrace.sequenceEnv,UnboundSequenceTotal.follow]
+    cases hit : PosArgTrace.expressionEnv Generated.pegGrammar env fuel read item input with
     | error _ => trivial
     | ok answer =>
       rw [hit] at first
-      change recognizeEnv Generated.pegGrammar [] fuel item input = .ok (answer.map Prod.fst) at first
+      change recognizeEnv Generated.pegGrammar env fuel item input = .ok (answer.map Prod.fst) at first
       rw [first]
       cases answer with
       | none => rfl
       | some pair =>
         rcases pair with ⟨after,fields⟩
-        have later := ih after
+        have later := ih (fun name args s hmem => contract name args s (by simp [hmem])) after
         simp only
-        cases tailHit : PosArgTrace.sequence Generated.pegGrammar fuel read items after with
+        cases tailHit : PosArgTrace.sequenceEnv Generated.pegGrammar env fuel read items after with
         | error _ => trivial
         | ok tailAnswer => rw [tailHit] at later; cases tailAnswer <;> exact later
 
-private theorem pos_choices (fuel : Nat) (read : Reader)
-    (contract : ∀ name args input, Compatible (read name args input)
-      (recognizeEnv Generated.pegGrammar [] fuel (.ref name args) input))
-    (alts : List (List Expr)) (input : List Char) :
-    Compatible (PosArgTrace.choices Generated.pegGrammar fuel read alts input)
+private theorem pos_choicesEnv (env : Params) (fuel : Nat) (pos : 0 < fuel) (read : ReaderEnv)
+    (alts : List (List Expr))
+    (contract : ∀ items ∈ alts, ∀ name args input, .ref name args ∈ items → Compatible (read env name args input)
+      (recognizeEnv Generated.pegGrammar env fuel (.ref name args) input))
+    (input : List Char) :
+    Compatible (PosArgTrace.choicesEnv Generated.pegGrammar env fuel read alts input)
       (runChoices (fun items => UnboundSequenceTotal.follow
-        (recognizeEnv Generated.pegGrammar [] fuel) items input) alts) := by
+        (recognizeEnv Generated.pegGrammar env fuel) items input) alts) := by
   induction alts with
   | nil => rfl
   | cons items alts ih =>
-    have first := pos_sequence fuel read contract items input
-    simp only [PosArgTrace.choices,choice_cons]
-    cases hit : PosArgTrace.sequence Generated.pegGrammar fuel read items input with
+    have first := pos_sequenceEnv env fuel pos read items (contract items (by simp)) input
+    simp only [PosArgTrace.choicesEnv,choice_cons]
+    cases hit : PosArgTrace.sequenceEnv Generated.pegGrammar env fuel read items input with
     | error _ => trivial
     | ok answer =>
       rw [hit] at first
-      change UnboundSequenceTotal.follow (recognizeEnv Generated.pegGrammar [] fuel) items input =
+      change UnboundSequenceTotal.follow (recognizeEnv Generated.pegGrammar env fuel) items input =
         .ok (answer.map Prod.fst) at first
       rw [first]
       cases answer with
-      | none => exact ih
+      | none => exact ih (fun items member => contract items (by simp [member]))
       | some pair => rfl
 
 private theorem posarg_ref (fuel : Nat) (input : List Char) :
-    recognizeEnv Generated.pegGrammar [] (fuel+1) (.ref "PosArg" []) input =
-      recognizeEnv Generated.pegGrammar [] fuel (.choice PosArgTrace.branches) input := by
+    recognizeEnv Generated.pegGrammar [] (fuel+1) (.ref "PosArg" ["False"]) input =
+      recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] fuel (.choice PosArgTrace.branches) input := by
   conv => lhs; unfold recognizeEnv; dsimp only; rw [PosArgTrace.posarg_found]
 
 theorem posarg_compatible (fuel : Nat) (input : List Char) :
     Compatible (PosArgTrace.read Generated.pegGrammar fuel input)
-      (recognizeEnv Generated.pegGrammar [] fuel (.ref "PosArg" []) input) := by
+      (recognizeEnv Generated.pegGrammar [] fuel (.ref "PosArg" ["False"]) input) := by
   cases fuel with
   | zero => trivial
   | succ fuel => cases fuel with
@@ -277,30 +324,84 @@ theorem posarg_compatible (fuel : Nat) (input : List Char) :
     | succ fuel =>
       unfold PosArgTrace.read
       rw [if_neg (by omega),PosArgTrace.posarg_found]
-      change Compatible (finish Generated.pegGrammar "PosArg" input
-        (PosArgTrace.choices Generated.pegGrammar fuel _ PosArgTrace.branches input)) _
-      apply finish_compatible
+      have htpl : (PosArgTrace.layout PosArgTrace.sourceRule).templateParams = [] := by rfl
+      have hpar : (PosArgTrace.layout PosArgTrace.sourceRule).params = ["allowSymbol"] := by rfl
+      have halts : (PosArgTrace.layout PosArgTrace.sourceRule).alts.map (·.items) = PosArgTrace.branches := by rfl
+      have hmap : List.mapM (integer []) ["False"] = some [0] := by rfl
+      dsimp only
+      rw [htpl, hpar, halts, hmap]
+      dsimp only [List.isEmpty, ite_true, List.length, beq_self_eq_true, List.zip, List.zipWith]
       rw [posarg_ref (fuel+1) input]
-      unfold recognizeEnv
-      change Compatible (PosArgTrace.choices Generated.pegGrammar fuel _ PosArgTrace.branches input)
-        (runChoices (fun items => runSequence
-          (fun scope item source => recognizeEnv Generated.pegGrammar scope fuel item source)
-          _ [] items input) PosArgTrace.branches)
-      rw [choices_unbound _ _ _ _ (by
-        intro items member item memberItem name child
-        simp only [PosArgTrace.branches,List.mem_cons,List.not_mem_nil,or_false] at member
-        rcases member with rfl | rfl <;>
-          simp only [List.mem_cons,List.not_mem_nil,or_false] at memberItem <;>
-          rcases memberItem with rfl | rfl | rfl | rfl <;>
-          intro h <;> cases h)]
-      apply pos_choices
-      intro name args source
-      split
-      · rename_i selected
-        have both : name = "Argument" ∧ args = [] := by cases args <;> simpa [List.isEmpty] using selected
-        rcases both with ⟨rfl,rfl⟩
-        exact argument_compatible fuel source
-      · exact leaf_compatible _ _ _ _ _
+      cases fuel with
+      | zero =>
+        simp only [PosArgTrace.branches, PosArgTrace.choicesEnv, PosArgTrace.sequenceEnv,
+          PosArgTrace.expressionEnv, leaf, predicate, String.trim, boolAtom, finish]
+        change Compatible (Except.error "fuel exhausted") _
+        trivial
+      | succ fuel =>
+        unfold recognizeEnv
+        dsimp only [Nat.add, Id.run, pure, Except.pure]
+        apply finish_compatible
+        rw [choices_unbound_env _ _ _ _ _ (by
+          intro items member item memberItem name child
+          simp only [PosArgTrace.branches,List.mem_cons,List.not_mem_nil,or_false] at member
+          rcases member with rfl | rfl | rfl <;>
+            simp only [List.mem_cons,List.not_mem_nil,or_false] at memberItem <;>
+            rcases memberItem with rfl | rfl | rfl | rfl | rfl <;>
+            intro h <;> cases h)]
+        apply pos_choicesEnv [("allowSymbol", 0)] (fuel+1) (Nat.succ_pos _) _ PosArgTrace.branches
+        intro items member name args source hmem
+        have hArg : ∀ (a : String) (v : Bool),
+            integer [("allowSymbol", 0)] a = some (if v then 1 else 0) →
+            Compatible (ArgumentTrace.read Generated.pegGrammar (fuel+1) source [if v then "True" else "False"])
+              (recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel+1) (.ref "Argument" [a]) source) := by
+          intro a v ha
+          have hvc := CaptureSoundness.argumentEnv_compatible (fuel+1) (if v then "True" else "False") v (by cases v <;> rfl) source
+          have hEq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel+1) (.ref "Argument" [a]) source =
+              recognizeEnv Generated.pegGrammar [] (fuel+1) (.ref "Argument" [if v then "True" else "False"]) source := by
+            unfold recognizeEnv; dsimp only; rw [ArgumentTrace.argument_found]
+            have hm1 : List.mapM (integer [("allowSymbol", 0)]) [a] = some [if v then 1 else 0] := by
+              simp [List.mapM, List.mapM.loop, ha]
+            have hm2 : List.mapM (integer []) [if v then "True" else "False"] = some [if v then 1 else 0] := by
+              cases v <;> rfl
+            dsimp only [List.length]; rw [hm1, hm2]
+          rw [hEq]; exact hvc
+        have hLeaf : ∀ (r : String),
+            Compatible (leaf Generated.pegGrammar (fuel+1) r [] source)
+              (recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel+1) (.ref r []) source) := by
+          intro r
+          have hL := leaf_compatible Generated.pegGrammar (fuel+1) r [] source
+          have hIndep : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel+1) (.ref r []) source =
+              recognizeEnv Generated.pegGrammar [] (fuel+1) (.ref r []) source := by
+            unfold recognizeEnv; dsimp only
+            cases Generated.pegGrammar.rules.find? (fun rule => rule.name == r) with
+            | none => rfl
+            | some rule => dsimp only; split <;> first | rfl | (split <;> rfl)
+          rw [hIndep]; exact hL
+        have hSpCompat :
+            Compatible
+              (match recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 1) (.ref "Sp" []) source with
+                | .error reason => .error reason
+                | .ok none => .ok none
+                | .ok (some rest) => if rest == source then .ok (some (rest, [])) else .error "unmodeled non-token capture")
+              (recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 1) (.ref "Sp" []) source) := by
+          cases hsp : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 1) (.ref "Sp" []) source with
+          | error _ => simp [Compatible]
+          | ok v => cases v with
+            | none => simp [Compatible]
+            | some rest => by_cases heq : rest = source <;> simp [heq, Compatible]
+        simp only [PosArgTrace.branches, List.mem_cons, List.not_mem_nil, or_false] at member
+        rcases member with rfl | rfl | rfl <;>
+          simp [PosArgTrace.noComment, PosArgTrace.noKeyword, PosArgTrace.noDoubleSplat, PosArgTrace.noSplat] at hmem
+        · rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+          · simpa using hLeaf "Ws"
+          · simpa using hArg "True" true rfl
+        · rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+          · simpa using hSpCompat
+          · simpa using hLeaf "SplatArgument"
+        · rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+          · simpa using hSpCompat
+          · simpa using hArg "False" false rfl
 
 theorem I1_keyword (fuel : Nat) (input rest : List Char) (fields : List Element)
     (hit : keyword Generated.pegGrammar fuel input = .ok (some (rest,fields))) :
@@ -318,7 +419,7 @@ theorem I1_kwarg (fuel : Nat) (input rest : List Char) (fields : List Element)
 
 theorem I1_posarg (fuel : Nat) (input rest : List Char) (fields : List Element)
     (hit : PosArgTrace.read Generated.pegGrammar fuel input = .ok (some (rest,fields))) :
-    recognizeEnv Generated.pegGrammar [] fuel (.ref "PosArg" []) input = .ok (some rest) := by
+    recognizeEnv Generated.pegGrammar [] fuel (.ref "PosArg" ["False"]) input = .ok (some rest) := by
   have all := posarg_compatible fuel input
   rw [hit] at all
   exact all

@@ -215,7 +215,7 @@ try {
   assert.match(model, /def optionalRefProductions : List \(String × String\) := /);
   assert.match(model, /def aliasProductions : List \(String × String\) := /);
   assert.match(model, /def orderedLiteralProductions : List \(String × List \(String × String\)\) := /);
-  const sourceRuleCount = [...original.matchAll(/^[A-Za-z][A-Za-z0-9]* <- /gm)].length;
+  const sourceRuleCount = [...original.matchAll(/^[A-Za-z][A-Za-z0-9]* <-/gm)].length;
   const emittedRuleCount = [...model.matchAll(/^  \("/gm)].length;
   assert.equal(emittedRuleCount, sourceRuleCount, 'every PEG production must appear in the Lean source data');
   const astRuleCount = [...model.matchAll(/^private def pegRule\d+ : PegModel.Rule := /gm)].length;
@@ -517,7 +517,7 @@ try {
     ['TermWs', 'DefTerm <- Ind(ind) TermMark Ws', 'DefTerm <- Ind(ind) TermMark Ws?', 'DefTerm'],
     ['CodeClosingGuard', '(!CodeClose(ind) CodeLine)*', '(CodeLine)*', 'CodeBlock'],
     ['CodeNeedLine', '(!CodeClose(ind) CodeLine)*', '(!CodeClose(ind) CodeLine)+', 'CodeBlock'],
-    ['CodeClosingZero', '(CodeClose(ind))^code_close', '(CodeClose(0))^code_close', 'CodeBlock'],
+    ['CodeClosingZero', '(!CodeClose(ind) CodeLine)*\n             (CodeClose(ind))^code_close', '(!CodeClose(ind) CodeLine)*\n             (CodeClose(0))^code_close', 'CodeBlock'],
     ['CodeFenceDependency', "Fence <- '```'", "Fence <- '~~~'", 'CodeBlock'],
   ];
   for (const [name, before, after, rule] of blockLeafMutations) {
@@ -581,7 +581,7 @@ try {
       assert.equal([...parsed.stdout.matchAll(new RegExp(`^ +${kind}@`, 'gm'))].length, count);
     }
   }
-  const commandShape = String.raw`CommandBody <- &(Ind(col ind + 2) ![ \t] !BlankLine .) Blocks(col ind + 2)`;
+  const commandShape = String.raw`CommandBody <-&(Ind(col ind + 2) ![ \t] !BlankLine .) Blocks(col ind + 2)`;
   const groupShape = String.raw`GroupBody <- Div(ind) { () }
            / &(Ind(ind) !BlockCommandStart !DivLine ![ \t] !BlankLine) AttributedBlock(ind) { () }`;
   const reversedGroup = String.raw`GroupBody <- &(Ind(ind) !BlockCommandStart !DivLine ![ \t] !BlankLine) AttributedBlock(ind) { () }
@@ -862,13 +862,13 @@ try {
     }
   }
   const argumentMutations = [
-    ['PosSplatGuard', "PosArg <- !'%%' !(Word Eq) !'**[' SplatArgument", "PosArg <- !'%%' !(Word Eq) SplatArgument", 'PosArg'],
-    ['PosKeywordGuard', "/ !'%%' !(Word Eq) !Splat Argument", "/ !'%%' !Splat Argument", 'PosArg'],
+    ['PosSplatGuard', "        / Sp !'%%' !(Word Eq) !'**[' SplatArgument { () }", "        / Sp !'%%' !(Word Eq) SplatArgument { () }", 'PosArg'],
+    ['PosKeywordGuard', "/ Sp !'%%' !(Word Eq) !Splat Argument(False)", "/ Sp !'%%' !Splat Argument(False)", 'PosArg'],
     ['ArgsNeedComment', 'Arguments <- (Sp ArgComment)*', 'Arguments <- (Sp ArgComment)+', 'Arguments'],
-    ['ArgsPosNoComments', '(Sp PosArg (Sp ArgComment)*)*', '(Sp PosArg)*', 'Arguments'],
+    ['ArgsPosNoComments', '(PosArg(allowSymbol) (Sp ArgComment)*)*', '(PosArg(allowSymbol))*', 'Arguments'],
     ['ArgsKwNoComments', '(Sp KwArg (Sp ArgComment)*)*', '(Sp KwArg)*', 'Arguments'],
-    ['ArgsAllowTailPos', '(Sp KwArg (Sp ArgComment)*)* (!(Sp PosArg))^arg_order', '(Sp KwArg (Sp ArgComment)*)* (Sp PosArg)* (!(Sp PosArg))^arg_order', 'Arguments'],
-    ['InlineProseZero', 'InlineCommand <- LBr Ident Arguments ProseSlots(ind)?', 'InlineCommand <- LBr Ident Arguments ProseSlots(0)?', 'InlineCommand'],
+    ['ArgsAllowTailPos', '(Sp KwArg (Sp ArgComment)*)* (!PosArg(allowSymbol))^arg_order', '(Sp KwArg (Sp ArgComment)*)* (PosArg(allowSymbol))* (!PosArg(allowSymbol))^arg_order', 'Arguments'],
+    ['InlineProseZero', 'InlineCommand <- LBr symbols:SymbolCommand Ident Arguments(symbols) ProseSlots(ind)?', 'InlineCommand <- LBr symbols:SymbolCommand Ident Arguments(symbols) ProseSlots(0)?', 'InlineCommand'],
     ['InlineNoCloseSpace', 'ProseSlots(ind)? (Sp RBr)^close', 'ProseSlots(ind)? (RBr)^close', 'InlineCommand'],
     ['ArgCommentOrder', 'ArgComment <- ProofComment { () } / Comment { () }', 'ArgComment <- Comment { () } / ProofComment { () }', 'Arguments'],
     ['ArgEqDependency', "Eq <- '='", "Eq <- '=='", 'Arguments'],
@@ -926,8 +926,8 @@ try {
   const compareAlternative = '           / CompareExpr { () }';
   const expressionMutations = [
     ['CallNamespaceMany', 'CallExpr <- ExprIdent (ES Dot ES ExprIdent)?', 'CallExpr <- ExprIdent (ES Dot ES ExprIdent)*', 'CallExpr'],
-    ['CallRequiredArgs', '(Expr ES (Comma ES Expr ES)*)? RParen', '(Expr ES (Comma ES Expr ES)*) RParen', 'CallExpr'],
-    ['CallMoreArgs', '(Expr ES (Comma ES Expr ES)*)? RParen', '(Expr ES (Comma ES Expr ES)+)? RParen', 'CallExpr'],
+    ['CallRequiredArgs', '(CallArgs ES)? RParen', '(CallArgs ES) RParen', 'CallExpr'],
+    ['CallMoreArgs', '(CallArgs ES)? RParen', '(CallArgs ES)+? RParen', 'CallExpr'],
     ['CallDotDependency', "Dot <- '.'", "Dot <- ':'", 'CallExpr'],
     ['RangeEndExpr', '(AddExpr)^range_end', '(Expr)^range_end', 'RangeExpr'],
     ['RangePriority', closedAlternative + '\n' + compareAlternative, compareAlternative + '\n' + closedAlternative, 'RangeExpr'],
@@ -947,12 +947,12 @@ try {
 
   const reservedRangeBody = original.match(/^ReservedRange <- ([\s\S]*?) \{ \(\) \}/m)?.[1];
   assert.equal(reservedRangeBody?.replace(/\s+/g, ' '),
-    "!'...' &'..' (&{ False } '..')^reserved (ES AddExpr)? (ES (ReservedRange / RangeOp (ES AddExpr)?))*");
+    "!'...' &'..' (&{ False } '..')^reserved_range (ES AddExpr)? (ES (ReservedRange / RangeOp (ES AddExpr)?))*");
   const reservedRangeMutations = [
     ['ReservedExcludedGuard', "!'...'", "&'...'"],
     ['ReservedLookahead', "&'..'", "&'...'"],
     ['ReservedFalsePredicate', '&{ False }', '&{ True }'],
-    ['ReservedLabel', '^reserved', '^range_end'],
+    ['ReservedLabel', '^reserved_range', '^range_end'],
     ['ReservedSuffix', '(ES AddExpr)?', '(ES AddExpr)+'],
     ['ReservedNestedPriority', 'ReservedRange / RangeOp (ES AddExpr)?', 'RangeOp (ES AddExpr)? / ReservedRange'],
   ];
@@ -982,12 +982,12 @@ try {
   assert.match(nativeReserved.stdout, /TEXT@4\.\.6 \"\.\.\"/,
     'the accepted CST must contain the two reserved dots at their original span');
 
-  const reservedComment = String.raw`'%%' (!'%%' ![\n] .)* '%%'`;
+  const reservedComment = String.raw`'%%' (!'%%' !Nl .)* '%%'`;
   assert.ok(original.includes(reservedComment));
   const reservedCommentMutations = [
     ['ReservedCommentOpening', reservedComment.replace(/^'%%'/, "'%'")],
     ['ReservedCommentGuard', reservedComment.replace("!'%%'", "&'%%'")],
-    ['ReservedCommentNewline', reservedComment.replace(String.raw`![\n]`, String.raw`[\n]`)],
+    ['ReservedCommentNewline', reservedComment.replace('!Nl', 'Nl')],
     ['ReservedCommentRepetition', reservedComment.replace(')*', ')+')],
     ['ReservedCommentClosing', reservedComment.replace(/'%%'$/, "'%'")],
     ['ReservedCommentCharacter', reservedComment.replace(' .)', " 'x')")],
@@ -1074,11 +1074,11 @@ try {
   }
   const recoveryShape = String.raw`SkippedReserved <- '[!' ReservedBracketBody ']' { () }
                  / '[!' { () }
-                 / '@!' (![\n] .)* { () }
+                 / '@!' (!Nl .)* { () }
                  / '..' { () }`;
   const recoveryReversed = String.raw`SkippedReserved <- '[!' { () }
                  / '[!' ReservedBracketBody ']' { () }
-                 / '@!' (![\n] .)* { () }
+                 / '@!' (!Nl .)* { () }
                  / '..' { () }`;
   const recoveryMutations = [
     ['RecoveryOpen', recoveryShape.replace("'[!' Reserved", "'[?' Reserved"), '[!a]'],
@@ -1086,8 +1086,8 @@ try {
     ['RecoveryPrefix', recoveryShape.replace("\n                 / '[!' { () }", ''), '[!'],
     ['RecoveryOrder', recoveryReversed, '[!a]'],
     ['RecoveryLinePlus', recoveryShape.replace(')*', ')+'), '@!'],
-    ['RecoveryLineGuard', recoveryShape.replace(String.raw`![\n]`, String.raw`&[\n]`), '@!abc'],
-    ['RecoveryLineChar', recoveryShape.replace(String.raw`![\n] .`, String.raw`![\n] 'X'`), '@!abc'],
+    ['RecoveryLineGuard', recoveryShape.replace('!Nl', '&Nl'), '@!abc'],
+    ['RecoveryLineChar', recoveryShape.replace('!Nl .', "!Nl 'X'"), '@!abc'],
     ['RecoveryRange', recoveryShape.replace("/ '..'", "/ '...'"), '..'],
   ];
   const bodyShape = original.slice(original.indexOf('ReservedBracketBody <-'));
@@ -1099,12 +1099,12 @@ try {
   [reorderedBodyLines[commentIndex], reorderedBodyLines[plainIndex]] = [reorderedBodyLines[plainIndex], reorderedBodyLines[commentIndex]];
   const bodyCompositionMutations = [
     ['BodyPlus', bodyShape.replace(')* { () }', ')+ { () }'), ''],
-    ['BodyEscape', bodyShape.replace(String.raw`'\\' ![\n] .`, String.raw`'\\' &[\n] .`), String.raw`\a`],
+    ['BodyEscape', bodyShape.replace("'\\\\' !Nl .", "'\\\\' &Nl ."), String.raw`\a`],
     ['BodyOpen', bodyShape.replace("'[' ReservedBracketBody", "'{' ReservedBracketBody"), '[a]'],
     ['BodyClose', bodyShape.replace("ReservedBracketBody ']'", "ReservedBracketBody '}'"), '[a]'],
     ['BodyReference', bodyShape.replace("'[' ReservedBracketBody ']'", "'[' Word ']'"), '[a[b]]'],
     ['BodyPlainGuard', bodyShape.replace(String.raw`![\[\]\\\n]`, String.raw`&[\[\]\\\n]`), 'abc'],
-    ['BodyPlainChar', bodyShape.replace(String.raw`![\[\]\\\n] .`, String.raw`![\[\]\\\n] 'X'`), 'abc'],
+    ['BodyPlainChar', bodyShape.replace(String.raw`![\[\]\\\n] !'\r\n' .`, String.raw`![\[\]\\\n] !'\r\n' 'X'`), 'abc'],
     ['BodyOrder', reorderedBodyLines.join('\n'), '%%]text%%'],
   ];
   for (const [rule, before, mutations] of [
@@ -1212,11 +1212,11 @@ try {
     }
   }
   const commandFirst = 'BlockCommand <- Ind(ind) At SetIdent Ws SetName Sp Eq ExprBody (Nl / !.) { False }';
-  const commandSecond = '              / Ind(ind) At Ident Arguments Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }';
+  const commandSecond = '              / Ind(ind) At symbols:BlockSymbolCommand Ident Arguments(symbols) (Sp Colon BlockProse(ind))? Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }';
   assert.ok(original.includes(commandFirst) && original.includes(commandSecond));
   const commandRecognitionMutations = [
     ['Indent', commandSecond.replace('Ind(ind)', 'Ind(ind + 1)'), '@style body align=center\n'],
-    ['Identifier', commandSecond.replace('At Ident', 'At SetIdent'), '@style body align=center\n'],
+    ['Identifier', commandSecond.replace('At symbols:BlockSymbolCommand Ident', 'At symbols:BlockSymbolCommand SetIdent'), '@style body align=center\n'],
     ['End', commandSecond.replace('(Nl / !.)', 'Nl'), '@style body align=center'],
     ['BodyIndent', commandSecond.replace('CommandBody(ind)', 'CommandBody(col ind + 1)'), '@style body align=center\n  one\n'],
     ['RequiredBody', commandSecond.replace('b:CommandBody(ind)? { maybe False (const True) b }', 'b:CommandBody(ind) { True }'), '@style body align=center\n'],
@@ -1363,9 +1363,9 @@ try {
     ['VarComma', 'VarExpr <- !Keyword ExprIdent (ES Dot ES ExprIdent)*', 'VarExpr <- !Keyword ExprIdent (ES Comma ES ExprIdent)*', 'VarExpr'],
     ['SlotsNeedMore', 'ProseSlot(ind) (Sp Pipe Sp ProseSlot(ind))*', 'ProseSlot(ind) (Sp Pipe Sp ProseSlot(ind))+', 'ProseSlots'],
     ['SlotsColon', 'ProseSlot(ind) (Sp Pipe Sp ProseSlot(ind))*', 'ProseSlot(ind) (Sp Colon Sp ProseSlot(ind))*', 'ProseSlots'],
-    ['ContinuationBlank', 'LineContinuation <- Nl !BlankLine Ind(ind) !BlockStart', 'LineContinuation <- Nl Ind(ind) !BlockStart', 'LineContinuation'],
-    ['ContinuationBlock', 'LineContinuation <- Nl !BlankLine Ind(ind) !BlockStart', 'LineContinuation <- Nl !BlankLine Ind(ind)', 'LineContinuation'],
-    ['ContinuationIndent', 'LineContinuation <- Nl !BlankLine Ind(ind) !BlockStart', 'LineContinuation <- Nl !BlankLine Ind(0) !BlockStart', 'LineContinuation'],
+    ['ContinuationBlank', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart', '&{ not (inQuote ind || inProse ind) } Nl Ind(ind) !BlockStart', 'LineContinuation'],
+    ['ContinuationBlock', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind)', 'LineContinuation'],
+    ['ContinuationIndent', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(0) !BlockStart', 'LineContinuation'],
     ['VarDotDependency', "Dot <- '.'", "Dot <- ','", 'VarExpr'],
     ['SlotsBodyDependency', 'ProseSlot <- SlotInline(ind)*', 'ProseSlot <- SlotInline(ind)+', 'ProseSlots'],
     ['ContinuationMarkerDependency', "/ '@!' { () }", "/ '@?' { () }", 'LineContinuation'],
@@ -1379,7 +1379,7 @@ try {
     ['ContinuationDivLineDependency', "DivLine <- ':::' Sp (Nl / !.)", "DivLine <- '::' Sp (Nl / !.)", 'LineContinuation'],
     ['HelperFenceBit', 'fenceBit = 1048576', 'fenceBit = 1024', 'Ind'],
     ['HelperColumn', 'col n = mod n fenceBit', 'col n = n', 'Ind'],
-    ['HelperInFence', 'inFence n = n >= fenceBit', 'inFence n = n > fenceBit', 'LineContinuation'],
+    ['HelperInFence', 'inFence n = mod n quoteBit >= fenceBit', 'inFence n = mod n quoteBit > fenceBit', 'LineContinuation'],
   ];
   for (const [name, before, after, rule] of compositionMutations) {
     const changed = original.replace(before, after);
@@ -1491,7 +1491,7 @@ try {
   assert.match(weakenedEmptyRow.stdout, /^ +Table@/m,
     'root ADR 0351 I1/I2: weakening plus to star must expose the native parser boundary');
 
-  const reversed = original.replace(/^(StringLit <- )'"' \('\\\\' \. \/ !\["\\n\] \.\)\* '"'/m, '$1\'"\' (!["\\n] . / \'\\\\\' .)* \'"\'');
+  const reversed = original.replace(/^(StringLit <- )'"' \('\\\\' \('\\r\\n' \/ \.\) \/ !\["\\n\] !'\\r\\n' \.\)\* '"'/m, '$1\'"\' (!["\\n] !\'\\r\\n\' . / \'\\\\\' (\'\\r\\n\' / .))* \'"\'');
   assert.notEqual(reversed, original, 'the negative test must change StringLit');
   assert.equal(generate(reversed).status, 0);
   const mutation = readFileSync(generated, 'utf8');
@@ -1648,12 +1648,12 @@ try {
   assert.doesNotMatch(strict.stderr, /^unsupported Escape choice /m,
     'the canonical escape reference has an all-input proof');
   assert.ok(!strict.stderr.split('\n').some(line => line.startsWith('unsupported ReservedBracketBody choice ') &&
-    line.endsWith(String.raw`'\\' ![\n] .`)),
+    line.endsWith(String.raw`'\\' !Nl .`)),
     'the identical nested escape sequence has an all-input proof');
   assert.doesNotMatch(strict.stderr, /^unsupported Backslash choice /m);
   const changedBackslash = join(work, 'ChangedBackslash.hpeg');
   writeFileSync(changedBackslash, original.replace(/^Backslash <- .*$/m,
-    line => line.replace("&'", "!'")));
+    line => line.replace('&Nl', '!Nl')));
   const strictBackslash = spawnSync(process.execPath,
     [join(here, 'generate.mjs'), changedBackslash, generated], { encoding: 'utf8' });
   assert.match(strictBackslash.stderr, /unsupported Backslash choice 1 at /);
@@ -1664,14 +1664,14 @@ try {
     [join(here, 'generate.mjs'), changedEscape, generated], { encoding: 'utf8' });
   assert.match(strictEscape.stderr, /unsupported Escape choice 1 at /,
     'a changed escape guard must return to the unsupported report');
-  const ordinaryBody = String.raw`![\[\]\\\n] .`;
+  const ordinaryBody = String.raw`![\[\]\\\n] !'\r\n' .`;
   assert.ok(!strict.stderr.split('\n').some(line =>
     line.startsWith('unsupported ReservedBracketBody ') && line.endsWith(ordinaryBody)));
   const changedOrdinary = join(work, 'ChangedOrdinary.hpeg');
-  writeFileSync(changedOrdinary, original.replace(ordinaryBody, String.raw`![\[\]\\\nX] .`));
+  writeFileSync(changedOrdinary, original.replace(ordinaryBody, String.raw`![\[\]\\\nX] !'\r\n' .`));
   const strictOrdinary = spawnSync(process.execPath,
     [join(here, 'generate.mjs'), changedOrdinary, generated], { encoding: 'utf8' });
-  assert.match(strictOrdinary.stderr, /^unsupported ReservedBracketBody .*X\] \.$/m);
+  assert.match(strictOrdinary.stderr, /^unsupported ReservedBracketBody .*X\] !'\\r\\n' \.$/m);
   for (const literal of ["'[!'", "'..'"]) {
     assert.ok(!strict.stderr.split('\n').some(line =>
       line.startsWith('unsupported SkippedReserved ') && line.endsWith(': ' + literal)));
@@ -1767,8 +1767,8 @@ try {
   assert.match(strictAt.stderr, /^unsupported SkippedReserved .*: '@\?' /m);
   const changedReservedBody = join(work, 'ChangedReservedBody.hpeg');
   writeFileSync(changedReservedBody, original.replace(
-    String.raw`ReservedBracketBody <- ( '\\' ![\n] .`,
-    String.raw`ReservedBracketBody <- ( '\\' [\n] .`));
+    String.raw`ReservedBracketBody <- ( '\\' !Nl .`,
+    String.raw`ReservedBracketBody <- ( '\\' Nl .`));
   const strictReservedBody = spawnSync(process.execPath,
     [join(here, 'generate.mjs'), changedReservedBody, generated], { encoding: 'utf8' });
   assert.match(strictReservedBody.stderr, /unsupported ReservedBracketBody choice 2 at /,
@@ -1870,7 +1870,7 @@ try {
   assert.equal(reservedRangeProof.status, 0, reservedRangeProof.stdout + reservedRangeProof.stderr);
   assert.doesNotMatch(reservedRangeProof.stdout, /sorryAx/,
     'root ADR 0351: the arbitrary-input theorem must not depend on sorry');
-  const reservedLabelMutation = model.replace(/(name := "ReservedRange"[^\n]*?)\) "reserved"/,
+  const reservedLabelMutation = model.replace(/(name := "ReservedRange"[^\n]*?)\) "reserved_range"/,
     '$1) "range_end"');
   assert.notEqual(reservedLabelMutation, model);
   writeFileSync(generated, reservedLabelMutation);

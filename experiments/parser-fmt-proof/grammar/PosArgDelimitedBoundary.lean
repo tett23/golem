@@ -2,25 +2,28 @@ import PosArgDelimited
 open PegModel CstWrapper
 example (word : WordRoundTrip.Word) (separator : Char) (tail : List Char) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false)
-    (blocked : WordRoundTrip.allowed separator = false) (notEq : separator ≠ '=') (notBracket : separator ≠ '[') :
+    (blocked : WordRoundTrip.allowed separator = false) (notEq : separator ≠ '=') (notBracket : separator ≠ '[')
+    (noCrlf : ¬(word.chars.getLast? = some '\r' ∧ separator = '\n')) :
     let input := word.chars ++ separator::tail
     PosArgTrace.read Generated.pegGrammar (input.length+14+extra) input =
       .ok (some (separator::tail,[Element.node "Argument" [Element.token "Word" word.chars]])) :=
-  PosArgDelimited.I1_delimited_capture word separator tail extra safe blocked notEq notBracket
+  PosArgDelimited.I1_delimited_capture word separator tail extra safe blocked notEq notBracket noCrlf
 example (word : WordRoundTrip.Word) (separator : Char) (tail : List Char) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false)
-    (blocked : WordRoundTrip.allowed separator = false) (notEq : separator ≠ '=') (notBracket : separator ≠ '[') :
+    (blocked : WordRoundTrip.allowed separator = false) (notEq : separator ≠ '=') (notBracket : separator ≠ '[')
+    (noCrlf : ¬(word.chars.getLast? = some '\r' ∧ separator = '\n')) :
     let input := word.chars ++ separator::tail
     ArgumentTrace.lower (PosArgTrace.read Generated.pegGrammar (input.length+14+extra) input) =
       .ok (some (separator::tail,[.positional (.word word.chars)])) :=
-  PosArgDelimited.I1_delimited_ast word separator tail extra safe blocked notEq notBracket
+  PosArgDelimited.I1_delimited_ast word separator tail extra safe blocked notEq notBracket noCrlf
 example (word : WordRoundTrip.Word) (separator : Char) (tail : List Char) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false)
-    (blocked : WordRoundTrip.allowed separator = false) (notEq : separator ≠ '=') (notBracket : separator ≠ '[') :
+    (blocked : WordRoundTrip.allowed separator = false) (notEq : separator ≠ '=') (notBracket : separator ≠ '[')
+    (noCrlf : ¬(word.chars.getLast? = some '\r' ∧ separator = '\n')) :
     let input := word.chars ++ separator::tail
     KeywordTrace.erase (PosArgTrace.read Generated.pegGrammar (input.length+14+extra) input) =
-      recognizeEnv Generated.pegGrammar [] (input.length+14+extra) (.ref "PosArg" []) input :=
-  PosArgDelimited.I1_delimited_erasure word separator tail extra safe blocked notEq notBracket
+      recognizeEnv Generated.pegGrammar [] (input.length+14+extra) (.ref "PosArg" ["False"]) input :=
+  PosArgDelimited.I1_delimited_erasure word separator tail extra safe blocked notEq notBracket noCrlf
 
 #eval show IO Unit from do
   let words : List String := ["cinder","*","**","星","7.25","cinder%%"]
@@ -46,7 +49,7 @@ example (word : WordRoundTrip.Word) (separator : Char) (tail : List Char) (extra
         unless suffix == rest && raw == word.toList do
           throw (IO.userError "wrong delimited word AST")
       | _ => throw (IO.userError "missing delimited word AST")
-      match PegModel.recognizeEnv Generated.pegGrammar [] budget (.ref "PosArg" []) input with
+      match PegModel.recognizeEnv Generated.pegGrammar [] budget (.ref "PosArg" ["False"]) input with
       | .ok (some suffix) => unless suffix == rest do throw (IO.userError "wrong delimited word erasure")
       | _ => throw (IO.userError "missing delimited word erasure")
   for input in ["cinder=7","**[7]"] do

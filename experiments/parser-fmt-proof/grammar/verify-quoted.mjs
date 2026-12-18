@@ -58,8 +58,8 @@ export function verifyQuoted({ here, work, generated, model, original, lean, gro
   const reversedString = stringLine.replace('(' + body[1] + ' / ' + body[2] + ')*',
     '(' + body[2] + ' / ' + body[1] + ')*');
   const grammarMutants = [
-    ['Value', 'KeywordArgument <- Word Eq ArgValue', 'KeywordArgument <- Word Eq Word', '@inspect path="a\\"b"\n'],
-    ['Name', 'KeywordArgument <- Word Eq ArgValue', 'KeywordArgument <- Ident Eq ArgValue', '@inspect %k="value"\n'],
+    ['Value', 'KeywordArgument <- Word Eq ArgValue(True)', 'KeywordArgument <- Word Eq Word', '@inspect path="a\\"b"\n'],
+    ['Name', 'KeywordArgument <- Word Eq ArgValue(True)', 'KeywordArgument <- Ident Eq ArgValue(True)', '@inspect %k="value"\n'],
     ['EscapeOrder', stringLine, reversedString, '@inspect path="a\\"b"\n'],
   ];
   const peg = process.env.PEG_HS ?? 'peg-hs';
@@ -83,12 +83,12 @@ export function verifyQuoted({ here, work, generated, model, original, lean, gro
     let ast = model;
     if (name === 'EscapeOrder') {
       ast = ast.split('\n').map(row => row.includes('name := "StringLit"')
-        ? row.replace(/(\.star \(\.choice \[)(\[\.lit .*?\.any\]), (\[\.notPred .*?\.any\])(\]\))/, '$1$3, $2$4') : row).join('\n');
+        ? row.replace(/(\.star \(\.choice \[)(\[\.lit .*?\.choice .*?\]\]), (\[\.notPred .*?\.any\])(\]\))/, '$1$3, $2$4') : row).join('\n');
       assert.notEqual(ast, model, 'the actual StringLit AST order must change');
       ast = ast.replace('def stringLitEscapeFirst : Bool := true', 'def stringLitEscapeFirst : Bool := false');
     } else {
       ast = ast.split('\n').map(row => row.includes('name := "KeywordArgument"')
-        ? name === 'Value' ? row.replace('.ref "ArgValue" []', '.ref "Word" []')
+        ? name === 'Value' ? row.replace('.ref "ArgValue" ["True"]', '.ref "Word" []')
           : row.replace('.ref "Word" []', '.ref "Ident" []') : row).join('\n');
     }
     assert.notEqual(ast, model);

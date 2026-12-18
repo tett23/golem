@@ -7,7 +7,7 @@ set_option autoImplicit false
 def Fields (fields : List Element) : Prop :=
   ∃ name middle children,
     fields = [.node "KeywordArgument" (.token "Word" name :: .token "Eq" middle :: children)] ∧
-      ValueFields children
+      KeywordValueFields children
 
 private theorem leaf_fields (name : String) (fuel : Nat) (input rest : List Char)
     (fields : List Element) (tokenFlag : Generated.pegGrammar.tokens.contains name = true)
@@ -29,14 +29,21 @@ theorem keyword_shape (fuel : Nat) (input : List Char) :
   unfold keyword
   split
   · trivial
-  · unfold body
+  · unfold bodyEnv
     rw [QuotedArgumentRules.keyword_found]
+    have htpl : (QuotedArgumentRules.keywordLayout (QuotedArgumentRules.sourceRule "KeywordArgument")).templateParams = [] := by rfl
+    have hpar : (QuotedArgumentRules.keywordLayout (QuotedArgumentRules.sourceRule "KeywordArgument")).params = [] := by rfl
+    have halts : (QuotedArgumentRules.keywordLayout (QuotedArgumentRules.sourceRule "KeywordArgument")).alts.map (·.items) =
+        [QuotedArgumentRules.keywordItems] := by rfl
+    dsimp only
+    rw [htpl, hpar, halts]
+    dsimp only [List.isEmpty, List.mapM, List.mapM.loop, List.length, beq_self_eq_true, ite_true, List.zip, List.zipWith]
     change Valid Fields (finish Generated.pegGrammar "KeywordArgument" input
-      (choices _ [QuotedArgumentRules.keywordItems] input))
-    simp only [QuotedArgumentRules.keywordItems,choices,KeywordTrace.sequence]
+      (choicesEnv [] _ [QuotedArgumentRules.keywordItems] input))
+    simp only [QuotedArgumentRules.keywordItems,choicesEnv,KeywordTrace.sequenceEnv]
     simp only [show ("Word" == "ArgValue") = false by decide,
       show ("Eq" == "ArgValue") = false by decide,show ("ArgValue" == "ArgValue") = true by decide,
-      List.isEmpty,Bool.false_and,Bool.true_and,if_false,if_true]
+      show (["True"] == ["True"]) = true by decide,Bool.false_and,Bool.true_and,if_false,if_true]
     cases wordHit : leaf Generated.pegGrammar (fuel-2) "Word" [] input with
     | error e => trivial
     | ok wordAnswer => cases wordAnswer with
@@ -109,18 +116,25 @@ def Corresponds (fields : List Element) (rest : List Char)
       result = .ok (some (rest,[(name,.word chars)]))) ∨
   (∃ name middle chars,
     fields = [.node "KeywordArgument" [.token "Word" name,.token "Eq" middle,.token "StringLit" chars]] ∧
-      result = .ok (some (rest,[(name,.string (KeywordLowering.unquote chars))])))
+      result = .ok (some (rest,[(name,.string (KeywordLowering.unquote chars))]))) ∨
+  (∃ name middle chars,
+    fields = [.node "KeywordArgument" [.token "Word" name,.token "Eq" middle,.token "SymbolLit" chars]] ∧
+      result = .ok (some (rest,[])))
 
 private theorem lower_corresponds (result : Result) (rest : List Char) (fields : List Element)
     (hit : result = .ok (some (rest,fields))) (shape : Fields fields) :
     Corresponds fields rest (KeywordTrace.lower result) := by
   obtain ⟨name,middle,children,eq,shape⟩ := shape
-  rcases shape with ⟨chars,childEq⟩ | ⟨chars,childEq⟩
+  rcases shape with (⟨chars,childEq⟩ | ⟨chars,childEq⟩) | ⟨chars,childEq⟩
   · apply Or.inl
     refine ⟨name,middle,chars,?_,?_⟩
     · rw [eq,childEq]
     · rw [hit,eq,childEq]; rfl
-  · apply Or.inr
+  · apply Or.inr; apply Or.inl
+    refine ⟨name,middle,chars,?_,?_⟩
+    · rw [eq,childEq]
+    · rw [hit,eq,childEq]; rfl
+  · apply Or.inr; apply Or.inr
     refine ⟨name,middle,chars,?_,?_⟩
     · rw [eq,childEq]
     · rw [hit,eq,childEq]; rfl

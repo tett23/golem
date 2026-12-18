@@ -27,8 +27,8 @@ import CstRender
 `;
   writeFileSync(join(work,'ArgumentLosslessRuntime.lean'),runtime);compile('ArgumentLosslessRuntime');
   const reversed=keyword.replace('wrap grammar name input rest []','[Element.token name (consumed input rest).reverse]');assert.notEqual(reversed,keyword);
-  const dropped=argument.replace('else KeywordTrace.body grammar "Argument"','else (KeywordTrace.body grammar "Argument"')
-    .replace('else KeywordTrace.leaf grammar (fuel-2) name args source) input','else KeywordTrace.leaf grammar (fuel-2) name args source) input).map (Option.map fun (rest,_) => (rest,[]))');assert.notEqual(dropped,argument);
+  const dropped=argument.replace('else KeywordTrace.bodyEnv grammar [] "Argument" args','else (KeywordTrace.bodyEnv grammar [] "Argument" args')
+    .replace('else KeywordTrace.leaf grammar (fuel-2) name childArgs source) input','else KeywordTrace.leaf grammar (fuel-2) name childArgs source) input).map (Option.map fun (rest,_) => (rest,[]))');assert.notEqual(dropped,argument);
   for(const [name,keywordModel,argumentModel] of [['ReverseLeaf',reversed,argument],['DropArgumentFields',keyword,dropped]]){
     const directory=join(work,'argument-lossless-'+name);mkdirSync(directory);
     writeFileSync(join(directory,'KeywordTraceModel.lean'),keywordModel);compile('KeywordTraceModel',{directory,output:true});
@@ -41,7 +41,7 @@ import CstRender
   const rows=compile('ArgumentLosslessFixtures').trim().split('\n').map(JSON.parse);assert.equal(rows.length,argumentLosslessCases.length*2);
   const grammar=join(work,'ArgumentLosslessNative.hpeg'),input=join(work,'ArgumentLosslessNative.gm');
   writeFileSync(grammar,original.replace('%syntax\n','%syntax\n%entry ArgumentProbe\n%entry ArgValueProbe\n%token LosslessSuffix\n')+
-    '\nArgumentProbe :: ()\nArgumentProbe <- Argument LosslessSuffix !. { () }\nArgValueProbe :: ()\nArgValueProbe <- ArgValue LosslessSuffix !. { () }\nLosslessSuffix :: ()\nLosslessSuffix <- .* { () }\n');
+    '\nArgumentProbe :: ()\nArgumentProbe <- Argument(False) LosslessSuffix !. { () }\nArgValueProbe :: ()\nArgValueProbe <- ArgValue(False) LosslessSuffix !. { () }\nLosslessSuffix :: ()\nLosslessSuffix <- .* { () }\n');
   let successes=0,scopeControls=0;
   for(const row of rows){
     writeFileSync(input,row.text);

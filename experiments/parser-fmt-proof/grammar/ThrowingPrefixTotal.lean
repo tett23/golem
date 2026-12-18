@@ -226,29 +226,30 @@ theorem generated_range_opening (env : PegModel.Params) (input : List Char) (fue
       (if "...".toList.isPrefixOf input then .error "label: range_end" else .ok none) := by
   exact throwing_prefix_choice Generated.pegGrammar env fuel "..." "'...'" "range_end" input
 
-private def lineEnd : PegModel.Expr := .choice [[.lit "\n" "'\\n'"], [.notPred .any]]
+private def lineEnd : PegModel.Expr := .choice [[.ref "Nl" []], [.notPred .any]]
 private def slashLineEnd : PegModel.Expr := .choice [[.lit "\\" "'\\\\'", lineEnd]]
 
 private def endsLine : List Char → Bool
-  | [] | '\n' :: _ => true
+  | [] | '\n' :: _ | '\r' :: '\n' :: _ => true
   | _ => false
 
 private theorem slash_line_end_guard (input : List Char) (fuel : Nat) :
-    PegModel.recognizeEnv Generated.pegGrammar [] (fuel+6) (.andPred slashLineEnd) input =
+    PegModel.recognizeEnv Generated.pegGrammar [] (fuel+8) (.andPred slashLineEnd) input =
       .ok (if "\\".toList.isPrefixOf input && endsLine (input.drop 1) then some input else none) := by
-  have parse : PegModel.recognizeEnv Generated.pegGrammar [] (fuel+5) slashLineEnd input =
+  have parse : PegModel.recognizeEnv Generated.pegGrammar [] (fuel+7) slashLineEnd input =
       .ok (if "\\".toList.isPrefixOf input then
         match input.drop 1 with
         | [] => some []
+        | '\r' :: '\n' :: rest => some rest
         | '\n' :: rest => some rest
         | _ => none
       else none) := by
     change PegModel.runChoices (fun items => PegModel.runSequence
-      (fun env e x => PegModel.recognizeEnv Generated.pegGrammar env (fuel+4) e x) _ [] items input)
+      (fun env e x => PegModel.recognizeEnv Generated.pegGrammar env (fuel+6) e x) _ [] items input)
       [[.lit "\\" "'\\\\'", lineEnd]] = _
-    have lit := PegModelTest.literal_total Generated.pegGrammar [] (fuel+3) "\\" "'\\\\'" input
+    have lit := PegModelTest.literal_total Generated.pegGrammar [] (fuel+5) "\\" "'\\\\'" input
     have size : "\\".toList.length = 1 := rfl
-    have endAt := PegModelTest.newline_or_eof Generated.pegGrammar [] (fuel+1)
+    have endAt := PegModelTest.generated_newline_or_eof [] fuel
     cases hit : "\\".toList.isPrefixOf input with
     | false => simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, lit, hit]; rfl
     | true =>
@@ -257,24 +258,39 @@ private theorem slash_line_end_guard (input : List Char) (fuel : Nat) :
         | cons c rest =>
             by_cases nl : c = '\n'
             · subst c; simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, lit, hit, size, lineEnd, endAt, tail]; rfl
-            · simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, lit, hit, size, lineEnd, endAt, tail, nl]; rfl
-  change (match PegModel.recognizeEnv Generated.pegGrammar [] (fuel+5) slashLineEnd input with
+            · by_cases hr : c = '\r'
+              · subst hr
+                cases rest with
+                | nil => simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, lit, hit, size, lineEnd, endAt, tail, nl]; rfl
+                | cons c2 rest2 =>
+                    by_cases h2 : c2 = '\n'
+                    · subst h2; simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, lit, hit, size, lineEnd, endAt, tail]; rfl
+                    · simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, lit, hit, size, lineEnd, endAt, tail, h2]; rfl
+              · simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, lit, hit, size, lineEnd, endAt, tail, nl, hr]; rfl
+  change (match PegModel.recognizeEnv Generated.pegGrammar [] (fuel+7) slashLineEnd input with
     | .error reason => if PegModel.isLabelFailure reason then Except.ok none else Except.error reason
     | .ok none => Except.ok none
     | .ok (some _) => Except.ok (some input)) = _
   rw [parse]
   cases "\\".toList.isPrefixOf input <;> cases input.drop 1 with
   | nil => rfl
-  | cons c rest => by_cases h : c = '\n' <;> simp_all [endsLine]
+  | cons c rest =>
+      by_cases h : c = '\n'
+      · subst h; simp [endsLine]
+      · by_cases hr : c = '\r'
+        · subst hr; cases rest with
+          | nil => simp [endsLine]
+          | cons c2 rest2 => by_cases h2 : c2 = '\n' <;> simp [endsLine, h2]
+        · simp [endsLine, h, hr]
 
 theorem generated_row_break (env : PegModel.Params) (input : List Char) (fuel : Nat) :
-    PegModel.recognizeEnv Generated.pegGrammar env (fuel+8) (.ref "RowBreak" []) input =
+    PegModel.recognizeEnv Generated.pegGrammar env (fuel+10) (.ref "RowBreak" []) input =
       (if "\\".toList.isPrefixOf input && endsLine (input.drop 1) then .error "label: hard_break" else .ok none) := by
   change PegModel.runChoices (fun items => PegModel.runSequence
-    (fun env e x => PegModel.recognizeEnv Generated.pegGrammar env (fuel+6) e x) _ [] items input)
+    (fun env e x => PegModel.recognizeEnv Generated.pegGrammar env (fuel+8) e x) _ [] items input)
     [[.andPred slashLineEnd, .ref "BadBreak" []]] = _
   have guardAt := slash_line_end_guard input fuel
-  have badAt := generated_bad_break input fuel
+  have badAt := generated_bad_break input (fuel+2)
   cases a : "\\".toList.isPrefixOf input <;> cases b : endsLine (input.drop 1) <;>
     simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, guardAt, badAt, a, b] <;> rfl
 

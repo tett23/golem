@@ -9,11 +9,12 @@ def noKeyword : Expr := .notPred (.choice [[.ref "Word" [], .ref "Eq" []]])
 def noDoubleSplat : Expr := .notPred (.lit "**[" "'**['")
 def noSplat : Expr := .notPred (.ref "Splat" [])
 def branches : List (List Expr) :=
-  [[noComment,noKeyword,noDoubleSplat,.ref "SplatArgument" []],
-   [noComment,noKeyword,noSplat,.ref "Argument" []]]
+  [[.semanticPred true " allowSymbol ",.ref "Ws" [],.andPred (.ref "SymbolLit" []),.ref "Argument" ["True"]],
+   [.ref "Sp" [],noComment,noKeyword,noDoubleSplat,.ref "SplatArgument" []],
+   [.ref "Sp" [],noComment,noKeyword,noSplat,.ref "Argument" ["False"]]]
 def layout (source : Rule) : Rule :=
-  {name := "PosArg",line := source.line,params := [],templateParams := [],resultType := "()",
-   alts := ([0,1] : List Nat).map fun index =>
+  {name := "PosArg",line := source.line,params := ["allowSymbol"],templateParams := [],resultType := "()",
+   alts := ([0,1,2] : List Nat).map fun index =>
      {line := (source.alts[index]?.map (·.line)).getD 0,items := (branches[index]?).getD [],
       action := source.alts[index]?.bind (·.action),constructor := none}}
 

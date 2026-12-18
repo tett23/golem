@@ -111,17 +111,18 @@ theorem I1_I2_generated_code (ind fuel : Nat) (input : List Char) :
   recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 3) (.ref "CodeBlock" ["ind"]) input =
     next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Ind" ["ind"]) input) (fun rest0 =>
     next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Fence" []) rest0) (fun rest1 =>
-    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.opt (.ref "Lang" [])) rest1) (fun rest2 =>
-    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Arguments" []) rest2) (fun rest3 =>
-    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Sp" []) rest3) (fun rest4 =>
-    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Nl" []) rest4) (fun rest5 =>
-    next (RuleRepetition.scan (fun n => recognizeEnv Generated.pegGrammar [("ind", ind)] n ((.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]]))) (fuel + 1) rest5) (fun rest6 =>
-    recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.label (.choice [[.ref "CodeClose" ["ind"]]]) "code_close") rest6))))))) := by
-  change recognizeEnv _ [("ind", ind)] (fuel + 2) (.choice [[.ref "Ind" ["ind"], .ref "Fence" [], .opt (.ref "Lang" []), .ref "Arguments" [], .ref "Sp" [], .ref "Nl" [], .star (.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]]), .label (.choice [[.ref "CodeClose" ["ind"]]]) "code_close"]]) input = _
-  change runChoices (fun xs => runSequence (fun sc item rest => recognizeEnv Generated.pegGrammar sc (fuel + 1) item rest) _ [("ind", ind)] xs input) [[.ref "Ind" ["ind"], .ref "Fence" [], .opt (.ref "Lang" []), .ref "Arguments" [], .ref "Sp" [], .ref "Nl" [], .star (.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]]), .label (.choice [[.ref "CodeClose" ["ind"]]]) "code_close"]] = _
-  have rep6 := RuleRepetition.star Generated.pegGrammar [("ind", ind)] ((.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]])) (fuel + 1)
+    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.notPred (.choice [[.ref "ProseLang" [], .ref "Sp" [], .ref "Nl" []]])) rest1) (fun rest2 =>
+    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.opt (.ref "Lang" [])) rest2) (fun rest3 =>
+    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Arguments" ["False"]) rest3) (fun rest4 =>
+    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Sp" []) rest4) (fun rest5 =>
+    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Nl" []) rest5) (fun rest6 =>
+    next (RuleRepetition.scan (fun n => recognizeEnv Generated.pegGrammar [("ind", ind)] n ((.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]]))) (fuel + 1) rest6) (fun rest7 =>
+    recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.label (.choice [[.ref "CodeClose" ["ind"]]]) "code_close") rest7)))))))) := by
+  change recognizeEnv _ [("ind", ind)] (fuel + 2) (.choice [[.ref "Ind" ["ind"], .ref "Fence" [], .notPred (.choice [[.ref "ProseLang" [], .ref "Sp" [], .ref "Nl" []]]), .opt (.ref "Lang" []), .ref "Arguments" ["False"], .ref "Sp" [], .ref "Nl" [], .star (.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]]), .label (.choice [[.ref "CodeClose" ["ind"]]]) "code_close"]]) input = _
+  change runChoices (fun xs => runSequence (fun sc item rest => recognizeEnv Generated.pegGrammar sc (fuel + 1) item rest) _ [("ind", ind)] xs input) [[.ref "Ind" ["ind"], .ref "Fence" [], .notPred (.choice [[.ref "ProseLang" [], .ref "Sp" [], .ref "Nl" []]]), .opt (.ref "Lang" []), .ref "Arguments" ["False"], .ref "Sp" [], .ref "Nl" [], .star (.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]]), .label (.choice [[.ref "CodeClose" ["ind"]]]) "code_close"]] = _
+  have rep7 := RuleRepetition.star Generated.pegGrammar [("ind", ind)] ((.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]])) (fuel + 1)
   simp only [runChoices,foldChoice,List.foldlM,bind_pure]
   rw [UnboundSequenceTotal.sequence _ _ _ _ _ (by simp)]
-  simp only [follow_next,follow_end,next_end,rep6]
+  simp only [follow_next,follow_end,next_end,rep7]
 
 end BlockComposition
