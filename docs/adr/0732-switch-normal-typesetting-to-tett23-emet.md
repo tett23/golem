@@ -1,6 +1,6 @@
 # ADR 0732: 通常組版の Emet 評価経路を tett23/emet へ切り替える
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

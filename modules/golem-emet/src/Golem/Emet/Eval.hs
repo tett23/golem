@@ -52,7 +52,7 @@ import Data.STRef (STRef, modifySTRef', newSTRef, readSTRef, writeSTRef)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Emet.Core
-import Golem.Emet.Host (HostReference)
+import Golem.Emet.Host (BookSettings (..), Handlers (..), HostReference, defaultBookSettings, noHandlers, settingConstructor, stepLimit)
 import Golem.Emet.Prim (PrimStop (..), PrimValue (..), runPrim)
 import Golem.Emet.Syntax (BinOp (..), Loc (..), Name, binOpText)
 import Golem.Emet.Types (CompatibleName (..))
@@ -78,11 +78,7 @@ data Result
 
 type Globals = Map GKey Global
 
-{- | The most steps of one call from .gm (docs/adr/0160): about three times
-the largest work measured, a tail recursion of ten million calls.
--}
-stepLimit :: Int64
-stepLimit = 100000000
+-- | 'stepLimit' is re-exported from 'Golem.Emet.Host'.
 
 -- | The most frames of calls that are not tail calls.
 depthLimit :: Int
@@ -180,40 +176,8 @@ the function when it is not the span of the call: the value of @filter@
 of the item of [[filters]] for a filter (root ADR 0609). @settings@ are
 the settings of the book the requirement @setting@ reads (root ADR 0614).
 -}
-data Handlers = Handlers
-  { handleFile :: Text -> Maybe Text,
-    handleNode :: Integer -> Maybe SrcSpan,
-    handleCaller :: Maybe SrcSpan,
-    handleSettings :: !BookSettings
-  }
 
-{- | The settings of the book that @Setting.writingMode@ and
-@Setting.verticalNumbers@ read (root ADR 0614): the values of
-@writing-mode@ and @vertical-numbers@ as the context of a plugin has them
-(docs/adr/0121), @horizontal@ and @kanji-digits@ for instance.
--}
-data BookSettings = BookSettings
-  { bookWritingMode :: !Text,
-    bookVerticalNumbers :: !Text
-  }
-  deriving stock (Eq, Show)
-
--- | The built-in default of the settings: horizontal writing and kanji (root ADR 0614).
-defaultBookSettings :: BookSettings
-defaultBookSettings = BookSettings "horizontal" "kanji"
-
-{- | The constructor of @Golem.Setting@ of a value of a setting: its words
-between @-@, each with its head in upper case, joined (@kanji-digits@ is
-@KanjiDigits@, root ADR 0614).
--}
-settingConstructor :: Text -> Text
-settingConstructor = T.concat . map (\w -> T.toUpper (T.take 1 w) <> T.drop 1 w) . T.splitOn "-"
-
-{- | No file: every File.read is E05104; no node came in; the settings are
-the built-in default, as in the REPL (root ADR 0614).
--}
-noHandlers :: Handlers
-noHandlers = Handlers (const Nothing) (const Nothing) Nothing defaultBookSettings
+-- | 'Handlers' and 'BookSettings' are re-exported from 'Golem.Emet.Host'.
 
 {- | Calls a top-level function with arguments. @at@ is the span of the
 call in .gm, where the limits and the cycles of bindings are reported;

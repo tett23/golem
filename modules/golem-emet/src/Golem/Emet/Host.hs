@@ -8,6 +8,7 @@ module Golem.Emet.Host
   ( BundledAction (..),
     BundledPhase (..),
     BundledHandler (..),
+    BundledResult,
     HostRequest (..),
     HostEffect (..),
     effectName,
@@ -15,13 +16,31 @@ module Golem.Emet.Host
     TableRead (..),
     TableMaterial (..),
     HostReference (..),
+    SourceProblem (..),
+    EmbedValue (..),
+    Req (..),
+    showReq,
+    BookSettings (..),
+    defaultBookSettings,
+    settingConstructor,
+    Handlers (..),
+    noHandlers,
+    fileHandlers,
+    stepLimit,
+    runBundled,
+    runBundledWithLimit,
+    runBundledInlinesWithLimit,
+    runBundledBodyWithLimit,
   )
 where
 
 import Data.Int (Int64)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Text (Text)
-import Golem.Doc.IR (Block, Inline, Table)
-import Golem.Syntax (Diagnostic)
+import Data.Text qualified as T
+import Golem.Doc.IR (Block (..), BlockBody (..), ChannelBlock (..), Inline, Table)
+import Golem.Syntax (Diagnostic, Severity (..), SrcSpan, diagnostic)
 
 data BundledAction
   = CollectImport
@@ -104,3 +123,178 @@ effectName = \case
   AssetEffect -> "asset"
   NotesEffect -> "notes"
   DiagnosticsEffect -> "diagnostics"
+
+-- | Why a source file could not be read: missing or outside the project root.
+data SourceProblem = MissingFile | OutsideRoot
+  deriving stock (Eq, Show)
+
+-- | Decoded value exchanged with @tett23/emet@ over CBOR.
+data EmbedValue
+  = ValUnit
+  | ValBool !Bool
+  | ValInt !Integer
+  | ValRat !Rational
+  | ValChar !Char
+  | ValString !Text
+  | ValSymbol !Text
+  | ValTuple ![EmbedValue]
+  | ValList ![EmbedValue]
+  | ValCon !Text ![EmbedValue]
+  | ValInlines ![Inline]
+  | ValBlocks ![Block]
+  deriving stock (Eq, Show)
+
+-- | A requirement of a function signature.
+data Req = ReqFile !Text | ReqCommand | ReqSetting !Text | ReqHost !HostEffect
+  deriving stock (Eq, Ord, Show)
+
+-- | Human-readable representation of a 'Req'.
+showReq :: Req -> Text
+showReq = \case
+  ReqFile p -> "file \"" <> p <> "\""
+  ReqCommand -> "command"
+  ReqSetting s -> "setting \"" <> s <> "\""
+  ReqHost h -> effectName h
+
+-- | Book settings exposed to @Golem.Setting@ (root ADR 0614).
+data BookSettings = BookSettings
+  { bookWritingMode :: !Text,
+    bookVerticalNumbers :: !Text
+  }
+  deriving stock (Eq, Show)
+
+-- | Default book settings: horizontal writing and kanji (root ADR 0614).
+defaultBookSettings :: BookSettings
+defaultBookSettings = BookSettings "horizontal" "kanji"
+
+-- | Convert a kebab-case setting value to its @Golem.Setting@ constructor name.
+settingConstructor :: Text -> Text
+settingConstructor = T.concat . map (\w -> T.toUpper (T.take 1 w) <> T.drop 1 w) . T.splitOn "-"
+
+-- | Host handlers provided to Emet evaluation.
+data Handlers = Handlers
+  { handleFile :: Text -> Maybe Text,
+    handleNode :: Integer -> Maybe SrcSpan,
+    handleCaller :: Maybe SrcSpan,
+    handleSettings :: !BookSettings,
+    handleCommand :: Text -> IO (Integer, [Diagnostic])
+  }
+
+-- | Default handlers with no files and default book settings.
+noHandlers :: Handlers
+noHandlers = Handlers (const Nothing) (const Nothing) Nothing defaultBookSettings (\_ -> pure (0, []))
+
+-- | Handlers backed by an in-memory map of required file contents.
+fileHandlers :: Map Text Text -> Handlers
+fileHandlers m = noHandlers {handleFile = (`Map.lookup` m)}
+
+-- | Default evaluation step limit.
+stepLimit :: Int64
+stepLimit = 100000000
+
+-- | Result of running a bundled Emet command.
+type BundledResult state a = (Either Diagnostic a, state, [Diagnostic], Int64)
+
+-- | Run a bundled block command with the default 'stepLimit'.
+runBundled :: BundledAction -> BundledPhase -> BundledHandler state -> SrcSpan -> state -> (Either Diagnostic [Block], state, [Diagnostic])
+runBundled action phase handler at initial =
+  let (res, st, ds, _) = runBundledWithLimit stepLimit action phase handler at initial
+   in (res, st, ds)
+
+-- | Run a bundled block command with an explicit step limit.
+runBundledWithLimit :: Int64 -> BundledAction -> BundledPhase -> BundledHandler state -> SrcSpan -> state -> BundledResult state [Block]
+runBundledWithLimit limit action phase handler at initial = case action of
+  CollectImport
+    | phase == CollectDependencies ->
+        case runHostRequest handler DeclareImport initial of
+          (Left d, _, ds) -> (Left d, initial, ds, 0)
+          (Right (), st1, ds) -> (Right [], st1, ds, 0)
+    | otherwise -> (Left (wrongPhaseError at), initial, [], 0)
+  BindImport
+    | phase == EvaluateManuscript ->
+        case runHostRequest handler LookupImportExports initial of
+          (Left d, _, ds) -> (Left d, initial, ds, 0)
+          (Right found, st1, ds1) ->
+            case runHostRequest handler (BindImportExports found) st1 of
+              (Left d, _, ds2) -> (Left d, initial, ds1 <> ds2, 0)
+              (Right (), st2, ds2) -> (Right [], st2, ds1 <> ds2, 0)
+    | otherwise -> (Left (wrongPhaseError at), initial, [], 0)
+  BuildTable
+    | phase == EvaluateManuscript ->
+        case runHostRequest handler ReadTable initial of
+          (Left d, _, ds) -> (Left d, initial, ds, 0)
+          (Right (TableReady ts), st1, ds) ->
+            (Right [Block at Nothing Nothing (TableBlock t) | t <- ts], st1, ds, 0)
+          (Right TableNotFound, st1, ds) -> (Right [], st1, ds, 0)
+          (Right TableRejected, st1, ds) -> (Right [], st1, ds, 0)
+    | otherwise -> (Left (wrongPhaseError at), initial, [], 0)
+  BuildContents
+    | phase == EvaluateManuscript ->
+        (Right [Block at Nothing Nothing (ChannelOutput (TocOutput 2))], initial, [], 0)
+    | otherwise -> (Left (wrongPhaseError at), initial, [], 0)
+  SetVariable
+    | phase == EvaluateManuscript ->
+        case runHostRequest handler (BindVariableValue limit) initial of
+          (Left d, _, ds) -> (Left d, initial, ds, 0)
+          (Right spent, st1, ds)
+            | spent < 0 -> (Left (negativeCostError at), initial, ds, 0)
+            | otherwise -> (Right [], st1, ds, spent)
+    | otherwise -> (Left (wrongPhaseError at), initial, [], 0)
+  BuildBody -> runBundledBodyWithLimit limit handler at Nothing initial
+  BuildFrameValue
+    | phase == EvaluateManuscript ->
+        case runHostRequest handler LookupFrameValue initial of
+          (Left d, _, ds) -> (Left d, initial, ds, 0)
+          (Right (Just (name, bs)), st1, ds) -> (Right [Block at Nothing Nothing (FrameBlock name bs)], st1, ds, 0)
+          (Right Nothing, st1, ds) -> (Right [], st1, ds, 0)
+    | otherwise -> (Left (wrongPhaseError at), initial, [], 0)
+  BuildPrintings
+    | phase == EvaluateManuscript ->
+        case runHostRequest handler LookupPrintingStyle initial of
+          (Left d, _, ds) -> (Left d, initial, ds, 0)
+          (Right (Just rows), st1, ds) ->
+            (Right [Block at Nothing Nothing (Paragraph Nothing r) | r <- rows], st1, ds, 0)
+          (Right Nothing, st1, ds1) ->
+            case runHostRequest handler ReadPrintingContext st1 of
+              (Left d, _, ds2) -> (Left d, initial, ds1 <> ds2, 0)
+              (Right rows, st2, ds2) ->
+                (Right [Block at Nothing Nothing (Paragraph Nothing r) | r <- rows], st2, ds1 <> ds2, 0)
+    | otherwise -> (Left (wrongPhaseError at), initial, [], 0)
+  DefineNote
+    | phase == EvaluateManuscript ->
+        case runHostRequest handler (RegisterNamedNote limit) initial of
+          (Left d, _, ds) -> (Left d, initial, ds, 0)
+          (Right spent, st1, ds)
+            | spent < 0 -> (Left (negativeCostError at), initial, ds, 0)
+            | otherwise -> (Right [], st1, ds, spent)
+    | otherwise -> (Left (wrongPhaseError at), initial, [], 0)
+  ReferenceNote -> (Left (wrongKindError at), initial, [], 0)
+
+-- | Run the bundled @body@ command with an explicit step limit.
+runBundledBodyWithLimit :: Int64 -> BundledHandler state -> SrcSpan -> Maybe Text -> state -> BundledResult state [Block]
+runBundledBodyWithLimit limit handler at language initial =
+  case runHostRequest handler (EvaluateBodyContents limit language) initial of
+    (Left d, _, ds) -> (Left d, initial, ds, 0)
+    (Right (bs, spent), st1, ds)
+      | spent < 0 -> (Left (negativeCostError at), initial, ds, 0)
+      | otherwise -> (Right bs, st1, ds, spent)
+
+-- | Run a bundled inline command with an explicit step limit.
+runBundledInlinesWithLimit :: Int64 -> BundledAction -> BundledPhase -> BundledHandler state -> SrcSpan -> state -> BundledResult state [Inline]
+runBundledInlinesWithLimit _ action phase handler at initial = case action of
+  ReferenceNote
+    | phase == EvaluateManuscript ->
+        case runHostRequest handler ReferenceNamedNote initial of
+          (Left d, _, ds) -> (Left d, initial, ds, 0)
+          (Right inls, st1, ds) -> (Right inls, st1, ds, 0)
+    | otherwise -> (Left (wrongPhaseError at), initial, [], 0)
+  _ -> (Left (wrongKindError at), initial, [], 0)
+
+wrongPhaseError :: SrcSpan -> Diagnostic
+wrongPhaseError at = diagnostic "E05109" Error at "この段階では使えない組み込み命令の要求です"
+
+wrongKindError :: SrcSpan -> Diagnostic
+wrongKindError at = diagnostic "E06134" Error at "同梱の .emet の種類が呼び出しと合いません"
+
+negativeCostError :: SrcSpan -> Diagnostic
+negativeCostError at = diagnostic "E06133" Error at "組み込み命令の消費ステップ数が負です"

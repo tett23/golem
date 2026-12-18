@@ -42,7 +42,7 @@ import Golem.Emet (Program, programModules)
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Eval.Settings (isSettingCommand)
 import Golem.Eval.Value (Value)
-import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evRecheckPdfSourceFor, evReevaluate, evaluateLoose, evaluateProjectWith, keepStyles, pdfStaticDiagnostics)
+import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evRecheckPdfSourceFor, evReevaluate, evaluateLoose, evaluateProjectWithLegacyFunctions, keepStyles, pdfStaticDiagnostics)
 import Golem.Evaluate.Lint (lintEvaluated)
 import Golem.Lint
 import Golem.Lsp.FileRename qualified as Rename
@@ -159,7 +159,7 @@ fullEvaluate ws = do
             readResult <- try (filesRead disk p) :: IO (Either IOException BS.ByteString)
             pure (fmap (path,) (either (const Nothing) (either (const Nothing) Just . TE.decodeUtf8') readResult))
   settings <- Map.fromList . catMaybes <$> mapM readSetting ["style.toml", "manifest.toml"]
-  r <- evaluateProjectWith disk (wsOverlay ws) Dev (wsRoot ws)
+  r <- evaluateProjectWithLegacyFunctions disk (wsOverlay ws) Dev (wsRoot ws)
   let ws' = ws {wsFullEvaluations = wsFullEvaluations ws + 1, wsSettings = settings}
   pure . rememberFunctions . rebuildLines $ case r of
     Left f -> refreshLoose ws' {wsEvaluated = Nothing, wsProjectErrors = pfDiagnostics f, wsProjectSources = pfSources f}
@@ -186,7 +186,7 @@ renameWorkspace ws operations = do
 check.
 -}
 rememberFunctions :: Workspace -> Workspace
-rememberFunctions ws = ws {wsLastFunctions = (wsEvaluated ws >>= evFunctions) <|> wsLastFunctions ws}
+rememberFunctions ws = ws {wsLastFunctions = (wsEvaluated ws >>= evLegacyFunctions) <|> wsLastFunctions ws}
 
 -- | Line indexes of the project's sources, of every edited file, and of the files read for @table and @listing.
 rebuildLines :: Workspace -> Workspace
@@ -352,12 +352,12 @@ or the one the last evaluation read.
 emetText :: Workspace -> FilePath -> Maybe Text
 emetText ws path
   | not (isEmet path) = Nothing
-  | otherwise = Map.lookup path (wsOverlay ws) <|> (wsEvaluated ws >>= evFunctions >>= \p -> (\(_, t, _) -> t) <$> Map.lookup path (programModules p))
+  | otherwise = Map.lookup path (wsOverlay ws) <|> (wsEvaluated ws >>= evLegacyFunctions >>= \p -> (\(_, t, _) -> t) <$> Map.lookup path (programModules p))
 
 -- | Emet modules reached by the project, including their imports.
 emetSourceFiles :: Workspace -> [FilePath]
 emetSourceFiles ws =
-  maybe [] (Map.keys . programModules) (wsEvaluated ws >>= evFunctions)
+  maybe [] (Map.keys . programModules) (wsEvaluated ws >>= evLegacyFunctions)
 
 sourceOf :: Workspace -> FilePath -> Maybe Source
 sourceOf ws path = case wsEvaluated ws >>= \e -> fmap (e,) (findSource e path) of

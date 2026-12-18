@@ -114,7 +114,7 @@ library
 common driver-suite
   hs-source-dirs:   test
   if !arch(wasm32)
-    ghc-options:    -threaded "-with-rtsopts=-N"
+    ghc-options:    -threaded "-with-rtsopts=-N" "-with-rtsopts=-N"
   -- the debug RTS, with the flag alone (root ADR 0523)
   if flag(debug-rts)
     ghc-options:    -debug
@@ -428,7 +428,7 @@ test-suite golem-driver-parallel-test
   -- wasm32 has no threaded runtime: -threaded does not link there, and
   -- -N needs it (docs/adr/0293)
   if !arch(wasm32)
-    ghc-options:    -threaded "-with-rtsopts=-N"
+    ghc-options:    -threaded "-with-rtsopts=-N" "-with-rtsopts=-N"
   -- the debug RTS, with the flag alone (root ADR 0523)
   if flag(debug-rts)
     ghc-options:    -debug

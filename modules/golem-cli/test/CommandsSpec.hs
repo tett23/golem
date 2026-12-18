@@ -268,7 +268,7 @@ standaloneSvgTests =
           golemAt root args >>= (@?= (ExitSuccess, svg, "")),
       testCase "root ADR 0584 I2, I3, A1, A3: Emet dimensions, alternate text, and a positive hairline survive export" $
         withSystemTempDirectory "golem-standalone-svg" $ \root -> do
-          writeUtf8 (root </> "art.emet") "import Golem.Layout\npub block art :: Layout.Drawing\nart = Layout.Drawing 100 60 \"Shapes < & >\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 0.00002)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]\n"
+          writeUtf8 (root </> "art.emet") "import golem_host\n@block\npub art :: Drawing\nart = Drawing 100 60 \"Shapes < & >\" [Path Nothing (Just (layout::stroke :black 0.00002)) [layout::moveTo 1 2, layout::lineTo 10 20]]\n"
           writeUtf8 (root </> "paint.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
           let args = ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
           (code, svg, errors) <- golemAt root args
@@ -284,7 +284,7 @@ standaloneSvgTests =
           readFile (root </> "out.svg") >>= (@?= svg),
       testCase "root ADR 0584 I2, I3, A2: a radial gradient and its local transform round trip" $
         withSystemTempDirectory "golem-svg-gradient" $ \root -> do
-          writeUtf8 (root </> "art.emet") "import Golem.Layout\npub block art :: Layout.Drawing\nart = Layout.Drawing 100 90 \"Gradient\" [Layout.Group (Layout.Translate 4 8) [Layout.Path (Just (Layout.GradientFill \"focal\")) Nothing [Layout.MoveTo 3 4, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath]]]\n"
+          writeUtf8 (root </> "art.emet") "import golem_host\n@block\npub art :: Drawing\nart = Drawing 100 90 \"Gradient\" [Group (Translate 4 8) [Path (Just (GradientFill :focal)) Nothing [layout::moveTo 3 4, layout::curveTo 2 8 16 20 24 12, layout::closePath]]]\n"
           writeUtf8 (root </> "paint.toml") (unlines ["[color.swatches]", "black = { cmyk = [0, 0, 0, 100] }", "white = { cmyk = [0, 0, 0, 0] }", "[gradients.focal]", "kind = \"radial\"", "center = [\"10pt\", \"11pt\"]", "radius = \"12pt\"", "stops = [{ at = 0, color = \"black\" }, { at = 1, color = \"white\" }]"])
           (code, svg, errors) <- golemAt root ["svg", "art.emet", "--entry", "art", "--style", "paint.toml"]
           assertEqual errors ExitSuccess code
@@ -297,12 +297,13 @@ standaloneSvgTests =
         withSystemTempDirectory "golem-svg-gradients" $ \root -> do
           writeUtf8 (root </> "art.emet") $
             unlines
-              [ "import Golem.Layout",
-                "pub block art :: Layout.Drawing",
-                "art = Layout.Drawing 100 90 \"Curved gradients\" [",
-                "  Layout.Group (Layout.Translate 4 8) [",
-                "    Layout.Path (Just (Layout.GradientFill \"axial\")) Nothing [Layout.MoveTo 3 4, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath],",
-                "    Layout.Path (Just (Layout.GradientFill \"focal\")) Nothing [Layout.MoveTo 45 4, Layout.CurveTo 42 8 56 20 64 12, Layout.ClosePath]",
+              [ "import golem_host",
+                "@block",
+                "pub art :: Drawing",
+                "art = Drawing 100 90 \"Curved gradients\" [",
+                "  Group (Translate 4 8) [",
+                "    Path (Just (GradientFill :axial)) Nothing [layout::moveTo 3 4, layout::curveTo 2 8 16 20 24 12, layout::closePath],",
+                "    Path (Just (GradientFill :focal)) Nothing [layout::moveTo 45 4, layout::curveTo 42 8 56 20 64 12, layout::closePath]",
                 "  ]",
                 "]"
               ]
@@ -347,7 +348,7 @@ standaloneSvgTests =
       testCase "root ADR 0584 I1, I2, A1: a manuscript imports and places a local Emet drawing" $
         withSystemTempDirectory "golem-svg-source-import" $ \root -> do
           writeUtf8 (root </> "art.gm") "@import art.emet * as art\n\n@path d=\"M 1 2 L 3 4\" unit=pt\n\n@art.draw\n"
-          writeUtf8 (root </> "art.emet") "import Golem.Layout\npub block draw :: Layout.Drawing\ndraw = Layout.Drawing 9 8 \"Imported figure\" [Layout.Path Nothing (Just (Layout.Stroke \"black\" 1)) [Layout.MoveTo 5 6, Layout.LineTo 8 9]]\n"
+          writeUtf8 (root </> "art.emet") "import golem_host\n@block\npub draw :: Drawing\ndraw = Drawing 9 8 \"Imported figure\" [Path Nothing (Just (layout::stroke :black 1)) [layout::moveTo 5 6, layout::lineTo 8 9]]\n"
           writeUtf8 (root </> "paint.toml") "[color.swatches]\nblack = { cmyk = [0, 0, 0, 100] }\n"
           (code, svg, errors) <- golemAt root ["svg", "art.gm", "--width", "100pt", "--height", "60pt", "--style", "paint.toml"]
           assertEqual errors ExitSuccess code
@@ -357,7 +358,7 @@ standaloneSvgTests =
       testCase "root ADR 0584 I4: invalid export preserves the destination" $
         withSystemTempDirectory "golem-standalone-svg" $ \root -> do
           writeUtf8 (root </> "art.gm") "Body text.\n"
-          writeUtf8 (root </> "art.emet") "import Golem.Block\npub block text :: Blocks\ntext = []\n"
+          writeUtf8 (root </> "art.emet") "import golem_host\n@block\npub text :: Blocks\ntext = []\n"
           writeUtf8 (root </> "out.svg") "previous"
           forM_
             [ ("art.gm", ["--width", "0pt", "--height", "60pt"]),
@@ -470,15 +471,17 @@ writeFigureProject root = do
   writeUtf8 (root </> "b.gm") "Two.\n"
   writeUtf8 (root </> "gallery.emet") $
     unlines
-      [ "import Golem.Block",
-        "import Golem.Layout",
-        "pub block draw :: Rat -> Layout.Drawing",
+      [ "import golem_host",
+        "@block",
+        "pub draw :: Rat -> Drawing",
         "draw x = drawAt x (:ink)",
-        "pub block glow :: Rat -> Layout.Drawing",
+        "@block",
+        "pub glow :: Rat -> Drawing",
         "glow x = drawAt x (:glow)",
-        "drawAt :: Rat -> Symbol -> Layout.Drawing",
-        "drawAt x gradient = Layout.Drawing 100 60 \"Native alt\" [Layout.Path (Just (Layout.GradientFill gradient)) Nothing [Layout.MoveTo x 2, Layout.CurveTo 2 8 16 20 24 12, Layout.ClosePath], Layout.Path Nothing (Just (Layout.Stroke (:black) 0.125)) [Layout.MoveTo 1 2, Layout.LineTo 10 20]]",
-        "pub block empty :: Blocks",
+        "drawAt :: Rat -> Symbol -> Drawing",
+        "drawAt x gradient = Drawing 100 60 \"Native alt\" [Path (Just (GradientFill gradient)) Nothing [layout::moveTo x 2, layout::curveTo 2 8 16 20 24 12, layout::closePath], Path Nothing (Just (layout::stroke (:black) 0.125)) [layout::moveTo 1 2, layout::lineTo 10 20]]",
+        "@block",
+        "pub empty :: Blocks",
         "empty = []"
       ]
   writeUtf8 (root </> "style.toml") $

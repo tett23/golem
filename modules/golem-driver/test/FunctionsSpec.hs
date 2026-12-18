@@ -12,9 +12,10 @@ import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Golem.Doc.IR
 import Golem.Driver
-import Golem.Emet (Result (..), callFunction, defaultBookSettings)
+import Golem.Emet.Embed (EmbedArg (..), EmbedCallConfig (..), EmbedValue (..), callEntryWithConfig, defaultEmbedCallConfig)
+import Golem.Emet.Gm (EmbedProgram (..))
+import Golem.Emet.Host (defaultBookSettings)
 import Golem.Eval.File.Context (EvalResult (erDocument))
-import Golem.Eval.Value (Value (..))
 import Golem.Evaluate.Functions
 import Golem.Project (Project (..), ProjectFailure (..), loadProjectWith)
 import Golem.Project.Files (diskFiles)
@@ -59,7 +60,7 @@ functionsOf tmp roots =
     Right p -> loadFunctions (diskFiles tmp) Map.empty (FileId 1000000) (projectManifest p) roots
 
 readA :: BS.ByteString
-readA = "import Golem.File\npub f :: Nat -> <file \"data/a.tsv\"> String\nf _ = File.read \"data/a.tsv\"\n"
+readA = "import golem_host\npub f :: Nat -> <GolemFile> String\nf _ = file::read \"data/a.tsv\"\n"
 
 functionsTests :: TestTree
 functionsTests =
@@ -71,7 +72,7 @@ functionsTests =
           codesOf (lfDiagnostics lf) @?= ["E05104"]
           let msg = T.concat (map diagMessage (lfDiagnostics lf))
           assertBool (T.unpack msg) ("file = [\"data/a.tsv\"]" `T.isInfixOf` msg)
-          map (spanStart . diagSpan) (lfDiagnostics lf) @?= [T.length (fst (T.breakOn "file" (T.pack "import Golem.File\npub f :: Nat -> <file \"data/a.tsv\"> String")))],
+          map (spanStart . diagSpan) (lfDiagnostics lf) @?= [T.length (fst (T.breakOn "\"data/a.tsv\"" (T.pack "import golem_host\npub f :: Nat -> <GolemFile> String\nf _ = file::read \"data/a.tsv\"\n")))],
       testCase "a requirement of an imported .emet is checked too, and the line names the key" $
         withFunctions "[functions.requires]\nfile = [\"data/b.tsv\"]\n" [("fn.emet", "import \"lib/a.emet\"\ng :: Nat\ng = 1\n"), ("lib/a.emet", readA), ("data/b.tsv", "b\n")] $ \tmp -> do
           lf <- functionsOf tmp ["fn.emet"]
@@ -110,7 +111,7 @@ functionsTests =
           rf <- required tmp
           codesOf (rqDiagnostics rf) @?= []
           r <- callA tmp rf
-          r @?= Right (RPrim (VString "a\tb\nc\td\n")),
+          r @?= Right (ValString "a\tb\nc\td\n"),
       testCase "two calls read the same text, though the file changes between them, in parallel as in sequence" $
         withFunctions "[functions.requires]\nfile = [\"data/a.tsv\"]\n" [("fn.emet", readA), ("data/a.tsv", "one\n")] $ \tmp -> do
           rf <- required tmp
@@ -122,7 +123,7 @@ functionsTests =
             _ <- forkIO (callA tmp rf >>= evaluate . (\r -> length (show r) `seq` r) >>= putMVar var)
             pure var
           parallel <- mapM takeMVar vars
-          first @?= Right (RPrim (VString "one\n"))
+          first @?= Right (ValString "one\n")
           second @?= first
           parallel @?= replicate 4 first,
       testCase "the files of [functions.requires] are watched with the files of @table" $
@@ -132,7 +133,7 @@ functionsTests =
             Right e -> assertBool (show (evTableFiles e)) ("data/a.tsv" `elem` evTableFiles e),
       testCase "root ADR 0570 A1: a table and imports preserve semantic output and discovered dependencies" $
         let chapter = "@import values.gm { amount as price }\n@import math.emet * as math\n\n[= price] / [= math.next(8)]\n\n@table rows.tsv align=left,right\n"
-            inputs = [("values.gm", "@set amount = 12\n"), ("math.emet", "pub fn next :: Nat -> Nat\nnext n = n + 1\n"), ("rows.tsv", "key\tvalue\n\t2\n")]
+            inputs = [("values.gm", "@set amount = 12\n"), ("math.emet", "pub next :: Nat -> Nat\nnext n = n + 1\n"), ("rows.tsv", "key\tvalue\n\t2\n")]
          in withChapters "" [("a.gm", chapter)] inputs $ \tmp ->
               evaluateProject Dev tmp >>= \case
                 Left f -> assertFailure (show (pfDiagnostics f))
@@ -154,7 +155,7 @@ functionsTests =
                   assertBool "the table and Emet are watched" (all (`Set.member` evTableFiles e) ["rows.tsv", "math.emet"]),
       testCase "root ADR 0570 A2: File.read uses the public requirements after a bundled import" $
         let chapter = "@import fn.emet * as reader\n\n[= reader.readWord(0)]\n"
-            source = "import Golem.File\npub fn readWord :: Nat -> <file \"words.txt\"> String\nreadWord _ = File.read \"words.txt\"\n"
+            source = "import golem_host\npub readWord :: Nat -> <GolemFile> String\nreadWord _ = file::read \"words.txt\"\n"
          in withChapters "" [("a.gm", chapter)] [("fn.emet", source), ("words.txt", "lark")] $ \tmp -> do
               projectCodes tmp >>= assertBool "the unlisted path is rejected" . elem "E05104"
               TIO.appendFile (tmp </> "manifest.toml") "\n[functions.requires]\nfile = [\"words.txt\"]\n"
@@ -184,4 +185,8 @@ functionsTests =
       lf <- functionsOf tmp ["fn.emet"]
       case lfProgram lf of
         Nothing -> assertFailure (show (lfDiagnostics lf)) >> fail "unreachable"
-        Just p -> pure (callFunction (requirementHandlers defaultBookSettings rf) p (mkSpan (FileId 0) 0 0) "fn.emet" "f" [RPrim (VNat 0)])
+        Just p -> case Map.lookup "fn.emet" (epEntries p) of
+          Nothing -> assertFailure "missing fn.emet entry" >> fail "unreachable"
+          Just entry ->
+            let cfg = defaultEmbedCallConfig {eccHandlers = requirementHandlers defaultBookSettings rf}
+             in fmap fst <$> callEntryWithConfig entry cfg "f" [ArgNat 0]

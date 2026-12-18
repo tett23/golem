@@ -39,14 +39,14 @@ tooTall n = ("G07042", "表の " <> T.pack (show n) <> " 行目が見出しの�
 functions :: BS.ByteString
 functions =
   TE.encodeUtf8 . T.unlines $
-    [ "import Golem.Inline",
-      "import Golem.Block",
+    [ "",
       "",
-      "pub block \"headed\" headed :: Blocks",
-      "headed = [Block.TableBlock (Block.Table [Block.AlignDefault] [] Nothing False Nothing [Inline.text \"h\"] [[Inline.text \"" <> tall <> "\"]])]",
       "",
-      "pub block \"blank\" blank :: Blocks",
-      "blank = [Block.TableBlock (Block.Table [Block.AlignDefault] [] Nothing False Nothing [[]] [[Inline.text \"" <> tall <> "\"]])]"
+      "@block(\"headed\")\npub headed :: Blocks",
+      "headed = [TableBlock (Table [AlignDefault] [] Nothing False Nothing [inline::text \"h\"] [[inline::text \"" <> tall <> "\"]])]",
+      "",
+      "@block(\"blank\")\npub blank :: Blocks",
+      "blank = [TableBlock (Table [AlignDefault] [] Nothing False Nothing [[]] [[inline::text \"" <> tall <> "\"]])]"
     ]
 
 -- | A source that calls a block command of functions.

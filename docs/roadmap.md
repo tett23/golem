@@ -62,9 +62,8 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### Emet の関数
 
-- **tett23/emet への評価経路の切り替え**：`tett23/emet` の静的ライブラリの埋め込み（`Golem.Emet.Embed`）と prelude は導入済みである（[root ADR 0659](adr/0659-embed-tett23-emet.md)）。機能の移し先、`golem migrate` の規則、診断のコードの廃止、`.gm` から呼ぶ関数の評価の切り替えと Haskell 実装の撤去は、続きの ADR で決める。
-- **Emet の評価器のリストのパターンと値の写しの線形の費用**：評価器でリストを `(x : xs)` で分けるパターンは、一度の照合でリストの長さに比例して働くので、このパターンで書いた `List.map` は要素の数の二乗の時間になる。main の 1887b5d5c で、`List.map` を 25,000、50,000、100,000 要素に当てると、ビルドがそれぞれ 2.3 秒、8.9 秒、36.7 秒かかった。また、評価器の値を `Result` に写す `toResult` は、共有した値を参照ごとに別の節に写して共有をほどく。延べの大きさが 2^30 の値を上限 1 億で比べたビルドは、最大の residency が 2.29 GB だった。どちらも新しい ADR で直し、直した後に [root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md) の A2 を測り直す。
-- **`.gm` に返す値の延べの大きさの上限（未実装）**：Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べ、超えたら E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。実装は入ったが、受けいれ条件 A2 の `@fn.big 200000 10` が 10 秒以内に終わることを満たしていない。上の評価器の項目を直した後に測り直す。
+- **tett23/emet への評価経路の切り替え**：通常組版（`golem build`）の `.gm` から呼ぶ Emet 関数の評価を `Golem.Emet.Embed` へ切り替えた（[root ADR 0732](adr/0732-switch-normal-typesetting-to-tett23-emet.md)）。LSP、REPL、および lint の切り替え（[root ADR 0733](adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md)）と Haskell 実装の撤去（[root ADR 0734](adr/0734-remove-legacy-haskell-emet-interpreter.md)）が続く。
+- **`.gm` に返す値の延べの大きさの上限（未実装）**：Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べ、超えたら E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。`tett23/emet` 経路の `max_return_spread` 接続は完了しており、受けいれ条件 A2 の `@fn.big 200000 10` の計測結果を別途記録する。
 ### DNP の RIP 検査に向けた特色と加工版
 
 - **DNP での実機 RIP 検査とプリセット登録**：[root ADR 0667](adr/0667-verified-printer-presets.md) が定めた検証手順に従い、DNP への入稿形式と正式な版名を確認した上で、抜き、重ね刷り、濃度と総インキ量の境界を含む見本を作る。

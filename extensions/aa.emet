@@ -1,5 +1,3 @@
-import Golem.Inline
-import Golem.Block
 
 -- AA（文字で描いた絵）を崩さずに組むブロック命令（root ADR 0602）。
 -- 原稿では `@import functions/aa.emet { aa }` で取り込む。
@@ -9,27 +7,35 @@ import Golem.Block
 -- 残すときは、本体をコードブロック（```）で書く。font を省くと code の役割
 -- （無ければ本文の役割）で組む。alt は絵の読みで、省くと警告（G02349）が出る。
 -- min-scale は縮める倍率の下限の目安で、これより小さく縮めると警告（G07167）が出る。
-pub block aa :: (font :: String = "") -> (alt :: String = "") -> ("min-scale" :: Rat = 0.5) -> Blocks -> Blocks
-aa font alt minScale body = [Block.TextArtBlock (List.concatMap linesOf body) (optional font) (optional alt) minScale]
+import golem_host
+
+@block
+@defaults(font = "", alt = "", minScale = 0.5)
+pub aa :: String -> String -> Rat -> Blocks -> Blocks
+aa font alt minScale body = [TextArtBlock (List.concatMap linesOf body) (optionalSymbol font) (optional alt) minScale]
 
 -- 空の文字列は、書かなかったものとする。
+optionalSymbol :: String -> Maybe Symbol
+optionalSymbol "" = Nothing
+optionalSymbol s = Just (Symbol.fromString s)
+
 optional :: String -> Maybe String
 optional "" = Nothing
 optional s = Just s
 
 -- 本体のブロックの行。
-linesOf :: Block.Block -> List String
-linesOf (Block.Paragraph _ xs) = List.map Inline.plain (splitLines xs [] [])
-linesOf (Block.KeyedParagraph _ _ xs) = List.map Inline.plain (splitLines xs [] [])
-linesOf (Block.CodeBlock (Block.Code _ _ _ _ _ ls _)) = List.map codeText ls
+linesOf :: Block -> List String
+linesOf (Paragraph _ xs) = List.map inline::plain (splitLines xs [] [])
+linesOf (KeyedParagraph _ _ xs) = List.map inline::plain (splitLines xs [] [])
+linesOf (CodeBlock (Code _ _ _ _ _ ls _)) = List.map codeText ls
 linesOf _ = []
 
-codeText :: Block.CodeLine -> String
-codeText (Block.CodeLine t _ _ _ _) = t
+codeText :: CodeLine -> String
+codeText (CodeLine t _ _ _ _) = t
 
 -- インラインの列を強制改行で分ける。current は今の行の要素（後ろから）、
 -- done はできた行（後ろから）。
 splitLines :: Inlines -> Inlines -> List Inlines -> List Inlines
 splitLines [] current done = List.reverse (List.reverse current : done)
-splitLines (Inline.LineBreak : rest) current done = splitLines rest [] (List.reverse current : done)
+splitLines (LineBreak : rest) current done = splitLines rest [] (List.reverse current : done)
 splitLines (x : rest) current done = splitLines rest (x : current) done

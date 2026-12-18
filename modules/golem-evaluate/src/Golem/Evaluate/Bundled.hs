@@ -13,8 +13,6 @@ import Data.Int (Int64)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Golem.Doc.IR (Block, Inline)
-import Golem.Emet (runBundled, runBundledBodyWithLimit, runBundledInlinesWithLimit, runBundledWithLimit)
-import Golem.Emet.Eval (stepLimit)
 import Golem.Emet.Host
 import Golem.Eval.File.Context (EvalContext (..), ImportExports (..), M, St (..), TableAsset (..))
 import Golem.Project.Imports (ImportSite (..))

@@ -43,7 +43,7 @@ import Golem.Emet.Embed (EmbedDiagnostic (..))
 import Golem.Emet.Wasm (compileEmetToWasm)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
-import Golem.Evaluate.Functions (formatFunctionFile)
+import Golem.Evaluate.Functions (formatFunctionFileIO)
 import Golem.Evaluate.Lint (lintProject)
 import Golem.Fixtures.Aozora (AozoraMode (..))
 import Golem.Fmt (FormatResult (..), formatTable, formatWithOptions, preprocess)
@@ -1180,11 +1180,12 @@ formatFiles check files0 = do
             FmtSource -> formatOne opts path bytes src
     formatOne opts path bytes src
       -- a .emet, through golem-driver (docs/adr/0162)
-      | ".emet" `isSuffixOf` path = case formatFunctionFile src of
-          Left ds -> do
-            putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
-            pure False
-          Right out -> written path bytes out
+      | ".emet" `isSuffixOf` path =
+          formatFunctionFileIO path src >>= \case
+            Left ds -> do
+              putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
+              pure False
+            Right out -> written path bytes out
       | otherwise = case formatWithOptions opts src of
           Unformattable ds -> do
             let fid = FileId 0

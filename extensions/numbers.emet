@@ -1,15 +1,15 @@
 -- 数の書き方：3 桁ごとのカンマ、金額、万と億の単位、漢数字。
 -- 原稿では `@import functions/numbers.emet * as numbers` で取り込む。
 
-import Golem.Inline
-
 -- 3 桁ごとにカンマを入れた数。
 -- >>> [= numbers.commas(1234567)]
 -- 1,234,567
 -- >>> [= numbers.commas(980)]
 -- 980
-pub fn commas :: Nat -> String
-commas n = n < 1000 ? String.fromNat n : commas (div n 1000) ++ "," ++ pad3 (n % 1000)
+pub commas :: Nat -> String
+commas n = case n < 1000 of {
+  True -> String.fromNat n; False -> commas (div n 1000) ++ "," ++ pad3 (n % 1000)
+}
 
 pad3 :: Nat -> String
 pad3 n
@@ -26,7 +26,7 @@ pad3 n
 -- 3億
 -- >>> [= numbers.withUnits(9999)]
 -- 9999
-pub fn withUnits :: Nat -> String
+pub withUnits :: Nat -> String
 withUnits 0 = "0"
 withUnits n = unitGroups n 0 ""
 
@@ -49,8 +49,12 @@ bigUnit i = case List.at i ["", "万", "億", "兆", "京"] of {
 -- 1,980円
 -- >>> [numbers.yen 125000000 units=true]
 -- 1億2500万円
-pub inline yen :: Nat -> (units :: Bool = False) -> Inlines
-yen n units = Inline.text ((units ? withUnits n : commas n) ++ "円")
+@inline
+@defaults(units = False)
+pub yen :: Nat -> Bool -> Inlines
+yen n units = inline::text ((case units of {
+  True -> withUnits n; False -> commas n
+}) ++ "円")
 
 -- 位取りの漢数字（千二百三十四）。0 は〇、京の位まで。
 -- 原稿からは呼べず、ほかの .emet のファイルが使う。数を漢数字で組む

@@ -20,7 +20,7 @@ requires = []
 license = "MIT"
 permissions = []
 [recipes.files]
-"colophon.emet" = "6ed1bb3b4f0e12f4e0bc2baf53307fca756197e25e778ba6655bb984b5e72eb8"
+"colophon.emet" = "a263dde5da043c4d3802f7887f54cc1df67e809d5668fd69e020840a344fb98c"
 
 [[recipes]]
 id = "dates"
@@ -30,7 +30,7 @@ requires = []
 license = "MIT"
 permissions = []
 [recipes.files]
-"dates.emet" = "de42acf4e2899bba88e00baf6c7798c70fce792a45ae8bf8ea728586dce6aee3"
+"dates.emet" = "a7d78d19536f3d4990ba4a549ecd886a263ccc1a394454845b2c892a8f39abc5"
 
 [[recipes]]
 id = "figure-coords-caption"
@@ -64,7 +64,7 @@ requires = []
 license = "MIT"
 permissions = []
 [recipes.files]
-"number-sugar.emet" = "8dd5502b8954841e4b09694b9a6370fd555a46317aa74464562e6b8dc0d1aee8"
+"number-sugar.emet" = "d4cbf713d4b7746ecf6abdf26d81ae701ce2b78a7ba6cce362c8c2fe49eaea96"
 
 [[recipes]]
 id = "numbers"
@@ -74,7 +74,7 @@ requires = []
 license = "MIT"
 permissions = []
 [recipes.files]
-"numbers.emet" = "041817451ba7a1e7b2ee408838d14e6a5f7b18b77aa96402ecf43ab4f861dcdd"
+"numbers.emet" = "5fb64161bcc731bd870295e717ad6ecf35a58047f5a99ee4e586273492e8a538"
 
 [[recipes]]
 id = "table-header-sum"
@@ -96,4 +96,4 @@ requires = []
 license = "MIT"
 permissions = []
 [recipes.files]
-"text.emet" = "1866cbccfab9c33d8191367c98e34fd7ecccaff68a7515aec096642f2f5184ed"
+"text.emet" = "903d6895d8b88db4a1c7c397dc44ace62d33dcf65fa35bf2aaf4f02d16b0b6c5"

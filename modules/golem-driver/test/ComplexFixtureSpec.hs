@@ -191,8 +191,8 @@ common =
     ("index marks in a heading, a footnote and a table cell", \s -> lineWith "#" "[index" s && any ("[index " `T.isInfixOf`) (commands "note" s) && lineWith "|" "[index" s),
     ("the index", \s -> "@index" `elem` map T.strip (gmLines s)),
     ("the bibliography of CSL-JSON", \s -> hasGm "@bibliography" s && "bibliography" `T.isInfixOf` srcManifest s),
-    ("an inline and a block function of .emet", \s -> "pub inline" `T.isInfixOf` srcEmet s && "pub block" `T.isInfixOf` srcEmet s && hasGm "@import " s),
-    ("a function that reads a TSV with File.read and makes a table", \s -> "File.read" `T.isInfixOf` srcEmet s && "Block.table" `T.isInfixOf` srcEmet s && ".tsv" `T.isInfixOf` srcManifest s),
+    ("an inline and a block function of .emet", \s -> "@inline" `T.isInfixOf` srcEmet s && "@block" `T.isInfixOf` srcEmet s && hasGm "@import " s),
+    ("a function that reads a TSV with file::read and makes a table", \s -> "file::read" `T.isInfixOf` srcEmet s && "block::table" `T.isInfixOf` srcEmet s && ".tsv" `T.isInfixOf` srcManifest s),
     ( "a centred title, a signature at the end of the line and a quote spaced and indented on both sides (docs/adr/0189)",
       \s ->
         styleValue "[paragraph-styles.title]" "align" s == Just "\"center\""
@@ -200,7 +200,7 @@ common =
           && all (\k -> isJust (styleValue "[paragraph-styles.quote]" k s)) ["indent", "end-indent", "space-before", "space-after"]
           && all (\n -> lineStarts ("@style :" <> n) s) ["title", "signature", "quote"]
     ),
-    ("a filter of [[filters]] that changes headings", \s -> "[[filters]]" `T.isInfixOf` srcManifest s && "pub filter" `T.isInfixOf` srcEmet s && "Block.Heading" `T.isInfixOf` srcEmet s),
+    ("a filter of [[filters]] that changes headings", \s -> "[[filters]]" `T.isInfixOf` srcManifest s && "@filter" `T.isInfixOf` srcEmet s && "Heading" `T.isInfixOf` srcEmet s),
     ("[fonts.code] with the same two fonts as [fonts.body], and no G08008", \s -> tableBody "[fonts.code]" s /= [] && tableBody "[fonts.code]" s == tableBody "[fonts.body]" s),
     ("no sidenotes: no [sidenotes] and no [sidenote ...] (G07157)", \s -> not (any (("[sidenotes" `T.isPrefixOf`) . fst) (srcStyle s)) && null (commands "sidenote" s))
   ]

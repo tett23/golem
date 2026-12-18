@@ -1,4 +1,4 @@
-pub fn label :: Nat -> String
+pub label :: Nat -> String
 label price = yen (withTax price) ++ "（税込）"
   where {
     withTax p = div (p * 110) 100

@@ -18,7 +18,8 @@ import Golem.Assemble (Book (..))
 import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR
 import Golem.Driver
-import Golem.Emet (SourceProblem (..), loadProgram, programRequirements)
+import Golem.Emet.Gm (embedProgramRequirements, loadEmbedProgram)
+import Golem.Emet.Host (SourceProblem (..))
 import Golem.Font (GlyphOutline (..), OutlineSegment (..))
 import Golem.Layout.Japanese (BoxKind (..), boxKind)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), lineItems)
@@ -221,9 +222,9 @@ kaomojiAaEmojiTests =
         files <- libraryFiles
         let table = Map.fromList (zip (map fst files) (zip (map FileId [1 ..]) (map snd files)))
             source p = pure (maybe (Left MissingFile) Right (Map.lookup p table))
-        (ds, program) <- loadProgram source ["functions/kaomoji.emet", "functions/aa.emet", "functions/emoji.emet"]
+        (ds, program) <- loadEmbedProgram source ["functions/kaomoji.emet", "functions/aa.emet", "functions/emoji.emet"]
         [d | d <- ds, diagSeverity d == Error] @?= []
-        maybe (assertFailure "no program") (\p -> programRequirements p @?= []) program
+        maybe (assertFailure "no program") (\p -> embedProgramRequirements p @?= []) program
     ]
   where
     isUnit c = boxKind c `elem` [KindUnitIdeograph, KindUnitWestern, KindUnitUprightIdeograph, KindUnitUprightWestern]

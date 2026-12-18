@@ -1,16 +1,15 @@
 -- Book filters: they rewrite the chapters of the whole book at once,
 -- listed in `[[book-filters]]` of manifest.toml (root ADR 0610).
 
-import Golem.Inline
-import Golem.Block
-import Golem.File
-import "fn/lib.emet"
+import golem_host
+import "lib.emet"
 
 -- Ruby on the first occurrence in the whole book of each word of
 -- data/words.tsv (word, reading): the words seen go on from one chapter to
 -- the next. Headings are left alone.
-pub book "first-ruby" firstRuby :: List Blocks -> <file "data/words.tsv"> List Blocks
-firstRuby chapters = rubyChapters (longestFirst (pairs (File.read "data/words.tsv"))) [] chapters
+@book("first-ruby")
+pub firstRuby :: List Blocks -> <GolemFile> List Blocks
+firstRuby chapters = rubyChapters (longestFirst (pairs (file::read "data/words.tsv"))) [] chapters
 
 rubyChapters :: List (String, String) -> List String -> List Blocks -> List Blocks
 rubyChapters _ _ [] = []
@@ -25,20 +24,21 @@ rubyText table seen s = rubyGo table seen s "" [] False
 
 rubyGo :: List (String, String) -> List String -> String -> String -> Inlines -> Bool -> (Maybe Inlines, List String)
 rubyGo table seen rest acc out changed
-  | String.length rest == 0 = (changed ? Just (out ++ flush acc) : Nothing, seen)
+  | String.length rest == 0 = (case changed of { True -> Just (out ++ flush acc); False -> Nothing }, seen)
   | otherwise = case firstMatch table rest of {
-    Just (w, r) -> List.any (same w) seen ? rubyGo table seen (String.drop (String.length w) rest) (acc ++ w) out changed : rubyGo table (w : seen) (String.drop (String.length w) rest) "" (out ++ flush acc ++ Inline.ruby r (Inline.text w)) True
+    Just (w, r) -> case List.any (same w) seen of { True -> rubyGo table seen (String.drop (String.length w) rest) (acc ++ w) out changed; False -> rubyGo table (w : seen) (String.drop (String.length w) rest) "" (out ++ flush acc ++ inline::ruby r (inline::text w)) True }
     Nothing -> rubyGo table seen (String.drop 1 rest) (acc ++ String.take 1 rest) out changed
   }
 
 flush :: String -> Inlines
 flush "" = []
-flush s = Inline.text s
+flush s = inline::text s
 
 -- The terms of data/terms.tsv (term, explanation) that some chapter uses,
 -- listed at the end of the last chapter in the order of the file.
-pub book "glossary" glossary :: List Blocks -> <file "data/terms.tsv"> List Blocks
-glossary chapters = appendLast (listOf (List.select (used (textsOf chapters)) (pairs (File.read "data/terms.tsv")))) chapters
+@book("glossary")
+pub glossary :: List Blocks -> <GolemFile> List Blocks
+glossary chapters = appendLast (listOf (List.select (used (textsOf chapters)) (pairs (file::read "data/terms.tsv")))) chapters
 
 -- The strings of the texts of every chapter, headings too.
 textsOf :: List Blocks -> List String
@@ -57,10 +57,10 @@ used texts (term, _) = List.any (String.contains term) texts
 
 listOf :: List (String, String) -> Blocks
 listOf [] = []
-listOf terms = Block.paragraph (Inline.text "用語の一覧") ++ List.concatMap entry terms
+listOf terms = block::paragraph (inline::text "用語の一覧") ++ List.concatMap entry terms
 
 entry :: (String, String) -> Blocks
-entry (term, explanation) = Block.paragraph (Inline.text (term ++ "：" ++ explanation))
+entry (term, explanation) = block::paragraph (inline::text (term ++ "：" ++ explanation))
 
 appendLast :: Blocks -> List Blocks -> List Blocks
 appendLast _ [] = []

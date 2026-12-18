@@ -8,16 +8,16 @@ module SugarFiltersSpec (sugarFiltersTests) where
 import Control.Monad (forM, forM_)
 import Data.ByteString qualified as BS
 import Data.Char (isDigit)
+import Data.List (find)
 import Data.Map.Strict qualified as Map
-import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Driver
-import Golem.Emet (SourceProblem (..), loadProgram, programModInfos, programRequirements)
-import Golem.Emet.Check (FunInfo (..), ModInfo (..))
-import Golem.Emet.Types (Req (..), Row (..), Scheme (..), Ty (..))
+import Golem.Emet.Embed (EmbedExport (..), ResolvedExport (..))
+import Golem.Emet.Gm (embedProgramExports, embedProgramRequirements, loadEmbedProgram)
+import Golem.Emet.Host (SourceProblem (..))
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Syntax
@@ -195,19 +195,16 @@ sugarFiltersTests =
         files <- libraryFiles
         let table = Map.fromList (zip (map fst files) (zip (map FileId [1 ..]) (map snd files)))
             source p = pure (maybe (Left MissingFile) Right (Map.lookup p table))
-        (ds, program) <- loadProgram source ["functions/number-sugar.emet", "functions/ruby-sugar.emet", "functions/emoji-sugar.emet"]
+        (ds, program) <- loadEmbedProgram source ["functions/number-sugar.emet", "functions/ruby-sugar.emet", "functions/emoji-sugar.emet"]
         [d | d <- ds, diagSeverity d == Error] @?= []
         case program of
           Nothing -> assertFailure "no program"
           Just p -> do
-            programRequirements p @?= []
-            let requirementsOf path name = case Map.lookup name . miFuns =<< Map.lookup path (programModInfos p) of
-                  Just fi -> let Scheme _ (Row lead _) ty = fiScheme fi in Just (Set.toList (lead <> arrows ty))
-                  Nothing -> Nothing
-                arrows = \case
-                  TF _ (Row reqs _) next -> reqs <> arrows next
-                  _ -> Set.empty
-            requirementsOf "functions/number-sugar.emet" "numberSugar" @?= Just [ReqCommand]
-            requirementsOf "functions/ruby-sugar.emet" "rubySugar" @?= Just []
-            requirementsOf "functions/emoji-sugar.emet" "emojiSugar" @?= Just []
+            embedProgramRequirements p @?= []
+            let sigOf path name =
+                  exSignature . reExport
+                    <$> find (\r -> reSourceName r == name) (Map.findWithDefault [] path (embedProgramExports p))
+            fmap ("<GolemCommand>" `T.isInfixOf`) (sigOf "functions/number-sugar.emet" "numberSugar") @?= Just True
+            fmap ("<" `T.isInfixOf`) (sigOf "functions/ruby-sugar.emet" "rubySugar") @?= Just False
+            fmap ("<" `T.isInfixOf`) (sigOf "functions/emoji-sugar.emet" "emojiSugar") @?= Just False
     ]

@@ -7,27 +7,28 @@
 -- 残し、一つごとに警告（G02348）を出す。
 -- >>> [emoji: 完成しました :tada:]
 -- 完成しました 🎉
-import Golem.Inline
-import "functions/emoji-names.emet"
+import golem_host
+import "./emoji-names.emet"
 
-pub inline emoji :: Inlines -> Inlines
+@inline
+pub emoji :: Inlines -> <GolemInline> Inlines
 emoji xs = List.concatMap replaceIn xs
 
 -- 文字列の中を置き換え、文字スタイルなどの中にも及ぼす。
-replaceIn :: Inline.Inline -> Inlines
-replaceIn (Inline.Text s) = scan False (String.chars s) [] []
-replaceIn (Inline.CharStyle n ys) = [Inline.CharStyle n (emoji ys)]
-replaceIn (Inline.Color n ys) = [Inline.Color n (emoji ys)]
-replaceIn (Inline.Kenten k ys) = [Inline.Kenten k (emoji ys)]
-replaceIn (Inline.Link u ys) = [Inline.Link u (emoji ys)]
-replaceIn (Inline.Lang l ys) = [Inline.Lang l (emoji ys)]
+replaceIn :: Inline -> <GolemInline> Inlines
+replaceIn (Text s) = scan False (String.chars s) [] []
+replaceIn (CharStyle n ys) = [CharStyle n (emoji ys)]
+replaceIn (Color n ys) = [Color n (emoji ys)]
+replaceIn (Kenten k ys) = [Kenten k (emoji ys)]
+replaceIn (Link u ys) = [Link u (emoji ys)]
+replaceIn (Lang l ys) = [Lang l (emoji ys)]
 replaceIn x = [x]
 
 -- 文字を前から読む。before は前の文字が英数字か、plain はまだ出していない
 -- 文字（後ろから）、out は出したインライン（後ろから）。
-scan :: Bool -> List Char -> List Char -> Inlines -> Inlines
+scan :: Bool -> List Char -> List Char -> Inlines -> <GolemInline> Inlines
 scan _ [] plain out = List.reverse (flush plain out)
-scan before (':' : rest) plain out = case (before ? Nothing : shortcodeAt rest []) of {
+scan before (':' : rest) plain out = case (case before of { True -> Nothing; False -> shortcodeAt rest [] }) of {
   Just (name, after) -> scan False after [] (List.reverse (emojiFor name) ++ flush plain out)
   Nothing -> scan False rest (':' : plain) out
 }
@@ -36,20 +37,20 @@ scan _ (c : rest) plain out = scan (alnum c) rest (c : plain) out
 -- まだ出していない文字を、文字列のインラインにして出す。
 flush :: List Char -> Inlines -> Inlines
 flush [] out = out
-flush plain out = Inline.Text (String.fromChars (List.reverse plain)) : out
+flush plain out = Text (String.fromChars (List.reverse plain)) : out
 
 -- 前の `:` の後ろの名前と、後ろの `:` の後ろの文字。後ろの `:` の後ろが
 -- 英数字なら短縮名ではない。
 shortcodeAt :: List Char -> List Char -> Maybe (String, List Char)
 shortcodeAt [] _ = Nothing
-shortcodeAt (':' : after) name = (List.isEmpty name || startsAlnum after) ? Nothing : Just (String.fromChars (List.reverse name), after)
-shortcodeAt (c : more) name = nameChar c ? shortcodeAt more (c : name) : Nothing
+shortcodeAt (':' : after) name = case (List.isEmpty name || startsAlnum after) of { True -> Nothing; False -> Just (String.fromChars (List.reverse name), after) }
+shortcodeAt (c : more) name = case nameChar c of { True -> shortcodeAt more (c : name); False -> Nothing }
 
 -- 名前の絵文字。表に無い名前は、そのまま残して警告を出す。
-emojiFor :: String -> Inlines
+emojiFor :: String -> <GolemInline> Inlines
 emojiFor name = case emojiOf name of {
-  Just e -> [Inline.Text e]
-  Nothing -> Inline.unknownEmojiShortcode (":" ++ name ++ ":")
+  Just e -> [Text e]
+  Nothing -> inline::unknownEmojiShortcode (":" ++ name ++ ":")
 }
 
 -- 短縮名の名前（前後の `:` を除いたもの）を名前の表で引いた絵文字。表に無い
@@ -59,7 +60,7 @@ emojiOf name = lookupName name emojiNames
 
 lookupName :: String -> List (String, String) -> Maybe String
 lookupName _ [] = Nothing
-lookupName name ((n, e) : rest) = n == name ? Just e : lookupName name rest
+lookupName name ((n, e) : rest) = case n == name of { True -> Just e; False -> lookupName name rest }
 
 startsAlnum :: List Char -> Bool
 startsAlnum (c : _) = alnum c

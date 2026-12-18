@@ -188,7 +188,7 @@ everyNoticeProjects =
       [ ("manifest.toml", replaceIn "[targets.pdf]\n" "" (noticeManifest extra) <> "\n[functions.requires]\nfile = [\"w.tsv\"]\n"),
         ("style.toml", horizontalStyle),
         ("a.gm", "@import f.emet * as f\n\n[f.x]\n"),
-        ("f.emet", "import Golem.Inline\npub inline x :: <file \"w.tsv\"> Inlines\nx = Inline.text \"x\"\n  where {\n    unused = 1\n  }\n"),
+        ("f.emet", "import golem_host\n@inline\npub x :: <GolemFile> Inlines\nx = inline::text \"x\"\n  where {\n    unused = 1\n  }\n"),
         ("w.tsv", "w\n")
       ],
     -- root ADR 0401: a list item larger than the empty page (G07133).
@@ -469,7 +469,7 @@ noticeTests =
               [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm"], tmTargets = ["html"]})),
                 ("style.toml", horizontalStyle <> "\n[notes]\nnumbering = \"page\"\n"),
                 ("a.gm", "@import f.emet * as f\n\nFirst[f.mark] and[note: written].\n"),
-                ("f.emet", "import Golem.Inline\npub inline mark :: Inlines\nmark = Inline.note (Inline.text \"generated\")\n")
+                ("f.emet", "@inline\npub mark :: Inlines\nmark = inline::note (inline::text \"generated\")\n")
               ]
         n <- buildNotified files id
         let warnings = filter ((== DiagnosticCode "G03259") . diagCode) (nDiagnostics n)
@@ -479,7 +479,7 @@ noticeTests =
               [ ("manifest.toml", miniManifest <> "pdfua = \"1\"\n"),
                 ("style.toml", withBodyFont horizontalStyle),
                 ("a.gm", "@import f.emet * as f\n\n# One\n\n@f.middle\n\n### Three\n"),
-                ("f.emet", "import Golem.Inline\nimport Golem.Block\npub block middle :: Blocks\nmiddle = Block.paragraph (Inline.text \"second\")\n")
+                ("f.emet", "@block\npub middle :: Blocks\nmiddle = block::paragraph (inline::text \"second\")\n")
               ]
                 <> fakeFontFiles
             jumps = filter (== "G07103") . codesOf . nDiagnostics
@@ -492,7 +492,7 @@ noticeTests =
               [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["html"]})),
                 ("style.toml", horizontalStyle <> "\n[separators.default]\nfunction = \"f.emet\"\ncommand = \"gap\"\n"),
                 ("a.gm", "First.\n\n@blank-line 15\n\n---\n\nLast.\n"),
-                ("f.emet", "import Golem.Block\npub block gap :: Blocks\ngap = [Block.BlankLines 15]\n")
+                ("f.emet", "import golem_host\n@block\npub gap :: Blocks\ngap = [BlankLines 15]\n")
               ]
         checked <- buildNotified files (\opts -> opts {optCheckOnly = True})
         let spaces = [diagSpan d | d <- nDiagnostics checked, diagCode d == DiagnosticCode "G04011"]
@@ -500,7 +500,7 @@ noticeTests =
       testCase "root ADR 0546 I2, I3: generated code uses the PDF diagnostic and direct code reaches preflight" $ do
         let generated =
               noticeProject "" "@import f.emet * as f\n\nCode: [f.snippet]\n"
-                <> [("f.emet", "import Golem.Inline\npub inline snippet :: Inlines\nsnippet = Inline.style \"code\" (Inline.text \"text\")\n")]
+                <> [("f.emet", "import golem_host\n@inline\npub snippet :: Inlines\nsnippet = inline::style :code (inline::text \"text\")\n")]
             codes = filter (== "G08008") . codesOf
         checked <- buildNotified generated (\opts -> opts {optCheckOnly = True})
         built <- buildNotified generated id
@@ -1038,7 +1038,7 @@ outputDiagnosticTests =
         ]
       $ \(source, generated) ->
         withSystemTempDirectory "golem-pdf-static-web" $ \tmp -> do
-          let emet = [("f.emet", TE.encodeUtf8 "import Golem.Inline\nimport Golem.Block\npub inline mark :: Inlines\nmark = [Inline.Sidenote [Block.Paragraph Nothing [Inline.Text \"注\"]]]\n") | generated]
+          let emet = [("f.emet", TE.encodeUtf8 "@inline\npub mark :: Inlines\nmark = [Sidenote [Paragraph Nothing [Text \"注\"]]]\n") | generated]
           writeProject tmp (miniManifest <> "\n[targets.html]\n\n[targets.epub]\n") pdfStyle source emet
           let opts = (defaultOptions tmp) {optFonts = fakeProvider}
               codes = map diagCode . filter (\d -> diagCode d == DiagnosticCode "G07032") . brDiagnostics

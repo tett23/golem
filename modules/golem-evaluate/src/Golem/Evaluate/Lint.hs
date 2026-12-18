@@ -19,6 +19,7 @@ import Golem.Evaluate.TitleFormats (titleFormatVariables)
 import Golem.Lint
 import Golem.Parser (commentBoundaryInfos)
 import Golem.Project
+import Golem.Project.Files (diskFiles)
 import Golem.Syntax
 
 {- | The diagnostics of golem lint; with @noNotices@ (--no-notices) no
@@ -28,7 +29,7 @@ and otherwise no info (docs/adr 0104).
 -}
 lintProject :: Profile -> Bool -> Bool -> FilePath -> IO (Map FileId SourceInfo, [Diagnostic])
 lintProject profile noNotices verbose root = do
-  ev <- evaluateProject profile root
+  ev <- evaluateProjectWithLegacyFunctions (diskFiles root) Map.empty profile root
   pure $ case ev of
     Left f -> (pfSources f, finish Set.empty Set.empty (pfDiagnostics f))
     Right e ->
@@ -47,7 +48,7 @@ ADR 0005, 0014). The rules of .emet (E07100 to E07102) apply to the .emet
 the project uses, when they load (docs/adr/0162).
 -}
 lintEvaluated :: Evaluated -> [Diagnostic]
-lintEvaluated e = lintGm e <> maybe [] lintProgram (evFunctions e)
+lintEvaluated e = lintGm e <> maybe [] lintProgram (evLegacyFunctions e)
 
 {- | The notices of the lint rules that golem check reports too: G05101,
 of the lines that start with a number and a period (root ADR 0647).
