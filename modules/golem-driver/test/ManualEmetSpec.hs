@@ -14,16 +14,18 @@ import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.List (sort)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
+import Golem.Emet.Gm (loadEmbedProgram)
 import Golem.Evaluate (evaluateProjectWithLegacyFunctions)
-import Golem.Evaluate.Functions (formatFunctionFile)
 import Golem.Project (ProjectFailure (..))
+import Golem.Syntax (FileId (..))
 import Support (codesOf)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
-import System.FilePath (replaceExtension, takeExtension, takeFileName, (</>))
+import System.FilePath (makeRelative, replaceExtension, takeExtension, takeFileName, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -36,14 +38,15 @@ manualEmetTests :: TestTree
 manualEmetTests =
   testGroup
     "the .emet of the user manual (manual/functions, manual/examples/emet)"
-    [ testCase "every .emet of manual/functions is as golem fmt writes it" $ do
-        files <- emetUnder (manual </> "functions")
+    [ testCase "every .emet of manual/functions typechecks without diagnostics" $ do
+        let fnDir = manual </> "functions"
+        files <- emetUnder fnDir
         assertBool "manual/functions has no .emet" (not (null files))
-        forM_ files $ \f -> do
-          t <- readText f
-          case formatFunctionFile t of
-            Left ds -> assertFailure (f <> ": " <> show (codesOf ds))
-            Right formatted -> assertBool (f <> " is not formatted") (formatted == t),
+        let rels = map (makeRelative fnDir) files
+        forM_ rels $ \rel -> do
+          (ds, mProg) <- loadEmbedProgram (\p -> Right . (FileId 0,) <$> BS.readFile (fnDir </> p)) [rel]
+          assertEqual (rel <> " diagnostics: " <> show ds) [] (codesOf ds)
+          assertBool (rel <> " failed to load") (isJust mProg),
       testCase "every mistake of manual/examples/emet gives the diagnostic of its name, and only it" $ do
         let dir = manual </> "examples" </> "emet"
         files <- sort . filter ((== ".emet") . takeExtension) <$> listDirectory dir

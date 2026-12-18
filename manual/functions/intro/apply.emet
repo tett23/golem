@@ -2,13 +2,13 @@
 signed :: Int -> String
 signed n = n < 0 ? String.fromInt n : "+" ++ String.fromInt n
 
-pub fn shifts :: Nat -> String
+pub shifts :: Nat -> String
 shifts n = signed (-1) ++ " " ++ signed n
 
 times :: Nat -> Nat -> Nat
 times a b = a * b
 
-pub fn doubled :: List Nat -> String
+pub doubled :: List Nat -> String
 doubled xs = commas (List.map (times 2) xs)
 
 commas :: List Nat -> String
