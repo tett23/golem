@@ -32,6 +32,7 @@ import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Cli.NewFile (writeNew)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
 import Golem.Cli.SuiteLock (SuiteLockCmd, runSuiteLock, suiteLockOptions)
+import Golem.Cli.Validate (ValidateFormat (..), ValidateOptions (..), validatePdfX4)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
 import Golem.Driver.Galley (GalleyRequest (..))
@@ -105,6 +106,7 @@ data Command
   | Svg FilePath SvgMode Format
   | SuiteLock SuiteLockCmd
   | Aleph AlephCommand
+  | ValidatePdfX4 ValidateOptions
 
 main :: IO ()
 main = do
@@ -318,9 +320,27 @@ commands =
         <> cmd "kinsoku" kinsokuOptions "プロジェクトの禁則とぶら下げの設定を JSON で表示する"
         <> cmd "suite-lock" (SuiteLock <$> suiteLockOptions) "suite.lock.toml の計算・確定・検査を行う"
         <> cmd "aleph" alephOptions "Aleph 連携用の検査と補助情報を出力する"
+        <> cmd "validate" validateOptions "完成したファイルを規格に照らして判定する"
     )
   where
     cmd name p desc = command name (info (p <**> helpOption) (progDesc desc))
+    validateOptions =
+      subparser
+        ( commandGroup "コマンド:"
+            <> metavar "TARGET"
+            <> cmd
+              "pdf-x4"
+              ( ValidatePdfX4
+                  <$> ( ValidateOptions
+                          <$> strArgument (metavar "FILE")
+                          <*> many (strOption (long "external-profile" <> metavar "PATH" <> help "PDF/X-4p の外部 ICC プロファイルのパス"))
+                          <*> many (strOption (long "spot-names" <> metavar "PATH" <> help "業界で認められた特色名として足す一覧のファイル"))
+                          <*> many (strOption (long "spot-words" <> metavar "PATH" <> help "特色名に使わないのがよい語として足す一覧のファイル"))
+                          <*> ((\case Human -> ValidateHuman; Json -> ValidateJson) <$> formatOpt)
+                      )
+              )
+              "完成した PDF の PDF/X-4 のファイルの要件への適合を判定する"
+        )
     alephOptions =
       Aleph
         <$> subparser
@@ -498,6 +518,7 @@ run = \case
   Svg file mode format -> svgRun file mode format
   SuiteLock sc -> runSuiteLock sc
   Aleph sub -> runAleph putHuman sub
+  ValidatePdfX4 opts -> validatePdfX4 opts
 
 -- | One versioned exchange before any output is written (root ADR 0591).
 runApprovedBuild :: FilePath -> [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> IO ExitCode

@@ -20,10 +20,14 @@ module Golem.Pdf.X4.Validate
   ( Outcome (..),
     Advice (..),
     Conclusion (..),
+    FindingDetail (..),
     RuleResult (..),
     AdviceResult (..),
     Callers (..),
+    emptyCallers,
     Validation (..),
+    ExternalProfile (..),
+    readExternalProfile,
     validate,
     preflightWithLedger,
     conclude,
@@ -32,7 +36,7 @@ where
 
 import Data.ByteString qualified as BS
 import Data.Char (isDigit, isSpace)
-import Data.Either (fromRight)
+import Data.Either (fromRight, rights)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (nub, sort)
 import Data.Map.Strict qualified as Map
@@ -46,9 +50,10 @@ import Data.Text.Normalize (NormalizationMode (NFKC), normalize)
 import Golem.Pdf.Import (ImportError (..), externalFileStream, importErrorOverLimit, readInspectionObjects)
 import Golem.Pdf.Object
 import Golem.Pdf.X4 (verifyObjects, verifyPdf)
-import Golem.Pdf.X4.Check (Location (..), Objects, X4Problem, field, name, objectNumber, order, pdfText, rawName, reasonText, string, unchecked, x4Detail, x4Ledger, x4Object, x4Page, x4Reason, x4Rule)
-import Golem.Pdf.X4.Color (decodeObjectStream, iccRegistry)
+import Golem.Pdf.X4.Check (Location (..), Objects, X4Problem, field, name, objectNumber, order, pdfText, rawName, reasonText, resolve, string, unchecked, x4Detail, x4Ledger, x4Object, x4Page, x4Reason, x4Rule)
+import Golem.Pdf.X4.Color (ExternalProfile (..), decodeObjectStream, iccRegistry, readExternalProfile)
 import Golem.Pdf.X4.Ledger
+import Golem.Pdf.X4.Xml qualified as XML
 
 -- | The state of a file rule (golem-pdf ADR 0017).
 data Outcome = Conforms | Violates | NotApplicable | Undetermined !Reason
@@ -67,12 +72,20 @@ data Conclusion
     ConformsToFileRequirements
   deriving stock (Eq, Ord, Show)
 
+data FindingDetail = FindingDetail
+  { findingDetailMessage :: !Text,
+    findingDetailObject :: !(Maybe Int),
+    findingDetailPage :: !(Maybe Int)
+  }
+  deriving stock (Eq, Show)
+
 data RuleResult = RuleResult
   { resultRule :: !Text,
     resultImplementations :: ![Text],
     resultOutcome :: !Outcome,
     -- | what the implementation found, with the object and the page
-    resultFindings :: ![Text]
+    resultFindings :: ![Text],
+    resultDetails :: ![FindingDetail]
   }
   deriving stock (Eq, Show)
 
@@ -85,12 +98,16 @@ data AdviceResult = AdviceResult
   }
   deriving stock (Eq, Show)
 
--- | What the caller adds: spot-colour names it accepts, and words a spot-colour name must not be.
+-- | What the caller adds: spot-colour names it accepts, words a spot-colour name must not be, and external ICC profiles for PDF/X-4p.
 data Callers = Callers
   { callerSpotNames :: ![Text],
-    callerProcessWords :: ![Text]
+    callerProcessWords :: ![Text],
+    callerExternalProfiles :: ![BS.ByteString]
   }
   deriving stock (Eq, Show)
+
+emptyCallers :: Callers
+emptyCallers = Callers [] [] []
 
 data Validation = Validation
   { validationConclusion :: !Conclusion,
@@ -146,13 +163,18 @@ validate ledger callers bytes =
               | external && ruleId r == externalStreamRule = Violates
               | ruleId r == readRule = structure
               | otherwise = Undetermined reason
-         in ( [RuleResult (ruleId r) (ruleImplementations r) (outcome r) [] | r <- fileRules],
-              [AdviceResult (ruleId r) (ruleImplementations r) (AdviceUndetermined reason) [] | r <- recommendations]
-            )
+            in ( [RuleResult (ruleId r) (ruleImplementations r) (outcome r) [] [] | r <- fileRules],
+                 [AdviceResult (ruleId r) (ruleImplementations r) (AdviceUndetermined reason) [] | r <- recommendations]
+               )
       Right (objects, trailer) ->
-        let found = Map.fromListWith (flip (<>)) [(x4Ledger p, [p]) | p <- verifyObjects objects trailer]
-            inv = inventory objects trailer
-         in (map (judgeRule inv found) fileRules, map (judgeAdvice inv callers ledger) recommendations)
+        let inv = inventory objects trailer
+            annexA = verifyAnnexA objects trailer (invPdfxVersion inv) (callerExternalProfiles callers)
+            rawProblems = verifyObjects objects trailer
+            problems
+              | invIsPdfX4p inv = filter (\p -> x4Rule p `notElem` ["xmp-version", "output-profile-missing", "output-profile-reference"]) rawProblems
+              | otherwise = rawProblems
+            found = Map.fromListWith (flip (<>)) [(x4Ledger p, [p]) | p <- problems]
+         in (map (judgeRule inv annexA found) fileRules, map (judgeAdvice inv callers ledger) recommendations)
 
 {- | Add uninspected conditions from the frozen ledger to the shared
 preflight findings. Do not duplicate a finding or replace a more
@@ -171,7 +193,7 @@ preflightWithLedger ledger bytes = case readInspectionObjects bytes of
             ruleKind r == FileRule,
             ruleState r == Undecidable PendingEvidence,
             Map.notMember (ruleId r) found,
-            resultOutcome (judgeRule inv found r) == Undetermined PendingEvidence
+            resultOutcome (judgeRule inv Map.empty found r) == Undetermined PendingEvidence
           ]
      in order (issues <> pending)
 
@@ -185,10 +207,14 @@ a stream, so the rule is violated and the rest of the file is not read.
 externalStreamRule :: Text
 externalStreamRule = "X4-FILES-04"
 
-judgeRule :: Inventory -> Map.Map Text [X4Problem] -> LedgerRule -> RuleResult
-judgeRule inv found r =
-  RuleResult (ruleId r) (ruleImplementations r) outcome (sort (map describe problems))
+judgeRule :: Inventory -> Map.Map Text (Outcome, [FindingDetail]) -> Map.Map Text [X4Problem] -> LedgerRule -> RuleResult
+judgeRule inv annexA found r
+  | Just (aOutcome, aDetails) <- Map.lookup (ruleId r) annexA =
+      RuleResult (ruleId r) (ruleImplementations r) aOutcome (map findingDetailMessage aDetails) aDetails
+  | otherwise =
+      RuleResult (ruleId r) (ruleImplementations r) outcome (sort (map describe problems)) (map detailOf (sort problems))
   where
+    detailOf p = FindingDetail (describe p) (x4Object p) (x4Page p)
     problems = Map.findWithDefault [] (ruleId r) found
     violations = [p | p <- problems, isNothing (x4Reason p)]
     reasons = sort (mapMaybe x4Reason problems)
@@ -244,7 +270,21 @@ complete =
     ("X4-TRAPPED-01", const True),
     ("X4-XMP-14", const True),
     ("X4-INTENT-07", invOutputIntents),
-    ("X4-IDX-6.4.2.1-11", invRegisteredIntent)
+    ("X4-IDX-6.4.2.1-11", invRegisteredIntent),
+    ("X4P-01", invIsPdfX4p),
+    ("X4P-07", invIsPdfX4p),
+    ("X4P-08", \i -> invIsPdfX4p i || invProfileRef i),
+    ("X4P-09", \i -> invIsPdfX4p i || invProfileRef i),
+    ("X4P-10", \i -> invIsPdfX4p i || invProfileRef i),
+    ("X4P-11", \i -> invIsPdfX4p i || invProfileRef i),
+    ("X4P-12", \i -> invIsPdfX4p i || invProfileRef i),
+    ("X4P-13", \i -> invIsPdfX4p i || invProfileRef i),
+    ("X4P-14", \i -> invIsPdfX4p i || invProfileRef i),
+    ("X4P-16", invIsPdfX4p),
+    ("X4P-19", isJust . invPdfxVersion),
+    ("X4P-M01", invIsPdfX4p),
+    ("X4P-M02", invIsPdfX4p),
+    ("X4P-M04", isJust . invPdfxVersion)
   ]
 
 -- | Whether the rules of a ledger table can apply: Nothing when the file alone may hold their subject anywhere.
@@ -293,6 +333,10 @@ data Inventory = Inventory
     invOutputIntents :: !Bool,
     -- | the one GTS_PDFX output intent has the ICC RegistryName and a text-string identifier (golem-pdf ADR 0021)
     invRegisteredIntent :: !Bool,
+    -- | pdfxid:GTS_PDFXVersion from the XMP packet, if present
+    invPdfxVersion :: !(Maybe Text),
+    -- | True when pdfxid:GTS_PDFXVersion == "PDF/X-4p"
+    invIsPdfX4p :: !Bool,
     -- | the names of Separation colour spaces and of the colorants of DeviceN
     invSpotNames :: ![Text]
   }
@@ -321,9 +365,34 @@ inventory objects trailer =
       invRegisteredIntent = case [i | i <- intents, nameOf "S" i == Just "GTS_PDFX"] of
         [intent] -> textOf "RegistryName" intent == Just iccRegistry && isJust (textOf "OutputConditionIdentifier" intent)
         _ -> False,
+      invPdfxVersion = pdfxVersion,
+      invIsPdfX4p = pdfxVersion == Just "PDF/X-4p",
       invSpotNames = nub (concatMap spots everything)
     }
   where
+    pdfxVersion = do
+      cat <- catalog
+      meta <- field "Metadata" cat
+      xmlBytes <- either (const Nothing) Just (decodeObjectStream (resolve objects) meta)
+      doc <- either (const Nothing) id (XML.parseXmlPacket xmlBytes)
+      let elemChildren el = [c | XML.NElement c <- XML.elChildren el]
+          descendants el = el : concatMap descendants (elemChildren el)
+          descs =
+            [ d
+            | rdf <- descendants (XML.docRoot doc),
+              XML.elNs rdf == "http://www.npes.org/pdfx/ns/id/" || XML.elNs rdf == "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+              XML.elNs rdf == "http://www.w3.org/1999/02/22-rdf-syntax-ns#" && XML.elName rdf == "RDF",
+              d <- elemChildren rdf,
+              XML.elNs d == "http://www.w3.org/1999/02/22-rdf-syntax-ns#" && XML.elName d == "Description"
+            ]
+          nsId = "http://www.npes.org/pdfx/ns/id/"
+          scalarText e = T.concat [t | XML.NText t <- XML.elChildren e]
+          vals =
+            [XML.atValue a | d <- descs, a <- XML.elAttrs d, XML.atNs a == nsId, XML.atName a == "GTS_PDFXVersion"]
+              <> [scalarText e | d <- descs, e <- elemChildren d, XML.elNs e == nsId, XML.elName e == "GTS_PDFXVersion"]
+      case vals of
+        [v] -> Just v
+        _ -> Nothing
     everything = concatMap walk (IntMap.elems objects <> [trailer])
     walk o =
       o : case o of
@@ -409,3 +478,137 @@ judgeAdvice inv callers ledger r = AdviceResult (ruleId r) (ruleImplementations 
 spotPatternRule, processWordRule :: Text
 spotPatternRule = "X4-REC-09"
 processWordRule = "X4-REC-10"
+
+-- | Check PDF/X-4p (ISO 15930-7 Annex A) and external ICC profiles passed by path.
+verifyAnnexA :: Objects -> Obj -> Maybe Text -> [BS.ByteString] -> Map.Map Text (Outcome, [FindingDetail])
+verifyAnnexA objects trailer mPdfxVersion extBytes =
+  Map.fromList $
+    [ ("X4P-01", if isPdfX4p then (Conforms, []) else (NotApplicable, [])),
+      ("X4P-M01", if isPdfX4p then (Conforms, []) else (NotApplicable, [])),
+      ("X4P-M02", if isPdfX4p then (Conforms, []) else (NotApplicable, [])),
+      ("X4P-M04", if isPdfX4p then (Conforms, []) else (NotApplicable, [])),
+      ("X4P-19", x4p19)
+    ]
+      <> intentResults
+  where
+    isPdfX4p = mPdfxVersion == Just "PDF/X-4p"
+    extProfiles = rights (map readExternalProfile extBytes)
+    resolve' o = case o of
+      ORef n -> fromMaybe ONull (IntMap.lookup n objects)
+      _ -> o
+    arrayOf o = case resolve' o of
+      OArr xs -> Just xs
+      _ -> Nothing
+    catalog = field "Root" trailer >>= Just . resolve'
+    rawIntents = maybe [] (maybe [] id . (field "OutputIntents" >=> arrayOf)) catalog
+    (>=>) f g x = f x >>= g
+    gtsIntents =
+      [ (objectNumber raw, resolve' raw)
+      | raw <- rawIntents,
+        (field "S" (resolve' raw) >>= name . resolve') == Just "GTS_PDFX"
+      ]
+    x4p19 = case mPdfxVersion of
+      Nothing -> (NotApplicable, [])
+      Just "PDF/X-4" -> (NotApplicable, [])
+      Just "PDF/X-4p" -> (Conforms, [])
+      Just _ -> (Violates, [FindingDetail "pdfxid:GTS_PDFXVersion が PDF/X-4p ではありません" Nothing Nothing])
+    failAt objNum msg = (Violates, [FindingDetail msg objNum Nothing])
+    intentResults = case gtsIntents of
+      [(objNum, intentDict)] ->
+        let r16 =
+              if not isPdfX4p
+                then (NotApplicable, [])
+                else case field "DestOutputProfile" intentDict of
+                  Just _ -> failAt objNum "PDF/X-4p では DestOutputProfile を持てません"
+                  Nothing -> (Conforms, [])
+            mRefRaw = field "DestOutputProfileRef" intentDict
+            refObjNum = (mRefRaw >>= objectNumber) <|> objNum
+            (<|>) (Just x) _ = Just x
+            (<|>) Nothing y = y
+            mRefDict = resolve' <$> mRefRaw
+            r07 =
+              if not isPdfX4p
+                then (NotApplicable, [])
+                else case mRefDict of
+                  Just d@(ODict _)
+                    | all (isJust . (`field` d)) ["ProfileName", "URLs", "CheckSum", "ProfileCS", "ICCVersion"] ->
+                        (Conforms, [])
+                  _ -> failAt refObjNum "DestOutputProfileRef に必須キーが不足しています"
+            refSpecific = case mRefDict of
+              Just d@(ODict _) ->
+                let mCheckSum = field "CheckSum" d >>= string . resolve'
+                    r11 = case mCheckSum of
+                      Just cs | BS.length cs == 16 ->
+                        if null extBytes
+                          then (Undetermined Unreadable, [])
+                          else
+                            if any (\ep -> epMd5 ep == cs) extProfiles
+                              then (Conforms, [])
+                              else failAt refObjNum "外部プロファイルの MD5 が CheckSum と一致しません"
+                      _ -> failAt refObjNum "CheckSum は 16 バイトの文字列である必要があります"
+                    matched = case mCheckSum of
+                      Just cs -> case [ep | ep <- extProfiles, epMd5 ep == cs] of
+                        (ep : _) -> Just ep
+                        [] -> case extProfiles of
+                          (ep : _) -> Just ep
+                          [] -> Nothing
+                      Nothing -> case extProfiles of
+                        (ep : _) -> Just ep
+                        [] -> Nothing
+                    r08 = case field "ProfileName" d >>= string . resolve' >>= pdfText of
+                      Just t | not (T.null t) -> case matched of
+                        Nothing -> (Undetermined Unreadable, [])
+                        Just ep
+                          | null (epDescriptions ep) || all (== t) (epDescriptions ep) -> (Conforms, [])
+                          | otherwise -> failAt refObjNum "ProfileName が外部プロファイルの記述と一致しません"
+                      _ -> failAt refObjNum "ProfileName は空でないテキスト文字列である必要があります"
+                    urlArr = field "URLs" d >>= arrayOf
+                    urlDicts = case urlArr of
+                      Just xs | not (null xs) -> Just (map resolve' xs)
+                      _ -> Nothing
+                    validFileSpec o = case o of
+                      ODict _ ->
+                        (field "FS" o >>= name . resolve') == Just "URL"
+                          && isJust (field "F" o >>= string . resolve')
+                      _ -> False
+                    r09 = case urlDicts of
+                      Just ds | all validFileSpec ds -> (Conforms, [])
+                      _ -> failAt refObjNum "URLs は FS が URL で F が文字列のファイル指定辞書の非空配列である必要があります"
+                    hasForbiddenFsKey o = any (isJust . (`field` o)) ["EF", "DOS", "Mac", "Unix"]
+                    r10 = case urlDicts of
+                      Just ds
+                        | any hasForbiddenFsKey ds -> failAt refObjNum "URLs のファイル指定辞書に EF、DOS、Mac、Unix は置けません"
+                        | otherwise -> (Conforms, [])
+                      Nothing -> (NotApplicable, [])
+                    r12 = case field "ProfileCS" d >>= string . resolve' of
+                      Just cs | cs `elem` ["GRAY", "CMYK", "RGB "] -> case matched of
+                        Nothing -> (Undetermined Unreadable, [])
+                        Just ep
+                          | epProfileCS ep == cs -> (Conforms, [])
+                          | otherwise -> failAt refObjNum "ProfileCS が外部プロファイルの色空間と一致しません"
+                      _ -> failAt refObjNum "ProfileCS は GRAY、CMYK、RGB  の 4 バイト文字列である必要があります"
+                    r13 = case field "ICCVersion" d >>= string . resolve' of
+                      Just ver | BS.length ver == 4 -> case matched of
+                        Nothing -> (Undetermined Unreadable, [])
+                        Just ep
+                          | epIccVersion ep == ver -> (Conforms, [])
+                          | otherwise -> failAt refObjNum "ICCVersion が外部プロファイルの版と一致しません"
+                      _ -> failAt refObjNum "ICCVersion は 4 バイトの文字列である必要があります"
+                    r14 = case field "ColorantTable" d of
+                      Just _ -> failAt refObjNum "DestOutputProfileRef に ColorantTable は置けません"
+                      Nothing -> (Conforms, [])
+                 in [("X4P-08", r08), ("X4P-09", r09), ("X4P-10", r10), ("X4P-11", r11), ("X4P-12", r12), ("X4P-13", r13), ("X4P-14", r14)]
+              _ ->
+                [ ("X4P-08", (NotApplicable, [])),
+                  ("X4P-09", (NotApplicable, [])),
+                  ("X4P-10", (NotApplicable, [])),
+                  ("X4P-11", (NotApplicable, [])),
+                  ("X4P-12", (NotApplicable, [])),
+                  ("X4P-13", (NotApplicable, [])),
+                  ("X4P-14", (NotApplicable, []))
+                ]
+         in [("X4P-16", r16), ("X4P-07", r07)] <> refSpecific
+      _ ->
+        [ (r, (NotApplicable, []))
+        | r <- ["X4P-07", "X4P-08", "X4P-09", "X4P-10", "X4P-11", "X4P-12", "X4P-13", "X4P-14", "X4P-16"]
+        ]

@@ -32,7 +32,7 @@ x4ExpectationTests =
   where
     check ledger = \case
       [file, conclusion, violated, notViolated, _] -> do
-        v <- validate ledger (Callers [] []) <$> BS.readFile (research <> T.unpack file)
+        v <- validate ledger emptyCallers <$> BS.readFile (research <> T.unpack file)
         let results = [(resultRule r, r) | r <- validationRules v]
             violation i = case lookup i results of
               Nothing -> [(file, i, "no such rule")]
