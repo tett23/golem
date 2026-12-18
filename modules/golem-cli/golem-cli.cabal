@@ -111,6 +111,7 @@ test-suite golem-cli-test
                     CffRandomSpec
                     CommandsSpec
                     CoverSpec
+                    EmetCompileSpec
                     Golem.Cli.Cover.Config
                     FmtRubySpec
                     FmtTableSpec
@@ -146,6 +147,7 @@ test-suite golem-cli-test
     , golem-assemble
     , golem-doc
     , golem-driver
+    , golem-emet
     , golem-evaluate
     , golem-eval
     , golem-fmt
@@ -153,6 +155,7 @@ test-suite golem-cli-test
     , golem-markdown
     , golem-parser
     , golem-pdf
+    , golem-plugin
     , golem-project
     , golem-svg
     , golem-syntax

@@ -14,8 +14,9 @@ import System.IO (IOMode (ReadMode), withFile)
 #else
 import Control.Exception (finally)
 #endif
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import CoverSpec (coverTests)
+import EmetCompileSpec (emetCompileTests)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (parseEither)
 import Data.ByteString qualified as BS
@@ -52,8 +53,10 @@ import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileE
 #else
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getPermissions, setOwnerWritable, setPermissions)
 #endif
+import System.Environment (getExecutablePath, lookupEnv, setEnv)
 import System.Exit (ExitCode (..))
-import System.FilePath ((</>))
+import System.FilePath (takeDirectory, takeFileName, (</>))
+import System.Info (os)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 import Test.Tasty
@@ -71,7 +74,48 @@ main :: IO ()
 -- a time, as golem-emet-test does (root ADR 0521, root ADR 0207). The
 -- restriction works around a GHC bug (#28001), not a property of Golem: an
 -- ADR lifts it once a GHC that fixes it is in use or the cause is known.
-main = defaultMain (watchTests 300 (localOption (NumThreads 1) tests))
+main = do
+  ensurePegHsEnv
+  defaultMain (watchTests 300 (localOption (NumThreads 1) tests))
+
+ensurePegHsEnv :: IO ()
+ensurePegHsEnv = do
+  existing <- lookupEnv "PEG_HS"
+  case existing of
+    Just _ -> pure ()
+    Nothing -> do
+      exe <- getExecutablePath
+      case findDistDir exe of
+        Nothing -> pure ()
+        Just distDir -> do
+          let planPath = distDir </> "cache" </> "plan.json"
+          hasPlan <- doesFileExist planPath
+          when hasPlan $ do
+            planText <- TIO.readFile planPath
+            let exeSuffix = if os == "mingw32" then "peg-hs.exe" else "peg-hs"
+            case extractPegHsBin exeSuffix planText of
+              Nothing -> pure ()
+              Just binPath -> do
+                ok <- doesFileExist binPath
+                when ok (setEnv "PEG_HS" binPath)
+  where
+    findDistDir p
+      | takeFileName p == "dist-newstyle" = Just p
+      | takeDirectory p == p = Nothing
+      | otherwise = findDistDir (takeDirectory p)
+
+    extractPegHsBin suffix = go
+      where
+        needle = "\"bin-file\":\""
+        go rest = case T.breakOn needle rest of
+          (_, restAfter)
+            | T.null restAfter -> Nothing
+            | otherwise ->
+                let afterKey = T.drop (T.length needle) restAfter
+                    (val, tailText) = T.breakOn "\"" afterKey
+                 in if suffix `T.isSuffixOf` val
+                      then Just (T.unpack val)
+                      else go tailText
 
 -- | Runs golem in an empty directory; the output is stdout followed by stderr.
 golem :: [String] -> IO (ExitCode, String)
@@ -294,6 +338,7 @@ tests =
       halftoneTests,
       kinsokuTests,
       alephTests,
+      emetCompileTests,
       markdownImportTests,
       kinsokuSetsTests,
       frameSnapshotTests,
