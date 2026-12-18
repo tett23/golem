@@ -793,6 +793,7 @@ callEntryWithWarningsUsing decoder entry cfg fnName args = withMVar (eeLock entr
   (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
     callOutBytes (c_callCbor (eeProgram entry) ptr len)
   warnings <- reverse <$> readIORef (eeWarnings entry)
+  _ <- readIORef (eeClosed entry)
   case decodeTermFromBytes respBytes of
     Left err -> pure (Left (EmbedDecodeFailed err))
     Right term ->
@@ -814,7 +815,7 @@ closeEntry :: EmbedEntry -> IO ()
 closeEntry = finalizeEntry
 
 finalizeEntry :: EmbedEntry -> IO ()
-finalizeEntry entry = do
+finalizeEntry entry = withMVar (eeLock entry) $ \_ -> do
   alreadyClosed <- atomicModifyIORef' (eeClosed entry) (True,)
   if alreadyClosed
     then pure ()
