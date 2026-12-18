@@ -1,4 +1,4 @@
-functions/words.emet:4:39: error[E05104]: file "data/words.tsv" が manifest.toml の [functions.requires] にありません。[functions.requires] に file = ["data/words.tsv"] と書きます
-  | pub inline "word-count" wordCount :: <file "data/words.tsv"> Inlines
+functions/words.emet:5:81: error[E05104]: file "data/words.tsv" が manifest.toml の [functions.requires] にありません。[functions.requires] に file = ["data/words.tsv"] と書きます
+  | wordCount = inline::text (String.fromInt (List.length (String.lines (file::read "data/words.tsv"))))
 chapters/01.gm:5:6: error[G02279]: .emet の誤りのため、この名前を呼べません: w.word-count
   | 語の数は[w.word-count]です。

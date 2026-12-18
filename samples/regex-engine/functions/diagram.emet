@@ -6,47 +6,49 @@
 --   to == from + 1 is a straight arrow, to == from is a loop above the state,
 --   to > from + 1 is an arc above the row, and to < from is an arc below it.
 -- The drawing carries no labels: the caption names the states and the letters.
+import golem_host
 
-pub block states :: Int -> List Int -> List (List Int) -> Layout.Drawing
+@block
+pub states :: Int -> List Int -> List (List Int) -> Drawing
 states n accepting edges =
-  Layout.Drawing (600 * scale) (220 * scale) "A state diagram." [Layout.Group (Layout.Matrix scale 0 0 scale 0 0) (picture n accepting edges)]
+  Drawing (600 * scale) (220 * scale) "A state diagram." [Group (Matrix scale 0 0 scale 0 0) (picture n accepting edges)]
 
 scale :: Rat
 scale = 313 / 600
 
-picture :: Int -> List Int -> List (List Int) -> List Layout.Item
+picture :: Int -> List Int -> List (List Int) -> List DrawingItem
 picture n accepting edges =
-  [stroke 2 [Layout.MoveTo 4 110, Layout.LineTo (x n 0 - 28) 110], arrow (x n 0 - 26) 110 1 0]
+  [stroke 2 [layout::moveTo 4 110, layout::lineTo (x n 0 - 28) 110], arrow (x n 0 - 26) 110 1 0]
   ++ List.concat (List.map (node n accepting) (List.range 0 (n - 1)))
   ++ List.concat (List.map (edge n) edges)
 
 x :: Int -> Int -> Rat
-x n i = n <= 1 ? 300 / 1 : 70 + 500 * i / (n - 1)
+x n i = case n <= 1 of { True -> 300 / 1; False -> 70 + 500 * i / (n - 1) }
 
-stroke :: Rat -> List Layout.Segment -> Layout.Item
-stroke width path = Layout.Path Nothing (Just (Layout.Stroke "ink" width)) path
+stroke :: Rat -> List Segment -> DrawingItem
+stroke width path = Path Nothing (Just (layout::stroke (Symbol.fromString "ink") width)) path
 
-circle :: Rat -> Rat -> Rat -> List Layout.Segment
+circle :: Rat -> Rat -> Rat -> List Segment
 circle cx cy r =
-  [Layout.MoveTo (cx + r) cy,
-  Layout.CurveTo (cx + r) (cy + 0.5522847498 * r) (cx + 0.5522847498 * r) (cy + r) cx (cy + r),
-  Layout.CurveTo (cx - 0.5522847498 * r) (cy + r) (cx - r) (cy + 0.5522847498 * r) (cx - r) cy,
-  Layout.CurveTo (cx - r) (cy - 0.5522847498 * r) (cx - 0.5522847498 * r) (cy - r) cx (cy - r),
-  Layout.CurveTo (cx + 0.5522847498 * r) (cy - r) (cx + r) (cy - 0.5522847498 * r) (cx + r) cy,
-  Layout.ClosePath]
+  [layout::moveTo (cx + r) cy,
+  layout::curveTo (cx + r) (cy + 0.5522847498 * r) (cx + 0.5522847498 * r) (cy + r) cx (cy + r),
+  layout::curveTo (cx - 0.5522847498 * r) (cy + r) (cx - r) (cy + 0.5522847498 * r) (cx - r) cy,
+  layout::curveTo (cx - r) (cy - 0.5522847498 * r) (cx - r) (cy - 0.5522847498 * r) cx (cy - r),
+  layout::curveTo (cx + 0.5522847498 * r) (cy - r) (cx + r) (cy - 0.5522847498 * r) (cx + r) cy,
+  layout::closePath]
 
 -- An arrowhead with its tip at (tx, ty), pointing along the unit vector (dx, dy).
-arrow :: Rat -> Rat -> Int -> Int -> Layout.Item
+arrow :: Rat -> Rat -> Int -> Int -> DrawingItem
 arrow tx ty dx dy =
-  Layout.Path (Just (Layout.SolidFill "ink")) Nothing [Layout.MoveTo tx ty,
-  Layout.LineTo (tx - 13 * dx - 5 * dy) (ty - 13 * dy + 5 * dx),
-  Layout.LineTo (tx - 13 * dx + 5 * dy) (ty - 13 * dy - 5 * dx),
-  Layout.ClosePath]
+  Path (Just (SolidFill (Symbol.fromString "ink"))) Nothing [layout::moveTo tx ty,
+  layout::lineTo (tx - 13 * dx - 5 * dy) (ty - 13 * dy + 5 * dx),
+  layout::lineTo (tx - 13 * dx + 5 * dy) (ty - 13 * dy - 5 * dx),
+  layout::closePath]
 
-node :: Int -> List Int -> Int -> List Layout.Item
+node :: Int -> List Int -> Int -> List DrawingItem
 node n accepting i =
-  [Layout.Path (Just (Layout.SolidFill "paper")) (Just (Layout.Stroke "ink" 2)) (circle (x n i) 110 22)]
-  ++ (List.any (same i) accepting ? [stroke 1.5 (circle (x n i) 110 17)] : [])
+  [Path (Just (SolidFill (Symbol.fromString "paper"))) (Just (layout::stroke (Symbol.fromString "ink") 2)) (circle (x n i) 110 22)]
+  ++ (case List.any (same i) accepting of { True -> [stroke 1.5 (circle (x n i) 110 17)]; False -> [] })
 
 same :: Int -> Int -> Bool
 same a b = a == b
@@ -57,16 +59,18 @@ plus a b = a + b
 total :: List Int -> Int
 total xs = List.foldl plus 0 xs
 
-edge :: Int -> List Int -> List Layout.Item
+edge :: Int -> List Int -> List DrawingItem
 edge n pair =
   edgeFrom n (total (List.take 1 pair)) (total (List.drop 1 pair))
 
-edgeFrom :: Int -> Int -> Int -> List Layout.Item
-edgeFrom n i j =
-  j == i + 1
-  ? [stroke 2 [Layout.MoveTo (x n i + 22) 110, Layout.LineTo (x n j - 24) 110], arrow (x n j - 22) 110 1 0]
-  : (j == i
-  ? [stroke 1.5 [Layout.MoveTo (x n i - 12) 92, Layout.CurveTo (x n i - 30) 40 (x n i + 30) 40 (x n i + 12) 92], arrow (x n i + 12) 92 0 1]
-  : (j > i
-  ? [stroke 1.5 [Layout.MoveTo (x n i + 8) 89, Layout.CurveTo (x n i + 30) (20 - 6 * (j - i)) (x n j - 30) (20 - 6 * (j - i)) (x n j - 8) 89], arrow (x n j - 8) 89 0 1]
-  : [stroke 1.5 [Layout.MoveTo (x n i - 8) 131, Layout.CurveTo (x n i - 30) (200 + 4 * (i - j)) (x n j + 30) (200 + 4 * (i - j)) (x n j + 8) 131], arrow (x n j + 8) 131 0 (0 - 1)]))
+edgeFrom :: Int -> Int -> Int -> List DrawingItem
+edgeFrom n i j = case j == i + 1 of {
+  True -> [stroke 2 [layout::moveTo (x n i + 22) 110, layout::lineTo (x n j - 24) 110], arrow (x n j - 22) 110 1 0]
+  False -> case j == i of {
+    True -> [stroke 1.5 [layout::moveTo (x n i - 12) 92, layout::curveTo (x n i - 30) 40 (x n i + 30) 40 (x n i + 12) 92], arrow (x n i + 12) 92 0 1]
+    False -> case j > i of {
+      True -> [stroke 1.5 [layout::moveTo (x n i + 8) 89, layout::curveTo (x n i + 30) (20 - 6 * (j - i)) (x n j - 30) (20 - 6 * (j - i)) (x n j - 8) 89], arrow (x n j - 8) 89 0 1]
+      False -> [stroke 1.5 [layout::moveTo (x n i - 8) 131, layout::curveTo (x n i - 30) (200 + 4 * (i - j)) (x n j + 30) (200 + 4 * (i - j)) (x n j + 8) 131], arrow (x n j + 8) 131 0 (0 - 1)]
+    }
+  }
+}

@@ -1,35 +1,40 @@
-import Golem.Inline
-import Golem.Block
-import Golem.File
+import golem_host
 
 -- 税込みの価格。tax=false で税抜きのまま出す
-pub inline "tax-included" taxIncluded :: Nat -> (tax :: Bool = True) -> Inlines
-taxIncluded n tax = Inline.text (price n tax)
+@inline("tax-included")
+@defaults(tax = True)
+pub taxIncluded :: Nat -> Bool -> Inlines
+taxIncluded n tax = inline::text (price n tax)
 
 price :: Nat -> Bool -> String
 price n True = String.fromNat (div (n * 11) 10) ++ "円（税込）"
 price n False = String.fromNat n ++ "円（税抜）"
 
 -- 語を区切り文字でつなぐ
-pub inline tags :: String -> Varargs String -> Inlines
-tags sep words = Inline.text (String.join sep words)
+@inline
+@varargs
+pub tags :: String -> List String -> Inlines
+tags sep words = inline::text (String.join sep words)
 
 -- 散文を【】で囲む
-pub inline boxed :: Inlines -> Inlines
-boxed body = Inline.text "【" ++ body ++ Inline.text "】"
+@inline
+pub boxed :: Inlines -> Inlines
+boxed body = inline::text "【" ++ body ++ inline::text "】"
 
 -- 式の中で使う合計
-pub fn total :: List Nat -> Nat
+pub total :: List Nat -> Nat
 total [] = 0
 total (x : xs) = x + total xs
 
 -- 見出しの語と字下げした本体を受け取るブロック
-pub block "note-box" noteBox :: String -> Blocks -> Blocks
-noteBox title body = Block.paragraph (Inline.text ("【" ++ title ++ "】")) ++ body
+@block("note-box")
+pub noteBox :: String -> Blocks -> Blocks
+noteBox title body = block::paragraph (inline::text ("【" ++ title ++ "】")) ++ body
 
 -- データのファイルから表を作る
-pub block "word-table" wordTable :: <file "data/words.tsv"> Blocks
-wordTable = Block.table [Inline.text "漢字", Inline.text "仮名"] (List.map row (String.lines (File.read "data/words.tsv")))
+@block("word-table")
+pub wordTable :: <GolemFile> Blocks
+wordTable = block::table [inline::text "漢字", inline::text "仮名"] (List.map row (String.lines (file::read "data/words.tsv")))
 
 row :: String -> List Inlines
-row line = List.map Inline.text (String.split "\t" line)
+row line = List.map inline::text (String.split "\t" line)
