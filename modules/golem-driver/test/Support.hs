@@ -1183,3 +1183,27 @@ trueTypeGlyphPresent font gid =
     readAt :: Int -> Int -> Int
     readAt len at = BS.foldl' (\n b -> 256 * n + fromIntegral b) 0 (BS.take len (BS.drop at font))
     table tag = [readAt 4 (at + 8) | n <- [0 .. readAt 2 4 - 1], let at = 12 + n * 16, BS.take 4 (BS.drop at font) == tag]
+
+{- | Normalize the Golem version in @/Producer@, the second element of @/ID@,
+and @startxref@ so raw PDF comparisons are independent of the package version.
+-}
+normalisePdf :: BS.ByteString -> BS.ByteString
+normalisePdf = normaliseStartxref . normaliseId . normaliseProducer
+  where
+    normaliseProducer b = case BS.breakSubstring "/Producer (Golem " b of
+      (before, rest)
+        | BS.null rest -> b
+        | otherwise ->
+            let afterPrefix = BS.drop (BS.length "/Producer (Golem ") rest
+                (_, afterVer) = BS.break (== 0x29) afterPrefix
+             in before <> "/Producer (Golem <VERSION>" <> afterVer
+    normaliseId b = case BS.breakSubstring "/ID [<" b of
+      (before, rest)
+        | BS.null rest -> b
+        | otherwise ->
+            let (kept, others) = BS.splitAt (BS.length "/ID [<" + 32 + BS.length "> <") rest
+             in before <> kept <> BS.replicate 32 48 <> BS.drop 32 others
+    normaliseStartxref b = case BS.breakSubstring "\nstartxref\n" b of
+      (before, rest)
+        | BS.null rest -> b
+        | otherwise -> before <> "\nstartxref\n<STARTXREF>" <> BS.dropWhile (isDigit . toEnum . fromIntegral) (BS.drop (BS.length "\nstartxref\n") rest)
