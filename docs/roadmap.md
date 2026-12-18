@@ -62,7 +62,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### Emet の関数
 
-- **tett23/emet への評価経路の切り替え**：通常組版（`golem build`）の `.gm` から呼ぶ Emet 関数の評価を `Golem.Emet.Embed` へ切り替えた（[root ADR 0732](adr/0732-switch-normal-typesetting-to-tett23-emet.md)）。LSP、REPL、および lint の切り替え（[root ADR 0733](adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md)）と Haskell 実装の撤去（[root ADR 0734](adr/0734-remove-legacy-haskell-emet-interpreter.md)）が続く。
 - **`.gm` に返す値の延べの大きさの上限（未実装）**：Emet の関数が `.gm` に返す値の延べの大きさを、返す時点で手数の上限と比べ、超えたら E04103 とする（[root ADR 0612](adr/0612-bound-the-expanded-size-of-values-emet-returns-to-gm.md)）。`tett23/emet` 経路の `max_return_spread` 接続は完了しており、受けいれ条件 A2 の `@fn.big 200000 10` の計測結果を別途記録する。
 ### DNP の RIP 検査に向けた特色と加工版
 

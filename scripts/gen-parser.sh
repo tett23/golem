@@ -25,10 +25,6 @@ sed -e 's/^%nomemo-repeat /# %nomemo-repeat /' \
 "$PEG" gen dist-newstyle/gen-parser/Golem.hpeg --Werror \
   --export parseSyntaxRecover --export nameOfSyntaxKind \
   -o modules/golem-parser/test/MemoAllGrammar.hs
-# the parser of .emet: the AST, and the lossless tree for golem fmt
-"$PEG" gen modules/golem-emet/grammar/Emet.hpeg --Werror \
-  --export parse --export parseSyntax --export nameOfSyntaxKind \
-  -o modules/golem-emet/src/Golem/Emet/Generated.hs
 # the supported BibTeX subset for the native importer
 "$PEG" gen modules/golem-cli/grammar/Bibtex.hpeg --Werror --export parse \
   -o modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs

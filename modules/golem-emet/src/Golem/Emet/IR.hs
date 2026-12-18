@@ -13,9 +13,9 @@ passed through keeps its own. A deferred expression can only come in:
 its constructor is hidden, and its value is the index of the expression.
 -}
 module Golem.Emet.IR
-  ( Carried,
+  ( Result (..),
+    Carried,
     emptyCarried,
-    emptyBundledCarried,
     Enc,
     runEnc,
     runEncWith,
@@ -24,7 +24,6 @@ module Golem.Emet.IR
     encodeInlines,
     encodeBlocks,
     carriedDeferred,
-    validationCarried,
     decodeInlines,
     decodeBlocks,
     decodeFilterBlocks,
@@ -55,11 +54,24 @@ import Data.Text qualified as T
 import Data.Void (absurd)
 import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR
-import Golem.Emet.Eval (Result (..))
 import Golem.Emet.Host (EmbedValue (..), TableMaterial (..))
 import Golem.Eval.Value (Value (..), kentenConstructor, kentenShapeWire, legacyKentenShape, numberOf)
 import Golem.Syntax
 import Numeric.Natural (Natural)
+
+{- | A value that a call returns or takes: a value of the expression
+context, a character, a constructor and its fields, a list or a tuple. A
+function cannot be passed in or out.
+-}
+data Result
+  = RPrim !Value
+  | RChar !Char
+  | RCon !Text ![Result]
+  | RList ![Result]
+  | RTuple ![Result]
+  | -- | a function, which cannot leave the evaluator
+    RFun
+  deriving stock (Eq, Show)
 
 {- | What a node carries that its fields do not show: its span, the label
 of a block or a note (root ADR 0422), the language of a block, the number
@@ -94,23 +106,9 @@ data Carried = Carried
 emptyCarried :: Carried
 emptyCarried = Carried Seq.empty Seq.empty Seq.empty Map.empty Seq.empty Map.empty Map.empty Map.empty False False
 
-emptyBundledCarried :: Carried
-emptyBundledCarried = emptyCarried {cBundled = True}
-
 -- | The deferred expressions that came in, which alone may go out.
 carriedDeferred :: Carried -> [DeferredExpr]
 carriedDeferred = toList . cDeferred
-
-{- | A validation-only view of bundled output. A driver-issued named note
-already has its number and source span, and its body is resolved later.
-A carried table was constructed by the driver, so the validator checks
-its placement without visiting each cell. The returned IR keeps both
-kinds of data unchanged.
--}
-validationCarried :: Carried -> Maybe Carried
-validationCarried carried
-  | Map.null (cPendingNotes carried) && Seq.null (cTables carried) = Nothing
-  | otherwise = Just (carried {cCheckingBundled = True})
 
 type Enc = State Carried
 

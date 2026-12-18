@@ -1,32 +1,20 @@
 # golem-emet 仕様書
 
-golem-emet は、関数を書く言語 Emet（拡張子 `.emet`）を読み、検査し、評価し、整形するパッケージである（[docs/adr/0160](../adr/0160-emet-function-language-core.md)）。
-依存する golem のパッケージは golem-syntax（位置と diagnostic）、golem-eval（値と数の演算、`.gm` が使う関数の表の型）、golem-doc（意味論 IR）であり、ほかに peg-runtime を使う。
-golem-eval の数の演算を使うので、`.emet` の数の規則は `.gm` の式文脈と同じになる。
-golem-driver が golem-emet に依存し、関数の要求のハンドラを渡し、`.gm` が使う関数の表を作る（[docs/adr/0161](../adr/0161-emet-requirements-and-driver-handlers.md)、[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
-`golem fmt` と `golem lint` は golem-driver を通して `.emet` を扱い、golem-lsp は golem-emet に依存する。
+golem-emet は、関数を書く言語 Emet（拡張子 `.emet`）を外部ライブラリ `tett23/emet`（`libemet.a`）経由で読み込み、型検査し、評価し、Wasm プラグインへコンパイルするアダプタパッケージである（[docs/adr/0160](../adr/0160-emet-function-language-core.md)、[root ADR 0659](../adr/0659-embed-tett23-emet.md)、[root ADR 0734](../adr/0734-remove-legacy-haskell-emet-interpreter.md)）。
+依存する golem のパッケージは golem-syntax（位置と diagnostic）、golem-eval（値と数の演算、`.gm` が使う関数の表の型）、golem-doc（意味論 IR）であり、ほかに peg-runtime / peg-grammar を使う。
+golem-driver、golem-evaluate、golem-cli、および golem-lsp が golem-emet に依存する。
 
 ## モジュール
 
-- `Golem.Emet`：ファイルの一覧から、それらが `import` する `.emet` までを読み込んで検査する `loadProgram`、関数を要求のハンドラ（`Handlers`）とともに呼ぶ `callFunction`、ハンドラを作る `fileHandlers`、シグネチャに書いた要求とその位置を返す `programRequirements`。読むファイルは呼び出し側の関数で渡すので、このパッケージはファイルシステムに触れない。
+旧 Haskell 製 Emet インタプリタ（18 モジュール）およびその固有 diagnostic コードは [root ADR 0734](../adr/0734-remove-legacy-haskell-emet-interpreter.md) により撤去され、以下の組み込みアダプタ層のみで構成される。
+
+- `Golem.Emet.Embed`（および内部モジュール `Golem.Emet.Embed.Prelude`、`cbits/golem_emet.{h,c}`）：`libemet.a` の FFI バインディング、Golem プレリュード注入、評価・IDE クエリ入口。
 - `Golem.Emet.Path`：`import` と要求 `file` のパスの字面の正規化。
-- `Golem.Emet.Parse`：読み込みの段階（G01001 から G01003）と、文法による解析（E01100 から E01102、E01104）。構文の誤りのある文字列から、誤りの前の部分を読む `parsedPrefix`（下の「エディタ」）。
-- `Golem.Emet.Generated`：`grammar/Emet.hpeg` から peg-hs が生成したパーサー。生成物はコミットし、CI で `scripts/gen-parser.sh` で生成し直して一致を検査する。AST を返す入口と、fmt のためのロスレスな構文木を返す入口を持つ。
-- `Golem.Emet.Syntax`：AST。各ノードはファイルの中のバイトの範囲を持つが、範囲は等しさの比較に加わらない。データ型のコンストラクタは宣言の順に持つ。
-- `Golem.Emet.Literal`：数、文字列、文字のリテラルの値。数は `.gm` の式の文脈と同じ規則で読み（[docs/adr/0101](../adr/0101-rational-numbers-in-expressions.md)）、文字列と文字はエスケープを解く。
-- `Golem.Emet.Check`：`where` の位置（E01103）、名前（E0210x）、型、ガードの規則（E03102）、網羅性（E03100、E03101）の検査。検査を通ったモジュールを、名前を解決した中間の形（`Golem.Emet.Core`）にする。
-- `Golem.Emet.Core`：検査を通ったプログラムの形。名前はすべて解決し、レコードは位置で持ち、`True` と `False` は式の文脈の値とする。評価器はこの形を走らせる。
-- `Golem.Emet.Solve`：型の制約を解く。
-- `Golem.Emet.Exhaust`：パターンの行列に対するベクトルの有用性による網羅性の検査（Maranget, 2007）。
-- `Golem.Emet.Types`：型、要求の列、三つの述語、述語を満たす型の表。
-- `Golem.Emet.Eval`：評価器。
-- `Golem.Emet.Builtins`、`Golem.Emet.Prim`：組み込みのモジュールの `.emet` の原文と、Haskell で書いたプリミティブ。
-- `Golem.Emet.Fmt`：整形。
+- `Golem.Emet.Prim`、`Golem.Emet.Host`：プリミティブ値およびホスト側コールバック型（`Handlers`、`BookSettings`、`EmbedValue`）。
 - `Golem.Emet.IR`：意味論 IR と、Golem のライブラリのモジュール `Inline` と `Block` のデータ型の値のあいだの変換（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
-- `Golem.Emet.Lint`：`.emet` の lint（E07100 から E07102）。
-- `Golem.Emet.Ide`：LSP の補完、ホバー、宣言への移動、参照の検索のための、`.emet` の文字列とプログラムの上の純粋な関数。書きかけの文字列が解析できなければ、カーソルの行の残りを仮の値に替えた文字列、その行を除いた文字列を順に解析し、初めに解析できたものを使う。局所の名前の型のホバー（`emetLocalHover`）も持つ。
-- `Golem.Emet.Highlight`、`Golem.Emet.Outline`、`Golem.Emet.Rename`：LSP の色付け、アウトライン、名前の変更（[docs/adr/0170](../adr/0170-emet-editor-support.md)、下の「エディタ」）。
-- `Golem.Emet.Gm`：`.gm` が使う関数の表（golem-eval の `FunctionNamespace`）と、`.emet` のフィルタ。`.gm` の値と `.emet` の値の写し方と、出力の検査（E06104）を持つ。
+- `Golem.Emet.Gm`：`.gm` が使う関数の表（`EmbedProgram`、`embedFunctionNamespaces`）、`.emet` のフィルタ、および出力の検査（E06104）。
+- `Golem.Emet.Recipes`：`tett23/emet` のレシピ解決。
+- `Golem.Emet.Wasm`：`.emet` から Wasm プラグインへのコンパイル（[root ADR 0557](../adr/0557-compile-emet-to-wasm-plugins.md)）。
 
 ## 文法と改行
 
