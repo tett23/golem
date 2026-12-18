@@ -7,7 +7,6 @@ import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Data.Text.IO qualified as TIO
 import Golem.Doc.IR qualified as D
 import Golem.Emet.Embed (EmbedArg (..), EmbedValue (..), callEntry, closeEntry, loadEntry)
 import Golem.Emet.Wasm (compileEmetToWasm)
@@ -150,6 +149,6 @@ emetCompileTests =
           (cBuild, _, errBuild) <- golemAt tmp ["build", "--target", "text"]
           assertEqual errBuild ExitSuccess cBuild
 
-          built <- TIO.readFile (tmp </> "build/text/vertical/a.txt")
+          built <- TE.decodeUtf8 <$> BS.readFile (tmp </> "build/text/vertical/a.txt")
           assertBool ("expected '前置き: 本文' in:\n" <> T.unpack built) ("前置き: 本文" `T.isInfixOf` built)
     ]

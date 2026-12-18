@@ -609,10 +609,10 @@ writeSvg output bytes =
 
 emetCompileRun :: FilePath -> FilePath -> IO ExitCode
 emetCompileRun entryFile outputFile = do
-  srcResult <- try @IOException (TIO.readFile entryFile)
+  srcResult <- readUtf8File entryFile
   case srcResult of
     Left problem -> do
-      TIO.hPutStrLn stderr (T.pack entryFile <> ": " <> T.pack (show problem))
+      TIO.hPutStrLn stderr (T.pack entryFile <> ": " <> problem)
       pure (ExitFailure 1)
     Right entrySrc -> do
       let entryDir = takeDirectory entryFile
@@ -674,11 +674,22 @@ emetCompileRun entryFile outputFile = do
         else
           if takeExtension name == ".emet"
             then do
-              res <- try @IOException (TIO.readFile p)
+              res <- readUtf8File p
               case res of
                 Left _ -> pure acc
-                Right txt -> pure (Map.insert (makeRelative baseDir p) txt acc)
+                Right txt ->
+                  let relPosix = map (\c -> if c == '\\' then '/' else c) (makeRelative baseDir p)
+                   in pure (Map.insert relPosix txt acc)
             else pure acc
+
+    readUtf8File :: FilePath -> IO (Either T.Text T.Text)
+    readUtf8File path =
+      try @IOException (BS.readFile path) >>= \case
+        Left problem -> pure (Left (T.pack (show problem)))
+        Right bytes ->
+          pure $ case TE.decodeUtf8' bytes of
+            Left utfErr -> Left (T.pack (show utfErr))
+            Right txt -> Right txt
 
 -- | Pass the LSP only the face metadata it needs for completion.
 readFontMetadata :: FontMetadataReader
