@@ -1,5 +1,6 @@
-import Golem.Layout
-import "functions/shape.emet"
+import golem::layout::*
+import golem::types::*
+import "./shape.emet"
 
 -- Each series compares five compositions. The second set changes the
 -- viewpoint, arrangement or foreground and background of each pair.
@@ -12,33 +13,33 @@ paired variant = variant > 5
 vary :: Int -> Int -> Int -> Int
 vary a b modulus = (((a + 13) * (b + 31) * 29 + 31 * a + 71 * b) % 997) % modulus
 
-zoom :: Int -> Int -> Rat -> List Layout.Item -> Layout.Item
-zoom x y scale items = Layout.Group (Layout.Matrix scale 0 0 scale (x / 1) (y / 1)) items
+zoom :: Int -> Int -> Rat -> List DrawingItem -> DrawingItem
+zoom x y scale items = Group (Matrix scale 0 0 scale (x / 1) (y / 1)) items
 
-stroke :: Symbol -> Rat -> Int -> Int -> Int -> Int -> Layout.Item
-stroke ink width x0 y0 x1 y1 = line ink width [m x0 y0, l x1 y1]
+strokeLine :: Symbol -> Rat -> Int -> Int -> Int -> Int -> DrawingItem
+strokeLine ink width x0 y0 x1 y1 = line ink width [m x0 y0, l x1 y1]
 
 -- Silver Thread changes the construction of the plate at each step while
 -- keeping the black strokes below the resolution of ordinary presses.
-pub silverThread :: Int -> String -> Layout.Drawing
-silverThread variant alt = plate alt (background (:ink-ffffff) : threadReference variant : threads variant ++ threadGauge variant)
+pub silverThread :: Int -> String -> Drawing
+silverThread variant alt = plate alt (background (:"ink-ffffff") : threadReference variant : threads variant ++ threadGauge variant)
 
-threadGauge :: Int -> List Layout.Item
+threadGauge :: Int -> List DrawingItem
 threadGauge variant
-  | variant == 2 = [stroke (:ink-000000) (threadWidth variant) 103 633 225 633,
-      stroke (:ink-000000) (threadWidth 200) 239 633 361 633,
-      stroke (:ink-000000) (threadWidth 1000) 375 633 497 633]
+  | variant == 2 = [strokeLine (:"ink-000000") (threadWidth variant) 103 633 225 633,
+      strokeLine (:"ink-000000") (threadWidth 200) 239 633 361 633,
+      strokeLine (:"ink-000000") (threadWidth 1000) 375 633 497 633]
   | otherwise = []
 
 threadWidth :: Int -> Rat
 threadWidth variant = variant * 635 / 516000
 
-threadReference :: Int -> Layout.Item
+threadReference :: Int -> DrawingItem
 threadReference variant
-  | paired variant = line (:ink-000000) 0.4 [m 38 98, l 72 98, m 55 81, l 55 115, m 528 592, l 562 592, m 545 575, l 545 609]
-  | otherwise = line (:ink-000000) 0.4 [m 38 117, l 38 98, l 64 98, m 536 592, l 562 592, l 562 573]
+  | paired variant = line (:"ink-000000") 0.4 [m 38 98, l 72 98, m 55 81, l 55 115, m 528 592, l 562 592, m 545 575, l 545 609]
+  | otherwise = line (:"ink-000000") 0.4 [m 38 117, l 38 98, l 64 98, m 536 592, l 562 592, l 562 573]
 
-threads :: Int -> List Layout.Item
+threads :: Int -> List DrawingItem
 threads variant
   | mode variant == 0 = List.map (threadLoom variant) (List.range 0 72)
   | mode variant == 1 = List.map (threadRings variant) (List.range 0 46)
@@ -46,31 +47,31 @@ threads variant
   | mode variant == 3 = List.map (threadFans variant) (List.range 0 70)
   | otherwise = List.map (threadSpokes variant) (List.range 0 107)
 
-threadLoom :: Int -> Int -> Layout.Item
-threadLoom variant n = line (:ink-000000) (threadWidth variant) [m 49 (128 + 6 * n),
+threadLoom :: Int -> Int -> DrawingItem
+threadLoom variant n = line (:"ink-000000") (threadWidth variant) [m 49 (128 + 6 * n),
   c 176 (90 + vary variant n 194) 235 (552 - 5 * n) (paired variant ? 234 : 306) (210 + 4 * n),
   c 381 (348 + 3 * n) 472 (140 + vary n variant 177) 551 (557 - 6 * n)]
 
-threadRings :: Int -> Int -> Layout.Item
-threadRings variant n = ring (:ink-000000) (threadWidth variant) (paired variant ? 211 + 3 * n : 300) (paired variant ? 244 + 4 * n : 345) ((38 + 4 * n) / 1)
+threadRings :: Int -> Int -> DrawingItem
+threadRings variant n = ring (:"ink-000000") (threadWidth variant) (paired variant ? 211 + 3 * n : 300) (paired variant ? 244 + 4 * n : 345) ((38 + 4 * n) / 1)
 
-threadGrid :: Int -> Int -> Layout.Item
+threadGrid :: Int -> Int -> DrawingItem
 threadGrid variant n
-  | n < 42 = stroke (:ink-000000) (threadWidth variant) (110 + 9 * n) 139 (paired variant ? 489 - 9 * n : 110 + 9 * n) 551
-  | otherwise = stroke (:ink-000000) (threadWidth variant) 110 (139 + 10 * (n - 42)) 479 (paired variant ? 549 - 10 * (n - 42) : 139 + 10 * (n - 42))
+  | n < 42 = strokeLine (:"ink-000000") (threadWidth variant) (110 + 9 * n) 139 (paired variant ? 489 - 9 * n : 110 + 9 * n) 551
+  | otherwise = strokeLine (:"ink-000000") (threadWidth variant) 110 (139 + 10 * (n - 42)) 479 (paired variant ? 549 - 10 * (n - 42) : 139 + 10 * (n - 42))
 
-threadFans :: Int -> Int -> Layout.Item
+threadFans :: Int -> Int -> DrawingItem
 threadFans variant n =
-  turn (n % 2 == 0 ? 0 : paired variant ? 90 : 180) 300 345 [stroke (:ink-000000) (threadWidth variant) (paired variant ? 249 : 84) 312 (102 + 11 * div n 2) 158]
+  turn (n % 2 == 0 ? 0 : paired variant ? 90 : 180) 300 345 [strokeLine (:"ink-000000") (threadWidth variant) (paired variant ? 249 : 84) 312 (102 + 11 * div n 2) 158]
 
-threadSpokes :: Int -> Int -> Layout.Item
-threadSpokes variant n = turn (div (n * 360) 108) 300 345 [line (:ink-000000) (threadWidth variant) [m 300 (paired variant ? 254 : 327), q (300, paired variant ? 254 : 327) (paired variant ? 456 : 298, 234) (300, 113 + n % 7 * 10)]]
+threadSpokes :: Int -> Int -> DrawingItem
+threadSpokes variant n = turn (div (n * 360) 108) 300 345 [line (:"ink-000000") (threadWidth variant) [m 300 (paired variant ? 254 : 327), q (300, paired variant ? 254 : 327) (paired variant ? 456 : 298, 234) (300, 113 + n % 7 * 10)]]
 
 -- Tidal Echo changes the relationship between the waves and the shore.
-pub tidalEcho :: Int -> String -> Layout.Drawing
-tidalEcho variant alt = plate alt (background (paired variant ? (:ink-e1e9da) : (:ink-11292d)) : tides variant)
+pub tidalEcho :: Int -> String -> Drawing
+tidalEcho variant alt = plate alt (background (paired variant ? (:"ink-e1e9da") : (:"ink-11292d")) : tides variant)
 
-tides :: Int -> List Layout.Item
+tides :: Int -> List DrawingItem
 tides variant
   | mode variant == 0 = List.map (echo variant) (List.range 0 53)
   | mode variant == 1 = List.map (ripple variant) (List.range 0 38)
@@ -79,57 +80,57 @@ tides variant
   | otherwise = List.map (shoal variant) (List.range 0 60)
 
 water :: Int -> Int -> Symbol
-water variant n = n % 7 == 0 ? (paired variant ? (:ink-cf6240) : (:ink-e6be83)) : (paired variant ? (:ink-397062) : (:ink-6ea690))
+water variant n = n % 7 == 0 ? (paired variant ? (:"ink-cf6240") : (:"ink-e6be83")) : (paired variant ? (:"ink-397062") : (:"ink-6ea690"))
 
-echo :: Int -> Int -> Layout.Item
+echo :: Int -> Int -> DrawingItem
 echo variant n = line (water variant n) (n % 7 == 0 ? 1.8 : 0.65) [m 40 (124 + 8 * n),
   c 167 (40 + 8 * n + vary variant n 105) 228 (230 + 7 * n) 299 (119 + 8 * n),
   c 368 (30 + 8 * n) 476 (212 + 7 * n - vary n variant 107) 560 (140 + 7 * n)]
 
-ripple :: Int -> Int -> Layout.Item
+ripple :: Int -> Int -> DrawingItem
 ripple variant n = ring (water variant n) (n % 4 == 0 ? 2.1 : 0.65) (paired variant ? 230 + 2 * n : 300) (paired variant ? 287 + 2 * n : 345) ((20 + 6 * n) / 1)
 
-estuary :: Int -> Int -> Layout.Item
+estuary :: Int -> Int -> DrawingItem
 estuary variant n = turn (n % 2 == 0 ? 0 : 180) 300 345 [line (water variant n) 1.1 [m 60 (115 + 13 * div n 2),
    c 163 (paired variant ? 433 : 190) 179 (443 - 7 * div n 2) 300 (paired variant ? 330 : 285),
    c 388 (162 + 5 * div n 2) 494 (paired variant ? 234 : 435) 540 (160 + 10 * div n 2)]]
 
-eddy :: Int -> Int -> Layout.Item
+eddy :: Int -> Int -> DrawingItem
 eddy variant n = turn (div (n * 360) 54) 300 345 [line (water variant n) 1 [m 300 318, c (paired variant ? 395 : 429) 283 391 160 300 (115 + n % 7 * 9)]]
 
-shoal :: Int -> Int -> Layout.Item
+shoal :: Int -> Int -> DrawingItem
 shoal variant n = turn (paired variant ? 25 : 0) 300 345 [line (water variant n) (n % 7 == 0 ? 2 : 0.7) [m (72 + 7 * n) 161, c (266 + 4 * n) 225 (506 - 5 * n) 431 (72 + 7 * n) 529]]
 
 -- Closed orbits follow a single center, or form a binary system.
-pub orbitalDrift :: Int -> String -> Layout.Drawing
-orbitalDrift variant alt = plate alt (background (paired variant ? (:ink-212e45) : (:ink-171326)) : orbits variant (orbitSwarm variant))
+pub orbitalDrift :: Int -> String -> Drawing
+orbitalDrift variant alt = plate alt (background (paired variant ? (:"ink-212e45") : (:"ink-171326")) : orbits variant (orbitSwarm variant))
 
-orbits :: Int -> List Layout.Item -> List Layout.Item
+orbits :: Int -> List DrawingItem -> List DrawingItem
 orbits variant swarm
-  | mode variant == 0 = disc (:ink-e6be83) 300 345 6 : List.map (orbit variant) (List.range 0 42)
+  | mode variant == 0 = disc (:"ink-e6be83") 300 345 6 : List.map (orbit variant) (List.range 0 42)
   | mode variant == 1 = [zoom 22 186 0.44 swarm, zoom 309 197 0.44 swarm]
   | mode variant == 2 = [zoom 45 104 0.36 swarm, zoom 336 104 0.36 swarm, zoom 45 338 0.36 swarm, zoom 336 338 0.36 swarm]
   | mode variant == 3 = List.map (shell variant) (List.range 0 33)
   | otherwise = List.map (satellite variant) (List.range 0 47)
 
-orbitSwarm :: Int -> List Layout.Item
-orbitSwarm variant = disc (:ink-e6be83) 300 345 11 : List.map (orbit variant) (List.range 0 41)
+orbitSwarm :: Int -> List DrawingItem
+orbitSwarm variant = disc (:"ink-e6be83") 300 345 11 : List.map (orbit variant) (List.range 0 41)
 
-orbit :: Int -> Int -> Layout.Item
-orbit variant n = turn (variant * 11 + n * (paired variant ? 19 : 6)) 300 345 [line (n % 6 == 0 ? (:ink-eba775) : (:ink-9d799d)) 0.9 [m (77 + n) (345 - 2 * n), c 182 (91 + 3 * n) 447 (247 + n) (523 - n) (345 + 2 * n),
-    c 430 (600 - 4 * n) 169 (442 - n) (77 + n) (345 - 2 * n), Layout.ClosePath]]
+orbit :: Int -> Int -> DrawingItem
+orbit variant n = turn (variant * 11 + n * (paired variant ? 19 : 6)) 300 345 [line (n % 6 == 0 ? (:"ink-eba775") : (:"ink-9d799d")) 0.9 [m (77 + n) (345 - 2 * n), c 182 (91 + 3 * n) 447 (247 + n) (523 - n) (345 + 2 * n),
+    c 430 (600 - 4 * n) 169 (442 - n) (77 + n) (345 - 2 * n), ClosePath]]
 
-shell :: Int -> Int -> Layout.Item
-shell variant n = ring (n % 4 == 0 ? (:ink-eba775) : (:ink-9d799d)) 1.3 (paired variant ? 335 - 2 * n : 225 + 3 * n) (paired variant ? 268 + 3 * n : 345) ((27 + 6 * n) / 1)
+shell :: Int -> Int -> DrawingItem
+shell variant n = ring (n % 4 == 0 ? (:"ink-eba775") : (:"ink-9d799d")) 1.3 (paired variant ? 335 - 2 * n : 225 + 3 * n) (paired variant ? 268 + 3 * n : 345) ((27 + 6 * n) / 1)
 
-satellite :: Int -> Int -> Layout.Item
-satellite variant n = turn (div (360 * n) 48) 300 345 [ring (n % 3 == 0 ? (:ink-eba775) : (:ink-9d799d)) 1 (paired variant ? 319 : 300) (134 + n % 9 * 5) ((12 + vary variant n 43) / 1)]
+satellite :: Int -> Int -> DrawingItem
+satellite variant n = turn (div (360 * n) 48) 300 345 [ring (n % 3 == 0 ? (:"ink-eba775") : (:"ink-9d799d")) 1 (paired variant ? 319 : 300) (134 + n % 9 * 5) ((12 + vary variant n 43) / 1)]
 
 -- Folded Light uses silhouettes, gaps, and colored surfaces in equal measure.
-pub foldedLight :: Int -> String -> Layout.Drawing
-foldedLight variant alt = plate alt (background (paired variant ? (:ink-f7e4ca) : (:ink-efeee8)) : folds variant)
+pub foldedLight :: Int -> String -> Drawing
+foldedLight variant alt = plate alt (background (paired variant ? (:"ink-f7e4ca") : (:"ink-efeee8")) : folds variant)
 
-folds :: Int -> List Layout.Item
+folds :: Int -> List DrawingItem
 folds variant
   | variant == 6 = List.map (foldBand variant) (List.range 0 29) ++ stopGauge
   | variant == 8 = List.map (overprintStrip variant) (List.range 0 13) ++ overlapGauge
@@ -140,47 +141,47 @@ folds variant
   | otherwise = List.map (foldBlade variant) (List.range 0 23)
 
 foldInk :: Int -> Int -> Symbol
-foldInk variant n = n % 4 == 0 ? (:ink-8b624b) : n % 3 == 0 ? (:ink-d8a786) : (paired variant ? (:ink-cf6240) : (:ink-3d595c))
+foldInk variant n = n % 4 == 0 ? (:"ink-8b624b") : n % 3 == 0 ? (:"ink-d8a786") : (paired variant ? (:"ink-cf6240") : (:"ink-3d595c"))
 
-foldBand :: Int -> Int -> Layout.Item
+foldBand :: Int -> Int -> DrawingItem
 foldBand variant n = filled (foldInk variant n) [m (52 + 4 * n) (109 + 13 * n), c 225 (80 + 13 * n) (373 - n) (206 + 7 * n - variant * 7) 547 (199 + 11 * n),
-   l 547 (203 + 11 * n), c (373 - n) (254 + 7 * n - variant * 7) 225 (86 + 13 * n) (52 + 4 * n) (116 + 13 * n), Layout.ClosePath]
+   l 547 (203 + 11 * n), c (373 - n) (254 + 7 * n - variant * 7) 225 (86 + 13 * n) (52 + 4 * n) (116 + 13 * n), ClosePath]
 
-foldTile :: Int -> Int -> Layout.Item
-foldTile variant n = move (51 + n % 6 * 82) (90 + div n 6 * 67) [filled (foldInk variant n) [m 0 57, l 5 7, l (35 + vary variant n 22) 0, l 79 49, Layout.ClosePath],
-   filled (:ink-d8a786) [m 0 57, l (35 + vary variant n 22) 0, l 79 49, Layout.ClosePath]]
+foldTile :: Int -> Int -> DrawingItem
+foldTile variant n = move (51 + n % 6 * 82) (90 + div n 6 * 67) [filled (foldInk variant n) [m 0 57, l 5 7, l (35 + vary variant n 22) 0, l 79 49, ClosePath],
+   filled (:"ink-d8a786") [m 0 57, l (35 + vary variant n 22) 0, l 79 49, ClosePath]]
 
-foldDisc :: Int -> Int -> Layout.Item
+foldDisc :: Int -> Int -> DrawingItem
 foldDisc variant n = disc (foldInk variant n) (paired variant ? 257 + 3 * n : 300 - n) (314 + 2 * n) ((221 - 8 * n) / 1)
 
-foldRidge :: Int -> Int -> Layout.Item
+foldRidge :: Int -> Int -> DrawingItem
 foldRidge variant n = filled (foldInk variant n) [m 56 (185 + 24 * n), l (186 + 3 * n) (120 + 24 * n), l (paired variant ? 320 : 378) (220 + 18 * n),
    l 545 (128 + 25 * n), l 545 (139 + 25 * n), l (paired variant ? 320 : 378) (235 + 18 * n),
-   l (186 + 3 * n) (136 + 24 * n), l 56 (200 + 24 * n), Layout.ClosePath]
+   l (186 + 3 * n) (136 + 24 * n), l 56 (200 + 24 * n), ClosePath]
 
-foldBlade :: Int -> Int -> Layout.Item
-foldBlade variant n = turn (paired variant ? 0 - n * 13 : n * 13) 300 345 [filled (foldInk variant n) [m 276 340, l (252 + n) 110, l 316 (144 + vary n variant 100), l 307 343, Layout.ClosePath]]
+foldBlade :: Int -> Int -> DrawingItem
+foldBlade variant n = turn (paired variant ? 0 - n * 13 : n * 13) 300 345 [filled (foldInk variant n) [m 276 340, l (252 + n) 110, l 316 (144 + vary n variant 100), l 307 343, ClosePath]]
 
-stopGauge :: List Layout.Item
-stopGauge = [stopBand (:limit-soft-edge) 590, stopBand (:limit-sharp-edge) 638]
+stopGauge :: List DrawingItem
+stopGauge = [stopBand (:"limit-soft-edge") 590, stopBand (:"limit-sharp-edge") 638]
 
-stopBand :: Symbol -> Int -> Layout.Item
+stopBand :: Symbol -> Int -> DrawingItem
 stopBand gradient top = shade gradient [m 48 top, l 552 top,
-  l 552 (top + 28), l 48 (top + 28), Layout.ClosePath]
+  l 552 (top + 28), l 48 (top + 28), ClosePath]
 
-overlapGauge :: List Layout.Item
+overlapGauge :: List DrawingItem
 overlapGauge =
-  [disc (:ink-cf6240) 105 608 44, disc (:ink-3d595c) 155 608 44,
-   disc (:ink-3d595c) 445 608 44, disc (:ink-cf6240) 495 608 44]
+  [disc (:"ink-cf6240") 105 608 44, disc (:"ink-3d595c") 155 608 44,
+   disc (:"ink-3d595c") 445 608 44, disc (:"ink-cf6240") 495 608 44]
 
-overprintStrip :: Int -> Int -> Layout.Item
+overprintStrip :: Int -> Int -> DrawingItem
 overprintStrip variant n = turn (n % 2 == 0 ? 24 : 0 - 24) 300 321 [box (foldInk variant n) (90 + n * 15) (153 + n * 7) 209 (12 + n % 3 * 4)]
 
 -- The threads change their crossing angles and the shape of the open spaces.
-pub wovenCrossing :: Int -> String -> Layout.Drawing
-wovenCrossing variant alt = plate alt (background (paired variant ? (:ink-212e45) : (:ink-f5eadc)) : crossings variant)
+pub wovenCrossing :: Int -> String -> Drawing
+wovenCrossing variant alt = plate alt (background (paired variant ? (:"ink-212e45") : (:"ink-f5eadc")) : crossings variant)
 
-crossings :: Int -> List Layout.Item
+crossings :: Int -> List DrawingItem
 crossings variant
   | variant == 7 = [move 0 (0 - 60) (List.map (warp variant) (List.range 0 43))] ++
       List.map denseRule (List.range 0 359)
@@ -191,42 +192,42 @@ crossings variant
   | otherwise = List.map (knot variant) (List.range 0 53)
 
 weaveInk :: Int -> Int -> Symbol
-weaveInk variant n = n % 2 == 0 ? (paired variant ? (:ink-76bbcc) : (:ink-4d3a86)) : (:ink-cf6240)
+weaveInk variant n = n % 2 == 0 ? (paired variant ? (:"ink-76bbcc") : (:"ink-4d3a86")) : (:"ink-cf6240")
 
-crossing :: Int -> Int -> Layout.Item
+crossing :: Int -> Int -> DrawingItem
 crossing variant n = turn (n % 2 == 0 ? 0 : 90) 300 345 [line (weaveInk variant n) 0.9 [m 71 (127 + 6 * n), c 216 (83 + 6 * n + vary variant n 95) 396 (260 + 4 * n) 529 (558 - 6 * n)]]
 
-warp :: Int -> Int -> Layout.Item
-warp variant n = turn (n % 2 == 0 ? 0 : paired variant ? 45 : 90) 300 345 [stroke (weaveInk variant n) (n % 4 == 0 ? 3 : 1.1) 113 (155 + 18 * div n 2) 487 (155 + 18 * div n 2)]
+warp :: Int -> Int -> DrawingItem
+warp variant n = turn (n % 2 == 0 ? 0 : paired variant ? 45 : 90) 300 345 [strokeLine (weaveInk variant n) (n % 4 == 0 ? 3 : 1.1) 113 (155 + 18 * div n 2) 487 (155 + 18 * div n 2)]
 
-denseRule :: Int -> Layout.Item
-denseRule n = line (weaveInk 7 n) 0.25 [Layout.MoveTo 113 ((1020 + n) / 2),
-  Layout.LineTo 487 ((948 + n) / 2)]
+denseRule :: Int -> DrawingItem
+denseRule n = line (weaveInk 7 n) 0.25 [MoveTo 113 ((1020 + n) / 2),
+  LineTo 487 ((948 + n) / 2)]
 
-braid :: Int -> Int -> Layout.Item
+braid :: Int -> Int -> DrawingItem
 braid variant n = turn (paired variant ? 23 : 0) 300 345 [line (weaveInk variant n) (n % 7 == 0 ? 2.6 : 0.8) [m 113 (217 + 16 * n % 230), c 177 (151 + 14 * n % 80) 201 (510 - n % 17 * 8) 300 (345 + n % 9 * 5),
    c 365 (176 + 9 * n % 100) 415 (482 - n % 13 * 7) 487 (217 + 16 * n % 230)]]
 
-mesh :: Int -> Int -> Layout.Item
-mesh variant n = turn (n % 3 * 60 + (paired variant ? 30 : 0)) 300 345 [stroke (weaveInk variant n) 1.0 125 (196 + 16 * div n 3) 475 (196 + 16 * div n 3)]
+mesh :: Int -> Int -> DrawingItem
+mesh variant n = turn (n % 3 * 60 + (paired variant ? 30 : 0)) 300 345 [strokeLine (weaveInk variant n) 1.0 125 (196 + 16 * div n 3) 475 (196 + 16 * div n 3)]
 
-knot :: Int -> Int -> Layout.Item
+knot :: Int -> Int -> DrawingItem
 knot variant n = move (paired variant ? n % 2 * 94 - 47 : 0) 0 [ring (weaveInk variant n) (n % 5 == 0 ? 2.2 : 0.7) (n % 2 == 0 ? 224 : 376) 345 ((28 + 5 * div n 2) / 1)]
 
 -- Seed fields move from noise to controlled spacing and back to dispersal.
-pub seedRain :: Int -> String -> Layout.Drawing
-seedRain variant alt = plate alt (background (paired variant ? (:ink-0b253a) : (:ink-e1e9da)) : List.map (seedMark variant) (List.range 0 179))
+pub seedRain :: Int -> String -> Drawing
+seedRain variant alt = plate alt (background (paired variant ? (:"ink-0b253a") : (:"ink-e1e9da")) : List.map (seedMark variant) (List.range 0 179))
 
-seedMark :: Int -> Int -> Layout.Item
+seedMark :: Int -> Int -> DrawingItem
 seedMark variant n = seedGlyph variant n (seedPoint variant n) (1 + vary variant n 7)
 
-seedGlyph :: Int -> Int -> (Int, Int) -> Int -> Layout.Item
+seedGlyph :: Int -> Int -> (Int, Int) -> Int -> DrawingItem
 seedGlyph variant n (x, y) r
-  | paired variant = turn (vary n variant 90) x y [filled (seedInk variant n) [m x (y - r), l (x + r) y, l x (y + r), l (x - r) y, Layout.ClosePath]]
+  | paired variant = turn (vary n variant 90) x y [filled (seedInk variant n) [m x (y - r), l (x + r) y, l x (y + r), l (x - r) y, ClosePath]]
   | otherwise = disc (seedInk variant n) x y (r / 1)
 
 seedInk :: Int -> Int -> Symbol
-seedInk variant n = n % 7 == 0 ? (:ink-cf6240) : (paired variant ? (:ink-e6be83) : (:ink-397062))
+seedInk variant n = n % 7 == 0 ? (:"ink-cf6240") : (paired variant ? (:"ink-e6be83") : (:"ink-397062"))
 
 seedPoint :: Int -> Int -> (Int, Int)
 seedPoint variant n
@@ -237,10 +238,10 @@ seedPoint variant n
   | otherwise = (300 + (n % 13 - 6) * div (56 + 13 * div n 13) 7, 148 + n % 14 * 27 + div n 14 * 5)
 
 -- The hinges are fixed; tile placement tests five non-equivalent arrangements.
-pub hingedTiles :: Int -> String -> Layout.Drawing
-hingedTiles variant alt = plate alt (background (paired variant ? (:ink-f5eadc) : (:ink-212e45)) : List.map (hinge variant) (List.range 0 47))
+pub hingedTiles :: Int -> String -> Drawing
+hingedTiles variant alt = plate alt (background (paired variant ? (:"ink-f5eadc") : (:"ink-212e45")) : List.map (hinge variant) (List.range 0 47))
 
-hinge :: Int -> Int -> Layout.Item
+hinge :: Int -> Int -> DrawingItem
 hinge variant n
   | mode variant == 0 = move (48 + n % 6 * 85) (61 + div n 6 * 72) [tile variant n]
   | mode variant == 1 = move (42 + n % 6 * 85 + div n 6 % 2 * 26) (59 + div n 6 * 72) [tile variant n]
@@ -248,19 +249,19 @@ hinge variant n
   | mode variant == 3 = move (71 + n % 4 * 127) (51 + div n 4 * 48) [zoom 0 0 (n % 2 == 0 ? 0.62 : 0.44) [tile variant n]]
   | otherwise = move (75 + n % 6 * 78) (61 + div n 6 * 71) [zoom 0 0 ((49 + (n % 6 - 2) * (n % 6 - 2) * 4) / 65) [tile variant n]]
 
-tile :: Int -> Int -> Layout.Item
-tile variant n = turn (vary variant n 92 - 46) 38 30 [tileFace variant n, stroke (:ink-24365e) 1.3 22 33 54 25, disc (:ink-24365e) 38 30 3]
+tile :: Int -> Int -> DrawingItem
+tile variant n = turn (vary variant n 92 - 46) 38 30 [tileFace variant n, strokeLine (:"ink-24365e") 1.3 22 33 54 25, disc (:"ink-24365e") 38 30 3]
 
-tileFace :: Int -> Int -> Layout.Item
+tileFace :: Int -> Int -> DrawingItem
 tileFace variant n
-  | paired variant = filled (n % 3 == 0 ? (:ink-cf6240) : (:ink-4d3a86)) [m 38 5, l 69 30, l 38 55, l 7 30, Layout.ClosePath]
-  | otherwise = box (n % 3 == 0 ? (:ink-e6be83) : (:ink-76bbcc)) 9 9 58 42
+  | paired variant = filled (n % 3 == 0 ? (:"ink-cf6240") : (:"ink-4d3a86")) [m 38 5, l 69 30, l 38 55, l 7 30, ClosePath]
+  | otherwise = box (n % 3 == 0 ? (:"ink-e6be83") : (:"ink-76bbcc")) 9 9 58 42
 
 -- Compass points can share one center, split into clusters, or open into sprays.
-pub petalCompass :: Int -> String -> Layout.Drawing
-petalCompass variant alt = plate alt (background (paired variant ? (:ink-171326) : (:ink-0b253a)) : blossoms variant (compass variant))
+pub petalCompass :: Int -> String -> Drawing
+petalCompass variant alt = plate alt (background (paired variant ? (:"ink-171326") : (:"ink-0b253a")) : blossoms variant (compass variant))
 
-blossoms :: Int -> List Layout.Item -> List Layout.Item
+blossoms :: Int -> List DrawingItem -> List DrawingItem
 blossoms variant bloom
   | mode variant == 0 = compass variant
   | mode variant == 1 = [zoom 43 192 0.41 bloom, zoom 302 196 0.41 bloom]
@@ -269,15 +270,15 @@ blossoms variant bloom
   | otherwise = [zoom 135 178 0.55 bloom, zoom 13 84 0.27 bloom, zoom 427 84 0.27 bloom,
       zoom 13 429 0.27 bloom, zoom 427 429 0.27 bloom]
 
-compass :: Int -> List Layout.Item
-compass variant = (ring (:ink-789687) 0.7 300 345 251 : List.map (compassPetal variant) (List.range 0 35)) ++ [disc (:ink-eba775) 300 345 9]
+compass :: Int -> List DrawingItem
+compass variant = (ring (:"ink-789687") 0.7 300 345 251 : List.map (compassPetal variant) (List.range 0 35)) ++ [disc (:"ink-eba775") 300 345 9]
 
-compassPetal :: Int -> Int -> Layout.Item
+compassPetal :: Int -> Int -> DrawingItem
 compassPetal variant n = turn (10 * n) 300 345 [(paired variant ? filled (petalInk n) : line (petalInk n) 0.93) [m 300 345, c 201 (222 - vary variant n 72) 328 (123 + variant * 4) 300 (99 + vary n variant 104),
-    c 383 (148 + vary variant n 96) 396 299 300 345, Layout.ClosePath]]
+    c 383 (148 + vary variant n 96) 396 299 300 345, ClosePath]]
 
-spray :: Int -> Int -> Layout.Item
+spray :: Int -> Int -> DrawingItem
 spray variant n = turn (paired variant ? 90 + 4 * n : 0 - 4 * n) 300 345 [line (petalInk n) 2 [m 300 345, c 342 298 321 (156 + n % 6 * 12) 300 (104 + vary n variant 123)]]
 
 petalInk :: Int -> Symbol
-petalInk n = n % 5 == 0 ? (:ink-f2c674) : (:ink-7db8e0)
+petalInk n = n % 5 == 0 ? (:"ink-f2c674") : (:"ink-7db8e0")
