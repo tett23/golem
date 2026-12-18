@@ -14774,6 +14774,9 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
 | `golem explain [CODE...]` | diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)）。「[golem explain](#golem-explain)」の節を参照 |
 | `golem kinsoku [PATH] [--schema 1\|2] [--snapshot-stdin]` | `PATH` から親へたどって最も近いプロジェクトの、解決した禁則とぶら下げの設定を、一行の JSON で標準出力に書く（[root ADR 0417](adr/0417-print-resolved-kinsoku-settings.md)、[root ADR 0675](adr/0675-custom-kinsoku.md)）。「[golem kinsoku](#golem-kinsoku)」の節を参照 |
+| `golem aleph regex-matches [PROJECT] [--snapshot-stdin]` | `Dev` プロファイルでプロジェクトを評価し、正規表現スタイルの照合結果を一行の JSON で標準出力に書く（[root ADR 0736](adr/0736-cli-expose-regex-matches-and-anchor.md)）。「[golem aleph](#golem-aleph)」の節を参照 |
+| `golem aleph anchor encode --start BYTES --end BYTES [FILE]` | 原稿バイト列の半開区間 `[start, end)` から CST アンカーを計算し、一行の JSON で標準出力に書く（[root ADR 0736](adr/0736-cli-expose-regex-matches-and-anchor.md)）。「[golem aleph](#golem-aleph)」の節を参照 |
+| `golem aleph anchor resolve --path JSON [FILE]` | `AnchorStep` 配列から原稿内の絶対バイト範囲を解決し、一行の JSON で標準出力に書く（[root ADR 0736](adr/0736-cli-expose-regex-matches-and-anchor.md)）。「[golem aleph](#golem-aleph)」の節を参照 |
 | `golem svg FILE [--width LENGTH] [--height LENGTH] [--entry NAME] [--style FILE] [-o FILE] [--format human\|json]` | 原稿の図形を単体の SVG に書く。「[golem svg](#golem-svg)」の節を参照 |
 | `golem svg manifest.toml --figure LABEL [-o FILE] [--format human\|json]` | ラベルで指定したレイアウト図版の SVG を書く |
 | `golem svg manifest.toml --figures --out-dir DIR [--format human\|json]` | プロジェクトのレイアウト図版を図版ごとの SVG に書く |
@@ -15217,6 +15220,21 @@ JSON として読めないか形が違う入力と拒んだパスは、diagnosti
 notice（G03100 など）だけのときは、それを標準エラー出力に書き、JSON を書いて終了コード 0 とする。
 diagnostic のファイルのパスは、今のフォルダが根とは限らないので、`style.toml` の絶対パスとする。
 引数が二つ以上あるなどの使い方の誤りは、終了コード 2 とする。
+
+### golem aleph
+
+`golem aleph` は、Aleph 連携用の検査と補助情報を標準出力に一行の JSON で出力するサブコマンド群である（[root ADR 0736](adr/0736-cli-expose-regex-matches-and-anchor.md)）。
+
+`golem aleph regex-matches [PROJECT] [--snapshot-stdin]` は、`PROJECT`（省略時は `.`）を `Dev` プロファイルで評価し、`regexMatchesV1` の照合結果を JSON で出力する。
+`--snapshot-stdin` を指定すると、`golem build --snapshot-stdin` と同じ形式の JSON を標準入力から読み、ディスク上のファイルを書き換えずに未保存の原稿と設定（`style.toml` を含む）を `inputs` と評価結果の両方へ反映する。
+出力 JSON は `version`（`1`）、`input_sha256`、`diagnostics`（`--format json` と同じ構造で `line` と `column` は 1 始まり）、および `candidates`（`rule`、`paragraph`、`spans`、`styled`、`boxed`、`width_em`、`reason`、`conflict`）を持つ。
+入力の読み込み、スナップショットの解析、または評価で回復不能なエラーが生じたときは終了コード `1`、CLI 引数の誤りは終了コード `2` で標準エラー出力へ書く。
+
+`golem aleph anchor encode --start BYTES --end BYTES [FILE]` と `golem aleph anchor resolve --path JSON [FILE]` は、原稿の CST アンカーを計算または解決する（[root ADR 0663](adr/0663-layout-source-map.md)、[root ADR 0736](adr/0736-cli-expose-regex-matches-and-anchor.md)）。
+`FILE` を省略するか `-` を指定したときは標準入力から UTF-8 の原稿バイト列を読む。
+`AnchorStep` は `{"kind": <文字列>, "index": <0 始まりの整数>}`、`start_pos` と `end_pos` は `offsetToUtf16LineCol` に準拠した 0 始まりの `{"line": <整数>, "utf16_col": <整数>}` とする。
+`encode` は `anchorV1` で `[start, end)` のアンカーを計算し、`sha256`、`path`、ノード内相対範囲 `start`/`end`、および `start_pos`/`end_pos` を出力する（範囲不正、不正 UTF-8、`checkText` 失敗、ファイル不在は終了コード `1`、引数形式不正は `2`）。
+`resolve` は `--path` の `AnchorStep` 配列を `resolveAnchorV1` で解決し、見つかれば `{"found":true,"start":<整数>,"end":<整数>,"start_pos":...,"end_pos":...}`、原稿が有効で経路が見つからなければ `{"found":false}` を終了コード `0` で出力する（`--path` 不正は終了コード `2`、ファイル不在、不正 UTF-8、`checkText` 失敗は `1`）。
 
 ### golem explain
 
