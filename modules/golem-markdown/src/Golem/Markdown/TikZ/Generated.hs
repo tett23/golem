@@ -148,29 +148,16 @@ data Peg'Store peg's = Peg'Store
 {-# LINE 149 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
   , peg'rep'RawChunk'1 :: PegRt.RepTable peg's
-  , peg'memo'SpaceOrComment :: PegRt.Table peg's (
-{-# LINE 85 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
- {-# COLUMN 19 #-}()
-{-# LINE 155 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
-    )
-  , peg'rep'SpaceOrComment'1 :: PegRt.RepTable peg's
-  , peg'rep'SpaceOrComment'2 :: PegRt.RepTable peg's
-  , peg'rep'SpaceOrComment'3 :: PegRt.RepTable peg's
-  , peg'memo'HSpace :: PegRt.Table peg's (
-{-# LINE 88 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
- {-# COLUMN 11 #-}()
-{-# LINE 163 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
-    )
   }
 
 peg'newStore :: PegRt.ST peg's (Peg'Store peg's)
 peg'newStore =
-  Peg'Store PegPrelude.<$> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable
+  Peg'Store PegPrelude.<$> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable
 
 peg'rule'File :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 10 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 9 #-}[TikzItem]
-{-# LINE 174 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 161 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'File =
   PegRt.memo peg'memo'File "File"
@@ -182,7 +169,7 @@ peg'rule'File =
           ; PegPrelude.pure (
 {-# LINE 11 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 25 #-} items 
-{-# LINE 186 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 173 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -190,7 +177,7 @@ peg'rule'File =
 peg'rule'Item :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 13 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 9 #-}TikzItem
-{-# LINE 194 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 181 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'Item =
   PegRt.memo peg'memo'Item "Item"
@@ -201,7 +188,7 @@ peg'rule'Item =
           ; PegPrelude.pure (
 {-# LINE 14 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 25 #-} TikzSpace _span 
-{-# LINE 205 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 192 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       , do { peg'v0 <- peg'rule'TikzPictureEnv
@@ -227,7 +214,7 @@ peg'rule'Item =
 peg'rule'TikzPictureEnv :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 22 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 19 #-}TikzItem
-{-# LINE 231 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 218 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'TikzPictureEnv =
   PegRt.memo peg'memo'TikzPictureEnv "TikzPictureEnv"
@@ -238,7 +225,7 @@ peg'rule'TikzPictureEnv =
           ; body <- PegRt.capture (PegRt.choice [do { _ <- PegRt.withCol (\_col -> peg'rule'EnvBody (
 {-# LINE 23 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 70 #-}"tikzpicture"
-{-# LINE 242 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 229 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     ))
           ; PegPrelude.pure ()
           }])
@@ -247,7 +234,7 @@ peg'rule'TikzPictureEnv =
           ; PegPrelude.pure (
 {-# LINE 24 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 20 #-} TikzPicture _span opts body 
-{-# LINE 251 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 238 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -257,7 +244,7 @@ peg'rule'TikzPictureEnv =
           ; PegPrelude.pure (
 {-# LINE 26 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 20 #-} TikzRaw _span "tikzpicture 環境が閉じていません" 
-{-# LINE 261 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 248 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -265,7 +252,7 @@ peg'rule'TikzPictureEnv =
 peg'rule'TikzCdEnv :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 28 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 14 #-}TikzItem
-{-# LINE 269 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 256 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'TikzCdEnv =
   PegRt.memo peg'memo'TikzCdEnv "TikzCdEnv"
@@ -276,7 +263,7 @@ peg'rule'TikzCdEnv =
           ; _ <- PegRt.withCol (\_col -> peg'rule'EnvBody (
 {-# LINE 29 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 54 #-}"tikzcd"
-{-# LINE 280 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 267 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     ))
           ; PegRt.lit "\\end{tikzcd}" "\"\\\\end{tikzcd}\""
           ; PegPrelude.pure ()
@@ -285,7 +272,7 @@ peg'rule'TikzCdEnv =
           ; PegPrelude.pure (
 {-# LINE 30 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 15 #-} TikzCd _span raw 
-{-# LINE 289 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 276 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -295,7 +282,7 @@ peg'rule'TikzCdEnv =
           ; PegPrelude.pure (
 {-# LINE 32 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 15 #-} TikzRaw _span "tikzcd 環境が閉じていません" 
-{-# LINE 299 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 286 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -303,7 +290,7 @@ peg'rule'TikzCdEnv =
 peg'rule'TikzAxisEnv :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 34 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 16 #-}TikzItem
-{-# LINE 307 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 294 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'TikzAxisEnv =
   PegRt.memo peg'memo'TikzAxisEnv "TikzAxisEnv"
@@ -314,7 +301,7 @@ peg'rule'TikzAxisEnv =
           ; _ <- PegRt.withCol (\_col -> peg'rule'EnvBody (
 {-# LINE 35 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 54 #-}"axis"
-{-# LINE 318 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 305 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     ))
           ; PegRt.lit "\\end{axis}" "\"\\\\end{axis}\""
           ; PegPrelude.pure ()
@@ -323,7 +310,7 @@ peg'rule'TikzAxisEnv =
           ; PegPrelude.pure (
 {-# LINE 36 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 17 #-} TikzAxis _span raw 
-{-# LINE 327 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 314 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -333,7 +320,7 @@ peg'rule'TikzAxisEnv =
           ; PegPrelude.pure (
 {-# LINE 38 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 17 #-} TikzRaw _span "axis 環境が閉じていません" 
-{-# LINE 337 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 324 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -341,7 +328,7 @@ peg'rule'TikzAxisEnv =
 peg'rule'UnknownEnv :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 40 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 15 #-}TikzItem
-{-# LINE 345 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 332 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'UnknownEnv =
   PegRt.memo peg'memo'UnknownEnv "UnknownEnv"
@@ -355,7 +342,7 @@ peg'rule'UnknownEnv =
           ; _ <- PegRt.withCol (\_col -> peg'rule'EnvBody (
 {-# LINE 41 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 57 #-}name
-{-# LINE 359 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 346 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     ))
           ; PegRt.lit "\\end{" "\"\\\\end{\""
           ; name2 <- PegRt.capture (PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'UnknownEnv'2) "UnknownEnv*2" (PegRt.cls [('a', 'z'), ('A', 'Z'), ('*', '*')] "[a-zA-Z*]")
@@ -364,14 +351,14 @@ peg'rule'UnknownEnv =
           ; PegRt.predicate (\_col -> 
 {-# LINE 41 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 94 #-} name == name2 
-{-# LINE 368 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 355 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 42 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 16 #-} TikzRaw _span ("未対応の環境 " <> name <> " を原文のまま残しました") 
-{-# LINE 375 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 362 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -385,7 +372,7 @@ peg'rule'UnknownEnv =
           ; PegPrelude.pure (
 {-# LINE 44 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 16 #-} TikzRaw _span ("環境 " <> name <> " が閉じていません") 
-{-# LINE 389 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 376 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -393,7 +380,7 @@ peg'rule'UnknownEnv =
 peg'rule'UnknownCommand :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 46 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 19 #-}TikzItem
-{-# LINE 397 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 384 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'UnknownCommand =
   PegRt.memo peg'memo'UnknownCommand "UnknownCommand"
@@ -406,7 +393,7 @@ peg'rule'UnknownCommand =
           ; PegPrelude.pure (
 {-# LINE 48 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 20 #-} TikzRaw _span "未対応の命令を原文のまま残しました" 
-{-# LINE 410 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 397 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -417,7 +404,7 @@ peg'rule'UnknownCommand =
           ; PegPrelude.pure (
 {-# LINE 50 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 20 #-} TikzRaw _span "未対応の命令を原文のまま残しました" 
-{-# LINE 421 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 408 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -425,7 +412,7 @@ peg'rule'UnknownCommand =
 peg'rule'CmdArgs :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 52 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 429 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 416 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'CmdArgs =
   PegRt.memo peg'memo'CmdArgs "CmdArgs"
@@ -443,7 +430,7 @@ peg'rule'CmdArgs =
           ; PegPrelude.pure (
 {-# LINE 53 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 52 #-} () 
-{-# LINE 447 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 434 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -451,7 +438,7 @@ peg'rule'CmdArgs =
 peg'rule'OptArg :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 55 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 11 #-}T.Text
-{-# LINE 455 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 442 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'OptArg =
   PegRt.memo peg'memo'OptArg "OptArg"
@@ -467,7 +454,7 @@ peg'rule'OptArg =
           ; PegPrelude.pure (
 {-# LINE 56 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 47 #-} inner 
-{-# LINE 471 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 458 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -475,7 +462,7 @@ peg'rule'OptArg =
 peg'rule'OptArgUnit :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 58 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 479 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 466 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'OptArgUnit =
   PegRt.memo peg'memo'OptArgUnit "OptArgUnit"
@@ -488,7 +475,7 @@ peg'rule'OptArgUnit =
           ; PegPrelude.pure (
 {-# LINE 59 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 34 #-} () 
-{-# LINE 492 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 479 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -496,7 +483,7 @@ peg'rule'OptArgUnit =
 peg'rule'OptInner :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 61 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 500 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 487 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'OptInner =
   PegRt.memo peg'memo'OptInner "OptInner"
@@ -511,7 +498,7 @@ peg'rule'OptInner =
           ; PegPrelude.pure (
 {-# LINE 62 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 36 #-} () 
-{-# LINE 515 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 502 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -521,7 +508,7 @@ peg'rule'OptInner =
           ; PegPrelude.pure (
 {-# LINE 62 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 55 #-} () 
-{-# LINE 525 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 512 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -529,7 +516,7 @@ peg'rule'OptInner =
 peg'rule'BraceArgUnit :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 64 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 533 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 520 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'BraceArgUnit =
   PegRt.memo peg'memo'BraceArgUnit "BraceArgUnit"
@@ -542,7 +529,7 @@ peg'rule'BraceArgUnit =
           ; PegPrelude.pure (
 {-# LINE 65 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 38 #-} () 
-{-# LINE 546 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 533 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -550,7 +537,7 @@ peg'rule'BraceArgUnit =
 peg'rule'BraceInner :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 67 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 554 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 541 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'BraceInner =
   PegRt.memo peg'memo'BraceInner "BraceInner"
@@ -565,7 +552,7 @@ peg'rule'BraceInner =
           ; PegPrelude.pure (
 {-# LINE 68 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 38 #-} () 
-{-# LINE 569 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 556 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -575,7 +562,7 @@ peg'rule'BraceInner =
           ; PegPrelude.pure (
 {-# LINE 68 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 55 #-} () 
-{-# LINE 579 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 566 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -583,11 +570,11 @@ peg'rule'BraceInner =
 peg'rule'EnvBody :: (
 {-# LINE 70 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 19 #-}T.Text
-{-# LINE 587 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 574 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 70 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 30 #-}()
-{-# LINE 591 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 578 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'EnvBody target =
   let peg'key = target in
@@ -597,7 +584,7 @@ peg'rule'EnvBody target =
           ; _ <- PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'EnvBody'1) "EnvBody*1" (PegRt.choice [do { PegRt.notP (PegRt.choice [do { _ <- PegRt.withCol (\_col -> peg'rule'EnvEnd (
 {-# LINE 71 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 22 #-}target
-{-# LINE 601 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 588 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     ))
           ; PegPrelude.pure ()
           }])
@@ -608,7 +595,7 @@ peg'rule'EnvBody target =
           ; PegPrelude.pure (
 {-# LINE 71 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 43 #-} () 
-{-# LINE 612 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 599 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -616,11 +603,11 @@ peg'rule'EnvBody target =
 peg'rule'EnvEnd :: (
 {-# LINE 73 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 18 #-}T.Text
-{-# LINE 620 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 607 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 73 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 29 #-}()
-{-# LINE 624 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 611 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'EnvEnd target =
   let peg'key = target in
@@ -635,13 +622,13 @@ peg'rule'EnvEnd target =
           ; PegRt.predicate (\_col -> 
 {-# LINE 74 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 45 #-} name == target 
-{-# LINE 639 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 626 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 74 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 64 #-} () 
-{-# LINE 645 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 632 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -649,7 +636,7 @@ peg'rule'EnvEnd target =
 peg'rule'EnvPiece :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 76 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 653 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 640 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'EnvPiece =
   PegRt.memo peg'memo'EnvPiece "EnvPiece"
@@ -663,7 +650,7 @@ peg'rule'EnvPiece =
           ; _ <- PegRt.withCol (\_col -> peg'rule'EnvBody (
 {-# LINE 77 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 55 #-}name
-{-# LINE 667 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 654 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     ))
           ; PegRt.lit "\\end{" "\"\\\\end{\""
           ; name2 <- PegRt.capture (PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'EnvPiece'2) "EnvPiece*2" (PegRt.cls [('a', 'z'), ('A', 'Z'), ('*', '*')] "[a-zA-Z*]")
@@ -672,14 +659,14 @@ peg'rule'EnvPiece =
           ; PegRt.predicate (\_col -> 
 {-# LINE 77 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 92 #-} name == name2 
-{-# LINE 676 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 663 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 77 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 114 #-} () 
-{-# LINE 683 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 670 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -689,7 +676,7 @@ peg'rule'EnvPiece =
           ; PegPrelude.pure (
 {-# LINE 78 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 21 #-} () 
-{-# LINE 693 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 680 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -698,7 +685,7 @@ peg'rule'EnvPiece =
           ; PegPrelude.pure (
 {-# LINE 79 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 16 #-} () 
-{-# LINE 702 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 689 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -706,7 +693,7 @@ peg'rule'EnvPiece =
 peg'rule'RawChunk :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 81 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 13 #-}TikzItem
-{-# LINE 710 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 697 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'RawChunk =
   PegRt.memo peg'memo'RawChunk "RawChunk"
@@ -724,7 +711,7 @@ peg'rule'RawChunk =
           ; PegPrelude.pure (
 {-# LINE 83 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 14 #-} TikzRaw _span "未対応の TikZ 記述を原文のまま残しました" 
-{-# LINE 728 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 715 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -732,19 +719,19 @@ peg'rule'RawChunk =
 peg'rule'SpaceOrComment :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 85 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 19 #-}()
-{-# LINE 736 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 723 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'SpaceOrComment =
-  PegRt.memo peg'memo'SpaceOrComment "SpaceOrComment"
+  PegRt.nomemo "SpaceOrComment"
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
-          ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'SpaceOrComment'1) "SpaceOrComment*1" (PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'SpaceOrComment'2) "SpaceOrComment*2" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r'), ('\n', '\n')] "[ \\t\\r\\n]")
+          ; PegRt.skipMany1 (PegRt.iteration "SpaceOrComment*1" (PegRt.choice [do { PegRt.skipMany1 (PegRt.iteration "SpaceOrComment*2" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r'), ('\n', '\n')] "[ \\t\\r\\n]"))
           ; PegPrelude.pure ()
           }, do { PegRt.lit "%" "\"%\""
-          ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'SpaceOrComment'3) "SpaceOrComment*3" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\r', '\r'), ('\n', '\n')] "[\\r\\n]")
+          ; PegRt.skipMany (PegRt.iteration "SpaceOrComment*3" (PegRt.choice [do { PegRt.notP (PegRt.cls [('\r', '\r'), ('\n', '\n')] "[\\r\\n]")
           ; PegRt.anyChar
           ; PegPrelude.pure ()
-          }])
+          }]))
           ; PegRt.choice [do { PegRt.lit "\r\n" "\"\\r\\n\""
           ; PegPrelude.pure ()
           }, do { PegRt.cls [('\r', '\r'), ('\n', '\n')] "[\\r\\n]"
@@ -753,12 +740,12 @@ peg'rule'SpaceOrComment =
           ; PegPrelude.pure ()
           }]
           ; PegPrelude.pure ()
-          }])
+          }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 86 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 76 #-} () 
-{-# LINE 762 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 749 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
@@ -766,10 +753,10 @@ peg'rule'SpaceOrComment =
 peg'rule'HSpace :: PegRt.P (Peg'Store peg's) peg's (
 {-# LINE 88 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 770 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 757 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
 peg'rule'HSpace =
-  PegRt.memo peg'memo'HSpace "HSpace"
+  PegRt.nomemo "HSpace"
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
           ; PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]"
@@ -777,7 +764,7 @@ peg'rule'HSpace =
           ; PegPrelude.pure (
 {-# LINE 89 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
  {-# COLUMN 18 #-} () 
-{-# LINE 781 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
+{-# LINE 768 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       ])
