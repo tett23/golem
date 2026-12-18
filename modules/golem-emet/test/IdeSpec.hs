@@ -14,7 +14,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet
 import Golem.Emet.Highlight
-import Golem.Emet.Ide (emetDefinition, emetHover, emetLocalHover)
+import Golem.Emet.Ide (emetDefinition, emetHover, emetLocalHover, emetSyntaxHover)
 import Golem.Emet.Outline
 import Golem.Emet.Rename
 import Golem.Emet.Syntax (Module (..))
@@ -27,7 +27,7 @@ ideTests :: TestTree
 ideTests =
   testGroup
     "the editor support of .emet (docs/adr/0170)"
-    [highlightTests, outlineTests, renameTests, localTypeTests, declarationTests]
+    [highlightTests, outlineTests, renameTests, localTypeTests, declarationTests, syntaxHoverTests]
 
 -- | The byte offset of a needle in a text, and a number of bytes further.
 offsetIn :: Text -> Text -> Int -> Int
@@ -425,3 +425,23 @@ declarationTests = testCase "root ADR 0556 I1, I2, A2: local shadowing, aliases 
       emetHover p path source (at "Box =") @?= Just "Box :: データ型"
       emetHover p path source (at "Wrapped outer") @?= Just "Wrapped :: Nat -> Box"
     (ds, _) -> assertFailure ("the source did not load: " <> show ds)
+
+syntaxHoverTests :: TestTree
+syntaxHoverTests = testCase "emetSyntaxHover returns signatures, data types, aliases, and local where signatures without a Program" $ do
+  let source =
+        T.unlines
+          [ "pub data Box = Wrapped Nat",
+            "pub type Alias = Box",
+            "pub wrap :: Nat -> Alias",
+            "wrap n = helper n",
+            "  where {",
+            "    helper :: Nat -> Alias",
+            "    helper x = Wrapped x",
+            "  }"
+          ]
+      at needle = offsetIn source needle 0
+  emetSyntaxHover source (at "wrap n") @?= Just "wrap :: Nat -> Alias"
+  emetSyntaxHover source (at "Alias =") @?= Just "Alias :: 型の別名"
+  emetSyntaxHover source (at "Box =") @?= Just "Box :: データ型"
+  emetSyntaxHover source (at "helper n") @?= Just "helper :: Nat -> Alias"
+  emetSyntaxHover source (offsetIn source "Wrapped x" 8) @?= Nothing

@@ -13,6 +13,7 @@ module Golem.Emet.Ide
     emetCompletions,
     emetHover,
     emetLocalHover,
+    emetSyntaxHover,
     emetDefinition,
     emetTypeDefinitions,
     emetFunctionTypeDefinitions,
@@ -214,6 +215,45 @@ emetHover p path text off = do
             result = TC (ciTypeKey ci) [TG i | i <- [0 .. ciParams ci - 1]]
          in showScheme (Scheme parameters pureRow (foldr (`TF` pureRow) result (ciArgs ci)))
   ((n <> " :: ") <>) <$> listToMaybe (concatMap descriptions modules)
+
+{- | Fallback hover from local syntax and explicit type signatures of the
+file itself when no checked @Program@ is available (e.g. manifest or
+cross-file errors). Returns top-level or enclosing-@where@ signatures, data
+types, and type aliases, never unannotated local variables.
+-}
+emetSyntaxHover :: Text -> Int -> Maybe Text
+emetSyntaxHover text off = do
+  (Nothing, n, _, _) <- nameAt text off
+  Module decls <- parsedNear text off
+  let bytes = TE.encodeUtf8 text
+      inside (Loc s e) = s <= off && off <= e + 1
+      sigText sig =
+        let Loc s e = sigLoc sig
+            raw = T.strip (TE.decodeUtf8Lenient (BS.take (e - s) (BS.drop s bytes)))
+         in case T.breakOn "::" raw of
+              (_, rest) | not (T.null rest) -> sigName sig <> " " <> T.strip rest
+              _ -> raw
+      whereMatches (Where _ bs) =
+        [sigText sig | BSig sig <- bs, sigName sig == n]
+          <> [x | BEq b <- bs, inside (eqLoc b), w <- eqWheres b, x <- whereMatches w]
+      guardedMatches (Guarded gs) = [x | (_, ws) <- gs, w <- ws, x <- whereMatches w]
+      guardedMatches (Plain _) = []
+      localSigs =
+        [ x
+        | DEq q <- decls,
+          inside (eqLoc q),
+          x <- concatMap whereMatches (eqWheres q) <> guardedMatches (eqRhs q)
+        ]
+      topMatches =
+        concatMap
+          ( \case
+              DSig sig | sigName sig == n -> [sigText sig]
+              DData _ _ tn _ _ | tn == n -> [tn <> " :: データ型"]
+              DType _ _ tn _ _ | tn == n -> [tn <> " :: 型の別名"]
+              _ -> []
+          )
+          decls
+  listToMaybe (localSigs <> topMatches)
 
 {- | The type of the local name at an offset (docs/adr/0170): a variable
 of a pattern or a binding of where, where it is bound or named. Only when

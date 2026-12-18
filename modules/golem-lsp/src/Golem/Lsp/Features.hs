@@ -63,7 +63,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Emet (Export (..), Kind (..), Program, formatEmet, noHandlers, programExports, programModules)
 import Golem.Emet.Gm (functionNamespaces)
 import Golem.Emet.Highlight (Highlight (..), HlType (..), emetHighlights)
-import Golem.Emet.Ide (IdeKind (..), emetCompletions, emetDefinition, emetExportAt, emetFunctionTypeDefinitions, emetHover, emetLocalHover, emetTypeDefinitions)
+import Golem.Emet.Ide (IdeKind (..), emetCompletions, emetDefinition, emetExportAt, emetFunctionTypeDefinitions, emetHover, emetLocalHover, emetSyntaxHover, emetTypeDefinitions)
 import Golem.Emet.Lint (unusedPatternVariables)
 import Golem.Emet.Rename qualified as R
 import Golem.Emet.Syntax (Loc (Loc))
@@ -2203,7 +2203,8 @@ hover ws path off
       text <- emetText ws path
       -- the type of a local name, while the text is the one checked (docs/adr/0170)
       (lastProgramOf ws >>= \prog -> emetLocalHover prog path text off)
-        <|> (programOf ws >>= \prog -> emetHover prog path text off)
+        <|> (lastProgramOf ws >>= \prog -> emetHover prog path text off)
+        <|> emetSyntaxHover text off
   | otherwise = do
       src <- sourceOf ws path
       -- the signature of the function of a .emet that a name calls (docs/adr/0162)
