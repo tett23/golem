@@ -2,49 +2,40 @@
 
 この文書は、二つの範囲の Lean の公理、定理、定義と依存関係をまとめる。
 
-- 原稿変換の範囲は、設計レビュー用の `experiments/manuscript-conversion-proof/Conversion.lean`（未収録）の名前付き定理とその前提である。調べたコミットは `13acde28325dbef6dd5eee5c1cbf37f41bff2909` で、骨組みは未コミットである。更新日は 2026-12-13 である。
+- 原稿変換の範囲は、`experiments/manuscript-conversion-proof/Conversion.lean` の名前付き定理 9 個とその前提である（[root ADR 0679](adr/0679-verify-manuscript-conversion.md)）。調べたのは、コミット `42dd4f5dd` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-18 である。
 - 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel`、`LineBreakingFacts` と `LineBreaking` の三つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第二段）。調べたのは、コミット `a7cd5ed38` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-15 である。
 - Lean は、どちらも 4.7.0 を使った。
 
 ## 公理の一覧
 
 恒久的に追加する公理はない。
-原稿変換の `Consumes` と `Refines` は一般化した定理の引数で、具体的な走査については別途証明する。
+原稿変換の `Consumes` と `Refines` は一般化した定理の引数で、具体的な走査については `nextConsumes` と `parseRefines` で証明した。
 行分割には公理を足さない。
 入力の前提は、結論 C1 と C4 と補題 L11 と L12 の仮定 `WellFormed` に置く（「行分割の前提とモデルの根拠」の節）。
 ほかの結論は、分割が成功したこと（`breakParagraph = some bs`）を仮定する。
 
-| 公理 | 概要 | なぜ必要か | 由来 | 依存する定理の数 |
-| --- | --- | --- | --- | --- |
-| `sorryAx` | 任意の型の項を仮定する | まだ書いていない証明の仮置きに限る | Lean の組み込み | 9（原稿変換の 9、行分割の 0） |
+原稿変換（9 個）と行分割（25 個）のすべての定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にあり、追加の公理と `sorryAx` は使わない。
 
 ## モジュールの依存図
 
 対象は四つのモジュールである。
 凡例を次に示す。
 
-- 点線は、型検査した骨組みから検出した公理依存を表す。
 - 実線は、使う側のモジュールが依存先のモジュールを取り込むことを表す。
-- `(sorry)` は、`sorryAx` に依存する定理を含むモジュールを表す。
 
 ```mermaid
 flowchart TB
-  subgraph axioms["公理"]
-    hole["sorryAx"]
-  end
-  hole -.-> module1["Conversion (sorry)"]
+  module1["Conversion"]
   module3["LineBreaking"]
   module2["LineBreakingModel"] --> module4["LineBreakingFacts"]
   module4 --> module3
-  classDef sorry fill:#fde2e2,stroke:#c0392b,color:#7b1d1d
-  class module1 sorry
 ```
 
 ## Conversion
 
 目的は [root ADR 0679](adr/0679-verify-manuscript-conversion.md) の変換で、入力の読み飛ばし、二重消費、未対応記法の改変を防ぐ条件を示すことである。
-名前空間は `ManuscriptConversion` で、定理は 9 個、予定する結論は 3 個と補題は 6 個である。
-現在の証明項はすべて仮置きなので、実測では 9 個ともほかの定理から参照されていない。
+名前空間は `ManuscriptConversion` で、定理は 9 個、結論は 3 個と補題は 6 個である。
+結論と補題はすべて証明を書き、`sorry` は残らない。
 
 ### 定義
 
@@ -63,16 +54,16 @@ abbrev Bytes := List UInt8
 
 inductive Dialect where
   | gfm | zenn | latex | tikz
-  deriving DecidableEq
+  deriving DecidableEq, Repr
 
 inductive Kind where
   | paragraph | heading | items | table | code | math | figure | raw | preamble
-  deriving DecidableEq
+  deriving DecidableEq, Repr
 
 structure Piece where
   kind : Kind
   source : Bytes
-  deriving DecidableEq
+  deriving DecidableEq, Repr
 
 abbrev Parser := Dialect → Bytes → Except String (List Piece)
 abbrev Encoder := Dialect → Piece → Bytes
@@ -138,40 +129,37 @@ end ManuscriptConversion
 
 | 定理 | 命題 | なぜ必要か | 行 |
 | --- | --- | --- | --- |
-| preambleOnlyInLatex (sorry) | 消費条件を満たす完走列に preamble があれば方言は latex である | プリアンブルという分類を LaTeX に限る | 60 |
-| conversionContract (sorry) | 消費と対応の仮定の下で、未変換部分を含む成功列は入力を復元し、個数は入力長以下で、その部分を前後の変換の間にそのまま出す | 未変換部分の出力位置と内容を保証する | 69 |
-| sourcePreserved (sorry) | 任意の認識器と方言で、具体的な走査の原文を連結すると入力に等しい | 成功を仮定せず具体的な走査の欠落を排除する | 109 |
+| preambleOnlyInLatex | 消費条件を満たす完走列に preamble があれば方言は latex である | プリアンブルという分類を LaTeX に限る | 78 |
+| conversionContract | 消費と対応の仮定の下で、未変換部分を含む成功列は入力を復元し、個数は入力長以下で、その部分を前後の変換の間にそのまま出す | 未変換部分の出力位置と内容を保証する | 103 |
+| sourcePreserved | 任意の認識器と方言で、具体的な走査の原文を連結すると入力に等しい | 成功を仮定せず具体的な走査の欠落を排除する | 216 |
 
 #### 補題
 
-| 補題 | 命題 | 使われる予定の先 | 行 |
+| 補題 | 命題 | 使われる先 | 行 |
 | --- | --- | --- | --- |
-| progress (sorry) | 消費条件から残りの長さが厳密に減る | partition、scanTrace | 53 |
-| partition (sorry) | 完走列の原文は入力を復元し、要素数は入力長以下である | conversionContract、sourcePreserved | 56 |
-| rawAtOffset (sorry) | 未変換の記法とプリアンブルのバイト列は前半の出力の直後と後半の出力の直前にある | conversionContract | 64 |
-| nextConsumes (sorry) | 空でない入力に対する具体的な一歩は消費条件を満たす | scanTrace、sourcePreserved と一般定理の適用 | 102 |
-| scanTrace (sorry) | 入力長以上の残り回数があれば走査は完走する | parseRefines | 104 |
-| parseRefines (sorry) | 具体的な解析の成功結果には完走列がある | sourcePreserved と一般定理の適用 | 107 |
+| progress | 消費条件から残りの長さが厳密に減る | partition、scanTrace | 53 |
+| partition | 完走列の原文は入力を復元し、要素数は入力長以下である | conversionContract、sourcePreserved | 63 |
+| rawAtOffset | 未変換の記法とプリアンブルのバイト列は前半の出力の直後と後半の出力の直前にある | conversionContract | 89 |
+| nextConsumes | 空でない入力に対する具体的な一歩は消費条件を満たす | scanTrace、sourcePreserved | 144 |
+| scanTrace | 入力長以上の残り回数があれば走査は完走する | parseRefines | 184 |
+| parseRefines | 具体的な解析の成功結果には完走列がある | sourcePreserved | 209 |
 
 #### 定理の図
 
-実線は承認を求める予定の依存関係で、点線は現在の公理への直接依存である。
-`(sorry)` は証明の穴に依存する宣言を表す。
+実線は依存先から使う側へ引く、証明項から取り出した実際の依存である。
+Lean の組み込みの `propext`、`Classical.choice` と `Quot.sound` のほかに公理を使わないので、公理の subgraph は置かない。
 
 ```mermaid
 flowchart TB
-  subgraph axioms["公理"]
-    ax["sorryAx"]
-  end
-  ax -.-> progress["progress (sorry)"]
-  ax -.-> partition["partition (sorry)"]
-  ax -.-> preambleOnlyInLatex["preambleOnlyInLatex (sorry)"]
-  ax -.-> rawAtOffset["rawAtOffset (sorry)"]
-  ax -.-> conversionContract["conversionContract (sorry)"]
-  ax -.-> nextConsumes["nextConsumes (sorry)"]
-  ax -.-> scanTrace["scanTrace (sorry)"]
-  ax -.-> parseRefines["parseRefines (sorry)"]
-  ax -.-> sourcePreserved["sourcePreserved (sorry)"]
+  progress["progress"]
+  partition["partition"]
+  preambleOnlyInLatex["preambleOnlyInLatex"]
+  rawAtOffset["rawAtOffset"]
+  conversionContract["conversionContract"]
+  nextConsumes["nextConsumes"]
+  scanTrace["scanTrace"]
+  parseRefines["parseRefines"]
+  sourcePreserved["sourcePreserved"]
   progress --> partition
   progress --> scanTrace
   nextConsumes --> scanTrace
@@ -181,8 +169,6 @@ flowchart TB
   partition --> sourcePreserved
   partition --> conversionContract
   rawAtOffset --> conversionContract
-  classDef sorry fill:#fde2e2,stroke:#c0392b,color:#7b1d1d
-  class progress,partition,preambleOnlyInLatex,rawAtOffset,conversionContract,nextConsumes,scanTrace,parseRefines,sourcePreserved sorry
 ```
 
 ## LineBreakingModel
@@ -444,28 +430,13 @@ flowchart TB
 
 ## `sorry` の位置と感染
 
-`experiments/line-breaking-proof/check.sh --complete` の出力から、行分割の三つのモジュールに `sorry`、`admit` と `sorryAx` はなく、`sorryAx` に依存する定理もない。
-承認した 25 個の定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にある。
-
-原稿変換では、Lean の環境で 9 個すべての公理の閉包に `sorryAx` があり、いずれも直接である。
-経由だけの定理と `admit` の使用はない。
-
-| 位置 | 宣言 | 使用箇所 |
-| --- | --- | --- |
-| Conversion.lean:54 | progress (sorry) | 証明本体 |
-| Conversion.lean:58 | partition (sorry) | 証明本体 |
-| Conversion.lean:62 | preambleOnlyInLatex (sorry) | 証明本体 |
-| Conversion.lean:67 | rawAtOffset (sorry) | 証明本体 |
-| Conversion.lean:76 | conversionContract (sorry) | 証明本体 |
-| Conversion.lean:102 | nextConsumes (sorry) | 証明本体 |
-| Conversion.lean:105 | scanTrace (sorry) | 証明本体 |
-| Conversion.lean:107 | parseRefines (sorry) | 証明本体 |
-| Conversion.lean:110 | sourcePreserved (sorry) | 証明本体 |
+`experiments/line-breaking-proof/check.sh --complete` の出力から、行分割の三つのモジュールと原稿変換の `Conversion` に `sorry`、`admit` と `sorryAx` はなく、`sorryAx` に依存する定理もない。
+承認した行分割の 25 個の定理と原稿変換の 9 個の定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にある。
 
 ## 未確認の範囲
 
 未確認のモジュールはない。
-原稿変換では、証明の完成、認識器による種別と UTF-8 境界の選択、実際の Haskell とこのモデルの対応、対応構文の意味保存はこの型検査からは導けない。
+原稿変換では、認識器による種別と UTF-8 境界の選択、実際の Haskell とこのモデルの対応（[root ADR 0679](adr/0679-verify-manuscript-conversion.md) の四つの入力種別の照合テストで確認する範囲）、対応構文の意味保存はこの型検査からは導けない。
 行分割では、Haskell の `breakParagraph` とモデルの対応はこの型検査からは導けない。
 対応は書き写しによるもので、`root_adr0670_a1_model`（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md)）が `experiments/line-breaking-proof/model-cases.txt` の段落（空段落、行長ちょうど、禁則、強制の分割、単独の長い箱）で実装とモデルの分割点と段階を比べるだけである。
 モデルに含めない部分（突き出し、箱の端、字幅の伸縮、同点の選び方）を使う入力には、結論は及ばない。

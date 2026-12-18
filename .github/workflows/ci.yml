@@ -1780,12 +1780,29 @@ jobs:
       - name: Check the line-breaking proof (root ADR 0670)
         run: sh experiments/line-breaking-proof/check.sh --complete
 
+  # The Lean proof of manuscript conversion (root ADR 0679): 9 theorems pass
+  # check.sh --complete without sorryAx, and the model invariants and 4-dialect
+  # correspondence tests pass.
+  manuscript-conversion-proof:
+    needs: [changes]
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Lean 4.7.0
+        run: sh scripts/ci/install-parser-proof-lean.sh
+      - name: Check manuscript conversion proofs and 4-dialect model (root ADR 0679)
+        run: sh experiments/manuscript-conversion-proof/test.sh
+
   # The required result of ci.yml: gate.sh allows skips only when changes
   # classified the update as documents only (root ADR 0681).
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:
-    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, emet]
+    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, manuscript-conversion-proof, emet]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
