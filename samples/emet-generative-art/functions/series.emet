@@ -1,244 +1,325 @@
-import Golem.Layout
-import "functions/studies.emet"
-import "functions/experiments.emet"
-import "functions/shape.emet"
+import golem::layout::*
+import golem::types::*
+import "./studies.emet"
+import "./experiments.emet"
+import "./shape.emet"
 
-pub block "silver-thread-01" silverThread01 :: String -> Layout.Drawing
+@block("silver-thread-01")
+pub silverThread01 :: String -> Drawing
 silverThread01 alt = silverThread 1 alt
 
-pub block "silver-thread-02" silverThread02 :: String -> Layout.Drawing
+@block("silver-thread-02")
+pub silverThread02 :: String -> Drawing
 silverThread02 alt = silverThread 2 alt
 
-pub block "silver-thread-03" silverThread03 :: String -> Layout.Drawing
+@block("silver-thread-03")
+pub silverThread03 :: String -> Drawing
 silverThread03 alt = silverThread 3 alt
 
-pub block "silver-thread-04" silverThread04 :: String -> Layout.Drawing
+@block("silver-thread-04")
+pub silverThread04 :: String -> Drawing
 silverThread04 alt = silverThread 4 alt
 
-pub block "silver-thread-05" silverThread05 :: String -> Layout.Drawing
+@block("silver-thread-05")
+pub silverThread05 :: String -> Drawing
 silverThread05 alt = silverThread 5 alt
 
-pub block "silver-thread-06" silverThread06 :: String -> Layout.Drawing
-silverThread06 alt = plate alt (background (:ink-ffffff) : moireFences)
+@block("silver-thread-06")
+pub silverThread06 :: String -> Drawing
+silverThread06 alt = plate alt (background (:"ink-ffffff") : moireFences)
 
-pub block "silver-thread-07" silverThread07 :: String -> Layout.Drawing
-silverThread07 alt = plate alt (background (:ink-ffffff) : caustic)
+@block("silver-thread-07")
+pub silverThread07 :: String -> Drawing
+silverThread07 alt = plate alt (background (:"ink-ffffff") : caustic)
 
-pub block "silver-thread-08" silverThread08 :: String -> Layout.Drawing
-silverThread08 alt = plate alt (background (:ink-ffffff) : switchbacks)
+@block("silver-thread-08")
+pub silverThread08 :: String -> Drawing
+silverThread08 alt = plate alt (background (:"ink-ffffff") : switchbacks)
 
-pub block "silver-thread-09" silverThread09 :: String -> Layout.Drawing
-silverThread09 alt = plate alt (background (:ink-ffffff) : parabolaNet)
+@block("silver-thread-09")
+pub silverThread09 :: String -> Drawing
+silverThread09 alt = plate alt (background (:"ink-ffffff") : parabolaNet)
 
-pub block "silver-thread-10" silverThread10 :: String -> Layout.Drawing
-silverThread10 alt = plate alt (background (:ink-ffffff) : splitShell)
+@block("silver-thread-10")
+pub silverThread10 :: String -> Drawing
+silverThread10 alt = plate alt (background (:"ink-ffffff") : splitShell)
 
-pub block "tidal-echo-01" tidalEcho01 :: String -> Layout.Drawing
+@block("tidal-echo-01")
+pub tidalEcho01 :: String -> Drawing
 tidalEcho01 alt = tidalEcho 1 alt
 
-pub block "tidal-echo-02" tidalEcho02 :: String -> Layout.Drawing
+@block("tidal-echo-02")
+pub tidalEcho02 :: String -> Drawing
 tidalEcho02 alt = tidalEcho 2 alt
 
-pub block "tidal-echo-03" tidalEcho03 :: String -> Layout.Drawing
+@block("tidal-echo-03")
+pub tidalEcho03 :: String -> Drawing
 tidalEcho03 alt = tidalEcho 3 alt
 
-pub block "tidal-echo-04" tidalEcho04 :: String -> Layout.Drawing
+@block("tidal-echo-04")
+pub tidalEcho04 :: String -> Drawing
 tidalEcho04 alt = tidalEcho 4 alt
 
-pub block "tidal-echo-05" tidalEcho05 :: String -> Layout.Drawing
+@block("tidal-echo-05")
+pub tidalEcho05 :: String -> Drawing
 tidalEcho05 alt = tidalEcho 5 alt
 
-pub block "tidal-echo-06" tidalEcho06 :: String -> Layout.Drawing
-tidalEcho06 alt = plate alt (background (:ink-e1e9da) : riverBranches)
+@block("tidal-echo-06")
+pub tidalEcho06 :: String -> Drawing
+tidalEcho06 alt = plate alt (background (:"ink-e1e9da") : riverBranches)
 
-pub block "tidal-echo-07" tidalEcho07 :: String -> Layout.Drawing
-tidalEcho07 alt = plate alt (background (:ink-e1e9da) : rainShadows)
+@block("tidal-echo-07")
+pub tidalEcho07 :: String -> Drawing
+tidalEcho07 alt = plate alt (background (:"ink-e1e9da") : rainShadows)
 
-pub block "tidal-echo-08" tidalEcho08 :: String -> Layout.Drawing
-tidalEcho08 alt = plate alt (background (:ink-e1e9da) : iceFractures)
+@block("tidal-echo-08")
+pub tidalEcho08 :: String -> Drawing
+tidalEcho08 alt = plate alt (background (:"ink-e1e9da") : iceFractures)
 
-pub block "tidal-echo-09" tidalEcho09 :: String -> Layout.Drawing
-tidalEcho09 alt = plate alt (background (:ink-e1e9da) : deltaBanks)
+@block("tidal-echo-09")
+pub tidalEcho09 :: String -> Drawing
+tidalEcho09 alt = plate alt (background (:"ink-e1e9da") : deltaBanks)
 
-pub block "tidal-echo-10" tidalEcho10 :: String -> Layout.Drawing
-tidalEcho10 alt = plate alt (background (:ink-e1e9da) : tidalWindows)
+@block("tidal-echo-10")
+pub tidalEcho10 :: String -> Drawing
+tidalEcho10 alt = plate alt (background (:"ink-e1e9da") : tidalWindows)
 
-pub block "orbital-drift-01" orbitalDrift01 :: String -> Layout.Drawing
+@block("orbital-drift-01")
+pub orbitalDrift01 :: String -> Drawing
 orbitalDrift01 alt = orbitalDrift 1 alt
 
-pub block "orbital-drift-02" orbitalDrift02 :: String -> Layout.Drawing
+@block("orbital-drift-02")
+pub orbitalDrift02 :: String -> Drawing
 orbitalDrift02 alt = orbitalDrift 2 alt
 
-pub block "orbital-drift-03" orbitalDrift03 :: String -> Layout.Drawing
-orbitalDrift03 alt = plate alt (background (:ink-171326) : orbitalCrossfeed)
+@block("orbital-drift-03")
+pub orbitalDrift03 :: String -> Drawing
+orbitalDrift03 alt = plate alt (background (:"ink-171326") : orbitalCrossfeed)
 
-pub block "orbital-drift-04" orbitalDrift04 :: String -> Layout.Drawing
+@block("orbital-drift-04")
+pub orbitalDrift04 :: String -> Drawing
 orbitalDrift04 alt = orbitalDrift 4 alt
 
-pub block "orbital-drift-05" orbitalDrift05 :: String -> Layout.Drawing
+@block("orbital-drift-05")
+pub orbitalDrift05 :: String -> Drawing
 orbitalDrift05 alt = orbitalDrift 5 alt
 
-pub block "orbital-drift-06" orbitalDrift06 :: String -> Layout.Drawing
-orbitalDrift06 alt = plate alt (background (:ink-212e45) : transitChord)
+@block("orbital-drift-06")
+pub orbitalDrift06 :: String -> Drawing
+orbitalDrift06 alt = plate alt (background (:"ink-212e45") : transitChord)
 
-pub block "orbital-drift-07" orbitalDrift07 :: String -> Layout.Drawing
-orbitalDrift07 alt = plate alt (background (:ink-212e45) : eclipseSteps)
+@block("orbital-drift-07")
+pub orbitalDrift07 :: String -> Drawing
+orbitalDrift07 alt = plate alt (background (:"ink-212e45") : eclipseSteps)
 
-pub block "orbital-drift-08" orbitalDrift08 :: String -> Layout.Drawing
-orbitalDrift08 alt = plate alt (background (:ink-212e45) : lunarDial)
+@block("orbital-drift-08")
+pub orbitalDrift08 :: String -> Drawing
+orbitalDrift08 alt = plate alt (background (:"ink-212e45") : lunarDial)
 
-pub block "orbital-drift-09" orbitalDrift09 :: String -> Layout.Drawing
-orbitalDrift09 alt = plate alt (background (:ink-212e45) : driftLattice)
+@block("orbital-drift-09")
+pub orbitalDrift09 :: String -> Drawing
+orbitalDrift09 alt = plate alt (background (:"ink-212e45") : driftLattice)
 
-pub block "orbital-drift-10" orbitalDrift10 :: String -> Layout.Drawing
-orbitalDrift10 alt = plate alt (background (:ink-212e45) : brokenOrbit)
+@block("orbital-drift-10")
+pub orbitalDrift10 :: String -> Drawing
+orbitalDrift10 alt = plate alt (background (:"ink-212e45") : brokenOrbit)
 
-pub block "folded-light-01" foldedLight01 :: String -> Layout.Drawing
+@block("folded-light-01")
+pub foldedLight01 :: String -> Drawing
 foldedLight01 alt = foldedLight 1 alt
 
-pub block "folded-light-02" foldedLight02 :: String -> Layout.Drawing
+@block("folded-light-02")
+pub foldedLight02 :: String -> Drawing
 foldedLight02 alt = foldedLight 2 alt
 
-pub block "folded-light-03" foldedLight03 :: String -> Layout.Drawing
+@block("folded-light-03")
+pub foldedLight03 :: String -> Drawing
 foldedLight03 alt = foldedLight 3 alt
 
-pub block "folded-light-04" foldedLight04 :: String -> Layout.Drawing
+@block("folded-light-04")
+pub foldedLight04 :: String -> Drawing
 foldedLight04 alt = foldedLight 4 alt
 
-pub block "folded-light-05" foldedLight05 :: String -> Layout.Drawing
+@block("folded-light-05")
+pub foldedLight05 :: String -> Drawing
 foldedLight05 alt = foldedLight 5 alt
 
-pub block "folded-light-06" foldedLight06 :: String -> Layout.Drawing
+@block("folded-light-06")
+pub foldedLight06 :: String -> Drawing
 foldedLight06 alt = foldedLight 6 alt
 
-pub block "folded-light-07" foldedLight07 :: String -> Layout.Drawing
-foldedLight07 alt = plate alt (background (:ink-f7e4ca) : creaseMap)
+@block("folded-light-07")
+pub foldedLight07 :: String -> Drawing
+foldedLight07 alt = plate alt (background (:"ink-f7e4ca") : creaseMap)
 
-pub block "folded-light-08" foldedLight08 :: String -> Layout.Drawing
+@block("folded-light-08")
+pub foldedLight08 :: String -> Drawing
 foldedLight08 alt = foldedLight 8 alt
 
-pub block "folded-light-09" foldedLight09 :: String -> Layout.Drawing
-foldedLight09 alt = plate alt (background (:ink-f7e4ca) : fanHinges)
+@block("folded-light-09")
+pub foldedLight09 :: String -> Drawing
+foldedLight09 alt = plate alt (background (:"ink-f7e4ca") : fanHinges)
 
-pub block "folded-light-10" foldedLight10 :: String -> Layout.Drawing
-foldedLight10 alt = plate alt (background (:ink-f7e4ca) : paperStair)
+@block("folded-light-10")
+pub foldedLight10 :: String -> Drawing
+foldedLight10 alt = plate alt (background (:"ink-f7e4ca") : paperStair)
 
-pub block "woven-crossing-01" wovenCrossing01 :: String -> Layout.Drawing
+@block("woven-crossing-01")
+pub wovenCrossing01 :: String -> Drawing
 wovenCrossing01 alt = wovenCrossing 1 alt
 
-pub block "woven-crossing-02" wovenCrossing02 :: String -> Layout.Drawing
+@block("woven-crossing-02")
+pub wovenCrossing02 :: String -> Drawing
 wovenCrossing02 alt = wovenCrossing 2 alt
 
-pub block "woven-crossing-03" wovenCrossing03 :: String -> Layout.Drawing
+@block("woven-crossing-03")
+pub wovenCrossing03 :: String -> Drawing
 wovenCrossing03 alt = wovenCrossing 3 alt
 
-pub block "woven-crossing-04" wovenCrossing04 :: String -> Layout.Drawing
+@block("woven-crossing-04")
+pub wovenCrossing04 :: String -> Drawing
 wovenCrossing04 alt = wovenCrossing 4 alt
 
-pub block "woven-crossing-05" wovenCrossing05 :: String -> Layout.Drawing
+@block("woven-crossing-05")
+pub wovenCrossing05 :: String -> Drawing
 wovenCrossing05 alt = wovenCrossing 5 alt
 
-pub block "woven-crossing-06" wovenCrossing06 :: String -> Layout.Drawing
-wovenCrossing06 alt = plate alt (background (:ink-212e45) : linkedRibbons)
+@block("woven-crossing-06")
+pub wovenCrossing06 :: String -> Drawing
+wovenCrossing06 alt = plate alt (background (:"ink-212e45") : linkedRibbons)
 
-pub block "woven-crossing-07" wovenCrossing07 :: String -> Layout.Drawing
+@block("woven-crossing-07")
+pub wovenCrossing07 :: String -> Drawing
 wovenCrossing07 alt = wovenCrossing 7 alt
 
-pub block "woven-crossing-08" wovenCrossing08 :: String -> Layout.Drawing
-wovenCrossing08 alt = plate alt (background (:ink-212e45) : biasLadder)
+@block("woven-crossing-08")
+pub wovenCrossing08 :: String -> Drawing
+wovenCrossing08 alt = plate alt (background (:"ink-212e45") : biasLadder)
 
-pub block "woven-crossing-09" wovenCrossing09 :: String -> Layout.Drawing
-wovenCrossing09 alt = plate alt (background (:ink-212e45) : knotLedger)
+@block("woven-crossing-09")
+pub wovenCrossing09 :: String -> Drawing
+wovenCrossing09 alt = plate alt (background (:"ink-212e45") : knotLedger)
 
-pub block "woven-crossing-10" wovenCrossing10 :: String -> Layout.Drawing
-wovenCrossing10 alt = plate alt (background (:ink-212e45) : spacedPickets)
+@block("woven-crossing-10")
+pub wovenCrossing10 :: String -> Drawing
+wovenCrossing10 alt = plate alt (background (:"ink-212e45") : spacedPickets)
 
-pub block "seed-rain-01" seedRain01 :: String -> Layout.Drawing
+@block("seed-rain-01")
+pub seedRain01 :: String -> Drawing
 seedRain01 alt = seedRain 1 alt
 
-pub block "seed-rain-02" seedRain02 :: String -> Layout.Drawing
+@block("seed-rain-02")
+pub seedRain02 :: String -> Drawing
 seedRain02 alt = seedRain 2 alt
 
-pub block "seed-rain-03" seedRain03 :: String -> Layout.Drawing
-seedRain03 alt = plate alt (background (:ink-e1e9da) : particleFront)
+@block("seed-rain-03")
+pub seedRain03 :: String -> Drawing
+seedRain03 alt = plate alt (background (:"ink-e1e9da") : particleFront)
 
-pub block "seed-rain-04" seedRain04 :: String -> Layout.Drawing
+@block("seed-rain-04")
+pub seedRain04 :: String -> Drawing
 seedRain04 alt = seedRain 4 alt
 
-pub block "seed-rain-05" seedRain05 :: String -> Layout.Drawing
+@block("seed-rain-05")
+pub seedRain05 :: String -> Drawing
 seedRain05 alt = seedRain 5 alt
 
-pub block "seed-rain-06" seedRain06 :: String -> Layout.Drawing
-seedRain06 alt = plate alt (background (:ink-0b253a) : seedSpiral)
+@block("seed-rain-06")
+pub seedRain06 :: String -> Drawing
+seedRain06 alt = plate alt (background (:"ink-0b253a") : seedSpiral)
 
-pub block "seed-rain-07" seedRain07 :: String -> Layout.Drawing
-seedRain07 alt = plate alt (background (:ink-0b253a) : pairedSpores)
+@block("seed-rain-07")
+pub seedRain07 :: String -> Drawing
+seedRain07 alt = plate alt (background (:"ink-0b253a") : pairedSpores)
 
-pub block "seed-rain-08" seedRain08 :: String -> Layout.Drawing
-seedRain08 alt = plate alt (background (:ink-0b253a) : seedComb)
+@block("seed-rain-08")
+pub seedRain08 :: String -> Drawing
+seedRain08 alt = plate alt (background (:"ink-0b253a") : seedComb)
 
-pub block "seed-rain-09" seedRain09 :: String -> Layout.Drawing
-seedRain09 alt = plate alt (background (:ink-0b253a) : seedRings)
+@block("seed-rain-09")
+pub seedRain09 :: String -> Drawing
+seedRain09 alt = plate alt (background (:"ink-0b253a") : seedRings)
 
-pub block "seed-rain-10" seedRain10 :: String -> Layout.Drawing
-seedRain10 alt = plate alt (background (:ink-0b253a) : seedDust)
+@block("seed-rain-10")
+pub seedRain10 :: String -> Drawing
+seedRain10 alt = plate alt (background (:"ink-0b253a") : seedDust)
 
-pub block "hinged-tiles-01" hingedTiles01 :: String -> Layout.Drawing
+@block("hinged-tiles-01")
+pub hingedTiles01 :: String -> Drawing
 hingedTiles01 alt = hingedTiles 1 alt
 
-pub block "hinged-tiles-02" hingedTiles02 :: String -> Layout.Drawing
-hingedTiles02 alt = plate alt (background (:ink-212e45) : hingeCascade)
+@block("hinged-tiles-02")
+pub hingedTiles02 :: String -> Drawing
+hingedTiles02 alt = plate alt (background (:"ink-212e45") : hingeCascade)
 
-pub block "hinged-tiles-03" hingedTiles03 :: String -> Layout.Drawing
+@block("hinged-tiles-03")
+pub hingedTiles03 :: String -> Drawing
 hingedTiles03 alt = hingedTiles 3 alt
 
-pub block "hinged-tiles-04" hingedTiles04 :: String -> Layout.Drawing
+@block("hinged-tiles-04")
+pub hingedTiles04 :: String -> Drawing
 hingedTiles04 alt = hingedTiles 4 alt
 
-pub block "hinged-tiles-05" hingedTiles05 :: String -> Layout.Drawing
-hingedTiles05 alt = plate alt (background (:ink-212e45) : hingedAperture)
+@block("hinged-tiles-05")
+pub hingedTiles05 :: String -> Drawing
+hingedTiles05 alt = plate alt (background (:"ink-212e45") : hingedAperture)
 
-pub block "hinged-tiles-06" hingedTiles06 :: String -> Layout.Drawing
-hingedTiles06 alt = plate alt (background (:ink-f5eadc) : dominoWalls)
+@block("hinged-tiles-06")
+pub hingedTiles06 :: String -> Drawing
+hingedTiles06 alt = plate alt (background (:"ink-f5eadc") : dominoWalls)
 
-pub block "hinged-tiles-07" hingedTiles07 :: String -> Layout.Drawing
-hingedTiles07 alt = plate alt (background (:ink-f5eadc) : isometricPavers)
+@block("hinged-tiles-07")
+pub hingedTiles07 :: String -> Drawing
+hingedTiles07 alt = plate alt (background (:"ink-f5eadc") : isometricPavers)
 
-pub block "hinged-tiles-08" hingedTiles08 :: String -> Layout.Drawing
-hingedTiles08 alt = plate alt (background (:ink-f5eadc) : radialKeystones)
+@block("hinged-tiles-08")
+pub hingedTiles08 :: String -> Drawing
+hingedTiles08 alt = plate alt (background (:"ink-f5eadc") : radialKeystones)
 
-pub block "hinged-tiles-09" hingedTiles09 :: String -> Layout.Drawing
-hingedTiles09 alt = plate alt (background (:ink-f5eadc) : stacks)
+@block("hinged-tiles-09")
+pub hingedTiles09 :: String -> Drawing
+hingedTiles09 alt = plate alt (background (:"ink-f5eadc") : stacks)
 
-pub block "hinged-tiles-10" hingedTiles10 :: String -> Layout.Drawing
-hingedTiles10 alt = plate alt (background (:ink-f5eadc) : tiledMirror)
+@block("hinged-tiles-10")
+pub hingedTiles10 :: String -> Drawing
+hingedTiles10 alt = plate alt (background (:"ink-f5eadc") : tiledMirror)
 
-pub block "petal-compass-01" petalCompass01 :: String -> Layout.Drawing
-petalCompass01 alt = plate alt (background (:ink-0b253a) : germination)
+@block("petal-compass-01")
+pub petalCompass01 :: String -> Drawing
+petalCompass01 alt = plate alt (background (:"ink-0b253a") : germination)
 
-pub block "petal-compass-02" petalCompass02 :: String -> Layout.Drawing
-petalCompass02 alt = plate alt (background (:ink-0b253a) : flowerCrossSection)
+@block("petal-compass-02")
+pub petalCompass02 :: String -> Drawing
+petalCompass02 alt = plate alt (background (:"ink-0b253a") : flowerCrossSection)
 
-pub block "petal-compass-03" petalCompass03 :: String -> Layout.Drawing
-petalCompass03 alt = plate alt (background (:ink-0b253a) : leafVeins)
+@block("petal-compass-03")
+pub petalCompass03 :: String -> Drawing
+petalCompass03 alt = plate alt (background (:"ink-0b253a") : leafVeins)
 
-pub block "petal-compass-04" petalCompass04 :: String -> Layout.Drawing
+@block("petal-compass-04")
+pub petalCompass04 :: String -> Drawing
 petalCompass04 alt = petalCompass 4 alt
 
-pub block "petal-compass-05" petalCompass05 :: String -> Layout.Drawing
-petalCompass05 alt = plate alt (background (:ink-0b253a) : floatingSepals)
+@block("petal-compass-05")
+pub petalCompass05 :: String -> Drawing
+petalCompass05 alt = plate alt (background (:"ink-0b253a") : floatingSepals)
 
-pub block "petal-compass-06" petalCompass06 :: String -> Layout.Drawing
-petalCompass06 alt = plate alt (background (:ink-171326) : wildIris)
+@block("petal-compass-06")
+pub petalCompass06 :: String -> Drawing
+petalCompass06 alt = plate alt (background (:"ink-171326") : wildIris)
 
-pub block "petal-compass-07" petalCompass07 :: String -> Layout.Drawing
-petalCompass07 alt = plate alt (background (:ink-171326) : stemFork)
+@block("petal-compass-07")
+pub petalCompass07 :: String -> Drawing
+petalCompass07 alt = plate alt (background (:"ink-171326") : stemFork)
 
-pub block "petal-compass-08" petalCompass08 :: String -> Layout.Drawing
-petalCompass08 alt = plate alt (background (:ink-171326) : rosetteChain)
+@block("petal-compass-08")
+pub petalCompass08 :: String -> Drawing
+petalCompass08 alt = plate alt (background (:"ink-171326") : rosetteChain)
 
-pub block "petal-compass-09" petalCompass09 :: String -> Layout.Drawing
-petalCompass09 alt = plate alt (background (:ink-171326) : plume)
+@block("petal-compass-09")
+pub petalCompass09 :: String -> Drawing
+petalCompass09 alt = plate alt (background (:"ink-171326") : plume)
 
-pub block "petal-compass-10" petalCompass10 :: String -> Layout.Drawing
-petalCompass10 alt = plate alt (background (:ink-171326) : canopy)
+@block("petal-compass-10")
+pub petalCompass10 :: String -> Drawing
+petalCompass10 alt = plate alt (background (:"ink-171326") : canopy)
