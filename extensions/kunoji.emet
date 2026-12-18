@@ -8,9 +8,11 @@
 -- 決まりが守る。
 -- >>> いよいよ[kunoji]、さまざま[kunoji voiced]
 -- いよいよ〳〵、さまざま〴〵
+import golem_host
+
 @inline
 @varargs
-pub kunoji :: List String -> Inlines
+pub kunoji :: List String -> <GolemInline> Inlines
 kunoji [] = inline::text "〳〵"
 kunoji [a] = case a == "voiced" of { True -> inline::text "〴〵"; False -> inline::unknownKunojiArgument a }
 kunoji args = inline::unknownKunojiArgument (String.join " " args)

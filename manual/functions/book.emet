@@ -55,11 +55,10 @@ inMemo b = b
 -- data/units.tsv の 1 列目と 3 列目の表
 @block("unit-table")
 pub unitTable :: <GolemFile> Blocks
-unitTable = block::table [h1, h2] (tableRows text)
+unitTable = block::table (hd "単位" "ポイント") rs
   where {
-    h1 = inline::text "単位"
-    h2 = inline::text "ポイント"
-    text = file::read "data/units.tsv"
+    hd a b = [inline::text a, inline::text b]
+    rs = tableRows (file::read "data/units.tsv")
   }
 
 tableRows :: String -> List (List Inlines)

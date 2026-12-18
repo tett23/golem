@@ -1105,7 +1105,8 @@ ensureInProcessParser = do
               case PGParser.parseGrammar gramTxt >>= PGTemplates.expandTemplates >>= \g -> PGCheck.check g >>= \a -> snd (PGInterp.interpreterIgnoringPredicates g a) of
                 Left _ -> pure (False, False)
                 Right ip -> do
-                  cb <- mkParserCallback (inProcessParser ip)
+                  cstCache <- newIORef Map.empty
+                  cb <- mkParserCallback (inProcessParser ip cstCache)
                   rc <- c_setParserCallback cb
                   if rc == 0
                     then pure (True, True)
@@ -1113,12 +1114,20 @@ ensureInProcessParser = do
                       freeHaskellFunPtr cb
                       pure (False, False)
   where
-    inProcessParser ip srcPtr srcLen outPtr outLen = do
+    inProcessParser ip cstCache srcPtr srcLen outPtr outLen = do
       if srcPtr == nullPtr
         then pure 2
         else do
           bs <- unsafePackCStringLen (castPtr srcPtr, fromIntegral srcLen)
-          let (code, cborBs) = PREntry.parseCborCst (PGInterp.interpretRecover ip Nothing) (PGInterp.interpreterKindName ip) bs
+          cache <- readIORef cstCache
+          (code, cborBs) <- case Map.lookup bs cache of
+            Just cached -> pure cached
+            Nothing -> do
+              let res = PREntry.parseCborCst (PGInterp.interpretRecover ip Nothing) (PGInterp.interpreterKindName ip) bs
+              when (Map.size cache < 256) $ do
+                let !key = BS.copy bs
+                writeIORef cstCache (Map.insert key res cache)
+              pure res
           if BS.null cborBs
             then do
               poke outPtr nullPtr
