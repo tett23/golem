@@ -2563,8 +2563,8 @@ pfp_on() { awk '/^on:/ { on = 1; next } on && /^[^ #]/ { on = 0 } on' "$PFP_YML"
 pfp_input() { pfp_on | awk '/^      grammar:$/ { on = 1; next } on && !/^        / { on = 0 } on && !/^ *description:/ { sub(/^ +/, ""); print }'; }
 if [ "$(pfp_input)" = "$(printf 'type: boolean\ndefault: false')" ]; then ok; else ng "parser-fmt-proofs.yml: workflow_call has the boolean input grammar, false by default (docs/adr/0484)"; fi
 if [ "$(pfp_on | grep -c '^  [a-z_]*:')" = 3 ] && pfp_on | grep -q '^  workflow_call:$' && pfp_on | grep -q '^  schedule:$' && pfp_on | grep -q '^  workflow_dispatch:$'; then ok; else ng "parser-fmt-proofs.yml: started by workflow_call, schedule and workflow_dispatch only (docs/adr/0484)"; fi
-PFP_ALL='["eval/Eval", "arguments/Arguments", "tables/Table", "grammar"]'
-PFP_PR='["eval/Eval", "arguments/Arguments", "tables/Table"]'
+PFP_ALL='["arguments/Arguments", "tables/Table", "grammar"]'
+PFP_PR='["arguments/Arguments", "tables/Table"]'
 PFP_MODEL="        model: \${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.grammar) && '$PFP_ALL' || '$PFP_PR') }}"
 if [ "$(job_of "$PFP_YML" prove | grep '^        model:')" = "$PFP_MODEL" ]; then ok; else ng "parser-fmt-proofs.yml: prove checks grammar only on schedule, workflow_dispatch or grammar: true (docs/adr/0484)"; fi
 if job_of "$PFP_YML" prove | grep -q '^ *include:\|^ *exclude:'; then ng "parser-fmt-proofs.yml: prove has no include: nor exclude: besides the model list (docs/adr/0484)"; else ok; fi
@@ -6162,7 +6162,7 @@ CC=$HERE/testdata/ci-checks
     # comparison. Every original file and runner is retained.
     sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|' |
     # Root ADR 0682 adds the BibTeX parser to the same generated-file check.
-    sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs modules/golem-emet/src/Golem/Emet/Generated\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs modules/golem-markdown/src/Golem/Markdown/Generated.hs modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs|' |
+    sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs modules/golem-markdown/src/Golem/Markdown/Generated.hs modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs|' |
     # golem-parser ADR 0015 adds the grammar without its %nomemo-repeat lines.
     sed 's|modules/golem-cli/app/Golem/Cli/Bibtex/Generated\.hs|& modules/golem-parser/test/MemoAllGrammar.hs|'
   # root ADR 0670 adds the job of the line-breaking proof

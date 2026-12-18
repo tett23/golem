@@ -34,7 +34,6 @@ module Golem.Eval.Functions
     checkPositionalCount,
     positionalValues,
     fitValue,
-    instantiateArgType,
     instantiateBoundType,
     solveArgConstraints,
     CommandArg (..),
@@ -325,10 +324,6 @@ fitValue t v = case (t, v) of
   (ArgList e, VArray xs) -> VArray <$> traverse (fitValue e) xs
   (ArgAdt expected args, VPublicAdt actual actualArgs _ _) | expected == actual && args == actualArgs -> Just v
   _ -> Nothing
-
--- | Substitute the type arguments chosen at a constructor call.
-instantiateArgType :: [ArgType] -> ArgType -> Maybe ArgType
-instantiateArgType args = instantiateBoundType (Map.fromAscList (zip [0 ..] args))
 
 instantiateBoundType :: Map Int ArgType -> ArgType -> Maybe ArgType
 instantiateBoundType bindings = go

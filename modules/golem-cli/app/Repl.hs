@@ -195,7 +195,7 @@ incomplete rawInput src eds =
       endsOpen = not (T.null trimmed) && T.last trimmed `elem` ("+-*/(=[{," :: String)
       atEnd ed =
         let code = edCode ed
-         in (code `elem` ["E01100", "E01101", "emet/E01001", "emet/E01002"] || (code == "emet/E01009" && endsOpen)) && edLine ed >= totalLines - 1
+         in (code `elem` ["emet/E01001", "emet/E01002"] || (code == "emet/E01009" && endsOpen)) && edLine ed >= totalLines - 1
    in not (null eds) && any atEnd eds
 
 -- Haskeline supplies the prefix in reverse order, with the suffix left in the editor.

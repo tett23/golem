@@ -1,6 +1,6 @@
 # ADR 0734: Haskell 製 Emet インタプリタ（modules/golem-emet/ 旧処理系）を撤去する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -15,7 +15,6 @@ module Golem.Emet.Host
     ImportLookup (..),
     TableRead (..),
     TableMaterial (..),
-    HostReference (..),
     SourceProblem (..),
     EmbedValue (..),
     Req (..),
@@ -65,21 +64,6 @@ data TableRead = TableReady ![Table] | TableNotFound | TableRejected
 
 -- | The index of a driver table in this invocation's carried IR.
 newtype TableMaterial = TableMaterial Int
-
-{- | These values are minted by the bundled evaluator and never decoded
-from an Emet constructor or a manuscript string.
--}
-data HostReference
-  = ImportSiteReference
-  | ImportExportsReference !ImportLookup
-  | TableSourceReference
-  | TableMaterialReference !TableMaterial
-  | DiagnosticReference !Diagnostic
-  | VariableReference
-  | BodyReference
-  | FrameReference
-  | PrintingReference
-  | NoteReference
 
 data HostRequest a where
   DeclareImport :: HostRequest ()

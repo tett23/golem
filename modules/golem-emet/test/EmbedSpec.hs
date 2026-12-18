@@ -8,11 +8,8 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Golem.Doc.IR qualified as D
-import Golem.Emet (Result (..))
 import Golem.Emet.Embed
-import Golem.Emet.IR qualified as IR
-import Golem.Eval.Value (Value (..))
-import Support qualified as S
+import Golem.Syntax.Span (FileId (..), SrcSpan, mkSpan)
 import System.Directory (doesFileExist, listDirectory)
 import System.FilePath ((</>))
 import Test.Tasty
@@ -166,29 +163,16 @@ embedTests =
                   "pub mkPlain :: String -> String",
                   "mkPlain s = inline::plain (inline::ruby \"r\" (inline::text s))"
                 ]
-            oldSrc =
-              T.unlines
-                [ "import Golem.Inline",
-                  "mkText :: String -> Inlines",
-                  "mkText s = Inline.text s",
-                  "mkRuby :: String -> String -> Inlines",
-                  "mkRuby r b = Inline.ruby r (Inline.text b)",
-                  "mkPlain :: String -> String",
-                  "mkPlain s = Inline.plain (Inline.ruby \"r\" (Inline.text s))"
-                ]
         withEntry "src/main.emet" (Map.singleton "src/main.emet" emetSrc) $ \entry -> do
           forM_ ["", "a", "ab"] $ \input -> do
             newText <- callEntry entry "mkText" [ArgString input]
-            oldTextRes <- S.call oldSrc "mkText" [S.str input] >>= S.ok
-            oldInlines <- either (assertFailure . T.unpack) pure (IR.decodeInlines IR.emptyCarried S.callSpan oldTextRes)
             case newText of
-              Right (ValInlines xs) -> map stripInlineSpan xs @?= map stripInlineSpan oldInlines
+              Right (ValInlines xs) -> map stripInlineSpan xs @?= [D.Text zeroSpan input]
               other -> assertFailure ("unexpected mkText: " <> show other)
 
             newPlain <- callEntry entry "mkPlain" [ArgString input]
-            oldPlain <- S.call oldSrc "mkPlain" [S.str input] >>= S.ok
-            case (newPlain, oldPlain) of
-              (Right (ValString ns), RPrim (VString os)) -> ns @?= os
+            case newPlain of
+              Right (ValString ns) -> ns @?= input
               other -> assertFailure ("unexpected mkPlain: " <> show other),
       testCase "I8: emet diagnostic codes are prefixed with emet/E" $ do
         let src = "bad :: Int\nbad = \"str\"\n"
@@ -317,6 +301,9 @@ embedTests =
             other -> assertFailure ("expected spread limit failure, got: " <> show other)
     ]
   where
+    zeroSpan :: SrcSpan
+    zeroSpan = mkSpan (FileId 0) 0 0
+
     stripInlineSpan = \case
-      D.Text _ s -> D.Text S.callSpan s
+      D.Text _ s -> D.Text zeroSpan s
       other -> other

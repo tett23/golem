@@ -25,8 +25,6 @@ module Golem.Eval.Expr
     rangeEndValueDiagnostic,
     valueText,
     BinaryOp (..),
-    binaryAt,
-    divAt,
   )
 where
 
@@ -320,17 +318,6 @@ digitsDiagnostic f d v
 -- | The order of two numbers, by their values whatever their types.
 compareNum :: Value -> Value -> Maybe Ordering
 compareNum a b = compare . snd <$> numberOf a <*> (snd <$> numberOf b)
-
-{- | A binary operator of the expression context on two values, with its
-diagnostics at a span: the numeric rules shared with the functions of
-.emet (docs/adr/0160).
--}
-binaryAt :: SrcSpan -> BinaryOp -> Value -> Value -> Either Diagnostic Value
-binaryAt sp op a b = first NE.head (binary (Located sp ENil) op a b)
-
--- | @div@ of the expression context on two values, as 'binaryAt'.
-divAt :: SrcSpan -> Value -> Value -> Either Diagnostic Value
-divAt sp a b = first NE.head (call (Located sp ENil) "div" [a, b])
 
 binary :: Located Expr -> BinaryOp -> Value -> Value -> Eval Value
 binary le op x y = case op of

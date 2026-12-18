@@ -26,31 +26,12 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:
-    Golem.Emet
-    Golem.Emet.Builtins
-    Golem.Emet.Check
-    Golem.Emet.Core
-    Golem.Emet.Eval
-    Golem.Emet.Exhaust
-    Golem.Emet.Fmt
-    Golem.Emet.Generated
-    Golem.Emet.Gm
-    Golem.Emet.Highlight
-    Golem.Emet.Host
     Golem.Emet.Embed
+    Golem.Emet.Gm
+    Golem.Emet.Host
     Golem.Emet.IR
-    Golem.Emet.Ide
-    Golem.Emet.Lint
-    Golem.Emet.Literal
-    Golem.Emet.Outline
-    Golem.Emet.Parse
     Golem.Emet.Path
-    Golem.Emet.Prim
     Golem.Emet.Recipes
-    Golem.Emet.Rename
-    Golem.Emet.Solve
-    Golem.Emet.Syntax
-    Golem.Emet.Types
     Golem.Emet.Wasm
   other-modules:
     Golem.Emet.Embed.Prelude
@@ -80,7 +61,7 @@ test-suite golem-emet-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    AliasCycleSpec BookSpec CompileSpec DiagnosticSplitSpec EmbedSpec ExportSpec FmtSpec GmFigureSpec HostSpec IdeSpec ImportSpec InheritSpec LanguageSpec LintSpec RecipesSpec RequirementSpec SettingSpec SpanSpec SpreadSpec Support
+  other-modules:    CompileSpec EmbedSpec RecipesSpec
   build-depends:
     , base
     , bytestring
@@ -88,9 +69,7 @@ test-suite golem-emet-test
     , directory
     , filepath
     , golem-doc
-    , golem-eval
     , golem-emet
-    , golem-parser
     , golem-syntax
     , golem-test-support
     , hedgehog       >=1.4 && <1.6
