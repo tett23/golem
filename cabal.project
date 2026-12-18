@@ -11,7 +11,7 @@ tests: True
 source-repository-package
   type: git
   location: https://github.com/tett23/peg-hs
-  tag: 14cf6ae045563b9c17905bcbac091714ecbfddab
+  tag: 15f8709aed4616c6bd5f67639d371250540cf0a8
   subdir: packages/peg-runtime
           packages/peg-grammar
           packages/peg-codegen
