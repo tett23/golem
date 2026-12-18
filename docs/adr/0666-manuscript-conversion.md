@@ -1,6 +1,6 @@
 # ADR 0666: LaTeX と TikZ と Markdown を共通の手順で原稿に変換する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
