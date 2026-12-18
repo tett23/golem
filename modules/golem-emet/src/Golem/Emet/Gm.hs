@@ -799,11 +799,15 @@ embedDiagToGolem fileIdx fallbackPath ed =
         Just (f, li) ->
           let off = fromMaybe 0 (lineColToOffset li (LineCol (max 1 (edLine ed)) (max 1 (edColumn ed))))
            in mkSpan f off off
-      code =
-        if "G03" `T.isPrefixOf` edCode ed || "E0" `T.isPrefixOf` edCode ed || "emet/" `T.isPrefixOf` edCode ed
-          then edCode ed
-          else "emet/" <> edCode ed
-      sev = if edSeverity ed == "Warning" then Warning else Error
+      rawCode = edCode ed
+      code
+        | rawCode == "emet/E02109" || rawCode == "E02109" = "E02109"
+        | "G03" `T.isPrefixOf` rawCode || "E0" `T.isPrefixOf` rawCode || "emet/" `T.isPrefixOf` rawCode = rawCode
+        | otherwise = "emet/" <> rawCode
+      sev
+        | code == "E02109" || edSeverity ed == "Notice" = Notice
+        | edSeverity ed == "Warning" = Warning
+        | otherwise = Error
    in diagnostic code sev sp (edMessage ed)
   where
     (<|>) (Just x) _ = Just x

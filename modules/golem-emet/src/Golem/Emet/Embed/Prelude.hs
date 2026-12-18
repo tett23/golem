@@ -26,13 +26,13 @@ golemAllowedEffects =
 
 preludeImportLines :: [Text]
 preludeImportLines =
-  [ "import golem::types::*",
+  [ "import golem::setting",
+    "import golem::types::*",
     "import golem::inline",
     "import golem::block",
     "import golem::layout",
     "import golem::pdf",
-    "import golem::file",
-    "import golem::setting"
+    "import golem::file"
   ]
 
 golemPreludeFiles :: Map Text Text

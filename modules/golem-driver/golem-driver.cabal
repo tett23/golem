@@ -369,6 +369,8 @@ test-suite golem-driver-global-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          GlobalMain.hs
+  if !arch(wasm32)
+    ghc-options:    -threaded
   other-modules:
     InMemoryWritesSpec
     LocaleSpec

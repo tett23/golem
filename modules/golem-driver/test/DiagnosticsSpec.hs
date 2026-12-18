@@ -188,7 +188,7 @@ everyNoticeProjects =
       [ ("manifest.toml", replaceIn "[targets.pdf]\n" "" (noticeManifest extra) <> "\n[functions.requires]\nfile = [\"w.tsv\"]\n"),
         ("style.toml", horizontalStyle),
         ("a.gm", "@import f.emet * as f\n\n[f.x]\n"),
-        ("f.emet", "@inline\npub x :: <GolemFile> Inlines\nx = inline::text \"x\"\n  where {\n    unused = 1\n  }\n"),
+        ("f.emet", "import golem_host\n@inline\npub x :: <GolemFile> Inlines\nx = inline::text \"x\"\n  where {\n    unused = 1\n  }\n"),
         ("w.tsv", "w\n")
       ],
     -- root ADR 0401: a list item larger than the empty page (G07133).
@@ -492,7 +492,7 @@ noticeTests =
               [ ("manifest.toml", TE.encodeUtf8 (manifestToml testManifest {tmTargets = ["html"]})),
                 ("style.toml", horizontalStyle <> "\n[separators.default]\nfunction = \"f.emet\"\ncommand = \"gap\"\n"),
                 ("a.gm", "First.\n\n@blank-line 15\n\n---\n\nLast.\n"),
-                ("f.emet", "@block\npub gap :: Blocks\ngap = [BlankLines 15]\n")
+                ("f.emet", "import golem_host\n@block\npub gap :: Blocks\ngap = [BlankLines 15]\n")
               ]
         checked <- buildNotified files (\opts -> opts {optCheckOnly = True})
         let spaces = [diagSpan d | d <- nDiagnostics checked, diagCode d == DiagnosticCode "G04011"]
@@ -500,7 +500,7 @@ noticeTests =
       testCase "root ADR 0546 I2, I3: generated code uses the PDF diagnostic and direct code reaches preflight" $ do
         let generated =
               noticeProject "" "@import f.emet * as f\n\nCode: [f.snippet]\n"
-                <> [("f.emet", "@inline\npub snippet :: Inlines\nsnippet = inline::style \"code\" (inline::text \"text\")\n")]
+                <> [("f.emet", "import golem_host\n@inline\npub snippet :: Inlines\nsnippet = inline::style :code (inline::text \"text\")\n")]
             codes = filter (== "G08008") . codesOf
         checked <- buildNotified generated (\opts -> opts {optCheckOnly = True})
         built <- buildNotified generated id

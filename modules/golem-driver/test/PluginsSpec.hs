@@ -787,7 +787,7 @@ autoTcyTests =
                 "add bs = bs ++ block::paragraph (inline::text \"12\")",
                 "",
                 "@filter\npub count :: Blocks -> Blocks",
-                "count bs = bs ++ block::paragraph (inline::text (String.fromNat (List.length (List.select isTcy (List.concatMap inlinesOf bs)))))",
+                "count bs = bs ++ block::paragraph (inline::text (String.fromInt (List.length (List.select isTcy (List.concatMap inlinesOf bs)))))",
                 "",
                 "inlinesOf :: Block -> Inlines",
                 "inlinesOf (Paragraph _ xs) = xs",
@@ -808,7 +808,7 @@ autoTcyTests =
               [ "",
                 "",
                 "@filter\npub add :: Blocks -> Blocks",
-                "add bs = bs ++ block::paragraph (inline::text \"12\") ++ block::separator \"default\""
+                "add bs = bs ++ block::paragraph (inline::text \"12\") ++ block::separator :default"
               ]
           definition = "@block\npub scene :: Blocks\nscene = block::paragraph (inline::text \"12\")\n"
           style = verticalStyle <> "\n[separators.default]\nfunction = \"scene.emet\"\ncommand = \"scene\"\n"

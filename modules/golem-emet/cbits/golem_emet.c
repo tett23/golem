@@ -2,6 +2,20 @@
 
 #include <stdlib.h>
 #include <emet.h>
+#if defined(_WIN32)
+#include <windows.h>
+static SRWLOCK g_parser_lock = SRWLOCK_INIT;
+#define PARSER_LOCK() AcquireSRWLockExclusive(&g_parser_lock)
+#define PARSER_UNLOCK() ReleaseSRWLockExclusive(&g_parser_lock)
+#elif defined(__wasm__)
+#define PARSER_LOCK() ((void)0)
+#define PARSER_UNLOCK() ((void)0)
+#else
+#include <pthread.h>
+static pthread_mutex_t g_parser_lock = PTHREAD_MUTEX_INITIALIZER;
+#define PARSER_LOCK() pthread_mutex_lock(&g_parser_lock)
+#define PARSER_UNLOCK() pthread_mutex_unlock(&g_parser_lock)
+#endif
 
 static void write_out(EmetBytes buf, uint8_t **out_ptr, size_t *out_len, size_t *out_cap) {
   if (out_ptr) *out_ptr = buf.ptr;
@@ -162,7 +176,10 @@ static int32_t parser_trampoline(
 ) {
   GolemEmetParserFn fn = (GolemEmetParserFn)user_data;
   if (!fn) return 2;
-  return fn(src, src_len, out_cbor, out_len);
+  PARSER_LOCK();
+  int32_t rc = fn(src, src_len, out_cbor, out_len);
+  PARSER_UNLOCK();
+  return rc;
 }
 
 static void parser_free(void *user_data, uint8_t *ptr, size_t len) {

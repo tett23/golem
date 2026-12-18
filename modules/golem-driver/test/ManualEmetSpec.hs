@@ -43,10 +43,9 @@ manualEmetTests =
         files <- emetUnder fnDir
         assertBool "manual/functions has no .emet" (not (null files))
         let rels = map (makeRelative fnDir) files
-        forM_ rels $ \rel -> do
-          (ds, mProg) <- loadEmbedProgram (\p -> Right . (FileId 0,) <$> BS.readFile (fnDir </> p)) [rel]
-          assertEqual (rel <> " diagnostics: " <> show ds) [] (codesOf ds)
-          assertBool (rel <> " failed to load") (isJust mProg),
+        (ds, mProg) <- loadEmbedProgram (\p -> Right . (FileId 0,) <$> BS.readFile (fnDir </> p)) rels
+        assertEqual ("manual/functions diagnostics: " <> show ds) [] (codesOf ds)
+        assertBool "manual/functions failed to load" (isJust mProg),
       testCase "every mistake of manual/examples/emet gives the diagnostic of its name, and only it" $ do
         let dir = manual </> "examples" </> "emet"
         files <- sort . filter ((== ".emet") . takeExtension) <$> listDirectory dir
