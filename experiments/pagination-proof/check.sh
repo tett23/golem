@@ -357,6 +357,22 @@ if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|exte
   exit 1
 fi
 LEAN_PATH="$tmp" "$lean" "$chosenSourceProgress"
+
+# Derive retry-limit decrease and positivity in PhysicalPagination.parts (root ADR 0352 I4).
+retryLimitProgress=$root/experiments/pagination-proof/RetryLimitProgress.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$retryLimitProgress"; then
+  echo "unproved or unchecked Lean declaration in $retryLimitProgress" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/RetryLimitProgress.olean" "$retryLimitProgress"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/RetryLimitProgressBoundary.lean" > "$tmp/retry-limit-axioms"
+if grep -v -E -e '^$' -e "does not depend on any axioms$" \
+    -e "depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\]$" \
+    "$tmp/retry-limit-axioms"; then
+  echo "a theorem of $retryLimitProgress depends on other axioms" >&2
+  exit 1
+fi
+echo "root ADR 0352 I4: PhysicalPagination.parts retry-limit bounds strictly decrease and stay positive"
 echo "root ADR 0352 I4: chosen fresh-suffix breaks and partial trials discharge the modeled source-progress guard"
 
 # Check the caller-derived positive cutoffs and the complete front retry rank.
