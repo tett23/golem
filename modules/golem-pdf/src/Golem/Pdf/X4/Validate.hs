@@ -24,7 +24,6 @@ module Golem.Pdf.X4.Validate
     RuleResult (..),
     AdviceResult (..),
     Callers (..),
-    emptyCallers,
     Validation (..),
     ExternalProfile (..),
     readExternalProfile,
@@ -105,9 +104,6 @@ data Callers = Callers
     callerExternalProfiles :: ![BS.ByteString]
   }
   deriving stock (Eq, Show)
-
-emptyCallers :: Callers
-emptyCallers = Callers [] [] []
 
 data Validation = Validation
   { validationConclusion :: !Conclusion,

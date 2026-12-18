@@ -29,7 +29,7 @@ withLedger :: (Ledger -> Assertion) -> Assertion
 withLedger k = loadLedger ledgerDir >>= either (assertFailure . T.unpack) k
 
 none :: Callers
-none = emptyCallers
+none = Callers [] [] []
 
 -- | The rows whose implementation is complete (Golem.Pdf.X4.Validate), and the reading of the file.
 completeRows :: [Text]
@@ -488,7 +488,7 @@ externalProfileTests =
           Right ep -> epSpace ep @?= "DeviceCMYK",
       testCase "golem-pdf ADR 0017: PDF/X-4p without external profile is undecided on profile-dependent rules" $
         withLedger $ \full -> do
-          let v = validate (only (completeRows <> ["X4P-01", "X4P-07", "X4P-08", "X4P-09", "X4P-10", "X4P-11", "X4P-12", "X4P-13", "X4P-14", "X4P-16", "X4P-19"]) full) emptyCallers (render pdfX4pMinimal)
+          let v = validate (only (completeRows <> ["X4P-01", "X4P-07", "X4P-08", "X4P-09", "X4P-10", "X4P-11", "X4P-12", "X4P-13", "X4P-14", "X4P-16", "X4P-19"]) full) (Callers [] [] []) (render pdfX4pMinimal)
           validationConclusion v @?= Undecided
           outcomeOf "X4P-07" v @?= Just Conforms
           outcomeOf "X4P-16" v @?= Just Conforms
@@ -496,7 +496,7 @@ externalProfileTests =
           outcomeOf "X4P-11" v @?= Just (Undetermined Unreadable),
       testCase "golem-pdf ADR 0017: PDF/X-4p with matching external profile conforms" $
         withLedger $ \full -> do
-          let v = validate (only (completeRows <> ["X4P-01", "X4P-07", "X4P-08", "X4P-09", "X4P-10", "X4P-11", "X4P-12", "X4P-13", "X4P-14", "X4P-16", "X4P-19"]) full) (emptyCallers {callerExternalProfiles = [fakeCmykProfile]}) (render pdfX4pMinimal)
+          let v = validate (only (completeRows <> ["X4P-01", "X4P-07", "X4P-08", "X4P-09", "X4P-10", "X4P-11", "X4P-12", "X4P-13", "X4P-14", "X4P-16", "X4P-19"]) full) (Callers [] [] [fakeCmykProfile]) (render pdfX4pMinimal)
           validationConclusion v @?= ConformsToFileRequirements
           outcomeOf "X4P-11" v @?= Just Conforms
           outcomeOf "X4P-12" v @?= Just Conforms
@@ -504,7 +504,7 @@ externalProfileTests =
       testCase "golem-pdf ADR 0017: PDF/X-4p with mismatching external profile violates X4P-11" $
         withLedger $ \full -> do
           let otherProfile = BS.take 128 fakeCmykProfile <> "\0\0\0\1" <> BS.drop 132 fakeCmykProfile
-              v = validate (only (completeRows <> ["X4P-01", "X4P-07", "X4P-08", "X4P-09", "X4P-10", "X4P-11", "X4P-12", "X4P-13", "X4P-14", "X4P-16", "X4P-19"]) full) (emptyCallers {callerExternalProfiles = [otherProfile]}) (render pdfX4pMinimal)
+              v = validate (only (completeRows <> ["X4P-01", "X4P-07", "X4P-08", "X4P-09", "X4P-10", "X4P-11", "X4P-12", "X4P-13", "X4P-14", "X4P-16", "X4P-19"]) full) (Callers [] [] [otherProfile]) (render pdfX4pMinimal)
           validationConclusion v @?= Nonconforming
           outcomeOf "X4P-11" v @?= Just Violates
     ]

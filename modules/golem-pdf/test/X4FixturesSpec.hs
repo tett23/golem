@@ -86,7 +86,7 @@ x4FixtureTests =
   testCase "golem-pdf ADR 0017 A2: each fixture gives its rule the state of test/x4-fixtures.tsv" $ do
     table <- map (T.splitOn "\t") . drop 1 . T.lines . TE.decodeUtf8 <$> BS.readFile "test/x4-fixtures.tsv"
     ledger <- loadLedger "../../docs/golem-pdf/x4-ledger" >>= either (assertFailure . T.unpack) pure
-    let named = [(name, validate ledger emptyCallers bytes) | (name, bytes) <- fixtures]
+    let named = [(name, validate ledger (Callers [] [] []) bytes) | (name, bytes) <- fixtures]
         used = nub [name | [_, name, _] <- table]
     unless (sort used == sort (map fst fixtures)) $
       assertFailure ("fixtures without a row or rows without a fixture: " <> show ((map fst fixtures \\ used) <> (used \\ map fst fixtures)))
