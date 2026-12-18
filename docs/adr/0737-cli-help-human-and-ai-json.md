@@ -1,6 +1,6 @@
 # ADR 0737: `golem help` コマンドと引数なし起動時の人間向けおよび AI 向け構造化 JSON ヘルプ出力
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
