@@ -1,6 +1,7 @@
 module EmetCompileSpec (emetCompileTests) where
 
 import Control.Exception (bracket)
+import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
@@ -148,6 +149,3 @@ emetCompileTests =
           built <- TIO.readFile (tmp </> "build/text/vertical/a.txt")
           assertBool ("expected '前置き: 本文' in:\n" <> T.unpack built) ("前置き: 本文" `T.isInfixOf` built)
     ]
-  where
-    forM_ :: [a] -> (a -> IO ()) -> IO ()
-    forM_ = flip mapM_

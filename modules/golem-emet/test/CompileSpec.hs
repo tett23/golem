@@ -1,5 +1,6 @@
 module CompileSpec (compileTests) where
 
+import Control.Monad (forM_)
 import Data.Bits (shiftL, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -101,8 +102,6 @@ compileTests =
           )
     ]
   where
-    forM_ = flip mapM_
-
     assertRejects :: String -> Text -> Assertion
     assertRejects label src = do
       res <- compileEmetToWasm "bad.emet" (Map.singleton "bad.emet" src)

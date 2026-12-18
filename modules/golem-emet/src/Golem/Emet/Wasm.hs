@@ -12,7 +12,9 @@ where
 import Codec.CBOR.Term (Term (..), encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
 import Control.Exception (bracket)
+import Control.Monad (zipWithM_)
 import Control.Monad.Writer.Strict (Writer, execWriter, tell)
+import Data.Bifunctor (first)
 import Data.Bits (shiftL, shiftR, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -305,7 +307,7 @@ bodyDescribe allocIdx describeCbor =
         opI32Const (fromIntegral len)
         opCall allocIdx
         opLocalSet 0
-        sequence_ (zipWith writeByte [0 ..] (BS.unpack describeCbor))
+        zipWithM_ writeByte [0 ..] (BS.unpack describeCbor)
         opLocalGet 0
         opI64ExtendI32U
         opI64Const 32
@@ -1087,7 +1089,7 @@ opI64ExtendI32U = tell (BB.word8 0xad)
 newtype Parser a = Parser {unParser :: ByteString -> Either Text (a, ByteString)}
 
 instance Functor Parser where
-  fmap f (Parser p) = Parser (fmap (\(a, rest) -> (f a, rest)) . p)
+  fmap f (Parser p) = Parser (fmap (first f) . p)
 
 instance Applicative Parser where
   pure a = Parser (\bs -> Right (a, bs))
@@ -1172,12 +1174,11 @@ parseFuncSection bs = fst <$> runParse (parseVec parseUleb) bs
 parseExportSection :: ByteString -> Either Text [WasmExportEntry]
 parseExportSection bs = fst <$> runParse (parseVec parseExp) bs
   where
-    parseExp = do
-      nLen <- parseUleb
-      name <- parseBytes (fromIntegral nLen)
-      kind <- parseByte
-      idx <- parseUleb
-      pure (WasmExportEntry name kind idx)
+    parseExp =
+      WasmExportEntry
+        <$> (parseUleb >>= parseBytes . fromIntegral)
+        <*> parseByte
+        <*> parseUleb
 
 parseCodeSection :: ByteString -> Either Text [ByteString]
 parseCodeSection bs = fst <$> runParse (parseVec parseBody) bs
