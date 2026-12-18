@@ -12,6 +12,7 @@ import Data.Aeson qualified as J
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.Either (lefts)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
@@ -88,9 +89,9 @@ validatePdfX4With ledger opts = do
             case ePdf of
               Left d -> [d]
               Right _ ->
-                [d | Left d <- eProfiles]
-                  <> [d | Left d <- eSpotNames]
-                  <> [d | Left d <- eSpotWords]
+                lefts eProfiles
+                  <> lefts eSpotNames
+                  <> lefts eSpotWords
        in pure (ExitFailure 1, "", renderErrs (take 1 firstErr))
   where
     renderErrs [] = ""
@@ -131,7 +132,7 @@ readListArg path =
          in pure (Right items)
 
 mkDiag :: FilePath -> Text -> Text -> Diagnostic
-mkDiag _ code msg = diagnostic code Error (mkSpan (FileId 0) 0 0) msg
+mkDiag _ code = diagnostic code Error (mkSpan (FileId 0) 0 0)
 
 conclusionText :: Conclusion -> Text
 conclusionText = \case

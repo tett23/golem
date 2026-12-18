@@ -370,7 +370,7 @@ inventory objects trailer =
       cat <- catalog
       meta <- field "Metadata" cat
       xmlBytes <- either (const Nothing) Just (decodeObjectStream (resolve objects) meta)
-      doc <- either (const Nothing) id (XML.parseXmlPacket xmlBytes)
+      doc <- fromRight Nothing (XML.parseXmlPacket xmlBytes)
       let elemChildren el = [c | XML.NElement c <- XML.elChildren el]
           descendants el = el : concatMap descendants (elemChildren el)
           descs =
@@ -496,7 +496,7 @@ verifyAnnexA objects trailer mPdfxVersion extBytes =
       OArr xs -> Just xs
       _ -> Nothing
     catalog = field "Root" trailer >>= Just . resolve'
-    rawIntents = maybe [] (maybe [] id . (field "OutputIntents" >=> arrayOf)) catalog
+    rawIntents = maybe [] (fromMaybe [] . (field "OutputIntents" >=> arrayOf)) catalog
     (>=>) f g x = f x >>= g
     gtsIntents =
       [ (objectNumber raw, resolve' raw)
