@@ -16,6 +16,24 @@ modules/golem-pdf/src/Golem/Pdf/X4/Validate.hs	preflightWithLedger	docs/golem-pd
 # through evAssembleWith, the tests through evReassemble.
 modules/golem-evaluate/src/Golem/Evaluate.hs	evReassemble	docs/golem-lsp/adr/0004-stale-s1-diagnostics.md
 modules/golem-emet/src/Golem/Emet/Embed.hs	callEntryNamed	docs/adr/0730-update-emet-pin-and-embed-export-conventions.md
-modules/golem-emet/src/Golem/Emet/Embed.hs	callEntry	docs/adr/0732-switch-normal-typesetting-to-tett23-emet.md
 modules/golem-emet/src/Golem/Emet/Gm.hs	separatorFunction	docs/adr/0732-switch-normal-typesetting-to-tett23-emet.md
 modules/golem-emet/src/Golem/Emet/Recipes.hs	copyRecipes	docs/adr/0669-emet-recipes.md
+# root ADR 0733: legacy Haskell Emet interpreter APIs remain only for golem-emet tests until root ADR 0734 removes them.
+modules/golem-emet/src/Golem/Emet.hs	evaluateExpression	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet.hs	formatEmet	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet.hs	loadProgram	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet.hs	programRequirements	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Fmt.hs	formatEmet	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Gm.hs	bookFilterOf	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Gm.hs	filterOf	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Gm.hs	functionNamespaces	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Highlight.hs	emetHighlights	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Ide.hs	emetCompletions	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Ide.hs	emetDefinition	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Ide.hs	emetExportAt	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Ide.hs	emetHover	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Ide.hs	emetLocalHover	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Ide.hs	emetTypeDefinitions	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Lint.hs	lintProgram	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Outline.hs	emetOutline	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md
+modules/golem-emet/src/Golem/Emet/Rename.hs	resolveEmetRename	docs/adr/0733-switch-lsp-repl-and-lint-to-tett23-emet.md

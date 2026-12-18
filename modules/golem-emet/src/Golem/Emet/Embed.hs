@@ -22,10 +22,28 @@ module Golem.Emet.Embed
     ResolvedExport (..),
     CompiledCtor (..),
     CompiledArtifact (..),
+    EmbedIdePosition (..),
+    EmbedIdeRange (..),
+    EmbedIdeLocation (..),
+    EmbedIdeHover (..),
+    EmbedIdeCompletion (..),
+    EmbedIdeDocSymbol (..),
+    EmbedIdeTextEdit (..),
+    EmbedIdeImport (..),
     loadEntry,
     entryExports,
     entryDiagnostics,
     formatEmbedSource,
+    ideLint,
+    ideSemanticTokens,
+    ideDocumentSymbols,
+    ideHover,
+    ideDefinition,
+    ideTypeDefinition,
+    ideReferences,
+    ideCompletions,
+    ideRename,
+    ideImports,
     resolveExportKind,
     resolveCallArgs,
     callEntry,
@@ -1531,3 +1549,279 @@ decodeTermFromBytes bs = case deserialiseFromBytes decodeTerm (BL.fromStrict bs)
   Right (rest, term)
     | BL.null rest -> Right term
     | otherwise -> Left "trailing bytes in CBOR response"
+
+data EmbedIdePosition = EmbedIdePosition
+  { eipLine :: !Int,
+    eipColumn :: !Int
+  }
+  deriving stock (Eq, Show)
+
+data EmbedIdeRange = EmbedIdeRange
+  { eirStart :: !EmbedIdePosition,
+    eirEnd :: !EmbedIdePosition
+  }
+  deriving stock (Eq, Show)
+
+data EmbedIdeLocation = EmbedIdeLocation
+  { eilFile :: !FilePath,
+    eilRange :: !EmbedIdeRange
+  }
+  deriving stock (Eq, Show)
+
+data EmbedIdeHover = EmbedIdeHover
+  { eihContents :: !Text,
+    eihRange :: !(Maybe EmbedIdeRange)
+  }
+  deriving stock (Eq, Show)
+
+data EmbedIdeCompletion = EmbedIdeCompletion
+  { eicLabel :: !Text,
+    eicKind :: !Int,
+    eicDetail :: !(Maybe Text)
+  }
+  deriving stock (Eq, Show)
+
+data EmbedIdeDocSymbol = EmbedIdeDocSymbol
+  { eidsName :: !Text,
+    eidsDetail :: !(Maybe Text),
+    eidsKind :: !Int,
+    eidsRange :: !EmbedIdeRange,
+    eidsSelectionRange :: !EmbedIdeRange,
+    eidsChildren :: ![EmbedIdeDocSymbol]
+  }
+  deriving stock (Eq, Show)
+
+data EmbedIdeTextEdit = EmbedIdeTextEdit
+  { eiteRange :: !EmbedIdeRange,
+    eiteNewText :: !Text
+  }
+  deriving stock (Eq, Show)
+
+data EmbedIdeImport = EmbedIdeImport
+  { eiiLine :: !Int,
+    eiiRelativePath :: !(Maybe Text),
+    eiiRawTarget :: !Text
+  }
+  deriving stock (Eq, Show)
+
+runIdeQuery :: Map FilePath Text -> FilePath -> Text -> [(Text, Term)] -> IO (Either EmbedError (Term, Map FilePath Text))
+runIdeQuery sources entryPath kind extraFields = do
+  ensurePegHsEnv
+  bracket c_engineNew (\e -> unless (e == nullPtr) (c_engineFree e)) $ \engine ->
+    if engine == nullPtr
+      then pure (Left (EmbedDecodeFailed "failed to allocate EmetEngine"))
+      else do
+        handlersRef <- newIORef noHandlers
+        warningsRef <- newIORef []
+        bracket (registerHostEntry handlersRef warningsRef) unregisterHostEntry $ \entryKey -> do
+          _ <- c_setHostCallback engine c_hsHostEffectCallback entryKey
+          (regRc, _) <- withCborBytes hostModuleSpecTerm $ \ptr len ->
+            callOutBytes (c_registerHostModule engine ptr len c_hsHostModuleCallback entryKey)
+          if regRc /= 0
+            then pure (Left (EmbedDecodeFailed "failed to register golem_host for ide query"))
+            else do
+              userPairs <- mapM (prepareUserFile engine) (Map.toList sources)
+              let userMap = Map.fromList userPairs
+                  manifest =
+                    T.unlines
+                      [ "[package]",
+                        "name = \"user\"",
+                        "version = \"0.1.0\"",
+                        "entry = " <> quoteToml (T.pack entryPath),
+                        "",
+                        "[dependencies]",
+                        "golem = { path = \"deps/golem\" }"
+                      ]
+                  allFiles =
+                    Map.insert "emet.toml" manifest $
+                      Map.union userMap golemPreludeFiles
+                  reqTerm =
+                    TMap $
+                      [ (TString "kind", TString kind),
+                        (TString "file", TString (T.pack entryPath)),
+                        (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles])
+                      ]
+                        <> [(TString k, v) | (k, v) <- extraFields]
+              (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
+                callOutBytes (c_ideQueryCbor engine ptr len)
+              case decodeTermFromBytes respBytes of
+                Left err -> pure (Left (EmbedDecodeFailed err))
+                Right term ->
+                  if rc /= 0
+                    then
+                      let errMsg = fromMaybe ("ide query `" <> kind <> "` failed") (lookupString "error" term)
+                          diags = extractDiagnosticsFromTerm term
+                       in pure (Left (EmbedCallFailed errMsg diags))
+                    else case lookupField "result" term of
+                      Nothing -> pure (Left (EmbedDecodeFailed "missing `result` field in ide query response"))
+                      Just resTerm -> pure (Right (resTerm, sources))
+
+isUserVirtualFile :: FilePath -> Bool
+isUserVirtualFile p = p /= "emet.toml" && not ("deps/golem/" `isPrefixOf` p)
+
+parseIdePosition :: Term -> Maybe EmbedIdePosition
+parseIdePosition t = do
+  l <- lookupInt "line" t
+  c <- lookupInt "character" t
+  pure (EmbedIdePosition l c)
+
+parseIdeRange :: Term -> Maybe EmbedIdeRange
+parseIdeRange t = do
+  s <- lookupField "start" t >>= parseIdePosition
+  e <- lookupField "end" t >>= parseIdePosition
+  pure (EmbedIdeRange s e)
+
+parseIdeLocation :: Term -> Maybe EmbedIdeLocation
+parseIdeLocation t = do
+  f <- T.unpack <$> lookupString "file" t
+  r <- lookupField "range" t >>= parseIdeRange
+  pure (EmbedIdeLocation f r)
+
+parseIdeDocSymbol :: Term -> Maybe EmbedIdeDocSymbol
+parseIdeDocSymbol t = do
+  name <- lookupString "name" t
+  kind <- lookupInt "kind" t
+  r <- lookupField "range" t >>= parseIdeRange
+  sr <- lookupField "selection_range" t >>= parseIdeRange
+  let detail = lookupString "detail" t
+      children = case lookupField "children" t of
+        Just (TList xs) -> mapMaybe parseIdeDocSymbol xs
+        _ -> []
+  pure (EmbedIdeDocSymbol name detail kind r sr children)
+
+parseIdeTextEdit :: Term -> Maybe EmbedIdeTextEdit
+parseIdeTextEdit t = do
+  r <- lookupField "range" t >>= parseIdeRange
+  txt <- lookupString "new_text" t
+  pure (EmbedIdeTextEdit r txt)
+
+ideLint :: Map FilePath Text -> IO (Either EmbedError [EmbedDiagnostic])
+ideLint sources = case Map.keys sources of
+  [] -> pure (Right [])
+  (entry : _) ->
+    runIdeQuery sources entry "lint" [] >>= \case
+      Left err -> pure (Left err)
+      Right (TList items, _) ->
+        let origByFile = Map.mapKeys T.pack sources
+            relocate d = case Map.lookup (edFile d) origByFile of
+              Just orig -> relocateDiagnostic orig d
+              Nothing -> d
+            parseItem item = do
+              rawCode <- lookupString "code" item
+              let code = if "emet/" `T.isPrefixOf` rawCode then rawCode else "emet/" <> rawCode
+                  sev = fromMaybe "Error" (lookupString "severity" item)
+                  msg = fromMaybe "" (lookupString "message" item)
+                  file = fromMaybe "" (lookupString "file" item)
+                  line = fromMaybe 1 (lookupInt "line" item)
+                  col = fromMaybe 1 (lookupInt "column" item)
+              pure (EmbedDiagnostic code sev msg file line col)
+         in pure (Right [relocate d | d <- mapMaybe parseItem items, isUserVirtualFile (T.unpack (edFile d))])
+      Right _ -> pure (Right [])
+
+ideSemanticTokens :: Map FilePath Text -> FilePath -> IO (Either EmbedError [Int])
+ideSemanticTokens sources path =
+  runIdeQuery sources path "semantic_tokens" [] >>= \case
+    Left err -> pure (Left err)
+    Right (TList items, _) -> pure (Right (mapMaybe termToInt items))
+    Right _ -> pure (Right [])
+  where
+    termToInt (TInt n) = Just n
+    termToInt (TInteger n) = Just (fromInteger n)
+    termToInt (TString s) = readMaybe (T.unpack s)
+    termToInt _ = Nothing
+
+ideDocumentSymbols :: Map FilePath Text -> FilePath -> IO (Either EmbedError [EmbedIdeDocSymbol])
+ideDocumentSymbols sources path =
+  runIdeQuery sources path "document_symbols" [] >>= \case
+    Left err -> pure (Left err)
+    Right (TList items, _) -> pure (Right (mapMaybe parseIdeDocSymbol items))
+    Right _ -> pure (Right [])
+
+ideHover :: Map FilePath Text -> FilePath -> Int -> Int -> IO (Either EmbedError (Maybe EmbedIdeHover))
+ideHover sources path line char =
+  runIdeQuery sources path "hover" [("line", TInt line), ("character", TInt char)] >>= \case
+    Left err -> pure (Left err)
+    Right (TNull, _) -> pure (Right Nothing)
+    Right (t, _) ->
+      case lookupString "contents" t of
+        Nothing -> pure (Right Nothing)
+        Just c -> pure (Right (Just (EmbedIdeHover c (lookupField "range" t >>= parseIdeRange))))
+
+ideDefinition :: Map FilePath Text -> FilePath -> Int -> Int -> IO (Either EmbedError (Maybe EmbedIdeLocation))
+ideDefinition sources path line char =
+  runIdeQuery sources path "definition" [("line", TInt line), ("character", TInt char)] >>= \case
+    Left err -> pure (Left err)
+    Right (TNull, _) -> pure (Right Nothing)
+    Right (t, _) ->
+      case parseIdeLocation t of
+        Just loc | isUserVirtualFile (eilFile loc) -> pure (Right (Just loc))
+        _ -> pure (Right Nothing)
+
+ideTypeDefinition :: Map FilePath Text -> FilePath -> Int -> Int -> IO (Either EmbedError [EmbedIdeLocation])
+ideTypeDefinition sources path line char =
+  runIdeQuery sources path "type_definition" [("line", TInt line), ("character", TInt char)] >>= \case
+    Left err -> pure (Left err)
+    Right (TList items, _) -> pure (Right [loc | loc <- mapMaybe parseIdeLocation items, isUserVirtualFile (eilFile loc)])
+    Right _ -> pure (Right [])
+
+ideReferences :: Map FilePath Text -> FilePath -> Int -> Int -> Bool -> IO (Either EmbedError [EmbedIdeLocation])
+ideReferences sources path line char includeDecl =
+  runIdeQuery sources path "references" [("line", TInt line), ("character", TInt char), ("include_declaration", TBool includeDecl)] >>= \case
+    Left err -> pure (Left err)
+    Right (TList items, _) -> pure (Right [loc | loc <- mapMaybe parseIdeLocation items, isUserVirtualFile (eilFile loc)])
+    Right _ -> pure (Right [])
+
+ideCompletions :: Map FilePath Text -> FilePath -> Int -> Int -> IO (Either EmbedError [EmbedIdeCompletion])
+ideCompletions sources path line char =
+  runIdeQuery sources path "completions" [("line", TInt line), ("character", TInt char)] >>= \case
+    Left err -> pure (Left err)
+    Right (TList items, _) -> pure (Right (mapMaybe parseItem items))
+    Right _ -> pure (Right [])
+  where
+    parseItem t = do
+      lbl <- lookupString "label" t
+      kind <- lookupInt "kind" t
+      pure (EmbedIdeCompletion lbl kind (lookupString "detail" t))
+
+ideRename :: Map FilePath Text -> FilePath -> Int -> Int -> Text -> IO (Either EmbedError (Map FilePath [EmbedIdeTextEdit]))
+ideRename sources path line char newName =
+  runIdeQuery sources path "rename" [("line", TInt line), ("character", TInt char), ("new_name", TString newName)] >>= \case
+    Left err -> pure (Left err)
+    Right (TMap kvs, _) ->
+      let pairs =
+            [ (T.unpack f, mapMaybe parseIdeTextEdit edits)
+            | (TString f, TList edits) <- kvs,
+              isUserVirtualFile (T.unpack f)
+            ]
+       in pure (Right (Map.fromList pairs))
+    Right _ -> pure (Right Map.empty)
+
+ideImports :: FilePath -> Text -> IO (Either EmbedError [EmbedIdeImport])
+ideImports path src = do
+  ensurePegHsEnv
+  bracket c_engineNew (\e -> unless (e == nullPtr) (c_engineFree e)) $ \engine ->
+    if engine == nullPtr
+      then pure (Left (EmbedDecodeFailed "failed to allocate EmetEngine"))
+      else do
+        let reqTerm =
+              TMap
+                [ (TString "kind", TString "imports"),
+                  (TString "file", TString (T.pack path)),
+                  (TString "source", TString src)
+                ]
+        (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
+          callOutBytes (c_ideQueryCbor engine ptr len)
+        case decodeTermFromBytes respBytes of
+          Left err -> pure (Left (EmbedDecodeFailed err))
+          Right term ->
+            if rc /= 0
+              then pure (Left (EmbedCallFailed (fromMaybe "imports query failed" (lookupString "error" term)) (extractDiagnosticsFromTerm term)))
+              else case lookupField "result" term of
+                Just (TList items) -> pure (Right (mapMaybe parseImp items))
+                _ -> pure (Right [])
+  where
+    parseImp t = do
+      line <- lookupInt "line" t
+      raw <- lookupString "raw_target" t
+      let rel = lookupString "relative_path" t
+      pure (EmbedIdeImport line rel raw)

@@ -1,10 +1,10 @@
 -- | The helpers that the tests of golem-lsp share (docs/adr/0173).
-module Support (codesOf, renameAt) where
+module Support (codesOf, renameAt, renameAtIO) where
 
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
-import Golem.Lsp.Features (Location, RenameError, resolveRename, runRename)
+import Golem.Lsp.Features (Location, RenameError, RenameTargetIO (..), resolveRename, resolveRenameIO, runRename)
 import Golem.Lsp.Workspace (Workspace, diagnosticsFor)
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..))
 
@@ -17,3 +17,11 @@ renameAt :: Workspace -> Maybe Text -> Maybe Text -> FilePath -> Int -> Text -> 
 renameAt ws manifest style path off new = do
   target <- resolveRename ws manifest style path off
   runRename target new
+
+-- | IO variant of 'renameAt', supporting @.emet@ files via @tett23/emet@.
+renameAtIO :: Workspace -> Maybe Text -> Maybe Text -> FilePath -> Int -> Text -> IO (Either RenameError [(Location, Text)])
+renameAtIO ws manifest style path off new = do
+  res <- resolveRenameIO ws manifest style path off
+  case res of
+    Left err -> pure (Left err)
+    Right target -> runRenameIO target new

@@ -8,77 +8,125 @@ import Data.Char (isAlphaNum, isControl, ord)
 import Data.Either (fromRight)
 import Data.IORef
 import Data.List (intercalate, isPrefixOf, nub, sort)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Data.Text.Lazy qualified as LT
 import Data.Text.Lazy.IO qualified as LTIO
-import Golem.Emet (Program, Result (..), SourceProblem (..), evaluateExpression, loadProgram, parseModule, readEmet, sessionPath, stepLimit)
-import Golem.Emet.Ide (IdeKind (..), emetCompletions)
-import Golem.Emet.Syntax (Decl (..), Equation (..), Loc (..), Module (..), Signature (..), importTargetText)
-import Golem.Eval.Expr (valueText)
-import Golem.Eval.Value (Value (..))
+import Golem.Emet.Embed
+  ( EmbedDiagnostic (..),
+    EmbedError (..),
+    EmbedIdeCompletion (..),
+    EmbedIdeDocSymbol (..),
+    EmbedIdeImport (..),
+    EmbedValue (..),
+    callEntry,
+    closeEntry,
+    ideCompletions,
+    ideDocumentSymbols,
+    ideImports,
+    loadEntry,
+  )
 import Golem.Project.Files (Files (..), diskFiles)
-import Golem.Project.Paths (PathError (Missing), resolveEntryInRoot)
-import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..), spanEnd, spanStart)
+import Golem.Project.Paths (normalizeRelative, resolveEntryInRoot)
+import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..), Severity (..), mkSpan, spanEnd, spanStart)
 import Numeric (showHex)
 import System.Console.Haskeline qualified as H
 import System.Directory (doesDirectoryExist, getCurrentDirectory, listDirectory)
 import System.Exit
-import System.FilePath (addTrailingPathSeparator, splitFileName, takeExtension, (</>))
+import System.FilePath (addTrailingPathSeparator, splitFileName, takeDirectory, takeExtension, (</>))
 import System.IO
 import System.IO.Error (tryIOError)
 
 data Entry = Ready | More BS.ByteString [Diagnostic] | Declaration BS.ByteString
 
-data Session = Session [(T.Text, BS.ByteString)] (Maybe Program)
+data Session = Session [(T.Text, BS.ByteString)] (Map.Map FilePath T.Text)
+
+sessionFile :: FilePath
+sessionFile = "<session>.emet"
+
+collectSessionSources :: Files -> T.Text -> IO (Map.Map FilePath T.Text)
+collectSessionSources files sessionSrc = go Map.empty [(sessionFile, sessionSrc)]
+  where
+    go acc [] = pure acc
+    go acc ((path, txt) : rest)
+      | Map.member path acc = go acc rest
+      | otherwise = do
+          imps <- ideImports path txt >>= either (const (pure [])) pure
+          let relPaths =
+                [ norm
+                | imp <- imps,
+                  Just rel <- [eiiRelativePath imp],
+                  let joined = if path == sessionFile then T.unpack rel else takeDirectory path </> T.unpack rel,
+                  Right norm <- [normalizeRelative joined]
+                ]
+          extra <- fmap concat . mapM readOne $ relPaths
+          go (Map.insert path txt acc) (rest <> extra)
+    readOne rel =
+      filesResolve files rel >>= \case
+        Left _ -> pure []
+        Right resolved ->
+          tryIOError (filesRead files resolved) >>= \case
+            Left _ -> pure []
+            Right bytes -> pure [(rel, TE.decodeUtf8Lenient bytes)]
+
+embedDiagToRepl :: T.Text -> EmbedDiagnostic -> Diagnostic
+embedDiagToRepl src ed =
+  let linesList = T.splitOn "\n" src
+      lineIdx = max 0 (edLine ed - 1)
+      colIdx = max 0 (edColumn ed - 1)
+      lineOffset = sum (map (\l -> BS.length (TE.encodeUtf8 l) + 1) (take lineIdx linesList))
+      lineTxt = if lineIdx < length linesList then linesList !! lineIdx else ""
+      colOffset = BS.length (TE.encodeUtf8 (T.take colIdx lineTxt))
+      off = min (BS.length (TE.encodeUtf8 src)) (lineOffset + colOffset)
+      sev = if edSeverity ed == "Warning" then Warning else if edSeverity ed == "Notice" then Notice else Error
+   in Diagnostic (DiagnosticCode (edCode ed)) sev (mkSpan (FileId 0) off off) (edMessage ed) [] [] []
 
 declare :: Files -> IORef Session -> BS.ByteString -> IO Bool
-declare files ref input = case readEmet (FileId 0) input >>= parseModule (FileId 0) of
-  Left ds -> mapM_ report ds >> pure False
-  Right (Module decls) -> do
-    Session previous _ <- readIORef ref
-    let item d =
-          let (name, loc) = case d of
-                DImport l target _ -> ("import " <> importTargetText target, l)
-                DSig sig -> (sigName sig, sigLoc sig)
-                DEq eq -> (eqName eq, eqLoc eq)
-                DData l _ n _ _ -> ("type " <> n, l)
-                DType l _ n _ _ -> ("type " <> n, l)
-           in (name, BS.take (locEnd loc - locStart loc) (BS.drop (locStart loc) input))
-        additions = map item decls
-        entries = filter ((`notElem` map fst additions) . fst) previous <> additions
-        source = B8.unlines (map snd entries)
-    next <- newIORef 1
-    let readSource path
-          | path == sessionPath = pure (Right (FileId 0, source))
-          | otherwise =
-              filesResolve files path >>= \case
-                Left Missing -> pure (Left MissingFile)
-                Left _ -> pure (Left OutsideRoot)
-                Right rel ->
-                  tryIOError (filesRead files rel) >>= \case
-                    Left _ -> pure (Left MissingFile)
-                    Right bytes -> do
-                      fid <- atomicModifyIORef' next (\n -> (n + 1, FileId n))
-                      pure (Right (fid, bytes))
-    (ds, checked) <- loadProgram readSource [sessionPath]
-    mapM_ report ds
-    case checked of
-      Nothing -> pure False
-      Just program -> writeIORef ref (Session entries (Just program)) >> pure True
+declare files ref input = do
+  let inputTxt = TE.decodeUtf8Lenient input
+  Session previous _ <- readIORef ref
+  entries <-
+    if BS.null input
+      then pure previous
+      else do
+        imps <- ideImports sessionFile inputTxt >>= either (const (pure [])) pure
+        syms <- ideDocumentSymbols (Map.singleton sessionFile inputTxt) sessionFile >>= either (const (pure [])) pure
+        let names =
+              ["import " <> eiiRawTarget i | i <- imps]
+                <> [eidsName s | s <- syms]
+            key = case names of
+              (n : _) -> n
+              [] -> T.pack ("_decl_" <> show (length previous))
+        pure (filter ((`notElem` names) . fst) previous <> [(key, input)])
+  let source = B8.unlines (map snd entries)
+      sourceTxt = TE.decodeUtf8Lenient source
+  sources <- collectSessionSources files sourceTxt
+  loadEntry sessionFile sources >>= \case
+    Left (EmbedLoadFailed eds) -> mapM_ (report . embedDiagToRepl sourceTxt) eds >> pure False
+    Left err -> TIO.hPutStrLn stderr (T.pack (show err)) >> pure False
+    Right entry -> do
+      closeEntry entry
+      writeIORef ref (Session entries sources)
+      pure True
 
-showResult :: Result -> String
-showResult = \case
-  RPrim (VString s) -> quoted '"' (T.unpack s)
-  RPrim (VBool b) -> if b then "True" else "False"
-  RPrim v -> T.unpack (valueText v)
-  RChar c -> quoted '\'' [c]
-  RCon c [] -> T.unpack c
-  RCon c fields -> "(" <> unwords (T.unpack c : map showResult fields) <> ")"
-  RList xs -> "[" <> intercalate ", " (map showResult xs) <> "]"
-  RTuple xs -> "(" <> intercalate ", " (map showResult xs) <> ")"
-  RFun -> "<function>"
+showEmbedValue :: EmbedValue -> String
+showEmbedValue = \case
+  ValInt n -> show n
+  ValRat r -> show (fromRational r :: Double)
+  ValBool b -> if b then "True" else "False"
+  ValChar c -> quoted '\'' [c]
+  ValString s -> quoted '"' (T.unpack s)
+  ValUnit -> "()"
+  ValList xs -> "[" <> intercalate ", " (map showEmbedValue xs) <> "]"
+  ValTuple xs -> "(" <> intercalate ", " (map showEmbedValue xs) <> ")"
+  ValCon c [] -> T.unpack c
+  ValCon c fields -> "(" <> unwords (T.unpack c : map showEmbedValue fields) <> ")"
+  ValSymbol s -> ":" <> T.unpack s
+  ValInlines _ -> "<inlines>"
+  ValBlocks _ -> "<blocks>"
   where
     quoted q cs = q : concatMap (escape q) cs ++ [q]
     escape q c | c == q || c == '\\' = ['\\', c]
@@ -94,40 +142,71 @@ report d = do
       site = T.pack (" [" ++ show (spanStart sp) ++ "," ++ show (spanEnd sp) ++ "): ")
   TIO.hPutStrLn stderr (code <> site <> diagMessage d)
 
-submit :: Maybe Program -> Bool -> BS.ByteString -> IO (Bool, Entry)
-submit session interactive input
+submit :: Files -> Session -> Bool -> BS.ByteString -> IO (Bool, Entry)
+submit files (Session declarations _) interactive input
   | BS.all (`elem` [32, 9, 10]) input = pure (True, Ready)
-  | otherwise = case evaluateExpression session stepLimit input of
-      Left ds
-        | incomplete input ds -> pure (True, More input ds)
-        | otherwise -> mapM_ report ds >> pure (False, Ready)
-      Right value -> do
-        when interactive (TIO.putStr "=> ")
-        LTIO.hPutStrLn stdout (LT.pack (showResult value))
-        hFlush stdout
-        pure (True, Ready)
+  | otherwise = do
+      let declsTxt = TE.decodeUtf8Lenient (B8.unlines (map snd declarations))
+          exprBody = T.intercalate " " (map T.strip (T.lines (TE.decodeUtf8Lenient input)))
+          probeSrc = declsTxt <> "pub replEval :: Unit\nreplEval = " <> exprBody <> "\n"
+      probeSources <- collectSessionSources files probeSrc
+      inferredType <-
+        loadEntry sessionFile probeSources >>= \case
+          Right entry -> closeEntry entry >> pure "Unit"
+          Left (EmbedLoadFailed eds) ->
+            let extractFound msg =
+                  case T.breakOn "found " msg of
+                    (_, rest) | not (T.null rest) ->
+                      let raw = T.strip (T.drop 6 rest)
+                          ty = T.takeWhile (\c -> c /= '`' && c /= '\n' && c /= ';' && c /= ')') (T.dropWhile (== '`') raw)
+                       in if T.null ty then Nothing else Just (T.strip ty)
+                    _ -> Nothing
+             in pure (fromMaybe "Nat" (listToMaybe (mapMaybe (extractFound . edMessage) eds)))
+          Left _ -> pure "Nat"
+      let exprSrc = declsTxt <> "pub replEval :: " <> inferredType <> "\nreplEval = " <> exprBody <> "\n"
+      sources <- collectSessionSources files exprSrc
+      loadEntry sessionFile sources >>= \case
+        Left (EmbedLoadFailed eds) -> do
+          let ds = map (embedDiagToRepl exprSrc) eds
+          if incomplete exprSrc eds
+            then pure (True, More input ds)
+            else mapM_ report ds >> pure (False, Ready)
+        Left err -> TIO.hPutStrLn stderr (T.pack (show err)) >> pure (False, Ready)
+        Right entry -> do
+          res <- callEntry entry "replEval" []
+          closeEntry entry
+          case res of
+            Left (EmbedCallFailed _ eds) -> mapM_ (report . embedDiagToRepl exprSrc) eds >> pure (False, Ready)
+            Left err -> TIO.hPutStrLn stderr (T.pack (show err)) >> pure (False, Ready)
+            Right value -> do
+              when interactive (TIO.putStr "=> ")
+              LTIO.hPutStrLn stdout (LT.pack (showEmbedValue value))
+              hFlush stdout
+              pure (True, Ready)
 
-incomplete :: BS.ByteString -> [Diagnostic] -> Bool
-incomplete input ds = not (null ds) && all atEnd ds
-  where
-    atEnd d =
-      let DiagnosticCode code = diagCode d
-          sp = diagSpan d
-       in code `elem` ["E01100", "E01101"] && spanStart sp == BS.length input && spanEnd sp == BS.length input
+incomplete :: T.Text -> [EmbedDiagnostic] -> Bool
+incomplete src eds =
+  let totalLines = max 1 (length (T.splitOn "\n" src))
+      atEnd ed =
+        let code = fromMaybe (edCode ed) (T.stripPrefix "emet/" (edCode ed))
+         in code `elem` ["E01100", "E01101", "E01001", "E01002"] && edLine ed >= totalLines - 1
+   in not (null eds) && any atEnd eds
 
 -- Haskeline supplies the prefix in reverse order, with the suffix left in the editor.
-completeEntry :: FilePath -> Session -> Entry -> H.CompletionFunc IO
-completeEntry root (Session declarations program) entry (back, _) = do
+completeEntry :: FilePath -> Files -> Session -> Entry -> H.CompletionFunc IO
+completeEntry root files (Session declarations _) entry (back, _) = do
   let left = reverse back
       typed = T.pack left
       lead = T.stripStart typed
-      source = B8.unlines (map snd declarations <> pending) <> TE.encodeUtf8 typed
       pending = case entry of Ready -> []; More src _ -> [src]; Declaration src -> [src]
+      source = B8.unlines (map snd declarations <> pending) <> TE.encodeUtf8 typed
+      sourceTxt = TE.decodeUtf8Lenient source
       (nameRev, rest) = span (\c -> isAlphaNum c || c == '_') back
       name = reverse nameRev
       inType = "::" `T.isInfixOf` typed
-      kinds k = if inType then k `elem` [IdeType, IdeRequirement] else k /= IdeType
-      names = [T.unpack n | (n, k) <- emetCompletions program sessionPath (TE.decodeUtf8Lenient source) (BS.length source), kinds k]
+      lineCount = length (T.splitOn "\n" sourceTxt)
+      lastLineLen = T.length (last (T.splitOn "\n" sourceTxt))
+      kindOk k = if inType then k `elem` [7, 8] else k /= 7
       options prefix = map (\n -> H.Completion n n False) . sort . nub . filter (prefix `isPrefixOf`)
   case T.stripPrefix "import" lead >>= T.stripPrefix "\"" . T.stripStart of
     Just fragment | not (T.any (== '"') fragment) -> do
@@ -152,7 +231,11 @@ completeEntry root (Session declarations program) entry (back, _) = do
       pure (drop (length prefix) back, options prefix paths)
     _
       | literalOrComment left -> pure (back, [])
-      | otherwise -> pure (rest, options name names)
+      | otherwise -> do
+          sources <- collectSessionSources files sourceTxt
+          items <- ideCompletions sources sessionFile (max 0 (lineCount - 1)) lastLineLen >>= either (const (pure [])) pure
+          let names = [T.unpack (eicLabel item) | item <- items, kindOk (eicKind item)]
+          pure (rest, options name names)
   where
     literalOrComment = outside
     outside [] = False
@@ -165,7 +248,7 @@ completeEntry root (Session declarations program) entry (back, _) = do
 
 run :: IO ExitCode
 run = do
-  session <- newIORef (Session [] Nothing)
+  session <- newIORef (Session [] Map.empty)
   root <- getCurrentDirectory
   let files = diskFiles root
   _ <- declare files session BS.empty
@@ -179,7 +262,7 @@ run = do
       loop !ok entry = do
         current <- readIORef session
         let prompt = case entry of Ready -> "emet> "; _ -> "....> "
-            settings = H.Settings (completeEntry root current entry) Nothing False
+            settings = H.Settings (completeEntry root files current entry) Nothing False
             terminal = try (H.runInputT settings (H.withInterrupt (H.getInputLine prompt)))
             lineInput
               | interactive = terminal >>= \case Left H.Interrupt -> throwIO UserInterrupt; Right line -> pure (TE.encodeUtf8 . T.pack <$> line)
@@ -194,18 +277,19 @@ run = do
           Declaration src -> declare files session src >>= finish . (ok &&)
         Just s -> case entry of
           Declaration src
-            | B8.all (`elem` [' ', '\t']) s,
-              Left ds <- readEmet (FileId 0) src >>= parseModule (FileId 0),
-              incomplete src ds ->
-                loop ok (Declaration (src <> "\n" <> s))
-            | B8.all (`elem` [' ', '\t']) s -> commit ok src
+            | B8.all (`elem` [' ', '\t']) s -> do
+                let srcTxt = TE.decodeUtf8Lenient src
+                sources <- collectSessionSources files srcTxt
+                loadEntry sessionFile sources >>= \case
+                  Left (EmbedLoadFailed eds) | incomplete srcTxt eds -> loop ok (Declaration (src <> "\n" <> s))
+                  _ -> commit ok src
             | otherwise -> loop ok (Declaration (src <> "\n" <> s))
           Ready | "import" : _ <- B8.words s -> commit ok s
           Ready | declarationStart s -> loop ok (Declaration s)
           _ -> do
             let input = case entry of More previous _ -> previous <> "\n" <> s; _ -> s
-            Session _ program <- readIORef session
-            tryJust interrupt (submit program interactive input) >>= \case
+            sess <- readIORef session
+            tryJust interrupt (submit files sess interactive input) >>= \case
               Left () -> cancel ok
               Right (passed, next) -> loop (ok && passed) next
       commit ok src =

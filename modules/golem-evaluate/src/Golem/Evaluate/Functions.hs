@@ -12,8 +12,6 @@ module Golem.Evaluate.Functions
     requirementHandlers,
     LoadedFunctions (..),
     loadFunctions,
-    LoadedLegacyFunctions (..),
-    loadLegacyFunctions,
     requirementDiagnostics,
     formatFunctionFileIO,
   )
@@ -32,7 +30,6 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Emet (Program, formatEmet, loadProgram, programRequirements)
 import Golem.Emet.Embed (EmbedDiagnostic (..), formatEmbedSource)
 import Golem.Emet.Gm (EmbedProgram, embedProgramRequirements, loadEmbedProgram)
 import Golem.Emet.Host (BookSettings (..), Handlers (..), Req (..), SourceProblem (..), fileHandlers, showReq)
@@ -96,15 +93,13 @@ loadRequiredFiles files overlay mfid mtext manifest = go [] [] Map.empty (nubBy 
     tshow :: (Show a) => a -> Text
     tshow = T.pack . show
 
--- | Format a @.emet@ file, falling back to @tett23/emet@ for updated syntax.
+-- | Format a @.emet@ file via @tett23/emet@.
 formatFunctionFileIO :: FilePath -> Text -> IO (Either [Diagnostic] Text)
-formatFunctionFileIO path src = case formatEmet src of
-  Right out -> pure (Right out)
-  Left ds -> do
-    res <- formatEmbedSource path src
-    pure $ case res of
-      Right out -> Right out
-      Left eds -> Left (if null eds then ds else map toDiag eds)
+formatFunctionFileIO path src = do
+  res <- formatEmbedSource path src
+  pure $ case res of
+    Right out -> Right out
+    Left eds -> Left (map toDiag eds)
   where
     toDiag ed =
       let sp = mkSpan (FileId 0) 0 0
@@ -127,23 +122,10 @@ project, the texts of the editor by their paths, the first FileId of the
 it with the .emet that @import of .gm and [[filters]] reach.
 -}
 
--- | Legacy Haskell Emet functions loaded for LSP until root ADR 0733.
-data LoadedLegacyFunctions = LoadedLegacyFunctions
-  { llfDiagnostics :: ![Diagnostic],
-    llfSources :: !(Map FileId SourceInfo),
-    llfProgram :: !(Maybe Program)
-  }
-
 loadFunctions :: Files -> Map FilePath Text -> FileId -> Manifest -> [FilePath] -> IO LoadedFunctions
 loadFunctions files overlay base manifest roots = do
   (diags, sources, prog) <- loadFunctionsWith loadEmbedProgram (requirementDiagnostics manifest) files overlay base roots
   pure (LoadedFunctions diags sources prog)
-
--- | Legacy Haskell Emet loader used by LSP until root ADR 0733.
-loadLegacyFunctions :: Files -> Map FilePath Text -> FileId -> Manifest -> [FilePath] -> IO LoadedLegacyFunctions
-loadLegacyFunctions files overlay base manifest roots = do
-  (diags, sources, prog) <- loadFunctionsWith loadProgram (requirementDiagnosticsWith programRequirements manifest) files overlay base roots
-  pure (LoadedLegacyFunctions diags sources prog)
 
 loadFunctionsWith ::
   ((FilePath -> IO (Either SourceProblem (FileId, BS.ByteString))) -> [FilePath] -> IO ([Diagnostic], Maybe a)) ->

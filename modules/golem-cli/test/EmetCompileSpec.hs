@@ -3,7 +3,7 @@ module EmetCompileSpec (emetCompileTests) where
 import Control.Exception (bracket)
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -14,6 +14,7 @@ import Golem.Eval.Value (PluginArg (..), Value (..))
 import Golem.Plugin (callCommand, loadPlugin, pluginCommands)
 import Golem.Syntax.Span (FileId (..), mkSpan)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
@@ -150,5 +151,53 @@ emetCompileTests =
           assertEqual errBuild ExitSuccess cBuild
 
           built <- TE.decodeUtf8 <$> BS.readFile (tmp </> "build/text/vertical/a.txt")
-          assertBool ("expected '前置き: 本文' in:\n" <> T.unpack built) ("前置き: 本文" `T.isInfixOf` built)
+          assertBool ("expected '前置き: 本文' in:\n" <> T.unpack built) ("前置き: 本文" `T.isInfixOf` built),
+      testCase "root_adr0733_i1_no_legacy_golem_emet_imports_outside_package" $ do
+        let allowed =
+              [ "Golem.Emet.Embed",
+                "Golem.Emet.Gm",
+                "Golem.Emet.Host",
+                "Golem.Emet.IR",
+                "Golem.Emet.Wasm"
+              ]
+            isLegacyImportLine line =
+              case words line of
+                ("import" : "qualified" : modName : _) -> isDisallowed modName
+                ("import" : modName : _) -> isDisallowed modName
+                _ -> False
+            isDisallowed modName =
+              ("Golem.Emet" == modName || "Golem.Emet." `isPrefixOf` modName)
+                && modName `notElem` allowed
+            walk dir = do
+              entries <- listDirectory dir
+              fmap concat . flip mapM entries $ \e -> do
+                let p = dir </> e
+                isDir <- doesDirectoryExist p
+                if isDir
+                  then if e == "golem-emet" || e == "dist-newstyle" then pure [] else walk p
+                  else pure [p | ".hs" `isSuffixOf` e]
+        hasModules <- doesDirectoryExist "modules"
+        let modulesDir = if hasModules then "modules" else ".."
+        hsFiles <- walk modulesDir
+        offenders <- fmap concat . flip mapM hsFiles $ \fp -> do
+          txt <- TE.decodeUtf8 <$> BS.readFile fp
+          pure [(fp, l) | l <- lines (T.unpack txt), isLegacyImportLine l]
+        offenders @?= [],
+      testCase "root_adr0733_i3_repl_and_lint_via_embed" $
+        withSystemTempDirectory "golem-0733-i3" $ \tmp -> do
+          (cRepl, outRepl, errRepl) <-
+            readCreateProcessWithExitCode
+              (proc "golem" ["repl", "emet"]) {cwd = Just tmp}
+              "21 * 2\n"
+          assertEqual errRepl ExitSuccess cRepl
+          assertBool ("expected 42 in repl output, got:\n" <> outRepl) ("42" `isInfixOf` outRepl)
+
+          let manifest = manifestToml testManifest {tmChapters = ["a.gm"]}
+          writeUtf8Lf (tmp </> "manifest.toml") manifest
+          writeUtf8Lf (tmp </> "style.toml") ""
+          writeUtf8Lf (tmp </> "a.gm") "@import fn/helper.emet * as h\n\n[= h.twice(21)]\n"
+          createDirectoryIfMissing True (tmp </> "fn")
+          writeUtf8Lf (tmp </> "fn/helper.emet") "pub twice :: Nat -> Nat -> Nat\ntwice n unused = n * 2\n"
+          (cLint, outLint, errLint) <- golemAt tmp ["lint"]
+          assertBool ("expected lint diagnostic, got code=" <> show cLint <> " out=" <> outLint <> " err=" <> errLint) (cLint /= ExitSuccess || not (null outLint) || not (null errLint))
     ]

@@ -181,13 +181,12 @@ settingEmet :: BS.ByteString
 settingEmet =
   TE.encodeUtf8 $
     T.unlines
-      [ "import Golem.Inline",
-        "import Golem.Block",
-        "import Golem.Setting",
-        "pub block mark :: <setting \"writing-mode\"> Blocks",
-        "mark = case Setting.writingMode of {",
-        "  Setting.Vertical -> Block.styled \"nonexistent\" (Inline.text \"v\")",
-        "  Setting.Horizontal -> Block.paragraph (Inline.text \"h\")",
+      [ "import golem_host",
+        "@block",
+        "pub mark :: <GolemSetting> Blocks",
+        "mark = case setting::writingMode () of {",
+        "  Vertical -> block::styled :nonexistent (inline::text \"v\")",
+        "  Horizontal -> block::paragraph (inline::text \"h\")",
         "}"
       ]
 
