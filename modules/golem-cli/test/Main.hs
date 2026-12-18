@@ -62,6 +62,7 @@ import Test.Tasty.HUnit
 import Test.Tasty.Runners (NumThreads (..))
 import Text.Printf (printf)
 import TimingsSpec (timingsTests)
+import ValidateSpec (validateTests)
 
 main :: IO ()
 -- The watchdog of docs/adr/0117 names the running tests if the suite stops,
@@ -289,6 +290,7 @@ tests =
       tomlMessageTests,
       noticeTests,
       commandsTests,
+      validateTests,
       bibtexImportTests,
       pathAnchorTests,
       halftoneTests,

@@ -79,13 +79,13 @@ v1.0.0 のリリースまでに、次の項目を扱う。
   残るのは、[root ADR 0667](adr/0667-verified-printer-presets.md) の印刷所別プリセットの検査表への三つの規則の追加である（なお、CID キー CFF サブセットに対する `G09113` と Acrobat の判定差の扱いは監査記録に記した）。
 - **HTML と EPUB での可変フォントのインスタンス（未決）**：役割の `instance` と `axes` は、PDF だけが使う（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。`fonts = "embed"` の HTML と EPUB はフォントのファイルをそのまま同梱するので、可変フォントの座標はブラウザーと読書環境が CSS の規則で決め、PDF と違う太さで描かれうる。CSS の `font-variation-settings` で座標を渡すか、固定したフォントを同梱するかを、ADR で決める。
 
-- **PDF/X-4 のファイルの要件の検査器（未実装）**：完成した PDF を、版を固定した規則の台帳で判定し、不適合、判定不能、ファイルの要件に適合のどれかを返す。台帳を判定の決定に合わせて閉じ、fixture をそろえ、新しい ADR で固定するまでは公開しない（[golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md)）。台帳の `docs/golem-pdf/research/` から `docs/golem-pdf/x4-ledger/` への移動、台帳が閉じていることの CI の検査、判定のライブラリ（`Golem.Pdf.X4.Validate`）はある。残りは次のとおりである（受けいれ条件は [golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md) の「受けいれ条件」の節）。
-  - プリフライトの実装が無い規則は、判定不能（読めない）を返す。この規則に実装を足す。
-  - ファイルの規則ごとの、満たす fixture、破る fixture、非該当の fixture の組（A2）。今は、実装がその規則のすべてを確かめる 22 の規則のうち、21 の規則にだけある。残る `X4-IDX-6.4.2.1-11` は、一覧に無い参照名を判定不能にするので違反にならず、破る fixture を作れない（[golem-pdf ADR 0021](golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md)）。A2 にどう合わせるかを決める。
+- **PDF/X-4 のファイルの要件の検査器（未実装）**：完成した PDF を、版を固定した規則の台帳で判定し、不適合、判定不能、ファイルの要件に適合のどれかを返す。台帳を判定の決定に合わせて閉じ、fixture をそろえ、新しい ADR で固定するまでは公開しない（[golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md)）。台帳の `docs/golem-pdf/research/` から `docs/golem-pdf/x4-ledger/` への移動、台帳が閉じていることの CI の検査、判定のライブラリ（`Golem.Pdf.X4.Validate`）、埋め込み台帳（`Golem.Pdf.X4.Ledger.embeddedLedger`）、および PDF/X-4p の外部プロファイル入力と `X4P-01`、`X4P-07`〜`X4P-14`、`X4P-16`、`X4P-19` の判定はある。残りは次のとおりである（受けいれ条件は [golem-pdf ADR 0017](golem-pdf/adr/0017-determine-complete-pdf-x-4-file-conformance.md) の「受けいれ条件」の節）。
+  - プリフライトの実装が無い規則（4,316 行の未実装規則）は、判定不能（読めない）を返す。この規則に実装を足す。
+  - `decisions.tsv` の保留 37 件および `XMP-013`（`判定の根拠が未確定`）について、ISO 原本照合と Acrobat 実測で根拠を確定し（[golem-pdf ADR 0024](golem-pdf/adr/0024-prioritize-pdf-x-4-requirements-before-acrobat.md)）、`icc-registry-names.tsv` の 3 件の参照名をメンテナーがブラウザで確認する（[golem-pdf ADR 0021](golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md) の A1）。
+  - ファイルの規則ごとの、満たす fixture、破る fixture、非該当の fixture の組（A2）。今は 27 の規則（PDF/X-4 の 21 規則と PDF/X-4p の 6 規則）にだけある。残る `X4-IDX-6.4.2.1-11` は、一覧に無い参照名を判定不能にするので違反にならず、破る fixture を作れない（[golem-pdf ADR 0021](golem-pdf/adr/0021-check-registered-output-conditions-against-a-hand-written-list.md)）。A2 にどう合わせるかを決める。
   - InDesign と Acrobat の fixture の結論を期待と比べるテスト（A4）は、実装のある規則だけを比べる。実装を足した規則も、期待と比べる。
-  - PDF/X-4p の外部のプロファイルを、呼び出し側がパスで渡す入力。
   - 台帳を固定する golem-pdf の ADR（A3）。
-- **`golem validate pdf-x4`（未実装）**：検査器を呼ぶコマンド。検査器の台帳を固定する ADR が採択された後に実装し、仕様書とマニュアルに書く（[golem-cli ADR 0010](golem-cli/adr/0010-golem-validate-pdf-x4.md)）。
+- **`golem validate pdf-x4`（一部未公開）**：検査器を呼ぶコマンドの実装（`Golem.Cli.Validate`、診断コードは既使用の `G03327`〜`G03340` を避けて `G03341`〜`G03343` を割り当て）は入った。台帳を固定する ADR が採択された後に、`docs/golem-cli/adr/0010-golem-validate-pdf-x4.md` の診断コード番号の整合を確認し、`docs/specifications.md` とマニュアルに公開する（[golem-cli ADR 0010](golem-cli/adr/0010-golem-validate-pdf-x4.md)）。
 
 ### 本の部品の拡張
 

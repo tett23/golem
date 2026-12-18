@@ -51,9 +51,21 @@ fixtures =
     ("xmp-unknown-trapped", render (xmp "<pdf:Trapped>False</pdf:Trapped>" "<pdf:Trapped>Unknown</pdf:Trapped>")),
     ("no-id", render minimalPdf {pdfTrailer = "/Root 1 0 R"}),
     ("profile-ref", render (setObject 4 "<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (JC200103) /RegistryName (http://www.color.org) /DestOutputProfile 6 0 R /DestOutputProfileRef << /URLs [] >> >>" minimalPdf)),
-    ("no-intents", render (setObject 1 "<< /Type /Catalog /Pages 2 0 R /Metadata 3 0 R >>" minimalPdf))
+    ("no-intents", render (setObject 1 "<< /Type /Catalog /Pages 2 0 R /Metadata 3 0 R >>" minimalPdf)),
+    ("pdfx4p", render (x4pPdf "<< /ProfileName (Fake CMYK) /URLs [<< /FS /URL /F (https://example.com/fake.icc) >>] /CheckSum <00000000000000000000000000000000> /ProfileCS (CMYK) /ICCVersion <02100000> >>")),
+    ("x4p-missing-key", render (x4pPdf "<< /ProfileName (Fake CMYK) /URLs [<< /FS /URL /F (https://example.com/fake.icc) >>] >>")),
+    ("x4p-empty-urls", render (x4pPdf "<< /ProfileName (Fake CMYK) /URLs [] /CheckSum <00000000000000000000000000000000> /ProfileCS (CMYK) /ICCVersion <02100000> >>")),
+    ("x4p-url-ef", render (x4pPdf "<< /ProfileName (Fake CMYK) /URLs [<< /FS /URL /F (https://example.com/fake.icc) /EF << >> >>] /CheckSum <00000000000000000000000000000000> /ProfileCS (CMYK) /ICCVersion <02100000> >>")),
+    ("x4p-colorant-table", render (x4pPdf "<< /ProfileName (Fake CMYK) /URLs [<< /FS /URL /F (https://example.com/fake.icc) >>] /CheckSum <00000000000000000000000000000000> /ProfileCS (CMYK) /ICCVersion <02100000> /ColorantTable << >> >>")),
+    ("x4p-both-profiles", render (setObject 4 "<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (JC200103) /RegistryName (http://www.color.org) /DestOutputProfile 6 0 R /DestOutputProfileRef << /ProfileName (Fake CMYK) /URLs [<< /FS /URL /F (https://example.com/fake.icc) >>] /CheckSum <00000000000000000000000000000000> /ProfileCS (CMYK) /ICCVersion <02100000> >> >>" (setObject 3 (stream "/Type /Metadata /Subtype /XML" (xmpStr "PDF/X-4p")) minimalPdf))),
+    ("x4p-upper-p", render (setObject 3 (stream "/Type /Metadata /Subtype /XML" (xmpStr "PDF/X-4P")) minimalPdf))
   ]
   where
+    xmpStr ver =
+      let (before, rest) = BS.breakSubstring "<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>" minimalXmp
+       in before <> "<pdfxid:GTS_PDFXVersion>" <> ver <> "</pdfxid:GTS_PDFXVersion>" <> BS.drop (BS.length "<pdfxid:GTS_PDFXVersion>PDF/X-4</pdfxid:GTS_PDFXVersion>") rest
+    x4pPdf refDict =
+      setObject 4 ("<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (JC200103) /RegistryName (http://www.color.org) /DestOutputProfileRef " <> refDict <> " >>") (setObject 3 (stream "/Type /Metadata /Subtype /XML" (xmpStr "PDF/X-4p")) minimalPdf)
     n = length (pdfBodies minimalPdf) + 1
     ref = BC.pack (show n) <> " 0 R"
     xobject dict bytes = pageWith "" ("/XObject << /X1 " <> ref <> " >>") (addObject (stream ("/Type /XObject " <> dict) bytes) minimalPdf)
@@ -74,7 +86,7 @@ x4FixtureTests =
   testCase "golem-pdf ADR 0017 A2: each fixture gives its rule the state of test/x4-fixtures.tsv" $ do
     table <- map (T.splitOn "\t") . drop 1 . T.lines . TE.decodeUtf8 <$> BS.readFile "test/x4-fixtures.tsv"
     ledger <- loadLedger "../../docs/golem-pdf/x4-ledger" >>= either (assertFailure . T.unpack) pure
-    let named = [(name, validate ledger (Callers [] []) bytes) | (name, bytes) <- fixtures]
+    let named = [(name, validate ledger (Callers [] [] []) bytes) | (name, bytes) <- fixtures]
         used = nub [name | [_, name, _] <- table]
     unless (sort used == sort (map fst fixtures)) $
       assertFailure ("fixtures without a row or rows without a fixture: " <> show ((map fst fixtures \\ used) <> (used \\ map fst fixtures)))
