@@ -17,7 +17,7 @@ import Control.Exception (finally)
 import Control.Monad (forM_)
 import CoverSpec (coverTests)
 import Data.Aeson qualified as J
-import Data.Aeson.Types (parseEither)
+import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isHexDigit)
@@ -216,7 +216,7 @@ tests =
           exitsWith (ExitFailure 2) ["build", "--profile", "nope"],
           exitsWith (ExitFailure 2) ["build", "--target", "nope"],
           exitsWith (ExitFailure 2) ["inspect", "a.gm", "--as", "nope"],
-          exitsWith (ExitFailure 2) [],
+          exitsWith ExitSuccess [],
           exitsWith ExitSuccess ["--help"],
           testCase "a bad option to golem new creates nothing" $
             withSystemTempDirectory "golem-cli" $ \tmp -> do
@@ -235,12 +235,12 @@ tests =
                    code @?= ExitSuccess
                    assertBool "usage on stdout" ("使い方: golem COMMAND" `isPrefixOf` out)
                    err @?= "",
-                 testCase "golem with no argument: 2, the usage of --help on stderr, nothing on stdout (golem-cli ADR 0001, 0004)" $ do
+                 testCase "golem with no argument: 0, the usage of --help on stdout, nothing on stderr (root ADR 0737)" $ do
                    (_, help, _) <- golemSplit ["--help"]
                    (code, out, err) <- golemSplit []
-                   code @?= ExitFailure 2
-                   out @?= ""
-                   err @?= help
+                   code @?= ExitSuccess
+                   out @?= help
+                   err @?= ""
                ]
             <> [ testCase ("no English in " <> name) $ do
                    (_, out) <- golem args
@@ -251,6 +251,7 @@ tests =
                ]
         ),
       versionTests,
+      adr0737Tests,
       publicationHelpTests,
       publicationPreflightTests,
       testCase "golem fmt leaves @verse alone (golem-fmt ADR 0002)" $
@@ -1117,3 +1118,82 @@ withPdfXOff config body =
 -- | Lower-case hexadecimal SHA-256.
 sha256Hex :: BS.ByteString -> String
 sha256Hex = concatMap (printf "%02x") . BS.unpack . sha256
+
+adr0737Tests :: TestTree
+adr0737Tests =
+  testGroup
+    "root ADR 0737: golem help and no-args output"
+    [ testCase "root_adr0737_i1_help_defaults_to_human_and_rejects_conflicting_flags" $ do
+        (codeDefault, outDefault, errDefault) <- golemSplit ["help"]
+        (codeHuman, outHuman, errHuman) <- golemSplit ["help", "--human"]
+        (codeHelp, outHelp, _) <- golemSplit ["--help"]
+        codeDefault @?= ExitSuccess
+        codeHuman @?= ExitSuccess
+        codeHelp @?= ExitSuccess
+        errDefault @?= ""
+        errHuman @?= ""
+        outDefault @?= outHuman
+        outDefault @?= outHelp
+        (codeConflict, outConflict, errConflict) <- golemSplit ["help", "--human", "--ai"]
+        codeConflict @?= ExitFailure 2
+        outConflict @?= ""
+        assertBool "stderr must be non-empty on --human --ai" (not (null errConflict)),
+      testCase "root_adr0737_i2_no_args_outputs_human_help_with_ai_guidance" $ do
+        (code, out, err) <- golemSplit []
+        code @?= ExitSuccess
+        err @?= ""
+        assertBool ("expected コマンド: in:\n" <> out) ("コマンド:" `isInfixOf` out)
+        assertBool ("expected AI Help: in:\n" <> out) ("AI Help:" `isInfixOf` out)
+        assertBool ("expected --ai guidance in:\n" <> out) ("golem help [<SUBCOMMAND>...] --ai" `isInfixOf` out),
+      testCase "root_adr0737_i3_help_ai_outputs_valid_json_for_root_and_nested_subcommands" $ do
+        let decodeHelpJson args = do
+              (code, out, err) <- golemSplit args
+              code @?= ExitSuccess
+              err @?= ""
+              case J.eitherDecodeStrict' (TE.encodeUtf8 (T.pack out)) >>= parseEither parseDoc of
+                Left msg -> assertFailure ("invalid JSON for " <> show args <> ": " <> msg <> "\n" <> out)
+                Right doc -> pure doc
+            parseDoc = J.withObject "HelpAiDocument" $ \o -> do
+              sv <- o J..: "schema_version" :: Parser T.Text
+              cmd <- o J..: "command" :: Parser T.Text
+              path <- o J..: "path" :: Parser [T.Text]
+              about <- o J..: "about" :: Parser (Maybe T.Text)
+              usage <- o J..: "usage" :: Parser T.Text
+              argsList <- o J..: "args" :: Parser [J.Value]
+              opts <- o J..: "options" :: Parser [J.Value]
+              subs <- o J..: "subcommands" :: Parser [J.Object]
+              examples <- o J..: "examples" :: Parser [T.Text]
+              subNames <- mapM (J..: "name") subs
+              pure (sv, cmd, path, about, usage, argsList, opts, subNames :: [T.Text], examples)
+        (sv0, cmd0, path0, _, _, _, _, subs0, _) <- decodeHelpJson ["help", "--ai"]
+        sv0 @?= "1"
+        cmd0 @?= "golem"
+        path0 @?= ["golem"]
+        assertBool ("expected help in root subcommands: " <> show subs0) ("help" `elem` subs0)
+        (sv1, cmd1, path1, _, _, _, _, _, _) <- decodeHelpJson ["help", "build", "--ai"]
+        sv1 @?= "1"
+        cmd1 @?= "build"
+        path1 @?= ["golem", "build"]
+        (sv2, cmd2, path2, _, _, _, _, _, _) <- decodeHelpJson ["help", "import", "markdown", "--ai"]
+        sv2 @?= "1"
+        cmd2 @?= "markdown"
+        path2 @?= ["golem", "import", "markdown"]
+        (sv3, cmd3, path3, _, _, _, _, _, ex3) <- decodeHelpJson ["help", "aleph", "anchor", "encode", "--ai"]
+        sv3 @?= "1"
+        cmd3 @?= "encode"
+        path3 @?= ["golem", "aleph", "anchor", "encode"]
+        assertBool "expected non-empty examples for aleph anchor encode" (not (null ex3)),
+      testCase "root_adr0737_i4_help_unknown_subcommand_fails_with_nonzero_exit" $
+        forM_ [["help", "unknown-cmd"], ["help", "unknown-cmd", "--ai"], ["help", "aleph", "unknown-sub", "--ai"]] $ \args -> do
+          (code, out, err) <- golemSplit args
+          code @?= ExitFailure 2
+          out @?= ""
+          assertBool ("stderr must be non-empty for " <> show args) (not (null err)),
+      testCase "root_adr0737_i5_a1_a2_legacy_help_and_outside_project" $
+        withSystemTempDirectory "golem-cli-outside" $ \tmp ->
+          forM_ [["--help"], ["build", "--help"], ["help", "--ai"]] $ \args -> do
+            (code, out, err) <- readCreateProcessWithExitCode (proc "golem" args) {cwd = Just tmp} ""
+            code @?= ExitSuccess
+            err @?= ""
+            assertBool ("stdout must be non-empty for " <> show args) (not (null out))
+    ]

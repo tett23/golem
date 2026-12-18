@@ -121,6 +121,7 @@ golem build
 ```
 
 コマンドとオプションの一覧は [仕様書の「CLI」の節](./docs/specifications.md#cli) にある。
+引数なしで `golem` を実行するか `golem help` を実行すると人間向けのヘルプと `--ai` の案内が標準出力に表示され、`golem help [<SUBCOMMAND>...] --ai` で AI エージェント向けの構造化 JSON ヘルプを取得できる。
 原稿の記法は [docs/markup.md](./docs/markup.md) に、`manifest.toml` と `style.toml` の設定は [docs/specifications.md](./docs/specifications.md) にある。
 diagnostic のコード（`G01001` など）の意味と直し方は [docs/diagnostics/](./docs/diagnostics/diagnostics.md) にあり、`golem explain <コード>` でも表示できる。
 

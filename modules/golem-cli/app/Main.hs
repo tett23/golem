@@ -28,6 +28,7 @@ import Golem.Cli.BibtexImport qualified as BibtexImport
 import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild, runBuildOn)
 import Golem.Cli.Cover (CoverOutput (..), coverCommand)
 import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
+import Golem.Cli.Help (aiHelpFooterDoc, runHelp, runNoArgs)
 import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Cli.NewFile (writeNew)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
@@ -105,27 +106,30 @@ data Command
   | Svg FilePath SvgMode Format
   | SuiteLock SuiteLockCmd
   | Aleph AlephCommand
+  | Help [T.Text] Bool Bool
 
 main :: IO ()
 main = do
   -- stdout and stderr are UTF-8 whatever the locale (docs/adr/0002-determinism.md)
   mapM_ (`hSetEncoding` utf8) [stdout, stderr]
   args <- getArgs
-  -- no backtracking: the options of golem (--version) are not options of
-  -- its commands, so golem build --version is a usage error (docs/adr/0004)
-  case execParserPure (prefs (showHelpOnEmpty <> noBacktrack)) cli args of
-    Success cmd -> run cmd >>= exitWith
-    Failure failure -> do
-      let (msg, code) = renderFailure failure "golem"
-      hPutStrLn (if code == ExitSuccess then stdout else stderr) (localize msg)
-      exitWith code
-    r@(CompletionInvoked _) -> handleParseResult r >>= run >>= exitWith
+  if null args
+    then runNoArgs localize cli >>= exitWith
+    else -- no backtracking: the options of golem (--version) are not options of
+    -- its commands, so golem build --version is a usage error (docs/adr/0004)
+    case execParserPure (prefs noBacktrack) cli args of
+      Success cmd -> run cmd >>= exitWith
+      Failure failure -> do
+        let (msg, code) = renderFailure failure "golem"
+        hPutStrLn (if code == ExitSuccess then stdout else stderr) (localize msg)
+        exitWith code
+      r@(CompletionInvoked _) -> handleParseResult r >>= run >>= exitWith
 
 {- | Usage errors exit with 2 (golem-cli ADR 0001, ADR 0004); the messages
 are in Japanese.
 -}
 cli :: ParserInfo Command
-cli = info (commands <**> helpOption <**> versionOption) (fullDesc <> progDesc "Golem の組版システム" <> failureCode 2)
+cli = info (commands <**> helpOption <**> versionOption) (fullDesc <> progDesc "Golem の組版システム" <> footerDoc (Just aiHelpFooterDoc) <> failureCode 2)
 
 helpOption :: Parser (a -> a)
 helpOption = helperWith (long "help" <> short 'h' <> help "このヘルプを表示する")
@@ -318,6 +322,14 @@ commands =
         <> cmd "kinsoku" kinsokuOptions "プロジェクトの禁則とぶら下げの設定を JSON で表示する"
         <> cmd "suite-lock" (SuiteLock <$> suiteLockOptions) "suite.lock.toml の計算・確定・検査を行う"
         <> cmd "aleph" alephOptions "Aleph 連携用の検査と補助情報を出力する"
+        <> cmd
+          "help"
+          ( Help
+              <$> many (strArgument (metavar "SUBCOMMAND..."))
+              <*> switch (long "human" <> help "人間向けのヘルプを表示する（既定）")
+              <*> switch (long "ai" <> help "AI エージェント向けの構造化 JSON ヘルプを表示する")
+          )
+          "人間向けまたは AI 向けの構造化ヘルプを表示する"
     )
   where
     cmd name p desc = command name (info (p <**> helpOption) (progDesc desc))
@@ -498,6 +510,7 @@ run = \case
   Svg file mode format -> svgRun file mode format
   SuiteLock sc -> runSuiteLock sc
   Aleph sub -> runAleph putHuman sub
+  Help subcommands humanFlag aiFlag -> runHelp localize cli subcommands humanFlag aiFlag
 
 -- | One versioned exchange before any output is written (root ADR 0591).
 runApprovedBuild :: FilePath -> [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> IO ExitCode

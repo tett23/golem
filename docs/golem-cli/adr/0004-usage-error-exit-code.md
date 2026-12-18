@@ -1,6 +1,6 @@
 # ADR 0004: 使い方の誤りの終了コードを 2 にし、使い方の文言を日本語にする
 
-Status: accepted
+Status: superseded [{"by":["docs/adr/0737-cli-help-human-and-ai-json.md"],"part":"引数なし起動時の終了コードと出力先"}]
 
 ## 文脈
 
