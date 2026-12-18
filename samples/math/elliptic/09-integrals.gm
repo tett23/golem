@@ -7,16 +7,14 @@
 
 まず円の場合を思い出そう。単位円の上で、点 $(1, 0)$ から反時計回りに $(\sqrt{1 - t^2}, t)$ まで進む弧の長さは、次の積分で与えられる。
 
-@label eq-arcsin
 ```math
-\arcsin t = \int_0^t \frac{ds}{\sqrt{1 - s^2}}
+\arcsin t = \int_0^t \frac{ds}{\sqrt{1 - s^2}} \label{eq-arcsin}
 ```
 
 式 [ref-number eq-arcsin] の積分は、$t$ の関数としては多価で扱いにくい。ところが、その逆関数 $\sin$ は、実数全体で定義された周期 $2\pi$ の関数になる。積分そのものより、その逆関数の方が性質がよいのである。さらに、正弦の加法定理 $\sin(u + v) = \sin u \cos v + \cos u \sin v$ は、積分の言葉では次のように言い換えられる。
 
-@label eq-arcsin-addition
 ```math
-\int_0^{s} \frac{dt}{\sqrt{1 - t^2}} + \int_0^{r} \frac{dt}{\sqrt{1 - t^2}} = \int_0^{s\sqrt{1 - r^2} + r\sqrt{1 - s^2}} \frac{dt}{\sqrt{1 - t^2}}
+\int_0^{s} \frac{dt}{\sqrt{1 - t^2}} + \int_0^{r} \frac{dt}{\sqrt{1 - t^2}} = \int_0^{s\sqrt{1 - r^2} + r\sqrt{1 - s^2}} \frac{dt}{\sqrt{1 - t^2}} \label{eq-arcsin-addition}
 ```
 
 平方根の中が二次式のとき、このように積分の逆関数が三角関数になる。この章では、平方根の中が三次式か四次式の場合を調べる。
@@ -39,9 +37,8 @@
 
 弧の長さの要素は $ds^2 = dx^2 + dy^2 = (a^2 \sin^2 t + b^2 \cos^2 t)\,dt^2$ である。$k^2 = 1 - b^2/a^2$ とおき、楕円の[strong: 離心率] $k$ を使って書き直すと、$a^2 \sin^2 t + b^2 \cos^2 t = a^2 (1 - k^2 \cos^2 t)$ となる。四分の一周を $t$ と $\pi/2 - t$ の対称性で書き換えると、周の長さ $L$ は次の式で与えられる。
 
-@label eq-perimeter
 ```math
-L = 4a \int_0^{\pi/2} \sqrt{1 - k^2 \sin^2 t}\;dt
+L = 4a \int_0^{\pi/2} \sqrt{1 - k^2 \sin^2 t}\;dt \label{eq-perimeter}
 ```
 
 $k = 0$ なら円であり、$L = 2\pi a$ である。$k \neq 0$ のとき、この積分は初等関数で表せないことが知られている。表 [ref-number tbl-perimeter] は $a = 1$ の楕円の周の長さを数値で計算したもので、ラマヌジャンの近似式 $\pi\bigl(3(a + b) - \sqrt{(3a + b)(a + 3b)}\bigr)$ と並べてある。
@@ -68,27 +65,24 @@ $k = 0$ なら円であり、$L = 2\pi a$ である。$k \neq 0$ のとき、こ
 @style definition
 $0 \le k < 1$ に対し、[strong: 第一種の完全楕円積分] $K(k)$ と[strong: 第二種の完全楕円積分] $E(k)$ を次の式で定める。$k$ を[strong: 母数]という。
 
-@label eq-ke
 ```math
 K(k) = \int_0^{\pi/2} \frac{dt}{\sqrt{1 - k^2 \sin^2 t}}, \qquad
-E(k) = \int_0^{\pi/2} \sqrt{1 - k^2 \sin^2 t}\;dt
+E(k) = \int_0^{\pi/2} \sqrt{1 - k^2 \sin^2 t}\;dt \label{eq-ke}
 ```
 
 楕円の周の長さは $L = 4aE(k)$ である。$x = \sin t$ と置き換えると、$K(k)$ は四次式の平方根を含む積分になる。
 
-@label eq-k-algebraic
 ```math
-K(k) = \int_0^1 \frac{dx}{\sqrt{(1 - x^2)(1 - k^2 x^2)}}
+K(k) = \int_0^1 \frac{dx}{\sqrt{(1 - x^2)(1 - k^2 x^2)}} \label{eq-k-algebraic}
 ```
 
 被積分関数を $k^2$ の冪級数に展開して項別に積分すると、次の級数を得る。ここで $\int_0^{\pi/2} \sin^{2n} t\,dt = \frac{\pi}{2} \cdot \frac{(2n)!}{2^{2n}(n!)^2}$ を使った。
 
-@label eq-k-series
 ```math
 \begin{aligned}
 K(k) &= \frac{\pi}{2} \sum_{n=0}^{\infty} \left( \frac{(2n)!}{2^{2n}(n!)^2} \right)^{2} k^{2n} = \frac{\pi}{2} \left( 1 + \frac{1}{4}k^2 + \frac{9}{64}k^4 + \cdots \right), \\
 E(k) &= \frac{\pi}{2} \sum_{n=0}^{\infty} \left( \frac{(2n)!}{2^{2n}(n!)^2} \right)^{2} \frac{k^{2n}}{1 - 2n} = \frac{\pi}{2} \left( 1 - \frac{1}{4}k^2 - \frac{3}{64}k^4 - \cdots \right)
-\end{aligned}
+\end{aligned} \label{eq-k-series}
 ```
 
 $k \to 1$ で $E(k) \to 1$ となるが、$K(k)$ は対数的に発散する。図 [ref-number fig-ke] にその様子を示す。
@@ -115,9 +109,8 @@ $k \to 1$ で $E(k) \to 1$ となるが、$K(k)$ は対数的に発散する。�
 
 $k' = \sqrt{1 - k^2}$ を[strong: 補母数]といい、$K' = K(k')$, $E' = E(k')$ と書く。四つの量の間には、次の[strong: ルジャンドルの関係式]が成り立つ。
 
-@label eq-legendre-relation
 ```math
-E K' + E' K - K K' = \frac{\pi}{2}
+E K' + E' K - K K' = \frac{\pi}{2} \label{eq-legendre-relation}
 ```
 
 $k = k' = 1/\sqrt{2}$ では、式 [ref-number eq-legendre-relation] は $2EK - K^2 = \pi/2$ となる。表 [ref-number tbl-ke] の値で確かめると、$2 \cdot 1.350644 \cdot 1.854075 - 1.854075^2 = 1.570796$ である。
@@ -130,9 +123,8 @@ $K(k)$ を速く計算するには、ガウスの算術幾何平均を使う。�
 @style theorem
 $0 \le k < 1$ について、次の等式が成り立つ。
 
-@label eq-agm
 ```math
-K(k) = \frac{\pi}{2\,M(1, k')}
+K(k) = \frac{\pi}{2\,M(1, k')} \label{eq-agm}
 ```
 
 @style proof
@@ -165,16 +157,14 @@ $I(\alpha, \beta) = \int_0^{\pi/2} \bigl(\alpha^2 \cos^2 t + \beta^2 \sin^2 t\bi
 
 原点から、原点との距離が $r$ の点までの弧の長さを求めよう。$r^2 = \cos 2\theta$ を微分すると $r\,dr = -\sin 2\theta\,d\theta$ であり、$\sin 2\theta = \sqrt{1 - r^4}$ なので $r^2\,d\theta^2 = r^4\,dr^2/(1 - r^4)$ となる。よって $ds^2 = dr^2 + r^2\,d\theta^2 = dr^2/(1 - r^4)$ であり、弧の長さは次の積分になる。
 
-@label eq-lemniscate-arc
 ```math
-s(r) = \int_0^r \frac{dt}{\sqrt{1 - t^4}}
+s(r) = \int_0^r \frac{dt}{\sqrt{1 - t^4}} \label{eq-lemniscate-arc}
 ```
 
 レムニスケートの全長は $4 s(1)$ である。円周率 $\pi = 2\int_0^1 dt/\sqrt{1 - t^2}$ にならって、次の定数を定める。
 
-@label eq-varpi
 ```math
-\varpi = 2 \int_0^1 \frac{dt}{\sqrt{1 - t^4}} = 2.6220575542\ldots
+\varpi = 2 \int_0^1 \frac{dt}{\sqrt{1 - t^4}} = 2.6220575542\ldots \label{eq-varpi}
 ```
 
 全長は $2\varpi \approx 5.2441$ である。ガウスは 1799 年に、$\varpi = \pi/M(1, \sqrt{2})$ であることを数値計算から発見した。実際、$\pi/M(1, \sqrt{2})$ を計算すると、$\varpi$ と十桁以上一致する。
@@ -187,10 +177,9 @@ s(r) = \int_0^r \frac{dt}{\sqrt{1 - t^4}}
 @style theorem
 $u$, $v$ が $0$ 以上で十分小さいとき、次の等式が成り立つ。
 
-@label eq-euler-addition
 ```math
 \int_0^u \frac{dt}{\sqrt{1 - t^4}} + \int_0^v \frac{dt}{\sqrt{1 - t^4}} = \int_0^w \frac{dt}{\sqrt{1 - t^4}}, \qquad
-w = \frac{u\sqrt{1 - v^4} + v\sqrt{1 - u^4}}{1 + u^2 v^2}
+w = \frac{u\sqrt{1 - v^4} + v\sqrt{1 - u^4}}{1 + u^2 v^2} \label{eq-euler-addition}
 ```
 
 $u = 0.4$, $v = 0.6$ で数値を確かめると、左辺と右辺はどちらも $1.0092654$ である。とくに $u = v$ とおくと、弧の長さを二倍にする点 $w = 2u\sqrt{1 - u^4}/(1 + u^4)$ が、平方根と四則演算だけで作図できることがわかる。この事実はファニャーノが 1718 年に見つけ、オイラーが一般の加法定理に広げた。のちにアーベルとヤコビは、積分そのものでなく逆関数を考えれば、式 [ref-number eq-euler-addition] が三角関数の加法定理と同じ形の関係になることに気づいた。この見方が楕円関数論の始まりである。
@@ -199,18 +188,16 @@ $u = 0.4$, $v = 0.6$ で数値を確かめると、左辺と右辺はどちら�
 
 楕円積分と楕円曲線は、変数の置き換えで直接に結びつく。式 [ref-number eq-k-algebraic] で $u = x^2$ と置くと、$dx = du/(2\sqrt{u})$ なので、次の形になる。
 
-@label eq-cubic-integral
 ```math
-\int_0^1 \frac{dx}{\sqrt{(1 - x^2)(1 - k^2 x^2)}} = \int_0^1 \frac{du}{2\sqrt{u(1 - u)(1 - k^2 u)}}
+\int_0^1 \frac{dx}{\sqrt{(1 - x^2)(1 - k^2 x^2)}} = \int_0^1 \frac{du}{2\sqrt{u(1 - u)(1 - k^2 u)}} \label{eq-cubic-integral}
 ```
 
 右辺の平方根の中は $u$ の三次式であり、$y^2 = u(1 - u)(1 - k^2 u)$ は楕円曲線である。つまり $K(k)$ は、楕円曲線の上の $du/(2y)$ の積分にほかならない。
 
 レムニスケートの積分でも同じことが起こる。$x = 1/t^2$ と置くと $dx = -2\,dt/t^3$, $x^3 - x = (1 - t^4)/t^6$ なので、次の等式を得る。
 
-@label eq-lemniscate-curve
 ```math
-\int_1^\infty \frac{dx}{\sqrt{x^3 - x}} = 2 \int_0^1 \frac{dt}{\sqrt{1 - t^4}} = \varpi
+\int_1^\infty \frac{dx}{\sqrt{x^3 - x}} = 2 \int_0^1 \frac{dt}{\sqrt{1 - t^4}} = \varpi \label{eq-lemniscate-curve}
 ```
 
 左辺は曲線 $y^2 = x^3 - x$ の上の $2 \cdot dx/(2y)$ の積分である。微分 $dx/(2y)$ を曲線の[strong: 不変微分]という。第 [ref-number ch-torus] 章で見るように、不変微分を閉じた道に沿って積分した値が、曲線に対応する格子の周期になる。$\varpi$ は、$y^2 = x^3 - x$ の格子の周期として、もう一度現れる。

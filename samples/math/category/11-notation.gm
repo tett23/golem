@@ -50,7 +50,7 @@
 | $\beta \cdot \alpha$ | 自然変換の垂直合成（第4章） |
 | $\beta \ast \alpha$ | 自然変換の水平合成（第4章） |
 | $\alpha H$, $K \alpha$ | 自然変換と関手の合成（ひげ）（第4章） |
-| $[\mathcal{C}, \mathcal{D}]$ | 関手圏（第4章） |
+| $\lbrack \mathcal{C}, \mathcal{D}]$ | 関手圏（第4章） |
 | $\mathcal{C} \simeq \mathcal{D}$ | 圏同値（第4章） |
 | $\mathbf{y}$ | 米田埋め込み $\mathbf{y}(A) = \operatorname{Hom}(-, A)$（第8章） |
 
@@ -63,7 +63,7 @@
 | $A \times B$, $\pi_1$, $\pi_2$ | 積と射影（第5章） |
 | $\langle f, g \rangle$ | 積への射の組（第5章） |
 | $A \sqcup B$, $\iota_1$, $\iota_2$ | 余積と入射（第5章） |
-| $[f, g]$ | 余積からの射の組（第5章） |
+| $\lbrack f, g]$ | 余積からの射の組（第5章） |
 | $\prod_{i \in I} A_i$, $\coprod_{i \in I} A_i$ | 一般の積と余積（第5章） |
 | $A \times_C B$ | 引き戻し（第6章） |
 | $\lim D$, $\operatorname{colim} D$ | 図式 $D$ の極限と余極限（第7章） |

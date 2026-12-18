@@ -48,9 +48,8 @@ $F \colon \mathcal{C} \to \mathcal{D}$, $G \colon \mathcal{D} \to \mathcal{C}$ �
 
 成分で書けば、乗法は次の射である。
 
-@label c10-eq-mu-adj
 ```math
-\mu_A = G(\varepsilon_{FA}) \colon GFGFA \to GFA
+\mu_A = G(\varepsilon_{FA}) \colon GFGFA \to GFA \label{c10-eq-mu-adj}
 ```
 
 @style proof
@@ -72,16 +71,15 @@ $F \colon \mathcal{C} \to \mathcal{D}$, $G \colon \mathcal{D} \to \mathcal{C}$ �
 
 @label c10-ex-list
 @style example
-（リストモナド）自由モノイドの随伴から生じるモナドを $\mathbf{Set}$ 上の[strong: リストモナド]という。$T(X) = X^{\ast}$ であり、写像 $f$ に対して $T(f)$ は列の各項に $f$ を施す写像である。単位は $\eta_X(x) = [x]$ であり、乗法は余単位（列をモノイドの積で潰す写像）を列のモノイド $X^{\ast}$ に適用したものであるから、列の列の連結になる。
+（リストモナド）自由モノイドの随伴から生じるモナドを $\mathbf{Set}$ 上の[strong: リストモナド]という。$T(X) = X^{\ast}$ であり、写像 $f$ に対して $T(f)$ は列の各項に $f$ を施す写像である。単位は $\eta_X(x) = \lbrack x]$ であり、乗法は余単位（列をモノイドの積で潰す写像）を列のモノイド $X^{\ast}$ に適用したものであるから、列の列の連結になる。
 
-@nonumber
 ```math
 \mu_X([[x_1, x_2], [\,], [x_3]]) = [x_1, x_2, x_3]
 ```
 
 @label c10-ex-maybe
 @style example
-（例外モナド）$\mathbf{Set}$ 上で $T(X) = X \sqcup 1$ とおく。$1 = \{\ast\}$ の元 $\ast$ を「失敗」と読む。単位は入射 $\eta_X = \iota_1 \colon X \to X \sqcup 1$ であり、乗法 $\mu_X \colon (X \sqcup 1) \sqcup 1 \to X \sqcup 1$ は、二つの $\ast$ をどちらも $\ast$ に送り、$X$ の元はそのままにする写像である。余組の記号で書けば $\mu_X = [\mathrm{id}_{X \sqcup 1}, \iota_2]$ である。「失敗したか、成功して失敗を返したか」を区別せずにまとめるのが乗法の役割である。
+（例外モナド）$\mathbf{Set}$ 上で $T(X) = X \sqcup 1$ とおく。$1 = \{\ast\}$ の元 $\ast$ を「失敗」と読む。単位は入射 $\eta_X = \iota_1 \colon X \to X \sqcup 1$ であり、乗法 $\mu_X \colon (X \sqcup 1) \sqcup 1 \to X \sqcup 1$ は、二つの $\ast$ をどちらも $\ast$ に送り、$X$ の元はそのままにする写像である。余組の記号で書けば $\mu_X = \lbrack \mathrm{id}_{X \sqcup 1}, \iota_2]$ である。「失敗したか、成功して失敗を返したか」を区別せずにまとめるのが乗法の役割である。
 
 @label c10-ex-power
 @style example
@@ -91,9 +89,8 @@ $F \colon \mathcal{C} \to \mathcal{D}$, $G \colon \mathcal{D} \to \mathcal{C}$ �
 @style example
 （状態モナド）集合 $S$ を一つ固定する。第9章のカリー化の随伴 $(-) \times S \dashv (-)^S$ に定理 [ref-number c10-thm-adj-monad] を適用すると、次の関手 $T$ を持つモナドが得られる。これを[strong: 状態モナド]という。
 
-@label c10-eq-state
 ```math
-T(X) = (X \times S)^S
+T(X) = (X \times S)^S \label{c10-eq-state}
 ```
 
 $T(X)$ の元は、状態 $s$ を受け取って値と新しい状態の組を返す写像である。単位は $\eta_X(x) = (s \mapsto (x, s))$ で、状態を変えずに値 $x$ を返す。乗法は余単位（評価写像）から作られ、$t \in T(T(X))$ に対し、$t(s) = (u, s')$ のとき $\mu_X(t)(s) = u(s')$ である。すなわち、外側の計算を状態 $s$ で走らせ、得られた計算 $u$ を新しい状態 $s'$ で走らせる。
@@ -106,9 +103,8 @@ $T(X)$ の元は、状態 $s$ を受け取って値と新しい状態の組を�
 @style definition
 圏 $\mathcal{C}$ 上のモナド $(T, \eta, \mu)$ の[strong: クライスリ圏] $\mathcal{C}_T$ を次で定める。対象は $\mathcal{C}$ の対象とし、射の集合を $\operatorname{Hom}_{\mathcal{C}_T}(A, B) = \operatorname{Hom}_{\mathcal{C}}(A, TB)$ とする。$A$ の恒等射は $\eta_A$ とし、$f \colon A \to TB$ と $g \colon B \to TC$ の合成を次で定める。
 
-@label c10-eq-kleisli
 ```math
-g \circ_T f = \mu_C \circ T(g) \circ f
+g \circ_T f = \mu_C \circ T(g) \circ f \label{c10-eq-kleisli}
 ```
 
 式 [ref-number c10-eq-kleisli] は、図 [ref-number c10-fig-kleisli] のように $f$ の結果の各項に $g$ を施し、二重になった $T$ を乗法で平たくする操作である。
@@ -153,7 +149,7 @@ $\mathcal{C}_T$ は圏である。
 
 @label c10-ex-list-kleisli
 @style example
-リストモナドのクライスリ圏の射 $f \colon A \to B^{\ast}$ は、一つの入力に対して有限個の結果を順に返す「非決定的な」写像である。たとえば整数 $n$ に $[n, -n]$ を返す $f$ と、$m$ に $[m, m + 1]$ を返す $g$ を合成すると、式 [ref-number c10-eq-kleisli] により、まず $T(g)$ で列の列 $[[n, n + 1], [-n, -n + 1]]$ を作り、それを連結して $(g \circ_T f)(n) = [n, n + 1, -n, -n + 1]$ を得る。冪集合モナドの場合と違い、結果の順序と重複は保たれる。
+リストモナドのクライスリ圏の射 $f \colon A \to B^{\ast}$ は、一つの入力に対して有限個の結果を順に返す「非決定的な」写像である。たとえば整数 $n$ に $\lbrack n, -n]$ を返す $f$ と、$m$ に $\lbrack m, m + 1]$ を返す $g$ を合成すると、式 [ref-number c10-eq-kleisli] により、まず $T(g)$ で列の列 $\lbrack \lbrack n, n + 1], \lbrack -n, -n + 1]]$ を作り、それを連結して $(g \circ_T f)(n) = \lbrack n, n + 1, -n, -n + 1]$ を得る。冪集合モナドの場合と違い、結果の順序と重複は保たれる。
 
 例外モナドのクライスリ圏は部分写像の圏であり、状態モナドのクライスリ圏の射 $A \to (B \times S)^S$ は、カリー化により写像 $A \times S \to B \times S$ と同じものである。
 
@@ -199,7 +195,7 @@ A \arrow[r, "h"'] & B
 リストモナドの代数の圏は、モノイドの圏 $\mathbf{Mon}$ と同型である。
 
 @style proof
-（概略）モノイド $M$ には、列をその積に潰す写像 $a([m_1, \ldots, m_n]) = m_1 \cdots m_n$ を対応させる。これが式 [ref-number c10-eq-alg-unit] と [ref-number c10-eq-alg-assoc] を満たすことは、積の結合律と単位元の性質から従う。逆に代数 $(A, a)$ が与えられたとき、$m \cdot n = a([m, n])$, $e = a([\,])$ と定める。式 [ref-number c10-eq-alg-unit] より $a([p]) = p$ なので、$(m \cdot n) \cdot p = a([a([m, n]), a([p])])$ である。これは $a(T(a)([[m, n], [p]]))$ であるから、式 [ref-number c10-eq-alg-assoc] により $a(\mu([[m, n], [p]])) = a([m, n, p])$ に等しい。同様に $m \cdot (n \cdot p) = a([m, n, p])$ なので積は結合的である。$e \cdot m = a(\mu([[\,], [m]])) = a([m]) = m$ も同様に示せる。二つの対応は互いに逆であり、代数の準同型の条件は積と単位元を保つことと同値である。
+（概略）モノイド $M$ には、列をその積に潰す写像 $a(\lbrack m_1, \ldots, m_n]) = m_1 \cdots m_n$ を対応させる。これが式 [ref-number c10-eq-alg-unit] と [ref-number c10-eq-alg-assoc] を満たすことは、積の結合律と単位元の性質から従う。逆に代数 $(A, a)$ が与えられたとき、$m \cdot n = a(\lbrack m, n])$, $e = a(\lbrack \,])$ と定める。式 [ref-number c10-eq-alg-unit] より $a(\lbrack p]) = p$ なので、$(m \cdot n) \cdot p = a(\lbrack a(\lbrack m, n]), a(\lbrack p])])$ である。これは $a(T(a)(\lbrack \lbrack m, n], \lbrack p]]))$ であるから、式 [ref-number c10-eq-alg-assoc] により $a(\mu(\lbrack \lbrack m, n], \lbrack p]])) = a(\lbrack m, n, p])$ に等しい。同様に $m \cdot (n \cdot p) = a(\lbrack m, n, p])$ なので積は結合的である。$e \cdot m = a(\mu(\lbrack \lbrack \,], \lbrack m]])) = a(\lbrack m]) = m$ も同様に示せる。二つの対応は互いに逆であり、代数の準同型の条件は積と単位元を保つことと同値である。
 
 こうして、モノイドという代数的な構造が、リストモナドから「代数」として復元される。群、環、ベクトル空間などについても、自由な構成のモナドの代数の圏はもとの圏と同値になる。
 

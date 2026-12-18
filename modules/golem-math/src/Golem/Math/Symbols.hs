@@ -310,8 +310,8 @@ symbols =
         ("&", '&'),
         ("_", '_')
       ]
-    opens = [("langle", '⟨'), ("lfloor", '⌊'), ("lceil", '⌈'), ("{", '{'), ("lbrace", '{'), ("lvert", '|'), ("lVert", '‖')]
-    closes = [("rangle", '⟩'), ("rfloor", '⌋'), ("rceil", '⌉'), ("}", '}'), ("rbrace", '}'), ("rvert", '|'), ("rVert", '‖')]
+    opens = [("langle", '⟨'), ("lfloor", '⌊'), ("lceil", '⌈'), ("{", '{'), ("lbrace", '{'), ("lbrack", '['), ("lvert", '|'), ("lVert", '‖')]
+    closes = [("rangle", '⟩'), ("rfloor", '⌋'), ("rceil", '⌉'), ("}", '}'), ("rbrace", '}'), ("rbrack", ']'), ("rvert", '|'), ("rVert", '‖')]
 
 -- | The class of a character written directly.
 charClass :: Char -> AtomClass
@@ -415,6 +415,8 @@ delimiterOf = \case
     "}" -> Just (Just '}')
     "lbrace" -> Just (Just '{')
     "rbrace" -> Just (Just '}')
+    "lbrack" -> Just (Just '[')
+    "rbrack" -> Just (Just ']')
     "langle" -> Just (Just '⟨')
     "rangle" -> Just (Just '⟩')
     "lfloor" -> Just (Just '⌊')

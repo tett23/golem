@@ -79,7 +79,7 @@ $\mathbb{Z}/12\mathbb{Z}$ の図と比べると、$S_3$ の図には、どの二
 
 @label def-sub-coset
 @style definition
-$H \le G$ と $a \in G$ について、$aH = \{\, ah \mid h \in H \,\}$ を $H$ の[strong: 左剰余類]、$Ha = \{\, ha \mid h \in H \,\}$ を[strong: 右剰余類]という。左剰余類の全体の集合を $G/H$ と書く。$G/H$ の元の個数を $H$ の $G$ における[strong: 指数]といい、$[G : H]$ と書く。
+$H \le G$ と $a \in G$ について、$aH = \{\, ah \mid h \in H \,\}$ を $H$ の[strong: 左剰余類]、$Ha = \{\, ha \mid h \in H \,\}$ を[strong: 右剰余類]という。左剰余類の全体の集合を $G/H$ と書く。$G/H$ の元の個数を $H$ の $G$ における[strong: 指数]といい、$\lbrack G : H]$ と書く。
 
 @label prop-sub-coset
 @style proposition
@@ -112,13 +112,12 @@ $G = S_3$, $H = \langle (1\ 2) \rangle = \{e, (1\ 2)\}$ とする。表 [ref-num
 @style theorem
 （ラグランジュの定理）$G$ を有限群とし、$H \le G$ とする。このとき次が成り立つ。特に、部分群の位数は群の位数を割り切る。
 
-@label eq-sub-lagrange
 ```math
-\lvert G \rvert = [G : H]\, \lvert H \rvert
+\lvert G \rvert = [G : H]\, \lvert H \rvert \label{eq-sub-lagrange}
 ```
 
 @style proof
-命題 [ref-number prop-sub-coset] の (2) により、$G$ は互いに交わらない $[G : H]$ 個の左剰余類の和集合である。(3) により、各左剰余類の元の個数は $\lvert H \rvert$ である。よって式 [ref-number eq-sub-lagrange] が成り立つ。
+命題 [ref-number prop-sub-coset] の (2) により、$G$ は互いに交わらない $\lbrack G : H]$ 個の左剰余類の和集合である。(3) により、各左剰余類の元の個数は $\lvert H \rvert$ である。よって式 [ref-number eq-sub-lagrange] が成り立つ。
 
 ラグランジュの定理から、いくつかの帰結が直ちに得られる。
 
@@ -145,9 +144,8 @@ $G$ を位数 $n$ の有限群とする。(1) 各元 $a \in G$ の位数は $n$ 
 @style proposition
 $H$, $K$ を有限群 $G$ の部分群とすると、次が成り立つ。
 
-@label eq-sub-product
 ```math
-\lvert HK \rvert = \frac{\lvert H \rvert\, \lvert K \rvert}{\lvert H \cap K \rvert}
+\lvert HK \rvert = \frac{\lvert H \rvert\, \lvert K \rvert}{\lvert H \cap K \rvert} \label{eq-sub-product}
 ```
 
 @style proof
@@ -173,7 +171,7 @@ $H$, $K$ を $G$ の部分群とする。$HK$ が部分群になるのは $HK = 
 位数 $4$ の群は、$\mathbb{Z}/4\mathbb{Z}$ かクラインの四元群 $V_4$ と同じ乗積表を持つことを示せ。
 
 @style exercise
-$H \le K \le G$ で、$G$ が有限群なら $[G : H] = [G : K]\,[K : H]$ であることを示せ。
+$H \le K \le G$ で、$G$ が有限群なら $\lbrack G : H] = \lbrack G : K]\,\lbrack K : H]$ であることを示せ。
 
 @style exercise
 $\varphi(n)$ を $n = 12$ と $n = 15$ について求め、$7^{\varphi(12)}$ を $12$ で割った余りを、オイラーの定理を使って求めよ。

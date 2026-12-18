@@ -20,7 +20,7 @@
 
 @label ex-cpl-examples
 @style example
-(1) 有限の束は完備束である。(2) $\mathcal{P}(X)$ は完備束であり、$\bigvee$ と $\bigwedge$ は和集合と共通部分である。(3) 群 $G$ の部分群の束 $\operatorname{Sub}(G)$ は完備束である。部分群の族の共通部分は部分群なので、命題 [ref-number prop-cpl-sup-enough] の双対を使えばよい。結び $\bigvee H_i$ は $\bigcup H_i$ で生成される部分群である。(4) 閉区間 $[0, 1]$ は通常の大小について完備束であるが、$\mathbb{R}$ や $[0, 1] \cap \mathbb{Q}$ は完備束でない。(5) $0$ を含む非負整数の全体は、割り切る関係について完備束である。どの整数も $0$ を割り切るので、$0$ が最大元になる。
+(1) 有限の束は完備束である。(2) $\mathcal{P}(X)$ は完備束であり、$\bigvee$ と $\bigwedge$ は和集合と共通部分である。(3) 群 $G$ の部分群の束 $\operatorname{Sub}(G)$ は完備束である。部分群の族の共通部分は部分群なので、命題 [ref-number prop-cpl-sup-enough] の双対を使えばよい。結び $\bigvee H_i$ は $\bigcup H_i$ で生成される部分群である。(4) 閉区間 $\lbrack 0, 1]$ は通常の大小について完備束であるが、$\mathbb{R}$ や $\lbrack 0, 1] \cap \mathbb{Q}$ は完備束でない。(5) $0$ を含む非負整数の全体は、割り切る関係について完備束である。どの整数も $0$ を割り切るので、$0$ が最大元になる。
 
 ## タルスキーの不動点定理
 
@@ -30,7 +30,6 @@
 @style theorem
 （タルスキーの不動点定理）$L$ を完備束とし、$f \colon L \to L$ を順序を保つ写像とする。$f(x) = x$ となる $x$ を $f$ の不動点という。このとき $f$ の不動点の全体 $\operatorname{Fix}(f)$ は空でなく、それ自身が（もとの順序について）完備束である。特に最小の不動点と最大の不動点が存在し、次の式で与えられる。
 
-@label eq-cpl-lfp
 ```math
 \begin{align}
 \mu f &= \bigwedge \{\, x \in L \mid f(x) \le x \,\} \label{eq-cpl-least} \\
@@ -39,7 +38,7 @@
 ```
 
 @style proof
-$D = \{\, x \mid f(x) \le x \,\}$ とし、$m = \bigwedge D$ とおく。$x \in D$ なら $m \le x$ なので $f(m) \le f(x) \le x$ であり、$f(m)$ は $D$ の下界である。よって $f(m) \le m$、すなわち $m \in D$ である。このとき $f(f(m)) \le f(m)$ なので $f(m) \in D$ であり、$m \le f(m)$ を得る。合わせて $f(m) = m$ である。不動点はすべて $D$ に属するので、$m$ は最小の不動点である。式 [ref-number eq-cpl-greatest] は双対である。最後に、不動点の任意の集合 $S$ について、$u = \bigvee S$ とおくと、区間 $[u, 1] = \{\, x \mid u \le x \,\}$ は完備束であり、$S$ の各元 $s$ について $s = f(s) \le f(u)$ なので $f$ は $[u, 1]$ をそれ自身に写す。$[u, 1]$ に前半を当てはめると、$u$ 以上の最小の不動点が得られ、これが $\operatorname{Fix}(f)$ における $S$ の上限である。命題 [ref-number prop-cpl-sup-enough] により、$\operatorname{Fix}(f)$ は完備束である。
+$D = \{\, x \mid f(x) \le x \,\}$ とし、$m = \bigwedge D$ とおく。$x \in D$ なら $m \le x$ なので $f(m) \le f(x) \le x$ であり、$f(m)$ は $D$ の下界である。よって $f(m) \le m$、すなわち $m \in D$ である。このとき $f(f(m)) \le f(m)$ なので $f(m) \in D$ であり、$m \le f(m)$ を得る。合わせて $f(m) = m$ である。不動点はすべて $D$ に属するので、$m$ は最小の不動点である。式 [ref-number eq-cpl-greatest] は双対である。最後に、不動点の任意の集合 $S$ について、$u = \bigvee S$ とおくと、区間 $\lbrack u, 1] = \{\, x \mid u \le x \,\}$ は完備束であり、$S$ の各元 $s$ について $s = f(s) \le f(u)$ なので $f$ は $\lbrack u, 1]$ をそれ自身に写す。$\lbrack u, 1]$ に前半を当てはめると、$u$ 以上の最小の不動点が得られ、これが $\operatorname{Fix}(f)$ における $S$ の上限である。命題 [ref-number prop-cpl-sup-enough] により、$\operatorname{Fix}(f)$ は完備束である。
 
 不動点の全体は一般には $L$ の部分束でない。$\operatorname{Fix}(f)$ における二つの不動点の結びは、$L$ における結びより大きくなることがある。
 
@@ -121,7 +120,7 @@ $\theta$ が順序を保ち、$\theta(x \wedge y) = \theta(x) \cap \theta(y)$ �
 
 ## ストーンの表現定理
 
-無限のブール代数は、原子を持たないこともある。たとえば $\mathbb{R}$ の区間 $[a, b)$, $(-\infty, b)$, $[a, \infty)$ ($a < b$) の有限個の和集合の全体は、補集合と和と共通部分について閉じたブール代数だが、原子を持たない。どの空でない集合も、もっと小さな空でない集合を含むからである。それでも、ブール代数はいつも集合の代数として実現できる。
+無限のブール代数は、原子を持たないこともある。たとえば $\mathbb{R}$ の区間 $\lbrack a, b)$, $(-\infty, b)$, $\lbrack a, \infty)$ ($a < b$) の有限個の和集合の全体は、補集合と和と共通部分について閉じたブール代数だが、原子を持たない。どの空でない集合も、もっと小さな空でない集合を含むからである。それでも、ブール代数はいつも集合の代数として実現できる。
 
 ブール代数 $B$ の部分集合 $U$ が次の三つを満たすとき、$U$ を[strong: 超フィルター]という。(1) $0 \notin U$。(2) $x, y \in U$ なら $x \wedge y \in U$ であり、$x \in U$, $x \le y$ なら $y \in U$。(3) 各 $x \in B$ について、$x$ と $\neg x$ のちょうど一方が $U$ に属する。超フィルターは、$B$ の元を「真」と「偽」に矛盾なく振り分ける方法と考えられる。
 

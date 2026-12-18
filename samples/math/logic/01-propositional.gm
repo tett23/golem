@@ -65,9 +65,8 @@ $P \lor \neg P$ はトートロジーである。$P$ が真なら左の選言肢
 
 命題変数が三つになると、表は八行になる。次の論理式 $A$ を考える。
 
-@label eq-prop-syllogism
 ```math
-A = \bigl((P \to Q) \land (Q \to R)\bigr) \to (P \to R)
+A = \bigl((P \to Q) \land (Q \to R)\bigr) \to (P \to R) \label{eq-prop-syllogism}
 ```
 
 表 [ref-number tab-prop-syllogism] の各行では、まず $P \to Q$, $Q \to R$, $P \to R$ の三つの列を表 [ref-number tab-prop-connectives] から求め、次に前の二つの列の連言と三つめの列から $A$ の列を求めている。$A$ の列はすべて $\top$ なので、$A$ はトートロジーである。
@@ -105,19 +104,16 @@ $A$ を命題変数 $P_1, \ldots, P_n$ を含むトートロジーとし、$B_1,
 :::
 任意の論理式 $P$, $Q$, $R$ について、次が成り立つ。
 
-@label eq-prop-double-negation
 ```math
-\neg \neg P \equiv P
+\neg \neg P \equiv P \label{eq-prop-double-negation}
 ```
 
-@label eq-prop-demorgan
 ```math
-\neg (P \land Q) \equiv \neg P \lor \neg Q, \qquad \neg (P \lor Q) \equiv \neg P \land \neg Q
+\neg (P \land Q) \equiv \neg P \lor \neg Q, \qquad \neg (P \lor Q) \equiv \neg P \land \neg Q \label{eq-prop-demorgan}
 ```
 
-@label eq-prop-distributive
 ```math
-P \land (Q \lor R) \equiv (P \land Q) \lor (P \land R), \qquad P \lor (Q \land R) \equiv (P \lor Q) \land (P \lor R)
+P \land (Q \lor R) \equiv (P \land Q) \lor (P \land R), \qquad P \lor (Q \land R) \equiv (P \lor Q) \land (P \lor R) \label{eq-prop-distributive}
 ```
 
 さらに、$\land$ と $\lor$ はそれぞれ交換律と結合律を満たし、$P \land P \equiv P$ と $P \lor P \equiv P$（べき等律）が成り立つ。
@@ -174,9 +170,8 @@ $(P \land Q) \lor (P \land \neg Q)$ は $P$ と同値である。
 
 含意も、否定と選言で書き直せる。
 
-@label eq-prop-implication
 ```math
-P \to Q \equiv \neg P \lor Q
+P \to Q \equiv \neg P \lor Q \label{eq-prop-implication}
 ```
 
 これは表 [ref-number tab-prop-connectives] の含意の列と見比べればわかる。式 [ref-number eq-prop-implication] と定理 [ref-number thm-prop-laws] を組み合わせると、[strong: 対偶]の法則が導ける。
@@ -251,9 +246,8 @@ P \to Q &\equiv \neg P \lor Q \notag \\
 :::
 表 [ref-number tab-prop-dnf] で値が $\top$ の行は二行め、三行め、五行めである。定理 [ref-number thm-prop-dnf] の証明の手順に従うと、次の選言標準形が得られる。
 
-@label eq-prop-dnf-example
 ```math
-F \equiv (P \land Q \land \neg R) \lor (P \land \neg Q \land R) \lor (\neg P \land Q \land R)
+F \equiv (P \land Q \land \neg R) \lor (P \land \neg Q \land R) \lor (\neg P \land Q \land R) \label{eq-prop-dnf-example}
 ```
 
 右辺の三つの連言節は、それぞれ表の二行め、三行め、五行めでだけ真になる。
@@ -382,12 +376,11 @@ $\{\neg, \land\}$ と $\{\neg, \lor\}$ はどちらも完全な結合子系で�
 :::
 $\{\uparrow\}$ は完全な結合子系である。実際、次が成り立つ。
 
-@label eq-prop-nand
 ```math
 \begin{aligned}
 \neg P &\equiv P \uparrow P, \\
 P \land Q &\equiv (P \uparrow Q) \uparrow (P \uparrow Q)
-\end{aligned}
+\end{aligned} \label{eq-prop-nand}
 ```
 
 これと命題 [ref-number prop-prop-complete] から結論が従う。

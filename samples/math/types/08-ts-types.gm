@@ -22,9 +22,8 @@ const q: Point2 = { x: 1, y: 2, z: 3 }; // エラー
 
 5行目の代入が通る理由は、第 [ref-number ch-sub] 章の S‐RcdWidth そのものである。$\mathtt{number}$ を $N$ と略すと、導出木は次の一段になる。プロパティの順序は問わないので、S‐RcdPerm も暗に使っている。
 
-@nonumber
 ```math
-\infrule{S‐RcdWidth}{}{\{\, x : N,\ y : N,\ z : N \,\} <: \{\, x : N,\ y : N \,\}}
+\dfrac{}{\{\, x : N,\ y : N,\ z : N \,\} <: \{\, x : N,\ y : N \,\}}\;\mathsf{S‐RcdWidth}
 ```
 
 それなら6行目が拒まれるのはなぜか。これは部分型の規則ではなく、[strong: 余剰プロパティ検査]（excess property check）という別の検査による。型注釈のある場所に直接書いたオブジェクトリテラルが、注釈の型に無いプロパティを持てば、綴り間違いの疑いとして報告される。リテラルを一度変数に入れてから代入すれば、この検査は働かず、5行目と同じく通る。部分型関係そのものは変わらない。
@@ -33,9 +32,8 @@ const q: Point2 = { x: 1, y: 2, z: 3 }; // エラー
 
 TypeScript では、個々の値も型になる。[code: "on"] や [code: 42] や [code: true] は、それぞれその一つの値だけを持つ[strong: リテラル型]である。リテラル型は、それが属する基本型の部分型である。
 
-@label eq-ts-lit
 ```math
-\infrule{S‐Lit}{\ell \text{ は基本型 } B \text{ のリテラル}}{\ell <: B}
+\dfrac{\ell \text{ は基本型 } B \text{ のリテラル}}{\ell <: B}\;\mathsf{S‐Lit} \label{eq-ts-lit}
 ```
 
 たとえば $\mathtt{"on"} <: \mathtt{string}$、$\mathtt{42} <: \mathtt{number}$ である。$\mathtt{boolean}$ は $\mathtt{true} \mid \mathtt{false}$ と同じ型である。
@@ -56,28 +54,24 @@ const d = { mode: "on" } as const;
 
 [strong: ユニオン型] $S \mid T$ は「$S$ か $T$ のどちらかの値」の型、[strong: インターセクション型] $S \;\&\; T$ は「$S$ でも $T$ でもある値」の型である。部分型の順序で見れば、$S \mid T$ は $S$ と $T$ の結び、$S \;\&\; T$ は交わりとして働く。これを規則で書くと次のとおりである。
 
-@nonumber
 ```math
-\infrule{S‐UnionL}{S_1 <: T \qquad S_2 <: T}{S_1 \mid S_2 <: T}
+\dfrac{S_1 <: T \qquad S_2 <: T}{S_1 \mid S_2 <: T}\;\mathsf{S‐UnionL}
 ```
 
-@nonumber
 ```math
-\infrule{S‐UnionR1}{S <: T_1}{S <: T_1 \mid T_2}
+\dfrac{S <: T_1}{S <: T_1 \mid T_2}\;\mathsf{S‐UnionR1}
 \qquad
-\infrule{S‐UnionR2}{S <: T_2}{S <: T_1 \mid T_2}
+\dfrac{S <: T_2}{S <: T_1 \mid T_2}\;\mathsf{S‐UnionR2}
 ```
 
-@nonumber
 ```math
-\infrule{S‐InterL1}{S_1 <: T}{S_1 \;\&\; S_2 <: T}
+\dfrac{S_1 <: T}{S_1 \;\&\; S_2 <: T}\;\mathsf{S‐InterL1}
 \qquad
-\infrule{S‐InterL2}{S_2 <: T}{S_1 \;\&\; S_2 <: T}
+\dfrac{S_2 <: T}{S_1 \;\&\; S_2 <: T}\;\mathsf{S‐InterL2}
 ```
 
-@nonumber
 ```math
-\infrule{S‐InterR}{S <: T_1 \qquad S <: T_2}{S <: T_1 \;\&\; T_2}
+\dfrac{S <: T_1 \qquad S <: T_2}{S <: T_1 \;\&\; T_2}\;\mathsf{S‐InterR}
 ```
 
 左に現れるユニオン（S‐UnionL）は、すべての成分を確かめる。右に現れるユニオン（S‐UnionR1, S‐UnionR2）は、どれか一つの成分に入ればよい。インターセクションはその双対である。
@@ -87,9 +81,8 @@ const d = { mode: "on" } as const;
 :::
 $\mathtt{"a"} \mid \mathtt{1} <: \mathtt{string} \mid \mathtt{number}$ を導く。$\mathtt{string} \mid \mathtt{number}$ を $U$ と略す。
 
-@nonumber
 ```math
-\infrule{S‐UnionL}{\infrule{S‐UnionR1}{\infrule{S‐Lit}{}{\mathtt{"a"} <: \mathtt{string}}}{\mathtt{"a"} <: U} \qquad \infrule{S‐UnionR2}{\infrule{S‐Lit}{}{\mathtt{1} <: \mathtt{number}}}{\mathtt{1} <: U}}{\mathtt{"a"} \mid \mathtt{1} <: U}
+\dfrac{\dfrac{\dfrac{}{\mathtt{"a"} <: \mathtt{string}}\;\mathsf{S‐Lit}}{\mathtt{"a"} <: U}\;\mathsf{S‐UnionR1} \qquad \dfrac{\dfrac{}{\mathtt{1} <: \mathtt{number}}\;\mathsf{S‐Lit}}{\mathtt{1} <: U}\;\mathsf{S‐UnionR2}}{\mathtt{"a"} \mid \mathtt{1} <: U}\;\mathsf{S‐UnionL}
 ```
 
 :::
@@ -102,9 +95,8 @@ $\mathtt{"a"} \mid \mathtt{1} <: \mathtt{string} \mid \mathtt{number}$ を導く
 
 制御フロー解析を規則風に書いてみる。型 $T$ がユニオン $T_1 \mid \cdots \mid T_n$ のとき、$T \downarrow P$ を $P$ に代入可能な成分 $T_i$ だけを残したユニオン、$T \setminus P$ を残りの成分のユニオンと定める。ガード $g$ に対応する型 $P_g$ を表 [ref-number tab-ts-guards] で定めると、条件分岐の規則は次のとおりである。
 
-@label eq-ts-nif
 ```math
-\infrule{N‐If}{\Gamma \vdash x : T \qquad \Gamma,\, x : T \downarrow P_g \vdash s_1 \qquad \Gamma,\, x : T \setminus P_g \vdash s_2}{\Gamma \vdash \mathtt{if}\ (g)\ s_1\ \mathtt{else}\ s_2}
+\dfrac{\Gamma \vdash x : T \qquad \Gamma,\, x : T \downarrow P_g \vdash s_1 \qquad \Gamma,\, x : T \setminus P_g \vdash s_2}{\Gamma \vdash \mathtt{if}\ (g)\ s_1\ \mathtt{else}\ s_2}\;\mathsf{N‐If} \label{eq-ts-nif}
 ```
 
 @label tab-ts-guards
@@ -144,18 +136,16 @@ function area(s: Shape): number {
 @label ex-ts-narrow-derivation
 @style example
 :::
-$T = \mathtt{string} \mid \mathtt{number}[\,]$、$\Gamma = x : T$ とし、[code: typeof] で文字列かどうかを調べ、どちらの分岐でも [code: x.length] を返す [code: if] 文を型付けする。$\Gamma_1 = \Gamma,\, x : \mathtt{string}$ とおくと、$T \downarrow \mathtt{string} = \mathtt{string}$ であり、then の側の導出は次のとおりである。
+$T = \mathtt{string} \mid \mathtt{number}\lbrack \,]$、$\Gamma = x : T$ とし、[code: typeof] で文字列かどうかを調べ、どちらの分岐でも [code: x.length] を返す [code: if] 文を型付けする。$\Gamma_1 = \Gamma,\, x : \mathtt{string}$ とおくと、$T \downarrow \mathtt{string} = \mathtt{string}$ であり、then の側の導出は次のとおりである。
 
-@nonumber
 ```math
-\mathcal{D}_1 = \infrule{T‐Return}{\infrule{T‐Prop}{\infrule{T‐Var}{x : \mathtt{string} \in \Gamma_1}{\Gamma_1 \vdash x : \mathtt{string}}}{\Gamma_1 \vdash x.\mathtt{length} : \mathtt{number}}}{\Gamma_1 \vdash \mathtt{return}\ x.\mathtt{length}}
+\mathcal{D}_1 = \dfrac{\dfrac{\dfrac{x : \mathtt{string} \in \Gamma_1}{\Gamma_1 \vdash x : \mathtt{string}}\;\mathsf{T‐Var}}{\Gamma_1 \vdash x.\mathtt{length} : \mathtt{number}}\;\mathsf{T‐Prop}}{\Gamma_1 \vdash \mathtt{return}\ x.\mathtt{length}}\;\mathsf{T‐Return}
 ```
 
-else の側の導出 $\mathcal{D}_2$ も、$\Gamma_2 = \Gamma,\, x : \mathtt{number}[\,]$ のもとで同じ形になる。T‐Var の一段で $\Gamma \vdash x : T$ を得る導出を $\mathcal{D}_0$ とすれば、全体は次のとおりである。
+else の側の導出 $\mathcal{D}_2$ も、$\Gamma_2 = \Gamma,\, x : \mathtt{number}\lbrack \,]$ のもとで同じ形になる。T‐Var の一段で $\Gamma \vdash x : T$ を得る導出を $\mathcal{D}_0$ とすれば、全体は次のとおりである。
 
-@nonumber
 ```math
-\infrule{N‐If}{\mathcal{D}_0 \qquad \mathcal{D}_1 \qquad \mathcal{D}_2}{\Gamma \vdash \mathtt{if}\ (\mathtt{typeof}\ x\ \mathtt{===}\ \mathtt{"string"})\ \cdots\ \mathtt{else}\ \cdots}
+\dfrac{\mathcal{D}_0 \qquad \mathcal{D}_1 \qquad \mathcal{D}_2}{\Gamma \vdash \mathtt{if}\ (\mathtt{typeof}\ x\ \mathtt{===}\ \mathtt{"string"})\ \cdots\ \mathtt{else}\ \cdots}\;\mathsf{N‐If}
 ```
 :::
 
@@ -163,11 +153,10 @@ else の側の導出 $\mathcal{D}_2$ も、$\Gamma_2 = \Gamma,\, x : \mathtt{num
 
 TypeScript には特別な型が三つある。$\mathtt{unknown}$ はすべての型の上位型であり、第 [ref-number ch-sub] 章の $\mathsf{Top}$ にあたる。$\mathtt{never}$ はすべての型の部分型であり、$\mathsf{Bot}$ にあたる。$\mathtt{never}$ 型の値は存在せず、例外を投げて戻らない関数の戻り値の型や、ナローイングで成分が尽きた後の型として現れる。
 
-@label eq-ts-top-bot
 ```math
-\infrule{S‐Unknown}{}{T <: \mathtt{unknown}}
+\dfrac{}{T <: \mathtt{unknown}}\;\mathsf{S‐Unknown}
 \qquad
-\infrule{S‐Never}{}{\mathtt{never} <: T}
+\dfrac{}{\mathtt{never} <: T}\;\mathsf{S‐Never} \label{eq-ts-top-bot}
 ```
 
 この二つとユニオン、インターセクションを合わせると、TypeScript の型は $\mathtt{unknown}$ を最大、$\mathtt{never}$ を最小とし、$\mid$ を結び、$\;\&\;$ を交わりとする束のように振る舞う。図 [ref-number fig-ts-lattice] に、その一部をハッセ図で示す。線で結んだ二つの型のうち、上にあるほうが上位型である。
@@ -218,9 +207,8 @@ $\mathtt{any}$ を部分型の順序に入れようとすると、推移律が�
 
 第一は、メソッドの引数の[strong: 双変性]である。設定 [code: strict] を有効にすると、それに含まれる [code: strictFunctionTypes] によって、関数型のプロパティは S‐Arrow のとおり引数について反変に検査される。ところがメソッドの構文で書いた型は、この設定のもとでも引数について双変に検査される。
 
-@label eq-ts-method
 ```math
-\infrule{S‐Method}{S_1 <: T_1 \text{ または } T_1 <: S_1 \qquad S_2 <: T_2}{\{\, m(x{:}S_1) : S_2 \,\} <: \{\, m(x{:}T_1) : T_2 \,\}}
+\dfrac{S_1 <: T_1 \text{ または } T_1 <: S_1 \qquad S_2 <: T_2}{\{\, m(x{:}S_1) : S_2 \,\} <: \{\, m(x{:}T_1) : T_2 \,\}}\;\mathsf{S‐Method} \label{eq-ts-method}
 ```
 
 @label lst-ts-bivariant
@@ -237,9 +225,8 @@ h.handle(1);   // 型検査は通り、実行時に TypeError
 
 第二は、[strong: 配列の共変性]である。TypeScript の配列は書き換えられるが、要素について共変に扱われる。
 
-@nonumber
 ```math
-\infrule{S‐Array}{S <: T}{S[\,] <: T[\,]}
+\dfrac{S <: T}{S[\,] <: T[\,]}\;\mathsf{S‐Array}
 ```
 
 @label lst-ts-array
@@ -314,9 +301,8 @@ lost(s3);      // エラー: Closed は Open に代入できない
 
 [code: connect(s2)] が拒まれる理由を導出で確かめる。関数呼び出しの規則 T‐Call は、実引数の型が引数の型に代入可能であることを前提に持つ。
 
-@nonumber
 ```math
-\infrule{T‐Call}{\Gamma \vdash \mathtt{connect} : (s{:}\mathit{Idle}) \Rightarrow \mathit{Connecting} \quad \Gamma \vdash \mathtt{s2} : \mathit{Open} \quad \mathit{Open} <: \mathit{Idle}}{\Gamma \vdash \mathtt{connect(s2)} : \mathit{Connecting}}
+\dfrac{\Gamma \vdash \mathtt{connect} : (s{:}\mathit{Idle}) \Rightarrow \mathit{Connecting} \quad \Gamma \vdash \mathtt{s2} : \mathit{Open} \quad \mathit{Open} <: \mathit{Idle}}{\Gamma \vdash \mathtt{connect(s2)} : \mathit{Connecting}}\;\mathsf{T‐Call}
 ```
 
 三つめの前提 $\mathit{Open} <: \mathit{Idle}$ を確かめるには、幅の規則で $\mathtt{socket}$ を落とした後、深さの規則で $\mathtt{"open"} <: \mathtt{"idle"}$ を示す必要がある。この判断を結論に持つ規則は無い。S‐Lit が結論に持つのは $\mathtt{"open"} <: \mathtt{string}$ の形だけで、異なるリテラル型どうしの関係は導けない。したがって T‐Call の前提が満たされず、呼び出しは型エラーになる。状態機械の「idle 以外から connect はできない」という決まりが、判別プロパティのリテラル型によって部分型の問題に置き換わったのである。

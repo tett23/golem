@@ -9,9 +9,8 @@
 @style definition
 束 $L$ の任意の元 $x$, $y$, $z$ について次が成り立つとき、$L$ を[strong: 分配束]という。
 
-@label eq-mod-dist
 ```math
-x \wedge (y \vee z) = (x \wedge y) \vee (x \wedge z)
+x \wedge (y \vee z) = (x \wedge y) \vee (x \wedge z) \label{eq-mod-dist}
 ```
 
 @label prop-mod-dual
@@ -33,9 +32,8 @@ x \wedge (y \vee z) = (x \wedge y) \vee (x \wedge z)
 @style definition
 束 $L$ の任意の元 $x$, $y$, $z$ について、$x \le z$ ならば次が成り立つとき、$L$ を[strong: モジュラー束]という。式 [ref-number eq-mod-mod] を[strong: モジュラー法則]という。
 
-@label eq-mod-mod
 ```math
-x \vee (y \wedge z) = (x \vee y) \wedge z
+x \vee (y \wedge z) = (x \vee y) \wedge z \label{eq-mod-mod}
 ```
 
 分配束はモジュラー束である。$x \le z$ なら $x \vee z = z$ なので、分配法則の双対から $x \vee (y \wedge z) = (x \vee y) \wedge (x \vee z) = (x \vee y) \wedge z$ となる。また、どの束でも $x \le z$ なら $x \vee (y \wedge z) \le (x \vee y) \wedge z$ が成り立つ。左辺の $x$ と $y \wedge z$ はどちらも右辺の二つの因子以下だからである。モジュラー法則は、この不等式で等号が成り立つことを求めている。
@@ -135,7 +133,6 @@ $N_5$ で $a \le c$ をとると、$a \vee (b \wedge c) = a \vee 0 = a$ だが�
 
 必要性は命題 [ref-number prop-mod-n5-m3] から明らかである。十分性の証明の概略を述べる。定理 [ref-number thm-mod-dedekind] により $L$ はモジュラーであるとしてよい。分配法則が成り立たない $x$, $y$, $z$ をとり、次の二つの元を作る。
 
-@label eq-mod-birkhoff
 ```math
 \begin{align*}
 d &= (x \wedge y) \vee (y \wedge z) \vee (z \wedge x) \\
@@ -185,7 +182,7 @@ $M_3$ と $N_5$ が、それぞれ五元の束のうちで分配束でないも�
 $\mathbb{F}_2^2$ の部分空間をすべて書き出し、その束が $M_3$ と同型であることを確かめよ。$\mathbb{F}_3^2$ の部分空間の束は、中段に何個の元を持つか。
 
 @style exercise
-モジュラー束の元 $a$, $b$ について、区間 $[a \wedge b, a]$ の元 $x$ に $x \vee b$ を対応させる写像は、区間 $[b, a \vee b]$ への束同型であることを示せ。ここで区間 $[u, w]$ は $u \le x \le w$ を満たす元 $x$ の全体である。
+モジュラー束の元 $a$, $b$ について、区間 $\lbrack a \wedge b, a]$ の元 $x$ に $x \vee b$ を対応させる写像は、区間 $\lbrack b, a \vee b]$ への束同型であることを示せ。ここで区間 $\lbrack u, w]$ は $u \le x \le w$ を満たす元 $x$ の全体である。
 
 @style exercise
 $D(n)$ が鎖であるのはどのようなときか。

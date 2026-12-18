@@ -9,18 +9,16 @@
 @style definition
 パラメータ $\theta$ をもつ模型 $M$ の尤度を $p(y \mid \theta, M)$、事前分布を $p(\theta \mid M)$ とする。次の量を、模型 $M$ の[strong: 周辺尤度]またはエビデンスという。
 
-@label eq-comp-evidence
 ```math
-p(y \mid M) = \int p(y \mid \theta, M)\, p(\theta \mid M)\, d\theta
+p(y \mid M) = \int p(y \mid \theta, M)\, p(\theta \mid M)\, d\theta \label{eq-comp-evidence}
 ```
 
 周辺尤度は、ベイズの定理 $p(\theta \mid y, M) = p(y \mid \theta, M)\, p(\theta \mid M) / p(y \mid M)$ の分母に現れる正規化定数そのものである。パラメータの推論だけをするときは、この分母を計算しなくても事後分布の形はわかった。模型を比べるときには、まさにこの分母が主役になる。
 
 周辺尤度の意味は、二通りに読める。一つは、事前分布で重みをつけた尤度の平均である。尤度が高いのが $\theta$ のごく狭い範囲だけで、事前分布がそこにほとんど確率を置いていなければ、平均は小さくなる。もう一つは、データを見る前に模型が出した予言の確率である。条件付き確率の積の規則から、次の分解が成り立つ。
 
-@label eq-comp-chain
 ```math
-\log p(y_1, \ldots, y_n \mid M) = \sum_{i=1}^{n} \log p(y_i \mid y_1, \ldots, y_{i-1}, M)
+\log p(y_1, \ldots, y_n \mid M) = \sum_{i=1}^{n} \log p(y_i \mid y_1, \ldots, y_{i-1}, M) \label{eq-comp-chain}
 ```
 
 右辺の各項は、それまでのデータで学習した模型が、次の一つをどれだけよく当てたかを表す。周辺尤度は、学習しながら次々と予言していく過程の成績表である。
@@ -30,9 +28,8 @@ p(y \mid M) = \int p(y \mid \theta, M)\, p(\theta \mid M)\, d\theta
 :::
 第 [ref-number ch-reg] 章の正規線形回帰模型で、$\sigma^2$ を既知、事前分布を $\boldsymbol{\beta} \sim \mathcal{N}(\mathbf{m}_0, S_0)$ とする。$\mathbf{y} = X\boldsymbol{\beta} + \boldsymbol{\varepsilon}$ は正規確率変数の一次式なので、$\boldsymbol{\beta}$ を積分で消すと $\mathbf{y}$ の周辺分布は正規分布になる。
 
-@label eq-comp-gauss
 ```math
-\mathbf{y} \mid M \sim \mathcal{N}\left( X\mathbf{m}_0,\ \sigma^2 I_n + X S_0 X^\top \right)
+\mathbf{y} \mid M \sim \mathcal{N}\left( X\mathbf{m}_0,\ \sigma^2 I_n + X S_0 X^\top \right) \label{eq-comp-gauss}
 ```
 
 周辺尤度は、この $n$ 次元の正規密度を観測値 $\mathbf{y}$ で評価した値である。
@@ -42,9 +39,8 @@ p(y \mid M) = \int p(y \mid \theta, M)\, p(\theta \mid M)\, d\theta
 
 二つの模型 $M_0$ と $M_1$ に事前確率 $p(M_0)$、$p(M_1)$ を割り当てると、模型そのものについてベイズの定理が使える。事後確率の比をとると、正規化定数 $p(y)$ が消えて次の関係が残る。
 
-@label eq-comp-odds
 ```math
-\frac{p(M_1 \mid y)}{p(M_0 \mid y)} = \frac{p(y \mid M_1)}{p(y \mid M_0)} \times \frac{p(M_1)}{p(M_0)}
+\frac{p(M_1 \mid y)}{p(M_0 \mid y)} = \frac{p(y \mid M_1)}{p(y \mid M_0)} \times \frac{p(M_1)}{p(M_0)} \label{eq-comp-odds}
 ```
 
 @label def-comp-bf
@@ -136,9 +132,8 @@ $p(y \mid M_1) = 1/21$ が $y$ によらないのは偶然ではない。一様�
 
 推定の問題では、データが多ければ事前分布の影響は薄れていった。模型の比較では事情が違う。周辺尤度は事前分布による尤度の平均なので、事前分布の広がりがそのまま結果に効く。例 [ref-number ex-comp-coin] の $M_1$ の事前分布を $\mathrm{Beta}(a, a)$ に取り替えると、周辺尤度は次のようになる。
 
-@label eq-comp-betabf
 ```math
-p(y \mid M_1) = \binom{n}{y} \frac{\mathrm{B}(y + a,\ n - y + a)}{\mathrm{B}(a, a)}
+p(y \mid M_1) = \binom{n}{y} \frac{\mathrm{B}(y + a,\ n - y + a)}{\mathrm{B}(a, a)} \label{eq-comp-betabf}
 ```
 
 図 [ref-number fig-comp-sens] は、$n = 20$、$y = 14$ のまま $a$ を $0{.}1$ から $100$ まで動かしたときの $B_{10}$ である。$a$ が小さいと事前分布は $\theta = 0$ と $\theta = 1$ の近くに確率を寄せるので、$14/20$ というほどほどの偏りを説明するのが下手になり、$B_{10}$ は $0{.}28$ まで下がる。$a$ が大きいと $M_1$ は $M_0$ と見分けがつかなくなり、$B_{10}$ は $1$ に近づく。最大でも $a \approx 4{.}5$ での約 $1{.}74$ にとどまる。
@@ -172,9 +167,8 @@ p(y \mid M_1) = \binom{n}{y} \frac{\mathrm{B}(y + a,\ n - y + a)}{\mathrm{B}(a, 
 
 複雑な模型が罰せられる仕組みは、パラメータが一つの場合に近似で見るとわかりやすい。尤度が最尤推定値 $\hat{\theta}$ のまわりの幅 $\Delta_{\text{post}}$ の範囲で高く、事前分布がおよそ幅 $\Delta_{\text{prior}}$ にわたって平らだとすれば、式 [ref-number eq-comp-evidence] の積分は次のように見積もれる。
 
-@label eq-comp-occam
 ```math
-p(y \mid M) \approx p(y \mid \hat{\theta}, M) \times \frac{\Delta_{\text{post}}}{\Delta_{\text{prior}}}
+p(y \mid M) \approx p(y \mid \hat{\theta}, M) \times \frac{\Delta_{\text{post}}}{\Delta_{\text{prior}}} \label{eq-comp-occam}
 ```
 
 右辺の二つめの因子を[strong: オッカム因子]と呼ぶ。データによって絞り込まれた範囲が、事前に許していた範囲のどれだけの割合かを表し、つねに $1$ 以下である。パラメータが $k$ 個あれば、この因子がおよそ $k$ 回掛かる。当てはまりの改善が、増えたパラメータのぶんのオッカム因子を埋め合わせられなければ、周辺尤度は下がる。
@@ -196,9 +190,8 @@ p(y \mid M) \approx p(y \mid \hat{\theta}, M) \times \frac{\Delta_{\text{post}}}
 
 事前分布の広さへの依存がもっとも鋭く現れるのが、次の例である。$y_1, \ldots, y_n$ を $\mathcal{N}(\mu, 1)$ からの標本とし、$M_0 \colon \mu = 0$ と $M_1 \colon \mu \sim \mathcal{N}(0, \tau^2)$ を比べる。標本平均 $\bar{y}$ が十分統計量なので、$z = \sqrt{n}\,\bar{y}$ とおき、式 [ref-number eq-comp-gauss] を一次元で使えば、ベイズ因子は次のように書ける。
 
-@label eq-comp-lindley
 ```math
-B_{01} = \sqrt{1 + n\tau^2}\, \exp\left( -\frac{z^2}{2} \cdot \frac{n\tau^2}{1 + n\tau^2} \right)
+B_{01} = \sqrt{1 + n\tau^2}\, \exp\left( -\frac{z^2}{2} \cdot \frac{n\tau^2}{1 + n\tau^2} \right) \label{eq-comp-lindley}
 ```
 
 $z$ を固定して $\tau \to \infty$ とすると、指数の部分は $e^{-z^2/2}$ に近づくのに対し、前の平方根はいくらでも大きくなる。つまり、事前分布を限りなく広くすると、どんなデータでも $M_0$ が支持される。同じことは、$z$ を固定して $n \to \infty$ としても起こる。
@@ -235,9 +228,8 @@ $z$ を固定して $\tau \to \infty$ とすると、指数の部分は $e^{-z^2
 :::
 適当な正則条件のもとで、$n \to \infty$ のとき次が成り立つ。
 
-@label eq-comp-bic
 ```math
--2 \log p(y \mid M) = \mathrm{BIC} + O(1)
+-2 \log p(y \mid M) = \mathrm{BIC} + O(1) \label{eq-comp-bic}
 ```
 :::
 
@@ -288,10 +280,9 @@ $\mathrm{lppd}$ は手元のデータを学習と評価の両方に使ってい�
 
 正規線形回帰模型では、事後分布が正規分布なので、これらの量はすべて解析的に計算できる。$\mu_i = \mathbf{x}_i^\top \boldsymbol{\beta}$ の事後平均を $a_i$、事後分散を $s_i^2$ とし、$d_i = y_i - a_i$ とおくと、正規分布の性質から次が成り立つ。
 
-@label eq-comp-waic-gauss
 ```math
 \mathbb{E}_{\text{post}} \bigl[ p(y_i \mid \boldsymbol{\beta}) \bigr] = \mathcal{N}(y_i \mid a_i, \sigma^2 + s_i^2), \qquad
-\operatorname{Var}_{\text{post}} \bigl[ \log p(y_i \mid \boldsymbol{\beta}) \bigr] = \frac{4 d_i^2 s_i^2 + 2 s_i^4}{4 \sigma^4}
+\operatorname{Var}_{\text{post}} \bigl[ \log p(y_i \mid \boldsymbol{\beta}) \bigr] = \frac{4 d_i^2 s_i^2 + 2 s_i^4}{4 \sigma^4} \label{eq-comp-waic-gauss}
 ```
 
 二つめの式は、$\log p(y_i \mid \boldsymbol{\beta})$ が $-(y_i - \mu_i)^2/(2\sigma^2)$ に定数を足したものであり、$y_i - \mu_i$ が平均 $d_i$、分散 $s_i^2$ の正規分布に従うことから従う。表 [ref-number tab-comp-degree] は、多項式回帰の各次数についてこれらを計算したものである。LOO は $12$ 回の学習し直しを実際に行って求めた。
@@ -357,5 +348,5 @@ $\mathrm{lppd}$ は手元のデータを学習と評価の両方に使ってい�
 + 式 [ref-number eq-comp-chain] を、条件付き確率の定義から導け。
 + 式 [ref-number eq-comp-lindley] を、$\bar{y}$ の $M_0$ のもとでの分布 $\mathcal{N}(0, 1/n)$ と、$M_1$ のもとでの分布 $\mathcal{N}(0, \tau^2 + 1/n)$ から導け。
 + 式 [ref-number eq-comp-lindley] で $z$ を固定し、$n \to \infty$ としたとき、$\log B_{01}$ がおよそ $\frac{1}{2} \log n$ の速さで増えることを示せ。これを命題 [ref-number prop-comp-bic] の $k \log n$ の項と比べよ。
-+ 式 [ref-number eq-comp-waic-gauss] の二つめの式を、正規確率変数 $W \sim \mathcal{N}(d, s^2)$ について $\operatorname{Var}[W^2] = 4d^2 s^2 + 2s^4$ が成り立つことを使って導け。
++ 式 [ref-number eq-comp-waic-gauss] の二つめの式を、正規確率変数 $W \sim \mathcal{N}(d, s^2)$ について $\operatorname{Var}\lbrack W^2] = 4d^2 s^2 + 2s^4$ が成り立つことを使って導け。
 + 事前分布を広くしていくと、LOO の値はどう変わるか。図 [ref-number fig-comp-width] の周辺尤度の振る舞いと比べて考察せよ。

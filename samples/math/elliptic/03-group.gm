@@ -5,9 +5,8 @@
 
 楕円曲線 $E \colon y^2 = x^3 + ax + b$ と、縦でない直線 $y = \lambda x + \nu$ の交わりを調べる。直線の式を曲線の式に代入すると、$(\lambda x + \nu)^2 = x^3 + ax + b$ となり、整理すると次の三次方程式を得る。
 
-@label eq-line-cubic
 ```math
-x^3 - \lambda^2 x^2 + (a - 2\lambda\nu)\,x + (b - \nu^2) = 0
+x^3 - \lambda^2 x^2 + (a - 2\lambda\nu)\,x + (b - \nu^2) = 0 \label{eq-line-cubic}
 ```
 
 三次方程式は、複素数の範囲で重複を数えればちょうど三つの根を持つ。根の一つ一つが交点の $x$ 座標であり、$y$ 座標は直線の式から決まる。二つの根が係数の体 $K$ にあれば、三つめの根も $K$ にある。根と係数の関係から、三つの根の和が $\lambda^2$ に等しいからである。
@@ -61,9 +60,8 @@ $P = (x, y)$ と $O$ を足すとどうなるか。$P$ と $O$ を通る直線�
 
 次に、$P = (x, y)$ と $P' = (x, -y)$ を足す。二点を通る直線は縦であり、三つめの交点は $O$ である。$O$ を折り返しても $O$ なので $P + P' = O$ となる。つまり $P$ の逆元は次の点である。
 
-@label eq-inverse
 ```math
--(x, y) = (x, -y)
+-(x, y) = (x, -y) \label{eq-inverse}
 ```
 
 @label fig-inverse
@@ -150,9 +148,8 @@ $E(K)$ は、定義 [ref-number def-addition] の足し算について、$O$ を
 
 $K$ を含む大きな体 $L$ をとると、$E(K)$ は $E(L)$ の部分集合である。足し算の公式は係数の加減乗除だけで書けるので、$E(K)$ は $E(L)$ の部分群になる。とくに係数が有理数の曲線では、次の包含がある。
 
-@label eq-subgroups
 ```math
-E(\mathbb{Q}) \subset E(\mathbb{R}) \subset E(\mathbb{C})
+E(\mathbb{Q}) \subset E(\mathbb{R}) \subset E(\mathbb{C}) \label{eq-subgroups}
 ```
 
 $E(\mathbb{Q})$ の構造は第 [ref-number ch-mordell] 章と第 [ref-number ch-torsion] 章で、$E(\mathbb{C})$ の構造は第 [ref-number ch-torus] 章で調べる。

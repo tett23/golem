@@ -9,9 +9,8 @@
 @style definition
 半順序集合 $P$, $Q$ と写像 $f \colon P \to Q$, $g \colon Q \to P$ が、すべての $x \in P$, $y \in Q$ について次を満たすとき、組 $(f, g)$ を $P$ と $Q$ のあいだの[strong: ガロア接続]という。
 
-@label eq-gc-def
 ```math
-y \le f(x) \iff x \le g(y)
+y \le f(x) \iff x \le g(y) \label{eq-gc-def}
 ```
 
 式 [ref-number eq-gc-def] の両辺で、$x$ と $y$ の役割は対称である。$P$ を「対象の集まり」、$Q$ を「性質の集まり」と考え、$f(x)$ を「$x$ が持つ性質」、$g(y)$ を「性質 $y$ を持つもの」と読むと、式 [ref-number eq-gc-def] は「$y$ は $x$ の性質である」と「$x$ は $y$ を持つ」が同じことだと述べている。
@@ -57,7 +56,6 @@ B^{\downarrow} &= \{\, x \in X \mid \text{すべての } b \in B \text{ につ�
 
 順序を逆にしない形のガロア接続もある。単調な写像 $f \colon P \to Q$, $g \colon Q \to P$ が $f(x) \le y \iff x \le g(y)$ を満たすとき、$f$ を $g$ の左随伴、$g$ を $f$ の右随伴という。たとえば整数の包含 $\iota \colon \mathbb{Z} \to \mathbb{R}$ と、床関数 $\lfloor\ \rfloor$ と天井関数 $\lceil\ \rceil$ について、整数 $n$ と実数 $x$ に対して次が成り立つ。
 
-@label eq-gc-floor
 ```math
 \begin{align}
 n \le x &\iff n \le \lfloor x \rfloor \label{eq-gc-floor1} \\

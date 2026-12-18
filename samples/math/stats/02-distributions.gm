@@ -12,9 +12,8 @@
 :::
 離散型の確率変数 $X$ について、$p(x) = P(X = x)$ を $X$ の[strong: 確率質量関数]という。連続型の確率変数 $X$ について、すべての $a < b$ で次を満たす関数 $p(x) \ge 0$ を $X$ の[strong: 確率密度関数]という。
 
-@label eq-dist-density
 ```math
-P(a \le X \le b) = \int_a^b p(x)\, dx
+P(a \le X \le b) = \int_a^b p(x)\, dx \label{eq-dist-density}
 ```
 :::
 
@@ -34,10 +33,10 @@ P(a \le X \le b) = \int_a^b p(x)\, dx
 \end{align}
 ```
 
-分散の平方根 $\sqrt{\operatorname{Var}[X]}$ を[strong: 標準偏差]という。
+分散の平方根 $\sqrt{\operatorname{Var}\lbrack X]}$ を[strong: 標準偏差]という。
 :::
 
-期待値は線形である。すなわち定数 $a$, $b$ について $\mathbb{E}[aX + b] = a\,\mathbb{E}[X] + b$ であり、二つの確率変数について $\mathbb{E}[X + Y] = \mathbb{E}[X] + \mathbb{E}[Y]$ が、独立かどうかによらず成り立つ。分散については $\operatorname{Var}[aX + b] = a^2 \operatorname{Var}[X]$ であり、$X$ と $Y$ が独立なら $\operatorname{Var}[X + Y] = \operatorname{Var}[X] + \operatorname{Var}[Y]$ となる。
+期待値は線形である。すなわち定数 $a$, $b$ について $\mathbb{E}\lbrack aX + b] = a\,\mathbb{E}\lbrack X] + b$ であり、二つの確率変数について $\mathbb{E}\lbrack X + Y] = \mathbb{E}\lbrack X] + \mathbb{E}\lbrack Y]$ が、独立かどうかによらず成り立つ。分散については $\operatorname{Var}\lbrack aX + b] = a^2 \operatorname{Var}\lbrack X]$ であり、$X$ と $Y$ が独立なら $\operatorname{Var}\lbrack X + Y] = \operatorname{Var}\lbrack X] + \operatorname{Var}\lbrack Y]$ となる。
 
 分布を表すときは、記号 $\sim$ を使って $X \sim \mathrm{Bin}(n, \theta)$ のように「$X$ は二項分布に従う」と書く。また、分布が未知の量 $\theta$ を含むことを強調するときは $p(x \mid \theta)$ と書く。この書き方は、ベイズ流で $\theta$ 自体を確率変数と見なすとき、文字どおりの条件付き分布の意味になる。
 
@@ -53,9 +52,8 @@ $0$ と $1$ の値をとり、$P(X = 1) = \theta$, $P(X = 0) = 1 - \theta$ と�
 
 同じ $\theta$ を持つ独立なベルヌーイ試行を $n$ 回行い、成功の回数 $Y$ を数えると、二項分布が得られる。
 
-@label eq-dist-binom
 ```math
-p(y \mid n, \theta) = \binom{n}{y} \theta^{y} (1 - \theta)^{n - y}, \qquad y = 0, 1, \ldots, n
+p(y \mid n, \theta) = \binom{n}{y} \theta^{y} (1 - \theta)^{n - y}, \qquad y = 0, 1, \ldots, n \label{eq-dist-binom}
 ```
 
 式 [ref-number eq-dist-binom] の分布を[strong: 二項分布] $\mathrm{Bin}(n, \theta)$ という。係数 $\binom{n}{y}$ は、$n$ 回のうちどの $y$ 回が成功だったかの並べ方の数である。$Y$ は $n$ 個の独立なベルヌーイ変数の和なので、期待値と分散はそれぞれ $n\theta$ と $n\theta(1 - \theta)$ になる。図 [ref-number fig-dist-binom] は $n = 10$ で $\theta$ を変えたときの質量関数である。$\theta = 0{.}5$ では左右対称で、$\theta$ が $0$ や $1$ に近づくと山が端に寄り、反対側に裾を引く。
@@ -176,7 +174,6 @@ $\lambda > 0$ を固定し、$\theta_n = \lambda / n$ とする。各 $y = 0, 1,
 :::
 $y$ を固定して、二項分布の質量関数を次のように分ける。
 
-@nonumber
 ```math
 \binom{n}{y} \theta_n^{y} (1 - \theta_n)^{n - y} = \frac{\lambda^{y}}{y!} \cdot \frac{n (n-1) \cdots (n-y+1)}{n^{y}} \cdot \left(1 - \frac{\lambda}{n}\right)^{n} \cdot \left(1 - \frac{\lambda}{n}\right)^{-y}
 ```
@@ -186,9 +183,8 @@ $n \to \infty$ のとき、二つめの因子は $y$ 個の $1$ に近い数の�
 
 定理 [ref-number thm-dist-poisson-limit] は、「機会は多いが一つ一つの確率は小さい」出来事の回数がポアソン分布で近似できることを述べている。この本の第 [ref-number ch-lik] 章以降では、ある窓口に十二日間に届いた問い合わせの件数
 
-@label eq-dist-counts
 ```math
-2,\ 2,\ 7,\ 2,\ 5,\ 6,\ 3,\ 3,\ 4,\ 2,\ 5,\ 3
+2,\ 2,\ 7,\ 2,\ 5,\ 6,\ 3,\ 3,\ 4,\ 2,\ 5,\ 3 \label{eq-dist-counts}
 ```
 
 をポアソン分布の例として繰り返し使う。合計は $44$ 件、一日あたりの平均は約 $3{.}67$ 件である。
@@ -202,9 +198,8 @@ $n \to \infty$ のとき、二つめの因子は $y$ 個の $1$ に近い数の�
 :::
 次の密度を持つ分布を、平均 $\mu$、分散 $\sigma^2$ の[strong: 正規分布]といい、$\mathcal{N}(\mu, \sigma^2)$ と書く。
 
-@label eq-dist-normal
 ```math
-p(x \mid \mu, \sigma^2) = \frac{1}{\sqrt{2\pi\sigma^2}} \exp\left( -\frac{(x - \mu)^2}{2\sigma^2} \right)
+p(x \mid \mu, \sigma^2) = \frac{1}{\sqrt{2\pi\sigma^2}} \exp\left( -\frac{(x - \mu)^2}{2\sigma^2} \right) \label{eq-dist-normal}
 ```
 :::
 
@@ -271,9 +266,8 @@ $X_1, X_2, \ldots$ が独立で同じ分布に従い、平均 $\mu$ と有限の
 
 正の値をとる量、たとえばポアソン分布の強度 $\lambda$ や正規分布の精度 $1/\sigma^2$ の分布として、ガンマ分布がよく使われる。その定義にはガンマ関数を使う。
 
-@label eq-dist-gamma-function
 ```math
-\Gamma(a) = \int_0^\infty t^{a-1} e^{-t}\, dt, \qquad \Gamma(a+1) = a\,\Gamma(a), \qquad \Gamma(n) = (n-1)!
+\Gamma(a) = \int_0^\infty t^{a-1} e^{-t}\, dt, \qquad \Gamma(a+1) = a\,\Gamma(a), \qquad \Gamma(n) = (n-1)! \label{eq-dist-gamma-function}
 ```
 
 @label def-dist-gamma
@@ -281,9 +275,8 @@ $X_1, X_2, \ldots$ が独立で同じ分布に従い、平均 $\mu$ と有限の
 :::
 形状 $\alpha > 0$、率 $\beta > 0$ の[strong: ガンマ分布] $\mathrm{Gamma}(\alpha, \beta)$ を、次の密度で定める。
 
-@label eq-dist-gamma
 ```math
-p(\lambda \mid \alpha, \beta) = \frac{\beta^{\alpha}}{\Gamma(\alpha)} \lambda^{\alpha - 1} e^{-\beta \lambda}, \qquad \lambda > 0
+p(\lambda \mid \alpha, \beta) = \frac{\beta^{\alpha}}{\Gamma(\alpha)} \lambda^{\alpha - 1} e^{-\beta \lambda}, \qquad \lambda > 0 \label{eq-dist-gamma}
 ```
 :::
 
@@ -303,16 +296,15 @@ p(\lambda \mid \alpha, \beta) = \frac{\beta^{\alpha}}{\Gamma(\alpha)} \lambda^{\
 \end{axis}
 ```
 
-区間 $[0, 1]$ に値をとる量、とくに確率そのものの分布としては、ベータ分布を使う。
+区間 $\lbrack 0, 1]$ に値をとる量、とくに確率そのものの分布としては、ベータ分布を使う。
 
 @label def-dist-beta
 @style definition
 :::
 $a > 0$, $b > 0$ の[strong: ベータ分布] $\mathrm{Beta}(a, b)$ を、次の密度で定める。
 
-@label eq-dist-beta
 ```math
-p(\theta \mid a, b) = \frac{\theta^{a-1} (1 - \theta)^{b-1}}{B(a, b)}, \qquad B(a, b) = \frac{\Gamma(a)\, \Gamma(b)}{\Gamma(a + b)}, \qquad 0 < \theta < 1
+p(\theta \mid a, b) = \frac{\theta^{a-1} (1 - \theta)^{b-1}}{B(a, b)}, \qquad B(a, b) = \frac{\Gamma(a)\, \Gamma(b)}{\Gamma(a + b)}, \qquad 0 < \theta < 1 \label{eq-dist-beta}
 ```
 :::
 
@@ -343,9 +335,8 @@ p(\theta \mid a, b) = \frac{\theta^{a-1} (1 - \theta)^{b-1}}{B(a, b)}, \qquad B(
 :::
 $d$ 次元のベクトル $\boldsymbol{\mu}$ と、$d \times d$ の正定値対称行列 $\Sigma$ について、次の密度を持つ分布を[strong: 多変量正規分布] $\mathcal{N}(\boldsymbol{\mu}, \Sigma)$ という。
 
-@label eq-dist-mvn
 ```math
-p(\mathbf{x}) = \frac{1}{(2\pi)^{d/2} (\det \Sigma)^{1/2}} \exp\left( -\frac{1}{2} (\mathbf{x} - \boldsymbol{\mu})^{\top} \Sigma^{-1} (\mathbf{x} - \boldsymbol{\mu}) \right)
+p(\mathbf{x}) = \frac{1}{(2\pi)^{d/2} (\det \Sigma)^{1/2}} \exp\left( -\frac{1}{2} (\mathbf{x} - \boldsymbol{\mu})^{\top} \Sigma^{-1} (\mathbf{x} - \boldsymbol{\mu}) \right) \label{eq-dist-mvn}
 ```
 :::
 
@@ -383,9 +374,8 @@ $\boldsymbol{\mu}$ は平均のベクトル、$\Sigma$ は[strong: 分散共分�
 :::
 $(X_1, X_2)$ が二次元の正規分布に従い、平均が $(\mu_1, \mu_2)$、分散が $\sigma_1^2$, $\sigma_2^2$、相関係数が $\rho$ であるとする。このとき $X_1 \sim \mathcal{N}(\mu_1, \sigma_1^2)$ であり、$X_1 = x_1$ を与えたときの $X_2$ の条件付き分布は次の正規分布である。
 
-@label eq-dist-conditional
 ```math
-X_2 \mid X_1 = x_1 \ \sim\ \mathcal{N}\left( \mu_2 + \rho \frac{\sigma_2}{\sigma_1} (x_1 - \mu_1),\ (1 - \rho^2)\, \sigma_2^2 \right)
+X_2 \mid X_1 = x_1 \ \sim\ \mathcal{N}\left( \mu_2 + \rho \frac{\sigma_2}{\sigma_1} (x_1 - \mu_1),\ (1 - \rho^2)\, \sigma_2^2 \right) \label{eq-dist-conditional}
 ```
 :::
 
@@ -410,7 +400,7 @@ X_2 \mid X_1 = x_1 \ \sim\ \mathcal{N}\left( \mu_2 + \rho \frac{\sigma_2}{\sigma
 ## 演習問題
 
 + ベルヌーイ分布の期待値と分散が $\theta$ と $\theta(1-\theta)$ であることを、定義 [ref-number def-dist-moments] から直接計算して確かめよ。
-+ $Y \sim \mathrm{Pois}(\lambda)$ のとき、$\mathbb{E}[Y] = \lambda$ と $\mathbb{E}[Y(Y-1)] = \lambda^2$ を示し、分散が $\lambda$ であることを導け。
++ $Y \sim \mathrm{Pois}(\lambda)$ のとき、$\mathbb{E}\lbrack Y] = \lambda$ と $\mathbb{E}\lbrack Y(Y-1)] = \lambda^2$ を示し、分散が $\lambda$ であることを導け。
 + $\mathrm{Bin}(100, 0{.}03)$ と $\mathrm{Pois}(3)$ について、$y = 0, 1, 2, 3$ での質量関数の値を計算して比べよ。
 + ガンマ分布の密度（式 [ref-number eq-dist-gamma]）の積分が $1$ になることを、変数変換 $t = \beta\lambda$ で確かめよ。また期待値が $\alpha / \beta$ になることを示せ。
 + ベータ分布の最頻値（密度が最大になる点）を、$a > 1$, $b > 1$ のときに求めよ。

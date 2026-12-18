@@ -10,9 +10,8 @@
 :::
 パラメータ $\theta$ の事前分布を $p(\theta)$、データ $y$ のモデルを $p(y \mid \theta)$ とする。$y$ を与えたときの $\theta$ の条件付き分布
 
-@label eq-conj-bayes
 ```math
-p(\theta \mid y) = \frac{p(y \mid \theta)\, p(\theta)}{p(y)}, \qquad p(y) = \int p(y \mid \theta)\, p(\theta)\, d\theta
+p(\theta \mid y) = \frac{p(y \mid \theta)\, p(\theta)}{p(y)}, \qquad p(y) = \int p(y \mid \theta)\, p(\theta)\, d\theta \label{eq-conj-bayes}
 ```
 
 を[strong: 事後分布]と呼ぶ。分母の $p(y)$ を[strong: 周辺尤度]または証拠と呼ぶ。
@@ -20,9 +19,8 @@ p(\theta \mid y) = \frac{p(y \mid \theta)\, p(\theta)}{p(y)}, \qquad p(y) = \int
 
 分母の $p(y)$ は $\theta$ を含まないので、$\theta$ の関数としての形を調べるだけなら省いてよい。そこで、式 [ref-number eq-conj-bayes] を比例の記号で次のように書くことが多い。
 
-@label eq-conj-propto
 ```math
-p(\theta \mid y) \propto p(y \mid \theta)\, p(\theta)
+p(\theta \mid y) \propto p(y \mid \theta)\, p(\theta) \label{eq-conj-propto}
 ```
 
 式 [ref-number eq-conj-propto] は「事後は尤度と事前の積に比例する」と読む。右辺を $\theta$ について積分して $1$ になるように定数倍したものが事後分布である。この定数を求める積分は一般には難しく、第 [ref-number ch-mcmc] 章で扱う数値的な方法が必要になる。ところが、尤度と事前分布の組み合わせによっては、積分を計算しなくても事後分布の形がわかる。その代表が本章で扱う共役事前分布である。
@@ -37,9 +35,8 @@ p(\theta \mid y) \propto p(y \mid \theta)\, p(\theta)
 
 成功の確率が $\theta$ の試行を $n$ 回独立に行い、成功の回数 $y$ を数える。$y$ は二項分布 $\mathrm{Bin}(n, \theta)$ に従い、尤度は次の形をとる。
 
-@label eq-conj-binom-lik
 ```math
-p(y \mid \theta) = \binom{n}{y} \theta^{y} (1 - \theta)^{n - y}, \qquad 0 \le \theta \le 1
+p(y \mid \theta) = \binom{n}{y} \theta^{y} (1 - \theta)^{n - y}, \qquad 0 \le \theta \le 1 \label{eq-conj-binom-lik}
 ```
 
 事前分布にはベータ分布 $\mathrm{Beta}(a, b)$ を選ぶ。その密度は $\theta^{a-1}(1-\theta)^{b-1}$ に比例する。
@@ -49,9 +46,8 @@ p(y \mid \theta) = \binom{n}{y} \theta^{y} (1 - \theta)^{n - y}, \qquad 0 \le \t
 :::
 事前分布を $\theta \sim \mathrm{Beta}(a, b)$、モデルを $y \mid \theta \sim \mathrm{Bin}(n, \theta)$ とする。このとき事後分布は次のベータ分布である。
 
-@label eq-conj-beta-post
 ```math
-\theta \mid y \sim \mathrm{Beta}(a + y,\; b + n - y)
+\theta \mid y \sim \mathrm{Beta}(a + y,\; b + n - y) \label{eq-conj-beta-post}
 ```
 :::
 
@@ -91,9 +87,8 @@ p(\theta \mid y) &\propto \theta^{y} (1 - \theta)^{n - y} \cdot \theta^{a - 1} (
 
 事前分布 $\mathrm{Beta}(a, b)$ の平均は $a/(a + b)$ であり、$a + b$ が大きいほど分布は鋭くなる。そこで $a + b$ を事前分布の[strong: 有効標本サイズ]と呼ぶことがある。事後平均は次のように書き直せる。
 
-@label eq-conj-weighted
 ```math
-\mathbb{E}[\theta \mid y] = \frac{a + y}{a + b + n} = \frac{a + b}{a + b + n} \cdot \frac{a}{a + b} + \frac{n}{a + b + n} \cdot \frac{y}{n}
+\mathbb{E}[\theta \mid y] = \frac{a + y}{a + b + n} = \frac{a + b}{a + b + n} \cdot \frac{a}{a + b} + \frac{n}{a + b + n} \cdot \frac{y}{n} \label{eq-conj-weighted}
 ```
 
 式 [ref-number eq-conj-weighted] は、事後平均が事前平均 $a/(a+b)$ と標本の割合 $y/n$ の重み付き平均であることを示す。重みは事前の有効標本サイズ $a + b$ と、データの大きさ $n$ の比で決まる。$n$ が増えると重みはデータの側へ移り、事前分布の影響は薄れていく。
@@ -136,7 +131,6 @@ p(\theta \mid y_1, y_2) \propto p(y_2 \mid \theta)\, p(y_1 \mid \theta)\, p(\the
 
 例 [ref-number ex-conj-click] の $20$ 人が、表示された順に「クリックした（$1$）」「しなかった（$0$）」を次のように記録していたとする。
 
-@nonumber
 ```math
 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0
 ```
@@ -159,9 +153,8 @@ p(\theta \mid y_1, y_2) \propto p(y_2 \mid \theta)\, p(y_1 \mid \theta)\, p(\the
 
 一定の時間に起こる出来事の回数は、ポアソン分布 $\mathrm{Pois}(\lambda)$ で表すことが多い。ある窓口に一日にかかってくる問い合わせの件数を $12$ 日間数え、次のデータを得たとする。
 
-@label eq-conj-counts
 ```math
-y = (2, 2, 7, 2, 5, 6, 3, 3, 4, 2, 5, 3), \qquad n = 12, \qquad \sum_{i=1}^{12} y_i = 44
+y = (2, 2, 7, 2, 5, 6, 3, 3, 4, 2, 5, 3), \qquad n = 12, \qquad \sum_{i=1}^{12} y_i = 44 \label{eq-conj-counts}
 ```
 
 $y_1, \ldots, y_n$ が独立に $\mathrm{Pois}(\lambda)$ に従うとき、尤度は $\lambda$ の関数として $\lambda^{\sum y_i} e^{-n\lambda}$ に比例する。この形はガンマ分布の密度と同じ形をしている。ここでガンマ分布 $\mathrm{Gamma}(\alpha, \beta)$ は、形状 $\alpha$ と率 $\beta$ を持ち、密度が $\lambda^{\alpha - 1} e^{-\beta\lambda}$ に比例する分布とする。
@@ -243,7 +236,7 @@ $y_1, \ldots, y_n$ が独立に $\mathrm{Pois}(\lambda)$ に従うとき、尤�
 
 ## 無情報事前分布とジェフリーズ事前分布
 
-事前の知識がほとんどないとき、できるだけ「何も言わない」事前分布を使いたくなる。$\theta \in [0, 1]$ なら一様分布 $\mathrm{Beta}(1, 1)$ が素直な候補である。しかし「一様」はパラメータの取り方に依存する。たとえば対数オッズ $\phi = \log\{\theta/(1 - \theta)\}$ に変数を変えると、$\theta$ の一様分布は $\phi$ の一様分布にはならない。
+事前の知識がほとんどないとき、できるだけ「何も言わない」事前分布を使いたくなる。$\theta \in \lbrack 0, 1]$ なら一様分布 $\mathrm{Beta}(1, 1)$ が素直な候補である。しかし「一様」はパラメータの取り方に依存する。たとえば対数オッズ $\phi = \log\{\theta/(1 - \theta)\}$ に変数を変えると、$\theta$ の一様分布は $\phi$ の一様分布にはならない。
 
 この問題への一つの答えが、フィッシャー情報量 $I(\theta)$ を使うジェフリーズの事前分布である。
 
@@ -252,9 +245,8 @@ $y_1, \ldots, y_n$ が独立に $\mathrm{Pois}(\lambda)$ に従うとき、尤�
 :::
 一つのパラメータ $\theta$ を持つモデルのフィッシャー情報量を $I(\theta)$ とする。次の事前分布を[strong: ジェフリーズ事前分布]と呼ぶ。
 
-@label eq-conj-jeffreys
 ```math
-p_{\mathrm{J}}(\theta) \propto \sqrt{I(\theta)}
+p_{\mathrm{J}}(\theta) \propto \sqrt{I(\theta)} \label{eq-conj-jeffreys}
 ```
 :::
 

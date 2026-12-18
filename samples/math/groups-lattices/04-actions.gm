@@ -43,9 +43,8 @@ $x \sim y$ を「$y = g \cdot x$ となる $g \in G$ がある」と定めると
 @style theorem
 （軌道・安定化群定理）$G$ が $X$ に作用しているとき、各 $x \in X$ について、写像 $G/G_x \to G \cdot x$, $gG_x \mapsto g \cdot x$ は矛盾なく定まる全単射である。特に $G$ が有限群なら次が成り立つ。
 
-@label eq-act-orbit-stabilizer
 ```math
-\lvert G \cdot x \rvert = [G : G_x] = \frac{\lvert G \rvert}{\lvert G_x \rvert}
+\lvert G \cdot x \rvert = [G : G_x] = \frac{\lvert G \rvert}{\lvert G_x \rvert} \label{eq-act-orbit-stabilizer}
 ```
 
 @style proof
@@ -63,9 +62,8 @@ $D_4$ を正方形の頂点の集合 $\{1, 2, 3, 4\}$ に作用させる。作�
 @style theorem
 （バーンサイドの補題）有限群 $G$ が有限集合 $X$ に作用しているとき、$X^g = \{\, x \in X \mid g \cdot x = x \,\}$ とおくと、軌道の個数は次で与えられる。
 
-@label eq-act-burnside
 ```math
-\lvert X / G \rvert = \frac{1}{\lvert G \rvert} \sum_{g \in G} \lvert X^g \rvert
+\lvert X / G \rvert = \frac{1}{\lvert G \rvert} \sum_{g \in G} \lvert X^g \rvert \label{eq-act-burnside}
 ```
 
 @style proof
@@ -85,9 +83,8 @@ $g \cdot x = x$ を満たす組 $(g, x) \in G \times X$ の個数を二通りに
 
 式 [ref-number eq-act-burnside] により、軌道の個数は次のように計算できる。
 
-@label eq-act-necklace
 ```math
-\frac{1}{8}\,(16 + 2 + 2 + 4 + 8 + 8 + 4 + 4) = \frac{48}{8} = 6
+\frac{1}{8}\,(16 + 2 + 2 + 4 + 8 + 8 + 4 + 4) = \frac{48}{8} = 6 \label{eq-act-necklace}
 ```
 
 六つの軌道の代表を図 [ref-number fig-act-necklaces] に示す。黒い玉の数で分けると $0, 1, 2, 2, 3, 4$ 個であり、黒が二つのときだけ、隣り合う置き方と向かい合う置き方の二つの軌道に分かれる。
@@ -112,13 +109,12 @@ $g \cdot x = x$ を満たす組 $(g, x) \in G \times X$ の個数を二通りに
 @style theorem
 （類等式）$G$ を有限群とし、$Z(G)$ に含まれない共役類の代表を $x_1, \ldots, x_k$ とする。このとき次が成り立ち、右辺の和の各項は $1$ より大きい $\lvert G \rvert$ の約数である。
 
-@label eq-act-class
 ```math
-\lvert G \rvert = \lvert Z(G) \rvert + \sum_{i=1}^{k} [G : C_G(x_i)]
+\lvert G \rvert = \lvert Z(G) \rvert + \sum_{i=1}^{k} [G : C_G(x_i)] \label{eq-act-class}
 ```
 
 @style proof
-$G$ は共役類に分割される。大きさ $1$ の共役類は $Z(G)$ の元に一つずつ対応し、その個数の和が $\lvert Z(G) \rvert$ である。残りの共役類の大きさは、定理 [ref-number thm-act-orbit-stabilizer] により $[G : C_G(x_i)]$ であり、これは $1$ より大きい。ラグランジュの定理により、これは $\lvert G \rvert$ の約数である。
+$G$ は共役類に分割される。大きさ $1$ の共役類は $Z(G)$ の元に一つずつ対応し、その個数の和が $\lvert Z(G) \rvert$ である。残りの共役類の大きさは、定理 [ref-number thm-act-orbit-stabilizer] により $\lbrack G : C_G(x_i)]$ であり、これは $1$ より大きい。ラグランジュの定理により、これは $\lvert G \rvert$ の約数である。
 
 対称群では、共役類は巡回置換の長さの組で決まる。$\sigma$ を互いに素な巡回置換の積に書いたときの長さを大きい順に並べたものを、$\sigma$ の[strong: 型]という。たとえば $(1\ 3\ 4)(2\ 5) \in S_6$ の型は $(3, 2, 1)$ である。
 

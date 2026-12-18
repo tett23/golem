@@ -11,15 +11,14 @@
 @style definition
 位数が $p^m$ である $G$ の部分群を、$G$ の[strong: シロー $p$ 部分群]という。シロー $p$ 部分群の個数を $n_p$ と書く。また、$H \le G$ について $N_G(H) = \{\, g \in G \mid gHg^{-1} = H \,\}$ を $H$ の[strong: 正規化群]という。
 
-正規化群 $N_G(H)$ は $H$ を正規部分群として含む $G$ の部分群であり、$H \unlhd G$ となるのは $N_G(H) = G$ のときに限る。$H$ の共役 $gHg^{-1}$ の個数は、$G$ の部分群の集合への共役による作用の軌道の大きさなので、軌道・安定化群定理により $[G : N_G(H)]$ に等しい。
+正規化群 $N_G(H)$ は $H$ を正規部分群として含む $G$ の部分群であり、$H \unlhd G$ となるのは $N_G(H) = G$ のときに限る。$H$ の共役 $gHg^{-1}$ の個数は、$G$ の部分群の集合への共役による作用の軌道の大きさなので、軌道・安定化群定理により $\lbrack G : N_G(H)]$ に等しい。
 
 @label thm-syl-sylow
 @style theorem
 （シローの定理）(1) $G$ はシロー $p$ 部分群を持つ。(2) $G$ の $p$ 群である部分群は、どれもあるシロー $p$ 部分群に含まれる。特に、シロー $p$ 部分群はどの二つも互いに共役である。(3) シロー $p$ 部分群の個数 $n_p$ は次の二つの条件を満たす。
 
-@label eq-syl-count
 ```math
-n_p \equiv 1 \pmod{p}, \qquad n_p \mid q
+n_p \equiv 1 \pmod{p}, \qquad n_p \mid q \label{eq-syl-count}
 ```
 
 証明は次の二つの節で与える。その前に、二つの補題を用意する。
@@ -55,7 +54,7 @@ $X$ は軌道に分割され、各軌道の大きさは、軌道・安定化群�
 （定理 [ref-number thm-syl-sylow] の (2)）$Q$ を一つのシロー $p$ 部分群とし、$P$ を $G$ の $p$ 群である部分群とする。$P$ を左剰余類の集合 $G/Q$ に左からの積で作用させる。$\lvert G/Q \rvert = q$ は $p$ で割り切れないので、補題 [ref-number lem-syl-fixed] により動かない点 $gQ$ がある。すべての $x \in P$ について $xgQ = gQ$、すなわち $g^{-1}xg \in Q$ なので、$P \le gQg^{-1}$ である。$gQg^{-1}$ は位数 $p^m$ のシロー $p$ 部分群である。$P$ 自身がシロー $p$ 部分群なら、位数を比べて $P = gQg^{-1}$ となる。
 
 @style proof
-（定理 [ref-number thm-syl-sylow] の (3)）(2) により、シロー $p$ 部分群の全体 $\operatorname{Syl}_p(G)$ は、$Q$ の共役の全体に等しい。よって $n_p = [G : N_G(Q)]$ であり、$Q \le N_G(Q)$ なので $n_p$ は $[G : Q] = q$ を割り切る。次に $Q$ を $\operatorname{Syl}_p(G)$ に共役で作用させる。$Q$ 自身は動かない。$R \in \operatorname{Syl}_p(G)$ が動かなければ $Q \le N_G(R)$ であり、$Q$ と $R$ はどちらも $N_G(R)$ のシロー $p$ 部分群になる。$N_G(R)$ のなかで (2) を使うと $Q$ と $R$ は $N_G(R)$ の元で共役だが、$R$ は $N_G(R)$ の正規部分群なので $Q = R$ である。動かない点は $Q$ ただ一つなので、補題 [ref-number lem-syl-fixed] により $n_p \equiv 1 \pmod{p}$ である。
+（定理 [ref-number thm-syl-sylow] の (3)）(2) により、シロー $p$ 部分群の全体 $\operatorname{Syl}_p(G)$ は、$Q$ の共役の全体に等しい。よって $n_p = \lbrack G : N_G(Q)]$ であり、$Q \le N_G(Q)$ なので $n_p$ は $\lbrack G : Q] = q$ を割り切る。次に $Q$ を $\operatorname{Syl}_p(G)$ に共役で作用させる。$Q$ 自身は動かない。$R \in \operatorname{Syl}_p(G)$ が動かなければ $Q \le N_G(R)$ であり、$Q$ と $R$ はどちらも $N_G(R)$ のシロー $p$ 部分群になる。$N_G(R)$ のなかで (2) を使うと $Q$ と $R$ は $N_G(R)$ の元で共役だが、$R$ は $N_G(R)$ の正規部分群なので $Q = R$ である。動かない点は $Q$ ただ一つなので、補題 [ref-number lem-syl-fixed] により $n_p \equiv 1 \pmod{p}$ である。
 
 ## 小さな群への応用
 

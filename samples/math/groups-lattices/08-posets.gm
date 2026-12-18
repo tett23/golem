@@ -164,7 +164,7 @@ x \wedge (y \vee z) \ge (x \wedge y) \vee (x \wedge z)
 ```
 
 @style exercise
-実数の区間 $[0, 1]$ に、$(x_1, x_2) \le (y_1, y_2)$ を「$x_1 \le y_1$ かつ $x_2 \le y_2$」で定めた順序を入れた $[0, 1]^2$ は束であることを示せ。辞書式の順序ではどうか。
+実数の区間 $\lbrack 0, 1]$ に、$(x_1, x_2) \le (y_1, y_2)$ を「$x_1 \le y_1$ かつ $x_2 \le y_2$」で定めた順序を入れた $\lbrack 0, 1]^2$ は束であることを示せ。辞書式の順序ではどうか。
 
 @style exercise
 群 $G$ の正規部分群 $N$, $M$ の結びは、$\operatorname{N}(G)$ のなかでも $\operatorname{Sub}(G)$ のなかでも $NM$ であることを示せ。

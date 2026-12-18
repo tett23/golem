@@ -45,9 +45,8 @@ $A_n$ が自然数の空でない部分集合なら、$c(n) = \min A_n$ が選�
 
 逆に、すべての全射が右逆を持つとし、空でない集合の族 $(A_i)_{i \in I}$ をとる。次の集合 $E$ と写像 $p$ を考える。
 
-@label eq-ac-total
 ```math
-E = \{\, (i, a) \mid i \in I,\ a \in A_i \,\}, \qquad p(i, a) = i
+E = \{\, (i, a) \mid i \in I,\ a \in A_i \,\}, \qquad p(i, a) = i \label{eq-ac-total}
 ```
 
 各 $A_i$ が空でないので $p \colon E \to I$ は全射であり、右逆 $s$ を持つ。$p(s(i)) = i$ なので $s(i)$ は $(i, a)$ の形をしていて $a \in A_i$ である。$s(i)$ の第二成分を $c(i)$ と置けば、$c$ は選択関数である。
@@ -126,9 +125,8 @@ $X$ 上の半順序で $R$ を含むものの全体を $\mathcal{S}$ とし、�
 
 $T$ が全順序でないとして、比較できない $a, b$ をとる。次の関係 $T'$ を考える。
 
-@label eq-ac-extend
 ```math
-T' = T \cup \{\, (x, y) \mid (x, a) \in T,\ (b, y) \in T \,\}
+T' = T \cup \{\, (x, y) \mid (x, a) \in T,\ (b, y) \in T \,\} \label{eq-ac-extend}
 ```
 
 $T'$ は $a$ を $b$ より下に置いた半順序であり、$T$ を真に含む。これは $T$ の極大性に反するので、$T$ は全順序である。
@@ -158,15 +156,14 @@ $D \neq A$ かつ $h(D) \neq B$ なら、$a \in A \setminus D$ と $b \in B \set
 :::
 全順序集合 $(W, \le)$ で、空でないどの部分集合も最小元を持つものを[strong: 整列集合]といい、その順序を[strong: 整列順序]という。$a \in W$ に対し、$a$ より真に小さい要素の集合
 
-@label eq-ac-segment
 ```math
-W_a = \{\, x \in W \mid x < a \,\}
+W_a = \{\, x \in W \mid x < a \,\} \label{eq-ac-segment}
 ```
 
 を、$a$ で定まる $W$ の[strong: 切片]という。
 :::
 
-$\mathbb{N}$ は通常の順序で整列集合であり、$n \in \mathbb{N}$ で定まる切片は $\{0, 1, \ldots, n - 1\}$ である。一方、$\mathbb{Z}$ は負の整数の全体が最小元を持たないので、通常の順序では整列集合でない。実数の区間 $[0, 1]$ も、その部分集合である開区間 $(0, 1)$ が最小元を持たないので、整列集合でない。整列集合の部分集合は、順序を制限すればまた整列集合になる。
+$\mathbb{N}$ は通常の順序で整列集合であり、$n \in \mathbb{N}$ で定まる切片は $\{0, 1, \ldots, n - 1\}$ である。一方、$\mathbb{Z}$ は負の整数の全体が最小元を持たないので、通常の順序では整列集合でない。実数の区間 $\lbrack 0, 1]$ も、その部分集合である開区間 $(0, 1)$ が最小元を持たないので、整列集合でない。整列集合の部分集合は、順序を制限すればまた整列集合になる。
 
 二つの順序集合 $(W, \le)$ と $(W', \le')$ の間に、$x \le y \iff f(x) \le' f(y)$ を満たす全単射 $f \colon W \to W'$ があるとき、二つは[strong: 順序同型]であるという。順序同型な順序集合は、要素の名前が違うだけで、順序の形は同じである。
 
@@ -192,9 +189,8 @@ $f(x) < x$ となる $x$ があると仮定し、そのような $x$ のうち�
 
 空集合は順序数であり、順序数 $\alpha$ に対して $\alpha \cup \{\alpha\}$ も順序数になる。後者を $\alpha + 1$ と書く。小さいものから順に作ると、自然数が順序数として現れる。
 
-@label eq-ac-successor
 ```math
-0 = \emptyset, \quad 1 = \{0\}, \quad 2 = \{0, 1\}, \quad 3 = \{0, 1, 2\}, \quad \ldots, \quad \alpha + 1 = \alpha \cup \{\alpha\}
+0 = \emptyset, \quad 1 = \{0\}, \quad 2 = \{0, 1\}, \quad 3 = \{0, 1, 2\}, \quad \ldots, \quad \alpha + 1 = \alpha \cup \{\alpha\} \label{eq-ac-successor}
 ```
 
 この作り方では、各自然数 $n$ は $n$ より小さい自然数の集合 $\{0, 1, \ldots, n - 1\}$ に等しい。順序数 $\alpha$ の切片 $\alpha_\beta$ は $\beta$ 自身である。
@@ -256,9 +252,8 @@ $1$, $2$, $\omega + 1$ は後続順序数であり、$\omega$, $\omega \cdot 2$,
 :::
 （[strong: 超限帰納法]）$W$ を整列集合とし、$S \subseteq W$ とする。すべての $a \in W$ について
 
-@label eq-ac-tfi
 ```math
-W_a \subseteq S \implies a \in S
+W_a \subseteq S \implies a \in S \label{eq-ac-tfi}
 ```
 
 が成り立つなら、$S = W$ である。
@@ -276,13 +271,12 @@ $W$ の最小元 $a$ では $W_a = \emptyset$ なので、式 [ref-number eq-ac-
 :::
 $\theta$ を順序数とし、$\theta$ より小さい順序数 $\alpha$ についての主張 $P(\alpha)$ を考える。次の三つが成り立つなら、すべての $\alpha < \theta$ について $P(\alpha)$ が成り立つ。
 
-@label eq-ac-tfi-cases
 ```math
 \begin{aligned}
 &\text{(i)} && 0 < \theta \text{ ならば } P(0) \\
 &\text{(ii)} && \alpha + 1 < \theta \text{ かつ } P(\alpha) \text{ ならば } P(\alpha + 1) \\
 &\text{(iii)} && \lambda < \theta \text{ が極限順序数で、} \forall \beta < \lambda,\ P(\beta) \text{ ならば } P(\lambda)
-\end{aligned}
+\end{aligned} \label{eq-ac-tfi-cases}
 ```
 :::
 
@@ -304,9 +298,8 @@ $\theta = \omega$ のときは、$\omega$ より小さい極限順序数が無�
 :::
 （[strong: 超限再帰]）$W$ を整列集合、$X$ を集合とする。各 $a \in W$ と各写像 $h \colon W_a \to X$ に $X$ の要素 $G(a, h)$ を対応させる規則 $G$ が与えられているとする。このとき、すべての $a \in W$ について
 
-@label eq-ac-recursion
 ```math
-F(a) = G\bigl(a,\ F|_{W_a}\bigr)
+F(a) = G\bigl(a,\ F|_{W_a}\bigr) \label{eq-ac-recursion}
 ```
 
 を満たす写像 $F \colon W \to X$ がただ一つ存在する。
@@ -323,13 +316,12 @@ $D^{*} \neq W$ と仮定し、$W \setminus D^{*}$ の最小元を $a$ とする�
 
 順序数の上では、定理 [ref-number thm-ac-tfi-cases] と同じく三つの場合に分けて定めることが多い。たとえば集合 $Y$ と写像 $g \colon \mathcal{P}(Y) \to \mathcal{P}(Y)$ と $x_0 \in \mathcal{P}(Y)$ が与えられたとき、順序数 $\theta$ より小さい $\alpha$ に対して次のように定める。
 
-@label eq-ac-recursion-cases
 ```math
 F(\alpha) = \begin{cases}
 x_0 & (\alpha = 0) \\
 g\bigl(F(\beta)\bigr) & (\alpha = \beta + 1) \\
 \bigcup_{\beta < \alpha} F(\beta) & (\alpha \text{ が極限順序数})
-\end{cases}
+\end{cases} \label{eq-ac-recursion-cases}
 ```
 
 式 [ref-number eq-ac-recursion-cases] は、$G(\alpha, h)$ を $\alpha$ の場合に応じて $x_0$、$g(h(\beta))$、$h$ の値の和集合と定めれば、定理 [ref-number thm-ac-recursion] の形になる。
@@ -339,9 +331,8 @@ g\bigl(F(\beta)\bigr) & (\alpha = \beta + 1) \\
 :::
 順序数 $\alpha$ を固定し、順序数の和 $\alpha + \beta$ を $\beta$ についての超限再帰で定める。
 
-@label eq-ac-addition
 ```math
-\alpha + 0 = \alpha, \qquad \alpha + (\beta + 1) = (\alpha + \beta) + 1, \qquad \alpha + \lambda = \bigcup_{\beta < \lambda} (\alpha + \beta)
+\alpha + 0 = \alpha, \qquad \alpha + (\beta + 1) = (\alpha + \beta) + 1, \qquad \alpha + \lambda = \bigcup_{\beta < \lambda} (\alpha + \beta) \label{eq-ac-addition}
 ```
 
 ここで $\lambda$ は極限順序数である。$\beta = 0$ とおくと $\alpha + 1 = \alpha \cup \{\alpha\}$ となり、式 [ref-number eq-ac-successor] の記号と一致する。$\omega + \omega = \bigcup_{n \in \omega} (\omega + n)$ は式 [ref-number eq-ac-omega2] の $\omega \cdot 2$ に等しい。一方、$1 + \omega = \bigcup_{n \in \omega} (1 + n) = \omega$ であり、$\omega + 1 \neq \omega$ なので、順序数の和は交換法則を満たさない。
@@ -381,21 +372,19 @@ g\bigl(F(\beta)\bigr) & (\alpha = \beta + 1) \\
 :::
 （定理 [ref-number thm-ac-zorn] の証明）$(P, \le)$ を帰納的な半順序集合とし、極大元を持たないと仮定して矛盾を導く。鎖 $L \subseteq P$ に対し、$L$ のすべての要素より真に大きい要素の集合を $U(L)$ とおく。
 
-@label eq-ac-strict-upper
 ```math
-U(L) = \{\, x \in P \mid \forall y \in L,\ y < x \,\}
+U(L) = \{\, x \in P \mid \forall y \in L,\ y < x \,\} \label{eq-ac-strict-upper}
 ```
 
 $P$ は帰納的なので $L$ は上界 $u$ を持ち、$u$ は極大元でないので $u < x$ となる $x$ がある。この $x$ は $U(L)$ に属するので、$U(L)$ は空でない。選択公理により、$P$ の空でない部分集合の全体の上の選択関数 $c$ をとる。
 
 定理 [ref-number thm-ac-hartogs] の整列集合 $W$ をとり、$P$ の要素 $p_0$ を一つ固定する。定理 [ref-number thm-ac-recursion] により、写像 $F \colon W \to P$ を次で定める。
 
-@label eq-ac-zorn-recursion
 ```math
 F(a) = \begin{cases}
 c\bigl(U(F(W_a))\bigr) & (F(W_a) \text{ が鎖のとき}) \\
 p_0 & (\text{それ以外のとき})
-\end{cases}
+\end{cases} \label{eq-ac-zorn-recursion}
 ```
 
 すべての $a \in W$ について、$F$ が $W_a \cup \{a\}$ の上で狭義単調増加である、つまり $x < y$ なら $F(x) < F(y)$ であることを、超限帰納法で示す。$b < a$ となるすべての $b$ についてこれが成り立つとする。$x < y < a$ なら $x, y \in W_y \cup \{y\}$ なので $F(x) < F(y)$ であり、$F$ は $W_a$ の上で狭義単調増加である。よって $F(W_a)$ は鎖であり、式 [ref-number eq-ac-zorn-recursion] より $F(a) \in U(F(W_a))$ となる。つまり $F(a)$ はすべての $x < a$ について $F(x)$ より真に大きく、$W_a \cup \{a\}$ の上での主張が示された。
@@ -415,9 +404,8 @@ p_0 & (\text{それ以外のとき})
 
 集合 $A$ の部分集合 $B$ と、$B$ の上の整列順序 $\le_B$ の組 $(B, \le_B)$ の全体を $\mathcal{W}$ とする。$B \subseteq C$ であり、$\le_C$ を $B$ に制限すると $\le_B$ になり、$C \setminus B$ の要素がどれも $B$ のすべての要素より大きいとき、$(B, \le_B) \unlhd (C, \le_C)$ と書く。$C$ は $B$ の上に要素を継ぎ足したものである。$\unlhd$ は $\mathcal{W}$ の半順序であり、鎖の和集合に順序の和を入れると、継ぎ足しの条件のおかげで再び整列順序になり、鎖の上界になる。ツォルンの補題により極大元 $(B, \le_B)$ がある。$B \neq A$ なら、$a \in A \setminus B$ を $B$ のすべての要素の上に置いて真に大きな要素が作れるので、$B = A$ であり、$\le_B$ が $A$ の整列順序である。こうして次の三つは互いに同値になる。
 
-@label eq-ac-equiv
 ```math
-\text{選択公理} \iff \text{ツォルンの補題} \iff \text{整列可能定理}
+\text{選択公理} \iff \text{ツォルンの補題} \iff \text{整列可能定理} \label{eq-ac-equiv}
 ```
 
 整列可能定理は、$\mathbb{R}$ にも整列させる順序があると主張する。しかし、そのような順序を具体的に書いた人はいない。選択公理の主張は、ここでもやはり存在だけである。
