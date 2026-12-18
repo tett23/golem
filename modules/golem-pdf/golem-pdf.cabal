@@ -37,6 +37,7 @@ library
                     Golem.Pdf.X4.Check
                     Golem.Pdf.X4.Color
                     Golem.Pdf.X4.Draw
+                    Golem.Pdf.X4.Ledger.Embedded
                     Golem.Pdf.X4.Metadata
                     Golem.Pdf.X4.Structure
                     Golem.Pdf.X4.Xml

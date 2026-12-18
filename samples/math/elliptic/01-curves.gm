@@ -5,9 +5,8 @@
 
 平面の曲線のうち、もっとも素朴なものは直線と二次曲線である。二次曲線の代表である単位円 $x^2 + y^2 = 1$ は、点 $(-1, 0)$ を通る傾き $t$ の直線との交わりを考えると、次のように有理式で表せる。
 
-@label eq-circle-param
 ```math
-x = \frac{1 - t^2}{1 + t^2}, \qquad y = \frac{2t}{1 + t^2}
+x = \frac{1 - t^2}{1 + t^2}, \qquad y = \frac{2t}{1 + t^2} \label{eq-circle-param}
 ```
 
 式 [ref-number eq-circle-param] に有理数 $t$ を入れると、円の上の有理数の点がすべて得られる。たとえば $t = 1/2$ からは $(3/5, 4/5)$ が出てくる。これは、ピタゴラスの三つ組 $3^2 + 4^2 = 5^2$ を円の言葉で言い直したものである。
@@ -20,21 +19,19 @@ x = \frac{1 - t^2}{1 + t^2}, \qquad y = \frac{2t}{1 + t^2}
 
 楕円曲線を表す方程式として、次の形がよく使われる。係数 $a_1, a_2, a_3, a_4, a_6$ は体 $K$ の元である。添字が飛び飛びなのは、のちに述べる重みの規則に合わせるためである。
 
-@label eq-general-weierstrass
 ```math
-y^2 + a_1 xy + a_3 y = x^3 + a_2 x^2 + a_4 x + a_6
+y^2 + a_1 xy + a_3 y = x^3 + a_2 x^2 + a_4 x + a_6 \label{eq-general-weierstrass}
 ```
 
 式 [ref-number eq-general-weierstrass] を[strong: 一般のワイエルシュトラスの方程式]という。$K$ の標数が $2$ でないとき、左辺の平方を完成させて $xy$ と $y$ の項を消せる。$y$ を $y - (a_1 x + a_3)/2$ に置き換えると、次の形になる。
 
-@label eq-complete-square
 ```math
 y^2 = x^3 + \frac{b_2}{4} x^2 + \frac{b_4}{2} x + \frac{b_6}{4}, \qquad
 \begin{aligned}
 b_2 &= a_1^2 + 4a_2, \\
 b_4 &= 2a_4 + a_1 a_3, \\
 b_6 &= a_3^2 + 4a_6
-\end{aligned}
+\end{aligned} \label{eq-complete-square}
 ```
 
 実際、$\bigl(y + (a_1 x + a_3)/2\bigr)^2 = y^2 + a_1 xy + a_3 y + (a_1 x + a_3)^2/4$ であるから、両辺に $(a_1 x + a_3)^2/4$ を加えればよい。さらに標数が $3$ でもないとき、$x$ を $x - b_2/12$ に置き換えると $x^2$ の項が消える。こうして、次の簡単な形に行き着く。
@@ -43,9 +40,8 @@ b_6 &= a_3^2 + 4a_6
 
 この本では、主に次の方程式で定まる平面曲線を扱う。
 
-@label eq-weierstrass
 ```math
-E \colon y^2 = x^3 + ax + b
+E \colon y^2 = x^3 + ax + b \label{eq-weierstrass}
 ```
 
 式 [ref-number eq-weierstrass] の形を[strong: ワイエルシュトラスの標準形]という。右辺の三次式を $f(x) = x^3 + ax + b$ と書く。標準形への変形は、係数の体の中だけで行える。たとえば係数が有理数なら、変形した後の係数も有理数である。
@@ -78,9 +74,8 @@ $f$ が重根 $r$ を持つとする。$f'(r) = 3r^2 + a = 0$ から $r^2 = -a/3
 
 そこで、次の量を曲線の[strong: 判別式]と呼ぶ。係数 $-16$ は、標数 $2$ を含む一般の理論と式を合わせるための慣習である。
 
-@label eq-discriminant
 ```math
-\Delta = -16\,(4a^3 + 27b^2)
+\Delta = -16\,(4a^3 + 27b^2) \label{eq-discriminant}
 ```
 
 @label def-elliptic-curve
@@ -136,9 +131,8 @@ $a$, $b$ を実数とし $\Delta \neq 0$ とする。$\Delta > 0$ のとき $f$ 
 
 楕円曲線の点の集合には、平面の点のほかに、[strong: 無限遠点]と呼ばれる点 $O$ を一つ加えて考える。直観的には、曲線の枝を上へたどった果てと下へたどった果てが、$O$ という一点でつながっていると考える。縦の直線はすべてこの点を通るとみなす。正確な定義は射影平面を使って第 [ref-number ch-projective] 章で与える。体 $K$ の元を座標に持つ点の全体を次のように書く。
 
-@label eq-points
 ```math
-E(K) = \{\, (x, y) \in K^2 \mid y^2 = x^3 + ax + b \,\} \cup \{O\}
+E(K) = \{\, (x, y) \in K^2 \mid y^2 = x^3 + ax + b \,\} \cup \{O\} \label{eq-points}
 ```
 
 次の章で判別式の意味を調べた後、第 [ref-number ch-group] 章で式 [ref-number eq-points] の集合に足し算を定め、$O$ がその零元になることを見る。

@@ -29,9 +29,8 @@ X \arrow[u, dashed, "u"] \arrow[ur, "x"'] & &
 @style example
 $\mathbf{Set}$ では、写像 $f, g \colon A \to B$ のイコライザは、次の部分集合 $E$ と、その包含写像 $e \colon E \hookrightarrow A$ である。
 
-@label c6-eq-equalizer-set
 ```math
-E = \{\, a \in A \mid f(a) = g(a) \,\}
+E = \{\, a \in A \mid f(a) = g(a) \,\} \label{c6-eq-equalizer-set}
 ```
 
 実際、写像 $x \colon X \to A$ が $f \circ x = g \circ x$ を満たせば、$x$ の値はすべて $E$ に入るので、$u(t) = x(t)$ と定めた $u \colon X \to E$ が $e \circ u = x$ を満たす。$e$ は単射なので、そのような $u$ はほかにない。式 [ref-number c6-eq-equalizer-set] は、方程式 $f(a) = g(a)$ の解の集合にほかならない。
@@ -69,7 +68,7 @@ A \arrow[r, shift left, "f"] \arrow[r, shift right, "g"'] & B \arrow[r, "q"] \ar
 
 @label c6-ex-coequalizer-set
 @style example
-$\mathbf{Set}$ では、$f, g \colon A \to B$ のコイコライザは次のように作る。$B$ の上の関係 $f(a) \sim g(a)$($a \in A$) を含む最小の同値関係を $\sim$ とし、商集合 $Q = B / {\sim}$ と商写像 $q(b) = [b]$ をとる。写像 $y \colon B \to Y$ が $y \circ f = y \circ g$ を満たせば、$y$ は生成元の関係を保つので、それを含む最小の同値関係 $\sim$ も保つ。したがって $u([b]) = y(b)$ がうまく定義され、$u \circ q = y$ となる。$q$ は全射なので、$u$ はただ一つである。
+$\mathbf{Set}$ では、$f, g \colon A \to B$ のコイコライザは次のように作る。$B$ の上の関係 $f(a) \sim g(a)$($a \in A$) を含む最小の同値関係を $\sim$ とし、商集合 $Q = B / {\sim}$ と商写像 $q(b) = \lbrack b]$ をとる。写像 $y \colon B \to Y$ が $y \circ f = y \circ g$ を満たせば、$y$ は生成元の関係を保つので、それを含む最小の同値関係 $\sim$ も保つ。したがって $u(\lbrack b]) = y(b)$ がうまく定義され、$u \circ q = y$ となる。$q$ は全射なので、$u$ はただ一つである。
 
 特に、$B$ 上の同値関係 $R \subseteq B \times B$ が与えられたとき、二つの射影 $R \to B$ のコイコライザは商集合 $B / R$ である。商をとるという操作も、普遍性で特徴づけられるのである。
 
@@ -96,9 +95,8 @@ X \arrow[drr, bend left, "x_2"] \arrow[ddr, bend right, "x_1"'] \arrow[dr, dashe
 @style example
 $\mathbf{Set}$ では、$f \colon A \to C$ と $g \colon B \to C$ の引き戻しは、次の集合と、二つの射影の制限 $p_1(a, b) = a$, $p_2(a, b) = b$ である。
 
-@label c6-eq-pullback-set
 ```math
-A \times_C B = \{\, (a, b) \in A \times B \mid f(a) = g(b) \,\}
+A \times_C B = \{\, (a, b) \in A \times B \mid f(a) = g(b) \,\} \label{c6-eq-pullback-set}
 ```
 
 実際、$f \circ x_1 = g \circ x_2$ なら、$u(t) = (x_1(t), x_2(t))$ は式 [ref-number c6-eq-pullback-set] の集合に入り、条件を満たす $u$ はこれしかない。$C$ の元 $c$ ごとに見ると、$A \times_C B$ は $f^{-1}(c) \times g^{-1}(c)$ をすべての $c$ にわたって集めたものである。ファイバー積という名前は、このことに由来する。
@@ -111,9 +109,8 @@ A \times_C B = \{\, (a, b) \in A \times B \mid f(a) = g(b) \,\}
 
 $\mathbf{Set}$ の式 [ref-number c6-eq-pullback-set] は、直積集合の中で方程式を解く形をしている。この形は一般の圏でも使える。射 $f \colon A \to C$ と $g \colon B \to C$ に対し、積 $A \times B$ から $C$ への平行な二つの射
 
-@label c6-eq-pb-pair
 ```math
-f \circ \pi_1, \ g \circ \pi_2 \colon A \times B \to C
+f \circ \pi_1, \ g \circ \pi_2 \colon A \times B \to C \label{c6-eq-pb-pair}
 ```
 
 を考え、そのイコライザ $e \colon E \to A \times B$ をとる（図 [ref-number c6-fig-pb-from-eq]）。
@@ -249,4 +246,4 @@ $\mathcal{C}$ が終対象と引き戻しを持つならば、$\mathcal{C}$ は�
 $\mathbf{Grp}$ で、準同型 $f \colon G \to H$ と自明群からの射 $\{e\} \to H$ の引き戻しが核 $\operatorname{Ker} f$ になることを確かめよ。
 
 @style exercise
-$\mathbf{Top}$ で、閉区間 $[0, 1]$ の両端 $\{0, 1\}$ の包含と、$\{0, 1\}$ から一点空間への写像の押し出しが、円周 $S^1$ と同相であることを説明せよ。
+$\mathbf{Top}$ で、閉区間 $\lbrack 0, 1]$ の両端 $\{0, 1\}$ の包含と、$\{0, 1\}$ から一点空間への写像の押し出しが、円周 $S^1$ と同相であることを説明せよ。

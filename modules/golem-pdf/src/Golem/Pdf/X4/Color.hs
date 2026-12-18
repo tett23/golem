@@ -1,8 +1,10 @@
 -- | The output intent and the ICC conditions needed by print resources.
 module Golem.Pdf.X4.Color
   ( Profile (..),
+    ExternalProfile (..),
     outputIntent,
     readProfile,
+    readExternalProfile,
     decodeObjectStream,
     profileMatches,
     iccRegistry,
@@ -15,6 +17,8 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Maybe (isJust)
 import Data.Text (Text)
+import Data.Text.Encoding qualified as TE
+import Data.Text.Encoding.Error (lenientDecode)
 import Golem.Pdf.Import (decodeImportedStream, importErrorText, maxDecodedBytes, maxNesting)
 import Golem.Pdf.Object
 import Golem.Pdf.X4.Check
@@ -25,6 +29,62 @@ data Profile = Profile
     profileSpace :: !Text,
     profileId :: !ByteString
   }
+
+-- | An external ICC output profile passed by path for PDF/X-4p (golem-pdf ADR 0017).
+data ExternalProfile = ExternalProfile
+  { epSpace :: !Text,
+    epProfileCS :: !ByteString,
+    epIccVersion :: !ByteString,
+    epDescriptions :: ![Text],
+    epMd5 :: !ByteString,
+    epProfileId :: !ByteString
+  }
+  deriving stock (Eq, Show)
+
+-- | Read and validate a standalone ICC output profile from raw bytes.
+readExternalProfile :: ByteString -> Either Text ExternalProfile
+readExternalProfile bytes = case profileHeader True bytes of
+  Nothing -> Left "ICC プロファイルのヘッダー又はタグ表が不正です"
+  Just (space, _) ->
+    Right
+      ExternalProfile
+        { epSpace = space,
+          epProfileCS = BS.take 4 (BS.drop 16 bytes),
+          epIccVersion = BS.take 4 (BS.drop 8 bytes),
+          epDescriptions = descStrings bytes,
+          epMd5 = MD5.hash bytes,
+          epProfileId = iccId bytes
+        }
+
+descStrings :: ByteString -> [Text]
+descStrings bytes =
+  case [slice off sz | i <- [0 .. count - 1], slice (132 + i * 12) 4 == "desc", let off = word32 (136 + i * 12), let sz = word32 (140 + i * 12)] of
+    (tag : _) -> parseDescTag tag
+    [] -> []
+  where
+    slice start n = BS.take n (BS.drop start bytes)
+    word32 start = BS.foldl' (\n w -> n * 256 + fromIntegral w) 0 (slice start 4)
+    count = word32 128
+    parseDescTag tag
+      | BS.take 4 tag == "desc",
+        BS.length tag >= 12 =
+          let asciiLen = BS.foldl' (\n w -> n * 256 + fromIntegral w) 0 (BS.take 4 (BS.drop 8 tag))
+              raw = BS.take (max 0 (asciiLen - 1)) (BS.drop 12 tag)
+           in [TE.decodeUtf8With lenientDecode (BS.takeWhile (/= 0) raw)]
+      | BS.take 4 tag == "mluc",
+        BS.length tag >= 16 =
+          let recCount = BS.foldl' (\n w -> n * 256 + fromIntegral w) 0 (BS.take 4 (BS.drop 8 tag))
+              recSize = BS.foldl' (\n w -> n * 256 + fromIntegral w) 0 (BS.take 4 (BS.drop 12 tag))
+           in [ TE.decodeUtf16BEWith lenientDecode (BS.take len (BS.drop off tag))
+              | recSize >= 12,
+                j <- [0 .. recCount - 1],
+                let base = 16 + j * recSize,
+                base + 12 <= BS.length tag,
+                let len = BS.foldl' (\n w -> n * 256 + fromIntegral w) 0 (BS.take 4 (BS.drop (base + 4) tag)),
+                let off = BS.foldl' (\n w -> n * 256 + fromIntegral w) 0 (BS.take 4 (BS.drop (base + 8) tag)),
+                off + len <= BS.length tag
+              ]
+      | otherwise = []
 
 outputIntent :: Resolver -> Location -> Obj -> (Maybe Profile, [X4Problem])
 outputIntent get catalogLocation catalog =

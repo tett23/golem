@@ -19,9 +19,8 @@
 
 この三つの公理から、確率の基本的な性質がすべて導かれる。たとえば $A$ の余事象を $A^{c}$ と書くと、$A$ と $A^{c}$ は交わらず和が $\Omega$ になるので、公理の二つめと三つめから $P(A^{c}) = 1 - P(A)$ を得る。同じように考えると、二つの事象の和の確率について次の式が成り立つ。
 
-@label eq-prob-union
 ```math
-P(A \cup B) = P(A) + P(B) - P(A \cap B)
+P(A \cup B) = P(A) + P(B) - P(A \cap B) \label{eq-prob-union}
 ```
 
 式 [ref-number eq-prob-union] の最後の項は、$A$ と $B$ の両方に属する部分を二度数えないための補正である。
@@ -56,9 +55,8 @@ $P(B) > 0$ のとき、$B$ が起きたという条件のもとでの $A$ の[st
 
 条件付き確率の定義を書き直すと、共通部分の確率を条件付き確率で表す[strong: 乗法定理]が得られる。
 
-@label eq-prob-product
 ```math
-P(A \cap B) = P(A \mid B)\, P(B) = P(B \mid A)\, P(A)
+P(A \cap B) = P(A \mid B)\, P(B) = P(B \mid A)\, P(A) \label{eq-prob-product}
 ```
 
 条件を知っても確率が変わらないとき、二つの事象は独立であるという。
@@ -112,9 +110,8 @@ $A$ は互いに交わらない $A \cap B_1, \ldots, A \cap B_k$ の和に等し
 :::
 $B_1, \ldots, B_k$ を $\Omega$ の分割とし、$P(A) > 0$ とする。このとき、各 $j$ について次が成り立つ。
 
-@label eq-prob-bayes
 ```math
-P(B_j \mid A) = \frac{P(A \mid B_j)\, P(B_j)}{\sum_{i=1}^{k} P(A \mid B_i)\, P(B_i)}
+P(B_j \mid A) = \frac{P(A \mid B_j)\, P(B_j)}{\sum_{i=1}^{k} P(A \mid B_i)\, P(B_i)} \label{eq-prob-bayes}
 ```
 
 これを[strong: ベイズの定理]という。
@@ -125,9 +122,8 @@ P(B_j \mid A) = \frac{P(A \mid B_j)\, P(B_j)}{\sum_{i=1}^{k} P(A \mid B_i)\, P(B
 
 式 [ref-number eq-prob-bayes] の各部分には名前がある。$B_j$ を原因の候補と見たとき、$P(B_j)$ はデータ $A$ を見る前の確からしさで[strong: 事前確率]、$P(B_j \mid A)$ は見た後の確からしさで[strong: 事後確率]、$P(A \mid B_j)$ はその原因のもとでデータが得られる確率で[strong: 尤度]と呼ぶ。分母は $j$ によらない定数で、事後確率の和を $1$ にするための正規化の役を果たす。そこで、ベイズの定理は比例の記号を使って次のように短く書かれることが多い。
 
-@label eq-prob-bayes-prop
 ```math
-P(B_j \mid A) \propto P(A \mid B_j)\, P(B_j)
+P(B_j \mid A) \propto P(A \mid B_j)\, P(B_j) \label{eq-prob-bayes-prop}
 ```
 
 式 [ref-number eq-prob-bayes-prop] は「事後は尤度と事前の積に比例する」と読む。この一行が、第 [ref-number ch-conj] 章以降で連続な未知数を扱うときにも、そのまま形を変えずに使われる。
@@ -138,9 +134,8 @@ P(B_j \mid A) \propto P(A \mid B_j)\, P(B_j)
 
 病気である事象を $D$、陽性である事象を $+$ と書く。分かっているのは次の三つの数である。
 
-@label eq-prob-test-data
 ```math
-P(D) = 0{.}01, \qquad P(+ \mid D) = 0{.}95, \qquad P(+ \mid D^{c}) = 0{.}10
+P(D) = 0{.}01, \qquad P(+ \mid D) = 0{.}95, \qquad P(+ \mid D^{c}) = 0{.}10 \label{eq-prob-test-data}
 ```
 
 図 [ref-number fig-prob-tree] の樹形図は、これらの確率を枝に書いたものである。根から葉までの道の確率は、枝の確率の積になる。
@@ -165,9 +160,8 @@ P(D) = 0{.}01, \qquad P(+ \mid D) = 0{.}95, \qquad P(+ \mid D^{c}) = 0{.}10
 
 陽性になる道は、色を付けた二つの葉である。全確率の公式によって $P(+) = 0{.}0095 + 0{.}0990 = 0{.}1085$ となり、ベイズの定理 [ref-number eq-prob-bayes] から次を得る。
 
-@label eq-prob-test-post
 ```math
-P(D \mid +) = \frac{0{.}95 \times 0{.}01}{0{.}95 \times 0{.}01 + 0{.}10 \times 0{.}99} = \frac{0{.}0095}{0{.}1085} \approx 0{.}088
+P(D \mid +) = \frac{0{.}95 \times 0{.}01}{0{.}95 \times 0{.}01 + 0{.}10 \times 0{.}99} = \frac{0{.}0095}{0{.}1085} \approx 0{.}088 \label{eq-prob-test-post}
 ```
 
 陽性と判定されても、病気である確率は 9% に満たない。感度 95% という数字から受ける印象とは大きく違う。理由は、病気でない人が圧倒的に多いので、その 10% が誤って陽性になる数のほうが、病気の人の陽性の数より多いことにある。表 [ref-number tab-prob-freq] のように、一万人の集団で人数に直すと、このことがはっきり見える。
@@ -199,16 +193,14 @@ P(D \mid +) = \frac{0{.}95 \times 0{.}01}{0{.}95 \times 0{.}01 + 0{.}10 \times 0
 
 検査で陽性になった人が、同じ検査をもう一度受けて再び陽性になったとする。二回の検査の結果は、病気かどうかを与えれば条件付き独立だと仮定する。一回めの検査の後の事後確率 $0{.}0876$ を、二回めの検査の事前確率として使うと次のようになる。
 
-@label eq-prob-second
 ```math
-P(D \mid +, +) = \frac{0{.}95 \times 0{.}0876}{0{.}95 \times 0{.}0876 + 0{.}10 \times 0{.}9124} \approx 0{.}477
+P(D \mid +, +) = \frac{0{.}95 \times 0{.}0876}{0{.}95 \times 0{.}0876 + 0{.}10 \times 0{.}9124} \approx 0{.}477 \label{eq-prob-second}
 ```
 
 一方、二回の陽性をまとめて一つのデータと見て、最初の事前確率 $0{.}01$ から計算することもできる。条件付き独立性から $P(+, + \mid D) = 0{.}95^{2}$、$P(+, + \mid D^{c}) = 0{.}10^{2}$ なので、
 
-@label eq-prob-batch
 ```math
-P(D \mid +, +) = \frac{0{.}9025 \times 0{.}01}{0{.}9025 \times 0{.}01 + 0{.}01 \times 0{.}99} \approx 0{.}477
+P(D \mid +, +) = \frac{0{.}9025 \times 0{.}01}{0{.}9025 \times 0{.}01 + 0{.}01 \times 0{.}99} \approx 0{.}477 \label{eq-prob-batch}
 ```
 
 となり、式 [ref-number eq-prob-second] と一致する。これは偶然ではない。
@@ -261,9 +253,8 @@ $A_1$ による事後は $P(B_j \mid A_1) \propto P(A_1 \mid B_j) P(B_j)$ であ
 
 壺 1 と壺 2 の事前確率はどちらも $1/2$ であり、赤玉の尤度はそれぞれ $3/5$ と $1/5$ である。ベイズの定理から次を得る。
 
-@label eq-prob-urn
 ```math
-P(\text{壺 1} \mid \text{赤}) = \frac{(3/5)(1/2)}{(3/5)(1/2) + (1/5)(1/2)} = \frac{3}{4}
+P(\text{壺 1} \mid \text{赤}) = \frac{(3/5)(1/2)}{(3/5)(1/2) + (1/5)(1/2)} = \frac{3}{4} \label{eq-prob-urn}
 ```
 
 事前確率が等しいので、事後確率の比は尤度の比 $3 : 1$ にそのまま等しい。取り出した玉を戻してもう一度取り出し、また赤だったとすると、命題 [ref-number prop-prob-sequential] により $3/4$ を事前として更新すればよく、事後確率は $(3/4)(3/5) / \{(3/4)(3/5) + (1/4)(1/5)\} = 9/10$ になる。
@@ -272,9 +263,8 @@ P(\text{壺 1} \mid \text{赤}) = \frac{(3/5)(1/2)}{(3/5)(1/2) + (1/5)(1/2)} = \
 
 賞品が扉 $i$ にある事象を $C_i$ とし、司会者が扉 3 を開ける事象を $H_3$ とする。事前確率はどれも $1/3$ である。尤度は、$C_1$ のとき司会者は扉 2 と扉 3 から等しく選ぶので $P(H_3 \mid C_1) = 1/2$、$C_2$ のとき扉 3 しか開けられないので $P(H_3 \mid C_2) = 1$、$C_3$ のとき扉 3 は開けないので $P(H_3 \mid C_3) = 0$ である。ベイズの定理から次を得る。
 
-@label eq-prob-monty
 ```math
-P(C_1 \mid H_3) = \frac{(1/2)(1/3)}{(1/2)(1/3) + 1 \cdot (1/3) + 0} = \frac{1}{3}, \qquad P(C_2 \mid H_3) = \frac{2}{3}
+P(C_1 \mid H_3) = \frac{(1/2)(1/3)}{(1/2)(1/3) + 1 \cdot (1/3) + 0} = \frac{1}{3}, \qquad P(C_2 \mid H_3) = \frac{2}{3} \label{eq-prob-monty}
 ```
 
 扉を替えれば当たる確率は $2/3$ になる。この例の要点は、司会者の行動のしかた、つまり尤度の設定が答えを決めていることである。司会者が賞品の位置を知らずにでたらめに開け、たまたま賞品がなかったという設定なら、$P(H_3 \mid C_2) = 1/2$ となり、二つの扉の事後確率は等しくなる。同じ観測でも、それがどう生まれたかのモデルが違えば結論が違う。この教訓は、連続なパラメータを扱う後の章でもそのまま当てはまる。

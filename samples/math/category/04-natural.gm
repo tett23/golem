@@ -9,9 +9,8 @@
 @style definition
 関手 $F, G \colon \mathcal{C} \to \mathcal{D}$ のあいだの[strong: 自然変換] $\alpha \colon F \Rightarrow G$ とは、$\mathcal{C}$ の各対象 $A$ に対する $\mathcal{D}$ の射 $\alpha_A \colon F(A) \to G(A)$ の族であって、$\mathcal{C}$ のどの射 $f \colon A \to B$ についても次の等式を満たすものである。射 $\alpha_A$ を $\alpha$ の $A$ での[strong: 成分]と呼ぶ。
 
-@label c4-eq-nat
 ```math
-\alpha_B \circ F(f) = G(f) \circ \alpha_A
+\alpha_B \circ F(f) = G(f) \circ \alpha_A \label{c4-eq-nat}
 ```
 
 式 [ref-number c4-eq-nat] を[strong: 自然性]の条件という。図式で書けば、図 [ref-number c4-fig-square] の四角形が可換であることにあたる。横の射は関手が $f$ を移したもので、縦の射は自然変換の成分である。自然性は「先に $F$ の側で $f$ を施してから $G$ の側へ移っても、先に移ってから $G$ の側で $f$ を施しても、同じ結果になる」ことを述べている。
@@ -44,9 +43,8 @@ G(A) \arrow[r, "G(f)"'] & G(B)
 @style example
 体 $K$ 上のベクトル空間 $V$ について、二重双対 $V^{\ast\ast} = (V^{\ast})^{\ast}$ を考える。第3章の双対空間関手を二回合成すると、共変関手 $(-)^{\ast\ast} \colon \mathbf{Vect}_K \to \mathbf{Vect}_K$ が得られる。各 $V$ について、線形写像 $\mathrm{ev}_V \colon V \to V^{\ast\ast}$ を次で定める。
 
-@label c4-eq-ev
 ```math
-\mathrm{ev}_V(v)(\varphi) = \varphi(v) \qquad (v \in V,\ \varphi \in V^{\ast})
+\mathrm{ev}_V(v)(\varphi) = \varphi(v) \qquad (v \in V,\ \varphi \in V^{\ast}) \label{c4-eq-ev}
 ```
 
 @label c4-prop-ev
@@ -83,9 +81,8 @@ R^{\times} \arrow[r, "f^{\times}"'] & S^{\times}
 @style example
 第3章の自由モノイドの台集合をとって、関手 $L \colon \mathbf{Set} \to \mathbf{Set}$, $X \mapsto X^{\ast}$ を考える。列を逆順に並べる写像 $\mathrm{rev}_X \colon X^{\ast} \to X^{\ast}$ は自然変換 $\mathrm{rev} \colon L \Rightarrow L$ である。実際、写像 $f \colon X \to Y$ について、次のように両辺は同じ列を与える。
 
-@label c4-eq-rev
 ```math
-\mathrm{rev}_Y(f^{\ast}(x_1, \ldots, x_n)) = (f(x_n), \ldots, f(x_1)) = f^{\ast}(\mathrm{rev}_X(x_1, \ldots, x_n))
+\mathrm{rev}_Y(f^{\ast}(x_1, \ldots, x_n)) = (f(x_n), \ldots, f(x_1)) = f^{\ast}(\mathrm{rev}_X(x_1, \ldots, x_n)) \label{c4-eq-rev}
 ```
 
 式 [ref-number c4-eq-rev] は、「各成分を変換してから逆順にしても、逆順にしてから変換しても同じ」という、プログラムの変形でよく使われる等式である。$\mathrm{rev}$ の定義は元の中身を見ずに位置だけを並べ替えるので、どんな $f$ とも交換する。
@@ -112,9 +109,8 @@ R^{\times} \arrow[r, "f^{\times}"'] & S^{\times}
 @style definition
 自然変換 $\alpha \colon F \Rightarrow G$ と $\beta \colon G \Rightarrow H$($F, G, H \colon \mathcal{C} \to \mathcal{D}$) の[strong: 垂直合成] $\beta \cdot \alpha \colon F \Rightarrow H$ を、成分ごとの合成で定める。
 
-@label c4-eq-vert
 ```math
-(\beta \cdot \alpha)_A = \beta_A \circ \alpha_A
+(\beta \cdot \alpha)_A = \beta_A \circ \alpha_A \label{c4-eq-vert}
 ```
 
 式 [ref-number c4-eq-vert] の族は自然である。射 $f \colon A \to B$ について、$\alpha$ と $\beta$ の自然性を順に使えば $\beta_B \circ \alpha_B \circ F(f) = \beta_B \circ G(f) \circ \alpha_A = H(f) \circ \beta_A \circ \alpha_A$ となるからである。図で描けば、図 [ref-number c4-fig-vertical] のように二つの 2-セルを縦に重ねたものになる。「垂直」の名はここから来ている。
@@ -146,9 +142,8 @@ R^{\times} \arrow[r, "f^{\times}"'] & S^{\times}
 @style definition
 $\alpha \colon F \Rightarrow G \colon \mathcal{C} \to \mathcal{D}$ と関手 $H \colon \mathcal{B} \to \mathcal{C}$, $K \colon \mathcal{D} \to \mathcal{E}$ に対し、自然変換 $\alpha H \colon FH \Rightarrow GH$ と $K\alpha \colon KF \Rightarrow KG$ を次の成分で定める。
 
-@label c4-eq-whisker
 ```math
-(\alpha H)_X = \alpha_{H(X)}, \qquad (K\alpha)_A = K(\alpha_A)
+(\alpha H)_X = \alpha_{H(X)}, \qquad (K\alpha)_A = K(\alpha_A) \label{c4-eq-whisker}
 ```
 
 $\alpha H$ の自然性は、$\alpha$ の自然性を射 $H(g)$ に当てはめたものである。$K\alpha$ の自然性は、$\alpha$ の自然性の等式の両辺を $K$ で移し、$K$ が合成を保つことを使えば得られる。
@@ -180,9 +175,8 @@ KF(A) \arrow[r, "K(\alpha_A)"'] & KG(A)
 @style definition
 上の状況で、[strong: 水平合成] $\beta \ast \alpha \colon HF \Rightarrow KG$ を次の成分で定める。
 
-@label c4-eq-horizontal
 ```math
-(\beta \ast \alpha)_A = \beta_{G(A)} \circ H(\alpha_A) = K(\alpha_A) \circ \beta_{F(A)}
+(\beta \ast \alpha)_A = \beta_{G(A)} \circ H(\alpha_A) = K(\alpha_A) \circ \beta_{F(A)} \label{c4-eq-horizontal}
 ```
 
 ひげの言葉では、$\beta \ast \alpha = \beta G \cdot H\alpha = K\alpha \cdot \beta F$ である。ひげ $H\alpha$ と $\beta G$ はどちらも自然変換なので、その垂直合成 $\beta \ast \alpha$ も自然変換である。逆にひげは水平合成の特別な場合で、$H\alpha = \mathrm{id}_H \ast \alpha$, $\beta F = \beta \ast \mathrm{id}_F$ となる。
@@ -193,16 +187,14 @@ KF(A) \arrow[r, "K(\alpha_A)"'] & KG(A)
 @style theorem
 （交換律）次の等式が成り立つ。
 
-@label c4-eq-interchange
 ```math
-(\beta' \cdot \beta) \ast (\alpha' \cdot \alpha) = (\beta' \ast \alpha') \cdot (\beta \ast \alpha)
+(\beta' \cdot \beta) \ast (\alpha' \cdot \alpha) = (\beta' \ast \alpha') \cdot (\beta \ast \alpha) \label{c4-eq-interchange}
 ```
 
 証明では、$\beta$ の自然性を射 $\alpha'_A \colon F'(A) \to F''(A)$ に当てはめた次の等式を使う。
 
-@label c4-eq-beta-nat
 ```math
-\beta_{F''(A)} \circ H(\alpha'_A) = H'(\alpha'_A) \circ \beta_{F'(A)}
+\beta_{F''(A)} \circ H(\alpha'_A) = H'(\alpha'_A) \circ \beta_{F'(A)} \label{c4-eq-beta-nat}
 ```
 
 @style proof
@@ -214,16 +206,16 @@ KF(A) \arrow[r, "K(\alpha_A)"'] & KG(A)
 
 @label c4-def-functor-cat
 @style definition
-小さい圏 $\mathcal{C}$ と圏 $\mathcal{D}$ に対し、関手 $\mathcal{C} \to \mathcal{D}$ を対象とし、自然変換を射とし、垂直合成を合成とする圏を[strong: 関手圏]と呼び、$[\mathcal{C}, \mathcal{D}]$ と書く。
+小さい圏 $\mathcal{C}$ と圏 $\mathcal{D}$ に対し、関手 $\mathcal{C} \to \mathcal{D}$ を対象とし、自然変換を射とし、垂直合成を合成とする圏を[strong: 関手圏]と呼び、$\lbrack \mathcal{C}, \mathcal{D}]$ と書く。
 
 $\mathcal{C}$ が小さく $\mathcal{D}$ が局所的に小さければ、二つの関手のあいだの自然変換の全体は、射の集合の族 $(\operatorname{Hom}(F(A), G(A)))_{A}$ の直積の部分集合なので、集合になる。$\mathcal{C}$ を小さいと仮定するのはこのためである。
 
 @style example
-第3章で見たように、モノイド $M$ から $\mathbf{Set}$ への関手は $M$-集合である。$M$-集合 $X$, $Y$ のあいだの自然変換は、ただ一つの成分 $u \colon X \to Y$ からなり、自然性はすべての $m \in M$ について $u(m \cdot x) = m \cdot u(x)$ が成り立つことである。つまり関手圏 $[M, \mathbf{Set}]$ は、$M$-集合と同変写像の圏である。
+第3章で見たように、モノイド $M$ から $\mathbf{Set}$ への関手は $M$-集合である。$M$-集合 $X$, $Y$ のあいだの自然変換は、ただ一つの成分 $u \colon X \to Y$ からなり、自然性はすべての $m \in M$ について $u(m \cdot x) = m \cdot u(x)$ が成り立つことである。つまり関手圏 $\lbrack M, \mathbf{Set}]$ は、$M$-集合と同変写像の圏である。
 
 ## 自然同型
 
-関手圏 $[\mathcal{C}, \mathcal{D}]$ の同型射を[strong: 自然同型]と呼ぶ。$F$ から $G$ への自然同型があるとき、$F \cong G$ と書く。自然同型は、成分ごとに確かめられる。
+関手圏 $\lbrack \mathcal{C}, \mathcal{D}]$ の同型射を[strong: 自然同型]と呼ぶ。$F$ から $G$ への自然同型があるとき、$F \cong G$ と書く。自然同型は、成分ごとに確かめられる。
 
 @label c4-prop-natiso
 @style proposition
@@ -260,9 +252,8 @@ $\alpha$ が逆射 $\beta \colon G \Rightarrow F$ を持てば、$\beta \cdot \a
 
 圏同値は、充満忠実と本質的全射という、第3章の二つの条件で特徴づけられる。証明の後半では擬逆 $G$ を作るが、そのとき $\mathcal{D}$ の各対象 $Y$ について、$F(A) \cong Y$ となる $A$ と同型を一つずつ選ぶ。この選択には選択公理を使う。選んだ同型を $\varepsilon_Y \colon F(G(Y)) \to Y$ と書き、$\mathcal{D}$ の射 $h \colon Y \to Y'$ に対して、$G(h) \colon G(Y) \to G(Y')$ を次の等式を満たすただ一つの射として定める。
 
-@label c4-eq-gh
 ```math
-F(G(h)) = \varepsilon_{Y'}^{-1} \circ h \circ \varepsilon_Y
+F(G(h)) = \varepsilon_{Y'}^{-1} \circ h \circ \varepsilon_Y \label{c4-eq-gh}
 ```
 
 @label c4-thm-equiv
@@ -327,13 +318,13 @@ $\mathbf{Mat}_K$ の像である $\{K^n\}_{n \ge 0}$ の充満部分圏は、$\m
 集合 $X$ に $X \times X$ を対応させる関手（第3章の演習問題）について、$\delta_X(x) = (x, x)$ で定まる族が自然変換 $\mathrm{id}_{\mathbf{Set}} \Rightarrow (-) \times (-)$ であることを示せ。また、$X \times X \to X \times X$, $(x, y) \mapsto (y, x)$ も自然変換であることを示せ。
 
 @style exercise
-群 $G$ にその可換化 $G / [G, G]$ を対応させる関手 $\mathbf{Grp} \to \mathbf{Grp}$ を定め、商写像の族が恒等関手からの自然変換であることを示せ。
+群 $G$ にその可換化 $G / \lbrack G, G]$ を対応させる関手 $\mathbf{Grp} \to \mathbf{Grp}$ を定め、商写像の族が恒等関手からの自然変換であることを示せ。
 
 @style exercise
 自然変換 $\alpha \colon F \Rightarrow G$ と関手 $H$, $H'$, $K$, $K'$ について、$(\alpha H) H' = \alpha (H H')$, $K'(K\alpha) = (K'K)\alpha$, $(K\alpha) H = K(\alpha H)$ を示せ。
 
 @style exercise
-$\mathcal{C}$ が離散圏（恒等射のほかに射のない圏）のとき、関手圏 $[\mathcal{C}, \mathcal{D}]$ はどのような圏か。$\mathcal{C}$ が二つの対象を持つ場合に具体的に述べよ。
+$\mathcal{C}$ が離散圏（恒等射のほかに射のない圏）のとき、関手圏 $\lbrack \mathcal{C}, \mathcal{D}]$ はどのような圏か。$\mathcal{C}$ が二つの対象を持つ場合に具体的に述べよ。
 
 @style exercise
 圏同値の合成は圏同値であることを示せ。また、圏同値な二つの圏の一方が骨格的なら、もう一方が骨格的とは限らないことを例で示せ。

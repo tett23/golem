@@ -78,7 +78,7 @@ test('Golem ADR 0351 I6-I8: Lean findings equal native check codes, order and sp
     cpSync(join(root, 'modules/golem-font/test/fonts/SourceSansPro-Regular.otf'),
       join(dir, 'fonts/latin.otf'));
     appendFileSync(join(dir, 'fn/book.emet'),
-      '\npub inline triple :: Nat -> Nat -> Nat -> Inlines\ntriple a b c = Inline.text (String.fromNat (a + b + c))\n');
+      '\n@inline\npub triple :: Nat -> Nat -> Nat -> Inlines\ntriple a b c = inline::text (String.fromNat (a + b + c))\n');
 
     const model = modelRows(dir);
     const tokens = ['x=1', 'x=2', 'tax=true', 'tax=abc', 'unit="円"'];

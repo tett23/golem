@@ -3,11 +3,10 @@
 
 ## 位数が有限の点
 
-群の元 $P$ に対し、$nP = O$ となる最小の正の整数 $n$ を $P$ の[strong: 位数]という。そのような $n$ がなければ、位数は無限であるという。位数が有限の点を[strong: ねじれ点]と呼び、$nP = O$ を満たす点の全体を $E[n]$ と書く。
+群の元 $P$ に対し、$nP = O$ となる最小の正の整数 $n$ を $P$ の[strong: 位数]という。そのような $n$ がなければ、位数は無限であるという。位数が有限の点を[strong: ねじれ点]と呼び、$nP = O$ を満たす点の全体を $E\lbrack n]$ と書く。
 
-@label eq-en
 ```math
-E[n] = \{\, P \in E(\overline{K}) \mid nP = O \,\}
+E[n] = \{\, P \in E(\overline{K}) \mid nP = O \,\} \label{eq-en}
 ```
 
 ここで $\overline{K}$ は $K$ の代数的閉包である。前の章のモーデルの定理 [ref-number thm-mordell] に現れたねじれ部分群 $T$ は、$E(\mathbb{Q})$ のねじれ点の全体である。この章では、$T$ を具体的に求める方法を学ぶ。
@@ -18,7 +17,7 @@ $P = (x, y) \neq O$ について、$2P = O$ は $P = -P$、すなわち $(x, y) 
 
 @label prop-order-two
 @style proposition
-位数 $2$ の点は、$f$ の根 $e$ に対応する点 $(e, 0)$ である。$E[2]$ は $O$ と三つの点 $(e_i, 0)$ からなり、群として $\mathbb{Z}/2 \oplus \mathbb{Z}/2$ に同型である。
+位数 $2$ の点は、$f$ の根 $e$ に対応する点 $(e, 0)$ である。$E\lbrack 2]$ は $O$ と三つの点 $(e_i, 0)$ からなり、群として $\mathbb{Z}/2 \oplus \mathbb{Z}/2$ に同型である。
 
 実数の範囲では、$\Delta > 0$ なら位数 $2$ の点は三つ、$\Delta < 0$ なら一つである。有理数の範囲では、$f$ の有理数の根の個数だけある。$y^2 = x^3 - x$ では三つの点 $(0, 0)$, $(\pm 1, 0)$ がすべて有理点であり、$E(\mathbb{Q})$ は $\mathbb{Z}/2 \oplus \mathbb{Z}/2$ を含む。三つの位数 $2$ の点のうち二つの和は残りの一つになる。三点が $x$ 軸という一本の直線の上に並んでいるからである。
 
@@ -26,9 +25,8 @@ $P = (x, y) \neq O$ について、$2P = O$ は $P = -P$、すなわち $(x, y) 
 
 $3P = O$ は $2P = -P$ と同値である。両辺の $x$ 座標を比べると、$x(2P) = x(P)$ が必要である。倍加公式 [ref-number eq-duplication] から、この条件は次のように書ける。
 
-@label eq-x2p-minus-x
 ```math
-x(2P) - x = \frac{x^4 - 2ax^2 - 8bx + a^2 - 4x(x^3 + ax + b)}{4y^2} = -\frac{\psi_3(x)}{4y^2}
+x(2P) - x = \frac{x^4 - 2ax^2 - 8bx + a^2 - 4x(x^3 + ax + b)}{4y^2} = -\frac{\psi_3(x)}{4y^2} \label{eq-x2p-minus-x}
 ```
 
 @label prop-order-three
@@ -38,7 +36,7 @@ $P = (x, y)$ の位数が $3$ であることと、$\psi_3(x) = 3x^4 + 6ax^2 + 1
 @style proof
 位数 $3$ なら $2P = -P$ なので $x(2P) = x$ であり、式 [ref-number eq-x2p-minus-x] から $\psi_3(x) = 0$ となる。逆に $\psi_3(x) = 0$ なら $y \neq 0$ である。実際、$y = 0$ かつ $\psi_3(x) = 0$ なら、恒等式 $\psi_3 = 2f f'' - f'^2$ から $f(x) = f'(x) = 0$ となって $f$ が重根を持つことになり、$\Delta \neq 0$ に反する。すると $x(2P) = x(P)$ から $2P = \pm P$ であり、$2P = P$ なら $P = O$ となって矛盾するので $2P = -P$、すなわち $3P = O$ である。変曲点との関係は、第 [ref-number ch-group] 章で見たとおりである。
 
-$\psi_3$ は四次式なので、$E[3]$ は $O$ と八つの点からなる。各根 $x$ に $\pm y$ の二点が対応するからである。群としては $\mathbb{Z}/3 \oplus \mathbb{Z}/3$ に同型になる。
+$\psi_3$ は四次式なので、$E\lbrack 3]$ は $O$ と八つの点からなる。各根 $x$ に $\pm y$ の二点が対応するからである。群としては $\mathbb{Z}/3 \oplus \mathbb{Z}/3$ に同型になる。
 
 実数の範囲では事情が違う。$y^2 = x^3 + 4$ では $\psi_3 = 3x^4 + 48x = 3x(x^3 + 16)$ であり、実根は $x = 0$ と $x = -16^{1/3} \approx -2.52$ である。後者では $f(x) = -16 + 4 = -12 < 0$ なので実数の点はなく、位数 $3$ の実数の点は $(0, \pm 2)$ の二つだけである。第 [ref-number ch-group] 章の図 [ref-number fig-flex] の点 $P = (0, 2)$ がそれである。
 
@@ -54,9 +52,8 @@ $a$, $b$ を整数とし、$D = 4a^3 + 27b^2 \neq 0$ とする。$P = (x, y) \in
 
 二段階めは、整除の条件である。こちらは短く証明できる。そのために、次の多項式の恒等式を使う。$f(x) = x^3 + ax + b$, $f'(x) = 3x^2 + a$ である。
 
-@label eq-nl-identity
 ```math
-4a^3 + 27b^2 = (3x^2 + 4a)\, f'(x)^2 - 27\,(x^3 + ax - b)\, f(x)
+4a^3 + 27b^2 = (3x^2 + 4a)\, f'(x)^2 - 27\,(x^3 + ax - b)\, f(x) \label{eq-nl-identity}
 ```
 
 @label prop-nl-divisibility
@@ -129,12 +126,11 @@ $y^2 = x^3 + 4x$ では $D = 4 \cdot 64 = 256$ である。$y = 0$ から $(0, 0
 @style theorem
 係数が有理数の楕円曲線のねじれ部分群は、次の十五個の群のどれかに同型である。
 
-@label eq-mazur
 ```math
 \begin{aligned}
 &\mathbb{Z}/n & &(1 \le n \le 10 \text{ または } n = 12), \\
 &\mathbb{Z}/2 \oplus \mathbb{Z}/2n & &(1 \le n \le 4)
-\end{aligned}
+\end{aligned} \label{eq-mazur}
 ```
 
 マズールの定理は 1977 年に証明された。逆に、十五個の群はどれも実際に現れる。表 [ref-number tbl-torsion-examples] に、この本で扱った例と、位数 $5$ と $7$ の例を挙げる。

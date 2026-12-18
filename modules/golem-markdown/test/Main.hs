@@ -468,7 +468,72 @@ tests commonMark gfm =
           Just out -> do
             let t = decodeUtf8 out
             assertBool (T.unpack t) ("```tikz options=\"scale=2\" alt=\"矢印の図\"" `T.isInfixOf` t)
-            assertBool (T.unpack t) ("\\draw (0,0) -- (1,1);" `T.isInfixOf` t)
+            assertBool (T.unpack t) ("\\draw (0,0) -- (1,1);" `T.isInfixOf` t),
+      testCase "root_adr0679_i1_partition: empty and CRLF inputs across all 4 dialects" $ do
+        mapM_
+          ( \d -> do
+              let (mEmpty, _, dsEmpty) = importManuscript d [] (FileId 0) BS.empty
+              dsEmpty @?= []
+              case mEmpty of
+                Nothing -> assertFailure ("expected Just on empty input for " <> show d)
+                Just out -> out @?= BS.empty
+              let crlf = encodeUtf8 "hello\r\nworld\r\n"
+                  (mCrlf, _, _) = importManuscript d [] (FileId 0) crlf
+              case mCrlf of
+                Nothing -> assertFailure ("expected Just on CRLF input for " <> show d)
+                Just out -> assertBool (show d) (not (BS.null out))
+          )
+          [Markdown Gfm, Markdown Zenn, Latex, Tikz],
+      testCase "root_adr0679_i2_raw: astral char adjacent to unknown syntax and unclosed fence preserves bytes at offset" $ do
+        let slice bs (ByteSpan s e) = BS.take (e - s) (BS.drop s bs)
+            texIn = encodeUtf8 "𝄞 \\unknowncmd[a]{b}\n"
+            (mTexOut, texWs, _) = importManuscript Latex [] (FileId 0) texIn
+        case mTexOut of
+          Nothing -> assertFailure "expected Just for LaTeX astral input"
+          Just out -> do
+            assertBool "expected G10100 warning" (any (\w -> cwCode w == "G10100") texWs)
+            mapM_ (\w -> slice out (cwOutput w) @?= slice texIn (cwSource w)) texWs
+        let zennIn = encodeUtf8 "𝄞\n\n:::message\nunclosed"
+            (mZennOut, zennWs, _) = importManuscript (Markdown Zenn) [] (FileId 0) zennIn
+        case mZennOut of
+          Nothing -> assertFailure "expected Just for Zenn astral input"
+          Just out -> do
+            assertBool "expected G10100 warning" (any (\w -> cwCode w == "G10100") zennWs)
+            mapM_ (\w -> slice out (cwOutput w) @?= slice zennIn (cwSource w)) zennWs
+            assertBool "astral char precedes raw" ("𝄞" `T.isInfixOf` decodeUtf8 out),
+      testCase "root_adr0679_i3_preamble: preamble only classified in LaTeX while preserving bytes in all 4 dialects" $ do
+        let preBytes = encodeUtf8 "\\documentclass{article}\n\\begin{document}\nhi\n\\end{document}\n"
+            slice bs (ByteSpan s e) = BS.take (e - s) (BS.drop s bs)
+        mapM_
+          ( \d -> do
+              let (mOut, ws, _) = importManuscript d [] (FileId 0) preBytes
+              case mOut of
+                Nothing -> assertFailure ("expected Just for " <> show d)
+                Just out -> do
+                  case d of
+                    Latex -> assertBool "expected G10102 in LaTeX" (any (\w -> cwCode w == "G10102") ws)
+                    _ -> assertBool ("unexpected G10102 in " <> show d) (all (\w -> cwCode w /= "G10102") ws)
+                  mapM_ (\w -> slice out (cwOutput w) @?= slice preBytes (cwSource w)) ws
+                  assertBool ("preserved in " <> show d) ("\\documentclass{article}" `T.isInfixOf` decodeUtf8 out)
+          )
+          [Markdown Gfm, Markdown Zenn, Latex, Tikz],
+      testCase "root_adr0679_a1_proofs: 4-dialect conversion outputs match raw/preamble spans" $ do
+        let slice bs (ByteSpan s e) = BS.take (e - s) (BS.drop s bs)
+            cases =
+              [ (Markdown Gfm, encodeUtf8 "# Title\n\nBody text\n"),
+                (Markdown Zenn, encodeUtf8 ":::message\nhi\n:::\n\n@[youtube](dQw4w9WgXcQ)\n"),
+                (Latex, encodeUtf8 "\\documentclass{article}\n\\begin{document}\n\\section{Intro}\n\\begin{customenv}\nx\n\\end{customenv}\n\\end{document}\n"),
+                (Tikz, encodeUtf8 "\\begin{tikzpicture}\n\\draw (0,0)--(1,1);\n\\end{tikzpicture}\n\\begin{unknown}\nx\n\\end{unknown}\n")
+              ]
+        mapM_
+          ( \(d, bs) -> do
+              let (mOut, ws, _) = importManuscript d ["図"] (FileId 0) bs
+              case mOut of
+                Nothing -> assertFailure ("expected Just for " <> show d)
+                Just out ->
+                  mapM_ (\w -> slice out (cwOutput w) @?= slice bs (cwSource w)) ws
+          )
+          cases
     ]
 
 checkDestinations :: IO ()

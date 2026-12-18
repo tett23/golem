@@ -20,6 +20,8 @@ module Golem.Emet.Embed
     EmbedParam (..),
     EmbedExport (..),
     ResolvedExport (..),
+    CompiledCtor (..),
+    CompiledArtifact (..),
     loadEntry,
     entryExports,
     entryDiagnostics,
@@ -32,6 +34,7 @@ module Golem.Emet.Embed
     callEntryRawWithWarnings,
     callEntryNamed,
     callEntryNamedWithConfig,
+    compileEntry,
     appendPrelude,
     relocateDiagnostic,
     closeEntry,
@@ -60,10 +63,11 @@ import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Foreign.C.Types (CInt (..), CSize (..), CUChar)
+import Data.Word (Word32)
+import Foreign.C.Types (CInt (..), CSize (..), CUChar, CUIntPtr (..))
 import Foreign.Marshal.Alloc (alloca, mallocBytes)
 import Foreign.Marshal.Utils (copyBytes)
-import Foreign.Ptr (FunPtr, Ptr, castPtr, freeHaskellFunPtr, nullPtr)
+import Foreign.Ptr (FunPtr, Ptr, castPtr, nullPtr)
 import Foreign.Storable (peek, poke)
 import Golem.Emet.Embed.Prelude
 import Golem.Emet.Host (BookSettings (..), EmbedValue (..), Handlers (..), noHandlers, settingConstructor)
@@ -87,6 +91,7 @@ data EmetEngine
 data EmetProgram
 
 type HostEffectCallback =
+  CUIntPtr ->
   Ptr CChar ->
   CSize ->
   Ptr CChar ->
@@ -98,6 +103,7 @@ type HostEffectCallback =
   IO CInt
 
 type HostModuleCallback =
+  CUIntPtr ->
   Ptr CChar ->
   CSize ->
   Ptr CChar ->
@@ -126,7 +132,7 @@ foreign import ccall safe "golem_emet_engine_free"
   c_engineFree :: Ptr EmetEngine -> IO ()
 
 foreign import ccall safe "golem_emet_set_host_callback"
-  c_setHostCallback :: Ptr EmetEngine -> FunPtr HostEffectCallback -> IO CInt
+  c_setHostCallback :: Ptr EmetEngine -> FunPtr HostEffectCallback -> CUIntPtr -> IO CInt
 
 foreign import ccall safe "golem_emet_register_host_module"
   c_registerHostModule ::
@@ -134,6 +140,7 @@ foreign import ccall safe "golem_emet_register_host_module"
     Ptr Word8_ ->
     CSize ->
     FunPtr HostModuleCallback ->
+    CUIntPtr ->
     Ptr (Ptr Word8_) ->
     Ptr CSize ->
     Ptr CSize ->
@@ -163,6 +170,19 @@ foreign import ccall safe "golem_emet_call_cbor"
     Ptr CSize ->
     IO CInt
 
+foreign import ccall safe "golem_emet_compile_cbor"
+  c_compileCbor ::
+    Ptr EmetProgram ->
+    Ptr Word8_ ->
+    CSize ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    IO CInt
+
 foreign import ccall safe "golem_emet_ide_query_cbor"
   c_ideQueryCbor ::
     Ptr EmetEngine ->
@@ -182,20 +202,28 @@ foreign import ccall safe "golem_emet_set_parser_callback"
 foreign import ccall safe "golem_emet_grammar_source"
   c_grammarSource :: Ptr (Ptr Word8_) -> Ptr CSize -> Ptr CSize -> IO ()
 
-foreign import ccall "wrapper"
-  mkParserCallback :: ParserCallback -> IO (FunPtr ParserCallback)
+foreign export ccall "golem_emet_hs_parse"
+  hsParseCallback :: ParserCallback
 
-foreign import ccall "wrapper"
-  mkHostEffectCallback :: HostEffectCallback -> IO (FunPtr HostEffectCallback)
+foreign export ccall "golem_emet_hs_host_effect"
+  hsHostEffectCallback :: HostEffectCallback
 
-foreign import ccall "wrapper"
-  mkHostModuleCallback :: HostModuleCallback -> IO (FunPtr HostModuleCallback)
+foreign export ccall "golem_emet_hs_host_module"
+  hsHostModuleCallback :: HostModuleCallback
+
+foreign import ccall safe "&golem_emet_hs_parse"
+  c_hsParseCallback :: FunPtr ParserCallback
+
+foreign import ccall safe "&golem_emet_hs_host_effect"
+  c_hsHostEffectCallback :: FunPtr HostEffectCallback
+
+foreign import ccall safe "&golem_emet_hs_host_module"
+  c_hsHostModuleCallback :: FunPtr HostModuleCallback
 
 data EmbedEntry = EmbedEntry
   { eeEngine :: !(Ptr EmetEngine),
     eeProgram :: !(Ptr EmetProgram),
-    eeEffectCb :: !(FunPtr HostEffectCallback),
-    eeModuleCb :: !(FunPtr HostModuleCallback),
+    eeEntryKey :: !CUIntPtr,
     eeExports :: ![EmbedExport],
     eeDiagnostics :: ![EmbedDiagnostic],
     eeHandlers :: !(IORef Handlers),
@@ -269,6 +297,19 @@ data ResolvedExport = ResolvedExport
   }
   deriving stock (Eq, Show)
 
+data CompiledCtor = CompiledCtor
+  { ccName :: !Text,
+    ccTag :: !Word32,
+    ccArity :: !Word32
+  }
+  deriving stock (Eq, Show)
+
+data CompiledArtifact = CompiledArtifact
+  { caWasm :: !ByteString,
+    caCtors :: ![CompiledCtor]
+  }
+  deriving stock (Eq, Show)
+
 data EmbedDiagnostic = EmbedDiagnostic
   { edCode :: !Text,
     edSeverity :: !Text,
@@ -339,16 +380,14 @@ loadEntry entryPath closureSources = do
     else do
       handlersRef <- newIORef noHandlers
       warningsRef <- newIORef []
-      effCb <- mkHostEffectCallback (handlersHostEffectHandler handlersRef warningsRef)
-      modCb <- mkHostModuleCallback defaultHostModuleHandler
-      _ <- c_setHostCallback engine effCb
+      entryKey <- registerHostEntry handlersRef warningsRef
+      _ <- c_setHostCallback engine c_hsHostEffectCallback entryKey
       (regRc, regBytes) <- withCborBytes hostModuleSpecTerm $ \ptr len ->
-        callOutBytes (c_registerHostModule engine ptr len modCb)
+        callOutBytes (c_registerHostModule engine ptr len c_hsHostModuleCallback entryKey)
       if regRc /= 0
         then do
           c_engineFree engine
-          freeHaskellFunPtr effCb
-          freeHaskellFunPtr modCb
+          unregisterHostEntry entryKey
           pure (Left (EmbedLoadFailed (extractDiagnostics regBytes)))
         else do
           userPairs <- mapM (prepareUserFile engine) (Map.toList closureSources)
@@ -385,8 +424,7 @@ loadEntry entryPath closureSources = do
           if loadRc /= 0 || prog == nullPtr
             then do
               c_engineFree engine
-              freeHaskellFunPtr effCb
-              freeHaskellFunPtr modCb
+              unregisterHostEntry entryKey
               pure (Left (EmbedLoadFailed loadDiags))
             else do
               exports <- queryEntryExports engine (T.pack entryPath) allFiles
@@ -412,7 +450,7 @@ loadEntry entryPath closureSources = do
                   else pure []
               lock <- newMVar ()
               closedRef <- newIORef False
-              let entry = EmbedEntry engine prog effCb modCb exports (loadDiags <> lintDiags) handlersRef warningsRef lock closedRef
+              let entry = EmbedEntry engine prog entryKey exports (loadDiags <> lintDiags) handlersRef warningsRef lock closedRef
               _ <- mkWeakIORef closedRef (finalizeEntry entry)
               pure (Right entry)
 
@@ -785,6 +823,7 @@ callEntryWithWarningsUsing decoder entry cfg fnName args = withMVar (eeLock entr
   (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
     callOutBytes (c_callCbor (eeProgram entry) ptr len)
   warnings <- reverse <$> readIORef (eeWarnings entry)
+  _ <- readIORef (eeClosed entry)
   case decodeTermFromBytes respBytes of
     Left err -> pure (Left (EmbedDecodeFailed err))
     Right term ->
@@ -801,23 +840,116 @@ callEntryWithWarningsUsing decoder entry cfg fnName args = withMVar (eeLock entr
                   Left err -> Left err
                   Right v -> Right (v, steps, warnings)
 
+-- | Compile a single exported function to a zero-import Wasm module via @emet_compile_cbor@.
+compileEntry :: EmbedEntry -> Text -> IO (Either EmbedError CompiledArtifact)
+compileEntry entry sourceName = do
+  let reqTerm =
+        TMap
+          [ (TString "target", TString "wasm32-unknown-unknown"),
+            (TString "emit", TString "wasm"),
+            (TString "optimize", TBool True),
+            (TString "entry_exports", TList [TString sourceName]),
+            ( TString "constraints",
+              TMap
+                [ (TString "forbid_effects", TBool True),
+                  (TString "forbid_host_imports", TBool True),
+                  (TString "forbid_recursion", TBool True),
+                  (TString "forbid_lazy", TBool True)
+                ]
+            )
+          ]
+  (rc, artBytes, respBytes) <- withCborBytes reqTerm $ \ptr len ->
+    callTwoOutBytes (c_compileCbor (eeProgram entry) ptr len)
+  case decodeTermFromBytes respBytes of
+    Left err -> pure (Left (EmbedDecodeFailed err))
+    Right term ->
+      if rc /= 0
+        then
+          let errMsg = fromMaybe "compile failed" (lookupString "error" term)
+              diags = extractDiagnosticsFromTerm term
+           in pure (Left (EmbedCallFailed errMsg diags))
+        else pure (Right (CompiledArtifact artBytes (extractCompiledCtors term)))
+  where
+    extractCompiledCtors term = case lookupField "abi" term >>= lookupField "ctors" of
+      Just (TList items) -> mapMaybe parseCtor items
+      _ -> []
+    parseCtor item = do
+      name <- lookupString "name" item
+      tag <- lookupInt "tag" item
+      arity <- lookupInt "arity" item
+      pure (CompiledCtor name (fromIntegral tag) (fromIntegral arity))
+
+    callTwoOutBytes action =
+      alloca $ \p1 ->
+        alloca $ \l1 ->
+          alloca $ \c1 ->
+            alloca $ \p2 ->
+              alloca $ \l2 ->
+                alloca $ \c2 -> do
+                  poke p1 nullPtr
+                  poke l1 0
+                  poke c1 0
+                  poke p2 nullPtr
+                  poke l2 0
+                  poke c2 0
+                  rc <- action p1 l1 c1 p2 l2 c2
+                  b1 <- takeOutBytes p1 l1 c1
+                  b2 <- takeOutBytes p2 l2 c2
+                  pure (rc, b1, b2)
+
+    takeOutBytes ptrOut lenOut capOut = do
+      ptr <- peek ptrOut
+      len <- peek lenOut
+      cap <- peek capOut
+      if ptr == nullPtr || len == 0
+        then pure BS.empty
+        else bracket (pure ()) (\_ -> c_bytesFree ptr len cap) $ \_ -> do
+          packed <- unsafePackCStringLen (castPtr ptr, fromIntegral len)
+          evaluate (BS.copy packed)
+
 -- | Release resources held by a loaded entry.
 closeEntry :: EmbedEntry -> IO ()
 closeEntry = finalizeEntry
 
 finalizeEntry :: EmbedEntry -> IO ()
-finalizeEntry entry = do
+finalizeEntry entry = withMVar (eeLock entry) $ \_ -> do
   alreadyClosed <- atomicModifyIORef' (eeClosed entry) (True,)
   if alreadyClosed
     then pure ()
     else do
       c_programFree (eeProgram entry)
       c_engineFree (eeEngine entry)
-      freeHaskellFunPtr (eeEffectCb entry)
-      freeHaskellFunPtr (eeModuleCb entry)
+      unregisterHostEntry (eeEntryKey entry)
+
+{-# NOINLINE hostEntryRegistry #-}
+hostEntryRegistry :: IORef (CUIntPtr, Map CUIntPtr (IORef Handlers, IORef [Diagnostic]))
+hostEntryRegistry = unsafePerformIO (newIORef (1, Map.empty))
+
+registerHostEntry :: IORef Handlers -> IORef [Diagnostic] -> IO CUIntPtr
+registerHostEntry handlersRef warningsRef =
+  atomicModifyIORef' hostEntryRegistry $ \(nextKey, entries) ->
+    ((nextKey + 1, Map.insert nextKey (handlersRef, warningsRef) entries), nextKey)
+
+unregisterHostEntry :: CUIntPtr -> IO ()
+unregisterHostEntry entryKey =
+  atomicModifyIORef' hostEntryRegistry $ \(nextKey, entries) ->
+    ((nextKey, Map.delete entryKey entries), ())
+
+hsHostEffectCallback :: HostEffectCallback
+hsHostEffectCallback entryKey effPtr effLen opPtr opLen argsPtr argsLen outPtr outLen = do
+  (_, entries) <- readIORef hostEntryRegistry
+  case Map.lookup entryKey entries of
+    Nothing -> do
+      writeCallbackCbor (TString "") outPtr outLen
+      pure 0
+    Just (handlersRef, warningsRef) ->
+      handlersHostEffectHandler handlersRef warningsRef entryKey effPtr effLen opPtr opLen argsPtr argsLen outPtr outLen
+
+hsHostModuleCallback :: HostModuleCallback
+hsHostModuleCallback = defaultHostModuleHandler
 
 handlersHostEffectHandler :: IORef Handlers -> IORef [Diagnostic] -> HostEffectCallback
-handlersHostEffectHandler handlersRef warningsRef effPtr effLen opPtr opLen argsPtr argsLen outPtr outLen = do
+handlersHostEffectHandler handlersRef warningsRef _ effPtr effLen opPtr opLen argsPtr argsLen outPtr outLen = do
   eff <- peekUtf8 effPtr effLen
   op <- peekUtf8 opPtr opLen
   hs <- readIORef handlersRef
@@ -859,7 +991,7 @@ handlersHostEffectHandler handlersRef warningsRef effPtr effLen opPtr opLen args
   pure 0
 
 defaultHostModuleHandler :: HostModuleCallback
-defaultHostModuleHandler _ _ _ _ _ _ outPtr outLen = do
+defaultHostModuleHandler _ _ _ _ _ _ _ outPtr outLen = do
   writeCallbackCbor TNull outPtr outLen
   pure 0
 
@@ -1146,6 +1278,48 @@ parseRationalText s = case T.splitOn "/" s of
 parserInitLock :: MVar Bool
 parserInitLock = unsafePerformIO (newMVar False)
 
+{-# NOINLINE globalParserState #-}
+globalParserState :: IORef (Maybe (PGInterp.Interpreter, IORef (Map ByteString (Int, ByteString))))
+globalParserState = unsafePerformIO (newIORef Nothing)
+
+hsParseCallback :: ParserCallback
+hsParseCallback srcPtr srcLen outPtr outLen = do
+  mState <- readIORef globalParserState
+  case mState of
+    Nothing -> do
+      poke outPtr nullPtr
+      poke outLen 0
+      pure 2
+    Just (ip, cstCache) -> inProcessParser ip cstCache srcPtr srcLen outPtr outLen
+
+inProcessParser :: PGInterp.Interpreter -> IORef (Map ByteString (Int, ByteString)) -> ParserCallback
+inProcessParser ip cstCache srcPtr srcLen outPtr outLen = do
+  if srcPtr == nullPtr
+    then pure 2
+    else do
+      bs <- unsafePackCStringLen (castPtr srcPtr, fromIntegral srcLen)
+      cache <- readIORef cstCache
+      (code, cborBs) <- case Map.lookup bs cache of
+        Just cached -> pure cached
+        Nothing -> do
+          let res = PREntry.parseCborCst (PGInterp.interpretRecover ip Nothing) (PGInterp.interpreterKindName ip) bs
+          when (Map.size cache < 256) $ do
+            let !key = BS.copy bs
+            writeIORef cstCache (Map.insert key res cache)
+          pure res
+      if BS.null cborBs
+        then do
+          poke outPtr nullPtr
+          poke outLen 0
+          pure (fromIntegral code)
+        else do
+          let len = BS.length cborBs
+          buf <- mallocBytes len
+          unsafeUseAsCStringLen cborBs $ \(p, l) -> copyBytes buf (castPtr p) l
+          poke outPtr buf
+          poke outLen (fromIntegral len)
+          pure (fromIntegral code)
+
 ensureInProcessParser :: IO Bool
 ensureInProcessParser = do
   done <- readMVar parserInitLock
@@ -1163,40 +1337,13 @@ ensureInProcessParser = do
                 Left _ -> pure (False, False)
                 Right ip -> do
                   cstCache <- newIORef Map.empty
-                  cb <- mkParserCallback (inProcessParser ip cstCache)
-                  rc <- c_setParserCallback cb
+                  writeIORef globalParserState (Just (ip, cstCache))
+                  rc <- c_setParserCallback c_hsParseCallback
                   if rc == 0
                     then pure (True, True)
                     else do
-                      freeHaskellFunPtr cb
+                      writeIORef globalParserState Nothing
                       pure (False, False)
-  where
-    inProcessParser ip cstCache srcPtr srcLen outPtr outLen = do
-      if srcPtr == nullPtr
-        then pure 2
-        else do
-          bs <- unsafePackCStringLen (castPtr srcPtr, fromIntegral srcLen)
-          cache <- readIORef cstCache
-          (code, cborBs) <- case Map.lookup bs cache of
-            Just cached -> pure cached
-            Nothing -> do
-              let res = PREntry.parseCborCst (PGInterp.interpretRecover ip Nothing) (PGInterp.interpreterKindName ip) bs
-              when (Map.size cache < 256) $ do
-                let !key = BS.copy bs
-                writeIORef cstCache (Map.insert key res cache)
-              pure res
-          if BS.null cborBs
-            then do
-              poke outPtr nullPtr
-              poke outLen 0
-              pure (fromIntegral code)
-            else do
-              let len = BS.length cborBs
-              buf <- mallocBytes len
-              unsafeUseAsCStringLen cborBs $ \(p, l) -> copyBytes buf (castPtr p) l
-              poke outPtr buf
-              poke outLen (fromIntegral len)
-              pure (fromIntegral code)
 
 ensurePegHsEnv :: IO ()
 ensurePegHsEnv = do

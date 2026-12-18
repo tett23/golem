@@ -8,6 +8,7 @@ typedef struct EmetEngine EmetEngine;
 typedef struct EmetProgram EmetProgram;
 
 typedef int32_t (*GolemEmetHostEffectFn)(
+    uintptr_t user_key,
     const uint8_t *effect_ptr,
     size_t effect_len,
     const uint8_t *op_ptr,
@@ -19,6 +20,7 @@ typedef int32_t (*GolemEmetHostEffectFn)(
 );
 
 typedef int32_t (*GolemEmetHostModuleFn)(
+    uintptr_t user_key,
     const uint8_t *module_ptr,
     size_t module_len,
     const uint8_t *fn_ptr,
@@ -34,7 +36,8 @@ void golem_emet_engine_free(EmetEngine *engine);
 
 int32_t golem_emet_set_host_callback(
     EmetEngine *engine,
-    GolemEmetHostEffectFn callback
+    GolemEmetHostEffectFn callback,
+    uintptr_t user_key
 );
 
 int32_t golem_emet_register_host_module(
@@ -42,6 +45,7 @@ int32_t golem_emet_register_host_module(
     const uint8_t *spec_cbor_ptr,
     size_t spec_cbor_len,
     GolemEmetHostModuleFn callback,
+    uintptr_t user_key,
     uint8_t **out_ptr,
     size_t *out_len,
     size_t *out_cap
@@ -66,6 +70,18 @@ int32_t golem_emet_call_cbor(
     uint8_t **out_ptr,
     size_t *out_len,
     size_t *out_cap
+);
+
+int32_t golem_emet_compile_cbor(
+    const EmetProgram *program,
+    const uint8_t *req_cbor_ptr,
+    size_t req_cbor_len,
+    uint8_t **out_art_ptr,
+    size_t *out_art_len,
+    size_t *out_art_cap,
+    uint8_t **out_resp_ptr,
+    size_t *out_resp_len,
+    size_t *out_resp_cap
 );
 
 int32_t golem_emet_ide_query_cbor(

@@ -281,18 +281,23 @@ bookFiltersTests =
             assertBool "outputs" (not (null (snd run0)))
             mapM_ (@?= run0) rest
           [] -> assertFailure "no run",
-      testProperty "root ADR 0610 I7: a deferred value a book filter returns is one it received" $ property $ do
-        docs <- forAll (Gen.list (Range.linear 0 4) genDocument)
-        let src = "@book\npub f :: List Blocks -> List Blocks\nf bs = List.reverse (List.map backwards bs)\nbackwards :: Blocks -> Blocks\nbackwards b = List.reverse b\n"
-            files = zipWith (\i d -> d {docFile = FileId i}) [1 ..] docs
-        loaded <- liftIO (loadEmbedProgram (\path -> pure (if path == "main.emet" then Right (FileId 100, TE.encodeUtf8 src) else Left MissingFile)) ["main.emet"])
-        case loaded of
-          (_, Just prog) | Just run <- embedBookFilterOf noHandlers prog "main.emet" "f" -> case run Nothing 0 files of
-            Right (out, _) -> do
-              let received = Set.fromList (map show (concatMap (deferredIn . docBlocks) files))
-              assert (all (all ((`Set.member` received) . show) . deferredIn . docBlocks) out)
-            Left _ -> pure ()
-          _ -> assert False,
+      withResource
+        ( let src = "@book\npub f :: List Blocks -> List Blocks\nf bs = List.reverse (List.map backwards bs)\nbackwards :: Blocks -> Blocks\nbackwards b = List.reverse b\n"
+           in loadEmbedProgram (\path -> pure (if path == "main.emet" then Right (FileId 100, TE.encodeUtf8 src) else Left MissingFile)) ["main.emet"]
+        )
+        (\_ -> pure ())
+        $ \getLoaded ->
+          testProperty "root ADR 0610 I7: a deferred value a book filter returns is one it received" $ property $ do
+            docs <- forAll (Gen.list (Range.linear 0 4) genDocument)
+            let files = zipWith (\i d -> d {docFile = FileId i}) [1 ..] docs
+            loaded <- liftIO getLoaded
+            case loaded of
+              (_, Just prog) | Just run <- embedBookFilterOf noHandlers prog "main.emet" "f" -> case run Nothing 0 files of
+                Right (out, _) -> do
+                  let received = Set.fromList (map show (concatMap (deferredIn . docBlocks) files))
+                  assert (all (all ((`Set.member` received) . show) . deferredIn . docBlocks) out)
+                Left _ -> pure ()
+              _ -> assert False,
       testCase "root ADR 0610 I12: the diagnostics of a book filter are not at the top of a file" $ do
         withBook chapters3 [("b.emet", filters)] (bookItems ["more"]) $ \tmp -> do
           e <- evaluated tmp

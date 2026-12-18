@@ -121,8 +121,8 @@ ISO 15930-7:2010 の 6.4.2.1 と 6.4.3.3 が参照する ISO 15076-1:2005 は、
 `Golem.Pdf.X4.Validate` の `validate` は、完成した PDF のバイト列を、規則の台帳に照らして判定する（[golem-pdf ADR 0017](adr/0017-determine-complete-pdf-x-4-file-conformance.md)）。
 対象は、ISO 15930-7:2010 の PDF/X-4 と PDF/X-4p のファイルであり、Golem が書いた PDF も、ほかのアプリケーションが書いた PDF も同じ規則で判定する。
 規則を書き手で切り替える設定は無い。
-検査器は golem-pdf のライブラリの関数としてあるが、コマンドを持たない。
-[golem-pdf ADR 0017](adr/0017-determine-complete-pdf-x-4-file-conformance.md) の受けいれ条件の A1 から A3 を満たすまで、結果を完全な判定として扱わない。
+検査器は `golem-pdf` のライブラリの関数（`Golem.Pdf.X4.Validate.validate`）と、ビルド時に埋め込んだ台帳（`Golem.Pdf.X4.Ledger.embeddedLedger`）を持ち、CLI の `golem validate pdf-x4` から呼ばれる（[golem-cli ADR 0010](../golem-cli/adr/0010-golem-validate-pdf-x4.md)）。
+[golem-pdf ADR 0017](adr/0017-determine-complete-pdf-x-4-file-conformance.md) の受けいれ条件の A1 から A3 を満たすまで、結果を完全な判定として公開しない。
 
 ### 判定の範囲
 
@@ -134,7 +134,7 @@ PDF/X-4 の規則を決めるときは ISO 15930-7:2010 とその規範参照を
 二回の解析で両方の対照と対象の結果がそれぞれ一致するとき、対象のエラーを違反とし、警告だけであれば違反にしない。
 未確認の規範参照、対照の欠落、結果の不一致は `判定の根拠が未確定` とする。
 この関数は台帳を見直すために使い、通常の検査は Acrobat を呼び出さない。
-PDF/X-4p の外部のプロファイルを呼び出し側がパスで渡す入力は、まだ無い。
+PDF/X-4p の外部のプロファイルは、`Callers` の `callerExternalProfiles`（CLI では `--external-profile PATH`）で渡し、`X4P-01`、`X4P-07` から `X4P-14`、`X4P-16`、`X4P-19` で照合する。
 
 ### 規則の台帳
 

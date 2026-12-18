@@ -27,6 +27,7 @@ import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import EmetCompileSpec (emetCompileTests)
 import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
 import FrameSnapshotSpec (frameSnapshotTests)
@@ -62,6 +63,7 @@ import Test.Tasty.HUnit
 import Test.Tasty.Runners (NumThreads (..))
 import Text.Printf (printf)
 import TimingsSpec (timingsTests)
+import ValidateSpec (validateTests)
 
 main :: IO ()
 -- The watchdog of docs/adr/0117 names the running tests if the suite stops,
@@ -289,11 +291,13 @@ tests =
       tomlMessageTests,
       noticeTests,
       commandsTests,
+      validateTests,
       bibtexImportTests,
       pathAnchorTests,
       halftoneTests,
       kinsokuTests,
       alephTests,
+      emetCompileTests,
       markdownImportTests,
       kinsokuSetsTests,
       frameSnapshotTests,
