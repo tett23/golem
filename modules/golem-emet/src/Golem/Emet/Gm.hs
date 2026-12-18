@@ -36,14 +36,14 @@ import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, listToMaybe, mapMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Doc.Made (settleMade)
-import Golem.Doc.Validate (pathErrors, validateCommandBlocks, validateDocument, validateInlines)
+import Golem.Doc.Validate (inlineSpan, pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet
 import Golem.Emet.Check (conKey, gmAdtTypes, gmFieldType, tDrawing, tPdfProgram)
 import Golem.Emet.Core (CFun (..), Global (..))
@@ -495,40 +495,143 @@ restoreBlocks inputs outputs = evalState (traverse restoreOne outputs) inputs
         (pre, orig : post) -> do
           put (pre <> post)
           pure orig
-        _ -> case body of
-          BulletList items -> do
-            items' <- traverse restoreItem items
-            pure b {blockBody = BulletList items'}
-          OrderedList items -> do
-            items' <- traverse restoreItem items
-            pure b {blockBody = OrderedList items'}
-          FrameBlock n bs -> do
-            bs' <- traverse restoreOne bs
-            pure b {blockBody = FrameBlock n bs'}
-          QuoteBlock bs -> do
-            bs' <- traverse restoreOne bs
-            pure b {blockBody = QuoteBlock bs'}
-          _ -> pure b
+        _ -> case break (\orig -> blockKindKey orig == blockKindKey b && blockPlainText orig == blockPlainText b) remInputs of
+          (pre, orig : post) -> do
+            put (pre <> post)
+            case body of
+              Heading {} ->
+                let sp = case blockBody orig of
+                      Heading _ _ (x : _) -> inlineSpan x
+                      _ -> blockSpan orig
+                 in pure b {blockSpan = sp}
+              _ -> pure b {blockSpan = blockSpan orig, blockLabel = blockLabel orig, blockLang = blockLang orig}
+          _ -> case body of
+            BulletList items -> do
+              items' <- traverse restoreItem items
+              pure b {blockBody = BulletList items'}
+            OrderedList items -> do
+              items' <- traverse restoreItem items
+              pure b {blockBody = OrderedList items'}
+            FrameBlock n bs -> do
+              bs' <- traverse restoreOne bs
+              pure b {blockBody = FrameBlock n bs'}
+            QuoteBlock bs -> do
+              bs' <- traverse restoreOne bs
+              pure b {blockBody = QuoteBlock bs'}
+            DefList items -> do
+              items' <- traverse (\dg -> (\ds -> dg {dgDefs = ds}) <$> traverse (traverse restoreOne) (dgDefs dg)) items
+              pure b {blockBody = DefList items'}
+            FigureBlock fig -> do
+              cap' <- traverse restoreOne (figCaption fig)
+              pure b {blockBody = FigureBlock fig {figCaption = cap'}}
+            _ -> pure b
     restoreItem it = do
       bs' <- traverse restoreOne (itemBlocks it)
       pure it {itemBlocks = bs'}
+    blockKindKey :: Block -> (Text, Text)
+    blockKindKey (Block _ _ _ bd) = case bd of
+      Paragraph st _ -> ("P", maybe "" styleRefName st)
+      Heading lv _ _ -> ("H", T.pack (show lv))
+      _ -> ("O", "")
+    blockPlainText (Block _ _ _ bd) = case bd of
+      Paragraph _ is -> T.concat (map inlinePlain is)
+      Heading _ _ is -> T.concat (map inlinePlain is)
+      _ -> ""
+    inlinePlain :: InlineF r -> Text
+    inlinePlain = \case
+      Text _ t -> t
+      Kenten _ _ is -> T.concat (map inlinePlain is)
+      Color _ _ is -> T.concat (map inlinePlain is)
+      CharStyle _ _ is -> T.concat (map inlinePlain is)
+      Tcy _ (TcyLiteral t) -> t
+      Tcy _ _ -> ""
+      Link _ _ is -> T.concat (map inlinePlain is)
+      Lang _ _ is -> T.concat (map inlinePlain is)
+      Resolved _ _ _ is -> T.concat (map inlinePlain is)
+      Outlined _ is -> T.concat (map inlinePlain is)
+      Boxed _ _ is -> T.concat (map inlinePlain is)
+      Distribute _ _ is -> T.concat (map inlinePlain is)
+      OpenTypeFeatures _ _ _ is -> T.concat (map inlinePlain is)
+      FontAxes _ _ _ is -> T.concat (map inlinePlain is)
+      FontFallback _ _ is -> T.concat (map inlinePlain is)
+      _ -> ""
     zeroSp = mkSpan (FileId 0) 0 0
     stripBlockMeta (Block _ _ _ bd) = Block zeroSp Nothing Nothing (stripBodyMeta bd)
     stripBodyMeta = \case
       Paragraph st is -> Paragraph st (map stripInlineMeta is)
-      Heading lv atts is -> Heading lv atts (map stripInlineMeta is)
+      Heading lv atts is ->
+        Heading
+          lv
+          atts {haTocTitle = map stripInlineMeta <$> haTocTitle atts}
+          (map stripInlineMeta is)
       BulletList its -> BulletList [it {itemBlocks = map stripBlockMeta (itemBlocks it)} | it <- its]
       OrderedList its -> OrderedList [it {itemBlocks = map stripBlockMeta (itemBlocks it)} | it <- its]
+      DefList items ->
+        DefList
+          [ DefGroup (map (map stripInlineMeta) (dgTerms dg)) (map (map stripBlockMeta) (dgDefs dg))
+          | dg <- items
+          ]
+      TableBlock tbl ->
+        TableBlock
+          tbl
+            { tableCaption = map stripInlineMeta <$> tableCaption tbl,
+              tableHeader = map (map stripInlineMeta) (tableHeader tbl),
+              tableRows = map (map (map stripInlineMeta)) (tableRows tbl),
+              tableStyleName = Nothing,
+              tableRuleRow = False
+            }
+      CodeBlock c -> CodeBlock c {codeCaption = map stripInlineMeta <$> codeCaption c}
+      FigureBlock f ->
+        FigureBlock
+          f
+            { figCaption = map stripBlockMeta (figCaption f),
+              figOutline = Nothing,
+              figPlacement = noPlacement
+            }
       FrameBlock n bs -> FrameBlock n (map stripBlockMeta bs)
       QuoteBlock bs -> QuoteBlock (map stripBlockMeta bs)
       other -> other
+    stripInlineMeta :: InlineF r -> InlineF r
     stripInlineMeta = \case
       Text _ t -> Text zeroSp t
-      CharStyle _ n is -> CharStyle zeroSp n (map stripInlineMeta is)
-      Color _ c is -> Color zeroSp c (map stripInlineMeta is)
+      Ruby _ r ann -> Ruby zeroSp r ann {raBase = map stripInlineMeta (raBase ann)}
       Kenten _ sh is -> Kenten zeroSp sh (map stripInlineMeta is)
+      Color _ c is -> Color zeroSp c (map stripInlineMeta is)
+      CharStyle _ n is -> CharStyle zeroSp n (map stripInlineMeta is)
+      Tcy _ c -> Tcy zeroSp c
+      Warichu _ t -> Warichu zeroSp t
+      Upright _ t -> Upright zeroSp t
+      Number _ r s -> Number zeroSp r s
+      Ref _ k l -> Ref zeroSp k l
+      Deferred _ d -> Deferred zeroSp d
+      Note _ _ l bs -> Note zeroSp 0 l (map stripBlockMeta bs)
+      Sidenote _ _ l bs -> Sidenote zeroSp 0 l (map stripBlockMeta bs)
+      Endnote _ _ l bs -> Endnote zeroSp 0 l (map stripBlockMeta bs)
+      IndexMark _ e -> IndexMark zeroSp e
+      Cite _ cs -> Cite zeroSp cs
+      ProofComment _ t -> ProofComment zeroSp t
+      LineBreak _ -> LineBreak zeroSp
+      Aki _ a -> Aki zeroSp a
+      Kern _ k -> Kern zeroSp k
+      VariationGlyph _ a b c -> VariationGlyph zeroSp a b c
+      DirectCid _ (_, a) (_, b) (_, c) d -> DirectCid zeroSp (zeroSp, a) (zeroSp, b) (zeroSp, c) d
+      OpenTypeFeatures _ fs s is -> OpenTypeFeatures zeroSp [(zeroSp, f) | (_, f) <- fs] s (map stripInlineMeta is)
+      FontAxes _ a xs is -> FontAxes zeroSp ((\(_, t) -> (zeroSp, t)) <$> a) [(zeroSp, k, v) | (_, k, v) <- xs] (map stripInlineMeta is)
+      FontFallback _ xs is -> FontFallback zeroSp [(r, zeroSp, f) | (r, _, f) <- xs] (map stripInlineMeta is)
+      Outlined _ is -> Outlined zeroSp (map stripInlineMeta is)
+      InlineUnit _ u t -> InlineUnit zeroSp u t
+      Fill _ -> Fill zeroSp
+      Distribute _ a is -> Distribute zeroSp a (map stripInlineMeta is)
+      HideInline _ a -> HideInline zeroSp a
+      Boxed _ bx is -> Boxed zeroSp bx (map stripInlineMeta is)
+      MathInline _ t m -> MathInline zeroSp t m
+      ChannelItem _ c -> ChannelItem zeroSp c
       Link _ u is -> Link zeroSp u (map stripInlineMeta is)
-      other -> other
+      Lang _ l is -> Lang zeroSp l (map stripInlineMeta is)
+      Resolved _ k l is -> Resolved zeroSp k l (map stripInlineMeta is)
+      QuoteMark _ s t -> QuoteMark zeroSp s t
+      JoinLeft _ -> JoinLeft zeroSp
+      JoinUp _ -> JoinUp zeroSp
 
 -- | Checked @tett23/emet@ program loaded per root module (root ADR 0732).
 data EmbedProgram = EmbedProgram
@@ -616,7 +719,7 @@ loadEmbedProgram source roots = do
                         modifyIORef' diagsRef (diagnostic "G03401" Error (mkSpan fid 0 0) (T.pack (show err)) :)
                         pure []
                       Right items ->
-                        let resolvedList = [r | Just r <- items]
+                        let resolvedList = catMaybes items
                             exprList = [ex | (ex, Nothing) <- zip (entryExports entry) items]
                          in pure [(root, entry, resolvedList, exprList)]
         )
@@ -628,8 +731,19 @@ loadEmbedProgram source roots = do
         | (_, Just (fid, _, txt)) <- Map.toList cache,
           req <- scanSourceRequirements fid txt
         ]
+      hasFileReq = any (\(r, _) -> case r of ReqFile _ -> True; _ -> False) reqs
+      unusedFileInfos =
+        [ diagnostic "E05108" Info sp "シグネチャの GolemFile 要求を本体で使っていません"
+        | not hasFileReq,
+          (root, _, resolvedList, exprList) <- entriesAndExports,
+          ex <- map reExport resolvedList <> exprList,
+          "GolemFile" `T.isInfixOf` Embed.exSignature ex,
+          Just (fid, li) <- [Map.lookup root fileIdx],
+          let off = fromMaybe 0 (lineColToOffset li (LineCol (max 1 (Embed.exDeclarationLine ex)) 1))
+              sp = mkSpan fid off off
+        ]
       diags = reverse <$> readIORef diagsRef
-  ds <- diags
+  ds <- (<> unusedFileInfos) <$> diags
   let entryMap = Map.fromList [(r, e) | (r, e, _, _) <- entriesAndExports]
       exportMap = Map.fromList [(r, xs) | (r, _, xs, _) <- entriesAndExports]
       exprMap = Map.fromList [(r, exs) | (r, _, _, exs) <- entriesAndExports]
@@ -889,7 +1003,7 @@ embedValueToGolemValue ty val = case (ty, val) of
   _ -> Nothing
 
 embedArguments :: ResolvedExport -> [Value] -> [Enc EmbedValue] -> Enc [Embed.EmbedArg]
-embedArguments rex vals slotsEnc = go (embedExportArgs rex) vals slotsEnc
+embedArguments rex = go (embedExportArgs rex)
   where
     go [] _ _ = pure []
     go (a : as) vs rs = case a of

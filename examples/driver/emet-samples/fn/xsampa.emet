@@ -1,6 +1,6 @@
 -- X-SAMPA to Unicode IPA. See Wells's published inventory.
 -- https://www.phon.ucl.ac.uk/home/sampa/ipasam-x.pdf
-import "fn/lib.emet"
+import "lib.emet"
 
 pub convert :: String -> String
 convert source = String.join "" (List.reverse (scan (longestFirst symbols) source []))

@@ -27,5 +27,4 @@ modules/golem-emet/src/Golem/Emet/Embed.hs	callEntryNamed	docs/adr/0730-update-e
 modules/golem-emet/src/Golem/Emet/Embed.hs	closeEntry	docs/adr/0659-embed-tett23-emet.md
 modules/golem-emet/src/Golem/Emet/Embed.hs	callEntry	docs/adr/0732-switch-normal-typesetting-to-tett23-emet.md
 modules/golem-emet/src/Golem/Emet/Gm.hs	separatorFunction	docs/adr/0732-switch-normal-typesetting-to-tett23-emet.md
-modules/golem-emet/src/Golem/Emet/Lint.hs	lintProgram	docs/adr/0732-switch-normal-typesetting-to-tett23-emet.md
 modules/golem-emet/src/Golem/Emet/Recipes.hs	copyRecipes	docs/adr/0669-emet-recipes.md

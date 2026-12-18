@@ -5,9 +5,9 @@
 import golem_host
 @filter("auto-tcy-digits")
 pub autoTcyDigits :: Blocks -> <GolemSetting> Blocks
-autoTcyDigits blocks = case setting::writingMode of {
-  setting::Horizontal -> blocks
-  setting::Vertical -> List.map convertParagraph blocks
+autoTcyDigits blocks = case setting::writingMode () of {
+  Horizontal -> blocks
+  Vertical -> List.map convertParagraph blocks
 }
 
 convertParagraph :: Block -> Block

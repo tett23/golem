@@ -307,13 +307,13 @@ embedTests =
           stepRes <- callEntryWithConfig entry stepCfg "spin" [ArgNat 0]
           case stepRes of
             Left (EmbedCallFailed _ ds) ->
-              assertBool ("expected E04100, got " <> show ds) (any (\d -> edCode d == "E04100") ds)
+              assertBool ("expected E04100, got " <> show ds) (any (\d -> edCode d == "emet/E04100") ds)
             other -> assertFailure ("expected step limit failure, got: " <> show other)
           let spreadCfg = defaultEmbedCallConfig {eccMaxReturnSpread = Just 20}
           spreadRes <- callEntryWithConfig entry spreadCfg "big" [ArgInt 100]
           case spreadRes of
             Left (EmbedCallFailed _ ds) ->
-              assertBool ("expected E04107, got " <> show ds) (any (\d -> edCode d == "E04107") ds)
+              assertBool ("expected E04107, got " <> show ds) (any (\d -> edCode d == "emet/E04107") ds)
             other -> assertFailure ("expected spread limit failure, got: " <> show other)
     ]
   where

@@ -2,8 +2,8 @@
 -- In .gm: `@import fn/blocks.emet * as b`.
 
 import golem_host
-import "fn/lib.emet"
-import "fn/numbers.emet"
+import "lib.emet"
+import "numbers.emet"
 
 -- 12. A box for a caution or a column: a title paragraph in the style
 -- `box-title` and the paragraphs of the body in the style `box`.
@@ -11,7 +11,7 @@ import "fn/numbers.emet"
 @block
 @defaults(title = "注意")
 pub box :: String -> Blocks -> Blocks
-box title body = block::styled (:box-title) (inline::text ("【" ++ title ++ "】")) ++ List.map inBox body
+box title body = block::styled (:"box-title") (inline::text ("【" ++ title ++ "】")) ++ List.map inBox body
 
 inBox :: Block -> Block
 inBox (Paragraph _ xs) = Paragraph (Just (:box)) xs

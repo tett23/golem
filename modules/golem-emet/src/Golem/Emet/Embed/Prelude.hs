@@ -365,7 +365,17 @@ layoutSource =
       "pub data Transform = Matrix Rat Rat Rat Rat Rat Rat | Rotate Rat Rat Rat | Translate Rat Rat",
       "",
       "pub drawing :: Rat -> Rat -> String -> List DrawingItem -> Drawing",
-      "drawing w h bg items = Drawing w h bg items"
+      "drawing w h bg items = Drawing w h bg items",
+      "pub moveTo :: Rat -> Rat -> Segment",
+      "moveTo x y = MoveTo x y",
+      "pub lineTo :: Rat -> Rat -> Segment",
+      "lineTo x y = LineTo x y",
+      "pub curveTo :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Segment",
+      "curveTo x1 y1 x2 y2 x y = CurveTo x1 y1 x2 y2 x y",
+      "pub closePath :: Segment",
+      "closePath = ClosePath",
+      "pub stroke :: Symbol -> Rat -> Stroke",
+      "stroke c w = Stroke c w"
     ]
 
 pdfSource :: Text

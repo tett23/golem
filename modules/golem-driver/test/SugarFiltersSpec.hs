@@ -202,8 +202,8 @@ sugarFiltersTests =
           Just p -> do
             embedProgramRequirements p @?= []
             let sigOf path name =
-                  fmap (exSignature . reExport) $
-                    find (\r -> reSourceName r == name) (Map.findWithDefault [] path (embedProgramExports p))
+                  (exSignature . reExport)
+                    <$> find (\r -> reSourceName r == name) (Map.findWithDefault [] path (embedProgramExports p))
             fmap ("<GolemCommand>" `T.isInfixOf`) (sigOf "functions/number-sugar.emet" "numberSugar") @?= Just True
             fmap ("<" `T.isInfixOf`) (sigOf "functions/ruby-sugar.emet" "rubySugar") @?= Just False
             fmap ("<" `T.isInfixOf`) (sigOf "functions/emoji-sugar.emet" "emojiSugar") @?= Just False

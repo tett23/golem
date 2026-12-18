@@ -1,7 +1,7 @@
 -- Numbers: prices, kansuji, circled numbers, units and page ranges.
 -- In .gm: `@import fn/numbers.emet * as n`.
 
-import "fn/lib.emet"
+import "lib.emet"
 
 -- 1. The price with tax, in whole yen, rounded down; the rate in percent.
 -- `[= n.taxIncluded(1980, 10)]` → 2178

@@ -2,7 +2,7 @@
 -- manifest.toml with `function = "fn/filters.emet"`.
 
 import golem_host
-import "fn/lib.emet"
+import "lib.emet"
 
 -- 18. Ruby on the first occurrence of each word of data/words.tsv (word,
 -- reading) in a file: in paragraphs, lists, definition lists and tables,

@@ -1,4 +1,5 @@
 {-# LANGUAGE ForeignFunctionInterface #-}
+{-# LANGUAGE TupleSections #-}
 
 {- | Embedded tett23/emet runtime and Golem prelude wrapper (root ADR 0659).
 Provides 'loadEntry', 'callEntry', 'appendPrelude', 'relocateDiagnostic',
@@ -40,17 +41,19 @@ import Codec.CBOR.Term (Term (..), decodeTerm, encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
 import Control.Concurrent.MVar (MVar, modifyMVar, newMVar, readMVar, withMVar)
 import Control.Exception (bracket, evaluate)
-import Control.Monad (when)
+import Control.Monad (unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Unsafe (unsafePackCStringLen, unsafeUseAsCStringLen)
+import Data.Either (fromRight)
+import Data.Foldable (for_)
 import Data.IORef (IORef, atomicModifyIORef', mkWeakIORef, newIORef, readIORef, writeIORef)
 import Data.Int (Int64)
 import Data.List (find, isPrefixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isNothing, mapMaybe)
 import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -743,7 +746,9 @@ callEntryWithWarningsUsing decoder entry cfg fnName args = withMVar (eeLock entr
           Nothing -> pure (Left (EmbedDecodeFailed "missing `value` field in call response"))
           Just valTerm ->
             let steps = maybe 0 fromIntegral (lookupField "stats" term >>= lookupInt "steps")
-             in pure (fmap (\v -> (v, steps, warnings)) (decoder valTerm))
+             in pure $ case decoder valTerm of
+                  Left err -> Left err
+                  Right v -> Right (v, steps, warnings)
 
 -- | Release resources held by a loaded entry.
 closeEntry :: EmbedEntry -> IO ()
@@ -751,7 +756,7 @@ closeEntry = finalizeEntry
 
 finalizeEntry :: EmbedEntry -> IO ()
 finalizeEntry entry = do
-  alreadyClosed <- atomicModifyIORef' (eeClosed entry) (\c -> (True, c))
+  alreadyClosed <- atomicModifyIORef' (eeClosed entry) (True,)
   if alreadyClosed
     then pure ()
     else do
@@ -770,7 +775,7 @@ handlersHostEffectHandler handlersRef warningsRef effPtr effLen opPtr opLen args
       then pure (TList [])
       else do
         bs <- unsafePackCStringLen (castPtr argsPtr, fromIntegral argsLen)
-        pure (either (const (TList [])) id (decodeTermFromBytes bs))
+        pure (fromRight (TList []) (decodeTermFromBytes bs))
   let settings = handleSettings hs
       callerSp = fromMaybe (mkSpan (FileId 0) 0 0) (handleCaller hs)
   reply <- case (eff, op) of
@@ -1063,7 +1068,7 @@ dataObjToEmbedData obj =
       ctor = fromMaybe "" (lookupString "ctor" obj)
       modName = lookupString "module" obj
       isAllowedModule =
-        modName == Just "golem::types"
+        modName `elem` [Just "golem::types", Just "golem::layout", Just "golem::pdf"]
           || ctor `elem` ["Nothing", "Just"]
    in if not isAllowedModule
         then Left (EmbedUnconvertibleData tName modName)
@@ -1113,7 +1118,7 @@ ensureInProcessParser = do
         then pure 2
         else do
           bs <- unsafePackCStringLen (castPtr srcPtr, fromIntegral srcLen)
-          let (code, cborBs) = PREntry.parseCborCst (\t -> PGInterp.interpretRecover ip Nothing t) (PGInterp.interpreterKindName ip) bs
+          let (code, cborBs) = PREntry.parseCborCst (PGInterp.interpretRecover ip Nothing) (PGInterp.interpreterKindName ip) bs
           if BS.null cborBs
             then do
               poke outPtr nullPtr
@@ -1130,9 +1135,9 @@ ensureInProcessParser = do
 ensurePegHsEnv :: IO ()
 ensurePegHsEnv = do
   inProcOk <- ensureInProcessParser
-  when (not inProcOk) $ do
+  unless inProcOk $ do
     existing <- lookupEnv "PEG_HS"
-    when (existing == Nothing) $ do
+    when (isNothing existing) $ do
       exe <- getExecutablePath
       case findDistDir exe of
         Nothing -> pure ()
@@ -1151,9 +1156,7 @@ ensurePegHsEnv = do
               ok <- doesFileExist b
               if ok then pure (Just b) else findBuiltPegHs (distDir </> "build") exeSuffix
             Nothing -> findBuiltPegHs (distDir </> "build") exeSuffix
-          case foundBin of
-            Just binPath -> setEnv "PEG_HS" binPath
-            Nothing -> pure ()
+          for_ foundBin (setEnv "PEG_HS")
   where
     findBuiltPegHs buildDir exeSuffix = do
       hasBuild <- doesDirectoryExist buildDir

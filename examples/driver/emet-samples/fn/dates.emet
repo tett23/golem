@@ -1,7 +1,7 @@
 -- Dates: the Japanese era and the dates of the colophon.
 -- In .gm: `@import fn/dates.emet * as d`.
 
-import "fn/numbers.emet"
+import "numbers.emet"
 
 -- An era: its name, and the year, month and day it began.
 data Era = Era String Nat Nat Nat

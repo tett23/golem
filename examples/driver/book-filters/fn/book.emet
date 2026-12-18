@@ -2,7 +2,7 @@
 -- listed in `[[book-filters]]` of manifest.toml (root ADR 0610).
 
 import golem_host
-import "fn/lib.emet"
+import "lib.emet"
 
 -- Ruby on the first occurrence in the whole book of each word of
 -- data/words.tsv (word, reading): the words seen go on from one chapter to

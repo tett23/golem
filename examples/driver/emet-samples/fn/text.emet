@@ -19,11 +19,11 @@ rubies (c : cs) (r : rs) acc = rubies cs rs (Ruby (RubyAnnotation [Text (String.
 -- 8. The number of 400-character manuscript sheets (genkō yōshi) a text
 -- fills, counting every character but spaces and line breaks, rounded up.
 -- `[= t.manuscriptPages("吾輩は猫である。")]` → 1
-pub manuscriptPages :: String -> Nat
+pub manuscriptPages :: String -> Int
 manuscriptPages s = div (charCount s + 399) 400
 
 -- The number of characters but spaces and line breaks.
-pub charCount :: String -> Nat
+pub charCount :: String -> Int
 charCount s = List.length (List.select counted (String.chars s))
   where {
     counted c = c /= ' ' && c /= '　' && c /= '\n' && c /= '\t'
