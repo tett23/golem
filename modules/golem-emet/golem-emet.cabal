@@ -69,9 +69,7 @@ test-suite golem-emet-test
     , directory
     , filepath
     , golem-doc
-    , golem-eval
     , golem-emet
-    , golem-parser
     , golem-syntax
     , golem-test-support
     , hedgehog       >=1.4 && <1.6

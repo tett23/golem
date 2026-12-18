@@ -1,14 +1,14 @@
 # golem-emet 仕様書
 
 golem-emet は、関数を書く言語 Emet（拡張子 `.emet`）を外部ライブラリ `tett23/emet`（`libemet.a`）経由で読み込み、型検査し、評価し、Wasm プラグインへコンパイルするアダプタパッケージである（[docs/adr/0160](../adr/0160-emet-function-language-core.md)、[root ADR 0659](../adr/0659-embed-tett23-emet.md)、[root ADR 0734](../adr/0734-remove-legacy-haskell-emet-interpreter.md)）。
-依存する golem のパッケージは golem-syntax（位置と diagnostic）、golem-eval（値と数の演算、`.gm` が使う関数の表の型）、golem-doc（意味論 IR）であり、ほかに peg-runtime / peg-grammar を使う。
+依存する golem のパッケージは golem-syntax（位置と diagnostic）、golem-eval（値と数の演算、`.gm` が使う関数の表の型）、golem-doc（意味論 IR）であり、ほかに peg-runtime と peg-grammar を使う。
 golem-driver、golem-evaluate、golem-cli、および golem-lsp が golem-emet に依存する。
 
 ## モジュール
 
 旧 Haskell 製 Emet インタプリタ（18 モジュール）およびその固有 diagnostic コードは [root ADR 0734](../adr/0734-remove-legacy-haskell-emet-interpreter.md) により撤去され、以下の組み込みアダプタ層のみで構成される。
 
-- `Golem.Emet.Embed`（および内部モジュール `Golem.Emet.Embed.Prelude`、`cbits/golem_emet.{h,c}`）：`libemet.a` の FFI バインディング、Golem プレリュード注入、評価・IDE クエリ入口。
+- `Golem.Emet.Embed`（および内部モジュール `Golem.Emet.Embed.Prelude`、`cbits/golem_emet.{h,c}`）：`libemet.a` の FFI バインディング、Golem プレリュード注入、評価および IDE クエリ入口。
 - `Golem.Emet.Path`：`import` と要求 `file` のパスの字面の正規化。
 - `Golem.Emet.Prim`、`Golem.Emet.Host`：プリミティブ値およびホスト側コールバック型（`Handlers`、`BookSettings`、`EmbedValue`）。
 - `Golem.Emet.IR`：意味論 IR と、Golem のライブラリのモジュール `Inline` と `Block` のデータ型の値のあいだの変換（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。
