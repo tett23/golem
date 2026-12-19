@@ -4,7 +4,7 @@ import Control.Exception (AsyncException (UserInterrupt), throwIO, try, tryJust)
 import Control.Monad (when)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (isAlphaNum, isControl, ord)
+import Data.Char (isAlpha, isAlphaNum, isControl, ord)
 import Data.Either (fromRight)
 import Data.IORef
 import Data.List (intercalate, isPrefixOf, nub, sort)
@@ -145,6 +145,16 @@ report d = do
       site = T.pack (" [" ++ show (spanStart sp) ++ "," ++ show (spanEnd sp) ++ "): ")
   TIO.hPutStrLn stderr (code <> site <> diagMessage d)
 
+extractUnboundType :: Int -> EmbedDiagnostic -> Maybe T.Text
+extractUnboundType sigLine ed
+  | edCode ed == "emet/E02102",
+    edLine ed == sigLine,
+    Just rest <- T.stripPrefix "unbound type constructor `" (edMessage ed),
+    let name = T.takeWhile (/= '`') rest,
+    not (T.null name) =
+      Just name
+  | otherwise = Nothing
+
 submit :: Files -> Session -> Bool -> BS.ByteString -> IO (Bool, Entry)
 submit files (Session declarations _) interactive input
   | BS.all (`elem` [32, 9, 10]) input = pure (True, Ready)
@@ -162,14 +172,37 @@ submit files (Session declarations _) interactive input
                     (_, rest)
                       | not (T.null rest) ->
                           let raw = T.strip (T.drop 6 rest)
-                              ty = T.takeWhile (\c -> c /= '`' && c /= '\n' && c /= ';' && c /= ')') (T.dropWhile (== '`') raw)
+                              ty = case T.uncons raw of
+                                Just ('`', inside) -> T.takeWhile (/= '`') inside
+                                _ -> T.takeWhile (\c -> c /= '\n' && c /= ';' && c /= ')') raw
                            in if T.null ty then Nothing else Just (T.strip ty)
                     _ -> Nothing
              in pure (fromMaybe "Nat" (listToMaybe (mapMaybe (extractFound . edMessage) eds)))
           Left _ -> pure "Nat"
-      let exprSrc = declsTxt <> "pub replEval :: " <> inferredType <> "\nreplEval = " <> exprBody <> "\n"
-      sources <- collectSessionSources files exprSrc
-      loadEntry sessionFile sources >>= \case
+      let sigLine = length (T.splitOn "\n" declsTxt)
+          baseExprSrc = declsTxt <> "pub replEval :: " <> inferredType <> "\nreplEval = " <> exprBody <> "\n"
+          tryLoad extraTypes = do
+            let suffix =
+                  if null extraTypes
+                    then ""
+                    else "import golem::types::{" <> T.intercalate ", " extraTypes <> "}\n"
+                src = baseExprSrc <> suffix
+            sources <- collectSessionSources files src
+            res <- loadEntry sessionFile sources
+            pure (src, res)
+          loadWithPreludeTypes origEds extraTypes = do
+            (src, res) <- tryLoad extraTypes
+            case res of
+              Right entry -> pure (src, Right entry)
+              Left (EmbedLoadFailed eds) ->
+                let newNames = [n | n <- nub (mapMaybe (extractUnboundType sigLine) eds), n `notElem` extraTypes]
+                    firstErr = fromMaybe eds origEds
+                 in if null newNames
+                      then pure (baseExprSrc, Left (EmbedLoadFailed firstErr))
+                      else loadWithPreludeTypes (Just firstErr) (extraTypes <> newNames)
+              Left err -> pure (baseExprSrc, Left err)
+      (exprSrc, loadRes) <- loadWithPreludeTypes Nothing []
+      case loadRes of
         Left (EmbedLoadFailed eds) -> do
           let ds = map (embedDiagToRepl exprSrc) eds
           if incomplete input exprSrc eds
@@ -304,6 +337,17 @@ run = do
           Right passed -> loop (ok && passed) Ready
       declarationStart s = case B8.words s of
         word : _ | word `elem` ["pub", "data", "type"] -> True
-        _ -> case B8.break (`elem` [' ', '\t', ':']) (B8.dropWhile (`elem` [' ', '\t']) s) of
-          (name, rest) -> not (BS.null name) && "::" `BS.isPrefixOf` B8.dropWhile (`elem` [' ', '\t']) rest
+        _ ->
+          let trimmed = B8.dropWhile (`elem` [' ', '\t']) s
+              (name, rest) = B8.break (`elem` [' ', '\t', ':']) trimmed
+              ws = B8.takeWhile (`elem` [' ', '\t']) rest
+              afterWs = B8.drop (BS.length ws) rest
+              hasSpaceBefore = not (BS.null ws)
+              hasSpaceAfter = case BS.stripPrefix "::" afterWs of
+                Just r -> not (BS.null r) && B8.head r `elem` [' ', '\t']
+                Nothing -> False
+              isIdent = case B8.uncons name of
+                Just (c, cs) -> (isAlpha c || c == '_') && B8.all (\x -> isAlphaNum x || x == '_' || x == '\'') cs
+                Nothing -> False
+           in isIdent && "::" `BS.isPrefixOf` afterWs && (hasSpaceBefore || hasSpaceAfter)
   loop True Ready

@@ -681,6 +681,18 @@ replTests =
       testCase "root ADR 0616 I6: import golem::inline written in the REPL is no error" $ do
         (code, out, err) <- runRepl "import golem::inline\nList.length (inline::text \"a\")\n"
         (code, out, err) @?= (ExitSuccess, "1\n", ""),
+      testCase "root ADR 0733 I3: inline::text evaluates directly without being treated as a signature" $
+        runRepl "inline::text \"hi\"\n" >>= (@?= (ExitSuccess, "<inlines>\n", "")),
+      testCase "root ADR 0659 I1, ADR 0733 I3: import golem::inline with inline::text evaluates cleanly" $
+        runRepl "import golem::inline\ninline::text \"hi\"\n" >>= (@?= (ExitSuccess, "<inlines>\n", "")),
+      testCase "root ADR 0659 I1, ADR 0733 I3: import golem::inline and import golem::block tuple evaluates cleanly" $
+        runRepl "import golem::inline\nimport golem::block\n(inline::text \"hi\", block::paragraph [])\n" >>= (@?= (ExitSuccess, "(<inlines>, <blocks>)\n", "")),
+      testCase "root ADR 0659 I1, ADR 0733 I3: import golem::inline does not leak unqualified types into user expressions" $ do
+        (code, out, err) <- runRepl "import golem::inline\nText \"hi\"\n"
+        (code, out) @?= (ExitFailure 1, "")
+        assertBool err ("emet/E02102" `isInfixOf` err),
+      testCase "root ADR 0733 I3: typed declaration followed by call evaluates cleanly" $
+        runRepl "f :: Nat -> Nat\nf x = x + 1\n\nf 41\n" >>= (@?= (ExitSuccess, "42\n", "")),
       testCase "root ADR 0616 I6: file::read in the REPL reports an error" $ do
         (code, out, err) <- runRepl "file::read \"x\"\n"
         (code, out) @?= (ExitFailure 1, "")
