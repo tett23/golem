@@ -36,6 +36,7 @@ import Hedgehog hiding (assert)
 import Hedgehog qualified as H
 import Hedgehog.Gen qualified as Gen
 import Hedgehog.Range qualified as Range
+import InlayHintSpec (inlayHintTests)
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
@@ -806,6 +807,7 @@ tests =
       standaloneEmetTests,
       publishTests,
       semanticTokensTests,
+      inlayHintTests,
       tomlTests
     ]
 

@@ -25,6 +25,7 @@ v1 の LSP は次の機能を持つ。[note: [style :url: https://github.com/tet
 | 整形 | [code: golem fmt] と同じ整形 |
 | アウトライン | 見出しの階層 |
 | 色付け | semantic tokens による、コマンド、引数、コメント、見出し、式の色分け |
+| インレイヒント | [code: .emet] の局所束縛の型ヒント（[code: tett23/emet] から中継） |
 
 組版の結果のプレビューは、LSP の範囲の外である。
 LSP はレイアウト（S2）とバックエンドを実行しない。

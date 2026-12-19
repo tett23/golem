@@ -30,6 +30,7 @@ module Golem.Emet.Embed
     EmbedIdeDocSymbol (..),
     EmbedIdeTextEdit (..),
     EmbedIdeImport (..),
+    EmbedIdeInlayHint (..),
     EmbedExplain (..),
     EmbedExplainError (..),
     loadEntry,
@@ -47,6 +48,7 @@ module Golem.Emet.Embed
     ideCompletions,
     ideRename,
     ideImports,
+    ideInlayHints,
     resolveExportKind,
     resolveCallArgs,
     callEntry,
@@ -1670,6 +1672,14 @@ data EmbedIdeImport = EmbedIdeImport
   }
   deriving stock (Eq, Show)
 
+data EmbedIdeInlayHint = EmbedIdeInlayHint
+  { eiihLine :: !Int,
+    eiihCharacter :: !Int,
+    eiihLabel :: !Text,
+    eiihTooltip :: !(Maybe Text)
+  }
+  deriving stock (Eq, Show)
+
 runIdeQuery :: Map FilePath Text -> FilePath -> Text -> [(Text, Term)] -> IO (Either EmbedError (Term, Map Text Text))
 runIdeQuery sources entryPath kind extraFields = do
   ensurePegHsEnv
@@ -1955,3 +1965,43 @@ explainEmetCode rawCode = do
     decodeExplainError fallback bs = case decodeTermFromBytes bs of
       Right term -> fromMaybe fallback (lookupString "error" term)
       Left _ -> fallback
+
+ideInlayHints ::
+  Map FilePath Text ->
+  FilePath ->
+  Int ->
+  Int ->
+  Int ->
+  Int ->
+  IO (Either EmbedError [EmbedIdeInlayHint])
+ideInlayHints sources path startLine startChar endLine endChar =
+  let extra =
+        [ ("line", TInt startLine),
+          ("character", TInt startChar),
+          ("end_line", TInt endLine),
+          ("end_character", TInt endChar)
+        ]
+      userSrc = Map.findWithDefault "" path sources
+   in runIdeQuery sources path "inlay_hints" extra >>= \case
+        Left err -> pure (Left err)
+        Right (TList items, _) ->
+          pure (Right [h | h <- mapMaybe parseIdeInlayHint items, withinUserSource userSrc h])
+        Right _ -> pure (Right [])
+  where
+    parseIdeInlayHint t = do
+      line <- lookupInt "line" t
+      char <- lookupInt "character" t
+      lbl <- lookupString "label" t
+      pure (EmbedIdeInlayHint line char lbl (lookupString "tooltip" t))
+
+    withinUserSource userSrc h
+      | T.null userSrc = False
+      | eiihLine h < 0 || eiihCharacter h < 0 = False
+      | otherwise =
+          let origLines = splitSourceLines userSrc
+              lastLineIdx = length origLines - 1
+              lastLineUtf16Len = maybe 0 utf16CodeUnits (lastMaybe origLines)
+           in eiihLine h < lastLineIdx
+                || (eiihLine h == lastLineIdx && eiihCharacter h <= lastLineUtf16Len)
+
+    utf16CodeUnits = T.foldl' (\acc c -> acc + if fromEnum c > 0xFFFF then 2 else 1) 0
