@@ -9,6 +9,7 @@ module FontInstanceSpec (tests) where
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.List (nub, sort)
+import Data.Maybe (isNothing)
 import Golem.Driver
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Style.Checks (parseStyle)
@@ -120,11 +121,24 @@ tests =
                 ("G08111", "フォントにない軸です: [fonts.body] の axes の wght（fonts/sans.otf）"),
                 ("G08111", "フォントにない軸です: [fonts.heading] の axes の wght（fonts/sans.otf）")
               ],
-      testCase "G08112 and G08019 are both reported for a CFF2 font with a value outside its axis" $ do
+      testCase "root ADR 0745 I2, I3, A1: CFF2 embeds as CIDFontType0C at default and non-default axes, and out-of-range axis reports G08112 without G08019" $ do
         cff2 <- BS.readFile "../golem-font/test/fonts/SourceSerif4Variable-Roman.otf"
-        let style = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/v.otf\"\naxes = { wght = 10 }\n"
-        b <- buildMarksFilesWith "本文。\n" (\o -> o {optFonts = golemFontProvider}) (Just style) [("fonts/v.otf", cff2)]
-        codesOf (bErrors b) @?= ["G08019", "G08112"],
+        let styleOk = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/v.otf\"\n\n[fonts.bold]\nlatin = \"fonts/v.otf\"\naxes = { wght = 650 }\n\n[character-styles.b]\nfont = \"bold\"\n"
+        bOk <- buildMarksFilesWith "ab [style b: ab].\n" (\o -> o {optFonts = golemFontProvider}) (Just styleOk) [("fonts/v.otf", cff2)]
+        codesOf (bErrors bOk) @?= []
+        case bPdf bOk of
+          Nothing -> assertFailure "expected PDF"
+          Just pdf -> do
+            assertBool "CIDFontType0C" ("/Subtype /CIDFontType0C" `BS.isInfixOf` pdf)
+            assertBool "no CIDFontType2" (not ("/Subtype /CIDFontType2" `BS.isInfixOf` pdf))
+            assertBool "no FontFile2" (not ("/FontFile2" `BS.isInfixOf` pdf))
+            streams <- inflateAll pdf
+            let cffs = filter (BS.isPrefixOf (BS.pack [1, 0, 4])) streams
+            assertEqual "two CFF instances embedded" 2 (length cffs)
+        let styleBad = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/v.otf\"\naxes = { wght = 10 }\n"
+        bBad <- buildMarksFilesWith "本文。\n" (\o -> o {optFonts = golemFontProvider}) (Just styleBad) [("fonts/v.otf", cff2)]
+        codesOf (bErrors bBad) @?= ["G08112"]
+        assertBool "no PDF on G08112" (isNothing (bPdf bBad)),
       testCase "ADR 0358: golem preflight reports G08112 too" $ do
         serif <- serifBytes
         withSystemTempDirectory "golem-instance" $ \tmp -> do

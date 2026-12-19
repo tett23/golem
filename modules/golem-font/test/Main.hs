@@ -345,7 +345,45 @@ tests race han sans serif noto =
             T.length (subsetTag [1]) @?= 6
             assertBool "upper case" (T.all (`elem` ['A' .. 'Z']) (subsetTag [1, 2]))
             -- FNV-1a over the sorted set, six base-26 digits from the low end; the tag is in the bytes of every PDF
-            map subsetTag [[], [0], [1], [1, 2, 3], [65535]] @?= ["BYZWAK", "FHVIXO", "WVLLDI", "PYHSSW", "SSGMLZ"]
+            map subsetTag [[], [0], [1], [1, 2, 3], [65535]] @?= ["BYZWAK", "FHVIXO", "WVLLDI", "PYHSSW", "SSGMLZ"],
+          testCase "root ADR 0745 I1, I4: CFF2 subsets downgrade to CFF without variation tables and preserve outlines (including 'b')" $ do
+            cff2Bytes <- BS.readFile "test/fonts/SourceSerif4Variable-Roman.otf"
+            let sampleText = T.pack ([' ' .. '~'] <> "éöüß—\x201C\x201D\x2026")
+                hasTable tag font =
+                  let n = fromIntegral (BS.index font 4) * 256 + fromIntegral (BS.index font 5) :: Int
+                   in tag `elem` [BS.take 4 (BS.drop (12 + 16 * i) font) | i <- [0 .. n - 1]]
+                closePt tol (x1, y1) (x2, y2) = abs (x1 - x2) <= tol && abs (y1 - y2) <= tol
+                sameSeg tol (OutlineMove p1) (OutlineMove p2) = closePt tol p1 p2
+                sameSeg tol (OutlineLine p1) (OutlineLine p2) = closePt tol p1 p2
+                sameSeg tol (OutlineQuad c1 p1) (OutlineQuad c2 p2) = closePt tol c1 c2 && closePt tol p1 p2
+                sameSeg tol (OutlineCubic a1 b1 p1) (OutlineCubic a2 b2 p2) =
+                  closePt tol a1 a2 && closePt tol b1 b2 && closePt tol p1 p2
+                sameSeg _ OutlineClose OutlineClose = True
+                sameSeg _ _ _ = False
+                -- Check that every glyph matches its outline before and after downgrade (tolerance: 1 font unit for interpolated rounding).
+                checkInstance label inst maxTol = do
+                  orig <- loadFontAt inst cff2Bytes >>= either (assertFailure . show) pure
+                  let tol = fromIntegral maxTol / fromIntegral (fontUnitsPerEm orig)
+                      pairs = [(ch, g) | ch <- T.unpack sampleText, (g, _, _) <- shapeUnits orig (shapeRequest (T.singleton ch)), g /= 0]
+                      gids = 0 : map snd pairs
+                  sub <- subsetFont orig gids >>= maybe (assertFailure (label <> ": subset failed")) pure
+                  assertBool (label <> ": has CFF ") (hasTable "CFF " sub)
+                  forM_ ["CFF2", "fvar", "gvar", "HVAR", "MVAR", "avar"] $ \tag ->
+                    assertBool (label <> ": lacks " <> show tag) (not (hasTable tag sub))
+                  downgraded <- loadFont sub >>= either (assertFailure . show) pure
+                  fontIsCff downgraded @?= True
+                  fontIsCff2 downgraded @?= False
+                  forM_ pairs $ \(ch, gid) -> case (glyphOutline orig gid, glyphOutline downgraded gid) of
+                    (OutlinePath s1, OutlinePath s2) -> do
+                      assertEqual (label <> ": segment count for " <> show ch) (length s1) (length s2)
+                      let ok =
+                            if maxTol == 0
+                              then s1 == s2
+                              else and (zipWith (sameSeg tol) s1 s2)
+                      assertBool (label <> ": outline mismatch for " <> show ch <> " (gid " <> show gid <> ")") ok
+                    other -> assertFailure (label <> ": non-path outline for " <> show ch <> ": " <> show other)
+            checkInstance "default" defaultInstance (0 :: Int)
+            checkInstance "wght=650" (FontInstance Nothing [("wght", 650)]) (1 :: Int)
         ],
       testGroup
         "CIDSystemInfo (golem-pdf ADR 0006)"

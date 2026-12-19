@@ -6,6 +6,7 @@ ADR 0002 and 0003, golem-font ADR 0001 and 0002).
 module Golem.Typeset.FontProvider
   ( golemFontProvider,
     cffFontProgram,
+    downgradedCffProgram,
     pdfFontDiagnostics,
     scopedCoordinates,
     webGlyphSupported,
@@ -93,9 +94,7 @@ loadWithControls files fid style locals scopes directRoles =
       load bytes path inst = do
         loaded <- loadFontAt inst bytes
         pure $ case loaded of
-          Right f
-            | fontIsCff2 f -> Left (Left (cff2Diagnostic fid path))
-            | otherwise -> Right (bytes, f, path)
+          Right f -> Right (bytes, f, path)
           Left Unreadable -> Left (Left (err "G08003" ("フォントを読み込めません: " <> T.pack path)))
           Left (EmbeddingRestricted t) -> Left (Left (restrictedFontDiagnostic fid path t))
           Left (InstanceErrors es) -> Left (Right es)
@@ -127,7 +126,7 @@ loadWithControls files fid style locals scopes directRoles =
               ipaSide fr = roleIpaKey fr >>= \(path, inst) -> loadedFace inst path
               roleFiles = [(r, fr, side False fr, side True fr, ipaSide fr) | (r, fr) <- roles]
               ruleFiles fr = [(ufMatches rule, f) | rule <- frUnicodeFonts fr, Just f <- [loadedFace defaultInstance (ufFont rule)]]
-              -- each file that cannot be loaded once, in the order of the files (G08002, G08003, G08004, G08019)
+              -- each file that cannot be loaded once, in the order of the files (G08002, G08003, G08004)
               fileErrors = nub [d | p <- paths, ((p', _), Left (Left d)) <- Map.toList loadedKeys, p' == p]
               -- the instances of each role and face (G08110, G08111, G08112; Golem ADR 0358)
               roleErrors = [d | (r, fr) <- roles, key@(p, _) <- nubOrd (map snd (roleFaceKeys fr) <> maybeToList (roleIpaKey fr)), Just (Left (Right es)) <- [Map.lookup key loadedKeys], d <- instanceDiagnostics fid r p es]
@@ -299,19 +298,20 @@ webGlyphSupported font = \case
                 }
         ]
 
-{- | G08019 (golem-font ADR 0003): a font with CFF2 outlines cannot be
-embedded in the PDF. At the top of @fid@, as the other font diagnostics.
+{- | G08019 (root ADR 0745): a CFF2 font failed to downgrade into a valid CFF
+subset for PDF embedding. At the top of @fid@, as the other font diagnostics.
 -}
 cff2Diagnostic :: FileId -> FilePath -> Diagnostic
 cff2Diagnostic fid path =
-  diagnostic "G08019" Error (mkSpan fid 0 0) ("CFF2 の輪郭のフォントは PDF に埋め込めません: " <> T.pack path <> "。CFF か TrueType の輪郭のフォントを使ってください")
+  diagnostic "G08019" Error (mkSpan fid 0 0) ("CFF2 のフォントを CFF へ変換できなかったため PDF に埋め込めません: " <> T.pack path)
 
 {- | The diagnostics of the font files of the PDF, before it is laid out,
-so that golem check reports them too: G08019 for each CFF2 font (golem-font
-ADR 0003), G08004 for every restricted font, then G08110, G08111 and G08112 for each role and face whose
-instance is not in its font (Golem ADR 0358). The roles come with their
-files that exist; a file that cannot be read or loaded is left to the font
-provider (G08002, G08003).
+so that golem check reports them too: G08004 for every restricted font, then
+G08110, G08111 and G08112 for each role and face whose instance is not in
+its font (Golem ADR 0358). CFF2 fonts are downgraded to CFF during subsetting
+and only fail with G08019 if conversion fails (root ADR 0745). The roles come
+with their files that exist; a file that cannot be read or loaded is left to
+the font provider (G08002, G08003).
 -}
 pdfFontDiagnostics :: Files -> FileId -> [(Text, FontRole)] -> IO [Diagnostic]
 pdfFontDiagnostics files fid roles = do
@@ -319,7 +319,6 @@ pdfFontDiagnostics files fid roles = do
   loaded <- Map.fromList . catMaybes <$> mapM one paths
   pure $
     [restrictedFontDiagnostic fid p t | p <- paths, Just (Left (EmbeddingRestricted t)) <- [Map.lookup p loaded]]
-      <> [cff2Diagnostic fid p | p <- paths, Just (Right f) <- [Map.lookup p loaded], fontIsCff2 f]
       <> [ d
          | (r, fr) <- roles,
            (p, inst) <- nubOrd (map snd (roleFaceKeys fr) <> maybeToList (roleIpaKey fr)),
@@ -836,9 +835,14 @@ provide fid colouredFaces body roles ruleFaces variants =
           -- the components of the seacs stay in the subset, for the CFF made CID-keyed (golem-pdf ADR 0019)
           let components = maybe [] (`seacComponents` gids) (if fontIsCff f then sfntTable "CFF " (fontBytes f) else Nothing)
           subset <- subsetFont f (gids <> components)
-          let program = fromMaybe (fontBytes f) subset
+          let fontProgramResult
+                | fontIsCff2 f = case subset of
+                    Nothing -> Left [cff2Diagnostic fid path]
+                    Just program -> downgradedCffProgram fid path (IntSet.fromList (0 : gids)) program
+                | fontIsCff f = cffFontProgram fid path (IntSet.fromList (0 : gids)) (fromMaybe (fontBytes f) subset)
+                | otherwise = Right (P.TrueTypeProgram (fromMaybe (fontBytes f) subset))
           pure $
-            (if fontIsCff f then cffFontProgram fid path (IntSet.fromList (0 : gids)) program else Right (P.TrueTypeProgram program)) <&> \fontProgram ->
+            fontProgramResult <&> \fontProgram ->
               ( P.Font
                   { P.fontName = name,
                     P.fontProgram = fontProgram,
@@ -898,6 +902,21 @@ cffFontProgram fid path usedGlyphs program = case sfntTable "CFF " program of
       CidKeyedMissingComponent g -> diagnostic (seacCode SeacMissingComponent) Error at (seacMessage SeacMissingComponent <> glyphText g)
       CidKeyedUnreadable g -> diagnostic "G08108" Error at ("CFF の seac を CID キーの CFF に直せません: " <> glyphText g)
       CidKeyedMalformed -> diagnostic "G08108" Error at ("CFF の表を CID キーの CFF に直せません: " <> T.pack path)
+
+{- | Validate and convert a subsetted CFF2 font (root ADR 0745): it must
+contain a non-empty @CFF @ table, no @CFF2@ table, and no variation tables
+(@fvar@, @gvar@, @HVAR@, @MVAR@, @avar@). Any failure reports @G08019@ and
+never falls back to TrueType.
+-}
+downgradedCffProgram :: FileId -> FilePath -> IntSet -> BS.ByteString -> Either [Diagnostic] P.FontProgram
+downgradedCffProgram fid path usedGlyphs program
+  | hasTable "CFF "
+      && not (hasTable "CFF2")
+      && not (any hasTable ["fvar", "gvar", "HVAR", "MVAR", "avar"]) =
+      cffFontProgram fid path usedGlyphs program
+  | otherwise = Left [cff2Diagnostic fid path]
+  where
+    hasTable tag = maybe False (not . BS.null) (sfntTable tag program)
 
 -- | The bytes of one table of an sfnt (OpenType) font.
 sfntTable :: BS.ByteString -> BS.ByteString -> Maybe BS.ByteString

@@ -106,7 +106,7 @@ PDF を作るには必須です。
 フォントのライセンスの文書のパス（[code: ja-license]、[code: latin-license]）も同じです。
 Golem は、コンピューターに入っているフォントを探しません。
 フォントのライセンスが PDF への埋め込みを禁じていれば、エラー（G08004）になります[note: OpenType の仕様の OS/2 の表（[code: fsType]）。[code: https://learn.microsoft.com/en-us/typography/opentype/spec/os2]]。
-CFF2 の輪郭のフォント（可変フォントの [code: .otf] の多く）は PDF に埋め込めないので、PDF が使う役割に書くとエラー（G08019）になります。
+CFF2 の輪郭のフォント（可変の [code: .otf]）は PDF 埋め込み時に CFF へ変換し、失敗するとエラー（G08019）になります。
 TrueType の輪郭の可変フォント（[code: .ttf]）は、[code: instance] と [code: axes] で選んだ太さや幅に固定して PDF に埋め込みます。
 どちらも書かなければ、フォントの既定の太さや幅に固定します。
 フォントにない名前はエラー（G08110）、フォントにない軸はエラー（G08111）、軸の範囲の外の値はエラー（G08112）になります。

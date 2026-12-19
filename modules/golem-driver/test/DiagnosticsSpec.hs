@@ -7,9 +7,10 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.Char (isDigit)
 import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.IntSet qualified as IntSet
 import Data.List (isPrefixOf, isSuffixOf, nub, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
@@ -21,7 +22,7 @@ import Golem.Project (ProjectFailure (..))
 import Golem.Syntax
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Golem.Typeset (Assumed (..), fixpointWith)
-import Golem.Typeset.FontProvider (golemFontProvider)
+import Golem.Typeset.FontProvider (downgradedCffProgram, golemFontProvider)
 import Support
 import System.Directory (createDirectoryIfMissing, createFileLink, doesDirectoryExist, listDirectory)
 import System.FilePath ((</>))
@@ -1194,22 +1195,30 @@ outputDiagnosticTests =
       b <- buildMarksFiles (\o -> o {optFonts = golemFontProvider}) (Just (horizontalStyle <> "\n[fonts.body]\nja = \"fonts/r.otf\"\n")) [("fonts/r.otf", withFsType 0x0002 noto)]
       map diagCode (bErrors b) @?= [DiagnosticCode "G08004"]
       map diagMessage (bErrors b) @?= ["ライセンスが埋め込みを禁じているフォントです（fsType 0x0002）: fonts/r.otf"],
-    testCase "G08019: a CFF2 font stops the PDF, in golem build, golem check and golem preflight, but not HTML (golem-font ADR 0003)" $ do
+    testCase "root ADR 0745 I5, A1, A3: CFF2 converts to CFF for PDF, and failed conversion reports G08019" $ do
       cff2 <- BS.readFile "../golem-font/test/fonts/SourceSerif4Variable-Roman.otf"
       let style = horizontalStyle <> "\n[fonts.body]\nlatin = \"fonts/v.otf\"\n"
           files = [("fonts/v.otf", cff2)]
-          expected = ["CFF2 の輪郭のフォントは PDF に埋め込めません: fonts/v.otf。CFF か TrueType の輪郭のフォントを使ってください"]
+          expected = ["CFF2 のフォントを CFF へ変換できなかったため PDF に埋め込めません: fonts/v.otf"]
       b <- buildMarksFiles (\o -> o {optFonts = golemFontProvider}) (Just style) files
-      map diagMessage (bErrors b) @?= expected
-      map diagCode (bErrors b) @?= [DiagnosticCode "G08019"]
-      map (whereIs b) (bErrors b) @?= [(Just "style.toml", 0)]
-      bPdf b @?= Nothing
+      map diagCode (bErrors b) @?= []
+      case bPdf b of
+        Nothing -> assertFailure "expected PDF bytes"
+        Just pdf -> do
+          assertBool "embedded as CIDFontType0C" ("/Subtype /CIDFontType0C" `BS.isInfixOf` pdf)
+          assertBool "not embedded as CIDFontType2" (not ("/Subtype /CIDFontType2" `BS.isInfixOf` pdf))
       c <- buildMarksFiles (\o -> o {optFonts = golemFontProvider, optCheckOnly = True}) (Just style) files
-      map diagCode (bErrors c) @?= [DiagnosticCode "G08019"]
+      map diagCode (bErrors c) @?= []
       h <- buildMarksFiles (\o -> o {optFonts = golemFontProvider, optTargets = Just [TargetHtml]}) (Just style) files
       map diagCode (bErrors h) @?= []
       -- the pages and the style sheet, without the font: HTML names generic families by default (docs/adr/0423)
       length (bWritten h) @?= 3
+      -- Direct failure check: raw CFF2 input (has CFF2/fvar, no CFF ) fails with G08019.
+      case downgradedCffProgram (FileId 0) "fonts/v.otf" (IntSet.fromList [0]) cff2 of
+        Left ds -> do
+          map diagCode ds @?= [DiagnosticCode "G08019"]
+          map diagMessage ds @?= expected
+        Right _ -> assertFailure "expected G08019 for unconverted CFF2"
       withSystemTempDirectory "golem-cff2" $ \tmp -> do
         BS.writeFile (tmp </> "manifest.toml") miniManifest
         BS.writeFile (tmp </> "style.toml") style
@@ -1217,6 +1226,6 @@ outputDiagnosticTests =
         createDirectoryIfMissing True (tmp </> "fonts")
         BS.writeFile (tmp </> "fonts/v.otf") cff2
         p <- preflight (defaultPreflightOptions tmp)
-        map diagCode (filter isError (prDiagnostics p)) @?= [DiagnosticCode "G08019", DiagnosticCode "G09010"]
-        assertBool "no PDF" (isNothing (prPdf p))
+        assertBool (show (map diagCode (filter isError (prDiagnostics p)))) (DiagnosticCode "G08019" `notElem` map diagCode (prDiagnostics p))
+        assertBool "PDF written" (isJust (prPdf p))
   ]

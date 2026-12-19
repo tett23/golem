@@ -1,6 +1,6 @@
 # ADR 0745: sofel で CFF2 可変フォントを CFF へ変換して PDF に埋め込む
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

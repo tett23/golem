@@ -833,9 +833,15 @@ uint8_t *golem_font_subset(golem_font *f, const uint32_t *gids, int n, size_t *o
   sofel_subset_input_t *input = NULL;
   uint8_t *out = NULL;
   sofel_bytes_t bytes = {NULL, 0};
+  uint32_t flags = SOFEL_SUBSET_FLAGS_RETAIN_GIDS | (f->cff2 ? SOFEL_SUBSET_FLAGS_DOWNGRADE_CFF2 : 0u);
+  int pinned = 0;
   if ((f->bare_cff && !f->cff) || sofel_subset_input_create(&input) != SOFEL_OK) return NULL;
-  if (pin_axes(f, input) != 0 ||
-      sofel_subset_input_set_flags(input, SOFEL_SUBSET_FLAGS_RETAIN_GIDS) != SOFEL_OK)
+  /* Downgrading CFF2 requires every axis to be pinned (root ADR 0745). */
+  pinned = (f->cff2 && f->ncoords == 0)
+    ? (sofel_subset_input_pin_all_axes_to_default(input, f->font) == SOFEL_OK ? 0 : -1)
+    : pin_axes(f, input);
+  if (pinned != 0 ||
+      sofel_subset_input_set_flags(input, flags) != SOFEL_OK)
     goto done;
   for (int i = 0; i < n; ++i)
     if (sofel_subset_input_set_add(input, SOFEL_SUBSET_SET_GLYPHS, gids[i]) != SOFEL_OK)

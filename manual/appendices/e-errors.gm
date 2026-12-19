@@ -1465,11 +1465,11 @@ PDF を組むときに出るエラーです。
   メッセージに出る最小と最大のあいだの値を書いてください。
   [code: golem build] の PDF と [code: golem check] と [code: golem preflight] で出ます。
   HTML と EPUB では出ません。
-= [strong: G08019 [code: CFF2 の輪郭のフォントは PDF に埋め込めません: …]]
-  PDF が使う役割に、CFF2 の輪郭のフォント（可変フォントの [code: .otf] の多く）を書いています。
-  同じ書体の、CFF の輪郭の版（可変でない [code: .otf]）か TrueType の輪郭の版（[code: .ttf]）に替えてください。
+= [strong: G08019 [code: CFF2 のフォントを CFF へ変換できなかったため PDF に埋め込めません: …]]
+  CFF2 の輪郭のフォントを PDF へ埋め込むための CFF 変換に失敗したか、変換後のテーブル検査に落ちました。
+  フォントのファイルを配布元から取り直すか、同じ書体の CFF の輪郭の版（可変でない [code: .otf]）か TrueType の輪郭の版（[code: .ttf]）に替えてください。
   Source Serif 4 なら、[code: SourceSerif4-Regular.otf] か [code: SourceSerif4Variable-Roman.ttf] です。
-  [code: golem build] の PDF と [code: golem check] と [code: golem preflight] で出ます。HTML と EPUB では出ません。
+  [code: golem build] の PDF と [code: golem preflight] で出ます。HTML と EPUB では出ません。
 = [strong: G08100 [code: フォントにグリフのない文字です: …]]（[code: --profile dev] では警告。PDF/X-4 の PDF ではエラー）
   フォントが持っていない文字があり、PDF では空の箱などで表示されます。
   その文字を持つフォントを [code: style.toml] の [code: \[fonts\]] に書くか、文字を替えてください。

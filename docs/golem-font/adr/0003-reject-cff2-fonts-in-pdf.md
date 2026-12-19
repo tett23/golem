@@ -1,6 +1,6 @@
 # ADR 0003: CFF2 のフォントを PDF の組版で拒む
 
-Status: accepted
+Status: superseded [{"part":"PDF で CFF2 のフォントを無条件に拒む決まり","by":["docs/adr/0745-embed-cff2-variable-fonts-via-sofel.md"]}]
 
 ## 文脈
 
