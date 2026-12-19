@@ -1,10 +1,11 @@
 # Lean の依存関係
 
-この文書は、二つの範囲の Lean の公理、定理、定義と依存関係をまとめる。
+この文書は、三つの範囲の Lean の公理、定理、定義と依存関係をまとめる。
 
 - 原稿変換の範囲は、`experiments/manuscript-conversion-proof/Conversion.lean` の名前付き定理 9 個とその前提である（[root ADR 0679](adr/0679-verify-manuscript-conversion.md)）。調べたのは、コミット `42dd4f5dd` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-18 である。
 - 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel`、`LineBreakingFacts` と `LineBreaking` の三つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第二段）。調べたのは、コミット `a7cd5ed38` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-15 である。
-- Lean は、どちらも 4.7.0 を使った。
+- ページ分割の橋渡しの範囲は、`experiments/pagination-proof/` の `CaptionBreakBridge`、`AlloyManuscriptBridge` と `CausalWrapBridge` の三つのモジュール（定理 21 個）である（[root ADR 0352](adr/0352-prove-pagination-in-lean.md) 第 1 マイルストーン）。調べたのは、コミット `90c4c2ad4` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-19 である。
+- Lean は、いずれも 4.7.0 を使った。
 
 ## 公理の一覧
 
@@ -14,11 +15,11 @@
 入力の前提は、結論 C1 と C4 と補題 L11 と L12 の仮定 `WellFormed` に置く（「行分割の前提とモデルの根拠」の節）。
 ほかの結論は、分割が成功したこと（`breakParagraph = some bs`）を仮定する。
 
-原稿変換（9 個）と行分割（25 個）のすべての定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にあり、追加の公理と `sorryAx` は使わない。
+原稿変換（9 個）、行分割（25 個）とページ分割の橋渡し 3 モジュール（21 個）のすべての定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にあり、追加の公理と `sorryAx` は使わない。ページ分割の橋渡しでは、`HsBreakSpec`、`ColumnRefinement`、`CausalWrapSpec` の各構造体を定理の引数として受け取り、大域公理は追加しない。
 
 ## モジュールの依存図
 
-対象は四つのモジュールである。
+対象は七つの証明モジュール（および橋渡し 3 モジュールが取り込む既存モジュール）である。
 凡例を次に示す。
 
 - 実線は、使う側のモジュールが依存先のモジュールを取り込むことを表す。
@@ -29,6 +30,12 @@ flowchart TB
   module3["LineBreaking"]
   module2["LineBreakingModel"] --> module4["LineBreakingFacts"]
   module4 --> module3
+  pBase["Pagination"] --> cbb["CaptionBreakBridge"]
+  pBase --> amb["AlloyManuscriptBridge"]
+  wBase["Whole"] --> amb
+  jrs["JobsRunsStanza"] --> cwb["CausalWrapBridge"]
+  cse["CausalStanzaEntries"] --> cwb
+  cpe["CausalProbeEntries"] --> cwb
 ```
 
 ## Conversion
@@ -428,14 +435,183 @@ flowchart TB
   L16 --> C9
 ```
 
+## CaptionBreakBridge
+
+目的は [root ADR 0352](adr/0352-prove-pagination-in-lean.md) の不変条件 1 と 2 について、Haskell の `Golem.Layout.KnuthPlass.breakParagraph` の仕様を表す `HsBreakSpec` を、`Pagination.lean` の `GolemPagination.captionCompared` へ橋渡しすることである。定理は 8 個で、結論は 6 個、補題は 2 個である。`hsPass_eq` は `funext` 経由で `Quot.sound` を使い、`I1_hs_breaks_match_history`、`I1_hs_compared_total`、`I2_hs_caption_diagnostic_bridge`、`I2_hs_caption_figure_bridge` は `Pagination.lean` の各定理経由で `propext`、`Classical.choice`、`Quot.sound` を使う。
+
+### 結論の定理
+
+- `hsPass_eq`（76 行）: `spec.step` と `spec.pick` で駆動する 1 パス `hsPass` が `captionPass` と一致することを示す（不変条件 1 のパス単位の対応）。
+- `I1_hs_breaks_match_history`（91 行）: `spec.run` が返した分割結果が `captionCompared` および最終分割位置を含む履歴全体と一致し、元の箱を順序通りに `node.lineCount` 行へ組めることを示す（不変条件 1）。
+- `I1_hs_breaks_deterministic`（108 行）: 等しい引数と項目列に対して `spec.run` が等しい結果を返すことを示す（不変条件 1）。
+- `I1_hs_compared_total`（115 行）: 強制改行ペナルティで終わる項目列で `spec.run` が必ず `some (pass, node)` を返すことを示す（不変条件 1）。
+- `I2_hs_caption_diagnostic_bridge`（125 行）: `spec.run` の分割結果が組む行数で、空きグリッド行数の超過と診断 G07038 が同値になることを示す（不変条件 2）。
+- `I2_hs_caption_figure_bridge`（140 行）: キャプションのグリッド行数が容量以上なら `fitCaptionedFigure` が `none`（G07038）、未満なら残りの高さに収まる図の奥行きを返すことを示す（不変条件 2）。
+
+### 補題
+
+| 名前 | 役割 | 使われる先 | 行 | 公理閉包 |
+| --- | --- | --- | --- | --- |
+| `hsScanFuel_eq` | 燃料付き走査が `captionScanFuel` と一致する | `hsPass_eq` | 64 | なし |
+| `hsRun_eq_compared` | `spec.run` が `captionCompared` と一致する | `I1_hs_breaks_match_history`, `I1_hs_compared_total`, `I2_hs_caption_diagnostic_bridge`, `I2_hs_caption_figure_bridge` | 83 | なし |
+
+### 定理の図
+
+凡例: 点線は公理を最初に持ち込む定理への依存、実線は定理間の直接の参照を表す。
+
+```mermaid
+flowchart TB
+  subgraph axioms["公理"]
+    a_prop["propext"]
+    a_choice["Classical.choice"]
+    a_quot["Quot.sound"]
+  end
+  scan["hsScanFuel_eq"]
+  run["hsRun_eq_compared"]
+  pass["hsPass_eq"]
+  det["I1_hs_breaks_deterministic"]
+  hist["I1_hs_breaks_match_history"]
+  tot["I1_hs_compared_total"]
+  diag["I2_hs_caption_diagnostic_bridge"]
+  fig["I2_hs_caption_figure_bridge"]
+  scan --> pass
+  a_quot -.-> pass
+  run --> hist
+  run --> tot
+  run --> diag
+  run --> fig
+  a_prop -.-> hist
+  a_choice -.-> hist
+  a_quot -.-> hist
+  a_prop -.-> tot
+  a_choice -.-> tot
+  a_quot -.-> tot
+  a_prop -.-> diag
+  a_choice -.-> diag
+  a_quot -.-> diag
+  a_prop -.-> fig
+  a_choice -.-> fig
+  a_quot -.-> fig
+```
+
+## AlloyManuscriptBridge
+
+目的は [root ADR 0352](adr/0352-prove-pagination-in-lean.md) の不変条件 3、4、5 について、`Pagination.lean` の転写済み Alloy 命題（`GolemPagination.Alloy`）と `Whole.lean` の原稿状態機械（`WholePagination`）を `ColumnRefinement` を介して橋渡しすることである。定理は 8 個で、すべて結論の定理である（モジュール内での相互参照はない）。全定理が `Pagination.lean` または `Whole.lean` の既存定理を経由して `propext`、`Classical.choice`、`Quot.sound` に依存し、`sorryAx` は使わない。
+
+### 結論の定理
+
+- `refinement_input_bounds`（36 行）: `ref.valid_input` が返す `AlloyInput` が `1 ≤ cap` と `used ≤ cap` を満たすことを示す（不変条件 3）。
+- `I3_manuscript_figure_order_bridge`（45 行）: 正の容量の下で `alloyConflict inp alloyFigure alloyOrder = false` を示す（不変条件 3）。
+- `I3_manuscript_recto_kept_bridge`（53 行）: 奇数ページ指定見出しが `Alloy.I3_rectoKept` を満たすことを示す（不変条件 3）。
+- `I2_manuscript_tall_figure_distinguished`（69 行）: 縮小前の反例 `Alloy.I2_tallFigure` と縮小後の `fitCaptionedFigure` による収まりを対比して示す（不変条件 2 と 3）。
+- `I3_manuscript_keep_none_bridge`（87 行）: `alloyKeepsFact` を満たす保持指定に対して `Alloy.I3_keepNone` を接続する（不変条件 3）。
+- `I3_manuscript_need_bridge`（101 行）: `Alloy.I3_needSpaceNone` と `Alloy.I3_needMoreNone` を同時に接続する（不変条件 3）。
+- `I4_manuscript_placeAll_terminates`（120 行）: 有限の `fs` に対して `closePage env (placeAll env st fs)` が結果を持つことを示す（不変条件 4）。
+- `I5_manuscript_text_preserved`（128 行）: `closePage env (placeAll env st fs)` の出力テキストが `text st ++ sourceText fs` に一致することを示す（不変条件 5）。
+
+### 補題
+
+モジュール内にほかの定理から参照される補題はない。
+
+### 定理の図
+
+凡例: 点線は公理を最初に持ち込む定理への依存を表す。モジュール内の定理間の実線参照はない。
+
+```mermaid
+flowchart TB
+  subgraph axioms["公理"]
+    a_prop["propext"]
+    a_choice["Classical.choice"]
+    a_quot["Quot.sound"]
+  end
+  b["refinement_input_bounds"]
+  fo["I3_manuscript_figure_order_bridge"]
+  rk["I3_manuscript_recto_kept_bridge"]
+  tf["I2_manuscript_tall_figure_distinguished"]
+  kn["I3_manuscript_keep_none_bridge"]
+  nb["I3_manuscript_need_bridge"]
+  tm["I4_manuscript_placeAll_terminates"]
+  tp["I5_manuscript_text_preserved"]
+  a_prop -.-> b
+  a_choice -.-> b
+  a_quot -.-> b
+  a_prop -.-> fo
+  a_choice -.-> fo
+  a_quot -.-> fo
+  a_prop -.-> rk
+  a_choice -.-> rk
+  a_quot -.-> rk
+  a_prop -.-> tf
+  a_choice -.-> tf
+  a_quot -.-> tf
+  a_prop -.-> kn
+  a_choice -.-> kn
+  a_quot -.-> kn
+  a_prop -.-> nb
+  a_choice -.-> nb
+  a_quot -.-> nb
+  a_prop -.-> tm
+  a_choice -.-> tm
+  a_quot -.-> tm
+  a_prop -.-> tp
+  a_choice -.-> tp
+  a_quot -.-> tp
+```
+
+## CausalWrapBridge
+
+目的は [root ADR 0352](adr/0352-prove-pagination-in-lean.md) の不変条件 3 と 5 について、`JobsRunsStanza`（連の結合と `CA` 保存）、`CausalStanzaEntries`（連と受理処理の回り込み安全性）、`CausalProbeEntries`（探索処理の回り込み安全性）を `CausalWrapSpec` で統合することである。定理は 5 個で、結論は 1 個、補題は 4 個である。全定理が `propext`、`Classical.choice`、`Quot.sound` の範囲にあり、`sorryAx` は使わない。
+
+### 結論の定理
+
+- `I3_I5_causal_wrap_bridge`（94 行）: `spec.cursor` からの `stanzaEntriesSafe` と `probeEntriesSafe`、および連結合後のフロー列に対する `Joined` と `CA` を同時に示す（不変条件 3 と 5）。
+
+### 補題
+
+| 名前 | 役割 | 使われる先 | 行 | 公理閉包 |
+| --- | --- | --- | --- | --- |
+| `spec_cursor_ready` | `beginWrap` 直後の `spec.cursor` が `WrapReady` を満たす | `I3_causal_wrap_stanza_safe`, `I3_causal_wrap_probe_safe` | 45 | `propext`, `Classical.choice`, `Quot.sound` |
+| `I3_causal_wrap_stanza_safe` | 再帰的な連と受理の入口が `WrapReady` を保つ | `I3_I5_causal_wrap_bridge` | 52 | `propext`, `Classical.choice`, `Quot.sound` |
+| `I3_causal_wrap_probe_safe` | 探索と探索鎖の入口が `WrapReady` を保つ | `I3_I5_causal_wrap_bridge` | 63 | `propext`, `Classical.choice`, `Quot.sound` |
+| `I5_stanza_join_keeps_wrapped` | 継続行の連結合が `Joined` と `CA` を保つ | `I3_I5_causal_wrap_bridge` | 75 | `propext`, `Classical.choice`, `Quot.sound` |
+
+### 定理の図
+
+凡例: 点線は公理を最初に持ち込む定理への依存、実線は定理間の直接の参照を表す。
+
+```mermaid
+flowchart TB
+  subgraph axioms["公理"]
+    a_prop["propext"]
+    a_choice["Classical.choice"]
+    a_quot["Quot.sound"]
+  end
+  cr["spec_cursor_ready"]
+  ss["I3_causal_wrap_stanza_safe"]
+  ps["I3_causal_wrap_probe_safe"]
+  sj["I5_stanza_join_keeps_wrapped"]
+  br["I3_I5_causal_wrap_bridge"]
+  a_prop -.-> cr
+  a_choice -.-> cr
+  a_quot -.-> cr
+  a_prop -.-> sj
+  a_choice -.-> sj
+  a_quot -.-> sj
+  cr --> ss
+  cr --> ps
+  ss --> br
+  ps --> br
+  sj --> br
+```
+
 ## `sorry` の位置と感染
 
-`experiments/line-breaking-proof/check.sh --complete` の出力から、行分割の三つのモジュールと原稿変換の `Conversion` に `sorry`、`admit` と `sorryAx` はなく、`sorryAx` に依存する定理もない。
-承認した行分割の 25 個の定理と原稿変換の 9 個の定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にある。
+`experiments/line-breaking-proof/check.sh --complete` と `experiments/pagination-proof/check.sh`（および `#print axioms` 検査）の出力から、行分割の三つのモジュール、原稿変換の `Conversion`、ページ分割の橋渡しの三つのモジュール（`CaptionBreakBridge`、`AlloyManuscriptBridge`、`CausalWrapBridge`）に `sorry`、`admit` と `sorryAx` はなく、`sorryAx` に依存する定理もない。
+承認した行分割の 25 個の定理、原稿変換の 9 個の定理、ページ分割の橋渡しの 21 個の定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にある。
 
 ## 未確認の範囲
 
-未確認のモジュールはない。
+`experiments/pagination-proof/SeparatorFreeHold.lean` は本 PR には含めていない。`free_hold_uniq_of_chain` と `I3_free_separator_hold_no_error` が `namespace WholePagination.SeparatorFreeHold` 内に置かれているため、無修飾の `slotIds` が `WholePagination.Separator.slotIds`（`Separator.lean:999`、複数行見出しを `(List.range c).map (i + ·)` に展開）ではなく `WholePagination.slotIds`（`Whole.lean:1431`、見出しを `[i]` のみに圧縮）へ解決され、`Separator.slotsIds` および `Separator.once_of_uniq` と食い違う。スケルトン命題の修正（`slotIds` を `Separator.slotIds` に明示）について設計承認を得た後に別 PR で証明・組み込みを行う（`Separator.slotIds` へ変更した一時コピーでは 7 定理すべてがエラー 0 で通ることを確認済み）。
 原稿変換では、認識器による種別と UTF-8 境界の選択、実際の Haskell とこのモデルの対応（[root ADR 0679](adr/0679-verify-manuscript-conversion.md) の四つの入力種別の照合テストで確認する範囲）、対応構文の意味保存はこの型検査からは導けない。
 行分割では、Haskell の `breakParagraph` とモデルの対応はこの型検査からは導けない。
 対応は書き写しによるもので、`root_adr0670_a1_model`（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md)）が `experiments/line-breaking-proof/model-cases.txt` の段落（空段落、行長ちょうど、禁則、強制の分割、単独の長い箱）で実装とモデルの分割点と段階を比べるだけである。
