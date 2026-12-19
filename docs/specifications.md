@@ -11858,6 +11858,17 @@ LSP は、最後の変更から一定の時間を待ってから、変わった�
 diagnostics は、評価で内容を変えたファイルと、diagnostics が最後に送ったものと違うファイルにだけ送る。
 diagnostics がなくなったファイルには空の列を送り、一度も diagnostics を持たなかったファイルには送らない。
 
+#### 単独 `.emet` の diagnostics
+
+プロジェクトが読み込んだ `.emet` の集合に含まれない単独の `.emet` ファイルは、ファイルごとに独立して `ideLint` で検査し、`textDocument/publishDiagnostics` で diagnostics を返す（[root ADR 0754](adr/0754-publish-diagnostics-for-standalone-emet-in-lsp.md)）。
+prelude 行の diagnostics は元ファイルの末尾へ写像し、誤りがなければ空の列を送る。
+ファイルを閉じると diagnostics を取り下げるため空の列を送る。
+`ideLint` が失敗した場合もサーバーは停止せず、空の列を返して `wsLastFunctions` は変えない。
+
+プロジェクトを読み込めず、報告するエラーが `G03016`（`manifest.toml がありません`）だけから成り、かつ開いているファイルが空でなく `.emet` ファイルだけを含むときは、`manifest.toml` 宛の `G03016` を抑止する。
+既出の `G03016` があれば空の列を送って取り下げる。
+`G03016` 以外のエラーがあるとき、または `.gm` ファイルや `manifest.toml` などの非 `.emet` ファイルが開かれているときは、`manifest.toml` 宛の diagnostics を抑止しない。
+
 LSP は、`@table` が参照する表のファイルの変更を受けても評価し直す（[golem-eval ADR 0004](golem-eval/adr/0004-tsv-tables.md)）。
 クライアントが `workspace/didChangeWatchedFiles` の動的な登録を申し出れば、最後の評価で読んだ表のファイルのパスを、プロジェクトのルートを基準にした `RelativePattern` で登録する。
 複数のプロジェクトを受け持つ接続では、すべてのプロジェクトの表のファイルを一つの登録にまとめる。

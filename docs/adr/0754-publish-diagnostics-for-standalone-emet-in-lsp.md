@@ -1,6 +1,6 @@
 # ADR 0754: `manifest.toml` がない環境でも単独 `.emet` の diagnostics を `publishDiagnostics` で返す
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

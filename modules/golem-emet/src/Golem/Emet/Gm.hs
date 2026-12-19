@@ -17,6 +17,7 @@ module Golem.Emet.Gm
     embedSeparatorFunction,
     embedFilterOf,
     embedBookFilterOf,
+    embedDiagToGolem,
   )
 where
 
