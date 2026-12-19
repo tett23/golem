@@ -15,7 +15,8 @@
 入力の前提は、結論 C1 と C4 と補題 L11 と L12 の仮定 `WellFormed` に置く（「行分割の前提とモデルの根拠」の節）。
 ほかの結論は、分割が成功したこと（`breakParagraph = some bs`）を仮定する。
 
-原稿変換（9 個）、行分割（25 個）とページ分割の橋渡し 3 モジュール（21 個）のすべての定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にあり、追加の公理と `sorryAx` は使わない。ページ分割の橋渡しでは、`HsBreakSpec`、`ColumnRefinement`、`CausalWrapSpec` の各構造体を定理の引数として受け取り、大域公理は追加しない。
+原稿変換（9 個）、行分割（25 個）とページ分割の橋渡し 3 モジュール（21 個）のすべての定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にあり、追加の公理と `sorryAx` は使わない。
+ページ分割の橋渡しでは、`HsBreakSpec`、`ColumnRefinement`、`CausalWrapSpec` の各構造体を定理の引数として受け取り、大域公理は追加しない。
 
 ## モジュールの依存図
 
@@ -437,7 +438,9 @@ flowchart TB
 
 ## CaptionBreakBridge
 
-目的は [root ADR 0352](adr/0352-prove-pagination-in-lean.md) の不変条件 1 と 2 について、Haskell の `Golem.Layout.KnuthPlass.breakParagraph` の仕様を表す `HsBreakSpec` を、`Pagination.lean` の `GolemPagination.captionCompared` へ橋渡しすることである。定理は 8 個で、結論は 6 個、補題は 2 個である。`hsPass_eq` は `funext` 経由で `Quot.sound` を使い、`I1_hs_breaks_match_history`、`I1_hs_compared_total`、`I2_hs_caption_diagnostic_bridge`、`I2_hs_caption_figure_bridge` は `Pagination.lean` の各定理経由で `propext`、`Classical.choice`、`Quot.sound` を使う。
+目的は [root ADR 0352](adr/0352-prove-pagination-in-lean.md) の不変条件 1 と 2 について、Haskell の `Golem.Layout.KnuthPlass.breakParagraph` の仕様を表す `HsBreakSpec` を、`Pagination.lean` の `GolemPagination.captionCompared` へ橋渡しすることである。
+定理は 8 個で、結論は 6 個、補題は 2 個である。
+`hsPass_eq` は `funext` 経由で `Quot.sound` を使い、`I1_hs_breaks_match_history`、`I1_hs_compared_total`、`I2_hs_caption_diagnostic_bridge`、`I2_hs_caption_figure_bridge` は `Pagination.lean` の各定理経由で `propext`、`Classical.choice`、`Quot.sound` を使う。
 
 ### 結論の定理
 
@@ -452,7 +455,7 @@ flowchart TB
 
 | 名前 | 役割 | 使われる先 | 行 | 公理閉包 |
 | --- | --- | --- | --- | --- |
-| `hsScanFuel_eq` | 燃料付き走査が `captionScanFuel` と一致する | `hsPass_eq` | 64 | なし |
+| `hsScanFuel_eq` | fuel 付き走査が `captionScanFuel` と一致する | `hsPass_eq` | 64 | なし |
 | `hsRun_eq_compared` | `spec.run` が `captionCompared` と一致する | `I1_hs_breaks_match_history`, `I1_hs_compared_total`, `I2_hs_caption_diagnostic_bridge`, `I2_hs_caption_figure_bridge` | 83 | なし |
 
 ### 定理の図
@@ -496,7 +499,9 @@ flowchart TB
 
 ## AlloyManuscriptBridge
 
-目的は [root ADR 0352](adr/0352-prove-pagination-in-lean.md) の不変条件 3、4、5 について、`Pagination.lean` の転写済み Alloy 命題（`GolemPagination.Alloy`）と `Whole.lean` の原稿状態機械（`WholePagination`）を `ColumnRefinement` を介して橋渡しすることである。定理は 8 個で、すべて結論の定理である（モジュール内での相互参照はない）。全定理が `Pagination.lean` または `Whole.lean` の既存定理を経由して `propext`、`Classical.choice`、`Quot.sound` に依存し、`sorryAx` は使わない。
+目的は [root ADR 0352](adr/0352-prove-pagination-in-lean.md) の不変条件 3、4、5 について、`Pagination.lean` の転写済み Alloy 命題（`GolemPagination.Alloy`）と `Whole.lean` の原稿状態遷移モデル（`WholePagination`）を `ColumnRefinement` を介して橋渡しすることである。
+定理は 8 個で、すべて結論の定理である（モジュール内での相互参照はない）。
+全定理が `Pagination.lean` または `Whole.lean` の既存定理を経由して `propext`、`Classical.choice`、`Quot.sound` に依存し、`sorryAx` は使わない。
 
 ### 結論の定理
 
@@ -515,7 +520,8 @@ flowchart TB
 
 ### 定理の図
 
-凡例: 点線は公理を最初に持ち込む定理への依存を表す。モジュール内の定理間の実線参照はない。
+凡例: 点線は公理を最初に持ち込む定理への依存を表す。
+モジュール内の定理間の実線参照はない。
 
 ```mermaid
 flowchart TB
@@ -560,7 +566,9 @@ flowchart TB
 
 ## CausalWrapBridge
 
-目的は [root ADR 0352](adr/0352-prove-pagination-in-lean.md) の不変条件 3 と 5 について、`JobsRunsStanza`（連の結合と `CA` 保存）、`CausalStanzaEntries`（連と受理処理の回り込み安全性）、`CausalProbeEntries`（探索処理の回り込み安全性）を `CausalWrapSpec` で統合することである。定理は 5 個で、結論は 1 個、補題は 4 個である。全定理が `propext`、`Classical.choice`、`Quot.sound` の範囲にあり、`sorryAx` は使わない。
+目的は [root ADR 0352](adr/0352-prove-pagination-in-lean.md) の不変条件 3 と 5 について、`JobsRunsStanza`（連の結合と `CA` 保存）、`CausalStanzaEntries`（連と受理処理の回り込み安全性）、`CausalProbeEntries`（探索処理の回り込み安全性）を `CausalWrapSpec` で統合することである。
+定理は 5 個で、結論は 1 個、補題は 4 個である。
+全定理が `propext`、`Classical.choice`、`Quot.sound` の範囲にあり、`sorryAx` は使わない。
 
 ### 結論の定理
 
@@ -611,7 +619,9 @@ flowchart TB
 
 ## 未確認の範囲
 
-`experiments/pagination-proof/SeparatorFreeHold.lean` は本 PR には含めていない。`free_hold_uniq_of_chain` と `I3_free_separator_hold_no_error` が `namespace WholePagination.SeparatorFreeHold` 内に置かれているため、無修飾の `slotIds` が `WholePagination.Separator.slotIds`（`Separator.lean:999`、複数行見出しを `(List.range c).map (i + ·)` に展開）ではなく `WholePagination.slotIds`（`Whole.lean:1431`、見出しを `[i]` のみに圧縮）へ解決され、`Separator.slotsIds` および `Separator.once_of_uniq` と食い違う。スケルトン命題の修正（`slotIds` を `Separator.slotIds` に明示）について設計承認を得た後に別 PR で証明・組み込みを行う（`Separator.slotIds` へ変更した一時コピーでは 7 定理すべてがエラー 0 で通ることを確認済み）。
+`experiments/pagination-proof/SeparatorFreeHold.lean` は本 PR には含めていない。
+`free_hold_uniq_of_chain` と `I3_free_separator_hold_no_error` が `namespace WholePagination.SeparatorFreeHold` 内に置かれているため、無修飾の `slotIds` が `WholePagination.Separator.slotIds`（`Separator.lean:999`、複数行見出しを `(List.range c).map (i + ·)` に展開）ではなく `WholePagination.slotIds`（`Whole.lean:1431`、見出しを `[i]` のみに圧縮）へ解決され、`Separator.slotsIds` および `Separator.once_of_uniq` と食い違う。
+スケルトン命題の修正（`slotIds` を `Separator.slotIds` に明示）について設計承認を得た後に別 PR で証明と組み込みを行う（`Separator.slotIds` へ変更した一時コピーでは 7 定理すべてがエラー 0 で通ることを確認済み）。
 原稿変換では、認識器による種別と UTF-8 境界の選択、実際の Haskell とこのモデルの対応（[root ADR 0679](adr/0679-verify-manuscript-conversion.md) の四つの入力種別の照合テストで確認する範囲）、対応構文の意味保存はこの型検査からは導けない。
 行分割では、Haskell の `breakParagraph` とモデルの対応はこの型検査からは導けない。
 対応は書き写しによるもので、`root_adr0670_a1_model`（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md)）が `experiments/line-breaking-proof/model-cases.txt` の段落（空段落、行長ちょうど、禁則、強制の分割、単独の長い箱）で実装とモデルの分割点と段階を比べるだけである。
