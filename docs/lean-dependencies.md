@@ -1,10 +1,11 @@
 # Lean の依存関係
 
-この文書は、二つの範囲の Lean の公理、定理、定義と依存関係をまとめる。
+この文書は、三つの範囲の Lean の公理、定理、定義と依存関係をまとめる。
 
 - 原稿変換の範囲は、`experiments/manuscript-conversion-proof/Conversion.lean` の名前付き定理 9 個とその前提である（[root ADR 0679](adr/0679-verify-manuscript-conversion.md)）。調べたのは、コミット `42dd4f5dd` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-18 である。
 - 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel`、`LineBreakingFacts` と `LineBreaking` の三つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第二段）。調べたのは、コミット `a7cd5ed38` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-15 である。
-- Lean は、どちらも 4.7.0 を使った。
+- パーサーとフォーマッターの往復証明の第 1 マイルストーンの範囲は、`experiments/parser-fmt-proof/grammar/FullRoundTrip.lean` の名前付き定理 7 個である（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) および [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md)）。調べたのは、コミット `90c4c2ad4` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-19 である。
+- Lean は、すべて 4.7.0 を使った。
 
 ## 公理の一覧
 
@@ -14,11 +15,12 @@
 入力の前提は、結論 C1 と C4 と補題 L11 と L12 の仮定 `WellFormed` に置く（「行分割の前提とモデルの根拠」の節）。
 ほかの結論は、分割が成功したこと（`breakParagraph = some bs`）を仮定する。
 
-原稿変換（9 個）と行分割（25 個）のすべての定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にあり、追加の公理と `sorryAx` は使わない。
+原稿変換（9 個）、行分割（25 個）、および `FullRoundTrip`（7 個）のすべての定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にあり、追加の公理と `sorryAx` は使わない。
+`FullRoundTrip` の `RenderRoundTripWitness` はグローバルな公理ではなく、`I1_I2_render_round_trip` の明示的な引数である。
 
 ## モジュールの依存図
 
-対象は四つのモジュールである。
+対象は五つの対象モジュール（および `FullRoundTrip` が取り込む四つの既存具象モジュール）である。
 凡例を次に示す。
 
 - 実線は、使う側のモジュールが依存先のモジュールを取り込むことを表す。
@@ -29,6 +31,10 @@ flowchart TB
   module3["LineBreaking"]
   module2["LineBreakingModel"] --> module4["LineBreakingFacts"]
   module4 --> module3
+  cst["CstRender"] --> frt["FullRoundTrip"]
+  args["Arguments"] --> frt
+  ev["Eval"] --> frt
+  tbl["Table"] --> frt
 ```
 
 ## Conversion
@@ -428,10 +434,75 @@ flowchart TB
   L16 --> C9
 ```
 
+## FullRoundTrip
+
+目的は、[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) の第 1 マイルストーンとして、`experiments/parser-fmt-proof/` 内の既存具象モジュール（`CstRender`、`Arguments`、`Eval`、`Table`）を一つの入口モジュールへ接続し、7 個の定理を `sorry` ゼロと新規公理ゼロで証明することである。
+ファイルは `experiments/parser-fmt-proof/grammar/FullRoundTrip.lean`、名前空間は `FullRoundTrip` である。
+結論は 7 個、補題は 0 個である。
+`verify-full-round-trip.mjs` を `experiments/parser-fmt-proof/grammar/test.mjs` に組み込み、夜間検証で 7 定理のコンパイルと公理閉包を検査する。
+
+### 定義と設計境界
+
+- 具象関数ラッパー（`parseWithGrammar`、`renderCst`、`checkArguments`、`formatSourceExpr`、`evalSourceExpr`、`formatTableBytes`、`readCheckedTable`）はそれぞれ `PegModel.recognizeEnv`、`CstRender.render`、`ArgumentDiagnostics.check`、`GolemEval.format`、`GolemEval.eval`、`TableFormat.formatTable`、`TableFormat.checkedTableRows` に直接委譲する。
+- `RenderRoundTripWitness` は `hl`（可逆描画）と `parseSound`（再パース健全性）を束ねた構造体であり、この二つだけで証明できる境界を `I1_I2_render_round_trip` のみに限定している。
+- `I9_I10_table_round_trip` について、設計スケルトンの元のシグネチャには [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md) の前提 `first : canonical.head? ≠ some TableFormat.bom` が抜けており、`csv = false`、`canonical = bytes = [TableFormat.bom, TableFormat.bom]` が反例になる（`stripBOM` は先頭の連続 BOM をすべて除くのに対し、`skipFileMarker` は一つだけ除くため、整形後は `.error "G02085"`、整形前は `.ok [[[bom]]]` になることを Lean 4.7.0 で `propext` と `Quot.sound` のみで検証済み）。本モジュールでは `TableFormat.I9_checkedRowsAfterFormat` と同じ `first` 前提を明示的に追加して証明した。
+
+#### 結論の定理
+
+| 定理 | 命題と役割 | 依存先（定理） | 公理閉包 | 行 |
+| --- | --- | --- | --- | --- |
+| I1_I2_render_round_trip | `RenderRoundTripWitness` の下での CST 描画往復と再パース健全性 | なし（引数 `w.hl`, `w.parseSound`） | `propext`, `Classical.choice`, `Quot.sound` | 87 |
+| I2_expr_comment_preserved | `GolemEval.format` が `withoutWhitespace` を保存する | `GolemEval.I2_expressionCommentPlacement` | `propext` | 98 |
+| I3_expr_format_idempotent | `GolemEval.format` の冪等性 | `GolemEval.I3_expressionFormatIdempotent` | `propext` | 105 |
+| I3_table_format_idempotent | `TableFormat.formatTable` の冪等性 | `TableFormat.tableIdempotent` | `propext`, `Classical.choice`, `Quot.sound` | 111 |
+| I5_expr_eval_preserved | 同じ上限と環境の下での `GolemEval.format` 前後の評価結果一致 | `GolemEval.I5_eval_format` | `propext` | 118 |
+| I6_I8_argument_diagnostics_ordered | `ArgumentDiagnostics.check` の原稿順と不足引数の宣言順 | `ArgumentDiagnostics.checkInSourceOrder`, `ArgumentDiagnostics.I8_checkedMissingInDeclarationOrder` | `propext`, `Quot.sound`, `Classical.choice` | 127 |
+| I9_I10_table_round_trip | 先頭が BOM でない正当な符号化表（`root ADR 0354`）での整形前後の表読み込み一致 | `TableFormat.I9_checkedRowsAfterFormat` | `propext`, `Quot.sound` | 138 |
+
+#### 補題
+
+該当なし（すべて既存モジュールの証明済み定理または `RenderRoundTripWitness` フィールドへ直接接続した）。
+
+#### 定理の図
+
+実線は、`Lean.CollectAxioms` および宣言の定数参照から取り出した実際の依存関係である（依存先から使う側へ向ける）。
+点線は、定理の引数として渡す境界仮定の `RenderRoundTripWitness` からの依存である。
+Lean の組み込みの `propext`、`Classical.choice`、`Quot.sound` 以外の公理は使わず、`sorryAx` に依存する定理はない。
+
+```mermaid
+flowchart TB
+  subgraph axioms["公理と境界仮定"]
+    RRW["RenderRoundTripWitness (引数: hl, parseSound)"]
+  end
+  ext_i2["GolemEval.I2_expressionCommentPlacement"]
+  ext_i3e["GolemEval.I3_expressionFormatIdempotent"]
+  ext_i3t["TableFormat.tableIdempotent"]
+  ext_i5["GolemEval.I5_eval_format"]
+  ext_i6["ArgumentDiagnostics.checkInSourceOrder"]
+  ext_i8["ArgumentDiagnostics.I8_checkedMissingInDeclarationOrder"]
+  ext_i9["TableFormat.I9_checkedRowsAfterFormat"]
+  i12["I1_I2_render_round_trip"]
+  i2e["I2_expr_comment_preserved"]
+  i3e["I3_expr_format_idempotent"]
+  i3t["I3_table_format_idempotent"]
+  i5["I5_expr_eval_preserved"]
+  i68["I6_I8_argument_diagnostics_ordered"]
+  i910["I9_I10_table_round_trip"]
+  RRW -.-> i12
+  ext_i2 --> i2e
+  ext_i3e --> i3e
+  ext_i3t --> i3t
+  ext_i5 --> i5
+  ext_i6 --> i68
+  ext_i8 --> i68
+  ext_i9 --> i910
+```
+
 ## `sorry` の位置と感染
 
 `experiments/line-breaking-proof/check.sh --complete` の出力から、行分割の三つのモジュールと原稿変換の `Conversion` に `sorry`、`admit` と `sorryAx` はなく、`sorryAx` に依存する定理もない。
 承認した行分割の 25 個の定理と原稿変換の 9 個の定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にある。
+`experiments/parser-fmt-proof/grammar/FullRoundTrip.lean` の 7 個の定理についても、Lean 4.7.0 でのコンパイルと `CollectAxioms.collect` による抽出で `sorry`、`admit`、`sorryAx` が 0 件であり、公理の閉包が `propext`、`Classical.choice`、`Quot.sound` の範囲にあることを確かめた。
 
 ## 未確認の範囲
 
@@ -440,3 +511,4 @@ flowchart TB
 行分割では、Haskell の `breakParagraph` とモデルの対応はこの型検査からは導けない。
 対応は書き写しによるもので、`root_adr0670_a1_model`（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md)）が `experiments/line-breaking-proof/model-cases.txt` の段落（空段落、行長ちょうど、禁則、強制の分割、単独の長い箱）で実装とモデルの分割点と段階を比べるだけである。
 モデルに含めない部分（突き出し、箱の端、字幅の伸縮、同点の選び方）を使う入力には、結論は及ばない。
+`FullRoundTrip`（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) 第 1 マイルストーン）は既存具象モジュールへの接続を証明した段階であり、未 Lean 化の Haskell 側処理（`golem fmt` 本体の全原稿整形、CST コメント射影、全診断のソース位置、`RenderRoundTripWitness` の `Golem.hpeg` 全体に対する具象構成）および I10 の単独 CR 修復の入口接続は次マイルストーンの課題である。
