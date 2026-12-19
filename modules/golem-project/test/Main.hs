@@ -565,7 +565,15 @@ pluginPathTests =
       testCase "both url and path are G03001" $
         codes (parse "[plugins.lk]\nurl = \"https://example.com/lk.wasm\"\npath = \"plugins/lk.wasm\"\n") @?= ["G03001"],
       testCase "neither url nor path is G03001" $
-        codes (parse "[plugins.lk]\noverrides = []\n") @?= ["G03001"]
+        codes (parse "[plugins.lk]\noverrides = []\n") @?= ["G03001"],
+      testCase "root_adr0752_i5_reserve_plugin_name_emet" $
+        forM_ ["emet", "EMET", "Emet"] $ \name -> do
+          let res = parse ("[plugins." <> name <> "]\npath = \"plugins/x.wasm\"\n")
+          case res of
+            Left ds -> do
+              assertEqual (T.unpack name) ["G03001"] (codes (Left ds))
+              assertBool (show ds) (any (T.isInfixOf name . diagMessage) ds)
+            Right _ -> assertFailure ("expected reserved plugin name rejection for " <> T.unpack name)
     ]
   where
     parse extra = parseManifest (FileId 0) (manifestWith ["\"a.gm\""] extra)

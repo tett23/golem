@@ -1,6 +1,6 @@
 # ADR 0659: Golem の Emet を tett23/emet の埋め込みに替え、Golem のライブラリを emet のソースの prelude で渡す
 
-Status: superseded [{"part":"CI での emet のビルド共有","by":["docs/adr/0749-share-emet-sofel-builds-and-rebalance-ci-legs.md"],"kind":"supplement","note":"native-deps でアーキテクチャごとに 1 回ビルドし SHA256SUMS 検証付きで配布する"}]
+Status: superseded [{"part":"CI での emet のビルド共有","by":["docs/adr/0749-share-emet-sofel-builds-and-rebalance-ci-legs.md"],"kind":"supplement","note":"native-deps でアーキテクチャごとに 1 回ビルドし SHA256SUMS 検証付きで配布する"},{"part":"golem explain emet/ とプラグイン名 emet の予約","by":["docs/adr/0752-explain-emet-diagnostic-codes.md"],"kind":"supplement","note":"emet/ の中継、重複除去、およびプラグイン宣言名 emet の予約を定めた"}]
 
 ## 文脈
 
