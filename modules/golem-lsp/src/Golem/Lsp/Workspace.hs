@@ -271,7 +271,7 @@ refreshLoose :: Workspace -> Workspace
 refreshLoose ws =
   ws {wsLoose = Map.fromList [(p, loose p t) | (p, t) <- Map.toList (wsOverlay ws), takeExtension p == ".gm", not (p `Set.member` projectPaths ws), not (p `Set.member` assetPaths ws)]}
 
-{- | Open .emet files that the project did not load (root ADR 0754). -}
+-- | Open .emet files that the project did not load (root ADR 0754).
 standaloneEmetPaths :: Workspace -> Map FilePath Text
 standaloneEmetPaths ws =
   let inProject = maybe Set.empty (Map.keysSet . epFileIds) (wsEvaluated ws >>= evFunctions)
@@ -288,7 +288,7 @@ suppressMissingManifest ws =
         && not (Map.null (wsOverlay ws))
         && all isEmet (Map.keys (wsOverlay ws))
 
-{- | Run ideLint independently on each standalone .emet file (root ADR 0754). -}
+-- | Run ideLint independently on each standalone .emet file (root ADR 0754).
 refreshLooseEmet :: Workspace -> IO Workspace
 refreshLooseEmet ws = do
   entries <- traverse (uncurry lintOne) (Map.toList (standaloneEmetPaths ws))
