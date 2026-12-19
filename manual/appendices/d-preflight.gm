@@ -92,7 +92,7 @@ allowed = ["gray"]
 | キー | print の既定 | 意味 |
 |:---|:---|:---|
 | [code: severity] | [code: "off"] | 重さです。 |
-| [code: allowed] | [code: \["cff", "truetype"\]] | 許す形式です。[code: "cff"]、[code: "cff2"]、[code: "truetype"] から選びます。CFF2 のフォントは PDF 埋め込み時に CFF へ変換しますが、入力形式の申告は [code: "cff2"] のままです。 |
+| [code: allowed] | [code: \["cff", "truetype"\]] | 許す形式です。[code: "cff"]、[code: "cff2"]、[code: "truetype"] から選びます。[code: "cff2"] のフォントは G08019 で PDF を組めないので、この検査には現れません。 |
 
 @nonumber
 ## [code: \[type-size\]]
