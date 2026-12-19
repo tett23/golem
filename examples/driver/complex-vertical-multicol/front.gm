@@ -1,0 +1,13 @@
+@style :title
+縦組み多段の記録
+
+@style :signature
+Golem プロジェクト
+
+@page-break
+
+@nonumber
+@notoc
+# 目次
+
+@toc depth=3

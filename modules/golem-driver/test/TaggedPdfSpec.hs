@@ -4,7 +4,7 @@ XMP of the PDF.
 -}
 module TaggedPdfSpec (taggedPdfTests, fixtureBooks, prepareFixtureBook) where
 
-import Control.Monad (filterM, forM_, replicateM, unless)
+import Control.Monad (filterM, forM_, replicateM, unless, when)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isSpace)
@@ -429,6 +429,8 @@ prepareFixtureBook name tmp = do
   createDirectoryIfMissing True (tmp </> "fonts")
   copyFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
   copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
+  when (name == "complex-vertical-multicol") $
+    copyFile "../../samples/tempest/fonts/SourceSerifVariable-Roman.ttf" (tmp </> "fonts/var-latin.ttf")
   if name == "sample"
     then do
       st <- BS.readFile "../../scripts/determinism/pdf-style.toml"

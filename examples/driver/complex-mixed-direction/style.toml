@@ -1,0 +1,138 @@
+# 横組み基調（段数切替＋縦組みフレーム＋閉じたパスフレーム＋マスター継承）の本（root ADR 0747）
+[page]
+size = "A5"
+binding = "left"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "11Q"
+characters = 38
+lines = 33
+line-pitch = "17H"
+columns = 1
+position = { top = "22mm", gutter = "17mm" }
+
+[column-sets.single]
+columns = 1
+
+[column-sets.double]
+columns = 2
+column-gap = "2zw"
+
+[fonts.body]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+[fonts.code]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+[headings.1]
+number = "第{n}章"
+page-break = "recto"
+size = "1.5zw"
+rule-before = { weight = "1pt", space-after = "0.5zw" }
+rule-after = { weight = "0.3pt", space-before = "0.5zw", style = "thin-thin" }
+
+[headings.2]
+number = "{1}.{n}"
+rule-after = { weight = "0.3pt", space-before = "0.25zw", length = "4zw" }
+
+[headings.3]
+number = "{1}.{2}.{n}"
+
+[paragraph-styles.body]
+first-line-indent = "1zw"
+
+[paragraph-styles.title]
+first-line-indent = "0zw"
+align = "center"
+
+[paragraph-styles.signature]
+first-line-indent = "0zw"
+end-indent = "1zw"
+align = "right"
+
+[paragraph-styles.quote]
+indent = "2zw"
+first-line-indent = "0zw"
+end-indent = "2zw"
+space-before = 1
+space-after = 1
+
+[paragraph-styles.frame-text]
+first-line-indent = "0zw"
+size = "9Q"
+
+[paragraph-styles.shape-text]
+first-line-indent = "0zw"
+size = "9Q"
+
+[paragraph-styles.code]
+size = "9.5Q"
+
+[composition]
+hanging-punctuation = true
+kenten = "dot"
+
+[notes.rule]
+length = "6zw"
+space-before = "0.5zw"
+space-after = "0.5zw"
+
+[figures]
+number = "図{chapter}.{n}"
+
+[code]
+number = "リスト{chapter}.{n}"
+
+[index]
+columns = 2
+column-gap = "1.5zw"
+
+# 小口の側に置く縦組みの非マスターテキストフレーム（root ADR 0490）
+[frames.v-side]
+x = "4mm"
+y = "55mm"
+width = "16mm"
+height = "92mm"
+x-from = "outside"
+writing-mode = "vertical"
+paragraph-style = "frame-text"
+text = "縦組みの側注フレーム。本文が横組み一段のまま、小口の余白に縦書きの案内を置く。"
+
+# 原稿の @frame で置く縦組みのテキストフレーム（root ADR 0490）
+[frames.v-callout]
+x = "108mm"
+y = "128mm"
+width = "22mm"
+height = "58mm"
+writing-mode = "vertical"
+paragraph-style = "frame-text"
+
+# 閉じたパスのテキストフレーム（root ADR 0437、root ADR 0438）
+[frames.shape-circle]
+path = "M 109 138 C 109 156 94 170 76 170 C 58 170 43 156 43 138 C 43 120 58 106 76 106 C 94 106 109 120 109 138 Z"
+paragraph-style = "shape-text"
+text = "円の閉じたパスのテキストフレーム。行ごとに円の内側の区間を求め、幅に合わせて組む。端の短い区間には文字を置かない。"
+
+[frames.shape-diamond]
+path = "M 122 108 L 141 138 L 122 168 L 103 138 Z"
+paragraph-style = "shape-text"
+text = "ひし形の閉じたパス。上下が細く中央が広い形でも、行の帯ごとに内側区間を切り取って組版する。"
+
+[masters.front]
+folio = { position = "bottom-outside", format = "{n}" }
+
+[masters.body]
+running-head = { position = "top-outside", content = ["{heading.1.number?}　{heading.1.short}"] }
+folio = { position = "bottom-outside", format = "{n}" }
+
+# マスターページの継承（root ADR 0530）
+[masters.vertical-note]
+based-on = "body"
+frames = ["v-side"]
+
+[masters.shapes]
+based-on = "body"
+frames = ["shape-circle", "shape-diamond"]

@@ -175,8 +175,11 @@ prepareInput name tmp = case name of
     withBleed
   "manual" -> manualInput
   "manual-dev" -> manualInput
+  "complex-vertical-multicol" -> do
+    fixtureWith name
+    copyFile "../../samples/tempest/fonts/SourceSerifVariable-Roman.ttf" (tmp </> "fonts/var-latin.ttf")
   _
-    | name `elem` ["figures", "complex-vertical", "complex-horizontal", "languages"] -> fixtureWith name
+    | name `elem` ["figures", "complex-vertical", "complex-horizontal", "complex-mixed-direction", "languages"] -> fixtureWith name
     | Just book <- T.stripPrefix "pd-" (T.pack name) -> pdBook (T.unpack book)
     | otherwise -> assertFailure ("build.sh has an input the test does not know: " <> name)
   where

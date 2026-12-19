@@ -173,6 +173,7 @@ test-suite golem-driver-pdf-test
   main-is:          PdfMain.hs
   other-modules:
     CodeFontSpec
+    ComplexV1Spec
     DecorationsSpec
     DoubleDashSpec
     ExpansionSpec

@@ -1,0 +1,35 @@
+# 横組み基調（@columns による段数切替＋縦組み非マスターテキストフレーム併用）の本（root ADR 0747）。
+# フォントはコミットしない。組む前に examples/prepare.sh で
+# fonts/ja.otf と fonts/latin.otf を配置する。
+chapters = [
+  { file = "front.gm", master = "front" },
+  "chapters/01.gm",
+  "chapters/02.gm",
+  "chapters/03.gm",
+  "chapters/04.gm",
+  "back.gm",
+]
+bibliography = ["references.json"]
+
+[metadata]
+id = "urn:uuid:00000000-0000-4000-8000-000000000748"
+title = "混在組版とフレームの設計"
+title-reading = "こんざいくみはん と ふれーむのせっけい"
+language = "ja"
+date = 2026-12-19
+publisher = "Golem プロジェクト"
+
+[[metadata.creators]]
+name = "Golem プロジェクト"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+[targets.html]
+[targets.epub]
+[targets.text]
+
+[diagnostics]
+silence-notices = []

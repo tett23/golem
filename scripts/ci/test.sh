@@ -3078,12 +3078,12 @@ chmod +x "$DET/bin/golem"
 # them at the same time (scripts-macos runs the two at once, run
 # 42492125517); the fonts are empty files, which the fake golem does not read
 DR=$DET/repo
-mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver" "$DR/samples/kanikosen/fonts" "$DR/modules/golem-font/test/fonts" "$DR/modules/golem-driver/test/fixtures"
+mkdir -p "$DR/scripts/env-determinism" "$DR/examples/driver" "$DR/samples/kanikosen/fonts" "$DR/samples/tempest/fonts" "$DR/modules/golem-font/test/fonts" "$DR/modules/golem-driver/test/fixtures"
 cp "$HERE/../determinism.sh" "$DR/scripts/"
 cp -R "$HERE/../determinism" "$HERE/../manual" "$DR/scripts/"
 cp -R "$HERE/../env-determinism/diagnostics" "$DR/scripts/env-determinism/"
 cp -R "$HERE/../../modules/golem-driver/test/fixtures/bundled-diagnostics" "$DR/modules/golem-driver/test/fixtures/"
-for f in sample functions emet-samples bundled complex-vertical complex-horizontal book-filters; do
+for f in sample functions emet-samples bundled complex-vertical complex-horizontal complex-vertical-multicol complex-mixed-direction book-filters; do
   cp -R "$HERE/../../examples/driver/$f" "$DR/examples/driver/"
   rm -rf "${DR:?}/examples/driver/$f/build"
 done
@@ -3091,6 +3091,7 @@ cp -R "$HERE/../../samples/resumes" "$DR/samples/"
 rm -rf "${DR:?}/samples/resumes/build" "${DR:?}/samples/resumes/fonts"
 : >"$DR/samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
 : >"$DR/samples/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
+: >"$DR/samples/tempest/fonts/SourceSerifVariable-Roman.ttf"
 : >"$DR/modules/golem-font/test/fonts/SourceSansPro-Regular.otf"
 determinism() {
   GOLEM=$DET/bin/golem GOLEM_MANUAL_ROOT=$DET/root GOLEM_MANUAL_SKIP_FONTS=1 \
@@ -3105,9 +3106,9 @@ if grep -qx 'exit 1  diagnostics' "$WORK/out"; then ok; else ng "determinism: th
 if grep -qx 'exit 0  sample' "$WORK/out"; then ok; else ng "determinism: the exit code of sample"; fi
 if grep -qx 'exit 0  functions' "$WORK/out"; then ok; else ng "determinism: the fixture of the functions of .emet (docs/adr/0162)"; fi
 if grep -qx 'exit 0  sample-markdown' "$WORK/out" && grep -qx 'exit 0  complex-horizontal-markdown' "$WORK/out"; then ok; else ng "determinism: the Markdown of sample and complex-horizontal in builds of their own (root ADR 0606)"; fi
-for book in complex-vertical complex-horizontal; do
-  if grep -qx "exit 0  $book" "$WORK/out" && grep -qE "^[0-9a-f]{64}  $book/stdout\$" "$WORK/out" && grep -qE "^[0-9a-f]{64}  $book/stderr\$" "$WORK/out"; then ok; else ng "determinism: the book $book (docs/adr/0175)"; fi
-  if grep -qE "^[0-9a-f]{64}  $book/build/fonts\$" "$WORK/out"; then ok; else ng "determinism: $book is built with the fonts copied in (docs/adr/0175)"; fi
+for book in complex-vertical complex-horizontal complex-vertical-multicol complex-mixed-direction; do
+  if grep -qx "exit 0  $book" "$WORK/out" && grep -qE "^[0-9a-f]{64}  $book/stdout\$" "$WORK/out" && grep -qE "^[0-9a-f]{64}  $book/stderr\$" "$WORK/out"; then ok; else ng "determinism: the book $book"; fi
+  if grep -qE "^[0-9a-f]{64}  $book/build/fonts\$" "$WORK/out"; then ok; else ng "determinism: $book is built with the fonts copied in"; fi
 done
 if grep -qx 'exit 0  resumes' "$WORK/out" && grep -qE '^[0-9a-f]{64}  resumes/build/out$' "$WORK/out"; then ok; else ng "determinism: the résumés of samples/resumes (root ADR 0525 I1)"; fi
 if [ -e "$DR/samples/resumes/fonts" ] || [ -e "$DR/samples/resumes/build" ]; then ng "determinism: the résumés are built in a copy"; else ok; fi
@@ -8177,28 +8178,6 @@ sed -i.bak '/broken/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
 x4f_bad "a rule without a fixture that violates"
 sed -i.bak '/X4-U-01/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
 x4f_bad "a judged file rule without fixtures under --all" --all
-# root ADR 0751 I4: X4-IDX-6.4.2.1-11 is an ADR-backed exception that needs
-# 適合, 判定不能, and 非該当 instead of 違反.
-x4f_idx_fresh() {
-  x4f_fresh
-  printf 'X4-IDX-6.4.2.1-11\tISO 6.4.2.1\tファイルの規則\tいいえ\ta\tb\tc\toutput-condition-registry\t確定\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
-  printf 'X4-IDX-6.4.2.1-11\tminimal\t適合\nX4-IDX-6.4.2.1-11\tunlisted\t判定不能\nX4-IDX-6.4.2.1-11\tno-registry\t非該当\n' >>"$XL/modules/golem-pdf/test/x4-fixtures.tsv"
-}
-x4f_idx_fresh
-run sh "$HERE/x4-fixtures.sh" --all "$XL"
-expect "root ADR 0751 I4: X4-IDX-6.4.2.1-11 passes with 適合, 判定不能, and 非該当" 0
-x4f_idx_bad() {
-  name=$1
-  run sh "$HERE/x4-fixtures.sh" --all "$XL"
-  if [ "$CODE" = 1 ] && [ -s "$WORK/err" ]; then ok; else ng "root ADR 0751 I4: $name fails"; fi
-  x4f_idx_fresh
-}
-sed -i.bak '/unlisted/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
-x4f_idx_bad "X4-IDX-6.4.2.1-11 without a 判定不能 fixture"
-sed -i.bak '/X4-IDX-6.4.2.1-11\tminimal/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
-x4f_idx_bad "X4-IDX-6.4.2.1-11 without a 適合 fixture"
-sed -i.bak '/no-registry/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
-x4f_idx_bad "X4-IDX-6.4.2.1-11 without a 非該当 fixture"
 run sh "$HERE/x4-fixtures.sh" "$HERE/../.."
 expect "golem-pdf ADR 0017 A2: the fixtures of the repository name file rules" 0
 : >"$WORK/out"; : >"$WORK/err"

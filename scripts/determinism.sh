@@ -76,12 +76,15 @@ build pdf "$WORK/pdf" --target pdf --target pdf-screen
 # the two books that combine the features (docs/adr/0175), and the book of
 # two book filters applied in their order (root ADR 0610), to every target,
 # with the same fonts
-for book in complex-vertical complex-horizontal book-filters; do
+for book in complex-vertical complex-horizontal complex-vertical-multicol complex-mixed-direction book-filters; do
   cp -R "$ROOT/examples/driver/$book" "$WORK/$book"
   rm -rf "$WORK/$book/build"
   mkdir -p "$WORK/$book/fonts"
   cp "$ROOT/samples/kanikosen/fonts/NotoSerifJP-Regular.otf" "$WORK/$book/fonts/ja.otf"
   cp "$ROOT/modules/golem-font/test/fonts/SourceSansPro-Regular.otf" "$WORK/$book/fonts/latin.otf"
+  if [ "$book" = complex-vertical-multicol ]; then
+    cp "$ROOT/samples/tempest/fonts/SourceSerifVariable-Roman.ttf" "$WORK/$book/fonts/var-latin.ttf"
+  fi
   build "$book" "$WORK/$book" --target pdf --target html --target epub --target text
 done
 # the Markdown (root ADR 0606), in builds of their own so that the lines

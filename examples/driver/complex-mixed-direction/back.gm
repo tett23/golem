@@ -1,0 +1,13 @@
+@nonumber
+# 参考文献
+
+@columns double
+
+@bibliography
+
+@page-break
+
+@nonumber
+# 索引
+
+@index
