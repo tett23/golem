@@ -3,7 +3,6 @@
 @set lines = 29
 
 @nonumber
-@label preface
 # はじめに
 
 本を組む仕事のフォルダに、こんなファイルが並んでいないでしょうか。
@@ -54,7 +53,6 @@ Golem は、こうした仕事を仕組みの側で引き受ける[ruby くみ: 
 組版の用語（版面[index reading=はんめん: 版面]、行送り、禁則、トンボ、入稿）は説明せずに使い、代わりに、DTP の現場では使わない事柄（ターミナル、文字コード、設定ファイルの書き方、バージョン管理）は、知らないものとして一から説明します。
 
 @nonumber
-@label preface-example
 ## 青空文庫の『高野聖』を組む
 
 約束だけでは、信じてもらえないでしょう。
@@ -269,7 +267,6 @@ Golem はまだ若いソフトウェアです。
 実際に本を作った人からの知らせが、Golem の開発でいちばん役に立ちます。
 
 @nonumber
-@label preface-indesign
 ## InDesign との違い
 
 InDesign で当たり前にしていることのうち、今の Golem にできないものがあります。
@@ -283,7 +280,6 @@ InDesign で当たり前にしていることのうち、今の Golem にでき�
 今後の予定は[ref-title app-roadmap]（[ref-page app-roadmap] ページ）に、分かっている不具合は[ref-title app-known-issues]（[ref-page app-known-issues] ページ）にまとめました。
 
 @nonumber
-@label preface-tex
 ## TeX との違い
 
 テキストとコマンドで組版をするなら、[tex]（とその上の [latex]）があります。
@@ -317,7 +313,6 @@ Golem には、LSP（Language Server Protocol）という、テキストエデ�
 Golem は生まれたばかりで、そうした蓄積はありません。
 
 @nonumber
-@label preface-guide
 ## このマニュアルの読み方
 
 この「はじめに」で挙げた話題は、次の章で説明しています。
