@@ -1,7 +1,7 @@
 module Repl (run) where
 
 import Control.Exception (AsyncException (UserInterrupt), throwIO, try, tryJust)
-import Control.Monad (when)
+import Control.Monad (unless, when)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Char (isAlpha, isAlphaNum, isControl, ord)
@@ -321,7 +321,7 @@ run = do
   inputTTY <- hIsTerminalDevice stdin
   promptTTY <- hIsTerminalDevice stderr
   let interactive = inputTTY && promptTTY
-  when (not interactive) (hSetBinaryMode stdin True)
+  unless interactive (hSetBinaryMode stdin True)
   stdinBuf <- newIORef BS.empty
   let interrupt UserInterrupt | interactive = Just ()
       interrupt _ = Nothing
