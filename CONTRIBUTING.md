@@ -279,7 +279,10 @@ Golem は、同じ入力から常に同じバイト列を出力する。
 
 `scripts/` の下のスクリプトは、POSIX の `sh` で書き、macOS の BSD 版の `awk`、`sed`、`find`、`grep` でも動くようにする。
 `sed -i` の引数のように GNU 版と BSD 版で違う書き方は避ける。
-CI の `scripts-macos` ジョブが、`PATH` をシステムの道具だけにして、`scripts/` の下の六本のテストを macOS で走らせる（[docs/adr/0079](./docs/adr/0079-shell-tests-on-macos.md)）。
+CI の `scripts-macos` ジョブが、`PATH` をシステムの道具だけにして、`GOLEM_SCRIPT_TEST_SCOPE=macos` で `scripts/` の下の六本のテストを macOS で走らせる（[docs/adr/0079](./docs/adr/0079-shell-tests-on-macos.md)、[root ADR 0748](./docs/adr/0748-zero-test-skips-and-macos-scripts-split.md)）。
+`scripts-linux` と `release-scripts` は `GOLEM_SCRIPT_TEST_SCOPE=linux` で Linux 専用項目と外部ツール依存項目を必須で実行し、`scripts-macos` は BSD 互換検査と macOS 専用項目だけを実行する。
+テストの総数は `linux` と `macos` の和で全項目を覆う。
+手元で `GOLEM_SCRIPT_TEST_SCOPE` を省くと `all` になり、全項目を対象にする。
 
 ライセンスに問題がなく、再実装がやさしいものは、依存に加えずに再実装する。
 その場合は、本家のテストを参考にして、テストを十分に厚く書く。

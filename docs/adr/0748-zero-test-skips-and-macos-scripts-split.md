@@ -1,6 +1,6 @@
 # ADR 0748: テストのスキップを 0 件にし、scripts-macos の検査を OS 固有項目へ分離する
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

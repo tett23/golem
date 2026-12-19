@@ -1,7 +1,32 @@
 #!/bin/sh
 # Tests of the CI scripts (docs/adr/0009-ci-speed.md). The scripts-linux job of
 # .github/workflows/ci.yml runs this when changes requires a build (root ADR 0681).
+# GOLEM_SCRIPT_TEST_SCOPE selects all (default), linux, or macos (root ADR 0748):
+# linux runs Linux-only and external-tool checks and fails if required tools are
+# missing; macos runs BSD compatibility checks and macOS-only checks without
+# emitting skip lines for Linux-owned checks. Full coverage is linux + macos.
 set -u
+# BEGIN_SCRIPT_TEST_SCOPE
+GOLEM_SCRIPT_TEST_SCOPE=${GOLEM_SCRIPT_TEST_SCOPE:-all}
+case "$GOLEM_SCRIPT_TEST_SCOPE" in
+  all | linux | macos) ;;
+  *)
+    printf 'invalid GOLEM_SCRIPT_TEST_SCOPE: %s (expected all, linux, or macos)\n' "$GOLEM_SCRIPT_TEST_SCOPE" >&2
+    exit 2
+    ;;
+esac
+# script_scope_action KIND AVAILABLE -> run | skip | omit | fail
+# KIND is linux-tool, linux-only, or macos-only; AVAILABLE is 1 or 0.
+script_scope_action() {
+  kind=$1 avail=$2
+  case "$GOLEM_SCRIPT_TEST_SCOPE:$kind:$avail" in
+    all:*:1 | linux:linux-tool:1 | linux:linux-only:1 | macos:macos-only:1) printf 'run\n' ;;
+    all:*:0) printf 'skip\n' ;;
+    macos:linux-tool:* | macos:linux-only:* | linux:macos-only:*) printf 'omit\n' ;;
+    linux:linux-tool:0 | linux:linux-only:0 | macos:macos-only:0) printf 'fail\n' ;;
+  esac
+}
+# END_SCRIPT_TEST_SCOPE
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
 # the sleep of the fake host deno-hangs, if it is still there, is stopped by
@@ -1147,7 +1172,10 @@ Test-Suite b-test
 # ---------------------------------------------------------------- suite-timeout.sh
 
 # GNU timeout is on the runners; macOS has none unless coreutils is installed
-if command -v timeout >/dev/null 2>&1; then
+R748_ST_AVAIL=0
+if command -v timeout >/dev/null 2>&1; then R748_ST_AVAIL=1; fi
+case "$(script_scope_action linux-tool "$R748_ST_AVAIL")" in
+run)
   # without the table of limits, as by hand (docs/adr ADR 0292)
   suite_timeout() { SUITE_TIMEOUT=1 SUITE_LIMITS= sh "$HERE/suite-timeout.sh" "$@"; }
   : >"$WORK/in"
@@ -1225,9 +1253,15 @@ if command -v timeout >/dev/null 2>&1; then
   if [ "$CODE" = 1 ] && [ ! -e "$ST/ran" ] && [ "$(cat "$WORK/err")" = "golem-y-test: no limit in scripts/ci/suite-limits.tsv" ]; then ok; else ng "suite-timeout: root ADR 0532 I1 a suite without a row of its architecture does not run, and fails"; fi
   ST_CLOUD=aws st_run 0 100 101 "$ST/golem-y-test"
   if [ "$CODE" = 1 ] && [ ! -e "$ST/ran" ] && [ "$(cat "$WORK/err")" = "golem-y-test: no limit in scripts/ci/suite-limits.tsv" ]; then ok; else ng "suite-timeout: root ADR 0532 I1 a suite without any row does not run, and fails"; fi
-else
+  ;;
+skip)
   skip 23 "suite-timeout (no timeout command)"
-fi
+  ;;
+fail)
+  ng "suite-timeout (no timeout command)"
+  ;;
+omit) ;;
+esac
 
 # ---------------------------------------------------------------- runner-cloud.sh
 # root ADR 0532 I2: one line, aws, azure or other
@@ -1517,7 +1551,10 @@ run apt_install
 expect "apt-install: no package" 2
 # each attempt is cut by timeout (root ADR 0522); GNU timeout is on the
 # runners, macOS has none unless coreutils is installed
-if command -v timeout >/dev/null 2>&1; then
+R748_APT_AVAIL=0
+if command -v timeout >/dev/null 2>&1; then R748_APT_AVAIL=1; fi
+case "$(script_scope_action linux-tool "$R748_APT_AVAIL")" in
+run)
 # a fake sudo on PATH records each command and what it read; FAIL_ON makes that command fail
 mkdir -p "$WORK/fakebin"
 cat >"$WORK/fakebin/sudo" <<'FAKE'
@@ -1598,9 +1635,15 @@ apt_attempts "root ADR 0522 I2: no fourth attempt" 3 2 "apt-install.sh: all 3 at
 if ! grep -q ' install ' "$WORK/sudo.log"; then ok; else ng "root ADR 0522 I2: nothing is installed after three failed updates"; fi
 apt_plan "fail fail fail"
 expect "root ADR 0522 I2: three failures keep the exit code of apt-get" 100
-else
+  ;;
+skip)
   skip 16 "apt-install (no timeout command)"
-fi
+  ;;
+fail)
+  ng "apt-install (no timeout command)"
+  ;;
+omit) ;;
+esac
 
 # ---------------------------------------------------------------- fetch-url.sh
 # (docs/adr/0243): a fake curl on PATH records its arguments, fails
@@ -1914,7 +1957,10 @@ fonts_pdf() {
   } >"$out"
 }
 : >"$WORK/in"
-if command -v qpdf >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+R748_PF_AVAIL=0
+if command -v qpdf >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then R748_PF_AVAIL=1; fi
+case "$(script_scope_action linux-tool "$R748_PF_AVAIL")" in
+run)
   fonts_pdf "$WORK/listed.pdf" ABCDEF+NotoSerifJP-Regular GHIJKL+SourceCodePro-Regular ABCDEF+NotoSerifJP-Regular
   run sh "$HERE/pdf-fonts.sh" "$WORK/listed.pdf"
   expect "pdf-fonts.sh: the BaseFonts without the tags of the subsets, sorted, each once" 0 "NotoSerifJP-Regular
@@ -1925,9 +1971,15 @@ SourceCodePro-Regular"
   run sh "$HERE/pdf-fonts.sh" "$WORK/other.pdf" NotoSerifJP-Regular SourceCodePro-Regular
   expect "pdf-fonts.sh: a typeface not listed fails" 1
   if grep -qF 'has Helvetica, which is not a font of the list' "$WORK/err"; then ok; else ng "pdf-fonts.sh: the typeface not listed is named"; fi
-else
+  ;;
+skip)
   skip 4 "pdf-fonts.sh: qpdf or jq is not installed"
-fi
+  ;;
+fail)
+  ng "pdf-fonts.sh: qpdf or jq is not installed"
+  ;;
+omit) ;;
+esac
 run sh "$HERE/pdf-fonts.sh"
 expect "pdf-fonts.sh: no PDF is a usage error" 2
 run sh "$HERE/pdf-fonts.sh" "$WORK/no-such.pdf"
@@ -1948,7 +2000,10 @@ text_pdf() {
     printf 'trailer\n<< /Root 1 0 R >>\n%%%%EOF\n'
   } >"$1"
 }
-if command -v pdftotext >/dev/null 2>&1; then
+R748_PT_AVAIL=0
+if command -v pdftotext >/dev/null 2>&1; then R748_PT_AVAIL=1; fi
+case "$(script_scope_action linux-tool "$R748_PT_AVAIL")" in
+run)
   text_pdf "$WORK/bar.pdf" 'the guard | and a || b'
   text_pdf "$WORK/escaped.pdf" 'the guard \\| and a \\|\\| b'
   run sh "$HERE/pdf-text.sh" "$WORK/bar.pdf"
@@ -1960,9 +2015,15 @@ if command -v pdftotext >/dev/null 2>&1; then
   if grep -qF 'does not have: a || b' "$WORK/err" && grep -qF 'has: \|' "$WORK/err"; then ok; else ng "pdf-text.sh: the strings missing and the strings found are named"; fi
   run sh "$HERE/pdf-text.sh" "$WORK/no-such.pdf" --has x
   expect "pdf-text.sh: a missing PDF exits with 2" 2
-else
+  ;;
+skip)
   skip 5 "pdf-text.sh: pdftotext is not installed"
-fi
+  ;;
+fail)
+  ng "pdf-text.sh: pdftotext is not installed"
+  ;;
+omit) ;;
+esac
 run sh "$HERE/pdf-text.sh"
 expect "pdf-text.sh: no PDF is a usage error" 2
 run sh "$HERE/pdf-text.sh" "$WORK/bar.pdf" --has
@@ -4441,7 +4502,10 @@ expect "compare.sh: no argument is a usage error" 2
 #   throw    throw 0 (in both forms)
 #   broken   a header and a byte that is no section
 
-if command -v node >/dev/null 2>&1 && node --v8-options 2>/dev/null | grep -q -- '--experimental-wasm-legacy-eh '; then
+R748_LE_AVAIL=0
+if command -v node >/dev/null 2>&1 && node --v8-options 2>/dev/null | grep -q -- '--experimental-wasm-legacy-eh '; then R748_LE_AVAIL=1; fi
+case "$(script_scope_action linux-tool "$R748_LE_AVAIL")" in
+run)
   LE=$WORK/legacy-eh
   mkdir -p "$LE"
   le_head='\000asm\001\000\000\000\001\004\001\140\000\000\003\002\001\000'
@@ -4463,9 +4527,15 @@ if command -v node >/dev/null 2>&1 && node --v8-options 2>/dev/null | grep -q --
   expect "legacy-eh: bytes that the default Node does not validate are another error (I1)" 2
   run sh "$HERE/../wasm/legacy-eh.sh" "$LE/nonexistent.wasm"
   expect "legacy-eh: a file that cannot be read is another error (I1)" 2
-else
+  ;;
+skip)
   skip 7 "legacy-eh: no node with --experimental-wasm-legacy-eh"
-fi
+  ;;
+fail)
+  ng "legacy-eh: no node with --experimental-wasm-legacy-eh"
+  ;;
+omit) ;;
+esac
 run sh "$HERE/../wasm/legacy-eh.sh"
 expect "legacy-eh: no argument is a usage error" 2
 run sh "$HERE/../wasm/legacy-eh.sh" a.wasm b.wasm
@@ -4816,7 +4886,10 @@ mkdir -p "$WT"
 # P2, P3, P4 of docs/adr/0307: a minimal WASI module exits with 0 or 7,
 # or traps. Record the directories made by run-tests.mjs before it removes
 # them, so that the two distinct names and their removal can both be checked.
-if command -v node >/dev/null 2>&1; then
+R748_WT_AVAIL=0
+if command -v node >/dev/null 2>&1; then R748_WT_AVAIL=1; fi
+case "$(script_scope_action linux-tool "$R748_WT_AVAIL")" in
+run)
 make_wasi_modules() {
 node - "$WT" <<'NODE'
 const fs = require('node:fs');
@@ -4864,9 +4937,15 @@ if [ "$(wc -l <"$WT/record" | tr -d ' ')" = 3 ] &&
   (while IFS= read -r dir; do [ ! -e "$dir" ] || exit 1; done <"$WT/record"); then ok; else
   ng "run-tests: temporary directories are removed after exits and traps (P3)"
 fi
-else
+  ;;
+skip)
   skip 5 'run-tests: P2, P3 and P4 (no node)'
-fi
+  ;;
+fail)
+  ng 'run-tests: P2, P3 and P4 (no node)'
+  ;;
+omit) ;;
+esac
 cat >"$WT/tasty.log" <<'LOG'
 suite
   group one
@@ -5019,7 +5098,10 @@ for f in browser/fetch-chromium.sh wasm/fetch-deno.sh; do
   expect "$n: an unknown argument is a usage error" 2
   run sh "$HERE/../$f" --expected
   if [ "$CODE" = 0 ] && grep -Eqx '[0-9.]+ [0-9a-f]{64}' "$WORK/out"; then ok; else ng "$n --expected: the version and the SHA-256"; fi
-  if [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ]; then
+  R748_FC_AVAIL=0
+  if [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ]; then R748_FC_AVAIL=1; fi
+  case "$(script_scope_action linux-only "$R748_FC_AVAIL")" in
+  run)
     rm -rf "$FC/root"
     mkdir -p "$FC/root/scripts/browser" "$FC/root/scripts/wasm" "$FC/root/scripts/ci"
     cp "$HERE/../$f" "$FC/root/scripts/$f"
@@ -5027,16 +5109,28 @@ for f in browser/fetch-chromium.sh wasm/fetch-deno.sh; do
     run env PATH="$FC/bin:$PATH" sh "$FC/root/scripts/$f"
     expect "$n: a zip of another SHA-256 fails" 1
     if grep -qF 'SHA-256 mismatch' "$WORK/err" && [ -z "$(find "$FC/root/third_party" -type f 2>/dev/null)" ]; then ok; else ng "$n: a zip of another SHA-256 is not unpacked nor kept"; fi
-  else
+    ;;
+  skip)
     run sh "$HERE/../$f"
     expect "$n: another platform than x86-64 Linux fails" 1
     skip 2 "$n: the SHA-256 is checked on x86-64 Linux only"
-  fi
+    ;;
+  fail)
+    ng "$n: the SHA-256 is checked on x86-64 Linux only"
+    ;;
+  omit)
+    run sh "$HERE/../$f"
+    expect "$n: another platform than x86-64 Linux fails" 1
+    ;;
+  esac
 done
 # the zip is kept in third_party/downloads, and one there of the SHA-256 is
 # unpacked without curl (docs/adr/0243): a copy of each script pins the
 # SHA-256 of a small zip of the layout of the release
-if [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] && command -v zip >/dev/null 2>&1; then
+R748_FCZ_AVAIL=0
+if [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] && command -v zip >/dev/null 2>&1; then R748_FCZ_AVAIL=1; fi
+case "$(script_scope_action linux-only "$R748_FCZ_AVAIL")" in
+run)
   mkdir -p "$FC/src/chromium/chrome-headless-shell-linux64" "$FC/src/deno"
   printf '#!/bin/sh\n' >"$FC/src/chromium/chrome-headless-shell-linux64/chrome-headless-shell"
   DENO_VERSION=$(sed -n 's/^VERSION=//p' "$HERE/../wasm/fetch-deno.sh")
@@ -5073,16 +5167,25 @@ FAKE
     run env PATH="$FC/bin:$PATH" FC_LOG="$FC/curl.log" FC_ZIPS="$FC" sh "$FC/root/scripts/$f"
     if [ "$CODE" = 0 ] && [ -s "$FC/curl.log" ] && cmp -s "$FC/$z" "$FC/root/third_party/downloads/$z"; then ok; else ng "$n: a zip of another SHA-256 in third_party/downloads is fetched again (docs/adr/0243)"; fi
   done
-else
+  ;;
+skip)
   skip 6 "fetch-chromium, fetch-deno: the archives are of x86-64 Linux, and zip is needed"
-fi
+  ;;
+fail)
+  ng "fetch-chromium, fetch-deno: the archives are of x86-64 Linux, and zip is needed"
+  ;;
+omit) ;;
+esac
 
 # ---------------------------------------------------------------- browser/safari-versions.sh
 # (docs/adr/0234 section 6, I7): the table of the versions of the safari
 # job, from an Info.plist of the fixture and the variables of the runner.
 # plutil is of macOS: scripts-macos runs these
 
-if [ "$(uname -s)" = Darwin ]; then
+R748_SV_AVAIL=0
+if [ "$(uname -s)" = Darwin ]; then R748_SV_AVAIL=1; fi
+case "$(script_scope_action macos-only "$R748_SV_AVAIL")" in
+run)
   SV=$WORK/safari-versions
   mkdir -p "$SV"
   printf '#!/bin/sh\ncase "$1" in -productVersion) echo 15.8.2 ;; -buildVersion) echo 24H232 ;; esac\n' >"$SV/sw_vers"
@@ -5103,9 +5206,15 @@ if [ "$(uname -s)" = Darwin ]; then
   if [ "$CODE" = 0 ] && [ "$(wc -l <"$WORK/out" | tr -d ' ')" = 8 ] && ! grep -q browserVersion "$WORK/out"; then ok; else ng "safari-versions: without browserVersion, the other rows"; fi
   run env SW_VERS=/nonexistent SAFARI_PLIST=/nonexistent ImageOS= ImageVersion= sh "$HERE/../browser/safari-versions.sh"
   if [ "$CODE" = 0 ] && [ "$(grep -c ' - |$' "$WORK/out")" = 6 ]; then ok; else ng "safari-versions: what cannot be read is -, and the table is written"; fi
-else
+  ;;
+skip)
   skip 3 "safari-versions: plutil is of macOS"
-fi
+  ;;
+fail)
+  ng "safari-versions: plutil is of macOS"
+  ;;
+omit) ;;
+esac
 
 # ---------------------------------------------------------------- actions-pins.sh
 # every action of the workflows is pinned by the SHA of a commit with the tag
@@ -6187,8 +6296,9 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0687 adds the Markdown parser suite for workspace rename plans.
 # Root ADR 0642 adds the TikZ compiler suite.
 # Root ADR 0702 adds the math parser suite.
-grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' "$WORK/out" |
+grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
+      -e 's#\\n    GOLEM_REQUIRE_LOCALES: \${{ matrix\.suites == '\''rest-b'\'' && '\''1'\'' || '\'''\'' }}##' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |
   LC_ALL=C sort -u >"$WORK/a1"
 if [ "$CODE" = 0 ] && diff "$WORK/before" "$WORK/a1" >"$WORK/a1.diff"; then ok; else
@@ -8215,6 +8325,79 @@ if awk '/^  collect:/{c=1} c && /^  [a-z]/ && !/^  collect:/{c=0} c' "$TS_BUDGET
 else
   ng "root ADR 0735 I3: budget.yml collect runs test-skips.sh --collect and measure sets GOLEM_CI_SKIPS_FILE"
 fi
+: >"$WORK/out"; : >"$WORK/err"
+
+# ---------------------------------------------------------------- root ADR 0748
+# GOLEM_SCRIPT_TEST_SCOPE separates macOS-only and Linux-only/tool-dependent
+# checks, and tests-rest-b enables Japanese locales with GOLEM_REQUIRE_LOCALES=1.
+
+# I1: tests-rest-b on x86 and arm generates Japanese locales and sets GOLEM_REQUIRE_LOCALES=1
+R748_BUILD=$WORK/r748-build.yml
+job_lines build >"$R748_BUILD"
+if grep -qE "if:.*matrix\.suites == 'rest-b'" "$R748_BUILD" &&
+  awk '/name: Japanese locales for tests-rest-b/{f=1} f && /^      - name:/ && !/Japanese locales for tests-rest-b/{f=0} f' "$R748_BUILD" | grep -qF 'run: sudo locale-gen ja_JP.UTF-8 ja_JP.EUC-JP' &&
+  awk '/name: The rest test suites of the runner/{f=1} f && /^      - name:/ && !/The rest test suites of the runner/{f=0} f' "$R748_BUILD" | grep -qE "GOLEM_REQUIRE_LOCALES:.*(matrix\.suites == 'rest-b'|\"1\")"; then
+  ok
+else
+  ng "root ADR 0748 I1: tests-rest-b on x86 and arm generates Japanese locales and sets GOLEM_REQUIRE_LOCALES=1"
+fi
+
+# I2 / I4 / I5: GOLEM_SCRIPT_TEST_SCOPE helpers and rejection of unknown values
+R748_HELPER=$WORK/r748-scope.sh
+sed -n '/^# BEGIN_SCRIPT_TEST_SCOPE/,/^# END_SCRIPT_TEST_SCOPE/p' "$HERE/test.sh" >"$R748_HELPER"
+if [ -s "$R748_HELPER" ]; then
+  run env GOLEM_SCRIPT_TEST_SCOPE=unknown sh "$HERE/test.sh"
+  if [ "$CODE" = 2 ] && [ -s "$WORK/err" ]; then
+    ok
+  else
+    ng "root ADR 0748 I5: GOLEM_SCRIPT_TEST_SCOPE defaults to all and rejects unknown values with exit code 2"
+  fi
+  r748_eval() {
+    run env GOLEM_SCRIPT_TEST_SCOPE="${1-}" sh -c '. "$1"; printf "%s\n" "$(script_scope_action "$2" "$3")"' _ "$R748_HELPER" "$2" "$3"
+  }
+  r748_eval "" linux-tool 1
+  expect "root ADR 0748 I5: unset scope runs available linux-tool check" 0 "run"
+  r748_eval all linux-tool 0
+  expect "root ADR 0748 I5: all scope skips missing linux-tool check" 0 "skip"
+  r748_eval macos linux-tool 0
+  expect "root ADR 0748 I2: macos scope omits linux-tool check without skip output" 0 "omit"
+  r748_eval macos linux-only 0
+  expect "root ADR 0748 I2: macos scope omits linux-only check without skip output" 0 "omit"
+  r748_eval macos macos-only 1
+  expect "root ADR 0748 I2: macos scope runs macos-only check" 0 "run"
+  r748_eval linux macos-only 0
+  expect "root ADR 0748 I4: linux scope omits macos-only check without SKIP output" 0 "omit"
+  r748_eval linux linux-tool 1
+  expect "root ADR 0748 I4: linux scope runs available linux-tool check" 0 "run"
+  r748_eval linux linux-tool 0
+  expect "root ADR 0748 I4: linux scope fails when required linux-tool is missing" 0 "fail"
+  r748_eval linux linux-only 0
+  expect "root ADR 0748 I4: linux scope fails when linux-only prerequisite is missing" 0 "fail"
+  # Verify fake PATH without qpdf/node causes linux scope to return fail
+  R748_EMPTY=$WORK/r748-empty-bin
+  mkdir -p "$R748_EMPTY"
+  run env PATH="$R748_EMPTY" GOLEM_SCRIPT_TEST_SCOPE=linux /bin/sh -c '. "$1"; ok_tools=1; command -v qpdf >/dev/null 2>&1 && command -v node >/dev/null 2>&1 || ok_tools=0; script_scope_action linux-tool "$ok_tools"' _ "$R748_HELPER"
+  expect "root ADR 0748 I4: linux scope without qpdf or node returns fail instead of skip" 0 "fail"
+else
+  ng "root ADR 0748 I2: GOLEM_SCRIPT_TEST_SCOPE=macos excludes Linux-only and tool-dependent checks without skip output"
+  ng "root ADR 0748 I4: GOLEM_SCRIPT_TEST_SCOPE=linux excludes safari-versions without SKIP and fails when required tools are missing"
+fi
+
+# Verify actual skip/omit blocks use script_scope_action in scripts/ci/test.sh
+for pat in 'suite-timeout (no timeout command)' 'apt-install (no timeout command)' 'pdf-fonts.sh: qpdf or jq is not installed' 'pdf-text.sh: pdftotext is not installed' 'legacy-eh: no node with --experimental-wasm-legacy-eh' 'run-tests: P2, P3 and P4 (no node)' 'the SHA-256 is checked on x86-64 Linux only' 'fetch-chromium, fetch-deno: the archives are of x86-64 Linux, and zip is needed' 'safari-versions: plutil is of macOS'; do
+  if grep -qF "$pat" "$HERE/test.sh"; then ok; else ng "root ADR 0748: skip guard message preserved for $pat"; fi
+done
+
+# I6: ci.yml configures minimal PATH and test scopes for scripts-macos, scripts-linux, and release-scripts
+if job_lines scripts-macos | grep -qx '      PATH: /usr/bin:/bin:/usr/sbin:/sbin' &&
+  job_lines scripts-macos | grep -qx '      GOLEM_SCRIPT_TEST_SCOPE: macos' &&
+  job_lines scripts-linux | grep -qx '      GOLEM_SCRIPT_TEST_SCOPE: linux' &&
+  job_lines release-scripts | grep -qE '^[[:space:]]+GOLEM_SCRIPT_TEST_SCOPE: linux$'; then
+  ok
+else
+  ng "root ADR 0748 I6: ci.yml configures minimal PATH and test scopes for scripts-macos, scripts-linux, and release-scripts"
+fi
+
 : >"$WORK/out"; : >"$WORK/err"
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
