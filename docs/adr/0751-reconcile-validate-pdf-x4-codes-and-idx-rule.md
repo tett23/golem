@@ -1,6 +1,6 @@
 # ADR 0751: golem validate pdf-x4 の diagnostic コード番号を整合し、X4-IDX-6.4.2.1-11 の A2 fixture 扱いを定める
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

@@ -13,6 +13,7 @@ import Data.List (nub, sort, (\\))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Pdf (reasonText)
 import Golem.Pdf.X4.Ledger (loadLedger)
 import Golem.Pdf.X4.Validate
 import Test.Tasty
@@ -58,7 +59,9 @@ fixtures =
     ("x4p-url-ef", render (x4pPdf "<< /ProfileName (Fake CMYK) /URLs [<< /FS /URL /F (https://example.com/fake.icc) /EF << >> >>] /CheckSum <00000000000000000000000000000000> /ProfileCS (CMYK) /ICCVersion <02100000> >>")),
     ("x4p-colorant-table", render (x4pPdf "<< /ProfileName (Fake CMYK) /URLs [<< /FS /URL /F (https://example.com/fake.icc) >>] /CheckSum <00000000000000000000000000000000> /ProfileCS (CMYK) /ICCVersion <02100000> /ColorantTable << >> >>")),
     ("x4p-both-profiles", render (setObject 4 "<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (JC200103) /RegistryName (http://www.color.org) /DestOutputProfile 6 0 R /DestOutputProfileRef << /ProfileName (Fake CMYK) /URLs [<< /FS /URL /F (https://example.com/fake.icc) >>] /CheckSum <00000000000000000000000000000000> /ProfileCS (CMYK) /ICCVersion <02100000> >> >>" (setObject 3 (stream "/Type /Metadata /Subtype /XML" (xmpStr "PDF/X-4p")) minimalPdf))),
-    ("x4p-upper-p", render (setObject 3 (stream "/Type /Metadata /Subtype /XML" (xmpStr "PDF/X-4P")) minimalPdf))
+    ("x4p-upper-p", render (setObject 3 (stream "/Type /Metadata /Subtype /XML" (xmpStr "PDF/X-4P")) minimalPdf)),
+    ("unlisted-registry-name", render (setObject 4 "<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (Japan Web Coated \\(Ad\\)) /RegistryName (http://www.color.org) /DestOutputProfile 6 0 R >>" minimalPdf)),
+    ("no-registry-name", render (setObject 4 "<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (JC200103) /Info (JC200103) /DestOutputProfile 6 0 R >>" minimalPdf))
   ]
   where
     xmpStr ver =
@@ -81,6 +84,11 @@ outcomeWord = \case
   NotApplicable -> "非該当"
   Undetermined _ -> "判定不能"
 
+expectedUndeterminedReason :: [(Text, Text)]
+expectedUndeterminedReason =
+  [ ("X4-IDX-6.4.2.1-11", "登録簿の一覧に無い")
+  ]
+
 x4FixtureTests :: TestTree
 x4FixtureTests =
   testCase "golem-pdf ADR 0017 A2: each fixture gives its rule the state of test/x4-fixtures.tsv" $ do
@@ -90,11 +98,15 @@ x4FixtureTests =
         used = nub [name | [_, name, _] <- table]
     unless (sort used == sort (map fst fixtures)) $
       assertFailure ("fixtures without a row or rows without a fixture: " <> show ((map fst fixtures \\ used) <> (used \\ map fst fixtures)))
-    let state rule v = lookup rule [(resultRule r, outcomeWord (resultOutcome r)) | r <- validationRules v]
+    let outcomeOf rule v = lookup rule [(resultRule r, resultOutcome r) | r <- validationRules v]
+        matches rule expected outcome = case (expected, outcome) of
+          ("判定不能", Just (Undetermined r)) -> lookup rule expectedUndeterminedReason == Just (reasonText r)
+          (_, Just o) -> outcomeWord o == expected
+          (_, Nothing) -> False
         wrong =
-          [ (rule, name, expected, state rule <$> lookup name named)
+          [ (rule, name, expected, fmap (fmap outcomeWord . outcomeOf rule) (lookup name named))
           | [rule, name, expected] <- table,
-            fmap (state rule) (lookup name named) /= Just (Just expected)
+            not (maybe False (matches rule expected . outcomeOf rule) (lookup name named))
           ]
     forM_ table $ \row -> unless (length row == 3) (assertFailure ("bad row " <> show row))
     wrong @?= []

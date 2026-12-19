@@ -1,6 +1,6 @@
 # ADR 0010: golem validate pdf-x4 で、完成した PDF の PDF/X-4 のファイルの要件への適合を判定する
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"実装すること の 出力","by":["docs/adr/0751-reconcile-validate-pdf-x4-codes-and-idx-rule.md"],"kind":"replace"},{"part":"不変条件","by":["docs/adr/0751-reconcile-validate-pdf-x4-codes-and-idx-rule.md"],"kind":"replace"}]
 
 ## 文脈
 
