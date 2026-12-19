@@ -1,6 +1,6 @@
 # ADR 0395: プルリクエストの CI を 5 分の予算に収める
 
-Status: superseded [{"by":["docs/adr/0414-record-what-the-implementations-of-adr-0370-and-0395-decided.md"],"part":"I2 の残すキャッシュの単位","kind":"supplement"}]
+Status: superseded [{"by":["docs/adr/0414-record-what-the-implementations-of-adr-0370-and-0395-decided.md"],"part":"I2 の残すキャッシュの単位","kind":"supplement"},{"by":["docs/adr/0749-share-emet-sofel-builds-and-rebalance-ci-legs.md"],"part":"build 脚の分割と outputs の順序","kind":"supplement","note":"native-deps による emet・arm sofel 共有、driver-c・rest-d の追加、wasm-native-list・conformance-pdfs の先出し"}]
 
 ## 文脈
 

@@ -5,6 +5,8 @@
 #   test-suites.sh driver [MODULES]  the test suites of golem-driver
 #   test-suites.sh driver-a [MODULES]  those of DRIVER_A below, for the
 #                                    runner tests-driver-a
+#   test-suites.sh driver-c [MODULES]  those of DRIVER_C below, for the
+#                                    runner tests-driver-c
 #   test-suites.sh driver-b [MODULES]  the other suites of golem-driver,
 #                                    for the runner tests-driver-b
 #   test-suites.sh rest [MODULES]    every other test suite
@@ -13,6 +15,7 @@
 #   test-suites.sh rest-b [MODULES]  the other suites of rest, for the
 #                                    runner tests-rest-b
 #   test-suites.sh rest-c [MODULES]  the measured long suites in REST_C
+#   test-suites.sh rest-d [MODULES]  the suites in REST_D (root ADR 0749)
 #   test-suites.sh all [MODULES]     all, for cabal test all
 #   test-suites.sh wasm [MODULES]    the suites of the golem packages of
 #                                    cabal.project.wasm, the packages of
@@ -43,14 +46,16 @@
 # Rest-b runs the other suites, including new suites, on both architectures
 # (root ADR 0457 and root ADR 0536).
 set -eu
-DRIVER_A="golem-driver-pdf-test golem-driver-cli-test golem-driver-global-test"
+DRIVER_A="golem-driver-pdf-test"
+DRIVER_C="golem-driver-cli-test"
 REST_A="golem-emet-test golem-parser-test golem-typeset-test"
 REST_C="golem-layout-test golem-pdf-test golem-test-support-test"
-usage() { echo "usage: test-suites.sh driver|driver-a|driver-b|rest|rest-a|rest-b|rest-c|all|wasm [MODULES]" >&2; exit 2; }
+REST_D="golem-cli-test golem-lsp-test"
+usage() { echo "usage: test-suites.sh driver|driver-a|driver-b|driver-c|rest|rest-a|rest-b|rest-c|rest-d|all|wasm [MODULES]" >&2; exit 2; }
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
 PART=$1
 case "$PART" in
-  driver | driver-a | driver-b | rest | rest-a | rest-b | rest-c | all | wasm) ;;
+  driver | driver-a | driver-b | driver-c | rest | rest-a | rest-b | rest-c | rest-d | all | wasm) ;;
   *) usage ;;
 esac
 if [ "$PART" = all ]; then echo all; exit 0; fi
@@ -67,7 +72,7 @@ else
 fi
 printf '%s\n' "$CABALS" | while IFS= read -r cabal; do
   [ -f "$cabal" ] || continue
-  awk -v part="$PART" -v driver_a=" $DRIVER_A " -v rest_a=" $REST_A " -v rest_c=" $REST_C " '
+  awk -v part="$PART" -v driver_a=" $DRIVER_A " -v driver_c=" $DRIVER_C " -v rest_a=" $REST_A " -v rest_c=" $REST_C " -v rest_d=" $REST_D " '
     tolower($1) == "name:" && pkg == "" { pkg = $2 }
     tolower($1) == "test-suite" { suites[++n] = $2 }
     END {
@@ -75,10 +80,12 @@ printf '%s\n' "$CABALS" | while IFS= read -r cabal; do
       if (part != "wasm" && (part ~ /^driver/) != (pkg == "golem-driver")) exit 0
       for (i = 1; i <= n; i++) {
         a = index(driver_a, " " suites[i] " ") > 0
-        if ((part == "driver-a" && !a) || (part == "driver-b" && a)) continue
+        dc = index(driver_c, " " suites[i] " ") > 0
+        if ((part == "driver-a" && !a) || (part == "driver-c" && !dc) || (part == "driver-b" && (a || dc))) continue
         r = index(rest_a, " " suites[i] " ") > 0
         c = index(rest_c, " " suites[i] " ") > 0
-        if ((part == "rest-a" && !r) || (part == "rest-b" && (r || c)) || (part == "rest-c" && !c)) continue
+        d = index(rest_d, " " suites[i] " ") > 0
+        if ((part == "rest-a" && !r) || (part == "rest-b" && (r || c || d)) || (part == "rest-c" && !c) || (part == "rest-d" && !d)) continue
         print pkg ":test:" suites[i]
       }
     }' "$cabal"

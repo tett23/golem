@@ -171,8 +171,61 @@ jobs:
         if: needs.changes.outputs.build != 'false'
         run: sh scripts/visual/test.sh
 
-  build:
+  # Build emet (and unpinned arm sofel) once per architecture per CI run and
+  # share via per-run artifact with SHA256SUMS verification (root ADR 0749).
+  # Does not cache unpacked third_party/ trees (root ADR 0243 I6).
+  native-deps:
     needs: changes
+    if: needs.changes.outputs.build == 'true'
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+            with_sofel: false
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            with_sofel: true
+    name: native-deps (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Restore the archives of the downloads (docs/adr/0243)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/downloads
+          key: downloads-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}
+      - name: Build sofel C API (root ADR 0581, root ADR 0749)
+        if: matrix.with_sofel
+        timeout-minutes: 15
+        run: sh scripts/fetch-sofel.sh
+      - name: Build emet C API (root ADR 0659, root ADR 0749)
+        timeout-minutes: 15
+        run: sh scripts/fetch-emet.sh
+      - name: Pack native-deps artifact with SHA256SUMS (root ADR 0749)
+        env:
+          TARGET: ${{ matrix.target }}
+          WITH_SOFEL: ${{ matrix.with_sofel }}
+        run: |
+          if [ "$WITH_SOFEL" = true ]; then
+            sh scripts/ci/native-deps.sh pack "$RUNNER_TEMP/native-deps" "$TARGET" --with-sofel
+          else
+            sh scripts/ci/native-deps.sh pack "$RUNNER_TEMP/native-deps" "$TARGET"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-deps-${{ matrix.runner }}
+          path: ${{ runner.temp }}/native-deps
+          if-no-files-found: error
+
+  build:
+    needs: [changes, native-deps]
     if: needs.changes.outputs.build == 'true'
     timeout-minutes: 30
     # On x86-64 eight runners build the same commit: five run the tests
@@ -216,6 +269,14 @@ jobs:
             suites: driver-b
             build: driver-b
           - runner: ubuntu-24.04
+            part: tests-driver-c
+            tests: true
+            outputs: false
+            artifacts: false
+            env: false
+            suites: driver-c
+            build: driver-c
+          - runner: ubuntu-24.04
             part: tests-rest-a
             tests: true
             outputs: false
@@ -239,6 +300,14 @@ jobs:
             env: false
             suites: rest-c
             build: rest-c
+          - runner: ubuntu-24.04
+            part: tests-rest-d
+            tests: true
+            outputs: false
+            artifacts: false
+            env: false
+            suites: rest-d
+            build: rest-d
           - runner: ubuntu-24.04
             part: outputs
             tests: false
@@ -280,6 +349,14 @@ jobs:
             suites: driver-b
             build: driver-b
           - runner: ubuntu-24.04-arm
+            part: tests-driver-c
+            tests: true
+            outputs: false
+            artifacts: false
+            env: false
+            suites: driver-c
+            build: driver-c
+          - runner: ubuntu-24.04-arm
             part: tests-rest-a
             tests: true
             outputs: false
@@ -303,6 +380,14 @@ jobs:
             env: false
             suites: rest-c
             build: rest-c
+          - runner: ubuntu-24.04-arm
+            part: tests-rest-d
+            tests: true
+            outputs: false
+            artifacts: false
+            env: false
+            suites: rest-d
+            build: rest-d
           - runner: ubuntu-24.04-arm
             part: outputs
             tests: false
@@ -466,6 +551,15 @@ jobs:
       - name: wasmtime C API (golem-plugin ADR 0001)
         timeout-minutes: 10
         run: scripts/fetch-wasmtime.sh
+      # Download and verify prebuilt emet (and arm sofel) from native-deps
+      # before running fetch-sofel.sh / fetch-emet.sh (root ADR 0749).
+      - name: Download native-deps artifact (root ADR 0749)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-deps-${{ matrix.runner }}
+          path: ${{ runner.temp }}/native-deps
+      - name: Verify and unpack native-deps artifact (root ADR 0749)
+        run: sh scripts/ci/native-deps.sh unpack "$RUNNER_TEMP/native-deps"
       - name: sofel C API (root ADR 0581)
         timeout-minutes: 15
         run: sh scripts/fetch-sofel.sh
@@ -569,10 +663,11 @@ jobs:
       # the suites of the part of this runner, one target per line
       # (docs/adr/0140, docs/adr/0155)
       - name: The test suites of the runner (docs/adr/0140)
-        if: matrix.tests && (matrix.suites == 'driver-a' || matrix.suites == 'driver-b')
+        if: matrix.tests && (matrix.suites == 'driver-a' || matrix.suites == 'driver-b' || matrix.suites == 'driver-c')
         timeout-minutes: 20
         env:
           SUITES: ${{ matrix.suites }}
+          JOBS: ${{ matrix.suites == 'driver-b' && '2' || '1' }}
           GOLEM_REQUIRE_EXTERNAL_TOOLS: "1"
           # the ten public-domain books are typeset to every target
           # (docs/adr/0026, docs/adr/0058)
@@ -586,12 +681,12 @@ jobs:
         run: |
           # each target is one word
           # shellcheck disable=SC2046
-          cabal test $(sh scripts/ci/test-suites.sh "$SUITES")
+          cabal test --jobs="$JOBS" $(sh scripts/ci/test-suites.sh "$SUITES")
       - name: Japanese locales for tests-rest-b (root ADR 0748)
         if: matrix.tests && matrix.suites == 'rest-b'
         run: sudo locale-gen ja_JP.UTF-8 ja_JP.EUC-JP
       - name: The rest test suites of the runner (root ADR 0481)
-        if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c')
+        if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c' || matrix.suites == 'rest-d')
         timeout-minutes: 20
         env:
           SUITES: ${{ matrix.suites }}
@@ -609,7 +704,7 @@ jobs:
         run: |
           sh scripts/ci/run-rest-suites.sh "$SUITES"
       - name: Rest tests keep the build plan (root ADR 0481 A3)
-        if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c') && !cancelled()
+        if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c' || matrix.suites == 'rest-d') && !cancelled()
         run: sh scripts/ci/same-plan.sh "$RUNNER_TEMP/plan.json" dist-newstyle/cache/plan.json
       # tests-rest-a builds peg-hs and runs golem-parser-test (root ADR 0457)
       - name: Generated parser matches the grammar
@@ -633,23 +728,10 @@ jobs:
             manual/fonts
             manual-dev/fonts
           key: manual-fonts-${{ hashFiles('scripts/manual/fetch-fonts.sh') }}
-      # the 17 PDFs of the visual regression test; the visual job renders
-      # and compares them (docs/adr/0094, docs/adr/0095). They come first
-      # of the outputs: build.sh copies every input to a directory of its
-      # own and fetches the fonts of the manuals itself, and visual waits
-      # for visual-pdfs alone (docs/adr/0099, docs/adr/0140)
-      - name: The PDFs of the visual regression test (docs/adr/0095)
-        if: matrix.artifacts
-        run: GOLEM="$(cabal list-bin -v0 golem)" sh scripts/visual/build.sh visual-pdfs
-      - name: Upload the PDFs of the visual regression test
-        if: matrix.artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: visual-pdfs
-          path: visual-pdfs
       # the PDFs, the diagnostics and the exit codes of the inputs of the
       # comparison with golem.wasm, which the job wasm waits for and
-      # compares with its own list (docs/adr/0199)
+      # compares with its own list (docs/adr/0199). Uploaded before visual-pdfs
+      # so wasm does not wait for the visual PDFs (root ADR 0749).
       - name: The native list of the comparison with golem.wasm (docs/adr/0199)
         if: matrix.artifacts
         run: sh scripts/wasm/compare.sh --native "$(cabal list-bin -v0 golem)" > wasm-native-list.txt
@@ -660,7 +742,8 @@ jobs:
           name: wasm-native-list
           path: wasm-native-list.txt
       # the books that the job verapdf checks against PDF/A-2a and PDF/UA-1
-      # (docs/adr/0183)
+      # (docs/adr/0183). Uploaded before visual-pdfs so verapdf does not wait
+      # for the visual PDFs (root ADR 0749).
       - name: The PDFs that declare PDF/A-2a and PDF/UA-1 (docs/adr/0183)
         if: matrix.artifacts
         run: GOLEM="$(cabal list-bin -v0 golem)" sh scripts/ci/conformance-pdfs.sh conformance-pdfs
@@ -676,6 +759,18 @@ jobs:
         with:
           name: conformance-pdfs
           path: conformance-pdfs
+      # the 17 PDFs of the visual regression test; the visual job renders
+      # and compares them (docs/adr/0094, docs/adr/0095). Build after the
+      # shorter artifacts so wasm and verapdf start earlier (root ADR 0749).
+      - name: The PDFs of the visual regression test (docs/adr/0095)
+        if: matrix.artifacts
+        run: GOLEM="$(cabal list-bin -v0 golem)" sh scripts/visual/build.sh visual-pdfs
+      - name: Upload the PDFs of the visual regression test
+        if: matrix.artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: visual-pdfs
+          path: visual-pdfs
       # the EPUB of aarch64 is the same, by the determinism job
       - name: The EPUB passes epubcheck
         if: matrix.runner == 'ubuntu-24.04' && matrix.outputs
@@ -1200,6 +1295,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          WAIT_FOR_JOB: "1"
         run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" 'build (ubuntu-24.04, outputs)' wasm-native-list
       # the newest wasm-native-list of the run, checked by its digest and
       # tried again until it can be downloaded (docs/adr/0442, docs/adr/0446)
@@ -1304,6 +1400,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          WAIT_FOR_JOB: "1"
         run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" 'build (ubuntu-24.04, outputs)'
       - name: Download visual-pdfs (docs/adr/0442)
         timeout-minutes: 5
@@ -1578,6 +1675,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          WAIT_FOR_JOB: "1"
         run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" 'build (ubuntu-24.04, outputs)' golem-linux-x86_64
       - name: Download golem-linux-x86_64 (docs/adr/0442)
         timeout-minutes: 5
@@ -1632,6 +1730,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          WAIT_FOR_JOB: "1"
         run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" 'build (ubuntu-24.04, outputs)' conformance-pdfs
       - name: Download conformance-pdfs (docs/adr/0442)
         timeout-minutes: 5
@@ -1811,7 +1910,7 @@ jobs:
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:
-    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, manuscript-conversion-proof, emet]
+    needs: [changes, scripts-linux, build, native-deps, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, manuscript-conversion-proof, emet]
     if: always()
     runs-on: ubuntu-24.04
     permissions:

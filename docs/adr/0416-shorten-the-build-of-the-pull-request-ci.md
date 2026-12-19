@@ -1,6 +1,6 @@
 # ADR 0416: キャッシュを保存する組み立てを臨界経路から外し、golem-driver-test を分けて、プルリクエストの CI を縮める
 
-Status: accepted
+Status: superseded [{"part":"golem-driver の分割","by":["docs/adr/0749-share-emet-sofel-builds-and-rebalance-ci-legs.md"],"kind":"supplement","note":"tests-driver-c を分離し driver-a・b・c の 3 分割にする"}]
 
 ## 文脈
 

@@ -2067,7 +2067,9 @@ if grep -qF "QUICK: \${{ github.event_name == 'pull_request' && '--quick' || '' 
 # the runner, part, tests, outputs, artifacts, env, suites and build of
 # each row of the matrix; build is the last key of a row
 matrix_rows() {
-  awk '/^        include:/ { on = 1; next }
+  awk '$0 == "  build:" { bjob = 1; next }
+    bjob && /^  [a-z]/ { bjob = 0; on = 0 }
+    bjob && /^        include:/ { on = 1; next }
     on && /^    [a-z]/ { on = 0 }
     on && /- runner:/ { r = $3; a = "-" } on && /part:/ { p = $2 } on && /tests:/ { t = $2 }
     on && /outputs:/ { o = $2 } on && /artifacts:/ { a = $2 } on && /env:/ { e = $2 } on && /suites:/ { u = $2 }
@@ -2079,18 +2081,22 @@ matrix_rows() {
 # other tests in three runners (root ADR 0536)
 if [ "$(matrix_rows "$CI_YML")" = "ubuntu-24.04 tests-driver-a true false false false driver-a driver-a
 ubuntu-24.04 tests-driver-b true false false false driver-b driver-b
+ubuntu-24.04 tests-driver-c true false false false driver-c driver-c
 ubuntu-24.04 tests-rest-a true false false false rest-a rest-a
 ubuntu-24.04 tests-rest-b true false false false rest-b rest-b
 ubuntu-24.04 tests-rest-c true false false false rest-c rest-c
+ubuntu-24.04 tests-rest-d true false false false rest-d rest-d
 ubuntu-24.04 outputs false false true false none golem
 ubuntu-24.04 outputs-checks false true false false none golem
 ubuntu-24.04 env false false false true none golem
 ubuntu-24.04-arm tests-driver-a true false false false driver-a driver-a
 ubuntu-24.04-arm tests-driver-b true false false false driver-b driver-b
+ubuntu-24.04-arm tests-driver-c true false false false driver-c driver-c
 ubuntu-24.04-arm tests-rest-a true false false false rest-a rest-a
 ubuntu-24.04-arm tests-rest-b true false false false rest-b rest-b
 ubuntu-24.04-arm tests-rest-c true false false false rest-c rest-c
-ubuntu-24.04-arm outputs false true false false none golem" ]; then ok; else ng "ci.yml: the matrix of build has five runners of the tests on each architecture, the outputs of both in two runners on x86-64, and the environment check of x86-64 (docs/adr/0155, docs/adr/0395, root ADR 0416, root ADR 0457)"; fi
+ubuntu-24.04-arm tests-rest-d true false false false rest-d rest-d
+ubuntu-24.04-arm outputs false true false false none golem" ]; then ok; else ng "ci.yml: the matrix of build has seven runners of the tests on each architecture, the outputs of both in two runners on x86-64, and the environment check of x86-64 (docs/adr/0155, docs/adr/0395, root ADR 0416, root ADR 0457, root ADR 0749)"; fi
 # no runner of build has save (root ADR 0416)
 if awk '$0 == "  build:" { on = 1; next } on && /^  [a-z]/ { on = 0 } on' "$CI_YML" | grep -q '^            save:'; then ng "ci.yml: no row of the matrix of build has save (root ADR 0416)"; else ok; fi
 # the step that starts at a line that matches $1 has a line that matches $2
@@ -2100,8 +2106,8 @@ step_has() {
 # the step after a line that matches $1 has the condition $2
 step_if() { awk -v s="$1" -v c="$2" 'index($0, s) { getline; if (index($0, c)) found = 1 } END { exit !found }' "$CI_YML"; }
 TEST_STEP="name: The test suites of the runner"
-if step_if "$TEST_STEP" "if: matrix.tests && (matrix.suites == 'driver-a' || matrix.suites == 'driver-b')"; then ok; else ng "ci.yml: the driver tests run on the driver runners"; fi
-if step_has "$TEST_STEP" 'cabal test $(sh scripts/ci/test-suites.sh "$SUITES")' && step_has "$TEST_STEP" 'SUITES: ${{ matrix.suites }}'; then ok; else
+if step_if "$TEST_STEP" "if: matrix.tests && (matrix.suites == 'driver-a' || matrix.suites == 'driver-b' || matrix.suites == 'driver-c')"; then ok; else ng "ci.yml: the driver tests run on the driver runners"; fi
+if step_has "$TEST_STEP" 'cabal test --jobs="$JOBS" $(sh scripts/ci/test-suites.sh "$SUITES")' && step_has "$TEST_STEP" 'SUITES: ${{ matrix.suites }}'; then ok; else
   ng "ci.yml: each runner of the tests runs the suites that test-suites.sh gives for its part (docs/adr/0140)"
 fi
 if [ "$(grep -cE '^ +(- run: )?cabal test ' "$CI_YML")" = 1 ]; then ok; else ng "ci.yml: one step runs cabal test"; fi
@@ -2818,10 +2824,10 @@ needs() { # needs NAME=RESULT...: the JSON of the needs context
   done
   printf '}\n'
 }
-needs true changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success manuscript-conversion-proof=success emet=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success native-deps=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success manuscript-conversion-proof=success emet=success >"$WORK/in"
 run gate
 expect "gate: all succeeded" 0
-needs false changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped manuscript-conversion-proof=skipped emet=skipped >"$WORK/in"
+needs false changes=success scripts-linux=success build=skipped native-deps=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped manuscript-conversion-proof=skipped emet=skipped >"$WORK/in"
 run gate
 expect "gate: docs only" 0
 needs true changes=success scripts-linux=success build=failure determinism=skipped visual=skipped release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
@@ -4042,13 +4048,14 @@ if [ -s "$WORK/ts-driver" ] && [ -s "$WORK/ts-rest" ] &&
   ! grep -qv '^golem-driver:' "$WORK/ts-driver"; then ok; else
   ng "test-suites: driver and rest of modules/ split every test suite in two"
 fi
-# driver-a and driver-b split driver in two (root ADR 0416 I2)
+# driver-a, driver-b and driver-c split driver in three (root ADR 0416 I2, root ADR 0749)
 test_suites driver-a >"$WORK/ts-driver-a" 2>>"$WORK/err" || true
 test_suites driver-b >"$WORK/ts-driver-b" 2>>"$WORK/err" || true
-if [ -s "$WORK/ts-driver-a" ] && [ -s "$WORK/ts-driver-b" ] &&
-  [ "$(cat "$WORK/ts-driver-a" "$WORK/ts-driver-b" | LC_ALL=C sort)" = "$(LC_ALL=C sort "$WORK/ts-driver")" ] &&
-  [ -z "$(LC_ALL=C sort "$WORK/ts-driver-a" "$WORK/ts-driver-b" | uniq -d)" ]; then ok; else
-  ng "root ADR 0416 I2: test-suites: driver-a and driver-b of modules/ split driver in two"
+test_suites driver-c >"$WORK/ts-driver-c" 2>>"$WORK/err" || true
+if [ -s "$WORK/ts-driver-a" ] && [ -s "$WORK/ts-driver-b" ] && [ -s "$WORK/ts-driver-c" ] &&
+  [ "$(cat "$WORK/ts-driver-a" "$WORK/ts-driver-b" "$WORK/ts-driver-c" | LC_ALL=C sort)" = "$(LC_ALL=C sort "$WORK/ts-driver")" ] &&
+  [ -z "$(LC_ALL=C sort "$WORK/ts-driver-a" "$WORK/ts-driver-b" "$WORK/ts-driver-c" | uniq -d)" ]; then ok; else
+  ng "root ADR 0416 I2: test-suites: driver-a, driver-b and driver-c of modules/ split driver in three (root ADR 0749)"
 fi
 # (docs/adr/0293 A1, root ADR 0415 I1): wasm is every suite of the golem
 # packages that the packages: of cabal.project.wasm, next to MODULES,
@@ -5599,11 +5606,14 @@ wasm: changes'
 CP_CURRENT_NEEDS=$(
   {
     printf '%s\n' "$CP_NEEDS" | sed \
-      -e '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof manuscript-conversion-proof emet/' \
+      -e '/^build:/s/$/ native-deps/' \
+      -e '/^ci:/s/$/ native-deps parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof manuscript-conversion-proof emet/' \
       -e '/^scripts-linux:/s/$/ changes/' -e '/^editors:/s/$/ changes/'
     printf '%s\n' 'parser-fmt-manuscripts: changes build' 'parser-fmt-proofs: changes' 'sample-papers: changes build' 'line-breaking-proof: changes' 'manuscript-conversion-proof: changes'
     # Root ADR 0659 A2 adds the job that builds emet.
     printf '%s\n' 'emet: changes'
+    # Root ADR 0749 adds native-deps.
+    printf '%s\n' 'native-deps: changes'
   } | cp_norm
 )
 run cpath --needs
@@ -6107,18 +6117,22 @@ expect "build-targets: an unknown part" 2
 # cache-dist builds (docs/adr/0395, root ADR 0416, root ADR 0457)
 if [ "$(matrix_rows "$CI_YML" | awk '{ print $1, $2, $8 }')" = "ubuntu-24.04 tests-driver-a driver-a
 ubuntu-24.04 tests-driver-b driver-b
+ubuntu-24.04 tests-driver-c driver-c
 ubuntu-24.04 tests-rest-a rest-a
 ubuntu-24.04 tests-rest-b rest-b
 ubuntu-24.04 tests-rest-c rest-c
+ubuntu-24.04 tests-rest-d rest-d
 ubuntu-24.04 outputs golem
 ubuntu-24.04 outputs-checks golem
 ubuntu-24.04 env golem
 ubuntu-24.04-arm tests-driver-a driver-a
 ubuntu-24.04-arm tests-driver-b driver-b
+ubuntu-24.04-arm tests-driver-c driver-c
 ubuntu-24.04-arm tests-rest-a rest-a
 ubuntu-24.04-arm tests-rest-b rest-b
 ubuntu-24.04-arm tests-rest-c rest-c
-ubuntu-24.04-arm outputs golem" ]; then ok; else ng "ci.yml: the runners build their targets, and none builds all (docs/adr/0395, root ADR 0416, root ADR 0457)"; fi
+ubuntu-24.04-arm tests-rest-d rest-d
+ubuntu-24.04-arm outputs golem" ]; then ok; else ng "ci.yml: the runners build their targets, and none builds all (docs/adr/0395, root ADR 0416, root ADR 0457, root ADR 0749)"; fi
 if ci_step "name: cabal build (docs/adr/0395)" | grep -qF 'cabal build $(sh scripts/ci/build-targets.sh "$TARGETS")' &&
   ci_step "name: cabal build (docs/adr/0395)" | grep -qxF '          TARGETS: ${{ matrix.build }}'; then ok; else
   ng "ci.yml: cabal build builds the targets of build-targets.sh for the runner (docs/adr/0395)"
@@ -6180,11 +6194,11 @@ driver_legs() {
       [ "$n" = 1 ] || { echo "$suite runs on $n runners of $runner" >&2; return 1; }
     done <"$WORK/legs-driver"
     parts=$(awk -v r="$runner" '$1 == r { print $2 }' "$WORK/legs-runs" | sort -u | tr '\n' ' ')
-    [ "$parts" = "tests-driver-a tests-driver-b " ] || { echo "the suites of golem-driver run on $parts on $runner" >&2; return 1; }
+    [ "$parts" = "tests-driver-a tests-driver-b tests-driver-c " ] || { echo "the suites of golem-driver run on $parts on $runner" >&2; return 1; }
   done
 }
 run driver_legs "$CI_YML"
-expect "root ADR 0416 I2: each suite of golem-driver runs on one runner of each architecture, tests-driver-a or tests-driver-b" 0
+expect "root ADR 0416 I2: each suite of golem-driver runs on one runner of each architecture, tests-driver-a, tests-driver-b or tests-driver-c (root ADR 0749)" 0
 # the inputs of the table of the ADR: a runner that drops its suites, the
 # same suites on two runners
 sed 's/^            suites: driver-b$/            suites: none/' "$CI_YML" >"$WORK/legs-dropped.yml"
@@ -6193,15 +6207,15 @@ if [ "$CODE" = 1 ] && grep -q 'runs on 0 runners' "$WORK/err"; then ok; else ng 
 sed 's/^            suites: driver-a$/            suites: driver/' "$CI_YML" >"$WORK/legs-twice.yml"
 run driver_legs "$WORK/legs-twice.yml"
 if [ "$CODE" = 1 ] && grep -q 'runs on 2 runners' "$WORK/err"; then ok; else ng "root ADR 0416 I2: a suite of golem-driver on two runners fails the check"; fi
-# tests-driver-a and tests-driver-b run the suites as the table of the
-# pull request of the ADR says
+# tests-driver-a, tests-driver-b and tests-driver-c run the suites as root ADR 0749 says
 run test_suites driver-a
-expect "root ADR 0416 I2: tests-driver-a runs golem-driver-pdf-test, golem-driver-cli-test and golem-driver-global-test" 0 "golem-driver:test:golem-driver-pdf-test
-golem-driver:test:golem-driver-cli-test
-golem-driver:test:golem-driver-global-test"
+expect "root ADR 0749 I3: tests-driver-a runs golem-driver-pdf-test" 0 "golem-driver:test:golem-driver-pdf-test"
+run test_suites driver-c
+expect "root ADR 0749 I3: tests-driver-c runs golem-driver-cli-test" 0 "golem-driver:test:golem-driver-cli-test"
 run test_suites driver-b
-expect "root ADR 0416 I2: tests-driver-b runs golem-driver-page-test, golem-driver-output-test and golem-driver-parallel-test" 0 "golem-driver:test:golem-driver-page-test
+expect "root ADR 0749 I3: tests-driver-b runs golem-driver-page-test, golem-driver-output-test, golem-driver-global-test and golem-driver-parallel-test" 0 "golem-driver:test:golem-driver-page-test
 golem-driver:test:golem-driver-output-test
+golem-driver:test:golem-driver-global-test
 golem-driver:test:golem-driver-parallel-test"
 
 # I3: cache-dist builds everything and saves dist-newstyle on each
@@ -6277,7 +6291,7 @@ CC=$HERE/testdata/ci-checks
   # root ADR 0670 adds the job of the line-breaking proof
   # root ADR 0679 adds the job of the manuscript-conversion proof
   # Root ADR 0659 A2 adds the job that builds emet.
-  printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof manuscript-conversion-proof emet
+  printf 'needs\t%s\n' native-deps parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof manuscript-conversion-proof emet
 } | LC_ALL=C sort >"$WORK/before"
 run sh "$HERE/ci-checks.sh" "$CI_YML"
 # The plan and sdist checks, and the golem-color dependency check and suite,
@@ -6298,6 +6312,8 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0702 adds the math parser suite.
 grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
+      -e 's#\\n    JOBS: \${{ matrix\.suites == '\''driver-b'\'' && '\''2'\'' || '\''1'\'' }}##' \
+      -e 's#cabal test --jobs="\$JOBS" #cabal test #' \
       -e 's#\\n    GOLEM_REQUIRE_LOCALES: \${{ matrix\.suites == '\''rest-b'\'' && '\''1'\'' || '\'''\'' }}##' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |
   LC_ALL=C sort -u >"$WORK/a1"
@@ -6332,10 +6348,11 @@ split_rest() {
   sh "$1/test-suites.sh" rest-a "$2" >"$WORK/r57-a" || return 1
   sh "$1/test-suites.sh" rest-b "$2" >"$WORK/r57-b" || return 1
   sh "$1/test-suites.sh" rest-c "$2" >"$WORK/r57-c" || return 1
+  sh "$1/test-suites.sh" rest-d "$2" >"$WORK/r57-d" || return 1
   [ -s "$WORK/r57-rest" ] || { echo "rest is empty" >&2; return 1; }
-  d=$(LC_ALL=C sort "$WORK/r57-a" "$WORK/r57-b" "$WORK/r57-c" | uniq -d)
+  d=$(LC_ALL=C sort "$WORK/r57-a" "$WORK/r57-b" "$WORK/r57-c" "$WORK/r57-d" | uniq -d)
   [ -z "$d" ] || { echo "in more than one rest part: $d" >&2; return 1; }
-  [ "$(cat "$WORK/r57-a" "$WORK/r57-b" "$WORK/r57-c" | LC_ALL=C sort)" = "$(cat "$WORK/r57-rest")" ] || { echo "the rest parts are not rest" >&2; return 1; }
+  [ "$(cat "$WORK/r57-a" "$WORK/r57-b" "$WORK/r57-c" "$WORK/r57-d" | LC_ALL=C sort)" = "$(cat "$WORK/r57-rest")" ] || { echo "the rest parts are not rest" >&2; return 1; }
 }
 run test_suites rest-c
 expect "root ADR 0536 I1: rest-c contains the three suites selected from the timings" 0 "golem-layout:test:golem-layout-test
@@ -6383,9 +6400,10 @@ build_rest() {
   sh "$1/build-targets.sh" rest-a "$2" | LC_ALL=C sort >"$WORK/r57-ba" || return 1
   sh "$1/build-targets.sh" rest-b "$2" | LC_ALL=C sort >"$WORK/r57-bb" || return 1
   sh "$1/build-targets.sh" rest-c "$2" | LC_ALL=C sort >"$WORK/r57-bc" || return 1
+  sh "$1/build-targets.sh" rest-d "$2" | LC_ALL=C sort >"$WORK/r57-bd" || return 1
   [ -s "$WORK/r57-brest" ] || { echo "rest builds nothing" >&2; return 1; }
-  [ "$(LC_ALL=C sort -u "$WORK/r57-ba" "$WORK/r57-bb" "$WORK/r57-bc")" = "$(cat "$WORK/r57-brest")" ] || { echo "the three rest parts do not build what rest builds" >&2; return 1; }
-  for p in a b c; do
+  [ "$(LC_ALL=C sort -u "$WORK/r57-ba" "$WORK/r57-bb" "$WORK/r57-bc" "$WORK/r57-bd")" = "$(cat "$WORK/r57-brest")" ] || { echo "the four rest parts do not build what rest builds" >&2; return 1; }
+  for p in a b c d; do
     sh "$1/test-suites.sh" "rest-$p" "$2" | LC_ALL=C sort >"$WORK/r57-s$p" || return 1
     [ -z "$(LC_ALL=C comm -23 "$WORK/r57-s$p" "$WORK/r57-b$p")" ] || { echo "rest-$p does not build its suites" >&2; return 1; }
   done
@@ -7030,10 +7048,10 @@ r481_run rest-c
 r481_expect "root ADR 0536 I1: rest-c reports a failure after still running the remaining suite" 1 "$(r481_events rest-c golem-a:test:one golem-b:test:two)"
 R481_FAIL_TARGETS=
 R481_REST_STEP="name: The rest test suites of the runner"
-R481_REST_IF="if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c')"
-R481_DRIVER_IF="if: matrix.tests && (matrix.suites == 'driver-a' || matrix.suites == 'driver-b')"
+R481_REST_IF="if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c' || matrix.suites == 'rest-d')"
+R481_DRIVER_IF="if: matrix.tests && (matrix.suites == 'driver-a' || matrix.suites == 'driver-b' || matrix.suites == 'driver-c')"
 if step_if "$R481_REST_STEP" "$R481_REST_IF" && step_has "$R481_REST_STEP" 'sh scripts/ci/run-rest-suites.sh "$SUITES"' &&
-  step_if "$TEST_STEP" "$R481_DRIVER_IF" && step_has "$TEST_STEP" 'cabal test $(sh scripts/ci/test-suites.sh "$SUITES")'; then ok; else
+  step_if "$TEST_STEP" "$R481_DRIVER_IF" && step_has "$TEST_STEP" 'cabal test --jobs="$JOBS" $(sh scripts/ci/test-suites.sh "$SUITES")'; then ok; else
   ng "root ADR 0481 I6: only rest uses the serial helper and driver retains its original cabal command"
 fi
 for setting in 'timeout-minutes: 20' 'SUITES: ${{ matrix.suites }}' 'GOLEM_REQUIRE_EXTERNAL_TOOLS: "1"' 'GOLEM_PD_BOOKS: "1"' 'TASTY_NO_CREATE: "true"'; do
@@ -8399,6 +8417,130 @@ else
 fi
 
 : >"$WORK/out"; : >"$WORK/err"
+
+# ---------------------------------------------------------------- root ADR 0749
+# native-deps artifact sharing (with SHA256SUMS verification), driver/rest
+# re-split (driver-c and rest-d), early outputs uploads, and root ADR 0243 I6.
+
+# I1: actions/cache paths under third_party remain limited to allowed entries
+R749_BAD_CACHE=0
+for wf in "$HERE"/../../.github/workflows/*.yml; do
+  bad=$(awk '
+    /uses: actions\/cache(\/(restore|save))?@/ { in_c = 1; in_p = 0; next }
+    in_c && /^      - / { in_c = 0; in_p = 0 }
+    in_c && /^          path:/ {
+      sub(/^          path:[[:space:]]*/, "")
+      if ($0 == "|" || $0 == "") { in_p = 1; next }
+      print $0; next
+    }
+    in_c && in_p && /^            / { sub(/^            /, ""); print; next }
+    in_c && in_p { in_p = 0 }
+  ' "$wf" | grep '^third_party/' | grep -vE '^third_party/(downloads|ghc-wasm|hosttools)(/|$)' || true)
+  if [ -n "$bad" ]; then
+    R749_BAD_CACHE=1
+    printf 'disallowed third_party cache path in %s: %s\n' "$wf" "$bad" >>"$WORK/err"
+  fi
+done
+if [ "$R749_BAD_CACHE" = 0 ]; then ok; else ng "root ADR 0749 I1: actions/cache paths under third_party remain limited to allowed entries"; fi
+
+# I2: native-deps artifact extraction verifies SHA256SUMS and rejects tampered or missing checksums
+if [ -f "$HERE/native-deps.sh" ]; then
+  R749_ND=$WORK/r749-nd
+  rm -rf "$R749_ND"
+  mkdir -p "$R749_ND/src/third_party/emet/x86_64-unknown-linux-gnu/include" \
+    "$R749_ND/src/third_party/emet/x86_64-unknown-linux-gnu/lib" \
+    "$R749_ND/dst"
+  printf 'header\n' >"$R749_ND/src/third_party/emet/x86_64-unknown-linux-gnu/include/emet.h"
+  printf 'libdata\n' >"$R749_ND/src/third_party/emet/x86_64-unknown-linux-gnu/lib/libemet.a"
+  printf 'lic\n' >"$R749_ND/src/third_party/emet/x86_64-unknown-linux-gnu/LICENSE"
+  printf 'mlic\n' >"$R749_ND/src/third_party/emet/x86_64-unknown-linux-gnu/mimoid-LICENSE"
+  printf 'v1\n' >"$R749_ND/src/third_party/emet/x86_64-unknown-linux-gnu/VERSION"
+  run env GOLEM_ROOT="$R749_ND/src" sh "$HERE/native-deps.sh" pack "$R749_ND/art" x86_64-unknown-linux-gnu
+  expect "root ADR 0749 I2: native-deps pack creates SHA256SUMS artifact" 0
+  run env GOLEM_ROOT="$R749_ND/dst" sh "$HERE/native-deps.sh" unpack "$R749_ND/art"
+  if [ "$CODE" = 0 ] && [ -f "$R749_ND/dst/third_party/emet/x86_64-unknown-linux-gnu/lib/libemet.a" ]; then
+    ok
+  else
+    ng "root ADR 0749 I2: valid native-deps artifact unpacks to third_party/emet/<target>"
+  fi
+  # tampered file must fail without unpacking
+  rm -rf "$R749_ND/dst2" "$R749_ND/art-tampered"
+  mkdir -p "$R749_ND/dst2"
+  cp -r "$R749_ND/art" "$R749_ND/art-tampered"
+  printf 'tampered\n' >"$R749_ND/art-tampered/emet/x86_64-unknown-linux-gnu/lib/libemet.a"
+  run env GOLEM_ROOT="$R749_ND/dst2" sh "$HERE/native-deps.sh" unpack "$R749_ND/art-tampered"
+  if [ "$CODE" != 0 ] && [ ! -e "$R749_ND/dst2/third_party/emet/x86_64-unknown-linux-gnu/lib/libemet.a" ]; then
+    ok
+  else
+    ng "root ADR 0749 I2: tampered native-deps artifact is rejected without unpacking"
+  fi
+  # missing SHA256SUMS must fail without unpacking
+  rm -rf "$R749_ND/dst3" "$R749_ND/art-nosum"
+  mkdir -p "$R749_ND/dst3"
+  cp -r "$R749_ND/art" "$R749_ND/art-nosum"
+  rm "$R749_ND/art-nosum/SHA256SUMS"
+  run env GOLEM_ROOT="$R749_ND/dst3" sh "$HERE/native-deps.sh" unpack "$R749_ND/art-nosum"
+  if [ "$CODE" != 0 ] && [ ! -e "$R749_ND/dst3/third_party/emet/x86_64-unknown-linux-gnu/lib/libemet.a" ]; then
+    ok
+  else
+    ng "root ADR 0749 I2: native-deps artifact without SHA256SUMS is rejected without unpacking"
+  fi
+else
+  ng "root ADR 0749 I2: native-deps artifact extraction verifies SHA256SUMS and rejects tampered or missing checksums"
+fi
+
+# I3: driver and rest splits partition all suites disjointly and route new suites to driver-b and rest-b
+R749_PART_OK=1
+if sh "$HERE/test-suites.sh" driver-c >"$WORK/r749-dc" 2>/dev/null &&
+  sh "$HERE/test-suites.sh" rest-d >"$WORK/r749-rd" 2>/dev/null; then
+  sh "$HERE/test-suites.sh" driver-a >"$WORK/r749-da"
+  sh "$HERE/test-suites.sh" driver-b >"$WORK/r749-db"
+  sh "$HERE/test-suites.sh" driver | LC_ALL=C sort >"$WORK/r749-d"
+  sh "$HERE/test-suites.sh" rest-a >"$WORK/r749-ra"
+  sh "$HERE/test-suites.sh" rest-b >"$WORK/r749-rb"
+  sh "$HERE/test-suites.sh" rest-c >"$WORK/r749-rc"
+  sh "$HERE/test-suites.sh" rest | LC_ALL=C sort >"$WORK/r749-r"
+  if [ "$(cat "$WORK/r749-da" "$WORK/r749-db" "$WORK/r749-dc" | LC_ALL=C sort)" != "$(cat "$WORK/r749-d")" ] ||
+    [ -n "$(LC_ALL=C sort "$WORK/r749-da" "$WORK/r749-db" "$WORK/r749-dc" | uniq -d)" ] ||
+    [ "$(cat "$WORK/r749-ra" "$WORK/r749-rb" "$WORK/r749-rc" "$WORK/r749-rd" | LC_ALL=C sort)" != "$(cat "$WORK/r749-r")" ] ||
+    [ -n "$(LC_ALL=C sort "$WORK/r749-ra" "$WORK/r749-rb" "$WORK/r749-rc" "$WORK/r749-rd" | uniq -d)" ]; then
+    R749_PART_OK=0
+  fi
+  R749_MODS=$WORK/r749-mods
+  rm -rf "$R749_MODS"
+  mkdir -p "$R749_MODS/golem-driver" "$R749_MODS/golem-extra"
+  printf 'name: golem-driver\ntest-suite golem-driver-pdf-test\n  type: exitcode-stdio-1.0\ntest-suite golem-driver-cli-test\n  type: exitcode-stdio-1.0\ntest-suite golem-driver-new-test\n  type: exitcode-stdio-1.0\n' >"$R749_MODS/golem-driver/golem-driver.cabal"
+  printf 'name: golem-extra\ntest-suite golem-cli-test\n  type: exitcode-stdio-1.0\ntest-suite golem-extra-new-test\n  type: exitcode-stdio-1.0\n' >"$R749_MODS/golem-extra/golem-extra.cabal"
+  if [ "$(sh "$HERE/test-suites.sh" driver-b "$R749_MODS")" != "golem-driver:test:golem-driver-new-test" ] ||
+    [ "$(sh "$HERE/test-suites.sh" rest-b "$R749_MODS")" != "golem-extra:test:golem-extra-new-test" ]; then
+    R749_PART_OK=0
+  fi
+else
+  R749_PART_OK=0
+fi
+if [ "$R749_PART_OK" = 1 ]; then ok; else ng "root ADR 0749 I3: driver and rest splits partition all suites disjointly and route new suites to driver-b and rest-b"; fi
+
+# I4: outputs uploads golem, wasm-native-list, and conformance-pdfs before visual PDFs and wait-pdfs targets match job names
+R749_GOLEM_AT=$(grep -n 'name: Upload golem for the job editors-lsp' "$CI_YML" | head -1 | cut -d: -f1)
+R749_WASM_AT=$(grep -n 'name: Upload the native list of the comparison with golem.wasm' "$CI_YML" | head -1 | cut -d: -f1)
+R749_CONF_AT=$(grep -n 'name: Upload the PDFs that declare PDF/A-2a and PDF/UA-1' "$CI_YML" | head -1 | cut -d: -f1)
+R749_VIS_AT=$(grep -n 'name: The PDFs of the visual regression test' "$CI_YML" | head -1 | cut -d: -f1)
+if [ -n "$R749_GOLEM_AT" ] && [ -n "$R749_WASM_AT" ] && [ -n "$R749_CONF_AT" ] && [ -n "$R749_VIS_AT" ] &&
+  [ "$R749_GOLEM_AT" -lt "$R749_VIS_AT" ] &&
+  [ "$R749_WASM_AT" -lt "$R749_VIS_AT" ] &&
+  [ "$R749_CONF_AT" -lt "$R749_VIS_AT" ] &&
+  [ "$(grep -c "wait-pdfs.sh \"\$GITHUB_RUN_ID\" \"\$GITHUB_RUN_ATTEMPT\" 'build (ubuntu-24.04, outputs)'" "$CI_YML")" -eq 4 ]; then
+  ok
+else
+  ng "root ADR 0749 I4: outputs uploads golem, wasm-native-list, and conformance-pdfs before visual PDFs and wait-pdfs targets match job names"
+fi
+
+# I5: cache-dist remains excluded from ci.needs
+if job_lines ci | grep '^    needs: ' | grep -q 'cache-dist'; then
+  ng "root ADR 0749 I5: cache-dist remains excluded from ci.needs"
+else
+  ok
+fi
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
 [ "$FAILURES" -eq 0 ]

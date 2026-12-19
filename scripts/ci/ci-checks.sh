@@ -122,7 +122,7 @@ awk '
       die("an invocation of run-rest-suites.sh that is not read")
     if (R[ns] && index(step, "SUITES: ${{ matrix.suites }}") == 0)
       die("run-rest-suites.sh needs SUITES from matrix.suites")
-    T[ns] = index(step, "cabal test $(sh scripts/ci/test-suites.sh \"$SUITES\")") > 0
+    T[ns] = index(step, "cabal test $(sh scripts/ci/test-suites.sh \"$SUITES\")") > 0 || index(step, "cabal test --jobs=\"$JOBS\" $(sh scripts/ci/test-suites.sh \"$SUITES\")") > 0
   }
   /^  [a-z][a-z-]*:$/ { if (job == "build") flush(); job = substr($1, 1, length($1) - 1); next }
   job == "build" && /^        include:$/ { inc = 1; next }
@@ -147,7 +147,7 @@ awk '
       if (I[s] != "" && !eval_if(I[s])) continue
       print "step\t" M[row, "runner"] "\t" S[s]
       if (T[s] && R[s]) die("a step mixes direct and serial tests")
-      if (R[s] && M[row, "suites"] != "rest-a" && M[row, "suites"] != "rest-b" && M[row, "suites"] != "rest-c")
+      if (R[s] && M[row, "suites"] != "rest-a" && M[row, "suites"] != "rest-b" && M[row, "suites"] != "rest-c" && M[row, "suites"] != "rest-d")
         die("run-rest-suites.sh on a row outside the rest parts")
       if (T[s] || R[s]) print "suites-of\t" M[row, "runner"] "\t" M[row, "suites"]
     }

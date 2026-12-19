@@ -26,6 +26,8 @@ set -eu
 [ $# -eq 3 ] || [ $# -eq 4 ] || { echo "usage: wait-pdfs.sh RUN ATTEMPT JOB [ARTIFACT]" >&2; exit 2; }
 RUN=$1 ATTEMPT=$2 JOB=$3 ARTIFACT=${4:-visual-pdfs}
 INTERVAL=${WAIT_INTERVAL:-30}
+WAIT_FOR_JOB=${WAIT_FOR_JOB:-0}
+MISSING_LIMIT=${WAIT_MISSING_LIMIT:-20}
 HERE=$(cd "$(dirname "$0")" && pwd)
 api() { sh "$HERE/../ci/github-api-read.sh" "$@"; }
 
@@ -34,6 +36,7 @@ artifact_count() {
 }
 
 poll=0
+missing=0
 while :; do
   n=$(artifact_count)
   if [ "$n" -gt 0 ]; then
@@ -49,10 +52,16 @@ while :; do
     count=$(printf '%s' "$found" | awk 'END { print NR }')
     case "$count" in
       0)
+        if [ "$WAIT_FOR_JOB" = 1 ] && [ "$missing" -lt "$MISSING_LIMIT" ]; then
+          missing=$((missing + 1))
+          echo "wait-pdfs: waiting for job '$JOB' to start ($missing/$MISSING_LIMIT)" >&2
+          sleep "$INTERVAL"
+          continue
+        fi
         echo "wait-pdfs: the attempt $ATTEMPT of the run $RUN has no job '$JOB'" >&2
         exit 1
         ;;
-      1) ;;
+      1) missing=0 ;;
       *)
         echo "wait-pdfs: the attempt $ATTEMPT of the run $RUN has $count jobs that match '$JOB':" >&2
         printf '%s\n' "$found" | cut -f 1 | sed 's/^/  /' >&2
