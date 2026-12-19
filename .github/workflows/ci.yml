@@ -130,6 +130,8 @@ jobs:
   scripts-linux:
     needs: changes
     runs-on: ubuntu-24.04
+    env:
+      GOLEM_SCRIPT_TEST_SCOPE: linux
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -585,12 +587,16 @@ jobs:
           # each target is one word
           # shellcheck disable=SC2046
           cabal test $(sh scripts/ci/test-suites.sh "$SUITES")
+      - name: Japanese locales for tests-rest-b (root ADR 0748)
+        if: matrix.tests && matrix.suites == 'rest-b'
+        run: sudo locale-gen ja_JP.UTF-8 ja_JP.EUC-JP
       - name: The rest test suites of the runner (root ADR 0481)
         if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c')
         timeout-minutes: 20
         env:
           SUITES: ${{ matrix.suites }}
           GOLEM_REQUIRE_EXTERNAL_TOOLS: "1"
+          GOLEM_REQUIRE_LOCALES: ${{ matrix.suites == 'rest-b' && '1' || '' }}
           # the ten public-domain books are typeset to every target
           # (docs/adr/0026, docs/adr/0058)
           GOLEM_PD_BOOKS: "1"
@@ -1371,6 +1377,7 @@ jobs:
       - name: Tests of the release scripts (docs/adr/0004)
         env:
           GOLEM_REQUIRE_CLAUDE: "1"
+          GOLEM_SCRIPT_TEST_SCOPE: linux
         run: sh scripts/release/test.sh
 
   # The tests of the scripts again on macOS, with the BSD awk, sed, find and
@@ -1385,6 +1392,7 @@ jobs:
     runs-on: macos-15
     env:
       PATH: /usr/bin:/bin:/usr/sbin:/sbin
+      GOLEM_SCRIPT_TEST_SCOPE: macos
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -2,7 +2,25 @@
 # Tests of the release scripts (docs/adr/0004-binary-distribution-and-release.md).
 # Each test builds its input (cabal files, a Git repository, plan.json) in a
 # temporary directory. CI runs this in the release-scripts job.
+# GOLEM_SCRIPT_TEST_SCOPE selects all (default), linux, or macos (root ADR 0748):
+# macos omits the claude --help and Alpine Docker checks without skip lines.
 set -u
+# BEGIN_SCRIPT_TEST_SCOPE
+GOLEM_SCRIPT_TEST_SCOPE=${GOLEM_SCRIPT_TEST_SCOPE:-all}
+case "$GOLEM_SCRIPT_TEST_SCOPE" in
+  all | linux | macos) ;;
+  *)
+    printf 'invalid GOLEM_SCRIPT_TEST_SCOPE: %s (expected all, linux, or macos)\n' "$GOLEM_SCRIPT_TEST_SCOPE" >&2
+    exit 2
+    ;;
+esac
+script_release_run_linux_check() {
+  case "$GOLEM_SCRIPT_TEST_SCOPE" in
+    macos) printf 'omit\n' ;;
+    all | linux) printf 'run\n' ;;
+  esac
+}
+# END_SCRIPT_TEST_SCOPE
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=$(mktemp -d)
 trap 'rm -rf "${WORK:?}"' EXIT
@@ -669,9 +687,11 @@ expect "claude-flags: the pinned claude with the flags" 0 ""
 run claude_flags_with "$CF/old" ""
 expect "claude-flags: the pinned claude without the flags fails" 1
 # the claude of this environment
-run claude_flags
-expect "write-notes: claude $PINNED --help has --tools and --strict-mcp-config" 0
-cat "$WORK/out"
+if [ "$(script_release_run_linux_check)" = run ]; then
+  run claude_flags
+  expect "write-notes: claude $PINNED --help has --tools and --strict-mcp-config" 0
+  cat "$WORK/out"
+fi
 
 # write-notes.sh with a fake claude and gh: the arguments, the environment
 # and the prompt that claude gets
@@ -1813,6 +1833,7 @@ fi
 # with a fake apk that does nothing and a fake curl that writes a fixed
 # script to the file of -o; the repository is mounted read-only. Skipped
 # without Docker (scripts-macos, macOS by hand).
+if [ "$(script_release_run_linux_check)" = run ]; then
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
   BL=$WORK/build-linux
   mkdir -p "$BL/scripts/release" "$BL/bin"
@@ -1844,6 +1865,7 @@ done'
   if ! grep -qF 'the bootstrap script ran' "$WORK/out"; then ok; else ng "build-linux: the bootstrap script without ghver= does not run"; fi
 else
   echo "SKIP build-linux: the check of the bootstrap script of ghcup in Alpine (no Docker)" >&2
+fi
 fi
 
 # ---- check-wasm-archive.sh (docs/adr/0230)
@@ -2239,5 +2261,28 @@ run sh "$HERE/test-product-manifest.sh"
 expect "root ADR 0672: product manifest and example self-tests" 0
 
 # ----------------------------------------------------------------
+# ---------------------------------------------------------------- root ADR 0748
+# GOLEM_SCRIPT_TEST_SCOPE=macos excludes claude --help and Alpine Docker checks
+# without skip/SKIP output; unknown values exit with 2.
+
+R748_REL=$WORK/r748-release-scope.sh
+sed -n '/^# BEGIN_SCRIPT_TEST_SCOPE/,/^# END_SCRIPT_TEST_SCOPE/p' "$HERE/test.sh" >"$R748_REL"
+if [ -s "$R748_REL" ]; then
+  run env GOLEM_SCRIPT_TEST_SCOPE=unknown sh "$HERE/test.sh"
+  if [ "$CODE" = 2 ] && [ -s "$WORK/err" ]; then
+    ok
+  else
+    ng "root ADR 0748 I5: scripts/release/test.sh rejects unknown GOLEM_SCRIPT_TEST_SCOPE with exit code 2"
+  fi
+  run env GOLEM_SCRIPT_TEST_SCOPE=macos sh -c '. "$1"; printf "%s\n" "$(script_release_run_linux_check)"' _ "$R748_REL"
+  expect "root ADR 0748 I3: GOLEM_SCRIPT_TEST_SCOPE=macos excludes Claude and Alpine Docker checks without skip output" 0 "omit"
+  run env GOLEM_SCRIPT_TEST_SCOPE=linux sh -c '. "$1"; printf "%s\n" "$(script_release_run_linux_check)"' _ "$R748_REL"
+  expect "root ADR 0748 I3: GOLEM_SCRIPT_TEST_SCOPE=linux runs Claude and Alpine Docker checks" 0 "run"
+  run env GOLEM_SCRIPT_TEST_SCOPE=all sh -c '. "$1"; printf "%s\n" "$(script_release_run_linux_check)"' _ "$R748_REL"
+  expect "root ADR 0748 I5: GOLEM_SCRIPT_TEST_SCOPE=all runs Claude and Alpine Docker checks" 0 "run"
+else
+  ng "root ADR 0748 I3: GOLEM_SCRIPT_TEST_SCOPE=macos excludes Claude and Alpine Docker checks without skip output"
+fi
+
 printf '%s tests, %s failures\n' "$COUNT" "$FAILURES"
 [ "$FAILURES" -eq 0 ]
