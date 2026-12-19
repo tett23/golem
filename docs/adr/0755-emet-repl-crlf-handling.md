@@ -1,6 +1,6 @@
 # ADR 0755: golem repl emet の非対話の標準入力における CR と CRLF の扱いを定める
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

@@ -283,8 +283,6 @@ jobs:
       # On Windows, the tests that fail for these reasons are left out until
       # each is fixed; every other test runs, the import bibtex group with
       # root ADR 0682 I3 among them (root ADR 0668):
-      # - the REPL tests pass stdin/stdout via readCreateProcessWithExitCode
-      #   in text mode on Windows
       # - a Windows file name cannot have a quotation mark
       # - GHC on Windows has no iconv, so mkTextEncoding has no SHIFT_JIS
       # - replacing a named PDF output fails on Windows (root ADR 0689 I2)
@@ -294,7 +292,7 @@ jobs:
         if: runner.os == 'Windows'
         timeout-minutes: 30
         env:
-          TASTY_PATTERN: '!(/a pipe prints each complete value/ || /100000000 steps and 10000 frames/ || /a rejected import preserves public functions/ || /failed replacement leaves the checked definition/ || /recover after a syntax error without consuming/ || /a root with characters that JSON escapes/ || /explicitly decode Shift_JIS/ || /duplicate and reordered selections keep one PDF per name/ || /root ADR 0616 I6/ || /an input that is no one expression is E01105 at its start/ || /root ADR 0586 I4: a failed atomic write preserves the destination/ || /root ADR 0592 I1, I2, A1: manifest enables checks of PDF and web uses/ || /root ADR 0592 I3: publishing preserves output for an unselected target/ || /root ADR 0592 I1: generic HTML does not consult ktav/)'
+          TASTY_PATTERN: '!(/a root with characters that JSON escapes/ || /explicitly decode Shift_JIS/ || /duplicate and reordered selections keep one PDF per name/ || /an input that is no one expression is E01105 at its start/ || /root ADR 0586 I4: a failed atomic write preserves the destination/ || /root ADR 0592 I1, I2, A1: manifest enables checks of PDF and web uses/ || /root ADR 0592 I3: publishing preserves output for an unselected target/ || /root ADR 0592 I1: generic HTML does not consult ktav/)'
         run: cabal test golem-cli:test:golem-cli-test --test-show-details=direct
       - name: The outputs for the comparison (root ADR 0668, root ADR 0682 I3)
         run: |
