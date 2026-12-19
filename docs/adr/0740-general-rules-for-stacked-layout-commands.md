@@ -1,6 +1,6 @@
 # ADR 0740: 余白や改ページなどの連続ブロック命令の AST から IR への一般変換規則を定める
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

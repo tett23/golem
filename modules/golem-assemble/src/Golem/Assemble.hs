@@ -786,14 +786,16 @@ trailingBreaks docs = case reverse docs of
       ForcedBreak _ -> True
       _ -> False
 
-{- | The blank lines that have no effect (docs/adr ADR 0046), dropped from
-every output: G04009 for those at the end of the book, with only breaks,
-controls of page breaks and other blank lines after them; G04010 for those
-right before a page or column break, past the controls and other blank
-lines, across the files too. The blocks stay in their files. Then G04011
-for the runs of the blank lines that remain, with only controls of page
-breaks between them, whose sum is the lines of a page or more (docs/adr
-ADR 0047).
+{- | The blank lines that have no effect (docs/adr ADR 0046, root ADR 0740),
+dropped from every output: G04009 for those at the end of the book, with
+only breaks, controls of page breaks and other blank lines after them;
+G04010 for those right before a page or column break, past the controls and
+other blank lines, across the files too. Both G04009 and G04010 are emitted
+when a blank line is at the end of the book and before a forced break. The
+blocks stay in their files. Then G04011 for the runs of the blank lines
+that remain, with only controls of page breaks between them, whose sum is
+the lines of a page or more (docs/adr ADR 0047). Shares 'stackRole' with
+"Golem.Eval.File.Block" (G02072, G02094).
 -}
 droppedBlankLines :: Int -> [Document] -> ([Document], [Diagnostic])
 droppedBlankLines pageLines docs0 =
@@ -825,13 +827,13 @@ blankLinesOverPage pageLines docs =
         map snd verdicts
       )
   where
-    -- the blank lines of each run, in order: controls of page breaks join, any other block parts
+    -- the blank lines of each run, in order: RoleSoftControl joins, RoleHardBreak and RoleBarrier part (root ADR 0740)
     blankRuns = filter (not . null) . go []
       where
         go acc [] = [reverse acc]
-        go acc ((i, b) : rest) = case blockBody b of
-          BlankLines n -> go ((i, blockSpan b, n) : acc) rest
-          PageControl _ -> go acc rest
+        go acc ((i, b) : rest) = case stackRole (blockBody b) of
+          RoleVerticalGap | BlankLines n <- blockBody b -> go ((i, blockSpan b, n) : acc) rest
+          RoleSoftControl -> go acc rest
           _ -> reverse acc : go [] rest
 
 ineffectiveBlankLines :: [Document] -> ([Document], [Diagnostic])
@@ -859,12 +861,13 @@ ineffectiveBlankLines docs =
         concatMap snd verdicts
       )
   where
-    soft b = case blockBody b of
-      PageControl _ -> True
-      BlankLines _ -> True
-      _ -> False
-    quiet b = case blockBody b of
-      ForcedBreak _ -> True
+    soft b = case stackRole (blockBody b) of
+      RoleSoftControl -> True
+      RoleVerticalGap -> True
+      RoleHardBreak -> False
+      RoleBarrier -> False
+    quiet b = case stackRole (blockBody b) of
+      RoleHardBreak -> True
       _ -> soft b
     breakName = \case
       BreakColumn -> "@column-break"

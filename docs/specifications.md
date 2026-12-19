@@ -8705,7 +8705,8 @@ HTML と EPUB では、引用の段落を `<blockquote>` の中に書く。
 
 文書の組み立てでは、本の全体を見て、効果のない行アキを捨てる。
 ファイルの末尾の行アキは、次のファイルの最初のブロックの前に置かれる。
-判定の順は G04009、G04010、G04011 で固定し、一つの行アキに二つのコードを出さない。
+判定の順は G04009、G04010、G04011 で固定する（[root ADR 0740](adr/0740-general-rules-for-stacked-layout-commands.md)）。
+本の最後かつ後ろに改ページがある行アキには G04009 と G04010 の両方を出し、G04009 か G04010 で捨てた行アキには G04011 を出さない。
 
 - 本の最後のブロックの後に、行アキ、改ページ、改ページの手での制御しかなければ、その行アキを捨て、notice（G04009）を出す。
 - 行アキの直後に、改ページの手での制御とほかの行アキだけを挟んで改ページが続けば、その行アキを捨て、警告（G04010）を出す。ファイルの末尾の行アキと次のファイルの先頭の改ページの組み合わせも含む。
@@ -9088,6 +9089,40 @@ PDF では、三つの印を次のように扱う。
 HTML と EPUB では、`@no-page-break` の後の最初のブロックの要素に `data-break-before="avoid"` 属性を付け、本で使った場合に限り `style.css` に `break-before: avoid` の規則を書く。
 `@need-lines` と `@page-lines` は、Web の媒体が版面の行の格子を持たないので、何も出力しない。
 プレーンテキストは三つの印を出力しない。
+
+### 連続ブロック命令の一般変換規則
+
+ほかのブロックを挟まずに連続しうるレイアウト制御命令は、意味論 IR 上で次の 4 区分に分類する（[root ADR 0740](adr/0740-general-rules-for-stacked-layout-commands.md)）。
+この分類は `Golem.Doc.IR` の `StackRole` と `stackRole` として定義し、評価段（`Golem.Eval.File.Block` の `collapseBlankLines` と `conflictingBreaks`）と組み立て段（`Golem.Assemble` の `blankLinesOverPage` と `ineffectiveBlankLines`）で共有する。
+
+| 区分 | `StackRole` | 対象命令 | IR ノード | 意味上の役割 |
+| --- | --- | --- | --- | --- |
+| 強制改め | `RoleHardBreak` | `@page-break`、`@column-break` | `ForcedBreak` | 次の内容の開始位置を強制的に改める |
+| 改め制約と段変更 | `RoleSoftControl` | `@no-page-break`、`@need-lines`、`@page-lines`、`@columns` | `PageControl` | 改ページ禁止、空き行数要求、段行数調整、段組み切り替えを行う（[docs/adr/0030](adr/0030-manual-page-break-control.md)、[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)） |
+| 垂直空き | `RoleVerticalGap` | `@blank-line` | `BlankLines` | 次の内容の前に行アキを入れる（[docs/adr/0046](adr/0046-blank-line-command.md)） |
+| 内容区切り | `RoleBarrier` | `@separator`、その他の本文ブロック | `Separator` など | 描画される区切り要素または本文であり、連続の境界を断つ |
+
+属性まとまりから制御命令を抜く際は、原稿に書いた相対順序を並べ替えずに保持し、属性コマンドは抜いた命令を飛び越えて対象ブロックに付着する。
+`RoleHardBreak`、`RoleSoftControl`、`Separator` は 1 命令につき 1 つの IR ノードを出現順に生成し、評価段では統合も削除もしない。
+一方、`RoleVerticalGap`（`@blank-line`）は [Golem ADR 0345](adr/0345-revise-unitless-zero-in-length-fields.md) に従い、ファイル内で `RoleSoftControl` をまたいで連続する指定を多倍長整数で加算し、合計が正なら最初の正の指定の位置に 1 つの `BlankLines` を置く。
+合計が 0 なら `BlankLines` を出さずに G02254 を出し、合計が 2 の 63 乗以上なら超過した引数に G02091 を出してその連続の `BlankLines` を省く。
+段落スタイルの分割禁止と連動（[root ADR 0261](adr/0261-keep-options-of-paragraph-styles.md)）は組版時に `Flow` へ展開されるため、この AST から IR の変換には含めない。
+
+間に `RoleSoftControl` と `RoleVerticalGap` しか挟まらない並びを「同一境界の連続列」と呼び、diagnostic と削除の責務を次の 2 段階に分ける。
+
+| 段階 | 範囲 | 規則と diagnostic コード |
+| --- | --- | --- |
+| 評価段（`golem-eval`） | 単一ファイル内 | 正の `BlankLines` が同一境界に 2 つ以上あれば 2 つ目以降に G02094、合計 0 なら G02254、オーバーフローなら G02091 を出す。`keepsPageBreak` が真の `PageControl` と `ForcedBreak` が同一境界にあれば G02072 を出す（`RoleSoftControl` と `RoleVerticalGap` を透過し、`RoleBarrier` で境界を断つ）。そのほかの組み合わせは出現順のまま残す。 |
+| 組み立て段（`golem-assemble`） | ファイル境界横断 | `RoleBarrier`（`Separator` を含む）を境界に走査し、本末の `BlankLines` を G04009、後ろに `ForcedBreak` がある `BlankLines` を G04010（本末かつ直後改ページなら両方）、残る和がページの行数以上なら G04011 で削除する（[docs/adr/0047](adr/0047-blank-line-limit.md)）。ファイル越しの `keepsPageBreak` と `ForcedBreak` の衝突は改ページ時の未達警告（G07037）として扱う。 |
+
+同一境界に複数の命令が現れたとき、レイアウト側は次の順で解釈する。
+
+1. `RoleHardBreak`（`ForcedBreak`）があれば先に改ページまたは改段を適用する。
+2. `ColumnSwitch` をその後の段組み設定として適用する。
+3. `AdjustLines` を適用先の段に対してすべて加算する。
+4. `NeedLines` は連続する中の最大値を用いて判定する。
+5. `NoBreak` と正の `NoBreakLines` が複数ある場合は大きい要求量を採用する。
+6. `RoleVerticalGap`（`BlankLines`）は改め、空き行数要求、段行数調整の後に次のブロックの前に置く。
 
 ### 原稿の範囲を指すアンカー
 

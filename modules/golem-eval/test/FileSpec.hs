@@ -454,6 +454,7 @@ tests =
       breakTests,
       pageControlTests,
       blankLineTests,
+      stackedLayoutCommandTests,
       codeTests,
       escapeTests,
       duplicateKeyTests,
@@ -1882,6 +1883,126 @@ blankLineTests =
       DefList gs -> any (any (any hasBlank) . dgDefs) gs
       FigureBlock f -> any hasBlank (figCaption f)
       _ -> False
+
+-- | Stacked layout control commands (root ADR 0740).
+stackedLayoutCommandTests :: TestTree
+stackedLayoutCommandTests =
+  testGroup
+    "stacked layout commands (root ADR 0740)"
+    [ testCase "root ADR 0740 I1, I6: stacked control commands keep order and convert totally" $ do
+        let atoms :: [(Text, BlockBody)]
+            atoms =
+              [ ("@page-break", ForcedBreak BreakPage),
+                ("@column-break", ForcedBreak BreakColumn),
+                ("@no-page-break", PageControl NoBreak),
+                ("@no-page-break 2", PageControl (NoBreakLines 2)),
+                ("@need-lines 3", PageControl (NeedLines 3)),
+                ("@page-lines +1", PageControl (AdjustLines 1)),
+                ("@columns two", PageControl (ColumnSwitch (Just "two"))),
+                ("@blank-line 2", BlankLines 2),
+                ("@separator default", Separator "default")
+              ]
+            expectedBodies seqAtoms = collapse (map snd seqAtoms)
+              where
+                isSoft = \case
+                  PageControl _ -> True
+                  BlankLines _ -> True
+                  _ -> False
+                collapse [] = []
+                collapse bs = case span isSoft bs of
+                  ([], b : rest) -> b : collapse rest
+                  (runSoft, rest) ->
+                    let total = sum [n | BlankLines n <- runSoft]
+                        go _ [] = []
+                        go emitted (b : more) = case b of
+                          BlankLines _
+                            | not emitted && total > 0 -> BlankLines total : go True more
+                            | otherwise -> go emitted more
+                          other -> other : go emitted more
+                     in go False runSoft <> collapse rest
+            expectedG02072Count bs =
+              length
+                [ ()
+                | (i, PageControl ctrl) <- zip [0 :: Int ..] bs,
+                  keepsPageBreak ctrl,
+                  side <- [reverse (take i bs), drop (i + 1) bs],
+                  ForcedBreak _ : _ <- [dropWhile isSoft side]
+                ]
+              where
+                isSoft = \case
+                  PageControl _ -> True
+                  BlankLines _ -> True
+                  _ -> False
+            expectedG02094Count = go (0 :: Int)
+              where
+                go _ [] = 0
+                go pos (b : rest) = case b of
+                  BlankLines _ -> (if pos > 0 then 1 else 0) + go (pos + 1) rest
+                  PageControl _ -> go pos rest
+                  _ -> go 0 rest
+            allSeqs =
+              [[a] | a <- atoms]
+                <> [[a, b] | a <- atoms, b <- atoms]
+                <> [[a, b, c] | a <- atoms, b <- atoms, c <- atoms]
+        forM_ allSeqs $ \seqAtoms -> do
+          let src = T.unlines (map fst seqAtoms) <> "本文\n"
+              (ds, r) = evalSource stackedCtx src
+              actualBodies = filter (not . isPara) (resultBodies r)
+              codes = map diagCodeText ds
+          assertEqual (T.unpack src) (expectedBodies seqAtoms) actualBodies
+          assertEqual ("G02072 for " <> T.unpack src) (expectedG02072Count (map snd seqAtoms)) (length (filter (== "G02072") codes))
+          assertEqual ("G02094 for " <> T.unpack src) (expectedG02094Count (map snd seqAtoms)) (length (filter (== "G02094") codes)),
+      testCase "root ADR 0740 I2: keepsPageBreak and ForcedBreak on one boundary emit G02072" $ do
+        mapM_
+          (\src -> assertEqual (T.unpack src) ["G02072"] (filter (== "G02072") (snd (run stackedCtx src))))
+          [ "@no-page-break\n@columns two\n@page-break\n",
+            "@no-page-break\n@blank-line\n@page-break\n",
+            "@no-page-break 2\n@blank-line\n@column-break\n",
+            "@no-page-break\n@need-lines 3\n@page-lines +1\n@columns two\n@blank-line\n@page-break\n",
+            "@column-break\n@blank-line\n@columns two\n@no-page-break 2\n",
+            "@no-page-break\n@no-page-break 0\n@page-break\n"
+          ]
+        snd (run stackedCtx "@no-page-break 0\n@columns two\n@page-break\n") @?= []
+        snd (run stackedCtx "@no-page-break\n@no-page-break\n@page-break\n") @?= ["G02072", "G02072"],
+      testCase "root ADR 0740 I3: repeated BlankLines on one boundary emit G02094" $ do
+        let src = "@blank-line\n@page-lines +1\n@blank-line 2\nあ\n"
+            (ds, r) = evalSource stackedCtx src
+        map diagCodeText ds @?= ["G02094"]
+        [spanStart (diagSpan d) | d <- ds] @?= [T.length "@blank-line\n@page-lines +1\n"]
+        case resultBodies r of
+          [BlankLines 3, PageControl (AdjustLines 1), Paragraph _ _] -> pure ()
+          other -> assertFailure (show other)
+        let srcCols = "@blank-line\n@columns two\n@blank-line\nあ\n"
+        map diagCodeText (fst (evalSource stackedCtx srcCols)) @?= ["G02094"],
+      testCase "root ADR 0740 I4: Separator breaks a stacked control boundary" $ do
+        snd (run stackedCtx "@blank-line\n@separator default\n@page-break\n") @?= []
+        snd (run stackedCtx "@no-page-break\n@separator default\n@page-break\n") @?= []
+        snd (run stackedCtx "@blank-line\n@separator default\n@blank-line\n") @?= [],
+      testCase "root ADR 0740 I1: attribute group preserves order of stacked commands" $ do
+        let src = "@columns two\n@need-lines 3\n@label x\n@blank-line\n# 見出し\n"
+            (ds, r) = evalSource stackedCtx src
+        map diagCodeText ds @?= []
+        [(blockLabel b, tag (blockBody b)) | b <- resultBlocks r]
+          @?= [ (Nothing, "columns"),
+                (Nothing, "need"),
+                (Nothing, "blank"),
+                (Just "x", "heading")
+              ]
+    ]
+  where
+    stackedCtx =
+      ctx
+        { ctxStyle = either (error . show) id (parseStyle (FileId 9) "[column-sets.two]\ncolumns = 2\n")
+        }
+    isPara = \case
+      Paragraph {} -> True
+      _ -> False
+    tag = \case
+      PageControl (ColumnSwitch (Just "two")) -> "columns" :: Text
+      PageControl (NeedLines 3) -> "need"
+      BlankLines 1 -> "blank"
+      Heading {} -> "heading"
+      other -> T.pack (show other)
 
 -- | The code of a code block.
 codeOf :: BlockBody -> Maybe Code

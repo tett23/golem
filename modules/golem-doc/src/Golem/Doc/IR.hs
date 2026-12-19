@@ -28,6 +28,8 @@ module Golem.Doc.IR
     BreakKind (..),
     PageControl (..),
     keepsPageBreak,
+    StackRole (..),
+    stackRole,
     ListItem (..),
     itemNumbers,
     DefGroup (..),
@@ -394,6 +396,26 @@ keepsPageBreak :: PageControl -> Bool
 keepsPageBreak NoBreak = True
 keepsPageBreak (NoBreakLines n) = n > 0
 keepsPageBreak _ = False
+
+-- | Role of a block in a stacked boundary run (root ADR 0740).
+data StackRole
+  = -- | 'ForcedBreak': starts the following content at a new page or column
+    RoleHardBreak
+  | -- | 'PageControl': page-break constraint, line request, line adjustment, or column switch
+    RoleSoftControl
+  | -- | 'BlankLines': vertical gap before the following content
+    RoleVerticalGap
+  | -- | 'Separator' and any other content block: breaks a stacked boundary run
+    RoleBarrier
+  deriving stock (Eq, Show)
+
+-- | Classify a block body into its role in a stacked boundary run (root ADR 0740).
+stackRole :: BlockBody -> StackRole
+stackRole = \case
+  ForcedBreak _ -> RoleHardBreak
+  PageControl _ -> RoleSoftControl
+  BlankLines _ -> RoleVerticalGap
+  _ -> RoleBarrier
 
 -- | The kind of a forced break (docs/adr ADR 0017).
 data BreakKind = BreakPage | BreakRecto | BreakVerso | BreakColumn
