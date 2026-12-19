@@ -612,7 +612,31 @@ noticeTests =
         -- across the files, by the sum
         let twoFiles = [Document (FileId 1) [para 1 0 [], blank 1 5 10], Document (FileId 2) [blank 2 0 6, para 2 5 []]]
         notices twoFiles @?= [g04011 1 5 16, g04011 2 0 16]
-        books twoFiles @?= [[para 1 0 []], [para 2 5 []]]
+        books twoFiles @?= [[para 1 0 []], [para 2 5 []]],
+      testCase "root ADR 0740 I4: Separator breaks a stacked control boundary" $ do
+        let sep f s = Block (sp f s) Nothing Nothing (Separator "rule")
+            beforeBreak = [Document (FileId 1) [para 1 0 [], blank 1 5 1, sep 1 10, brk 1 15 BreakPage, para 1 20 []]]
+            splitOverPage = [Document (FileId 1) [para 1 0 [], blank 1 5 10], Document (FileId 2) [sep 2 0, blank 2 5 6, para 2 10 []]]
+        warnings beforeBreak @?= []
+        books beforeBreak @?= [[para 1 0 [], blank 1 5 1, sep 1 10, brk 1 15 BreakPage, para 1 20 []]]
+        notices splitOverPage @?= []
+        books splitOverPage @?= [[para 1 0 [], blank 1 5 10], [sep 2 0, blank 2 5 6, para 2 10 []]],
+      testCase "root ADR 0740 I5: cross-file boundaries apply G04009, G04010, and G04011" $ do
+        let g04008 f s = ("G04008", "本の最後の改ページは効果がありません", sp f s)
+            g04009 f s = ("G04009", "本の最後の @blank-line は効果がありません", sp f s)
+            g04010Col f s = ("G04010", "@blank-line の直後に @column-break があります", sp f s)
+            g04010Page f s = ("G04010", "@blank-line の直後に @page-break があります", sp f s)
+            g04011 f s n = ("G04011", "@blank-line の行数 " <> T.pack (show (n :: Int)) <> " がページの行数 16 以上なので捨てます", sp f s)
+            endWithBreak = [Document (FileId 1) [para 1 0 [], blank 1 5 1, ctl 1 10 NoBreak, brk 1 15 BreakPage]]
+            crossBreak = [Document (FileId 1) [para 1 0 [], blank 1 5 1, ctl 1 10 (ColumnSwitch (Just "two"))], Document (FileId 2) [brk 2 0 BreakColumn, para 2 5 []]]
+            crossOverPage = [Document (FileId 1) [para 1 0 [], blank 1 5 10, ctl 1 10 (ColumnSwitch (Just "two"))], Document (FileId 2) [blank 2 0 6, para 2 5 []]]
+        notices endWithBreak @?= [g04008 1 15, g04009 1 5]
+        warnings endWithBreak @?= [g04010Page 1 5]
+        books endWithBreak @?= [[para 1 0 [], ctl 1 10 NoBreak, brk 1 15 BreakPage]]
+        warnings crossBreak @?= [g04010Col 1 5]
+        books crossBreak @?= [[para 1 0 [], ctl 1 10 (ColumnSwitch (Just "two"))], [brk 2 0 BreakColumn, para 2 5 []]]
+        notices crossOverPage @?= [g04011 1 5 16, g04011 2 0 16]
+        books crossOverPage @?= [[para 1 0 [], ctl 1 10 (ColumnSwitch (Just "two"))], [para 2 5 []]]
     ]
   where
     notices docs = [(c, diagMessage d, diagSpan d) | d <- snd (assemble cfg noEval docs), diagSeverity d == Notice, let DiagnosticCode c = diagCode d]

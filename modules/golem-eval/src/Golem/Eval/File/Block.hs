@@ -2052,8 +2052,11 @@ blankLineNotice sp = notice "G02094" sp "続けて書いた @blank-line は @bla
 zeroBlankLineInfo :: SrcSpan -> Diagnostic
 zeroBlankLineInfo sp = infoDiagnostic "G02254" sp "行アキは 0 行です"
 
-{- | A run of @blank-line commands becomes one IR block (Golem ADR 0345).
-Page controls keep their order without dividing the run.
+{- | A run of @blank-line commands becomes one IR block (Golem ADR 0345,
+root ADR 0740). Shares 'stackRole' with 'conflictingBreaks' and
+"Golem.Assemble" (G04009, G04010, G04011): 'RoleSoftControl' keeps its
+order without dividing the run, while 'RoleHardBreak' and 'RoleBarrier'
+end the run.
 -}
 collapseBlankLines :: Map.Map SrcSpan (SrcSpan, Integer) -> [Block] -> ([Block], [Diagnostic])
 collapseBlankLines counts = go
@@ -2066,10 +2069,11 @@ collapseBlankLines counts = go
             (following, later) = go rest
          in (out <> following, ds <> later)
 
-    inRun b = case blockBody b of
-      BlankLines _ -> True
-      PageControl _ -> True
-      _ -> False
+    inRun b = case stackRole (blockBody b) of
+      RoleSoftControl -> True
+      RoleVerticalGap -> True
+      RoleHardBreak -> False
+      RoleBarrier -> False
 
     collapseRun run =
       let blanks = [(b, n) | b <- run, BlankLines n <- [blockBody b]]
@@ -2109,8 +2113,11 @@ blankLineOverflow = go 0
       | not (inInt64 (n + count)) = Just value
       | otherwise = go (n + count) rest
 
-{- | G02072: a no-break next to a page or column break, with only need-lines
-and page-lines between them (docs/adr ADR 0030).
+{- | G02072: a no-break next to a page or column break on the same boundary
+run (docs/adr ADR 0030, root ADR 0740). Shares 'stackRole' with
+'collapseBlankLines' and "Golem.Assemble" (G04009, G04010, G04011), so
+'RoleSoftControl' and 'RoleVerticalGap' do not break the boundary while
+'RoleBarrier' (including 'Separator') does.
 -}
 conflictingBreaks :: [Block] -> [Diagnostic]
 conflictingBreaks bs =
@@ -2121,11 +2128,11 @@ conflictingBreaks bs =
     Block _ _ _ (ForcedBreak k) : _ <- [dropWhile soft side]
   ]
   where
-    soft b = case blockBody b of
-      PageControl (NoBreakLines 0) -> True
-      PageControl (NeedLines _) -> True
-      PageControl (AdjustLines _) -> True
-      _ -> False
+    soft b = case stackRole (blockBody b) of
+      RoleSoftControl -> True
+      RoleVerticalGap -> True
+      RoleHardBreak -> False
+      RoleBarrier -> False
     breakName = \case
       BreakColumn -> "@column-break"
       _ -> "@page-break"
