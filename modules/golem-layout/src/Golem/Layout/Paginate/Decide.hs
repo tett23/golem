@@ -311,15 +311,20 @@ tableHead h rows capt below =
 
 -- | How many lines fit, with their notes.
 fitting :: Env -> St -> [LineBox] -> Int
-fitting env st ls = length (takeWhile id (snd (foldl' step ((sUsed st, sNoteLines st), []) ls)))
+fitting env st = go 0 (sUsed st) (sNoteLines st)
   where
-    step ((u, nl), acc) l =
+    c = cap env st
+    bm = bodyMax env st
+    sep0 = envSeparator env
+    go !n !_ !_ [] = n
+    go !n !u !nl (l : rest) =
       let noteLines = sum (map nbLines (lbNotes l))
-          sep = if nl == 0 && noteLines > 0 then envSeparator env else 0
+          sep = if nl == 0 && noteLines > 0 then sep0 else 0
           u' = u + 1
           nl' = nl + noteLines + sep
-          ok = u' + nl' <= cap env st && u' <= bodyMax env st && (null acc || last acc)
-       in ((u', nl'), acc <> [ok])
+       in if u' + nl' <= c && u' <= bm
+            then go (n + 1) u' nl' rest
+            else n
 
 -- | Room for the first line, the separator and a line of its notes if it has any.
 roomForLine :: Env -> St -> [LineBox] -> Bool

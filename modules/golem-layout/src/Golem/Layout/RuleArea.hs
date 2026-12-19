@@ -21,7 +21,7 @@ import Golem.Length (Sp (..), divSp)
 
 -- | The line pitch p and the height h of the em box of a grid line, in sp.
 data RuleGrid = RuleGrid {rgPitch :: !Sp, rgFace :: !Sp}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 -- | The measures of one rule, in sp.
 data RuleSide = RuleSide
@@ -35,7 +35,7 @@ data RuleSide = RuleSide
     -- | keep-in-column = false: the room outside the column on the side of the rule
     rsdOutside :: !(Maybe Sp)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 -- | The fewest whole lines that hold n sp, not fewer than 0.
 linesFor :: Sp -> Sp -> Int
