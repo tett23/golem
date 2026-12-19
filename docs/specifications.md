@@ -6827,9 +6827,11 @@ CFF2 の輪郭の可変フォントは、PDF へ埋め込むときのサブセ�
 変換が失敗したか、変換後のテーブル検査に落ちた場合は、TrueType へフォールバックせず G08019 のエラーとし、PDF を書かない。
 `axes` の値が範囲の外の CFF2 のフォントは、G08112 を報告し、PDF を書かない。
 
-HTML と EPUB は、`instance` と `axes` を使わない。
-`fonts = "embed"` の HTML と EPUB はフォントのファイルをそのまま同梱し、可変フォントの座標は、ブラウザーと読書環境が CSS の規則で決める（「HTML と EPUB のフォント」）。
-HTML と EPUB のターゲットだけのビルドは、G08110、G08111、G08112 を報告しない。
+`fonts = "embed"` の HTML と EPUB は、元の可変フォントファイルを 1 回だけ同梱し、役割の `instance` と `axes` を PDF と同じ `fvar` テーブルで解決して CSS の `font-variation-settings` に軸タグの辞書順で出力する（[root ADR 0746](adr/0746-variable-font-instances-in-html-and-epub.md)）。
+インラインの `[font-axes]` は外側の座標を上書きし、範囲の終了で役割の座標へ戻す（[root ADR 0599](adr/0599-resolve-inline-font-axes-for-web-font-modes.md)）。
+`fonts = "embed"` の HTML と EPUB 単独ビルドでも、解決できない名前、軸、範囲外の値は PDF と同じく G08110、G08111、G08112 を報告し、対象の HTML と EPUB の出力を止める。
+数値は `showRationalDigits 16` の固定形式で出力し、HTML と EPUB のバイト列決定性を保つ。
+`fonts = "generic"` の振る舞いは [root ADR 0599](adr/0599-resolve-inline-font-axes-for-web-font-modes.md) のとおりであり、名前付きインスタンスの解決は行わない。
 
 ### 埋め込めないフォント
 
