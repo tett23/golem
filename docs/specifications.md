@@ -11605,6 +11605,7 @@ LSP は次の機能を持つ。
 - 整形（fmt を呼び出す）
 - 見出しによる文書のアウトラインと、`.emet` の宣言のアウトライン（[docs/adr/0170](adr/0170-emet-editor-support.md)）
 - semantic tokens による `.gm` と `.emet` の色付け（[golem-lsp ADR 0006](golem-lsp/adr/0006-semantic-tokens-highlighting.md)、[docs/adr/0170](adr/0170-emet-editor-support.md)）
+- `.emet` の型のインレイヒント（`textDocument/inlayHint`、[root ADR 0753](adr/0753-relay-emet-inlay-hints-in-lsp.md)）。`.gm`、`style.toml`、`manifest.toml`、および未登録の URI には空配列を返す。
 
 組版結果のプレビューは LSP の範囲外とする。
 
@@ -13668,6 +13669,7 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 - 色付け：`textDocument/semanticTokens/full` で `.emet` のトークンを返す（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
 - アウトライン：`textDocument/documentSymbol` で `.emet` の最上位の宣言の木を返す（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
 - 名前の変更：`textDocument/rename` で `.emet` の名前を変える（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
+- インレイヒント：`textDocument/inlayHint` で `tett23/emet` の型ヒントを中継し、種別を `Type`、ラベルと（ある場合のみ）ツールチップを返す（[root ADR 0753](adr/0753-relay-emet-inlay-hints-in-lsp.md)）。開いている仮想ファイルの内容を優先して計算し、ネゴシエーションした位置の単位（UTF-8 または UTF-16）で範囲とヒントの列位置を変換する。末尾に注入した prelude 行の範囲外にあるヒントは除外し、非 `.emet` 文書、未登録の URI、および構文エラーなどの失敗時には空配列を返す。
 
 `.emet` の色付けは、`.gm` と同じく、要求の時点のエディタの内容から別のスレッドで作り、改行をまたぐトークンを行ごとに分ける。
 型は、ロスレスな構文木のトークンの種類と、その上のノードだけで決め、型の検査の結果は使わない。

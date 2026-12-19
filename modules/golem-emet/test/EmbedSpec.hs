@@ -437,7 +437,41 @@ embedTests =
           Right diags ->
             assertBool
               ("expected diagnostic for disallowed Time effect, got: " <> show diags)
-              (not (null diags))
+              (not (null diags)),
+      testCase "root_adr0753_i2_ide_inlay_hints_filters_prelude" $ do
+        let src =
+              T.unlines
+                [ "pub greet :: String -> String",
+                  "greet s = y",
+                  "  where {",
+                  "    y = s",
+                  "  }"
+                ]
+            srcLines = T.splitOn "\n" src
+            lastLineIdx = length srcLines - 1
+            lastLineLen = maybe 0 T.length (case reverse srcLines of x : _ -> Just x; [] -> Nothing)
+        res <- ideInlayHints (Map.singleton "src/main.emet" src) "src/main.emet" 0 0 lastLineIdx lastLineLen
+        case res of
+          Left err -> assertFailure ("ideInlayHints failed: " <> show err)
+          Right hints -> do
+            assertBool ("expected at least one inlay hint, got: " <> show hints) (not (null hints))
+            assertBool
+              ("expected all hints to start with \":: \", got: " <> show hints)
+              (all (T.isPrefixOf ":: " . eiihLabel) hints)
+            assertBool
+              ("expected hint for local binder `y` on line 3 col 5, got: " <> show hints)
+              (any (\h -> eiihLine h == 3 && eiihCharacter h == 5 && "String" `T.isInfixOf` eiihLabel h) hints)
+        -- Query far past EOF to confirm appended prelude lines never produce hints.
+        farRes <- ideInlayHints (Map.singleton "src/main.emet" src) "src/main.emet" 0 0 999 999
+        case farRes of
+          Left err -> assertFailure ("ideInlayHints far query failed: " <> show err)
+          Right hints ->
+            assertBool
+              ("expected no hints outside user file bounds, got: " <> show hints)
+              (all (\h -> eiihLine h < lastLineIdx || (eiihLine h == lastLineIdx && eiihCharacter h <= lastLineLen)) hints)
+        -- Empty file yields no hints (prelude only).
+        emptyRes <- ideInlayHints (Map.singleton "src/main.emet" "") "src/main.emet" 0 0 999 999
+        emptyRes @?= Right []
     ]
   where
     zeroSpan :: SrcSpan

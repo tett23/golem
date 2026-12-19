@@ -1,6 +1,6 @@
 # ADR 0753: `golem-lsp` で `tett23/emet` の型のインレイヒントを中継する
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

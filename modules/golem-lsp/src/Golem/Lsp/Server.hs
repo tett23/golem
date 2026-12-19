@@ -44,9 +44,11 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Emet.Embed
   ( EmbedIdeDocSymbol (..),
+    EmbedIdeInlayHint (..),
     EmbedIdePosition (..),
     EmbedIdeRange (..),
     ideDocumentSymbols,
+    ideInlayHints,
   )
 import Golem.Evaluate.Explain (codeDescriptionUrl)
 import Golem.Lsp.Features qualified as F
@@ -614,6 +616,29 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
                 pure (map (symbol enc (lineIndexOf ws p)) (F.outline ws p))
           _ -> pure []
         respond (Right (InR (InL syms))),
+      requestHandler SMethod_TextDocumentInlayHint $ \(TRequestMessage _ _ _ (InlayHintParams _ (TextDocumentIdentifier docUri) (Range startPos endPos))) respond -> do
+        enc <- encoding
+        routed <- route docUri
+        hints <- case routed of
+          Just (proj, p)
+            | isEmet p -> do
+                mws <- liftIO (readTVarIO (pjWs proj))
+                mvf <- getVirtualFile (toNormalizedUri docUri)
+                let baseFiles = maybe Map.empty F.emetProjectFiles mws
+                    mText = (virtualFileText <$> mvf) <|> Map.lookup p baseFiles
+                case mText of
+                  Nothing -> pure []
+                  Just text -> do
+                    let files = Map.insert p text baseFiles
+                        li = S.mkLineIndex text
+                        (sl, sc) = emetPosFromLsp enc li startPos
+                        (el, ec) = emetPosFromLsp enc li endPos
+                    res <- liftIO (ideInlayHints files p sl sc el ec)
+                    pure $ case res of
+                      Right hs -> map (emetInlayHint enc li) hs
+                      Left _ -> []
+          _ -> pure []
+        respond (Right (InL hints)),
       -- the bodies between ::: lines (root ADR 0459)
       requestHandler SMethod_TextDocumentFoldingRange $ \(TRequestMessage _ _ _ (FoldingRangeParams _ _ (TextDocumentIdentifier docUri))) respond -> do
         routed <- route docUri
@@ -1138,14 +1163,43 @@ completionItem snippets item =
       F.CkStyleKind -> CompletionItemKind_Keyword
       F.CkTable -> CompletionItemKind_Module
 
+-- | Convert an LSP position in the negotiated encoding to emet's 0-based UTF-16 position.
+emetPosFromLsp :: F.Encoding -> S.LineIndex -> Position -> (Int, Int)
+emetPosFromLsp enc li (Position l c) = case enc of
+  F.Utf16 -> (fromIntegral l, fromIntegral c)
+  F.Utf8 ->
+    case F.fromLineCol F.Utf8 li (S.LineCol (fromIntegral l) (fromIntegral c)) of
+      Just off ->
+        let S.LineCol l16 c16 = F.toLineCol F.Utf16 li off
+         in (l16, c16)
+      Nothing -> (fromIntegral l, fromIntegral c)
+
+-- | Convert emet's 0-based UTF-16 position to an LSP position in the negotiated encoding.
+lspPosFromEmet :: F.Encoding -> S.LineIndex -> Int -> Int -> Position
+lspPosFromEmet enc li l c = case enc of
+  F.Utf16 -> Position (fromIntegral l) (fromIntegral c)
+  F.Utf8 ->
+    case F.fromLineCol F.Utf16 li (S.LineCol l c) of
+      Just off -> toPosition (F.toLineCol F.Utf8 li off)
+      Nothing -> Position (fromIntegral l) (fromIntegral c)
+
+-- | An inlay type hint from @tett23/emet@ (root ADR 0753).
+emetInlayHint :: F.Encoding -> S.LineIndex -> EmbedIdeInlayHint -> InlayHint
+emetInlayHint enc li h =
+  InlayHint
+    (lspPosFromEmet enc li (eiihLine h) (eiihCharacter h))
+    (InL (eiihLabel h))
+    (Just InlayHintKind_Type)
+    Nothing
+    (InL <$> eiihTooltip h)
+    Nothing
+    Nothing
+    Nothing
+
 -- | A declaration of a .emet (docs/adr/0170).
 emetSymbol :: F.Encoding -> S.LineIndex -> EmbedIdeDocSymbol -> DocumentSymbol
 emetSymbol enc li o =
-  let pos (EmbedIdePosition l c) = case enc of
-        F.Utf16 -> Position (fromIntegral l) (fromIntegral c)
-        F.Utf8 -> case F.fromLineCol F.Utf16 li (S.LineCol l c) of
-          Just off -> toPosition (F.toLineCol F.Utf8 li off)
-          Nothing -> Position (fromIntegral l) (fromIntegral c)
+  let pos (EmbedIdePosition l c) = lspPosFromEmet enc li l c
       range (EmbedIdeRange s e) = Range (pos s) (pos e)
       kind = case eidsKind o of
         12 -> SymbolKind_Function
