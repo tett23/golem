@@ -1117,7 +1117,7 @@ if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|exte
   exit 1
 fi
 sh "$root/experiments/pagination-proof/check-causal-stanza-shape.sh"
-LEAN_PATH="$tmp" "$lean" "$causalStanzaEntries"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/CausalStanzaEntries.olean" "$causalStanzaEntries"
 echo "root ADR 0352 I3: every modeled stanza and accept entry preserves wrap readiness"
 
 # Follow both probe loops, including failed verse and paragraph trials.
@@ -1127,7 +1127,7 @@ if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|exte
   exit 1
 fi
 sh "$root/experiments/pagination-proof/check-causal-probe-shape.sh"
-LEAN_PATH="$tmp" "$lean" "$causalProbeEntries"
+LEAN_PATH="$tmp" "$lean" -o "$tmp/CausalProbeEntries.olean" "$causalProbeEntries"
 echo "root ADR 0352 I3: every modeled probe entry preserves wrap readiness"
 
 # Relate the reached parts counter to the actual text length, not all states.
@@ -1538,6 +1538,56 @@ if grep -v -E -e '^$' -e "does not depend on any axioms$" \
 fi
 [ "$(grep -c 'depends on axioms' "$tmp/jobs-runs-stanza-axioms")" -eq 12 ]
 echo "root ADR 0352 I5: the loop holds on golem-typeset's flows with each verse line after the first in the stanza before it"
+
+# Bridge modules for root ADR 0352 milestone 1 (CaptionBreakBridge,
+# AlloyManuscriptBridge, CausalWrapBridge).  Each module introduces no new
+# assumptions and has no placeholders; every theorem's axiom closure is checked
+# to lie within Lean's propext, Classical.choice, and Quot.sound.
+for bridgeMod in CaptionBreakBridge AlloyManuscriptBridge CausalWrapBridge; do
+  bridgeFile=$root/experiments/pagination-proof/$bridgeMod.lean
+  if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$bridgeFile"; then
+    echo "unproved or unchecked Lean declaration in $bridgeFile" >&2
+    exit 1
+  fi
+  LEAN_PATH="$tmp" "$lean" -o "$tmp/$bridgeMod.olean" "$bridgeFile"
+done
+cat <<'EOF' > "$tmp/check-bridge-axioms.lean"
+import CaptionBreakBridge
+import AlloyManuscriptBridge
+import CausalWrapBridge
+#print axioms CaptionBreakBridge.hsScanFuel_eq
+#print axioms CaptionBreakBridge.hsPass_eq
+#print axioms CaptionBreakBridge.hsRun_eq_compared
+#print axioms CaptionBreakBridge.I1_hs_breaks_match_history
+#print axioms CaptionBreakBridge.I1_hs_breaks_deterministic
+#print axioms CaptionBreakBridge.I1_hs_compared_total
+#print axioms CaptionBreakBridge.I2_hs_caption_diagnostic_bridge
+#print axioms CaptionBreakBridge.I2_hs_caption_figure_bridge
+#print axioms AlloyManuscriptBridge.refinement_input_bounds
+#print axioms AlloyManuscriptBridge.I3_manuscript_figure_order_bridge
+#print axioms AlloyManuscriptBridge.I3_manuscript_recto_kept_bridge
+#print axioms AlloyManuscriptBridge.I2_manuscript_tall_figure_distinguished
+#print axioms AlloyManuscriptBridge.I3_manuscript_keep_none_bridge
+#print axioms AlloyManuscriptBridge.I3_manuscript_need_bridge
+#print axioms AlloyManuscriptBridge.I4_manuscript_placeAll_terminates
+#print axioms AlloyManuscriptBridge.I5_manuscript_text_preserved
+#print axioms CausalWrapBridge.spec_cursor_ready
+#print axioms CausalWrapBridge.I3_causal_wrap_stanza_safe
+#print axioms CausalWrapBridge.I3_causal_wrap_probe_safe
+#print axioms CausalWrapBridge.I5_stanza_join_keeps_wrapped
+#print axioms CausalWrapBridge.I3_I5_causal_wrap_bridge
+EOF
+LEAN_PATH="$tmp" "$lean" "$tmp/check-bridge-axioms.lean" | \
+  awk '/^'\''/ { if (buf != "") print buf; buf = $0; next } { sub(/^ +/, " "); buf = buf $0 } END { if (buf != "") print buf }' \
+  > "$tmp/bridge-axioms"
+if grep -v -E -e '^$' -e "does not depend on any axioms$" \
+    -e "depends on axioms: \[(propext|Classical\.choice|Quot\.sound)(, (propext|Classical\.choice|Quot\.sound))*\]$" \
+    "$tmp/bridge-axioms"; then
+  echo "a bridge theorem depends on unexpected axioms" >&2
+  exit 1
+fi
+[ "$(grep -c -E 'depends on axioms|does not depend on any axioms' "$tmp/bridge-axioms")" -eq 21 ]
+echo "root ADR 0352 milestone 1 bridges: 21 theorems checked in CaptionBreakBridge, AlloyManuscriptBridge, and CausalWrapBridge"
 
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
