@@ -61,7 +61,8 @@ baseCtx =
       ctxBuiltinFrameValue = Nothing,
       ctxBuiltinPrintings = Nothing,
       ctxBuiltinNote = Nothing,
-      ctxBuiltinNoteRef = Nothing
+      ctxBuiltinNoteRef = Nothing,
+      ctxBuiltinStyle = Nothing
     }
 
 -- | The frame and separator names used by tests concerned with other behavior.

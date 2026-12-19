@@ -2811,21 +2811,35 @@ table; the blocks are put out all the same.
 styleBody :: EvalContext -> SrcSpan -> Int -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
 styleBody ctx sp headerEnd args body
   -- no body at all, or a body of comments only (the command spans more than its line)
-  | null body && spanEnd sp <= headerEnd + 1 = err "G02010" sp "@style の後にブロックがありません" >> pure []
-  | null body = err "G02046" sp "@style の本体に段落がありません" >> pure []
+  | null body && spanEnd sp <= headerEnd + 1 = dispatch StyleEmptyLine
+  | null body = dispatch StyleEmptyBody
   | otherwise = do
       isBuiltin <- builtinBlockAt ctx
       case body of
-        [target] | styleTarget isBuiltin target == Just "table" -> tableStyled target
+        [target]
+          | styleTarget isBuiltin target == Just "table" ->
+              dispatchWith StyleTableTarget (tableStyled target)
         [target@(A.Located _ (A.BlockCommand _ pathArgs _ _))]
           | styleTarget isBuiltin target == Just "path" ->
-              prepareArgs pathArgs >>= maybe (pure []) (\args' -> lineStyleOf >>= \st -> pathCommand ctx (A.locSpan target) sp st args')
-        _ | any (isJust . styleTarget isBuiltin) body -> do
-          err "G02013" sp mixedMessage
-          fmap concat (mapM (evalBlock ctx) body)
-        [target] | outputCommand isBuiltin target -> commandStyled target
-        _ -> paragraphStyled
+              dispatchWith StylePathTarget (prepareArgs pathArgs >>= maybe (pure []) (\args' -> lineStyleOf >>= \st -> pathCommand ctx (A.locSpan target) sp st args'))
+        _
+          | any (isJust . styleTarget isBuiltin) body ->
+              dispatchWith StyleMixedTarget (fmap concat (mapM (evalBlock ctx) body))
+        [target]
+          | outputCommand isBuiltin target ->
+              dispatchWith StyleCommandTarget (commandStyled target)
+        _ -> dispatchWith StyleParagraphTarget paragraphStyled
   where
+    dispatch kind = dispatchWith kind (pure [])
+    dispatchWith kind action = case ctxBuiltinStyle ctx of
+      Just runStyle -> runStyle sp kind (const action)
+      Nothing -> do
+        case kind of
+          StyleEmptyLine -> err "G02010" sp "@style の後にブロックがありません"
+          StyleEmptyBody -> err "G02046" sp "@style の本体に段落がありません"
+          StyleMixedTarget -> err "G02013" sp mixedMessage
+          _ -> pure ()
+        action
     mixedMessage = "@style の本体では表やパスをほかのブロックと混ぜられません"
     -- the name is checked before the table, so that its diagnostic comes before those of the attributes
     tableStyled target = checkTableStyle >> map (applyTableStyle (oneTableStyle args)) <$> evalBlock ctx target
@@ -2991,6 +3005,7 @@ unknownParaStyles ctx (Document _ bs) = concatMap go bs
         <> [diagnostic "G02288" Error sp ("@style の名前付き引数に書けない名前です: " <> k) | k <- Map.keys (styleRefKeys r), k == "based-on" || k `notElem` paraStyleKeys]
     go (Block sp _ _ body) = case body of
       Paragraph (Just r) _ -> ref sp r
+      TheoremBlock r _ _ -> ref sp r
       TableBlock Table {tableStyle = Just r} -> ref sp r
       BulletList items -> concatMap (concatMap go . itemBlocks) items
       OrderedList items -> concatMap (concatMap go . itemBlocks) items

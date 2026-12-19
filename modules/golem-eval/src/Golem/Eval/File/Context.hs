@@ -4,6 +4,7 @@ other modules of the evaluation share.
 -}
 module Golem.Eval.File.Context
   ( EvalContext (..),
+    StyleTargetKind (..),
     VarImports (..),
     ImportExports (..),
     Asset (..),
@@ -148,8 +149,20 @@ data EvalContext = EvalContext
     ctxBuiltinFrameValue :: !(Maybe (SrcSpan -> Text -> M (Maybe [Block]) -> M [Block])),
     ctxBuiltinPrintings :: !(Maybe (SrcSpan -> [[Inline]] -> Maybe [[Inline]] -> M [Block])),
     ctxBuiltinNote :: !(Maybe (SrcSpan -> M () -> M ())),
-    ctxBuiltinNoteRef :: !(Maybe (SrcSpan -> M [Inline] -> M [Inline]))
+    ctxBuiltinNoteRef :: !(Maybe (SrcSpan -> M [Inline] -> M [Inline])),
+    ctxBuiltinStyle :: !(Maybe (SrcSpan -> StyleTargetKind -> (StyleTargetKind -> M [Block]) -> M [Block]))
   }
+
+-- | The dispatch kind of a built-in @\@style@ body (root ADR 0739).
+data StyleTargetKind
+  = StyleEmptyLine
+  | StyleEmptyBody
+  | StyleTableTarget
+  | StylePathTarget
+  | StyleMixedTarget
+  | StyleCommandTarget
+  | StyleParagraphTarget
+  deriving stock (Eq, Show)
 
 {- | The variables the @import lines of variable files give (root ADR
 0455). The evaluation of a project resolves each line through the import

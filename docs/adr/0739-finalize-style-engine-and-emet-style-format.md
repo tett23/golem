@@ -1,6 +1,6 @@
 # ADR 0739: スタイルとレイアウトエンジンの確定、Emet が出力するスタイル形式、および `@style` の Emet 移行方針を定める
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

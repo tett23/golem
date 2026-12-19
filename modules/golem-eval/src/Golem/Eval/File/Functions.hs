@@ -21,6 +21,7 @@ import Data.Text (Text)
 import Golem.Doc.IR
 import Golem.Eval.File.Context
 import Golem.Eval.Functions
+import Golem.Project.Style.Local (paraStyleKeys)
 import Golem.Syntax
 
 {- | The namespace of a command of a .emet (docs/adr/0162): Left with the
@@ -57,7 +58,7 @@ outputChecked ctx sp is bs = do
 nameErrors :: EvalContext -> [Inline] -> [Block] -> [(Text, Text)]
 nameErrors ctx is bs =
   let uses = nameUses ctx is bs
-   in concat [Set.toList (Set.fromList [(c', m) | (_, c', m) <- uses, c' == c]) | c <- ["G02018", "G02017", "G02047", "G02039", "G02021"]]
+   in concat [Set.toList (Set.fromList [(c', m) | (_, c', m) <- uses, c' == c]) | c <- ["G02018", "G02017", "G02047", "G02288", "G02039", "G02021"]]
 
 {- | The errors of the names of inlines and blocks, one for each node that
 uses a name, at the node (root ADR 0609), by code, in the order of the
@@ -68,14 +69,16 @@ nameUses ctx is bs =
   let inl = universeInlines (is <> concatMap blockInlines (universeBlocks bs))
    in [(sp, "G02018", "定義されていない文字スタイルです: " <> x) | CharStyle sp x _ <- inl, not (Set.member x (ctxCharStyles ctx))]
         <> [(sp, "G02017", "style.toml にないスウォッチです: " <> x) | Color sp x _ <- inl, not (Set.member x (ctxSwatches ctx))]
-        <> [(sp, "G02047", "定義されていない段落スタイルです: " <> x) | (sp, x) <- concatMap paraStyleOf (universeBlocks bs), not (Map.member x (ctxParaStyles ctx))]
+        <> [(sp, "G02047", "定義されていない段落スタイルです: " <> styleRefName r) | (sp, r) <- concatMap paraStyleOf (universeBlocks bs), not (Map.member (styleRefName r) (ctxParaStyles ctx))]
+        <> [(sp, "G02288", "@style の名前付き引数に書けない名前です: " <> k) | (sp, r) <- concatMap paraStyleOf (universeBlocks bs), k <- Map.keys (styleRefKeys r), k == "based-on" || k `notElem` paraStyleKeys]
         <> [(sp, "G02039", "未知の圏点の形です: " <> x) | Kenten sp (Just x) _ <- inl, x `notElem` kentenShapes]
         <> [(sp, "G02021", "書誌データにないキーです: " <> x) | Cite sp items <- inl, x <- map citKey items, not (Set.member x (ctxCiteKeys ctx))]
   where
-    -- the paragraph style of a paragraph and of the cells of a table (docs/adr/0262)
+    -- the paragraph style of a paragraph, theorem, and cells of a table (docs/adr/0262, root ADR 0739)
     paraStyleOf (Block sp _ _ body) = case body of
-      Paragraph (Just x) _ -> [(sp, styleRefName x)]
-      TableBlock Table {tableStyle = Just x} -> [(sp, styleRefName x)]
+      Paragraph (Just x) _ -> [(sp, x)]
+      TheoremBlock x _ _ -> [(sp, x)]
+      TableBlock Table {tableStyle = Just x} -> [(sp, x)]
       _ -> []
     universeBlocks = concatMap (\b -> b : universeBlocks (innerBlocks b))
     innerBlocks (Block _ _ _ body) = case body of
@@ -127,7 +130,7 @@ ADR 0609): the filters of a plugin check the paragraph styles alone
 functionFilterNames :: EvalContext -> Document -> [Diagnostic]
 functionFilterNames ctx d
   | Set.member (ctxPath ctx) (ftFilterFiles (ctxFunctions ctx)) =
-      [diagnostic c Error sp m | (sp, c, m) <- nameUses ctx [] (docBlocks d), c /= "G02047"]
+      [diagnostic c Error sp m | (sp, c, m) <- nameUses ctx [] (docBlocks d), c `notElem` ["G02047", "G02288"]]
   | otherwise = []
 
 -- | 'fillKenten' over a document a filter of a .emet applies to (docs/adr/0162).

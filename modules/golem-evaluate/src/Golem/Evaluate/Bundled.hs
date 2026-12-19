@@ -14,7 +14,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Golem.Doc.IR (Block, Inline)
 import Golem.Emet.Host
-import Golem.Eval.File.Context (EvalContext (..), ImportExports (..), M, St (..), TableAsset (..))
+import Golem.Eval.File.Context (EvalContext (..), ImportExports (..), M, St (..), StyleTargetKind (..), TableAsset (..))
 import Golem.Project.Imports (ImportSite (..))
 import Golem.Syntax
 
@@ -28,7 +28,8 @@ withBundledCommands ctx =
       ctxBuiltinFrameValue = Just evaluateBundledFrame,
       ctxBuiltinPrintings = Just evaluateBundledPrintings,
       ctxBuiltinNote = Just (evaluateBundledUpdate DefineNote),
-      ctxBuiltinNoteRef = Just evaluateBundledNoteRef
+      ctxBuiltinNoteRef = Just evaluateBundledNoteRef,
+      ctxBuiltinStyle = Just evaluateBundledStyle
     }
 
 declareBundledImport :: ImportSite -> Either Diagnostic ImportSite
@@ -134,6 +135,38 @@ evaluateBundledNoteRef sp note = state $ \initial ->
         let (result, next, ds) = runOperation note current
          in (Right result, next, ds)
       _ -> (Left (unavailable sp "notes"), current, [])
+
+evaluateBundledStyle :: SrcSpan -> StyleTargetKind -> (StyleTargetKind -> M [Block]) -> M [Block]
+evaluateBundledStyle sp kind runBranch = runBlocks ApplyStyle sp handler
+  where
+    branch = toStyleBranch kind
+    handler = BundledHandler $ \request current -> case request of
+      ClassifyStyleTarget -> (Right branch, current, [])
+      ApplyStyleBranch selected ->
+        let (bs, next, ds) = runOperation (runBranch (fromStyleBranch selected)) current
+         in (Right bs, next, ds)
+      ReportDiagnostic d -> (Right (), current, [d])
+      _ -> (Left (unavailable sp "style"), current, [])
+
+toStyleBranch :: StyleTargetKind -> StyleBranch
+toStyleBranch = \case
+  StyleEmptyLine -> StyleEmptyLineBranch
+  StyleEmptyBody -> StyleEmptyBodyBranch
+  StyleTableTarget -> StyleTableBranch
+  StylePathTarget -> StylePathBranch
+  StyleMixedTarget -> StyleMixedBranch
+  StyleCommandTarget -> StyleCommandBranch
+  StyleParagraphTarget -> StyleParagraphBranch
+
+fromStyleBranch :: StyleBranch -> StyleTargetKind
+fromStyleBranch = \case
+  StyleEmptyLineBranch -> StyleEmptyLine
+  StyleEmptyBodyBranch -> StyleEmptyBody
+  StyleTableBranch -> StyleTableTarget
+  StylePathBranch -> StylePathTarget
+  StyleMixedBranch -> StyleMixedTarget
+  StyleCommandBranch -> StyleCommandTarget
+  StyleParagraphBranch -> StyleParagraphTarget
 
 runBlocks :: BundledAction -> SrcSpan -> BundledHandler St -> M [Block]
 runBlocks action sp handler = state $ \initial ->

@@ -1,5 +1,6 @@
 module EmbedSpec (embedTests) where
 
+import Codec.CBOR.Term (Term (..))
 import Control.Exception (bracket)
 import Control.Monad (forM_, when)
 import Data.Map.Strict qualified as Map
@@ -7,8 +8,10 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
+import Golem.Doc.Cbor (blocksTerm)
 import Golem.Doc.IR qualified as D
 import Golem.Emet.Embed
+import Golem.Emet.IR (decodeBlocksValue, decodeInlinesValue, emptyCarried)
 import Golem.Syntax.Span (FileId (..), SrcSpan, mkSpan)
 import System.Directory (doesFileExist, listDirectory)
 import System.FilePath ((</>))
@@ -298,7 +301,70 @@ embedTests =
           case spreadRes of
             Left (EmbedCallFailed _ ds) ->
               assertBool ("expected E04107, got " <> show ds) (any (\d -> edCode d == "emet/E04107") ds)
-            other -> assertFailure ("expected spread limit failure, got: " <> show other)
+            other -> assertFailure ("expected spread limit failure, got: " <> show other),
+      testCase "root ADR 0739 I1: Emet style constructors map only to style-ref without raw layout data" $ do
+        let src =
+              T.unlines
+                [ "pub mkChar :: String -> List Inline",
+                  "mkChar s = inline::style :em (inline::text s)",
+                  "",
+                  "pub mkPara :: String -> List Block",
+                  "mkPara s = block::styled :quote (inline::text s)",
+                  "",
+                  "pub mkKeyedPara :: String -> List Block",
+                  "mkKeyedPara s = [KeyedParagraph :quote [StyleKey \"line-pitch\" (StyleString \"16pt\"), StyleKey \"indent\" (StyleWord \"2zw\")] (inline::text s)]",
+                  "",
+                  "pub mkKeyedParaReversed :: String -> List Block",
+                  "mkKeyedParaReversed s = [KeyedParagraph :quote [StyleKey \"indent\" (StyleWord \"2zw\"), StyleKey \"line-pitch\" (StyleString \"16pt\")] (inline::text s)]",
+                  "",
+                  "pub mkKeyedTable :: String -> List Block",
+                  "mkKeyedTable s = [KeyedTableBlock (Table [AlignDefault] [] Nothing False (Just :quote) [] [[inline::text s]]) [StyleKey \"indent\" (StyleWord \"2zw\")]]",
+                  "",
+                  "pub mkKeyedTheorem :: String -> List Block",
+                  "mkKeyedTheorem s = [KeyedTheoremBlock \"theorem\" [StyleKey \"indent\" (StyleWord \"2zw\")] (TheoremHead \"定理\" Nothing False) (inline::text s)]",
+                  "",
+                  "pub mkDuplicateKey :: String -> List Block",
+                  "mkDuplicateKey s = [KeyedParagraph :quote [StyleKey \"indent\" (StyleWord \"2zw\"), StyleKey \"indent\" (StyleWord \"3zw\")] (inline::text s)]"
+                ]
+        withEntry "src/main.emet" (Map.singleton "src/main.emet" src) $ \entry -> do
+          let callInlines fn = do
+                raw <- callEntryRawWithWarnings entry defaultEmbedCallConfig fn [ArgString "x"]
+                case raw of
+                  Right (val, _, _) -> pure (decodeInlinesValue emptyCarried zeroSpan val)
+                  Left err -> assertFailure ("call " <> T.unpack fn <> " failed: " <> show err)
+              callBlocks fn = do
+                raw <- callEntryRawWithWarnings entry defaultEmbedCallConfig fn [ArgString "x"]
+                case raw of
+                  Right (val, _, _) -> pure (decodeBlocksValue emptyCarried zeroSpan val)
+                  Left err -> assertFailure ("call " <> T.unpack fn <> " failed: " <> show err)
+          callInlines "mkChar" >>= \case
+            Right [D.CharStyle _ "em" [D.Text _ "x"]] -> pure ()
+            other -> assertFailure ("unexpected mkChar: " <> show other)
+          callBlocks "mkPara" >>= \case
+            Right [D.Block _ Nothing Nothing (D.Paragraph (Just ref) [D.Text _ "x"])] ->
+              ref @?= D.StyleRef "quote" Map.empty
+            other -> assertFailure ("unexpected mkPara: " <> show other)
+          kp1 <- callBlocks "mkKeyedPara"
+          kp2 <- callBlocks "mkKeyedParaReversed"
+          case (kp1, kp2) of
+            (Right bs1@[D.Block _ Nothing Nothing (D.Paragraph (Just ref1) [D.Text _ "x"])], Right bs2) -> do
+              ref1 @?= D.StyleRef "quote" (Map.fromList [("indent", D.StyleWord "2zw"), ("line-pitch", D.StyleString "16pt")])
+              blocksTerm bs1 @?= blocksTerm bs2
+              case blocksTerm bs1 of
+                TList [TList [_, TNull, TNull, TList (TInteger 10 : TList [TString "quote", TList [TList [TString "indent", TList [TInteger 0, TString "2zw"]], TList [TString "line-pitch", TList [TInteger 1, TString "16pt"]]]] : _)]] -> pure ()
+                other -> assertFailure ("unexpected CBOR style-ref term: " <> show other)
+            other -> assertFailure ("unexpected keyed paragraph: " <> show other)
+          callBlocks "mkKeyedTable" >>= \case
+            Right [D.Block _ Nothing Nothing (D.TableBlock tbl)] ->
+              D.tableStyle tbl @?= Just (D.StyleRef "quote" (Map.fromList [("indent", D.StyleWord "2zw")]))
+            other -> assertFailure ("unexpected mkKeyedTable: " <> show other)
+          callBlocks "mkKeyedTheorem" >>= \case
+            Right [D.Block _ Nothing Nothing (D.TheoremBlock ref _ [D.Text _ "x"])] ->
+              ref @?= D.StyleRef "theorem" (Map.fromList [("indent", D.StyleWord "2zw")])
+            other -> assertFailure ("unexpected mkKeyedTheorem: " <> show other)
+          callBlocks "mkDuplicateKey" >>= \case
+            Left msg -> assertBool ("expected duplicate key error, got: " <> T.unpack msg) ("二度" `T.isInfixOf` msg)
+            Right bs -> assertFailure ("expected duplicate key rejection, got: " <> show bs)
     ]
   where
     zeroSpan :: SrcSpan

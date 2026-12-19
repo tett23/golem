@@ -9,6 +9,7 @@ module Golem.Emet.Host
     BundledPhase (..),
     BundledHandler (..),
     BundledResult,
+    StyleBranch (..),
     HostRequest (..),
     HostEffect (..),
     effectName,
@@ -52,6 +53,18 @@ data BundledAction
   | BuildPrintings
   | DefineNote
   | ReferenceNote
+  | ApplyStyle
+  deriving stock (Eq, Show)
+
+-- | The dispatch branch of the built-in @\@style@ command (root ADR 0739).
+data StyleBranch
+  = StyleEmptyLineBranch
+  | StyleEmptyBodyBranch
+  | StyleTableBranch
+  | StylePathBranch
+  | StyleMixedBranch
+  | StyleCommandBranch
+  | StyleParagraphBranch
   deriving stock (Eq, Show)
 
 data BundledPhase = CollectDependencies | EvaluateManuscript
@@ -78,6 +91,8 @@ data HostRequest a where
   LookupPrintingStyle :: HostRequest (Maybe [[Inline]])
   RegisterNamedNote :: !Int64 -> HostRequest Int64
   ReferenceNamedNote :: HostRequest [Inline]
+  ClassifyStyleTarget :: HostRequest StyleBranch
+  ApplyStyleBranch :: !StyleBranch -> HostRequest [Block]
 
 newtype BundledHandler state = BundledHandler
   { runHostRequest :: forall a. HostRequest a -> state -> (Either Diagnostic a, state, [Diagnostic])
@@ -253,6 +268,32 @@ runBundledWithLimit limit action phase handler at initial = case action of
             | otherwise -> (Right [], st1, ds, spent)
     | otherwise -> (Left (wrongPhaseError at), initial, [], 0)
   ReferenceNote -> (Left (wrongKindError at), initial, [], 0)
+  ApplyStyle
+    | phase == EvaluateManuscript ->
+        case runHostRequest handler ClassifyStyleTarget initial of
+          (Left d, _, ds) -> (Left d, initial, ds, 0)
+          (Right branch, st1, ds1) ->
+            let reportAndRun d runNext =
+                  case runHostRequest handler (ReportDiagnostic d) st1 of
+                    (Left e, _, ds2) -> (Left e, initial, ds1 <> ds2, 0)
+                    (Right (), st2, ds2) -> runNext st2 (ds1 <> ds2)
+             in case branch of
+                  StyleEmptyLineBranch ->
+                    reportAndRun (diagnostic "G02010" Error at "@style の後にブロックがありません") $ \st2 ds ->
+                      (Right [], st2, ds, 0)
+                  StyleEmptyBodyBranch ->
+                    reportAndRun (diagnostic "G02046" Error at "@style の本体に段落がありません") $ \st2 ds ->
+                      (Right [], st2, ds, 0)
+                  StyleMixedBranch ->
+                    reportAndRun (diagnostic "G02013" Error at "@style の本体では表やパスをほかのブロックと混ぜられません") $ \st2 ds ->
+                      case runHostRequest handler (ApplyStyleBranch branch) st2 of
+                        (Left e, _, ds3) -> (Left e, initial, ds <> ds3, 0)
+                        (Right bs, st3, ds3) -> (Right bs, st3, ds <> ds3, 0)
+                  _ ->
+                    case runHostRequest handler (ApplyStyleBranch branch) st1 of
+                      (Left e, _, ds2) -> (Left e, initial, ds1 <> ds2, 0)
+                      (Right bs, st2, ds2) -> (Right bs, st2, ds1 <> ds2, 0)
+    | otherwise -> (Left (wrongPhaseError at), initial, [], 0)
 
 -- | Run the bundled @body@ command with an explicit step limit.
 runBundledBodyWithLimit :: Int64 -> BundledHandler state -> SrcSpan -> Maybe Text -> state -> BundledResult state [Block]
