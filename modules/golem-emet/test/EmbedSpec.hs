@@ -364,7 +364,25 @@ embedTests =
             other -> assertFailure ("unexpected mkKeyedTheorem: " <> show other)
           callBlocks "mkDuplicateKey" >>= \case
             Left msg -> assertBool ("expected duplicate key error, got: " <> T.unpack msg) ("二度" `T.isInfixOf` msg)
-            Right bs -> assertFailure ("expected duplicate key rejection, got: " <> show bs)
+            Right bs -> assertFailure ("expected duplicate key rejection, got: " <> show bs),
+      testCase "root_adr0752_a2_explain_emet_code_roundtrip" $ do
+        explainEmetCode "E01001" >>= \case
+          Right ee -> do
+            eeCode ee @?= "E01001"
+            assertBool ("expected non-empty eeTitle: " <> show ee) (not (T.null (eeTitle ee)))
+            assertBool ("expected non-empty eeText: " <> show ee) (not (T.null (eeText ee)))
+            assertBool ("expected E01001 in eeText: " <> T.unpack (eeText ee)) ("E01001" `T.isInfixOf` eeText ee)
+          Left err -> assertFailure ("expected Right for E01001, got: " <> show err)
+        explainEmetCode "e01001" >>= \case
+          Right ee -> eeCode ee @?= "E01001"
+          Left err -> assertFailure ("expected Right for e01001, got: " <> show err)
+        explainEmetCode "E99999" >>= \case
+          Left (ExplainUnknownCode _) -> pure ()
+          other -> assertFailure ("expected ExplainUnknownCode for E99999, got: " <> show other)
+        forM_ ["", "   ", "bad"] $ \invalid ->
+          explainEmetCode invalid >>= \case
+            Left (ExplainInvalidCode _) -> pure ()
+            other -> assertFailure ("expected ExplainInvalidCode for " <> show invalid <> ", got: " <> show other)
     ]
   where
     zeroSpan :: SrcSpan

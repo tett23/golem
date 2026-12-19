@@ -39,7 +39,7 @@ import Golem.Driver.Galley (GalleyRequest (..))
 import Golem.Driver.New
 import Golem.Driver.Publication (PublicationInputs (..), loadPublication)
 import Golem.Driver.Version (golemVersion)
-import Golem.Emet.Embed (EmbedDiagnostic (..))
+import Golem.Emet.Embed (EmbedDiagnostic (..), EmbedExplain (..), EmbedExplainError (..), explainEmetCode)
 import Golem.Emet.Wasm (compileEmetToWasm)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
@@ -268,13 +268,23 @@ pluginCode s
       | otherwise = Right (s <> ": プラグインの診断のコードです。説明は golem にはないので、プラグインの文書を参照してください")
     bad why = "プラグインの診断のコードの形が不正です: " <> s <> "。" <> why
 
+{- | An argument of @golem explain@ for @tett23/emet@: starts with @emet/@
+(case-insensitive) and contains exactly one @/@ (root ADR 0752).
+Returns the part after @emet/@.
+-}
+emetCode :: T.Text -> Maybe T.Text
+emetCode s = case T.splitOn "/" s of
+  [prefix, rest] | T.toLower prefix == "emet" -> Just rest
+  _ -> Nothing
+
 {- | The key by which golem explain drops a repeated argument: a code of
-Golem in upper case, as it is in any case (golem-cli ADR 0009), and a code
-of a plugin as it is spelled, as its check tells the cases apart
+Golem, or an @emet/@ code with a single @/@ (root ADR 0752), in upper case,
+and a code of a plugin as it is spelled, as its check tells the cases apart
 (docs/adr/0164). Two arguments of one key are checked alike.
 -}
 dedupKey :: T.Text -> T.Text
 dedupKey s
+  | isJust (emetCode s) = T.toUpper s
   | T.any (== '/') s = s
   | otherwise = T.toUpper s
 
@@ -733,13 +743,25 @@ explain = \case
       TIO.putStrLn (exCode e <> "  " <> exTitle e <> (if exStatus e == Retired then "（廃止）" else ""))
     pure ExitSuccess
   args -> do
-    -- a code of a plugin is not one of Golem: the line of pluginCode (docs/adr/0108, 0151)
-    let (bad, good) = partitionEithers [maybe (Right <$> checkCode a) (fmap Left) (pluginCode a) | a <- nubOrdOn dedupKey args]
-        bodies = [either id (maybe "" exBody . (`Map.lookup` catalog)) c | c <- good]
+    -- emet/<code> is forwarded to tett23/emet (root ADR 0752); other /-codes
+    -- follow pluginCode (docs/adr/0108, 0151, 0164).
+    results <- traverse resolveArg (nubOrdOn dedupKey args)
+    let (bad, bodies) = partitionEithers results
     unless (null bodies) (TIO.putStrLn (T.intercalate "\n\n" bodies))
     hFlush stdout
     mapM_ (TIO.hPutStrLn stderr) bad
     pure (if null bad then ExitSuccess else ExitFailure 2)
+  where
+    resolveArg a = case emetCode a of
+      Just code
+        | T.null code -> pure (Left ("Emet の診断のコードの形が不正です: " <> a))
+        | otherwise ->
+            explainEmetCode code >>= \case
+              Right ee -> pure (Right ("## emet/" <> eeCode ee <> "\n\n" <> T.dropWhileEnd (== '\n') (eeText ee)))
+              Left (ExplainUnknownCode _) -> pure (Left ("未知の Emet 診断のコードです: " <> a))
+              Left (ExplainInvalidCode _) -> pure (Left ("Emet の診断のコードの形が不正です: " <> a))
+              Left (ExplainFailed msg) -> pure (Left msg)
+      Nothing -> pure (fromMaybe (maybe "" exBody . (`Map.lookup` catalog) <$> checkCode a) (pluginCode a))
 
 {- | The diagnostics in the human format, followed by one line on golem
 explain when a code of them is documented (golem-cli ADR 0005).

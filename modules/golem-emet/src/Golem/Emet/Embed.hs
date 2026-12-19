@@ -30,6 +30,8 @@ module Golem.Emet.Embed
     EmbedIdeDocSymbol (..),
     EmbedIdeTextEdit (..),
     EmbedIdeImport (..),
+    EmbedExplain (..),
+    EmbedExplainError (..),
     loadEntry,
     entryExports,
     entryDiagnostics,
@@ -56,6 +58,7 @@ module Golem.Emet.Embed
     appendPrelude,
     relocateDiagnostic,
     closeEntry,
+    explainEmetCode,
   )
 where
 
@@ -206,6 +209,15 @@ foreign import ccall safe "golem_emet_compile_cbor"
 foreign import ccall safe "golem_emet_ide_query_cbor"
   c_ideQueryCbor ::
     Ptr EmetEngine ->
+    Ptr Word8_ ->
+    CSize ->
+    Ptr (Ptr Word8_) ->
+    Ptr CSize ->
+    Ptr CSize ->
+    IO CInt
+
+foreign import ccall safe "golem_emet_explain_cbor"
+  c_explainCbor ::
     Ptr Word8_ ->
     CSize ->
     Ptr (Ptr Word8_) ->
@@ -1876,3 +1888,56 @@ ideImports path src = do
       raw <- lookupString "raw_target" t
       let rel = lookupString "relative_path" t
       pure (EmbedIdeImport line rel raw)
+
+data EmbedExplain = EmbedExplain
+  { eeCode :: !Text,
+    eeTitle :: !Text,
+    eeCause :: !Text,
+    eeExplanation :: !Text,
+    eeExample :: !Text,
+    eeText :: !Text
+  }
+  deriving stock (Eq, Show)
+
+data EmbedExplainError
+  = ExplainInvalidCode !Text
+  | ExplainUnknownCode !Text
+  | ExplainFailed !Text
+  deriving stock (Eq, Show)
+
+{- | Explain a built-in @tett23/emet@ diagnostic code (root ADR 0752).
+The argument is the code without the @emet/@ prefix.
+-}
+explainEmetCode :: Text -> IO (Either EmbedExplainError EmbedExplain)
+explainEmetCode rawCode = do
+  let bs = TE.encodeUtf8 rawCode
+  (rc, respBytes) <-
+    callOutBytes $ \ptrOut lenOut capOut ->
+      if BS.null bs
+        then c_explainCbor nullPtr 0 ptrOut lenOut capOut
+        else unsafeUseAsCStringLen bs $ \(ptr, len) ->
+          c_explainCbor (castPtr ptr) (fromIntegral len) ptrOut lenOut capOut
+  pure $ case rc of
+    0 -> decodeExplainSuccess respBytes
+    1 -> Left (ExplainUnknownCode (decodeExplainError "unknown diagnostic code" respBytes))
+    2 -> Left (ExplainInvalidCode (decodeExplainError "invalid diagnostic code" respBytes))
+    _ -> Left (ExplainFailed (decodeExplainError ("explain failed with status " <> T.pack (show rc)) respBytes))
+  where
+    decodeExplainSuccess bs = case decodeTermFromBytes bs of
+      Left err -> Left (ExplainFailed ("failed to decode explain response: " <> err))
+      Right term -> case (lookupString "code" term, lookupString "text" term) of
+        (Just code, Just txt) ->
+          Right
+            EmbedExplain
+              { eeCode = code,
+                eeTitle = fromMaybe "" (lookupString "title" term),
+                eeCause = fromMaybe "" (lookupString "cause" term),
+                eeExplanation = fromMaybe "" (lookupString "explanation" term),
+                eeExample = fromMaybe "" (lookupString "example" term),
+                eeText = txt
+              }
+        _ -> Left (ExplainFailed "explain response missing required code or text field")
+
+    decodeExplainError fallback bs = case decodeTermFromBytes bs of
+      Right term -> fromMaybe fallback (lookupString "error" term)
+      Left _ -> fallback

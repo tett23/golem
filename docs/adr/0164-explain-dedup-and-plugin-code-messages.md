@@ -1,6 +1,6 @@
 # ADR 0164: `golem explain` の重複の除き方と、プラグインのコードの形の誤りの文を、誤りの場所ごとに決める
 
-Status: accepted
+Status: superseded [{"part":"dedupKey","by":["docs/adr/0752-explain-emet-diagnostic-codes.md"],"kind":"supplement","note":"emet/ で始まり / が一つの引数だけ大文字小文字を区別せず大文字化する"}]
 
 ## 文脈
 

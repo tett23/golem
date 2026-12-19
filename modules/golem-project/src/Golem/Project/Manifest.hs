@@ -677,6 +677,20 @@ varsDiagnostics fid src (MkTable top) = case Map.lookup "vars" top of
       Nothing -> False
     isAsciiAlpha c = isAsciiLower c || isAsciiUpper c
 
+{- | G03001 at each key of @[plugins]@ that collides case-insensitively with
+the reserved name @emet@ (root ADR 0752 I5).
+-}
+pluginNameDiagnostics :: FileId -> Text -> Table' Position -> [Diagnostic]
+pluginNameDiagnostics fid src (MkTable top) = case Map.lookup "plugins" top of
+  Just (_, Table' _ (MkTable kvs)) ->
+    map snd . sortOn fst $
+      [ (spanStart sp, diagnostic "G03001" Error sp ("プラグイン名 " <> k <> " は予約されているため使えません（emet は組み込みの Emet に予約されています）"))
+      | (k, (kpos, _)) <- Map.toList kvs,
+        T.toLower k == "emet",
+        let sp = positionSpan fid src (Just kpos)
+      ]
+  _ -> []
+
 {- | Where the page-numbering of each chapter file is written
 (docs/adr/0260), in the order of 'chapterFiles': for an entry with one,
 the span of its value, and its style and its start as written with their
@@ -1344,7 +1358,7 @@ parseManifest fid src = do
   -- G03109 and G03110 of [vars], G03121 and G03122 of page-numbering, with the errors of the schema (docs/adr/0185, docs/adr/0260)
   let raw = either (const Nothing) Just (parseToml src)
       sites = maybe [] (numberingSites fid src) raw
-      varsDiags = maybe [] (varsDiagnostics fid src) raw <> numberingDiagnostics sites
+      varsDiags = maybe [] (varsDiagnostics fid src) raw <> maybe [] (pluginNameDiagnostics fid src) raw <> numberingDiagnostics sites
   m0 <- case decodeStrictBy "G03001" manifestCode fid src of
     Left ds -> Left (varsDiags <> ds)
     Right _ | not (null varsDiags) -> Left varsDiags

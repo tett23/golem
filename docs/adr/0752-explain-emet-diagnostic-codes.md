@@ -1,6 +1,6 @@
 # ADR 0752: `golem explain` で `emet/E0xxxx` を説明し、プラグイン名 `emet` を予約する
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

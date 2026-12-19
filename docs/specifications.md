@@ -14736,7 +14736,7 @@ filter = "furigana"
 files = ["chapters/01.gm"]
 ```
 
-- `[plugins.<名前>]` は、プラグインを名前を付けて宣言する。名前は、原稿と `[[filters]]` からプラグインを指すのに使う。
+- `[plugins.<名前>]` は、プラグインを名前を付けて宣言する。名前は、原稿と `[[filters]]` からプラグインを指すのに使う。`emet`（大文字小文字を区別しない）は組み込みの `tett23/emet` に予約されているため宣言できず、G03001 になる（[root ADR 0752](adr/0752-explain-emet-diagnostic-codes.md)）。
 - `url` は配布物の URL、`path` はプロジェクトの中の `.wasm` のパス（下の `path` の説明）で、どちらか一方だけを書く。両方を書くか、どちらも書かなければ G03001 になる。
 - `overrides` は、上書きする組み込みのインラインのコマンドの名前の配列である。`block-overrides` は、上書きする組み込みのブロックコマンドの名前の配列である（「ブロックコマンド」の節、[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md)）。二つのキーを分けるのは、`style` のように、インラインとブロックの両方にある名前があるためである。`data` は、プラグインに渡すデータ（「データ」の節）である。
 - `[[filters]]` は、フィルタを当てるファイルを、当てる順に書く。`plugin` は `[plugins.<名前>]` の名前、`filter`（必須）はそのプラグインのフィルタの名前、`files`（必須）はフィルタを当てる原稿のファイルの配列である。
@@ -15300,15 +15300,20 @@ diagnostic のファイルのパスは、今のフォルダが根とは限らな
 
 ### golem explain
 
-`golem explain` は、diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)、[golem-cli ADR 0009](golem-cli/adr/0009-explain-several-codes.md)、[docs/adr/0151](adr/0151-explain-uses-plugin-code-rule.md)、[docs/adr/0164](adr/0164-explain-dedup-and-plugin-code-messages.md)）。
+`golem explain` は、diagnostic のコードの説明を表示する（[golem-cli ADR 0005](golem-cli/adr/0005-explain-diagnostic-codes.md)、[golem-cli ADR 0009](golem-cli/adr/0009-explain-several-codes.md)、[docs/adr/0151](adr/0151-explain-uses-plugin-code-rule.md)、[docs/adr/0164](adr/0164-explain-dedup-and-plugin-code-messages.md)、[root ADR 0752](adr/0752-explain-emet-diagnostic-codes.md)）。
 コードを省くと、すべてのコードと題を一行ずつ表示する。
 複数のコードを渡すと、節をコマンドラインの順に、空行一つで区切って標準出力に書く。
 
+`/` をちょうど一つ含み、先頭が大文字小文字を問わず `emet/` で始まる引数は、`tett23/emet` の組込 diagnostic の説明として扱う（[root ADR 0752](adr/0752-explain-emet-diagnostic-codes.md)）。
+`emet/` の後のコードも大文字小文字を区別せず、成功時は標準出力に `## emet/<正規化コード>` の見出しに続けて `tett23/emet` が返した説明本文を出す。
+未知のコードは `未知の Emet 診断のコードです: <引数>`、形が不正なコード（`emet/` の直後が空の場合を含む）は `Emet の診断のコードの形が不正です: <引数>`、実行時エラーはそのエラー内容を標準エラー出力に書き、終了コードを 2 とする。
+`/` を二つ以上含む引数（`emet/a/b` など）と、`emet/` で始まらない `/` 付き引数は、従来どおりプラグインのコードの規則で判定する。
+
 同じコードを繰り返し渡したときは、最初のものだけを扱う。
-同じとみなすのは、Golem のコードなら大文字に直して同じになるもの、プラグインのコードなら綴りが同じものである。
+同じとみなすのは、Golem のコードと `emet/` で始まり `/` がちょうど一つのコードなら大文字に直して同じになるもの、それ以外のプラグインのコードなら綴りが同じものである。
 
 未知のコードと形の誤りは、使い方の誤りとして扱う。
-形の誤りには、4 桁のコードと、プラグインのコードの形の誤りを含む。
+形の誤りには、4 桁のコード、`emet/` のコードの形の誤り、およびプラグインのコードの形の誤りを含む。
 これらは、正しいコードの節を書いた後に、一つずつ一行で標準エラー出力に書く。
 使い方の表示は書かず、終了コードを 2 とする。
 

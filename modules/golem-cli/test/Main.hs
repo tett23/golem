@@ -588,6 +588,7 @@ explainTests =
         out @?= a
         err @?= badPluginCode afterSlash "x/404" <> "\n",
       pluginCodeOrderTests,
+      emetExplainTests,
       exitsWith (ExitFailure 2) ["explain", "G99999"],
       exitsWith (ExitFailure 2) ["explain", "nope"],
       severalCodesTests,
@@ -667,6 +668,62 @@ pluginCodeOrderTests =
     ]
   where
     pluginLine c = c <> ": プラグインの診断のコードです。説明は golem にはないので、プラグインの文書を参照してください"
+
+-- | golem explain emet/E0xxxx (root ADR 0752).
+emetExplainTests :: TestTree
+emetExplainTests =
+  testGroup
+    "emet/ diagnostic codes (root ADR 0752)"
+    [ testCase "root ADR 0752 I1, I4, A1: emet/E01001 and emet/e01001 match and dedup to one section" $ do
+        (codeU, outU, errU) <- golemSplit ["explain", "emet/E01001"]
+        codeU @?= ExitSuccess
+        errU @?= ""
+        assertBool outU ("## emet/E01001\n\n" `isPrefixOf` outU)
+        assertBool outU ("E01001:" `isInfixOf` outU)
+        (codeL, outL, errL) <- golemSplit ["explain", "emet/e01001"]
+        codeL @?= ExitSuccess
+        errL @?= ""
+        outL @?= outU
+        (codeM, outM, errM) <- golemSplit ["explain", "EMET/e01001"]
+        codeM @?= ExitSuccess
+        errM @?= ""
+        outM @?= outU
+        forM_ [["emet/E01001", "emet/e01001"], ["emet/e01001", "emet/E01001"], ["emet/E01001", "EMET/e01001"]] $ \args -> do
+          (codeD, outD, errD) <- golemSplit ("explain" : args)
+          assertEqual (unwords args) ExitSuccess codeD
+          errD @?= ""
+          outD @?= outU,
+      testCase "root ADR 0752 I2, A1: unknown and malformed emet/ codes exit with 2" $ do
+        (codeU, outU, errU) <- golemSplit ["explain", "emet/E99999"]
+        codeU @?= ExitFailure 2
+        outU @?= ""
+        errU @?= "未知の Emet 診断のコードです: emet/E99999\n"
+        forM_ ["emet/", "EMET/", "emet/bad"] $ \c -> do
+          (codeB, outB, errB) <- golemSplit ["explain", c]
+          assertEqual c (ExitFailure 2) codeB
+          outB @?= ""
+          errB @?= "Emet の診断のコードの形が不正です: " <> c <> "\n",
+      testCase "root ADR 0752 I3, A1: emet/a/b and lookup/No-key keep existing pluginCode errors" $ do
+        (codeS, outS, errS) <- golemSplit ["explain", "emet/a/b"]
+        codeS @?= ExitFailure 2
+        outS @?= ""
+        errS @?= badPluginCode twoSlashes "emet/a/b" <> "\n"
+        (codeP, outP, errP) <- golemSplit ["explain", "lookup/No-key"]
+        codeP @?= ExitFailure 2
+        outP @?= ""
+        errP @?= badPluginCode afterSlash "lookup/No-key" <> "\n",
+      testCase "root ADR 0752 I1: combined emet/E01001 G01017 and partial failure emet/E99999 G01017" $ do
+        (_, emetOut, _) <- golemSplit ["explain", "emet/E01001"]
+        (_, gOut, _) <- golemSplit ["explain", "G01017"]
+        (codeOk, outOk, errOk) <- golemSplit ["explain", "emet/E01001", "G01017"]
+        codeOk @?= ExitSuccess
+        errOk @?= ""
+        outOk @?= emetOut <> "\n" <> gOut
+        (codePart, outPart, errPart) <- golemSplit ["explain", "emet/E99999", "G01017"]
+        codePart @?= ExitFailure 2
+        outPart @?= gOut
+        errPart @?= "未知の Emet 診断のコードです: emet/E99999\n"
+    ]
 
 -- | golem explain with several codes (golem-cli ADR 0009).
 severalCodesTests :: TestTree
