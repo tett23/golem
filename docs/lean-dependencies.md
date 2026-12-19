@@ -5,7 +5,7 @@
 - 原稿変換の範囲は、`experiments/manuscript-conversion-proof/Conversion.lean` の名前付き定理 9 個とその前提である（[root ADR 0679](adr/0679-verify-manuscript-conversion.md)）。調べたのは、コミット `42dd4f5dd` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-18 である。
 - 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel`、`LineBreakingFacts` と `LineBreaking` の三つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第二段）。調べたのは、コミット `a7cd5ed38` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-15 である。
 - パーサーとフォーマッターの往復証明の第 1 マイルストーンの範囲は、`experiments/parser-fmt-proof/grammar/FullRoundTrip.lean` の名前付き定理 7 個である（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) および [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md)）。調べたのは、コミット `90c4c2ad4` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-19 である。
-- ページ分割の橋渡しの範囲は、`experiments/pagination-proof/` の `CaptionBreakBridge`、`AlloyManuscriptBridge` と `CausalWrapBridge` の三つのモジュール（定理 21 個）である（[root ADR 0352](adr/0352-prove-pagination-in-lean.md) 第 1 マイルストーン）。調べたのは、コミット `90c4c2ad4` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-19 である。
+- ページ分割の橋渡しの範囲は、`experiments/pagination-proof/` の `CaptionBreakBridge`、`AlloyManuscriptBridge`、`CausalWrapBridge` と `SeparatorFreeHold` の四つのモジュール（定理 28 個）である（[root ADR 0352](adr/0352-prove-pagination-in-lean.md) 第 1 マイルストーン）。調べたのは、コミット `5c232be82` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-20 である。
 - Lean は、すべて 4.7.0 を使った。
 
 ## 公理の一覧
@@ -16,13 +16,13 @@
 入力の前提は、結論 C1 と C4 と補題 L11 と L12 の仮定 `WellFormed` に置く（「行分割の前提とモデルの根拠」の節）。
 ほかの結論は、分割が成功したこと（`breakParagraph = some bs`）を仮定する。
 
-原稿変換（9 個）、行分割（25 個）、`FullRoundTrip`（7 個）とページ分割の橋渡し 3 モジュール（21 個）のすべての定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にあり、追加の公理と `sorryAx` は使わない。
+原稿変換（9 個）、行分割（25 個）、`FullRoundTrip`（7 個）とページ分割の橋渡し 4 モジュール（28 個）のすべての定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にあり、追加の公理と `sorryAx` は使わない。
 `FullRoundTrip` の `RenderRoundTripWitness` はグローバルな公理ではなく、`I1_I2_render_round_trip` の明示的な引数である。
-ページ分割の橋渡しでは、`HsBreakSpec`、`ColumnRefinement`、`CausalWrapSpec` の各構造体を定理の引数として受け取り、大域公理は追加しない。
+ページ分割の橋渡しでは、`HsBreakSpec`、`ColumnRefinement`、`CausalWrapSpec`、`FreeHoldSpec` の各構造体を定理の引数として受け取り、大域公理は追加しない。
 
 ## モジュールの依存図
 
-対象は八つの証明モジュール（および `FullRoundTrip` と橋渡し 3 モジュールが取り込む既存モジュール）である。
+対象は九つの証明モジュール（および `FullRoundTrip` と橋渡し 4 モジュールが取り込む既存モジュール）である。
 凡例を次に示す。
 
 - 実線は、使う側のモジュールが依存先のモジュールを取り込むことを表す。
@@ -43,6 +43,7 @@ flowchart TB
   jrs["JobsRunsStanza"] --> cwb["CausalWrapBridge"]
   cse["CausalStanzaEntries"] --> cwb
   cpe["CausalProbeEntries"] --> cwb
+  sep["Separator"] --> sfh["SeparatorFreeHold"]
 ```
 
 ## Conversion
@@ -682,17 +683,74 @@ flowchart TB
   sj --> br
 ```
 
+## SeparatorFreeHold
+
+目的は [root ADR 0352](adr/0352-prove-pagination-in-lean.md) の不変条件 3 と 5 について、`Separator.lean` の分割保持の定理と `settleHolds` および `settleNeed` の性質を、自由配置向けの境界構造体 `FreeHoldSpec` を介して接続することである。
+`free_hold_uniq_of_chain` と `I3_free_separator_hold_no_error` の 4 箇所の `Separator.slotIds` は明示修飾し、`WholePagination.slotIds`（`Whole.lean:1431`）との衝突を防いで `WholePagination.Separator.slotIds`（`Separator.lean:999`）へ解決させる。
+定理は 7 個で、すべて結論の定理である（モジュール内での相互参照はない）。
+`I5_free_separator_post_preserves_pages` は公理に依存せず、残りの 6 個は `propext`、`Classical.choice`、`Quot.sound` の範囲にあり、`sorryAx` は使わない。
+
+### 結論の定理
+
+- `I3_hold_need_settled_fits`（47 行）: すべての単位が `inHold u = true` を満たす保持区間で、`settleHolds` 後に残るすべての `needLines` 要求が `capacity` に収まることを示す（不変条件 3）。
+- `settleNeed_fits`（102 行）: 保持区間内の単一の `needLines` 要求が `settleNeed` によって除去されるか、`pos + k ≤ capacity` を満たして残ることを示す（不変条件 3）。
+- `I3_free_separator_hold_together`（114 行）: `Separator.I3_separator_chain_together` を `spec.freeEnv` に適用し、可視区切り連鎖と後続段落の先頭行が `TogetherAll` を保つことを示す（不変条件 3）。
+- `I3_free_separator_hold_one_column`（138 行）: `Separator.I3_separator_chain_one_column` を `spec.freeEnv` に適用し、区切り連鎖と後続段落の先頭行が同一段に配置されることを示す（不変条件 3）。
+- `free_hold_uniq_of_chain`（164 行）: `Separator.once_of_uniq` を用い、元の識別子の一意性と未収録スロットの除外から各識別子の段一意性を示す（不変条件 3）。
+- `I3_free_separator_hold_no_error`（178 行）: `Separator.I3_separator_chain_no_error` を `spec.freeEnv` に適用し、自由配置でも G07134 診断が発生しないことを示す（不変条件 3）。
+- `I5_free_separator_post_preserves_pages`（210 行）: `Separator.I5_separator_post_keeps_pages` により、後処理がページ出力を変えず診断の追記のみを行うことを示す（不変条件 5）。
+
+### 補題
+
+モジュール内にほかの定理から参照される補題はない。
+
+### 定理の図
+
+凡例: 点線は公理を最初に持ち込む定理への依存を表す。
+モジュール内の定理間の実線参照はなく、`I5_free_separator_post_preserves_pages` は公理に依存しない。
+
+```mermaid
+flowchart TB
+  subgraph axioms["公理"]
+    a_prop["propext"]
+    a_choice["Classical.choice"]
+    a_quot["Quot.sound"]
+  end
+  nf["I3_hold_need_settled_fits"]
+  sn["settleNeed_fits"]
+  tg["I3_free_separator_hold_together"]
+  oc["I3_free_separator_hold_one_column"]
+  uq["free_hold_uniq_of_chain"]
+  ne["I3_free_separator_hold_no_error"]
+  pp["I5_free_separator_post_preserves_pages"]
+  a_prop -.-> nf
+  a_choice -.-> nf
+  a_quot -.-> nf
+  a_prop -.-> sn
+  a_choice -.-> sn
+  a_quot -.-> sn
+  a_prop -.-> tg
+  a_choice -.-> tg
+  a_quot -.-> tg
+  a_prop -.-> oc
+  a_choice -.-> oc
+  a_quot -.-> oc
+  a_prop -.-> uq
+  a_choice -.-> uq
+  a_quot -.-> uq
+  a_prop -.-> ne
+  a_choice -.-> ne
+  a_quot -.-> ne
+```
+
 ## `sorry` の位置と感染
 
-`experiments/line-breaking-proof/check.sh --complete` と `experiments/pagination-proof/check.sh`（および `#print axioms` 検査）の出力から、行分割の三つのモジュール、原稿変換の `Conversion`、ページ分割の橋渡しの三つのモジュール（`CaptionBreakBridge`、`AlloyManuscriptBridge`、`CausalWrapBridge`）に `sorry`、`admit` と `sorryAx` はなく、`sorryAx` に依存する定理もない。
-承認した行分割の 25 個の定理、原稿変換の 9 個の定理、`FullRoundTrip` の 7 個の定理、ページ分割の橋渡しの 21 個の定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にある。
+`experiments/line-breaking-proof/check.sh --complete` と `experiments/pagination-proof/check.sh`（および `#print axioms` 検査）の出力から、行分割の三つのモジュール、原稿変換の `Conversion`、ページ分割の橋渡しの四つのモジュール（`CaptionBreakBridge`、`AlloyManuscriptBridge`、`CausalWrapBridge`、`SeparatorFreeHold`）に `sorry`、`admit` と `sorryAx` はなく、`sorryAx` に依存する定理もない。
+承認した行分割の 25 個の定理、原稿変換の 9 個の定理、`FullRoundTrip` の 7 個の定理、ページ分割の橋渡しの 28 個の定理の公理の閉包は、Lean の `propext`、`Classical.choice` と `Quot.sound` の範囲にある。
 `experiments/parser-fmt-proof/grammar/FullRoundTrip.lean` の 7 個の定理についても、Lean 4.7.0 でのコンパイルと `CollectAxioms.collect` による抽出で `sorry`、`admit`、`sorryAx` が 0 件であり、公理の閉包が `propext`、`Classical.choice`、`Quot.sound` の範囲にあることを確かめた。
 
 ## 未確認の範囲
 
-`experiments/pagination-proof/SeparatorFreeHold.lean` は本 PR には含めていない。
-`free_hold_uniq_of_chain` と `I3_free_separator_hold_no_error` が `namespace WholePagination.SeparatorFreeHold` 内に置かれているため、無修飾の `slotIds` が `WholePagination.Separator.slotIds`（`Separator.lean:999`、複数行見出しを `(List.range c).map (i + ·)` に展開）ではなく `WholePagination.slotIds`（`Whole.lean:1431`、見出しを `[i]` のみに圧縮）へ解決され、`Separator.slotsIds` および `Separator.once_of_uniq` と食い違う。
-スケルトン命題の修正（`slotIds` を `Separator.slotIds` に明示）について設計承認を得た後に別 PR で証明と組み込みを行う（`Separator.slotIds` へ変更した一時コピーでは 7 定理すべてがエラー 0 で通ることを確認済み）。
 原稿変換では、認識器による種別と UTF-8 境界の選択、実際の Haskell とこのモデルの対応（[root ADR 0679](adr/0679-verify-manuscript-conversion.md) の四つの入力種別の照合テストで確認する範囲）、対応構文の意味保存はこの型検査からは導けない。
 行分割では、Haskell の `breakParagraph` とモデルの対応はこの型検査からは導けない。
 対応は書き写しによるもので、`root_adr0670_a1_model`（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md)）が `experiments/line-breaking-proof/model-cases.txt` の段落（空段落、行長ちょうど、禁則、強制の分割、単独の長い箱）で実装とモデルの分割点と段階を比べるだけである。
