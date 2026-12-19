@@ -37,6 +37,7 @@ module Golem.Emet.Embed
     entryDiagnostics,
     formatEmbedSource,
     ideLint,
+    isUserVirtualFile,
     ideSemanticTokens,
     ideDocumentSymbols,
     ideHover,
@@ -1720,7 +1721,8 @@ runIdeQuery sources entryPath kind extraFields = do
                       Just resTerm -> pure (Right (resTerm, sources))
 
 isUserVirtualFile :: FilePath -> Bool
-isUserVirtualFile p = p /= "emet.toml" && not ("deps/golem/" `isPrefixOf` p)
+isUserVirtualFile p =
+  p /= "emet.toml" && not ("deps/golem/" `isPrefixOf` p) && not ("golem:" `isPrefixOf` p)
 
 parseIdePosition :: Term -> Maybe EmbedIdePosition
 parseIdePosition t = do
@@ -1766,6 +1768,15 @@ ideLint sources = case Map.keys sources of
       Left err -> pure (Left err)
       Right (TList items, _) ->
         let origByFile = Map.mapKeys T.pack sources
+            userLineCount src
+              | T.null src = 0
+              | "\n" `T.isSuffixOf` src = length (splitSourceLines src) - 1
+              | otherwise = length (splitSourceLines src)
+            keepDiag d =
+              isUserVirtualFile (T.unpack (edFile d))
+                && case Map.lookup (edFile d) origByFile of
+                  Just orig -> not (edCode d == "emet/E07101" && edLine d > userLineCount orig)
+                  Nothing -> True
             relocate d = case Map.lookup (edFile d) origByFile of
               Just orig -> relocateDiagnostic orig d
               Nothing -> d
@@ -1778,7 +1789,7 @@ ideLint sources = case Map.keys sources of
                   line = fromMaybe 1 (lookupInt "line" item)
                   col = fromMaybe 1 (lookupInt "column" item)
               pure (EmbedDiagnostic code sev msg file line col)
-         in pure (Right [relocate d | d <- mapMaybe parseItem items, isUserVirtualFile (T.unpack (edFile d))])
+         in pure (Right [relocate d | d <- mapMaybe parseItem items, keepDiag d])
       Right _ -> pure (Right [])
 
 ideSemanticTokens :: Map FilePath Text -> FilePath -> IO (Either EmbedError [Int])

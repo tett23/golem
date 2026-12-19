@@ -46,6 +46,7 @@ import PublishSpec (publishTests)
 import SemanticTokensSpec (semanticTokensTests)
 import SetRenameSpec (setRenameTests)
 import StaleS1Spec (staleS1Tests)
+import StandaloneEmetSpec (standaloneEmetTests)
 import Support (codesOf, renameAt)
 import System.Directory (canonicalizePath, copyFile, createDirectoryIfMissing, doesDirectoryExist, listDirectory, makeAbsolute)
 import System.Environment (lookupEnv)
@@ -802,6 +803,7 @@ tests =
       aliasLspTests,
       tableWatchTests,
       staleS1Tests,
+      standaloneEmetTests,
       publishTests,
       semanticTokensTests,
       tomlTests

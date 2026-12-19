@@ -38,7 +38,8 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Emet.Gm (EmbedProgram (..))
+import Golem.Emet.Embed (EmbedDiagnostic (..), EmbedError (..), ideLint, isUserVirtualFile, relocateDiagnostic)
+import Golem.Emet.Gm (EmbedProgram (..), embedDiagToGolem)
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Eval.Settings (isSettingCommand)
 import Golem.Eval.Value (Value)
@@ -94,7 +95,9 @@ data Workspace = Workspace
     -- | the table files the client has been asked to watch (golem-eval ADR 0004)
     wsWatchedTables :: !(Set.Set FilePath),
     -- | the functions of .emet as the last evaluation that checked them had them (docs/adr/0170)
-    wsLastFunctions :: !(Maybe EmbedProgram)
+    wsLastFunctions :: !(Maybe EmbedProgram),
+    -- | diagnostics of standalone .emet files outside the project (root ADR 0754)
+    wsLooseEmetDiags :: !(Map FilePath [Diagnostic])
   }
 
 {- | What other files depend on: imports, exported variables, headings and
@@ -130,7 +133,7 @@ summaryOf ast res =
 openWorkspace :: FilePath -> IO Workspace
 openWorkspace root = do
   files <- listSources root
-  fullEvaluate (Workspace root Map.empty Map.empty Nothing [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing)
+  fullEvaluate (Workspace root Map.empty Map.empty Nothing [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing Map.empty)
 
 listSources :: FilePath -> IO [FilePath]
 listSources root = map (makeRelative root) <$> go root
@@ -161,9 +164,10 @@ fullEvaluate ws = do
   settings <- Map.fromList . catMaybes <$> mapM readSetting ["style.toml", "manifest.toml"]
   r <- evaluateProjectWith disk (wsOverlay ws) Dev (wsRoot ws)
   let ws' = ws {wsFullEvaluations = wsFullEvaluations ws + 1, wsSettings = settings}
-  pure . rememberFunctions . rebuildLines $ case r of
-    Left f -> refreshLoose ws' {wsEvaluated = Nothing, wsProjectErrors = pfDiagnostics f, wsProjectSources = pfSources f}
-    Right e -> refreshLoose ws' {wsEvaluated = Just e, wsProjectErrors = [], wsProjectSources = Map.empty}
+      ws'' = rememberFunctions . rebuildLines $ case r of
+        Left f -> refreshLoose ws' {wsEvaluated = Nothing, wsProjectErrors = pfDiagnostics f, wsProjectSources = pfSources f}
+        Right e -> refreshLoose ws' {wsEvaluated = Just e, wsProjectErrors = [], wsProjectSources = Map.empty}
+  refreshLooseEmet ws''
 
 {- | The project evaluated again, after a table file it reads changed on
 disk (golem-eval ADR 0004).
@@ -267,6 +271,40 @@ refreshLoose :: Workspace -> Workspace
 refreshLoose ws =
   ws {wsLoose = Map.fromList [(p, loose p t) | (p, t) <- Map.toList (wsOverlay ws), takeExtension p == ".gm", not (p `Set.member` projectPaths ws), not (p `Set.member` assetPaths ws)]}
 
+-- | Open .emet files that the project did not load (root ADR 0754).
+standaloneEmetPaths :: Workspace -> Map FilePath Text
+standaloneEmetPaths ws =
+  let inProject = maybe Set.empty (Map.keysSet . epFileIds) (wsEvaluated ws >>= evFunctions)
+   in Map.filterWithKey (\p _ -> isEmet p && not (p `Set.member` inProject)) (wsOverlay ws)
+
+{- | Suppress the missing-manifest error when only standalone .emet files are
+open and G03016 is the only project error (root ADR 0754).
+-}
+suppressMissingManifest :: Workspace -> Bool
+suppressMissingManifest ws =
+  let codes = [c | d <- wsProjectErrors ws, let DiagnosticCode c = diagCode d]
+   in not (null codes)
+        && all (== "G03016") codes
+        && not (Map.null (wsOverlay ws))
+        && all isEmet (Map.keys (wsOverlay ws))
+
+-- | Run ideLint independently on each standalone .emet file (root ADR 0754).
+refreshLooseEmet :: Workspace -> IO Workspace
+refreshLooseEmet ws = do
+  entries <- traverse (uncurry lintOne) (Map.toList (standaloneEmetPaths ws))
+  pure ws {wsLooseEmetDiags = Map.fromList entries}
+  where
+    lintOne p t = do
+      let fileIdx = Map.singleton p (FileId 0, mkLineIndex t)
+          toDiags = sortDiagnostics . map (embedDiagToGolem fileIdx p)
+      res <- ideLint (Map.singleton p t)
+      pure . (p,) $ case res of
+        Right eds -> toDiags eds
+        Left (EmbedCallFailed _ eds)
+          | not (null eds) ->
+              toDiags [relocateDiagnostic t d | d <- eds, isUserVirtualFile (T.unpack (edFile d))]
+        Left _ -> []
+
 loose :: FilePath -> Text -> Source
 loose path text =
   let fid = FileId 0
@@ -303,6 +341,8 @@ updateFile ws0 path text = do
                 else fullEvaluate ws
     -- a file read for @table or @listing, open in the editor (golem-eval ADR 0004)
     Just _ | path `Set.member` assetPaths ws -> fullEvaluate ws
+    -- a standalone .emet outside the project (root ADR 0754)
+    Just _ | path `Map.member` standaloneEmetPaths ws -> refreshLooseEmet ws
     Just _ -> pure (refreshLoose ws)
     Nothing -> fullEvaluate ws
 
@@ -383,7 +423,7 @@ diagnosticPath ws fid = case wsEvaluated ws of
 -- | Diagnostics of every known file, with lint in the dev profile.
 diagnosticsFor :: Workspace -> Map FilePath [Diagnostic]
 diagnosticsFor ws =
-  Map.unionWith (<>) projectDiags looseDiags
+  Map.unionWith (<>) (Map.unionWith (<>) projectDiags looseDiags) (wsLooseEmetDiags ws)
   where
     -- the styles a loose file defines count for its G05001 (docs/adr ADR 0014)
     looseKeep s = maybe builtinKeepStyles (keepStyles . withLocalStyles defaultStyle . erStyles) (srcResult s)
@@ -391,12 +431,15 @@ diagnosticsFor ws =
     looseDiags = Map.map (\s -> sortDiagnostics (maybe [] erDiagnostics (srcResult s) <> latinJoinedByNewline (maybe defaultSourceSettings erSource (srcResult s)) (looseKeep s) (maybe noOverrides (usageOverrides . erUsage) (srcResult s)) (srcFile s) (srcCst s))) (wsLoose ws)
     projectDiags = case wsEvaluated ws of
       -- on the file each error points at; manifest.toml when it points at none (golem-project ADR 0006)
-      Nothing ->
-        let sources = wsProjectSources ws
-            pathOf d = maybe "manifest.toml" siPath (Map.lookup (spanFile (diagSpan d)) sources)
-            byFile = Map.fromListWith (flip (<>)) [(pathOf d, [d]) | d <- wsProjectErrors ws]
-            empties = Map.fromList (("manifest.toml", []) : [(siPath si, []) | si <- Map.elems sources])
-         in Map.union byFile empties
+      -- suppressed when only standalone .emet files are open and only G03016 was raised (root ADR 0754)
+      Nothing
+        | suppressMissingManifest ws -> Map.empty
+        | otherwise ->
+            let sources = wsProjectSources ws
+                pathOf d = maybe "manifest.toml" siPath (Map.lookup (spanFile (diagSpan d)) sources)
+                byFile = Map.fromListWith (flip (<>)) [(pathOf d, [d]) | d <- wsProjectErrors ws]
+                empties = Map.fromList (("manifest.toml", []) : [(siPath si, []) | si <- Map.elems sources])
+             in Map.union byFile empties
       Just e ->
         let p = evProject e
             ft = projectFiles p
