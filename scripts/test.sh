@@ -872,6 +872,74 @@ expect "root ADR 0439 I5: measure.sh fails when golem fails" 1
 run sh "$HERE/publication/test.sh"
 expect "root ADR 0677: publication runner self-tests" 0
 
+# ---------------------------------------------------------------- samples/prepare.sh
+
+SP=$WORK/sp
+mkdir -p "$SP/samples/a-tools/sub" "$SP/samples/b-tools" "$SP/samples/c-empty" "$SP/outside"
+cp "$HERE/../samples/prepare.sh" "$SP/samples/prepare.sh"
+chmod +x "$SP/samples/prepare.sh"
+if [ -x "$HERE/../samples/prepare.sh" ]; then ok; else ng "samples/prepare.sh is executable"; fi
+printf 'printf "%%s\\n" a >>"%s"\n' "$SP/log" >"$SP/samples/a-tools/prepare.sh"
+printf 'printf "%%s\\n" a-fonts >>"%s"\n' "$SP/log" >"$SP/samples/a-tools/prepare-fonts.sh"
+printf 'printf "%%s\\n" b >>"%s"\n' "$SP/log" >"$SP/samples/b-tools/prepare.sh"
+# without arguments: runs every */prepare.sh and */prepare-fonts.sh once in
+# LC_ALL=C order and does not recurse into samples/prepare.sh itself
+rm -f "$SP/log"
+run sh "$SP/samples/prepare.sh"
+expect "samples/prepare.sh without arguments" 0
+if [ "$(cat "$SP/log" 2>/dev/null)" = "a-fonts
+a
+b" ]; then ok; else ng "samples/prepare.sh runs all scripts once in LC_ALL=C order without recursing"; fi
+# idempotent: a second run succeeds the same way
+rm -f "$SP/log"
+run sh "$SP/samples/prepare.sh"
+expect "samples/prepare.sh second run is idempotent" 0
+if [ "$(cat "$SP/log" 2>/dev/null)" = "a-fonts
+a
+b" ]; then ok; else ng "samples/prepare.sh second run runs all scripts once in order"; fi
+# with one sample directory
+rm -f "$SP/log"
+run sh "$SP/samples/prepare.sh" "$SP/samples/b-tools"
+expect "samples/prepare.sh with a single sample" 0
+if [ "$(cat "$SP/log" 2>/dev/null)" = "b" ]; then ok; else ng "samples/prepare.sh prepares only the given sample"; fi
+# with a subdirectory of a sample
+rm -f "$SP/log"
+run sh "$SP/samples/prepare.sh" "$SP/samples/a-tools/sub"
+expect "samples/prepare.sh with a subdirectory" 0
+if [ "$(cat "$SP/log" 2>/dev/null)" = "a-fonts
+a" ]; then ok; else ng "samples/prepare.sh resolves a subdirectory to its sample"; fi
+# duplicate arguments run once
+rm -f "$SP/log"
+run sh "$SP/samples/prepare.sh" "$SP/samples/b-tools" "$SP/samples/b-tools"
+expect "samples/prepare.sh with duplicate arguments" 0
+if [ "$(cat "$SP/log" 2>/dev/null)" = "b" ]; then ok; else ng "samples/prepare.sh deduplicates repeated arguments"; fi
+# sample without prepare script is a no-op
+rm -f "$SP/log"
+run sh "$SP/samples/prepare.sh" "$SP/samples/c-empty"
+expect "samples/prepare.sh with a sample without scripts" 0
+if [ ! -e "$SP/log" ]; then ok; else ng "samples/prepare.sh runs nothing for a sample without scripts"; fi
+# passing samples/ itself prepares all
+rm -f "$SP/log"
+run sh "$SP/samples/prepare.sh" "$SP/samples"
+expect "samples/prepare.sh with samples/ itself" 0
+if [ "$(cat "$SP/log" 2>/dev/null)" = "a-fonts
+a
+b" ]; then ok; else ng "samples/prepare.sh prepares all when given samples/"; fi
+# unknown directory, missing path, and prepare.sh itself fail without running scripts
+for bad in "$SP/outside" "$SP/missing" "$SP/samples/prepare.sh"; do
+  rm -f "$SP/log"
+  run sh "$SP/samples/prepare.sh" "$bad"
+  expect "samples/prepare.sh rejects invalid argument $bad" 1
+  if [ ! -e "$SP/log" ]; then ok; else ng "samples/prepare.sh runs nothing for invalid argument $bad"; fi
+done
+# failing script stops execution with non-zero status
+rm -f "$SP/log"
+printf 'printf "%%s\\n" a >>"%s"\nexit 7\n' "$SP/log" >"$SP/samples/a-tools/prepare.sh"
+run sh "$SP/samples/prepare.sh"
+expect "samples/prepare.sh fails when a script fails" 1
+if [ "$(cat "$SP/log" 2>/dev/null)" = "a-fonts
+a" ]; then ok; else ng "samples/prepare.sh stops on the first failing script"; fi
+
 # ----------------------------------------------------------------
 printf '%s tests, %s failures\n' "$COUNT" "$FAILURES"
 [ "$FAILURES" -eq 0 ]
