@@ -4,7 +4,7 @@
 
 - 原稿変換の範囲は、`experiments/manuscript-conversion-proof/Conversion.lean` の名前付き定理 9 個とその前提である（[root ADR 0679](adr/0679-verify-manuscript-conversion.md)）。調べたのは、コミット `42dd4f5dd` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-18 である。
 - 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel`、`LineBreakingFacts` と `LineBreaking` の三つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第二段）。調べたのは、コミット `a7cd5ed38` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-15 である。
-- パーサー・フォーマッター往復証明の第 1 マイルストーンの範囲は、`experiments/parser-fmt-proof/grammar/FullRoundTrip.lean` の名前付き定理 7 個である（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) および [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md)）。調べたのは、コミット `90c4c2ad4` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-19 である。
+- パーサーとフォーマッターの往復証明の第 1 マイルストーンの範囲は、`experiments/parser-fmt-proof/grammar/FullRoundTrip.lean` の名前付き定理 7 個である（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) および [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md)）。調べたのは、コミット `90c4c2ad4` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-19 である。
 - Lean は、すべて 4.7.0 を使った。
 
 ## 公理の一覧
@@ -436,7 +436,7 @@ flowchart TB
 
 ## FullRoundTrip
 
-目的は、[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) の第 1 マイルストーンとして、`experiments/parser-fmt-proof/` 内の既存具象モジュール（`CstRender`、`Arguments`、`Eval`、`Table`）を一つの入口モジュールへ接続し、7 個の定理を `sorry` ゼロ・新規公理ゼロで証明することである。
+目的は、[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) の第 1 マイルストーンとして、`experiments/parser-fmt-proof/` 内の既存具象モジュール（`CstRender`、`Arguments`、`Eval`、`Table`）を一つの入口モジュールへ接続し、7 個の定理を `sorry` ゼロと新規公理ゼロで証明することである。
 ファイルは `experiments/parser-fmt-proof/grammar/FullRoundTrip.lean`、名前空間は `FullRoundTrip` である。
 結論は 7 個、補題は 0 個である。
 `verify-full-round-trip.mjs` を `experiments/parser-fmt-proof/grammar/test.mjs` に組み込み、夜間検証で 7 定理のコンパイルと公理閉包を検査する。
@@ -445,7 +445,7 @@ flowchart TB
 
 - 具象関数ラッパー（`parseWithGrammar`、`renderCst`、`checkArguments`、`formatSourceExpr`、`evalSourceExpr`、`formatTableBytes`、`readCheckedTable`）はそれぞれ `PegModel.recognizeEnv`、`CstRender.render`、`ArgumentDiagnostics.check`、`GolemEval.format`、`GolemEval.eval`、`TableFormat.formatTable`、`TableFormat.checkedTableRows` に直接委譲する。
 - `RenderRoundTripWitness` は `hl`（可逆描画）と `parseSound`（再パース健全性）を束ねた構造体であり、この二つだけで証明できる境界を `I1_I2_render_round_trip` のみに限定している。
-- `I9_I10_table_round_trip` について、設計スケルトンの元のシグネチャには [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md) の前提 `first : canonical.head? ≠ some TableFormat.bom` が抜けており、`csv = false`、`canonical = bytes = [TableFormat.bom, TableFormat.bom]` が反例になる（`stripBOM` は先頭の連続 BOM をすべて除くのに対し、`skipFileMarker` は一つだけ除くため、整形後は `.error "G02085"`、整形前は `.ok [[[bom]]]` になることを Lean 4.7.0 で `propext`・`Quot.sound` のみで検証済み）。本モジュールでは `TableFormat.I9_checkedRowsAfterFormat` と同じ `first` 前提を明示的に追加して証明した。
+- `I9_I10_table_round_trip` について、設計スケルトンの元のシグネチャには [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md) の前提 `first : canonical.head? ≠ some TableFormat.bom` が抜けており、`csv = false`、`canonical = bytes = [TableFormat.bom, TableFormat.bom]` が反例になる（`stripBOM` は先頭の連続 BOM をすべて除くのに対し、`skipFileMarker` は一つだけ除くため、整形後は `.error "G02085"`、整形前は `.ok [[[bom]]]` になることを Lean 4.7.0 で `propext` と `Quot.sound` のみで検証済み）。本モジュールでは `TableFormat.I9_checkedRowsAfterFormat` と同じ `first` 前提を明示的に追加して証明した。
 
 #### 結論の定理
 
@@ -455,7 +455,7 @@ flowchart TB
 | I2_expr_comment_preserved | `GolemEval.format` が `withoutWhitespace` を保存する | `GolemEval.I2_expressionCommentPlacement` | `propext` | 98 |
 | I3_expr_format_idempotent | `GolemEval.format` の冪等性 | `GolemEval.I3_expressionFormatIdempotent` | `propext` | 105 |
 | I3_table_format_idempotent | `TableFormat.formatTable` の冪等性 | `TableFormat.tableIdempotent` | `propext`, `Classical.choice`, `Quot.sound` | 111 |
-| I5_expr_eval_preserved | 同じ上限・環境下での `GolemEval.format` 前後の評価結果一致 | `GolemEval.I5_eval_format` | `propext` | 118 |
+| I5_expr_eval_preserved | 同じ上限と環境の下での `GolemEval.format` 前後の評価結果一致 | `GolemEval.I5_eval_format` | `propext` | 118 |
 | I6_I8_argument_diagnostics_ordered | `ArgumentDiagnostics.check` の原稿順と不足引数の宣言順 | `ArgumentDiagnostics.checkInSourceOrder`, `ArgumentDiagnostics.I8_checkedMissingInDeclarationOrder` | `propext`, `Quot.sound`, `Classical.choice` | 127 |
 | I9_I10_table_round_trip | 先頭が BOM でない正当な符号化表（`root ADR 0354`）での整形前後の表読み込み一致 | `TableFormat.I9_checkedRowsAfterFormat` | `propext`, `Quot.sound` | 138 |
 
@@ -471,7 +471,7 @@ Lean の組み込みの `propext`、`Classical.choice`、`Quot.sound` 以外の�
 
 ```mermaid
 flowchart TB
-  subgraph axioms["公理・境界仮定"]
+  subgraph axioms["公理と境界仮定"]
     RRW["RenderRoundTripWitness (引数: hl, parseSound)"]
   end
   ext_i2["GolemEval.I2_expressionCommentPlacement"]
