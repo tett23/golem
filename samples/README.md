@@ -5,6 +5,9 @@
 見本の本を足したり消したりするときは、同じ変更で一覧も直す。
 リリースには、見本の本の PDF と README をまとめた `golem-samples-<タグ>.zip` を添える（[仕様書](../docs/specifications.md#見本の本の-zip)）。
 
+リポジトリのルートで `sh samples/prepare.sh` を実行すると、見本の本に必要なフォントと画像を一括して用意できる。
+特定の見本だけを用意するときは、`sh samples/prepare.sh samples/<ディレクトリ>` のようにパスを指定する。
+
 - [蟹工船](kanikosen/) は、小林多喜二の『蟹工船』を一冊まるごと縦組みで組む。
 - [The Tempest](tempest/) は、シェイクスピアの『テンペスト』を一冊まるごと横組みで組む。
 - [数式組版の教科書と試験原稿](math/README.md)

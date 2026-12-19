@@ -235,6 +235,12 @@ scripts/fetch-sofel.sh
 scripts/fetch-emet.sh
 ```
 
+見本の本をビルドする場合は、必要なフォントと画像も用意する。
+
+```bash
+sh samples/prepare.sh
+```
+
 その後にビルドし、テストする。
 
 ```bash
