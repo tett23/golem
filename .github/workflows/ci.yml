@@ -667,6 +667,7 @@ jobs:
         timeout-minutes: 20
         env:
           SUITES: ${{ matrix.suites }}
+          JOBS: ${{ matrix.suites == 'driver-b' && '2' || '1' }}
           GOLEM_REQUIRE_EXTERNAL_TOOLS: "1"
           # the ten public-domain books are typeset to every target
           # (docs/adr/0026, docs/adr/0058)
@@ -680,7 +681,7 @@ jobs:
         run: |
           # each target is one word
           # shellcheck disable=SC2046
-          cabal test $(sh scripts/ci/test-suites.sh "$SUITES")
+          cabal test --jobs="$JOBS" $(sh scripts/ci/test-suites.sh "$SUITES")
       - name: Japanese locales for tests-rest-b (root ADR 0748)
         if: matrix.tests && matrix.suites == 'rest-b'
         run: sudo locale-gen ja_JP.UTF-8 ja_JP.EUC-JP
@@ -1294,6 +1295,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          WAIT_FOR_JOB: "1"
         run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" 'build (ubuntu-24.04, outputs)' wasm-native-list
       # the newest wasm-native-list of the run, checked by its digest and
       # tried again until it can be downloaded (docs/adr/0442, docs/adr/0446)
@@ -1398,6 +1400,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          WAIT_FOR_JOB: "1"
         run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" 'build (ubuntu-24.04, outputs)'
       - name: Download visual-pdfs (docs/adr/0442)
         timeout-minutes: 5
@@ -1672,6 +1675,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          WAIT_FOR_JOB: "1"
         run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" 'build (ubuntu-24.04, outputs)' golem-linux-x86_64
       - name: Download golem-linux-x86_64 (docs/adr/0442)
         timeout-minutes: 5
@@ -1726,6 +1730,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          WAIT_FOR_JOB: "1"
         run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" 'build (ubuntu-24.04, outputs)' conformance-pdfs
       - name: Download conformance-pdfs (docs/adr/0442)
         timeout-minutes: 5
@@ -1905,7 +1910,7 @@ jobs:
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:
-    needs: [changes, scripts-linux, build, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, manuscript-conversion-proof, emet]
+    needs: [changes, scripts-linux, build, native-deps, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, manuscript-conversion-proof, emet]
     if: always()
     runs-on: ubuntu-24.04
     permissions:

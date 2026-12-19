@@ -2107,7 +2107,7 @@ step_has() {
 step_if() { awk -v s="$1" -v c="$2" 'index($0, s) { getline; if (index($0, c)) found = 1 } END { exit !found }' "$CI_YML"; }
 TEST_STEP="name: The test suites of the runner"
 if step_if "$TEST_STEP" "if: matrix.tests && (matrix.suites == 'driver-a' || matrix.suites == 'driver-b' || matrix.suites == 'driver-c')"; then ok; else ng "ci.yml: the driver tests run on the driver runners"; fi
-if step_has "$TEST_STEP" 'cabal test $(sh scripts/ci/test-suites.sh "$SUITES")' && step_has "$TEST_STEP" 'SUITES: ${{ matrix.suites }}'; then ok; else
+if step_has "$TEST_STEP" 'cabal test --jobs="$JOBS" $(sh scripts/ci/test-suites.sh "$SUITES")' && step_has "$TEST_STEP" 'SUITES: ${{ matrix.suites }}'; then ok; else
   ng "ci.yml: each runner of the tests runs the suites that test-suites.sh gives for its part (docs/adr/0140)"
 fi
 if [ "$(grep -cE '^ +(- run: )?cabal test ' "$CI_YML")" = 1 ]; then ok; else ng "ci.yml: one step runs cabal test"; fi
@@ -2824,10 +2824,10 @@ needs() { # needs NAME=RESULT...: the JSON of the needs context
   done
   printf '}\n'
 }
-needs true changes=success scripts-linux=success build=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success manuscript-conversion-proof=success emet=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success native-deps=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success manuscript-conversion-proof=success emet=success >"$WORK/in"
 run gate
 expect "gate: all succeeded" 0
-needs false changes=success scripts-linux=success build=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped manuscript-conversion-proof=skipped emet=skipped >"$WORK/in"
+needs false changes=success scripts-linux=success build=skipped native-deps=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped manuscript-conversion-proof=skipped emet=skipped >"$WORK/in"
 run gate
 expect "gate: docs only" 0
 needs true changes=success scripts-linux=success build=failure determinism=skipped visual=skipped release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
@@ -5606,11 +5606,14 @@ wasm: changes'
 CP_CURRENT_NEEDS=$(
   {
     printf '%s\n' "$CP_NEEDS" | sed \
-      -e '/^ci:/s/$/ parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof manuscript-conversion-proof emet/' \
+      -e '/^build:/s/$/ native-deps/' \
+      -e '/^ci:/s/$/ native-deps parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof manuscript-conversion-proof emet/' \
       -e '/^scripts-linux:/s/$/ changes/' -e '/^editors:/s/$/ changes/'
     printf '%s\n' 'parser-fmt-manuscripts: changes build' 'parser-fmt-proofs: changes' 'sample-papers: changes build' 'line-breaking-proof: changes' 'manuscript-conversion-proof: changes'
     # Root ADR 0659 A2 adds the job that builds emet.
     printf '%s\n' 'emet: changes'
+    # Root ADR 0749 adds native-deps.
+    printf '%s\n' 'native-deps: changes'
   } | cp_norm
 )
 run cpath --needs
@@ -6288,7 +6291,7 @@ CC=$HERE/testdata/ci-checks
   # root ADR 0670 adds the job of the line-breaking proof
   # root ADR 0679 adds the job of the manuscript-conversion proof
   # Root ADR 0659 A2 adds the job that builds emet.
-  printf 'needs\t%s\n' parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof manuscript-conversion-proof emet
+  printf 'needs\t%s\n' native-deps parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof manuscript-conversion-proof emet
 } | LC_ALL=C sort >"$WORK/before"
 run sh "$HERE/ci-checks.sh" "$CI_YML"
 # The plan and sdist checks, and the golem-color dependency check and suite,
@@ -7046,7 +7049,7 @@ R481_REST_STEP="name: The rest test suites of the runner"
 R481_REST_IF="if: matrix.tests && (matrix.suites == 'rest-a' || matrix.suites == 'rest-b' || matrix.suites == 'rest-c' || matrix.suites == 'rest-d')"
 R481_DRIVER_IF="if: matrix.tests && (matrix.suites == 'driver-a' || matrix.suites == 'driver-b' || matrix.suites == 'driver-c')"
 if step_if "$R481_REST_STEP" "$R481_REST_IF" && step_has "$R481_REST_STEP" 'sh scripts/ci/run-rest-suites.sh "$SUITES"' &&
-  step_if "$TEST_STEP" "$R481_DRIVER_IF" && step_has "$TEST_STEP" 'cabal test $(sh scripts/ci/test-suites.sh "$SUITES")'; then ok; else
+  step_if "$TEST_STEP" "$R481_DRIVER_IF" && step_has "$TEST_STEP" 'cabal test --jobs="$JOBS" $(sh scripts/ci/test-suites.sh "$SUITES")'; then ok; else
   ng "root ADR 0481 I6: only rest uses the serial helper and driver retains its original cabal command"
 fi
 for setting in 'timeout-minutes: 20' 'SUITES: ${{ matrix.suites }}' 'GOLEM_REQUIRE_EXTERNAL_TOOLS: "1"' 'GOLEM_PD_BOOKS: "1"' 'TASTY_NO_CREATE: "true"'; do
