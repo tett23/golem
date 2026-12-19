@@ -585,7 +585,8 @@ buildWithFontApprovalAndPublish stage reply preparePublish opts = do
             result <- case optGalley opts of
               Just req -> buildGalleyWithApproval (Just approval) req opts {optFiles = files}
               Nothing -> (\(r, _, _, _) -> r) <$> buildCore (Just approval) False opts {optFiles = files}
-            let staged = result {brWritten = map (makeRelative canonical) (brWritten result)}
+            let slashes = map (\c -> if c == '\\' then '/' else c)
+                staged = result {brWritten = map (slashes . makeRelative canonical) (brWritten result)}
                 stop ds = do
                   discard
                   pure result {brDiagnostics = nub (brDiagnostics result <> ds), brWritten = []}

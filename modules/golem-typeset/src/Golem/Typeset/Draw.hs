@@ -175,8 +175,7 @@ the line numbers and the redlines of the overlay drawn over its pages.
 
 -- | 'prepareGalleyPdfWithCache' prepares a galley PDF with an optional chapter-level cache directory and reports its embedded fonts (root ADR 0662, root ADR 0591).
 prepareGalleyPdfWithCache :: Maybe FilePath -> GalleyOverlay -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
-prepareGalleyPdfWithCache cacheDir overlay version provider input =
-  renderPdfOutputsTimedCached cacheDir Nothing Nothing (PdfOutputs True Nothing Pdf16 Pdf17 (Just overlay)) [] version provider input
+prepareGalleyPdfWithCache cacheDir overlay = renderPdfOutputsTimedCached cacheDir Nothing Nothing (PdfOutputs True Nothing Pdf16 Pdf17 (Just overlay)) []
 
 -- | A composition shared by outputs whose layout inputs, including marks, agree.
 data PdfComposition = PdfComposition
