@@ -1,7 +1,7 @@
 module Repl (run) where
 
 import Control.Exception (AsyncException (UserInterrupt), throwIO, try, tryJust)
-import Control.Monad (when)
+import Control.Monad (unless, when)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Char (isAlpha, isAlphaNum, isControl, ord)
@@ -155,12 +155,39 @@ extractUnboundType sigLine ed
       Just name
   | otherwise = Nothing
 
+trimHorizSpaces :: T.Text -> T.Text
+trimHorizSpaces = T.dropWhile isHorizSpace . T.dropWhileEnd isHorizSpace
+  where
+    isHorizSpace c = c == ' ' || c == '\t'
+
+-- Read one line from non-interactive stdin without losing whether LF terminated it.
+-- Only a single CR byte immediately preceding LF is removed (root ADR 0755).
+readLineNonInteractive :: Handle -> IORef BS.ByteString -> IO (Maybe BS.ByteString)
+readLineNonInteractive h bufRef = go []
+  where
+    go acc = do
+      buf <- readIORef bufRef
+      chunk <- if BS.null buf then BS.hGetSome h 4096 else pure buf
+      if BS.null chunk
+        then do
+          writeIORef bufRef BS.empty
+          pure $ if null acc then Nothing else Just (BS.concat (reverse acc))
+        else case BS.elemIndex 10 chunk of
+          Just idx -> do
+            let (line, rest) = BS.splitAt idx chunk
+            writeIORef bufRef (BS.drop 1 rest)
+            let fullLine = BS.concat (reverse (line : acc))
+            pure (Just (fromMaybe fullLine (BS.stripSuffix "\r" fullLine)))
+          Nothing -> do
+            writeIORef bufRef BS.empty
+            go (chunk : acc)
+
 submit :: Files -> Session -> Bool -> BS.ByteString -> IO (Bool, Entry)
 submit files (Session declarations _) interactive input
   | BS.all (`elem` [32, 9, 10]) input = pure (True, Ready)
   | otherwise = do
       let declsTxt = TE.decodeUtf8Lenient (B8.unlines (map snd declarations))
-          exprBody = T.intercalate " " (map T.strip (T.lines (TE.decodeUtf8Lenient input)))
+          exprBody = T.intercalate " " (map trimHorizSpaces (T.lines (TE.decodeUtf8Lenient input)))
           probeSrc = declsTxt <> "pub replEval :: Unit\nreplEval = " <> exprBody <> "\n"
       probeSources <- collectSessionSources files probeSrc
       inferredType <-
@@ -294,7 +321,9 @@ run = do
   inputTTY <- hIsTerminalDevice stdin
   promptTTY <- hIsTerminalDevice stderr
   let interactive = inputTTY && promptTTY
-      interrupt UserInterrupt | interactive = Just ()
+  unless interactive (hSetBinaryMode stdin True)
+  stdinBuf <- newIORef BS.empty
+  let interrupt UserInterrupt | interactive = Just ()
       interrupt _ = Nothing
       cancel ok = hPutStrLn stderr "" >> loop ok Ready
       finish ok = pure (if ok then ExitSuccess else ExitFailure 1)
@@ -305,8 +334,7 @@ run = do
             terminal = try (H.runInputT settings (H.withInterrupt (H.getInputLine prompt)))
             lineInput
               | interactive = terminal >>= \case Left H.Interrupt -> throwIO UserInterrupt; Right line -> pure (TE.encodeUtf8 . T.pack <$> line)
-              | otherwise = isEOF >>= \eof -> if eof then pure Nothing else Just . stripCR <$> B8.hGetLine stdin
-            stripCR bs = fromMaybe bs (BS.stripSuffix "\r" bs)
+              | otherwise = readLineNonInteractive stdin stdinBuf
         tryJust interrupt lineInput >>= \case
           Left () -> cancel ok
           Right line -> consume ok entry line

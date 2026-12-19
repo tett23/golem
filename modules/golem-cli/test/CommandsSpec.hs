@@ -666,10 +666,7 @@ replTests =
       testCase "root ADR 0348 I6: a rejected import preserves public functions and does not expose private names" $
         withSystemTempDirectory "golem-repl" $ \dir -> do
           writeFiles dir [("double.emet", "pub twice :: Nat -> Nat\ntwice n = hidden n\nhidden :: Nat -> Nat\nhidden n = n + n\n")]
-          (code, out, err) <-
-            readCreateProcessWithExitCode
-              (proc "golem" ["repl", "emet"]) {cwd = Just dir}
-              "import \"double.emet\"\ntwice 3\nimport \"../outside.emet\"\nhidden 2\ntwice 4\n"
+          (code, out, err) <- runReplAt dir "import \"double.emet\"\ntwice 3\nimport \"../outside.emet\"\nhidden 2\ntwice 4\n"
           (code, lines out) @?= (ExitFailure 1, ["6", "8"])
           assertBool err ("E03006" `isInfixOf` err || "G03003" `isInfixOf` err),
       testCase "root ADR 0348 I6: failed replacement leaves the checked definition callable" $ do
@@ -703,10 +700,7 @@ replTests =
       testCase "root ADR 0616 I6: a file the REPL imports can use prelude types" $
         withSystemTempDirectory "golem-repl" $ \dir -> do
           writeFiles dir [("lib.emet", "pub hello :: Inlines\nhello = inline::text \"a\"\n")]
-          (code, out, err) <-
-            readCreateProcessWithExitCode
-              (proc "golem" ["repl", "emet"]) {cwd = Just dir}
-              "import \"lib.emet\"\nList.length hello\n"
+          (code, out, err) <- runReplAt dir "import \"lib.emet\"\nList.length hello\n"
           (code, out, err) @?= (ExitSuccess, "1\n", ""),
       testCase "root ADR 0348 I2: recover after a syntax error without consuming the next expression" $ do
         (code, out, err) <- runRepl "1 + )\n42\n"
@@ -715,20 +709,61 @@ replTests =
       testCase "root ADR 0547 I2: an invalid expression reports an error and the REPL goes on" $ do
         (code, out, err) <- runRepl "unknownVar\n2\n"
         (code, out) @?= (ExitFailure 1, "2\n")
-        assertBool err ("emet/" `isInfixOf` err)
+        assertBool err ("emet/" `isInfixOf` err),
+      testCase "root ADR 0755 I1, I4: CRLF lines, declarations, and blank lines match LF output" $
+        withSystemTempDirectory "golem-repl" $ \dir -> do
+          BS.writeFile (dir </> "lib.emet") "pub hello :: Inlines\nhello = inline::text \"a\"\n"
+          forM_
+            [ ("expr", "1 + 2\n", "1 + 2\r\n", (ExitSuccess, "3\n", "")),
+              ("blank", "\n", "\r\n", (ExitSuccess, "", "")),
+              ("decl", "f :: Nat -> Nat\nf x = x + 1\n\nf 41\n", "f :: Nat -> Nat\r\nf x = x + 1\r\n\r\nf 41\r\n", (ExitSuccess, "42\n", "")),
+              ("import", "import \"lib.emet\"\n", "import \"lib.emet\"\r\n", (ExitSuccess, "", "")),
+              ("import-call", "import \"lib.emet\"\nList.length hello\n", "import \"lib.emet\"\r\nList.length hello\r\n", (ExitSuccess, "1\n", "")),
+              ("no-eol", "9", "9", (ExitSuccess, "9\n", ""))
+            ]
+            $ \(label, lfInput, crlfInput, expected) -> do
+              lfRes <- runReplBytesAt dir lfInput
+              crlfRes <- runReplBytesAt dir crlfInput
+              assertEqual (label <> " LF") expected lfRes
+              assertEqual (label <> " CRLF == LF") lfRes crlfRes
+          let longExpr = "\"" <> BS.replicate 4093 97 <> "\""
+          longLf <- runReplBytesAt dir (longExpr <> "\n")
+          longCrlf <- runReplBytesAt dir (longExpr <> "\r\n")
+          assertEqual "chunk boundary CRLF == LF" longLf longCrlf
+          assertEqual "chunk boundary LF" (ExitSuccess, B8.unpack longExpr <> "\n", "") longLf,
+      testCase "root ADR 0755 I2, I3: non-CRLF CR bytes fail with emet/E01001"
+        $ forM_
+          [ ("double-cr-before-lf", "1 + 2\r\r\n"),
+            ("cr-in-string", "\"a\rb\"\n"),
+            ("cr-in-expr", "1 +\r2\n"),
+            ("bare-cr-at-eof", "9\r")
+          ]
+        $ \(label, input) -> do
+          (code, out, err) <- runReplBytes input
+          assertEqual (label <> " exit/stdout") (ExitFailure 1, "") (code, out)
+          assertBool (label <> " stderr: " <> err) ("emet/E01001" `isInfixOf` err),
+      testCase "root ADR 0755 I5: importing a CRLF emet file fails with emet/E01001" $
+        withSystemTempDirectory "golem-repl" $ \dir -> do
+          BS.writeFile (dir </> "crlf.emet") "pub answer :: Nat\r\nanswer = 42\r\n"
+          (code, out, err) <- runReplBytesAt dir "import \"crlf.emet\"\n"
+          (code, out) @?= (ExitFailure 1, "")
+          assertBool err ("emet/E01001" `isInfixOf` err)
     ]
   where
-    runRepl input = withSystemTempDirectory "golem-repl" $ \dir ->
+    runRepl input = runReplBytes (TE.encodeUtf8 (T.pack input))
+    runReplAt dir input = runReplBytesAt dir (TE.encodeUtf8 (T.pack input))
+    runReplBytes input = withSystemTempDirectory "golem-repl" $ \dir -> runReplBytesAt dir input
+    runReplBytesAt dir input =
       let cp = (proc "golem" ["repl", "emet"]) {cwd = Just dir, std_in = CreatePipe, std_out = CreatePipe, std_err = CreatePipe}
        in withCreateProcess cp $ \mIn mOut mErr ph -> case (mIn, mOut, mErr) of
             (Just hIn, Just hOut, Just hErr) -> do
-              -- Send raw UTF-8 LF bytes so Windows text-mode stdin does not insert CR (root ADR 0348).
+              -- Send raw bytes so Windows text-mode stdin does not rewrite LF/CRLF (root ADR 0755).
               hSetBinaryMode hIn True
               outVar <- newEmptyMVar
               errVar <- newEmptyMVar
               _ <- forkIO (hGetContents hOut >>= \s -> evaluate (length s) >> putMVar outVar s)
               _ <- forkIO (hGetContents hErr >>= \s -> evaluate (length s) >> putMVar errVar s)
-              BS.hPut hIn (TE.encodeUtf8 (T.pack input)) `finally` hClose hIn
+              BS.hPut hIn input `finally` hClose hIn
               out <- takeMVar outVar
               err <- takeMVar errVar
               code <- waitForProcess ph

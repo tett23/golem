@@ -13169,7 +13169,10 @@ REPL で `import "lib.emet"` したファイルの中は、ほかのファイル
 たとえば `File.read "secret.txt"` は E05101 となり、ファイルを開かない。
 式の `Setting.writingMode` と `Setting.verticalNumbers` は、起動したディレクトリによらず `Setting.Horizontal` と `Setting.Kanji` である。
 手数の上限は評価器の `stepLimit`（1 億手）、末尾でない呼び出しの深さの上限は `depthLimit`（1 万）で、超えるとそれぞれ E04100 と E04101 になる。
-文字コード、BOM、CR は Emet のファイルと同じ規則で読み、不正な UTF-8 は G01001 とする。
+文字コードと BOM は Emet のファイルと同じ規則で読み、不正な UTF-8 は G01001 とする。
+非対話の標準入力では、行区切りが `\r\n` のときに限り `\n` の直前の `\r` を 1 バイトだけ除去する（[root ADR 0755](adr/0755-emet-repl-crlf-handling.md)）。
+行中の `\r`、文字列リテラル内の `\r`、`\r\r\n` の先頭の `\r`、および LF を伴わない EOF 直前の `\r` は除去せず、`emet/E01001` を報告して終了コード 1 を返す。
+REPL が `import` する `.emet` ファイルの CR と CRLF も除去せず、`emet/E01001` を報告して終了コード 1 を返す。
 
 関数や型の宣言は空行または入力の終わりで確定する。
 再定義を含む宣言のまとまりは、既存の宣言と一緒に型検査に通った場合だけ登録する。
