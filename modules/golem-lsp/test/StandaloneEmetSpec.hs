@@ -8,6 +8,7 @@ module StandaloneEmetSpec (standaloneEmetTests) where
 import Control.Concurrent (forkIO, threadDelay)
 import Control.Monad (void)
 import Control.Monad.IO.Class (liftIO)
+import Data.Bifunctor (second)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, mapMaybe)
 import Data.Text (Text)
@@ -62,7 +63,7 @@ settleFull dir doc = do
   go []
 
 settle :: FilePath -> L.TextDocumentIdentifier -> LT.Session [(FilePath, [Text])]
-settle dir doc = map (\(p, ds) -> (p, mapMaybe codeOf ds)) <$> settleFull dir doc
+settle dir doc = map (second (mapMaybe codeOf)) <$> settleFull dir doc
   where
     codeOf (L.Diagnostic _ _ c _ _ _ _ _ _) = case c of
       Just (L.InR t) -> Just t
@@ -178,7 +179,7 @@ standaloneEmetTests =
               [] -> Nothing
             diagMsgs = fmap (map (\(L.Diagnostic _ _ _ _ _ m _ _ _) -> m)) (lastDiags "session.emet" pubChanged)
         assertBool ("expected no _repl_probe in completions after didChange, got " <> show labels) ("_repl_probe" `notElem` labels)
-        assertBool ("expected no _repl_probe in diagnostics after didChange, got " <> show diagMsgs) (maybe False (all (not . T.isInfixOf "_repl_probe")) diagMsgs)
+        assertBool ("expected no _repl_probe in diagnostics after didChange, got " <> show diagMsgs) (maybe False (not . any (T.isInfixOf "_repl_probe")) diagMsgs)
         assertBool ("expected publishDiagnostics after open, got " <> show (map fst pubOpen)) (isJust (lastDiags "session.emet" pubOpen))
         assertBool ("expected publishDiagnostics after didChange, got " <> show (map fst pubChanged)) (isJust diagMsgs)
     ]
