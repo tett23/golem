@@ -595,7 +595,7 @@ renderSite syntax cfg ft book pageBreaks =
             -- and their license documents beside them (root ADR 0433)
             <> [(fontOut p, p) | hcEmbedFonts cfg, p <- hcFontLicenses cfg],
       siteLicenses = Set.toAscList (Set.fromList [fontOut p | hcEmbedFonts cfg, p <- hcFontLicenses cfg]),
-      siteDiagnostics = nub [nameTarget d | (_, tree) <- trees, node <- tree, d <- M.nodeDiagnostics node]
+      siteDiagnostics = nub (roleAxisDiagnostics cfg <> [nameTarget d | (_, tree) <- trees, node <- tree, d <- M.nodeDiagnostics node])
     }
   where
     (trees, images) = pageTrees cfg ft book pageBreaks
@@ -1918,7 +1918,7 @@ fontText c emit input = glyphChecks c input <> rendered
             Just (family, Right coords) ->
               ( [],
                 useFamily family
-                  <> ["font-variation-settings: " <> cssSettings [(tag, showRationalDigits 16 (toRational value)) | (tag, value) <- sortOn fst coords] | not (null coords)]
+                  <> ["font-variation-settings: " <> formatVariationSettings coords | not (null coords)]
               )
             Nothing -> ([], scopedFamily)
           properties = feature <> axes
@@ -1926,6 +1926,35 @@ fontText c emit input = glyphChecks c input <> rendered
             [] -> emit t
             _ -> [el "span" [("style", T.intercalate "; " properties)] (emit t)]
     cssSettings = T.intercalate ", " . map (\(tag, val) -> "\"" <> cssString tag <> "\" " <> val)
+
+-- | Role-level CSS font-variation-settings for embedded variable fonts (root ADR 0746).
+roleVariationDecls :: HtmlConfig -> Text -> [Text]
+roleVariationDecls cfg role
+  | hcEmbedFonts cfg && hcApplyFontDefaults cfg,
+    Just resolve <- hcInlineFontAxes cfg,
+    Just (ja, la) <- Map.lookup role (hcFonts cfg) =
+      case [coords | side <- [True | isJust la] <> [False | isJust ja], Just (_, Right coords) <- [resolve role side []]] of
+        [cs] | not (null cs) -> ["font-variation-settings: " <> formatVariationSettings cs]
+        cs : rest | not (null cs), all (== cs) rest -> ["font-variation-settings: " <> formatVariationSettings cs]
+        _ -> []
+  | otherwise = []
+
+-- | Validate role-level variable font coordinates for embedded HTML/EPUB builds (root ADR 0746).
+roleAxisDiagnostics :: HtmlConfig -> [Diagnostic]
+roleAxisDiagnostics cfg
+  | hcEmbedFonts cfg && hcApplyFontDefaults cfg,
+    Just resolve <- hcInlineFontAxes cfg =
+      [ d
+      | (role, (ja, la)) <- Map.toAscList (hcFonts cfg),
+        side <- [True | isJust la] <> [False | isJust ja],
+        Just (_, Left ds) <- [resolve role side []],
+        d <- ds
+      ]
+  | otherwise = []
+
+formatVariationSettings :: [(Text, Double)] -> Text
+formatVariationSettings coords =
+  T.intercalate ", " ["\"" <> cssString tag <> "\" " <> showRationalDigits 16 (toRational value) | (tag, value) <- sortOn fst coords]
 
 -- | Insert page-break spans without changing the surrounding text or its styles.
 pageText :: [(Int, Text, Text)] -> Text -> [Node]
@@ -2275,7 +2304,9 @@ css cfg book =
            (role, p) <- Map.toAscList (hcIpaFonts cfg)
          ]
       <> [".ipa { font-family: " <> ipaFontStack cfg "body" <> "; }" | hcEmbedFonts cfg, not (Map.null (hcIpaFonts cfg))]
-      <> [ "body { font-family: " <> fontStack "body" <> "; }",
+      <> [ if null (roleVariationDecls cfg "body")
+             then "body { font-family: " <> fontStack "body" <> "; }"
+             else rule "body" ("font-family: " <> fontStack "body" : roleVariationDecls cfg "body"),
            "body.vertical { writing-mode: vertical-rl; -epub-writing-mode: vertical-rl; }",
            -- code blocks and code (golem-driver ADR 0017)
            "pre, code { font-family: " <> codeStack <> "; }",
@@ -2481,11 +2512,10 @@ css cfg book =
       "italic" -> ["font-style: italic"]
       _ -> []
     declsOf name cs =
-      [ "font-family: " <> T.intercalate ", " (stack role)
-      | -- code is in the rule of pre and code when it has the role of pre
-        name /= "code" || hcsFont cs /= hcoFont (hcCode cfg),
-        Just role <- [hcsFont cs]
-      ]
+      ( if name /= "code" || hcsFont cs /= hcoFont (hcCode cfg)
+          then maybe [] (\role -> "font-family: " <> T.intercalate ", " (stack role) : roleVariationDecls cfg role) (hcsFont cs)
+          else []
+      )
         <> ["hyphens: none" | hcsCode cs, name /= "code"]
         <> ( if hcsBold cs
                then ["font-weight: bold"]
@@ -2547,7 +2577,7 @@ css cfg book =
             <> ["margin-inline-start: " <> i | Just i <- [hrStartIndent r]]
             <> ["margin-inline-end: " <> i | Just i <- [hrEndIndent r]]
         )
-    faceRule sel f = rule sel (["font-family: " <> fontStack role | Just role <- [faFont f]] <> ["font-size: " <> s | Just s <- [faSize f]])
+    faceRule sel f = rule sel (maybe [] (\role -> "font-family: " <> fontStack role : roleVariationDecls cfg role) (faFont f) <> ["font-size: " <> s | Just s <- [faSize f]])
     markerRules prefix styles =
       [ rule (prefix <> markerSelector) (["all: inherit" | not (T.null prefix)] <> declsOf "" cs <> ["font-size: " <> size | Just size <- [hcsSize cs]])
       | Just name <- [hcLists cfg >>= hlMarkerStyle],
@@ -2624,9 +2654,9 @@ css cfg book =
           -- the same style in a row: space-between, also 0 against the spaces before and after (docs/adr/0189)
           spaced = spaceBefore ps > 0 || spaceAfter ps > 0
           adjacent = if name == "body" && isJust (hpsPhysical ps) then "p:where(:not([class]))" else sel
-       in ["p.ps-" <> name <> " { font-family: " <> fontStack role <> "; }" | name /= "body", Just role <- [hpsFont ps]]
+       in [rule ("p.ps-" <> name) ("font-family: " <> fontStack role : roleVariationDecls cfg role) | name /= "body", Just role <- [hpsFont ps]]
             -- the entries of the table of contents in the font of toc-<l> (docs/adr/0264)
-            <> ["nav.toc li." <> name <> " { font-family: " <> fontStack role <> "; }" | "toc-" `T.isPrefixOf` name, Just role <- [hpsFont ps]]
+            <> [rule ("nav.toc li." <> name) ("font-family: " <> fontStack role : roleVariationDecls cfg role) | "toc-" `T.isPrefixOf` name, Just role <- [hpsFont ps]]
             <> [sel <> " { line-height: " <> L.ptText (hppPitch physical) <> "pt; margin-block: 0; }" | Just physical <- [hpsPhysical ps]]
             <> [sel <> " { margin-block: 0; }" | hpsKeepLines ps, isNothing (hpsPhysical ps)]
             <> [ sel <> " { padding-inline-start: " <> hpsIndent ps <> "; text-indent: " <> hpsFirstLineIndent ps <> "; }"

@@ -1,6 +1,6 @@
 # ADR 0746: HTML と EPUB の `fonts = "embed"` における可変フォント座標の扱いを決める
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

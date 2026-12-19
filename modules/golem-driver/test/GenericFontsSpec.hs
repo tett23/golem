@@ -10,7 +10,7 @@ import Control.Monad (forM_, when)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.IORef (newIORef, readIORef, writeIORef)
-import Data.List (isPrefixOf, nub, sort)
+import Data.List (isPrefixOf, isSuffixOf, nub, sort)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -287,7 +287,52 @@ genericFontsTests =
       forM_ [Just "generic", Just "embed"] $ \f -> do
         a <- withFontProject f Nothing Nothing fakeFontFiles epubBytes
         b <- withFontProject f Nothing Nothing fakeFontFiles epubBytes
-        assertBool (show f) (a == b)
+        assertBool (show f) (a == b),
+    testCase "root ADR 0746 I1, I2, I3, I5, A1, A3: embed HTML and EPUB bundle one variable font, emit role and inline font-variation-settings deterministically" $ do
+      serif <- BS.readFile "../../samples/tempest/fonts/SourceSerifVariable-Roman.ttf"
+      let manifest = manifestOf "[targets.html]\nfonts = \"embed\"\n\n[targets.epub]\nfonts = \"embed\"\n"
+          style =
+            horizontalStyle
+              <> "\n[fonts.body]\nlatin = \"fonts/serif.ttf\"\nlatin-license = \"fonts/OFL.txt\"\ninstance = \"Bold\"\naxes = { wght = 650 }\n"
+              <> "\n[fonts.alt]\nlatin = \"fonts/serif.ttf\"\nlatin-license = \"fonts/OFL.txt\"\naxes = { wght = 500 }\n"
+              <> "\n[character-styles.alt]\nfont = \"alt\"\n"
+          files = [("fonts/serif.ttf", serif)]
+          runOnce = withProjectOf manifest style files $ \tmp -> do
+            BS.writeFile (tmp </> "a.gm") "Hello [font-axes axes=\"wght=700\": inner] back [style alt: alt].\n"
+            r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+            map diagCode (filter isError (brDiagnostics r)) @?= []
+            htmlFonts <- filter (".ttf" `isSuffixOf`) <$> listDirectory (tmp </> "build/html/fonts")
+            epubFonts <- filter (\p -> "OEBPS/fonts/" `isPrefixOf` p && ".ttf" `isSuffixOf` p) <$> epubEntries tmp
+            length htmlFonts @?= 1
+            length epubFonts @?= 1
+            htmlCss <- TIO.readFile (tmp </> "build/html/style.css")
+            epubCss <- epubText tmp "OEBPS/style.css"
+            htmlPage <- TIO.readFile (tmp </> "build/html/a.html")
+            epubPage <- epubText tmp "OEBPS/a.xhtml"
+            forM_ [htmlCss, epubCss] $ \sheet -> do
+              assertBool ("body has font-variation-settings 650: " <> T.unpack sheet) ("body {" `T.isInfixOf` sheet && "font-variation-settings:" `T.isInfixOf` sheet && "\"wght\" 650" `T.isInfixOf` sheet)
+              assertBool ("alt role has font-variation-settings 500: " <> T.unpack sheet) ("font-variation-settings:" `T.isInfixOf` sheet && "\"wght\" 500" `T.isInfixOf` sheet)
+            forM_ [htmlPage, epubPage] $ \page -> do
+              assertBool ("inline inner 700: " <> T.unpack page) ("font-variation-settings:" `T.isInfixOf` page && "&quot;wght&quot; 700" `T.isInfixOf` page)
+              assertBool ("outer 650: " <> T.unpack page) ("font-variation-settings:" `T.isInfixOf` page && "&quot;wght&quot; 650" `T.isInfixOf` page)
+            epub <- BS.readFile (tmp </> "build/epub/book.epub")
+            pure (htmlCss, epubCss, epub)
+      a <- runOnce
+      b <- runOnce
+      a @?= b,
+    testCase "root ADR 0746 I4: embed HTML and EPUB standalone builds report G08110, G08111, G08112 even for an unused role and stop output" $ do
+      serif <- BS.readFile "../../samples/tempest/fonts/SourceSerifVariable-Roman.ttf"
+      let manifest = manifestOf "[targets.html]\nfonts = \"embed\"\n\n[targets.epub]\nfonts = \"embed\"\n"
+          style =
+            horizontalStyle
+              <> "\n[fonts.body]\nlatin = \"fonts/serif.ttf\"\nlatin-license = \"fonts/OFL.txt\"\n"
+              <> "\n[fonts.unused]\nlatin = \"fonts/serif.ttf\"\nlatin-license = \"fonts/OFL.txt\"\ninstance = \"Heavy\"\naxes = { wdth = 90, wght = 1000 }\n"
+      withProjectOf manifest style [("fonts/serif.ttf", serif)] $ \tmp -> do
+        BS.writeFile (tmp </> "a.gm") "Plain text.\n"
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub]}
+        sort (map diagCode (filter isError (brDiagnostics r))) @?= map DiagnosticCode ["G08110", "G08111", "G08112"]
+        doesFileExist (tmp </> "build/html/a.html") >>= assertBool "no HTML" . not
+        doesFileExist (tmp </> "build/epub/book.epub") >>= assertBool "no EPUB" . not
   ]
     <> familyTests
     <> approvalTests
