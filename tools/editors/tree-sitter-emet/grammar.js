@@ -397,6 +397,7 @@ module.exports = grammar({
 
     _atom: $ => choice(
       $.parenthesized_expression,
+      $.unit,
       $.tuple,
       $.list,
       $.number,
@@ -414,6 +415,8 @@ module.exports = grammar({
 
     // :name, :"本文の強調" (root ADR 0583)
     symbol: _ => token(seq(':', choice(/[A-Za-z_][A-Za-z0-9_\-]*/, /"(\\.|[^"\\\n])*"/))),
+
+    unit: _ => seq('(', ')'),
 
     tuple: $ => seq('(', $._expression, repeat1(seq(',', $._expression)), ')'),
 

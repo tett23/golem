@@ -305,7 +305,8 @@ run = do
             terminal = try (H.runInputT settings (H.withInterrupt (H.getInputLine prompt)))
             lineInput
               | interactive = terminal >>= \case Left H.Interrupt -> throwIO UserInterrupt; Right line -> pure (TE.encodeUtf8 . T.pack <$> line)
-              | otherwise = isEOF >>= \eof -> if eof then pure Nothing else Just <$> B8.hGetLine stdin
+              | otherwise = isEOF >>= \eof -> if eof then pure Nothing else Just . stripCR <$> B8.hGetLine stdin
+            stripCR bs = fromMaybe bs (BS.stripSuffix "\r" bs)
         tryJust interrupt lineInput >>= \case
           Left () -> cancel ok
           Right line -> consume ok entry line
