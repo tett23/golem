@@ -9,6 +9,8 @@
 #                                        the cache has it all
 #   build-targets.sh driver-a [MODULES]  the suites of tests-driver-a
 #   build-targets.sh driver-b [MODULES]  the suites of tests-driver-b
+#   build-targets.sh driver-c [MODULES]  the suites of tests-driver-c
+#                                        (root ADR 0749)
 #                                        (test-suites.sh driver-a and
 #                                        driver-b)
 #   build-targets.sh rest [MODULES]      the suites of rest
@@ -33,6 +35,8 @@
 #                                        tests-rest-b (root ADR 0457)
 #   build-targets.sh rest-c [MODULES]    the suites of tests-rest-c
 #                                        (root ADR 0536)
+#   build-targets.sh rest-d [MODULES]    the suites of tests-rest-d
+#                                        (root ADR 0749)
 #   build-targets.sh golem [MODULES]    the executable golem alone: the
 #                                        outputs and the environment check
 #                                        use nothing else
@@ -41,7 +45,7 @@
 # repository unless given.
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
-usage() { echo "usage: build-targets.sh all|driver-a|driver-b|rest|rest-a|rest-b|rest-c|golem [MODULES]" >&2; exit 2; }
+usage() { echo "usage: build-targets.sh all|driver-a|driver-b|driver-c|rest|rest-a|rest-b|rest-c|rest-d|golem [MODULES]" >&2; exit 2; }
 [ $# -ge 1 ] && [ $# -le 2 ] || usage
 # every executable of the modules $1 but golem and those not buildable
 executables() {
@@ -57,7 +61,7 @@ executables() {
 MODULES=${2:-$HERE/../../modules}
 case "$1" in
   all) printf 'all\npeg-cli:exe:peg-hs\n' ;;
-  driver-a | driver-b) sh "$HERE/test-suites.sh" "$1" ${2:+"$2"} ;;
+  driver-a | driver-b | driver-c) sh "$HERE/test-suites.sh" "$1" ${2:+"$2"} ;;
   rest)
     SUITES=$(sh "$HERE/test-suites.sh" rest "$MODULES")
     printf '%s\npeg-cli:exe:peg-hs\n' "$SUITES"
@@ -73,7 +77,7 @@ case "$1" in
     if [ -n "$SUITES" ]; then printf '%s\n' "$SUITES"; fi
     executables "$MODULES"
     ;;
-  rest-c) sh "$HERE/test-suites.sh" rest-c "$MODULES" ;;
+  rest-c | rest-d) sh "$HERE/test-suites.sh" "$1" "$MODULES" ;;
   golem) echo golem-cli:exe:golem ;;
   *) usage ;;
 esac

@@ -3,11 +3,11 @@
 # Keep Cabal's package configuration and each suite's environment intact.
 set -eu
 usage() {
-  echo "usage: run-rest-suites.sh rest-a|rest-b|rest-c" >&2
+  echo "usage: run-rest-suites.sh rest-a|rest-b|rest-c|rest-d" >&2
   exit 2
 }
 [ "$#" -eq 1 ] || usage
-case "$1" in rest-a | rest-b | rest-c) ;; *) usage ;; esac
+case "$1" in rest-a | rest-b | rest-c | rest-d) ;; *) usage ;; esac
 HERE=$(cd "$(dirname "$0")" && pwd)
 if targets=$(sh "$HERE/test-suites.sh" "$1"); then
   :

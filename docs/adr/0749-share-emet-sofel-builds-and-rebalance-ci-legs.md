@@ -1,6 +1,6 @@
 # ADR 0749: emet と arm 版 sofel のビルドを共有し、CI の build 脚と outputs 成果物を再編成する
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
