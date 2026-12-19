@@ -1540,10 +1540,10 @@ fi
 echo "root ADR 0352 I5: the loop holds on golem-typeset's flows with each verse line after the first in the stanza before it"
 
 # Bridge modules for root ADR 0352 milestone 1 (CaptionBreakBridge,
-# AlloyManuscriptBridge, CausalWrapBridge).  Each module introduces no new
-# assumptions and has no placeholders; every theorem's axiom closure is checked
-# to lie within Lean's propext, Classical.choice, and Quot.sound.
-for bridgeMod in CaptionBreakBridge AlloyManuscriptBridge CausalWrapBridge; do
+# AlloyManuscriptBridge, CausalWrapBridge, SeparatorFreeHold).  Each module
+# introduces no new assumptions and has no placeholders; every theorem's axiom
+# closure is checked to lie within Lean's propext, Classical.choice, and Quot.sound.
+for bridgeMod in CaptionBreakBridge AlloyManuscriptBridge CausalWrapBridge SeparatorFreeHold; do
   bridgeFile=$root/experiments/pagination-proof/$bridgeMod.lean
   if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$bridgeFile"; then
     echo "unproved or unchecked Lean declaration in $bridgeFile" >&2
@@ -1555,6 +1555,7 @@ cat <<'EOF' > "$tmp/check-bridge-axioms.lean"
 import CaptionBreakBridge
 import AlloyManuscriptBridge
 import CausalWrapBridge
+import SeparatorFreeHold
 #print axioms CaptionBreakBridge.hsScanFuel_eq
 #print axioms CaptionBreakBridge.hsPass_eq
 #print axioms CaptionBreakBridge.hsRun_eq_compared
@@ -1576,6 +1577,13 @@ import CausalWrapBridge
 #print axioms CausalWrapBridge.I3_causal_wrap_probe_safe
 #print axioms CausalWrapBridge.I5_stanza_join_keeps_wrapped
 #print axioms CausalWrapBridge.I3_I5_causal_wrap_bridge
+#print axioms WholePagination.SeparatorFreeHold.I3_hold_need_settled_fits
+#print axioms WholePagination.SeparatorFreeHold.settleNeed_fits
+#print axioms WholePagination.SeparatorFreeHold.I3_free_separator_hold_together
+#print axioms WholePagination.SeparatorFreeHold.I3_free_separator_hold_one_column
+#print axioms WholePagination.SeparatorFreeHold.free_hold_uniq_of_chain
+#print axioms WholePagination.SeparatorFreeHold.I3_free_separator_hold_no_error
+#print axioms WholePagination.SeparatorFreeHold.I5_free_separator_post_preserves_pages
 EOF
 LEAN_PATH="$tmp" "$lean" "$tmp/check-bridge-axioms.lean" | \
   awk '/^'\''/ { if (buf != "") print buf; buf = $0; next } { sub(/^ +/, " "); buf = buf $0 } END { if (buf != "") print buf }' \
@@ -1586,8 +1594,8 @@ if grep -v -E -e '^$' -e "does not depend on any axioms$" \
   echo "a bridge theorem depends on unexpected axioms" >&2
   exit 1
 fi
-[ "$(grep -c -E 'depends on axioms|does not depend on any axioms' "$tmp/bridge-axioms")" -eq 21 ]
-echo "root ADR 0352 milestone 1 bridges: 21 theorems checked in CaptionBreakBridge, AlloyManuscriptBridge, and CausalWrapBridge"
+[ "$(grep -c -E 'depends on axioms|does not depend on any axioms' "$tmp/bridge-axioms")" -eq 28 ]
+echo "root ADR 0352 milestone 1 bridges: 28 theorems checked in CaptionBreakBridge, AlloyManuscriptBridge, CausalWrapBridge, and SeparatorFreeHold"
 
 
 # The values of the evaluation of Golem.Layout.KnuthPlass (badness,
