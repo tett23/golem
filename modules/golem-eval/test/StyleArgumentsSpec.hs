@@ -10,6 +10,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Eval.File.Context (EvalContext (..))
+import Golem.Eval.Functions (BlockFunction (..), FunctionNamespace (..), FunctionTable (..), Params (..))
 import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Local (LocalValue (..), paraStyleWith)
 import Golem.Project.Style.Resolve (paraLineBreaks)
@@ -124,7 +125,21 @@ tests =
         assertBool "an error at @style" (not (null (codes "@style body next-style=missing\n一\n")))
         styles "@style body next-style=missing\n一\n" @?= [Nothing],
       testCase "root ADR 0467: line-breaks=\"keep\" keeps the lines of the paragraph" $
-        [length [() | LineBreak _ <- is] | Paragraph _ is <- resultBodies (evalResult ctx "@style body line-breaks=\"keep\"\n一\n二\n")] @?= [1]
+        [length [() | LineBreak _ <- is] | Paragraph _ is <- resultBodies (evalResult ctx "@style body line-breaks=\"keep\"\n一\n二\n")] @?= [1],
+      testCase "root ADR 0739 I3: invalid StyleKey and unknown style names from Emet match @style diagnostics" $ do
+        let emetReturning bodyOf =
+              let ns = FunctionNamespace Map.empty (Map.fromList [("emit", BlockFunction (Params [] Nothing []) False False "" (\_ _ _ sp -> Right [Block sp Nothing Nothing bodyOf]))]) Map.empty Map.empty
+                  c = ctx {ctxFunctions = FunctionTable (Map.singleton "functions/s.emet" ns) False mempty}
+               in map diagCodeText (fst (evalSource c "@import functions/s.emet { emit }\n\n@emit\n"))
+            tbl r = TableBlock (Table [AlignDefault] [] Nothing False (Just r) [] [[[Text zeroSp "x"]]] Nothing False)
+            thm r = TheoremBlock r (TheoremHead "定理" Nothing False) [Text zeroSp "x"]
+            zeroSp = mkSpan (FileId 1) 0 0
+        emetReturning (Paragraph (Just "nosuch") [Text zeroSp "x"]) @?= ["G02047"]
+        emetReturning (Paragraph (Just (keyed "quote" [("colour", "red")])) [Text zeroSp "x"]) @?= ["G02288"]
+        emetReturning (Paragraph (Just (StyleRef "quote" (Map.singleton "based-on" (StyleWord "body")))) [Text zeroSp "x"]) @?= ["G02288"]
+        emetReturning (tbl (keyed "quote" [("colour", "red")])) @?= ["G02288"]
+        emetReturning (thm "nosuch") @?= ["G02047"]
+        emetReturning (thm (StyleRef "quote" (Map.singleton "based-on" (StyleWord "body")))) @?= ["G02288"]
     ]
   where
     keyCases =

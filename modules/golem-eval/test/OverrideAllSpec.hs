@@ -109,7 +109,8 @@ bundled c =
       ctxBuiltinFrameValue = Just (\_ _ _ -> pure []),
       ctxBuiltinPrintings = Just (\_ _ _ -> pure []),
       ctxBuiltinNote = Just (\_ define -> define),
-      ctxBuiltinNoteRef = Just (\_ reference -> reference)
+      ctxBuiltinNoteRef = Just (\_ reference -> reference),
+      ctxBuiltinStyle = Just (\_ kind runBranch -> runBranch kind)
     }
 
 -- | The overridable block names in the order of 'builtinBlockCommands'.

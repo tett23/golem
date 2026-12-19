@@ -4571,9 +4571,37 @@ CDDL では、キーの無い参照を名前の文字列で、キーのある参
 PDF と HTML は、読めないキーを使わない。
 
 プラグインと Emet のフィルタは、この表を読める。
-Emet の `Block` は、キーのある段落を `KeyedParagraph String (List StyleKey) Inlines` で、キーのある段落スタイルの表を `KeyedTableBlock Table (List StyleKey)` で表す。
+Emet の `Block` は、キーのある段落を `KeyedParagraph Symbol (List StyleKey) Inlines` で、キーのある段落スタイルの表を `KeyedTableBlock Table (List StyleKey)` で、キーのある定理ブロックを `KeyedTheoremBlock String (List StyleKey) TheoremHead Inlines` で表す。
 `StyleKey` は `StyleKey String StyleValue`、`StyleValue` は `StyleWord String` と `StyleString String` である。
-キーの無い段落と表は、今と同じく `Paragraph` と `TableBlock` で表す。
+キーの無い段落と表と定理ブロックは、それぞれ `Paragraph`、`TableBlock`、`TheoremBlock` で表す。
+
+##### スタイルとレイアウトエンジンの境界、および Emet が返せるスタイル形式
+
+v1.0.0 におけるスタイルとレイアウトの処理は、次の 4 段階の責務境界で分ける（[root ADR 0739](adr/0739-finalize-style-engine-and-emet-style-format.md)）。
+
+1. **宣言と検証**（`golem-project` と `golem-eval`）: `style.toml` と `@style-def` が名前付きスタイル（段落、文字、表、線、グラデーション、正規表現）の正本定義を保持し、型、範囲、継承（`based-on`）を検証する。
+2. **意味論 IR での参照**（`golem-doc`）: 意味論 IR は計算済みの寸法や色などの描画プロパティを直接持たず、スタイル名（`Symbol`）と明示的な上書きキー列（`style-ref`）だけを保持する。
+3. **組版と配置**（`golem-typeset` と `golem-layout`）: 解決済みのスタイルを物理単位と格子制約へ変換し、行分割（Knuth-Plass）と改ページ（グリッドおよび自由配置）を行う。
+4. **媒体描画**（`golem-driver`、`golem-pdf`、`golem-html`、`golem-epub`、`golem-text`）: レイアウト結果および意味論 IR を各媒体の表現へ変換する。
+
+Emet 関数が原稿またはフィルタ経由で返せるスタイル表現は、`Golem.Emet.Embed.Prelude` の次の閉じた構成子に限る。
+未検証の計算済み幾何値や `ParaStyleDef` 相当のスタイル定義レコードは返せない。
+
+| Emet 側の構成子 | 意味論 IR 側の対応 | 検証責務 |
+| --- | --- | --- |
+| `CharStyle Symbol Inlines` | `inline-no-ruby` タグ `7` | `golem-project`、`golem-eval` の文字スタイル存在検査（G02018） |
+| `Paragraph (Maybe Symbol) Inlines` | `block-body` タグ `10`（名前のみ） | 段落スタイル存在検査（G02047） |
+| `KeyedParagraph Symbol (List StyleKey) Inlines` | `block-body` タグ `10`（`style-ref`） | キー名、重複、および値型の検査（G02288） |
+| `KeyedTableBlock Table (List StyleKey)` | `block-body` タグ `14`（`table` の `style: style-ref / null`） | 表のセル段落スタイル存在検査（G02047）とキー検査（G02288） |
+| `KeyedTheoremBlock String (List StyleKey) TheoremHead Inlines` | `theorem-body`（タグ `38`） | 定理の段落スタイル存在検査（G02047）とキー検査（G02288） |
+| `StyleKey String (StyleWord / StyleString)` | `[key: tstr, value: [0 / 1, tstr]]` | `StyleWord` を `0`、`StyleString` を `1` に写像し、重複キーを拒否する |
+
+Emet のブロック関数およびフィルタが返した `Paragraph`、`TableBlock`、`TheoremBlock` は、すべて同じ段落スタイル存在検査（G02047）とキー検査（G02288）を受ける。
+フィルタ経由では `G02047` と `G02288` を文書検査の段階で一度ずつ報告し、二重報告を避ける。
+
+組み込みの `@style` の分岐は、`Golem.Emet.Host` の `BundledAction` の `ApplyStyle` と `HostRequest` の `ClassifyStyleTarget`、`ApplyStyleBranch`、`ReportDiagnostic` を介して `Golem.Evaluate.Bundled.withBundledCommands` から呼ばれる。
+`ApplyStyle` は空行（G02010）、空本体（G02046）、表、パス、混在（G02013）、出力コマンド、段落の経路を判定する。
+名前付き `@import` またはプラグインで `style` を上書きした場合、同梱の `ApplyStyle` 入口は実行されず、`next-style` が生成する暗黙の `@style` は引き続き組み込みの `ApplyStyle` を使う（[root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)、[root ADR 0611](adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md)）。
 意味論 IR の型は変わるが、9 はまだどのリリースにも含まれていないので、ABI のバージョンは、v0.1.0-rc4 の後に上げた 9 のままである（[docs/adr/0052](adr/0052-plugin-abi-version-bump-rule.md)）。
 
 #### 段落の分け方と行の調整

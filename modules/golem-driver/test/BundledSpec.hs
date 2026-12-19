@@ -17,7 +17,9 @@ import Golem.Eval.Functions (ArgType (..), BlockFunction (..), FunctionNamespace
 import Golem.Evaluate.Bundled (withBundledCommands)
 import Golem.Parser (parseAst)
 import Golem.Parser.SourceSettings (ParagraphSeparator (..), SourceSettings (..))
+import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Local (noLocalStyles)
+import Golem.Project.Style.Resolve (paraLineBreaks)
 import Golem.Project.Style.Types (defaultStyle)
 import Golem.Syntax
 import Test.Tasty
@@ -52,6 +54,7 @@ baseCtx =
       ctxBuiltinPrintings = Nothing,
       ctxBuiltinNote = Nothing,
       ctxBuiltinNoteRef = Nothing,
+      ctxBuiltinStyle = Nothing,
       ctxMathEnabled = False
     }
 
@@ -74,7 +77,8 @@ recording c =
           ctxBuiltinFrameValue = fmap (\f sp n m -> mark sp "frame" >> f sp n m) (ctxBuiltinFrameValue b),
           ctxBuiltinPrintings = fmap (\f sp x y -> mark sp "printings" >> f sp x y) (ctxBuiltinPrintings b),
           ctxBuiltinNote = fmap (\f sp m -> mark sp "note" >> f sp m) (ctxBuiltinNote b),
-          ctxBuiltinNoteRef = fmap (\f sp m -> mark sp "note reference" >> f sp m) (ctxBuiltinNoteRef b)
+          ctxBuiltinNoteRef = fmap (\f sp m -> mark sp "note reference" >> f sp m) (ctxBuiltinNoteRef b),
+          ctxBuiltinStyle = fmap (\f sp k run -> mark sp "style" >> f sp k run) (ctxBuiltinStyle b)
         }
 
 -- | The records of an evaluation, in order, and the other diagnostics' codes.
@@ -98,6 +102,31 @@ tableNs = FunctionTable (Map.fromList [("functions/t.emet", ns)]) False Set.empt
 -- | A plugin that overrides the block table with a paragraph PLUGIN.
 tablePlugin :: PluginHook
 tablePlugin = noPlugins {phBlockOverrides = Map.fromList [(BlockTable, PluginBlockCommand (\_ body sp -> Right (paragraph sp "PLUGIN" : body, Map.empty, [])))]}
+
+-- | A block command style of functions/s.emet, which puts out a paragraph F:style.
+styleNs :: FunctionTable
+styleNs = FunctionTable (Map.fromList [("functions/s.emet", ns)]) False Set.empty
+  where
+    ns = FunctionNamespace Map.empty (Map.fromList [("style", fn), ("emit", emitFn)]) Map.empty Map.empty
+    fn = BlockFunction (Params [] (Just ArgString) []) False True "" (\_ _ _ sp -> Right [paragraph sp "F:style"])
+    emitFn = BlockFunction (Params [] Nothing []) False False "" (\_ _ _ sp -> Right [paragraph sp "E"])
+
+-- | A plugin that overrides the block style with a paragraph PLUGIN:style.
+stylePlugin :: PluginHook
+stylePlugin = noPlugins {phBlockOverrides = Map.fromList [(BlockStyle, PluginBlockCommand (\_ body sp -> Right (paragraph sp "PLUGIN:style" : body, Map.empty, [])))]}
+
+-- | A style.toml with a quote style whose next-style is after, and a line style thin.
+styleFixture :: EvalContext
+styleFixture =
+  let st =
+        either
+          (error . show)
+          id
+          ( parseStyle
+              (FileId 9)
+              "[paragraph-styles.quote]\nindent = \"2zw\"\nnext-style = \"after\"\n\n[paragraph-styles.after]\nindent = \"1zw\"\n\n[headings.1]\nsize = \"10pt\"\nparagraph-style = \"quote\"\n\n[line-styles.thin]\nweight = \"1pt\"\n"
+          )
+   in baseCtx {ctxStyle = st, ctxParaStyles = paraLineBreaks st}
 
 paragraph :: SrcSpan -> Text -> Block
 paragraph sp t = Block sp Nothing Nothing (Paragraph Nothing [Text sp t])
@@ -129,5 +158,33 @@ bundledTests =
                   (records, codes, r) = evaluate c "@table a.tsv\n"
               (path, texts r, codes, records) @?= (path, ["PLUGIN"], [], [])
           )
-          [(1, "ch/01.gm"), (2, "ch/02.gm")]
+          [(1, "ch/01.gm"), (2, "ch/02.gm")],
+      testCase "root ADR 0739 I4: without an override, @style runs the bundled entry across all 4 paths" $ do
+        let c = styleFixture {ctxFunctions = styleNs}
+            (rPara, _, _) = evaluate c "@style quote\n本文\n"
+            (rTable, _, _) = evaluate c "@style default\n| a |\n|---|\n| 1 |\n"
+            (rPath, _, _) = evaluate c "@style thin\n@path \"M 0 0 L 1 1\" width=\"1pt\" height=\"1pt\"\n"
+            (rCmd, _, _) = evaluate c "@import functions/s.emet { emit }\n\n@style quote\n@emit\n"
+        rPara @?= ["style"]
+        rTable @?= ["style"]
+        rPath @?= ["style"]
+        assertBool ("expected style entry for command output, got: " <> show rCmd) ("style" `elem` rCmd),
+      testCase "root ADR 0739 I4: overriding style skips bundled entry and keeps next-style built-in" $ do
+        let listed = "@import functions/s.emet { style }\n\n"
+            c = styleFixture {ctxFunctions = styleNs}
+            (withCall, codes, r) = evaluate c (listed <> "@style quote\n本文\n")
+            (withoutCall, _, _) = evaluate c listed
+        texts r @?= ["F:style"]
+        codes @?= []
+        withCall @?= withoutCall
+        assertBool "no style entry" ("style" `notElem` withCall)
+        let (pluginRecords, pluginCodes, pluginResult) = evaluate (styleFixture {ctxPlugins = stylePlugin}) "@style quote\n本文\n"
+        texts pluginResult @?= ["PLUGIN:style", "本文"]
+        pluginCodes @?= []
+        pluginRecords @?= []
+        let (nextRecords, nextCodes, nextResult) = evaluate (styleFixture {ctxFunctions = styleNs}) (listed <> "# 見出し\n\n続き\n")
+            nextParas = [st | Block _ _ _ (Paragraph st _) <- docBlocks (erDocument nextResult)]
+        nextCodes @?= []
+        nextParas @?= [Just "after"]
+        assertBool ("expected built-in style entry for next-style, got: " <> show nextRecords) ("style" `elem` nextRecords)
     ]

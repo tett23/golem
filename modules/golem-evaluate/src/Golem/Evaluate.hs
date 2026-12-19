@@ -896,7 +896,8 @@ projectEvalContext profile project style assets citeKeys hook table fid sf =
         ctxBuiltinFrameValue = Nothing,
         ctxBuiltinPrintings = Nothing,
         ctxBuiltinNote = Nothing,
-        ctxBuiltinNoteRef = Nothing
+        ctxBuiltinNoteRef = Nothing,
+        ctxBuiltinStyle = Nothing
       }
 
 {- | S0 of a file outside any project, FileId 0, with the built-in styles
@@ -998,7 +999,7 @@ drawingManifest chapters =
 
 looseContext :: FilePath -> FileId -> EvalContext
 looseContext path fid =
-  withBundledCommands $ EvalContext fid path Dev Map.empty Map.empty UnresolvedImports Set.empty (Map.keysSet (stCharStyles defaultStyle)) (paraLineBreaks defaultStyle) "sesame" Set.empty Map.empty noPlugins defaultSourceSettings defaultStyle noLocalStyles noFunctions False Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+  withBundledCommands $ EvalContext fid path Dev Map.empty Map.empty UnresolvedImports Set.empty (Map.keysSet (stCharStyles defaultStyle)) (paraLineBreaks defaultStyle) "sesame" Set.empty Map.empty noPlugins defaultSourceSettings defaultStyle noLocalStyles noFunctions False Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 -- | How a file of the project is read (docs/adr ADR 0013).
 sourceSettingsOf :: Project -> FileId -> SourceSettings
