@@ -20,6 +20,8 @@ cabal.project.wasm-tests.local
 /examples/driver/book-filters/fonts/
 /examples/driver/complex-vertical/fonts/
 /examples/driver/complex-horizontal/fonts/
+/examples/driver/complex-vertical-multicol/fonts/
+/examples/driver/complex-mixed-direction/fonts/
 /examples/driver/conformance/fonts/
 /examples/driver/emet-samples/auto-tcy-digits/fonts/
 /examples/driver/figures/fonts/

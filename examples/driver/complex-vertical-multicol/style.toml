@@ -1,0 +1,94 @@
+# 縦組み二段の本（root ADR 0747）
+[page]
+size = "A5"
+binding = "right"
+writing-mode = "vertical"
+
+[page.grid]
+font-size = "12Q"
+characters = 27
+lines = 23
+line-pitch = "19H"
+# PdfStatic は [page.grid].columns で wrap= を静的に検査するため、
+# 既定の版面は 1 段とし、本文は @columns double で縦組み二段に組む。
+columns = 1
+column-gap = "2zw"
+position = { top = "18mm", gutter = "18mm" }
+
+[column-sets.single]
+columns = 1
+
+[column-sets.double]
+columns = 2
+column-gap = "2zw"
+
+[fonts.body]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+# 可変フォントの役割（instance / axes）は ja と latin の両方に適用されるため、
+# 静的フォント NotoSerifJP-Regular.otf とは分け、欧文専用の役割に置く。
+[fonts.var-latin]
+latin = "fonts/var-latin.ttf"
+instance = "Semibold"
+axes = { wght = 650 }
+
+[character-styles.var-sample]
+font = "var-latin"
+
+[headings.1]
+number = "第{n:kanji}章"
+page-break = "recto"
+rule-after = { weight = "0.75pt", space-before = "0.5zw", style = "thick-thin" }
+
+[headings.2]
+number = "{n:kanji}"
+rule-before = { weight = "0.3pt", space-after = "0.25zw", length = "5zw" }
+
+[headings.3]
+number = "（{n:kanji}）"
+
+[paragraph-styles.body]
+first-line-indent = "1zw"
+
+[paragraph-styles.title]
+first-line-indent = "0zw"
+align = "center"
+
+[paragraph-styles.signature]
+first-line-indent = "0zw"
+end-indent = "1zw"
+align = "right"
+
+[paragraph-styles.quote]
+indent = "2zw"
+first-line-indent = "0zw"
+end-indent = "2zw"
+space-before = 1
+space-after = 1
+
+[composition]
+hanging-punctuation = true
+kenten = "sesame"
+
+[numbers]
+vertical = "kanji"
+
+[notes.rule]
+length = "7zw"
+space-before = "0.5zw"
+space-after = "0.5zw"
+
+[figures]
+number = "図{chapter}-{n}"
+
+[index]
+columns = 3
+column-gap = "1zw"
+
+[masters.front]
+folio = { position = "bottom-outside", format = "{n}" }
+
+[masters.body]
+running-head = { position = "top-outside", content = "heading.1.numbered" }
+folio = { position = "bottom-outside", format = "{n}" }

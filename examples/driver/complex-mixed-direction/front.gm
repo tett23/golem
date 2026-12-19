@@ -1,0 +1,13 @@
+@style :title
+混在組版とフレームの設計
+
+@style :signature
+Golem プロジェクト
+
+@page-break
+
+@nonumber
+@notoc
+# 目次
+
+@toc depth=3

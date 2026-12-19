@@ -33,6 +33,11 @@ copy_test_fonts() {
   cp "$latin/SourceSansPro-Regular.otf" "$1/fonts/latin.otf"
 }
 
+copy_vertical_multicol_fonts() {
+  copy_test_fonts "$1"
+  cp "$tempest/SourceSerifVariable-Roman.ttf" "$1/fonts/var-latin.ttf"
+}
+
 copy_migration_fonts() {
   copy_test_fonts "$1"
   cp "$root/samples/math/fonts/STIX2Math.otf" "$1/fonts/math.otf"
@@ -102,9 +107,10 @@ prepare_all_specimens() {
 
 prepare_all() {
   sh "$root/scripts/fixtures/copy-fonts.sh"
-  for name in book-filters complex-horizontal complex-vertical conformance figures int-width languages; do
+  for name in book-filters complex-horizontal complex-mixed-direction complex-vertical conformance figures int-width languages; do
     copy_test_fonts "$driver/$name"
   done
+  copy_vertical_multicol_fonts "$driver/complex-vertical-multicol"
   prepare_font_licenses
   prepare_all_specimens
   prepare_epub_forms
@@ -120,10 +126,13 @@ prepare_target() {
     "$examples" | "$driver")
       prepare_all
       ;;
-    "$driver/book-filters" | "$driver/complex-horizontal" | "$driver/complex-vertical" | \
-    "$driver/conformance" | "$driver/figures" | \
+    "$driver/book-filters" | "$driver/complex-horizontal" | "$driver/complex-mixed-direction" | \
+    "$driver/complex-vertical" | "$driver/conformance" | "$driver/figures" | \
     "$driver/int-width" | "$driver/languages")
       copy_test_fonts "$target"
+      ;;
+    "$driver/complex-vertical-multicol")
+      copy_vertical_multicol_fonts "$target"
       ;;
     "$driver/font-licenses")
       prepare_font_licenses

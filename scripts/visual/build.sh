@@ -28,7 +28,7 @@ FIX=$ROOT/examples/driver
 SAMPLES=$ROOT/samples
 PD_BOOKS="elements-of-style frogs haru-to-shura ichiaku-no-suna koya-hijiri merry-wives nightmare-abbey snark taira-no-masakado ushiyama-hotel"
 list() {
-  printf '%s\n' sample figures complex-vertical complex-horizontal kanikosen kanikosen-marks-japanese tempest languages
+  printf '%s\n' sample figures complex-vertical complex-horizontal complex-vertical-multicol complex-mixed-direction kanikosen kanikosen-marks-japanese tempest languages
   printf '%s\n' specimens-horizontal specimens-vertical specimens-vertical-marks-japanese specimens-frames
   for book in $PD_BOOKS; do printf 'pd-%s\n' "$book"; done
   printf '%s\n' manual manual-dev
@@ -137,6 +137,12 @@ for book in complex-vertical complex-horizontal; do
   copy "$book" "$FIX/$book"
   fonts "$WORK/$book"
 done
+# the two books for v1.0.0 (root ADR 0747)
+for book in complex-vertical-multicol complex-mixed-direction; do
+  copy "$book" "$FIX/$book"
+  fonts "$WORK/$book"
+done
+cp "$SAMPLES/tempest/fonts/SourceSerifVariable-Roman.ttf" "$WORK/complex-vertical-multicol/fonts/var-latin.ttf"
 
 copy kanikosen "$SAMPLES/kanikosen"
 
@@ -203,6 +209,8 @@ job sample pdf sample "$WORK/sample"
 job figures pdf figures "$WORK/figures"
 job complex-vertical pdf complex-vertical "$WORK/complex-vertical"
 job complex-horizontal pdf complex-horizontal "$WORK/complex-horizontal"
+job complex-vertical-multicol pdf complex-vertical-multicol "$WORK/complex-vertical-multicol"
+job complex-mixed-direction pdf complex-mixed-direction "$WORK/complex-mixed-direction"
 job kanikosen pdf kanikosen "$WORK/kanikosen"
 job kanikosen-marks-japanese pdf kanikosen-marks-japanese "$WORK/kanikosen-marks-japanese" --marks japanese
 job tempest pdf tempest "$WORK/tempest"

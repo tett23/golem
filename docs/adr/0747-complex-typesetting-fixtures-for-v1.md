@@ -1,6 +1,6 @@
 # ADR 0747: v1.0.0 向けの複雑な組版 fixture を追加する
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

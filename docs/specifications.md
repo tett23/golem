@@ -2518,11 +2518,12 @@ golem-driver のテストに使う Golem プロジェクトは、`examples/drive
 コミットをまたいで PDF の見た目が変わったことは、見た目の回帰テストが見つける（[ADR 0094](adr/0094-visual-regression-page-hashes-at-72-dpi.md)）。
 このテストは Golem 自身の開発のためのもので、利用者のためのページ画像の差分（「Golem が強いるワークフロー」の節）とは別である。
 
-入力は 23 の PDF であり、次のものからなる。
+入力は 26 の PDF であり、次のものからなる。
 
 - `sample`（`scripts/determinism.sh` と同じ B6 の縦組み）
 - `figures`
 - 機能を組み合わせた二冊の `complex-vertical` と `complex-horizontal`（[ADR 0175](adr/0175-complex-typesetting-fixture.md)）
+- v1.0.0 向けの複雑な組版 fixture の二冊 `complex-vertical-multicol` と `complex-mixed-direction`（[root ADR 0747](adr/0747-complex-typesetting-fixtures-for-v1.md)）
 - 『蟹工船』
 - `[page]` に `bleed = "3mm"` を足して `--marks japanese` で組んだ『蟹工船』
 - 『テンペスト』
@@ -16172,7 +16173,7 @@ CI の `build` ジョブは、テストの後に `scripts/manual/build.sh` で�
 そのため、二つのアーキテクチャの diagnostics と終了コードも比べることになる。
 マニュアルは、diagnostic を一つでも出せば `scripts/manual/build.sh` が失敗にするので、diagnostics の比較の対象にしない（[ADR 0071](adr/0071-determinism-check-compares-diagnostics.md)）。
 
-決定性の検査の入力には、機能を組み合わせた二冊（`examples/driver/complex-vertical` と `complex-horizontal`）を四つのターゲットで組んだものも含む（[ADR 0175](adr/0175-complex-typesetting-fixture.md)）。
+決定性の検査の入力には、機能を組み合わせた二冊（`examples/driver/complex-vertical` と `complex-horizontal`）と、v1.0.0 向けの二冊（`examples/driver/complex-vertical-multicol` と `complex-mixed-direction`、[root ADR 0747](adr/0747-complex-typesetting-fixtures-for-v1.md)）を四つのターゲットで組んだものも含む（[ADR 0175](adr/0175-complex-typesetting-fixture.md)）。
 二冊は、縦組みの一段の本と横組みの二段の本である。
 どちらも、ルビ、圏点、注、図版、表、コードブロック、罫線を持つ段落と見出し、目次、索引、参考文献、Emet の関数とフィルタを組み合わせる。
 二冊の PDF と EPUB は、golem-driver の出力の golden（`OutputGoldenSpec`）も固定し、どのターゲットでも diagnostic を出さないことを確かめる。
@@ -16182,6 +16183,11 @@ CI の `build` ジョブは、テストの後に `scripts/manual/build.sh` で�
 二冊の `manifest.toml` は、`[diagnostics]` の `silence-notices` にこの二つのコードだけを並べる（[ADR 0198](adr/0198-silenced-notices-of-complex-fixtures.md)）。
 ほかの diagnostic を止める手段（ほかのコード、`silence-info`、`--no-notices`）は使わない。
 golem-driver の `ComplexFixtureSpec` が、二冊の `[diagnostics]` の表がこの一つのキーだけを持つことを確かめる。
+
+v1.0.0 向けの二冊（`complex-vertical-multicol` と `complex-mixed-direction`）は、どちらも `silence-notices = []` で四つのターゲットすべてを diagnostic ゼロで組める（[root ADR 0747](adr/0747-complex-typesetting-fixtures-for-v1.md)）。
+`complex-vertical-multicol` は A5、右綴じ、縦組み基調（`[page.grid]` の `columns = 1` のもとで本文を `@columns double` の二段、回り込み図版の区間だけを `@columns single`、索引を三段）で、段ごとの脚注と区切り罫、縦中横、ルビ、圏点、縦組みダッシュ、欧文専用の可変フォント役割（`instance`/`axes`）とインライン `[font-axes]` を組み合わせる。
+`complex-mixed-direction` は A5、左綴じ、横組み基調で、`@columns` による横組み一段と二段の章単位切り替え、マスターページ継承（`based-on` と `@master`）、縦組みの非マスターテキストフレーム（`@frame` とマスターページの `frames`）、閉じたパスのテキストフレーム、多言語混植、`ot-features`、表、脚注、参考文献、索引を組み合わせる。
+構造テストは `ComplexV1Spec` が、決定性のハッシュは `scripts/determinism/hashes.txt` が、72 dpi ページの見た目の回帰参照は `scripts/visual/pages/` が守る。
 
 リリースのワークフローは、そのリリースの x86-64 の Linux の配布物で、`GOLEM_MANUAL_TAG` にタグを渡して二つのマニュアルを組む。
 組んだ `golem-manual-<タグ>.pdf`、`golem-manual-<タグ>-html.tar.gz`、`golem-dev-manual-<タグ>.pdf`、`golem-dev-manual-<タグ>-html.tar.gz` を、リリースのアセットと `SHA256SUMS` に加える。

@@ -1,0 +1,34 @@
+# 縦組み二段の本（root ADR 0747）。
+# フォントはコミットしない。組む前に examples/prepare.sh で
+# fonts/ja.otf、fonts/latin.otf、fonts/var-latin.ttf を配置する。
+chapters = [
+  { file = "front.gm", master = "front" },
+  "chapters/01.gm",
+  "chapters/02.gm",
+  "chapters/03.gm",
+  "back.gm",
+]
+bibliography = ["references.json"]
+
+[metadata]
+id = "urn:uuid:00000000-0000-4000-8000-000000000747"
+title = "縦組み多段の記録"
+title-reading = "たてぐみただんのきろく"
+language = "ja"
+date = 2026-12-19
+publisher = "Golem プロジェクト"
+
+[[metadata.creators]]
+name = "Golem プロジェクト"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+[targets.html]
+[targets.epub]
+[targets.text]
+
+[diagnostics]
+silence-notices = []

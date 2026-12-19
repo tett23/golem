@@ -1,6 +1,7 @@
 module Main (main) where
 
 import CodeFontSpec (codeFontTests)
+import ComplexV1Spec (complexV1Tests)
 import DecorationsSpec (decorationsTests)
 import DoubleDashSpec (doubleDashTests)
 import ExpansionSpec (expansionTests)
@@ -80,6 +81,7 @@ tests =
       testGroup "combining characters (golem-driver ADR 0036)" combiningTests,
       taggedPdfTests,
       specimenGeometryTests,
+      complexV1Tests,
       tateChuYokoTests,
       regexBoxTests,
       frameWritingModeTests,
