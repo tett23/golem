@@ -6,6 +6,9 @@ that are rejected or artifacts that are already in the cache.
 -}
 module CommandsSpec (commandsTests) where
 
+import Control.Concurrent (forkIO)
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
+import Control.Exception (evaluate, finally)
 import Control.Monad (forM_, when)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
@@ -35,7 +38,7 @@ import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirecto
 import System.Environment (getEnvironment)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
-import System.IO (hClose, hIsEOF)
+import System.IO (hClose, hGetContents, hIsEOF, hSetBinaryMode)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Process (CreateProcess (..), StdStream (..), createProcess, proc, readCreateProcessWithExitCode, waitForProcess, withCreateProcess)
 import Test.Tasty
@@ -716,7 +719,21 @@ replTests =
     ]
   where
     runRepl input = withSystemTempDirectory "golem-repl" $ \dir ->
-      readCreateProcessWithExitCode (proc "golem" ["repl", "emet"]) {cwd = Just dir} input
+      let cp = (proc "golem" ["repl", "emet"]) {cwd = Just dir, std_in = CreatePipe, std_out = CreatePipe, std_err = CreatePipe}
+       in withCreateProcess cp $ \mIn mOut mErr ph -> case (mIn, mOut, mErr) of
+            (Just hIn, Just hOut, Just hErr) -> do
+              -- Send raw UTF-8 LF bytes so Windows text-mode stdin does not insert CR (root ADR 0348).
+              hSetBinaryMode hIn True
+              outVar <- newEmptyMVar
+              errVar <- newEmptyMVar
+              _ <- forkIO (hGetContents hOut >>= \s -> evaluate (length s) >> putMVar outVar s)
+              _ <- forkIO (hGetContents hErr >>= \s -> evaluate (length s) >> putMVar errVar s)
+              BS.hPut hIn (TE.encodeUtf8 (T.pack input)) `finally` hClose hIn
+              out <- takeMVar outVar
+              err <- takeMVar errVar
+              code <- waitForProcess ph
+              pure (code, out, err)
+            _ -> assertFailure "expected pipes for golem repl emet"
 
 -- ------------------------------------------------------------------ helpers
 
