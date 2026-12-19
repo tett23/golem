@@ -87,14 +87,14 @@ data Env = Env
 start of a section or a paragraph (docs/adr/0260, docs/adr/0261).
 -}
 data Pending = PendingBreak !BreakKind | PendingStart !StartOf !BreakKind
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 {- | The box being placed (docs/adr/0271): its id, its grid lines before
 and after each part, the first grid line of its part in the column, and
 whether that part started at the top of an empty column.
 -}
 data BoxAt = BoxAt {baId :: !Int, baBefore :: !Int, baAfter :: !Int, baStart :: !Int, baTop :: !Bool}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 data St = St
   { sPage :: !Int,
@@ -259,7 +259,7 @@ closeBox st = case sBox st of
     gs -> st {sBoxes = sBoxes st <> [BoxSegment (baId b) (baStart b) (maximum gs + baAfter b)]}
 
 addUnmet :: Unmet -> St -> St
-addUnmet u st = st {sUnmet = sUnmet st <> [u]}
+addUnmet u st = st {sUnmet = u : sUnmet st}
 
 {- | The next columns, until the grid lines the column needs are free or
 the column is empty: the figures sent on and the continued notes take
@@ -294,7 +294,10 @@ masterLines k st
   | otherwise = st {sNextCapacity = Just k}
 
 putSlot :: St -> Int -> Slotted -> [Text] -> [SrcSpan] -> St
-putSlot st n s labels marks = st {sSlots = sSlots st <> [(sUsed st, s)], sUsed = sUsed st + n, sLabels = sLabels st <> labels, sMarks = sMarks st <> marks, sHeadingOnly = False}
+putSlot st n s labels marks = st {sSlots = (sUsed st, s) : sSlots st, sUsed = sUsed st + n, sLabels = reverseAppend labels (sLabels st), sMarks = reverseAppend marks (sMarks st), sHeadingOnly = False}
+
+reverseAppend :: [a] -> [a] -> [a]
+reverseAppend xs ys = foldl' (flip (:)) ys xs
 
 putLine :: Env -> St -> LineBox -> St
 putLine env = putLineKeeping env 0
@@ -307,13 +310,13 @@ putLineKeeping env reserve st l =
       room = cap env st - sUsed st - 1 - reserve - sNoteLines st - sep
       (shown, pending) = splitNotes room (lbNotes l)
    in st
-        { sSlots = sSlots st <> [(sUsed st, SLine (lbId l))],
+        { sSlots = (sUsed st, SLine (lbId l)) : sSlots st,
           sUsed = sUsed st + 1,
           sNoteLines = sNoteLines st + (if null shown && reserve > 0 then 0 else sep) + sum [c | (_, _, c) <- shown],
-          sNotes = sNotes st <> shown,
-          sPendingNotes = sPendingNotes st <> pending,
-          sLabels = sLabels st <> lbLabels l,
-          sMarks = sMarks st <> lbMarks l,
+          sNotes = reverseAppend shown (sNotes st),
+          sPendingNotes = reverseAppend pending (sPendingNotes st),
+          sLabels = reverseAppend (lbLabels l) (sLabels st),
+          sMarks = reverseAppend (lbMarks l) (sMarks st),
           sHeadingOnly = False
         }
 
@@ -328,15 +331,15 @@ putBlock env st n ls@(l0 : _) =
       room = cap env st - sUsed st - n - sNoteLines st - sep
       (shown, pending) = splitNotes room notes
    in st
-        { sSlots = sSlots st <> [(sUsed st, SHeading (lbId l0) (length ls))],
+        { sSlots = (sUsed st, SHeading (lbId l0) (length ls)) : sSlots st,
           sUsed = sUsed st + n,
           sNoteLines = sNoteLines st + (if null shown then 0 else sep) + sum [c | (_, _, c) <- shown],
-          sNotes = sNotes st <> shown,
-          sPendingNotes = sPendingNotes st <> pending,
-          sLabels = sLabels st <> concatMap lbLabels ls,
-          sMarks = sMarks st <> concatMap lbMarks ls,
+          sNotes = reverseAppend shown (sNotes st),
+          sPendingNotes = reverseAppend pending (sPendingNotes st),
+          sLabels = foldl' (\acc line -> reverseAppend (lbLabels line) acc) (sLabels st) ls,
+          sMarks = foldl' (\acc line -> reverseAppend (lbMarks line) acc) (sMarks st) ls,
           sHeadingOnly = isEmpty st || sHeadingOnly st,
-          sUnmet = sUnmet st <> tall
+          sUnmet = reverseAppend tall (sUnmet st)
         }
 
 -- | A note longer than the room continues on the next page.
@@ -356,7 +359,7 @@ closePage env st =
     then st
     else
       st
-        { sDone = PageOut (sPage st) (sColumn st) False (sSlots st) (sNotes st) (sLabels st) (sMarks st) (sTables st) (sSet st) (sRules st) (columnLines env st) (sUnmet st) [] (sBoxes st) : sDone st,
+        { sDone = PageOut (sPage st) (sColumn st) False (reverse (sSlots st)) (reverse (sNotes st)) (reverse (sLabels st)) (reverse (sMarks st)) (sTables st) (sSet st) (sRules st) (columnLines env st) (reverse (sUnmet st)) [] (sBoxes st) : sDone st,
           sUnmet = [],
           sColumnEmpties = (sPage st, max 0 (columnLines env st - sNoteLines st - sUsed st)) : sColumnEmpties st,
           sColumnBodyLines = (sPage st, max 0 (sUsed st - csFirstLine (sSet st))) : sColumnBodyLines st
@@ -404,7 +407,7 @@ advance env toPage st =
           }
       -- the turned figures waiting first take pages of their own before the notes go on (golem-driver ADR 0034)
       (fresh', waiting) = if toPage then pageFigures env fresh (sDeferred st) else (fresh, sDeferred st)
-      withNotes = foldl' (carryNote env) fresh' (sPendingNotes st)
+      withNotes = foldl' (carryNote env) fresh' (reverse (sPendingNotes st))
    in openBox (placeDeferred env withNotes {sDeferred = []} waiting)
 
 {- | The set starts at line @first@ of the page, above the footnotes
@@ -474,9 +477,9 @@ carryNote env st (i, from, len) =
         then addUnmet (UnplaceableFootnote i (cap env st)) st
         else
           st
-            { sNotes = sNotes st <> [(i, from, shown)],
+            { sNotes = (i, from, shown) : sNotes st,
               sNoteLines = sNoteLines st + sep + shown,
-              sPendingNotes = sPendingNotes st <> [(i, from + shown, len - shown) | shown < len]
+              sPendingNotes = if shown < len then (i, from + shown, len - shown) : sPendingNotes st else sPendingNotes st
             }
 
 {- | The continued notes take the room that @page-lines has added to the
@@ -490,14 +493,14 @@ drainPendingNotes env st
   | null (sPendingNotes st) || room <= 0 = st
   | otherwise =
       st
-        { sNotes = foldl' joinNotePart (sNotes st) shown,
+        { sNotes = foldl' joinNotePartRev (sNotes st) shown,
           sNoteLines = sNoteLines st + sep + sum [n | (_, _, n) <- shown],
-          sPendingNotes = rest
+          sPendingNotes = reverse rest
         }
   where
     sep = if sNoteLines st == 0 then envSeparator env else 0
     room = cap env st - sUsed st - sNoteLines st - sep - (if null (sSlots st) then 1 else 0)
-    (shown, rest) = takeNoteLines room (sPendingNotes st)
+    (shown, rest) = takeNoteLines room (reverse (sPendingNotes st))
 
 -- | The first @r@ lines of notes in parts, in their order, and the rest.
 takeNoteLines :: Int -> [(NoteId, Int, Int)] -> ([(NoteId, Int, Int)], [(NoteId, Int, Int)])
@@ -507,11 +510,11 @@ takeNoteLines r notes@((i, from, len) : more)
   | len <= r = let (a, b) = takeNoteLines (r - len) more in ((i, from, len) : a, b)
   | otherwise = ([(i, from, r)], (i, from + r, len - r) : more)
 
--- | A part of a note after the parts of a column, joined to the part before it of the same note.
-joinNotePart :: [(NoteId, Int, Int)] -> (NoteId, Int, Int) -> [(NoteId, Int, Int)]
-joinNotePart parts part@(i, from, len) = case reverse parts of
-  (j, from', len') : before | j == i && from' + len' == from -> reverse before <> [(j, from', len' + len)]
-  _ -> parts <> [part]
+-- | A part of a note after the reversed parts of a column, joined to the preceding part of the same note.
+joinNotePartRev :: [(NoteId, Int, Int)] -> (NoteId, Int, Int) -> [(NoteId, Int, Int)]
+joinNotePartRev ((j, from', len') : before) (i, from, len)
+  | j == i && from' + len' == from = (j, from', len' + len) : before
+joinNotePartRev parts part = part : parts
 
 {- | The figures sent on, at the top of the column, off the areas of the
 frames of wrap around (root ADR 0456).

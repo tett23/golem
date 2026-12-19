@@ -66,7 +66,7 @@ import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Span (AnchorStep (..), FileId (..), Made (..), Segment (..), SourceNode (..), SrcSpan (..))
 
 cacheMagic :: ByteString
-cacheMagic = "GOLEM_GALLEY_PAGINATE_V1"
+cacheMagic = "GOLEM_GALLEY_PAGINATE_V2"
 
 data PaginateCheckpoint = PaginateCheckpoint
   { pcSection :: !Int,

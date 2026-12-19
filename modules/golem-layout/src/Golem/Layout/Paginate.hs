@@ -63,6 +63,7 @@ where
 
 import Control.Applicative ((<|>))
 import Data.Bifunctor (bimap)
+import Data.IntSet qualified as IntSet
 import Data.List (groupBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -141,7 +142,7 @@ paginateHardPrefixes breaking hard avoid held maxLines separatorLines base capac
       final = closePage env (placeAll env (initialState env) flows)
       done = reverse (sDone final)
       -- controls not met in a column that made no output go with the last column
-      leftover = sUnmet final
+      leftover = reverse (sUnmet final)
    in case reverse done of
         [] -> [PageOut 1 0 False [] [] [] [] [] base [] capacity leftover [] []]
         lastPage : earlier -> withSections (sSections final) (reverse (lastPage {poUnmet = poUnmet lastPage <> leftover} : earlier))
@@ -167,7 +168,7 @@ paginateHardPrefixesOptCached prevCache optCfg balance breaking hard avoid held 
                  in snd (goIntervals (initialState env) Map.empty intervals)
           (final, cps) = placeAllWithCache step (\e s -> closePage e (placeAll e s [])) env prevCache ((initialState env) {sPageShortfall = shortfalls}) flows
           done = reverse (sDone final)
-          leftover = sUnmet final
+          leftover = reverse (sUnmet final)
           pages = case reverse done of
             [] -> [PageOut 1 0 False [] [] [] [] [] base [] capacity leftover [] []]
             lastPage : earlier -> withSections (sSections final) (reverse (lastPage {poUnmet = poUnmet lastPage <> leftover} : earlier))
@@ -195,7 +196,7 @@ paginateHardPrefixesBalancedWith shortfalls balance breaking hard avoid held max
           initSt = (initialState env) {sPageShortfall = shortfalls}
           (final0, checkpoints, closedByBreak) = placeAllTracked env Map.empty Set.empty initSt flows
           final = closePage env final0
-          leftover = sUnmet final
+          leftover = reverse (sUnmet final)
           done = reverse (sDone final)
           rawPages = case reverse done of
             [] -> [PageOut 1 0 False [] [] [] [] [] base [] capacity leftover [] []]
@@ -370,7 +371,7 @@ tryBalanceGrid env target@(p, fl) origCols cpSt cpFlows h =
       finalNewCols = case reverse newCols of
         lastC : earlier
           | isLastBookPage || all (`elem` origUnmets) (sUnmet resSt) ->
-              reverse (lastC {poUnmet = poUnmet lastC <> sUnmet resSt} : earlier)
+              reverse (lastC {poUnmet = poUnmet lastC <> reverse (sUnmet resSt)} : earlier)
         _ -> newCols
       colsLimit = case origCols of
         (c : _) -> csColumns (poColumnSet c)
@@ -714,7 +715,7 @@ checkNoBreak st = case sNoBreak st of
   ws@((_, p, c, n, (k, linesOnly)) : _) ->
     let linesIn = sum . map (slotLineCount linesOnly . snd) . drop n
         added
-          | (sPage st, sColumn st) == (p, c) = linesIn (sSlots st)
+          | (sPage st, sColumn st) == (p, c) = let slots = sSlots st in sum (map (slotLineCount linesOnly . snd) (take (max 0 (length slots - n)) slots))
           | otherwise = maximum (0 : [linesIn (poSlots po) | po <- sDone st, poNumber po == p, poColumn po == c])
         met = added >= max 1 k
      in (if met then st else foldl' (\s' (u, _, _, _, _) -> addUnmet u s') st ws) {sNoBreak = []}
@@ -932,7 +933,7 @@ placeCodeFromStep targetP env st ident c@(g, cap0, first, cont) isFirst ls =
             l0 = maybe 0 lbId (listToMaybe part)
             st1
               | all (null . lbNotes) part = putSlot st n (SCode l0 k n) (concatMap lbLabels part) (concatMap lbMarks part)
-              | otherwise = (putBlock env st n part) {sSlots = sSlots st <> [(sUsed st, SCode l0 k n)], sHeadingOnly = False}
+              | otherwise = (putBlock env st n part) {sSlots = (sUsed st, SCode l0 k n) : sSlots st, sHeadingOnly = False}
          in -- the next part past the frame in the column, or in the next column
             if null rest
               then Right st1
@@ -1385,7 +1386,7 @@ data ResumeGridKey
   | RKLines !Int !Int !Keep !Bool !Int
   | RKStanza !Int !Int !Keep !Bool !Int !Int
   | RKCode !Int !Int !Bool !Int
-  deriving stock (Eq)
+  deriving stock (Eq, Ord)
 
 resumeGridKey :: [ResumeGrid] -> Maybe ResumeGridKey
 resumeGridKey [] = Nothing
@@ -1402,6 +1403,7 @@ data DPKeyGrid = DPKeyGrid
     dpgColumn :: !Int,
     dpgUsed :: !Int,
     dpgNoteLines :: !Int,
+    dpgRemaining :: !(Maybe ResumeGridKey),
     dpgSlots :: ![(Int, Slotted)],
     dpgNotes :: ![(NoteId, Int, Int)],
     dpgDeferred :: ![Flow],
@@ -1426,10 +1428,9 @@ data DPKeyGrid = DPKeyGrid
     dpgCapacity :: !Int,
     dpgNextCapacity :: !(Maybe Int),
     dpgAfterPageFigure :: !Bool,
-    dpgLeftSpreadLines :: !(Maybe (Int, Int)),
-    dpgRemaining :: !(Maybe ResumeGridKey)
+    dpgLeftSpreadLines :: !(Maybe (Int, Int))
   }
-  deriving stock (Eq)
+  deriving stock (Eq, Ord)
 
 dpKeyGrid :: Bool -> Maybe (Int, Int) -> St -> [ResumeGrid] -> DPKeyGrid
 dpKeyGrid balSpreads leftSpread st remItems =
@@ -1487,7 +1488,7 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                   Left (s', r') -> (False, s', r')
                   Right s' -> (True, s', [])
                 newPages = reverse (take (length (sDone st1) - prevCount) (sDone st1))
-                unmets = concatMap poUnmet newPages <> [u | finished, u <- sUnmet st1]
+                unmets = concatMap poUnmet newPages <> [u | finished, u <- reverse (sUnmet st1)]
                 (origins', figCost) = foldl' accountPage (sDeferredOrigins st1, 0) newPages
                 origins'' = if finished then foldl' dropUnplaced origins' (sUnmet st1) else origins'
                 empties = sColumnEmpties st1
@@ -1496,7 +1497,7 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                   if finished
                     then sum [e * e | (pg, e) <- empties, pg /= maxP]
                     else sum [e * e | (_, e) <- empties]
-                pageNums = Map.keys (Map.fromList [(poNumber c, ()) | c <- newPages])
+                pageNums = IntSet.toAscList (IntSet.fromList [poNumber c | c <- newPages])
                 bodyMap = Map.fromListWith (+) (sColumnBodyLines st1)
                 pageBodies = [(pg, Map.findWithDefault 0 pg bodyMap) | pg <- pageNums]
                 (leftSpread', spreadCost) = accountSpreadMismatch optCfg finished maxP leftSpread0 pageBodies

@@ -45,7 +45,7 @@ import Golem.Project.Style.Types (KeepParts, PageBreakingMode (..))
 import Golem.Syntax (SrcSpan)
 
 data NoteBody = NoteBody {nbId :: !NoteId, nbLines :: !Int}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 data LineBox = LineBox
   { lbId :: !Int,
@@ -58,14 +58,14 @@ data LineBox = LineBox
     pagination does not read it
     -} lbOverhang :: !Sp
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 {- | How a paragraph is broken between columns (docs/adr/0261): the
 fewest lines (verse lines of a stanza) of its first and last parts, and
 whether it is not broken at all.
 -}
 data Keep = Keep {kFirst :: !Int, kLast :: !Int, kAll :: !Bool}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 -- | The rule before docs/adr/0261: no first or last line alone, broken anywhere.
 defaultKeep :: Keep
@@ -78,10 +78,10 @@ style with page-break, by its span.
 
 -- | The first or the last part of a paragraph broken between columns (docs/adr/0261).
 data Part = FirstPart | LastPart
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 data StartOf = OfSection !Int | OfParagraph !SrcSpan
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 type Flow = FlowAt Int
 
@@ -216,7 +216,7 @@ data FlowAt position
     column; dropped at the top of a column
     -}
     FBlank !SrcSpan !Int
-  deriving stock (Eq, Show, Functor)
+  deriving stock (Eq, Ord, Show, Functor)
 
 {- | What a ruled block holds (golem-driver ADR 0027): the lines of a
 paragraph, or a heading (recto, grid lines, lines) as 'FHeading'.
@@ -226,7 +226,7 @@ type RuledBody = RuledBodyAt Int
 data RuledBodyAt position
   = RuledLines !Keep ![LineBox]
   | RuledHeading {rhRecto :: !Bool, rhSpan :: !position, rhLines :: ![LineBox]}
-  deriving stock (Eq, Show, Functor)
+  deriving stock (Eq, Ord, Show, Functor)
 
 {- | A rule placed in a column (golem-driver ADR 0027): the block it
 belongs to, whether it is the rule before, and the place of the start of
@@ -234,7 +234,7 @@ its weight across the lines in sp from the start of the em box of the
 first grid line of the page (negative out of the column).
 -}
 data PlacedRule = PlacedRule {prId :: !Int, prBefore :: !Bool, prAt :: !Sp}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 {- | A set of columns (docs/adr ADR 0025): from which grid line of the
 page, how many columns, of which measure and gap.
@@ -251,7 +251,7 @@ data ColumnSetAt position = ColumnSet
     -- | the grid line of the page where the columns start, from 0
     csFirstLine :: !position
   }
-  deriving stock (Eq, Show, Functor)
+  deriving stock (Eq, Ord, Show, Functor)
 
 data Slotted
   = SLine !Int
@@ -263,7 +263,7 @@ data Slotted
     SHeading !Int !Int
   | -- | a part of a code block: its first row, how many rows it has and the grid lines it takes (golem-driver ADR 0017)
     SCode !Int !Int !Int
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 -- | How a heading sits on the line grid (golem-driver ADR 0003).
 data HeadingBlock = HeadingBlock
@@ -317,7 +317,7 @@ data AdjustLimit
     AdjustLinesPlaced
   | -- | a column keeps at least one line
     AdjustOneLine
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 -- | A manual control of page breaks that could not be met (docs/adr ADR 0030).
 data Unmet
@@ -361,7 +361,7 @@ data Unmet
     paragraph, the lines asked for and the lines placed
     -}
     ShortPart !Part !Int !Int !Int
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 -- | The part of a table on a page, in grid lines.
 type TableSegment = TableSegmentAt Int
@@ -373,7 +373,7 @@ data TableSegmentAt position = TableSegment
     tsHeaderEnd :: !(Maybe position),
     tsLast :: !position
   }
-  deriving stock (Eq, Show, Functor)
+  deriving stock (Eq, Ord, Show, Functor)
 
 {- | The part of a box in a column (docs/adr/0271): the box, and the first
 and the last grid line it takes, the grid lines before its first line
@@ -386,7 +386,7 @@ data BoxSegmentAt position = BoxSegment
     bsFirst :: !position,
     bsLast :: !position
   }
-  deriving stock (Eq, Show, Functor)
+  deriving stock (Eq, Ord, Show, Functor)
 
 {- | The areas of a column that a block that cannot be shortened (a table,
 a code block or a figure) is not placed over (root ADR 0456): for the

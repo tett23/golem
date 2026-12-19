@@ -53,6 +53,7 @@ library
                     Golem.Layout.Paginate.Cache
                     Golem.Layout.FreeGeometry
                     Golem.Layout.Paginate.Decide
+                    Golem.Layout.Paginate.Optimize
                     Golem.Layout.Paginate.Physical
                     Golem.Layout.Paginate.State
                     Golem.Layout.Ruby
@@ -63,7 +64,6 @@ library
   other-modules:    Golem.Layout.Hyphenation.Embed
                     Golem.Layout.Orientation.Table
                     Golem.Layout.Paginate.BookParts
-                    Golem.Layout.Paginate.Optimize
                     Golem.Layout.Paginate.Types
   build-depends:
     , base               >=4.20 && <4.21

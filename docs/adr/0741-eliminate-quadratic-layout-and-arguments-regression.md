@@ -1,6 +1,6 @@
 # ADR 0741: 改ページ DP と状態構築の二乗計算を解消し、arguments 回帰を改善する
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

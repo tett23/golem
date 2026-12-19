@@ -63,7 +63,7 @@ import Codec.CBOR.Read (deserialiseFromBytes)
 import Codec.CBOR.Term (Term (..), decodeTerm, encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
 import Control.Concurrent.MVar (MVar, modifyMVar, newMVar, readMVar, withMVar)
-import Control.Exception (bracket, evaluate)
+import Control.Exception (SomeException, bracket, evaluate, try)
 import Control.Monad (unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -81,7 +81,8 @@ import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Data.Word (Word32)
+import Data.Unique (hashUnique, newUnique)
+import Data.Word (Word32, Word8)
 import Foreign.C.Types (CInt (..), CSize (..), CUChar, CUIntPtr (..))
 import Foreign.Marshal.Alloc (alloca, mallocBytes)
 import Foreign.Marshal.Utils (copyBytes)
@@ -91,13 +92,14 @@ import Golem.Emet.Embed.Prelude
 import Golem.Emet.Host (BookSettings (..), EmbedValue (..), Handlers (..), noHandlers, settingConstructor)
 import Golem.Emet.IR (decodeBlocksValue, decodeInlinesValue, emptyCarried)
 import Golem.Syntax (Diagnostic, FileId (..), Severity (..), diagnostic, mkSpan)
+import Golem.Syntax.Sha256 (sha256)
 import Numeric.Natural (Natural)
 import Peg.Grammar.Check qualified as PGCheck
 import Peg.Grammar.Interpret qualified as PGInterp
 import Peg.Grammar.Parser qualified as PGParser
 import Peg.Grammar.Templates qualified as PGTemplates
 import Peg.Runtime.Entry qualified as PREntry
-import System.Directory (doesDirectoryExist, doesFileExist, listDirectory)
+import System.Directory (XdgDirectory (..), createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getXdgDirectory, listDirectory, renameFile)
 import System.Environment (getExecutablePath, lookupEnv, setEnv)
 import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.IO.Unsafe (unsafePerformIO)
@@ -1297,8 +1299,48 @@ parserInitLock :: MVar Bool
 parserInitLock = unsafePerformIO (newMVar False)
 
 {-# NOINLINE globalParserState #-}
-globalParserState :: IORef (Maybe (PGInterp.Interpreter, IORef (Map ByteString (Int, ByteString))))
+globalParserState :: IORef (Maybe (PGInterp.Interpreter, Maybe FilePath, IORef (Map ByteString (Int, ByteString))))
 globalParserState = unsafePerformIO (newIORef Nothing)
+
+sha256Hex :: ByteString -> String
+sha256Hex bs = concatMap byteHex (BS.unpack (sha256 bs))
+  where
+    hexDigit :: Word8 -> Char
+    hexDigit n
+      | n < 10 = toEnum (fromEnum '0' + fromIntegral n)
+      | otherwise = toEnum (fromEnum 'a' + fromIntegral (n - 10))
+    byteHex w = [hexDigit (w `div` 16), hexDigit (w `mod` 16)]
+
+resolveCstCacheDir :: ByteString -> IO (Maybe FilePath)
+resolveCstCacheDir gramBytes = do
+  let gramKey = sha256Hex gramBytes
+  eDir <- try @SomeException $ do
+    base <- getXdgDirectory XdgCache ("golem" </> "emet-cst-v1" </> gramKey)
+    createDirectoryIfMissing True base
+    pure base
+  pure (either (const Nothing) Just eDir)
+
+readDiskCst :: FilePath -> ByteString -> IO (Maybe (Int, ByteString))
+readDiskCst dir srcBs = do
+  let path = dir </> (sha256Hex srcBs <> ".cbor")
+  eBytes <- try @SomeException (BS.readFile path)
+  pure $ case eBytes of
+    Right raw
+      | Just (codeW, payload) <- BS.uncons raw,
+        codeW <= 2 ->
+          Just (fromIntegral codeW, payload)
+    _ -> Nothing
+
+writeDiskCst :: FilePath -> ByteString -> (Int, ByteString) -> IO ()
+writeDiskCst dir srcBs (code, cborBs) =
+  when (code >= 0 && code <= 2) $ do
+    let path = dir </> (sha256Hex srcBs <> ".cbor")
+    _ <- try @SomeException $ do
+      u <- newUnique
+      let tmpPath = path <> ".tmp." <> show (hashUnique u)
+      BS.writeFile tmpPath (BS.cons (fromIntegral code) cborBs)
+      renameFile tmpPath path
+    pure ()
 
 hsParseCallback :: ParserCallback
 hsParseCallback srcPtr srcLen outPtr outLen = do
@@ -1308,10 +1350,10 @@ hsParseCallback srcPtr srcLen outPtr outLen = do
       poke outPtr nullPtr
       poke outLen 0
       pure 2
-    Just (ip, cstCache) -> inProcessParser ip cstCache srcPtr srcLen outPtr outLen
+    Just (ip, mCacheDir, cstCache) -> inProcessParser ip mCacheDir cstCache srcPtr srcLen outPtr outLen
 
-inProcessParser :: PGInterp.Interpreter -> IORef (Map ByteString (Int, ByteString)) -> ParserCallback
-inProcessParser ip cstCache srcPtr srcLen outPtr outLen = do
+inProcessParser :: PGInterp.Interpreter -> Maybe FilePath -> IORef (Map ByteString (Int, ByteString)) -> ParserCallback
+inProcessParser ip mCacheDir cstCache srcPtr srcLen outPtr outLen = do
   if srcPtr == nullPtr
     then pure 2
     else do
@@ -1320,7 +1362,15 @@ inProcessParser ip cstCache srcPtr srcLen outPtr outLen = do
       (code, cborBs) <- case Map.lookup bs cache of
         Just cached -> pure cached
         Nothing -> do
-          let res = PREntry.parseCborCst (PGInterp.interpretRecover ip Nothing) (PGInterp.interpreterKindName ip) bs
+          diskHit <- case mCacheDir of
+            Just dir -> readDiskCst dir bs
+            Nothing -> pure Nothing
+          res <- case diskHit of
+            Just cached -> pure cached
+            Nothing -> do
+              let parsed = PREntry.parseCborCst (PGInterp.interpretRecover ip Nothing) (PGInterp.interpreterKindName ip) bs
+              for_ mCacheDir (\dir -> writeDiskCst dir bs parsed)
+              pure parsed
           when (Map.size cache < 256) $ do
             let !key = BS.copy bs
             writeIORef cstCache (Map.insert key res cache)
@@ -1354,8 +1404,9 @@ ensureInProcessParser = do
               case PGParser.parseGrammar gramTxt >>= PGTemplates.expandTemplates >>= \g -> PGCheck.check g >>= \a -> snd (PGInterp.interpreterIgnoringPredicates g a) of
                 Left _ -> pure (False, False)
                 Right ip -> do
+                  mCacheDir <- resolveCstCacheDir gramBytes
                   cstCache <- newIORef Map.empty
-                  writeIORef globalParserState (Just (ip, cstCache))
+                  writeIORef globalParserState (Just (ip, mCacheDir, cstCache))
                   rc <- c_setParserCallback c_hsParseCallback
                   if rc == 0
                     then pure (True, True)

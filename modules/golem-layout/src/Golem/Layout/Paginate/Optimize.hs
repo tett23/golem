@@ -15,7 +15,8 @@ module Golem.Layout.Paginate.Optimize
 where
 
 import Data.List (minimumBy, sortOn)
-import Data.Ord (comparing)
+import Data.Map.Strict qualified as Map
+import Data.Ord (Down (..), comparing)
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate.Types (ColumnSetAt (..), FlowAt (..), PageOptConfig (..))
 
@@ -59,17 +60,13 @@ splitIntervals baseSet = go (csColumns baseSet) (csColumns baseSet) []
 {- | Merge nodes with equal DP keys, keeping the best by 'dpRank', then
 cap to @maxStates@ while always preserving the all-greedy (@d = 0@) path.
 -}
-pruneLayer :: (Eq key) => Int -> [DPNode key st out] -> [DPNode key st out]
+pruneLayer :: (Ord key) => Int -> [DPNode key st out] -> [DPNode key st out]
 pruneLayer maxStates nodes =
-  let merged = foldl' insertMerged [] nodes
-      insertMerged acc n = case break (\m -> dpKey m == dpKey n) acc of
-        (before, m : after) ->
-          let better = if dpRank n < dpRank m then n else m
-           in -- If one is greedy and lost strictly on rank, we only drop it because
-              -- the winner has the exact same future key and strictly better rank.
-              before <> (better : after)
-        (_, []) -> n : acc
-      sorted = sortOn dpRank merged
+  let pick (_, newRank, newNode) (oldIdx, oldRank, oldNode)
+        | newRank < oldRank = (oldIdx, newRank, newNode)
+        | otherwise = (oldIdx, oldRank, oldNode)
+      mergedMap = Map.fromListWith pick [(dpKey n, (idx, dpRank n, n)) | (idx, n) <- zip [0 :: Int ..] nodes]
+      sorted = [n | (_, _, n) <- sortOn (\(idx, r, _) -> (r, Down idx)) (Map.elems mergedMap)]
    in if length sorted <= maxStates
         then sorted
         else
@@ -86,22 +83,21 @@ pickWinner = minimumBy (comparing dpRank)
 
 -- | Run breadth-first DP per page until all states finish the interval.
 solveInterval ::
-  (Eq key) =>
+  (Ord key) =>
   Int ->
   (DPNode key st out -> ([DPNode key st out], [DPNode key st out])) ->
   DPNode key st out ->
   DPNode key st out
-solveInterval maxStates expand initial = go [] [initial]
+solveInterval maxStates expand initial = go [] maxBound [initial]
   where
-    go finished [] = pickWinner finished
-    go finished active =
+    go finRev _ [] = pickWinner (reverse finRev)
+    go finRev bestPages active =
       let expanded = map expand active
-          fin' = finished <> concatMap fst expanded
-          bestPages = case fin' of
-            [] -> maxBound
-            _ -> minimum (map dpPages fin')
-          cont' = pruneLayer maxStates [n | n <- concatMap snd expanded, dpPages n < bestPages]
-       in go fin' cont'
+          newFin = concatMap fst expanded
+          finRev' = foldl' (flip (:)) finRev newFin
+          bestPages' = foldl' (\acc n -> min acc (dpPages n)) bestPages newFin
+          cont' = pruneLayer maxStates [n | n <- concatMap snd expanded, dpPages n < bestPages']
+       in go finRev' bestPages' cont'
 
 {- | Spread index of a physical page (root ADR 0656): page 1 is 0, pages
 2-3 are 1, pages 4-5 are 2, and so on.

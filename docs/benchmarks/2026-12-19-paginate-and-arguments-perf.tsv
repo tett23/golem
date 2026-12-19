@@ -1,0 +1,14 @@
+case	variant	real_s	root_s	evaluate_s	pdf_prepare_s	pdf_layout_s	pdf_embed_s	pdf_write_s	rss_mb	rts_alloc_mb	gcs
+manual	before	18.348	18.190	3.088	12.718	8.187	1.804	1.624	-	61879.1	103
+manual	after	17.285	17.158	2.938	11.760	7.390	1.452	1.713	-	56088.3	94
+longp-n25	before	1.09	0.973	0.005	0.913	-	-	0.027	1453.1	-	-
+longp-n25	after	3.47	0.934	0.009	0.845	-	-	0.046	1452.6	-	-
+longp-n50	before	3.99	3.805	0.008	3.733	-	-	0.038	3856.5	-	-
+longp-n50	after	3.54	3.376	0.008	3.277	-	-	0.046	3856.9	-	-
+longp-n100	before	23.14	22.284	0.013	22.107	-	-	0.078	9789.6	-	-
+longp-n100	after	27.92	27.119	0.015	26.948	-	-	0.088	12440.2	-	-
+check-single-book-emet	before	1.37	-	-	-	-	-	-	-	-	-
+check-single-book-emet	after-cold	1.61	-	-	-	-	-	-	-	-	-
+check-single-book-emet	after-warm	0.39	-	-	-	-	-	-	-	-	-
+arguments-check-46	after-cold-start	38.013	-	-	-	-	-	-	-	-	-
+arguments-check-46	after-warm	35.333	-	-	-	-	-	-	-	-	-

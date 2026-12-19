@@ -9,9 +9,14 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate
+import Golem.Layout.Paginate.Decide qualified as Decide
+import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer)
 import Golem.Layout.Paginate.Physical
+import Golem.Layout.Paginate.Physical qualified as Physical
+import Golem.Layout.Paginate.State qualified as State
 import Golem.Length (Sp (..))
-import Golem.Project.Style.Types (PageBreakingMode (..))
+import Golem.Project.Style.Types (KeepParts (..), PageBreakingMode (..))
+import Golem.Syntax (FileId (..), mkSpan)
 import PaginateFixtures (breakingBefore, noAvoid)
 import PaginateInvariants (breaches)
 import Test.Tasty
@@ -329,5 +334,118 @@ pageBreakingOptTests =
             ofPages = optFree spreadOptConfig cfg freeFlows
             gfPages = greedyFree cfg freeFlows
         assertBool "I1 (free): spread optimal pageCount <= greedy" (pageCount ofPages <= pageCount gfPages)
-        assertBool "I4 (free): page count matches" (pageCount ofPages == pageCount gfPages)
+        assertBool "I4 (free): page count matches" (pageCount ofPages == pageCount gfPages),
+      testCase "root ADR 0741 I1: fitting and fittingWrapped match reference results on boundary inputs" $ do
+        let sp0 = mkSpan (FileId 0) 0 0
+            sp1 = mkSpan (FileId 0) 1 2
+            note1 = NoteBody (NoteId sp0 1) 2
+            note2 = NoteBody (NoteId sp1 2) 3
+            mkLine i ns = LineBox i ns [] [] 0
+            gridEnv c = State.Env maxBound 1 (ColumnSet 1 0 0 0) KeepColumn Nothing c Set.empty noAvoid Map.empty breakingBefore
+            refGrid env st ls =
+              length
+                ( takeWhile
+                    id
+                    ( snd
+                        ( foldl'
+                            ( \((u, nl), acc) l ->
+                                let noteLines = sum (map nbLines (lbNotes l))
+                                    sep = if nl == 0 && noteLines > 0 then State.envSeparator env else 0
+                                    u' = u + 1
+                                    nl' = nl + noteLines + sep
+                                    ok = u' + nl' <= State.cap env st && u' <= State.bodyMax env st && (null acc || last acc)
+                                 in ((u', nl'), acc <> [ok])
+                            )
+                            ((State.sUsed st, State.sNoteLines st), [])
+                            ls
+                        )
+                    )
+                )
+            gridCases :: [(String, State.Env, [LineBox], Int)]
+            gridCases =
+              [ ("empty", gridEnv 10, [], 0),
+                ("first-does-not-fit", gridEnv 0, [mkLine 1 []], 0),
+                ("exact-fit", gridEnv 3, [mkLine 1 [], mkLine 2 [], mkLine 3 []], 3),
+                ("last-overflows", gridEnv 3, [mkLine 1 [], mkLine 2 [], mkLine 3 [], mkLine 4 []], 3),
+                ("mixed-notes-fit-and-overflow", gridEnv 6, [mkLine 1 [note1], mkLine 2 [], mkLine 3 [note2]], 2),
+                ("first-note-overflows", gridEnv 3, [mkLine 1 [note1], mkLine 2 []], 0)
+              ]
+        forM_ gridCases $ \(label, env, ls, expected) -> do
+          let st = State.initialState env
+          assertEqual ("Decide.fitting " <> label) expected (Decide.fitting env st ls)
+          assertEqual ("Decide.fitting ref " <> label) (refGrid env st ls) (Decide.fitting env st ls)
+        let cfgCap = freeCfg 1
+            stFree = Physical.initial (cfgCap 64)
+            freeCases =
+              [ ("empty", cfgCap 64, [], 0),
+                ("first-does-not-fit", cfgCap 10, [mkLine 1 []], 0),
+                ("exact-fit", cfgCap 48, [mkLine 1 [], mkLine 2 [], mkLine 3 []], 3),
+                ("last-overflows", cfgCap 48, [mkLine 1 [], mkLine 2 [], mkLine 3 [], mkLine 4 []], 3),
+                ("mixed-notes", cfgCap 96, [mkLine 1 [note1], mkLine 2 [], mkLine 3 [note2]], 2)
+              ]
+        forM_ freeCases $ \(label, cfg, ls, expected) -> do
+          let actual = Physical.fitting cfg (Physical.initial cfg) ls
+          assertEqual ("Physical.fitting " <> label) expected actual
+        let wrappedCfg = (cfgCap 80) {physicalWrappedBefore = Map.fromList [(2, 16)]}
+            wrappedCases =
+              [ ("empty", 32, [], 0),
+                ("figure-blocks-first", 96, [mkLine 1 []], 0),
+                ("fits-with-gap", 0, [mkLine 1 [], mkLine 2 [], mkLine 3 []], 3),
+                ("overflow-with-note", 32, [mkLine 1 [note1], mkLine 2 []], 1)
+              ]
+        forM_ wrappedCases $ \(label, figEnd, ls, expected) -> do
+          let actual = Physical.fittingWrapped wrappedCfg stFree figEnd ls
+          assertEqual ("Physical.fittingWrapped " <> label) expected actual,
+      testCase "root ADR 0741 I2: reversed State accumulation produces identical PageOut order" $ do
+        let spA = mkSpan (FileId 0) 1 2
+            spB = mkSpan (FileId 0) 3 4
+            spC = mkSpan (FileId 0) 5 6
+            n1 = NoteBody (NoteId spA 1) 1
+            n2 = NoteBody (NoteId spB 2) 1
+            n3 = NoteBody (NoteId spC 3) 4
+            l1 = LineBox 1 [n1] ["lab-1"] [spA] 0
+            l2 = LineBox 2 [n2] ["lab-2a", "lab-2b"] [spB] 0
+            l3 = LineBox 3 [n3] ["lab-3"] [spC] 0
+            h1 = LineBox 4 [] ["lab-h"] [spC] 0
+            env = State.Env maxBound 1 (ColumnSet 1 0 0 0) KeepColumn Nothing 8 Set.empty noAvoid Map.empty breakingBefore
+            emptySt = State.initialState env
+        null (State.sDone (State.closePage env emptySt)) @?= True
+        let st1 = State.putLine env emptySt l1
+            st2 = State.putLine env st1 l2
+            st3 = State.putLine env st2 l3
+            st4 = State.putBlock env st3 6 [h1]
+            st5 = State.addUnmet (UnmetNoBreak spA) st4
+            closed = State.closePage env st5
+        case State.sDone closed of
+          [po] -> do
+            poSlots po @?= [(0, SLine 1), (1, SLine 2), (2, SLine 3), (3, SHeading 4 1)]
+            poFootnotes po @?= [(NoteId spA 1, 0, 1), (NoteId spB 2, 0, 1), (NoteId spC 3, 0, 2)]
+            poLabels po @?= ["lab-1", "lab-2a", "lab-2b", "lab-3", "lab-h"]
+            poMarks po @?= [spA, spB, spC, spC]
+            poUnmet po @?= [TallHeading 4 6 0, UnmetNoBreak spA]
+          other -> assertFailure ("expected single PageOut: " <> show other),
+      testCase "root ADR 0741 I3: pruneLayer keeps minimum dpRank and preserves tie-breaking order" $ do
+        let mkNode :: Int -> String -> Int -> Int -> [Int] -> Bool -> DPNode Int String ()
+            mkNode k st pgs cost dRev greedy = DPNode k st pgs cost dRev [] greedy []
+            -- Same key 1: nodes with different ranks (dpDRev is reversed by dpRank) and ties on best rank (first seen "tie-first" must win).
+            nodes =
+              [ mkNode 2 "other" 2 10 [0] False,
+                mkNode 1 "worse" 2 20 [0] False,
+                mkNode 1 "tie-first" 2 5 [1, 0] True,
+                mkNode 1 "tie-second" 2 5 [1, 0] False,
+                mkNode 1 "worse-d" 2 5 [0, 1] False
+              ]
+            pruned = pruneLayer 64 nodes
+            byKey1 = [dpState n | n <- pruned, dpKey n == 1]
+        byKey1 @?= ["tie-first"]
+        -- Verify greedy preservation when capped below the greedy node's rank position.
+        let cappedNodes =
+              [ mkNode 10 "best-1" 1 1 [0] False,
+                mkNode 20 "best-2" 1 2 [0] False,
+                mkNode 30 "greedy" 1 9 [0] True
+              ]
+            capped = pruneLayer 2 cappedNodes
+        length capped @?= 2
+        map dpState capped @?= ["best-1", "greedy"]
+        any dpIsGreedy capped @?= True
     ]

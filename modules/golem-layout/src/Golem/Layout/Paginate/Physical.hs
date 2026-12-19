@@ -34,6 +34,8 @@ module Golem.Layout.Paginate.Physical
     beginPhysicalWrap,
     beginPhysicalWrapAfter,
     endPhysicalWrap,
+    fitting,
+    fittingWrapped,
     trialParagraphPart,
     trialParagraphPartLimit,
   )
@@ -166,7 +168,7 @@ data PendingRule = PendingRule
     pendingPitch :: !Sp,
     pendingFace :: !Sp
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 -- | The end of the face of the block whose rule after waits.
 pendingFaceEnd :: PendingRule -> Sp
@@ -180,7 +182,7 @@ data Waiting
     WaitingSpread !Int ![Data.Text.Text] ![Golem.Syntax.SrcSpan]
   | -- | a split figure waiting whole: its parts, each a 'WaitingFigure' (root ADR 0623)
     WaitingSplit ![Waiting]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 waitingIds :: Waiting -> [Int]
 waitingIds = \case
@@ -631,30 +633,43 @@ splitNotes = go
 
 -- | Number of consecutive lines whose boxes and newly referenced notes fit.
 fitting :: PhysicalSettings -> PhysicalState -> [LineBox] -> Int
-fitting cfg st = length . takeWhile id . snd . foldl' step ((psUsed st + if empty st then 0 else psPendingSpace st, psNotesUsed st), [])
+fitting cfg st = go 0 (psUsed st + if empty st then 0 else psPendingSpace st) (psNotesUsed st)
   where
-    step ((used, notesUsed), oks) line =
+    lim = limit cfg st
+    bm = bodyMaxSp cfg st
+    sep0 = physicalSeparator cfg
+    pitch0 = physicalPagePitch cfg
+    go !n !_ !_ [] = n
+    go !n !used !notesUsed (line : rest) =
       let pitch = pitchOf cfg line
           notes = sum (map nbLines (lbNotes line))
-          sep = if notes > 0 && notesUsed == 0 then physicalSeparator cfg else 0
+          sep = if notes > 0 && notesUsed == 0 then sep0 else 0
           used' = used + pitch
-          notes' = notesUsed + sep + fromIntegral notes * physicalPagePitch cfg
-          ok = used' + notes' <= limit cfg st && used' <= bodyMaxSp cfg st && (null oks || last oks)
-       in ((used', notes'), oks <> [ok])
+          notes' = notesUsed + sep + fromIntegral notes * pitch0
+       in if used' + notes' <= lim && used' <= bm
+            then go (n + 1) used' notes' rest
+            else n
 
 fittingWrapped :: PhysicalSettings -> PhysicalState -> Sp -> [LineBox] -> Int
-fittingWrapped cfg st figureEnd = length . takeWhile id . snd . foldl' step ((psUsed st, psNotesUsed st), [])
+fittingWrapped cfg st figureEnd = go 0 (psUsed st) (psNotesUsed st)
   where
-    step ((used, notesUsed), oks) line =
-      let gap = Map.findWithDefault 0 (lbId line) (physicalWrappedBefore cfg)
+    lim = limit cfg st
+    sep0 = physicalSeparator cfg
+    pitch0 = physicalPagePitch cfg
+    wrappedBefore = physicalWrappedBefore cfg
+    go !n !_ !_ [] = n
+    go !n !used !notesUsed (line : rest) =
+      let gap = Map.findWithDefault 0 (lbId line) wrappedBefore
           notes = sum (map nbLines (lbNotes line))
-          separator = if notes > 0 && notesUsed == 0 then physicalSeparator cfg else 0
+          separator = if notes > 0 && notesUsed == 0 then sep0 else 0
           used' = used + gap + pitchOf cfg line
-          available = limit cfg st - max figureEnd used' - notesUsed - separator
-          fittingNotes = max 0 (min notes (fromInteger (unSp available `div` unSp (physicalPagePitch cfg))))
-          notes' = notesUsed + (if fittingNotes == 0 then 0 else separator + fromIntegral fittingNotes * physicalPagePitch cfg)
-          ok = max figureEnd used' + notesUsed + (if notes > 0 then separator + physicalPagePitch cfg else 0) <= limit cfg st && (null oks || last oks)
-       in ((used', notes'), oks <> [ok])
+       in if max figureEnd used' + notesUsed + (if notes > 0 then separator + pitch0 else 0) <= lim
+            then
+              let available = lim - max figureEnd used' - notesUsed - separator
+                  fittingNotes = max 0 (min notes (fromInteger (unSp available `div` unSp pitch0)))
+                  notes' = notesUsed + (if fittingNotes == 0 then 0 else separator + fromIntegral fittingNotes * pitch0)
+               in go (n + 1) used' notes' rest
+            else n
 
 putWrappedLine :: PhysicalSettings -> Sp -> PhysicalState -> LineBox -> Either PhysicalFailure PhysicalState
 putWrappedLine cfg figureEnd st line = do
@@ -754,14 +769,19 @@ trialParagraphPartLimit cfg region prefixLimit keep0 start0 cursor0 rows0 = do
       | activeWrapEnd region st == 0 = fitting cfg st rows
       | otherwise =
           let end = activeWrapEnd region st
-              step ((used, notesUsed), oks) line =
+              lim = limit cfg st
+              sep0 = physicalSeparator cfg
+              pitch0 = physicalPagePitch cfg
+              goFit !n !_ !_ [] = n
+              goFit !n !used !notesUsed (line : rest) =
                 let used' = used + pitchOf cfg line
                     notes = sum (map nbLines (lbNotes line))
-                    separator = if notes > 0 && notesUsed == 0 then physicalSeparator cfg else 0
-                    notes' = notesUsed + separator + fromIntegral notes * physicalPagePitch cfg
-                    ok = max end used' + notes' <= limit cfg st && (null oks || last oks)
-                 in ((used', notes'), oks <> [ok])
-           in length (takeWhile id (snd (foldl' step ((psUsed st + if empty st then 0 else psPendingSpace st, psNotesUsed st), []) rows)))
+                    separator = if notes > 0 && notesUsed == 0 then sep0 else 0
+                    notes' = notesUsed + separator + fromIntegral notes * pitch0
+                 in if max end used' + notes' <= lim
+                      then goFit (n + 1) used' notes' rest
+                      else n
+           in goFit 0 (psUsed st + if empty st then 0 else psPendingSpace st) (psNotesUsed st) rows
     go keep _ cursor [] = Right (PhysicalPlaced 0 cursor keep)
     go keep start cursor@(PhysicalCursor st) rows@(firstLine : _) = do
       let total = length rows
@@ -2610,7 +2630,7 @@ data ResumeFreeKey
   | RFKLines !Int !Keep !Bool !Int
   | RFKStanza !Int !Keep !Bool !Int !Int
   | RFKCode !Int !Bool !Bool !Int
-  deriving stock (Eq)
+  deriving stock (Eq, Ord)
 
 resumeFreeKey :: [ResumeFree] -> Maybe ResumeFreeKey
 resumeFreeKey [] = Nothing
@@ -2625,10 +2645,11 @@ resumeFreeKey (x : xs) =
 data DPKeyFree = DPKeyFree
   { dpfPage :: !Int,
     dpfColumn :: !Int,
-    dpfSet :: !(ColumnSetAt Sp),
-    dpfOuter :: !(ColumnSetAt Sp),
     dpfUsed :: !Sp,
     dpfNotesUsed :: !Sp,
+    dpfRemaining :: !(Maybe ResumeFreeKey),
+    dpfSet :: !(ColumnSetAt Sp),
+    dpfOuter :: !(ColumnSetAt Sp),
     dpfSlots :: ![(Sp, Slotted)],
     dpfNotes :: ![(NoteId, Int, Int)],
     dpfCarry :: ![(NoteId, Int, Int)],
@@ -2645,10 +2666,9 @@ data DPKeyFree = DPKeyFree
     dpfCapacity :: !Sp,
     dpfNextCapacity :: !(Maybe Sp),
     dpfAfterTurned :: !Bool,
-    dpfLeftSpreadLines :: !(Maybe (Int, Int)),
-    dpfRemaining :: !(Maybe ResumeFreeKey)
+    dpfLeftSpreadLines :: !(Maybe (Int, Int))
   }
-  deriving stock (Eq)
+  deriving stock (Eq, Ord)
 
 dpKeyFree :: Bool -> Maybe (Int, Int) -> PhysicalState -> [ResumeFree] -> DPKeyFree
 dpKeyFree balSpreads leftSpread st remItems =
@@ -2689,20 +2709,19 @@ solveFreeInterval ::
 solveFreeInterval cfg optCfg hasMore initSt ivFlows =
   let initItems = map RFFlow ivFlows
       initNode = DPNode (dpKeyFree balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 [] [] True []
-   in go [] [initNode]
+   in go [] maxBound [initNode]
   where
     shortfall = pocShortfall optCfg
     figWeight = pocFigureWeight optCfg
     balSpreads = pocBalanceSpreads optCfg
-    go finished [] = Right (pickWinner finished)
-    go finished active = do
+    go finRev _ [] = Right (pickWinner (reverse finRev))
+    go finRev bestPages active = do
       expanded <- mapM expand active
-      let fin' = finished <> concatMap fst expanded
-          bestPages = case fin' of
-            [] -> maxBound
-            _ -> minimum (map dpPages fin')
-          cont' = pruneLayer 64 [n | n <- concatMap snd expanded, dpPages n < bestPages]
-      go fin' cont'
+      let newFin = concatMap fst expanded
+          finRev' = foldl' (flip (:)) finRev newFin
+          bestPages' = foldl' (\acc n -> min acc (dpPages n)) bestPages newFin
+          cont' = pruneLayer 64 [n | n <- concatMap snd expanded, dpPages n < bestPages']
+      go finRev' bestPages' cont'
     expand node = do
       let (st0, rem0, leftSpread0) = dpState node
           p = psPage st0
@@ -2724,7 +2743,7 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
                   if finished
                     then sum [e * e | (pg, e) <- empties, pg /= maxP]
                     else sum [e * e | (_, e) <- empties]
-                pageNums = Map.keys (Map.fromList [(poNumber c, ()) | c <- newPages])
+                pageNums = IS.toAscList (IS.fromList [poNumber c | c <- newPages])
                 bodyMap = Map.fromListWith (+) (psColumnBodyHeight st1)
                 pitch = unSp (physicalPagePitch cfg)
                 pageBodies = [(pg, max 0 (fromInteger (unSp (Map.findWithDefault 0 pg bodyMap) `div` pitch))) | pg <- pageNums]

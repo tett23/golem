@@ -130,7 +130,7 @@ data CodeGeometry = CodeGeometry
     cgPitch :: !Sp,
     cgPadding :: !Sp
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Ord, Show)
 
 {- | The geometry of code of size @s@ and padding @pad@ on a grid of size
 @fs@ and pitch @p@: the rows keep the body's ratio of pitch to size, as
