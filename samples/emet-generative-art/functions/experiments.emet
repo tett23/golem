@@ -1,5 +1,4 @@
 import golem::layout::*
-import golem::types::*
 import "./shape.emet"
 
 -- A finished line width is measured after plate's 516 / 635 scale.

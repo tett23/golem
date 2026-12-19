@@ -1,7 +1,5 @@
 -- 章の扉の図。章の番号を種にして、型の矢印と λ の格子を描く。
 -- 座標の単位は pt で、図の大きさは 350 × 300 pt（版面の幅と同じ）である。
-import golem_host
-
 
 @block
 pub art :: Int -> Drawing

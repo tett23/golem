@@ -2,7 +2,6 @@
 -- The cover draws the minimal DFA of (a|b)*abb over a field of dots.
 -- Openers draw a chain of states whose length is the chapter number.
 -- Drawings start in a 600 by 440 coordinate space scaled to the column.
-import golem_host
 
 @block
 pub cover :: Drawing

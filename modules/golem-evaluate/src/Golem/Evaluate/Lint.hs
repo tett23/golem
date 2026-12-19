@@ -55,7 +55,12 @@ lintProject profile noNotices verbose root = do
       (fid, _) <- Map.lookup file (epFileIds prog)
       src <- Map.lookup file (epSources prog)
       let off = lineOffset src (edLine ed) (edColumn ed)
-      pure (diagnostic (edCode ed) Error (mkSpan fid off off) (edMessage ed))
+          sev
+            | edCode ed `elem` ["E02109", "emet/E02109"] || edSeverity ed == "Notice" = Notice
+            | edSeverity ed == "Warning" = Warning
+            | edSeverity ed == "Info" = Info
+            | otherwise = Error
+      pure (diagnostic (edCode ed) sev (mkSpan fid off off) (edMessage ed))
     lineOffset :: Text -> Int -> Int -> Int
     lineOffset src line1 col1 =
       let ls = T.splitOn "\n" src

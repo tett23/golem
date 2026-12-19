@@ -409,8 +409,8 @@ fmtCrTests =
         assertEqual err' ExitSuccess code'
         lookup "f.emet" files'' @?= Just tidy
         -- the lint of .emet: helper is not used
-        assertEqual lerr (ExitFailure 1) lcode
-        assertBool lerr ("error[" `isInfixOf` lerr),
+        assertEqual lerr ExitSuccess lcode
+        assertBool lerr ("warning[emet/E07103]" `isInfixOf` lerr),
       testCase "golem fmt --check shows a chapter with a CR and rewrites nothing" $ do
         let files = [("manifest.toml", crManifest ["a.gm"]), ("a.gm", "本文。\r\n")]
         ([(code, out, err)], files') <- golemSteps files [["fmt", "--check"]]

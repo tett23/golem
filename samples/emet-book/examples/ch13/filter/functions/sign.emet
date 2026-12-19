@@ -1,5 +1,3 @@
-import golem_host
-
 -- ファイルの終わりに一段落を足すフィルタ
 @filter
 pub sign :: Blocks -> Blocks
