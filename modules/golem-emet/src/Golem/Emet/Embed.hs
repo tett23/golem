@@ -1371,9 +1371,9 @@ inProcessParser ip mCacheDir cstCache srcPtr srcLen outPtr outLen = do
               let parsed = PREntry.parseCborCst (PGInterp.interpretRecover ip Nothing) (PGInterp.interpreterKindName ip) bs
               for_ mCacheDir (\dir -> writeDiskCst dir bs parsed)
               pure parsed
-          when (Map.size cache < 256) $ do
+          when (Map.size cache < 2048) $ do
             let !key = BS.copy bs
-            writeIORef cstCache (Map.insert key res cache)
+            atomicModifyIORef' cstCache (\m -> if Map.size m < 2048 then (Map.insert key res m, ()) else (m, ()))
           pure res
       if BS.null cborBs
         then do
