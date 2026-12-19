@@ -1,17 +1,19 @@
 #!/bin/sh
 # Checks the fixtures of the PDF/X-4 file rules against the rule ledger
-# (acceptance criterion A2 of golem-pdf ADR 0017).
+# (acceptance criterion A2 of golem-pdf ADR 0017, refined by root ADR 0751).
 #
 #   x4-fixtures.sh [--all] [ROOT]
 #
 # modules/golem-pdf/test/x4-fixtures.tsv has the header 規則 fixture 期待 and
 # rows of a rule, a fixture of the golem-pdf test X4FixturesSpec and the
-# state 適合, 違反 or 非該当 the checker gives the rule on it; the test
-# checks the states. This script checks the other direction:
+# state 適合, 違反, 非該当 (or 判定不能 only for ADR-backed exception rules)
+# the checker gives the rule on it; the test checks the states and reasons.
+# This script checks the other direction:
 #   - every rule of the table is a file rule (ファイルの規則) of the ledger
 #     whose state is 確定 or 判定不能;
 #   - every rule of the table has a fixture that conforms and one that
-#     violates.
+#     violates, except ADR-backed partial-knowledge rules listed below, which
+#     instead require 適合, 判定不能, and 非該当.
 # With --all it also requires a fixture of every file rule of the ledger
 # that is 確定 or 判定不能; without it, it prints how many have none on
 # stdout. A2 holds when --all passes.
@@ -46,6 +48,9 @@ done | sort -u >"$RULES"
 awk -F '\t' -v all="$ALL" -v rules="$RULES" '
   BEGIN {
     while ((getline line < rules) > 0) { known[line] = 1; total++ }
+    # ADR-backed partial-knowledge rules without violating fixtures (root ADR 0751 I4):
+    # - X4-IDX-6.4.2.1-11: golem-pdf ADR 0021, root ADR 0751
+    undetermined_exc["X4-IDX-6.4.2.1-11"] = 1
     bad = 0
   }
   NR == 1 {
@@ -55,14 +60,23 @@ awk -F '\t' -v all="$ALL" -v rules="$RULES" '
   {
     if (NF != 3) { print "x4-fixtures: line " NR " does not have 3 columns" > "/dev/stderr"; bad = 1; next }
     if (!($1 in known)) { print "x4-fixtures: " $1 " is not a file rule of the ledger that is 確定 or 判定不能" > "/dev/stderr"; bad = 1 }
-    if ($3 != "適合" && $3 != "違反" && $3 != "非該当") { print "x4-fixtures: line " NR " expects " $3 > "/dev/stderr"; bad = 1 }
+    if ($1 in undetermined_exc) {
+      if ($3 != "適合" && $3 != "判定不能" && $3 != "非該当") { print "x4-fixtures: line " NR " expects " $3 > "/dev/stderr"; bad = 1 }
+    } else {
+      if ($3 != "適合" && $3 != "違反" && $3 != "非該当") { print "x4-fixtures: line " NR " expects " $3 > "/dev/stderr"; bad = 1 }
+    }
     seen[$1] = 1
     has[$1, $3] = 1
   }
   END {
     for (r in seen) {
       if (!has[r, "適合"]) { print "x4-fixtures: " r " has no fixture that conforms" > "/dev/stderr"; bad = 1 }
-      if (!has[r, "違反"]) { print "x4-fixtures: " r " has no fixture that violates" > "/dev/stderr"; bad = 1 }
+      if (r in undetermined_exc) {
+        if (!has[r, "判定不能"]) { print "x4-fixtures: " r " has no fixture that is undetermined" > "/dev/stderr"; bad = 1 }
+        if (!has[r, "非該当"]) { print "x4-fixtures: " r " has no fixture that is not applicable" > "/dev/stderr"; bad = 1 }
+      } else {
+        if (!has[r, "違反"]) { print "x4-fixtures: " r " has no fixture that violates" > "/dev/stderr"; bad = 1 }
+      }
     }
     missing = 0
     for (r in known) if (!(r in seen)) {

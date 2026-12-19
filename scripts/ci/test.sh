@@ -8177,6 +8177,28 @@ sed -i.bak '/broken/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
 x4f_bad "a rule without a fixture that violates"
 sed -i.bak '/X4-U-01/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
 x4f_bad "a judged file rule without fixtures under --all" --all
+# root ADR 0751 I4: X4-IDX-6.4.2.1-11 is an ADR-backed exception that needs
+# 適合, 判定不能, and 非該当 instead of 違反.
+x4f_idx_fresh() {
+  x4f_fresh
+  printf 'X4-IDX-6.4.2.1-11\tISO 6.4.2.1\tファイルの規則\tいいえ\ta\tb\tc\toutput-condition-registry\t確定\t-\t-\n' >>"$XL/docs/golem-pdf/x4-ledger/rules.tsv"
+  printf 'X4-IDX-6.4.2.1-11\tminimal\t適合\nX4-IDX-6.4.2.1-11\tunlisted\t判定不能\nX4-IDX-6.4.2.1-11\tno-registry\t非該当\n' >>"$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+}
+x4f_idx_fresh
+run sh "$HERE/x4-fixtures.sh" --all "$XL"
+expect "root ADR 0751 I4: X4-IDX-6.4.2.1-11 passes with 適合, 判定不能, and 非該当" 0
+x4f_idx_bad() {
+  name=$1
+  run sh "$HERE/x4-fixtures.sh" --all "$XL"
+  if [ "$CODE" = 1 ] && [ -s "$WORK/err" ]; then ok; else ng "root ADR 0751 I4: $name fails"; fi
+  x4f_idx_fresh
+}
+sed -i.bak '/unlisted/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_idx_bad "X4-IDX-6.4.2.1-11 without a 判定不能 fixture"
+sed -i.bak '/X4-IDX-6.4.2.1-11\tminimal/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_idx_bad "X4-IDX-6.4.2.1-11 without a 適合 fixture"
+sed -i.bak '/no-registry/d' "$XL/modules/golem-pdf/test/x4-fixtures.tsv"
+x4f_idx_bad "X4-IDX-6.4.2.1-11 without a 非該当 fixture"
 run sh "$HERE/x4-fixtures.sh" "$HERE/../.."
 expect "golem-pdf ADR 0017 A2: the fixtures of the repository name file rules" 0
 : >"$WORK/out"; : >"$WORK/err"
