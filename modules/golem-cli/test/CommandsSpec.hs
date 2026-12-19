@@ -731,17 +731,17 @@ replTests =
           longCrlf <- runReplBytesAt dir (longExpr <> "\r\n")
           assertEqual "chunk boundary CRLF == LF" longLf longCrlf
           assertEqual "chunk boundary LF" (ExitSuccess, B8.unpack longExpr <> "\n", "") longLf,
-      testCase "root ADR 0755 I2, I3: non-CRLF CR bytes fail with emet/E01001" $
-        forM_
+      testCase "root ADR 0755 I2, I3: non-CRLF CR bytes fail with emet/E01001"
+        $ forM_
           [ ("double-cr-before-lf", "1 + 2\r\r\n"),
             ("cr-in-string", "\"a\rb\"\n"),
             ("cr-in-expr", "1 +\r2\n"),
             ("bare-cr-at-eof", "9\r")
           ]
-          $ \(label, input) -> do
-            (code, out, err) <- runReplBytes input
-            assertEqual (label <> " exit/stdout") (ExitFailure 1, "") (code, out)
-            assertBool (label <> " stderr: " <> err) ("emet/E01001" `isInfixOf` err),
+        $ \(label, input) -> do
+          (code, out, err) <- runReplBytes input
+          assertEqual (label <> " exit/stdout") (ExitFailure 1, "") (code, out)
+          assertBool (label <> " stderr: " <> err) ("emet/E01001" `isInfixOf` err),
       testCase "root ADR 0755 I5: importing a CRLF emet file fails with emet/E01001" $
         withSystemTempDirectory "golem-repl" $ \dir -> do
           BS.writeFile (dir </> "crlf.emet") "pub answer :: Nat\r\nanswer = 42\r\n"
