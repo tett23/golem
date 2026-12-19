@@ -154,7 +154,7 @@ import Golem.Svg.Active (activeContent)
 import Golem.Syntax
 import Golem.Text qualified as GT
 import Golem.Typeset
-import Golem.Typeset.Draw (renderGalleyPdfWithCache)
+import Golem.Typeset.Draw (prepareGalleyPdfWithCache)
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes, webInlineGlyphs)
 import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText)
@@ -582,7 +582,9 @@ buildWithFontApprovalAndPublish stage reply preparePublish opts = do
             when created (cleanDir outputDirectory)
           approval = FontApproval canonical reply stale prepare
           run = do
-            (result, _, _, _) <- buildCore (Just approval) False opts {optFiles = files}
+            result <- case optGalley opts of
+              Just req -> buildGalleyWithApproval (Just approval) req opts {optFiles = files}
+              Nothing -> (\(r, _, _, _) -> r) <$> buildCore (Just approval) False opts {optFiles = files}
             let staged = result {brWritten = map (makeRelative canonical) (brWritten result)}
                 stop ds = do
                   discard
@@ -2288,7 +2290,10 @@ are confirmed, go in the right column; a redline that cannot be printed
 is G07169 and nothing is written.
 -}
 buildGalley :: GalleyRequest -> BuildOptions -> IO BuildResult
-buildGalley request opts = do
+buildGalley = buildGalleyWithApproval Nothing
+
+buildGalleyWithApproval :: Maybe FontApproval -> GalleyRequest -> BuildOptions -> IO BuildResult
+buildGalleyWithApproval approval request opts = do
   hasRoot <- doesDirectoryExist (optRoot opts)
   let galleyCacheDir = if hasRoot then Just (optRoot opts </> ".golem/cache/galley") else Nothing
   ev <- evaluateProjectWithCache (fmap (</> "eval") galleyCacheDir) (optFiles opts) Map.empty (optProfile opts) (optRoot opts)
@@ -2342,19 +2347,44 @@ buildGalley request opts = do
                   -- the inputs of the instance ID: those of the final layout, the resolved format and the redlines printed
                   inputs = piInputs (pdfInputOf opts {optMarks = NoMarks} e diagFid book bib) <> [TE.encodeUtf8 (T.pack (show galley)), TE.encodeUtf8 (T.pack (show tickets))]
                   input = (pdfInputOf opts {optMarks = NoMarks} e' diagFid (galleyBook book) bib) {piMasters = Map.empty, piInputs = inputs}
-                  dir = optRoot opts </> galleyDir
+                  dir = maybe (optRoot opts) approvalStage approval </> galleyDir
                   out = dir </> pdfFileName (mdId (manifestMetadata (projectManifest project)))
-              r <- renderGalleyPdfWithCache galleyCacheDir (galleyOverlay galley area tickets) golemVersion (optFonts opts) input
+                  at = mkSpan diagFid 0 0
+                  confirmApproval handshake pdfFonts
+                    | f : _ <- filter pfuColourImages pdfFonts =
+                        pure [diagnostic "G08132" Error at ("フォント検査付きビルドの計画は、カラーグリフを画像として描くフォントを表せません: " <> T.pack (pfuPath f))]
+                    | otherwise = do
+                        plan <- fontPlan (optFiles opts) (const styled) (manifestTargets (projectManifest project)) [] pdfFonts
+                        case plan of
+                          Left why -> pure [fontApprovalError at why]
+                          Right fonts -> do
+                            accepted <- approvalReply handshake [TargetPdf] fonts
+                            if accepted
+                              then do
+                                ds <- changeDiagnostics at <$> changedInputs handshake
+                                when (null ds) (prepareApprovalStage handshake)
+                                pure ds
+                              else pure [fontApprovalError at "フォントの出力計画が許可されませんでした"]
+              r <- prepareGalleyPdfWithCache galleyCacheDir (galleyOverlay galley area tickets) golemVersion (optFonts opts) input
               case r of
                 Left ds -> stop (evDiagnostics e <> bds <> ds)
-                Right (bytes, notices, view, _, _) -> do
-                  json <- layoutMapOf "galley" (("settings:galley/style.toml", TE.encodeUtf8 bundledGalleyText) : more) opts e bytes view
-                  cleanDir dir
-                  createDirectoryIfMissing True dir
-                  -- the map before the PDF, as the final layout writes them (root ADR 0663)
-                  BS.writeFile (dir </> "layout-map.json") json
-                  BS.writeFile out bytes
-                  pure (BuildResult (finish (evDiagnostics e <> bds <> notices)) infos [out, dir </> "layout-map.json"])
+                Right ((output, notices, view, _, _), pdfFonts) -> do
+                  let baseDiags = evDiagnostics e <> bds <> notices
+                  if hasErrors (finish baseDiags)
+                    then stop baseDiags
+                    else do
+                      approvalStops <- maybe (pure []) (`confirmApproval` pdfFonts) approval
+                      if not (null approvalStops)
+                        then stop (baseDiags <> approvalStops)
+                        else do
+                          let bytes = pdfBytes output
+                          json <- layoutMapOf "galley" (("settings:galley/style.toml", TE.encodeUtf8 bundledGalleyText) : more) opts e bytes view
+                          cleanDir dir
+                          createDirectoryIfMissing True dir
+                          -- the map before the PDF, as the final layout writes them (root ADR 0663)
+                          BS.writeFile (dir </> "layout-map.json") json
+                          BS.writeFile out bytes
+                          pure (BuildResult (finish baseDiags) infos [out, dir </> "layout-map.json"])
         _ -> stop (evDiagnostics e)
   where
     finish = finishDiagnostics (optProfile opts) (if optNoNotices opts then Nothing else Just Set.empty) Set.empty (optVerbose opts)
