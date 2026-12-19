@@ -62,12 +62,12 @@ diagnosticSiteTests =
           r <- loadFonts golemFontProvider (diskFiles tmp) (FileId 7) style []
           either (map (\d -> (diagCode d, diagSpan d, diagMessage d))) (const []) r
             @?= [(DiagnosticCode "G03279", mkSpan (FileId 7) 0 0, "プロジェクトルートの外を指しています: ../a.otf")],
-      testCase "G08019: the font provider by itself rejects a CFF2 font (golem-font ADR 0003)" $
+      testCase "root ADR 0745: the font provider by itself accepts a CFF2 font" $
         withSystemTempDirectory "golem-sites" $ \tmp -> do
           BS.readFile "../golem-font/test/fonts/SourceSerif4Variable-Roman.otf" >>= BS.writeFile (tmp </> "v.otf")
           style <- either (assertFailure . show) pure (parseStyle (FileId 0) "[fonts.body]\nlatin = \"v.otf\"\n")
           r <- loadFonts golemFontProvider (diskFiles tmp) (FileId 7) style []
-          either (map (\d -> (diagCode d, diagSpan d))) (const []) r @?= [(DiagnosticCode "G08019", mkSpan (FileId 7) 0 0)],
+          either (assertFailure . show) (const (pure ())) r,
       testCase "G08006, root ADR 0495 I3: rendering a PDF whose output intent is missing stops at the top of style.toml" $
         withMiniEvaluated (horizontalStyle <> "\n[color]\nintent = \"icc/none.icc\"\n") "本文。\n" $ \tmp e -> do
           inp <- inputOf tmp e

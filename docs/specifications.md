@@ -6823,9 +6823,9 @@ PDF のサブセットはすべての軸をその座標に固定する。
 ほかの座標のフォントの PostScript 名は、座標から作る Adobe Technical Note #5902 の形の名前（Source Serif Variable の Bold なら `SourceSerifRoman_700wght`）である。
 名前で選んでも軸で書いても座標が同じなら、一つのフォントとして埋め込む。
 
-CFF2 の輪郭の可変フォントは、インスタンスを指定しても G08019 のままである（次の「埋め込めないフォント」の節）。
-CFF2 を CFF に変換して受け付けるのは、変換の前と後で使うすべてのグリフの描画を比べる検査を通してからにする（[Golem ADR 0358](adr/0358-font-instance-selection.md)）。
-`axes` の値が範囲の外の CFF2 のフォントは、G08019 と G08112 の両方を報告する。
+CFF2 の輪郭の可変フォントは、PDF へ埋め込むときのサブセット時に、`sofel` で軸を固定したうえで CFF へ変換し、`CFF ` テーブルのみを持ち可変テーブル（`CFF2`、`fvar`、`gvar`、`HVAR`、`MVAR`、`avar`）を持たないことを確認してから `CIDFontType0C`（`CffProgram`）として埋め込む（[root ADR 0745](adr/0745-embed-cff2-variable-fonts-via-sofel.md)）。
+変換が失敗したか、変換後のテーブル検査に落ちた場合は、TrueType へフォールバックせず G08019 のエラーとし、PDF を書かない。
+`axes` の値が範囲の外の CFF2 のフォントは、G08112 を報告し、PDF を書かない。
 
 HTML と EPUB は、`instance` と `axes` を使わない。
 `fonts = "embed"` の HTML と EPUB はフォントのファイルをそのまま同梱し、可変フォントの座標は、ブラウザーと読書環境が CSS の規則で決める（「HTML と EPUB のフォント」）。
@@ -6842,13 +6842,10 @@ OS/2 の `fsType` は OpenType の仕様のとおりに読み、次のどれか�
 
 読み込めないフォント（G08003）と埋め込めないフォント（G08004）は、パスごとにすべて報告する。
 
-CFF2 の輪郭を持つフォント（可変の OpenType/CFF2）も、PDF に埋め込めない（[golem-font ADR 0003](golem-font/adr/0003-reject-cff2-fonts-in-pdf.md)）。
-PDF の埋め込みフォントの入れ物が、CFF2 の輪郭を受けないためである。
-そのため、CFF2 のフォントを PDF が使う役割に指定するとエラー（G08019）とし、PDF を書かない。
-G08019 は読めないフォント（G08003）と原因が違うので、コードを分ける。
-G08019 は `golem build` の PDF、`golem check`、`golem preflight` が報告し、`golem check` もフォントのファイルを読んで確かめる。
-HTML と EPUB は CFF2 のフォントを拒まない。
-HTML と EPUB は、フォントを同梱するときもファイルをそのまま同梱し、CFF2 はブラウザーと読書環境が描くためである。
+CFF2 の輪郭を持つフォント（可変の OpenType/CFF2）は、PDF のサブセット時に `sofel` で軸を固定して CFF へ変換して `CIDFontType0C` として埋め込む（[root ADR 0745](adr/0745-embed-cff2-variable-fonts-via-sofel.md)）。
+変換に失敗したか、出力の sfnt に `CFF ` が無いか `CFF2` または可変テーブル（`fvar`、`gvar`、`HVAR`、`MVAR`、`avar`）が残っている場合はエラー（G08019）とし、TrueType へフォールバックせず PDF を書かない。
+プリフライトの入力形式（G09003）では、変換前の元ファイルの形式として `cff2` を報告する（[golem-font ADR 0003](golem-font/adr/0003-reject-cff2-fonts-in-pdf.md)）。
+HTML と EPUB は CFF2 のフォントを事前変換せず、ファイルをそのまま同梱してブラウザーと読書環境に描かせる。
 
 ### フォントにない字
 
