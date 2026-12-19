@@ -13,6 +13,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import GHC.Clock (getMonotonicTimeNSec)
 import Golem.Assemble (Book (..))
 import Golem.Doc.IR
 import Golem.DocGen (genDocument, genInline)
@@ -192,6 +193,27 @@ callsTests =
             e' <- evaluated tmp'
             codesIn e' @?= []
             map T.concat (texts e "a.gm") @?= map T.concat (texts e' "a.gm"),
+      testCase "root_adr0612_a2_big_limit" $ do
+        let library =
+              T.unlines
+                [ "",
+                  "@block",
+                  "pub big :: Int -> Int -> Blocks",
+                  "big n k = List.map (pick (Paragraph Nothing (inline::text (dbl k \"a\")))) (List.range 1 n)",
+                  "",
+                  "pick :: Block -> Int -> Block",
+                  "pick b i = b",
+                  "",
+                  "dbl :: Int -> String -> String",
+                  "dbl k s = case k <= 0 of { True -> s; False -> dbl (k - 1) (s ++ s) }"
+                ]
+        t0 <- getMonotonicTimeNSec
+        withBook [("a.gm", "@import functions/fn.emet * as fn\n\n@fn.big 200000 10\n")] [("functions/fn.emet", library)] "" $ \tmp -> do
+          e <- evaluated tmp
+          t1 <- getMonotonicTimeNSec
+          let elapsedSec = fromIntegral (t1 - t0) / (1e9 :: Double)
+          assertEqual (show (evDiagnostics e)) ["E04103"] (codesIn e)
+          assertBool ("expected <= 10s, got " <> show elapsedSec <> "s") (elapsedSec <= 10.0),
       testCase "root ADR 0583 I2, I3: Symbol survives public Emet signatures and remains distinct from String" $ do
         let library =
               T.unlines
