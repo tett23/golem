@@ -1,6 +1,6 @@
 # ADR 0471: 組み込みのコマンドを、組版と Golem の仕組みに要るもののほかは上書きできるようにする
 
-Status: accepted
+Status: superseded [{"part":"上書きできないコマンド","by":["docs/adr/0742-define-non-overridable-primitive-commands.md"],"kind":"replace"}]
 
 ## 文脈
 

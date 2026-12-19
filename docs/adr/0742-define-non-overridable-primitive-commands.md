@@ -1,6 +1,6 @@
 # ADR 0742: 上書きできない基礎的な命令の用語と基準を定め、`root ADR 0471` の二区分を再定義する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
