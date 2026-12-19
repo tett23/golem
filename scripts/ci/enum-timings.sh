@@ -43,6 +43,70 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 
+usage() {
+  echo "usage: enum-timings.sh [--list] [WORKFLOW] | --median TABLE... | --max-area | --sum | --help"
+}
+
+if [ "${1-}" = --help ]; then
+  [ $# -eq 1 ] || { usage >&2; exit 2; }
+  usage
+  exit 0
+fi
+
+# Extract a single non-negative decimal (max area median or sum median) from a
+# --median table file (root ADR 0750).
+median_metric() {
+  mode=$1 file=$2
+  [ -f "$file" ] || { echo "enum-timings: no median table $file" >&2; exit 1; }
+  awk -v mode="$mode" '
+    function trim(s) { gsub(/^[[:space:]]+|[[:space:]]+$/, "", s); return s }
+    /^\| `/ {
+      n = split($0, c, /\|/)
+      if (n < 6) { bad = 1; next }
+      val = trim(c[n - 2])
+      if (val !~ /^[0-9]+(\.[0-9]+)?$/) { bad = 1; next }
+      v = val + 0
+      if (!has_area || v > max_area) max_area = v
+      has_area = 1
+      next
+    }
+    /^\| 和 \|/ {
+      n = split($0, c, /\|/)
+      if (n < 6) { bad = 1; next }
+      val = trim(c[n - 2])
+      if (val !~ /^[0-9]+(\.[0-9]+)?$/) { bad = 1; next }
+      sum_val = val + 0
+      has_sum = 1
+      next
+    }
+    END {
+      if (bad || !has_area || !has_sum) {
+        print "enum-timings: invalid median table" > "/dev/stderr"
+        exit 1
+      }
+      if (mode == "--max-area") printf "%.2f\n", max_area
+      else printf "%.2f\n", sum_val
+    }
+  ' "$file"
+}
+
+if [ "${1-}" = --max-area ] || [ "${1-}" = --sum ]; then
+  MODE=$1
+  shift
+  [ $# -le 1 ] || { usage >&2; exit 2; }
+  if [ -n "${GOLEM_ENUM_MEDIAN_FILE:-}" ]; then
+    median_metric "$MODE" "$GOLEM_ENUM_MEDIAN_FILE"
+    exit $?
+  fi
+  TMP_ET=$(mktemp -d)
+  trap 'rm -rf "${TMP_ET:?}"' EXIT
+  sh "$0" ${1:+"$1"} >"$TMP_ET/run.md"
+  sh "$0" --median "$TMP_ET/run.md" >"$TMP_ET/median.md"
+  cat "$TMP_ET/median.md"
+  median_metric "$MODE" "$TMP_ET/median.md"
+  exit $?
+fi
+
 if [ "${1-}" = --median ]; then
   shift
   [ $# -ge 1 ] || { echo "usage: enum-timings.sh --median TABLE..." >&2; exit 2; }
@@ -118,7 +182,7 @@ if [ "${1-}" = --list ]; then
   LIST=true
   shift
 fi
-[ $# -le 1 ] || { echo "usage: enum-timings.sh [--list] [WORKFLOW] | --median TABLE..." >&2; exit 2; }
+[ $# -le 1 ] || { usage >&2; exit 2; }
 WORKFLOW=${1:-$HERE/../../.github/workflows/enum.yml}
 [ -f "$WORKFLOW" ] || { echo "enum-timings: no workflow $WORKFLOW" >&2; exit 2; }
 CABAL=${CABAL:-cabal}

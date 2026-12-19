@@ -1,6 +1,6 @@
 # ADR 0750: 列挙予算計測の安定化、キャッシュ容量点検、test-skips の対象見直し、および PR CI 予算判断基準を定める
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
