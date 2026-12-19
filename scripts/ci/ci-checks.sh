@@ -122,7 +122,7 @@ awk '
       die("an invocation of run-rest-suites.sh that is not read")
     if (R[ns] && index(step, "SUITES: ${{ matrix.suites }}") == 0)
       die("run-rest-suites.sh needs SUITES from matrix.suites")
-    T[ns] = index(step, "cabal test $(sh scripts/ci/test-suites.sh \"$SUITES\")") > 0
+    T[ns] = index(step, "cabal test $(sh scripts/ci/test-suites.sh \"$SUITES\")") > 0 || index(step, "cabal test --jobs=\"$JOBS\" $(sh scripts/ci/test-suites.sh \"$SUITES\")") > 0
   }
   /^  [a-z][a-z-]*:$/ { if (job == "build") flush(); job = substr($1, 1, length($1) - 1); next }
   job == "build" && /^        include:$/ { inc = 1; next }

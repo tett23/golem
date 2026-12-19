@@ -6312,6 +6312,8 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0702 adds the math parser suite.
 grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
+      -e 's#\\n    JOBS: \${{ matrix\.suites == '\''driver-b'\'' && '\''2'\'' || '\''1'\'' }}##' \
+      -e 's#cabal test --jobs="\$JOBS" #cabal test #' \
       -e 's#\\n    GOLEM_REQUIRE_LOCALES: \${{ matrix\.suites == '\''rest-b'\'' && '\''1'\'' || '\'''\'' }}##' \
       -e 's|sh scripts/ci/run-rest-suites.sh "\$SUITES"|cabal test $(sh scripts/ci/test-suites.sh "$SUITES")|' |
   LC_ALL=C sort -u >"$WORK/a1"
