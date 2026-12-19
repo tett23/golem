@@ -60,10 +60,15 @@ found_run=
 for run in $LIST; do
   sh "$HERE/github-api-read.sh" --paginate "repos/$REPO/actions/runs/$run/jobs?per_page=100" |
     jq -s '{jobs: [.[].jobs[]]}' >"$TMP/jobs.json"
-  if jq -e '([.jobs[] | select(.name | startswith("build ("))] | length > 0) and ([.jobs[] | select(.name | startswith("build (")) | .conclusion != "skipped"] | any)' "$TMP/jobs.json" >/dev/null; then
-    found_run=$run
-    break
+  if ! jq -e '([.jobs[] | select(.name | startswith("build ("))] | length > 0) and ([.jobs[] | select(.name | startswith("build (")) | .conclusion != "skipped"] | any)' "$TMP/jobs.json" >/dev/null; then
+    continue
   fi
+  if jq -e '[.jobs[] | select(((.name | startswith("build (")) and .conclusion != "skipped") or .name == "scripts-linux" or .name == "scripts-macos") | select(.conclusion == "failure" or .conclusion == "cancelled")] | length > 0' "$TMP/jobs.json" >/dev/null; then
+    echo "test-skips: skipping run $run (target job failed or cancelled)" >&2
+    continue
+  fi
+  found_run=$run
+  break
 done
 
 [ -n "$found_run" ] || { echo "test-skips: no completed ci.yml run on main that ran build found" >&2; exit 1; }

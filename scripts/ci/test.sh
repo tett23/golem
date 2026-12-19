@@ -8542,5 +8542,150 @@ else
   ok
 fi
 
+# ---------------------------------------------------------------- root ADR 0750
+# 4-runner measure-enum in budget.yml, GOLEM_ENUM_MEDIAN_FILE support in
+# enum-timings.sh, cache-breakdown.sh totals, test-skips.sh failed-job
+# exclusion, and token separation across budget.yml jobs.
+
+# I1: budget.yml runs measure-enum in 4 parallel jobs and aggregates via --median
+R750_BYML=$HERE/../../.github/workflows/budget.yml
+if awk '/^  measure-enum:/{f=1} f && /^  [a-z]/ && !/^  measure-enum:/{f=0} f' "$R750_BYML" | grep -qF '[1, 2, 3, 4]' &&
+  awk '/^  measure-enum:/{f=1} f && /^  [a-z]/ && !/^  measure-enum:/{f=0} f' "$R750_BYML" | grep -qF 'scripts/ci/enum-timings.sh' &&
+  awk '/^  measure:/{f=1} f && /^  [a-z]/ && !/^  measure:/{f=0} f' "$R750_BYML" | grep -qF 'scripts/ci/enum-timings.sh --median' &&
+  awk '/^  measure:/{f=1} f && /^  [a-z]/ && !/^  measure:/{f=0} f' "$R750_BYML" | grep -qF 'GOLEM_ENUM_MEDIAN_FILE='; then
+  ok
+else
+  ng "root ADR 0750 I1: budget.yml runs measure-enum in 4 parallel jobs and aggregates via --median"
+fi
+
+# I2: enum-timings.sh --max-area and --sum read GOLEM_ENUM_MEDIAN_FILE without cabal and fail on invalid input
+R750_ET=$WORK/r750-et
+mkdir -p "$R750_ET/bin"
+cat >"$R750_ET/bin/cabal" <<EOF
+#!/bin/sh
+echo called >>"$R750_ET/cabal.called"
+exit 99
+EOF
+chmod +x "$R750_ET/bin/cabal"
+cat >"$R750_ET/median.md" <<'EOF'
+| 範囲 | `-p` の式 | 1 | 2 | 3 | 4 | 中央値 | 予算 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `GOLEM_ENUM_A` | `/a/` | 3.00 | 4.00 | 5.00 | 6.00 | 4.50 | 10 秒以内 |
+| `GOLEM_ENUM_B` | `/b/` | 7.00 | 8.00 | 9.00 | 10.00 | 8.50 | 10 秒以内 |
+| 和 | | 10.00 | 12.00 | 14.00 | 16.00 | 13.00 | 30 秒以内 |
+EOF
+: >"$R750_ET/cabal.called"
+run env PATH="$R750_ET/bin:$PATH" GOLEM_ENUM_MEDIAN_FILE="$R750_ET/median.md" sh "$HERE/enum-timings.sh" --max-area
+if [ "$CODE" = 0 ] && [ "$(tail -n 1 "$WORK/out")" = "8.50" ] && [ ! -s "$R750_ET/cabal.called" ]; then
+  ok
+else
+  ng "root ADR 0750 I2: enum-timings.sh --max-area reads GOLEM_ENUM_MEDIAN_FILE without cabal"
+fi
+run env PATH="$R750_ET/bin:$PATH" GOLEM_ENUM_MEDIAN_FILE="$R750_ET/median.md" sh "$HERE/enum-timings.sh" --sum
+if [ "$CODE" = 0 ] && [ "$(tail -n 1 "$WORK/out")" = "13.00" ] && [ ! -s "$R750_ET/cabal.called" ]; then
+  ok
+else
+  ng "root ADR 0750 I2: enum-timings.sh --sum reads GOLEM_ENUM_MEDIAN_FILE without cabal"
+fi
+run env PATH="$R750_ET/bin:$PATH" GOLEM_ENUM_MEDIAN_FILE="$R750_ET/missing.md" sh "$HERE/enum-timings.sh" --sum
+if [ "$CODE" != 0 ] && [ ! -s "$R750_ET/cabal.called" ]; then
+  ok
+else
+  ng "root ADR 0750 I2: enum-timings.sh --sum fails without calling cabal when file is missing"
+fi
+printf '| 範囲 | `-p` の式 | 1 | 中央値 | 予算 |\n| --- | --- | --- | --- | --- |\n| `A` | `/a/` | 1.00 | 1.00 | 10 秒以内 |\n' >"$R750_ET/nosum.md"
+run env PATH="$R750_ET/bin:$PATH" GOLEM_ENUM_MEDIAN_FILE="$R750_ET/nosum.md" sh "$HERE/enum-timings.sh" --sum
+if [ "$CODE" != 0 ] && [ ! -s "$R750_ET/cabal.called" ]; then
+  ok
+else
+  ng "root ADR 0750 I2: enum-timings.sh --sum fails when total row is missing"
+fi
+run sh "$HERE/enum-timings.sh" --help
+expect "root ADR 0750 I2: enum-timings.sh --help prints usage" 0 "usage: enum-timings.sh [--list] [WORKFLOW] | --median TABLE... | --max-area | --sum | --help"
+
+# I3: cache-breakdown.sh sums by ref and prefix to match total size_in_bytes
+if [ -f "$HERE/cache-breakdown.sh" ]; then
+  run sh "$HERE/cache-breakdown.sh" --help
+  expect "root ADR 0750 I3: cache-breakdown.sh --help prints usage" 0 "usage: cache-breakdown.sh [--help] < caches.json"
+  printf '{"actions_caches": []}\n' >"$WORK/in"
+  run sh "$HERE/cache-breakdown.sh"
+  if [ "$CODE" = 0 ] && grep -qE '合計.*0|total.*0' "$WORK/out"; then
+    ok
+  else
+    ng "root ADR 0750 I3: cache-breakdown.sh handles empty cache list with 0 bytes"
+  fi
+  cat >"$WORK/in" <<'JSON'
+{"actions_caches":[
+  {"ref":"refs/heads/main","key":"dist-Linux-X64-a","size_in_bytes":100},
+  {"ref":"refs/heads/main","key":"ghc-wasm-a","size_in_bytes":200},
+  {"ref":"refs/heads/main","key":"cabal-store-a","size_in_bytes":300},
+  {"ref":"refs/pull/1/merge","key":"dist-Linux-X64-b","size_in_bytes":400},
+  {"ref":"refs/pull/1/merge","key":"downloads-build-b","size_in_bytes":500}
+]}
+JSON
+  run sh "$HERE/cache-breakdown.sh"
+  if [ "$CODE" = 0 ] && grep -q '600' "$WORK/out" && grep -q '900' "$WORK/out" && grep -q '1500' "$WORK/out"; then
+    ok
+  else
+    ng "root ADR 0750 I3: cache-breakdown.sh sums by ref and prefix to match total size_in_bytes"
+  fi
+  : >"$WORK/in"
+else
+  ng "root ADR 0750 I3: cache-breakdown.sh sums by ref and prefix to match total size_in_bytes"
+fi
+
+# I4: test-skips.sh skips runs with failed or cancelled target jobs and logs skipped run IDs
+R750_TS=$WORK/r750-ts
+mkdir -p "$R750_TS/bin" "$R750_TS/logs"
+cat >"$R750_TS/bin/gh" <<'FAKE'
+#!/bin/sh
+if [ "$1" = run ] && [ "$2" = list ]; then
+  printf '3003\n3002\n3001\n'
+  exit 0
+fi
+if [ "$1" = api ]; then
+  shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      repos/*/actions/runs/3003/jobs*)
+        printf '{"jobs":[{"id":3031,"name":"build (ubuntu-24.04, tests-rest-b)","conclusion":"failure"},{"id":3032,"name":"scripts-linux","conclusion":"success"},{"id":3033,"name":"scripts-macos","conclusion":"success"}]}\n'; exit 0 ;;
+      repos/*/actions/runs/3002/jobs*)
+        printf '{"jobs":[{"id":3021,"name":"build (ubuntu-24.04, tests-rest-b)","conclusion":"success"},{"id":3022,"name":"scripts-linux","conclusion":"cancelled"},{"id":3023,"name":"scripts-macos","conclusion":"success"}]}\n'; exit 0 ;;
+      repos/*/actions/runs/3001/jobs*)
+        printf '{"jobs":[{"id":3011,"name":"build (ubuntu-24.04, tests-rest-b)","conclusion":"success"},{"id":3012,"name":"scripts-linux","conclusion":"success"},{"id":3013,"name":"scripts-macos","conclusion":"success"}]}\n'; exit 0 ;;
+      repos/*/actions/jobs/*/logs)
+        id=$(printf '%s\n' "$1" | sed 's|.*/jobs/\([0-9]*\)/logs|\1|')
+        cat "$R750_TS_LOG_DIR/$id.log"; exit 0 ;;
+    esac
+    shift
+  done
+fi
+exit 1
+FAKE
+chmod +x "$R750_TS/bin/gh"
+printf '2026-12-19T00:00:00Z 0 tests skipped:\n' >"$R750_TS/logs/3011.log"
+printf '2026-12-19T00:00:00Z 10 tests, 0 failures, 0 skipped\n' >"$R750_TS/logs/3012.log"
+printf '2026-12-19T00:00:00Z 10 tests, 0 failures, 2 skipped\n' >"$R750_TS/logs/3013.log"
+run env PATH="$R750_TS/bin:$PATH" R750_TS_LOG_DIR="$R750_TS/logs" GH_REPO=tett23/golem sh "$HERE/test-skips.sh"
+if [ "$CODE" = 0 ] && [ "$(cat "$WORK/out")" = "2" ] && grep -q '3003' "$WORK/err" && grep -q '3002' "$WORK/err"; then
+  ok
+else
+  ng "root ADR 0750 I4: test-skips.sh skips runs with failed or cancelled target jobs and logs skipped run IDs"
+fi
+
+# I5: budget.yml preserves token separation across collect, measure-enum, measure, and report
+if awk '/^  measure-enum:/{f=1} f && /^  [a-z]/ && !/^  measure-enum:/{f=0} f' "$R750_BYML" | grep -qF 'contents: read' &&
+  ! awk '/^  measure-enum:/{f=1} f && /^  [a-z]/ && !/^  measure-enum:/{f=0} f' "$R750_BYML" | grep -Eq 'actions: read|issues: write|GH_TOKEN|github\.token' &&
+  ! awk '/^  measure:/{f=1} f && /^  [a-z]/ && !/^  measure:/{f=0} f' "$R750_BYML" | grep -Eq 'actions: read|issues: write|GH_TOKEN|github\.token' &&
+  awk '/^  collect:/{f=1} f && /^  [a-z]/ && !/^  collect:/{f=0} f' "$R750_BYML" | grep -qF 'actions: read' &&
+  ! awk '/^  collect:/{f=1} f && /^  [a-z]/ && !/^  collect:/{f=0} f' "$R750_BYML" | grep -qF 'issues: write' &&
+  awk '/^  report:/{f=1} f && /^  [a-z]/ && !/^  report:/{f=0} f' "$R750_BYML" | grep -qF 'issues: write'; then
+  ok
+else
+  ng "root ADR 0750 I5: budget.yml preserves token separation across collect, measure-enum, measure, and report"
+fi
+
+: >"$WORK/out"; : >"$WORK/err"
+
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
 [ "$FAILURES" -eq 0 ]

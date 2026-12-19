@@ -39,7 +39,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: The runs of ci.yml and the usage of the caches (root ADR 0706)
+      - name: The runs of ci.yml and the usage of the caches (root ADR 0706, root ADR 0750)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -47,6 +47,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/budget-inputs/ci-jobs"
           sh scripts/ci/ci-critical-path.sh --collect "$RUNNER_TEMP/budget-inputs/ci-jobs"
           sh scripts/ci/github-api-read.sh "repos/$GH_REPO/actions/cache/usage" > "$RUNNER_TEMP/budget-inputs/cache-usage.json"
+          sh scripts/ci/github-api-read.sh --paginate "repos/$GH_REPO/actions/caches?per_page=100" > "$RUNNER_TEMP/budget-inputs/caches.json"
+          sh scripts/ci/cache-breakdown.sh < "$RUNNER_TEMP/budget-inputs/caches.json" > "$RUNNER_TEMP/budget-inputs/cache-breakdown.md"
+          cat "$RUNNER_TEMP/budget-inputs/cache-breakdown.md" >> "$GITHUB_STEP_SUMMARY"
           sh scripts/ci/test-skips.sh --collect "$RUNNER_TEMP/budget-inputs/ci-skips.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -54,10 +57,90 @@ jobs:
           path: ${{ runner.temp }}/budget-inputs
           if-no-files-found: error
 
+  # Run enum-timings.sh once on each of 4 separate runners without a token
+  # (root ADR 0286, root ADR 0750).
+  measure-enum:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image and GHC directory for the cache keys (docs/adr/0009)
+        run: |
+          test -n "$ImageOS"
+          echo "ImageOS=$ImageOS" >> "$GITHUB_ENV"
+          echo "GHC_DIR=${GHCUP_INSTALL_BASE_PREFIX:-$HOME}/.ghcup/ghc/$GHC_VERSION" >> "$GITHUB_ENV"
+      - name: Restore GHC (docs/adr/0009)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GHC_DIR }}
+          key: ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}
+      - name: cabal's directory (docs/adr/0201)
+        run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
+      - id: setup
+        uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
+          cabal-update: false
+      - name: cabal uses ~/.cabal (docs/adr/0201)
+        run: |
+          test "$(cabal path -z --config-file)" = "$HOME/.cabal/config"
+          test "$(cabal path -z --remote-repo-cache)" = "$HOME/.cabal/packages"
+          test "$(cabal path -z --store-dir)" = "$HOME/.cabal/store"
+      - name: GHC on the PATH (docs/adr/0009)
+        run: |
+          if [ ! -x "$GHC_DIR/bin/ghc-$GHC_VERSION" ]; then
+            test -x "$GHC_DIR/bin/ghc"
+            ln -s ghc "$GHC_DIR/bin/ghc-$GHC_VERSION"
+          fi
+          echo "$GHC_DIR/bin" >> "$GITHUB_PATH"
+      - id: index
+        name: Restore the Hackage index (docs/adr/0009)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cabal/packages/hackage.haskell.org
+          key: hackage-index-cabal-${{ env.CABAL_VERSION }}-${{ hashFiles('cabal.project.freeze') }}
+      - if: steps.index.outputs.cache-hit != 'true'
+        run: cabal update
+      - name: Restore the cabal store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
+          restore-keys: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-
+      - name: Restore dist-newstyle (docs/adr/0009)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist-newstyle
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-${{ github.sha }}
+          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-
+      - name: Build golem-layout-test (root ADR 0750)
+        run: cabal build golem-layout-test
+      - name: Measure enumeration timings once (root ADR 0750)
+        env:
+          TRIAL: ${{ matrix.trial }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/enum-table"
+          sh scripts/ci/enum-timings.sh > "$RUNNER_TEMP/enum-table/enum-timings.md"
+          printf 'trial=%s\nImageOS=%s\nnproc=%s\n' "$TRIAL" "${ImageOS:-}" "$(nproc)" > "$RUNNER_TEMP/enum-table/runner.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: enum-timings-${{ matrix.trial }}
+          path: ${{ runner.temp }}/enum-table
+          if-no-files-found: error
+
   # the measuring commands of docs/budgets.md, without a token; the caches of
   # ci.yml are restored as enum.yml restores them, never saved
   measure:
-    needs: collect
+    needs: [collect, measure-enum]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -130,11 +213,23 @@ jobs:
         with:
           name: budget-inputs
           path: ${{ runner.temp }}/budget-inputs
-      - name: Measure the budgets (root ADR 0706, dotfiles ADR 0132, root ADR 0735)
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: enum-timings-*
+          path: ${{ runner.temp }}/enum-tables
+      - name: Aggregate 4-runner enumeration medians (root ADR 0750)
+        run: |
+          mkdir -p "$RUNNER_TEMP/budget/results"
+          set -- "$RUNNER_TEMP"/enum-tables/enum-timings-*/enum-timings.md
+          test "$#" -eq 4
+          sh scripts/ci/enum-timings.sh --median "$@" > "$RUNNER_TEMP/budget/results/enum-median.md"
+          cat "$RUNNER_TEMP/budget/results/enum-median.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Measure the budgets (root ADR 0706, dotfiles ADR 0132, root ADR 0735, root ADR 0750)
         run: |
           export GOLEM_CI_JOBS_DIR="$RUNNER_TEMP/budget-inputs/ci-jobs"
           export GOLEM_CACHE_USAGE="$RUNNER_TEMP/budget-inputs/cache-usage.json"
           export GOLEM_CI_SKIPS_FILE="$RUNNER_TEMP/budget-inputs/ci-skips.txt"
+          export GOLEM_ENUM_MEDIAN_FILE="$RUNNER_TEMP/budget/results/enum-median.md"
           sh .ci-tools/bin/budget-check --measure-to "$RUNNER_TEMP/budget/results"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
