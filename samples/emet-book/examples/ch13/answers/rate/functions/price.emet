@@ -1,5 +1,3 @@
-import golem_host
-
 -- 税率を百分率で受け取る。省くと 10
 @inline("tax-included")
 @defaults(rate = 10)

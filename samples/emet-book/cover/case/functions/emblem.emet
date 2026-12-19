@@ -1,6 +1,5 @@
 -- 表紙の図。表1 の中央に、小さな円を並べて描いた λ の紋章を一つ置く。
 -- 表紙の幅は 377.5 mm（1070.1 pt）で、表1 は 554.2 pt から 1070.1 pt の範囲にある。
-import golem_host
 
 @block
 pub spread :: Drawing

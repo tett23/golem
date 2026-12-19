@@ -382,7 +382,62 @@ embedTests =
         forM_ ["", "   ", "bad"] $ \invalid ->
           explainEmetCode invalid >>= \case
             Left (ExplainInvalidCode _) -> pure ()
-            other -> assertFailure ("expected ExplainInvalidCode for " <> show invalid <> ", got: " <> show other)
+            other -> assertFailure ("expected ExplainInvalidCode for " <> show invalid <> ", got: " <> show other),
+      testCase "ideLint: golem_host and <GolemFile> produce no injected-prelude E07101 or false host error" $ do
+        let src =
+              T.unlines
+                [ "import golem_host",
+                  "",
+                  "pub readDirect :: String -> <GolemFile> String",
+                  "readDirect p = perform GolemFile.read p"
+                ]
+        ideLint (Map.singleton "src/main.emet" src) >>= \case
+          Left err -> assertFailure ("ideLint failed: " <> show err)
+          Right diags ->
+            assertEqual ("expected no diagnostics, got: " <> show diags) [] diags,
+      testCase "ideLint: file using golem_host and auto-prelude file::read emits no E07101" $ do
+        let src =
+              T.unlines
+                [ "import golem_host",
+                  "",
+                  "pub readHelper :: String -> <GolemFile> String",
+                  "readHelper p = file::read p"
+                ]
+        ideLint (Map.singleton "src/main.emet" src) >>= \case
+          Left err -> assertFailure ("ideLint failed: " <> show err)
+          Right diags ->
+            assertEqual ("expected no diagnostics, got: " <> show diags) [] diags,
+      testCase "ideLint: empty file emits no E07101 from injected prelude imports" $ do
+        ideLint (Map.singleton "src/main.emet" "") >>= \case
+          Left err -> assertFailure ("ideLint failed: " <> show err)
+          Right diags ->
+            assertEqual ("expected no diagnostics, got: " <> show diags) [] diags,
+      testCase "ideLint: explicit unused user import golem::inline still reports E07101" $ do
+        let src =
+              T.unlines
+                [ "import golem::inline",
+                  "",
+                  "pub idInt :: Int -> Int",
+                  "idInt x = x"
+                ]
+        ideLint (Map.singleton "src/main.emet" src) >>= \case
+          Left err -> assertFailure ("ideLint failed: " <> show err)
+          Right diags ->
+            assertBool
+              ("expected E07101 for explicit unused import, got: " <> show diags)
+              (any (\d -> edCode d == "emet/E07101") diags),
+      testCase "ideLint: disallowed Time effect is reported via allowed_effects" $ do
+        let src =
+              T.unlines
+                [ "pub badTime :: String -> <Time> String",
+                  "badTime s = if False then perform Time.now () else s"
+                ]
+        ideLint (Map.singleton "src/main.emet" src) >>= \case
+          Left err -> assertFailure ("ideLint failed: " <> show err)
+          Right diags ->
+            assertBool
+              ("expected diagnostic for disallowed Time effect, got: " <> show diags)
+              (not (null diags))
     ]
   where
     zeroSpan :: SrcSpan

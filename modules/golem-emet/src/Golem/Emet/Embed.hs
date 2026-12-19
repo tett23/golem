@@ -467,7 +467,9 @@ loadEntry entryPath closureSources = do
                     let lintReq =
                           TMap
                             [ (TString "kind", TString "lint"),
-                              (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles])
+                              (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles]),
+                              (TString "closure_only", TBool True),
+                              (TString "allowed_effects", TList (map TString golemAllowedEffects))
                             ]
                     (lintRc, lintBytes) <- withCborBytes lintReq $ \ptr len ->
                       callOutBytes (c_ideQueryCbor engine ptr len)
@@ -1668,7 +1670,7 @@ data EmbedIdeImport = EmbedIdeImport
   }
   deriving stock (Eq, Show)
 
-runIdeQuery :: Map FilePath Text -> FilePath -> Text -> [(Text, Term)] -> IO (Either EmbedError (Term, Map FilePath Text))
+runIdeQuery :: Map FilePath Text -> FilePath -> Text -> [(Text, Term)] -> IO (Either EmbedError (Term, Map Text Text))
 runIdeQuery sources entryPath kind extraFields = do
   ensurePegHsEnv
   bracket c_engineNew (\e -> unless (e == nullPtr) (c_engineFree e)) $ \engine ->
@@ -1703,7 +1705,9 @@ runIdeQuery sources entryPath kind extraFields = do
                     TMap $
                       [ (TString "kind", TString kind),
                         (TString "file", TString (T.pack entryPath)),
-                        (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles])
+                        (TString "files", TMap [(TString k, TString v) | (k, v) <- Map.toList allFiles]),
+                        (TString "closure_only", TBool True),
+                        (TString "allowed_effects", TList (map TString golemAllowedEffects))
                       ]
                         <> [(TString k, v) | (k, v) <- extraFields]
               (rc, respBytes) <- withCborBytes reqTerm $ \ptr len ->
@@ -1718,7 +1722,7 @@ runIdeQuery sources entryPath kind extraFields = do
                        in pure (Left (EmbedCallFailed errMsg diags))
                     else case lookupField "result" term of
                       Nothing -> pure (Left (EmbedDecodeFailed "missing `result` field in ide query response"))
-                      Just resTerm -> pure (Right (resTerm, sources))
+                      Just resTerm -> pure (Right (resTerm, userMap))
 
 isUserVirtualFile :: FilePath -> Bool
 isUserVirtualFile p =
@@ -1766,17 +1770,16 @@ ideLint sources = case Map.keys sources of
   (entry : _) ->
     runIdeQuery sources entry "lint" [] >>= \case
       Left err -> pure (Left err)
-      Right (TList items, _) ->
+      Right (TList items, preparedByFile) ->
         let origByFile = Map.mapKeys T.pack sources
-            userLineCount src
-              | T.null src = 0
-              | "\n" `T.isSuffixOf` src = length (splitSourceLines src) - 1
-              | otherwise = length (splitSourceLines src)
-            keepDiag d =
-              isUserVirtualFile (T.unpack (edFile d))
-                && case Map.lookup (edFile d) origByFile of
-                  Just orig -> not (edCode d == "emet/E07101" && edLine d > userLineCount orig)
-                  Nothing -> True
+            isInjectedPreludeDiag d =
+              case (Map.lookup (edFile d) origByFile, Map.lookup (edFile d) preparedByFile) of
+                (Just orig, Just prep)
+                  | prep /= orig ->
+                      edLine d > length (T.lines orig)
+                        && edCode d == "emet/E07101"
+                _ -> False
+            keepDiag d = isUserVirtualFile (T.unpack (edFile d)) && not (isInjectedPreludeDiag d)
             relocate d = case Map.lookup (edFile d) origByFile of
               Just orig -> relocateDiagnostic orig d
               Nothing -> d
