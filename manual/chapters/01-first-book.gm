@@ -254,7 +254,6 @@ InDesign の書き出しに当たる操作ですが、形式ごとに書き出�
 PDF を開くと、「第一章　はじめに」という見出しと「本文。」という一行が、縦組みで組まれています（図[ref-number fig-new-project]）。
 これが [code: chapters/01.gm] の中身です。
 
-@label first-edit
 ## 原稿を書き足す
 
 [code: chapters/01.gm] をテキストエディタで開き、本文を書き足します。
