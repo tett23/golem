@@ -1,5 +1,6 @@
 dist-newstyle/
 build/
+.golem/cache/
 /third_party/
 cabal.project.local
 cabal.project.wasm.local
