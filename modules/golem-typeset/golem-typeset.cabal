@@ -118,6 +118,7 @@ test-suite golem-typeset-test
     GlyphRunsSpec
     HeadingBoxSpec
     LatinWordWidthSpec
+    LinearizeSpec
     MemoSpec
     NoBreakProductSpec
     OpeningIndentSpec
@@ -147,6 +148,7 @@ test-suite golem-typeset-test
     , JuicyPixels ==3.3.9
     , base
     , containers
+    , golem-assemble
     , golem-bibliography
     , bytestring
     , golem-color
@@ -155,6 +157,7 @@ test-suite golem-typeset-test
     , golem-layout
     , golem-length
     , golem-layout-spec
+    , golem-numerals
     , golem-pdf
     , golem-preflight
     , golem-project

@@ -146,15 +146,37 @@ bookNumberedTitle book level lang sp num is = case (num, Map.lookup (spanFile sp
 {- | Paragraphs that join at their ends: text put after paragraphs is put at
 the end of the last, before them at the start of the first.
 -}
-newtype Paragraphs = Paragraphs [[Inline]]
+type Diff a = [a] -> [a]
+
+data Paragraphs
+  = PEmpty
+  | POne (Diff Inline)
+  | PMany (Diff Inline) (Diff [Inline]) (Diff Inline)
 
 instance Semigroup Paragraphs where
-  Paragraphs [] <> b = b
-  a <> Paragraphs [] = a
-  Paragraphs a <> Paragraphs (b : bs) = Paragraphs (init a <> [last a <> b] <> bs)
+  PEmpty <> b = b
+  a <> PEmpty = a
+  POne p1 <> POne p2 = POne (p1 . p2)
+  POne p1 <> PMany h m t = PMany (p1 . h) m t
+  PMany h m t <> POne p2 = PMany h m (t . p2)
+  PMany h1 m1 t1 <> PMany h2 m2 t2 = PMany h1 (m1 . ((t1 . h2) [] :) . m2) t2
 
 instance Monoid Paragraphs where
-  mempty = Paragraphs []
+  mempty = PEmpty
+
+toParagraphs :: [[Inline]] -> Paragraphs
+toParagraphs = \case
+  [] -> PEmpty
+  [p] -> POne (p <>)
+  p : rest -> case reverse rest of
+    [] -> POne (p <>)
+    lastP : revMid -> PMany (p <>) (reverse revMid <>) (lastP <>)
+
+fromParagraphs :: Paragraphs -> [[Inline]]
+fromParagraphs = \case
+  PEmpty -> []
+  POne p -> [p []]
+  PMany h m t -> h [] : m [t []]
 
 {- | The paragraphs of a caption with its number (docs/adr/0367): the number
 and the separator before the first paragraph, or the format of the caption
@@ -166,7 +188,7 @@ is in that of title-style (root ADR 0509).
 numberedParagraphs :: Book -> Text -> SrcSpan -> (Maybe Text, Maybe Text) -> Maybe Text -> [[Inline]] -> [[Inline]]
 numberedParagraphs book lang sp (numberStyle, titleStyle) num paras = case (num, Map.lookup (spanFile sp, Nothing) (bookTitleFormats book)) of
   (Just n, Just format) ->
-    let Paragraphs ps = formatTitle (\t -> Paragraphs [[Text sp t]]) (Paragraphs [inStyle numberStyle [Text sp n]]) (Paragraphs titles) (formatSeparator lang (Map.lookup (spanFile sp, Nothing) (bookTitleSeparators book))) format
+    let ps = fromParagraphs (formatTitle (\t -> toParagraphs [[Text sp t]]) (toParagraphs [inStyle numberStyle [Text sp n]]) (toParagraphs titles) (formatSeparator lang (Map.lookup (spanFile sp, Nothing) (bookTitleSeparators book))) format)
      in if null ps then [[]] else ps
   _ ->
     let prefix = inStyle numberStyle (numberPrefix book Nothing lang sp num (concat paras))

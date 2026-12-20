@@ -1,6 +1,6 @@
 # ADR 0759: 残存するレイアウト補助関数の二乗計算を線形化し、長い段落の予算追加方針を定める
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

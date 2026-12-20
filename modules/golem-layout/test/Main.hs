@@ -70,6 +70,7 @@ import KnuthPlassReference
 import KnuthPlassVectorSpec (knuthPlassVectorTests)
 import LangSpec (langTests)
 import LanguagesSpec (languagesTests)
+import LinearizeSpec (linearizeTests)
 import LineBreakInvariantsSpec (lineInvariantTests)
 import LineBreakingSpec (lineBreakingTests)
 import LinePitchGapSpec (linePitchGapTests)
@@ -459,6 +460,7 @@ tests =
       scriptTests,
       langTests,
       languagesTests,
+      linearizeTests,
       structureTests,
       tableCaptionTests,
       noteSplitTests,
