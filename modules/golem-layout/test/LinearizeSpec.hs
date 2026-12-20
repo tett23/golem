@@ -180,7 +180,7 @@ linearizeTests =
         length rtNodes @?= 3
         map refCount rbNodes @?= [1, 0, 1]
         map refCount rtNodes @?= [0, 0, 0]
-        assertBool "ruby boxes carry base looks" (not (null rubyBoxes) && all (not . null . bcBaseLooks) rubyBoxes)
+        assertBool "ruby boxes carry base looks" (not (null rubyBoxes) && not (any (null . bcBaseLooks) rubyBoxes))
         -- r1 has RefNumber (leaf 3) with chars 第=1, 1=3, 章=4; r2 has no nested ref (Nothing); r3 has RefTitle (leaf 11)
         let baseLeafIds = [lkRubyBaseLeaf lk | c <- rubyBoxes, lk <- bcBaseLooks c]
         baseLeafIds @?= [Just 1, Just 3, Just 4, Nothing, Just 11],
@@ -205,8 +205,8 @@ linearizeTests =
           trailingSpaces cs its === trailingSpacesRef cs its,
       testCase "root ADR 0759 I5: markLabelBox matches reference on label positions" $ do
         let site = [7, 0]
-            lbl t = mkBoxItem site 0 t
-            other t = mkBoxItem site 1 t
+            lbl = mkBoxItem site 0
+            other = mkBoxItem site 1
             cases =
               [ [],
                 [other "a", other "b"],

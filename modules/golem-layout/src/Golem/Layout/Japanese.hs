@@ -1139,7 +1139,7 @@ walk env st@(LeafState next cur seen) run inl = case inl of
         go initial' nextLeaf' rNodes rOwners = foldl' visit (nextLeaf', initial', rNodes, rOwners)
         visit (unused, current, rNodes, rOwners) child =
           let chars = baseChars env lk child
-              continue xs = go current unused rNodes rOwners xs
+              continue = go current unused rNodes rOwners
            in case child of
                 Resolved _ kind _ xs
                   | kind == RefNumber || kind == RefTitle ->
