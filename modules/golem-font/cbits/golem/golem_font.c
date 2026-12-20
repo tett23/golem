@@ -1,7 +1,8 @@
 /* The C bridge preserves golem-font's integer font units and ownership
    rules while using the pinned sofel C ABI (root ADR 0581). A font and
    its location are immutable after opening and choosing an instance.
-   Shaping and subsetting allocate their own work areas. The outline
+   Shaping reuses bounded per-font shape plans and buffers under shape_lock
+   (root ADR 0757). Subsetting allocates its own work area. The outline
    work area and cached CFF metrics belong to the font and are locked. */
 #include "golem_font.h"
 
@@ -11,7 +12,31 @@
 #include <string.h>
 #include <sofel.h>
 
-enum { MAX_AXES = 64, BARE_CFF_EM = 1000 };
+enum {
+  MAX_AXES = 64,
+  BARE_CFF_EM = 1000,
+  SHAPE_PLAN_CACHE_CAP = 64,
+  SHAPE_BUFFER_POOL_CAP = 16,
+  SHAPE_BUFFER_MAX_REUSE_BYTES = 65536
+};
+
+struct shape_plan_key {
+  int32_t direction;
+  uint32_t script;
+  size_t lang_len;
+  char *lang;
+  size_t nfeatures;
+  sofel_feature_t *features;
+};
+
+struct shape_plan_entry {
+  struct shape_plan_key key;
+  sofel_shape_plan_t *plan;
+  uint64_t last_use;
+  size_t refcount;
+  uint8_t retired;
+  struct shape_plan_entry *next;
+};
 
 struct cached_metrics {
   signed char state;
@@ -41,6 +66,14 @@ struct golem_font {
   size_t ncoords;
   uint32_t axis_tags[MAX_AXES];
   float coords[MAX_AXES];
+  pthread_mutex_t shape_lock;
+  uint8_t shape_lock_init;
+  struct shape_plan_entry *shape_plans;
+  size_t shape_plan_count;
+  uint64_t shape_plan_clock;
+  uint64_t location_epoch;
+  sofel_buffer_t *shape_buffers[SHAPE_BUFFER_POOL_CAP];
+  size_t shape_buffer_count;
 };
 
 static int has_table(const sofel_font_t *font, uint32_t tag) {
@@ -180,6 +213,12 @@ golem_font *golem_font_open(const uint8_t *data, size_t len, uint16_t bare_cff_p
     free(f);
     return NULL;
   }
+  if (pthread_mutex_init(&f->shape_lock, NULL) != 0) {
+    pthread_mutex_destroy(&f->outline_lock);
+    free(f);
+    return NULL;
+  }
+  f->shape_lock_init = 1;
   f->bytes = malloc(len ? len : 1);
   if (!f->bytes) goto failed;
   if (len) memcpy(f->bytes, data, len);
@@ -227,12 +266,162 @@ failed:
   return NULL;
 }
 
+static void shape_plan_entry_free(struct shape_plan_entry *entry) {
+  if (!entry) return;
+  sofel_shape_plan_destroy(entry->plan);
+  free(entry->key.lang);
+  free(entry->key.features);
+  free(entry);
+}
+
+static int shape_plan_key_eq(const struct shape_plan_key *a, int32_t direction,
+                             uint32_t script, const char *lang, size_t lang_len,
+                             const sofel_feature_t *features, size_t nfeatures) {
+  if (a->direction != direction || a->script != script ||
+      a->lang_len != lang_len || a->nfeatures != nfeatures)
+    return 0;
+  if (lang_len && memcmp(a->lang, lang, lang_len) != 0)
+    return 0;
+  if (nfeatures && memcmp(a->features, features, nfeatures * sizeof *features) != 0)
+    return 0;
+  return 1;
+}
+
+static struct shape_plan_entry *shape_plan_find_locked(golem_font *f, int32_t direction,
+                                                       uint32_t script, const char *lang,
+                                                       size_t lang_len,
+                                                       const sofel_feature_t *features,
+                                                       size_t nfeatures) {
+  for (struct shape_plan_entry *e = f->shape_plans; e; e = e->next) {
+    if (shape_plan_key_eq(&e->key, direction, script, lang, lang_len, features, nfeatures))
+      return e;
+  }
+  return NULL;
+}
+
+/* Removes the LRU entry from f->shape_plans and marks it retired. Returns the
+   entry to destroy outside shape_lock when no caller holds a reference. */
+static struct shape_plan_entry *shape_plan_evict_lru_locked(golem_font *f) {
+  struct shape_plan_entry **best_pp = NULL;
+  for (struct shape_plan_entry **pp = &f->shape_plans; *pp; pp = &(*pp)->next) {
+    if (!best_pp || (*pp)->last_use < (*best_pp)->last_use)
+      best_pp = pp;
+  }
+  if (!best_pp) return NULL;
+  struct shape_plan_entry *victim = *best_pp;
+  *best_pp = victim->next;
+  victim->next = NULL;
+  victim->retired = 1;
+  f->shape_plan_count--;
+  return victim->refcount == 0 ? victim : NULL;
+}
+
+static struct shape_plan_entry *shape_plan_entry_create(int32_t direction, uint32_t script,
+                                                        const char *lang, size_t lang_len,
+                                                        const sofel_feature_t *features,
+                                                        size_t nfeatures,
+                                                        sofel_shape_plan_t *plan) {
+  struct shape_plan_entry *entry = calloc(1, sizeof *entry);
+  if (!entry) return NULL;
+  entry->key.direction = direction;
+  entry->key.script = script;
+  entry->key.lang_len = lang_len;
+  if (lang_len) {
+    entry->key.lang = malloc(lang_len);
+    if (!entry->key.lang) goto failed;
+    memcpy(entry->key.lang, lang, lang_len);
+  }
+  entry->key.nfeatures = nfeatures;
+  if (nfeatures) {
+    entry->key.features = malloc(nfeatures * sizeof *features);
+    if (!entry->key.features) goto failed;
+    memcpy(entry->key.features, features, nfeatures * sizeof *features);
+  }
+  entry->plan = plan;
+  return entry;
+
+failed:
+  free(entry->key.lang);
+  free(entry->key.features);
+  free(entry);
+  return NULL;
+}
+
+static void shape_plan_release(golem_font *f, struct shape_plan_entry *entry) {
+  struct shape_plan_entry *to_free = NULL;
+  pthread_mutex_lock(&f->shape_lock);
+  entry->refcount--;
+  if (entry->refcount == 0 && entry->retired) to_free = entry;
+  pthread_mutex_unlock(&f->shape_lock);
+  shape_plan_entry_free(to_free);
+}
+
+static void shape_plan_invalidate_all(golem_font *f) {
+  pthread_mutex_lock(&f->shape_lock);
+  f->location_epoch++;
+  struct shape_plan_entry *stale = f->shape_plans;
+  f->shape_plans = NULL;
+  f->shape_plan_count = 0;
+  struct shape_plan_entry *to_free = NULL;
+  while (stale) {
+    struct shape_plan_entry *next = stale->next;
+    stale->retired = 1;
+    if (stale->refcount == 0) {
+      stale->next = to_free;
+      to_free = stale;
+    } else {
+      stale->next = NULL;
+    }
+    stale = next;
+  }
+  pthread_mutex_unlock(&f->shape_lock);
+  while (to_free) {
+    struct shape_plan_entry *next = to_free->next;
+    shape_plan_entry_free(to_free);
+    to_free = next;
+  }
+}
+
+static sofel_buffer_t *shape_buffer_take_locked(golem_font *f) {
+  if (f->shape_buffer_count == 0) return NULL;
+  sofel_buffer_t *buffer = f->shape_buffers[--f->shape_buffer_count];
+  f->shape_buffers[f->shape_buffer_count] = NULL;
+  return buffer;
+}
+
+static void shape_buffer_release(golem_font *f, sofel_buffer_t *buffer, int reusable) {
+  if (!buffer) return;
+  if (reusable) {
+    pthread_mutex_lock(&f->shape_lock);
+    if (f->shape_buffer_count < SHAPE_BUFFER_POOL_CAP) {
+      f->shape_buffers[f->shape_buffer_count++] = buffer;
+      buffer = NULL;
+    }
+    pthread_mutex_unlock(&f->shape_lock);
+  }
+  if (buffer) sofel_buffer_destroy(buffer);
+}
+
 void golem_font_close(golem_font *f) {
   if (!f) return;
+  struct shape_plan_entry *entry = f->shape_plans;
+  f->shape_plans = NULL;
+  f->shape_plan_count = 0;
+  while (entry) {
+    struct shape_plan_entry *next = entry->next;
+    shape_plan_entry_free(entry);
+    entry = next;
+  }
+  for (size_t i = 0; i < f->shape_buffer_count; ++i) {
+    sofel_buffer_destroy(f->shape_buffers[i]);
+    f->shape_buffers[i] = NULL;
+  }
+  f->shape_buffer_count = 0;
   sofel_outline_scratch_destroy(f->outline);
   sofel_location_destroy(f->location);
   sofel_font_destroy(f->font);
   sofel_face_destroy(f->bare_cff);
+  if (f->shape_lock_init) pthread_mutex_destroy(&f->shape_lock);
   pthread_mutex_destroy(&f->outline_lock);
   free(f->metrics);
   free(f->postscript_name);
@@ -240,6 +429,19 @@ void golem_font_close(golem_font *f) {
   free(f->ordering);
   free(f->bytes);
   free(f);
+}
+
+/* Internal read-only probe for golem-font tests (root ADR 0757); intentionally
+   not declared in golem_font.h. */
+int golem_font_shape_cache_stats(golem_font *f, size_t *plan_count,
+                                 size_t *buffer_count, uint64_t *location_epoch) {
+  if (!f || !plan_count || !buffer_count || !location_epoch) return -1;
+  pthread_mutex_lock(&f->shape_lock);
+  *plan_count = f->shape_plan_count;
+  *buffer_count = f->shape_buffer_count;
+  *location_epoch = f->location_epoch;
+  pthread_mutex_unlock(&f->shape_lock);
+  return 0;
 }
 
 int golem_font_upem(golem_font *f) {
@@ -676,33 +878,109 @@ int golem_font_shape(golem_font *f, const char *utf8, int len, const char *scrip
     }
   }
 
-  sofel_language_t *language = NULL;
   sofel_buffer_t *buffer = NULL;
   sofel_shape_plan_t *plan = NULL;
+  struct shape_plan_entry *entry = NULL;
   int result = -1;
+  int buffer_reusable = 0;
   int32_t error;
   /* An unspecified language stays unspecified (root ADR 0585). */
-  if (lang && *lang) language = sofel_language_create(lang, strlen(lang), &error);
-  sofel_segment_t request = {vertical ? SOFEL_DIRECTION_TTB : SOFEL_DIRECTION_LTR, 0, language};
+  size_t lang_len = (lang && *lang) ? strlen(lang) : 0;
+  sofel_segment_t request = {vertical ? SOFEL_DIRECTION_TTB : SOFEL_DIRECTION_LTR, 0, NULL};
   sofel_segment_t segment;
   if (script && *script)
     sofel_script_from_iso15924((const uint8_t *)script, strlen(script), &request.script);
   if (sofel_segment_guess(utf8, (size_t)len, &request, NULL, &segment) != SOFEL_OK)
     goto done;
-  plan = sofel_shape_plan_create(f->font, f->location, &segment, parsed, nparsed, &error);
-  buffer = sofel_buffer_create();
-  if (!plan || !buffer) goto done;
+
+  uint64_t epoch = 0;
+  pthread_mutex_lock(&f->shape_lock);
+  entry = shape_plan_find_locked(f, segment.direction, segment.script, lang, lang_len,
+                                 parsed, nparsed);
+  if (entry) {
+    entry->last_use = ++f->shape_plan_clock;
+    entry->refcount++;
+    plan = entry->plan;
+  } else {
+    epoch = f->location_epoch;
+  }
+  buffer = shape_buffer_take_locked(f);
+  pthread_mutex_unlock(&f->shape_lock);
+
+  if (!entry) {
+    sofel_language_t *language = lang_len ? sofel_language_create(lang, lang_len, &error) : NULL;
+    segment.language = language;
+    sofel_shape_plan_t *new_plan = sofel_shape_plan_create(f->font, f->location, &segment,
+                                                           parsed, nparsed, &error);
+    sofel_language_destroy(language);
+    if (!new_plan) goto done;
+
+    struct shape_plan_entry *new_entry =
+      shape_plan_entry_create(segment.direction, segment.script, lang, lang_len,
+                              parsed, nparsed, new_plan);
+    if (!new_entry) {
+      /* Allocation failed for the cache entry; use the plan once and destroy it. */
+      plan = new_plan;
+    } else {
+      struct shape_plan_entry *discard = NULL;
+      struct shape_plan_entry *evicted = NULL;
+      pthread_mutex_lock(&f->shape_lock);
+      if (f->location_epoch != epoch) {
+        new_entry->plan = NULL;
+        discard = new_entry;
+        plan = new_plan;
+      } else {
+        struct shape_plan_entry *existing =
+          shape_plan_find_locked(f, segment.direction, segment.script, lang, lang_len,
+                                 parsed, nparsed);
+        if (existing) {
+          existing->last_use = ++f->shape_plan_clock;
+          existing->refcount++;
+          entry = existing;
+          plan = existing->plan;
+          discard = new_entry;
+        } else {
+          new_entry->last_use = ++f->shape_plan_clock;
+          new_entry->refcount = 1;
+          new_entry->next = f->shape_plans;
+          f->shape_plans = new_entry;
+          f->shape_plan_count++;
+          if (f->shape_plan_count > SHAPE_PLAN_CACHE_CAP)
+            evicted = shape_plan_evict_lru_locked(f);
+          entry = new_entry;
+          plan = new_plan;
+        }
+      }
+      pthread_mutex_unlock(&f->shape_lock);
+      shape_plan_entry_free(discard);
+      shape_plan_entry_free(evicted);
+    }
+  }
+
+  if (buffer) {
+    if (sofel_buffer_clear(buffer) != SOFEL_OK) {
+      sofel_buffer_destroy(buffer);
+      buffer = sofel_buffer_create();
+    }
+  } else {
+    buffer = sofel_buffer_create();
+  }
+  if (!buffer) goto done;
   if (sofel_buffer_add_utf8(buffer, utf8, (size_t)len, 0, (size_t)len) != SOFEL_OK ||
       sofel_shape(f->font, f->location, NULL, plan, buffer) != SOFEL_OK)
     goto done;
   int64_t count = sofel_buffer_glyphs(buffer, out_gids, out_clusters, NULL, out_pos, (size_t)max_glyphs);
-  if (0 <= count && count < INT_MAX)
+  if (0 <= count && count < INT_MAX) {
     result = count > max_glyphs ? -(int)count - 1 : (int)count;
+    buffer_reusable = (size_t)len <= SHAPE_BUFFER_MAX_REUSE_BYTES;
+  }
 
 done:
-  sofel_buffer_destroy(buffer);
-  sofel_shape_plan_destroy(plan);
-  sofel_language_destroy(language);
+  shape_buffer_release(f, buffer, buffer_reusable);
+  if (entry)
+    shape_plan_release(f, entry);
+  else
+    sofel_shape_plan_destroy(plan);
   free(parsed);
   return result;
 }
@@ -779,6 +1057,7 @@ int golem_font_set_coords(golem_font *f, const int32_t *coords, int n) {
     sofel_location_destroy(location);
     return -1;
   }
+  shape_plan_invalidate_all(f);
   sofel_location_destroy(f->location);
   f->location = location;
   f->ncoords = (size_t)n;

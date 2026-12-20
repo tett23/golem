@@ -13,6 +13,7 @@ module Main (main) where
 
 import Control.Exception (evaluate)
 import Data.ByteString qualified as BS
+import Data.String (fromString)
 import Golem.Font
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Parallel (inParallel)
@@ -47,5 +48,21 @@ raceTests noto =
             alone = map ask [1 .. threads]
         _ <- evaluate (length (show alone))
         together <- inParallel [pure (ask k) | k <- [1 .. threads]]
+        together @?= map Right alone,
+      testCase "root ADR 0757 I2: shaping with cache eviction from twenty threads matches sequence" $ do
+        let langs = ["", "ja", "en", "fr"]
+            dirs = [Horizontal, Vertical]
+            reqs t =
+              [ (shapeRequest "office AVA 「日本語の組版」")
+                  { srDirection = dirs !! (k `mod` 2),
+                    srLanguage = langs !! (k `mod` 4),
+                    srFeatures = [fromString ("ss0" <> show ((t `mod` 9) + 1) <> "=" <> show (k `mod` 2))]
+                  }
+              | k <- [0 .. 7]
+              ]
+            ask (t :: Int) = concat (replicate 25 (map (shapeUnits noto) (reqs t)))
+            alone = map ask [1 .. 20]
+        _ <- evaluate (length (show alone))
+        together <- inParallel [pure (ask t) | t <- [1 .. 20]]
         together @?= map Right alone
     ]

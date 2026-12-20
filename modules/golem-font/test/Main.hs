@@ -24,6 +24,7 @@ import Golem.TestSupport.Skipped (Skips, countSkipped, defaultMainReportingSkips
 import InstanceSpec (instanceTests)
 import NumGlyphs (numGlyphs)
 import RandomFontSpec (metricsChild, randomFontTests)
+import ShapeCacheSpec (shapeCacheTests)
 import System.Directory (findExecutable)
 import System.Environment (getEnvironment, getExecutablePath, lookupEnv)
 import System.Exit (ExitCode (..))
@@ -66,6 +67,7 @@ suite = do
         cidKeyedTests cffSans cffHan,
         randomFontTests,
         instanceTests serif (fontBytes sans),
+        shapeCacheTests noto (fontBytes sans) serif,
         shapingLocaleTests skips
       ]
 
