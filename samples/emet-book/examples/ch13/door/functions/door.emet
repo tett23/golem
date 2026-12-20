@@ -80,7 +80,7 @@ circle x y r =
   [layout::moveTo (x + r) y,
    layout::curveTo (x + r) (y + 0.5522847498 * r) (x + 0.5522847498 * r) (y + r) x (y + r),
    layout::curveTo (x - 0.5522847498 * r) (y + r) (x - r) (y + 0.5522847498 * r) (x - r) y,
-   layout::curveTo (x - r) (y - 0.5522847498 * r) (x - r) (y - 0.5522847498 * r) x (y - r),
+   layout::curveTo (x - r) (y - 0.5522847498 * r) (x - 0.5522847498 * r) (y - r) x (y - r),
    layout::curveTo (x + 0.5522847498 * r) (y - r) (x + r) (y - 0.5522847498 * r) (x + r) y,
    layout::closePath]
 
