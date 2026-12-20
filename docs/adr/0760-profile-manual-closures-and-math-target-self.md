@@ -1,6 +1,6 @@
 # ADR 0760: `manual` 匿名クロージャと `math-stats` の `target.self` を GHC プロファイルで特定する手順と ADR 化基準を定める
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
