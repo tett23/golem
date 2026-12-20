@@ -1,4 +1,4 @@
-{- | Tests for root ADR 0757 (sofel_shape_plan_t cache and buffer pool). -}
+-- | Tests for root ADR 0757 (sofel_shape_plan_t cache and buffer pool).
 module ShapeCacheSpec (shapeCacheTests) where
 
 import Data.ByteString (ByteString)
