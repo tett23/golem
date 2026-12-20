@@ -1,6 +1,6 @@
 # ADR 0756: Golem.Svg.Number の三角関数と逆正接の固定スケール Integer 化および cosSinDeg 統合
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
