@@ -1,6 +1,6 @@
 # ADR 0757: golem_font における sofel_shape_plan_t のキャッシュと sofel_buffer_t の再利用
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

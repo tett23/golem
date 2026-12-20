@@ -42,6 +42,26 @@ concurrencyTests race han noto =
             together <- evalIO (inParallel [pure (shapeUnits noto (request r)) | r <- runs])
             together === alone
         ),
+      testPropertyNamed
+        "root ADR 0757 I2: concurrent shaping with plan cache and buffer pool"
+        "prop_concurrentShapingWithCacheEviction"
+        ( withTests (fromIntegral (30 * race)) . property $ do
+            runs <-
+              forAll
+                ( Gen.list
+                    (Range.linear 24 80)
+                    ( (,,,)
+                        <$> genText
+                        <*> Gen.element [Horizontal, Vertical]
+                        <*> Gen.element ["", "ja", "en"]
+                        <*> Gen.element [["palt"], ["-liga"], ["vpal"], ["liga=0"], ["ss01=1"], ["kern=0"], []]
+                    )
+                )
+            let request (t, d, l, fs) = (shapeRequest t) {srDirection = d, srLanguage = l, srFeatures = fs}
+                alone = map (Right . shapeUnits noto . request) runs
+            together <- evalIO (inParallel [pure (shapeUnits noto (request r)) | r <- runs])
+            together === alone
+        ),
       testCase "subsetting one font from every capability gives the bytes subsetting alone gives" $ do
         let glyphSets = [[g | (g, _, _) <- shapeUnits han (shapeRequest (T.take n "「日本語の組版」、ー。"))] | n <- [1 .. 11]]
         alone <- mapM (subsetFont han) glyphSets
