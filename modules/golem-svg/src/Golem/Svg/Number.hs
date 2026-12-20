@@ -18,6 +18,7 @@ module Golem.Svg.Number
     tooSmall,
     roundTo,
     sqrtR,
+    cosSinDeg,
     cosDeg,
     sinDeg,
     tanDeg,
@@ -27,7 +28,7 @@ module Golem.Svg.Number
 where
 
 import Data.Char (isDigit)
-import Data.Ratio ((%))
+import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
 
@@ -35,8 +36,41 @@ import Data.Text qualified as T
 precisionBits :: Int
 precisionBits = 40
 
+-- | Extra guard bits kept during fixed-scale integer series evaluation.
+guardBits :: Int
+guardBits = 24
+
+scaleBits :: Int
+scaleBits = precisionBits + guardBits
+
+precScale :: Integer
+precScale = 2 ^ precisionBits
+
+guardScale :: Integer
+guardScale = 2 ^ guardBits
+
+fixedScale :: Integer
+fixedScale = 2 ^ scaleBits
+
+fixedScaleSq :: Integer
+fixedScaleSq = fixedScale * fixedScale
+
+-- | Round @num / den@ (for @den > 0@) to the nearest integer, ties to even.
+roundHalfEven :: Integer -> Integer -> Integer
+roundHalfEven num den =
+  let (q, r) = quotRem num den
+      twiceR = abs r * 2
+   in case compare twiceR den of
+        LT -> q
+        GT -> if r >= 0 then q + 1 else q - 1
+        EQ -> if even q then q else if r >= 0 then q + 1 else q - 1
+
+-- | Convert a fixed-scale integer to a 'Rational' rounded to 'precisionBits'.
+unscale :: Integer -> Rational
+unscale x = roundHalfEven x guardScale % precScale
+
 roundTo :: Rational -> Rational
-roundTo x = round (x * 2 ^ precisionBits) % (2 ^ precisionBits)
+roundTo x = round (x * fromInteger precScale) % precScale
 
 -- | The largest absolute value of a number read (docs/adr ADR 0041).
 numberLimit :: Integer
@@ -159,9 +193,9 @@ isqrt n
 norm :: (Rational, Rational) -> Rational
 norm (x, y) = sqrtR (x * x + y * y)
 
--- | π to 40 decimals.
-piR :: Rational
-piR = 31415926535897932384626433832795028841971 % (10 ^ (40 :: Int))
+-- | π scaled by 2^64, rounded to the nearest integer.
+piScaled :: Integer
+piScaled = 57952155664616982739
 
 -- | The cosine and sine of an angle in degrees; exact at multiples of 90.
 cosSinDeg :: Rational -> (Rational, Rational)
@@ -175,18 +209,34 @@ cosSinDeg d0 =
         _ ->
           -- to [-45, 45] by the quarter turns
           let q = round (d / 90) :: Integer
-              r = (d - 90 * fromInteger q) * piR / 180
-              c = roundTo (series 1 (\k -> negate (r * r) / fromInteger ((2 * k - 1) * (2 * k))))
-              s = roundTo (r * series 1 (\k -> negate (r * r) / fromInteger ((2 * k) * (2 * k + 1))))
+              remDeg = d - 90 * fromInteger q
+              rScaled = roundHalfEven (numerator remDeg * piScaled) (denominator remDeg * 180)
+              r2 = (rScaled * rScaled) `quot` fixedScale
+              c = unscale (cosSeries r2)
+              s = unscale (sinSeries rScaled r2)
            in case q `mod` 4 of
                 0 -> (c, s)
                 1 -> (-s, c)
                 2 -> (-c, -s)
                 _ -> (s, -c)
   where
-    -- 1 + t1 + t1 t2 + ...: 16 terms, enough for |r| <= pi/4 at 40 bits
-    series :: Rational -> (Integer -> Rational) -> Rational
-    series first ratio = sum (take 16 (scanl (\acc k -> acc * ratio k) first [1 ..]))
+    -- 1 + t1 + t1 t2 + ...: at most 16 terms, enough for |r| <= pi/4 at 64 bits
+    cosSeries r2 = go 1 fixedScale fixedScale
+      where
+        go :: Integer -> Integer -> Integer -> Integer
+        go !k !acc !term
+          | k >= 16 || term == 0 = acc
+          | otherwise =
+              let next = negate (term * r2) `quot` (fixedScale * (2 * k - 1) * (2 * k))
+               in go (k + 1) (acc + next) next
+    sinSeries rScaled r2 = go 1 rScaled rScaled
+      where
+        go :: Integer -> Integer -> Integer -> Integer
+        go !k !acc !term
+          | k >= 16 || term == 0 = acc
+          | otherwise =
+              let next = negate (term * r2) `quot` (fixedScale * (2 * k) * (2 * k + 1))
+               in go (k + 1) (acc + next) next
 
 cosDeg :: Rational -> Rational
 cosDeg = fst . cosSinDeg
@@ -198,7 +248,7 @@ tanDeg :: Rational -> Rational
 tanDeg d = let (c, s) = cosSinDeg d in if c == 0 then 0 else roundTo (s / c)
 
 {- | The angle of a vector in degrees, in (-180, 180]: atan by halving the
-argument twice and a series.
+argument twice and a fixed-scale integer series.
 -}
 atan2Deg :: Rational -> Rational -> Rational
 atan2Deg y x
@@ -212,7 +262,19 @@ atan2Deg y x
   where
     -- atan z for |z| <= 1, in degrees
     atanR z =
-      let half v = roundTo (v / (1 + sqrtR (1 + v * v)))
-          w = half (half z)
-          t = sum (take 20 (zipWith (\k p -> p / fromInteger (2 * k + 1) * (if even k then 1 else -1)) [0 :: Integer ..] (iterate (* (w * w)) w)))
-       in roundTo (4 * t * 180 / piR)
+      let zScaled = roundHalfEven (numerator z * fixedScale) (denominator z)
+          halfScaled v = (v * fixedScale) `quot` (fixedScale + isqrt (fixedScaleSq + v * v))
+          w = halfScaled (halfScaled zScaled)
+          w2 = (w * w) `quot` fixedScale
+          t = atanSeries w w2
+       in roundHalfEven (4 * t * 180 * precScale) piScaled % precScale
+    atanSeries w w2 = go 1 w w
+      where
+        go :: Integer -> Integer -> Integer -> Integer
+        go !k !acc !p
+          | k >= 20 || p == 0 = acc
+          | otherwise =
+              let p' = (p * w2) `quot` fixedScale
+                  term = p' `quot` (2 * k + 1)
+                  acc' = if even k then acc + term else acc - term
+               in go (k + 1) acc' p'

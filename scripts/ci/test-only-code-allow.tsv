@@ -17,3 +17,7 @@ modules/golem-pdf/src/Golem/Pdf/X4/Validate.hs	preflightWithLedger	docs/golem-pd
 modules/golem-evaluate/src/Golem/Evaluate.hs	evReassemble	docs/golem-lsp/adr/0004-stale-s1-diagnostics.md
 modules/golem-emet/src/Golem/Emet/Embed.hs	callEntryNamed	docs/adr/0730-update-emet-pin-and-embed-export-conventions.md
 modules/golem-emet/src/Golem/Emet/Recipes.hs	copyRecipes	docs/adr/0669-emet-recipes.md
+# root ADR 0756 consolidates product callers onto cosSinDeg while keeping the
+# existing signatures of cosDeg and sinDeg.
+modules/golem-svg/src/Golem/Svg/Number.hs	cosDeg	docs/adr/0756-fixed-scale-integer-trig-in-golem-svg.md
+modules/golem-svg/src/Golem/Svg/Number.hs	sinDeg	docs/adr/0756-fixed-scale-integer-trig-in-golem-svg.md

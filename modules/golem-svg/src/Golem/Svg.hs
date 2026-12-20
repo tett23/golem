@@ -900,8 +900,7 @@ arc p0@(x1, y1) rx0 ry0 phi large sweep p1@(x2, y2)
   | p0 == p1 = []
   | rx0 == 0 || ry0 == 0 = [LineTo p1]
   | otherwise =
-      let cphi = cosDeg phi
-          sphi = sinDeg phi
+      let (cphi, sphi) = cosSinDeg phi
           dx = (x1 - x2) / 2
           dy = (y1 - y2) / 2
           x1' = cphi * dx + sphi * dy
@@ -927,15 +926,17 @@ arc p0@(x1, y1) rx0 ry0 phi large sweep p1@(x2, y2)
           n = max 1 (ceiling (abs delta / 90 - 1 / 1000000)) :: Integer
           step = delta / fromInteger n
           k = roundTo (4 / 3 * tanDeg (step / 4))
-          pointAt t = let (ct, st) = (cosDeg t, sinDeg t) in (cx + cphi * rx * ct - sphi * ry * st, cy + sphi * rx * ct + cphi * ry * st)
-          derivAt t = let (ct, st) = (cosDeg t, sinDeg t) in (negate (cphi * rx * st) - sphi * ry * ct, negate (sphi * rx * st) + cphi * ry * ct)
+          pointAt (ct, st) = (cx + cphi * rx * ct - sphi * ry * st, cy + sphi * rx * ct + cphi * ry * st)
+          derivAt (ct, st) = (negate (cphi * rx * st) - sphi * ry * ct, negate (sphi * rx * st) + cphi * ry * ct)
           segment i =
             let ta = theta1 + step * fromInteger i
                 tb = ta + step
-                (ax, ay) = if i == 0 then p0 else pointAt ta
-                (bx, by) = if i == n - 1 then p1 else pointAt tb
-                (dax, day) = derivAt ta
-                (dbx, dby) = derivAt tb
+                csa = cosSinDeg ta
+                csb = cosSinDeg tb
+                (ax, ay) = if i == 0 then p0 else pointAt csa
+                (bx, by) = if i == n - 1 then p1 else pointAt csb
+                (dax, day) = derivAt csa
+                (dbx, dby) = derivAt csb
              in CurveTo (ax + k * dax, ay + k * day) (bx - k * dbx, by - k * dby) (bx, by)
        in map segment [0 .. n - 1]
 
@@ -964,7 +965,7 @@ parseTransform t0 = go identity (T.strip t0)
             ("skewY", [a]) -> Just (Matrix 1 (tanDeg a) 0 1 0 0)
             _ -> Nothing
           go (m `mul` f) (T.dropWhile (\c -> isSpace c || c == ',') (T.drop 1 after))
-    rotation a = let (c, s) = (cosDeg a, sinDeg a) in Matrix c s (negate s) c 0 0
+    rotation a = let (c, s) = cosSinDeg a in Matrix c s (negate s) c 0 0
 
 -- ------------------------------------------------------------------ the root and the viewBox
 
@@ -1088,7 +1089,7 @@ markers env st segs =
           (dx, dy) = case orient of
             "auto" -> tangent
             "auto-start-reverse" -> if i == 0 then bimap negate negate tangent else tangent
-            o -> let a = fromMaybe 0 (parseNumber (fromMaybe o (T.stripSuffix "deg" o))) in (cosDeg a, sinDeg a)
+            o -> let a = fromMaybe 0 (parseNumber (fromMaybe o (T.stripSuffix "deg" o))) in cosSinDeg a
           rot = if (dx, dy) == (0, 0) then identity else Matrix dx dy (negate dy) dx 0 0
           len k d = fromMaybe d (attr k m >>= lengthPx)
           mw = len "markerWidth" 3

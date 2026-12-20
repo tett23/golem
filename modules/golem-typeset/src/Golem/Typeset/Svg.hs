@@ -36,7 +36,7 @@ import Golem.Pdf qualified as P
 import Golem.Pdf.Object qualified as O
 import Golem.Project.Style.Types (FrameXFrom (..), GradientDef (..), LineStyleDef (..), PathDef (..), RuleStyle (..), Style (..), Swatch (..))
 import Golem.Svg qualified as S
-import Golem.Svg.Number (cosDeg, sinDeg)
+import Golem.Svg.Number (cosSinDeg)
 import Golem.Typeset.FigureColor (Cmyk, rgbTone)
 import Golem.Typeset.RuleShape (ShapeDrawn (..), shapeMarks)
 
@@ -248,8 +248,7 @@ layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) 
       D.Matrix a b c d e f -> [a, b, c, d, e, f]
       D.Translate x y -> [1, 0, 0, 1, x, y]
       D.Rotate angle x y ->
-        let c = cosDeg angle
-            s = sinDeg angle
+        let (c, s) = cosSinDeg angle
          in [c, s, negate s, c, x - c * x + s * y, y - s * x - c * y]
 
 -- | A self-contained SVG of the supported drawing subset, preserving geometry.
