@@ -33,7 +33,7 @@ circle cx cy r =
   [layout::moveTo (cx + r) cy,
   layout::curveTo (cx + r) (cy + 0.5522847498 * r) (cx + 0.5522847498 * r) (cy + r) cx (cy + r),
   layout::curveTo (cx - 0.5522847498 * r) (cy + r) (cx - r) (cy + 0.5522847498 * r) (cx - r) cy,
-  layout::curveTo (cx - r) (cy - 0.5522847498 * r) (cx - r) (cy - 0.5522847498 * r) cx (cy - r),
+  layout::curveTo (cx - r) (cy - 0.5522847498 * r) (cx - 0.5522847498 * r) (cy - r) cx (cy - r),
   layout::curveTo (cx + 0.5522847498 * r) (cy - r) (cx + r) (cy - 0.5522847498 * r) (cx + r) cy,
   layout::closePath]
 
