@@ -22,6 +22,7 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Parallel (raceFactor)
 import Golem.TestSupport.Skipped (Skips, countSkipped, defaultMainReportingSkips)
 import InstanceSpec (instanceTests)
+import MathSpec (mathTests)
 import NumGlyphs (numGlyphs)
 import RandomFontSpec (metricsChild, randomFontTests)
 import ShapeCacheSpec (shapeCacheTests)
@@ -50,6 +51,7 @@ suite = do
   serif <- BS.readFile "test/fonts/SourceSerifVariable-Roman.ttf"
   -- the subset of Source Han Sans has no palt; Noto Serif JP of golem-driver's 蟹工船 fixture has
   noto <- BS.readFile notoPath >>= loadFont >>= either (fail . show) pure
+  mathFont <- BS.readFile mathPath >>= loadFont >>= either (fail . show) pure
   race <- raceFactor
   -- the font files themselves, for the CFF checks (Golem ADR 0357)
   -- the number of the glyphs as FreeType counts it, from the test suite (root ADR 0495, I3)
@@ -60,7 +62,8 @@ suite = do
   defaultMainReportingSkips $ \skips ->
     testGroup
       "golem-font"
-      [ tests race han sans serif noto,
+      [ tests race han sans serif noto mathFont,
+        mathTests sans mathFont,
         cffTests cffSans cffHan cffNoto,
         randomCffTests,
         seacTests cffSans cffHan cffNoto,
@@ -74,6 +77,10 @@ suite = do
 -- | Noto Serif JP of golem-driver's 蟹工船 fixture, which broken-cmap of scripts/wasm/compare.sh breaks too.
 notoPath :: FilePath
 notoPath = "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
+
+-- | STIX2Math.otf from the math samples for OpenType MATH tests (root ADR 0758).
+mathPath :: FilePath
+mathPath = "../../samples/math/fonts/STIX2Math.otf"
 
 -- | Shape in a fresh process so the backend cannot reuse a previously selected locale.
 shapingChildVariable :: String
@@ -180,8 +187,8 @@ render gs = T.unlines [T.pack (show g <> " @" <> show c <> " " <> show p) | (g, 
 goldenShape :: String -> Font -> ShapeRequest -> TestTree
 goldenShape name f req = goldenVsString name ("test/golden/" <> name <> ".txt") (pure (BL.fromStrict (TE.encodeUtf8 (render (shapeUnits f req)))))
 
-tests :: Int -> Font -> Font -> ByteString -> Font -> TestTree
-tests race han sans serif noto =
+tests :: Int -> Font -> Font -> ByteString -> Font -> Font -> TestTree
+tests race han sans serif noto mathFont =
   testGroup
     "golem-font (ADR 0001, 0002)"
     [ testGroup
@@ -449,7 +456,7 @@ tests race han sans serif noto =
             let gids = [g | (g, _, _) <- shapeUnits han (shapeRequest "日本語の組版")]
             map (glyphMetrics han) gids @?= map (glyphMetrics han) gids
         ],
-      concurrencyTests race han noto,
+      concurrencyTests race han noto mathFont,
       cmapTests notoPath
     ]
   where

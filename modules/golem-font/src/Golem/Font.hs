@@ -74,6 +74,7 @@ module Golem.Font
     MathPart (..),
     MathTable (..),
     fontMathTable,
+    fontMathKernCacheSize,
   )
 where
 
@@ -83,6 +84,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Unsafe qualified as BU
 import Data.Either (fromLeft, fromRight)
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
@@ -211,8 +213,36 @@ data Font = Font
     -- | the named instances of fvar by their English names, with their coordinates (Golem ADR 0358)
     fontNamedInstances :: ![(Text, [Int32])],
     -- | the coordinates the font is set at, in 16.16 in the order of fvar (Golem ADR 0358)
-    fontCoordinateValues :: ![Int32]
+    fontCoordinateValues :: ![Int32],
+    -- | glyph count read while loading, used to guard the MATH caches (root ADR 0758)
+    fontNumGlyphs :: !Int,
+    -- | per-font MATH table cache, absent when the font has no MATH table (root ADR 0758)
+    fontMathCache :: !(Maybe MathCache)
   }
+
+{- | Separate horizontal and vertical glyph-keyed caches so keys stay plain
+glyph IDs and never overflow 32-bit @Int@ on @wasm32@ (root ADR 0758).
+-}
+data DirCache a = DirCache
+  { dcHoriz :: !(IORef (IntMap.IntMap a)),
+    dcVert :: !(IORef (IntMap.IntMap a))
+  }
+
+-- | Per-font memoization state for OpenType @MATH@ queries (root ADR 0758).
+data MathCache = MathCache
+  { mcConstants :: !(UArray Int Int),
+    mcMinOverlap :: !(Int, Int),
+    mcItalics :: !(IORef (IntMap.IntMap Int)),
+    mcTopAccent :: !(IORef (IntMap.IntMap (Maybe Int))),
+    mcExtended :: !(IORef (IntMap.IntMap Bool)),
+    mcVariants :: !(DirCache [(Int, Int)]),
+    mcAssembly :: !(DirCache ([MathPart], Int)),
+    mcKern :: !(IORef (Int, Map.Map (Int, Int, Int) Int))
+  }
+
+-- | Maximum number of cached @mtKern@ entries per font (root ADR 0758).
+mathKernCacheCap :: Int
+mathKernCacheCap = 4096
 
 -- | The Registry, Ordering and Supplement of a CID-keyed font.
 data CidSystemInfo = CidSystemInfo
@@ -319,8 +349,39 @@ loadRest fp p bytes axes named coords = do
   tags <- allocaArray (max 1 count) $ \arr -> do
     _ <- c_featureTags p arr (fromIntegral count)
     Set.fromList . map tagText <$> peekArray count arr
+  -- the OpenType MATH table cache, read once while loading (root ADR 0758)
+  hasMath <- (/= 0) <$> c_mathHas p
+  mathCache <-
+    if not hasMath
+      then pure Nothing
+      else do
+        cs <- mapM (fmap fromIntegral . c_mathConstant p . fromIntegral) [0 .. 55 :: Int]
+        let !constants = listArray (0, 55) cs
+        !moH <- fromIntegral <$> c_mathMinOverlap p 0
+        !moV <- fromIntegral <$> c_mathMinOverlap p 1
+        italicsRef <- newIORef IntMap.empty
+        topAccentRef <- newIORef IntMap.empty
+        extendedRef <- newIORef IntMap.empty
+        varH <- newIORef IntMap.empty
+        varV <- newIORef IntMap.empty
+        asmH <- newIORef IntMap.empty
+        asmV <- newIORef IntMap.empty
+        kernRef <- newIORef (0, Map.empty)
+        pure
+          ( Just
+              MathCache
+                { mcConstants = constants,
+                  mcMinOverlap = (moH, moV),
+                  mcItalics = italicsRef,
+                  mcTopAccent = topAccentRef,
+                  mcExtended = extendedRef,
+                  mcVariants = DirCache varH varV,
+                  mcAssembly = DirCache asmH asmV,
+                  mcKern = kernRef
+                }
+          )
   touchForeignPtr fp
-  pure (Font fp bytes upem cff cff2 ext ps ros central cids (cidGlyphs ros cids) tags axes named coords)
+  pure (Font fp bytes upem cff cff2 ext ps ros central cids (cidGlyphs ros cids) tags axes named coords n mathCache)
   where
     cidGlyphs (Just _) (Just cids) = IntMap.fromListWith (\_ _ -> Nothing) [(cid, Just gid) | (gid, cid) <- assocs cids, cid >= 0, cid <= 65535]
     cidGlyphs _ _ = IntMap.empty
@@ -874,34 +935,90 @@ data MathTable = MathTable
     mtMinOverlap :: Bool -> Int
   }
 
--- | The MATH table of a font, if it has one (root ADR 0640).
+-- | The MATH table of a font, if it has one (root ADR 0640, root ADR 0758).
 fontMathTable :: Font -> Maybe MathTable
-fontMathTable f
-  | not has = Nothing
-  | otherwise =
-      Just
-        MathTable
-          { mtConstant = \i -> if i >= 0 && i < 56 then constants !! i else 0,
-            mtItalics = \g -> fromIntegral (io (\p -> c_mathItalics p (fromIntegral g))),
-            mtTopAccent = \g -> let v = io (\p -> c_mathTopAccent p (fromIntegral g)) in if v == minBound then Nothing else Just (fromIntegral v),
-            mtExtended = \g -> io (\p -> c_mathExtended p (fromIntegral g)) /= 0,
-            mtKern = \g corner h -> fromIntegral (io (\p -> c_mathKern p (fromIntegral g) (fromIntegral corner) (fromIntegral h))),
-            mtVariants = \v g -> io $ \p -> allocaArray 64 $ \gs -> allocaArray 64 $ \as -> do
-              n <- c_mathVariants p (fromIntegral g) (if v then 1 else 0) gs as 64
-              (zip . map fromIntegral <$> peekArray (fromIntegral n) gs) <*> (map fromIntegral <$> peekArray (fromIntegral n) as),
-            mtAssembly = \v g -> io $ \p -> allocaArray 64 $ \gs -> allocaArray 256 $ \vs -> alloca $ \ic -> do
-              n <- fromIntegral <$> c_mathAssembly p (fromIntegral g) (if v then 1 else 0) gs vs 64 ic
-              glyphs <- peekArray n gs
-              values <- peekArray (4 * n) vs
-              italic <- peek ic
-              let part k gl = case map fromIntegral (take 4 (drop (4 * k) values)) of
-                    [a, b, c, d] -> MathPart (fromIntegral gl) a b c (d /= (0 :: Int))
-                    _ -> MathPart (fromIntegral gl) 0 0 0 False
-              pure (zipWith part [0 ..] glyphs, fromIntegral italic),
-            mtMinOverlap = \v -> fromIntegral (io (\p -> c_mathMinOverlap p (if v then 1 else 0)))
-          }
+fontMathTable f = case fontMathCache f of
+  Nothing -> Nothing
+  Just mc ->
+    Just
+      MathTable
+        { mtConstant = \i -> if inRange (bounds (mcConstants mc)) i then mcConstants mc ! i else 0,
+          mtItalics = \g ->
+            let query = fromIntegral <$> withPtr (\p -> c_mathItalics p (fromIntegral g))
+             in io $ if inGlyphRange g then memoIntMap (mcItalics mc) g query else query,
+          mtTopAccent = \g ->
+            let query = do
+                  v <- withPtr (\p -> c_mathTopAccent p (fromIntegral g))
+                  pure $ if v == minBound then Nothing else let !x = fromIntegral v in Just x
+             in io $ if inGlyphRange g then memoIntMap (mcTopAccent mc) g query else query,
+          mtExtended = \g ->
+            let query = (/= 0) <$> withPtr (\p -> c_mathExtended p (fromIntegral g))
+             in io $ if inGlyphRange g then memoIntMap (mcExtended mc) g query else query,
+          mtKern = \g corner h ->
+            let query = fromIntegral <$> withPtr (\p -> c_mathKern p (fromIntegral g) (fromIntegral corner) (fromIntegral h))
+             in io $ if inGlyphRange g then memoKern (mcKern mc) (g, corner, h) query else query,
+          mtVariants = \v g ->
+            let query = withPtr $ \p -> allocaArray 64 $ \gs -> allocaArray 64 $ \as -> do
+                  n <- c_mathVariants p (fromIntegral g) (if v then 1 else 0) gs as 64
+                  glyphs <- map fromIntegral <$> peekArray (fromIntegral n) gs
+                  advances <- map fromIntegral <$> peekArray (fromIntegral n) as
+                  let xs = zip glyphs advances
+                  foldr (\(a, b) r -> a `seq` b `seq` r) () xs `seq` pure xs
+             in io $ if inGlyphRange g then memoIntMap (pickDir (mcVariants mc) v) g query else query,
+          mtAssembly = \v g ->
+            let query = withPtr $ \p -> allocaArray 64 $ \gs -> allocaArray 256 $ \vs -> alloca $ \ic -> do
+                  n <- fromIntegral <$> c_mathAssembly p (fromIntegral g) (if v then 1 else 0) gs vs 64 ic
+                  glyphs <- peekArray n gs
+                  values <- peekArray (4 * n) vs
+                  italic <- fromIntegral <$> peek ic
+                  let part k gl = case map fromIntegral (take 4 (drop (4 * k) values)) of
+                        [a, b, c, d] -> MathPart (fromIntegral gl) a b c (d /= (0 :: Int))
+                        _ -> MathPart (fromIntegral gl) 0 0 0 False
+                      parts = zipWith part [0 ..] glyphs
+                  foldr seq () parts `seq` italic `seq` pure (parts, italic)
+             in io $ if inGlyphRange g then memoIntMap (pickDir (mcAssembly mc) v) g query else query,
+          mtMinOverlap = \v -> if v then snd (mcMinOverlap mc) else fst (mcMinOverlap mc)
+        }
   where
-    io :: (Ptr CFont -> IO a) -> a
-    io act = unsafePerformIO (withForeignPtr (fontPtr f) act)
-    has = io c_mathHas /= 0
-    constants = [fromIntegral (io (\p -> c_mathConstant p (fromIntegral i))) | i <- [0 .. 55 :: Int]]
+    io :: IO a -> a
+    io = unsafePerformIO
+    withPtr :: (Ptr CFont -> IO a) -> IO a
+    withPtr = withForeignPtr (fontPtr f)
+    inGlyphRange :: Int -> Bool
+    inGlyphRange g = g >= 0 && g < fontNumGlyphs f
+    pickDir :: DirCache a -> Bool -> IORef (IntMap.IntMap a)
+    pickDir dc v = if v then dcVert dc else dcHoriz dc
+    memoIntMap :: IORef (IntMap.IntMap a) -> Int -> IO a -> IO a
+    memoIntMap ref k compute = do
+      m <- readIORef ref
+      case IntMap.lookup k m of
+        Just val -> pure val
+        Nothing -> do
+          !val <- compute
+          atomicModifyIORef' ref $ \m' ->
+            case IntMap.lookup k m' of
+              Just existing -> (m', existing)
+              Nothing -> (IntMap.insert k val m', val)
+    memoKern :: IORef (Int, Map.Map (Int, Int, Int) Int) -> (Int, Int, Int) -> IO Int -> IO Int
+    memoKern ref k compute = do
+      (sz, m) <- readIORef ref
+      case Map.lookup k m of
+        Just val -> pure val
+        Nothing -> do
+          !val <- compute
+          if sz >= mathKernCacheCap
+            then pure val
+            else atomicModifyIORef' ref $ \s@(sz', m') ->
+              case Map.lookup k m' of
+                Just existing -> (s, existing)
+                Nothing
+                  | sz' >= mathKernCacheCap -> (s, val)
+                  | otherwise -> ((sz' + 1, Map.insert k val m'), val)
+
+{- | Number of entries currently cached in @mtKern@, or @Nothing@ when the font has no @MATH@ table.
+Exposed for tests of root ADR 0758 I2 and I6.
+-}
+fontMathKernCacheSize :: Font -> IO (Maybe Int)
+fontMathKernCacheSize f = case fontMathCache f of
+  Nothing -> pure Nothing
+  Just mc -> Just . Map.size . snd <$> readIORef (mcKern mc)
