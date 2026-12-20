@@ -5,14 +5,17 @@ fixtures of golem-preflight: three open redlines on one line.
 -}
 module GalleySpec (galleyTests) where
 
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.Aeson (Value (..))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KM
+import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
 import Data.List (isInfixOf, nub, sort)
+import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -22,8 +25,9 @@ import Numeric (showHex)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
+import System.IO (hClose, hIsEOF)
 import System.IO.Temp (withSystemTempDirectory)
-import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
+import System.Process (CreateProcess (..), StdStream (CreatePipe), proc, readCreateProcessWithExitCode, waitForProcess, withCreateProcess)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -162,8 +166,76 @@ galleyTests =
           BS.writeFile (root </> "style.toml") (styleOrig <> "\n[galley]\nfont-size-pt = 12\n")
           build root ["--galley"]
           outputs root
-        cached @?= fresh
+        cached @?= fresh,
+      testCase "root ADR 0591, root ADR 0662: --galley --font-approval without --staging-dir exits with 2" $ withProject "" $ \root -> do
+        forM_ [["--galley", "--font-approval"], ["--galley", "--staging-dir", "staging"]] $ \args -> do
+          (c, out, err) <- golemIn root ("build" : args)
+          assertBool (show (args, c, out, err)) (c == ExitFailure 2 && out == "" && err /= "")
+        doesDirectoryExist (root </> "build") >>= (@?= False),
+      galleyApprovalCase "root ADR 0591, root ADR 0662: --galley --font-approval --staging-dir emits pdf font-plan and writes only to stage" Approve Nothing,
+      galleyApprovalCase "root ADR 0591, root ADR 0662: --galley --font-approval --staging-dir writes nothing when rejected" Reject Nothing,
+      galleyApprovalCase "root ADR 0591, root ADR 0662: --galley --font-approval --staging-dir writes nothing when a font changes while waiting" Approve (Just "fonts/latin.otf")
     ]
+
+data GalleyApprovalReply = Approve | Reject
+  deriving stock (Eq)
+
+galleyApprovalCase :: String -> GalleyApprovalReply -> Maybe FilePath -> TestTree
+galleyApprovalCase name reply replacement = testCase name $ withProject "" $ \root ->
+  withSystemTempDirectory "golem-galley-stage" $ \stage -> do
+    let command =
+          (proc "golem" ["build", "--galley", "--show-redlines", "--font-approval", "--staging-dir", stage, "--format", "json"])
+            { cwd = Just root,
+              std_in = CreatePipe,
+              std_out = CreatePipe,
+              std_err = CreatePipe
+            }
+    withCreateProcess command $ \inputHandle outputHandle errorsHandle process -> case (inputHandle, outputHandle, errorsHandle) of
+      (Just stdin, Just stdout, Just stderr) -> do
+        empty <- hIsEOF stdout
+        when empty $ BS.hGetContents stderr >>= assertFailure . show
+        raw <- B8.hGetLine stdout
+        (kind, plan, targets, fonts) <- either assertFailure pure $ Aeson.eitherDecodeStrict' raw >>= parseEither parsePlan
+        kind @?= ("font-plan" :: Text)
+        targets @?= (["pdf"] :: [Text])
+        assertBool "galley font-plan is non-empty" (not (null fonts))
+        forM_ fonts $ \(target, path, usage) -> do
+          target @?= ("pdf" :: Text)
+          usage @?= ("pdf-subset" :: Text)
+          assertBool path (path `elem` ["fonts/latin.otf", "fonts/ja.otf"])
+        listDirectory stage >>= (@?= [])
+        doesDirectoryExist (root </> "build") >>= (@?= False)
+        forM_ replacement $ \path -> BS.writeFile (root </> path) "replacement"
+        BL.hPutStr stdin (Aeson.encode (Aeson.object ["type" Aeson..= ("font-approval" :: Text), "version" Aeson..= (1 :: Int), "planId" Aeson..= plan, "approved" Aeson..= (reply == Approve)]) <> "\n")
+        hClose stdin
+        out <- BS.hGetContents stdout
+        errors <- BS.hGetContents stderr
+        exit <- waitForProcess process
+        doesDirectoryExist (root </> "build") >>= (@?= False)
+        if reply == Approve && isNothing replacement
+          then do
+            assertEqual (show errors) ExitSuccess exit
+            (complete, confirmedPlan, written) <- either assertFailure pure $ Aeson.eitherDecodeStrict' out >>= parseEither parseComplete
+            complete @?= ("build-complete" :: Text)
+            confirmedPlan @?= plan
+            sort written @?= sort ["build/galley/layout-map.json", "build/galley/" <> T.pack pdfName]
+            listDirectory (stage </> "build/galley") >>= (@?= ["layout-map.json", pdfName]) . sort
+            stagedMap <- BS.readFile (stage </> "build/galley/layout-map.json") >>= maybe (assertFailure "staged layout-map.json") pure . Aeson.decodeStrict'
+            lookupText "mode" stagedMap @?= Just "galley"
+          else do
+            assertBool (show (exit, out, errors)) (exit /= ExitSuccess && BS.null out)
+            listDirectory stage >>= (@?= [])
+      _ -> assertFailure "approval transport pipes were not created"
+  where
+    parsePlan :: Value -> Parser (Text, Text, [Text], [(Text, FilePath, Text)])
+    parsePlan = Aeson.withObject "font-plan" $ \o ->
+      (,,,) <$> o Aeson..: "type" <*> o Aeson..: "planId" <*> o Aeson..: "targets" <*> (o Aeson..: "fonts" >>= mapM parseFont)
+    parseComplete :: Value -> Parser (Text, Text, [Text])
+    parseComplete = Aeson.withObject "build-complete" $ \o ->
+      (,,) <$> o Aeson..: "type" <*> o Aeson..: "planId" <*> o Aeson..: "files"
+    parseFont :: Value -> Parser (Text, FilePath, Text)
+    parseFont = Aeson.withObject "planned font" $ \o ->
+      (,,) <$> o Aeson..: "target" <*> o Aeson..: "path" <*> o Aeson..: "use"
 
 -- | The PDF of the book of the test manifest.
 pdfName :: FilePath

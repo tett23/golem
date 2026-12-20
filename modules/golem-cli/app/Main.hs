@@ -507,7 +507,7 @@ run = \case
           Left why -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
           Right timingsPath ->
             case (galley, snapshot, approved, stage) of
-              ((True, shown, file), _, _, _) -> withTimings profile timingsPath $ \obs ->
+              ((True, shown, file), False, False, Nothing) -> withTimings profile timingsPath $ \obs ->
                 withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optGalley = Just (GalleyRequest shown file), optTimings = obs}) "." (WriteTargets [] False) profile marks quiet verbose
               (_, True, _, _) -> buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap
               (_, _, False, Nothing) -> withTimings profile timingsPath $ \obs -> do
@@ -515,7 +515,7 @@ run = \case
                 if enabled
                   then report fmt =<< buildWithKtav ktav ((defaultOptions ".") {optTargets = Just (if null tgs then allTargets else tgs), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose, optTimings = obs})
                   else withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optTimings = obs}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
-              (_, _, True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt
+              (_, _, True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt galley publication timingsPath
               _ -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
   Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
@@ -550,28 +550,44 @@ run = \case
   ValidatePdfX4 opts -> validatePdfX4 opts
 
 -- | One versioned exchange before any output is written (root ADR 0591).
-runApprovedBuild :: FilePath -> [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> IO ExitCode
-runApprovedBuild stage targets profile marks quiet verbose format = do
-  planId <- UUID.toText <$> UUID.nextRandom
-  acknowledged <- newIORef False
-  let send message = BL.hPutStr stdout (J.encode (J.object message) <> "\n") >> hFlush stdout
-      identifiers event = ["type" J..= (event :: T.Text), "version" J..= (1 :: Int), "planId" J..= planId]
-      verify selected fonts = do
-        send (identifiers "font-plan" <> ["targets" J..= map targetName selected, "fonts" J..= map encodeFont fonts])
-        incoming <- try (B8.hGetLine stdin) :: IO (Either IOException BS.ByteString)
-        let accepted = case incoming of
-              Left _ -> False
-              Right bytes -> fromMaybe False (J.decodeStrict' bytes >>= parseMaybe (readReply planId))
-        writeIORef acknowledged accepted
-        pure accepted
-      options = (defaultOptions ".") {optTargets = Just (if null targets then allTargets else targets), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose}
-  r <- buildWithFontApproval stage verify options
-  accepted <- readIORef acknowledged
-  code <- report format r
-  case (accepted, code) of
-    (True, ExitSuccess) -> send (identifiers "build-complete" <> ["files" J..= brWritten r]) >> pure ExitSuccess
-    (False, ExitSuccess) -> pure (ExitFailure 1)
-    _ -> pure code
+runApprovedBuild :: FilePath -> [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> (Bool, Bool, Maybe FilePath) -> Maybe FilePath -> Maybe FilePath -> IO ExitCode
+runApprovedBuild stage targets profile marks quiet verbose format galley publication timingsPath =
+  withTimings profile timingsPath $ \obs ->
+    withPublication format publication $ \inputs -> do
+      planId <- UUID.toText <$> UUID.nextRandom
+      acknowledged <- newIORef False
+      let send message = BL.hPutStr stdout (J.encode (J.object message) <> "\n") >> hFlush stdout
+          identifiers event = ["type" J..= (event :: T.Text), "version" J..= (1 :: Int), "planId" J..= planId]
+          verify selected fonts = do
+            send (identifiers "font-plan" <> ["targets" J..= map targetName selected, "fonts" J..= map encodeFont fonts])
+            incoming <- try (B8.hGetLine stdin) :: IO (Either IOException BS.ByteString)
+            let accepted = case incoming of
+                  Left _ -> False
+                  Right bytes -> fromMaybe False (J.decodeStrict' bytes >>= parseMaybe (readReply planId))
+            writeIORef acknowledged accepted
+            pure accepted
+          (galleyRequest, requestedTargets) = case galley of
+            (True, shown, file) -> (Just (GalleyRequest shown file), [TargetPdf])
+            (False, _, _) -> (Nothing, if null targets then allTargets else targets)
+          base = defaultOptions "."
+          options =
+            base
+              { optFiles = publicationFiles inputs (optFiles base),
+                optTargets = Just requestedTargets,
+                optProfile = profile,
+                optMarks = marks,
+                optNoNotices = quiet,
+                optVerbose = verbose,
+                optGalley = galleyRequest,
+                optTimings = obs
+              }
+      r <- buildWithFontApproval stage verify options
+      accepted <- readIORef acknowledged
+      code <- report format r
+      case (accepted, code) of
+        (True, ExitSuccess) -> send (identifiers "build-complete" <> ["files" J..= brWritten r]) >> pure ExitSuccess
+        (False, ExitSuccess) -> pure (ExitFailure 1)
+        _ -> pure code
   where
     readReply plan =
       J.withObject "font-approval" $ \fields -> do
