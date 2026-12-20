@@ -136,10 +136,10 @@ H / (H \cap N) \cong HN / N \label{eq-hom-second}
 @style proof
 $N$ が正規なので $hN = Nh$ がすべての $h \in H$ について成り立ち、$HN = NH$ である。よって $(h_1 n_1)(h_2 n_2)^{-1} = h_1 n_1 n_2^{-1} h_2^{-1} \in h_1 N h_2^{-1} = h_1 h_2^{-1} N \subseteq HN$ となり、$HN$ は部分群である。$N \unlhd HN$ は定義から明らかである。写像 $\psi \colon H \to HN/N$, $h \mapsto hN$ は準同型である。全射であることは、$hnN = hN$ からわかる。核は $\{\, h \in H \mid h \in N \,\} = H \cap N$ である。核なので $H \cap N \unlhd H$ であり、第一同型定理により式 [ref-number eq-hom-second] が従う。
 
-第二同型定理は、図 [ref-number fig-hom-diamond] のように部分群を並べると覚えやすい。式 [ref-number eq-hom-second] は、ひし形の向かい合う二本の赤い辺について、それぞれの下の部分群が上の部分群のなかで正規であり、二つの剰余群が同型であることを述べている。特に有限群なら、二辺の指数が等しい。このため、第二同型定理はひし形の定理とも呼ばれる。
+第二同型定理は、図 [ref-number fig-hom-diamond] のように部分群を並べると覚えやすい。式 [ref-number eq-hom-second] は、ひし形の向かい合う二本の灰色の辺について、それぞれの下の部分群が上の部分群のなかで正規であり、二つの剰余群が同型であることを述べている。特に有限群なら、二辺の指数が等しい。このため、第二同型定理はひし形の定理とも呼ばれる。
 
 @label fig-hom-diamond
-```tikz caption="第二同型定理のひし形" alt="上に HN、左に H、右に N、下に H と N の共通部分を置いたひし形。H と N の共通部分から H への辺と、N から HN への辺を赤い太線にして、同型の印を添えている"
+```tikz caption="第二同型定理のひし形" alt="上に HN、左に H、右に N、下に H と N の共通部分を置いたひし形。H と N の共通部分から H への辺と、N から HN への辺を灰色の太線にして、同型の印を添えている"
 \node (HN) at (0,2.4) {$HN$};
 \node (H) at (-1.7,1.2) {$H$};
 \node (N) at (1.7,1.2) {$N$};

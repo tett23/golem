@@ -72,10 +72,10 @@ $m \in P$ について、$m \leq x$ となる $x \in P$ が $m$ 自身のほか�
 @style example
 通常の順序の $\mathbb{N}$ は極大元を持たない。$\mathbb{N}$ 自身が鎖であり、その上界が $\mathbb{N}$ の中に無いので、$\mathbb{N}$ は帰納的でない。一方、空でない有限の半順序集合は必ず極大元を持つ。任意の要素から始めて、真に大きい要素があれば移ることを繰り返すと、有限回で止まるからである。
 
-図 [ref-number fig-ac-chain] は、ハッセ図で表した有限の順序集合の例である。赤で示した三つの要素は鎖をなし、その上の $u$ が上界である。$u$ と $w$ はどちらも極大元である。
+図 [ref-number fig-ac-chain] は、ハッセ図で表した有限の順序集合の例である。灰色で示した三つの要素は鎖をなし、その上の $u$ が上界である。$u$ と $w$ はどちらも極大元である。
 
 @label fig-ac-chain
-```tikz caption="鎖と上界と極大元" alt="点を線で結んだハッセ図。下から上へ並ぶ三つの赤い点が鎖をなし、その上の点uが上界である。右側の別の枝の頂点wも極大元である"
+```tikz caption="鎖と上界と極大元" alt="点を線で結んだハッセ図。下から上へ並ぶ三つの灰色の点が鎖をなし、その上の点uが上界である。右側の別の枝の頂点wも極大元である"
 \tikzset{pt/.style={circle, fill, inner sep=0pt, minimum size=4pt}}
 \node[pt, red, label=left:$a$] (a) at (0,0) {};
 \node[pt, red, label=left:$b$] (b) at (0,1) {};
@@ -217,7 +217,7 @@ $\omega \cdot 2$ は $\mathbb{N}$ を二つ続けて並べた順序と順序同�
 $1$, $2$, $\omega + 1$ は後続順序数であり、$\omega$, $\omega \cdot 2$, $\omega^{2}$ は極限順序数である。図 [ref-number fig-ac-ordinal-line] は、$0$ から $\omega \cdot 2$ までの順序数を左から右へ並べたものである。目盛りの間隔は、見やすさのために縮めてある。極限順序数 $\omega$ には直前の要素が無く、その左には無限個の自然数が詰まっている。
 
 @label fig-ac-ordinal-line
-```tikz caption="順序数の並び $0, 1, 2, \ldots, \omega, \omega + 1, \ldots, \omega \cdot 2$" alt="左から右への直線に目盛りがあり、0, 1, 2, 3 と間隔が縮みながら omega に近づく。omega から同じ形で omega+1, omega+2 と続き、omega・2 に至る。omega と omega・2 の目盛りは赤で長い"
+```tikz caption="順序数の並び $0, 1, 2, \ldots, \omega, \omega + 1, \ldots, \omega \cdot 2$" alt="左から右への直線に目盛りがあり、0, 1, 2, 3 と間隔が縮みながら omega に近づく。omega から同じ形で omega+1, omega+2 と続き、omega・2 に至る。omega と omega・2 の目盛りは灰色で長い"
 \draw[thick] (0,0) -- (10.2,0);
 \foreach \x in {0, 2.4, 3.6, 4.2, 4.5, 4.65, 4.725, 7.2, 8.4, 9.0, 9.3, 9.45, 9.525} {
   \draw (\x,-0.12) -- (\x,0.12);
@@ -345,7 +345,7 @@ g\bigl(F(\beta)\bigr) & (\alpha = \beta + 1) \\
 図 [ref-number fig-ac-recursion] は、これから述べる証明の一歩を描いたものである（記号は証明の中で定める）。それまでに作った鎖 $F(W_a)$ の真の上界の集合 $U(F(W_a))$ から、選択関数 $c$ が次の要素 $F(a)$ を選ぶ。選択公理が使われるのは、この「選ぶ」操作を $W$ のすべての段階でまとめて行うところである。
 
 @label fig-ac-recursion
-```tikz caption="超限再帰による鎖の延長" alt="下から F(0), F(1), F(2) と点が縦に並び、点線の枠で F(W_a) と囲まれている。その上の薄い青の帯が真の上界の集合 U(F(W_a)) で、その中の赤い点 F(a) へ c と書いた矢印が向かう"
+```tikz caption="超限再帰による鎖の延長" alt="下から F(0), F(1), F(2) と点が縦に並び、点線の枠で F(W_a) と囲まれている。その上の薄い灰の帯が真の上界の集合 U(F(W_a)) で、その中の灰色の点 F(a) へ c と書いた矢印が向かう"
 \tikzset{pt/.style={circle, fill, inner sep=0pt, minimum size=4pt}}
 \fill[blue, fill opacity=0.15] (-1.0,3.3) rectangle (3.6,4.5);
 \node at (2.6,4.2) {$U(F(W_a))$};

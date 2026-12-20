@@ -1,8 +1,9 @@
 # 『正規表現エンジンをつくる』の体裁
 #
 # A5 判、横組み、本文 13Q、行送り 22H、一行 34 字、30 行。
-# 章の扉は天に紺の帯を敷き、帯の下に章の題を置く。
-# コラムは生成りの地に朱の縦罫を引いた角丸の囲みで、本文と見分ける。
+# 章の扉は天に濃灰の帯を敷き、帯の下に章の題を置く。
+# コラムは淡灰の地に中灰の縦罫を引いた角丸の囲みで、本文と見分ける。
+# 色は CMYK の K 単独（グレースケール）で持つ。
 
 [page]
 size = "A5"
@@ -39,16 +40,16 @@ latin = "fonts/SourceCodePro-Regular.otf"
 latin-license = "fonts/LICENSE-SourceCodePro.md"
 
 [color.swatches]
-ink = { cmyk = [95, 75, 25, 45] }
-ink-light = { cmyk = [60, 35, 5, 0] }
-ink-mid = { cmyk = [85, 60, 10, 15] }
-accent-dark = { cmyk = [0, 85, 95, 30] }
-accent = { cmyk = [0, 78, 88, 0] }
+ink = { cmyk = [0, 0, 0, 92] }
+ink-light = { cmyk = [0, 0, 0, 40] }
+ink-mid = { cmyk = [0, 0, 0, 72] }
+accent-dark = { cmyk = [0, 0, 0, 78] }
+accent = { cmyk = [0, 0, 0, 52] }
 paper = { cmyk = [0, 0, 0, 0] }
 rule-gray = { cmyk = [0, 0, 0, 45] }
 box-gray = { cmyk = [0, 0, 0, 10] }
-column-bg = { cmyk = [0, 4, 14, 0] }
-code = { cmyk = [90, 50, 0, 20] }
+column-bg = { cmyk = [0, 0, 0, 7] }
+code = { cmyk = [0, 0, 0, 78] }
 code-bg = { cmyk = [0, 0, 0, 6] }
 
 # ---- 文字スタイル ----
@@ -88,7 +89,7 @@ first-line-indent = "1zw"
 [paragraph-styles.caption]
 size = "11Q"
 
-# コラムの題：紺の地に白抜きの見出しの帯。
+# コラムの題：濃灰の地に白抜きの見出しの帯。
 [paragraph-styles.column-title]
 font = "heading"
 size = "12Q"
@@ -100,7 +101,7 @@ space-before = 1
 regex-styles = [{ pattern = '.+', style = "on-ink" }]
 keep-with-next = 2
 
-# コラムの本文：生成りの地に、行の始まりの側へ朱の太罫。
+# コラムの本文：淡灰の地に、行の始まりの側へ中灰の太罫。
 [paragraph-styles.column]
 font = "sans"
 size = "12Q"
@@ -112,7 +113,7 @@ border-sides = ["start"]
 border-radius = "1.2mm"
 padding = "0.8zw"
 
-# 定義と定理：細い紺の罫で四方を囲む。
+# 定義と定理：細い濃灰の罫で四方を囲む。
 [paragraph-styles.definition]
 first-line-indent = "0zw"
 border = "ink"
@@ -169,7 +170,7 @@ first-line-indent = "0zw"
 
 # ---- 見出し ----
 
-# 章：扉の紺の帯の下、12 行取りの末尾に寄せて置き、後に朱の罫を引く。
+# 章：扉の濃灰の帯の下、12 行取りの末尾に寄せて置き、後に中灰の罫を引く。
 [headings.1]
 font = "heading"
 size = "2zw"
@@ -179,7 +180,7 @@ lines = 12
 block-align = "end"
 rule-after = { weight = "1.2pt", color = "accent", space-before = "0.6zw", length = "12zw" }
 
-# 節：前に紺の太罫、後に灰の細罫。
+# 節：前に濃灰の太罫、後に灰の細罫。
 [headings.2]
 font = "heading"
 size = "1.3zw"
@@ -244,7 +245,7 @@ line-style = "hair"
 [masters.front]
 folio = { position = "bottom-center", format = "{n}" }
 
-# 章の扉：天に紺の帯と朱の線、帯の中に格子の点。
+# 章の扉：天に濃灰の帯と中灰の線、帯の中に格子の点。
 [masters.opener]
 paths = ["opener-band", "opener-line", "opener-dots"]
 
@@ -260,7 +261,7 @@ line-style = "accent-thick"
 path = "M 17 12 L 131 12 M 17 20 L 131 20 M 17 28 L 131 28 M 17 36 L 131 36 M 17 44 L 131 44 M 17 52 L 131 52"
 line-style = "dots"
 
-# カバーと表紙：全面を紺で塗る。
+# カバーと表紙：全面を濃灰で塗る。
 [masters.cover]
 paths = ["cover-fill"]
 
@@ -272,7 +273,7 @@ fill = "gradient:night"
 [masters.titlepage]
 running-head = { position = "top-outside", content = "none" }
 
-# 表紙（カバーの下）：生成りの地に朱の帯。
+# 表紙（カバーの下）：淡灰の地に中灰の帯。
 [masters.hardcover]
 paths = ["hardcover-fill", "hardcover-band"]
 

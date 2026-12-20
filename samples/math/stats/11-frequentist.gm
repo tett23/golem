@@ -30,15 +30,15 @@ p = \Pr\bigl( T(Y) \ge t_{\mathrm{obs}} \bigm| H_0 \bigr) \label{eq-freq-pvalue}
 :::
 
 @label fig-freq-null
-```tikz caption="帰無仮説のもとでの表の回数の分布。赤は両側の $p$ 値に入る部分" alt="0 から 20 までの棒グラフ。10 を中心とする山形で、6 以下と 14 以上の棒が赤く塗られている"
+```tikz caption="帰無仮説のもとでの表の回数の分布。濃い灰は両側の $p$ 値に入る部分" alt="0 から 20 までの棒グラフ。10 を中心とする山形で、6 以下と 14 以上の棒が濃い灰で塗られている"
 \begin{axis}[xlabel={表の回数 $y$}, ylabel={確率}, xmin=-0.8, xmax=20.8, ymin=0, ymax=0.2, width=11cm, height=5.5cm, xtick={0,2,4,6,8,10,12,14,16,18,20}, ytick={0,0.05,0.1,0.15,0.2}, yticklabels={$0$, $0{.}05$, $0{.}1$, $0{.}15$, $0{.}2$}]
-\draw[fill=red!60] (-0.4,0) rectangle (0.4,0.0000);
-\draw[fill=red!60] (0.6,0) rectangle (1.4,0.0000);
-\draw[fill=red!60] (1.6,0) rectangle (2.4,0.0002);
-\draw[fill=red!60] (2.6,0) rectangle (3.4,0.0011);
-\draw[fill=red!60] (3.6,0) rectangle (4.4,0.0046);
-\draw[fill=red!60] (4.6,0) rectangle (5.4,0.0148);
-\draw[fill=red!60] (5.6,0) rectangle (6.4,0.0370);
+\draw[fill=red] (-0.4,0) rectangle (0.4,0.0000);
+\draw[fill=red] (0.6,0) rectangle (1.4,0.0000);
+\draw[fill=red] (1.6,0) rectangle (2.4,0.0002);
+\draw[fill=red] (2.6,0) rectangle (3.4,0.0011);
+\draw[fill=red] (3.6,0) rectangle (4.4,0.0046);
+\draw[fill=red] (4.6,0) rectangle (5.4,0.0148);
+\draw[fill=red] (5.6,0) rectangle (6.4,0.0370);
 \draw[fill=blue!25] (6.6,0) rectangle (7.4,0.0739);
 \draw[fill=blue!25] (7.6,0) rectangle (8.4,0.1201);
 \draw[fill=blue!25] (8.6,0) rectangle (9.4,0.1602);
@@ -46,13 +46,13 @@ p = \Pr\bigl( T(Y) \ge t_{\mathrm{obs}} \bigm| H_0 \bigr) \label{eq-freq-pvalue}
 \draw[fill=blue!25] (10.6,0) rectangle (11.4,0.1602);
 \draw[fill=blue!25] (11.6,0) rectangle (12.4,0.1201);
 \draw[fill=blue!25] (12.6,0) rectangle (13.4,0.0739);
-\draw[fill=red!60] (13.6,0) rectangle (14.4,0.0370);
-\draw[fill=red!60] (14.6,0) rectangle (15.4,0.0148);
-\draw[fill=red!60] (15.6,0) rectangle (16.4,0.0046);
-\draw[fill=red!60] (16.6,0) rectangle (17.4,0.0011);
-\draw[fill=red!60] (17.6,0) rectangle (18.4,0.0002);
-\draw[fill=red!60] (18.6,0) rectangle (19.4,0.0000);
-\draw[fill=red!60] (19.6,0) rectangle (20.4,0.0000);
+\draw[fill=red] (13.6,0) rectangle (14.4,0.0370);
+\draw[fill=red] (14.6,0) rectangle (15.4,0.0148);
+\draw[fill=red] (15.6,0) rectangle (16.4,0.0046);
+\draw[fill=red] (16.6,0) rectangle (17.4,0.0011);
+\draw[fill=red] (17.6,0) rectangle (18.4,0.0002);
+\draw[fill=red] (18.6,0) rectangle (19.4,0.0000);
+\draw[fill=red] (19.6,0) rectangle (20.4,0.0000);
 \draw[-{Stealth}] (16.5,0.06) -- (14.3,0.03);
 \node[anchor=south west] at (16,0.06) {観測値 $14$};
 \end{axis}
@@ -63,7 +63,7 @@ $p$ 値は「$H_0$ が正しい確率」ではない。$p = 0{.}0577$ は、$\th
 比較のために、一様な事前分布 $\mathrm{Beta}(1, 1)$ のもとで、硬貨が裏に偏っているか公平である事後確率 $\Pr(\theta \le 0{.}5 \mid y)$ を計算してみる。事後分布は $\mathrm{Beta}(y + 1, 21 - y)$ である。$y = 14$ では $0{.}0392$ となる。図 [ref-number fig-freq-pp] は、$y$ を $10$ から $18$ まで変えたときの片側 $p$ 値とこの事後確率を並べたものである。
 
 @label fig-freq-pp
-```tikz caption="片側の $p$ 値と事後確率 $\Pr(\theta \le 0{.}5 \mid y)$" alt="表の回数を横軸に、青い p 値と赤い事後確率の二本の折れ線が、ともに右へ向かって 0 に下がる図。赤は常に青の少し下にある"
+```tikz caption="片側の $p$ 値と事後確率 $\Pr(\theta \le 0{.}5 \mid y)$" alt="表の回数を横軸に、濃灰の p 値と薄灰の事後確率の二本の折れ線が、ともに右へ向かって 0 に下がる図。薄灰は常に濃灰の少し下にある"
 \begin{axis}[xlabel={表の回数 $y$}, xmin=9.5, xmax=18.5, ymin=0, ymax=0.65, width=10cm, height=5.5cm, xtick={10,11,12,13,14,15,16,17,18}, ytick={0,0.2,0.4,0.6}, yticklabels={$0$, $0{.}2$, $0{.}4$, $0{.}6$}, legend pos=north east]
 \addplot[blue, mark=*] coordinates {(10,0.5881) (11,0.4119) (12,0.2517) (13,0.1316) (14,0.0577) (15,0.0207) (16,0.0059) (17,0.0013) (18,0.0002)};
 \addplot[red, mark=square*] coordinates {(10,0.5000) (11,0.3318) (12,0.1917) (13,0.0946) (14,0.0392) (15,0.0133) (16,0.0036) (17,0.0007) (18,0.0001)};
@@ -91,11 +91,11 @@ $p$ 値は「$H_0$ が正しい確率」ではない。$p = 0{.}0577$ は、$\th
 \bar{y} \pm 1{.}96\, \frac{\sigma}{\sqrt{n}} = \bar{y} \pm 1{.}2396 \label{eq-freq-zci}
 ```
 
-真の値を $\mu = 5$ として、この手続きを $25$ 回繰り返したのが図 [ref-number fig-freq-cover] である。$25$ 本のうち $1$ 本（赤）が真の値を含んでいない。同じ実験を $10000$ 回繰り返すと、真の値を含んだ割合は $95{.}16\%$ であった。
+真の値を $\mu = 5$ として、この手続きを $25$ 回繰り返したのが図 [ref-number fig-freq-cover] である。$25$ 本のうち $1$ 本（薄灰）が真の値を含んでいない。同じ実験を $10000$ 回繰り返すと、真の値を含んだ割合は $95{.}16\%$ であった。
 :::
 
 @label fig-freq-cover
-```tikz caption="95％ 信頼区間を 25 回作った結果" alt="縦に並んだ 25 本の横線と中央の点。真の値 5 を示す縦の破線を、1 本の赤い線を除いてすべての線がまたいでいる"
+```tikz caption="95％ 信頼区間を 25 回作った結果" alt="縦に並んだ 25 本の横線と中央の点。真の値 5 を示す縦の破線を、1 本の薄灰の線を除いてすべての線がまたいでいる"
 \begin{axis}[xlabel=$\mu$, ylabel={試行}, xmin=2.5, xmax=7.5, ymin=0, ymax=26, width=9cm, height=8cm, xtick={3,4,5,6,7}, ytick={1,5,10,15,20,25}]
 \draw[dashed] (5,0) -- (5,26);
 \draw[blue] (3.340,1) -- (5.819,1);

@@ -16,7 +16,7 @@
 非可換な群の部分群の束は、もっと複雑である。図 [ref-number fig-sl-d4] は $D_4$ の部分群の束である。部分群は全部で $10$ 個あり、位数 $4$ の部分群は、回転の部分群 $\langle r \rangle$ と、二つのクラインの四元群 $V = \{e, r^2, s, sr^2\}$, $V' = \{e, r^2, sr, sr^3\}$ である。位数 $2$ の部分群は、$\langle r^2 \rangle$ と四つの鏡映で生成されるものである。
 
 @label fig-sl-d4
-```tikz caption="$D_4$ の部分群の束（赤は $N_5$ をなす部分群）" alt="下に単位元だけの部分群、その上に位数 2 の部分群五つ、位数 4 の部分群三つ、上に D_4。単位元、s で生成される部分群、V、sr で生成される部分群、D_4 の五つを赤で示している"
+```tikz caption="$D_4$ の部分群の束（灰色は $N_5$ をなす部分群）" alt="下に単位元だけの部分群、その上に位数 2 の部分群五つ、位数 4 の部分群三つ、上に D_4。単位元、s で生成される部分群、V、sr で生成される部分群、D_4 の五つを灰色で示している"
 \node[red] (e) at (0,0) {$\{e\}$};
 \node[red] (s0) at (-3.8,1.5) {$\langle s \rangle$};
 \node (s2) at (-2.1,1.5) {$\langle sr^2 \rangle$};
@@ -34,7 +34,7 @@
 \draw (R) -- (D) (W) -- (D);
 ```
 
-$\operatorname{Sub}(D_4)$ はモジュラー束でない。実際、赤で示した五つの部分群 $\{e\}$, $\langle s \rangle$, $V$, $\langle sr \rangle$, $D_4$ は $N_5$ と同型な部分束をなす。$\langle s \rangle < V$ であり、$\langle sr \rangle$ との交わりはどちらも $\{e\}$、結びはどちらも $D_4$ だからである。$s$ と $sr$ の積は $s \cdot sr = r$ なので、$\langle s, sr \rangle$ は $r$ と $s$ を含み、$D_4$ 全体になる。デデキントの判定法（定理 [ref-number thm-mod-dedekind]）により、$\operatorname{Sub}(D_4)$ はモジュラーでない。モジュラー法則で書けば、$\langle s \rangle \le V$ なのに次のようになる。
+$\operatorname{Sub}(D_4)$ はモジュラー束でない。実際、灰色で示した五つの部分群 $\{e\}$, $\langle s \rangle$, $V$, $\langle sr \rangle$, $D_4$ は $N_5$ と同型な部分束をなす。$\langle s \rangle < V$ であり、$\langle sr \rangle$ との交わりはどちらも $\{e\}$、結びはどちらも $D_4$ だからである。$s$ と $sr$ の積は $s \cdot sr = r$ なので、$\langle s, sr \rangle$ は $r$ と $s$ を含み、$D_4$ 全体になる。デデキントの判定法（定理 [ref-number thm-mod-dedekind]）により、$\operatorname{Sub}(D_4)$ はモジュラーでない。モジュラー法則で書けば、$\langle s \rangle \le V$ なのに次のようになる。
 
 ```math
 \begin{align}

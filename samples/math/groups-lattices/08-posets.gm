@@ -55,10 +55,10 @@ $x \le y$ かつ $x \ne y$ のとき $x < y$ と書く。どの二元も $x \le 
 @style example
 (1) $(\mathbb{N}, \mid)$ は束であり、$a \vee b = \operatorname{lcm}(a, b)$, $a \wedge b = \gcd(a, b)$ である。正の整数 $n$ の約数の全体 $D(n)$ も同じ演算で束になる。(2) $\mathcal{P}(X)$ は束であり、$A \vee B = A \cup B$, $A \wedge B = A \cap B$ である。(3) $\operatorname{Sub}(G)$ は束であり、$H \wedge K = H \cap K$, $H \vee K = \langle H \cup K \rangle$ である。結びは和集合ではなく、和集合で生成される部分群であることに注意する。
 
-$D(60)$ のハッセ図を図 [ref-number fig-pos-d60] に示す。$60 = 2^2 \cdot 3 \cdot 5$ なので、約数は $2^a 3^b 5^c$ ($0 \le a \le 2$, $0 \le b, c \le 1$) の $12$ 個であり、図は $3 \times 2 \times 2$ の直方体の格子の形をしている。黒の線は $2$ 倍、灰色の線は $3$ 倍、青の線は $5$ 倍に対応する。
+$D(60)$ のハッセ図を図 [ref-number fig-pos-d60] に示す。$60 = 2^2 \cdot 3 \cdot 5$ なので、約数は $2^a 3^b 5^c$ ($0 \le a \le 2$, $0 \le b, c \le 1$) の $12$ 個であり、図は $3 \times 2 \times 2$ の直方体の格子の形をしている。黒の線は $2$ 倍、中灰の線は $3$ 倍、濃灰の線は $5$ 倍に対応する。
 
 @label fig-pos-d60
-```tikz caption="$60$ の約数の束 $D(60)$" alt="1 を底、60 を頂点とし、2 倍の辺を右上、3 倍の辺を左上、5 倍の辺を青で上に向けて描いた、12 個の約数のハッセ図"
+```tikz caption="$60$ の約数の束 $D(60)$" alt="1 を底、60 を頂点とし、2 倍の辺を右上、3 倍の辺を左上、5 倍の辺を濃灰で上に向けて描いた、12 個の約数のハッセ図"
 \node (d1) at (0.0,0.0) {$1$};
 \node (d2) at (1.2,0.75) {$2$};
 \node (d3) at (-1.2,0.75) {$3$};
@@ -121,7 +121,7 @@ x \vee (x \wedge y) &= x, & x \wedge (x \vee y) &= x \label{eq-pos-absorb}
 二つの束 $L$, $M$ の直積 $L \times M$ は、成分ごとの順序（$(x, y) \le (x', y')$ を $x \le x'$ かつ $y \le y'$ で定める）について束になる。図 [ref-number fig-pos-d60] の $D(60)$ は、三元の鎖と二元の鎖二つの直積と同型である。$n = p_1^{e_1} \cdots p_k^{e_k}$ なら、$D(n)$ は長さ $e_1, \ldots, e_k$ の鎖の直積と同型である。
 
 @label fig-pos-cube
-```tikz caption="三元集合の冪集合の束 $\mathcal{P}(\{1, 2, 3\})$ と $D(30)$" alt="立方体の形のハッセ図。下の空集合から、1 元の集合三つ、2 元の集合三つ、上の全体集合へ。各頂点の横に D(30) の対応する約数を青で添えている"
+```tikz caption="三元集合の冪集合の束 $\mathcal{P}(\{1, 2, 3\})$ と $D(30)$" alt="立方体の形のハッセ図。下の空集合から、1 元の集合三つ、2 元の集合三つ、上の全体集合へ。各頂点の横に D(30) の対応する約数を濃灰で添えている"
 \node (e) at (0,0) {$\varnothing$};
 \node (a) at (-1.8,1.3) {$\{1\}$};
 \node (b) at (0,1.3) {$\{2\}$};

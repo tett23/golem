@@ -258,7 +258,7 @@ $a \notin C$ なら $a \notin C_0$ なので $a \in g(B)$ であり、$g$ は単
 図 [ref-number fig-card-bernstein] は証明の構成を表している。$g$ の像から外れた要素を出発点に $f$ と $g$ を交互にたどる鎖が $C$ をなす。$C$ の上では $f$ で、残りの部分では $g$ を逆にたどって、$A$ と $B$ を組にする。
 
 @label fig-card-bernstein
-```tikz caption="ベルンシュタインの定理の証明の鎖" alt="左に集合A、右に集合Bの楕円がある。Aの上端にある赤い点からfでBへ、gでAへと矢印がジグザグに下っていく。Aの下部の点はgの逆でBの点に結ばれている"
+```tikz caption="ベルンシュタインの定理の証明の鎖" alt="左に集合A、右に集合Bの楕円がある。Aの上端にある灰色の点からfでBへ、gでAへと矢印がジグザグに下っていく。Aの下部の点はgの逆でBの点に結ばれている"
 \tikzset{pt/.style={circle, fill, inner sep=0pt, minimum size=3.5pt}}
 \draw[thick] (0,0) ellipse (1.2 and 2.3);
 \draw[thick] (5,0) ellipse (1.2 and 2.3);

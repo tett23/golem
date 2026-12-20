@@ -240,7 +240,7 @@ $A_1$ による事後は $P(B_j \mid A_1) \propto P(A_1 \mid B_j) P(B_j)$ であ
 離散の原因が二つ以上ある例をもう二つ見ておく。一つめは壺の例である。図 [ref-number fig-prob-urns] のように、壺 1 には赤玉 3 個と白玉 2 個、壺 2 には赤玉 1 個と白玉 4 個が入っている。硬貨を投げて壺を一つ選び、そこから玉を一つ取り出したら赤だった。選んだ壺が壺 1 である確率を求める。
 
 @label fig-prob-urns
-```tikz caption="二つの壺の中身" alt="二つの四角い壺の中に、赤と白の丸い玉が並んでいる図"
+```tikz caption="二つの壺の中身" alt="二つの四角い壺の中に、灰色の丸（赤玉）と白の丸（白玉）が並んでいる図"
 \draw[thick, rounded corners] (0,0) rectangle (3,1.4);
 \draw[thick, rounded corners] (4.5,0) rectangle (7.5,1.4);
 \foreach \x in {0.5,1.0,1.5} { \fill[red] (\x,0.45) circle (0.2); }
