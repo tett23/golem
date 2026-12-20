@@ -93,10 +93,13 @@ folio = { position = "bottom-outside", format = "{n}" }
 cmyk = [0, 0, 0, 100]
 
 [color.swatches.blue]
-cmyk = [100, 60, 0, 0]
+cmyk = [0, 0, 0, 70]
 
 [color.swatches.red]
-cmyk = [0, 90, 80, 0]
+cmyk = [0, 0, 0, 40]
+
+[color.swatches.cyan]
+cmyk = [0, 0, 0, 100]
 
 # PROTOTYPE: theorem-like paragraph styles, numbered per chapter on one counter
 [theorems.definition]

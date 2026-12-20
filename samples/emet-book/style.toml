@@ -1,7 +1,7 @@
 # 『Emet プログラミング入門』の体裁
 #
 # 判型は 182 × 232 mm（B5 変形）、本文 13Q、行送り 22H、38 字 × 32 行。
-# 色は墨と、藍（indigo）と青緑（teal）の二色を CMYK で持つ。
+# 色は墨と、濃淡のグレー（CMYK の K 単独）で持つ。
 
 [page]
 size = { width = "182mm", height = "232mm" }
@@ -41,19 +41,19 @@ latin = "fonts/SourceCodePro-Regular.otf"
 latin-license = "fonts/LICENSE-SourceCodePro.md"
 
 [color.swatches]
-indigo = { cmyk = [90, 80, 0, 35] }
-teal = { cmyk = [85, 0, 45, 5] }
-teal-tint = { cmyk = [10, 0, 5, 0] }
-indigo-tint = { cmyk = [6, 5, 0, 0] }
-code-bg = { cmyk = [3, 2, 0, 0] }
+indigo = { cmyk = [0, 0, 0, 85] }
+teal = { cmyk = [0, 0, 0, 60] }
+teal-tint = { cmyk = [0, 0, 0, 9] }
+indigo-tint = { cmyk = [0, 0, 0, 6] }
+code-bg = { cmyk = [0, 0, 0, 4] }
 paper = { cmyk = [0, 0, 0, 0] }
-comment = { cmyk = [0, 0, 0, 55] }
-string = { cmyk = [0, 60, 70, 15] }
-door-a = { cmyk = [95, 85, 0, 45] }
-door-indigo = { cmyk = [90, 80, 0, 30] }
-door-teal = { cmyk = [85, 0, 45, 5] }
-door-sky = { cmyk = [45, 10, 0, 0] }
-door-grid = { cmyk = [20, 15, 0, 10] }
+comment = { cmyk = [0, 0, 0, 45] }
+string = { cmyk = [0, 0, 0, 70] }
+door-a = { cmyk = [0, 0, 0, 90] }
+door-indigo = { cmyk = [0, 0, 0, 80] }
+door-teal = { cmyk = [0, 0, 0, 55] }
+door-sky = { cmyk = [0, 0, 0, 30] }
+door-grid = { cmyk = [0, 0, 0, 18] }
 
 [character-styles.bold]
 font = "heading"
@@ -121,7 +121,7 @@ border-sides = ["after", "start", "end"]
 padding = "0.8zw"
 space-after = 1
 
-# 演習問題。行の始まりの側に青緑の太い罫を立てる。
+# 演習問題。行の始まりの側に中灰の太い罫を立てる。
 [paragraph-styles.exercise]
 regex-styles = [{ pattern = '^演習 [0-9.]+', style = "accent" }]
 first-line-indent = "0zw"

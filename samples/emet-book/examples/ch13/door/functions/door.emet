@@ -16,7 +16,7 @@ size :: Rat
 size = 25
 
 altText :: Int -> String
-altText chapter = "第" ++ String.fromInt chapter ++ "章の扉の図。矢印、λ、円、正方形の小さな印が、藍と青緑の格子に並ぶ。"
+altText chapter = "第" ++ String.fromInt chapter ++ "章の扉の図。矢印、λ、円、正方形の小さな印が、濃淡の灰色の格子に並ぶ。"
 
 -- 0 から 996 の擬似乱数。章と升目と用途から決まる。
 noise :: Int -> Int -> Int -> Int

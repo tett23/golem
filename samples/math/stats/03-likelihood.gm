@@ -211,7 +211,7 @@ I(\theta) = \mathbb{E}\bigl[ -\ell''(\theta) \bigr] = \mathbb{E}\bigl[ \ell'(\th
 逆に、データの量が尤度の形にどう効くかを見るには、同じ割合の結果で $n$ を変えればよい。図 [ref-number fig-lik-curvature] は、$20$ 回中 $14$ 回と、$80$ 回中 $56$ 回の相対尤度を重ねたものである。どちらも最尤推定値は $0{.}7$ だが、$n = 80$ の山の幅はおよそ半分になる。フィッシャー情報量が $4$ 倍になり、標準誤差は $1/\sqrt{4} = 1/2$ 倍になるからである。点線は、定理 [ref-number thm-lik-asymptotic] に対応する正規分布の形 $\exp\{-(\theta - \hat\theta)^2 I(\hat\theta) / 2\}$ であり、$n$ が大きいほど尤度とよく重なる。
 
 @label fig-lik-curvature
-```tikz caption="二つのデータの相対尤度と正規近似（点線）" alt="0.7で最大値1をとる二つの山。赤の山は青の山の約半分の幅で、それぞれに点線の近似曲線が重なる"
+```tikz caption="二つのデータの相対尤度と正規近似（点線）" alt="0.7で最大値1をとる二つの山。薄灰の山は濃灰の山の約半分の幅で、それぞれに点線の近似曲線が重なる"
 \begin{axis}[xlabel=$\theta$, ylabel={相対尤度}, xmin=0.3, xmax=1, ymin=0, ymax=1.1, width=10cm, height=5.6cm, xtick={0.3,0.4,0.5,0.6,0.7,0.8,0.9,1}, xticklabels={$0{.}3$, $0{.}4$, $0{.}5$, $0{.}6$, $0{.}7$, $0{.}8$, $0{.}9$, $1$}, ytick={0,0.5,1}, yticklabels={$0$, $0{.}5$, $1$}, legend pos=north west]
 \addplot[blue, thick, domain=0.3:0.999, samples=150] {(x/0.7)^14*((1-x)/0.3)^6};
 \addlegendentry{$n = 20$};

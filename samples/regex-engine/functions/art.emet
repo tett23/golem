@@ -9,7 +9,7 @@ cover = plate "The minimal deterministic automaton of (a|b)*abb: four states joi
 
 @block
 pub hardcover :: Drawing
-hardcover = plate "The minimal deterministic automaton of (a|b)*abb drawn in thin navy lines." 440 (coverItems (Symbol.fromString "ink") (Symbol.fromString "ink"))
+hardcover = plate "The minimal deterministic automaton of (a|b)*abb drawn in thin dark gray lines." 440 (coverItems (Symbol.fromString "ink") (Symbol.fromString "ink"))
 
 -- Chapter n draws n + 1 states: the start state and one more per chapter.
 @block

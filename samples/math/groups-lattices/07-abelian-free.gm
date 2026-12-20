@@ -94,7 +94,7 @@ $F(S)$ の単位元は空の語であり、語 $s_1^{\epsilon_1} \cdots s_k^{\ep
 $F_2$ の $\{a, b\}$ に関するケイリーグラフは、図 [ref-number fig-ab-tree] のような木になる。各頂点から四本の辺が出ており、輪が一つもない。輪がないことは、簡約語の表し方が一意であることを、図の言葉で言い換えたものである。
 
 @label fig-ab-tree
-```tikz caption="自由群 $F_2$ のケイリーグラフ（青は $a$、赤は $b$）" alt="中心の e から左右に青の辺、上下に赤の辺が出て、それぞれの先からさらに半分の長さの辺が三方向に出る、二段の木"
+```tikz caption="自由群 $F_2$ のケイリーグラフ（濃灰は $a$、薄灰は $b$）" alt="中心の e から左右に濃灰の辺、上下に薄灰の辺が出て、それぞれの先からさらに半分の長さの辺が三方向に出る、二段の木"
 \node[circle, fill, inner sep=1.2pt, label=below left:$e$] (o) at (0,0) {};
 \foreach \x/\y/\n in {2/0/a, -2/0/A, 0/2/b, 0/-2/B} { \node[circle, fill, inner sep=1.2pt] (\n) at (\x,\y) {}; }
 \draw[->, blue, thick] (o) -- (a);

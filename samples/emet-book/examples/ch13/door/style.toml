@@ -1,5 +1,5 @@
 [color.swatches]
-door-indigo = { cmyk = [90, 80, 0, 30] }
-door-teal = { cmyk = [85, 0, 45, 5] }
-door-sky = { cmyk = [45, 10, 0, 0] }
-door-grid = { cmyk = [20, 15, 0, 10] }
+door-indigo = { cmyk = [0, 0, 0, 80] }
+door-teal = { cmyk = [0, 0, 0, 55] }
+door-sky = { cmyk = [0, 0, 0, 30] }
+door-grid = { cmyk = [0, 0, 0, 18] }
