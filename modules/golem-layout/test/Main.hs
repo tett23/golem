@@ -73,6 +73,7 @@ import LanguagesSpec (languagesTests)
 import LineBreakInvariantsSpec (lineInvariantTests)
 import LineBreakingSpec (lineBreakingTests)
 import LinePitchGapSpec (linePitchGapTests)
+import LinearizeSpec (linearizeTests)
 import LinkSpec (linkTests)
 import NarrowPunctuationSpec (narrowPunctuationTests)
 import NestedKagiSpec (nestedKagiTests)
@@ -459,6 +460,7 @@ tests =
       scriptTests,
       langTests,
       languagesTests,
+      linearizeTests,
       structureTests,
       tableCaptionTests,
       noteSplitTests,

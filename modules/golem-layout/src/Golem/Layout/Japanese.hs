@@ -537,19 +537,26 @@ composeInlinesTree env inls =
       leaves = [l | (l, _, _) <- sourced0]
       -- padCode and scriptRanges keep one piece for each piece
       pieces = scriptRanges env (padCode (map snd sourced))
-      (items, anchors, codeSpaces, locatorBounds) = foldl' emit ([], [], IntSet.empty, []) (zip5 leaves (map fst sourced) prevs (zip leads pieces) nexts)
-      emit (acc, as, cs, bounds) (_, _, _, (_, PAnchor f), _) = (acc, (length acc, f) : as, cs, bounds)
-      emit (acc, as, cs, bounds) (l, (src, offs, _), pv, (lead, PLocator lk label delimiter value after inner), nx) =
+      (revItems, _, anchors, codeSpaces, revBounds) =
+        foldl' emit ([], 0, [], IntSet.empty, []) (zip5 leaves (map fst sourced) prevs (zip leads pieces) nexts)
+      items = reverse revItems
+      locatorBounds = reverse revBounds
+      pushItems (!acc, !n) = foldl' (\(!a, !k) x -> (x : a, k + 1)) (acc, n)
+      emit (!acc, !len, as, cs, bounds) (_, _, _, (_, PAnchor f), _) = (acc, len, (len, f) : as, cs, bounds)
+      emit (!acc, !len, as, cs, bounds) (l, (src, offs, _), pv, (lead, PLocator lk label delimiter value after inner), nx) =
         let (new, boundary) = locatorItems env {ceBoxSource = src, ceBoxAt = offs, ceLeaf = l} lead pv nx lk label delimiter value after inner
-         in (acc <> new, as, cs, bounds <> [(length acc + a, length acc + b) | (a, b) <- boundary])
+            (acc', len') = pushItems (acc, len) new
+            bounds' = foldl' (\bs (a, b) -> (len + a, len + b) : bs) bounds boundary
+         in (acc', len', as, cs, bounds')
       -- the boxes of a piece carry its source (golem-cli ADR 0008) and its leaf (docs/adr ADR 0183)
-      emit (acc, as, cs, bounds) (l, (src, offs, _), pv, (lead, p), nx) =
+      emit (!acc, !len, as, cs, bounds) (l, (src, offs, _), pv, (lead, p), nx) =
         let new = itemsFor env {ceBoxSource = src, ceBoxAt = offs, ceLeaf = l} lead pv p nx
             -- the glue of a space of inline code, by its index (golem-layout ADR 0037)
             cs' = case p of
-              PSpace lk _ _ | lkCode lk -> IntSet.union cs (IntSet.fromList [length acc + k | (k, Glue {}) <- zip [0 ..] new])
+              PSpace lk _ _ | lkCode lk -> IntSet.union cs (IntSet.fromList [len + k | (k, Glue {}) <- zip [0 ..] new])
               _ -> cs
-         in (acc <> new, as, cs', bounds)
+            (acc', len') = pushItems (acc, len) new
+         in (acc', len', as, cs', bounds)
       -- the neighbours of each piece, anchors and breaks between mono ruby bases skipped
       solid = \case
         PAnchor _ -> False
@@ -712,12 +719,12 @@ fitItemsWith ends env w items0
     hangEnd gs = case reverse gs of
       a : b : rest | fitHangEnd ends -> reverse ((b <> a) : rest)
       _ -> gs
-    place acc lead = \case
-      Left g : rest -> place ((lead <> g) : acc) [] rest
+    place acc revLead = \case
+      Left g : rest -> place (foldl' (flip (:)) revLead g : acc) [] rest
       Right a : rest -> case acc of
-        d : ds -> place ((d <> [a]) : ds) lead rest
-        [] -> place [] (lead <> [a]) rest
-      [] -> reverse (if null lead then acc else lead : acc)
+        d : ds -> place ((a : d) : ds) revLead rest
+        [] -> place [] (a : revLead) rest
+      [] -> reverse (map reverse (if null revLead then acc else revLead : acc))
     natural = sum [itemWidth it | g <- graphemes, (_, it) <- g]
     left = w - natural
     count = length graphemes
@@ -1107,7 +1114,7 @@ walk env st@(LeafState next cur seen) run inl = case inl of
     {- each ruby of a run (root ADR 0511) is a Ruby of its base and reading,
     the reading the leaf after the base; a run set as one group ruby is one -}
     rubySegments rubies =
-      let go (s, ns, ps) (a, segPieces) =
+      let go (s, revNs, revPs) (a, segPieces) =
             let LeafState n c sn = s
                 -- Keep n+1 for the reading, independently of the references in RB.
                 (nextLeaf, _, baseNodes, owners) = rubyBase n (n + 2) (raBase a)
@@ -1115,27 +1122,30 @@ walk env st@(LeafState next cur seen) run inl = case inl of
                 assign (src, PRuby look kind base looks reading) =
                   (n, src, PRuby look kind base (if null baseNodes then looks else zipWith own looks owners) reading)
                 assign (src, other) = (n, src, other)
-             in (s', ns <> [NodeElem RoleRuby [NodeElem RoleRubyBase (NodeLeaf n : baseNodes), NodeElem RoleRubyText [NodeLeaf (n + 1)]], after], ps <> map assign segPieces)
+                rubyNode = NodeElem RoleRuby [NodeElem RoleRubyBase (NodeLeaf n : baseNodes), NodeElem RoleRubyText [NodeLeaf (n + 1)]]
+             in (s', after : rubyNode : revNs, foldl' (\acc sp -> assign sp : acc) revPs segPieces)
           annotations = map snd rubies
        in let groups = chunks (rubyRunPieces env rubies)
               effective = case (annotations, groups) of
                 (first : _ : _, [_]) -> [first {raBase = concatMap raBase annotations, raReading = T.concat (map raReading annotations)}]
                 _ -> annotations
-           in foldl' go (st, [], []) (zip effective groups)
+              (sFinal, revNsFinal, revPsFinal) = foldl' go (st, [], []) (zip effective groups)
+           in (sFinal, reverse revNsFinal, reverse revPsFinal)
     own look (k, link) = look {lkRubyBaseLeaf = Just k, lkLink = link <|> lkLink look}
-    rubyBase initial nextLeaf = foldl' visit (nextLeaf, initial, [], [])
+    rubyBase initial nextLeaf children =
+      let (end, lastLeaf, revNodes, revOwners) = go initial nextLeaf [] [] children
+       in (end, lastLeaf, reverse revNodes, reverse revOwners)
       where
-        visit (unused, current, nodes, owners) child =
+        go initial' nextLeaf' rNodes rOwners = foldl' visit (nextLeaf', initial', rNodes, rOwners)
+        visit (unused, current, rNodes, rOwners) child =
           let chars = baseChars env lk child
-              continue xs =
-                let (end, lastLeaf, nested, inners) = rubyBase current unused xs
-                 in (end, lastLeaf, nodes <> nested, owners <> inners)
+              continue = go current unused rNodes rOwners
            in case child of
                 Resolved _ kind _ xs
                   | kind == RefNumber || kind == RefTitle ->
                       let link = started (lkLink (ceRestyle env lk (withRuby child)))
                           content = NodeElem RoleReference (linkedNodes link (map withRuby xs) [NodeLeaf unused])
-                       in (unused + 2, unused + 1, nodes <> [content, NodeLeaf (unused + 1)], owners <> replicate (length chars) (unused, link))
+                       in (unused + 2, unused + 1, NodeLeaf (unused + 1) : content : rNodes, foldl' (\acc _ -> (unused, link) : acc) rOwners chars)
                 CharStyle _ _ xs -> continue xs
                 OpenTypeFeatures _ _ _ xs -> continue xs
                 FontAxes _ _ _ xs -> continue xs
@@ -1145,7 +1155,7 @@ walk env st@(LeafState next cur seen) run inl = case inl of
                 Kenten _ _ xs -> continue xs
                 Link _ _ xs -> continue xs
                 Lang _ _ xs -> continue xs
-                _ -> (unused, current, nodes, owners <> replicate (length chars) (current, Nothing))
+                _ -> (unused, current, rNodes, foldl' (\acc _ -> (current, Nothing) : acc) rOwners chars)
     -- the pieces of each segment: each ends with its PRuby, the break before it included
     chunks ps = case break isRuby ps of
       (pre, r : rest) -> (pre <> [r]) : chunks rest
@@ -1211,15 +1221,20 @@ Glue that is not of a space stays, even if it neither stretches nor
 shrinks; so does all else.
 -}
 trailingSpaces :: IntSet.IntSet -> [Item] -> IntSet.IntSet
-trailingSpaces codeSpaces its = IntSet.fromList (concatMap before ends)
+trailingSpaces codeSpaces = go 0 [] False IntSet.empty
   where
-    indexed = zip [0 :: Int ..] its
-    ends = [k | (k, _) <- indexed, isLineEnd (drop k its)] <> [length its]
-    -- the items back from an end to the box or the line end before it
-    before e =
-      let run = takeWhile (not . stops . snd) (reverse (take e indexed))
-          isSpace' k x = isWordSpace x || (IntSet.member k codeSpaces && isGlue x)
-       in if any (uncurry isSpace') run then [k | (k, x) <- run, isSpace' k x || isKept x] else []
+    go _ revRun hasSpace acc [] = flush revRun hasSpace acc
+    go !k revRun !hasSpace !acc rest@(x : xs) =
+      let acc' = if isLineEnd rest then flush revRun hasSpace acc else acc
+          sp = isSpace' k x
+          revRun' = if sp || isKept x then k : revRun else revRun
+       in if stops x
+            then go (k + 1) [] False acc' xs
+            else go (k + 1) revRun' (hasSpace || sp) acc' xs
+    flush revRun hasSpace acc
+      | not hasSpace = acc
+      | otherwise = foldl' (flip IntSet.insert) acc revRun
+    isSpace' k x = isWordSpace x || (IntSet.member k codeSpaces && isGlue x)
     isGlue = \case
       Glue {} -> True
       _ -> False
@@ -1621,14 +1636,20 @@ locatorItems env lead previous following lk label delimiter value after inner =
       q | solid q -> Nothing
       _ -> a
     leads = map (== Just True) (scanl latinBefore (if lead then Just True else Nothing) ps)
-    (items, boxes) = foldl' emit ([], []) (zip5 (map fst raw) prevs leads ps nexts)
-    emit (acc, coordinates) (at', pv, before, p, nx) =
+    (revItems, _, revBoxes) = foldl' emit ([], 0, []) (zip5 (map fst raw) prevs leads ps nexts)
+    items = reverse revItems
+    boxes = reverse revBoxes
+    emit (acc, !len, coordinates) (at', pv, before, p, nx) =
       let new = itemsFor env {ceBoxAt = id} before pv p nx
-          positions = [(length acc + i, at' (bcAt c), at' (bcAt c + T.length (bcText c))) | (i, Box _ c) <- zip [0 ..] new]
-          restore = \case
-            Box w c -> Box w c {bcAt = ceBoxAt env (at' (bcAt c))}
-            x -> x
-       in (acc <> map restore new, coordinates <> positions)
+          step (!a, !k, cs) x =
+            let x' = case x of
+                  Box w c -> Box w c {bcAt = ceBoxAt env (at' (bcAt c))}
+                  other -> other
+                cs' = case x of
+                  Box _ c -> (k, at' (bcAt c), at' (bcAt c + T.length (bcText c))) : cs
+                  _ -> cs
+             in (x' : a, k + 1, cs')
+       in foldl' step (acc, len, coordinates) new
 
 -- | Ordinary word and soft-hyphen analysis, with the literal joining spaces retained.
 locatorPieces :: Look -> Text -> Text -> Text -> Bool -> [(Int -> Int, Piece)]
@@ -2657,15 +2678,21 @@ its channel, and the layout numbers it again as the marks in the text.
 Items without a box of the first inline are as they are.
 -}
 markLabelBox :: ComposeEnv -> NoteChannel -> Int -> [Item] -> [Item]
-markLabelBox env ch n items =
-  case [i | (i, Box _ c) <- zip [0 :: Int ..] items, isLabel c] of
-    ixs@(i0 : _)
-      | (before, Box _ c : _) <- splitAt i0 items,
-        Box w c' <- markItem env (bcLook c) (bcLook c) (channelMarkParts env ch n) 0 0 (if ch == ChannelEndnote then Nothing else MarkNumber ch n False False <$ ceMarkReserve env) ->
-          before <> [Box w c' {bcSource = bcSource c, bcLeaf = bcLeaf c, bcAt = bcAt c}] <> drop (maximum ixs + 1) items
-    _ -> items
+markLabelBox env ch n items = case findFirst [] items of
+  Just (revBefore, c, afterLast)
+    | Box w c' <- markItem env (bcLook c) (bcLook c) (channelMarkParts env ch n) 0 0 (if ch == ChannelEndnote then Nothing else MarkNumber ch n False False <$ ceMarkReserve env) ->
+        foldl' (flip (:)) (Box w c' {bcSource = bcSource c, bcLeaf = bcLeaf c, bcAt = bcAt c} : afterLast) revBefore
+  _ -> items
   where
     isLabel c = bcLeaf c == Leaf (ceSite env) 0
+    findFirst _ [] = Nothing
+    findFirst revBefore (x : xs) = case x of
+      Box _ c | isLabel c -> Just (revBefore, c, findAfterLast xs xs)
+      _ -> findFirst (x : revBefore) xs
+    findAfterLast after [] = after
+    findAfterLast after (x : xs) = case x of
+      Box _ c | isLabel c -> findAfterLast xs xs
+      _ -> findAfterLast after xs
 
 {- | A run of code (golem-driver ADR 0017): a box for each part of Latin
 text, cut after each slash and run of low lines, and in code after each

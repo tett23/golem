@@ -164,6 +164,7 @@ test-suite golem-layout-test
                     RuleAreaSpec
                     LangSpec
                     LanguagesSpec
+                    LinearizeSpec
                     LinkSpec
                     NoteSplitSpec
                     StructureSpec

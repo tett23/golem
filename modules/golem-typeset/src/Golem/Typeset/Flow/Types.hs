@@ -21,6 +21,7 @@ module Golem.Typeset.Flow.Types
     TocPage (..),
     blockNoteInlineLists,
     Assumed (..),
+    scriptExtraFeatures,
     composeEnv,
     akiSetOf,
     kinsokuSetOf,
@@ -603,10 +604,18 @@ composeEnv bookLang style geom fonts assumed look =
           ceScriptGlyphs = \pos cs ->
             let feature = if pos == PositionSubscript then "subs" else "sups"
                 glyphs s c = map shGlyph (lfShape fonts s (T.singleton c))
-                replaced (lk, c) =
-                  let s = shaping lk c
-                   in glyphs s c /= glyphs s {shExtra = normalTexts (shExtra s <> [feature])} c
-             in all replaced cs,
+                go cache = \case
+                  [] -> True
+                  (lk, c) : rest ->
+                    let s = shaping lk c
+                        base = shExtra s
+                        (extra, cache') = case Map.lookup base cache of
+                          Just cached -> (cached, cache)
+                          Nothing ->
+                            let computed = scriptExtraFeatures feature base
+                             in (computed, Map.insert base computed cache)
+                     in glyphs s c /= glyphs s {shExtra = extra} c && go cache' rest
+             in go Map.empty cs,
           ceNoteMarkLook = noteMarkLook style,
           ceNoteMarkSource = noteMarkSource style,
           -- the marks of the endnotes, of [endnotes] (root ADR 0412)
@@ -615,6 +624,12 @@ composeEnv bookLang style geom fonts assumed look =
           ceEndnoteMarkLook = noteMarkLook (endnoteStyle style),
           ceEndnoteMarkSource = noteMarkSource (endnoteStyle style)
         }
+
+{- | Append a script feature (@subs@ or @sups@) preserving 'normalTexts'
+last-feature-wins semantics (root ADR 0759 I7).
+-}
+scriptExtraFeatures :: Text -> [Text] -> [Text]
+scriptExtraFeatures feature extra = normalTexts (extra <> [feature])
 
 {- | The look of the mark of a note in the text from the look of its place
 (docs/adr/0177): [notes] mark-style applied as any character style; the
