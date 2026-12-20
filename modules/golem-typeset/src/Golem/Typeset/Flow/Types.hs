@@ -625,8 +625,9 @@ composeEnv bookLang style geom fonts assumed look =
           ceEndnoteMarkSource = noteMarkSource (endnoteStyle style)
         }
 
--- | Append a script feature (@subs@ or @sups@) preserving 'normalTexts'
--- last-feature-wins semantics (root ADR 0759 I7).
+{- | Append a script feature (@subs@ or @sups@) preserving 'normalTexts'
+last-feature-wins semantics (root ADR 0759 I7).
+-}
 scriptExtraFeatures :: Text -> [Text] -> [Text]
 scriptExtraFeatures feature extra = normalTexts (extra <> [feature])
 
