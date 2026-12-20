@@ -28,8 +28,8 @@ import Test.Tasty.Hedgehog (testPropertyNamed)
 genText :: Gen Text
 genText = Gen.text (Range.linear 1 40) (Gen.element ("日本語の組版、。「」ー漁夫はofficeAVA Typography1234" :: String))
 
-concurrencyTests :: Int -> Font -> Font -> TestTree
-concurrencyTests race han noto =
+concurrencyTests :: Int -> Font -> Font -> Font -> TestTree
+concurrencyTests race han noto mathFont =
   testGroup
     "one font from many threads (Medium)"
     [ testPropertyNamed
@@ -71,5 +71,23 @@ concurrencyTests race han noto =
         let gids = concat (replicate 8 [1 .. 500])
             alone = map (Right . glyphVerticalOrigin noto) gids
         together <- inParallel [pure (glyphVerticalOrigin noto g) | g <- gids]
-        together @?= alone
+        together @?= alone,
+      testCase "root ADR 0758 I3: concurrent MathTable queries" $ do
+        case fontMathTable mathFont of
+          Nothing -> assertFailure "expected STIX2Math.otf to have a MATH table"
+          Just mt -> do
+            let gids = concat (replicate 6 [0 .. 200])
+                query g =
+                  ( mtItalics mt g,
+                    mtTopAccent mt g,
+                    mtExtended mt g,
+                    mtKern mt g 0 250,
+                    mtVariants mt False g,
+                    mtVariants mt True g,
+                    mtAssembly mt False g,
+                    mtAssembly mt True g
+                  )
+                alone = map (Right . query) gids
+            together <- inParallel [pure (query g) | g <- gids]
+            together @?= alone
     ]
