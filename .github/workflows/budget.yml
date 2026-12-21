@@ -137,10 +137,100 @@ jobs:
           path: ${{ runner.temp }}/enum-table
           if-no-files-found: error
 
+  # Collect long-paragraph typesetting timings without a token (root ADR 0766).
+  measure-long-paragraph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image and GHC directory for the cache keys (docs/adr/0009)
+        run: |
+          test -n "$ImageOS"
+          echo "ImageOS=$ImageOS" >> "$GITHUB_ENV"
+          echo "GHC_DIR=${GHCUP_INSTALL_BASE_PREFIX:-$HOME}/.ghcup/ghc/$GHC_VERSION" >> "$GITHUB_ENV"
+      - name: Restore GHC (docs/adr/0009)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GHC_DIR }}
+          key: ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}
+      - name: cabal's directory (docs/adr/0201)
+        run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
+      - id: setup
+        uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+        with:
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
+          cabal-update: false
+      - name: cabal uses ~/.cabal (docs/adr/0201)
+        run: |
+          test "$(cabal path -z --config-file)" = "$HOME/.cabal/config"
+          test "$(cabal path -z --remote-repo-cache)" = "$HOME/.cabal/packages"
+          test "$(cabal path -z --store-dir)" = "$HOME/.cabal/store"
+      - name: GHC on the PATH (docs/adr/0009)
+        run: |
+          if [ ! -x "$GHC_DIR/bin/ghc-$GHC_VERSION" ]; then
+            test -x "$GHC_DIR/bin/ghc"
+            ln -s ghc "$GHC_DIR/bin/ghc-$GHC_VERSION"
+          fi
+          echo "$GHC_DIR/bin" >> "$GITHUB_PATH"
+      - id: index
+        name: Restore the Hackage index (docs/adr/0009)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cabal/packages/hackage.haskell.org
+          key: hackage-index-cabal-${{ env.CABAL_VERSION }}-${{ hashFiles('cabal.project.freeze') }}
+      - if: steps.index.outputs.cache-hit != 'true'
+        run: cabal update
+      - name: Restore the cabal store
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
+          restore-keys: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-
+      - name: Restore dist-newstyle (docs/adr/0009, root ADR 0766)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: dist-newstyle
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-${{ github.sha }}
+          restore-keys: |
+            dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-
+      - name: The setup-config of dist-newstyle newer than the .cabal files (docs/adr/0147)
+        run: |
+          if [ -d dist-newstyle ]; then find dist-newstyle -name setup-config -exec touch {} +; fi
+      - name: Restore the archives of the downloads (docs/adr/0243, root ADR 0766)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: third_party/downloads
+          key: downloads-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}
+      - name: wasmtime C API (golem-plugin ADR 0001)
+        timeout-minutes: 10
+        run: scripts/fetch-wasmtime.sh
+      - name: sofel C API (root ADR 0581)
+        timeout-minutes: 15
+        run: sh scripts/fetch-sofel.sh
+      - name: emet C API (root ADR 0659)
+        timeout-minutes: 15
+        run: sh scripts/fetch-emet.sh
+      - name: Build exe:golem (root ADR 0766)
+        run: cabal build exe:golem
+      - name: Measure long-paragraph timings (root ADR 0766)
+        run: |
+          sh scripts/ci/long-paragraph-timings.sh --collect-file "$RUNNER_TEMP/long-paragraph/metrics.tsv"
+          cat "$RUNNER_TEMP/long-paragraph/metrics.tsv" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: long-paragraph-timings
+          path: ${{ runner.temp }}/long-paragraph
+          if-no-files-found: error
+
   # the measuring commands of docs/budgets.md, without a token; the caches of
   # ci.yml are restored as enum.yml restores them, never saved
   measure:
-    needs: [collect, measure-enum]
+    needs: [collect, measure-enum, measure-long-paragraph]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -217,6 +307,10 @@ jobs:
         with:
           pattern: enum-timings-*
           path: ${{ runner.temp }}/enum-tables
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: long-paragraph-timings
+          path: ${{ runner.temp }}/long-paragraph
       - name: Aggregate 4-runner enumeration medians (root ADR 0750)
         run: |
           mkdir -p "$RUNNER_TEMP/budget/results"
@@ -224,12 +318,13 @@ jobs:
           test "$#" -eq 4
           sh scripts/ci/enum-timings.sh --median "$@" > "$RUNNER_TEMP/budget/results/enum-median.md"
           cat "$RUNNER_TEMP/budget/results/enum-median.md" >> "$GITHUB_STEP_SUMMARY"
-      - name: Measure the budgets (root ADR 0706, dotfiles ADR 0132, root ADR 0735, root ADR 0750)
+      - name: Measure the budgets (root ADR 0706, dotfiles ADR 0132, root ADR 0735, root ADR 0750, root ADR 0766)
         run: |
           export GOLEM_CI_JOBS_DIR="$RUNNER_TEMP/budget-inputs/ci-jobs"
           export GOLEM_CACHE_USAGE="$RUNNER_TEMP/budget-inputs/cache-usage.json"
           export GOLEM_CI_SKIPS_FILE="$RUNNER_TEMP/budget-inputs/ci-skips.txt"
           export GOLEM_ENUM_MEDIAN_FILE="$RUNNER_TEMP/budget/results/enum-median.md"
+          export GOLEM_LONG_PARAGRAPH_FILE="$RUNNER_TEMP/long-paragraph/metrics.tsv"
           sh .ci-tools/bin/budget-check --measure-to "$RUNNER_TEMP/budget/results"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -1,6 +1,6 @@
 # ADR 0766: 長い段落の組版時間と線形増加比を予算化する
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

@@ -8688,5 +8688,152 @@ fi
 
 : >"$WORK/out"; : >"$WORK/err"
 
+# ---------------------------------------------------------------- root ADR 0766
+# Long-paragraph typesetting budget script (long-paragraph-timings.sh) and
+# token-separated measure-long-paragraph job in budget.yml.
+
+R766=$WORK/r766
+R766_LP=$HERE/long-paragraph-timings.sh
+mkdir -p "$R766/bin"
+cat >"$R766/bin/cabal" <<EOF
+#!/bin/sh
+echo cabal >>"$R766/forbidden.called"
+exit 99
+EOF
+cat >"$R766/bin/golem" <<EOF
+#!/bin/sh
+echo golem >>"$R766/forbidden.called"
+exit 99
+EOF
+chmod +x "$R766/bin/cabal" "$R766/bin/golem"
+cat >"$R766/metrics.tsv" <<'EOF'
+n	prepare_t1_s	prepare_t2_s	prepare_t3_s	prepare_median_s	alloc_t1_bytes	alloc_t2_bytes	alloc_t3_bytes	alloc_median_bytes
+50	0.510	0.484	0.460	0.484	1500000000	1487943120	1470000000	1487943120
+100	1.120	1.078	1.050	1.078	3100000000	3007850456	2990000000	3007850456
+EOF
+: >"$R766/forbidden.called"
+
+# I1: GOLEM_LONG_PARAGRAPH_FILE mode without cabal or golem, and invalid inputs
+run sh "$R766_LP" --help
+expect "root ADR 0766 I1: long-paragraph-timings.sh --help prints usage" 0 "usage: long-paragraph-timings.sh --collect-file FILE | --prepare-n100 | --prepare-ratio | --alloc-ratio | --help"
+
+run env PATH="$R766/bin:$PATH" GOLEM_LONG_PARAGRAPH_FILE="$R766/metrics.tsv" sh "$R766_LP" --prepare-n100
+if [ "$CODE" = 0 ] && [ "$(tail -n 1 "$WORK/out")" = "1.078" ] && [ ! -s "$R766/forbidden.called" ]; then
+  ok
+else
+  ng "root ADR 0766 I1: long-paragraph-timings.sh reads GOLEM_LONG_PARAGRAPH_FILE without cabal or golem (--prepare-n100)"
+fi
+run env PATH="$R766/bin:$PATH" GOLEM_LONG_PARAGRAPH_FILE="$R766/metrics.tsv" sh "$R766_LP" --prepare-ratio
+if [ "$CODE" = 0 ] && [ "$(tail -n 1 "$WORK/out")" = "2.23" ] && [ ! -s "$R766/forbidden.called" ]; then
+  ok
+else
+  ng "root ADR 0766 I1: long-paragraph-timings.sh reads GOLEM_LONG_PARAGRAPH_FILE without cabal or golem (--prepare-ratio)"
+fi
+run env PATH="$R766/bin:$PATH" GOLEM_LONG_PARAGRAPH_FILE="$R766/metrics.tsv" sh "$R766_LP" --alloc-ratio
+if [ "$CODE" = 0 ] && [ "$(tail -n 1 "$WORK/out")" = "2.02" ] && [ ! -s "$R766/forbidden.called" ]; then
+  ok
+else
+  ng "root ADR 0766 I1: long-paragraph-timings.sh reads GOLEM_LONG_PARAGRAPH_FILE without cabal or golem (--alloc-ratio)"
+fi
+
+for R766_MODE in --prepare-n100 --prepare-ratio --alloc-ratio; do
+  run env PATH="$R766/bin:$PATH" GOLEM_LONG_PARAGRAPH_FILE="$R766/missing.tsv" sh "$R766_LP" "$R766_MODE"
+  if [ "$CODE" != 0 ] && [ ! -s "$R766/forbidden.called" ]; then
+    ok
+  else
+    ng "root ADR 0766 I1: long-paragraph-timings.sh reads GOLEM_LONG_PARAGRAPH_FILE without cabal or golem and fails on missing file ($R766_MODE)"
+  fi
+done
+
+printf 'n\tprepare_t1_s\tprepare_t2_s\tprepare_t3_s\tprepare_median_s\talloc_t1_bytes\talloc_t2_bytes\talloc_t3_bytes\talloc_median_bytes\n50\t0.1\t0.1\t0.1\tabc\t10\t10\t10\t10\n100\t0.2\t0.2\t0.2\t0.2\t20\t20\t20\t20\n' >"$R766/nonnum.tsv"
+printf 'n\tprepare_t1_s\tprepare_t2_s\tprepare_t3_s\tprepare_median_s\talloc_t1_bytes\talloc_t2_bytes\talloc_t3_bytes\talloc_median_bytes\n50\t0\t0\t0\t0\t10\t10\t10\t10\n100\t0.2\t0.2\t0.2\t0.2\t20\t20\t20\t20\n' >"$R766/zero-prepare.tsv"
+printf 'n\tprepare_t1_s\tprepare_t2_s\tprepare_t3_s\tprepare_median_s\talloc_t1_bytes\talloc_t2_bytes\talloc_t3_bytes\talloc_median_bytes\n50\t0.1\t0.1\t0.1\t0.1\t0\t0\t0\t0\n100\t0.2\t0.2\t0.2\t0.2\t20\t20\t20\t20\n' >"$R766/zero-alloc.tsv"
+printf 'n\tprepare_median_s\talloc_median_bytes\n50\t0.1\t10\n' >"$R766/missing-n100.tsv"
+
+for R766_BAD in nonnum.tsv zero-prepare.tsv zero-alloc.tsv missing-n100.tsv; do
+  run env PATH="$R766/bin:$PATH" GOLEM_LONG_PARAGRAPH_FILE="$R766/$R766_BAD" sh "$R766_LP" --prepare-ratio
+  if [ "$CODE" != 0 ] && [ ! -s "$R766/forbidden.called" ]; then
+    ok
+  else
+    ng "root ADR 0766 I1: long-paragraph-timings.sh reads GOLEM_LONG_PARAGRAPH_FILE without cabal or golem and fails on invalid input ($R766_BAD)"
+  fi
+done
+run env PATH="$R766/bin:$PATH" GOLEM_LONG_PARAGRAPH_FILE="$R766/zero-alloc.tsv" sh "$R766_LP" --alloc-ratio
+if [ "$CODE" != 0 ] && [ ! -s "$R766/forbidden.called" ]; then
+  ok
+else
+  ng "root ADR 0766 I1: long-paragraph-timings.sh reads GOLEM_LONG_PARAGRAPH_FILE without cabal or golem and fails on zero alloc denominator"
+fi
+
+# I2: --collect-file runs warmup plus 3 trials for n=50 and n=100 and writes medians
+cat >"$R766/bin/fake-golem" <<'EOF'
+#!/bin/sh
+set -eu
+[ "$1" = build ] && [ "$2" = --target ] && [ "$3" = pdf ] && [ "$4" = --timings ] || exit 91
+TIMINGS_OUT=$5
+N=$(wc -l < languages.gm | tr -d ' ')
+LEN=$(head -n 1 languages.gm | awk '{ print length($0) }')
+[ "$LEN" = 1024 ] || exit 92
+COUNT_FILE="$FAKE_LOG/count-$N"
+c=0
+if [ -f "$COUNT_FILE" ]; then c=$(cat "$COUNT_FILE"); fi
+c=$((c + 1))
+printf '%s\n' "$c" >"$COUNT_FILE"
+printf '%s %s %s\n' "$N" "$c" "${XDG_CACHE_HOME:-}" >>"$FAKE_LOG/calls.log"
+case "$N:$c" in
+  50:1)  ns=9999000000; alloc="9,999,999,999" ;;
+  50:2)  ns=510000000;  alloc="1,500,000,000" ;;
+  50:3)  ns=460000000;  alloc="1,470,000,000" ;;
+  50:4)  ns=484000000;  alloc="1,487,943,120" ;;
+  100:1) ns=9999000000; alloc="9,999,999,999" ;;
+  100:2) ns=1120000000; alloc="3,100,000,000" ;;
+  100:3) ns=1050000000; alloc="2,990,000,000" ;;
+  100:4) ns=1078000000; alloc="3,007,850,456" ;;
+  *) exit 93 ;;
+esac
+printf '{"schema":"golem.build.timings.v1","golemVersion":"test","profile":"default","result":"ok","root":{"phase":"build","targets":["pdf"],"elapsedNs":%s,"selfNs":0,"children":[{"phase":"pdf.prepare","targets":["pdf"],"elapsedNs":%s,"selfNs":%s,"children":[]}]},"rts":null}\n' "$ns" "$ns" "$ns" >"$TIMINGS_OUT"
+printf '   %s bytes allocated in the heap\n' "$alloc" >&2
+EOF
+chmod +x "$R766/bin/fake-golem"
+mkdir -p "$R766/fake-log"
+run env PATH="$R766/bin:$PATH" GOLEM_BIN="$R766/bin/fake-golem" FAKE_LOG="$R766/fake-log" sh "$R766_LP" --collect-file "$R766/collected/metrics.tsv"
+if [ "$CODE" = 0 ] &&
+  [ -f "$R766/collected/metrics.tsv" ] &&
+  [ "$(wc -l < "$R766/fake-log/calls.log" | tr -d ' ')" = "8" ] &&
+  [ "$(cat "$R766/fake-log/count-50")" = "4" ] &&
+  [ "$(cat "$R766/fake-log/count-100")" = "4" ] &&
+  [ "$(env PATH="$R766/bin:$PATH" GOLEM_LONG_PARAGRAPH_FILE="$R766/collected/metrics.tsv" sh "$R766_LP" --prepare-n100 | tail -n 1)" = "1.078" ] &&
+  [ "$(env PATH="$R766/bin:$PATH" GOLEM_LONG_PARAGRAPH_FILE="$R766/collected/metrics.tsv" sh "$R766_LP" --prepare-ratio | tail -n 1)" = "2.23" ] &&
+  [ "$(env PATH="$R766/bin:$PATH" GOLEM_LONG_PARAGRAPH_FILE="$R766/collected/metrics.tsv" sh "$R766_LP" --alloc-ratio | tail -n 1)" = "2.02" ]; then
+  ok
+else
+  ng "root ADR 0766 I2: long-paragraph-timings.sh --collect-file runs warmup plus 3 trials for n=50 and n=100 and writes medians"
+fi
+
+# I3: budget.yml runs measure-long-paragraph without token and passes GOLEM_LONG_PARAGRAPH_FILE to measure
+R766_BYML=$HERE/../../.github/workflows/budget.yml
+R766_MLP=$(awk '/^  measure-long-paragraph:/{f=1} f && /^  [a-z]/ && !/^  measure-long-paragraph:/{f=0} f' "$R766_BYML")
+R766_MEA=$(awk '/^  measure:/{f=1} f && /^  [a-z]/ && !/^  measure:/{f=0} f' "$R766_BYML")
+if [ -n "$R766_MLP" ] &&
+  printf '%s\n' "$R766_MLP" | grep -qF 'contents: read' &&
+  printf '%s\n' "$R766_MLP" | grep -qF 'persist-credentials: false' &&
+  printf '%s\n' "$R766_MLP" | grep -qF 'scripts/fetch-emet.sh' &&
+  printf '%s\n' "$R766_MLP" | grep -qF 'downloads-build-' &&
+  printf '%s\n' "$R766_MLP" | grep -qF 'scripts/fetch-wasmtime.sh' &&
+  printf '%s\n' "$R766_MLP" | grep -qF 'scripts/fetch-sofel.sh' &&
+  printf '%s\n' "$R766_MLP" | grep -qF 'cabal build exe:golem' &&
+  printf '%s\n' "$R766_MLP" | grep -qF 'scripts/ci/long-paragraph-timings.sh --collect-file' &&
+  printf '%s\n' "$R766_MLP" | grep -qF 'name: long-paragraph-timings' &&
+  ! printf '%s\n' "$R766_MLP" | grep -Eq 'actions: read|issues: write|GH_TOKEN|github\.token' &&
+  printf '%s\n' "$R766_MEA" | grep -qF 'measure-long-paragraph' &&
+  printf '%s\n' "$R766_MEA" | grep -qF 'GOLEM_LONG_PARAGRAPH_FILE=' &&
+  ! printf '%s\n' "$R766_MEA" | grep -Eq 'actions: read|issues: write|GH_TOKEN|github\.token'; then
+  ok
+else
+  ng "root ADR 0766 I3: budget.yml runs measure-long-paragraph without token and passes GOLEM_LONG_PARAGRAPH_FILE to measure"
+fi
+
+: >"$WORK/out"; : >"$WORK/err"
+
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
 [ "$FAILURES" -eq 0 ]

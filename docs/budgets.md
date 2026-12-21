@@ -23,6 +23,9 @@
 | Actions のキャッシュの合計 | バイト | `<=` | 9999999999 | `sh scripts/ci/cache-usage.sh` | [ADR 0228](adr/0228-keep-the-ci-caches-under-the-10-gb-limit.md) I5 |
 | プルリクエストの CI の時間 | `build` を省かなかった直近 20 回の `ci.yml` の、依存をたどった最も長い道の秒の中央値 | `<=` | 300 | `sh scripts/ci/ci-critical-path.sh` | [ADR 0392](adr/0392-budget-the-pull-request-ci-at-five-minutes.md)、[ADR 0424](adr/0424-fix-the-low-findings-of-the-audit-that-need-an-adr.md) A1 |
 | テストの skip | `build` を省かなかった直近の完了済み `ci.yml`（`main`）における `build` ジョブ群、`scripts-linux`、および `scripts-macos` のテストスキップ件数の合計 | `<=` | 0 | `sh scripts/ci/test-skips.sh` | [root ADR 0735](adr/0735-budget-zero-test-skips.md) A1 |
+| 長い段落の組版時間（n=100） | 1024 文字 × 100 行の単一段落（`examples/driver/languages` 形式）の `pdf.prepare` 壁時計秒（ウォーム 3 回の中央値） | `<=` | 5.0 | `sh scripts/ci/long-paragraph-timings.sh --prepare-n100` | [root ADR 0766](adr/0766-budget-long-paragraph-typesetting-time.md) A1 |
+| 長い段落の組版時間比（n=100 / n=50） | 1024 文字 × `n` 行の単一段落における `n=100` と `n=50` の `pdf.prepare` 壁時計秒の中央値比 | `<=` | 2.5 | `sh scripts/ci/long-paragraph-timings.sh --prepare-ratio` | [root ADR 0766](adr/0766-budget-long-paragraph-typesetting-time.md) A2 |
+| 長い段落のヒープ割当比（n=100 / n=50） | 1024 文字 × `n` 行の単一段落における `n=100` と `n=50` の `+RTS -s` ヒープ総割当バイト中央値比 | `<=` | 2.5 | `sh scripts/ci/long-paragraph-timings.sh --alloc-ratio` | [root ADR 0766](adr/0766-budget-long-paragraph-typesetting-time.md) A3 |
 
 列挙の二つの予算は、[ADR 0286](adr/0286-leave-the-start-of-cabal-out-of-the-time-of-an-enumeration-area.md) では CI の x86-64 の 4 つのジョブの中央値で判定する。
 `.github/workflows/budget.yml` では `measure-enum` が 4 ランナーで各 1 回ずつ `scripts/ci/enum-timings.sh` を実行し、`measure` が `--median` の結果を `GOLEM_ENUM_MEDIAN_FILE` として渡す（[root ADR 0750](adr/0750-stabilize-enum-budget-and-audit-cache-growth.md)）。
@@ -34,7 +37,7 @@
 プルリクエストも `dist-newstyle` を保存するので、`pr-caches.yml` が、キャッシュの合計が 9 GB を超えたときに開いているプルリクエストの `dist-` のキャッシュを古いものから消し、予算との間に 1 GB を残す（[ADR 0395](adr/0395-bring-the-pull-request-ci-under-five-minutes.md) の I3）。
 プルリクエストの CI の時間の計測のコマンドは、GitHub の API を `gh` で読むので、ネットワークと `gh` の認証が要る（[ADR 0392](adr/0392-budget-the-pull-request-ci-at-five-minutes.md)）。
 キャッシュの合計とプルリクエストの CI の時間の計測のコマンドは、手元では GitHub の API を `gh` で読む。
-`.github/workflows/budget.yml` の計測のジョブはトークンを持たないので、前のジョブが API の応答や集計結果をファイルに書き、計測のコマンドは環境変数 `GOLEM_CACHE_USAGE`、`GOLEM_CI_JOBS_DIR`、および `GOLEM_CI_SKIPS_FILE` の指すファイルから読む（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[root ADR 0735](adr/0735-budget-zero-test-skips.md)）。
+`.github/workflows/budget.yml` の計測のジョブはトークンを持たないので、前のジョブが API の応答や集計結果をファイルに書き、計測のコマンドは環境変数 `GOLEM_CACHE_USAGE`、`GOLEM_CI_JOBS_DIR`、`GOLEM_CI_SKIPS_FILE`、および `GOLEM_LONG_PARAGRAPH_FILE` の指すファイルから読む（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[root ADR 0735](adr/0735-budget-zero-test-skips.md)、[root ADR 0766](adr/0766-budget-long-paragraph-typesetting-time.md)）。
 
 ## テストと CI の中で強制する上限
 
