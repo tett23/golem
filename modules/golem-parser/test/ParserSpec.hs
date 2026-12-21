@@ -248,7 +248,7 @@ tests =
         assertBool "- \\n is an error" (not (null (codes "- \n")))
         codes "- \n  " @?= codes "- \n",
       -- the order of the arguments of a command and of a call is one cause (root ADR 0613)
-      testCase "every grammar label has its own diagnostic code, but the order of arguments in a command and in a call" $ do
+      testCase "root ADR 0744 I2: every grammar label has its own diagnostic code, but the order of arguments in a command and in a call" $ do
         ls <- grammarLabels
         assertBool "table_row is a label" ("table_row" `elem` ls)
         assertBool "call_arg_order is a label" ("call_arg_order" `elem` ls)
@@ -640,7 +640,7 @@ codeTests =
       testCase "G01021 starts at [" $ do
         map (\(c, s, _) -> (c, s)) (parsed "本文 [ だけ\n") @?= [(g "G01021", 7)]
         map (\(c, s, _) -> (c, s)) (parsed "[A]\n") @?= [(g "G01021", 0)],
-      testCase "G01022 and G01029" $ do
+      testCase "root ADR 0744 I2: G01022 and G01029" $ do
         labelCode Nothing @?= ("G01022", "解釈できない入力が残っています")
         labelCode (Just "nonexistent") @?= ("G01029", "構文エラー（nonexistent）"),
       testCase "root ADR 0703 I1, I2: select the math parser consistently" $ do

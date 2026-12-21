@@ -162,7 +162,8 @@ paths "root_adr0681_i2_inputs: a configuration file under docs" true docs/resear
 needs_build_list() { sh "$HERE/needs-build.sh" --list; }
 : >"$WORK/in"
 run needs_build_list
-expect "needs-build: the documents that the build reads (docs/adr/0024)" 0 "docs/diagnostics/*.md"
+# the audit is read by diagnostic-split-ledger.sh (root ADR 0744)
+expect "needs-build: the documents that the build reads (docs/adr/0024)" 0 "$(printf 'docs/diagnostics/*.md\ndocs/audits/2026-11-17-diagnostic-cause-audit.md')"
 
 # ---------------------------------------------------------------- changed-paths.sh
 # (docs/adr/0021-docs-workflow-and-ci-gate.md)
@@ -590,6 +591,68 @@ dc_set G02070 エラー 使用中
 dc_check "a release with docs/diagnostics.md, a warning made an error" 1 G02070
 run env GOLEM_ROOT="$HERE/../.." sh "$HERE/diagnostic-codes.sh"
 expect "diagnostic-codes: the repository" 0
+
+# ---------------------------------------------------------------- diagnostic-split-ledger.sh
+# (root ADR 0744): copies of the ledger, the audit and the catalog
+
+DSL=$WORK/split-ledger
+DSL_REPO=$(cd "$HERE/../.." && pwd)
+DSL_LEDGER=$DSL/docs/diagnostics/migrations/root-adr-0547.md
+# dsl_copy: the ledger, the audit and the catalog of the repository
+dsl_copy() {
+  rm -rf "$DSL"
+  mkdir -p "$DSL/docs/audits" "$DSL/docs/diagnostics/migrations"
+  cp "$DSL_REPO"/docs/diagnostics/*.md "$DSL/docs/diagnostics/"
+  cp "$DSL_REPO/docs/diagnostics/migrations/root-adr-0547.md" "$DSL_LEDGER"
+  cp "$DSL_REPO/docs/audits/2026-11-17-diagnostic-cause-audit.md" "$DSL/docs/audits/"
+}
+# dsl_edit FILE SED-SCRIPT: edits a file of the copy
+dsl_edit() { sed "$2" "$DSL/$1" >"$DSL/x" && mv "$DSL/x" "$DSL/$1"; }
+# dsl_check NAME CODE [STDERR-LINE...]: runs the script on the copy
+dsl_check() {
+  dsl_name=$1 dsl_code=$2
+  shift 2
+  : >"$WORK/in"
+  run env GOLEM_ROOT="$DSL" sh "$HERE/diagnostic-split-ledger.sh"
+  expect "diagnostic-split-ledger: $dsl_name" "$dsl_code"
+  for l in "$@"; do
+    if grep -qxF -- "$l" "$WORK/err"; then ok; else ng "diagnostic-split-ledger: $dsl_name: \"$l\" on stderr"; fi
+  done
+}
+dsl_copy
+dsl_check "root ADR 0744 I1, I4, I6: the ledger of the repository" 0
+dsl_copy
+dsl_edit docs/diagnostics/migrations/root-adr-0547.md '/^| G02078 | /d'
+dsl_check "root ADR 0744 I1: a candidate left out of the ledger" 1 \
+  "diagnostic-split-ledger: the candidate G02078 of the audit is not in the ledger"
+dsl_copy
+dsl_edit docs/diagnostics/migrations/root-adr-0547.md 's/^| G06005 | 統合を維持 |/| G06005 | 保留 |/'
+dsl_check "root ADR 0744 I1: a way that is none of the four" 1 \
+  "diagnostic-split-ledger: the candidate G06005 has a way that is none of the four: 保留"
+dsl_copy
+dsl_edit docs/diagnostics/03.md '/^## G03147$/,/^## G03148$/{/^## G03148$/!d;}'
+dsl_check "root ADR 0744 I4: the section of the code a cause moved to is not in the catalog" 1 \
+  "diagnostic-split-ledger: G03013 -> G03147: G03147 has no section in the catalog"
+dsl_copy
+dsl_edit docs/diagnostics/03.md '/^## G03147$/,/^- 状態: /s/^- 状態: 使用中$/- 状態: 廃止/'
+dsl_check "root ADR 0744 I4: the ledger and the catalog have different states" 1 \
+  "diagnostic-split-ledger: G03013 -> G03147: the ledger has 使用中, the catalog 廃止"
+dsl_copy
+dsl_edit docs/diagnostics/03.md '/^## G03006$/,/^## G03007$/s/G03165/G0316x/g'
+dsl_check "root ADR 0744 I4: the section of an old code in use does not write the code in use a cause moved to" 1 \
+  "diagnostic-split-ledger: G03006 -> G03165: the section of G03006 does not write G03165"
+dsl_copy
+printf '## G03013\n\n重ねた節。\n\n- 重大度: エラー\n- 状態: 使用中\n' >>"$DSL/docs/diagnostics/03.md"
+dsl_check "root ADR 0744 I4: two sections of a code" 1 \
+  "diagnostic-split-ledger: G03013 has two or more sections in the catalog"
+dsl_copy
+dsl_edit docs/diagnostics/03.md '/^## G03013$/,/^- 重大度: /s/^- 重大度: エラー$/- 重大度: お知らせ/'
+dsl_check "root ADR 0744 I6: an old code that is a notice, of a pair not in the table notice の組" 1 \
+  "diagnostic-split-ledger: G03013 -> G03147: G03013 is a notice, but the pair is not in the table notice の組"
+dsl_copy
+printf '| G03013 | G03147 |\n' >>"$DSL_LEDGER"
+dsl_check "root ADR 0744 I6: a pair in the table notice の組 whose old code is not a notice" 1 \
+  "diagnostic-split-ledger: G03013 -> G03147: the pair is in the table notice の組, but G03013 is not a notice of a pair"
 
 # ---------------------------------------------------------------- docs-refs.sh
 

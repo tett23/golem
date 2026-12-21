@@ -337,7 +337,7 @@ noticeTests =
         assertBool "outputs" (not (null (nOutputs n)))
         quiet <- buildNotified (files "\n[diagnostics]\nsilence-notices = [\"G03100\"]\n") id
         nDiagnostics quiet @?= [],
-      testCase "silence-notices drops those notices only" $ do
+      testCase "root ADR 0744 I6: silence-notices drops those notices only" $ do
         n <- buildNotified (noticeProject "\n[diagnostics]\nsilence-notices = [\"G02063\", \"G04008\"]\n" noticeSource) id
         codesOf (nDiagnostics n) @?= ["G02062", "G02064", "G04007", "G08008"],
       -- golem-parser ADR 0012

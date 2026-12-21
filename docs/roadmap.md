@@ -55,7 +55,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### diagnostics とビルドの結果
 
-- **一つのコードに一つの原因に合わせたコードの分割**：[Golem ADR 0356](adr/0356-diagnostic-cause-audit.md) の [監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) は、異なる原因を一つにまとめたコードを 62 件挙げ、候補ごとに分け方を提案した。どの提案を採るかを決め、ADR を作成してコードを分ける（仕様書の「設計原則」の「一つのコードに一つの原因」）。コードを分けると、書き手や CI がコードで引いていた扱いが変わるので、1.0.0 の前に済ませる。
+- **監査の付記の diagnostic の食い違い（未実装）**：[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md) の分割と、その台帳の記録と検査は済んだ（[root ADR 0744](adr/0744-split-multi-cause-diagnostic-codes-for-v1.md)、[台帳](diagnostics/migrations/root-adr-0547.md)）。残りは、[監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) の付記が挙げた G02025、G02092、G02055、G02133、G02135、G03001、G03017、G03020、G03022、G03256、G03257、G07027、G08014 の文書と実装の食い違いを今の main で再現し、文書を直すか、0547 の規則で分けて台帳に足すことである。コードを分けると書き手や CI がコードで引いていた扱いが変わるので、1.0.0 の前に済ませる。
 
 ### DNP の RIP 検査に向けた特色と加工版
 
