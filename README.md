@@ -93,7 +93,8 @@ Golem のプロジェクトを開いて編集する GUI のアプリの Aleph �
 最初の対応リリースは、リリースの検査を通ったアーカイブのタグとしてここに記録する。
 
 対応リリースのアーカイブは、上の手順どおりに展開し、`~/.local/bin/golem` に置く。
-macOS の Aleph は、このパスの実行ファイルを起動する。
+Aleph で使うには、Aleph の設定で、この実行ファイルを Golem の実行ファイルとして選ぶ。
+Aleph が設定のほかに実行ファイルを探す場所と順は、[Aleph の仕様書の「Golem と shem」の節](https://github.com/tett23/aleph/blob/main/docs/specifications.md#golem-と-shem) にある（[root ADR 0772](./docs/adr/0772-correct-how-aleph-picks-the-golem-binary-in-readme.md)）。
 置いた実行ファイルが外部承認に対応しているかは、次の二つで確かめる。
 
 ```bash
@@ -102,7 +103,7 @@ golem build --help | grep -e --font-approval -e --staging-dir
 ```
 
 一つ目は `golem` とバージョン（タグから先頭の `v` を除いた文字列）を表示し、二つ目は `--font-approval` と `--staging-dir` の行を表示する。
-Aleph が起動した実行ファイルとアーカイブの中身が同じかは、`shasum -a 256 ~/.local/bin/golem` の値をアーカイブの `golem` の値と比べて確かめる。
+Aleph が起動した実行ファイルとアーカイブの中身が同じかは、Aleph の設定の画面に出るパスが `~/.local/bin/golem` であることを確かめ、`shasum -a 256 ~/.local/bin/golem` の値をアーカイブの `golem` の値と比べて確かめる。
 
 ### wasm の版
 
