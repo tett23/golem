@@ -1,6 +1,6 @@
 # ADR 0744: root [ADR 0547](0547-split-audited-diagnostics-by-cause-before-v1.md) の diagnostic の分割の対応表を記録し、v1.0.0 の前に検査する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
