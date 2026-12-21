@@ -141,6 +141,7 @@ test-suite golem-typeset-test
     PdfDctSpec
     PositionEnumSpec
     PositionedSpec
+    RunAtSqueezedSpec
     SvgColorSpec
     TcySpec
     UnicodeFontsSpec

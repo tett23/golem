@@ -1,6 +1,6 @@
 # ADR 0762: Golem.Typeset.Draw.runAtSqueezed のヒープ保持と CPU コストを削減する
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

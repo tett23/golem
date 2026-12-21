@@ -7,6 +7,7 @@ module Golem.Typeset.TextLayer
   ( ClusterPart (..),
     toUnicodeOf,
     actualTextOf,
+    actualTextForCluster,
   )
 where
 
@@ -62,3 +63,22 @@ actualTextOf entries = map judge . occurrences
             [] -> ""
           back = T.concat [Map.findWithDefault "" g entries | (g, _, _) <- gs]
        in ([g | (g, _, _) <- gs], if back == text then Nothing else Just text)
+
+{- | Judge whether one already-grouped cluster occurrence needs ActualText
+against the font's ToUnicode entries (golem-driver ADR 0030, root ADR 0762):
+a single glyph, or a lead and its rests, without the lists of
+'actualTextOf'; any other sequence falls back to 'actualTextOf', which
+gives 'Nothing' unless it finds one cluster.
+-}
+actualTextForCluster :: Map Int Text -> [(Int, Text, ClusterPart)] -> Maybe Text
+actualTextForCluster entries = \case
+  [] -> Nothing
+  [(g, text, _)] ->
+    if Map.findWithDefault "" g entries == text then Nothing else Just text
+  gs@((_, text, ClusterLead) : rest)
+    | all (\(_, _, p) -> p == ClusterRest) rest ->
+        let back = T.concat [Map.findWithDefault "" g entries | (g, _, _) <- gs]
+         in if back == text then Nothing else Just text
+  gs -> case actualTextOf entries gs of
+    [(_, r)] -> r
+    _ -> Nothing
