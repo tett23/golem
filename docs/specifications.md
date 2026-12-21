@@ -548,6 +548,10 @@ Emet の関数とプラグインのコマンドには、この原則を強いな
 書き手はコードから原因を引いて直し方を決めるので、一つのコードが複数の原因を持つと、コードを見ても何を直せばよいかが決まらず、書き手を迷わせるためである。
 原因が違えば、メッセージを変えるだけでなく、コードを分ける。
 
+監査で見つかった、複数の原因を持つコードは、v1.0.0 の前に分けた（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
+旧コードから、原因が移った先のコードを引く台帳は [docs/diagnostics/migrations/root-adr-0547.md](diagnostics/migrations/root-adr-0547.md) にある。
+`scripts/ci/diagnostic-split-ledger.sh` は、台帳が監査の候補をすべて扱うこと、台帳の状態がカタログと合うこと、使用中の旧コードの節が使用中の移り先を書くこと、notice の旧コードの組を台帳が挙げることを CI で確かめる（[root ADR 0744](adr/0744-split-multi-cause-diagnostic-codes-for-v1.md)）。
+
 ### もぐらの数がわからないもぐら叩きをさせない
 
 一回の実行で判定できる独立した誤りは、その実行ですべて報告する。

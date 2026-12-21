@@ -10,7 +10,7 @@ set -eu
 # BUILD_DOCS holds patterns; they are matched by case, never expanded
 set -f
 
-BUILD_DOCS="docs/diagnostics/*.md"
+BUILD_DOCS="docs/diagnostics/*.md docs/audits/2026-11-17-diagnostic-cause-audit.md"
 case "${1-}" in
   --list)
     printf '%s\n' $BUILD_DOCS
