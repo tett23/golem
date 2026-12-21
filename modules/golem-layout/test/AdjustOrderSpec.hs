@@ -60,7 +60,7 @@ itemKey = \case
   Glue {itemWidth = w, itemStretch = y, itemShrink = z} -> "G" <> show (unSp w, unSp y, unSp z)
   -- Omit later default fields absent from the original line-adjustment snapshots
   -- (docs/adr/0302, docs/adr/0369, root ADR 0379, root ADR 0380, the ruby base leaf, root ADR 0491, root ADR 0582, root ADR 0587, root ADR 0588 and root ADR 0661).
-  it -> T.unpack (foldr (`T.replace` "") (T.pack (show it)) [", lkRubyReading = Nothing", ", lkRubyBaseLeaf = Nothing", ", lkRubyBaseLength = Nothing", ", lkFullWidthPunctuation = True", ", lkRubyOptions = " <> T.pack (show IR.defaultRubyOptions), ", lkRubyOtherReading = Nothing", ", lkRubyFollowed = False", ", lkLatinWord = False", ", bcWarichu = Nothing", ", bcInner = Nothing", ", decSideLeft = False", ", lkInlineFeatures = []", ", lkAxisSettings = []", ", lkInlineGlyph = Nothing", ", lkEmbeddingScope = Nothing", ", lkOutline = Nothing", ", lkOutlineRanges = []", ", lkQuoteClass = Nothing", ", lkRefNumber = False", ", lkBox = Nothing"])
+  it -> T.unpack (foldr (`T.replace` "") (T.pack (show it)) [", lkRubyReading = Nothing", ", lkRubyBaseLeaf = Nothing", ", lkRubyBaseLength = Nothing", ", lkFullWidthPunctuation = True", ", lkRubyOptions = " <> T.pack (show IR.defaultRubyOptions), ", lkRubyOtherReading = Nothing", ", lkRubyFollowed = False", ", lkLatinWord = False", ", bcWarichu = Nothing", ", bcInner = Nothing", ", bcMath = Nothing", ", decSideLeft = False", ", lkInlineFeatures = []", ", lkAxisSettings = []", ", lkInlineGlyph = Nothing", ", lkEmbeddingScope = Nothing", ", lkOutline = Nothing", ", lkOutlineRanges = []", ", lkQuoteClass = Nothing", ", lkRefNumber = False", ", lkBox = Nothing"])
 
 {- | A9 of docs/adr/0278: the items of every run up to two parts, in every
 setting of its normal form, at the start and not, at the end and not, in
@@ -137,7 +137,7 @@ defaultOrder =
 
 -- | A box of no content of a width.
 boxOf :: Sp -> Item
-boxOf w = Box w (BoxContent "" False 0 0 0 look0 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing Nothing)
+boxOf w = Box w (BoxContent "" False 0 0 0 look0 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing Nothing Nothing)
 
 -- | A line of items set to a target, of an order, with no expansion, protrusion nor limit.
 lineOf :: AdjustOrder -> Sp -> [Item] -> Line

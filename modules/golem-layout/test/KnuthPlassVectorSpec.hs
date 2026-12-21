@@ -21,7 +21,7 @@ knuthPlassVectorTests =
     ]
 
 box :: Sp -> Item
-box w = Box w (BoxContent "x" True 1 1 0 look0 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing Nothing)
+box w = Box w (BoxContent "x" True 1 1 0 look0 0 0 [] 0 0 noBoxSource Nothing noLeaf 0 Nothing Nothing Nothing)
 
 endPenalty :: Item
 endPenalty = Penalty 0 (negate infPenalty) NoHyphen

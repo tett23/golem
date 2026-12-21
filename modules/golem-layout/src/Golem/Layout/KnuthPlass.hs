@@ -20,6 +20,8 @@ module Golem.Layout.KnuthPlass
     isPatternHyphen,
     endsWithHyphen,
     BoxContent (..),
+    MathBox (..),
+    mathBoxMark,
     Leaf (..),
     noLeaf,
     MarkBox (..),
@@ -52,6 +54,7 @@ import Data.Ord (Down (..), comparing)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Vector qualified as V
+import Golem.Doc.IR (MathExpr)
 import Golem.Layout.Look (BoxSource, Look)
 import Golem.Length (Sp (..))
 
@@ -104,9 +107,23 @@ data BoxContent = BoxContent
     the boxes of its phrase laid in the box, which 'flattenLine' puts in
     its place once the lines are broken; Nothing for any other box. The
     algorithm does not read it.
-    -} bcInner :: !(Maybe (Sp, [Item]))
+    -} bcInner :: !(Maybe (Sp, [Item])),
+    -- | Typed payload for math boxes carried from composition to drawing (root ADR 0761).
+    bcMath :: !(Maybe MathBox)
   }
   deriving stock (Eq, Show)
+
+-- | Typed payload for math boxes carried from composition to drawing (root ADR 0761).
+data MathBox
+  = MathBoxDisplay !Int !Text ![[MathExpr]] !Text
+  | MathBoxPhantom !Text
+  | MathBoxNumber !Text !Text
+  | MathBoxPiece !Int !MathExpr
+  deriving stock (Eq, Show)
+
+-- | The text of a math box: one object replacement character (root ADR 0761).
+mathBoxMark :: Text
+mathBoxMark = "\xFFFC"
 
 {- | What the mark of a note keeps for its drawing (docs/adr/0177): the
 look of its place, whose size and face place the mark, and its parts,

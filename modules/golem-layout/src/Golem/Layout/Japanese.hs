@@ -285,8 +285,8 @@ data ComposeEnv = ComposeEnv
     {- | [composition] nested-kagi = "short" (root ADR 0632): the nested
     kagi brackets of a paragraph take the request of their short glyphs
     -} ceNestedKagi :: !Bool,
-    -- | Pieces of an inline math expression: (key, width in em, (glue width, stretch, shrink), penalty) (root ADR 0640).
-    ceMathPieces :: Look -> Text -> MathExpr -> [(Text, Rational, (Rational, Rational, Rational), Int)],
+    -- | Pieces of an inline math expression: (payload, width in em, (glue width, stretch, shrink), penalty) (root ADR 0640, root ADR 0761).
+    ceMathPieces :: Look -> Text -> MathExpr -> [(MathBox, Rational, (Rational, Rational, Rational), Int)],
     -- | Expanded TeX alt text for Formula / ActualText (root ADR 0640, root ADR 0643).
     ceMathAlt :: Text -> MathExpr -> Text
   }
@@ -354,7 +354,7 @@ defaultComposeEnv fs =
       ceNoteRefOf = const Nothing,
       ceCiteNoteRefOf = \_ _ -> Nothing,
       ceNestedKagi = False,
-      ceMathPieces = \_ t _ -> [(t, fromIntegral (T.length t) / 2, (0, 0, 0), 10000)],
+      ceMathPieces = \_ t expr -> [(MathBoxPiece 0 expr, fromIntegral (T.length t) / 2, (0, 0, 0), 10000)],
       ceMathAlt = const
     }
   where
@@ -442,6 +442,7 @@ data Piece
   | PLocator !Look !Text !Text !Text !Bool ![(Int -> Int, Piece)] -- structured literal locator, with only its joining boundary held
   | PSpace !Look !Bool !Int -- inter-word space, whether held, and how many source spaces it represents
   | PBox !Look !Text !BoxKind !Sp -- ruby, tcy, …: an unbreakable box of a given width
+  | PMathBox !Look !MathBox !Sp -- inline math piece or display row payload (root ADR 0761)
   | PWarichu !Look !Text !Text !Sp
   | PRuby !Look !RubyKind !Text ![Look] !(Maybe Text) -- ruby: the base, the look of each base character (golem-layout ADR 0011) and the reading (none for a segment without one)
   | PRubyBreak -- a break allowed between mono ruby bases
@@ -506,6 +507,7 @@ displayedInlines env = foldMap (display . snd) . piecesAll env
       PLocator _ label delimiter value after _ -> citationText [CiteLocatorFormatted label delimiter value after]
       PSpace {} -> " "
       PBox _ text _ _ -> text
+      PMathBox {} -> mathBoxMark
       PWarichu _ a b _ -> a <> b
       PRuby _ _ base _ _ -> base
       PRubyBreak -> ""
@@ -653,7 +655,7 @@ layDistributes env items =
        in Box box c {bcTag = fromEnum KindDistribute, bcInner = Just (w, boxes)}
     natural = concatMap $ \case
       Box bw c -> [Box bw c {bcExpandable = False, bcProtrudeStart = 0, bcProtrudeEnd = 0, bcEdgeStart = 0, bcEdgeEnd = 0}]
-      Glue {itemWidth = gw} | gw > 0 -> [Box gw (BoxContent "" False 0 0 (fromEnum KindAki) (ceLook env) 0 0 [] 0 0 (ceBoxSource env) Nothing noLeaf (-1) Nothing Nothing)]
+      Glue {itemWidth = gw} | gw > 0 -> [Box gw (BoxContent "" False 0 0 (fromEnum KindAki) (ceLook env) 0 0 [] 0 0 (ceBoxSource env) Nothing noLeaf (-1) Nothing Nothing Nothing)]
       _ -> []
     isBox = \case
       Box {} -> True
@@ -741,7 +743,7 @@ fitItemsWith ends env w items0
     at i = maybe (length out) snd (Map.lookupGE i firsts)
     -- a box of text that does not stretch, expand or stick out
     still c = c {bcExpandable = False, bcProtrudeStart = 0, bcProtrudeEnd = 0, bcEdgeStart = 0, bcEdgeEnd = 0}
-    spacer x = Box x (BoxContent "" False 0 0 (fromEnum KindAki) (ceLook env) 0 0 [] 0 0 (ceBoxSource env) Nothing noLeaf (-1) Nothing Nothing)
+    spacer x = Box x (BoxContent "" False 0 0 (fromEnum KindAki) (ceLook env) 0 0 [] 0 0 (ceBoxSource env) Nothing noLeaf (-1) Nothing Nothing Nothing)
     {- a Latin word of more than one grapheme, as a box for each: its
     advance in the look of the word, and the tracking after each
     character; where each starts in the source, after the bytes of those
@@ -1403,8 +1405,8 @@ piecesOf env inl = case inl of
   MathInline sp src expr ->
     at sp $
       concat
-        [ PBox lk key KindMath (toSp w) : [PMathGlue lk (toSp g) (toSp y) (toSp z) p | g /= 0 || p < infPenalty]
-        | (key, w, (g, y, z), p) <- ceMathPieces env lk src expr
+        [ PMathBox lk mb (toSp w) : [PMathGlue lk (toSp g) (toSp y) (toSp z) p | g /= 0 || p < infPenalty]
+        | (mb, w, (g, y, z), p) <- ceMathPieces env lk src expr
         ]
   where
     lk = ceLook env
@@ -1554,6 +1556,7 @@ pieceOrigins (Just indexed) at' p sp =
       PChar _ _ selectors -> 1 + T.length selectors
       PWord _ t _ _ -> T.length t
       PBox _ t _ _ -> T.length t
+      PMathBox {} -> T.length mathBoxMark
       PCode _ t _ _ -> T.length t
       PDashes _ t -> T.length t
       _ -> 0
@@ -2288,6 +2291,7 @@ pieceLook = \case
   PLocator lk _ _ _ _ _ -> Just lk
   PSpace lk _ _ -> Just lk
   PBox lk _ _ _ -> Just lk
+  PMathBox lk _ _ -> Just lk
   PWarichu lk _ _ _ -> Just lk
   PRuby lk _ _ _ _ -> Just lk
   PAki lk _ -> Just lk
@@ -2335,6 +2339,7 @@ scriptRanges env = go
       PLocator lk label delimiter value after _ -> [(lk, c) | c <- T.unpack (citationText [CiteLocatorFormatted label delimiter value after])]
       PSpace lk _ _ -> [(lk, ' ')]
       PBox lk t _ _ -> [(lk, c) | c <- T.unpack t]
+      PMathBox lk _ _ -> [(lk, c) | c <- T.unpack mathBoxMark]
       PWarichu lk a b _ -> [(lk, c) | c <- T.unpack (a <> b)]
       PRuby lk _ base looks _ -> zip (looks <> repeat lk) (T.unpack base)
       PCode lk t _ _ -> [(lk, c) | c <- T.unpack t]
@@ -2347,6 +2352,7 @@ scriptRanges env = go
       PLocator lk label delimiter value after inner -> PLocator (set lk) label delimiter value after inner
       PSpace lk held n -> PSpace (set lk) held n
       PBox lk t kind w -> PBox (set lk) t kind (if w == lkSize lk then lkSize (set lk) else w)
+      PMathBox lk mb w -> PMathBox (set lk) mb (if w == lkSize lk then lkSize (set lk) else w)
       PRuby lk kind base looks reading -> PRuby (set lk) kind base (map set looks) reading
       PWarichu lk a b w -> PWarichu (set lk) a b (L.zwToSp w (toRational (unSp (lkSize (set lk))) / toRational (unSp (lkSize lk))))
       PAki lk a -> PAki (set lk) a
@@ -2415,7 +2421,7 @@ itemsFor env lead prev p next = case p of
           | otherwise = KindText
         explicitCid = case lkInlineGlyph lk of Just CidRequest {} -> True; _ -> False
         hang = if ceHanging env && cls `elem` [FullStop, Comma] then w else 0
-     in [Box (w + t) (BoxContent (T.cons c vs) False 0 hang (fromEnum tag) lk 0 (cellEnd - t) [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
+     in [Box (w + t) (BoxContent (T.cons c vs) False 0 hang (fromEnum tag) lk 0 (cellEnd - t) [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing Nothing)]
   -- a word of superscript or subscript is not broken (docs/adr/0269)
   PWord look word shys ws
     | isScript lk -> [x | x@Box {} <- wordItems env lk False word shys Nothing]
@@ -2443,9 +2449,11 @@ itemsFor env lead prev p next = case p of
             then tracking lk
             else 0
         end = if kind == KindUpright then lkSize lk - w else 0
-     in [Box (w + extra) (BoxContent t False 0 0 (fromEnum kind) lk 0 (end - extra) [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
+     in [Box (w + extra) (BoxContent t False 0 0 (fromEnum kind) lk 0 (end - extra) [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing Nothing)]
+  PMathBox lk mb w ->
+    [Box w (BoxContent mathBoxMark False 0 0 (fromEnum KindMath) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing (Just mb))]
   PWarichu lk a b w ->
-    [Box w (BoxContent (a <> b) False 0 0 (fromEnum KindWarichu) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) (Just (a, b)) Nothing)]
+    [Box w (BoxContent (a <> b) False 0 0 (fromEnum KindWarichu) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) (Just (a, b)) Nothing Nothing)]
   PRuby lk kind base looks reading ->
     let style = rubyStyleWith (lkRubyOptions lk) (ceRuby env)
         -- the reading measured and drawn in its character style (docs/adr/0369)
@@ -2497,7 +2505,7 @@ itemsFor env lead prev p next = case p of
         -- given back at the line end (docs/adr/0370); after a segment of a mono ruby that
         -- another follows, the base-tracking too, given back as well (root ADR 0507)
         outer = tracking lk + segmentGap style (lkRubyFollowed lk) (map (lkSize . snd) (rubyBaseUnits lk looks base))
-     in [Box (rpWidth rp + outer) (BoxContent (base <> maybe "" ("|" <>) reading) False 0 0 (fromEnum tag) (withReading lk) startOverhang (endOverhang - outer) looks 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
+     in [Box (rpWidth rp + outer) (BoxContent (base <> maybe "" ("|" <>) reading) False 0 0 (fromEnum tag) (withReading lk) startOverhang (endOverhang - outer) looks 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing Nothing)]
   PRubyBreak -> [Penalty 0 0 NoHyphen]
   -- normalize sees no box next to these items: the spacing is that of the line's edge
   PForcedBreak -> lineEnd
@@ -2506,24 +2514,24 @@ itemsFor env lead prev p next = case p of
     let w = case a of
           AkiZw r -> L.zwToSp (lkSize lk) r
           AkiAbs x -> x
-     in [Box w (BoxContent "" False 0 0 (fromEnum KindAki) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
+     in [Box w (BoxContent "" False 0 0 (fromEnum KindAki) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing Nothing)]
   PKern lk q ->
-    [Box (L.zwToSp (lkSize lk) q) (BoxContent "" False 0 0 (fromEnum KindKern) lk 0 0 [] 0 0 (ceBoxSource env) Nothing noLeaf (ceBoxAt env 0) Nothing Nothing)]
+    [Box (L.zwToSp (lkSize lk) q) (BoxContent "" False 0 0 (fromEnum KindKern) lk 0 0 [] 0 0 (ceBoxSource env) Nothing noLeaf (ceBoxAt env 0) Nothing Nothing Nothing)]
   -- root ADR 0491
   PFill _ -> [fillGlue]
   PHide lk amount ->
     let w = case amount of
           AkiZw r -> L.zwToSp (lkSize lk) r
           AkiAbs x -> x
-     in [Box w (BoxContent "" False 0 0 (fromEnum KindHide) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
+     in [Box w (BoxContent "" False 0 0 (fromEnum KindHide) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing Nothing)]
   {- the start of the phrase of a [distribute], an empty box that keeps its
   width, zw the size of the type there; 'layDistributes' lays the phrase -}
   PDistributeStart lk a ->
     let w = case a of
           AkiZw r -> L.zwToSp (lkSize lk) r
           AkiAbs x -> x
-     in [Box 0 (BoxContent "" False 0 0 (fromEnum KindDistributeStart) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing (Just (w, [])))]
-  PDistributeEnd -> [Box 0 (BoxContent "" False 0 0 (fromEnum KindDistributeEnd) (ceLook env) 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
+     in [Box 0 (BoxContent "" False 0 0 (fromEnum KindDistributeStart) lk 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing (Just (w, [])) Nothing)]
+  PDistributeEnd -> [Box 0 (BoxContent "" False 0 0 (fromEnum KindDistributeEnd) (ceLook env) 0 0 [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing Nothing)]
   PCode lk run ps pe -> codeItems env lk run ps pe
   {- a run of dashes: an em for each, whatever the font's advance; inseparable
   at both ends, so the spacing and the breaks around it are those of one
@@ -2531,7 +2539,7 @@ itemsFor env lead prev p next = case p of
   PDashes lk d ->
     let t = tracking lk
         w = lkSize lk * fromIntegral (T.length d)
-     in [Box (w + t) (BoxContent d False 0 0 (fromEnum KindDashes) lk 0 (negate t) [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)]
+     in [Box (w + t) (BoxContent d False 0 0 (fromEnum KindDashes) lk 0 (negate t) [] 0 0 (ceBoxSource env) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing Nothing)]
   PMark place lk parts ps pe num -> [markItem env place lk parts ps pe num]
   PAnchor _ -> []
   PShy {} -> []
@@ -2556,7 +2564,7 @@ markItem env place lk parts ps pe num =
       afterTracking = if citation then tracking lk else 0
       -- numbered per page, the widest number the mark can take (docs/adr/0383)
       reserved = maybe w (\mn -> max w (markReserve env lk mn ps pe)) num
-   in Box (reserved + afterTracking) (BoxContent txt False 0 0 (fromEnum kind) lk 0 (negate afterTracking) [] ps pe (ceBoxSource env) (Just (MarkBox place parts' num)) (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing)
+   in Box (reserved + afterTracking) (BoxContent txt False 0 0 (fromEnum kind) lk 0 (negate afterTracking) [] ps pe (ceBoxSource env) (Just (MarkBox place parts' num)) (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env 0) Nothing Nothing Nothing)
 
 -- | The ordinary orientation of a bibliography number, without note-call placement.
 citeNoteBoxKind :: ComposeEnv -> [(Int, Text, Sp)] -> BoxKind
@@ -2704,7 +2712,7 @@ protrusion or expansion.
 -}
 codeItems :: ComposeEnv -> Look -> Text -> Sp -> Sp -> [Item]
 codeItems env lk run padStart padEnd =
-  [ Box (w + tr * fromIntegral (if emoji then 1 else trackedChars seg) + ps + pe) (BoxContent seg False 0 0 (fromEnum tag) lk 0 (negate tr) [] ps pe (sliceBoxSource (ceBoxSource env) run k seg) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing)
+  [ Box (w + tr * fromIntegral (if emoji then 1 else trackedChars seg) + ps + pe) (BoxContent seg False 0 0 (fromEnum tag) lk 0 (negate tr) [] ps pe (sliceBoxSource (ceBoxSource env) run k seg) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing Nothing)
   | let lastIx = length segs - 1,
     -- the index of the first character of each part in the run (docs/adr ADR 0195)
     (i, k, seg) <- zip3 [0 :: Int ..] (scanl (\n x -> n + T.length x) 0 segs) segs,
@@ -2910,7 +2918,7 @@ wordItems env lk lead word shys joinedShys =
             pe = maybe 0 (min w . protIn t snd . snd) (T.unsnoc t)
             end = k + T.length t
             boxLook = lk {lkOutlineRanges = [(max k lo - k, min end hi - k, sp) | (lo, hi, sp) <- lkOutlineRanges lk, lo < end, k < hi]}
-         in Box (w + tr * fromIntegral (T.length t)) (BoxContent t True ps pe tag boxLook 0 (negate tr) [] 0 0 (sliceBoxSource (ceBoxSource env) word k t) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing)
+         in Box (w + tr * fromIntegral (T.length t)) (BoxContent t True ps pe tag boxLook 0 (negate tr) [] 0 0 (sliceBoxSource (ceBoxSource env) word k t) Nothing (Leaf (ceSite env) (ceLeaf env)) (ceBoxAt env k) Nothing Nothing Nothing)
       -- the advance of the character at the line end, without tracking, by its ratio (golem-layout ADR 0014)
       protAt pick c = if ceProtrusion env then Sp (unSp (advance env lk c) * pick (protrusionRatio c) `div` 1000) else 0
       -- that of a character at an end of a box, in the font of the box (docs/adr/0222)

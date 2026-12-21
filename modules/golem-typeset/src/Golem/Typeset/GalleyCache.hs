@@ -11,6 +11,10 @@ module Golem.Typeset.GalleyCache
     saveGalleyPaginateCache,
     loadGalleyPhysicalCache,
     saveGalleyPhysicalCache,
+    putMathBox,
+    getMathBox,
+    putMathExpr,
+    getMathExpr,
   )
 where
 
@@ -24,12 +28,13 @@ import Data.Binary.Put (runPut)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.IntMap.Strict qualified as IntMap
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Golem.Doc.Cbor (inlinesTerm, termInlinesE)
-import Golem.Doc.IR (CellSpan (..), IndexEntry (..), IndexKind (..), Inline, RubyOptions (..), RubySize (..))
+import Golem.Doc.IR (CellSpan (..), IndexEntry (..), IndexKind (..), Inline, MathExpr (..), RubyOptions (..), RubySize (..))
 import Golem.Layout.Japanese (Anchor (..))
-import Golem.Layout.KnuthPlass (AdjustOrder (..), BoxContent (..), GlueKind (..), Hyphen (..), Item (..), Leaf (..), Line (..), MarkBox (..), MarkNumber (..), NoteChannel (..))
+import Golem.Layout.KnuthPlass (AdjustOrder (..), BoxContent (..), GlueKind (..), Hyphen (..), Item (..), Leaf (..), Line (..), MarkBox (..), MarkNumber (..), MathBox (..), NoteChannel (..))
 import Golem.Layout.Look (AxisSetting (..), BoxSource, Decoration (..), InlineGlyph (..), Kerning (..), LinkDest (..), LinkTarget (..), Look (..), NoteId (..), Synthetic (..))
 import Golem.Layout.Paginate.Cache (PaginateCheckpoint, PhysicalCheckpoint, decodePaginateCache, decodePhysicalCache, encodePaginateCache, encodePhysicalCache, getList, getMaybe, getNoteId, getPair, getSp, getSrcSpan, getText, putList, putMaybe, putNoteId, putPair, putSp, putSrcSpan, putText)
 import Golem.Layout.Table (SetCell (..), SetTable (..), TableError (..))
@@ -45,7 +50,7 @@ import System.FilePath ((</>))
 import Prelude hiding (getLine)
 
 flowMagic :: ByteString
-flowMagic = "GOLEM_GALLEY_FLOW_V1"
+flowMagic = "GOLEM_GALLEY_FLOW_V2"
 
 type TableResult = Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 
@@ -88,6 +93,7 @@ putUnitKey u = do
   putMaybe (putText . T.pack . show) (uBox u)
   putInt (uDocumentIndex u)
   putMaybe (putText . T.pack . show) (uColumnSet u)
+  putList (putPair putInt putMathBox) (IntMap.toAscList (uMathBoxes u))
 
 putUnitKindKey :: UnitKind -> Put
 putUnitKindKey = \case
@@ -391,6 +397,7 @@ putBoxContent c = do
   putInt (bcAt c)
   putMaybe (putPair putText putText) (bcWarichu c)
   putMaybe (putPair putSp (putList putItem)) (bcInner c)
+  putMaybe putMathBox (bcMath c)
 
 getBoxContent :: Get BoxContent
 getBoxContent =
@@ -412,6 +419,41 @@ getBoxContent =
     <*> getInt
     <*> getMaybe (getPair getText getText)
     <*> getMaybe (getPair getSp (getList getItem))
+    <*> getMaybe getMathBox
+
+putMathBox :: MathBox -> Put
+putMathBox = \case
+  MathBoxDisplay i env rows tex -> putWord8 0 >> putInt i >> putText env >> putList (putList putMathExpr) rows >> putText tex
+  MathBoxPhantom t -> putWord8 1 >> putText t
+  MathBoxNumber w n -> putWord8 2 >> putText w >> putText n
+  MathBoxPiece i expr -> putWord8 3 >> putInt i >> putMathExpr expr
+
+getMathBox :: Get MathBox
+getMathBox =
+  getWord8 >>= \case
+    0 -> MathBoxDisplay <$> getInt <*> getText <*> getList (getList getMathExpr) <*> getText
+    1 -> MathBoxPhantom <$> getText
+    2 -> MathBoxNumber <$> getText <*> getText
+    3 -> MathBoxPiece <$> getInt <*> getMathExpr
+    _ -> fail "invalid MathBox"
+
+putMathExpr :: MathExpr -> Put
+putMathExpr = \case
+  MathAtom t -> putWord8 0 >> putText t
+  MathSeq xs -> putWord8 1 >> putList putMathExpr xs
+  MathOp op xs -> putWord8 2 >> putText op >> putList putMathExpr xs
+  MathScript base sup sub -> putWord8 3 >> putMathExpr base >> putMaybe putMathExpr sup >> putMaybe putMathExpr sub
+  MathMatrix env rows -> putWord8 4 >> putText env >> putList (putList putMathExpr) rows
+
+getMathExpr :: Get MathExpr
+getMathExpr =
+  getWord8 >>= \case
+    0 -> MathAtom <$> getText
+    1 -> MathSeq <$> getList getMathExpr
+    2 -> MathOp <$> getText <*> getList getMathExpr
+    3 -> MathScript <$> getMathExpr <*> getMaybe getMathExpr <*> getMaybe getMathExpr
+    4 -> MathMatrix <$> getText <*> getList (getList getMathExpr)
+    _ -> fail "invalid MathExpr"
 
 putLeaf :: Leaf -> Put
 putLeaf (Leaf s i) = putList putInt s >> putInt i

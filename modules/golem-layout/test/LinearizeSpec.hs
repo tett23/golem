@@ -65,7 +65,7 @@ markLabelBoxRef env ch n items =
         _ -> Box 0 (mkContent (Leaf (ceSite e) 0) lk "m")
 
 mkContent :: Leaf -> Look -> Text -> BoxContent
-mkContent leaf lk t = BoxContent t False 0 0 0 lk 0 0 [] 0 0 noBoxSource Nothing leaf 0 Nothing Nothing
+mkContent leaf lk t = BoxContent t False 0 0 0 lk 0 0 [] 0 0 noBoxSource Nothing leaf 0 Nothing Nothing Nothing
 
 mkBoxItem :: [Int] -> Int -> Text -> Item
 mkBoxItem site idx t = Box fs (mkContent (Leaf site idx) look0 t)

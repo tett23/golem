@@ -1,6 +1,6 @@
 # ADR 0761: Golem.Typeset.Math の MathExpr における Read と Show の文字列往復を廃止する
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

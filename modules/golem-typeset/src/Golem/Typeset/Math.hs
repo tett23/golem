@@ -6,32 +6,32 @@ The math glyphs and OpenType @MATH@ table come from the Latin face of the
 -}
 module Golem.Typeset.Math
   ( mathFontOf,
-    inlineMathBox,
-    displayMathRows,
+    inlineMathBoxOf,
     mathMetricsEm,
-    displayMathKey,
-    phantomKey,
-    numberKey,
-    isDisplayKey,
-    displayRowPosition,
-    mathAltText,
-    mathSourceText,
+    mathSlotKey,
+    decodeMathSlot,
+    displayMathBox,
+    phantomMathBox,
+    numberMathBox,
+    mathBoxDisplayPosition,
+    mathBoxAltText,
+    mathBoxSourceText,
     inlineMathPieces,
-    isPhantomKey,
-    isNumberKey,
   )
 where
 
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Char (isAscii, isDigit)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Read qualified as TR
 import Golem.Doc.IR (MathExpr, MathRow (..))
 import Golem.Font
+import Golem.Layout.KnuthPlass (MathBox (..))
 import Golem.Math.Layout
 import Golem.Math.Syntax (Node (NText), mathExprToNodes, mathExprToTex)
 import Golem.Typeset.Fonts
-import Text.Read (readMaybe)
 
 -- | The math font, if the role @math@ has a Latin face with an OpenType @MATH@ table.
 mathFontOf :: LoadedFonts -> Text -> Maybe MathFont
@@ -71,104 +71,82 @@ mathFontOf fonts role = do
         mfText = textGlyphs
       }
 
--- | Key for one row of a display formula carried through line breaking.
-displayMathKey :: Int -> Text -> [MathRow] -> Text
-displayMathKey i env rows =
-  "\0d\0" <> T.pack (show (i, env, map mathRowCells rows, tex))
+-- | Slot key carrying an index into 'Unit.uMathBoxes' (root ADR 0761).
+mathSlotKey :: Int -> Text
+mathSlotKey slot = "\0m\0" <> T.pack (show slot)
+
+-- | Decode a slot key produced by 'mathSlotKey', accepting only non-negative ASCII decimals.
+decodeMathSlot :: Text -> Maybe Int
+decodeMathSlot t = do
+  rest <- T.stripPrefix "\0m\0" t
+  if T.null rest || not (T.all (\c -> isAscii c && isDigit c) rest)
+    then Nothing
+    else case TR.decimal rest of
+      Right (n, trailing) | T.null trailing && n >= 0 -> Just n
+      _ -> Nothing
+
+-- | Typed payload for one row of a display formula carried through line breaking.
+displayMathBox :: Int -> Text -> [MathRow] -> MathBox
+displayMathBox i env rows =
+  MathBoxDisplay i env (map mathRowCells rows) tex
   where
     tex = T.intercalate " \\\\ " [T.intercalate " & " (map mathExprToTex (mathRowCells r)) | r <- rows]
 
-displayRowOf :: Text -> Maybe (Int, Text, [[MathExpr]], Text)
-displayRowOf t = T.stripPrefix "\0d\0" t >>= readMaybe . T.unpack
+-- | Typed payload for an empty box as wide as a text in the surrounding role.
+phantomMathBox :: Text -> MathBox
+phantomMathBox = MathBoxPhantom
 
--- | Key for an empty box as wide as a text in the surrounding role.
-phantomKey :: Text -> Text
-phantomKey t = "\0p\0" <> t
-
-phantomOf :: Text -> Maybe Text
-phantomOf = T.stripPrefix "\0p\0"
-
--- | Whether a box key is a phantom box ('phantomKey').
-isPhantomKey :: Text -> Bool
-isPhantomKey = isJust . phantomOf
-
--- | Key for a row number box of a display formula.
-numberKey :: Text -> Text -> Text
-numberKey widest n = "\0n\0" <> T.pack (show (widest, n))
-
-numberOf :: Text -> Maybe (Text, Text)
-numberOf t = T.stripPrefix "\0n\0" t >>= readMaybe . T.unpack
-
--- | Whether a box key is a display row number ('numberKey').
-isNumberKey :: Text -> Bool
-isNumberKey = isJust . numberOf
-
--- | Key for a piece of inline math cut for line breaking.
-pieceKey :: Int -> MathExpr -> Text
-pieceKey i expr = "\0i\0" <> T.pack (show (i, expr))
-
-pieceOf :: Text -> Maybe (Int, MathExpr)
-pieceOf t = T.stripPrefix "\0i\0" t >>= readMaybe . T.unpack
+-- | Typed payload for a row number box of a display formula.
+numberMathBox :: Text -> Text -> MathBox
+numberMathBox = MathBoxNumber
 
 -- | Pieces of an inline math expression for line breaking, in em.
-inlineMathPieces :: MathFont -> MathExpr -> [(Text, Rational, (Rational, Rational, Rational), Int)]
+inlineMathPieces :: MathFont -> MathExpr -> [(MathBox, Rational, (Rational, Rational, Rational), Int)]
 inlineMathPieces f expr =
   case layoutInlinePieces f (mathExprToNodes expr) of
-    [] -> [(pieceKey 0 expr, 0, (0, 0, 0), 10000)]
-    ps -> [(pieceKey i expr, bW b, (gapWidth g, gapStretch g, gapShrink g), gapPenalty g) | (i, (b, g)) <- zip [0 ..] ps]
+    [] -> [(MathBoxPiece 0 expr, 0, (0, 0, 0), 10000)]
+    ps -> [(MathBoxPiece i expr, bW b, (gapWidth g, gapStretch g, gapShrink g), gapPenalty g) | (i, (b, g)) <- zip [0 ..] ps]
 
--- | Row index (0-based) and total row count of a display key.
-displayRowPosition :: Text -> Maybe (Int, Int)
-displayRowPosition t = do
-  (i, _, rows, _) <- displayRowOf t
-  pure (i, length rows)
-
--- | Whether a box key is a row of a display formula.
-isDisplayKey :: Text -> Bool
-isDisplayKey = isJust . displayRowOf
+-- | Row index (0-based) and total row count of a display math box.
+mathBoxDisplayPosition :: MathBox -> Maybe (Int, Int)
+mathBoxDisplayPosition = \case
+  MathBoxDisplay i _ rows _ -> Just (i, length rows)
+  _ -> Nothing
 
 -- | The @/Alt@ text of a @Formula@ structure element: expanded TeX, empty for non-math display parts.
-mathAltText :: Text -> Text
-mathAltText t
-  | isJust (numberOf t) = ""
-  | isJust (phantomOf t) = ""
-  | otherwise = mathSourceText t
+mathBoxAltText :: MathBox -> Text
+mathBoxAltText = \case
+  MathBoxNumber {} -> ""
+  MathBoxPhantom {} -> ""
+  mb -> mathBoxSourceText mb
 
 -- | The @ActualText@ of a math box: expanded TeX on the first piece/row, empty on continuations.
-mathSourceText :: Text -> Text
-mathSourceText t
-  | Just _ <- phantomOf t = ""
-  | Just (_, n) <- numberOf t = n
-  | Just (i, expr) <- pieceOf t = if i == 0 then mathExprToTex expr else ""
-  | Just (_, _, _, tex) <- displayRowOf t = tex
-  | otherwise = t
+mathBoxSourceText :: MathBox -> Text
+mathBoxSourceText = \case
+  MathBoxPhantom {} -> ""
+  MathBoxNumber _ n -> n
+  MathBoxPiece i expr -> if i == 0 then mathExprToTex expr else ""
+  MathBoxDisplay _ _ _ tex -> tex
 
 -- | The laid-out box of an inline math piece or display row.
-inlineMathBox :: MathFont -> Text -> Box
-inlineMathBox f t
-  | Just x <- phantomOf t = Box (sum [a | (_, _, a, _) <- mfText f x]) 0 0 0 [] Nothing False
-  | Just (w, n) <- numberOf t =
-      let width = sum [a | (_, _, a, _) <- mfText f w]
-          b = layoutInline f [NText n]
-       in b {bW = width, bItems = moved (width - bW b) 0 (bItems b)}
-  | Just (i, expr) <- pieceOf t =
-      maybe (layoutInline f []) fst (listToMaybe (drop i (layoutInlinePieces f (mathExprToNodes expr))))
-  | Just (i, env, rows, _) <- displayRowOf t =
-      let boxes = layoutDisplayCells f env rows
-       in fromMaybe (layoutInline f []) (listToMaybe (drop i boxes))
-  | otherwise = layoutInline f []
+inlineMathBoxOf :: MathFont -> MathBox -> Box
+inlineMathBoxOf f = \case
+  MathBoxPhantom x -> Box (sum [a | (_, _, a, _) <- mfText f x]) 0 0 0 [] Nothing False
+  MathBoxNumber w n ->
+    let width = sum [a | (_, _, a, _) <- mfText f w]
+        b = layoutInline f [NText n]
+     in b {bW = width, bItems = moved (width - bW b) 0 (bItems b)}
+  MathBoxPiece i expr ->
+    maybe (layoutInline f []) fst (listToMaybe (drop i (layoutInlinePieces f (mathExprToNodes expr))))
+  MathBoxDisplay i env rows _ ->
+    let boxes = layoutDisplayCells f env rows
+     in fromMaybe (layoutInline f []) (listToMaybe (drop i boxes))
 
 layoutDisplayCells :: MathFont -> Text -> [[MathExpr]] -> [Box]
 layoutDisplayCells f env rows = case rows of
   [cell] | [single] <- cell -> [layoutDisplay f (mathExprToNodes single)]
   _ | env == "gather" || env == "gather*" -> [layoutDisplay f (concatMap mathExprToNodes cell) | cell <- rows]
   _ -> layoutRows f (map (map mathExprToNodes) rows)
-
--- | The laid-out rows of a display formula: each box paired with its numbering flag, tag, and label.
-displayMathRows :: MathFont -> Text -> [MathRow] -> [(Box, Bool, Maybe Text, Maybe Text)]
-displayMathRows f env rows =
-  let boxes = layoutDisplayCells f env (map mathRowCells rows)
-   in [(b, mathRowNumbered r, mathRowTag r, mathRowLabel r) | (b, r) <- zip boxes rows]
 
 -- | Width, height, and depth of a box in em.
 mathMetricsEm :: Box -> (Rational, Rational, Rational)

@@ -41,6 +41,7 @@ library
                     Golem.Typeset.FontProvider
                     Golem.Typeset.Fonts
                     Golem.Typeset.GlyphRuns
+                    Golem.Typeset.Math
                     Golem.Typeset.Memo
                     Golem.Typeset.Overhang
                     Golem.Typeset.PdfColor
@@ -59,7 +60,6 @@ library
                     Golem.Typeset.JpegFrames
                     Golem.Typeset.PdfShading
                     Golem.Typeset.Structure
-                    Golem.Typeset.Math
                     Golem.Typeset.Pages
   build-depends:
     , JuicyPixels   ==3.3.9
@@ -119,6 +119,7 @@ test-suite golem-typeset-test
     HeadingBoxSpec
     LatinWordWidthSpec
     LinearizeSpec
+    MathSpec
     MemoSpec
     NoBreakProductSpec
     OpeningIndentSpec
@@ -147,7 +148,10 @@ test-suite golem-typeset-test
   build-depends:
     , JuicyPixels ==3.3.9
     , base
+    , binary
     , containers
+    , directory
+    , filepath
     , golem-assemble
     , golem-bibliography
     , bytestring
@@ -157,6 +161,7 @@ test-suite golem-typeset-test
     , golem-layout
     , golem-length
     , golem-layout-spec
+    , golem-math
     , golem-numerals
     , golem-pdf
     , golem-preflight

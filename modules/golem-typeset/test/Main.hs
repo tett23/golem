@@ -21,6 +21,7 @@ import HalftoneSpec (halftoneTests)
 import HeadingBoxSpec (headingBoxTests)
 import LatinWordWidthSpec (latinWordWidthTests)
 import LinearizeSpec (linearizeTests)
+import MathSpec (mathTests)
 import MemoSpec (memoTests)
 import NoBreakProductSpec (noBreakProductTests)
 import OpeningIndentSpec (openingIndentTests)
@@ -94,5 +95,6 @@ tests =
       fontMetricsTests,
       colourGlyphTests,
       flattenTests,
-      galleyTests
+      galleyTests,
+      mathTests
     ]
