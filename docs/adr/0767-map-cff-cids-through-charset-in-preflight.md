@@ -1,6 +1,6 @@
 # ADR 0767: プリフライトは CID キーの CFF の使用 CID を charset で GID に引いてから CharStrings と FDSelect を調べる
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
