@@ -13,7 +13,9 @@
 # golem-lsp on none of these but golem-pdf, which golem-preflight brings
 # (root ADR 0434). The library of golem-project, which reads manifest.toml
 # and style.toml, depends on neither golem-assemble nor golem-doc (root ADR
-# 0498).
+# 0498). The library of golem-doc, the semantic IR, depends on none of
+# golem-geometry, golem-layout and golem-typeset, so that no type of it can
+# hold the geometry of a page or a path (root ADR 0743 I2).
 #
 #   doc-deps.sh PLAN_JSON
 #
@@ -46,7 +48,7 @@ jq -e '(type == "object") and (."install-plan" | type == "array")' "$PLAN" >/dev
   cannot "no install-plan in $PLAN"
 
 # the package, then the packages its library must not reach
-RULES='golem-doc golem-assemble golem-bibliography golem-numerals
+RULES='golem-doc golem-assemble golem-bibliography golem-numerals golem-geometry golem-layout golem-typeset
 golem-bibliography golem-doc
 golem-numerals golem-doc
 golem-typeset golem-driver golem-eval golem-emet golem-plugin golem-epub golem-text golem-lint golem-fmt golem-lsp golem-cli

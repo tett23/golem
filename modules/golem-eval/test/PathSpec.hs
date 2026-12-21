@@ -20,9 +20,53 @@ import Golem.Project.PathData (Path, pathUnit, readStylePath)
 import Golem.Project.Style.Checks (parseStyle)
 import Golem.Project.Style.Types (FrameXFrom (..), GradientDef (..), PathDef (..), Style (..))
 import Golem.Syntax
+import Hedgehog (Gen, forAll, property, (===))
+import Hedgehog.Gen qualified as Gen
+import Hedgehog.Range qualified as Range
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
+import Test.Tasty.Hedgehog (testProperty)
+
+{- | Blocks with paths declared at any depth (root ADR 0743 I2), and the
+number of those whose data is path data.
+-}
+genDeclared :: Int -> Gen ([Block], Int)
+genDeclared depth = do
+  parts <- Gen.list (Range.linear 0 4) (genOne depth)
+  pure (map fst parts, sum (map snd parts))
+  where
+    sp = mkSpan (FileId 1) 0 1
+    at = Block sp Nothing Nothing
+    genOne d =
+      Gen.choice
+        ( [ pure (at (PathBlock (PathDeclared (PathDecl "M 0 0 L 1 0" "mm" "left" (Just "rule")))), 1),
+            pure (at (PathBlock (PathDeclared (PathDecl "M 0 0 Q" "mm" "left" (Just "rule")))), 0),
+            pure (at (Paragraph Nothing [Text sp "本文"]), 0)
+          ]
+            <> if d <= 0
+              then []
+              else
+                [ (\(bs, n) -> (at (QuoteBlock bs), n)) <$> genDeclared (d - 1),
+                  (\(bs, n) -> (at (FrameBlock "frame" bs), n)) <$> genDeclared (d - 1),
+                  (\(bs, n) -> (at (BulletList [ListItem Nothing bs]), n)) <$> genDeclared (d - 1)
+                ]
+        )
+
+-- | Whether a block keeps a path in a form with its data, at any depth.
+holdsPathData :: [Block] -> Bool
+holdsPathData = any (blk . blockBody)
+  where
+    blk = \case
+      PathBlock (PathDeclared _) -> True
+      PathBlock (PathPainted _ _) -> True
+      BulletList items -> any (holdsPathData . itemBlocks) items
+      OrderedList items -> any (holdsPathData . itemBlocks) items
+      DefList gs -> any (any holdsPathData . dgDefs) gs
+      FigureBlock fig -> holdsPathData (figCaption fig)
+      FrameBlock _ bs -> holdsPathData bs
+      QuoteBlock bs -> holdsPathData bs
+      _ -> False
 
 -- | A context whose style.toml defines the line style rule.
 ctx :: EvalContext
@@ -50,7 +94,15 @@ tests :: TestTree
 tests =
   testGroup
     "paths of the manuscript (root ADR 0525)"
-    [ testCase "root ADR 0576 I5: a local name wins for two references and stays in its file; root ADR 0547 I2, I3: an unknown key of a gradient is G03136" $ do
+    [ testProperty "root ADR 0743 I2: no block keeps path data at any depth, and the numbers left are the keys of the table" $ property $ do
+        (bs, valid) <- forAll (genDeclared 3)
+        let hook = noPlugins {phApplyFilters = \h _ (Document f _) -> Right (Document f bs, [], h)}
+            r = evalResult ctx {ctxPlugins = hook} ""
+            out = resultBlocks r
+        holdsPathData out === False
+        pathNumbers out === [1 .. valid]
+        Map.keys (erPaths r) === [1 .. valid],
+      testCase "root ADR 0576 I5: a local name wins for two references and stays in its file; root ADR 0547 I2, I3: an unknown key of a gradient is G03136" $ do
         let styleSource =
               "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[color.swatches.blue]\ncmyk = [100, 100, 0, 0]\n"
                 <> "[gradients.dusk]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"20pt\", \"20pt\"]\n"

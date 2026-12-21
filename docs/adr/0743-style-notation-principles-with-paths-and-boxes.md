@@ -1,6 +1,6 @@
 # ADR 0743: パスとボックスを前提としたスタイルの記法原則を定める
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

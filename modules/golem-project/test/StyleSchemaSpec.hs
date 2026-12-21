@@ -1,7 +1,8 @@
 {- | The schema of style.toml (docs/adr ADR 0169): every key of the schema
 is one the decoder reads, the unknown keys keep their messages, codes and
 positions, an error of a value does not hide an unknown key, and the keys
-of @style-def come from the schema.
+of @style-def come from the schema. An unknown key in any table and a
+value outside any enumeration are not read silently (root ADR 0743 I1).
 -}
 module StyleSchemaSpec (tests) where
 
@@ -21,6 +22,7 @@ import Golem.Syntax
 import Test.Tasty
 import Test.Tasty.HUnit
 import Toml.Schema (FromValue (..), MatchMessage (..), Matcher, Result (..), Value, Value' (..), runMatcher, table)
+import Toml.Syntax (Position (..))
 
 -- | A step of a path of the schema: a key, a name of a named table, an element of an array.
 data Step = SKey Text | SName | SIndex
@@ -220,6 +222,34 @@ enumValues = \case
   NArray n -> [List [v] | v <- enumValues n]
   _ -> []
 
+-- | The path of every table of a schema, the root first (root ADR 0743 I1).
+tablePaths :: Node -> [[Step]]
+tablePaths = go []
+  where
+    go pre = \case
+      NTable kvs -> pre : concat [go (pre <> [SKey k]) n | (k, n) <- kvs]
+      NNamed _ n -> go (pre <> [SName]) n
+      NArray n -> go (pre <> [SIndex]) n
+      NEither ns -> concatMap (go pre) ns
+      _ -> []
+
+-- | A key no table of the schema has.
+unknownKey :: Text
+unknownKey = "golem-adr-0743-unknown"
+
+{- | Whether reading a document reports an unknown key, as parseStyle reads
+it: the keys the schema does not know, and the keys the decoder leaves.
+-}
+reportsUnknown :: Value -> Bool
+reportsUnknown v = bySchema || byDecoder
+  where
+    bySchema = case v of
+      Table t -> not (null (unknownKeys styleSchema (Position 0 1 1 <$ t)))
+      _ -> False
+    byDecoder = case decodeStyle v of
+      Failure es -> any unexpected es
+      Success ws _ -> any unexpected ws
+
 decodeStyle :: Value -> Result (MatchMessage ()) Style
 decodeStyle v = runMatcher (fromValue v :: Matcher () Style)
 
@@ -300,6 +330,23 @@ tests =
         paraStyleKeys @?= ["based-on", "font", "size", "line-breaks", "line-number-interval", "line-pitch", "space-between", "number-title-separator", "title-format", "space-before", "space-after", "align", "indent", "first-line-indent", "end-indent", "aki-set", "kinsoku-set", "keep-with-next", "keep-all-lines", "keep-first-lines", "keep-last-lines", "page-break", "line-adjustment", "stretch-limit", "next-style", "initial-style", "opening-indent", "drop-lines", "drop-gap", "fit-characters", "kerning", "tracking", "proportional-metrics", "baseline-shift", "punctuation-width", "background", "padding", "border", "border-width", "border-style", "border-radius", "features", "border-sides", "shrink-order", "stretch-order"]
         regexStyleKeys @?= ["pattern", "style", "box", "box-width"]
         gradientStyleKeys @?= ["kind", "from", "to", "center", "radius", "stops"],
+      testCase "root ADR 0743 I1: an unknown key in any table of the schema is reported" $ do
+        let paths = [steps | steps <- tablePaths styleSchema, take 1 (keysOf steps) /= ["values"]]
+        assertBool "the schema has tables" (length paths > 50)
+        mapM_
+          ( \steps ->
+              assertBool (show (keysOf steps)) (reportsUnknown (docWith (steps <> [SKey unknownKey]) (Integer 1)))
+          )
+          paths,
+      testCase "root ADR 0743 I1: a value outside an enumeration is not read silently at any key" $ do
+        let enums = [steps | (steps, NValue (LEnum (_ : _))) <- keyPaths styleSchema, take 1 (keysOf steps) /= ["values"]]
+        assertBool "the schema has enumerations" (length enums > 10)
+        mapM_
+          ( \steps -> case decodeStyle (docWith steps (Text "golem-adr-0743-none")) of
+              Success [] _ -> assertFailure ("read silently: " <> show (keysOf steps))
+              _ -> pure ()
+          )
+          enums,
       testCase "the values of line-breaks are those the decoder reads" $
         lineBreaksValues @?= ["join", "keep"],
       testCase "the byte offsets of the positions are in UTF-8" $
