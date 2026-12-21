@@ -86,6 +86,8 @@ jobs:
         run: sh scripts/ci/suite-limits.sh --check
       - name: The ABI version of plugins follows the last release (docs/adr/0052)
         run: sh scripts/ci/abi-version.sh
+      - name: The three places of the ABI version agree (root ADR 0738 I1)
+        run: sh scripts/ci/abi-version-agree.sh
       - name: The diagnostic codes keep the promise of 1.x (docs/adr/0174)
         run: sh scripts/ci/diagnostic-codes.sh
       - name: The ledger of the diagnostic codes split before v1.0.0 matches the audit and the catalog (root ADR 0744)

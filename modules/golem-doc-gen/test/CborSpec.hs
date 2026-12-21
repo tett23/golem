@@ -44,7 +44,7 @@ tests =
   testGroup
     "golem-doc (ADR 0001)"
     [ needsTool "cddl" cddlValidator $ \cddl ->
-        testProperty "CBOR conforms to the CDDL (the cddl CLI)" $ withTests 60 $ property $ do
+        testProperty "root ADR 0738 I2: CBOR conforms to the CDDL (the cddl CLI)" $ withTests 60 $ property $ do
           d <- forAll genDocument
           exe <- evalIO cddl
           (code, out, err) <- evalIO $ withSystemTempDirectory "golem-doc" $ \dir -> do
@@ -53,7 +53,7 @@ tests =
             readProcessWithExitCode exe ["--ci", "validate", "--cddl", schema, "--cbor", path] ""
           annotate (out <> err)
           code === ExitSuccess,
-      testProperty "CBOR round trip" $ withTests 300 $ property $ do
+      testProperty "root ADR 0738 I2: CBOR round trip" $ withTests 300 $ property $ do
         d <- forAll genDocument
         decodeDocument (encodeDocument d) === Right d,
       testProperty "encoding is canonical" $ property $ do

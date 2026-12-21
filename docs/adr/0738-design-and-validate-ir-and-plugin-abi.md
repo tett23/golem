@@ -1,6 +1,6 @@
 # ADR 0738: 意味論 IR とプラグイン ABI の設計を確定し、妥当性の検査の手順を定める
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

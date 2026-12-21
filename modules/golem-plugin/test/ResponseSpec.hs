@@ -77,6 +77,7 @@ responseTests =
       needsWat2wasm channelTests,
       needsWat2wasm malformedResponseTests,
       needsWat2wasm malformedDescriptionTests,
+      needsWat2wasm invalidDocumentTests,
       -- docs/adr ADR 0182: the host reports bad output as G06009
       needsWat2wasm $ testCase "a link the plugin returns comes back; a URL that fails the checks, or a link inside a link, is bad output" $ do
         let ok = Link callSpan "https://example.com/" [Text callSpan "例"]
@@ -104,6 +105,26 @@ originText =
       b = tokenOrigins (mkSpan (FileId 1) 14 16)
       c = verbatimOrigins (mkSpan (FileId 1) 16 20) "fghi"
    in Text (withOrigins (concatMap (uncurry textSegments) [(a, "abcd"), (b, "#"), (c, "fghi")]) (mkSpan (FileId 1) 10 20)) "abcd#fghi"
+
+{- | A document of a filter that Golem.Doc.Validate rejects (root ADR 0738
+I4): a page control or blank lines inside an item of a list.
+-}
+invalidDocumentTests :: TestTree
+invalidDocumentTests =
+  testGroup
+    "documents Validate rejects (root ADR 0738)"
+    [ testCase "root ADR 0738 I4: a filter that returns a page control or blank lines inside a list item is not taken" $
+        mapM_
+          ( \inner -> do
+              let at = mkSpan (FileId 1) 10 20
+                  out = Document (FileId 1) [Block at Nothing Nothing (BulletList [ListItem Nothing [Block at Nothing Nothing inner]])]
+              p <- answering (cbor (TList [documentTerm out, TList []]))
+              case applyFilter p "upper" (mkSpan (FileId 0) 3 3) originDoc of
+                Left (InvalidNodes (_ : _)) -> pure ()
+                other -> assertFailure ("not rejected by Validate: " <> show other)
+          )
+          [PageControl NoBreak, BlankLines 1]
+    ]
 
 originDoc :: Document
 originDoc = Document (FileId 1) [Block (mkSpan (FileId 1) 10 20) Nothing Nothing (Paragraph Nothing [originText])]

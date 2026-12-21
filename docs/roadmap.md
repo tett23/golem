@@ -30,7 +30,7 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 ### IR、ABI、レイアウトエンジンの基盤
 
-- **IR と ABI の設計と妥当性の検査**：意味論の IR とプラグインの ABI を設計し、その設計が妥当であることを検査する。どちらも v1.0.0 の後に変えると互換を壊すので、v1.0.0 の前に扱う。検査の方法は、着手するときに ADR で決める。記法、IR、ABI を変えるほかの項目は、この項目の後に扱う。
+- **IR と ABI の凍結の監査記録**：v1.0.0-rc を切るときに、そのときの `main` の `golem-doc.cddl` の全タグと全形状、廃止したタグの検査結果、タグ `17` の扱いの判定、`golem-doc.cddl` の SHA-256 を `docs/audits/` に記録する（[root ADR 0738](adr/0738-design-and-validate-ir-and-plugin-abi.md) の A2）。記法、IR、ABI を変えるほかの項目は、この記録の前に済ませる。
 - **スタイルとレイアウトエンジンの確定と、Emet が出力できるスタイルの形式（未実装）**：スタイルとレイアウトエンジンの 4 段階の責務境界、Emet が返せるスタイル形式、`Golem.Emet.Host` への `@style` の型付き要求（`ApplyStyle`）、および Emet 返り値の `TheoremBlock` と `styleRefKeys` の検査は実装した（[root ADR 0739](adr/0739-finalize-style-engine-and-emet-style-format.md)、[仕様書](specifications.md#スタイルとレイアウトエンジンの境界および-emet-が返せるスタイル形式)）。組み込みコマンドを Emet で書き換える形式は [root ADR 0611](adr/0611-rewrite-built-in-commands-only-as-bundled-emet.md) に従って同梱形式のみとする。残りは、`@style` の 4 経路を `tett23/emet` 上の `.emet` ソースへ移す作業であり、現在の純粋な評価境界（`Golem.Eval.File.Context.M = State St`）と `Golem.Emet.Embed`（`IO`、`GolemBlock` の演算が空）のあいだに一時的な過剰ブリッジを増やさずに統合できるようになってから進める。
 - **パス（未実装）**：閉じていないパスの上に文字を置けるようにする。字ごとの位置と回転を有理数で決める方法を ADR で決める。円と星形の閉じたパスのテキストフレームの見本を目で確かめる受けいれ条件 A1 は、「手で確かめる項目」の「閉じたパスのテキストフレームの見本」に移した（[root ADR 0437](adr/0437-paths-and-the-box-model.md)）。
 - **Emet から WebAssembly への変換**：Emet のコードを WebAssembly（Wasm）にコンパイルできるようにする。Emet ですでに動いている処理を、プラグインのために Rust などで書き直す手間を省くためである。重すぎると分かったら v1.x に移す。着手するときに ADR を作る。
