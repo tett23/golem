@@ -987,13 +987,14 @@ placeLinesFrom targetP env pid kp0 st0 isStart0 ls0 = go kp0 st0 isStart0 ls0
           if isEmpty st || sHeadingOnly st
             then go kp {kAll = False} (addUnmet (SplitKept pid) st) isStart ls
             else stepCol kp st isStart ls
-      | k >= n = Right (foldl' (putLine env) st ls)
+      | k >= n = Right (putLines env st ls)
       | otherwise =
           let short =
                 [ShortPart FirstPart pid (kFirst kp) k | forced, isStart, k < kFirst kp]
                   <> [ShortPart LastPart pid (kLast kp) (n - k) | forced, n - k < kLast kp]
-              st1 = foldl' (flip addUnmet) (foldl' (putLine env) st (take k ls)) short
-           in stepCol kp st1 (isStart && k == 0) (drop k ls)
+              (taken, left) = putLinesTake env k st ls
+              st1 = foldl' (flip addUnmet) taken short
+           in stepCol kp st1 (isStart && k == 0) left
       where
         n = length ls
         k0 = fitting env st ls
@@ -1034,7 +1035,7 @@ placeStanzaFrom targetP env pid kp0 st0 isStart0 vs0 = go kp0 st0 isStart0 vs0
           room = fitting env st (concat vs)
           k0 = length (takeWhile (<= room) (drop 1 (scanl (+) 0 (map length vs))))
           k2 = splitAtBreak kp isStart n k0
-          putVerses s = foldl' (putLine env) s . concat
+          putVerses s = putLines env s . concat
           split forced k =
             let short =
                   [ShortPart FirstPart pid (kFirst kp) k | forced, isStart, k < kFirst kp]
@@ -1136,7 +1137,7 @@ commitRuled :: Env -> St -> Flow -> Plan -> St
 commitRuled env st fr (k1, before, k2, after, waiting) =
   let st1 = st {sRules = sRules st <> before, sUsed = sUsed st + k1, sJoin = Nothing}
       st2 = case frBody fr of
-        RuledLines _ ls -> foldl' (\s' (j, l) -> putLineKeeping env (length ls - 1 - j + k2) s' l) st1 (zip [0 ..] ls)
+        RuledLines _ ls -> putLinesReserveFrom env (length ls - 1 + k2) st1 ls
         RuledHeading _ n ls -> (putBlock env st1 n ls) {sHeadingOnly = isEmpty st || sHeadingOnly st}
    in st2 {sRules = sRules st2 <> after, sUsed = min (sUsed st2 + k2) (max (sUsed st2) (cap env st2 - sNoteLines st2)), sJoin = waiting}
 
@@ -1184,9 +1185,9 @@ sent on and the continued notes leave too little of (golem-layout ADR 0025).
 -}
 placeTable :: Maybe (Int, Int) -> Env -> St -> Int -> [LineBox] -> [[LineBox]] -> [LineBox] -> Bool -> Maybe St
 placeTable keeps env st i h rows capt below =
-  let st0 = if below then st else foldl' (putLine env) st capt
+  let st0 = if below then st else putLines env st capt
       start = sUsed st0
-      st1 = foldl' (putLine env) st0 h
+      st1 = putLines env st0 h
       -- the last row takes the caption below with it (docs/adr/0262)
       withCaption rest r = if below && null rest then r <> capt else r
       {- a part of the table: from its first grid line, with the header row
@@ -1198,7 +1199,7 @@ placeTable keeps env st i h rows capt below =
         | past /= sUsed stc && length r' <= cap env stc - past - sNoteLines stc =
             rowsFrom (segment stc first headed) {sUsed = past} past False isFirst part (r : rest)
         | past == sUsed stc && (fitting env stc r' >= length r' || sUsed stc == first + (if headed then length h else 0)) =
-            rowsFrom (foldl' (putLine env) stc r) first headed isFirst (part <> [(stc, first, headed, r : rest)]) rest
+            rowsFrom (putLines env stc r) first headed isFirst (part <> [(stc, first, headed, r : rest)]) rest
         | otherwise = case keeps of
             Nothing -> breakBefore stc first headed (r : rest)
             Just (kf, kl) ->
@@ -1224,13 +1225,13 @@ placeTable keeps env st i h rows capt below =
               fresh = case spotOf env fresh0 i (length h + length r') of
                 SpotAt v -> fresh0 {sUsed = v}
                 _ -> fresh0
-              repeated = foldl' (putLine env) fresh [l {lbNotes = [], lbLabels = [], lbMarks = []} | l <- h]
+              repeated = putLines env fresh [l {lbNotes = [], lbLabels = [], lbMarks = []} | l <- h]
            in rowsFrom repeated (sUsed fresh) True False [] rs
       headerEnd first headed = if null h || not headed then Nothing else Just (first + length h - 1)
       segment stc first headed
         | sUsed stc <= first = stc
         | otherwise = stc {sTables = sTables stc <> [TableSegment i first (headerEnd first headed) (sUsed stc - 1)]}
-   in (\placed -> if below then foldl' (putLine env) placed capt else placed) <$> rowsFrom st1 start True True [] rows
+   in (\placed -> if below then putLines env placed capt else placed) <$> rowsFrom st1 start True True [] rows
 
 {- | A table placed by @at@ with the body rows that keep-first-rows and
 keep-last-rows ask for on each side of every break (root ADR 0646): from
@@ -1306,7 +1307,7 @@ placeTableAcross env initial ident header rows caption below =
           let closed = record state first headerEnd
               run start _ =
                 let mustRepeat = sPage start /= sPage state && not (null repeated)
-                    withHeader = if mustRepeat then foldl' (putLine env) start repeated else start
+                    withHeader = if mustRepeat then putLines env start repeated else start
                     headingEnd = if mustRepeat then Just (sUsed withHeader - 1) else Nothing
                  in finish (go False withHeader (sUsed start) headingEnd tailGroups)
               retained = map lbId (row <> captionLines)
@@ -1318,7 +1319,7 @@ placeTableAcross env initial ident header rows caption below =
           | fitting env here lines' >= length lines' || isEmpty here =
               let isCaption = not (null caption) && lines' == caption
                   bordered = if isCaption && below then record here beginning headingEnd else here
-                  after = foldl' (putLine env) bordered lines'
+                  after = putLines env bordered lines'
                   beginning' = if isCaption then sUsed after else beginning
                   headingEnd'
                     | isCaption = Nothing
@@ -1329,7 +1330,7 @@ placeTableAcross env initial ident header rows caption below =
               let closed = record here beginning headingEnd
                   fresh = nextColumn env closed
                   mustRepeat = sPage fresh /= sPage here && not isHeader && not retried && not (null repeated)
-                  afterHeader = if mustRepeat then foldl' (putLine env) fresh repeated else fresh
+                  afterHeader = if mustRepeat then putLines env fresh repeated else fresh
                   endHeader = if mustRepeat then Just (sUsed afterHeader - 1) else Nothing
                in placeGroup (retried || mustRepeat) afterHeader (sUsed fresh) endHeader
 
