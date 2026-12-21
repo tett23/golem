@@ -1,13 +1,13 @@
 #!/bin/sh
-# Prepare the sofel rc4 static library (root ADR 0581, root ADR 0633) and its matched header.
+# Prepare the sofel v1.0.0-rc6 + aa174521 static library (root ADR 0581, root ADR 0633, root ADR 0758) and its matched header.
 # Native and WASI have separate directories and Cabal project files.
 # --target prepares an alternate target's directory without editing Cabal.
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-VERSION=v1.0.0-rc4
-COMMIT=fd98015e8fb2399c91abb00666a9c2ee04f02b70
-SOURCE_SHA=7ab646d6a44dea058821046aa77684dd64fb9d5d722415c06347230a45261bb8
+VERSION=v1.0.0-rc6-aa174521
+COMMIT=aa1745215eb81c928e078ae7bbb45741f4602263
+SOURCE_SHA=4d6d4e8b5227e54819668c0fe846babbcf2ba6a4e21bfff0880c008ad3e6929a
 RUST_VERSION=1.99.1
 
 native_target() {
@@ -34,10 +34,7 @@ case "${1:-}" in
 esac
 
 case "$TARGET" in
-  aarch64-apple-darwin) ASSET_SHA=48d498129b62a5b59a68238f3dc78b183711461ffd0881e8659cee7873fc7e13 ;;
-  x86_64-unknown-linux-gnu) ASSET_SHA=dfabf7da5c06404718a08eba31de309698f39613128e6e021013b6161d8e248c ;;
-  wasm32-wasip1) ASSET_SHA=1ab352f2da40b39892315c14ad3af25128baa21febfa99a97c71dab268f83ea5 ;;
-  aarch64-unknown-linux-gnu|aarch64-unknown-linux-musl|x86_64-unknown-linux-musl) ASSET_SHA= ;;
+  aarch64-apple-darwin|x86_64-unknown-linux-gnu|wasm32-wasip1|aarch64-unknown-linux-gnu|aarch64-unknown-linux-musl|x86_64-unknown-linux-musl) ASSET_SHA= ;;
   *) echo "fetch-sofel: unsupported target $TARGET" >&2; exit 1 ;;
 esac
 

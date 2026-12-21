@@ -1,6 +1,6 @@
 # ADR 0758: MATH テーブル問い合わせのグリフ単位メモ化および sofel 側サニタイズ結果のキャッシュ
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
