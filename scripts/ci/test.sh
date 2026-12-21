@@ -4404,6 +4404,9 @@ docdeps "golem-numerals depends on golem-doc" 1 "$DOC_PLANS/numerals-doc.json" \
   "doc-deps: golem-numerals depends on golem-doc"
 docdeps "the lib of a per-package element" 1 "$DOC_PLANS/per-package.json" \
   "doc-deps: golem-doc depends on golem-bibliography"
+# the library of golem-doc reaches no package of the geometry (root ADR 0743)
+docdeps "root ADR 0743 I2: golem-doc reaches golem-geometry through golem-syntax" 1 "$DOC_PLANS/doc-geometry-through.json" \
+  "doc-deps: golem-doc depends on golem-geometry"
 # the library of golem-typeset reaches none of the evaluation, the other
 # outputs and the tools (docs/adr/0192)
 docdeps "golem-typeset depends on golem-eval" 1 "$DOC_PLANS/typeset-eval.json" \

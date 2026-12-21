@@ -52,7 +52,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 ### 記法と設定の値
 
 - **上書きできない基礎的な命令の用語と基準（未実装）**：上書きできない基礎的な組み込み命令を「プリミティブ命令（primitive command）」と定義し、基準 P1（言語意味論の前提）と基準 P2（組版表現の不可代替プリミティブ）で [root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md) の二つの種類を置き換える。仕様書、用語集、`Builtin.hs` のコメント、diagnostic 文書、テストの反映が残っている（[root ADR 0742](adr/0742-define-non-overridable-primitive-commands.md)）。
-- **スタイルの記法の原則**：`style.toml` と原稿でスタイルを書く記法の原則を定める。パスとボックスを前提にする（[root ADR 0437](adr/0437-paths-and-the-box-model.md)）。CSS の悪いところは引きずらない。何を悪いところとするかは、着手するときの ADR で一つずつ挙げて決める。候補は、値の出どころを詳細度とカスケードからしか追えないこと、継承する属性としない属性が混ざること、ボックスの寸法の測り方が二通りあることなどである。スタイルの記法を変えるほかの項目は、この項目の後に扱う。
 
 ### diagnostics とビルドの結果
 
