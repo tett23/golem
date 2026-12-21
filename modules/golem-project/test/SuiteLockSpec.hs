@@ -3,6 +3,8 @@ missing tools, artifact hash verification, ABI check, and verification-sha256.
 -}
 module SuiteLockSpec (tests) where
 
+import Control.Monad (forM_)
+import Data.ByteString (ByteString)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -125,7 +127,7 @@ tests =
           testCase "modifying one byte of a pinned artifact is rejected" $ do
             let payload = "binary-payload-v1"
                 tampered = "binary-payload-v2"
-                final = finalizeSuiteLock nineToolsLock (Map.singleton ("golem", "x86_64-linux") (Artifact "golem-linux.tar.gz" (sha256Hex payload)))
+                final = finalizeSuiteLock (TE.encodeUtf8 (renderSuiteLock nineToolsLock)) nineToolsLock (Map.singleton ("golem", "x86_64-linux") (Artifact "golem-linux.tar.gz" (sha256Hex payload)))
             verifyToolArtifact final "golem" "x86_64-linux" payload @?= Right ()
             case verifyToolArtifact final "golem" "x86_64-linux" tampered of
               Left err -> assertBool (T.unpack err) ("一致しません" `T.isInfixOf` err)
@@ -135,7 +137,7 @@ tests =
               Left errs -> assertBool (show errs) (any ("ABI" `T.isInfixOf`) errs)
               Right () -> assertFailure "expected ABI mismatch"
             let verBytes = TE.encodeUtf8 (renderSuiteLock nineToolsLock)
-                final = finalizeSuiteLock nineToolsLock Map.empty
+                final = finalizeSuiteLock verBytes nineToolsLock Map.empty
             verifyVerificationHash verBytes final @?= Right ()
             case verifyVerificationHash (verBytes <> " ") final of
               Left err -> assertBool (T.unpack err) ("一致しません" `T.isInfixOf` err)
@@ -145,5 +147,46 @@ tests =
             case parseSuiteLock bad1 of
               Left _ -> pure ()
               Right _ -> assertFailure "expected failure for empty artifacts when source-only = false"
+        ],
+      testGroup
+        "root ADR 0769"
+        [ testCase "root ADR 0769 I1, I2: verification-sha256 is the SHA-256 of the verification lock bytes, and verify passes with them" $
+            forM_ verificationLockVariants $ \(name, bytes) -> do
+              final <- finalizeBytes bytes
+              assertEqual name (Just (sha256Hex bytes)) (suiteVerificationSha256 final)
+              assertEqual name (Right ()) (verifyVerificationHash bytes final),
+          testCase "root ADR 0769 I3: verify rejects bytes that differ from the finalized ones by one byte" $ do
+            let bytes = canonicalVerificationLock
+            final <- finalizeBytes bytes
+            case verifyVerificationHash (bytes <> " ") final of
+              Left err -> assertBool (T.unpack err) ("検査用ロックの SHA-256 が一致しません" `T.isInfixOf` err)
+              Right () -> assertFailure "expected verification hash mismatch",
+          testCase "root ADR 0769 I4: for the canonical bytes, verification-sha256 equals the SHA-256 of renderSuiteLock" $ do
+            let bytes = canonicalVerificationLock
+            final <- finalizeBytes bytes
+            sha256Hex bytes @?= sha256Hex (TE.encodeUtf8 (renderSuiteLock nineToolsLock))
+            suiteVerificationSha256 final @?= Just (sha256Hex bytes)
         ]
     ]
+  where
+    finalizeBytes bytes = case parseSuiteLock (TE.decodeUtf8 bytes) of
+      Left errs -> assertFailure (show errs)
+      Right lock -> pure (finalizeSuiteLock bytes lock Map.empty)
+
+-- | The verification lock of 'nineToolsLock' as 'renderSuiteLock' writes it.
+canonicalVerificationLock :: ByteString
+canonicalVerificationLock = TE.encodeUtf8 (renderSuiteLock nineToolsLock)
+
+{- | The canonical verification lock and four non-canonical rewritings of it
+(root ADR 0769, the table of the invariants).
+-}
+verificationLockVariants :: [(String, ByteString)]
+verificationLockVariants =
+  [ ("canonical", canonicalVerificationLock),
+    ("blank lines before the sections", TE.encodeUtf8 (T.replace "\n[" "\n\n[" rendered)),
+    ("CRLF", TE.encodeUtf8 (T.replace "\n" "\r\n" rendered)),
+    ("a comment line first", TE.encodeUtf8 ("# verification lock\n" <> rendered)),
+    ("no final newline", TE.encodeUtf8 (T.dropWhileEnd (== '\n') rendered))
+  ]
+  where
+    rendered = renderSuiteLock nineToolsLock

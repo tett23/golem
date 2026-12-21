@@ -12,7 +12,9 @@ module Golem.Cli.SuiteLock
   )
 where
 
-import Control.Exception (IOException, try)
+import Control.Concurrent (forkIO)
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
+import Control.Exception (IOException, throwIO, try)
 import Control.Monad (forM, forM_, unless)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -175,10 +177,11 @@ runTreeHash repo commitRef = do
 
 runFinalize :: FilePath -> [ArtifactSpec] -> Maybe FilePath -> IO ExitCode
 runFinalize verPath artSpecs mOutPath = do
-  rawRes <- readTextUtf8 "検査用 suite.lock.toml" verPath
-  case rawRes of
+  let label = "検査用 suite.lock.toml"
+  rawRes <- readBytes label verPath
+  case rawRes >>= \bs -> (bs,) <$> decodeUtf8Text label verPath bs of
     Left err -> TIO.hPutStrLn stderr err >> pure (ExitFailure 1)
-    Right txt -> case parseSuiteLock txt of
+    Right (verBytes, txt) -> case parseSuiteLock txt of
       Left errs -> mapM_ (TIO.hPutStrLn stderr) errs >> pure (ExitFailure 1)
       Right verLock
         | isJust (suiteVerificationSha256 verLock) -> do
@@ -196,7 +199,7 @@ runFinalize verPath artSpecs mOutPath = do
             case sequence artEntriesRes of
               Left err -> TIO.hPutStrLn stderr err >> pure (ExitFailure 1)
               Right artEntries -> do
-                let finalLock = finalizeSuiteLock verLock (Map.fromList artEntries)
+                let finalLock = finalizeSuiteLock verBytes verLock (Map.fromList artEntries)
                     rendered = TE.encodeUtf8 (renderSuiteLock finalLock)
                 case mOutPath of
                   Nothing -> BS.putStr rendered >> pure ExitSuccess
@@ -248,13 +251,12 @@ readBytes label path = do
     Right bs -> Right bs
 
 readTextUtf8 :: Text -> FilePath -> IO (Either Text Text)
-readTextUtf8 label path = do
-  res <- readBytes label path
-  pure $ case res of
-    Left err -> Left err
-    Right bs -> case TE.decodeUtf8' bs of
-      Left _ -> Left (label <> "が UTF-8 として読めません: " <> T.pack path)
-      Right t -> Right t
+readTextUtf8 label path = (>>= decodeUtf8Text label path) <$> readBytes label path
+
+decodeUtf8Text :: Text -> FilePath -> ByteString -> Either Text Text
+decodeUtf8Text label path bs = case TE.decodeUtf8' bs of
+  Left _ -> Left (label <> "が UTF-8 として読めません: " <> T.pack path)
+  Right t -> Right t
 
 runGitBytes :: FilePath -> [String] -> IO (Either Text ByteString)
 runGitBytes repo args = do
@@ -303,11 +305,19 @@ readGitBlobs repo oids = do
           }
     hSetBinaryMode hin True
     hSetBinaryMode hout True
-    forM_ oids $ \oid -> BS.hPut hin oid >> BS.hPut hin "\n"
-    hClose hin
+    -- Write the object IDs and read stdout and stderr at the same time, so
+    -- that no pipe fills while git waits for the other (root ADR 0768).
+    written <- newEmptyMVar
+    _ <- forkIO $ do
+      res <- try (forM_ oids (\oid -> BS.hPut hin oid >> BS.hPut hin "\n") >> hClose hin)
+      putMVar written (res :: Either IOException ())
+    errRead <- newEmptyMVar
+    _ <- forkIO $ try (BS.hGetContents herr) >>= putMVar errRead
     out <- BS.hGetContents hout
-    err <- BS.hGetContents herr
+    errRes <- takeMVar errRead
     code <- waitForProcess ph
+    takeMVar written >>= either throwIO pure
+    err <- either (throwIO :: IOException -> IO ByteString) pure errRes
     pure (code, out, err)
   pure $ case res of
     Left (e :: IOException) -> Left ("git cat-file の実行に失敗しました: " <> T.pack (show e))

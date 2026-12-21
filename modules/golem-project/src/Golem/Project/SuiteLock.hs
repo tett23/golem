@@ -15,7 +15,6 @@ module Golem.Project.SuiteLock
     computeTreeSourceSha256,
     parseSuiteLock,
     renderSuiteLock,
-    verificationDigest,
     finalizeSuiteLock,
     verifyVerificationHash,
     verifyToolArtifact,
@@ -366,17 +365,13 @@ renderSuiteLock lock =
       '\t' -> "\\t"
       c -> T.singleton c
 
--- | Compute the SHA-256 digest of the canonical verification lock bytes.
-verificationDigest :: SuiteLock -> Text
-verificationDigest lock =
-  sha256Hex (TE.encodeUtf8 (renderSuiteLock lock {suiteVerificationSha256 = Nothing}))
-
 {- | Produce the final distribution lock from a verification lock by embedding
-its @verification-sha256@ and filling in signed/finalized artifacts.
+its @verification-sha256@, the SHA-256 of the bytes of the verification lock
+file (root ADR 0769), and filling in signed/finalized artifacts.
 -}
-finalizeSuiteLock :: SuiteLock -> Map (Text, Text) Artifact -> SuiteLock
-finalizeSuiteLock verLock signedArtifacts =
-  let vHash = verificationDigest verLock
+finalizeSuiteLock :: ByteString -> SuiteLock -> Map (Text, Text) Artifact -> SuiteLock
+finalizeSuiteLock verLockBytes verLock signedArtifacts =
+  let vHash = sha256Hex verLockBytes
       updateTool tid tool =
         let updated =
               Map.fromList
