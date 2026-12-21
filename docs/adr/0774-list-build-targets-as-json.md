@@ -1,6 +1,6 @@
 # ADR 0774: `golem build --list-targets` でターゲットの一覧を JSON で出す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
