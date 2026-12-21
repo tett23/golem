@@ -23,6 +23,7 @@ module Golem.Typeset.Draw
     GlyphUse (..),
     OutlineStatus (..),
     collectGlyphMaps,
+    trackingAfter,
   )
 where
 
@@ -108,7 +109,7 @@ import Golem.Typeset.Positioned qualified as Positioned
 import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathFillMarks, pdfSwatch, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
-import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
+import Golem.Typeset.TextLayer (ClusterPart (..), actualTextForCluster, toUnicodeOf)
 import Golem.Typeset.Tikz (tikzFigureMarks)
 import Golem.Typeset.Timings (TimingsObserver, TimingsPhase (..), TimingsTarget (..), observeSpan)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
@@ -974,7 +975,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
             deLayout = layout,
             deHeads = runningHeads inp geom layout,
             deBaseSet = fmap (\n -> fromIntegral n * pgLinePitch geom) (pageColumnSet (piStyle inp) geom),
-            deTextEntries = if null hideSites then textEntries else Map.empty,
+            deTextEntries = textEntries,
             deNoteBodies = Map.fromList [note | sl <- Map.elems (plLines layout), note <- slNotes sl],
             deTableInks = Map.mapWithKey (tableInk env) (plTables layout),
             deHidden = hiddenFolios inp geom layout,
@@ -1114,8 +1115,10 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
       roles = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | pd <- drawn, u <- pdUses pd, not (drawnAsMarks (guOutlineStatus u))]
       -- the fonts and roles of the colour glyphs drawn as images (root ADR 0596)
       colourImages = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | pd <- drawn, u <- pdUses pd, ColouredGlyph ImageColour _ _ <- [guOutlineStatus u]]
-      -- the ToUnicode entries the marks are checked against for ActualText (golem-driver ADR 0030)
-      textEntries = unicodeEntries
+      -- the ToUnicode entries the marks are checked against for ActualText (golem-driver ADR 0030, root ADR 0762)
+      textEntries
+        | null hideSites = forceTextEntries unicodeEntries `seq` unicodeEntries
+        | otherwise = Map.empty
       -- the PDF and its view from the fonts embedded (docs/adr ADR 0034)
       finish fontsUsed =
         let programs = [case P.fontProgram f of P.TrueTypeProgram b -> b; P.CffProgram b -> b | f <- Map.elems fontsUsed]
@@ -1479,6 +1482,26 @@ clusterEnds r shaped =
       nexts = drop 1 starts <> [T.length r]
    in zipWith (/=) starts nexts
 
+{- | Force the font keys, glyph keys, and text values of the ToUnicode
+lookup map without depending on @deepseq@ (root ADR 0762).
+-}
+forceTextEntries :: Map P.FontRef (Map Int Text) -> ()
+forceTextEntries =
+  Map.foldlWithKey'
+    (\acc r m -> acc `seq` r `seq` Map.foldlWithKey' (\a g t -> a `seq` g `seq` t `seq` ()) () m)
+    ()
+
+{- | The gap after each glyph of a shaped run and its cluster's end index,
+sharing a single 'IntSet' of cluster starts (docs/adr/0020, root ADR 0762).
+-}
+trackingAfter :: (Int -> Sp) -> Int -> [Shaped] -> [(Sp, Int)]
+trackingAfter gapOf len shaped =
+  let starts = map shCluster shaped
+      clusterStarts = IntSet.fromList starts
+      nextCluster c = fromMaybe len (IntSet.lookupGT c clusterStarts)
+      nexts = drop 1 starts <> [len]
+   in zipWith (\c next -> let n = nextCluster c in (if c /= next then gapOf (n - c) else 0, n)) starts nexts
+
 {- | 'runAt' with the glyphs placed along the line at a scale in permille of
 their advances (golem-driver ADR 0045), and  n@ after each cluster
 of @ characters (root ADR 0507).
@@ -1496,23 +1519,18 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
          in case lkInlineGlyph look of
               Just CidRequest {} -> shaped
               _ -> shaped {shRole = role, shVertical = vv}
-      -- the gap after the last glyph of each cluster (docs/adr/0020)
-      trackingAfter r shaped =
-        let starts = map shCluster shaped
-            cluster c = minimum (T.length r : filter (> c) starts) - c
-         in [if ends then gapOf (cluster c) else 0 | (c, ends) <- zip starts (clusterEnds r shaped)]
       -- the stroke of synthetic bold of a side: Latin or Japanese (golem-driver ADR 0012)
       strokeOf latin s
         | synBold s = syntheticStroke (if latin then syntheticStrokeLatin else syntheticStrokeJa) size
         | otherwise = 0
       gs =
         concat
-          [ [(ix, g, along sh, t, (synSlant s, strokeOf latin s), tu, extra, (o, sc), part, start + c, n - c) | (sh@(Shaped ix g _ t tu c o part sc), extra) <- zip shaped (trackingAfter r shaped), let n = nextCluster c]
+          [ [ (ix, g, along sh, t, (synSlant s, strokeOf latin s), tu, extra, (o, sc), part, start + c, n - c)
+            | (sh@(Shaped ix g _ t tu c o part sc), (extra, n)) <- zip shaped (trackingAfter gapOf (T.length r) shaped)
+            ]
           | (start, (role, r, latin)) <- zip runStarts runs,
             let s = syntheticOf look latin
                 shaped = lfShape fonts (shapingFor role r) r
-                clusterStarts = IntSet.fromList (map shCluster shaped)
-                nextCluster c = fromMaybe (T.length r) (IntSet.lookupGT c clusterStarts)
           ]
       {- a horizontal run in vertical text (upright, or tate-chu-yoko) keeps
       the advances of its colour glyphs, not fitted (root ADR 0644) -}
@@ -1524,8 +1542,6 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       advs = map (Sp . squeezed squeeze . unSp) (scanl (+) 0 [toSp size a + extra | (_, _, a, _, _, _, extra, _, _, _, _) <- gs])
       -- a glyph turned in vertical text: drawn with the horizontal font (golem-driver ADR 0015)
       placed = [(ix, g, t, sb, tu && v && not rotated, off, o, part, offText, chars) | ((ix, g, _, t, sb, tu, _, o, part, offText, chars), off) <- zip gs advs]
-      -- the advance in em of each glyph placed, by its place, glyph and character (root ADR 0644)
-      advanceAt = Map.fromList [((off, g, offText), a) | ((_, g, a, _, _, _, _, _, _, offText, _), off) <- zip gs advs]
       -- the glyphs of a font in a row are one run, in the order of the text (docs/adr ADR 0227), with the scale of each glyph (root ADR 0673)
       marksOf seg = [mark k xs | (k, xs) <- glyphRuns [((ix, sb, tu, sc), (g, t, off, o)) | (ix, g, t, sb, tu, off, (o, sc), _, _, _) <- seg]]
       refOf ix tu = ref ix (v && not rotated && not tu)
@@ -1548,9 +1564,13 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
       as ToUnicode leaves the selector out (I6, root ADR 0638) -}
       replacement occ = case occ of
         _ | let src = sourceOf occ, textPresentation src -> Just src
-        (ix, _, _, _, tu, _, _, _, _, _) : _
-          | [(_, Just t)] <- actualTextOf (Map.findWithDefault Map.empty (refOf ix tu) (deTextEntries env)) [(g, t', part) | (_, g, t', _, _, _, _, part, _, _) <- occ] -> Just t
-        _ -> Nothing
+        (ix, g, t', _, tu, _, _, part, _, _) : rest ->
+          let !fontRef = refOf ix tu
+              !clusterGlyphs = case rest of
+                [] -> g `seq` t' `seq` part `seq` [(g, t', part)]
+                _ -> g `seq` t' `seq` part `seq` (g, t', part) : map (\(_, g', t'', _, _, _, _, part', _, _) -> g' `seq` t'' `seq` part' `seq` (g', t'', part')) rest
+           in actualTextForCluster (Map.findWithDefault Map.empty fontRef textEntries) clusterGlyphs
+        [] -> Nothing
       -- the outline command a cluster is inside, if any (root ADR 0588)
       outlineSpan occ = case occ of
         (_, _, t, _, _, _, _, _, start, chars) : _ ->
@@ -1607,10 +1627,13 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
                           if textPresentation source then Just (c, face) else Nothing
                         drawing = P.OutlineCluster (outlineDirection (pgVertical (deGeom env))) bounds t (concatMap (\(ms, _, _) -> ms) parts)
                         -- the glyph box: the advance by the virtual body, through the matrix of each glyph (root ADR 0644)
-                        glyphBox (r, m, _, g) (_, _, _, _, _, off, _, _, offText, _) = emBox (fst (markPlacement r m)) (Map.findWithDefault 1 (off, g, offText) advanceAt)
                         keys = [(r, g, txt') | ((r, _, _, g), (_, _, txt', _, _, _, _, _, _, _)) <- zip records occ]
                         boxed
-                          | deFlatten env && emojiBox = P.ColourGlyphBox (foldl1 unionRect (zipWith glyphBox records occ)) keys [drawing]
+                          | deFlatten env && emojiBox =
+                              -- the advance in em of each glyph placed, by its place, glyph and character (root ADR 0644, root ADR 0762)
+                              let advanceAt = Map.fromList [((off, g, offText), a) | ((_, g, a, _, _, _, _, _, _, offText, _), off) <- zip gs advs]
+                                  glyphBox (r, m, _, g) (_, _, _, _, _, off, _, _, offText, _) = emBox (fst (markPlacement r m)) (Map.findWithDefault 1 (off, g, offText) advanceAt)
+                               in P.ColourGlyphBox (foldl1 unionRect (zipWith glyphBox records occ)) keys [drawing]
                           | otherwise = drawing
                      in (ColouredGlyph kind inside selected, [boxed])
       outline occ = do
@@ -1745,6 +1768,7 @@ runAtSqueezed env look v rotated scale squeeze gapOf (bx, by) txt =
    in (draws, uses)
   where
     fonts = deFonts env
+    textEntries = deTextEntries env
 
 {- | The glyph matrix is the text matrix of the original mark, followed
 by its horizontal scaling. Identity-V shifts that glyph by its W2 origin.
@@ -1898,9 +1922,7 @@ dashesAt env look v (bx, by) txt =
               -- Identity-V: the glyph origin is 0.88 em below the top of the em box (golem-pdf W2)
               | otherwise = ((1, 0, slant * s, s), (x0, y0 - start - maybe 0 (\(_, b) -> em (s * (b - 88 / 100))) ink))
             drawnAt = (matrix, lfCode fonts ix gl, fst origin, snd origin)
-            replacement = case actualTextOf (Map.findWithDefault Map.empty r (deTextEntries env)) [(gl, t, part)] of
-              [(_, Just t')] -> Just t'
-              _ -> Nothing
+            replacement = actualTextForCluster (Map.findWithDefault Map.empty r (deTextEntries env)) [(gl, t, part)]
             raw = P.TransformedGlyphRun r size stroke [drawnAt]
             bounds = inkBounds size stroke (v && not turned) matrix origin <$> lfInkBox fonts ix gl
             box = cellBox start
@@ -1959,9 +1981,7 @@ flatAt env look (bx, by) txt =
               | turned = ((0, negate s, 1, negate slant), (x0 - em (lfEmBoxCentral fonts ix), by))
               -- Identity-V: the glyph origin at the top of the em box, which the matrix scales with it (golem-pdf W2)
               | otherwise = ((1, 0, slant * s, s), (x0, by))
-            replacement = case actualTextOf (Map.findWithDefault Map.empty r (deTextEntries env)) [(gl, t, part)] of
-              [(_, Just t')] -> Just t'
-              _ -> Nothing
+            replacement = actualTextForCluster (Map.findWithDefault Map.empty r (deTextEntries env)) [(gl, t, part)]
             run = P.TransformedGlyphRun r size stroke [(matrix, lfCode fonts ix gl, fst origin, snd origin)]
             bounds = inkBounds size stroke (not turned) matrix origin <$> lfInkBox fonts ix gl
             withText ms =
@@ -1991,9 +2011,9 @@ kentenMark env role shape d (cx, cy) =
             -- the mark is a cluster of one glyph; in ActualText when its entry env is another text (golem-driver ADR 0030)
             -- the use does not wait for the entries, which come from the uses of every page
             withText r m =
-              let displayed = case actualTextOf (Map.findWithDefault Map.empty r (deTextEntries env)) [(g, t, ClusterWhole)] of
-                    [(_, Just t')] -> P.ActualText t' [m]
-                    _ -> m
+              let displayed = case actualTextForCluster (Map.findWithDefault Map.empty r (deTextEntries env)) [(g, t, ClusterWhole)] of
+                    Just t' -> P.ActualText t' [m]
+                    Nothing -> m
                   w = toSp d (if vertical && tu then y1 - y0 else x1 - x0)
                   h = toSp d (if vertical && tu then x1 - x0 else y1 - y0)
                   bounds = Rect (cx - Sp (unSp w `div` 2)) (cy - Sp (unSp h `div` 2)) w h <$ lfInkBox fonts ix g

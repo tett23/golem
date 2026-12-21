@@ -3155,6 +3155,20 @@ ligatureTests =
         @?= [ "f04a33ea03b1d4ff582b17c4694e77c926387af80faaac345d50b7958e8884eb",
               "b2d7e05dfb1d3373ec9ea7a84153705e36ed06992d9d37592494ec90cae1e197"
             ],
+    testCase "root ADR 0762 I3, I4: flatten off and on parity" $ do
+      noto <- notoBytes
+      emoji <- BS.readFile "test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf"
+      let files = [("fonts/body.otf", noto), ("fonts/colour.ttf", emoji)]
+          style = horizontalStyle <> colourStyle "emoji"
+      (_, plain) <- colourPdfWith (colorGlyphsManifest "keep") TargetPdf style files "海\x1F600海\n"
+      (flatR, flat) <- flattenedPdf "NotoColorEmoji-subset.ttf" "" "海\x1F600海\n"
+      filter isError (brDiagnostics flatR) @?= []
+      extractedText (unicodeOf plain) (pageContent plain) @?= "海\x1F600海"
+      extractedText (unicodeOf flat) (pageContent flat) @?= "海\x1F600海"
+      imagesDrawn (pageContent flat) @?= 1
+      assertBool "flatten emits DeviceCMYK without SMask" ("/ColorSpace /DeviceCMYK" `BS.isInfixOf` cpRaw flat && not ("/SMask" `BS.isInfixOf` cpRaw flat))
+      (_, v0) <- testGlyphsPdf horizontalStyle "海\xF0E00海\xF0200海\n"
+      hexOf (sha256 (pageContent v0)) @?= "f04a33ea03b1d4ff582b17c4694e77c926387af80faaac345d50b7958e8884eb",
     testCase "root ADR 0638 I1, I3, I6: a monochrome emoji font draws the heart with and without VS15 by its outline, without G08139" $ do
       mono <- BS.readFile "test/fixtures/unicode-fonts/NotoEmoji-subset.ttf"
       let source = "\x2764海\x2764\xFE0E"

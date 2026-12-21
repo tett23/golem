@@ -40,6 +40,7 @@ import PdfDctSpec (pdfDctTests)
 import PositionEnumSpec (positionEnumTests)
 import PositionedSpec (positionedTests)
 import RuleShapeSpec (ruleShapeTests)
+import RunAtSqueezedSpec (runAtSqueezedTests)
 import SvgColorSpec (svgColorTests)
 import TcySpec (tcyTests)
 import Test.Tasty
@@ -96,5 +97,6 @@ tests =
       colourGlyphTests,
       flattenTests,
       galleyTests,
+      runAtSqueezedTests,
       mathTests
     ]
