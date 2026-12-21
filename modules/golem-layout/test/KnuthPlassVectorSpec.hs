@@ -158,8 +158,8 @@ genParagraph = (<> finishItems) <$> Gen.list (Range.linear 0 40) item
   where
     item =
       Gen.frequency
-        [ (5, (\w -> box (Sp w)) <$> Gen.element [20, 30, 40]),
-          (2, edgeBox <$> (Sp <$> Gen.element [20, 30]) <*> (Sp <$> Gen.integral (Range.linear 0 3)) <*> (Sp <$> Gen.integral (Range.linear 0 3))),
+        [ (5, box . Sp <$> Gen.element [20, 30, 40]),
+          (2, edgeBox . Sp <$> Gen.element [20, 30] <*> (Sp <$> Gen.integral (Range.linear 0 3)) <*> (Sp <$> Gen.integral (Range.linear 0 3))),
           (4, pure (glue 6 3 2)),
           (1, (\p -> Penalty 0 p NoHyphen) <$> Gen.element [0, 50, 100]),
           (1, pure (Penalty 5 50 (PatternHyphen 2))),
