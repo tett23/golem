@@ -1,6 +1,6 @@
 # ADR 0763: Golem.Typeset.Memo.trieAt のノード表現とキー階層を改善し、参照コストと保持量を削減する
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

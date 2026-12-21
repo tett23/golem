@@ -1,8 +1,10 @@
 -- | The pure memoisation of golem-driver (docs/adr ADR 0034, docs/adr/0253).
 module MemoSpec (memoTests) where
 
+import Control.Concurrent (forkIO, newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (evaluate)
-import Control.Monad (forM_)
+import Control.Monad (forM_, replicateM)
+import Data.Char (ord)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.List (nub)
 import Data.Text (Text)
@@ -21,6 +23,11 @@ import Test.Tasty.Hedgehog (testProperty)
 counted :: IORef Int -> (Int -> Int) -> Int -> Int
 counted ref f n = unsafePerformIO (atomicModifyIORef' ref (\c -> (c + 1, ())) >> pure (f n))
 {-# NOINLINE counted #-}
+
+-- | A list-keyed variant of 'counted' (in the tests only).
+countedList :: IORef Int -> ([Int] -> a) -> [Int] -> a
+countedList ref f ds = unsafePerformIO (atomicModifyIORef' ref (\c -> (c + 1, ())) >> pure (f ds))
+{-# NOINLINE countedList #-}
 
 -- | The roles of the fonts, in the order of the provider's table.
 roles :: [Text]
@@ -102,6 +109,55 @@ memoTests =
       testCase "a text key of several digits" $ do
         let g = memoWith textDigits (T.pack . map toEnum . drop 1) T.length
         forM_ texts $ \t -> g t @?= T.length t,
+      testCase "root ADR 0763 I2, I3: tiered radix boundaries are distinct and memoised" $ do
+        let boundaries = [0, 7, 8, 63, 64, 511, 512, 4095, 4096, 32767, 32768, 262143, 262144, 2097151, 2097152, digitLimit - 1]
+            f n = n * 31 + 17
+        ref <- newIORef 0
+        let g = memoWith (: []) one (counted ref f)
+        firstPass <- mapM (evaluate . g) boundaries
+        firstPass @?= map f boundaries
+        length (nub firstPass) @?= length boundaries
+        secondPass <- mapM (evaluate . g) boundaries
+        secondPass @?= map f boundaries
+        readIORef ref >>= (@?= length boundaries),
+      testCase "root ADR 0763 I2: empty key is returned and memoised" $ do
+        ref <- newIORef 0
+        let g = memoWith id id (countedList ref length)
+        r1 <- evaluate (g [])
+        r2 <- evaluate (g [])
+        (r1, r2) @?= (0, 0)
+        readIORef ref >>= (@?= 1),
+      testCase "root ADR 0763 I2: out-of-range digit after valid prefix is not memoised" $ do
+        let badKeys = [[0, -1], [1, digitLimit], [7, -1, 0], [8, 0, maxBound]]
+        ref <- newIORef 0
+        let g = memoWith id id (countedList ref id)
+        r1 <- mapM (evaluate . g) badKeys
+        r2 <- mapM (evaluate . g) badKeys
+        r1 @?= badKeys
+        r2 @?= badKeys
+        readIORef ref >>= (@?= 2 * length badKeys),
+      testCase "root ADR 0763 I4: textDigits handles boundary Unicode texts" $
+        forM_ texts $ \t ->
+          textDigits t @?= T.length t : map ord (T.unpack t),
+      testProperty "root ADR 0763 I4: textDigits via T.foldr matches unpack" . property $ do
+        t <- forAll (Gen.text (Range.linear 0 100) Gen.unicode)
+        textDigits t === T.length t : map ord (T.unpack t),
+      testCase "root ADR 0763 I5: concurrent lookups are deterministic and race-free" $ do
+        let keys = [[], [0], [7], [8], [63], [64], [511], [512], [4095], [4096], [32767], [32768], [262143], [262144], [2097151], [2097152], [digitLimit - 1], [0, 0, 1, 0x3042], [0, -1], [1, digitLimit]]
+            f = foldr (\x acc -> acc * 31 + x) 17
+            expected = map f keys
+            g = memoWith id id f
+        vars <- replicateM 8 newEmptyMVar
+        forM_ vars $ \v -> forkIO $ do
+          let rotated = take (length keys) (drop 3 (cycle keys))
+          rs <- mapM (evaluate . g) keys
+          rsRot <- mapM (evaluate . g) rotated
+          putMVar v (rs, rsRot)
+        results <- mapM takeMVar vars
+        let expectedRot = take (length keys) (drop 3 (cycle expected))
+        forM_ results $ \(rs, rsRot) -> do
+          rs @?= expected
+          rsRot @?= expectedRot,
       testGroup
         "the key of a shaping and a text (docs/adr/0253)"
         [ testCase "one character in the role body without features is four digits" $

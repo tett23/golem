@@ -34,33 +34,94 @@ bitsPerLevel = 3
 levels :: Int
 levels = 8
 
-{- | A complete 8-ary tree of depth 8 over the digits, built lazily. Eight
+{- | Eight lazy children for a base-8 node without Vector wrapper overhead
+(root ADR 0763). All fields remain lazy so unvisited subtrees are never forced.
+-}
+data Oct8 a = Oct8 a a a a a a a a
+
+oct8 :: (Int -> a) -> Oct8 a
+oct8 f = Oct8 (f 0) (f 1) (f 2) (f 3) (f 4) (f 5) (f 6) (f 7)
+{-# INLINE oct8 #-}
+
+oct8At :: Oct8 a -> Int -> a
+oct8At (Oct8 x0 x1 x2 x3 x4 x5 x6 x7) = \case
+  0 -> x0
+  1 -> x1
+  2 -> x2
+  3 -> x3
+  4 -> x4
+  5 -> x5
+  6 -> x6
+  _ -> x7
+{-# INLINE oct8At #-}
+
+{- | A complete 8-ary tree of a given depth over the digits, built lazily. Eight
 children a node: sixteen took 10 % more memory to set the developer
 manual, four 2 % more time than eight.
 -}
-data Radix a = Leaf a | Node !(V.Vector (Radix a))
+data Radix a
+  = Leaf a
+  | Node !(Oct8 (Radix a))
 
-radix :: (Int -> a) -> Radix a
-radix f = go levels 0
+radixDepth :: Int -> (Int -> a) -> Radix a
+radixDepth depth f = go depth 0
   where
     go 0 base = Leaf (f base)
-    go d base = Node (V.generate (1 `shiftL` bitsPerLevel) (\i -> go (d - 1) ((base `shiftL` bitsPerLevel) + i)))
+    go d base = Node (oct8 (\i -> go (d - 1) ((base `shiftL` bitsPerLevel) + i)))
 
-radixAt :: Radix a -> Int -> a
-radixAt r n = go levels r
+radixAtDepth :: Int -> Radix a -> Int -> a
+radixAtDepth depth r0 n = go ((depth - 1) * bitsPerLevel) r0
   where
     go _ (Leaf a) = a
-    go d (Node v) = go (d - 1) (V.unsafeIndex v ((n `shiftR` ((d - 1) * bitsPerLevel)) .&. (1 `shiftL` bitsPerLevel - 1)))
+    go sh (Node o) = go (sh - bitsPerLevel) (oct8At o ((n `shiftR` sh) .&. 7))
+{-# INLINE radixAtDepth #-}
+
+{- | Disjoint octal-depth tiers covering @[0, 2^24)@ without leading-zero
+chains (root ADR 0763). All tier fields remain lazy so unused tiers are never
+evaluated.
+-}
+data TieredRadix a
+  = TieredRadix
+      (Radix a) -- tier 0: [0, 8), depth 1
+      (Radix a) -- tier 1: [8, 64), depth 2
+      (Radix a) -- tier 2: [64, 512), depth 3
+      (Radix a) -- tier 3: [512, 4096), depth 4
+      (Radix a) -- tier 4: [4096, 32768), depth 5
+      (Radix a) -- tier 5: [32768, 262144), depth 6
+      (Radix a) -- tier 6: [262144, 2097152), depth 7
+      (Radix a) -- tier 7: [2097152, 16777216), depth 8
+
+tieredRadix :: (Int -> a) -> TieredRadix a
+tieredRadix f =
+  TieredRadix
+    (radixDepth 1 f)
+    (radixDepth 2 f)
+    (radixDepth 3 f)
+    (radixDepth 4 f)
+    (radixDepth 5 f)
+    (radixDepth 6 f)
+    (radixDepth 7 f)
+    (radixDepth 8 f)
 
 -- | The value of the empty suffix and a child for every next digit.
-data Trie a = Trie a (Radix (Trie a))
+data Trie a = Trie a (TieredRadix (Trie a))
 
 trie :: ([Int] -> a) -> Trie a
-trie f = Trie (f []) (radix (\d -> trie (f . (d :))))
+trie f = Trie (f []) (tieredRadix (\d -> trie (f . (d :))))
 
-trieAt :: Trie a -> [Int] -> a
-trieAt (Trie a _) [] = a
-trieAt (Trie _ cs) (d : ds) = trieAt (radixAt cs d) ds
+trieAtOr :: Trie a -> [Int] -> a -> a
+trieAtOr (Trie a _) [] _ = a
+trieAtOr (Trie _ (TieredRadix t0 t1 t2 t3 t4 t5 t6 t7)) (d : ds) fallback
+  | d < 0 = fallback
+  | d < 8 = trieAtOr (radixAtDepth 1 t0 d) ds fallback
+  | d < 64 = trieAtOr (radixAtDepth 2 t1 d) ds fallback
+  | d < 512 = trieAtOr (radixAtDepth 3 t2 d) ds fallback
+  | d < 4096 = trieAtOr (radixAtDepth 4 t3 d) ds fallback
+  | d < 32768 = trieAtOr (radixAtDepth 5 t4 d) ds fallback
+  | d < 262144 = trieAtOr (radixAtDepth 6 t5 d) ds fallback
+  | d < 2097152 = trieAtOr (radixAtDepth 7 t6 d) ds fallback
+  | d < digitLimit = trieAtOr (radixAtDepth 8 t7 d) ds fallback
+  | otherwise = fallback
 
 {- | @memoWith encode decode f@ is @f@, remembering its results. @encode@
 must be injective and @decode@ its inverse on what it returns; a key whose
@@ -68,15 +129,13 @@ digits are not all in @[0, digitLimit)@ is not remembered, only computed.
 The table lives as long as the function returned.
 -}
 memoWith :: (k -> [Int]) -> ([Int] -> k) -> (k -> v) -> k -> v
-memoWith encode decode f = \k ->
-  let ds = encode k
-   in if all (\d -> d >= 0 && d < digitLimit) ds then trieAt table ds else f k
+memoWith encode decode f = \k -> trieAtOr table (encode k) (f k)
   where
     table = trie (f . decode)
 
 -- | A text as its length and then its code points: a prefix-free encoding.
 textDigits :: Text -> [Int]
-textDigits t = T.length t : map ord (T.unpack t)
+textDigits t = T.length t : T.foldr (\c acc -> ord c : acc) [] t
 
 {- | A shaping and a text as digits (docs/adr/0253), given the roles of
 the fonts in order. The first digit is four times the number of the role
