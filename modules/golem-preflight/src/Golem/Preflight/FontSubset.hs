@@ -496,11 +496,12 @@ checkBareCff finding cff usedCodes mExp =
             [finding Violation "cff" "使用 CID に対応する CharStrings が範囲外です" (Just "CFF") (Just c) (Just g) (Just ("<" <> tshow nGlyphs)) (Just (tshow g)) (Just (hexCode c))]
         | otherwise -> []
 
--- | CID -> GID of the custom charset of a CID-keyed CFF (root ADR 0767).
--- GID 0 is CID 0 and GIDs 1 to @nGlyphs - 1@ follow the charset of format 0,
--- 1, or 2; a CID listed for more than one glyph maps to the smallest GID.
--- 'Nothing' when the charset is absent, predefined (offset 0 to 2), of an
--- unknown format, or runs out of bytes before it lists @nGlyphs - 1@ glyphs.
+{- | CID -> GID of the custom charset of a CID-keyed CFF (root ADR 0767).
+GID 0 is CID 0 and GIDs 1 to @nGlyphs - 1@ follow the charset of format 0,
+1, or 2; a CID listed for more than one glyph maps to the smallest GID.
+'Nothing' when the charset is absent, predefined (offset 0 to 2), of an
+unknown format, or runs out of bytes before it lists @nGlyphs - 1@ glyphs.
+-}
 cffCharsetCidToGid :: ByteString -> Maybe Int -> Int -> Maybe (Map.Map Int Int)
 cffCharsetCidToGid cff mOff nGlyphs = do
   off <- mOff

@@ -25,9 +25,10 @@ validTrueType = sfnt (tablesOf (glyphs []))
 minimalBareCff :: ByteString
 minimalBareCff = bareCff 2 (Just (BS.pack [0, 0, 1])) (BS.pack [0, 0, 0]) -- format 0 charset: glyph 1 -> CID 1; format 0 FDSelect: 2 glyphs -> FD 0
 
--- | CID-keyed bare CFF with @nGlyphs@ endchar glyphs and an FDArray of one FD.
--- The charset is placed last, so a short charset runs out of the bytes of the
--- CFF; 'Nothing' writes the predefined charset offset 0 into the Top DICT.
+{- | CID-keyed bare CFF with @nGlyphs@ endchar glyphs and an FDArray of one FD.
+The charset is placed last, so a short charset runs out of the bytes of the
+CFF; 'Nothing' writes the predefined charset offset 0 into the Top DICT.
+-}
 bareCff :: Int -> Maybe ByteString -> ByteString -> ByteString
 bareCff nGlyphs mCharset fdSelect =
   BS.concat
