@@ -4,6 +4,7 @@ module FontSubsetSpec (tests, buildSimplePdf) where
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import FontTablesSpec (glyphs, sfnt, tablesOf)
 import Golem.Length (Sp (..))
@@ -22,17 +23,23 @@ validTrueType = sfnt (tablesOf (glyphs []))
 
 -- | Minimal valid CID-keyed bare CFF font with 2 glyphs (.notdef and glyph 1).
 minimalBareCff :: ByteString
-minimalBareCff =
+minimalBareCff = bareCff 2 (Just (BS.pack [0, 0, 1])) (BS.pack [0, 0, 0]) -- format 0 charset: glyph 1 -> CID 1; format 0 FDSelect: 2 glyphs -> FD 0
+
+-- | CID-keyed bare CFF with @nGlyphs@ endchar glyphs and an FDArray of one FD.
+-- The charset is placed last, so a short charset runs out of the bytes of the
+-- CFF; 'Nothing' writes the predefined charset offset 0 into the Top DICT.
+bareCff :: Int -> Maybe ByteString -> ByteString -> ByteString
+bareCff nGlyphs mCharset fdSelect =
   BS.concat
     [ BS.pack [1, 0, 4, 1], -- header: major=1, minor=0, hdrSize=4, offSize=1
       nameIndex,
       topDictIndex,
       stringIndex,
       globalSubrIndex,
-      charset,
       fdSelect,
       fdArray,
-      charStrings
+      charStrings,
+      fromMaybe BS.empty mCharset
     ]
   where
     mkIndex [] = BS.pack [0, 0]
@@ -52,14 +59,12 @@ minimalBareCff =
     topDictBodyLen = BS.length (mkTopDict 0 0 0 0)
     topDictIndexLen = 3 + 2 + topDictBodyLen
     baseOff = headerAndNameLen + topDictIndexLen + BS.length stringIndex + BS.length globalSubrIndex
-    charsetOff = baseOff
-    charset = BS.pack [0, 0, 1] -- format 0, glyph 1 -> CID 1
-    fdSelectOff = charsetOff + BS.length charset
-    fdSelect = BS.pack [0, 0, 0] -- format 0, 2 glyphs -> FD 0
+    fdSelectOff = baseOff
     fdArrayOff = fdSelectOff + BS.length fdSelect
     fdArray = mkIndex [BS.pack [18, 0, 0]] -- dummy FD dict
     csOff = fdArrayOff + BS.length fdArray
-    charStrings = mkIndex [BS.pack [14], BS.pack [14]] -- 2 endchar glyphs
+    charStrings = mkIndex (replicate nGlyphs (BS.pack [14])) -- endchar glyphs
+    charsetOff = maybe 0 (const (csOff + BS.length charStrings)) mCharset
     mkTopDict cOff fsOff faOff chOff =
       BS.concat
         [ encInt 391,
@@ -76,6 +81,28 @@ minimalBareCff =
           BS.pack [17] -- CharStrings
         ]
     topDictIndex = mkIndex [mkTopDict charsetOff fdSelectOff fdArrayOff csOff]
+
+-- | Format 0 FDSelect that maps every glyph to FD 0.
+fdSelectAll0 :: Int -> ByteString
+fdSelectAll0 n = BS.pack (0 : replicate n 0)
+
+-- | G09113 diagnostics for a PDF whose CFF font uses the given CIDs.
+cffDiags :: ByteString -> [Int] -> [Diagnostic]
+cffDiags cff cids =
+  let pdf = samplePdf (CffProgram cff) [(c, "あ") | c <- cids] [GlyphRun (FontRef 0) (Sp (65536 * 10)) [(fromIntegral c, 0, 0) | c <- cids]]
+   in fontSubset subsetRules (baseView pdf [])
+
+-- | The @reason@ fact and the @cid@ fact of each diagnostic.
+reasonsAndCids :: [Diagnostic] -> [(Text, Maybe Integer)]
+reasonsAndCids ds =
+  [ (r, cidOf d)
+  | d <- ds,
+    Just (FactText r) <- [lookup "reason" (diagFacts d)]
+  ]
+  where
+    cidOf d = case lookup "cid" (diagFacts d) of
+      Just (FactInt c) -> Just c
+      _ -> Nothing
 
 sampleFont :: FontProgram -> [(Int, Text)] -> Font
 sampleFont prog toU =
@@ -202,8 +229,39 @@ tests =
         fontSubset noneRules (baseView pdf []) @?= []
         let ds = fontSubset subsetRules (baseView pdf [])
         map diagCode ds @?= [DiagnosticCode "G09113"]
-        lookup "pdf-pages" (diagFacts (head' ds)) @?= Just (FactInts [1, 2])
+        lookup "pdf-pages" (diagFacts (head' ds)) @?= Just (FactInts [1, 2]),
+      testCase "root ADR 0767 I1, I4: a used CID that the charset maps to a GID below the CharStrings count passes" $ do
+        cffDiags (bareCff 2 (Just (BS.pack [0, 0, 1])) (fdSelectAll0 2)) [] @?= []
+        cffDiags (bareCff 2 (Just (BS.pack [0, 0, 1])) (fdSelectAll0 2)) [1] @?= []
+        -- format 1: one range from CID 1000 with nLeft 0 covers glyph 1
+        cffDiags (bareCff 2 (Just (BS.pack [1, 0x03, 0xE8, 0])) (fdSelectAll0 2)) [1000] @?= [],
+      testCase "root ADR 0767 I2: each used CID that the charset lacks is one violation with its cid" $ do
+        reasonsAndCids (cffDiags (bareCff 2 (Just (BS.pack [1, 0x03, 0xE8, 0])) (fdSelectAll0 2)) [999])
+          @?= [(notInCharset, Just 999)]
+        reasonsAndCids (cffDiags (bareCff 2 (Just (BS.pack [0, 0, 1])) (fdSelectAll0 2)) [2])
+          @?= [(notInCharset, Just 2)],
+      testCase "root ADR 0767 I3: FDSelect format 0 is read at the GID that the charset gives" $ do
+        -- glyph 1 -> CID 2, glyph 2 -> CID 1; FDSelect: GID 0 -> FD 0, GID 1 -> FD 0, GID 2 -> FD 5
+        let cff = bareCff 3 (Just (BS.pack [0, 0, 2, 0, 1])) (BS.pack [0, 0, 0, 5])
+        cffDiags cff [2] @?= []
+        reasonsAndCids (cffDiags cff [1]) @?= [("CFF の FDSelect が FDArray の範囲外を指しています", Just 1)],
+      testCase "root ADR 0767 I5: a charset of any format that runs out before nGlyphs - 1 glyphs is one short-charset violation" $ do
+        reasonsAndCids (cffDiags (bareCff 3 (Just (BS.pack [0, 0, 1])) (fdSelectAll0 3)) [])
+          @?= [("CFF の format 0 charset が短すぎます", Nothing)]
+        reasonsAndCids (cffDiags (bareCff 3 (Just (BS.pack [1])) (fdSelectAll0 3)) [])
+          @?= [(shortCharset, Nothing)]
+        -- format 2: one range from CID 1 with nLeft 1 covers glyphs 1 and 2
+        cffDiags (bareCff 3 (Just (BS.pack [2, 0, 1, 0, 1])) (fdSelectAll0 3)) [2] @?= [],
+      testCase "root ADR 0767 I6: without a usable charset a used CID is still taken as a GID" $ do
+        cffDiags (bareCff 2 Nothing (fdSelectAll0 2)) [1] @?= []
+        reasonsAndCids (cffDiags (bareCff 2 Nothing (fdSelectAll0 2)) [2])
+          @?= [(outOfRange, Just 2)]
+        reasonsAndCids (cffDiags (bareCff 3 (Just (BS.pack [1])) (fdSelectAll0 3)) [5])
+          @?= [(shortCharset, Nothing), (outOfRange, Just 5)]
     ]
   where
+    notInCharset = "使用 CID が CFF の charset にありません"
+    shortCharset = "CFF の charset が短すぎます"
+    outOfRange = "使用 CID に対応する CharStrings が範囲外です"
     head' (x : _) = x
     head' [] = error "empty list"

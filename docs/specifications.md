@@ -15668,6 +15668,9 @@ TrueType の輪郭では、`loca` の項目の数、位置が減らないこと�
 
 `font-subset`（G09113）と `font-metrics`（G09114）の検査も同じく `print` で error、`basic` と `screen` で warning、`none` で off である（[root ADR 0676](adr/0676-font-integrity-preflight.md)）。
 `font-subset` は最終 PDF のページと Form XObject から使用コードを集め、`FontFile2`（TrueType サブセットの `head`、`hhea`、`hmtx`、`maxp`、`loca`、`glyf`）と `FontFile3`（裸の CFF の `CIDFontType0C`）、`CIDToGIDMap`、および `ToUnicode` CMap（`ActualText` が代表する範囲を除く）を照合する。
+CID キーの CFF では、使用 CID を charset で GID に引き、その GID で CharStrings の範囲と FDSelect を調べる。
+charset に無い使用 CID は、CID ごとに違反として報告する。
+charset のオフセットが無いか 0 から 2 の定義済みの charset のとき、および charset が短すぎるときや読めないときは、使用 CID をそのまま GID として調べる（[root ADR 0767](adr/0767-map-cff-cids-through-charset-in-preflight.md)）。
 `font-metrics` は組版時の期待寸法と PDF の `W`、`DW`、`W2`、`DW2` を丸め後に照合し、合成フォントや外字で元の根拠がない場合は合成前との比較だけを未検査として報告する。
 
 #### 赤字の検査

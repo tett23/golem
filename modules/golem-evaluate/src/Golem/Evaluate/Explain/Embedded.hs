@@ -22313,6 +22313,7 @@ documentTexts =
           "",
           "- サブセット化で必須の表や `CIDToGIDMap` が欠落または破損した。",
           "- `ToUnicode` の CMap が欠落しているか、不正な UTF-16BE、重複、または元の文字との不一致がある。",
+          "- CID キーの CFF の charset に、使用した CID が無い（[root ADR 0767](../adr/0767-map-cff-cids-through-charset-in-preflight.md)）。",
           "",
           "### 直し方",
           "",
