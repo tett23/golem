@@ -29,3 +29,7 @@
   suite-lock               suite.lock.toml の計算・確定・検査を行う
   aleph                    Aleph 連携用の検査と補助情報を出力する
   validate                 完成したファイルを規格に照らして判定する
+  help                     人間向けまたは AI 向けの構造化ヘルプを表示する
+
+AI Help:
+  AI エージェント向けの JSON ヘルプは `golem help [<SUBCOMMAND>...] --ai` で取得できる。

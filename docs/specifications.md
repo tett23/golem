@@ -15842,6 +15842,13 @@ diagnostics は人が読む形で出力し、`--format json` を指定すると�
 コマンドに未知のオプションを付けたときは、そのコマンドの使い方を表示する。
 `--version` は `golem` 自身のオプションであり、`golem build --version` のようにコマンドに付けると使い方の誤りになる。
 
+### golem help と引数なしの起動
+
+引数なしで `golem` を起動すると、サブコマンド一覧と末尾の `AI Help:` 案内を含むルートの人間向けヘルプを標準出力へ出し、終了コード `0` で終わる（[root ADR 0737](adr/0737-cli-help-human-and-ai-json.md)）。
+`golem help [<SUBCOMMAND>...] [--human | --ai]` は、任意の深さのサブコマンドに対して人間向けヘルプ（`--human`、既定）または構造化 JSON ヘルプ（`--ai`）を標準出力へ出し、プロジェクトのディレクトリや `manifest.toml` を要求しない。
+`--human` と `--ai` の同時指定や、存在しないサブコマンド名の指定は使い方の誤りとして標準エラー出力へメッセージを出し、終了コード `2` で終わる。
+`golem --help`/`-h` および各サブコマンドの `--help`/`-h` は、後方互換として人間向けヘルプを標準出力へ出して終了コード `0` で終わる。
+
 ## 配布
 
 `golem` の実行ファイルは GitHub Releases で配布する（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)）。
