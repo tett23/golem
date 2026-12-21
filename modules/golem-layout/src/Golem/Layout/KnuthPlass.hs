@@ -47,13 +47,14 @@ module Golem.Layout.KnuthPlass
   )
 where
 
+import Data.IntMap.Strict qualified as IntMap
 import Data.List (mapAccumL, maximumBy, sortOn)
-import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Ord (Down (..), comparing)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Vector qualified as V
+import Data.Vector.Unboxed qualified as VU
 import Golem.Doc.IR (MathExpr)
 import Golem.Layout.Look (BoxSource, Look)
 import Golem.Length (Sp (..))
@@ -473,7 +474,21 @@ lineDemerits ps b p =
 
 data Totals = Totals {tW :: !Sp, tY :: !Sp, tZ :: !Sp, tE :: !Sp}
 
-data Eval = Eval !Int !Fitness !Integer !Bool !Bool !Bool -- badness, fitness, demerits, feasible, fits (not overfull), alive
+{- | What a break at a position gives every line that ends there, taken
+once for the position (root ADR 0764).
+-}
+data BreakInfo = BreakInfo
+  { biPos :: !Int,
+    biTotals :: !Totals,
+    biPenW :: !Sp,
+    biPen :: !Int,
+    biForced :: !Bool,
+    biFlagged :: !Bool,
+    -- | the protrusion of a pattern hyphen or a soft hyphen at the break
+    biHyphenProtrude :: !(Maybe Sp),
+    -- | the last box before the break, -1 for none
+    biLastBox :: !Int
+  }
 
 -- | Demerits of a line forced through in the last pass.
 overfullDemerits :: Integer
@@ -550,38 +565,59 @@ breakParagraph ps lineWidth items =
     isBox = \case
       Box {} -> True
       _ -> False
+    {- for each index, the first box at or after it, the last box before it,
+    and the first item at or after it that starts a line; n, -1 and n for
+    none (root ADR 0764) -}
+    firstBoxAt = firstFrom isBox
+    startsAt = firstFrom startsLine
+    firstFrom p = VU.constructrN (n + 1) $ \v ->
+      let j = n - VU.length v
+       in if j == n then n else if p (at j) then j else VU.unsafeHead v
+    lastBoxBefore = VU.constructN (n + 1) $ \v ->
+      let i = VU.length v
+       in if i == 0 then -1 else if isBox (at (i - 1)) then i - 1 else VU.unsafeLast v
     -- where the line after a break at i starts: discardable items are skipped
     after i
       | i < 0 = 0
-      | otherwise = skip (i + 1)
-      where
-        skip j
-          | j >= n = j
-          | startsLine (at j) = j
-          | otherwise = skip (j + 1)
+      | otherwise = startsAt `VU.unsafeIndex` (i + 1)
+    -- the candidate breaks, with the pattern hyphens and without (root ADR 0764)
+    allCandidates = [i | i <- [0 .. n - 1], isBreak i]
+    plainCandidates = filter (not . patternAt) allCandidates
+    breakInfo b =
+      let (penW, pen, forced, hyphen) = case at b of
+            Penalty w p f ->
+              ( w,
+                p,
+                p <= negate infPenalty,
+                case f of
+                  PatternHyphen q -> Just q
+                  SoftHyphen q -> Just q
+                  _ -> Nothing
+              )
+            _ -> (0, 0, False, Nothing)
+       in BreakInfo b (sumsTo b) penW pen forced (flaggedAt b) hyphen (lastBoxBefore `VU.unsafeIndex` b)
     run tol emergency usePatterns allowOverfull =
-      let candidates = [i | i <- [0 .. n - 1], isBreak i, usePatterns || not (patternAt i)]
+      let candidates = if usePatterns then allCandidates else plainCandidates
           start = Node (-1) 0 2 False 0 Nothing
+          {- one pass over the actives (root ADR 0764): the survivors in their
+          order, then the new nodes in the order of (line, fitness), the key
+          line * 4 + fitness, fitness being 0 to 3 -}
           step actives b =
-            let evals = [(a, evaluate tol emergency a b) | a <- actives]
-                feasible = [(a, fit, d) | (a, Eval _ fit d True _ _) <- evals]
-                forced = case at b of
-                  Penalty _ p _ -> p <= negate infPenalty
-                  _ -> False
-                -- a node whose line is already overfull, but the width of the penalty at b, can never be used again (golem-layout ADR 0036)
-                survivors = if forced then [] else [a | (a, Eval _ _ _ _ _ alive) <- evals, alive]
-                newNodes =
-                  Map.elems $
-                    foldl'
-                      ( \m (a, fit, d) ->
-                          let node' = Node b (nLine a + 1) fit (flaggedAt b) (nDem a + d) (Just a)
-                           in -- equal demerits keep the later predecessor, as TeX does (ADR 0008):
-                              -- the actives are in the order of their positions, then fitness
-                              Map.insertWith (\new old -> if nDem new <= nDem old then new else old) (nLine a + 1, fit) node' m
-                      )
-                      Map.empty
-                      feasible
-             in survivors <> newNodes
+            let bi = breakInfo b
+                visit !survivors !newNodes = \case
+                  [] -> foldl' (flip (:)) (IntMap.elems newNodes) survivors
+                  a : rest ->
+                    evaluate tol emergency a bi $ \fit d feasible _ alive ->
+                      let -- a node whose line is already overfull, but the width of the penalty at b, can never be used again (golem-layout ADR 0036)
+                          survivors' = if alive && not (biForced bi) then a : survivors else survivors
+                          node' = Node b (nLine a + 1) fit (biFlagged bi) (nDem a + d) (Just a)
+                          -- equal demerits keep the later predecessor, as TeX does (ADR 0008):
+                          -- the actives are in the order of their positions, then fitness
+                          newNodes'
+                            | feasible = IntMap.insertWith (\new old -> if nDem new <= nDem old then new else old) ((nLine a + 1) * 4 + fit) node' newNodes
+                            | otherwise = newNodes
+                       in visit survivors' newNodes' rest
+             in visit [] IntMap.empty actives
           -- nothing is left at b when every line from the actives overflows there, or b is a forced break no feasible line reaches
           go actives = \case
             [] -> actives
@@ -599,7 +635,7 @@ breakParagraph ps lineWidth items =
                   [ (Down p, nDem a + d, Down (nPos a), Node p (nLine a + 1) fit (flaggedAt p) (nDem a + d) (Just a))
                   | a <- actives,
                     -- the line holds a box at least, and does not overflow
-                    (p, Eval _ fit d _ _ _) <- take 1 [(p, ev) | p <- reverse (takeWhile (< b) candidates), p > after (nPos a), ev@(Eval _ _ _ _ True _) <- [evaluate tol emergency a p]]
+                    (p, fit, d) <- take 1 [(p, fit, d) | p <- reverse (takeWhile (< b) candidates), p > after (nPos a), Just (fit, d) <- [evaluate tol emergency a (breakInfo p) (\fit d _ fits _ -> if fits then Just (fit, d) else Nothing)]]
                   ]
              in case sortOn (\(k1, k2, k3, _) -> (k1, k2, k3)) options of
                   (_, _, _, node) : _ -> Just node
@@ -623,15 +659,17 @@ breakParagraph ps lineWidth items =
             _ ->
               let least = minimum (map nDem ends)
                in Just (assemble (maximumBy (comparing key) [a | a <- ends, nDem a == least]))
-    evaluate tol emergency a b =
+    {- the line from an active to a break: its fitness, its demerits, and
+    whether it is feasible, fits (is not overfull) and leaves the active
+    alive, given to the continuation -}
+    evaluate :: Int -> Sp -> Node -> BreakInfo -> (Fitness -> Integer -> Bool -> Bool -> Bool -> r) -> r
+    {-# INLINE evaluate #-}
+    evaluate tol emergency a bi k =
       let s = after (nPos a)
-          tw = sumsTo b
+          tw = biTotals bi
           ts = sumsTo s
-          penW = case at b of
-            Penalty w _ _ -> w
-            _ -> 0
-          (protS, protE) = protrusionOf s b
-          (edgeS, edgeE) = edgesOf s b
+          penW = biPenW bi
+          (protS, protE, edgeS, edgeE) = boxBounds s bi
           natural = tW tw - tW ts + penW - protS - protE + edgeS + edgeE
           (ey, ez) = expansionOf (tE tw - tE ts)
           stretch = tY tw - tY ts + emergency + ey + pEndStretch ps
@@ -647,40 +685,39 @@ breakParagraph ps lineWidth items =
             has the badness 0, and is decent -}
             | pPullInFirst ps && negate shortfall <= glueShrink = (0, True, False)
             | otherwise = (badness (negate shortfall) shrink, True, False)
-          fit = fitnessOf shrinking bad
-          pen = case at b of
-            Penalty _ p _ -> p
-            _ -> 0
-          d =
-            lineDemerits ps bad pen
-              + (if nFlagged a && flaggedAt b then toInteger (pDoubleHyphenDemerits ps) else 0)
+          !fit = fitnessOf shrinking bad
+          !d =
+            lineDemerits ps bad (biPen bi)
+              + (if nFlagged a && biFlagged bi then toInteger (pDoubleHyphenDemerits ps) else 0)
               + (if abs (fit - nFit a) > 1 then toInteger (pAdjDemerits ps) else 0)
           {- the node lives on while the line to b, but the width of the
           penalty at b, does not overflow (golem-layout ADR 0036): a line that
           ends at a later break does not hold that width, the wrap mark of
           code (golem-layout ADR 0034) as wide as the text after it -}
-          alive = negate (shortfall + penW) <= shrink
-       in Eval bad fit d (not overfull && bad <= tol) (not overfull) alive
+          !alive = negate (shortfall + penW) <= shrink
+          !feasible = not overfull && bad <= tol
+          !fits = not overfull
+       in k fit d feasible fits alive
     flaggedAt i = itemFlagged (at i)
     patternAt i = case at i of
       Penalty _ _ (PatternHyphen _) -> True
       _ -> False
-    protrusionOf s b
-      | not (pProtrusion ps) = (0, 0)
-      | otherwise =
-          let firstBox = listToMaybe [c | j <- [s .. b - 1], Box _ c <- [at j]]
-              lastBox = listToMaybe [c | j <- [b - 1, b - 2 .. s], Box _ c <- [at j]]
-              -- a line ending at a pattern hyphen or a soft hyphen protrudes by the hyphen (golem-layout ADR 0014, docs/adr ADR 0272)
-              end = case at b of
-                Penalty _ _ (PatternHyphen q) -> q
-                Penalty _ _ (SoftHyphen q) -> q
-                _ -> maybe 0 bcProtrudeEnd lastBox
-           in (maybe 0 bcProtrudeStart firstBox, end)
-    -- the edges of the first and last boxes count whether or not protrusion is on
-    edgesOf s b =
-      let firstBox = listToMaybe [c | j <- [s .. b - 1], Box _ c <- [at j]]
-          lastBox = listToMaybe [c | j <- [b - 1, b - 2 .. s], Box _ c <- [at j]]
-       in (maybe 0 bcEdgeStart firstBox, maybe 0 bcEdgeEnd lastBox)
+    {- the protrusion at the start and the end of the line [s, b), and the
+    edges of its first and last boxes, which count whether or not
+    protrusion is on; the boxes found in the indices (root ADR 0764) -}
+    boxBounds s bi =
+      let firstIx = firstBoxAt `VU.unsafeIndex` s
+          lastIx = biLastBox bi
+          firstBox = if firstIx < biPos bi then boxContentAt firstIx else Nothing
+          lastBox = if lastIx >= s then boxContentAt lastIx else Nothing
+          -- a line ending at a pattern hyphen or a soft hyphen protrudes by the hyphen (golem-layout ADR 0014, docs/adr ADR 0272)
+          (protS, protE)
+            | not (pProtrusion ps) = (0, 0)
+            | otherwise = (maybe 0 bcProtrudeStart firstBox, fromMaybe (maybe 0 bcProtrudeEnd lastBox) (biHyphenProtrude bi))
+       in (protS, protE, maybe 0 bcEdgeStart firstBox, maybe 0 bcEdgeEnd lastBox)
+    boxContentAt j = case at j of
+      Box _ c -> Just c
+      _ -> Nothing
     -- the limit the steps reach (golem-layout ADR 0029)
     expansionOf e = case pExpansion ps of
       Just (limit, stp) -> let m = toInteger (reachedLimit limit stp) in (Sp (unSp e * m `div` 1000), Sp (unSp e * m `div` 1000))
@@ -701,8 +738,8 @@ breakParagraph ps lineWidth items =
           penW = case at b of
             Penalty w _ _ -> w
             _ -> 0
-          (protS, protE) = protrusionOf s b
-          edges@(edgeS, edgeE) = edgesOf s b
+          (protS, protE, edgeS, edgeE) = boxBounds s (breakInfo b)
+          edges = (edgeS, edgeE)
           natural = tW tw - tW ts + penW - protS - protE + edgeS + edgeE
           target = lineWidth i
           e = tE tw - tE ts

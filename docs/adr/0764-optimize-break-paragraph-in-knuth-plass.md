@@ -1,6 +1,6 @@
 # ADR 0764: Knuth-Plass 段落分割 `breakParagraph` の重複走査と `step` 割当を削減する
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
