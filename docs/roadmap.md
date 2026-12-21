@@ -288,6 +288,7 @@ v3 の GUI は、次の原則に従って作る。
 - **TikZ の二重線の見え方**：[root ADR 0690](adr/0690-draw-tikz-double-lines.md) の A2（圏論サンプルから抽出した図 9.3 と図 9.4 を PDF と SVG に組み、二重線と一重線を見分けられることを目で確かめる）が残っている。I1 から I4 のテスト、仕様書とマニュアルへの記述は完了している。
 - **tikz-cd の名前付きラベルへの矢印の接続**：[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md) の A2（圏論サンプルの米田の補題の図から抽出した fixture を PDF と SVG に出力し、矢印の端を目で確かめる）が残っている。I1 から I4 のテスト、仕様書とマニュアルへの記述は完了している。
 - **見本の本のリリース用 zip と README のリンク**（次のリリースのときに確かめる）：[root ADR 0716](adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md) の A3（次のタグのリリースの下書きに `golem-samples-<タグ>.zip` があり、`SHA256SUMS` に載っていること）と A4（zip の README のリンクから、そのタグの原稿のディレクトリを開けることを手で確かめる）が残っている。
+- **入れ子の `.golem/cache/` と Aleph の自動コミット**：[root ADR 0770](adr/0770-ignore-nested-golem-caches.md) の A1（`samples/` を登録した Aleph を一日使った後に、その日の自動コミットの `git show --name-only` に `.golem/cache/` の下のファイルが無いことを確かめる）が残っている。どの深さの `.golem/cache/` も無視され、`.golem/redlines/` は無視されないことは、CI の `Docs` のワークフローの `adr` のジョブが確かめる。
 
 ## 未決事項
 

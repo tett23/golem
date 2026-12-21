@@ -1,6 +1,6 @@
 # ADR 0770: 入れ子のプロジェクトの `.golem/cache/` も Git で無視する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
