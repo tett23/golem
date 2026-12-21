@@ -17,7 +17,7 @@ where
 import Data.Aeson qualified as J
 import Data.ByteString.Lazy qualified as BL
 import Data.List (dropWhileEnd, isPrefixOf)
-import Data.Maybe (catMaybes, isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Options.Applicative
@@ -26,7 +26,7 @@ import Options.Applicative.Help.Chunk (Chunk, unChunk)
 import Options.Applicative.Help.Pretty (Doc, pretty, vsep)
 import Options.Applicative.Types
 import System.Exit (ExitCode (..))
-import System.IO (hPutStrLn, stderr, stdout)
+import System.IO (stderr, stdout)
 
 data HelpMode
   = HelpHuman
@@ -172,7 +172,7 @@ renderHumanHelp localizeFn (SomeParserInfo pinfo) subcommands = do
   let progName = T.unpack (T.intercalate " " ("golem" : subcommands))
       failure = parserFailure (prefs noBacktrack) pinfo (ShowHelpText Nothing) mempty
       (msg, _) = renderFailure failure progName
-  hPutStrLn stdout (localizeFn msg)
+  putStrLn (localizeFn msg)
 
 resolvePath :: [T.Text] -> SomeParserInfo -> [T.Text] -> Either T.Text SomeParserInfo
 resolvePath _ pinfo [] = Right pinfo
@@ -249,7 +249,7 @@ extractItems usageText _ opt
         ]
       ArgReader _ ->
         let meta = nonEmptyText (propMetaVar props)
-            argName = maybe "ARG" id meta
+            argName = fromMaybe "ARG" meta
          in [ ExtractedArg
                 HelpAiArg
                   { haaName = argName,
