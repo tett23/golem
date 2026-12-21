@@ -15508,7 +15508,7 @@ Golem は組版の中で校正のツールを動かさず、ktav のカタログ
 オブジェクトのキーは UTF-8 の順に並べ、配列は意味のある順を保つ。
 日付と絶対パスを含めないので、同じ選択と同じファイルなら、プロジェクトをどこに置いても同じバイト列になる。
 出版プロファイルの隣またはプロジェクトのルートに `suite.lock.toml`（[root ADR 0665](adr/0665-suite-lock.md)）があるときは、そのロック（版 1、九つの必須ツール、ソースと配布物の SHA-256 形式、`source-only` と `artifacts` の整合）を検査し、違反があれば G03422 で組版を止める。
-検査を通ったときは、検査用ロックの SHA-256（最終ロックの `verification-sha256`、無ければ検査用ロック自身の SHA-256）を `publication.lock.json` の `suiteSha256` に記録する。
+検査を通ったときは、検査用ロックの SHA-256（最終ロックの `verification-sha256`、無ければ検査用ロックのファイルのバイト列の SHA-256）を `publication.lock.json` の `suiteSha256` に記録する。
 `suite.lock.toml` のソースハッシュは、コミットツリーの相対パスを UTF-8 順に並べ、各エントリの 6 桁八進モード、パス、内容それぞれに 64 ビットビッグエンディアンの長さを前置して連結したバイト列の SHA-256 とする。
 
 `publication.lock.json` が無ければ、Golem は解決した入力をそこに書いてから組む。
@@ -15528,8 +15528,9 @@ GitHub Actions 用の書き出しテンプレートは `scripts/publication/publ
 
 `golem suite-lock` は、版 1 の `suite.lock.toml`（[root ADR 0665](adr/0665-suite-lock.md)）の算出、確定、検査を担う。
 `golem suite-lock tree-hash [--repo DIR] [--commit REF]` は、指定した Git リポジトリとコミットツリーの相対パスを UTF-8 順に並べ、6 桁八進モード、パス、内容のそれぞれに 64 ビットビッグエンディアンの長さを前置して連結した SHA-256 を標準出力に返す。
-`golem suite-lock finalize --verification-lock FILE [--artifact TOOL:TARGET=FILE]... [--out FILE]` は、署名前の検査用ロックに指定した配布物の名前と SHA-256、および検査用ロック自身の `verification-sha256` を埋め込んだ最終ロックを出力する。
-`golem suite-lock verify --lock FILE [--verification-lock FILE] [--artifact TOOL:TARGET=FILE]... [--abi TOOL=ABI]...` は、ロックの形式と必須ツール九件、任意の検査用ロックの `verification-sha256`、配布物の SHA-256、期待するツールの ABI を照合し、不一致があれば非零で終了する。
+`golem suite-lock finalize --verification-lock FILE [--artifact TOOL:TARGET=FILE]... [--out FILE]` は、署名前の検査用ロックに指定した配布物の名前と SHA-256、および検査用ロックのファイルのバイト列の SHA-256 を `verification-sha256` として埋め込んだ最終ロックを出力する（[root ADR 0769](adr/0769-hash-verification-lock-file-bytes-in-finalize.md)）。
+検査用ロックを書き直したバイト列ではなく、ファイルのバイト列そのもののハッシュなので、空行や改行の形が `golem suite-lock` の書き出しと違う検査用ロックでも、`verify` の照合は通る。
+`golem suite-lock verify --lock FILE [--verification-lock FILE] [--artifact TOOL:TARGET=FILE]... [--abi TOOL=ABI]...` は、ロックの形式と必須ツール九件、任意の検査用ロックの `verification-sha256`（`--verification-lock` のファイルのバイト列の SHA-256 と比べる）、配布物の SHA-256、期待するツールの ABI を照合し、不一致があれば非零で終了する。
 
 ### golem cover
 
