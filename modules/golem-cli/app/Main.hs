@@ -122,13 +122,13 @@ main = do
     then runNoArgs localize cli >>= exitWith
     else -- no backtracking: the options of golem (--version) are not options of
     -- its commands, so golem build --version is a usage error (docs/adr/0004)
-    case execParserPure (prefs noBacktrack) cli args of
-      Success cmd -> run cmd >>= exitWith
-      Failure failure -> do
-        let (msg, code) = renderFailure failure "golem"
-        hPutStrLn (if code == ExitSuccess then stdout else stderr) (localize msg)
-        exitWith code
-      r@(CompletionInvoked _) -> handleParseResult r >>= run >>= exitWith
+      case execParserPure (prefs noBacktrack) cli args of
+        Success cmd -> run cmd >>= exitWith
+        Failure failure -> do
+          let (msg, code) = renderFailure failure "golem"
+          hPutStrLn (if code == ExitSuccess then stdout else stderr) (localize msg)
+          exitWith code
+        r@(CompletionInvoked _) -> handleParseResult r >>= run >>= exitWith
 
 {- | Usage errors exit with 2 (golem-cli ADR 0001, ADR 0004); the messages
 are in Japanese.

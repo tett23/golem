@@ -305,7 +305,7 @@ nonEmptyText s =
   let t = T.strip (T.pack s)
    in if T.null t then Nothing else Just t
 
-renderChunkText :: Show a => Chunk a -> Maybe T.Text
+renderChunkText :: (Show a) => Chunk a -> Maybe T.Text
 renderChunkText chunk = case unChunk chunk of
   Nothing -> Nothing
   Just doc ->
