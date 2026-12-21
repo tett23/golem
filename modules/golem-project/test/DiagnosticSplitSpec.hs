@@ -78,6 +78,8 @@ manifestTests =
         manifestCodes (T.replace "title = \"テスト\"" "title = 1" (manifest "")) @?= ["G03137"],
       testCase "root ADR 0547 I2, I3: no output target is G03138" $
         manifestCodes (T.replace "[targets.html]" "[targets]" (manifest "")) @?= ["G03138"],
+      testCase "root ADR 0744 A2: a manifest without [targets] reads the HTML target, and is not G03138" $
+        manifestCodes (T.replace "[targets.html]" "" (manifest "")) @?= [],
       testCase "root ADR 0547 I2, I3: printings out of their order are G03140" $
         manifestCodes (manifest "printings = [{ edition = 1, printing = 2, date = 2026-01-01 }, { edition = 1, printing = 1, date = 2026-01-02 }]") @?= ["G03140"],
       testCase "root ADR 0547 I2, I3: elements of silence-notices that are no code or no string are G03158" $
@@ -96,7 +98,10 @@ styleTests :: TestTree
 styleTests =
   testGroup
     "style.toml"
-    [ testCase "root ADR 0547 I2, I3: unknown keys of style.toml, [page.size], [aki-sets] and [lists] are G03136" $ do
+    [ testCase "root ADR 0744 A2: a gap of [lists] in the form of a name refers to [values] (G03257), and a negative gap is G03022" $ do
+        styleCodes "[lists]\ngap = \"wide\"\n" @?= ["G03257"]
+        styleCodes "[lists]\ngap = \"-1zw\"\n" @?= ["G03022"],
+      testCase "root ADR 0547 I2, I3: unknown keys of style.toml, [page.size], [aki-sets] and [lists] are G03136" $ do
         styleCodes "[page]\nsize = \"A5\"\nnosuch = 1\n" @?= ["G03136"]
         styleCodes "[page.size]\nwidth = \"100mm\"\nheight = \"100mm\"\nnosuch = 1\n" @?= ["G03136"]
         styleCodes "[aki-sets.x]\nnosuch = 1\n" @?= ["G03136"]

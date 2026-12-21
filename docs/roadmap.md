@@ -53,10 +53,6 @@ v1.0.0 のリリースまでに、次の項目を扱う。
 
 - **上書きできない基礎的な命令の用語と基準（未実装）**：上書きできない基礎的な組み込み命令を「プリミティブ命令（primitive command）」と定義し、基準 P1（言語意味論の前提）と基準 P2（組版表現の不可代替プリミティブ）で [root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md) の二つの種類を置き換える。仕様書、用語集、`Builtin.hs` のコメント、diagnostic 文書、テストの反映が残っている（[root ADR 0742](adr/0742-define-non-overridable-primitive-commands.md)）。
 
-### diagnostics とビルドの結果
-
-- **監査の付記の diagnostic の食い違い（未実装）**：[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md) の分割と、その台帳の記録と検査は済んだ（[root ADR 0744](adr/0744-split-multi-cause-diagnostic-codes-for-v1.md)、[台帳](diagnostics/migrations/root-adr-0547.md)）。残りは、[監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) の付記が挙げた G02025、G02092、G02055、G02133、G02135、G03001、G03017、G03020、G03022、G03256、G03257、G07027、G08014 の文書と実装の食い違いを今の main で再現し、文書を直すか、0547 の規則で分けて台帳に足すことである。コードを分けると書き手や CI がコードで引いていた扱いが変わるので、1.0.0 の前に済ませる。
-
 ### DNP の RIP 検査に向けた特色と加工版
 
 - **DNP での実機 RIP 検査とプリセット登録**：[root ADR 0667](adr/0667-verified-printer-presets.md) が定めた検証手順に従い、DNP への入稿形式と正式な版名を確認した上で、抜き、重ね刷り、濃度と総インキ量の境界を含む見本を作る。
