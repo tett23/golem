@@ -83,6 +83,8 @@ where
 import Control.Applicative ((<|>))
 import Data.ByteString (ByteString)
 import Data.Int (Int64)
+import Data.IntMap.Strict (IntMap)
+import Data.IntMap.Strict qualified as IntMap
 import Data.List (mapAccumL)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -124,7 +126,7 @@ import Golem.Syntax
 import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.Box (BoxPaint (..))
 import Golem.Typeset.Fonts
-import Golem.Typeset.Math (inlineMathBox, inlineMathPieces, isDisplayKey, isNumberKey, isPhantomKey, mathAltText, mathFontOf)
+import Golem.Typeset.Math (decodeMathSlot, inlineMathBoxOf, inlineMathPieces, mathBoxAltText, mathFontOf)
 
 -- | One line of the flow, with what is needed to draw it.
 data SetLine = SetLine
@@ -807,7 +809,9 @@ data Unit = Unit
     -- | The immutable occurrence of the source document in the book.
     uDocumentIndex :: Int,
     -- | the set of columns the unit is set in, Nothing for that of the page (root ADR 0717)
-    uColumnSet :: Maybe ColumnSet
+    uColumnSet :: Maybe ColumnSet,
+    -- | Typed display math box payloads referenced by slot keys in 'uInlines' (root ADR 0761).
+    uMathBoxes :: !(IntMap MathBox)
   }
   -- the units of two rounds of S2 are compared (docs/adr ADR 0251)
   deriving stock (Eq)
@@ -1166,7 +1170,27 @@ noteCitationEnv fe context env
 
 -- | The composition of a look; citations show their numbers (golem-driver ADR 0007).
 lookEnv :: FlowEnv -> Look -> ComposeEnv
-lookEnv fe lk = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCitePieces = resolvedCitationPieces (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l, ceCiteNoteRefOf = case feMarkReserve fe of Nothing -> \_ _ -> Nothing; Just _ -> pageNumberedCiteNote (piBook (feInput fe)), ceMathPieces = \lk' src expr -> case mathFontOf (feFonts fe) (lkFace lk') of Nothing -> []; Just mf | isDisplayKey src || isPhantomKey src || isNumberKey src -> [(src, bW (inlineMathBox mf src), (0, 0, 0), 10000)] | otherwise -> inlineMathPieces mf expr, ceMathAlt = \src expr -> if isDisplayKey src || isPhantomKey src || isNumberKey src then mathAltText src else mathExprToTex expr}
+lookEnv fe lk =
+  let base = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCitePieces = resolvedCitationPieces (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l, ceCiteNoteRefOf = case feMarkReserve fe of Nothing -> \_ _ -> Nothing; Just _ -> pageNumberedCiteNote (piBook (feInput fe))}
+   in withUnitMathBoxes fe IntMap.empty base
+
+{- | The math of a composition: a display slot key of 'uInlines' resolved
+in the math boxes of its unit, any other key laid as inline math (root
+ADR 0761).
+-}
+withUnitMathBoxes :: FlowEnv -> IntMap MathBox -> ComposeEnv -> ComposeEnv
+withUnitMathBoxes fe boxes env =
+  let lookupBox src = decodeMathSlot src >>= (`IntMap.lookup` boxes)
+   in env
+        { ceMathPieces = \lk' src expr -> case mathFontOf (feFonts fe) (lkFace lk') of
+            Nothing -> []
+            Just mf -> case lookupBox src of
+              Just mb -> [(mb, bW (inlineMathBoxOf mf mb), (0, 0, 0), 10000)]
+              Nothing -> inlineMathPieces mf expr,
+          ceMathAlt = \src expr -> case lookupBox src of
+            Just mb -> mathBoxAltText mb
+            Nothing -> mathExprToTex expr
+        }
 
 {- | The page of a label (docs/adr/0260): of the block it is on, or of the
 mark of the note it is on, followed as an index mark by its span (root
@@ -1243,7 +1267,9 @@ forUnit :: FlowEnv -> Unit -> FlowEnv
 forUnit fe u = maybe fe (\set -> fe {feMeasure = csMeasure set}) (uColumnSet u)
 
 unitEnv :: FlowEnv -> Unit -> ComposeEnv
-unitEnv fe u = (maybe id (noteCitationEnv fe {feDocumentIndex = uDocumentIndex u}) (uNoteCitationContext u) (exceptionsOf (withDocStyle (uStyle u) (lookEnv fe (uLook u))))) {ceAkiSet = akiSetOf (uStyle u) (unitParaStyle u), ceKinsokuSet = kinsokuSetOf (uStyle u) (unitParaStyle u), ceLabelInlines = unitLabelInlines u, ceLabelLink = unitLabelLink u}
+unitEnv fe u =
+  let base = (maybe id (noteCitationEnv fe {feDocumentIndex = uDocumentIndex u}) (uNoteCitationContext u) (exceptionsOf (withDocStyle (uStyle u) (lookEnv fe (uLook u))))) {ceAkiSet = akiSetOf (uStyle u) (unitParaStyle u), ceKinsokuSet = kinsokuSetOf (uStyle u) (unitParaStyle u), ceLabelInlines = unitLabelInlines u, ceLabelLink = unitLabelLink u}
+   in if IntMap.null (uMathBoxes u) then base else withUnitMathBoxes fe (uMathBoxes u) base
   where
     exceptionsOf = if madeByGolem u then id else withFileExceptions fe (spanFile (uSpan u))
     -- the paragraph style of the sets: body for a heading

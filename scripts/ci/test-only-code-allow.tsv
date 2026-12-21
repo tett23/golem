@@ -22,3 +22,5 @@ modules/golem-emet/src/Golem/Emet/Recipes.hs	copyRecipes	docs/adr/0669-emet-reci
 # existing signatures of cosDeg and sinDeg.
 modules/golem-svg/src/Golem/Svg/Number.hs	cosDeg	docs/adr/0756-fixed-scale-integer-trig-in-golem-svg.md
 modules/golem-svg/src/Golem/Svg/Number.hs	sinDeg	docs/adr/0756-fixed-scale-integer-trig-in-golem-svg.md
+# root ADR 0761 exposes mathBoxDisplayPosition for unit tests verifying display row positions.
+modules/golem-typeset/src/Golem/Typeset/Math.hs	mathBoxDisplayPosition	docs/adr/0761-eliminate-mathexpr-read-show-roundtrip.md

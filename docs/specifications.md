@@ -14139,6 +14139,10 @@ HTML、EPUB、プレーンテキストのみを出力する場合はこれらの
 インライン数式では二項演算子と関係演算子の後に行分割の候補を置き、縦書き本文中のインライン数式は 90 度時計回りに回転して配置する。
 ディスプレイ数式には組み込みの段落スタイル `display-math`（`body` を継承せず、`space-before`、`space-after`、`space-between`、`align`、`size` の 5 キーのみ対応、既定値 `align = "center"`）を適用し、未対応キーや `align = "justified"` と `"distributed"` には G08804 を出す。
 行幅超過には G08802（警告）、行送りを超えるインライン数式には G08803（notice）、不足グリフには G08100（エラー）を出す。
+インライン数式のピースとディスプレイ数式の行、番号、番号の幅の空箱は、行分割の箱（`BoxContent`）の `bcMath` に型付きの `MathBox` として載せて描画まで運び、`MathExpr` を文字列に書き出して読み戻すことはしない。
+数式の箱の `bcText` は 1 文字の印 U+FFFC である。
+ディスプレイ数式の行は、`MathInline` の原文の欄にスロット番号（`"\0m\0"` と 10 進の番号）だけを置き、その `MathBox` を行のユニットの `uMathBoxes` に持つ。
+行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V2` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)）。
 
 各出力での数式の書き方は次のとおりである（[root ADR 0643](adr/0643-math-in-pdf-html-epub-and-text-outputs.md)）。
 PDF と pdf-screen では、インライン数式とディスプレイ数式の行ごとに構造要素 `Formula` を置き、`/Alt` と `ActualText` に `golem-math` の `mathExprToTex` が作る展開後の TeX 文字列を入れ、数式番号は `Formula` の外の文字として書き、しおりには `$` を除いた書き手の原文を入れる。

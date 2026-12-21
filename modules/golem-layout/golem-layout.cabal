@@ -166,6 +166,7 @@ test-suite golem-layout-test
                     LanguagesSpec
                     LinearizeSpec
                     LinkSpec
+                    MathBoxSpec
                     NoteSplitSpec
                     StructureSpec
                     TableCaptionSpec

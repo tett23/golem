@@ -23,6 +23,7 @@ import Control.Monad (forM, forM_, join)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrdOn)
 import Data.Either (fromRight)
+import Data.IntMap.Strict qualified as IntMap
 import Data.List (intercalate, mapAccumL, mapAccumR, sortOn, unsnoc, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -72,7 +73,7 @@ import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadChapterFlowCache, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveChapterFlowCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
-import Golem.Typeset.Math (displayMathKey, inlineMathBox, inlineMathPieces, isDisplayKey, isNumberKey, isPhantomKey, mathFontOf, mathMetricsEm, numberKey, phantomKey)
+import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
@@ -606,9 +607,9 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
           -- a text frame takes no room in the flow: the blocks around it are set as without it (root ADR 0438 I3)
           bs = withoutFrames bs0
           start =
-            [Unit (USection k st) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing | Just st <- [Map.lookup k sections]]
+            [Unit (USection k st) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty | Just st <- [Map.lookup k sections]]
               -- a file starts with the master frame of the manifest; @master of another file does not reach it (root ADR 0530)
-              <> [Unit (UMaster (linesOf fid Nothing)) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing | Just linesOf <- [masterLinesOf]]
+              <> [Unit (UMaster (linesOf fid Nothing)) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty | Just linesOf <- [masterLinesOf]]
        in map (\u -> u {uDocumentIndex = k}) . (start <>) <$> blocks style [] True n bs
     {- the documents of a chapter of the manifest; at the end of the chapter,
     before the breaks that end its last file, its notes when they are set
@@ -643,11 +644,11 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
               bodyStyle = stNotesBodyStyle style
               look = noteBodyLook style geom
               source = noteBodySource style
-           in Unit (UNotesTitle title) Nothing [Text sp title] sp titleLook style [] Nothing (stNotesHeadingStyle style) (Nothing, Nothing) Nothing titleSource [] 0 Nothing Nothing Nothing documentIndex Nothing
+           in Unit (UNotesTitle title) Nothing [Text sp title] sp titleLook style [] Nothing (stNotesHeadingStyle style) (Nothing, Nothing) Nothing titleSource [] 0 Nothing Nothing Nothing documentIndex Nothing IntMap.empty
                 -- the first paragraph after the mark, the others without one and without space between (docs/adr/0263)
                 : concat
-                  [ Unit (UPara noIndent) Nothing (withNoteMark style (pgVertical geom) nsp n para0) nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNote ch nsp (noteMarkCount style (pgVertical geom) nsp n) n)] 0 Nothing Nothing (noteContext k nsp n 0) k Nothing
-                      : [Unit (UPara noIndent) Nothing more nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNoteMore nsp)] 0 Nothing Nothing (noteContext k nsp n offset) k Nothing | (offset, more) <- zip (drop 1 (scanl (\count paragraph -> count + citationCount paragraph) 0 (para0 : rest))) rest]
+                  [ Unit (UPara noIndent) Nothing (withNoteMark style (pgVertical geom) nsp n para0) nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNote ch nsp (noteMarkCount style (pgVertical geom) nsp n) n)] 0 Nothing Nothing (noteContext k nsp n 0) k Nothing IntMap.empty
+                      : [Unit (UPara noIndent) Nothing more nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNoteMore nsp)] 0 Nothing Nothing (noteContext k nsp n offset) k Nothing IntMap.empty | (offset, more) <- zip (drop 1 (scanl (\count paragraph -> count + citationCount paragraph) 0 (para0 : rest))) rest]
                   | (k, nsp, n, para0 : rest) <- ns
                   ]
           where
@@ -751,7 +752,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
       Just (Block _ _ _ a)
         | g <- gapLines style ctx spaced a b,
           g > 0 ->
-            [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing]
+            [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty]
       _ -> []
     {- the grid lines between two blocks (docs/adr/0189): only the blank
     lines across them; none before a forced break or a control of page
@@ -804,7 +805,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
     -- a block with a language: the language of its characters and the /Lang of its element (docs/adr ADR 0187)
     block style ctx n b = withBlockLang (blockLang b) <$> blockUnits style ctx n b
     blockUnits style ctx n (Block sp lbl blang body) =
-      let unit kind l is face src = Unit kind l is sp face style ctx Nothing Nothing (Nothing, Nothing) Nothing src [] 0 Nothing Nothing Nothing 0 Nothing
+      let unit kind l is face src = Unit kind l is sp face style ctx Nothing Nothing (Nothing, Nothing) Nothing src [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty
           -- the body role at the size of the grid (golem-cli ADR 0008)
           plainUnit kind l is = unit kind l is (bodyLook style fs) SourceGrid
           setParagraph st is =
@@ -866,7 +867,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
                         (face, ind) = paraLook style geom st
                      in (unit (UTocEntry (teLevel e) (teSpan e) ind 0) Nothing (bookNumberedTitle book (Just (teLevel e)) lang (teSpan e) (teNumber e) (teTitle e)) face {lkLink = Just (LinkTo (DestHeading (teSpan e)))} SourceGrid) {uParaStyle = st, uRules = paraRules style st}
                   spaceOf key dimKey st = paragraphSpace style st key dimKey
-                  gapUnit g = [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing | g > 0]
+                  gapUnit g = [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty | g > 0]
                   -- the spaces before the first entry, between the entries and after the last (docs/adr/0264)
                   between a b
                     | styleOf' a == styleOf' b = spaceOf psSpaceBetween psSpaceBetweenDim (styleOf' b)
@@ -942,16 +943,29 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
                   align = psAlign =<< paraStyle style (Just "display-math")
                   rowUnit i r =
                     let number = rowTagText r
-                        mathBox k = MathInline sp k (MathAtom "")
-                        numbered = [mathBox (numberKey widest number) | not (T.null widest)]
-                        inlines = case align of
-                          Just ParaLeft -> [mathBox (displayMathKey i env rows), Fill sp] <> numbered
-                          Just ParaRight -> [Fill sp, mathBox (displayMathKey i env rows)] <> numbered
-                          _ -> [mathBox (phantomKey widest) | not (T.null widest)] <> [Fill sp, mathBox (displayMathKey i env rows), Fill sp] <> numbered
+                        allocBoxes :: [MathBox] -> ([Inline], IntMap.IntMap MathBox)
+                        allocBoxes mbs =
+                          ( [MathInline sp (mathSlotKey slot) (MathAtom "") | slot <- [0 .. length mbs - 1]],
+                            IntMap.fromList (zip [0 ..] mbs)
+                          )
+                        dispBox = displayMathBox i env rows
+                        numBoxes = [numberMathBox widest number | not (T.null widest)]
+                        phBoxes = [phantomMathBox widest | not (T.null widest)]
+                        (inlines, mathBoxes) = case align of
+                          Just ParaLeft ->
+                            let (bs, mp) = allocBoxes (dispBox : numBoxes)
+                             in (take 1 bs <> [Fill sp] <> drop 1 bs, mp)
+                          Just ParaRight ->
+                            let (bs, mp) = allocBoxes (dispBox : numBoxes)
+                             in ([Fill sp] <> bs, mp)
+                          _ ->
+                            let (bs, mp) = allocBoxes (phBoxes <> [dispBox] <> numBoxes)
+                                (phInl, rest) = splitAt (length phBoxes) bs
+                             in (phInl <> [Fill sp] <> take 1 rest <> [Fill sp] <> drop 1 rest, mp)
                         rowLbl = case (if i == 0 then lbl else Nothing, mathRowLabel r) of
                           (Just o, Just t) -> Just (o <> "\x1f" <> t)
                           (o, t) -> t <|> o
-                     in (unit (UPara noIndent) rowLbl inlines face (paraSizeSource style (Just "display-math"))) {uParaStyle = Just "display-math"}
+                     in (unit (UPara noIndent) rowLbl inlines face (paraSizeSource style (Just "display-math"))) {uParaStyle = Just "display-math", uMathBoxes = mathBoxes}
                   keep = plainUnit (UKeepNext 1) Nothing []
                in (n, intercalate [keep] [[rowUnit i r] | (i, r) <- zip [0 ..] rows])
     {- the items of the list numbered n: their units are inside it, the first
@@ -1183,24 +1197,27 @@ mathLayoutDiagnostics fe = concatMap perUnit
       Just mf ->
         let measure = feMeasure (forUnit fe u)
             size = lkSize (uLook u)
-         in concatMap (perInline mf measure size) (uInlines u)
-    perInline mf measure size = \case
-      MathInline sp src expr
-        | isDisplayKey src ->
-            [ diagnostic "G08802" Warning sp "数式が版面の幅または段落の行幅を超えています"
-            | L.zwToSp size (bW (inlineMathBox mf src)) > measure
-            ]
-        | not (isPhantomKey src || isNumberKey src) ->
-            let pieces = inlineMathPieces mf expr
-                over =
-                  [ diagnostic "G08802" Warning sp "数式が版面の幅または段落の行幅を超えています"
-                  | any (\(_, w, _, _) -> L.zwToSp size w > measure) pieces
-                  ]
-                tall =
-                  [ notice "G08803" sp "インライン数式の高さまたは深さが大きいため行送りに収まりません"
-                  | any (\(k, _, _, _) -> let (_, h, d) = mathMetricsEm (inlineMathBox mf k) in L.zwToSp size (h + d) > pitch) pieces
-                  ]
-             in over <> tall
+            boxes = uMathBoxes u
+         in concatMap (perInline mf measure size boxes) (uInlines u)
+    perInline mf measure size boxes = \case
+      MathInline sp src expr -> case decodeMathSlot src >>= (`IntMap.lookup` boxes) of
+        Just mb@MathBoxDisplay {} ->
+          [ diagnostic "G08802" Warning sp "数式が版面の幅または段落の行幅を超えています"
+          | L.zwToSp size (bW (inlineMathBoxOf mf mb)) > measure
+          ]
+        -- the phantom and the number of a row of a display formula
+        Just _ -> []
+        Nothing ->
+          let pieces = inlineMathPieces mf expr
+              over =
+                [ diagnostic "G08802" Warning sp "数式が版面の幅または段落の行幅を超えています"
+                | any (\(_, w, _, _) -> L.zwToSp size w > measure) pieces
+                ]
+              tall =
+                [ notice "G08803" sp "インライン数式の高さまたは深さが大きいため行送りに収まりません"
+                | any (\(mb, _, _, _) -> let (_, h, d) = mathMetricsEm (inlineMathBoxOf mf mb) in L.zwToSp size (h + d) > pitch) pieces
+                ]
+           in over <> tall
       _ -> []
 
 -- | The label of a unit, on its first line.
