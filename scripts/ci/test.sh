@@ -8937,6 +8937,56 @@ else
   ng "root ADR 0766 I3: budget.yml runs measure-long-paragraph without token and passes GOLEM_LONG_PARAGRAPH_FILE to measure"
 fi
 
+# root ADR 0771 I4: scripts/samples/rip-inputs.sh puts every directory with
+# plates.json and job.json through shem rip and ends with 1 when one RIP
+# input is rejected. A fake shem rejects surface-rip.pdf as shem 0.1.0-rc13
+# rejects the PDF without the PDF/X-4 identification, and accepts the others.
+R771=$WORK/r771
+R771_SAMPLES=$HERE/../../samples
+mkdir -p "$R771/bin" "$R771/empty" "$R771/monet/catalog/rip" "$R771/mixed/body-rip" "$R771/two/rip"
+cat >"$R771/bin/shem" <<'SH'
+#!/bin/sh
+[ "$1" = rip ] || exit 2
+case $2 in
+  */surface-rip.pdf)
+    echo "shem: ${2##*/}: object 1: PDF/X-4 input violation: pdfx4-declaration: Catalog Metadata stream is missing" >&2
+    exit 1
+    ;;
+esac
+while [ $# -gt 0 ]; do
+  case $1 in --output) mkdir "$2" || exit 1 ;; esac
+  shift
+done
+SH
+chmod +x "$R771/bin/shem"
+cp "$R771_SAMPLES/monet-catalog/rip/monet-rip.pdf" "$R771_SAMPLES/monet-catalog/rip/plates.json" "$R771_SAMPLES/monet-catalog/rip/job.json" "$R771/monet/catalog/rip/"
+cp -R "$R771/monet/catalog" "$R771/mixed/"
+cp "$R771_SAMPLES/surface-study/body-rip/surface-rip.pdf" "$R771_SAMPLES/surface-study/body-rip/plates.json" "$R771_SAMPLES/surface-study/body-rip/job.json" "$R771/mixed/body-rip/"
+cp "$R771/monet/catalog/rip/"* "$R771/two/rip/"
+cp "$R771/mixed/body-rip/surface-rip.pdf" "$R771/two/rip/"
+: >"$WORK/in"
+run env SHEM="$R771/bin/shem" sh "$HERE/../samples/rip-inputs.sh" "$R771/empty"
+expect "root ADR 0771 I1, I4: no RIP input" 0 "rip-inputs: 0 RIP inputs, 0 failed"
+run env SHEM="$R771/bin/shem" sh "$HERE/../samples/rip-inputs.sh" "$R771/monet"
+expect "root ADR 0771 I1: monet-rip.pdf only" 0 "rip-inputs: catalog/rip/monet-rip.pdf: accepted
+rip-inputs: 1 RIP inputs, 0 failed"
+run env SHEM="$R771/bin/shem" sh "$HERE/../samples/rip-inputs.sh" "$R771/mixed"
+if [ "$CODE" = 1 ] &&
+  grep -qx 'rip-inputs: body-rip/surface-rip.pdf: shem rip failed' "$WORK/err" &&
+  grep -q 'pdfx4-declaration' "$WORK/err" &&
+  grep -qx 'rip-inputs: catalog/rip/monet-rip.pdf: accepted' "$WORK/out" &&
+  grep -qx 'rip-inputs: 2 RIP inputs, 1 failed' "$WORK/out"; then
+  ok
+else
+  ng "root ADR 0771 I4: a rejected surface-rip.pdf among the RIP inputs"
+fi
+run env SHEM="$R771/bin/shem" sh "$HERE/../samples/rip-inputs.sh" "$R771/two"
+if [ "$CODE" = 1 ] && grep -qx 'rip-inputs: rip: not one PDF beside plates.json and job.json' "$WORK/err"; then
+  ok
+else
+  ng "root ADR 0771 I4: two PDFs beside plates.json and job.json"
+fi
+
 : >"$WORK/out"; : >"$WORK/err"
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"

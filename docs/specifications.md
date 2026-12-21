@@ -16063,6 +16063,22 @@ release.yml のジョブ `samples` は、`version` と `build` の後に ubuntu-
 できた zip は、ジョブが失敗しても、リリースと同じ形式のままこのワークフローの成果物に上げる。
 組めない本があって失敗したジョブは、ほかの夜間のワークフローと同じく `ci-failure.yml` が `ci-failure` の issue にし、issue からたどれる実行の要約に組めなかった本のパスが出る（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)）。
 
+同じワークフローのジョブ `rip-inputs` は、見本の RIP 入力が Shem の `shem rip` に受け付けられることを、`books` と同じ日に確かめる（[root ADR 0771](adr/0771-keep-sample-rip-inputs-accepted-by-shem-rip.md)）。
+RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つディレクトリの、ただ一つの PDF である。
+`scripts/samples/rip-inputs.sh` は、各 RIP 入力を同じディレクトリの `plates.json` と `job.json` で `shem rip` に通し、拒まれた入力のパスと `shem` の標準エラー出力を出す。
+拒まれた入力が一つでもあるか、PDF が無いか二つ以上あるディレクトリがあれば、スクリプトは終了コード 1 で終わり、ジョブが失敗する。
+使う `shem` は環境変数 `SHEM` で渡し、渡さなければ PATH の `shem` を使う。
+ジョブは、RIP 入力の PDF/X-4 の文書の識別を検査する最初の版である Shem `v0.1.0-rc13` の x86-64 の Linux の配布物を、SHA-256 で確かめて取る。
+この版は、見た目の回帰テストの Shem（`scripts/visual/fetch-shem.sh`）とは別に固定する。
+ジョブの時間の上限は 120 分である。
+
+三つの RIP 入力（`samples/surface-study/body-rip/surface-rip.pdf`、`samples/surface-study/cover-rip/surface-cover-rip.pdf`、`samples/monet-catalog/rip/finish-proof/proof.pdf`）は、元の PDF の後ろに、PDF/X-4 の識別を足す増分更新を書き足したものである。
+更新は、XMP のメタデータのストリーム、元の Catalog に `/Metadata` を足した Catalog、XMP と同じ値を持つ文書情報、相互参照表、`/Prev` と `/ID` を持つトレーラーであり、元の PDF は更新した PDF の先頭にそのまま残る。
+各 RIP 入力のディレクトリの `identify.sh` が、元の PDF の大きさと SHA-256、文書情報に書く値を `scripts/samples/pdfx4-identify.sh` に渡して、更新を書き直す。
+`pdfx4-identify.sh` は、先頭のバイト列から更新を書き直すので、同じ値で何度走らせても同じバイト列になる。
+先頭のバイト列の SHA-256 が元の PDF のものと違うときと、書き出した PDF の先頭が元の PDF と違うときは、PDF を変えずに失敗する。
+書き直した後は、同じディレクトリの `plates.json` の `pdfSha256` を新しい SHA-256 に直す。
+
 PR の CI は、`samples/` の本のうち、論文の 4 冊だけを組む（ジョブ `sample-papers`）。
 ほかの本を壊したプルリクエストは、遅くとも翌朝の `Samples nightly` の issue で分かり、リリースではジョブ `samples` がリリースを止める。
 

@@ -9,7 +9,9 @@ name: Samples nightly
 # (scripts/ci/race-needed.sh, root ADR 0075), and whenever it is started by
 # hand; never on pull requests. A failed job becomes an issue ci-failure
 # (ci-failure.yml, root ADR 0706); the paths of the books that failed are in
-# the summary of the run, and the zip of the others is its artifact.
+# the summary of the run, and the zip of the others is its artifact. On the
+# same days, the job rip-inputs puts the RIP inputs of samples/ through
+# shem rip (root ADR 0771).
 on:
   schedule:
     - cron: "47 19 * * *"
@@ -76,3 +78,40 @@ jobs:
           name: samples
           if-no-files-found: ignore
           path: samples-dist/golem-samples-*.zip
+
+  # Every RIP input of samples/ (a PDF beside plates.json and job.json) put
+  # through shem rip of shem 0.1.0-rc13, the first version that checks the
+  # PDF/X-4 document identification, fetched by its SHA-256; the shem of the
+  # visual regression test (scripts/visual/fetch-shem.sh) is not changed
+  # (root ADR 0771). A job of its own, on the same days as books, so that
+  # the time of the separations does not count against the books.
+  rip-inputs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: needed
+        name: Whether main has changed since the last successful run (root ADR 0075)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then RUN=true; else RUN=$(sh scripts/ci/race-needed.sh "$GITHUB_SHA" samples-nightly.yml); fi
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+      - name: shem 0.1.0-rc13 (root ADR 0771)
+        if: steps.needed.outputs.run == 'true'
+        env:
+          VERSION: 0.1.0-rc13
+          SHA: 38cf456046b114aa6f645803ac6b1d246a216ae95b0bc87140dd62156abebecb
+        run: |
+          NAME=shem-v$VERSION-x86_64-unknown-linux-musl
+          sh scripts/ci/fetch-url.sh "$RUNNER_TEMP/$NAME.tar.gz" "$SHA" "https://github.com/tett23/shem/releases/download/v$VERSION/$NAME.tar.gz"
+          tar -xzf "$RUNNER_TEMP/$NAME.tar.gz" -C "$RUNNER_TEMP"
+          test "$("$RUNNER_TEMP/$NAME/shem" --version)" = "shem $VERSION"
+          echo "SHEM=$RUNNER_TEMP/$NAME/shem" >> "$GITHUB_ENV"
+      - name: "root ADR 0771 I1, I3: shem rip accepts every RIP input of samples/"
+        if: steps.needed.outputs.run == 'true'
+        run: sh scripts/samples/rip-inputs.sh
