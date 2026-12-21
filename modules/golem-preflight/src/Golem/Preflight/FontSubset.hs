@@ -20,6 +20,7 @@ module Golem.Preflight.FontSubset
   )
 where
 
+import Control.Monad (guard)
 import Data.Bits (shiftL, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -28,7 +29,7 @@ import Data.Int (Int32)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (sortOn)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isNothing, listToMaybe, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -467,17 +468,18 @@ checkBareCff finding cff usedCodes mExp =
                   Nothing -> (Nothing, [finding Violation "cff" "CFF の CharStrings INDEX が壊れています" (Just "CFF") Nothing Nothing Nothing Nothing Nothing])
                   Just (items, _) -> (Just (length items), [])
               (mNGlyphs, csErrs) = csFinds
+              -- CID -> GID from the charset; without a usable charset a CID is taken as a GID (root ADR 0767).
+              cidToGid = case (isCid, mNGlyphs) of
+                (True, Just nGlyphs) -> cffCharsetCidToGid cff charsetOff nGlyphs
+                _ -> Nothing
+              lookupGid c = maybe (Just c) (Map.lookup c) cidToGid
               cidStructErrs = case (isCid, mNGlyphs) of
                 (True, Just nGlyphs) ->
                   checkCffCharset finding cff charsetOff nGlyphs
-                    <> checkCffFdSelectAndArray finding cff fdSelectOff fdArrayOff nGlyphs usedCids
+                    <> checkCffFdSelectAndArray finding cff fdSelectOff fdArrayOff nGlyphs [(c, g) | c <- usedCids, Just g <- [lookupGid c]]
                 _ -> []
               usedGidErrs = case mNGlyphs of
-                Just nGlyphs ->
-                  [ finding Violation "cff" "使用 CID に対応する CharStrings が範囲外です" (Just "CFF") (Just c) (Just c) (Just ("<" <> tshow nGlyphs)) (Just (tshow c)) (Just (hexCode c))
-                  | c <- allCids,
-                    c >= nGlyphs
-                  ]
+                Just nGlyphs -> concatMap (checkUsedCid nGlyphs lookupGid) allCids
                 Nothing -> []
               _unused = nStrings
            in csErrs <> cidStructErrs <> usedGidErrs
@@ -486,6 +488,40 @@ checkBareCff finding cff usedCodes mExp =
     expCids = maybe [] (\fe -> [egSubsetGid g | g <- feGlyphs fe, egSubsetGid g /= 0]) mExp
     allCids = sortNub (usedCids <> expCids)
     lookupInt op entries = listToMaybe [v | (k, [Just v]) <- entries, k == op]
+    checkUsedCid nGlyphs lookupGid c = case lookupGid c of
+      Nothing ->
+        [finding Violation "cff" "使用 CID が CFF の charset にありません" (Just "CFF") (Just c) Nothing Nothing Nothing (Just (hexCode c))]
+      Just g
+        | g >= nGlyphs ->
+            [finding Violation "cff" "使用 CID に対応する CharStrings が範囲外です" (Just "CFF") (Just c) (Just g) (Just ("<" <> tshow nGlyphs)) (Just (tshow g)) (Just (hexCode c))]
+        | otherwise -> []
+
+{- | CID -> GID of the custom charset of a CID-keyed CFF (root ADR 0767).
+GID 0 is CID 0 and GIDs 1 to @nGlyphs - 1@ follow the charset of format 0,
+1, or 2; a CID listed for more than one glyph maps to the smallest GID.
+'Nothing' when the charset is absent, predefined (offset 0 to 2), of an
+unknown format, or runs out of bytes before it lists @nGlyphs - 1@ glyphs.
+-}
+cffCharsetCidToGid :: ByteString -> Maybe Int -> Int -> Maybe (Map.Map Int Int)
+cffCharsetCidToGid cff mOff nGlyphs = do
+  off <- mOff
+  guard (off > 2)
+  fmt <- u8 cff off
+  cids <- case fmt of
+    0 -> mapM (\i -> u16 cff (off + 1 + 2 * i)) [0 .. need - 1]
+    1 -> ranges u8 1 (off + 1) need []
+    2 -> ranges u16 2 (off + 1) need []
+    _ -> Nothing
+  Just (Map.fromListWith min (zip (0 : cids) [0 ..]))
+  where
+    need = max 0 (nGlyphs - 1)
+    ranges readLeft size pos remaining acc
+      | remaining <= 0 = Just (concat (reverse acc))
+      | otherwise = do
+          first <- u16 cff pos
+          nLeft <- readLeft cff (pos + 2)
+          let covered = take remaining [first .. first + nLeft]
+          ranges readLeft size (pos + 2 + size) (remaining - length covered) (covered : acc)
 
 parseCffHeader :: ByteString -> Either Text (ByteString, Int)
 parseCffHeader b = do
@@ -576,8 +612,11 @@ checkCffCharset finding cff mOff nGlyphs = case mOff of
           [ finding Violation "cff" "CFF の format 0 charset が短すぎます" (Just "CFF") Nothing Nothing Nothing Nothing Nothing
           | off + 1 + 2 * max 0 (nGlyphs - 1) > BS.length cff
           ]
-        Just 1 -> []
-        Just 2 -> []
+        Just f
+          | f == 1 || f == 2 ->
+              [ finding Violation "cff" "CFF の charset が短すぎます" (Just "CFF") Nothing Nothing Nothing Nothing Nothing
+              | isNothing (cffCharsetCidToGid cff mOff nGlyphs)
+              ]
         Just f -> [finding Violation "cff" ("未対応の CFF charset 形式です: " <> tshow f) (Just "CFF") Nothing Nothing Nothing Nothing Nothing]
         Nothing -> [finding Violation "cff" "CFF の charset を読めません" (Just "CFF") Nothing Nothing Nothing Nothing Nothing]
 
@@ -587,9 +626,9 @@ checkCffFdSelectAndArray ::
   Maybe Int ->
   Maybe Int ->
   Int ->
-  [Int] ->
+  [(Int, Int)] ->
   [Finding]
-checkCffFdSelectAndArray finding cff mFdSelect mFdArray nGlyphs usedCids =
+checkCffFdSelectAndArray finding cff mFdSelect mFdArray nGlyphs usedCidGids =
   case mFdArray of
     Nothing -> [finding Violation "cff" "CID-keyed CFF に FDArray がありません" (Just "CFF") Nothing Nothing Nothing Nothing Nothing]
     Just fdOff -> case readCffIndex cff fdOff of
@@ -605,10 +644,10 @@ checkCffFdSelectAndArray finding cff mFdSelect mFdArray nGlyphs usedCids =
                       if selOff + 1 + nGlyphs > BS.length cff
                         then [finding Violation "cff" "CFF の FDSelect format 0 が短すぎます" (Just "CFF") Nothing Nothing Nothing Nothing Nothing]
                         else
-                          [ finding Violation "cff" "CFF の FDSelect が FDArray の範囲外を指しています" (Just "CFF") (Just c) (Just c) (Just ("<" <> tshow nFds)) (Just (tshow fd)) (Just (hexCode c))
-                          | c <- usedCids,
-                            c < nGlyphs,
-                            Just fd <- [u8 cff (selOff + 1 + c)],
+                          [ finding Violation "cff" "CFF の FDSelect が FDArray の範囲外を指しています" (Just "CFF") (Just c) (Just g) (Just ("<" <> tshow nFds)) (Just (tshow fd)) (Just (hexCode c))
+                          | (c, g) <- usedCidGids,
+                            g < nGlyphs,
+                            Just fd <- [u8 cff (selOff + 1 + g)],
                             fd >= nFds
                           ]
                     Just 3 -> case u16 cff (selOff + 1) of
