@@ -170,6 +170,30 @@ naturalFieldDocument body = toStrictByteString (encodeTerm (TList [TInt abiVersi
 zeroSpanT :: Term
 zeroSpanT = TList [TInt 0, TInt 0, TInt 1]
 
+-- | Whether a decoding failed.
+isLeftE :: Either e a -> Bool
+isLeftE = either (const True) (const False)
+
+{- | The CBOR of documents the ABI does not take (root ADR 0738 I3), each
+with its name: a block or an inline of a retired tag of golem-doc.cddl,
+and a document of the ABI version before or after this one.
+-}
+rejectedDocuments :: [(String, BS.ByteString)]
+rejectedDocuments =
+  [("block tag " <> show t, doc [block body]) | (t, body) <- retiredBlocks]
+    <> [("inline tag " <> show t, doc [block (TList [TInt 10, TNull, TList [TList [TInt t, zeroSpanT, TList [text]]]])]) | t <- [1, 2, 3, 12, 13, 15]]
+    <> [("ABI version " <> show v, bytesOf (TList [TInt v, TInt 0, TList []])) | v <- [abiVersion - 1, abiVersion + 1]]
+  where
+    bytesOf = toStrictByteString . encodeTerm
+    doc bs = bytesOf (TList [TInt abiVersion, TInt 0, TList bs])
+    block body = TList [zeroSpanT, TNull, TNull, body]
+    text = TList [TInt 0, zeroSpanT, TString "a"]
+    retiredBlocks =
+      [ (0 :: Int, TList [TInt 0, TList [text]]),
+        (5, TList [TInt 5, TList [TList [TList [text]]]]),
+        (9, TList [TInt 9, TList [TList [TList [text]]]])
+      ]
+
 cbor :: TestTree
 cbor =
   testGroup
@@ -192,6 +216,20 @@ cbor =
             BS.writeFile path (encodeDocument document)
             readProcessWithExitCode exe ["--ci", "validate", "--cddl", "schema/golem-doc.cddl", "--cbor", path] ""
           assertEqual (out <> err) ExitSuccess code,
+      testCase "root ADR 0738 I3: retired tags and mismatched abiVersion are rejected by the decoder" $
+        mapM_ (\(name, bytes) -> assertBool name (isLeftE (decodeDocument bytes))) rejectedDocuments,
+      needsTool "cddl" cddlValidator $ \cddl ->
+        testCase "root ADR 0738 I3: retired tags and mismatched abiVersion are rejected by the cddl CLI" $ do
+          exe <- cddl
+          mapM_
+            ( \(name, bytes) -> do
+                (code, _, _) <- withSystemTempDirectory "golem-doc" $ \dir -> do
+                  let path = dir </> "rejected.cbor"
+                  BS.writeFile path bytes
+                  readProcessWithExitCode exe ["--ci", "validate", "--cddl", "schema/golem-doc.cddl", "--cbor", path] ""
+                assertBool name (code /= ExitSuccess)
+            )
+            rejectedDocuments,
       testCase "small integers use their shortest form" $
         BS.length (toStrictByteString (encodeTerm (TInteger 1))) @?= 1,
       testCase "ruby inside ruby is rejected by the decoder" $ do

@@ -14299,6 +14299,11 @@ ABI の変更には、次の四つを含める。
 CI の `changes` ジョブの `scripts/ci/abi-version.sh` は、直前のリリースのタグと比べて、CDDL と `Golem.Doc.Validate` がコメントと空白を除いて同じならバージョンも同じであり、違えばバージョンが一つ上がっていることを確かめる。
 直前のリリースが `v1.0.0` 以降なら、`scripts/ci/abi-version.sh` は、予告と patch の規則も確かめる。
 
+ABI のバージョンは、`Golem.Doc.IR` の `abiVersion`、`Golem.Plugin` の `abiVersion`、CDDL の `document` の規則の `abi-version` の三か所に書き、三つは同じ整数である（[root ADR 0738](adr/0738-design-and-validate-ir-and-plugin-abi.md)）。
+CI の `changes` ジョブの `scripts/ci/abi-version-agree.sh` は、リリースのタグがなくても、三つが一致することを確かめる。
+`Golem.Doc.Cbor` は `scripts/ci/abi-version.sh` の比較の対象にしない。
+符号化の変更は、生成した文書の CBOR の往復と CDDL の検証のテスト、廃止したタグと前後のバージョンを拒むテストで守る（[root ADR 0738](adr/0738-design-and-validate-ir-and-plugin-abi.md)）。
+
 ### 呼び出し規約
 
 ホストはプラグインに import を一切渡さず、時計、乱数、ファイル、ネットワークに触れさせない。

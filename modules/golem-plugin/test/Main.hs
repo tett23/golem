@@ -64,7 +64,22 @@ import Text.Printf (printf)
 SKIP without it (root ADR 0495).
 -}
 main :: IO ()
-main = defaultMainReportingSkips (const (testGroup "golem-plugin" [needsWat2wasm tests, lockTests, httpsTests, rootCertTests, responseTests, needsWat2wasm concurrencyTests, numberTests, needsWat2wasm dataTests, needsWat2wasm describeTests, needsWat2wasm checkDataTests, needsWat2wasm contextTests, needsWat2wasm blockTests, needsWat2wasm fuelTests, needsWat2wasm quoteFilterTests, needsWat2wasm manualTests]))
+main = defaultMainReportingSkips (const (testGroup "golem-plugin" [abiVersionTests, needsWat2wasm tests, lockTests, httpsTests, rootCertTests, responseTests, needsWat2wasm concurrencyTests, numberTests, needsWat2wasm dataTests, needsWat2wasm describeTests, needsWat2wasm checkDataTests, needsWat2wasm contextTests, needsWat2wasm blockTests, needsWat2wasm fuelTests, needsWat2wasm quoteFilterTests, needsWat2wasm manualTests]))
+
+{- | The three places of the ABI version (root ADR 0738 I1): the IR, the
+host, and the literal of the document rule of the CDDL of golem-doc.
+-}
+abiVersionTests :: TestTree
+abiVersionTests =
+  testCase "root ADR 0738 I1: IR.hs, Plugin.hs, and golem-doc.cddl share the same abiVersion" $ do
+    schema <- TIO.readFile "../golem-doc/schema/golem-doc.cddl"
+    let literal =
+          [ T.takeWhile (/= ',') rest
+          | line <- T.lines schema,
+            Just rest <- [T.stripPrefix "document = [abi-version: " line]
+          ]
+    literal @?= [T.pack (show Golem.Doc.IR.abiVersion)]
+    toInteger Golem.Plugin.abiVersion @?= toInteger Golem.Doc.IR.abiVersion
 
 wat :: FilePath -> IO Text
 wat name = TIO.readFile ("test/plugins/" <> name)

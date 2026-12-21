@@ -281,7 +281,7 @@ abi_set 2
 abi_change "a rule of the CDDL and one more version" 0
 abi_repo
 abi_cddl '; the IR\ndocument = { version: uint, title: tstr }\n'
-abi_change "a rule of the CDDL without a new version" 1 "1" "golem-doc.cddl"
+abi_change "root ADR 0738 I6: a rule of the CDDL without a new version" 1 "1" "golem-doc.cddl"
 abi_repo
 abi_cddl '; the IR\ndocument = { version: uint, title: tstr }\n'
 abi_set 3
@@ -291,7 +291,7 @@ abi_set 2
 abi_change "a new version without a change" 1 "2"
 abi_repo
 abi_validate '-- | The checks\nmodule Golem.Doc.Validate where\n\n{- | a block\ncomment -}\ncheck :: Int -> Bool\ncheck n = n >= 0 -- positive\n'
-abi_change "a check of Validate.hs without a new version" 1 "Validate.hs"
+abi_change "root ADR 0738 I6: a check of Validate.hs without a new version" 1 "Validate.hs"
 abi_repo
 abi_validate '-- | The checks, again\nmodule Golem.Doc.Validate where\n\n{- | another\nblock {- nested -} comment -}\ncheck :: Int -> Bool\ncheck n = n > 0 -- strictly positive\n'
 abi_change "a comment of Validate.hs" 0
@@ -410,6 +410,44 @@ abi_v1
 abi_version 1.0.1-rc1
 abi_new_abi
 abi_change "1.0.1-rc1: a prerelease of a patch keeps the ABI" 1 "patch"
+
+# ---------------------------------------------------------------- abi-version-agree.sh
+# (root ADR 0738 I1)
+
+AA=$WORK/abi-agree
+# aa_repo IR PLUGIN CDDL: the three places with these ABI versions
+aa_repo() {
+  rm -rf "$AA"
+  mkdir -p "$AA/modules/golem-doc/schema" "$AA/modules/golem-doc/src/Golem/Doc" "$AA/modules/golem-plugin/src/Golem"
+  printf 'module Golem.Doc.IR where\n\nabiVersion :: Int\nabiVersion = %s\n' "$1" >"$AA/modules/golem-doc/src/Golem/Doc/IR.hs"
+  printf 'module Golem.Plugin where\n\n-- | the version, as abiVersion = 99 in a comment\nabiVersion :: Word32\nabiVersion = %s\n' "$2" >"$AA/modules/golem-plugin/src/Golem/Plugin.hs"
+  printf '; the IR\ndocument = [abi-version: %s, file: uint64, blocks: [* block]]\n' "$3" >"$AA/modules/golem-doc/schema/golem-doc.cddl"
+}
+# aa_check NAME CODE [STDERR-WORD...]
+aa_check() {
+  aa_name=$1 aa_code=$2
+  shift 2
+  : >"$WORK/in"
+  run env GOLEM_ROOT="$AA" sh "$HERE/abi-version-agree.sh"
+  expect "abi-version-agree: $aa_name" "$aa_code"
+  for w in "$@"; do
+    if grep -qF -- "$w" "$WORK/err"; then ok; else ng "abi-version-agree: $aa_name: \"$w\" on stderr"; fi
+  done
+}
+aa_repo 9 9 9
+aa_check "root ADR 0738 I1: the three places agree" 0
+aa_repo 9 8 9
+aa_check "root ADR 0738 I1: Plugin.hs differs" 1 "9 in modules/golem-doc/src/Golem/Doc/IR.hs, 8 in modules/golem-plugin/src/Golem/Plugin.hs, 9 in"
+aa_repo 9 9 10
+aa_check "root ADR 0738 I1: golem-doc.cddl differs" 1 "10 in modules/golem-doc/schema/golem-doc.cddl"
+aa_repo 10 9 9
+aa_check "root ADR 0738 I1: IR.hs differs" 1 "10 in modules/golem-doc/src/Golem/Doc/IR.hs"
+aa_repo 9 9 9
+printf 'document = { version: uint }\n' >"$AA/modules/golem-doc/schema/golem-doc.cddl"
+aa_check "root ADR 0738 I1: golem-doc.cddl without the literal" 1 "golem-doc.cddl has no one rule"
+aa_repo 9 9 9
+rm "$AA/modules/golem-plugin/src/Golem/Plugin.hs"
+aa_check "root ADR 0738 I1: Plugin.hs missing" 1 "Plugin.hs has no one line"
 
 # ---------------------------------------------------------------- diagnostic-codes.sh
 # (docs/adr/0174-compatibility-promises-for-1-0.md)

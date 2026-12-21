@@ -38,6 +38,16 @@ tests =
             wire = TList [TList [spT, TNull, TNull, TList [TInteger 17, TString "M 0 0 L 2 0 L 2 2 Z", TString "pt", TString "left", TNull, TString "dusk"]]]
         blocksTerm [painted] @?= wire
         termBlocksE wire @?= Right [painted],
+      testCase "root ADR 0738 I5: multi-shape tag 17 decodes unambiguously" $ do
+        let body fields = TList [TList [spT, TNull, TNull, TList (TInt 17 : fields)]]
+            shapeOf = \case
+              Right [Block _ _ _ (PathBlock r)] -> Just (case r of PathNumber _ -> "number"; PathDeclared _ -> "declared"; PathPainted _ _ -> "painted")
+              _ -> Nothing
+            five = [TString "M 0 0 L 1 0", TString "mm", TString "left", TNull]
+        map (shapeOf . termBlocksE . body) [[TInt 3], five, five <> [TString "dusk"]] @?= [Just "number", Just "declared", Just ("painted" :: String)]
+        mapM_
+          (\fields -> shapeOf (termBlocksE (body fields)) @?= Nothing)
+          [[TString "M 0 0 L 1 0", TString "mm"], take 3 five, five <> [TString "dusk", TNull]],
       testCase "root ADR 0525: a path block of three fields is not read" $
         either (const True) (const False) (termBlocksE (TList [TList [spT, TNull, TNull, TList [TInteger 17, TString "M 0 0", TString "mm"]]])) @? "refused",
       testCase "root ADR 0525: the number of a path is 1 or more" $

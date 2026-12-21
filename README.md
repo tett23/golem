@@ -548,6 +548,7 @@ CI の所要時間の記録は `docs/ci-timings/` に置き、`scripts/ci/timing
 - `modules/` のプログラムが実行中に capability の数を変えないこと（`scripts/ci/rts-capabilities.sh`）。
 - すべてのテストのスイートが、(`x86_64`, `aws`)、(`x86_64`, `azure`)、(`aarch64`, `azure`) のアーキテクチャと実行機のクラウドの組のそれぞれに、時間の上限を一つずつ持つこと（`scripts/ci/suite-limits.sh --check`、[ADR 0292](./docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)、[root ADR 0532](./docs/adr/0532-limit-suite-times-by-architecture-and-cloud.md)）。
 - プラグインの ABI のバージョンが直前のリリースからの ABI の変更に合っていること（`scripts/ci/abi-version.sh`、[docs/adr/0052](./docs/adr/0052-plugin-abi-version-bump-rule.md)。直前のリリースが `v1.0.0` 以降なら、ABI の変更の予告と patch の規則も）。
+- プラグインの ABI のバージョンが `Golem.Doc.IR`、`Golem.Plugin`、CDDL の三か所で一致すること（`scripts/ci/abi-version-agree.sh`、[root ADR 0738](./docs/adr/0738-design-and-validate-ir-and-plugin-abi.md)）。
 - 直前のリリースが `v1.0.0` 以降なら、diagnostic のコードが 1.x の約束を守っていること（`scripts/ci/diagnostic-codes.sh`、[docs/adr/0174](./docs/adr/0174-compatibility-promises-for-1-0.md)）。
 
 スクリプトのテストは `scripts-linux` に分け、ビルドがその終わりを待たないようにしている（[docs/adr/0097](./docs/adr/0097-ci-same-path-before-build-and-env-check-runner.md)）。
