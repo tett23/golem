@@ -1,6 +1,6 @@
 # ADR 0765: `putLineKeeping` のバッチ更新化と空入力の高速経路による割当削減
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

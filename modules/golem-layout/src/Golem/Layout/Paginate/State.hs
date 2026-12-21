@@ -28,6 +28,10 @@ module Golem.Layout.Paginate.State
     putSlot,
     putLine,
     putLineKeeping,
+    putLines,
+    putLinesKeeping,
+    putLinesTake,
+    putLinesReserveFrom,
     putBlock,
     closePage,
     nextColumn,
@@ -304,21 +308,67 @@ putLine env = putLineKeeping env 0
 
 -- | A line, its notes in the room left after @reserve@ more grid lines of its block.
 putLineKeeping :: Env -> Int -> St -> LineBox -> St
-putLineKeeping env reserve st l =
-  let noteLines = sum (map nbLines (lbNotes l))
-      sep = if sNoteLines st == 0 && noteLines > 0 then envSeparator env else 0
-      room = cap env st - sUsed st - 1 - reserve - sNoteLines st - sep
-      (shown, pending) = splitNotes room (lbNotes l)
-   in st
-        { sSlots = (sUsed st, SLine (lbId l)) : sSlots st,
-          sUsed = sUsed st + 1,
-          sNoteLines = sNoteLines st + (if null shown && reserve > 0 then 0 else sep) + sum [c | (_, _, c) <- shown],
-          sNotes = reverseAppend shown (sNotes st),
-          sPendingNotes = reverseAppend pending (sPendingNotes st),
-          sLabels = reverseAppend (lbLabels l) (sLabels st),
-          sMarks = reverseAppend (lbMarks l) (sMarks st),
-          sHeadingOnly = False
-        }
+putLineKeeping env reserve st l = fst (placeRun env reserve 0 1 st [l])
+
+-- | Lines, as 'putLine' on each in turn (root ADR 0765).
+putLines :: Env -> St -> [LineBox] -> St
+putLines env = putLinesKeeping env 0
+
+-- | Lines, as 'putLineKeeping' on each in turn with one reserve (root ADR 0765).
+putLinesKeeping :: Env -> Int -> St -> [LineBox] -> St
+putLinesKeeping env reserve st ls = fst (placeRun env reserve 0 maxBound st ls)
+
+-- | The first @k@ lines, as 'putLine' on each, and the lines after them (root ADR 0765).
+putLinesTake :: Env -> Int -> St -> [LineBox] -> (St, [LineBox])
+putLinesTake env = placeRun env 0 0
+
+{- | Lines of a ruled block, as 'putLineKeeping' on each, the first keeping
+@reserve@ grid lines after it and each next one fewer (root ADR 0765).
+-}
+putLinesReserveFrom :: Env -> Int -> St -> [LineBox] -> St
+putLinesReserveFrom env reserve st ls = fst (placeRun env reserve 1 maxBound st ls)
+
+{- | Places at most @limit@ lines, the @j@-th keeping @reserve - j * step@
+grid lines after it, and gives the lines left (root ADR 0765). The fields
+a line changes are carried as arguments and the state is built once; the
+capacity of the column does not change while lines are placed. No line
+gives back the state itself.
+-}
+placeRun :: Env -> Int -> Int -> Int -> St -> [LineBox] -> (St, [LineBox])
+placeRun env reserve0 step limit st ls0
+  | limit <= 0 || null ls0 = (st, ls0)
+  | otherwise = go 0 reserve0 (sUsed st) (sNoteLines st) (sSlots st) (sNotes st) (sPendingNotes st) (sLabels st) (sMarks st) ls0
+  where
+    capacity = cap env st
+    separator = envSeparator env
+    go !n !reserve !used !noteLines !slots !notes !pending !labels !marks ls = case ls of
+      l : rest
+        | n < limit ->
+            let slots' = (used, SLine (lbId l)) : slots
+                labels' = if null (lbLabels l) then labels else reverseAppend (lbLabels l) labels
+                marks' = if null (lbMarks l) then marks else reverseAppend (lbMarks l) marks
+             in case lbNotes l of
+                  [] -> go (n + 1) (reserve - step) (used + 1) noteLines slots' notes pending labels' marks' rest
+                  bodies ->
+                    let lineNotes = foldl' (\acc nb -> acc + nbLines nb) 0 bodies
+                        sep = if noteLines == 0 && lineNotes > 0 then separator else 0
+                        room = capacity - used - 1 - reserve - noteLines - sep
+                        (shown, held) = splitNotes room bodies
+                        noteLines' = noteLines + (if null shown && reserve > 0 then 0 else sep) + foldl' (\acc (_, _, c) -> acc + c) 0 shown
+                     in go (n + 1) (reserve - step) (used + 1) noteLines' slots' (reverseAppend shown notes) (reverseAppend held pending) labels' marks' rest
+      _ ->
+        ( st
+            { sSlots = slots,
+              sUsed = used,
+              sNoteLines = noteLines,
+              sNotes = notes,
+              sPendingNotes = pending,
+              sLabels = labels,
+              sMarks = marks,
+              sHeadingOnly = False
+            },
+          ls
+        )
 
 -- | A heading: one block of n grid lines; the notes of its lines as in 'putLine'.
 putBlock :: Env -> St -> Int -> [LineBox] -> St

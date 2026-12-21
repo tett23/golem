@@ -91,6 +91,7 @@ import PhoneticSpec (phoneticTests)
 import PhysicalPaginateSpec (physicalPaginateTests)
 import PullInSpec (pullInTests)
 import PunctuationSpec (punctuationTests)
+import PutLinesSpec (putLinesTests)
 import RefNumberKeepSpec (refNumberKeepTests)
 import RubyAdjacentSpec (rubyAdjacentTests)
 import RuleAreaSpec (ruleAreaTests)
@@ -470,6 +471,7 @@ tests =
       nestedKagiTests,
       balanceColumnsTests,
       pageBreakingOptTests,
+      putLinesTests,
       emojiBoxClassTests,
       rubyAdjacentTests,
       testGroup "vertical orientation (golem-driver ADR 0015)" orientationTests,
