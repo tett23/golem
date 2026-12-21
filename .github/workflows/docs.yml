@@ -38,6 +38,16 @@ jobs:
           allow-links: true
           base: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           head: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      # .gitignore ignores .golem/cache/ at any depth and nothing else under
+      # .golem/ (docs/adr/0770-ignore-nested-golem-caches.md)
+      - name: "root ADR 0770 I1, I2: .golem/cache/ is ignored at any depth, .golem/redlines/ is not"
+        run: |
+          git check-ignore -q .golem/cache/x.bin
+          git check-ignore -q samples/math/types/.golem/cache/x.bin
+          if git check-ignore -q modules/golem-preflight/test/fixtures/redlines/broken/.golem/redlines/x.json; then
+            echo '.golem/redlines/ is ignored' >&2
+            exit 1
+          fi
 
   # A pull request that changes the specification or CONTRIBUTING updates a
   # manual too, or says that it does not need to with the trailer
