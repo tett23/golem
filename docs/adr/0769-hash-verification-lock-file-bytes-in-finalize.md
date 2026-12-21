@@ -1,6 +1,6 @@
 # ADR 0769: `golem suite-lock finalize` は検査用ロックのファイルのバイト列の SHA-256 を `verification-sha256` に書く
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 

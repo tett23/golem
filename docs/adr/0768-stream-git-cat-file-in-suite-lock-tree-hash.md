@@ -1,6 +1,6 @@
 # ADR 0768: `golem suite-lock tree-hash` は `git cat-file --batch` への書き込みと読み出しを同時に進める
 
-Status: proposed
+Status: accepted
 
 ## 文脈
 
