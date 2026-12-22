@@ -29,6 +29,7 @@ import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild, runBuildOn)
 import Golem.Cli.Cover (CoverOutput (..), coverCommand)
 import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
 import Golem.Cli.Help (aiHelpFooterDoc, runHelp, runNoArgs)
+import Golem.Cli.ListTargets (listTargets)
 import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Cli.NewFile (writeNew)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
@@ -87,7 +88,7 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 
 data Command
   = New FilePath Language Bool Bool
-  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath) [FilePath]
+  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath) [FilePath] Bool
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
@@ -195,7 +196,7 @@ targetOpt =
   where
     buildTarget arg
       | "pdf:" `isPrefixOf` arg = TargetNamedPdf <$> namedPdfTarget arg
-      | otherwise = choose "ターゲット" [("html", TargetHtml), ("epub", TargetEpub), ("text", TargetText), ("markdown", TargetMarkdown), ("pdf", TargetPdf), ("pdf-screen", TargetPdfScreen)] arg
+      | otherwise = choose "ターゲット" [(T.unpack (targetName t), t) | (t, _) <- targetCatalog] arg
 
 preflightTargetOpt :: Parser PdfOutputName
 preflightTargetOpt =
@@ -298,7 +299,7 @@ commands =
     ( commandGroup "コマンド:"
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
-        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> publicationOpt <*> galleyOpts <*> many (strOption (long "timings" <> metavar "FILE" <> help "ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く"))) "出力を build/ に書く"
+        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> publicationOpt <*> galleyOpts <*> many (strOption (long "timings" <> metavar "FILE" <> help "ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く")) <*> switch (long "list-targets" <> help "ビルドせずに、--target に書ける固定の名前の一覧を表示する（--format のほかのオプションは使わない）")) "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
         <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt) "入稿の前に PDF を検査する"
@@ -511,7 +512,8 @@ run = \case
   EmetCompile entryFile outputFile -> emetCompileRun entryFile outputFile
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
-  Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot publication galley timingsArgs
+  Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot publication galley timingsArgs listing
+    | listing -> listTargets (case fmt of Json -> True; Human -> False)
     | Just why <- galleyRefusal tgs sourceMap snapshot galley -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
     | snapshot, Just _ <- publication -> refuseOptions "golem build: --snapshot-stdin は --publication と使えません"
     | otherwise ->

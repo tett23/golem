@@ -41,6 +41,7 @@ import HalftoneSpec (halftoneTests)
 import KinsokuSetsSpec (kinsokuSetsTests)
 import KinsokuSpec (kinsokuTests)
 import LayoutMapSpec (layoutMapTests)
+import ListTargetsSpec (listTargetsTests)
 import LocaleSpec (localeTests)
 import MarkdownImportSpec (markdownImportTests)
 import MigrateSpec (migrateTests)
@@ -304,6 +305,7 @@ tests =
       frameSnapshotTests,
       galleyTests,
       layoutMapTests,
+      listTargetsTests,
       cffRandomTests,
       localeTests,
       rtsTests,
