@@ -1,7 +1,7 @@
 -- | CLI tests for @golem suite-lock@ (root ADR 0665).
 module SuiteLockCliSpec (suiteLockCliTests) where
 
-import Control.Monad (forM_)
+import Control.Monad (forM_, unless)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
@@ -22,6 +22,7 @@ import System.Environment (getEnvironment)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
+import System.Info (os)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 import System.Timeout (timeout)
 import Test.Tasty
@@ -218,36 +219,39 @@ suiteLockCliTests =
             (code, out, err) <- treeHashWithin30s dir
             assertEqual err ExitSuccess code
             out @?= T.unpack expected <> "\n",
+      -- The stand-in git is a shell script, which Windows does not run as
+      -- the git that golem starts, so the case runs on the other systems.
       testCase "root ADR 0768 I3: when git cat-file stops while object IDs are written, tree-hash prints no hash and exits 1" $
-        withSystemTempDirectory "golem-sl-0768" $ \dir -> do
-          let repo = dir </> "repo"
-              fakeBin = dir </> "bin"
-          createDirectory repo
-          createDirectory fakeBin
-          commitFiles repo (smallFiles 3500)
-          realGit <- findExecutable "git" >>= maybe (assertFailure "git is not on PATH") pure
-          let fakeGit = fakeBin </> "git"
-          writeFile fakeGit $
-            unlines
-              [ "#!/bin/sh",
-                "for a in \"$@\"; do",
-                "  if [ \"$a\" = cat-file ]; then head -c 1 >/dev/null; exit 0; fi",
-                "done",
-                "exec '" <> realGit <> "' \"$@\""
-              ]
-          getPermissions fakeGit >>= setPermissions fakeGit . setOwnerExecutable True
-          envVars <- getEnvironment
-          let path = maybe fakeBin ((fakeBin <> ":") <>) (lookup "PATH" envVars)
-              env' = ("PATH", path) : [kv | kv@(k, _) <- envVars, k /= "PATH"]
-          res <-
-            timeout
-              (30 * 1000000)
-              (readCreateProcessWithExitCode (proc "golem" ["suite-lock", "tree-hash", "--repo", repo, "--commit", "HEAD"]) {cwd = Just repo, env = Just env'} "")
-          case res of
-            Nothing -> assertFailure "golem suite-lock tree-hash did not finish in 30 seconds"
-            Just (code, out, err) -> do
-              assertEqual err (ExitFailure 1) code
-              out @?= "",
+        unless (os == "mingw32") $
+          withSystemTempDirectory "golem-sl-0768" $ \dir -> do
+            let repo = dir </> "repo"
+                fakeBin = dir </> "bin"
+            createDirectory repo
+            createDirectory fakeBin
+            commitFiles repo (smallFiles 3500)
+            realGit <- findExecutable "git" >>= maybe (assertFailure "git is not on PATH") pure
+            let fakeGit = fakeBin </> "git"
+            writeFile fakeGit $
+              unlines
+                [ "#!/bin/sh",
+                  "for a in \"$@\"; do",
+                  "  if [ \"$a\" = cat-file ]; then head -c 1 >/dev/null; exit 0; fi",
+                  "done",
+                  "exec '" <> realGit <> "' \"$@\""
+                ]
+            getPermissions fakeGit >>= setPermissions fakeGit . setOwnerExecutable True
+            envVars <- getEnvironment
+            let path = maybe fakeBin ((fakeBin <> ":") <>) (lookup "PATH" envVars)
+                env' = ("PATH", path) : [kv | kv@(k, _) <- envVars, k /= "PATH"]
+            res <-
+              timeout
+                (30 * 1000000)
+                (readCreateProcessWithExitCode (proc "golem" ["suite-lock", "tree-hash", "--repo", repo, "--commit", "HEAD"]) {cwd = Just repo, env = Just env'} "")
+            case res of
+              Nothing -> assertFailure "golem suite-lock tree-hash did not finish in 30 seconds"
+              Just (code, out, err) -> do
+                assertEqual err (ExitFailure 1) code
+                out @?= "",
       testCase "root ADR 0769 A1: finalize and verify both exit 0 for a verification lock with blank lines before its sections" $
         withSystemTempDirectory "golem-sl-0769" $ \dir -> do
           let verPath = dir </> "verification.lock.toml"
