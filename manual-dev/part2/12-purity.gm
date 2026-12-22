@@ -291,17 +291,15 @@ golem-typeset の [code: fixpoint] は、仮のページ番号で組み、組ん
 IO の中で回すのは一回の組版が [code: mapConcurrently] を使うからで、繰り返すかどうかは仮の値と組んだ結果だけで決まる。
 上限は golem-layout の [code: maxIterations] の 5 回で、収束しなければ G07021 のエラーにする。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-layout/adr/0003-pagination-and-s2.md]（golem-layout ADR 0003「改ページ、脚注、ページ番号の解決」）]
 
-### コンパイルの時点の IO
+### 実行ファイルに埋め込むファイル
 
-Template Haskell の [code: runIO] は、コンパイルの時点でファイルを読み、その中身を実行ファイルに埋め込む。
-golem-layout の [code: Golem.Layout.Hyphenation.EnUs] は、この方法で hyph-utf8 のパターンを埋め込んでいる。
-[code: addDependentFile] によって、ファイルが変わればモジュールがコンパイルし直される。
+Golem は、コンパイルの時点でファイルを読まない。
+実行ファイルに埋め込むファイルの中身は、[code: scripts/gen-embedded.sh] がファイルから生成してコミットしたモジュールが持つ（第[ref-number build-test]章）。
+golem-driver の [code: Golem.Driver.Version] はリポジトリの [code: VERSION] を、golem-evaluate の [code: Golem.Evaluate.Explain] は diagnostic のコードの説明を埋め込んでいる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
+golem-layout の [code: Golem.Layout.Hyphenation.EnUs] など、言語ごとの分綴のモジュールは、hyph-utf8 のパターンを埋め込んでいる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md]（root ADR 0779「分綴のパターンを、Template Haskell でなく、生成してコミットしたモジュールで埋め込む」）]
+ファイルが変わったのに生成し直していなければ、CI が止める。
 
-golem-driver の [code: Golem.Driver.Version] はリポジトリの [code: VERSION] を、golem-evaluate の [code: Golem.Evaluate.Explain] は diagnostic のコードの説明を埋め込んでいる。
-この二つは Template Haskell を使わず、[code: scripts/gen-embedded.sh] がファイルから生成してコミットしたモジュールを読む（第[ref-number build-test]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md]（docs/adr の ADR 0203「golem-driver の Template Haskell を、生成してコミットしたモジュールにする」）]
-ファイルが変わったのに生成し直していなければ、golem-driver のテストと CI が止める。
-
-どちらの方法でも、実行の時点では、これらは定数である。
+実行の時点では、これらは定数である。
 その値は ADR 0002 の言う「Golem 自身の版」（Golem 自身のバージョン）に含まれる。
 
 ## 出力の値を入力から作る
