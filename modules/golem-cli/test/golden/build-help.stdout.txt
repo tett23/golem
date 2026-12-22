@@ -2,9 +2,9 @@
                     [--marks japanese|western|none] [--no-notices] [-v|--verbose]
                     [--format human|json] [--font-approval] [--staging-dir DIR]
                     [--check-font-licenses] [--ktav PATH] [--ktav-state-dir DIR]
-                    [--source-map] [--snapshot-stdin] [--publication FILE]
-                    [--galley] [--show-redlines] [--galley-redlines FILE]
-                    [--timings FILE] [--list-targets]
+                    [--source-map] [--snapshot-stdin] [--no-output]
+                    [--publication FILE] [--galley] [--show-redlines]
+                    [--galley-redlines FILE] [--timings FILE] [--list-targets]
 
   出力を build/ に書く
 
@@ -25,6 +25,7 @@
   --ktav-state-dir DIR     ktav のカタログと取り込み済みフォントの状態ディレクトリ
   --source-map             PDF の隣に layout-map.json を出力する
   --snapshot-stdin         標準入力の revision と files を使って dev で試し組みする
+  --no-output              成果物を書かずに diagnostics だけを出す（--snapshot-stdin と使う）
   --publication FILE       出版プロファイルを指定し、固定した入力を照合する
   --galley                 [galley] を反映したゲラの PDF と対応表を build/galley に書く
   --show-redlines          ゲラの欄外に未解決の赤字を載せる

@@ -88,7 +88,7 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 
 data Command
   = New FilePath Language Bool Bool
-  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath) [FilePath] Bool
+  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath) [FilePath] Bool
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
@@ -299,7 +299,7 @@ commands =
     ( commandGroup "コマンド:"
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
-        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> publicationOpt <*> galleyOpts <*> many (strOption (long "timings" <> metavar "FILE" <> help "ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く")) <*> switch (long "list-targets" <> help "ビルドせずに、--target に書ける固定の名前の一覧を表示する（--format のほかのオプションは使わない）")) "出力を build/ に書く"
+        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> switch (long "no-output" <> help "成果物を書かずに diagnostics だけを出す（--snapshot-stdin と使う）") <*> publicationOpt <*> galleyOpts <*> many (strOption (long "timings" <> metavar "FILE" <> help "ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く")) <*> switch (long "list-targets" <> help "ビルドせずに、--target に書ける固定の名前の一覧を表示する（--format のほかのオプションは使わない）")) "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
         <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt) "入稿の前に PDF を検査する"
@@ -512,15 +512,16 @@ run = \case
   EmetCompile entryFile outputFile -> emetCompileRun entryFile outputFile
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
-  Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot publication galley timingsArgs listing
+  Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot noOutput publication galley timingsArgs listing
     | listing -> listTargets (case fmt of Json -> True; Human -> False)
     | Just why <- galleyRefusal tgs sourceMap snapshot galley -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
+    | Just why <- snapshotRefusal snapshot noOutput sourceMap approved stage ktav -> refuseOptions ("golem build: " <> why)
     | snapshot, Just _ <- publication -> refuseOptions "golem build: --snapshot-stdin は --publication と使えません"
     | otherwise ->
         validateTimingsPath timingsArgs >>= \case
           Left why -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
           Right timingsPath
-            | snapshot -> buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap
+            | snapshot -> buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap noOutput
             | approved /= isJust stage -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
             | otherwise -> withTimings profile timingsPath $ \obs ->
                 withPublication fmt publication $ \inputs -> do
@@ -533,7 +534,7 @@ run = \case
                             optTimings = obs
                           }
                   -- ktav checks the fonts of every build that no caller approves, the galley too (root ADR 0777)
-                  checked <- if approved then pure False else if checkFonts ktav then pure True else fontCheckConfigured "."
+                  checked <- if approved then pure False else if checkFonts ktav then pure True else fontCheckConfigured (diskFiles ".")
                   case stage of
                     Just dir -> runApprovedBuild dir fmt options
                     Nothing -> report fmt =<< (if checked then buildWithKtav ktav options else build options)
@@ -1015,8 +1016,13 @@ withTimings profile (Just outPath) k = do
           TIO.hPutStrLn stderr ("golem build: 計測ファイルを書けません: " <> T.pack (takeWhile (/= '\n') (show err)))
           pure (if exitCode == ExitSuccess then ExitFailure 1 else exitCode)
 
-buildSnapshot :: Profile -> Maybe FilePath -> [Target] -> CropMarks -> Bool -> Bool -> Format -> Bool -> IO ExitCode
-buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap
+{- | golem build --snapshot-stdin (root ADR 0674): the PDF in dev from the
+unsaved files; with --no-output its diagnostics alone (root ADR 0776). A
+book that asks for the check by ktav gets no PDF of a trial, which nothing
+checks.
+-}
+buildSnapshot :: Profile -> Maybe FilePath -> [Target] -> CropMarks -> Bool -> Bool -> Format -> Bool -> Bool -> IO ExitCode
+buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap noOutput
   | profile /= Dev = refuse 2 "--snapshot-stdin は --profile prod と使えません"
   | tgs /= [TargetPdf] = refuse 2 "--snapshot-stdin は --target pdf と使います"
   | otherwise =
@@ -1024,11 +1030,37 @@ buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap
         Left why -> refuse 1 why
         Right snap -> withTimings profile timingsPath $ \obs -> do
           let base = buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose
-          r <- build base {optFiles = snapshotFiles snap (optFiles base), optTimings = obs}
+              files = snapshotFiles snap (optFiles base)
+              options = base {optFiles = files, optTimings = obs}
+          -- the manifest of the disk or the unsaved one
+          checked <- if noOutput then pure False else (||) <$> fontCheckConfigured (optFiles base) <*> fontCheckConfigured files
+          r <-
+            if checked
+              then uncheckedTrial snap
+              else (if noOutput then buildWithoutOutput else build) options
           let revision d = d {diagFacts = diagFacts d <> [("revision", FactInt (toInteger (snapRevision snap)))]}
           report fmt r {brDiagnostics = map revision (brDiagnostics r)}
   where
     refuse code why = TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure code)
+    uncheckedTrial snap = do
+      let why = "フォントの使用を ktav で確かめる本では、試し組みの PDF を書けません。diagnostics だけを出すには --no-output を付けます"
+      text <- maybe "" TE.decodeUtf8Lenient <$> readSnapshotFile (Just snap) "." "manifest.toml"
+      pure (BuildResult [diagnostic "G08126" Error (mkSpan (FileId 0) 0 0) why] (Map.singleton (FileId 0) (SourceInfo "manifest.toml" (mkLineIndex text))) [])
+
+{- | Why the options of a trial build are refused before standard input is
+read (root ADR 0776), exit code 2. A trial checks no font, so it takes none
+of the options that ask for a check.
+-}
+snapshotRefusal :: Bool -> Bool -> Bool -> Bool -> Maybe FilePath -> FontLicenseOptions -> Maybe T.Text
+snapshotRefusal snapshot noOutput sourceMap approved stage ktav
+  | noOutput && not snapshot = Just "--no-output は --snapshot-stdin と使います。保存した原稿を書き出さずに検査するには golem check を使います"
+  | noOutput && sourceMap = Just "--no-output は対応表を書かないので --source-map と使えません"
+  | snapshot && approved = withSnapshot "--font-approval"
+  | snapshot && isJust stage = withSnapshot "--staging-dir"
+  | snapshot && checkFonts ktav = withSnapshot "--check-font-licenses"
+  | otherwise = Nothing
+  where
+    withSnapshot name = Just ("--snapshot-stdin は " <> name <> " と使えません")
 
 {- | golem kinsoku (root ADR 0417): the kinsoku and the hanging punctuation
 of the nearest project upwards from the path, resolved from its style.toml

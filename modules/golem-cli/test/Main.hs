@@ -30,7 +30,7 @@ import Data.Text.IO qualified as TIO
 import EmetCompileSpec (emetCompileTests)
 import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
-import FrameSnapshotSpec (frameSnapshotTests)
+import FrameSnapshotSpec (frameSnapshotTests, noOutputTests)
 import GalleySpec (galleyTests)
 import Golem.Driver.Version (golemVersion)
 import Golem.Evaluate.Explain (catalog)
@@ -303,6 +303,7 @@ tests =
       markdownImportTests,
       kinsokuSetsTests,
       frameSnapshotTests,
+      noOutputTests,
       galleyTests,
       layoutMapTests,
       listTargetsTests,

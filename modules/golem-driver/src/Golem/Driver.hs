@@ -15,6 +15,7 @@ module Golem.Driver
     defaultOptions,
     BuildResult (..),
     build,
+    buildWithoutOutput,
     buildWithFontApproval,
     buildWithFontApprovalAndPublish,
     PlannedFont (..),
@@ -561,6 +562,13 @@ build opts = withOutputLock (optRoot opts) $ do
             pure ()
         _ -> cleanDir dir
   pure result
+
+{- | The diagnostics of the build of the PDF for print, set and kept in
+memory: nothing under the root is written or removed, and the output
+folders are not looked at (root ADR 0776).
+-}
+buildWithoutOutput :: BuildOptions -> IO BuildResult
+buildWithoutOutput opts = (\(result, _, _, _) -> result) <$> buildCore Nothing True opts {optTargets = Just [TargetPdf]}
 
 data FontApproval = FontApproval
   { approvalStage :: !FilePath,

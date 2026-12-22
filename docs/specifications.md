@@ -10382,6 +10382,19 @@ HTML と EPUB は、`@frame` の位置に中身を一度だけ書き、続きの
 dev で PDF だけを組むためのものなので、`--profile prod` と併用したときと、ターゲットを `--target pdf` 一つだけにしていないときは、使い方の誤りとして終了コード 2 で終える。
 標準入力を読めないときは、終了コード 1 で終える。
 
+試し組みは、組んだ PDF を `build/pdf/` に書く。
+`--no-output` を足すと、同じ入力を同じように組んで diagnostics だけを返し、プロジェクトのフォルダの中には何も書かず、何も消さない（[root ADR 0776](adr/0776-try-a-snapshot-without-writing-output.md)）。
+終了コードは、エラーの diagnostic があれば 1、無ければ 0 である。
+diagnostics は `--no-output` の無いときと同じで、書く先の状態だけで決まる G08013、G08104、G08136 と、書き込みの失敗だけは出さない。
+`--no-output` は、`--snapshot-stdin` が無いときと、`--source-map` を付けたときは使えない。
+`--timings` とは一緒に使える。
+
+試し組みは、フォントの使用を確かめない。
+そのため、`--snapshot-stdin` は、`--no-output` の有無によらず、`--font-approval`、`--staging-dir`、`--check-font-licenses` と一緒には使えない。
+ディスクか標準入力の `manifest.toml` に `check = "ktav"` があれば、`--no-output` の無い試し組みは、組まずに G08126 を `manifest.toml` の先頭に出し、終了コード 1 で終える。
+`--no-output` の試し組みは、成果物を書かないので、`check = "ktav"` があっても ktav を呼ばずに組む。
+使えないオプションの組は、標準入力を読む前に、終了コード 2 で拒む。
+
 `frame` は組み込みのブロックコマンドの名前なので、プラグインが `frame` という名前のブロックコマンドを定義すると、ほかの組み込みの名前と同じ diagnostic になる。
 
 マスターページが置くフレームのうち、そのページのマスターページかマニフェストの章の項目の `body-frame` に挙げたフレームは、本文を流し込むフレーム（原稿の統計の「マスターフレーム」）になる（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)、「マスターフレーム」の節）。
@@ -14884,7 +14897,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)） |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin [--no-output]] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--snapshot-stdin` は、まだ保存していない原稿と設定を標準入力から読んで PDF を試し組みし、`--no-output` を足すと成果物を書かずに diagnostics だけを返す（[root ADR 0776](adr/0776-try-a-snapshot-without-writing-output.md)）。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)） |
 | `golem build --list-targets [--format human\|json]` | ビルドせずに、`--target` に書ける固定の名前の一覧を標準出力に書く（[root ADR 0774](adr/0774-list-build-targets-as-json.md)）。「[ターゲットの一覧](#ターゲットの一覧)」の節を参照 |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |

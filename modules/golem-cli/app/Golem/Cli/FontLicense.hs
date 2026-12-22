@@ -14,8 +14,8 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
+import Golem.Project.Files (Files (..))
 import Golem.Project.Manifest (manifestCheckFontLicenses, parseManifest)
-import Golem.Project.Paths (resolveInRoot)
 import Golem.Syntax (Diagnostic, FileId (..), Severity (Error), diagnostic, mkSpan)
 import System.FilePath ((</>))
 #if !defined(mingw32_HOST_OS)
@@ -49,12 +49,13 @@ data FontLicenseOptions = FontLicenseOptions
     ktavStateDirectory :: !(Maybe FilePath)
   }
 
-fontCheckConfigured :: FilePath -> IO Bool
-fontCheckConfigured root =
-  resolveInRoot root "manifest.toml" >>= \case
+-- | Whether manifest.toml, as the files of the project are read, asks for the check by ktav.
+fontCheckConfigured :: Files -> IO Bool
+fontCheckConfigured files =
+  filesResolve files "manifest.toml" >>= \case
     Left _ -> pure False
     Right path -> do
-      readResult <- Exception.try @Exception.IOException (BS.readFile (root </> path))
+      readResult <- Exception.try @Exception.IOException (filesRead files path)
       pure $ either (const False) (either (const False) manifestCheckFontLicenses . parseManifest (FileId 0) . TE.decodeUtf8Lenient) readResult
 
 failure :: Text -> Diagnostic
