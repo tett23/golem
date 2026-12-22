@@ -38,7 +38,8 @@ $ gh run rerun <実行の ID> --failed
 + セキュリティ監査をする。前の監査からの変更を中心に、信頼できない入力（原稿、TOML、画像、フォント、CSL-JSON、プラグイン、シンボリックリンク）と CI のワークフローを調べ、結果を [code: docs/audits/<日付>-security-audit.md] に記録して [code: main] に入れる。
 + バージョンを上げるプルリクエストを作る。[code: VERSION] を新しいバージョン（例：[code: 0.1.0-rc1]）に書き換え、識別子を除いた [code: X.Y.Z] を全パッケージの cabal ファイルの [code: version] に書く。CI の [code: release-scripts] ジョブが、二つの一致を検査する。[code: VERSION] を書き換えた後に [code: sh scripts/gen-embedded.sh] を走らせ、生成し直した [code: modules/golem-driver/src/Golem/Driver/Version/Embedded.hs] も同じプルリクエストに入れる。
 + プルリクエストを [code: main] にマージする。
-+ マージしたコミットに、[code: v] に [code: VERSION] の内容を続けたタグ（例：[code: v0.1.0-rc1]）を付けて push する。
++ マージしたコミットで、[code: release.yml] の [code: workflow_dispatch] の実行が成功したことを確かめる。
++ 確かめたコミットに、[code: v] に [code: VERSION] の内容を続けたタグ（例：[code: v0.1.0-rc1]）を付けて push する。
 + [code: release.yml] が、配布物を作って検査し、下書きのリリースを作る。プレリリースのタグでは、プレリリースの印が付く。
 + 下書きのリリースノートを読み、分類やまとめ方がおかしければ手で直す。
 + GitHub の Releases の画面で、下書きを公開する。
@@ -55,11 +56,15 @@ ABI を変えたリリースの後は、その予告を互換性の文書から�
 タグと [code: VERSION] が一致しないとき、タグのコミットが [code: main] に含まれないときは、ワークフローの [code: version] ジョブが失敗し、リリースは作られない。
 
 配布物を作って検査するところまでを試すときは、[code: workflow_dispatch] から起動する。
-このときはリリースを作らない。
+このときはリリースを作らないが、[code: notes] は走り、AI の API を使う。
 
 ```sh
 $ gh workflow run release.yml --ref <ブランチ>
 ```
+
+タグを付ける前には、タグを付けるコミットを指すブランチから起動し、成功したことを確かめる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0781-restore-the-release-workflow.md]（docs/adr の ADR 0781「配布物を作れなくなったリリースのワークフローを直し、週に一度動かして壊れたことに気づく」）]
+[code: release.yml] は週に一度、[code: schedule] でも [code: main] の上で走り、配布の手順が壊れたことを知らせる。
+この実行は [code: ci]、[code: determinism]、[code: notes]、[code: release] を走らせないので、タグの前の確かめの代わりにはならない。
 
 ## release.yml のジョブ
 
@@ -125,7 +130,7 @@ GMP のソースを添えるのは、GMP が LGPL-3.0 であり、三つの実�
 | [code: golem] | 実行ファイル |
 | [code: LICENSE] | Golem のライセンス（MIT） |
 | [code: THIRD_PARTY_LICENSES/] | 静的にリンクしたものと同梱したデータのライセンスの文書 |
-| [code: BUILDINFO] | ビルドしたコミットと環境 |
+| [code: BUILDINFO] | ビルドしたコミットと環境、リンクした wasmtime、sofel、emet、GMP の版 |
 
 [code: THIRD_PARTY_LICENSES/] に入れるものは、実行ファイルのリンクマップから決める（第[ref-number fixtures]章）。
 同じソースから同じバイト列の実行ファイルが得られること（再現可能なビルド）は、今は求めない。

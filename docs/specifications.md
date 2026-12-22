@@ -2546,11 +2546,22 @@ golem-driver のテストに使う Golem プロジェクトは、`examples/drive
 二冊の原稿は、`scripts/fixtures/fetch-public-domain.sh` が Project Gutenberg と青空文庫の原文から作る（[root ADR 0023](adr/0023-fixture-converters-without-python.md)）。
 `examples/driver/` の本と `pd/` の十冊は、二冊の `fonts/` からフォントを写して組む（`examples/prepare.sh`、`scripts/fixtures/copy-fonts.sh`）。
 
-見本の本の一覧は、`samples/books.tsv` である。
-一覧はタブで区切った表で、一行目は列の名前の行 `path`、`title`、`contents`、`checks` であり、二行目からは見本の本ごとに一行を持つ。
+見本の本の一覧は、二つある（[root ADR 0781](adr/0781-restore-the-release-workflow.md)）。
+`samples/books.tsv` は、リリースの zip に PDF を入れる本の一覧である。
+`samples/books-excluded.tsv` は、zip に入れないディレクトリの一覧である（以下、**除く一覧**）。
+
+`books.tsv` はタブで区切った表で、一行目は列の名前の行 `path`、`title`、`contents`、`checks` であり、二行目からは見本の本ごとに一行を持つ。
 `path` は `samples/` からの見本の本のディレクトリのパス、`title` は本の題、`contents` はどんな内容の本かを書いた一文、`checks` はその PDF で何を確かめられるかを書いた一文である。
-見本の本を足したり消したりするときは、同じ変更で一覧も直す。
-一覧は、リリースに添える見本の本の zip の README の元になる（「[見本の本の zip](#見本の本の-zip)」の節）。
+`books.tsv` は、リリースに添える見本の本の zip の README の元になる（「[見本の本の zip](#見本の本の-zip)」の節）。
+
+除く一覧もタブで区切った表で、一行目は列の名前の行 `path` と `reason` であり、二行目からは除くディレクトリごとに一行を持つ。
+`path` は `samples/` からのディレクトリのパス、`reason` は zip に入れない理由を書いた一文である。
+行のパスにある見本の本と、その下にある見本の本は、`books.tsv` に行がなくてよい。
+除く一覧の行の下にあっても、`books.tsv` に行のある本は zip に入れる（`monet-catalog/binding-examples/` の二冊など）。
+除くのは、『Emet プログラミング入門』の表紙とカバー（`emet-book/cover`）、同じ本の本文が引く例（`emet-book/examples`）、再配布できない ICC プロファイルが要る『水面の庭』（`monet-catalog`）である。
+
+見本の本を足したり消したりするときは、同じ変更で、二つの一覧のどちらかも直す。
+二つの一覧とディレクトリの食い違いは、`sample-books.sh --check` が見つける（「[見本の本の zip](#見本の本の-zip)」の節）。
 
 ### 見た目の回帰テスト
 
@@ -16054,7 +16065,8 @@ GMP のソースを添えるのは、GMP が LGPL-3.0 であり、三つの実�
 `THIRD_PARTY_LICENSES/` に入れるものは、固定の一覧ではなく、実行ファイルのリンクマップから決める（[docs/adr/0007](adr/0007-third-party-licenses.md)）。
 ビルドのスクリプトは、リンカーにリンクマップを書かせる。
 `scripts/release/link-components.sh` は、実行ファイルに入ったアーカイブを一つずつ、ライセンスの文書を持つ構成要素に対応させる。
-構成要素は、Haskell のパッケージ、GHC、GMP、wasmtime、Alpine のパッケージ、compiler-rt である。
+構成要素は、Haskell のパッケージ、GHC、GMP、wasmtime、sofel、emet、Alpine のパッケージ、compiler-rt である。
+sofel と emet に対応させるのは、`third_party/sofel/<向け>/lib/libsofel_capi.a` と `third_party/emet/<向け>/lib/libemet.a` だけである（[root ADR 0781](adr/0781-restore-the-release-workflow.md)）。
 対応の付かないアーカイブが一つでもあれば、配布物を作らずに止まる。
 リンクマップによらず、golem-unicode の注記はいつも `THIRD_PARTY_LICENSES/golem-unicode/` に入れる（[docs/adr/0411](adr/0411-segment-graphemes-and-words-in-haskell.md)）。
 注記は、golem-unicode が実装に倣った libgrapheme 3.0.0 の ISC ライセンスと、表の元にした Unicode 17.0.0 のデータの Unicode License である。
@@ -16063,7 +16075,14 @@ GMP のソースを添えるのは、GMP が LGPL-3.0 であり、三つの実�
 
 - Linux の GHC が RTS に同梱する libffi（`libCffi.a`）は、構成要素 `ghc-libffi` として、`licenses/ghc-libffi/` にコミットした文書を使う。
 - Alpine のパッケージの文書は、そのパッケージの `-doc` から取り、入っていないものだけをリポジトリの `licenses/alpine/` に置く。
+- sofel の文書は、`scripts/fetch-sofel.sh` が用意したディレクトリから `sofel/` に写す。中身は、sofel のライセンスと第三者の注記、リンクした Rust の標準ライブラリの文書である。
+- emet の文書は、`scripts/fetch-emet.sh` が用意したディレクトリから `emet/` と `mimoid/` に写す（[root ADR 0781](adr/0781-restore-the-release-workflow.md)）。`emet/` には、emet の `LICENSE`、大文字と小文字の対応の表の元にした Unicode 17.0.0 のデータの `Unicode-LICENSE.txt`、リンクした Rust の標準ライブラリの文書 `rust/` を入れる。`mimoid/` には、emet が含む mimoid の `mimoid-LICENSE` を入れる。
 - `libwasmtime.a` に入った Rust のクレート、Rust の標準ライブラリ、compiler-rt の文書は、wasmtime のバージョンごとに `scripts/wasmtime-licenses.sh` で `licenses/wasmtime-v<バージョン>/` に生成してコミットする。
+
+sofel と emet の Rust の標準ライブラリの文書は、配布物を作るときだけ要るので、`GOLEM_SOFEL_LICENSES=1` と `GOLEM_EMET_LICENSES=1` を付けて用意のスクリプトを動かしたときに置く。
+二つは違う版の Rust で組み、文書の内容も違うので、それぞれの文書を入れる。
+sofel、emet、mimoid の文書が一つでも無ければ、`scripts/release/licenses.sh` は失敗する。
+`licenses.sh` は、`THIRD_PARTY_LICENSES/README` に、直下のすべてのディレクトリの項目を書く（[root ADR 0781](adr/0781-restore-the-release-workflow.md)）。
 
 wasmtime の文書は、リリースのたびに照合する。
 照合するのは、`libwasmtime.a` のシンボルとパニックの位置から取り出したクレートの一覧と、C のオブジェクトの一覧であり、文書に載っていないものがあれば止まる。
@@ -16075,6 +16094,8 @@ wasmtime の文書は、リリースのたびに照合する。
 配布物でも、同じバージョンの Golem に同じ入力を与えれば、同じ出力が得られる。
 一方、同じソースから同じバイト列の実行ファイルが得られること（再現可能なビルド）は、今は求めない（予定は [docs/roadmap.md](roadmap.md) にある）。
 その代わりに、`BUILDINFO` にビルドの環境を記録し、来歴の証明でどのワークフローがどのコミットから作ったかを検証できるようにする。
+`BUILDINFO` は、リンクした wasmtime、sofel、emet、GMP の版も書く。
+`sofel:` と `emet:` の行の値は、用意したディレクトリの `VERSION` の中身で、コミットとソースの SHA-256 を含む（[root ADR 0781](adr/0781-restore-the-release-workflow.md)）。
 
 ### リリースの手順
 
@@ -16084,7 +16105,22 @@ wasmtime の文書は、リリースのたびに照合する。
 リリースは、`.github/workflows/release.yml` のワークフローが作る。
 `v` で始まるタグの push で起動したときは、配布物を作り、検査し、下書きのリリースを作る。
 `workflow_dispatch` で起動したときは、配布物を作って検査し、リリースノートを書くところまでを行う。
-公開の操作は、どちらの場合もワークフローでは行わない。
+公開の操作は、どの場合もワークフローでは行わない。
+
+release.yml は、週に一度、月曜の 15:17 UTC にも、`schedule` で `main` の上で動く（[root ADR 0781](adr/0781-restore-the-release-workflow.md)）。
+配布の手順が壊れたことに、タグを付ける前に気づくためである。
+`schedule` の実行では、`version`、`build`、`smoke`、`wasm`、`samples` を、タグの push と同じ手順で走らせる。
+`ci` は、同じ検査が `main` への push のたびに走っているので省く。
+`notes` は、AI の API を使うので省く。
+`determinism` は `ci` の結果を要するので走らず、`release` はタグの push でだけ走る。
+失敗したジョブは、ほかの定期の CI と同じく `ci-failure.yml` が issue にする（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)）。
+
+タグを付ける前には、そのコミットで `workflow_dispatch` の実行が成功したことを確かめる。
+`schedule` の実行は出力の決定性を比べないので、代わりにはならない。
+
+配布物のビルドは、CI と同じ用意のスクリプトで wasmtime、sofel、emet を用意する（[root ADR 0781](adr/0781-restore-the-release-workflow.md)）。
+Linux では、Alpine のコンテナに rustup が無いので、sofel と emet を musl の向けにコンテナの外で作り、コンテナの中のビルドがそれを使う。
+`ci.yml` の `build` と `wasm` のジョブが動かす `scripts/fetch-*.sh` の集まりと、リリースの側が動かす集まりが同じであることは、`scripts/ci/test.sh` が確かめる。
 
 リリースの smoke ジョブは、三つのプラットフォームのアーカイブを展開し、中の `golem` でフォントの外部承認を試す。
 Linux では、ランナーのほかに alpine と debian:stable-slim のコンテナでも同じ検査をする（[root ADR 0593](adr/0593-distribute-font-approval-cli.md)）。
@@ -16110,7 +16146,7 @@ wasm の版の配布物 `golem-<タグ>-wasm32-wasi.tar.gz` は、ジョブ `was
 配布物の名前は `golem-*.tar.gz` に当たるので、`SHA256SUMS`、来歴の証明、下書きのリリースに、ほかの配布物と同じ規則で入る。
 
 `THIRD_PARTY_LICENSES/` には、次のもののライセンスを入れる。
-wasm の GHC の RTS と boot のパッケージ、Hackage のパッケージ、golem-unicode が倣った libgrapheme と Unicode のデータ、sofel、hyph-utf8、zlib、wasi-sdk の wasi-libc、libc++、libc++abi、compiler-rt、libffi-wasm、GMP である。
+wasm の GHC の RTS と boot のパッケージ、Hackage のパッケージ、golem-unicode が倣った libgrapheme と Unicode のデータ、sofel、emet、mimoid、hyph-utf8、zlib、wasi-sdk の wasi-libc、libc++、libc++abi、compiler-rt、libffi-wasm、GMP である。
 
 ライセンスの文書の扱いには、wasm の版に固有の決まりがある。
 
@@ -16123,7 +16159,7 @@ wasm の GHC の RTS と boot のパッケージ、Hackage のパッケージ、
 次のどれかに当たれば、ジョブは失敗し、`release` は走らない。
 
 - 最上位のディレクトリに `golem.wasm`、`LICENSE`、`README`、`THIRD_PARTY_LICENSES/` がない。
-- `THIRD_PARTY_LICENSES/` に、wasm の GHC と RTS、boot のパッケージ（`base`、`ghc-prim`、`ghc-bignum`、`ghc-internal`）、golem-unicode の注記（libgrapheme と Unicode のデータ）、sofel、hyph-utf8、zlib（`zlib-clib`）、wasi-libc、libc++、GMP の文書がない。
+- `THIRD_PARTY_LICENSES/` に、wasm の GHC と RTS、boot のパッケージ（`base`、`ghc-prim`、`ghc-bignum`、`ghc-internal`）、golem-unicode の注記（libgrapheme と Unicode のデータ）、sofel、emet、mimoid、hyph-utf8、zlib（`zlib-clib`）、wasi-libc、libc++、GMP の文書がない。
 - `.sha256` がアーカイブの SHA-256 と違う。
 
 この検査は `workflow_dispatch` でも走るので、タグを打つ前に確かめられる。
@@ -16137,15 +16173,28 @@ README は、本ごとに、そのタグの GitHub の原稿のディレクト�
 zip を作るのは、`scripts/release/sample-books.sh` である。
 呼び出しは `sh scripts/release/sample-books.sh [--keep-going] <samples のディレクトリ> <golem> <タグ> <出力のディレクトリ>` で、スクリプトは次の順に動く。
 
-1. `<samples のディレクトリ>/books.tsv` の `path` の集まりと、`<samples のディレクトリ>` の下で `manifest.toml` を持つディレクトリの集まりを比べる。どちらも空なら、添える本がないと標準エラーに書き、終了コード 1 で終わる。違えば、片方にしかないパスを標準エラーに書き、終了コード 1 で終わる。
+1. `<samples のディレクトリ>` の二つの一覧と、その下で `manifest.toml` を持つディレクトリの集まりを比べる。`books.tsv` に行がなく、`manifest.toml` を持つディレクトリもなければ、添える本がないと標準エラーに書き、終了コード 1 で終わる。食い違いがあれば、そのパスを標準エラーに書き、終了コード 1 で終わる。
 2. `<samples のディレクトリ>` の直下のディレクトリにある準備のスクリプト（`*/prepare.sh` と `*/prepare-fonts.sh`）を、パスの順にすべて動かす。一つでも失敗すれば、終了コード 1 で終わる。
-3. 一覧の行の順に、見本の本ごとに、そのディレクトリで `<golem> build --target pdf` を動かす。
+3. `books.tsv` の行の順に、見本の本ごとに、そのディレクトリで `<golem> build --target pdf` を動かす。
 4. 終了コードが 0 でない本と、`build/pdf/` の PDF がちょうど一つでない本を、組めない本として標準エラーに書く。`--keep-going` を渡さないときは、最初の組めない本で zip を作らずに終了コード 1 で終わる。
 5. 各本の PDF を、zip の `golem-samples-<タグ>/<名前>.pdf` に入れる。`<名前>` は、`path` の `/` を `-` に替えたものである（`math/category` は `math-category.pdf`）。
-6. zip の `golem-samples-<タグ>/README.md` を一覧から作る。README は、一覧の行の順に、本ごとに、題、PDF のファイルの名前、内容、確かめられること、原稿へのリンクを書く。
+6. zip の `golem-samples-<タグ>/README.md` を `books.tsv` から作る。README は、`books.tsv` の行の順に、本ごとに、題、PDF のファイルの名前、内容、確かめられること、原稿へのリンクを書く。
 7. 同じ入力から同じバイト列の zip を作る。zip に入れる各ファイルを、モード 644、時刻 1980-01-01 00:00 UTC にし、名前で整列した一覧を `zip -X -D -@` に渡す。zip は、ディレクトリのエントリーと余分な属性を持たない。
 
-スクリプトは、始めに `<出力のディレクトリ>` の前の zip を消す。
+手順 1 の食い違いは、次のどれかである（[root ADR 0781](adr/0781-restore-the-release-workflow.md)）。
+除く一覧のファイルが無ければ、除くディレクトリは無いものとする。
+
+- `books.tsv` に行があり、`manifest.toml` の無いパス。
+- `manifest.toml` を持ち、`books.tsv` に行がなく、除く一覧のどの行のパスとも一致せず、その下にもないパス。
+- 除く一覧に行があり、ディレクトリの無いパス。
+- 二つの一覧の両方に行のあるパス。
+
+`sh scripts/release/sample-books.sh --check <samples のディレクトリ>` は、手順 1 だけを行う。
+準備のスクリプトと golem を動かさず、zip を作らない。
+二つの一覧が正しければ、何も出さずに終了コード 0 で終わる。
+プルリクエストの CI では、ジョブ `release-scripts` が `samples/` に `--check` を動かす。
+
+スクリプトは、`--check` でなければ、始めに `<出力のディレクトリ>` の前の zip を消す。
 そのため、終了コードが 0 でないときに `<出力のディレクトリ>` にある zip は、`--keep-going` で作ったものだけである。
 
 `--keep-going` は、組めない本があっても止まらずに残りの本を組む。
@@ -16155,7 +16204,7 @@ zip を作るのは、`scripts/release/sample-books.sh` である。
 組めない本が無ければ、`--keep-going` の有無で zip は同じバイト列である。
 
 release.yml のジョブ `samples` は、`version` と `build` の後に ubuntu-24.04 で走り、x86-64 の Linux の配布物を展開して、その `golem` で `--keep-going` を付けずにこのスクリプトを動かし、zip を成果物に上げる。
-`samples` はタグの push でも `workflow_dispatch` でも走るので、タグを打つ前に見本の本が組めることを確かめられる。
+`samples` はタグの push でも `workflow_dispatch` でも `schedule` でも走るので、タグを打つ前に見本の本が組めることを確かめられる。
 ジョブ `release` は、`samples` が成功したときだけ走り、zip を `dist/` に下ろして `SHA256SUMS` に載せ、下書きのリリースに添える。
 
 見本の本が組めなくなったことをリリースの前に知るため、ワークフロー `.github/workflows/samples-nightly.yml`（名前は `Samples nightly`）が、見本の本を毎晩組む。
@@ -16183,7 +16232,7 @@ RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つデ�
 書き直した後は、同じディレクトリの `plates.json` の `pdfSha256` を新しい SHA-256 に直す。
 
 PR の CI は、`samples/` の本のうち、論文の 4 冊だけを組む（ジョブ `sample-papers`）。
-ほかの本を壊したプルリクエストは、遅くとも翌朝の `Samples nightly` の issue で分かり、リリースではジョブ `samples` がリリースを止める。
+`books.tsv` に行のあるほかの本を壊したプルリクエストは、遅くとも翌朝の `Samples nightly` の issue で分かり、リリースではジョブ `samples` がリリースを止める。
 
 #### 下書きのリリースの検査
 

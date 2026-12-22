@@ -100,14 +100,14 @@ CFF2 の輪郭のフィクスチャ（[code: SourceSerif4Variable-Roman.otf]）�
 ## 配布物のライセンス
 
 配布する [code: golem] の実行ファイルは、多くのものを静的にリンクしている。
-Haskell のパッケージ、GHC のランタイム、GMP、sofel、wasmtime（とその中の Rust のクレート）、Linux では musl と Alpine のパッケージである。
+Haskell のパッケージ、GHC のランタイム、GMP、sofel、emet（とその中の mimoid）、wasmtime（とその中の Rust のクレート）、Linux では musl と Alpine のパッケージである。
 それぞれのライセンスは、配布物の [code: THIRD_PARTY_LICENSES/] に入れる。
 
 入れるものは、固定の一覧ではなく、実行ファイルのリンクマップから決める。[index reading=らいせんす: ライセンス][index reading="THIRD_PARTY_LICENSES": THIRD_PARTY_LICENSES]
 固定の一覧は、依存が変わるたびに手で直す必要があり、直し忘れても気付けないからである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0007-third-party-licenses.md]（docs/adr の ADR 0007「配布物の THIRD_PARTY_LICENSES にリンクしたものをすべて入れる」）]
 
 + ビルドのスクリプトが、リンカーにリンクマップを書かせる。
-+ [code: scripts/release/link-components.sh] が、実行ファイルに入ったアーカイブを一つずつ、ライセンスの文書を持つ構成要素（Haskell のパッケージ、GHC、GMP、wasmtime、Alpine のパッケージ、compiler-rt）に対応させる。
++ [code: scripts/release/link-components.sh] が、実行ファイルに入ったアーカイブを一つずつ、ライセンスの文書を持つ構成要素（Haskell のパッケージ、GHC、GMP、wasmtime、sofel、emet、Alpine のパッケージ、compiler-rt）に対応させる。
 + 対応の付かないアーカイブが一つでもあれば、配布物を作らずに止まる。
 
 文書の取り方は、構成要素によって違う。

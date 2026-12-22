@@ -417,16 +417,18 @@ A release goes as follows ([docs/adr/0004](./docs/adr/0004-binary-distribution-a
 1. Run a security audit ([docs/adr/0035](./docs/adr/0035-security-hardening.md)). It is done for every release of a tag starting with `v`, pre-releases (tags with an identifier such as `rc`) included. Look at untrusted input (sources, TOML, images, fonts, CSL-JSON, plugins, symbolic links) and the CI workflows, mainly what changed since the previous audit. Record the results in `docs/audits/<date>-security-audit.md`, in Japanese, and merge it into `main` through a pull request; the record is not changed once committed. Fix each problem found with a failing test first; a fix that changes the specification needs an ADR. Do not tag before the record and the fixes are on `main`.
 2. Open a pull request that raises the version. Write the new version (for example `0.1.0-rc1`) into `VERSION` at the root of the repository, and its `X.Y.Z` without the identifier into the `version` of every package's cabal file. The `release-scripts` job of CI checks that the two agree. After rewriting `VERSION`, run `sh scripts/gen-embedded.sh` and put the regenerated `modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` in the same pull request ([docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)).
 3. Merge the pull request into `main`.
-4. Tag the merge commit with `v` followed by the content of `VERSION` (for example `v0.1.0-rc1`) and push the tag. When the tag does not match `VERSION`, or its commit is not on `main`, the `version` job of the workflow fails and no release is made.
-5. `.github/workflows/release.yml` builds and checks the archives and makes a draft release. A pre-release tag makes a draft marked as a pre-release.
+4. Check that a `workflow_dispatch` run of `.github/workflows/release.yml` succeeded at the merge commit ([root ADR 0781](./docs/adr/0781-restore-the-release-workflow.md)). Start it with `gh workflow run release.yml --ref <branch>` from a branch that points at that commit, and see with `gh run view <run ID> --json headSha,conclusion` that `headSha` is the commit and `conclusion` is `success`. The weekly `schedule` run does not replace it, because it skips `ci` and `determinism`. Do not tag before the run succeeds.
+5. Tag the checked commit with `v` followed by the content of `VERSION` (for example `v0.1.0-rc1`) and push the tag. When the tag does not match `VERSION`, or its commit is not on `main`, the `version` job of the workflow fails and no release is made.
+6. `.github/workflows/release.yml` builds and checks the archives and makes a draft release. A pre-release tag makes a draft marked as a pre-release.
    Right after it makes the archive of `golem.wasm`, the `wasm` job checks its license documents and its `.sha256` with `scripts/release/check-wasm-archive.sh`; it runs on `workflow_dispatch` too ([docs/adr/0230](./docs/adr/0230-check-the-release-workflow-and-ci-history-by-scripts.md)).
    After it makes the draft release, the `release` job runs `gh attestation verify` on each uploaded archive and checks the files of `dist/` against the `SHA256SUMS` of the draft ([docs/adr/0230](./docs/adr/0230-check-the-release-workflow-and-ci-history-by-scripts.md)).
-6. Read the draft release notes. Fix by hand what the AI classified or summarized badly. When the AI or the check failed, the notes are the list of changes with a `## Unsorted` section; classify and rewrite them. The summary of the workflow says why it failed.
+7. Read the draft release notes. Fix by hand what the AI classified or summarized badly. When the AI or the check failed, the notes are the list of changes with a `## Unsorted` section; classify and rewrite them. The summary of the workflow says why it failed.
    Before v1.0.0, document the omission of page links in PDF/X-4 and the outstanding ISO 15930-7 checks ([Golem ADR 0350](./docs/adr/0350-omit-page-link-annotations-from-pdf-x-4.md)).
-7. Publish the draft on the GitHub Releases page. The workflow never publishes.
+8. Publish the draft on the GitHub Releases page. The workflow never publishes.
 
 To try the build and the checks without a release, run `gh workflow run release.yml --ref <branch>`, which starts the workflow through `workflow_dispatch`.
 It makes no release.
+The `notes` job, which writes the release notes, does run, and uses the API of an AI.
 
 Tags are handled as follows ([docs/adr/0008](./docs/adr/0008-first-release-verification.md)).
 
