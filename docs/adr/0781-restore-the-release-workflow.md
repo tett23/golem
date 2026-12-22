@@ -1,6 +1,6 @@
 # ADR 0781: 配布物を作れなくなったリリースのワークフローを直し、週に一度動かして壊れたことに気づく
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
