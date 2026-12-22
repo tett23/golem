@@ -1344,7 +1344,7 @@ emet_doc_missing() {
 licenses() {
   EMET_ROOT="$L/emet" SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$L/ghcdoc" GHC_VERSION=9.10.3 \
     GMP_SOURCE="$L/gmp/gmp-6.3.0.tar.xz" GMP_VERSION=6.3.0 \
-    LINK_MAP="$LINKMAP" GHC_LIBDIR="$LC/ghc/lib" APK_DB="$LC/installed" APK_ROOT="$SYS" APK_LICENSES="$L/apklic" \
+    LINK_MAP="$LINKMAP" GHC_LIBDIR="$LC/ghc/lib" APK_DB="${APKDB:-$LC/installed}" APK_ROOT="$SYS" APK_LICENSES="$L/apklic" \
     WASMTIME_NM="$L/nm" WASMTIME_STRINGS="$L/strings" WASMTIME_AR="$L/ar" \
     sh "$HERE/licenses.sh" "$L/plan.json" "$L/out" v0.1.0
 }
@@ -1437,6 +1437,30 @@ expect "licenses: licenses/alpine of the version" 0
 if [ -f "$L/out/libffi/LICENSE" ] && [ ! -e "$L/out/libffi/VERSION" ]; then ok; else ng "licenses: licenses/alpine is copied"; fi
 rm -rf "${L:?}/out" "${L:?}/root/licenses/alpine/libffi"
 mv "$L/apklic-libffi" "$L/apklic/libffi"
+
+# ncurses, which haskeline and terminfo of GHC link for golem repl: Alpine
+# has no license document in ncurses-doc, so the document of the repository
+# is used, for the version linked (root ADR 0781 A3)
+rm -rf "${L:?}/root/licenses/alpine/ncurses"
+cp -R "$HERE/../../licenses/alpine/ncurses" "$L/root/licenses/alpine/ncurses" 2>/dev/null || :
+ncurses_installed() { # ncurses_installed VERSION: an apk database with ncurses-static VERSION
+  cat "$LC/installed"
+  printf '\nP:ncurses-static\nV:%s\no:ncurses\nL:X11\nF:usr/lib\nR:libncursesw.a\n' "$1"
+}
+LINKMAP=$LC/gnu-ncurses.map
+APKDB=$LC/installed-ncurses
+ncurses_installed 6.6_p20260516-r0 >"$APKDB"
+run licenses
+expect "root ADR 0781 A3: licenses with ncurses of Alpine linked" 0
+if grep -q 'Thomas E. Dickey' "$L/out/ncurses/COPYING" 2>/dev/null && [ ! -e "$L/out/ncurses/VERSION" ]; then ok; else ng "root ADR 0781 A3: ncurses/COPYING is written, VERSION is not"; fi
+if every_directory_listed && grep -q 'ncurses-static 6.6_p20260516-r0 (X11)' "$L/out/README"; then ok; else ng "root ADR 0781 A3: the README of licenses lists ncurses"; fi
+rm -rf "${L:?}/out"
+ncurses_installed 6.6_p20270101-r0 >"$APKDB"
+relicense
+expect "root ADR 0781 A3: licenses with another version of ncurses linked" 1
+if grep -q 'licenses/alpine/ncurses is of 6.6_p20260516' "$WORK/err"; then ok; else ng "root ADR 0781 A3: the version of ncurses is named"; fi
+LINKMAP=$LC/gnu.map
+APKDB=
 
 cp "$L/nm" "$L/nm.orig"
 echo '0 T __RNvCsz_8left_pad3pad' >>"$L/nm"
