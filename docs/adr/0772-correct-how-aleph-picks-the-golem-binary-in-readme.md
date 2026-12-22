@@ -1,6 +1,6 @@
 # ADR 0772: README の「Aleph のフォントの外部承認」で、Aleph が使う golem の選び方を直す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
