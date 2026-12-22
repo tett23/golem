@@ -1,6 +1,6 @@
 # ADR 0276: 欧文の語を、その語の言語の分綴のパターンで分綴する
 
-Status: accepted
+Status: superseded [{"part":"1. 同梱するパターンのうち、言語のモジュールがパターンをコンパイルのときに埋め込む方法","by":["docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md"],"kind":"replace"}]
 
 ## 文脈
 

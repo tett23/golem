@@ -1,6 +1,6 @@
 # ADR 0203: golem-driver の Template Haskell を、生成してコミットしたモジュールにする
 
-Status: superseded [{"part":"1. 生成するスクリプト","by":["docs/adr/0434-split-evaluation-from-golem-driver.md"],"kind":"replace"}]
+Status: superseded [{"part":"1. 生成するスクリプト","by":["docs/adr/0434-split-evaluation-from-golem-driver.md"],"kind":"replace"},{"part":"2. Template Haskell を外す、実装しないことのうち、golem-layout の `EnUs` の Template Haskell を変えない部分","by":["docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md"],"kind":"replace"}]
 
 ## 文脈
 
