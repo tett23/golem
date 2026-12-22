@@ -525,9 +525,9 @@ run = \case
               (_, _, False, Nothing) -> withTimings profile timingsPath $ \obs -> do
                 enabled <- if checkFonts ktav then pure True else fontCheckConfigured "."
                 if enabled
-                  then report fmt =<< buildWithKtav ktav ((defaultOptions ".") {optTargets = Just (if null tgs then allTargets else tgs), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose, optTimings = obs})
+                  then report fmt =<< buildWithKtav ktav ((defaultOptions ".") {optTargets = Just (if null tgs then allTargets else tgs), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose, optTimings = obs, optSourceMap = sourceMap})
                   else withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optTimings = obs}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
-              (_, _, True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt galley publication timingsPath
+              (_, _, True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt galley publication sourceMap timingsPath
               _ -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
   Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
@@ -563,8 +563,8 @@ run = \case
   ValidatePdfX4 opts -> validatePdfX4 opts
 
 -- | One versioned exchange before any output is written (root ADR 0591).
-runApprovedBuild :: FilePath -> [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> (Bool, Bool, Maybe FilePath) -> Maybe FilePath -> Maybe FilePath -> IO ExitCode
-runApprovedBuild stage targets profile marks quiet verbose format galley publication timingsPath =
+runApprovedBuild :: FilePath -> [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> (Bool, Bool, Maybe FilePath) -> Maybe FilePath -> Bool -> Maybe FilePath -> IO ExitCode
+runApprovedBuild stage targets profile marks quiet verbose format galley publication sourceMap timingsPath =
   withTimings profile timingsPath $ \obs ->
     withPublication format publication $ \inputs -> do
       planId <- UUID.toText <$> UUID.nextRandom
@@ -592,7 +592,8 @@ runApprovedBuild stage targets profile marks quiet verbose format galley publica
                 optNoNotices = quiet,
                 optVerbose = verbose,
                 optGalley = galleyRequest,
-                optTimings = obs
+                optTimings = obs,
+                optSourceMap = sourceMap
               }
       r <- buildWithFontApproval stage verify options
       accepted <- readIORef acknowledged
