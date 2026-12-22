@@ -11,7 +11,7 @@ Status: accepted
 [root ADR 0689](0689-build-multiple-named-pdf-outputs.md) の実装が `--target` の値の表記を `html|epub|text|pdf|pdf-screen` から `TARGET` に変えると、Aleph はどの出力形式も golem で作れないと判断するようになった（[aleph ADR 0324](https://github.com/tett23/aleph/blob/main/docs/adr/0324-list-golem-targets-without-parsing-build-help.md)）。
 ヘルプは人が読む文であり、golem はその形を約束していない。
 
-この aleph の ADR は、ターゲットを機械が読むための golem の出力から得ると決め、golem の側の決定を待っている。
+この aleph の ADR は、ターゲットをプログラムが読むための golem の出力から得ると決め、golem の側の決定を待っている。
 この ADR は、その出力の呼び出し方、形、互換の決まりを決める。
 
 ## 調査した事項
