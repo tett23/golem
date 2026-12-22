@@ -35,6 +35,7 @@ import TableFilesSpec
 import TableJoinPdfSpec (tableJoinPdfTests)
 import TableRowNumbersSpec (tableRowNumbersTests)
 import TableRulesSpec (tableRulesTests)
+import TargetCatalogSpec (targetCatalogTests)
 import Test.Tasty
 import TocStylesSpec (tocStylesTests)
 
@@ -78,7 +79,7 @@ tests skips =
         testGroup "colophon (docs/adr ADR 0033)" colophonTests
       ]
         <> buildTests
-        <> [outputGoldenTests, outputFormatsTests, complexFixtureTests, insideLinksTests, bookLanguageTests, rubyAdjacentTests]
+        <> [outputGoldenTests, outputFormatsTests, targetCatalogTests, complexFixtureTests, insideLinksTests, bookLanguageTests, rubyAdjacentTests]
         <> [ allTargetsTests,
              unwrittenTargetTests,
              testGroup "files of style.toml per target (golem-project ADR 0004)" styleFileTests,
