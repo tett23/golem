@@ -71,7 +71,7 @@ noOutputTests =
         mapM_ (\l -> assertBool l (l `isInfixOf` out)) ["[--no-output]", "  --no-output              成果物を書かずに diagnostics だけを出す（--snapshot-stdin"],
       testCase "root_adr0776_i1_i2_no_build: a book without build/ and without diagnostics gives [] and stays without build/" $ withProject $ \root -> do
         (code, out, err) <- unwritten root ["--no-output"] (frameOf 20)
-        (code, out, lines err) @?= (ExitSuccess, "", ["[]"])
+        (code, out, words err) @?= (ExitSuccess, "", ["[]"])
         doesDirectoryExist (root </> "build") >>= (@?= False),
       testCase "root_adr0776_i1_previous_outputs: the PDF of prod and every .DS_Store stay" $ withProject $ \root -> do
         (code, _, err) <- golemIn root ["build", "--target", "pdf", "--profile", "prod"] ""
@@ -162,7 +162,7 @@ noOutputTests =
       result <- golemIn root (trial <> options) input
       treeOf root >>= (@?= before)
       pure result
-    assertNothingSaid (code, out, err) = (code, out, lines err) @?= (ExitSuccess, "", ["[]"])
+    assertNothingSaid (code, out, err) = (code, out, words err) @?= (ExitSuccess, "", ["[]"])
     ktavCheck = "\n[font-licenses]\ncheck = \"ktav\"\n"
     brokenStyle = "{\"revision\":7,\"files\":{\"style.toml\":\"[page\\n\"}}"
     checkedInput = "{\"revision\":7,\"files\":{\"manifest.toml\":" <> TE.encodeUtf8 (T.pack (show (T.unpack (manifestOf <> TE.decodeUtf8 ktavCheck)))) <> "}}"
