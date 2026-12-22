@@ -9,7 +9,7 @@ module CommandsSpec (commandsTests) where
 import Control.Concurrent (forkIO)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (evaluate, finally)
-import Control.Monad (forM_, when)
+import Control.Monad (forM_, unless, when)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString qualified as BS
@@ -40,6 +40,7 @@ import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hClose, hGetContents, hIsEOF, hSetBinaryMode)
 import System.IO.Temp (withSystemTempDirectory)
+import System.Info (os)
 import System.Process (CreateProcess (..), StdStream (..), createProcess, proc, readCreateProcessWithExitCode, waitForProcess, withCreateProcess)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -187,7 +188,9 @@ ktavFontTests =
           assertEqual errs ExitSuccess code
           doesFileExist (project </> "calls") >>= (@?= False),
       testGroup "preserves previous output" (map failureCase ["denied", "changed", "revoked", "bad-document", "process-failed", "wrong-face"]),
-      testCase "root_adr0773_i6_ktav_checked_build_writes_the_map: the manifest and the flag write the map next to the PDF for print, the bytes of the unchecked build" $ do
+      -- Windows refuses the standalone font-license check with G08126, so the
+      -- case runs on the other systems.
+      testCase "root_adr0773_i6_ktav_checked_build_writes_the_map: the manifest and the flag write the map next to the PDF for print, the bytes of the unchecked build" $ unless (os == "mingw32") $ do
         checkedFixture True $ \project ktav -> do
           (code, _, errs) <- golemAt project ["build", "--ktav", ktav, "--target", "pdf", "--source-map"]
           assertEqual errs ExitSuccess code
