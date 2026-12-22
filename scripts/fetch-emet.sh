@@ -14,6 +14,9 @@
 #   GOLEM_DOWNLOADS   the directory of the source archives
 #                     (default: third_party/downloads)
 #   LLVM_OBJCOPY      the llvm-objcopy that renames the Rust personality
+#   GOLEM_EMET_LICENSES  1 also puts the documents of the pinned Rust
+#                     standard library, which libemet.a contains, in rust/
+#                     of the directory, for the release (root ADR 0781)
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -75,10 +78,64 @@ write_cabal_local() {
     fi
   done
 }
+
+DOWNLOADS=${GOLEM_DOWNLOADS:-$ROOT/third_party/downloads}
+
+# rustup does not lock its downloads, so two builds that install the
+# toolchain at once break each other. with_rustup_lock CMD... holds a lock
+# beside the archives while CMD runs, and returns its exit code.
+with_rustup_lock() {
+  if ! command -v rustup >/dev/null; then
+    echo "fetch-emet: rustup is needed for emet's Rust $RUST_VERSION" >&2
+    return 1
+  fi
+  RUSTUP_LOCK=$DOWNLOADS/.fetch-emet-rustup.lock
+  mkdir -p "$DOWNLOADS"
+  waited=0
+  until mkdir "$RUSTUP_LOCK" 2>/dev/null; do
+    if [ "$waited" -ge 600 ]; then
+      echo "fetch-emet: $RUSTUP_LOCK is still held after 600 seconds" >&2
+      return 1
+    fi
+    sleep 1
+    waited=$((waited + 1))
+  done
+  rustup_status=0
+  "$@" || rustup_status=$?
+  rmdir "$RUSTUP_LOCK"
+  return "$rustup_status"
+}
+install_toolchain() {
+  rustc +"$RUST_VERSION" --version >/dev/null 2>&1 ||
+    rustup toolchain install "$RUST_VERSION" --profile minimal
+}
+install_target() {
+  install_toolchain && rustup target add --toolchain "$RUST_VERSION" "$TARGET"
+}
+install_docs() {
+  install_toolchain || return
+  sysroot=$(rustc +"$RUST_VERSION" --print sysroot) || return
+  [ -r "$sysroot/share/doc/rust/COPYRIGHT-library.html" ] ||
+    rustup component add --toolchain "$RUST_VERSION" rust-docs
+}
+
+# Retain the licences and attributions of the Rust standard library linked
+# into emet. Only the release packaging needs them, so they are added to a
+# directory that is already prepared too.
+keep_rust_licenses() {
+  if [ "${GOLEM_EMET_LICENSES:-0}" != 1 ] || [ -r "$DEST/rust/COPYRIGHT-library.html" ]; then return 0; fi
+  with_rustup_lock install_docs
+  doc=$(rustc +"$RUST_VERSION" --print sysroot)/share/doc/rust
+  mkdir -p "$DEST/rust"
+  cp -R "$doc/licenses" "$DEST/rust/"
+  cp "$doc/COPYRIGHT-library.html" "$DEST/rust/"
+}
+
 if [ -r "$DEST/VERSION" ] && [ "$(cat "$DEST/VERSION")" = "$ID" ] &&
    [ -s "$DEST/include/emet.h" ] &&
    { [ -s "$DEST/lib/libemet.a" ] || [ -s "$DEST/lib/libemet.dll.a" ]; } &&
-   [ -s "$DEST/LICENSE" ] && [ -s "$DEST/mimoid-LICENSE" ]; then
+   [ -s "$DEST/LICENSE" ] && [ -s "$DEST/Unicode-LICENSE.txt" ] && [ -s "$DEST/mimoid-LICENSE" ]; then
+  keep_rust_licenses
   write_cabal_local
   exit 0
 fi
@@ -110,7 +167,6 @@ privatize_rust_personality() {
   mv "$archive.renamed" "$archive"
 }
 
-DOWNLOADS=${GOLEM_DOWNLOADS:-$ROOT/third_party/downloads}
 mkdir -p "$BASE" "$DOWNLOADS"
 TMP=$(mktemp -d "$BASE/.prepare.XXXXXX")
 FETCH_DIR=
@@ -133,33 +189,7 @@ fetch_source() {
 fetch_source emet "$EMET_COMMIT" "$EMET_SHA"
 fetch_source mimoid "$MIMOID_COMMIT" "$MIMOID_SHA"
 
-if ! command -v rustup >/dev/null; then
-  echo "fetch-emet: rustup is needed for emet's Rust $RUST_VERSION" >&2
-  exit 1
-fi
-# rustup does not lock its downloads, so two builds that install the
-# toolchain at once break each other. Hold a lock beside the archives while
-# rustup runs.
-RUSTUP_LOCK=$DOWNLOADS/.fetch-emet-rustup.lock
-mkdir -p "$DOWNLOADS"
-waited=0
-until mkdir "$RUSTUP_LOCK" 2>/dev/null; do
-  if [ "$waited" -ge 600 ]; then
-    echo "fetch-emet: $RUSTUP_LOCK is still held after 600 seconds" >&2
-    exit 1
-  fi
-  sleep 1
-  waited=$((waited + 1))
-done
-rustup_status=0
-if ! rustc +"$RUST_VERSION" --version >/dev/null 2>&1; then
-  rustup toolchain install "$RUST_VERSION" --profile minimal || rustup_status=$?
-fi
-if [ "$rustup_status" -eq 0 ]; then
-  rustup target add --toolchain "$RUST_VERSION" "$TARGET" || rustup_status=$?
-fi
-rmdir "$RUSTUP_LOCK"
-[ "$rustup_status" -eq 0 ] || exit "$rustup_status"
+with_rustup_lock install_target
 
 mkdir -p "$TMP/vendor" "$TMP/package/include" "$TMP/package/lib"
 tar -xf "$TMP/emet-$EMET_COMMIT.tar.gz" -C "$TMP"
@@ -214,9 +244,12 @@ case "$TARGET" in
     ;;
 esac
 cp "$SRC/LICENSE" "$TMP/package/LICENSE"
+# of the data of CaseFolding.txt in the tables of emet (root ADR 0781)
+cp "$SRC/src/packed/builtins/Unicode-LICENSE.txt" "$TMP/package/Unicode-LICENSE.txt"
 cp "$MIMOID/LICENSE" "$TMP/package/mimoid-LICENSE"
 privatize_rust_personality "$TMP/package/lib/libemet.a"
 printf '%s\n' "$ID" >"$TMP/package/VERSION"
 rm -rf "${DEST:?}"
 mv "$TMP/package" "$DEST"
+keep_rust_licenses
 write_cabal_local

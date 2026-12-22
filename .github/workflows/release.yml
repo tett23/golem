@@ -112,7 +112,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: third_party/downloads
-          key: downloads-release-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/release/fetch-gmp.sh') }}
+          key: downloads-release-build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh', 'scripts/release/fetch-gmp.sh') }}
       - name: Build in Alpine (musl, static)
         if: runner.os == 'Linux'
         run: |
@@ -125,6 +125,7 @@ jobs:
       # image and haskell-actions/setup leave in ~/.config/cabal
       # (docs/adr/0201)
       - name: cabal's directory (docs/adr/0201)
+          GOLEM_EMET_LICENSES=1 sh scripts/fetch-emet.sh --target "$(uname -m)-unknown-linux-musl"
         if: runner.os == 'macOS'
         run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
       - id: setup
@@ -322,6 +323,7 @@ jobs:
       # the store are wasm modules (alex.wasm, happy.wasm), which cabal does
       # not take for alex and happy and which cannot run here, so the lexer
       # and the parser of toml-parser come from the native alex and happy on
+          GOLEM_EMET_LICENSES=1 sh scripts/fetch-emet.sh --wasm
       # the PATH, of the versions of cabal.project.freeze
       - name: The build tools in the wasm store are wasm, not run (docs/adr/0202)
         run: |

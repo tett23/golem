@@ -62,15 +62,25 @@ wait "$native_pid" || result=$?
 wait "$wasi_pid" || result=$?
 [ "$result" -eq 0 ] || fail "a build failed with $result"
 for package in "$native" "$wasi"; do
-  for file in VERSION include/emet.h lib/libemet.a LICENSE mimoid-LICENSE; do
+  for file in VERSION include/emet.h lib/libemet.a LICENSE Unicode-LICENSE.txt mimoid-LICENSE; do
     [ -s "$package/$file" ] || fail "$package/$file is missing or empty"
   done
+  [ ! -e "$package/rust" ] || fail "$package/rust is there without GOLEM_EMET_LICENSES=1"
   ar -t "$package/lib/libemet.a" >/dev/null || fail "$package/lib/libemet.a is not an archive"
 done
 cmp -s "$native/include/emet.h" "$wasi/include/emet.h" || fail "the headers of the two packages differ"
 if cmp -s "$native/lib/libemet.a" "$wasi/lib/libemet.a"; then
   fail "the native and the WASI archives are the same"
 fi
+
+# GOLEM_EMET_LICENSES=1 adds the documents of the Rust standard library to a
+# package that is there, without building it again (root ADR 0781).
+printf '#!/bin/sh\nexit 97\n' >bin/cargo
+chmod +x bin/cargo
+PATH="$TMP/bin:$PATH" GOLEM_DOWNLOADS=$DOWNLOADS GOLEM_EMET_LICENSES=1 sh scripts/fetch-emet.sh ||
+  fail "root ADR 0781 I3: GOLEM_EMET_LICENSES=1 failed on a prepared package"
+[ -s "$native/rust/COPYRIGHT-library.html" ] || fail "root ADR 0781 I3: no rust/COPYRIGHT-library.html"
+[ -n "$(find "$native/rust/licenses" -type f | head -n 1)" ] || fail "root ADR 0781 I3: no file in rust/licenses"
 
 # A package that is there skips Cargo and the downloads, even with a cold
 # archive cache.
@@ -80,4 +90,13 @@ for tool in cargo curl rustc rustup; do
 done
 PATH="$TMP/bin:$PATH" GOLEM_DOWNLOADS="$TMP/empty" sh scripts/fetch-emet.sh || fail "the cached native package was not used"
 PATH="$TMP/bin:$PATH" GOLEM_DOWNLOADS="$TMP/empty" sh scripts/fetch-emet.sh --wasm || fail "the cached WASI package was not used"
+PATH="$TMP/bin:$PATH" GOLEM_DOWNLOADS="$TMP/empty" GOLEM_EMET_LICENSES=1 sh scripts/fetch-emet.sh ||
+  fail "root ADR 0781 I3: the cached native package with rust/ was not used"
+
+# A package without the Unicode license is built again: the build is
+# reached, and stops at the fake rustup (root ADR 0781).
+rm "$native/Unicode-LICENSE.txt"
+result=0
+PATH="$TMP/bin:$PATH" GOLEM_DOWNLOADS=$DOWNLOADS sh scripts/fetch-emet.sh 2>/dev/null || result=$?
+[ "$result" -eq 97 ] || fail "root ADR 0781 I3: a package without Unicode-LICENSE.txt was not built again (exit code $result)"
 printf '%s\n' 'fetch-emet: native and WASI package tests passed'

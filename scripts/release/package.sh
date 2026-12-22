@@ -13,6 +13,9 @@
 #   GMP_VERSION      the GMP linked into the executable
 #   LINK_MAP, APK_DB, APK_ROOT, APK_LICENSES, WASMTIME_NM, WASMTIME_STRINGS,
 #   WASMTIME_AR      passed to licenses.sh (docs/adr/0007-third-party-licenses.md)
+#   SOFEL_ROOT, EMET_ROOT  the prepared directories of sofel and emet, whose
+#                    VERSION goes to BUILDINFO (default: fetch-sofel.sh --path
+#                    and fetch-emet.sh --path; see licenses.sh)
 #   COMMIT           the commit of the build (default: git rev-parse HEAD)
 #   BUILDINFO_EXTRA  a file whose lines are added to BUILDINFO
 # Run it at the root of the repository after the build.
@@ -64,6 +67,9 @@ LINK_MAP=${LINK_MAP:-} WASMTIME_NM=${WASMTIME_NM:-} WASMTIME_STRINGS=${WASMTIME_
   APK_DB=${APK_DB:-/lib/apk/db/installed} APK_ROOT=${APK_ROOT:-/} APK_LICENSES=${APK_LICENSES:-/usr/share/licenses} \
   sh "$HERE/licenses.sh" "$ROOT/dist-newstyle/cache/plan.json" "$STAGE/THIRD_PARTY_LICENSES" "$TAG"
 
+# the pins of the two libraries (docs/adr/0781); without them it stops
+SOFEL_VERSION=$(cat "${SOFEL_ROOT:-$(sh "$ROOT/scripts/fetch-sofel.sh" --path)}/VERSION")
+EMET_VERSION=$(cat "${EMET_ROOT:-$(sh "$ROOT/scripts/fetch-emet.sh" --path)}/VERSION")
 if command -v "ghc-9.10.3" >/dev/null 2>&1; then GHC=ghc-9.10.3; else GHC=ghc; fi
 {
   echo "commit: $COMMIT"
@@ -73,6 +79,8 @@ if command -v "ghc-9.10.3" >/dev/null 2>&1; then GHC=ghc-9.10.3; else GHC=ghc; f
   echo "cabal-install: $(cabal --numeric-version)"
   echo "runner image: ${ImageOS:-unknown} ${ImageVersion:-unknown}"
   echo "wasmtime: $(cat "$ROOT/third_party/wasmtime/VERSION")"
+  echo "sofel: $SOFEL_VERSION"
+  echo "emet: $EMET_VERSION"
   echo "gmp: ${GMP_VERSION:-unknown}"
   echo "size before strip: $BEFORE"
   echo "size after strip: $AFTER"
