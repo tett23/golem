@@ -1,6 +1,6 @@
 # ADR 0776: `--snapshot-stdin` の試し組みに、成果物を書かない `--no-output` を足す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

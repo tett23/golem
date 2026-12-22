@@ -1,6 +1,6 @@
 # ADR 0775: フォントを確かめるビルドの計画に名前付き PDF を載せる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0777: ゲラのフォントを ktav で確かめてから書く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
