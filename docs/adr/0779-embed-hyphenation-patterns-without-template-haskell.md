@@ -1,6 +1,6 @@
 # ADR 0779: 分綴のパターンを、Template Haskell でなく、生成してコミットしたモジュールで埋め込む
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
