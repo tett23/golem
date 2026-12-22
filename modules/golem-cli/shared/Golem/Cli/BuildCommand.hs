@@ -1,5 +1,5 @@
 -- | The two CLI paths through the build pipeline (Golem ADR 0337).
-module Golem.Cli.BuildCommand (BuildMode (..), runBuild, runBuildOn, jsonResult) where
+module Golem.Cli.BuildCommand (BuildMode (..), runBuild, buildOptions, jsonResult) where
 
 import Data.Text (Text)
 import Golem.Driver
@@ -10,16 +10,20 @@ import System.Exit (ExitCode (..))
 data BuildMode = CheckOnly | WriteTargets [Target] Bool
 
 runBuild :: FilePath -> BuildMode -> Profile -> CropMarks -> Bool -> Bool -> IO BuildResult
-runBuild = runBuildOn id
+runBuild root mode profile marks quiet verbose = build (buildOptions root mode profile marks quiet verbose)
 
--- | 'runBuild' with the options changed last, such as how the files are read (root ADR 0674).
-runBuildOn :: (BuildOptions -> BuildOptions) -> FilePath -> BuildMode -> Profile -> CropMarks -> Bool -> Bool -> IO BuildResult
-runBuildOn change root mode profile marks quiet verbose =
+{- | The options of a build from the options of the command line. Every path
+through the build starts from them, whether it checks the fonts or not (root
+ADR 0778), and changes last what is its own, such as how the files are read
+(root ADR 0674).
+-}
+buildOptions :: FilePath -> BuildMode -> Profile -> CropMarks -> Bool -> Bool -> BuildOptions
+buildOptions root mode profile marks quiet verbose =
   let (checkOnly, targets, sourceMap) = case mode of
         CheckOnly -> (True, allTargets, False)
         WriteTargets [] m -> (False, allTargets, m)
         WriteTargets ts m -> (False, ts, m)
-   in build $ change (defaultOptions root) {optTargets = Just targets, optProfile = profile, optCheckOnly = checkOnly, optMarks = marks, optNoNotices = quiet, optVerbose = verbose, optSourceMap = sourceMap}
+   in (defaultOptions root) {optTargets = Just targets, optProfile = profile, optCheckOnly = checkOnly, optMarks = marks, optNoNotices = quiet, optVerbose = verbose, optSourceMap = sourceMap}
 
 jsonResult :: BuildResult -> (ExitCode, Text)
 jsonResult r =

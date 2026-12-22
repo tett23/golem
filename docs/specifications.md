@@ -338,6 +338,7 @@ Catalog の `Metadata` には UTF-8 の XMP を書き、題、関係者、日時
 同じ名前で組み直したときは、前の出力を新しい出力で置き換える。
 Windows で権限の拒否か共有の違反が出たときは、最大 4 回まで 100、200、400、800 ミリ秒の間隔でやり直し、それでも移せないときは前の出力を残して G08143 とする（[root ADR 0715](adr/0715-replace-named-pdf-outputs-on-windows.md)）。
 共有する組版が成功していれば、ある名前の書き出しに失敗しても、ほかの出力の書き出しを続ける。
+ただし、[フォントを確かめるビルド](#外部からフォントの使用を確認するビルド) は全体を一つの計画として許可を受けるので、一つでも作れなければ、どの出力も書かない（[root ADR 0775](adr/0775-list-named-pdfs-in-the-font-plan.md)）。
 書き出しの失敗は出力名を添えて報告し、ビルドは非ゼロで終わる。
 `golem preflight --target pdf:<name>` は、その名前の設定を解決して PDF の版と適合宣言を検査する。
 
@@ -9351,6 +9352,7 @@ GHC の RTS 統計が有効なときは `rts` に `allocatedBytes`、`gcs`、`ma
 `build/` のほかのディレクトリには書かないので、本組の成果物はそのまま残る。
 `--galley` は、`--target`、`--source-map`、`--snapshot-stdin` と一緒には使えず、一緒に書くと終了コード 2 で止まる。
 ゲラを PDF/X-4 の入稿物としては扱わず、本組の出力に赤字を写さない。
+ゲラもフォントを埋め込む PDF なので、`--check-font-licenses` か `check = "ktav"` があれば、[単体ビルドのフォント許諾](#単体ビルドのフォント許諾) の検査を通してから書く（[root ADR 0777](adr/0777-check-galley-fonts-with-ktav.md)）。
 
 #### ゲラの書式
 
@@ -10381,6 +10383,19 @@ HTML と EPUB は、`@frame` の位置に中身を一度だけ書き、続きの
 各 diagnostic の事実には、入力の `revision` を `revision` として足す。
 dev で PDF だけを組むためのものなので、`--profile prod` と併用したときと、ターゲットを `--target pdf` 一つだけにしていないときは、使い方の誤りとして終了コード 2 で終える。
 標準入力を読めないときは、終了コード 1 で終える。
+
+試し組みは、組んだ PDF を `build/pdf/` に書く。
+`--no-output` を足すと、同じ入力を同じように組んで diagnostics だけを返し、プロジェクトのフォルダの中には何も書かず、何も消さない（[root ADR 0776](adr/0776-try-a-snapshot-without-writing-output.md)）。
+終了コードは、エラーの diagnostic があれば 1、無ければ 0 である。
+diagnostics は `--no-output` の無いときと同じで、書く先の状態だけで決まる G08013、G08104、G08136 と、書き込みの失敗だけは出さない。
+`--no-output` は、`--snapshot-stdin` が無いときと、`--source-map` を付けたときは使えない。
+`--timings` とは一緒に使える。
+
+試し組みは、フォントの使用を確かめない。
+そのため、`--snapshot-stdin` は、`--no-output` の有無によらず、`--font-approval`、`--staging-dir`、`--check-font-licenses` と一緒には使えない。
+ディスクか標準入力の `manifest.toml` に `check = "ktav"` があれば、`--no-output` の無い試し組みは、組まずに G08126 を `manifest.toml` の先頭に出し、終了コード 1 で終える。
+`--no-output` の試し組みは、成果物を書かないので、`check = "ktav"` があっても ktav を呼ばずに組む。
+使えないオプションの組は、標準入力を読む前に、終了コード 2 で拒む。
 
 `frame` は組み込みのブロックコマンドの名前なので、プラグインが `frame` という名前のブロックコマンドを定義すると、ほかの組み込みの名前と同じ diagnostic になる。
 
@@ -14884,7 +14899,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)） |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin [--no-output]] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--snapshot-stdin` は、まだ保存していない原稿と設定を標準入力から読んで PDF を試し組みし、`--no-output` を足すと成果物を書かずに diagnostics だけを返す（[root ADR 0776](adr/0776-try-a-snapshot-without-writing-output.md)）。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)） |
 | `golem build --list-targets [--format human\|json]` | ビルドせずに、`--target` に書ける固定の名前の一覧を標準出力に書く（[root ADR 0774](adr/0774-list-build-targets-as-json.md)）。「[ターゲットの一覧](#ターゲットの一覧)」の節を参照 |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
@@ -14980,6 +14995,16 @@ pdf-screen	既定で作らない
 各フォントは `target`、`role`、`path`、0 始まりの `face`、`sha256`、`use` と、パスおよび SHA-256 を持つライセンス文書の `documents` を返す。
 `use` は `pdf-subset`、`pdf-whole`、`html-bundle`、`epub-bundle` のいずれかである。
 
+[名前付き PDF](#名前付き-pdf) は、`targets` に `pdf:<名前>` の形で載る（[root ADR 0775](adr/0775-list-named-pdfs-in-the-font-plan.md)）。
+`fonts` には、名前付き PDF ごとに、その PDF が埋め込むフェイスが一件ずつ載る。
+その `target` は `pdf:<名前>`、`use` は `pdf-subset` か `pdf-whole` である。
+
+計画は、選んだすべての PDF を組んでから一つだけ出し、許可を受けるまでは、どのターゲットのファイルも書かない。
+選んだターゲットの一つでもエラーで作れなければ、全体を止め、作業先に何も残さない。
+計画を出す前にエラーが分かれば、計画も出さない。
+
+`--galley` を付けたときの計画は、`targets` が `pdf` で、`fonts` の `target` も `pdf` である（[root ADR 0777](adr/0777-check-galley-fonts-with-ktav.md)）。
+
 標準入力には `type: "font-approval"`、`version: 1`、計画と同じ `planId`、真偽値の `approved` を持つ JSON を一行送る。
 許可された計画は、Golem が固定したフォントを使い、指定された作業先に出力する。
 成功時の二行目は `type: "build-complete"`、`version: 1`、同じ `planId` と、作業先からの出力相対パスの配列 `files` を持つ。
@@ -14991,7 +15016,10 @@ pdf-screen	既定で作らない
 
 `manifest.toml` の `[font-licenses]` に `check = "ktav"` を書くか、`golem build --check-font-licenses` を実行すると、単体ビルドは Golem が出力するフェイスを埋め込みと同梱の用途ごとに ktav で確認する。
 PDF のサブセットと全体埋め込み、HTML と EPUB への同梱は別の用途とする。
+名前付き PDF のフェイスは、PDF ごとに、印刷用 PDF と同じ用途で確認する（[root ADR 0775](adr/0775-list-named-pdfs-in-the-font-plan.md)）。
+[ゲラ](#ゲラ) のフェイスも、印刷用 PDF と同じ用途で確認し、許可を得てから `build/galley` だけを入れ替える（[root ADR 0777](adr/0777-check-galley-fonts-with-ktav.md)）。
 フォントファイルを含めない出力には、ktav への問い合わせは生じない。[root ADR 0592](adr/0592-use-ktav-font-permissions-in-standalone-builds.md)
+`--publication` を付けたときは、[出版プロファイル](#出版プロファイル) を解決した後の `style.toml` のフォントを問い合わせる（[root ADR 0778](adr/0778-apply-publication-profiles-in-ktav-checked-builds.md)）。
 
 ktav は、ワークスペースの `.ktav/font-permissions.json` にある個別許可を照合する。
 別のチェックアウトでも、同じ許可ファイル、フォント、必要な文書があれば個別許可を参照できる。
@@ -14999,6 +15027,9 @@ ktav は、ワークスペースの `.ktav/font-permissions.json` にある個�
 `--ktav-state-dir` はカタログと取り込み済みフォントの参照先を指定する。
 
 全ターゲットのフォントと文書が確認できた場合だけ、成果物をまとめて公開する。
+公開では、選んだ出力のフォルダだけを入れ替え、`build/` のほかのファイルは残す。
+名前付き PDF の出力のフォルダは `build/pdf-outputs/<名前>/` なので、選ばなかった名前の PDF も残る。
+`build/pdf-outputs` か選んだ出力のフォルダの場所に、フォルダでないものがあれば、G08126 で止める。
 新しい成果物は作業先に生成し、使用した個別許可と計画時の入力を公開前に再確認する。
 選択不可、差し替え、許可の取消、判定不能の場合は以前の成果物を保持する。
 外部検査モードでは、外部の呼び出し側の応答で判定する。
@@ -15580,6 +15611,9 @@ Golem は組版の中で校正のツールを動かさず、ktav のカタログ
 あれば今の入力と比べ、違えば G03423 で違う行を報告し、組版を始めない。
 `publication.lock.json` はそのまま残すので、違いを確かめた後にファイルを消して実行し直すことが、固定し直す明示的な指示になる。
 G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.json` を書かない。
+
+フォントを確かめる二つのビルド（「[外部からフォントの使用を確認するビルド](#外部からフォントの使用を確認するビルド)」と「[単体ビルドのフォント許諾](#単体ビルドのフォント許諾)」）も、出版プロファイルを同じに読み、固定した入力との照合をフォントの確認より前に行う（[root ADR 0778](adr/0778-apply-publication-profiles-in-ktav-checked-builds.md)）。
+`publication.lock.json` は入力の記録なので、組む前に書いた後でフォントの使用が拒まれても、消さずに残す。
 
 #### 出版 CI イメージの共通実行手順
 

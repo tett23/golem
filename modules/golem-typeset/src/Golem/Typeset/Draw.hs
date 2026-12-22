@@ -139,6 +139,20 @@ data PdfFontUse = PdfFontUse
   }
   deriving stock (Eq, Ord, Show)
 
+{- | The faces that a PDF embeds, for each role that draws them, and those that
+it draws as images of colour glyphs (root ADR 0591, root ADR 0596).
+-}
+pdfFontUses :: LoadedFonts -> Bool -> Map P.FontRef (Set.Set Text) -> Map P.FontRef (Either e (P.Font, Bool)) -> Map P.FontRef (Set.Set Text) -> [PdfFontUse]
+pdfFontUses fonts screen roles embedded colourImages =
+  nubOrd $
+    [ PdfFontUse screen role (pathOf k) whole False
+    | (font@(P.FontRef k), Right (_, whole)) <- Map.toList embedded,
+      role <- maybe ["body"] Set.toList (Map.lookup font roles)
+    ]
+      <> [PdfFontUse screen role (pathOf k) False True | (P.FontRef k, rs) <- Map.toList colourImages, role <- Set.toList rs]
+  where
+    pathOf k = fst (lfFaceFile fonts (k `div` 2))
+
 -- | The PDFs, with the errors the caller found while reading output settings.
 renderPdfOutputsWithDiagnostics :: Bool -> Maybe (Maybe PdfUaPart) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] RenderedPdf)
 renderPdfOutputsWithDiagnostics printed screen = renderPdfOutputsWithVersions printed screen (Pdf16, Pdf17)
@@ -389,14 +403,7 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
                                       screenRendered = [f (fontsOf e) | (e, _, _, f) <- screenEmbedded]
                                       (output, view) = finish (fontsOf embedded)
                                       screenOutput = fst <$> listToMaybe screenRendered
-                                      fontUses sc rs es =
-                                        [ PdfFontUse sc role (fst (lfFaceFile fonts (k `div` 2))) whole False
-                                        | (ref'@(P.FontRef k), Right (_, whole)) <- Map.toList es,
-                                          role <- maybe ["body"] Set.toList (Map.lookup ref' rs)
-                                        ]
-                                      -- the fonts of colour glyphs drawn as images (root ADR 0596)
-                                      imageUses sc ci = [PdfFontUse sc role (fst (lfFaceFile fonts (k `div` 2))) False True | (P.FontRef k, rs) <- Map.toList ci, role <- Set.toList rs]
-                                      uses = nubOrd ((if printed then fontUses False roles embedded <> imageUses False colourImages else []) <> concat [fontUses True rs ef <> imageUses True ci | (ef, rs, ci, _) <- screenEmbedded])
+                                      uses = (if printed then pdfFontUses fonts False roles embedded colourImages else []) <> concat [pdfFontUses fonts True rs ef ci | (ef, rs, ci, _) <- screenEmbedded]
                                   -- G07101: dashes without ink (docs/adr ADR 0172)
                                   -- G07105: the lines past their measure, from the lines drawn, not from the view (docs/adr ADR 0210)
                                   -- G07109: the sections with no page (docs/adr/0260); G08103: the features the fonts do not have (docs/adr/0268)
@@ -444,8 +451,9 @@ inexactMetrics fonts firstUses embedded =
 
 {- | Write independent named PDFs from one composition. The caller groups
 requests by the composition inputs (including whether there are crop marks).
+The fonts of each PDF come with it (root ADR 0775).
 -}
-renderNamedPdfOutputs :: Maybe TimingsObserver -> PdfComposition -> Text -> PdfInput -> [(ResolvedPdfOutput, PdfInput)] -> IO [Either [Diagnostic] (ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)])]
+renderNamedPdfOutputs :: Maybe TimingsObserver -> PdfComposition -> Text -> PdfInput -> [(ResolvedPdfOutput, PdfInput)] -> IO [Either [Diagnostic] ((ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)]), [PdfFontUse])]
 renderNamedPdfOutputs obs composition version input = traverse render
   where
     inp = codeInput input
@@ -492,7 +500,7 @@ renderNamedPdfOutputs obs composition version input = traverse render
       case drawn of
         Left ds -> pure (Left ds)
         Right (variant, notices) -> do
-          let (used, _, stops, overfull, missingFeatures, _, finish, firstUses) = writeDocumentView (printed setting) version (resolvedPdfVersion setting) variant outputInput geom fonts layout intent
+          let (used, roles, stops, overfull, missingFeatures, colourImages, finish, firstUses) = writeDocumentView (printed setting) version (resolvedPdfVersion setting) variant outputInput geom fonts layout intent
           if not (null stops)
             then pure (Left stops)
             else do
@@ -510,7 +518,8 @@ renderNamedPdfOutputs obs composition version input = traverse render
                           <> runningHeadNotices inp geom fonts layout
                           <> dashInkNotices (pgVertical geom) fonts layout
                           <> punctuationInkNotices (pgVertical geom) fonts layout
-                   in pure (Right (pdfBytes prepared, layoutNotices <> overfullWarnings overfull <> missingFeatures <> notices <> inlineNotices, view, pageStarts layout))
+                      uses = pdfFontUses fonts (not (printed setting)) roles embedded colourImages
+                   in pure (Right ((pdfBytes prepared, layoutNotices <> overfullWarnings overfull <> missingFeatures <> notices <> inlineNotices, view, pageStarts layout), uses))
 
 {- | The section of each page (docs/adr/0260), by its number: the last
 section whose first page is the page or one before it. The pages before

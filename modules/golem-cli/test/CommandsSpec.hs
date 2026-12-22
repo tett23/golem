@@ -34,7 +34,7 @@ import Golem.Syntax (Diagnostic (..), FileId (..), Profile (..))
 import Golem.Syntax.ShowTree (showTree)
 import Golem.TestSupport.Heading (headingLimitSource)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
-import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getPermissions, listDirectory, setOwnerExecutable, setPermissions)
+import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getPermissions, listDirectory, removeDirectoryRecursive, removeFile, setOwnerExecutable, setPermissions)
 import System.Environment (getEnvironment)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
@@ -49,7 +49,7 @@ commandsTests :: TestTree
 commandsTests =
   testGroup
     "commands on a project"
-    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests, projectFigureSvgTests, fontApprovalTests, ktavFontTests]
+    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests, projectFigureSvgTests, fontApprovalTests, ktavFontTests, ktavPublicationTests, namedPlanTests, checkedGalleyTests]
 
 data ApprovalReply = Approve | Reject | WrongPlan | Malformed | EndOfInput
   deriving stock (Eq)
@@ -155,7 +155,6 @@ ktavFontTests =
           calls <- lines <$> readFile (project </> "calls")
           root <- canonicalizePath project
           let args = words <$> calls
-              argumentValue name call = [v | (k, v) <- zip call (drop 1 call), k == name]
           sort (nub (concatMap (argumentValue "--format") args)) @?= ["epub", "html", "pdf"]
           forM_ args $ \call -> do
             let use = if argumentValue "--format" call == ["pdf"] then "embedded" else "bundled"
@@ -217,54 +216,8 @@ ktavFontTests =
             doesFileExist (project </> "build/pdf/layout-map.json") >>= assertBool mode . not
     ]
   where
-    fontPath = "fonts/SourceSerif4-Regular.otf"
-    fontHash = "cd978d919f1c6015f2b61530ece710215762bc39ba54e0b977005582c9b86a1d"
     checkedBuild project ktav extra =
       golemAt project (["build", "--ktav", ktav, "--format", "json", "--target", "pdf", "--target", "html", "--target", "epub"] <> extra)
-    checkedFixture enable action =
-      withSystemTempDirectory "golem-ktav-font-approval" $ \root -> do
-        (code, _, errs) <- golemAt root ["new", "book", "--language", "en", "--no-fonts"]
-        assertEqual errs ExitSuccess code
-        let project = root </> "book"
-            ktav = root </> "ktav"
-        createDirectoryIfMissing True (project </> "fonts")
-        BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" >>= BS.writeFile (project </> fontPath)
-        writeUtf8 (project </> "fonts/LICENSE-SourceSerif4.md") "Fixture license\n"
-        writeUtf8 (project </> "manifest.toml") $
-          T.unpack (manifestToml testManifest {tmChapters = ["chapters/01.gm"], tmLanguage = "en", tmTargets = []})
-            <> "\n[targets.pdf]\n\n[targets.html]\nfonts = \"embed\"\n\n[targets.epub]\nfonts = \"embed\"\n"
-            <> (if enable then "\n[font-licenses]\ncheck = \"ktav\"\n" else "")
-        writeUtf8 (project </> "mode") "allow"
-        writeUtf8 ktav fakeKtav
-        getPermissions ktav >>= setPermissions ktav . setOwnerExecutable True
-        action project ktav
-    fakeKtav =
-      unlines
-        [ "#!/bin/sh",
-          "printf '%s\\n' \"$*\" >> calls",
-          "format= use= digest= face=",
-          "while [ \"$#\" -gt 0 ]; do",
-          "  case \"$1\" in",
-          "    --format) format=$2; shift;;",
-          "    --font-use) use=$2; shift;;",
-          "    --face) face=$2; shift;;",
-          "    --sha256) digest=$2; shift;;",
-          "  esac",
-          "  shift",
-          "done",
-          "selection=enabled reason=none docs='[]'",
-          "mode=$(cat mode)",
-          "case $mode in",
-          "  invalid) echo invalid; exit 0;;",
-          "  process-failed) exit 1;;",
-          "  denied) [ \"$format\" != html ] || { selection=disabled; reason=embedded_license_unverified; };;",
-          "  revoked) for stage in .golem-font-check-*/build; do if [ -d \"$stage\" ]; then selection=disabled; reason=permission_revoked; fi; done;;",
-          "  changed) printf replaced > " <> fontPath <> ";;",
-          "  bad-document) docs='[{\"path\":\"missing-license.txt\",\"sha256\":\"f570e537a1e682351461f2f7019f91a321328bebac9648381b514c628785bdd0\",\"required\":true}]';;",
-          "  wrong-face) face=5;;",
-          "esac",
-          "printf '{\"format\":\"%s\",\"usage\":\"%s\",\"status\":\"none\",\"documents\":%s,\"fonts\":[{\"sha256\":\"%s\",\"face\":%s,\"status\":\"none\",\"documents\":%s,\"manual_permission_id\":\"permit\",\"body_credit_required\":false,\"selection\":{\"status\":\"%s\",\"reason\":\"%s\"}}]}\\n' \"$format\" \"$use\" \"$docs\" \"$digest\" \"$face\" \"$docs\" \"$selection\" \"$reason\""
-        ]
     failureCase mode =
       testCase ("root ADR 0592 I2, I3, A2, root ADR 0600 I2: " <> mode) $ checkedFixture True $ \project ktav -> do
         writeUtf8 (project </> "mode") mode
@@ -279,6 +232,542 @@ ktavFontTests =
       assertBool (show (out, errs)) (not ("G08128" `isInfixOf` (out <> errs)))
       filesUnder (project </> "build") >>= (@?= sort (map (drop 6) paths))
       forM_ paths $ \path -> readFile (project </> path) >>= (@?= "previous")
+
+-- | The font of 'checkedFixture' and its SHA-256.
+fontPath, fontHash :: String
+fontPath = "fonts/SourceSerif4-Regular.otf"
+fontHash = "cd978d919f1c6015f2b61530ece710215762bc39ba54e0b977005582c9b86a1d"
+
+-- | A book that embeds its font in the PDF, the HTML and the EPUB, with the check in its manifest or not, and a ktav that answers by the file mode and writes its arguments to calls.
+checkedFixture :: Bool -> (FilePath -> FilePath -> IO a) -> IO a
+checkedFixture enable action =
+  withSystemTempDirectory "golem-ktav-font-approval" $ \root -> do
+    (code, _, errs) <- golemAt root ["new", "book", "--language", "en", "--no-fonts"]
+    assertEqual errs ExitSuccess code
+    let project = root </> "book"
+        ktav = root </> "ktav"
+    createDirectoryIfMissing True (project </> "fonts")
+    BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" >>= BS.writeFile (project </> fontPath)
+    writeUtf8 (project </> "fonts/LICENSE-SourceSerif4.md") "Fixture license\n"
+    writeUtf8 (project </> "manifest.toml") $
+      T.unpack (manifestToml testManifest {tmChapters = ["chapters/01.gm"], tmLanguage = "en", tmTargets = []})
+        <> "\n[targets.pdf]\n\n[targets.html]\nfonts = \"embed\"\n\n[targets.epub]\nfonts = \"embed\"\n"
+        <> (if enable then "\n[font-licenses]\ncheck = \"ktav\"\n" else "")
+    writeUtf8 (project </> "mode") "allow"
+    writeUtf8 ktav fakeKtav
+    getPermissions ktav >>= setPermissions ktav . setOwnerExecutable True
+    action project ktav
+
+-- | A ktav that allows every font, or refuses or fails as the file mode says.
+fakeKtav :: String
+fakeKtav =
+  unlines
+    [ "#!/bin/sh",
+      "printf '%s\\n' \"$*\" >> calls",
+      "format= use= digest= face= path=",
+      "while [ \"$#\" -gt 0 ]; do",
+      "  case \"$1\" in",
+      "    --format) format=$2; shift;;",
+      "    --font-use) use=$2; shift;;",
+      "    --face) face=$2; shift;;",
+      "    --sha256) digest=$2; shift;;",
+      "    --font-path) path=$2; shift;;",
+      "  esac",
+      "  shift",
+      "done",
+      "selection=enabled reason=none docs='[]'",
+      "mode=$(cat mode)",
+      "case $mode in",
+      "  invalid) echo invalid; exit 0;;",
+      "  process-failed) exit 1;;",
+      "  denied) [ \"$format\" != html ] || { selection=disabled; reason=embedded_license_unverified; };;",
+      "  revoked) for stage in .golem-font-check-*/build; do if [ -d \"$stage\" ]; then selection=disabled; reason=permission_revoked; fi; done;;",
+      "  changed) printf replaced > " <> fontPath <> ";;",
+      "  bad-document) docs='[{\"path\":\"missing-license.txt\",\"sha256\":\"f570e537a1e682351461f2f7019f91a321328bebac9648381b514c628785bdd0\",\"required\":true}]';;",
+      "  wrong-face) face=5;;",
+      "  deny-second) [ \"$(wc -l < calls)\" -lt 2 ] || { selection=disabled; reason=embedded_license_unverified; };;",
+      "  deny:*) [ \"$path\" != \"${mode#deny:}\" ] || { selection=disabled; reason=embedded_license_unverified; };;",
+      "esac",
+      "printf '{\"format\":\"%s\",\"usage\":\"%s\",\"status\":\"none\",\"documents\":%s,\"fonts\":[{\"sha256\":\"%s\",\"face\":%s,\"status\":\"none\",\"documents\":%s,\"manual_permission_id\":\"permit\",\"body_credit_required\":false,\"selection\":{\"status\":\"%s\",\"reason\":\"%s\"}}]}\\n' \"$format\" \"$use\" \"$docs\" \"$digest\" \"$face\" \"$docs\" \"$selection\" \"$reason\""
+    ]
+
+-- | The value of an option in each line of the arguments recorded by 'fakeKtav'.
+argumentValue :: String -> [String] -> [String]
+argumentValue name call = [v | (k, v) <- zip call (drop 1 call), k == name]
+
+-- | The faces that ktav was asked about, one for each call: the path, the face and the SHA-256. No file of calls is no call.
+ktavFaces :: FilePath -> IO [(String, String, String)]
+ktavFaces project = do
+  asked <- doesFileExist (project </> "calls")
+  calls <- if asked then lines . T.unpack . TE.decodeUtf8 <$> BS.readFile (project </> "calls") else pure []
+  pure [(path, face, hash) | call <- map words calls, path <- argumentValue "--font-path" call, face <- argumentValue "--face" call, hash <- argumentValue "--sha256" call]
+
+data PlanItem = PlanItem {itemTarget :: String, itemPath :: String, itemFace :: Int, itemHash :: String, itemUse :: String}
+  deriving stock (Eq, Show)
+
+itemKey :: PlanItem -> (String, String, String)
+itemKey item = (itemPath item, show (itemFace item), itemHash item)
+
+{- | golem build --font-approval with the reply: the exit code, the targets
+and the fonts of the plan when one came, stderr and the files of the stage.
+The build waits for the reply after its plan, so the stage is read then too.
+-}
+approvedBuild :: FilePath -> ApprovalReply -> [String] -> IO (ExitCode, Maybe ([String], [PlanItem]), String, [(FilePath, BS.ByteString)])
+approvedBuild project reply args =
+  withSystemTempDirectory "golem-stage" $ \stage -> do
+    let command = (proc "golem" (["build", "--font-approval", "--staging-dir", stage, "--format", "json"] <> args)) {cwd = Just project, std_in = CreatePipe, std_out = CreatePipe, std_err = CreatePipe}
+    withCreateProcess command $ \inputHandle outputHandle errorsHandle process -> case (inputHandle, outputHandle, errorsHandle) of
+      (Just stdin, Just stdout, Just stderr) -> do
+        ended <- hIsEOF stdout
+        plan <-
+          if ended
+            then pure Nothing
+            else do
+              raw <- B8.hGetLine stdout
+              (ident, targets, fonts) <- either assertFailure pure (J.eitherDecodeStrict' raw >>= parseEither parsePlan)
+              listDirectory stage >>= (@?= [])
+              case reply of
+                EndOfInput -> pure ()
+                Malformed -> BS.hPutStr stdin "{\n"
+                _ -> BL.hPutStr stdin (J.encode (J.object ["type" J..= ("font-approval" :: T.Text), "version" J..= (1 :: Int), "planId" J..= if reply == WrongPlan then "different" else ident, "approved" J..= (reply /= Reject)]) <> "\n")
+              pure (Just (targets, fonts))
+        hClose stdin
+        _ <- BS.hGetContents stdout
+        errors <- T.unpack . TE.decodeUtf8 <$> BS.hGetContents stderr
+        exit <- waitForProcess process
+        staged <- treeOf stage
+        pure (exit, plan, errors, staged)
+      _ -> assertFailure "approval transport pipes were not created"
+  where
+    parsePlan = J.withObject "font-plan" $ \o -> do
+      version <- o J..: "version"
+      unless (version == (1 :: Int)) (fail ("version " <> show version))
+      (,,) <$> (o J..: "planId" :: Parser T.Text) <*> o J..: "targets" <*> (o J..: "fonts" >>= mapM parseFont)
+    parseFont = J.withObject "planned font" $ \o ->
+      PlanItem <$> o J..: "target" <*> o J..: "path" <*> o J..: "face" <*> o J..: "sha256" <*> o J..: "use"
+
+-- | An emoji in the manuscript of 'checkedFixture', drawn with a font of bitmaps.
+writeBitmapEmoji :: FilePath -> IO ()
+writeBitmapEmoji project = do
+  BS.readFile "../golem-driver/test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf" >>= BS.writeFile (project </> "fonts/colour.ttf")
+  style <- readUtf8 (project </> "style.toml")
+  writeUtf8 (project </> "style.toml") (concatMap (\l -> l <> "\n" <> (if "latin-license" `isPrefixOf` l then "unicode-fonts = [{ match = [\"emoji\"], font = \"fonts/colour.ttf\" }]\n" else "")) (lines style))
+  writeUtf8 (project </> "chapters/01.gm") "Smile \x1F600 now.\n"
+
+-- | Every file under a directory with its bytes; none when the directory is missing.
+treeOf :: FilePath -> IO [(FilePath, BS.ByteString)]
+treeOf root = do
+  exists <- doesDirectoryExist root
+  if exists then filesUnder root >>= mapM (\path -> (path,) <$> BS.readFile (root </> path)) else pure []
+
+{- | The builds checked by ktav read the publication file as the builds
+without a check do. A build with --check-font-licenses and one without it
+have the same manifest.toml, which the PDF depends on.
+-}
+ktavPublicationTests :: TestTree
+ktavPublicationTests =
+  testGroup
+    "ktav font approval with --publication (root ADR 0778)"
+    [ posixCase "root_adr0778_a1_missing_publication: the manifest check and a missing file stop with G03420 before build/ is made" $
+        checkedFixture True $ \project ktav -> do
+          (code, out, errs) <- golemAt project ["build", "--ktav", ktav, "--target", "pdf", "--publication", "nope.json"]
+          code @?= ExitFailure 1
+          assertBool (out <> errs) ("G03420" `isInfixOf` errs)
+          doesDirectoryExist (project </> "build") >>= (@?= False)
+          ktavFaces project >>= (@?= []),
+      posixCase "root_adr0778_i1_unresolved: a file that does not resolve stops as the unchecked build does, and ktav is not asked"
+        $ forM_
+          [ ("missing.toml", Nothing, "G03420"),
+            ("publication.toml", Just "", "G03420"),
+            ("publication.toml", Just (publicationWith "fonts/missing.otf"), "G03422")
+          ]
+        $ \(name, content, expected) -> checkedFixture False $ \project ktav -> do
+          writePrevious project
+          forM_ content (writeUtf8 (project </> name))
+          assertStopsAsUnchecked project ktav name expected,
+      posixCase "root_adr0778_i1_changed_input: a font one byte longer than the fixed one stops with G03423, and ktav is not asked" $
+        checkedFixture False $ \project ktav -> do
+          writePublication project
+          (code, _, errs) <- golemAt project (unchecked "publication.toml")
+          assertEqual errs ExitSuccess code
+          BS.appendFile (project </> alternative) "\0"
+          assertStopsAsUnchecked project ktav "publication.toml" "G03423",
+      posixCase "root_adr0778_i2_i3_no_layer: a file that chooses no layer sets the style of the project and fixes the inputs" $
+        checkedFixture False $ \project ktav -> do
+          writeUtf8 (project </> "publication.toml") "version = 1\n"
+          _ <- assertBuildsAsUnchecked project ktav
+          faces <- ktavFaces project
+          nub [path | (path, _, _) <- faces] @?= [fontPath],
+      posixCase "root_adr0778_i2_i3_changed_style: the trim and the font of the file are set and asked about, and a second build keeps the lock" $
+        checkedFixture False $ \project ktav -> do
+          writePublication project
+          tree <- assertBuildsAsUnchecked project ktav
+          faces <- ktavFaces project
+          nub [path | (path, _, _) <- faces] @?= [alternative]
+          -- 148 mm by 200 mm inside the bleed of 0.125 in
+          assertBool "the trim of the publication file" (or [B8.isInfixOf "/TrimBox [9 9 428.5276 575.9291]" bytes | (path, bytes) <- tree, ".pdf" `isSuffixOf` path])
+          lock <- BS.readFile (project </> lockFile)
+          (code, _, errs) <- golemAt project (checked ktav)
+          assertEqual errs ExitSuccess code
+          BS.readFile (project </> lockFile) >>= (@?= lock)
+          treeOf (project </> "build") >>= (@?= tree),
+      posixCase "root_adr0778_i2_i3_unused_font: a refusal of the font that the file replaces does not stop the build" $
+        checkedFixture False $ \project ktav -> do
+          writePublication project
+          writeUtf8 (project </> "mode") ("deny:" <> fontPath)
+          _ <- assertBuildsAsUnchecked project ktav
+          pure (),
+      posixCase "root_adr0778_i4_refused: a refusal of the font of the file keeps the previous build and the lock of the unchecked build" $
+        checkedFixture False $ \project ktav -> do
+          writePublication project
+          (uncheckedCode, _, uncheckedErrs) <- golemAt project (unchecked "publication.toml")
+          assertEqual uncheckedErrs ExitSuccess uncheckedCode
+          lock <- BS.readFile (project </> lockFile)
+          removeFile (project </> lockFile)
+          writePrevious project
+          before <- treeOf (project </> "build")
+          writeUtf8 (project </> "mode") ("deny:" <> alternative)
+          (code, _, errs) <- golemAt project (checked ktav)
+          code @?= ExitFailure 1
+          assertBool errs ("G08126" `isInfixOf` errs)
+          treeOf (project </> "build") >>= (@?= before)
+          BS.readFile (project </> lockFile) >>= (@?= lock),
+      posixCase "root_adr0778_i5_no_publication: without the option the font of the project is asked about and no lock is written" $
+        checkedFixture False $ \project ktav -> do
+          (code, out, errs) <- golemAt project (["build", "--check-font-licenses", "--ktav", ktav] <> targets)
+          assertEqual errs ExitSuccess code
+          tree <- treeOf (project </> "build")
+          -- a call for each of the PDF, the HTML and the EPUB, and again before publication, as each has a permission of its own
+          ktavFaces project >>= (@?= replicate 6 (fontPath, "0", fontHash))
+          golemAt project ("build" : targets) >>= (@?= (code, out, errs))
+          treeOf (project </> "build") >>= (@?= tree)
+          doesFileExist (project </> lockFile) >>= (@?= False)
+    ]
+  where
+    -- Windows refuses every build checked by ktav with G08126.
+    posixCase name = testCase name . unless (os == "mingw32")
+    alternative = "fonts/Alt.otf"
+    lockFile = "publication.lock.json"
+    targets = ["--target", "pdf", "--target", "html", "--target", "epub"]
+    unchecked file = ["build", "--publication", file] <> targets
+    checked ktav = unchecked "publication.toml" <> ["--check-font-licenses", "--ktav", ktav]
+    publicationWith font =
+      unlines
+        [ "version = 1",
+          "[selection]",
+          "book = \"volume\"",
+          "[profiles.volume]",
+          "kind = \"book\"",
+          "trim = { width = \"148mm\", height = \"200mm\" }",
+          "fonts = { body = { latin = \"" <> font <> "\", latin-license = \"fonts/LICENSE-SourceSerif4.md\" } }"
+        ]
+    writePublication project = do
+      BS.readFile (project </> fontPath) >>= BS.writeFile (project </> alternative)
+      writeUtf8 (project </> "publication.toml") (publicationWith alternative)
+    writePrevious project = forM_ ["build/pdf/previous.pdf", "build/html/index.html"] $ \path -> do
+      createDirectoryIfMissing True (project </> takeDirectory path)
+      writeUtf8 (project </> path) "previous"
+    lockOf project = do
+      exists <- doesFileExist (project </> lockFile)
+      if exists then Just <$> BS.readFile (project </> lockFile) else pure Nothing
+    -- I1: the diagnostics and the exit code of the unchecked build, no call, and no file changed
+    assertStopsAsUnchecked project ktav file expected = do
+      before <- (,) <$> treeOf (project </> "build") <*> lockOf project
+      reference@(code, _, errs) <- golemAt project (unchecked file)
+      code @?= ExitFailure 1
+      assertBool errs (expected `isInfixOf` errs)
+      golemAt project (unchecked file <> ["--check-font-licenses", "--ktav", ktav]) >>= (@?= reference)
+      ktavFaces project >>= (@?= [])
+      ((,) <$> treeOf (project </> "build") <*> lockOf project) >>= (@?= before)
+    -- I2 and I3: the faces of the plan of the same arguments, and the files of the unchecked build
+    assertBuildsAsUnchecked project ktav = do
+      (code, _, errs) <- golemAt project (checked ktav)
+      assertEqual errs ExitSuccess code
+      tree <- treeOf (project </> "build")
+      lock <- lockOf project
+      assertBool "the lock is written" (isJust lock)
+      faces <- ktavFaces project
+      removeDirectoryRecursive (project </> "build")
+      removeFile (project </> lockFile)
+      (_, plan, planErrs, _) <- approvedBuild project Reject (drop 1 (unchecked "publication.toml"))
+      items <- maybe (assertFailure planErrs) (pure . snd) plan
+      sort (nub faces) @?= sort (nub (map itemKey items))
+      removeFile (project </> lockFile)
+      (uncheckedCode, _, uncheckedErrs) <- golemAt project (unchecked "publication.toml")
+      assertEqual uncheckedErrs ExitSuccess uncheckedCode
+      treeOf (project </> "build") >>= (@?= tree)
+      lockOf project >>= (@?= lock)
+      pure tree
+
+{- | The named PDFs in the plan of the builds that check their fonts (root
+ADR 0775). The book has bunko, from the PDF for print, and shinsho, from
+the PDF for the screen; broken declares PDF/A without the intent it needs.
+-}
+namedPlanTests :: TestTree
+namedPlanTests =
+  testGroup
+    "named PDFs in the font plan (root ADR 0775)"
+    [ testGroup
+        "root_adr0775_i1_i2_i4_named_plan: the plan lists every PDF with the faces it embeds, and the stage has the files of the unchecked build"
+        [ testCase (unwords chosen) $ namedFixture $ \project _ -> do
+            (code, plan, errs, staged) <- approvedBuild project Approve (targetArgs chosen)
+            assertEqual errs ExitSuccess code
+            (targets, items) <- maybe (assertFailure "no plan") pure plan
+            sort targets @?= expected
+            items @?= [PlanItem target fontPath 0 fontHash "pdf-subset" | target <- expected]
+            assertUnchecked project chosen staged
+            forM_ expected $ \target -> do
+              let folder = "build/" <> folderOf target <> "/"
+                  fonts = nub (concat [embeddedFonts bytes | (path, bytes) <- staged, folder `isPrefixOf` path, ".pdf" `isSuffixOf` path])
+              -- the font of the fixture is Source Sans Pro under the path of the plan
+              fonts @?= ["SourceSansPro-Regular"]
+        | (chosen, expected) <-
+            [ (["pdf:bunko"], ["pdf:bunko"]),
+              (["pdf:bunko", "pdf:bunko"], ["pdf:bunko"]),
+              (["pdf", "pdf:bunko", "pdf:shinsho"], ["pdf", "pdf:bunko", "pdf:shinsho"])
+            ]
+        ],
+      testCase "root_adr0775_i4_source_map: the map next to a named PDF is that of the unchecked build" $
+        namedFixture $ \project _ -> do
+          (code, _, errs, staged) <- approvedBuild project Approve ("--source-map" : targetArgs ["pdf:bunko"])
+          assertEqual errs ExitSuccess code
+          assertBool "a map is written" ("build/pdf-outputs/bunko/layout-map.json" `elem` map fst staged)
+          assertUncheckedWith ["--source-map"] project ["pdf:bunko"] staged,
+      testCase "root_adr0775_i1_i2_outlined: a named PDF of paths alone is a target without fonts" $
+        namedFixture $ \project _ -> do
+          style <- readUtf8 (project </> "style.toml")
+          -- no folio: every letter of the page is in the paragraph
+          writeUtf8 (project </> "style.toml") (unlines (filter (not . isPrefixOf "folio = ") (lines style)))
+          writeUtf8 (project </> "chapters/01.gm") "[outline: Every letter is a path.]\n"
+          (code, plan, errs, staged) <- approvedBuild project Approve (targetArgs ["pdf:bunko"])
+          assertEqual errs ExitSuccess code
+          plan @?= Just (["pdf:bunko"], [])
+          assertUnchecked project ["pdf:bunko"] staged,
+      testGroup
+        "root_adr0775_i3_refused: without the approval the stage stays empty"
+        [ testCase name $ namedFixture $ \project _ -> do
+            (code, plan, errs, staged) <- approvedBuild project reply (targetArgs ["html", "pdf:bunko"])
+            assertBool errs (code /= ExitSuccess && "G08126" `isInfixOf` errs)
+            fmap (sort . fst) plan @?= Just ["html", "pdf:bunko"]
+            staged @?= []
+        | (name, reply) <- [("rejected", Reject), ("another plan", WrongPlan), ("end of input", EndOfInput)]
+        ],
+      testCase "root_adr0775_i3_colour_images: a bitmap emoji in a named PDF stops with G08132 before the plan" $
+        namedFixture $ \project _ -> do
+          writeBitmapEmoji project
+          forM_ [["pdf:bunko"], ["html", "pdf", "pdf:bunko"]] $ \chosen ->
+            assertNoPlan project chosen "G08132",
+      testCase "root_adr0775_i3_broken_setting: a named PDF that cannot be made stops the others before the plan" $
+        namedFixture $ \project _ ->
+          forM_ [["pdf:bunko", "pdf:broken"], ["pdf", "pdf:broken"]] $ \chosen ->
+            assertNoPlan project chosen "G03113",
+      posixCase "root_adr0775_i5_every_item: ktav is asked about every item of the plan" $
+        namedFixture $ \project ktav -> do
+          let chosen = ["pdf", "pdf:bunko", "pdf:shinsho"]
+          (code, _, errs) <- checkedNamed project ktav chosen
+          assertEqual errs ExitSuccess code
+          faces <- ktavFaces project
+          (_, plan, planErrs, _) <- approvedBuild project Reject (targetArgs chosen)
+          items <- maybe (assertFailure planErrs) (pure . snd) plan
+          map itemTarget items @?= chosen
+          -- and again before publication, as each has a permission of its own
+          faces @?= concat (replicate 2 (map itemKey items))
+          built <- treeOf (project </> "build")
+          assertUnchecked project chosen [("build/" <> path, bytes) | (path, bytes) <- built],
+      posixCase "root_adr0775_i5_one_refused: a refusal of the face of the named PDF alone keeps build/ as it was" $
+        namedFixture $ \project ktav -> do
+          writePrevious project
+          before <- treeOf (project </> "build")
+          writeUtf8 (project </> "mode") "deny-second"
+          (code, _, errs) <- checkedNamed project ktav ["pdf", "pdf:bunko"]
+          code @?= ExitFailure 1
+          assertBool errs ("G08126" `isInfixOf` errs && "pdf:bunko fonts/" `isInfixOf` errs)
+          treeOf (project </> "build") >>= (@?= before),
+      posixCase "root_adr0775_i5_not_a_folder: a file in the place of an output folder stops with G08126 and stays" $
+        forM_ ["build/pdf-outputs", "build/pdf-outputs/bunko"] $ \place -> namedFixture $ \project ktav -> do
+          createDirectoryIfMissing True (takeDirectory (project </> place))
+          writeUtf8 (project </> place) "a file"
+          before <- treeOf (project </> "build")
+          (code, _, errs) <- checkedNamed project ktav ["pdf:bunko"]
+          code @?= ExitFailure 1
+          assertBool errs ("G08126" `isInfixOf` errs && place `isInfixOf` errs)
+          treeOf (project </> "build") >>= (@?= before),
+      posixCase "root_adr0775_i6_other_outputs: the folder of the chosen PDF alone is replaced" $
+        forM_ [("pdf:bunko", "pdf-outputs/bunko/"), ("pdf:shinsho", "pdf-outputs/shinsho/")] $ \(chosen, folder) ->
+          namedFixture $ \project ktav -> do
+            writePrevious project
+            before <- treeOf (project </> "build")
+            (code, _, errs) <- checkedNamed project ktav [chosen]
+            assertEqual errs ExitSuccess code
+            built <- treeOf (project </> "build")
+            let outside = filter (not . isPrefixOf folder . fst)
+            outside built @?= outside before
+            assertUnchecked project [chosen] [("build/" <> path, bytes) | (path, bytes) <- built, folder `isPrefixOf` path],
+      testCase "root_adr0775_i7_unnamed: the plan and the files of a build without named PDFs" $
+        namedFixture $ \project _ -> do
+          (code, plan, errs, staged) <- approvedBuild project Approve (targetArgs ["pdf", "html", "epub"])
+          assertEqual errs ExitSuccess code
+          plan @?= Just (["pdf", "html", "epub"], [PlanItem target fontPath 0 fontHash use | (target, use) <- [("epub", "epub-bundle"), ("html", "html-bundle"), ("pdf", "pdf-subset")]])
+          assertUnchecked project ["pdf", "html", "epub"] staged,
+      posixCase "root_adr0775_a1_failing_ktav: a ktav that fails stops the named PDF before its folder is made" $
+        namedFixture $ \project ktav -> do
+          writeUtf8 (project </> "mode") "process-failed"
+          (code, _, errs) <- checkedNamed project ktav ["pdf:bunko"]
+          code @?= ExitFailure 1
+          assertBool errs ("G08126" `isInfixOf` errs)
+          doesDirectoryExist (project </> "build/pdf-outputs") >>= (@?= False)
+    ]
+  where
+    -- Windows refuses every build checked by ktav with G08126.
+    posixCase name = testCase name . unless (os == "mingw32")
+    namedFixture action = checkedFixture False $ \project ktav -> do
+      appendUtf8 (project </> "manifest.toml") "\n[pdf-outputs.bunko]\nfrom = \"pdf\"\n\n[pdf-outputs.shinsho]\nfrom = \"pdf-screen\"\n\n[pdf-outputs.broken]\nfrom = \"pdf\"\npdfa = \"2a\"\n"
+      action project ktav
+    targetArgs = concatMap (\target -> ["--target", target])
+    folderOf target = maybe target ("pdf-outputs/" <>) (stripPrefix "pdf:" target)
+    checkedNamed project ktav chosen = golemAt project (["build", "--check-font-licenses", "--ktav", ktav] <> targetArgs chosen)
+    writePrevious project = forM_ ["build/pdf/previous.pdf", "build/html/index.html", "build/pdf-outputs/bunko/previous.pdf", "build/pdf-outputs/reader/previous.pdf"] $ \path -> do
+      createDirectoryIfMissing True (project </> takeDirectory path)
+      writeUtf8 (project </> path) "previous"
+    -- I3: no plan, no file, and the error of the target that cannot be made
+    assertNoPlan project chosen expected = do
+      (code, plan, errs, staged) <- approvedBuild project Approve (targetArgs chosen)
+      assertBool errs (code /= ExitSuccess && expected `isInfixOf` errs)
+      plan @?= Nothing
+      staged @?= []
+    -- I4: the files, by their paths from the root, of the unchecked build of the same targets
+    assertUnchecked = assertUncheckedWith []
+    assertUncheckedWith options project chosen files = do
+      whenM (doesDirectoryExist (project </> "build")) (removeDirectoryRecursive (project </> "build"))
+      (code, _, errs) <- golemAt project ("build" : options <> targetArgs chosen)
+      assertEqual errs ExitSuccess code
+      unchecked <- treeOf (project </> "build")
+      assertBool "the unchecked build writes files" (not (null unchecked))
+      files @?= [("build/" <> path, bytes) | (path, bytes) <- unchecked]
+    whenM condition action = condition >>= \holds -> when holds action
+    -- the names of the fonts embedded in a PDF, without their subset tags
+    embeddedFonts bytes = nub [B8.unpack (B8.drop 7 (B8.takeWhile (/= ' ') rest)) | rest <- drop 1 (splitOn "/FontName /" bytes)]
+    splitOn mark bytes = case BS.breakSubstring mark bytes of
+      (piece, rest)
+        | BS.null rest -> [piece]
+        | otherwise -> piece : splitOn mark (BS.drop (BS.length mark) rest)
+
+{- | The galley checked by ktav (root ADR 0777): the faces of its plan are
+asked about before build/galley is replaced, and nothing else of build/
+changes.
+-}
+checkedGalleyTests :: TestTree
+checkedGalleyTests =
+  testGroup
+    "galley checked by ktav (root ADR 0777)"
+    [ posixCase "root_adr0777_i1_i3_checked_galley: ktav is asked about every item of the plan, for a book of one face and of two" $
+        forM_ [(const (pure ()), [fontPath]), (writeSecondFace, [fontPath, secondFace])] $ \(prepare, expected) ->
+          checkedFixture False $ \project ktav -> do
+            prepare project
+            _ <- assertGalleyAsUnchecked project ktav []
+            faces <- ktavFaces project
+            (_, plan, planErrs, _) <- approvedBuild project Reject ["--galley"]
+            (targets, items) <- maybe (assertFailure planErrs) pure plan
+            targets @?= ["pdf"]
+            map itemPath items @?= expected
+            map itemTarget items @?= map (const "pdf") expected
+            -- and again before publication, as each has a permission of its own
+            faces @?= concat (replicate 2 (map itemKey items)),
+      posixCase "root_adr0777_i1_i2_refused: a refused face, a ktav that fails and one that is missing keep build/ as it was" $
+        forM_ [("deny:" <> secondFace, ""), ("process-failed", ""), ("allow", "-missing")] $ \(mode, suffix) ->
+          checkedFixture True $ \project ktav -> do
+            writeSecondFace project
+            writePrevious project
+            before <- treeOf (project </> "build")
+            writeUtf8 (project </> "mode") mode
+            (code, _, errs) <- golemAt project ["build", "--ktav", ktav <> suffix, "--galley"]
+            code @?= ExitFailure 1
+            assertBool errs ("G08126" `isInfixOf` errs)
+            treeOf (project </> "build") >>= (@?= before),
+      posixCase "root_adr0777_i2_colour_images: a bitmap emoji stops with G08132, and ktav is not asked" $
+        checkedFixture True $ \project ktav -> do
+          writeBitmapEmoji project
+          writePrevious project
+          before <- treeOf (project </> "build")
+          (code, _, errs) <- golemAt project ["build", "--ktav", ktav, "--galley"]
+          code @?= ExitFailure 1
+          assertBool errs ("G08132" `isInfixOf` errs)
+          ktavFaces project >>= (@?= [])
+          treeOf (project </> "build") >>= (@?= before),
+      posixCase "root_adr0777_i3_i4_first_build: without build/ the galley alone is made" $
+        checkedFixture False $ \project ktav -> do
+          tree <- assertGalleyAsUnchecked project ktav []
+          assertBool (show (map fst tree)) (all (isPrefixOf "galley/" . fst) tree),
+      posixCase "root_adr0777_i3_i4_other_outputs: the previous galley alone is replaced" $
+        checkedFixture False $ \project ktav -> do
+          writePrevious project
+          before <- treeOf (project </> "build")
+          tree <- assertGalleyAsUnchecked project ktav []
+          filter (not . isPrefixOf "galley/" . fst) tree @?= filter (not . isPrefixOf "galley/" . fst) before
+          assertBool "the previous galley is gone" ("galley/previous.pdf" `notElem` map fst tree),
+      posixCase "root_adr0777_i2_not_a_folder: a file in the place of build/galley stops with G08126 and stays" $
+        checkedFixture True $ \project ktav -> do
+          createDirectoryIfMissing True (project </> "build")
+          writeUtf8 (project </> "build/galley") "a file"
+          (code, _, errs) <- golemAt project ["build", "--ktav", ktav, "--galley"]
+          code @?= ExitFailure 1
+          assertBool errs ("G08126" `isInfixOf` errs && "build/galley" `isInfixOf` errs)
+          treeOf (project </> "build") >>= (@?= [("galley", "a file")]),
+      posixCase "root_adr0777_i3_redlines: the galley with the open redlines is that of the unchecked build" $
+        checkedFixture False $ \project ktav -> do
+          writeRedlines project
+          plain <- assertGalleyAsUnchecked project ktav []
+          redlined <- assertGalleyAsUnchecked project ktav ["--show-redlines"]
+          assertBool "the redlines are drawn" (plain /= redlined),
+      posixCase "root_adr0777_i3_publication: the galley with a publication file is that of the unchecked build" $
+        checkedFixture False $ \project ktav -> do
+          BS.readFile (project </> fontPath) >>= BS.writeFile (project </> "fonts/Alt.otf")
+          writeUtf8 (project </> "publication.toml") "version = 1\n[selection]\nbook = \"volume\"\n[profiles.volume]\nkind = \"book\"\nfonts = { body = { latin = \"fonts/Alt.otf\", latin-license = \"fonts/LICENSE-SourceSerif4.md\" } }\n"
+          _ <- assertGalleyAsUnchecked project ktav ["--publication", "publication.toml"]
+          faces <- ktavFaces project
+          nub [path | (path, _, _) <- faces] @?= ["fonts/Alt.otf"],
+      posixCase "root_adr0777_a1_failing_ktav: the manifest check and a ktav that fails stop the galley before its folder is made" $
+        checkedFixture True $ \project ktav -> do
+          writeUtf8 (project </> "mode") "process-failed"
+          (code, _, errs) <- golemAt project ["build", "--ktav", ktav, "--galley"]
+          code @?= ExitFailure 1
+          assertBool errs ("G08126" `isInfixOf` errs)
+          doesDirectoryExist (project </> "build/galley") >>= (@?= False)
+    ]
+  where
+    -- Windows refuses every build checked by ktav with G08126.
+    posixCase name = testCase name . unless (os == "mingw32")
+    secondFace = "fonts/Andika-Regular.ttf"
+    -- the body and the code of the paragraph in two faces
+    writeSecondFace project = do
+      BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf" >>= BS.writeFile (project </> secondFace)
+      appendUtf8 (project </> "style.toml") ("\n[fonts.code]\nlatin = \"" <> secondFace <> "\"\n")
+      writeUtf8 (project </> "chapters/01.gm") "Body and [code: code].\n"
+    -- the manuscript of the fixtures of golem-preflight with its three open tickets
+    writeRedlines project = do
+      let fixture = "../golem-preflight/test/fixtures/redlines/open-kinds"
+      BS.readFile "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf" >>= BS.writeFile (project </> "fonts/ja.otf")
+      style <- readUtf8 (project </> "style.toml")
+      writeUtf8 (project </> "style.toml") (concatMap (\l -> (if "latin = " `isPrefixOf` l then "ja = \"fonts/ja.otf\"\n" else "") <> l <> "\n") (lines style))
+      manifest <- readUtf8 (project </> "manifest.toml")
+      writeUtf8 (project </> "manifest.toml") (T.unpack (T.replace "chapters/01.gm" "chapters/02.gm" (T.pack manifest)))
+      createDirectoryIfMissing True (project </> ".golem/redlines")
+      tickets <- listDirectory (fixture </> ".golem/redlines")
+      forM_ ("chapters/02.gm" : map (".golem/redlines/" <>) tickets) $ \path -> BS.readFile (fixture </> path) >>= BS.writeFile (project </> path)
+    writePrevious project = forM_ ["build/pdf/previous.pdf", "build/html/index.html", "build/galley/previous.pdf"] $ \path -> do
+      createDirectoryIfMissing True (project </> takeDirectory path)
+      writeUtf8 (project </> path) "previous"
+    -- I3: build/ after the checked galley, whose folder has the files of the unchecked one
+    assertGalleyAsUnchecked project ktav options = do
+      (code, _, errs) <- golemAt project (["build", "--check-font-licenses", "--ktav", ktav, "--galley"] <> options)
+      assertEqual errs ExitSuccess code
+      asked <- ktavFaces project
+      assertBool "ktav was asked" (not (null asked))
+      tree <- treeOf (project </> "build")
+      (uncheckedCode, _, uncheckedErrs) <- golemAt project (["build", "--galley"] <> options)
+      assertEqual uncheckedErrs ExitSuccess uncheckedCode
+      treeOf (project </> "build") >>= (@?= tree)
+      pure tree
 
 standaloneSvgTests :: TestTree
 standaloneSvgTests =
