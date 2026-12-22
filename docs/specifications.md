@@ -9258,6 +9258,9 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 `--source-map` を付けないビルドと比べて、PDF と `pages.json` のバイト列は変わらない。
 `layout-map.json` は PDF と同じ組版結果から作り、PDF と同じときに書くので、エラーで PDF を書かないときは書かない。
 画面用の PDF（`pdf-screen` と、`base` が画面用の名前付き PDF）には書かない。
+フォントを確かめてから書くビルドも、`--source-map` に従って同じ `layout-map.json` を書く（[root ADR 0773](adr/0773-write-the-source-map-in-font-checked-builds.md)）。
+`--font-approval --staging-dir DIR` のビルドは作業先の印刷用 PDF の隣に書き、ktav で確かめるビルドはプロジェクトの `build/` の印刷用 PDF の隣に書く。
+どちらのビルドも、フォントの確認を通らずに PDF を書かないときは、`layout-map.json` も書かない。
 
 ファイルは UTF-8 の JSON で、各オブジェクトのキーを UTF-8 のバイト列の昇順に並べ、空白と末尾の改行を置かない。
 整数は十進で書く。
@@ -14919,6 +14922,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 標準入力には `type: "font-approval"`、`version: 1`、計画と同じ `planId`、真偽値の `approved` を持つ JSON を一行送る。
 許可された計画は、Golem が固定したフォントを使い、指定された作業先に出力する。
 成功時の二行目は `type: "build-complete"`、`version: 1`、同じ `planId` と、作業先からの出力相対パスの配列 `files` を持つ。
+`--source-map` を付けたときは、作業先の印刷用 PDF の隣に書いた `layout-map.json` も `files` に載る（[root ADR 0773](adr/0773-write-the-source-map-in-font-checked-builds.md)）。
 承認がない場合や固定した入力を使えない場合は成功として完了しない。
 診断は標準エラー出力に JSON で書く。
 

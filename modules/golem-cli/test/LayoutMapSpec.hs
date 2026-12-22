@@ -8,25 +8,29 @@ module LayoutMapSpec (layoutMapTests) where
 import Control.Monad
   ( forM_,
     join,
+    when,
   )
 import Data.Aeson qualified as J
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as B8
+import Data.ByteString.Lazy qualified as BL
 import Data.Containers.ListUtils (nubOrd)
 import Data.Foldable (toList)
-import Data.List (isInfixOf, sort)
+import Data.List (isInfixOf, isPrefixOf, sort)
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
-import System.Directory (createDirectoryIfMissing, doesFileExist, listDirectory)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
 import System.Environment (getEnvironment)
 import System.Exit (ExitCode (..))
-import System.FilePath (takeDirectory, takeExtension, (</>))
+import System.FilePath (takeDirectory, takeExtension, takeFileName, (</>))
+import System.IO (hClose, hIsEOF)
 import System.IO.Temp (withSystemTempDirectory)
-import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
+import System.Process (CreateProcess (..), StdStream (..), proc, readCreateProcessWithExitCode, waitForProcess, withCreateProcess)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -242,7 +246,53 @@ layoutMapTests =
               pgPageStart pg1 @?= Nothing
               assertBool "page 1 (toc only) has no column starts" (all (isNothing . snd) (pgStarts pg1))
             [] -> assertFailure "no pages"
-          assertBool "no repeated header copy source position in later starts or pageStart" (all (`notElem` laterStarts) headerCopyStarts)
+          assertBool "no repeated header copy source position in later starts or pageStart" (all (`notElem` laterStarts) headerCopyStarts),
+      testCase "root_adr0773_i1_i2_approved_build_writes_the_map_next_to_the_print_pdf: the staging directory has the map next to the PDF for print only, and build-complete lists it" $
+        withProject "horizontal" 1 $ \root -> withSystemTempDirectory "golem-layout-map-stage" $ \tmp -> do
+          let stage = tmp </> "stage"
+          (code, files, err) <- approvedBuild Approve root stage ["--target", "pdf", "--target", "html", "--source-map"]
+          assertEqual err ExitSuccess code
+          written <- filesUnder stage
+          [f | f <- written, takeFileName f == "layout-map.json"] @?= ["build/pdf/layout-map.json"]
+          assertBool "the HTML is written" (any ("build/html/" `isPrefixOf`) written)
+          sort files @?= written
+          let screen = tmp </> "screen"
+          (screenCode, screenFiles, screenErr) <- approvedBuild Approve root screen ["--target", "pdf-screen", "--source-map"]
+          assertEqual screenErr ExitSuccess screenCode
+          screenWritten <- filesUnder screen
+          assertBool "the PDF for the screen is written" (any ((== ".pdf") . takeExtension) screenWritten)
+          [f | f <- screenWritten, takeFileName f == "layout-map.json"] @?= []
+          sort screenFiles @?= screenWritten,
+      testCase "root_adr0773_i3_approved_map_equals_the_unchecked_map: the map, the PDF and pages.json of an approved build are the bytes of the unchecked build" $
+        withProject "horizontal" 1 $ \root -> withSystemTempDirectory "golem-layout-map-stage" $ \tmp -> do
+          let stage = tmp </> "stage"
+          (code, _, err) <- approvedBuild Approve root stage ["--target", "pdf", "--source-map"]
+          assertEqual err ExitSuccess code
+          (c, _, uncheckedErr) <- golem root Nothing ["build", "--target", "pdf", "--source-map"]
+          assertEqual uncheckedErr ExitSuccess c
+          approved <- pdfDirectory (stage </> "build/pdf")
+          unchecked <- pdfDirectory (root </> "build/pdf")
+          map fst approved @?= map fst unchecked
+          assertBool "the map is compared" ("layout-map.json" `elem` map fst approved)
+          approved @?= unchecked,
+      testCase "root_adr0773_i4_source_map_does_not_change_the_pdf_in_approved_builds: the PDF and pages.json do not depend on the option, and no map is written without it" $
+        withProject "horizontal" 1 $ \root -> withSystemTempDirectory "golem-layout-map-stage" $ \tmp -> do
+          (withCode, _, withErr) <- approvedBuild Approve root (tmp </> "with") ["--target", "pdf", "--source-map"]
+          assertEqual withErr ExitSuccess withCode
+          (withoutCode, _, withoutErr) <- approvedBuild Approve root (tmp </> "without") ["--target", "pdf"]
+          assertEqual withoutErr ExitSuccess withoutCode
+          withMap <- pdfDirectory (tmp </> "with/build/pdf")
+          withoutMap <- pdfDirectory (tmp </> "without/build/pdf")
+          map fst withMap @?= sort (map fst withoutMap <> ["layout-map.json"])
+          filter ((/= "layout-map.json") . fst) withMap @?= withoutMap,
+      testCase "root_adr0773_i5_rejected_plan_leaves_no_map: a rejected plan and a reply for another plan leave no map in the staging directory" $
+        forM_ [Reject, OtherPlan] $ \reply ->
+          withProject "horizontal" 1 $ \root -> withSystemTempDirectory "golem-layout-map-stage" $ \tmp -> do
+            let stage = tmp </> "stage"
+            (code, _, err) <- approvedBuild reply root stage ["--target", "pdf", "--source-map"]
+            assertBool err (code /= ExitSuccess)
+            filesUnder stage >>= (@?= [])
+            doesFileExist (root </> "build/pdf/layout-map.json") >>= assertBool "no map in the project" . not
     ]
   where
     int v = case J.fromJSON v of
@@ -269,6 +319,55 @@ outputs :: FilePath -> IO [(FilePath, BS.ByteString)]
 outputs root = do
   names <- listDirectory (root </> "build/pdf")
   traverse (\n -> (n,) <$> BS.readFile (root </> "build/pdf" </> n)) (sort [n | n <- names, takeExtension n == ".pdf" || n == "pages.json"])
+
+-- | Every file of a directory with its bytes, by name.
+pdfDirectory :: FilePath -> IO [(FilePath, BS.ByteString)]
+pdfDirectory dir = do
+  names <- sort <$> listDirectory dir
+  traverse (\n -> (n,) <$> BS.readFile (dir </> n)) names
+
+-- | The files under a directory, relative to it with slashes, sorted.
+filesUnder :: FilePath -> IO [FilePath]
+filesUnder root = sort <$> go ""
+  where
+    go rel = do
+      names <- listDirectory (root </> rel)
+      concat
+        <$> traverse
+          ( \n -> do
+              let p = if null rel then n else rel <> "/" <> n
+              isDir <- doesDirectoryExist (root </> p)
+              if isDir then go p else pure [p]
+          )
+          names
+
+-- | The reply of the caller to the font plan of an approved build.
+data Reply = Approve | Reject | OtherPlan
+  deriving stock (Eq, Show)
+
+{- | golem build --font-approval --staging-dir in a project (root ADR
+0591): it answers the font plan with the reply, and returns the exit code,
+the files of build-complete and the standard error.
+-}
+approvedBuild :: Reply -> FilePath -> FilePath -> [String] -> IO (ExitCode, [FilePath], String)
+approvedBuild reply project stage args = do
+  createDirectoryIfMissing True stage
+  let command = (proc "golem" (["build", "--font-approval", "--staging-dir", stage, "--format", "json"] <> args)) {cwd = Just project, std_in = CreatePipe, std_out = CreatePipe, std_err = CreatePipe}
+  withCreateProcess command $ \inputHandle outputHandle errorsHandle process -> case (inputHandle, outputHandle, errorsHandle) of
+    (Just stdin, Just stdout, Just stderr) -> do
+      empty <- hIsEOF stdout
+      when empty $ BS.hGetContents stderr >>= assertFailure . show
+      raw <- B8.hGetLine stdout
+      plan <- maybe (assertFailure (show raw)) pure (decode raw >>= at ["planId"])
+      let planId = if reply == OtherPlan then J.String "different" else plan
+      BL.hPutStr stdin (J.encode (J.object ["type" J..= ("font-approval" :: Text), "version" J..= (1 :: Int), "planId" J..= planId, "approved" J..= (reply /= Reject)]) <> "\n")
+      hClose stdin
+      out <- BS.hGetContents stdout
+      errors <- BS.hGetContents stderr
+      code <- waitForProcess process
+      let files = [T.unpack f | Just (J.Array fs) <- [decode out >>= at ["files"]], J.String f <- toList fs]
+      pure (code, files, show errors)
+    _ -> assertFailure "approval transport pipes were not created"
 
 -- | golem in a directory, with GHCRTS when given.
 golem :: FilePath -> Maybe String -> [String] -> IO (ExitCode, String, String)

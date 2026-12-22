@@ -9,7 +9,7 @@ module CommandsSpec (commandsTests) where
 import Control.Concurrent (forkIO)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (evaluate, finally)
-import Control.Monad (forM_, when)
+import Control.Monad (forM_, unless, when)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString qualified as BS
@@ -40,6 +40,7 @@ import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hClose, hGetContents, hIsEOF, hSetBinaryMode)
 import System.IO.Temp (withSystemTempDirectory)
+import System.Info (os)
 import System.Process (CreateProcess (..), StdStream (..), createProcess, proc, readCreateProcessWithExitCode, waitForProcess, withCreateProcess)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -186,7 +187,34 @@ ktavFontTests =
           (code, _, errs) <- golemAt project args
           assertEqual errs ExitSuccess code
           doesFileExist (project </> "calls") >>= (@?= False),
-      testGroup "preserves previous output" (map failureCase ["denied", "changed", "revoked", "bad-document", "process-failed", "wrong-face"])
+      testGroup "preserves previous output" (map failureCase ["denied", "changed", "revoked", "bad-document", "process-failed", "wrong-face"]),
+      -- Windows refuses the standalone font-license check with G08126, so the
+      -- case runs on the other systems.
+      testCase "root_adr0773_i6_ktav_checked_build_writes_the_map: the manifest and the flag write the map next to the PDF for print, the bytes of the unchecked build" $ unless (os == "mingw32") $ do
+        checkedFixture True $ \project ktav -> do
+          (code, _, errs) <- golemAt project ["build", "--ktav", ktav, "--target", "pdf", "--source-map"]
+          assertEqual errs ExitSuccess code
+          maps <- filter (isSuffixOf "layout-map.json") <$> filesUnder (project </> "build")
+          maps @?= ["pdf/layout-map.json"]
+          doesFileExist (project </> "calls") >>= assertBool "ktav was consulted"
+        checkedFixture False $ \project ktav -> do
+          (code, _, errs) <- golemAt project ["build", "--check-font-licenses", "--ktav", ktav, "--target", "pdf", "--target", "html", "--source-map"]
+          assertEqual errs ExitSuccess code
+          doesFileExist (project </> "calls") >>= assertBool "ktav was consulted"
+          maps <- filter (isSuffixOf "layout-map.json") <$> filesUnder (project </> "build")
+          maps @?= ["pdf/layout-map.json"]
+          checked <- BS.readFile (project </> "build/pdf/layout-map.json")
+          (uncheckedCode, _, uncheckedErrs) <- golemAt project ["build", "--target", "pdf", "--target", "html", "--source-map"]
+          assertEqual uncheckedErrs ExitSuccess uncheckedCode
+          BS.readFile (project </> "build/pdf/layout-map.json") >>= (@?= checked),
+      testCase "root_adr0773_i7_ktav_refusal_writes_no_map: a refused face leaves no map in a project without build/" $
+        forM_ [("denied", ["--target", "pdf", "--target", "html"]), ("process-failed", ["--target", "pdf"])] $ \(mode, targets) ->
+          checkedFixture True $ \project ktav -> do
+            writeUtf8 (project </> "mode") mode
+            doesDirectoryExist (project </> "build") >>= (@?= False)
+            (code, out, errs) <- golemAt project (["build", "--ktav", ktav, "--source-map"] <> targets)
+            assertBool (show (mode, code, out, errs)) (code /= ExitSuccess && "G08126" `isInfixOf` errs)
+            doesFileExist (project </> "build/pdf/layout-map.json") >>= assertBool mode . not
     ]
   where
     fontPath = "fonts/SourceSerif4-Regular.otf"
