@@ -7,7 +7,7 @@ module LanguagesSpec (languagesTests) where
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.Char (intToDigit)
-import Data.List (nub, sort)
+import Data.List (isPrefixOf, nub, sort)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, mapMaybe)
@@ -18,8 +18,16 @@ import Data.Word (Word8)
 import Fixtures (fs, sp)
 import Golem.Doc.IR qualified as IR
 import Golem.Layout.Hyphenation (Patterns, hyphenate, patLeftMin, patRightMin)
+import Golem.Layout.Hyphenation.De1996.Embedded qualified as De1996
+import Golem.Layout.Hyphenation.EnGb.Embedded qualified as EnGb
 import Golem.Layout.Hyphenation.EnUs (englishUS)
+import Golem.Layout.Hyphenation.EnUs.Embedded qualified as EnUs
+import Golem.Layout.Hyphenation.Es.Embedded qualified as Es
+import Golem.Layout.Hyphenation.Fr.Embedded qualified as Fr
+import Golem.Layout.Hyphenation.It.Embedded qualified as It
 import Golem.Layout.Hyphenation.Languages
+import Golem.Layout.Hyphenation.Nl.Embedded qualified as Nl
+import Golem.Layout.Hyphenation.Pt.Embedded qualified as Pt
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass
 import Golem.Layout.Look (Look (..))
@@ -94,6 +102,39 @@ bundledFiles =
     [ ["hyph-" <> l <> ".pat.txt", "LICENSE-hyph-" <> l <> ".txt"] <> ["hyph-" <> l <> ".hyp.txt" | l `elem` ["en-us", "en-gb", "pt", "nl"]]
     | l <- ["en-us", "en-gb", "fr", "de-1996", "es", "it", "pt", "nl"]
     ]
+
+-- | Each constant of the generated modules, by the file it is the content of (root ADR 0779).
+embeddedTexts :: [(FilePath, Text)]
+embeddedTexts =
+  [ ("hyph-de-1996.pat.txt", De1996.patternsText),
+    ("hyph-en-gb.pat.txt", EnGb.patternsText),
+    ("hyph-en-gb.hyp.txt", EnGb.exceptionsText),
+    ("hyph-en-us.pat.txt", EnUs.patternsText),
+    ("hyph-en-us.hyp.txt", EnUs.exceptionsText),
+    ("hyph-es.pat.txt", Es.patternsText),
+    ("hyph-fr.pat.txt", Fr.patternsText),
+    ("hyph-it.pat.txt", It.patternsText),
+    ("hyph-nl.pat.txt", Nl.patternsText),
+    ("hyph-nl.hyp.txt", Nl.exceptionsText),
+    ("hyph-pt.pat.txt", Pt.patternsText),
+    ("hyph-pt.hyp.txt", Pt.exceptionsText)
+  ]
+
+{- | Words with the breaks that Golem gave them at 22a95e26, which embedded
+the patterns by Template Haskell (root ADR 0779): the last ones of en-US,
+en-GB, pt and nl are exceptions.
+-}
+wordsBefore :: [(Text, [Text])]
+wordsBefore =
+  [ ("en-US", ["ty-pog-ra-phy", "in-for-ma-tion", "com-puter", "para-graph", "ta-ble"]),
+    ("en-GB", ["in-form-a-tion", "com-puter", "para-graph", "in-ter-na-tional", "ma-nu-script"]),
+    ("fr", ["in-for-ma-tion", "or-di-na-teur", "pa-ra-graphe", "bi-blio-thèque", "ca-rac-tère"]),
+    ("de", ["Recht-schrei-bung", "Sil-ben-tren-nung", "Zei-len-um-bruch", "grö-ßer", "Stra-ßen-bahn"]),
+    ("es", ["in-for-ma-ción", "or-de-na-dor", "pá-rra-fo", "bi-blio-te-ca", "ca-rác-ter"]),
+    ("it", ["in-for-ma-zio-ne", "cal-co-la-to-re", "pa-ra-gra-fo", "bi-blio-te-ca", "ca-rat-te-re"]),
+    ("pt", ["in-for-ma-ção", "com-pu-ta-do-res", "pa-rá-grafo", "ca-rac-tere", "soft-ware"]),
+    ("nl", ["in-for-ma-tie", "com-pu-ter", "ali-nea", "bi-bli-o-theek", "acht-en-twin-tig", "acht-en-der-tig"])
+  ]
 
 lang :: Text -> [IR.Inline] -> IR.Inline
 lang = IR.Lang sp
@@ -178,5 +219,15 @@ languagesTests =
         sort (map fst digests) @?= sort bundledFiles
         forM_ digests $ \(f, h) -> do
           bytes <- BS.readFile ("data/hyphenation/" <> f)
-          assertEqual f h (hex (sha256 bytes))
+          assertEqual f h (hex (sha256 bytes)),
+      testCase "root ADR 0779 I1: the embedded patterns are the files byte for byte" $ do
+        sort (map fst embeddedTexts) @?= sort (filter ("hyph-" `isPrefixOf`) bundledFiles)
+        forM_ embeddedTexts $ \(f, embedded) -> do
+          bytes <- BS.readFile ("data/hyphenation/" <> f)
+          assertBool (f <> " differs from its generated module; run sh scripts/gen-embedded.sh") (TE.encodeUtf8 embedded == bytes),
+      testCase "root ADR 0779 I3: every bundled language hyphenates as before" $ do
+        map fst wordsBefore @?= map snd texTags
+        forM_ wordsBefore $ \(l, ws) -> case patternsFor (Just l) of
+          Nothing -> assertFailure ("no patterns for " <> T.unpack l)
+          Just p -> [T.intercalate "-" (hyphenate p (T.replace "-" "" w)) | w <- ws] @?= ws
     ]
