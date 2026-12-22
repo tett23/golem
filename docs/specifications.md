@@ -14990,6 +14990,7 @@ pdf-screen	既定で作らない
 `manifest.toml` の `[font-licenses]` に `check = "ktav"` を書くか、`golem build --check-font-licenses` を実行すると、単体ビルドは Golem が出力するフェイスを埋め込みと同梱の用途ごとに ktav で確認する。
 PDF のサブセットと全体埋め込み、HTML と EPUB への同梱は別の用途とする。
 フォントファイルを含めない出力には、ktav への問い合わせは生じない。[root ADR 0592](adr/0592-use-ktav-font-permissions-in-standalone-builds.md)
+`--publication` を付けたときは、[出版プロファイル](#出版プロファイル) を解決した後の `style.toml` のフォントを問い合わせる（[root ADR 0778](adr/0778-apply-publication-profiles-in-ktav-checked-builds.md)）。
 
 ktav は、ワークスペースの `.ktav/font-permissions.json` にある個別許可を照合する。
 別のチェックアウトでも、同じ許可ファイル、フォント、必要な文書があれば個別許可を参照できる。
@@ -15578,6 +15579,9 @@ Golem は組版の中で校正のツールを動かさず、ktav のカタログ
 あれば今の入力と比べ、違えば G03423 で違う行を報告し、組版を始めない。
 `publication.lock.json` はそのまま残すので、違いを確かめた後にファイルを消して実行し直すことが、固定し直す明示的な指示になる。
 G03420、G03421、G03422 のときも、組版を始めず、`publication.lock.json` を書かない。
+
+フォントを確かめる二つのビルド（「[外部からフォントの使用を確認するビルド](#外部からフォントの使用を確認するビルド)」と「[単体ビルドのフォント許諾](#単体ビルドのフォント許諾)」）も、出版プロファイルを同じに読み、固定した入力との照合をフォントの確認より前に行う（[root ADR 0778](adr/0778-apply-publication-profiles-in-ktav-checked-builds.md)）。
+`publication.lock.json` は入力の記録なので、組む前に書いた後でフォントの使用が拒まれても、消さずに残す。
 
 #### 出版 CI イメージの共通実行手順
 

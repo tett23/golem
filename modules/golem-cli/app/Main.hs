@@ -25,7 +25,7 @@ import Data.Text.IO qualified as TIO
 import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
 import Golem.Cli.BibtexImport qualified as BibtexImport
-import Golem.Cli.BuildCommand (BuildMode (..), jsonResult, runBuild, runBuildOn)
+import Golem.Cli.BuildCommand (BuildMode (..), buildOptions, jsonResult, runBuild)
 import Golem.Cli.Cover (CoverOutput (..), coverCommand)
 import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
 import Golem.Cli.Help (aiHelpFooterDoc, runHelp, runNoArgs)
@@ -519,18 +519,24 @@ run = \case
     | otherwise ->
         validateTimingsPath timingsArgs >>= \case
           Left why -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
-          Right timingsPath ->
-            case (galley, snapshot, approved, stage) of
-              ((True, shown, file), False, False, Nothing) -> withTimings profile timingsPath $ \obs ->
-                withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optGalley = Just (GalleyRequest shown file), optTimings = obs}) "." (WriteTargets [] False) profile marks quiet verbose
-              (_, True, _, _) -> buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap
-              (_, _, False, Nothing) -> withTimings profile timingsPath $ \obs -> do
-                enabled <- if checkFonts ktav then pure True else fontCheckConfigured "."
-                if enabled
-                  then report fmt =<< buildWithKtav ktav ((defaultOptions ".") {optTargets = Just (if null tgs then allTargets else tgs), optProfile = profile, optMarks = marks, optNoNotices = quiet, optVerbose = verbose, optTimings = obs, optSourceMap = sourceMap})
-                  else withPublication fmt publication $ \inputs -> report fmt =<< runBuildOn (\o -> o {optFiles = publicationFiles inputs (optFiles o), optTimings = obs}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
-              (_, _, True, Just dir) -> runApprovedBuild dir tgs profile marks quiet verbose fmt galley publication sourceMap timingsPath
-              _ -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
+          Right timingsPath
+            | snapshot -> buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap
+            | approved /= isJust stage -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
+            | otherwise -> withTimings profile timingsPath $ \obs ->
+                withPublication fmt publication $ \inputs -> do
+                  let (isGalley, shown, file) = galley
+                      base = buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+                      options =
+                        base
+                          { optFiles = publicationFiles inputs (optFiles base),
+                            optGalley = if isGalley then Just (GalleyRequest shown file) else Nothing,
+                            optTimings = obs
+                          }
+                  -- ktav checks the fonts of a build that no caller approves, but not yet of a galley
+                  checked <- if approved || isGalley then pure False else if checkFonts ktav then pure True else fontCheckConfigured "."
+                  case stage of
+                    Just dir -> runApprovedBuild dir fmt options
+                    Nothing -> report fmt =<< (if checked then buildWithKtav ktav options else build options)
   Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
   Preflight rules target marks fmt publication
@@ -565,45 +571,27 @@ run = \case
   ValidatePdfX4 opts -> validatePdfX4 opts
 
 -- | One versioned exchange before any output is written (root ADR 0591).
-runApprovedBuild :: FilePath -> [Target] -> Profile -> CropMarks -> Bool -> Bool -> Format -> (Bool, Bool, Maybe FilePath) -> Maybe FilePath -> Bool -> Maybe FilePath -> IO ExitCode
-runApprovedBuild stage targets profile marks quiet verbose format galley publication sourceMap timingsPath =
-  withTimings profile timingsPath $ \obs ->
-    withPublication format publication $ \inputs -> do
-      planId <- UUID.toText <$> UUID.nextRandom
-      acknowledged <- newIORef False
-      let send message = BL.hPutStr stdout (J.encode (J.object message) <> "\n") >> hFlush stdout
-          identifiers event = ["type" J..= (event :: T.Text), "version" J..= (1 :: Int), "planId" J..= planId]
-          verify selected fonts = do
-            send (identifiers "font-plan" <> ["targets" J..= map targetName selected, "fonts" J..= map encodeFont fonts])
-            incoming <- try (B8.hGetLine stdin) :: IO (Either IOException BS.ByteString)
-            let accepted = case incoming of
-                  Left _ -> False
-                  Right bytes -> fromMaybe False (J.decodeStrict' bytes >>= parseMaybe (readReply planId))
-            writeIORef acknowledged accepted
-            pure accepted
-          (galleyRequest, requestedTargets) = case galley of
-            (True, shown, file) -> (Just (GalleyRequest shown file), [TargetPdf])
-            (False, _, _) -> (Nothing, if null targets then allTargets else targets)
-          base = defaultOptions "."
-          options =
-            base
-              { optFiles = publicationFiles inputs (optFiles base),
-                optTargets = Just requestedTargets,
-                optProfile = profile,
-                optMarks = marks,
-                optNoNotices = quiet,
-                optVerbose = verbose,
-                optGalley = galleyRequest,
-                optTimings = obs,
-                optSourceMap = sourceMap
-              }
-      r <- buildWithFontApproval stage verify options
-      accepted <- readIORef acknowledged
-      code <- report format r
-      case (accepted, code) of
-        (True, ExitSuccess) -> send (identifiers "build-complete" <> ["files" J..= brWritten r]) >> pure ExitSuccess
-        (False, ExitSuccess) -> pure (ExitFailure 1)
-        _ -> pure code
+runApprovedBuild :: FilePath -> Format -> BuildOptions -> IO ExitCode
+runApprovedBuild stage format options = do
+  planId <- UUID.toText <$> UUID.nextRandom
+  acknowledged <- newIORef False
+  let send message = BL.hPutStr stdout (J.encode (J.object message) <> "\n") >> hFlush stdout
+      identifiers event = ["type" J..= (event :: T.Text), "version" J..= (1 :: Int), "planId" J..= planId]
+      verify selected fonts = do
+        send (identifiers "font-plan" <> ["targets" J..= map targetName selected, "fonts" J..= map encodeFont fonts])
+        incoming <- try (B8.hGetLine stdin) :: IO (Either IOException BS.ByteString)
+        let accepted = case incoming of
+              Left _ -> False
+              Right bytes -> fromMaybe False (J.decodeStrict' bytes >>= parseMaybe (readReply planId))
+        writeIORef acknowledged accepted
+        pure accepted
+  r <- buildWithFontApproval stage verify options
+  accepted <- readIORef acknowledged
+  code <- report format r
+  case (accepted, code) of
+    (True, ExitSuccess) -> send (identifiers "build-complete" <> ["files" J..= brWritten r]) >> pure ExitSuccess
+    (False, ExitSuccess) -> pure (ExitFailure 1)
+    _ -> pure code
   where
     readReply plan =
       J.withObject "font-approval" $ \fields -> do
@@ -1035,7 +1023,8 @@ buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap
       BS.getContents >>= \bytes -> case parseSnapshot bytes of
         Left why -> refuse 1 why
         Right snap -> withTimings profile timingsPath $ \obs -> do
-          r <- runBuildOn (\o -> o {optFiles = snapshotFiles snap (optFiles o), optTimings = obs}) "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+          let base = buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose
+          r <- build base {optFiles = snapshotFiles snap (optFiles base), optTimings = obs}
           let revision d = d {diagFacts = diagFacts d <> [("revision", FactInt (toInteger (snapRevision snap)))]}
           report fmt r {brDiagnostics = map revision (brDiagnostics r)}
   where

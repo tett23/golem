@@ -1,6 +1,6 @@
 # ADR 0778: ktav で確かめるビルドでも出版プロファイルを読む
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
