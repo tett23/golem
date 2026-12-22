@@ -325,6 +325,7 @@ Haskell のコードは fourmolu 0.21.0.0 で整形し、hlint 3.10 の指摘を
 どちらも CI の `format` ジョブで検査する。
 生成したパーサー（`modules/golem-parser/src/Golem/Parser/Generated.hs`）、ラベルを外した文法（`modules/golem-parser/test/StrippedGrammar.hs`）、`%nomemo-repeat` の行を外した文法（`modules/golem-parser/test/MemoAllGrammar.hs`）は対象外である。
 `scripts/gen-embedded.sh` が生成する golem-driver と golem-evaluate の二つのモジュール（`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` と `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）も対象外である。
+同じスクリプトが生成する golem-layout の分綴のパターンのモジュール（`modules/golem-layout/src/Golem/Layout/Hyphenation/<言語>/Embedded.hs`）も対象外である。
 
 文法（`modules/golem-parser/grammar/Golem.hpeg`）を変えたら、`scripts/gen-parser.sh` で生成し直して、生成物もコミットする。
 このスクリプトは、ラベルを外した文法も生成する。
@@ -349,6 +350,9 @@ README は、そのどれかが変わったときに、同じプルリクエス�
 [docs/diagnostics/](./docs/diagnostics/diagnostics.md) の文書を変えたら、同じ変更で `sh scripts/gen-embedded.sh` を走らせ、生成し直した `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs` もコミットする。
 golem-driver は、この生成したモジュールで文書を埋め込む（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）。
 生成し直すのを忘れると、golem-driver のテストと CI の `build` ジョブが失敗する。
+
+分綴のパターン（`modules/golem-layout/data/hyphenation/` の `.pat.txt` と `.hyp.txt`）を変えたときも、同じ変更で `sh scripts/gen-embedded.sh` を走らせ、生成し直した `modules/golem-layout/src/Golem/Layout/Hyphenation/<言語>/Embedded.hs` をコミットする（[root ADR 0779](./docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。
+忘れると、golem-layout のテストと CI の `build` ジョブが失敗する。
 
 マニュアルは、使い手のマニュアル `manual/` と開発者のマニュアル `manual-dev/` の二つで、どちらも Golem のプロジェクトとして書き、Golem で組む（[docs/adr/0024](./docs/adr/0024-manual-audiences-and-policy.md)）。
 読み手、文体、説明の厚さ、根拠と脚注の書き方、章立て、コードの表示は、方針の文書 [docs/manual-policy.md](./docs/manual-policy.md) に従う。

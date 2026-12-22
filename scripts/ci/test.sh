@@ -2232,6 +2232,139 @@ for f in modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem
     ng "ci.yml: fourmolu and hlint skip $f (docs/adr/0203)"
   fi
 done
+
+# ---------------------------------------------------------------- the embedded hyphenation patterns
+# (docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md)
+
+HY_ROOT=$HERE/../..
+HY_DATA=modules/golem-layout/data/hyphenation
+HY_SRC=modules/golem-layout/src/Golem/Layout/Hyphenation
+for l in De1996:de-1996: EnGb:en-gb:hyp EnUs:en-us:hyp Es:es: Fr:fr: It:it: Nl:nl:hyp Pt:pt:hyp; do
+  module=$HY_SRC/${l%%:*}/Embedded.hs
+  tag=${l#*:}
+  tag=${tag%:*}
+  if step_has "$EMBEDDED_STEP" " $module" &&
+    job_lines format | grep -qF -- "!$module" && job_lines format | grep -qF -- "--ignore-glob=\"$module\""; then ok; else
+    ng "root ADR 0779 I2: ci.yml checks that $module has no diff, and fourmolu and hlint skip it"
+  fi
+  # the comment at the head names the sources and the licence
+  sed '/^-}/q' "$HY_ROOT/$module" >"$WORK/out" 2>"$WORK/err"
+  files="hyph-$tag.pat.txt LICENSE-hyph-$tag.txt"
+  if [ "${l##*:}" = hyp ]; then files="$files hyph-$tag.hyp.txt"; fi
+  missing=
+  for f in $files; do
+    if grep -qF "$HY_DATA/$f" "$WORK/out" && [ -f "$HY_ROOT/$HY_DATA/$f" ]; then :; else missing="$missing $f"; fi
+  done
+  if [ -z "$missing" ]; then ok; else ng "root ADR 0779: the head of $module names$missing"; fi
+done
+: >"$WORK/out"
+: >"$WORK/err"
+
+# no package depends on template-haskell, and no module turns the extension on
+if grep -nwi 'template-haskell' "$HY_ROOT"/modules/*/*.cabal >"$WORK/out"; then
+  ng "root ADR 0779 I4: a cabal file depends on template-haskell"
+else ok; fi
+if find "$HY_ROOT/modules" \( -name '*.hs' -o -name '*.cabal' \) -exec grep -nE '(^|[ ,])TemplateHaskell(Quotes)?([ ,]|$)' /dev/null {} + >"$WORK/out"; then
+  ng "root ADR 0779 I4: a module turns on Template Haskell"
+else ok; fi
+
+# the generator in a fake root, whose German patterns are the input
+HY=$WORK/hyphenation
+HY_DE=$HY/$HY_DATA/hyph-de-1996.pat.txt
+HY_PT=$HY/$HY_DATA/hyph-pt.hyp.txt
+HY_MOD=$HY/$HY_SRC/De1996/Embedded.hs
+mkdir -p "$HY/scripts" "$HY/docs/diagnostics" "$HY/$HY_DATA" "$HY/modules/golem-project/data/bibliography"
+cp "$HERE/../gen-embedded.sh" "$HY/scripts/gen-embedded.sh"
+printf '0.1.0\n' >"$HY/VERSION"
+printf '# a\n' >"$HY/docs/diagnostics/01.md"
+for style in ieee vancouver sist02 unified-linguistics apa chicago-notes-bibliography chicago-author-date; do
+  printf 'a\n' >"$HY/modules/golem-project/data/bibliography/$style.toml"
+done
+for tag in de-1996 en-gb en-us es fr it nl pt; do
+  printf '.a1b\n' >"$HY/$HY_DATA/hyph-$tag.pat.txt"
+  printf 'ta-ble\n' >"$HY/$HY_DATA/hyph-$tag.hyp.txt"
+done
+# haskell_text NAME FILE: the value of the constant NAME of a generated
+# module, read as Haskell 2010 reads a string literal (2.6): the escapes \n,
+# \\ and \", and the gaps; anything else is an error
+haskell_text() {
+  LC_ALL=C awk -v name="$1" '
+$0 == name " =" { on = 1; next }
+on && $0 == "" { exit }
+on { src = src $0 "\n" }
+END {
+  open = index(src, "\"")
+  if (substr(src, 1, open - 1) !~ /^  T\.pack\n +$/) exit 1
+  i = open + 1
+  n = length(src)
+  while (i <= n) {
+    c = substr(src, i, 1)
+    if (c == "\"") { closed = (substr(src, i + 1) == "\n"); break }
+    if (c == "\n") exit 1
+    if (c != "\\") { printf "%s", c; i++; continue }
+    d = substr(src, i + 1, 1)
+    if (d == "n") { printf "\n"; i += 2 }
+    else if (d == "\\" || d == "\"") { printf "%s", d; i += 2 }
+    else if (d == "\n" || d == " ") {
+      for (i++; substr(src, i, 1) == "\n" || substr(src, i, 1) == " "; i++) ;
+      if (substr(src, i, 1) != "\\") exit 1
+      i++
+    } else exit 1
+  }
+  exit !closed
+}' "$2"
+}
+# embeds NAME FORMAT: the constant of a file with the content FORMAT is the file
+embeds() {
+  printf "$2" >"$HY_DE"
+  run sh "$HY/scripts/gen-embedded.sh"
+  expect "root ADR 0779 I1: $1: the generation" 0
+  if haskell_text patternsText "$HY_MOD" >"$WORK/out" && cmp -s "$HY_DE" "$WORK/out"; then ok; else
+    ng "root ADR 0779 I1: $1: the constant is the file byte for byte"
+  fi
+}
+embeds "a last newline" '.a1b\n.c1d\n'
+embeds "no last newline" '.a1b\n.c1d'
+embeds "an empty file" ''
+embeds "letters outside ASCII" 'zz2ö\n1ß\né1\n'
+embeds "a backslash and double quotes" 'a\\b\n\\\n"\n"q"\\'
+embeds "lines that start with a digit" '1ba\n2\n\\\n3c\n'
+embeds "empty lines" '\n\na\n\n'
+embeds "a line of spaces" '  \n a \n'
+printf '.a1b\n' >"$HY_DE"
+run sh "$HY/scripts/gen-embedded.sh"
+expect "root ADR 0779 I1: the exceptions: the generation" 0
+if haskell_text exceptionsText "$HY/$HY_SRC/Pt/Embedded.hs" >"$WORK/out" && cmp -s "$HY_PT" "$WORK/out"; then ok; else
+  ng "root ADR 0779 I1: the constant of the exceptions is the file byte for byte"
+fi
+# hy_sums: the generated modules of the fake root and their digests, with
+# any temporary file left there
+hy_sums() { find "$HY/modules" -name '*.hs*' -exec cksum {} + | sort; }
+hy_sums >"$HY/before"
+if [ "$(wc -l <"$HY/before" | tr -d ' ')" = 17 ]; then ok; else ng "root ADR 0779: the generator writes seventeen modules"; fi
+# hy_refuses NAME MESSAGE: the generation fails with MESSAGE and writes no
+# module, though VERSION and the French patterns have changed
+hy_refuses() {
+  printf '0.2.0\n' >"$HY/VERSION"
+  printf '.x1y\n' >"$HY/$HY_DATA/hyph-fr.pat.txt"
+  run sh "$HY/scripts/gen-embedded.sh"
+  expect "root ADR 0779 I5: $1 fails" 1
+  if grep -qF "$2" "$WORK/err"; then ok; else ng "root ADR 0779 I5: $1 is named"; fi
+  hy_sums >"$HY/after"
+  if cmp -s "$HY/before" "$HY/after"; then ok; else ng "root ADR 0779 I5: $1 leaves every module as it was"; fi
+}
+printf '.a1b\n.c\t1d\n' >"$HY_DE"
+hy_refuses "a tab" "$HY_DATA/hyph-de-1996.pat.txt:2: a tab or a control character"
+rm "$HY_DE"
+hy_refuses "a missing file" "$HY_DATA/hyph-de-1996.pat.txt: missing or unreadable input"
+printf '.a1b\n' >"$HY_DE"
+printf 'ta-ble\r\n' >"$HY_PT"
+hy_refuses "a carriage return in the last file" "$HY_DATA/hyph-pt.hyp.txt:1: a tab or a control character"
+rm "$HY_PT"
+hy_refuses "a missing file of exceptions" "$HY_DATA/hyph-pt.hyp.txt: missing or unreadable input"
+: >"$WORK/out"
+: >"$WORK/err"
+
 # the determinism job compares the list of x86-64 with the committed
 # hashes.txt, beside the two architectures (docs/adr/0173)
 if job_lines determinism | grep -qF 'run: sh scripts/ci/determinism-hashes.sh determinism-ubuntu-24.04.txt scripts/determinism/hashes.txt' &&
@@ -6389,6 +6522,8 @@ CC=$HERE/testdata/ci-checks
     # root ADR 0470 adds its bundled declaration to the same generated-file
     # comparison. Every original file and runner is retained.
     sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|' |
+    # root ADR 0779 adds the hyphenation patterns of golem-layout to it.
+    sed 's|modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate\.hs|& modules/golem-layout/src/Golem/Layout/Hyphenation/De1996/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/EnGb/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/EnUs/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Es/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Fr/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/It/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Nl/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Pt/Embedded.hs|' |
     # Root ADR 0682 adds the BibTeX parser to the same generated-file check.
     sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs modules/golem-markdown/src/Golem/Markdown/Generated.hs modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs|' |
     # golem-parser ADR 0015 adds the grammar without its %nomemo-repeat lines.

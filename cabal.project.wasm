@@ -53,7 +53,8 @@ tests: False
 -- (root ADR 0581). Cabal builds shared libraries for the dependencies of
 -- every shared package, so turn them off for golem-font and its callers.
 -- The rest of the project still uses the toolchain's shared libraries for
--- Template Haskell, including the golem-layout hyphenation modules.
+-- the Template Haskell of its dependencies; no package of Golem uses it
+-- (root ADR 0779).
 package golem-font
   shared: False
 

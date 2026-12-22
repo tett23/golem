@@ -1055,8 +1055,10 @@ golem-evaluate は golem-emet に依存し、関数の要求を処理するハ�
 関数の表の型は golem-eval が持ち、golem-eval は golem-emet に依存しない。
 
 golem-driver は、リポジトリの根の `VERSION` を、golem-evaluate は `docs/diagnostics/` の文書を、`scripts/gen-embedded.sh` が生成してコミットしたモジュール（`Golem.Driver.Version.Embedded` と `Golem.Evaluate.Explain.Embedded`）で埋め込む（[ADR 0203](adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)、[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
-生成したモジュールが元のファイルとバイト単位で一致することは、golem-driver のテストと CI の `build` ジョブが確かめる。
-golem-font に依存するパッケージでは、Template Haskell を使わない。
+golem-layout は、分綴のパターンと例外のファイル（`data/hyphenation/` の `.pat.txt` と `.hyp.txt`）を、同じスクリプトが生成してコミットした言語ごとのモジュール（`Golem.Layout.Hyphenation.<言語>.Embedded`）で埋め込む（[root ADR 0779](adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。
+生成したモジュールが元のファイルとバイト単位で一致することは、golem-driver と golem-layout のテストと、CI の `build` ジョブが確かめる。
+golem のどのパッケージも、Template Haskell を使わない（[root ADR 0779](adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。
+golem-font に依存するパッケージで使うと、wasm で組めない。
 wasm の GHC は Template Haskell の splice を評価するときに依存のパッケージを読み込み、golem-font が import する例外処理のタグ `__c_longjmp` を扱えないためである。
 
 golem-html は golem-project に依存せず、golem-driver が `style.toml` の値を golem-html の設定の型に直す（[ADR 0090](adr/0090-html-settings-conversion-stays-in-driver.md)）。
@@ -11080,7 +11082,7 @@ HTML、EPUB、プレーンテキスト、Markdown は、`QuoteMark` の字をそ
 語に書いたハイフンとダッシュの後では、どの言語でも改行できる。
 語の言語は、行分割の箱の見た目（`Look` の `lkLang`）が持つ。
 
-パターンは、hyph-utf8 のコミット `5684c0f5` のファイルを golem-layout の `data/hyphenation/` に置き、コンパイルのときに埋め込む。
+パターンは、hyph-utf8 のコミット `5684c0f5` のファイルを golem-layout の `data/hyphenation/` に置き、そこから生成したモジュールで埋め込む（[root ADR 0779](adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。
 リリースのアーカイブは、言語ごとのライセンスの注記（`THIRD_PARTY_LICENSES/hyph-<タグ>/`）を同梱する。
 
 分綴の例外の一覧は、本の一覧（`style.toml` の `[composition.hyphenation-exceptions]`）と、原稿のファイルの一覧（ファイルの設定の `@hyphenation-exceptions`）に、言語のタグごとに書く（[ADR 0272](adr/0272-discretionary-hyphens-hyphenation-exceptions-and-no-break.md)）。

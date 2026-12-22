@@ -54,3 +54,10 @@ The SHA-256 of each file (the test "F6" of golem-layout checks them):
 | `LICENSE-hyph-pt.txt` | `b97287be8d51f6de6c1f007f18741d574ea1adce4c4084ff7c4fc4917312bcb4` |
 
 Changing these files changes line breaks; update them only through an ADR.
+golem-layout embeds the patterns and the exceptions by the modules
+`src/Golem/Layout/Hyphenation/<Language>/Embedded.hs`, generated from these
+files
+([root ADR 0779](../../../../docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md)).
+After changing a `.pat.txt` or a `.hyp.txt`, run `sh scripts/gen-embedded.sh`
+at the root of the repository, commit the regenerated modules in the same
+change, and update the SHA-256 above.

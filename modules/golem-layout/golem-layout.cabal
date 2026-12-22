@@ -37,13 +37,21 @@ library
                     Golem.Layout.Code
                     Golem.Layout.Hyphenation
                     Golem.Layout.Hyphenation.De1996
+                    Golem.Layout.Hyphenation.De1996.Embedded
                     Golem.Layout.Hyphenation.EnGb
+                    Golem.Layout.Hyphenation.EnGb.Embedded
                     Golem.Layout.Hyphenation.EnUs
+                    Golem.Layout.Hyphenation.EnUs.Embedded
                     Golem.Layout.Hyphenation.Es
+                    Golem.Layout.Hyphenation.Es.Embedded
                     Golem.Layout.Hyphenation.Fr
+                    Golem.Layout.Hyphenation.Fr.Embedded
                     Golem.Layout.Hyphenation.It
+                    Golem.Layout.Hyphenation.It.Embedded
                     Golem.Layout.Hyphenation.Nl
+                    Golem.Layout.Hyphenation.Nl.Embedded
                     Golem.Layout.Hyphenation.Pt
+                    Golem.Layout.Hyphenation.Pt.Embedded
                     Golem.Layout.Hyphenation.Languages
                     Golem.Layout.Japanese
                     Golem.Layout.Look
@@ -61,8 +69,7 @@ library
                     Golem.Layout.Sidenotes
                     Golem.Layout.Table
                     Golem.Layout.Wrap
-  other-modules:    Golem.Layout.Hyphenation.Embed
-                    Golem.Layout.Orientation.Table
+  other-modules:    Golem.Layout.Orientation.Table
                     Golem.Layout.Paginate.BookParts
                     Golem.Layout.Paginate.Types
   build-depends:
@@ -78,7 +85,6 @@ library
     , golem-project
     , golem-syntax
     , golem-unicode
-    , template-haskell
     , text               >=2.0  && <2.2
     , vector             >=0.13 && <0.14
   default-language: GHC2021

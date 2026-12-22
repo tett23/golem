@@ -327,8 +327,9 @@ scripts/gen-parser.sh
 ```
 
 golem-driver が埋め込む `VERSION` と golem-evaluate が埋め込む `docs/diagnostics/` の文書も、`scripts/gen-embedded.sh` で生成したモジュール（`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` と `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）をコミットする（[docs/adr/0434](./docs/adr/0434-split-evaluation-from-golem-driver.md)）。
+golem-layout が埋め込む分綴のパターン（`modules/golem-layout/data/hyphenation/` の `.pat.txt` と `.hyp.txt`）も、同じスクリプトで生成したモジュール（`modules/golem-layout/src/Golem/Layout/Hyphenation/<言語>/Embedded.hs`）をコミットする（[root ADR 0779](./docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。
 これらのファイルを変えたら、同じ変更で生成し直す。
-golem-font に依存するパッケージは、wasm で組むために Template Haskell を使わない（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）。
+golem のパッケージは、Template Haskell を使わない（[root ADR 0779](./docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。
 
 ```bash
 sh scripts/gen-embedded.sh
@@ -574,7 +575,7 @@ CI の所要時間の記録は `docs/ci-timings/` に置き、`scripts/ci/timing
 80 個を選んだ CI の結果は、[行の帯の区間の列挙テストの計測記録](docs/benchmarks/2026-12-05-strip-interval-test-samples.md) にある。
 
 ビルドの後に、生成物と出力を確かめる。
-生成したパーサーが文法と一致すること、`scripts/gen-embedded.sh` で生成した golem-driver と golem-evaluate のモジュールが `VERSION` と `docs/diagnostics/` の文書と一致すること（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）を確かめる。
+生成したパーサーが文法と一致すること、`scripts/gen-embedded.sh` で生成した golem-driver、golem-evaluate、golem-layout のモジュールが `VERSION`、`docs/diagnostics/` の文書、分綴のパターンと一致すること（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)、[root ADR 0779](./docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）を確かめる。
 `scripts/determinism.sh` の出力を作り、その中で `manual/` と `manual-dev/` を notice も含めて diagnostic を一つも出さずに組む。
 
 x86-64 では、さらに次のことを行う。

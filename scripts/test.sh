@@ -151,6 +151,12 @@ printf '%s\n' "citation-mode = 'numeric'" >"$BSRC"
 for style in vancouver sist02 unified-linguistics apa chicago-notes-bibliography chicago-author-date; do
   printf '%s\n' "citation-mode = 'numeric'" >"$(dirname "$BSRC")/$style.toml"
 done
+# the patterns of golem-layout (root ADR 0779), whose checks are in ci/test.sh
+mkdir -p "$GE/modules/golem-layout/data/hyphenation"
+for tag in de-1996 en-gb en-us es fr it nl pt; do
+  printf '.a1b\n' >"$GE/modules/golem-layout/data/hyphenation/hyph-$tag.pat.txt"
+  printf 'ta-ble\n' >"$GE/modules/golem-layout/data/hyphenation/hyph-$tag.hyp.txt"
+done
 cp "$HERE/gen-embedded.sh" "$GE/scripts/gen-embedded.sh"
 gen_em() { sh "$GE/scripts/gen-embedded.sh" "$@"; }
 printf '0.1.0-rc9\n' >"$GE/VERSION"
