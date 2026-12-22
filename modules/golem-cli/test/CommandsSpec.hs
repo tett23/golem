@@ -49,7 +49,7 @@ commandsTests :: TestTree
 commandsTests =
   testGroup
     "commands on a project"
-    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests, projectFigureSvgTests, fontApprovalTests, ktavFontTests, ktavPublicationTests]
+    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests, projectFigureSvgTests, fontApprovalTests, ktavFontTests, ktavPublicationTests, namedPlanTests]
 
 data ApprovalReply = Approve | Reject | WrongPlan | Malformed | EndOfInput
   deriving stock (Eq)
@@ -285,6 +285,7 @@ fakeKtav =
       "  changed) printf replaced > " <> fontPath <> ";;",
       "  bad-document) docs='[{\"path\":\"missing-license.txt\",\"sha256\":\"f570e537a1e682351461f2f7019f91a321328bebac9648381b514c628785bdd0\",\"required\":true}]';;",
       "  wrong-face) face=5;;",
+      "  deny-second) [ \"$(wc -l < calls)\" -lt 2 ] || { selection=disabled; reason=embedded_license_unverified; };;",
       "  deny:*) [ \"$path\" != \"${mode#deny:}\" ] || { selection=disabled; reason=embedded_license_unverified; };;",
       "esac",
       "printf '{\"format\":\"%s\",\"usage\":\"%s\",\"status\":\"none\",\"documents\":%s,\"fonts\":[{\"sha256\":\"%s\",\"face\":%s,\"status\":\"none\",\"documents\":%s,\"manual_permission_id\":\"permit\",\"body_credit_required\":false,\"selection\":{\"status\":\"%s\",\"reason\":\"%s\"}}]}\\n' \"$format\" \"$use\" \"$docs\" \"$digest\" \"$face\" \"$docs\" \"$selection\" \"$reason\""
@@ -489,6 +490,162 @@ ktavPublicationTests =
       treeOf (project </> "build") >>= (@?= tree)
       lockOf project >>= (@?= lock)
       pure tree
+
+{- | The named PDFs in the plan of the builds that check their fonts (root
+ADR 0775). The book has bunko, from the PDF for print, and shinsho, from
+the PDF for the screen; broken declares PDF/A without the intent it needs.
+-}
+namedPlanTests :: TestTree
+namedPlanTests =
+  testGroup
+    "named PDFs in the font plan (root ADR 0775)"
+    [ testGroup
+        "root_adr0775_i1_i2_i4_named_plan: the plan lists every PDF with the faces it embeds, and the stage has the files of the unchecked build"
+        [ testCase (unwords chosen) $ namedFixture $ \project _ -> do
+            (code, plan, errs, staged) <- approvedBuild project Approve (targetArgs chosen)
+            assertEqual errs ExitSuccess code
+            (targets, items) <- maybe (assertFailure "no plan") pure plan
+            sort targets @?= expected
+            items @?= [PlanItem target fontPath 0 fontHash "pdf-subset" | target <- expected]
+            assertUnchecked project chosen staged
+            forM_ expected $ \target -> do
+              let folder = "build/" <> folderOf target <> "/"
+                  fonts = nub (concat [embeddedFonts bytes | (path, bytes) <- staged, folder `isPrefixOf` path, ".pdf" `isSuffixOf` path])
+              -- the font of the fixture is Source Sans Pro under the path of the plan
+              fonts @?= ["SourceSansPro-Regular"]
+        | (chosen, expected) <-
+            [ (["pdf:bunko"], ["pdf:bunko"]),
+              (["pdf:bunko", "pdf:bunko"], ["pdf:bunko"]),
+              (["pdf", "pdf:bunko", "pdf:shinsho"], ["pdf", "pdf:bunko", "pdf:shinsho"])
+            ]
+        ],
+      testCase "root_adr0775_i4_source_map: the map next to a named PDF is that of the unchecked build" $
+        namedFixture $ \project _ -> do
+          (code, _, errs, staged) <- approvedBuild project Approve ("--source-map" : targetArgs ["pdf:bunko"])
+          assertEqual errs ExitSuccess code
+          assertBool "a map is written" ("build/pdf-outputs/bunko/layout-map.json" `elem` map fst staged)
+          assertUncheckedWith ["--source-map"] project ["pdf:bunko"] staged,
+      testCase "root_adr0775_i1_i2_outlined: a named PDF of paths alone is a target without fonts" $
+        namedFixture $ \project _ -> do
+          style <- readUtf8 (project </> "style.toml")
+          -- no folio: every letter of the page is in the paragraph
+          writeUtf8 (project </> "style.toml") (unlines (filter (not . isPrefixOf "folio = ") (lines style)))
+          writeUtf8 (project </> "chapters/01.gm") "[outline: Every letter is a path.]\n"
+          (code, plan, errs, staged) <- approvedBuild project Approve (targetArgs ["pdf:bunko"])
+          assertEqual errs ExitSuccess code
+          plan @?= Just (["pdf:bunko"], [])
+          assertUnchecked project ["pdf:bunko"] staged,
+      testGroup
+        "root_adr0775_i3_refused: without the approval the stage stays empty"
+        [ testCase name $ namedFixture $ \project _ -> do
+            (code, plan, errs, staged) <- approvedBuild project reply (targetArgs ["html", "pdf:bunko"])
+            assertBool errs (code /= ExitSuccess && "G08126" `isInfixOf` errs)
+            fmap (sort . fst) plan @?= Just ["html", "pdf:bunko"]
+            staged @?= []
+        | (name, reply) <- [("rejected", Reject), ("another plan", WrongPlan), ("end of input", EndOfInput)]
+        ],
+      testCase "root_adr0775_i3_colour_images: a bitmap emoji in a named PDF stops with G08132 before the plan" $
+        namedFixture $ \project _ -> do
+          BS.readFile "../golem-driver/test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf" >>= BS.writeFile (project </> "fonts/colour.ttf")
+          style <- readUtf8 (project </> "style.toml")
+          writeUtf8 (project </> "style.toml") (concatMap (\l -> l <> "\n" <> (if "latin-license" `isPrefixOf` l then "unicode-fonts = [{ match = [\"emoji\"], font = \"fonts/colour.ttf\" }]\n" else "")) (lines style))
+          writeUtf8 (project </> "chapters/01.gm") "Smile \x1F600 now.\n"
+          forM_ [["pdf:bunko"], ["html", "pdf", "pdf:bunko"]] $ \chosen ->
+            assertNoPlan project chosen "G08132",
+      testCase "root_adr0775_i3_broken_setting: a named PDF that cannot be made stops the others before the plan" $
+        namedFixture $ \project _ ->
+          forM_ [["pdf:bunko", "pdf:broken"], ["pdf", "pdf:broken"]] $ \chosen ->
+            assertNoPlan project chosen "G03113",
+      posixCase "root_adr0775_i5_every_item: ktav is asked about every item of the plan" $
+        namedFixture $ \project ktav -> do
+          let chosen = ["pdf", "pdf:bunko", "pdf:shinsho"]
+          (code, _, errs) <- checkedNamed project ktav chosen
+          assertEqual errs ExitSuccess code
+          faces <- ktavFaces project
+          (_, plan, planErrs, _) <- approvedBuild project Reject (targetArgs chosen)
+          items <- maybe (assertFailure planErrs) (pure . snd) plan
+          map itemTarget items @?= chosen
+          -- and again before publication, as each has a permission of its own
+          faces @?= concat (replicate 2 (map itemKey items))
+          built <- treeOf (project </> "build")
+          assertUnchecked project chosen [("build/" <> path, bytes) | (path, bytes) <- built],
+      posixCase "root_adr0775_i5_one_refused: a refusal of the face of the named PDF alone keeps build/ as it was" $
+        namedFixture $ \project ktav -> do
+          writePrevious project
+          before <- treeOf (project </> "build")
+          writeUtf8 (project </> "mode") "deny-second"
+          (code, _, errs) <- checkedNamed project ktav ["pdf", "pdf:bunko"]
+          code @?= ExitFailure 1
+          assertBool errs ("G08126" `isInfixOf` errs && "pdf:bunko fonts/" `isInfixOf` errs)
+          treeOf (project </> "build") >>= (@?= before),
+      posixCase "root_adr0775_i5_not_a_folder: a file in the place of an output folder stops with G08126 and stays" $
+        forM_ ["build/pdf-outputs", "build/pdf-outputs/bunko"] $ \place -> namedFixture $ \project ktav -> do
+          createDirectoryIfMissing True (takeDirectory (project </> place))
+          writeUtf8 (project </> place) "a file"
+          before <- treeOf (project </> "build")
+          (code, _, errs) <- checkedNamed project ktav ["pdf:bunko"]
+          code @?= ExitFailure 1
+          assertBool errs ("G08126" `isInfixOf` errs && place `isInfixOf` errs)
+          treeOf (project </> "build") >>= (@?= before),
+      posixCase "root_adr0775_i6_other_outputs: the folder of the chosen PDF alone is replaced" $
+        forM_ [("pdf:bunko", "pdf-outputs/bunko/"), ("pdf:shinsho", "pdf-outputs/shinsho/")] $ \(chosen, folder) ->
+          namedFixture $ \project ktav -> do
+            writePrevious project
+            before <- treeOf (project </> "build")
+            (code, _, errs) <- checkedNamed project ktav [chosen]
+            assertEqual errs ExitSuccess code
+            built <- treeOf (project </> "build")
+            let outside = filter (not . isPrefixOf folder . fst)
+            outside built @?= outside before
+            assertUnchecked project [chosen] [("build/" <> path, bytes) | (path, bytes) <- built, folder `isPrefixOf` path],
+      testCase "root_adr0775_i7_unnamed: the plan and the files of a build without named PDFs" $
+        namedFixture $ \project _ -> do
+          (code, plan, errs, staged) <- approvedBuild project Approve (targetArgs ["pdf", "html", "epub"])
+          assertEqual errs ExitSuccess code
+          plan @?= Just (["pdf", "html", "epub"], [PlanItem target fontPath 0 fontHash use | (target, use) <- [("epub", "epub-bundle"), ("html", "html-bundle"), ("pdf", "pdf-subset")]])
+          assertUnchecked project ["pdf", "html", "epub"] staged,
+      posixCase "root_adr0775_a1_failing_ktav: a ktav that fails stops the named PDF before its folder is made" $
+        namedFixture $ \project ktav -> do
+          writeUtf8 (project </> "mode") "process-failed"
+          (code, _, errs) <- checkedNamed project ktav ["pdf:bunko"]
+          code @?= ExitFailure 1
+          assertBool errs ("G08126" `isInfixOf` errs)
+          doesDirectoryExist (project </> "build/pdf-outputs") >>= (@?= False)
+    ]
+  where
+    -- Windows refuses every build checked by ktav with G08126.
+    posixCase name = testCase name . unless (os == "mingw32")
+    namedFixture action = checkedFixture False $ \project ktav -> do
+      appendUtf8 (project </> "manifest.toml") "\n[pdf-outputs.bunko]\nfrom = \"pdf\"\n\n[pdf-outputs.shinsho]\nfrom = \"pdf-screen\"\n\n[pdf-outputs.broken]\nfrom = \"pdf\"\npdfa = \"2a\"\n"
+      action project ktav
+    targetArgs = concatMap (\target -> ["--target", target])
+    folderOf target = maybe target ("pdf-outputs/" <>) (stripPrefix "pdf:" target)
+    checkedNamed project ktav chosen = golemAt project (["build", "--check-font-licenses", "--ktav", ktav] <> targetArgs chosen)
+    writePrevious project = forM_ ["build/pdf/previous.pdf", "build/html/index.html", "build/pdf-outputs/bunko/previous.pdf", "build/pdf-outputs/reader/previous.pdf"] $ \path -> do
+      createDirectoryIfMissing True (project </> takeDirectory path)
+      writeUtf8 (project </> path) "previous"
+    -- I3: no plan, no file, and the error of the target that cannot be made
+    assertNoPlan project chosen expected = do
+      (code, plan, errs, staged) <- approvedBuild project Approve (targetArgs chosen)
+      assertBool errs (code /= ExitSuccess && expected `isInfixOf` errs)
+      plan @?= Nothing
+      staged @?= []
+    -- I4: the files, by their paths from the root, of the unchecked build of the same targets
+    assertUnchecked = assertUncheckedWith []
+    assertUncheckedWith options project chosen files = do
+      whenM (doesDirectoryExist (project </> "build")) (removeDirectoryRecursive (project </> "build"))
+      (code, _, errs) <- golemAt project ("build" : options <> targetArgs chosen)
+      assertEqual errs ExitSuccess code
+      unchecked <- treeOf (project </> "build")
+      assertBool "the unchecked build writes files" (not (null unchecked))
+      files @?= [("build/" <> path, bytes) | (path, bytes) <- unchecked]
+    whenM condition action = condition >>= \holds -> when holds action
+    -- the names of the fonts embedded in a PDF, without their subset tags
+    embeddedFonts bytes = nub [B8.unpack (B8.drop 7 (B8.takeWhile (/= ' ') rest)) | rest <- drop 1 (splitOn "/FontName /" bytes)]
+    splitOn mark bytes = case BS.breakSubstring mark bytes of
+      (piece, rest)
+        | BS.null rest -> [piece]
+        | otherwise -> piece : splitOn mark (BS.drop (BS.length mark) rest)
 
 standaloneSvgTests :: TestTree
 standaloneSvgTests =

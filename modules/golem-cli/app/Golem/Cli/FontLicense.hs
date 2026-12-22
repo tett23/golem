@@ -24,7 +24,7 @@ import Control.Monad (forM, forM_, unless)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
 import Data.IORef (newIORef, readIORef, writeIORef)
-import Data.List (nub, (\\))
+import Data.List (nub)
 import Data.Maybe (catMaybes, fromMaybe, isNothing)
 import Data.Text qualified as T
 import Foreign.C.Error (throwErrnoIfMinus1Retry_)
@@ -32,7 +32,7 @@ import Foreign.C.String (CString)
 import Foreign.C.Types (CInt (..))
 import GHC.Foreign (withCString)
 import GHC.IO.Encoding (getFileSystemEncoding)
-import System.Directory (canonicalizePath, copyFileWithMetadata, createDirectory, listDirectory)
+import System.Directory (canonicalizePath, copyFileWithMetadata, createDirectory, createDirectoryIfMissing, listDirectory)
 import System.Exit (ExitCode (..))
 import System.IO.Error (isDoesNotExistError)
 import System.IO.Temp (withTempDirectory)
@@ -85,7 +85,7 @@ buildWithKtav ktav opts =
                 (_, grants) <- readIORef approved
                 case grants of
                   Just (targets, permissions) -> do
-                    publish <- preparePublication root stage targets result
+                    publish <- preparePublication root stage (map targetOutputDir targets) result
                     revoked <- forM permissions $ \(font, ident) ->
                       checkFont ktav root font >>= \case
                         Right (Just current) | ident == current -> pure Nothing
@@ -104,14 +104,14 @@ fontMessage font why = pfTarget font <> " " <> T.pack (pfPath font) <> "（フ�
 
 checkFont :: FontLicenseOptions -> FilePath -> PlannedFont -> IO (Either Text (Maybe Text))
 checkFont ktav root font = case (pfTarget font, pfUse font) of
-  ("pdf", "pdf-subset") -> run "pdf" "embedded" []
-  ("pdf-screen", "pdf-subset") -> run "pdf" "embedded" []
-  ("pdf", "pdf-whole") -> run "pdf" "embedded" ["--whole-font"]
-  ("pdf-screen", "pdf-whole") -> run "pdf" "embedded" ["--whole-font"]
+  (target, "pdf-subset") | isPdf target -> run "pdf" "embedded" []
+  (target, "pdf-whole") | isPdf target -> run "pdf" "embedded" ["--whole-font"]
   ("html", "html-bundle") -> run "html" "bundled" []
   ("epub", "epub-bundle") -> run "epub" "bundled" []
   _ -> pure (Left "出力計画のフォント用途が不明です")
   where
+    -- a named PDF is asked about as the unnamed ones are (root ADR 0775)
+    isPdf target = target `elem` ["pdf", "pdf-screen"] || "pdf:" `T.isPrefixOf` target
     run format usage extra = do
       let args =
             ["license", "check", "--json", "--format", format, "--font-use", usage]
@@ -194,25 +194,29 @@ readAnswer format usage font = J.withObject "ktav license report" $ \report -> d
       any (\document -> pdSha256 document == digest && (isNothing permission || pdPath document == path)) (pfDocuments font)
 
 {- | Put unselected outputs alongside the staged results before publication.
-Readers then see the previous directory or the complete new directory.
+Readers then see the previous directory or the complete new directory. The
+selected outputs are folders under build, relative to the root (root ADR
+0775): everything outside them is kept.
 -}
-preparePublication :: FilePath -> FilePath -> [Target] -> BuildResult -> IO (IO ())
+preparePublication :: FilePath -> FilePath -> [FilePath] -> BuildResult -> IO (IO ())
 preparePublication _ _ _ result | null (brWritten result) = pure (pure ())
-preparePublication root stage targets _ = do
+preparePublication root stage selected _ = do
   let output = root </> "build"
       staged = stage </> "build"
-      names = map (T.unpack . targetName) targets
+      -- build and every folder on the way to a selected one, the outer first
+      parents = nub [take end path | path <- selected, (end, '/') <- zip [0 ..] path]
+      keep folder = do
+        entries <- listDirectory (root </> folder)
+        forM_ [folder </> entry | entry <- entries, (folder </> entry) `notElem` selected] $ \path ->
+          if path `elem` parents
+            then createDirectoryIfMissing False (stage </> path) >> keep path
+            else copyOutput (root </> path) (stage </> path)
   previous <- fileStatus output
-  case previous of
-    Nothing -> pure ()
-    Just status -> do
-      unless (isDirectory status) (ioError (userError "build が通常のディレクトリではありません"))
-      forM_ names $ \name -> do
-        target <- fileStatus (output </> name)
-        unless (maybe True isDirectory target) $
-          ioError (userError ("出力先が通常のディレクトリではありません: " <> name))
-      others <- (\\ names) <$> listDirectory output
-      forM_ others $ \name -> copyOutput (output </> name) (staged </> name)
+  forM_ (parents <> selected) $ \path -> do
+    found <- fileStatus (root </> path)
+    unless (maybe True isDirectory found) $
+      ioError (userError ("出力先が通常のディレクトリではありません: " <> path))
+  unless (isNothing previous) (keep "build")
   encoding <- getFileSystemEncoding
   pure $ withCString encoding staged $ \src -> withCString encoding output $ \dst ->
     throwErrnoIfMinus1Retry_ "出力を公開できません" (replaceOutput src dst (maybe 0 (const 1) previous))

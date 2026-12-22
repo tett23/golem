@@ -20,6 +20,7 @@ module Golem.Driver
     PlannedFont (..),
     PlannedDocument (..),
     targetName,
+    targetOutputDir,
     unwrittenTargetDiagnostics,
     standaloneSvg,
     projectFigureSvg,
@@ -69,14 +70,14 @@ import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, SomeException, mask_, onException, try)
 import Control.Exception qualified as Exception
-import Control.Monad (forM, forM_, guard, join, mfilter, unless, when, zipWithM)
+import Control.Monad (forM, forM_, guard, join, mfilter, unless, when, (<=<))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Encoding qualified as Json
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
-import Data.Either (fromLeft, fromRight, partitionEithers, rights)
+import Data.Either (fromLeft, fromRight, isLeft, partitionEithers, rights)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (groupBy, isPrefixOf, nub, partition, sort)
@@ -1724,45 +1725,65 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
           | TargetPdf `elem` targets -> pure ([], [], Nothing)
           | otherwise -> observeSpan obs PhaseTarget [TTargetPdfScreen] (writePdfTarget root pdfApproval (sharedWithNamed NoMarks) inMemory False True plainOpts (eFor TargetPdfScreen) diagFid book bib)
         TargetNamedPdf _ -> pure ([], [], Nothing)
-  results <- case approval of
-    Nothing -> mapM (write Nothing) targets
+  (results, namedResults) <- case approval of
+    Nothing -> (,) <$> mapM (write Nothing) targets <*> writeNamedPdfTargets root composition inMemory opts e diagFid book bib named
     Just handshake -> do
       let blockers = filter isError (concatMap (siteDiagnostics . snd . snd) sites <> webDiags)
-          at = mkSpan diagFid 0 0
-          -- the plan has no use for a font drawn as images of colour glyphs: G08132 (root ADR 0596)
-          confirm pdfFonts
-            | f : _ <- filter pfuColourImages pdfFonts =
-                pure [diagnostic "G08132" Error at ("フォント検査付きビルドの計画は、カラーグリフを画像として描くフォントを表せません: " <> T.pack (pfuPath f))]
-          confirm pdfFonts = do
-            plan <- fontPlan (optFiles opts) styleFor declared sites pdfFonts
-            case plan of
-              Left why -> pure [fontApprovalError at why]
-              Right fonts -> do
-                accepted <- approvalReply handshake targets fonts
-                if accepted
-                  then do
-                    ds <- changeDiagnostics at <$> changedInputs handshake
-                    when (null ds) (prepareApprovalStage handshake)
-                    pure ds
-                  else pure [fontApprovalError at "フォントの出力計画が許可されませんでした"]
-          other = mapM (write Nothing) (filter (not . isPdfTarget) targets)
       if not (null blockers)
-        then pure [([], blockers, Nothing)]
-        else case filter isPdfTarget targets of
-          [] -> do
-            ds <- confirm []
-            if null ds then other else pure [([], ds, Nothing)]
-          pdf : pdfs -> do
-            r@(written, ds, _) <- write (Just confirm) (if TargetPdf `elem` pdfs then TargetPdf else pdf)
-            if null written || hasErrors ds then pure [r] else (r :) <$> other
-  namedResults <- writeNamedPdfTargets composition inMemory opts {optRoot = root} e diagFid book bib named
+        then pure ([([], blockers, Nothing)], [])
+        else do
+          -- every PDF is set before the one plan of all the targets, and none is written before its approval (root ADR 0775)
+          prepared <- concat <$> traverse (prepareNamedPdfs composition opts e diagFid book bib) (namedPdfGroups opts named)
+          let withheld = map withheldNamedPdf prepared
+              namedFonts = [(TargetNamedPdf (npName p), f) | p <- prepared, Right (_, fonts) <- [npOutput p], f <- fonts]
+              selected = targets <> map (TargetNamedPdf . fst) named
+              confirm pdfFonts
+                -- a named PDF that cannot be made stops them all, and reports why itself
+                | any namedPdfStopped prepared = pure (Left [])
+                | otherwise = confirmFontPlan handshake (optFiles opts) styleFor declared sites (mkSpan diagFid 0 0) selected (map unnamedFontUse pdfFonts <> namedFonts)
+              other =
+                (,)
+                  <$> mapM (write Nothing) (filter (not . isPdfTarget) targets)
+                  <*> mapM (publishNamedPdf root inMemory) prepared
+          case filter isPdfTarget targets of
+            [] -> confirm [] >>= either (\ds -> pure ([([], ds, Nothing)], withheld)) (const other)
+            pdf : pdfs -> do
+              r@(written, ds, _) <- write (Just confirm) (if TargetPdf `elem` pdfs then TargetPdf else pdf)
+              if null written || hasErrors ds then pure ([r], withheld) else first (r :) <$> other
   let rawDiags = concat [d | (_, d, _) <- results]
       otherDiags = if null webTargets then rawDiags else nub rawDiags
       namedDiags = concat [d | (_, d, _) <- namedResults]
       allResults = results <> namedResults
   pure (concat [w | (w, _, _) <- allResults], filter (`notElem` otherDiags) webDiags <> otherDiags <> namedDiags, listToMaybe [x | (_, _, Just x) <- allResults])
 
-fontPlan :: Files -> (Target -> Style) -> Targets -> [(Target, (HtmlConfig, XhtmlSite))] -> [PdfFontUse] -> IO (Either Text [PlannedFont])
+{- | Sends the one plan of a build with font approval and waits for the reply
+(root ADR 0591): Right when the outputs may be written, in the stage made
+ready for them, and otherwise the diagnostics of the refusal.
+-}
+confirmFontPlan :: FontApproval -> Files -> (Target -> Style) -> Targets -> [(Target, (HtmlConfig, XhtmlSite))] -> SrcSpan -> [Target] -> [(Target, PdfFontUse)] -> IO (Either [Diagnostic] ())
+confirmFontPlan handshake files styleFor declared sites at targets pdfFonts
+  -- the plan has no use for a font drawn as images of colour glyphs: G08132 (root ADR 0596)
+  | (target, f) : _ <- filter (pfuColourImages . snd) pdfFonts =
+      let refusal = diagnostic "G08132" Error at ("フォント検査付きビルドの計画は、カラーグリフを画像として描くフォントを表せません: " <> T.pack (pfuPath f))
+       in pure . Left $ case target of
+            TargetNamedPdf name -> [forNamedPdf name refusal]
+            _ -> [refusal]
+  | otherwise =
+      fontPlan files styleFor declared sites pdfFonts >>= \case
+        Left why -> pure (Left [fontApprovalError at why])
+        Right fonts -> do
+          accepted <- approvalReply handshake targets fonts
+          if accepted
+            then do
+              ds <- changeDiagnostics at <$> changedInputs handshake
+              if null ds then Right <$> prepareApprovalStage handshake else pure (Left ds)
+            else pure (Left [fontApprovalError at "フォントの出力計画が許可されませんでした"])
+
+-- | A font of the PDF for print or of the PDF for the screen, with its target.
+unnamedFontUse :: PdfFontUse -> (Target, PdfFontUse)
+unnamedFontUse f = (if pfuScreen f then TargetPdfScreen else TargetPdf, f)
+
+fontPlan :: Files -> (Target -> Style) -> Targets -> [(Target, (HtmlConfig, XhtmlSite))] -> [(Target, PdfFontUse)] -> IO (Either Text [PlannedFont])
 fontPlan files styleFor declared sites pdfFonts = do
   web <- forM sites $ \(target, (_, site)) ->
     if isNothing (targetEmbedding declared target)
@@ -1771,8 +1792,8 @@ fontPlan files styleFor declared sites pdfFonts = do
         forM
           [f | f <- fontFilesWithLicenses (styleFor target), asset (ffPath f) `elem` siteAssets site]
           (\f -> planned target (ffRole f) (ffPath f) (targetName target <> "-bundle") True [d | Just d <- [ffLicense f], asset d `elem` siteAssets site])
-  pdf <- forM pdfFonts $ \f ->
-    planned (if pfuScreen f then TargetPdfScreen else TargetPdf) (pfuRole f) (pfuPath f) (if pfuWhole f then "pdf-whole" else "pdf-subset") (pfuWhole f) []
+  pdf <- forM pdfFonts $ \(target, f) ->
+    planned target (pfuRole f) (pfuPath f) (if pfuWhole f then "pdf-whole" else "pdf-subset") (pfuWhole f) []
   pure (fmap (sort . nub . concat) (sequence (concat web <> pdf)))
   where
     asset p = ("fonts" </> takeFileName p, p)
@@ -2188,7 +2209,7 @@ PDF for the screen of the same layout to build/pdf-screen when @screen@
 (root ADR 0431), or keeps the PDF for print in memory with its view for
 golem preflight (@inMemory@), with the notices of the PDF.
 -}
-writePdfTarget :: FilePath -> Maybe ([PdfFontUse] -> IO [Diagnostic]) -> Maybe PdfComposition -> Bool -> Bool -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart] -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
+writePdfTarget :: FilePath -> Maybe ([PdfFontUse] -> IO (Either [Diagnostic] ())) -> Maybe PdfComposition -> Bool -> Bool -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart] -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
 writePdfTarget root approve shared inMemory printed screen opts e diagFid book bib = do
   let project = evProject e
       style = evStyle e
@@ -2234,10 +2255,10 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
           when (isNothing approve && not keepPrevious) (mapM_ cleanDir dirs)
           pure ([], notices <> fontNotice <> glyphs, Nothing)
       | otherwise -> do
-          refused <- maybe (pure []) (\confirm -> confirm fonts) approve
-          if not (null refused)
-            then pure ([], notices <> fontNotice <> glyphs <> refused, Nothing)
-            else do
+          confirmed <- maybe (pure (Right ())) (\confirm -> confirm fonts) approve
+          case confirmed of
+            Left refused -> pure ([], notices <> fontNotice <> glyphs <> refused, Nothing)
+            Right () -> do
               printedFiles <-
                 if printed
                   then observeSpan (optTimings opts) PhasePdfWrite [TTargetPdf] $ do
@@ -2375,22 +2396,8 @@ buildGalleyWithApproval approval request opts = do
                   input = (pdfInputOf opts {optMarks = NoMarks} e' diagFid (galleyBook book) bib) {piMasters = Map.empty, piInputs = inputs}
                   dir = maybe (optRoot opts) approvalStage approval </> galleyDir
                   out = dir </> pdfFileName (mdId (manifestMetadata (projectManifest project)))
-                  at = mkSpan diagFid 0 0
-                  confirmApproval handshake pdfFonts
-                    | f : _ <- filter pfuColourImages pdfFonts =
-                        pure [diagnostic "G08132" Error at ("フォント検査付きビルドの計画は、カラーグリフを画像として描くフォントを表せません: " <> T.pack (pfuPath f))]
-                    | otherwise = do
-                        plan <- fontPlan (optFiles opts) (const styled) (manifestTargets (projectManifest project)) [] pdfFonts
-                        case plan of
-                          Left why -> pure [fontApprovalError at why]
-                          Right fonts -> do
-                            accepted <- approvalReply handshake [TargetPdf] fonts
-                            if accepted
-                              then do
-                                ds <- changeDiagnostics at <$> changedInputs handshake
-                                when (null ds) (prepareApprovalStage handshake)
-                                pure ds
-                              else pure [fontApprovalError at "フォントの出力計画が許可されませんでした"]
+                  confirmApproval handshake pdfFonts =
+                    confirmFontPlan handshake (optFiles opts) (const styled) (manifestTargets (projectManifest project)) [] (mkSpan diagFid 0 0) [TargetPdf] (map unnamedFontUse pdfFonts)
               r <- prepareGalleyPdfWithCache galleyCacheDir (galleyOverlay galley area tickets) golemVersion (optFonts opts) input
               case r of
                 Left ds -> stop (evDiagnostics e <> bds <> ds)
@@ -2399,10 +2406,10 @@ buildGalleyWithApproval approval request opts = do
                   if hasErrors (finish baseDiags)
                     then stop baseDiags
                     else do
-                      approvalStops <- maybe (pure []) (`confirmApproval` pdfFonts) approval
-                      if not (null approvalStops)
-                        then stop (baseDiags <> approvalStops)
-                        else do
+                      confirmed <- maybe (pure (Right ())) (`confirmApproval` pdfFonts) approval
+                      case confirmed of
+                        Left approvalStops -> stop (baseDiags <> approvalStops)
+                        Right () -> do
                           let bytes = pdfBytes output
                           json <- layoutMapOf "galley" (("settings:galley/style.toml", TE.encodeUtf8 bundledGalleyText) : more) opts e bytes view
                           cleanDir dir
@@ -2435,59 +2442,104 @@ printPlatesJson pdf plates =
             <> "maxUm" Aeson..= maxHeight
         )
 
--- | Adapt the shared composition to the resolved declaration and identity of each PDF.
-writeNamedPdfTargets :: (CropMarks -> PdfComposition) -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO [([FilePath], [Diagnostic], Maybe InMemoryPdf)]
-writeNamedPdfTargets composition inMemory opts e fid book bib requests = concat <$> traverse renderGroup groups
+{- | A named PDF set and ready to write, or the errors that stopped it, with
+the fonts that it embeds (root ADR 0775).
+-}
+data PreparedNamedPdf = PreparedNamedPdf
+  { npName :: !PdfOutputName,
+    npSetting :: !ResolvedPdfOutput,
+    -- | the options of its group, with the crop marks it is set with
+    npOptions :: !BuildOptions,
+    npEvaluated :: !Evaluated,
+    npOutput :: !(Either [Diagnostic] ((BS.ByteString, [Diagnostic], View, [Maybe (FileId, Int)]), [PdfFontUse])),
+    -- | the notices of the fonts and the kenten of the book
+    npBookNotices :: ![Diagnostic],
+    -- | G07128 of its layout, which stops the PDF where it is an error
+    npSidenotes :: ![Diagnostic]
+  }
+
+-- | Write the named PDFs, a group of the same crop marks at a time.
+writeNamedPdfTargets :: FilePath -> (CropMarks -> PdfComposition) -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO [([FilePath], [Diagnostic], Maybe InMemoryPdf)]
+writeNamedPdfTargets root composition inMemory opts e fid book bib requests =
+  concat <$> traverse (mapM (publishNamedPdf root inMemory) <=< prepareNamedPdfs composition opts e fid book bib) (namedPdfGroups opts requests)
+
+-- | The named PDFs grouped by their crop marks: those of the PDF for the screen have none.
+namedPdfGroups :: BuildOptions -> [(PdfOutputName, ResolvedPdfOutput)] -> [[(PdfOutputName, ResolvedPdfOutput)]]
+namedPdfGroups opts requests
+  | optMarks opts == NoMarks = [requests]
+  | otherwise = let (printRequests, screenRequests) = partition ((== PdfBasePrint) . resolvedPdfBase . snd) requests in [printRequests, screenRequests]
+
+-- | Adapt the shared composition to the resolved declaration and identity of each PDF of a group.
+prepareNamedPdfs :: (CropMarks -> PdfComposition) -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO [PreparedNamedPdf]
+prepareNamedPdfs _ _ _ _ _ _ [] = pure []
+prepareNamedPdfs composition opts e fid book bib group@((_, firstSetting) : _) =
+  zipWith prepared group <$> renderNamedPdfOutputs (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
   where
     project = evProject e
     style = evStyle e
-    root = optRoot opts
-    groups
-      | optMarks opts == NoMarks = [requests]
-      | otherwise = let (printRequests, screenRequests) = partition ((== PdfBasePrint) . resolvedPdfBase . snd) requests in [printRequests, screenRequests]
-    renderGroup [] = pure []
-    renderGroup group@((_, firstSetting) : _) = do
-      let groupOpts = if resolvedPdfBase firstSetting == PdfBaseScreen then opts {optMarks = NoMarks} else opts
-          input = pdfInputOf groupOpts e fid book bib
-          manifest = projectManifest project
-          declared = manifestTargets manifest
-          withSettings (name, setting) =
-            let targets = declared {tgPdfA = resolvedPdfA setting, tgPdfUa = resolvedPdfUa setting}
-                namedProject = project {projectManifest = manifest {manifestTargets = targets}}
-                effectiveStyle = style {stIntent = resolvedPdfIntent setting}
-                identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))
-             in (setting, input {piProject = namedProject, piStyle = effectiveStyle, piInputs = piInputs input <> [identity]})
-      outputs <- renderNamedPdfOutputs (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
-      zipWithM (publish groupOpts) group outputs
-    publish groupOpts (name, setting) output =
-      let fontNotices = codeFontNotice fid style book <> kentenRubyNotices book
-          tag (paths, ds, pdf) = (paths, map (forNamedPdf name) (ds <> fontNotices), pdf)
-          dir = root </> targetOutputDir (TargetNamedPdf name)
-          filename = pdfFileName (mdId (manifestMetadata (projectManifest project)))
-          failedBuild ds = do
-            when (not inMemory && optProfile opts == Dev && any ((`elem` [DiagnosticCode "G08113", DiagnosticCode "G07145"]) . diagCode) ds) $ do
-              _ <- try (cleanDir dir) :: IO (Either IOException ())
-              pure ()
-            pure ([], ds, Nothing)
-       in fmap tag $ case output of
-            Left ds -> failedBuild ds
-            Right (bytes, notices, view, starts)
-              | inMemory -> case namedPdfFormat setting bytes of
-                  Left reason -> pure ([], diagnostic "G09110" Error (namedPdfSite project name "from") reason : ds, Just (bytes, view, Nothing))
-                  Right format -> pure ([], ds, Just (bytes, view, Just format))
-              | hasErrors (map (adjustForProfile (optProfile opts)) (ds <> pdfSidenoteIndents groupOpts e fid)) -> pure ([], ds <> pdfSidenoteIndents groupOpts e fid, Nothing)
-              | otherwise -> do
-                  let pages =
-                        [ ("pages.json", TE.encodeUtf8 (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) starts))
-                        | resolvedPdfBase setting == PdfBasePrint
-                        ]
-                  sourceMap <- if resolvedPdfBase setting == PdfBasePrint then sourceMapArtifact groupOpts e bytes view else pure []
-                  outcome <- try (publishPdfDirectory dir ((filename, bytes) : pages <> sourceMap)) :: IO (Either IOException [FilePath])
-                  pure $ case outcome of
-                    Left err -> ([], diagnostic "G08143" Error (namedPdfSite project name "from") ("PDF を書き出せません: " <> T.pack (show err)) : ds, Nothing)
-                    Right paths -> (paths, ds, Nothing)
-              where
-                ds = notices <> [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
+    groupOpts = if resolvedPdfBase firstSetting == PdfBaseScreen then opts {optMarks = NoMarks} else opts
+    input = pdfInputOf groupOpts e fid book bib
+    manifest = projectManifest project
+    declared = manifestTargets manifest
+    withSettings (name, setting) =
+      let targets = declared {tgPdfA = resolvedPdfA setting, tgPdfUa = resolvedPdfUa setting}
+          namedProject = project {projectManifest = manifest {manifestTargets = targets}}
+          effectiveStyle = style {stIntent = resolvedPdfIntent setting}
+          identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))
+       in (setting, input {piProject = namedProject, piStyle = effectiveStyle, piInputs = piInputs input <> [identity]})
+    prepared (name, setting) output =
+      PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style book <> kentenRubyNotices book) (pdfSidenoteIndents groupOpts e fid)
+
+-- | What the making of a named PDF reports: the errors that stopped it, or its notices and the characters without a glyph.
+namedPdfReports :: PreparedNamedPdf -> [Diagnostic]
+namedPdfReports p = case npOutput p of
+  Left ds -> ds
+  Right ((_, notices, view, _), _) -> notices <> [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
+
+-- | 'namedPdfReports' with what else stops the PDF where it is an error in the profile.
+namedPdfFindings :: PreparedNamedPdf -> [Diagnostic]
+namedPdfFindings p = namedPdfReports p <> either (const []) (const (npSidenotes p)) (npOutput p)
+
+namedPdfStopped :: PreparedNamedPdf -> Bool
+namedPdfStopped p = isLeft (npOutput p) || hasErrors (map (adjustForProfile (optProfile (npOptions p))) (namedPdfFindings p))
+
+-- | The result of a named PDF under its name, with the notices of the book.
+namedPdfResult :: PreparedNamedPdf -> ([FilePath], [Diagnostic], Maybe InMemoryPdf) -> ([FilePath], [Diagnostic], Maybe InMemoryPdf)
+namedPdfResult p (paths, ds, pdf) = (paths, map (forNamedPdf (npName p)) (ds <> npBookNotices p), pdf)
+
+-- | A named PDF that is not written, as its build with font approval stopped (root ADR 0775).
+withheldNamedPdf :: PreparedNamedPdf -> ([FilePath], [Diagnostic], Maybe InMemoryPdf)
+withheldNamedPdf p = namedPdfResult p ([], if namedPdfStopped p then namedPdfFindings p else namedPdfReports p, Nothing)
+
+-- | Write a prepared named PDF under the root, or keep it in memory.
+publishNamedPdf :: FilePath -> Bool -> PreparedNamedPdf -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
+publishNamedPdf root inMemory p = fmap (namedPdfResult p) $ case npOutput p of
+  Left _ -> do
+    when (not inMemory && optProfile opts == Dev && any ((`elem` [DiagnosticCode "G08113", DiagnosticCode "G07145"]) . diagCode) ds) $ do
+      _ <- try (cleanDir dir) :: IO (Either IOException ())
+      pure ()
+    pure ([], ds, Nothing)
+  Right ((bytes, _, view, starts), _)
+    | inMemory -> case namedPdfFormat setting bytes of
+        Left reason -> pure ([], diagnostic "G09110" Error (namedPdfSite project name "from") reason : ds, Just (bytes, view, Nothing))
+        Right format -> pure ([], ds, Just (bytes, view, Just format))
+    | namedPdfStopped p -> pure ([], namedPdfFindings p, Nothing)
+    | otherwise -> do
+        let pages =
+              [ ("pages.json", TE.encodeUtf8 (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) starts))
+              | resolvedPdfBase setting == PdfBasePrint
+              ]
+        sourceMap <- if resolvedPdfBase setting == PdfBasePrint then sourceMapArtifact opts e bytes view else pure []
+        outcome <- try (publishPdfDirectory dir ((filename, bytes) : pages <> sourceMap)) :: IO (Either IOException [FilePath])
+        pure $ case outcome of
+          Left err -> ([], diagnostic "G08143" Error (namedPdfSite project name "from") ("PDF を書き出せません: " <> T.pack (show err)) : ds, Nothing)
+          Right paths -> (paths, ds, Nothing)
+  where
+    PreparedNamedPdf {npName = name, npSetting = setting, npOptions = opts, npEvaluated = e} = p
+    project = evProject e
+    ds = namedPdfReports p
+    dir = root </> targetOutputDir (TargetNamedPdf name)
+    filename = pdfFileName (mdId (manifestMetadata (projectManifest project)))
 
 {- | Delays in milliseconds between retries when replacing a named PDF
 directory on Windows (root ADR 0715): at most 4 retries, totalling 1.5s.

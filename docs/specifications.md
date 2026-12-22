@@ -338,6 +338,7 @@ Catalog の `Metadata` には UTF-8 の XMP を書き、題、関係者、日時
 同じ名前で組み直したときは、前の出力を新しい出力で置き換える。
 Windows で権限の拒否か共有の違反が出たときは、最大 4 回まで 100、200、400、800 ミリ秒の間隔でやり直し、それでも移せないときは前の出力を残して G08143 とする（[root ADR 0715](adr/0715-replace-named-pdf-outputs-on-windows.md)）。
 共有する組版が成功していれば、ある名前の書き出しに失敗しても、ほかの出力の書き出しを続ける。
+ただし、[フォントを確かめるビルド](#外部からフォントの使用を確認するビルド) は全体を一つの計画として許可を受けるので、一つでも作れなければ、どの出力も書かない（[root ADR 0775](adr/0775-list-named-pdfs-in-the-font-plan.md)）。
 書き出しの失敗は出力名を添えて報告し、ビルドは非ゼロで終わる。
 `golem preflight --target pdf:<name>` は、その名前の設定を解決して PDF の版と適合宣言を検査する。
 
@@ -14978,6 +14979,14 @@ pdf-screen	既定で作らない
 各フォントは `target`、`role`、`path`、0 始まりの `face`、`sha256`、`use` と、パスおよび SHA-256 を持つライセンス文書の `documents` を返す。
 `use` は `pdf-subset`、`pdf-whole`、`html-bundle`、`epub-bundle` のいずれかである。
 
+[名前付き PDF](#名前付き-pdf) は、`targets` に `pdf:<名前>` の形で載る（[root ADR 0775](adr/0775-list-named-pdfs-in-the-font-plan.md)）。
+`fonts` には、名前付き PDF ごとに、その PDF が埋め込むフェイスが一件ずつ載る。
+その `target` は `pdf:<名前>`、`use` は `pdf-subset` か `pdf-whole` である。
+
+計画は、選んだすべての PDF を組んでから一つだけ出し、許可を受けるまでは、どのターゲットのファイルも書かない。
+選んだターゲットの一つでもエラーで作れなければ、全体を止め、作業先に何も残さない。
+計画を出す前にエラーが分かれば、計画も出さない。
+
 標準入力には `type: "font-approval"`、`version: 1`、計画と同じ `planId`、真偽値の `approved` を持つ JSON を一行送る。
 許可された計画は、Golem が固定したフォントを使い、指定された作業先に出力する。
 成功時の二行目は `type: "build-complete"`、`version: 1`、同じ `planId` と、作業先からの出力相対パスの配列 `files` を持つ。
@@ -14989,6 +14998,7 @@ pdf-screen	既定で作らない
 
 `manifest.toml` の `[font-licenses]` に `check = "ktav"` を書くか、`golem build --check-font-licenses` を実行すると、単体ビルドは Golem が出力するフェイスを埋め込みと同梱の用途ごとに ktav で確認する。
 PDF のサブセットと全体埋め込み、HTML と EPUB への同梱は別の用途とする。
+名前付き PDF のフェイスは、PDF ごとに、印刷用 PDF と同じ用途で確認する（[root ADR 0775](adr/0775-list-named-pdfs-in-the-font-plan.md)）。
 フォントファイルを含めない出力には、ktav への問い合わせは生じない。[root ADR 0592](adr/0592-use-ktav-font-permissions-in-standalone-builds.md)
 `--publication` を付けたときは、[出版プロファイル](#出版プロファイル) を解決した後の `style.toml` のフォントを問い合わせる（[root ADR 0778](adr/0778-apply-publication-profiles-in-ktav-checked-builds.md)）。
 
@@ -14998,6 +15008,9 @@ ktav は、ワークスペースの `.ktav/font-permissions.json` にある個�
 `--ktav-state-dir` はカタログと取り込み済みフォントの参照先を指定する。
 
 全ターゲットのフォントと文書が確認できた場合だけ、成果物をまとめて公開する。
+公開では、選んだ出力のフォルダだけを入れ替え、`build/` のほかのファイルは残す。
+名前付き PDF の出力のフォルダは `build/pdf-outputs/<名前>/` なので、選ばなかった名前の PDF も残る。
+`build/pdf-outputs` か選んだ出力のフォルダの場所に、フォルダでないものがあれば、G08126 で止める。
 新しい成果物は作業先に生成し、使用した個別許可と計画時の入力を公開前に再確認する。
 選択不可、差し替え、許可の取消、判定不能の場合は以前の成果物を保持する。
 外部検査モードでは、外部の呼び出し側の応答で判定する。
