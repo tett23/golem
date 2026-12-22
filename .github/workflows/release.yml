@@ -1,12 +1,19 @@
 # Builds, checks and publishes as a draft the release archives of golem
 # (docs/adr/0004-binary-distribution-and-release.md). A v* tag makes a
-# draft release; workflow_dispatch builds and checks the archives only.
+# draft release; workflow_dispatch builds and checks the archives, and
+# writes the notes, only. Once a week it runs on main, so that a change that
+# breaks the archives is known before a tag (root ADR 0781): without ci,
+# which runs on each push to main, without determinism, which needs ci, and
+# without notes, which use the API of an AI. The other jobs take the same
+# steps on every event. ci-failure.yml makes an issue of a job that fails.
 name: Release
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+  schedule:
+    - cron: "17 15 * * 1"
 
 permissions:
   contents: read
@@ -34,6 +41,7 @@ jobs:
   # and that nothing more is granted than the jobs ask for (docs/adr ADR
   # 0287)
   ci:
+    if: github.event_name != 'schedule'
     uses: ./.github/workflows/ci.yml
     permissions:
       contents: read
@@ -117,6 +125,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           GOLEM_SOFEL_LICENSES=1 sh scripts/fetch-sofel.sh --target "$(uname -m)-unknown-linux-musl"
+          GOLEM_EMET_LICENSES=1 sh scripts/fetch-emet.sh --target "$(uname -m)-unknown-linux-musl"
           docker run --rm -v "$PWD:/src" -w /src \
             -e COMMIT="$GITHUB_SHA" -e ALPINE_IMAGE -e ImageOS -e ImageVersion \
             "$ALPINE_IMAGE" sh scripts/release/build-linux.sh "$TAG" "$PLATFORM"
@@ -125,7 +134,6 @@ jobs:
       # image and haskell-actions/setup leave in ~/.config/cabal
       # (docs/adr/0201)
       - name: cabal's directory (docs/adr/0201)
-          GOLEM_EMET_LICENSES=1 sh scripts/fetch-emet.sh --target "$(uname -m)-unknown-linux-musl"
         if: runner.os == 'macOS'
         run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
       - id: setup
@@ -148,7 +156,7 @@ jobs:
         env:
           COMMIT: ${{ github.sha }}
         run: sh scripts/release/build-macos.sh "$TAG" "$PLATFORM"
-      # a run on main (workflow_dispatch) saves the archives it fetched
+      # a run on main (schedule, workflow_dispatch) saves the archives it fetched
       # (docs/adr/0228, docs/adr/0243)
       - name: Save the archives of the downloads (docs/adr/0243)
         if: github.ref == 'refs/heads/main' && steps.downloads.outputs.cache-hit != 'true'
@@ -315,6 +323,7 @@ jobs:
           . third_party/ghc-wasm/env
           export PATH="$HOSTTOOLS:$PATH"
           GOLEM_SOFEL_LICENSES=1 sh scripts/fetch-sofel.sh --wasm
+          GOLEM_EMET_LICENSES=1 sh scripts/fetch-emet.sh --wasm
           wasm32-wasi-cabal --project-file=cabal.project.wasm --builddir=dist-wasm build -v1 exe:golem-wasm
           cp "$(wasm32-wasi-cabal --project-file=cabal.project.wasm --builddir=dist-wasm list-bin -v0 exe:golem-wasm)" golem.wasm
           ls -l golem.wasm
@@ -323,7 +332,6 @@ jobs:
       # the store are wasm modules (alex.wasm, happy.wasm), which cabal does
       # not take for alex and happy and which cannot run here, so the lexer
       # and the parser of toml-parser come from the native alex and happy on
-          GOLEM_EMET_LICENSES=1 sh scripts/fetch-emet.sh --wasm
       # the PATH, of the versions of cabal.project.freeze
       - name: The build tools in the wasm store are wasm, not run (docs/adr/0202)
         run: |
@@ -443,8 +451,10 @@ jobs:
   # Claude Code writes the release notes in a job of its own, with no write
   # permission and no OIDC token (docs/adr/0044). The version of Claude
   # Code is the one of mise.toml. workflow_dispatch writes the notes of the
-  # commit, to try the job; the release job does not run then.
+  # commit, to try the job; the release job does not run then. The weekly
+  # run writes none (root ADR 0781).
   notes:
+    if: github.event_name != 'schedule'
     needs: version
     runs-on: ubuntu-24.04
     permissions:

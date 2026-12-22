@@ -9123,6 +9123,89 @@ else
   ng "root ADR 0771 I4: two PDFs beside plates.json and job.json"
 fi
 
+# ---------------------------------------------------------------- root ADR 0781
+# The release prepares what ci.yml prepares (I4), and the weekly run of
+# release.yml neither calls ci.yml nor writes notes (I6).
+
+# fetches: the scripts/fetch-*.sh that the lines of the input run, sorted
+fetches() {
+  awk '/^ *#/ { next }
+    { for (i = 1; i <= NF; i++) if ($i ~ /^scripts\/fetch-[a-z0-9-]+\.sh$/ && (i == 1 || $(i - 1) == "sh" || $(i - 1) == "run:")) print $i }' |
+    LC_ALL=C sort -u
+}
+# r781_i4 CI RELEASE MACOS LINUX: I4 on those files
+r781_i4() {
+  want=$(job_of "$1" build | fetches)
+  [ -n "$want" ] && [ "$want" = "$(fetches <"$3")" ] && [ "$want" = "$(fetches <"$4")" ] || return 1
+  want=$(job_of "$1" wasm | fetches)
+  [ -n "$want" ] && [ "$want" = "$(job_of "$2" wasm | fetches)" ]
+}
+R781_MACOS=$HERE/../release/build-macos.sh
+R781_LINUX=$HERE/../release/build-linux.sh
+if r781_i4 "$CI_YML" "$RELEASE_YML" "$R781_MACOS" "$R781_LINUX"; then ok; else
+  ng "root ADR 0781 I4: the release runs the scripts/fetch-*.sh that ci.yml runs"
+  job_of "$CI_YML" build | fetches | sed 's/^/  build of ci.yml: /'
+  fetches <"$R781_MACOS" | sed 's/^/  build-macos.sh: /'
+  fetches <"$R781_LINUX" | sed 's/^/  build-linux.sh: /'
+  job_of "$CI_YML" wasm | fetches | sed 's/^/  wasm of ci.yml: /'
+  job_of "$RELEASE_YML" wasm | fetches | sed 's/^/  wasm of release.yml: /'
+fi
+R781=$WORK/r781
+mkdir -p "$R781"
+# r781_add JOB: ci.yml with a step in JOB that runs scripts/fetch-x.sh
+r781_add() { awk -v j="  $1:" '{ print } $0 == j { inj = 1 } inj && $0 == "    steps:" { print "      - run: sh scripts/fetch-x.sh"; inj = 0 }' "$CI_YML"; }
+for j in build wasm; do
+  r781_add "$j" >"$R781/ci.yml"
+  if job_of "$R781/ci.yml" "$j" | fetches | grep -qx scripts/fetch-x.sh && ! r781_i4 "$R781/ci.yml" "$RELEASE_YML" "$R781_MACOS" "$R781_LINUX"; then ok; else
+    ng "root ADR 0781 I4: scripts/fetch-x.sh in the job $j of ci.yml alone fails"
+  fi
+done
+grep -v 'fetch-emet\.sh' "$R781_MACOS" >"$R781/build-macos.sh"
+if r781_i4 "$CI_YML" "$RELEASE_YML" "$R781/build-macos.sh" "$R781_LINUX"; then ng "root ADR 0781 I4: build-macos.sh without fetch-emet.sh fails"; else ok; fi
+grep -v 'fetch-emet\.sh' "$R781_LINUX" >"$R781/build-linux.sh"
+if r781_i4 "$CI_YML" "$RELEASE_YML" "$R781_MACOS" "$R781/build-linux.sh"; then ng "root ADR 0781 I4: build-linux.sh without fetch-emet.sh fails"; else ok; fi
+# the container of build has no rustup: emet is made outside it, with the
+# documents of the Rust standard library, as those of the wasm job are
+if job_of "$RELEASE_YML" build | grep -qF 'GOLEM_EMET_LICENSES=1 sh scripts/fetch-emet.sh --target "$(uname -m)-unknown-linux-musl"' &&
+  job_of "$RELEASE_YML" wasm | grep -qF 'GOLEM_EMET_LICENSES=1 sh scripts/fetch-emet.sh --wasm'; then ok; else
+  ng "root ADR 0781: release.yml prepares emet and its licences for musl and for wasm"
+fi
+
+# if_of WORKFLOW JOB: the if of the job on one line, without its marks
+if_of() {
+  job_of "$1" "$2" | awk '/^    if:/ { on = 1; sub(/^    if: */, ""); sub(/^>-$/, ""); s = $0; next }
+    on && /^      / { sub(/^ +/, ""); s = s (s == "" ? "" : " ") $0; next } { on = 0 } END { print s }'
+}
+# r781_i6 RELEASE: ci and notes do not run on schedule, and release runs on
+# the push of a tag alone: its if is a conjunction (no || outside the
+# parentheses) with both conditions
+r781_i6() {
+  [ "$(if_of "$1" ci)" = "github.event_name != 'schedule'" ] &&
+    [ "$(if_of "$1" notes)" = "github.event_name != 'schedule'" ] || return 1
+  top=$(if_of "$1" release | sed -e ':a' -e 's/([^()]*)//g' -e 'ta')
+  case $top in *'||'*) return 1 ;; esac
+  case " $top " in *" && github.event_name == 'push' && github.ref_type == 'tag' && "*) ;; *) return 1 ;; esac
+}
+if r781_i6 "$RELEASE_YML"; then ok; else
+  ng "root ADR 0781 I6: ci and notes are skipped on schedule, and release runs on the push of a tag alone"
+  for j in ci notes release; do printf '  %s: %s\n' "$j" "$(if_of "$RELEASE_YML" "$j")"; done
+fi
+for j in ci notes; do
+  awk -v j="  $j:" '/^  [a-z]/ { inj = ($0 == j) } inj && /^    if:/ { next } { print }' "$RELEASE_YML" >"$R781/release.yml"
+  if [ -z "$(if_of "$R781/release.yml" "$j")" ] && ! r781_i6 "$R781/release.yml"; then ok; else ng "root ADR 0781 I6: $j without its if fails"; fi
+done
+sed "s/ github\.event_name == 'push' &&//" "$RELEASE_YML" >"$R781/release.yml"
+if r781_i6 "$R781/release.yml"; then ng "root ADR 0781 I6: release without the condition of the push fails"; else ok; fi
+sed "s/!cancelled() \&\& /!cancelled() || /" "$RELEASE_YML" >"$R781/release.yml"
+if r781_i6 "$R781/release.yml"; then ng "root ADR 0781 I6: release with an || at the top fails"; else ok; fi
+if grep -qx '    - cron: "17 15 \* \* 1"' "$RELEASE_YML"; then ok; else ng "root ADR 0781: release.yml runs on Mondays at 15:17 UTC"; fi
+
+# gh run download -n puts the files of the one artifact right under -D
+if grep -qF 'gh run download "$RUN" -n golem-linux-x86_64 -D "$RUNNER_TEMP/ci/golem-linux-x86_64"' "$WORKFLOWS/samples-nightly.yml" &&
+  grep -qF 'find "$RUNNER_TEMP/ci/golem-linux-x86_64" -type f -name golem' "$WORKFLOWS/samples-nightly.yml"; then ok; else
+  ng "root ADR 0781 A5: samples-nightly.yml downloads golem where it looks for it"
+fi
+
 : >"$WORK/out"; : >"$WORK/err"
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
