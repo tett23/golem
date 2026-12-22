@@ -324,6 +324,7 @@ test-suite golem-driver-output-test
     TableJoinPdfSpec
     TableRowNumbersSpec
     TableFilesSpec
+    TargetCatalogSpec
     TocStylesSpec
 
 -- The tests of diagnostics, functions, plugins, projects and the commands

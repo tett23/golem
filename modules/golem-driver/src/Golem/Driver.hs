@@ -7,6 +7,8 @@
 -}
 module Golem.Driver
   ( Target (..),
+    TargetDefault (..),
+    targetCatalog,
     allTargets,
     CropMarks (..),
     BuildOptions (..),
@@ -333,9 +335,32 @@ projectDrawings book =
 data Target = TargetHtml | TargetEpub | TargetText | TargetMarkdown | TargetPdf | TargetPdfScreen | TargetNamedPdf !PdfOutputName
   deriving stock (Eq, Ord, Show)
 
+-- | Whether a build without --target makes the target (root ADR 0774).
+data TargetDefault
+  = -- | always
+    DefaultAlways
+  | -- | when the manifest has @[targets.\<name>]@
+    DefaultDeclared
+  | -- | only when it is chosen
+    DefaultNever
+  deriving stock (Eq, Show)
+
+{- | The targets of a fixed name, in the order they are listed (root ADR
+0774): the values of --target but the named PDFs, which the manifest names.
+-}
+targetCatalog :: [(Target, TargetDefault)]
+targetCatalog =
+  [ (TargetHtml, DefaultAlways),
+    (TargetEpub, DefaultAlways),
+    (TargetText, DefaultAlways),
+    (TargetMarkdown, DefaultDeclared),
+    (TargetPdf, DefaultAlways),
+    (TargetPdfScreen, DefaultNever)
+  ]
+
 -- | Every target built without --target, in the order they are written (golem-cli ADR 0002); not the PDF for the screen (root ADR 0431).
 allTargets :: [Target]
-allTargets = [TargetHtml, TargetEpub, TargetText, TargetPdf]
+allTargets = [t | (t, DefaultAlways) <- targetCatalog]
 
 -- | The PDF for print and the PDF for the screen, which share their layout (root ADR 0431).
 isPdfTarget :: Target -> Bool

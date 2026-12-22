@@ -31,6 +31,7 @@ executable golem
                     Golem.Cli.Bibtex.Source
                     Golem.Cli.BibtexImport
                     Golem.Cli.BuildCommand
+                    Golem.Cli.ListTargets
                     Golem.Cli.Migrate
                     Golem.Cli.Migrate.Emet
                     Golem.Cli.Validate
@@ -124,6 +125,7 @@ test-suite golem-cli-test
                     GalleySpec
                     KinsokuSpec
                     LayoutMapSpec
+                    ListTargetsSpec
                     MarkdownImportSpec
                     MigrateSpec
                     LocaleSpec

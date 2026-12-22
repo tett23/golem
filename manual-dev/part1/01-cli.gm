@@ -37,6 +37,7 @@ golem-cli は実行ファイルを持つ唯一のモジュールであり、引�
 | オプション | 受け付けるコマンド | 値 |
 | --- | --- | --- |
 | [code: --target] | [code: build] | [code: html]、[code: epub]、[code: text]、[code: markdown]、[code: pdf]、[code: pdf-screen]。何度でも書ける |
+| [code: --list-targets] | [code: build] | なし。ビルドせずに、[code: --target] に書ける名前の一覧を表示する |
 | [code: --profile] | [code: build]、[code: check]、[code: lint] | [code: dev]（既定）、[code: prod] |
 | [code: --marks] | [code: build]、[code: check]、[code: preflight] | [code: none]（既定）、[code: japanese]、[code: western] |
 | [code: --no-notices] | [code: build]、[code: check]、[code: lint] | なし |
@@ -61,6 +62,13 @@ CI で PDF だけが要るなら、[code: --target pdf] を明示する。[note:
 Markdown（[code: markdown]）は、マニフェストに [code: \[targets.markdown\]] がある本だけ、[code: --target] を省いたビルドに入れる。
 今ある本の [code: --target] を省いたビルドの出力を変えないためである。
 [code: --target markdown] を選べば、[code: \[targets.markdown\]] が無くても作る。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0606-markdown-output-target.md]（root ADR 0606「Markdown の出力ターゲットを足す」）]
+
+手元の golem で選べるターゲットを別のプログラムから調べるときは、[code: golem build --list-targets --format json] の一行の JSON を読む。
+ヘルプは人が読む文で、その形は変わることがある。
+この JSON は、[code: --target] に書ける名前を [code: name] に、[code: --target] を省いたビルドが作るかを [code: default] に持つ。
+[code: default] の値は、必ず作る [code: always]、マニフェストに [code: \[targets.<名前>\]] があれば作る [code: declared]、作らない [code: never] の三つである。
+ビルドはせず、マニフェストも読まないので、プロジェクトの外でも動く。
+マニフェストの設定で決まる名前付き PDF（[code: pdf:<名前>]）は、一覧に入らない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0774-list-build-targets-as-json.md]（root ADR 0774「golem build --list-targets でターゲットの一覧を JSON で出す」）]
 
 [code: golem check] は出力を作らず、構文、評価、文書構造（S1）までを検査する。[index reading="golem check": golem check]
 マニフェストの [code: \[targets.*\]] によらず四つのターゲットを検査するので、四つのターゲットが使う [code: style.toml] のファイルの存在も確かめ、版面の誤り（G07001）、トンボと塗り足しの誤り（G07002）、段落スタイルの字下げの誤り（G07025）、本文のフォントの欠け（G08007）も報告する。
@@ -158,7 +166,7 @@ CI で JSON を受け取るときは、標準エラー出力をファイルに�
 $ golem build --target pdf --format json 2> diagnostics.json
 ```
 
-[code: golem inspect] の表示、[code: golem explain] の説明、[code: golem fmt --check] のパスの一覧は標準出力に出る。
+[code: golem build --list-targets] の一覧、[code: golem inspect] の表示、[code: golem explain] の説明、[code: golem fmt --check] のパスの一覧は標準出力に出る。
 
 [code: golem kinsoku] は、[code: --format] を持たず、いつも一行の JSON を標準出力に書く。[index reading="golem kinsoku": golem kinsoku][note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0417-print-resolved-kinsoku-settings.md]（root ADR 0417「解決した禁則とぶら下げの設定を JSON で出す」）]
 JSON は、エディタが Golem と同じ禁則とぶら下げで折り返すために読む。
