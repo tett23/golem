@@ -14880,6 +14880,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
 | `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)） |
+| `golem build --list-targets [--format human\|json]` | ビルドせずに、`--target` に書ける固定の名前の一覧を標準出力に書く（[root ADR 0774](adr/0774-list-build-targets-as-json.md)）。「[ターゲットの一覧](#ターゲットの一覧)」の節を参照 |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
 | `golem cover FILE (--plan \| --output DIR)` | 本体表紙またはブックカバーを、一ページの PDF と外面の加工指示で出力する。「[golem cover](#golem-cover)」の節を参照 |
@@ -14907,6 +14908,64 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem svg manifest.toml --figure LABEL [-o FILE] [--format human\|json]` | ラベルで指定したレイアウト図版の SVG を書く |
 | `golem svg manifest.toml --figures --out-dir DIR [--format human\|json]` | プロジェクトのレイアウト図版を図版ごとの SVG に書く |
 | `golem --version` | `golem` にバージョンを続けた一行（例：`golem 0.1.0-rc1`）を表示する（[docs/adr/0004](adr/0004-binary-distribution-and-release.md)） |
+
+### ターゲットの一覧
+
+`golem build --list-targets` は、ビルドをせずに、`--target` に書ける固定の名前の一覧を標準出力に書き、終了コード 0 で終わる（[root ADR 0774](adr/0774-list-build-targets-as-json.md)）。
+ほかのプログラムは、手元の `golem` で選べるターゲットを、ヘルプの文ではなくこの一覧から知る。
+
+一覧は golem の実行ファイルだけで決まる。
+プロジェクトを探さず、`manifest.toml` を読まないので、プロジェクトの外でも、`manifest.toml` に誤りがあるプロジェクトの中でも、同じ一覧を出す。
+名前付き PDF の `pdf:<名前>` は、プロジェクトの設定で決まるので一覧に入れない。
+
+`--format` のほかの `build` のオプションは、一緒に書いても使わない。
+ただし、未知のオプションや誤った値は、`--list-targets` があっても使い方の誤りとして終了コード 2 で終わる。
+
+`--format json` では、次の JSON を一行で書く。
+
+```console
+$ golem build --list-targets --format json
+{"version":1,"targets":[{"name":"html","default":"always"},{"name":"epub","default":"always"},{"name":"text","default":"always"},{"name":"markdown","default":"declared"},{"name":"pdf","default":"always"},{"name":"pdf-screen","default":"never"}]}
+```
+
+項目は次のとおりである。
+オブジェクトの中の項目の順は約束しない。
+
+| 項目 | 型 | 内容 |
+| --- | --- | --- |
+| `version` | 整数 | 一覧の形の版。今は `1` |
+| `targets` | 配列 | 固定のターゲット |
+| `targets[].name` | 文字列 | `--target` にそのまま書ける名前 |
+| `targets[].default` | 文字列 | `--target` を省いたビルドが作るか。`always`（必ず作る）、`declared`（マニフェストに `[targets.<名前>]` があれば作る）、`never`（作らない） |
+
+`default` が `declared` や `never` のターゲットも、`--target` で選べば、マニフェストの設定が無くても作る。
+
+`--format human`（既定）では、名前と、`--target` を省いたときに作るかの説明を、タブで区切って一行ずつ書く。
+
+```console
+$ golem build --list-targets
+html	既定で作る
+epub	既定で作る
+text	既定で作る
+markdown	マニフェストに [targets.markdown] があれば既定で作る
+pdf	既定で作る
+pdf-screen	既定で作らない
+```
+
+次の変更では `version` を変えない。
+
+- ターゲットを足す、またはやめる
+- 一番外のオブジェクトか、`targets` の要素に、項目を足す
+
+次の変更では `version` を 1 増やす。
+
+- 項目を消す、名前を変える、型か意味を変える
+- `default` の値の種類を足す
+
+そのため、読む側は、知らない項目と知らないターゲットの名前を無視し、知らない `version` の一覧を使わない。
+
+`--list-targets` を持たない golem は、標準出力に何も書かずに終了コード 2 で終わる。
+読む側は、終了コードが 0 のときだけ、標準出力を JSON として読む。
 
 ### 外部からフォントの使用を確認するビルド
 
