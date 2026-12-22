@@ -1,6 +1,6 @@
 # ADR 0771: 見本の RIP 入力の PDF に PDF/X-4 の識別を足し、`shem rip` が受け付けることを毎晩確かめる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

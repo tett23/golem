@@ -1,0 +1,9 @@
+Acrobat=26.0032221; profile=PDF/X-4 への準拠を確認; pages=3
+Errors=0; Warnings=0; Info=0; Fixed=0
+<?xml version="1.0" encoding="UTF-8" ?>
+<report xsi:schemaLocation="http://www.callassoftware.com/namespace/js js_results_schema.xsd" xmlns="http://www.callassoftware.com/namespace/js" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+	<fixups>
+	</fixups>
+	<results>
+	</results>
+</report>

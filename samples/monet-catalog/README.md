@@ -39,11 +39,12 @@ shem rip proof.pdf --plates plates.json --job job.json --output tiff-150dpi
 
 図版を含む 8 ページの加工版入り PDF は、Acrobat Pro の PDF/X-4 プリフライトでエラーと警告が 0 件だった。
 加工版だけの校正 PDF には、PDF/X-4 識別情報と XMP メタデータを、元の PDF の後ろに増分更新で足した（[identify.sh](rip/finish-proof/identify.sh)）。
+識別情報を足した校正 PDF は、Acrobat Pro の PDF/X-4 プリフライトでエラー、警告、情報が 0 件だった。
 Shem 0.1.0-rc13 の `rip-check` は、300 dpi の校正 TIFF 21 枚の再計算結果との一致を確認した。
 どの TIFF も、識別情報を足す前の PDF を Shem 0.1.0-rc12 で分版したものと同じバイト列だった。
 図版を含む 8 ページの分版は、96 dpi の試行で高解像度画像の ICC 変換に時間がかかったため中断した。
 
-[Acrobat のレポート](rip/verification/monet-acrobat-pdfx4.txt) と [Shem の加工版検査レポート](rip/verification/monet-finish-head-report.json) を置いた。
+[Acrobat のレポート](rip/verification/monet-acrobat-pdfx4.txt)、[校正 PDF の Acrobat のレポート](rip/verification/monet-finish-proof-acrobat-pdfx4.txt)、 [Shem の加工版検査レポート](rip/verification/monet-finish-head-report.json) を置いた。
 実機での色、見当、ニスの光沢、盛り上がりは未確認である。
 
 ## 出典と組版データ

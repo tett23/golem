@@ -34,7 +34,7 @@ Shem 0.1.0-rc13 の `rip-check` で、本文 100 dpi の TIFF 84 枚と表紙 15
 どの TIFF も、識別情報を足す前の PDF を Shem 0.1.0-rc12 で分版したものと同じバイト列だった。
 識別情報を足す前の PDF では、Acrobat Pro の PDF/X-4 プリフライトで、本文に 3 件、表紙に 2 件のエラーが出た。
 本文と表紙に PDF/X-4 識別情報と XMP メタデータの指摘があり、本文にはトラッピング設定の不一致もあった。
-識別情報を足した後の PDF は、まだ Acrobat Pro で検査していない。
+識別情報を足した後の PDF は、Acrobat Pro の PDF/X-4 プリフライトで、本文も表紙もエラー、警告、情報が 0 件だった。
 
 [Shem 本文](verification/surface-body-head-report.json)、[Shem 表紙](verification/surface-cover-head-report.json)、[Acrobat 本文](verification/surface-body-acrobat-pdfx4.txt)、[Acrobat 表紙](verification/surface-cover-acrobat-pdfx4.txt) のレポートを置いた。
 
