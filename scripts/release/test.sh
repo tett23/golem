@@ -2245,21 +2245,97 @@ case $(sb_readme) in
   *) ng "root ADR 0716 I3: the README follows the order of the rows of books.tsv" ;;
 esac
 
-# a row without manifest.toml; a manifest.toml without a row
+# the two lists against the directories (root ADR 0781 I5, which replaces
+# this part of root ADR 0716 I4)
+
+# sb_dir PATH...: a book that is in neither list
+sb_dir() {
+  for p in "$@"; do
+    mkdir -p "$SB/samples/$p"
+    : >"$SB/samples/$p/manifest.toml"
+    printf 'ok\n' >"$SB/samples/$p/behaviour"
+    printf '%s\n' "$p" >"$SB/samples/$p/name"
+  done
+}
+# sb_exclude PATH...: samples/books-excluded.tsv with those rows
+sb_exclude() {
+  printf 'path\treason\n' >"$SB/samples/books-excluded.tsv"
+  for p in "$@"; do printf '%s\t%s を除く理由。\n' "$p" "$p" >>"$SB/samples/books-excluded.tsv"; done
+}
+# sb_differs NAME PATH: the build, the build with --keep-going and --check
+# end with 1, name PATH on stderr, and make no zip
+sb_differs() {
+  for how in build --keep-going --check; do
+    case $how in
+      build) sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out" ;;
+      --keep-going) sb --keep-going "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out" ;;
+      --check) sb --check "$SB/samples" ;;
+    esac
+    expect "root ADR 0781 I5: $1 fails ($how)" 1
+    if grep -q "^sample-books: $2 " "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0781 I5: $1: $2 is on stderr, and no zip ($how)"; fi
+  done
+}
+# sb_agrees NAME ENTRIES: --check says nothing and ends with 0, and the
+# build makes a zip with ENTRIES besides the README
+sb_agrees() {
+  sb --check "$SB/samples"
+  expect "root ADR 0781 I5: $1 (--check)" 0 ""
+  if [ ! -s "$WORK/err" ] && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0781 I5: $1: --check writes nothing"; fi
+  sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+  expect "root ADR 0781 I5: $1" 0
+  if [ "$(sb_entries 2>/dev/null | sed -e 's|^golem-samples-v9.9.9/||' -e '/^README\.md$/d' | tr '\n' ' ')" = "$2" ]; then ok; else ng "root ADR 0781 I5: $1: the PDFs of the zip ($(sb_entries 2>/dev/null | tr '\n' ' '))"; fi
+}
+sb_tree one:ok a/b:ok
+sb_agrees "no list of the excluded, and a row for every book" "a-b.pdf one.pdf "
 sb_tree one:ok
 printf 'ghost\tG\tC。\tK。\n' >>"$SB/samples/books.tsv"
-sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
-expect "root ADR 0716 I4: a row of books.tsv without manifest.toml fails" 1
-if grep -q 'ghost' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the path of the row is on stderr, and no zip"; fi
+sb_differs "a row of books.tsv without manifest.toml" ghost
 sb_tree one:ok
-mkdir -p "$SB/samples/stray"
-: >"$SB/samples/stray/manifest.toml"
-sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
-expect "root ADR 0716 I4: a manifest.toml without a row fails" 1
-if grep -q 'stray' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the directory without a row is on stderr, and no zip"; fi
-sb --keep-going "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
-expect "root ADR 0716 I4: --keep-going with a list that differs fails" 1
-if grep -q 'stray' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: --keep-going makes no zip when the list differs"; fi
+sb_dir a
+sb_differs "a book in neither list" a
+sb_tree one:ok
+sb_dir a/b
+sb_exclude a
+sb_agrees "a book under an excluded directory" "one.pdf "
+sb_tree
+sb_dir a a/b
+sb_exclude a
+sb_agrees "an excluded book and a book under it, and no other book" ""
+sb_tree a/b:ok
+sb_dir a a/c
+sb_exclude a
+sb_agrees "a book with a row under an excluded directory" "a-b.pdf "
+sb_tree one:ok
+sb_dir a ab
+sb_exclude a
+sb_differs "a book whose path only starts with an excluded path" ab
+if grep -q '^sample-books: a ' "$WORK/err"; then ng "root ADR 0781 I5: the excluded path itself is not named"; else ok; fi
+sb_tree one:ok a:ok
+sb_exclude a
+sb_differs "a path in both lists" a
+sb_tree one:ok
+sb_exclude x
+sb_differs "an excluded path without a directory" x
+# the form of the list of the excluded
+sb_tree one:ok
+printf 'path\twhy\n' >"$SB/samples/books-excluded.tsv"
+sb --check "$SB/samples"
+expect "root ADR 0781 I5: books-excluded.tsv with other columns fails" 1
+sb_tree one:ok
+sb_dir a
+printf 'path\treason\na\n' >"$SB/samples/books-excluded.tsv"
+sb --check "$SB/samples"
+expect "root ADR 0781 I5: a row of books-excluded.tsv without a reason fails" 1
+# --check runs no preparing script
+sb_tree one:ok
+printf 'touch "%s"\n' "$SB/check-prepared" >"$SB/samples/one/prepare.sh"
+sb --check "$SB/samples"
+expect "root ADR 0781 I5: --check with a preparing script" 0 ""
+if [ ! -e "$SB/check-prepared" ] && [ ! -e "$SB/samples/one/build" ]; then ok; else ng "root ADR 0781 I5: --check runs neither the preparing scripts nor golem"; fi
+# the lists of the repository
+sb --check "$HERE/../../samples"
+expect "root ADR 0781 A2: the lists of samples/ agree with its directories" 0 ""
+if [ ! -s "$WORK/err" ]; then ok; else ng "root ADR 0781 A2: the lists of samples/"; sed 's/^/  /' "$WORK/err"; fi
 
 # the preparing scripts run, in the order of their paths
 sb_tree one:ok
@@ -2335,6 +2411,12 @@ sb "$SB/samples" "$SB/bin/golem" v9.9.9
 expect "root ADR 0716: three arguments are a usage error" 2
 sb --keep-going
 expect "root ADR 0716: --keep-going alone is a usage error" 2
+sb --check
+expect "root ADR 0781: --check alone is a usage error" 2
+sb --check "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0781: --check with the arguments of the build is a usage error" 2
+sb --check "$SB/none"
+expect "root ADR 0781: --check of no directory is a usage error" 2
 
 run sh "$HERE/test-product-manifest.sh"
 expect "root ADR 0672: product manifest and example self-tests" 0
