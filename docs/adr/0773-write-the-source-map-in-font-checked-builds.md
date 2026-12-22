@@ -1,6 +1,6 @@
 # ADR 0773: フォントを確かめてから書くビルドでも `--source-map` に従って対応表を書く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
