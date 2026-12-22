@@ -9,7 +9,6 @@ module Golem.Cli.FontLicense
 where
 
 import Control.Exception qualified as Exception
-import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
@@ -17,12 +16,12 @@ import Golem.Driver
 import Golem.Project.Files (Files (..))
 import Golem.Project.Manifest (manifestCheckFontLicenses, parseManifest)
 import Golem.Syntax (Diagnostic, FileId (..), Severity (Error), diagnostic, mkSpan)
-import System.FilePath ((</>))
 #if !defined(mingw32_HOST_OS)
 import Control.Concurrent (forkFinally, newEmptyMVar, putMVar, takeMVar)
 import Control.Monad (forM, forM_, unless)
 import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
+import Data.ByteString qualified as BS
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (nub)
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
@@ -35,6 +34,7 @@ import GHC.IO.Encoding (getFileSystemEncoding)
 import Golem.Driver.Galley (galleyDir)
 import System.Directory (canonicalizePath, copyFileWithMetadata, createDirectory, createDirectoryIfMissing, listDirectory)
 import System.Exit (ExitCode (..))
+import System.FilePath ((</>))
 import System.IO.Error (isDoesNotExistError)
 import System.IO.Temp (withTempDirectory)
 import System.Posix.Files (FileStatus, getSymbolicLinkStatus, isDirectory, isRegularFile)
