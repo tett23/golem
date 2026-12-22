@@ -25,13 +25,14 @@ import Data.Aeson qualified as J
 import Data.Aeson.Types (Parser, parseEither)
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (nub)
-import Data.Maybe (catMaybes, fromMaybe, isNothing)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
 import Data.Text qualified as T
 import Foreign.C.Error (throwErrnoIfMinus1Retry_)
 import Foreign.C.String (CString)
 import Foreign.C.Types (CInt (..))
 import GHC.Foreign (withCString)
 import GHC.IO.Encoding (getFileSystemEncoding)
+import Golem.Driver.Galley (galleyDir)
 import System.Directory (canonicalizePath, copyFileWithMetadata, createDirectory, createDirectoryIfMissing, listDirectory)
 import System.Exit (ExitCode (..))
 import System.IO.Error (isDoesNotExistError)
@@ -85,7 +86,7 @@ buildWithKtav ktav opts =
                 (_, grants) <- readIORef approved
                 case grants of
                   Just (targets, permissions) -> do
-                    publish <- preparePublication root stage (map targetOutputDir targets) result
+                    publish <- preparePublication root stage (selectedOutputs targets) result
                     revoked <- forM permissions $ \(font, ident) ->
                       checkFont ktav root font >>= \case
                         Right (Just current) | ident == current -> pure Nothing
@@ -98,6 +99,11 @@ buildWithKtav ktav opts =
           result <- buildWithFontApprovalAndPublish stage verify prepare opts
           (reasons, _) <- readIORef approved
           pure result {brDiagnostics = brDiagnostics result <> reasons}
+
+    -- the plan of a galley names the PDF for print, which it leaves as it was (root ADR 0777)
+    selectedOutputs targets
+      | isJust (optGalley opts) = [galleyDir]
+      | otherwise = map targetOutputDir targets
 
 fontMessage :: PlannedFont -> Text -> Text
 fontMessage font why = pfTarget font <> " " <> T.pack (pfPath font) <> "（フェイス " <> T.pack (show (pfFace font)) <> "）: " <> why

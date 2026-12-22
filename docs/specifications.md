@@ -9350,6 +9350,7 @@ GHC の RTS 統計が有効なときは `rts` に `allocatedBytes`、`gcs`、`ma
 `build/` のほかのディレクトリには書かないので、本組の成果物はそのまま残る。
 `--galley` は、`--target`、`--source-map`、`--snapshot-stdin` と一緒には使えず、一緒に書くと終了コード 2 で止まる。
 ゲラを PDF/X-4 の入稿物としては扱わず、本組の出力に赤字を写さない。
+ゲラもフォントを埋め込む PDF なので、`--check-font-licenses` か `check = "ktav"` があれば、[単体ビルドのフォント許諾](#単体ビルドのフォント許諾) の検査を通してから書く（[root ADR 0777](adr/0777-check-galley-fonts-with-ktav.md)）。
 
 #### ゲラの書式
 
@@ -14987,6 +14988,8 @@ pdf-screen	既定で作らない
 選んだターゲットの一つでもエラーで作れなければ、全体を止め、作業先に何も残さない。
 計画を出す前にエラーが分かれば、計画も出さない。
 
+`--galley` を付けたときの計画は、`targets` が `pdf` で、`fonts` の `target` も `pdf` である（[root ADR 0777](adr/0777-check-galley-fonts-with-ktav.md)）。
+
 標準入力には `type: "font-approval"`、`version: 1`、計画と同じ `planId`、真偽値の `approved` を持つ JSON を一行送る。
 許可された計画は、Golem が固定したフォントを使い、指定された作業先に出力する。
 成功時の二行目は `type: "build-complete"`、`version: 1`、同じ `planId` と、作業先からの出力相対パスの配列 `files` を持つ。
@@ -14999,6 +15002,7 @@ pdf-screen	既定で作らない
 `manifest.toml` の `[font-licenses]` に `check = "ktav"` を書くか、`golem build --check-font-licenses` を実行すると、単体ビルドは Golem が出力するフェイスを埋め込みと同梱の用途ごとに ktav で確認する。
 PDF のサブセットと全体埋め込み、HTML と EPUB への同梱は別の用途とする。
 名前付き PDF のフェイスは、PDF ごとに、印刷用 PDF と同じ用途で確認する（[root ADR 0775](adr/0775-list-named-pdfs-in-the-font-plan.md)）。
+[ゲラ](#ゲラ) のフェイスも、印刷用 PDF と同じ用途で確認し、許可を得てから `build/galley` だけを入れ替える（[root ADR 0777](adr/0777-check-galley-fonts-with-ktav.md)）。
 フォントファイルを含めない出力には、ktav への問い合わせは生じない。[root ADR 0592](adr/0592-use-ktav-font-permissions-in-standalone-builds.md)
 `--publication` を付けたときは、[出版プロファイル](#出版プロファイル) を解決した後の `style.toml` のフォントを問い合わせる（[root ADR 0778](adr/0778-apply-publication-profiles-in-ktav-checked-builds.md)）。
 

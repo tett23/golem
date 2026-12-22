@@ -172,19 +172,27 @@ galleyTests =
           (c, out, err) <- golemIn root ("build" : args)
           assertBool (show (args, c, out, err)) (c == ExitFailure 2 && out == "" && err /= "")
         doesDirectoryExist (root </> "build") >>= (@?= False),
-      galleyApprovalCase "root ADR 0591, root ADR 0662: --galley --font-approval --staging-dir emits pdf font-plan and writes only to stage" Approve Nothing,
-      galleyApprovalCase "root ADR 0591, root ADR 0662: --galley --font-approval --staging-dir writes nothing when rejected" Reject Nothing,
-      galleyApprovalCase "root ADR 0591, root ADR 0662: --galley --font-approval --staging-dir writes nothing when a font changes while waiting" Approve (Just "fonts/latin.otf")
+      galleyApprovalCase "root ADR 0591, root ADR 0662: --galley --font-approval --staging-dir emits pdf font-plan and writes only to stage" "" [] Approve Nothing,
+      galleyApprovalCase "root ADR 0591, root ADR 0662: --galley --font-approval --staging-dir writes nothing when rejected" "" [] Reject Nothing,
+      galleyApprovalCase "root ADR 0591, root ADR 0662: --galley --font-approval --staging-dir writes nothing when a font changes while waiting" "" [] Approve (Just "fonts/latin.otf"),
+      galleyApprovalCase "root_adr0777_i5_external_approval: with check = ktav, the approval of the caller alone lets the galley be written" ktavCheck missingKtav Approve Nothing,
+      galleyApprovalCase "root_adr0777_i5_external_approval: with check = ktav, the refusal of the caller alone stops the galley" ktavCheck missingKtav Reject Nothing
     ]
+  where
+    ktavCheck = "\n[font-licenses]\ncheck = \"ktav\"\n"
+    -- a call of it would stop the build
+    missingKtav = ["--ktav", "missing-ktav"]
 
 data GalleyApprovalReply = Approve | Reject
   deriving stock (Eq)
 
-galleyApprovalCase :: String -> GalleyApprovalReply -> Maybe FilePath -> TestTree
-galleyApprovalCase name reply replacement = testCase name $ withProject "" $ \root ->
+-- | A galley with the reply of the caller, with more of manifest.toml and more options.
+galleyApprovalCase :: String -> BS.ByteString -> [String] -> GalleyApprovalReply -> Maybe FilePath -> TestTree
+galleyApprovalCase name manifest options reply replacement = testCase name $ withProject "" $ \root ->
   withSystemTempDirectory "golem-galley-stage" $ \stage -> do
+    BS.appendFile (root </> "manifest.toml") manifest
     let command =
-          (proc "golem" ["build", "--galley", "--show-redlines", "--font-approval", "--staging-dir", stage, "--format", "json"])
+          (proc "golem" (["build", "--galley", "--show-redlines", "--font-approval", "--staging-dir", stage, "--format", "json"] <> options))
             { cwd = Just root,
               std_in = CreatePipe,
               std_out = CreatePipe,

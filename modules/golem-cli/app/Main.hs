@@ -532,8 +532,8 @@ run = \case
                             optGalley = if isGalley then Just (GalleyRequest shown file) else Nothing,
                             optTimings = obs
                           }
-                  -- ktav checks the fonts of a build that no caller approves, but not yet of a galley
-                  checked <- if approved || isGalley then pure False else if checkFonts ktav then pure True else fontCheckConfigured "."
+                  -- ktav checks the fonts of every build that no caller approves, the galley too (root ADR 0777)
+                  checked <- if approved then pure False else if checkFonts ktav then pure True else fontCheckConfigured "."
                   case stage of
                     Just dir -> runApprovedBuild dir fmt options
                     Nothing -> report fmt =<< (if checked then buildWithKtav ktav options else build options)

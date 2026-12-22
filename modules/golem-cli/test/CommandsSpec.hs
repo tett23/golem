@@ -49,7 +49,7 @@ commandsTests :: TestTree
 commandsTests =
   testGroup
     "commands on a project"
-    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests, projectFigureSvgTests, fontApprovalTests, ktavFontTests, ktavPublicationTests, namedPlanTests]
+    [statsTests, aozoraTests, replTests, newTests, templateBuildTests, tablePathTests, headingLimitTests, inspectTests, fmtTests, pluginTests, preflightTests, standaloneSvgTests, projectFigureSvgTests, fontApprovalTests, ktavFontTests, ktavPublicationTests, namedPlanTests, checkedGalleyTests]
 
 data ApprovalReply = Approve | Reject | WrongPlan | Malformed | EndOfInput
   deriving stock (Eq)
@@ -346,6 +346,14 @@ approvedBuild project reply args =
     parseFont = J.withObject "planned font" $ \o ->
       PlanItem <$> o J..: "target" <*> o J..: "path" <*> o J..: "face" <*> o J..: "sha256" <*> o J..: "use"
 
+-- | An emoji in the manuscript of 'checkedFixture', drawn with a font of bitmaps.
+writeBitmapEmoji :: FilePath -> IO ()
+writeBitmapEmoji project = do
+  BS.readFile "../golem-driver/test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf" >>= BS.writeFile (project </> "fonts/colour.ttf")
+  style <- readUtf8 (project </> "style.toml")
+  writeUtf8 (project </> "style.toml") (concatMap (\l -> l <> "\n" <> (if "latin-license" `isPrefixOf` l then "unicode-fonts = [{ match = [\"emoji\"], font = \"fonts/colour.ttf\" }]\n" else "")) (lines style))
+  writeUtf8 (project </> "chapters/01.gm") "Smile \x1F600 now.\n"
+
 -- | Every file under a directory with its bytes; none when the directory is missing.
 treeOf :: FilePath -> IO [(FilePath, BS.ByteString)]
 treeOf root = do
@@ -546,10 +554,7 @@ namedPlanTests =
         ],
       testCase "root_adr0775_i3_colour_images: a bitmap emoji in a named PDF stops with G08132 before the plan" $
         namedFixture $ \project _ -> do
-          BS.readFile "../golem-driver/test/fixtures/colour-fonts/NotoColorEmoji-subset.ttf" >>= BS.writeFile (project </> "fonts/colour.ttf")
-          style <- readUtf8 (project </> "style.toml")
-          writeUtf8 (project </> "style.toml") (concatMap (\l -> l <> "\n" <> (if "latin-license" `isPrefixOf` l then "unicode-fonts = [{ match = [\"emoji\"], font = \"fonts/colour.ttf\" }]\n" else "")) (lines style))
-          writeUtf8 (project </> "chapters/01.gm") "Smile \x1F600 now.\n"
+          writeBitmapEmoji project
           forM_ [["pdf:bunko"], ["html", "pdf", "pdf:bunko"]] $ \chosen ->
             assertNoPlan project chosen "G08132",
       testCase "root_adr0775_i3_broken_setting: a named PDF that cannot be made stops the others before the plan" $
@@ -646,6 +651,123 @@ namedPlanTests =
       (piece, rest)
         | BS.null rest -> [piece]
         | otherwise -> piece : splitOn mark (BS.drop (BS.length mark) rest)
+
+{- | The galley checked by ktav (root ADR 0777): the faces of its plan are
+asked about before build/galley is replaced, and nothing else of build/
+changes.
+-}
+checkedGalleyTests :: TestTree
+checkedGalleyTests =
+  testGroup
+    "galley checked by ktav (root ADR 0777)"
+    [ posixCase "root_adr0777_i1_i3_checked_galley: ktav is asked about every item of the plan, for a book of one face and of two" $
+        forM_ [(const (pure ()), [fontPath]), (writeSecondFace, [fontPath, secondFace])] $ \(prepare, expected) ->
+          checkedFixture False $ \project ktav -> do
+            prepare project
+            _ <- assertGalleyAsUnchecked project ktav []
+            faces <- ktavFaces project
+            (_, plan, planErrs, _) <- approvedBuild project Reject ["--galley"]
+            (targets, items) <- maybe (assertFailure planErrs) pure plan
+            targets @?= ["pdf"]
+            map itemPath items @?= expected
+            map itemTarget items @?= map (const "pdf") expected
+            -- and again before publication, as each has a permission of its own
+            faces @?= concat (replicate 2 (map itemKey items)),
+      posixCase "root_adr0777_i1_i2_refused: a refused face, a ktav that fails and one that is missing keep build/ as it was" $
+        forM_ [("deny:" <> secondFace, ""), ("process-failed", ""), ("allow", "-missing")] $ \(mode, suffix) ->
+          checkedFixture True $ \project ktav -> do
+            writeSecondFace project
+            writePrevious project
+            before <- treeOf (project </> "build")
+            writeUtf8 (project </> "mode") mode
+            (code, _, errs) <- golemAt project ["build", "--ktav", ktav <> suffix, "--galley"]
+            code @?= ExitFailure 1
+            assertBool errs ("G08126" `isInfixOf` errs)
+            treeOf (project </> "build") >>= (@?= before),
+      posixCase "root_adr0777_i2_colour_images: a bitmap emoji stops with G08132, and ktav is not asked" $
+        checkedFixture True $ \project ktav -> do
+          writeBitmapEmoji project
+          writePrevious project
+          before <- treeOf (project </> "build")
+          (code, _, errs) <- golemAt project ["build", "--ktav", ktav, "--galley"]
+          code @?= ExitFailure 1
+          assertBool errs ("G08132" `isInfixOf` errs)
+          ktavFaces project >>= (@?= [])
+          treeOf (project </> "build") >>= (@?= before),
+      posixCase "root_adr0777_i3_i4_first_build: without build/ the galley alone is made" $
+        checkedFixture False $ \project ktav -> do
+          tree <- assertGalleyAsUnchecked project ktav []
+          assertBool (show (map fst tree)) (all (isPrefixOf "galley/" . fst) tree),
+      posixCase "root_adr0777_i3_i4_other_outputs: the previous galley alone is replaced" $
+        checkedFixture False $ \project ktav -> do
+          writePrevious project
+          before <- treeOf (project </> "build")
+          tree <- assertGalleyAsUnchecked project ktav []
+          filter (not . isPrefixOf "galley/" . fst) tree @?= filter (not . isPrefixOf "galley/" . fst) before
+          assertBool "the previous galley is gone" ("galley/previous.pdf" `notElem` map fst tree),
+      posixCase "root_adr0777_i2_not_a_folder: a file in the place of build/galley stops with G08126 and stays" $
+        checkedFixture True $ \project ktav -> do
+          createDirectoryIfMissing True (project </> "build")
+          writeUtf8 (project </> "build/galley") "a file"
+          (code, _, errs) <- golemAt project ["build", "--ktav", ktav, "--galley"]
+          code @?= ExitFailure 1
+          assertBool errs ("G08126" `isInfixOf` errs && "build/galley" `isInfixOf` errs)
+          treeOf (project </> "build") >>= (@?= [("galley", "a file")]),
+      posixCase "root_adr0777_i3_redlines: the galley with the open redlines is that of the unchecked build" $
+        checkedFixture False $ \project ktav -> do
+          writeRedlines project
+          plain <- assertGalleyAsUnchecked project ktav []
+          redlined <- assertGalleyAsUnchecked project ktav ["--show-redlines"]
+          assertBool "the redlines are drawn" (plain /= redlined),
+      posixCase "root_adr0777_i3_publication: the galley with a publication file is that of the unchecked build" $
+        checkedFixture False $ \project ktav -> do
+          BS.readFile (project </> fontPath) >>= BS.writeFile (project </> "fonts/Alt.otf")
+          writeUtf8 (project </> "publication.toml") "version = 1\n[selection]\nbook = \"volume\"\n[profiles.volume]\nkind = \"book\"\nfonts = { body = { latin = \"fonts/Alt.otf\", latin-license = \"fonts/LICENSE-SourceSerif4.md\" } }\n"
+          _ <- assertGalleyAsUnchecked project ktav ["--publication", "publication.toml"]
+          faces <- ktavFaces project
+          nub [path | (path, _, _) <- faces] @?= ["fonts/Alt.otf"],
+      posixCase "root_adr0777_a1_failing_ktav: the manifest check and a ktav that fails stop the galley before its folder is made" $
+        checkedFixture True $ \project ktav -> do
+          writeUtf8 (project </> "mode") "process-failed"
+          (code, _, errs) <- golemAt project ["build", "--ktav", ktav, "--galley"]
+          code @?= ExitFailure 1
+          assertBool errs ("G08126" `isInfixOf` errs)
+          doesDirectoryExist (project </> "build/galley") >>= (@?= False)
+    ]
+  where
+    -- Windows refuses every build checked by ktav with G08126.
+    posixCase name = testCase name . unless (os == "mingw32")
+    secondFace = "fonts/Andika-Regular.ttf"
+    -- the body and the code of the paragraph in two faces
+    writeSecondFace project = do
+      BS.readFile "../golem-font/test/fonts/Andika-Regular.ttf" >>= BS.writeFile (project </> secondFace)
+      appendUtf8 (project </> "style.toml") ("\n[fonts.code]\nlatin = \"" <> secondFace <> "\"\n")
+      writeUtf8 (project </> "chapters/01.gm") "Body and [code: code].\n"
+    -- the manuscript of the fixtures of golem-preflight with its three open tickets
+    writeRedlines project = do
+      let fixture = "../golem-preflight/test/fixtures/redlines/open-kinds"
+      BS.readFile "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf" >>= BS.writeFile (project </> "fonts/ja.otf")
+      style <- readUtf8 (project </> "style.toml")
+      writeUtf8 (project </> "style.toml") (concatMap (\l -> (if "latin = " `isPrefixOf` l then "ja = \"fonts/ja.otf\"\n" else "") <> l <> "\n") (lines style))
+      manifest <- readUtf8 (project </> "manifest.toml")
+      writeUtf8 (project </> "manifest.toml") (T.unpack (T.replace "chapters/01.gm" "chapters/02.gm" (T.pack manifest)))
+      createDirectoryIfMissing True (project </> ".golem/redlines")
+      tickets <- listDirectory (fixture </> ".golem/redlines")
+      forM_ ("chapters/02.gm" : map (".golem/redlines/" <>) tickets) $ \path -> BS.readFile (fixture </> path) >>= BS.writeFile (project </> path)
+    writePrevious project = forM_ ["build/pdf/previous.pdf", "build/html/index.html", "build/galley/previous.pdf"] $ \path -> do
+      createDirectoryIfMissing True (project </> takeDirectory path)
+      writeUtf8 (project </> path) "previous"
+    -- I3: build/ after the checked galley, whose folder has the files of the unchecked one
+    assertGalleyAsUnchecked project ktav options = do
+      (code, _, errs) <- golemAt project (["build", "--check-font-licenses", "--ktav", ktav, "--galley"] <> options)
+      assertEqual errs ExitSuccess code
+      asked <- ktavFaces project
+      assertBool "ktav was asked" (not (null asked))
+      tree <- treeOf (project </> "build")
+      (uncheckedCode, _, uncheckedErrs) <- golemAt project (["build", "--galley"] <> options)
+      assertEqual uncheckedErrs ExitSuccess uncheckedCode
+      treeOf (project </> "build") >>= (@?= tree)
+      pure tree
 
 standaloneSvgTests :: TestTree
 standaloneSvgTests =
