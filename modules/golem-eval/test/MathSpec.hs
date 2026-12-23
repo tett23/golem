@@ -89,6 +89,39 @@ tests =
           [Paragraph Nothing (MathInline _ "\\R" expr : _)] -> expr @?= MathAtom "\x211D"
           other -> assertFailure ("unexpected blocks: " <> show other)
         map diagCode (styleMathMacroDiags (FileId 9) (Map.singleton "bad_1" "{x")) @?= [DiagnosticCode "G02816"],
+      testCase "root ADR 0639 I2, I3, I4, I8: math in @caption of a figure, a table and a code block, and in @toc-title" $ do
+        let evalSyn src =
+              let (ast, _, ds) = parseAstWith (ParserOptions True) (FileId 1) src
+                  res = evalFile (baseCtx {ctxFile = FileId 1, ctxMathEnabled = True}) ast
+               in (map diagCode (ds <> erDiagnostics res), map blockBody (docBlocks (erDocument res)))
+            caption = "共通部分 $A \\cap B$（左）と差 $A  \\setminus\\{x\\}$, \\$5 [strong: $x$]"
+            check = \case
+              [Text _ "共通部分 ", MathInline _ "A \\cap B" _, Text _ "（左）と差 ", MathInline _ "A \\setminus\\{x\\}" _, Text _ ", $5 ", CharStyle _ "strong" [MathInline _ "x" _]] -> pure ()
+              other -> assertFailure ("unexpected caption: " <> show other)
+        case evalSyn ("@caption " <> caption <> "\n```tikz alt=\"線\"\n\\draw (0,0) -- (1,0);\n```\n") of
+          ([], [FigureBlock f]) | [Block _ _ _ (Paragraph Nothing is)] <- figCaption f -> check is
+          other -> assertFailure ("unexpected figure: " <> show other)
+        case evalSyn ("@caption " <> caption <> "\n| a |\n| --- |\n| b |\n") of
+          ([], [TableBlock t]) | Just is <- tableCaption t -> check is
+          other -> assertFailure ("unexpected table: " <> show other)
+        case evalSyn ("@caption " <> caption <> "\n```haskell\nx\n```\n") of
+          ([], [CodeBlock c]) | Just is <- codeCaption c -> check is
+          other -> assertFailure ("unexpected code: " <> show other)
+        case evalSyn ("@toc-title " <> caption <> "\n# 題\n") of
+          ([], [Heading _ a _]) | Just is <- haTocTitle a -> check is
+          other -> assertFailure ("unexpected heading: " <> show other)
+        let table line = evalSyn ("@caption " <> line <> "\n| a |\n| --- |\n| b |\n")
+        case table "閉じない $a と [strong: b] $" of
+          (codes, [TableBlock t]) | Just is <- tableCaption t -> do
+            codes @?= [DiagnosticCode "G02800", DiagnosticCode "G02800"]
+            case is of
+              [Text _ "閉じない $a と ", CharStyle _ "strong" [Text _ "b"], Text _ " $"] -> pure ()
+              other -> assertFailure ("unexpected caption: " <> show other)
+          other -> assertFailure ("unexpected table: " <> show other)
+        fst (table "空 $$ の数式") @?= [DiagnosticCode "G02801"]
+        case evalWith False (FileId 1) ("@caption 値は $a$\n| a |\n| --- |\n| b |\n") of
+          res | [Block _ _ _ (TableBlock t)] <- docBlocks (erDocument res), Just [Text _ "値は $a$"] <- tableCaption t -> pure ()
+              | otherwise -> assertFailure ("unexpected table: " <> show (erDocument res)),
       testCase "root ADR 0642, 0701: tikz fence builds FigureTikz with alt, options, caption and checks missing alt" $ do
         let okSrc = "@label fig-t1\n```tikz alt=\"線\" options=\"scale=2\" caption=\"図の説明\"\n\\draw (0,0) -- (1,0);\n```\n"
             okRes = evalWith True (FileId 1) okSrc

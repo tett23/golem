@@ -20,7 +20,7 @@ import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Parser.AST (Block (..), DefGroup (..), File (..), Inline (..), Located (..))
+import Golem.Parser.AST (ArgValue (..), Argument (..), Block (..), DefGroup (..), File (..), Inline (..), Located (..))
 import Golem.Parser.CST
 import Golem.Parser.Convert (convert)
 import Golem.Parser.Generated qualified as G
@@ -188,12 +188,12 @@ parseAstWith opts fid src =
       ast0 = lower fid cst
    in if poMath opts
         then
-          let (ast1, mathDs) = enableMathInAst fid ast0
+          let (ast1, mathDs) = enableMathInAst fid src ast0
            in (ast1, cst, ds <> mathDs)
         else (ast0, cst, ds)
 
-enableMathInAst :: FileId -> File -> (File, [Diagnostic])
-enableMathInAst fid (File f bs) =
+enableMathInAst :: FileId -> Text -> File -> (File, [Diagnostic])
+enableMathInAst fid src (File f bs) =
   let (bs', ds) = mapMBlocks bs
    in (File f bs', ds)
   where
@@ -208,6 +208,10 @@ enableMathInAst fid (File f bs) =
         let (h', ds1) = foldMList splitMathInlines h
             (rows', ds2) = foldMList (foldMList splitMathInlines) rows
          in (Located sp (Table al h' rows'), ds1 <> ds2)
+      -- the attributes whose text is the rest of the line (LineText in Golem.hpeg)
+      BlockCommand name args Nothing []
+        | locValue name `elem` ["caption", "toc-title"] ->
+            (\(args', ds) -> (Located sp (BlockCommand name args' Nothing []), ds)) (splitMathArguments args)
       BlockCommand name args prose body ->
         let (prose', ds1) = case prose of
               Nothing -> (Nothing, [])
@@ -232,6 +236,65 @@ enableMathInAst fid (File f bs) =
     foldMList step xs =
       let pairs = map step xs
        in (map fst pairs, concatMap snd pairs)
+
+    bytes = TE.encodeUtf8 src
+    written sp = TE.decodeUtf8Lenient (BS.take (spanEnd sp - spanStart sp) (BS.drop (spanStart sp) bytes))
+
+    {- The math in the text of @caption and @toc-title (root ADR 0639). Its
+    words are arguments, and an escaped character is a word without its
+    backslash, so the TeX is read from the source: a word written with a
+    backslash is an escape, whose $ is no delimiter. A string literal is
+    text, and any space between two arguments is one space.
+    -}
+    splitMathArguments :: [Located Argument] -> ([Located Argument], [Diagnostic])
+    splitMathArguments [] = ([], [])
+    splitMathArguments (x@(Located sp arg) : rest) = case arg of
+      Positional (CommandArg i) ->
+        let (is, ds1) = splitMathInlines [i]
+            (rest', ds2) = splitMathArguments rest
+         in ([Located sp (Positional (CommandArg i')) | i' <- is] <> rest', ds1 <> ds2)
+      Positional (Word t)
+        | Just before <- dollarIn x ->
+            let openOff = spanStart sp + utf8Length before
+                word from to w = [Located (mkSpan fid from to) (Positional (Word w)) | not (T.null w)]
+                afterOpen = word (openOff + 1) (spanEnd sp) (T.drop (T.length before + 1) t) <> rest
+             in case closeMath (openOff + 1) "" afterOpen of
+                  Just (inner, closeOff, tailText, remaining) ->
+                    let (rest', ds) = splitMathArguments (word (closeOff + 1) (closeOff + 1 + utf8Length tailText) tailText <> remaining)
+                        beforeArgs = word (spanStart sp) openOff before
+                        math = Located (mkSpan fid (openOff + 1) closeOff) (MathInline inner)
+                        full = mkSpan fid openOff (closeOff + 1)
+                     in if T.null inner
+                          then (beforeArgs <> rest', diagnostic "G02801" Error full "空の数式です" : ds)
+                          else (beforeArgs <> (Located full (Positional (CommandArg math)) : rest'), ds)
+                  Nothing ->
+                    let (rest', ds) = splitMathArguments rest
+                     in (x : rest', diagnostic "G02800" Error (mkSpan fid openOff (openOff + 1)) "数式の閉じる $ がありません" : ds)
+      _ -> let (rest', ds) = splitMathArguments rest in (x : rest', ds)
+
+    -- the text of a word before its first $; none for an escape
+    dollarIn (Located sp arg) = case arg of
+      Positional (Word t)
+        | not ("\\" `T.isPrefixOf` written sp),
+          (before, after) <- T.breakOn "$" t,
+          not (T.null after) ->
+            Just before
+      _ -> Nothing
+
+    -- the TeX up to the closing $, its offset, the rest of its word and the arguments after it
+    closeMath :: Int -> Text -> [Located Argument] -> Maybe (Text, Int, Text, [Located Argument])
+    closeMath _ _ [] = Nothing
+    closeMath end acc (x@(Located sp arg) : rest) = case arg of
+      Positional (Word t)
+        | Just chunk <- dollarIn x ->
+            Just (acc' <> chunk, spanStart sp + utf8Length chunk, T.drop (T.length chunk + 1) t, rest)
+        | otherwise -> closeMath (spanEnd sp) (acc' <> written sp) rest
+      Positional (StringLit _) -> closeMath (spanEnd sp) (acc' <> written sp) rest
+      _ -> Nothing
+      where
+        acc' = acc <> (if spanStart sp > end then " " else "")
+
+    utf8Length = BS.length . TE.encodeUtf8
 
     splitMathInlines :: [Located Inline] -> ([Located Inline], [Diagnostic])
     splitMathInlines [] = ([], [])
