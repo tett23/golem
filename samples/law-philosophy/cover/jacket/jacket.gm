@@ -1,0 +1,102 @@
+%% カバー。寸法と背幅の根拠は style.toml の先頭にある。 %%
+
+@master jacket
+
+@frame title-1
+[style title: 刑法一七五条]
+
+@frame title-2
+[style title-small: から考える法哲学入門]
+
+@frame credit
+[style credit: Golem samples]
+
+@frame statute-1
+[style statute: 第百七十五条　わいせつな文書、図画、電磁的記録に係]
+
+@frame statute-2
+[style statute: る記録媒体その他の物を頒布し、又は公然と陳列した者]
+
+@frame statute-3
+[style statute: は、二年以下の拘禁刑若しくは二百五十万円以下の罰金]
+
+@frame statute-4
+[style statute: 若しくは科料に処し、又は拘禁刑及び罰金を併科する。]
+
+@frame statute-5
+[style statute: 電気通信の送信によりわいせつな電磁的記録その他の記]
+
+@frame statute-6
+[style statute: 録を頒布した者も、同様とする。]
+
+@frame spine-title
+[style spine-title: 刑法一七五条から考える法哲学入門]
+
+@frame spine-foot
+[style spine-foot: Golem samples]
+
+@frame flap-front-title
+:::
+[style light-large: あなたの羞恥心は、]
+
+[style light-large: 正常ですか。]
+:::
+
+@frame flap-front
+:::
+[style light: 判決によれば、守られるのは、]
+
+[style light: 普通人の、正常な性的羞恥心である。]
+
+[style light: だれが普通で、何が正常かは、]
+
+[style light: 裁判官が、良識に従って決める。]
+:::
+
+@frame figure-caption
+:::
+[style caption: 図　伏せられた図版。]
+
+[style caption: 何を伏せたのかは、本文で明かす。]
+:::
+
+@frame blurb
+:::
+[style light: 棚の三冊を売れば、罪になるのか。]
+
+[style light: 古書店の店主が六法を開くと、]
+
+[style light: 肝心の言葉の意味だけが書いていない。]
+
+[style light: だれが害され、だれが決め、]
+
+[style light: 間違えたときはだれが払うのか。]
+
+[style light: 一つの条文を、理由が尽きるまで]
+
+[style light: 問いつめる。]
+:::
+
+@frame flap-back-title
+:::
+[style light-large: この本は、罪になるか。]
+:::
+
+@frame flap-back
+:::
+[style light-sans: 第一部　条文を読む]
+
+[style light-sans: 第二部　なぜ罰するのか]
+
+[style light-sans: 第三部　表現と平等]
+
+[style light-sans: 第四部　裁く、選ぶ、罰する]
+
+[style light-sans: 第五部　書き換える]
+
+[style light-sans: 　]
+
+[style light-sans: 本文は人工知能が書いた。法律の助言ではない。]
+
+[style light-sans: 本書はCC0 1.0で公有に置く。]
+:::

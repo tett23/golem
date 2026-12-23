@@ -1,0 +1,30 @@
+%% 表紙。カバーで伏せた語だけが見える。ほかの字は地と同じ色で組み、位置を保つ。 %%
+
+@master case
+
+@frame title-1
+[style title: 刑法一七五条]
+
+@frame title-2
+[style title-small: から考える法哲学入門]
+
+@frame statute-1
+[style blank: 第百七十五条　わいせつな][style shown: 文書、図画][style blank: 、][style shown: 電磁的記録に係]
+
+@frame statute-2
+[style shown: る記録媒体][style blank: その他の物を][style shown: 頒布][style blank: し、又は][style shown: 公然と陳列][style blank: した者]
+
+@frame statute-3
+[style blank: は、二年以下の拘禁刑若しくは二百五十万円以下の][style shown: 罰金]
+
+@frame statute-4
+[style blank: 若しくは科料に処し、又は][style shown: 拘禁刑][style blank: 及び罰金を][style shown: 併科][style blank: する。]
+
+@frame statute-5
+[style shown: 電気通信の送信][style blank: により][style shown: わいせつ][style blank: な][style shown: 電磁的記録その他の記]
+
+@frame statute-6
+[style shown: 録][style blank: を頒布した者も、同様とする。]
+
+@frame spine-title
+[style spine-title: 刑法一七五条から考える法哲学入門]

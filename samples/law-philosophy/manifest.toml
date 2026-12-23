@@ -1,0 +1,128 @@
+bibliography = ["references.json"]
+
+[[chapters]]
+file = "cover.gm"
+master = "cover"
+
+[[chapters]]
+file = "front/preface.gm"
+master = "plain"
+page-numbering = { style = "lower-roman", start = 1 }
+
+[[chapters]]
+file = "front/notes.gm"
+master = "plain"
+
+[[chapters]]
+file = "front/toc.gm"
+master = "plain"
+
+[[chapters]]
+file = "parts/1.gm"
+master = "door"
+page-numbering = { style = "arabic", start = 1 }
+
+[[chapters]]
+file = "chapters/01.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/02.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/03.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/04.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/05.gm"
+master = "body"
+
+[[chapters]]
+file = "parts/2.gm"
+master = "door"
+
+[[chapters]]
+file = "chapters/06.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/07.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/08.gm"
+master = "body"
+
+[[chapters]]
+file = "parts/3.gm"
+master = "door"
+
+[[chapters]]
+file = "chapters/09.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/10.gm"
+master = "body"
+
+[[chapters]]
+file = "parts/4.gm"
+master = "door"
+
+[[chapters]]
+file = "chapters/11.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/12.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/13.gm"
+master = "body"
+
+[[chapters]]
+file = "parts/5.gm"
+master = "door"
+
+[[chapters]]
+file = "chapters/14.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/15.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/16.gm"
+master = "body"
+
+[[chapters]]
+file = "back/back.gm"
+master = "body"
+
+[metadata]
+id = "urn:uuid:8c1f7f2e-5b0a-4c7e-9d5e-1750c0de0175"
+title = "刑法175条から考える法哲学入門"
+title-reading = "けいほうひゃくななじゅうごじょうからかんがえるほうてつがくにゅうもん"
+language = "ja"
+publisher = "Golem samples"
+date = 2026-12-23
+
+[[metadata.printings]]
+edition = 1
+printing = 1
+date = 2026-12-23
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+
+[syntax]
+math = true

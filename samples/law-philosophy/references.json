@@ -1,0 +1,1293 @@
+[
+ {
+  "id": "stephen1873",
+  "type": "book",
+  "title": "Liberty, Equality, Fraternity",
+  "author": [
+   {
+    "family": "Stephen",
+    "given": "James Fitzjames"
+   }
+  ],
+  "publisher": "Smith, Elder",
+  "publisher-place": "London",
+  "issued": {
+   "date-parts": [
+    [
+     1873
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "hart1963",
+  "type": "book",
+  "title": "Law, Liberty, and Morality",
+  "author": [
+   {
+    "family": "Hart",
+    "given": "H. L. A."
+   }
+  ],
+  "publisher": "Stanford University Press",
+  "publisher-place": "Stanford, Calif.",
+  "issued": {
+   "date-parts": [
+    [
+     1963
+    ]
+   ]
+  },
+  "ISBN": "0804701539",
+  "language": "en"
+ },
+ {
+  "id": "feinberg1984",
+  "type": "book",
+  "title": "Harm to Others",
+  "author": [
+   {
+    "family": "Feinberg",
+    "given": "Joel"
+   }
+  ],
+  "publisher": "Oxford University Press",
+  "publisher-place": "New York",
+  "issued": {
+   "date-parts": [
+    [
+     1984
+    ]
+   ]
+  },
+  "ISBN": "0195034090",
+  "language": "en",
+  "collection-title": "The Moral Limits of the Criminal Law",
+  "volume": "1"
+ },
+ {
+  "id": "feinberg1985",
+  "type": "book",
+  "title": "Offense to Others",
+  "author": [
+   {
+    "family": "Feinberg",
+    "given": "Joel"
+   }
+  ],
+  "publisher": "Oxford University Press",
+  "publisher-place": "New York",
+  "issued": {
+   "date-parts": [
+    [
+     1985
+    ]
+   ]
+  },
+  "ISBN": "019503449X",
+  "language": "en",
+  "collection-title": "The Moral Limits of the Criminal Law",
+  "volume": "2"
+ },
+ {
+  "id": "fuller1969",
+  "type": "book",
+  "title": "The Morality of Law",
+  "author": [
+   {
+    "family": "Fuller",
+    "given": "Lon L."
+   }
+  ],
+  "publisher": "Yale University Press",
+  "publisher-place": "New Haven",
+  "issued": {
+   "date-parts": [
+    [
+     1969
+    ]
+   ]
+  },
+  "edition": "Rev. ed",
+  "ISBN": "0300004729",
+  "language": "en"
+ },
+ {
+  "id": "dworkin1977",
+  "type": "book",
+  "title": "Taking Rights Seriously",
+  "author": [
+   {
+    "family": "Dworkin",
+    "given": "Ronald"
+   }
+  ],
+  "publisher": "Harvard University Press",
+  "publisher-place": "Cambridge, Mass.",
+  "issued": {
+   "date-parts": [
+    [
+     1977
+    ]
+   ]
+  },
+  "ISBN": "0674867106",
+  "language": "en"
+ },
+ {
+  "id": "holmes1897",
+  "type": "article-journal",
+  "title": "The Path of the Law",
+  "author": [
+   {
+    "family": "Holmes",
+    "given": "Oliver Wendell"
+   }
+  ],
+  "container-title": "Harvard Law Review",
+  "volume": "10",
+  "issue": "8",
+  "page": "457-478",
+  "issued": {
+   "date-parts": [
+    [
+     1897
+    ]
+   ]
+  },
+  "language": "en",
+  "DOI": "10.2307/1322028"
+ },
+ {
+  "id": "hart1958",
+  "type": "article-journal",
+  "title": "Positivism and the Separation of Law and Morals",
+  "author": [
+   {
+    "family": "Hart",
+    "given": "H. L. A."
+   }
+  ],
+  "container-title": "Harvard Law Review",
+  "volume": "71",
+  "issue": "4",
+  "page": "593-629",
+  "issued": {
+   "date-parts": [
+    [
+     1958
+    ]
+   ]
+  },
+  "language": "en",
+  "DOI": "10.2307/1338225"
+ },
+ {
+  "id": "fuller1958",
+  "type": "article-journal",
+  "title": "Positivism and Fidelity to Law: A Reply to Professor Hart",
+  "author": [
+   {
+    "family": "Fuller",
+    "given": "Lon L."
+   }
+  ],
+  "container-title": "Harvard Law Review",
+  "volume": "71",
+  "issue": "4",
+  "page": "630-672",
+  "issued": {
+   "date-parts": [
+    [
+     1958
+    ]
+   ]
+  },
+  "language": "en",
+  "DOI": "10.2307/1338226"
+ },
+ {
+  "id": "langton1993",
+  "type": "article-journal",
+  "title": "Speech Acts and Unspeakable Acts",
+  "author": [
+   {
+    "family": "Langton",
+    "given": "Rae"
+   }
+  ],
+  "container-title": "Philosophy & Public Affairs",
+  "volume": "22",
+  "issue": "4",
+  "page": "293-330",
+  "issued": {
+   "date-parts": [
+    [
+     1993
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "nussbaum1995",
+  "type": "article-journal",
+  "title": "Objectification",
+  "author": [
+   {
+    "family": "Nussbaum",
+    "given": "Martha C."
+   }
+  ],
+  "container-title": "Philosophy & Public Affairs",
+  "volume": "24",
+  "issue": "4",
+  "page": "249-291",
+  "issued": {
+   "date-parts": [
+    [
+     1995
+    ]
+   ]
+  },
+  "language": "en",
+  "DOI": "10.1111/j.1088-4963.1995.tb00032.x"
+ },
+ {
+  "id": "mill2020",
+  "type": "book",
+  "title": "自由論",
+  "author": [
+   {
+    "family": "ミル",
+    "given": "J・S",
+    "golem-sort-key": "みるじょんすちゅあーと"
+   }
+  ],
+  "translator": [
+   {
+    "family": "関口",
+    "given": "正司"
+   }
+  ],
+  "publisher": "岩波書店",
+  "issued": {
+   "date-parts": [
+    [
+     2020,
+     3
+    ]
+   ]
+  },
+  "ISBN": "9784003900024",
+  "language": "ja",
+  "collection-title": "岩波文庫"
+ },
+ {
+  "id": "hart2014",
+  "type": "book",
+  "title": "法の概念",
+  "author": [
+   {
+    "family": "ハート",
+    "given": "H・L・A",
+    "golem-sort-key": "はーとえいちえるえー"
+   }
+  ],
+  "translator": [
+   {
+    "family": "長谷部",
+    "given": "恭男"
+   }
+  ],
+  "publisher": "筑摩書房",
+  "issued": {
+   "date-parts": [
+    [
+     2014,
+     12
+    ]
+   ]
+  },
+  "ISBN": "9784480096487",
+  "language": "ja",
+  "edition": "第3版",
+  "collection-title": "ちくま学芸文庫"
+ },
+ {
+  "id": "mackinnon1995",
+  "type": "book",
+  "title": "ポルノグラフィ：「平等権」と「表現の自由」の間で",
+  "author": [
+   {
+    "family": "マッキノン",
+    "given": "C・A",
+    "golem-sort-key": "まっきのんきゃさりん"
+   }
+  ],
+  "translator": [
+   {
+    "family": "柿木",
+    "given": "和代"
+   }
+  ],
+  "publisher": "明石書店",
+  "issued": {
+   "date-parts": [
+    [
+     1995,
+     8
+    ]
+   ]
+  },
+  "ISBN": "4750307165",
+  "language": "ja"
+ },
+ {
+  "id": "strossen2007",
+  "type": "book",
+  "title": "ポルノグラフィ防衛論：アメリカのセクハラ攻撃・ポルノ規制の危険性",
+  "author": [
+   {
+    "family": "ストロッセン",
+    "given": "ナディーン",
+    "golem-sort-key": "すとろっせんなでぃーん"
+   }
+  ],
+  "translator": [
+   {
+    "family": "岸田",
+    "given": "美貴"
+   }
+  ],
+  "publisher": "ポット出版",
+  "issued": {
+   "date-parts": [
+    [
+     2007,
+     10
+    ]
+   ]
+  },
+  "ISBN": "9784780801057",
+  "language": "ja"
+ },
+ {
+  "id": "waldron2015",
+  "type": "book",
+  "title": "ヘイト・スピーチという危害",
+  "author": [
+   {
+    "family": "ウォルドロン",
+    "given": "ジェレミー",
+    "golem-sort-key": "うぉるどろんじぇれみー"
+   }
+  ],
+  "translator": [
+   {
+    "family": "谷澤",
+    "given": "正嗣"
+   },
+   {
+    "family": "川岸",
+    "given": "令和"
+   }
+  ],
+  "publisher": "みすず書房",
+  "issued": {
+   "date-parts": [
+    [
+     2015,
+     4
+    ]
+   ]
+  },
+  "ISBN": "9784622078739",
+  "language": "ja"
+ },
+ {
+  "id": "kant2024",
+  "type": "book",
+  "title": "人倫の形而上学 第一部 法論の形而上学的原理",
+  "author": [
+   {
+    "family": "カント",
+    "golem-sort-key": "かんと"
+   }
+  ],
+  "translator": [
+   {
+    "family": "熊野",
+    "given": "純彦"
+   }
+  ],
+  "publisher": "岩波書店",
+  "issued": {
+   "date-parts": [
+    [
+     2024,
+     1
+    ]
+   ]
+  },
+  "ISBN": "9784003362648",
+  "language": "ja",
+  "collection-title": "岩波文庫"
+ },
+ {
+  "id": "bentham2022",
+  "type": "book",
+  "title": "道徳および立法の諸原理序説",
+  "author": [
+   {
+    "family": "ベンサム",
+    "given": "ジェレミー",
+    "golem-sort-key": "べんさむじぇれみー"
+   }
+  ],
+  "translator": [
+   {
+    "family": "中山",
+    "given": "元"
+   }
+  ],
+  "publisher": "筑摩書房",
+  "issued": {
+   "date-parts": [
+    [
+     2022,
+     8
+    ]
+   ]
+  },
+  "ISBN": "9784480511058 9784480511072",
+  "language": "ja",
+  "number-of-volumes": "2",
+  "collection-title": "ちくま学芸文庫"
+ },
+ {
+  "id": "beccaria2024",
+  "type": "book",
+  "title": "犯罪と刑罰",
+  "author": [
+   {
+    "family": "ベッカリーア",
+    "given": "チェーザレ",
+    "golem-sort-key": "べっかりーあちぇーざれ"
+   }
+  ],
+  "translator": [
+   {
+    "family": "小谷",
+    "given": "眞男"
+   }
+  ],
+  "publisher": "東京大学出版会",
+  "issued": {
+   "date-parts": [
+    [
+     2024,
+     5
+    ]
+   ]
+  },
+  "edition": "増補新装版",
+  "ISBN": "9784130332071",
+  "language": "ja"
+ },
+ {
+  "id": "feinberg2018",
+  "type": "book",
+  "title": "倫理学と法学の架橋：ファインバーグ論文選",
+  "author": [
+   {
+    "family": "ファインバーグ",
+    "given": "J",
+    "golem-sort-key": "ふぁいんばーぐじょえる"
+   }
+  ],
+  "editor": [
+   {
+    "family": "嶋津",
+    "given": "格"
+   },
+   {
+    "family": "飯田",
+    "given": "亘之"
+   }
+  ],
+  "publisher": "東信堂",
+  "issued": {
+   "date-parts": [
+    [
+     2018,
+     11
+    ]
+   ]
+  },
+  "ISBN": "9784798915241",
+  "language": "ja"
+ },
+ {
+  "id": "rubin2011",
+  "type": "book",
+  "title": "風俗壊乱：明治国家と文芸の検閲",
+  "author": [
+   {
+    "family": "ルービン",
+    "given": "ジェイ",
+    "golem-sort-key": "るーびんじぇい"
+   }
+  ],
+  "translator": [
+   {
+    "family": "今井",
+    "given": "泰子"
+   },
+   {
+    "family": "大木",
+    "given": "俊夫"
+   },
+   {
+    "family": "木股",
+    "given": "知史"
+   },
+   {
+    "family": "河野",
+    "given": "賢司"
+   },
+   {
+    "family": "鈴木",
+    "given": "美津子"
+   }
+  ],
+  "publisher": "世織書房",
+  "issued": {
+   "date-parts": [
+    [
+     2011,
+     4
+    ]
+   ]
+  },
+  "ISBN": "9784902163599",
+  "language": "ja"
+ },
+ {
+  "id": "takikawa2014",
+  "type": "book",
+  "title": "法哲学",
+  "author": [
+   {
+    "family": "瀧川",
+    "given": "裕英",
+    "golem-sort-key": "たきかわひろひで"
+   },
+   {
+    "family": "宇佐美",
+    "given": "誠"
+   },
+   {
+    "family": "大屋",
+    "given": "雄裕"
+   }
+  ],
+  "publisher": "有斐閣",
+  "issued": {
+   "date-parts": [
+    [
+     2014,
+     12
+    ]
+   ]
+  },
+  "ISBN": "9784641125674",
+  "language": "ja"
+ },
+ {
+  "id": "takikawa2016",
+  "type": "book",
+  "title": "問いかける法哲学",
+  "editor": [
+   {
+    "family": "瀧川",
+    "given": "裕英",
+    "golem-sort-key": "たきかわひろひで"
+   }
+  ],
+  "publisher": "法律文化社",
+  "issued": {
+   "date-parts": [
+    [
+     2016,
+     9
+    ]
+   ]
+  },
+  "ISBN": "9784589037886",
+  "language": "ja"
+ },
+ {
+  "id": "morimura2015",
+  "type": "book",
+  "title": "法哲学講義",
+  "author": [
+   {
+    "family": "森村",
+    "given": "進",
+    "golem-sort-key": "もりむらすすむ"
+   }
+  ],
+  "publisher": "筑摩書房",
+  "issued": {
+   "date-parts": [
+    [
+     2015,
+     2
+    ]
+   ]
+  },
+  "ISBN": "9784480016157",
+  "language": "ja",
+  "collection-title": "筑摩選書"
+ },
+ {
+  "id": "kato2008",
+  "type": "book",
+  "title": "性表現規制の限界：「わいせつ」概念とその規制根拠",
+  "author": [
+   {
+    "family": "加藤",
+    "given": "隆之",
+    "golem-sort-key": "かとうたかゆき"
+   }
+  ],
+  "publisher": "ミネルヴァ書房",
+  "issued": {
+   "date-parts": [
+    [
+     2008,
+     3
+    ]
+   ]
+  },
+  "ISBN": "9784623050956",
+  "language": "ja"
+ },
+ {
+  "id": "sonoda2016",
+  "type": "book",
+  "title": "エロスと「わいせつ」のあいだ：表現と規制の戦後攻防史",
+  "author": [
+   {
+    "family": "園田",
+    "given": "寿",
+    "golem-sort-key": "そのだひさし"
+   },
+   {
+    "family": "臺",
+    "given": "宏士",
+    "golem-sort-key": "だいひろき"
+   }
+  ],
+  "publisher": "朝日新聞出版",
+  "issued": {
+   "date-parts": [
+    [
+     2016,
+     2
+    ]
+   ]
+  },
+  "ISBN": "9784022736512",
+  "language": "ja",
+  "collection-title": "朝日新書"
+ },
+ {
+  "id": "okudaira1986",
+  "type": "book",
+  "title": "性表現の自由",
+  "author": [
+   {
+    "family": "奥平",
+    "given": "康弘",
+    "golem-sort-key": "おくだいらやすひろ"
+   }
+  ],
+  "publisher": "有斐閣",
+  "issued": {
+   "date-parts": [
+    [
+     1986,
+     7
+    ]
+   ]
+  },
+  "ISBN": "464103060X",
+  "language": "ja",
+  "collection-title": "人権ライブラリイ"
+ },
+ {
+  "id": "ito1997",
+  "type": "book",
+  "title": "裁判",
+  "author": [
+   {
+    "family": "伊藤",
+    "given": "整",
+    "golem-sort-key": "いとうせい"
+   }
+  ],
+  "publisher": "晶文社",
+  "issued": {
+   "date-parts": [
+    [
+     1997,
+     6
+    ]
+   ]
+  },
+  "ISBN": "4794963068 4794963076",
+  "language": "ja",
+  "number-of-volumes": "2"
+ },
+ {
+  "id": "gendai1963",
+  "type": "book",
+  "title": "サド裁判",
+  "editor": [
+   {
+    "literal": "現代思潮社編集部",
+    "golem-sort-key": "げんだいしちょうしゃへんしゅうぶ"
+   }
+  ],
+  "publisher": "現代思潮社",
+  "issued": {
+   "date-parts": [
+    [
+     1963
+    ]
+   ]
+  },
+  "language": "ja",
+  "number-of-volumes": "2"
+ },
+ {
+  "id": "rokudenashiko2015",
+  "type": "book",
+  "title": "ワイセツって何ですか?：「自称芸術家」と呼ばれた私",
+  "author": [
+   {
+    "literal": "ろくでなし子"
+   }
+  ],
+  "publisher": "金曜日",
+  "issued": {
+   "date-parts": [
+    [
+     2015,
+     4
+    ]
+   ]
+  },
+  "ISBN": "9784865720013",
+  "language": "ja"
+ },
+ {
+  "id": "hart1968",
+  "type": "book",
+  "title": "Punishment and Responsibility: Essays in the Philosophy of Law",
+  "author": [
+   {
+    "family": "Hart",
+    "given": "H. L. A."
+   }
+  ],
+  "publisher": "Clarendon Press",
+  "issued": {
+   "date-parts": [
+    [
+     1968
+    ]
+   ]
+  },
+  "language": "en",
+  "publisher-place": "Oxford"
+ },
+ {
+  "id": "nussbaum-hiding",
+  "type": "book",
+  "title": "Hiding from Humanity: Disgust, Shame, and the Law",
+  "author": [
+   {
+    "family": "Nussbaum",
+    "given": "Martha C."
+   }
+  ],
+  "publisher": "Princeton University Press",
+  "issued": {
+   "date-parts": [
+    [
+     2004
+    ]
+   ]
+  },
+  "language": "en",
+  "publisher-place": "Princeton"
+ },
+ {
+  "id": "wolfenden",
+  "type": "book",
+  "title": "Report of the Committee on Homosexual Offences and Prostitution (Cmnd. 247)",
+  "author": [
+   {
+    "literal": "Committee on Homosexual Offences and Prostitution"
+   }
+  ],
+  "publisher": "Her Majesty's Stationery Office",
+  "issued": {
+   "date-parts": [
+    [
+     1957
+    ]
+   ]
+  },
+  "language": "en",
+  "publisher-place": "London"
+ },
+ {
+  "id": "walton1970",
+  "type": "article-journal",
+  "title": "Categories of Art",
+  "author": [
+   {
+    "family": "Walton",
+    "given": "Kendall L."
+   }
+  ],
+  "volume": "79",
+  "page": "334-367",
+  "issued": {
+   "date-parts": [
+    [
+     1970
+    ]
+   ]
+  },
+  "language": "en",
+  "container-title": "The Philosophical Review",
+  "issue": "3"
+ },
+ {
+  "id": "wimsatt1946",
+  "type": "article-journal",
+  "title": "The Intentional Fallacy",
+  "author": [
+   {
+    "family": "Wimsatt",
+    "given": "W. K."
+   },
+   {
+    "family": "Beardsley",
+    "given": "M. C."
+   }
+  ],
+  "volume": "54",
+  "page": "468-488",
+  "issued": {
+   "date-parts": [
+    [
+     1946
+    ]
+   ]
+  },
+  "language": "en",
+  "container-title": "The Sewanee Review",
+  "issue": "3"
+ },
+ {
+  "id": "schauer2008",
+  "type": "article-journal",
+  "title": "A Critical Guide to Vehicles in the Park",
+  "author": [
+   {
+    "family": "Schauer",
+    "given": "Frederick"
+   }
+  ],
+  "volume": "83",
+  "page": "1109-1134",
+  "issued": {
+   "date-parts": [
+    [
+     2008
+    ]
+   ]
+  },
+  "language": "en",
+  "container-title": "New York University Law Review",
+  "issue": "4"
+ },
+ {
+  "id": "wright2016",
+  "type": "article-journal",
+  "title": "A Meta-Analysis of Pornography Consumption and Actual Acts of Sexual Aggression in General Population Studies",
+  "author": [
+   {
+    "family": "Wright",
+    "given": "Paul J."
+   },
+   {
+    "family": "Tokunaga",
+    "given": "Robert S."
+   },
+   {
+    "family": "Kraus",
+    "given": "Ashley"
+   }
+  ],
+  "volume": "66",
+  "page": "183-205",
+  "issued": {
+   "date-parts": [
+    [
+     2016
+    ]
+   ]
+  },
+  "language": "en",
+  "container-title": "Journal of Communication",
+  "issue": "1"
+ },
+ {
+  "id": "ferguson2022",
+  "type": "article-journal",
+  "title": "Pornography and Sexual Aggression: Can Meta-Analysis Find a Link?",
+  "author": [
+   {
+    "family": "Ferguson",
+    "given": "Christopher J."
+   },
+   {
+    "family": "Hartley",
+    "given": "Richard D."
+   }
+  ],
+  "volume": "23",
+  "page": "278-287",
+  "issued": {
+   "date-parts": [
+    [
+     2022
+    ]
+   ]
+  },
+  "language": "en",
+  "container-title": "Trauma, Violence, & Abuse",
+  "issue": "1"
+ },
+ {
+  "id": "brubaker",
+  "type": "article-journal",
+  "title": "Book Review: Offense to Others",
+  "author": [
+   {
+    "family": "Brubaker",
+    "given": "Stanley C."
+   }
+  ],
+  "volume": "3",
+  "page": "608",
+  "issued": {
+   "date-parts": [
+    [
+     1986
+    ]
+   ]
+  },
+  "language": "en",
+  "container-title": "Constitutional Commentary",
+  "issue": "2"
+ },
+ {
+  "id": "cane2006",
+  "type": "article-journal",
+  "title": "Taking Law Seriously: Starting Points of the Hart/Devlin Debate",
+  "author": [
+   {
+    "family": "Cane",
+    "given": "Peter"
+   }
+  ],
+  "volume": "10",
+  "page": "21-51",
+  "issued": {
+   "date-parts": [
+    [
+     2006
+    ]
+   ]
+  },
+  "language": "en",
+  "container-title": "The Journal of Ethics",
+  "issue": "1-2"
+ },
+ {
+  "id": "bentham-paederasty",
+  "type": "article-journal",
+  "title": "Offences Against One's Self: Paederasty (Part 1)",
+  "author": [
+   {
+    "family": "Bentham",
+    "given": "Jeremy"
+   }
+  ],
+  "volume": "3",
+  "page": "389-406",
+  "issued": {
+   "date-parts": [
+    [
+     1978
+    ]
+   ]
+  },
+  "language": "en",
+  "container-title": "Journal of Homosexuality",
+  "issue": "4"
+ },
+ {
+  "id": "devlin1959",
+  "type": "article-journal",
+  "title": "The Enforcement of Morals (Maccabaean Lecture in Jurisprudence)",
+  "author": [
+   {
+    "family": "Devlin",
+    "given": "Patrick"
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     1959
+    ]
+   ]
+  },
+  "language": "en",
+  "container-title": "Proceedings of the British Academy"
+ },
+ {
+  "id": "robertson",
+  "type": "report",
+  "title": "Obscenity: The Decision of the Supreme Court of Canada in R. v. Butler (BP-289E)",
+  "author": [
+   {
+    "family": "Robertson",
+    "given": "James R."
+   }
+  ],
+  "publisher": "Library of Parliament",
+  "issued": {
+   "date-parts": [
+    [
+     1992
+    ]
+   ]
+  },
+  "language": "en",
+  "URL": "https://publications.gc.ca/collections/Collection-R/LoPBdP/BP/bp289-e.htm",
+  "publisher-place": "Ottawa"
+ },
+ {
+  "id": "ebisawa",
+  "type": "article-journal",
+  "title": "刑法一七五条の再検討：旧刑法二五九条の立法、議論状況について",
+  "author": [
+   {
+    "family": "海老澤",
+    "given": "侑",
+    "golem-sort-key": "えびさわすすむ"
+   }
+  ],
+  "volume": "47",
+  "page": "151",
+  "issued": {
+   "date-parts": [
+    [
+     2018
+    ]
+   ]
+  },
+  "language": "ja",
+  "container-title": "大学院研究年報 法学研究科編（中央大学）"
+ },
+ {
+  "id": "sep-limits",
+  "type": "webpage",
+  "title": "The Limits of Law",
+  "author": [
+   {
+    "family": "Stanton-Ife",
+    "given": "John"
+   }
+  ],
+  "container-title": "Stanford Encyclopedia of Philosophy",
+  "URL": "https://plato.stanford.edu/entries/law-limits/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "sep-porn",
+  "type": "webpage",
+  "title": "Pornography and Censorship",
+  "author": [
+   {
+    "family": "West",
+    "given": "Caroline"
+   }
+  ],
+  "container-title": "Stanford Encyclopedia of Philosophy",
+  "URL": "https://plato.stanford.edu/entries/pornography-censorship/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "sep-rawls",
+  "type": "webpage",
+  "title": "John Rawls",
+  "author": [
+   {
+    "family": "Wenar",
+    "given": "Leif"
+   }
+  ],
+  "container-title": "Stanford Encyclopedia of Philosophy",
+  "URL": "https://plato.stanford.edu/entries/rawls/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "sep-speech",
+  "type": "webpage",
+  "title": "Freedom of Speech",
+  "author": [
+   {
+    "family": "Howard",
+    "given": "Jeffrey W."
+   }
+  ],
+  "container-title": "Stanford Encyclopedia of Philosophy",
+  "URL": "https://plato.stanford.edu/entries/freedom-speech/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "sep-objectification",
+  "type": "webpage",
+  "title": "Feminist Perspectives on Objectification",
+  "author": [
+   {
+    "family": "Papadaki",
+    "given": "Evangelia (Lina)"
+   }
+  ],
+  "container-title": "Stanford Encyclopedia of Philosophy",
+  "URL": "https://plato.stanford.edu/entries/feminism-objectification/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "sep-hate",
+  "type": "webpage",
+  "title": "Hate Speech",
+  "author": [
+   {
+    "family": "Anderson",
+    "given": "Luvell"
+   },
+   {
+    "family": "Barnes",
+    "given": "Michael"
+   }
+  ],
+  "container-title": "Stanford Encyclopedia of Philosophy",
+  "URL": "https://plato.stanford.edu/entries/hate-speech/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "sep-punishment",
+  "type": "webpage",
+  "title": "Legal Punishment",
+  "author": [
+   {
+    "family": "Hoskins",
+    "given": "Zachary"
+   },
+   {
+    "family": "Duff",
+    "given": "Antony"
+   }
+  ],
+  "container-title": "Stanford Encyclopedia of Philosophy",
+  "URL": "https://plato.stanford.edu/entries/legal-punishment/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
+ }
+]
