@@ -304,6 +304,9 @@ pub enum Inline {
     FontAxes { span: Span, instance: Option<(Span, String)>, axes: Vec<(Span, String, Rational)>, body: Vec<Inline> },
     /// 37: an inline math expression (root ADR 0700, root ADR 0723)
     MathInline { span: Span, source: String, expr: MathExpr },
+    /// 52: a displayed formula inside a paragraph, only at the top of
+    /// `BlockBody::Paragraph` and `BlockBody::Theorem` (root ADR 0783)
+    DisplayMath { span: Span, label: Option<String>, source: String, environment: String, rows: Vec<MathRow> },
 }
 
 /// The spans the characters of a text map to, one per character.
@@ -396,7 +399,8 @@ impl Inline {
             | Inline::DirectCid { span, .. }
             | Inline::OpenTypeFeatures { span, .. }
             | Inline::FontAxes { span, .. }
-            | Inline::MathInline { span, .. } => *span,
+            | Inline::MathInline { span, .. }
+            | Inline::DisplayMath { span, .. } => *span,
         }
     }
 }
@@ -699,7 +703,13 @@ pub fn inline_value(x: &Inline) -> Value {
             t(35, span, vec![instance, axes, inlines_value(body)])
         }
         Inline::MathInline { span, source, expr } => t(37, span, vec![text(source), math_expr_value(expr)]),
+        Inline::DisplayMath { span, label, source, environment, rows } => t(52, span, vec![opt_text(label), math_block_value(source, environment, rows)]),
     }
+}
+
+/// `math-block-body = [37, source, environment, [+ math-row]]`
+fn math_block_value(source: &str, environment: &str, rows: &[MathRow]) -> Value {
+    Value::Array(vec![int(37u8), text(source), text(environment), Value::Array(rows.iter().map(math_row_value).collect())])
 }
 
 fn style_ref_value(s: &StyleRef) -> Value {
@@ -787,12 +797,7 @@ pub fn block_value(b: &Block) -> Value {
             ]),
         ]),
         BlockBody::Paragraph { style, inlines } => Value::Array(vec![int(10u8), opt_text(style), inlines_value(inlines)]),
-        BlockBody::MathBlock { source, environment, rows } => Value::Array(vec![
-            int(37u8),
-            text(source),
-            text(environment),
-            Value::Array(rows.iter().map(math_row_value).collect()),
-        ]),
+        BlockBody::MathBlock { source, environment, rows } => math_block_value(source, environment, rows),
         BlockBody::Theorem { style, head, inlines } => Value::Array(vec![
             int(38u8),
             style_ref_value(style),
@@ -1205,8 +1210,24 @@ pub fn inline_of(v: &Value) -> R<Inline> {
             source: text_of(source)?,
             expr: math_expr_of(expr)?,
         },
+        (52, [label, body]) => {
+            let (source, environment, rows) = match arr(body)? {
+                [tag, src, env, rows] if *tag == int(37u8) => math_block_of(src, env, rows)?,
+                _ => return Err(DecodeError::Shape("math-block")),
+            };
+            Inline::DisplayMath { span, label: opt(label, text_of)?, source, environment, rows }
+        }
         _ => return Err(bad()),
     })
+}
+
+/// The source, the environment and the rows of a `math-block-body`, a row at least.
+fn math_block_of(src: &Value, env: &Value, rows: &Value) -> R<(String, String, Vec<MathRow>)> {
+    let rows = arr(rows)?.iter().map(math_row_of).collect::<R<Vec<_>>>()?;
+    if rows.is_empty() {
+        return Err(DecodeError::Shape("math-block"));
+    }
+    Ok((text_of(src)?, text_of(env)?, rows))
 }
 
 fn style_ref_of(v: &Value) -> R<StyleRef> {
@@ -1347,15 +1368,8 @@ pub fn block_of(v: &Value) -> R<Block> {
         },
         (10, [st, inl]) => BlockBody::Paragraph { style: opt(st, text_of)?, inlines: inlines_of(inl)? },
         (37, [src, env, rows]) => {
-            let parsed_rows = arr(rows)?.iter().map(math_row_of).collect::<R<Vec<_>>>()?;
-            if parsed_rows.is_empty() {
-                return Err(DecodeError::Shape("math-block"));
-            }
-            BlockBody::MathBlock {
-                source: text_of(src)?,
-                environment: text_of(env)?,
-                rows: parsed_rows,
-            }
+            let (source, environment, rows) = math_block_of(src, env, rows)?;
+            BlockBody::MathBlock { source, environment, rows }
         }
         (38, [st, hd, inl]) => {
             let head = match arr(hd)? {
@@ -1887,6 +1901,49 @@ mod tests {
         let mut decoded = document_of(&decode(&bytes).unwrap()).unwrap();
         decoded.map_inlines(&mut |xs| xs);
         assert_eq!(decoded, d);
+        assert_eq!(encode(&document_value(&decoded)), bytes);
+    }
+
+    #[test]
+    fn root_adr_0783_i4_a_displayed_formula_in_a_paragraph_round_trips() {
+        let row = |start: u64, label: Option<String>| MathRow {
+            span: sp(start, start + 4),
+            source: "a = b".into(),
+            cells: vec![MathExpr::Atom("a = b".into())],
+            numbered: label.is_some(),
+            tag: None,
+            label,
+        };
+        let written = |s: &str| Inline::Text { span: sp(0, 3), text: s.into(), origins: None };
+        let formula = |label: Option<String>, rows: Vec<MathRow>| Inline::DisplayMath {
+            span: sp(4, 12),
+            label,
+            source: "a = b".into(),
+            environment: "align".into(),
+            rows,
+        };
+        let inlines = vec![
+            written("前"),
+            formula(Some("eq:one".into()), vec![row(4, Some("eq:row".into())), row(8, None)]),
+            formula(None, vec![row(4, None)]),
+            written("後"),
+        ];
+        let block = |body: BlockBody| Block { span: sp(0, 20), label: None, lang: None, body };
+        let doc = Document {
+            file: 1,
+            blocks: vec![
+                block(BlockBody::Paragraph { style: None, inlines: inlines.clone() }),
+                block(BlockBody::Theorem {
+                    style: StyleRef::named("theorem"),
+                    head: TheoremHead { name: "定理".into(), number: None, qed: false },
+                    inlines,
+                }),
+            ],
+        };
+        let bytes = encode(&document_value(&doc));
+        let mut decoded = document_of(&decode(&bytes).unwrap()).unwrap();
+        decoded.map_inlines(&mut |xs| xs);
+        assert_eq!(decoded, doc);
         assert_eq!(encode(&document_value(&decoded)), bytes);
     }
 
