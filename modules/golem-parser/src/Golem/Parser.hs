@@ -3,8 +3,12 @@ conversion to the Golem CST, and syntax diagnostics.
 -}
 module Golem.Parser
   ( parse,
+    parseWith,
     parseFile,
+    parseFileWith,
     parseAst,
+    parseAstWith,
+    module Golem.Parser.Options,
     commentBoundaryInfos,
     labelCode,
   )
@@ -14,6 +18,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.List (sortOn)
 import Data.Maybe (listToMaybe, mapMaybe)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -22,21 +27,27 @@ import Golem.Parser.CST
 import Golem.Parser.Convert (convert)
 import Golem.Parser.Generated qualified as G
 import Golem.Parser.Lower (concealedSpans, lower, lowerWithin)
-import Golem.Parser.Math (MathFault (..), mathFault, mathTeX)
+import Golem.Parser.Math (MathFault (..), blankTeX, mathFault, mathTeX, oneLineTeX)
+import Golem.Parser.Options
 import Golem.Parser.Read (readSource)
 import Golem.Syntax
 import Golem.Syntax.Span (Segment (..))
 import Peg.Runtime (SyntaxError (..))
 
--- | Total and lossless: @render (fst (parse f t)) == t@ for every input.
+-- | 'parseWith' without the delimiters of a plugin: the source of no project.
 parse :: FileId -> Text -> (Node, [Diagnostic])
-parse fid src =
-  let (tree, errs0) = G.parseSyntaxRecover src
+parse = parseWith noDelimiters
+
+-- | Total and lossless: @render (fst (parseWith o f t)) == t@ for every input.
+parseWith :: ParserOptions -> FileId -> Text -> (Node, [Diagnostic])
+parseWith opts fid src =
+  let isDelimiter = (`Set.member` poMathDelimiters opts)
+      (tree, errs0) = G.parseSyntaxRecover (isDelimiter DollarInline, isDelimiter DollarDisplay) src
       cst = convert tree
       -- a formula that does not close is reported once, from the tree (root ADR 0784)
       errs = filter ((/= Just "math_close") . syntaxErrorLabel) errs0
       recovered = recoverExpressionComments fid cst
-      extra = commentDiagnostics fid cst <> recovered <> divDiagnostics fid cst <> (if "[math" `T.isInfixOf` src then mathDiagnostics fid cst else [])
+      extra = commentDiagnostics fid cst <> recovered <> divDiagnostics fid cst <> (if "[math" `T.isInfixOf` src || (opts /= noDelimiters && "$" `T.isInfixOf` src) then mathDiagnostics fid cst else [])
       unclosedAt p =
         any
           ( \x ->
@@ -169,18 +180,22 @@ recoverExpressionComments fid = walk False 0
       let line = T.dropWhile (`elem` [' ', '\t']) t
        in "@set " `T.isPrefixOf` line || "@set\t" `T.isPrefixOf` line
 
--- | Parse and lower to the AST in one step.
+-- | 'parseAstWith' without the delimiters of a plugin: the source of no project.
 parseAst :: FileId -> Text -> (File, Node, [Diagnostic])
-parseAst fid src =
-  let (cst, ds) = parse fid src
-      (ast, captionDs) = readCaptions fid src (lower fid cst)
+parseAst = parseAstWith noDelimiters
+
+-- | Parse and lower to the AST in one step.
+parseAstWith :: ParserOptions -> FileId -> Text -> (File, Node, [Diagnostic])
+parseAstWith opts fid src =
+  let (cst, ds) = parseWith opts fid src
+      (ast, captionDs) = readCaptions opts fid src (lower fid cst)
    in (ast, cst, ds <> captionDs)
 
 {- | caption= of the tikz fences after @math, read as the text of @caption
 (root ADR 0782, root ADR 0784).
 -}
-readCaptions :: FileId -> Text -> File -> (File, [Diagnostic])
-readCaptions fid src (File f bs) = File f <$$> blocks bs
+readCaptions :: ParserOptions -> FileId -> Text -> File -> (File, [Diagnostic])
+readCaptions opts fid src (File f bs) = File f <$$> blocks bs
   where
     g <$$> (x, ds) = (g x, ds)
 
@@ -231,7 +246,7 @@ readCaptions fid src (File f bs) = File f <$$> blocks bs
       let value = written (mkSpan fid from to)
           start = "\n\n@caption "
           line = T.replicate (from - utf8Length start) "a" <> start <> escapedNewlines value
-          (cst, ds) = parse fid line
+          (cst, ds) = parseWith opts fid line
           site = listToMaybe [s | Segment _ _ r <- concat (spanOrigins sp), Just s <- [spanSourceNode r]]
           File _ captionBlocks = maybe lower lowerWithin site fid cst
           commands = \case
@@ -262,20 +277,33 @@ readCaptions fid src (File f bs) = File f <$$> blocks bs
 {- | The checks of the formulas in the text (root ADR 0784): one that does
 not close, is empty, draws with TikZ or has square brackets that do not
 pair, and one before a bare ] of the same inlines, which nothing opens.
+Where a plugin declares $ or $$ (root ADR 0785), also one that does not
+close; the brackets of a formula between two of them say nothing.
 -}
 mathDiagnostics :: FileId -> Node -> [Diagnostic]
-mathDiagnostics fid root = map snd own <> [bare m at | (m, at) <- firstOfEach (bareBrackets 0 root), fst m `notElem` map fst own]
+mathDiagnostics fid root = map snd own <> dollars 0 root <> [bare m at | (m, at) <- firstOfEach (bareBrackets 0 root), fst m `notElem` map fst own]
   where
     own = concat [maybe [] (\d -> [(start, d)]) (fault start n) | (start, n) <- formulas 0 root]
     fault start n = case mathTeX [(tokKind t, tokText t) | ElemToken t <- nodeChildren n] of
       Nothing -> Just (unpaired (mkSpan fid start (start + sum (map elementWidth (takeThrough isColon (nodeChildren n))))))
       Just tex ->
         let sp = mkSpan fid start (start + nodeWidth n)
-         in case mathFault tex of
+         in case mathFault (not (delimited n)) tex of
               Just MathEmpty -> Just (diagnostic "G02801" Error sp "空の数式です")
               Just MathTikz -> Just (diagnostic "G02823" Error sp "TikZ の図は行の中に書けません。@math を付けた tikz のコードブロックに書きます")
               Just MathBracket -> Just (unpaired sp)
               Nothing -> Nothing
+    delimited n = KDollar `elem` [tokKind t | ElemToken t <- nodeChildren n]
+    -- a $ or $$ outside a formula, and an empty formula between two $$ on one line
+    dollars start n =
+      [ diagnostic "G02801" Error (mkSpan fid from to) "空の数式です"
+      | nodeKind n == NDisplayMath,
+        maybe False blankTeX (oneLineTeX [(tokKind t, tokText t) | ElemToken t <- nodeChildren n]),
+        (from, _) : (_, to) : _ <- [marks n start]
+      ]
+        <> [diagnostic "G02800" Error (mkSpan fid from to) "数式の閉じる $ がありません" | nodeKind n `notElem` [NMath, NDisplayMath], (from, to) <- marks n start]
+        <> concat [dollars off m | (off, ElemNode m) <- placed start n]
+    marks n start = [(off, off + elementWidth e) | (off, e@(ElemToken t)) <- placed start n, tokKind t == KDollar]
     unpaired sp = let (code, msg) = labelCode (Just "math_close") in diagnostic code Error sp msg
     bare (start, end) at = (unpaired (mkSpan fid start end)) {diagRelated = [(mkSpan fid at (at + 1), "対応する [ の無い ] です")]}
     isColon = \case
@@ -304,7 +332,7 @@ mathDiagnostics fid root = map snd own <> [bare m at | (m, at) <- firstOfEach (b
     parts (off, e) = case e of
       ElemNode m
         | nodeKind m == NArgument -> concatMap parts (placed off m)
-        | otherwise -> [Right (s, s + nodeWidth f) | (s, f) <- formulas off m]
+        | otherwise -> [Right (s, s + nodeWidth f) | (s, f) <- formulas off m, not (delimited f)]
       ElemToken t
         | tokKind t == KEscape, tokText t == "\\[" -> [Left Nothing]
         | tokKind t `elem` [KText, KWord] -> [Left (Just (off + BS.length (TE.encodeUtf8 before))) | (before, _) <- T.breakOnAll "]" (tokText t)]
@@ -319,7 +347,11 @@ mathDiagnostics fid root = map snd own <> [bare m at | (m, at) <- firstOfEach (b
 
 -- | Reading stage followed by 'parse'.
 parseFile :: FileId -> ByteString -> Either [Diagnostic] (Node, [Diagnostic])
-parseFile fid bs = parse fid <$> readSource fid bs
+parseFile = parseFileWith noDelimiters
+
+-- | Reading stage followed by 'parseWith'.
+parseFileWith :: ParserOptions -> FileId -> ByteString -> Either [Diagnostic] (Node, [Diagnostic])
+parseFileWith opts fid bs = parseWith opts fid <$> readSource fid bs
 
 {- | Label to diagnostic code and message. Every label of the grammar is
 listed here; the test suite checks both directions.

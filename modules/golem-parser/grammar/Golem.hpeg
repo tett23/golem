@@ -21,7 +21,11 @@ col :: Int -> Int
 col n = mod n fenceBit
 
 fenced :: Int -> Int
-fenced n = col n + fenceBit
+fenced n = col n + fenceBit + delimiters n
+
+-- The indentation of the blocks inside a block: two more spaces.
+deeper :: Int -> Int
+deeper n = col n + 2 + delimiters n
 
 inFence :: Int -> Bool
 inFence n = mod n quoteBit >= fenceBit
@@ -37,17 +41,47 @@ proseBit :: Int
 proseBit = 4194304
 
 quoted :: Int -> Int
-quoted n = mod n quoteBit + quoteBit
+quoted n = mod n quoteBit + quoteBit + delimiters n
 
 prosed :: Int -> Int
-prosed n = mod n quoteBit + proseBit
+prosed n = mod n quoteBit + proseBit + delimiters n
 
 inQuote :: Int -> Bool
 inQuote n = mod n proseBit >= quoteBit
 
 inProse :: Int -> Bool
-inProse n = n >= proseBit
+inProse n = mod n dollarBit >= proseBit
+
+-- The delimiters of formulas that the plugins of the project declare (root
+-- ADR 0785): $ around one in the text (dollarBit) and $$ around one of its
+-- own lines (displayBit). The bits are the highest, and every indentation
+-- made from another keeps them; delimiters is the two alone, the parameter
+-- of what stands at no indentation. Without them $ is a character.
+dollarBit :: Int
+dollarBit = 8388608
+
+displayBit :: Int
+displayBit = 16777216
+
+delimiters :: Int -> Int
+delimiters n = n - mod n dollarBit
+
+dollars :: Int -> Bool
+dollars n = mod n displayBit >= dollarBit
+
+displays :: Int -> Bool
+displays n = n >= displayBit
+
+-- In [code: ...] every $ is a character.
+undelimited :: Int -> Int
+undelimited n = mod n dollarBit
+
+-- The parse environment: whether $ and whether $$ is a delimiter.
+declared :: (Bool, Bool) -> Int
+declared (inline, display) = (if inline then dollarBit else 0) + (if display then displayBit else 0)
 }%
+
+%env (Bool, Bool)
 
 %token Text
 %token SlotText
@@ -59,6 +93,8 @@ inProse n = n >= proseBit
 %token Nl
 %token Ind
 %trivia Ind
+%token Spaces
+%trivia Spaces
 %token Comment
 %trivia Comment
 %token ProofComment
@@ -112,6 +148,15 @@ inProse n = n >= proseBit
 %token MathText
 %token MathOpen
 %token MathClose
+%token Dollar
+%token DollarTeX
+%token DollarText
+%token DollarSlotText
+%token DollarCellText
+%token DollarWord
+%token DisplayMark
+%token DisplayTeX
+%token DisplayLine
 
 %inline Sp
 %inline ES
@@ -131,6 +176,10 @@ inProse n = n >= proseBit
 %inline Primary
 %inline ParaEnd
 %inline BlockStart
+%inline DisplayStart
+%inline DisplayBody
+%inline Deeper
+%inline InlineText
 %inline Blocks
 %inline BadIndent
 %inline OrphanDef
@@ -224,7 +273,7 @@ inProse n = n >= proseBit
 # ---------------------------------------------------------------- file
 
 File :: ()
-File <- BlankLines? (&. Blocks(0) BlankLines?)? { () }
+File <- BlankLines? (&. Blocks(declared _env) BlankLines?)? { () }
 
 BlankLines :: ()
 BlankLines <- BlankLine+ { () }
@@ -250,6 +299,8 @@ Block <- ( BadIndent(ind)
          / Quote(ind)
          / ProseBlock(ind)
          / CodeBlock(ind)
+         / DisplayMath(ind)
+         / OpenDisplay(ind)
          / Paragraph(ind)
          )^block { () }
 
@@ -259,7 +310,7 @@ Block <- ( BadIndent(ind)
 # rule from matching the empty string, and it sits inside the label so
 # that nothing follows the recovery.
 BadIndent(ind :: Int) :: ()
-BadIndent <- Ind(ind) &[ \t] (&{ False } [ \t])^indent { () }
+BadIndent <- Ind(ind) &Deeper(ind) (&{ False } [ \t])^indent { () }
 
 OrphanDef(ind :: Int) :: ()
 OrphanDef <- Ind(ind) &'=:' (&{ False } '=:')^def_orphan { () }
@@ -298,7 +349,7 @@ ParaEnd <- Nl (BlankLine / !.) { () }
          / !. { () }
 
 # Characters that start a block at the beginning of a line.
-BlockStart :: ()
+BlockStart(ind :: Int) :: ()
 BlockStart <- '---' Sp (Nl / !.) { () }
             / '#' { () }
             / '-' [ \t] { () }
@@ -309,6 +360,7 @@ BlockStart <- '---' Sp (Nl / !.) { () }
             / '>' ([ \t] / Nl / !.) { () }
             / '@' [a-z] { () }
             / '@!' { () }
+            / &{ displays ind } DisplayStart { () }
 
 # ------------------------------------------------------------ headings
 
@@ -330,7 +382,7 @@ HeadInline <- Escape { () }
             / InlineCommand(ind) { () }
             / BadBracket { () }
             / BadBreak { () }
-            / Text { () }
+            / InlineText(ind) { () }
 
 HashMark :: ()
 HashMark <- '######' { () } / '#####' { () } / '####' { () } / '###' { () } / '##' { () } / '#' { () }
@@ -338,7 +390,7 @@ HashMark <- '######' { () } / '#####' { () } / '####' { () } / '###' { () } / '#
 # ------------------------------------------------------------ paragraphs
 
 Paragraph(ind :: Int) :: ()
-Paragraph <- Ind(ind) ![ \t] !BlockStart Inline(ind)+ (Nl / !.) { () }
+Paragraph <- Ind(ind) ![ \t] !BlockStart(ind) Inline(ind)+ (Nl / !.) { () }
 
 # In a quote, the next line goes on when it starts with > and a space and
 # is not empty; in a fence of prose, when it is not blank and does not
@@ -346,7 +398,7 @@ Paragraph <- Ind(ind) ![ \t] !BlockStart Inline(ind)+ (Nl / !.) { () }
 LineContinuation(ind :: Int) :: ()
 LineContinuation <- &{ inQuote ind } Nl Ind(ind) QuoteMark Ws !(Nl / !.) { () }
                   / &{ inProse ind } Nl !BlankLine !CodeClose(ind) Ind(ind) { () }
-                  / &{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart !(&{ inFence ind } DivLine) { () }
+                  / &{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart(ind) !(&{ inFence ind } DivLine) { () }
 
 Inline(ind :: Int) :: ()
 Inline <- Escape { () }
@@ -358,11 +410,19 @@ Inline <- Escape { () }
         / InlineCommand(ind) { () }
         / BadBracket { () }
         / BadBreak { () }
-        / Text { () }
+        / InlineText(ind) { () }
         / LineContinuation(ind) { () }
+
+InlineText(ind :: Int) :: ()
+InlineText <- &{ not (dollars ind) } Text { () }
+            / &{ dollars ind } (DollarPart(ind) / DollarText) { () }
 
 Text :: ()
 Text <- (![\[\\\n] !'\r\n' !'%%' .)+ { () }
+
+# The same up to a $ that is a delimiter (root ADR 0785).
+DollarText :: ()
+DollarText <- (![\[\\\n$] !'\r\n' !'%%' .)+ { () }
 
 Escape :: ()
 Escape <- '\\' !Nl . { () }
@@ -394,7 +454,11 @@ InlineCommand <- MathCommand(ind) { () }
                / NamedCommand(ind) { () }
 
 NamedCommand(ind :: Int) :: ()
-NamedCommand <- LBr !MathName symbols:SymbolCommand Ident Arguments(symbols) ProseSlots(ind)? (Sp RBr)^close { () }
+NamedCommand <- LBr !MathName symbols:SymbolCommand code:CodeCommand Ident Arguments(symbols, delimiters ind) ProseSlots(if code then undelimited ind else ind)? (Sp RBr)^close { () }
+
+# [code: ...], in which a $ is always a character (root ADR 0785).
+CodeCommand :: Bool
+CodeCommand <- &('code' ![a-z0-9.\-]) { True } / { False }
 
 # A formula (root ADR 0784): the characters after the colon are TeX, up to
 # the ] that no [ of the TeX opens. Nothing else of Golem is read in them. A
@@ -421,6 +485,66 @@ MathOpen <- '[' { () }
 
 MathClose :: ()
 MathClose <- Sp ']' { () }
+
+# A formula between two $ (root ADR 0785), read as the TeX of [math: ...] but
+# for its end: the next $ that no backslash before it takes. A $ without
+# another in the lines of its paragraph is a character, which the parser
+# reports: the token Dollar outside a DollarMath.
+DollarPart(ind :: Int) :: ()
+DollarPart <- DollarMath(ind) { () } / Dollar { () }
+
+DollarMath(ind :: Int) :: ()
+DollarMath <- Dollar Sp (DollarTeX / LineContinuation(ind))* Sp Dollar { () }
+
+Dollar :: ()
+Dollar <- '$' { () }
+
+# A backslash takes the character after it. The spaces before the $ are not
+# read, but the one right after a backslash, as in MathText.
+DollarTeX :: ()
+DollarTeX <- ('\\' '\\'? [ \t] / '\\' !Nl . / '\\' &Nl / ![ \t$\\\n] !'\r\n' . / [ \t]+ !'$')+ { () }
+
+# A space or a tab after the indentation of a block, but the spaces before a
+# formula between $$, which may stand deeper than the text (root ADR 0785).
+Deeper(ind :: Int) :: ()
+Deeper <- !(&{ displays ind } DisplayStart) [ \t] { () }
+
+# The spaces before a formula between $$ after the indentation of the block.
+Spaces :: Int
+Spaces <- ' ' n:Spaces { n + 1 } / !' ' { 0 }
+
+# A formula of its own lines between $$ (root ADR 0785): the lines between two
+# lines of $$ alone, or what is on one line between two $$ with no $$ in it. A
+# line of $$ that no other closes before a blank line is a paragraph of its
+# own, which the parser reports.
+DisplayMath(ind :: Int) :: ()
+DisplayMath <- &{ displays ind } Ind(ind) extra:Spaces DisplayBody(ind + extra) { () }
+
+DisplayBody(ind :: Int) :: ()
+DisplayBody <- DisplayMark Sp Nl (!DisplayClose(ind) !BlankLine DisplayLine Nl)* DisplayClose(ind) { () }
+             / DisplayMark DisplayTeX? DisplayEnd { () }
+
+DisplayClose(ind :: Int) :: ()
+DisplayClose <- Ind(ind) DisplayEnd { () }
+
+DisplayEnd :: ()
+DisplayEnd <- DisplayMark Sp (Nl / !.) { () }
+
+OpenDisplay(ind :: Int) :: ()
+OpenDisplay <- &{ displays ind } Ind(ind) Spaces DisplayEnd { () }
+
+# The start of a line that is a formula or opens one.
+DisplayStart :: ()
+DisplayStart <- ' '* DisplayMark (DisplayTeX? DisplayMark)? Sp (Nl / !.) { () }
+
+DisplayMark :: ()
+DisplayMark <- '$$' { () }
+
+DisplayLine :: ()
+DisplayLine <- (!Nl .)+ { () }
+
+DisplayTeX :: ()
+DisplayTeX <- (!DisplayEnd !Nl (!'$$' . / '$' &DisplayEnd))+ { () }
 
 LBr :: ()
 LBr <- '[' { () }
@@ -449,29 +573,31 @@ BlockSymbolCommand <- &(SymbolBlockName ![a-z0-9.\-]) { True } / { False }
 SymbolBlockName :: ()
 SymbolBlockName <- ('style-def' / 'style' / 'master' / 'frame' / 'separator') { () }
 
-Arguments(allowSymbol :: Bool) :: ()
-Arguments <- (Sp ArgComment)* (PosArg(allowSymbol) (Sp ArgComment)*)*
-             (Sp KwArg (Sp ArgComment)*)* (!PosArg(allowSymbol))^arg_order { () }
+# The parameter ind of the arguments is the delimiters alone (root ADR 0785),
+# for the commands in them.
+Arguments(allowSymbol :: Bool, ind :: Int) :: ()
+Arguments <- (Sp ArgComment)* (PosArg(allowSymbol, ind) (Sp ArgComment)*)*
+             (Sp KwArg(ind) (Sp ArgComment)*)* (!PosArg(allowSymbol, ind))^arg_order { () }
 
 ArgComment :: ()
 ArgComment <- ProofComment { () } / Comment { () }
 
 # Positional arguments and *[...] come first, then keyword arguments and
 # **[...] (golem-parser ADR 0013).
-PosArg(allowSymbol :: Bool) :: ()
-PosArg <- &{ allowSymbol } Ws &SymbolLit Argument(True) { () }
+PosArg(allowSymbol :: Bool, ind :: Int) :: ()
+PosArg <- &{ allowSymbol } Ws &SymbolLit Argument(True, ind) { () }
         / Sp !'%%' !(Word Eq) !'**[' SplatArgument { () }
-        / Sp !'%%' !(Word Eq) !Splat Argument(False) { () }
+        / Sp !'%%' !(Word Eq) !Splat Argument(False, ind) { () }
 
-KwArg :: ()
-KwArg <- KeywordArgument { () }
+KwArg(ind :: Int) :: ()
+KwArg <- KeywordArgument(ind) { () }
        / &'**[' SplatArgument { () }
 
-Argument(allowSymbol :: Bool) :: ()
-Argument <- ArgValue(allowSymbol) { () }
+Argument(allowSymbol :: Bool, ind :: Int) :: ()
+Argument <- ArgValue(allowSymbol, ind) { () }
 
-KeywordArgument :: ()
-KeywordArgument <- Word Eq ArgValue(True) { () }
+KeywordArgument(ind :: Int) :: ()
+KeywordArgument <- Word Eq ArgValue(True, ind) { () }
 
 SplatArgument :: ()
 SplatArgument <- Splat ExprBody (RBr)^close { () }
@@ -479,12 +605,12 @@ SplatArgument <- Splat ExprBody (RBr)^close { () }
 Splat :: ()
 Splat <- '**[' { () } / '*[' { () }
 
-ArgValue(allowSymbol :: Bool) :: ()
+ArgValue(allowSymbol :: Bool, ind :: Int) :: ()
 ArgValue <- &{ allowSymbol } SymbolLit { () }
           / StringLit { () }
           / ExprCtx { () }
           / ReservedBracket { () }
-          / InlineCommand(0) { () }
+          / InlineCommand(ind) { () }
           / Word { () }
 
 Word :: ()
@@ -524,11 +650,15 @@ SlotInline <- Escape { () }
             / InlineCommand(ind) { () }
             / BadBracket { () }
             / BadBreak { () }
-            / SlotText { () }
+            / &{ not (dollars ind) } SlotText { () }
+            / &{ dollars ind } (DollarPart(ind) / DollarSlotText) { () }
             / LineContinuation(ind) { () }
 
 SlotText :: ()
 SlotText <- (![\[\\\n|\]] !'\r\n' !'%%' .)+ { () }
+
+DollarSlotText :: ()
+DollarSlotText <- (![\[\\\n|\]$] !'\r\n' !'%%' .)+ { () }
 
 # ------------------------------------------------------------ expressions
 
@@ -717,7 +847,7 @@ BlockGroup <- cs:BlockCommand(ind)+ (&{ or (take 1 (reverse cs)) } / GroupBody(i
 
 GroupBody(ind :: Int) :: ()
 GroupBody <- Div(ind) { () }
-           / &(Ind(ind) !BlockCommandStart !DivLine ![ \t] !BlankLine) AttributedBlock(ind) { () }
+           / &(Ind(ind) !BlockCommandStart !DivLine !Deeper(ind) !BlankLine) AttributedBlock(ind) { () }
 
 # The blocks between ::: lines (root ADR 0459). Without the line that
 # closes, the body runs to the end of the file or of the outer body, and
@@ -729,10 +859,10 @@ Div <- Ind(ind) DivMark Sp (Nl / !.) DivBlocks(fenced ind) (BlankLines? Ind(ind)
 
 # the end of the file, or a line less or more indented than the Div
 DivEnd(ind :: Int) :: ()
-DivEnd <- &(BlankLines? (!. / !(Ind(ind) ![ \t]))) { () }
+DivEnd <- &(BlankLines? (!. / !(Ind(ind) !Deeper(ind)))) { () }
 
 DivBlocks(ind :: Int) :: ()
-DivBlocks <- (BlankLines? !(Ind(ind) DivLine) &(Ind(ind) ![ \t] !BlankLine .) Block(ind))* { () }
+DivBlocks <- (BlankLines? !(Ind(ind) DivLine) &(Ind(ind) !Deeper(ind) !BlankLine .) Block(ind))* { () }
 
 DivLine :: ()
 DivLine <- ':::' Sp (Nl / !.) { () }
@@ -752,13 +882,15 @@ AttributedBlock <- ( Heading(ind)
                    / Quote(ind)
                    / ProseBlock(ind)
                    / CodeBlock(ind)
+                   / DisplayMath(ind)
+                   / OpenDisplay(ind)
                    / Paragraph(ind)
                    ) { () }
 
 BlockCommand(ind :: Int) :: Bool
 BlockCommand <- Ind(ind) At SetIdent Ws SetName Sp Eq ExprBody (Nl / !.) { False }
-              / Ind(ind) At &LineTextName Ident LineText? Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }
-              / Ind(ind) At symbols:BlockSymbolCommand Ident Arguments(symbols) (Sp Colon BlockProse(ind))? Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }
+              / Ind(ind) At &LineTextName Ident LineText(delimiters ind)? Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }
+              / Ind(ind) At symbols:BlockSymbolCommand Ident Arguments(symbols, delimiters ind) (Sp Colon BlockProse(ind))? Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }
 
 BlockProse(ind :: Int) :: ()
 BlockProse <- Ws HeadInline(ind)* { () }
@@ -781,30 +913,34 @@ SetName <- ExprIdent { () }
 LineTextName :: ()
 LineTextName <- ('caption' / 'toc-title') ![a-z0-9.\-] { () }
 
-LineText :: ()
-LineText <- (Ws (LineTextQuoted / LineTextPart+))+ { () }
+LineText(ind :: Int) :: ()
+LineText <- (Ws (LineTextQuoted / LineTextPart(ind)+))+ { () }
 
 LineTextQuoted :: ()
 LineTextQuoted <- StringLit &([ \t] / Nl / !.) { () }
 
-LineTextPart :: ()
+LineTextPart(ind :: Int) :: ()
 LineTextPart <- ProofComment { () }
               / Comment { () }
-              / LineTextArgument { () }
+              / LineTextArgument(ind) { () }
 
-LineTextArgument :: ()
+LineTextArgument(ind :: Int) :: ()
 LineTextArgument <- ExprCtx { () }
                   / ReservedBracket { () }
-                  / InlineCommand(0) { () }
+                  / InlineCommand(ind) { () }
                   / BadBracket { () }
                   / Escape { () }
-                  / LineTextWord { () }
+                  / &{ not (dollars ind) } LineTextWord { () }
+                  / &{ dollars ind } (DollarPart(ind) / DollarWord) { () }
 
 LineTextWord :: ()
 LineTextWord <- (![ \t\n\[\\] !'%%' .)+ { () }
 
+DollarWord :: ()
+DollarWord <- (![ \t\n\[\\$] !'%%' .)+ { () }
+
 CommandBody(ind :: Int) :: ()
-CommandBody <-&(Ind(col ind + 2) ![ \t] !BlankLine .) Blocks(col ind + 2) { () }
+CommandBody <-&(Ind(deeper ind) !Deeper(ind) !BlankLine .) Blocks(deeper ind) { () }
 
 # ------------------------------------------------------------ lists
 
@@ -815,7 +951,7 @@ OrderedList(ind :: Int) :: ()
 OrderedList <- ListItem(ind, 1) (BlankLines? ListItem(ind, 1))* { () }
 
 ListItem(ind :: Int, ordered :: Int) :: ()
-ListItem <- Ind(ind) ListMark(ordered) Ws Inline(col ind + 2)+ (Nl / !.) ItemTail(col ind + 2) { () }
+ListItem <- Ind(ind) ListMark(ordered) Ws Inline(deeper ind)+ (Nl / !.) ItemTail(deeper ind) { () }
 
 ListMark(ordered :: Int) :: ()
 ListMark <- &{ ordered == 0 } BulletMark { () }
@@ -828,7 +964,7 @@ OrderedMark :: ()
 OrderedMark <- '+' { () }
 
 ItemTail(ind :: Int) :: ()
-ItemTail <- (BlankLines? &(Ind(ind) ![ \t] !BlankLine .) Block(ind))* { () }
+ItemTail <- (BlankLines? &(Ind(ind) !Deeper(ind) !BlankLine .) Block(ind))* { () }
 
 # ------------------------------------------------------------ definition lists
 
@@ -839,7 +975,7 @@ DefGroup(ind :: Int) :: ()
 DefGroup <- DefTerm(ind)+ DefBody(ind) (BlankLines? DefNew(ind) DefBody(ind))* { () }
 
 DefTerm(ind :: Int) :: ()
-DefTerm <- Ind(ind) TermMark Ws HeadInline(col ind + 2)+ (Nl / !.) { () }
+DefTerm <- Ind(ind) TermMark Ws HeadInline(deeper ind)+ (Nl / !.) { () }
 
 TermMark :: ()
 TermMark <- '=' { () }
@@ -851,7 +987,7 @@ NewDefMark :: ()
 NewDefMark <- '=:' { () }
 
 DefBody(ind :: Int) :: ()
-DefBody <- &(Ind(col ind + 2) ![ \t] !BlankLine .) Block(col ind + 2) (BlankLines? &(Ind(col ind + 2) ![ \t] !BlankLine .) Block(col ind + 2))* { () }
+DefBody <- &(Ind(deeper ind) !Deeper(ind) !BlankLine .) Block(deeper ind) (BlankLines? &(Ind(deeper ind) !Deeper(ind) !BlankLine .) Block(deeper ind))* { () }
 
 # ------------------------------------------------------------ tables
 
@@ -863,7 +999,7 @@ TableBodyRow(ind :: Int, h :: Int) :: ()
 TableBodyRow <- Nl r:TableRow(ind) (&{ r == h })^table_cells { () }
 
 TableRow(ind :: Int) :: Int
-TableRow <- Ind(ind) cs:TableCellAndPipe+ Pipe Sp RowBreak? { length cs }
+TableRow <- Ind(ind) cs:TableCellAndPipe(delimiters ind)+ Pipe Sp RowBreak? { length cs }
 
 # a backslash at the end of a table row: tables have no hard breaks
 # (docs/adr ADR 0016); it throws hard_break so that the row stays a row
@@ -871,24 +1007,28 @@ TableRow <- Ind(ind) cs:TableCellAndPipe+ Pipe Sp RowBreak? { length cs }
 RowBreak :: ()
 RowBreak <- &('\\' (Nl / !.)) BadBreak { () }
 
-TableCellAndPipe :: ()
-TableCellAndPipe <- Pipe TableCell &(Pipe) { () }
+TableCellAndPipe(ind :: Int) :: ()
+TableCellAndPipe <- Pipe TableCell(ind) &(Pipe) { () }
 
-TableCell :: ()
-TableCell <- CellInline* { () }
+TableCell(ind :: Int) :: ()
+TableCell <- CellInline(ind)* { () }
 
-CellInline :: ()
+CellInline(ind :: Int) :: ()
 CellInline <- Escape { () }
             / Comment { () }
             / ExprCtx { () }
             / ReservedBracket { () }
-            / InlineCommand(0) { () }
+            / InlineCommand(ind) { () }
             / BadBracket { () }
             / BadBreak { () }
-            / CellText { () }
+            / &{ not (dollars ind) } CellText { () }
+            / &{ dollars ind } (DollarPart(ind) / DollarCellText) { () }
 
 CellText :: ()
 CellText <- (![\[\\\n|] !'\r\n' !'%%' .)+ { () }
+
+DollarCellText :: ()
+DollarCellText <- (![\[\\\n|$] !'\r\n' !'%%' .)+ { () }
 
 TableDelimiter(ind :: Int) :: ()
 TableDelimiter <- Ind(ind) (Pipe Delim)+ Pipe Sp { () }
@@ -932,7 +1072,7 @@ ProseParagraph <- Ind(ind) Sp Inline(prosed ind)+ (Nl / !.) { () }
 # A fence of quote or prose is never a code block (root ADR 0696), so the
 # grammar without its labels does not read a failed ProseBlock as code.
 CodeBlock(ind :: Int) :: ()
-CodeBlock <- Ind(ind) Fence !(ProseLang Sp Nl) Lang? Arguments(False) Sp Nl
+CodeBlock <- Ind(ind) Fence !(ProseLang Sp Nl) Lang? Arguments(False, delimiters ind) Sp Nl
              (!CodeClose(ind) CodeLine)*
              (CodeClose(ind))^code_close { () }
 
@@ -978,7 +1118,7 @@ SkippedCallArgs :: ()
 SkippedCallArgs <- (ES Comma ES (CallKwArg / Expr)?)+ { () }
 
 SkippedArgs :: ()
-SkippedArgs <- (PosArg(False))+ { () }
+SkippedArgs <- (PosArg(False, declared _env))+ { () }
 
 SkipExpr :: ()
 SkipExpr <- SkippedExpr { () }

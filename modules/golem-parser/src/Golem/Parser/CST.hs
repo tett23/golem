@@ -75,6 +75,10 @@ data SyntaxKind
   | KBackslash
   | -- | the TeX of a line of a formula (root ADR 0784)
     KMathText
+  | {- | \$ or $$ where a plugin of the project declares it (root ADR 0785);
+    outside a formula, one that does not close
+    -}
+    KDollar
   | KError
   | -- nodes
     NFile
@@ -105,8 +109,10 @@ data SyntaxKind
   | NDefNew
   | NTableCell
   | NInlineCommand
-  | -- | a formula in the text, [math: …] (root ADR 0784)
+  | -- | a formula in the text, [math: …] (root ADR 0784) or $…$ (root ADR 0785)
     NMath
+  | -- | a formula of its own lines between $$ (root ADR 0785)
+    NDisplayMath
   | NExpr
   | NProseSlot
   | NBlockProse

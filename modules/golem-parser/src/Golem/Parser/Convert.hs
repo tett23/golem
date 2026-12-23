@@ -25,6 +25,7 @@ kindForRule = \case
   "Paragraph" -> Just NParagraph
   "NamedCommand" -> Just NInlineCommand
   "MathCommand" -> Just NMath
+  "DollarMath" -> Just NMath
   "Argument" -> Just NArgument
   -- the parts of the text of @caption and @toc-title (docs/markup.md)
   "LineTextArgument" -> Just NArgument
@@ -68,6 +69,8 @@ kindForRule = \case
   "TableCell" -> Just NTableCell
   "TableDelimiter" -> Just NTableDelimiter
   "CodeBlock" -> Just NCodeBlock
+  "DisplayMath" -> Just NDisplayMath
+  "OpenDisplay" -> Just NParagraph
   "Quote" -> Just NQuote
   "QuoteParagraph" -> Just NParagraph
   "ProseBlock" -> Just NProseBlock
@@ -81,10 +84,14 @@ kindForToken = \case
   "Text" -> KText
   "SlotText" -> KText
   "CellText" -> KText
+  "DollarText" -> KText
+  "DollarSlotText" -> KText
+  "DollarCellText" -> KText
   "Escape" -> KEscape
   "Backslash" -> KBackslash
   "Ws" -> KWhitespace
   "Ind" -> KWhitespace
+  "Spaces" -> KWhitespace
   "Nl" -> KNewline
   "Comment" -> KComment
   "ProofComment" -> KProofComment
@@ -93,6 +100,7 @@ kindForToken = \case
   "SetIdent" -> KIdent
   "Word" -> KWord
   "LineTextWord" -> KWord
+  "DollarWord" -> KWord
   "Number" -> KNumber
   "StringLit" -> KString
   "SymbolLit" -> KSymbol
@@ -138,6 +146,11 @@ kindForToken = \case
   "MathText" -> KMathText
   "MathOpen" -> KMathText
   "MathClose" -> KMathText
+  "DollarTeX" -> KMathText
+  "DisplayTeX" -> KMathText
+  "DisplayLine" -> KMathText
+  "Dollar" -> KDollar
+  "DisplayMark" -> KDollar
   "ERROR" -> KError
   _ -> KOperator
 

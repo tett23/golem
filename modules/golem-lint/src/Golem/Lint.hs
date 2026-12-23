@@ -214,7 +214,7 @@ numberPeriodLines fid = go 0
     go start n
       | nodeKind n == NParagraph = lineStarts (flat start (nodeChildren n))
       | nodeKind n == NListItem = itemLines start (nodeChildren n)
-      | nodeKind n `elem` [NHeading, NTable, NCodeBlock, NArgument, NKeywordArgument, NSplatArgument, NInlineCommand, NMath, NExpr] = []
+      | nodeKind n `elem` [NHeading, NTable, NCodeBlock, NDisplayMath, NArgument, NKeywordArgument, NSplatArgument, NInlineCommand, NMath, NExpr] = []
       | otherwise = descend start (nodeChildren n)
     descend _ [] = []
     descend s (e : es) = (case e of ElemNode m -> go s m; _ -> []) <> descend (s + elementWidth e) es
@@ -229,7 +229,7 @@ numberPeriodLines fid = go 0
             ts -> ts
        in lineStarts body <> concat [go s m | (s, ElemNode m) <- blocks]
     isBlock = \case
-      ElemNode m -> nodeKind m `elem` [NParagraph, NSeparatorLine, NHeading, NBulletList, NOrderedList, NDefList, NTable, NCodeBlock, NAttributed, NBlockCommand, NErrorNode]
+      ElemNode m -> nodeKind m `elem` [NParagraph, NSeparatorLine, NHeading, NBulletList, NOrderedList, NDefList, NTable, NCodeBlock, NDisplayMath, NAttributed, NBlockCommand, NErrorNode]
       ElemToken t -> tokKind t == KError
     -- the tokens in order with their offsets; commands and expressions one token that is no text
     flat _ [] = []

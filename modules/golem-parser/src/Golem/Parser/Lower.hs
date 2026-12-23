@@ -18,7 +18,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Parser.AST
 import Golem.Parser.CST
-import Golem.Parser.Math (mathFault, mathTeX)
+import Golem.Parser.Math (blankTeX, mathFault, mathTeX, oneLineTeX)
 import Golem.Syntax.Span
 import Golem.Syntax.Text (isSpaceTab)
 
@@ -72,6 +72,8 @@ annotate fid within = descend [] 0
                   KWord -> verbatimOrigins writtenSpan text
                   KString -> writtenSpan
                   KCodeText -> verbatimOrigins writtenSpan text
+                  KDollar -> verbatimOrigins writtenSpan text
+                  KMathText | nodeKind n == NDisplayMath -> verbatimOrigins writtenSpan text
                   _ -> sp
              in PT kind traced text
        in PN (nodeKind n) range (map child (indexedChildrenAt start n))
@@ -228,6 +230,7 @@ block p@(PN k sp cs) = case k of
   NDefList -> Just (Located sp (DefList [defGroup gs | PN NDefGroup _ gs <- cs]))
   NTable -> Just (Located sp (table cs))
   NCodeBlock -> Just (Located sp (codeBlock cs))
+  NDisplayMath -> Just (displayMath sp cs)
   -- the paragraphs of a quote or of a fence of prose (root ADR 0696)
   NQuote -> Just (Located sp (Quoted (blocks cs)))
   NProseBlock
@@ -260,7 +263,7 @@ items cs = [item ics | PN NListItem _ ics <- cs]
 
 isBlockNode :: P -> Bool
 isBlockNode = \case
-  PN k _ _ -> k `elem` [NParagraph, NSeparatorLine, NHeading, NBulletList, NOrderedList, NDefList, NTable, NCodeBlock, NQuote, NProseBlock, NAttributed, NBlockCommand, NErrorNode]
+  PN k _ _ -> k `elem` [NParagraph, NSeparatorLine, NHeading, NBulletList, NOrderedList, NDefList, NTable, NCodeBlock, NDisplayMath, NQuote, NProseBlock, NAttributed, NBlockCommand, NErrorNode]
   PT KError _ _ -> True
   _ -> False
 
@@ -293,21 +296,39 @@ table cs =
 
 codeBlock :: [P] -> Block
 codeBlock cs =
-  let ind = case cs of
-        (PT KWhitespace _ t : _) -> T.length t
-        _ -> 0
-      lang = case [t | PT KWord _ t <- cs] of
+  let lang = case [t | PT KWord _ t <- cs] of
         (t : _) -> Just t
         [] -> Nothing
-      ls =
-        [ let deindented = stripIndent ind t
-              text = dropNewline deindented
-              consumed = T.length t - T.length deindented
-              range = withoutNewline sp t
-           in Located (cutOrigins sp t consumed (consumed + T.length text) range) text
-        | PT KCodeText sp t <- cs
-        ]
-   in CodeBlock lang (arguments (significant cs)) ls
+   in CodeBlock lang (arguments (significant cs)) (codeLines (indentOf cs) KCodeText cs)
+
+{- | A formula between $$ (root ADR 0785): the fence without a language after
+@math that has the same lines, the $$ that opens in the place of the @math.
+One without a character is an error, which the parser reports.
+-}
+displayMath :: SrcSpan -> [P] -> Located Block
+displayMath sp cs
+  | maybe False blankTeX oneLine = Located sp ErrorBlock
+  | otherwise =
+      let mark = coverSpan (take 1 [s | PT KDollar s _ <- cs])
+       in Located sp (Attributed [Located mark (BlockCommand (Located mark "math") [] Nothing [])] (Just (Located sp (CodeBlock Nothing [] (codeLines (maybe (indentOf cs) (const 0) oneLine) KMathText cs)))))
+  where
+    oneLine = oneLineTeX [(pkind c, written c) | c <- cs]
+
+-- | The number of the spaces before a block.
+indentOf :: [P] -> Int
+indentOf cs = sum [T.length t | PT KWhitespace _ t <- takeWhile ((== KWhitespace) . pkind) cs]
+
+-- | The lines of the tokens of a kind in a block, without its indentation.
+codeLines :: Int -> SyntaxKind -> [P] -> [Located Text]
+codeLines ind kind cs =
+  [ let deindented = stripIndent ind t
+        text = dropNewline deindented
+        consumed = T.length t - T.length deindented
+        range = withoutNewline sp t
+     in Located (cutOrigins sp t consumed (consumed + T.length text) range) text
+  | PT k sp t <- cs,
+    k == kind
+  ]
   where
     stripIndent n t = let (pre, rest) = T.splitAt n t in if T.all (== ' ') pre then rest else t
     -- the newline of a code line is LF or CRLF (root ADR 0685)
@@ -345,6 +366,7 @@ attributed (PN _ sp cs) =
                   | coordinateHide lastCommand -> Just (pspan lastCommand, at)
                 _ -> Nothing
             t = if i == lastIndex && isNothing fence then target else Nothing
+            groupSpan = coverSpan (map pspan g <> maybe [] (pure . locSpan) t)
             rects = map lowerCoordinates (filter coordinateHide visible)
             lowerCoordinates commandNode = case (fence, blockCommand commandNode) of
               (Just (commandAt, bodyAt), Located at (BlockCommand n args prose bs))
@@ -360,7 +382,9 @@ attributed (PN _ sp cs) =
          in case (lcs, t) of
               ([], _) -> rects <> maybe [] pure t
               ([single], Nothing) -> rects <> [single]
-              _ -> rects <> [Located (coverSpan (map pspan g <> maybe [] (pure . locSpan) t)) (Attributed lcs t)]
+              -- the @math that a $$ stands for is the last of the attributes (root ADR 0785)
+              (_, Just (Located _ (Attributed own body))) -> rects <> [Located groupSpan (Attributed (lcs <> own) body)]
+              _ -> rects <> [Located groupSpan (Attributed lcs t)]
    in case groups of
         [] -> [Located sp ErrorBlock]
         _ -> concat (zipWith one [0 :: Int ..] groups)
@@ -442,6 +466,8 @@ utf8Len = BS.length . TE.encodeUtf8
 inline :: Bool -> P -> [Located Inline]
 inline inCode = \case
   PT KText sp t -> [Located sp (Text t)]
+  -- a $ or $$ that does not close (root ADR 0785)
+  PT KDollar sp t -> [Located sp (Text t)]
   -- the escaped character stays apart from the text (golem-parser ADR 0010)
   PT KEscape sp t -> case T.uncons (T.drop 1 t) of
     Just (c, rest) | T.null rest -> [Located sp (Escaped c)]
@@ -473,7 +499,7 @@ parser reports is an error, so that it is not evaluated.
 -}
 math :: SrcSpan -> [P] -> Located Inline
 math sp cs = case mathTeX [(pkind c, written c) | c <- cs] of
-  Just tex | isNothing (mathFault tex) -> Located (coverSpan [pspan c | c <- cs, pkind c `elem` [KMathText, KNewline]]) (MathInline tex)
+  Just tex | isNothing (mathFault (KRBracket `elem` map pkind cs) tex) -> Located (coverSpan [pspan c | c <- cs, pkind c `elem` [KMathText, KNewline]]) (MathInline tex)
   _ -> Located sp ErrorInline
 
 -- | The text of a proof comment, its CRLF read as LF (root ADR 0685).
@@ -529,6 +555,7 @@ arguments = mapMaybe arg
 argumentOrigins :: SrcSpan -> P -> SrcSpan
 argumentOrigins sp = \case
   PT KWord raw t -> joinOrigins [(raw, t)] sp
+  PT KDollar raw t -> joinOrigins [(raw, t)] sp
   PT KString raw t
     | Just nodeSite <- spanSourceNode raw ->
         let walk _ [] = []
@@ -547,6 +574,7 @@ argValue = \case
   PT KWord _ t -> Just (Word t)
   -- an escaped character in the text of @caption or @toc-title is the character (docs/markup.md)
   PT KEscape _ t -> Just (Word (T.drop 1 t))
+  PT KDollar _ t -> Just (Word t)
   PN NExpr sp cs -> Just (ExprArg (Located sp (locValue (exprOf sp (filter isExprNode cs)))))
   p@(PN NInlineCommand _ _) -> Just (CommandArg (command p))
   PN NMath sp cs -> Just (CommandArg (math sp cs))
