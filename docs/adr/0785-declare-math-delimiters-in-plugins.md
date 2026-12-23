@@ -1,6 +1,6 @@
 # ADR 0785: 数式の区切り `$` をプラグインで足す
 
-Status: superseded-pending [{"part":"`$` の読み方のうちインラインの TikZ","by":["docs/adr/0786-place-tikz-pictures-in-lines.md"],"kind":"supplement"}]
+Status: superseded [{"part":"`$` の読み方のうちインラインの TikZ","by":["docs/adr/0786-place-tikz-pictures-in-lines.md"],"kind":"supplement"}]
 
 ## 文脈
 
