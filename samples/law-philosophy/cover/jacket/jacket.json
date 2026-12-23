@@ -1,0 +1,28 @@
+{
+  "kind": "jacket",
+  "binding": "right",
+  "widthMm": 127,
+  "heightMm": 188,
+  "bodyPaper": {
+    "name": "書籍用紙（仮定）",
+    "weight": {
+      "grammageGsm": 81
+    },
+    "thicknessMm": 0.1
+  },
+  "outputPaper": {
+    "name": "コート紙（仮定）",
+    "weight": {
+      "grammageGsm": 128
+    }
+  },
+  "spine": {
+    "bodyPages": 328,
+    "adjustmentMm": 0.5
+  },
+  "bleedMm": 3,
+  "artwork": "build/pdf/urn-uuid-8c1f7f2e-5b0a-4c7e-9d5e-1750c0de0176.pdf",
+  "finish": "pp-matte",
+  "frontFlapMm": 80,
+  "backFlapMm": 80
+}

@@ -1,0 +1,13 @@
+chapters = ["case.gm"]
+
+[metadata]
+id = "urn:uuid:8c1f7f2e-5b0a-4c7e-9d5e-1750c0de0177"
+title = "刑法175条から考える法哲学入門（表紙）"
+language = "ja"
+date = 2026-12-23
+publisher = "Golem samples"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]

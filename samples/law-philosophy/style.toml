@@ -1,0 +1,401 @@
+# 『刑法175条から考える法哲学入門』の体裁
+#
+# 四六判、縦組み、右綴じ。本文 13Q、行送り 21H、一行 42 字、17 行。
+# 本文もカバーも表紙も、墨一色で組む。
+
+[page]
+size = "四六判"
+binding = "right"
+writing-mode = "vertical"
+bleed = "3mm"
+
+[page.grid]
+font-size = "13Q"
+characters = 42
+lines = 17
+line-pitch = "21H"
+columns = 1
+position = { top = "24mm", gutter = "20mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.sans]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.code]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceCodePro-Regular.otf"
+latin-license = "fonts/LICENSE-SourceCodePro.md"
+
+# 書名だけに使う。
+[fonts.title]
+ja = "fonts/ShipporiMincho-ExtraBold.ttf"
+ja-license = "fonts/LICENSE-ShipporiMincho.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+gray = { cmyk = [0, 0, 0, 55] }
+rule-gray = { cmyk = [0, 0, 0, 45] }
+pale = { cmyk = [0, 0, 0, 7] }
+
+# ---- 文字スタイル ----
+
+[character-styles.bold]
+font = "heading"
+
+[character-styles.note-mark]
+size = "0.6zw"
+
+[character-styles.head]
+font = "sans"
+size = "9Q"
+
+[character-styles.source]
+font = "sans"
+size = "0.85zw"
+
+[character-styles.folio]
+size = "11Q"
+
+# ---- 段落スタイル ----
+
+[paragraph-styles.body]
+first-line-indent = "1zw"
+
+# 条文、判決、文献からの引用。前後を一行空け、二字下げる。
+[paragraph-styles.quote]
+first-line-indent = "0zw"
+indent = "2zw"
+space-before = 1
+space-after = 1
+
+[paragraph-styles.caption]
+font = "sans"
+size = "10Q"
+
+[paragraph-styles.table]
+font = "sans"
+size = "10.5Q"
+
+# 脚注の本文
+[paragraph-styles.footnote]
+first-line-indent = "0zw"
+size = "10Q"
+
+# コラム：淡い地の囲みに、ゴシックの題と本文を置く。
+[paragraph-styles.column-title]
+font = "heading"
+size = "13Q"
+first-line-indent = "0zw"
+background = "pale"
+padding = "0.8zw"
+space-before = 1
+keep-with-next = 2
+
+[paragraph-styles.column]
+font = "sans"
+size = "13Q"
+first-line-indent = "1zw"
+background = "pale"
+padding = "0.8zw"
+
+# 章の扉の導入文
+[paragraph-styles.lead]
+font = "sans"
+size = "12Q"
+first-line-indent = "0zw"
+indent = "4zw"
+end-indent = "4zw"
+
+[paragraph-styles.flush]
+first-line-indent = "0zw"
+
+[paragraph-styles.signature]
+first-line-indent = "0zw"
+align = "right"
+end-indent = "2zw"
+
+[paragraph-styles.question]
+indent = "2zw"
+first-line-indent = "-2zw"
+
+[paragraph-styles.colophon]
+font = "sans"
+size = "11Q"
+first-line-indent = "0zw"
+
+# ---- 見出し ----
+
+# 章：改丁して六行取り。部の扉も同じ階層で、番号を振らない。
+[headings.1]
+font = "heading"
+size = "24Q"
+number = "第{n:kanji}章"
+number-title-separator = "　"
+page-break = "recto"
+lines = 6
+block-align = "center"
+
+# 節（番号は振らない）
+[headings.2]
+number = ""
+font = "heading"
+size = "16Q"
+lines = 3
+block-align = "center"
+
+# 項
+[headings.3]
+number = ""
+font = "heading"
+size = "13Q"
+lines = 2
+block-align = "center"
+
+[numbers]
+vertical = "kanji-digits"
+
+[composition]
+hanging-punctuation = true
+kenten = "sesame"
+
+[notes]
+placement = "page-foot"
+numbering = "chapter"
+mark-format = "＊{n}"
+mark-style = "note-mark"
+body-style = "footnote"
+
+[notes.rule]
+length = "10zw"
+weight = "0.3pt"
+
+[tables]
+number = "表{n:kanji}"
+
+[figures]
+number = "図{n:kanji}"
+
+[toc]
+leader = "dots"
+
+[bibliography]
+style = "law"
+
+# 注の中では〔ハート二〇一四〕の形で示し、巻末に著者の五十音の順で並べる。
+[bibliography.styles.law]
+citation-mode = "author-year"
+citation = ["{author}", "{year:kanji-digits}"]
+citation-year = ["{year:kanji-digits}"]
+citation-prefix = "〔"
+citation-suffix = "〕"
+citation-delimiter = "、"
+citation-sort = "written"
+sort = ["author", "year", "title"]
+hanging-indent = "2zw"
+year-suffix = true
+page-range = "full"
+range-delimiter = "–"
+
+[bibliography.styles.law.names.author]
+order = "family-given"
+part-delimiter = ", "
+initials = false
+delimiter = ", "
+last-delimiter = " and "
+
+[bibliography.styles.law.names.editor]
+order = "given-family"
+initials = false
+delimiter = ", "
+last-delimiter = " and "
+label = ["ed.", "eds."]
+
+[bibliography.styles.law.names.short]
+delimiter = "・"
+last-delimiter = "・"
+
+[bibliography.styles.law.types.book]
+pieces = ["{author}, ", "{title}, ", "{publisher}, ", "{year}."]
+
+[bibliography.styles.law.types.article-journal]
+pieces = ["{author}, ", "“{title},” ", "{container-title}", " {volume}", "({issue})", ", {year}", ", pp. {page}", "."]
+
+[bibliography.styles.law.types.chapter]
+pieces = ["{author}, ", "“{title},” ", "in {editor} ({editor-label}), ", "{container-title}, ", "{publisher}, ", "{year}", "."]
+
+[bibliography.styles.law.types.webpage]
+pieces = ["{author}, ", "“{title},” ", "{container-title}", "."]
+
+[bibliography.styles.law.types.default]
+pieces = ["{author}, ", "{title}", ", {year}", "."]
+
+[bibliography.styles.law.languages.ja.names.author]
+order = "family-given"
+part-delimiter = ""
+initials = false
+delimiter = "、"
+last-delimiter = "、"
+
+[bibliography.styles.law.languages.ja.names.editor]
+order = "family-given"
+part-delimiter = ""
+initials = false
+delimiter = "、"
+last-delimiter = "、"
+label = ["編", "編"]
+
+[bibliography.styles.law.languages.ja.names.short]
+delimiter = "、"
+last-delimiter = "、"
+
+[bibliography.styles.law.languages.ja.types.book]
+pieces = ["{author}", "『{title}』", "（{publisher}、", "{year:kanji-digits}年）"]
+
+[bibliography.styles.law.languages.ja.types.article-journal]
+pieces = ["{author}", "「{title}」", "『{container-title}』", "{volume:kanji-digits}巻", "{issue:kanji-digits}号", "（{year:kanji-digits}年）", "{page}頁"]
+
+[bibliography.styles.law.languages.ja.types.chapter]
+pieces = ["{author}", "「{title}」", "{editor}{editor-label}", "『{container-title}』", "（{publisher}、", "{year:kanji-digits}年）"]
+
+[bibliography.styles.law.languages.ja.types.default]
+pieces = ["{author}", "『{title}』", "（{year:kanji-digits}年）"]
+
+[index]
+columns = 2
+column-gap = "2zw"
+
+[masters.body]
+running-head = { position = "top-outside", even = ["{meta.title}"], odd = ["{heading.1.numbered}"], character-style = "head" }
+folio = { position = "bottom-outside", format = "{n:arabic}", character-style = "folio" }
+
+# 部の扉：柱もノンブルも置かない。
+[masters.door]
+
+[masters.plain]
+folio = { position = "bottom-outside", format = "{n}", character-style = "folio" }
+
+[masters.blank]
+
+# ---- カバーと表紙 ----
+
+# カバーの表の面と同じ図柄。条文を帯で伏せ、「わいせつな」だけを残す。
+[masters.cover]
+paths = ["cover-bars"]
+
+[character-styles.cover-title]
+font = "title"
+size = "56Q"
+color = "ink"
+
+# 字の間を 2H あける。
+[character-styles.cover-title-small]
+font = "title"
+size = "34Q"
+color = "ink"
+tracking = 59
+
+[character-styles.cover-sub]
+font = "body"
+size = "13Q"
+color = "ink"
+
+[character-styles.cover-statute]
+size = "26Q"
+color = "ink"
+
+[paragraph-styles.cover-statute]
+first-line-indent = "0zw"
+align = "left"
+
+[frames.cover-title-1]
+x = "101mm"
+y = "12.5mm"
+width = "14.5mm"
+height = "160mm"
+paragraph-style = "cover-statute"
+
+[frames.cover-title-2]
+x = "84mm"
+y = "54mm"
+width = "9.5mm"
+height = "130mm"
+paragraph-style = "cover-statute"
+
+[frames.cover-credit]
+x = "87mm"
+y = "150mm"
+width = "4mm"
+height = "28mm"
+paragraph-style = "cover-statute"
+
+[frames.statute-1]
+x = "65.2mm"
+y = "13.0mm"
+width = "7mm"
+height = "170mm"
+paragraph-style = "cover-statute"
+
+[frames.statute-2]
+x = "55.0mm"
+y = "13.0mm"
+width = "7mm"
+height = "170mm"
+paragraph-style = "cover-statute"
+
+[frames.statute-3]
+x = "44.8mm"
+y = "13.0mm"
+width = "7mm"
+height = "170mm"
+paragraph-style = "cover-statute"
+
+[frames.statute-4]
+x = "34.6mm"
+y = "13.0mm"
+width = "7mm"
+height = "170mm"
+paragraph-style = "cover-statute"
+
+[frames.statute-5]
+x = "24.4mm"
+y = "13.0mm"
+width = "7mm"
+height = "170mm"
+paragraph-style = "cover-statute"
+
+[frames.statute-6]
+x = "14.2mm"
+y = "13.0mm"
+width = "7mm"
+height = "170mm"
+paragraph-style = "cover-statute"
+
+[paths.cover-bars]
+path = "M 67.0 91.2 L 74.2 91.2 L 74.2 123.3 L 67.0 123.3 Z M 67.0 130.2 L 74.2 130.2 L 74.2 175.3 L 67.0 175.3 Z M 56.8 13.2 L 64.0 13.2 L 64.0 45.3 L 56.8 45.3 Z M 56.8 84.7 L 64.0 84.7 L 64.0 97.3 L 56.8 97.3 Z M 56.8 123.7 L 64.0 123.7 L 64.0 155.8 L 56.8 155.8 Z M 46.6 162.7 L 53.8 162.7 L 53.8 175.3 L 46.6 175.3 Z M 36.4 91.2 L 43.6 91.2 L 43.6 110.3 L 36.4 110.3 Z M 36.4 143.2 L 43.6 143.2 L 43.6 155.8 L 36.4 155.8 Z M 26.2 13.2 L 33.4 13.2 L 33.4 58.3 L 26.2 58.3 Z M 26.2 78.2 L 33.4 78.2 L 33.4 103.8 L 26.2 103.8 Z M 26.2 110.7 L 33.4 110.7 L 33.4 175.3 L 26.2 175.3 Z M 16.0 13.2 L 23.2 13.2 L 23.2 19.3 L 16.0 19.3 Z"
+fill = "gradient:ink"
+
+# パスの塗りはグラデーションで書くので、一色の塗りも両端を同じ色にして書く。
+
+[gradients.ink]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["0mm", "188mm"]
+stops = [{ at = 0, color = "ink" }, { at = 1, color = "ink" }]
+

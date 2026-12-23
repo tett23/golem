@@ -1,0 +1,144 @@
+# 表紙。左から、表1 127 mm、背 16.90 mm、表4 127 mm。カバーで伏せた語だけを、同じ位置に刷る。
+# 背幅 16.90 mm は、本文 328 ページ（164 枚）に、仮定した紙の厚さ 0.1 mm を掛け、表紙の厚さとして 0.5 mm を足した値である。
+
+[page]
+size = { width = "270.90mm", height = "188mm" }
+writing-mode = "vertical"
+layout = "single"
+bleed = "3mm"
+
+[page.grid]
+font-size = "26Q"
+characters = 20
+lines = 6
+line-pitch = "44H"
+alignment = "free"
+position = { top = "0mm", left = "0mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.sans]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.title]
+ja = "fonts/ShipporiMincho-ExtraBold.ttf"
+ja-license = "fonts/LICENSE-ShipporiMincho.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[color.swatches]
+paper = { cmyk = [0, 0, 0, 0] }
+ink = { cmyk = [0, 0, 0, 100] }
+gray = { cmyk = [0, 0, 0, 55] }
+rule-gray = { cmyk = [0, 0, 0, 45] }
+pale = { cmyk = [0, 0, 0, 7] }
+
+# ---- 文字スタイル ----
+
+[character-styles.shown]
+font = "body"
+size = "26Q"
+color = "ink"
+
+[character-styles.blank]
+font = "body"
+size = "26Q"
+color = "paper"
+
+[character-styles.title]
+font = "title"
+size = "56Q"
+color = "ink"
+
+[character-styles.title-small]
+font = "title"
+size = "34Q"
+color = "ink"
+tracking = 59
+
+[character-styles.spine-title]
+font = "title"
+size = "26Q"
+color = "ink"
+
+[character-styles.spine-title-loose]
+font = "title"
+size = "26Q"
+color = "ink"
+tracking = 59
+
+[paragraph-styles.one]
+size = "13Q"
+line-pitch = "22H"
+first-line-indent = "0zw"
+align = "left"
+
+[masters.case]
+
+[frames.title-1]
+x = "101.00mm"
+y = "12.50mm"
+width = "14.50mm"
+height = "165.00mm"
+paragraph-style = "one"
+[frames.title-2]
+x = "84.00mm"
+y = "54.00mm"
+width = "9.50mm"
+height = "130.00mm"
+paragraph-style = "one"
+[frames.statute-1]
+x = "65.20mm"
+y = "13.00mm"
+width = "7.00mm"
+height = "170.00mm"
+paragraph-style = "one"
+[frames.statute-2]
+x = "55.00mm"
+y = "13.00mm"
+width = "7.00mm"
+height = "170.00mm"
+paragraph-style = "one"
+[frames.statute-3]
+x = "44.80mm"
+y = "13.00mm"
+width = "7.00mm"
+height = "170.00mm"
+paragraph-style = "one"
+[frames.statute-4]
+x = "34.60mm"
+y = "13.00mm"
+width = "7.00mm"
+height = "170.00mm"
+paragraph-style = "one"
+[frames.statute-5]
+x = "24.40mm"
+y = "13.00mm"
+width = "7.00mm"
+height = "170.00mm"
+paragraph-style = "one"
+[frames.statute-6]
+x = "14.20mm"
+y = "13.00mm"
+width = "7.00mm"
+height = "170.00mm"
+paragraph-style = "one"
+[frames.spine-title]
+x = "132.25mm"
+y = "16.00mm"
+width = "6.40mm"
+height = "140.00mm"
+paragraph-style = "one"
