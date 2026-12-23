@@ -22,12 +22,10 @@ p = \Pr\bigl( T(Y) \ge t_{\mathrm{obs}} \bigm| H_0 \bigr) \label{eq-freq-pvalue}
 @style example
 :::
 硬貨に偏りがないという帰無仮説 [math: H_0 \colon \theta = 0{.}5] を、表の回数 [math: Y] を統計量として検定する。[math: H_0] のもとで [math: Y \sim \mathrm{Bin}(20, 0{.}5)] なので、表が [math: 14] 回以上出る確率は次のとおりである。
-
 @math
 ```math
 \Pr(Y \ge 14 \mid \theta = 0{.}5) = \frac{1}{2^{20}} \sum_{k=14}^{20} \binom{20}{k} = \frac{60460}{1048576} \approx 0{.}0577 \label{eq-freq-onesided}
 ```
-
 表に偏る場合と裏に偏る場合の両方を極端とみなす両側検定では、分布の対称性から [math: p \approx 0{.}1153] となる。慣習的な基準 [math: 0{.}05] と比べると、片側でも両側でも「有意でない」と判定される。
 :::
 
@@ -90,12 +88,10 @@ p = \Pr\bigl( T(Y) \ge t_{\mathrm{obs}} \bigm| H_0 \bigr) \label{eq-freq-pvalue}
 @style example
 :::
 分散 [math: \sigma^2 = 4] が既知の正規分布 [math: \mathcal{N}(\mu, 4)] から [math: n = 10] 個のデータを取り、平均の [math: 95\%] 信頼区間を次で作る。
-
 @math
 ```math
 \bar{y} \pm 1{.}96\, \frac{\sigma}{\sqrt{n}} = \bar{y} \pm 1{.}2396 \label{eq-freq-zci}
 ```
-
 真の値を [math: \mu = 5] として、この手続きを [math: 25] 回繰り返したのが図 [ref-number fig-freq-cover] である。[math: 25] 本のうち [math: 1] 本（薄灰）が真の値を含んでいない。同じ実験を [math: 10000] 回繰り返すと、真の値を含んだ割合は [math: 95{.}16\%] であった。
 :::
 

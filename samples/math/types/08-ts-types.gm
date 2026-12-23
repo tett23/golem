@@ -145,14 +145,11 @@ function area(s: Shape): number {
 @style example
 :::
 [math: T = \mathtt{string} \mid \mathtt{number}[\,]]、[math: \Gamma = x : T] とし、[code: typeof] で文字列かどうかを調べ、どちらの分岐でも [code: x.length] を返す [code: if] 文を型付けする。[math: \Gamma_1 = \Gamma,\, x : \mathtt{string}] とおくと、[math: T \downarrow \mathtt{string} = \mathtt{string}] であり、then の側の導出は次のとおりである。
-
 @math
 ```math
 \mathcal{D}_1 = \dfrac{\dfrac{\dfrac{x : \mathtt{string} \in \Gamma_1}{\Gamma_1 \vdash x : \mathtt{string}}\;\mathsf{T‐Var}}{\Gamma_1 \vdash x.\mathtt{length} : \mathtt{number}}\;\mathsf{T‐Prop}}{\Gamma_1 \vdash \mathtt{return}\ x.\mathtt{length}}\;\mathsf{T‐Return}
 ```
-
 else の側の導出 [math: \mathcal{D}_2] も、[math: \Gamma_2 = \Gamma,\, x : \mathtt{number}[\,]] のもとで同じ形になる。T‐Var の一段で [math: \Gamma \vdash x : T] を得る導出を [math: \mathcal{D}_0] とすれば、全体は次のとおりである。
-
 @math
 ```math
 \dfrac{\mathcal{D}_0 \qquad \mathcal{D}_1 \qquad \mathcal{D}_2}{\Gamma \vdash \mathtt{if}\ (\mathtt{typeof}\ x\ \mathtt{===}\ \mathtt{"string"})\ \cdots\ \mathtt{else}\ \cdots}\;\mathsf{N‐If}

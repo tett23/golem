@@ -60,7 +60,6 @@ L(\theta) = \binom{20}{14} \theta^{14} (1 - \theta)^{6}, \qquad \ell(\theta) = 1
 @style example
 :::
 二項分布の場合、式 [ref-number eq-lik-coin] と同じ形の対数尤度 [math: \ell(\theta) = y \log\theta + (n - y) \log(1 - \theta)] を微分して [math: 0] と置くと、次のようになる。
-
 @math
 ```math
 \begin{align}
@@ -68,7 +67,6 @@ L(\theta) = \binom{20}{14} \theta^{14} (1 - \theta)^{6}, \qquad \ell(\theta) = 1
 \hat\theta &= \frac{y}{n} \label{eq-lik-binom-mle}
 \end{align}
 ```
-
 二階微分 [math: \ell''(\theta) = -y/\theta^2 - (n-y)/(1-\theta)^2] は負なので、これは最大値である。硬貨の例では [math: \hat\theta = 14/20 = 0{.}7] となり、図 [ref-number fig-lik-coin] の山の位置と一致する。
 :::
 
@@ -76,12 +74,10 @@ L(\theta) = \binom{20}{14} \theta^{14} (1 - \theta)^{6}, \qquad \ell(\theta) = 1
 @style example
 :::
 [math: y_1, \ldots, y_n] が独立に [math: \mathrm{Pois}(\lambda)] に従うとき、式 [ref-number eq-lik-sum] から対数尤度は次のようになる。
-
 @math
 ```math
 \ell(\lambda) = \sum_{i=1}^{n} \bigl( y_i \log\lambda - \lambda - \log y_i! \bigr) = S \log\lambda - n\lambda + \text{定数}, \qquad S = \sum_{i=1}^{n} y_i \label{eq-lik-poisson}
 ```
-
 [math: \ell'(\lambda) = S/\lambda - n = 0] から [math: \hat\lambda = S / n = \bar{y}] を得る。最尤推定値は標本平均である。
 :::
 
@@ -136,12 +132,10 @@ L(\theta) = \binom{20}{14} \theta^{14} (1 - \theta)^{6}, \qquad \ell(\theta) = 1
 @style proof
 :::
 [math: \sum (y_i - \mu)^2 = \sum (y_i - \bar{y})^2 + n (\bar{y} - \mu)^2] と分けられるので、[math: \sigma] を固定すれば [math: \mu = \bar{y}] で最大になる。そこで [math: \mu = \bar{y}] を代入し、[math: \sigma] で微分して [math: 0] と置く。
-
 @math
 ```math
 -\frac{n}{\sigma} + \frac{1}{\sigma^3} \sum_{i=1}^{n} (y_i - \bar{y})^2 = 0
 ```
-
 これを解けば [math: \hat\sigma^2] の式を得る。[math: \sigma \to 0] と [math: \sigma \to \infty] で対数尤度は [math: -\infty] に向かうので、これは最大値である。
 :::
 
@@ -170,12 +164,10 @@ L(\theta) = \binom{20}{14} \theta^{14} (1 - \theta)^{6}, \qquad \ell(\theta) = 1
 @style definition
 :::
 対数尤度の二階微分の符号を変えた [math: J(\theta) = -\ell''(\theta)] を[strong: 観測情報量]という。また、データの分布についての期待値
-
 @math
 ```math
 I(\theta) = \mathbb{E}\bigl[ -\ell''(\theta) \bigr] = \mathbb{E}\bigl[ \ell'(\theta)^2 \bigr] \label{eq-lik-fisher}
 ```
-
 を[strong: フィッシャー情報量]という。
 :::
 

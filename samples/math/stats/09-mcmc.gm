@@ -72,12 +72,10 @@
 @style example
 :::
 図 [ref-number fig-mcmc-states] の連鎖の遷移行列は次のとおりである。対角成分は同じ状態にとどまる確率である。
-
 @math
 ```math
 P = \begin{pmatrix} 0{.}5 & 0{.}3 & 0{.}2 \\ 0{.}2 & 0{.}6 & 0{.}2 \\ 0{.}3 & 0{.}3 & 0{.}4 \end{pmatrix} \label{eq-mcmc-matrix}
 ```
-
 [math: \pi P = \pi] と [math: \pi_1 + \pi_2 + \pi_3 = 1] を解くと [math: \pi = (9/28, 12/28, 7/28)] を得る。状態 [math: 1] から出発したとき、[math: t] 歩後に各状態にいる確率を描いたのが図 [ref-number fig-mcmc-conv] であり、十歩ほどで定常分布にほぼ一致する。
 :::
 
@@ -113,7 +111,6 @@ MCMC では、この順序を逆にたどる。定常分布が事後分布 [math
 @style proof
 :::
 式 [ref-number eq-mcmc-stationary] の右辺に式 [ref-number eq-mcmc-db] を代入する。
-
 @math
 ```math
 \begin{align*}
@@ -122,7 +119,6 @@ MCMC では、この順序を逆にたどる。定常分布が事後分布 [math
 &= \pi(\theta') \int K(\theta \mid \theta')\, d\theta = \pi(\theta')
 \end{align*}
 ```
-
 最後の等号では、[math: K(\cdot \mid \theta')] が確率分布なので、その積分が [math: 1] になることを使った。これで式 [ref-number eq-mcmc-stationary] が示された。
 :::
 
@@ -157,7 +153,6 @@ MCMC では、この順序を逆にたどる。定常分布が事後分布 [math
 @style proof
 :::
 [math: \theta \neq \theta'] のとき、[math: \theta] から [math: \theta'] へ移る密度は [math: K(\theta' \mid \theta) = q(\theta' \mid \theta)\, \alpha(\theta, \theta')] である。[math: r = \pi(\theta')\, q(\theta \mid \theta') / \bigl(\pi(\theta)\, q(\theta' \mid \theta)\bigr)] とおくと、[math: \alpha(\theta, \theta') = \min\{1, r\}]、[math: \alpha(\theta', \theta) = \min\{1, 1/r\}] である。
-
 @math
 ```math
 \begin{align*}
@@ -165,7 +160,6 @@ MCMC では、この順序を逆にたどる。定常分布が事後分布 [math
 &= \min\bigl\{ \pi(\theta)\, q(\theta' \mid \theta),\ \pi(\theta')\, q(\theta \mid \theta') \bigr\}
 \end{align*}
 ```
-
 右辺は [math: \theta] と [math: \theta'] を入れ替えても変わらないので、[math: \pi(\theta') K(\theta \mid \theta')] に等しい。[math: \theta = \theta'] のときは式 [ref-number eq-mcmc-db] の両辺が同じなので自明である。定理 [ref-number thm-mcmc-db] から結論が従う。
 :::
 
@@ -407,13 +401,11 @@ N_{\mathrm{eff}} = \frac{N}{1 + 2 \sum_{k=1}^{\infty} \rho_k} \label{eq-mcmc-ess
 @style example
 :::
 平均 [math: 0]、分散 [math: 1]、相関係数 [math: \rho] の二変量正規分布では、完全条件付き分布は次の正規分布である。
-
 @math
 ```math
 \theta_1 \mid \theta_2 \sim \mathcal{N}\bigl(\rho\,\theta_2,\ 1 - \rho^2\bigr), \qquad
 \theta_2 \mid \theta_1 \sim \mathcal{N}\bigl(\rho\,\theta_1,\ 1 - \rho^2\bigr) \label{eq-mcmc-binorm}
 ```
-
 [math: \rho = 0{.}9] として、点 [math: (-2{.}8, 2{.}4)] から出発した最初の十五回の反復を図 [ref-number fig-mcmc-gibbs] に示す。一回の更新では座標軸に平行にしか動けないので、経路は階段状になる。
 :::
 

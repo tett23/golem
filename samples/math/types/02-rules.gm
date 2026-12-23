@@ -20,14 +20,12 @@
 @style definition
 :::
 判断 [math: n\ \mathsf{nat}] を、次の二つの規則で定める。
-
 @math
 ```math
 \dfrac{}{\mathsf{Z}\ \mathsf{nat}}\;\mathsf{N‐Zero}
 \qquad\qquad
 \dfrac{n\ \mathsf{nat}}{\mathsf{S}\,n\ \mathsf{nat}}\;\mathsf{N‐Succ} \label{eq-ru-nat}
 ```
-
 規則を使って導ける判断だけが成り立つものとし、それ以外は成り立たないとする。
 :::
 
@@ -65,12 +63,10 @@
 @style example
 :::
 [math: \mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z})]、つまり [math: 2 + 1 = 3] の導出木は次のとおりである。
-
 @math
 ```math
 \dfrac{\dfrac{\dfrac{\dfrac{\dfrac{}{\mathsf{Z}\ \mathsf{nat}}\;\mathsf{N‐Zero}}{\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}\;\mathsf{N‐Succ}}{\mathsf{S}\,\mathsf{S}\,\mathsf{Z}\ \mathsf{nat}}\;\mathsf{N‐Succ}}{\mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{Z})}\;\mathsf{P‐Zero}}{\mathsf{plus}(\mathsf{S}\,\mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{Z}, \mathsf{S}\,\mathsf{S}\,\mathsf{S}\,\mathsf{Z})}\;\mathsf{P‐Succ}
 ```
-
 根から上へ読むと、P‐Succ で第2引数と第3引数の [math: \mathsf{S}] を一つずつはがし、第2引数が [math: \mathsf{Z}] になったところで P‐Zero に切り替えている。上の三段は、第1引数が自然数であることの確認である。
 :::
 
@@ -110,12 +106,10 @@
 @style theorem
 :::
 規則の集まりで定めた判断について、性質 [math: P] が次を満たすとする。どの規則の例
-
 @math
 ```math
 \dfrac{J_1 \qquad \cdots \qquad J_k}{J}\;\mathsf{R}
 ```
-
 についても、[math: P(J_1), \ldots, P(J_k)] がすべて成り立つならば [math: P(J)] が成り立つ。このとき、導出木を持つすべての判断 [math: J] について [math: P(J)] が成り立つ。
 :::
 
@@ -270,14 +264,12 @@ DFA が文字列全体を読んだ後にいる状態は、遷移関数を繰り�
 @style definition
 :::
 判断 [math: \delta^{*}(q, w) = q'] を次の規則で定める。
-
 @math
 ```math
 \dfrac{}{\delta^{*}(q, \varepsilon) = q}\;\mathsf{D‐Empty}
 \qquad\qquad
 \dfrac{\delta^{*}(q, w) = q'}{\delta^{*}(q, w a) = \delta(q', a)}\;\mathsf{D‐Step} \label{eq-ru-delta-star}
 ```
-
 [math: \delta^{*}(q_0, w) = q_0] が導けるとき、[math: M_3] は [math: w] を[strong: 受理する]という。
 :::
 
@@ -287,12 +279,10 @@ D‐Step の結論の右辺 [math: \delta(q', a)] は、遷移表を引いて得
 @style example
 :::
 [math: w = 110]（値は [math: 6]）の導出木は次のとおりである。表 [ref-number tab-ru-dfa] から [math: \delta(q_0, 1) = q_1]、[math: \delta(q_1, 1) = q_0]、[math: \delta(q_0, 0) = q_0] である。
-
 @math
 ```math
 \dfrac{\dfrac{\dfrac{\dfrac{}{\delta^{*}(q_0, \varepsilon) = q_0}\;\mathsf{D‐Empty}}{\delta^{*}(q_0, 1) = q_1}\;\mathsf{D‐Step}}{\delta^{*}(q_0, 11) = q_0}\;\mathsf{D‐Step}}{\delta^{*}(q_0, 110) = q_0}\;\mathsf{D‐Step}
 ```
-
 根の右辺が受理状態 [math: q_0] なので、[math: M_3] は [math: 110] を受理する。一方、[math: 111]（値は [math: 7]）では最後の一段が [math: \delta(q_0, 1) = q_1] となり、受理されない。
 :::
 

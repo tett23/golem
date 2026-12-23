@@ -58,7 +58,6 @@ y_j \mid \theta_j \sim \mathcal{N}(\theta_j, \sigma_j^2), \qquad j = 1, \ldots, 
 @style definition
 :::
 次の三段のモデルを[strong: 正規階層モデル]と呼ぶ。
-
 @math
 ```math
 \begin{align}
@@ -67,7 +66,6 @@ y_j \mid \theta_j &\sim \mathcal{N}(\theta_j, \sigma_j^2) \label{eq-hier-level1}
 (\mu, \tau) &\sim p(\mu, \tau) \label{eq-hier-level3}
 \end{align}
 ```
-
 [math: \theta_1, \ldots, \theta_J] は [math: (\mu, \tau)] を与えたもとで独立、[math: y_j] は [math: \theta_j] を与えたもとで互いに独立とする。[math: \mu] と [math: \tau] を[strong: ハイパーパラメータ]、式 [ref-number eq-hier-level3] の分布を[strong: 超事前分布]と呼ぶ。
 :::
 
@@ -103,12 +101,10 @@ y_j \mid \theta_j &\sim \mathcal{N}(\theta_j, \sigma_j^2) \label{eq-hier-level1}
 @style theorem
 :::
 [math: (\mu, \tau)] を与えたとき、[math: \theta_1, \ldots, \theta_J] は [math: y] のもとで独立であり、
-
 @math
 ```math
 \theta_j \mid \mu, \tau, y \sim \mathcal{N}\bigl( (1 - B_j)\, y_j + B_j\, \mu,\ (1 - B_j)\, \sigma_j^2 \bigr), \qquad B_j = \frac{\sigma_j^2}{\sigma_j^2 + \tau^2} \label{eq-hier-cond}
 ```
-
 である。[math: B_j] を[strong: 縮小係数]と呼ぶ。
 :::
 
@@ -262,12 +258,10 @@ p(\tau \mid y) &\propto V_\mu(\tau)^{1/2} \prod_{j=1}^{J} w_j^{1/2} \exp\Bigl( -
 @style definition
 :::
 周辺尤度 [math: p(y \mid \mu, \tau) = \int p(y \mid \theta)\, p(\theta \mid \mu, \tau)\, d\theta] を最大にする [math: (\hat{\mu}, \hat{\tau})] を求め、
-
 @math
 ```math
 p(\theta \mid y, \hat{\mu}, \hat{\tau}) \label{eq-hier-eb}
 ```
-
 を [math: \theta] の推定に使う方法を[strong: 経験ベイズ法]と呼ぶ。
 :::
 

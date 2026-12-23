@@ -29,12 +29,10 @@ p(y \mid M) = \int p(y \mid \theta, M)\, p(\theta \mid M)\, d\theta \label{eq-co
 @style example
 :::
 第 [ref-number ch-reg] 章の正規線形回帰模型で、[math: \sigma^2] を既知、事前分布を [math: \boldsymbol{\beta} \sim \mathcal{N}(\mathbf{m}_0, S_0)] とする。[math: \mathbf{y} = X\boldsymbol{\beta} + \boldsymbol{\varepsilon}] は正規確率変数の一次式なので、[math: \boldsymbol{\beta}] を積分で消すと [math: \mathbf{y}] の周辺分布は正規分布になる。
-
 @math
 ```math
 \mathbf{y} \mid M \sim \mathcal{N}\left( X\mathbf{m}_0,\ \sigma^2 I_n + X S_0 X^\top \right) \label{eq-comp-gauss}
 ```
-
 周辺尤度は、この [math: n] 次元の正規密度を観測値 [math: \mathbf{y}] で評価した値である。
 :::
 
@@ -66,19 +64,15 @@ p(y \mid M) = \int p(y \mid \theta, M)\, p(\theta \mid M)\, d\theta \label{eq-co
 @style example
 :::
 硬貨を [math: 20] 回投げて表が [math: 14] 回出た。[math: M_0] は「表の確率はちょうど [math: \theta = 0{.}5]」、[math: M_1] は「[math: \theta] は未知で、事前分布は一様分布 [math: \mathrm{Beta}(1, 1)]」とする。[math: M_0] にはパラメータがないので、周辺尤度は二項確率そのものである。
-
 @math
 ```math
 p(y \mid M_0) = \binom{20}{14} \left( \frac{1}{2} \right)^{20} = \frac{38760}{1048576} \approx 0{.}0370
 ```
-
 [math: M_1] の周辺尤度はベータ関数の積分で求まる。
-
 @math
 ```math
 p(y \mid M_1) = \int_0^1 \binom{20}{14} \theta^{14} (1 - \theta)^{6}\, d\theta = \binom{20}{14} \mathrm{B}(15, 7) = \frac{1}{21} \approx 0{.}0476
 ```
-
 したがって [math: B_{10} \approx 1{.}29] であり、データは [math: M_1] をわずかに支持するが、表 [ref-number tab-comp-scale] の区分ではほとんど区別できない程度である。
 :::
 
@@ -251,12 +245,10 @@ B_{01} = \sqrt{1 + n\tau^2}\, \exp\left( -\frac{z^2}{2} \cdot \frac{n\tau^2}{1 +
 @style proof
 :::
 証明の概略を述べる。[math: h(\theta) = \log p(y \mid \theta, M) + \log p(\theta \mid M)] を、その最大点 [math: \tilde{\theta}] のまわりで二次まで展開する。[math: H] を [math: -h] のヘッセ行列とすると、ラプラス近似により次を得る。
-
 @math
 ```math
 \log p(y \mid M) = \log \int e^{h(\theta)}\, d\theta \approx h(\tilde{\theta}) + \frac{k}{2} \log (2\pi) - \frac{1}{2} \log \det H
 ```
-
 [math: H] はデータ一つあたりのフィッシャー情報行列 [math: I_1] を使って [math: H \approx n I_1] と書けるので、[math: \log \det H = k \log n + \log \det I_1] である。また [math: h(\tilde{\theta})] と最大対数尤度の差は事前密度の対数で、[math: n] によらず有界である。[math: n] に依存しない項をすべて [math: O(1)] にまとめ、全体に [math: -2] を掛ければ主張の式になる。
 :::
 
@@ -280,7 +272,6 @@ LOO を正直に計算するには、模型を [math: n] 回学習し直す必�
 @style definition
 :::
 事後分布についての期待値と分散を [math: \mathbb{E}_{\text{post}}]、[math: \operatorname{Var}_{\text{post}}] と書く。次の量を定める。
-
 @math
 ```math
 \begin{align}
@@ -289,7 +280,6 @@ p_{\mathrm{WAIC}} &= \sum_{i=1}^{n} \operatorname{Var}_{\text{post}} \bigl[ \log
 \mathrm{WAIC} &= -2 \left( \mathrm{lppd} - p_{\mathrm{WAIC}} \right) \label{eq-comp-waic}
 \end{align}
 ```
-
 [math: \mathrm{lppd}] を対数点ごと予測密度、[math: p_{\mathrm{WAIC}}] を実効パラメータ数という。
 :::
 

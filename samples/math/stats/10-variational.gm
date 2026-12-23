@@ -25,12 +25,10 @@
 @style proof
 :::
 [math: \log] は上に凸なので、イェンセンの不等式から次が成り立つ。
-
 @math
 ```math
 -\mathrm{KL}(q \,\|\, p) = \mathbb{E}_q\!\left[ \log \frac{p(\theta)}{q(\theta)} \right] \le \log \mathbb{E}_q\!\left[ \frac{p(\theta)}{q(\theta)} \right] = \log \int p(\theta)\, d\theta \le \log 1 = 0
 ```
-
 等号が成り立つのは、[math: p(\theta)/q(\theta)] が [math: q] のもとで定数のときであり、両方が確率密度であることからその定数は [math: 1] である。
 :::
 
@@ -39,11 +37,7 @@ KL 情報量は距離ではない。とくに [math: \mathrm{KL}(q \,\|\, p)] �
 @label ex-vi-asym
 @style example
 :::
-二つの山をもつ分布 [math: p(\theta) = \tfrac{1}{2}\mathcal{N}(\theta \mid -2, 0{.}7^2) + \tfrac{1}{2}\mathcal{N}(\theta \mid 2, 0{.}7^2)] を、一つの正規分布 [math: q = \mathcal{N}(m, s^2)] で近似する。
-
-[math: \mathrm{KL}(p \,\|\, q)] を最小にする [math: q] は、[math: p] と平均と分散が一致する正規分布である（演習問題 2）。平均は [math: 0]、分散は [math: 0{.}7^2 + 2^2 = 4{.}49] なので、[math: q = \mathcal{N}(0, 2{.}12^2)] となり、二つの山をまとめて覆う。
-
-[math: \mathrm{KL}(q \,\|\, p)] を数値的に最小にすると、[math: m = 1{.}98]、[math: s = 0{.}73] となり、[math: q] は片方の山だけにはまる。最小値は [math: 0{.}686] で、[math: \log 2 \approx 0{.}693] に近い。山の片方を丸ごと無視したことの代価が、ほぼ [math: \log 2] なのである。
+二つの山をもつ分布 [math: p(\theta) = \tfrac{1}{2}\mathcal{N}(\theta \mid -2, 0{.}7^2) + \tfrac{1}{2}\mathcal{N}(\theta \mid 2, 0{.}7^2)] を、一つの正規分布 [math: q = \mathcal{N}(m, s^2)] で近似する。[math: \mathrm{KL}(p \,\|\, q)] を最小にする [math: q] は、[math: p] と平均と分散が一致する正規分布である（演習問題 2）。平均は [math: 0]、分散は [math: 0{.}7^2 + 2^2 = 4{.}49] なので、[math: q = \mathcal{N}(0, 2{.}12^2)] となり、二つの山をまとめて覆う。[math: \mathrm{KL}(q \,\|\, p)] を数値的に最小にすると、[math: m = 1{.}98]、[math: s = 0{.}73] となり、[math: q] は片方の山だけにはまる。最小値は [math: 0{.}686] で、[math: \log 2 \approx 0{.}693] に近い。山の片方を丸ごと無視したことの代価が、ほぼ [math: \log 2] なのである。
 :::
 
 @label fig-vi-asym
@@ -84,7 +78,6 @@ KL 情報量は距離ではない。とくに [math: \mathrm{KL}(q \,\|\, p)] �
 @style proof
 :::
 [math: p(y, \theta) = p(\theta \mid y)\, p(y)] を式 [ref-number eq-vi-elbo] に代入する。
-
 @math
 ```math
 \begin{align*}
@@ -92,7 +85,6 @@ KL 情報量は距離ではない。とくに [math: \mathrm{KL}(q \,\|\, p)] �
 &= \log p(y) - \mathbb{E}_q\!\left[ \log \frac{q(\theta)}{p(\theta \mid y)} \right] = \log p(y) - \mathrm{KL}\bigl(q \,\|\, p(\cdot \mid y)\bigr)
 \end{align*}
 ```
-
 ここで [math: \log p(y)] は [math: \theta] によらないので、期待値の外に出せることを使った。移項すれば式 [ref-number eq-vi-decomp] を得る。
 :::
 
@@ -145,7 +137,6 @@ q_j^{*}(\theta_j) \propto \exp\Bigl( \mathbb{E}_{-j}\bigl[ \log p(y, \theta) \bi
 @style proof
 :::
 [math: q_j] にかかわる項だけを取り出すと、ELBO は次のように書ける。[math: \tilde{p}_j(\theta_j)] は式 [ref-number eq-vi-opt] の右辺を正規化した密度、[math: c] は [math: q_j] によらない定数である。
-
 @math
 ```math
 \begin{align*}
@@ -153,7 +144,6 @@ q_j^{*}(\theta_j) \propto \exp\Bigl( \mathbb{E}_{-j}\bigl[ \log p(y, \theta) \bi
 &= -\mathrm{KL}\bigl(q_j \,\|\, \tilde{p}_j\bigr) + c'
 \end{align*}
 ```
-
 定理 [ref-number thm-vi-gibbs] より、これを最大にするのは [math: q_j = \tilde{p}_j] である。
 :::
 

@@ -34,9 +34,8 @@
 :::
 次の (a) と (b) は同値である。
 
-(a) 選択公理が成り立つ。
-
-(b) すべての全射は右逆を持つ。
+- (a) 選択公理が成り立つ。
+- (b) すべての全射は右逆を持つ。
 :::
 
 @style proof
@@ -62,9 +61,7 @@ E = \{\, (i, a) \mid i \in I,\ a \in A_i \,\}, \qquad p(i, a) = i \label{eq-ac-t
 @label def-ac-inductive
 @style definition
 :::
-[math: (P, \leq)] を半順序集合とする。部分集合 [math: L \subseteq P] のどの二つの要素も比較可能であるとき、[math: L] を[strong: 鎖]という。[math: x \in P] がすべての [math: y \in L] について [math: y \leq x] を満たすとき、[math: x] を [math: L] の[strong: 上界]という。
-
-[math: m \in P] について、[math: m \leq x] となる [math: x \in P] が [math: m] 自身のほかに無いとき、[math: m] を[strong: 極大元]という。[math: P] のすべての鎖が [math: P] の中に上界を持つとき、[math: P] は[strong: 帰納的]であるという。
+[math: (P, \leq)] を半順序集合とする。部分集合 [math: L \subseteq P] のどの二つの要素も比較可能であるとき、[math: L] を[strong: 鎖]という。[math: x \in P] がすべての [math: y \in L] について [math: y \leq x] を満たすとき、[math: x] を [math: L] の[strong: 上界]という。[math: m \in P] について、[math: m \leq x] となる [math: x \in P] が [math: m] 自身のほかに無いとき、[math: m] を[strong: 極大元]という。[math: P] のすべての鎖が [math: P] の中に上界を持つとき、[math: P] は[strong: 帰納的]であるという。
 :::
 
 空集合も鎖であり、その上界は [math: P] の任意の要素である。したがって帰納的な順序集合は空でない。極大元は最大元と違い、すべての要素より大きいとは限らない。自分より真に大きい要素が無いというだけである。
@@ -158,12 +155,10 @@ T' = T \cup \{\, (x, y) \mid (x, a) \in T,\ (b, y) \in T \,\} \label{eq-ac-exten
 @style definition
 :::
 全順序集合 [math: (W, \le)] で、空でないどの部分集合も最小元を持つものを[strong: 整列集合]といい、その順序を[strong: 整列順序]という。[math: a \in W] に対し、[math: a] より真に小さい要素の集合
-
 @math
 ```math
 W_a = \{\, x \in W \mid x < a \,\} \label{eq-ac-segment}
 ```
-
 を、[math: a] で定まる [math: W] の[strong: 切片]という。
 :::
 
@@ -204,7 +199,6 @@ W_a = \{\, x \in W \mid x < a \,\} \label{eq-ac-segment}
 @style example
 :::
 自然数の全体 [math: \omega = \{0, 1, 2, \ldots\}] は順序数である。集合としては [math: \mathbb{N}] そのものであり、順序数として見るときに [math: \omega] と書く。[math: \omega + 1 = \omega \cup \{\omega\}] も順序数であり、その要素は [math: 0 < 1 < 2 < \cdots < \omega] と並ぶ。同じ操作を続けて [math: \omega + 2, \omega + 3, \ldots] が得られ、それらをすべて集めると、次の式の [math: \omega \cdot 2] になる。さらに [math: \omega \cdot 3, \omega \cdot 4, \ldots] を同様に作り、それらを集めたものが [math: \omega^{2}] である。
-
 @math
 ```math
 \begin{align}
@@ -212,7 +206,6 @@ W_a = \{\, x \in W \mid x < a \,\} \label{eq-ac-segment}
 \omega^{2} &= \bigcup_{n \in \omega} \omega \cdot n \label{eq-ac-omegasq}
 \end{align}
 ```
-
 [math: \omega \cdot 2] は [math: \mathbb{N}] を二つ続けて並べた順序と順序同型である。[math: \omega^{2}] は、[math: (m, n) < (m', n')] を「[math: m < m']、または [math: m = m'] かつ [math: n < n']」で定めた [math: \mathbb{N} \times \mathbb{N}] の辞書式順序と順序同型である。
 :::
 
@@ -258,12 +251,10 @@ W_a = \{\, x \in W \mid x < a \,\} \label{eq-ac-segment}
 @style theorem
 :::
 （[strong: 超限帰納法]）[math: W] を整列集合とし、[math: S \subseteq W] とする。すべての [math: a \in W] について
-
 @math
 ```math
 W_a \subseteq S \implies a \in S \label{eq-ac-tfi}
 ```
-
 が成り立つなら、[math: S = W] である。
 :::
 
@@ -306,12 +297,10 @@ W_a \subseteq S \implies a \in S \label{eq-ac-tfi}
 @style theorem
 :::
 （[strong: 超限再帰]）[math: W] を整列集合、[math: X] を集合とする。各 [math: a \in W] と各写像 [math: h \colon W_a \to X] に [math: X] の要素 [math: G(a, h)] を対応させる規則 [math: G] が与えられているとする。このとき、すべての [math: a \in W] について
-
 @math
 ```math
 F(a) = G\bigl(a,\ F|_{W_a}\bigr) \label{eq-ac-recursion}
 ```
-
 を満たす写像 [math: F \colon W \to X] がただ一つ存在する。
 :::
 
@@ -341,12 +330,10 @@ g\bigl(F(\beta)\bigr) & (\alpha = \beta + 1) \\
 @style example
 :::
 順序数 [math: \alpha] を固定し、順序数の和 [math: \alpha + \beta] を [math: \beta] についての超限再帰で定める。
-
 @math
 ```math
 \alpha + 0 = \alpha, \qquad \alpha + (\beta + 1) = (\alpha + \beta) + 1, \qquad \alpha + \lambda = \bigcup_{\beta < \lambda} (\alpha + \beta) \label{eq-ac-addition}
 ```
-
 ここで [math: \lambda] は極限順序数である。[math: \beta = 0] とおくと [math: \alpha + 1 = \alpha \cup \{\alpha\}] となり、式 [ref-number eq-ac-successor] の記号と一致する。[math: \omega + \omega = \bigcup_{n \in \omega} (\omega + n)] は式 [ref-number eq-ac-omega2] の [math: \omega \cdot 2] に等しい。一方、[math: 1 + \omega = \bigcup_{n \in \omega} (1 + n) = \omega] であり、[math: \omega + 1 \neq \omega] なので、順序数の和は交換法則を満たさない。
 :::
 

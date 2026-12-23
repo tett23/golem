@@ -104,22 +104,18 @@ A = \bigl((P \to Q) \land (Q \to R)\bigr) \to (P \to R) \label{eq-prop-syllogism
 @style theorem
 :::
 任意の論理式 [math: P], [math: Q], [math: R] について、次が成り立つ。
-
 @math
 ```math
 \neg \neg P \equiv P \label{eq-prop-double-negation}
 ```
-
 @math
 ```math
 \neg (P \land Q) \equiv \neg P \lor \neg Q, \qquad \neg (P \lor Q) \equiv \neg P \land \neg Q \label{eq-prop-demorgan}
 ```
-
 @math
 ```math
 P \land (Q \lor R) \equiv (P \land Q) \lor (P \land R), \qquad P \lor (Q \land R) \equiv (P \lor Q) \land (P \lor R) \label{eq-prop-distributive}
 ```
-
 さらに、[math: \land] と [math: \lor] はそれぞれ交換律と結合律を満たし、[math: P \land P \equiv P] と [math: P \lor P \equiv P]（べき等律）が成り立つ。
 :::
 
@@ -138,7 +134,6 @@ P \land (Q \lor R) \equiv (P \land Q) \lor (P \land R), \qquad P \lor (Q \land R
 @style proposition
 :::
 任意の論理式 [math: P], [math: Q] について、次が成り立つ。
-
 @math
 ```math
 \begin{align}
@@ -148,7 +143,6 @@ P \land \neg P &\equiv \bot, & P \lor \neg P &\equiv \top \label{eq-prop-complem
 P \land (P \lor Q) &\equiv P, & P \lor (P \land Q) &\equiv P \label{eq-prop-absorption}
 \end{align}
 ```
-
 式 [ref-number eq-prop-identity] を単位律、式 [ref-number eq-prop-domination] を零律、式 [ref-number eq-prop-complement] を補元律、式 [ref-number eq-prop-absorption] を吸収律という。
 :::
 
@@ -161,7 +155,6 @@ P \land (P \lor Q) &\equiv P, & P \lor (P \land Q) &\equiv P \label{eq-prop-abso
 @style example
 :::
 [math: (P \land Q) \lor (P \land \neg Q)] は [math: P] と同値である。
-
 @math
 ```math
 \begin{align*}
@@ -170,7 +163,6 @@ P \land (P \lor Q) &\equiv P, & P \lor (P \land Q) &\equiv P \label{eq-prop-abso
 &\equiv P && \text{（単位律）}
 \end{align*}
 ```
-
 一行めでは、分配法則を右辺から左辺の向きに使っている。
 :::
 
@@ -217,9 +209,7 @@ P \to Q &\equiv \neg P \lor Q \notag \\
 @label def-prop-normal-forms
 @style definition
 :::
-命題変数か、その否定を[strong: リテラル]という。リテラルをいくつか [math: \land] で結んだものを[strong: 連言節]、[math: \lor] で結んだものを[strong: 選言節]という。
-
-連言節をいくつか [math: \lor] で結んだ論理式を[strong: 選言標準形]という。選言節をいくつか [math: \land] で結んだ論理式を[strong: 連言標準形]という。
+命題変数か、その否定を[strong: リテラル]という。リテラルをいくつか [math: \land] で結んだものを[strong: 連言節]、[math: \lor] で結んだものを[strong: 選言節]という。連言節をいくつか [math: \lor] で結んだ論理式を[strong: 選言標準形]という。選言節をいくつか [math: \land] で結んだ論理式を[strong: 連言標準形]という。
 :::
 
 たとえば [math: (P \land \neg Q) \lor (\neg P \land Q \land R)] は選言標準形であり、[math: (P \lor Q) \land (\neg P \lor R)] は連言標準形である。
@@ -254,12 +244,10 @@ P \to Q &\equiv \neg P \lor Q \notag \\
 @style example
 :::
 表 [ref-number tab-prop-dnf] で値が [math: \top] の行は二行め、三行め、五行めである。定理 [ref-number thm-prop-dnf] の証明の手順に従うと、次の選言標準形が得られる。
-
 @math
 ```math
 F \equiv (P \land Q \land \neg R) \lor (P \land \neg Q \land R) \lor (\neg P \land Q \land R) \label{eq-prop-dnf-example}
 ```
-
 右辺の三つの連言節は、それぞれ表の二行め、三行め、五行めでだけ真になる。
 :::
 
@@ -388,7 +376,6 @@ F &\equiv (\neg P \lor \neg Q \lor \neg R) \land (\neg P \lor Q \lor R) \land (P
 @style proposition
 :::
 [math: \{\uparrow\}] は完全な結合子系である。実際、次が成り立つ。
-
 @math
 ```math
 \begin{aligned}
@@ -396,7 +383,6 @@ F &\equiv (\neg P \lor \neg Q \lor \neg R) \land (\neg P \lor Q \lor R) \land (P
 P \land Q &\equiv (P \uparrow Q) \uparrow (P \uparrow Q)
 \end{aligned} \label{eq-prop-nand}
 ```
-
 これと命題 [ref-number prop-prop-complete] から結論が従う。
 :::
 

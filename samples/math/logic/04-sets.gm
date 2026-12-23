@@ -216,7 +216,6 @@ A \cup (B \cap C) &= (A \cup B) \cap (A \cup C) \label{eq-sets-dist2} \\
 @style proof
 :::
 一つめを、命題 [ref-number prop-sets-ext] に従って二つの包含に分けずに、同値の連鎖で示す。[math: x \in U] について次が成り立つ。
-
 @math
 ```math
 \begin{align*}
@@ -225,7 +224,6 @@ x \in (A \cup B)^{c} &\iff \neg (x \in A \lor x \in B) \\
 &\iff x \in A^{c} \cap B^{c}
 \end{align*}
 ```
-
 二行めで第 [ref-number ch-prop] 章のド・モルガンの法則を使った。二つめも、[math: \land] と [math: \lor] を入れ替えて同じように示せる。
 :::
 
@@ -236,7 +234,6 @@ x \in (A \cup B)^{c} &\iff \neg (x \in A \lor x \in B) \\
 @style example
 :::
 [math: (A \cap B) \cup (A \cap B^{c}) = A] を、定理 [ref-number thm-sets-laws] の等式だけを使って示す。
-
 @math
 ```math
 \begin{align*}
@@ -244,7 +241,6 @@ x \in (A \cup B)^{c} &\iff \neg (x \in A \lor x \in B) \\
 &= A \cap U = A
 \end{align*}
 ```
-
 一行めは式 [ref-number eq-sets-dist1] を右から左に読んだものであり、二行めは [math: B \cup B^{c} = U] による。
 :::
 
@@ -320,12 +316,10 @@ x \in (A \cup B)^{c} &\iff \neg (x \in A \lor x \in B) \\
 @style example
 :::
 正の整数 [math: n] に対して、実数の区間 [math: A_n = \{\, x \in \mathbb{R} \mid 0 < x < 1/n \,\}] を考える。このとき次が成り立つ。
-
 @math
 ```math
 \bigcup_{n=1}^{\infty} A_n = A_1, \qquad \bigcap_{n=1}^{\infty} A_n = \emptyset
 ```
-
 二つめは、どの正の実数 [math: x] に対しても [math: 1/n \le x] となる [math: n] がある（アルキメデスの性質）ことから従う。区間は一つずつ空でないのに、すべての共通部分は空になる。
 :::
 

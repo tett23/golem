@@ -41,14 +41,12 @@ M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \Lambda \alpha.\, M \mid M\,
 @style definition
 :::
 System F の型付け規則は、T‐Var、T‐Abs、T‐App に次の二つを加えたものである。
-
 @math
 ```math
 \dfrac{\Gamma, \alpha \vdash M : A}{\Gamma \vdash \Lambda \alpha.\, M : \forall \alpha.\, A}\;\mathsf{T‐TAbs}
 \qquad
 \dfrac{\Gamma \vdash M : \forall \alpha.\, A}{\Gamma \vdash M\, [B] : A[\alpha := B]}\;\mathsf{T‐TApp}
 ```
-
 T‐TAbs では、[math: \alpha] が [math: \Gamma] に現れないことを条件とする。必要なら束縛された [math: \alpha] の名前を付け替える。
 :::
 
@@ -65,19 +63,15 @@ T‐TAbs の条件は重要である。[math: \Gamma] がすでに [math: \alpha
 @style example
 :::
 多相の恒等関数 [math: \mathsf{id} = \Lambda \alpha.\, \lambda x{:}\alpha.\, x] の導出木は次のとおりである。
-
 @math
 ```math
 \dfrac{\dfrac{\dfrac{x : \alpha \in (\alpha, x : \alpha)}{\alpha, x : \alpha \vdash x : \alpha}\;\mathsf{T‐Var}}{\alpha \vdash \lambda x{:}\alpha.\, x : \alpha \to \alpha}\;\mathsf{T‐Abs}}{\vdash \Lambda \alpha.\, \lambda x{:}\alpha.\, x : \forall \alpha.\, \alpha \to \alpha}\;\mathsf{T‐TAbs}
 ```
-
 この導出を [math: \mathcal{D}_{\mathsf{id}}] とおく。[math: \mathsf{id}] を [math: \mathsf{Bool}] で使うには、型 [math: \mathsf{Bool}] を渡してから値を渡す。
-
 @math
 ```math
 \dfrac{\dfrac{\dfrac{\mathcal{D}_{\mathsf{id}}}{\vdash \mathsf{id} : \forall \alpha.\, \alpha \to \alpha}}{\vdash \mathsf{id}\, [\mathsf{Bool}] : \mathsf{Bool} \to \mathsf{Bool}}\;\mathsf{T‐TApp} \qquad \dfrac{}{\vdash \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐True}}{\vdash \mathsf{id}\, [\mathsf{Bool}]\, \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐App}
 ```
-
 評価は [math: \mathsf{id}\, [\mathsf{Bool}]\, \mathsf{true} \to_\beta (\lambda x{:}\mathsf{Bool}.\, x)\, \mathsf{true} \to_\beta \mathsf{true}] と進む。[math: \mathsf{id}\, [\mathsf{Nat}]\, \mathsf{0}] も同じ [math: \mathsf{id}] から型がつく。
 :::
 
@@ -100,14 +94,12 @@ System F では、真偽値や自然数を基本型として持たなくても�
 @style definition
 :::
 真偽値の型と自然数の型を次のように定める。
-
 @math
 ```math
 \mathsf{Bool}_F = \forall \alpha.\, \alpha \to \alpha \to \alpha
 \qquad
 \mathsf{Nat}_F = \forall \alpha.\, (\alpha \to \alpha) \to \alpha \to \alpha
 ```
-
 真偽値は [math: \mathsf{tt} = \Lambda \alpha.\, \lambda t{:}\alpha.\, \lambda f{:}\alpha.\, t] と [math: \mathsf{ff} = \Lambda \alpha.\, \lambda t{:}\alpha.\, \lambda f{:}\alpha.\, f] で表す。自然数 [math: n] は [math: c_n = \Lambda \alpha.\, \lambda s{:}\alpha \to \alpha.\, \lambda z{:}\alpha.\, s^n\, z] で表す。ここで [math: s^n\, z] は [math: z] に [math: s] を [math: n] 回適用した項 [math: s\, (s\, (\cdots (s\, z) \cdots))] である。
 :::
 
@@ -208,21 +200,16 @@ HM‐Abs の仮定 [math: x : \tau_1] が単相型であり、HM‐Let の仮定
 @style example
 :::
 [math: \mathsf{let}\ i = \lambda x.\, x\ \mathsf{in}\ i\, i] に型をつける。まず [math: \lambda x.\, x] を一般化する導出木 [math: \mathcal{D}_4] を作る。文脈が空なので HM‐Gen の条件は満たされる。
-
 @math
 ```math
 \mathcal{D}_4 =\ \dfrac{\dfrac{\dfrac{}{x : \alpha \vdash x : \alpha}\;\mathsf{HM‐Var}}{\vdash \lambda x.\, x : \alpha \to \alpha}\;\mathsf{HM‐Abs}}{\vdash \lambda x.\, x : \forall \alpha.\, \alpha \to \alpha}\;\mathsf{HM‐Gen}
 ```
-
 型スキーム [math: \forall \alpha.\, \alpha \to \alpha] を [math: \sigma_I]、文脈 [math: i : \sigma_I] を [math: \Gamma_i] とおく。本体では [math: i] を二回、別の型に具体化する。左の [math: i] では [math: \alpha := \beta \to \beta]、右の [math: i] では [math: \alpha := \beta] である。次の導出木を [math: \mathcal{D}_5] とおく。
-
 @math
 ```math
 \dfrac{\dfrac{\dfrac{}{\Gamma_i \vdash i : \sigma_I}\;\mathsf{HM‐Var}}{\Gamma_i \vdash i : (\beta \to \beta) \to (\beta \to \beta)}\;\mathsf{HM‐Inst} \quad \dfrac{\dfrac{}{\Gamma_i \vdash i : \sigma_I}\;\mathsf{HM‐Var}}{\Gamma_i \vdash i : \beta \to \beta}\;\mathsf{HM‐Inst}}{\Gamma_i \vdash i\, i : \beta \to \beta}\;\mathsf{HM‐App}
 ```
-
 二つを HM‐Let でつなぐと、項全体の型 [math: \beta \to \beta] が得られる。最後に HM‐Gen を使えば [math: \forall \beta.\, \beta \to \beta] にもなる。
-
 @math
 ```math
 \dfrac{\dfrac{\mathcal{D}_4}{\vdash \lambda x.\, x : \forall \alpha.\, \alpha \to \alpha} \qquad \dfrac{\mathcal{D}_5}{\Gamma_i \vdash i\, i : \beta \to \beta}}{\vdash \mathsf{let}\ i = \lambda x.\, x\ \mathsf{in}\ i\, i : \beta \to \beta}\;\mathsf{HM‐Let}

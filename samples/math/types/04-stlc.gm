@@ -9,7 +9,6 @@
 @style definition
 :::
 [strong: 型]と[strong: 項]を、次のように定義する。
-
 @math
 ```math
 \begin{aligned}
@@ -18,7 +17,6 @@ M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \mathsf{true} \mid \mathsf{f
 &\phantom{::=}\ \mid \mathsf{0} \mid \mathsf{succ}\ M \mid \mathsf{pred}\ M \mid \mathsf{iszero}\ M
 \end{aligned}
 ```
-
 [math: \mathsf{Bool}] と [math: \mathsf{Nat}] を[strong: 基本型]、[math: A \to B] を[strong: 関数型]という。
 :::
 
@@ -32,12 +30,10 @@ M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \mathsf{true} \mid \mathsf{f
 @style definition
 :::
 [strong: 文脈]を、変数と型の組の有限列として定義する。
-
 @math
 ```math
 \Gamma ::= \emptyset \mid \Gamma, x{:}A
 ```
-
 ただし、一つの文脈に同じ変数は二度現れないとする。[math: x{:}A \in \Gamma] は、組 [math: x{:}A] が [math: \Gamma] に現れることを表す。[strong: 型付け判断] [math: \Gamma \vdash M : A] は「文脈 [math: \Gamma] のもとで、項 [math: M] は型 [math: A] を持つ」と読む。[math: \Gamma] が空のときは [math: \vdash M : A] と書く。
 :::
 
@@ -90,14 +86,11 @@ M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \mathsf{true} \mid \mathsf{f
 @style example
 :::
 否定 [math: \mathit{not} = \lambda x{:}\mathsf{Bool}.\, M_0]、ただし [math: M_0 = \mathsf{if}\ x\ \mathsf{then}\ \mathsf{false}\ \mathsf{else}\ \mathsf{true}] の型は [math: \mathsf{Bool} \to \mathsf{Bool}] である。文脈 [math: x{:}\mathsf{Bool}] を [math: \Gamma_1] と略記する。まず本体 [math: M_0] の導出木 [math: \mathcal{D}_0] を作る。
-
 @math
 ```math
 \dfrac{\dfrac{x{:}\mathsf{Bool} \in \Gamma_1}{\Gamma_1 \vdash x : \mathsf{Bool}}\;\mathsf{T‐Var} \quad \dfrac{}{\Gamma_1 \vdash \mathsf{false} : \mathsf{Bool}}\;\mathsf{T‐False} \quad \dfrac{}{\Gamma_1 \vdash \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐True}}{\Gamma_1 \vdash \mathsf{if}\ x\ \mathsf{then}\ \mathsf{false}\ \mathsf{else}\ \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐If}
 ```
-
 これに T‐Abs を一段重ねると、文脈から [math: x{:}\mathsf{Bool}] が外れ、型に [math: \mathsf{Bool} \to] が加わる。
-
 @math
 ```math
 \dfrac{\dfrac{\mathcal{D}_0}{\Gamma_1 \vdash M_0 : \mathsf{Bool}}}{\vdash \lambda x{:}\mathsf{Bool}.\, M_0 : \mathsf{Bool} \to \mathsf{Bool}}\;\mathsf{T‐Abs}
@@ -121,12 +114,10 @@ M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \mathsf{true} \mid \mathsf{f
 @style example
 :::
 [math: \vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ x)) : \mathsf{Nat} \to \mathsf{Bool}] の導出木は、規則が5段重なる一本の柱である。[math: x{:}\mathsf{Nat}] を [math: \Gamma_3] と略記する。
-
 @math
 ```math
 \dfrac{\dfrac{\dfrac{\dfrac{\dfrac{x{:}\mathsf{Nat} \in \Gamma_3}{\Gamma_3 \vdash x : \mathsf{Nat}}\;\mathsf{T‐Var}}{\Gamma_3 \vdash \mathsf{succ}\ x : \mathsf{Nat}}\;\mathsf{T‐Succ}}{\Gamma_3 \vdash \mathsf{pred}\ (\mathsf{succ}\ x) : \mathsf{Nat}}\;\mathsf{T‐Pred}}{\Gamma_3 \vdash \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ x)) : \mathsf{Bool}}\;\mathsf{T‐IsZero}}{\vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ x)) : \mathsf{Nat} \to \mathsf{Bool}}\;\mathsf{T‐Abs}
 ```
-
 型は葉の [math: \mathsf{Nat}] から下へ運ばれ、T‐IsZero で [math: \mathsf{Bool}] に変わり、最後の T‐Abs で関数型になる。
 :::
 
@@ -136,19 +127,15 @@ M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \mathsf{true} \mid \mathsf{f
 @style example
 :::
 [math: \mathit{twice} = \lambda f{:}\mathsf{Nat} \to \mathsf{Nat}.\, \lambda x{:}\mathsf{Nat}.\, f\, (f\, x)] とおく。文脈 [math: f{:}\mathsf{Nat} \to \mathsf{Nat}, x{:}\mathsf{Nat}] を [math: \Gamma_0] と略記し、関数型 [math: \mathsf{Nat} \to \mathsf{Nat}] を [math: N_2] と略記する。本体 [math: f\, (f\, x)] の導出木は、T‐App が二段重なった次の木 [math: \mathcal{D}_2] である。
-
 @math
 ```math
 \dfrac{\dfrac{f{:}N_2 \in \Gamma_0}{\Gamma_0 \vdash f : N_2}\;\mathsf{T‐Var} \quad \dfrac{\dfrac{f{:}N_2 \in \Gamma_0}{\Gamma_0 \vdash f : N_2}\;\mathsf{T‐Var} \quad \dfrac{x{:}\mathsf{Nat} \in \Gamma_0}{\Gamma_0 \vdash x : \mathsf{Nat}}\;\mathsf{T‐Var}}{\Gamma_0 \vdash f\, x : \mathsf{Nat}}\;\mathsf{T‐App}}{\Gamma_0 \vdash f\, (f\, x) : \mathsf{Nat}}\;\mathsf{T‐App}
 ```
-
 その下に T‐Abs を二段重ねて、文脈の [math: x] と [math: f] を順に外すと、[math: \vdash \mathit{twice} : N_2 \to N_2] の導出木が得られる。
-
 @math
 ```math
 \dfrac{\dfrac{\dfrac{\mathcal{D}_2}{\Gamma_0 \vdash f\, (f\, x) : \mathsf{Nat}}}{f{:}N_2 \vdash \lambda x{:}\mathsf{Nat}.\, f\, (f\, x) : N_2}\;\mathsf{T‐Abs}}{\vdash \mathit{twice} : N_2 \to N_2}\;\mathsf{T‐Abs}
 ```
-
 最下段の結論の型 [math: N_2 \to N_2] は、矢印が右に結合するので [math: (\mathsf{Nat} \to \mathsf{Nat}) \to \mathsf{Nat} \to \mathsf{Nat}] である。
 :::
 
@@ -156,12 +143,10 @@ M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \mathsf{true} \mid \mathsf{f
 @style example
 :::
 例 [ref-number ex-st-twice] で得た [math: \vdash \mathit{twice} : N_2 \to N_2] の導出木を [math: \mathcal{D}_1] とおく。[math: \mathit{twice}] に後者関数 [math: S = \lambda y{:}\mathsf{Nat}.\, \mathsf{succ}\ y] を渡した項 [math: \mathit{twice}\, S] の導出木は、[math: \mathcal{D}_1] を部分木として含む。[math: y{:}\mathsf{Nat}] を [math: \Gamma_2] と略記する。
-
 @math
 ```math
 \dfrac{\dfrac{\mathcal{D}_1}{\vdash \mathit{twice} : N_2 \to N_2} \quad \dfrac{\dfrac{\dfrac{y{:}\mathsf{Nat} \in \Gamma_2}{\Gamma_2 \vdash y : \mathsf{Nat}}\;\mathsf{T‐Var}}{\Gamma_2 \vdash \mathsf{succ}\ y : \mathsf{Nat}}\;\mathsf{T‐Succ}}{\vdash S : N_2}\;\mathsf{T‐Abs}}{\vdash \mathit{twice}\, S : N_2}\;\mathsf{T‐App}
 ```
-
 [math: \mathcal{D}_1] を展開すると、根から葉まで規則が6段重なる。この結論と T‐Zero の [math: \vdash \mathsf{0} : \mathsf{Nat}] を T‐App で組めば、[math: \vdash \mathit{twice}\, S\, \mathsf{0} : \mathsf{Nat}] が得られる。
 :::
 
@@ -194,16 +179,13 @@ M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \mathsf{true} \mid \mathsf{f
 @style definition
 :::
 [strong: 値] [math: v] と[strong: 数値] [math: \mathit{nv}] を次のように定める。
-
 @math
 ```math
 v ::= \lambda x{:}A.\, M \mid \mathsf{true} \mid \mathsf{false} \mid \mathit{nv}
 \qquad
 \mathit{nv} ::= \mathsf{0} \mid \mathsf{succ}\ \mathit{nv}
 ```
-
 一段の[strong: 評価] [math: M \longrightarrow M'] を、次の規則で定義する。[math: \longrightarrow] を0回以上繰り返した関係を [math: \longrightarrow^{*}] と書く。関数と条件分岐についての規則は次のとおりである。
-
 @math
 ```math
 \begin{gathered}
@@ -220,9 +202,7 @@ v ::= \lambda x{:}A.\, M \mid \mathsf{true} \mid \mathsf{false} \mid \mathit{nv}
 \dfrac{M \longrightarrow M'}{\mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 \longrightarrow \mathsf{if}\ M'\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2}\;\mathsf{E‐If}
 \end{gathered} \label{eq-st-eval-rules}
 ```
-
 数についての規則は次のとおりである。
-
 @math
 ```math
 \begin{gathered}
@@ -249,7 +229,6 @@ E‐App2 は関数の側が値になってから引数を評価することを�
 @style example
 :::
 [math: \mathit{isone} = \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ x)] とおくと、[math: \mathit{isone}\, (\mathsf{succ}\ \mathsf{0})] は次のように評価される。
-
 @math
 ```math
 \begin{aligned}
@@ -259,9 +238,7 @@ E‐App2 は関数の側が値になってから引数を評価することを�
 &\longrightarrow \mathsf{true} && \mathsf{E‐IsZeroZero}
 \end{aligned}
 ```
-
 二段目は、E‐PredSucc の上に E‐IsZero を重ねた導出木で示される。
-
 @math
 ```math
 \dfrac{\dfrac{}{\mathsf{pred}\ (\mathsf{succ}\ \mathsf{0}) \longrightarrow \mathsf{0}}\;\mathsf{E‐PredSucc}}{\mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ \mathsf{0})) \longrightarrow \mathsf{iszero}\ \mathsf{0}}\;\mathsf{E‐IsZero}

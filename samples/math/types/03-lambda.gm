@@ -9,12 +9,10 @@
 @style definition
 :::
 変数の可算無限集合 [math: V] を固定する。[strong: ラムダ項]（以下、単に項）の集合 [math: \Lambda] を、次の三つの形で帰納的に定義する。
-
 @math
 ```math
 M, N ::= x \mid \lambda x.\, M \mid M\, N \qquad (x \in V)
 ```
-
 [math: x] を[strong: 変数]、[math: \lambda x.\, M] を[strong: 抽象]、[math: M\, N] を[strong: 適用]という。抽象 [math: \lambda x.\, M] の [math: M] を、その抽象の[strong: 本体]という。
 :::
 
@@ -37,7 +35,6 @@ M, N ::= x \mid \lambda x.\, M \mid M\, N \qquad (x \in V)
 @style definition
 :::
 判断 [math: x \in \mathrm{FV}(M)]（[math: x] は [math: M] の[strong: 自由変数]である）を、次の規則で帰納的に定義する。
-
 @math
 ```math
 \begin{gathered}
@@ -50,7 +47,6 @@ M, N ::= x \mid \lambda x.\, M \mid M\, N \qquad (x \in V)
 \dfrac{x \in \mathrm{FV}(N)}{x \in \mathrm{FV}(M\, N)}\;\mathsf{FV‐AppR}
 \end{gathered} \label{eq-la-fv-rules}
 ```
-
 [math: M] の中に現れるが自由でない変数を[strong: 束縛変数]という。自由変数を持たない項を[strong: 閉じた項]という。
 :::
 
@@ -71,7 +67,6 @@ M, N ::= x \mid \lambda x.\, M \mid M\, N \qquad (x \in V)
 @style definition
 :::
 項 [math: M] の自由な [math: x] を [math: N] で置き換えた項 [math: M[x := N]] を、[math: M] の構造について次のように定義する。
-
 @math
 ```math
 \begin{aligned}
@@ -82,7 +77,6 @@ y[x := N] &= y && (y \neq x) \\
 (\lambda y.\, M)[x := N] &= \lambda y.\, M[x := N] && (y \neq x,\ y \notin \mathrm{FV}(N))
 \end{aligned}
 ```
-
 最後の場合で [math: y \in \mathrm{FV}(N)] のときは、先に [math: \lambda y.\, M] を α 変換して、束縛変数を [math: N] にも [math: M] にも現れない名前に替えてから適用する。
 :::
 
@@ -96,7 +90,6 @@ y[x := N] &= y && (y \neq x) \\
 @style definition
 :::
 一段の[strong: β 簡約] [math: M \to_\beta N] を、次の規則で定義する。
-
 @math
 ```math
 \begin{gathered}
@@ -109,7 +102,6 @@ y[x := N] &= y && (y \neq x) \\
 \dfrac{N \to_\beta N'}{M\, N \to_\beta M\, N'}\;\mathsf{R‐AppR}
 \end{gathered} \label{eq-la-beta-rules}
 ```
-
 [math: \to_\beta] を0回以上繰り返した関係を [math: \to_\beta^{*}] と書き、[strong: 多段簡約]という。[math: \to_\beta] と逆向きの [math: \to_\beta] とで生成される同値関係を[strong: β 同値]といい、[math: M =_\beta N] と書く。
 :::
 
@@ -119,12 +111,10 @@ R‐Beta だけが実際に計算し、ほかの三つの規則は「項のど�
 @style example
 :::
 項 [math: \lambda z.\, (\lambda x.\, x)\, ((\lambda y.\, y)\, z)] は二つの β 基を含む。内側の [math: (\lambda y.\, y)\, z] を簡約する一段は、次の導出木で示される。
-
 @math
 ```math
 \dfrac{\dfrac{\dfrac{}{(\lambda y.\, y)\, z \to_\beta z}\;\mathsf{R‐Beta}}{(\lambda x.\, x)\, ((\lambda y.\, y)\, z) \to_\beta (\lambda x.\, x)\, z}\;\mathsf{R‐AppR}}{\lambda z.\, (\lambda x.\, x)\, ((\lambda y.\, y)\, z) \to_\beta \lambda z.\, (\lambda x.\, x)\, z}\;\mathsf{R‐Abs}
 ```
-
 外側の β 基を先に簡約するなら、R‐Beta の上に R‐Abs だけを重ねて [math: \lambda z.\, (\lambda y.\, y)\, z] を得る。どちらの道からも、もう一段で [math: \lambda z.\, z] に着く。
 :::
 

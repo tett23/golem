@@ -50,7 +50,6 @@ S_n^{-1} &= S_0^{-1} + \frac{1}{\sigma^2} X^\top X \label{eq-reg-postcov} \\
 @style proof
 :::
 事後密度の対数を [math: \boldsymbol{\beta}] の関数として書き、[math: \boldsymbol{\beta}] によらない項を定数 [math: C] にまとめる。
-
 @math
 ```math
 \begin{align*}
@@ -59,7 +58,6 @@ S_n^{-1} &= S_0^{-1} + \frac{1}{\sigma^2} X^\top X \label{eq-reg-postcov} \\
 &= -\frac{1}{2} \boldsymbol{\beta}^\top \left( S_0^{-1} + \frac{1}{\sigma^2} X^\top X \right) \boldsymbol{\beta} + \boldsymbol{\beta}^\top \left( S_0^{-1}\mathbf{m}_0 + \frac{1}{\sigma^2} X^\top \mathbf{y} \right) + C'
 \end{align*}
 ```
-
 二次の項の係数行列を [math: S_n^{-1}]、一次の項のベクトルを [math: S_n^{-1}\mathbf{m}_n] とおけば、右辺は [math: -\frac{1}{2}(\boldsymbol{\beta} - \mathbf{m}_n)^\top S_n^{-1} (\boldsymbol{\beta} - \mathbf{m}_n)] に定数を足したものに等しい。[math: S_0^{-1}] が正定値なので [math: S_n^{-1}] も正定値であり、これは [math: \mathcal{N}(\mathbf{m}_n, S_n)] の密度の対数そのものである。平方完成によって正規分布の形が現れ、主張が従う。
 :::
 
@@ -69,9 +67,9 @@ S_n^{-1} &= S_0^{-1} + \frac{1}{\sigma^2} X^\top X \label{eq-reg-postcov} \\
 @style example
 :::
 事前分布を [math: \mathcal{N}(\mathbf{0}, 4 I_2)]、すなわち [math: \beta_0] と [math: \beta_1] が独立に平均 [math: 0]、標準偏差 [math: 2] の正規分布に従うとする。データを前から順に [math: 2] 個、[math: 5] 個、[math: 30] 個使ったときの事後分布を、定理 [ref-number thm-reg-post] で計算した結果が表 [ref-number tab-reg-seq] である。最後の行には、[math: 30] 個すべてを使った最小二乗推定値を並べた。
+:::
 
 データが増えるにつれて事後標準偏差は小さくなり、事後平均は最小二乗推定値に近づく。[math: 2] 個しか使わないときの [math: \beta_0] の事後平均は [math: -0{.}18] と真の値から離れているが、事後標準偏差 [math: 0{.}90] がその不確かさを正直に表している。
-:::
 
 @label tab-reg-seq
 @caption 係数の事後平均と事後標準偏差（括弧内）
@@ -125,12 +123,10 @@ S_n^{-1} &= S_0^{-1} + \frac{1}{\sigma^2} X^\top X \label{eq-reg-postcov} \\
 @style corollary
 :::
 事前分布が [math: \mathcal{N}(\mathbf{0}, \tau^2 I_d)] のとき、[math: \lambda = \sigma^2 / \tau^2] とおけば、事後平均と事後モード（MAP 推定値）はともに次の式で与えられる。
-
 @math
 ```math
 \mathbf{m}_n = (X^\top X + \lambda I_d)^{-1} X^\top \mathbf{y} \label{eq-reg-ridge}
 ```
-
 これは、罰則つきの最小二乗 [math: \lVert \mathbf{y} - X\boldsymbol{\beta} \rVert^2 + \lambda \lVert \boldsymbol{\beta} \rVert^2] を最小にする [math: \boldsymbol{\beta}] に等しい。
 :::
 

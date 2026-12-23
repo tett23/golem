@@ -26,7 +26,6 @@ P(a \le X \le b) = \int_a^b p(x)\, dx \label{eq-dist-density}
 @style definition
 :::
 確率変数 [math: X] の[strong: 期待値]と[strong: 分散]を次で定める。離散型では積分を和に読み替える。
-
 @math
 ```math
 \begin{align}
@@ -34,7 +33,6 @@ P(a \le X \le b) = \int_a^b p(x)\, dx \label{eq-dist-density}
 \operatorname{Var}[X] &= \mathbb{E}\bigl[(X - \mathbb{E}[X])^2\bigr] = \mathbb{E}[X^2] - \mathbb{E}[X]^2 \label{eq-dist-var}
 \end{align}
 ```
-
 分散の平方根 [math: \sqrt{\operatorname{Var}[X]}] を[strong: 標準偏差]という。
 :::
 
@@ -178,12 +176,10 @@ p(y \mid n, \theta) = \binom{n}{y} \theta^{y} (1 - \theta)^{n - y}, \qquad y = 0
 @style proof
 :::
 [math: y] を固定して、二項分布の質量関数を次のように分ける。
-
 @math
 ```math
 \binom{n}{y} \theta_n^{y} (1 - \theta_n)^{n - y} = \frac{\lambda^{y}}{y!} \cdot \frac{n (n-1) \cdots (n-y+1)}{n^{y}} \cdot \left(1 - \frac{\lambda}{n}\right)^{n} \cdot \left(1 - \frac{\lambda}{n}\right)^{-y}
 ```
-
 [math: n \to \infty] のとき、二つめの因子は [math: y] 個の [math: 1] に近い数の積なので [math: 1] に、三つめの因子は [math: e^{-\lambda}] に、四つめの因子は [math: 1] に収束する。したがって全体は [math: \lambda^{y} e^{-\lambda} / y!] に収束する。
 :::
 

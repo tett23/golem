@@ -70,12 +70,10 @@
 @style example
 :::
 整数の集合 [math: \mathbb{Z}] は可算である。[math: 0, -1, 1, -2, 2, \ldots] と並べればよい。式で書けば、次の [math: f] が全単射である。
-
 @math
 ```math
 f(n) = \begin{cases} 2n & (n \geq 0) \\ -2n - 1 & (n < 0) \end{cases} \label{eq-card-z}
 ```
-
 [math: f] は非負の整数を偶数に、負の整数を奇数に一対一に移す。
 :::
 
@@ -253,12 +251,10 @@ f(n) = \begin{cases} 2n & (n \geq 0) \\ -2n - 1 & (n < 0) \end{cases} \label{eq-
 @style proof
 :::
 [math: C_0 = A \setminus g(B)] とし、[math: C_{k+1} = g(f(C_k))] によって [math: C_1, C_2, \ldots] を定める。これらすべての和集合を [math: C] と置く。写像 [math: h \colon A \to B] を次で定める。
-
 @math
 ```math
 h(a) = \begin{cases} f(a) & (a \in C) \\ g^{-1}(a) & (a \notin C) \end{cases} \label{eq-card-bernstein}
 ```
-
 [math: a \notin C] なら [math: a \notin C_0] なので [math: a \in g(B)] であり、[math: g] は単射なので [math: g^{-1}(a)] はただ一つに定まる。[math: h] が単射であることは、[math: f(a) = g^{-1}(a')] で [math: a \in C_k] なら [math: a' = g(f(a)) \in C_{k+1}] となって [math: a' \notin C] に反することから分かる。全射であることは、[math: b \in B] について [math: g(b) \in C] なら [math: g(b) \in C_{k+1}] となる [math: k] があり [math: b \in f(C_k)] となること、[math: g(b) \notin C] なら [math: h(g(b)) = b] となることから分かる。
 :::
 

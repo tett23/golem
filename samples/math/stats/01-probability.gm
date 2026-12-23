@@ -113,12 +113,10 @@ P(A \cap B) = P(A \mid B)\, P(B) = P(B \mid A)\, P(A) \label{eq-prob-product}
 @style theorem
 :::
 [math: B_1, \ldots, B_k] を [math: \Omega] の分割とし、[math: P(A) > 0] とする。このとき、各 [math: j] について次が成り立つ。
-
 @math
 ```math
 P(B_j \mid A) = \frac{P(A \mid B_j)\, P(B_j)}{\sum_{i=1}^{k} P(A \mid B_i)\, P(B_i)} \label{eq-prob-bayes}
 ```
-
 これを[strong: ベイズの定理]という。
 :::
 
