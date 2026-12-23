@@ -120,8 +120,9 @@ tests =
           other -> assertFailure ("unexpected table: " <> show other)
         fst (table "空 $$ の数式") @?= [DiagnosticCode "G02801"]
         case evalWith False (FileId 1) ("@caption 値は $a$\n| a |\n| --- |\n| b |\n") of
-          res | [Block _ _ _ (TableBlock t)] <- docBlocks (erDocument res), Just [Text _ "値は $a$"] <- tableCaption t -> pure ()
-              | otherwise -> assertFailure ("unexpected table: " <> show (erDocument res)),
+          res
+            | [Block _ _ _ (TableBlock t)] <- docBlocks (erDocument res), Just [Text _ "値は $a$"] <- tableCaption t -> pure ()
+            | otherwise -> assertFailure ("unexpected table: " <> show (erDocument res)),
       testCase "root ADR 0642, 0701: tikz fence builds FigureTikz with alt, options, caption and checks missing alt" $ do
         let okSrc = "@label fig-t1\n```tikz alt=\"線\" options=\"scale=2\" caption=\"図の説明\"\n\\draw (0,0) -- (1,0);\n```\n"
             okRes = evalWith True (FileId 1) okSrc
