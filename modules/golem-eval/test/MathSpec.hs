@@ -119,7 +119,7 @@ tests =
               other -> assertFailure ("unexpected caption: " <> show other)
           other -> assertFailure ("unexpected table: " <> show other)
         fst (table "空 $$ の数式") @?= [DiagnosticCode "G02801"]
-        case evalWith False (FileId 1) ("@caption 値は $a$\n| a |\n| --- |\n| b |\n") of
+        case evalWith False (FileId 1) "@caption 値は $a$\n| a |\n| --- |\n| b |\n" of
           res
             | [Block _ _ _ (TableBlock t)] <- docBlocks (erDocument res), Just [Text _ "値は $a$"] <- tableCaption t -> pure ()
             | otherwise -> assertFailure ("unexpected table: " <> show (erDocument res)),
