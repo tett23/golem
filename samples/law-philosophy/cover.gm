@@ -1,7 +1,7 @@
 %% カバー。条文の柱と帯の位置は style.toml の [frames.statute-*] と [paths.cover-*] にある。 %%
 
 @frame cover-title-1
-[style cover-title: 刑法一七五条]
+[style cover-title: 刑法[kern -0.18zw]一[kern -0.28zw]七五条]
 
 @frame cover-title-2
 [style cover-title-small: から考える法哲学入門]
@@ -42,7 +42,7 @@
 [aki 1zw]
 
 @frame cover-title-1
-[style cover-title: 刑法一七五条]
+[style cover-title: 刑法[kern -0.18zw]一[kern -0.28zw]七五条]
 
 @frame cover-title-2
 [style cover-title-small: から考える法哲学入門]

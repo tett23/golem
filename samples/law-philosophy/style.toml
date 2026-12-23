@@ -304,10 +304,12 @@ font = "title"
 size = "56Q"
 color = "ink"
 
+# 字の間を 2H あける。
 [character-styles.cover-title-small]
 font = "title"
 size = "34Q"
 color = "ink"
+tracking = 59
 
 [character-styles.cover-sub]
 font = "body"

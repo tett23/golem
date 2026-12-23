@@ -3,7 +3,7 @@
 @master jacket
 
 @frame title-1
-[style title: 刑法一七五条]
+[style title: 刑法[kern -0.18zw]一[kern -0.28zw]七五条]
 
 @frame title-2
 [style title-small: から考える法哲学入門]
@@ -30,7 +30,7 @@
 [style statute: 録を頒布した者も、同様とする。]
 
 @frame spine-title
-[style spine-title: 刑法一七五条から考える法哲学入門]
+[style spine-title: 刑法[kern -0.12zw]一[kern -0.2zw]七五条][style spine-title-loose: から考える法哲学入門]
 
 @frame spine-foot
 [style spine-foot: Golem samples]

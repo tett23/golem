@@ -72,6 +72,7 @@ color = "ink"
 font = "title"
 size = "34Q"
 color = "ink"
+tracking = 59
 
 [character-styles.credit]
 font = "body"
@@ -82,6 +83,12 @@ color = "ink"
 font = "title"
 size = "26Q"
 color = "ink"
+
+[character-styles.spine-title-loose]
+font = "title"
+size = "26Q"
+color = "ink"
+tracking = 59
 
 [character-styles.spine-foot]
 font = "body"
