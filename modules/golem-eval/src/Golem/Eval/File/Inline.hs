@@ -802,6 +802,7 @@ staticInlineValueDiagnostics ctx sp command args slots
   where
     writtenValue v@(A.Located _ value) = case value of
       A.CommandArg _ -> Left (fontControlDiagnostic (A.locSpan v) "引数の型が不正です")
+      A.CaptionArg _ -> Left (fontControlDiagnostic (A.locSpan v) "引数の型が不正です")
       A.ExprArg (A.Located _ (A.ESymbol name))
         | command == BFontFallback -> Right (Just (FontControlText name))
         | command == BCid, Just font <- keywordAt "font" args, A.locValue font == value -> Right (Just (FontControlText name))
@@ -1706,6 +1707,7 @@ argInlines asp = \case
   A.Word t -> [A.Located asp (A.Text t)]
   A.StringLit t -> [A.Located asp (A.Text t)]
   A.CommandArg i -> [i]
+  A.CaptionArg is -> is
   A.ExprArg e -> [A.Located asp (A.Expr e)]
 
 {- | [index] (root ADR 0511): the term of the main entry in the slot, its
@@ -1919,6 +1921,7 @@ citationKeywordValue ctx signature (asp, nameAt, name, value)
     valueSite at = \case
       A.ExprArg (A.Located valueAt _) -> valueAt
       A.CommandArg (A.Located valueAt _) -> valueAt
+      A.CaptionArg _ -> at
       A.Word word -> mkSpan (spanFile at) (max (spanStart at) (spanEnd at - T.length word)) (spanEnd at)
       A.StringLit _ -> at
 
@@ -2240,6 +2243,7 @@ lineRanges ctx what sp = \case
       Left d -> report d >> pure Nothing
       Right val -> ofValue val
   A.CommandArg _ -> neither ""
+  A.CaptionArg _ -> neither ""
   where
     -- U+0020 spaces only after a comma (ADR 0342)
     ofText t = case traverse rangeItem (afterCommas (T.splitOn "," t)) of

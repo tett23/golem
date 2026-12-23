@@ -325,6 +325,7 @@ normalizeArg (A.Located sp a) = A.Located sp $ case a of
   where
     argV = \case
       A.CommandArg x -> A.CommandArg (nestedInline x)
+      A.CaptionArg xs -> A.CaptionArg (map nestedInline xs)
       v -> v
 
 {- | Every inline sequence of a block with its newlines dropped, except the

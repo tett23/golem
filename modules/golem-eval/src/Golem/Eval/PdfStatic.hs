@@ -102,6 +102,9 @@ pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
       A.Table _ headers rows ->
         concatMap (walkInlines (InlineContext (Just (bcFlow context)) False (Just False))) (headers <> concat rows)
       A.Attributed commands target -> walkRow context commands target
+      -- caption= of a tikz fence (root ADR 0782), as the @caption of a fence
+      A.CodeBlock _ args _ ->
+        walkInlines (InlineContext (Just (bcFlow context)) False Nothing) (concat [is | A.Located _ (A.Keyword _ (A.CaptionArg is)) <- args])
       A.Fenced _ body -> concatMap (walkBlock context) body
       A.Quoted body -> concatMap (walkBlock context) body
       A.ProseFence body -> concatMap (walkBlock context) body

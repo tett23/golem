@@ -337,6 +337,7 @@ occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
     value = \case
       ExprArg e -> expr e
       CommandArg i -> inline i
+      CaptionArg is -> concatMap inline is
       _ -> []
     symbolReference ns (Located sp (ESymbol name))
       | BS.take 1 (BS.drop (spanStart sp) sourceBytes) == ":" =
@@ -2175,6 +2176,7 @@ argumentAt source off (File _ blocks) = listToMaybe (concatMap blockArgs blocks)
     valueArgs = \case
       ExprArg e -> exprArgs e
       CommandArg i -> inlineArgs i
+      CaptionArg is -> concatMap inlineArgs is
       _ -> []
     -- the keyword arguments of the calls of an expression, the inner first
     exprArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []

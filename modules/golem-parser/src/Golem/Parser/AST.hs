@@ -16,6 +16,7 @@ module Golem.Parser.AST
     Inline (..),
     Argument (..),
     ArgValue (..),
+    captionInlines,
     contentVariableName,
     variableReference,
     Expr (..),
@@ -105,7 +106,28 @@ data ArgValue
   | StringLit Text
   | ExprArg (Located Expr)
   | CommandArg (Located Inline)
+  | -- | the text of caption= of a tikz fence, read as that of @caption (root ADR 0782)
+    CaptionArg [Located Inline]
   deriving stock (Eq, Show)
+
+{- | The arguments of @caption as inlines (golem-driver ADR 0023): words
+and strings are text, commands and expressions are themselves, a space
+where the line has space between two arguments.
+-}
+captionInlines :: [Located Argument] -> [Located Inline]
+captionInlines args = concat (zipWith (\prev a -> [space a | Just p <- [prev], spanEnd (locSpan p) < spanStart (locSpan a)] <> one a) (Nothing : map Just args) args)
+  where
+    space (Located asp _) = Located (mkSpan (spanFile asp) (spanStart asp) (spanStart asp)) (Text " ")
+    one (Located asp a) = case a of
+      Positional v -> value asp v
+      Keyword (Located _ k) v -> Located asp (Text (k <> "=")) : value asp v
+      _ -> []
+    value asp = \case
+      Word t -> [Located asp (Text t)]
+      StringLit t -> [Located asp (Text t)]
+      CommandArg i -> [i]
+      CaptionArg is -> is
+      ExprArg e -> [Located asp (Expr e)]
 
 -- | The single, unquoted name of a content declaration (root ADR 0531).
 contentVariableName :: [Located Argument] -> Maybe (Located Name)
@@ -232,4 +254,5 @@ plainEscapesIn p (File fid bs) = File fid (map (fmap block) bs)
       other -> other
     value = \case
       CommandArg i -> CommandArg (fmap inline i)
+      CaptionArg is -> CaptionArg (inlines is)
       other -> other

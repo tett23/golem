@@ -661,5 +661,12 @@ codeTests =
               any (\case Golem.Parser.AST.Located _ (Golem.Parser.AST.MathInline _) -> True; _ -> False) is
             hasInBlock _ = False
         hasMathInline astDisabled @?= False
-        hasMathInline astOn @?= True
+        hasMathInline astOn @?= True,
+      testCase "root ADR 0782 I6: caption text only with math" $ do
+        let src = "```tikz caption=\"$x$\" alt=\"a\"\n```\n"
+            captions on =
+              let (Golem.Parser.AST.File _ bs, _, _) = parseAstWith (ParserOptions on) fid src
+               in [() | Golem.Parser.AST.Located _ (Golem.Parser.AST.CodeBlock _ args _) <- bs, Golem.Parser.AST.Located _ (Golem.Parser.AST.Keyword _ (Golem.Parser.AST.CaptionArg _)) <- args]
+        captions False @?= []
+        captions True @?= [()]
     ]

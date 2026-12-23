@@ -444,6 +444,7 @@ staticChecksOf ctx file one =
     visitArguments = mapM_ $ \(A.Located _ arg) -> case arg of
       A.Positional (A.CommandArg inline) -> visitInlines False [inline]
       A.Keyword _ (A.CommandArg inline) -> visitInlines False [inline]
+      A.Keyword _ (A.CaptionArg inlines) -> visitInlines False inlines
       _ -> pure ()
     checkInlineCall inHeading sp name args slots
       | Just b <- parseBuiltin name, Map.member b (phOverrides (ctxPlugins ctx)) = checkPluginNumbers sp args
@@ -2208,7 +2209,7 @@ applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
       _ -> report (labelDefinitionDiagnostic sp) >> pure (label, body)
     -- the short title: the rest of the line, inlines included, as the text of @caption (docs/markup.md)
     ("toc-title", Heading l a is) -> do
-      t <- evalInlines ctx True (captionInlines args)
+      t <- evalInlines ctx True (A.captionInlines args)
       pure (label, Heading l a {haTocTitle = Just t} is)
     ("number", Heading l a is) -> withNumber $ \n -> Heading l a {haNumber = Just n} is
     ("number", OrderedList (ListItem _ bs : rest)) -> withNumber $ \n -> OrderedList (ListItem (Just n) bs : rest)
@@ -2227,18 +2228,18 @@ applyAttr ctx (label, body) (A.Located sp cmd) = case cmd of
     ("caption", CodeBlock c)
       | null args -> err "G02170" sp "@caption には本文を書きます" >> pure (label, body)
       | otherwise -> do
-          is <- evalInlines ctx False (captionInlines args)
+          is <- evalInlines ctx False (A.captionInlines args)
           pure (label, CodeBlock c {codeCaption = Just is})
     -- the caption of a table, as that of a code block (docs/adr/0262)
     ("caption", TableBlock t)
       | null args -> err "G02170" sp "@caption には本文を書きます" >> pure (label, body)
       | otherwise -> do
-          is <- evalInlines ctx False (captionInlines args)
+          is <- evalInlines ctx False (A.captionInlines args)
           pure (label, TableBlock t {tableCaption = Just is})
     ("caption", FigureBlock f)
       | null args -> err "G02170" sp "@caption には本文を書きます" >> pure (label, body)
       | otherwise -> do
-          is <- evalInlines ctx False (captionInlines args)
+          is <- evalInlines ctx False (A.captionInlines args)
           pure (label, FigureBlock f {figCaption = [Block sp Nothing Nothing (Paragraph Nothing is)]})
     _ -> err "G02013" sp ("@" <> name <> " はこのブロックには付けられません") >> pure (label, body)
     where
@@ -2642,24 +2643,6 @@ mapBlockInlines f = map blk
       Distribute sp w xs -> Distribute sp w (inls xs)
       Boxed sp w xs -> Boxed sp w (inls xs)
       other -> other
-
-{- | The arguments of @caption as inlines (golem-driver ADR 0023): words
-and strings are text, commands and expressions are themselves, a space
-where the line has space between two arguments.
--}
-captionInlines :: [A.Located A.Argument] -> [A.Located A.Inline]
-captionInlines args = concat (zipWith (\prev a -> [space a | Just p <- [prev], spanEnd (A.locSpan p) < spanStart (A.locSpan a)] <> one a) (Nothing : map Just args) args)
-  where
-    space (A.Located asp _) = A.Located (mkSpan (spanFile asp) (spanStart asp) (spanStart asp)) (A.Text " ")
-    one (A.Located asp a) = case a of
-      A.Positional v -> value asp v
-      A.Keyword (A.Located _ k) v -> A.Located asp (A.Text (k <> "=")) : value asp v
-      _ -> []
-    value asp = \case
-      A.Word t -> [A.Located asp (A.Text t)]
-      A.StringLit t -> [A.Located asp (A.Text t)]
-      A.CommandArg i -> [i]
-      A.ExprArg e -> [A.Located asp (A.Expr e)]
 
 {- | The paragraph style of @style: the name, and the keys of its named
 arguments over it (root ADR 0467, 'styleKeys'); G02047 and body when it
@@ -3487,9 +3470,7 @@ tikzFigureBlock ctx sp args ls = do
       mOpts = case keywordAt "options" args of
         Just (A.Located asp v) -> Just (LocatedText asp (argText v))
         Nothing -> Nothing
-      caption = case keywordAt "caption" args of
-        Just (A.Located csp v) -> [Block csp Nothing Nothing (Paragraph Nothing [Text csp (argText v)])]
-        Nothing -> []
+  caption <- concat <$> sequence [readCaption csp ksp v | A.Located csp (A.Keyword (A.Located ksp "caption") v) <- take 1 (filter isCaption args)]
   mapM_ report allErrs
   pure
     [ block sp (FigureBlock (Figure (FigureTikz tikzLines mOpts) Nothing alt wrap (look "width") caption Nothing rotate False outline placement))
@@ -3499,3 +3480,17 @@ tikzFigureBlock ctx sp args ls = do
       not (any fatalFigureDiagnostic indErrs),
       Just alt <- [look "alt"]
     ]
+  where
+    isCaption (A.Located _ a) = case a of
+      A.Keyword (A.Located _ "caption") _ -> True
+      _ -> False
+    -- the text of caption= as that of @caption; an expanded string is text (root ADR 0782)
+    readCaption csp ksp v
+      | emptyCaption v = [] <$ err "G02170" (mkSpan (spanFile csp) (spanEnd ksp + 1) (spanEnd csp)) "caption には本文を書きます"
+      | otherwise = do
+          is <- evalInlines ctx False (A.captionInlines [A.Located csp (A.Positional v)])
+          pure [Block csp Nothing Nothing (Paragraph Nothing is)]
+    emptyCaption = \case
+      A.CaptionArg is -> null is
+      A.StringLit t -> T.null (T.strip t)
+      _ -> False

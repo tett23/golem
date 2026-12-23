@@ -1,7 +1,11 @@
 module MathSpec (tests) where
 
+import Control.Monad (forM_, replicateM)
+import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import Golem.Doc.Cbor (documentTerm, termDocumentE)
 import Golem.Doc.IR
 import Golem.Eval.File.Block (evalFile, styleMathMacroDiags)
@@ -9,7 +13,7 @@ import Golem.Eval.File.Context (EvalContext (..), EvalResult (..))
 import Golem.Math.MathML (Xml (..), mathExprToMathML)
 import Golem.Parser (ParserOptions (..), parseAstWith)
 import Golem.Project.Style.Types (Style (..), defaultStyle)
-import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..))
+import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..), SrcSpan (..))
 import Support (baseCtx)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -119,10 +123,9 @@ tests =
               other -> assertFailure ("unexpected caption: " <> show other)
           other -> assertFailure ("unexpected table: " <> show other)
         fst (table "空 $$ の数式") @?= [DiagnosticCode "G02801"]
-        case evalWith False (FileId 1) ("@caption 値は $a$\n| a |\n| --- |\n| b |\n") of
-          res
-            | [Block _ _ _ (TableBlock t)] <- docBlocks (erDocument res), Just [Text _ "値は $a$"] <- tableCaption t -> pure ()
-            | otherwise -> assertFailure ("unexpected table: " <> show (erDocument res)),
+        case evalWith False (FileId 1) "@caption 値は $a$\n| a |\n| --- |\n| b |\n" of
+          res | [Block _ _ _ (TableBlock t)] <- docBlocks (erDocument res), Just [Text _ "値は $a$"] <- tableCaption t -> pure ()
+              | otherwise -> assertFailure ("unexpected table: " <> show (erDocument res)),
       testCase "root ADR 0642, 0701: tikz fence builds FigureTikz with alt, options, caption and checks missing alt" $ do
         let okSrc = "@label fig-t1\n```tikz alt=\"線\" options=\"scale=2\" caption=\"図の説明\"\n\\draw (0,0) -- (1,0);\n```\n"
             okRes = evalWith True (FileId 1) okSrc
@@ -140,5 +143,81 @@ tests =
         let badSrc = "```tikz\n\\draw (0,0) -- (1,0);\n```\n"
             badRes = evalWith True (FileId 2) badSrc
         map diagCode (erDiagnostics badRes) @?= [DiagnosticCode "G02028"]
-        docBlocks (erDocument badRes) @?= []
+        docBlocks (erDocument badRes) @?= [],
+      testCase "root ADR 0782 I1, I2, I3: the caption of a tikz fence is caption text" $ do
+        let bodyOf value = snd (figureOf ("```tikz caption=\"" <> value <> "\" alt=\"a\"\n```\n"))
+            plain = map erased
+        plain (bodyOf "図の説明") @?= plain [Paragraph Nothing [Text (SrcSpan (FileId 1) 0 0) "図の説明"]]
+        case bodyOf "共通部分 $A \\cap B$（左）" of
+          [Paragraph Nothing [Text _ "共通部分 ", MathInline _ "A \\cap B" _, Text _ "（左）"]] -> pure ()
+          other -> assertFailure ("unexpected caption: " <> show other)
+        forM_ [("値は \\$5", "値は $5"), ("\\\\", "\\"), ("\\\"引用\\\" の例", "\"引用\" の例")] $ \(value, expected) ->
+          plain (bodyOf value) @?= plain [Paragraph Nothing [Text (SrcSpan (FileId 1) 0 0) expected]]
+        case bodyOf "$\\text{\\\"}$" of
+          [Paragraph Nothing [MathInline _ "\\text{\"}" _]] -> pure ()
+          other -> assertFailure ("unexpected caption: " <> show other)
+        case bodyOf "[strong: 太字] と ]" of
+          [Paragraph Nothing [CharStyle _ "strong" [Text _ "太字"], Text _ " と ]"]] -> pure ()
+          other -> assertFailure ("unexpected caption: " <> show other)
+        fst (figureOf "```tikz caption=\"$$\" alt=\"a\"\n```\n") @?= ["G02801"]
+        fst (figureOf "```tikz caption=\"$E[3]$\" alt=\"a\"\n```\n") @?= ["G01021", "G02800"],
+      testCase "root ADR 0782 I2: every short caption is read as that of @caption" $
+        forM_ [T.pack v | n <- [1 .. 4], v <- replicateM n "a $\\[]=:", comparable v] $ \value -> do
+          let (codes, body) = figureOf ("```tikz caption=\"" <> value <> "\" alt=\"a\"\n```\n")
+              (codes', body') = figureOf ("@caption " <> value <> "\n```tikz alt=\"a\"\n```\n")
+          -- a syntax error of the line of @caption can part it from the fence (G02010)
+          assertEqual (show value) (filter (/= "G02010") codes') codes
+          if "G02010" `elem` codes' then pure () else assertEqual (show value) (map erased body') (map erased body),
+      testCase "root ADR 0782 I5: the ranges of the caption are in the value" $ do
+        let value = "日本語の $a$ と $b"
+            before = "前の段落。\n\n```tikz alt=\"a\" caption=\""
+            src = before <> value <> "\"\n```\n"
+            (ast, _, ds) = parseAstWith (ParserOptions True) (FileId 1) src
+            start = utf8 before
+            end = start + utf8 value
+            res = evalFile (baseCtx {ctxFile = FileId 1, ctxMathEnabled = True}) ast
+        map diagCode ds @?= [DiagnosticCode "G02800"]
+        [(spanStart (diagSpan d), spanEnd (diagSpan d)) | d <- ds] @?= [(start + utf8 "日本語の $a$ と ", start + utf8 "日本語の $a$ と $")]
+        case [is | Block _ _ _ (FigureBlock f) <- docBlocks (erDocument res), Block _ _ _ (Paragraph _ is) <- figCaption f] of
+          [[Text s1 "日本語の ", MathInline s2 "a" _, Text s3 " と $b"]] -> do
+            (spanStart s2, spanEnd s2) @?= (start + utf8 "日本語の $", start + utf8 "日本語の $a")
+            forM_ [s1, s2, s3] $ \s -> assertBool (show s) (start <= spanStart s && spanEnd s <= end)
+          other -> assertFailure ("unexpected caption: " <> show other),
+      testCase "root ADR 0782 I4, I7 and the forms of the value" $ do
+        let blocks src = map blockBody (docBlocks (erDocument (evalWith True (FileId 1) src)))
+            fence args = "```tikz alt=\"a\" " <> args <> "\n```\n"
+        [figAlt f | FigureBlock f <- blocks "```tikz alt=\"$x$ \\cap\"\n```\n"] @?= ["$x$ cap"]
+        let captionOf = map erased . snd . figureOf
+            text t = [erased (Paragraph Nothing [Text (SrcSpan (FileId 1) 0 0) t])]
+        captionOf ("@caption 後\n" <> fence "caption=\"前\"") @?= text "後"
+        captionOf (fence "caption=語") @?= text "語"
+        captionOf (fence "caption=[= \"$x$\"]") @?= text "$x$"
+        captionOf (fence "**[{\"caption\": \"$x$\"}]") @?= text "$x$"
+        case snd (figureOf (fence "caption=[strong: $x$]")) of
+          [Paragraph Nothing [CharStyle _ "strong" [MathInline _ "x" _]]] -> pure ()
+          other -> assertFailure ("unexpected caption: " <> show other)
+        forM_ ["", " "] $ \value -> figureOf (fence ("caption=\"" <> value <> "\"")) @?= (["G02170"], [])
     ]
+  where
+    -- the codes of the diagnostics and the bodies of the caption of the one figure
+    figureOf src =
+      let (ast, _, ds) = parseAstWith (ParserOptions True) (FileId 1) src
+          res = evalFile (baseCtx {ctxFile = FileId 1, ctxMathEnabled = True}) ast
+       in ( [code | Diagnostic {diagCode = DiagnosticCode code} <- ds <> erDiagnostics res],
+            concat [map blockBody (figCaption f) | Block _ _ _ (FigureBlock f) <- docBlocks (erDocument res)]
+          )
+    utf8 = BS.length . TE.encodeUtf8
+    -- the shown body without the ranges
+    erased = T.concat . dropRanges . T.splitOn "SrcSpan {" . T.pack . show
+    dropRanges = \case
+      x : xs -> x : map (T.drop 1 . T.dropWhile (/= '}')) xs
+      [] -> []
+    -- not blank, a closed string literal, and every [ closed in the value
+    comparable v = any (/= ' ') v && closed (0 :: Int) v
+    closed depth = \case
+      '\\' : _ : rest -> closed depth rest
+      "\\" -> False
+      '[' : rest -> closed (depth + 1) rest
+      ']' : rest -> closed (max 0 (depth - 1)) rest
+      _ : rest -> closed depth rest
+      [] -> depth == 0
