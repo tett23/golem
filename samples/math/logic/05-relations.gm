@@ -17,12 +17,10 @@
 @style example
 :::
 [math: A = \{1, 2, 3\}] 上の大小関係 [math: <] は、次の三つの組からなる集合である。
-
 @math
 ```math
 {<} = \{(1, 2), (1, 3), (2, 3)\} \subseteq A \times A
 ```
-
 [math: A \times A] の要素は九つあるので、[math: A] 上の関係は全部で [math: 2^{9} = 512] 個ある。空集合 [math: \emptyset] もその一つで、どの組も関係にない関係である。また、[math: \Delta_A = \{\, (a, a) \mid a \in A \,\}] を[strong: 対角線]または相等関係という。
 :::
 
@@ -45,7 +43,6 @@ S \circ R = \{\, (a, c) \in A \times C \mid \exists b \in B,\ (a, b) \in R \land
 @style definition
 :::
 集合 [math: A] 上の関係 [math: R] について、次のように定める。
-
 @math
 ```math
 \begin{align}
@@ -55,7 +52,6 @@ S \circ R = \{\, (a, c) \in A \times C \mid \exists b \in B,\ (a, b) \in R \land
 &\text{反対称的} &&\iff \forall a, b \in A,\ (a \, R \, b \land b \, R \, a) \to a = b \label{eq-rel-antisym}
 \end{align}
 ```
-
 反射的は [math: \Delta_A \subseteq R] と、対称的は [math: R^{-1} \subseteq R] と同値である。
 :::
 
@@ -97,9 +93,9 @@ S \circ R = \{\, (a, c) \in A \times C \mid \exists b \in B,\ (a, b) \in R \land
 - 平面の直線全体の上で、「[math: \ell] と [math: m] が平行であるか一致する」。同値類は、一つの向きを持つ直線全体である。
 - 実数全体 [math: \mathbb{R}] の上で、「[math: x - y] が整数である」。同値類は [math: x + \mathbb{Z} = \{\, x + k \mid k \in \mathbb{Z} \,\}] であり、[math: 0 \le x < 1] の [math: x] で代表できる。
 - 集合 [math: A] の上の相等関係 [math: \Delta_A]。同値類はすべて一元集合 [math: \{a\}] である。
+:::
 
 一方、[math: \mathbb{Z}] 上の「[math: \lvert x - y \rvert \le 1]」は反射的かつ対称的だが推移的ではない。[math: 0] と [math: 1]、[math: 1] と [math: 2] はそれぞれ近いが、[math: 0] と [math: 2] は近くない。「近い」は同値関係にならないのである。
-:::
 
 @label lem-rel-classes
 @style lemma
@@ -131,12 +127,10 @@ S \circ R = \{\, (a, c) \in A \times C \mid \exists b \in B,\ (a, b) \in R \land
 @style definition
 :::
 [math: A] 上の同値関係 [math: \sim] について、同値類全体の集合
-
 @math
 ```math
 A/{\sim} = \{\, [a] \mid a \in A \,\} \label{eq-rel-quotient}
 ```
-
 を、[math: A] の [math: \sim] による[strong: 商集合]という。
 :::
 
@@ -155,8 +149,7 @@ A/{\sim} = \{\, [a] \mid a \in A \,\} \label{eq-rel-quotient}
 
 - [math: \sim] が同値関係なら、[math: A/{\sim}] は [math: A] の分割である。
 - [math: \mathcal{P}] が分割なら、[math: a \approx b \iff \exists P \in \mathcal{P},\ a \in P \land b \in P] で定まる [math: \approx] は同値関係であり、[math: A/{\approx} = \mathcal{P}] である。
-
-さらに、同値関係から分割を作り、その分割から同値関係を作ると、もとの同値関係に戻る。
+- さらに、同値関係から分割を作り、その分割から同値関係を作ると、もとの同値関係に戻る。
 :::
 
 @style proof
@@ -174,16 +167,14 @@ A/{\sim} = \{\, [a] \mid a \in A \,\} \label{eq-rel-quotient}
 @style example
 :::
 [math: X = \mathbb{Z} \times (\mathbb{Z} \setminus \{0\})] の上で、次の関係を考える。
-
 @math
 ```math
 (a, b) \sim (c, d) \iff ad = bc \label{eq-rel-rational}
 ```
-
 [math: (a, b)] を分数 [math: a/b] と読めば、[math: \sim] は「同じ値を表す」という関係である。反射性と対称性は明らかである。推移性を確かめる。[math: (a, b) \sim (c, d)] かつ [math: (c, d) \sim (e, f)] とすると [math: ad = bc] かつ [math: cf = de] である。両辺に [math: f] と [math: b] を掛けて [math: adf = bcf = bde] を得る。[math: d \neq 0] なので [math: af = be] となり、[math: (a, b) \sim (e, f)] が出る。
+:::
 
 この同値関係による商集合 [math: X/{\sim}] が、有理数の集合 [math: \mathbb{Q}] の一つの作り方である。[math: [(1, 2)] = [(2, 4)] = [(-3, -6)]] はどれも同じ有理数 [math: 1/2] を表す。分数の表し方の違いを、同値類が吸収するのである。
-:::
 
 与えられた関係が同値関係でないとき、それを含む最小の同値関係を作りたいことがある。たとえば「[math: a] と [math: b] は直接の知り合いである」という関係から、「知り合いをたどって行き着ける」という同値関係を作る場面である。
 
@@ -329,12 +320,10 @@ a + b \equiv a' + b' \pmod{n}, \qquad ab \equiv a'b' \pmod{n} \label{eq-rel-well
 @style example
 :::
 [math: \mathbb{N} \times \mathbb{N}] の上で、次の関係 [math: \le_{\mathrm{lex}}] を考える。
-
 @math
 ```math
 (a, b) \le_{\mathrm{lex}} (c, d) \iff a < c \lor (a = c \land b \le d) \label{eq-rel-lex}
 ```
-
 まず第一成分で比べ、等しいときだけ第二成分で比べる。辞書で単語を並べるときと同じなので、これを[strong: 辞書式順序]という。辞書式順序は全順序である。たとえば [math: (1, 100) \le_{\mathrm{lex}} (2, 0)] であり、第二成分がいくら大きくても第一成分の差は覆らない。
 :::
 
@@ -356,11 +345,7 @@ a + b \equiv a' + b' \pmod{n}, \qquad ab \equiv a'b' \pmod{n} \label{eq-rel-well
 @label ex-rel-extremal
 @style example
 :::
-図 [ref-number fig-rel-hasse-power] で [math: S = \{\{a\}, \{b\}, \{a, b\}\}] とすると、[math: \{a, b\}] は [math: S] の最大元であり、上界は [math: \{a, b\}] と [math: \{a, b, c\}] の二つ、上限は [math: \{a, b\}] である。一般に [math: \mathcal{P}(X)] の部分集合の族の上限は、合併で与えられる。
-
-図 [ref-number fig-rel-hasse-divisors] で [math: S = \{2, 3, 4, 6\}] とすると、[math: S] の極大元は [math: 4] と [math: 6] の二つであり、最大元は無い。[math: S] の上界は [math: 12] だけなので、[math: \sup S = 12] となるが、[math: 12 \notin S] である。極小元は [math: 2] と [math: 3] で、下限は [math: 1] である。
-
-[math: (\mathbb{Q}, \le)] で [math: S = \{\, x \in \mathbb{Q} \mid x^2 < 2 \,\}] とすると、[math: S] には上界があるが、上限は [math: \mathbb{Q}] の中に無い。
+図 [ref-number fig-rel-hasse-power] で [math: S = \{\{a\}, \{b\}, \{a, b\}\}] とすると、[math: \{a, b\}] は [math: S] の最大元であり、上界は [math: \{a, b\}] と [math: \{a, b, c\}] の二つ、上限は [math: \{a, b\}] である。一般に [math: \mathcal{P}(X)] の部分集合の族の上限は、合併で与えられる。図 [ref-number fig-rel-hasse-divisors] で [math: S = \{2, 3, 4, 6\}] とすると、[math: S] の極大元は [math: 4] と [math: 6] の二つであり、最大元は無い。[math: S] の上界は [math: 12] だけなので、[math: \sup S = 12] となるが、[math: 12 \notin S] である。極小元は [math: 2] と [math: 3] で、下限は [math: 1] である。[math: (\mathbb{Q}, \le)] で [math: S = \{\, x \in \mathbb{Q} \mid x^2 < 2 \,\}] とすると、[math: S] には上界があるが、上限は [math: \mathbb{Q}] の中に無い。
 :::
 
 全順序集合では、極大元は最大元と一致する。比較不能な要素が無いので、「より大きいものが無い」ことが「すべてより大きい」ことに等しくなるからである。極大元の存在は、第 [ref-number ch-choice] 章のツォルンの補題で中心的な役割を果たす。
@@ -392,9 +377,9 @@ a + b \equiv a' + b' \pmod{n}, \qquad ab \equiv a'b' \pmod{n} \label{eq-rel-well
 @style example
 :::
 例 [ref-number ex-rel-lex] の辞書式順序 [math: \le_{\mathrm{lex}}] で、[math: \mathbb{N} \times \mathbb{N}] は整列集合になる。空でない [math: S \subseteq \mathbb{N} \times \mathbb{N}] について、第一成分の集合 [math: \{\, a \mid (a, b) \in S \,\}] の最小元 [math: a_0] を取り、次に [math: \{\, b \mid (a_0, b) \in S \,\}] の最小元 [math: b_0] を取る。[math: (a_0, b_0)] が [math: S] の最小元である。
+:::
 
 この整列集合では、[math: (1, 0)] より小さい要素が [math: (0, 0), (0, 1), (0, 2), \ldots] と無限にある。整列集合でも、ある要素の手前に無限個の要素が並びうる。
-:::
 
 整列順序は、第 [ref-number ch-choice] 章の整列可能定理で再び現れる。
 

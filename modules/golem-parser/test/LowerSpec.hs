@@ -183,6 +183,10 @@ tests =
       escapeTests,
       testCase "comments vanish, proofreading comments stay" $
         paraTexts "本文。%% 消える %%続き。%%= 校正 %%\n" @?= [[Text "本文。続き。", ProofComment "校正"]],
+      testCase "root ADR 0783 I2: the first paragraph of an item ends with its line, before an empty line" $ do
+        let ends src = [spanEnd sp | BulletList its <- ast src, Located sp (Paragraph _) : _ <- its]
+        ends "- a\n\n  b\n" @?= [4]
+        ends "- a\n  b\n  \n\n- c\n" @?= [8, 16],
       testCase "a paragraph of only a comment is dropped" $
         ast "%% メモ %%\n\n本文。\n" @?= [Paragraph [Located (mkSpan fid 14 23) (Text "本文。")]],
       testCase "heading level" $ case ast "## 節の題\n" of

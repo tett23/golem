@@ -19,6 +19,7 @@ module Golem.Typeset.Flow.Units
     dropCapMetrics,
     initialItems,
     unitParaStyle,
+    ownerStyle,
     unitAlign,
     unitSpine,
     unitFitted,
@@ -239,6 +240,8 @@ unitDropLines u = case uKind u of
   UPara _
     | topParagraph u,
       maybe True (== 0) (uStanza u),
+      -- the first text of the paragraph (root ADR 0783)
+      maybe True ppFirst (uPart u),
       Just d <- paraStyle (uStyle u) (uParaStyle u),
       Just n <- psDropLines d,
       isNothing (psFitCharacters d),
@@ -349,6 +352,10 @@ unitParaStyle :: Unit -> Maybe ParaStyleDef
 unitParaStyle u = case uKind u of
   UHeading level _ _ | Just d <- headingParaStyle (uStyle u) level -> Just d {psSize = Just (Abs (lkSize (uLook u)))}
   _ -> paraStyle (uStyle u) (uParaStyle u)
+
+-- | The paragraph style of the paragraph a unit is of: for a formula in a paragraph that of the paragraph, not display-math (root ADR 0783).
+ownerStyle :: Unit -> Maybe T.Text
+ownerStyle u = maybe (uParaStyle u) ppStyle (uPart u)
 
 -- | The alignment of a selected heading style (root ADR 0468).
 unitAlign :: Unit -> A.ParaAlign

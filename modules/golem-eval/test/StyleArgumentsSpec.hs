@@ -132,7 +132,7 @@ tests =
                   c = ctx {ctxFunctions = FunctionTable (Map.singleton "functions/s.emet" ns) False mempty}
                in map diagCodeText (fst (evalSource c "@import functions/s.emet { emit }\n\n@emit\n"))
             tbl r = TableBlock (Table [AlignDefault] [] Nothing False (Just r) [] [[[Text zeroSp "x"]]] Nothing False)
-            thm r = TheoremBlock r (TheoremHead "定理" Nothing False) [Text zeroSp "x"]
+            thm r = TheoremBlock r (TheoremHead (Just (TheoremTitle "定理" Nothing)) False) [Text zeroSp "x"]
             zeroSp = mkSpan (FileId 1) 0 0
         emetReturning (Paragraph (Just "nosuch") [Text zeroSp "x"]) @?= ["G02047"]
         emetReturning (Paragraph (Just (keyed "quote" [("colour", "red")])) [Text zeroSp "x"]) @?= ["G02288"]

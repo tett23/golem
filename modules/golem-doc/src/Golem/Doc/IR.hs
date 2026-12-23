@@ -16,6 +16,7 @@ module Golem.Doc.IR
     MathRow (..),
     MathExpr (..),
     TheoremHead (..),
+    TheoremTitle (..),
     StyleRef (..),
     StyleValue (..),
     styleNamed,
@@ -263,9 +264,16 @@ data MathExpr
 
 -- | The head of a theorem paragraph (root ADR 0700).
 data TheoremHead = TheoremHead
-  { thName :: !Text,
-    thNumber :: !(Maybe Text),
+  { -- | the word and the number of the head; Nothing for a paragraph that goes on with a theorem, which only the assembly makes (root ADR 0783)
+    thTitle :: !(Maybe TheoremTitle),
     thQed :: !Bool
+  }
+  deriving stock (Eq, Show)
+
+-- | The word and the number at the head of a theorem (root ADR 0783).
+data TheoremTitle = TheoremTitle
+  { ttName :: !Text,
+    ttNumber :: !(Maybe Text)
   }
   deriving stock (Eq, Show)
 
@@ -725,6 +733,8 @@ data InlineF r
     Boxed !SrcSpan !InlineBox [InlineF r]
   | -- | an inline math expression (root ADR 0700, root ADR 0723)
     MathInline !SrcSpan !Text !MathExpr
+  | -- | a displayed formula inside a paragraph, with its label, only between the inlines at the top of a paragraph or a theorem paragraph (root ADR 0783)
+    DisplayMath !SrcSpan !(Maybe Text) !MathBlockBody
   | -- | an item of a channel of a plugin (golem-doc ADR 0007)
     ChannelItem !SrcSpan !ChannelItem
   | -- | a link to an external URL, as written (docs/adr ADR 0182)
@@ -1103,6 +1113,7 @@ noRuby = \case
   Distribute s w xs -> Distribute s w <$> traverse noRuby xs
   Boxed s b xs -> Boxed s b <$> traverse noRuby xs
   MathInline s src expr -> Just (MathInline s src expr)
+  DisplayMath s lbl m -> Just (DisplayMath s lbl m)
   ChannelItem s c -> Just (ChannelItem s c)
   Link s u xs -> Link s u <$> traverse noRuby xs
   Lang s l xs -> Lang s l <$> traverse noRuby xs

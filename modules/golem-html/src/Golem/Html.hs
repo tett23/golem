@@ -66,6 +66,7 @@ import Golem.Color qualified as Color
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.FigureWidth (FigureWidth (..), parseCaptionGap, parseFigureWidth)
 import Golem.Doc.IR
+import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
 import Golem.Html.Markup (AttrValue (..), Node (..), Syntax (..), plainAttr)
 import Golem.Html.Markup qualified as M
 import Golem.Length qualified as L
@@ -950,8 +951,8 @@ blockHtml c (Block sp lbl blang body) = case body of
         -- the lines of a paragraph that keeps them, each a span; br is for readers without CSS (docs/adr ADR 0005).
         -- A hard break elsewhere is a br, so that text-indent stays on the first line (docs/adr ADR 0016)
         content
-          | keepsLines c st = intercalate [el "br" [] [], nl] [[el "span" [("class", "line")] (inlines paragraph l)] | l <- splitAtLineBreaks is]
-          | otherwise = inlines paragraph is
+          | keepsLines c st = paragraphNodes (\xs -> intercalate [el "br" [] [], nl] [[el "span" [("class", "line")] (inlines paragraph l)] | l <- splitAtLineBreaks xs]) is
+          | otherwise = paragraphNodes (inlines paragraph) is
         -- a paragraph of a style with opening-indent = "half" that starts with an opening bracket, outside lists, which have no indent (root ADR 0469)
         opening = [("data-opening", "") | cListDepth c == 0, isJust (paraStyleOf c st >>= hpsOpeningHalf), opensWithBracket blang is]
         dropStyle = paraStyleOf c st >>= hpsDropCap
@@ -1108,35 +1109,16 @@ blockHtml c (Block sp lbl blang body) = case body of
     [el "pre" [("role", "img"), ("aria-label", fromMaybe "" (taAlt t)), ("style", "white-space:pre")] [textOf (T.intercalate "\n" (taLines t))], nl]
   HideBlock w h ->
     [el "div" [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)] [], nl]
-  MathBlock m ->
-    case mathBlockRows m of
-      [] -> [el "div" [("class", "equation")] [textOf (mathBlockSource m)], nl]
-      rows ->
-        let maxCols = maximum (1 : map (length . mathRowCells) rows)
-            gridStyle = "grid-template-columns: 1fr repeat(" <> tshow maxCols <> ", auto) 1fr"
-         in [el "div" [("class", "equation"), ("style", gridStyle)] (concatMap mathRowHtml rows), nl]
-    where
-      mathRowHtml r =
-        let cells = [xmlToHtmlNode (MathML.mathExprToMathML True (mathExprToTex cell) cell) | cell <- mathRowCells r]
-            (qedEl, tagEl) = case mathRowTag r of
-              Nothing -> ([], [])
-              Just t -> case T.stripPrefix "\x1d\x25A1" t of
-                Just rest ->
-                  let q = [el "span" [("class", "theorem-qed")] [textOf "□"]]
-                      tagTxt = T.stripPrefix "\x3000" rest
-                   in case tagTxt of
-                        Just tx | not (T.null tx) -> (q, [el "span" [("class", "equation-number")] [textOf tx]])
-                        _ -> (q, [])
-                Nothing ->
-                  let tagTxt = if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
-                   in ([], [el "span" [("class", "equation-number")] [textOf tagTxt]])
-         in [el "div" [("class", "equation-row")] (cells <> qedEl <> tagEl)]
-  TheoremBlock st (TheoremHead name num qed) xs ->
+  MathBlock m -> [displayedMathHtml "div" m, nl]
+  -- a paragraph that goes on with a theorem has no head, and a head before a formula is a line of its own (root ADR 0783)
+  TheoremBlock st (TheoremHead title qed) xs ->
     let nameStyle = Map.findWithDefault "theorem-name" (styleRefName st) (bookTheoremNameStyles (cBook c))
-        headText = name <> maybe "" (" " <>) num
-        headEl = el "span" [("class", "cs-" <> nameStyle)] [textOf headText]
+        headEl t = el "span" [("class", "cs-" <> nameStyle)] [textOf (ttName t <> maybe "" (" " <>) (ttNumber t))]
+        spaced = case xs of
+          DisplayMath {} : _ -> []
+          _ -> [textOf "\x3000"]
         qedEl = [el "span" [("class", "theorem-qed")] [textOf "□"] | qed]
-     in [el "p" [("class", "para-" <> styleRefName st)] (headEl : textOf "\x3000" : inlines c xs <> qedEl), nl]
+     in [el "p" [("class", "para-" <> styleRefName st)] (maybe [] (\t -> headEl t : spaced) title <> paragraphNodes (inlines c) xs <> qedEl), nl]
   where
     separatorStyle align before after = "text-align:" <> align <> ";margin-block-start:" <> tshow before <> "lh;margin-block-end:" <> tshow after <> "lh"
     -- a URL of http or https is a link; another URL is not (golem-doc ADR 0005)
@@ -1152,6 +1134,42 @@ blockHtml c (Block sp lbl blang body) = case body of
     listClass count = case hcLists (cCfg c) of
       Just ls -> [("class", "list-" <> tshow (min depth (count ls)))]
       Nothing -> []
+
+-- | The content of a paragraph: its text, made by the function given, and the formulas between the text (root ADR 0783).
+paragraphNodes :: ([Inline] -> [Node]) -> [Inline] -> [Node]
+paragraphNodes text = concatMap part . paragraphParts
+  where
+    part = \case
+      TextPart xs -> text xs
+      MathPart _ _ m -> [displayedMathHtml "span" m]
+
+{- | A displayed formula as a grid of its rows (root ADR 0643): the elements
+are div for a formula that is a block, and span for one inside a paragraph
+(root ADR 0783).
+-}
+displayedMathHtml :: Text -> MathBlockBody -> Node
+displayedMathHtml tag m = case mathBlockRows m of
+  [] -> el tag [("class", "equation")] [textOf (mathBlockSource m)]
+  rows ->
+    let maxCols = maximum (1 : map (length . mathRowCells) rows)
+        gridStyle = "grid-template-columns: 1fr repeat(" <> tshow maxCols <> ", auto) 1fr"
+     in el tag [("class", "equation"), ("style", gridStyle)] (concatMap mathRowHtml rows)
+  where
+    mathRowHtml r =
+      let cells = [xmlToHtmlNode (MathML.mathExprToMathML True (mathExprToTex cell) cell) | cell <- mathRowCells r]
+          (qedEl, tagEl) = case mathRowTag r of
+            Nothing -> ([], [])
+            Just t -> case T.stripPrefix "\x1d\x25A1" t of
+              Just rest ->
+                let q = [el "span" [("class", "theorem-qed")] [textOf "□"]]
+                    tagTxt = T.stripPrefix "\x3000" rest
+                 in case tagTxt of
+                      Just tx | not (T.null tx) -> (q, [el "span" [("class", "equation-number")] [textOf tx]])
+                      _ -> (q, [])
+              Nothing ->
+                let tagTxt = if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
+                 in ([], [el "span" [("class", "equation-number")] [textOf tagTxt]])
+       in [el tag [("class", "equation-row")] (cells <> qedEl <> tagEl)]
 
 -- | An SVG keeps the rule's physical dash, gap and wave parameters in both writing modes.
 separatorRuleSvg :: Ctx -> SrcSpan -> Text -> Maybe Integer -> Integer -> Maybe Text -> SeparatorStroke -> Node
@@ -1739,6 +1757,8 @@ inlineBody c = \case
   -- the characters of a box of a regex style as written, and its kind (root ADR 0661)
   Boxed _ b xs -> [el "span" [("class", "box"), ("data-box", if ibKind b == BoxTcy then "tcy" else "fit")] (inlines c xs)]
   MathInline _ _ expr -> [xmlToHtmlNode (MathML.mathExprToMathML False (mathExprToTex expr) expr)]
+  -- written by the paragraph it is in (root ADR 0783)
+  DisplayMath _ _ m -> [displayedMathHtml "span" m]
   where
     styled name = case Map.lookup name (cCharStyles c) of
       Nothing -> c
@@ -2228,6 +2248,21 @@ listRules cfg book ls =
     gapAfter m = if fromMaybe (not (endsWithSpacedPunctuation m)) (hlGap ls) then " " else ""
     str t = "\"" <> T.replace "\"" "\\\"" (T.replace "\\" "\\\\" t) <> "\""
 
+-- | Whether a paragraph among the blocks holds a displayed formula (root ADR 0783).
+hasDisplayMath :: Block -> Bool
+hasDisplayMath b = case blockBody b of
+  Paragraph _ is -> any displayed is
+  TheoremBlock _ _ is -> any displayed is
+  BulletList items -> any (any hasDisplayMath . itemBlocks) items
+  OrderedList items -> any (any hasDisplayMath . itemBlocks) items
+  DefList gs -> any (any (any hasDisplayMath) . dgDefs) gs
+  QuoteBlock bs -> any hasDisplayMath bs
+  _ -> False
+  where
+    displayed = \case
+      DisplayMath {} -> True
+      _ -> False
+
 -- | Only books using the new inline forms receive their CSS (root ADR 0380).
 extendedInlineCss :: Book -> [Text]
 extendedInlineCss book
@@ -2320,12 +2355,15 @@ css cfg book =
             ".equation-row > math:first-child { grid-column: 2; }",
             ".equation-number { grid-column: -2 / -1; justify-self: end; }"
           ]
+            -- the indent of the paragraph is not that of the formulas in it (root ADR 0783)
+            <> ["span.equation { text-indent: 0; }" | inParagraph]
         | let hasMathBlock b = case blockBody b of
                 MathBlock _ -> True
                 QuoteBlock bs -> any hasMathBlock bs
                 FrameBlock _ bs -> any hasMathBlock bs
-                _ -> False,
-          any (any hasMathBlock . docBlocks) (bookDocs book)
+                _ -> False
+              inParagraph = any (any hasDisplayMath . docBlocks) (bookDocs book),
+          inParagraph || any (any hasMathBlock . docBlocks) (bookDocs book)
         ]
       -- strong is always written (docs/adr ADR 0005)
       <> [charRule "strong" cs | Just cs <- [Map.lookup "strong" (hcCharStyles cfg)]]

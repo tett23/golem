@@ -430,6 +430,25 @@ callsTests =
           e <- evaluated tmp
           codesIn e @?= ["E06104"]
           [spanStart (diagSpan d) | d <- evDiagnostics e, diagCode d == DiagnosticCode "E06104"] @?= [0],
+      testCase "root ADR 0783 I4: a filter of a .emet keeps the displayed formula of a paragraph and makes one; one in a character style is E06104" $ do
+        let formula = "DisplayMath Nothing \"y\" \"\" [MathRow \"y\" [MathAtom \"y\"] False Nothing Nothing]"
+            filters =
+              "@filter\npub made :: Blocks -> Blocks\nmade bs = bs ++ block::paragraph (inline::text \"前\" ++ ["
+                <> formula
+                <> "])\n\n@filter\npub inside :: Blocks -> Blocks\ninside bs = bs ++ block::paragraph [CharStyle :strong ["
+                <> formula
+                <> "]]\n"
+            evaluatedWith name k =
+              withBook
+                [("a.gm", "# 章\n\n文\n@math\n```math\nx = 1 \\label{eq-x}\n```\n後\n")]
+                [("functions/f.emet", filters)]
+                ("[[filters]]\nfunction = \"functions/f.emet\"\nfilter = \"" <> name <> "\"\nfiles = [\"a.gm\"]\n")
+                (\tmp -> evaluated tmp >>= k)
+            shape e = [[case i of DisplayMath _ _ m -> "$" <> mathBlockSource m; Text _ t -> t; _ -> "?" | i <- is] | Block _ _ _ (Paragraph _ is) <- blocksOf e "a.gm"]
+        evaluatedWith "made" $ \e -> do
+          codesIn e @?= []
+          shape e @?= [["文", "$x = 1 \\label{eq-x}", "後"], ["前", "$y"]]
+        evaluatedWith "inside" $ \e -> codesIn e @?= ["E06104"],
       -- docs/adr ADR 0182
       testCase "a filter of a .emet that makes a link of javascript: is E06104; one of https is a link"
         $ withBook

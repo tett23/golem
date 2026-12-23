@@ -213,7 +213,7 @@ genBlock =
     <*> Gen.maybe genText
     <*> Gen.recursive
       Gen.choice
-      [ Paragraph <$> Gen.maybe genStyleRef <*> inl,
+      [ Paragraph <$> Gen.maybe genStyleRef <*> paragraphInl,
         Heading <$> Gen.int (Range.linear 1 3) <*> attrs <*> inl,
         CodeBlock <$> genCode,
         ChannelOutput <$> Gen.choice [Gen.element [TocOutput 2, IndexOutput, BibliographyOutput], CustomOutput <$> genText <*> Gen.maybe genText],
@@ -236,12 +236,14 @@ genBlock =
         -- a picture drawn with characters, its least scale above 0 and at most 1 (root ADR 0602)
         TextArtBlock <$> (TextArt <$> Gen.list (Range.linear 0 3) genText <*> Gen.maybe genText <*> Gen.maybe genText <*> ((\n d -> fromInteger (min n d) / fromInteger d) <$> Gen.integral (Range.linear 1 12) <*> Gen.integral (Range.linear 1 12))),
         -- a display math block (root ADR 0700)
-        MathBlock <$> (MathBlockBody <$> genText <*> genText <*> Gen.list (Range.linear 1 2) (MathRow <$> genSpan <*> genText <*> Gen.list (Range.linear 1 2) genMathExpr <*> Gen.bool <*> Gen.maybe genText <*> Gen.maybe genText)),
+        MathBlock <$> genMathBlock,
         -- a theorem paragraph (root ADR 0700)
-        TheoremBlock <$> genStyleRef <*> (TheoremHead <$> genText <*> Gen.maybe genText <*> Gen.bool) <*> inl
+        TheoremBlock <$> genStyleRef <*> (TheoremHead . Just <$> (TheoremTitle <$> genText <*> Gen.maybe genText) <*> Gen.bool) <*> paragraphInl
       ]
   where
     inl = Gen.list (Range.linear 0 4) genInline
+    -- the inlines at the top of a paragraph, with displayed formulas among them (root ADR 0783)
+    paragraphInl = Gen.list (Range.linear 0 4) (Gen.frequency [(6, genInline), (1, DisplayMath <$> genSpan <*> Gen.maybe genText <*> genMathBlock)])
     attrs = HeadingAttrs <$> Gen.maybe inl <*> Gen.maybe genNat <*> Gen.bool <*> Gen.bool
 
 {- | A paragraph style (root ADR 0467): a name alone, or a name with keys
@@ -340,6 +342,10 @@ genIndexKind = Gen.choice [pure IndexPoint, pure IndexRangeBegin, pure IndexRang
 
 genRational :: Gen Rational
 genRational = (%) <$> genInt64 <*> Gen.integral (Range.linear 1 (2 ^ (63 :: Int) - 1))
+
+-- | A displayed formula with its rows (root ADR 0700).
+genMathBlock :: Gen MathBlockBody
+genMathBlock = MathBlockBody <$> genText <*> genText <*> Gen.list (Range.linear 1 2) (MathRow <$> genSpan <*> genText <*> Gen.list (Range.linear 1 2) genMathExpr <*> Gen.bool <*> Gen.maybe genText <*> Gen.maybe genText)
 
 genMathExpr :: Gen MathExpr
 genMathExpr =

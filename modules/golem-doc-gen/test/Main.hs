@@ -73,6 +73,7 @@ data InlineKind
   | KDistribute
   | KBoxed
   | KMathInline
+  | KDisplayMath
   | KChannelItem
   | KLink
   | KLang
@@ -141,6 +142,7 @@ inlineKind = \case
   Distribute {} -> KDistribute
   Boxed {} -> KBoxed
   MathInline {} -> KMathInline
+  DisplayMath {} -> KDisplayMath
   ChannelItem {} -> KChannelItem
   Link {} -> KLink
   Lang {} -> KLang
@@ -210,6 +212,7 @@ kinds = foldMap block . docBlocks
       Distribute _ _ is -> inlines is
       Boxed _ _ is -> inlines is
       MathInline {} -> mempty
+      DisplayMath {} -> mempty
       Fill {} -> mempty
       Text {} -> mempty
       Tcy {} -> mempty

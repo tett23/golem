@@ -60,12 +60,10 @@
 @style example
 :::
 [math: \exists y \in \mathbb{Z},\ x = 2y] という論理式で、[math: y] は束縛変数、[math: x] は自由変数である。この論理式は「[math: x] は偶数である」という [math: x] についての述語であり、[math: x] に値を入れて初めて真偽が決まる。これに全称量化子をつけた
-
 @math
 ```math
 \forall x \in \mathbb{Z},\ \exists y \in \mathbb{Z},\ x = 2y
 ```
-
 は自由変数を持たない命題であり、[math: x = 1] が反例になるので偽である。
 :::
 
@@ -102,14 +100,11 @@
 @style example
 :::
 実数列 [math: (a_n)] が上に有界であるとは、次が成り立つことである。
-
 @math
 ```math
 \exists M \in \mathbb{R},\ \forall n \in \mathbb{N},\ a_n \leq M
 ```
-
 その否定は、量化子を順に入れ替えて次のように求められる。
-
 @math
 ```math
 \begin{align*}
@@ -118,7 +113,6 @@
 \leftrightarrow\ &\forall M \in \mathbb{R},\ \exists n \in \mathbb{N},\ a_n > M
 \end{align*}
 ```
-
 すなわち、どんな [math: M] を選んでも、それを超える項がある。これが「上に有界でない」ことの意味である。
 :::
 
@@ -128,7 +122,6 @@
 @style proposition
 :::
 [math: P(x)], [math: Q(x)] を [math: X] 上の述語とすると、次が成り立つ。
-
 @math
 ```math
 \begin{align}
@@ -136,7 +129,6 @@
 \exists x \in X,\ \bigl(P(x) \lor Q(x)\bigr) &\leftrightarrow \bigl(\exists x \in X,\ P(x)\bigr) \lor \bigl(\exists x \in X,\ Q(x)\bigr) \label{eq-pred-exists-or}
 \end{align}
 ```
-
 [math: \forall] と [math: \lor]、[math: \exists] と [math: \land] の組では、同じ形の同値は一般には成り立たず、片方の向きの含意しか成り立たない。
 :::
 
@@ -160,17 +152,14 @@
 @style example
 :::
 次の二つの命題を比べる。
-
 @math
 ```math
 \forall x \in \mathbb{R},\ \exists y \in \mathbb{R},\ y > x \label{eq-pred-forall-exists}
 ```
-
 @math
 ```math
 \exists y \in \mathbb{R},\ \forall x \in \mathbb{R},\ y > x \label{eq-pred-exists-forall}
 ```
-
 式 [ref-number eq-pred-forall-exists] は「どの実数にも、それより大きい実数がある」と述べており、[math: y = x + 1] を選べばよいので真である。式 [ref-number eq-pred-exists-forall] は「すべての実数より大きい実数がある」と述べており、偽である。[math: y] をどう選んでも [math: x = y] が反例になるからである。
 :::
 
@@ -199,12 +188,10 @@
 @style proposition
 :::
 [math: x \in X] と [math: y \in Y] についての述語 [math: P(x, y)] に対し、次の含意が成り立つ。
-
 @math
 ```math
 \bigl(\exists y \in Y,\ \forall x \in X,\ P(x, y)\bigr) \to \bigl(\forall x \in X,\ \exists y \in Y,\ P(x, y)\bigr) \label{eq-pred-swap}
 ```
-
 逆向きの含意は、一般には成り立たない。
 :::
 
@@ -237,7 +224,6 @@
 @style definition
 :::
 [math: P(x)] と [math: Q(x)] を [math: X] 上の述語とする。「[math: P(x)] を満たすすべての [math: x \in X] について [math: Q(x)]」と「[math: P(x)] を満たすある [math: x \in X] について [math: Q(x)]」を、それぞれ次の論理式で表す。
-
 @math
 ```math
 \begin{align*}
@@ -245,7 +231,6 @@
 &\exists x \in X,\ \bigl(P(x) \land Q(x)\bigr)
 \end{align*}
 ```
-
 これらを[strong: 制限つき量化]という。[math: P(x)] が [math: x > 0] のような短い条件のときは、[math: \forall x > 0] や [math: \exists x > 0] のように略記する。
 :::
 
@@ -269,12 +254,10 @@
 @style definition
 :::
 [math: \exists ! x \in X,\ P(x)] を、次の論理式の略記とし、「[math: P(x)] を満たす [math: x \in X] がただ一つある」と読む。
-
 @math
 ```math
 \exists x \in X,\ \bigl(P(x) \land \forall y \in X,\ (P(y) \to y = x)\bigr) \label{eq-pred-unique}
 ```
-
 これを[strong: 一意存在]という。
 :::
 
@@ -286,7 +269,6 @@
 @style proposition
 :::
 [math: X] 上の述語 [math: P(x)] について、次が成り立つ。
-
 @math
 ```math
 \begin{align}
@@ -294,7 +276,6 @@
 &\qquad \leftrightarrow \bigl(\forall x \in X,\ \neg P(x)\bigr) \lor \exists x, y \in X,\ \bigl(P(x) \land P(y) \land x \neq y\bigr) \label{eq-pred-not-unique}
 \end{align}
 ```
-
 右辺の第一の選言肢は存在の否定を、第二の選言肢は一意性の否定を表す。
 :::
 
@@ -327,26 +308,20 @@ a \mid b \leftrightarrow \exists k \in \mathbb{Z},\ b = ak
 @style example
 :::
 「どの自然数にも、それより大きい素数がある」は、次のように書ける。存在の制限つき量化なので、連言を使う。
-
 @math
 ```math
 \forall n \in \mathbb{N},\ \exists p \in \mathbb{N},\ \bigl(p > n \land \operatorname{Prime}(p)\bigr)
 ```
-
 「[math: 2] より大きい偶数はどれも素数でない」は、全称の制限つき量化なので、含意を使って次のように書ける。
-
 @math
 ```math
 \forall n \in \mathbb{N},\ \bigl((n > 2 \land 2 \mid n) \to \neg \operatorname{Prime}(n)\bigr)
 ```
-
 「関数 [math: f \colon \mathbb{R} \to \mathbb{R}] は最大値を持つ」は、次のように書ける。
-
 @math
 ```math
 \exists a \in \mathbb{R},\ \forall x \in \mathbb{R},\ f(x) \leq f(a) \label{eq-pred-maximum}
 ```
-
 この [math: a] が最大値をとる点である。
 :::
 

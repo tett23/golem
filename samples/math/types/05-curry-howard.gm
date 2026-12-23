@@ -123,9 +123,7 @@ M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \langle M, N \rangle \mid \p
 @label thm-cu-ch
 @style theorem
 :::
-(1) [math: \Gamma \vdash M : A] ならば [math: |\Gamma| \vdash A] である。
-
-(2) [math: \Delta \vdash A] ならば、[math: \Delta] の各論理式に相異なる変数をつけた文脈 [math: \Gamma]（[math: |\Gamma| = \Delta]）と項 [math: M] があって、[math: \Gamma \vdash M : A] となる。
+(1) [math: \Gamma \vdash M : A] ならば [math: |\Gamma| \vdash A] である。(2) [math: \Delta \vdash A] ならば、[math: \Delta] の各論理式に相異なる変数をつけた文脈 [math: \Gamma]（[math: |\Gamma| = \Delta]）と項 [math: M] があって、[math: \Gamma \vdash M : A] となる。
 :::
 
 @style proof
@@ -196,12 +194,10 @@ M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \langle M, N \rangle \mid \p
 @style example
 :::
 文脈 [math: \Gamma_1 = a : A,\ b : B] のもとで、項 [math: \pi_1 \langle a, b \rangle] は [math: A] の証明である。その導出木は [math: \mathsf{{\land}I}] の直後に [math: \mathsf{{\land}E_1}] を使う回り道を含む。
-
 @math
 ```math
 \dfrac{\dfrac{\dfrac{}{\Gamma_1 \vdash a : A}\;\mathsf{T‐Var} \qquad \dfrac{}{\Gamma_1 \vdash b : B}\;\mathsf{T‐Var}}{\Gamma_1 \vdash \langle a, b \rangle : A \times B}\;\mathsf{T‐Pair}}{\Gamma_1 \vdash \pi_1 \langle a, b \rangle : A}\;\mathsf{T‐Fst}
 ```
-
 簡約 [math: \pi_1 \langle a, b \rangle \to_\beta a] の後の導出木は、左の部分木だけが残った T‐Var の一段である。[math: B] の証明は結論に寄与していなかったので、木から消える。
 :::
 

@@ -229,6 +229,7 @@ withRuby = \case
   Distribute s w xs -> Distribute s w (map withRuby xs)
   Boxed s w xs -> Boxed s w (map withRuby xs)
   MathInline s src expr -> MathInline s src expr
+  DisplayMath s lbl m -> DisplayMath s lbl m
   ChannelItem s c -> ChannelItem s c
   Link s u xs -> Link s u (map withRuby xs)
   Lang s l xs -> Lang s l (map withRuby xs)
@@ -323,6 +324,8 @@ encodeInline = \case
   HideInline sp w -> at sp "HideInline" [aki w]
   Distribute sp w xs -> encodeInlines xs >>= \b -> at sp "Distribute" [aki w, b]
   MathInline sp src expr -> at sp "MathInline" [str src, mathExprR expr]
+  -- a displayed formula inside a paragraph (root ADR 0783)
+  DisplayMath sp lbl m -> mathBlockR m >>= \fields -> at sp "DisplayMath" (maybeR str lbl : fields)
   {- the functions run in S0, before the regex styles lay their boxes
   (root ADR 0661): a box is the text of its characters, and comes back
   as it came in when the text is the same -}
@@ -452,11 +455,11 @@ encodeBlock (Block sp lbl blang body) = do
     -- a quote of paragraphs (root ADR 0696)
     QuoteBlock bs -> (\b -> ("QuoteBlock", [b])) <$> encodeBlocks bs
     -- a display math block (root ADR 0700)
-    MathBlock (MathBlockBody src env rows) -> (\rs -> ("MathBlock", [str src, str env, RList rs])) <$> mapM mathRowR rows
-    -- a theorem paragraph (root ADR 0700)
-    TheoremBlock st (TheoremHead name num qed) is -> do
+    MathBlock m -> ("MathBlock",) <$> mathBlockR m
+    -- a theorem paragraph (root ADR 0700); a function runs before the assembly, so its head has a word (root ADR 0783)
+    TheoremBlock st (TheoremHead title qed) is -> do
       xs <- encodeInlines is
-      let th = con "TheoremHead" [str name, maybeR str num, bool qed]
+      let th = con "TheoremHead" [str (maybe "" ttName title), maybeR str (title >>= ttNumber), bool qed]
       pure $
         if hasKeys st
           then ("KeyedTheoremBlock", [str (styleRefName st), styleKeysR st, th, xs])
@@ -509,8 +512,13 @@ encodeBlock (Block sp lbl blang body) = do
       NeedLines n -> con "NeedLines" [nat n]
       AdjustLines n -> con "AdjustLines" [int n]
       ColumnSwitch name -> con "ColumnSwitch" [maybeR str name]
-    mathRowR (MathRow s src cells num tag rowLbl) =
-      node "MathRow" [str src, RList (map mathExprR cells), bool num, maybeR str tag, maybeR str rowLbl] (Hidden s Nothing Nothing 0 (Nothing, noPlacement, Nothing, False))
+
+-- | The fields of a displayed formula, a block or in a paragraph.
+mathBlockR :: MathBlockBody -> Enc [Result]
+mathBlockR (MathBlockBody src env rows) = (\rs -> [str src, str env, RList rs]) <$> mapM mathRowR rows
+  where
+    mathRowR (MathRow s src' cells num tag rowLbl) =
+      node "MathRow" [str src', RList (map mathExprR cells), bool num, maybeR str tag, maybeR str rowLbl] (Hidden s Nothing Nothing 0 (Nothing, noPlacement, Nothing, False))
 
 mathExprR :: MathExpr -> Result
 mathExprR = \case
@@ -741,6 +749,9 @@ inlineD cx = \case
     "HideInline" -> one1 $ \s w -> HideInline s <$> akiD w
     "Distribute" -> one2 $ \s w xs -> Distribute s <$> akiD w <*> inlinesD cx xs
     "MathInline" -> one2 $ \s src expr -> MathInline s <$> strD src <*> mathExprD expr
+    "DisplayMath" -> one 4 $ \s -> \case
+      [lbl, src, env, rs] -> DisplayMath s <$> maybeD strD lbl <*> mathBlockD cx src env rs
+      _ -> arity
     _ -> bad ("インラインではない値です: " <> c)
     where
       arity = bad ("欄の数が合いません: " <> c)
@@ -901,13 +912,7 @@ blockD cx = \case
       _ -> arity
     "QuoteBlock" -> one1 (fmap QuoteBlock . blocks)
     "MathBlock" -> one 3 $ \case
-      [src, env, rs] -> do
-        src' <- strD src
-        env' <- strD env
-        rows <- listD (mathRowD cx) rs
-        if null rows
-          then bad "ディスプレイ数式の行が空です"
-          else pure (MathBlock (MathBlockBody src' env' rows))
+      [src, env, rs] -> MathBlock <$> mathBlockD cx src env rs
       _ -> arity
     "TheoremBlock" -> one 3 $ \case
       [st, th, is] -> (TheoremBlock . styleNamed <$> strD st) <*> theoremHeadD th <*> inls is
@@ -1048,6 +1053,15 @@ blockD cx = \case
       RCon "ColumnSwitch" [name] -> ColumnSwitch <$> maybeD strD name
       r -> bad ("改ページの制御ではない値です: " <> shown r)
 
+mathBlockD :: Ctx -> Result -> Result -> Result -> Dec MathBlockBody
+mathBlockD cx src env rs = do
+  src' <- strD src
+  env' <- strD env
+  rows <- listD (mathRowD cx) rs
+  if null rows
+    then bad "ディスプレイ数式の行が空です"
+    else pure (MathBlockBody src' env' rows)
+
 mathRowD :: Ctx -> Result -> Dec MathRow
 mathRowD cx = \case
   RCon "MathRow" fs ->
@@ -1073,7 +1087,7 @@ mathExprD = \case
 
 theoremHeadD :: Result -> Dec TheoremHead
 theoremHeadD = \case
-  RCon "TheoremHead" [name, num, qed] -> TheoremHead <$> strD name <*> maybeD strD num <*> boolD qed
+  RCon "TheoremHead" [name, num, qed] -> TheoremHead . Just <$> (TheoremTitle <$> strD name <*> maybeD strD num) <*> boolD qed
   r -> bad ("定理の頭書きではない値です: " <> shown r)
 
 {- | The layout drawing (root ADR 0579) or the PDF drawing operators (root
@@ -1236,6 +1250,7 @@ stripCarriedVal = \case
                  "Unit",
                  "QuoteMark",
                  "MathInline",
+                 "DisplayMath",
                  "Paragraph",
                  "KeyedParagraph",
                  "Heading",

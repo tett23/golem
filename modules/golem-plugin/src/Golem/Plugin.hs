@@ -830,6 +830,7 @@ inlineSpans = \case
   Distribute s _ xs -> s : concatMap inlineSpans xs
   Boxed s _ xs -> s : concatMap inlineSpans xs
   MathInline s _ _ -> [s]
+  DisplayMath s _ _ -> [s]
   ChannelItem s c -> s : concatMap inlineSpans (ciBody c)
   Link s _ xs -> s : concatMap inlineSpans xs
   Lang s _ xs -> s : concatMap inlineSpans xs

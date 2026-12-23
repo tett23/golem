@@ -33,6 +33,7 @@ module Golem.Typeset.Flow.Types
     adjustedParams,
     kpParams,
     Unit (..),
+    ParagraphPlace (..),
     forUnit,
     UnitBox (..),
     BoxInfo (..),
@@ -814,10 +815,23 @@ data Unit = Unit
     -- | the set of columns the unit is set in, Nothing for that of the page (root ADR 0717)
     uColumnSet :: Maybe ColumnSet,
     -- | Typed display math box payloads referenced by slot keys in 'uInlines' (root ADR 0761).
-    uMathBoxes :: !(IntMap MathBox)
+    uMathBoxes :: !(IntMap MathBox),
+    -- | the paragraph with displayed formulas the unit is a part of (root ADR 0783)
+    uPart :: !(Maybe ParagraphPlace)
   }
   -- the units of two rounds of S2 are compared (docs/adr ADR 0251)
   deriving stock (Eq)
+
+{- | The place of a unit in a paragraph with displayed formulas (root ADR
+0783): the paragraph style of the paragraph, which for a formula is not that
+of the unit, and whether the unit is the first and the last of it.
+-}
+data ParagraphPlace = ParagraphPlace
+  { ppStyle :: !(Maybe Text),
+    ppFirst :: !Bool,
+    ppLast :: !Bool
+  }
+  deriving stock (Eq, Show)
 
 {- | The box of a paragraph (docs/adr/0271), resolved in sp: two
 paragraphs one after the other go into one box when theirs are equal.

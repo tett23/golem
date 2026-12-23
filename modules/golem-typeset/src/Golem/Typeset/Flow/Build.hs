@@ -38,6 +38,7 @@ import Golem.Assemble.ListMarkers (listNumberDiagnostics)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (citationCount)
 import Golem.Doc.IR
+import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
 import Golem.Doc.Validate (inlineSpan)
 import Golem.Layout.Align qualified as A
 import Golem.Layout.FreeGeometry (boxExtras, faceOffset, intersects, rowExtent)
@@ -607,9 +608,9 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
           -- a text frame takes no room in the flow: the blocks around it are set as without it (root ADR 0438 I3)
           bs = withoutFrames bs0
           start =
-            [Unit (USection k st) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty | Just st <- [Map.lookup k sections]]
+            [Unit (USection k st) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing | Just st <- [Map.lookup k sections]]
               -- a file starts with the master frame of the manifest; @master of another file does not reach it (root ADR 0530)
-              <> [Unit (UMaster (linesOf fid Nothing)) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty | Just linesOf <- [masterLinesOf]]
+              <> [Unit (UMaster (linesOf fid Nothing)) Nothing [] (mkSpan fid 0 0) (bodyLook style fs) style [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing | Just linesOf <- [masterLinesOf]]
        in map (\u -> u {uDocumentIndex = k}) . (start <>) <$> blocks style [] True n bs
     {- the documents of a chapter of the manifest; at the end of the chapter,
     before the breaks that end its last file, its notes when they are set
@@ -644,11 +645,11 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
               bodyStyle = stNotesBodyStyle style
               look = noteBodyLook style geom
               source = noteBodySource style
-           in Unit (UNotesTitle title) Nothing [Text sp title] sp titleLook style [] Nothing (stNotesHeadingStyle style) (Nothing, Nothing) Nothing titleSource [] 0 Nothing Nothing Nothing documentIndex Nothing IntMap.empty
+           in Unit (UNotesTitle title) Nothing [Text sp title] sp titleLook style [] Nothing (stNotesHeadingStyle style) (Nothing, Nothing) Nothing titleSource [] 0 Nothing Nothing Nothing documentIndex Nothing IntMap.empty Nothing
                 -- the first paragraph after the mark, the others without one and without space between (docs/adr/0263)
                 : concat
-                  [ Unit (UPara noIndent) Nothing (withNoteMark style (pgVertical geom) nsp n para0) nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNote ch nsp (noteMarkCount style (pgVertical geom) nsp n) n)] 0 Nothing Nothing (noteContext k nsp n 0) k Nothing IntMap.empty
-                      : [Unit (UPara noIndent) Nothing more nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNoteMore nsp)] 0 Nothing Nothing (noteContext k nsp n offset) k Nothing IntMap.empty | (offset, more) <- zip (drop 1 (scanl (\count paragraph -> count + citationCount paragraph) 0 (para0 : rest))) rest]
+                  [ Unit (UPara noIndent) Nothing (withNoteMark style (pgVertical geom) nsp n para0) nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNote ch nsp (noteMarkCount style (pgVertical geom) nsp n) n)] 0 Nothing Nothing (noteContext k nsp n 0) k Nothing IntMap.empty Nothing
+                      : [Unit (UPara noIndent) Nothing more nsp look style [] Nothing bodyStyle (Nothing, Nothing) Nothing source [frame 0 (FEndNoteMore nsp)] 0 Nothing Nothing (noteContext k nsp n offset) k Nothing IntMap.empty Nothing | (offset, more) <- zip (drop 1 (scanl (\count paragraph -> count + citationCount paragraph) 0 (para0 : rest))) rest]
                   | (k, nsp, n, para0 : rest) <- ns
                   ]
           where
@@ -660,7 +661,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
     definition list): in a list item, paragraphs are not indented by their
     style (docs/adr ADR 0006) but by the lists (golem-driver ADR 0013) -}
     blocks style ctx spaced n bs =
-      let (n', uss) = mapAccumL (\k (prev, b) -> (gapBefore style ctx spaced prev b <>) <$> block style ctx k b) n (zip (scanl before Nothing bs) bs)
+      let (n', uss) = mapAccumL (\k (prev, b) -> (gapBefore style ctx spaced prev b <>) <$> block style ctx spaced k b) n (zip (scanl before Nothing bs) bs)
        in (n', holdSeparatorNeeds (spaceSeparators (concat uss)))
     {- A need-lines inside a separator hold is asked for before the first
     separator too, with the lines of the hold before it and the blank lines
@@ -752,7 +753,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
       Just (Block _ _ _ a)
         | g <- gapLines style ctx spaced a b,
           g > 0 ->
-            [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty]
+            [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing]
       _ -> []
     {- the grid lines between two blocks (docs/adr/0189): only the blank
     lines across them; none before a forced break or a control of page
@@ -811,35 +812,114 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
       HidePage {} -> prev
       _ -> Just b
     -- a block with a language: the language of its characters and the /Lang of its element (docs/adr ADR 0187)
-    block style ctx n b = withBlockLang (blockLang b) <$> blockUnits style ctx n b
-    blockUnits style ctx n (Block sp lbl blang body) =
-      let unit kind l is face src = Unit kind l is sp face style ctx Nothing Nothing (Nothing, Nothing) Nothing src [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty
+    block style ctx spaced n b = withBlockLang (blockLang b) <$> blockUnits style ctx spaced n b
+    blockUnits style ctx spaced n (Block sp lbl blang body) =
+      let unit kind l is face src = Unit kind l is sp face style ctx Nothing Nothing (Nothing, Nothing) Nothing src [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing
           -- the body role at the size of the grid (golem-cli ADR 0008)
           plainUnit kind l is = unit kind l is (bodyLook style fs) SourceGrid
-          setParagraph st is =
-            let (face, ind) = paraLook style geom st
+          setParagraph st is = case paragraphParts is of
+            [TextPart text] -> case textUnits st (0 :: Int) lbl text of
+              -- the lines of the paragraph are one P (docs/adr ADR 0183)
+              us@(_ : _ : _) -> (n + 1, inFrame (frame n FPara) (ruled st us))
+              us -> (n, ruled st us)
+            {- the text and the rows of the formulas in order, in one P (root
+            ADR 0783): the label is at the first line, and only the first
+            text has the first-line indent, none when a formula is first -}
+            parts ->
+              let unitsOfPart i part = case part of
+                    TextPart text -> textUnits st i (if i == 0 then lbl else Nothing) text
+                    MathPart msp mlbl m -> mathUnits msp (joinLabels (if i == 0 then lbl else Nothing) mlbl) m
+                  placed = [gapOf a b <> [keepPart | keepsAll || headAlone a b] | (a, b) <- zip parts (drop 1 parts)]
+                  keepsAll = (paraStyle style st >>= psKeepAllLines) == Just True
+                  -- the word of a theorem on a line of its own stays with the formula after it
+                  headAlone a b = case (a, b, body) of
+                    (TextPart [CharStyle {}], MathPart {}, TheoremBlock {}) -> True
+                    _ -> False
+                  us = concat (zipWith (<>) ([] : map reverse placed) (zipWith unitsOfPart [0 :: Int ..] parts))
+                  texts = [k | (k, Unit {uKind = UPara _, uInlines = _ : _}) <- zip [0 :: Int ..] us]
+                  (firstUnit, lastUnit) = (minimum texts, maximum texts)
+                  placeOf k u = case uKind u of
+                    UPara _ -> u {uPart = Just (ParagraphPlace st (k == firstUnit) (k == lastUnit)), uRules = edgeRules st (k == firstUnit) (k == lastUnit)}
+                    _ -> u
+               in (n + 1, inFrame (frame n FPara) (zipWith placeOf [0 ..] us))
+          keepPart = plainUnit (UKeepNext 1) Nothing []
+          -- the space between a formula and what is beside it in the paragraph, that of display-math alone
+          gapOf a b =
+            let space = paragraphSpace style (Just "display-math")
+                g = case (a, b) of
+                  (MathPart {}, MathPart {}) -> space psSpaceBetween psSpaceBetweenDim
+                  (MathPart {}, _) | spacedPart -> space psSpaceAfter psSpaceAfterDim
+                  (_, MathPart {}) | spacedPart -> space psSpaceBefore psSpaceBeforeDim
+                  _ -> 0
+             in [plainUnit (UGap g) Nothing [] | g > 0]
+          spacedPart = spaced && null ctx
+          -- a paragraph in a list has no rules (golem-driver ADR 0027)
+          edgeRules st isFirst isLast =
+            let (rb, ra) = if null ctx then paraRules style st else (Nothing, Nothing)
+             in (if isFirst then rb else Nothing, if isLast then ra else Nothing)
+          ruled st us = [u {uRules = edgeRules st (i == 0) (i == length us - 1)} | (i, u) <- zip [0 :: Int ..] us]
+          -- the units of the i-th part of a paragraph, a text: one, or one for each line of a style that keeps its lines
+          textUnits st i l text =
+            let (face, ind0) = paraLook style geom st
                 keeps = (paraStyle style st >>= psLineBreaks) == Just KeepLines
-                parts = if keeps then splitBreaks is else [is]
-                -- a paragraph in a list has no rules (golem-driver ADR 0027)
-                (rb, ra) = if null ctx then paraRules style st else (Nothing, Nothing)
-                rulesOf i = (if i == 0 then rb else Nothing, if i == length parts - 1 then ra else Nothing)
+                parts = if keeps then splitBreaks text else [text]
                 -- the verse lines of a paragraph without rules are one stanza (docs/adr/0180)
-                stanzaOf i = if keeps && (rb, ra) == (Nothing, Nothing) then Just i else Nothing
+                stanzaOf k = if keeps && edgeRules st True True == (Nothing, Nothing) then Just k else Nothing
                 -- each part starts as a paragraph, with the indent of an opening bracket (docs/adr/0374)
-                indentOf = openingIndent (paraStyle style st >>= psOpeningIndent) face blang ind
-                us = [(unit (UPara (if null ctx then indentOf part else noIndent)) (if i == 0 then lbl else Nothing) part face (paraSizeSource style st)) {uParaStyle = st, uRules = rulesOf i, uStanza = stanzaOf i} | (i, part) <- zip [0 :: Int ..] parts]
-             in -- the lines of the paragraph are one P (docs/adr ADR 0183)
-                if length parts > 1 then (n + 1, inFrame (frame n FPara) us) else (n, us)
+                indentOf
+                  | i == 0 = openingIndent (paraStyle style st >>= psOpeningIndent) face blang ind0
+                  | otherwise = const ind0 {inFirst = 0}
+             in [(unit (UPara (if null ctx then indentOf part else noIndent)) (if k == 0 then l else Nothing) part face (paraSizeSource style st)) {uParaStyle = st, uStanza = stanzaOf k} | (k, part) <- zip [0 :: Int ..] parts]
+          joinLabels a b = case (a, b) of
+            (Just x, Just y) -> Just (x <> "\x1f" <> y)
+            _ -> a <|> b
+          -- the rows of a displayed formula, a line each, kept together (root ADR 0640)
+          mathUnits msp l (MathBlockBody _ env rows) =
+            let rowTagText r = case mathRowTag r of
+                  Nothing -> ""
+                  Just t -> if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
+                numbers = map rowTagText rows
+                widest = case [x | x <- numbers, not (T.null x)] of
+                  [] -> ""
+                  xs -> snd (maximum [(T.length x, x) | x <- xs])
+                (face, _) = paraLook style geom (Just "display-math")
+                align = psAlign =<< paraStyle style (Just "display-math")
+                rowUnit i r =
+                  let number = rowTagText r
+                      allocBoxes :: [MathBox] -> ([Inline], IntMap.IntMap MathBox)
+                      allocBoxes mbs =
+                        ( [MathInline msp (mathSlotKey slot) (MathAtom "") | slot <- [0 .. length mbs - 1]],
+                          IntMap.fromList (zip [0 ..] mbs)
+                        )
+                      dispBox = displayMathBox i env rows
+                      numBoxes = [numberMathBox widest number | not (T.null widest)]
+                      phBoxes = [phantomMathBox widest | not (T.null widest)]
+                      (inlines, mathBoxes) = case align of
+                        Just ParaLeft ->
+                          let (bs, mp) = allocBoxes (dispBox : numBoxes)
+                           in (take 1 bs <> [Fill sp] <> drop 1 bs, mp)
+                        Just ParaRight ->
+                          let (bs, mp) = allocBoxes (dispBox : numBoxes)
+                           in ([Fill sp] <> bs, mp)
+                        _ ->
+                          let (bs, mp) = allocBoxes (phBoxes <> [dispBox] <> numBoxes)
+                              (phInl, rest) = splitAt (length phBoxes) bs
+                           in (phInl <> [Fill sp] <> take 1 rest <> [Fill sp] <> drop 1 rest, mp)
+                      rowLbl = joinLabels (if i == 0 then l else Nothing) (mathRowLabel r)
+                   in (unit (UPara noIndent) rowLbl inlines face (paraSizeSource style (Just "display-math"))) {uParaStyle = Just "display-math", uMathBoxes = mathBoxes, uSpan = msp}
+                keep = plainUnit (UKeepNext 1) Nothing []
+             in intercalate [keep] [[rowUnit i r] | (i, r) <- zip [0 :: Int ..] rows]
        in case body of
             -- a style that keeps its lines: a unit for each line, each indented as a
             -- paragraph (docs/adr ADR 0005, 0006); otherwise the line breaks are
             -- hard breaks inside one unit, and only its first line has the
             -- first-line indent (docs/adr ADR 0016)
             Paragraph ref is -> setParagraph (styleRefNameOf ref) is
-            TheoremBlock ref (TheoremHead name num qed) is ->
+            TheoremBlock ref (TheoremHead title qed) is ->
               let nameStyle = Map.findWithDefault "theorem-name" (styleRefName ref) (bookTheoremNameStyles book)
-                  headText = name <> maybe "" (" " <>) num
-                  headInlines = [CharStyle sp nameStyle [Text sp headText], Text sp "\x3000"]
+                  headText t = ttName t <> maybe "" (" " <>) (ttNumber t)
+                  -- no head for a paragraph that goes on with a theorem, and no space after the head before a formula (root ADR 0783)
+                  headInlines = concat [CharStyle sp nameStyle [Text sp (headText t)] : [Text sp "\x3000" | not (startsWithMath is)] | Just t <- [title]]
                   qedInlines = if qed then [Fill sp, CharStyle sp "no-break" [Text sp "\x3000\x25A1"]] else []
                in setParagraph (Just (styleRefName ref)) (headInlines <> is <> qedInlines)
             Heading l attrs is ->
@@ -875,7 +955,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
                         (face, ind) = paraLook style geom st
                      in (unit (UTocEntry (teLevel e) (teSpan e) ind 0) Nothing (bookNumberedTitle book (Just (teLevel e)) lang (teSpan e) (teNumber e) (teTitle e)) face {lkLink = Just (LinkTo (DestHeading (teSpan e)))} SourceGrid) {uParaStyle = st, uRules = paraRules style st}
                   spaceOf key dimKey st = paragraphSpace style st key dimKey
-                  gapUnit g = [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty | g > 0]
+                  gapUnit g = [Unit (UGap g) Nothing [] sp (bodyLook style fs) style ctx Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing IntMap.empty Nothing | g > 0]
                   -- the spaces before the first entry, between the entries and after the last (docs/adr/0264)
                   between a b
                     | styleOf' a == styleOf' b = spaceOf psSpaceBetween psSpaceBetweenDim (styleOf' b)
@@ -939,43 +1019,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
             PathBlock {} -> (n, [])
             -- the lines of the master frame of the pages after it, when a page of the book may have one (root ADR 0530)
             MasterBlock name -> (n, [plainUnit (UMaster k) Nothing [] | Just linesOf <- [masterLinesOf], let k = linesOf (spanFile sp) (Just name)])
-            MathBlock (MathBlockBody _ env rows) ->
-              let rowTagText r = case mathRowTag r of
-                    Nothing -> ""
-                    Just t -> if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
-                  numbers = map rowTagText rows
-                  widest = case [x | x <- numbers, not (T.null x)] of
-                    [] -> ""
-                    xs -> snd (maximum [(T.length x, x) | x <- xs])
-                  (face, _) = paraLook style geom (Just "display-math")
-                  align = psAlign =<< paraStyle style (Just "display-math")
-                  rowUnit i r =
-                    let number = rowTagText r
-                        allocBoxes :: [MathBox] -> ([Inline], IntMap.IntMap MathBox)
-                        allocBoxes mbs =
-                          ( [MathInline sp (mathSlotKey slot) (MathAtom "") | slot <- [0 .. length mbs - 1]],
-                            IntMap.fromList (zip [0 ..] mbs)
-                          )
-                        dispBox = displayMathBox i env rows
-                        numBoxes = [numberMathBox widest number | not (T.null widest)]
-                        phBoxes = [phantomMathBox widest | not (T.null widest)]
-                        (inlines, mathBoxes) = case align of
-                          Just ParaLeft ->
-                            let (bs, mp) = allocBoxes (dispBox : numBoxes)
-                             in (take 1 bs <> [Fill sp] <> drop 1 bs, mp)
-                          Just ParaRight ->
-                            let (bs, mp) = allocBoxes (dispBox : numBoxes)
-                             in ([Fill sp] <> bs, mp)
-                          _ ->
-                            let (bs, mp) = allocBoxes (phBoxes <> [dispBox] <> numBoxes)
-                                (phInl, rest) = splitAt (length phBoxes) bs
-                             in (phInl <> [Fill sp] <> take 1 rest <> [Fill sp] <> drop 1 rest, mp)
-                        rowLbl = case (if i == 0 then lbl else Nothing, mathRowLabel r) of
-                          (Just o, Just t) -> Just (o <> "\x1f" <> t)
-                          (o, t) -> t <|> o
-                     in (unit (UPara noIndent) rowLbl inlines face (paraSizeSource style (Just "display-math"))) {uParaStyle = Just "display-math", uMathBoxes = mathBoxes}
-                  keep = plainUnit (UKeepNext 1) Nothing []
-               in (n, intercalate [keep] [[rowUnit i r] | (i, r) <- zip [0 ..] rows])
+            MathBlock m -> (n, mathUnits sp lbl m)
     {- the items of the list numbered n: their units are inside it, the first
     unit of an item that starts with a paragraph carries the marker -}
     list style ctx n items =
@@ -987,6 +1031,9 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
           (n', uss) = mapAccumL item (n + 1) (zip [0 ..] items)
           numbered = any (isJust . fst) items
        in (n', inFrame (frame n (FList numbered)) (concat uss))
+    startsWithMath = \case
+      DisplayMath {} : _ -> True
+      _ -> False
     startsWithParagraph it = case itemBlocks it of
       (Block _ _ _ (Paragraph {}) : _) -> True
       _ -> False
@@ -1105,15 +1152,21 @@ flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u)
       _ -> u
     {- the box of a paragraph at the top of the document (docs/adr/0271): its
     lines the padding inside the box, which is from the indent to the end indent -}
-    withBox u = case (uKind u, unitParaStyle u) of
-      (UPara (Indent s f e a), Just d)
+    withBox u = case (uKind u, paraStyle (uStyle u) owner) of
+      (UPara (Indent s0 f e0 a), Just d)
         | topParagraph u,
-          uParaStyle u /= Just "code",
+          owner /= Just "code",
           hasBox d ->
-            let ub = unitBoxOf (lkSize (uLook u)) d s e
+            let -- a formula is inside the box of its paragraph, from the indent to the end indent of the text (root ADR 0783)
+                (s, e, size) = case uPart u of
+                  Just _ | (face, Indent start _ end _) <- paraLook (uStyle u) geom owner -> (start, end, lkSize face)
+                  Nothing -> (s0, e0, lkSize (uLook u))
+                ub = unitBoxOf size d s e
                 (s', e') = boxLineRange s e (ubPadding ub)
              in u {uKind = UPara (Indent s' f e' a), uBox = Just ub}
       _ -> u
+      where
+        owner = ownerStyle u
     -- R = W + 2fs of the entries of the table of contents, of the depth of @toc, in the style of its document (docs/adr/0264)
     tocDepth = fromMaybe 6 (bookTocDepth (piBook inp))
     reserves = Map.fromList [(spanFile (uSpan u), tocReserveWidth fe (uStyle u) tocDepth + 2 * pgFontSize geom) | u <- rawUnits, UTocEntry {} <- [uKind u]]
@@ -1269,7 +1322,7 @@ mathLayoutDiagnostics fe = concatMap perUnit
 
 -- | The label of a unit, on its first line.
 unitLabel :: Unit -> [Text]
-unitLabel u = maybe [] pure (uLabel u)
+unitLabel u = maybe [] (T.splitOn "\x1f") (uLabel u)
 
 -- | How far the ruby and kenten of a line reach toward the line before (golem-driver ADR 0033).
 lineReach :: FlowEnv -> Line -> Sp
@@ -1682,9 +1735,11 @@ of a paragraph of a style that keeps its lines share the span of the
 paragraph (docs/adr/0261).
 -}
 partsAround :: ComposedUnits -> Int -> Unit -> (Bool, Bool)
-partsAround cu i u =
-  let same j = maybe False (\v -> uSpan v == uSpan u && isParaKind (uKind v)) (Map.lookup j (cuUnits cu))
-   in (not (same (i - 1)), not (same (i + 1)))
+partsAround cu i u
+  | Just place <- uPart u = (ppFirst place, ppLast place)
+  | otherwise =
+      let same j = maybe False (\v -> uSpan v == uSpan u && isParaKind (uKind v)) (Map.lookup j (cuUnits cu))
+       in (not (same (i - 1)), not (same (i + 1)))
   where
     isParaKind = \case
       UPara _ -> True
@@ -1704,7 +1759,7 @@ keep-with-next (docs/adr/0261), for a paragraph at the top of the document.
 paraStartAndKeep :: Unit -> (Maybe BreakKind, Int)
 paraStartAndKeep u
   | not (topParagraph u) = (Nothing, 0)
-  | otherwise = case unitParaStyle u of
+  | otherwise = case paraStyle (uStyle u) (ownerStyle u) of
       Just d ->
         ( case psPageBreak d of
             Just StartColumn -> Just BreakColumn
@@ -1788,7 +1843,7 @@ numberText fe (firstOfBlock, lastOfBlock) u c nb =
         _ -> nuFlow nb <> before <> boxed flowOf <> after
       boxes' = case (uBox u, uStanza u, unsnoc (nuFlow nb)) of
         (Just _, Just i, Just (_, FBoxed {fbId = bid})) | i > 0 -> Map.adjust (\(bi, ub) -> (bi {bxLast = lastLine}, ub)) bid (nuBoxes nb)
-        (Just ub, _, _) -> Map.insert nextId (boxInfoOf (uStyle u) (fromMaybe "body" (uParaStyle u)) ub nextId lastLine, ub) (nuBoxes nb)
+        (Just ub, _, _) -> Map.insert nextId (boxInfoOf (uStyle u) (fromMaybe "body" (ownerStyle u)) ub nextId lastLine, ub) (nuBoxes nb)
         _ -> nuBoxes nb
       (headAcc', errs') = case uKind u of
         -- the title of the notes is in neither the headings nor the running heads (golem-driver ADR 0026)
@@ -1860,7 +1915,7 @@ boxErrors fe units =
              in before + pitch + after > height
         | otherwise = 2 * boxLinesAround pagePitch (pgFontSize geom) (ubPadding ub) + 1 > capacity
       tooTall =
-        [ (fromMaybe "body" (uParaStyle u), uSpan u)
+        [ (fromMaybe "body" (ownerStyle u), uSpan u)
         | (_, u) <- units,
           Just ub <- [uBox u],
           exceeds u ub
@@ -1871,7 +1926,7 @@ boxErrors fe units =
 ruledInfoOf :: Unit -> RuledInfo
 ruledInfoOf u = case uKind u of
   UHeading l _ _ -> uncurry (RuledInfo "見出しの罫線" ("見出し " <> T.pack (show l)) True (lkSize (uLook u))) (uRules u) (uSpan u)
-  _ -> uncurry (RuledInfo "段落の罫線" ("段落スタイル " <> fromMaybe "body" (uParaStyle u)) False (lkSize (uLook u))) (uRules u) (uSpan u)
+  _ -> uncurry (RuledInfo "段落の罫線" ("段落スタイル " <> fromMaybe "body" (ownerStyle u)) False (lkSize (uLook u))) (uRules u) (uSpan u)
 
 {- | Composes the units of the body with the pages assumed, and numbers
 their lines. With the round before (docs/adr ADR 0251), a unit equal to the
@@ -2079,7 +2134,9 @@ numberComposedFlow inp geom fe units widths composed =
       (boxedFlow, boxes) = joinBoxes (nuBoxes numbered) flow
       flow' = ruledLinks (spaceAfterCode (pgLinePitch geom) (pgFontSize geom) (map cbInfo (Map.elems codeBlocks)) boxedFlow)
       -- the rules of each ruled block by its first line, from the unit of its block (golem-driver ADR 0027)
-      rulesBySpan = Map.fromList [(uSpan u, ruledInfoOf u) | (_, u) <- units, uRules u /= (Nothing, Nothing)]
+      rulesBySpan = Map.fromListWith bothRules [(uSpan u, ruledInfoOf u) | (_, u) <- units, uRules u /= (Nothing, Nothing)]
+      -- the first and the last part of a paragraph have a rule each (root ADR 0783)
+      bothRules later earlier = earlier {riBefore = riBefore earlier <|> riBefore later, riAfter = riAfter later <|> riAfter earlier}
       ruledInfos = Map.fromList [(frId f, info) | f@FRuled {} <- flow', Just sp <- [Map.lookup (frId f) lineSpans], Just info <- [Map.lookup sp rulesBySpan]]
       separatorLines = Map.fromList [(lid, appearance) | (i, u) <- units, USeparator appearance@(SeparatorRuleAppearance {}) <- [uKind u], Just lid <- [Map.lookup i unitFirsts]]
       -- the span and the name of each heading by its first line, for G07100 (golem-layout ADR 0020)

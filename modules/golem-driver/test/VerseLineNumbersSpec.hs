@@ -48,6 +48,9 @@ verseLineNumberTests =
     testCase "root ADR 0384 I1: reference-only and note-mark-only lines count as nonempty" $ do
       prefixes (numberVerseLines sp 1 [Resolved sp RefNumber "target" [Text sp "7"]]) @?= ["1 "]
       prefixes (numberVerseLines sp 1 [CharStyle sp "em" [Note sp 1 Nothing (noteBody sp [])]]) @?= ["1 "],
+    testCase "root ADR 0783: the line after a displayed formula in the paragraph is a line of its own, and the formula none" $ do
+      let formula = DisplayMath sp Nothing (MathBlockBody "x" "" [MathRow sp "x" [MathAtom "x"] False Nothing Nothing])
+      prefixes (numberVerseLines sp 1 (sourceLines 2 <> [formula] <> sourceLines 2)) @?= ["1 ", "2 ", "3 ", "4 "],
     testCase "root ADR 0384 I1: the counter restarts at each paragraph" $ do
       style <- either (assertFailure . show) pure (parseStyle (FileId 0) "[paragraph-styles.verse]\nline-number-interval = 2\n")
       let paragraph = Block sp Nothing Nothing (Paragraph (Just "verse") (sourceLines 3))

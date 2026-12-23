@@ -58,12 +58,10 @@
 @style proof
 :::
 [math: \sqrt{2}] が有理数であると仮定する。このとき、正の整数 [math: p], [math: q] によって [math: \sqrt{2} = p/q] と書け、約分しておけば [math: p] と [math: q] の公約数は [math: 1] だけであるとしてよい。両辺を2乗して分母を払うと、次を得る。
-
 @math
 ```math
 p^2 = 2q^2 \label{eq-pf-sqrt2}
 ```
-
 式 [ref-number eq-pf-sqrt2] より [math: p^2] は偶数であり、命題 [ref-number prop-pf-square-even] により [math: p] は偶数である。[math: p = 2r] とおくと [math: 4r^2 = 2q^2]、すなわち [math: q^2 = 2r^2] となり、同じ理由で [math: q] も偶数である。すると [math: p] と [math: q] はともに [math: 2] で割り切れ、公約数が [math: 1] だけであることに矛盾する。よって [math: \sqrt{2}] は無理数である。
 :::
 
@@ -83,12 +81,10 @@ p^2 = 2q^2 \label{eq-pf-sqrt2}
 @style proof
 :::
 素数が有限個しかないと仮定し、それらを [math: p_1, p_2, \ldots, p_m] とする。次の整数 [math: N] を考える。
-
 @math
 ```math
 N = p_1 p_2 \cdots p_m + 1
 ```
-
 [math: N > 1] であるから、[math: N] はある素数で割り切れ、その素数はある [math: p_i] に等しい。ところが [math: N] を [math: p_i] で割ると余りは [math: 1] であり、割り切れない。これは矛盾である。よって素数は無限に多く存在する。
 :::
 
@@ -144,12 +140,7 @@ N = p_1 p_2 \cdots p_m + 1
 @label thm-pf-induction
 @style theorem
 :::
-自然数 [math: n] についての性質 [math: P(n)] が次の二つを満たすとする。
-
-- [math: P(0)] が成り立つ。
-- すべての自然数 [math: k] について、[math: P(k)] ならば [math: P(k+1)] である。
-
-このとき、すべての自然数 [math: n] について [math: P(n)] が成り立つ。
+自然数 [math: n] についての性質 [math: P(n)] が次の二つを満たすとする。[math: P(0)] が成り立つ。すべての自然数 [math: k] について、[math: P(k)] ならば [math: P(k+1)] である。このとき、すべての自然数 [math: n] について [math: P(n)] が成り立つ。
 :::
 
 一つめを[strong: 基底段階]、二つめを[strong: 帰納段階]といい、帰納段階の仮定 [math: P(k)] を[strong: 帰納法の仮定]という。図 [ref-number fig-pf-domino] のように、並んだドミノの最初の一枚を倒し、どの一枚も倒れれば次を倒すならば、すべてが倒れる、という比喩がよく使われる。
@@ -187,7 +178,6 @@ N = p_1 p_2 \cdots p_m + 1
 @style proof
 :::
 式 [ref-number eq-pf-sum] を [math: P(n)] とする。[math: n = 0] のとき、両辺はともに [math: 0] である。[math: P(n)] を仮定すると、次のように [math: P(n+1)] が得られる。
-
 @math
 ```math
 \begin{align*}
@@ -195,7 +185,6 @@ N = p_1 p_2 \cdots p_m + 1
 &= \frac{(n+1)(n+2)}{2}
 \end{align*}
 ```
-
 最初の等号の後で帰納法の仮定を使った。定理 [ref-number thm-pf-induction] により、すべての [math: n] について [math: P(n)] が成り立つ。
 :::
 
@@ -208,12 +197,10 @@ N = p_1 p_2 \cdots p_m + 1
 @style proof
 :::
 [math: n = 0] のとき、両辺はともに [math: 1] である。[math: (1 + x)^n \ge 1 + nx] を仮定する。[math: 1 + x \ge 0] であるから、両辺に [math: 1 + x] を掛けても不等号の向きは変わらず、次が得られる。
-
 @math
 ```math
 (1 + x)^{n+1} \ge (1 + nx)(1 + x) = 1 + (n+1)x + nx^2 \ge 1 + (n+1)x
 ```
-
 最後の不等号は [math: nx^2 \ge 0] による。よって [math: n + 1] でも不等式が成り立つ。
 :::
 
@@ -244,7 +231,6 @@ N = p_1 p_2 \cdots p_m + 1
 @style proof
 :::
 [math: n] についての帰納法で示す。[math: n = 0] のとき、両辺はともに [math: 1] である。[math: n] で成り立つと仮定する。[math: (x+y)^{n+1} = (x+y)(x+y)^n] に帰納法の仮定を代入して展開すると、次のようになる。
-
 @math
 ```math
 \begin{align*}
@@ -252,7 +238,6 @@ N = p_1 p_2 \cdots p_m + 1
 &= \sum_{k=0}^{n+1} \left( \binom{n}{k-1} + \binom{n}{k} \right) x^{k} y^{n+1-k}
 \end{align*}
 ```
-
 二行めでは、一つめの和の添字を [math: k+1] から [math: k] に付け替え、範囲外の二項係数が [math: 0] であることを使った。式 [ref-number eq-pf-pascal] により括弧の中は [math: \binom{n+1}{k}] に等しく、[math: n+1] でも式 [ref-number eq-pf-binomial] が成り立つ。
 :::
 
@@ -276,12 +261,10 @@ N = p_1 p_2 \cdots p_m + 1
 @style proof
 :::
 [math: m < n] であるすべての [math: m] で [math: F_m < 2^m] と仮定し、[math: F_n < 2^n] を示す。[math: n = 0] と [math: n = 1] のときは [math: F_0 = 0 < 1]、[math: F_1 = 1 < 2] である。[math: n \ge 2] のときは、仮定を [math: n - 1] と [math: n - 2] に使って次を得る。
-
 @math
 ```math
 F_n = F_{n-1} + F_{n-2} < 2^{n-1} + 2^{n-2} < 2^{n-1} + 2^{n-1} = 2^n
 ```
-
 よって定理 [ref-number thm-pf-strong] により、すべての [math: n] について [math: F_n < 2^n] である。
 :::
 
@@ -312,19 +295,15 @@ F_n = F_{n-1} + F_{n-2} < 2^{n-1} + 2^{n-2} < 2^{n-1} + 2^{n-1} = 2^n
 @style proof
 :::
 次の実数 [math: c] を考える。
-
 @math
 ```math
 c = \sqrt{2}^{\sqrt{2}}
 ```
-
 [math: c] が有理数ならば、[math: a = b = \sqrt{2}] とすればよい。[math: c] が無理数ならば、[math: a = c]、[math: b = \sqrt{2}] とすれば、指数法則により次のようになる。
-
 @math
 ```math
 a^b = \bigl( \sqrt{2}^{\sqrt{2}} \bigr)^{\sqrt{2}} = \sqrt{2}^{\sqrt{2} \cdot \sqrt{2}} = \sqrt{2}^{2} = 2
 ```
-
 これは有理数である。どちらの場合も条件を満たす組がある。
 :::
 

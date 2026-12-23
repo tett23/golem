@@ -7,7 +7,7 @@ import Data.Maybe (isJust, mapMaybe)
 import Data.Text (Text)
 import Golem.Eval.File.Block (isBreakCommand, receivesNextStyle)
 import Golem.Eval.File.Context (Overrides, Space (..), callsBuiltin)
-import Golem.Eval.File.Text (paragraphBlocks)
+import Golem.Eval.File.Text (paragraphBlocks, paragraphPartsWritten)
 import Golem.Eval.Settings (fileHeader, fileSettings, fileStyles, localValue)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.SourceSettings (SourceSettings, sourceKeys)
@@ -47,7 +47,8 @@ pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
     -- The last written paragraph or heading of a block determines the style
     -- of the next implicit paragraph. A setting that emits nothing leaves it
     -- alone. Layout still checks the styles selected by generated blocks.
-    lastParagraph inherited (A.Located sp b) = case b of
+    lastParagraph inherited lb@(A.Located sp b) = case b of
+      _ | Just _ <- paragraphPartsWritten lb -> Just inherited
       A.Paragraph _ -> Just inherited
       A.Heading level _ -> Just (headingParaStyle style level)
       A.SetVar {} -> Nothing
@@ -86,7 +87,8 @@ pdfSourceDiagnostics global defaults overrides (A.File _ sourceBlocks) =
     columns = styleColumnCount style
     hasSide = isJust (stSidenotes style)
     builtin space sp name = callsBuiltin overrides space name (spanStart sp)
-    walkBlock context (A.Located sp block) = case block of
+    walkBlock context lb@(A.Located sp block) = case block of
+      _ | Just parts <- paragraphPartsWritten lb -> concatMap (walkBlock context) parts
       A.Paragraph inlines -> walkInlines (InlineContext (Just (bcFlow context)) (bcTop context && bcFit context) (Just False)) inlines
       A.Heading level inlines ->
         walkInlines

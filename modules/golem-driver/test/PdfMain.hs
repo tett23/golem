@@ -3,6 +3,7 @@ module Main (main) where
 import CodeFontSpec (codeFontTests)
 import ComplexV1Spec (complexV1Tests)
 import DecorationsSpec (decorationsTests)
+import DisplayMathPdfSpec (displayMathPdfTests)
 import DoubleDashSpec (doubleDashTests)
 import ExpansionSpec (expansionTests)
 import FigureExternalSpec (figureExternalTests)
@@ -112,5 +113,6 @@ tests =
       testGroup "the PDF as Poppler reads it (docs/adr ADR 0232)" popplerTests,
       testGroup "figures written by other tools (docs/adr ADR 0232)" figureExternalTests,
       FontInstanceSpec.tests,
-      mathPdfTests
+      mathPdfTests,
+      displayMathPdfTests
     ]

@@ -21,6 +21,7 @@ import Golem.Assemble.BibliographyNoteContext (citationCount, citationOffsets)
 import Golem.Bibliography (EntryPart, entryText)
 import Golem.Doc.Citation (citationText)
 import Golem.Doc.IR
+import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
 import Golem.Numerals
 import Golem.Numerals.ListMarkers
 import Golem.Numerals.Number (renderIRNumber)
@@ -157,7 +158,11 @@ block c ind (Block sp _ _ body) = case body of
   Paragraph st is ->
     let (first, rest) = if cInList c then (0, 0) else cFirstLine c (styleRefNameOf st)
         lead n = indentBy ind <> indentBy n
-     in lead first <> T.intercalate ("\n" <> lead rest) (map (inlines c) (splitAtLineBreaks is)) <> sidenotes is
+        -- the rows of a formula between the text on lines of their own, without an empty line (root ADR 0783)
+        partText indent = \case
+          TextPart xs -> lead indent <> T.intercalate ("\n" <> lead rest) (map (inlines c) (splitAtLineBreaks xs))
+          MathPart _ _ m -> mathBlockText m
+     in T.intercalate "\n" (zipWith partText (first : repeat rest) (paragraphParts is)) <> sidenotes is
   Heading l _ is ->
     let num = Map.lookup sp (bookHeadings (cBook c)) >>= hiNumberText
      in numbered sp (Just l) (inlines c is) num
@@ -213,10 +218,17 @@ block c ind (Block sp _ _ body) = case body of
   FrameBlock _ bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
   QuoteBlock bs -> T.intercalate "\n\n" (filter (not . T.null) (map (block c ind) bs))
   MathBlock m -> mathBlockText m
-  TheoremBlock _ (TheoremHead name num qed) is ->
-    let headText = name <> maybe "" (" " <>) num <> "\x3000"
+  -- a head before a formula is a line of its own, and a paragraph that goes on with a theorem has none (root ADR 0783)
+  TheoremBlock _ (TheoremHead title qed) is ->
+    let headText = maybe "" (\t -> ttName t <> maybe "" (" " <>) (ttNumber t)) title
         qedText = if qed then " □" else ""
-     in headText <> inlines c is <> qedText
+        partText = \case
+          TextPart xs -> inlines c xs
+          MathPart _ _ m -> mathBlockText m
+        written = case paragraphParts is of
+          TextPart xs : rest | isJust title -> (headText <> "\x3000" <> inlines c xs) : map partText rest
+          parts -> [headText | isJust title] <> map partText parts
+     in T.intercalate "\n" written <> qedText
   -- a path of the manuscript is for the PDF only (root ADR 0525)
   PathBlock _ -> ""
   -- the master page of the pages after it is for the PDF only (root ADR 0530)
@@ -320,6 +332,8 @@ inline c = \case
   Distribute _ _ xs -> inlines c xs
   Boxed _ _ xs -> inlines c xs
   MathInline _ src _ -> "$" <> src <> "$"
+  -- written by the block it is in (root ADR 0783)
+  DisplayMath _ _ m -> mathBlockText m
 
 {- | A run of rubies (root ADR 0511) as 「対象（読み）」: the bases joined, then
 the readings joined. A run with a reading on the other side writes each

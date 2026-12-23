@@ -55,22 +55,18 @@ T‐Sub の結論 [math: \Gamma \vdash M : T] には、[math: M] の形につい
 @style definition
 :::
 レコード型の部分型関係を、次の S‐RcdWidth、S‐RcdDepth、S‐RcdPerm で定める。
-
 @math
 ```math
 \dfrac{}{\{\, l_i : T_i \,\}_{i \in 1..n+k} <: \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{S‐RcdWidth}
 ```
-
 @math
 ```math
 \dfrac{S_i <: T_i \quad (i \in 1..n)}{\{\, l_i : S_i \,\}_{i \in 1..n} <: \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{S‐RcdDepth}
 ```
-
 @math
 ```math
 \dfrac{\{\, k_j : S_j \,\}_{j \in 1..n} \text{ は } \{\, l_i : T_i \,\}_{i \in 1..n} \text{ の並べ替え}}{\{\, k_j : S_j \,\}_{j \in 1..n} <: \{\, l_i : T_i \,\}_{i \in 1..n}}\;\mathsf{S‐RcdPerm}
 ```
-
 S‐RcdWidth は「フィールドの多いほうが部分型」、S‐RcdDepth は「各フィールドの型を部分型に取り替えてよい」、S‐RcdPerm は「フィールドの順序は問わない」ことを表す。
 :::
 
@@ -82,12 +78,10 @@ S‐RcdWidth は「フィールドの多いほうが部分型」、S‐RcdDepth 
 @style example
 :::
 [math: R = \{\, a : \mathsf{Nat},\ b : \mathsf{Bool} \,\}]、[math: Q = \{\, a : \mathsf{Nat} \,\}]、[math: P = \{\, y : R,\ x : \mathsf{Nat} \,\}] とおく。[math: P <: \{\, y : Q \,\}] の導出木は次のとおりである。
-
 @math
 ```math
 \dfrac{\dfrac{}{P <: \{\, y : R \,\}}\;\mathsf{S‐RcdWidth} \quad \dfrac{\dfrac{}{R <: Q}\;\mathsf{S‐RcdWidth}}{\{\, y : R \,\} <: \{\, y : Q \,\}}\;\mathsf{S‐RcdDepth}}{P <: \{\, y : Q \,\}}\;\mathsf{S‐Trans}
 ```
-
 左の枝で外側のフィールド [math: x] を落とし、右の枝で内側のフィールド [math: b] を落としている。二つを S‐Trans でつないで結論を得る。
 :::
 
@@ -97,38 +91,29 @@ S‐RcdWidth は「フィールドの多いほうが部分型」、S‐RcdDepth 
 @style example
 :::
 [math: \vdash (\lambda r{:}\{\, x : \mathsf{Nat} \,\}.\, r.x)\ \{\, x = 0,\ y = \mathsf{true} \,\} : \mathsf{Nat}] を導く。文脈 [math: r : \{\, x : \mathsf{Nat} \,\}] を [math: \Gamma_r] と書く。関数の側の導出 [math: \mathcal{D}_1] は次のとおりである。
-
 @math
 ```math
 \mathcal{D}_1 = \dfrac{\dfrac{\dfrac{r : \{\, x : \mathsf{Nat} \,\} \in \Gamma_r}{\Gamma_r \vdash r : \{\, x : \mathsf{Nat} \,\}}\;\mathsf{T‐Var}}{\Gamma_r \vdash r.x : \mathsf{Nat}}\;\mathsf{T‐Proj}}{\vdash \lambda r{:}\{\, x : \mathsf{Nat} \,\}.\, r.x : \{\, x : \mathsf{Nat} \,\} \to \mathsf{Nat}}\;\mathsf{T‐Abs}
 ```
-
 引数の側の導出 [math: \mathcal{D}_2] では、T‐Rcd で得た型を T‐Sub で上位型に移す。レコードの項を [math: v = \{\, x = 0,\ y = \mathsf{true} \,\}]、その型を [math: R_2 = \{\, x : \mathsf{Nat},\ y : \mathsf{Bool} \,\}]、[math: A = \{\, x : \mathsf{Nat} \,\}] と略す。まず二つの部分木 [math: \mathcal{D}_3], [math: \mathcal{D}_4] を作る。
-
 @math
 ```math
 \mathcal{D}_3 = \dfrac{\dfrac{}{\vdash 0 : \mathsf{Nat}}\;\mathsf{T‐Zero} \qquad \dfrac{}{\vdash \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐True}}{\vdash v : R_2}\;\mathsf{T‐Rcd}
 ```
-
 @math
 ```math
 \mathcal{D}_4 = \dfrac{}{R_2 <: A}\;\mathsf{S‐RcdWidth}
 ```
-
 この二つを T‐Sub でつないだものが [math: \mathcal{D}_2] である。
-
 @math
 ```math
 \mathcal{D}_2 = \dfrac{\mathcal{D}_3 \qquad \mathcal{D}_4}{\vdash v : A}\;\mathsf{T‐Sub}
 ```
-
 最後に T‐App で二つをつなぐ。
-
 @math
 ```math
 \dfrac{\mathcal{D}_1 \qquad \mathcal{D}_2}{\vdash (\lambda r{:}\{\, x : \mathsf{Nat} \,\}.\, r.x)\ v : \mathsf{Nat}}\;\mathsf{T‐App}
 ```
-
 T‐App の二つの前提で、関数の引数の型と実引数の型がそろっている。そろえたのは [math: \mathcal{D}_2] の最後の T‐Sub である。
 :::
 
@@ -151,12 +136,10 @@ T‐App の二つの前提で、関数の引数の型と実引数の型がそろ
 @style example
 :::
 引数も共変だと誤って定めると何が起こるかを見る。仮に次の規則を採ったとする。
-
 @math
 ```math
 \dfrac{S_1 <: T_1 \qquad S_2 <: T_2}{S_1 \to S_2 <: T_1 \to T_2}\;\mathsf{S‐ArrowBad}
 ```
-
 S‐RcdWidth により [math: \{\, x : \mathsf{Nat} \,\} <: \{\,\}] が導けるので、S‐ArrowBad によって [math: \{\, x : \mathsf{Nat} \,\} \to \mathsf{Nat} <: \{\,\} \to \mathsf{Nat}] が導ける。すると関数 [math: g = \lambda r{:}\{\, x : \mathsf{Nat} \,\}.\, r.x] は T‐Sub によって型 [math: \{\,\} \to \mathsf{Nat}] を持ち、[math: g\ \{\,\}] が型 [math: \mathsf{Nat}] を持つことになる。この項を評価すると [math: \{\,\}.x] に行き着き、そこで止まる。型の付いた項が値でもなく簡約もできない状態に行き着くので、進行定理が成り立たない。
 :::
 
@@ -166,12 +149,10 @@ S‐Arrow が正しい向きであることは、導出の上でも確かめら�
 @style example
 :::
 [math: \{\,\} \to \{\, x : \mathsf{Nat},\ y : \mathsf{Nat} \,\} <: \{\, x : \mathsf{Nat} \,\} \to \{\, x : \mathsf{Nat} \,\}] を導く。引数の側では [math: \{\, x : \mathsf{Nat} \,\} <: \{\,\}] を、結果の側では [math: \{\, x : \mathsf{Nat},\ y : \mathsf{Nat} \,\} <: \{\, x : \mathsf{Nat} \,\}] を示せばよい。どちらも S‐RcdWidth の一段で済む。[math: A = \{\, x : \mathsf{Nat} \,\}]、[math: B = \{\, x : \mathsf{Nat},\ y : \mathsf{Nat} \,\}] と略すと、導出木は次のとおりである。
-
 @math
 ```math
 \dfrac{\dfrac{}{A <: \{\,\}}\;\mathsf{S‐RcdWidth} \qquad \dfrac{}{B <: A}\;\mathsf{S‐RcdWidth}}{\{\,\} \to B <: A \to A}\;\mathsf{S‐Arrow}
 ```
-
 左辺の関数は何も要求せず、多くを返す。右辺の型が求めるのは、[math: x] を持つ値を受け取り、[math: x] を持つ値を返すことである。要求が少なく、約束が多い関数は、どこでも使える。
 :::
 

@@ -54,6 +54,8 @@ n_p \equiv 1 \pmod{p}, \qquad n_p \mid q \label{eq-syl-count}
 @style proof
 （定理 [ref-number thm-syl-sylow] の (2)）[math: Q] を一つのシロー [math: p] 部分群とし、[math: P] を [math: G] の [math: p] 群である部分群とする。[math: P] を左剰余類の集合 [math: G/Q] に左からの積で作用させる。[math: \lvert G/Q \rvert = q] は [math: p] で割り切れないので、補題 [ref-number lem-syl-fixed] により動かない点 [math: gQ] がある。すべての [math: x \in P] について [math: xgQ = gQ]、すなわち [math: g^{-1}xg \in Q] なので、[math: P \le gQg^{-1}] である。[math: gQg^{-1}] は位数 [math: p^m] のシロー [math: p] 部分群である。[math: P] 自身がシロー [math: p] 部分群なら、位数を比べて [math: P = gQg^{-1}] となる。
 
+@blank-line
+
 @style proof
 （定理 [ref-number thm-syl-sylow] の (3)）(2) により、シロー [math: p] 部分群の全体 [math: \operatorname{Syl}_p(G)] は、[math: Q] の共役の全体に等しい。よって [math: n_p = [G : N_G(Q)]] であり、[math: Q \le N_G(Q)] なので [math: n_p] は [math: [G : Q] = q] を割り切る。次に [math: Q] を [math: \operatorname{Syl}_p(G)] に共役で作用させる。[math: Q] 自身は動かない。[math: R \in \operatorname{Syl}_p(G)] が動かなければ [math: Q \le N_G(R)] であり、[math: Q] と [math: R] はどちらも [math: N_G(R)] のシロー [math: p] 部分群になる。[math: N_G(R)] のなかで (2) を使うと [math: Q] と [math: R] は [math: N_G(R)] の元で共役だが、[math: R] は [math: N_G(R)] の正規部分群なので [math: Q = R] である。動かない点は [math: Q] ただ一つなので、補題 [ref-number lem-syl-fixed] により [math: n_p \equiv 1 \pmod{p}] である。
 

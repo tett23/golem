@@ -94,6 +94,7 @@ putUnitKey u = do
   putInt (uDocumentIndex u)
   putMaybe (putText . T.pack . show) (uColumnSet u)
   putList (putPair putInt putMathBox) (IntMap.toAscList (uMathBoxes u))
+  putMaybe (putText . T.pack . show) (uPart u)
 
 putUnitKindKey :: UnitKind -> Put
 putUnitKindKey = \case

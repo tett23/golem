@@ -295,6 +295,7 @@ restoreBlocks inputs outputs = evalState (traverse restoreOne outputs) inputs
       HideInline _ a -> HideInline zeroSp a
       Boxed _ bx is -> Boxed zeroSp bx (map stripInlineMeta is)
       MathInline _ t m -> MathInline zeroSp t m
+      DisplayMath _ l m -> DisplayMath zeroSp l m {mathBlockRows = [r {mathRowSpan = zeroSp} | r <- mathBlockRows m]}
       ChannelItem _ c -> ChannelItem zeroSp c
       Link _ u is -> Link zeroSp u (map stripInlineMeta is)
       Lang _ l is -> Lang zeroSp l (map stripInlineMeta is)

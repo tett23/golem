@@ -75,7 +75,6 @@
 @style definition
 :::
 自然数 [math: m], [math: n] の[strong: 和] [math: m + n] を、[math: n] についての次の等式で定める。
-
 @math
 ```math
 \begin{align}
@@ -83,9 +82,7 @@ m + 0 &= m \\
 m + S(n) &= S(m + n)
 \end{align}
 ```
-
 同じく[strong: 積] [math: m \cdot n] を次で定める。
-
 @math
 ```math
 \begin{align}
@@ -93,7 +90,6 @@ m \cdot 0 &= 0 \\
 m \cdot S(n) &= m \cdot n + m
 \end{align}
 ```
-
 二つの式のそれぞれ一行めを [math: (\mathrm{a})]、二行めを [math: (\mathrm{b})] と呼ぶ。
 :::
 

@@ -743,7 +743,7 @@ unwritableTests =
                   ("proof", TheoremSpec "theorem" False "{chapter}.{n}" "theorem-name" True)
                 ]
             c = cfg {acTheorems = thms}
-            thmBlk s' stName hdName qed lbl = Block (sp 1 s') lbl Nothing (TheoremBlock (StyleRef stName Map.empty) (TheoremHead hdName Nothing qed) [Text (sp 1 s') "本文"])
+            thmBlk s' stName hdName qed lbl = Block (sp 1 s') lbl Nothing (TheoremBlock (StyleRef stName Map.empty) (TheoremHead (Just (TheoremTitle hdName Nothing)) qed) [Text (sp 1 s') "本文"])
             docs =
               [ Document
                   (FileId 1)
@@ -763,20 +763,68 @@ unwritableTests =
               ]
             (book, ds) = assemble c noEval docs
             bs = concatMap docBlocks (bookDocs book)
-            heads = [(styleRefName st, thName hd, thNumber hd, thQed hd) | Block _ _ _ (TheoremBlock st hd _) <- bs]
+            heads = [(styleRefName st, ttName <$> thTitle hd, thTitle hd >>= ttNumber, thQed hd) | Block _ _ _ (TheoremBlock st hd _) <- bs]
             hasCtrl = T.any (\ch -> ch == '\x1e' || ch == '\x1f')
         ds @?= []
         heads
-          @?= [ ("definition", "定義", Just "3.1", False),
-                ("theorem", "定理", Just "3.2", False),
-                ("remark", "注意", Nothing, False),
-                ("definition", "定義", Just "3.3", False),
-                ("theorem", "定理", Just "3.4", False),
-                ("proof", "証明", Nothing, False),
-                ("proof", "証明", Nothing, True),
-                ("theorem", "定理", Just "4.1", False)
+          @?= [ ("definition", Just "定義", Just "3.1", False),
+                ("theorem", Just "定理", Just "3.2", False),
+                ("remark", Just "注意", Nothing, False),
+                ("definition", Just "定義", Just "3.3", False),
+                ("theorem", Just "定理", Just "3.4", False),
+                ("proof", Just "証明", Nothing, False),
+                -- the second paragraph goes on with the first, one theorem (root ADR 0783)
+                ("proof", Nothing, Nothing, True),
+                ("theorem", Just "定理", Just "4.1", False)
               ]
-        assertBool "no U+001E or U+001F in IR" (not (any (\(Block _ _ _ b) -> case b of TheoremBlock _ hd is -> hasCtrl (thName hd) || maybe False hasCtrl (thNumber hd) || any (\case Text _ x -> hasCtrl x; _ -> False) is; _ -> False) bs)),
+        assertBool "no U+001E or U+001F in IR" (not (any (\(Block _ _ _ b) -> case b of TheoremBlock _ hd is -> maybe False (hasCtrl . ttName) (thTitle hd) || maybe False hasCtrl (thTitle hd >>= ttNumber) || any (\case Text _ x -> hasCtrl x; _ -> False) is; _ -> False) bs)),
+      testCase "root ADR 0783 I5, I6, I7: each theorem has one head, one number and one mark" $ do
+        -- the heads as the word and the number, - for a paragraph that goes on, and + where the mark is
+        let shown bs = let (ds, xs) = theoremsOf bs in (map diagCode ds, xs)
+            q = "+"
+        shown [theorem 1 "proof" [text 1]] @?= ([], ["証明" <> q])
+        shown [theorem 1 "proof" [text 1], theorem 2 "proof" [text 2], theorem 3 "proof" [text 3]] @?= ([], ["証明", "-", "-" <> q])
+        shown [theorem 1 "claim" [text 1], theorem 2 "claim" [text 2], blankLine 3, theorem 4 "claim" [text 4]] @?= ([], ["主張 1.1", "-" <> q, "B", "主張 1.2" <> q])
+        shown [theorem 1 "theorem" [text 1], theorem 2 "theorem" [text 2]] @?= ([], ["定理 1.1", "定理 1.2"])
+        shown [theorem 1 "theorem" [text 1, formula 2 Nothing [row 2 False], text 3]] @?= ([], ["定理 1.1{}"])
+        shown [theorem 1 "proof" [text 1, formula 2 Nothing [row 2 False], text 3]] @?= ([], ["証明{}" <> q])
+        shown [theorem 1 "proof" [text 1], blockFormula 2 Nothing [row 2 False], theorem 3 "proof" [text 3]] @?= ([], ["証明", "{}", "-" <> q])
+        shown [theorem 1 "proof" [text 1], theorem 2 "claim" [text 2]] @?= ([], ["証明" <> q, "主張 1.1" <> q])
+        shown [theorem 1 "proof" [text 1], plainPara 2, theorem 3 "proof" [text 3]] @?= ([], ["証明" <> q, "P", "証明" <> q]),
+      testCase "root ADR 0783 I7: a theorem that ends with a formula has the mark at its last row, before the number" $ do
+        let mark = "\x1d\x25A1"
+            tags bs = [t | Block _ _ _ b <- snd (theoremBook bs), is <- [inlinesOf b], DisplayMath _ _ m <- is, r <- mathBlockRows m, Just t <- [mathRowTag r]]
+            own bs = [t | Block _ _ _ (MathBlock m) <- snd (theoremBook bs), r <- mathBlockRows m, Just t <- [mathRowTag r]]
+        tags [theorem 1 "proof" [text 1, formula 2 Nothing [row 2 False, row 3 False]]] @?= [mark]
+        tags [theorem 1 "proof" [text 1, formula 2 Nothing [row 2 True, row 3 True]]] @?= ["\x1d(1.1)", mark <> "\x3000(1.2)"]
+        snd (theoremsOf [theorem 1 "proof" [text 1, formula 2 Nothing [row 2 False]]]) @?= ["証明{}"]
+        own [theorem 1 "proof" [text 1], blockFormula 2 Nothing [row 2 False]] @?= [mark],
+      testCase "root ADR 0783 I8: a list, a quote and a definition list hold no theorem, whatever made it" $ do
+        let inner = [theorem 2 "claim" [text 2]]
+            nested = Block (sp 1 9) Nothing Nothing
+            bodies bs = [b | Block _ _ _ b <- snd (theoremBook bs)]
+            plain = [Block (sp 1 2) Nothing Nothing (Paragraph (Just "claim") [text 2])]
+        drop 1 (bodies [nested (BulletList [ListItem Nothing inner]), nested (OrderedList [ListItem Nothing inner]), nested (QuoteBlock inner), nested (DefList [DefGroup [] [inner]])])
+          @?= [BulletList [ListItem Nothing plain], OrderedList [ListItem Nothing plain], QuoteBlock plain, DefList [DefGroup [] [plain]]]
+        snd (theoremsOf [nested (BulletList [ListItem Nothing inner]), theorem 3 "claim" [text 3]]) @?= ["L", "主張 1.1+"],
+      testCase "root ADR 0783 I9: a paragraph that goes on with a theorem has no number and no title to refer to" $ do
+        let labelled l b = b {blockLabel = Just l}
+            refs kind l = map (\d -> (diagCode d, spanStart (diagSpan d))) (fst (theoremBook [labelled "a" (theorem 1 "claim" [text 1]), labelled "b" (theorem 2 "claim" [text 2]), Block (sp 1 5) Nothing Nothing (Paragraph Nothing [Ref (sp 1 5) kind l])]))
+        refs RefNumber "a" @?= []
+        refs RefTitle "a" @?= []
+        refs RefNumber "b" @?= [(DiagnosticCode "G04005", spanStart (sp 1 5))]
+        refs RefTitle "b" @?= [(DiagnosticCode "G04006", spanStart (sp 1 5))]
+        refs RefPage "b" @?= [],
+      testCase "root ADR 0783 I13: the numbers and the labels of formulas do not depend on the empty lines around them" $ do
+        let rows a = [(row a True) {mathRowLabel = Just ("row" <> T.pack (show a))}]
+            refer = Block (sp 1 90) Nothing Nothing (Paragraph Nothing [Ref (sp 1 (90 + i)) RefNumber l | (i, l) <- zip [0 ..] ["row2", "row4", "row6"]])
+            together = [Block (sp 1 1) Nothing Nothing (Paragraph Nothing [text 1, formula 2 (Just "f") (rows 2), text 3, formula 4 Nothing (rows 4)]), blockFormula 6 Nothing (rows 6), refer]
+            apart = [plainPara 1, blockFormula 2 (Just "f") (rows 2), plainPara 3, blockFormula 4 Nothing (rows 4), blockFormula 6 Nothing (rows 6), refer]
+            result bs = let (ds, bs') = theoremBook bs in (map diagCode ds, [mathRowTag r | Block _ _ _ b <- bs', m <- [m | MathBlock m <- [b]] <> [m | DisplayMath _ _ m <- inlinesOf b], r <- mathBlockRows m], [t | Block _ _ _ b <- bs', Resolved _ _ _ [Text _ t] <- inlinesOf b])
+        result together @?= ([], map (Just . ("\x1d" <>)) ["(1.1)", "(1.2)", "(1.3)"], ["1.1", "1.2", "1.3"])
+        result apart @?= result together
+        let reference kind bs = map diagCode (fst (theoremBook (bs <> [Block (sp 1 95) Nothing Nothing (Paragraph Nothing [Ref (sp 1 95) kind "f"])])))
+        [reference k together | k <- [RefNumber, RefTitle, RefPage]] @?= [reference k apart | k <- [RefNumber, RefTitle, RefPage]],
       testCase "root ADR 0641 I4: ref-number strips surrounding literals and supports theorem and math tag" $ do
         let thms =
               Map.fromList
@@ -796,8 +844,8 @@ unwritableTests =
         fig 15 "f6" "{chapter:kanji}-{n}" @?= ([], ["三-1"])
         let row1 = MathRow (sp 1 30) "x=1" [MathAtom "x=1"] True (Just "A") (Just "eqA")
             row2 = MathRow (sp 1 31) "x=2" [MathAtom "x=2"] True Nothing (Just "eq2")
-            thmB = Block (sp 1 32) (Just "thm") Nothing (TheoremBlock (StyleRef "theorem" Map.empty) (TheoremHead "定理" Nothing False) [Text (sp 1 32) "a"])
-            remB = Block (sp 1 33) (Just "rem") Nothing (TheoremBlock (StyleRef "remark" Map.empty) (TheoremHead "注意" Nothing False) [Text (sp 1 33) "b"])
+            thmB = Block (sp 1 32) (Just "thm") Nothing (TheoremBlock (StyleRef "theorem" Map.empty) (TheoremHead (Just (TheoremTitle "定理" Nothing)) False) [Text (sp 1 32) "a"])
+            remB = Block (sp 1 33) (Just "rem") Nothing (TheoremBlock (StyleRef "remark" Map.empty) (TheoremHead (Just (TheoremTitle "注意" Nothing)) False) [Text (sp 1 33) "b"])
             refAll = Block (sp 1 34) Nothing Nothing (Paragraph Nothing [Ref (sp 1 34) RefNumber "eqA", Ref (sp 1 35) RefNumber "eq2", Ref (sp 1 36) RefNumber "thm", Ref (sp 1 37) RefTitle "thm"])
             (book2, ds2) = assemble cfg {acTheorems = thms} noEval [Document (FileId 1) [heading 1 0 1 noHeadingAttrs Nothing "一", Block (sp 1 29) Nothing Nothing (MathBlock (MathBlockBody "x" "align" [row1, row2])), thmB, remB, refAll]]
         ds2 @?= []
@@ -881,3 +929,62 @@ unwritableTests =
         map (hiNumberText . snd) (Map.toAscList (bookHeadings book))
           @?= [Just "第一章", Just "第二章", Nothing, Nothing, Nothing, Just "第三章", Just "3.1"]
     ]
+
+-- | The theorems and the formulas of the tests of root ADR 0783.
+theoremConfig :: AssembleConfig
+theoremConfig =
+  cfg
+    { acTheorems =
+        Map.fromList
+          [ ("theorem", TheoremSpec "theorem" True "{chapter}.{n}" "theorem-name" False),
+            ("claim", TheoremSpec "theorem" True "{chapter}.{n}" "theorem-name" True),
+            ("proof", TheoremSpec "theorem" False "{chapter}.{n}" "theorem-name" True)
+          ],
+      acMathNumber = "({chapter}.{n})"
+    }
+
+theorem :: Int -> Text -> [Inline] -> Block
+theorem at name is = Block (sp 1 at) Nothing Nothing (TheoremBlock (StyleRef name Map.empty) (TheoremHead (Just (TheoremTitle word Nothing)) (name /= "theorem")) is)
+  where
+    word = case name of
+      "proof" -> "証明"
+      "claim" -> "主張"
+      _ -> "定理"
+
+text :: Int -> Inline
+text at = Text (sp 1 at) "a"
+
+row :: Int -> Bool -> MathRow
+row at numbered = MathRow (sp 1 at) "x" [MathAtom "x"] numbered Nothing Nothing
+
+formula :: Int -> Maybe Text -> [MathRow] -> Inline
+formula at lbl rows = DisplayMath (sp 1 at) lbl (MathBlockBody "x" "" rows)
+
+blockFormula :: Int -> Maybe Text -> [MathRow] -> Block
+blockFormula at lbl rows = Block (sp 1 at) lbl Nothing (MathBlock (MathBlockBody "x" "" rows))
+
+plainPara :: Int -> Block
+plainPara at = Block (sp 1 at) Nothing Nothing (Paragraph Nothing [text at])
+
+blankLine :: Int -> Block
+blankLine at = Block (sp 1 at) Nothing Nothing (BlankLines 1)
+
+inlinesOf :: BlockBody -> [Inline]
+inlinesOf = \case
+  Paragraph _ is -> is
+  TheoremBlock _ _ is -> is
+  _ -> []
+
+-- | The blocks of a chapter assembled, its heading first.
+theoremBook :: [Block] -> ([Diagnostic], [Block])
+theoremBook bs = let (book, ds) = assemble theoremConfig noEval [Document (FileId 1) (heading 1 0 1 noHeadingAttrs Nothing "一" : bs)] in (ds, concatMap docBlocks (bookDocs book))
+
+theoremsOf :: [Block] -> ([Diagnostic], [Text])
+theoremsOf bs = let (ds, out) = theoremBook bs in (ds, map (shown . blockBody) (drop 1 out))
+  where
+    shown = \case
+      TheoremBlock _ hd is -> maybe "-" (\t -> ttName t <> maybe "" (" " <>) (ttNumber t)) (thTitle hd) <> T.concat ["{}" | DisplayMath {} <- is] <> (if thQed hd then "+" else "")
+      MathBlock _ -> "{}"
+      Paragraph _ _ -> "P"
+      BlankLines _ -> "B"
+      _ -> "L"

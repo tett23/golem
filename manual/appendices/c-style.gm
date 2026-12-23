@@ -593,6 +593,10 @@ HTML、EPUB、プレーンテキストには線を出しません。
 | [code: name-style] | 頭書きの文字スタイルです。既定は組み込みの文字スタイル [code: "theorem-name"]（[code: strong] と同じ見た目）です。 |
 | [code: qed] | 定理の段落の終わりに、行末に寄せた □ を置くかです。既定は [code: false] です。 |
 
+[code: qed = true] のスタイルでは、続く段落と数式を一つの定理とし、頭書きを最初の段落だけに付けます。
+一つの証明の続きは一つの [code: @style] の [code: :::] に入れ、別々の証明は [code: @blank-line] で分けます。
+分けずに [code: @style] を続けると、警告（G02825）になります。
+
 ## [code: \[math\]]
 
 | キー | 意味 |

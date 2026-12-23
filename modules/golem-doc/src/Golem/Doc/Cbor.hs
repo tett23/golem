@@ -133,8 +133,9 @@ bodyT = \case
   HidePage page x y w h -> tagged 23 (int page : map (int . unSp) [x, y, w, h])
   -- a picture drawn with characters (root ADR 0602)
   TextArtBlock (TextArt ls f a q) -> tagged 24 [list text ls, opt text f, opt text a, rationalTerm q]
-  MathBlock (MathBlockBody src env rows) -> tagged 37 [text src, text env, list mathRowT rows]
-  TheoremBlock st (TheoremHead name num qed) is -> tagged 38 [styleRefT st, TList [text name, opt text num, TBool qed], inlinesTerm is]
+  MathBlock m -> mathBlockT m
+  -- a paragraph that goes on with a theorem has no word (root ADR 0783)
+  TheoremBlock st (TheoremHead title qed) is -> tagged 38 [styleRefT st, TList [opt (text . ttName) title, opt text (title >>= ttNumber), TBool qed], inlinesTerm is]
 
 hideSizeT :: AkiAmount -> Term
 hideSizeT (AkiZw r) = tagged 0 [rationalTerm r]
@@ -146,6 +147,9 @@ termHideSize t =
     [tag, value] | Right 0 <- asIntI tag -> AkiZw <$> asRational value
     [tag, value] | Right 1 <- asIntI tag -> AkiAbs . Sp <$> asInt value
     _ -> bad "黒塗りの寸法"
+
+mathBlockT :: MathBlockBody -> Term
+mathBlockT (MathBlockBody src env rows) = tagged 37 [text src, text env, list mathRowT rows]
 
 mathRowT :: MathRow -> Term
 mathRowT (MathRow s src cells num tag lbl) =
@@ -290,6 +294,8 @@ inlineT rt = \case
   -- the box of a regex style (root ADR 0661): its kind, its width and the tracking inside
   Boxed s (InlineBox k w t) xs -> tagged 36 [spanT s, int (fromEnum k), rationalTerm w, opt int t, sub xs]
   MathInline s src expr -> tagged 37 [spanT s, text src, mathExprT expr]
+  -- a displayed formula inside a paragraph (root ADR 0783)
+  DisplayMath s lbl m -> tagged 52 [spanT s, opt text lbl, mathBlockT m]
   ChannelItem s (ChannelItemData c k r body) -> tagged 19 [spanT s, text c, opt text k, opt text r, inlinesTerm body]
   -- a link to an external URL (docs/adr ADR 0182)
   Link s u xs -> tagged 20 [spanT s, text u, sub xs]
@@ -550,17 +556,23 @@ termBody t =
           where
             spValue = fmap Sp . asInt
         24 | [ls, f, a, q] <- fs -> TextArtBlock <$> (TextArt <$> (asList ls >>= traverse asText) <*> asOpt asText f <*> asOpt asText a <*> asRational q)
-        37 | [src, env, rows] <- fs -> do
-          src' <- asText src
-          env' <- asText env
-          rs <- asList rows >>= traverse termMathRow
-          if null rs then bad "ディスプレイ数式の行" else Right (MathBlock (MathBlockBody src' env' rs))
+        37 -> MathBlock <$> termMathBlock t
         38
           | [st, hd, is] <- fs ->
               TheoremBlock <$> termStyleRef st <*> termTheoremHead hd <*> termInlinesE is
         -- 0 (paragraph without a style) and 9 (verse) are retired (docs/adr ADR 0005)
         _ -> bad "ブロックの種類"
     [] -> bad "ブロックの種類"
+
+termMathBlock :: Term -> D MathBlockBody
+termMathBlock t =
+  asList t >>= \case
+    [tag, src, env, rows] | Right 37 <- asIntI tag -> do
+      src' <- asText src
+      env' <- asText env
+      rs <- asList rows >>= traverse termMathRow
+      if null rs then bad "ディスプレイ数式の行" else Right (MathBlockBody src' env' rs)
+    _ -> bad "ディスプレイ数式"
 
 termMathRow :: Term -> D MathRow
 termMathRow t =
@@ -590,7 +602,8 @@ termMathExpr t =
 termTheoremHead :: Term -> D TheoremHead
 termTheoremHead t =
   asList t >>= \case
-    [name, num, qed] -> TheoremHead <$> asText name <*> asOpt asText num <*> asBool qed
+    [TNull, TNull, qed] -> TheoremHead Nothing <$> asBool qed
+    [name, num, qed] -> TheoremHead . Just <$> (TheoremTitle <$> asText name <*> asOpt asText num) <*> asBool qed
     _ -> bad "定理の頭書き"
 
 termPageControl :: Term -> D PageControl
@@ -816,6 +829,7 @@ termInline rd t =
         (30, [TNull, w, x]) -> Distribute s . AkiAbs . Sp . toInteger <$> asNatural w <*> sub x
         (36, [k, w, tr, x]) -> Boxed s <$> (InlineBox <$> asEnum k <*> asRational w <*> asOpt asIntI tr) <*> sub x
         (37, [src, expr]) -> MathInline s <$> asText src <*> termMathExpr expr
+        (52, [lbl, m]) -> DisplayMath s <$> asOpt asText lbl <*> termMathBlock m
         -- an item of a channel of a plugin (golem-doc ADR 0007)
         (19, [c, k, r, x]) -> fmap (ChannelItem s) (ChannelItemData <$> asText c <*> asOpt asText k <*> asOpt asText r <*> termInlinesE x)
         -- a link to an external URL (docs/adr ADR 0182)

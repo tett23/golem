@@ -33,6 +33,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR hiding (joinSpans)
+import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
 import Golem.Project.Style.Local (LocalValue (..), paraStyleWith)
 import Golem.Project.Style.Types (CharBox (..), CharStyleDef (..), FrameDef (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), charStyle, headingParaStyle, paraStyle)
 import Golem.Regex (Regex, compile, matches)
@@ -98,7 +99,13 @@ regexStylesWithMatches rules d
     item i = (\bs -> i {itemBlocks = bs}) <$> traverse (block Nothing) (itemBlocks i)
     -- the matches of the paragraph first, then those of the bodies of its notes
     paragraph :: [(Regex, Text, Maybe InlineBox)] -> [Inline] -> ([[RegexCandidate]], [Inline])
-    paragraph rs is =
+    paragraph rs is = concat <$> traverse part (paragraphParts is)
+      where
+        -- the text on each side of a displayed formula is matched alone (root ADR 0783)
+        part = \case
+          TextPart xs -> textPart rs xs
+          MathPart sp lbl m -> pure [DisplayMath sp lbl m]
+    textPart rs is =
       let found = candidatesOf rs is
        in ([found | not (null rs)], ()) *> (wrap rs . boxRuns [(rcFrom c, rcTo c, b) | c <- found, rcBoxed c, Just b <- [ruleBoxOf rs (rcRule c)]] <$> traverse sidenotes is)
     notePara rs b = case blockBody b of
@@ -141,9 +148,15 @@ applyInitialStyles :: Style -> Document -> Document
 applyInitialStyles style d = d {docBlocks = map block (docBlocks d)}
   where
     block b = case blockBody b of
-      Paragraph st is | Just c <- refStyle st >>= psInitialStyle -> b {blockBody = Paragraph st (initialStyled c is)}
+      Paragraph st is | Just c <- refStyle st >>= psInitialStyle -> b {blockBody = Paragraph st (firstText c is)}
       Heading level attrs is | Just c <- headingParaStyle style level >>= psInitialStyle -> b {blockBody = Heading level attrs (headingInitialStyled c is)}
       _ -> b
+    -- a paragraph that begins with a displayed formula has no first character (root ADR 0783)
+    firstText c is = case break isDisplayMath is of
+      (text, rest) -> initialStyled c text <> rest
+    isDisplayMath = \case
+      DisplayMath {} -> True
+      _ -> False
     -- the style of a paragraph, the keys of @style over it (root ADR 0467)
     refStyle st = paraStyleWith style (styleRefNameOf st) (maybe [] refValues st)
     refValues r = [(k, case v of StyleWord w -> LocalWord w; StyleString t -> LocalString t) | (k, v) <- Map.toAscList (styleRefKeys r)]
@@ -362,6 +375,7 @@ spanOf = \case
   Distribute s _ _ -> s
   Boxed s _ _ -> s
   MathInline s _ _ -> s
+  DisplayMath s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s

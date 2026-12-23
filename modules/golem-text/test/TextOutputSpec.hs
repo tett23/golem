@@ -5,6 +5,7 @@ ruby, numbers and the block forms.
 module TextOutputSpec (textOutputTests) where
 
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -294,7 +295,19 @@ tests =
           row2 = MathRow (at 2) "&= c" [MathSeq [], MathAtom "c"] False Nothing Nothing
           mb = MathBlockBody "\\begin{align} ... \\end{align}" "align" [row1, row2]
        in only (horizontal (bookOf [Block (at 0) Nothing Nothing (MathBlock mb)]))
-            @?= "\\vec{x} &= a + b (*)\n&= c\n"
+            @?= "\\vec{x} &= a + b (*)\n&= c\n",
+    testCase "root ADR 0783: a formula inside a paragraph is on lines of its own, with no empty line beside it" $ do
+      let rowOf tex tag = MathRow (at 1) tex [MathAtom tex] (isJust tag) tag Nothing
+          formula rows = DisplayMath (at 1) Nothing (MathBlockBody "x" "align" rows)
+          written bs = only (horizontal (bookOf bs))
+          theorem title qed n is = Block (at n) Nothing Nothing (TheoremBlock (StyleRef "proof" mempty) (TheoremHead title qed) is)
+          proof = Just (TheoremTitle "証明" Nothing)
+          one = formula [rowOf "x = 1" (Just "1")]
+      written [para 0 [txt "前", one, txt "後"], para 5 [txt "次"]] @?= "前\nx = 1 (1)\n後\n\n次\n"
+      written [para 0 [one, txt "後"]] @?= "x = 1 (1)\n後\n"
+      written [para 0 [txt "前", one, formula [rowOf "a" Nothing, rowOf "b" Nothing]]] @?= "前\nx = 1 (1)\na\nb\n"
+      written [theorem proof True 0 [txt "前", one, txt "後"]] @?= "証明\x3000前\nx = 1 (1)\n後 □\n"
+      written [theorem proof False 0 [one, txt "後"], theorem Nothing True 5 [txt "続き"]] @?= "証明\nx = 1 (1)\n後\n\n続き □\n"
   ]
 
 textOutputTests :: TestTree

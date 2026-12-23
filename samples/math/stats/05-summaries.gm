@@ -11,7 +11,6 @@
 @style definition
 :::
 事後分布 [math: p(\theta \mid y)] について、次の三つを定める。
-
 @math
 ```math
 \begin{align}
@@ -20,7 +19,6 @@
 \hat{\theta}_{\mathrm{MAP}} &= \operatorname{argmax}_{\theta}\, p(\theta \mid y) \label{eq-summ-map}
 \end{align}
 ```
-
 それぞれを[strong: 事後平均]、[strong: 事後中央値]、[strong: 事後最頻値]（MAP 推定値）と呼ぶ。
 :::
 
@@ -46,12 +44,10 @@
 @style proof
 :::
 二乗損失では、[math: \mu = \mathbb{E}[\theta \mid y]] とおくと次のように分解できる。
-
 @math
 ```math
 \rho(a \mid y) = \mathbb{E}\bigl[(\theta - \mu)^2 \mid y\bigr] + (\mu - a)^2
 ```
-
 第一項は [math: a] によらないので、[math: \rho] は [math: a = \mu] で最小になる。絶対損失では、[math: \rho(a \mid y)] を [math: a] で微分すると [math: P(\theta < a \mid y) - P(\theta > a \mid y)] となる。これは [math: a] が中央値より小さければ負、大きければ正なので、中央値で最小になる。0–1 損失では [math: \rho(a \mid y) = 1 - P(\lvert \theta - a \rvert \le \varepsilon \mid y)] であり、これを最小にするのは長さ [math: 2\varepsilon] の区間に最も多くの確率を含む位置である。密度が連続なら、[math: \varepsilon \to 0] でその位置は密度の最大点に近づく。
 :::
 
@@ -72,12 +68,10 @@
 @style example
 :::
 事後分布 [math: \mathrm{Beta}(16, 8)] について三つの点推定値を求める。ベータ分布 [math: \mathrm{Beta}(a, b)] の平均は [math: a/(a + b)]、最頻値は [math: a, b > 1] のとき [math: (a - 1)/(a + b - 2)] である。
-
 @math
 ```math
 \hat{\theta}_{\mathrm{mean}} = \frac{16}{24} \approx 0{.}667, \qquad \hat{\theta}_{\mathrm{MAP}} = \frac{15}{22} \approx 0{.}682, \qquad \hat{\theta}_{\mathrm{med}} \approx 0{.}671
 ```
-
 中央値には閉じた式がないので、数値積分で求めた。分布がわずかに左に歪んでいるので、三つは最頻値、中央値、平均の順に右から並ぶ。
 :::
 
@@ -111,12 +105,10 @@ MAP 推定値は事後分布の最適化だけで求まるので、計算が軽�
 @style definition
 :::
 [math: P(\theta \in C \mid y) = 1 - \alpha] を満たす集合のうち、次の形のものを [math: 100(1 - \alpha)\%] [strong: 最高事後密度区間]（HPD 区間）と呼ぶ。
-
 @math
 ```math
 C = \{\, \theta \mid p(\theta \mid y) \ge k \,\} \label{eq-summ-hpd}
 ```
-
 ここで [math: k] は、確率が [math: 1 - \alpha] になるように選んだ定数である。
 :::
 
@@ -169,12 +161,10 @@ HPD 区間は単調な変換で写り合わない。[math: \theta] の HPD 区�
 @style definition
 :::
 [math: \tilde{y}] と [math: y] が [math: \theta] を与えたもとで条件付き独立であるとき、
-
 @math
 ```math
 p(\tilde{y} \mid y) = \int p(\tilde{y} \mid \theta)\, p(\theta \mid y)\, d\theta \label{eq-summ-predictive}
 ```
-
 を[strong: 事後予測分布]と呼ぶ。
 :::
 
@@ -184,24 +174,20 @@ p(\tilde{y} \mid y) = \int p(\tilde{y} \mid \theta)\, p(\theta \mid y)\, d\theta
 @style theorem
 :::
 事後分布を [math: \theta \mid y \sim \mathrm{Beta}(a, b)] とし、新しく [math: m] 回の試行を行うとする。成功回数 [math: \tilde{y}] の事後予測分布は、次の[strong: ベータ二項分布]である。
-
 @math
 ```math
 p(\tilde{y} \mid y) = \binom{m}{\tilde{y}} \frac{B(a + \tilde{y},\ b + m - \tilde{y})}{B(a, b)}, \qquad \tilde{y} = 0, 1, \ldots, m \label{eq-summ-betabinom}
 ```
-
 ここで [math: B] はベータ関数である。平均は [math: ma/(a + b)]、分散は [math: mab(a + b + m)/\{(a + b)^2(a + b + 1)\}] である。
 :::
 
 @style proof
 :::
 式 [ref-number eq-summ-predictive] に二項分布とベータ分布の密度を代入する。
-
 @math
 ```math
 p(\tilde{y} \mid y) = \int_0^1 \binom{m}{\tilde{y}} \theta^{\tilde{y}} (1 - \theta)^{m - \tilde{y}} \frac{\theta^{a - 1}(1 - \theta)^{b - 1}}{B(a, b)}\, d\theta
 ```
-
 被積分関数の [math: \theta] を含む部分は [math: \theta^{a + \tilde{y} - 1}(1 - \theta)^{b + m - \tilde{y} - 1}] であり、その積分はベータ関数の定義から [math: B(a + \tilde{y}, b + m - \tilde{y})] に等しい。平均と分散は、全期待値の法則 [math: \mathbb{E}[\tilde{y}] = \mathbb{E}[m\theta]] と全分散の法則 [math: \operatorname{Var}[\tilde{y}] = \mathbb{E}[m\theta(1 - \theta)] + \operatorname{Var}[m\theta]] に、ベータ分布の平均と分散を代入して整理すれば得られる。
 :::
 
@@ -292,12 +278,10 @@ p(\tilde{y} \mid y) = \frac{\Gamma(\alpha + \tilde{y})}{\Gamma(\alpha)\, \tilde{
 @style definition
 :::
 データの性質を測る統計量 [math: T(y)] を選ぶ。[math: \theta^{(s)} \sim p(\theta \mid y)] を引き、続けて [math: y^{\mathrm{rep},(s)} \sim p(y \mid \theta^{(s)})] を引くことを [math: s = 1, \ldots, S] について繰り返す。
-
 @math
 ```math
 p_{\mathrm{B}} = \frac{1}{S} \sum_{s=1}^{S} \mathbf{1}\bigl[ T(y^{\mathrm{rep},(s)}) \ge T(y) \bigr] \label{eq-summ-ppp}
 ```
-
 を[strong: 事後予測 [math: p] 値]と呼ぶ。[math: p_{\mathrm{B}}] が [math: 0] や [math: 1] に近いとき、[math: T] で測った性質についてモデルはデータと合っていない。
 :::
 

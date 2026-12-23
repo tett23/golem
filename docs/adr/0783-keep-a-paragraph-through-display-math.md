@@ -1,6 +1,6 @@
 # ADR 0783: ディスプレイの数式で段落を終わらせない
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

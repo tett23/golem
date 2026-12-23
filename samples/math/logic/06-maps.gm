@@ -11,12 +11,10 @@
 @style definition
 :::
 集合 [math: A] から [math: B] への関係 [math: f \subseteq A \times B] が次の条件を満たすとき、[math: f] を [math: A] から [math: B] への[strong: 写像]といい、[math: f \colon A \to B] と書く。
-
 @math
 ```math
 \forall a \in A,\ \exists!\, b \in B,\ (a, b) \in f \label{eq-maps-graph}
 ```
-
 ここで [math: \exists!] は「ちょうど一つ存在する」を表す。[math: (a, b) \in f] のとき [math: b = f(a)] と書き、[math: a \mapsto f(a)] とも表す。[math: A] を [math: f] の[strong: 定義域]、[math: B] を[strong: 終域]という。
 :::
 
@@ -64,9 +62,9 @@ n / 2 & (n \text{ が偶数のとき}) \\
 3n + 1 & (n \text{ が奇数のとき})
 \end{cases} \label{eq-maps-cases}
 ```
+:::
 
 場合分けで写像を定めるときは、場合が [math: A] を漏れなく、重なりなく覆っていることを確かめる必要がある。重なる場合があれば、そこで値が一致していなければならない。
-:::
 
 一方、[math: \mathbb{R}] から [math: \mathbb{R}] への「[math: x \mapsto \sqrt{x}]」は、負の [math: x] に値が無いので写像ではない。「[math: x \mapsto y]（ただし [math: y^2 = x]）」は、[math: x > 0] で値が二つあるので、やはり写像ではない。
 
@@ -78,7 +76,6 @@ n / 2 & (n \text{ が偶数のとき}) \\
 @style definition
 :::
 写像 [math: f \colon A \to B] と部分集合 [math: S \subseteq A]、[math: T \subseteq B] について、次のように定める。
-
 @math
 ```math
 \begin{align}
@@ -86,7 +83,6 @@ f(S) &= \{\, f(a) \mid a \in S \,\} = \{\, b \in B \mid \exists a \in S,\ f(a) =
 f^{-1}(T) &= \{\, a \in A \mid f(a) \in T \,\} \label{eq-maps-preimage}
 \end{align}
 ```
-
 [math: f(S)] を [math: S] の[strong: 像]、[math: f^{-1}(T)] を [math: T] の[strong: 逆像]という。[math: f(A)] を [math: f] の値域ともいう。
 :::
 
@@ -169,7 +165,6 @@ f^{-1}\Bigl(\bigcap_{i \in I} T_i\Bigr) &= \bigcap_{i \in I} f^{-1}(T_i) \label{
 @style proof
 :::
 式 [ref-number eq-maps-family-cap] を示す。ほかの二つも同じ形の言い換えで示せる。[math: a \in A] について、次の同値が成り立つ。
-
 @math
 ```math
 \begin{aligned}
@@ -179,7 +174,6 @@ a \in f^{-1}\Bigl(\bigcap_{i \in I} T_i\Bigr)
 &\iff \forall i \in I,\ a \in f^{-1}(T_i)
 \end{aligned}
 ```
-
 最後の条件は [math: a \in \bigcap_{i \in I} f^{-1}(T_i)] にほかならない。
 :::
 
@@ -255,12 +249,10 @@ a \in f^{-1}\Bigl(\bigcap_{i \in I} T_i\Bigr)
 @style example
 :::
 例 [ref-number ex-maps-examples] の場合分けの写像 [math: g] を調べる。[math: g(n) = 4] となる [math: n] は、偶数なら [math: n/2 = 4] から [math: n = 8]、奇数なら [math: 3n + 1 = 4] から [math: n = 1] である。したがって次が成り立ち、[math: g] は単射ではない。
-
 @math
 ```math
 g^{-1}(\{4\}) = \{1, 8\}
 ```
-
 一方、任意の [math: m \in \mathbb{Z}] について [math: g(2m) = m] なので、[math: g] は全射である。場合分けの写像の逆像を求めるときは、場合ごとに方程式を解き、その解がその場合の条件を満たすかを確かめる。たとえば [math: g(n) = 1] の奇数の場合からは [math: n = 0] が出るが、[math: 0] は偶数なので捨てる。よって [math: g^{-1}(\{1\}) = \{2\}] である。
 :::
 
