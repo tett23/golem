@@ -1195,31 +1195,41 @@ fitCharacterWarnings inp geom fonts =
       units = fst (flowUnits fe)
    in fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units
 
-{- | The grid lines a row of a display formula takes, and how far its
-baseline goes across the lines from that of its first grid line: the row
-is centred in the lines it takes, and a row within the line pitch stays on
-its line (root ADR 0640). Nothing for a unit that is not such a row.
+{- | The grid lines a set line takes, and how far its baseline moves from
+that of its first one: more than one when a formula in it is taller than
+the line pitch (root ADR 0640). The formula, with the text beside it, is
+in the middle of the lines it takes.
 -}
-displayRowRoom :: FlowEnv -> Unit -> Maybe (Int, Sp)
-displayRowRoom fe u = case (mathFontOf (feFonts fe) (lkFace (uLook u)), [mb | mb@MathBoxDisplay {} <- IntMap.elems (uMathBoxes u)]) of
-  (Just mf, mb : _) ->
-    let geom = feGeom fe
-        pitch = pgLinePitch geom
-        size = lkSize (uLook u)
-        (_, h, d) = mathMetricsEm (inlineMathBoxOf mf mb)
-        above = L.zwToSp size h
-        extent = above + L.zwToSp size d
-        count = max 1 (fromInteger ((L.unSp extent + L.unSp pitch - 1) `div` L.unSp pitch))
-        free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle (feInput fe)) >>= pageGrid)
-        -- the em box of the line, whose middle is that of its pitch
-        face = if free then size else pgFontSize geom
-        -- the baseline of math from the start of the pitch ('inlineMathAt' sets it 0.3 em past the middle of a vertical line)
-        baseline
-          | pgVertical geom = L.Sp (L.unSp pitch `div` 2) + L.zwToSp size (3 / 10)
-          | otherwise = L.Sp ((L.unSp pitch - L.unSp face) `div` 2) + L.zwToSp face baselineRatio
-        room = L.Sp ((fromIntegral count * L.unSp pitch - L.unSp extent) `div` 2)
-     in Just (count, if count == 1 then 0 else room + above - baseline)
-  _ -> Nothing
+mathLineRoom :: FlowEnv -> Unit -> Line -> (Int, Sp)
+mathLineRoom fe u l
+  | all ((<= pitch) . uncurry (+)) formulas || count == 1 = (1, 0)
+  | otherwise = (count, room + above - baseline)
+  where
+    geom = feGeom fe
+    pitch = pgLinePitch geom
+    -- the reach of each formula over and under the baseline
+    formulas =
+      [ (L.zwToSp size h, L.zwToSp size d)
+      | Box _ c <- lineItems l,
+        Just mb <- [bcMath c],
+        Just mf <- [mathFontOf (feFonts fe) (lkFace (bcLook c))],
+        let size = lkSize (bcLook c)
+            (_, h, d) = mathMetricsEm (inlineMathBoxOf mf mb)
+      ]
+    texts = or [not (T.null (bcText c)) | Box _ c <- lineItems l, isNothing (bcMath c)]
+    free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle (feInput fe)) >>= pageGrid)
+    -- the em box of the line, whose middle is that of its pitch
+    face = if free then lkSize (uLook u) else pgFontSize geom
+    -- the baseline of math from the start of the pitch ('inlineMathAt' sets it 0.3 em past the middle of a vertical line)
+    baseline
+      | pgVertical geom = L.Sp (L.unSp pitch `div` 2) + L.zwToSp (lkSize (uLook u)) (3 / 10)
+      | otherwise = faceStart + L.zwToSp face baselineRatio
+    faceStart = L.Sp ((L.unSp pitch - L.unSp face) `div` 2)
+    above = maximum ([baseline - faceStart | texts] <> map fst formulas)
+    below = maximum ([faceStart + face - baseline | texts] <> map snd formulas)
+    extent = above + below
+    count = max 1 (fromInteger ((L.unSp extent + L.unSp pitch - 1) `div` L.unSp pitch)) :: Int
+    room = L.Sp ((fromIntegral count * L.unSp pitch - L.unSp extent) `div` 2)
 
 -- | Diagnostics for math overflow (G08802) and math taller than the line pitch (G08803) (root ADR 0640).
 mathLayoutDiagnostics :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
@@ -1718,10 +1728,14 @@ numberText fe (firstOfBlock, lastOfBlock) u c nb =
       -- a line under a frame of wrap around at the start of its column starts after it (root ADR 0438)
       startCut k = maybe 0 fst (Map.lookup (uIndex u) (asCuts (feAssumed fe)) >>= Map.lookup k)
       (textBoxes, textSet) = numberedLines fe nextId u c (\k -> unitLineIndent fs (uKind u) k + startCut k)
-      -- a tall row of a display formula takes more grid lines: empty ones after its own, not broken from it (root ADR 0640)
-      (rowLines, across) = fromMaybe (1, 0) (displayRowRoom fe u)
-      boxes = textBoxes <> [LineBox (nextId + length ls + k) [] [] [] 0 | k <- [0 .. rowLines - 2]]
-      set = if across == 0 then textSet else Map.map (\sl -> sl {slAcross = across}) textSet
+      -- a line with a formula taller than the pitch takes more grid lines: empty ones after its own, not broken from it (root ADR 0640)
+      -- a heading is placed whole over the lines of its own span
+      rooms = map (if isJust headingLevel then const (1, 0) else mathLineRoom fe u) ls
+      tall = any ((> 1) . fst) rooms
+      -- the numbers of the lines of the text go on one by one; those of the empty lines come after them
+      groups = snd (mapAccumL (\next (box, (count, _)) -> (next + count - 1, box : [LineBox lid [] [] [] 0 | lid <- [next .. next + count - 2]])) (nextId + length ls) (zip textBoxes rooms))
+      boxes = concat groups
+      set = Map.union (Map.fromList [(lbId box, sl {slAcross = across}) | (box, (_, across)) <- zip textBoxes rooms, across /= 0, Just sl <- [Map.lookup (lbId box) textSet]]) textSet
       size = lkSize (uLook u)
       headingLevel = case uKind u of
         UHeading l _ _ -> Just l
@@ -1741,7 +1755,7 @@ numberText fe (firstOfBlock, lastOfBlock) u c nb =
                in HeadingBlock hp count offset
         _ -> headingBlockAligned alignment fs pitch size (length ls) least
       ruledOf = FRuled nextId (ruleSide geom True <$> fst (uRules u)) (ruleSide geom False <$> snd (uRules u)) False (RuleGrid pitch fs) 0
-      kp = if rowLines > 1 then (keepOf u) {kAll = True} else keepOf u
+      kp = keepOf u
       flowOf = case uKind u of
         UHeading _ _ recto | uRules u /= (Nothing, Nothing) -> [ruledOf (RuledHeading recto (fromIntegral (hbSpan hb) * pitch) boxes)]
         UPara _ | uRules u /= (Nothing, Nothing) -> [ruledOf (RuledLines kp boxes)]
@@ -1750,6 +1764,8 @@ numberText fe (firstOfBlock, lastOfBlock) u c nb =
         UHeading l _ recto -> [FHeading l recto (fromIntegral (hbSpan hb) * pitch) boxes]
         UNotesTitle _ -> [FHeading 2 False (fromIntegral (hbSpan hb) * pitch) boxes]
         UTerm _ -> [FDefTerm boxes]
+        -- the lines of the keep are those of the text
+        _ | tall -> [FStanza kp groups]
         _ -> [FParagraph kp boxes]
       -- the start before the first part of a paragraph and the keep-with-next after its last (docs/adr/0261)
       (start, keepNext) = case uKind u of
@@ -1762,7 +1778,7 @@ numberText fe (firstOfBlock, lastOfBlock) u c nb =
       boxed fs' = case uBox u of
         Just _ -> [FBoxed nextId (fromIntegral around * pitch) (fromIntegral around * pitch) fs']
         Nothing -> fs'
-      lastLine = nextId + length boxes - 1
+      lastLine = maybe nextId (lbId . snd) (unsnoc boxes)
       -- a verse line after the first joins the stanza of the lines before it (docs/adr/0180)
       flow' = case (uStanza u, unsnoc (nuFlow nb)) of
         (Just i, Just (earlier, FStanza k' vs)) | i > 0 -> earlier <> [FStanza k' (vs <> [boxes])] <> after
