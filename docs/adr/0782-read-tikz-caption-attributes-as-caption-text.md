@@ -1,6 +1,6 @@
 # ADR 0782: `tikz` の囲みの `caption` をキャプションの本文として読む
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
