@@ -1129,7 +1129,7 @@ mathExprToNode = \case
     NMatrix (parseMatrixKind envNm) (map (map mathExprToNodes) rows)
   MathOp tag args -> case (tag, args) of
     ("mn", [MathAtom t]) -> textToNode Ord t
-    ("mo", [MathAtom t]) -> textToNode (maybe Ord fst (T.uncons t >>= operatorClass . fst)) t
+    ("mo", [MathAtom t]) -> textToNode (maybe Ord (charClass . fst) (T.uncons t)) t
     ("frac", [a, b]) -> NFrac FracRule Nothing (mathExprToNodes a) (mathExprToNodes b)
     ("dfrac", [a, b]) -> NFrac FracRule (Just SDisplay) (mathExprToNodes a) (mathExprToNodes b)
     ("tfrac", [a, b]) -> NFrac FracRule (Just SText) (mathExprToNodes a) (mathExprToNodes b)
@@ -1142,8 +1142,8 @@ mathExprToNode = \case
       NLeftRight (fst <$> T.uncons l) (mathExprToNodes b) (fst <$> T.uncons r)
     ("middle", [MathAtom d]) -> NMiddle (fst <$> T.uncons d)
     ("big", [MathAtom d]) -> NBig 1 Ord (fst <$> T.uncons d)
-    ("bigop", [MathAtom c]) -> NBigOp (maybe '\x2211' fst (T.uncons c)) False Nothing
-    ("op", [MathAtom t]) -> NOpName t False Nothing
+    ("bigop", [MathAtom t]) -> let c = maybe '\x2211' fst (T.uncons t) in NBigOp c (maybe False boLimits (bigOperatorChar c)) Nothing
+    ("op", [MathAtom t]) -> NOpName t (operatorLimits t) Nothing
     ("mtext", [MathAtom t]) -> NText t
     ("mover-accent", [b, MathAtom c]) -> NAccent (maybe '^' fst (T.uncons c)) False (mathExprToNodes b)
     ("overline", [b]) -> NOverline (mathExprToNodes b)
@@ -1161,13 +1161,6 @@ mathExprToNode = \case
     textToNode cls t = case T.uncons t of
       Just (c, rest) | T.null rest -> NChar VNormal c cls
       _ -> NGroup [NChar VNormal c cls | c <- T.unpack t]
-    operatorClass c
-      | c `elem` ['=', '<', '>', '\x2264', '\x2265', '\x2260', '\x2248', '\x223c', '\x2261', '\x2192', '\x2190', '\x2194', '\x21d2', '\x21d0', '\x21d4', '\x2208', '\x2209', '\x2282', '\x2286', '\x2283', '\x2287', '\x22a2', '\x22a8', '\x21a6'] = Just (Rel, c)
-      | c `elem` ['+', '-', '*', '\x00d7', '\x00f7', '\x00b1', '\x2213', '\x22c5', '\x2218', '\x2295', '\x2297', '\x222a', '\x2229', '\x2227', '\x2228'] = Just (Bin, c)
-      | c `elem` ['(', '[', '{', '\x27e8', '\x230a', '\x2308'] = Just (Open, c)
-      | c `elem` [')', ']', '}', '\x27e9', '\x230b', '\x2309'] = Just (Close, c)
-      | c `elem` [',', ';', ':'] = Just (Punct, c)
-      | otherwise = Just (Ord, c)
     parseMatrixKind = \case
       "pmatrix" -> MParen
       "bmatrix" -> MBracket

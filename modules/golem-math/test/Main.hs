@@ -71,6 +71,13 @@ main =
         testCase "frac and sqrt index" $
           fst (parseMath' Map.empty "\\frac{1}{\\sqrt[3]{x}}")
             @?= [NFrac FracRule Nothing [NChar VNormal '1' Ord] [NSqrt (Just [NChar VNormal '3' Ord]) [NChar VNormal 'x' Ord]]],
+        testGroup
+          "root ADR 0640: the class of a symbol and the limits of an operator outlive the semantic IR"
+          [ testCase (T.unpack src) $
+              let nodes = fst (parseMath' Map.empty src)
+               in mathExprToNodes (nodesToMathExpr nodes) @?= nodes
+          | src <- ["1-2", "1\\iff 2", "1\\propto 2", "1:2", "1\\mapsto 2", "\\{1\\}", "\\bigcup_{1}^{2}3", "\\bigcap_{1}3", "\\sum_{1}3", "\\int_{1}^{2}3", "\\lim_{1}3", "\\limsup_{1}3", "\\sin 3"]
+          ],
         testCase "unknown commands are each reported" $
           snd (parseMath' Map.empty "\\foo + \\bar x + \\color{red}") @?= [UnknownCommand "foo", Unsupported "color"],
         testCase "left right" $

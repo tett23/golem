@@ -11,6 +11,7 @@ module Golem.Math.Symbols
     bigOperatorChar,
     BigOp (..),
     operatorName,
+    operatorLimits,
     spaceOf,
     accentOf,
     delimiterOf,
@@ -372,13 +373,18 @@ bigOperatorTable =
 
 -- | Operator names: their text and whether they take limits in display style.
 operatorName :: Text -> Maybe (Text, Bool)
-operatorName name = Map.lookup name names
-  where
-    names =
-      Map.fromList $
-        [(n, (n, False)) | n <- ["sin", "cos", "tan", "cot", "sec", "csc", "log", "ln", "exp", "arg", "dim", "ker", "deg", "hom", "sinh", "cosh", "tanh", "arcsin", "arccos", "arctan", "lg"]]
-          <> [(n, (n, True)) | n <- ["lim", "max", "min", "sup", "inf", "det", "gcd", "Pr"]]
-          <> [("limsup", ("lim sup", True)), ("liminf", ("lim inf", True))]
+operatorName name = Map.lookup name operatorNames
+
+-- | Whether the operator set as this text takes limits in display style.
+operatorLimits :: Text -> Bool
+operatorLimits t = or (lookup t (Map.elems operatorNames))
+
+operatorNames :: Map Text (Text, Bool)
+operatorNames =
+  Map.fromList $
+    [(n, (n, False)) | n <- ["sin", "cos", "tan", "cot", "sec", "csc", "log", "ln", "exp", "arg", "dim", "ker", "deg", "hom", "sinh", "cosh", "tanh", "arcsin", "arccos", "arctan", "lg"]]
+      <> [(n, (n, True)) | n <- ["lim", "max", "min", "sup", "inf", "det", "gcd", "Pr"]]
+      <> [("limsup", ("lim sup", True)), ("liminf", ("lim inf", True))]
 
 -- | Spacing commands, in mu (18 mu = 1 em).
 spaceOf :: Text -> Maybe Rational
