@@ -420,6 +420,8 @@ Emet が返す `Layout.Drawing` か `Pdf.Program` を置くときは、`@figure`
 
 `manifest.toml` の `[syntax] math = true` を設定すると、```` ```tikz ```` コードブロックで TikZ の図版を書ける（[root ADR 0642](adr/0642-tikz-drawings.md)）。
 囲みの中には `tikzpicture` の中身だけを書き、`tikzpicture` の引数は `options="..."` に、`alt="..."`（必須）や `caption="..."`、`width`、`wrap` などの属性はコードブロックの開始行に書く。
+`caption` の値は `@caption` の本文と同じに読むので、`caption="共通部分 $A \cap B$"` のように数式やインラインのコマンドを書ける（[root ADR 0782](adr/0782-read-tikz-caption-attributes-as-caption-text.md)）。
+値の中の字の `"` は `\"`、字の `$` は `\$` と書く。
 `style.toml` の `[tikz.styles]` にプロジェクト共通のスタイルを定義できる。
 
 ```golem

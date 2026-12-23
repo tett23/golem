@@ -47,6 +47,23 @@ mathPdfTests =
           let codes = map diagCode (brDiagnostics r)
           assertBool ("unexpected G08800 in " <> show codes) (DiagnosticCode "G08800" `notElem` codes)
           assertBool ("unexpected G08801 in " <> show codes) (DiagnosticCode "G08801" `notElem` codes),
+      testCase "root ADR 0782 A1, A3: math only in the caption of a tikz fence" $ do
+        let captionOnly dir = BS.writeFile (dir </> "ch01.gm") (TE.encodeUtf8 "# 図\n\n```tikz caption=\"共通部分 $A \\cap B$ と差 $A \\setminus B$\" alt=\"線\"\n\\draw (0,0) -- (1,0);\n```\n")
+        withMathBook True True False $ \dir -> do
+          captionOnly dir
+          r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetHtml, TargetEpub, TargetText], optFonts = realProvider}
+          [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+          let written suffix = [p | p <- brWritten r, suffix `T.isSuffixOf` T.pack p]
+          pdfs <- mapM BS.readFile (written ".pdf")
+          sum (map (length . occurrences "/S /Formula") pdfs) @?= 2
+          pages <- mapM BS.readFile (written ".html")
+          sum (map (length . occurrences "<math") pages) @?= 2
+          texts <- mapM BS.readFile (written ".txt")
+          assertBool "the TeX of the text" (any (("$A \\cap B$ と差 $A \\setminus B$" `T.isInfixOf`) . TE.decodeUtf8) texts)
+        withMathBook False True False $ \dir -> do
+          captionOnly dir
+          r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
+          assertBool ("expected G08800 in " <> show (map diagCode (brDiagnostics r))) (DiagnosticCode "G08800" `elem` map diagCode (brDiagnostics r)),
       testCase "root ADR 0643 I1: Formula counts match inline/display rows in PDF and pdf-screen, and bookmarks strip $" $ do
         let findWritten sub ws = case [p | p <- ws, sub `T.isInfixOf` T.pack p, ".pdf" `T.isSuffixOf` T.pack p] of
               (p : _) -> pure p

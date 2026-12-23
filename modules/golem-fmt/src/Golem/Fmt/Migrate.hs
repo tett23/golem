@@ -326,6 +326,7 @@ blockCommands name (A.Located _ b) = case b of
     argument (A.Located _ a) = case a of
       A.Positional (A.CommandArg i) -> inline i
       A.Keyword _ (A.CommandArg i) -> inline i
+      A.Keyword _ (A.CaptionArg is) -> concatMap inline is
       _ -> []
 
 data Command = Command [A.Located A.Argument] [[A.Located A.Inline]]
@@ -407,6 +408,7 @@ ruby bytes _ (Command args slots) = do
     argHas (A.Located _ a) = case a of
       A.Positional (A.CommandArg i) -> rubyOrFill (A.locValue i)
       A.Keyword _ (A.CommandArg i) -> rubyOrFill (A.locValue i)
+      A.Keyword _ (A.CaptionArg is) -> any (rubyOrFill . A.locValue) is
       _ -> False
 
 {- | An index of the old notation with its levels by name (root ADR 0511):

@@ -14149,7 +14149,7 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
 `manifest.toml` の `[syntax]` に真偽値の `math`（既定値 `false`）を置き、`true` のプロジェクトでは CLI、フォーマッター、LSP が同じ有効状態で散文の `$…$` と `math` の囲みを数式として読み、`tikz` の囲みを図版として扱う（[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）。
 `golem-parser` は数式の原文と UTF-8 バイト範囲を AST に渡し、`golem-eval` は `golem-math` で各数式を評価して展開済みの構文木と原文を意味論 IR に渡す。
-`$` を数式の区切りとして読むのは段落、リスト項目、表のセル、キャプション（`@caption` の本文を含む）、見出しの文字（`@toc-title` の本文を含む）とインラインコマンドの散文スロットに限られ、`[code: …]`、文字列引数、ルビの読み、索引の語と読み、属性値、通常のコードブロック内では文字の `$` として扱う（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)）。
+`$` を数式の区切りとして読むのは段落、リスト項目、表のセル、キャプション（`@caption` の本文と、`tikz` の囲みの `caption` の値を含む）、見出しの文字（`@toc-title` の本文を含む）とインラインコマンドの散文スロットに限られ、`[code: …]`、文字列引数、ルビの読み、索引の語と読み、`tikz` の囲みの `caption` のほかの属性値、通常のコードブロック内では文字の `$` として扱う（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)、[root ADR 0782](adr/0782-read-tikz-caption-attributes-as-caption-text.md)）。
 全ファイル共通の数式マクロは `style.toml` の `[math.macros]` に書き、原稿内の `\newcommand`、`\renewcommand`、`\DeclareMathOperator` は同一ファイルの後続の数式に適用する。
 マクロ定義は式の読み取りと展開が成功した後に同じファイルの後続の式から見えるようにし、失敗した式で書いた定義は破棄する。
 展開深さの上限は 64 とし、構文と評価のエラーには G02800〜G02818 を割り当てる。
@@ -14186,6 +14186,11 @@ Markdown では、インライン数式を見出しを含めて `$原文$` の�
 囲みの中には `tikzpicture` の中身だけを書き（`tikz-cd` の図式は全体を `\begin{tikzcd}…\end{tikzcd}` で書く）、`tikzpicture` の引数は囲みの `options` に書く。
 `\usetikzlibrary` は受け付けず、範囲のライブラリは暗黙に有効とする。
 `alt` は必須（欠落時は G02028）とし、`caption`、`width`、`wrap`、`rotate`、`outline`、配置引数、および `@label`、`@nonumber`、`@caption` 属性はほかの図版と同じ規則に従う（`page` は G02171、`web` は G02073）。
+`caption` の値は、`@caption` の本文と同じ規則でインラインの列として読み、数式、式文脈、インラインのコマンド、エスケープ、コメントを書ける（[root ADR 0782](adr/0782-read-tikz-caption-attributes-as-caption-text.md)）。
+文字列リテラルの値は、エスケープを解く前の字を読むので、`caption="$A \cap B$"` の `\cap` は TeX の命令になる。
+ただし `\"` は数式の中でも字の `"` とし、`\` と改行は空白とし、値の中の `"` を文字列リテラルの引用符としては読まない。
+`**[…]` で展開した文字列は字として組み、空か空白だけの値は G02170 とする。
+`@caption` と `caption` の両方があるときは、`@caption` の本文を使う。
 `style.toml` の `[tikz.styles]` には図全体で使うスタイルを書ける。
 
 図の中で数式として読む場所は次のとおりであり、展開と組版は [root ADR 0639](adr/0639-math-notation-ir-and-packages.md) および [root ADR 0640](adr/0640-math-layout.md) に従う。

@@ -1204,6 +1204,7 @@ staticBookDiagnostics selected project style styleSource overrides
       A.CodeBlock (Just lang) _ _
         | lang `elem` ["math", "equation", "equation*", "align", "align*", "gather", "gather*"] ->
             True
+      A.CodeBlock (Just "tikz") args _ -> or [any isMathInline is | A.Located _ (A.Keyword _ (A.CaptionArg is)) <- args]
       A.BlockCommand (A.Located _ name) _ _ _
         | name `elem` ["math", "equation", "equation*", "align", "align*", "gather", "gather*"],
           builtin BlockSpace name sp ->

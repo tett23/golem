@@ -1,6 +1,7 @@
 -- | Lowering the CST to the AST (golem-parser ADR 0005).
 module Golem.Parser.Lower
   ( lower,
+    lowerWithin,
     concealedSource,
     concealedSpans,
     numberWord,
@@ -44,14 +45,20 @@ ranges of its written characters and their CST nodes for the source map
 (root ADR 0663). The origins take no part in comparing or showing spans.
 -}
 lower :: FileId -> Node -> File
-lower fid = lowerAnnotated fid . annotate fid
+lower fid = lowerAnnotated fid . annotate fid Nothing
 
-annotate :: FileId -> Node -> P
-annotate fid = descend [] 0
+{- | As 'lower', for the CST of a part of a file read again (root ADR 0782):
+the written characters are in the given node of the CST of the file.
+-}
+lowerWithin :: SourceNode -> FileId -> Node -> File
+lowerWithin site fid = lowerAnnotated fid . annotate fid (Just site)
+
+annotate :: FileId -> Maybe SourceNode -> Node -> P
+annotate fid within = descend [] 0
   where
     descend steps start n =
       let range = mkSpan fid start (start + nodeWidth n)
-          site = SourceNode (reverse steps) range
+          site = fromMaybe (SourceNode (reverse steps) range) within
           child (ChildNode offset step c) = descend (step : steps) offset c
           child (ChildToken offset t) =
             let text = tokText t
@@ -138,7 +145,7 @@ concealedSource fid root source
     blank b = b == 9 || b == 32
 
 concealedSpans :: FileId -> Node -> [SrcSpan]
-concealedSpans fid = walk . annotate fid
+concealedSpans fid = walk . annotate fid Nothing
   where
     walk (PN NInlineCommand _ cs)
       | commandName cs == "hide" = [pspan slot | slot@(PN NProseSlot _ _) <- cs]

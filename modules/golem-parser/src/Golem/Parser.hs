@@ -16,17 +16,18 @@ where
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.List (sortOn)
-import Data.Maybe (mapMaybe)
+import Data.Maybe (listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Parser.AST (ArgValue (..), Argument (..), Block (..), DefGroup (..), File (..), Inline (..), Located (..))
+import Golem.Parser.AST (ArgValue (..), Argument (..), Block (..), DefGroup (..), File (..), Inline (..), Located (..), captionInlines)
 import Golem.Parser.CST
 import Golem.Parser.Convert (convert)
 import Golem.Parser.Generated qualified as G
-import Golem.Parser.Lower (concealedSpans, lower)
+import Golem.Parser.Lower (concealedSpans, lower, lowerWithin)
 import Golem.Parser.Read (readSource)
 import Golem.Syntax
+import Golem.Syntax.Span (Segment (..))
 import Peg.Runtime (SyntaxError (..))
 
 -- | Total and lossless: @render (fst (parse f t)) == t@ for every input.
@@ -212,6 +213,8 @@ enableMathInAst fid src (File f bs) =
       BlockCommand name args Nothing []
         | locValue name `elem` ["caption", "toc-title"] ->
             (\(args', ds) -> (Located sp (BlockCommand name args' Nothing []), ds)) (splitMathArguments args)
+      CodeBlock (Just "tikz") args ls ->
+        (\(args', ds) -> (Located sp (CodeBlock (Just "tikz") args' ls), ds)) (foldMList captionArgument args)
       BlockCommand name args prose body ->
         let (prose', ds1) = case prose of
               Nothing -> (Nothing, [])
@@ -240,6 +243,55 @@ enableMathInAst fid src (File f bs) =
     bytes = TE.encodeUtf8 src
     written sp = TE.decodeUtf8Lenient (BS.take (spanEnd sp - spanStart sp) (BS.drop (spanStart sp) bytes))
 
+    -- caption= of a tikz fence, read as the text of @caption (root ADR 0782)
+    captionArgument :: Located Argument -> (Located Argument, [Diagnostic])
+    captionArgument x@(Located sp arg) = case arg of
+      Keyword key@(Located ksp "caption") value ->
+        let keyword (v, ds) = (Located sp (Keyword key v), ds)
+            from = spanEnd ksp + 1
+         in case value of
+              Word _ -> keyword (captionText sp from (spanEnd sp))
+              StringLit _ -> keyword (captionText sp (from + 1) (spanEnd sp - 1))
+              CommandArg _ | ([Located _ (Positional v)], ds) <- splitMathArguments [Located sp (Positional value)] -> keyword (v, ds)
+              _ -> (x, [])
+      _ -> (x, [])
+
+    {- The bytes from from to to as the line of a @caption. The line stands at
+    its place in the file, after a paragraph as long as the text before
+    it, so that every span is that of the file. The fence and the key are
+    longer than the start of the line.
+    -}
+    captionText :: SrcSpan -> Int -> Int -> (ArgValue, [Diagnostic])
+    captionText sp from to =
+      let value = written (mkSpan fid from to)
+          start = "\n\n@caption "
+          line = T.replicate (from - utf8Length start) "a" <> start <> escapedNewlines value
+          (cst, ds) = parse fid line
+          site = listToMaybe [s | Segment _ _ r <- concat (spanOrigins sp), Just s <- [spanSourceNode r]]
+          (File _ blocks, mathDs) = enableMathInAst fid line (maybe lower lowerWithin site fid cst)
+          commands = \case
+            Located _ (Attributed attrs _) -> attrs
+            b -> [b]
+          text = case [args | b <- blocks, Located _ (BlockCommand (Located _ "caption") args _ _) <- commands b] of
+            args : _ | not (null args && not (null ds)) -> map (fmap plainQuotes) (captionInlines args)
+            -- nothing could be read after a syntax error
+            _ -> [Located (mkSpan fid from to) ErrorInline]
+       in (CaptionArg text, ds <> mathDs)
+
+    -- a backslash and a newline of a string literal are spaces of the same length
+    escapedNewlines = T.replace "\\\n" "  " . T.replace "\\\r\n" "   "
+
+    -- \" is the character " in math too
+    plainQuotes = \case
+      MathInline t -> MathInline (T.pack (quotes (T.unpack t)))
+      Command n args slots -> Command n args (map (map (fmap plainQuotes)) slots)
+      other -> other
+    quotes = \case
+      '\\' : '"' : rest -> '"' : quotes rest
+      '\\' : c : rest -> '\\' : c : quotes rest
+      c : rest -> c : quotes rest
+      [] -> []
+
     {- The math in the text of @caption and @toc-title (root ADR 0639). Its
     words are arguments, and an escaped character is a word without its
     backslash, so the TeX is read from the source: a word written with a
@@ -262,11 +314,12 @@ enableMathInAst fid src (File f bs) =
                   Just (inner, closeOff, tailText, remaining) ->
                     let (rest', ds) = splitMathArguments (word (closeOff + 1) (closeOff + 1 + utf8Length tailText) tailText <> remaining)
                         beforeArgs = word (spanStart sp) openOff before
-                        math = Located (mkSpan fid (openOff + 1) closeOff) (MathInline inner)
                         full = mkSpan fid openOff (closeOff + 1)
-                     in if T.null inner
-                          then (beforeArgs <> rest', diagnostic "G02801" Error full "空の数式です" : ds)
-                          else (beforeArgs <> (Located full (Positional (CommandArg math)) : rest'), ds)
+                        -- an empty formula stays as an error, so that the text is not taken for none
+                        (math, emptyDs)
+                          | T.null inner = (Located full ErrorInline, [diagnostic "G02801" Error full "空の数式です"])
+                          | otherwise = (Located (mkSpan fid (openOff + 1) closeOff) (MathInline inner), [])
+                     in (beforeArgs <> (Located full (Positional (CommandArg math)) : rest'), emptyDs <> ds)
                   Nothing ->
                     let (rest', ds) = splitMathArguments rest
                      in (x : rest', diagnostic "G02800" Error (mkSpan fid openOff (openOff + 1)) "数式の閉じる $ がありません" : ds)
