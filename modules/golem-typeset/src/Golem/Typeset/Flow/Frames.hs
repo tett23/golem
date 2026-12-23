@@ -345,7 +345,7 @@ placeFrame geom fe images lastPage n a = case Map.lookup (faName a) (stFrames (f
           pure ((m, name, def, sh, b, pieces) : later, final)
         shiftsOf m = maybe (map (const 0)) (frameLineShifts (pgBindingRight geom) m vertical)
         linesOf m b pieces =
-          [ (slotRect slot, SetLine l size (offset + bpInset p k + shift) [] [] Nothing)
+          [ (slotRect slot, SetLine l size (offset + bpInset p k + shift) [] [] Nothing 0)
           | (p, ls) <- pieces,
             let pa = if bpLeast p > 0 then Nothing else Just align,
             (k, (slot, l), offset, shift) <- zip4 [0 ..] ls (alignedOffsets b (bpAligned p) (map fst ls)) (shiftsOf m pa (map snd ls))

@@ -60,7 +60,7 @@ import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf qualified as P
 import Golem.Project
 import Golem.Project.Style.Resolve (paraRules, paraSizeSource)
-import Golem.Project.Style.Types (CaptionPosition (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), HeadingBlockAlign (..), HeadingStyle (..), KeepParts (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), PageLayout (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), RuleSpec (..), RuleStyle (..), Style (..), borderStyleAt, dimToSp, endnoteStyle, hasBox, headingBoxDef, headingParaName, headingParaStyle, indexSectionHeadings, noteStyleFor, paraStyle, resolvedParagraphPitch, tocStyleName)
+import Golem.Project.Style.Types (CaptionPosition (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), HeadingBlockAlign (..), HeadingStyle (..), KeepParts (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), PageLayout (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), RuleSpec (..), RuleStyle (..), Style (..), baselineRatio, borderStyleAt, dimToSp, endnoteStyle, hasBox, headingBoxDef, headingParaName, headingParaStyle, indexSectionHeadings, noteStyleFor, paraStyle, resolvedParagraphPitch, tocStyleName)
 import Golem.Syntax
 import Golem.Tikz.IR (TikzFigure (..))
 import Golem.Typeset.Box (BoxPaint (..), boxLineRange, boxLinesAround, groupBoxes, headingBoxAcross, headingBoxInArea)
@@ -774,6 +774,8 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
       -- the styles without a name are named by now ('anonymousInput', root ADR 0467)
       (Paragraph s1 _, Paragraph s2 _) | s1 == s2 -> paragraphSpace style (styleRefNameOf s2) psSpaceBetween psSpaceBetweenDim
       (TheoremBlock s1 _ _, TheoremBlock s2 _ _) | s1 == s2 -> paragraphSpace style (Just (styleRefName s2)) psSpaceBetween psSpaceBetweenDim
+      -- display formulas are paragraphs of the style display-math (root ADR 0640)
+      (MathBlock _, MathBlock _) -> paragraphSpace style (Just "display-math") psSpaceBetween psSpaceBetweenDim
       _ -> max (spaceOf True a) (spaceOf False b)
       where
         spaceOf isAfter = \case
@@ -789,6 +791,12 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
                 if isAfter
                   then paragraphSpace style (Just (styleRefName st)) psSpaceAfter psSpaceAfterDim
                   else paragraphSpace style (Just (styleRefName st)) psSpaceBefore psSpaceBeforeDim
+          MathBlock _
+            | spaced,
+              null ctx ->
+                if isAfter
+                  then paragraphSpace style (Just "display-math") psSpaceAfter psSpaceAfterDim
+                  else paragraphSpace style (Just "display-math") psSpaceBefore psSpaceBeforeDim
           FigureBlock fig
             | spaced,
               null ctx ->
@@ -1187,7 +1195,33 @@ fitCharacterWarnings inp geom fonts =
       units = fst (flowUnits fe)
    in fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units
 
--- | Diagnostics for math overflow (G08802) and tall/deep inline math (G08803) (root ADR 0640).
+{- | The grid lines a row of a display formula takes, and how far its
+baseline goes across the lines from that of its first grid line: the row
+is centred in the lines it takes, and a row within the line pitch stays on
+its line (root ADR 0640). Nothing for a unit that is not such a row.
+-}
+displayRowRoom :: FlowEnv -> Unit -> Maybe (Int, Sp)
+displayRowRoom fe u = case (mathFontOf (feFonts fe) (lkFace (uLook u)), [mb | mb@MathBoxDisplay {} <- IntMap.elems (uMathBoxes u)]) of
+  (Just mf, mb : _) ->
+    let geom = feGeom fe
+        pitch = pgLinePitch geom
+        size = lkSize (uLook u)
+        (_, h, d) = mathMetricsEm (inlineMathBoxOf mf mb)
+        above = L.zwToSp size h
+        extent = above + L.zwToSp size d
+        count = max 1 (fromInteger ((L.unSp extent + L.unSp pitch - 1) `div` L.unSp pitch))
+        free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle (feInput fe)) >>= pageGrid)
+        -- the em box of the line, whose middle is that of its pitch
+        face = if free then size else pgFontSize geom
+        -- the baseline of math from the start of the pitch ('inlineMathAt' sets it 0.3 em past the middle of a vertical line)
+        baseline
+          | pgVertical geom = L.Sp (L.unSp pitch `div` 2) + L.zwToSp size (3 / 10)
+          | otherwise = L.Sp ((L.unSp pitch - L.unSp face) `div` 2) + L.zwToSp face baselineRatio
+        room = L.Sp ((fromIntegral count * L.unSp pitch - L.unSp extent) `div` 2)
+     in Just (count, if count == 1 then 0 else room + above - baseline)
+  _ -> Nothing
+
+-- | Diagnostics for math overflow (G08802) and math taller than the line pitch (G08803) (root ADR 0640).
 mathLayoutDiagnostics :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
 mathLayoutDiagnostics fe = concatMap perUnit
   where
@@ -1205,6 +1239,7 @@ mathLayoutDiagnostics fe = concatMap perUnit
           [ diagnostic "G08802" Warning sp "数式が版面の幅または段落の行幅を超えています"
           | L.zwToSp size (bW (inlineMathBoxOf mf mb)) > measure
           ]
+            <> [tallMath sp | tooTall mf size mb]
         -- the phantom and the number of a row of a display formula
         Just _ -> []
         Nothing ->
@@ -1214,11 +1249,13 @@ mathLayoutDiagnostics fe = concatMap perUnit
                 | any (\(_, w, _, _) -> L.zwToSp size w > measure) pieces
                 ]
               tall =
-                [ notice "G08803" sp "インライン数式の高さまたは深さが大きいため行送りに収まりません"
-                | any (\(mb, _, _, _) -> let (_, h, d) = mathMetricsEm (inlineMathBoxOf mf mb) in L.zwToSp size (h + d) > pitch) pieces
+                [ tallMath sp
+                | any (\(mb, _, _, _) -> tooTall mf size mb) pieces
                 ]
            in over <> tall
       _ -> []
+    tooTall mf size mb = let (_, h, d) = mathMetricsEm (inlineMathBoxOf mf mb) in L.zwToSp size (h + d) > pitch
+    tallMath sp = notice "G08803" sp "数式の高さまたは深さが行送りを超えています"
 
 -- | The label of a unit, on its first line.
 unitLabel :: Unit -> [Text]
@@ -1254,7 +1291,7 @@ numberedLines fe nextId u c indentOf =
             let (cap, rest) = splitAt (cDropPrefix c) (lineItems l)
              in l {lineItems = [case item of { Box w box -> Box w box {bcPadStart = bcPadStart box - shiftOf k l}; _ -> item } | item <- cap] <> rest}
         | otherwise = l
-      set = Map.fromList [(lid, SetLine (capAtEdge k l) size (maybe (indentOf k + dropInsetAt (cDropInset c) k + dropCorrectionAt (cDropCorrections c) k) (!! k) (cActualIndents c) + shiftOf k l) (Map.findWithDefault [] k noteLines) (Map.findWithDefault [] k sidenoteLinesOf) (unitSpine u)) | (k, (lid, l)) <- zip [0 ..] (zip ids ls)]
+      set = Map.fromList [(lid, SetLine (capAtEdge k l) size (maybe (indentOf k + dropInsetAt (cDropInset c) k + dropCorrectionAt (cDropCorrections c) k) (!! k) (cActualIndents c) + shiftOf k l) (Map.findWithDefault [] k noteLines) (Map.findWithDefault [] k sidenoteLinesOf) (unitSpine u) 0) | (k, (lid, l)) <- zip [0 ..] (zip ids ls)]
    in (boxes, set)
 
 {- | A rule of a paragraph or heading for pagination (golem-driver ADR
@@ -1343,8 +1380,8 @@ numberTable fe u tbl r nb = case r of
                     let ns = concat [x | (_, _, _, _, _, (x, _, _)) <- lineOrder lid]
                         ms = concat [x | (_, _, _, _, _, (_, _, x)) <- lineOrder lid]
                   ],
-                  Map.fromList [(lid, SetLine emptyLine fs 0 (concat [x | (_, _, _, _, _, (x, _, _)) <- lineOrder lid]) (concat [x | (_, _, _, _, _, (_, x, _)) <- lineOrder lid]) Nothing) | lid <- ids],
-                  Map.fromList [(lid, [(if sized then 0 else j, SetLine l ts (scOffset c + sh) [] [] Nothing) | (ri, ci, j, l, sh, _) <- cellOrder lid, Just c <- [cellAt ri ci]]) | lid <- ids]
+                  Map.fromList [(lid, SetLine emptyLine fs 0 (concat [x | (_, _, _, _, _, (x, _, _)) <- lineOrder lid]) (concat [x | (_, _, _, _, _, (_, x, _)) <- lineOrder lid]) Nothing 0) | lid <- ids],
+                  Map.fromList [(lid, [(if sized then 0 else j, SetLine l ts (scOffset c + sh) [] [] Nothing 0) | (ri, ci, j, l, sh, _) <- cellOrder lid, Just c <- [cellAt ri ci]]) | lid <- ids]
                 )
               | (start, h) <- zip starts heights,
                 let ids = [start .. start + h - 1]
@@ -1369,7 +1406,7 @@ numberTable fe u tbl r nb = case r of
          in nb
               { nuNext = nextId + capN + sum heights,
                 nuFlow = nuFlow nb <> [FTable rowsStart (fromIntegral spaceBefore * pitch) headerBoxes rowBoxes captionBoxes below, FSpace pitch],
-                nuLines = Map.unions (nuLines nb : Map.fromList [(lid, SetLine emptyLine fs 0 (if lid == nextId then captionFootnotes cap else []) [] Nothing) | lid <- capIds] : [m | (_, m, _) <- rowsOut]),
+                nuLines = Map.unions (nuLines nb : Map.fromList [(lid, SetLine emptyLine fs 0 (if lid == nextId then captionFootnotes cap else []) [] Nothing 0) | lid <- capIds] : [m | (_, m, _) <- rowsOut]),
                 nuTableLines = Map.unions (nuTableLines nb : [m | (_, _, m) <- rowsOut]),
                 nuTables = Map.insert rowsStart (TableGeometry (stWidth t) 0 0 (sum heights) rules (zip (map (+ shift) (scanl (\p w -> p + w + ts) 0 (stWidths t))) (stWidths t)) ts rowEnds hiddenDowns hiddenAcross) (nuTables nb),
                 nuTableCaptions = Map.union (Map.fromList [(c0, cap) | c0 <- take 1 capIds]) (nuTableCaptions nb)
@@ -1621,7 +1658,7 @@ numberCode pitch u cb nb =
   let nextId = nuNext nb
       ids = [nextId .. nextId + length (cbRows cb) - 1]
       boxes = [LineBox lid [NoteBody key (length body) | k == 0, (key, body) <- cbNotes cb] (if k == 0 then unitLabel u else []) (if k == 0 then cbMarks cb else []) 0 | (k, lid) <- zip [0 :: Int ..] ids]
-      set = Map.fromList [(lid, SetLine l (cbSize cb) (cbIndent cb) (if lid == nextId then cbNotes cb else []) [] Nothing) | (lid, l) <- zip ids (cbRows cb)]
+      set = Map.fromList [(lid, SetLine l (cbSize cb) (cbIndent cb) (if lid == nextId then cbNotes cb else []) [] Nothing 0) | (lid, l) <- zip ids (cbRows cb)]
       info = cbInfo cb
    in nb {nuNext = nextId + length ids, nuFlow = nuFlow nb <> [FCode (ciGeometry info) (fromIntegral (ciCaptionSpan info) * pitch) (cbFirstRows cb) (isJust (ciContinued info)) boxes], nuLines = Map.union (nuLines nb) set}
 
@@ -1680,7 +1717,11 @@ numberText fe (firstOfBlock, lastOfBlock) u c nb =
       ls = cLines c
       -- a line under a frame of wrap around at the start of its column starts after it (root ADR 0438)
       startCut k = maybe 0 fst (Map.lookup (uIndex u) (asCuts (feAssumed fe)) >>= Map.lookup k)
-      (boxes, set) = numberedLines fe nextId u c (\k -> unitLineIndent fs (uKind u) k + startCut k)
+      (textBoxes, textSet) = numberedLines fe nextId u c (\k -> unitLineIndent fs (uKind u) k + startCut k)
+      -- a tall row of a display formula takes more grid lines: empty ones after its own, not broken from it (root ADR 0640)
+      (rowLines, across) = fromMaybe (1, 0) (displayRowRoom fe u)
+      boxes = textBoxes <> [LineBox (nextId + length ls + k) [] [] [] 0 | k <- [0 .. rowLines - 2]]
+      set = if across == 0 then textSet else Map.map (\sl -> sl {slAcross = across}) textSet
       size = lkSize (uLook u)
       headingLevel = case uKind u of
         UHeading l _ _ -> Just l
@@ -1700,7 +1741,7 @@ numberText fe (firstOfBlock, lastOfBlock) u c nb =
                in HeadingBlock hp count offset
         _ -> headingBlockAligned alignment fs pitch size (length ls) least
       ruledOf = FRuled nextId (ruleSide geom True <$> fst (uRules u)) (ruleSide geom False <$> snd (uRules u)) False (RuleGrid pitch fs) 0
-      kp = keepOf u
+      kp = if rowLines > 1 then (keepOf u) {kAll = True} else keepOf u
       flowOf = case uKind u of
         UHeading _ _ recto | uRules u /= (Nothing, Nothing) -> [ruledOf (RuledHeading recto (fromIntegral (hbSpan hb) * pitch) boxes)]
         UPara _ | uRules u /= (Nothing, Nothing) -> [ruledOf (RuledLines kp boxes)]
@@ -1721,7 +1762,7 @@ numberText fe (firstOfBlock, lastOfBlock) u c nb =
       boxed fs' = case uBox u of
         Just _ -> [FBoxed nextId (fromIntegral around * pitch) (fromIntegral around * pitch) fs']
         Nothing -> fs'
-      lastLine = nextId + length ls - 1
+      lastLine = nextId + length boxes - 1
       -- a verse line after the first joins the stanza of the lines before it (docs/adr/0180)
       flow' = case (uStanza u, unsnoc (nuFlow nb)) of
         (Just i, Just (earlier, FStanza k' vs)) | i > 0 -> earlier <> [FStanza k' (vs <> [boxes])] <> after
@@ -1741,7 +1782,7 @@ numberText fe (firstOfBlock, lastOfBlock) u c nb =
                 nuErrors nb <> [diagnostic "G07024" Error (uSpan u) ("見出しが版面に入りません（" <> name <> "）") | hbSpan hb > capacity]
               )
         _ -> (nuHeadings nb, nuErrors nb)
-   in nb {nuNext = nextId + length ls, nuFlow = flow', nuLines = Map.union (nuLines nb) set, nuHeadings = headAcc', nuErrors = errs', nuBoxes = boxes'}
+   in nb {nuNext = nextId + length boxes, nuFlow = flow', nuLines = Map.union (nuLines nb) set, nuHeadings = headAcc', nuErrors = errs', nuBoxes = boxes'}
 
 {- | What a box paints and where it is (docs/adr/0271), of a paragraph
 style of a style, from its first line to its last.

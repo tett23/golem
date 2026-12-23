@@ -4,8 +4,11 @@ real OpenType MATH font, vertical text rotation, and G08800/G08801/I8 target gat
 module MathPdfSpec (mathPdfTests) where
 
 import Codec.Archive.Zip qualified as Zip
+import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.List (intercalate, sort)
+import Data.Maybe (listToMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
@@ -113,7 +116,93 @@ mathPdfTests =
           nav <- entryText "OEBPS/nav.xhtml"
           assertBool "nav strips $" ("第二章 \\R" `T.isInfixOf` nav)
           assertBool "ch02 has properties=mathml" ("href=\"ch02.xhtml\" media-type=\"application/xhtml+xml\" properties=\"mathml\"" `T.isInfixOf` opf)
-          assertBool "ch01 lacks properties=mathml" (not ("href=\"ch01.xhtml\" media-type=\"application/xhtml+xml\" properties=\"mathml\"" `T.isInfixOf` opf))
+          assertBool "ch01 lacks properties=mathml" (not ("href=\"ch01.xhtml\" media-type=\"application/xhtml+xml\" properties=\"mathml\"" `T.isInfixOf` opf)),
+      testCase "root ADR 0640 I2: a display formula has the spaces of display-math around it, and space-between between two" $ do
+        [around] <- roomsAround [] ["前の文。", "", "```math", "a = b \\notag", "```", "", "後の文。"]
+        around @?= (2, 2)
+        [(tight, _)] <- roomsAround ["[paragraph-styles.display-math]", "space-before = 0"] ["前の文。", "", "```math", "a = b \\notag", "```", "", "後の文。"]
+        tight @?= 1
+        pages <- mathBaselines [] ["前の文。", "", "```math", "a = b \\notag", "```", "", "```math", "a = b \\notag", "```", "", "後の文。"]
+        [linesBetween (maximum ys) (minimum ys) | (_, ys) <- pages, not (null ys)] @?= [2],
+      testCase "root ADR 0640 I2, I3: a display formula taller than the line pitch keeps clear of the text around it, which stays on the grid" $
+        forM_ [["a &= b \\\\", "&= c"], ["a &= b \\\\", "&= c \\\\", "&= d"], ["a &= b \\\\", "&= c \\\\", "&= d \\\\", "&= e \\\\", "&= f"]] $ \rows -> do
+          let body = ["前の文。", "", "```math", "\\begin{aligned}"] <> rows <> ["\\end{aligned} \\notag", "```", "", "後の文。"]
+          pages <- mathBaselines [] body
+          case pages of
+            [(texts, maths)] -> do
+              let above = minimum [y | y <- texts, y > maximum maths]
+                  below = maximum [y | y <- texts, y < minimum maths]
+              -- the em boxes of the text and of the formula do not meet, with the empty line of the style between them
+              assertBool ("above: " <> show (above, maths)) (above - maximum maths >= linePitchPt)
+              assertBool ("below: " <> show (below, maths)) (minimum maths - below >= linePitchPt)
+              onGrid (above - below)
+            _ -> assertFailure ("expected one page: " <> show pages),
+      testCase "root ADR 0640 I3: tall rows of align do not meet each other" $ do
+        pages <- mathBaselines [] ["前の文。", "", "```math", "\\begin{align}", "a &= \\dfrac{b}{c} \\notag \\\\", "d &= \\dfrac{e}{f} \\notag", "\\end{align}", "```", "", "後の文。"]
+        case pages of
+          [(texts, maths)] -> do
+            -- the baselines of a row from the top: numerator, the row, denominator
+            let ys = reverse (nubSort maths)
+            assertEqual (show pages) 6 (length ys)
+            assertBool (show ys) (and [a - b >= 0.5 * fontSizePt | (a, b) <- zip ys (drop 1 ys)])
+            onGrid (minimum [y | y <- texts, y > maximum maths] - maximum [y | y <- texts, y < minimum maths])
+          _ -> assertFailure ("expected one page: " <> show pages),
+      testCase "root ADR 0640 I7: a tall display formula that does not fit at the end of a page goes whole to the next page" $
+        forM_ [8 .. 14] $ \n -> do
+          let rows = ["a &= b \\\\", "&= c \\\\", "&= d"]
+              body = intercalate [""] (replicate n ["前の文。"]) <> ["", "```math", "\\begin{aligned}"] <> rows <> ["\\end{aligned} \\notag", "```", "", "後の文。"]
+          pages <- mathBaselines [] body
+          let held = [ys | (_, ys) <- pages, not (null ys)]
+          length held @?= 1
+          forM_ held $ \ys -> do
+            length (nubSort ys) @?= 3
+            -- inside the type area: 15 lines from 18 mm under the top of an A5 page
+            assertBool (show (n, ys)) (maximum ys < typeAreaTopPt && minimum ys > typeAreaTopPt - 15 * linePitchPt)
+    ]
+
+-- | The line pitch (22H), the font size (13Q) and the top of the type area (A5, 18 mm) of 'withCustomMathBook', in points.
+linePitchPt, fontSizePt, typeAreaTopPt :: Double
+linePitchPt = 22 * 0.25 * 72 / 25.4
+fontSizePt = 13 * 0.25 * 72 / 25.4
+typeAreaTopPt = (210 - 18) * 72 / 25.4
+
+-- | A distance across the lines, in lines of the grid.
+linesBetween :: Double -> Double -> Int
+linesBetween a b = round ((a - b) / linePitchPt)
+
+onGrid :: Double -> Assertion
+onGrid distance = assertBool (show distance <> " is not a number of lines") (abs (distance - fromIntegral (linesBetween distance 0) * linePitchPt) < 0.05)
+
+nubSort :: [Double] -> [Double]
+nubSort = foldr (\y ys -> if any ((< 0.05) . abs . subtract y) (take 1 ys) then ys else y : ys) [] . sort
+
+{- | The baselines of the glyphs of each page that has any: those of the
+font of the text and those of the other fonts, of the formulas.
+-}
+mathBaselines :: [T.Text] -> [T.Text] -> IO [([Double], [Double])]
+mathBaselines extraStyle body =
+  withCustomMathBook extraStyle [("ch01.gm", T.unlines body)] $ \dir -> do
+    r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
+    [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+    pdf <- case [p | p <- brWritten r, "build/pdf/" `T.isInfixOf` T.pack p, ".pdf" `T.isSuffixOf` T.pack p] of
+      p : _ -> BS.readFile p
+      [] -> assertFailure "no PDF" >> pure ""
+    -- without the folio, at the foot of the page far below the type area
+    pages <- map (filter ((> 100) . y) . drawnGlyphs) <$> pageContents pdf
+    -- each book of these tests starts with text
+    let textFont = listToMaybe [dFont g | gs <- pages, g <- gs]
+    pure [([y g | g <- gs, Just (dFont g) == textFont], [y g | g <- gs, Just (dFont g) /= textFont]) | gs <- pages, not (null gs)]
+  where
+    y g = fromRational (ptToRational (dY g)) :: Double
+
+-- | The lines from the text before a formula to it and from it to the text after it, on each page with one.
+roomsAround :: [T.Text] -> [T.Text] -> IO [(Int, Int)]
+roomsAround extraStyle body = do
+  pages <- mathBaselines extraStyle body
+  pure
+    [ (linesBetween (minimum [y | y <- texts, y > maximum maths]) (maximum maths), linesBetween (minimum maths) (maximum [y | y <- texts, y < minimum maths]))
+    | (texts, maths) <- pages,
+      not (null maths)
     ]
 
 withMathBook :: Bool -> Bool -> Bool -> (FilePath -> IO a) -> IO a
