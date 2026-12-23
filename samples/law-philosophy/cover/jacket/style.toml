@@ -1,8 +1,8 @@
-# カバー。左から、表の袖 80 mm、表1 127 mm、背 16.50 mm、表4 127 mm、裏の袖 80 mm。
-# 背幅 16.50 mm は、本文 320 ページ（160 枚）に、仮定した紙の厚さ 0.1 mm を掛け、表紙の厚さとして 0.5 mm を足した値である。
+# カバー。左から、表の袖 80 mm、表1 127 mm、背 16.90 mm、表4 127 mm、裏の袖 80 mm。
+# 背幅 16.90 mm は、本文 328 ページ（164 枚）に、仮定した紙の厚さ 0.1 mm を掛け、表紙の厚さとして 0.5 mm を足した値である。
 
 [page]
-size = { width = "430.50mm", height = "188mm" }
+size = { width = "430.90mm", height = "188mm" }
 writing-mode = "vertical"
 layout = "single"
 bleed = "3mm"
@@ -133,7 +133,7 @@ paths = ["bars", "figure"]
 path = "M 147.0 91.2 L 154.2 91.2 L 154.2 123.3 L 147.0 123.3 Z M 147.0 130.2 L 154.2 130.2 L 154.2 175.3 L 147.0 175.3 Z M 136.8 13.2 L 144.0 13.2 L 144.0 45.3 L 136.8 45.3 Z M 136.8 84.7 L 144.0 84.7 L 144.0 97.3 L 136.8 97.3 Z M 136.8 123.7 L 144.0 123.7 L 144.0 155.8 L 136.8 155.8 Z M 126.6 162.7 L 133.8 162.7 L 133.8 175.3 L 126.6 175.3 Z M 116.4 91.2 L 123.6 91.2 L 123.6 110.3 L 116.4 110.3 Z M 116.4 143.2 L 123.6 143.2 L 123.6 155.8 L 116.4 155.8 Z M 106.2 13.2 L 113.4 13.2 L 113.4 58.3 L 106.2 58.3 Z M 106.2 78.2 L 113.4 78.2 L 113.4 103.8 L 106.2 103.8 Z M 106.2 110.7 L 113.4 110.7 L 113.4 175.3 L 106.2 175.3 Z M 96.0 13.2 L 103.2 13.2 L 103.2 19.3 L 96.0 19.3 Z"
 fill = "gradient:ink"
 [paths.figure]
-path = "M 261.50 20.00 L 330.50 20.00 L 330.50 106.00 L 261.50 106.00 Z"
+path = "M 261.90 20.00 L 330.90 20.00 L 330.90 106.00 L 261.90 106.00 Z"
 fill = "gradient:ink"
 
 [frames.title-1]
@@ -191,25 +191,25 @@ width = "7.00mm"
 height = "170.00mm"
 paragraph-style = "one"
 [frames.spine-title]
-x = "212.05mm"
+x = "212.25mm"
 y = "16.00mm"
 width = "6.40mm"
 height = "132.00mm"
 paragraph-style = "one"
 [frames.spine-foot]
-x = "213.55mm"
+x = "213.75mm"
 y = "152.00mm"
 width = "3.40mm"
 height = "30.00mm"
 paragraph-style = "one"
 [frames.figure-caption]
-x = "243.50mm"
+x = "243.90mm"
 y = "20.00mm"
 width = "14.00mm"
 height = "86.00mm"
 paragraph-style = "small"
 [frames.blurb]
-x = "243.50mm"
+x = "243.90mm"
 y = "112.00mm"
 width = "87.00mm"
 height = "62.00mm"
@@ -227,13 +227,13 @@ width = "28.00mm"
 height = "130.00mm"
 paragraph-style = "flap"
 [frames.flap-back-title]
-x = "402.50mm"
+x = "402.90mm"
 y = "30.00mm"
 width = "16.00mm"
 height = "130.00mm"
 paragraph-style = "large"
 [frames.flap-back]
-x = "362.50mm"
+x = "362.90mm"
 y = "30.00mm"
 width = "38.00mm"
 height = "130.00mm"
