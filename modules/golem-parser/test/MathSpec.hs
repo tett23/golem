@@ -1,5 +1,5 @@
 -- | The formulas in the text, [math: …] (root ADR 0784).
-module MathSpec (tests) where
+module MathSpec (tests, alone, formulasWith, foundWith, holds, places, unevenPair, upTo) where
 
 import Control.Monad (forM_, replicateM)
 import Data.List (isPrefixOf, tails)
@@ -14,15 +14,21 @@ import Test.Tasty.HUnit
 
 -- | The formulas of a source in their order, wherever they are in the AST.
 formulas :: Text -> [Text]
-formulas src =
-  let (file, _, _) = parseAst (FileId 0) src
+formulas = formulasWith noDelimiters
+
+formulasWith :: ParserOptions -> Text -> [Text]
+formulasWith opts src =
+  let (file, _, _) = parseAstWith opts (FileId 0) src
    in [T.pack tex | rest <- tails (show file), Just written <- [dropPrefix "MathInline " rest], (tex, _) <- take 1 (reads written)]
   where
     dropPrefix p s = if p `isPrefixOf` s then Just (drop (length p) s) else Nothing
 
 found :: Text -> [(Text, Int, Int)]
-found src =
-  let (_, _, ds) = parseAst (FileId 0) src
+found = foundWith noDelimiters
+
+foundWith :: ParserOptions -> Text -> [(Text, Int, Int)]
+foundWith opts src =
+  let (_, _, ds) = parseAstWith opts (FileId 0) src
    in [(code, spanStart (diagSpan d), spanEnd (diagSpan d)) | d <- ds, let DiagnosticCode code = diagCode d]
 
 codesOf :: Text -> [Text]

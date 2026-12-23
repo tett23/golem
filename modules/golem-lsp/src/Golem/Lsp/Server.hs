@@ -56,6 +56,7 @@ import Golem.Lsp.FileMove qualified as Move
 import Golem.Lsp.FileRename qualified as R
 import Golem.Lsp.Projects qualified as P
 import Golem.Lsp.Workspace
+import Golem.Parser (noDelimiters)
 import Golem.Project.Paths (findProjectRoot, normalizeRelative, resolveInRoot)
 import Golem.Syntax qualified as S
 import Language.LSP.Logging (defaultClientLogger)
@@ -425,7 +426,7 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
                         src <- mws >>= (`sourceOf` p)
                         guard (srcText src == text)
                         pure (srcCst src)
-                      toks = maybe (F.semanticTokens enc text) (F.semanticTokensOf enc text) cached
+                      toks = maybe (F.semanticTokens enc (maybe noDelimiters sourceSyntax mws) text) (F.semanticTokensOf enc text) cached
                   answer proj toks
             -- a .emet, from tett23/emet (docs/adr/0170, root ADR 0733)
             | isEmet p -> void . liftIO . forkIO $ do
@@ -564,7 +565,7 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
                   li = S.mkLineIndex text
               start <- exactOffset enc li a
               end <- exactOffset enc li b
-              replacement <- F.rubyEdit src text start end
+              replacement <- F.rubyEdit (sourceSyntax ws) src text start end
               let edit = WorkspaceEdit (Just (Map.singleton uri [TextEdit selection replacement])) Nothing Nothing
               pure (InR (CodeAction "仮の読みでルビを付ける" (Just kind) Nothing Nothing Nothing (Just edit) Nothing Nothing))
         case (routed >>= \(proj, p) -> (proj,) <$> either (const Nothing) Just (normalizeRelative p), mvf) of
@@ -647,7 +648,7 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
               (_, p) <- routed
               ws <- mws
               src <- sourceOf ws p
-              pure [FoldingRange (fromIntegral a) Nothing (fromIntegral b) Nothing (Just FoldingRangeKind_Region) Nothing | (a, b) <- F.foldingRanges (srcText src)]
+              pure [FoldingRange (fromIntegral a) Nothing (fromIntegral b) Nothing (Just FoldingRangeKind_Region) Nothing | (a, b) <- F.foldingRanges (srcCst src)]
         respond (Right (InL ranges))
     ]
   where
@@ -834,7 +835,7 @@ handlers readMetadata prepareSupported encVar conn moveWorkspace =
               Nothing -> pure (Right Nothing)
               Just source -> case ( case (wikiSource, wiki) of
                                       (Just wikiPath, Just (_, sheets)) -> R.planWiki wikiPairs wikiPath sheets source
-                                      _ -> (if p == "manifest.toml" then R.planManifest else if p == "style.toml" then R.planStyle else if Just p == plot then R.planPlotCsv else if takeExtension p == ".emet" then R.planEmetImports else R.planImports) pairs source
+                                      _ -> (if p == "manifest.toml" then R.planManifest else if p == "style.toml" then R.planStyle else if Just p == plot then R.planPlotCsv else if takeExtension p == ".emet" then R.planEmetImports else R.planImports (sourceSyntax ws)) pairs source
                                   ) of
                 Left err -> pure (Left err)
                 Right edits -> do

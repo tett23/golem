@@ -2,13 +2,14 @@ module Golem.Lsp.FileMove (MoveVersion (..), moveVersionNumber, fileMoveRegistra
 
 import Control.Applicative ((<|>))
 import Control.Exception (IOException, try)
-import Control.Monad (foldM, forM_, unless, when)
+import Control.Monad (foldM, forM, forM_, unless, when)
 import Data.Aeson qualified as J
 import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Types qualified as J
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.Char (isControl, toLower)
+import Data.Either (fromRight)
 import Data.Int (Int32)
 import Data.List (find, findIndex, isPrefixOf, isSuffixOf, nub, sort, sortOn)
 import Data.Map.Strict qualified as Map
@@ -17,10 +18,13 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Evaluate (manifestSyntax)
 import Golem.Lsp.Features qualified as F
 import Golem.Lsp.FileMove.Chapters (ByteEdit, ChapterTransfer (..), Placement (..), partitionChapters, partitionOutgoing, partitionTransfers, rebuildChapters)
 import Golem.Lsp.FileRename qualified as R
 import Golem.Lsp.MarkdownMove (markdownEdits, relativeTarget)
+import Golem.Parser (ParserOptions, noDelimiters)
+import Golem.Project.Files (diskFiles)
 import Golem.Project.Paths (normalizeRelative)
 import Golem.Syntax qualified as S
 import Language.LSP.Protocol.Types qualified as L
@@ -150,7 +154,10 @@ planIndexed enc locate shown req dirs = case checkInventory req dirs of
   Left e -> pure (Left e)
   Right files -> do
     snapshots <- readDocuments locate req files
-    pure (snapshots >>= buildPlan enc locate shown req files)
+    -- the syntax of the sources of each project; without a delimiter when its plugins cannot be read (root ADR 0785)
+    syntaxes <- forM (map projectPath (projects req)) $ \root ->
+      (root,) . fromRight noDelimiters <$> manifestSyntax (diskFiles (locate root)) (locate root)
+    pure (snapshots >>= buildPlan enc locate shown (Map.fromList syntaxes) req files)
 
 -- Index physical directories without following symbolic links, including
 -- conventional build directory names that can contain source documents.
@@ -302,8 +309,8 @@ readDocuments locate req files = do
                 contents <- BS.readFile (locate path)
                 pure (first (problem path . show) (Document path <$> TE.decodeUtf8' contents <*> pure Nothing))
 
-buildPlan :: F.Encoding -> (FilePath -> FilePath) -> DirectoryIndex -> Request -> Map.Map FilePath EntryKind -> [Document] -> Result J.Value
-buildPlan enc locate shown req files docs = do
+buildPlan :: F.Encoding -> (FilePath -> FilePath) -> DirectoryIndex -> Map.Map FilePath ParserOptions -> Request -> Map.Map FilePath EntryKind -> [Document] -> Result J.Value
+buildPlan enc locate shown syntaxes req files docs = do
   (chapterEdits, summary) <- chapterPlan req files docs
   editGroups <- foldM (collect chapterEdits) Map.empty docs
   pure
@@ -335,7 +342,7 @@ buildPlan enc locate shown req files docs = do
             | isManifest = R.planManifestWith (null structural) rewrite src
             | isStyle = R.planStyleWith rewrite src
             | path `elem` plotFiles = R.planPlotWith rewrite src
-            | extension path == ".gm" = R.planImportsMove rewrite src
+            | extension path == ".gm" = R.planImportsMove (fromMaybe noDelimiters (existingOwner >>= (`Map.lookup` syntaxes))) rewrite src
             | extension path == ".emet" = R.planEmetMove rewrite src
             | extension path == ".md" =
                 (<>)

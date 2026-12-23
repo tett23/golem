@@ -16,6 +16,7 @@ import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Golem.Doc.Cbor (documentTerm)
 import Golem.Doc.IR hiding (abiVersion)
+import Golem.Parser.Options (MathDelimiter (..))
 import Golem.Plugin
 import Golem.Syntax
 import Golem.TestSupport.Wat (watToWasm)
@@ -128,6 +129,15 @@ describeTests =
     [ testCase "an empty map declares nothing" $ do
         p <- describing (TMap []) >>= either (assertFailure . show) pure
         declared p @?= ([], [], [], []),
+      testCase "root ADR 0785: math-delimiters takes $ and $$, each once, and nothing else" $ do
+        let field value = fmap pluginMathDelimiters <$> describing (TMap [(TString "math-delimiters", value)])
+            read' = field . TList . map TString
+        read' [] >>= (@?= Right [])
+        read' ["$"] >>= (@?= Right [DollarInline])
+        read' ["$$", "$"] >>= (@?= Right [DollarDisplay, DollarInline])
+        read' ["%"] >>= (@?= Left (BadOutput "数式の区切りが不正です: %"))
+        read' ["$", "$"] >>= (@?= Left (BadOutput "数式の区切りが重複しています: $"))
+        field (TString "$") >>= (@?= Left (BadOutput "golem_describe の欄の形が不正です: math-delimiters")),
       testCase "the order of the fields does not matter" $ do
         let fields =
               [ (TString "commands", TList [TString "c"]),

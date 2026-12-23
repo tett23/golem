@@ -57,7 +57,7 @@ ranges = go 0
 -- | I1: the two conversions agree, and the ranges are those of the bytes.
 sameTree :: Text -> Assertion
 sameTree src = do
-  let (tree, _) = G.parseSyntaxRecover src
+  let (tree, _) = G.parseSyntaxRecover (False, False) src
       green = convert tree
       positioned = positionedConvert tree
       bytes = TE.encodeUtf8 src
@@ -86,7 +86,7 @@ the input.
 -}
 sameDiagnostics :: Text -> Assertion
 sameDiagnostics src = do
-  let (tree, _) = G.parseSyntaxRecover src
+  let (tree, _) = G.parseSyntaxRecover (False, False) src
       (cst, diags) = parse (FileId 0) src
       starts = map (spanStart . diagSpan) diags
   cst @?= positionedConvert tree
@@ -123,12 +123,13 @@ tests =
       testProperty "golem-parser_adr0016_i1_fragments: concatenations of fragments convert alike" $
         property $ do
           src <- forAll (T.concat <$> Gen.list (Range.linear 0 12) fragment)
-          let (tree, _) = G.parseSyntaxRecover src
+          declared <- forAll ((,) <$> Gen.bool <*> Gen.bool)
+          let (tree, _) = G.parseSyntaxRecover declared src
           convert tree === positionedConvert tree,
       testCase "golem-parser_adr0016_i2_table: the recovered tree and the diagnostics are kept" $
         mapM_ sameDiagnostics inputs,
       testProperty "golem-parser_adr0016_i2_fragments: the recovered tree of parse is that of the positioned conversion" $
         property $ do
           src <- forAll (T.concat <$> Gen.list (Range.linear 0 12) fragment)
-          fst (parse (FileId 0) src) === positionedConvert (fst (G.parseSyntaxRecover src))
+          fst (parse (FileId 0) src) === positionedConvert (fst (G.parseSyntaxRecover (False, False) src))
     ]

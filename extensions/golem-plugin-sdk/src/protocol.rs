@@ -204,7 +204,18 @@ pub struct ChannelDecl {
     pub locators: bool,
 }
 
-/// `description = {? "commands", ? "filters", ? "channels", ? "data", ? "context", ? "blocks"}`
+/// A delimiter of formulas a plugin adds to the syntax of the project (root
+/// ADR 0785); the host reads the formulas, and the plugin gets none of the
+/// sources for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MathDelimiter {
+    /// `$` around a formula in the text
+    Dollar,
+    /// `$$` around a formula of its own lines
+    DoubleDollar,
+}
+
+/// `description = {? "commands", ? "filters", ? "channels", ? "data", ? "context", ? "blocks", ? "math-delimiters"}`
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Description {
     pub commands: Vec<String>,
@@ -217,6 +228,8 @@ pub struct Description {
     pub context: Vec<String>,
     /// the block commands it provides, `@name` (docs/adr/0122)
     pub blocks: Vec<String>,
+    /// the delimiters of formulas it adds to the syntax (root ADR 0785)
+    pub math_delimiters: Vec<MathDelimiter>,
 }
 
 fn texts(xs: &[String]) -> Value {
@@ -241,6 +254,16 @@ pub fn description_value(d: &Description) -> Value {
             ])
         })
         .collect::<Vec<_>>();
+    let math_delimiters = d
+        .math_delimiters
+        .iter()
+        .map(|m| {
+            Value::Text(match m {
+                MathDelimiter::Dollar => "$".into(),
+                MathDelimiter::DoubleDollar => "$$".into(),
+            })
+        })
+        .collect::<Vec<_>>();
     // already in the order of 4.2.1
     let mut fields = vec![
         ("data", texts(&d.data)),
@@ -249,6 +272,7 @@ pub fn description_value(d: &Description) -> Value {
         ("filters", texts(&d.filters)),
         ("channels", Value::Array(channels)),
         ("commands", texts(&d.commands)),
+        ("math-delimiters", Value::Array(math_delimiters)),
     ];
     fields.retain(|(_, v)| !matches!(v, Value::Array(xs) if xs.is_empty()));
     Value::Map(fields.into_iter().map(|(k, v)| (Value::Text(k.into()), v)).collect())
@@ -488,6 +512,7 @@ mod tests {
             data: vec!["table".into()],
             context: vec!["writing-mode".into()],
             blocks: vec!["grid".into()],
+            math_delimiters: vec![MathDelimiter::Dollar, MathDelimiter::DoubleDollar],
         };
         let key = |k: &str| Value::Text(k.into());
         let channel = Value::Array(vec![Value::Text("glossary".into()), Value::Int(1), Value::Bool(false)]);
@@ -499,6 +524,7 @@ mod tests {
                 (key("context"), Value::Array(vec![Value::Text("writing-mode".into())])),
                 (key("channels"), Value::Array(vec![channel])),
                 (key("commands"), Value::Array(vec![Value::Text("c".into())])),
+                (key("math-delimiters"), Value::Array(vec![Value::Text("$".into()), Value::Text("$$".into())])),
             ])
         );
         assert_eq!(description_value(&Description::default()), Value::Map(vec![]));

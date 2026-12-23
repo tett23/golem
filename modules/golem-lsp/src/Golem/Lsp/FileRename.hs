@@ -16,7 +16,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Normalize (NormalizationMode (NFC), normalize)
-import Golem.Parser (parseAst)
+import Golem.Parser (ParserOptions, parseAstWith)
 import Golem.Parser.AST qualified as A
 import Golem.Project.Imports (ImportSite (..), importSite)
 import Golem.Project.Manifest (positionSpan, readTomlTable)
@@ -82,15 +82,15 @@ validateRenames pairs = do
 {- | The byte range and replacement of each literal @import path. A caller
 converts ranges to the client's negotiated position encoding.
 -}
-planImports :: [(FilePath, FilePath)] -> Text -> Either String [(Int, Int, Text)]
-planImports = runRename (planImportsWith False)
+planImports :: ParserOptions -> [(FilePath, FilePath)] -> Text -> Either String [(Int, Int, Text)]
+planImports opts = runRename (planImportsWith opts False)
 
-planImportsMove :: Rewrite -> Text -> Either PathIssue [(Int, Int, Text)]
-planImportsMove = planImportsWith True
+planImportsMove :: ParserOptions -> Rewrite -> Text -> Either PathIssue [(Int, Int, Text)]
+planImportsMove opts = planImportsWith opts True
 
-planImportsWith :: Bool -> Rewrite -> Text -> Either PathIssue [(Int, Int, Text)]
-planImportsWith strict rewrite source = do
-  let (ast, _, diagnostics) = parseAst (FileId 0) source
+planImportsWith :: ParserOptions -> Bool -> Rewrite -> Text -> Either PathIssue [(Int, Int, Text)]
+planImportsWith opts strict rewrite source = do
+  let (ast, _, diagnostics) = parseAstWith opts (FileId 0) source
       bytes = TE.encodeUtf8 source
       raw sp = TE.decodeUtf8 (BS.take (spanEnd sp - spanStart sp) (BS.drop (spanStart sp) bytes))
       sites (A.Located _ (A.BlockCommand (A.Located _ name) args _ body)) = commandSites name args <> concatMap sites body

@@ -90,7 +90,10 @@ fragments =
     "*[x]",
     "\\",
     "[math: ",
-    "[math: x[y]]"
+    "[math: x[y]]",
+    "$",
+    "$$",
+    "\n$$\n"
   ]
 
 fragment :: Gen Text

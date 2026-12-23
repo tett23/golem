@@ -16,6 +16,7 @@ import Golem.Doc.IR
 import Golem.Driver (Evaluated (..), evaluateProject)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Fmt.Migrate (Overrides (..), allRules, migrate)
+import Golem.Parser (noDelimiters)
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax (Diagnostic (..), Profile (..))
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
@@ -57,7 +58,7 @@ described src = withSystemTempDirectory "golem-0511" $ \tmp -> do
   BS.writeFile (tmp </> "manifest.toml") (TE.encodeUtf8 (manifestToml testManifest {tmChapters = ["a.gm"]}))
   BS.writeFile (tmp </> "style.toml") ""
   -- Keep the golden's original inputs while evaluating the migrated ones.
-  written <- either (assertFailure . show) (pure . fst) (migrate (Overrides [] []) allRules (src <> "\n"))
+  written <- either (assertFailure . show) (pure . fst) (migrate (Overrides [] [] noDelimiters) allRules (src <> "\n"))
   BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 written)
   evaluateProject Dev tmp >>= \case
     Left f -> assertFailure (show (map diagMessage (pfDiagnostics f)))

@@ -29,9 +29,10 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Cli.Migrate.Emet (emetRuleAdr, emetRuleName, emetRuleSummary, migrateEmet)
+import Golem.Cli.Syntax (syntaxOfPaths)
 import Golem.Fmt.Migrate (Overrides (..), Rule, allRules, migrate, ruleAdr, ruleByDefault, ruleName, ruleSummary)
 import Golem.Fmt.Migrate qualified as Rules
-import Golem.Parser (parseAst)
+import Golem.Parser (ParserOptions, parseAstWith)
 import Golem.Parser.Lower (concealedSource)
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..), loadProjectWith)
 import Golem.Project.Files (Files (..), diskFiles)
@@ -65,7 +66,8 @@ listRules = do
 
 {- | golem migrate with the names of --rule, --check and the paths given.
 Without a path, the sources of the project in the working folder, in the
-byte order of their paths; without --rule, the rules applied by default.
+byte order of their paths; without --rule, the rules applied by default. When the plugins that declare
+the syntax cannot be read, no file is changed (root ADR 0785).
 -}
 migrateCommand :: Report -> [Text] -> Bool -> [FilePath] -> IO ExitCode
 migrateCommand showDiagnostics names check paths = do
@@ -78,20 +80,23 @@ migrateCommand showDiagnostics names check paths = do
       chosen = if null names then filter ruleByDefault allRules else named
       applyEmet = null names || emetRuleName `elem` names
   mapM_ (\n -> pathError report "--rule" "G03327" ("知らない移行の規則です（golem migrate --list で一覧できます）: " <> n)) unknown
-  targets <- if null paths then projectTargets report else pure (Right paths)
-  overrides <- projectOverrides
-  checked <- mapM (\p -> checkFile report (p, p)) (either id id targets)
-  let readable = nubOrdOn fst [(real, (shown, bytes, text)) | Just (real, shown, bytes, text) <- checked]
-  planned <- mapM (planFile report overrides chosen applyEmet) readable
-  let failed = isLeft targets || not (null unknown) || any isNothing checked || any isLeft planned
-      changed = [p | Right (Just p) <- planned]
-  if
-    | failed -> pure (ExitFailure 1)
-    | check -> mapM_ (putStrLn . plShown) changed >> pure (if null changed then ExitSuccess else ExitFailure 1)
-    | otherwise ->
-        replaceFiles (putStrLn . plShown) changed >>= \case
-          Nothing -> pure ExitSuccess
-          Just (shown, d) -> report (Map.singleton (FileId 0) (SourceInfo shown (mkLineIndex ""))) [d] >> pure (ExitFailure 1)
+  syntaxOfPaths paths >>= \case
+    Left f -> report (pfSources f) (pfDiagnostics f) >> pure (ExitFailure 1)
+    Right syntaxOf -> do
+      targets <- if null paths then projectTargets report (syntaxOf ".") else pure (Right paths)
+      overrides <- projectOverrides
+      checked <- mapM (\p -> checkFile report (p, p)) (either id id targets)
+      let readable = nubOrdOn fst [(real, (shown, bytes, text)) | Just (real, shown, bytes, text) <- checked]
+      planned <- mapM (\file@(_, (shown, _, _)) -> planFile report (overrides (syntaxOf shown)) chosen applyEmet file) readable
+      let failed = isLeft targets || not (null unknown) || any isNothing checked || any isLeft planned
+          changed = [p | Right (Just p) <- planned]
+      if
+        | failed -> pure (ExitFailure 1)
+        | check -> mapM_ (putStrLn . plShown) changed >> pure (if null changed then ExitSuccess else ExitFailure 1)
+        | otherwise ->
+            replaceFiles (putStrLn . plShown) changed >>= \case
+              Nothing -> pure ExitSuccess
+              Just (shown, d) -> report (Map.singleton (FileId 0) (SourceInfo shown (mkLineIndex ""))) [d] >> pure (ExitFailure 1)
 
 -- | The loader and the later source checks can report the same failure.
 reportOnce :: Report -> IO Report
@@ -119,11 +124,11 @@ import-star-0451 applied, which only finds the sources: the files are
 migrated as they are on the disk. A failed load returns the paths still
 available for diagnosis in 'Left', which precludes every write.
 -}
-projectTargets :: Report -> IO (Either [FilePath] [FilePath])
-projectTargets report = go Map.empty
+projectTargets :: Report -> ParserOptions -> IO (Either [FilePath] [FilePath])
+projectTargets report opts = go Map.empty
   where
     go overlay =
-      try @IOException (loadProjectWith (diskFiles ".") overlay ".") >>= \case
+      try @IOException (loadProjectWith opts (diskFiles ".") overlay ".") >>= \case
         Right (Right p) -> do
           let gmPaths = map sfPath (Map.elems (projectSources p))
               emetImports =
@@ -140,7 +145,7 @@ projectTargets report = go Map.empty
           pure (Right (sort (gmPaths <> existingEmet)))
         Right (Left f) -> case starless f of
           Just paths -> do
-            fixed <- try @IOException (mapM (\path -> (path,) . withStar <$> maybe (TE.decodeUtf8Lenient <$> BS.readFile path) pure (Map.lookup path overlay)) paths)
+            fixed <- try @IOException (mapM (\path -> (path,) . withStar opts <$> maybe (TE.decodeUtf8Lenient <$> BS.readFile path) pure (Map.lookup path overlay)) paths)
             case fixed of
               Left err -> readError err
               Right sources ->
@@ -148,22 +153,22 @@ projectTargets report = go Map.empty
                  in if overlay' /= overlay then go overlay' else failure f
           Nothing -> failure f
         Left err -> readError err
-    failure f = report (pfSources f) (pfDiagnostics f) >> Left <$> diagnosticTargets report
+    failure f = report (pfSources f) (pfDiagnostics f) >> Left <$> diagnosticTargets report opts
     readError err = do
       let path = fromMaybe "manifest.toml" (ioeGetFileName err)
       pathError report path "G03329" ("ファイルを読めません: " <> T.pack path)
-      Left <$> diagnosticTargets report
+      Left <$> diagnosticTargets report opts
     starless f =
       let errs = filter ((== Error) . diagSeverity) (pfDiagnostics f)
           pathOf d = siPath <$> Map.lookup (spanFile (diagSpan d)) (pfSources f)
        in if not (null errs) && all ((== DiagnosticCode "G03295") . diagCode) errs then traverse pathOf errs else Nothing
 
-withStar :: Text -> Text
-withStar src = either (const src) fst (migrate (Overrides [] []) [Rules.ImportStar0451] src)
+withStar :: ParserOptions -> Text -> Text
+withStar opts src = either (const src) fst (migrate (Overrides [] [] opts) [Rules.ImportStar0451] src)
 
 -- | On failure, follow each independently readable chapter and import.
-diagnosticTargets :: Report -> IO [FilePath]
-diagnosticTargets report =
+diagnosticTargets :: Report -> ParserOptions -> IO [FilePath]
+diagnosticTargets report opts =
   readManifest >>= \case
     Nothing -> pure []
     Just (text, manifest) ->
@@ -192,9 +197,9 @@ diagnosticTargets report =
               visit (Set.insert rel seen) (dependencies <> rest)
         _ -> visit seen rest
     importPaths path source = do
-      let (ast, cst, _) = parseAst fid source
+      let (ast, cst, _) = parseAstWith opts fid source
           original = importsOf ast
-          (corrected, _, _) = parseAst fid (withStar source)
+          (corrected, _, _) = parseAstWith opts fid (withStar opts source)
           imports = zipWith keepSite original (importsOf corrected)
           infos = sourceInfo path (concealedSource fid cst source)
       report infos (lefts imports)
@@ -203,7 +208,7 @@ diagnosticTargets report =
     keepSite original _ = original
 
 -- | The commands the plugins of the project in the working folder override; none when its manifest cannot be read.
-projectOverrides :: IO Overrides
+projectOverrides :: IO (ParserOptions -> Overrides)
 projectOverrides = do
   manifest <- fmap snd <$> readManifest
   pure $ case manifest of
@@ -269,7 +274,7 @@ planFile report overrides chosen applyEmet (real, (shown, bytes, text))
     shownIn [] = pure ()
     shownIn ds =
       let fid = FileId 0
-          (_, cst, _) = parseAst fid text
+          (_, cst, _) = parseAstWith (sourceSyntax overrides) fid text
        in report (Map.singleton fid (SourceInfo shown (mkLineIndex (concealedSource fid cst text)))) ds
 
 {- | The files replaced in their order, each written to a temporary file of

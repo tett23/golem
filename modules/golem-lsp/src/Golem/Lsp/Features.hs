@@ -106,7 +106,7 @@ import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
 import Golem.Fmt (FormatResult (..), format)
 import Golem.Lsp.Toml (Context (..), NameSite (..), Quote (..), contextAt, definedPaths, definedStrings, nameSites)
 import Golem.Lsp.Workspace
-import Golem.Parser (parse, parseAst)
+import Golem.Parser (MathDelimiter (..), ParserOptions (..), parseAst, parseAstWith, parseWith)
 import Golem.Parser.AST
 import Golem.Parser.CST qualified as C
 import Golem.Parser.SourceSettings (paragraphSeparators, sourceKeys)
@@ -924,7 +924,7 @@ resolveProjectTarget ws path off = do
         Nothing -> Left (ProjectNameUnclear settings)
         Just _ -> pure ()
       forM_ [s | s <- allSources ws, srcInProject s] $ \s -> do
-        let (_, _, ds) = parseAst (srcFile s) (srcText s)
+        let (_, _, ds) = parseAstWith (sourceSyntax ws) (srcFile s) (srcText s)
         when (hasErrors ds) (Left (ProjectNameUnclear (srcPath s)))
     shadowed target (StyleName ns n) =
       any (\s -> elem (srcPath s) paths && locallyDefined s ns n) (allSources ws)
@@ -1590,19 +1590,19 @@ filterNames header manifest path old = maybe [] scan manifest
           pure (T.strip k, (content, start, start + BS.length (TE.encodeUtf8 content)))
 
 -- | Wrap a contiguous stretch of paragraph text, preserving escaped characters.
-rubyEdit :: Source -> Text -> Int -> Int -> Maybe Text
-rubyEdit src text start end = do
+rubyEdit :: ParserOptions -> Source -> Text -> Int -> Int -> Maybe Text
+rubyEdit opts src text start end = do
   guard (start < end && callsBuiltin (sourceOverrides src) InlineSpace "ruby" start)
   let bytes = TE.encodeUtf8 text
       slice a b = TE.decodeUtf8' (BS.take (b - a) (BS.drop a bytes))
-      (File _ blocks, _, _) = parseAst (srcFile src) text
+      (File _ blocks, _, _) = parseAstWith opts (srcFile src) text
       touched = listToMaybe [pieces | inlines <- concatMap paragraphs blocks, Just pieces <- [plainSelection slice inlines]]
   plain <- T.concat <$> touched
   guard (not (T.null (T.strip plain)))
   pure ("[ruby よみ: " <> T.concatMap escape plain <> "]")
   where
     escape c
-      | c `elem` ("[]|\\%# \t" :: String) = T.pack ['\\', c]
+      | c `elem` ("[]|\\%# \t" :: String) || (c == '$' && DollarInline `Set.member` poMathDelimiters opts) = T.pack ['\\', c]
       | otherwise = T.singleton c
     paragraphs (Located _ b) = case b of
       Paragraph xs -> [xs]
@@ -1703,13 +1703,15 @@ codeBlockAt off (File _ blocks) = any inside blocks
 
 {- | Whether the cursor is in the TeX of a formula, [math: …], which takes no
 command of Golem (root ADR 0784): after the colon and before the closing
-bracket, or anywhere after the colon of one that does not close.
+bracket, or anywhere after the colon of one that does not close; or between
+two $ (root ADR 0785).
 -}
 formulaAt :: Int -> C.Node -> Bool
 formulaAt off = go 0
   where
     go start n
       | off < start || start + C.nodeWidth n < off = False
+      | C.nodeKind n == C.NMath, opening : _ <- [s | (s, C.ElemToken (C.Token C.KDollar _)) <- children] = opening < off && off < start + C.nodeWidth n
       | C.nodeKind n == C.NMath, colon : _ <- [s | (s, C.ElemToken (C.Token C.KColon _)) <- children] = colon < off && (off < start + C.nodeWidth n || C.KRBracket `notElem` kinds)
       | otherwise = or [go s m | (s, C.ElemNode m) <- children]
       where
@@ -2147,7 +2149,7 @@ expectedConstructors ws src off = do
         let ending = if "@" `T.isPrefixOf` T.stripStart line then "]" else "]]",
         closing <- [ending, ")" <> ending],
         let manuscript = line <> "Completion" <> closing <> "\n"
-            (ast, _, _) = parseAst (FileId 0) manuscript
+            (ast, _, _) = parseAstWith (sourceSyntax ws) (FileId 0) manuscript
       ]
 
 -- | Where an argument whose value is completed belongs.
@@ -2641,7 +2643,9 @@ formatting ws path
   | otherwise = do
       src <- sourceOf ws path
       -- the old notations are left to golem migrate, as in golem fmt (root ADR 0657)
-      case format (srcText src) of
+      -- without the syntax of the project, formatting could change a formula (root ADR 0785)
+      opts <- wsDeclaredSyntax ws
+      case format opts (srcText src) of
         Formatted t | t /= srcText src -> Just t
         _ -> Nothing
 
@@ -2694,10 +2698,10 @@ outline ws path = case sourceOf ws path of
 of the body when it is not closed; zero-based, in the order of the lines
 that open.
 -}
-foldingRanges :: Text -> [(Int, Int)]
-foldingRanges text = sortOn fst (walk 0 (fst (parse (FileId 0) text)))
+foldingRanges :: C.Node -> [(Int, Int)]
+foldingRanges root = sortOn fst (walk 0 root)
   where
-    bytes = TE.encodeUtf8 text
+    bytes = TE.encodeUtf8 (C.render root)
     lineAt off = BS.count 10 (BS.take off bytes)
     walk start n =
       let placed = zip (scanl (+) start (map C.elementWidth (C.nodeChildren n))) (C.nodeChildren n)
@@ -2716,8 +2720,8 @@ foldingRanges text = sortOn fst (walk 0 (fst (parse (FileId 0) text)))
 classified by the kind of each token and of its parent, in document order,
 in the negotiated unit, and split at newlines.
 -}
-semanticTokens :: Encoding -> Text -> [SemanticTokenAbsolute]
-semanticTokens enc text = semanticTokensOf enc text (fst (parse (FileId 0) text))
+semanticTokens :: Encoding -> ParserOptions -> Text -> [SemanticTokenAbsolute]
+semanticTokens enc opts text = semanticTokensOf enc text (fst (parseWith opts (FileId 0) text))
 
 -- | The same, from a CST of the text already parsed.
 semanticTokensOf :: Encoding -> Text -> C.Node -> [SemanticTokenAbsolute]
@@ -2725,7 +2729,7 @@ semanticTokensOf enc text root = placeTokens enc text (classify 0 root)
 
 -- | The nodes of commands and their arguments (golem-lsp ADR 0008).
 commandNodes :: [C.SyntaxKind]
-commandNodes = [C.NInlineCommand, C.NMath, C.NBlockCommand, C.NArgument, C.NKeywordArgument, C.NSplatArgument]
+commandNodes = [C.NInlineCommand, C.NMath, C.NDisplayMath, C.NBlockCommand, C.NArgument, C.NKeywordArgument, C.NSplatArgument]
 
 -- | The nodes of expressions (golem-lsp ADR 0008).
 expressionNodes :: [C.SyntaxKind]
@@ -2882,6 +2886,8 @@ tokenType (Place parent inExpr first idents word) = \case
     | parent `elem` commandNodes || parent `elem` expressionNodes,
       not (first && parent == C.NBlockCommand) ->
         plain SemanticTokenTypes_Operator
+  -- the $ and $$ around a formula, but not one that does not close (root ADR 0785)
+  C.KDollar | parent `elem` [C.NMath, C.NDisplayMath] -> plain SemanticTokenTypes_Operator
   -- the brackets and the colon of an inline command (golem-lsp ADR 0007)
   k | parent `elem` [C.NInlineCommand, C.NMath], k `elem` [C.KLBracket, C.KColon, C.KRBracket] -> plain SemanticTokenTypes_Operator
   -- the punctuation of an expression (golem-lsp ADR 0007)
@@ -3016,7 +3022,7 @@ renameNamespaceSite ws style src site old new = do
       kinds = map (fromMaybe KindFn . (\(_, k, _) -> k)) selected
       clash = new /= old
       unresolved = Left (UnresolvedNamespace path old)
-  when (hasErrors (snd (parse (FileId 0) (srcText src))) || any isInvalid (importsOf (srcAst src))) (Left (VariableSyntax path))
+  when (hasErrors (snd (parseWith (sourceSyntax ws) (FileId 0) (srcText src))) || any isInvalid (importsOf (srcAst src))) (Left (VariableSyntax path))
   unless (new `notElem` reservedVariableNames && all (fitsKind new) (if null kinds then [KindFn] else kinds)) (Left (InvalidNamespace new))
   unless loaded unresolved
   forM_ selected $ \(member, k, sp) -> unless (memberExists member k && exactPrefix old sp) unresolved
@@ -3277,7 +3283,7 @@ renameSetVariable ws style var@(f, old) new = do
       clash = new /= old
   when (new `elem` reservedVariableNames) (Left (ReservedVariable new))
   unless (validVariableName new) (Left (InvalidVariable new))
-  forM_ (sourcesOf files) $ \s -> when (hasErrors (snd (parse (FileId 0) (srcText s)))) (Left (VariableSyntax (srcPath s)))
+  forM_ (sourcesOf files) $ \s -> when (hasErrors (snd (parseWith (sourceSyntax ws) (FileId 0) (srcText s)))) (Left (VariableSyntax (srcPath s)))
   forM_ fSource $ \s -> do
     when (clash && new `elem` setNamesOf s) (Left (VariableTaken f new))
     when (clash && new `elem` [lnAlias l | site <- importSitesOf s, l <- importNames site]) (Left (ListedTaken f new))
@@ -3441,7 +3447,7 @@ renameAliasSite ws style src al new = do
       clash = new /= old
       plugins = maybe [] evPluginCommands (wsEvaluated ws)
       afterImports sp = any (\(site, _) -> spanEnd (isSpan site) <= spanStart sp) (alItems al)
-  when (hasErrors (snd (parse (FileId 0) (srcText src)))) (Left (VariableSyntax path))
+  when (hasErrors (snd (parseWith (sourceSyntax ws) (FileId 0) (srcText src)))) (Left (VariableSyntax path))
   when (new `elem` reservedVariableNames) (Left (ReservedVariable new))
   unless (all (fitsKind new) (if null kinds then [KindFn] else kinds)) (Left (InvalidAlias new))
   when clash $ do

@@ -12,11 +12,13 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (isRight)
 import Data.IntSet qualified as IS
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Lsp.Features (Encoding (..), semanticTokens)
 import Golem.Lsp.Server (rewriteInitializeResponse, runGolemLspWithHandles)
+import Golem.Parser (MathDelimiter (..), ParserOptions (..), noDelimiters)
 import Golem.TestSupport.Gen (genText)
 import Hedgehog (Gen, forAll, property, (===))
 import Hedgehog.Gen qualified as Gen
@@ -36,7 +38,10 @@ import Test.Tasty.Hedgehog (testProperty)
 type Tok = (L.UInt, L.UInt, L.UInt, L.SemanticTokenTypes, [L.SemanticTokenModifiers])
 
 toks :: Encoding -> Text -> [Tok]
-toks enc src = [(l, c, n, t, m) | L.SemanticTokenAbsolute l c n t m <- semanticTokens enc src]
+toks = toksWith noDelimiters
+
+toksWith :: ParserOptions -> Encoding -> Text -> [Tok]
+toksWith opts enc src = [(l, c, n, t, m) | L.SemanticTokenAbsolute l c n t m <- semanticTokens enc opts src]
 
 fixture :: FilePath
 fixture = "test/fixtures/proj"
@@ -68,7 +73,19 @@ semanticTokensTests :: TestTree
 semanticTokensTests =
   testGroup
     "semantic tokens (golem-lsp ADR 0006)"
-    [ testCase "root ADR 0784: the TeX of a formula is one string" $
+    [ testCase "root ADR 0785: the TeX between declared delimiters is one string, as in [math: ...]" $ do
+        let opts = ParserOptions (Set.fromList [DollarInline, DollarDisplay])
+        toksWith opts Utf8 "a $K[X]$ \\$ $b\n\n$$\nx y\n$$\n"
+          @?= [ (0, 2, 1, L.SemanticTokenTypes_Operator, []),
+                (0, 3, 4, L.SemanticTokenTypes_String, []),
+                (0, 7, 1, L.SemanticTokenTypes_Operator, []),
+                (0, 9, 2, L.SemanticTokenTypes_Macro, []),
+                (2, 0, 2, L.SemanticTokenTypes_Operator, []),
+                (3, 0, 3, L.SemanticTokenTypes_String, []),
+                (4, 0, 2, L.SemanticTokenTypes_Operator, [])
+              ]
+        [t | t@(_, _, _, L.SemanticTokenTypes_Operator, _) <- toks Utf8 "a $K$\n"] @?= [],
+      testCase "root ADR 0784: the TeX of a formula is one string" $
         toks Utf8 "a [math: K[X] + \\frac{1}{2}] b\n"
           @?= [ (0, 2, 1, L.SemanticTokenTypes_Operator, []),
                 (0, 3, 4, L.SemanticTokenTypes_Function, []),

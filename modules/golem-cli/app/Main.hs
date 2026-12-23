@@ -34,6 +34,7 @@ import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Cli.NewFile (writeNew)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
 import Golem.Cli.SuiteLock (SuiteLockCmd, runSuiteLock, suiteLockOptions)
+import Golem.Cli.Syntax (syntaxOfPaths)
 import Golem.Cli.Validate (ValidateFormat (..), ValidateOptions (..), validatePdfX4)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
@@ -54,7 +55,7 @@ import Golem.Font (Axis (..), fontAxes, fontInstanceNames, loadFont)
 import Golem.Lsp.Features (FontMetadata (..), FontMetadataReader)
 import Golem.Lsp.Server (runGolemLsp)
 import Golem.Markdown.Convert (Dialect (..), MarkdownDialect (..))
-import Golem.Parser (parseAst, parseFile)
+import Golem.Parser (ParserOptions, parseAst, parseAstWith, parseFile, parseFileWith)
 import Golem.Parser.CST (pretty)
 import Golem.Parser.Lower (concealedSource)
 import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
@@ -923,7 +924,8 @@ inspect path mode =
                   fid = FileId (top + 1)
                   projectStage = [d | d <- evDiagnostics e, spanFile (diagSpan d) `elem` [projectManifestFile project, evStyleFile e, nextFile (evStyleFile e)]]
                   sources' = Map.insert fid (readInfo path bytes) sources
-              case parseFile fid bytes of
+              -- read as the sources of the project are (root ADR 0785)
+              case parseFileWith (projectSyntax project) fid bytes of
                 Left ds -> finishWith sources' (finish (projectStage <> ds))
                 Right (cst, synDiags)
                   | let safeSources = Map.insert fid (manuscriptInfo fid cst bytes) sources,
@@ -931,7 +933,7 @@ inspect path mode =
                       finishWith safeSources (finish (projectStage <> synDiags))
                   | otherwise -> do
                       let text = TE.decodeUtf8Lenient bytes
-                          (ast, _, _) = parseAst fid text
+                          (ast, _, _) = parseAstWith (projectSyntax project) fid text
                           res = evReevaluate e fid (SourceFile rel text cst ast [] synDiags)
                       showDocument fid (erDocument res)
                       finishWith (Map.insert fid (manuscriptInfo fid cst bytes) sources) (finish (projectStage <> synDiags <> erDiagnostics res))
@@ -1214,17 +1216,25 @@ putNewDiagnostics ds =
 -- | How golem fmt formats a file: as a source, or as a table file (docs/adr/0186).
 data FmtKind = FmtSource | FmtTable
 
--- | golem fmt (golem-fmt ADR 0001).
+{- | golem fmt (golem-fmt ADR 0001). When the plugins that declare the syntax
+of the sources cannot be read, no file is changed (root ADR 0785).
+-}
 formatFiles :: Bool -> [FilePath] -> IO ExitCode
-formatFiles check files0 = do
+formatFiles check files =
+  syntaxOfPaths files >>= \case
+    Left f -> putHuman (pfSources f) (pfDiagnostics f) >> pure (ExitFailure 1)
+    Right syntaxOf -> formatFilesWith syntaxOf check files
+
+formatFilesWith :: (FilePath -> ParserOptions) -> Bool -> [FilePath] -> IO ExitCode
+formatFilesWith syntaxOf check files0 = do
   files <-
     if null files0
       then
-        projectSourcePaths >>= \case
+        projectSourcePaths (syntaxOf ".") >>= \case
           Left f -> putHuman (pfSources f) (pfDiagnostics f) >> pure Nothing
           Right (project, ps) -> do
             -- and the .emet the project uses (docs/adr/0162)
-            emets <- loadProjectWith (diskFiles ".") Map.empty "." >>= either (const (pure [])) (functionPaths ".")
+            emets <- loadProjectWith (syntaxOf ".") (diskFiles ".") Map.empty "." >>= either (const (pure [])) (functionPaths ".")
             -- and the table files the sources read by @table (docs/adr/0186)
             tables <- tablePaths project
             let others = ps <> emets
@@ -1258,10 +1268,10 @@ formatFiles check files0 = do
               putHuman (Map.singleton (FileId 0) (SourceInfo path (mkLineIndex src))) ds
               pure False
             Right out -> written path bytes out
-      | otherwise = case Fmt.format src of
+      | otherwise = case Fmt.format (syntaxOf path) src of
           Unformattable ds -> do
             let fid = FileId 0
-                (_, cst, _) = parseAst fid src
+                (_, cst, _) = parseAstWith (syntaxOf path) fid src
             putHuman (Map.singleton fid (SourceInfo path (mkLineIndex (concealedSource fid cst src)))) ds
             pure False
           Formatted out -> written path bytes out
@@ -1285,11 +1295,11 @@ tablePaths project = do
 CR and missing quotes are fixed only in the loading overlay. The original
 source is still passed to the formatter and is never written after an error.
 -}
-projectSourcePaths :: IO (Either ProjectFailure (Project, [FilePath]))
-projectSourcePaths = go Map.empty
+projectSourcePaths :: ParserOptions -> IO (Either ProjectFailure (Project, [FilePath]))
+projectSourcePaths opts = go Map.empty
   where
     go overlay =
-      loadProjectWith (diskFiles ".") overlay "." >>= \case
+      loadProjectWith opts (diskFiles ".") overlay "." >>= \case
         Right p -> pure (Right (p, map sfPath (Map.elems (projectSources p))))
         Left f -> case recoverSources f of
           Just grouped -> do

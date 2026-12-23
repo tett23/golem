@@ -214,8 +214,13 @@ description = {
   ? "channels" => [* channel-decl],
   ? "data" => [* tstr],
   ? "context" => [* context-name],
-  ? "blocks" => [* tstr]
+  ? "blocks" => [* tstr],
+  ? "math-delimiters" => [* math-delimiter]
 }
+; the delimiters of formulas the plugin adds to the syntax of the project, each
+; given once: $ around a formula in the text, $$ around one of its own lines;
+; another value, or one given twice, is G06005 (root ADR 0785)
+math-delimiter = "$" / "$$"
 ; a name the host does not have is G06105 (docs/adr/0121)
 context-name = "vertical-numbers" / "writing-mode"
 channel-decl = [name: tstr, order: 0 / 1, locators: bool] ; order: document, reading

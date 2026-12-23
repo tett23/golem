@@ -131,6 +131,7 @@ chapters = [
 ```
 
 対応しない角括弧は [code: \\lbrack] と [code: \\rbrack] で書きます。
+[code: $…$] でも書くには、プラグイン [code: dollar-math] を使います（第[ref-number plugins]章）。
 共通の数式マクロは [code: style.toml] の [code: \[math.macros\]] に定義します。
 
 出力ごとの数式の扱いは次のとおりです。

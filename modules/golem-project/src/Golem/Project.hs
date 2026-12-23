@@ -19,7 +19,7 @@ module Golem.Project
 where
 
 import Control.Monad (foldM)
-import Data.Bifunctor (first)
+import Data.Bifunctor (bimap, first)
 import Data.Char (toLower)
 import Data.Either (fromRight, lefts, rights)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -30,7 +30,7 @@ import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Parser (parse, parseAst)
+import Golem.Parser (ParserOptions, noDelimiters, parseAstWith, parseWith)
 import Golem.Parser.AST (File (..))
 import Golem.Parser.CST (Node)
 import Golem.Parser.Lower (concealedSource)
@@ -63,7 +63,9 @@ data Project = Project
     -- | evaluation order
     projectOrder :: ![FileId],
     -- | how each source file is read (docs/adr ADR 0013)
-    projectSourceSettings :: !(Map FileId SourceSettings)
+    projectSourceSettings :: !(Map FileId SourceSettings),
+    -- | the syntax of every source file (root ADR 0785)
+    projectSyntax :: !ParserOptions
   }
 
 {- | The body-frame of each chapter file that names one in the manifest
@@ -103,20 +105,22 @@ readFailure :: ReadFailure -> ProjectFailure
 readFailure rf = ProjectFailure (rfDiagnostics rf) (rfSources rf)
 
 loadProject :: FilePath -> IO (Either ProjectFailure Project)
-loadProject root = loadProjectWith (diskFiles root) Map.empty root
+loadProject root = loadProjectWith noDelimiters (diskFiles root) Map.empty root
 
-{- | @files@ reads the files of the project (docs/adr/0199); @overlay@
+{- | @opts@ is the syntax of the sources (root ADR 0785); @files@ reads the files of the project (docs/adr/0199); @overlay@
 replaces file contents (used by the LSP for unsaved edits); @root@ is the
 root of the project.
 -}
-loadProjectWith :: Files -> Map FilePath Text -> FilePath -> IO (Either ProjectFailure Project)
-loadProjectWith = loadProjectWithImportDeclaration Right
+loadProjectWith :: ParserOptions -> Files -> Map FilePath Text -> FilePath -> IO (Either ProjectFailure Project)
+loadProjectWith opts files overlay root = fmap fst <$> loadProjectWithImportDeclaration (\_ _ _ -> pure (opts, ())) Right files overlay root
 
 {- | Collect a positioned declaration through the bundled import entry point
-before resolving it and adding its edge to the project graph.
+before resolving it and adding its edge to the project graph. The syntax of
+the sources is made from manifest.toml, its FileId and its text before any
+source is read (root ADR 0785), with what else the caller read for it.
 -}
-loadProjectWithImportDeclaration :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FilePath -> IO (Either ProjectFailure Project)
-loadProjectWithImportDeclaration declareImport files overlay root = do
+loadProjectWithImportDeclaration :: (FileId -> Text -> Manifest -> IO (ParserOptions, a)) -> (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FilePath -> IO (Either ProjectFailure (Project, a))
+loadProjectWithImportDeclaration syntaxOf declareImport files overlay root = do
   let (mfid, ft0) = registerFile "manifest.toml" emptyFileTable
   -- a manifest.toml outside the root through a link is read, as before
   exists <- (/= Left Missing) <$> filesResolve files "manifest.toml"
@@ -129,16 +133,17 @@ loadProjectWithImportDeclaration declareImport files overlay root = do
           failure ds infos = Left (ProjectFailure ds (Map.union manifestInfo infos))
       case first readFailure (readTomlFile mfid "manifest.toml" mbytes) >>= first (`ProjectFailure` Map.empty) . parseManifest mfid of
         Left f -> pure (failure (pfDiagnostics f) (pfSources f))
-        Right manifest ->
-          first (\f -> ProjectFailure (pfDiagnostics f) (Map.union manifestInfo (pfSources f)))
-            <$> loadProjectSources declareImport files overlay root ft0 mfid mtext manifest
+        Right manifest -> do
+          (opts, read') <- syntaxOf mfid mtext manifest
+          bimap (\f -> ProjectFailure (pfDiagnostics f) (Map.union manifestInfo (pfSources f))) (,read')
+            <$> loadProjectSources opts declareImport files overlay root ft0 mfid mtext manifest
 
 {- | Load a prepared set of source roots with the ordinary import checks.
 The caller owns the root settings and need not read any manifest.
 -}
-loadProjectSources :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FilePath -> FileTable -> FileId -> Text -> Manifest -> IO (Either ProjectFailure Project)
-loadProjectSources declareImport files overlay root ft0 rootFid settingsText manifest = do
-  loaded <- loadSources declareImport files overlay rootFid settingsText ft0 manifest
+loadProjectSources :: ParserOptions -> (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FilePath -> FileTable -> FileId -> Text -> Manifest -> IO (Either ProjectFailure Project)
+loadProjectSources opts declareImport files overlay root ft0 rootFid settingsText manifest = do
+  loaded <- loadSources opts declareImport files overlay rootFid settingsText ft0 manifest
   pure $ case loaded of
     Left (ds, infos) -> Left (ProjectFailure ds infos)
     Right (ft, chapters, sources, graph, settings) ->
@@ -155,7 +160,8 @@ loadProjectSources declareImport files overlay root ft0 rootFid settingsText man
                 projectSources = sources,
                 projectImports = graph,
                 projectOrder = topoOrder graph,
-                projectSourceSettings = settings
+                projectSourceSettings = settings,
+                projectSyntax = opts
               }
         cycles -> Left (ProjectFailure (map (cycleDiagnostic ft) cycles) (Map.map sourceInfoOf sources))
 
@@ -206,8 +212,8 @@ caseDiagnostic sp (later, earlier) = diagnostic "G03004" Error sp (T.pack ("å¤§æ
 writtenPath :: FilePath -> FilePath
 writtenPath p = fromRight p (normalizeRelative p)
 
-loadSources :: (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FileId -> Text -> FileTable -> Manifest -> IO (Either LoadFailure Loaded)
-loadSources declareImport files overlay mfid mtext ft0 manifest = do
+loadSources :: ParserOptions -> (ImportSite -> Either Diagnostic ImportSite) -> Files -> Map FilePath Text -> FileId -> Text -> FileTable -> Manifest -> IO (Either LoadFailure Loaded)
+loadSources opts declareImport files overlay mfid mtext ft0 manifest = do
   -- chapters first, in manifest order, each with where its path is written (root ADR 0609)
   r <- foldM addChapter (Right (ft0, [], Seen Map.empty Map.empty, Map.empty, Map.empty)) (zip3 (chapterFiles (manifestChapters manifest)) (chapterNumberings (manifestChapters manifest)) (chapterSites mfid mtext <> repeat manifestSpan))
   case r of
@@ -261,7 +267,7 @@ loadSources declareImport files overlay mfid mtext ft0 manifest = do
               bytes <- filesRead files path
               let safeReadSources failure =
                     let text = TE.decodeUtf8Lenient bytes
-                        (cst, _) = parse fid text
+                        (cst, _) = parseWith opts fid text
                         info = SourceInfo path (mkLineIndex (concealedSource fid cst text))
                      in failure {rfSources = Map.insert fid info (rfSources failure)}
               pure (fmap (,[]) (first safeReadSources (readSourceFile fid path bytes)))
@@ -271,7 +277,7 @@ loadSources declareImport files overlay mfid mtext ft0 manifest = do
             Left rf -> pure (Left (rfDiagnostics rf, Map.union (rfSources rf) known))
             Right (txt, readDiags) -> do
               let failed ds = pure (Left (ds, Map.insert fid (SourceInfo path (mkLineIndex (concealedSource fid cst txt))) known))
-                  (ast, cst, synDiags0) = parseAst fid txt
+                  (ast, cst, synDiags0) = parseAstWith opts fid txt
                   synDiags = readDiags <> synDiags0
                   sites = map (>>= declareImport) (importsOf ast)
                   bad = lefts sites

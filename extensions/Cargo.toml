@@ -4,7 +4,7 @@
 # <name>.wasm beside this file (root ADR 0604).
 [workspace]
 resolver = "2"
-members = ["golem-plugin-sdk", "lookup", "bar-chart", "glossary", "kansuji", "auto-tcy", "tsv-table", "ruby-common", "sou-ruby", "first-ruby"]
+members = ["golem-plugin-sdk", "lookup", "bar-chart", "glossary", "kansuji", "auto-tcy", "tsv-table", "ruby-common", "sou-ruby", "first-ruby", "dollar-math"]
 
 [workspace.package]
 edition = "2021"

@@ -1,11 +1,13 @@
-{- | The TeX of a formula in the text, @[math: …]@ (root ADR 0784): reading
-it from the tokens of the tree, and the checks of its square brackets.
+{- | The TeX of a formula in the text, @[math: …]@ (root ADR 0784) or @$…$@
+(root ADR 0785): reading it from the tokens of the tree, and its checks.
 -}
 module Golem.Parser.Math
   ( mathTeX,
     MathFault (..),
     mathFault,
     startsMath,
+    oneLineTeX,
+    blankTeX,
     Brackets (..),
     BracketPair (..),
     brackets,
@@ -20,11 +22,11 @@ import Golem.Syntax.Text (isSpaceTab)
 
 {- | The TeX of the parts of a formula in their order: the characters with
 LF for each newline, without the indentation and the marks of a quote.
-Nothing for a formula that does not close.
+Nothing for a formula that does not close; one between two $ always does.
 -}
 mathTeX :: [(SyntaxKind, Text)] -> Maybe Text
 mathTeX parts
-  | KRBracket `elem` map fst parts = Just (T.concat (map written parts))
+  | any ((`elem` [KRBracket, KDollar]) . fst) parts = Just (T.concat (map written parts))
   | otherwise = Nothing
   where
     written = \case
@@ -32,7 +34,7 @@ mathTeX parts
       (KNewline, _) -> "\n"
       _ -> ""
 
--- | Why the TeX between the colon and the closing bracket is no formula.
+-- | Why the TeX of a formula in the text is none.
 data MathFault
   = MathEmpty
   | -- | a figure of TikZ in the text
@@ -41,16 +43,34 @@ data MathFault
     MathBracket
   deriving stock (Eq, Show)
 
-mathFault :: Text -> Maybe MathFault
-mathFault tex
-  | T.all (\c -> isSpaceTab c || c == '\n') tex = Just MathEmpty
+{- | The fault of a TeX. Its square brackets say where @[math: …]@ ends, so
+they are checked there only, and not between two $ (root ADR 0785).
+-}
+mathFault :: Bool -> Text -> Maybe MathFault
+mathFault bracketed tex
+  | blankTeX tex = Just MathEmpty
   | drawsTikz = Just MathTikz
-  | startsMath tex || not (all pairBalanced (bracketPairs (brackets tex))) = Just MathBracket
+  | bracketed && (startsMath tex || not (all pairBalanced (bracketPairs (brackets tex)))) = Just MathBracket
   | otherwise = Nothing
   where
     drawsTikz =
       any (`T.isInfixOf` tex) ["\\begin{tikzpicture}", "\\begin{tikzcd}"]
         || "tikz" `elem` [name | (_, Name name) <- pieces tex]
+
+{- | What is between two $$ on one line (root ADR 0785), from the tokens of
+the formula; Nothing for one between two lines of $$.
+-}
+oneLineTeX :: [(SyntaxKind, Text)] -> Maybe Text
+oneLineTeX parts
+  | KNewline `elem` map fst inner = Nothing
+  | otherwise = Just (T.concat (map snd inner))
+  where
+    inner = takeWhile (not . isDollar) (drop 1 (dropWhile (not . isDollar) parts))
+    isDollar = (== KDollar) . fst
+
+-- | Whether a TeX has no character but spaces.
+blankTeX :: Text -> Bool
+blankTeX = T.all (\c -> isSpaceTab c || c == '\n')
 
 -- | Whether @[math:@ is in the TeX: a formula before it did not close.
 startsMath :: Text -> Bool

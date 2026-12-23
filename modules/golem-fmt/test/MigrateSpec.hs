@@ -9,12 +9,13 @@ module MigrateSpec (migrateTests, oldNotations) where
 import Control.Monad (forM_)
 import Data.Text (Text)
 import Golem.Fmt.Migrate
+import Golem.Parser (noDelimiters)
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..), SrcSpan (..))
 import Test.Tasty hiding (after)
 import Test.Tasty.HUnit
 
 none :: Overrides
-none = Overrides [] []
+none = Overrides [] [] noDelimiters
 
 -- | The source after the rules, the diagnostics shown when they fail.
 after :: Overrides -> [Rule] -> Text -> IO (Text, [Diagnostic])
@@ -184,7 +185,7 @@ migrateTests =
         errorsOf three >>= (@?= [(DiagnosticCode "G03336", Error, 16), (DiagnosticCode "G03336", Error, 31)])
         errorsOf (sole <> "\n" <> two) >>= (@?= [(DiagnosticCode "G03336", Error, 53)])
         after none [Ruby0511] two >>= (@?= (two, []))
-        after (Overrides [] ["table-style"]) allRules two >>= (@?= (two, []))
+        after (Overrides [] ["table-style"] noDelimiters) allRules two >>= (@?= (two, []))
         case migrate none [TableStyle0542] ("@style body\n" <> two) of
           Left ds -> map diagCode ds @?= [DiagnosticCode "G03333"]
           Right result -> assertFailure (show result),
@@ -195,9 +196,9 @@ migrateTests =
             (twice, _) <- after none rs once
             assertEqual (show (rs, src)) once twice,
       testCase "root ADR 0657 I10: no rule rewrites a command the project overrides" $ do
-        let overridden = Overrides ["ruby", "index"] ["import", "table-style"]
+        let overridden = Overrides ["ruby", "index"] ["import", "table-style"] noDelimiters
         forM_ (concatMap cases allRules) $ \(src, _) -> after overridden allRules src >>= (@?= (src, []))
-        after (Overrides [] ["style"]) allRules "@table-style grid\n| a |\n|---|\n| b |\n" >>= (@?= ("@table-style grid\n| a |\n|---|\n| b |\n", [])),
+        after (Overrides [] ["style"] noDelimiters) allRules "@table-style grid\n| a |\n|---|\n| b |\n" >>= (@?= ("@table-style grid\n| a |\n|---|\n| b |\n", [])),
       testCase "root ADR 0657 I4: a source with a syntax error is not migrated, with its syntax diagnostics" $
         case migrate none allRules "[ruby: 東/京|とう/きょう]\n\n[strong: 閉じない\n" of
           Left ds -> assertBool (show (map diagCode ds)) (any ((== Error) . diagSeverity) ds)

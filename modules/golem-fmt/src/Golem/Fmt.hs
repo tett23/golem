@@ -23,7 +23,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Parser (parse, parseAst)
+import Golem.Parser (ParserOptions, parseAstWith, parseWith)
 import Golem.Parser.AST (plainEscapesIn)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.CST
@@ -58,9 +58,9 @@ normalizeLineEndings = T.replace "\r" "\n" . T.replace "\r\n" "\n"
 {- | The AST without source positions, with the escaped characters that
 match made text (golem-parser ADR 0010).
 -}
-astFingerprint :: (Char -> Bool) -> Text -> Text
-astFingerprint p src =
-  let (f, _, _) = parseAst (FileId 0) src
+astFingerprint :: ParserOptions -> (Char -> Bool) -> Text -> Text
+astFingerprint opts p src =
+  let (f, _, _) = parseAstWith opts (FileId 0) src
    in T.pack (eraseSpans (show (plainEscapesIn p f)))
   where
     -- Skip records only outside the quoted Text and Char literals of Show.
@@ -79,28 +79,29 @@ astFingerprint p src =
 
 {- | Formats a source. The AST of the preprocessed source is what every rule
 must keep; only the spaces of a list of names of @import change how its
-words are split, and not what it imports (root ADR 0451, 0458).
+words are split, and not what it imports (root ADR 0451, 0458). The
+syntax is that of the project of the source (root ADR 0785).
 -}
-format :: Text -> FormatResult
-format src0 =
+format :: ParserOptions -> Text -> FormatResult
+format opts src0 =
   let src1 = preprocess src0
-      (_, _, diags) = parseAst (FileId 0) src1
+      (_, _, diags) = parseAstWith opts (FileId 0) src1
    in if hasErrors diags
         then Unformattable diags
         else
-          let spaced = importLists src1
-              (_, _, sDiags) = parseAst (FileId 0) spaced
+          let spaced = importLists opts src1
+              (_, _, sDiags) = parseAstWith opts (FileId 0) spaced
               src = if hasErrors sDiags then src1 else spaced
-              (root, _) = parse (FileId 0) src
+              (root, _) = parseWith opts (FileId 0) src
            in Formatted (foldl' (apply src) (render root) rulesWith)
   where
     -- the AST of the rule's result against the original's, compared with
     -- the escapes the rule may remove made text (golem-parser ADR 0010)
     apply orig cur (removable, rule) =
-      let (r, _) = parse (FileId 0) cur
+      let (r, _) = parseWith opts (FileId 0) cur
           next = render (rule r)
-          (_, _, nextDiags) = parseAst (FileId 0) next
-       in if next /= cur && astFingerprint removable next == astFingerprint removable orig && not (hasErrors nextDiags)
+          (_, _, nextDiags) = parseAstWith opts (FileId 0) next
+       in if next /= cur && astFingerprint opts removable next == astFingerprint opts removable orig && not (hasErrors nextDiags)
             then next
             else cur
 
@@ -111,9 +112,9 @@ list are split otherwise, so this comes before the rules, which keep the
 AST. An @import with anything but spaces between its words (a comment),
 with a body, or of another form is left as it is.
 -}
-importLists :: Text -> Text
-importLists src =
-  let (A.File _ bs, _, _) = parseAst (FileId 0) src
+importLists :: ParserOptions -> Text -> Text
+importLists opts src =
+  let (A.File _ bs, _, _) = parseAstWith opts (FileId 0) src
    in splice (concatMap site bs)
   where
     bytes = TE.encodeUtf8 src

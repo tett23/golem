@@ -19,6 +19,7 @@ The crates.io crates of each plugin:
 
 auto-tcy: the Rust standard library only
 bar-chart: the Rust standard library only
+dollar-math: the Rust standard library only
 first-ruby: the Rust standard library only
 glossary: the Rust standard library only
 kansuji: the Rust standard library only
