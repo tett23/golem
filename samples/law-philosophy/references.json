@@ -1289,5 +1289,167 @@
    ]
   },
   "language": "en"
+ },
+ {
+  "id": "sep-dilemmas",
+  "type": "webpage",
+  "title": "Moral Dilemmas",
+  "author": [
+   {
+    "family": "McConnell",
+    "given": "Terrance"
+   }
+  ],
+  "container-title": "Stanford Encyclopedia of Philosophy",
+  "URL": "https://plato.stanford.edu/entries/moral-dilemmas/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "hodges",
+  "type": "webpage",
+  "title": "Alan Turing: A Short Biography",
+  "author": [
+   {
+    "family": "Hodges",
+    "given": "Andrew"
+   }
+  ],
+  "container-title": "The Alan Turing Internet Scrapbook",
+  "URL": "https://www.turing.org.uk/publications/dnb.html",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "tna-lgbtq",
+  "type": "webpage",
+  "title": "LGBTQ+ Rights in Britain",
+  "author": [
+   {
+    "literal": "The National Archives"
+   }
+  ],
+  "container-title": "The National Archives",
+  "URL": "https://www.nationalarchives.gov.uk/education/teaching-resources/lgbtq-rights-in-britain/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "bbc-pardon",
+  "type": "webpage",
+  "title": "Thousands of Gay Men Pardoned for Past Convictions",
+  "author": [
+   {
+    "literal": "BBC News"
+   }
+  ],
+  "container-title": "BBC News",
+  "URL": "https://www.bbc.co.uk/news/uk-38814338",
+  "issued": {
+   "date-parts": [
+    [
+     2017,
+     1,
+     31
+    ]
+   ]
+  },
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "homeoffice-disregard",
+  "type": "webpage",
+  "title": "Statistics on Disregards and Pardons for Historical Gay Sexual Convictions",
+  "author": [
+   {
+    "literal": "Home Office"
+   }
+  ],
+  "container-title": "GOV.UK",
+  "URL": "https://www.gov.uk/government/publications/statistics-on-the-disregard-and-pardon-for-historical-gay-sexual-convictions/statistics-on-disregards-and-pardons-for-historical-gay-sexual-convictions",
+  "issued": {
+   "date-parts": [
+    [
+     2022,
+     11,
+     17
+    ]
+   ]
+  },
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "bailey-turing",
+  "type": "webpage",
+  "title": "Banknote Character",
+  "author": [
+   {
+    "family": "Bailey",
+    "given": "Andrew"
+   }
+  ],
+  "container-title": "Bank of England",
+  "URL": "https://www.bankofengland.co.uk/speech/2021/march/andrew-bailey-unveil-of-the-alan-turing-50-polymer-banknote",
+  "issued": {
+   "date-parts": [
+    [
+     2021,
+     3,
+     25
+    ]
+   ]
+  },
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
  }
 ]
