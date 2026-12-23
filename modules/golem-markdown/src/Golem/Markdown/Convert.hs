@@ -32,6 +32,7 @@ import Golem.Markdown.Generated qualified as MdGen
 import Golem.Markdown.Import (convertMarkdown, importMarkdown)
 import Golem.Markdown.LaTeX.Generated qualified as TexGen
 import Golem.Markdown.LaTeX.Syntax
+import Golem.Markdown.Math (ProsePart (..), mathCommand, proseWithMath)
 import Golem.Markdown.Parse (parseMarkdownWith)
 import Golem.Markdown.Syntax (MdSegment (..))
 import Golem.Markdown.TikZ.Generated qualified as TikzGen
@@ -232,7 +233,7 @@ writeGm inputBytes blocks =
               emitText (T.intercalate "\n" outLines <> "\n")
             IRMath body ->
               let bodyLines = stripTrailingEmpty (T.splitOn "\n" (normalizeNewlines (stripAround body)))
-                  outLines = (pad <> "```math") : map (prefixPad pad) bodyLines <> [pad <> "```"]
+                  outLines = (pad <> "@math") : (pad <> "```tex") : map (prefixPad pad) bodyLines <> [pad <> "```"]
                in emitText (T.intercalate "\n" outLines <> "\n")
             IRFigure spec -> case spec of
               FigureFile path alt warnMissing -> do
@@ -242,6 +243,7 @@ writeGm inputBytes blocks =
                 when (warnMissing && T.null alt) $
                   addWarning "G10101" sp (ByteSpan outStart outEnd) "図の代替文が指定されていません（空の alt を出力しました）"
               FigureTikz mOpts alt body warnMissing -> do
+                emitText (pad <> "@math\n")
                 outStart <- wsPos <$> get
                 let optsAttr = maybe "" (\o -> " options=" <> quoted o) mOpts
                     bodyLines = stripTrailingEmpty (T.splitOn "\n" (normalizeNewlines (stripEdgeNewlines body)))
@@ -437,22 +439,25 @@ markdownBlocksToIR idx alts (b : bs) =
           (rest, i2, a2) = mapAccumItems i1 a1 its
        in (blks : rest, i2, a2)
 
-    renderMdInlines = T.concat . map renderMdInline
+    renderMdInlines = proseWithMath . concatMap (renderMdInline escapeBody)
 
-    renderMdInline = \case
-      Str t -> escapeBody t
-      SoftBreak -> " "
-      HardBreak -> "\\\n"
-      CodeSpan t -> "[code: " <> escapeSlot t <> "]"
-      Emph xs -> "[italic: " <> escapeSlot (renderMdInlines xs) <> "]"
-      Strong xs -> "[strong: " <> escapeSlot (renderMdInlines xs) <> "]"
-      Strikethrough _ xs -> renderMdInlines xs
-      Link dest _ xs -> "[link " <> quoted dest <> ": " <> escapeSlot (renderMdInlines xs) <> "]"
-      Autolink dest _ -> "[link " <> quoted dest <> "]"
-      Image _ _ _ desc -> escapeBody (altPlain desc)
-      RawHtml _ raw -> escapeBody raw
-      FootnoteRef _ lbl -> "[note " <> lbl <> "]"
-      MathInline t -> "$" <> t <> "$"
+    -- the prose of a slot is escaped by itself, and the commands in it are not
+    slot open xs = [Markup open] <> concatMap (renderMdInline escapeSlot) xs <> [Markup "]"]
+
+    renderMdInline escape = \case
+      Str t -> [Prose (escape t)]
+      SoftBreak -> [Prose " "]
+      HardBreak -> [Markup "\\\n"]
+      CodeSpan t -> [Markup ("[code: " <> escapeSlot t <> "]")]
+      Emph xs -> slot "[italic: " xs
+      Strong xs -> slot "[strong: " xs
+      Strikethrough _ xs -> concatMap (renderMdInline escape) xs
+      Link dest _ xs -> slot ("[link " <> quoted dest <> ": ") xs
+      Autolink dest _ -> [Markup ("[link " <> quoted dest <> "]")]
+      Image _ _ _ desc -> [Prose (escape (altPlain desc))]
+      RawHtml _ raw -> [Prose (escape raw)]
+      FootnoteRef _ lbl -> [Markup ("[note " <> lbl <> "]")]
+      MathInline t -> [Markup (mathCommand t)]
 
     altPlain = T.concat . map (\case Str t -> t; SoftBreak -> " "; HardBreak -> " "; CodeSpan t -> t; Emph xs -> altPlain xs; Strong xs -> altPlain xs; _ -> "")
 
@@ -566,33 +571,40 @@ parseLatexBlocks figureAlts _bytes input = case TexGen.parse input of
           case mLbl of
             Nothing -> pure blks
             Just lblNodes -> do
-              lblTxt <- renderTexInlines lblNodes
+              lblTxt <- renderTexSlot "[strong: " lblNodes
               case blks of
                 IRBlock sp (IRParagraph t) : rest ->
-                  pure (IRBlock sp (IRParagraph ("[strong: " <> escapeSlot lblTxt <> "] " <> t)) : rest)
+                  pure (IRBlock sp (IRParagraph (lblTxt <> " " <> t)) : rest)
                 _ ->
-                  pure (IRBlock (ByteSpan 0 0) (IRParagraph ("[strong: " <> escapeSlot lblTxt <> "]")) : blks)
+                  pure (IRBlock (ByteSpan 0 0) (IRParagraph lblTxt) : blks)
 
     renderTexInlines :: [TexNode] -> State TexEnv Text
-    renderTexInlines nodes = T.concat <$> mapM renderTexInline nodes
+    renderTexInlines nodes = proseWithMath . concat <$> mapM (renderTexInline escapeBody) nodes
 
-    renderTexInline :: TexNode -> State TexEnv Text
-    renderTexInline = \case
-      TexComment _ -> pure ""
-      TexText _ t -> pure (escapeBody (collapseTeXSpaces t))
-      TexEmph _ xs -> (\t -> "[italic: " <> escapeSlot t <> "]") <$> renderTexInlines xs
-      TexStrong _ xs -> (\t -> "[strong: " <> escapeSlot t <> "]") <$> renderTexInlines xs
+    renderTexSlot :: Text -> [TexNode] -> State TexEnv Text
+    renderTexSlot open nodes = proseWithMath <$> texSlot open nodes
+
+    -- the prose of a slot is escaped by itself, and the commands in it are not
+    texSlot :: Text -> [TexNode] -> State TexEnv [ProsePart]
+    texSlot open nodes = (\parts -> [Markup open] <> concat parts <> [Markup "]"]) <$> mapM (renderTexInline escapeSlot) nodes
+
+    renderTexInline :: (Text -> Text) -> TexNode -> State TexEnv [ProsePart]
+    renderTexInline escape = \case
+      TexComment _ -> pure []
+      TexText _ t -> pure [Prose (escape (collapseTeXSpaces t))]
+      TexEmph _ xs -> texSlot "[italic: " xs
+      TexStrong _ xs -> texSlot "[strong: " xs
       TexFootnote sp xs -> do
         name <- addNote (toByteSpan sp) xs
-        pure ("[note " <> name <> "]")
-      TexLabel _ lbl -> pure ("[label " <> argument lbl <> "]")
-      TexRef _ lbl -> pure ("[ref-number " <> argument lbl <> "]")
-      TexHref _ url xs -> (\t -> "[link " <> quoted url <> ": " <> escapeSlot t <> "]") <$> renderTexInlines xs
-      TexUrl _ url -> pure ("[link " <> quoted url <> "]")
-      TexInlineMath _ body -> pure ("$" <> body <> "$")
-      TexIncludeGraphics _ path -> pure (escapeBody path)
-      TexRaw _ _ -> pure ""
-      _ -> pure ""
+        pure [Markup ("[note " <> name <> "]")]
+      TexLabel _ lbl -> pure [Markup ("[label " <> argument lbl <> "]")]
+      TexRef _ lbl -> pure [Markup ("[ref-number " <> argument lbl <> "]")]
+      TexHref _ url xs -> texSlot ("[link " <> quoted url <> ": ") xs
+      TexUrl _ url -> pure [Markup ("[link " <> quoted url <> "]")]
+      TexInlineMath _ body -> pure [Markup (mathCommand body)]
+      TexIncludeGraphics _ path -> pure [Prose (escape path)]
+      TexRaw _ _ -> pure []
+      _ -> pure []
 
     tikzItemToBlock :: TikzItem -> State TexEnv (Maybe IRBlock)
     tikzItemToBlock = \case

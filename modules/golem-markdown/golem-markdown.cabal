@@ -23,6 +23,7 @@ library
                     Golem.Markdown.Inline
                     Golem.Markdown.LaTeX.Generated
                     Golem.Markdown.LaTeX.Syntax
+                    Golem.Markdown.Math
                     Golem.Markdown.Parse
                     Golem.Markdown.Syntax
                     Golem.Markdown.TikZ.Generated
@@ -37,6 +38,7 @@ library
     , golem-bibliography
     , golem-doc
     , golem-numerals
+    , golem-parser
     , golem-syntax
     , golem-unicode
     , mtl           >=2.3  && <2.4
@@ -59,6 +61,7 @@ test-suite golem-markdown-test
     , golem-assemble
     , golem-doc
     , golem-markdown
+    , golem-parser
     , golem-syntax
     , golem-test-support
     , hedgehog       >=1.4 && <1.6

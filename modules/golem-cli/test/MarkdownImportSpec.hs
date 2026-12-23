@@ -123,7 +123,7 @@ markdownImportTests =
           (ct, _, errt) <- golemAt root ["import", "tikz", "chart.tex", "--output", "chart.gm", "--figure-alt", "alt.json"] ""
           assertEqual errt ExitSuccess ct
           tGm <- TE.decodeUtf8 <$> BS.readFile (root </> "chart.gm")
-          assertBool (T.unpack tGm) ("```tikz alt=\"図の説明\"" `T.isInfixOf` tGm)
+          assertBool (T.unpack tGm) ("@math\n```tikz alt=\"図の説明\"" `T.isInfixOf` tGm)
     ]
 
 golemAt :: FilePath -> [String] -> String -> IO (ExitCode, String, String)

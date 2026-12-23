@@ -1,6 +1,6 @@
 module Main (main) where
 
-import Control.Monad (unless)
+import Control.Monad (forM_, replicateM, unless)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -15,6 +15,8 @@ import Golem.Markdown.Import (convertMarkdown, importMarkdown)
 import Golem.Markdown.Parse (parseLinkDestinations, parseMarkdown)
 import Golem.Markdown.Tree (DestinationSpan (..))
 import Golem.Markdown.Tree qualified as P
+import Golem.Parser (parseAst)
+import Golem.Parser.AST qualified as A
 import Golem.Syntax.Diagnostic (Diagnostic (..), DiagnosticCode (..))
 import Golem.Syntax.Span
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
@@ -34,6 +36,38 @@ main = do
   commonMark <- readExamples . decodeUtf8 <$> BS.readFile "test/commonmark/spec.txt"
   gfm <- readExamples . decodeUtf8 <$> BS.readFile "test/commonmark/gfm-extensions.txt"
   defaultMain (tests commonMark gfm)
+
+-- | The converted source, or the diagnostics as a source no test expects.
+latex, zenn :: Text -> Text
+latex = converted Latex
+zenn = converted (Markdown Zenn)
+
+converted :: Dialect -> Text -> Text
+converted dialect src = case importManuscript dialect [] (FileId 0) (encodeUtf8 src) of
+  (Just out, _, _) -> decodeUtf8 out
+  (Nothing, _, ds) -> T.pack (show ds)
+
+-- | The formulas in the paragraphs, in the slots too.
+formulas :: [A.Located A.Block] -> [Text]
+formulas = foldParagraphs (\case A.MathInline tex -> [tex]; _ -> [])
+
+texts :: [A.Located A.Block] -> [Text]
+texts = foldParagraphs (\case A.Text t -> [t]; A.Escaped t -> [T.singleton t]; _ -> [])
+
+foldParagraphs :: (A.Inline -> [Text]) -> [A.Located A.Block] -> [Text]
+foldParagraphs f blocks = concat [concatMap inline is | A.Located _ (A.Paragraph is) <- blocks]
+  where
+    inline (A.Located _ i) = case i of
+      A.Command _ _ slots -> concatMap (concatMap inline) slots
+      _ -> f i
+
+-- | The TeX with one spelling for each square bracket, without its spaces.
+sameBrackets :: Text -> Text
+sameBrackets = T.replace "\\lbrack" "[" . T.replace "\\rbrack" "]" . T.filter (/= ' ')
+
+-- | The square brackets of the text around a formula.
+sameText :: Text -> Text
+sameText = T.filter (`elem` ("[]" :: String))
 
 config :: MarkdownConfig
 config = MarkdownConfig "ja" False False Map.empty (maybe "" T.unpack . figureFileSource . figSource)
@@ -446,7 +480,7 @@ tests commonMark gfm =
             (mGfm, _, _) = importManuscript (Markdown Gfm) [] (FileId 0) inp
             (mZenn, _, _) = importManuscript (Markdown Zenn) [] (FileId 0) inp
         fmap decodeUtf8 mGfm @?= Just ":::message hello :::\n\n$x+1$\n"
-        fmap decodeUtf8 mZenn @?= Just "注: hello\n\n$x+1$\n",
+        fmap decodeUtf8 mZenn @?= Just "注: hello\n\n[math: x+1]\n",
       testCase "root_adr0666_a1_convert: LaTeX and TikZ convert supported constructs and warn on missing figure alt" $ do
         let tex = encodeUtf8 "\\section{導入}\\label{sec:intro}\n\\textbf{太字}と\\emph{斜体}、\\href{https://example.com}{例}、\\footnote{脚注}。\n\\begin{itemize}\\item 一\\item 二\\end{itemize}\n\\begin{tabular}{lr}\\toprule A & B \\\\ \\midrule 1 & 2 \\\\ \\bottomrule\\end{tabular}\n\\includegraphics{fig.png}\n"
             (mTexOut, texWs, _) = importManuscript Latex [] (FileId 0) tex
@@ -467,8 +501,35 @@ tests commonMark gfm =
           Nothing -> assertFailure "expected Just for TikZ"
           Just out -> do
             let t = decodeUtf8 out
-            assertBool (T.unpack t) ("```tikz options=\"scale=2\" alt=\"矢印の図\"" `T.isInfixOf` t)
+            assertBool (T.unpack t) ("@math\n```tikz options=\"scale=2\" alt=\"矢印の図\"" `T.isInfixOf` t)
             assertBool (T.unpack t) ("\\draw (0,0) -- (1,1);" `T.isInfixOf` t),
+      testCase "root ADR 0784 I11: every short formula reads back as the formula the conversion read" $
+        forM_ [T.pack f | n <- [1 .. 4], f <- replicateM n "a()[]|"] $ \f ->
+          forM_ [("", ""), ("\\textbf{", "}"), ("[", "]"), ("", " ] と [a]"), ("\\emph{x ] \\textbf{", "} ]}")] $ \(open, close) -> do
+            let out = latex ("a" <> open <> "$" <> f <> "$" <> close <> "b\n")
+                (file, _, ds) = parseAst (FileId 0) out
+            assertEqual (show (f, open, out)) [] (map diagMessage ds)
+            assertEqual (show (f, open, out)) [sameBrackets f] (map sameBrackets (formulas (A.fileBlocks file)))
+            assertEqual (show (f, open, out)) (sameText (open <> close)) (T.filter (`elem` ("[]" :: String)) (T.concat (texts (A.fileBlocks file)))),
+      testCase "root ADR 0784 I11: every short formula of Zenn reads back" $
+        forM_ [T.pack f | n <- [1 .. 4], f <- replicateM n "a()[]|"] $ \f ->
+          forM_ [("", ""), ("**", "**"), ("", " ] と [a]")] $ \(open, close) -> do
+            let out = zenn ("a" <> open <> "$" <> f <> "$" <> close <> "b\n")
+                (file, _, ds) = parseAst (FileId 0) out
+            assertEqual (show (f, open, out)) [] (map diagMessage ds)
+            assertEqual (show (f, open, out)) [sameBrackets f] (map sameBrackets (formulas (A.fileBlocks file))),
+      testCase "root ADR 0784: how the conversion writes formulas and figures" $ do
+        latex "a $x+1$ b\n" @?= "a [math: x+1] b\n"
+        latex "\\textbf{$|x|$}\n" @?= "[strong: [math: |x|]]\n"
+        latex "$[0,1)$ と $K[X]$ と $(0,b]$\n" @?= "[math: \\lbrack 0,1)] と [math: K[X]] と [math: (0,b\\rbrack]\n"
+        latex "$[a,1)$\n" @?= "[math: \\lbrack a,1)]\n"
+        latex "$]a[$ と $[(]$\n" @?= "[math: \\rbrack a\\lbrack] と [math: \\lbrack(\\rbrack]\n"
+        latex "$a % 注釈 ]\n+ 5\\% b$\n" @?= "[math: a  + 5\\% b]\n"
+        latex "$x$ と ] と \\$5\n" @?= "[math: x] と \\] と $5\n"
+        latex "\\[ x = [0,1) \\]\n" @?= "@math\n```tex\n x = [0,1) \n```\n"
+        zenn "$$\n[0,1)\n$$\n" @?= "@math\n```tex\n[0,1)\n```\n"
+        zenn "$x$ と **$[0,1)$**\n" @?= "[math: x] と [strong: [math: \\lbrack 0,1)]]\n"
+        latex "\\begin{tikzpicture}\n\\draw (0,0);\n\\end{tikzpicture}\n" @?= "@math\n```tikz alt=\"\"\n\\draw (0,0);\n```\n",
       testCase "root_adr0679_i1_partition: empty and CRLF inputs across all 4 dialects" $ do
         mapM_
           ( \d -> do

@@ -21,6 +21,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Markdown.Inline (isSpaceOrTab, normalizeLabel)
+import Golem.Markdown.Math (ProsePart (..), mathCommand, proseWithMath)
 import Golem.Markdown.Parse (parseMarkdown)
 import Golem.Markdown.Tree
 import Golem.Syntax.Diagnostic
@@ -327,7 +328,7 @@ renderInlines env place is = concat <$> mapM one (rubies (softBreaks (if place =
                 warn env "G10010" o "同じ脚注の二つめ以降の参照を落としました"
                 pure []
           Nothing -> pure [PText (escape place ("[^" <> label <> "]"))]
-        MathInline t -> pure [PMark ("$" <> t <> "$")]
+        MathInline t -> pure [PMark (mathCommand t)]
     slot open inner = [PMark open] <> guardEnds inner <> [PMark "]"]
 
 -- | The characters of raw HTML, its line endings as spaces.
@@ -437,7 +438,7 @@ splitLines ps = case break (\case PBreak -> True; _ -> False) ps of
   (l, []) -> [l]
 
 lineText :: [Piece] -> Text
-lineText = T.concat . map (\case PText t -> t; PMark t -> t; PBreak -> "")
+lineText = proseWithMath . map (\case PText t -> Prose t; PMark t -> Markup t; PBreak -> Markup "")
 
 {- | A line of a paragraph: escaped at its start when it would start a
 block (with @start@), and at its ends when Golem would drop its spaces.
