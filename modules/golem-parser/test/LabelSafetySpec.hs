@@ -35,7 +35,7 @@ allAgree inputs = case filter (not . agree) inputs of
 
 -- | The fragments of ParserSpec and the ones that reach the fixed rules.
 pieces :: [Text]
-pieces = fragments <> ["*", "[= ", "x", "|", "| 1 |", "|abc", "\n  ", "**[= 1]", "k=v", "**[h]", "*[g]"]
+pieces = fragments <> ["*", "[= ", "x", "|", "| 1 |", "|abc", "\n  ", "**[= 1]", "k=v", "**[h]", "*[g]", "[math:", "\\]"]
 
 -- | Calls with keyword arguments in the expression context, right and wrong (root ADR 0613).
 calls :: [Text]

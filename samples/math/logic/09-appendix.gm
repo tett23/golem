@@ -11,62 +11,62 @@
 @caption 論理の記号
 | 記号 | 読み方と意味 | 章 |
 |:---:|:---|:---:|
-| $\neg P$ | $P$ でない（否定） | 1 |
-| $P \land Q$ | $P$ かつ $Q$（連言） | 1 |
-| $P \lor Q$ | $P$ または $Q$（選言） | 1 |
-| $P \to Q$ | $P$ ならば $Q$（含意） | 1 |
-| $P \leftrightarrow Q$ | $P$ と $Q$ は同値（双条件） | 1 |
-| $\top$, $\bot$ | 真、偽 | 1 |
-| $\varphi \equiv \psi$ | 論理的に同値 | 1 |
-| $\Rightarrow$, $\iff$ | 地の文での「ならば」「同値」 | 1 |
-| $\forall x,\ P(x)$ | すべての $x$ について $P(x)$ | 2 |
-| $\exists x,\ P(x)$ | ある $x$ について $P(x)$ | 2 |
-| $\exists! x,\ P(x)$ | $P(x)$ を満たす $x$ がただ一つある | 2 |
-| $\qed$ | 証明の終わり | 3 |
+| [math: \neg P] | [math: P] でない（否定） | 1 |
+| [math: P \land Q] | [math: P] かつ [math: Q]（連言） | 1 |
+| [math: P \lor Q] | [math: P] または [math: Q]（選言） | 1 |
+| [math: P \to Q] | [math: P] ならば [math: Q]（含意） | 1 |
+| [math: P \leftrightarrow Q] | [math: P] と [math: Q] は同値（双条件） | 1 |
+| [math: \top], [math: \bot] | 真、偽 | 1 |
+| [math: \varphi \equiv \psi] | 論理的に同値 | 1 |
+| [math: \Rightarrow], [math: \iff] | 地の文での「ならば」「同値」 | 1 |
+| [math: \forall x,\ P(x)] | すべての [math: x] について [math: P(x)] | 2 |
+| [math: \exists x,\ P(x)] | ある [math: x] について [math: P(x)] | 2 |
+| [math: \exists! x,\ P(x)] | [math: P(x)] を満たす [math: x] がただ一つある | 2 |
+| [math: \qed] | 証明の終わり | 3 |
 
 @nonumber
 @caption 集合の記号
 | 記号 | 読み方と意味 | 章 |
 |:---:|:---|:---:|
-| $a \in A$, $a \notin A$ | $a$ は $A$ に属する、属さない | 4 |
-| $\{\, x \in A \mid P(x) \,\}$ | $P(x)$ を満たす $A$ の要素の集合 | 4 |
-| $\emptyset$ | 空集合 | 4 |
-| $A \subseteq B$ | $A$ は $B$ の部分集合 | 4 |
-| $A \subset B$ | $A$ は $B$ の真部分集合 | 4 |
-| $A \cup B$, $A \cap B$ | 和集合、共通部分 | 4 |
-| $A \setminus B$ | 差集合 | 4 |
-| $A^{c}$ | 補集合 | 4 |
-| $\bigcup_{i \in I} A_i$, $\bigcap_{i \in I} A_i$ | 集合族の和集合、共通部分 | 4 |
-| $\mathcal{P}(A)$ | 冪集合 | 4 |
-| $A \times B$ | 直積 | 4 |
-| $\mathbb{N}$, $\mathbb{Z}$, $\mathbb{Q}$, $\mathbb{R}$ | 自然数、整数、有理数、実数の集合 | 4 |
+| [math: a \in A], [math: a \notin A] | [math: a] は [math: A] に属する、属さない | 4 |
+| [math: \{\, x \in A \mid P(x) \,\}] | [math: P(x)] を満たす [math: A] の要素の集合 | 4 |
+| [math: \emptyset] | 空集合 | 4 |
+| [math: A \subseteq B] | [math: A] は [math: B] の部分集合 | 4 |
+| [math: A \subset B] | [math: A] は [math: B] の真部分集合 | 4 |
+| [math: A \cup B], [math: A \cap B] | 和集合、共通部分 | 4 |
+| [math: A \setminus B] | 差集合 | 4 |
+| [math: A^{c}] | 補集合 | 4 |
+| [math: \bigcup_{i \in I} A_i], [math: \bigcap_{i \in I} A_i] | 集合族の和集合、共通部分 | 4 |
+| [math: \mathcal{P}(A)] | 冪集合 | 4 |
+| [math: A \times B] | 直積 | 4 |
+| [math: \mathbb{N}], [math: \mathbb{Z}], [math: \mathbb{Q}], [math: \mathbb{R}] | 自然数、整数、有理数、実数の集合 | 4 |
 
 @nonumber
 @caption 関係と写像の記号
 | 記号 | 読み方と意味 | 章 |
 |:---:|:---|:---:|
-| $a \sim b$ | $a$ と $b$ は同値 | 5 |
-| $\lbrack a]$ | $a$ の同値類 | 5 |
-| $A/{\sim}$ | 商集合 | 5 |
-| $a \equiv b \pmod{n}$ | $a$ と $b$ は $n$ を法として合同 | 5 |
-| $a \le b$ | 順序関係 | 5 |
-| $f \colon A \to B$ | $A$ から $B$ への写像 | 6 |
-| $a \mapsto f(a)$ | $a$ を $f(a)$ に移す | 6 |
-| $f(S)$, $f^{-1}(T)$ | 像、逆像 | 6 |
-| $g \circ f$ | 合成写像 | 6 |
-| $\mathrm{id}_A$ | 恒等写像 | 6 |
-| $f^{-1}$ | 逆写像 | 6 |
-| $B^{A}$ | $A$ から $B$ への写像全体の集合 | 6 |
+| [math: a \sim b] | [math: a] と [math: b] は同値 | 5 |
+| [math: [a]] | [math: a] の同値類 | 5 |
+| [math: A/{\sim}] | 商集合 | 5 |
+| [math: a \equiv b \pmod{n}] | [math: a] と [math: b] は [math: n] を法として合同 | 5 |
+| [math: a \le b] | 順序関係 | 5 |
+| [math: f \colon A \to B] | [math: A] から [math: B] への写像 | 6 |
+| [math: a \mapsto f(a)] | [math: a] を [math: f(a)] に移す | 6 |
+| [math: f(S)], [math: f^{-1}(T)] | 像、逆像 | 6 |
+| [math: g \circ f] | 合成写像 | 6 |
+| [math: \mathrm{id}_A] | 恒等写像 | 6 |
+| [math: f^{-1}] | 逆写像 | 6 |
+| [math: B^{A}] | [math: A] から [math: B] への写像全体の集合 | 6 |
 
 @nonumber
 @caption 濃度の記号
 | 記号 | 読み方と意味 | 章 |
 |:---:|:---|:---:|
-| $\lvert A \rvert$ | $A$ の濃度（有限なら要素の個数） | 7 |
-| $\lvert A \rvert \le \lvert B \rvert$ | $A$ から $B$ への単射がある | 7 |
-| $\aleph_0$ | 可算集合の濃度 | 7 |
-| $\mathfrak{c}$ | 連続体の濃度 | 7 |
-| $2^{\aleph_0}$ | $\mathcal{P}(\mathbb{N})$ の濃度 | 7 |
+| [math: \lvert A \rvert] | [math: A] の濃度（有限なら要素の個数） | 7 |
+| [math: \lvert A \rvert \le \lvert B \rvert] | [math: A] から [math: B] への単射がある | 7 |
+| [math: \aleph_0] | 可算集合の濃度 | 7 |
+| [math: \mathfrak{c}] | 連続体の濃度 | 7 |
+| [math: 2^{\aleph_0}] | [math: \mathcal{P}(\mathbb{N})] の濃度 | 7 |
 
 @nonumber
 ## ギリシア文字
@@ -77,18 +77,18 @@
 @caption ギリシア文字の読み方
 | 小文字 | 大文字 | 読み | 小文字 | 大文字 | 読み |
 |:---:|:---:|:---|:---:|:---:|:---|
-| $\alpha$ | $A$ | アルファ | $\nu$ | $N$ | ニュー |
-| $\beta$ | $B$ | ベータ | $\xi$ | $\Xi$ | クシー |
-| $\gamma$ | $\Gamma$ | ガンマ | $\pi$ | $\Pi$ | パイ |
-| $\delta$ | $\Delta$ | デルタ | $\rho$ | $P$ | ロー |
-| $\varepsilon$ | $E$ | イプシロン | $\sigma$ | $\Sigma$ | シグマ |
-| $\zeta$ | $Z$ | ゼータ | $\tau$ | $T$ | タウ |
-| $\eta$ | $H$ | イータ | $\upsilon$ | $\Upsilon$ | ユプシロン |
-| $\theta$ | $\Theta$ | シータ | $\varphi$ | $\Phi$ | ファイ |
-| $\iota$ | $I$ | イオタ | $\chi$ | $X$ | カイ |
-| $\kappa$ | $K$ | カッパ | $\psi$ | $\Psi$ | プサイ |
-| $\lambda$ | $\Lambda$ | ラムダ | $\omega$ | $\Omega$ | オメガ |
-| $\mu$ | $M$ | ミュー | | | |
+| [math: \alpha] | [math: A] | アルファ | [math: \nu] | [math: N] | ニュー |
+| [math: \beta] | [math: B] | ベータ | [math: \xi] | [math: \Xi] | クシー |
+| [math: \gamma] | [math: \Gamma] | ガンマ | [math: \pi] | [math: \Pi] | パイ |
+| [math: \delta] | [math: \Delta] | デルタ | [math: \rho] | [math: P] | ロー |
+| [math: \varepsilon] | [math: E] | イプシロン | [math: \sigma] | [math: \Sigma] | シグマ |
+| [math: \zeta] | [math: Z] | ゼータ | [math: \tau] | [math: T] | タウ |
+| [math: \eta] | [math: H] | イータ | [math: \upsilon] | [math: \Upsilon] | ユプシロン |
+| [math: \theta] | [math: \Theta] | シータ | [math: \varphi] | [math: \Phi] | ファイ |
+| [math: \iota] | [math: I] | イオタ | [math: \chi] | [math: X] | カイ |
+| [math: \kappa] | [math: K] | カッパ | [math: \psi] | [math: \Psi] | プサイ |
+| [math: \lambda] | [math: \Lambda] | ラムダ | [math: \omega] | [math: \Omega] | オメガ |
+| [math: \mu] | [math: M] | ミュー | | | |
 
 @nonumber
 ## 用語の対照

@@ -31,7 +31,12 @@ positionedConvert root
   | G.nameOfSyntaxKind (P.syntaxKind root) == "File" = node NFile (children root)
   | otherwise = node NFile (element (P.NodeElement root))
   where
-    children n = concatMap element (P.syntaxChildrenWithTokens n)
+    children n = joinMath (concatMap element (P.syntaxChildrenWithTokens n))
+    -- the TeX of a line of a formula is one token (root ADR 0784)
+    joinMath = \case
+      ElemToken (Token KMathText a) : ElemToken (Token KMathText b) : rest -> joinMath (token KMathText (a <> b) : rest)
+      e : rest -> e : joinMath rest
+      [] -> []
     element = \case
       P.TokenElement t -> [token (kindForToken (G.nameOfSyntaxKind (P.tokenKind t))) (P.tokenText t)]
       P.NodeElement m -> case kindForRule (G.nameOfSyntaxKind (P.syntaxKind m)) of

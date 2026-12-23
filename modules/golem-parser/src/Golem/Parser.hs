@@ -5,9 +5,6 @@ module Golem.Parser
   ( parse,
     parseFile,
     parseAst,
-    ParserOptions (..),
-    defaultParserOptions,
-    parseAstWith,
     commentBoundaryInfos,
     labelCode,
   )
@@ -25,6 +22,7 @@ import Golem.Parser.CST
 import Golem.Parser.Convert (convert)
 import Golem.Parser.Generated qualified as G
 import Golem.Parser.Lower (concealedSpans, lower, lowerWithin)
+import Golem.Parser.Math (MathFault (..), mathFault, mathTeX)
 import Golem.Parser.Read (readSource)
 import Golem.Syntax
 import Golem.Syntax.Span (Segment (..))
@@ -33,10 +31,12 @@ import Peg.Runtime (SyntaxError (..))
 -- | Total and lossless: @render (fst (parse f t)) == t@ for every input.
 parse :: FileId -> Text -> (Node, [Diagnostic])
 parse fid src =
-  let (tree, errs) = G.parseSyntaxRecover src
+  let (tree, errs0) = G.parseSyntaxRecover src
       cst = convert tree
+      -- a formula that does not close is reported once, from the tree (root ADR 0784)
+      errs = filter ((/= Just "math_close") . syntaxErrorLabel) errs0
       recovered = recoverExpressionComments fid cst
-      extra = commentDiagnostics fid cst <> recovered <> divDiagnostics fid cst
+      extra = commentDiagnostics fid cst <> recovered <> divDiagnostics fid cst <> (if "[math" `T.isInfixOf` src then mathDiagnostics fid cst else [])
       unclosedAt p =
         any
           ( \x ->
@@ -169,81 +169,47 @@ recoverExpressionComments fid = walk False 0
       let line = T.dropWhile (`elem` [' ', '\t']) t
        in "@set " `T.isPrefixOf` line || "@set\t" `T.isPrefixOf` line
 
--- | Options controlling optional syntax extensions in the parser (root ADR 0703).
-newtype ParserOptions = ParserOptions
-  { poMath :: Bool
-  }
-  deriving stock (Eq, Ord, Show)
-
-defaultParserOptions :: ParserOptions
-defaultParserOptions = ParserOptions {poMath = False}
-
--- | Parse and lower to the AST in one step (built-in math disabled).
+-- | Parse and lower to the AST in one step.
 parseAst :: FileId -> Text -> (File, Node, [Diagnostic])
-parseAst = parseAstWith defaultParserOptions
-
--- | Parse and lower to the AST with explicit syntax options (root ADR 0703).
-parseAstWith :: ParserOptions -> FileId -> Text -> (File, Node, [Diagnostic])
-parseAstWith opts fid src =
+parseAst fid src =
   let (cst, ds) = parse fid src
-      ast0 = lower fid cst
-   in if poMath opts
-        then
-          let (ast1, mathDs) = enableMathInAst fid src ast0
-           in (ast1, cst, ds <> mathDs)
-        else (ast0, cst, ds)
+      (ast, captionDs) = readCaptions fid src (lower fid cst)
+   in (ast, cst, ds <> captionDs)
 
-enableMathInAst :: FileId -> Text -> File -> (File, [Diagnostic])
-enableMathInAst fid src (File f bs) =
-  let (bs', ds) = mapMBlocks bs
-   in (File f bs', ds)
+{- | caption= of the tikz fences after @math, read as the text of @caption
+(root ADR 0782, root ADR 0784).
+-}
+readCaptions :: FileId -> Text -> File -> (File, [Diagnostic])
+readCaptions fid src (File f bs) = File f <$$> blocks bs
   where
-    mapMBlocks = foldMList goBlock
-    goBlock (Located sp b) = case b of
-      Paragraph is -> (\(is', ds) -> (Located sp (Paragraph is'), ds)) (splitMathInlines is)
-      Heading lvl is -> (\(is', ds) -> (Located sp (Heading lvl is'), ds)) (splitMathInlines is)
-      BulletList items -> (\(items', ds) -> (Located sp (BulletList items'), ds)) (foldMList mapMBlocks items)
-      OrderedList items -> (\(items', ds) -> (Located sp (OrderedList items'), ds)) (foldMList mapMBlocks items)
-      DefList gs -> (\(gs', ds) -> (Located sp (DefList gs'), ds)) (foldMList goDefGroup gs)
-      Table al h rows ->
-        let (h', ds1) = foldMList splitMathInlines h
-            (rows', ds2) = foldMList (foldMList splitMathInlines) rows
-         in (Located sp (Table al h' rows'), ds1 <> ds2)
-      -- the attributes whose text is the rest of the line (LineText in Golem.hpeg)
-      BlockCommand name args Nothing []
-        | locValue name `elem` ["caption", "toc-title"] ->
-            (\(args', ds) -> (Located sp (BlockCommand name args' Nothing []), ds)) (splitMathArguments args)
-      CodeBlock (Just "tikz") args ls ->
-        (\(args', ds) -> (Located sp (CodeBlock (Just "tikz") args' ls), ds)) (foldMList captionArgument args)
-      BlockCommand name args prose body ->
-        let (prose', ds1) = case prose of
-              Nothing -> (Nothing, [])
-              Just (Located psp is) -> let (is', ds) = splitMathInlines is in (Just (Located psp is'), ds)
-            (body', ds2) = mapMBlocks body
-         in (Located sp (BlockCommand name args prose' body'), ds1 <> ds2)
-      Attributed attrs body ->
-        let (attrs', ds1) = mapMBlocks attrs
-            (body', ds2) = case body of
-              Nothing -> (Nothing, [])
-              Just blk -> let (blk', ds) = goBlock blk in (Just blk', ds)
-         in (Located sp (Attributed attrs' body'), ds1 <> ds2)
-      Fenced closed body -> (\(body', ds) -> (Located sp (Fenced closed body'), ds)) (mapMBlocks body)
-      Quoted body -> (\(body', ds) -> (Located sp (Quoted body'), ds)) (mapMBlocks body)
-      ProseFence body -> (\(body', ds) -> (Located sp (ProseFence body'), ds)) (mapMBlocks body)
-      _ -> (Located sp b, [])
-    goDefGroup (DefGroup ts ds) =
-      let (ts', d1) = foldMList splitMathInlines ts
-          (ds', d2) = foldMList mapMBlocks ds
-       in (DefGroup ts' ds', d1 <> d2)
+    g <$$> (x, ds) = (g x, ds)
 
-    foldMList step xs =
+    blocks = each block
+    block (Located sp b) =
+      Located sp <$$> case b of
+        BulletList items -> BulletList <$$> each blocks items
+        OrderedList items -> OrderedList <$$> each blocks items
+        DefList gs -> DefList <$$> each (\(DefGroup ts ds) -> DefGroup ts <$$> each blocks ds) gs
+        BlockCommand name args prose body -> BlockCommand name args prose <$$> blocks body
+        Attributed attrs (Just (Located tsp (CodeBlock (Just "tikz") args ls)))
+          | or [True | Located _ (BlockCommand (Located _ "math") _ _ _) <- attrs] ->
+              (\args' -> Attributed attrs (Just (Located tsp (CodeBlock (Just "tikz") args' ls)))) <$$> each captionArgument args
+        Attributed attrs body ->
+          let (attrs', ds1) = blocks attrs
+              (body', ds2) = maybe (Nothing, []) ((Just <$$>) . block) body
+           in (Attributed attrs' body', ds1 <> ds2)
+        Fenced closed body -> Fenced closed <$$> blocks body
+        Quoted body -> Quoted <$$> blocks body
+        ProseFence body -> ProseFence <$$> blocks body
+        _ -> (b, [])
+
+    each step xs =
       let pairs = map step xs
        in (map fst pairs, concatMap snd pairs)
 
     bytes = TE.encodeUtf8 src
     written sp = TE.decodeUtf8Lenient (BS.take (spanEnd sp - spanStart sp) (BS.drop (spanStart sp) bytes))
 
-    -- caption= of a tikz fence, read as the text of @caption (root ADR 0782)
     captionArgument :: Located Argument -> (Located Argument, [Diagnostic])
     captionArgument x@(Located sp arg) = case arg of
       Keyword key@(Located ksp "caption") value ->
@@ -252,7 +218,6 @@ enableMathInAst fid src (File f bs) =
          in case value of
               Word _ -> keyword (captionText sp from (spanEnd sp))
               StringLit _ -> keyword (captionText sp (from + 1) (spanEnd sp - 1))
-              CommandArg _ | ([Located _ (Positional v)], ds) <- splitMathArguments [Located sp (Positional value)] -> keyword (v, ds)
               _ -> (x, [])
       _ -> (x, [])
 
@@ -268,15 +233,15 @@ enableMathInAst fid src (File f bs) =
           line = T.replicate (from - utf8Length start) "a" <> start <> escapedNewlines value
           (cst, ds) = parse fid line
           site = listToMaybe [s | Segment _ _ r <- concat (spanOrigins sp), Just s <- [spanSourceNode r]]
-          (File _ blocks, mathDs) = enableMathInAst fid line (maybe lower lowerWithin site fid cst)
+          File _ captionBlocks = maybe lower lowerWithin site fid cst
           commands = \case
             Located _ (Attributed attrs _) -> attrs
             b -> [b]
-          text = case [args | b <- blocks, Located _ (BlockCommand (Located _ "caption") args _ _) <- commands b] of
+          text = case [args | b <- captionBlocks, Located _ (BlockCommand (Located _ "caption") args _ _) <- commands b] of
             args : _ | not (null args && not (null ds)) -> map (fmap plainQuotes) (captionInlines args)
             -- nothing could be read after a syntax error
             _ -> [Located (mkSpan fid from to) ErrorInline]
-       in (CaptionArg text, ds <> mathDs)
+       in (CaptionArg text, ds)
 
     -- a backslash and a newline of a string literal are spaces of the same length
     escapedNewlines = T.replace "\\\n" "  " . T.replace "\\\r\n" "   "
@@ -292,126 +257,65 @@ enableMathInAst fid src (File f bs) =
       c : rest -> c : quotes rest
       [] -> []
 
-    {- The math in the text of @caption and @toc-title (root ADR 0639). Its
-    words are arguments, and an escaped character is a word without its
-    backslash, so the TeX is read from the source: a word written with a
-    backslash is an escape, whose $ is no delimiter. A string literal is
-    text, and any space between two arguments is one space.
-    -}
-    splitMathArguments :: [Located Argument] -> ([Located Argument], [Diagnostic])
-    splitMathArguments [] = ([], [])
-    splitMathArguments (x@(Located sp arg) : rest) = case arg of
-      Positional (CommandArg i) ->
-        let (is, ds1) = splitMathInlines [i]
-            (rest', ds2) = splitMathArguments rest
-         in ([Located sp (Positional (CommandArg i')) | i' <- is] <> rest', ds1 <> ds2)
-      Positional (Word t)
-        | Just before <- dollarIn x ->
-            let openOff = spanStart sp + utf8Length before
-                word from to w = [Located (mkSpan fid from to) (Positional (Word w)) | not (T.null w)]
-                afterOpen = word (openOff + 1) (spanEnd sp) (T.drop (T.length before + 1) t) <> rest
-             in case closeMath (openOff + 1) "" afterOpen of
-                  Just (inner, closeOff, tailText, remaining) ->
-                    let (rest', ds) = splitMathArguments (word (closeOff + 1) (closeOff + 1 + utf8Length tailText) tailText <> remaining)
-                        beforeArgs = word (spanStart sp) openOff before
-                        full = mkSpan fid openOff (closeOff + 1)
-                        -- an empty formula stays as an error, so that the text is not taken for none
-                        (math, emptyDs)
-                          | T.null inner = (Located full ErrorInline, [diagnostic "G02801" Error full "空の数式です"])
-                          | otherwise = (Located (mkSpan fid (openOff + 1) closeOff) (MathInline inner), [])
-                     in (beforeArgs <> (Located full (Positional (CommandArg math)) : rest'), emptyDs <> ds)
-                  Nothing ->
-                    let (rest', ds) = splitMathArguments rest
-                     in (x : rest', diagnostic "G02800" Error (mkSpan fid openOff (openOff + 1)) "数式の閉じる $ がありません" : ds)
-      _ -> let (rest', ds) = splitMathArguments rest in (x : rest', ds)
-
-    -- the text of a word before its first $; none for an escape
-    dollarIn (Located sp arg) = case arg of
-      Positional (Word t)
-        | not ("\\" `T.isPrefixOf` written sp),
-          (before, after) <- T.breakOn "$" t,
-          not (T.null after) ->
-            Just before
-      _ -> Nothing
-
-    -- the TeX up to the closing $, its offset, the rest of its word and the arguments after it
-    closeMath :: Int -> Text -> [Located Argument] -> Maybe (Text, Int, Text, [Located Argument])
-    closeMath _ _ [] = Nothing
-    closeMath end acc (x@(Located sp arg) : rest) = case arg of
-      Positional (Word t)
-        | Just chunk <- dollarIn x ->
-            Just (acc' <> chunk, spanStart sp + utf8Length chunk, T.drop (T.length chunk + 1) t, rest)
-        | otherwise -> closeMath (spanEnd sp) (acc' <> written sp) rest
-      Positional (StringLit _) -> closeMath (spanEnd sp) (acc' <> written sp) rest
-      _ -> Nothing
-      where
-        acc' = acc <> (if spanStart sp > end then " " else "")
-
     utf8Length = BS.length . TE.encodeUtf8
 
-    splitMathInlines :: [Located Inline] -> ([Located Inline], [Diagnostic])
-    splitMathInlines [] = ([], [])
-    splitMathInlines (x@(Located sp inl) : rest) = case inl of
-      Command name@(Located _ cmdName) args slots
-        | cmdName `elem` ["code", "url", "href", "cid", "vs", "raw", "include"] ->
-            let (rest', ds) = splitMathInlines rest
-             in (x : rest', ds)
-        | cmdName `elem` ["ruby", "index"] ->
-            case slots of
-              s1 : sRest ->
-                let (s1', ds1) = splitMathInlines s1
-                    (rest', ds2) = splitMathInlines rest
-                 in (Located sp (Command name args (s1' : sRest)) : rest', ds1 <> ds2)
-              [] ->
-                let (rest', ds) = splitMathInlines rest
-                 in (x : rest', ds)
-        | otherwise ->
-            let (slots', ds1) = foldMList splitMathInlines slots
-                (rest', ds2) = splitMathInlines rest
-             in (Located sp (Command name args slots') : rest', ds1 <> ds2)
-      Text t
-        | T.any (== '$') t ->
-            let (before, afterDollar) = T.breakOn "$" t
-                beforeBytes = BS.length (TE.encodeUtf8 before)
-                openOff = spanStart sp + beforeBytes
-                afterText = T.drop 1 afterDollar
-                afterSpan = mkSpan fid (openOff + 1) (spanEnd sp)
-                beforeNode = [Located (mkSpan fid (spanStart sp) openOff) (Text before) | not (T.null before)]
-                (resNodes, ds1, remaining) = collectMath openOff (Located afterSpan (Text afterText) : rest)
-                (rest', ds2) = splitMathInlines remaining
-             in (beforeNode <> resNodes <> rest', ds1 <> ds2)
-      _ ->
-        let (rest', ds) = splitMathInlines rest
-         in (x : rest', ds)
+{- | The checks of the formulas in the text (root ADR 0784): one that does
+not close, is empty, draws with TikZ or has square brackets that do not
+pair, and one before a bare ] of the same inlines, which nothing opens.
+-}
+mathDiagnostics :: FileId -> Node -> [Diagnostic]
+mathDiagnostics fid root = map snd own <> [bare m at | (m, at) <- firstOfEach (bareBrackets 0 root), fst m `notElem` map fst own]
+  where
+    own = concat [maybe [] (\d -> [(start, d)]) (fault start n) | (start, n) <- formulas 0 root]
+    fault start n = case mathTeX [(tokKind t, tokText t) | ElemToken t <- nodeChildren n] of
+      Nothing -> Just (unpaired (mkSpan fid start (start + sum (map elementWidth (takeThrough isColon (nodeChildren n))))))
+      Just tex ->
+        let sp = mkSpan fid start (start + nodeWidth n)
+         in case mathFault tex of
+              Just MathEmpty -> Just (diagnostic "G02801" Error sp "空の数式です")
+              Just MathTikz -> Just (diagnostic "G02823" Error sp "TikZ の図は行の中に書けません。@math を付けた tikz のコードブロックに書きます")
+              Just MathBracket -> Just (unpaired sp)
+              Nothing -> Nothing
+    unpaired sp = let (code, msg) = labelCode (Just "math_close") in diagnostic code Error sp msg
+    bare (start, end) at = (unpaired (mkSpan fid start end)) {diagRelated = [(mkSpan fid at (at + 1), "対応する [ の無い ] です")]}
+    isColon = \case
+      ElemToken t -> tokKind t == KColon
+      _ -> False
+    takeThrough p xs = let (before, rest) = break p xs in before <> take 1 rest
+    -- the first ] after each formula
+    firstOfEach = \case
+      x@(m, _) : rest -> x : firstOfEach (dropWhile ((== m) . fst) rest)
+      [] -> []
 
-    collectMath :: Int -> [Located Inline] -> ([Located Inline], [Diagnostic], [Located Inline])
-    collectMath openOff = go ""
-      where
-        go acc [] =
-          let errSp = mkSpan fid openOff (openOff + 1)
-           in ([Located errSp (Text ("$" <> acc))], [diagnostic "G02800" Error errSp "数式の閉じる $ がありません"], [])
-        go acc (Located sp inl : xs) = case inl of
-          Text t ->
-            case T.breakOn "$" t of
-              (chunk, after)
-                | not (T.null after) ->
-                    let inner = acc <> chunk
-                        chunkBytes = BS.length (TE.encodeUtf8 chunk)
-                        closeOff = spanStart sp + chunkBytes
-                        innerSpan = mkSpan fid (openOff + 1) closeOff
-                        fullSpan = mkSpan fid openOff (closeOff + 1)
-                        tailText = T.drop 1 after
-                        tailSpan = mkSpan fid (closeOff + 1) (spanEnd sp)
-                        tailNodes = [Located tailSpan (Text tailText) | not (T.null tailText)]
-                     in if T.null inner
-                          then ([], [diagnostic "G02801" Error fullSpan "空の数式です"], tailNodes <> xs)
-                          else ([Located innerSpan (MathInline inner)], [], tailNodes <> xs)
-                | otherwise -> go (acc <> t) xs
-          Escaped c -> go (acc <> "\\" <> T.singleton c) xs
-          SoftBreak -> go (acc <> "\n") xs
-          _ ->
-            let errSp = mkSpan fid openOff (openOff + 1)
-             in ([Located errSp (Text ("$" <> acc))], [diagnostic "G02800" Error errSp "数式の閉じる $ がありません"], Located sp inl : xs)
+    placed start n = zip (scanl (+) start (map elementWidth (nodeChildren n))) (nodeChildren n)
+    formulas start n
+      | nodeKind n == NMath = [(start, n)]
+      | otherwise = concat [formulas off m | (off, ElemNode m) <- placed start n]
+
+    -- the range of the last formula before each bare ], and the place of the ]
+    bareBrackets start n =
+      [x | nodeKind n `elem` inlineHolders, x <- sequenceOf (takeWhile (inlinePart . snd) (dropWhile (not . inlinePart . snd) (placed start n)))]
+        <> concat [bareBrackets off m | (off, ElemNode m) <- placed start n, nodeKind m `notElem` [NInlineCommand, NMath, NExpr]]
+    inlineHolders = [NParagraph, NHeading, NListItem, NDefTerm, NTableCell, NBlockProse, NBlockCommand]
+    inlinePart = \case
+      ElemNode m -> nodeKind m `elem` [NInlineCommand, NMath, NExpr, NHardBreak, NArgument, NErrorNode]
+      ElemToken _ -> True
+    sequenceOf = go (0 :: Int) Nothing . concatMap parts
+    parts (off, e) = case e of
+      ElemNode m
+        | nodeKind m == NArgument -> concatMap parts (placed off m)
+        | otherwise -> [Right (s, s + nodeWidth f) | (s, f) <- formulas off m]
+      ElemToken t
+        | tokKind t == KEscape, tokText t == "\\[" -> [Left Nothing]
+        | tokKind t `elem` [KText, KWord] -> [Left (Just (off + BS.length (TE.encodeUtf8 before))) | (before, _) <- T.breakOnAll "]" (tokText t)]
+        | otherwise -> []
+    go open lastMath = \case
+      Right m : rest -> go open (Just m) rest
+      Left Nothing : rest -> go (open + 1) lastMath rest
+      Left (Just at) : rest
+        | open > 0 -> go (open - 1) lastMath rest
+        | otherwise -> [(m, at) | Just m <- [lastMath]] <> go open lastMath rest
+      [] -> []
 
 -- | Reading stage followed by 'parse'.
 parseFile :: FileId -> ByteString -> Either [Diagnostic] (Node, [Diagnostic])
@@ -441,6 +345,8 @@ labelCode = \case
   Just "reserved" -> ("G01100", "予約された記法です。今のバージョンでは使えません")
   -- the .. of a range, which is fixed otherwise than [! and @! (root ADR 0547)
   Just "reserved_range" -> ("G01103", "範囲の区切りの .. は予約された記法です。両端を含む範囲は ... で区切ります")
+  -- where the formula starts, or on the whole of it for its other brackets (root ADR 0784)
+  Just "math_close" -> ("G02822", "数式の角括弧が対応していません。対応しない [ と ] は \\lbrack と \\rbrack と書きます")
   Just "range_end" -> ("G02110", "範囲の端には数を書きます")
   Just other -> ("G01029", "構文エラー（" <> other <> "）")
   Nothing -> ("G01022", "解釈できない入力が残っています")

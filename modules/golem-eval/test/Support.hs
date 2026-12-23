@@ -53,7 +53,6 @@ baseCtx =
       ctxStyle = layoutFixtures,
       ctxLocalStyles = noLocalStyles,
       ctxFunctions = noFunctions,
-      ctxMathEnabled = False,
       ctxBuiltinImport = Nothing,
       ctxBuiltinTable = Nothing,
       ctxBuiltinSet = Nothing,

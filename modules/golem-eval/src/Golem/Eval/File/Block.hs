@@ -691,50 +691,13 @@ evalBlockRaw ctx (A.Located sp b) = case b of
         pure (map unjoined h', map (map unjoined) rows')
     -- a table written with | has its rule row (root ADR 0637)
     pure [block sp (TableBlock ((plainTable (map alignment al) h'' rows'') {tableRuleRow = True}))]
-  A.CodeBlock lang args0 ls
-    | ctxMathEnabled ctx,
-      lang == Just "math" -> do
-        let src = T.intercalate "\n" (map A.locValue ls)
-            bodySpan = case ls of
-              (l : _) -> mkSpan (spanFile sp) (spanStart (A.locSpan l)) (spanEnd (A.locSpan (foldl (\_ x -> x) l ls)))
-              [] -> sp
-        macros <- gets stFileMathMacros
-        let localMacros = MS.newCommandsWithSpan bodySpan src
-            (MS.Display dRows, diags) = MS.parseDisplayWithDiags macros src
-            ds = map (evalMathDiag bodySpan) diags
-        mapM_ report ds
-        when (null ds) $ modify' (\st -> st {stFileMathMacros = Map.union localMacros (stFileMathMacros st)})
-        let envName = detectMathEnv src
-            irRows =
-              [ MathRow
-                  (mkSpan (spanFile bodySpan) (spanStart bodySpan + s) (spanStart bodySpan + e))
-                  (MS.drSource r)
-                  (map MS.nodesToMathExpr (MS.drCells r))
-                  (MS.drNumbered r)
-                  (MS.drTag r)
-                  (MS.drLabel r)
-              | r <- dRows,
-                let (s, e) = MS.drSpan r
-              ]
-            safeRows = if null irRows then [MathRow sp src [MathSeq []] False Nothing Nothing] else irRows
-        pure [block sp (MathBlock (MathBlockBody src envName safeRows))]
-    | ctxMathEnabled ctx,
-      lang == Just "tikz" ->
-        prepareArgs args0 >>= \case
-          Nothing -> pure []
-          Just args -> tikzFigureBlock ctx sp args ls
-    | otherwise ->
-        prepareArgs args0 >>= \case
-          Nothing -> pure []
-          Just args -> do
-            ca <- codeArgs ctx sp [] args
-            c <- codeOf sp ca Nothing lang True [(lsp, t) | A.Located lsp t <- ls]
-            pure [block sp (CodeBlock c)]
-    where
-      detectMathEnv t =
-        case T.stripPrefix "\\begin{" (T.stripStart t) of
-          Just rest -> T.takeWhile (/= '}') rest
-          Nothing -> ""
+  A.CodeBlock lang args0 ls ->
+    prepareArgs args0 >>= \case
+      Nothing -> pure []
+      Just args -> do
+        ca <- codeArgs ctx sp [] args
+        c <- codeOf sp ca Nothing lang True [(lsp, t) | A.Located lsp t <- ls]
+        pure [block sp (CodeBlock c)]
   A.SetVar name e -> defineVariable ctx sp name $ do
     noteRefs e
     en <- env
@@ -770,6 +733,45 @@ evalBlockRaw ctx (A.Located sp b) = case b of
   A.ErrorBlock -> pure []
   where
     one x = [block sp x]
+
+{- | The fence after @math (root ADR 0784): its language says how it is
+read, a displayed formula without one, with tex or with math, and a figure
+with tikz. Another language is G02824, and the fence stays code.
+-}
+mathFence :: EvalContext -> SrcSpan -> Maybe Text -> [A.Located A.Argument] -> [A.Located Text] -> M [Block]
+mathFence ctx sp lang args0 ls = case lang of
+  Just "tikz" -> prepareArgs args0 >>= maybe (pure []) (\args -> tikzFigureBlock ctx sp args ls)
+  Just other | other `notElem` ["tex", "math"] -> do
+    err "G02824" sp "@math の囲みの言語は tex、math、tikz のどれかにするか、省きます"
+    evalBlock ctx (A.Located sp (A.CodeBlock lang args0 ls))
+  _ -> do
+    let src = T.intercalate "\n" (map A.locValue ls)
+        bodySpan = case ls of
+          (l : _) -> mkSpan (spanFile sp) (spanStart (A.locSpan l)) (spanEnd (A.locSpan (foldl (\_ x -> x) l ls)))
+          [] -> sp
+    macros <- gets stFileMathMacros
+    let localMacros = MS.newCommandsWithSpan bodySpan src
+        (MS.Display dRows, diags) = MS.parseDisplayWithDiags macros src
+        ds = map (evalMathDiag bodySpan) diags
+    mapM_ report ds
+    when (null ds) $ modify' (\st -> st {stFileMathMacros = Map.union localMacros (stFileMathMacros st)})
+    let irRows =
+          [ MathRow
+              (mkSpan (spanFile bodySpan) (spanStart bodySpan + s) (spanStart bodySpan + e))
+              (MS.drSource r)
+              (map MS.nodesToMathExpr (MS.drCells r))
+              (MS.drNumbered r)
+              (MS.drTag r)
+              (MS.drLabel r)
+          | r <- dRows,
+            let (s, e) = MS.drSpan r
+          ]
+        safeRows = if null irRows then [MathRow sp src [MathSeq []] False Nothing Nothing] else irRows
+    pure [block sp (MathBlock (MathBlockBody src (environment src) safeRows))]
+  where
+    environment t = case T.stripPrefix "\\begin{" (T.stripStart t) of
+      Just rest -> T.takeWhile (/= '}') rest
+      Nothing -> ""
 
 -- | Both forms of @set share the same file scope and definition checks.
 defineVariable :: EvalContext -> SrcSpan -> A.Located A.Name -> M (Maybe Value) -> M [Block]
@@ -825,6 +827,7 @@ builtinBlockKeywordSignature = \case
   "style-def" -> Nothing -- the settings validation depends on the declared kind
   "hyphenation-exceptions" -> Nothing -- G02153 before evaluation
   "import" -> Nothing -- parsed before evaluation
+  "math" -> Nothing -- G02824
   "set" -> Nothing -- G02183 for a malformed declaration
   "label" -> Nothing -- G02026
   "number" -> Nothing -- G02027
@@ -1033,7 +1036,7 @@ space of use (G02270, root ADR 0453).
 -}
 builtinNamesIn :: Space -> [Text]
 builtinNamesIn = \case
-  InlineSpace -> ["hide"]
+  InlineSpace -> map builtinName fixedInlineCommands
   BlockSpace -> fixedBlockCommands
   ExprSpace -> []
 
@@ -1419,10 +1422,17 @@ commandRow ctx passed sp cmds0 target = do
         [] -> ([],) <$> evalBody
         xs@((Attribute, _) : _) -> do
           let (attrs, rest) = span ((== Attribute) . fst) xs
-          (pre, r) <- go rest
-          when (null r && null pre && isNothing target && Unresolved `notElem` map fst rest) $
-            err "G02010" sp "属性の後にブロックがありません"
-          (pre,) <$> attach ctx (map snd attrs) r
+          case target of
+            -- @math and the fence are read together (root ADR 0784)
+            Just (A.Located tsp (A.CodeBlock lang args ls))
+              | null rest,
+                maths@(_ : _) <- filter isMath attrs -> do
+                  forM_ maths $ \case
+                    (_, A.Located asp (A.BlockCommand _ (_ : _) _ _)) -> err "G02824" asp "@math に引数は書けません"
+                    _ -> pure ()
+                  r <- mathFence ctx tsp lang args ls
+                  ([],) <$> attach ctx (map snd (filter (not . isMath) attrs)) r
+            _ -> attributes attrs rest
         ((TakesBody, c) : rest) -> ([],) <$> applyBody True c (inner rest)
         ((ExplicitBody, c) : rest)
           | null rest, Just (A.Located _ (A.Fenced _ _)) <- target -> ([],) <$> applyBody False c bodyBlocks
@@ -1442,13 +1452,25 @@ commandRow ctx passed sp cmds0 target = do
                   refresh entry = Just entry
               (pre, r) <- go (mapMaybe refresh rest)
               pure (out <> pre, r)
+      attributes attrs rest = do
+        (pre, r) <- go rest
+        when (null r && null pre && isNothing target && Unresolved `notElem` map fst rest) $
+          err "G02010" sp "属性の後にブロックがありません"
+        (pre,) <$> attach ctx (map snd attrs) r
+      isMath = \case
+        (_, A.Located _ (A.BlockCommand (A.Located _ "math") _ _ _)) -> True
+        _ -> False
+      -- @math goes to the fence over the @style and the @lang after it, as the other attributes do
+      mathLast xs = case (target, break isMath xs) of
+        (Just (A.Located _ A.CodeBlock {}), (before, math : after)) | all wrapper after -> before <> after <> [math]
+        _ -> xs
+      wrapper (k, c) = k == Attribute || isStyleCommand' c || isLangCommand' c
   kinds0 <- mapM (commandKind ctx) cmds0
   let tagged0 = zip kinds0 cmds0
       (outside, fromNote) = break (isNote . snd) tagged0
       noteName = case fromNote of
         ((_, A.Located _ (A.BlockCommand (A.Located _ n) _ _ _)) : _) -> n
         _ -> "note"
-      wrapper (k, c) = k == Attribute || isStyleCommand' c || isLangCommand' c
       misplaced = if null fromNote then [] else filter wrapper outside
   forM_ misplaced $ \case
     (_, A.Located asp (A.BlockCommand (A.Located _ n) _ _ _)) -> err "G02013" asp ("@" <> n <> " は @" <> noteName <> " には付けられません")
@@ -1469,7 +1491,7 @@ commandRow ctx passed sp cmds0 target = do
           ((_, lastCommand) : attrs) -> builtinCommand isBuiltin lastCommand == Just "table" && all isAttribute attrs
           [] -> False
         _ -> False
-      tagged = if isTableRow then styles <> others else distinct
+      tagged = if isTableRow then styles <> others else mathLast distinct
       -- a name the evaluation cannot call is one that puts out blocks (root ADR 0461)
       kinds = [if k == Unresolved then PutsOut else k | (k, _) <- tagged]
       nextBlock = case target of

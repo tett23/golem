@@ -5,7 +5,7 @@
 
 この章では、第 [ref-number ch-sub] 章の部分型の規則が、TypeScript の型検査の中でどう働いているかを見る。以下ではコンパイラの設定 [code: strict] を有効にした TypeScript 5.x を前提とする。
 
-TypeScript の型検査の中心にある関係は[strong: 代入可能性]（assignability）である。型 $S$ の値を型 $T$ の変数に代入でき、型 $T$ の引数に渡せるとき、$S$ は $T$ に代入可能であるという。代入可能性は、後で見る $\mathtt{any}$ の扱いを除けば部分型関係と同じ形をしており、この章では $S <: T$ と書く。
+TypeScript の型検査の中心にある関係は[strong: 代入可能性]（assignability）である。型 [math: S] の値を型 [math: T] の変数に代入でき、型 [math: T] の引数に渡せるとき、[math: S] は [math: T] に代入可能であるという。代入可能性は、後で見る [math: \mathtt{any}] の扱いを除けば部分型関係と同じ形をしており、この章では [math: S <: T] と書く。
 
 TypeScript は構造的部分型を採る。オブジェクト型はレコード型にあたり、プロパティの名前と型だけが比べられる。リスト [ref-number lst-ts-struct] で、[code: Point3] と [code: Point2] のあいだに宣言上の関係は何も無いが、代入は通る。
 
@@ -20,8 +20,9 @@ const p2: Point2 = p3;                  // 通る
 const q: Point2 = { x: 1, y: 2, z: 3 }; // エラー
 ```
 
-5行目の代入が通る理由は、第 [ref-number ch-sub] 章の S‐RcdWidth そのものである。$\mathtt{number}$ を $N$ と略すと、導出木は次の一段になる。プロパティの順序は問わないので、S‐RcdPerm も暗に使っている。
+5行目の代入が通る理由は、第 [ref-number ch-sub] 章の S‐RcdWidth そのものである。[math: \mathtt{number}] を [math: N] と略すと、導出木は次の一段になる。プロパティの順序は問わないので、S‐RcdPerm も暗に使っている。
 
+@math
 ```math
 \dfrac{}{\{\, x : N,\ y : N,\ z : N \,\} <: \{\, x : N,\ y : N \,\}}\;\mathsf{S‐RcdWidth}
 ```
@@ -32,11 +33,12 @@ const q: Point2 = { x: 1, y: 2, z: 3 }; // エラー
 
 TypeScript では、個々の値も型になる。[code: "on"] や [code: 42] や [code: true] は、それぞれその一つの値だけを持つ[strong: リテラル型]である。リテラル型は、それが属する基本型の部分型である。
 
+@math
 ```math
 \dfrac{\ell \text{ は基本型 } B \text{ のリテラル}}{\ell <: B}\;\mathsf{S‐Lit} \label{eq-ts-lit}
 ```
 
-たとえば $\mathtt{"on"} <: \mathtt{string}$、$\mathtt{42} <: \mathtt{number}$ である。$\mathtt{boolean}$ は $\mathtt{true} \mid \mathtt{false}$ と同じ型である。
+たとえば [math: \mathtt{"on"} <: \mathtt{string}]、[math: \mathtt{42} <: \mathtt{number}] である。[math: \mathtt{boolean}] は [math: \mathtt{true} \mid \mathtt{false}] と同じ型である。
 
 変数の型を推論するとき、TypeScript はリテラル型をそのまま使うとは限らない。[code: const] で宣言した変数は書き換えられないので、初期値のリテラル型を保つ。[code: let] で宣言した変数や、オブジェクトのプロパティは後で書き換えられるので、リテラル型を基本型に広げる。この操作を [strong: widening] という。
 
@@ -52,24 +54,28 @@ const d = { mode: "on" } as const;
 
 ## ユニオン型とインターセクション型
 
-[strong: ユニオン型] $S \mid T$ は「$S$ か $T$ のどちらかの値」の型、[strong: インターセクション型] $S \;\&\; T$ は「$S$ でも $T$ でもある値」の型である。部分型の順序で見れば、$S \mid T$ は $S$ と $T$ の結び、$S \;\&\; T$ は交わりとして働く。これを規則で書くと次のとおりである。
+[strong: ユニオン型] [math: S \mid T] は「[math: S] か [math: T] のどちらかの値」の型、[strong: インターセクション型] [math: S \;\&\; T] は「[math: S] でも [math: T] でもある値」の型である。部分型の順序で見れば、[math: S \mid T] は [math: S] と [math: T] の結び、[math: S \;\&\; T] は交わりとして働く。これを規則で書くと次のとおりである。
 
+@math
 ```math
 \dfrac{S_1 <: T \qquad S_2 <: T}{S_1 \mid S_2 <: T}\;\mathsf{S‐UnionL}
 ```
 
+@math
 ```math
 \dfrac{S <: T_1}{S <: T_1 \mid T_2}\;\mathsf{S‐UnionR1}
 \qquad
 \dfrac{S <: T_2}{S <: T_1 \mid T_2}\;\mathsf{S‐UnionR2}
 ```
 
+@math
 ```math
 \dfrac{S_1 <: T}{S_1 \;\&\; S_2 <: T}\;\mathsf{S‐InterL1}
 \qquad
 \dfrac{S_2 <: T}{S_1 \;\&\; S_2 <: T}\;\mathsf{S‐InterL2}
 ```
 
+@math
 ```math
 \dfrac{S <: T_1 \qquad S <: T_2}{S <: T_1 \;\&\; T_2}\;\mathsf{S‐InterR}
 ```
@@ -79,34 +85,36 @@ const d = { mode: "on" } as const;
 @label ex-ts-union-derivation
 @style example
 :::
-$\mathtt{"a"} \mid \mathtt{1} <: \mathtt{string} \mid \mathtt{number}$ を導く。$\mathtt{string} \mid \mathtt{number}$ を $U$ と略す。
+[math: \mathtt{"a"} \mid \mathtt{1} <: \mathtt{string} \mid \mathtt{number}] を導く。[math: \mathtt{string} \mid \mathtt{number}] を [math: U] と略す。
 
+@math
 ```math
 \dfrac{\dfrac{\dfrac{}{\mathtt{"a"} <: \mathtt{string}}\;\mathsf{S‐Lit}}{\mathtt{"a"} <: U}\;\mathsf{S‐UnionR1} \qquad \dfrac{\dfrac{}{\mathtt{1} <: \mathtt{number}}\;\mathsf{S‐Lit}}{\mathtt{1} <: U}\;\mathsf{S‐UnionR2}}{\mathtt{"a"} \mid \mathtt{1} <: U}\;\mathsf{S‐UnionL}
 ```
 
 :::
 
-インターセクションは、オブジェクト型どうしでは両方のプロパティを持つ型になる。$\{\, a : \mathtt{string} \,\} \;\&\; \{\, b : \mathtt{number} \,\}$ は $\{\, a : \mathtt{string},\ b : \mathtt{number} \,\}$ と互いに代入可能である。一方、共通の値を持たない基本型どうしのインターセクション $\mathtt{string} \;\&\; \mathtt{number}$ は、値を一つも持たない型 $\mathtt{never}$ に簡約される。
+インターセクションは、オブジェクト型どうしでは両方のプロパティを持つ型になる。[math: \{\, a : \mathtt{string} \,\} \;\&\; \{\, b : \mathtt{number} \,\}] は [math: \{\, a : \mathtt{string},\ b : \mathtt{number} \,\}] と互いに代入可能である。一方、共通の値を持たない基本型どうしのインターセクション [math: \mathtt{string} \;\&\; \mathtt{number}] は、値を一つも持たない型 [math: \mathtt{never}] に簡約される。
 
 ## ナローイング
 
 ユニオン型の値を使うには、どの成分の値であるかを実行時に調べ、その結果に応じて型を絞り込む必要がある。この絞り込みを[strong: ナローイング]（narrowing）という。TypeScript は、[code: if] や [code: switch] の条件の形を見て、各分岐の中で変数の型を自動的に絞る。この働きを[strong: 制御フロー解析]という。
 
-制御フロー解析を規則風に書いてみる。型 $T$ がユニオン $T_1 \mid \cdots \mid T_n$ のとき、$T \downarrow P$ を $P$ に代入可能な成分 $T_i$ だけを残したユニオン、$T \setminus P$ を残りの成分のユニオンと定める。ガード $g$ に対応する型 $P_g$ を表 [ref-number tab-ts-guards] で定めると、条件分岐の規則は次のとおりである。
+制御フロー解析を規則風に書いてみる。型 [math: T] がユニオン [math: T_1 \mid \cdots \mid T_n] のとき、[math: T \downarrow P] を [math: P] に代入可能な成分 [math: T_i] だけを残したユニオン、[math: T \setminus P] を残りの成分のユニオンと定める。ガード [math: g] に対応する型 [math: P_g] を表 [ref-number tab-ts-guards] で定めると、条件分岐の規則は次のとおりである。
 
+@math
 ```math
 \dfrac{\Gamma \vdash x : T \qquad \Gamma,\, x : T \downarrow P_g \vdash s_1 \qquad \Gamma,\, x : T \setminus P_g \vdash s_2}{\Gamma \vdash \mathtt{if}\ (g)\ s_1\ \mathtt{else}\ s_2}\;\mathsf{N‐If} \label{eq-ts-nif}
 ```
 
 @label tab-ts-guards
 @caption ガードと、絞り込みに使う型
-| ガード $g$ | $P_g$ | 例 |
+| ガード [math: g] | [math: P_g] | 例 |
 | --- | --- | --- |
-| [code: typeof x === "string"] | $\mathtt{string}$ | 文字列か配列か |
-| [code: x.kind === "circle"] | $\{\, \mathtt{kind} : \mathtt{"circle"} \,\}$ | 判別ユニオン |
-| [code: "r" in x] | $\{\, r : \mathtt{unknown} \,\}$ | プロパティの有無 |
-| [code: x === null] | $\mathtt{null}$ | 値が無いか |
+| [code: typeof x === "string"] | [math: \mathtt{string}] | 文字列か配列か |
+| [code: x.kind === "circle"] | [math: \{\, \mathtt{kind} : \mathtt{"circle"} \,\}] | 判別ユニオン |
+| [code: "r" in x] | [math: \{\, r : \mathtt{unknown} \,\}] | プロパティの有無 |
+| [code: x === null] | [math: \mathtt{null}] | 値が無いか |
 
 実際の TypeScript はこれより細かいが、各分岐の文脈で変数の型を取り替えるという骨組みは N‐If のとおりである。
 
@@ -131,19 +139,21 @@ function area(s: Shape): number {
 }
 ```
 
-リスト [ref-number lst-ts-narrow] では、[code: kind] プロパティのリテラル型が成分ごとに異なる。このようなユニオンを[strong: 判別ユニオン]といい、[code: kind] を判別プロパティという。[code: case "circle"] の中では、$\mathit{Shape} \downarrow \{\, \mathtt{kind} : \mathtt{"circle"} \,\}$ が円の成分だけになるので、[code: s.r] を読める。二つの [code: case] を過ぎた [code: default] では、残る成分が無く、[code: s] の型は空のユニオン、すなわち $\mathtt{never}$ になる。そのため [code: const rest: never = s] が型検査を通る。後で [code: Shape] に成分を足して [code: case] を書き忘れると、[code: default] での [code: s] の型が新しい成分になり、この行が型エラーになる。分岐の書き漏れを、型検査が見つけてくれるのである。
+リスト [ref-number lst-ts-narrow] では、[code: kind] プロパティのリテラル型が成分ごとに異なる。このようなユニオンを[strong: 判別ユニオン]といい、[code: kind] を判別プロパティという。[code: case "circle"] の中では、[math: \mathit{Shape} \downarrow \{\, \mathtt{kind} : \mathtt{"circle"} \,\}] が円の成分だけになるので、[code: s.r] を読める。二つの [code: case] を過ぎた [code: default] では、残る成分が無く、[code: s] の型は空のユニオン、すなわち [math: \mathtt{never}] になる。そのため [code: const rest: never = s] が型検査を通る。後で [code: Shape] に成分を足して [code: case] を書き忘れると、[code: default] での [code: s] の型が新しい成分になり、この行が型エラーになる。分岐の書き漏れを、型検査が見つけてくれるのである。
 
 @label ex-ts-narrow-derivation
 @style example
 :::
-$T = \mathtt{string} \mid \mathtt{number}\lbrack \,]$、$\Gamma = x : T$ とし、[code: typeof] で文字列かどうかを調べ、どちらの分岐でも [code: x.length] を返す [code: if] 文を型付けする。$\Gamma_1 = \Gamma,\, x : \mathtt{string}$ とおくと、$T \downarrow \mathtt{string} = \mathtt{string}$ であり、then の側の導出は次のとおりである。
+[math: T = \mathtt{string} \mid \mathtt{number}[\,]]、[math: \Gamma = x : T] とし、[code: typeof] で文字列かどうかを調べ、どちらの分岐でも [code: x.length] を返す [code: if] 文を型付けする。[math: \Gamma_1 = \Gamma,\, x : \mathtt{string}] とおくと、[math: T \downarrow \mathtt{string} = \mathtt{string}] であり、then の側の導出は次のとおりである。
 
+@math
 ```math
 \mathcal{D}_1 = \dfrac{\dfrac{\dfrac{x : \mathtt{string} \in \Gamma_1}{\Gamma_1 \vdash x : \mathtt{string}}\;\mathsf{T‐Var}}{\Gamma_1 \vdash x.\mathtt{length} : \mathtt{number}}\;\mathsf{T‐Prop}}{\Gamma_1 \vdash \mathtt{return}\ x.\mathtt{length}}\;\mathsf{T‐Return}
 ```
 
-else の側の導出 $\mathcal{D}_2$ も、$\Gamma_2 = \Gamma,\, x : \mathtt{number}\lbrack \,]$ のもとで同じ形になる。T‐Var の一段で $\Gamma \vdash x : T$ を得る導出を $\mathcal{D}_0$ とすれば、全体は次のとおりである。
+else の側の導出 [math: \mathcal{D}_2] も、[math: \Gamma_2 = \Gamma,\, x : \mathtt{number}[\,]] のもとで同じ形になる。T‐Var の一段で [math: \Gamma \vdash x : T] を得る導出を [math: \mathcal{D}_0] とすれば、全体は次のとおりである。
 
+@math
 ```math
 \dfrac{\mathcal{D}_0 \qquad \mathcal{D}_1 \qquad \mathcal{D}_2}{\Gamma \vdash \mathtt{if}\ (\mathtt{typeof}\ x\ \mathtt{===}\ \mathtt{"string"})\ \cdots\ \mathtt{else}\ \cdots}\;\mathsf{N‐If}
 ```
@@ -151,17 +161,19 @@ else の側の導出 $\mathcal{D}_2$ も、$\Gamma_2 = \Gamma,\, x : \mathtt{num
 
 ## any と unknown と never
 
-TypeScript には特別な型が三つある。$\mathtt{unknown}$ はすべての型の上位型であり、第 [ref-number ch-sub] 章の $\mathsf{Top}$ にあたる。$\mathtt{never}$ はすべての型の部分型であり、$\mathsf{Bot}$ にあたる。$\mathtt{never}$ 型の値は存在せず、例外を投げて戻らない関数の戻り値の型や、ナローイングで成分が尽きた後の型として現れる。
+TypeScript には特別な型が三つある。[math: \mathtt{unknown}] はすべての型の上位型であり、第 [ref-number ch-sub] 章の [math: \mathsf{Top}] にあたる。[math: \mathtt{never}] はすべての型の部分型であり、[math: \mathsf{Bot}] にあたる。[math: \mathtt{never}] 型の値は存在せず、例外を投げて戻らない関数の戻り値の型や、ナローイングで成分が尽きた後の型として現れる。
 
+@math
 ```math
 \dfrac{}{T <: \mathtt{unknown}}\;\mathsf{S‐Unknown}
 \qquad
 \dfrac{}{\mathtt{never} <: T}\;\mathsf{S‐Never} \label{eq-ts-top-bot}
 ```
 
-この二つとユニオン、インターセクションを合わせると、TypeScript の型は $\mathtt{unknown}$ を最大、$\mathtt{never}$ を最小とし、$\mid$ を結び、$\;\&\;$ を交わりとする束のように振る舞う。図 [ref-number fig-ts-lattice] に、その一部をハッセ図で示す。線で結んだ二つの型のうち、上にあるほうが上位型である。
+この二つとユニオン、インターセクションを合わせると、TypeScript の型は [math: \mathtt{unknown}] を最大、[math: \mathtt{never}] を最小とし、[math: \mid] を結び、[math: \;\&\;] を交わりとする束のように振る舞う。図 [ref-number fig-ts-lattice] に、その一部をハッセ図で示す。線で結んだ二つの型のうち、上にあるほうが上位型である。
 
 @label fig-ts-lattice
+@math
 ```tikz caption="TypeScript の型の束の一部と、束の外にある any" alt="いちばん上に unknown、その下に string、number、boolean、object、null、undefined が並ぶ。string の下に \"a\"、number の下に 1、boolean の下に true と false、object の下に { x: number } があり、いちばん下の never がそれらと null、undefined に結ばれている。右に離れて any があり、unknown と never に破線の両向きの矢印で結ばれている"
 \node (top) at (0,4) {$\mathtt{unknown}$};
 \node (str) at (-4.2,2.5) {$\mathtt{string}$};
@@ -188,18 +200,18 @@ TypeScript には特別な型が三つある。$\mathtt{unknown}$ はすべて�
 \draw[<->, dashed] (bot.east) to[out=0, in=-90] (any.south);
 ```
 
-$\mathtt{any}$ は束の中に置けない。$\mathtt{any}$ はどの型にも代入でき、どの型からも代入できる。ただし $\mathtt{never}$ には代入できない。表 [ref-number tab-ts-special] に、四つの型のあいだの代入可能性をまとめる。
+[math: \mathtt{any}] は束の中に置けない。[math: \mathtt{any}] はどの型にも代入でき、どの型からも代入できる。ただし [math: \mathtt{never}] には代入できない。表 [ref-number tab-ts-special] に、四つの型のあいだの代入可能性をまとめる。
 
 @label tab-ts-special
 @caption 代入可能性（行の型の値を、列の型の変数に代入できるか）
-| 代入元＼代入先 | $\mathtt{number}$ | $\mathtt{unknown}$ | $\mathtt{never}$ | $\mathtt{any}$ |
+| 代入元＼代入先 | [math: \mathtt{number}] | [math: \mathtt{unknown}] | [math: \mathtt{never}] | [math: \mathtt{any}] |
 | --- | --- | --- | --- | --- |
-| $\mathtt{number}$ | ○ | ○ | × | ○ |
-| $\mathtt{unknown}$ | × | ○ | × | ○ |
-| $\mathtt{never}$ | ○ | ○ | ○ | ○ |
-| $\mathtt{any}$ | ○ | ○ | × | ○ |
+| [math: \mathtt{number}] | ○ | ○ | × | ○ |
+| [math: \mathtt{unknown}] | × | ○ | × | ○ |
+| [math: \mathtt{never}] | ○ | ○ | ○ | ○ |
+| [math: \mathtt{any}] | ○ | ○ | × | ○ |
 
-$\mathtt{any}$ を部分型の順序に入れようとすると、推移律が壊れる。$\mathtt{string} <: \mathtt{any}$ と $\mathtt{any} <: \mathtt{number}$ がともに成り立つので、S‐Trans を使えば $\mathtt{string} <: \mathtt{number}$ が導けてしまう。TypeScript の代入可能性は、$\mathtt{any}$ を含む場合に推移的でない。$\mathtt{any}$ は「この値の型検査をやめる」という宣言であり、型の順序の外にある抜け道と考えるのが正確である。
+[math: \mathtt{any}] を部分型の順序に入れようとすると、推移律が壊れる。[math: \mathtt{string} <: \mathtt{any}] と [math: \mathtt{any} <: \mathtt{number}] がともに成り立つので、S‐Trans を使えば [math: \mathtt{string} <: \mathtt{number}] が導けてしまう。TypeScript の代入可能性は、[math: \mathtt{any}] を含む場合に推移的でない。[math: \mathtt{any}] は「この値の型検査をやめる」という宣言であり、型の順序の外にある抜け道と考えるのが正確である。
 
 ## 健全でない箇所
 
@@ -207,6 +219,7 @@ $\mathtt{any}$ を部分型の順序に入れようとすると、推移律が�
 
 第一は、メソッドの引数の[strong: 双変性]である。設定 [code: strict] を有効にすると、それに含まれる [code: strictFunctionTypes] によって、関数型のプロパティは S‐Arrow のとおり引数について反変に検査される。ところがメソッドの構文で書いた型は、この設定のもとでも引数について双変に検査される。
 
+@math
 ```math
 \dfrac{S_1 <: T_1 \text{ または } T_1 <: S_1 \qquad S_2 <: T_2}{\{\, m(x{:}S_1) : S_2 \,\} <: \{\, m(x{:}T_1) : T_2 \,\}}\;\mathsf{S‐Method} \label{eq-ts-method}
 ```
@@ -225,6 +238,7 @@ h.handle(1);   // 型検査は通り、実行時に TypeError
 
 第二は、[strong: 配列の共変性]である。TypeScript の配列は書き換えられるが、要素について共変に扱われる。
 
+@math
 ```math
 \dfrac{S <: T}{S[\,] <: T[\,]}\;\mathsf{S‐Array}
 ```
@@ -238,9 +252,9 @@ xs.push(1);
 strs[1].toUpperCase();   // 型は string だが中身は 1
 ```
 
-これは第 [ref-number ch-sub] 章で見た、$\mathsf{Ref}$ を共変にしたときの問題そのものである。書き換えのできるプロパティも同じく共変に検査されるので、[code: { v: string }] を [code: { v: string \| number }] として書き換える誤りも検出されない。読むだけの配列が多いという実情と、[code: readonly] を書かなくても使えるという書きやすさが、この選択の理由である。
+これは第 [ref-number ch-sub] 章で見た、[math: \mathsf{Ref}] を共変にしたときの問題そのものである。書き換えのできるプロパティも同じく共変に検査されるので、[code: { v: string }] を [code: { v: string \| number }] として書き換える誤りも検出されない。読むだけの配列が多いという実情と、[code: readonly] を書かなくても使えるという書きやすさが、この選択の理由である。
 
-第三は、[strong: 型アサーション] [code: e as T] である。アサーションは、$e$ の型と $T$ のどちらかが他方に代入可能であれば、検査をせずに $e$ の型を $T$ とみなす。[code: "x" as number] はこの条件を満たさないので拒まれるが、[code: "x" as unknown as number] と $\mathtt{unknown}$ を経由すれば通る。アサーションは、書き手が型検査器より多くを知っている場面のための逃げ道である。第四の $\mathtt{any}$ も、前節で見たとおり検査そのものを止める。型の付いていない JavaScript の値を受け入れる入口として、これは欠かせなかった。
+第三は、[strong: 型アサーション] [code: e as T] である。アサーションは、[math: e] の型と [math: T] のどちらかが他方に代入可能であれば、検査をせずに [math: e] の型を [math: T] とみなす。[code: "x" as number] はこの条件を満たさないので拒まれるが、[code: "x" as unknown as number] と [math: \mathtt{unknown}] を経由すれば通る。アサーションは、書き手が型検査器より多くを知っている場面のための逃げ道である。第四の [math: \mathtt{any}] も、前節で見たとおり検査そのものを止める。型の付いていない JavaScript の値を受け入れる入口として、これは欠かせなかった。
 
 ## 判別ユニオンで状態機械を表す
 
@@ -259,6 +273,7 @@ type Conn = Idle | Connecting | Open | Closed;
 遷移を図 [ref-number fig-ts-states] に示す。[code: connect] で接続を始め、失敗すれば [code: retry] で試し直す。[code: opened] で開通し、通信が途絶えると [code: lost] で接続中に戻る。開通中は [code: ping] で状態を保つ。[code: close] で終了状態に入ると、そこから出る遷移は無い。
 
 @label fig-ts-states
+@math
 ```tikz caption="接続の状態遷移図。conn. は connecting、二重丸は終了状態" alt="左から idle、connecting、open の三つの円が横に並び、connecting の右下に closed の二重丸がある。idle には左から開始の矢印が入る。idle から connecting へ connect、connecting から open へ上を回る opened、open から connecting へ下を回る lost の矢印がある。connecting の上に retry、open の右に ping の自己ループがある。connecting と open から closed へ close の矢印がある"
 \node[circle, draw, minimum size=1.5cm] (i) at (0,0) {$\mathtt{idle}$};
 \node[circle, draw, minimum size=1.5cm] (c) at (3.4,0) {$\mathtt{conn.}$};
@@ -301,19 +316,20 @@ lost(s3);      // エラー: Closed は Open に代入できない
 
 [code: connect(s2)] が拒まれる理由を導出で確かめる。関数呼び出しの規則 T‐Call は、実引数の型が引数の型に代入可能であることを前提に持つ。
 
+@math
 ```math
 \dfrac{\Gamma \vdash \mathtt{connect} : (s{:}\mathit{Idle}) \Rightarrow \mathit{Connecting} \quad \Gamma \vdash \mathtt{s2} : \mathit{Open} \quad \mathit{Open} <: \mathit{Idle}}{\Gamma \vdash \mathtt{connect(s2)} : \mathit{Connecting}}\;\mathsf{T‐Call}
 ```
 
-三つめの前提 $\mathit{Open} <: \mathit{Idle}$ を確かめるには、幅の規則で $\mathtt{socket}$ を落とした後、深さの規則で $\mathtt{"open"} <: \mathtt{"idle"}$ を示す必要がある。この判断を結論に持つ規則は無い。S‐Lit が結論に持つのは $\mathtt{"open"} <: \mathtt{string}$ の形だけで、異なるリテラル型どうしの関係は導けない。したがって T‐Call の前提が満たされず、呼び出しは型エラーになる。状態機械の「idle 以外から connect はできない」という決まりが、判別プロパティのリテラル型によって部分型の問題に置き換わったのである。
+三つめの前提 [math: \mathit{Open} <: \mathit{Idle}] を確かめるには、幅の規則で [math: \mathtt{socket}] を落とした後、深さの規則で [math: \mathtt{"open"} <: \mathtt{"idle"}] を示す必要がある。この判断を結論に持つ規則は無い。S‐Lit が結論に持つのは [math: \mathtt{"open"} <: \mathtt{string}] の形だけで、異なるリテラル型どうしの関係は導けない。したがって T‐Call の前提が満たされず、呼び出しは型エラーになる。状態機械の「idle 以外から connect はできない」という決まりが、判別プロパティのリテラル型によって部分型の問題に置き換わったのである。
 
-一方、[code: close] の引数の型は [code: Connecting \| Open] なので、どちらの状態からも呼べる。$\mathit{Open} <: \mathit{Connecting} \mid \mathit{Open}$ は S‐Refl と S‐UnionR2 で導ける。[code: Closed] を引数に取る遷移関数は一つも無い。終了状態の値に対して書ける遷移が無いことが、図の二重丸から出る矢印が無いことに対応する。
+一方、[code: close] の引数の型は [code: Connecting \| Open] なので、どちらの状態からも呼べる。[math: \mathit{Open} <: \mathit{Connecting} \mid \mathit{Open}] は S‐Refl と S‐UnionR2 で導ける。[code: Closed] を引数に取る遷移関数は一つも無い。終了状態の値に対して書ける遷移が無いことが、図の二重丸から出る矢印が無いことに対応する。
 
 ## 演習問題
 
 + リスト [ref-number lst-ts-struct] の [code: q] の初期値を変数に入れてから代入すると通ることを確かめ、余剰プロパティ検査が部分型関係と別物である理由を説明せよ。
-+ $\mathtt{"b"} <: (\mathtt{"a"} \mid \mathtt{"b"}) \;\&\; (\mathtt{"b"} \mid \mathtt{"c"})$ を導け。逆向きがこの章の規則だけでは導けない理由も述べよ。
++ [math: \mathtt{"b"} <: (\mathtt{"a"} \mid \mathtt{"b"}) \;\&\; (\mathtt{"b"} \mid \mathtt{"c"})] を導け。逆向きがこの章の規則だけでは導けない理由も述べよ。
 + リスト [ref-number lst-ts-bivariant] の [code: Handler] の [code: handle] を関数型のプロパティとして書き直すと何が変わるか。S‐Arrow で説明せよ。
-+ リスト [ref-number lst-ts-array] の [code: xs] の型を [code: readonly (string \| number)\[\]] にすると何が起きるか。$\mathsf{Source}$ と比べて述べよ。
++ リスト [ref-number lst-ts-array] の [code: xs] の型を [code: readonly (string \| number)\[\]] にすると何が起きるか。[math: \mathsf{Source}] と比べて述べよ。
 + 終了状態から待機状態に戻る遷移 [code: reset] を、リスト [ref-number lst-ts-transitions] に加えよ。
 + [code: Conn] の状態の説明を返す関数を、網羅の確かめ付きで書け。

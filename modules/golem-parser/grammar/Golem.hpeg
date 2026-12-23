@@ -108,6 +108,10 @@ inProse n = n >= proseBit
 %token SkippedExpr
 %token SkippedReserved
 %token RangeOp
+%token MathName
+%token MathText
+%token MathOpen
+%token MathClose
 
 %inline Sp
 %inline ES
@@ -163,6 +167,7 @@ inProse n = n >= proseBit
 %recover reserved SkipReserved
 %recover reserved_range SkipReserved
 %recover range_end SkipExpr
+%recover math_close SkipParagraph
 
 # Every label is safe (golem-parser ADR 0007): removing it does not change
 # the language. The check of peg-hs 7114641, with the improvements of peg-hs
@@ -201,6 +206,9 @@ inProse n = n >= proseBit
 %safe close
 # The same as the close of SplatArgument.
 %safe expr
+# root ADR 0784: NamedCommand does not read [math:, and BadBracket reads no
+# character, so no alternative goes on at the [ of a formula that fails.
+%safe math_close
 # The same as block, and for ProofComment: on an unclosed %%=, Comment fails
 # at the same place, which needs the two loops to be compared.
 %safe comment_close
@@ -382,7 +390,37 @@ ProofComment <- '%%=' (!'%%' !ParaEnd .)* ('%%')^comment_close { () }
 # ------------------------------------------------------------ commands
 
 InlineCommand(ind :: Int) :: ()
-InlineCommand <- LBr symbols:SymbolCommand Ident Arguments(symbols) ProseSlots(ind)? (Sp RBr)^close { () }
+InlineCommand <- MathCommand(ind) { () }
+               / NamedCommand(ind) { () }
+
+NamedCommand(ind :: Int) :: ()
+NamedCommand <- LBr !MathName symbols:SymbolCommand Ident Arguments(symbols) ProseSlots(ind)? (Sp RBr)^close { () }
+
+# A formula (root ADR 0784): the characters after the colon are TeX, up to
+# the ] that no [ of the TeX opens. Nothing else of Golem is read in them. A
+# group that does not close is not read, so that the label is thrown at its [.
+MathCommand(ind :: Int) :: ()
+MathCommand <- LBr MathName Sp Colon Sp MathBody(ind) (Sp RBr)^math_close { () }
+
+MathName :: ()
+MathName <- 'math' &(Sp ':') { () }
+
+MathBody(ind :: Int) :: ()
+MathBody <- (MathText / MathGroup(ind) / LineContinuation(ind))* { () }
+
+MathGroup(ind :: Int) :: ()
+MathGroup <- MathOpen MathBody(ind) MathClose { () }
+
+# The spaces before a ] are not read, but the one right after a backslash,
+# a command of TeX, is.
+MathText :: ()
+MathText <- ('\\' [ \t] / ![ \t\[\]\n] !'\r\n' . / [ \t]+ !']')+ { () }
+
+MathOpen :: ()
+MathOpen <- '[' { () }
+
+MathClose :: ()
+MathClose <- Sp ']' { () }
 
 LBr :: ()
 LBr <- '[' { () }

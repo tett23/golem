@@ -3,17 +3,17 @@
 
 ## 述語と変数
 
-第 [ref-number ch-prop] 章では、命題を真か偽かの値としてだけ扱い、その中身には立ち入らなかった。しかし数学の主張の多くは「どの $x$ についても」や「ある $x$ があって」という形をしており、命題論理だけでは書き表せない。この章では、命題の内側にある変数とその範囲を扱う道具を用意する。
+第 [ref-number ch-prop] 章では、命題を真か偽かの値としてだけ扱い、その中身には立ち入らなかった。しかし数学の主張の多くは「どの [math: x] についても」や「ある [math: x] があって」という形をしており、命題論理だけでは書き表せない。この章では、命題の内側にある変数とその範囲を扱う道具を用意する。
 
-「$x$ は偶数である」という主張は、$x$ に $4$ を入れれば真の命題になり、$7$ を入れれば偽の命題になる。このように、変数を含み、変数に値を入れるたびに命題になる主張を[strong: 述語]という。述語を $P(x)$ のように変数を添えて書く。変数が二つ以上あってもよく、たとえば $x < y$ は二つの変数の述語 $L(x, y)$ とみなせる。
+「[math: x] は偶数である」という主張は、[math: x] に [math: 4] を入れれば真の命題になり、[math: 7] を入れれば偽の命題になる。このように、変数を含み、変数に値を入れるたびに命題になる主張を[strong: 述語]という。述語を [math: P(x)] のように変数を添えて書く。変数が二つ以上あってもよく、たとえば [math: x < y] は二つの変数の述語 [math: L(x, y)] とみなせる。
 
 @label def-pred-predicate
 @style definition
-集合 $X$ の各要素 $a$ に対して命題 $P(a)$ が定まっているとき、$P(x)$ を $X$ 上の[strong: 述語]という。$X$ を変数 $x$ の[strong: 範囲]（定義域）と呼ぶ。
+集合 [math: X] の各要素 [math: a] に対して命題 [math: P(a)] が定まっているとき、[math: P(x)] を [math: X] 上の[strong: 述語]という。[math: X] を変数 [math: x] の[strong: 範囲]（定義域）と呼ぶ。
 
-変数の範囲は、述語の真偽に関わる。「$x^{2} = 2$ となる $x$ がある」は、$x$ の範囲が実数全体なら真だが、有理数全体なら偽である。範囲を書き忘れると主張の意味が定まらないので、この本では範囲をいつも明示する。
+変数の範囲は、述語の真偽に関わる。「[math: x^{2} = 2] となる [math: x] がある」は、[math: x] の範囲が実数全体なら真だが、有理数全体なら偽である。範囲を書き忘れると主張の意味が定まらないので、この本では範囲をいつも明示する。
 
-述語どうしも、第 [ref-number ch-prop] 章の結合子で結べる。$P(x) \land Q(x)$ は、各 $a$ について命題 $P(a) \land Q(a)$ を与える述語である。
+述語どうしも、第 [ref-number ch-prop] 章の結合子で結べる。[math: P(x) \land Q(x)] は、各 [math: a] について命題 [math: P(a) \land Q(a)] を与える述語である。
 
 ## 全称量化子と存在量化子
 
@@ -22,18 +22,19 @@
 @label def-pred-quantifiers
 @style definition
 :::
-$P(x)$ を集合 $X$ 上の述語とする。
+[math: P(x)] を集合 [math: X] 上の述語とする。
 
-- $X$ のすべての要素 $a$ について $P(a)$ が真であるという命題を $\forall x \in X,\ P(x)$ と書き、「すべての $x \in X$ について $P(x)$」と読む。記号 $\forall$ を[strong: 全称量化子]という。
-- $X$ の少なくとも一つの要素 $a$ について $P(a)$ が真であるという命題を $\exists x \in X,\ P(x)$ と書き、「ある $x \in X$ について $P(x)$」と読む。記号 $\exists$ を[strong: 存在量化子]という。
+- [math: X] のすべての要素 [math: a] について [math: P(a)] が真であるという命題を [math: \forall x \in X,\ P(x)] と書き、「すべての [math: x \in X] について [math: P(x)]」と読む。記号 [math: \forall] を[strong: 全称量化子]という。
+- [math: X] の少なくとも一つの要素 [math: a] について [math: P(a)] が真であるという命題を [math: \exists x \in X,\ P(x)] と書き、「ある [math: x \in X] について [math: P(x)]」と読む。記号 [math: \exists] を[strong: 存在量化子]という。
 :::
 
 @label ex-pred-quantifiers
 @style example
-命題 $\forall x \in \mathbb{N},\ x \geq 0$ は真である。命題 $\exists x \in \mathbb{N},\ x + 1 = 0$ は偽であるが、範囲を整数に替えた $\exists x \in \mathbb{Z},\ x + 1 = 0$ は、$x = -1$ が満たすので真である。同じ述語でも、範囲によって真偽が変わる。
+命題 [math: \forall x \in \mathbb{N},\ x \geq 0] は真である。命題 [math: \exists x \in \mathbb{N},\ x + 1 = 0] は偽であるが、範囲を整数に替えた [math: \exists x \in \mathbb{Z},\ x + 1 = 0] は、[math: x = -1] が満たすので真である。同じ述語でも、範囲によって真偽が変わる。
 
-$X$ が有限集合 $\{a_1, \ldots, a_n\}$ のときは、量化子は結合子の繰り返しと同じである。
+[math: X] が有限集合 [math: \{a_1, \ldots, a_n\}] のときは、量化子は結合子の繰り返しと同じである。
 
+@math
 ```math
 \begin{align}
 \forall x \in X,\ P(x) &\leftrightarrow P(a_1) \land P(a_2) \land \cdots \land P(a_n) \label{eq-pred-finite-forall} \\
@@ -43,31 +44,32 @@ $X$ が有限集合 $\{a_1, \ldots, a_n\}$ のときは、量化子は結合子�
 
 量化子の働きは、無限集合の上でもこの「すべてについての連言」「どれかについての選言」の延長として理解すればよい。
 
-$X$ が空集合のときは注意が要る。要素が一つもないので、$\forall x \in X,\ P(x)$ は反例がなく真であり、$\exists x \in X,\ P(x)$ は満たす要素がなく偽である。全称の主張が空集合の上で真になることは、第 [ref-number ch-prop] 章で前件が偽の含意が真になったことと対応している。
+[math: X] が空集合のときは注意が要る。要素が一つもないので、[math: \forall x \in X,\ P(x)] は反例がなく真であり、[math: \exists x \in X,\ P(x)] は満たす要素がなく偽である。全称の主張が空集合の上で真になることは、第 [ref-number ch-prop] 章で前件が偽の含意が真になったことと対応している。
 
 ## 束縛変数と自由変数
 
-$\forall x \in \mathbb{R},\ x^{2} \geq 0$ という命題で、変数 $x$ は量化子によって「すべての値を動く」と指定されており、外から値を入れる余地がない。
+[math: \forall x \in \mathbb{R},\ x^{2} \geq 0] という命題で、変数 [math: x] は量化子によって「すべての値を動く」と指定されており、外から値を入れる余地がない。
 
 @label def-pred-bound
 @style definition
-論理式の中で、量化子 $\forall x$ や $\exists x$ の作用の及ぶ範囲に現れる $x$ を[strong: 束縛変数]という。束縛されていない変数を[strong: 自由変数]という。自由変数を持たない論理式が命題である。
+論理式の中で、量化子 [math: \forall x] や [math: \exists x] の作用の及ぶ範囲に現れる [math: x] を[strong: 束縛変数]という。束縛されていない変数を[strong: 自由変数]という。自由変数を持たない論理式が命題である。
 
-束縛変数は、別の文字に取り替えても意味が変わらない。$\forall x \in \mathbb{R},\ x^{2} \geq 0$ と $\forall t \in \mathbb{R},\ t^{2} \geq 0$ は同じ命題である。和の記号 $\sum_{k=0}^{n} k$ の $k$ や、積分 $\int_0^1 x \, dx$ の $x$ も同じ性質を持つ。
+束縛変数は、別の文字に取り替えても意味が変わらない。[math: \forall x \in \mathbb{R},\ x^{2} \geq 0] と [math: \forall t \in \mathbb{R},\ t^{2} \geq 0] は同じ命題である。和の記号 [math: \sum_{k=0}^{n} k] の [math: k] や、積分 [math: \int_0^1 x \, dx] の [math: x] も同じ性質を持つ。
 
 @label ex-pred-free
 @style example
 :::
-$\exists y \in \mathbb{Z},\ x = 2y$ という論理式で、$y$ は束縛変数、$x$ は自由変数である。この論理式は「$x$ は偶数である」という $x$ についての述語であり、$x$ に値を入れて初めて真偽が決まる。これに全称量化子をつけた
+[math: \exists y \in \mathbb{Z},\ x = 2y] という論理式で、[math: y] は束縛変数、[math: x] は自由変数である。この論理式は「[math: x] は偶数である」という [math: x] についての述語であり、[math: x] に値を入れて初めて真偽が決まる。これに全称量化子をつけた
 
+@math
 ```math
 \forall x \in \mathbb{Z},\ \exists y \in \mathbb{Z},\ x = 2y
 ```
 
-は自由変数を持たない命題であり、$x = 1$ が反例になるので偽である。
+は自由変数を持たない命題であり、[math: x = 1] が反例になるので偽である。
 :::
 
-束縛変数の名前を取り替えるときは、自由変数と同じ文字を選んではならない。上の例で $y$ を $x$ に取り替えると $\exists x \in \mathbb{Z},\ x = 2x$ となり、もとの述語とは無関係な偽の命題になってしまう。
+束縛変数の名前を取り替えるときは、自由変数と同じ文字を選んではならない。上の例で [math: y] を [math: x] に取り替えると [math: \exists x \in \mathbb{Z},\ x = 2x] となり、もとの述語とは無関係な偽の命題になってしまう。
 
 ## 量化子の否定
 
@@ -76,35 +78,39 @@ $\exists y \in \mathbb{Z},\ x = 2y$ という論理式で、$y$ は束縛変数�
 @label thm-pred-negation
 @style theorem
 :::
-$P(x)$ を集合 $X$ 上の述語とすると、次が成り立つ。
+[math: P(x)] を集合 [math: X] 上の述語とすると、次が成り立つ。
 
+@math
 ```math
 \neg \bigl(\forall x \in X,\ P(x)\bigr) \leftrightarrow \exists x \in X,\ \neg P(x) \label{eq-pred-neg-forall}
 ```
 
+@math
 ```math
 \neg \bigl(\exists x \in X,\ P(x)\bigr) \leftrightarrow \forall x \in X,\ \neg P(x) \label{eq-pred-neg-exists}
 ```
 :::
 
 @style proof
-$\forall x \in X,\ P(x)$ が偽であるとは、$P(a)$ が偽になる $a \in X$ が少なくとも一つあること、すなわち $\neg P(a)$ が真になる $a$ があることである。これは式 [ref-number eq-pred-neg-forall] の右辺にほかならない。式 [ref-number eq-pred-neg-exists] も同じように示せるし、式 [ref-number eq-pred-neg-forall] の $P(x)$ を $\neg P(x)$ に置き換えて両辺を否定し、二重否定の法則を使っても得られる。
+[math: \forall x \in X,\ P(x)] が偽であるとは、[math: P(a)] が偽になる [math: a \in X] が少なくとも一つあること、すなわち [math: \neg P(a)] が真になる [math: a] があることである。これは式 [ref-number eq-pred-neg-forall] の右辺にほかならない。式 [ref-number eq-pred-neg-exists] も同じように示せるし、式 [ref-number eq-pred-neg-forall] の [math: P(x)] を [math: \neg P(x)] に置き換えて両辺を否定し、二重否定の法則を使っても得られる。
 
-$X$ が有限のときは、定理 [ref-number thm-pred-negation] は式 [ref-number eq-pred-finite-forall] と式 [ref-number eq-pred-finite-exists] に第 [ref-number ch-prop] 章のド・モルガンの法則を当てはめたものになる。量化子の否定は、ド・モルガンの法則を無限個の項に広げたものとみなせる。
+[math: X] が有限のときは、定理 [ref-number thm-pred-negation] は式 [ref-number eq-pred-finite-forall] と式 [ref-number eq-pred-finite-exists] に第 [ref-number ch-prop] 章のド・モルガンの法則を当てはめたものになる。量化子の否定は、ド・モルガンの法則を無限個の項に広げたものとみなせる。
 
-量化子が何重にも重なっていても、外側から一つずつ否定を内側へ送ればよい。否定が量化子を通り抜けるたびに、$\forall$ と $\exists$ が入れ替わる。
+量化子が何重にも重なっていても、外側から一つずつ否定を内側へ送ればよい。否定が量化子を通り抜けるたびに、[math: \forall] と [math: \exists] が入れ替わる。
 
 @label ex-pred-unbounded
 @style example
 :::
-実数列 $(a_n)$ が上に有界であるとは、次が成り立つことである。
+実数列 [math: (a_n)] が上に有界であるとは、次が成り立つことである。
 
+@math
 ```math
 \exists M \in \mathbb{R},\ \forall n \in \mathbb{N},\ a_n \leq M
 ```
 
 その否定は、量化子を順に入れ替えて次のように求められる。
 
+@math
 ```math
 \begin{align*}
 &\neg \bigl(\exists M \in \mathbb{R},\ \forall n \in \mathbb{N},\ a_n \leq M\bigr) \\
@@ -113,16 +119,17 @@ $X$ が有限のときは、定理 [ref-number thm-pred-negation] は式 [ref-nu
 \end{align*}
 ```
 
-すなわち、どんな $M$ を選んでも、それを超える項がある。これが「上に有界でない」ことの意味である。
+すなわち、どんな [math: M] を選んでも、それを超える項がある。これが「上に有界でない」ことの意味である。
 :::
 
-量化子と結合子の関係も調べておく。有限集合の上では、式 [ref-number eq-pred-finite-forall] により $\forall$ は連言の繰り返しなので、$\forall$ と $\land$ は相性がよい。同じ理由で $\exists$ と $\lor$ も相性がよい。
+量化子と結合子の関係も調べておく。有限集合の上では、式 [ref-number eq-pred-finite-forall] により [math: \forall] は連言の繰り返しなので、[math: \forall] と [math: \land] は相性がよい。同じ理由で [math: \exists] と [math: \lor] も相性がよい。
 
 @label prop-pred-distribute
 @style proposition
 :::
-$P(x)$, $Q(x)$ を $X$ 上の述語とすると、次が成り立つ。
+[math: P(x)], [math: Q(x)] を [math: X] 上の述語とすると、次が成り立つ。
 
+@math
 ```math
 \begin{align}
 \forall x \in X,\ \bigl(P(x) \land Q(x)\bigr) &\leftrightarrow \bigl(\forall x \in X,\ P(x)\bigr) \land \bigl(\forall x \in X,\ Q(x)\bigr) \label{eq-pred-forall-and} \\
@@ -130,43 +137,47 @@ $P(x)$, $Q(x)$ を $X$ 上の述語とすると、次が成り立つ。
 \end{align}
 ```
 
-$\forall$ と $\lor$、$\exists$ と $\land$ の組では、同じ形の同値は一般には成り立たず、片方の向きの含意しか成り立たない。
+[math: \forall] と [math: \lor]、[math: \exists] と [math: \land] の組では、同じ形の同値は一般には成り立たず、片方の向きの含意しか成り立たない。
 :::
 
 @style proof
-式 [ref-number eq-pred-forall-and] を示す。左辺が真なら、任意の $a \in X$ について $P(a) \land Q(a)$ が真なので、$P(a)$ も $Q(a)$ も真である。よって右辺の二つの全称命題はともに真である。逆に右辺が真なら、任意の $a$ について $P(a)$ と $Q(a)$ がともに真なので、左辺も真である。式 [ref-number eq-pred-exists-or] は、両辺の否定を定理 [ref-number thm-pred-negation] で書き直すと式 [ref-number eq-pred-forall-and] の形になることから従う。
+式 [ref-number eq-pred-forall-and] を示す。左辺が真なら、任意の [math: a \in X] について [math: P(a) \land Q(a)] が真なので、[math: P(a)] も [math: Q(a)] も真である。よって右辺の二つの全称命題はともに真である。逆に右辺が真なら、任意の [math: a] について [math: P(a)] と [math: Q(a)] がともに真なので、左辺も真である。式 [ref-number eq-pred-exists-or] は、両辺の否定を定理 [ref-number thm-pred-negation] で書き直すと式 [ref-number eq-pred-forall-and] の形になることから従う。
 
-一方向しか成り立たない例を挙げる。$X = \mathbb{Z}$ とし、$P(x)$ を「$x$ は偶数である」、$Q(x)$ を「$x$ は奇数である」とする。どの整数も偶数か奇数なので $\forall x \in \mathbb{Z},\ (P(x) \lor Q(x))$ は真だが、すべての整数が偶数というわけでも、すべてが奇数というわけでもないので、$(\forall x \in \mathbb{Z},\ P(x)) \lor (\forall x \in \mathbb{Z},\ Q(x))$ は偽である。また、偶数も奇数もあるので $(\exists x \in \mathbb{Z},\ P(x)) \land (\exists x \in \mathbb{Z},\ Q(x))$ は真だが、偶数かつ奇数である整数はないので $\exists x \in \mathbb{Z},\ (P(x) \land Q(x))$ は偽である。
+一方向しか成り立たない例を挙げる。[math: X = \mathbb{Z}] とし、[math: P(x)] を「[math: x] は偶数である」、[math: Q(x)] を「[math: x] は奇数である」とする。どの整数も偶数か奇数なので [math: \forall x \in \mathbb{Z},\ (P(x) \lor Q(x))] は真だが、すべての整数が偶数というわけでも、すべてが奇数というわけでもないので、[math: (\forall x \in \mathbb{Z},\ P(x)) \lor (\forall x \in \mathbb{Z},\ Q(x))] は偽である。また、偶数も奇数もあるので [math: (\exists x \in \mathbb{Z},\ P(x)) \land (\exists x \in \mathbb{Z},\ Q(x))] は真だが、偶数かつ奇数である整数はないので [math: \exists x \in \mathbb{Z},\ (P(x) \land Q(x))] は偽である。
 
 ## 量化子の順序
 
-同じ種類の量化子どうしは、順序を入れ替えてもよい。たとえば次の二つは、どちらも「すべての組 $(x, y)$ で $P(x, y)$ が成り立つ」を意味する。
+同じ種類の量化子どうしは、順序を入れ替えてもよい。たとえば次の二つは、どちらも「すべての組 [math: (x, y)] で [math: P(x, y)] が成り立つ」を意味する。
 
+@math
 ```math
 \forall x \in X,\ \forall y \in Y,\ P(x, y) \qquad \forall y \in Y,\ \forall x \in X,\ P(x, y)
 ```
 
-$\exists$ どうしも同じである。しかし、$\forall$ と $\exists$ を入れ替えると意味が変わる。
+[math: \exists] どうしも同じである。しかし、[math: \forall] と [math: \exists] を入れ替えると意味が変わる。
 
 @label ex-pred-order
 @style example
 :::
 次の二つの命題を比べる。
 
+@math
 ```math
 \forall x \in \mathbb{R},\ \exists y \in \mathbb{R},\ y > x \label{eq-pred-forall-exists}
 ```
 
+@math
 ```math
 \exists y \in \mathbb{R},\ \forall x \in \mathbb{R},\ y > x \label{eq-pred-exists-forall}
 ```
 
-式 [ref-number eq-pred-forall-exists] は「どの実数にも、それより大きい実数がある」と述べており、$y = x + 1$ を選べばよいので真である。式 [ref-number eq-pred-exists-forall] は「すべての実数より大きい実数がある」と述べており、偽である。$y$ をどう選んでも $x = y$ が反例になるからである。
+式 [ref-number eq-pred-forall-exists] は「どの実数にも、それより大きい実数がある」と述べており、[math: y = x + 1] を選べばよいので真である。式 [ref-number eq-pred-exists-forall] は「すべての実数より大きい実数がある」と述べており、偽である。[math: y] をどう選んでも [math: x = y] が反例になるからである。
 :::
 
-違いは、$y$ を選ぶときに $x$ を見てよいかどうかにある。$\forall x\ \exists y$ では、先に $x$ が与えられ、それに応じて $y$ を選ぶ。$\exists y\ \forall x$ では、$y$ を先に一つ決め、どの $x$ が来ても同じ $y$ で通さなければならない。図 [ref-number fig-pred-order] はこの違いを模式的に描いたものである。
+違いは、[math: y] を選ぶときに [math: x] を見てよいかどうかにある。[math: \forall x\ \exists y] では、先に [math: x] が与えられ、それに応じて [math: y] を選ぶ。[math: \exists y\ \forall x] では、[math: y] を先に一つ決め、どの [math: x] が来ても同じ [math: y] で通さなければならない。図 [ref-number fig-pred-order] はこの違いを模式的に描いたものである。
 
 @label fig-pred-order
+@math
 ```tikz caption="量化子の順序と、選ぶ値の依存関係" alt="左は forall x exists y の場合で、三つの x のそれぞれから別々の y へ矢印が出ている。右は exists y forall x の場合で、三つの x がすべて一つの y へ矢印でつながっている。"
 \foreach \i in {0,1,2} {
   \node at (0,\i) {$x_{\i}$};
@@ -182,13 +193,14 @@ $\exists$ どうしも同じである。しかし、$\forall$ と $\exists$ を�
 \node at (6,-0.9) {$\exists y\ \forall x$};
 ```
 
-一般に、$\exists y\ \forall x$ の形から $\forall x\ \exists y$ の形は導けるが、逆は導けない。
+一般に、[math: \exists y\ \forall x] の形から [math: \forall x\ \exists y] の形は導けるが、逆は導けない。
 
 @label prop-pred-swap
 @style proposition
 :::
-$x \in X$ と $y \in Y$ についての述語 $P(x, y)$ に対し、次の含意が成り立つ。
+[math: x \in X] と [math: y \in Y] についての述語 [math: P(x, y)] に対し、次の含意が成り立つ。
 
+@math
 ```math
 \bigl(\exists y \in Y,\ \forall x \in X,\ P(x, y)\bigr) \to \bigl(\forall x \in X,\ \exists y \in Y,\ P(x, y)\bigr) \label{eq-pred-swap}
 ```
@@ -197,33 +209,36 @@ $x \in X$ と $y \in Y$ についての述語 $P(x, y)$ に対し、次の含意
 :::
 
 @style proof
-左辺が真であるとする。すると、ある $b \in Y$ があって、すべての $x \in X$ について $P(x, b)$ が成り立つ。任意の $a \in X$ をとると $P(a, b)$ が真なので、$y = b$ が $\exists y \in Y,\ P(a, y)$ を満たす。$a$ は任意だったので、右辺も真である。逆が成り立たないことは、例 [ref-number ex-pred-order] が示している。
+左辺が真であるとする。すると、ある [math: b \in Y] があって、すべての [math: x \in X] について [math: P(x, b)] が成り立つ。任意の [math: a \in X] をとると [math: P(a, b)] が真なので、[math: y = b] が [math: \exists y \in Y,\ P(a, y)] を満たす。[math: a] は任意だったので、右辺も真である。逆が成り立たないことは、例 [ref-number ex-pred-order] が示している。
 
-量化子の順序の違いがはっきり表れるのが、解析学の連続性の定義である。関数 $f \colon \mathbb{R} \to \mathbb{R}$ が点 $a$ で連続であるとは、次が成り立つことをいう。
+量化子の順序の違いがはっきり表れるのが、解析学の連続性の定義である。関数 [math: f \colon \mathbb{R} \to \mathbb{R}] が点 [math: a] で連続であるとは、次が成り立つことをいう。
 
+@math
 ```math
 \forall \varepsilon > 0,\ \exists \delta > 0,\ \forall x \in \mathbb{R},\ \bigl(\lvert x - a \rvert < \delta \to \lvert f(x) - f(a) \rvert < \varepsilon\bigr) \label{eq-pred-continuity}
 ```
 
-ここでは $\delta$ を $\varepsilon$ に応じて選んでよい。$\exists \delta$ を $\forall \varepsilon$ の前に出すと、ひとつの $\delta$ がどの $\varepsilon$ にも通用することになり、$\lvert x - a \rvert < \delta$ ならば $f(x) = f(a)$ という、まったく別の強い主張になる。
+ここでは [math: \delta] を [math: \varepsilon] に応じて選んでよい。[math: \exists \delta] を [math: \forall \varepsilon] の前に出すと、ひとつの [math: \delta] がどの [math: \varepsilon] にも通用することになり、[math: \lvert x - a \rvert < \delta] ならば [math: f(x) = f(a)] という、まったく別の強い主張になる。
 
-$f$ がすべての点で連続であるとは、式 [ref-number eq-pred-continuity] の前に $\forall a \in \mathbb{R}$ を置いた命題が成り立つことである。同じ種類の量化子は入れ替えられるので、これは $\forall \varepsilon\ \forall a\ \exists \delta\ \forall x$ の形に書ける。ここで $\exists \delta$ と $\forall a$ の順序を入れ替えたものが、[strong: 一様連続]の定義である。
+[math: f] がすべての点で連続であるとは、式 [ref-number eq-pred-continuity] の前に [math: \forall a \in \mathbb{R}] を置いた命題が成り立つことである。同じ種類の量化子は入れ替えられるので、これは [math: \forall \varepsilon\ \forall a\ \exists \delta\ \forall x] の形に書ける。ここで [math: \exists \delta] と [math: \forall a] の順序を入れ替えたものが、[strong: 一様連続]の定義である。
 
+@math
 ```math
 \forall \varepsilon > 0,\ \exists \delta > 0,\ \forall a, x \in \mathbb{R},\ \bigl(\lvert x - a \rvert < \delta \to \lvert f(x) - f(a) \rvert < \varepsilon\bigr) \label{eq-pred-uniform}
 ```
 
-各点での連続性では $\delta$ を $\varepsilon$ と $a$ の両方に応じて選んでよいが、一様連続性では $a$ によらない $\delta$ を選ばなければならない。命題 [ref-number prop-pred-swap] と同じ理由で、一様連続な関数はすべての点で連続である。逆は成り立たない。たとえば $f(x) = x^{2}$ はすべての点で連続だが、$\lvert x^{2} - a^{2} \rvert = \lvert x - a \rvert \lvert x + a \rvert$ なので、$\lvert x - a \rvert$ を小さく抑えても $a$ が大きいと差はいくらでも大きくなり、一様連続ではない。
+各点での連続性では [math: \delta] を [math: \varepsilon] と [math: a] の両方に応じて選んでよいが、一様連続性では [math: a] によらない [math: \delta] を選ばなければならない。命題 [ref-number prop-pred-swap] と同じ理由で、一様連続な関数はすべての点で連続である。逆は成り立たない。たとえば [math: f(x) = x^{2}] はすべての点で連続だが、[math: \lvert x^{2} - a^{2} \rvert = \lvert x - a \rvert \lvert x + a \rvert] なので、[math: \lvert x - a \rvert] を小さく抑えても [math: a] が大きいと差はいくらでも大きくなり、一様連続ではない。
 
 ## 制限つき量化と一意存在
 
-これまで $\forall x \in X$ のように、量化子に変数の範囲を書き添えてきた。範囲をさらに条件で絞りたいときは、含意と連言を使う。
+これまで [math: \forall x \in X] のように、量化子に変数の範囲を書き添えてきた。範囲をさらに条件で絞りたいときは、含意と連言を使う。
 
 @label def-pred-restricted
 @style definition
 :::
-$P(x)$ と $Q(x)$ を $X$ 上の述語とする。「$P(x)$ を満たすすべての $x \in X$ について $Q(x)$」と「$P(x)$ を満たすある $x \in X$ について $Q(x)$」を、それぞれ次の論理式で表す。
+[math: P(x)] と [math: Q(x)] を [math: X] 上の述語とする。「[math: P(x)] を満たすすべての [math: x \in X] について [math: Q(x)]」と「[math: P(x)] を満たすある [math: x \in X] について [math: Q(x)]」を、それぞれ次の論理式で表す。
 
+@math
 ```math
 \begin{align*}
 &\forall x \in X,\ \bigl(P(x) \to Q(x)\bigr) \\
@@ -231,13 +246,14 @@ $P(x)$ と $Q(x)$ を $X$ 上の述語とする。「$P(x)$ を満たすすべ�
 \end{align*}
 ```
 
-これらを[strong: 制限つき量化]という。$P(x)$ が $x > 0$ のような短い条件のときは、$\forall x > 0$ や $\exists x > 0$ のように略記する。
+これらを[strong: 制限つき量化]という。[math: P(x)] が [math: x > 0] のような短い条件のときは、[math: \forall x > 0] や [math: \exists x > 0] のように略記する。
 :::
 
-全称では含意、存在では連言を使う点に注意する。たとえば「正の実数はすべて平方根を持つ」は $\forall x \in \mathbb{R},\ (x > 0 \to \exists y \in \mathbb{R},\ y^{2} = x)$ と書ける。式 [ref-number eq-pred-continuity] の $\forall \varepsilon > 0$ も、$\forall \varepsilon \in \mathbb{R},\ (\varepsilon > 0 \to \cdots)$ の略記である。ここで全称に連言を使うと、正でない $\varepsilon$ にも結論を課してしまい、意味が変わる。
+全称では含意、存在では連言を使う点に注意する。たとえば「正の実数はすべて平方根を持つ」は [math: \forall x \in \mathbb{R},\ (x > 0 \to \exists y \in \mathbb{R},\ y^{2} = x)] と書ける。式 [ref-number eq-pred-continuity] の [math: \forall \varepsilon > 0] も、[math: \forall \varepsilon \in \mathbb{R},\ (\varepsilon > 0 \to \cdots)] の略記である。ここで全称に連言を使うと、正でない [math: \varepsilon] にも結論を課してしまい、意味が変わる。
 
 制限つき量化の否定も、定理 [ref-number thm-pred-negation] と第 [ref-number ch-prop] 章の含意の否定の法則から求まる。
 
+@math
 ```math
 \begin{align}
 \neg \bigl(\forall x \in X,\ (P(x) \to Q(x))\bigr) &\leftrightarrow \exists x \in X,\ \neg (P(x) \to Q(x)) \notag \\
@@ -245,15 +261,16 @@ $P(x)$ と $Q(x)$ を $X$ 上の述語とする。「$P(x)$ を満たすすべ�
 \end{align}
 ```
 
-式 [ref-number eq-pred-neg-restricted] より、「$P$ を満たすものはすべて $Q$ を満たす」の否定は「$P$ を満たすのに $Q$ を満たさないものがある」である。この $x$ を[strong: 反例]という。
+式 [ref-number eq-pred-neg-restricted] より、「[math: P] を満たすものはすべて [math: Q] を満たす」の否定は「[math: P] を満たすのに [math: Q] を満たさないものがある」である。この [math: x] を[strong: 反例]という。
 
 「ちょうど一つある」という主張もよく使う。
 
 @label def-pred-unique
 @style definition
 :::
-$\exists ! x \in X,\ P(x)$ を、次の論理式の略記とし、「$P(x)$ を満たす $x \in X$ がただ一つある」と読む。
+[math: \exists ! x \in X,\ P(x)] を、次の論理式の略記とし、「[math: P(x)] を満たす [math: x \in X] がただ一つある」と読む。
 
+@math
 ```math
 \exists x \in X,\ \bigl(P(x) \land \forall y \in X,\ (P(y) \to y = x)\bigr) \label{eq-pred-unique}
 ```
@@ -261,15 +278,16 @@ $\exists ! x \in X,\ P(x)$ を、次の論理式の略記とし、「$P(x)$ を�
 これを[strong: 一意存在]という。
 :::
 
-式 [ref-number eq-pred-unique] は、存在する（$P(x)$ を満たす $x$ がある）ことと、一意である（$P$ を満たすものはどれもその $x$ に等しい）ことを合わせたものである。証明では、この二つを別々に示すことが多い。
+式 [ref-number eq-pred-unique] は、存在する（[math: P(x)] を満たす [math: x] がある）ことと、一意である（[math: P] を満たすものはどれもその [math: x] に等しい）ことを合わせたものである。証明では、この二つを別々に示すことが多い。
 
 一意存在が成り立たない場合は二通りある。満たすものが一つもない場合と、満たすものが二つ以上ある場合である。
 
 @label prop-pred-not-unique
 @style proposition
 :::
-$X$ 上の述語 $P(x)$ について、次が成り立つ。
+[math: X] 上の述語 [math: P(x)] について、次が成り立つ。
 
+@math
 ```math
 \begin{align}
 &\neg \bigl(\exists ! x \in X,\ P(x)\bigr) \notag \\
@@ -281,24 +299,26 @@ $X$ 上の述語 $P(x)$ について、次が成り立つ。
 :::
 
 @style proof
-式 [ref-number eq-pred-unique] の否定を、定理 [ref-number thm-pred-negation] と第 [ref-number ch-prop] 章の法則で変形する。外側の $\exists x$ を $\forall x$ に替えると、すべての $x$ について $\neg P(x) \lor \exists y \in X,\ (P(y) \land y \neq x)$ が成り立つことになる。$P(x)$ を満たす $x$ が一つもなければ右辺の第一の選言肢が成り立つ。そうでなければ $P(a)$ を満たす $a$ をとると、$P(b)$ と $b \neq a$ を満たす $b$ があるので、第二の選言肢が成り立つ。逆向きも、二つの場合それぞれで左辺の否定する論理式が偽になることを確かめればよい。
+式 [ref-number eq-pred-unique] の否定を、定理 [ref-number thm-pred-negation] と第 [ref-number ch-prop] 章の法則で変形する。外側の [math: \exists x] を [math: \forall x] に替えると、すべての [math: x] について [math: \neg P(x) \lor \exists y \in X,\ (P(y) \land y \neq x)] が成り立つことになる。[math: P(x)] を満たす [math: x] が一つもなければ右辺の第一の選言肢が成り立つ。そうでなければ [math: P(a)] を満たす [math: a] をとると、[math: P(b)] と [math: b \neq a] を満たす [math: b] があるので、第二の選言肢が成り立つ。逆向きも、二つの場合それぞれで左辺の否定する論理式が偽になることを確かめればよい。
 
 @label ex-pred-unique
 @style example
-$\exists ! x \in \mathbb{R},\ 2x + 1 = 5$ は真である。$x = 2$ が満たし、$2y + 1 = 5$ なら $y = 2$ だからである。一方、$\exists ! x \in \mathbb{R},\ x^{2} = 1$ は偽である。$x = 1$ と $x = -1$ がともに満たすので、存在はするが一意ではない。
+[math: \exists ! x \in \mathbb{R},\ 2x + 1 = 5] は真である。[math: x = 2] が満たし、[math: 2y + 1 = 5] なら [math: y = 2] だからである。一方、[math: \exists ! x \in \mathbb{R},\ x^{2} = 1] は偽である。[math: x = 1] と [math: x = -1] がともに満たすので、存在はするが一意ではない。
 
 ## 数学の文の記号化
 
 日本語で書かれた数学の主張を論理式に直すと、何を示せばよいか、否定が何かが明確になる。ここでいくつかの例を挙げる。
 
-整数 $a$, $b$ について、$a$ が $b$ を割り切ることを $a \mid b$ と書く。これは次の論理式の略記である。
+整数 [math: a], [math: b] について、[math: a] が [math: b] を割り切ることを [math: a \mid b] と書く。これは次の論理式の略記である。
 
+@math
 ```math
 a \mid b \leftrightarrow \exists k \in \mathbb{Z},\ b = ak
 ```
 
-この記号を使うと、「$p$ は素数である」という述語 $\operatorname{Prime}(p)$ を、自然数 $p$ について次のように定義できる。
+この記号を使うと、「[math: p] は素数である」という述語 [math: \operatorname{Prime}(p)] を、自然数 [math: p] について次のように定義できる。
 
+@math
 ```math
 \operatorname{Prime}(p) \leftrightarrow p \geq 2 \land \forall d \in \mathbb{N},\ \bigl(d \mid p \to (d = 1 \lor d = p)\bigr) \label{eq-pred-prime}
 ```
@@ -308,39 +328,44 @@ a \mid b \leftrightarrow \exists k \in \mathbb{Z},\ b = ak
 :::
 「どの自然数にも、それより大きい素数がある」は、次のように書ける。存在の制限つき量化なので、連言を使う。
 
+@math
 ```math
 \forall n \in \mathbb{N},\ \exists p \in \mathbb{N},\ \bigl(p > n \land \operatorname{Prime}(p)\bigr)
 ```
 
-「$2$ より大きい偶数はどれも素数でない」は、全称の制限つき量化なので、含意を使って次のように書ける。
+「[math: 2] より大きい偶数はどれも素数でない」は、全称の制限つき量化なので、含意を使って次のように書ける。
 
+@math
 ```math
 \forall n \in \mathbb{N},\ \bigl((n > 2 \land 2 \mid n) \to \neg \operatorname{Prime}(n)\bigr)
 ```
 
-「関数 $f \colon \mathbb{R} \to \mathbb{R}$ は最大値を持つ」は、次のように書ける。
+「関数 [math: f \colon \mathbb{R} \to \mathbb{R}] は最大値を持つ」は、次のように書ける。
 
+@math
 ```math
 \exists a \in \mathbb{R},\ \forall x \in \mathbb{R},\ f(x) \leq f(a) \label{eq-pred-maximum}
 ```
 
-この $a$ が最大値をとる点である。
+この [math: a] が最大値をとる点である。
 :::
 
 式 [ref-number eq-pred-maximum] の否定は、定理 [ref-number thm-pred-negation] を二回使って次のように求まる。
 
+@math
 ```math
 \forall a \in \mathbb{R},\ \exists x \in \mathbb{R},\ f(x) > f(a)
 ```
 
 すなわち、どの点をとっても、そこより値の大きい点がある。
 
-日本語の文には、量化子が表に出ないものも多い。「平方数は負でない」は「すべての平方数は負でない」という全称の主張であり、「$x^{2} - 2 = 0$ は解を持つ」は存在の主張である。記号化では、隠れた量化子と変数の範囲を補うことがいちばん大切である。
+日本語の文には、量化子が表に出ないものも多い。「平方数は負でない」は「すべての平方数は負でない」という全称の主張であり、「[math: x^{2} - 2 = 0] は解を持つ」は存在の主張である。記号化では、隠れた量化子と変数の範囲を補うことがいちばん大切である。
 
 ## 演習問題
 
 + 次の論理式の自由変数と束縛変数を答えよ。
 
+  @math
   ```math
   \begin{align*}
   &\text{(a)}\ \forall x \in \mathbb{R},\ x + y > 0 \\
@@ -350,28 +375,31 @@ a \mid b \leftrightarrow \exists k \in \mathbb{Z},\ b = ak
   ```
 + 次の命題の真偽を答えよ。
 
+  @math
   ```math
   \begin{align*}
   &\text{(a)}\ \forall x \in \mathbb{Z},\ \exists y \in \mathbb{Z},\ x + y = 0 & &\text{(b)}\ \exists y \in \mathbb{Z},\ \forall x \in \mathbb{Z},\ x + y = x \\
   &\text{(c)}\ \exists x \in \mathbb{N},\ \forall y \in \mathbb{N},\ x \leq y & &\text{(d)}\ \forall x \in \mathbb{N},\ \exists y \in \mathbb{N},\ y < x
   \end{align*}
   ```
-+ 次の命題の否定を、$\neg$ が述語の直前にだけ現れる形で書け。
++ 次の命題の否定を、[math: \neg] が述語の直前にだけ現れる形で書け。
 
+  @math
   ```math
   \begin{align*}
   &\text{(a)}\ \forall x \in \mathbb{R},\ \exists y \in \mathbb{R},\ (x < y \land y^{2} < x) \\
   &\text{(b)}\ \exists M \in \mathbb{R},\ \forall x \in \mathbb{R},\ \lvert f(x) \rvert \leq M
   \end{align*}
   ```
-+ 式 [ref-number eq-pred-continuity] の否定を書き、それが「$f$ は $a$ で連続でない」のどのような状況を表すかを言葉で説明せよ。
-+ 命題 [ref-number prop-pred-swap] の逆が一般には成り立たないことを、$X = Y = \{0, 1\}$ 上の述語 $P(x, y)$ を一つ作って示せ。
++ 式 [ref-number eq-pred-continuity] の否定を書き、それが「[math: f] は [math: a] で連続でない」のどのような状況を表すかを言葉で説明せよ。
++ 命題 [ref-number prop-pred-swap] の逆が一般には成り立たないことを、[math: X = Y = \{0, 1\}] 上の述語 [math: P(x, y)] を一つ作って示せ。
 + 命題 [ref-number prop-pred-distribute] で一方向だけ成り立つと述べた二つの含意について、それぞれどちら向きの含意が成り立つかを答え、それを証明せよ。
-+ 数列 $(a_n)$ が実数 $\alpha$ に収束するとは、次が成り立つことである。$(a_n)$ が $\alpha$ に収束しないことを記号で書け。
++ 数列 [math: (a_n)] が実数 [math: \alpha] に収束するとは、次が成り立つことである。[math: (a_n)] が [math: \alpha] に収束しないことを記号で書け。
 
+  @math
   ```math
   \forall \varepsilon > 0,\ \exists N \in \mathbb{N},\ \forall n \in \mathbb{N},\ \bigl(n \geq N \to \lvert a_n - \alpha \rvert < \varepsilon\bigr)
   ```
-+ 「ちょうど二つある」を表す論理式を、$\exists$, $\forall$, $=$ と結合子だけで書け。
++ 「ちょうど二つある」を表す論理式を、[math: \exists], [math: \forall], [math: =] と結合子だけで書け。
 + 次の文を記号化せよ。(a) すべての整数は偶数か奇数である。(b) 異なる二つの有理数の間には、必ず別の有理数がある。(c) 最大の自然数は存在しない。
-+ $f(x) = 2x$ で定まる関数 $f \colon \mathbb{R} \to \mathbb{R}$ が一様連続であることを、式 [ref-number eq-pred-uniform] に従って示せ。
++ [math: f(x) = 2x] で定まる関数 [math: f \colon \mathbb{R} \to \mathbb{R}] が一様連続であることを、式 [ref-number eq-pred-uniform] に従って示せ。

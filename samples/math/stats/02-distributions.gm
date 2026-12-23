@@ -5,27 +5,29 @@
 
 統計モデルは、データを確率変数の実現値と見なし、その確率変数がどの分布に従うかを仮定することから始まる。この章では、この本で使う代表的な分布を、形を図で確かめながら一通り紹介する。どの分布も、後の章で事前分布か尤度のどちらか、あるいは両方の役で再び現れる。
 
-標本空間の各結果に実数を対応させる関数 $X$ を[strong: 確率変数]という。$X$ のとりうる値が $0, 1, 2, \ldots$ のように飛び飛びなら離散型、区間の中の任意の値をとるなら連続型と呼ぶ。
+標本空間の各結果に実数を対応させる関数 [math: X] を[strong: 確率変数]という。[math: X] のとりうる値が [math: 0, 1, 2, \ldots] のように飛び飛びなら離散型、区間の中の任意の値をとるなら連続型と呼ぶ。
 
 @label def-dist-pmf-pdf
 @style definition
 :::
-離散型の確率変数 $X$ について、$p(x) = P(X = x)$ を $X$ の[strong: 確率質量関数]という。連続型の確率変数 $X$ について、すべての $a < b$ で次を満たす関数 $p(x) \ge 0$ を $X$ の[strong: 確率密度関数]という。
+離散型の確率変数 [math: X] について、[math: p(x) = P(X = x)] を [math: X] の[strong: 確率質量関数]という。連続型の確率変数 [math: X] について、すべての [math: a < b] で次を満たす関数 [math: p(x) \ge 0] を [math: X] の[strong: 確率密度関数]という。
 
+@math
 ```math
 P(a \le X \le b) = \int_a^b p(x)\, dx \label{eq-dist-density}
 ```
 :::
 
-この本では、質量関数と密度関数を区別せずに $p(x)$ と書き、まとめて「分布」と呼ぶことが多い。どちらの場合も、全体の和か積分は $1$ である。密度関数の値そのものは確率ではなく、$1$ を超えることもある。確率になるのは、式 [ref-number eq-dist-density] のように区間で積分した量である。
+この本では、質量関数と密度関数を区別せずに [math: p(x)] と書き、まとめて「分布」と呼ぶことが多い。どちらの場合も、全体の和か積分は [math: 1] である。密度関数の値そのものは確率ではなく、[math: 1] を超えることもある。確率になるのは、式 [ref-number eq-dist-density] のように区間で積分した量である。
 
 分布の位置とばらつきを要約する量が期待値と分散である。
 
 @label def-dist-moments
 @style definition
 :::
-確率変数 $X$ の[strong: 期待値]と[strong: 分散]を次で定める。離散型では積分を和に読み替える。
+確率変数 [math: X] の[strong: 期待値]と[strong: 分散]を次で定める。離散型では積分を和に読み替える。
 
+@math
 ```math
 \begin{align}
 \mathbb{E}[X] &= \int x\, p(x)\, dx \label{eq-dist-mean} \\
@@ -33,12 +35,12 @@ P(a \le X \le b) = \int_a^b p(x)\, dx \label{eq-dist-density}
 \end{align}
 ```
 
-分散の平方根 $\sqrt{\operatorname{Var}\lbrack X]}$ を[strong: 標準偏差]という。
+分散の平方根 [math: \sqrt{\operatorname{Var}[X]}] を[strong: 標準偏差]という。
 :::
 
-期待値は線形である。すなわち定数 $a$, $b$ について $\mathbb{E}\lbrack aX + b] = a\,\mathbb{E}\lbrack X] + b$ であり、二つの確率変数について $\mathbb{E}\lbrack X + Y] = \mathbb{E}\lbrack X] + \mathbb{E}\lbrack Y]$ が、独立かどうかによらず成り立つ。分散については $\operatorname{Var}\lbrack aX + b] = a^2 \operatorname{Var}\lbrack X]$ であり、$X$ と $Y$ が独立なら $\operatorname{Var}\lbrack X + Y] = \operatorname{Var}\lbrack X] + \operatorname{Var}\lbrack Y]$ となる。
+期待値は線形である。すなわち定数 [math: a], [math: b] について [math: \mathbb{E}[aX + b] = a\,\mathbb{E}[X] + b] であり、二つの確率変数について [math: \mathbb{E}[X + Y] = \mathbb{E}[X] + \mathbb{E}[Y]] が、独立かどうかによらず成り立つ。分散については [math: \operatorname{Var}[aX + b] = a^2 \operatorname{Var}[X]] であり、[math: X] と [math: Y] が独立なら [math: \operatorname{Var}[X + Y] = \operatorname{Var}[X] + \operatorname{Var}[Y]] となる。
 
-分布を表すときは、記号 $\sim$ を使って $X \sim \mathrm{Bin}(n, \theta)$ のように「$X$ は二項分布に従う」と書く。また、分布が未知の量 $\theta$ を含むことを強調するときは $p(x \mid \theta)$ と書く。この書き方は、ベイズ流で $\theta$ 自体を確率変数と見なすとき、文字どおりの条件付き分布の意味になる。
+分布を表すときは、記号 [math: \sim] を使って [math: X \sim \mathrm{Bin}(n, \theta)] のように「[math: X] は二項分布に従う」と書く。また、分布が未知の量 [math: \theta] を含むことを強調するときは [math: p(x \mid \theta)] と書く。この書き方は、ベイズ流で [math: \theta] 自体を確率変数と見なすとき、文字どおりの条件付き分布の意味になる。
 
 ## 離散型の分布
 
@@ -46,20 +48,22 @@ P(a \le X \le b) = \int_a^b p(x)\, dx \label{eq-dist-density}
 
 @label def-dist-bernoulli
 @style definition
-$0$ と $1$ の値をとり、$P(X = 1) = \theta$, $P(X = 0) = 1 - \theta$ となる分布を、成功確率 $\theta$ の[strong: ベルヌーイ分布]といい、$\mathrm{Bern}(\theta)$ と書く。質量関数は $p(x \mid \theta) = \theta^{x} (1 - \theta)^{1 - x}$ である。
+[math: 0] と [math: 1] の値をとり、[math: P(X = 1) = \theta], [math: P(X = 0) = 1 - \theta] となる分布を、成功確率 [math: \theta] の[strong: ベルヌーイ分布]といい、[math: \mathrm{Bern}(\theta)] と書く。質量関数は [math: p(x \mid \theta) = \theta^{x} (1 - \theta)^{1 - x}] である。
 
-硬貨を一回投げて表なら $1$、ウェブページの訪問者がボタンを押せば $1$、というように、成功か失敗かを記録したデータはベルヌーイ分布でモデル化できる。期待値は $\theta$、分散は $\theta(1 - \theta)$ である。
+硬貨を一回投げて表なら [math: 1]、ウェブページの訪問者がボタンを押せば [math: 1]、というように、成功か失敗かを記録したデータはベルヌーイ分布でモデル化できる。期待値は [math: \theta]、分散は [math: \theta(1 - \theta)] である。
 
-同じ $\theta$ を持つ独立なベルヌーイ試行を $n$ 回行い、成功の回数 $Y$ を数えると、二項分布が得られる。
+同じ [math: \theta] を持つ独立なベルヌーイ試行を [math: n] 回行い、成功の回数 [math: Y] を数えると、二項分布が得られる。
 
+@math
 ```math
 p(y \mid n, \theta) = \binom{n}{y} \theta^{y} (1 - \theta)^{n - y}, \qquad y = 0, 1, \ldots, n \label{eq-dist-binom}
 ```
 
-式 [ref-number eq-dist-binom] の分布を[strong: 二項分布] $\mathrm{Bin}(n, \theta)$ という。係数 $\binom{n}{y}$ は、$n$ 回のうちどの $y$ 回が成功だったかの並べ方の数である。$Y$ は $n$ 個の独立なベルヌーイ変数の和なので、期待値と分散はそれぞれ $n\theta$ と $n\theta(1 - \theta)$ になる。図 [ref-number fig-dist-binom] は $n = 10$ で $\theta$ を変えたときの質量関数である。$\theta = 0{.}5$ では左右対称で、$\theta$ が $0$ や $1$ に近づくと山が端に寄り、反対側に裾を引く。
+式 [ref-number eq-dist-binom] の分布を[strong: 二項分布] [math: \mathrm{Bin}(n, \theta)] という。係数 [math: \binom{n}{y}] は、[math: n] 回のうちどの [math: y] 回が成功だったかの並べ方の数である。[math: Y] は [math: n] 個の独立なベルヌーイ変数の和なので、期待値と分散はそれぞれ [math: n\theta] と [math: n\theta(1 - \theta)] になる。図 [ref-number fig-dist-binom] は [math: n = 10] で [math: \theta] を変えたときの質量関数である。[math: \theta = 0{.}5] では左右対称で、[math: \theta] が [math: 0] や [math: 1] に近づくと山が端に寄り、反対側に裾を引く。
 
 @label fig-dist-binom
-```tikz caption="二項分布 $\mathrm{Bin}(10, \theta)$ の質量関数" alt="0から10の各整数に三本ずつ縦棒が立ち、θ=0.2は左、0.5は中央、0.8は右に山がある"
+@math
+```tikz caption="二項分布 [math: \mathrm{Bin}(10, \theta)] の質量関数" alt="0から10の各整数に三本ずつ縦棒が立ち、θ=0.2は左、0.5は中央、0.8は右に山がある"
 \begin{axis}[xlabel=$y$, ylabel={$p(y)$}, xmin=-0.7, xmax=10.7, ymin=0, ymax=0.52, width=11cm, height=6.4cm, xtick={0,1,2,3,4,5,6,7,8,9,10}, ytick={0,0.1,0.2,0.3,0.4}, yticklabels={$0$, $0{.}1$, $0{.}2$, $0{.}3$, $0{.}4$}, legend pos=north east]
 \addplot[blue, draw=none, mark=*] coordinates {(-0.22,0.1074) (0.78,0.2684) (1.78,0.302) (2.78,0.2013) (3.78,0.0881) (4.78,0.0264) (5.78,0.0055) (6.78,0.0008) (7.78,0.0001) (8.78,0) (9.78,0)};
 \addplot[red, draw=none, mark=square*] coordinates {(0,0.001) (1,0.0098) (2,0.0439) (3,0.1172) (4,0.2051) (5,0.2461) (6,0.2051) (7,0.1172) (8,0.0439) (9,0.0098) (10,0.001)};
@@ -105,12 +109,13 @@ p(y \mid n, \theta) = \binom{n}{y} \theta^{y} (1 - \theta)^{n - y}, \qquad y = 0
 
 @label def-dist-poisson
 @style definition
-$0, 1, 2, \ldots$ の値をとり、$p(y \mid \lambda) = \lambda^{y} e^{-\lambda} / y!$ となる分布を、強度 $\lambda > 0$ の[strong: ポアソン分布]といい、$\mathrm{Pois}(\lambda)$ と書く。
+[math: 0, 1, 2, \ldots] の値をとり、[math: p(y \mid \lambda) = \lambda^{y} e^{-\lambda} / y!] となる分布を、強度 [math: \lambda > 0] の[strong: ポアソン分布]といい、[math: \mathrm{Pois}(\lambda)] と書く。
 
-ポアソン分布の期待値と分散は、どちらも $\lambda$ に等しい。図 [ref-number fig-dist-poisson] から分かるように、$\lambda$ が小さいと $0$ の近くに偏った形になり、$\lambda$ が大きくなるにつれて対称な釣鐘形に近づく。
+ポアソン分布の期待値と分散は、どちらも [math: \lambda] に等しい。図 [ref-number fig-dist-poisson] から分かるように、[math: \lambda] が小さいと [math: 0] の近くに偏った形になり、[math: \lambda] が大きくなるにつれて対称な釣鐘形に近づく。
 
 @label fig-dist-poisson
-```tikz caption="ポアソン分布 $\mathrm{Pois}(\lambda)$ の質量関数" alt="λ=1は0と1に高い棒、λ=3は3付近、λ=6は6付近に山がある三組の縦棒"
+@math
+```tikz caption="ポアソン分布 [math: \mathrm{Pois}(\lambda)] の質量関数" alt="λ=1は0と1に高い棒、λ=3は3付近、λ=6は6付近に山がある三組の縦棒"
 \begin{axis}[xlabel=$y$, ylabel={$p(y)$}, xmin=-0.7, xmax=14.7, ymin=0, ymax=0.42, width=11cm, height=6cm, xtick={0,2,4,6,8,10,12,14}, ytick={0,0.1,0.2,0.3,0.4}, yticklabels={$0$, $0{.}1$, $0{.}2$, $0{.}3$, $0{.}4$}, legend pos=north east]
 \addplot[blue, draw=none, mark=*] coordinates {(-0.22,0.3679) (0.78,0.3679) (1.78,0.1839) (2.78,0.0613) (3.78,0.0153) (4.78,0.0031) (5.78,0.0005) (6.78,0.0001) (7.78,0) (8.78,0) (9.78,0) (10.78,0) (11.78,0) (12.78,0) (13.78,0)};
 \addplot[red, draw=none, mark=square*] coordinates {(0,0.0498) (1,0.1494) (2,0.224) (3,0.224) (4,0.168) (5,0.1008) (6,0.0504) (7,0.0216) (8,0.0081) (9,0.0027) (10,0.0008) (11,0.0002) (12,0.0001) (13,0) (14,0)};
@@ -168,26 +173,28 @@ $0, 1, 2, \ldots$ の値をとり、$p(y \mid \lambda) = \lambda^{y} e^{-\lambda
 
 @label thm-dist-poisson-limit
 @style theorem
-$\lambda > 0$ を固定し、$\theta_n = \lambda / n$ とする。各 $y = 0, 1, 2, \ldots$ について、$n \to \infty$ のとき $\mathrm{Bin}(n, \theta_n)$ の質量関数の $y$ での値は $\lambda^{y} e^{-\lambda} / y!$ に収束する。
+[math: \lambda > 0] を固定し、[math: \theta_n = \lambda / n] とする。各 [math: y = 0, 1, 2, \ldots] について、[math: n \to \infty] のとき [math: \mathrm{Bin}(n, \theta_n)] の質量関数の [math: y] での値は [math: \lambda^{y} e^{-\lambda} / y!] に収束する。
 
 @style proof
 :::
-$y$ を固定して、二項分布の質量関数を次のように分ける。
+[math: y] を固定して、二項分布の質量関数を次のように分ける。
 
+@math
 ```math
 \binom{n}{y} \theta_n^{y} (1 - \theta_n)^{n - y} = \frac{\lambda^{y}}{y!} \cdot \frac{n (n-1) \cdots (n-y+1)}{n^{y}} \cdot \left(1 - \frac{\lambda}{n}\right)^{n} \cdot \left(1 - \frac{\lambda}{n}\right)^{-y}
 ```
 
-$n \to \infty$ のとき、二つめの因子は $y$ 個の $1$ に近い数の積なので $1$ に、三つめの因子は $e^{-\lambda}$ に、四つめの因子は $1$ に収束する。したがって全体は $\lambda^{y} e^{-\lambda} / y!$ に収束する。
+[math: n \to \infty] のとき、二つめの因子は [math: y] 個の [math: 1] に近い数の積なので [math: 1] に、三つめの因子は [math: e^{-\lambda}] に、四つめの因子は [math: 1] に収束する。したがって全体は [math: \lambda^{y} e^{-\lambda} / y!] に収束する。
 :::
 
 定理 [ref-number thm-dist-poisson-limit] は、「機会は多いが一つ一つの確率は小さい」出来事の回数がポアソン分布で近似できることを述べている。この本の第 [ref-number ch-lik] 章以降では、ある窓口に十二日間に届いた問い合わせの件数
 
+@math
 ```math
 2,\ 2,\ 7,\ 2,\ 5,\ 6,\ 3,\ 3,\ 4,\ 2,\ 5,\ 3 \label{eq-dist-counts}
 ```
 
-をポアソン分布の例として繰り返し使う。合計は $44$ 件、一日あたりの平均は約 $3{.}67$ 件である。
+をポアソン分布の例として繰り返し使う。合計は [math: 44] 件、一日あたりの平均は約 [math: 3{.}67] 件である。
 
 ## 正規分布
 
@@ -196,16 +203,18 @@ $n \to \infty$ のとき、二つめの因子は $y$ 個の $1$ に近い数の�
 @label def-dist-normal
 @style definition
 :::
-次の密度を持つ分布を、平均 $\mu$、分散 $\sigma^2$ の[strong: 正規分布]といい、$\mathcal{N}(\mu, \sigma^2)$ と書く。
+次の密度を持つ分布を、平均 [math: \mu]、分散 [math: \sigma^2] の[strong: 正規分布]といい、[math: \mathcal{N}(\mu, \sigma^2)] と書く。
 
+@math
 ```math
 p(x \mid \mu, \sigma^2) = \frac{1}{\sqrt{2\pi\sigma^2}} \exp\left( -\frac{(x - \mu)^2}{2\sigma^2} \right) \label{eq-dist-normal}
 ```
 :::
 
-$\mu = 0$, $\sigma = 1$ の場合を[strong: 標準正規分布]という。$X \sim \mathcal{N}(\mu, \sigma^2)$ ならば $Z = (X - \mu)/\sigma$ は標準正規分布に従うので、正規分布の確率はすべて標準正規分布の確率に直して計算できる。図 [ref-number fig-dist-normal] の左は、$\mu$ と $\sigma$ を変えた三つの密度である。$\mu$ は山の位置を、$\sigma$ は広がりを決める。右は標準正規分布で、色を付けた $-1 \le z \le 1$ の部分の面積が約 $0{.}683$、$-2 \le z \le 2$ まで広げると約 $0{.}954$ になる。
+[math: \mu = 0], [math: \sigma = 1] の場合を[strong: 標準正規分布]という。[math: X \sim \mathcal{N}(\mu, \sigma^2)] ならば [math: Z = (X - \mu)/\sigma] は標準正規分布に従うので、正規分布の確率はすべて標準正規分布の確率に直して計算できる。図 [ref-number fig-dist-normal] の左は、[math: \mu] と [math: \sigma] を変えた三つの密度である。[math: \mu] は山の位置を、[math: \sigma] は広がりを決める。右は標準正規分布で、色を付けた [math: -1 \le z \le 1] の部分の面積が約 [math: 0{.}683]、[math: -2 \le z \le 2] まで広げると約 [math: 0{.}954] になる。
 
 @label fig-dist-normal
+@math
 ```tikz caption="正規分布の密度（右は標準正規分布）" alt="左に高さと幅の違う三つの釣鐘形の曲線、右に中央の二つの範囲に色の付いた標準正規の曲線"
 \begin{axis}[xlabel=$x$, ylabel={$p(x)$}, xmin=-5, xmax=5, ymin=0, ymax=0.85, width=6.4cm, height=5.6cm, xtick={-4,-2,0,2,4}, ytick={0,0.2,0.4,0.6,0.8}, yticklabels={$0$, $0{.}2$, $0{.}4$, $0{.}6$, $0{.}8$}, legend pos=north west]
 \addplot[blue, thick, domain=-5:5, samples=101] {exp(-x^2/2)/sqrt(2*pi)};
@@ -227,14 +236,15 @@ $\mu = 0$, $\sigma = 1$ の場合を[strong: 標準正規分布]という。$X \
 
 @label thm-dist-clt
 @style theorem
-$X_1, X_2, \ldots$ が独立で同じ分布に従い、平均 $\mu$ と有限の分散 $\sigma^2 > 0$ を持つとする。標本平均を $\bar{X}_n = \frac{1}{n} \sum_{i=1}^{n} X_i$ と書くと、$\sqrt{n}(\bar{X}_n - \mu)/\sigma$ の分布は、$n \to \infty$ のとき標準正規分布に収束する。
+[math: X_1, X_2, \ldots] が独立で同じ分布に従い、平均 [math: \mu] と有限の分散 [math: \sigma^2 > 0] を持つとする。標本平均を [math: \bar{X}_n = \frac{1}{n} \sum_{i=1}^{n} X_i] と書くと、[math: \sqrt{n}(\bar{X}_n - \mu)/\sigma] の分布は、[math: n \to \infty] のとき標準正規分布に収束する。
 
 定理 [ref-number thm-dist-clt] を[strong: 中心極限定理]という。多くの小さな要因の和として生じる量は、元の要因の分布によらず正規分布に近くなる。測定誤差が正規分布でよく近似されるのはこのためである。
 
-図 [ref-number fig-dist-hist] は、計算機で $\mathcal{N}(50, 8^2)$ から $200$ 個の値を作り、幅 $5$ の区間で数えた度数を、面積の合計が $1$ になるように高さを割って描いたヒストグラムである。重ねた曲線が元の密度である。標本の平均は 50.09、標準偏差は 7.97 で、ヒストグラムは密度の形をおおむねなぞっているが、区間ごとには偶然のでこぼこがある。$200$ 個のデータでも、分布の形そのものを細かく知るには足りない。
+図 [ref-number fig-dist-hist] は、計算機で [math: \mathcal{N}(50, 8^2)] から [math: 200] 個の値を作り、幅 [math: 5] の区間で数えた度数を、面積の合計が [math: 1] になるように高さを割って描いたヒストグラムである。重ねた曲線が元の密度である。標本の平均は 50.09、標準偏差は 7.97 で、ヒストグラムは密度の形をおおむねなぞっているが、区間ごとには偶然のでこぼこがある。[math: 200] 個のデータでも、分布の形そのものを細かく知るには足りない。
 
 @label fig-dist-hist
-```tikz caption="$\mathcal{N}(50, 8^2)$ から作った $200$ 個の値のヒストグラムと密度" alt="25から75までの幅5の棒が中央の50付近で高く、両端で低い。釣鐘形の曲線が重なっている"
+@math
+```tikz caption="[math: \mathcal{N}(50, 8^2)] から作った [math: 200] 個の値のヒストグラムと密度" alt="25から75までの幅5の棒が中央の50付近で高く、両端で低い。釣鐘形の曲線が重なっている"
 \begin{axis}[xlabel=$x$, ylabel={密度}, xmin=22, xmax=78, ymin=0, ymax=0.065, width=10.5cm, height=6cm, xtick={25,30,35,40,45,50,55,60,65,70,75}, ytick={0,0.02,0.04,0.06}, yticklabels={$0$, $0{.}02$, $0{.}04$, $0{.}06$}]
 \fill[blue!25] (25,0) rectangle (30,0.004);
 \draw[blue!60!black, line width=0.4pt] (25,0) rectangle (30,0.004);
@@ -264,8 +274,9 @@ $X_1, X_2, \ldots$ が独立で同じ分布に従い、平均 $\mu$ と有限の
 
 ## ガンマ分布とベータ分布
 
-正の値をとる量、たとえばポアソン分布の強度 $\lambda$ や正規分布の精度 $1/\sigma^2$ の分布として、ガンマ分布がよく使われる。その定義にはガンマ関数を使う。
+正の値をとる量、たとえばポアソン分布の強度 [math: \lambda] や正規分布の精度 [math: 1/\sigma^2] の分布として、ガンマ分布がよく使われる。その定義にはガンマ関数を使う。
 
+@math
 ```math
 \Gamma(a) = \int_0^\infty t^{a-1} e^{-t}\, dt, \qquad \Gamma(a+1) = a\,\Gamma(a), \qquad \Gamma(n) = (n-1)! \label{eq-dist-gamma-function}
 ```
@@ -273,17 +284,19 @@ $X_1, X_2, \ldots$ が独立で同じ分布に従い、平均 $\mu$ と有限の
 @label def-dist-gamma
 @style definition
 :::
-形状 $\alpha > 0$、率 $\beta > 0$ の[strong: ガンマ分布] $\mathrm{Gamma}(\alpha, \beta)$ を、次の密度で定める。
+形状 [math: \alpha > 0]、率 [math: \beta > 0] の[strong: ガンマ分布] [math: \mathrm{Gamma}(\alpha, \beta)] を、次の密度で定める。
 
+@math
 ```math
 p(\lambda \mid \alpha, \beta) = \frac{\beta^{\alpha}}{\Gamma(\alpha)} \lambda^{\alpha - 1} e^{-\beta \lambda}, \qquad \lambda > 0 \label{eq-dist-gamma}
 ```
 :::
 
-期待値は $\alpha / \beta$、分散は $\alpha / \beta^2$ である。$\alpha = 1$ のときは指数分布になり、$\alpha$ が大きくなるにつれて山が右へ移り、形は対称に近づく。図 [ref-number fig-dist-gamma] に四つの例を示す。文献によっては率 $\beta$ の代わりに尺度 $1/\beta$ を使うので、式を読むときに注意が要る。この本ではつねに率を使う。
+期待値は [math: \alpha / \beta]、分散は [math: \alpha / \beta^2] である。[math: \alpha = 1] のときは指数分布になり、[math: \alpha] が大きくなるにつれて山が右へ移り、形は対称に近づく。図 [ref-number fig-dist-gamma] に四つの例を示す。文献によっては率 [math: \beta] の代わりに尺度 [math: 1/\beta] を使うので、式を読むときに注意が要る。この本ではつねに率を使う。
 
 @label fig-dist-gamma
-```tikz caption="ガンマ分布 $\mathrm{Gamma}(\alpha, \beta)$ の密度" alt="α=1の曲線は0で最大の減少曲線、ほかの三つは右に山を持つ"
+@math
+```tikz caption="ガンマ分布 [math: \mathrm{Gamma}(\alpha, \beta)] の密度" alt="α=1の曲線は0で最大の減少曲線、ほかの三つは右に山を持つ"
 \begin{axis}[xlabel=$\lambda$, ylabel={$p(\lambda)$}, xmin=0, xmax=10, ymin=0, ymax=1.05, width=10.5cm, height=6cm, xtick={0,2,4,6,8,10}, ytick={0,0.25,0.5,0.75,1}, yticklabels={$0$, $0{.}25$, $0{.}5$, $0{.}75$, $1$}, legend pos=north east]
 \addplot[blue, thick, domain=0:10, samples=120] {exp(-x)};
 \addplot[red, thick, dashed, domain=0:10, samples=120] {x*exp(-x)};
@@ -296,22 +309,24 @@ p(\lambda \mid \alpha, \beta) = \frac{\beta^{\alpha}}{\Gamma(\alpha)} \lambda^{\
 \end{axis}
 ```
 
-区間 $\lbrack 0, 1]$ に値をとる量、とくに確率そのものの分布としては、ベータ分布を使う。
+区間 [math: [0, 1]] に値をとる量、とくに確率そのものの分布としては、ベータ分布を使う。
 
 @label def-dist-beta
 @style definition
 :::
-$a > 0$, $b > 0$ の[strong: ベータ分布] $\mathrm{Beta}(a, b)$ を、次の密度で定める。
+[math: a > 0], [math: b > 0] の[strong: ベータ分布] [math: \mathrm{Beta}(a, b)] を、次の密度で定める。
 
+@math
 ```math
 p(\theta \mid a, b) = \frac{\theta^{a-1} (1 - \theta)^{b-1}}{B(a, b)}, \qquad B(a, b) = \frac{\Gamma(a)\, \Gamma(b)}{\Gamma(a + b)}, \qquad 0 < \theta < 1 \label{eq-dist-beta}
 ```
 :::
 
-期待値は $a / (a + b)$、分散は $ab / \{(a + b)^2 (a + b + 1)\}$ である。$a = b = 1$ なら一様分布であり、$a$ と $b$ がともに大きいほど山は鋭くなる。$a > b$ なら山は右に、$a < b$ なら左に寄る。$a$, $b$ がともに $1$ より小さいと、両端で密度が無限大に発散する U 字形になる。図 [ref-number fig-dist-beta] にこれらの形を示す。ベータ分布の $a - 1$ と $b - 1$ は、第 [ref-number ch-conj] 章で見るように「事前に見たつもりの成功と失敗の回数」と解釈できる。この本で繰り返し使う硬貨の例（$20$ 回中 $14$ 回成功）の事前分布 $\mathrm{Beta}(2, 2)$ は、$\theta = 0{.}5$ を中心にゆるやかに山を持つ分布である。
+期待値は [math: a / (a + b)]、分散は [math: ab / \{(a + b)^2 (a + b + 1)\}] である。[math: a = b = 1] なら一様分布であり、[math: a] と [math: b] がともに大きいほど山は鋭くなる。[math: a > b] なら山は右に、[math: a < b] なら左に寄る。[math: a], [math: b] がともに [math: 1] より小さいと、両端で密度が無限大に発散する U 字形になる。図 [ref-number fig-dist-beta] にこれらの形を示す。ベータ分布の [math: a - 1] と [math: b - 1] は、第 [ref-number ch-conj] 章で見るように「事前に見たつもりの成功と失敗の回数」と解釈できる。この本で繰り返し使う硬貨の例（[math: 20] 回中 [math: 14] 回成功）の事前分布 [math: \mathrm{Beta}(2, 2)] は、[math: \theta = 0{.}5] を中心にゆるやかに山を持つ分布である。
 
 @label fig-dist-beta
-```tikz caption="ベータ分布 $\mathrm{Beta}(a, b)$ の密度" alt="U字形、水平線、中央の山、左に寄った山、右に寄った山の五つの曲線"
+@math
+```tikz caption="ベータ分布 [math: \mathrm{Beta}(a, b)] の密度" alt="U字形、水平線、中央の山、左に寄った山、右に寄った山の五つの曲線"
 \begin{axis}[xlabel=$\theta$, ylabel={$p(\theta)$}, xmin=0, xmax=1, ymin=0, ymax=2.8, width=9cm, height=6.4cm, xtick={0,0.25,0.5,0.75,1}, xticklabels={$0$, $0{.}25$, $0{.}5$, $0{.}75$, $1$}, ytick={0,1,2}, legend pos=outer north east]
 \addplot[gray, thick, domain=0.01:0.99, samples=150] {1/(pi*sqrt(x*(1-x)))};
 \addplot[black, thick, densely dotted, domain=0:1, samples=2] {1};
@@ -333,19 +348,21 @@ p(\theta \mid a, b) = \frac{\theta^{a-1} (1 - \theta)^{b-1}}{B(a, b)}, \qquad B(
 @label def-dist-mvn
 @style definition
 :::
-$d$ 次元のベクトル $\boldsymbol{\mu}$ と、$d \times d$ の正定値対称行列 $\Sigma$ について、次の密度を持つ分布を[strong: 多変量正規分布] $\mathcal{N}(\boldsymbol{\mu}, \Sigma)$ という。
+[math: d] 次元のベクトル [math: \boldsymbol{\mu}] と、[math: d \times d] の正定値対称行列 [math: \Sigma] について、次の密度を持つ分布を[strong: 多変量正規分布] [math: \mathcal{N}(\boldsymbol{\mu}, \Sigma)] という。
 
+@math
 ```math
 p(\mathbf{x}) = \frac{1}{(2\pi)^{d/2} (\det \Sigma)^{1/2}} \exp\left( -\frac{1}{2} (\mathbf{x} - \boldsymbol{\mu})^{\top} \Sigma^{-1} (\mathbf{x} - \boldsymbol{\mu}) \right) \label{eq-dist-mvn}
 ```
 :::
 
-$\boldsymbol{\mu}$ は平均のベクトル、$\Sigma$ は[strong: 分散共分散行列]であり、その対角成分が各成分の分散、非対角成分が成分どうしの共分散である。二次元で $\Sigma$ の対角成分がともに $1$ のとき、非対角成分は二つの成分の相関係数 $\rho$ に等しい。
+[math: \boldsymbol{\mu}] は平均のベクトル、[math: \Sigma] は[strong: 分散共分散行列]であり、その対角成分が各成分の分散、非対角成分が成分どうしの共分散である。二次元で [math: \Sigma] の対角成分がともに [math: 1] のとき、非対角成分は二つの成分の相関係数 [math: \rho] に等しい。
 
-密度が一定の点の集合は、指数の中の二次形式 $(\mathbf{x} - \boldsymbol{\mu})^{\top} \Sigma^{-1} (\mathbf{x} - \boldsymbol{\mu}) = c^2$ が一定の集合であり、楕円になる。図 [ref-number fig-dist-mvn] は、平均 $\mathbf{0}$、分散 $1$ で相関係数を変えたときの $c = 1$ と $c = 2$ の楕円である。二次元の正規分布では、二次形式は自由度 $2$ のカイ二乗分布に従うので、楕円の内側の確率はそれぞれ $1 - e^{-c^2/2}$、すなわち約 $0{.}39$ と $0{.}86$ になる。右の図には、この分布から作った $80$ 個の点を重ねた。内側の楕円の中に $28$ 個、外側の楕円の中に $70$ 個があり、期待される $31$ 個と $69$ 個に近い。
+密度が一定の点の集合は、指数の中の二次形式 [math: (\mathbf{x} - \boldsymbol{\mu})^{\top} \Sigma^{-1} (\mathbf{x} - \boldsymbol{\mu}) = c^2] が一定の集合であり、楕円になる。図 [ref-number fig-dist-mvn] は、平均 [math: \mathbf{0}]、分散 [math: 1] で相関係数を変えたときの [math: c = 1] と [math: c = 2] の楕円である。二次元の正規分布では、二次形式は自由度 [math: 2] のカイ二乗分布に従うので、楕円の内側の確率はそれぞれ [math: 1 - e^{-c^2/2}]、すなわち約 [math: 0{.}39] と [math: 0{.}86] になる。右の図には、この分布から作った [math: 80] 個の点を重ねた。内側の楕円の中に [math: 28] 個、外側の楕円の中に [math: 70] 個があり、期待される [math: 31] 個と [math: 69] 個に近い。
 
 @label fig-dist-mvn
-```tikz caption="二次元正規分布の等高線。左から $\rho = -0{.}6,\ 0,\ 0{.}6$" alt="三つの正方形の枠の中に楕円が二重に描かれ、左は右下がり、中央は円、右は右上がり。右の図には点の散らばりが重なる"
+@math
+```tikz caption="二次元正規分布の等高線。左から [math: \rho = -0{.}6,\ 0,\ 0{.}6]" alt="三つの正方形の枠の中に楕円が二重に描かれ、左は右下がり、中央は円、右は右上がり。右の図には点の散らばりが重なる"
 \begin{axis}[xlabel=$x_1$, ylabel=$x_2$, xmin=-3, xmax=3, ymin=-3, ymax=3, width=4.9cm, height=4.9cm, xtick={-2,0,2}, ytick={-2,0,2}]
 \addplot[blue, thick, domain=0:360, samples=90] ({cos(x)}, {-0.6*cos(x)+0.8*sin(x)});
 \addplot[blue, thick, domain=0:360, samples=90] ({2*cos(x)}, {2*(-0.6*cos(x)+0.8*sin(x))});
@@ -365,21 +382,22 @@ $\boldsymbol{\mu}$ は平均のベクトル、$\Sigma$ は[strong: 分散共分�
 \end{scope}
 ```
 
-楕円の式は、$\Sigma = L L^{\top}$ と分解したときの $\mathbf{x} = c L (\cos t, \sin t)^{\top}$ から得られる。$\Sigma$ の対角成分が $1$ で非対角成分が $\rho$ のとき、$L$ の一行めは $(1, 0)$、二行めは $(\rho, \sqrt{1 - \rho^2})$ である。
+楕円の式は、[math: \Sigma = L L^{\top}] と分解したときの [math: \mathbf{x} = c L (\cos t, \sin t)^{\top}] から得られる。[math: \Sigma] の対角成分が [math: 1] で非対角成分が [math: \rho] のとき、[math: L] の一行めは [math: (1, 0)]、二行めは [math: (\rho, \sqrt{1 - \rho^2})] である。
 
 多変量正規分布の重要な性質は、一部の成分の分布も、一部の成分を与えたときの残りの条件付き分布も、また正規分布になることである。
 
 @label thm-dist-mvn-conditional
 @style theorem
 :::
-$(X_1, X_2)$ が二次元の正規分布に従い、平均が $(\mu_1, \mu_2)$、分散が $\sigma_1^2$, $\sigma_2^2$、相関係数が $\rho$ であるとする。このとき $X_1 \sim \mathcal{N}(\mu_1, \sigma_1^2)$ であり、$X_1 = x_1$ を与えたときの $X_2$ の条件付き分布は次の正規分布である。
+[math: (X_1, X_2)] が二次元の正規分布に従い、平均が [math: (\mu_1, \mu_2)]、分散が [math: \sigma_1^2], [math: \sigma_2^2]、相関係数が [math: \rho] であるとする。このとき [math: X_1 \sim \mathcal{N}(\mu_1, \sigma_1^2)] であり、[math: X_1 = x_1] を与えたときの [math: X_2] の条件付き分布は次の正規分布である。
 
+@math
 ```math
 X_2 \mid X_1 = x_1 \ \sim\ \mathcal{N}\left( \mu_2 + \rho \frac{\sigma_2}{\sigma_1} (x_1 - \mu_1),\ (1 - \rho^2)\, \sigma_2^2 \right) \label{eq-dist-conditional}
 ```
 :::
 
-式 [ref-number eq-dist-conditional] の平均は $x_1$ の一次関数であり、傾きは $\rho \sigma_2 / \sigma_1$ である。これは回帰直線にほかならない。また条件付き分散は $x_1$ によらず、もとの分散より $1 - \rho^2$ 倍だけ小さい。一方の成分を知ることで他方の不確かさが減る量を、相関係数が決めているのである。この性質は、第 [ref-number ch-reg] 章のベイズ線形回帰や、第 [ref-number ch-mcmc] 章のギブス・サンプリングで中心的な役を果たす。
+式 [ref-number eq-dist-conditional] の平均は [math: x_1] の一次関数であり、傾きは [math: \rho \sigma_2 / \sigma_1] である。これは回帰直線にほかならない。また条件付き分散は [math: x_1] によらず、もとの分散より [math: 1 - \rho^2] 倍だけ小さい。一方の成分を知ることで他方の不確かさが減る量を、相関係数が決めているのである。この性質は、第 [ref-number ch-reg] 章のベイズ線形回帰や、第 [ref-number ch-mcmc] 章のギブス・サンプリングで中心的な役を果たす。
 
 ## 分布の一覧
 
@@ -389,21 +407,21 @@ X_2 \mid X_1 = x_1 \ \sim\ \mathcal{N}\left( \mu_2 + \rho \frac{\sigma_2}{\sigma
 @caption 主な分布の値域、期待値、分散
 | 分布 | 値域 | 期待値 | 分散 |
 |:---|:---|:---|:---|
-| $\mathrm{Bern}(\theta)$ | $\{0, 1\}$ | $\theta$ | $\theta(1-\theta)$ |
-| $\mathrm{Bin}(n, \theta)$ | $\{0, \ldots, n\}$ | $n\theta$ | $n\theta(1-\theta)$ |
-| $\mathrm{Pois}(\lambda)$ | $\{0, 1, \ldots\}$ | $\lambda$ | $\lambda$ |
-| $\mathcal{N}(\mu, \sigma^2)$ | $\mathbb{R}$ | $\mu$ | $\sigma^2$ |
-| $\mathrm{Gamma}(\alpha, \beta)$ | $(0, \infty)$ | $\alpha/\beta$ | $\alpha/\beta^2$ |
-| $\mathrm{Beta}(a, b)$ | $(0, 1)$ | $a/(a+b)$ | $ab/\{(a+b)^2(a+b+1)\}$ |
-| $\mathcal{N}(\boldsymbol{\mu}, \Sigma)$ | $\mathbb{R}^{d}$ | $\boldsymbol{\mu}$ | $\Sigma$ |
+| [math: \mathrm{Bern}(\theta)] | [math: \{0, 1\}] | [math: \theta] | [math: \theta(1-\theta)] |
+| [math: \mathrm{Bin}(n, \theta)] | [math: \{0, \ldots, n\}] | [math: n\theta] | [math: n\theta(1-\theta)] |
+| [math: \mathrm{Pois}(\lambda)] | [math: \{0, 1, \ldots\}] | [math: \lambda] | [math: \lambda] |
+| [math: \mathcal{N}(\mu, \sigma^2)] | [math: \mathbb{R}] | [math: \mu] | [math: \sigma^2] |
+| [math: \mathrm{Gamma}(\alpha, \beta)] | [math: (0, \infty)] | [math: \alpha/\beta] | [math: \alpha/\beta^2] |
+| [math: \mathrm{Beta}(a, b)] | [math: (0, 1)] | [math: a/(a+b)] | [math: ab/\{(a+b)^2(a+b+1)\}] |
+| [math: \mathcal{N}(\boldsymbol{\mu}, \Sigma)] | [math: \mathbb{R}^{d}] | [math: \boldsymbol{\mu}] | [math: \Sigma] |
 
 ## 演習問題
 
-+ ベルヌーイ分布の期待値と分散が $\theta$ と $\theta(1-\theta)$ であることを、定義 [ref-number def-dist-moments] から直接計算して確かめよ。
-+ $Y \sim \mathrm{Pois}(\lambda)$ のとき、$\mathbb{E}\lbrack Y] = \lambda$ と $\mathbb{E}\lbrack Y(Y-1)] = \lambda^2$ を示し、分散が $\lambda$ であることを導け。
-+ $\mathrm{Bin}(100, 0{.}03)$ と $\mathrm{Pois}(3)$ について、$y = 0, 1, 2, 3$ での質量関数の値を計算して比べよ。
-+ ガンマ分布の密度（式 [ref-number eq-dist-gamma]）の積分が $1$ になることを、変数変換 $t = \beta\lambda$ で確かめよ。また期待値が $\alpha / \beta$ になることを示せ。
-+ ベータ分布の最頻値（密度が最大になる点）を、$a > 1$, $b > 1$ のときに求めよ。
-+ $X \sim \mathcal{N}(\mu, \sigma^2)$ のとき、$P(\lvert X - \mu \rvert \le 2\sigma)$ を標準正規分布の確率で表せ。
-+ 定理 [ref-number thm-dist-mvn-conditional] の設定で、$\rho = 0$ ならば $X_1$ と $X_2$ が独立であることを、密度（式 [ref-number eq-dist-mvn]）が積に分かれることから示せ。
-+ 図 [ref-number fig-dist-mvn] の右の図で、楕円の長軸の向きが $45$ 度であることを、$\Sigma$ の固有ベクトルを求めて確かめよ。
++ ベルヌーイ分布の期待値と分散が [math: \theta] と [math: \theta(1-\theta)] であることを、定義 [ref-number def-dist-moments] から直接計算して確かめよ。
++ [math: Y \sim \mathrm{Pois}(\lambda)] のとき、[math: \mathbb{E}[Y] = \lambda] と [math: \mathbb{E}[Y(Y-1)] = \lambda^2] を示し、分散が [math: \lambda] であることを導け。
++ [math: \mathrm{Bin}(100, 0{.}03)] と [math: \mathrm{Pois}(3)] について、[math: y = 0, 1, 2, 3] での質量関数の値を計算して比べよ。
++ ガンマ分布の密度（式 [ref-number eq-dist-gamma]）の積分が [math: 1] になることを、変数変換 [math: t = \beta\lambda] で確かめよ。また期待値が [math: \alpha / \beta] になることを示せ。
++ ベータ分布の最頻値（密度が最大になる点）を、[math: a > 1], [math: b > 1] のときに求めよ。
++ [math: X \sim \mathcal{N}(\mu, \sigma^2)] のとき、[math: P(\lvert X - \mu \rvert \le 2\sigma)] を標準正規分布の確率で表せ。
++ 定理 [ref-number thm-dist-mvn-conditional] の設定で、[math: \rho = 0] ならば [math: X_1] と [math: X_2] が独立であることを、密度（式 [ref-number eq-dist-mvn]）が積に分かれることから示せ。
++ 図 [ref-number fig-dist-mvn] の右の図で、楕円の長軸の向きが [math: 45] 度であることを、[math: \Sigma] の固有ベクトルを求めて確かめよ。

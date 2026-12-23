@@ -13,7 +13,7 @@
 | `manuscript.md` | 見出し、箇条書き、太字と斜体、数式、Mermaid を含む元の Markdown 原稿 |
 | `figure-alts.json` | `--figure-alt` に渡す図の代替文配列 |
 | `chapters/01.gm` | `golem import markdown --dialect zenn` で生成した Golem 原稿 |
-| `manifest.toml` | `[syntax] math = true` を有効にしたプロジェクト定義 |
+| `manifest.toml` | 章、書誌、出力先を定めるプロジェクト定義 |
 | `style.toml` | 本文と数式のフォント、版面を定めるスタイル定義 |
 | `prepare.sh` | 組版に必要なフォントを `fonts/` に揃えるスクリプト |
 | `migrate.sh` | `manuscript.md` を保持したまま変換または一致検証を行うスクリプト |

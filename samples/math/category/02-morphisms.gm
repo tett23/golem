@@ -5,20 +5,22 @@
 
 ## モノ射
 
-単射 $f \colon A \to B$ は、$f(a) = f(a')$ ならば $a = a'$ を満たす写像である。元を使わずにこれを言い換えるために、元 $a$ の代わりに、別の対象から $A$ へ入ってくる射を使う。
+単射 [math: f \colon A \to B] は、[math: f(a) = f(a')] ならば [math: a = a'] を満たす写像である。元を使わずにこれを言い換えるために、元 [math: a] の代わりに、別の対象から [math: A] へ入ってくる射を使う。
 
 @label c2-def-mono
 @style definition
-圏 $\mathcal{C}$ の射 $f \colon A \to B$ が[strong: モノ射]（あるいは単にモノ）であるとは、どの対象 $Z$ と、どの射 $g_1, g_2 \colon Z \to A$ についても、次が成り立つことをいう。
+圏 [math: \mathcal{C}] の射 [math: f \colon A \to B] が[strong: モノ射]（あるいは単にモノ）であるとは、どの対象 [math: Z] と、どの射 [math: g_1, g_2 \colon Z \to A] についても、次が成り立つことをいう。
 
+@math
 ```math
 f \circ g_1 = f \circ g_2 \implies g_1 = g_2 \label{c2-eq-mono}
 ```
 
-式 [ref-number c2-eq-mono] は、$f$ を後ろから合成する操作が左から消去できること、すなわち $f$ が「左簡約可能」であることを述べている。図 [ref-number c2-fig-mono] のように、$Z$ から $B$ への二つの道が一致すれば、手前の二本の射がすでに一致している、と読める。モノ射を図に描くときは、$A \hookrightarrow B$ のように鉤のついた矢印を使うことがある。
+式 [ref-number c2-eq-mono] は、[math: f] を後ろから合成する操作が左から消去できること、すなわち [math: f] が「左簡約可能」であることを述べている。図 [ref-number c2-fig-mono] のように、[math: Z] から [math: B] への二つの道が一致すれば、手前の二本の射がすでに一致している、と読める。モノ射を図に描くときは、[math: A \hookrightarrow B] のように鉤のついた矢印を使うことがある。
 
 @label c2-fig-mono
-```tikz caption="モノ射 $f$。$f \circ g_1 = f \circ g_2$ ならば $g_1 = g_2$" alt="Z から A への平行な二本の矢印 g1, g2 と、A から B への鉤つきの矢印 f"
+@math
+```tikz caption="モノ射 [math: f]。[math: f \circ g_1 = f \circ g_2] ならば [math: g_1 = g_2]" alt="Z から A への平行な二本の矢印 g1, g2 と、A から B への鉤つきの矢印 f"
 \begin{tikzcd}[column sep=large]
 Z \arrow[r, shift left, "g_1"] \arrow[r, shift right, "g_2"'] & A \arrow[r, hook, "f"] & B
 \end{tikzcd}
@@ -26,12 +28,12 @@ Z \arrow[r, shift left, "g_1"] \arrow[r, shift right, "g_2"'] & A \arrow[r, hook
 
 @label c2-prop-set-mono
 @style proposition
-$\mathbf{Set}$ の射 $f \colon A \to B$ について、$f$ がモノ射であることと、$f$ が単射であることは同値である。
+[math: \mathbf{Set}] の射 [math: f \colon A \to B] について、[math: f] がモノ射であることと、[math: f] が単射であることは同値である。
 
 @style proof
-$f$ が単射であるとし、$f \circ g_1 = f \circ g_2$ とする。各 $z \in Z$ について $f(g_1(z)) = f(g_2(z))$ であり、単射性から $g_1(z) = g_2(z)$ となるので、$g_1 = g_2$ である。逆に $f$ がモノ射であるとし、$a, a' \in A$ が $f(a) = f(a')$ を満たすとする。一点集合 $Z = \{\ast\}$ から $A$ への写像 $g_1$, $g_2$ を $g_1(\ast) = a$, $g_2(\ast) = a'$ で定めると、$f \circ g_1$ と $f \circ g_2$ はどちらも $\ast$ を $f(a) = f(a')$ に移すので等しい。$f$ がモノ射なので $g_1 = g_2$、すなわち $a = a'$ である。
+[math: f] が単射であるとし、[math: f \circ g_1 = f \circ g_2] とする。各 [math: z \in Z] について [math: f(g_1(z)) = f(g_2(z))] であり、単射性から [math: g_1(z) = g_2(z)] となるので、[math: g_1 = g_2] である。逆に [math: f] がモノ射であるとし、[math: a, a' \in A] が [math: f(a) = f(a')] を満たすとする。一点集合 [math: Z = \{\ast\}] から [math: A] への写像 [math: g_1], [math: g_2] を [math: g_1(\ast) = a], [math: g_2(\ast) = a'] で定めると、[math: f \circ g_1] と [math: f \circ g_2] はどちらも [math: \ast] を [math: f(a) = f(a')] に移すので等しい。[math: f] がモノ射なので [math: g_1 = g_2]、すなわち [math: a = a'] である。
 
-この証明の後半で、一点集合からの射が「元」の役割を果たしたことに注意する。$\mathbf{Set}$ では、$A$ の元 $a$ と写像 $\{\ast\} \to A$ は一対一に対応する。$\mathbf{Grp}$ でも同じ論法が使え、一点集合の代わりに整数の加法群 $\mathbb{Z}$ を使えば、群準同型がモノ射であることと単射であることが同値であると示せる（演習 [ref-number c2-exr-grp]）。$\mathbb{Z}$ からの準同型は $1$ の行き先で決まるからである。
+この証明の後半で、一点集合からの射が「元」の役割を果たしたことに注意する。[math: \mathbf{Set}] では、[math: A] の元 [math: a] と写像 [math: \{\ast\} \to A] は一対一に対応する。[math: \mathbf{Grp}] でも同じ論法が使え、一点集合の代わりに整数の加法群 [math: \mathbb{Z}] を使えば、群準同型がモノ射であることと単射であることが同値であると示せる（演習 [ref-number c2-exr-grp]）。[math: \mathbb{Z}] からの準同型は [math: 1] の行き先で決まるからである。
 
 ## エピ射
 
@@ -39,16 +41,18 @@ $f$ が単射であるとし、$f \circ g_1 = f \circ g_2$ とする。各 $z \i
 
 @label c2-def-epi
 @style definition
-圏 $\mathcal{C}$ の射 $f \colon A \to B$ が[strong: エピ射]（あるいは単にエピ）であるとは、どの対象 $Z$ と、どの射 $g_1, g_2 \colon B \to Z$ についても、次が成り立つことをいう。
+圏 [math: \mathcal{C}] の射 [math: f \colon A \to B] が[strong: エピ射]（あるいは単にエピ）であるとは、どの対象 [math: Z] と、どの射 [math: g_1, g_2 \colon B \to Z] についても、次が成り立つことをいう。
 
+@math
 ```math
 g_1 \circ f = g_2 \circ f \implies g_1 = g_2 \label{c2-eq-epi}
 ```
 
-エピ射は右から消去できる射である。図 [ref-number c2-fig-epi] では、$f$ の後に続く二本の射が $f$ の上で一致すれば、それらは初めから一致している。エピ射を図に描くときは、$A \twoheadrightarrow B$ のように二重の矢じりを使うことがある。
+エピ射は右から消去できる射である。図 [ref-number c2-fig-epi] では、[math: f] の後に続く二本の射が [math: f] の上で一致すれば、それらは初めから一致している。エピ射を図に描くときは、[math: A \twoheadrightarrow B] のように二重の矢じりを使うことがある。
 
 @label c2-fig-epi
-```tikz caption="エピ射 $f$。$g_1 \circ f = g_2 \circ f$ ならば $g_1 = g_2$" alt="A から B への二重矢じりの矢印 f と、B から Z への平行な二本の矢印 g1, g2"
+@math
+```tikz caption="エピ射 [math: f]。[math: g_1 \circ f = g_2 \circ f] ならば [math: g_1 = g_2]" alt="A から B への二重矢じりの矢印 f と、B から Z への平行な二本の矢印 g1, g2"
 \begin{tikzcd}[column sep=large]
 A \arrow[r, two heads, "f"] & B \arrow[r, shift left, "g_1"] \arrow[r, shift right, "g_2"'] & Z
 \end{tikzcd}
@@ -56,36 +60,38 @@ A \arrow[r, two heads, "f"] & B \arrow[r, shift left, "g_1"] \arrow[r, shift rig
 
 @label c2-prop-set-epi
 @style proposition
-$\mathbf{Set}$ の射 $f \colon A \to B$ について、$f$ がエピ射であることと、$f$ が全射であることは同値である。
+[math: \mathbf{Set}] の射 [math: f \colon A \to B] について、[math: f] がエピ射であることと、[math: f] が全射であることは同値である。
 
 @style proof
-$f$ が全射であるとし、$g_1 \circ f = g_2 \circ f$ とする。各 $b \in B$ について $b = f(a)$ となる $a$ があるので、$g_1(b) = g_1(f(a)) = g_2(f(a)) = g_2(b)$ となり、$g_1 = g_2$ である。逆に $f$ がエピ射であるとする。$Z = \{0, 1\}$ とし、$g_1 \colon B \to Z$ を像 $f(A)$ の元で $1$、それ以外で $0$ をとる写像、$g_2$ を値が常に $1$ の写像とする。どの $a \in A$ でも $g_1(f(a)) = 1 = g_2(f(a))$ なので $g_1 \circ f = g_2 \circ f$ であり、$f$ がエピ射であることから $g_1 = g_2$ となる。これは $B$ のすべての元が $f(A)$ に属すること、すなわち $f$ が全射であることを意味する。
+[math: f] が全射であるとし、[math: g_1 \circ f = g_2 \circ f] とする。各 [math: b \in B] について [math: b = f(a)] となる [math: a] があるので、[math: g_1(b) = g_1(f(a)) = g_2(f(a)) = g_2(b)] となり、[math: g_1 = g_2] である。逆に [math: f] がエピ射であるとする。[math: Z = \{0, 1\}] とし、[math: g_1 \colon B \to Z] を像 [math: f(A)] の元で [math: 1]、それ以外で [math: 0] をとる写像、[math: g_2] を値が常に [math: 1] の写像とする。どの [math: a \in A] でも [math: g_1(f(a)) = 1 = g_2(f(a))] なので [math: g_1 \circ f = g_2 \circ f] であり、[math: f] がエピ射であることから [math: g_1 = g_2] となる。これは [math: B] のすべての元が [math: f(A)] に属すること、すなわち [math: f] が全射であることを意味する。
 
-$\mathbf{Set}$ ではモノとエピが単射と全射に一致した。しかし、ほかの圏でも同じことが成り立つとは限らない。とくにエピ射は全射よりも広くなりやすい。次の例がその典型である。
+[math: \mathbf{Set}] ではモノとエピが単射と全射に一致した。しかし、ほかの圏でも同じことが成り立つとは限らない。とくにエピ射は全射よりも広くなりやすい。次の例がその典型である。
 
 @label c2-prop-ring-epi
 @style proposition
-$\mathbf{Ring}$ で、包含写像 $i \colon \mathbb{Z} \to \mathbb{Q}$ はエピ射である。
+[math: \mathbf{Ring}] で、包含写像 [math: i \colon \mathbb{Z} \to \mathbb{Q}] はエピ射である。
 
 @style proof
-環準同型 $g, h \colon \mathbb{Q} \to R$ が $g \circ i = h \circ i$ を満たす、すなわち整数の上で一致するとする。$0$ でない整数 $n$ について、$g(1/n)\, g(n) = g(1) = 1$ かつ $g(n)\, g(1/n) = 1$ なので、$g(1/n)$ は $R$ における $g(n)$ の両側逆元である。同様に $h(1/n)$ は $h(n)$ の両側逆元であり、$g(n) = h(n)$ である。両側逆元はあれば一つしかないので、$g(1/n) = h(1/n)$ を得る。したがって任意の有理数 $m/n$ について $g(m/n) = g(m)\, g(1/n) = h(m)\, h(1/n) = h(m/n)$ となる。よって $g = h$ である。
+環準同型 [math: g, h \colon \mathbb{Q} \to R] が [math: g \circ i = h \circ i] を満たす、すなわち整数の上で一致するとする。[math: 0] でない整数 [math: n] について、[math: g(1/n)\, g(n) = g(1) = 1] かつ [math: g(n)\, g(1/n) = 1] なので、[math: g(1/n)] は [math: R] における [math: g(n)] の両側逆元である。同様に [math: h(1/n)] は [math: h(n)] の両側逆元であり、[math: g(n) = h(n)] である。両側逆元はあれば一つしかないので、[math: g(1/n) = h(1/n)] を得る。したがって任意の有理数 [math: m/n] について [math: g(m/n) = g(m)\, g(1/n) = h(m)\, h(1/n) = h(m/n)] となる。よって [math: g = h] である。
 
-$i$ はもちろん全射ではない。環準同型は、整数での値が決まれば、その逆数での値まで決まってしまう。この「値の伝播」が、全射でないエピ射を生む。図 [ref-number c2-fig-ring] は状況を描いたものである。
+[math: i] はもちろん全射ではない。環準同型は、整数での値が決まれば、その逆数での値まで決まってしまう。この「値の伝播」が、全射でないエピ射を生む。図 [ref-number c2-fig-ring] は状況を描いたものである。
 
 @label c2-fig-ring
-```tikz caption="$\mathbf{Ring}$ のエピ射 $i \colon \mathbb{Z} \to \mathbb{Q}$" alt="Z から Q への鉤つきの矢印 i と、Q から R への平行な二本の矢印 g, h"
+@math
+```tikz caption="[math: \mathbf{Ring}] のエピ射 [math: i \colon \mathbb{Z} \to \mathbb{Q}]" alt="Z から Q への鉤つきの矢印 i と、Q から R への平行な二本の矢印 g, h"
 \begin{tikzcd}[column sep=large]
 \mathbb{Z} \arrow[r, hook, "i"] & \mathbb{Q} \arrow[r, shift left, "g"] \arrow[r, shift right, "h"'] & R
 \end{tikzcd}
 ```
 
-同じ現象はモノイドの圏でも起こる。$\mathbf{Mon}$ で、自然数の加法モノイド $\mathbb{N} = \{0, 1, 2, \ldots\}$ から整数の加法群 $\mathbb{Z}$ への包含写像 $j$ を考える。モノイド準同型 $g, h \colon \mathbb{Z} \to M$ が $\mathbb{N}$ の上で一致するとき、$n \in \mathbb{N}$ について次の計算ができる。ここで $M$ の演算を $\cdot$、単位元を $e$ と書いた。
+同じ現象はモノイドの圏でも起こる。[math: \mathbf{Mon}] で、自然数の加法モノイド [math: \mathbb{N} = \{0, 1, 2, \ldots\}] から整数の加法群 [math: \mathbb{Z}] への包含写像 [math: j] を考える。モノイド準同型 [math: g, h \colon \mathbb{Z} \to M] が [math: \mathbb{N}] の上で一致するとき、[math: n \in \mathbb{N}] について次の計算ができる。ここで [math: M] の演算を [math: \cdot]、単位元を [math: e] と書いた。
 
+@math
 ```math
 g(-n) = g(-n) \cdot g(n) \cdot h(-n) = g(0) \cdot h(-n) = h(-n) \label{c2-eq-mon}
 ```
 
-式 [ref-number c2-eq-mon] の最初の等号は、$g(n) = h(n)$ と $h(n) \cdot h(-n) = h(0) = e$ による。したがって $g = h$ であり、$j$ は全射でないエピ射である。
+式 [ref-number c2-eq-mon] の最初の等号は、[math: g(n) = h(n)] と [math: h(n) \cdot h(-n) = h(0) = e] による。したがって [math: g = h] であり、[math: j] は全射でないエピ射である。
 
 ## 同型射
 
@@ -93,48 +99,50 @@ g(-n) = g(-n) \cdot g(n) \cdot h(-n) = g(0) \cdot h(-n) = h(-n) \label{c2-eq-mon
 
 @label c2-def-iso
 @style definition
-射 $f \colon A \to B$ に対し、$g \circ f = \mathrm{id}_A$ かつ $f \circ g = \mathrm{id}_B$ を満たす射 $g \colon B \to A$ があるとき、$f$ を[strong: 同型射]といい、$g$ を $f$ の[strong: 逆射]という。$A$ から $B$ への同型射があるとき、$A$ と $B$ は[strong: 同型]であるといい、$A \cong B$ と書く。
+射 [math: f \colon A \to B] に対し、[math: g \circ f = \mathrm{id}_A] かつ [math: f \circ g = \mathrm{id}_B] を満たす射 [math: g \colon B \to A] があるとき、[math: f] を[strong: 同型射]といい、[math: g] を [math: f] の[strong: 逆射]という。[math: A] から [math: B] への同型射があるとき、[math: A] と [math: B] は[strong: 同型]であるといい、[math: A \cong B] と書く。
 
 @label c2-prop-inverse
 @style proposition
 同型射の逆射はただ一つである。
 
-逆射 $g$, $g'$ がともに定義の条件を満たすとき、次の計算が成り立つ。
+逆射 [math: g], [math: g'] がともに定義の条件を満たすとき、次の計算が成り立つ。
 
+@math
 ```math
 g' = g' \circ \mathrm{id}_B = g' \circ (f \circ g) = (g' \circ f) \circ g = \mathrm{id}_A \circ g = g \label{c2-eq-inverse}
 ```
 
 @style proof
-式 [ref-number c2-eq-inverse] の各等号は、単位法則、$f \circ g = \mathrm{id}_B$、結合法則、$g' \circ f = \mathrm{id}_A$、単位法則による。
+式 [ref-number c2-eq-inverse] の各等号は、単位法則、[math: f \circ g = \mathrm{id}_B]、結合法則、[math: g' \circ f = \mathrm{id}_A]、単位法則による。
 
-逆射がただ一つなので、それを $f^{-1}$ と書く。同型射 $f \colon A \to B$ と $g \colon B \to C$ の合成は同型射であり、$(g \circ f)^{-1} = f^{-1} \circ g^{-1}$ である。$\mathbf{Set}$ の同型射は全単射、$\mathbf{Grp}$ の同型射は群の同型写像、$\mathbf{Top}$ の同型射は同相写像である。半順序集合を圏と見たときは、恒等射のほかに同型射はない。$x \le y$ かつ $y \le x$ なら反対称律から $x = y$ だからである。
+逆射がただ一つなので、それを [math: f^{-1}] と書く。同型射 [math: f \colon A \to B] と [math: g \colon B \to C] の合成は同型射であり、[math: (g \circ f)^{-1} = f^{-1} \circ g^{-1}] である。[math: \mathbf{Set}] の同型射は全単射、[math: \mathbf{Grp}] の同型射は群の同型写像、[math: \mathbf{Top}] の同型射は同相写像である。半順序集合を圏と見たときは、恒等射のほかに同型射はない。[math: x \le y] かつ [math: y \le x] なら反対称律から [math: x = y] だからである。
 
 @label c2-prop-iso-monoepi
 @style proposition
 同型射はモノ射かつエピ射である。
 
 @style proof
-$f$ を同型射とする。$f \circ g_1 = f \circ g_2$ なら、両辺に左から $f^{-1}$ を合成して $g_1 = f^{-1} \circ f \circ g_1 = f^{-1} \circ f \circ g_2 = g_2$ を得る。エピ射であることも、右から $f^{-1}$ を合成すれば同様に示せる。
+[math: f] を同型射とする。[math: f \circ g_1 = f \circ g_2] なら、両辺に左から [math: f^{-1}] を合成して [math: g_1 = f^{-1} \circ f \circ g_1 = f^{-1} \circ f \circ g_2 = g_2] を得る。エピ射であることも、右から [math: f^{-1}] を合成すれば同様に示せる。
 
-命題 [ref-number c2-prop-iso-monoepi] の逆は成り立たない。$\mathbf{Set}$ では「単射かつ全射ならば全単射」なので逆も成り立つが、一般の圏ではモノかつエピであっても同型とは限らない。
+命題 [ref-number c2-prop-iso-monoepi] の逆は成り立たない。[math: \mathbf{Set}] では「単射かつ全射ならば全単射」なので逆も成り立つが、一般の圏ではモノかつエピであっても同型とは限らない。
 
 @label c2-ex-monoepi
 @style example
-(1) $\mathbf{Ring}$ の $i \colon \mathbb{Z} \to \mathbb{Q}$ は単射なのでモノ射であり、命題 [ref-number c2-prop-ring-epi] によりエピ射でもある。しかし同型射ではない。環準同型 $\varphi \colon \mathbb{Q} \to \mathbb{Z}$ があれば $2 \varphi(1/2) = \varphi(1) = 1$ となるが、そのような整数はないからである。(2) 圏 $\mathbf{2}$ の射 $0 \to 1$ は、二つの対象のあいだの射が高々一つしかないので、自明にモノかつエピである。しかし $1 \to 0$ の射がないので同型ではない。(2) の議論は、どの半順序集合についても同じように使える。(3) 二点以上の集合 $X$ に離散位相と密着位相を入れたものを $X_{\mathrm{d}}$, $X_{\mathrm{i}}$ とすると、恒等写像 $X_{\mathrm{d}} \to X_{\mathrm{i}}$ は連続な全単射である。命題 [ref-number c2-prop-set-mono] と命題 [ref-number c2-prop-set-epi] の前半の証明はそのまま $\mathbf{Top}$ でも通るので、この写像はモノかつエピである。しかし逆写像は連続でないので、$\mathbf{Top}$ の同型射ではない。
+(1) [math: \mathbf{Ring}] の [math: i \colon \mathbb{Z} \to \mathbb{Q}] は単射なのでモノ射であり、命題 [ref-number c2-prop-ring-epi] によりエピ射でもある。しかし同型射ではない。環準同型 [math: \varphi \colon \mathbb{Q} \to \mathbb{Z}] があれば [math: 2 \varphi(1/2) = \varphi(1) = 1] となるが、そのような整数はないからである。(2) 圏 [math: \mathbf{2}] の射 [math: 0 \to 1] は、二つの対象のあいだの射が高々一つしかないので、自明にモノかつエピである。しかし [math: 1 \to 0] の射がないので同型ではない。(2) の議論は、どの半順序集合についても同じように使える。(3) 二点以上の集合 [math: X] に離散位相と密着位相を入れたものを [math: X_{\mathrm{d}}], [math: X_{\mathrm{i}}] とすると、恒等写像 [math: X_{\mathrm{d}} \to X_{\mathrm{i}}] は連続な全単射である。命題 [ref-number c2-prop-set-mono] と命題 [ref-number c2-prop-set-epi] の前半の証明はそのまま [math: \mathbf{Top}] でも通るので、この写像はモノかつエピである。しかし逆写像は連続でないので、[math: \mathbf{Top}] の同型射ではない。
 
 ## 切断と引き込み
 
-同型射の条件 $g \circ f = \mathrm{id}_A$ と $f \circ g = \mathrm{id}_B$ のうち、片方だけを要求すると、同型より弱い概念が得られる。
+同型射の条件 [math: g \circ f = \mathrm{id}_A] と [math: f \circ g = \mathrm{id}_B] のうち、片方だけを要求すると、同型より弱い概念が得られる。
 
 @label c2-def-split
 @style definition
-射 $s \colon A \to B$ と $r \colon B \to A$ が $r \circ s = \mathrm{id}_A$ を満たすとき、$s$ を $r$ の[strong: 切断]、$r$ を $s$ の[strong: 引き込み]という。引き込みを持つ射を[strong: 分裂モノ射]、切断を持つ射を[strong: 分裂エピ射]という。
+射 [math: s \colon A \to B] と [math: r \colon B \to A] が [math: r \circ s = \mathrm{id}_A] を満たすとき、[math: s] を [math: r] の[strong: 切断]、[math: r] を [math: s] の[strong: 引き込み]という。引き込みを持つ射を[strong: 分裂モノ射]、切断を持つ射を[strong: 分裂エピ射]という。
 
-条件 $r \circ s = \mathrm{id}_A$ は、図 [ref-number c2-fig-split] の三角形が可換であることにほかならない。$A$ から出て $B$ を回り、$A$ に戻ってくると、何もしなかったのと同じになる。
+条件 [math: r \circ s = \mathrm{id}_A] は、図 [ref-number c2-fig-split] の三角形が可換であることにほかならない。[math: A] から出て [math: B] を回り、[math: A] に戻ってくると、何もしなかったのと同じになる。
 
 @label c2-fig-split
-```tikz caption="切断 $s$ と引き込み $r$。$r \circ s = \mathrm{id}_A$" alt="A から B への矢印 s、B から下の A への矢印 r、上の A から下の A への等号の線からなる三角形"
+@math
+```tikz caption="切断 [math: s] と引き込み [math: r]。[math: r \circ s = \mathrm{id}_A]" alt="A から B への矢印 s、B から下の A への矢印 r、上の A から下の A への等号の線からなる三角形"
 \begin{tikzcd}[column sep=large, row sep=large]
 A \arrow[r, "s"] \arrow[dr, equal] & B \arrow[d, "r"] \\
   & A
@@ -146,11 +154,11 @@ A \arrow[r, "s"] \arrow[dr, equal] & B \arrow[d, "r"] \\
 (1) 分裂モノ射はモノ射であり、分裂エピ射はエピ射である。(2) モノ射かつ分裂エピ射である射は同型射である。
 
 @style proof
-(1) $r \circ s = \mathrm{id}_A$ とし、$s \circ g_1 = s \circ g_2$ とする。左から $r$ を合成すると $g_1 = r \circ s \circ g_1 = r \circ s \circ g_2 = g_2$ となる。$r$ がエピ射であることも、$g_1 \circ r = g_2 \circ r$ に右から $s$ を合成すれば同様に示せる。(2) $f \colon A \to B$ がモノ射で、$f \circ s = \mathrm{id}_B$ となる $s$ があるとする。$f \circ (s \circ f) = (f \circ s) \circ f = f = f \circ \mathrm{id}_A$ であり、$f$ がモノ射なので $s \circ f = \mathrm{id}_A$ を得る。したがって $s$ は $f$ の逆射である。
+(1) [math: r \circ s = \mathrm{id}_A] とし、[math: s \circ g_1 = s \circ g_2] とする。左から [math: r] を合成すると [math: g_1 = r \circ s \circ g_1 = r \circ s \circ g_2 = g_2] となる。[math: r] がエピ射であることも、[math: g_1 \circ r = g_2 \circ r] に右から [math: s] を合成すれば同様に示せる。(2) [math: f \colon A \to B] がモノ射で、[math: f \circ s = \mathrm{id}_B] となる [math: s] があるとする。[math: f \circ (s \circ f) = (f \circ s) \circ f = f = f \circ \mathrm{id}_A] であり、[math: f] がモノ射なので [math: s \circ f = \mathrm{id}_A] を得る。したがって [math: s] は [math: f] の逆射である。
 
-$\mathbf{Set}$ では、始域が空でない単射はすべて分裂モノ射である。単射 $f \colon A \to B$ と $a_0 \in A$ をとり、$r \colon B \to A$ を、$f(A)$ の元 $f(a)$ を $a$ に、それ以外の元を $a_0$ に移す写像とすれば、$r \circ f = \mathrm{id}_A$ となる。また、全射 $f \colon A \to B$ は、各 $b \in B$ について逆像 $f^{-1}(b)$ から元を一つずつ選べば切断を持つ。この選び方は選択公理によって保証される。一方、空集合からの写像 $\varnothing \to \{\ast\}$ は単射なのでモノ射であるが、$\{\ast\}$ から $\varnothing$ への写像がないので引き込みを持たない。
+[math: \mathbf{Set}] では、始域が空でない単射はすべて分裂モノ射である。単射 [math: f \colon A \to B] と [math: a_0 \in A] をとり、[math: r \colon B \to A] を、[math: f(A)] の元 [math: f(a)] を [math: a] に、それ以外の元を [math: a_0] に移す写像とすれば、[math: r \circ f = \mathrm{id}_A] となる。また、全射 [math: f \colon A \to B] は、各 [math: b \in B] について逆像 [math: f^{-1}(b)] から元を一つずつ選べば切断を持つ。この選び方は選択公理によって保証される。一方、空集合からの写像 [math: \varnothing \to \{\ast\}] は単射なのでモノ射であるが、[math: \{\ast\}] から [math: \varnothing] への写像がないので引き込みを持たない。
 
-$\mathbf{Ab}$ では、分裂しないモノ射やエピ射がずっと普通に現れる。$2$ 倍写像 $\mathbb{Z} \to \mathbb{Z}$, $x \mapsto 2x$ は単射なのでモノ射であるが、引き込み $r$ があれば $2 r(1) = r(2) = 1$ となる整数 $r(1)$ が要るので、分裂しない。商写像 $\mathbb{Z} \to \mathbb{Z}/2\mathbb{Z}$ は全射なのでエピ射であるが、$\mathbb{Z}/2\mathbb{Z}$ から $\mathbb{Z}$ への準同型は $0$ しかないので、切断を持たない。
+[math: \mathbf{Ab}] では、分裂しないモノ射やエピ射がずっと普通に現れる。[math: 2] 倍写像 [math: \mathbb{Z} \to \mathbb{Z}], [math: x \mapsto 2x] は単射なのでモノ射であるが、引き込み [math: r] があれば [math: 2 r(1) = r(2) = 1] となる整数 [math: r(1)] が要るので、分裂しない。商写像 [math: \mathbb{Z} \to \mathbb{Z}/2\mathbb{Z}] は全射なのでエピ射であるが、[math: \mathbb{Z}/2\mathbb{Z}] から [math: \mathbb{Z}] への準同型は [math: 0] しかないので、切断を持たない。
 
 ## 合成とモノ・エピ
 
@@ -158,21 +166,22 @@ $\mathbf{Ab}$ では、分裂しないモノ射やエピ射がずっと普通に
 
 @label c2-prop-comp
 @style proposition
-射 $f \colon A \to B$ と $g \colon B \to C$ について、次が成り立つ。(1) $f$ と $g$ がモノ射なら、$g \circ f$ もモノ射である。(2) $g \circ f$ がモノ射なら、$f$ はモノ射である。(3) $f$ と $g$ がエピ射なら、$g \circ f$ もエピ射である。(4) $g \circ f$ がエピ射なら、$g$ はエピ射である。
+射 [math: f \colon A \to B] と [math: g \colon B \to C] について、次が成り立つ。(1) [math: f] と [math: g] がモノ射なら、[math: g \circ f] もモノ射である。(2) [math: g \circ f] がモノ射なら、[math: f] はモノ射である。(3) [math: f] と [math: g] がエピ射なら、[math: g \circ f] もエピ射である。(4) [math: g \circ f] がエピ射なら、[math: g] はエピ射である。
 
 (1) と (2) の証明では、図 [ref-number c2-fig-comp] の射の配置を使う。
 
 @label c2-fig-comp
-```tikz caption="合成 $g \circ f$ とモノ射の判定" alt="Z から A への平行な二本の矢印 h1, h2、A から B への f、B から C への g、A から C への上に曲がった矢印 g∘f"
+@math
+```tikz caption="合成 [math: g \circ f] とモノ射の判定" alt="Z から A への平行な二本の矢印 h1, h2、A から B への f、B から C への g、A から C への上に曲がった矢印 g∘f"
 \begin{tikzcd}[column sep=large]
 Z \arrow[r, shift left, "h_1"] \arrow[r, shift right, "h_2"'] & A \arrow[r, "f"'] \arrow[rr, bend left=35, "g \circ f"] & B \arrow[r, "g"'] & C
 \end{tikzcd}
 ```
 
 @style proof
-(1) $(g \circ f) \circ h_1 = (g \circ f) \circ h_2$ とする。結合法則から $g \circ (f \circ h_1) = g \circ (f \circ h_2)$ であり、$g$ がモノ射なので $f \circ h_1 = f \circ h_2$、さらに $f$ がモノ射なので $h_1 = h_2$ を得る。(2) $f \circ h_1 = f \circ h_2$ とする。左から $g$ を合成すれば $(g \circ f) \circ h_1 = (g \circ f) \circ h_2$ となり、$g \circ f$ がモノ射なので $h_1 = h_2$ である。(3) と (4) は、この章の最後で双対原理から導く。
+(1) [math: (g \circ f) \circ h_1 = (g \circ f) \circ h_2] とする。結合法則から [math: g \circ (f \circ h_1) = g \circ (f \circ h_2)] であり、[math: g] がモノ射なので [math: f \circ h_1 = f \circ h_2]、さらに [math: f] がモノ射なので [math: h_1 = h_2] を得る。(2) [math: f \circ h_1 = f \circ h_2] とする。左から [math: g] を合成すれば [math: (g \circ f) \circ h_1 = (g \circ f) \circ h_2] となり、[math: g \circ f] がモノ射なので [math: h_1 = h_2] である。(3) と (4) は、この章の最後で双対原理から導く。
 
-(2) で $g$ がモノ射である必要はないことに注意する。たとえば $\mathbf{Set}$ で $f \colon \{0\} \to \{0, 1\}$ を包含写像、$g \colon \{0, 1\} \to \{0\}$ を定値写像とすると、$g \circ f = \mathrm{id}_{\{0\}}$ はモノ射であり、$f$ は単射だが、$g$ は単射でない。
+(2) で [math: g] がモノ射である必要はないことに注意する。たとえば [math: \mathbf{Set}] で [math: f \colon \{0\} \to \{0, 1\}] を包含写像、[math: g \colon \{0, 1\} \to \{0\}] を定値写像とすると、[math: g \circ f = \mathrm{id}_{\{0\}}] はモノ射であり、[math: f] は単射だが、[math: g] は単射でない。
 
 ## 双対圏
 
@@ -180,16 +189,18 @@ Z \arrow[r, shift left, "h_1"] \arrow[r, shift right, "h_2"'] & A \arrow[r, "f"'
 
 @label c2-def-op
 @style definition
-圏 $\mathcal{C}$ の[strong: 双対圏] $\mathcal{C}^{\mathrm{op}}$ は、対象を $\mathcal{C}$ と同じにし、射の集合を $\operatorname{Hom}_{\mathcal{C}^{\mathrm{op}}}(A, B) = \operatorname{Hom}_{\mathcal{C}}(B, A)$ とする圏である。$\mathcal{C}$ の射 $f \colon A \to B$ を $\mathcal{C}^{\mathrm{op}}$ の射と見たものを $f^{\mathrm{op}} \colon B \to A$ と書き、合成と恒等射を次で定める。
+圏 [math: \mathcal{C}] の[strong: 双対圏] [math: \mathcal{C}^{\mathrm{op}}] は、対象を [math: \mathcal{C}] と同じにし、射の集合を [math: \operatorname{Hom}_{\mathcal{C}^{\mathrm{op}}}(A, B) = \operatorname{Hom}_{\mathcal{C}}(B, A)] とする圏である。[math: \mathcal{C}] の射 [math: f \colon A \to B] を [math: \mathcal{C}^{\mathrm{op}}] の射と見たものを [math: f^{\mathrm{op}} \colon B \to A] と書き、合成と恒等射を次で定める。
 
+@math
 ```math
 f^{\mathrm{op}} \circ g^{\mathrm{op}} = (g \circ f)^{\mathrm{op}}, \qquad \mathrm{id}_A^{\mathrm{op}} = \mathrm{id}_A \label{c2-eq-op}
 ```
 
-式 [ref-number c2-eq-op] の左辺で、$f \colon A \to B$, $g \colon B \to C$ のとき $g^{\mathrm{op}} \colon C \to B$, $f^{\mathrm{op}} \colon B \to A$ なので、合成 $f^{\mathrm{op}} \circ g^{\mathrm{op}} \colon C \to A$ が定まり、右辺の $(g \circ f)^{\mathrm{op}} \colon C \to A$ と始域と終域が合う。結合法則と単位法則は、$\mathcal{C}$ での法則を逆順に読めば得られる。図 [ref-number c2-fig-op] は、射の向きと合成の順序が入れ替わる様子を描いたものである。
+式 [ref-number c2-eq-op] の左辺で、[math: f \colon A \to B], [math: g \colon B \to C] のとき [math: g^{\mathrm{op}} \colon C \to B], [math: f^{\mathrm{op}} \colon B \to A] なので、合成 [math: f^{\mathrm{op}} \circ g^{\mathrm{op}} \colon C \to A] が定まり、右辺の [math: (g \circ f)^{\mathrm{op}} \colon C \to A] と始域と終域が合う。結合法則と単位法則は、[math: \mathcal{C}] での法則を逆順に読めば得られる。図 [ref-number c2-fig-op] は、射の向きと合成の順序が入れ替わる様子を描いたものである。
 
 @label c2-fig-op
-```tikz caption="$\mathcal{C}$ の射の列と、$\mathcal{C}^{\mathrm{op}}$ での対応する列" alt="上の段に C における A から B への f、B から C への g、下の段に C^op における C から B への g^op、B から A への f^op。左に C と C^op の名札がある"
+@math
+```tikz caption="[math: \mathcal{C}] の射の列と、[math: \mathcal{C}^{\mathrm{op}}] での対応する列" alt="上の段に C における A から B への f、B から C への g、下の段に C^op における C から B への g^op、B から A への f^op。左に C と C^op の名札がある"
 \node (a) at (0,0) {$A$};
 \node[right=1.8cm of a] (b) {$B$};
 \node[right=1.8cm of b] (c) {$C$};
@@ -205,71 +216,71 @@ f^{\mathrm{op}} \circ g^{\mathrm{op}} = (g \circ f)^{\mathrm{op}}, \qquad \mathr
 \draw[->, dashed] (c2) to[bend left=25] node[below] {$f^{\mathrm{op}} \circ g^{\mathrm{op}} = (g \circ f)^{\mathrm{op}}$} (a2);
 ```
 
-定義から $(\mathcal{C}^{\mathrm{op}})^{\mathrm{op}} = \mathcal{C}$ である。半順序集合 $(P, \le)$ を圏と見たとき、その双対圏は逆の順序 $(P, \ge)$ を圏と見たものである。モノイド $M$ を一対象の圏と見たとき、その双対圏は積の順序を入れ替えた反対モノイド($m \ast n = n \cdot m$) である。
+定義から [math: (\mathcal{C}^{\mathrm{op}})^{\mathrm{op}} = \mathcal{C}] である。半順序集合 [math: (P, \le)] を圏と見たとき、その双対圏は逆の順序 [math: (P, \ge)] を圏と見たものである。モノイド [math: M] を一対象の圏と見たとき、その双対圏は積の順序を入れ替えた反対モノイド([math: m \ast n = n \cdot m]) である。
 
 ## 双対原理
 
-圏論の言明の多くは、対象、射、始域と終域、合成、恒等射だけを使って書かれる。そのような言明 $\Sigma$ について、すべての射の向きを逆にし、合成の順序を入れ替えた言明を $\Sigma$ の[strong: 双対]といい、$\Sigma^{\mathrm{op}}$ と書く。たとえば「$f$ はモノ射である」の双対は「$f$ はエピ射である」である。
+圏論の言明の多くは、対象、射、始域と終域、合成、恒等射だけを使って書かれる。そのような言明 [math: \Sigma] について、すべての射の向きを逆にし、合成の順序を入れ替えた言明を [math: \Sigma] の[strong: 双対]といい、[math: \Sigma^{\mathrm{op}}] と書く。たとえば「[math: f] はモノ射である」の双対は「[math: f] はエピ射である」である。
 
 @label c2-thm-duality
 @style theorem
-（双対原理）言明 $\Sigma$ がすべての圏で成り立つならば、その双対 $\Sigma^{\mathrm{op}}$ もすべての圏で成り立つ。
+（双対原理）言明 [math: \Sigma] がすべての圏で成り立つならば、その双対 [math: \Sigma^{\mathrm{op}}] もすべての圏で成り立つ。
 
 @style proof
-圏 $\mathcal{C}$ を任意にとる。$\mathcal{C}$ で $\Sigma^{\mathrm{op}}$ が成り立つことは、射の向きと合成の順序の入れ替えを $\mathcal{C}^{\mathrm{op}}$ の定義によって読み替えれば、$\mathcal{C}^{\mathrm{op}}$ で $\Sigma$ が成り立つことと同じである。$\Sigma$ はすべての圏で成り立つので、とくに $\mathcal{C}^{\mathrm{op}}$ で成り立つ。
+圏 [math: \mathcal{C}] を任意にとる。[math: \mathcal{C}] で [math: \Sigma^{\mathrm{op}}] が成り立つことは、射の向きと合成の順序の入れ替えを [math: \mathcal{C}^{\mathrm{op}}] の定義によって読み替えれば、[math: \mathcal{C}^{\mathrm{op}}] で [math: \Sigma] が成り立つことと同じである。[math: \Sigma] はすべての圏で成り立つので、とくに [math: \mathcal{C}^{\mathrm{op}}] で成り立つ。
 
 双対原理の核心は、次の命題のような読み替えである。
 
 @label c2-prop-mono-op
 @style proposition
-$\mathcal{C}$ の射 $f$ がモノ射であることと、$f^{\mathrm{op}}$ が $\mathcal{C}^{\mathrm{op}}$ のエピ射であることは同値である。
+[math: \mathcal{C}] の射 [math: f] がモノ射であることと、[math: f^{\mathrm{op}}] が [math: \mathcal{C}^{\mathrm{op}}] のエピ射であることは同値である。
 
 @style proof
-$f \colon A \to B$ とし、$g_1, g_2 \colon Z \to A$ とする。式 [ref-number c2-eq-op] により、$f \circ g_1 = f \circ g_2$ は $g_1^{\mathrm{op}} \circ f^{\mathrm{op}} = g_2^{\mathrm{op}} \circ f^{\mathrm{op}}$ と同値であり、$g_1 = g_2$ は $g_1^{\mathrm{op}} = g_2^{\mathrm{op}}$ と同値である。また、$\mathcal{C}^{\mathrm{op}}$ の射 $A \to Z$ はどれも $g^{\mathrm{op}}$ の形に書ける。したがって式 [ref-number c2-eq-mono] がすべての $g_1, g_2$ で成り立つことは、$f^{\mathrm{op}}$ について式 [ref-number c2-eq-epi] がすべての射で成り立つことと同値である。
+[math: f \colon A \to B] とし、[math: g_1, g_2 \colon Z \to A] とする。式 [ref-number c2-eq-op] により、[math: f \circ g_1 = f \circ g_2] は [math: g_1^{\mathrm{op}} \circ f^{\mathrm{op}} = g_2^{\mathrm{op}} \circ f^{\mathrm{op}}] と同値であり、[math: g_1 = g_2] は [math: g_1^{\mathrm{op}} = g_2^{\mathrm{op}}] と同値である。また、[math: \mathcal{C}^{\mathrm{op}}] の射 [math: A \to Z] はどれも [math: g^{\mathrm{op}}] の形に書ける。したがって式 [ref-number c2-eq-mono] がすべての [math: g_1, g_2] で成り立つことは、[math: f^{\mathrm{op}}] について式 [ref-number c2-eq-epi] がすべての射で成り立つことと同値である。
 
 @label c2-cor-comp
 @style corollary
 命題 [ref-number c2-prop-comp] の (3) と (4) が成り立つ。
 
 @style proof
-(3) は (1) の双対、(4) は (2) の双対である。実際、(2) の双対をとると、「$g \circ f$ がモノ射なら $f$ はモノ射」の射の向きが逆になり、合成の順序が入れ替わって「$f \circ g$ がエピ射なら $f$ はエピ射」となる。文字の名前を付け替えれば (4) である。(1) と (2) はすべての圏で成り立つので、双対原理により (3) と (4) もすべての圏で成り立つ。
+(3) は (1) の双対、(4) は (2) の双対である。実際、(2) の双対をとると、「[math: g \circ f] がモノ射なら [math: f] はモノ射」の射の向きが逆になり、合成の順序が入れ替わって「[math: f \circ g] がエピ射なら [math: f] はエピ射」となる。文字の名前を付け替えれば (4) である。(1) と (2) はすべての圏で成り立つので、双対原理により (3) と (4) もすべての圏で成り立つ。
 
 双対原理によって、圏論の定義と定理はつねに対で現れ、片方を証明すればもう片方は証明なしに得られる。この本でこれから出会う対を、次の表にまとめておく。右の列の概念は、左の列の概念を双対圏で考えたものであり、名前に「余」を付けて呼ぶことが多い。
 
-| $\mathcal{C}$ での概念 | 双対の概念 |
+| [math: \mathcal{C}] での概念 | 双対の概念 |
 | --- | --- |
-| 射 $f \colon A \to B$ | 射 $f^{\mathrm{op}} \colon B \to A$ |
+| 射 [math: f \colon A \to B] | 射 [math: f^{\mathrm{op}} \colon B \to A] |
 | 始域 | 終域 |
-| 合成 $g \circ f$ | 合成 $f^{\mathrm{op}} \circ g^{\mathrm{op}}$ |
+| 合成 [math: g \circ f] | 合成 [math: f^{\mathrm{op}} \circ g^{\mathrm{op}}] |
 | モノ射 | エピ射 |
 | 分裂モノ射（切断） | 分裂エピ射（引き込み） |
 | 同型射 | 同型射 |
-| スライス圏 $\mathcal{C}/X$ | 余スライス圏 $X/\mathcal{C}$ |
+| スライス圏 [math: \mathcal{C}/X] | 余スライス圏 [math: X/\mathcal{C}] |
 | 終対象（第5章） | 始対象 |
-| 積 $A \times B$（第5章） | 余積 $A \sqcup B$ |
+| 積 [math: A \times B]（第5章） | 余積 [math: A \sqcup B] |
 | イコライザ（第6章） | コイコライザ |
 | 引き戻し（第6章） | 押し出し |
 | 極限（第7章） | 余極限 |
 
-同型射は自分自身の双対である。条件 $g \circ f = \mathrm{id}_A$ と $f \circ g = \mathrm{id}_B$ の組は、矢印を逆にしても同じ形の組に移るからである。
+同型射は自分自身の双対である。条件 [math: g \circ f = \mathrm{id}_A] と [math: f \circ g = \mathrm{id}_B] の組は、矢印を逆にしても同じ形の組に移るからである。
 
 ## 演習問題
 
 @label c2-exr-grp
 @style exercise
-$\mathbf{Grp}$ の射 $f \colon G \to H$ がモノ射であることと単射であることが同値であることを示せ。ヒント：$g \in G$ に対して、$1 \mapsto g$ で決まる準同型 $\mathbb{Z} \to G$ を使え。
+[math: \mathbf{Grp}] の射 [math: f \colon G \to H] がモノ射であることと単射であることが同値であることを示せ。ヒント：[math: g \in G] に対して、[math: 1 \mapsto g] で決まる準同型 [math: \mathbb{Z} \to G] を使え。
 
 @style exercise
-$\mathbf{Ab}$ で、包含写像 $\mathbb{Z} \to \mathbb{Q}$ はエピ射でないことを示せ。ヒント：商写像 $\mathbb{Q} \to \mathbb{Q}/\mathbb{Z}$ と零写像を比べよ。$\mathbf{Ring}$ での結果（命題 [ref-number c2-prop-ring-epi]）と比べて、何が違いを生んでいるか述べよ。
+[math: \mathbf{Ab}] で、包含写像 [math: \mathbb{Z} \to \mathbb{Q}] はエピ射でないことを示せ。ヒント：商写像 [math: \mathbb{Q} \to \mathbb{Q}/\mathbb{Z}] と零写像を比べよ。[math: \mathbf{Ring}] での結果（命題 [ref-number c2-prop-ring-epi]）と比べて、何が違いを生んでいるか述べよ。
 
 @style exercise
 半順序集合を圏と見たとき、すべての射がモノ射かつエピ射であることを示せ。また、同型射はどれか答えよ。
 
 @style exercise
-射 $f \colon A \to B$, $g \colon B \to C$ について、$g \circ f$ が同型射で $g$ がモノ射ならば、$f$ と $g$ はともに同型射であることを示せ。ヒント：命題 [ref-number c2-prop-split] の (2) を使え。
+射 [math: f \colon A \to B], [math: g \colon B \to C] について、[math: g \circ f] が同型射で [math: g] がモノ射ならば、[math: f] と [math: g] はともに同型射であることを示せ。ヒント：命題 [ref-number c2-prop-split] の (2) を使え。
 
 @style exercise
-「$f$ と $g$ が分裂モノ射なら $g \circ f$ も分裂モノ射である」を証明し、その双対を書け。
+「[math: f] と [math: g] が分裂モノ射なら [math: g \circ f] も分裂モノ射である」を証明し、その双対を書け。
 
 @style exercise
-$\mathcal{C}$ の対象 $X$ について、スライス圏 $\mathcal{C}^{\mathrm{op}}/X$ と余スライス圏 $X/\mathcal{C}$ の双対圏 $(X/\mathcal{C})^{\mathrm{op}}$ の対象と射が一対一に対応し、合成も対応することを示せ。
+[math: \mathcal{C}] の対象 [math: X] について、スライス圏 [math: \mathcal{C}^{\mathrm{op}}/X] と余スライス圏 [math: X/\mathcal{C}] の双対圏 [math: (X/\mathcal{C})^{\mathrm{op}}] の対象と射が一対一に対応し、合成も対応することを示せ。

@@ -5,28 +5,30 @@
 
 関数という言葉は、高校までは「式で与えられた対応」の意味で使われることが多い。しかし数学の多くの場面では、式で書けない対応や、数ではないものの間の対応を扱う必要がある。この章では、第 [ref-number ch-rel] 章の関係を使って、対応そのものを集合として定める。
 
-集合 $A$ の各要素 $a$ に、集合 $B$ の要素をちょうど一つ対応させるものが写像である。対応を組 $(a, b)$ の集まりと見れば、写像は特別な関係にほかならない。
+集合 [math: A] の各要素 [math: a] に、集合 [math: B] の要素をちょうど一つ対応させるものが写像である。対応を組 [math: (a, b)] の集まりと見れば、写像は特別な関係にほかならない。
 
 @label def-maps-map
 @style definition
 :::
-集合 $A$ から $B$ への関係 $f \subseteq A \times B$ が次の条件を満たすとき、$f$ を $A$ から $B$ への[strong: 写像]といい、$f \colon A \to B$ と書く。
+集合 [math: A] から [math: B] への関係 [math: f \subseteq A \times B] が次の条件を満たすとき、[math: f] を [math: A] から [math: B] への[strong: 写像]といい、[math: f \colon A \to B] と書く。
 
+@math
 ```math
 \forall a \in A,\ \exists!\, b \in B,\ (a, b) \in f \label{eq-maps-graph}
 ```
 
-ここで $\exists!$ は「ちょうど一つ存在する」を表す。$(a, b) \in f$ のとき $b = f(a)$ と書き、$a \mapsto f(a)$ とも表す。$A$ を $f$ の[strong: 定義域]、$B$ を[strong: 終域]という。
+ここで [math: \exists!] は「ちょうど一つ存在する」を表す。[math: (a, b) \in f] のとき [math: b = f(a)] と書き、[math: a \mapsto f(a)] とも表す。[math: A] を [math: f] の[strong: 定義域]、[math: B] を[strong: 終域]という。
 :::
 
-式 [ref-number eq-maps-graph] は二つの要求をまとめたものである。各 $a$ に対応する $b$ が少なくとも一つあること、そして高々一つしかないことである。集合 $\{\, (a, f(a)) \mid a \in A \,\}$ は $f$ のグラフと呼ばれるが、この定義では写像とそのグラフは同じものである。
+式 [ref-number eq-maps-graph] は二つの要求をまとめたものである。各 [math: a] に対応する [math: b] が少なくとも一つあること、そして高々一つしかないことである。集合 [math: \{\, (a, f(a)) \mid a \in A \,\}] は [math: f] のグラフと呼ばれるが、この定義では写像とそのグラフは同じものである。
 
-二つの写像 $f, g \colon A \to B$ が等しいのは、集合として等しいとき、すなわちすべての $a \in A$ で $f(a) = g(a)$ のときである。規則の書き方が違っても、対応が同じなら同じ写像である。
+二つの写像 [math: f, g \colon A \to B] が等しいのは、集合として等しいとき、すなわちすべての [math: a \in A] で [math: f(a) = g(a)] のときである。規則の書き方が違っても、対応が同じなら同じ写像である。
 
-図 [ref-number fig-maps-arrows] は、四つの要素を持つ集合から三つの要素を持つ集合への写像を、矢印で表したものである。$A$ のどの要素からも矢印がちょうど一本出ていることが、写像の条件である。$B$ の側には、矢印が二本届く要素も、一本も届かない要素もあってよい。
+図 [ref-number fig-maps-arrows] は、四つの要素を持つ集合から三つの要素を持つ集合への写像を、矢印で表したものである。[math: A] のどの要素からも矢印がちょうど一本出ていることが、写像の条件である。[math: B] の側には、矢印が二本届く要素も、一本も届かない要素もあってよい。
 
 @label fig-maps-arrows
-```tikz caption="写像 $f \colon A \to B$ の矢印による表示" alt="左の楕円に四つの点、右の楕円に三つの点があり、左の各点から右の点へ矢印が一本ずつ出ている"
+@math
+```tikz caption="写像 [math: f \colon A \to B] の矢印による表示" alt="左の楕円に四つの点、右の楕円に三つの点があり、左の各点から右の点へ矢印が一本ずつ出ている"
 \tikzset{elem/.style={circle, fill, inner sep=0pt, minimum size=3.5pt}}
 \draw[thick] (0,0) ellipse (1.1 and 1.9);
 \draw[thick] (5,0) ellipse (1.1 and 1.9);
@@ -49,11 +51,12 @@
 :::
 次のものはどれも写像である。
 
-- 恒等写像 $\mathrm{id}_A \colon A \to A$、$a \mapsto a$。グラフは対角線 $\Delta_A$ である。
-- 定値写像 $A \to B$、$a \mapsto b_0$。ここで $b_0 \in B$ は固定した要素である。
-- 包含写像 $\iota \colon S \to A$、$s \mapsto s$。ここで $S \subseteq A$ である。
-- 絶対値 $\mathbb{R} \to \mathbb{R}$ や、次のように場合分けで定める写像 $g \colon \mathbb{Z} \to \mathbb{Z}$。
+- 恒等写像 [math: \mathrm{id}_A \colon A \to A]、[math: a \mapsto a]。グラフは対角線 [math: \Delta_A] である。
+- 定値写像 [math: A \to B]、[math: a \mapsto b_0]。ここで [math: b_0 \in B] は固定した要素である。
+- 包含写像 [math: \iota \colon S \to A]、[math: s \mapsto s]。ここで [math: S \subseteq A] である。
+- 絶対値 [math: \mathbb{R} \to \mathbb{R}] や、次のように場合分けで定める写像 [math: g \colon \mathbb{Z} \to \mathbb{Z}]。
 
+@math
 ```math
 g(n) =
 \begin{cases}
@@ -62,10 +65,10 @@ n / 2 & (n \text{ が偶数のとき}) \\
 \end{cases} \label{eq-maps-cases}
 ```
 
-場合分けで写像を定めるときは、場合が $A$ を漏れなく、重なりなく覆っていることを確かめる必要がある。重なる場合があれば、そこで値が一致していなければならない。
+場合分けで写像を定めるときは、場合が [math: A] を漏れなく、重なりなく覆っていることを確かめる必要がある。重なる場合があれば、そこで値が一致していなければならない。
 :::
 
-一方、$\mathbb{R}$ から $\mathbb{R}$ への「$x \mapsto \sqrt{x}$」は、負の $x$ に値が無いので写像ではない。「$x \mapsto y$（ただし $y^2 = x$）」は、$x > 0$ で値が二つあるので、やはり写像ではない。
+一方、[math: \mathbb{R}] から [math: \mathbb{R}] への「[math: x \mapsto \sqrt{x}]」は、負の [math: x] に値が無いので写像ではない。「[math: x \mapsto y]（ただし [math: y^2 = x]）」は、[math: x > 0] で値が二つあるので、やはり写像ではない。
 
 ## 像と逆像
 
@@ -74,8 +77,9 @@ n / 2 & (n \text{ が偶数のとき}) \\
 @label def-maps-image
 @style definition
 :::
-写像 $f \colon A \to B$ と部分集合 $S \subseteq A$、$T \subseteq B$ について、次のように定める。
+写像 [math: f \colon A \to B] と部分集合 [math: S \subseteq A]、[math: T \subseteq B] について、次のように定める。
 
+@math
 ```math
 \begin{align}
 f(S) &= \{\, f(a) \mid a \in S \,\} = \{\, b \in B \mid \exists a \in S,\ f(a) = b \,\} \label{eq-maps-image} \\
@@ -83,18 +87,19 @@ f^{-1}(T) &= \{\, a \in A \mid f(a) \in T \,\} \label{eq-maps-preimage}
 \end{align}
 ```
 
-$f(S)$ を $S$ の[strong: 像]、$f^{-1}(T)$ を $T$ の[strong: 逆像]という。$f(A)$ を $f$ の値域ともいう。
+[math: f(S)] を [math: S] の[strong: 像]、[math: f^{-1}(T)] を [math: T] の[strong: 逆像]という。[math: f(A)] を [math: f] の値域ともいう。
 :::
 
-図 [ref-number fig-maps-arrows] の写像では $f(A) = \{b_1, b_3\}$、$f^{-1}(\{b_1\}) = \{a_1, a_2\}$、$f^{-1}(\{b_2\}) = \emptyset$ である。逆像の記号 $f^{-1}$ は、後で述べる逆写像が無くても使える。
+図 [ref-number fig-maps-arrows] の写像では [math: f(A) = \{b_1, b_3\}]、[math: f^{-1}(\{b_1\}) = \{a_1, a_2\}]、[math: f^{-1}(\{b_2\}) = \emptyset] である。逆像の記号 [math: f^{-1}] は、後で述べる逆写像が無くても使える。
 
 像と逆像は、合併、共通部分とどう関わるか。逆像はどちらとも素直に交換するが、像は共通部分と交換しない。
 
 @label thm-maps-image
 @style theorem
 :::
-$f \colon A \to B$、$S_1, S_2 \subseteq A$、$T_1, T_2 \subseteq B$ とする。
+[math: f \colon A \to B]、[math: S_1, S_2 \subseteq A]、[math: T_1, T_2 \subseteq B] とする。
 
+@math
 ```math
 \begin{align}
 f(S_1 \cup S_2) &= f(S_1) \cup f(S_2) \label{eq-maps-image-cup} \\
@@ -108,8 +113,9 @@ f^{-1}(B \setminus T_1) &= A \setminus f^{-1}(T_1) \label{eq-maps-pre-comp}
 
 @style proof
 :::
-式 [ref-number eq-maps-image-cup] を示す。$b$ について、次の同値が成り立つ。
+式 [ref-number eq-maps-image-cup] を示す。[math: b] について、次の同値が成り立つ。
 
+@math
 ```math
 \begin{aligned}
 b \in f(S_1 \cup S_2)
@@ -119,37 +125,38 @@ b \in f(S_1 \cup S_2)
 \end{aligned}
 ```
 
-二行目では、存在量化子が $\lor$ の上に分配できることを使った。
+二行目では、存在量化子が [math: \lor] の上に分配できることを使った。
 
-式 [ref-number eq-maps-image-cap] を示す。$b \in f(S_1 \cap S_2)$ なら、$a \in S_1 \cap S_2$ で $f(a) = b$ となるものがある。この $a$ は $S_1$ にも $S_2$ にも属するので、$b \in f(S_1)$ かつ $b \in f(S_2)$ である。
+式 [ref-number eq-maps-image-cap] を示す。[math: b \in f(S_1 \cap S_2)] なら、[math: a \in S_1 \cap S_2] で [math: f(a) = b] となるものがある。この [math: a] は [math: S_1] にも [math: S_2] にも属するので、[math: b \in f(S_1)] かつ [math: b \in f(S_2)] である。
 
-式 [ref-number eq-maps-pre-cup] から式 [ref-number eq-maps-pre-comp] は、$a \in f^{-1}(T) \iff f(a) \in T$ を使えば、それぞれ $f(a) \in T_1 \cup T_2$、$f(a) \in T_1 \cap T_2$、$f(a) \notin T_1$ の言い換えになる。
+式 [ref-number eq-maps-pre-cup] から式 [ref-number eq-maps-pre-comp] は、[math: a \in f^{-1}(T) \iff f(a) \in T] を使えば、それぞれ [math: f(a) \in T_1 \cup T_2]、[math: f(a) \in T_1 \cap T_2]、[math: f(a) \notin T_1] の言い換えになる。
 :::
 
-式 [ref-number eq-maps-image-cap] の証明を逆にたどれないのは、$b \in f(S_1)$ と $b \in f(S_2)$ の証人となる要素が、別々のものでありうるからである。存在量化子は $\land$ の上には分配できない。
+式 [ref-number eq-maps-image-cap] の証明を逆にたどれないのは、[math: b \in f(S_1)] と [math: b \in f(S_2)] の証人となる要素が、別々のものでありうるからである。存在量化子は [math: \land] の上には分配できない。
 
 @label ex-maps-cap
 @style example
-$f \colon \mathbb{R} \to \mathbb{R}$、$f(x) = x^2$ とし、$S_1 = \{-1\}$、$S_2 = \{1\}$ とする。$S_1 \cap S_2 = \emptyset$ なので $f(S_1 \cap S_2) = \emptyset$ だが、$f(S_1) \cap f(S_2) = \{1\}$ である。式 [ref-number eq-maps-image-cap] の包含は、真の包含になりうる。
+[math: f \colon \mathbb{R} \to \mathbb{R}]、[math: f(x) = x^2] とし、[math: S_1 = \{-1\}]、[math: S_2 = \{1\}] とする。[math: S_1 \cap S_2 = \emptyset] なので [math: f(S_1 \cap S_2) = \emptyset] だが、[math: f(S_1) \cap f(S_2) = \{1\}] である。式 [ref-number eq-maps-image-cap] の包含は、真の包含になりうる。
 
 像と逆像を続けて取るときにも、等号は一般には成り立たない。
 
 @label prop-maps-image-preimage
 @style proposition
-$f \colon A \to B$、$S \subseteq A$、$T \subseteq B$ について、$S \subseteq f^{-1}(f(S))$ と $f(f^{-1}(T)) \subseteq T$ が成り立つ。
+[math: f \colon A \to B]、[math: S \subseteq A]、[math: T \subseteq B] について、[math: S \subseteq f^{-1}(f(S))] と [math: f(f^{-1}(T)) \subseteq T] が成り立つ。
 
 @style proof
-$a \in S$ なら $f(a) \in f(S)$ なので、$a \in f^{-1}(f(S))$ である。次に、集合 $f(f^{-1}(T))$ の要素 $b$ を取る。$b$ はある $a \in f^{-1}(T)$ によって $b = f(a)$ と書け、$f(a) \in T$ なので $b \in T$ である。
+[math: a \in S] なら [math: f(a) \in f(S)] なので、[math: a \in f^{-1}(f(S))] である。次に、集合 [math: f(f^{-1}(T))] の要素 [math: b] を取る。[math: b] はある [math: a \in f^{-1}(T)] によって [math: b = f(a)] と書け、[math: f(a) \in T] なので [math: b \in T] である。
 
-例 [ref-number ex-maps-cap] の $f$ で $S = \{1\}$ とすれば $f^{-1}(f(S)) = \{-1, 1\}$ であり、$T = \{-1\}$ とすれば $f(f^{-1}(T)) = \emptyset$ である。
+例 [ref-number ex-maps-cap] の [math: f] で [math: S = \{1\}] とすれば [math: f^{-1}(f(S)) = \{-1, 1\}] であり、[math: T = \{-1\}] とすれば [math: f(f^{-1}(T)) = \emptyset] である。
 
 定理 [ref-number thm-maps-image] は、二つの集合でなく、任意の族についても成り立つ。
 
 @label prop-maps-family
 @style proposition
 :::
-$f \colon A \to B$ と、添字集合 $I$ で添字づけた部分集合の族 $(S_i)_{i \in I}$、$(T_i)_{i \in I}$ について、次が成り立つ。
+[math: f \colon A \to B] と、添字集合 [math: I] で添字づけた部分集合の族 [math: (S_i)_{i \in I}]、[math: (T_i)_{i \in I}] について、次が成り立つ。
 
+@math
 ```math
 \begin{align}
 f\Bigl(\bigcup_{i \in I} S_i\Bigr) &= \bigcup_{i \in I} f(S_i) \label{eq-maps-family-image} \\
@@ -161,8 +168,9 @@ f^{-1}\Bigl(\bigcap_{i \in I} T_i\Bigr) &= \bigcap_{i \in I} f^{-1}(T_i) \label{
 
 @style proof
 :::
-式 [ref-number eq-maps-family-cap] を示す。ほかの二つも同じ形の言い換えで示せる。$a \in A$ について、次の同値が成り立つ。
+式 [ref-number eq-maps-family-cap] を示す。ほかの二つも同じ形の言い換えで示せる。[math: a \in A] について、次の同値が成り立つ。
 
+@math
 ```math
 \begin{aligned}
 a \in f^{-1}\Bigl(\bigcap_{i \in I} T_i\Bigr)
@@ -172,10 +180,10 @@ a \in f^{-1}\Bigl(\bigcap_{i \in I} T_i\Bigr)
 \end{aligned}
 ```
 
-最後の条件は $a \in \bigcap_{i \in I} f^{-1}(T_i)$ にほかならない。
+最後の条件は [math: a \in \bigcap_{i \in I} f^{-1}(T_i)] にほかならない。
 :::
 
-逆像が合併、共通部分、補集合のどれとも交換するのは、$a \in f^{-1}(T)$ が $f(a) \in T$ の言い換えにすぎないからである。像は存在量化子を含むので、共通部分や補集合とは交換しない。
+逆像が合併、共通部分、補集合のどれとも交換するのは、[math: a \in f^{-1}(T)] が [math: f(a) \in T] の言い換えにすぎないからである。像は存在量化子を含むので、共通部分や補集合とは交換しない。
 
 ## 単射、全射、全単射
 
@@ -184,8 +192,9 @@ a \in f^{-1}\Bigl(\bigcap_{i \in I} T_i\Bigr)
 @label def-maps-injective
 @style definition
 :::
-写像 $f \colon A \to B$ について、次のように定める。
+写像 [math: f \colon A \to B] について、次のように定める。
 
+@math
 ```math
 \begin{align}
 &\text{単射} &&\iff \forall a, a' \in A,\ f(a) = f(a') \to a = a' \label{eq-maps-injective} \\
@@ -195,9 +204,10 @@ a \in f^{-1}\Bigl(\bigcap_{i \in I} T_i\Bigr)
 ```
 :::
 
-式 [ref-number eq-maps-injective] は、第 [ref-number ch-prop] 章の対偶を使えば $a \neq a' \to f(a) \neq f(a')$ とも書ける。異なる要素は異なる要素に移る、という読み方のほうが直観に合うことが多い。全射は $f(A) = B$ と言い換えられる。図 [ref-number fig-maps-kinds] のような矢印の図でいえば、単射は $B$ のどの要素にも矢印が高々一本しか届かないこと、全射は少なくとも一本届くことである。
+式 [ref-number eq-maps-injective] は、第 [ref-number ch-prop] 章の対偶を使えば [math: a \neq a' \to f(a) \neq f(a')] とも書ける。異なる要素は異なる要素に移る、という読み方のほうが直観に合うことが多い。全射は [math: f(A) = B] と言い換えられる。図 [ref-number fig-maps-kinds] のような矢印の図でいえば、単射は [math: B] のどの要素にも矢印が高々一本しか届かないこと、全射は少なくとも一本届くことである。
 
 @label fig-maps-kinds
+@math
 ```tikz caption="単射（左）、全射（中）、全単射（右）" alt="三組の楕円の対があり、左は二点から三点への単射、中は三点から二点への全射、右は三点から三点への全単射を矢印で表している"
 \tikzset{elem/.style={circle, fill, inner sep=0pt, minimum size=3pt}}
 \foreach \x in {0, 3.8, 7.6} {
@@ -235,34 +245,36 @@ a \in f^{-1}\Bigl(\bigcap_{i \in I} T_i\Bigr)
 :::
 同じ規則でも、定義域と終域の選び方で性質が変わる。
 
-- $x \mapsto x^2$ は、$\mathbb{R} \to \mathbb{R}$ としては単射でも全射でもない。$f(-1) = f(1)$ であり、$-1$ に届く $x$ が無い。
-- 同じ規則を $\mathbb{R} \to \{\, y \in \mathbb{R} \mid y \ge 0 \,\}$ と見れば全射になる。
-- さらに定義域も $\{\, x \in \mathbb{R} \mid x \ge 0 \,\}$ に狭めれば全単射になる。
-- $n \mapsto 2n$ は $\mathbb{N} \to \mathbb{N}$ として単射だが全射ではない。$n \mapsto \lfloor n/2 \rfloor$ は全射だが単射ではない。
+- [math: x \mapsto x^2] は、[math: \mathbb{R} \to \mathbb{R}] としては単射でも全射でもない。[math: f(-1) = f(1)] であり、[math: -1] に届く [math: x] が無い。
+- 同じ規則を [math: \mathbb{R} \to \{\, y \in \mathbb{R} \mid y \ge 0 \,\}] と見れば全射になる。
+- さらに定義域も [math: \{\, x \in \mathbb{R} \mid x \ge 0 \,\}] に狭めれば全単射になる。
+- [math: n \mapsto 2n] は [math: \mathbb{N} \to \mathbb{N}] として単射だが全射ではない。[math: n \mapsto \lfloor n/2 \rfloor] は全射だが単射ではない。
 :::
 
 @label ex-maps-cases-kinds
 @style example
 :::
-例 [ref-number ex-maps-examples] の場合分けの写像 $g$ を調べる。$g(n) = 4$ となる $n$ は、偶数なら $n/2 = 4$ から $n = 8$、奇数なら $3n + 1 = 4$ から $n = 1$ である。したがって次が成り立ち、$g$ は単射ではない。
+例 [ref-number ex-maps-examples] の場合分けの写像 [math: g] を調べる。[math: g(n) = 4] となる [math: n] は、偶数なら [math: n/2 = 4] から [math: n = 8]、奇数なら [math: 3n + 1 = 4] から [math: n = 1] である。したがって次が成り立ち、[math: g] は単射ではない。
 
+@math
 ```math
 g^{-1}(\{4\}) = \{1, 8\}
 ```
 
-一方、任意の $m \in \mathbb{Z}$ について $g(2m) = m$ なので、$g$ は全射である。場合分けの写像の逆像を求めるときは、場合ごとに方程式を解き、その解がその場合の条件を満たすかを確かめる。たとえば $g(n) = 1$ の奇数の場合からは $n = 0$ が出るが、$0$ は偶数なので捨てる。よって $g^{-1}(\{1\}) = \{2\}$ である。
+一方、任意の [math: m \in \mathbb{Z}] について [math: g(2m) = m] なので、[math: g] は全射である。場合分けの写像の逆像を求めるときは、場合ごとに方程式を解き、その解がその場合の条件を満たすかを確かめる。たとえば [math: g(n) = 1] の奇数の場合からは [math: n = 0] が出るが、[math: 0] は偶数なので捨てる。よって [math: g^{-1}(\{1\}) = \{2\}] である。
 :::
 
-有限集合の間では、要素の個数が単射と全射を制約する。$f \colon A \to B$ が単射なら $\lvert A \rvert \le \lvert B \rvert$、全射なら $\lvert A \rvert \ge \lvert B \rvert$ である。前者の対偶が、いわゆる鳩の巣原理である。無限集合ではこの見方が崩れ、それが第 [ref-number ch-card] 章の主題になる。
+有限集合の間では、要素の個数が単射と全射を制約する。[math: f \colon A \to B] が単射なら [math: \lvert A \rvert \le \lvert B \rvert]、全射なら [math: \lvert A \rvert \ge \lvert B \rvert] である。前者の対偶が、いわゆる鳩の巣原理である。無限集合ではこの見方が崩れ、それが第 [ref-number ch-card] 章の主題になる。
 
 ## 合成と逆写像
 
-二つの写像 $f \colon A \to B$ と $g \colon B \to C$ があるとき、$a \mapsto g(f(a))$ で定まる写像を $f$ と $g$ の[strong: 合成]といい、$g \circ f \colon A \to C$ と書く。$f$ を先に施すのに右に書く点に注意する。
+二つの写像 [math: f \colon A \to B] と [math: g \colon B \to C] があるとき、[math: a \mapsto g(f(a))] で定まる写像を [math: f] と [math: g] の[strong: 合成]といい、[math: g \circ f \colon A \to C] と書く。[math: f] を先に施すのに右に書く点に注意する。
 
 写像の間の関係は、図 [ref-number fig-maps-commute] のような図式で表すと見通しがよい。図式の中で、同じ始点と終点を結ぶどの道をたどっても合成が等しくなるとき、図式は[strong: 可換]であるという。
 
 @label fig-maps-commute
-```tikz caption="合成 $g \circ f$ を表す可換図式" alt="A から B へ f、B から C へ g、A から C へ g と f の合成の矢印がある三角形の図式"
+@math
+```tikz caption="合成 [math: g \circ f] を表す可換図式" alt="A から B へ f、B から C へ g、A から C へ g と f の合成の矢印がある三角形の図式"
 \begin{tikzcd}
 A \arrow[r, "f"] \arrow[rd, "g \circ f"'] & B \arrow[d, "g"] \\
 & C
@@ -272,97 +284,100 @@ A \arrow[r, "f"] \arrow[rd, "g \circ f"'] & B \arrow[d, "g"] \\
 @label prop-maps-assoc
 @style proposition
 :::
-$f \colon A \to B$、$g \colon B \to C$、$h \colon C \to D$ について、次が成り立つ。
+[math: f \colon A \to B]、[math: g \colon B \to C]、[math: h \colon C \to D] について、次が成り立つ。
 
+@math
 ```math
 h \circ (g \circ f) = (h \circ g) \circ f, \qquad f \circ \mathrm{id}_A = f = \mathrm{id}_B \circ f \label{eq-maps-assoc}
 ```
 :::
 
 @style proof
-どちらの辺も、各 $a \in A$ を $h(g(f(a)))$ に移す。恒等写像の式も、両辺の値を比べれば分かる。
+どちらの辺も、各 [math: a \in A] を [math: h(g(f(a)))] に移す。恒等写像の式も、両辺の値を比べれば分かる。
 
 
 @label ex-maps-noncommute
 @style example
-$f, g \colon \mathbb{R} \to \mathbb{R}$ を $f(x) = x + 1$、$g(x) = 2x$ とする。$(g \circ f)(x) = 2x + 2$ だが $(f \circ g)(x) = 2x + 1$ なので、$g \circ f \neq f \circ g$ である。合成は結合法則を満たすが、交換法則は満たさない。
+[math: f, g \colon \mathbb{R} \to \mathbb{R}] を [math: f(x) = x + 1]、[math: g(x) = 2x] とする。[math: (g \circ f)(x) = 2x + 2] だが [math: (f \circ g)(x) = 2x + 1] なので、[math: g \circ f \neq f \circ g] である。合成は結合法則を満たすが、交換法則は満たさない。
 
 単射と全射は、合成で保たれる。
 
 @label prop-maps-compose
 @style proposition
-$f \colon A \to B$ と $g \colon B \to C$ がともに単射なら $g \circ f$ も単射であり、ともに全射なら $g \circ f$ も全射である。
+[math: f \colon A \to B] と [math: g \colon B \to C] がともに単射なら [math: g \circ f] も単射であり、ともに全射なら [math: g \circ f] も全射である。
 
 @style proof
-単射の場合を示す。$g(f(a)) = g(f(a'))$ とすると、$g$ が単射なので $f(a) = f(a')$、$f$ が単射なので $a = a'$ である。全射の場合は、$c \in C$ に対して $g(b) = c$ となる $b$ を取り、次に $f(a) = b$ となる $a$ を取ればよい。
+単射の場合を示す。[math: g(f(a)) = g(f(a'))] とすると、[math: g] が単射なので [math: f(a) = f(a')]、[math: f] が単射なので [math: a = a'] である。全射の場合は、[math: c \in C] に対して [math: g(b) = c] となる [math: b] を取り、次に [math: f(a) = b] となる [math: a] を取ればよい。
 
 逆に、合成の性質から、もとの写像の性質を読み取ることもできる。
 
 @label prop-maps-compose-converse
 @style proposition
-$f \colon A \to B$ と $g \colon B \to C$ について、$g \circ f$ が単射なら $f$ は単射であり、$g \circ f$ が全射なら $g$ は全射である。
+[math: f \colon A \to B] と [math: g \colon B \to C] について、[math: g \circ f] が単射なら [math: f] は単射であり、[math: g \circ f] が全射なら [math: g] は全射である。
 
 @style proof
 :::
-$g \circ f$ が単射とする。$f(a) = f(a')$ なら、両辺に $g$ を施して $g(f(a)) = g(f(a'))$ となるので、$a = a'$ である。
+[math: g \circ f] が単射とする。[math: f(a) = f(a')] なら、両辺に [math: g] を施して [math: g(f(a)) = g(f(a'))] となるので、[math: a = a'] である。
 
-$g \circ f$ が全射とする。$c \in C$ に対して $g(f(a)) = c$ となる $a$ がある。$b = f(a)$ とおけば $g(b) = c$ なので、$g$ は全射である。
+[math: g \circ f] が全射とする。[math: c \in C] に対して [math: g(f(a)) = c] となる [math: a] がある。[math: b = f(a)] とおけば [math: g(b) = c] なので、[math: g] は全射である。
 :::
 
-この命題で、$g$ の単射性や $f$ の全射性は従わない。$A = C = \{0\}$、$B = \{0, 1\}$ とし、$f(0) = 0$、$g(0) = g(1) = 0$ とすれば、$g \circ f = \mathrm{id}_A$ は全単射だが、$f$ は全射でなく、$g$ は単射でない。
+この命題で、[math: g] の単射性や [math: f] の全射性は従わない。[math: A = C = \{0\}]、[math: B = \{0, 1\}] とし、[math: f(0) = 0]、[math: g(0) = g(1) = 0] とすれば、[math: g \circ f = \mathrm{id}_A] は全単射だが、[math: f] は全射でなく、[math: g] は単射でない。
 
 全単射は、向きを逆にした写像を持つものとして特徴づけられる。
 
 @label thm-maps-inverse
 @style theorem
-写像 $f \colon A \to B$ が全単射であるための必要十分条件は、$g \circ f = \mathrm{id}_A$ かつ $f \circ g = \mathrm{id}_B$ を満たす写像 $g \colon B \to A$ が存在することである。このとき $g$ はただ一つに定まる。$g$ を $f$ の[strong: 逆写像]といい、$f^{-1}$ と書く。
+写像 [math: f \colon A \to B] が全単射であるための必要十分条件は、[math: g \circ f = \mathrm{id}_A] かつ [math: f \circ g = \mathrm{id}_B] を満たす写像 [math: g \colon B \to A] が存在することである。このとき [math: g] はただ一つに定まる。[math: g] を [math: f] の[strong: 逆写像]といい、[math: f^{-1}] と書く。
 
 @style proof
 :::
-$f$ が全単射なら、各 $b \in B$ に対し $f(a) = b$ となる $a$ がちょうど一つある。全射性が少なくとも一つを、単射性が高々一つを保証する。その $a$ を $g(b)$ と定めれば、$g$ は写像であり、二つの式を満たす。
+[math: f] が全単射なら、各 [math: b \in B] に対し [math: f(a) = b] となる [math: a] がちょうど一つある。全射性が少なくとも一つを、単射性が高々一つを保証する。その [math: a] を [math: g(b)] と定めれば、[math: g] は写像であり、二つの式を満たす。
 
-逆に $g$ があるとする。$f(a) = f(a')$ なら $a = g(f(a)) = g(f(a')) = a'$ なので単射である。また各 $b$ について $b = f(g(b))$ なので全射である。
+逆に [math: g] があるとする。[math: f(a) = f(a')] なら [math: a = g(f(a)) = g(f(a')) = a'] なので単射である。また各 [math: b] について [math: b = f(g(b))] なので全射である。
 
-一意性を示す。$g'$ も同じ条件を満たすとすると、命題 [ref-number prop-maps-assoc] から $g' = g' \circ \mathrm{id}_B = g' \circ (f \circ g) = (g' \circ f) \circ g = \mathrm{id}_A \circ g = g$ となる。
+一意性を示す。[math: g'] も同じ条件を満たすとすると、命題 [ref-number prop-maps-assoc] から [math: g' = g' \circ \mathrm{id}_B = g' \circ (f \circ g) = (g' \circ f) \circ g = \mathrm{id}_A \circ g = g] となる。
 :::
 
-関係として見れば、逆写像 $f^{-1}$ は $f$ の逆関係そのものである。$f$ が全単射のとき、逆像 $f^{-1}(T)$ は逆写像による $T$ の像と一致するので、二つの記号は食い違わない。
+関係として見れば、逆写像 [math: f^{-1}] は [math: f] の逆関係そのものである。[math: f] が全単射のとき、逆像 [math: f^{-1}(T)] は逆写像による [math: T] の像と一致するので、二つの記号は食い違わない。
 
-たとえば $f \colon \mathbb{R} \to \mathbb{R}$、$f(x) = 2x + 1$ は全単射であり、逆写像は次の式で与えられる。
+たとえば [math: f \colon \mathbb{R} \to \mathbb{R}]、[math: f(x) = 2x + 1] は全単射であり、逆写像は次の式で与えられる。
 
+@math
 ```math
 f^{-1}(y) = \frac{y - 1}{2} \label{eq-maps-inverse-example}
 ```
 
-定理 [ref-number thm-maps-inverse] の二つの条件を片方ずつに分けると、単射と全射がそれぞれ特徴づけられる。$g \circ f = \mathrm{id}_A$ を満たす $g$ を $f$ の[strong: 左逆]、$f \circ h = \mathrm{id}_B$ を満たす $h$ を[strong: 右逆]という。
+定理 [ref-number thm-maps-inverse] の二つの条件を片方ずつに分けると、単射と全射がそれぞれ特徴づけられる。[math: g \circ f = \mathrm{id}_A] を満たす [math: g] を [math: f] の[strong: 左逆]、[math: f \circ h = \mathrm{id}_B] を満たす [math: h] を[strong: 右逆]という。
 
 @label thm-maps-one-sided
 @style theorem
-$A \neq \emptyset$ とし、$f \colon A \to B$ とする。$f$ が単射であることと、左逆を持つことは同値である。$f$ が全射であることと、右逆を持つことは同値である。
+[math: A \neq \emptyset] とし、[math: f \colon A \to B] とする。[math: f] が単射であることと、左逆を持つことは同値である。[math: f] が全射であることと、右逆を持つことは同値である。
 
 @style proof
 :::
-左逆 $g$ があれば、定理 [ref-number thm-maps-inverse] の証明と同じく $f$ は単射である。逆に $f$ が単射なら、$a_0 \in A$ を一つ固定し、$b \in f(A)$ には $f(a) = b$ となるただ一つの $a$ を、$b \notin f(A)$ には $a_0$ を対応させる。これが左逆になる。
+左逆 [math: g] があれば、定理 [ref-number thm-maps-inverse] の証明と同じく [math: f] は単射である。逆に [math: f] が単射なら、[math: a_0 \in A] を一つ固定し、[math: b \in f(A)] には [math: f(a) = b] となるただ一つの [math: a] を、[math: b \notin f(A)] には [math: a_0] を対応させる。これが左逆になる。
 
-右逆 $h$ があれば、各 $b$ は $f(h(b))$ と書けるので $f$ は全射である。逆に $f$ が全射なら、各 $b$ について空でない集合 $f^{-1}(\{b\})$ から要素を一つずつ選び、それを $h(b)$ とすればよい。
+右逆 [math: h] があれば、各 [math: b] は [math: f(h(b))] と書けるので [math: f] は全射である。逆に [math: f] が全射なら、各 [math: b] について空でない集合 [math: f^{-1}(\{b\})] から要素を一つずつ選び、それを [math: h(b)] とすればよい。
 :::
 
-最後の「一つずつ選ぶ」は、$B$ が無限集合のとき、無限回の選択になる。これを許すのが第 [ref-number ch-choice] 章の選択公理である。$A = \emptyset$ を除いたのは、$B \neq \emptyset$ のとき $\emptyset \to B$ の写像は単射なのに、$B \to \emptyset$ の写像が存在しないからである。
+最後の「一つずつ選ぶ」は、[math: B] が無限集合のとき、無限回の選択になる。これを許すのが第 [ref-number ch-choice] 章の選択公理である。[math: A = \emptyset] を除いたのは、[math: B \neq \emptyset] のとき [math: \emptyset \to B] の写像は単射なのに、[math: B \to \emptyset] の写像が存在しないからである。
 
 ## 写像のいろいろな作り方
 
 すでにある写像や集合から、新しい写像を作る方法をいくつか見ておく。
 
-[strong: 制限と拡張。] $f \colon A \to B$ と $S \subseteq A$ について、$f$ を $S$ の要素だけに施す写像 $S \to B$ を $f$ の $S$ への[strong: 制限]といい、$f|_S$ と書く。包含写像 $\iota \colon S \to A$ を使えば $f|_S = f \circ \iota$ である。逆に、$g \colon S \to B$ について $f|_S = g$ となる $f \colon A \to B$ を、$g$ の[strong: 拡張]という。拡張は、$A \setminus S$ が空でなく $B$ に二つ以上の要素があれば、一つに決まらない。
+[strong: 制限と拡張。] [math: f \colon A \to B] と [math: S \subseteq A] について、[math: f] を [math: S] の要素だけに施す写像 [math: S \to B] を [math: f] の [math: S] への[strong: 制限]といい、[math: f|_S] と書く。包含写像 [math: \iota \colon S \to A] を使えば [math: f|_S = f \circ \iota] である。逆に、[math: g \colon S \to B] について [math: f|_S = g] となる [math: f \colon A \to B] を、[math: g] の[strong: 拡張]という。拡張は、[math: A \setminus S] が空でなく [math: B] に二つ以上の要素があれば、一つに決まらない。
 
 @label ex-maps-restriction
 @style example
 :::
-$\sin \colon \mathbb{R} \to \mathbb{R}$ は単射でも全射でもない。しかし定義域を区間 $I = \lbrack -\pi/2, \pi/2]$ に制限し、終域を $\lbrack -1, 1]$ に狭めた写像 $I \to \lbrack -1, 1]$ は全単射になる。その逆写像が $\arcsin \colon \lbrack -1, 1] \to I$ である。逆三角関数は、このように制限を経て定義される。
+[math: \sin \colon \mathbb{R} \to \mathbb{R}] は単射でも全射でもない。しかし定義域を区間 [math: I = [-\pi/2, \pi/2]] に制限し、終域を [math: [-1, 1]] に狭めた写像 [math: I \to [-1, 1]] は全単射になる。その逆写像が [math: \arcsin \colon [-1, 1] \to I] である。逆三角関数は、このように制限を経て定義される。
 :::
 
-[strong: 特性関数。] 集合 $X$ の部分集合 $S$ に対し、次の写像 $\chi_S \colon X \to \{0, 1\}$ を $S$ の[strong: 特性関数]という。
+[strong: 特性関数。] 集合 [math: X] の部分集合 [math: S] に対し、次の写像 [math: \chi_S \colon X \to \{0, 1\}] を [math: S] の[strong: 特性関数]という。
 
+@math
 ```math
 \chi_S(x) =
 \begin{cases}
@@ -371,44 +386,47 @@ $\sin \colon \mathbb{R} \to \mathbb{R}$ は単射でも全射でもない。し�
 \end{cases} \label{eq-maps-characteristic}
 ```
 
-特性関数を使うと、集合の演算が数の演算に変わる。たとえば $\chi_{S \cap T}(x) = \chi_S(x)\,\chi_T(x)$、$\chi_{X \setminus S}(x) = 1 - \chi_S(x)$ が成り立つ。
+特性関数を使うと、集合の演算が数の演算に変わる。たとえば [math: \chi_{S \cap T}(x) = \chi_S(x)\,\chi_T(x)]、[math: \chi_{X \setminus S}(x) = 1 - \chi_S(x)] が成り立つ。
 
-[strong: 写像の集合。] 集合 $A$ から $B$ への写像全体の集合を $B^A$ と書く。$A$ と $B$ が有限集合なら、$A$ の各要素ごとに行き先を $\lvert B \rvert$ 通り選べるので、次が成り立つ。
+[strong: 写像の集合。] 集合 [math: A] から [math: B] への写像全体の集合を [math: B^A] と書く。[math: A] と [math: B] が有限集合なら、[math: A] の各要素ごとに行き先を [math: \lvert B \rvert] 通り選べるので、次が成り立つ。
 
+@math
 ```math
 \lvert B^A \rvert = \lvert B \rvert^{\lvert A \rvert} \label{eq-maps-count}
 ```
 
-$B^A$ という記号は、この等式から来ている。$A = \emptyset$ のとき、$B^{\emptyset}$ は空写像ただ一つからなる。
+[math: B^A] という記号は、この等式から来ている。[math: A = \emptyset] のとき、[math: B^{\emptyset}] は空写像ただ一つからなる。
 
 @label prop-maps-power-set
 @style proposition
-集合 $X$ について、$S \mapsto \chi_S$ で定まる写像 $\Phi \colon \mathcal{P}(X) \to \{0, 1\}^X$ は全単射である。
+集合 [math: X] について、[math: S \mapsto \chi_S] で定まる写像 [math: \Phi \colon \mathcal{P}(X) \to \{0, 1\}^X] は全単射である。
 
 @style proof
-$\varphi \in \{0, 1\}^X$ に対して $\Psi(\varphi) = \varphi^{-1}(\{1\})$ と定める。$\Psi(\chi_S) = \{\, x \mid \chi_S(x) = 1 \,\} = S$ であり、$\chi_{\Psi(\varphi)}$ は $\varphi(x) = 1$ の点で $1$、それ以外で $0$ をとるので $\varphi$ に等しい。よって $\Psi$ は $\Phi$ の逆写像であり、定理 [ref-number thm-maps-inverse] から $\Phi$ は全単射である。
+[math: \varphi \in \{0, 1\}^X] に対して [math: \Psi(\varphi) = \varphi^{-1}(\{1\})] と定める。[math: \Psi(\chi_S) = \{\, x \mid \chi_S(x) = 1 \,\} = S] であり、[math: \chi_{\Psi(\varphi)}] は [math: \varphi(x) = 1] の点で [math: 1]、それ以外で [math: 0] をとるので [math: \varphi] に等しい。よって [math: \Psi] は [math: \Phi] の逆写像であり、定理 [ref-number thm-maps-inverse] から [math: \Phi] は全単射である。
 
-この命題から、$X$ が有限なら $\lvert \mathcal{P}(X) \rvert = 2^{\lvert X \rvert}$ が出る。冪集合を $2^X$ と書く流儀があるのはこのためである。
+この命題から、[math: X] が有限なら [math: \lvert \mathcal{P}(X) \rvert = 2^{\lvert X \rvert}] が出る。冪集合を [math: 2^X] と書く流儀があるのはこのためである。
 
-[strong: 写像の族と直積。] 集合 $I$ から集合への対応 $i \mapsto X_i$ を、$I$ で添字づけた集合の族といい、$(X_i)_{i \in I}$ と書く。その[strong: 直積]を次のように定める。
+[strong: 写像の族と直積。] 集合 [math: I] から集合への対応 [math: i \mapsto X_i] を、[math: I] で添字づけた集合の族といい、[math: (X_i)_{i \in I}] と書く。その[strong: 直積]を次のように定める。
 
+@math
 ```math
 \prod_{i \in I} X_i = \Bigl\{\, x \colon I \to \bigcup_{i \in I} X_i \Bigm| \forall i \in I,\ x(i) \in X_i \,\Bigr\} \label{eq-maps-product}
 ```
 
-$x(i)$ を $x_i$ と書けば、直積の要素は「各 $i$ に $X_i$ の要素を一つずつ割り当てたもの」$(x_i)_{i \in I}$ である。$I = \{1, 2\}$ のときは、$x$ を組 $(x_1, x_2)$ と同一視すれば、$X_1 \times X_2$ と同じものになる。すべての $X_i$ が同じ集合 $X$ なら、$\prod_{i \in I} X_i = X^I$ である。$x \mapsto x_i$ で定まる写像 $p_i \colon \prod_{i \in I} X_i \to X_i$ を、第 $i$ 成分への[strong: 射影]という。
+[math: x(i)] を [math: x_i] と書けば、直積の要素は「各 [math: i] に [math: X_i] の要素を一つずつ割り当てたもの」[math: (x_i)_{i \in I}] である。[math: I = \{1, 2\}] のときは、[math: x] を組 [math: (x_1, x_2)] と同一視すれば、[math: X_1 \times X_2] と同じものになる。すべての [math: X_i] が同じ集合 [math: X] なら、[math: \prod_{i \in I} X_i = X^I] である。[math: x \mapsto x_i] で定まる写像 [math: p_i \colon \prod_{i \in I} X_i \to X_i] を、第 [math: i] 成分への[strong: 射影]という。
 
-各 $X_i$ が空でなくても、直積が空でないことは、それだけでは証明できない。各 $X_i$ から一つずつ要素を選ぶ必要があるからである。これも第 [ref-number ch-choice] 章の選択公理の主題である。
+各 [math: X_i] が空でなくても、直積が空でないことは、それだけでは証明できない。各 [math: X_i] から一つずつ要素を選ぶ必要があるからである。これも第 [ref-number ch-choice] 章の選択公理の主題である。
 
 直積は、射影を通して写像を一つにまとめる性質を持つ。二つの集合の場合を述べる。
 
 @label thm-maps-product
 @style theorem
 :::
-集合 $C$ と写像 $f_1 \colon C \to X_1$、$f_2 \colon C \to X_2$ に対し、$p_1 \circ h = f_1$ かつ $p_2 \circ h = f_2$ を満たす写像 $h \colon C \to X_1 \times X_2$ がちょうど一つある（図 [ref-number fig-maps-product]）。
+集合 [math: C] と写像 [math: f_1 \colon C \to X_1]、[math: f_2 \colon C \to X_2] に対し、[math: p_1 \circ h = f_1] かつ [math: p_2 \circ h = f_2] を満たす写像 [math: h \colon C \to X_1 \times X_2] がちょうど一つある（図 [ref-number fig-maps-product]）。
 :::
 
 @label fig-maps-product
+@math
 ```tikz caption="直積の普遍性" alt="上に C、下に X1、X1 と X2 の直積、X2 が並び、C から直積へ破線の h、C から X1 へ f1、C から X2 へ f2、直積から X1 と X2 へ射影 p1 と p2 がある可換図式"
 \begin{tikzcd}
 & C \arrow[ld, "f_1"'] \arrow[d, dashed, "h"] \arrow[rd, "f_2"] & \\
@@ -418,31 +436,33 @@ X_1 & X_1 \times X_2 \arrow[l, "p_1"] \arrow[r, "p_2"'] & X_2
 
 @style proof
 :::
-存在を示す。各 $c \in C$ について $h(c) = (f_1(c), f_2(c))$ と定める。このとき $p_1(h(c)) = f_1(c)$ であり、$p_2(h(c)) = f_2(c)$ である。
+存在を示す。各 [math: c \in C] について [math: h(c) = (f_1(c), f_2(c))] と定める。このとき [math: p_1(h(c)) = f_1(c)] であり、[math: p_2(h(c)) = f_2(c)] である。
 
-一意性を示す。$h'$ も条件を満たすとし、$h'(c) = (u, v)$ とおく。$u = p_1(h'(c)) = f_1(c)$、$v = p_2(h'(c)) = f_2(c)$ なので、$h'(c) = h(c)$ である。$c$ は任意だったので $h' = h$ となる。
+一意性を示す。[math: h'] も条件を満たすとし、[math: h'(c) = (u, v)] とおく。[math: u = p_1(h'(c)) = f_1(c)]、[math: v = p_2(h'(c)) = f_2(c)] なので、[math: h'(c) = h(c)] である。[math: c] は任意だったので [math: h' = h] となる。
 :::
 
-この $h$ を $(f_1, f_2)$ と書く。たとえば $c \mapsto (c, c)$ は $(\mathrm{id}_C, \mathrm{id}_C)$ であり、対角写像と呼ばれる。
+この [math: h] を [math: (f_1, f_2)] と書く。たとえば [math: c \mapsto (c, c)] は [math: (\mathrm{id}_C, \mathrm{id}_C)] であり、対角写像と呼ばれる。
 
-[strong: 標準射影。] 集合 $A$ 上の同値関係 $\sim$ について、各要素をその同値類に移す写像
+[strong: 標準射影。] 集合 [math: A] 上の同値関係 [math: \sim] について、各要素をその同値類に移す写像
 
+@math
 ```math
 \pi \colon A \to A/{\sim}, \qquad \pi(a) = [a] \label{eq-maps-projection}
 ```
 
-を[strong: 標準射影]という。どの同値類も代表元を持つので、$\pi$ は全射である。また $\pi(a) = \pi(a')$ と $a \sim a'$ は、第 [ref-number ch-rel] 章で見たとおり同値である。
+を[strong: 標準射影]という。どの同値類も代表元を持つので、[math: \pi] は全射である。また [math: \pi(a) = \pi(a')] と [math: a \sim a'] は、第 [ref-number ch-rel] 章で見たとおり同値である。
 
-逆に、任意の写像 $f \colon A \to B$ から、$a \sim_f a' \iff f(a) = f(a')$ で同値関係 $\sim_f$ が定まる。同じ値を持つ要素を同じとみなす関係である。このとき $f$ は次のように分解できる。
+逆に、任意の写像 [math: f \colon A \to B] から、[math: a \sim_f a' \iff f(a) = f(a')] で同値関係 [math: \sim_f] が定まる。同じ値を持つ要素を同じとみなす関係である。このとき [math: f] は次のように分解できる。
 
 @label thm-maps-factor
 @style theorem
 :::
-$f \colon A \to B$ とし、$\pi \colon A \to A/{\sim_f}$ を標準射影とする。$\bar{f}(\lbrack a]) = f(a)$ で定まる写像 $\bar{f} \colon A/{\sim_f} \to f(A)$ は全単射であり、包含写像 $\iota \colon f(A) \to B$ について $f = \iota \circ \bar{f} \circ \pi$ が成り立つ（図 [ref-number fig-maps-factor]）。
+[math: f \colon A \to B] とし、[math: \pi \colon A \to A/{\sim_f}] を標準射影とする。[math: \bar{f}([a]) = f(a)] で定まる写像 [math: \bar{f} \colon A/{\sim_f} \to f(A)] は全単射であり、包含写像 [math: \iota \colon f(A) \to B] について [math: f = \iota \circ \bar{f} \circ \pi] が成り立つ（図 [ref-number fig-maps-factor]）。
 :::
 
 @label fig-maps-factor
-```tikz caption="写像 $f$ の標準分解" alt="A から B への f の下に、A から商集合への標準射影、商集合から像への全単射、像から B への包含が並ぶ可換図式"
+@math
+```tikz caption="写像 [math: f] の標準分解" alt="A から B への f の下に、A から商集合への標準射影、商集合から像への全単射、像から B への包含が並ぶ可換図式"
 \begin{tikzcd}
 A \arrow[r, "f"] \arrow[d, "\pi"'] & B \\
 A/{\sim_f} \arrow[r, "\bar{f}"'] & f(A) \arrow[u, "\iota"']
@@ -451,22 +471,22 @@ A/{\sim_f} \arrow[r, "\bar{f}"'] & f(A) \arrow[u, "\iota"']
 
 @style proof
 :::
-$\bar{f}$ が写像として定まることを、まず確かめる。$\lbrack a] = \lbrack a']$ なら $a \sim_f a'$、すなわち $f(a) = f(a')$ なので、$\bar{f}(\lbrack a])$ の値は代表元の選び方によらない。
+[math: \bar{f}] が写像として定まることを、まず確かめる。[math: [a] = [a']] なら [math: a \sim_f a']、すなわち [math: f(a) = f(a')] なので、[math: \bar{f}([a])] の値は代表元の選び方によらない。
 
-$\bar{f}(\lbrack a]) = \bar{f}(\lbrack a'])$ なら $f(a) = f(a')$ なので $\lbrack a] = \lbrack a']$ であり、$\bar{f}$ は単射である。$f(A)$ の要素は $f(a) = \bar{f}(\lbrack a])$ と書けるので、$\bar{f}$ は全射である。最後の等式は、各 $a$ について $\iota(\bar{f}(\pi(a))) = f(a)$ となることから従う。
+[math: \bar{f}([a]) = \bar{f}([a'])] なら [math: f(a) = f(a')] なので [math: [a] = [a']] であり、[math: \bar{f}] は単射である。[math: f(A)] の要素は [math: f(a) = \bar{f}([a])] と書けるので、[math: \bar{f}] は全射である。最後の等式は、各 [math: a] について [math: \iota(\bar{f}(\pi(a))) = f(a)] となることから従う。
 :::
 
 この定理は、どんな写像も「全射、全単射、単射」の三段に分けられることを述べている。同値関係と写像という二つの章の題材は、ここで一つにつながる。
 
 ## 演習問題
 
-+ $A = \{1, 2, 3\}$、$B = \{x, y\}$ とする。$A$ から $B$ への写像はいくつあるか。そのうち全射はいくつか。$B$ から $A$ への単射はいくつか。
-+ 定理 [ref-number thm-maps-image] で、$f$ が単射なら式 [ref-number eq-maps-image-cap] が等号になることを示せ。
-+ $f \colon A \to B$ について、$f$ が単射であることと、すべての $S \subseteq A$ で $f^{-1}(f(S)) = S$ となることは同値であることを示せ。全射についての類題を作り、証明せよ。
-+ $f \colon \mathbb{Z} \to \mathbb{Z}$ を、$n \ge 0$ のとき $f(n) = 2n$、$n < 0$ のとき $f(n) = -2n - 1$ で定める。$f$ は単射か、全射か。$\mathbb{N}$ を終域にした場合はどうか。
-+ $f \colon A \to B$、$g \colon B \to C$ とする。$g \circ f$ が全単射なら、$f$ は単射で $g$ は全射であることを示せ。さらに $f$ が全射なら、$f$ と $g$ はともに全単射であることを示せ。
-+ 定理 [ref-number thm-maps-product] の $h = (f_1, f_2)$ について、$h$ が単射であることと、「$f_1(c) = f_1(c')$ かつ $f_2(c) = f_2(c')$ なら $c = c'$」が同値であることを示せ。
-+ $f \colon A \to B$ と $g \colon B \to C$ がともに全単射のとき、$(g \circ f)^{-1} = f^{-1} \circ g^{-1}$ を示せ。
-+ 部分集合 $S, T \subseteq X$ について、$\chi_{S \cup T} = \chi_S + \chi_T - \chi_S \chi_T$ を示せ。これを使って、有限集合について $\lvert S \cup T \rvert = \lvert S \rvert + \lvert T \rvert - \lvert S \cap T \rvert$ を導け。
-+ $f \colon \mathbb{Z} \to \mathbb{Z}/3\mathbb{Z}$、$f(n) = \lbrack n]$ について、同値関係 $\sim_f$ は何か。定理 [ref-number thm-maps-factor] の $\bar{f}$ を具体的に書け。
-+ 写像 $f \colon A \to B$ は、関係として $A \times B$ の部分集合である。$f$ の逆関係 $f^{-1} \subseteq B \times A$ が $B$ から $A$ への写像になるのは、$f$ が全単射のときに限ることを示せ。
++ [math: A = \{1, 2, 3\}]、[math: B = \{x, y\}] とする。[math: A] から [math: B] への写像はいくつあるか。そのうち全射はいくつか。[math: B] から [math: A] への単射はいくつか。
++ 定理 [ref-number thm-maps-image] で、[math: f] が単射なら式 [ref-number eq-maps-image-cap] が等号になることを示せ。
++ [math: f \colon A \to B] について、[math: f] が単射であることと、すべての [math: S \subseteq A] で [math: f^{-1}(f(S)) = S] となることは同値であることを示せ。全射についての類題を作り、証明せよ。
++ [math: f \colon \mathbb{Z} \to \mathbb{Z}] を、[math: n \ge 0] のとき [math: f(n) = 2n]、[math: n < 0] のとき [math: f(n) = -2n - 1] で定める。[math: f] は単射か、全射か。[math: \mathbb{N}] を終域にした場合はどうか。
++ [math: f \colon A \to B]、[math: g \colon B \to C] とする。[math: g \circ f] が全単射なら、[math: f] は単射で [math: g] は全射であることを示せ。さらに [math: f] が全射なら、[math: f] と [math: g] はともに全単射であることを示せ。
++ 定理 [ref-number thm-maps-product] の [math: h = (f_1, f_2)] について、[math: h] が単射であることと、「[math: f_1(c) = f_1(c')] かつ [math: f_2(c) = f_2(c')] なら [math: c = c']」が同値であることを示せ。
++ [math: f \colon A \to B] と [math: g \colon B \to C] がともに全単射のとき、[math: (g \circ f)^{-1} = f^{-1} \circ g^{-1}] を示せ。
++ 部分集合 [math: S, T \subseteq X] について、[math: \chi_{S \cup T} = \chi_S + \chi_T - \chi_S \chi_T] を示せ。これを使って、有限集合について [math: \lvert S \cup T \rvert = \lvert S \rvert + \lvert T \rvert - \lvert S \cap T \rvert] を導け。
++ [math: f \colon \mathbb{Z} \to \mathbb{Z}/3\mathbb{Z}]、[math: f(n) = [n]] について、同値関係 [math: \sim_f] は何か。定理 [ref-number thm-maps-factor] の [math: \bar{f}] を具体的に書け。
++ 写像 [math: f \colon A \to B] は、関係として [math: A \times B] の部分集合である。[math: f] の逆関係 [math: f^{-1} \subseteq B \times A] が [math: B] から [math: A] への写像になるのは、[math: f] が全単射のときに限ることを示せ。

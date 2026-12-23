@@ -7,8 +7,9 @@
 
 @label def-pos-poset
 @style definition
-集合 $P$ 上の関係 $\le$ が次の三つを満たすとき、$\le$ を[strong: 半順序]といい、組 $(P, \le)$ を[strong: 半順序集合]という。
+集合 [math: P] 上の関係 [math: \le] が次の三つを満たすとき、[math: \le] を[strong: 半順序]といい、組 [math: (P, \le)] を[strong: 半順序集合]という。
 
+@math
 ```math
 \begin{align}
 &x \le x && \text{(反射律)} \label{eq-pos-refl} \\
@@ -17,15 +18,16 @@
 \end{align}
 ```
 
-$x \le y$ かつ $x \ne y$ のとき $x < y$ と書く。どの二元も $x \le y$ か $y \le x$ のどちらかを満たす半順序を[strong: 全順序]といい、全順序集合を[strong: 鎖]とも呼ぶ。
+[math: x \le y] かつ [math: x \ne y] のとき [math: x < y] と書く。どの二元も [math: x \le y] か [math: y \le x] のどちらかを満たす半順序を[strong: 全順序]といい、全順序集合を[strong: 鎖]とも呼ぶ。
 
 @label ex-pos-examples
 @style example
-(1) 実数の通常の大小 $(\mathbb{R}, \le)$ は全順序集合である。(2) 正の整数の全体 $\mathbb{N}$ は、割り切る関係 $a \mid b$ について半順序集合である。(3) 集合 $X$ の部分集合の全体 $\mathcal{P}(X)$ は包含関係 $\subseteq$ について半順序集合である。(4) 群 $G$ の部分群の全体 $\operatorname{Sub}(G)$ と、正規部分群の全体 $\operatorname{N}(G)$ は、包含関係について半順序集合である。(2) から (4) は、一般には全順序でない。たとえば $2$ と $3$ はどちらも他方を割り切らない。
+(1) 実数の通常の大小 [math: (\mathbb{R}, \le)] は全順序集合である。(2) 正の整数の全体 [math: \mathbb{N}] は、割り切る関係 [math: a \mid b] について半順序集合である。(3) 集合 [math: X] の部分集合の全体 [math: \mathcal{P}(X)] は包含関係 [math: \subseteq] について半順序集合である。(4) 群 [math: G] の部分群の全体 [math: \operatorname{Sub}(G)] と、正規部分群の全体 [math: \operatorname{N}(G)] は、包含関係について半順序集合である。(2) から (4) は、一般には全順序でない。たとえば [math: 2] と [math: 3] はどちらも他方を割り切らない。
 
-有限の半順序集合は図で描ける。$x < y$ であり、$x < z < y$ となる $z$ がないとき、$y$ は $x$ を[strong: 被覆する]といい、$x \lessdot y$ と書く。各元を点で表し、$x \lessdot y$ のとき $y$ を $x$ より上に置いて線で結んだ図を、[strong: ハッセ図]という。推移律があるので、被覆の関係だけで半順序はすべて復元できる。$x \le y$ は、$x$ から $y$ へ上向きの線をたどって行けることにほかならない。
+有限の半順序集合は図で描ける。[math: x < y] であり、[math: x < z < y] となる [math: z] がないとき、[math: y] は [math: x] を[strong: 被覆する]といい、[math: x \lessdot y] と書く。各元を点で表し、[math: x \lessdot y] のとき [math: y] を [math: x] より上に置いて線で結んだ図を、[strong: ハッセ図]という。推移律があるので、被覆の関係だけで半順序はすべて復元できる。[math: x \le y] は、[math: x] から [math: y] へ上向きの線をたどって行けることにほかならない。
 
 @label fig-pos-small
+@math
 ```tikz caption="小さな半順序集合（鎖、束でない例、ひし形）" alt="左に四つの点を縦に並べた鎖。中央に下の二点 a、b と上の二点 c、d を、a と b のどちらも c と d の両方と結んだ図。右に下の 0、中段の x と y、上の 1 からなるひし形"
 \foreach \y in {0,1,2,3} { \fill (0,\y) circle (2pt); }
 \draw (0,0) -- (0,3);
@@ -41,24 +43,25 @@ $x \le y$ かつ $x \ne y$ のとき $x < y$ と書く。どの二元も $x \le 
 \draw (z) -- (x) -- (o) -- (y) -- (z);
 ```
 
-半順序集合の部分集合 $S$ について、すべての $s \in S$ に対して $s \le u$ となる $u$ を $S$ の[strong: 上界]という。上界のうち最小のものがあれば、それを $S$ の[strong: 上限]といい、$\sup S$ と書く。同じように[strong: 下界]と[strong: 下限] $\inf S$ を定める。図 [ref-number fig-pos-small] の中央の半順序集合では、$\{a, b\}$ の上界は $c$ と $d$ の二つであり、どちらも他方以下でないので、上限は存在しない。
+半順序集合の部分集合 [math: S] について、すべての [math: s \in S] に対して [math: s \le u] となる [math: u] を [math: S] の[strong: 上界]という。上界のうち最小のものがあれば、それを [math: S] の[strong: 上限]といい、[math: \sup S] と書く。同じように[strong: 下界]と[strong: 下限] [math: \inf S] を定める。図 [ref-number fig-pos-small] の中央の半順序集合では、[math: \{a, b\}] の上界は [math: c] と [math: d] の二つであり、どちらも他方以下でないので、上限は存在しない。
 
 ## 順序による束の定義
 
 @label def-pos-lattice
 @style definition
-半順序集合 $L$ のどの二元 $x$, $y$ についても上限と下限が存在するとき、$L$ を[strong: 束]という。上限を $x \vee y$ と書いて[strong: 結び]と呼び、下限を $x \wedge y$ と書いて[strong: 交わり]と呼ぶ。
+半順序集合 [math: L] のどの二元 [math: x], [math: y] についても上限と下限が存在するとき、[math: L] を[strong: 束]という。上限を [math: x \vee y] と書いて[strong: 結び]と呼び、下限を [math: x \wedge y] と書いて[strong: 交わり]と呼ぶ。
 
-鎖は束であり、$x \vee y = \max\{x, y\}$, $x \wedge y = \min\{x, y\}$ である。図 [ref-number fig-pos-small] のひし形は束であり、中央の半順序集合は束でない。
+鎖は束であり、[math: x \vee y = \max\{x, y\}], [math: x \wedge y = \min\{x, y\}] である。図 [ref-number fig-pos-small] のひし形は束であり、中央の半順序集合は束でない。
 
 @label ex-pos-lattices
 @style example
-(1) $(\mathbb{N}, \mid)$ は束であり、$a \vee b = \operatorname{lcm}(a, b)$, $a \wedge b = \gcd(a, b)$ である。正の整数 $n$ の約数の全体 $D(n)$ も同じ演算で束になる。(2) $\mathcal{P}(X)$ は束であり、$A \vee B = A \cup B$, $A \wedge B = A \cap B$ である。(3) $\operatorname{Sub}(G)$ は束であり、$H \wedge K = H \cap K$, $H \vee K = \langle H \cup K \rangle$ である。結びは和集合ではなく、和集合で生成される部分群であることに注意する。
+(1) [math: (\mathbb{N}, \mid)] は束であり、[math: a \vee b = \operatorname{lcm}(a, b)], [math: a \wedge b = \gcd(a, b)] である。正の整数 [math: n] の約数の全体 [math: D(n)] も同じ演算で束になる。(2) [math: \mathcal{P}(X)] は束であり、[math: A \vee B = A \cup B], [math: A \wedge B = A \cap B] である。(3) [math: \operatorname{Sub}(G)] は束であり、[math: H \wedge K = H \cap K], [math: H \vee K = \langle H \cup K \rangle] である。結びは和集合ではなく、和集合で生成される部分群であることに注意する。
 
-$D(60)$ のハッセ図を図 [ref-number fig-pos-d60] に示す。$60 = 2^2 \cdot 3 \cdot 5$ なので、約数は $2^a 3^b 5^c$ ($0 \le a \le 2$, $0 \le b, c \le 1$) の $12$ 個であり、図は $3 \times 2 \times 2$ の直方体の格子の形をしている。黒の線は $2$ 倍、中灰の線は $3$ 倍、濃灰の線は $5$ 倍に対応する。
+[math: D(60)] のハッセ図を図 [ref-number fig-pos-d60] に示す。[math: 60 = 2^2 \cdot 3 \cdot 5] なので、約数は [math: 2^a 3^b 5^c] ([math: 0 \le a \le 2], [math: 0 \le b, c \le 1]) の [math: 12] 個であり、図は [math: 3 \times 2 \times 2] の直方体の格子の形をしている。黒の線は [math: 2] 倍、中灰の線は [math: 3] 倍、濃灰の線は [math: 5] 倍に対応する。
 
 @label fig-pos-d60
-```tikz caption="$60$ の約数の束 $D(60)$" alt="1 を底、60 を頂点とし、2 倍の辺を右上、3 倍の辺を左上、5 倍の辺を濃灰で上に向けて描いた、12 個の約数のハッセ図"
+@math
+```tikz caption="[math: 60] の約数の束 [math: D(60)]" alt="1 を底、60 を頂点とし、2 倍の辺を右上、3 倍の辺を左上、5 倍の辺を濃灰で上に向けて描いた、12 個の約数のハッセ図"
 \node (d1) at (0.0,0.0) {$1$};
 \node (d2) at (1.2,0.75) {$2$};
 \node (d3) at (-1.2,0.75) {$3$};
@@ -76,9 +79,9 @@ $D(60)$ のハッセ図を図 [ref-number fig-pos-d60] に示す。$60 = 2^2 \cd
 \draw[blue] (d1) -- (d5) (d3) -- (d15) (d2) -- (d10) (d6) -- (d30) (d4) -- (d20) (d12) -- (d60);
 ```
 
-図 [ref-number fig-pos-d60] で $4 \vee 15$ を読むと、$4$ と $15$ の両方より上にある元のうち最小のものは $60$ である。$12 \wedge 30$ は、両方より下にある最大の元 $6$ である。どちらも $\operatorname{lcm}$ と $\gcd$ の計算と一致する。
+図 [ref-number fig-pos-d60] で [math: 4 \vee 15] を読むと、[math: 4] と [math: 15] の両方より上にある元のうち最小のものは [math: 60] である。[math: 12 \wedge 30] は、両方より下にある最大の元 [math: 6] である。どちらも [math: \operatorname{lcm}] と [math: \gcd] の計算と一致する。
 
-順序を逆にしても半順序集合が得られる。束 $L$ の順序を逆にしたものを双対束といい、そこでは結びと交わりが入れ替わる。このため、束についての定理から $\le$ と $\ge$、$\vee$ と $\wedge$ を入れ替えた主張も成り立つ。これを[strong: 双対原理]という。
+順序を逆にしても半順序集合が得られる。束 [math: L] の順序を逆にしたものを双対束といい、そこでは結びと交わりが入れ替わる。このため、束についての定理から [math: \le] と [math: \ge]、[math: \vee] と [math: \wedge] を入れ替えた主張も成り立つ。これを[strong: 双対原理]という。
 
 ## 代数による束の定義
 
@@ -86,8 +89,9 @@ $D(60)$ のハッセ図を図 [ref-number fig-pos-d60] に示す。$60 = 2^2 \cd
 
 @label prop-pos-laws
 @style proposition
-束 $L$ の任意の元 $x$, $y$, $z$ について次が成り立つ。
+束 [math: L] の任意の元 [math: x], [math: y], [math: z] について次が成り立つ。
 
+@math
 ```math
 \begin{align}
 x \vee y &= y \vee x, & x \wedge y &= y \wedge x \label{eq-pos-comm} \\
@@ -97,16 +101,16 @@ x \vee (x \wedge y) &= x, & x \wedge (x \vee y) &= x \label{eq-pos-absorb}
 ```
 
 @style proof
-式 [ref-number eq-pos-comm] は、上限と下限が二元の順序によらないことから従う。式 [ref-number eq-pos-assoc] の左の式は、両辺がどちらも $\{x, y, z\}$ の上限であることから従う。式 [ref-number eq-pos-absorb] の左の式は、$x \wedge y \le x$ なので $x$ と $x \wedge y$ の上限が $x$ であることから従う。右の式はそれぞれの双対である。
+式 [ref-number eq-pos-comm] は、上限と下限が二元の順序によらないことから従う。式 [ref-number eq-pos-assoc] の左の式は、両辺がどちらも [math: \{x, y, z\}] の上限であることから従う。式 [ref-number eq-pos-absorb] の左の式は、[math: x \wedge y \le x] なので [math: x] と [math: x \wedge y] の上限が [math: x] であることから従う。右の式はそれぞれの双対である。
 
 式 [ref-number eq-pos-comm] を[strong: 交換法則]、式 [ref-number eq-pos-assoc] を[strong: 結合法則]、式 [ref-number eq-pos-absorb] を[strong: 吸収法則]という。逆に、これらの法則だけから束を組み立てられる。
 
 @label thm-pos-algebraic
 @style theorem
-集合 $L$ 上の二つの二項演算 $\vee$, $\wedge$ が式 [ref-number eq-pos-comm] から式 [ref-number eq-pos-absorb] を満たすとする。$x \le y$ を $x \wedge y = x$ で定めると、$\le$ は半順序であり、$(L, \le)$ は束になる。その結びと交わりは、もとの $\vee$, $\wedge$ に一致する。
+集合 [math: L] 上の二つの二項演算 [math: \vee], [math: \wedge] が式 [ref-number eq-pos-comm] から式 [ref-number eq-pos-absorb] を満たすとする。[math: x \le y] を [math: x \wedge y = x] で定めると、[math: \le] は半順序であり、[math: (L, \le)] は束になる。その結びと交わりは、もとの [math: \vee], [math: \wedge] に一致する。
 
 @style proof
-まず $x \wedge y = x$ と $x \vee y = y$ は同値である。前者を仮定すると、吸収法則により $x \vee y = (x \wedge y) \vee y = y$ であり、後者から前者も同様に従う。また吸収法則を二回使うと $x \wedge x = x \wedge (x \vee (x \wedge x)) = x$ となる（べき等法則）。反射律はべき等法則から、反対称律は $x = x \wedge y = y \wedge x = y$ から、推移律は $x \wedge z = (x \wedge y) \wedge z = x \wedge (y \wedge z) = x \wedge y = x$ から従う。次に $x \wedge (x \vee y) = x$ より $x \le x \vee y$、同様に $y \le x \vee y$ であり、$x \vee y$ は上界である。$x \le u$, $y \le u$ なら $(x \vee y) \vee u = x \vee (y \vee u) = x \vee u = u$ なので $x \vee y \le u$ であり、$x \vee y$ は上限である。交わりについても双対的に同じである。
+まず [math: x \wedge y = x] と [math: x \vee y = y] は同値である。前者を仮定すると、吸収法則により [math: x \vee y = (x \wedge y) \vee y = y] であり、後者から前者も同様に従う。また吸収法則を二回使うと [math: x \wedge x = x \wedge (x \vee (x \wedge x)) = x] となる（べき等法則）。反射律はべき等法則から、反対称律は [math: x = x \wedge y = y \wedge x = y] から、推移律は [math: x \wedge z = (x \wedge y) \wedge z = x \wedge (y \wedge z) = x \wedge y = x] から従う。次に [math: x \wedge (x \vee y) = x] より [math: x \le x \vee y]、同様に [math: y \le x \vee y] であり、[math: x \vee y] は上界である。[math: x \le u], [math: y \le u] なら [math: (x \vee y) \vee u = x \vee (y \vee u) = x \vee u = u] なので [math: x \vee y \le u] であり、[math: x \vee y] は上限である。交わりについても双対的に同じである。
 
 定理 [ref-number thm-pos-algebraic] により、束は「上限と下限を持つ半順序集合」とも「四つの法則を満たす二つの演算を持つ代数」とも見られる。前者の見方はハッセ図を描くのに、後者の見方は計算をするのに向いている。この二つの見方を行き来できることが、束論の大きな利点である。
 
@@ -114,14 +118,15 @@ x \vee (x \wedge y) &= x, & x \wedge (x \vee y) &= x \label{eq-pos-absorb}
 
 @label def-pos-hom
 @style definition
-束 $L$ の部分集合 $M$ が $\vee$ と $\wedge$ について閉じているとき、$M$ を[strong: 部分束]という。束のあいだの写像 $f \colon L \to M$ が $f(x \vee y) = f(x) \vee f(y)$ と $f(x \wedge y) = f(x) \wedge f(y)$ を満たすとき、$f$ を[strong: 束準同型]という。全単射な束準同型を[strong: 束同型]という。
+束 [math: L] の部分集合 [math: M] が [math: \vee] と [math: \wedge] について閉じているとき、[math: M] を[strong: 部分束]という。束のあいだの写像 [math: f \colon L \to M] が [math: f(x \vee y) = f(x) \vee f(y)] と [math: f(x \wedge y) = f(x) \wedge f(y)] を満たすとき、[math: f] を[strong: 束準同型]という。全単射な束準同型を[strong: 束同型]という。
 
-束準同型は順序を保つ。$x \le y$ なら $f(x) = f(x \wedge y) = f(x) \wedge f(y)$ だからである。しかし逆は成り立たない。順序を保つ写像でも、結びや交わりを保つとは限らない。図 [ref-number fig-pos-small] のひし形から、二元の鎖 $\{0 < 1\}$ への写像を、$0, x, y$ を $0$ に、$1$ を $1$ に送るものとして定めると、これは順序を保つが、$f(x \vee y) = f(1) = 1 \ne 0 = f(x) \vee f(y)$ である。一方、全単射で、逆写像も順序を保つ写像は、束同型になる。上限と下限は順序だけで決まるからである。
+束準同型は順序を保つ。[math: x \le y] なら [math: f(x) = f(x \wedge y) = f(x) \wedge f(y)] だからである。しかし逆は成り立たない。順序を保つ写像でも、結びや交わりを保つとは限らない。図 [ref-number fig-pos-small] のひし形から、二元の鎖 [math: \{0 < 1\}] への写像を、[math: 0, x, y] を [math: 0] に、[math: 1] を [math: 1] に送るものとして定めると、これは順序を保つが、[math: f(x \vee y) = f(1) = 1 \ne 0 = f(x) \vee f(y)] である。一方、全単射で、逆写像も順序を保つ写像は、束同型になる。上限と下限は順序だけで決まるからである。
 
-二つの束 $L$, $M$ の直積 $L \times M$ は、成分ごとの順序（$(x, y) \le (x', y')$ を $x \le x'$ かつ $y \le y'$ で定める）について束になる。図 [ref-number fig-pos-d60] の $D(60)$ は、三元の鎖と二元の鎖二つの直積と同型である。$n = p_1^{e_1} \cdots p_k^{e_k}$ なら、$D(n)$ は長さ $e_1, \ldots, e_k$ の鎖の直積と同型である。
+二つの束 [math: L], [math: M] の直積 [math: L \times M] は、成分ごとの順序（[math: (x, y) \le (x', y')] を [math: x \le x'] かつ [math: y \le y'] で定める）について束になる。図 [ref-number fig-pos-d60] の [math: D(60)] は、三元の鎖と二元の鎖二つの直積と同型である。[math: n = p_1^{e_1} \cdots p_k^{e_k}] なら、[math: D(n)] は長さ [math: e_1, \ldots, e_k] の鎖の直積と同型である。
 
 @label fig-pos-cube
-```tikz caption="三元集合の冪集合の束 $\mathcal{P}(\{1, 2, 3\})$ と $D(30)$" alt="立方体の形のハッセ図。下の空集合から、1 元の集合三つ、2 元の集合三つ、上の全体集合へ。各頂点の横に D(30) の対応する約数を濃灰で添えている"
+@math
+```tikz caption="三元集合の冪集合の束 [math: \mathcal{P}(\{1, 2, 3\})] と [math: D(30)]" alt="立方体の形のハッセ図。下の空集合から、1 元の集合三つ、2 元の集合三つ、上の全体集合へ。各頂点の横に D(30) の対応する約数を濃灰で添えている"
 \node (e) at (0,0) {$\varnothing$};
 \node (a) at (-1.8,1.3) {$\{1\}$};
 \node (b) at (0,1.3) {$\{2\}$};
@@ -143,28 +148,29 @@ x \vee (x \wedge y) &= x, & x \wedge (x \vee y) &= x \label{eq-pos-absorb}
 \node[blue] at (0.95,4.0) {$30$};
 ```
 
-図 [ref-number fig-pos-cube] のように、$\mathcal{P}(\{1, 2, 3\})$ と $D(30)$ は同型である。$\{1\}, \{2\}, \{3\}$ をそれぞれ素数 $2, 3, 5$ に、部分集合をそこに含まれる素数の積に送ればよい。和集合は最小公倍数に、共通部分は最大公約数に対応する。
+図 [ref-number fig-pos-cube] のように、[math: \mathcal{P}(\{1, 2, 3\})] と [math: D(30)] は同型である。[math: \{1\}, \{2\}, \{3\}] をそれぞれ素数 [math: 2, 3, 5] に、部分集合をそこに含まれる素数の積に送ればよい。和集合は最小公倍数に、共通部分は最大公約数に対応する。
 
 ## 演習問題
 
 @style exercise
-四つの元からなる半順序集合を、同型を除いてすべて挙げ、ハッセ図を描け。（全部で $16$ 個ある。）そのうち束であるものはどれか。
+四つの元からなる半順序集合を、同型を除いてすべて挙げ、ハッセ図を描け。（全部で [math: 16] 個ある。）そのうち束であるものはどれか。
 
 @style exercise
-$D(72)$ のハッセ図を描け。$D(72)$ は、どの鎖の直積と同型か。
+[math: D(72)] のハッセ図を描け。[math: D(72)] は、どの鎖の直積と同型か。
 
 @style exercise
-束において $x \le y$ なら、すべての $z$ について $x \vee z \le y \vee z$ かつ $x \wedge z \le y \wedge z$ であることを示せ。
+束において [math: x \le y] なら、すべての [math: z] について [math: x \vee z \le y \vee z] かつ [math: x \wedge z \le y \wedge z] であることを示せ。
 
 @style exercise
 束において、次の不等式（分配不等式）が成り立つことを示せ。
 
+@math
 ```math
 x \wedge (y \vee z) \ge (x \wedge y) \vee (x \wedge z)
 ```
 
 @style exercise
-実数の区間 $\lbrack 0, 1]$ に、$(x_1, x_2) \le (y_1, y_2)$ を「$x_1 \le y_1$ かつ $x_2 \le y_2$」で定めた順序を入れた $\lbrack 0, 1]^2$ は束であることを示せ。辞書式の順序ではどうか。
+実数の区間 [math: [0, 1]] に、[math: (x_1, x_2) \le (y_1, y_2)] を「[math: x_1 \le y_1] かつ [math: x_2 \le y_2]」で定めた順序を入れた [math: [0, 1]^2] は束であることを示せ。辞書式の順序ではどうか。
 
 @style exercise
-群 $G$ の正規部分群 $N$, $M$ の結びは、$\operatorname{N}(G)$ のなかでも $\operatorname{Sub}(G)$ のなかでも $NM$ であることを示せ。
+群 [math: G] の正規部分群 [math: N], [math: M] の結びは、[math: \operatorname{N}(G)] のなかでも [math: \operatorname{Sub}(G)] のなかでも [math: NM] であることを示せ。

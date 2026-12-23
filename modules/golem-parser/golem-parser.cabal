@@ -22,6 +22,7 @@ library
     Golem.Parser.CST
     Golem.Parser.Convert
     Golem.Parser.Lower
+        Golem.Parser.Math
     Golem.Parser.Generated
     Golem.Parser.Read
     Golem.Parser.SourceSettings
@@ -39,7 +40,7 @@ test-suite golem-parser-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    AnchorSpec AstShapeSpec CrlfSpec CSTSpec DivSpec ExprKeywordSpec GreenConvertSpec JoinTextSpec LabelSafetySpec LowerSpec MemoAllGrammar MemoRepeatSpec ParserSpec QuoteSpec SourceSettingsSpec SplatEscapeSpec StrippedGrammar
+  other-modules:    AnchorSpec AstShapeSpec CrlfSpec CSTSpec DivSpec ExprKeywordSpec GreenConvertSpec JoinTextSpec LabelSafetySpec LowerSpec MathSpec MemoAllGrammar MemoRepeatSpec ParserSpec QuoteSpec SourceSettingsSpec SplatEscapeSpec StrippedGrammar
   build-depends:
     , base
     , bytestring

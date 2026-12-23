@@ -14,9 +14,6 @@ role = "author"
 [source]
 paragraph-separator = "blank-line"
 
-[syntax]
-math = true
-
 [targets.pdf]
 
 [targets.epub]

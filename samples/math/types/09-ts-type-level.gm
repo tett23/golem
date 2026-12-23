@@ -17,8 +17,9 @@ const a = id<number>(1);   // T := number
 const b = id("a");         // T は "a" と推論される
 ```
 
-[code: id] は System F の項 $\Lambda \alpha.\, \lambda x{:}\alpha.\, x$ に当たり、その型 [code: <T>(x: T) => T] は $\forall \alpha.\, \alpha \to \alpha$ に当たる。型引数を明示した呼び出し [code: id<number>(1)] は、型適用と関数適用を続けた $\mathit{id}\,\lbrack \mathsf{Nat}]\,1$ である。型引数を省いた [code: id("a")] では、検査器が引数の型から [code: T] を推論して型適用を補う。第 [ref-number ch-poly] 章の規則 T‐TAbs と T‐TApp は、TypeScript では次のように読める。
+[code: id] は System F の項 [math: \Lambda \alpha.\, \lambda x{:}\alpha.\, x] に当たり、その型 [code: <T>(x: T) => T] は [math: \forall \alpha.\, \alpha \to \alpha] に当たる。型引数を明示した呼び出し [code: id<number>(1)] は、型適用と関数適用を続けた [math: \mathit{id}\,[\mathsf{Nat}]\,1] である。型引数を省いた [code: id("a")] では、検査器が引数の型から [code: T] を推論して型適用を補う。第 [ref-number ch-poly] 章の規則 T‐TAbs と T‐TApp は、TypeScript では次のように読める。
 
+@math
 ```math
 \dfrac{\Gamma, \alpha \vdash M : A}{\Gamma \vdash \Lambda \alpha.\, M : \forall \alpha.\, A}\;\mathsf{T‐TAbs}
 \qquad
@@ -37,9 +38,9 @@ const b = id("a");         // T は "a" と推論される
 | 型の計算 | 無い | 条件型などで書ける |
 | 健全性 | 成り立つ | 成り立たない箇所がある |
 
-三行めは見落とされやすい。型 [code: (f: <T>(x: T) => T) => \[number, string\]] の関数は、受け取った [code: f] を [code: number] にも [code: string] にも使える。これは System F の型 $(\forall \alpha.\, \alpha \to \alpha) \to \mathsf{Nat} \times \mathsf{Str}$ と同じ形であり、Hindley–Milner の let 多相では書けない。
+三行めは見落とされやすい。型 [code: (f: <T>(x: T) => T) => \[number, string\]] の関数は、受け取った [code: f] を [code: number] にも [code: string] にも使える。これは System F の型 [math: (\forall \alpha.\, \alpha \to \alpha) \to \mathsf{Nat} \times \mathsf{Str}] と同じ形であり、Hindley–Milner の let 多相では書けない。
 
-四行めが、この章の主題である。型の別名 [code: type Pair<A, B> = \[A, B\]] は、型を受け取って型を返す関数 $\lambda A.\, \lambda B.\, \lbrack A, B]$ と見なせる。型の上にも関数とその適用がある体系は System F$_\omega$ と呼ばれる。ただし TypeScript では、型の関数そのものを型引数として渡すことはできない。
+四行めが、この章の主題である。型の別名 [code: type Pair<A, B> = \[A, B\]] は、型を受け取って型を返す関数 [math: \lambda A.\, \lambda B.\, [A, B]] と見なせる。型の上にも関数とその適用がある体系は System F[math: _\omega] と呼ばれる。ただし TypeScript では、型の関数そのものを型引数として渡すことはできない。
 
 ## 有界量化
 
@@ -58,8 +59,9 @@ longest([1, 2], [3]); // T := number[]
 longest(1, 2);       // 型エラー
 ```
 
-[code: T extends { length: number }] は、[code: T] が [code: { length: number }] の部分型でなければならないという制約である。これを System F に部分型を加えた体系 F$_{<:}$ の言葉で書くと、型変数を上界つきで束縛する $\forall \alpha <: U.\, A$ になる。この形の量化を[strong: 有界量化]という。文脈には $\alpha <: U$ の形の仮定を置く。
+[code: T extends { length: number }] は、[code: T] が [code: { length: number }] の部分型でなければならないという制約である。これを System F に部分型を加えた体系 F[math: _{<:}] の言葉で書くと、型変数を上界つきで束縛する [math: \forall \alpha <: U.\, A] になる。この形の量化を[strong: 有界量化]という。文脈には [math: \alpha <: U] の形の仮定を置く。
 
+@math
 ```math
 \begin{gathered}
 \dfrac{\Gamma, \alpha <: U \vdash M : A}{\Gamma \vdash \Lambda \alpha <: U.\, M : \forall \alpha <: U.\, A}\;\mathsf{T‐BTAbs}
@@ -68,12 +70,13 @@ longest(1, 2);       // 型エラー
 \end{gathered} \label{eq-tl-bounded}
 ```
 
-T‐BTApp の第二の前提が、呼び出しの型検査で確かめられる制約である。[code: longest(1, 2)] では [code: T] が [code: number] と推論され、[code: number <: { length: number }] が成り立たないので、この前提が満たせず型エラーになる。本体の [code: a.length] が型検査を通るのは、文脈の仮定 $\alpha <: U$ と包摂規則 T‐Sub によって [code: a] を $U$ の値として扱えるからである。上界の無い [code: <T>] は、上界を [code: unknown] とした場合に当たる。
+T‐BTApp の第二の前提が、呼び出しの型検査で確かめられる制約である。[code: longest(1, 2)] では [code: T] が [code: number] と推論され、[code: number <: { length: number }] が成り立たないので、この前提が満たせず型エラーになる。本体の [code: a.length] が型検査を通るのは、文脈の仮定 [math: \alpha <: U] と包摂規則 T‐Sub によって [code: a] を [math: U] の値として扱えるからである。上界の無い [code: <T>] は、上界を [code: unknown] とした場合に当たる。
 
 ## 条件型と分配
 
-型の上の計算の中心は[strong: 条件型] [code: A extends B ? X : Y] である。[code: A] が [code: B] に代入可能なら [code: X] に、そうでなければ [code: Y] に評価される。型の評価を一段の書き換え $T \longrightarrow T'$ として、規則で書く。ここで $A$ と $B$ は型変数を含まない型とする。
+型の上の計算の中心は[strong: 条件型] [code: A extends B ? X : Y] である。[code: A] が [code: B] に代入可能なら [code: X] に、そうでなければ [code: Y] に評価される。型の評価を一段の書き換え [math: T \longrightarrow T'] として、規則で書く。ここで [math: A] と [math: B] は型変数を含まない型とする。
 
+@math
 ```math
 \begin{gathered}
 \dfrac{A <: B}{(A\ \mathtt{extends}\ B\ \mathtt{?}\ X\ \mathtt{:}\ Y) \longrightarrow X}\;\mathsf{C‐True}
@@ -82,10 +85,11 @@ T‐BTApp の第二の前提が、呼び出しの型検査で確かめられる�
 \end{gathered} \label{eq-tl-cond}
 ```
 
-前提の $<:$ は、厳密には第 [ref-number ch-ts] 章の代入可能性である。$A$ が型変数を含むときは、どちらの規則も使えず、条件型は型変数が決まるまで評価されずに残る。これを[strong: 遅延]という。遅延した条件型には、どちらの枝の値も代入できない。たとえば戻り値の型が [code: T extends unknown ? { v: T } : never] の関数で [code: { v: x }] を返すと、条件は明らかに真であるのに型エラーになる。検査器は型変数について場合分けの推論をしない。
+前提の [math: <:] は、厳密には第 [ref-number ch-ts] 章の代入可能性である。[math: A] が型変数を含むときは、どちらの規則も使えず、条件型は型変数が決まるまで評価されずに残る。これを[strong: 遅延]という。遅延した条件型には、どちらの枝の値も代入できない。たとえば戻り値の型が [code: T extends unknown ? { v: T } : never] の関数で [code: { v: x }] を返すと、条件は明らかに真であるのに型エラーになる。検査器は型変数について場合分けの推論をしない。
 
-条件型の左辺が裸の型変数であるときは、もう一つの規則が加わる。型変数 [code: T] にユニオン型を代入すると、条件型はユニオンの各要素に分かれて評価される。これを[strong: 分配]という。$C\lbrack T]$ を、裸の [code: T] を左辺に持つ条件型とする。C‐Never は、[code: never] を要素の無いユニオンと見たときの場合に当たる。
+条件型の左辺が裸の型変数であるときは、もう一つの規則が加わる。型変数 [code: T] にユニオン型を代入すると、条件型はユニオンの各要素に分かれて評価される。これを[strong: 分配]という。[math: C[T]] を、裸の [code: T] を左辺に持つ条件型とする。C‐Never は、[code: never] を要素の無いユニオンと見たときの場合に当たる。
 
+@math
 ```math
 \begin{gathered}
 \dfrac{}{C[A_1 \mid A_2] \longrightarrow C[A_1] \mid C[A_2]}\;\mathsf{C‐Dist}
@@ -109,6 +113,7 @@ type A4 = ToArray2<never>;  // never[]
 
 [code: A1] の評価を規則で追うと次のとおりである。
 
+@math
 ```math
 \begin{aligned}
 \mathtt{ToArray}\langle \mathtt{string} \mid \mathtt{number} \rangle
@@ -137,20 +142,22 @@ type R1 = Ret<(x: number) => boolean>;   // boolean
 type H1 = First<[1, 2, 3]>;              // 1
 ```
 
-右辺 $P$ を、[code: infer] で導入した変数 $E_1, \ldots, E_k$ を含む型とする。照合が成功するとは、変数への型の割り当て $\sigma = \lbrack E_1 := B_1, \ldots, E_k := B_k]$ があって、$A <: P\sigma$ が成り立つことである。規則で書くと次のようになる。
+右辺 [math: P] を、[code: infer] で導入した変数 [math: E_1, \ldots, E_k] を含む型とする。照合が成功するとは、変数への型の割り当て [math: \sigma = [E_1 := B_1, \ldots, E_k := B_k]] があって、[math: A <: P\sigma] が成り立つことである。規則で書くと次のようになる。
 
+@math
 ```math
 \dfrac{A <: P\sigma}{(A\ \mathtt{extends}\ P\ \mathtt{?}\ X\ \mathtt{:}\ Y) \longrightarrow X\sigma}\;\mathsf{C‐Infer} \label{eq-tl-infer}
 ```
 
-$\sigma$ を見つける手続きは、第 [ref-number ch-poly] 章の単一化に似ている。違いは、等式でなく部分型の制約を解く点にある。[code: A] が [code: (x: number) => boolean] で [code: P] が [code: (...args: any\[\]) => R] のときは、戻り値の型どうしを比べて $R := \mathtt{boolean}$ を得る。照合が失敗すれば、C‐False と同じく [code: Y] に評価される。
+[math: \sigma] を見つける手続きは、第 [ref-number ch-poly] 章の単一化に似ている。違いは、等式でなく部分型の制約を解く点にある。[code: A] が [code: (x: number) => boolean] で [code: P] が [code: (...args: any\[\]) => R] のときは、戻り値の型どうしを比べて [math: R := \mathtt{boolean}] を得る。照合が失敗すれば、C‐False と同じく [code: Y] に評価される。
 
 [code: infer E extends U] と書くと、取り出した型に上界をつけられる。取り出した型が上界に代入できなければ、照合は失敗したものとして扱われる。
 
 ## マップ型とテンプレートリテラル型
 
-条件型が型の場合分けなら、[strong: マップ型]は型の上の繰り返しである。[code: { \[K in U\]: F }] は、ユニオン [code: U] の各要素 [code: k] について、キー [code: k] と型 [code: F\[K := k\]] の組を集めたオブジェクト型に評価される。次の規則では $F_i = F\lbrack K := k_i]$ とおく。
+条件型が型の場合分けなら、[strong: マップ型]は型の上の繰り返しである。[code: { \[K in U\]: F }] は、ユニオン [code: U] の各要素 [code: k] について、キー [code: k] と型 [code: F\[K := k\]] の組を集めたオブジェクト型に評価される。次の規則では [math: F_i = F[K := k_i]] とおく。
 
+@math
 ```math
 \dfrac{}{\{\, [K\ \mathtt{in}\ k_1 \mid \cdots \mid k_n] : F \,\} \longrightarrow \{\, k_1 : F_1;\ \ldots;\ k_n : F_n \,\}}\;\mathsf{M‐Map} \label{eq-tl-map}
 ```
@@ -237,8 +244,9 @@ type Leq<M, N> =
 
 [code: Succ] をインタフェースで書くのは、型の別名にすると [code: Nat = Zero \| Succ<Nat>] が循環参照の型エラーになるからである。型引数に [code: extends Nat] の制約をつけないのは、つけると [code: Add<Mul<M, P>, M>] で検査器が [code: Mul<M, P>] が [code: Nat] に代入できるかを確かめようとして型を深く展開し、深さの上限の型エラー（TS2589）になるからである。
 
-[code: Add] の定義は、第 [ref-number ch-peano] 章の再帰的定義 $m + 0 = m$、$m + \mathsf{S}\,n = \mathsf{S}\,(m + n)$ をそのまま写したものである。[code: Zero] は [code: Succ<infer P>] に照合しないので C‐False の枝に進み、[code: Succ<P>] は照合して C‐Infer の枝に進む。この評価を大きな歩幅の判断 $T \Downarrow V$（型 $T$ を評価すると、ペアノ数の型 $V$ になる）で書き直すと、条件型が規則の組に化ける。以下、$n$ 個の [code: Succ] を [code: Zero] に重ねた型を $\overline{n}$ と略記する。
+[code: Add] の定義は、第 [ref-number ch-peano] 章の再帰的定義 [math: m + 0 = m]、[math: m + \mathsf{S}\,n = \mathsf{S}\,(m + n)] をそのまま写したものである。[code: Zero] は [code: Succ<infer P>] に照合しないので C‐False の枝に進み、[code: Succ<P>] は照合して C‐Infer の枝に進む。この評価を大きな歩幅の判断 [math: T \Downarrow V]（型 [math: T] を評価すると、ペアノ数の型 [math: V] になる）で書き直すと、条件型が規則の組に化ける。以下、[math: n] 個の [code: Succ] を [code: Zero] に重ねた型を [math: \overline{n}] と略記する。
 
+@math
 ```math
 \begin{gathered}
 \dfrac{}{\mathtt{Add}\langle M, \overline{0} \rangle \Downarrow M}\;\mathsf{A‐Zero}
@@ -251,20 +259,23 @@ type Leq<M, N> =
 \end{gathered} \label{eq-tl-add}
 ```
 
-規則 A‐Zero と A‐Succ は、第 [ref-number ch-rules] 章の $\mathsf{plus}$ の規則と形が同じである。[code: Add<Two, Two>] が [code: Succ<Succ<Two>>] すなわち $\overline{4}$ になることは、次の導出木で示される。
+規則 A‐Zero と A‐Succ は、第 [ref-number ch-rules] 章の [math: \mathsf{plus}] の規則と形が同じである。[code: Add<Two, Two>] が [code: Succ<Succ<Two>>] すなわち [math: \overline{4}] になることは、次の導出木で示される。
 
+@math
 ```math
 \dfrac{\dfrac{\dfrac{}{\mathtt{Add}\langle \overline{2}, \overline{0} \rangle \Downarrow \overline{2}}\;\mathsf{A‐Zero}}{\mathtt{Add}\langle \overline{2}, \overline{1} \rangle \Downarrow \overline{3}}\;\mathsf{A‐Succ}}{\mathtt{Add}\langle \overline{2}, \overline{2} \rangle \Downarrow \overline{4}}\;\mathsf{A‐Succ}
 ```
 
-検査器は、この木を根から葉へ向かって作る。第二引数を照合して [code: P] に $\overline{1}$ を得て [code: Add<Two, One>] へ進み、葉の A‐Zero に着いたら [code: Succ] をかぶせながら戻る。乗法の導出木では M‐Succ が二つの部分木を持つ。[code: Mul<Two, One>] の木は次のとおりである。
+検査器は、この木を根から葉へ向かって作る。第二引数を照合して [code: P] に [math: \overline{1}] を得て [code: Add<Two, One>] へ進み、葉の A‐Zero に着いたら [code: Succ] をかぶせながら戻る。乗法の導出木では M‐Succ が二つの部分木を持つ。[code: Mul<Two, One>] の木は次のとおりである。
 
+@math
 ```math
 \dfrac{\dfrac{}{\mathtt{Mul}\langle \overline{2}, \overline{0} \rangle \Downarrow \overline{0}}\;\mathsf{M‐Zero} \qquad \dfrac{\dfrac{\dfrac{}{\mathtt{Add}\langle \overline{0}, \overline{0} \rangle \Downarrow \overline{0}}\;\mathsf{A‐Zero}}{\mathtt{Add}\langle \overline{0}, \overline{1} \rangle \Downarrow \overline{1}}\;\mathsf{A‐Succ}}{\mathtt{Add}\langle \overline{0}, \overline{2} \rangle \Downarrow \overline{2}}\;\mathsf{A‐Succ}}{\mathtt{Mul}\langle \overline{2}, \overline{1} \rangle \Downarrow \overline{2}}\;\mathsf{M‐Succ}
 ```
 
-比較 [code: Leq] は第 [ref-number ch-peano] 章の順序 $\le$ を判定する。三つの枝はそれぞれ規則になる。
+比較 [code: Leq] は第 [ref-number ch-peano] 章の順序 [math: \le] を判定する。三つの枝はそれぞれ規則になる。
 
+@math
 ```math
 \begin{gathered}
 \dfrac{}{\mathtt{Leq}\langle \overline{0}, N \rangle \Downarrow \mathtt{true}}\;\mathsf{L‐Zero}
@@ -277,10 +288,10 @@ type Leq<M, N> =
 
 @label thm-tl-add
 @style proposition
-任意の自然数 $m$, $n$ について、$\mathtt{Add}\langle \overline{m}, \overline{n} \rangle \Downarrow \overline{m + n}$ がただ一つの導出を持つ。
+任意の自然数 [math: m], [math: n] について、[math: \mathtt{Add}\langle \overline{m}, \overline{n} \rangle \Downarrow \overline{m + n}] がただ一つの導出を持つ。
 
 @style proof
-$n$ についての帰納法で示す。$n = 0$ のとき、結論が $\mathtt{Add}\langle \overline{m}, \overline{0} \rangle \Downarrow V$ の形の規則は A‐Zero だけであり、$V = \overline{m} = \overline{m + 0}$ である。$n = k + 1$ のとき、$\overline{n} = \mathtt{Succ}\langle \overline{k} \rangle$ であるから使える規則は A‐Succ だけであり、その前提 $\mathtt{Add}\langle \overline{m}, \overline{k} \rangle \Downarrow R$ は帰納法の仮定によりただ一つの導出を持って $R = \overline{m + k}$ となる。結論は $\mathtt{Succ}\langle \overline{m + k} \rangle = \overline{m + k + 1}$ である。
+[math: n] についての帰納法で示す。[math: n = 0] のとき、結論が [math: \mathtt{Add}\langle \overline{m}, \overline{0} \rangle \Downarrow V] の形の規則は A‐Zero だけであり、[math: V = \overline{m} = \overline{m + 0}] である。[math: n = k + 1] のとき、[math: \overline{n} = \mathtt{Succ}\langle \overline{k} \rangle] であるから使える規則は A‐Succ だけであり、その前提 [math: \mathtt{Add}\langle \overline{m}, \overline{k} \rangle \Downarrow R] は帰納法の仮定によりただ一つの導出を持って [math: R = \overline{m + k}] となる。結論は [math: \mathtt{Succ}\langle \overline{m + k} \rangle = \overline{m + k + 1}] である。
 
 結果の型を人が読める数に直すには、タプルの長さを使う。タプル型 [code: \[unknown, unknown\]] の [code: length] プロパティの型はリテラル型 [code: 2] である。ペアノ数をタプルに写す [code: ToTuple] を再帰で定義すれば、[code: Mul<Three, Two>] の値を [code: 6] として読める。
 
@@ -301,7 +312,7 @@ type V2 = TAdd<3, 4>;  // 7
 type V4 = TLeq<5, 4>;  // false
 ```
 
-タプルは、ペアノ数のもう一つの表現である。空のタプル [code: \[\]] が $\mathsf{Z}$、要素を一つ足す [code: \[...N, unknown\]] が $\mathsf{S}$ に当たる。この表現では、加法はタプルの連結になり、$m \le n$ は「長さ $n$ のタプルが長さ $m$ のタプルで始まる」ことになる。[code: Tup] は逆向きの変換である。
+タプルは、ペアノ数のもう一つの表現である。空のタプル [code: \[\]] が [math: \mathsf{Z}]、要素を一つ足す [code: \[...N, unknown\]] が [math: \mathsf{S}] に当たる。この表現では、加法はタプルの連結になり、[math: m \le n] は「長さ [math: n] のタプルが長さ [math: m] のタプルで始まる」ことになる。[code: Tup] は逆向きの変換である。
 
 ## 型レベル計算の限界
 
@@ -319,6 +330,6 @@ type V4 = TLeq<5, 4>;  // false
 + [code: Exclude<"a" \| "b" \| "c", "a">] の評価を、C‐Dist、C‐True、C‐False、C‐Never を使って一段ずつ書け。
 + プロパティをすべて省略可能にする [code: MyPartial<T>] をマップ型で定義せよ。
 + [code: Mul<Two, Two>] の導出木を、式 [ref-number eq-tl-add] の規則で書け。
-+ 式 [ref-number eq-tl-leq] の規則で、$\mathtt{Leq}\langle \overline{1}, \overline{2} \rangle \Downarrow \mathtt{true}$ の導出木を書け。
-+ 減算 [code: Sub<M, N>]（$m < n$ なら [code: Zero]）と偶奇の判定 [code: IsEven<N>] を定義せよ。
++ 式 [ref-number eq-tl-leq] の規則で、[math: \mathtt{Leq}\langle \overline{1}, \overline{2} \rangle \Downarrow \mathtt{true}] の導出木を書け。
++ 減算 [code: Sub<M, N>]（[math: m < n] なら [code: Zero]）と偶奇の判定 [code: IsEven<N>] を定義せよ。
 + [code: ToTuple] を、蓄積用の型引数を足して末尾再帰の形に書き直せ。書き直すと、扱える数の上限はどう変わるか。

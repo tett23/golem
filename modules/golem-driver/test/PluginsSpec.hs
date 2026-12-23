@@ -1594,6 +1594,15 @@ pluginTests =
           withPlugins [("names", "builtin-names.wat")] (pluginDeclOf "names" "overrides = [\"note\", \"ruby\", \"link\"]\n") $ \tmp -> do
             r <- build (defaultOptions tmp)
             filter (`elem` [DiagnosticCode "G06007", DiagnosticCode "G06008"]) (map diagCode (brDiagnostics r)) @?= [],
+        testCase "root ADR 0784: math in overrides and in block-overrides is G06008 each" $
+          withPlugins [("m", "override-math.wat")] (pluginDeclOf "m" "overrides = [\"math\"]\nblock-overrides = [\"math\"]\n") $ \tmp -> do
+            r <- build (defaultOptions tmp)
+            ds <- atManifestTop r
+            sort ds
+              @?= sort
+                [ (DiagnosticCode "G06008", "上書きできる組み込みのコマンドではありません: m.math"),
+                  (DiagnosticCode "G06008", "上書きできる組み込みのブロックコマンドではありません: m.@math")
+                ],
         -- docs/adr ADR 0031, root ADR 0471
         testCase "root ADR 0471 I5: overrides = [\"code\"], [\"aki\"] and [\"cite\"] load" $ do
           withPlugins [("cd", "override-code.wat")] (pluginDeclOf "cd" "overrides = [\"code\"]\n") $ \tmp -> do

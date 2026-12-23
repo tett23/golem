@@ -73,6 +73,8 @@ data SyntaxKind
   | KDelim
   | KKeyword
   | KBackslash
+  | -- | the TeX of a line of a formula (root ADR 0784)
+    KMathText
   | KError
   | -- nodes
     NFile
@@ -103,6 +105,8 @@ data SyntaxKind
   | NDefNew
   | NTableCell
   | NInlineCommand
+  | -- | a formula in the text, [math: …] (root ADR 0784)
+    NMath
   | NExpr
   | NProseSlot
   | NBlockProse

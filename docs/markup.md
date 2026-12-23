@@ -418,14 +418,16 @@ Emet が返す `Layout.Drawing` か `Pdf.Program` を置くときは、`@figure`
 
 #### TikZ の図
 
-`manifest.toml` の `[syntax] math = true` を設定すると、```` ```tikz ```` コードブロックで TikZ の図版を書ける（[root ADR 0642](adr/0642-tikz-drawings.md)）。
+`@math` を前に置いた ```` ```tikz ```` コードブロックで TikZ の図版を書ける（[root ADR 0642](adr/0642-tikz-drawings.md)、[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
+`@math` が無い囲みはふつうのコードブロックなので、`alt` などの図版の属性は G02069 のエラーになる。
 囲みの中には `tikzpicture` の中身だけを書き、`tikzpicture` の引数は `options="..."` に、`alt="..."`（必須）や `caption="..."`、`width`、`wrap` などの属性はコードブロックの開始行に書く。
-`caption` の値は `@caption` の本文と同じに読むので、`caption="共通部分 $A \cap B$"` のように数式やインラインのコマンドを書ける（[root ADR 0782](adr/0782-read-tikz-caption-attributes-as-caption-text.md)）。
-値の中の字の `"` は `\"`、字の `$` は `\$` と書く。
+`caption` の値は `@caption` の本文と同じに読むので、`caption="共通部分 [math: A \cap B]"` のように数式やインラインのコマンドを書ける（[root ADR 0782](adr/0782-read-tikz-caption-attributes-as-caption-text.md)）。
+値の中の字の `"` は、数式の中でも `\"` と書く。
 `style.toml` の `[tikz.styles]` にプロジェクト共通のスタイルを定義できる。
 
 ```golem
 @label fig-cd
+@math
 ```tikz alt="可換図式" caption="自然変換の例"
 \begin{tikzcd}
 A \ar[r, bend left=30, "F", ""{name=U, below}]
@@ -1738,6 +1740,52 @@ PDF では、ハイフネーションとカーニングをかけず、行は空�
 `/` の後で改めてもハイフンは描かない。
 HTML と EPUB では `<code>` の要素になる。
 `style.toml` の文字スタイル `code` の `background` と `padding` で、本文の中のコードに背景の色と前後の余白を付けられる（[golem-driver ADR 0029](golem-driver/adr/0029-inline-code-background.md)）。
+
+### 数式
+
+行の中の数式は `[math: 式]`、独立した行の数式は、`@math` を前に置いたコードブロックで書く（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
+
+````
+体 [math: K] の多項式環を [math: K[X]] と書く。
+
+@math
+```tex
+\int_0^1 f(x)\,dx
+```
+````
+
+式は TeX の記法で書く。
+`[math:` のコロンの後の字は、対応する `[` の無い `]` まで、すべて式の字である。
+`\`、`|`、`%%`、`@`、`$`、`"` もそのまま書け、散文スロットや表のセルの中でもエスケープは要らない。
+両端の空白は式に含めず、同じ段落の中なら途中で改行できる。
+
+角括弧は、開く側と閉じる側をそろえて書く。
+半開区間のように対応しない角括弧は、`\lbrack` と `\rbrack` で書く。
+
+| 式 | 書き方 |
+| --- | --- |
+| 多項式環 | `[math: K[X]]` |
+| 三乗根 | `[math: \sqrt[3]{x}]` |
+| 半開区間 [0,1) | `[math: \lbrack 0,1)]` |
+| 半開区間 (0,1] | `[math: (0,1\rbrack]` |
+
+対応の崩れた式は G02822 のエラーになる。
+数式の後の地の文に `]` だけを書くときは、`\]` と書く。
+空の `[math:]` は G02801、行の中の TikZ の図は G02823、コロンの無い `[math x]` は G02038 のエラーになる。
+
+`@math` の次の囲みは、言語で読み方が決まる。
+
+| 言語 | 読み方 |
+| --- | --- |
+| 無し、`tex`、`math` | 独立した行の数式 |
+| `tikz` | 図版（「TikZ の図」の節） |
+| ほか | エラー（G02824） |
+
+`@math` は引数を取らず、`@label` などのほかの属性と、順序を問わずに並べて書ける。
+`@math` の無い囲みは、言語が `math` や `tikz` でもふつうのコードブロックである。
+`$` は、どの場所でもふつうの字であり、数式を作らない。
+
+`math` は、`@import` で並べた名前やプラグインで上書きできない（G02270）。
 
 ### ルビ
 

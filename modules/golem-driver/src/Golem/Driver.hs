@@ -1201,12 +1201,8 @@ staticBookDiagnostics selected project style styleSource overrides
     isCode _ = False
     hasMath (_, b) = maybe False writtenMath b
     writtenMath (A.Located sp node) = case node of
-      A.CodeBlock (Just lang) _ _
-        | lang `elem` ["math", "equation", "equation*", "align", "align*", "gather", "gather*"] ->
-            True
-      A.CodeBlock (Just "tikz") args _ -> or [any isMathInline is | A.Located _ (A.Keyword _ (A.CaptionArg is)) <- args]
       A.BlockCommand (A.Located _ name) _ _ _
-        | name `elem` ["math", "equation", "equation*", "align", "align*", "gather", "gather*"],
+        | name `elem` ["equation", "equation*", "align", "align*", "gather", "gather*"],
           builtin BlockSpace name sp ->
             True
       A.Paragraph xs -> any isMathInline xs
@@ -1215,13 +1211,19 @@ staticBookDiagnostics selected project style styleSource overrides
       A.OrderedList items -> any (any writtenMath) items
       A.DefList groups -> any (\(A.DefGroup terms defs) -> any (any isMathInline) terms || any (any writtenMath) defs) groups
       A.Table _ headers rows -> any (any isMathInline) (headers <> concat rows)
-      A.Attributed attributes target -> any captionMath attributes || any writtenMath target
+      A.Attributed attributes target -> any captionMath attributes || any writtenMath target || any (mathFence attributes) target
+      _ -> False
+    -- the fence after @math (root ADR 0784)
+    mathFence attributes (A.Located _ node) = case node of
+      A.CodeBlock lang args _
+        | or [True | A.Located _ (A.BlockCommand (A.Located _ "math") _ _ _) <- attributes] -> case lang of
+            Just "tikz" -> or [any isMathInline is | A.Located _ (A.Keyword _ (A.CaptionArg is)) <- args]
+            _ -> maybe True (`elem` ["tex", "math"]) lang
       _ -> False
     captionMath (A.Located _ node) = case node of
       A.BlockCommand (A.Located _ "caption") args _ _ -> or [isMathInline i | A.Located _ (A.Positional (A.CommandArg i)) <- args]
       _ -> False
     isMathInline (A.Located _ (A.MathInline _)) = True
-    isMathInline (A.Located sp (A.Command (A.Located _ "math") _ _)) = builtin InlineSpace "math" sp
     isMathInline _ = False
     numbers
       | web && stNotesNumbering style == NumberPerPage = maybe [] ((: []) . pageNumberingAt) (firstNote blocks)

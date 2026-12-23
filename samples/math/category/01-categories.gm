@@ -7,8 +7,9 @@
 
 @label c1-def-cat
 @style definition
-[strong: 圏] $\mathcal{C}$ は、次の四つのものからなる。(1) [strong: 対象]の集まり $\operatorname{Ob}(\mathcal{C})$。(2) 対象 $A$, $B$ の各組に対する[strong: 射]の集合 $\operatorname{Hom}_{\mathcal{C}}(A, B)$。$f \in \operatorname{Hom}_{\mathcal{C}}(A, B)$ を $f \colon A \to B$ と書き、$A$ を $f$ の[strong: 始域]、$B$ を $f$ の[strong: 終域]と呼ぶ。(3) 射 $f \colon A \to B$ と $g \colon B \to C$ の各組に対する[strong: 合成] $g \circ f \colon A \to C$。(4) 各対象 $A$ に対する[strong: 恒等射] $\mathrm{id}_A \colon A \to A$。これらは、$f \colon A \to B$, $g \colon B \to C$, $h \colon C \to D$ について次の二つの法則を満たさなければならない。
+[strong: 圏] [math: \mathcal{C}] は、次の四つのものからなる。(1) [strong: 対象]の集まり [math: \operatorname{Ob}(\mathcal{C})]。(2) 対象 [math: A], [math: B] の各組に対する[strong: 射]の集合 [math: \operatorname{Hom}_{\mathcal{C}}(A, B)]。[math: f \in \operatorname{Hom}_{\mathcal{C}}(A, B)] を [math: f \colon A \to B] と書き、[math: A] を [math: f] の[strong: 始域]、[math: B] を [math: f] の[strong: 終域]と呼ぶ。(3) 射 [math: f \colon A \to B] と [math: g \colon B \to C] の各組に対する[strong: 合成] [math: g \circ f \colon A \to C]。(4) 各対象 [math: A] に対する[strong: 恒等射] [math: \mathrm{id}_A \colon A \to A]。これらは、[math: f \colon A \to B], [math: g \colon B \to C], [math: h \colon C \to D] について次の二つの法則を満たさなければならない。
 
+@math
 ```math
 \begin{align}
 h \circ (g \circ f) &= (h \circ g) \circ f \label{c1-eq-assoc} \\
@@ -16,57 +17,58 @@ f \circ \mathrm{id}_A &= f = \mathrm{id}_B \circ f \label{c1-eq-unit}
 \end{align}
 ```
 
-式 [ref-number c1-eq-assoc] を[strong: 結合法則]、式 [ref-number c1-eq-unit] を[strong: 単位法則]という。合成 $g \circ f$ は、$f$ の終域と $g$ の始域が一致するときにだけ定まる。$g \circ f$ は「$f$ の後に $g$」と読み、右から左へ進む。この順序は写像の合成 $(g \circ f)(x) = g(f(x))$ に合わせたものである。
+式 [ref-number c1-eq-assoc] を[strong: 結合法則]、式 [ref-number c1-eq-unit] を[strong: 単位法則]という。合成 [math: g \circ f] は、[math: f] の終域と [math: g] の始域が一致するときにだけ定まる。[math: g \circ f] は「[math: f] の後に [math: g]」と読み、右から左へ進む。この順序は写像の合成 [math: (g \circ f)(x) = g(f(x))] に合わせたものである。
 
-射を矢印で、対象を点で描くと、合成は矢印をつなぐ操作になる。図 [ref-number c1-fig-compose] は、$f$ と $g$ をつないで $g \circ f$ が得られる様子を描いたものである。
+射を矢印で、対象を点で描くと、合成は矢印をつなぐ操作になる。図 [ref-number c1-fig-compose] は、[math: f] と [math: g] をつないで [math: g \circ f] が得られる様子を描いたものである。
 
 @label c1-fig-compose
-```tikz caption="射 $f$, $g$ とその合成 $g \circ f$" alt="A から B への矢印 f、B から C への矢印 g があり、A から C へ下に曲がった矢印 g∘f が描かれている"
+@math
+```tikz caption="射 [math: f], [math: g] とその合成 [math: g \circ f]" alt="A から B への矢印 f、B から C への矢印 g があり、A から C へ下に曲がった矢印 g∘f が描かれている"
 \begin{tikzcd}[column sep=large]
 A \arrow[r, "f"] \arrow[rr, bend right=35, "g \circ f"'] & B \arrow[r, "g"] & C
 \end{tikzcd}
 ```
 
-結合法則によって、三つ以上の射の合成は括弧の付け方によらない。そのため、以後は $h \circ g \circ f$ のように括弧を省く。四つ以上の射でも、括弧の付け方をひとつずつ組み替えれば、どの付け方も同じ射を与えることが帰納法で示せる。
+結合法則によって、三つ以上の射の合成は括弧の付け方によらない。そのため、以後は [math: h \circ g \circ f] のように括弧を省く。四つ以上の射でも、括弧の付け方をひとつずつ組み替えれば、どの付け方も同じ射を与えることが帰納法で示せる。
 
 @style remark
-定義の「集まり」は、集合とは限らない。たとえば、すべての集合の集まりは集合にならない。$\operatorname{Ob}(\mathcal{C})$ が集合である圏を[strong: 小さい圏]という。一方、射の集まり $\operatorname{Hom}_{\mathcal{C}}(A, B)$ は、どの $A$, $B$ についても集合であると定義で要求した。この条件を満たす圏を[strong: 局所的に小さい]圏ということがある。この本で扱う圏は、断らないかぎり局所的に小さい。
+定義の「集まり」は、集合とは限らない。たとえば、すべての集合の集まりは集合にならない。[math: \operatorname{Ob}(\mathcal{C})] が集合である圏を[strong: 小さい圏]という。一方、射の集まり [math: \operatorname{Hom}_{\mathcal{C}}(A, B)] は、どの [math: A], [math: B] についても集合であると定義で要求した。この条件を満たす圏を[strong: 局所的に小さい]圏ということがある。この本で扱う圏は、断らないかぎり局所的に小さい。
 
 定義は恒等射が「ある」ことを要求するだけで、ただ一つであることは要求していない。しかし、次の命題が示すとおり、一意性は単位法則から従う。
 
 @label c1-prop-id-unique
 @style proposition
-（恒等射の一意性）圏 $\mathcal{C}$ の対象 $A$ について、射 $e, e' \colon A \to A$ がともに単位法則を満たす、すなわちどの $f \colon A \to B$ についても $f \circ e = f$ かつ $f \circ e' = f$、どの $g \colon B \to A$ についても $e \circ g = g$ かつ $e' \circ g = g$ であるとする。このとき $e = e'$ である。
+（恒等射の一意性）圏 [math: \mathcal{C}] の対象 [math: A] について、射 [math: e, e' \colon A \to A] がともに単位法則を満たす、すなわちどの [math: f \colon A \to B] についても [math: f \circ e = f] かつ [math: f \circ e' = f]、どの [math: g \colon B \to A] についても [math: e \circ g = g] かつ [math: e' \circ g = g] であるとする。このとき [math: e = e'] である。
 
 @style proof
-$e'$ が右からの単位法則を満たすことを $f = e$ に当てはめると $e \circ e' = e$ である。$e$ が左からの単位法則を満たすことを $g = e'$ に当てはめると $e \circ e' = e'$ である。二つを合わせて $e = e \circ e' = e'$ を得る。
+[math: e'] が右からの単位法則を満たすことを [math: f = e] に当てはめると [math: e \circ e' = e] である。[math: e] が左からの単位法則を満たすことを [math: g = e'] に当てはめると [math: e \circ e' = e'] である。二つを合わせて [math: e = e \circ e' = e'] を得る。
 
 この証明は、射が写像であるかどうかに一切よらず、法則だけを使っている。圏論の議論の多くは、このように法則と図式の計算だけで組み立てられる。
 
 ## 構造を持つ集合の圏
 
-いちばん基本的な圏は、集合を対象とし、写像を射とする圏 $\mathbf{Set}$ である。$\operatorname{Hom}_{\mathbf{Set}}(A, B)$ は $A$ から $B$ への写像全体の集合、合成は写像の合成、恒等射は恒等写像である。結合法則と単位法則は、どちらも写像について両辺を各点で計算すれば確かめられる。
+いちばん基本的な圏は、集合を対象とし、写像を射とする圏 [math: \mathbf{Set}] である。[math: \operatorname{Hom}_{\mathbf{Set}}(A, B)] は [math: A] から [math: B] への写像全体の集合、合成は写像の合成、恒等射は恒等写像である。結合法則と単位法則は、どちらも写像について両辺を各点で計算すれば確かめられる。
 
-$\mathbf{Set}$ と同じ形の圏は数多い。どれも、対象は「構造を持つ集合」であり、射は「構造を保つ写像」であり、合成と恒等射は写像としてのものである。主なものを表にまとめる。
+[math: \mathbf{Set}] と同じ形の圏は数多い。どれも、対象は「構造を持つ集合」であり、射は「構造を保つ写像」であり、合成と恒等射は写像としてのものである。主なものを表にまとめる。
 
 | 圏 | 対象 | 射 |
 | --- | --- | --- |
-| $\mathbf{Set}$ | 集合 | 写像 |
-| $\mathbf{Grp}$ | 群 | 群準同型 |
-| $\mathbf{Ab}$ | アーベル群 | 群準同型 |
-| $\mathbf{Mon}$ | モノイド | 単位元を保つ準同型 |
-| $\mathbf{Ring}$ | 単位元を持つ環 | 単位元を保つ環準同型 |
-| $\mathbf{Top}$ | 位相空間 | 連続写像 |
-| $\mathbf{Vect}_K$ | 体 $K$ 上のベクトル空間 | $K$ 線形写像 |
-| $\mathbf{Pos}$ | 半順序集合 | 単調写像 |
+| [math: \mathbf{Set}] | 集合 | 写像 |
+| [math: \mathbf{Grp}] | 群 | 群準同型 |
+| [math: \mathbf{Ab}] | アーベル群 | 群準同型 |
+| [math: \mathbf{Mon}] | モノイド | 単位元を保つ準同型 |
+| [math: \mathbf{Ring}] | 単位元を持つ環 | 単位元を保つ環準同型 |
+| [math: \mathbf{Top}] | 位相空間 | 連続写像 |
+| [math: \mathbf{Vect}_K] | 体 [math: K] 上のベクトル空間 | [math: K] 線形写像 |
+| [math: \mathbf{Pos}] | 半順序集合 | 単調写像 |
 
 これらが圏であることを確かめるには、構造を保つ写像の合成がまた構造を保つこと、恒等写像が構造を保つことを示せばよい。法則そのものは写像の合成について成り立っているからである。
 
 @label c1-ex-grp
 @style example
-群準同型 $f \colon G \to H$ と $g \colon H \to K$ の合成は群準同型である。実際、$x, y \in G$ について $(g \circ f)(xy) = g(f(x) f(y)) = g(f(x))\, g(f(y))$ が成り立つ。恒等写像 $\mathrm{id}_G$ が準同型であることは明らかである。したがって $\mathbf{Grp}$ は圏である。$\mathbf{Mon}$ では、さらに $(g \circ f)(e) = g(e) = e$ によって単位元が保たれることも確かめる。
+群準同型 [math: f \colon G \to H] と [math: g \colon H \to K] の合成は群準同型である。実際、[math: x, y \in G] について [math: (g \circ f)(xy) = g(f(x) f(y)) = g(f(x))\, g(f(y))] が成り立つ。恒等写像 [math: \mathrm{id}_G] が準同型であることは明らかである。したがって [math: \mathbf{Grp}] は圏である。[math: \mathbf{Mon}] では、さらに [math: (g \circ f)(e) = g(e) = e] によって単位元が保たれることも確かめる。
 
-$\mathbf{Mon}$ と $\mathbf{Ring}$ では、単位元を保つことを射の条件に含める。この条件を外すと別の圏になる。第2章でエピ射の例を調べるとき、この条件が効いてくる。
+[math: \mathbf{Mon}] と [math: \mathbf{Ring}] では、単位元を保つことを射の条件に含める。この条件を外すと別の圏になる。第2章でエピ射の例を調べるとき、この条件が効いてくる。
 
 ## 射が写像でない圏
 
@@ -74,24 +76,25 @@ $\mathbf{Mon}$ と $\mathbf{Ring}$ では、単位元を保つことを射の条
 
 @label c1-ex-preorder
 @style example
-集合 $P$ 上の反射的かつ推移的な関係 $\le$ を[strong: 前順序]という。前順序集合 $(P, \le)$ は、次のように圏と見なせる。対象は $P$ の元とし、$x \le y$ のときに限り $x$ から $y$ への射をただ一つ置き、そうでないときは射を置かない。$x \le y$ と $y \le z$ から $x \le z$ が従うこと （推移律）が合成の存在を、$x \le x$ （反射律）が恒等射の存在を保証する。二つの対象のあいだの射が高々一つなので、結合法則と単位法則は自動的に成り立つ。反対称律 $x \le y \land y \le x \to x = y$ も満たすとき、すなわち $(P, \le)$ が半順序集合であるときも、もちろん圏になる。
+集合 [math: P] 上の反射的かつ推移的な関係 [math: \le] を[strong: 前順序]という。前順序集合 [math: (P, \le)] は、次のように圏と見なせる。対象は [math: P] の元とし、[math: x \le y] のときに限り [math: x] から [math: y] への射をただ一つ置き、そうでないときは射を置かない。[math: x \le y] と [math: y \le z] から [math: x \le z] が従うこと （推移律）が合成の存在を、[math: x \le x] （反射律）が恒等射の存在を保証する。二つの対象のあいだの射が高々一つなので、結合法則と単位法則は自動的に成り立つ。反対称律 [math: x \le y \land y \le x \to x = y] も満たすとき、すなわち [math: (P, \le)] が半順序集合であるときも、もちろん圏になる。
 
-この例の圏の対象は半順序集合の元であり、半順序集合そのものではない。半順序集合全体を対象とし単調写像を射とする圏 $\mathbf{Pos}$ とは区別しなければならない。一つの半順序集合が一つの圏であり、それらを集めたものがまた一つの圏 $\mathbf{Pos}$ をなす。
+この例の圏の対象は半順序集合の元であり、半順序集合そのものではない。半順序集合全体を対象とし単調写像を射とする圏 [math: \mathbf{Pos}] とは区別しなければならない。一つの半順序集合が一つの圏であり、それらを集めたものがまた一つの圏 [math: \mathbf{Pos}] をなす。
 
 @label c1-ex-monoid
 @style example
-モノイド $(M, \cdot, e)$ は、対象を一つだけ持つ圏と見なせる。ただ一つの対象を $\ast$ とし、$\operatorname{Hom}(\ast, \ast) = M$、合成を $m \circ n = m \cdot n$、恒等射を $\mathrm{id}_{\ast} = e$ と定める。圏の結合法則と単位法則は、モノイドの結合法則と単位元の条件そのものである。逆に、対象が一つの圏があれば、その射全体は合成についてモノイドをなす。
+モノイド [math: (M, \cdot, e)] は、対象を一つだけ持つ圏と見なせる。ただ一つの対象を [math: \ast] とし、[math: \operatorname{Hom}(\ast, \ast) = M]、合成を [math: m \circ n = m \cdot n]、恒等射を [math: \mathrm{id}_{\ast} = e] と定める。圏の結合法則と単位法則は、モノイドの結合法則と単位元の条件そのものである。逆に、対象が一つの圏があれば、その射全体は合成についてモノイドをなす。
 
 前順序集合とモノイドは、圏の二つの極端な場合である。前順序集合では射は高々一つずつで、関心は対象の並び方にある。モノイドでは対象は一つで、関心は射の合成にある。一般の圏は、この二つを混ぜ合わせたものと見られる。
 
 @label c1-ex-discrete
 @style example
-集合 $S$ について、$S$ の元を対象とし、恒等射のほかに射を持たない圏を、$S$ の上の[strong: 離散圏]という。これは、等号 $=$ を前順序と見た圏にほかならない。
+集合 [math: S] について、[math: S] の元を対象とし、恒等射のほかに射を持たない圏を、[math: S] の上の[strong: 離散圏]という。これは、等号 [math: =] を前順序と見た圏にほかならない。
 
-小さな有限の圏にも名前が付いている。対象も射も持たない圏を $\mathbf{0}$、対象を一つと恒等射だけを持つ圏を $\mathbf{1}$、二つの対象 $0$, $1$ と、恒等射のほかに射 $0 \to 1$ を一本だけ持つ圏を $\mathbf{2}$ と書く。$\mathbf{2}$ は半順序集合 $\{0 \le 1\}$ を圏と見たものである。これらと、二本の平行な射を持つ圏を、図 [ref-number c1-fig-small] に描く。恒等射は対象の上の輪で表した。
+小さな有限の圏にも名前が付いている。対象も射も持たない圏を [math: \mathbf{0}]、対象を一つと恒等射だけを持つ圏を [math: \mathbf{1}]、二つの対象 [math: 0], [math: 1] と、恒等射のほかに射 [math: 0 \to 1] を一本だけ持つ圏を [math: \mathbf{2}] と書く。[math: \mathbf{2}] は半順序集合 [math: \{0 \le 1\}] を圏と見たものである。これらと、二本の平行な射を持つ圏を、図 [ref-number c1-fig-small] に描く。恒等射は対象の上の輪で表した。
 
 @label c1-fig-small
-```tikz caption="小さな有限の圏 $\mathbf{0}$, $\mathbf{1}$, $\mathbf{2}$ と、平行な二本の射を持つ圏" alt="左から順に、何もない枠、輪を一つ持つ点、点 0 から点 1 への矢印で各点に輪があるもの、点 0 から点 1 への平行な二本の矢印で各点に輪があるもの"
+@math
+```tikz caption="小さな有限の圏 [math: \mathbf{0}], [math: \mathbf{1}], [math: \mathbf{2}] と、平行な二本の射を持つ圏" alt="左から順に、何もない枠、輪を一つ持つ点、点 0 から点 1 への矢印で各点に輪があるもの、点 0 から点 1 への平行な二本の矢印で各点に輪があるもの"
 \node[draw, dashed, minimum width=1.0cm, minimum height=0.9cm] (z) at (0,0) {};
 \node at (0,-0.8) {$\mathbf{0}$};
 \node (p) at (2,0) {$\ast$};
@@ -113,14 +116,15 @@ $\mathbf{Mon}$ と $\mathbf{Ring}$ では、単位元を保つことを射の条
 
 @label c1-ex-mat
 @style example
-体 $K$ を一つ固定する。自然数 $0, 1, 2, \ldots$ を対象とし、$m$ から $n$ への射を $K$ の元を成分とする $n \times m$ 行列とする圏を $\mathbf{Mat}_K$ と書く。合成は行列の積 $B \circ A = BA$、恒等射は単位行列 $I_n$ である。$A \colon m \to n$ と $B \colon n \to p$ について積 $BA$ は $p \times m$ 行列になるので、確かに $m$ から $p$ への射である。法則は、行列の積の結合法則と、$A I_m = A = I_n A$ にほかならない。
+体 [math: K] を一つ固定する。自然数 [math: 0, 1, 2, \ldots] を対象とし、[math: m] から [math: n] への射を [math: K] の元を成分とする [math: n \times m] 行列とする圏を [math: \mathbf{Mat}_K] と書く。合成は行列の積 [math: B \circ A = BA]、恒等射は単位行列 [math: I_n] である。[math: A \colon m \to n] と [math: B \colon n \to p] について積 [math: BA] は [math: p \times m] 行列になるので、確かに [math: m] から [math: p] への射である。法則は、行列の積の結合法則と、[math: A I_m = A = I_n A] にほかならない。
 
-$\mathbf{Mat}_K$ の射は写像ではなく、数を並べた表である。それでも、$n \times m$ 行列を線形写像 $K^m \to K^n$ と見れば、$\mathbf{Mat}_K$ は $\mathbf{Vect}_K$ の一部を数で書き直したものと見られる。この見方は第4章で圏同値として正確にする。
+[math: \mathbf{Mat}_K] の射は写像ではなく、数を並べた表である。それでも、[math: n \times m] 行列を線形写像 [math: K^m \to K^n] と見れば、[math: \mathbf{Mat}_K] は [math: \mathbf{Vect}_K] の一部を数で書き直したものと見られる。この見方は第4章で圏同値として正確にする。
 
 @label c1-ex-rel
 @style example
-集合を対象とし、$A$ から $B$ への射を[strong: 関係] $R \subseteq A \times B$ とする圏を $\mathbf{Rel}$ と書く。関係 $R \colon A \to B$ と $S \colon B \to C$ の合成と、恒等射を次で定める。
+集合を対象とし、[math: A] から [math: B] への射を[strong: 関係] [math: R \subseteq A \times B] とする圏を [math: \mathbf{Rel}] と書く。関係 [math: R \colon A \to B] と [math: S \colon B \to C] の合成と、恒等射を次で定める。
 
+@math
 ```math
 \begin{align}
 S \circ R &= \{ (a, c) \in A \times C \mid \exists b \in B,\ (a, b) \in R \land (b, c) \in S \} \label{c1-eq-rel} \\
@@ -128,7 +132,7 @@ S \circ R &= \{ (a, c) \in A \times C \mid \exists b \in B,\ (a, b) \in R \land 
 \end{align}
 ```
 
-式 [ref-number c1-eq-rel] の合成が結合法則を満たすことは、$(a, d) \in T \circ (S \circ R)$ と $(a, d) \in (T \circ S) \circ R$ がどちらも「$(a, b) \in R$, $(b, c) \in S$, $(c, d) \in T$ となる $b$, $c$ がある」と同値であることからわかる。写像 $f \colon A \to B$ はそのグラフ $\{ (a, f(a)) \mid a \in A \}$ によって関係と見なせ、グラフの合成は合成写像のグラフになる。
+式 [ref-number c1-eq-rel] の合成が結合法則を満たすことは、[math: (a, d) \in T \circ (S \circ R)] と [math: (a, d) \in (T \circ S) \circ R] がどちらも「[math: (a, b) \in R], [math: (b, c) \in S], [math: (c, d) \in T] となる [math: b], [math: c] がある」と同値であることからわかる。写像 [math: f \colon A \to B] はそのグラフ [math: \{ (a, f(a)) \mid a \in A \}] によって関係と見なせ、グラフの合成は合成写像のグラフになる。
 
 ## 部分圏
 
@@ -136,13 +140,13 @@ S \circ R &= \{ (a, c) \in A \times C \mid \exists b \in B,\ (a, b) \in R \land 
 
 @label c1-def-sub
 @style definition
-圏 $\mathcal{C}$ の[strong: 部分圏] $\mathcal{D}$ は、対象の一部 $\operatorname{Ob}(\mathcal{D}) \subseteq \operatorname{Ob}(\mathcal{C})$ と、射の一部 $\operatorname{Hom}_{\mathcal{D}}(A, B) \subseteq \operatorname{Hom}_{\mathcal{C}}(A, B)$ を選んだものであって、合成と恒等射について閉じているもの、すなわち $f, g$ が $\mathcal{D}$ の射なら $g \circ f$ も $\mathcal{D}$ の射であり、$A$ が $\mathcal{D}$ の対象なら $\mathrm{id}_A$ も $\mathcal{D}$ の射であるものをいう。さらに、$\mathcal{D}$ のどの対象 $A$, $B$ についても $\operatorname{Hom}_{\mathcal{D}}(A, B) = \operatorname{Hom}_{\mathcal{C}}(A, B)$ であるとき、$\mathcal{D}$ を[strong: 充満部分圏]という。
+圏 [math: \mathcal{C}] の[strong: 部分圏] [math: \mathcal{D}] は、対象の一部 [math: \operatorname{Ob}(\mathcal{D}) \subseteq \operatorname{Ob}(\mathcal{C})] と、射の一部 [math: \operatorname{Hom}_{\mathcal{D}}(A, B) \subseteq \operatorname{Hom}_{\mathcal{C}}(A, B)] を選んだものであって、合成と恒等射について閉じているもの、すなわち [math: f, g] が [math: \mathcal{D}] の射なら [math: g \circ f] も [math: \mathcal{D}] の射であり、[math: A] が [math: \mathcal{D}] の対象なら [math: \mathrm{id}_A] も [math: \mathcal{D}] の射であるものをいう。さらに、[math: \mathcal{D}] のどの対象 [math: A], [math: B] についても [math: \operatorname{Hom}_{\mathcal{D}}(A, B) = \operatorname{Hom}_{\mathcal{C}}(A, B)] であるとき、[math: \mathcal{D}] を[strong: 充満部分圏]という。
 
-充満部分圏は、対象を選べば射が自動的に決まる。$\mathbf{Ab}$ は $\mathbf{Grp}$ の充満部分圏である。アーベル群のあいだの群準同型は、そのまま $\mathbf{Ab}$ の射だからである。有限集合とその間の写像のなす圏 $\mathbf{FinSet}$ も、$\mathbf{Set}$ の充満部分圏である。
+充満部分圏は、対象を選べば射が自動的に決まる。[math: \mathbf{Ab}] は [math: \mathbf{Grp}] の充満部分圏である。アーベル群のあいだの群準同型は、そのまま [math: \mathbf{Ab}] の射だからである。有限集合とその間の写像のなす圏 [math: \mathbf{FinSet}] も、[math: \mathbf{Set}] の充満部分圏である。
 
-一方、集合と単射のなす圏は $\mathbf{Set}$ の部分圏であるが、充満ではない。単射の合成は単射であり、恒等写像は単射なので部分圏にはなるが、単射でない写像が除かれているからである。また、$\mathbf{Set}$ は $\mathbf{Rel}$ の部分圏と見なせる（例 [ref-number c1-ex-rel]）。これも充満ではない。写像のグラフでない関係が多くあるからである。
+一方、集合と単射のなす圏は [math: \mathbf{Set}] の部分圏であるが、充満ではない。単射の合成は単射であり、恒等写像は単射なので部分圏にはなるが、単射でない写像が除かれているからである。また、[math: \mathbf{Set}] は [math: \mathbf{Rel}] の部分圏と見なせる（例 [ref-number c1-ex-rel]）。これも充満ではない。写像のグラフでない関係が多くあるからである。
 
-注意すべきことに、$\mathbf{Grp}$ は $\mathbf{Set}$ の部分圏ではない。群は台集合のほかに演算を持つので、群と集合は別のものである。$\mathbf{Grp}$ と $\mathbf{Set}$ をつなぐのは、第3章で扱う忘却関手である。
+注意すべきことに、[math: \mathbf{Grp}] は [math: \mathbf{Set}] の部分圏ではない。群は台集合のほかに演算を持つので、群と集合は別のものである。[math: \mathbf{Grp}] と [math: \mathbf{Set}] をつなぐのは、第3章で扱う忘却関手である。
 
 ## 可換図式
 
@@ -152,13 +156,15 @@ S \circ R &= \{ (a, c) \in A \times C \mid \exists b \in B,\ (a, b) \in R \land 
 @style definition
 図式が[strong: 可換]であるとは、図式の中で同じ対象から出て同じ対象に着く道が二つ以上あるとき、どの道に沿って射を合成しても同じ射が得られることをいう。
 
-図 [ref-number c1-fig-tri-sq] の左の三角形が可換であるとは $h = g \circ f$ が成り立つことであり、右の四角形が可換であるとは次の式が成り立つことである。
+図 [ref-number c1-fig-tri-sq] の左の三角形が可換であるとは [math: h = g \circ f] が成り立つことであり、右の四角形が可換であるとは次の式が成り立つことである。
 
+@math
 ```math
 g' \circ f = f' \circ g \label{c1-eq-square}
 ```
 
 @label c1-fig-tri-sq
+@math
 ```tikz caption="可換な三角形と可換な四角形" alt="左は A から B への f、B から C への g、A から C への h からなる三角形。右は A から B への f、A から C への g、B から D への g'、C から D への f' からなる四角形"
 \begin{tikzcd}[column sep=large, row sep=large]
 A \arrow[r, "f"] \arrow[dr, "h"'] & B \arrow[d, "g"] & & A \arrow[r, "f"] \arrow[d, "g"'] & B \arrow[d, "g'"] \\
@@ -170,9 +176,10 @@ A \arrow[r, "f"] \arrow[dr, "h"'] & B \arrow[d, "g"] & & A \arrow[r, "f"] \arrow
 
 @label c1-prop-paste
 @style proposition
-（貼り合わせ）図 [ref-number c1-fig-paste] の左右の四角形がともに可換であれば、外側の長方形も可換である。すなわち $b \circ f = g \circ a$ かつ $c \circ f' = g' \circ b$ ならば、$c \circ (f' \circ f) = (g' \circ g) \circ a$ である。
+（貼り合わせ）図 [ref-number c1-fig-paste] の左右の四角形がともに可換であれば、外側の長方形も可換である。すなわち [math: b \circ f = g \circ a] かつ [math: c \circ f' = g' \circ b] ならば、[math: c \circ (f' \circ f) = (g' \circ g) \circ a] である。
 
 @label c1-fig-paste
+@math
 ```tikz caption="二つの可換な四角形の貼り合わせ" alt="上の行に A、B、C と横向きの矢印 f、f'、下の行に D、E、F と横向きの矢印 g、g'、縦の矢印 a、b、c がある二つの四角形"
 \begin{tikzcd}[column sep=large, row sep=large]
 A \arrow[r, "f"] \arrow[d, "a"'] & B \arrow[r, "f'"] \arrow[d, "b" description] & C \arrow[d, "c"] \\
@@ -182,6 +189,7 @@ D \arrow[r, "g"'] & E \arrow[r, "g'"'] & F
 
 命題 [ref-number c1-prop-paste] の証明は、結合法則と仮定を交互に使う次の計算である。
 
+@math
 ```math
 \begin{align}
 c \circ (f' \circ f) &= (c \circ f') \circ f = (g' \circ b) \circ f \notag \\
@@ -192,7 +200,7 @@ c \circ (f' \circ f) &= (c \circ f') \circ f = (g' \circ b) \circ f \notag \\
 @style proof
 式 [ref-number c1-eq-paste] の各等号は、左から順に、結合法則、右の四角形の可換性、結合法則、左の四角形の可換性、結合法則による。
 
-逆は成り立たない。外側の長方形と左の四角形が可換でも、右の四角形が可換とは限らない。たとえば $\mathbf{Set}$ で $A = D = \varnothing$ とすると、$A$ から出る道はすべて空写像なので外側と左は必ず可換になるが、右の四角形には何の制約もかからない。
+逆は成り立たない。外側の長方形と左の四角形が可換でも、右の四角形が可換とは限らない。たとえば [math: \mathbf{Set}] で [math: A = D = \varnothing] とすると、[math: A] から出る道はすべて空写像なので外側と左は必ず可換になるが、右の四角形には何の制約もかからない。
 
 ## 圏から圏を作る
 
@@ -200,8 +208,9 @@ c \circ (f' \circ f) &= (c \circ f') \circ f = (g' \circ b) \circ f \notag \\
 
 @label c1-def-product
 @style definition
-圏 $\mathcal{C}$ と $\mathcal{D}$ の[strong: 積圏] $\mathcal{C} \times \mathcal{D}$ は、対象を組 $(A, B)$($A \in \operatorname{Ob}(\mathcal{C})$, $B \in \operatorname{Ob}(\mathcal{D})$)、$(A, B)$ から $(A', B')$ への射を組 $(f, g)$($f \colon A \to A'$, $g \colon B \to B'$) とする圏である。合成と恒等射は成分ごとに定める。
+圏 [math: \mathcal{C}] と [math: \mathcal{D}] の[strong: 積圏] [math: \mathcal{C} \times \mathcal{D}] は、対象を組 [math: (A, B)]([math: A \in \operatorname{Ob}(\mathcal{C})], [math: B \in \operatorname{Ob}(\mathcal{D})])、[math: (A, B)] から [math: (A', B')] への射を組 [math: (f, g)]([math: f \colon A \to A'], [math: g \colon B \to B']) とする圏である。合成と恒等射は成分ごとに定める。
 
+@math
 ```math
 (f', g') \circ (f, g) = (f' \circ f,\ g' \circ g), \qquad \mathrm{id}_{(A, B)} = (\mathrm{id}_A, \mathrm{id}_B) \label{c1-eq-product}
 ```
@@ -209,7 +218,8 @@ c \circ (f' \circ f) &= (c \circ f') \circ f = (g' \circ b) \circ f \notag \\
 式 [ref-number c1-eq-product] の合成が法則を満たすことは、各成分で法則が成り立つことから従う。図 [ref-number c1-fig-product] は、積圏での合成が二つの圏での合成を並べたものであることを示している。
 
 @label c1-fig-product
-```tikz caption="積圏 $\mathcal{C} \times \mathcal{D}$ での合成" alt="(A,B) から (A',B') への矢印 (f,g)、(A',B') から (A'',B'') への矢印 (f',g') があり、下に曲がった合成の矢印 (f'∘f, g'∘g) がある"
+@math
+```tikz caption="積圏 [math: \mathcal{C} \times \mathcal{D}] での合成" alt="(A,B) から (A',B') への矢印 (f,g)、(A',B') から (A'',B'') への矢印 (f',g') があり、下に曲がった合成の矢印 (f'∘f, g'∘g) がある"
 \begin{tikzcd}[column sep=large]
 (A, B) \arrow[r, "{(f, g)}"] \arrow[rr, bend right=30, "{(f' \circ f,\ g' \circ g)}"'] & (A', B') \arrow[r, "{(f', g')}"] & (A'', B'')
 \end{tikzcd}
@@ -219,12 +229,13 @@ c \circ (f' \circ f) &= (c \circ f') \circ f = (g' \circ b) \circ f \notag \\
 
 @label c1-def-slice
 @style definition
-圏 $\mathcal{C}$ の対象 $X$ を固定する。[strong: スライス圏] $\mathcal{C}/X$ は、対象を組 $(A, f)$（$f \colon A \to X$ は $\mathcal{C}$ の射）、$(A, f)$ から $(B, g)$ への射を $g \circ h = f$ を満たす $\mathcal{C}$ の射 $h \colon A \to B$ とする圏である。合成と恒等射は $\mathcal{C}$ のものを使う。
+圏 [math: \mathcal{C}] の対象 [math: X] を固定する。[strong: スライス圏] [math: \mathcal{C}/X] は、対象を組 [math: (A, f)]（[math: f \colon A \to X] は [math: \mathcal{C}] の射）、[math: (A, f)] から [math: (B, g)] への射を [math: g \circ h = f] を満たす [math: \mathcal{C}] の射 [math: h \colon A \to B] とする圏である。合成と恒等射は [math: \mathcal{C}] のものを使う。
 
-スライス圏の射の条件 $g \circ h = f$ は、図 [ref-number c1-fig-slice] の三角形が可換であることにほかならない。
+スライス圏の射の条件 [math: g \circ h = f] は、図 [ref-number c1-fig-slice] の三角形が可換であることにほかならない。
 
 @label c1-fig-slice
-```tikz caption="スライス圏 $\mathcal{C}/X$ の射 $h \colon (A, f) \to (B, g)$" alt="A から B への矢印 h があり、A から X への f、B から X への g が下の X に集まる三角形"
+@math
+```tikz caption="スライス圏 [math: \mathcal{C}/X] の射 [math: h \colon (A, f) \to (B, g)]" alt="A から B への矢印 h があり、A から X への f、B から X への g が下の X に集まる三角形"
 \begin{tikzcd}[column sep=normal, row sep=large]
 A \arrow[rr, "h"] \arrow[dr, "f"'] & & B \arrow[dl, "g"] \\
   & X &
@@ -233,12 +244,13 @@ A \arrow[rr, "h"] \arrow[dr, "f"'] & & B \arrow[dl, "g"] \\
 
 @label c1-prop-slice
 @style proposition
-$\mathcal{C}/X$ は圏である。
+[math: \mathcal{C}/X] は圏である。
 
 @style proof
-示すべきことは、射の合成と恒等射がスライス圏の射になることである。$h \colon (A, f) \to (B, g)$ と $k \colon (B, g) \to (C, l)$ を射とすると、$g \circ h = f$ と $l \circ k = g$ が成り立つので、$l \circ (k \circ h) = (l \circ k) \circ h = g \circ h = f$ となり、$k \circ h$ は $(A, f)$ から $(C, l)$ への射である（図 [ref-number c1-fig-slice-comp]）。また $f \circ \mathrm{id}_A = f$ なので $\mathrm{id}_A$ は $(A, f)$ から自身への射である。結合法則と単位法則は $\mathcal{C}$ で成り立っているので、$\mathcal{C}/X$ でも成り立つ。
+示すべきことは、射の合成と恒等射がスライス圏の射になることである。[math: h \colon (A, f) \to (B, g)] と [math: k \colon (B, g) \to (C, l)] を射とすると、[math: g \circ h = f] と [math: l \circ k = g] が成り立つので、[math: l \circ (k \circ h) = (l \circ k) \circ h = g \circ h = f] となり、[math: k \circ h] は [math: (A, f)] から [math: (C, l)] への射である（図 [ref-number c1-fig-slice-comp]）。また [math: f \circ \mathrm{id}_A = f] なので [math: \mathrm{id}_A] は [math: (A, f)] から自身への射である。結合法則と単位法則は [math: \mathcal{C}] で成り立っているので、[math: \mathcal{C}/X] でも成り立つ。
 
 @label c1-fig-slice-comp
+@math
 ```tikz caption="スライス圏での合成" alt="上の行に A、B、C と矢印 h、k、下の X へ A から f、B から g、C から l が集まる図"
 \begin{tikzcd}[column sep=large, row sep=large]
 A \arrow[r, "h"] \arrow[dr, "f"'] & B \arrow[r, "k"] \arrow[d, "g" description] & C \arrow[dl, "l"] \\
@@ -248,39 +260,40 @@ A \arrow[r, "h"] \arrow[dr, "f"'] & B \arrow[r, "k"] \arrow[d, "g" description] 
 
 @label c1-ex-set-slice
 @style example
-$\mathbf{Set}/X$ の対象 $(A, f)$ は、$X$ で添字づけられた集合の族 $(f^{-1}(x))_{x \in X}$ と見なせる。各 $x$ の上の[strong: ファイバー] $f^{-1}(x)$ を並べたものである。射 $h \colon (A, f) \to (B, g)$ の条件 $g \circ h = f$ は、$h$ が $x$ の上のファイバーを $x$ の上のファイバーへ移すことを意味する。つまり $\mathbf{Set}/X$ は「$X$ の各点の上に集合が乗ったもの」と、それを点ごとに移す写像のなす圏である。
+[math: \mathbf{Set}/X] の対象 [math: (A, f)] は、[math: X] で添字づけられた集合の族 [math: (f^{-1}(x))_{x \in X}] と見なせる。各 [math: x] の上の[strong: ファイバー] [math: f^{-1}(x)] を並べたものである。射 [math: h \colon (A, f) \to (B, g)] の条件 [math: g \circ h = f] は、[math: h] が [math: x] の上のファイバーを [math: x] の上のファイバーへ移すことを意味する。つまり [math: \mathbf{Set}/X] は「[math: X] の各点の上に集合が乗ったもの」と、それを点ごとに移す写像のなす圏である。
 
-スライス圏の矢印の向きを逆にしたものも考えられる。$X$ から出る射 $f \colon X \to A$ を対象とし、$h \circ f = g$ を満たす $h$ を射とする圏を[strong: 余スライス圏]といい、$X/\mathcal{C}$ と書く。たとえば一点集合 $\{\ast\}$ について $\{\ast\}/\mathbf{Set}$ は、基点を一つ選んだ集合と、基点を保つ写像のなす圏である。第2章で見るとおり、スライスと余スライスは双対の関係にある。
+スライス圏の矢印の向きを逆にしたものも考えられる。[math: X] から出る射 [math: f \colon X \to A] を対象とし、[math: h \circ f = g] を満たす [math: h] を射とする圏を[strong: 余スライス圏]といい、[math: X/\mathcal{C}] と書く。たとえば一点集合 [math: \{\ast\}] について [math: \{\ast\}/\mathbf{Set}] は、基点を一つ選んだ集合と、基点を保つ写像のなす圏である。第2章で見るとおり、スライスと余スライスは双対の関係にある。
 
 最後に、射を対象とする圏を作る。
 
 @label c1-def-arrow
 @style definition
-圏 $\mathcal{C}$ の[strong: 矢印圏] $\mathcal{C}^{\to}$ は、$\mathcal{C}$ の射 $f \colon A \to B$ を対象とし、$f \colon A \to B$ から $f' \colon A' \to B'$ への射を、図 [ref-number c1-fig-arrow] の四角形を可換にする $\mathcal{C}$ の射の組 $(u, v)$ とする圏である。合成は $(u', v') \circ (u, v) = (u' \circ u, v' \circ v)$ で定める。
+圏 [math: \mathcal{C}] の[strong: 矢印圏] [math: \mathcal{C}^{\to}] は、[math: \mathcal{C}] の射 [math: f \colon A \to B] を対象とし、[math: f \colon A \to B] から [math: f' \colon A' \to B'] への射を、図 [ref-number c1-fig-arrow] の四角形を可換にする [math: \mathcal{C}] の射の組 [math: (u, v)] とする圏である。合成は [math: (u', v') \circ (u, v) = (u' \circ u, v' \circ v)] で定める。
 
 @label c1-fig-arrow
-```tikz caption="矢印圏 $\mathcal{C}^{\to}$ の射 $(u, v) \colon f \to f'$" alt="A から B への f を上に、A' から B' への f' を下に置き、縦に u と v の矢印を描いた四角形"
+@math
+```tikz caption="矢印圏 [math: \mathcal{C}^{\to}] の射 [math: (u, v) \colon f \to f']" alt="A から B への f を上に、A' から B' への f' を下に置き、縦に u と v の矢印を描いた四角形"
 \begin{tikzcd}[column sep=large, row sep=large]
 A \arrow[r, "f"] \arrow[d, "u"'] & B \arrow[d, "v"] \\
 A' \arrow[r, "f'"'] & B'
 \end{tikzcd}
 ```
 
-合成がまた矢印圏の射になることは、四角形を縦に貼り合わせれば外側が可換になること、すなわち命題 [ref-number c1-prop-paste] を縦に読んだものからわかる。矢印圏 $\mathcal{C}^{\to}$ は、第4章で関手圏 $\lbrack \mathbf{2}, \mathcal{C}]$ として見直すことになる。
+合成がまた矢印圏の射になることは、四角形を縦に貼り合わせれば外側が可換になること、すなわち命題 [ref-number c1-prop-paste] を縦に読んだものからわかる。矢印圏 [math: \mathcal{C}^{\to}] は、第4章で関手圏 [math: [\mathbf{2}, \mathcal{C}]] として見直すことになる。
 
 ## 演習問題
 
 @style exercise
-小さい圏 $\mathcal{C}$ が、どの対象 $A$, $B$ についても $\operatorname{Hom}(A, B)$ の元を高々一つしか持たないとする。$\operatorname{Ob}(\mathcal{C})$ 上の関係を「$A \le B \iff A$ から $B$ への射がある」で定めると、前順序になることを示せ。
+小さい圏 [math: \mathcal{C}] が、どの対象 [math: A], [math: B] についても [math: \operatorname{Hom}(A, B)] の元を高々一つしか持たないとする。[math: \operatorname{Ob}(\mathcal{C})] 上の関係を「[math: A \le B \iff A] から [math: B] への射がある」で定めると、前順序になることを示せ。
 
 @style exercise
-対象が一つの圏で、どの射 $f$ にも $g \circ f = \mathrm{id} = f \circ g$ となる射 $g$ があるとする。その射全体が合成について群をなすことを示せ。
+対象が一つの圏で、どの射 [math: f] にも [math: g \circ f = \mathrm{id} = f \circ g] となる射 [math: g] があるとする。その射全体が合成について群をなすことを示せ。
 
 @style exercise
-$\mathbf{Mat}_K$ で $\operatorname{Hom}(0, n)$ と $\operatorname{Hom}(n, 0)$ はそれぞれ何個の元を持つか。$0 \times n$ 行列や $n \times 0$ 行列をただ一つの「空の行列」と考えて答えよ。
+[math: \mathbf{Mat}_K] で [math: \operatorname{Hom}(0, n)] と [math: \operatorname{Hom}(n, 0)] はそれぞれ何個の元を持つか。[math: 0 \times n] 行列や [math: n \times 0] 行列をただ一つの「空の行列」と考えて答えよ。
 
 @style exercise
-$\mathbf{Rel}$ の合成（式 [ref-number c1-eq-rel]）について、写像 $f \colon A \to B$, $g \colon B \to C$ のグラフの合成が $g \circ f$ のグラフに等しいことを示せ。また、$\mathbf{Rel}$ で恒等射が単位法則を満たすことを確かめよ。
+[math: \mathbf{Rel}] の合成（式 [ref-number c1-eq-rel]）について、写像 [math: f \colon A \to B], [math: g \colon B \to C] のグラフの合成が [math: g \circ f] のグラフに等しいことを示せ。また、[math: \mathbf{Rel}] で恒等射が単位法則を満たすことを確かめよ。
 
 @style exercise
-一点集合 $1 = \{\ast\}$ について、$\mathbf{Set}/1$ の対象と射が、それぞれ $\mathbf{Set}$ の対象と射に一対一に対応し、合成も対応することを示せ。
+一点集合 [math: 1 = \{\ast\}] について、[math: \mathbf{Set}/1] の対象と射が、それぞれ [math: \mathbf{Set}] の対象と射に一対一に対応し、合成も対応することを示せ。

@@ -54,8 +54,7 @@ baseCtx =
       ctxBuiltinPrintings = Nothing,
       ctxBuiltinNote = Nothing,
       ctxBuiltinNoteRef = Nothing,
-      ctxBuiltinStyle = Nothing,
-      ctxMathEnabled = False
+      ctxBuiltinStyle = Nothing
     }
 
 -- | The message of a record: the diagnostic a wrapped hook reports before it runs.

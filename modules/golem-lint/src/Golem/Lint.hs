@@ -134,7 +134,7 @@ latinJoinedByNewline source keep overrides fid = go 0
     flat s (e : es) = case e of
       ElemToken t -> (s, t) : flat (s + elementWidth e) es
       ElemNode m
-        | nodeKind m `elem` [NInlineCommand, NExpr] -> (s, Token KOperator "") : flat (s + elementWidth e) es
+        | nodeKind m `elem` [NInlineCommand, NMath, NExpr] -> (s, Token KOperator "") : flat (s + elementWidth e) es
         | otherwise -> flat s (nodeChildren m) <> flat (s + elementWidth e) es
     -- the spaces and tabs the language ignores at the ends of a line are
     -- not characters of the line (golem-lint ADR 0002); U+3000 is
@@ -214,7 +214,7 @@ numberPeriodLines fid = go 0
     go start n
       | nodeKind n == NParagraph = lineStarts (flat start (nodeChildren n))
       | nodeKind n == NListItem = itemLines start (nodeChildren n)
-      | nodeKind n `elem` [NHeading, NTable, NCodeBlock, NArgument, NKeywordArgument, NSplatArgument, NInlineCommand, NExpr] = []
+      | nodeKind n `elem` [NHeading, NTable, NCodeBlock, NArgument, NKeywordArgument, NSplatArgument, NInlineCommand, NMath, NExpr] = []
       | otherwise = descend start (nodeChildren n)
     descend _ [] = []
     descend s (e : es) = (case e of ElemNode m -> go s m; _ -> []) <> descend (s + elementWidth e) es
@@ -236,7 +236,7 @@ numberPeriodLines fid = go 0
     flat s (e : es) = case e of
       ElemToken t -> (s, t) : flat (s + elementWidth e) es
       ElemNode m
-        | nodeKind m `elem` [NInlineCommand, NExpr] -> (s, Token KOperator "") : flat (s + elementWidth e) es
+        | nodeKind m `elem` [NInlineCommand, NMath, NExpr] -> (s, Token KOperator "") : flat (s + elementWidth e) es
         | otherwise -> flat s (nodeChildren m) <> flat (s + elementWidth e) es
     -- the first line, and each line after a newline
     lineStarts ts = case break ((== KNewline) . tokKind . snd) ts of

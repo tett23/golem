@@ -88,7 +88,9 @@ fragments =
     "{",
     ":",
     "*[x]",
-    "\\"
+    "\\",
+    "[math: ",
+    "[math: x[y]]"
   ]
 
 fragment :: Gen Text
@@ -642,31 +644,5 @@ codeTests =
         map (\(c, s, _) -> (c, s)) (parsed "[A]\n") @?= [(g "G01021", 0)],
       testCase "root ADR 0744 I2: G01022 and G01029" $ do
         labelCode Nothing @?= ("G01022", "解釈できない入力が残っています")
-        labelCode (Just "nonexistent") @?= ("G01029", "構文エラー（nonexistent）"),
-      testCase "root ADR 0703 I1, I2: select the math parser consistently" $ do
-        let srcOff = "価格 $5 と数式 $x + y$ と [code: $a$]\n"
-            (astOff1, _, dsOff1) = parseAst fid srcOff
-            (astOff2, _, dsOff2) = parseAstWith (ParserOptions False) fid srcOff
-            (astOff3, _, dsOff3) = parseAstWith (ParserOptions False) fid srcOff
-        astOff1 @?= astOff2
-        dsOff1 @?= dsOff2
-        astOff1 @?= astOff3
-        dsOff1 @?= dsOff3
-        let src = "価格 \\$5 と数式 $x + y$ と [code: $a$]\n"
-            (astOn, _, dsOn) = parseAstWith (ParserOptions True) fid src
-            (astDisabled, _, _) = parseAstWith (ParserOptions False) fid src
-        dsOn @?= []
-        let hasMathInline (Golem.Parser.AST.File _ bs) = any hasInBlock bs
-            hasInBlock (Golem.Parser.AST.Located _ (Golem.Parser.AST.Paragraph is)) =
-              any (\case Golem.Parser.AST.Located _ (Golem.Parser.AST.MathInline _) -> True; _ -> False) is
-            hasInBlock _ = False
-        hasMathInline astDisabled @?= False
-        hasMathInline astOn @?= True,
-      testCase "root ADR 0782 I6: caption text only with math" $ do
-        let src = "```tikz caption=\"$x$\" alt=\"a\"\n```\n"
-            captions on =
-              let (Golem.Parser.AST.File _ bs, _, _) = parseAstWith (ParserOptions on) fid src
-               in [() | Golem.Parser.AST.Located _ (Golem.Parser.AST.CodeBlock _ args _) <- bs, Golem.Parser.AST.Located _ (Golem.Parser.AST.Keyword _ (Golem.Parser.AST.CaptionArg _)) <- args]
-        captions False @?= []
-        captions True @?= [()]
+        labelCode (Just "nonexistent") @?= ("G01029", "構文エラー（nonexistent）")
     ]

@@ -3,48 +3,51 @@
 
 ## 近似としての推論
 
-第 [ref-number ch-mcmc] 章の MCMC は、計算を十分に長く続ければ事後分布をいくらでも正確に再現できる。しかし、データが数百万件あるモデルや、パラメータが数万個あるモデルでは、連鎖を収束させるだけの時間がとれないことがある。そこで、事後分布 $p(\theta \mid y)$ そのものから標本を作ることをあきらめ、扱いやすい分布の族 $\mathcal{Q}$ の中から事後分布にいちばん近いものを探すという考え方が生まれた。この最適化としての推論を[strong: 変分推論]という。
+第 [ref-number ch-mcmc] 章の MCMC は、計算を十分に長く続ければ事後分布をいくらでも正確に再現できる。しかし、データが数百万件あるモデルや、パラメータが数万個あるモデルでは、連鎖を収束させるだけの時間がとれないことがある。そこで、事後分布 [math: p(\theta \mid y)] そのものから標本を作ることをあきらめ、扱いやすい分布の族 [math: \mathcal{Q}] の中から事後分布にいちばん近いものを探すという考え方が生まれた。この最適化としての推論を[strong: 変分推論]という。
 
-変分推論は、標本ではなく分布の式を返す。求めた $q(\theta)$ の平均や分散は式から直ちに読める。その代わりに、近似の誤差は族 $\mathcal{Q}$ の選び方で決まってしまい、計算を長く続けても消えない。MCMC が「遅いが漸近的に正確」であるのに対し、変分推論は「速いが偏りがある」と言える。どちらを使うかは、問題の大きさと、求める精度で決まる。
+変分推論は、標本ではなく分布の式を返す。求めた [math: q(\theta)] の平均や分散は式から直ちに読める。その代わりに、近似の誤差は族 [math: \mathcal{Q}] の選び方で決まってしまい、計算を長く続けても消えない。MCMC が「遅いが漸近的に正確」であるのに対し、変分推論は「速いが偏りがある」と言える。どちらを使うかは、問題の大きさと、求める精度で決まる。
 
 近さを測るには、分布の間の隔たりを決めなければならない。変分推論で標準的に使うのが、次のカルバック・ライブラー情報量である。
 
 @label def-vi-kl
 @style definition
-密度 $q$ と $p$ について、次の量を $q$ から $p$ への[strong: カルバック・ライブラー情報量]（KL 情報量）という。
+密度 [math: q] と [math: p] について、次の量を [math: q] から [math: p] への[strong: カルバック・ライブラー情報量]（KL 情報量）という。
 
+@math
 ```math
 \mathrm{KL}(q \,\|\, p) = \int q(\theta) \log \frac{q(\theta)}{p(\theta)}\, d\theta = \mathbb{E}_q\bigl[\log q(\theta) - \log p(\theta)\bigr] \label{eq-vi-kl}
 ```
 
 @label thm-vi-gibbs
 @style theorem
-任意の密度 $q$, $p$ について $\mathrm{KL}(q \,\|\, p) \ge 0$ であり、等号は $q = p$（ほとんどいたるところ）のときに限る。
+任意の密度 [math: q], [math: p] について [math: \mathrm{KL}(q \,\|\, p) \ge 0] であり、等号は [math: q = p]（ほとんどいたるところ）のときに限る。
 
 @style proof
 :::
-$\log$ は上に凸なので、イェンセンの不等式から次が成り立つ。
+[math: \log] は上に凸なので、イェンセンの不等式から次が成り立つ。
 
+@math
 ```math
 -\mathrm{KL}(q \,\|\, p) = \mathbb{E}_q\!\left[ \log \frac{p(\theta)}{q(\theta)} \right] \le \log \mathbb{E}_q\!\left[ \frac{p(\theta)}{q(\theta)} \right] = \log \int p(\theta)\, d\theta \le \log 1 = 0
 ```
 
-等号が成り立つのは、$p(\theta)/q(\theta)$ が $q$ のもとで定数のときであり、両方が確率密度であることからその定数は $1$ である。
+等号が成り立つのは、[math: p(\theta)/q(\theta)] が [math: q] のもとで定数のときであり、両方が確率密度であることからその定数は [math: 1] である。
 :::
 
-KL 情報量は距離ではない。とくに $\mathrm{KL}(q \,\|\, p)$ と $\mathrm{KL}(p \,\|\, q)$ は一般に異なる。この非対称性は、近似の性格を大きく左右する。
+KL 情報量は距離ではない。とくに [math: \mathrm{KL}(q \,\|\, p)] と [math: \mathrm{KL}(p \,\|\, q)] は一般に異なる。この非対称性は、近似の性格を大きく左右する。
 
 @label ex-vi-asym
 @style example
 :::
-二つの山をもつ分布 $p(\theta) = \tfrac{1}{2}\mathcal{N}(\theta \mid -2, 0{.}7^2) + \tfrac{1}{2}\mathcal{N}(\theta \mid 2, 0{.}7^2)$ を、一つの正規分布 $q = \mathcal{N}(m, s^2)$ で近似する。
+二つの山をもつ分布 [math: p(\theta) = \tfrac{1}{2}\mathcal{N}(\theta \mid -2, 0{.}7^2) + \tfrac{1}{2}\mathcal{N}(\theta \mid 2, 0{.}7^2)] を、一つの正規分布 [math: q = \mathcal{N}(m, s^2)] で近似する。
 
-$\mathrm{KL}(p \,\|\, q)$ を最小にする $q$ は、$p$ と平均と分散が一致する正規分布である（演習問題 2）。平均は $0$、分散は $0{.}7^2 + 2^2 = 4{.}49$ なので、$q = \mathcal{N}(0, 2{.}12^2)$ となり、二つの山をまとめて覆う。
+[math: \mathrm{KL}(p \,\|\, q)] を最小にする [math: q] は、[math: p] と平均と分散が一致する正規分布である（演習問題 2）。平均は [math: 0]、分散は [math: 0{.}7^2 + 2^2 = 4{.}49] なので、[math: q = \mathcal{N}(0, 2{.}12^2)] となり、二つの山をまとめて覆う。
 
-$\mathrm{KL}(q \,\|\, p)$ を数値的に最小にすると、$m = 1{.}98$、$s = 0{.}73$ となり、$q$ は片方の山だけにはまる。最小値は $0{.}686$ で、$\log 2 \approx 0{.}693$ に近い。山の片方を丸ごと無視したことの代価が、ほぼ $\log 2$ なのである。
+[math: \mathrm{KL}(q \,\|\, p)] を数値的に最小にすると、[math: m = 1{.}98]、[math: s = 0{.}73] となり、[math: q] は片方の山だけにはまる。最小値は [math: 0{.}686] で、[math: \log 2 \approx 0{.}693] に近い。山の片方を丸ごと無視したことの代価が、ほぼ [math: \log 2] なのである。
 :::
 
 @label fig-vi-asym
+@math
 ```tikz caption="二つの山をもつ分布の二通りの近似" alt="黒い二つ山の曲線に、右の山だけに重なる濃灰の破線と、両方の山をなだらかに覆う薄灰の曲線を重ねた図"
 \begin{axis}[xlabel=$\theta$, ylabel={密度}, xmin=-5, xmax=5, ymin=0, ymax=0.6, width=11cm, height=6cm, xtick={-4,-2,0,2,4}, ytick={0,0.2,0.4,0.6}, yticklabels={$0$, $0{.}2$, $0{.}4$, $0{.}6$}, legend pos=north west]
 \addplot[black, thick, domain=-5:5, samples=200] {0.5*exp(-(x+2)^2/0.98)/(0.7*2.506628)+0.5*exp(-(x-2)^2/0.98)/(0.7*2.506628)};
@@ -54,32 +57,35 @@ $\mathrm{KL}(q \,\|\, p)$ を数値的に最小にすると、$m = 1{.}98$、$s 
 \end{axis}
 ```
 
-図 [ref-number fig-vi-asym] から二つの性格が読み取れる。$\mathrm{KL}(q \,\|\, p)$ は $q$ のもとでの期待値なので、$p$ がほとんど $0$ のところに $q$ が質量を置くと $\log(q/p)$ が大きくなり、強く罰せられる。そのため $q$ は $p$ の山の内側に縮こまる。これを[strong: 峰を探す]（mode seeking）性質という。逆に $\mathrm{KL}(p \,\|\, q)$ は、$p$ に質量があるのに $q$ が小さいところを罰するので、$q$ は $p$ の全体を覆おうとして広がる。これを[strong: 質量を覆う]（mass covering）性質という。変分推論が使うのは前者の $\mathrm{KL}(q \,\|\, p)$ である。
+図 [ref-number fig-vi-asym] から二つの性格が読み取れる。[math: \mathrm{KL}(q \,\|\, p)] は [math: q] のもとでの期待値なので、[math: p] がほとんど [math: 0] のところに [math: q] が質量を置くと [math: \log(q/p)] が大きくなり、強く罰せられる。そのため [math: q] は [math: p] の山の内側に縮こまる。これを[strong: 峰を探す]（mode seeking）性質という。逆に [math: \mathrm{KL}(p \,\|\, q)] は、[math: p] に質量があるのに [math: q] が小さいところを罰するので、[math: q] は [math: p] の全体を覆おうとして広がる。これを[strong: 質量を覆う]（mass covering）性質という。変分推論が使うのは前者の [math: \mathrm{KL}(q \,\|\, p)] である。
 
 ## 証拠の下界
 
-$\mathrm{KL}(q \,\|\, p(\cdot \mid y))$ をそのまま計算しようとすると、事後分布の正規化定数 $p(y)$ が必要になり、それこそが計算できない量である。次の分解が、この問題を回避する。
+[math: \mathrm{KL}(q \,\|\, p(\cdot \mid y))] をそのまま計算しようとすると、事後分布の正規化定数 [math: p(y)] が必要になり、それこそが計算できない量である。次の分解が、この問題を回避する。
 
 @label def-vi-elbo
 @style definition
-密度 $q$ について、次の量を[strong: 証拠の下界]（ELBO, evidence lower bound）という。
+密度 [math: q] について、次の量を[strong: 証拠の下界]（ELBO, evidence lower bound）という。
 
+@math
 ```math
 \mathcal{L}(q) = \mathbb{E}_q\bigl[\log p(y, \theta)\bigr] - \mathbb{E}_q\bigl[\log q(\theta)\bigr] \label{eq-vi-elbo}
 ```
 
 @label thm-vi-elbo
 @style theorem
-任意の密度 $q$ について次が成り立つ。
+任意の密度 [math: q] について次が成り立つ。
 
+@math
 ```math
 \log p(y) = \mathcal{L}(q) + \mathrm{KL}\bigl(q \,\|\, p(\cdot \mid y)\bigr) \label{eq-vi-decomp}
 ```
 
 @style proof
 :::
-$p(y, \theta) = p(\theta \mid y)\, p(y)$ を式 [ref-number eq-vi-elbo] に代入する。
+[math: p(y, \theta) = p(\theta \mid y)\, p(y)] を式 [ref-number eq-vi-elbo] に代入する。
 
+@math
 ```math
 \begin{align*}
 \mathcal{L}(q) &= \mathbb{E}_q\bigl[\log p(\theta \mid y)\bigr] + \log p(y) - \mathbb{E}_q\bigl[\log q(\theta)\bigr] \\
@@ -87,12 +93,13 @@ $p(y, \theta) = p(\theta \mid y)\, p(y)$ を式 [ref-number eq-vi-elbo] に代�
 \end{align*}
 ```
 
-ここで $\log p(y)$ は $\theta$ によらないので、期待値の外に出せることを使った。移項すれば式 [ref-number eq-vi-decomp] を得る。
+ここで [math: \log p(y)] は [math: \theta] によらないので、期待値の外に出せることを使った。移項すれば式 [ref-number eq-vi-decomp] を得る。
 :::
 
-左辺の $\log p(y)$ は $q$ によらない定数である。したがって、ELBO を $q$ について最大にすることと、KL 情報量を最小にすることは同じになる。しかも ELBO は同時分布 $p(y, \theta) = p(y \mid \theta)\, p(\theta)$ しか含まないので、正規化定数を知らなくても計算できる。定理 [ref-number thm-vi-gibbs] から $\mathrm{KL} \ge 0$ なので $\mathcal{L}(q) \le \log p(y)$ となり、ELBO は名前のとおり対数周辺尤度（証拠）の下界になる。この関係を図 [ref-number fig-vi-decomp] に示す。
+左辺の [math: \log p(y)] は [math: q] によらない定数である。したがって、ELBO を [math: q] について最大にすることと、KL 情報量を最小にすることは同じになる。しかも ELBO は同時分布 [math: p(y, \theta) = p(y \mid \theta)\, p(\theta)] しか含まないので、正規化定数を知らなくても計算できる。定理 [ref-number thm-vi-gibbs] から [math: \mathrm{KL} \ge 0] なので [math: \mathcal{L}(q) \le \log p(y)] となり、ELBO は名前のとおり対数周辺尤度（証拠）の下界になる。この関係を図 [ref-number fig-vi-decomp] に示す。
 
 @label fig-vi-decomp
+@math
 ```tikz caption="対数周辺尤度の分解" alt="縦に長い棒が下の ELBO の部分と上の KL の部分に分かれ、q を良くすると境目が上に動くことを矢印で示した図"
 \fill[blue!25] (0,0) rectangle (1.4,3.2);
 \fill[red!25] (0,3.2) rectangle (1.4,4.2);
@@ -113,30 +120,33 @@ $p(y, \theta) = p(\theta \mid y)\, p(y)$ を式 [ref-number eq-vi-elbo] に代�
 
 ## 平均場近似
 
-ELBO を最大にする $q$ を探す範囲 $\mathcal{Q}$ を、最もよく使われる形に決める。パラメータを $\theta = (\theta_1, \ldots, \theta_m)$ の組に分け、$q$ がそれぞれの組の分布の積になるものに限るのである。
+ELBO を最大にする [math: q] を探す範囲 [math: \mathcal{Q}] を、最もよく使われる形に決める。パラメータを [math: \theta = (\theta_1, \ldots, \theta_m)] の組に分け、[math: q] がそれぞれの組の分布の積になるものに限るのである。
 
 @label def-vi-mf
 @style definition
 次の形の分布の族を[strong: 平均場]の族という。
 
+@math
 ```math
 q(\theta) = \prod_{j=1}^{m} q_j(\theta_j) \label{eq-vi-mf}
 ```
 
-各因子 $q_j$ の形は決めなくてよい。積の形という制約だけから、最適な因子の形が決まるからである。
+各因子 [math: q_j] の形は決めなくてよい。積の形という制約だけから、最適な因子の形が決まるからである。
 
 @label thm-vi-cavi
 @style theorem
-ほかの因子 $q_{-j}$ を固定したとき、ELBO を最大にする $q_j$ は次で与えられる。ここで $\mathbb{E}_{-j}$ は $q_j$ 以外の因子についての期待値である。
+ほかの因子 [math: q_{-j}] を固定したとき、ELBO を最大にする [math: q_j] は次で与えられる。ここで [math: \mathbb{E}_{-j}] は [math: q_j] 以外の因子についての期待値である。
 
+@math
 ```math
 q_j^{*}(\theta_j) \propto \exp\Bigl( \mathbb{E}_{-j}\bigl[ \log p(y, \theta) \bigr] \Bigr) \label{eq-vi-opt}
 ```
 
 @style proof
 :::
-$q_j$ にかかわる項だけを取り出すと、ELBO は次のように書ける。$\tilde{p}_j(\theta_j)$ は式 [ref-number eq-vi-opt] の右辺を正規化した密度、$c$ は $q_j$ によらない定数である。
+[math: q_j] にかかわる項だけを取り出すと、ELBO は次のように書ける。[math: \tilde{p}_j(\theta_j)] は式 [ref-number eq-vi-opt] の右辺を正規化した密度、[math: c] は [math: q_j] によらない定数である。
 
+@math
 ```math
 \begin{align*}
 \mathcal{L}(q) &= \int q_j(\theta_j)\, \mathbb{E}_{-j}\bigl[\log p(y, \theta)\bigr]\, d\theta_j - \int q_j(\theta_j) \log q_j(\theta_j)\, d\theta_j + c \\
@@ -144,20 +154,22 @@ $q_j$ にかかわる項だけを取り出すと、ELBO は次のように書け
 \end{align*}
 ```
 
-定理 [ref-number thm-vi-gibbs] より、これを最大にするのは $q_j = \tilde{p}_j$ である。
+定理 [ref-number thm-vi-gibbs] より、これを最大にするのは [math: q_j = \tilde{p}_j] である。
 :::
 
 定理 [ref-number thm-vi-cavi] を因子ごとに順に適用し、収束するまで繰り返す方法を[strong: 座標上昇変分推論]（CAVI）という。一回の更新ごとに ELBO は減らないので、ELBO は単調に増えて収束する。ただし、収束先は局所的な最大にすぎないこともある。
 
-平均場近似がどのような誤差を生むかは、目標が正規分布の場合にはっきり計算できる。平均 $0$、共分散行列 $\Sigma$ の二変量正規分布を目標とし、精度行列を $\Lambda = \Sigma^{-1}$ とおく。式 [ref-number eq-vi-opt] から、$\log p$ は $\theta_1$ について二次式なので $q_1$ は正規分布になり、その分散は $1/\Lambda_{11}$ である。
+平均場近似がどのような誤差を生むかは、目標が正規分布の場合にはっきり計算できる。平均 [math: 0]、共分散行列 [math: \Sigma] の二変量正規分布を目標とし、精度行列を [math: \Lambda = \Sigma^{-1}] とおく。式 [ref-number eq-vi-opt] から、[math: \log p] は [math: \theta_1] について二次式なので [math: q_1] は正規分布になり、その分散は [math: 1/\Lambda_{11}] である。
 
+@math
 ```math
 \mathrm{Var}_{q}[\theta_1] = \frac{1}{\Lambda_{11}} = \Sigma_{11}\,(1 - \rho^2) \le \Sigma_{11} \label{eq-vi-mfvar}
 ```
 
-$1/\Lambda_{11}$ は、$\theta_2$ を固定したときの $\theta_1$ の条件付き分散である。平均場近似は、周辺分布の分散ではなく、条件付き分散を答えてしまうのである。相関 $\rho$ が強いほど、分散の過小評価は大きくなる。
+[math: 1/\Lambda_{11}] は、[math: \theta_2] を固定したときの [math: \theta_1] の条件付き分散である。平均場近似は、周辺分布の分散ではなく、条件付き分散を答えてしまうのである。相関 [math: \rho] が強いほど、分散の過小評価は大きくなる。
 
 @label fig-vi-mf
+@math
 ```tikz caption="正規分布（灰）と二通りの近似" alt="右上がりの細長い二重の楕円に、小さな濃灰の二重の円と大きな薄灰の破線の二重の円を重ねた図。濃灰の円は楕円の長軸方向には短く、短軸方向にははみ出す"
 \begin{axis}[xlabel=$\theta_1$, ylabel=$\theta_2$, xmin=-3, xmax=3, ymin=-3, ymax=3, width=8cm, height=8cm, xtick={-2,-1,0,1,2}, ytick={-2,-1,0,1,2}]
 \addplot[gray, thick, domain=0:360, samples=90] ({1*(0.94868*cos(x)+0.31623*sin(x))}, {1*(0.94868*cos(x)-0.31623*sin(x))});
@@ -169,24 +181,27 @@ $1/\Lambda_{11}$ は、$\theta_2$ を固定したときの $\theta_1$ の条件�
 \end{axis}
 ```
 
-図 [ref-number fig-vi-mf] は $\Sigma_{11} = \Sigma_{22} = 1$、$\rho = 0{.}8$ の場合で、マハラノビス距離 $1$ と $2$ の等高線を描いた。平均場近似の標準偏差は $\sqrt{1 - 0{.}64} = 0{.}6$ であり、真の周辺分布の標準偏差 $1$ よりずっと小さい。比較のために描いた薄灰の破線は、各成分の周辺分布の平均と分散を合わせた独立な正規分布で、$\mathrm{KL}(p \,\|\, q)$ を積の族の中で最小にしたものにあたる。こちらは逆に、真の分布が置かない左上と右下にまで質量を広げている。なお、濃灰の円は楕円の短い軸の方向にははみ出している。平均場近似の過小評価は周辺分布の分散についての話であり、相関で細くなった方向の幅は逆に過大になる。
+図 [ref-number fig-vi-mf] は [math: \Sigma_{11} = \Sigma_{22} = 1]、[math: \rho = 0{.}8] の場合で、マハラノビス距離 [math: 1] と [math: 2] の等高線を描いた。平均場近似の標準偏差は [math: \sqrt{1 - 0{.}64} = 0{.}6] であり、真の周辺分布の標準偏差 [math: 1] よりずっと小さい。比較のために描いた薄灰の破線は、各成分の周辺分布の平均と分散を合わせた独立な正規分布で、[math: \mathrm{KL}(p \,\|\, q)] を積の族の中で最小にしたものにあたる。こちらは逆に、真の分布が置かない左上と右下にまで質量を広げている。なお、濃灰の円は楕円の短い軸の方向にははみ出している。平均場近似の過小評価は周辺分布の分散についての話であり、相関で細くなった方向の幅は逆に過大になる。
 
 ## 正規分布の平均と精度
 
-具体的なモデルで CAVI を導き、実際に動かしてみる。データ $y_1, \ldots, y_n \sim \mathcal{N}(\mu, 1/\tau)$ に、次の正規・ガンマ事前分布を置く。
+具体的なモデルで CAVI を導き、実際に動かしてみる。データ [math: y_1, \ldots, y_n \sim \mathcal{N}(\mu, 1/\tau)] に、次の正規・ガンマ事前分布を置く。
 
+@math
 ```math
 \mu \mid \tau \sim \mathcal{N}\bigl(\mu_0, (\lambda_0 \tau)^{-1}\bigr), \qquad \tau \sim \mathrm{Gamma}(a_0, b_0) \label{eq-vi-prior}
 ```
 
-この事前分布は共役なので、正確な事後分布も求まる。それと比べることで、近似の良し悪しを確かめられる。平均場の族 $q(\mu, \tau) = q(\mu)\, q(\tau)$ をとる。同時分布の対数は、定数を除いて次のとおりである。
+この事前分布は共役なので、正確な事後分布も求まる。それと比べることで、近似の良し悪しを確かめられる。平均場の族 [math: q(\mu, \tau) = q(\mu)\, q(\tau)] をとる。同時分布の対数は、定数を除いて次のとおりである。
 
+@math
 ```math
 \log p(y, \mu, \tau) = \Bigl(a_0 - 1 + \frac{n+1}{2}\Bigr) \log \tau - \frac{\tau}{2} \Bigl[ \sum_{i=1}^{n} (y_i - \mu)^2 + \lambda_0 (\mu - \mu_0)^2 \Bigr] - b_0 \tau \label{eq-vi-logjoint}
 ```
 
-式 [ref-number eq-vi-logjoint] の $\tau$ についての期待値をとると、$\mu$ の二次式が残る。式 [ref-number eq-vi-opt] より $q(\mu)$ は正規分布 $\mathcal{N}(\mu_N, \lambda_N^{-1})$ になる。同じく $\mu$ についての期待値をとると、$\log \tau$ と $\tau$ の一次式が残り、$q(\tau)$ はガンマ分布 $\mathrm{Gamma}(a_N, b_N)$ になる。係数を比べると、更新式は次のようになる。
+式 [ref-number eq-vi-logjoint] の [math: \tau] についての期待値をとると、[math: \mu] の二次式が残る。式 [ref-number eq-vi-opt] より [math: q(\mu)] は正規分布 [math: \mathcal{N}(\mu_N, \lambda_N^{-1})] になる。同じく [math: \mu] についての期待値をとると、[math: \log \tau] と [math: \tau] の一次式が残り、[math: q(\tau)] はガンマ分布 [math: \mathrm{Gamma}(a_N, b_N)] になる。係数を比べると、更新式は次のようになる。
 
+@math
 ```math
 \begin{align}
 \mu_N &= \frac{\lambda_0 \mu_0 + n\bar{y}}{\lambda_0 + n}, \qquad \lambda_N = (\lambda_0 + n)\, \mathbb{E}_q[\tau] \label{eq-vi-qmu} \\
@@ -195,25 +210,26 @@ b_N &= b_0 + \frac{1}{2} \Bigl[ \sum_{i=1}^{n} (y_i - \mu_N)^2 + \frac{n}{\lambd
 \end{align}
 ```
 
-式 [ref-number eq-vi-bn] では $\mathbb{E}_q\lbrack (y_i - \mu)^2] = (y_i - \mu_N)^2 + 1/\lambda_N$ を使った。$\mathbb{E}_q\lbrack \tau] = a_N/b_N$ なので、式 [ref-number eq-vi-qmu] の $\lambda_N$ と式 [ref-number eq-vi-bn] の $b_N$ が互いに相手を含み、交互に更新することになる。$\mu_N$ と $a_N$ は一度決まれば変わらない。
+式 [ref-number eq-vi-bn] では [math: \mathbb{E}_q[(y_i - \mu)^2] = (y_i - \mu_N)^2 + 1/\lambda_N] を使った。[math: \mathbb{E}_q[\tau] = a_N/b_N] なので、式 [ref-number eq-vi-qmu] の [math: \lambda_N] と式 [ref-number eq-vi-bn] の [math: b_N] が互いに相手を含み、交互に更新することになる。[math: \mu_N] と [math: a_N] は一度決まれば変わらない。
 
 @label ex-vi-cavi
 @style example
 :::
-$n = 10$ 個のデータ 5.1, 6.8, 6.5, 7.4, 5.2, 6.9, 6.4, 4.3, 7.4, 4.5（$\bar{y} = 6{.}05$、偏差平方和 $12{.}345$）に、$\mu_0 = 0$、$\lambda_0 = 0{.}1$、$a_0 = b_0 = 1$ の事前分布を置く。$\mu_N = 5{.}9901$、$a_N = 6{.}5$ であり、初期値を $\mathbb{E}_q\lbrack \tau] = 1$ として更新を繰り返した結果を表 [ref-number tab-vi-cavi] に示す。ELBO は一回目の更新の後から単調に増え、四回ほどで小数第四位まで動かなくなる。
+[math: n = 10] 個のデータ 5.1, 6.8, 6.5, 7.4, 5.2, 6.9, 6.4, 4.3, 7.4, 4.5（[math: \bar{y} = 6{.}05]、偏差平方和 [math: 12{.}345]）に、[math: \mu_0 = 0]、[math: \lambda_0 = 0{.}1]、[math: a_0 = b_0 = 1] の事前分布を置く。[math: \mu_N = 5{.}9901]、[math: a_N = 6{.}5] であり、初期値を [math: \mathbb{E}_q[\tau] = 1] として更新を繰り返した結果を表 [ref-number tab-vi-cavi] に示す。ELBO は一回目の更新の後から単調に増え、四回ほどで小数第四位まで動かなくなる。
 :::
 
 @label tab-vi-cavi
 @caption CAVI の反復
-| 反復 | $\lambda_N$ | $b_N$ | $\mathbb{E}_q\lbrack \tau]$ | ELBO |
+| 反復 | [math: \lambda_N] | [math: b_N] | [math: \mathbb{E}_q[\tau]] | ELBO |
 |:---:|---:|---:|---:|---:|
-| 1 | 10.1000 | 9.4845 | 0.6853 | $-19{.}9572$ |
-| 2 | 6.9218 | 9.7141 | 0.6691 | $-19{.}9237$ |
-| 3 | 6.7582 | 9.7317 | 0.6679 | $-19{.}9236$ |
-| 4 | 6.7460 | 9.7331 | 0.6678 | $-19{.}9235$ |
-| 5 | 6.7450 | 9.7332 | 0.6678 | $-19{.}9235$ |
+| 1 | 10.1000 | 9.4845 | 0.6853 | [math: -19{.}9572] |
+| 2 | 6.9218 | 9.7141 | 0.6691 | [math: -19{.}9237] |
+| 3 | 6.7582 | 9.7317 | 0.6679 | [math: -19{.}9236] |
+| 4 | 6.7460 | 9.7331 | 0.6678 | [math: -19{.}9235] |
+| 5 | 6.7450 | 9.7332 | 0.6678 | [math: -19{.}9235] |
 
 @label fig-vi-elbo
+@math
 ```tikz caption="ELBO の推移と対数周辺尤度" alt="反復とともに ELBO の折れ線が上がって水平になり、その上に対数周辺尤度の破線がある図"
 \begin{axis}[xlabel={反復}, ylabel={ELBO}, xmin=0.5, xmax=8.5, ymin=-19.97, ymax=-19.87, width=10cm, height=5.5cm, xtick={1,2,3,4,5,6,7,8}, ytick={-19.96,-19.92,-19.88}, yticklabels={$-19{.}96$, $-19{.}92$, $-19{.}88$}, legend pos=south east]
 \addplot[blue, mark=*] coordinates {(1.0000,-19.9572) (2.0000,-19.9237) (3.0000,-19.9236) (4.0000,-19.9235) (5.0000,-19.9235) (6.0000,-19.9235) (7.0000,-19.9235) (8.0000,-19.9235)};
@@ -222,11 +238,12 @@ $n = 10$ 個のデータ 5.1, 6.8, 6.5, 7.4, 5.2, 6.9, 6.4, 4.3, 7.4, 4.5（$\ba
 \end{axis}
 ```
 
-この例では正規化定数も計算でき、$\log p(y) = -19{.}8825$ である。図 [ref-number fig-vi-elbo] のように、収束した ELBO $-19{.}9235$ との差 $0{.}041$ が、式 [ref-number eq-vi-decomp] により近似の KL 情報量そのものになる。
+この例では正規化定数も計算でき、[math: \log p(y) = -19{.}8825] である。図 [ref-number fig-vi-elbo] のように、収束した ELBO [math: -19{.}9235] との差 [math: 0{.}041] が、式 [ref-number eq-vi-decomp] により近似の KL 情報量そのものになる。
 
-正確な事後分布では、$\tau$ の周辺分布は $\mathrm{Gamma}(6, 8{.}9845)$、$\mu$ の周辺分布は自由度 $12$、位置 $5{.}9901$、尺度 $0{.}3850$ の $t$ 分布である。近似と比べたのが図 [ref-number fig-vi-marg] である。
+正確な事後分布では、[math: \tau] の周辺分布は [math: \mathrm{Gamma}(6, 8{.}9845)]、[math: \mu] の周辺分布は自由度 [math: 12]、位置 [math: 5{.}9901]、尺度 [math: 0{.}3850] の [math: t] 分布である。近似と比べたのが図 [ref-number fig-vi-marg] である。
 
 @label fig-vi-marg
+@math
 ```tikz caption="正確な周辺事後分布（黒）と変分近似（濃灰の破線）" alt="左は平均の密度で、黒い t 分布の裾が濃灰の破線の正規分布よりわずかに広い。右は精度の密度で、二つの曲線がほぼ重なる"
 \begin{axis}[xlabel=$\mu$, ylabel={密度}, xmin=4.5, xmax=7.5, ymin=0, ymax=1.2, width=6.4cm, height=5.4cm, xtick={5,6,7}, ytick={0,0.5,1}, yticklabels={$0$, $0{.}5$, $1$}]
 \addplot[black, thick, domain=4.5:7.5, samples=120] {1.014757*(1+(x-5.9901)^2/1.7787)^(-6.5)};
@@ -240,7 +257,7 @@ $n = 10$ 個のデータ 5.1, 6.8, 6.5, 7.4, 5.2, 6.9, 6.4, 4.3, 7.4, 4.5（$\ba
 \end{scope}
 ```
 
-$\tau$ の近似は平均 $0{.}6678$ が正確な値と一致し、標準偏差も $0{.}262$ と正確な $0{.}273$ に近い。一方 $\mu$ の近似の標準偏差は $0{.}385$ で、正確な $0{.}422$ より一割ほど小さい。正確な事後分布では $\tau$ が小さいとき $\mu$ の幅が広がるという依存関係があり、積の形の近似はそれを表せないからである。図 [ref-number fig-vi-mf] で見た分散の過小評価が、ここでも小さな規模で現れている。
+[math: \tau] の近似は平均 [math: 0{.}6678] が正確な値と一致し、標準偏差も [math: 0{.}262] と正確な [math: 0{.}273] に近い。一方 [math: \mu] の近似の標準偏差は [math: 0{.}385] で、正確な [math: 0{.}422] より一割ほど小さい。正確な事後分布では [math: \tau] が小さいとき [math: \mu] の幅が広がるという依存関係があり、積の形の近似はそれを表せないからである。図 [ref-number fig-vi-mf] で見た分散の過小評価が、ここでも小さな規模で現れている。
 
 ## 大規模なデータへの拡張
 
@@ -248,21 +265,22 @@ CAVI は、更新式を手で導けるモデル、つまり条件付き共役な
 
 一つめは[strong: 確率的変分推論]である。ELBO はデータについての和を含むので、全データの代わりに小さな部分集合（ミニバッチ）で勾配を推定し、確率的勾配法で最適化する。一回の更新の計算量がデータの大きさによらなくなる。
 
-二つめは[strong: 自動微分変分推論]である。$q$ を正規分布 $\mathcal{N}(m, \mathrm{diag}(s^2))$ などに固定し、$\theta = m + s \circ \varepsilon$、$\varepsilon \sim \mathcal{N}(0, I)$ と書き直す（$\circ$ は成分ごとの積。再パラメータ化という）。こうすると ELBO の勾配は次の期待値になり、$\varepsilon$ を少数引いて推定できる。
+二つめは[strong: 自動微分変分推論]である。[math: q] を正規分布 [math: \mathcal{N}(m, \mathrm{diag}(s^2))] などに固定し、[math: \theta = m + s \circ \varepsilon]、[math: \varepsilon \sim \mathcal{N}(0, I)] と書き直す（[math: \circ] は成分ごとの積。再パラメータ化という）。こうすると ELBO の勾配は次の期待値になり、[math: \varepsilon] を少数引いて推定できる。
 
+@math
 ```math
 \nabla_{m, s}\, \mathcal{L} = \mathbb{E}_{\varepsilon}\Bigl[ \nabla_{m, s} \log p\bigl(y, m + s \circ \varepsilon\bigr) \Bigr] + \nabla_{m, s}\, \mathbb{H}[q] \label{eq-vi-reparam}
 ```
 
-$\mathbb{H}\lbrack q]$ は $q$ のエントロピーで、正規分布なら $\sum_j \log s_j$ に定数を足したものである。対数同時密度の勾配さえ自動微分で計算できれば、モデルごとの導出は要らない。
+[math: \mathbb{H}[q]] は [math: q] のエントロピーで、正規分布なら [math: \sum_j \log s_j] に定数を足したものである。対数同時密度の勾配さえ自動微分で計算できれば、モデルごとの導出は要らない。
 
 どちらの方法でも、得られる近似は前の節で見た性格を受け継ぐ。事後分布の平均の位置はよく合うことが多いが、分散は過小評価されやすく、多峰の事後分布では一つの山しか捉えない。予測の不確かさを重視する場面では、MCMC の結果と比べて確かめるのが望ましい。
 
 ## 演習問題
 
-+ 二つの正規分布 $q = \mathcal{N}(m_1, s_1^2)$ と $p = \mathcal{N}(m_2, s_2^2)$ について、$\mathrm{KL}(q \,\|\, p) = \log (s_2/s_1) + \{s_1^2 + (m_1 - m_2)^2\}/(2 s_2^2) - 1/2$ を示せ。
-+ 正規分布の族 $q = \mathcal{N}(m, s^2)$ の中で $\mathrm{KL}(p \,\|\, q)$ を最小にする $q$ は、$p$ の平均と分散をもつものであることを示せ。
-+ 例 [ref-number ex-vi-asym] で、$q = \mathcal{N}(0, 2{.}12^2)$ のとき $\mathrm{KL}(q \,\|\, p)$ が片方の山にはまった近似の値 $0{.}686$ より大きくなる理由を、図 [ref-number fig-vi-asym] を見て説明せよ。
++ 二つの正規分布 [math: q = \mathcal{N}(m_1, s_1^2)] と [math: p = \mathcal{N}(m_2, s_2^2)] について、[math: \mathrm{KL}(q \,\|\, p) = \log (s_2/s_1) + \{s_1^2 + (m_1 - m_2)^2\}/(2 s_2^2) - 1/2] を示せ。
++ 正規分布の族 [math: q = \mathcal{N}(m, s^2)] の中で [math: \mathrm{KL}(p \,\|\, q)] を最小にする [math: q] は、[math: p] の平均と分散をもつものであることを示せ。
++ 例 [ref-number ex-vi-asym] で、[math: q = \mathcal{N}(0, 2{.}12^2)] のとき [math: \mathrm{KL}(q \,\|\, p)] が片方の山にはまった近似の値 [math: 0{.}686] より大きくなる理由を、図 [ref-number fig-vi-asym] を見て説明せよ。
 + 式 [ref-number eq-vi-logjoint] から式 [ref-number eq-vi-an] と式 [ref-number eq-vi-bn] を導け。
-+ 例 [ref-number ex-vi-cavi] で、$\mu_N$ が $\mathbb{E}_q\lbrack \tau]$ によらないのはなぜか。$\mu$ の事前分布が $\tau$ によらない形 $\mathcal{N}(\mu_0, s_0^2)$ だとどうなるか。
-+ $d$ 次元の正規分布を平均場近似したとき、近似の各成分の分散が $1/\Lambda_{jj}$ になることを示し、$1/\Lambda_{jj} \le \Sigma_{jj}$ を証明せよ。
++ 例 [ref-number ex-vi-cavi] で、[math: \mu_N] が [math: \mathbb{E}_q[\tau]] によらないのはなぜか。[math: \mu] の事前分布が [math: \tau] によらない形 [math: \mathcal{N}(\mu_0, s_0^2)] だとどうなるか。
++ [math: d] 次元の正規分布を平均場近似したとき、近似の各成分の分散が [math: 1/\Lambda_{jj}] になることを示し、[math: 1/\Lambda_{jj} \le \Sigma_{jj}] を証明せよ。

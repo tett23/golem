@@ -117,6 +117,7 @@
 約束を果たそう。
 
 @label fig-black
+@math
 ```tikz alt="黒く塗りつぶされた長方形。" caption="伏せられた図版" width=46mm
 \fill (0,0) rectangle (4.6,5.7);
 ```
@@ -126,6 +127,7 @@
 塗りつぶす前の図版は、次の通りである。
 
 @label fig-white
+@math
 ```tikz alt="何も描かれていない長方形の枠。" caption="伏せる前の図版" width=46mm
 \draw (0,0) rectangle (4.6,5.7);
 ```

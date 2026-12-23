@@ -476,7 +476,8 @@ CI が生成した最新のゲラを URL で共有すれば、関係者は常に
 - **スポットカラー**：プロセスカラーのみ扱う。色は名前で指定し、出力インテント[^intent]（Japan Color 2001 Coated）に束縛して解決する。トンボのレジストレーションの色（Separation の `All`）だけは例外とする（[golem-pdf ADR 0007](golem-pdf/adr/0007-registration-crop-marks.md)）。特色を扱う予定は [docs/roadmap.md](roadmap.md) に書く。
 - **雑誌級のレイアウトエンジン**：レイアウト IR はフレーム間制約（レベル 3）[^frame-levels]まで表現できる型を持つが、今のエンジンは単一フローと除外領域（レベル 1、図版の回り込み）のみ実装する。エンジンは未実装の制約に遭遇したらエラーで停止し、黙って無視しない。
 - **ユーザー定義の lint / fmt ルールと lint の抑制**：ルールは処理系が固定し、個別の箇所で警告を止める手段も持たない。ユーザー拡張を許すと、ルールの妥当性をめぐる合意コストが処理系の外に漏れ出すためである。notice の抑制（`silence-notices` と `--no-notices`）は lint の警告の抑制ではない。lint の規則が出す notice は、誤検知の余地のある規則に限る（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
-- **数式の組版**：`[syntax] math = true` のプロジェクトに限り、組み込みの TeX サブセット数式（`$…$` と `math` コードブロック）と `tikz` コードブロックを有効にする（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)、[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）。既定値（`false`）では `$` を文字として、また `math` と `tikz` を通常のコードブロックとして扱う。
+- **数式の組版**：行の中の数式は `[math: 式]`、独立した行の数式と TikZ の図は、`@math` を前に置いたコードブロックで書く（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
+  数式は組み込みの TeX の部分集合で読み（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)、[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）、有効にする設定は無い。
 - **ソースファイルのプリアンブル**：初期の設計にあった `--- ... ---` によるファイル先頭のメタデータは廃止した。メタデータはマニフェストに一元化する。ただし、`[source]` のキーの上書き（`@manifest`）と、文字スタイルと段落スタイルの定義（`@style-def`）に限り、ファイルの先頭のブロックコマンドで書ける（[docs/adr/0014](adr/0014-in-file-settings.md)）。
 - **総ルビ**：全漢字への自動ルビ振りは組み込まない。将来のプラグイン（コンパイル時評価と辞書引き）に委ねる。
 
@@ -1911,7 +1912,7 @@ G02272 は、重なる名前を並べたどちらの `@import` にも出し、G0
 並べた名前が、その使う場所で上書きできる組み込みのコマンド（「プラグイン」の節の「種類」の表）と同じなら、エラーにしない（[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md)、[root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)）。
 その名前の呼び出しは、`@import` を書いたファイルの中で、`@import` の行より後で、組み込みのコマンドの代わりに取り込んだ関数を呼ぶ。
 `@import` の行より前の呼び出しと、ほかのファイルの呼び出しは、組み込みのコマンドを呼ぶ。
-インラインのコマンドはすべて上書きできるので、G02270 は、ブロックの上書きできない名前（Golem の仕組みを決めるものと `frame`）だけで出る。
+上書きできないインラインのコマンドは `hide` と `math` だけであり、G02270 は、この二つと、ブロックの上書きできない名前だけで出る（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
 たとえば、`pub inline "index"` と `pub block "index"` の両方を公開する `.emet` から `{ index }` を並べると、`[index …]` と `@index` のどちらも取り込んだ関数を呼ぶ。
 `{ frame }` を並べると、G02270 が一つ出て、`@frame` は組み込みのままである。
 
@@ -2047,7 +2048,7 @@ Golem は、交差した描画項目を出力する前に除き、その上に�
 | --- | --- |
 | 本体を受け取るコマンド | `.emet` の `pub block` のうち最後の引数が `Blocks` のもの（名前空間つきの呼び出し、名前を並べて取り込んだ呼び出し、[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md) の上書きを含む）、プラグインのブロックコマンド（`block-overrides` の上書きを含む）、組み込みの `@note`、`@endnote`、`@frame`、`@style`、`@lang`、内容の変数を宣言する `@set 名前` |
 | 明示した本体だけを受け取るコマンド | 組み込みの `@figure`。既存のキャプション本体は字下げか `:::` で渡し、暗黙の直後の段落は受け取らない |
-| 属性 | `@label`、`@number`、`@nonumber`、`@notoc`、`@toc-title`、`@caption`、`@column-widths` |
+| 属性 | `@label`、`@number`、`@nonumber`、`@notoc`、`@toc-title`、`@caption`、`@column-widths`、`@math` |
 | 出すだけのコマンド | 本体を受け取らず、属性でもないコマンド（式の変数を宣言する `@set 名前 = 式`、`@import`、`@toc`、`@index`、`@bibliography`、`@channel`、`@printings`、`@table`、`@listing`、最後の引数が `Blocks` でない `pub block` など） |
 | 解いた先が分からない名前 | 呼べない名前として取り込んだ名前（読み込めない `.emet` から並べた名前、G02272 の名前）、読み込めない `.emet` の名前空間つきの名前 |
 
@@ -14034,13 +14035,14 @@ ABI のバージョンと、ABI を変えるときの規則は、下の「シリ
 
 | 使う場所 | 上書きできる | 上書きできない |
 | --- | --- | --- |
-| インライン | すべての組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`kern`、`link`、`lang`、`q`、`shy`、`fill`、`distribute`、`ivs`、`cid`、`ot-features`、`font-axes`、`font-fallback`、`outline`、`hide`、`br`、`join-left`、`join-up` の三十九。`br`、`join-left`、`join-up` は [root ADR 0636](adr/0636-join-table-cells-and-break-lines-in-cells.md)） | なし |
-| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、段組みの切り替えの `columns`（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、原稿のパスの `path`（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）の二十一 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`）と、`frame` の十五。`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
+| インライン | 右の列のほかの組み込みのコマンド（`strong`、`bold`、`italic`、`code`、`ruby`、`kenten`、`color`、`style`、`warichu`、`upright`、`tcy`、`number-text`、`ref-number`、`ref-title`、`ref-page`、`note`、`sidenote`、`endnote`、`index`、`cite`、`cites`、`aki`、`kern`、`link`、`lang`、`q`、`shy`、`fill`、`distribute`、`ivs`、`cid`、`ot-features`、`font-axes`、`font-fallback`、`outline`、`br`、`join-left`、`join-up`、`dakuten` の三十九。`br`、`join-left`、`join-up` は [root ADR 0636](adr/0636-join-table-cells-and-break-lines-in-cells.md)） | `hide`（[root ADR 0589](adr/0589-hide-manuscript-and-pdf-content.md)）と `math`（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)） |
+| ブロック | `toc`、`index`、`bibliography`、`printings`、`separator`、改ページと行の指定（`page-break`、`column-break`、`no-page-break`、`need-lines`、`page-lines`、`blank-line`）、段組みの切り替えの `columns`（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)）、図表とコード（`figure`、`table`、`listing`）、`style`、`lang`、注（`note`、`endnote`）、`master`（[root ADR 0530](adr/0530-master-pages-from-manuscripts-and-based-on-masters.md)）、原稿のパスの `path`（[root ADR 0525](adr/0525-shapes-paths-and-line-styles-in-the-layout-ir.md)）の二十一 | Golem の仕組みを決めるもの（`import`、`set`、`channel`、`manifest`、`style-def`、`hyphenation-exceptions` と、属性の `label`、`toc-title`、`number`、`nonumber`、`notoc`、`caption`、`column-widths`、`table-style`、`math`）と、`frame`、`hide` の十七。`math` は [root ADR 0784](adr/0784-write-math-with-explicit-commands.md) で足し、`table-style` は [root ADR 0526](adr/0526-table-styles-with-vertical-rules.md) で足した |
 
-上書きできないコマンドは、二つの種類に限る。
+上書きできないコマンドは、次の種類に限る。
 一つは Golem の仕組みを決めるもので、取り込み、変数、チャネルの宣言、ファイルの設定、スタイルの定義、まとまりの属性は、評価がほかのすべてのコマンドを読む前提である。
 もう一つは無いと組版そのものができないもので、`frame` がこれに当たる。
-この二つの種類は、v1.0.0 で上書きできない基礎的な命令の基準を決めるまでの一覧である。
+`math` は、パーサーが名前を見て中身を生の文字列として読むので、上書きした側がほかのコマンドと同じ引数を受け取れない。
+この種類は、v1.0.0 で上書きできない基礎的な命令の基準を決めるまでの一覧である。
 組み込みのブロックコマンドの名前の一覧は `Golem.Eval.Builtin.builtinBlockCommands` で、上書きできる二十一（`overridableBlockCommands`）と、上書きできない名前（`fixedBlockCommands`）に分かれる。
 
 評価とツールがコマンドの名前で特別に扱う箇所は、呼ぶ先が組み込みのコマンドのときだけ当てる（[root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)）。
@@ -14147,12 +14149,46 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 `math-expr` は、原子（0）、列（1）、演算（2）、上下付き（3）、行列（4）を最初の整数で区別する。
 `theorem-head` は `[name, number, qed]` であり、番号がなければ `number` を `null` にする。
 Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
-`manifest.toml` の `[syntax]` に真偽値の `math`（既定値 `false`）を置き、`true` のプロジェクトでは CLI、フォーマッター、LSP が同じ有効状態で散文の `$…$` と `math` の囲みを数式として読み、`tikz` の囲みを図版として扱う（[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）。
+数式の記法は、どのプロジェクトでも、マニフェストの無いファイルでも同じに読む（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
+行の中の数式は `[math: 式]`、独立した行の数式と TikZ の図は `@math` を前に置いたコードブロックである。
+`$` は、どの場所でも字である。
+書き方は [原稿の記法](markup.md#数式) の「数式」の節に書いた。
 `golem-parser` は数式の原文と UTF-8 バイト範囲を AST に渡し、`golem-eval` は `golem-math` で各数式を評価して展開済みの構文木と原文を意味論 IR に渡す。
-`$` を数式の区切りとして読むのは段落、リスト項目、表のセル、キャプション（`@caption` の本文と、`tikz` の囲みの `caption` の値を含む）、見出しの文字（`@toc-title` の本文を含む）とインラインコマンドの散文スロットに限られ、`[code: …]`、文字列引数、ルビの読み、索引の語と読み、`tikz` の囲みの `caption` のほかの属性値、通常のコードブロック内では文字の `$` として扱う（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)、[root ADR 0782](adr/0782-read-tikz-caption-attributes-as-caption-text.md)）。
+式の原文は、`golem-parser` の文法が `[math:` のコロンから、対応する `[` の無い `]` までを生の文字列として読む。
+原文の両端の空白とタブは除くが、`\` の直後の空白は残し、改行は LF にして、引用の行頭の `>` と字下げは除く。
+AST の範囲は、両端の空白を除いた原文の範囲である。
+`[math: …]` は、インラインのコマンドを書けるすべての場所（`[code: …]` の中を含む）で同じに読み、文字列の引数、ルビの読み、`tikz` の囲みの `caption` のほかの属性の値、`@math` の無いコードブロックの中では字である（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)、[root ADR 0782](adr/0782-read-tikz-caption-attributes-as-caption-text.md)）。
+
+構文木では、数式は `NMath` の節点、原文は `KMathText` の字句になる。
+`golem fmt` は、コロンの後の空白を一つ、閉じる `]` の前の空白を無しにそろえ、原文の字を変えない。
+言語サーバーは、`math` をインラインとブロックの両方の補完の候補に出し、原文を一つの文字列として色分けし、式の中では補完を出さない。
+`golem lint` は、原文を地の文として検査しない。
+
+角括弧の対応が崩れた式は、次のどれかに当たれば G02822 とする。
+一つの数式に G02822 は多くても一つであり、位置は、閉じない数式では `[math:` だけ、ほかは `[math:` から閉じる `]` までである。
+
+| 条件 | 例 |
+| --- | --- |
+| 閉じる `]` が段落の終わりまでに無い | `[math: [0,1)]` |
+| 原文の中に別の `[math:` がある | `[math: [0,1)] と [math: (0,1]]` |
+| 角括弧の組が、直接囲む丸括弧の数が合わない（開く側は `(` と `\lbrack`、閉じる側は `)` と `\rbrack` と数え、内側の角括弧の組の中は除く） | `[note: 区間 [math: [0,1)]]` |
+| 数式の後の同じインラインの列に、前の `\[` と組にならない裸の `]` がある | `[math: (0,1]]` |
+
+四つめの条件は、段落、見出し、項目の本文、用語、セル、キャプションのそれぞれに当て、その `]` の前の最後の数式を報告し、`]` の位置を関連情報に入れる。
+空の式、行の中の TikZ、ほかの三つの条件でもうエラーになった数式には重ねない。
+空の式は G02801、原文に `\begin{tikzpicture}`、`\begin{tikzcd}`、`\tikz` のどれかを含む式は G02823 だけを出す。
+コロンの無い `[math]` と、引数を書いた `[math x: y]` は G02038 になる。
+
+`@math` は、次のコードブロックに付く属性である（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
+囲みの言語が無いか `tex` か `math` ならディスプレイ数式、`tikz` なら図版として読み、ほかの言語と、引数を書いた `@math` は G02824 とする。
+ほかの言語の囲みは、G02824 を出した後、コードブロックとして評価を続ける。
+ディスプレイ数式では、囲みの開始の行の引数を無視する。
+`@label` などのほかの属性、`@style`、`@lang` との順序は問わない。
+`@math` の無い囲みは、言語が `math` や `tikz` でもコードブロックであり、コードの書体の G08008 と数式の書体の G08800 も、`@math` の有無で囲みを分けて判定する。
 全ファイル共通の数式マクロは `style.toml` の `[math.macros]` に書き、原稿内の `\newcommand`、`\renewcommand`、`\DeclareMathOperator` は同一ファイルの後続の数式に適用する。
 マクロ定義は式の読み取りと展開が成功した後に同じファイルの後続の式から見えるようにし、失敗した式で書いた定義は破棄する。
-展開深さの上限は 64 とし、構文と評価のエラーには G02800〜G02818 を割り当てる。
+展開深さの上限は 64 とする。
+構文と評価のエラーには G02801〜G02818 と G02822〜G02824 を割り当て、G02800 は廃止した。
 ディスプレイ数式の行と整列列はマクロ展開前の原稿トークンから外側の `\\` と `&` で確定し、行の `span` は外側の環境と行区切りを除いた UTF-8 バイト範囲、行の `source` はそこから `\tag`、`\label`、`\notag`、`\nonumber`、`\qedhere` を除いた原文とする（[root ADR 0702](adr/0702-preserve-display-math-rows-and-columns.md)）。
 各列はマクロ展開して構文木にし、空の列も `MathSeq []` として順序を保つ。
 マクロが外側の行区切り、列区切り、採番命令、ディスプレイ環境の開始または終了を新たに作った場合は、その呼び出し位置を指す G02818 を出す。
@@ -14189,12 +14225,12 @@ HTML と EPUB では、インライン数式を `display="inline"` の MathML Co
 プレーンテキストでは、インライン数式を見出しを含めて `$原文$` の形で出し、ディスプレイ数式は行ごとに原文を出し、番号があれば空白を挟んで続ける。
 Markdown では、インライン数式を見出しを含めて `$原文$` の形で出し、コードスパンとコードブロックの外の、数式でない `$` は `\$` と書く。
 
-`manifest.toml` の `[syntax] math = true` を設定したプロジェクトでは、`tikz` コードブロックを図版として組む（[root ADR 0642](adr/0642-tikz-drawings.md)、[root ADR 0701](adr/0701-carry-tikz-source-in-the-figure-ir.md)）。
+`@math` を前に置いた `tikz` のコードブロックを図版として組む（[root ADR 0642](adr/0642-tikz-drawings.md)、[root ADR 0701](adr/0701-carry-tikz-source-in-the-figure-ir.md)、[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
 囲みの中には `tikzpicture` の中身だけを書き（`tikz-cd` の図式は全体を `\begin{tikzcd}…\end{tikzcd}` で書く）、`tikzpicture` の引数は囲みの `options` に書く。
 `\usetikzlibrary` は受け付けず、範囲のライブラリは暗黙に有効とする。
 `alt` は必須（欠落時は G02028）とし、`caption`、`width`、`wrap`、`rotate`、`outline`、配置引数、および `@label`、`@nonumber`、`@caption` 属性はほかの図版と同じ規則に従う（`page` は G02171、`web` は G02073）。
 `caption` の値は、`@caption` の本文と同じ規則でインラインの列として読み、数式、式文脈、インラインのコマンド、エスケープ、コメントを書ける（[root ADR 0782](adr/0782-read-tikz-caption-attributes-as-caption-text.md)）。
-文字列リテラルの値は、エスケープを解く前の字を読むので、`caption="$A \cap B$"` の `\cap` は TeX の命令になる。
+文字列リテラルの値は、エスケープを解く前の字を読むので、`caption="[math: A \cap B]"` の `\cap` は TeX の命令になる。
 ただし `\"` は数式の中でも字の `"` とし、`\` と改行は空白とし、値の中の `"` を文字列リテラルの引用符としては読まない。
 `**[…]` で展開した文字列は字として組み、空か空白だけの値は G02170 とする。
 `@caption` と `caption` の両方があるときは、`@caption` の本文を使う。
@@ -15255,6 +15291,13 @@ G07002 は、`[page]` の `bleed` に 0 より大きい長さを書くよう案�
 `--dialect` の既定は `gfm` である。
 Zenn 拡張では、コードブロックの `言語:ファイル名` を `@caption` に、`$…$` と `$$…$$` を数式に、`:::message`、`:::message alert`、`:::details 見出し` をそれぞれ注記と見出しと本文に変換し、未知の属性、終端不足、Zenn の埋め込みは原文バイト列のまま保持して警告（G10100）を出す。
 LaTeX は `section`、`subsection`、`subsubsection`、`emph`、`textbf`、`textit`、`itemize`、`enumerate`、`description`、`verbatim`、`footnote`、`label`、`ref`、`tabular`（`l`、`c`、`r` 列と `booktabs`）、`amsmath`、`amssymb`、`unicode-math` の数式、`graphicx`（`\includegraphics`）、`hyperref`（`\href` と `\url`）、および `tikzpicture`、`tikzcd`、`axis` を変換し、プリアンブル（G10102）と未対応構文（G10100）は原文バイト列のまま保持する。
+三つのコマンドは、数式と図を次のとおりに書き出す（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
+
+- 行の中の数式は `[math: 式]`、独立した数式は `@math` と言語が `tex` の囲み、TikZ の図は `@math` と言語が `tikz` の囲みで書く。
+- 行の中の数式では、式の中の改行を空白一つにし、TeX の注釈（エスケープしていない `%` から行末まで）を除く。式の字は、散文スロットや表のセルの中でもエスケープしない。
+- G02822 になる角括弧だけを `\lbrack` と `\rbrack` に置き換え、次の字が英字か数字なら空白を一つ置く。
+- 数式の後の地の文の `]` は、数式の角括弧と読まれないように `\]` と書く。
+
 図の代替文は入力順に対応させた `--figure-alt FILE` の UTF-8 JSON 文字列配列から取得し、指定のない図には空の `alt=""` と警告（G10101）を出す。
 INPUT が `-` なら標準入力から読み、OUTPUT が `-` なら標準出力に書く。
 出力先のファイルが既にあれば、`golem import aozora` と同じくエラーにして終了コード 1 とし、そのファイルを変えない。

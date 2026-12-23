@@ -9,11 +9,12 @@
 
 @label c7-def-diagram
 @style definition
-$\mathcal{J}$ を小さな圏とする。圏 $\mathcal{C}$ の中の形 $\mathcal{J}$ の[strong: 図式]とは、関手 $D \colon \mathcal{J} \to \mathcal{C}$ のことである。$\mathcal{J}$ を図式の[strong: 添字の圏]と呼び、$\mathcal{J}$ の対象 $j$ の行き先 $D(j)$ を $D_j$ と書く。
+[math: \mathcal{J}] を小さな圏とする。圏 [math: \mathcal{C}] の中の形 [math: \mathcal{J}] の[strong: 図式]とは、関手 [math: D \colon \mathcal{J} \to \mathcal{C}] のことである。[math: \mathcal{J}] を図式の[strong: 添字の圏]と呼び、[math: \mathcal{J}] の対象 [math: j] の行き先 [math: D(j)] を [math: D_j] と書く。
 
-添字の圏は、図式の「形」だけを持っている。中身は空っぽで、対象を点、射を矢印として描けば十分である。図 [ref-number c7-fig-shapes] に、この章で繰り返し使う四つの形を描いた。(a) は二対象の離散圏、(b) は平行対、(c) は余スパン、(d) は $\omega^{\mathrm{op}}$ である。恒等射と、合成で得られる射は省いてある。
+添字の圏は、図式の「形」だけを持っている。中身は空っぽで、対象を点、射を矢印として描けば十分である。図 [ref-number c7-fig-shapes] に、この章で繰り返し使う四つの形を描いた。(a) は二対象の離散圏、(b) は平行対、(c) は余スパン、(d) は [math: \omega^{\mathrm{op}}] である。恒等射と、合成で得られる射は省いてある。
 
 @label c7-fig-shapes
+@math
 ```tikz caption="添字の圏の例" alt="四つの小さな圏を二段に並べた図。(a) は矢印のない二つの点、(b) は二つの点のあいだに同じ向きの二本の矢印 u と v、(c) は両端の点から中央の点へ向かう二本の矢印、(d) は右へ番号が減っていく点の列で、各点から右隣の点へ矢印がある"
 \tikzset{pt/.style={circle, fill, inner sep=1.3pt}, lab/.style={font=\small}}
 \node[pt, label=above:$1$] (a1) at (0,0) {};
@@ -40,23 +41,25 @@ $\mathcal{J}$ を小さな圏とする。圏 $\mathcal{C}$ の中の形 $\mathca
 \node[lab] at ($(d2)!0.5!(d1)+(0,-0.7)$) {(d)};
 ```
 
-形 (a) の図式は二つの対象 $A$, $B$ を選ぶことにほかならない。形 (b) の図式は平行な二つの射 $f, g \colon A \to B$ を、形 (c) の図式は共通の行き先を持つ二つの射 $f \colon A \to C$, $g \colon B \to C$ を選ぶことである。形 (d) の $\omega^{\mathrm{op}}$ は、自然数の全順序集合 $(\mathbb{N}, \le)$ を圏と見た $\omega$ の双対圏で、$m \le n$ のときにだけ射 $n \to m$ がただ一つある。この形の図式は、左へ無限に延びる射の列 $\cdots \to D_2 \to D_1 \to D_0$ である。関手であることから、列の中の合成 $D_3 \to D_1$ なども自動的に決まる。
+形 (a) の図式は二つの対象 [math: A], [math: B] を選ぶことにほかならない。形 (b) の図式は平行な二つの射 [math: f, g \colon A \to B] を、形 (c) の図式は共通の行き先を持つ二つの射 [math: f \colon A \to C], [math: g \colon B \to C] を選ぶことである。形 (d) の [math: \omega^{\mathrm{op}}] は、自然数の全順序集合 [math: (\mathbb{N}, \le)] を圏と見た [math: \omega] の双対圏で、[math: m \le n] のときにだけ射 [math: n \to m] がただ一つある。この形の図式は、左へ無限に延びる射の列 [math: \cdots \to D_2 \to D_1 \to D_0] である。関手であることから、列の中の合成 [math: D_3 \to D_1] なども自動的に決まる。
 
 ## 錐と極限
 
-積の定義では、対象 $X$ から $A$ と $B$ への射の組を考えた。引き戻しでは、$X$ から $A$ と $B$ への射で、$C$ に行くと一致するものを考えた。この「一つの対象から図式の全体へ伸びる、整合した射の族」を錐と呼ぶ。
+積の定義では、対象 [math: X] から [math: A] と [math: B] への射の組を考えた。引き戻しでは、[math: X] から [math: A] と [math: B] への射で、[math: C] に行くと一致するものを考えた。この「一つの対象から図式の全体へ伸びる、整合した射の族」を錐と呼ぶ。
 
 @label c7-def-cone
 @style definition
-図式 $D \colon \mathcal{J} \to \mathcal{C}$ 上の[strong: 錐]とは、対象 $L$ と、$\mathcal{J}$ の各対象 $j$ ごとの射 $\lambda_j \colon L \to D_j$ の族の組 $(L, (\lambda_j)_j)$ であって、$\mathcal{J}$ の任意の射 $u \colon i \to j$ について式 [ref-number c7-eq-cone] を満たすものである。$L$ を錐の[strong: 頂点]、各 $\lambda_j$ を錐の[strong: 脚]と呼ぶ。
+図式 [math: D \colon \mathcal{J} \to \mathcal{C}] 上の[strong: 錐]とは、対象 [math: L] と、[math: \mathcal{J}] の各対象 [math: j] ごとの射 [math: \lambda_j \colon L \to D_j] の族の組 [math: (L, (\lambda_j)_j)] であって、[math: \mathcal{J}] の任意の射 [math: u \colon i \to j] について式 [ref-number c7-eq-cone] を満たすものである。[math: L] を錐の[strong: 頂点]、各 [math: \lambda_j] を錐の[strong: 脚]と呼ぶ。
 
+@math
 ```math
 D(u) \circ \lambda_i = \lambda_j \label{c7-eq-cone}
 ```
 
-式 [ref-number c7-eq-cone] は、図 [ref-number c7-fig-cone] の三角形が $\mathcal{J}$ のすべての射について可換であることを言っている。頂点 $L$ を上に、図式を下に描くと、頂点から図式へ広がる射の束が円錐のように見える。これが名前の由来である。
+式 [ref-number c7-eq-cone] は、図 [ref-number c7-fig-cone] の三角形が [math: \mathcal{J}] のすべての射について可換であることを言っている。頂点 [math: L] を上に、図式を下に描くと、頂点から図式へ広がる射の束が円錐のように見える。これが名前の由来である。
 
 @label c7-fig-cone
+@math
 ```tikz caption="錐の一部をなす三角形" alt="上に頂点 L、下段に D_i と D_j を置き、L から D_i へ λ_i、L から D_j へ λ_j、D_i から D_j へ D(u) を描いた三角形"
 \begin{tikzcd}[row sep=large, column sep=large]
   & L \arrow[dl, "\lambda_i"'] \arrow[dr, "\lambda_j"] & \\
@@ -64,19 +67,20 @@ D_i \arrow[rr, "D(u)"'] & & D_j
 \end{tikzcd}
 ```
 
-対象 $L$ を固定し、すべての $j$ を $L$ に、すべての射を $\mathrm{id}_L$ に送る定数関手を $\Delta_L \colon \mathcal{J} \to \mathcal{C}$ と書く。式 [ref-number c7-eq-cone] は自然性の条件そのものなので、頂点 $L$ の錐は自然変換 $\lambda \colon \Delta_L \Rightarrow D$ と同じものである。第4章の言葉を使えば、錐とは定数関手から図式への自然変換である。
+対象 [math: L] を固定し、すべての [math: j] を [math: L] に、すべての射を [math: \mathrm{id}_L] に送る定数関手を [math: \Delta_L \colon \mathcal{J} \to \mathcal{C}] と書く。式 [ref-number c7-eq-cone] は自然性の条件そのものなので、頂点 [math: L] の錐は自然変換 [math: \lambda \colon \Delta_L \Rightarrow D] と同じものである。第4章の言葉を使えば、錐とは定数関手から図式への自然変換である。
 
 @label c7-def-cone-mor
 @style definition
-図式 $D$ 上の錐 $(X, (x_j)_j)$ から $(L, (\lambda_j)_j)$ への[strong: 錐の射]とは、射 $h \colon X \to L$ であって、すべての $j$ について $\lambda_j \circ h = x_j$ を満たすものである。錐と錐の射は、射の合成で圏をなす。この圏を $\mathbf{Cone}(D)$ と書く。
+図式 [math: D] 上の錐 [math: (X, (x_j)_j)] から [math: (L, (\lambda_j)_j)] への[strong: 錐の射]とは、射 [math: h \colon X \to L] であって、すべての [math: j] について [math: \lambda_j \circ h = x_j] を満たすものである。錐と錐の射は、射の合成で圏をなす。この圏を [math: \mathbf{Cone}(D)] と書く。
 
 @label c7-def-limit
 @style definition
-図式 $D$ の[strong: 極限]とは、圏 $\mathbf{Cone}(D)$ の終対象のことである。すなわち、$D$ 上の錐 $(L, (\lambda_j)_j)$ であって、$D$ 上の任意の錐 $(X, (x_j)_j)$ に対し、すべての $j$ について $\lambda_j \circ h = x_j$ となる射 $h \colon X \to L$ がただ一つ存在するものである。極限の頂点を $\lim D$ や $\lim_j D_j$ と書き、脚を[strong: 射影]と呼ぶ。
+図式 [math: D] の[strong: 極限]とは、圏 [math: \mathbf{Cone}(D)] の終対象のことである。すなわち、[math: D] 上の錐 [math: (L, (\lambda_j)_j)] であって、[math: D] 上の任意の錐 [math: (X, (x_j)_j)] に対し、すべての [math: j] について [math: \lambda_j \circ h = x_j] となる射 [math: h \colon X \to L] がただ一つ存在するものである。極限の頂点を [math: \lim D] や [math: \lim_j D_j] と書き、脚を[strong: 射影]と呼ぶ。
 
-極限の普遍性を図 [ref-number c7-fig-limit] に描く。別の錐 $(X, (x_j)_j)$ がどこから来ても、それは極限を通る破線の射 $h$ によって一通りに説明される。極限は、図式の上の錐のうちで「最も情報を多く持つ」ものだと言ってよい。
+極限の普遍性を図 [ref-number c7-fig-limit] に描く。別の錐 [math: (X, (x_j)_j)] がどこから来ても、それは極限を通る破線の射 [math: h] によって一通りに説明される。極限は、図式の上の錐のうちで「最も情報を多く持つ」ものだと言ってよい。
 
 @label c7-fig-limit
+@math
 ```tikz caption="極限の普遍性" alt="一番上に X、その下に L、最下段に D_i と D_j を置いた図。X から L へ破線の h、X から D_i と D_j へ外側を回る曲がった矢印 x_i と x_j、L から D_i と D_j へ λ_i と λ_j、D_i から D_j へ D(u) を描く"
 \begin{tikzcd}[row sep=large, column sep=large]
   & X \arrow[d, dashed, "h"] \arrow[ddl, bend right=30, "x_i"'] \arrow[ddr, bend left=30, "x_j"] & \\
@@ -87,29 +91,30 @@ D_i \arrow[rr, "D(u)"'] & & D_j
 
 @label c7-prop-unique
 @style proposition
-図式 $D$ の極限は、存在すれば同型を除いて一意である。詳しくは、$(L, (\lambda_j)_j)$ と $(L', (\lambda'_j)_j)$ がともに $D$ の極限なら、すべての $j$ について $\lambda_j \circ h = \lambda'_j$ を満たす同型 $h \colon L' \to L$ がただ一つ存在する。
+図式 [math: D] の極限は、存在すれば同型を除いて一意である。詳しくは、[math: (L, (\lambda_j)_j)] と [math: (L', (\lambda'_j)_j)] がともに [math: D] の極限なら、すべての [math: j] について [math: \lambda_j \circ h = \lambda'_j] を満たす同型 [math: h \colon L' \to L] がただ一つ存在する。
 
 @style proof
-二つの錐はどちらも $\mathbf{Cone}(D)$ の終対象である。第5章で見たとおり、終対象は同型を除いて一意で、二つの終対象のあいだの射はただ一つしかなく、それは同型である。$\mathbf{Cone}(D)$ の射は脚と可換な $\mathcal{C}$ の射であり、$\mathbf{Cone}(D)$ での同型の逆射も錐の射なので、$\mathcal{C}$ の同型 $h$ で脚と可換なものがただ一つ得られる。
+二つの錐はどちらも [math: \mathbf{Cone}(D)] の終対象である。第5章で見たとおり、終対象は同型を除いて一意で、二つの終対象のあいだの射はただ一つしかなく、それは同型である。[math: \mathbf{Cone}(D)] の射は脚と可換な [math: \mathcal{C}] の射であり、[math: \mathbf{Cone}(D)] での同型の逆射も錐の射なので、[math: \mathcal{C}] の同型 [math: h] で脚と可換なものがただ一つ得られる。
 
-この一意性があるので、「$D$ の極限」と定冠詞つきで呼んでも混乱は起きない。ただし、極限は対象 $\lim D$ だけでなく、射影の族と組になって初めて決まることに注意する。同じ対象に別の射の族を付けると、極限でなくなることがある。
+この一意性があるので、「[math: D] の極限」と定冠詞つきで呼んでも混乱は起きない。ただし、極限は対象 [math: \lim D] だけでなく、射影の族と組になって初めて決まることに注意する。同じ対象に別の射の族を付けると、極限でなくなることがある。
 
 ## 極限の特別な場合
 
 これまでに見た四つの構成は、添字の圏を選ぶことで極限の特別な場合になる。対応を表にまとめる。
 
-| 添字の圏 $\mathcal{J}$ | 図式が選ぶもの | 極限 |
+| 添字の圏 [math: \mathcal{J}] | 図式が選ぶもの | 極限 |
 | --- | --- | --- |
-| 空の圏 | 何も選ばない | 終対象 $1$ |
-| 二対象の離散圏 | 対象 $A$, $B$ | 積 $A \times B$ |
-| 平行対 | 射 $f, g \colon A \to B$ | イコライザ |
-| 余スパン | $f \colon A \to C$, $g \colon B \to C$ | 引き戻し |
+| 空の圏 | 何も選ばない | 終対象 [math: 1] |
+| 二対象の離散圏 | 対象 [math: A], [math: B] | 積 [math: A \times B] |
+| 平行対 | 射 [math: f, g \colon A \to B] | イコライザ |
+| 余スパン | [math: f \colon A \to C], [math: g \colon B \to C] | 引き戻し |
 
-空の圏を添字とする図式の上の錐は、脚を持たないので、ただの対象 $L$ である。錐の射も $\mathcal{C}$ の任意の射であり、$\mathbf{Cone}(D)$ は $\mathcal{C}$ そのものになる。その終対象は $\mathcal{C}$ の終対象である。離散圏には恒等射しかないので、式 [ref-number c7-eq-cone] は何も課さない。錐は $L \to A$ と $L \to B$ の組で、極限は積である。添字の集合 $I$ を離散圏と見れば、同じ議論で任意の族の積 $\prod_{i \in I} D_i$ も極限になる。
+空の圏を添字とする図式の上の錐は、脚を持たないので、ただの対象 [math: L] である。錐の射も [math: \mathcal{C}] の任意の射であり、[math: \mathbf{Cone}(D)] は [math: \mathcal{C}] そのものになる。その終対象は [math: \mathcal{C}] の終対象である。離散圏には恒等射しかないので、式 [ref-number c7-eq-cone] は何も課さない。錐は [math: L \to A] と [math: L \to B] の組で、極限は積である。添字の集合 [math: I] を離散圏と見れば、同じ議論で任意の族の積 [math: \prod_{i \in I} D_i] も極限になる。
 
-平行対では事情が少し違う。錐は二本の脚 $\lambda_0 \colon L \to A$, $\lambda_1 \colon L \to B$ を持つが、式 [ref-number c7-eq-cone] を $u$ と $v$ に当てはめると $f \circ \lambda_0 = \lambda_1 = g \circ \lambda_0$ となる。$\lambda_1$ は $\lambda_0$ から決まるので、錐は $f \circ e = g \circ e$ を満たす一本の射 $e = \lambda_0$ と同じであり、極限はイコライザになる。余スパンでも同様で、中央への脚は $f \circ \lambda_1 = g \circ \lambda_2$ として決まり、錐は引き戻しの定義に出てきた可換な四角形と一致する。図 [ref-number c7-fig-pbcone] は、余スパン上の錐を三本の脚のまま描いたものである。
+平行対では事情が少し違う。錐は二本の脚 [math: \lambda_0 \colon L \to A], [math: \lambda_1 \colon L \to B] を持つが、式 [ref-number c7-eq-cone] を [math: u] と [math: v] に当てはめると [math: f \circ \lambda_0 = \lambda_1 = g \circ \lambda_0] となる。[math: \lambda_1] は [math: \lambda_0] から決まるので、錐は [math: f \circ e = g \circ e] を満たす一本の射 [math: e = \lambda_0] と同じであり、極限はイコライザになる。余スパンでも同様で、中央への脚は [math: f \circ \lambda_1 = g \circ \lambda_2] として決まり、錐は引き戻しの定義に出てきた可換な四角形と一致する。図 [ref-number c7-fig-pbcone] は、余スパン上の錐を三本の脚のまま描いたものである。
 
 @label c7-fig-pbcone
+@math
 ```tikz caption="余スパン上の錐と引き戻し" alt="左上に L、右上に B、左下に A、右下に C を置いた四角形で、L から C へ対角線の脚 λ_0 を描く"
 \begin{tikzcd}[row sep=large, column sep=large]
 L \arrow[r, "\lambda_2"] \arrow[d, "\lambda_1"'] \arrow[dr, "\lambda_0" description] & B \arrow[d, "g"] \\
@@ -117,21 +122,22 @@ A \arrow[r, "f"'] & C
 \end{tikzcd}
 ```
 
-中央への脚 $\lambda_0$ は二つの三角形を可換にするので、$\lambda_0 = f \circ \lambda_1 = g \circ \lambda_2$ である。$\lambda_0$ は書かなくても決まり、錐の情報は四角形の外周だけにある。
+中央への脚 [math: \lambda_0] は二つの三角形を可換にするので、[math: \lambda_0 = f \circ \lambda_1 = g \circ \lambda_2] である。[math: \lambda_0] は書かなくても決まり、錐の情報は四角形の外周だけにある。
 
 @label c7-ex-padic
 @style example
-$p$ を素数とし、$\omega^{\mathrm{op}}$ を添字とする環の図式を考える。$D_n = \mathbb{Z}/p^{n}\mathbb{Z}$ とし（$n \ge 1$）、$D_{n+1} \to D_n$ を $p^n$ を法とする還元とする。この図式の極限を $\mathbb{Z}_p$ と書き、[strong: $p$ 進整数]の環と呼ぶ。後で式 [ref-number c7-eq-setlim] で見るように、$\mathbb{Z}_p$ の元は、各 $n$ で $a_{n+1} \equiv a_n \pmod{p^n}$ を満たす列 $(a_n)_{n \ge 1}$ であり、和と積は成分ごとにとる。
+[math: p] を素数とし、[math: \omega^{\mathrm{op}}] を添字とする環の図式を考える。[math: D_n = \mathbb{Z}/p^{n}\mathbb{Z}] とし（[math: n \ge 1]）、[math: D_{n+1} \to D_n] を [math: p^n] を法とする還元とする。この図式の極限を [math: \mathbb{Z}_p] と書き、[strong: [math: p] 進整数]の環と呼ぶ。後で式 [ref-number c7-eq-setlim] で見るように、[math: \mathbb{Z}_p] の元は、各 [math: n] で [math: a_{n+1} \equiv a_n \pmod{p^n}] を満たす列 [math: (a_n)_{n \ge 1}] であり、和と積は成分ごとにとる。
 
 @label c7-fig-padic
-```tikz caption="$p$ 進整数の環 $\mathbb{Z}_p$" alt="上に Z_p を置き、下段に左から ⋯、Z/p^3、Z/p^2、Z/p を矢印で並べ、Z_p から下段の三つの環へ射影 λ_3、λ_2、λ_1 を描いた図"
+@math
+```tikz caption="[math: p] 進整数の環 [math: \mathbb{Z}_p]" alt="上に Z_p を置き、下段に左から ⋯、Z/p^3、Z/p^2、Z/p を矢印で並べ、Z_p から下段の三つの環へ射影 λ_3、λ_2、λ_1 を描いた図"
 \begin{tikzcd}[column sep=large, row sep=large]
   & & \mathbb{Z}_p \arrow[dl, "\lambda_3"'] \arrow[d, "\lambda_2" description] \arrow[dr, "\lambda_1"] & \\
 \cdots \arrow[r] & \mathbb{Z}/p^{3} \arrow[r] & \mathbb{Z}/p^{2} \arrow[r] & \mathbb{Z}/p
 \end{tikzcd}
 ```
 
-図 [ref-number c7-fig-padic] の列の極限は、「$p$ で割った余り、$p^2$ で割った余り、$\ldots$ を矛盾なくすべて指定したもの」である。整数 $m$ は余りの列 $(m \bmod p^n)_n$ を定め、これは環の射 $\mathbb{Z} \to \mathbb{Z}_p$ を与える。この射は単射である。すべての $p^n$ で割り切れる整数は $0$ しかないからである。一方で $\mathbb{Z}_p$ には整数でない元もある。$-1$ に対応する列は $(p-1, p^2-1, p^3-1, \ldots)$ である。これに対し、$1 - p + p^2 - \cdots$ の部分和の列 $(1, 1-p, 1-p+p^2, \ldots)$ も $\mathbb{Z}_p$ の元で、$1+p$ を掛けると各成分が $1$ になる。つまりこれは $1+p$ の逆元である。$1 + p \ge 3$ なので、この元はどの整数の余りの列でもない。
+図 [ref-number c7-fig-padic] の列の極限は、「[math: p] で割った余り、[math: p^2] で割った余り、[math: \ldots] を矛盾なくすべて指定したもの」である。整数 [math: m] は余りの列 [math: (m \bmod p^n)_n] を定め、これは環の射 [math: \mathbb{Z} \to \mathbb{Z}_p] を与える。この射は単射である。すべての [math: p^n] で割り切れる整数は [math: 0] しかないからである。一方で [math: \mathbb{Z}_p] には整数でない元もある。[math: -1] に対応する列は [math: (p-1, p^2-1, p^3-1, \ldots)] である。これに対し、[math: 1 - p + p^2 - \cdots] の部分和の列 [math: (1, 1-p, 1-p+p^2, \ldots)] も [math: \mathbb{Z}_p] の元で、[math: 1+p] を掛けると各成分が [math: 1] になる。つまりこれは [math: 1+p] の逆元である。[math: 1 + p \ge 3] なので、この元はどの整数の余りの列でもない。
 
 ## 余錐と余極限
 
@@ -139,11 +145,12 @@ $p$ を素数とし、$\omega^{\mathrm{op}}$ を添字とする環の図式を�
 
 @label c7-def-colimit
 @style definition
-図式 $D \colon \mathcal{J} \to \mathcal{C}$ 上の[strong: 余錐]とは、対象 $L$ と射の族 $\lambda_j \colon D_j \to L$ の組で、$\mathcal{J}$ の任意の射 $u \colon i \to j$ について $\lambda_j \circ D(u) = \lambda_i$ を満たすものである。$D$ の[strong: 余極限]とは、余錐 $(L, (\lambda_j)_j)$ であって、任意の余錐 $(Y, (y_j)_j)$ に対し、すべての $j$ について $h \circ \lambda_j = y_j$ となる射 $h \colon L \to Y$ がただ一つ存在するものである。その頂点を $\operatorname{colim} D$ と書き、脚を[strong: 入射]と呼ぶ。
+図式 [math: D \colon \mathcal{J} \to \mathcal{C}] 上の[strong: 余錐]とは、対象 [math: L] と射の族 [math: \lambda_j \colon D_j \to L] の組で、[math: \mathcal{J}] の任意の射 [math: u \colon i \to j] について [math: \lambda_j \circ D(u) = \lambda_i] を満たすものである。[math: D] の[strong: 余極限]とは、余錐 [math: (L, (\lambda_j)_j)] であって、任意の余錐 [math: (Y, (y_j)_j)] に対し、すべての [math: j] について [math: h \circ \lambda_j = y_j] となる射 [math: h \colon L \to Y] がただ一つ存在するものである。その頂点を [math: \operatorname{colim} D] と書き、脚を[strong: 入射]と呼ぶ。
 
-$D$ の余極限は、双対圏への図式 $D^{\mathrm{op}} \colon \mathcal{J}^{\mathrm{op}} \to \mathcal{C}^{\mathrm{op}}$ の極限と同じものである。そのため、極限について証明したことは、矢印を逆にすれば余極限についても成り立つ。たとえば、余極限も同型を除いて一意である。前節の表の添字の圏を使えば、空の圏の余極限は始対象 $0$、離散圏の余極限は余積 $A \sqcup B$、平行対の余極限はコイコライザになる。余スパンの代わりにスパン $\bullet \leftarrow \bullet \rightarrow \bullet$ を添字にとると、余極限は押し出しである。
+[math: D] の余極限は、双対圏への図式 [math: D^{\mathrm{op}} \colon \mathcal{J}^{\mathrm{op}} \to \mathcal{C}^{\mathrm{op}}] の極限と同じものである。そのため、極限について証明したことは、矢印を逆にすれば余極限についても成り立つ。たとえば、余極限も同型を除いて一意である。前節の表の添字の圏を使えば、空の圏の余極限は始対象 [math: 0]、離散圏の余極限は余積 [math: A \sqcup B]、平行対の余極限はコイコライザになる。余スパンの代わりにスパン [math: \bullet \leftarrow \bullet \rightarrow \bullet] を添字にとると、余極限は押し出しである。
 
 @label c7-fig-pushout
+@math
 ```tikz caption="余極限としての押し出し" alt="左上に C、右上に B、左下に A、中央に P を置いた四角形で、P の角に押し出しの印がある。さらに A と B から右下の Y へ曲がった矢印 y_1 と y_2、P から Y へ破線の h を描いた図"
 \begin{tikzcd}[row sep=large, column sep=large]
 C \arrow[r, "g"] \arrow[d, "f"'] & B \arrow[d, "q_2"'] \arrow[ddr, bend left=30, "y_2"] & \\
@@ -152,13 +159,14 @@ A \arrow[r, "q_1"] \arrow[drr, bend right=30, "y_1"'] & P \arrow[ul, phantom, "\
 \end{tikzcd}
 ```
 
-$\mathbf{Set}$ での余極限の例を挙げる。余積は直和 $A \sqcup B$ である。$f, g \colon A \to B$ のコイコライザは、$f(a)$ と $g(a)$ を同じとみなす同値関係で $B$ を割った商集合である。図 [ref-number c7-fig-pushout] の押し出しは、$A \sqcup B$ を、$f(c)$ と $g(c)$ を同じとみなす同値関係で割った商集合になる。どれも「ばらばらに並べてから、図式が同じと言っているものを貼り合わせる」という構成である。
+[math: \mathbf{Set}] での余極限の例を挙げる。余積は直和 [math: A \sqcup B] である。[math: f, g \colon A \to B] のコイコライザは、[math: f(a)] と [math: g(a)] を同じとみなす同値関係で [math: B] を割った商集合である。図 [ref-number c7-fig-pushout] の押し出しは、[math: A \sqcup B] を、[math: f(c)] と [math: g(c)] を同じとみなす同値関係で割った商集合になる。どれも「ばらばらに並べてから、図式が同じと言っているものを貼り合わせる」という構成である。
 
 @label c7-ex-union
 @style example
-集合 $X$ の部分集合の増大列 $X_0 \subseteq X_1 \subseteq X_2 \subseteq \cdots$ は、$\omega$ を添字とし、射を包含写像とする $\mathbf{Set}$ の図式である。その余極限は和集合 $\bigcup_n X_n$ と包含写像の組である。実際、余錐 $(Y, (y_n)_n)$ が与えられたとき、$x \in X_n$ に対して $h(x) = y_n(x)$ と置けばよい。$x$ が $X_n$ と $X_m$（$n \le m$）の両方に属しても、余錐の条件 $y_m \circ (X_n \hookrightarrow X_m) = y_n$ により値は一致する。半順序集合で任意の二元に上界があるもの（有向集合）を添字にとっても同じことが成り立ち、この余極限を[strong: 有向和集合]と呼ぶ。
+集合 [math: X] の部分集合の増大列 [math: X_0 \subseteq X_1 \subseteq X_2 \subseteq \cdots] は、[math: \omega] を添字とし、射を包含写像とする [math: \mathbf{Set}] の図式である。その余極限は和集合 [math: \bigcup_n X_n] と包含写像の組である。実際、余錐 [math: (Y, (y_n)_n)] が与えられたとき、[math: x \in X_n] に対して [math: h(x) = y_n(x)] と置けばよい。[math: x] が [math: X_n] と [math: X_m]（[math: n \le m]）の両方に属しても、余錐の条件 [math: y_m \circ (X_n \hookrightarrow X_m) = y_n] により値は一致する。半順序集合で任意の二元に上界があるもの（有向集合）を添字にとっても同じことが成り立ち、この余極限を[strong: 有向和集合]と呼ぶ。
 
 @label c7-fig-union
+@math
 ```tikz caption="増大列の余極限としての和集合" alt="上段に X_0、X_1、X_2、⋯ を包含の矢印で並べ、それぞれから下段の和集合へ包含の矢印を描いた図"
 \begin{tikzcd}[row sep=large]
 X_0 \arrow[r, hook] \arrow[drr, hook, bend right=20] & X_1 \arrow[r, hook] \arrow[dr, hook] & X_2 \arrow[r, hook] \arrow[d, hook] & \cdots \\
@@ -168,14 +176,16 @@ X_0 \arrow[r, hook] \arrow[drr, hook, bend right=20] & X_1 \arrow[r, hook] \arro
 
 ## 極限の存在
 
-圏がどの極限を持つかを一つずつ確かめるのは手間がかかる。ところが、積とイコライザさえあれば、ほかのすべての極限を組み立てられる。図式 $D \colon \mathcal{J} \to \mathcal{C}$ について、二つの積を次のように置く。
+圏がどの極限を持つかを一つずつ確かめるのは手間がかかる。ところが、積とイコライザさえあれば、ほかのすべての極限を組み立てられる。図式 [math: D \colon \mathcal{J} \to \mathcal{C}] について、二つの積を次のように置く。
 
+@math
 ```math
 P = \prod_{j \in \operatorname{Ob}(\mathcal{J})} D_j, \qquad Q = \prod_{u \colon i \to j} D_j \label{c7-eq-pq}
 ```
 
-$Q$ の積は $\mathcal{J}$ のすべての射 $u \colon i \to j$ にわたり、$u$ に対応する成分は行き先 $D_j$ である。射影を $\pi_j \colon P \to D_j$, $\pi_u \colon Q \to D_j$ と書く。積の普遍性により、二つの射 $s, t \colon P \to Q$ を、各 $u \colon i \to j$ について次の式で定めることができる。
+[math: Q] の積は [math: \mathcal{J}] のすべての射 [math: u \colon i \to j] にわたり、[math: u] に対応する成分は行き先 [math: D_j] である。射影を [math: \pi_j \colon P \to D_j], [math: \pi_u \colon Q \to D_j] と書く。積の普遍性により、二つの射 [math: s, t \colon P \to Q] を、各 [math: u \colon i \to j] について次の式で定めることができる。
 
+@math
 ```math
 \begin{align}
 \pi_u \circ s &= \pi_j \label{c7-eq-s} \\
@@ -183,13 +193,14 @@ $Q$ の積は $\mathcal{J}$ のすべての射 $u \colon i \to j$ にわたり�
 \end{align}
 ```
 
-$s$ は $u$ の行き先の成分をそのまま取り出し、$t$ は出どころの成分を $D(u)$ で運ぶ。二つが一致するのは、成分の族が式 [ref-number c7-eq-cone] と同じ整合性を満たすときである。
+[math: s] は [math: u] の行き先の成分をそのまま取り出し、[math: t] は出どころの成分を [math: D(u)] で運ぶ。二つが一致するのは、成分の族が式 [ref-number c7-eq-cone] と同じ整合性を満たすときである。
 
 @label c7-thm-construct
 @style theorem
-圏 $\mathcal{C}$ が小さな積とイコライザをすべて持つとする。図式 $D \colon \mathcal{J} \to \mathcal{C}$ について、式 [ref-number c7-eq-s] と式 [ref-number c7-eq-t] の $s, t$ のイコライザを $e \colon L \to P$ とし、$\lambda_j = \pi_j \circ e$ と置く。このとき $(L, (\lambda_j)_j)$ は $D$ の極限である。とくに $\mathcal{C}$ は小さな極限をすべて持つ。
+圏 [math: \mathcal{C}] が小さな積とイコライザをすべて持つとする。図式 [math: D \colon \mathcal{J} \to \mathcal{C}] について、式 [ref-number c7-eq-s] と式 [ref-number c7-eq-t] の [math: s, t] のイコライザを [math: e \colon L \to P] とし、[math: \lambda_j = \pi_j \circ e] と置く。このとき [math: (L, (\lambda_j)_j)] は [math: D] の極限である。とくに [math: \mathcal{C}] は小さな極限をすべて持つ。
 
 @label c7-fig-construct
+@math
 ```tikz caption="極限をイコライザとして作る" alt="左から L、対象ごとの積、射ごとの積を並べ、L から真ん中へ e、真ん中から右へ平行な二本の矢印 s と t を描いた図"
 \begin{tikzcd}[column sep=large]
 L \arrow[r, "e"] & \prod_{j} D_j \arrow[r, shift left, "s"] \arrow[r, shift right, "t"'] & \prod_{u \colon i \to j} D_j
@@ -197,60 +208,63 @@ L \arrow[r, "e"] & \prod_{j} D_j \arrow[r, shift left, "s"] \arrow[r, shift righ
 ```
 
 @style proof
-$\mathcal{J}$ は小さいので、$P$ と $Q$ は小さな積であり、存在する。(1) $(L, (\lambda_j)_j)$ が錐であること。$u \colon i \to j$ について、式 [ref-number c7-eq-t] と式 [ref-number c7-eq-s] と $s \circ e = t \circ e$ から $D(u) \circ \lambda_i = D(u) \circ \pi_i \circ e = \pi_u \circ t \circ e = \pi_u \circ s \circ e = \pi_j \circ e = \lambda_j$ である。(2) 普遍性。錐 $(X, (x_j)_j)$ が与えられたとする。積の普遍性から $\pi_j \circ x = x_j$ を満たす $x \colon X \to P$ がある。各 $u \colon i \to j$ について $\pi_u \circ s \circ x = x_j$, $\pi_u \circ t \circ x = D(u) \circ x_i = x_j$ なので、$Q$ への射の一意性から $s \circ x = t \circ x$ である。イコライザの普遍性から $e \circ h = x$ を満たす $h \colon X \to L$ がただ一つあり、$\lambda_j \circ h = \pi_j \circ e \circ h = x_j$ となる。(3) 一意性。$h'$ も $\lambda_j \circ h' = x_j$ を満たすなら、$\pi_j \circ (e \circ h') = x_j$ がすべての $j$ で成り立つので、$P$ への射の一意性から $e \circ h' = x$ である。イコライザの一意性から $h' = h$ となる。
+[math: \mathcal{J}] は小さいので、[math: P] と [math: Q] は小さな積であり、存在する。(1) [math: (L, (\lambda_j)_j)] が錐であること。[math: u \colon i \to j] について、式 [ref-number c7-eq-t] と式 [ref-number c7-eq-s] と [math: s \circ e = t \circ e] から [math: D(u) \circ \lambda_i = D(u) \circ \pi_i \circ e = \pi_u \circ t \circ e = \pi_u \circ s \circ e = \pi_j \circ e = \lambda_j] である。(2) 普遍性。錐 [math: (X, (x_j)_j)] が与えられたとする。積の普遍性から [math: \pi_j \circ x = x_j] を満たす [math: x \colon X \to P] がある。各 [math: u \colon i \to j] について [math: \pi_u \circ s \circ x = x_j], [math: \pi_u \circ t \circ x = D(u) \circ x_i = x_j] なので、[math: Q] への射の一意性から [math: s \circ x = t \circ x] である。イコライザの普遍性から [math: e \circ h = x] を満たす [math: h \colon X \to L] がただ一つあり、[math: \lambda_j \circ h = \pi_j \circ e \circ h = x_j] となる。(3) 一意性。[math: h'] も [math: \lambda_j \circ h' = x_j] を満たすなら、[math: \pi_j \circ (e \circ h') = x_j] がすべての [math: j] で成り立つので、[math: P] への射の一意性から [math: e \circ h' = x] である。イコライザの一意性から [math: h' = h] となる。
 
 @label c7-def-complete
 @style definition
 小さな図式の極限をすべて持つ圏を[strong: 完備]であるという。双対に、小さな図式の余極限をすべて持つ圏を[strong: 余完備]であるという。
 
-定理 [ref-number c7-thm-construct] を $\mathbf{Set}$ に当てはめると、極限の具体形が得られる。$\mathbf{Set}$ は任意の族の直積集合と、イコライザ $\{x \mid f(x) = g(x)\}$ を持つ。したがって $\mathbf{Set}$ は完備で、図式 $D$ の極限は次の部分集合と、そこへの射影の制限で与えられる。
+定理 [ref-number c7-thm-construct] を [math: \mathbf{Set}] に当てはめると、極限の具体形が得られる。[math: \mathbf{Set}] は任意の族の直積集合と、イコライザ [math: \{x \mid f(x) = g(x)\}] を持つ。したがって [math: \mathbf{Set}] は完備で、図式 [math: D] の極限は次の部分集合と、そこへの射影の制限で与えられる。
 
+@math
 ```math
 \lim D = \Bigl\{ (x_j)_j \in \prod_{j \in \operatorname{Ob}(\mathcal{J})} D_j \Bigm| \forall (u \colon i \to j),\ D(u)(x_i) = x_j \Bigr\} \label{c7-eq-setlim}
 ```
 
-例 [ref-number c7-ex-padic] の $\mathbb{Z}_p$ は、式 [ref-number c7-eq-setlim] をその図式に当てはめたものである。$\mathbf{Grp}$, $\mathbf{Ab}$, $\mathbf{Ring}$, $\mathbf{Top}$ も完備であり、極限の台集合は式 [ref-number c7-eq-setlim] と同じ集合になる。双対に、余極限は直和を整合性の同値関係で割って作れるので、$\mathbf{Set}$ は余完備でもある。
+例 [ref-number c7-ex-padic] の [math: \mathbb{Z}_p] は、式 [ref-number c7-eq-setlim] をその図式に当てはめたものである。[math: \mathbf{Grp}], [math: \mathbf{Ab}], [math: \mathbf{Ring}], [math: \mathbf{Top}] も完備であり、極限の台集合は式 [ref-number c7-eq-setlim] と同じ集合になる。双対に、余極限は直和を整合性の同値関係で割って作れるので、[math: \mathbf{Set}] は余完備でもある。
 
 ## 関手と極限
 
-関手は錐を錐に移す。$F \colon \mathcal{C} \to \mathcal{E}$ が関手で $(L, (\lambda_j)_j)$ が $D$ 上の錐なら、式 [ref-number c7-eq-cone] に $F$ を施すと $F(D(u)) \circ F(\lambda_i) = F(\lambda_j)$ となる。よって $(F L, (F \lambda_j)_j)$ は図式 $F \circ D$ 上の錐である。問題は、極限が極限に移るかどうかである。
+関手は錐を錐に移す。[math: F \colon \mathcal{C} \to \mathcal{E}] が関手で [math: (L, (\lambda_j)_j)] が [math: D] 上の錐なら、式 [ref-number c7-eq-cone] に [math: F] を施すと [math: F(D(u)) \circ F(\lambda_i) = F(\lambda_j)] となる。よって [math: (F L, (F \lambda_j)_j)] は図式 [math: F \circ D] 上の錐である。問題は、極限が極限に移るかどうかである。
 
 @label c7-def-preserve
 @style definition
-関手 $F \colon \mathcal{C} \to \mathcal{E}$ と図式 $D \colon \mathcal{J} \to \mathcal{C}$ を考える。(1) $D$ の任意の極限 $(L, (\lambda_j)_j)$ について $(F L, (F \lambda_j)_j)$ が $F \circ D$ の極限になるとき、$F$ は $D$ の極限を[strong: 保つ]という。(2) $D$ 上の錐 $(L, (\lambda_j)_j)$ で、$(F L, (F \lambda_j)_j)$ が $F \circ D$ の極限であるものが、つねに $D$ の極限であるとき、$F$ は $D$ の極限を[strong: 反映する]という。(3) $F \circ D$ の任意の極限 $(M, (\mu_j)_j)$ について、$F L = M$, $F \lambda_j = \mu_j$ を満たす $D$ 上の錐 $(L, (\lambda_j)_j)$ がただ一つ存在し、しかもそれが $D$ の極限であるとき、$F$ は $D$ の極限を[strong: 作る]という。小さな図式すべてについてそうであるとき、単に $F$ は極限を保つ（反映する、作る）という。
+関手 [math: F \colon \mathcal{C} \to \mathcal{E}] と図式 [math: D \colon \mathcal{J} \to \mathcal{C}] を考える。(1) [math: D] の任意の極限 [math: (L, (\lambda_j)_j)] について [math: (F L, (F \lambda_j)_j)] が [math: F \circ D] の極限になるとき、[math: F] は [math: D] の極限を[strong: 保つ]という。(2) [math: D] 上の錐 [math: (L, (\lambda_j)_j)] で、[math: (F L, (F \lambda_j)_j)] が [math: F \circ D] の極限であるものが、つねに [math: D] の極限であるとき、[math: F] は [math: D] の極限を[strong: 反映する]という。(3) [math: F \circ D] の任意の極限 [math: (M, (\mu_j)_j)] について、[math: F L = M], [math: F \lambda_j = \mu_j] を満たす [math: D] 上の錐 [math: (L, (\lambda_j)_j)] がただ一つ存在し、しかもそれが [math: D] の極限であるとき、[math: F] は [math: D] の極限を[strong: 作る]という。小さな図式すべてについてそうであるとき、単に [math: F] は極限を保つ（反映する、作る）という。
 
-最も基本的な例は Hom 関手である。対象 $A$ を頂点とする $D$ 上の錐は、射の族 $f_j \colon A \to D_j$ で $D(u) \circ f_i = f_j$ を満たすものである。これは、式 [ref-number c7-eq-setlim] を図式 $\operatorname{Hom}(A, -) \circ D$ に当てはめた集合の元と同じものである。
+最も基本的な例は Hom 関手である。対象 [math: A] を頂点とする [math: D] 上の錐は、射の族 [math: f_j \colon A \to D_j] で [math: D(u) \circ f_i = f_j] を満たすものである。これは、式 [ref-number c7-eq-setlim] を図式 [math: \operatorname{Hom}(A, -) \circ D] に当てはめた集合の元と同じものである。
 
 @label c7-prop-hom
 @style proposition
-局所的に小さな圏 $\mathcal{C}$ と対象 $A$ について、関手 $\operatorname{Hom}(A, -) \colon \mathcal{C} \to \mathbf{Set}$ は極限を保つ。すなわち、$(L, (\lambda_j)_j)$ が $D$ の極限なら、$h \mapsto (\lambda_j \circ h)_j$ は全単射 $\operatorname{Hom}(A, L) \cong \lim_j \operatorname{Hom}(A, D_j)$ を与える。
+局所的に小さな圏 [math: \mathcal{C}] と対象 [math: A] について、関手 [math: \operatorname{Hom}(A, -) \colon \mathcal{C} \to \mathbf{Set}] は極限を保つ。すなわち、[math: (L, (\lambda_j)_j)] が [math: D] の極限なら、[math: h \mapsto (\lambda_j \circ h)_j] は全単射 [math: \operatorname{Hom}(A, L) \cong \lim_j \operatorname{Hom}(A, D_j)] を与える。
 
 @style proof
-右辺を式 [ref-number c7-eq-setlim] で表すと、その元は頂点 $A$ の $D$ 上の錐 $(A, (f_j)_j)$ である。極限の定義により、各錐に対して $\lambda_j \circ h = f_j$ を満たす $h \colon A \to L$ がただ一つ存在する。これは写像 $h \mapsto (\lambda_j \circ h)_j$ が全単射であることを言っている。この写像は、錐 $(\operatorname{Hom}(A, L), (\lambda_j \circ -)_j)$ から $\mathbf{Set}$ での極限への仲介の射そのものなので、それが同型であることは、像の錐が極限であることと同値である。
+右辺を式 [ref-number c7-eq-setlim] で表すと、その元は頂点 [math: A] の [math: D] 上の錐 [math: (A, (f_j)_j)] である。極限の定義により、各錐に対して [math: \lambda_j \circ h = f_j] を満たす [math: h \colon A \to L] がただ一つ存在する。これは写像 [math: h \mapsto (\lambda_j \circ h)_j] が全単射であることを言っている。この写像は、錐 [math: (\operatorname{Hom}(A, L), (\lambda_j \circ -)_j)] から [math: \mathbf{Set}] での極限への仲介の射そのものなので、それが同型であることは、像の錐が極限であることと同値である。
 
-双対に、$\operatorname{Hom}(-, A)$ は余極限を極限に移す。次の全単射があり、二つ目はその特別な場合である。
+双対に、[math: \operatorname{Hom}(-, A)] は余極限を極限に移す。次の全単射があり、二つ目はその特別な場合である。
 
+@math
 ```math
 \operatorname{Hom}(\operatorname{colim} D, A) \cong \lim_j \operatorname{Hom}(D_j, A)
 ```
 
+@math
 ```math
 \operatorname{Hom}(B \sqcup C, A) \cong \operatorname{Hom}(B, A) \times \operatorname{Hom}(C, A)
 ```
 
 @label c7-ex-forget
 @style example
-忘却関手 $U \colon \mathbf{Grp} \to \mathbf{Set}$ は極限を保つ。群 $G$ の元 $g$ ごとに、準同型 $f \colon \mathbb{Z} \to G$ で $f(1) = g$ となるものは、$f(n) = g^n$ で与えられるただ一つである。よって $U \cong \operatorname{Hom}(\mathbb{Z}, -)$ である。命題 [ref-number c7-prop-hom] から $U$ は極限を保つ。実際、群の直積の台集合は直積集合であり、イコライザの台集合は $\{x \mid f(x) = g(x)\}$ である。さらに $U$ は極限を作る。集合の極限に成分ごとの演算を入れる方法がただ一つあり、それが群の極限になるからである。
+忘却関手 [math: U \colon \mathbf{Grp} \to \mathbf{Set}] は極限を保つ。群 [math: G] の元 [math: g] ごとに、準同型 [math: f \colon \mathbb{Z} \to G] で [math: f(1) = g] となるものは、[math: f(n) = g^n] で与えられるただ一つである。よって [math: U \cong \operatorname{Hom}(\mathbb{Z}, -)] である。命題 [ref-number c7-prop-hom] から [math: U] は極限を保つ。実際、群の直積の台集合は直積集合であり、イコライザの台集合は [math: \{x \mid f(x) = g(x)\}] である。さらに [math: U] は極限を作る。集合の極限に成分ごとの演算を入れる方法がただ一つあり、それが群の極限になるからである。
 
-一方、$U$ は余積を保たない。最も簡単には、$\mathbf{Grp}$ の始対象、すなわち空の図式の余極限は単位元だけの群で、その台集合は一点である。しかし $\mathbf{Set}$ の始対象は空集合である。二つの群の余積は自由積 $\mathbb{Z} \ast \mathbb{Z}$ で、二つの成分の生成元を $a$, $b$ とすると、語 $ab$ は直和 $U\mathbb{Z} \sqcup U\mathbb{Z}$ からの標準的な写像の像に入らない。
+一方、[math: U] は余積を保たない。最も簡単には、[math: \mathbf{Grp}] の始対象、すなわち空の図式の余極限は単位元だけの群で、その台集合は一点である。しかし [math: \mathbf{Set}] の始対象は空集合である。二つの群の余積は自由積 [math: \mathbb{Z} \ast \mathbb{Z}] で、二つの成分の生成元を [math: a], [math: b] とすると、語 [math: ab] は直和 [math: U\mathbb{Z} \sqcup U\mathbb{Z}] からの標準的な写像の像に入らない。
 
 ## 演習問題
 
 @style exercise
-半順序集合 $P$ を圏と見る。図式 $D \colon \mathcal{J} \to P$ の極限は、像 $\{D_j\}$ の最大下界であることを示せ。
+半順序集合 [math: P] を圏と見る。図式 [math: D \colon \mathcal{J} \to P] の極限は、像 [math: \{D_j\}] の最大下界であることを示せ。
 
 @style exercise
-添字の圏 $\mathcal{J}$ が始対象 $i_0$ を持つとき、図式 $D$ の極限は $D_{i_0}$ と、射 $D(i_0 \to j)$ の族で与えられることを示せ。
+添字の圏 [math: \mathcal{J}] が始対象 [math: i_0] を持つとき、図式 [math: D] の極限は [math: D_{i_0}] と、射 [math: D(i_0 \to j)] の族で与えられることを示せ。
 
 @style exercise
-定理 [ref-number c7-thm-construct] の双対を述べよ。それを使って、$\mathbf{Set}$ の図式 $D$ の余極限が、直和 $\coprod_j D_j$ を $(i, x) \sim (j, D(u)(x))$ から生成される同値関係で割った集合であることを示せ。
+定理 [ref-number c7-thm-construct] の双対を述べよ。それを使って、[math: \mathbf{Set}] の図式 [math: D] の余極限が、直和 [math: \coprod_j D_j] を [math: (i, x) \sim (j, D(u)(x))] から生成される同値関係で割った集合であることを示せ。

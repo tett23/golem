@@ -3,7 +3,7 @@
 
 ## 普遍性という考え方
 
-集合論では、対象を作るときにまず中身を決める。直積集合 $A \times B$ なら、順序対 $(a, b)$ を全部集めた集合として作る。ところが圏論では、対象の中身を見ることができない。見えるのは、対象と対象のあいだの射だけである。
+集合論では、対象を作るときにまず中身を決める。直積集合 [math: A \times B] なら、順序対 [math: (a, b)] を全部集めた集合として作る。ところが圏論では、対象の中身を見ることができない。見えるのは、対象と対象のあいだの射だけである。
 
 それでも、射だけで対象を特徴づける方法がある。ある対象が、決められた形の射の組のうちで「いちばん良いもの」であり、ほかのどの組もその対象を通ってただ一通りに書ける、と言えばよい。このような性質を[strong: 普遍性]という。普遍性で特徴づけた対象は、作り方によらず、同型を除いて一つに決まる。
 
@@ -13,30 +13,30 @@
 
 @label c5-def-initial
 @style definition
-圏 $\mathcal{C}$ の対象 $I$ が[strong: 始対象]であるとは、どの対象 $X$ についても、射 $I \to X$ がちょうど一つあることをいう。対象 $T$ が[strong: 終対象]であるとは、どの対象 $X$ についても、射 $X \to T$ がちょうど一つあることをいう。始対象であり、かつ終対象でもある対象を[strong: 零対象]という。
+圏 [math: \mathcal{C}] の対象 [math: I] が[strong: 始対象]であるとは、どの対象 [math: X] についても、射 [math: I \to X] がちょうど一つあることをいう。対象 [math: T] が[strong: 終対象]であるとは、どの対象 [math: X] についても、射 [math: X \to T] がちょうど一つあることをいう。始対象であり、かつ終対象でもある対象を[strong: 零対象]という。
 
-始対象を $0$、終対象を $1$ と書く。終対象 $1$ への射は一つしかないので、$X \to 1$ のただ一つの射を $!_X$ と書くことがある。双対原理から、$\mathcal{C}$ の始対象は $\mathcal{C}^{\mathrm{op}}$ の終対象であり、その逆も成り立つ。
+始対象を [math: 0]、終対象を [math: 1] と書く。終対象 [math: 1] への射は一つしかないので、[math: X \to 1] のただ一つの射を [math: !_X] と書くことがある。双対原理から、[math: \mathcal{C}] の始対象は [math: \mathcal{C}^{\mathrm{op}}] の終対象であり、その逆も成り立つ。
 
 @label c5-ex-initial-set
 @style example
-$\mathbf{Set}$ では、空集合 $\varnothing$ が始対象である。空集合から集合 $X$ への写像は、何も対応させない空の写像ただ一つだからである。一点集合 $\{\ast\}$ は終対象である。集合 $X$ から一点集合への写像は、すべての元を $\ast$ に送るもの一つしかない。空集合は終対象ではない。空でない集合から空集合への写像は存在しないからである。
+[math: \mathbf{Set}] では、空集合 [math: \varnothing] が始対象である。空集合から集合 [math: X] への写像は、何も対応させない空の写像ただ一つだからである。一点集合 [math: \{\ast\}] は終対象である。集合 [math: X] から一点集合への写像は、すべての元を [math: \ast] に送るもの一つしかない。空集合は終対象ではない。空でない集合から空集合への写像は存在しないからである。
 
 @label c5-ex-initial-alg
 @style example
-$\mathbf{Grp}$ では、単位元だけからなる自明群 $\{e\}$ が始対象であり、終対象でもある。群 $G$ からの準同型 $\{e\} \to G$ は単位元を単位元に送るしかなく、$G \to \{e\}$ もすべてを $e$ に送るしかない。したがって自明群は零対象である。$\mathbf{Ab}$ と $\mathbf{Vect}_K$ でも、零群と零空間が零対象になる。一方、単位元を持つ環と、単位元を保つ環準同型の圏 $\mathbf{Ring}$ では、整数環 $\mathbb{Z}$ が始対象である。環 $R$ への準同型は $1 \mapsto 1_R$ で決まり、$n \mapsto n \cdot 1_R$ となるほかないからである。$\mathbf{Ring}$ の終対象は零環 $\{0\}$ である。
+[math: \mathbf{Grp}] では、単位元だけからなる自明群 [math: \{e\}] が始対象であり、終対象でもある。群 [math: G] からの準同型 [math: \{e\} \to G] は単位元を単位元に送るしかなく、[math: G \to \{e\}] もすべてを [math: e] に送るしかない。したがって自明群は零対象である。[math: \mathbf{Ab}] と [math: \mathbf{Vect}_K] でも、零群と零空間が零対象になる。一方、単位元を持つ環と、単位元を保つ環準同型の圏 [math: \mathbf{Ring}] では、整数環 [math: \mathbb{Z}] が始対象である。環 [math: R] への準同型は [math: 1 \mapsto 1_R] で決まり、[math: n \mapsto n \cdot 1_R] となるほかないからである。[math: \mathbf{Ring}] の終対象は零環 [math: \{0\}] である。
 
 @label c5-ex-initial-poset
 @style example
-半順序集合 $(P, \le)$ を圏と見なすと、始対象は最小元、終対象は最大元である。実際、$p$ が始対象であることは、すべての $x$ について射 $p \to x$、すなわち $p \le x$ があることと同じである。射はあればただ一つなので、一意性の条件は自動的に満たされる。たとえば整数全体に通常の順序を入れた $(\mathbb{Z}, \le)$ には最小元も最大元もないので、始対象も終対象もない。始対象や終対象は、いつも存在するとは限らないのである。
+半順序集合 [math: (P, \le)] を圏と見なすと、始対象は最小元、終対象は最大元である。実際、[math: p] が始対象であることは、すべての [math: x] について射 [math: p \to x]、すなわち [math: p \le x] があることと同じである。射はあればただ一つなので、一意性の条件は自動的に満たされる。たとえば整数全体に通常の順序を入れた [math: (\mathbb{Z}, \le)] には最小元も最大元もないので、始対象も終対象もない。始対象や終対象は、いつも存在するとは限らないのである。
 
-始対象や終対象が二つ以上ある圏もある。$\mathbf{Set}$ では、一点集合 $\{\ast\}$ も $\{\star\}$ も終対象である。しかし、両者は同型である。この現象は偶然ではない。
+始対象や終対象が二つ以上ある圏もある。[math: \mathbf{Set}] では、一点集合 [math: \{\ast\}] も [math: \{\star\}] も終対象である。しかし、両者は同型である。この現象は偶然ではない。
 
 @label c5-prop-terminal-unique
 @style proposition
-$T$ と $T'$ がともに終対象ならば、同型射 $T \to T'$ がただ一つ存在する。始対象についても同様である。
+[math: T] と [math: T'] がともに終対象ならば、同型射 [math: T \to T'] がただ一つ存在する。始対象についても同様である。
 
 @style proof
-$T'$ は終対象なので、射 $u \colon T \to T'$ がただ一つある。同様に、$T$ が終対象なので、射 $v \colon T' \to T$ がただ一つある。合成 $v \circ u \colon T \to T$ を考える。$T$ は終対象なので、$T$ から $T$ への射はただ一つしかない。$\mathrm{id}_T$ もそのような射であるから、$v \circ u = \mathrm{id}_T$ となる。同じ議論で $u \circ v = \mathrm{id}_{T'}$ となる。よって $u$ は同型射であり、射 $T \to T'$ は $u$ しかないので、同型射も $u$ ただ一つである。始対象については、双対原理を使えばよい。
+[math: T'] は終対象なので、射 [math: u \colon T \to T'] がただ一つある。同様に、[math: T] が終対象なので、射 [math: v \colon T' \to T] がただ一つある。合成 [math: v \circ u \colon T \to T] を考える。[math: T] は終対象なので、[math: T] から [math: T] への射はただ一つしかない。[math: \mathrm{id}_T] もそのような射であるから、[math: v \circ u = \mathrm{id}_T] となる。同じ議論で [math: u \circ v = \mathrm{id}_{T'}] となる。よって [math: u] は同型射であり、射 [math: T \to T'] は [math: u] しかないので、同型射も [math: u] ただ一つである。始対象については、双対原理を使えばよい。
 
 命題 [ref-number c5-prop-terminal-unique] の証明は短いが、普遍性で定めた対象の一意性の証明の型をよく表している。普遍性から行きと帰りの射を作り、往復の合成と恒等射を「ただ一つ」の性質で比べるのである。以下、積でも余積でも、同じ型の議論が現れる。
 
@@ -44,15 +44,17 @@ $T'$ は終対象なので、射 $u \colon T \to T'$ がただ一つある。同
 
 @label c5-def-product
 @style definition
-圏 $\mathcal{C}$ の対象 $A$, $B$ の[strong: 積]とは、対象 $P$ と二つの射 $\pi_1 \colon P \to A$, $\pi_2 \colon P \to B$ の組 $(P, \pi_1, \pi_2)$ であって、次の性質を持つものをいう。任意の対象 $X$ と射 $f \colon X \to A$, $g \colon X \to B$ に対して、次の二つの等式を満たす射 $u \colon X \to P$ がただ一つ存在する。
+圏 [math: \mathcal{C}] の対象 [math: A], [math: B] の[strong: 積]とは、対象 [math: P] と二つの射 [math: \pi_1 \colon P \to A], [math: \pi_2 \colon P \to B] の組 [math: (P, \pi_1, \pi_2)] であって、次の性質を持つものをいう。任意の対象 [math: X] と射 [math: f \colon X \to A], [math: g \colon X \to B] に対して、次の二つの等式を満たす射 [math: u \colon X \to P] がただ一つ存在する。
 
+@math
 ```math
 \pi_1 \circ u = f, \qquad \pi_2 \circ u = g \label{c5-eq-product}
 ```
 
-積の対象 $P$ を $A \times B$ と書き、$\pi_1$, $\pi_2$ を[strong: 射影]と呼ぶ。式 [ref-number c5-eq-product] を満たすただ一つの射 $u$ を $\langle f, g \rangle$ と書く。この性質は、図 [ref-number c5-fig-product] の図式が可換になる $u$ がただ一つある、と言い換えられる。破線の矢印は、図の残りの部分からただ一つに決まる射を表す慣習である。
+積の対象 [math: P] を [math: A \times B] と書き、[math: \pi_1], [math: \pi_2] を[strong: 射影]と呼ぶ。式 [ref-number c5-eq-product] を満たすただ一つの射 [math: u] を [math: \langle f, g \rangle] と書く。この性質は、図 [ref-number c5-fig-product] の図式が可換になる [math: u] がただ一つある、と言い換えられる。破線の矢印は、図の残りの部分からただ一つに決まる射を表す慣習である。
 
 @label c5-fig-product
+@math
 ```tikz caption="積の普遍性" alt="上に X、下の段に A、A×B、B を並べ、X から A へ f、X から B へ g、X から A×B へ破線の矢印 ⟨f, g⟩ を描き、A×B から A へ π_1、B へ π_2 を描いた図"
 \begin{tikzcd}[column sep=large, row sep=large]
   & X \arrow[dl, "f"'] \arrow[d, dashed, "{\langle f, g \rangle}" description] \arrow[dr, "g"] & \\
@@ -60,16 +62,18 @@ A & A \times B \arrow[l, "\pi_1"] \arrow[r, "\pi_2"'] & B
 \end{tikzcd}
 ```
 
-$X$ から $A \times B$ への射を与えることは、$X$ から $A$ への射と $B$ への射の組を与えることと同じである。これを集合の全単射として書けば、次のようになる。
+[math: X] から [math: A \times B] への射を与えることは、[math: X] から [math: A] への射と [math: B] への射の組を与えることと同じである。これを集合の全単射として書けば、次のようになる。
 
+@math
 ```math
 \operatorname{Hom}(X, A \times B) \cong \operatorname{Hom}(X, A) \times \operatorname{Hom}(X, B) \label{c5-eq-product-hom}
 ```
 
-式 [ref-number c5-eq-product-hom] の左から右への写像は $u \mapsto (\pi_1 \circ u, \pi_2 \circ u)$ であり、右から左への写像は $(f, g) \mapsto \langle f, g \rangle$ である。積の普遍性は、この写像が全単射であることにほかならない。特に $X = A \times B$ とし、$f = \pi_1$, $g = \pi_2$ とすれば、一意性から $\langle \pi_1, \pi_2 \rangle = \mathrm{id}_{A \times B}$ を得る。また、射 $h \colon Y \to X$ に対して $\langle f, g \rangle \circ h = \langle f \circ h, g \circ h \rangle$ が成り立つ（図 [ref-number c5-fig-pairing-comp]）。右辺も左辺も、射影との合成が $f \circ h$ と $g \circ h$ になるからである。
+式 [ref-number c5-eq-product-hom] の左から右への写像は [math: u \mapsto (\pi_1 \circ u, \pi_2 \circ u)] であり、右から左への写像は [math: (f, g) \mapsto \langle f, g \rangle] である。積の普遍性は、この写像が全単射であることにほかならない。特に [math: X = A \times B] とし、[math: f = \pi_1], [math: g = \pi_2] とすれば、一意性から [math: \langle \pi_1, \pi_2 \rangle = \mathrm{id}_{A \times B}] を得る。また、射 [math: h \colon Y \to X] に対して [math: \langle f, g \rangle \circ h = \langle f \circ h, g \circ h \rangle] が成り立つ（図 [ref-number c5-fig-pairing-comp]）。右辺も左辺も、射影との合成が [math: f \circ h] と [math: g \circ h] になるからである。
 
 @label c5-fig-pairing-comp
-```tikz caption="組と合成の関係 $\langle f, g \rangle \circ h = \langle f \circ h, g \circ h \rangle$" alt="Y から X への射 h、X から A×B への射 ⟨f, g⟩、Y から A×B への斜めの射 ⟨f∘h, g∘h⟩ からなる三角形"
+@math
+```tikz caption="組と合成の関係 [math: \langle f, g \rangle \circ h = \langle f \circ h, g \circ h \rangle]" alt="Y から X への射 h、X から A×B への射 ⟨f, g⟩、Y から A×B への斜めの射 ⟨f∘h, g∘h⟩ からなる三角形"
 \begin{tikzcd}[column sep=large, row sep=large]
 Y \arrow[r, "h"] \arrow[dr, "{\langle f \circ h, \, g \circ h \rangle}"'] & X \arrow[d, "{\langle f, g \rangle}"] \\
   & A \times B
@@ -80,34 +84,35 @@ Y \arrow[r, "h"] \arrow[dr, "{\langle f \circ h, \, g \circ h \rangle}"'] & X \a
 
 @label c5-ex-product-set
 @style example
-$\mathbf{Set}$ では、直積集合 $A \times B = \{ (a, b) \mid a \in A, b \in B \}$ と、$\pi_1(a, b) = a$, $\pi_2(a, b) = b$ で定まる射影が積である。写像 $f \colon X \to A$, $g \colon X \to B$ に対し、$\langle f, g \rangle(x) = (f(x), g(x))$ と定めれば式 [ref-number c5-eq-product] を満たす。逆に $u$ が式 [ref-number c5-eq-product] を満たせば、$u(x)$ の第一成分は $f(x)$、第二成分は $g(x)$ でなければならないので、$u = \langle f, g \rangle$ となる。
+[math: \mathbf{Set}] では、直積集合 [math: A \times B = \{ (a, b) \mid a \in A, b \in B \}] と、[math: \pi_1(a, b) = a], [math: \pi_2(a, b) = b] で定まる射影が積である。写像 [math: f \colon X \to A], [math: g \colon X \to B] に対し、[math: \langle f, g \rangle(x) = (f(x), g(x))] と定めれば式 [ref-number c5-eq-product] を満たす。逆に [math: u] が式 [ref-number c5-eq-product] を満たせば、[math: u(x)] の第一成分は [math: f(x)]、第二成分は [math: g(x)] でなければならないので、[math: u = \langle f, g \rangle] となる。
 
 @label c5-ex-product-alg
 @style example
-$\mathbf{Grp}$ では、直積群 $G \times H$ が積である。演算は成分ごとに $(g, h)(g', h') = (g g', h h')$ と定める。準同型 $f \colon K \to G$ と $g \colon K \to H$ に対し、$k \mapsto (f(k), g(k))$ は準同型になる。$\mathbf{Vect}_K$ でも同じく、直和 $V \oplus W$ に成分ごとの演算を入れたものが積であり、$\dim (V \oplus W) = \dim V + \dim W$ である。
+[math: \mathbf{Grp}] では、直積群 [math: G \times H] が積である。演算は成分ごとに [math: (g, h)(g', h') = (g g', h h')] と定める。準同型 [math: f \colon K \to G] と [math: g \colon K \to H] に対し、[math: k \mapsto (f(k), g(k))] は準同型になる。[math: \mathbf{Vect}_K] でも同じく、直和 [math: V \oplus W] に成分ごとの演算を入れたものが積であり、[math: \dim (V \oplus W) = \dim V + \dim W] である。
 
 @label c5-ex-product-top
 @style example
-$\mathbf{Top}$ では、直積集合 $X \times Y$ に[strong: 積位相]を入れたものが積である。積位相は、射影 $\pi_1$, $\pi_2$ がともに連続になる位相のうちで最も粗いものであり、$U \times V$（$U$, $V$ は開集合）の形の集合の和集合全体からなる。写像 $u \colon Z \to X \times Y$ が連続であることと、$\pi_1 \circ u$ と $\pi_2 \circ u$ がともに連続であることは同値である。これがちょうど積の普遍性になっている。もっと細かい位相、たとえば離散位相を入れると、$\langle f, g \rangle$ が連続でなくなる場合が出る。積の普遍性が、位相の選び方を一つに決めているのである。
+[math: \mathbf{Top}] では、直積集合 [math: X \times Y] に[strong: 積位相]を入れたものが積である。積位相は、射影 [math: \pi_1], [math: \pi_2] がともに連続になる位相のうちで最も粗いものであり、[math: U \times V]（[math: U], [math: V] は開集合）の形の集合の和集合全体からなる。写像 [math: u \colon Z \to X \times Y] が連続であることと、[math: \pi_1 \circ u] と [math: \pi_2 \circ u] がともに連続であることは同値である。これがちょうど積の普遍性になっている。もっと細かい位相、たとえば離散位相を入れると、[math: \langle f, g \rangle] が連続でなくなる場合が出る。積の普遍性が、位相の選び方を一つに決めているのである。
 
 @label c5-ex-product-poset
 @style example
-半順序集合を圏と見なすと、$a$ と $b$ の積は最大下界 $a \wedge b = \inf\{a, b\}$ である。実際、積の条件は「$p \le a$ かつ $p \le b$ であり、$x \le a$ かつ $x \le b$ を満たすどの $x$ も $x \le p$ を満たす」となり、これは最大下界の定義そのものである。たとえば正の整数を整除関係 $m \mid n$ で順序づけると、積は最大公約数 $\gcd(m, n)$ になる。
+半順序集合を圏と見なすと、[math: a] と [math: b] の積は最大下界 [math: a \wedge b = \inf\{a, b\}] である。実際、積の条件は「[math: p \le a] かつ [math: p \le b] であり、[math: x \le a] かつ [math: x \le b] を満たすどの [math: x] も [math: x \le p] を満たす」となり、これは最大下界の定義そのものである。たとえば正の整数を整除関係 [math: m \mid n] で順序づけると、積は最大公約数 [math: \gcd(m, n)] になる。
 
 @label c5-ex-product-none
 @style example
-積はいつも存在するとは限らない。二つの元 $a$, $b$ だけからなり、$a \le a$ と $b \le b$ のほかに関係を持たない半順序集合を考える。$a$ と $b$ の積 $p$ があれば $p \le a$ かつ $p \le b$ だが、そのような元はない。したがって $a$ と $b$ の積は存在しない。同様に、体の圏では、標数の異なる二つの体の積は存在しない。体の準同型は標数を保つので、両方へ射を持つ体がないからである。
+積はいつも存在するとは限らない。二つの元 [math: a], [math: b] だけからなり、[math: a \le a] と [math: b \le b] のほかに関係を持たない半順序集合を考える。[math: a] と [math: b] の積 [math: p] があれば [math: p \le a] かつ [math: p \le b] だが、そのような元はない。したがって [math: a] と [math: b] の積は存在しない。同様に、体の圏では、標数の異なる二つの体の積は存在しない。体の準同型は標数を保つので、両方へ射を持つ体がないからである。
 
 ## 積の一意性と射の積
 
 @label c5-prop-product-unique
 @style proposition
-$(P, \pi_1, \pi_2)$ と $(P', \pi'_1, \pi'_2)$ がともに $A$ と $B$ の積ならば、$\pi'_1 \circ \theta = \pi_1$ と $\pi'_2 \circ \theta = \pi_2$ を満たす同型射 $\theta \colon P \to P'$ がただ一つ存在する。
+[math: (P, \pi_1, \pi_2)] と [math: (P', \pi'_1, \pi'_2)] がともに [math: A] と [math: B] の積ならば、[math: \pi'_1 \circ \theta = \pi_1] と [math: \pi'_2 \circ \theta = \pi_2] を満たす同型射 [math: \theta \colon P \to P'] がただ一つ存在する。
 
 @style proof
-図 [ref-number c5-fig-product-unique] のように射を作る。$P'$ の普遍性を $\pi_1$, $\pi_2$ に使うと、$\pi'_i \circ \theta = \pi_i$($i = 1, 2$) を満たす $\theta \colon P \to P'$ がただ一つ得られる。同様に、$P$ の普遍性から $\pi_i \circ \theta' = \pi'_i$ を満たす $\theta' \colon P' \to P$ が得られる。このとき $\pi_i \circ (\theta' \circ \theta) = \pi'_i \circ \theta = \pi_i$ となる。ところが $\mathrm{id}_P$ も $\pi_i \circ \mathrm{id}_P = \pi_i$ を満たし、$P$ の普遍性($X = P$, $f = \pi_1$, $g = \pi_2$) によりこの条件を満たす射はただ一つなので、$\theta' \circ \theta = \mathrm{id}_P$ である。同じ議論で $\theta \circ \theta' = \mathrm{id}_{P'}$ となるから、$\theta$ は同型射である。
+図 [ref-number c5-fig-product-unique] のように射を作る。[math: P'] の普遍性を [math: \pi_1], [math: \pi_2] に使うと、[math: \pi'_i \circ \theta = \pi_i]([math: i = 1, 2]) を満たす [math: \theta \colon P \to P'] がただ一つ得られる。同様に、[math: P] の普遍性から [math: \pi_i \circ \theta' = \pi'_i] を満たす [math: \theta' \colon P' \to P] が得られる。このとき [math: \pi_i \circ (\theta' \circ \theta) = \pi'_i \circ \theta = \pi_i] となる。ところが [math: \mathrm{id}_P] も [math: \pi_i \circ \mathrm{id}_P = \pi_i] を満たし、[math: P] の普遍性([math: X = P], [math: f = \pi_1], [math: g = \pi_2]) によりこの条件を満たす射はただ一つなので、[math: \theta' \circ \theta = \mathrm{id}_P] である。同じ議論で [math: \theta \circ \theta' = \mathrm{id}_{P'}] となるから、[math: \theta] は同型射である。
 
 @label c5-fig-product-unique
+@math
 ```tikz caption="二つの積のあいだの同型" alt="上に P、下の段に A、P′、B を置き、P から A と B へ π_1 と π_2、P′ から A と B へ π′_1 と π′_2、P と P′ のあいだに互いに逆向きの射 θ と θ′ を描いた図"
 \begin{tikzcd}[column sep=large, row sep=large]
   & P \arrow[dl, "\pi_1"'] \arrow[dr, "\pi_2"] \arrow[d, shift left, "\theta"] & \\
@@ -115,42 +120,45 @@ A & P' \arrow[l, "\pi'_1"] \arrow[r, "\pi'_2"'] \arrow[u, shift left, "\theta'"]
 \end{tikzcd}
 ```
 
-この命題があるので、「$A$ と $B$ の積」を一つ選んで $A \times B$ と書き、どれを選んだかを気にせずに議論できる。圏 $\mathcal{C}$ の任意の二つの対象に積が存在するとき、$\mathcal{C}$ は[strong: 二項積を持つ]という。
+この命題があるので、「[math: A] と [math: B] の積」を一つ選んで [math: A \times B] と書き、どれを選んだかを気にせずに議論できる。圏 [math: \mathcal{C}] の任意の二つの対象に積が存在するとき、[math: \mathcal{C}] は[strong: 二項積を持つ]という。
 
-二項積を持つ圏では、射どうしの積も定まる。射 $f \colon A \to A'$ と $g \colon B \to B'$ に対し、射 $f \times g \colon A \times B \to A' \times B'$ を次の式で定める。
+二項積を持つ圏では、射どうしの積も定まる。射 [math: f \colon A \to A'] と [math: g \colon B \to B'] に対し、射 [math: f \times g \colon A \times B \to A' \times B'] を次の式で定める。
 
+@math
 ```math
 f \times g = \langle f \circ \pi_1, \, g \circ \pi_2 \rangle \label{c5-eq-arrow-product}
 ```
 
-式 [ref-number c5-eq-arrow-product] は、図 [ref-number c5-fig-arrow-product] の二つの四角形が可換になる射として $f \times g$ を定めることと同じである。$\mathbf{Set}$ では $(f \times g)(a, b) = (f(a), g(b))$ となる。
+式 [ref-number c5-eq-arrow-product] は、図 [ref-number c5-fig-arrow-product] の二つの四角形が可換になる射として [math: f \times g] を定めることと同じである。[math: \mathbf{Set}] では [math: (f \times g)(a, b) = (f(a), g(b))] となる。
 
 @label c5-fig-arrow-product
-```tikz caption="射の積 $f \times g$" alt="上の段に A、A×B、B、下の段に A′、A′×B′、B′ を並べ、上下を f、破線の f×g、g で結び、各段で中央から左右へ射影を描いた図"
+@math
+```tikz caption="射の積 [math: f \times g]" alt="上の段に A、A×B、B、下の段に A′、A′×B′、B′ を並べ、上下を f、破線の f×g、g で結び、各段で中央から左右へ射影を描いた図"
 \begin{tikzcd}[column sep=large, row sep=large]
 A \arrow[d, "f"'] & A \times B \arrow[l, "\pi_1"'] \arrow[r, "\pi_2"] \arrow[d, dashed, "f \times g"] & B \arrow[d, "g"] \\
 A' & A' \times B' \arrow[l, "\pi'_1"] \arrow[r, "\pi'_2"'] & B'
 \end{tikzcd}
 ```
 
-一意性から、$\mathrm{id}_A \times \mathrm{id}_B = \mathrm{id}_{A \times B}$ と $(f' \circ f) \times (g' \circ g) = (f' \times g') \circ (f \times g)$ が成り立つ。どちらも、両辺に射影を合成すると同じ射になることから従う。したがって、対応 $(A, B) \mapsto A \times B$ と $(f, g) \mapsto f \times g$ は、積圏からの関手 $- \times - \colon \mathcal{C} \times \mathcal{C} \to \mathcal{C}$ を定める。
+一意性から、[math: \mathrm{id}_A \times \mathrm{id}_B = \mathrm{id}_{A \times B}] と [math: (f' \circ f) \times (g' \circ g) = (f' \times g') \circ (f \times g)] が成り立つ。どちらも、両辺に射影を合成すると同じ射になることから従う。したがって、対応 [math: (A, B) \mapsto A \times B] と [math: (f, g) \mapsto f \times g] は、積圏からの関手 [math: - \times - \colon \mathcal{C} \times \mathcal{C} \to \mathcal{C}] を定める。
 
 ## 結合と単位の同型
 
-数の積では $a(bc) = (ab)c$ と $a \cdot 1 = a$ が成り立つ。圏の積では、等号の代わりに同型が成り立つ。
+数の積では [math: a(bc) = (ab)c] と [math: a \cdot 1 = a] が成り立つ。圏の積では、等号の代わりに同型が成り立つ。
 
 @label c5-prop-assoc
 @style proposition
-$\mathcal{C}$ が二項積と終対象 $1$ を持つとき、対象 $A$, $B$, $C$ について、次の同型がある。
+[math: \mathcal{C}] が二項積と終対象 [math: 1] を持つとき、対象 [math: A], [math: B], [math: C] について、次の同型がある。
 
+@math
 ```math
 A \times (B \times C) \cong (A \times B) \times C, \qquad A \times 1 \cong A, \qquad A \times B \cong B \times A \label{c5-eq-assoc-unit}
 ```
 
 @style proof
-一つ目の同型を示す。射 $X \to A \times (B \times C)$ は、式 [ref-number c5-eq-product-hom] を二度使うと、射 $X \to A$, $X \to B$, $X \to C$ の三つ組と一対一に対応する。$(A \times B) \times C$ についても同じである。具体的には、$\alpha = \langle \langle \pi_1, \pi_1 \circ \pi_2 \rangle, \pi_2 \circ \pi_2 \rangle$ と、逆向きの $\beta = \langle \pi_1 \circ \pi_1, \langle \pi_2 \circ \pi_1, \pi_2 \rangle \rangle$ をとる。$\beta \circ \alpha$ と恒等射は、$A$, $B$, $C$ への三つの射影との合成がそれぞれ等しいので、積の普遍性から一致する。$\alpha \circ \beta$ も同様である。二つ目について、$\pi_1 \colon A \times 1 \to A$ と $\langle \mathrm{id}_A, !_A \rangle \colon A \to A \times 1$ を考える。$\pi_1 \circ \langle \mathrm{id}_A, !_A \rangle = \mathrm{id}_A$ は定義から従う。また $\langle \mathrm{id}_A, !_A \rangle \circ \pi_1$ は、$\pi_1$ との合成が $\pi_1$ で、$\pi_2$ との合成が $1$ への射なので $\pi_2$ に等しい。よって恒等射に一致する。三つ目は、$\langle \pi_2, \pi_1 \rangle$ が自分自身の逆射になることからわかる。
+一つ目の同型を示す。射 [math: X \to A \times (B \times C)] は、式 [ref-number c5-eq-product-hom] を二度使うと、射 [math: X \to A], [math: X \to B], [math: X \to C] の三つ組と一対一に対応する。[math: (A \times B) \times C] についても同じである。具体的には、[math: \alpha = \langle \langle \pi_1, \pi_1 \circ \pi_2 \rangle, \pi_2 \circ \pi_2 \rangle] と、逆向きの [math: \beta = \langle \pi_1 \circ \pi_1, \langle \pi_2 \circ \pi_1, \pi_2 \rangle \rangle] をとる。[math: \beta \circ \alpha] と恒等射は、[math: A], [math: B], [math: C] への三つの射影との合成がそれぞれ等しいので、積の普遍性から一致する。[math: \alpha \circ \beta] も同様である。二つ目について、[math: \pi_1 \colon A \times 1 \to A] と [math: \langle \mathrm{id}_A, !_A \rangle \colon A \to A \times 1] を考える。[math: \pi_1 \circ \langle \mathrm{id}_A, !_A \rangle = \mathrm{id}_A] は定義から従う。また [math: \langle \mathrm{id}_A, !_A \rangle \circ \pi_1] は、[math: \pi_1] との合成が [math: \pi_1] で、[math: \pi_2] との合成が [math: 1] への射なので [math: \pi_2] に等しい。よって恒等射に一致する。三つ目は、[math: \langle \pi_2, \pi_1 \rangle] が自分自身の逆射になることからわかる。
 
-$\mathbf{Set}$ では、命題 [ref-number c5-prop-assoc] の一つ目の同型は $(a, (b, c)) \mapsto ((a, b), c)$ であり、二つ目は $(a, \ast) \mapsto a$ である。集合の直積は「本当は」結合的ではないが、括弧の付け方の違いは標準的な同型で吸収できる。
+[math: \mathbf{Set}] では、命題 [ref-number c5-prop-assoc] の一つ目の同型は [math: (a, (b, c)) \mapsto ((a, b), c)] であり、二つ目は [math: (a, \ast) \mapsto a] である。集合の直積は「本当は」結合的ではないが、括弧の付け方の違いは標準的な同型で吸収できる。
 
 ## 有限積と任意個の積
 
@@ -158,9 +166,9 @@ $\mathbf{Set}$ では、命題 [ref-number c5-prop-assoc] の一つ目の同型�
 
 @label c5-def-family-product
 @style definition
-集合 $I$ を添字とする対象の族 $(A_i)_{i \in I}$ の[strong: 積]とは、対象 $P$ と射の族 $\pi_i \colon P \to A_i$ であって、任意の対象 $X$ と射の族 $f_i \colon X \to A_i$ に対し、すべての $i$ で $\pi_i \circ u = f_i$ を満たす $u \colon X \to P$ がただ一つ存在するものをいう。$P$ を $\prod_{i \in I} A_i$ と書く。
+集合 [math: I] を添字とする対象の族 [math: (A_i)_{i \in I}] の[strong: 積]とは、対象 [math: P] と射の族 [math: \pi_i \colon P \to A_i] であって、任意の対象 [math: X] と射の族 [math: f_i \colon X \to A_i] に対し、すべての [math: i] で [math: \pi_i \circ u = f_i] を満たす [math: u \colon X \to P] がただ一つ存在するものをいう。[math: P] を [math: \prod_{i \in I} A_i] と書く。
 
-$I$ が二元集合なら二項積であり、$I$ が空集合なら条件は「任意の $X$ に対して射 $X \to P$ がただ一つ」となるので、空な族の積は終対象である。これで、終対象を「何も掛けない積」と見なせる。$\mathcal{C}$ が終対象と二項積を持てば、任意の有限な族の積を持つ。このような圏を[strong: 有限積を持つ]圏という。$\mathbf{Set}$ は任意の族の積を持ち、$\prod_{i \in I} A_i$ は $i \mapsto a_i \in A_i$ という選択の全体である。
+[math: I] が二元集合なら二項積であり、[math: I] が空集合なら条件は「任意の [math: X] に対して射 [math: X \to P] がただ一つ」となるので、空な族の積は終対象である。これで、終対象を「何も掛けない積」と見なせる。[math: \mathcal{C}] が終対象と二項積を持てば、任意の有限な族の積を持つ。このような圏を[strong: 有限積を持つ]圏という。[math: \mathbf{Set}] は任意の族の積を持ち、[math: \prod_{i \in I} A_i] は [math: i \mapsto a_i \in A_i] という選択の全体である。
 
 ## 余積
 
@@ -168,10 +176,11 @@ $I$ が二元集合なら二項積であり、$I$ が空集合なら条件は「
 
 @label c5-def-coproduct
 @style definition
-対象 $A$, $B$ の[strong: 余積]とは、対象 $A \sqcup B$ と二つの射 $\iota_1 \colon A \to A \sqcup B$, $\iota_2 \colon B \to A \sqcup B$ の組であって、任意の対象 $X$ と射 $f \colon A \to X$, $g \colon B \to X$ に対して $u \circ \iota_1 = f$ と $u \circ \iota_2 = g$ を満たす射 $u \colon A \sqcup B \to X$ がただ一つ存在するものをいう。この $u$ を $\lbrack f, g]$ と書き、$\iota_1$, $\iota_2$ を[strong: 入射]と呼ぶ。
+対象 [math: A], [math: B] の[strong: 余積]とは、対象 [math: A \sqcup B] と二つの射 [math: \iota_1 \colon A \to A \sqcup B], [math: \iota_2 \colon B \to A \sqcup B] の組であって、任意の対象 [math: X] と射 [math: f \colon A \to X], [math: g \colon B \to X] に対して [math: u \circ \iota_1 = f] と [math: u \circ \iota_2 = g] を満たす射 [math: u \colon A \sqcup B \to X] がただ一つ存在するものをいう。この [math: u] を [math: [f, g]] と書き、[math: \iota_1], [math: \iota_2] を[strong: 入射]と呼ぶ。
 
-言い換えれば、$\mathcal{C}$ の余積は $\mathcal{C}^{\mathrm{op}}$ の積である。双対原理によって、命題 [ref-number c5-prop-product-unique] から余積の同型を除く一意性が従い、空な族の余積は始対象になる。余組 $\lbrack f, g]$ が満たす等式を並べると、次のようになる。
+言い換えれば、[math: \mathcal{C}] の余積は [math: \mathcal{C}^{\mathrm{op}}] の積である。双対原理によって、命題 [ref-number c5-prop-product-unique] から余積の同型を除く一意性が従い、空な族の余積は始対象になる。余組 [math: [f, g]] が満たす等式を並べると、次のようになる。
 
+@math
 ```math
 [f, g] \circ \iota_1 = f, \qquad [f, g] \circ \iota_2 = g, \qquad [\iota_1, \iota_2] = \mathrm{id}_{A \sqcup B} \label{c5-eq-copairing}
 ```
@@ -179,6 +188,7 @@ $I$ が二元集合なら二項積であり、$I$ が空集合なら条件は「
 図 [ref-number c5-fig-coproduct] は、図 [ref-number c5-fig-product] の矢印をすべて逆にしたものである。
 
 @label c5-fig-coproduct
+@math
 ```tikz caption="余積の普遍性" alt="上の段に A、A⊔B、B を並べ、A と B から中央へ入射 ι_1 と ι_2 を描き、下の X へ A から f、B から g、A⊔B から破線の [f, g] を描いた図"
 \begin{tikzcd}[column sep=large, row sep=large]
 A \arrow[r, "\iota_1"] \arrow[dr, "f"'] & A \,⊔\, B \arrow[d, dashed, "{[f, g]}" description] & B \arrow[l, "\iota_2"'] \arrow[dl, "g"] \\
@@ -188,61 +198,63 @@ A \arrow[r, "\iota_1"] \arrow[dr, "f"'] & A \,⊔\, B \arrow[d, dashed, "{[f, g]
 
 @label c5-ex-coproduct-set
 @style example
-$\mathbf{Set}$ では、直和 $A \sqcup B = (\{1\} \times A) \cup (\{2\} \times B)$ が余積である。入射は $\iota_1(a) = (1, a)$, $\iota_2(b) = (2, b)$ であり、$\lbrack f, g]$ は $(1, a) \mapsto f(a)$, $(2, b) \mapsto g(b)$ と場合分けで定める写像である。$A$ と $B$ に共通の元があっても、印の $1$, $2$ で区別するので、$A \sqcup B$ の元の個数は $A$ と $B$ の元の個数の和になる。和集合 $A \cup B$ は、$A \cap B \ne \varnothing$ のとき余積にならない。共通の元 $c$ に $f(c)$ と $g(c)$ の二つの行き先が求められるからである。
+[math: \mathbf{Set}] では、直和 [math: A \sqcup B = (\{1\} \times A) \cup (\{2\} \times B)] が余積である。入射は [math: \iota_1(a) = (1, a)], [math: \iota_2(b) = (2, b)] であり、[math: [f, g]] は [math: (1, a) \mapsto f(a)], [math: (2, b) \mapsto g(b)] と場合分けで定める写像である。[math: A] と [math: B] に共通の元があっても、印の [math: 1], [math: 2] で区別するので、[math: A \sqcup B] の元の個数は [math: A] と [math: B] の元の個数の和になる。和集合 [math: A \cup B] は、[math: A \cap B \ne \varnothing] のとき余積にならない。共通の元 [math: c] に [math: f(c)] と [math: g(c)] の二つの行き先が求められるからである。
 
 @label c5-ex-coproduct-vect
 @style example
-$\mathbf{Vect}_K$ では、直和 $V \oplus W$ が積であると同時に余積でもある。入射は $\iota_1(v) = (v, 0)$, $\iota_2(w) = (0, w)$ であり、線形写像 $f \colon V \to U$, $g \colon W \to U$ に対して $\lbrack f, g](v, w) = f(v) + g(w)$ と定めればよい。このように積と余積が一致するのは、和をとる演算が圏の中にあるからである。$\mathbf{Ab}$ でも同じことが起こる。
+[math: \mathbf{Vect}_K] では、直和 [math: V \oplus W] が積であると同時に余積でもある。入射は [math: \iota_1(v) = (v, 0)], [math: \iota_2(w) = (0, w)] であり、線形写像 [math: f \colon V \to U], [math: g \colon W \to U] に対して [math: [f, g](v, w) = f(v) + g(w)] と定めればよい。このように積と余積が一致するのは、和をとる演算が圏の中にあるからである。[math: \mathbf{Ab}] でも同じことが起こる。
 
 @label c5-ex-coproduct-grp
 @style example
-$\mathbf{Grp}$ の余積は直積群ではなく、[strong: 自由積] $G \ast H$ と呼ばれる群である。その元は、$G$ と $H$ の元を交互に並べた語であり、直積群より格段に大きい。たとえば $\mathbb{Z} \ast \mathbb{Z}$ は二つの生成元の自由群で、可換ではない。ここでは名前を挙げるにとどめる。
+[math: \mathbf{Grp}] の余積は直積群ではなく、[strong: 自由積] [math: G \ast H] と呼ばれる群である。その元は、[math: G] と [math: H] の元を交互に並べた語であり、直積群より格段に大きい。たとえば [math: \mathbb{Z} \ast \mathbb{Z}] は二つの生成元の自由群で、可換ではない。ここでは名前を挙げるにとどめる。
 
 @label c5-ex-coproduct-poset
 @style example
-半順序集合では、余積は最小上界 $a \vee b = \sup\{a, b\}$ である。正の整数の整除関係による順序では、余積は最小公倍数 $\operatorname{lcm}(m, n)$ になる。部分集合の包含による順序では、積は共通部分、余積は和集合である。
+半順序集合では、余積は最小上界 [math: a \vee b = \sup\{a, b\}] である。正の整数の整除関係による順序では、余積は最小公倍数 [math: \operatorname{lcm}(m, n)] になる。部分集合の包含による順序では、積は共通部分、余積は和集合である。
 
 ## 分配の射
 
-積と余積の両方を持つ圏では、二つを組み合わせた射が自然に作れる。数の分配法則 $a(b + c) = ab + ac$ に対応するものである。
+積と余積の両方を持つ圏では、二つを組み合わせた射が自然に作れる。数の分配法則 [math: a(b + c) = ab + ac] に対応するものである。
 
 @label c5-prop-distributive
 @style proposition
-$\mathcal{C}$ が二項積と二項余積を持つとき、対象 $A$, $B$, $C$ について、次の標準的な射 $\delta$ がある。$\mathcal{C} = \mathbf{Set}$ では $\delta$ は同型射である。
+[math: \mathcal{C}] が二項積と二項余積を持つとき、対象 [math: A], [math: B], [math: C] について、次の標準的な射 [math: \delta] がある。[math: \mathcal{C} = \mathbf{Set}] では [math: \delta] は同型射である。
 
+@math
 ```math
 \delta = [\mathrm{id}_A \times \iota_1, \, \mathrm{id}_A \times \iota_2] \colon (A \times B) \sqcup (A \times C) \to A \times (B \sqcup C) \label{c5-eq-distributive}
 ```
 
 @style proof
-$\mathrm{id}_A \times \iota_1 \colon A \times B \to A \times (B \sqcup C)$ と $\mathrm{id}_A \times \iota_2 \colon A \times C \to A \times (B \sqcup C)$ がともに射なので、余積の普遍性から $\delta$ が定まる（図 [ref-number c5-fig-distributive]）。$\mathbf{Set}$ で $\delta$ を計算すると、$A \times B$ の側から来た $(a, b)$ は $(a, \iota_1(b))$ に、$A \times C$ の側から来た $(a, c)$ は $(a, \iota_2(c))$ に送られる。$A \times (B \sqcup C)$ の元 $(a, y)$ は、$y$ が $B$ の側の元か $C$ の側の元かのどちらか一方であるから、$\delta$ でちょうど一つの元から来る。したがって $\delta$ は全単射であり、$\mathbf{Set}$ では全単射が同型射である。
+[math: \mathrm{id}_A \times \iota_1 \colon A \times B \to A \times (B \sqcup C)] と [math: \mathrm{id}_A \times \iota_2 \colon A \times C \to A \times (B \sqcup C)] がともに射なので、余積の普遍性から [math: \delta] が定まる（図 [ref-number c5-fig-distributive]）。[math: \mathbf{Set}] で [math: \delta] を計算すると、[math: A \times B] の側から来た [math: (a, b)] は [math: (a, \iota_1(b))] に、[math: A \times C] の側から来た [math: (a, c)] は [math: (a, \iota_2(c))] に送られる。[math: A \times (B \sqcup C)] の元 [math: (a, y)] は、[math: y] が [math: B] の側の元か [math: C] の側の元かのどちらか一方であるから、[math: \delta] でちょうど一つの元から来る。したがって [math: \delta] は全単射であり、[math: \mathbf{Set}] では全単射が同型射である。
 
 @label c5-fig-distributive
-```tikz caption="分配の射 $\delta$" alt="上の段に A×B、(A×B)⊔(A×C)、A×C を並べ、両端から中央へ入射を描き、下の A×(B⊔C) へ両端から id_A×ι_1 と id_A×ι_2、中央から破線の δ を描いた図"
+@math
+```tikz caption="分配の射 [math: \delta]" alt="上の段に A×B、(A×B)⊔(A×C)、A×C を並べ、両端から中央へ入射を描き、下の A×(B⊔C) へ両端から id_A×ι_1 と id_A×ι_2、中央から破線の δ を描いた図"
 \begin{tikzcd}[column sep=normal, row sep=large]
 A \times B \arrow[r, "\iota_1"] \arrow[dr, "\mathrm{id}_A \times \iota_1"'] & (A \times B) \,⊔\, (A \times C) \arrow[d, dashed, "\delta"] & A \times C \arrow[l, "\iota_2"'] \arrow[dl, "\mathrm{id}_A \times \iota_2"] \\
   & A \times (B \,⊔\, C) &
 \end{tikzcd}
 ```
 
-一般の圏では、$\delta$ は同型とは限らない。たとえば $\mathbf{Vect}_K$ では積と余積がどちらも直和なので、$\delta$ は $(A \oplus B) \oplus (A \oplus C) \to A \oplus (B \oplus C)$ となる。左辺の次元は $2 \dim A + \dim B + \dim C$ であり、$A \ne 0$ なら右辺より大きいので、$\delta$ は同型でない。$\delta$ が常に同型になる圏を[strong: 分配的な圏]と呼ぶ。
+一般の圏では、[math: \delta] は同型とは限らない。たとえば [math: \mathbf{Vect}_K] では積と余積がどちらも直和なので、[math: \delta] は [math: (A \oplus B) \oplus (A \oplus C) \to A \oplus (B \oplus C)] となる。左辺の次元は [math: 2 \dim A + \dim B + \dim C] であり、[math: A \ne 0] なら右辺より大きいので、[math: \delta] は同型でない。[math: \delta] が常に同型になる圏を[strong: 分配的な圏]と呼ぶ。
 
 ## 演習問題
 
 @style exercise
-$\mathbf{Mon}$ と $\mathbf{Pos}$ の始対象と終対象を求めよ。それぞれ零対象かどうかも答えよ。
+[math: \mathbf{Mon}] と [math: \mathbf{Pos}] の始対象と終対象を求めよ。それぞれ零対象かどうかも答えよ。
 
 @style exercise
-対象 $A$ に対し、$A$ が終対象であることと、すべての対象 $X$ について $\operatorname{Hom}(X, A)$ が一点集合であることは同値である。このことを使って、$A \times 1 \cong A$ を式 [ref-number c5-eq-product-hom] から導け。
+対象 [math: A] に対し、[math: A] が終対象であることと、すべての対象 [math: X] について [math: \operatorname{Hom}(X, A)] が一点集合であることは同値である。このことを使って、[math: A \times 1 \cong A] を式 [ref-number c5-eq-product-hom] から導け。
 
 @style exercise
-$\mathbf{Set}$ において、$A \times \varnothing \cong \varnothing$ を示せ。また、$\mathbf{Vect}_K$ ではこれに当たる同型が何になるかを答えよ。
+[math: \mathbf{Set}] において、[math: A \times \varnothing \cong \varnothing] を示せ。また、[math: \mathbf{Vect}_K] ではこれに当たる同型が何になるかを答えよ。
 
 @style exercise
-射 $f, g \colon X \to A \times B$ について、$\pi_1 \circ f = \pi_1 \circ g$ かつ $\pi_2 \circ f = \pi_2 \circ g$ ならば $f = g$ であることを示せ。射影の組 $(\pi_1, \pi_2)$ は、この意味で「同時にモノ」である。
+射 [math: f, g \colon X \to A \times B] について、[math: \pi_1 \circ f = \pi_1 \circ g] かつ [math: \pi_2 \circ f = \pi_2 \circ g] ならば [math: f = g] であることを示せ。射影の組 [math: (\pi_1, \pi_2)] は、この意味で「同時にモノ」である。
 
 @style exercise
-$\mathbf{Top}$ の余積を求め、余積の普遍性を確かめよ。
+[math: \mathbf{Top}] の余積を求め、余積の普遍性を確かめよ。
 
 @style exercise
-$f \colon A \to A'$ と $g \colon B \to B'$ に対し、余積の射 $f \sqcup g = \lbrack \iota_1 \circ f, \iota_2 \circ g]$ を定め、$(f' \circ f) \sqcup (g' \circ g) = (f' \sqcup g') \circ (f \sqcup g)$ を示せ。
+[math: f \colon A \to A'] と [math: g \colon B \to B'] に対し、余積の射 [math: f \sqcup g = [\iota_1 \circ f, \iota_2 \circ g]] を定め、[math: (f' \circ f) \sqcup (g' \circ g) = (f' \sqcup g') \circ (f \sqcup g)] を示せ。

@@ -3,49 +3,53 @@
 
 ## 事前分布から事後分布へ
 
-ベイズ統計では、知りたい量 $\theta$ を確率変数として扱う。データを見る前の $\theta$ についての知識を確率分布 $p(\theta)$ で表し、これを[strong: 事前分布]と呼ぶ。データ $y$ が得られたら、第 [ref-number ch-prob] 章のベイズの定理によって、$\theta$ の分布を更新する。
+ベイズ統計では、知りたい量 [math: \theta] を確率変数として扱う。データを見る前の [math: \theta] についての知識を確率分布 [math: p(\theta)] で表し、これを[strong: 事前分布]と呼ぶ。データ [math: y] が得られたら、第 [ref-number ch-prob] 章のベイズの定理によって、[math: \theta] の分布を更新する。
 
 @label def-conj-posterior
 @style definition
 :::
-パラメータ $\theta$ の事前分布を $p(\theta)$、データ $y$ のモデルを $p(y \mid \theta)$ とする。$y$ を与えたときの $\theta$ の条件付き分布
+パラメータ [math: \theta] の事前分布を [math: p(\theta)]、データ [math: y] のモデルを [math: p(y \mid \theta)] とする。[math: y] を与えたときの [math: \theta] の条件付き分布
 
+@math
 ```math
 p(\theta \mid y) = \frac{p(y \mid \theta)\, p(\theta)}{p(y)}, \qquad p(y) = \int p(y \mid \theta)\, p(\theta)\, d\theta \label{eq-conj-bayes}
 ```
 
-を[strong: 事後分布]と呼ぶ。分母の $p(y)$ を[strong: 周辺尤度]または証拠と呼ぶ。
+を[strong: 事後分布]と呼ぶ。分母の [math: p(y)] を[strong: 周辺尤度]または証拠と呼ぶ。
 :::
 
-分母の $p(y)$ は $\theta$ を含まないので、$\theta$ の関数としての形を調べるだけなら省いてよい。そこで、式 [ref-number eq-conj-bayes] を比例の記号で次のように書くことが多い。
+分母の [math: p(y)] は [math: \theta] を含まないので、[math: \theta] の関数としての形を調べるだけなら省いてよい。そこで、式 [ref-number eq-conj-bayes] を比例の記号で次のように書くことが多い。
 
+@math
 ```math
 p(\theta \mid y) \propto p(y \mid \theta)\, p(\theta) \label{eq-conj-propto}
 ```
 
-式 [ref-number eq-conj-propto] は「事後は尤度と事前の積に比例する」と読む。右辺を $\theta$ について積分して $1$ になるように定数倍したものが事後分布である。この定数を求める積分は一般には難しく、第 [ref-number ch-mcmc] 章で扱う数値的な方法が必要になる。ところが、尤度と事前分布の組み合わせによっては、積分を計算しなくても事後分布の形がわかる。その代表が本章で扱う共役事前分布である。
+式 [ref-number eq-conj-propto] は「事後は尤度と事前の積に比例する」と読む。右辺を [math: \theta] について積分して [math: 1] になるように定数倍したものが事後分布である。この定数を求める積分は一般には難しく、第 [ref-number ch-mcmc] 章で扱う数値的な方法が必要になる。ところが、尤度と事前分布の組み合わせによっては、積分を計算しなくても事後分布の形がわかる。その代表が本章で扱う共役事前分布である。
 
 @label def-conj-conjugate
 @style definition
-確率モデル $p(y \mid \theta)$ に対し、分布の族 $\mathcal{F}$ が次の性質を持つとき、$\mathcal{F}$ をこのモデルの[strong: 共役事前分布族]と呼ぶ。事前分布 $p(\theta)$ が $\mathcal{F}$ に属するなら、どのデータ $y$ についても事後分布 $p(\theta \mid y)$ がふたたび $\mathcal{F}$ に属する。
+確率モデル [math: p(y \mid \theta)] に対し、分布の族 [math: \mathcal{F}] が次の性質を持つとき、[math: \mathcal{F}] をこのモデルの[strong: 共役事前分布族]と呼ぶ。事前分布 [math: p(\theta)] が [math: \mathcal{F}] に属するなら、どのデータ [math: y] についても事後分布 [math: p(\theta \mid y)] がふたたび [math: \mathcal{F}] に属する。
 
-共役な族を使うと、データによる更新は族のパラメータを書き換えるだけの操作になる。このパラメータを、モデルのパラメータ $\theta$ と区別して[strong: ハイパーパラメータ]と呼ぶ。
+共役な族を使うと、データによる更新は族のパラメータを書き換えるだけの操作になる。このパラメータを、モデルのパラメータ [math: \theta] と区別して[strong: ハイパーパラメータ]と呼ぶ。
 
 ## ベータ・二項モデル
 
-成功の確率が $\theta$ の試行を $n$ 回独立に行い、成功の回数 $y$ を数える。$y$ は二項分布 $\mathrm{Bin}(n, \theta)$ に従い、尤度は次の形をとる。
+成功の確率が [math: \theta] の試行を [math: n] 回独立に行い、成功の回数 [math: y] を数える。[math: y] は二項分布 [math: \mathrm{Bin}(n, \theta)] に従い、尤度は次の形をとる。
 
+@math
 ```math
 p(y \mid \theta) = \binom{n}{y} \theta^{y} (1 - \theta)^{n - y}, \qquad 0 \le \theta \le 1 \label{eq-conj-binom-lik}
 ```
 
-事前分布にはベータ分布 $\mathrm{Beta}(a, b)$ を選ぶ。その密度は $\theta^{a-1}(1-\theta)^{b-1}$ に比例する。
+事前分布にはベータ分布 [math: \mathrm{Beta}(a, b)] を選ぶ。その密度は [math: \theta^{a-1}(1-\theta)^{b-1}] に比例する。
 
 @label thm-conj-beta-binom
 @style theorem
 :::
-事前分布を $\theta \sim \mathrm{Beta}(a, b)$、モデルを $y \mid \theta \sim \mathrm{Bin}(n, \theta)$ とする。このとき事後分布は次のベータ分布である。
+事前分布を [math: \theta \sim \mathrm{Beta}(a, b)]、モデルを [math: y \mid \theta \sim \mathrm{Bin}(n, \theta)] とする。このとき事後分布は次のベータ分布である。
 
+@math
 ```math
 \theta \mid y \sim \mathrm{Beta}(a + y,\; b + n - y) \label{eq-conj-beta-post}
 ```
@@ -53,8 +57,9 @@ p(y \mid \theta) = \binom{n}{y} \theta^{y} (1 - \theta)^{n - y}, \qquad 0 \le \t
 
 @style proof
 :::
-式 [ref-number eq-conj-propto] に尤度 [ref-number eq-conj-binom-lik] とベータ分布の密度を代入し、$\theta$ を含まない因子を落とす。
+式 [ref-number eq-conj-propto] に尤度 [ref-number eq-conj-binom-lik] とベータ分布の密度を代入し、[math: \theta] を含まない因子を落とす。
 
+@math
 ```math
 \begin{align*}
 p(\theta \mid y) &\propto \theta^{y} (1 - \theta)^{n - y} \cdot \theta^{a - 1} (1 - \theta)^{b - 1} \\
@@ -62,19 +67,20 @@ p(\theta \mid y) &\propto \theta^{y} (1 - \theta)^{n - y} \cdot \theta^{a - 1} (
 \end{align*}
 ```
 
-右辺は $\mathrm{Beta}(a + y, b + n - y)$ の密度の $\theta$ を含む部分と一致する。密度は積分が $1$ になる定数倍で一意に決まるので、事後分布はこのベータ分布である。
+右辺は [math: \mathrm{Beta}(a + y, b + n - y)] の密度の [math: \theta] を含む部分と一致する。密度は積分が [math: 1] になる定数倍で一意に決まるので、事後分布はこのベータ分布である。
 :::
 
-定理 [ref-number thm-conj-beta-binom] は、ハイパーパラメータ $a$ と $b$ を「事前に見た成功と失敗の回数」と読むと覚えやすい。データは成功 $y$ 回と失敗 $n - y$ 回を、それぞれに足し込むだけである。
+定理 [ref-number thm-conj-beta-binom] は、ハイパーパラメータ [math: a] と [math: b] を「事前に見た成功と失敗の回数」と読むと覚えやすい。データは成功 [math: y] 回と失敗 [math: n - y] 回を、それぞれに足し込むだけである。
 
 @label ex-conj-click
 @style example
-あるウェブページで、ボタンを見た $20$ 人のうち $14$ 人がクリックした。クリックの確率 $\theta$ の事前分布を $\mathrm{Beta}(2, 2)$ とする。これは $\theta = 1/2$ のあたりをやや重く見るが、ほとんど情報を持たない分布である。定理 [ref-number thm-conj-beta-binom] より、事後分布は $\mathrm{Beta}(16, 8)$ になる。
+あるウェブページで、ボタンを見た [math: 20] 人のうち [math: 14] 人がクリックした。クリックの確率 [math: \theta] の事前分布を [math: \mathrm{Beta}(2, 2)] とする。これは [math: \theta = 1/2] のあたりをやや重く見るが、ほとんど情報を持たない分布である。定理 [ref-number thm-conj-beta-binom] より、事後分布は [math: \mathrm{Beta}(16, 8)] になる。
 
-図 [ref-number fig-conj-prior-lik-post] は、例 [ref-number ex-conj-click] の事前分布、尤度、事後分布を重ねたものである。尤度は $\theta$ の密度ではないので、面積が $1$ になるように定数倍して描いた。事後分布の山は、事前分布の中心 $0{.}5$ と尤度の山 $14/20 = 0{.}7$ の間にあり、尤度のほうにずっと近い。$20$ 回の観測が、事前分布の持つ情報（およそ $4$ 回分）よりはるかに多いからである。
+図 [ref-number fig-conj-prior-lik-post] は、例 [ref-number ex-conj-click] の事前分布、尤度、事後分布を重ねたものである。尤度は [math: \theta] の密度ではないので、面積が [math: 1] になるように定数倍して描いた。事後分布の山は、事前分布の中心 [math: 0{.}5] と尤度の山 [math: 14/20 = 0{.}7] の間にあり、尤度のほうにずっと近い。[math: 20] 回の観測が、事前分布の持つ情報（およそ [math: 4] 回分）よりはるかに多いからである。
 
 @label fig-conj-prior-lik-post
-```tikz caption="事前分布 $\mathrm{Beta}(2,2)$、正規化した尤度、事後分布 $\mathrm{Beta}(16,8)$" alt="横軸が theta、なだらかな山の事前分布と、0.7 付近に山を持つ尤度と、その少し左に山を持つ事後分布の三本の曲線"
+@math
+```tikz caption="事前分布 [math: \mathrm{Beta}(2,2)]、正規化した尤度、事後分布 [math: \mathrm{Beta}(16,8)]" alt="横軸が theta、なだらかな山の事前分布と、0.7 付近に山を持つ尤度と、その少し左に山を持つ事後分布の三本の曲線"
 \begin{axis}[xlabel=$\theta$, ylabel={密度}, xmin=0, xmax=1, ymin=0, ymax=4.8, width=11cm, height=6.5cm, xtick={0,0.2,0.4,0.6,0.8,1}, xticklabels={$0$,$0{.}2$,$0{.}4$,$0{.}6$,$0{.}8$,$1$}, ytick={0,1,2,3,4}, legend pos=north west]
 \addplot[black, densely dashed, domain=0:1, samples=60] {6*x*(1-x)};
 \addplot[red, domain=0.002:0.998, samples=150] {exp(13.609667 + 14*ln(x) + 6*ln(1-x))};
@@ -85,17 +91,19 @@ p(\theta \mid y) &\propto \theta^{y} (1 - \theta)^{n - y} \cdot \theta^{a - 1} (
 
 ## 事前分布の強さと逐次更新
 
-事前分布 $\mathrm{Beta}(a, b)$ の平均は $a/(a + b)$ であり、$a + b$ が大きいほど分布は鋭くなる。そこで $a + b$ を事前分布の[strong: 有効標本サイズ]と呼ぶことがある。事後平均は次のように書き直せる。
+事前分布 [math: \mathrm{Beta}(a, b)] の平均は [math: a/(a + b)] であり、[math: a + b] が大きいほど分布は鋭くなる。そこで [math: a + b] を事前分布の[strong: 有効標本サイズ]と呼ぶことがある。事後平均は次のように書き直せる。
 
+@math
 ```math
 \mathbb{E}[\theta \mid y] = \frac{a + y}{a + b + n} = \frac{a + b}{a + b + n} \cdot \frac{a}{a + b} + \frac{n}{a + b + n} \cdot \frac{y}{n} \label{eq-conj-weighted}
 ```
 
-式 [ref-number eq-conj-weighted] は、事後平均が事前平均 $a/(a+b)$ と標本の割合 $y/n$ の重み付き平均であることを示す。重みは事前の有効標本サイズ $a + b$ と、データの大きさ $n$ の比で決まる。$n$ が増えると重みはデータの側へ移り、事前分布の影響は薄れていく。
+式 [ref-number eq-conj-weighted] は、事後平均が事前平均 [math: a/(a+b)] と標本の割合 [math: y/n] の重み付き平均であることを示す。重みは事前の有効標本サイズ [math: a + b] と、データの大きさ [math: n] の比で決まる。[math: n] が増えると重みはデータの側へ移り、事前分布の影響は薄れていく。
 
-図 [ref-number fig-conj-strength] は、同じデータ（$20$ 回中 $14$ 回）に、中心が $0{.}5$ で強さの違う三つの事前分布を組み合わせた結果である。一様分布 $\mathrm{Beta}(1, 1)$ からは事後分布 $\mathrm{Beta}(15, 7)$ が、$\mathrm{Beta}(10, 10)$ からは $\mathrm{Beta}(24, 16)$ が、$\mathrm{Beta}(30, 30)$ からは $\mathrm{Beta}(44, 36)$ が得られる。強い事前分布ほど、事後分布を $0{.}5$ の側へ強く引き留める。
+図 [ref-number fig-conj-strength] は、同じデータ（[math: 20] 回中 [math: 14] 回）に、中心が [math: 0{.}5] で強さの違う三つの事前分布を組み合わせた結果である。一様分布 [math: \mathrm{Beta}(1, 1)] からは事後分布 [math: \mathrm{Beta}(15, 7)] が、[math: \mathrm{Beta}(10, 10)] からは [math: \mathrm{Beta}(24, 16)] が、[math: \mathrm{Beta}(30, 30)] からは [math: \mathrm{Beta}(44, 36)] が得られる。強い事前分布ほど、事後分布を [math: 0{.}5] の側へ強く引き留める。
 
 @label fig-conj-strength
+@math
 ```tikz caption="事前分布の強さの違い（左：事前分布、右：事後分布）" alt="左のパネルに一様、やや鋭い、鋭い三つの事前分布、右のパネルにそれぞれに対応する事後分布。鋭い事前分布ほど事後分布の山が 0.5 に近い"
 \begin{axis}[xlabel=$\theta$, xmin=0, xmax=1, ymin=0, ymax=10, width=6.4cm, height=5.6cm, ytick={0,2,4,6,8}, xtick={0,0.5,1}, xticklabels={$0$,$0{.}5$,$1$}, title={事前分布}]
 \addplot[black, domain=0:1, samples=2] {1};
@@ -116,29 +124,32 @@ p(\theta \mid y) &\propto \theta^{y} (1 - \theta)^{n - y} \cdot \theta^{a - 1} (
 
 @label prop-conj-sequential
 @style proposition
-データ $y_1$, $y_2$ が $\theta$ を与えたもとで条件付き独立なら、$p(\theta \mid y_1)$ を新しい事前分布として $y_2$ で更新した結果は、$p(\theta \mid y_1, y_2)$ に等しい。
+データ [math: y_1], [math: y_2] が [math: \theta] を与えたもとで条件付き独立なら、[math: p(\theta \mid y_1)] を新しい事前分布として [math: y_2] で更新した結果は、[math: p(\theta \mid y_1, y_2)] に等しい。
 
 @style proof
 :::
-条件付き独立性より $p(y_1, y_2 \mid \theta) = p(y_1 \mid \theta)\, p(y_2 \mid \theta)$ である。したがって
+条件付き独立性より [math: p(y_1, y_2 \mid \theta) = p(y_1 \mid \theta)\, p(y_2 \mid \theta)] である。したがって
 
+@math
 ```math
 p(\theta \mid y_1, y_2) \propto p(y_2 \mid \theta)\, p(y_1 \mid \theta)\, p(\theta) \propto p(y_2 \mid \theta)\, p(\theta \mid y_1)
 ```
 
-が成り立つ。最右辺は $p(\theta \mid y_1)$ を事前分布とした $y_2$ による更新の右辺そのものであり、両者は正規化の定数を除いて一致する。どちらも確率密度なので、定数も一致する。
+が成り立つ。最右辺は [math: p(\theta \mid y_1)] を事前分布とした [math: y_2] による更新の右辺そのものであり、両者は正規化の定数を除いて一致する。どちらも確率密度なので、定数も一致する。
 :::
 
-例 [ref-number ex-conj-click] の $20$ 人が、表示された順に「クリックした（$1$）」「しなかった（$0$）」を次のように記録していたとする。
+例 [ref-number ex-conj-click] の [math: 20] 人が、表示された順に「クリックした（[math: 1]）」「しなかった（[math: 0]）」を次のように記録していたとする。
 
+@math
 ```math
 1, 1, 0, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 0
 ```
 
-命題 [ref-number prop-conj-sequential] により、一人ずつ更新していけば最後には $\mathrm{Beta}(16, 8)$ に着く。図 [ref-number fig-conj-sequential] は途中の事後分布を示す。最初の数人では分布は広く、データが増えるにつれて $0{.}7$ の近くへ細く集まっていく。
+命題 [ref-number prop-conj-sequential] により、一人ずつ更新していけば最後には [math: \mathrm{Beta}(16, 8)] に着く。図 [ref-number fig-conj-sequential] は途中の事後分布を示す。最初の数人では分布は広く、データが増えるにつれて [math: 0{.}7] の近くへ細く集まっていく。
 
 @label fig-conj-sequential
-```tikz caption="逐次更新による事後分布の変化（事前分布は $\mathrm{Beta}(2,2)$）" alt="観測数 0、2、5、10、20 での事後分布。観測が増えるほど曲線は高く細くなり、山は 0.7 付近へ寄る"
+@math
+```tikz caption="逐次更新による事後分布の変化（事前分布は [math: \mathrm{Beta}(2,2)]）" alt="観測数 0、2、5、10、20 での事後分布。観測が増えるほど曲線は高く細くなり、山は 0.7 付近へ寄る"
 \begin{axis}[xlabel=$\theta$, ylabel={密度}, xmin=0, xmax=1, ymin=0, ymax=4.8, width=11cm, height=6.5cm, xtick={0,0.2,0.4,0.6,0.8,1}, xticklabels={$0$,$0{.}2$,$0{.}4$,$0{.}6$,$0{.}8$,$1$}, ytick={0,1,2,3,4}, legend pos=north west]
 \addplot[black, densely dotted, domain=0:1, samples=60] {6*x*(1-x)};
 \addplot[brown!70!black, densely dashed, domain=0:1, samples=80] {exp(2.995732 + 3*ln(x+0.000001) + 1*ln(1-x+0.000001))};
@@ -151,24 +162,26 @@ p(\theta \mid y_1, y_2) \propto p(y_2 \mid \theta)\, p(y_1 \mid \theta)\, p(\the
 
 ## ガンマ・ポアソンモデル
 
-一定の時間に起こる出来事の回数は、ポアソン分布 $\mathrm{Pois}(\lambda)$ で表すことが多い。ある窓口に一日にかかってくる問い合わせの件数を $12$ 日間数え、次のデータを得たとする。
+一定の時間に起こる出来事の回数は、ポアソン分布 [math: \mathrm{Pois}(\lambda)] で表すことが多い。ある窓口に一日にかかってくる問い合わせの件数を [math: 12] 日間数え、次のデータを得たとする。
 
+@math
 ```math
 y = (2, 2, 7, 2, 5, 6, 3, 3, 4, 2, 5, 3), \qquad n = 12, \qquad \sum_{i=1}^{12} y_i = 44 \label{eq-conj-counts}
 ```
 
-$y_1, \ldots, y_n$ が独立に $\mathrm{Pois}(\lambda)$ に従うとき、尤度は $\lambda$ の関数として $\lambda^{\sum y_i} e^{-n\lambda}$ に比例する。この形はガンマ分布の密度と同じ形をしている。ここでガンマ分布 $\mathrm{Gamma}(\alpha, \beta)$ は、形状 $\alpha$ と率 $\beta$ を持ち、密度が $\lambda^{\alpha - 1} e^{-\beta\lambda}$ に比例する分布とする。
+[math: y_1, \ldots, y_n] が独立に [math: \mathrm{Pois}(\lambda)] に従うとき、尤度は [math: \lambda] の関数として [math: \lambda^{\sum y_i} e^{-n\lambda}] に比例する。この形はガンマ分布の密度と同じ形をしている。ここでガンマ分布 [math: \mathrm{Gamma}(\alpha, \beta)] は、形状 [math: \alpha] と率 [math: \beta] を持ち、密度が [math: \lambda^{\alpha - 1} e^{-\beta\lambda}] に比例する分布とする。
 
 @label thm-conj-gamma-pois
 @style theorem
-事前分布を $\lambda \sim \mathrm{Gamma}(\alpha, \beta)$ とし、$y_1, \ldots, y_n$ が $\lambda$ を与えたもとで独立に $\mathrm{Pois}(\lambda)$ に従うとする。このとき事後分布は $\mathrm{Gamma}(\alpha + \sum_{i} y_i,\ \beta + n)$ である。
+事前分布を [math: \lambda \sim \mathrm{Gamma}(\alpha, \beta)] とし、[math: y_1, \ldots, y_n] が [math: \lambda] を与えたもとで独立に [math: \mathrm{Pois}(\lambda)] に従うとする。このとき事後分布は [math: \mathrm{Gamma}(\alpha + \sum_{i} y_i,\ \beta + n)] である。
 
 @style proof
-事後分布の密度は $\lambda^{\sum y_i} e^{-n\lambda} \cdot \lambda^{\alpha - 1} e^{-\beta\lambda} = \lambda^{\alpha + \sum y_i - 1} e^{-(\beta + n)\lambda}$ に比例する。これは主張のガンマ分布の密度の $\lambda$ を含む部分であり、定理 [ref-number thm-conj-beta-binom] の証明と同じ理由で事後分布はこの分布に一致する。
+事後分布の密度は [math: \lambda^{\sum y_i} e^{-n\lambda} \cdot \lambda^{\alpha - 1} e^{-\beta\lambda} = \lambda^{\alpha + \sum y_i - 1} e^{-(\beta + n)\lambda}] に比例する。これは主張のガンマ分布の密度の [math: \lambda] を含む部分であり、定理 [ref-number thm-conj-beta-binom] の証明と同じ理由で事後分布はこの分布に一致する。
 
-ここでも $\alpha$ と $\beta$ には「事前に $\beta$ 日観測して合計 $\alpha$ 件を見た」という読みがある。事前分布 $\mathrm{Gamma}(2, 1)$ は、平均 $2$ 件で、一日分の観測に相当する弱い情報を表す。式 [ref-number eq-conj-counts] のデータで更新すると、事後分布は $\mathrm{Gamma}(46, 13)$ になる。事後平均は $46/13 \approx 3{.}54$、事後標準偏差は $\sqrt{46}/13 \approx 0{.}52$ である。標本平均 $44/12 \approx 3{.}67$ よりわずかに小さいのは、事前平均 $2$ に引かれたためである。
+ここでも [math: \alpha] と [math: \beta] には「事前に [math: \beta] 日観測して合計 [math: \alpha] 件を見た」という読みがある。事前分布 [math: \mathrm{Gamma}(2, 1)] は、平均 [math: 2] 件で、一日分の観測に相当する弱い情報を表す。式 [ref-number eq-conj-counts] のデータで更新すると、事後分布は [math: \mathrm{Gamma}(46, 13)] になる。事後平均は [math: 46/13 \approx 3{.}54]、事後標準偏差は [math: \sqrt{46}/13 \approx 0{.}52] である。標本平均 [math: 44/12 \approx 3{.}67] よりわずかに小さいのは、事前平均 [math: 2] に引かれたためである。
 
 @label fig-conj-gamma
+@math
 ```tikz caption="ガンマ・ポアソンモデルの事前分布、尤度、事後分布" alt="横軸 lambda。0 から右へ長く裾を引く事前分布と、3.7 付近の尤度と、3.5 付近の事後分布"
 \begin{axis}[xlabel=$\lambda$, ylabel={密度}, xmin=0, xmax=7, ymin=0, ymax=0.9, width=11cm, height=6cm, xtick={0,1,2,3,4,5,6,7}, ytick={0,0.2,0.4,0.6,0.8}, yticklabels={$0$,$0{.}2$,$0{.}4$,$0{.}6$,$0{.}8$}, legend pos=north east]
 \addplot[black, densely dashed, domain=0:7, samples=80] {x*exp(-x)};
@@ -180,13 +193,14 @@ $y_1, \ldots, y_n$ が独立に $\mathrm{Pois}(\lambda)$ に従うとき、尤�
 
 ## 正規・正規モデル
 
-測定の誤差がよくわかっている装置で、ある量 $\mu$ を $n$ 回測ることを考える。測定値 $y_1, \ldots, y_n$ は独立に $\mathcal{N}(\mu, \sigma^2)$ に従い、$\sigma^2$ は既知とする。正規分布の計算では、分散の逆数である[strong: 精度]を使うと式が簡単になる。
+測定の誤差がよくわかっている装置で、ある量 [math: \mu] を [math: n] 回測ることを考える。測定値 [math: y_1, \ldots, y_n] は独立に [math: \mathcal{N}(\mu, \sigma^2)] に従い、[math: \sigma^2] は既知とする。正規分布の計算では、分散の逆数である[strong: 精度]を使うと式が簡単になる。
 
 @label thm-conj-normal
 @style theorem
 :::
-事前分布を $\mu \sim \mathcal{N}(\mu_0, \tau_0^2)$ とし、$y_1, \ldots, y_n$ が $\mu$ を与えたもとで独立に $\mathcal{N}(\mu, \sigma^2)$ に従うとする。$\sigma^2$ が既知なら、事後分布は $\mathcal{N}(\mu_n, \tau_n^2)$ であり、
+事前分布を [math: \mu \sim \mathcal{N}(\mu_0, \tau_0^2)] とし、[math: y_1, \ldots, y_n] が [math: \mu] を与えたもとで独立に [math: \mathcal{N}(\mu, \sigma^2)] に従うとする。[math: \sigma^2] が既知なら、事後分布は [math: \mathcal{N}(\mu_n, \tau_n^2)] であり、
 
+@math
 ```math
 \begin{align}
 \frac{1}{\tau_n^2} &= \frac{1}{\tau_0^2} + \frac{n}{\sigma^2} \label{eq-conj-normal-prec} \\
@@ -194,36 +208,39 @@ $y_1, \ldots, y_n$ が独立に $\mathrm{Pois}(\lambda)$ に従うとき、尤�
 \end{align}
 ```
 
-である。ここで $\bar{y}$ は標本平均である。
+である。ここで [math: \bar{y}] は標本平均である。
 :::
 
 @style proof
 :::
-対数事後密度は、$\mu$ によらない定数を除いて次のようになる。
+対数事後密度は、[math: \mu] によらない定数を除いて次のようになる。
 
+@math
 ```math
 \log p(\mu \mid y) = -\frac{(\mu - \mu_0)^2}{2\tau_0^2} - \sum_{i=1}^{n} \frac{(y_i - \mu)^2}{2\sigma^2} + \text{const}
 ```
 
-右辺は $\mu$ の二次式で、$\mu^2$ の係数は $-\tfrac{1}{2}(1/\tau_0^2 + n/\sigma^2)$、$\mu$ の係数は $\mu_0/\tau_0^2 + n\bar{y}/\sigma^2$ である。平方完成すると、$-(\mu - \mu_n)^2 / (2\tau_n^2)$ に定数を加えた形になり、$\tau_n^2$ と $\mu_n$ は式 [ref-number eq-conj-normal-prec] と式 [ref-number eq-conj-normal-mean] で与えられる。指数が $\mu$ の二次式で表される密度は正規分布なので、主張が従う。
+右辺は [math: \mu] の二次式で、[math: \mu^2] の係数は [math: -\tfrac{1}{2}(1/\tau_0^2 + n/\sigma^2)]、[math: \mu] の係数は [math: \mu_0/\tau_0^2 + n\bar{y}/\sigma^2] である。平方完成すると、[math: -(\mu - \mu_n)^2 / (2\tau_n^2)] に定数を加えた形になり、[math: \tau_n^2] と [math: \mu_n] は式 [ref-number eq-conj-normal-prec] と式 [ref-number eq-conj-normal-mean] で与えられる。指数が [math: \mu] の二次式で表される密度は正規分布なので、主張が従う。
 :::
 
-式 [ref-number eq-conj-normal-prec] は「事後の精度は、事前の精度とデータの精度の和」と読める。式 [ref-number eq-conj-normal-mean] は、事後平均が $\mu_0$ と $\bar{y}$ を精度で重み付けた平均であることを示す。式 [ref-number eq-conj-weighted] と同じ構造である。
+式 [ref-number eq-conj-normal-prec] は「事後の精度は、事前の精度とデータの精度の和」と読める。式 [ref-number eq-conj-normal-mean] は、事後平均が [math: \mu_0] と [math: \bar{y}] を精度で重み付けた平均であることを示す。式 [ref-number eq-conj-weighted] と同じ構造である。
 
 @label ex-conj-normal
 @style example
 :::
-ある部品の長さ $\mu$（単位 mm）について、過去の製品から $\mu \sim \mathcal{N}(50, 10^2)$ という事前分布を置く。測定誤差の標準偏差は $\sigma = 8$ と分かっている。$5$ 回測ったところ、平均は $\bar{y} = 58$ であった。事前の精度は $1/100 = 0{.}01$、データの精度は $5/64 \approx 0{.}0781$ である。
+ある部品の長さ [math: \mu]（単位 mm）について、過去の製品から [math: \mu \sim \mathcal{N}(50, 10^2)] という事前分布を置く。測定誤差の標準偏差は [math: \sigma = 8] と分かっている。[math: 5] 回測ったところ、平均は [math: \bar{y} = 58] であった。事前の精度は [math: 1/100 = 0{.}01]、データの精度は [math: 5/64 \approx 0{.}0781] である。
 
+@math
 ```math
 \tau_n^2 = \frac{1}{0{.}01 + 0{.}078125} \approx 11{.}35, \qquad \mu_n \approx 11{.}35 \times (0{.}5 + 4{.}531) \approx 57{.}09
 ```
 
-事後分布は平均およそ $57{.}1$、標準偏差およそ $3{.}37$ の正規分布である。データの精度が事前の精度のおよそ $8$ 倍あるので、事後平均は $\bar{y}$ の近くに来る。
+事後分布は平均およそ [math: 57{.}1]、標準偏差およそ [math: 3{.}37] の正規分布である。データの精度が事前の精度のおよそ [math: 8] 倍あるので、事後平均は [math: \bar{y}] の近くに来る。
 :::
 
 @label fig-conj-normal
-```tikz caption="正規・正規モデル：事前分布 $\mathcal{N}(50, 10^2)$、尤度、事後分布" alt="横軸 mu。50 を中心とする幅の広い事前分布、58 を中心とする尤度、57 付近を中心とする最も鋭い事後分布"
+@math
+```tikz caption="正規・正規モデル：事前分布 [math: \mathcal{N}(50, 10^2)]、尤度、事後分布" alt="横軸 mu。50 を中心とする幅の広い事前分布、58 を中心とする尤度、57 付近を中心とする最も鋭い事後分布"
 \begin{axis}[xlabel=$\mu$, ylabel={密度}, xmin=20, xmax=80, ymin=0, ymax=0.13, width=11cm, height=6cm, xtick={20,30,40,50,60,70,80}, ytick={0,0.04,0.08,0.12}, yticklabels={$0$,$0{.}04$,$0{.}08$,$0{.}12$}, legend pos=north west]
 \addplot[black, densely dashed, domain=20:80, samples=100] {exp(-(x-50)^2/200)/(10*sqrt(2*pi))};
 \addplot[red, domain=20:80, samples=150] {exp(-(x-58)^2/(2*12.8))/(sqrt(12.8)*sqrt(2*pi))};
@@ -232,34 +249,36 @@ $y_1, \ldots, y_n$ が独立に $\mathrm{Pois}(\lambda)$ に従うとき、尤�
 \end{axis}
 ```
 
-事前分布の分散を $\tau_0^2 \to \infty$ とすると、式 [ref-number eq-conj-normal-prec] と式 [ref-number eq-conj-normal-mean] は $\tau_n^2 = \sigma^2/n$、$\mu_n = \bar{y}$ に近づく。このとき事後分布は $\mathcal{N}(\bar{y}, \sigma^2/n)$ であり、頻度論で見慣れた標本平均の分布と同じ形になる。この一致については第 [ref-number ch-freq] 章でもう一度触れる。
+事前分布の分散を [math: \tau_0^2 \to \infty] とすると、式 [ref-number eq-conj-normal-prec] と式 [ref-number eq-conj-normal-mean] は [math: \tau_n^2 = \sigma^2/n]、[math: \mu_n = \bar{y}] に近づく。このとき事後分布は [math: \mathcal{N}(\bar{y}, \sigma^2/n)] であり、頻度論で見慣れた標本平均の分布と同じ形になる。この一致については第 [ref-number ch-freq] 章でもう一度触れる。
 
 ## 無情報事前分布とジェフリーズ事前分布
 
-事前の知識がほとんどないとき、できるだけ「何も言わない」事前分布を使いたくなる。$\theta \in \lbrack 0, 1]$ なら一様分布 $\mathrm{Beta}(1, 1)$ が素直な候補である。しかし「一様」はパラメータの取り方に依存する。たとえば対数オッズ $\phi = \log\{\theta/(1 - \theta)\}$ に変数を変えると、$\theta$ の一様分布は $\phi$ の一様分布にはならない。
+事前の知識がほとんどないとき、できるだけ「何も言わない」事前分布を使いたくなる。[math: \theta \in [0, 1]] なら一様分布 [math: \mathrm{Beta}(1, 1)] が素直な候補である。しかし「一様」はパラメータの取り方に依存する。たとえば対数オッズ [math: \phi = \log\{\theta/(1 - \theta)\}] に変数を変えると、[math: \theta] の一様分布は [math: \phi] の一様分布にはならない。
 
-この問題への一つの答えが、フィッシャー情報量 $I(\theta)$ を使うジェフリーズの事前分布である。
+この問題への一つの答えが、フィッシャー情報量 [math: I(\theta)] を使うジェフリーズの事前分布である。
 
 @label def-conj-jeffreys
 @style definition
 :::
-一つのパラメータ $\theta$ を持つモデルのフィッシャー情報量を $I(\theta)$ とする。次の事前分布を[strong: ジェフリーズ事前分布]と呼ぶ。
+一つのパラメータ [math: \theta] を持つモデルのフィッシャー情報量を [math: I(\theta)] とする。次の事前分布を[strong: ジェフリーズ事前分布]と呼ぶ。
 
+@math
 ```math
 p_{\mathrm{J}}(\theta) \propto \sqrt{I(\theta)} \label{eq-conj-jeffreys}
 ```
 :::
 
-ジェフリーズ事前分布は、パラメータを単調な変換 $\phi = h(\theta)$ で取り替えても、変換後のモデルで同じ規則から作った事前分布と一致する。フィッシャー情報量が $I_\phi(\phi) = I(\theta)\, (d\theta/d\phi)^2$ と変わるので、$\sqrt{I}$ はちょうど変数変換のヤコビアン $\lvert d\theta/d\phi \rvert$ を一つ受け取るからである。
+ジェフリーズ事前分布は、パラメータを単調な変換 [math: \phi = h(\theta)] で取り替えても、変換後のモデルで同じ規則から作った事前分布と一致する。フィッシャー情報量が [math: I_\phi(\phi) = I(\theta)\, (d\theta/d\phi)^2] と変わるので、[math: \sqrt{I}] はちょうど変数変換のヤコビアン [math: \lvert d\theta/d\phi \rvert] を一つ受け取るからである。
 
 @label ex-conj-jeffreys-binom
 @style example
-二項モデルでは $I(\theta) = n / \{\theta(1 - \theta)\}$ なので、ジェフリーズ事前分布は $\theta^{-1/2}(1 - \theta)^{-1/2}$ に比例し、$\mathrm{Beta}(\tfrac{1}{2}, \tfrac{1}{2})$ になる。ポアソンモデルでは $I(\lambda) = n/\lambda$ なので、$p_{\mathrm{J}}(\lambda) \propto \lambda^{-1/2}$ である。こちらは $(0, \infty)$ で積分が発散する。
+二項モデルでは [math: I(\theta) = n / \{\theta(1 - \theta)\}] なので、ジェフリーズ事前分布は [math: \theta^{-1/2}(1 - \theta)^{-1/2}] に比例し、[math: \mathrm{Beta}(\tfrac{1}{2}, \tfrac{1}{2})] になる。ポアソンモデルでは [math: I(\lambda) = n/\lambda] なので、[math: p_{\mathrm{J}}(\lambda) \propto \lambda^{-1/2}] である。こちらは [math: (0, \infty)] で積分が発散する。
 
-例 [ref-number ex-conj-jeffreys-binom] のポアソンの場合のように、積分が有限にならない事前分布を[strong: 非正則事前分布]と呼ぶ。非正則事前分布でも、事後分布が正則（積分が有限）になれば推論に使える。$\lambda^{-1/2}$ と一つ以上の観測からは $\mathrm{Gamma}(\tfrac{1}{2} + \sum y_i, n)$ が得られ、これは正則である。ただし事後分布の正則性はいつも成り立つとは限らないので、使うたびに確かめる必要がある。
+例 [ref-number ex-conj-jeffreys-binom] のポアソンの場合のように、積分が有限にならない事前分布を[strong: 非正則事前分布]と呼ぶ。非正則事前分布でも、事後分布が正則（積分が有限）になれば推論に使える。[math: \lambda^{-1/2}] と一つ以上の観測からは [math: \mathrm{Gamma}(\tfrac{1}{2} + \sum y_i, n)] が得られ、これは正則である。ただし事後分布の正則性はいつも成り立つとは限らないので、使うたびに確かめる必要がある。
 
 @label fig-conj-jeffreys
-```tikz caption="二項モデルの一様事前分布とジェフリーズ事前分布 $\mathrm{Beta}(\tfrac{1}{2}, \tfrac{1}{2})$" alt="水平な一様分布の線と、両端で高く上がる U 字形のジェフリーズ事前分布"
+@math
+```tikz caption="二項モデルの一様事前分布とジェフリーズ事前分布 [math: \mathrm{Beta}(\tfrac{1}{2}, \tfrac{1}{2})]" alt="水平な一様分布の線と、両端で高く上がる U 字形のジェフリーズ事前分布"
 \begin{axis}[xlabel=$\theta$, ylabel={密度}, xmin=0, xmax=1, ymin=0, ymax=3.2, width=9cm, height=5.5cm, xtick={0,0.25,0.5,0.75,1}, xticklabels={$0$,$0{.}25$,$0{.}5$,$0{.}75$,$1$}, ytick={0,1,2,3}, legend pos=outer north east]
 \addplot[black, densely dashed, domain=0:1, samples=2] {1};
 \addplot[blue, thick, domain=0.01:0.99, samples=150] {1/(pi*sqrt(x*(1-x)))};
@@ -267,31 +286,31 @@ p_{\mathrm{J}}(\theta) \propto \sqrt{I(\theta)} \label{eq-conj-jeffreys}
 \end{axis}
 ```
 
-図 [ref-number fig-conj-jeffreys] のとおり、ジェフリーズ事前分布は両端に重みを置く。それでも有効標本サイズは $1$ にすぎず、$n = 20$ のデータの前ではほとんど効かない。$14/20$ のデータからは事後分布 $\mathrm{Beta}(14{.}5, 6{.}5)$ が得られ、平均は $0{.}690$ である。一様事前分布からの $\mathrm{Beta}(15, 7)$ の平均 $0{.}682$ と大差はない。
+図 [ref-number fig-conj-jeffreys] のとおり、ジェフリーズ事前分布は両端に重みを置く。それでも有効標本サイズは [math: 1] にすぎず、[math: n = 20] のデータの前ではほとんど効かない。[math: 14/20] のデータからは事後分布 [math: \mathrm{Beta}(14{.}5, 6{.}5)] が得られ、平均は [math: 0{.}690] である。一様事前分布からの [math: \mathrm{Beta}(15, 7)] の平均 [math: 0{.}682] と大差はない。
 
 ## 共役な組の一覧
 
-表 [ref-number tab-conj-pairs] に、本章で扱った共役な組と、よく使われるいくつかの組をまとめる。どの組でも、更新は十分統計量をハイパーパラメータに足し込む形をとる。各分布の密度は付録（第 [ref-number ch-app] 章）にまとめてある。表では、観測の個数を $n$、観測の和を $s = \sum_i y_i$ と書く。
+表 [ref-number tab-conj-pairs] に、本章で扱った共役な組と、よく使われるいくつかの組をまとめる。どの組でも、更新は十分統計量をハイパーパラメータに足し込む形をとる。各分布の密度は付録（第 [ref-number ch-app] 章）にまとめてある。表では、観測の個数を [math: n]、観測の和を [math: s = \sum_i y_i] と書く。
 
 @label tab-conj-pairs
 @caption 代表的な共役事前分布
 | モデル | 事前分布 | 事後分布 |
 |:---|:---|:---|
-| $\mathrm{Bern}(\theta)$、$\mathrm{Bin}(m, \theta)$ | $\mathrm{Beta}(a, b)$ | $\mathrm{Beta}(a + s,\ b + nm - s)$ |
-| $\mathrm{Pois}(\lambda)$ | $\mathrm{Gamma}(\alpha, \beta)$ | $\mathrm{Gamma}(\alpha + s,\ \beta + n)$ |
-| $\mathrm{Exp}(\lambda)$ | $\mathrm{Gamma}(\alpha, \beta)$ | $\mathrm{Gamma}(\alpha + n,\ \beta + s)$ |
-| $\mathcal{N}(\mu, \sigma^2)$、$\sigma^2$ 既知 | $\mathcal{N}(\mu_0, \tau_0^2)$ | $\mathcal{N}(\mu_n, \tau_n^2)$ |
-| $\mathcal{N}(\mu, \sigma^2)$、$\mu$ 既知 | $\mathrm{InvGamma}(\alpha, \beta)$ | $\mathrm{InvGamma}(\alpha + \tfrac{n}{2},\ \beta + \tfrac{1}{2}\sum_i (y_i - \mu)^2)$ |
-| $\mathrm{Mult}(\boldsymbol{\pi})$ | $\mathrm{Dir}(\boldsymbol{\alpha})$ | $\mathrm{Dir}(\boldsymbol{\alpha} + \mathbf{c})$、$\mathbf{c}$ は各カテゴリの度数 |
+| [math: \mathrm{Bern}(\theta)]、[math: \mathrm{Bin}(m, \theta)] | [math: \mathrm{Beta}(a, b)] | [math: \mathrm{Beta}(a + s,\ b + nm - s)] |
+| [math: \mathrm{Pois}(\lambda)] | [math: \mathrm{Gamma}(\alpha, \beta)] | [math: \mathrm{Gamma}(\alpha + s,\ \beta + n)] |
+| [math: \mathrm{Exp}(\lambda)] | [math: \mathrm{Gamma}(\alpha, \beta)] | [math: \mathrm{Gamma}(\alpha + n,\ \beta + s)] |
+| [math: \mathcal{N}(\mu, \sigma^2)]、[math: \sigma^2] 既知 | [math: \mathcal{N}(\mu_0, \tau_0^2)] | [math: \mathcal{N}(\mu_n, \tau_n^2)] |
+| [math: \mathcal{N}(\mu, \sigma^2)]、[math: \mu] 既知 | [math: \mathrm{InvGamma}(\alpha, \beta)] | [math: \mathrm{InvGamma}(\alpha + \tfrac{n}{2},\ \beta + \tfrac{1}{2}\sum_i (y_i - \mu)^2)] |
+| [math: \mathrm{Mult}(\boldsymbol{\pi})] | [math: \mathrm{Dir}(\boldsymbol{\alpha})] | [math: \mathrm{Dir}(\boldsymbol{\alpha} + \mathbf{c})]、[math: \mathbf{c}] は各カテゴリの度数 |
 
 共役事前分布は計算の便利さで選ばれた族であり、それ自体に特別な正しさがあるわけではない。事前の知識が共役な族でうまく表せないときは、族にこだわらずに事前分布を選び、事後分布は数値計算で求めればよい。
 
 ## 演習問題
 
-+ 事前分布 $\mathrm{Beta}(1, 1)$ のもとで、$10$ 回の試行で $0$ 回成功した。事後分布と事後平均を求めよ。最尤推定値 $0$ と比べて何がいえるか。
-+ 式 [ref-number eq-conj-weighted] を、事前分布 $\mathrm{Beta}(a, b)$ の平均と分散 $ab/\{(a+b)^2(a+b+1)\}$ を使って確かめよ。事後分散が事前分散より大きくなるデータはありうるか。
-+ 指数分布 $\mathrm{Exp}(\lambda)$（密度 $\lambda e^{-\lambda y}$）のモデルで、ガンマ分布が共役事前分布であることを示し、表 [ref-number tab-conj-pairs] の更新式を導け。
-+ 例 [ref-number ex-conj-normal] で、測定を何回すれば事後標準偏差が $2$ mm 以下になるか。
-+ 平均 $\mu$ が既知の正規モデルで、精度 $\kappa = 1/\sigma^2$ にガンマ分布 $\mathrm{Gamma}(\alpha, \beta)$ を置くと、事後分布が $\mathrm{Gamma}(\alpha + n/2, \beta + \tfrac{1}{2}\sum_i (y_i - \mu)^2)$ になることを示せ。
-+ ポアソンモデルのジェフリーズ事前分布 $\lambda^{-1/2}$ を、フィッシャー情報量から導け。観測がすべて $0$ のとき事後分布は正則か。
-+ 二項モデルで、対数オッズ $\phi$ に一様な非正則事前分布を置くと、$\theta$ の事前分布はどうなるか。この事前分布のもとで $y = 0$ を観測すると何が起こるか。
++ 事前分布 [math: \mathrm{Beta}(1, 1)] のもとで、[math: 10] 回の試行で [math: 0] 回成功した。事後分布と事後平均を求めよ。最尤推定値 [math: 0] と比べて何がいえるか。
++ 式 [ref-number eq-conj-weighted] を、事前分布 [math: \mathrm{Beta}(a, b)] の平均と分散 [math: ab/\{(a+b)^2(a+b+1)\}] を使って確かめよ。事後分散が事前分散より大きくなるデータはありうるか。
++ 指数分布 [math: \mathrm{Exp}(\lambda)]（密度 [math: \lambda e^{-\lambda y}]）のモデルで、ガンマ分布が共役事前分布であることを示し、表 [ref-number tab-conj-pairs] の更新式を導け。
++ 例 [ref-number ex-conj-normal] で、測定を何回すれば事後標準偏差が [math: 2] mm 以下になるか。
++ 平均 [math: \mu] が既知の正規モデルで、精度 [math: \kappa = 1/\sigma^2] にガンマ分布 [math: \mathrm{Gamma}(\alpha, \beta)] を置くと、事後分布が [math: \mathrm{Gamma}(\alpha + n/2, \beta + \tfrac{1}{2}\sum_i (y_i - \mu)^2)] になることを示せ。
++ ポアソンモデルのジェフリーズ事前分布 [math: \lambda^{-1/2}] を、フィッシャー情報量から導け。観測がすべて [math: 0] のとき事後分布は正則か。
++ 二項モデルで、対数オッズ [math: \phi] に一様な非正則事前分布を置くと、[math: \theta] の事前分布はどうなるか。この事前分布のもとで [math: y = 0] を観測すると何が起こるか。

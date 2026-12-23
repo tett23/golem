@@ -123,6 +123,3 @@ date = 2026-12-23
 paragraph-separator = "blank-line"
 
 [targets.pdf]
-
-[syntax]
-math = true

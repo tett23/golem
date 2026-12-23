@@ -3,10 +3,11 @@
 
 ## 線形回帰のモデル
 
-説明変数 $x$ から応答 $y$ を予測する問題を考える。もっとも単純な模型は、$y$ が $x$ の一次式のまわりに正規分布の誤差をもって散らばるというものである。この章では、その係数を確率変数として扱い、データから事後分布を求める。第 [ref-number ch-conj] 章で調べた正規分布の共役性が、ベクトルの形でそのまま働くことがわかる。
+説明変数 [math: x] から応答 [math: y] を予測する問題を考える。もっとも単純な模型は、[math: y] が [math: x] の一次式のまわりに正規分布の誤差をもって散らばるというものである。この章では、その係数を確率変数として扱い、データから事後分布を求める。第 [ref-number ch-conj] 章で調べた正規分布の共役性が、ベクトルの形でそのまま働くことがわかる。
 
-$n$ 組の観測 $(x_1, y_1), \ldots, (x_n, y_n)$ に対し、応答を縦に並べたベクトルを $\mathbf{y}$、各行が一つの観測の説明変数からなる行列を $X$ と書く。切片と傾きをもつ直線の模型では、$X$ は次の形の $n \times 2$ 行列である。
+[math: n] 組の観測 [math: (x_1, y_1), \ldots, (x_n, y_n)] に対し、応答を縦に並べたベクトルを [math: \mathbf{y}]、各行が一つの観測の説明変数からなる行列を [math: X] と書く。切片と傾きをもつ直線の模型では、[math: X] は次の形の [math: n \times 2] 行列である。
 
+@math
 ```math
 X = \begin{pmatrix} 1 & x_1 \\ 1 & x_2 \\ \vdots & \vdots \\ 1 & x_n \end{pmatrix}, \qquad
 \mathbf{y} = \begin{pmatrix} y_1 \\ y_2 \\ \vdots \\ y_n \end{pmatrix}, \qquad
@@ -15,27 +16,29 @@ X = \begin{pmatrix} 1 & x_1 \\ 1 & x_2 \\ \vdots & \vdots \\ 1 & x_n \end{pmatri
 
 @label def-reg-model
 @style definition
-係数 $\boldsymbol{\beta} \in \mathbb{R}^d$ と誤差の分散 $\sigma^2 > 0$ に対し、$\mathbf{y} = X\boldsymbol{\beta} + \boldsymbol{\varepsilon}$、$\boldsymbol{\varepsilon} \sim \mathcal{N}(\mathbf{0}, \sigma^2 I_n)$ で定まる確率模型を[strong: 正規線形回帰模型]という。ここで $X$ は $n \times d$ の既知の行列であり、計画行列と呼ばれる。
+係数 [math: \boldsymbol{\beta} \in \mathbb{R}^d] と誤差の分散 [math: \sigma^2 > 0] に対し、[math: \mathbf{y} = X\boldsymbol{\beta} + \boldsymbol{\varepsilon}]、[math: \boldsymbol{\varepsilon} \sim \mathcal{N}(\mathbf{0}, \sigma^2 I_n)] で定まる確率模型を[strong: 正規線形回帰模型]という。ここで [math: X] は [math: n \times d] の既知の行列であり、計画行列と呼ばれる。
 
-誤差が独立に同じ正規分布に従うので、尤度は $n$ 個の正規密度の積になり、指数の部分は残差の平方和にまとまる。
+誤差が独立に同じ正規分布に従うので、尤度は [math: n] 個の正規密度の積になり、指数の部分は残差の平方和にまとまる。
 
+@math
 ```math
 p(\mathbf{y} \mid \boldsymbol{\beta}) = (2\pi\sigma^2)^{-n/2} \exp\left( -\frac{1}{2\sigma^2} \lVert \mathbf{y} - X\boldsymbol{\beta} \rVert^2 \right) \label{eq-reg-lik}
 ```
 
-尤度を最大にする $\boldsymbol{\beta}$ は残差の平方和を最小にするものであり、$X^\top X$ が正則なら最小二乗推定量 $\hat{\boldsymbol{\beta}} = (X^\top X)^{-1} X^\top \mathbf{y}$ に一致する。最尤法の考え方は第 [ref-number ch-lik] 章で扱った。ベイズの立場では、この一点だけを答えにせず、$\boldsymbol{\beta}$ のありうる値の全体に確率を割り当てる。
+尤度を最大にする [math: \boldsymbol{\beta}] は残差の平方和を最小にするものであり、[math: X^\top X] が正則なら最小二乗推定量 [math: \hat{\boldsymbol{\beta}} = (X^\top X)^{-1} X^\top \mathbf{y}] に一致する。最尤法の考え方は第 [ref-number ch-lik] 章で扱った。ベイズの立場では、この一点だけを答えにせず、[math: \boldsymbol{\beta}] のありうる値の全体に確率を割り当てる。
 
-この節の終わりに、以後の例で使うデータを用意しておく。区間 $\lbrack 0, 5]$ から一様に選んだ $30$ 個の $x_i$ に対し、$y_i = 1 + 0{.}8\,x_i + \varepsilon_i$、$\varepsilon_i \sim \mathcal{N}(0, 0{.}6^2)$ として乱数で作った。真の係数は $\beta_0 = 1$、$\beta_1 = 0{.}8$ であるが、以下では誤差の標準偏差 $\sigma = 0{.}6$ だけを既知とし、係数は知らないものとして推論する。
+この節の終わりに、以後の例で使うデータを用意しておく。区間 [math: [0, 5]] から一様に選んだ [math: 30] 個の [math: x_i] に対し、[math: y_i = 1 + 0{.}8\,x_i + \varepsilon_i]、[math: \varepsilon_i \sim \mathcal{N}(0, 0{.}6^2)] として乱数で作った。真の係数は [math: \beta_0 = 1]、[math: \beta_1 = 0{.}8] であるが、以下では誤差の標準偏差 [math: \sigma = 0{.}6] だけを既知とし、係数は知らないものとして推論する。
 
 ## 係数の事後分布
 
-係数の事前分布として多変量正規分布 $\boldsymbol{\beta} \sim \mathcal{N}(\mathbf{m}_0, S_0)$ をとる。式 [ref-number eq-reg-lik] の尤度も $\boldsymbol{\beta}$ について二次式の指数なので、積はまた二次式の指数となり、事後分布は正規分布になる。
+係数の事前分布として多変量正規分布 [math: \boldsymbol{\beta} \sim \mathcal{N}(\mathbf{m}_0, S_0)] をとる。式 [ref-number eq-reg-lik] の尤度も [math: \boldsymbol{\beta}] について二次式の指数なので、積はまた二次式の指数となり、事後分布は正規分布になる。
 
 @label thm-reg-post
 @style theorem
 :::
-$\sigma^2$ を既知とし、事前分布を $\boldsymbol{\beta} \sim \mathcal{N}(\mathbf{m}_0, S_0)$ とする。このとき事後分布は $\boldsymbol{\beta} \mid \mathbf{y} \sim \mathcal{N}(\mathbf{m}_n, S_n)$ であり、平均と共分散行列は次で与えられる。
+[math: \sigma^2] を既知とし、事前分布を [math: \boldsymbol{\beta} \sim \mathcal{N}(\mathbf{m}_0, S_0)] とする。このとき事後分布は [math: \boldsymbol{\beta} \mid \mathbf{y} \sim \mathcal{N}(\mathbf{m}_n, S_n)] であり、平均と共分散行列は次で与えられる。
 
+@math
 ```math
 \begin{align}
 S_n^{-1} &= S_0^{-1} + \frac{1}{\sigma^2} X^\top X \label{eq-reg-postcov} \\
@@ -46,8 +49,9 @@ S_n^{-1} &= S_0^{-1} + \frac{1}{\sigma^2} X^\top X \label{eq-reg-postcov} \\
 
 @style proof
 :::
-事後密度の対数を $\boldsymbol{\beta}$ の関数として書き、$\boldsymbol{\beta}$ によらない項を定数 $C$ にまとめる。
+事後密度の対数を [math: \boldsymbol{\beta}] の関数として書き、[math: \boldsymbol{\beta}] によらない項を定数 [math: C] にまとめる。
 
+@math
 ```math
 \begin{align*}
 \log p(\boldsymbol{\beta} \mid \mathbf{y})
@@ -56,32 +60,33 @@ S_n^{-1} &= S_0^{-1} + \frac{1}{\sigma^2} X^\top X \label{eq-reg-postcov} \\
 \end{align*}
 ```
 
-二次の項の係数行列を $S_n^{-1}$、一次の項のベクトルを $S_n^{-1}\mathbf{m}_n$ とおけば、右辺は $-\frac{1}{2}(\boldsymbol{\beta} - \mathbf{m}_n)^\top S_n^{-1} (\boldsymbol{\beta} - \mathbf{m}_n)$ に定数を足したものに等しい。$S_0^{-1}$ が正定値なので $S_n^{-1}$ も正定値であり、これは $\mathcal{N}(\mathbf{m}_n, S_n)$ の密度の対数そのものである。平方完成によって正規分布の形が現れ、主張が従う。
+二次の項の係数行列を [math: S_n^{-1}]、一次の項のベクトルを [math: S_n^{-1}\mathbf{m}_n] とおけば、右辺は [math: -\frac{1}{2}(\boldsymbol{\beta} - \mathbf{m}_n)^\top S_n^{-1} (\boldsymbol{\beta} - \mathbf{m}_n)] に定数を足したものに等しい。[math: S_0^{-1}] が正定値なので [math: S_n^{-1}] も正定値であり、これは [math: \mathcal{N}(\mathbf{m}_n, S_n)] の密度の対数そのものである。平方完成によって正規分布の形が現れ、主張が従う。
 :::
 
-式 [ref-number eq-reg-postcov] は、精度（共分散行列の逆行列）が事前の精度とデータの精度の和になることを表す。式 [ref-number eq-reg-postmean] は、事後平均が事前平均と最小二乗推定量の精度による重みつき平均になっていることを表す。実際、$X^\top \mathbf{y} = X^\top X \hat{\boldsymbol{\beta}}$ を代入すると、$\mathbf{m}_n = S_n ( S_0^{-1}\mathbf{m}_0 + \sigma^{-2} X^\top X \hat{\boldsymbol{\beta}} )$ となる。一次元の正規・正規モデルで見た「精度で重みづけた平均」と同じ構造である。
+式 [ref-number eq-reg-postcov] は、精度（共分散行列の逆行列）が事前の精度とデータの精度の和になることを表す。式 [ref-number eq-reg-postmean] は、事後平均が事前平均と最小二乗推定量の精度による重みつき平均になっていることを表す。実際、[math: X^\top \mathbf{y} = X^\top X \hat{\boldsymbol{\beta}}] を代入すると、[math: \mathbf{m}_n = S_n ( S_0^{-1}\mathbf{m}_0 + \sigma^{-2} X^\top X \hat{\boldsymbol{\beta}} )] となる。一次元の正規・正規モデルで見た「精度で重みづけた平均」と同じ構造である。
 
 @label ex-reg-seq
 @style example
 :::
-事前分布を $\mathcal{N}(\mathbf{0}, 4 I_2)$、すなわち $\beta_0$ と $\beta_1$ が独立に平均 $0$、標準偏差 $2$ の正規分布に従うとする。データを前から順に $2$ 個、$5$ 個、$30$ 個使ったときの事後分布を、定理 [ref-number thm-reg-post] で計算した結果が表 [ref-number tab-reg-seq] である。最後の行には、$30$ 個すべてを使った最小二乗推定値を並べた。
+事前分布を [math: \mathcal{N}(\mathbf{0}, 4 I_2)]、すなわち [math: \beta_0] と [math: \beta_1] が独立に平均 [math: 0]、標準偏差 [math: 2] の正規分布に従うとする。データを前から順に [math: 2] 個、[math: 5] 個、[math: 30] 個使ったときの事後分布を、定理 [ref-number thm-reg-post] で計算した結果が表 [ref-number tab-reg-seq] である。最後の行には、[math: 30] 個すべてを使った最小二乗推定値を並べた。
 
-データが増えるにつれて事後標準偏差は小さくなり、事後平均は最小二乗推定値に近づく。$2$ 個しか使わないときの $\beta_0$ の事後平均は $-0{.}18$ と真の値から離れているが、事後標準偏差 $0{.}90$ がその不確かさを正直に表している。
+データが増えるにつれて事後標準偏差は小さくなり、事後平均は最小二乗推定値に近づく。[math: 2] 個しか使わないときの [math: \beta_0] の事後平均は [math: -0{.}18] と真の値から離れているが、事後標準偏差 [math: 0{.}90] がその不確かさを正直に表している。
 :::
 
 @label tab-reg-seq
 @caption 係数の事後平均と事後標準偏差（括弧内）
-| データ数 | $\beta_0$ | $\beta_1$ | 相関係数 |
+| データ数 | [math: \beta_0] | [math: \beta_1] | 相関係数 |
 |:---|---:|---:|---:|
-| $n = 2$ | $-0{.}18$ $(0{.}90)$ | $0{.}92$ $(0{.}32)$ | $-0{.}89$ |
-| $n = 5$ | $0{.}88$ $(0{.}64)$ | $0{.}78$ $(0{.}20)$ | $-0{.}91$ |
-| $n = 30$ | $0{.}76$ $(0{.}25)$ | $0{.}86$ $(0{.}08)$ | $-0{.}90$ |
-| 最小二乗 | $0{.}77$ | $0{.}86$ | |
+| [math: n = 2] | [math: -0{.}18] [math: (0{.}90)] | [math: 0{.}92] [math: (0{.}32)] | [math: -0{.}89] |
+| [math: n = 5] | [math: 0{.}88] [math: (0{.}64)] | [math: 0{.}78] [math: (0{.}20)] | [math: -0{.}91] |
+| [math: n = 30] | [math: 0{.}76] [math: (0{.}25)] | [math: 0{.}86] [math: (0{.}08)] | [math: -0{.}90] |
+| 最小二乗 | [math: 0{.}77] | [math: 0{.}86] | |
 
-表の右端の列が示すように、$\beta_0$ と $\beta_1$ の事後分布には強い負の相関がある。データの重心 $(\bar{x}, \bar{y}) \approx (2{.}64, 3{.}03)$ の近くを通る直線ならどれもデータとよく合うので、傾きを大きくすると切片を小さくしなければならないからである。図 [ref-number fig-reg-seq] は、係数の平面に事後分布の等高線を描いたものである。左から $n = 2$、$5$、$30$ の場合であり、破線は事前分布の $1$ 標準偏差の円、×は真の値 $(1, 0{.}8)$ を表す。縦横の目盛りの間隔が違うので、円は横に長くつぶれて見える。
+表の右端の列が示すように、[math: \beta_0] と [math: \beta_1] の事後分布には強い負の相関がある。データの重心 [math: (\bar{x}, \bar{y}) \approx (2{.}64, 3{.}03)] の近くを通る直線ならどれもデータとよく合うので、傾きを大きくすると切片を小さくしなければならないからである。図 [ref-number fig-reg-seq] は、係数の平面に事後分布の等高線を描いたものである。左から [math: n = 2]、[math: 5]、[math: 30] の場合であり、破線は事前分布の [math: 1] 標準偏差の円、×は真の値 [math: (1, 0{.}8)] を表す。縦横の目盛りの間隔が違うので、円は横に長くつぶれて見える。
 
 @label fig-reg-seq
-```tikz caption="係数 $(\beta_0, \beta_1)$ の事後分布の等高線" alt="三つの枠に、データが増えるにつれて小さく細くなる斜めの楕円が描かれ、どれも右下がりに傾いている"
+@math
+```tikz caption="係数 [math: (\beta_0, \beta_1)] の事後分布の等高線" alt="三つの枠に、データが増えるにつれて小さく細くなる斜めの楕円が描かれ、どれも右下がりに傾いている"
 \begin{axis}[xlabel=$\beta_0$, xmin=-2.5, xmax=3, ymin=-0.5, ymax=2, width=4.9cm, height=4.6cm, xtick={-2,0,2}, ytick={0,1,2}, title={$n = 2$}]
 \node[anchor=south west, inner sep=1pt] at (-2.5,2) {$\beta_1$};
 \addplot[black, dashed, domain=0:360, samples=72] ({2*cos(x)}, {2*sin(x)});
@@ -110,32 +115,34 @@ S_n^{-1} &= S_0^{-1} + \frac{1}{\sigma^2} X^\top X \label{eq-reg-postcov} \\
 \end{scope}
 ```
 
-実線の楕円は、事後分布の平均からのマハラノビス距離が $1$ と $2$ の点を結んだものである。二次元の正規分布では、距離 $k$ の楕円の内側の確率は $1 - e^{-k^2/2}$ なので、内側の楕円は約 $39\%$、外側の楕円は約 $86\%$ の確率を囲む。$n = 2$ では楕円が細長く、二点を通る直線の傾きと切片の組み合わせが一本の帯に沿って動けることを示している。
+実線の楕円は、事後分布の平均からのマハラノビス距離が [math: 1] と [math: 2] の点を結んだものである。二次元の正規分布では、距離 [math: k] の楕円の内側の確率は [math: 1 - e^{-k^2/2}] なので、内側の楕円は約 [math: 39\%]、外側の楕円は約 [math: 86\%] の確率を囲む。[math: n = 2] では楕円が細長く、二点を通る直線の傾きと切片の組み合わせが一本の帯に沿って動けることを示している。
 
 ## リッジ回帰との関係
 
-事前分布の平均を $\mathbf{0}$、共分散行列を $\tau^2 I_d$ とすると、定理 [ref-number thm-reg-post] の事後平均は簡単な形になる。
+事前分布の平均を [math: \mathbf{0}]、共分散行列を [math: \tau^2 I_d] とすると、定理 [ref-number thm-reg-post] の事後平均は簡単な形になる。
 
 @label cor-reg-ridge
 @style corollary
 :::
-事前分布が $\mathcal{N}(\mathbf{0}, \tau^2 I_d)$ のとき、$\lambda = \sigma^2 / \tau^2$ とおけば、事後平均と事後モード（MAP 推定値）はともに次の式で与えられる。
+事前分布が [math: \mathcal{N}(\mathbf{0}, \tau^2 I_d)] のとき、[math: \lambda = \sigma^2 / \tau^2] とおけば、事後平均と事後モード（MAP 推定値）はともに次の式で与えられる。
 
+@math
 ```math
 \mathbf{m}_n = (X^\top X + \lambda I_d)^{-1} X^\top \mathbf{y} \label{eq-reg-ridge}
 ```
 
-これは、罰則つきの最小二乗 $\lVert \mathbf{y} - X\boldsymbol{\beta} \rVert^2 + \lambda \lVert \boldsymbol{\beta} \rVert^2$ を最小にする $\boldsymbol{\beta}$ に等しい。
+これは、罰則つきの最小二乗 [math: \lVert \mathbf{y} - X\boldsymbol{\beta} \rVert^2 + \lambda \lVert \boldsymbol{\beta} \rVert^2] を最小にする [math: \boldsymbol{\beta}] に等しい。
 :::
 
-前半は式 [ref-number eq-reg-postcov] と式 [ref-number eq-reg-postmean] に $S_0 = \tau^2 I_d$、$\mathbf{m}_0 = \mathbf{0}$ を代入し、全体に $\sigma^2$ を掛ければ得られる。後半は、対数事後密度の符号を変えて $2\sigma^2$ を掛けたものが罰則つきの平方和に定数を足したものになることからわかる。正規分布は平均とモードが一致するので、事後平均と MAP 推定値は同じである。
+前半は式 [ref-number eq-reg-postcov] と式 [ref-number eq-reg-postmean] に [math: S_0 = \tau^2 I_d]、[math: \mathbf{m}_0 = \mathbf{0}] を代入し、全体に [math: \sigma^2] を掛ければ得られる。後半は、対数事後密度の符号を変えて [math: 2\sigma^2] を掛けたものが罰則つきの平方和に定数を足したものになることからわかる。正規分布は平均とモードが一致するので、事後平均と MAP 推定値は同じである。
 
-式 [ref-number eq-reg-ridge] は、統計学や機械学習で[strong: リッジ回帰]と呼ばれる推定量である。頻度論の側では $\lambda$ は過学習を抑えるための調整の量として導入されるが、ベイズの側から見ると、$\lambda$ は誤差の分散と事前分布の分散の比という意味をもつ。$\tau$ を小さくする、すなわち係数が $0$ に近いと強く信じるほど $\lambda$ は大きくなり、係数は $0$ のほうへ縮む。
+式 [ref-number eq-reg-ridge] は、統計学や機械学習で[strong: リッジ回帰]と呼ばれる推定量である。頻度論の側では [math: \lambda] は過学習を抑えるための調整の量として導入されるが、ベイズの側から見ると、[math: \lambda] は誤差の分散と事前分布の分散の比という意味をもつ。[math: \tau] を小さくする、すなわち係数が [math: 0] に近いと強く信じるほど [math: \lambda] は大きくなり、係数は [math: 0] のほうへ縮む。
 
-図 [ref-number fig-reg-ridge] は、後の節で使う $12$ 点のデータに五次多項式を当てはめ、事前精度 $\alpha = 1/\tau^2$ を変えながら六つの係数の事後平均を描いたものである。$\alpha$ が小さい左端では事前分布はほとんど効かず、係数は最小二乗推定値に近い大きな値をとる。$\alpha$ を大きくするとすべての係数が $0$ に向かって縮んでいく。
+図 [ref-number fig-reg-ridge] は、後の節で使う [math: 12] 点のデータに五次多項式を当てはめ、事前精度 [math: \alpha = 1/\tau^2] を変えながら六つの係数の事後平均を描いたものである。[math: \alpha] が小さい左端では事前分布はほとんど効かず、係数は最小二乗推定値に近い大きな値をとる。[math: \alpha] を大きくするとすべての係数が [math: 0] に向かって縮んでいく。
 
 @label fig-reg-ridge
-```tikz caption="五次多項式の係数の事後平均と事前精度 $\alpha$" alt="横軸が事前精度の対数、六本の曲線が左では大きく離れ、右へ行くにつれてすべてゼロに集まる"
+@math
+```tikz caption="五次多項式の係数の事後平均と事前精度 [math: \alpha]" alt="横軸が事前精度の対数、六本の曲線が左では大きく離れ、右へ行くにつれてすべてゼロに集まる"
 \begin{axis}[xlabel={$\log_{10} \alpha$}, xmin=-3, xmax=3, ymin=-5, ymax=7, width=10cm, height=6.2cm, xtick={-3,-2,-1,0,1,2,3}, ytick={-4,-2,0,2,4,6}, legend pos=outer north east]
 \node[anchor=south west, inner sep=1pt] at (-3,7) {事後平均};
 \addplot[blue, thick] coordinates {(-3,1.688) (-2.85,1.689) (-2.7,1.69) (-2.55,1.691) (-2.4,1.693) (-2.25,1.694) (-2.1,1.696) (-1.95,1.696) (-1.8,1.695) (-1.65,1.692) (-1.5,1.685) (-1.35,1.673) (-1.2,1.657) (-1.05,1.635) (-0.9,1.608) (-0.75,1.578) (-0.6,1.546) (-0.45,1.513) (-0.3,1.481) (-0.15,1.45) (0,1.42) (0.15,1.389) (0.3,1.355) (0.45,1.316) (0.6,1.27) (0.75,1.215) (0.9,1.152) (1.05,1.081) (1.2,1.003) (1.35,0.9212) (1.5,0.8366) (1.65,0.7507) (1.8,0.6643) (1.95,0.5783) (2.1,0.4936) (2.25,0.4121) (2.4,0.3359) (2.55,0.2674) (2.7,0.208) (2.85,0.1585) (3,0.1188)};
@@ -151,13 +158,14 @@ S_n^{-1} &= S_0^{-1} + \frac{1}{\sigma^2} X^\top X \label{eq-reg-postcov} \\
 
 ## 予測分布
 
-新しい説明変数 $\mathbf{x}_*$（直線の模型なら $\mathbf{x}_* = (1, x_*)^\top$）に対する応答 $y_*$ を予測したい。$y_* = \mathbf{x}_*^\top \boldsymbol{\beta} + \varepsilon_*$ であり、$\boldsymbol{\beta}$ の事後分布と新しい誤差 $\varepsilon_*$ は独立である。
+新しい説明変数 [math: \mathbf{x}_*]（直線の模型なら [math: \mathbf{x}_* = (1, x_*)^\top]）に対する応答 [math: y_*] を予測したい。[math: y_* = \mathbf{x}_*^\top \boldsymbol{\beta} + \varepsilon_*] であり、[math: \boldsymbol{\beta}] の事後分布と新しい誤差 [math: \varepsilon_*] は独立である。
 
 @label thm-reg-pred
 @style theorem
 :::
-定理 [ref-number thm-reg-post] の設定で、$y_*$ の事後予測分布は次の正規分布である。
+定理 [ref-number thm-reg-post] の設定で、[math: y_*] の事後予測分布は次の正規分布である。
 
+@math
 ```math
 y_* \mid \mathbf{y} \sim \mathcal{N}\left( \mathbf{x}_*^\top \mathbf{m}_n,\ \sigma^2 + \mathbf{x}_*^\top S_n \mathbf{x}_* \right) \label{eq-reg-pred}
 ```
@@ -165,14 +173,15 @@ y_* \mid \mathbf{y} \sim \mathcal{N}\left( \mathbf{x}_*^\top \mathbf{m}_n,\ \sig
 
 @style proof
 :::
-$\boldsymbol{\beta} \mid \mathbf{y}$ が正規分布に従うので、その一次式 $\mu_* = \mathbf{x}_*^\top \boldsymbol{\beta}$ は平均 $\mathbf{x}_*^\top \mathbf{m}_n$、分散 $\mathbf{x}_*^\top S_n \mathbf{x}_*$ の正規分布に従う。これに独立な $\varepsilon_* \sim \mathcal{N}(0, \sigma^2)$ を足すと、平均はそのままで分散は二つの和になる。独立な正規確率変数の和は正規分布に従うので、主張が成り立つ。
+[math: \boldsymbol{\beta} \mid \mathbf{y}] が正規分布に従うので、その一次式 [math: \mu_* = \mathbf{x}_*^\top \boldsymbol{\beta}] は平均 [math: \mathbf{x}_*^\top \mathbf{m}_n]、分散 [math: \mathbf{x}_*^\top S_n \mathbf{x}_*] の正規分布に従う。これに独立な [math: \varepsilon_* \sim \mathcal{N}(0, \sigma^2)] を足すと、平均はそのままで分散は二つの和になる。独立な正規確率変数の和は正規分布に従うので、主張が成り立つ。
 :::
 
-予測の分散 [ref-number eq-reg-pred] は二つの項からなる。$\sigma^2$ はデータそのものの揺らぎであり、データをいくら集めても減らない。$\mathbf{x}_*^\top S_n \mathbf{x}_*$ は係数がまだよくわかっていないことによる揺らぎであり、データが増えると $0$ に近づく。後者は $x_*$ がデータの重心から離れるほど大きくなる。
+予測の分散 [ref-number eq-reg-pred] は二つの項からなる。[math: \sigma^2] はデータそのものの揺らぎであり、データをいくら集めても減らない。[math: \mathbf{x}_*^\top S_n \mathbf{x}_*] は係数がまだよくわかっていないことによる揺らぎであり、データが増えると [math: 0] に近づく。後者は [math: x_*] がデータの重心から離れるほど大きくなる。
 
-図 [ref-number fig-reg-band] に、$30$ 点のデータでの結果を示す。灰色の直線は事後平均 $\mathbf{x}_*^\top \mathbf{m}_n$ である。濃い帯は回帰直線 $\mu_* = \beta_0 + \beta_1 x_*$ の $95\%$ 確信帯（事後平均 $\pm 1{.}96$ 事後標準偏差）、薄い帯は新しい観測 $y_*$ の $95\%$ 予測帯である。直線の帯は両端で広がるが、$x_* = 2{.}5$ では事後標準偏差が $0{.}11$ と小さい。予測帯の幅はほとんど $\pm 1{.}96\,\sigma$ で決まっており、$30$ 点のうち帯の外に出た点はない。
+図 [ref-number fig-reg-band] に、[math: 30] 点のデータでの結果を示す。灰色の直線は事後平均 [math: \mathbf{x}_*^\top \mathbf{m}_n] である。濃い帯は回帰直線 [math: \mu_* = \beta_0 + \beta_1 x_*] の [math: 95\%] 確信帯（事後平均 [math: \pm 1{.}96] 事後標準偏差）、薄い帯は新しい観測 [math: y_*] の [math: 95\%] 予測帯である。直線の帯は両端で広がるが、[math: x_* = 2{.}5] では事後標準偏差が [math: 0{.}11] と小さい。予測帯の幅はほとんど [math: \pm 1{.}96\,\sigma] で決まっており、[math: 30] 点のうち帯の外に出た点はない。
 
 @label fig-reg-band
+@math
 ```tikz caption="回帰直線の確信帯と予測帯" alt="右上がりの点の群れに灰色の直線が引かれ、細い濃い帯と、点のほとんどを含む広い薄い帯が重なる"
 \begin{axis}[xlabel=$x$, xmin=0, xmax=5, ymin=-1, ymax=7, width=10.5cm, height=7cm, xtick={0,1,2,3,4,5}, ytick={0,2,4,6}]
 \node[anchor=south west, inner sep=1pt] at (0,7) {$y$};
@@ -183,10 +192,11 @@ $\boldsymbol{\beta} \mid \mathbf{y}$ が正規分布に従うので、その一�
 \end{axis}
 ```
 
-事後分布の不確かさを目で見るもう一つの方法は、事後分布から係数を何組か抜き出し、それぞれの直線を描くことである。図 [ref-number fig-reg-lines] は、$n = 2$ と $n = 30$ の事後分布から $12$ 組ずつ抜き出した直線である。$2$ 点しかないときは、直線は二つの点の近くを通りながら大きく向きを変えている。この広がりが、図 [ref-number fig-reg-seq] の左の細長い楕円に対応する。
+事後分布の不確かさを目で見るもう一つの方法は、事後分布から係数を何組か抜き出し、それぞれの直線を描くことである。図 [ref-number fig-reg-lines] は、[math: n = 2] と [math: n = 30] の事後分布から [math: 12] 組ずつ抜き出した直線である。[math: 2] 点しかないときは、直線は二つの点の近くを通りながら大きく向きを変えている。この広がりが、図 [ref-number fig-reg-seq] の左の細長い楕円に対応する。
 
 @label fig-reg-lines
-```tikz caption="事後分布から抜き出した $12$ 本の直線" alt="左の枠では二点の近くで交差する直線が扇のように広がり、右の枠では直線がほぼ一本に重なる"
+@math
+```tikz caption="事後分布から抜き出した [math: 12] 本の直線" alt="左の枠では二点の近くで交差する直線が扇のように広がり、右の枠では直線がほぼ一本に重なる"
 \begin{axis}[xlabel=$x$, xmin=0, xmax=5, ymin=-2, ymax=8, width=6.4cm, height=5.6cm, xtick={0,1,2,3,4,5}, ytick={0,2,4,6,8}, title={$n = 2$}]
 \node[anchor=south west, inner sep=1pt] at (0,8) {$y$};
 \addplot[gray, domain=0:5, samples=2] {-0.413 + 1.066*x};
@@ -224,13 +234,14 @@ $\boldsymbol{\beta} \mid \mathbf{y}$ が正規分布に従うので、その一�
 
 ## 基底関数と多項式回帰
 
-計画行列 $X$ の列は、$x$ そのものでなくてもよい。$x$ の関数 $\phi_0(x), \ldots, \phi_{d-1}(x)$ を選び、$X$ の第 $i$ 行を $(\phi_0(x_i), \ldots, \phi_{d-1}(x_i))$ とすれば、模型は $\boldsymbol{\beta}$ について線形のまま、$x$ について曲がった関数を表せる。このような $\phi_k$ を[strong: 基底関数]という。定理 [ref-number thm-reg-post] と定理 [ref-number thm-reg-pred] は $X$ の中身によらないので、そのまま使える。
+計画行列 [math: X] の列は、[math: x] そのものでなくてもよい。[math: x] の関数 [math: \phi_0(x), \ldots, \phi_{d-1}(x)] を選び、[math: X] の第 [math: i] 行を [math: (\phi_0(x_i), \ldots, \phi_{d-1}(x_i))] とすれば、模型は [math: \boldsymbol{\beta}] について線形のまま、[math: x] について曲がった関数を表せる。このような [math: \phi_k] を[strong: 基底関数]という。定理 [ref-number thm-reg-post] と定理 [ref-number thm-reg-pred] は [math: X] の中身によらないので、そのまま使える。
 
-ここでは次数 $D$ の多項式 $\phi_k(x) = u^k$（$k = 0, 1, \ldots, D$）を使う。ただし $u = (x - 2{.}5)/2{.}5$ は $x \in \lbrack 0, 5]$ を $\lbrack -1, 1]$ に移した変数であり、高い次数で計算が不安定になるのを防ぐ。データは、真の関数 $f(x) = 0{.}5 + 1{.}5 \sin(0{.}9x)$ に標準偏差 $0{.}3$ の正規誤差を加えた $12$ 点である。
+ここでは次数 [math: D] の多項式 [math: \phi_k(x) = u^k]（[math: k = 0, 1, \ldots, D]）を使う。ただし [math: u = (x - 2{.}5)/2{.}5] は [math: x \in [0, 5]] を [math: [-1, 1]] に移した変数であり、高い次数で計算が不安定になるのを防ぐ。データは、真の関数 [math: f(x) = 0{.}5 + 1{.}5 \sin(0{.}9x)] に標準偏差 [math: 0{.}3] の正規誤差を加えた [math: 12] 点である。
 
-図 [ref-number fig-reg-poly] の左は、最小二乗法で次数 $1$（中灰）、$3$（濃灰）、$9$（薄灰）の多項式を当てはめた結果である。破線は真の関数 $f$ である。一次式は曲がりを捉えられず、九次式は $12$ 点のほとんどを通ろうとして点のあいだで大きく振れる。九次式の係数の最小二乗推定値には $-998$ や $967$ のような大きな値が並び、わずかな誤差を説明するために係数どうしが打ち消し合っている。
+図 [ref-number fig-reg-poly] の左は、最小二乗法で次数 [math: 1]（中灰）、[math: 3]（濃灰）、[math: 9]（薄灰）の多項式を当てはめた結果である。破線は真の関数 [math: f] である。一次式は曲がりを捉えられず、九次式は [math: 12] 点のほとんどを通ろうとして点のあいだで大きく振れる。九次式の係数の最小二乗推定値には [math: -998] や [math: 967] のような大きな値が並び、わずかな誤差を説明するために係数どうしが打ち消し合っている。
 
 @label fig-reg-poly
+@math
 ```tikz caption="最小二乗法とベイズ推定による多項式回帰" alt="左では薄灰の九次曲線が点の間で上下に大きく振れ、右では濃灰の曲線が破線の真の関数に沿い、その周りに帯がある"
 \begin{axis}[xlabel=$x$, xmin=0, xmax=5, ymin=-1.5, ymax=3.5, width=6.4cm, height=5.6cm, xtick={0,1,2,3,4,5}, ytick={-1,0,1,2,3}, title={最小二乗法}]
 \node[anchor=south west, inner sep=1pt] at (0,3.5) {$y$};
@@ -250,21 +261,23 @@ $\boldsymbol{\beta} \mid \mathbf{y}$ が正規分布に従うので、その一�
 \end{scope}
 ```
 
-右は、同じ九次式の係数に独立な事前分布 $\mathcal{N}(0, 1)$ を置いたときの事後平均（実線）と、関数の値の $95\%$ 確信帯である。系 [ref-number cor-reg-ridge] により、これは $\lambda = 0{.}3^2 / 1 = 0{.}09$ のリッジ回帰と同じ曲線になる。事前分布が係数を小さく保つので、曲線は滑らかになり、真の関数にかなり近い。事後平均の係数は絶対値が最大のものでも $1{.}7$ 程度であり、最小二乗の九次式とはまるで違う。データの少ない $x > 4{.}5$ の右端で帯が急に広がるのは、そこでの関数の値をデータが決めていないことの表れである。
+右は、同じ九次式の係数に独立な事前分布 [math: \mathcal{N}(0, 1)] を置いたときの事後平均（実線）と、関数の値の [math: 95\%] 確信帯である。系 [ref-number cor-reg-ridge] により、これは [math: \lambda = 0{.}3^2 / 1 = 0{.}09] のリッジ回帰と同じ曲線になる。事前分布が係数を小さく保つので、曲線は滑らかになり、真の関数にかなり近い。事後平均の係数は絶対値が最大のものでも [math: 1{.}7] 程度であり、最小二乗の九次式とはまるで違う。データの少ない [math: x > 4{.}5] の右端で帯が急に広がるのは、そこでの関数の値をデータが決めていないことの表れである。
 
 ベイズ推定は過学習を自動的に防ぐと言われることがあるが、正確には、事前分布が過学習を防いでいるのである。事前分布の分散を大きくすれば、事後平均は最小二乗推定値に近づき、同じように振れ始める。どの次数を使うか、事前分布の広さをどう選ぶかは、第 [ref-number ch-comp] 章で模型の比較の問題として扱う。
 
 ## 誤差の分散が未知のとき
 
-ここまでは $\sigma^2$ を既知としてきた。実際の問題では $\sigma^2$ もデータから推定する必要がある。共役な事前分布として、次の[strong: 正規・逆ガンマ分布]がよく使われる。
+ここまでは [math: \sigma^2] を既知としてきた。実際の問題では [math: \sigma^2] もデータから推定する必要がある。共役な事前分布として、次の[strong: 正規・逆ガンマ分布]がよく使われる。
 
+@math
 ```math
 \sigma^2 \sim \mathrm{InvGamma}(a_0, b_0), \qquad
 \boldsymbol{\beta} \mid \sigma^2 \sim \mathcal{N}(\mathbf{m}_0, \sigma^2 V_0) \label{eq-reg-nig}
 ```
 
-$\boldsymbol{\beta}$ の事前分散が $\sigma^2$ に比例しているのが要点である。こうしておくと、事後分布も同じ形 $\mathrm{InvGamma}(a_n, b_n)$ と $\mathcal{N}(\mathbf{m}_n, \sigma^2 V_n)$ の組になり、パラメータは次のように更新される。
+[math: \boldsymbol{\beta}] の事前分散が [math: \sigma^2] に比例しているのが要点である。こうしておくと、事後分布も同じ形 [math: \mathrm{InvGamma}(a_n, b_n)] と [math: \mathcal{N}(\mathbf{m}_n, \sigma^2 V_n)] の組になり、パラメータは次のように更新される。
 
+@math
 ```math
 \begin{align}
 V_n^{-1} &= V_0^{-1} + X^\top X, \qquad \mathbf{m}_n = V_n \left( V_0^{-1} \mathbf{m}_0 + X^\top \mathbf{y} \right) \label{eq-reg-nig-beta} \\
@@ -272,18 +285,19 @@ a_n &= a_0 + \frac{n}{2}, \qquad b_n = b_0 + \frac{1}{2} \left( \mathbf{y}^\top 
 \end{align}
 ```
 
-導出は定理 [ref-number thm-reg-post] の証明と同じ平方完成であり、$\sigma^2$ の冪の指数と、$\sigma^{-2}$ に掛かる定数を数え上げればよい。$\sigma^2$ について積分すると、$\boldsymbol{\beta}$ の周辺事後分布は自由度 $2a_n$ の多変量 $t$ 分布になる。予測分布も、正規分布の代わりに $t$ 分布になる。$\sigma^2$ の不確かさのぶん、正規分布より裾が重い。
+導出は定理 [ref-number thm-reg-post] の証明と同じ平方完成であり、[math: \sigma^2] の冪の指数と、[math: \sigma^{-2}] に掛かる定数を数え上げればよい。[math: \sigma^2] について積分すると、[math: \boldsymbol{\beta}] の周辺事後分布は自由度 [math: 2a_n] の多変量 [math: t] 分布になる。予測分布も、正規分布の代わりに [math: t] 分布になる。[math: \sigma^2] の不確かさのぶん、正規分布より裾が重い。
 
 @label ex-reg-nig
 @style example
 :::
-$30$ 点のデータで、$a_0 = 2$、$b_0 = 0{.}5$、$\mathbf{m}_0 = \mathbf{0}$、$V_0 = 10\, I_2$ とおく。式 [ref-number eq-reg-nig-sigma] から $a_n = 17$、$b_n \approx 5{.}51$ を得る。$\sigma^2$ の事後平均は $b_n / (a_n - 1) \approx 0{.}344$、$95\%$ 確信区間はおよそ $\lbrack 0{.}21, 0{.}56]$ であり、真の値 $0{.}36$ を含む。
+[math: 30] 点のデータで、[math: a_0 = 2]、[math: b_0 = 0{.}5]、[math: \mathbf{m}_0 = \mathbf{0}]、[math: V_0 = 10\, I_2] とおく。式 [ref-number eq-reg-nig-sigma] から [math: a_n = 17]、[math: b_n \approx 5{.}51] を得る。[math: \sigma^2] の事後平均は [math: b_n / (a_n - 1) \approx 0{.}344]、[math: 95\%] 確信区間はおよそ [math: [0{.}21, 0{.}56]] であり、真の値 [math: 0{.}36] を含む。
 :::
 
-図 [ref-number fig-reg-sigma] は、$\sigma^2$ の事前密度（破線）と事後密度（実線）を比べたものである。網掛けは $95\%$ 確信区間、縦線は真の値 $0{.}36$ を示す。事前分布 $\mathrm{InvGamma}(2, 0{.}5)$ は $0$ の近くに山をもつ裾の重い分布であるが、$30$ 個の観測によって事後分布は真の値のまわりに集まる。
+図 [ref-number fig-reg-sigma] は、[math: \sigma^2] の事前密度（破線）と事後密度（実線）を比べたものである。網掛けは [math: 95\%] 確信区間、縦線は真の値 [math: 0{.}36] を示す。事前分布 [math: \mathrm{InvGamma}(2, 0{.}5)] は [math: 0] の近くに山をもつ裾の重い分布であるが、[math: 30] 個の観測によって事後分布は真の値のまわりに集まる。
 
 @label fig-reg-sigma
-```tikz caption="誤差の分散 $\sigma^2$ の事前密度と事後密度" alt="ゼロ近くに低い山をもつ破線の曲線と、0.34 付近に高い山をもつ実線の曲線、その下に網掛けの区間"
+@math
+```tikz caption="誤差の分散 [math: \sigma^2] の事前密度と事後密度" alt="ゼロ近くに低い山をもつ破線の曲線と、0.34 付近に高い山をもつ実線の曲線、その下に網掛けの区間"
 \begin{axis}[xlabel=$\sigma^2$, xmin=0, xmax=1.2, ymin=0, ymax=6, width=9cm, height=5.8cm, xtick={0,0.2,0.4,0.6,0.8,1,1.2}, xticklabels={$0$, $0{.}2$, $0{.}4$, $0{.}6$, $0{.}8$, $1$, $1{.}2$}, ytick={0,2,4,6}]
 \node[anchor=south west, inner sep=1pt] at (0,6) {密度};
 \addplot[fill=blue!25, draw=none, forget plot] coordinates {(0.2119,0) (0.2119,1.314) (0.2205,1.769) (0.2291,2.268) (0.2377,2.788) (0.2463,3.301) (0.2549,3.784) (0.2635,4.214) (0.2721,4.576) (0.2807,4.858) (0.2893,5.056) (0.2979,5.169) (0.3065,5.201) (0.3151,5.161) (0.3237,5.056) (0.3323,4.898) (0.3409,4.697) (0.3495,4.463) (0.3581,4.206) (0.3667,3.935) (0.3753,3.657) (0.384,3.378) (0.3926,3.104) (0.4012,2.839) (0.4098,2.585) (0.4184,2.344) (0.427,2.119) (0.4356,1.909) (0.4442,1.715) (0.4528,1.536) (0.4614,1.374) (0.47,1.225) (0.4786,1.091) (0.4872,0.9703) (0.4958,0.8615) (0.5044,0.7639) (0.513,0.6766) (0.5216,0.5987) (0.5302,0.5293) (0.5388,0.4676) (0.5474,0.4129) (0.556,0.3643) (0.556,0)};
@@ -296,10 +310,10 @@ $30$ 点のデータで、$a_0 = 2$、$b_0 = 0{.}5$、$\mathbf{m}_0 = \mathbf{0}
 
 ## 演習問題
 
-+ 定理 [ref-number thm-reg-post] で $S_0^{-1} \to O$（事前分布を限りなく平らにする）としたとき、$\mathbf{m}_n$ が最小二乗推定量に近づくことを示せ。ただし $X^\top X$ は正則とする。
-+ 切片だけの模型 $X = (1, \ldots, 1)^\top$ に定理 [ref-number thm-reg-post] を当てはめ、一次元の正規・正規モデルの事後平均と事後分散の公式が得られることを確かめよ。
-+ 式 [ref-number eq-reg-ridge] の $\lambda$ を $\lambda \to \infty$ としたとき、$\mathbf{m}_n$ はどこへ近づくか。また、$X^\top X$ の固有値を使って、$\lambda$ が係数のどの方向を強く縮めるかを説明せよ。
-+ 直線の模型で、予測分散 $\sigma^2 + \mathbf{x}_*^\top S_n \mathbf{x}_*$ が $x_*$ の二次関数であることを示し、それを最小にする $x_*$ を $S_n$ の成分で表せ。事前分布が十分平らなとき、その点は $\bar{x}$ に近いことを確かめよ。
-+ 図 [ref-number fig-reg-seq] で $\beta_0$ と $\beta_1$ の事後相関が負になる理由を、$X^\top X$ の非対角成分 $\sum_i x_i$ の符号から説明せよ。$x_i$ を中心化して $x_i - \bar{x}$ に置き換えると相関はどうなるか。
++ 定理 [ref-number thm-reg-post] で [math: S_0^{-1} \to O]（事前分布を限りなく平らにする）としたとき、[math: \mathbf{m}_n] が最小二乗推定量に近づくことを示せ。ただし [math: X^\top X] は正則とする。
++ 切片だけの模型 [math: X = (1, \ldots, 1)^\top] に定理 [ref-number thm-reg-post] を当てはめ、一次元の正規・正規モデルの事後平均と事後分散の公式が得られることを確かめよ。
++ 式 [ref-number eq-reg-ridge] の [math: \lambda] を [math: \lambda \to \infty] としたとき、[math: \mathbf{m}_n] はどこへ近づくか。また、[math: X^\top X] の固有値を使って、[math: \lambda] が係数のどの方向を強く縮めるかを説明せよ。
++ 直線の模型で、予測分散 [math: \sigma^2 + \mathbf{x}_*^\top S_n \mathbf{x}_*] が [math: x_*] の二次関数であることを示し、それを最小にする [math: x_*] を [math: S_n] の成分で表せ。事前分布が十分平らなとき、その点は [math: \bar{x}] に近いことを確かめよ。
++ 図 [ref-number fig-reg-seq] で [math: \beta_0] と [math: \beta_1] の事後相関が負になる理由を、[math: X^\top X] の非対角成分 [math: \sum_i x_i] の符号から説明せよ。[math: x_i] を中心化して [math: x_i - \bar{x}] に置き換えると相関はどうなるか。
 + 式 [ref-number eq-reg-nig-sigma] を導け。
-+ 正規・逆ガンマ事前分布のもとで、$\beta_1$ の周辺事後分布が $t$ 分布になることを、$\sigma^2$ についての積分を実行して示せ。
++ 正規・逆ガンマ事前分布のもとで、[math: \beta_1] の周辺事後分布が [math: t] 分布になることを、[math: \sigma^2] についての積分を実行して示せ。

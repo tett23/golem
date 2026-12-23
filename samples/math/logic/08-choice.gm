@@ -3,31 +3,31 @@
 
 ## 選択関数と選択公理
 
-空でない集合が一つあれば、その要素を一つ選べる。これは「$A \neq \emptyset$ なら $\exists a,\ a \in A$」という論理の規則そのものである。有限個の空でない集合からそれぞれ一つずつ選ぶことも、この規則を有限回使えばできる。問題になるのは、無限個の集合から同時に一つずつ選ぶときである。
+空でない集合が一つあれば、その要素を一つ選べる。これは「[math: A \neq \emptyset] なら [math: \exists a,\ a \in A]」という論理の規則そのものである。有限個の空でない集合からそれぞれ一つずつ選ぶことも、この規則を有限回使えばできる。問題になるのは、無限個の集合から同時に一つずつ選ぶときである。
 
 @label def-ac-choice
 @style definition
-$I$ を添字の集合とし、$(A_i)_{i \in I}$ を集合の族とする。写像 $c \colon I \to \bigcup_{i \in I} A_i$ がすべての $i \in I$ について $c(i) \in A_i$ を満たすとき、$c$ を族 $(A_i)_{i \in I}$ の[strong: 選択関数]という。
+[math: I] を添字の集合とし、[math: (A_i)_{i \in I}] を集合の族とする。写像 [math: c \colon I \to \bigcup_{i \in I} A_i] がすべての [math: i \in I] について [math: c(i) \in A_i] を満たすとき、[math: c] を族 [math: (A_i)_{i \in I}] の[strong: 選択関数]という。
 
-選択関数は、各 $A_i$ から代表を一つずつ選んだ結果を一つの写像にまとめたものである。どれかの $A_i$ が空なら選択関数は存在しない。逆にすべてが空でないとき、選択関数の存在を保証するのが次の公理である。
+選択関数は、各 [math: A_i] から代表を一つずつ選んだ結果を一つの写像にまとめたものである。どれかの [math: A_i] が空なら選択関数は存在しない。逆にすべてが空でないとき、選択関数の存在を保証するのが次の公理である。
 
 @label ax-ac-choice
 @style definition
-（[strong: 選択公理]）空でない集合からなる任意の族 $(A_i)_{i \in I}$ には、選択関数が存在する。
+（[strong: 選択公理]）空でない集合からなる任意の族 [math: (A_i)_{i \in I}] には、選択関数が存在する。
 
-選択関数の全体は、直積 $\prod_{i \in I} A_i$ にほかならない。したがって選択公理は、空でない集合の直積が空でない、と言い換えられる。
+選択関数の全体は、直積 [math: \prod_{i \in I} A_i] にほかならない。したがって選択公理は、空でない集合の直積が空でない、と言い換えられる。
 
 @label ex-ac-easy
 @style example
-$A_n$ が自然数の空でない部分集合なら、$c(n) = \min A_n$ が選択関数になる。$\mathbb{N}$ の空でない部分集合には最小の要素がただ一つあるので、選ぶ規則を具体的に書ける。この場合に選択公理は要らない。
+[math: A_n] が自然数の空でない部分集合なら、[math: c(n) = \min A_n] が選択関数になる。[math: \mathbb{N}] の空でない部分集合には最小の要素がただ一つあるので、選ぶ規則を具体的に書ける。この場合に選択公理は要らない。
 
-ラッセルは、この違いを靴と靴下のたとえで説明した。無限組の靴からは「左の靴」を選ぶ規則で一つずつ選べる。無限組の靴下では左右の区別がないので、規則を書くことができない。実数の空でない部分集合の族では、最小の要素が無いことがある。開区間 $(0, 1)$ には最小の要素が無い。このような族では、選択公理なしに選択関数を作れるとは限らない。
+ラッセルは、この違いを靴と靴下のたとえで説明した。無限組の靴からは「左の靴」を選ぶ規則で一つずつ選べる。無限組の靴下では左右の区別がないので、規則を書くことができない。実数の空でない部分集合の族では、最小の要素が無いことがある。開区間 [math: (0, 1)] には最小の要素が無い。このような族では、選択公理なしに選択関数を作れるとは限らない。
 
-選択公理には、選ぶ回数を制限した弱い形もある。族の添字の集合 $I$ が可算の場合に限ったものを[strong: 可算選択公理]という。第 [ref-number ch-card] 章で、可算集合の可算和が高々可算であることや、無限集合が可算な部分集合を持つことを示したときに使ったのは、この形である。解析学で数列を一つずつ選んで作る議論の多くも、可算選択公理で足りる。
+選択公理には、選ぶ回数を制限した弱い形もある。族の添字の集合 [math: I] が可算の場合に限ったものを[strong: 可算選択公理]という。第 [ref-number ch-card] 章で、可算集合の可算和が高々可算であることや、無限集合が可算な部分集合を持つことを示したときに使ったのは、この形である。解析学で数列を一つずつ選んで作る議論の多くも、可算選択公理で足りる。
 
 ## 全射の右逆
 
-選択公理は、写像の言葉でも言い換えられる。写像 $f \colon A \to B$ に対し、$f \circ s = \mathrm{id}_B$ を満たす写像 $s \colon B \to A$ を $f$ の[strong: 右逆]という。右逆を持つ写像は全射である。$b = f(s(b))$ だからである。その逆が選択公理と同値になる。
+選択公理は、写像の言葉でも言い換えられる。写像 [math: f \colon A \to B] に対し、[math: f \circ s = \mathrm{id}_B] を満たす写像 [math: s \colon B \to A] を [math: f] の[strong: 右逆]という。右逆を持つ写像は全射である。[math: b = f(s(b))] だからである。その逆が選択公理と同値になる。
 
 @label thm-ac-section
 @style theorem
@@ -41,18 +41,19 @@ $A_n$ が自然数の空でない部分集合なら、$c(n) = \min A_n$ が選�
 
 @style proof
 :::
-選択公理を仮定し、$f \colon A \to B$ を全射とする。各 $b \in B$ について逆像 $f^{-1}(\{b\})$ は空でないので、族 $(f^{-1}(\{b\}))_{b \in B}$ に選択関数 $s$ がある。$s(b) \in f^{-1}(\{b\})$ より $f(s(b)) = b$ となり、$s$ は右逆である。
+選択公理を仮定し、[math: f \colon A \to B] を全射とする。各 [math: b \in B] について逆像 [math: f^{-1}(\{b\})] は空でないので、族 [math: (f^{-1}(\{b\}))_{b \in B}] に選択関数 [math: s] がある。[math: s(b) \in f^{-1}(\{b\})] より [math: f(s(b)) = b] となり、[math: s] は右逆である。
 
-逆に、すべての全射が右逆を持つとし、空でない集合の族 $(A_i)_{i \in I}$ をとる。次の集合 $E$ と写像 $p$ を考える。
+逆に、すべての全射が右逆を持つとし、空でない集合の族 [math: (A_i)_{i \in I}] をとる。次の集合 [math: E] と写像 [math: p] を考える。
 
+@math
 ```math
 E = \{\, (i, a) \mid i \in I,\ a \in A_i \,\}, \qquad p(i, a) = i \label{eq-ac-total}
 ```
 
-各 $A_i$ が空でないので $p \colon E \to I$ は全射であり、右逆 $s$ を持つ。$p(s(i)) = i$ なので $s(i)$ は $(i, a)$ の形をしていて $a \in A_i$ である。$s(i)$ の第二成分を $c(i)$ と置けば、$c$ は選択関数である。
+各 [math: A_i] が空でないので [math: p \colon E \to I] は全射であり、右逆 [math: s] を持つ。[math: p(s(i)) = i] なので [math: s(i)] は [math: (i, a)] の形をしていて [math: a \in A_i] である。[math: s(i)] の第二成分を [math: c(i)] と置けば、[math: c] は選択関数である。
 :::
 
-定義域が空でない単射 $f \colon A \to B$ は、$g \circ f = \mathrm{id}_A$ を満たす左逆 $g$ を選択公理なしに持つ（演習問題）。全射の右逆の存在には選択公理が要り、この点で第 [ref-number ch-maps] 章の単射と全射は対称にならない。第 [ref-number ch-card] 章の可算和の定理で全射を一度に選んだ操作も、選択公理によって正当化される。
+定義域が空でない単射 [math: f \colon A \to B] は、[math: g \circ f = \mathrm{id}_A] を満たす左逆 [math: g] を選択公理なしに持つ（演習問題）。全射の右逆の存在には選択公理が要り、この点で第 [ref-number ch-maps] 章の単射と全射は対称にならない。第 [ref-number ch-card] 章の可算和の定理で全射を一度に選んだ操作も、選択公理によって正当化される。
 
 ## 帰納的順序集合とツォルンの補題
 
@@ -61,20 +62,21 @@ E = \{\, (i, a) \mid i \in I,\ a \in A_i \,\}, \qquad p(i, a) = i \label{eq-ac-t
 @label def-ac-inductive
 @style definition
 :::
-$(P, \leq)$ を半順序集合とする。部分集合 $L \subseteq P$ のどの二つの要素も比較可能であるとき、$L$ を[strong: 鎖]という。$x \in P$ がすべての $y \in L$ について $y \leq x$ を満たすとき、$x$ を $L$ の[strong: 上界]という。
+[math: (P, \leq)] を半順序集合とする。部分集合 [math: L \subseteq P] のどの二つの要素も比較可能であるとき、[math: L] を[strong: 鎖]という。[math: x \in P] がすべての [math: y \in L] について [math: y \leq x] を満たすとき、[math: x] を [math: L] の[strong: 上界]という。
 
-$m \in P$ について、$m \leq x$ となる $x \in P$ が $m$ 自身のほかに無いとき、$m$ を[strong: 極大元]という。$P$ のすべての鎖が $P$ の中に上界を持つとき、$P$ は[strong: 帰納的]であるという。
+[math: m \in P] について、[math: m \leq x] となる [math: x \in P] が [math: m] 自身のほかに無いとき、[math: m] を[strong: 極大元]という。[math: P] のすべての鎖が [math: P] の中に上界を持つとき、[math: P] は[strong: 帰納的]であるという。
 :::
 
-空集合も鎖であり、その上界は $P$ の任意の要素である。したがって帰納的な順序集合は空でない。極大元は最大元と違い、すべての要素より大きいとは限らない。自分より真に大きい要素が無いというだけである。
+空集合も鎖であり、その上界は [math: P] の任意の要素である。したがって帰納的な順序集合は空でない。極大元は最大元と違い、すべての要素より大きいとは限らない。自分より真に大きい要素が無いというだけである。
 
 @label ex-ac-notinductive
 @style example
-通常の順序の $\mathbb{N}$ は極大元を持たない。$\mathbb{N}$ 自身が鎖であり、その上界が $\mathbb{N}$ の中に無いので、$\mathbb{N}$ は帰納的でない。一方、空でない有限の半順序集合は必ず極大元を持つ。任意の要素から始めて、真に大きい要素があれば移ることを繰り返すと、有限回で止まるからである。
+通常の順序の [math: \mathbb{N}] は極大元を持たない。[math: \mathbb{N}] 自身が鎖であり、その上界が [math: \mathbb{N}] の中に無いので、[math: \mathbb{N}] は帰納的でない。一方、空でない有限の半順序集合は必ず極大元を持つ。任意の要素から始めて、真に大きい要素があれば移ることを繰り返すと、有限回で止まるからである。
 
-図 [ref-number fig-ac-chain] は、ハッセ図で表した有限の順序集合の例である。灰色で示した三つの要素は鎖をなし、その上の $u$ が上界である。$u$ と $w$ はどちらも極大元である。
+図 [ref-number fig-ac-chain] は、ハッセ図で表した有限の順序集合の例である。灰色で示した三つの要素は鎖をなし、その上の [math: u] が上界である。[math: u] と [math: w] はどちらも極大元である。
 
 @label fig-ac-chain
+@math
 ```tikz caption="鎖と上界と極大元" alt="点を線で結んだハッセ図。下から上へ並ぶ三つの灰色の点が鎖をなし、その上の点uが上界である。右側の別の枝の頂点wも極大元である"
 \tikzset{pt/.style={circle, fill, inner sep=0pt, minimum size=4pt}}
 \node[pt, red, label=left:$a$] (a) at (0,0) {};
@@ -94,7 +96,7 @@ $m \in P$ について、$m \leq x$ となる $x \in P$ が $m$ 自身のほか�
 @style theorem
 （[strong: ツォルンの補題]）帰納的な半順序集合は極大元を持つ。
 
-ツォルンの補題は、選択公理から証明できる。証明の考え方はこうである。極大元が無いとすると、どの鎖にも、その上界より真に大きい要素がある。それを選択関数で一つずつ選び、鎖を上へ延ばし続ける。延ばす操作を自然数の回数ではなく、どこまでも続けると、やがて $P$ の要素の個数を超えてしまい矛盾する。この「どこまでも」を正確に扱うには整列集合と超限帰納法が要るので、証明はそれらを準備した後、この章の「ツォルンの補題の証明」の節で与える。逆に、ツォルンの補題から選択公理を導くこともでき、二つは同値である。
+ツォルンの補題は、選択公理から証明できる。証明の考え方はこうである。極大元が無いとすると、どの鎖にも、その上界より真に大きい要素がある。それを選択関数で一つずつ選び、鎖を上へ延ばし続ける。延ばす操作を自然数の回数ではなく、どこまでも続けると、やがて [math: P] の要素の個数を超えてしまい矛盾する。この「どこまでも」を正確に扱うには整列集合と超限帰納法が要るので、証明はそれらを準備した後、この章の「ツォルンの補題の証明」の節で与える。逆に、ツォルンの補題から選択公理を導くこともでき、二つは同値である。
 
 ## ツォルンの補題の応用
 
@@ -102,47 +104,48 @@ $m \in P$ について、$m \leq x$ となる $x \in P$ が $m$ 自身のほか�
 
 @label thm-ac-basis
 @style theorem
-任意のベクトル空間 $V$ は基底を持つ。
+任意のベクトル空間 [math: V] は基底を持つ。
 
 @style proof
 :::
-一次独立な $V$ の部分集合の全体を $\mathcal{L}$ とし、包含関係 $\subseteq$ で順序を入れる。空集合は一次独立なので $\mathcal{L}$ は空でない。$\mathcal{L}$ の空でない鎖 $\mathcal{K}$ について、和集合 $U = \bigcup \mathcal{K}$ を考える。$U$ の有限個の要素 $u_1, \ldots, u_n$ は、それぞれ $\mathcal{K}$ のある要素に属する。$\mathcal{K}$ は鎖なので、それらの中に他をすべて含む最大のもの $K$ があり、$u_1, \ldots, u_n \in K$ となる。$K$ は一次独立なので、$u_1, \ldots, u_n$ の一次結合が $0$ になるのは係数がすべて $0$ のときだけである。よって $U$ は一次独立であり、$\mathcal{K}$ の上界である。
+一次独立な [math: V] の部分集合の全体を [math: \mathcal{L}] とし、包含関係 [math: \subseteq] で順序を入れる。空集合は一次独立なので [math: \mathcal{L}] は空でない。[math: \mathcal{L}] の空でない鎖 [math: \mathcal{K}] について、和集合 [math: U = \bigcup \mathcal{K}] を考える。[math: U] の有限個の要素 [math: u_1, \ldots, u_n] は、それぞれ [math: \mathcal{K}] のある要素に属する。[math: \mathcal{K}] は鎖なので、それらの中に他をすべて含む最大のもの [math: K] があり、[math: u_1, \ldots, u_n \in K] となる。[math: K] は一次独立なので、[math: u_1, \ldots, u_n] の一次結合が [math: 0] になるのは係数がすべて [math: 0] のときだけである。よって [math: U] は一次独立であり、[math: \mathcal{K}] の上界である。
 
-ツォルンの補題から極大元 $M$ がある。$M$ が $V$ を張らないとすると、$M$ の一次結合で書けない $v \in V$ がある。このとき $M \cup \{v\}$ は一次独立であり、$M$ の極大性に反する。したがって $M$ は $V$ を張り、基底である。
+ツォルンの補題から極大元 [math: M] がある。[math: M] が [math: V] を張らないとすると、[math: M] の一次結合で書けない [math: v \in V] がある。このとき [math: M \cup \{v\}] は一次独立であり、[math: M] の極大性に反する。したがって [math: M] は [math: V] を張り、基底である。
 :::
 
-有限次元のベクトル空間では、一次独立なベクトルを一つずつ足していけば、有限回で基底に達する。定理 [ref-number thm-ac-basis] は、たとえば $\mathbb{Q}$ 上のベクトル空間としての $\mathbb{R}$ のような、無限次元の空間にも基底があることを保証する。ただし、その基底を具体的に書き下すことはできない。
+有限次元のベクトル空間では、一次独立なベクトルを一つずつ足していけば、有限回で基底に達する。定理 [ref-number thm-ac-basis] は、たとえば [math: \mathbb{Q}] 上のベクトル空間としての [math: \mathbb{R}] のような、無限次元の空間にも基底があることを保証する。ただし、その基底を具体的に書き下すことはできない。
 
 次の定理は、半順序を全順序に広げられることを述べる。
 
 @label thm-ac-linear
 @style theorem
-集合 $X$ 上の任意の半順序 $R$ は、$X$ 上のある全順序に含まれる。
+集合 [math: X] 上の任意の半順序 [math: R] は、[math: X] 上のある全順序に含まれる。
 
 @style proof
 :::
-$X$ 上の半順序で $R$ を含むものの全体を $\mathcal{S}$ とし、包含関係で順序を入れる。$R \in \mathcal{S}$ なので、$\mathcal{S}$ は空でない。$\mathcal{S}$ の空でない鎖の和集合は、反射律、反対称律、推移律を満たし、鎖の上界になる。三つの律を確かめるときに関係する組は有限個なので、鎖のある一つの要素の中で確かめられるからである。ツォルンの補題から極大元 $T$ がある。
+[math: X] 上の半順序で [math: R] を含むものの全体を [math: \mathcal{S}] とし、包含関係で順序を入れる。[math: R \in \mathcal{S}] なので、[math: \mathcal{S}] は空でない。[math: \mathcal{S}] の空でない鎖の和集合は、反射律、反対称律、推移律を満たし、鎖の上界になる。三つの律を確かめるときに関係する組は有限個なので、鎖のある一つの要素の中で確かめられるからである。ツォルンの補題から極大元 [math: T] がある。
 
-$T$ が全順序でないとして、比較できない $a, b$ をとる。次の関係 $T'$ を考える。
+[math: T] が全順序でないとして、比較できない [math: a, b] をとる。次の関係 [math: T'] を考える。
 
+@math
 ```math
 T' = T \cup \{\, (x, y) \mid (x, a) \in T,\ (b, y) \in T \,\} \label{eq-ac-extend}
 ```
 
-$T'$ は $a$ を $b$ より下に置いた半順序であり、$T$ を真に含む。これは $T$ の極大性に反するので、$T$ は全順序である。
+[math: T'] は [math: a] を [math: b] より下に置いた半順序であり、[math: T] を真に含む。これは [math: T] の極大性に反するので、[math: T] は全順序である。
 :::
 
 選択公理を使うと、第 [ref-number ch-card] 章で予告した濃度の比較可能性も示せる。
 
 @label thm-ac-compare
 @style theorem
-任意の集合 $A$ と $B$ について、$\lvert A \rvert \leq \lvert B \rvert$ か $\lvert B \rvert \leq \lvert A \rvert$ のどちらかが成り立つ。
+任意の集合 [math: A] と [math: B] について、[math: \lvert A \rvert \leq \lvert B \rvert] か [math: \lvert B \rvert \leq \lvert A \rvert] のどちらかが成り立つ。
 
 @style proof
 :::
-$A$ の部分集合から $B$ への単射を、グラフ（組の集合）として考え、その全体を $\mathcal{F}$ とする。$\mathcal{F}$ に包含関係で順序を入れる。空の写像があるので $\mathcal{F}$ は空でない。鎖の和集合は、各要素に一つの値を対応させ、異なる要素を異なる値に移すので、やはり $\mathcal{F}$ に属し、鎖の上界になる。ツォルンの補題から極大元 $h \colon D \to B$ がある。
+[math: A] の部分集合から [math: B] への単射を、グラフ（組の集合）として考え、その全体を [math: \mathcal{F}] とする。[math: \mathcal{F}] に包含関係で順序を入れる。空の写像があるので [math: \mathcal{F}] は空でない。鎖の和集合は、各要素に一つの値を対応させ、異なる要素を異なる値に移すので、やはり [math: \mathcal{F}] に属し、鎖の上界になる。ツォルンの補題から極大元 [math: h \colon D \to B] がある。
 
-$D \neq A$ かつ $h(D) \neq B$ なら、$a \in A \setminus D$ と $b \in B \setminus h(D)$ をとって $h$ に組 $(a, b)$ を加えた単射が作れ、$h$ の極大性に反する。したがって $D = A$ か $h(D) = B$ である。前者なら $h$ は $A$ から $B$ への単射である。後者なら $h$ の逆写像は $B$ から $A$ への単射である。
+[math: D \neq A] かつ [math: h(D) \neq B] なら、[math: a \in A \setminus D] と [math: b \in B \setminus h(D)] をとって [math: h] に組 [math: (a, b)] を加えた単射が作れ、[math: h] の極大性に反する。したがって [math: D = A] か [math: h(D) = B] である。前者なら [math: h] は [math: A] から [math: B] への単射である。後者なら [math: h] の逆写像は [math: B] から [math: A] への単射である。
 :::
 
 定理 [ref-number thm-ac-compare] とベルンシュタインの定理を合わせると、集合の濃度は全順序のように比べられることになる。
@@ -154,52 +157,55 @@ $D \neq A$ かつ $h(D) \neq B$ なら、$a \in A \setminus D$ と $b \in B \set
 @label def-ac-wellorder
 @style definition
 :::
-全順序集合 $(W, \le)$ で、空でないどの部分集合も最小元を持つものを[strong: 整列集合]といい、その順序を[strong: 整列順序]という。$a \in W$ に対し、$a$ より真に小さい要素の集合
+全順序集合 [math: (W, \le)] で、空でないどの部分集合も最小元を持つものを[strong: 整列集合]といい、その順序を[strong: 整列順序]という。[math: a \in W] に対し、[math: a] より真に小さい要素の集合
 
+@math
 ```math
 W_a = \{\, x \in W \mid x < a \,\} \label{eq-ac-segment}
 ```
 
-を、$a$ で定まる $W$ の[strong: 切片]という。
+を、[math: a] で定まる [math: W] の[strong: 切片]という。
 :::
 
-$\mathbb{N}$ は通常の順序で整列集合であり、$n \in \mathbb{N}$ で定まる切片は $\{0, 1, \ldots, n - 1\}$ である。一方、$\mathbb{Z}$ は負の整数の全体が最小元を持たないので、通常の順序では整列集合でない。実数の区間 $\lbrack 0, 1]$ も、その部分集合である開区間 $(0, 1)$ が最小元を持たないので、整列集合でない。整列集合の部分集合は、順序を制限すればまた整列集合になる。
+[math: \mathbb{N}] は通常の順序で整列集合であり、[math: n \in \mathbb{N}] で定まる切片は [math: \{0, 1, \ldots, n - 1\}] である。一方、[math: \mathbb{Z}] は負の整数の全体が最小元を持たないので、通常の順序では整列集合でない。実数の区間 [math: [0, 1]] も、その部分集合である開区間 [math: (0, 1)] が最小元を持たないので、整列集合でない。整列集合の部分集合は、順序を制限すればまた整列集合になる。
 
-二つの順序集合 $(W, \le)$ と $(W', \le')$ の間に、$x \le y \iff f(x) \le' f(y)$ を満たす全単射 $f \colon W \to W'$ があるとき、二つは[strong: 順序同型]であるという。順序同型な順序集合は、要素の名前が違うだけで、順序の形は同じである。
+二つの順序集合 [math: (W, \le)] と [math: (W', \le')] の間に、[math: x \le y \iff f(x) \le' f(y)] を満たす全単射 [math: f \colon W \to W'] があるとき、二つは[strong: 順序同型]であるという。順序同型な順序集合は、要素の名前が違うだけで、順序の形は同じである。
 
 @label lem-ac-increasing
 @style lemma
-整列集合 $W$ から $W$ 自身への写像 $f$ が、$x < y$ ならば $f(x) < f(y)$ を満たすとする。このとき、すべての $x \in W$ について $x \le f(x)$ である。
+整列集合 [math: W] から [math: W] 自身への写像 [math: f] が、[math: x < y] ならば [math: f(x) < f(y)] を満たすとする。このとき、すべての [math: x \in W] について [math: x \le f(x)] である。
 
 @style proof
-$f(x) < x$ となる $x$ があると仮定し、そのような $x$ のうち最小のものを $a$ とする。$b = f(a)$ とおくと $b < a$ であり、$f$ は順序を保つので $f(b) < f(a) = b$ となる。すると $b$ も $f(b) < b$ を満たし、しかも $b < a$ なので、$a$ の最小性に反する。
+[math: f(x) < x] となる [math: x] があると仮定し、そのような [math: x] のうち最小のものを [math: a] とする。[math: b = f(a)] とおくと [math: b < a] であり、[math: f] は順序を保つので [math: f(b) < f(a) = b] となる。すると [math: b] も [math: f(b) < b] を満たし、しかも [math: b < a] なので、[math: a] の最小性に反する。
 
 @label cor-ac-segment
 @style corollary
-整列集合 $W$ は、その切片 $W_a$ と順序同型にならない。
+整列集合 [math: W] は、その切片 [math: W_a] と順序同型にならない。
 
 @style proof
-順序同型 $f \colon W \to W_a$ があれば、$f$ を $W$ から $W$ への順序を保つ写像とみなせる。補題 [ref-number lem-ac-increasing] より $a \le f(a)$ であるが、$f(a) \in W_a$ なので $f(a) < a$ でもあり、矛盾する。
+順序同型 [math: f \colon W \to W_a] があれば、[math: f] を [math: W] から [math: W] への順序を保つ写像とみなせる。補題 [ref-number lem-ac-increasing] より [math: a \le f(a)] であるが、[math: f(a) \in W_a] なので [math: f(a) < a] でもあり、矛盾する。
 
 二つの整列集合を比べると、一方が他方と順序同型であるか、一方が他方の切片と順序同型であるかのどちらかが成り立つことが知られている。系 [ref-number cor-ac-segment] と合わせると、整列集合は「長さ」で一列に並べられることになる。その長さを具体的な集合で表したものが順序数である。
 
 @label def-ac-ordinal
 @style definition
-集合 $\alpha$ が次の二つの条件を満たすとき、$\alpha$ を[strong: 順序数]という。第一に、$\alpha$ のどの要素も $\alpha$ の部分集合である。第二に、$x < y$ を $x \in y$ で定めると、$\alpha$ はこの順序で整列集合になる。
+集合 [math: \alpha] が次の二つの条件を満たすとき、[math: \alpha] を[strong: 順序数]という。第一に、[math: \alpha] のどの要素も [math: \alpha] の部分集合である。第二に、[math: x < y] を [math: x \in y] で定めると、[math: \alpha] はこの順序で整列集合になる。
 
-空集合は順序数であり、順序数 $\alpha$ に対して $\alpha \cup \{\alpha\}$ も順序数になる。後者を $\alpha + 1$ と書く。小さいものから順に作ると、自然数が順序数として現れる。
+空集合は順序数であり、順序数 [math: \alpha] に対して [math: \alpha \cup \{\alpha\}] も順序数になる。後者を [math: \alpha + 1] と書く。小さいものから順に作ると、自然数が順序数として現れる。
 
+@math
 ```math
 0 = \emptyset, \quad 1 = \{0\}, \quad 2 = \{0, 1\}, \quad 3 = \{0, 1, 2\}, \quad \ldots, \quad \alpha + 1 = \alpha \cup \{\alpha\} \label{eq-ac-successor}
 ```
 
-この作り方では、各自然数 $n$ は $n$ より小さい自然数の集合 $\{0, 1, \ldots, n - 1\}$ に等しい。順序数 $\alpha$ の切片 $\alpha_\beta$ は $\beta$ 自身である。
+この作り方では、各自然数 [math: n] は [math: n] より小さい自然数の集合 [math: \{0, 1, \ldots, n - 1\}] に等しい。順序数 [math: \alpha] の切片 [math: \alpha_\beta] は [math: \beta] 自身である。
 
 @label ex-ac-ordinals
 @style example
 :::
-自然数の全体 $\omega = \{0, 1, 2, \ldots\}$ は順序数である。集合としては $\mathbb{N}$ そのものであり、順序数として見るときに $\omega$ と書く。$\omega + 1 = \omega \cup \{\omega\}$ も順序数であり、その要素は $0 < 1 < 2 < \cdots < \omega$ と並ぶ。同じ操作を続けて $\omega + 2, \omega + 3, \ldots$ が得られ、それらをすべて集めると、次の式の $\omega \cdot 2$ になる。さらに $\omega \cdot 3, \omega \cdot 4, \ldots$ を同様に作り、それらを集めたものが $\omega^{2}$ である。
+自然数の全体 [math: \omega = \{0, 1, 2, \ldots\}] は順序数である。集合としては [math: \mathbb{N}] そのものであり、順序数として見るときに [math: \omega] と書く。[math: \omega + 1 = \omega \cup \{\omega\}] も順序数であり、その要素は [math: 0 < 1 < 2 < \cdots < \omega] と並ぶ。同じ操作を続けて [math: \omega + 2, \omega + 3, \ldots] が得られ、それらをすべて集めると、次の式の [math: \omega \cdot 2] になる。さらに [math: \omega \cdot 3, \omega \cdot 4, \ldots] を同様に作り、それらを集めたものが [math: \omega^{2}] である。
 
+@math
 ```math
 \begin{align}
 \omega \cdot 2 &= \omega \cup \{\, \omega + n \mid n \in \omega \,\} \label{eq-ac-omega2} \\
@@ -207,17 +213,18 @@ $f(x) < x$ となる $x$ があると仮定し、そのような $x$ のうち�
 \end{align}
 ```
 
-$\omega \cdot 2$ は $\mathbb{N}$ を二つ続けて並べた順序と順序同型である。$\omega^{2}$ は、$(m, n) < (m', n')$ を「$m < m'$、または $m = m'$ かつ $n < n'$」で定めた $\mathbb{N} \times \mathbb{N}$ の辞書式順序と順序同型である。
+[math: \omega \cdot 2] は [math: \mathbb{N}] を二つ続けて並べた順序と順序同型である。[math: \omega^{2}] は、[math: (m, n) < (m', n')] を「[math: m < m']、または [math: m = m'] かつ [math: n < n']」で定めた [math: \mathbb{N} \times \mathbb{N}] の辞書式順序と順序同型である。
 :::
 
 @label def-ac-limit
 @style definition
-順序数 $\alpha$ が、ある順序数 $\beta$ によって $\alpha = \beta + 1$ と書けるとき、$\alpha$ を[strong: 後続順序数]という。$0$ でも後続順序数でもない順序数を[strong: 極限順序数]という。
+順序数 [math: \alpha] が、ある順序数 [math: \beta] によって [math: \alpha = \beta + 1] と書けるとき、[math: \alpha] を[strong: 後続順序数]という。[math: 0] でも後続順序数でもない順序数を[strong: 極限順序数]という。
 
-$1$, $2$, $\omega + 1$ は後続順序数であり、$\omega$, $\omega \cdot 2$, $\omega^{2}$ は極限順序数である。図 [ref-number fig-ac-ordinal-line] は、$0$ から $\omega \cdot 2$ までの順序数を左から右へ並べたものである。目盛りの間隔は、見やすさのために縮めてある。極限順序数 $\omega$ には直前の要素が無く、その左には無限個の自然数が詰まっている。
+[math: 1], [math: 2], [math: \omega + 1] は後続順序数であり、[math: \omega], [math: \omega \cdot 2], [math: \omega^{2}] は極限順序数である。図 [ref-number fig-ac-ordinal-line] は、[math: 0] から [math: \omega \cdot 2] までの順序数を左から右へ並べたものである。目盛りの間隔は、見やすさのために縮めてある。極限順序数 [math: \omega] には直前の要素が無く、その左には無限個の自然数が詰まっている。
 
 @label fig-ac-ordinal-line
-```tikz caption="順序数の並び $0, 1, 2, \ldots, \omega, \omega + 1, \ldots, \omega \cdot 2$" alt="左から右への直線に目盛りがあり、0, 1, 2, 3 と間隔が縮みながら omega に近づく。omega から同じ形で omega+1, omega+2 と続き、omega・2 に至る。omega と omega・2 の目盛りは灰色で長い"
+@math
+```tikz caption="順序数の並び [math: 0, 1, 2, \ldots, \omega, \omega + 1, \ldots, \omega \cdot 2]" alt="左から右への直線に目盛りがあり、0, 1, 2, 3 と間隔が縮みながら omega に近づく。omega から同じ形で omega+1, omega+2 と続き、omega・2 に至る。omega と omega・2 の目盛りは灰色で長い"
 \draw[thick] (0,0) -- (10.2,0);
 \foreach \x in {0, 2.4, 3.6, 4.2, 4.5, 4.65, 4.725, 7.2, 8.4, 9.0, 9.3, 9.45, 9.525} {
   \draw (\x,-0.12) -- (\x,0.12);
@@ -245,32 +252,34 @@ $1$, $2$, $\omega + 1$ は後続順序数であり、$\omega$, $\omega \cdot 2$,
 
 ## 超限帰納法
 
-第 [ref-number ch-proof] 章の数学的帰納法は、$\mathbb{N}$ の空でない部分集合が最小元を持つことに基づいていた。同じ議論は、任意の整列集合の上で成り立つ。
+第 [ref-number ch-proof] 章の数学的帰納法は、[math: \mathbb{N}] の空でない部分集合が最小元を持つことに基づいていた。同じ議論は、任意の整列集合の上で成り立つ。
 
 @label thm-ac-tfi
 @style theorem
 :::
-（[strong: 超限帰納法]）$W$ を整列集合とし、$S \subseteq W$ とする。すべての $a \in W$ について
+（[strong: 超限帰納法]）[math: W] を整列集合とし、[math: S \subseteq W] とする。すべての [math: a \in W] について
 
+@math
 ```math
 W_a \subseteq S \implies a \in S \label{eq-ac-tfi}
 ```
 
-が成り立つなら、$S = W$ である。
+が成り立つなら、[math: S = W] である。
 :::
 
 @style proof
-$S \neq W$ と仮定すると、$W \setminus S$ は空でないので最小元 $a$ を持つ。$x < a$ なら $x \notin W \setminus S$、つまり $x \in S$ であるから、$W_a \subseteq S$ となる。式 [ref-number eq-ac-tfi] より $a \in S$ となり、$a \in W \setminus S$ に反する。
+[math: S \neq W] と仮定すると、[math: W \setminus S] は空でないので最小元 [math: a] を持つ。[math: x < a] なら [math: x \notin W \setminus S]、つまり [math: x \in S] であるから、[math: W_a \subseteq S] となる。式 [ref-number eq-ac-tfi] より [math: a \in S] となり、[math: a \in W \setminus S] に反する。
 
-$W$ の最小元 $a$ では $W_a = \emptyset$ なので、式 [ref-number eq-ac-tfi] は $a \in S$ をそのまま求めている。これが数学的帰納法の出発点にあたる。証明を読み直すと、定理 [ref-number thm-ac-tfi] は「主張が成り立たない要素があれば、その最小のもの $a$ をとる。$a$ より小さい要素ではすべて成り立つので、そこから $a$ でも成り立つことを導いて矛盾させる」という[strong: 最小反例]の議論そのものである。実際の証明では、この形で書くことも多い。
+[math: W] の最小元 [math: a] では [math: W_a = \emptyset] なので、式 [ref-number eq-ac-tfi] は [math: a \in S] をそのまま求めている。これが数学的帰納法の出発点にあたる。証明を読み直すと、定理 [ref-number thm-ac-tfi] は「主張が成り立たない要素があれば、その最小のもの [math: a] をとる。[math: a] より小さい要素ではすべて成り立つので、そこから [math: a] でも成り立つことを導いて矛盾させる」という[strong: 最小反例]の議論そのものである。実際の証明では、この形で書くことも多い。
 
 順序数の上では、帰納法を三つの場合に分けて書くと使いやすい。後続順序数への一歩は数学的帰納法の一歩と同じであり、極限順序数では、それより小さいすべての順序数での結果をまとめる。
 
 @label thm-ac-tfi-cases
 @style theorem
 :::
-$\theta$ を順序数とし、$\theta$ より小さい順序数 $\alpha$ についての主張 $P(\alpha)$ を考える。次の三つが成り立つなら、すべての $\alpha < \theta$ について $P(\alpha)$ が成り立つ。
+[math: \theta] を順序数とし、[math: \theta] より小さい順序数 [math: \alpha] についての主張 [math: P(\alpha)] を考える。次の三つが成り立つなら、すべての [math: \alpha < \theta] について [math: P(\alpha)] が成り立つ。
 
+@math
 ```math
 \begin{aligned}
 &\text{(i)} && 0 < \theta \text{ ならば } P(0) \\
@@ -282,40 +291,42 @@ $\theta$ を順序数とし、$\theta$ より小さい順序数 $\alpha$ につ�
 
 @style proof
 :::
-$\theta$ は $\in$ による整列集合であり、$\alpha < \theta$ で定まる切片は $\alpha$ 自身である。$S = \{\, \alpha < \theta \mid P(\alpha) \,\}$ とおき、定理 [ref-number thm-ac-tfi] の仮定を確かめる。$\alpha < \theta$ とし、すべての $\beta < \alpha$ について $P(\beta)$ が成り立つとする。
+[math: \theta] は [math: \in] による整列集合であり、[math: \alpha < \theta] で定まる切片は [math: \alpha] 自身である。[math: S = \{\, \alpha < \theta \mid P(\alpha) \,\}] とおき、定理 [ref-number thm-ac-tfi] の仮定を確かめる。[math: \alpha < \theta] とし、すべての [math: \beta < \alpha] について [math: P(\beta)] が成り立つとする。
 
-$\alpha = 0$ なら、(i) により $P(\alpha)$ である。$\alpha = \beta + 1$ なら、$\beta < \alpha$ なので $P(\beta)$ が成り立ち、(ii) により $P(\alpha)$ である。$\alpha$ が極限順序数なら、(iii) により $P(\alpha)$ である。どの順序数もこの三つの場合のどれかに当たるので、定理 [ref-number thm-ac-tfi] から $S = \theta$ が従う。
+[math: \alpha = 0] なら、(i) により [math: P(\alpha)] である。[math: \alpha = \beta + 1] なら、[math: \beta < \alpha] なので [math: P(\beta)] が成り立ち、(ii) により [math: P(\alpha)] である。[math: \alpha] が極限順序数なら、(iii) により [math: P(\alpha)] である。どの順序数もこの三つの場合のどれかに当たるので、定理 [ref-number thm-ac-tfi] から [math: S = \theta] が従う。
 :::
 
-$\theta = \omega$ のときは、$\omega$ より小さい極限順序数が無いので (iii) は現れず、定理 [ref-number thm-ac-tfi-cases] は通常の数学的帰納法に一致する。
+[math: \theta = \omega] のときは、[math: \omega] より小さい極限順序数が無いので (iii) は現れず、定理 [ref-number thm-ac-tfi-cases] は通常の数学的帰納法に一致する。
 
 ## 超限再帰による定義
 
-数列を漸化式で定めるときは、$a_{n+1}$ を $a_0, \ldots, a_n$ から決める規則を与える。同じことを整列集合の上で行うのが超限再帰である。
+数列を漸化式で定めるときは、[math: a_{n+1}] を [math: a_0, \ldots, a_n] から決める規則を与える。同じことを整列集合の上で行うのが超限再帰である。
 
 @label thm-ac-recursion
 @style theorem
 :::
-（[strong: 超限再帰]）$W$ を整列集合、$X$ を集合とする。各 $a \in W$ と各写像 $h \colon W_a \to X$ に $X$ の要素 $G(a, h)$ を対応させる規則 $G$ が与えられているとする。このとき、すべての $a \in W$ について
+（[strong: 超限再帰]）[math: W] を整列集合、[math: X] を集合とする。各 [math: a \in W] と各写像 [math: h \colon W_a \to X] に [math: X] の要素 [math: G(a, h)] を対応させる規則 [math: G] が与えられているとする。このとき、すべての [math: a \in W] について
 
+@math
 ```math
 F(a) = G\bigl(a,\ F|_{W_a}\bigr) \label{eq-ac-recursion}
 ```
 
-を満たす写像 $F \colon W \to X$ がただ一つ存在する。
+を満たす写像 [math: F \colon W \to X] がただ一つ存在する。
 :::
 
 @style proof
 :::
-一意性を示す。$F$ と $F'$ がともに式 [ref-number eq-ac-recursion] を満たすとし、$F(a) = F'(a)$ となる $a \in W$ の集合を $S$ とおく。$W_a \subseteq S$ なら $F|_{W_a} = F'|_{W_a}$ なので、$F(a) = G(a, F|_{W_a}) = G(a, F'|_{W_a}) = F'(a)$ となり、$a \in S$ である。定理 [ref-number thm-ac-tfi] より $S = W$ である。
+一意性を示す。[math: F] と [math: F'] がともに式 [ref-number eq-ac-recursion] を満たすとし、[math: F(a) = F'(a)] となる [math: a \in W] の集合を [math: S] とおく。[math: W_a \subseteq S] なら [math: F|_{W_a} = F'|_{W_a}] なので、[math: F(a) = G(a, F|_{W_a}) = G(a, F'|_{W_a}) = F'(a)] となり、[math: a \in S] である。定理 [ref-number thm-ac-tfi] より [math: S = W] である。
 
-存在を示す。$D \subseteq W$ が「$y \in D$ かつ $x < y$ ならば $x \in D$」を満たすとき、$D$ は下に閉じているという。下に閉じた $D$ を定義域とする写像 $h \colon D \to X$ で、すべての $a \in D$ について $h(a) = G(a, h|_{W_a})$ を満たすものを、ここでは[strong: 試み]と呼ぶ。一意性と同じ議論を二つの定義域の共通部分の上で行うと、二つの試みは共通の定義域の上で一致する。したがって、すべての試みを合わせると一つの写像 $F$ になり、それも試みである。その定義域を $D^{*}$ とする。
+存在を示す。[math: D \subseteq W] が「[math: y \in D] かつ [math: x < y] ならば [math: x \in D]」を満たすとき、[math: D] は下に閉じているという。下に閉じた [math: D] を定義域とする写像 [math: h \colon D \to X] で、すべての [math: a \in D] について [math: h(a) = G(a, h|_{W_a})] を満たすものを、ここでは[strong: 試み]と呼ぶ。一意性と同じ議論を二つの定義域の共通部分の上で行うと、二つの試みは共通の定義域の上で一致する。したがって、すべての試みを合わせると一つの写像 [math: F] になり、それも試みである。その定義域を [math: D^{*}] とする。
 
-$D^{*} \neq W$ と仮定し、$W \setminus D^{*}$ の最小元を $a$ とする。$a$ の最小性から $W_a \subseteq D^{*}$ であり、$D^{*}$ が下に閉じていて $a \notin D^{*}$ なので、$D^{*}$ には $a$ 以上の要素が無い。よって $D^{*} = W_a$ である。$F$ を $a \mapsto G(a, F)$ で延ばした写像は定義域 $W_a \cup \{a\}$ の試みであり、$D^{*}$ がすべての試みの定義域の和であることに反する。したがって $D^{*} = W$ であり、$F$ が求める写像である。
+[math: D^{*} \neq W] と仮定し、[math: W \setminus D^{*}] の最小元を [math: a] とする。[math: a] の最小性から [math: W_a \subseteq D^{*}] であり、[math: D^{*}] が下に閉じていて [math: a \notin D^{*}] なので、[math: D^{*}] には [math: a] 以上の要素が無い。よって [math: D^{*} = W_a] である。[math: F] を [math: a \mapsto G(a, F)] で延ばした写像は定義域 [math: W_a \cup \{a\}] の試みであり、[math: D^{*}] がすべての試みの定義域の和であることに反する。したがって [math: D^{*} = W] であり、[math: F] が求める写像である。
 :::
 
-順序数の上では、定理 [ref-number thm-ac-tfi-cases] と同じく三つの場合に分けて定めることが多い。たとえば集合 $Y$ と写像 $g \colon \mathcal{P}(Y) \to \mathcal{P}(Y)$ と $x_0 \in \mathcal{P}(Y)$ が与えられたとき、順序数 $\theta$ より小さい $\alpha$ に対して次のように定める。
+順序数の上では、定理 [ref-number thm-ac-tfi-cases] と同じく三つの場合に分けて定めることが多い。たとえば集合 [math: Y] と写像 [math: g \colon \mathcal{P}(Y) \to \mathcal{P}(Y)] と [math: x_0 \in \mathcal{P}(Y)] が与えられたとき、順序数 [math: \theta] より小さい [math: \alpha] に対して次のように定める。
 
+@math
 ```math
 F(\alpha) = \begin{cases}
 x_0 & (\alpha = 0) \\
@@ -324,27 +335,29 @@ g\bigl(F(\beta)\bigr) & (\alpha = \beta + 1) \\
 \end{cases} \label{eq-ac-recursion-cases}
 ```
 
-式 [ref-number eq-ac-recursion-cases] は、$G(\alpha, h)$ を $\alpha$ の場合に応じて $x_0$、$g(h(\beta))$、$h$ の値の和集合と定めれば、定理 [ref-number thm-ac-recursion] の形になる。
+式 [ref-number eq-ac-recursion-cases] は、[math: G(\alpha, h)] を [math: \alpha] の場合に応じて [math: x_0]、[math: g(h(\beta))]、[math: h] の値の和集合と定めれば、定理 [ref-number thm-ac-recursion] の形になる。
 
 @label ex-ac-addition
 @style example
 :::
-順序数 $\alpha$ を固定し、順序数の和 $\alpha + \beta$ を $\beta$ についての超限再帰で定める。
+順序数 [math: \alpha] を固定し、順序数の和 [math: \alpha + \beta] を [math: \beta] についての超限再帰で定める。
 
+@math
 ```math
 \alpha + 0 = \alpha, \qquad \alpha + (\beta + 1) = (\alpha + \beta) + 1, \qquad \alpha + \lambda = \bigcup_{\beta < \lambda} (\alpha + \beta) \label{eq-ac-addition}
 ```
 
-ここで $\lambda$ は極限順序数である。$\beta = 0$ とおくと $\alpha + 1 = \alpha \cup \{\alpha\}$ となり、式 [ref-number eq-ac-successor] の記号と一致する。$\omega + \omega = \bigcup_{n \in \omega} (\omega + n)$ は式 [ref-number eq-ac-omega2] の $\omega \cdot 2$ に等しい。一方、$1 + \omega = \bigcup_{n \in \omega} (1 + n) = \omega$ であり、$\omega + 1 \neq \omega$ なので、順序数の和は交換法則を満たさない。
+ここで [math: \lambda] は極限順序数である。[math: \beta = 0] とおくと [math: \alpha + 1 = \alpha \cup \{\alpha\}] となり、式 [ref-number eq-ac-successor] の記号と一致する。[math: \omega + \omega = \bigcup_{n \in \omega} (\omega + n)] は式 [ref-number eq-ac-omega2] の [math: \omega \cdot 2] に等しい。一方、[math: 1 + \omega = \bigcup_{n \in \omega} (1 + n) = \omega] であり、[math: \omega + 1 \neq \omega] なので、順序数の和は交換法則を満たさない。
 :::
 
 ## ツォルンの補題の証明
 
 準備が整ったので、選択公理からツォルンの補題（定理 [ref-number thm-ac-zorn]）を導く。鎖を延ばす操作を、十分に長い整列集合に沿って超限再帰で行う。「十分に長い」ことを保証するのが次の定理である。
 
-図 [ref-number fig-ac-recursion] は、これから述べる証明の一歩を描いたものである（記号は証明の中で定める）。それまでに作った鎖 $F(W_a)$ の真の上界の集合 $U(F(W_a))$ から、選択関数 $c$ が次の要素 $F(a)$ を選ぶ。選択公理が使われるのは、この「選ぶ」操作を $W$ のすべての段階でまとめて行うところである。
+図 [ref-number fig-ac-recursion] は、これから述べる証明の一歩を描いたものである（記号は証明の中で定める）。それまでに作った鎖 [math: F(W_a)] の真の上界の集合 [math: U(F(W_a))] から、選択関数 [math: c] が次の要素 [math: F(a)] を選ぶ。選択公理が使われるのは、この「選ぶ」操作を [math: W] のすべての段階でまとめて行うところである。
 
 @label fig-ac-recursion
+@math
 ```tikz caption="超限再帰による鎖の延長" alt="下から F(0), F(1), F(2) と点が縦に並び、点線の枠で F(W_a) と囲まれている。その上の薄い灰の帯が真の上界の集合 U(F(W_a)) で、その中の灰色の点 F(a) へ c と書いた矢印が向かう"
 \tikzset{pt/.style={circle, fill, inner sep=0pt, minimum size=4pt}}
 \fill[blue, fill opacity=0.15] (-1.0,3.3) rectangle (3.6,4.5);
@@ -364,22 +377,24 @@ g\bigl(F(\beta)\bigr) & (\alpha = \beta + 1) \\
 
 @label thm-ac-hartogs
 @style theorem
-（[strong: ハルトークスの定理]）任意の集合 $P$ に対し、$P$ への単射を持たない整列集合 $W$ が存在する。
+（[strong: ハルトークスの定理]）任意の集合 [math: P] に対し、[math: P] への単射を持たない整列集合 [math: W] が存在する。
 
-この定理は、選択公理を使わずに証明できる。$P$ の部分集合の上の整列順序の順序型をすべて集めると、それ自身が一つの順序数 $W$ になる。$W$ から $P$ への単射があれば、その像に $W$ の順序を移すことで、$W$ の順序型 $W$ が $W$ の要素になる。これは $W \in W$ を意味し、順序数の定義に反する。証明の筋はこうであるが、細部は省く。
+この定理は、選択公理を使わずに証明できる。[math: P] の部分集合の上の整列順序の順序型をすべて集めると、それ自身が一つの順序数 [math: W] になる。[math: W] から [math: P] への単射があれば、その像に [math: W] の順序を移すことで、[math: W] の順序型 [math: W] が [math: W] の要素になる。これは [math: W \in W] を意味し、順序数の定義に反する。証明の筋はこうであるが、細部は省く。
 
 @style proof
 :::
-（定理 [ref-number thm-ac-zorn] の証明）$(P, \le)$ を帰納的な半順序集合とし、極大元を持たないと仮定して矛盾を導く。鎖 $L \subseteq P$ に対し、$L$ のすべての要素より真に大きい要素の集合を $U(L)$ とおく。
+（定理 [ref-number thm-ac-zorn] の証明）[math: (P, \le)] を帰納的な半順序集合とし、極大元を持たないと仮定して矛盾を導く。鎖 [math: L \subseteq P] に対し、[math: L] のすべての要素より真に大きい要素の集合を [math: U(L)] とおく。
 
+@math
 ```math
 U(L) = \{\, x \in P \mid \forall y \in L,\ y < x \,\} \label{eq-ac-strict-upper}
 ```
 
-$P$ は帰納的なので $L$ は上界 $u$ を持ち、$u$ は極大元でないので $u < x$ となる $x$ がある。この $x$ は $U(L)$ に属するので、$U(L)$ は空でない。選択公理により、$P$ の空でない部分集合の全体の上の選択関数 $c$ をとる。
+[math: P] は帰納的なので [math: L] は上界 [math: u] を持ち、[math: u] は極大元でないので [math: u < x] となる [math: x] がある。この [math: x] は [math: U(L)] に属するので、[math: U(L)] は空でない。選択公理により、[math: P] の空でない部分集合の全体の上の選択関数 [math: c] をとる。
 
-定理 [ref-number thm-ac-hartogs] の整列集合 $W$ をとり、$P$ の要素 $p_0$ を一つ固定する。定理 [ref-number thm-ac-recursion] により、写像 $F \colon W \to P$ を次で定める。
+定理 [ref-number thm-ac-hartogs] の整列集合 [math: W] をとり、[math: P] の要素 [math: p_0] を一つ固定する。定理 [ref-number thm-ac-recursion] により、写像 [math: F \colon W \to P] を次で定める。
 
+@math
 ```math
 F(a) = \begin{cases}
 c\bigl(U(F(W_a))\bigr) & (F(W_a) \text{ が鎖のとき}) \\
@@ -387,9 +402,9 @@ p_0 & (\text{それ以外のとき})
 \end{cases} \label{eq-ac-zorn-recursion}
 ```
 
-すべての $a \in W$ について、$F$ が $W_a \cup \{a\}$ の上で狭義単調増加である、つまり $x < y$ なら $F(x) < F(y)$ であることを、超限帰納法で示す。$b < a$ となるすべての $b$ についてこれが成り立つとする。$x < y < a$ なら $x, y \in W_y \cup \{y\}$ なので $F(x) < F(y)$ であり、$F$ は $W_a$ の上で狭義単調増加である。よって $F(W_a)$ は鎖であり、式 [ref-number eq-ac-zorn-recursion] より $F(a) \in U(F(W_a))$ となる。つまり $F(a)$ はすべての $x < a$ について $F(x)$ より真に大きく、$W_a \cup \{a\}$ の上での主張が示された。
+すべての [math: a \in W] について、[math: F] が [math: W_a \cup \{a\}] の上で狭義単調増加である、つまり [math: x < y] なら [math: F(x) < F(y)] であることを、超限帰納法で示す。[math: b < a] となるすべての [math: b] についてこれが成り立つとする。[math: x < y < a] なら [math: x, y \in W_y \cup \{y\}] なので [math: F(x) < F(y)] であり、[math: F] は [math: W_a] の上で狭義単調増加である。よって [math: F(W_a)] は鎖であり、式 [ref-number eq-ac-zorn-recursion] より [math: F(a) \in U(F(W_a))] となる。つまり [math: F(a)] はすべての [math: x < a] について [math: F(x)] より真に大きく、[math: W_a \cup \{a\}] の上での主張が示された。
 
-定理 [ref-number thm-ac-tfi] により、$F$ は $W$ 全体で狭義単調増加であり、とくに単射である。これは $W$ から $P$ への単射が無いことに反する。したがって $P$ は極大元を持つ。
+定理 [ref-number thm-ac-tfi] により、[math: F] は [math: W] 全体で狭義単調増加であり、とくに単射である。これは [math: W] から [math: P] への単射が無いことに反する。したがって [math: P] は極大元を持つ。
 :::
 
 ## 整列可能定理と選択公理の位置
@@ -400,15 +415,16 @@ p_0 & (\text{それ以外のとき})
 @style theorem
 （[strong: 整列可能定理]）任意の集合には、それを整列集合にする全順序が存在する。
 
-整列可能定理を認めれば、選択公理はすぐに従う。和集合 $\bigcup_{i \in I} A_i$ を整列させ、各 $A_i$ の最小元を選べばよい。例 [ref-number ex-ac-easy] で $\mathbb{N}$ の最小元を使ったのと同じ考え方である。選択公理からツォルンの補題は、前の節で導いた。残るのは、ツォルンの補題から整列可能定理を導くことである。
+整列可能定理を認めれば、選択公理はすぐに従う。和集合 [math: \bigcup_{i \in I} A_i] を整列させ、各 [math: A_i] の最小元を選べばよい。例 [ref-number ex-ac-easy] で [math: \mathbb{N}] の最小元を使ったのと同じ考え方である。選択公理からツォルンの補題は、前の節で導いた。残るのは、ツォルンの補題から整列可能定理を導くことである。
 
-集合 $A$ の部分集合 $B$ と、$B$ の上の整列順序 $\le_B$ の組 $(B, \le_B)$ の全体を $\mathcal{W}$ とする。$B \subseteq C$ であり、$\le_C$ を $B$ に制限すると $\le_B$ になり、$C \setminus B$ の要素がどれも $B$ のすべての要素より大きいとき、$(B, \le_B) \unlhd (C, \le_C)$ と書く。$C$ は $B$ の上に要素を継ぎ足したものである。$\unlhd$ は $\mathcal{W}$ の半順序であり、鎖の和集合に順序の和を入れると、継ぎ足しの条件のおかげで再び整列順序になり、鎖の上界になる。ツォルンの補題により極大元 $(B, \le_B)$ がある。$B \neq A$ なら、$a \in A \setminus B$ を $B$ のすべての要素の上に置いて真に大きな要素が作れるので、$B = A$ であり、$\le_B$ が $A$ の整列順序である。こうして次の三つは互いに同値になる。
+集合 [math: A] の部分集合 [math: B] と、[math: B] の上の整列順序 [math: \le_B] の組 [math: (B, \le_B)] の全体を [math: \mathcal{W}] とする。[math: B \subseteq C] であり、[math: \le_C] を [math: B] に制限すると [math: \le_B] になり、[math: C \setminus B] の要素がどれも [math: B] のすべての要素より大きいとき、[math: (B, \le_B) \unlhd (C, \le_C)] と書く。[math: C] は [math: B] の上に要素を継ぎ足したものである。[math: \unlhd] は [math: \mathcal{W}] の半順序であり、鎖の和集合に順序の和を入れると、継ぎ足しの条件のおかげで再び整列順序になり、鎖の上界になる。ツォルンの補題により極大元 [math: (B, \le_B)] がある。[math: B \neq A] なら、[math: a \in A \setminus B] を [math: B] のすべての要素の上に置いて真に大きな要素が作れるので、[math: B = A] であり、[math: \le_B] が [math: A] の整列順序である。こうして次の三つは互いに同値になる。
 
+@math
 ```math
 \text{選択公理} \iff \text{ツォルンの補題} \iff \text{整列可能定理} \label{eq-ac-equiv}
 ```
 
-整列可能定理は、$\mathbb{R}$ にも整列させる順序があると主張する。しかし、そのような順序を具体的に書いた人はいない。選択公理の主張は、ここでもやはり存在だけである。
+整列可能定理は、[math: \mathbb{R}] にも整列させる順序があると主張する。しかし、そのような順序を具体的に書いた人はいない。選択公理の主張は、ここでもやはり存在だけである。
 
 選択公理は、1904 年にツェルメロが整列可能定理の証明のために明示した。存在するものを具体的に構成せずに使う点が、当時の数学者の間で議論を呼んだ。ゲーデルは 1938 年に、選択公理を除いた集合論の公理系 ZF が無矛盾なら、それに選択公理を加えても無矛盾であることを示した。コーエンは 1963 年に、ZF に選択公理の否定を加えても無矛盾であることを示した。選択公理は ZF から独立であり、証明も反証もできない。第 [ref-number ch-card] 章の連続体仮説と同じ状況である。
 
@@ -416,15 +432,15 @@ p_0 & (\text{それ以外のとき})
 
 ## 演習問題
 
-+ 有限個の空でない集合 $A_1, \ldots, A_n$ には選択関数があることを、$n$ についての帰納法で示せ。選択公理を使わないこと。
-+ $\mathbb{N}$ の空でない部分集合の全体を $\mathcal{N}$ とする。族 $(S)_{S \in \mathcal{N}}$ の選択関数を、選択公理を使わずに一つ書け。
-+ 写像 $f \colon A \to B$ が右逆 $s$ を持つとき、$s$ が単射であることを示せ。
-+ 単射 $f \colon A \to B$ で $A \neq \emptyset$ なら、$g \circ f = \mathrm{id}_A$ となる $g \colon B \to A$ が存在することを、選択公理を使わずに示せ。
++ 有限個の空でない集合 [math: A_1, \ldots, A_n] には選択関数があることを、[math: n] についての帰納法で示せ。選択公理を使わないこと。
++ [math: \mathbb{N}] の空でない部分集合の全体を [math: \mathcal{N}] とする。族 [math: (S)_{S \in \mathcal{N}}] の選択関数を、選択公理を使わずに一つ書け。
++ 写像 [math: f \colon A \to B] が右逆 [math: s] を持つとき、[math: s] が単射であることを示せ。
++ 単射 [math: f \colon A \to B] で [math: A \neq \emptyset] なら、[math: g \circ f = \mathrm{id}_A] となる [math: g \colon B \to A] が存在することを、選択公理を使わずに示せ。
 + 図 [ref-number fig-ac-chain] の順序集合について、鎖をすべて挙げ、最大元が存在しないことを確かめよ。
-+ 実数の開区間 $(0, 1)$ に通常の順序を入れたものは帰納的でないことを示せ。
-+ 式 [ref-number eq-ac-extend] の $T'$ が推移律を満たすことを確かめよ。
++ 実数の開区間 [math: (0, 1)] に通常の順序を入れたものは帰納的でないことを示せ。
++ 式 [ref-number eq-ac-extend] の [math: T'] が推移律を満たすことを確かめよ。
 + ツォルンの補題を使って、単位元を持つ可換環の真のイデアルは、ある極大イデアルに含まれることを示せ。（イデアルを知らない読者は飛ばしてよい。）
-+ 式 [ref-number eq-ac-addition] を使って $1 + \omega = \omega$ を確かめよ。また、$\omega + 1$ は最大元を持ち $\omega$ は持たないことから、$\omega + 1$ と $\omega$ が順序同型でないことを示せ。
-+ $\mathbb{N} \times \mathbb{N}$ の辞書式順序（例 [ref-number ex-ac-ordinals]）が整列順序であることを示せ。
-+ 整列集合 $W$ から $W$ 自身への順序同型は恒等写像に限ることを、補題 [ref-number lem-ac-increasing] を使って示せ。
-+ 順序数の積を、$\alpha \cdot 0 = 0$、$\alpha \cdot (\beta + 1) = \alpha \cdot \beta + \alpha$、極限順序数 $\lambda$ では $\alpha \cdot \lambda = \bigcup_{\beta < \lambda} \alpha \cdot \beta$ と超限再帰で定める。$2 \cdot \omega = \omega$ と $\omega \cdot 2 = \omega + \omega$ を確かめよ。
++ 式 [ref-number eq-ac-addition] を使って [math: 1 + \omega = \omega] を確かめよ。また、[math: \omega + 1] は最大元を持ち [math: \omega] は持たないことから、[math: \omega + 1] と [math: \omega] が順序同型でないことを示せ。
++ [math: \mathbb{N} \times \mathbb{N}] の辞書式順序（例 [ref-number ex-ac-ordinals]）が整列順序であることを示せ。
++ 整列集合 [math: W] から [math: W] 自身への順序同型は恒等写像に限ることを、補題 [ref-number lem-ac-increasing] を使って示せ。
++ 順序数の積を、[math: \alpha \cdot 0 = 0]、[math: \alpha \cdot (\beta + 1) = \alpha \cdot \beta + \alpha]、極限順序数 [math: \lambda] では [math: \alpha \cdot \lambda = \bigcup_{\beta < \lambda} \alpha \cdot \beta] と超限再帰で定める。[math: 2 \cdot \omega = \omega] と [math: \omega \cdot 2 = \omega + \omega] を確かめよ。

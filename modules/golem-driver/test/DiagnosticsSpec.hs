@@ -299,9 +299,9 @@ buildMathNotice extra configure = withSystemTempDirectory "golem-math-notice" $ 
   ma <- BS.readFile "../../samples/math/fonts/STIX2Math.otf"
   writeFiles
     tmp
-    [ ("manifest.toml", miniManifest <> "\n[syntax]\nmath = true\n" <> extra),
+    [ ("manifest.toml", miniManifest <> "\n" <> extra),
       ("style.toml", horizontalStyle <> "\n[fonts.body]\nja = \"fonts/ja.otf\"\nlatin = \"fonts/latin.otf\"\n[fonts.math]\nlatin = \"fonts/math.otf\"\n"),
-      ("a.gm", "$\\frac{\\frac{a}{b}}{\\frac{c}{d}}$\n"),
+      ("a.gm", "[math: \\frac{\\frac{a}{b}}{\\frac{c}{d}}]\n"),
       ("fonts/ja.otf", ja),
       ("fonts/latin.otf", la),
       ("fonts/math.otf", ma)

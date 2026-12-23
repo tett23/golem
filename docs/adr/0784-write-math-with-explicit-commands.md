@@ -1,6 +1,6 @@
 # ADR 0784: 数式を `[math: …]` と `@math` で書く
 
-Status: superseded-pending [{"part":"行の中の数式、独立した行の数式、diagnostic の G02800、不変条件の I7 と I10","by":["docs/adr/0785-declare-math-delimiters-in-plugins.md"],"kind":"supplement"},{"part":"空の式とインラインの TikZ のうち図の扱いと G02823 の条件とメッセージ、実装しないことのうち行の中の図、境界の表の図の行","by":["docs/adr/0786-place-tikz-pictures-in-lines.md"],"kind":"replace"},{"part":"コロンの無い形の引数とメッセージ、角括弧の検査の C2、文法の MathName","by":["docs/adr/0786-place-tikz-pictures-in-lines.md"],"kind":"replace"}]
+Status: superseded [{"part":"行の中の数式、独立した行の数式、diagnostic の G02800、不変条件の I7 と I10","by":["docs/adr/0785-declare-math-delimiters-in-plugins.md"],"kind":"supplement"},{"part":"空の式とインラインの TikZ のうち図の扱いと G02823 の条件とメッセージ、実装しないことのうち行の中の図、境界の表の図の行","by":["docs/adr/0786-place-tikz-pictures-in-lines.md"],"kind":"replace"},{"part":"コロンの無い形の引数とメッセージ、角括弧の検査の C2、文法の MathName","by":["docs/adr/0786-place-tikz-pictures-in-lines.md"],"kind":"replace"}]
 
 ## 文脈
 

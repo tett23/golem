@@ -6,9 +6,6 @@ title = "Markdown + Mermaid マイグレーション見本"
 language = "ja"
 date = 2026-12-18
 
-[syntax]
-math = true
-
 [targets.pdf]
 [targets.html]
 [targets.epub]

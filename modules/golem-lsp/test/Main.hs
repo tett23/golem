@@ -292,11 +292,24 @@ tests =
         map (slice ws) (definition ws "b.gm" (offsetIn src "sec]。" 1)) @?= ["sec"]
         map (slice ws) (definition ws "b.gm" (offsetIn src "sec]\n" 1)) @?= ["sec"]
         foldingRanges src @?= [(1, 5), (8, 18), (12, 16)],
+      testCase "root ADR 0784: math completes in the text and as a block command, and nothing completes in a formula" $ do
+        ws0 <- openWorkspace root
+        let names src = do
+              ws <- updateFile ws0 "b.gm" src
+              pure (map cmpLabel (completions ws "b.gm" (BS.length (TE.encodeUtf8 src))))
+        inText <- names "本文。\n\n[ma"
+        assertBool "[math" ("math" `elem` inText)
+        atLine <- names "本文。\n\n@ma"
+        assertBool "@math" ("math" `elem` atLine)
+        ws <- updateFile ws0 "b.gm" "本文 [math: a[co] + b] と [co\n"
+        let src = textOf ws "b.gm"
+        map cmpLabel (completions ws "b.gm" (offsetIn src "a[co" 4)) @?= []
+        assertBool "after the formula" ("color" `elem` map cmpLabel (completions ws "b.gm" (offsetIn src "と [co" (BS.length (TE.encodeUtf8 "と [co"))))),
       testCase "completion: a project without plugins has the built-in names only" $ do
         ws0 <- openWorkspace root
         ws <- updateFile ws0 "b.gm" "本文。\n\n["
         map cmpLabel (completions ws "b.gm" (BS.length (TE.encodeUtf8 "本文。\n\n["))) @?= builtinInlineCommands
-        length builtinInlineCommands @?= 40
+        length builtinInlineCommands @?= 41
         assertBool "root ADR 0631: q is a command completion" ("q" `elem` builtinInlineCommands)
         assertBool "root ADR 0587: font-fallback is a command completion" ("font-fallback" `elem` builtinInlineCommands)
         assertBool "root ADR 0551: kern is a command completion" ("kern" `elem` builtinInlineCommands)

@@ -7,8 +7,9 @@
 
 @label def-act-action
 @style definition
-群 $G$ と集合 $X$ について、写像 $G \times X \to X$, $(g, x) \mapsto g \cdot x$ が次を満たすとき、これを $G$ の $X$ への[strong: 作用]といい、$X$ を $G$ 集合と呼ぶ。
+群 [math: G] と集合 [math: X] について、写像 [math: G \times X \to X], [math: (g, x) \mapsto g \cdot x] が次を満たすとき、これを [math: G] の [math: X] への[strong: 作用]といい、[math: X] を [math: G] 集合と呼ぶ。
 
+@math
 ```math
 \begin{align}
 e \cdot x &= x && (x \in X) \label{eq-act-unit} \\
@@ -16,80 +17,84 @@ g \cdot (h \cdot x) &= (gh) \cdot x && (g, h \in G,\ x \in X) \label{eq-act-comp
 \end{align}
 ```
 
-各 $g \in G$ について、写像 $\rho_g \colon X \to X$, $x \mapsto g \cdot x$ は逆写像 $\rho_{g^{-1}}$ を持つので、$X$ の置換である。式 [ref-number eq-act-compat] は $\rho_{gh} = \rho_g \circ \rho_h$ を意味する。したがって作用を与えることは、$G$ から $X$ の対称群への準同型 $g \mapsto \rho_g$ を与えることと同じである。
+各 [math: g \in G] について、写像 [math: \rho_g \colon X \to X], [math: x \mapsto g \cdot x] は逆写像 [math: \rho_{g^{-1}}] を持つので、[math: X] の置換である。式 [ref-number eq-act-compat] は [math: \rho_{gh} = \rho_g \circ \rho_h] を意味する。したがって作用を与えることは、[math: G] から [math: X] の対称群への準同型 [math: g \mapsto \rho_g] を与えることと同じである。
 
 @label ex-act-examples
 @style example
-(1) $S_n$ は $\{1, \ldots, n\}$ に $\sigma \cdot i = \sigma(i)$ で作用する。(2) $D_n$ は正 $n$ 角形の頂点の集合に作用する。(3) $\mathrm{GL}_n(\mathbb{R})$ は $\mathbb{R}^n$ に行列の積で作用する。(4) 群 $G$ は自分自身に左からの積 $g \cdot x = gx$ で作用する。(5) 群 $G$ は自分自身に共役 $g \cdot x = gxg^{-1}$ で作用する。(6) $H \le G$ のとき、$G$ は左剰余類の集合 $G/H$ に $g \cdot aH = gaH$ で作用する。
+(1) [math: S_n] は [math: \{1, \ldots, n\}] に [math: \sigma \cdot i = \sigma(i)] で作用する。(2) [math: D_n] は正 [math: n] 角形の頂点の集合に作用する。(3) [math: \mathrm{GL}_n(\mathbb{R})] は [math: \mathbb{R}^n] に行列の積で作用する。(4) 群 [math: G] は自分自身に左からの積 [math: g \cdot x = gx] で作用する。(5) 群 [math: G] は自分自身に共役 [math: g \cdot x = gxg^{-1}] で作用する。(6) [math: H \le G] のとき、[math: G] は左剰余類の集合 [math: G/H] に [math: g \cdot aH = gaH] で作用する。
 
 例の (4) から、有限群はいつも置換の群として実現できることがわかる。
 
 @label thm-act-cayley
 @style theorem
-（ケイリーの定理）位数 $n$ の群は、$S_n$ のある部分群と同型である。
+（ケイリーの定理）位数 [math: n] の群は、[math: S_n] のある部分群と同型である。
 
 @style proof
-$G$ の自分自身への左からの積による作用は、準同型 $\rho \colon G \to \operatorname{Sym}(G)$ を定める。$\rho_g = \mathrm{id}$ なら $g = ge = \rho_g(e) = e$ なので、$\rho$ は単射である。第一同型定理（定理 [ref-number thm-hom-first]）により $G \cong \operatorname{Im}\rho$ であり、$G$ の元に $1, \ldots, n$ の番号を付ければ $\operatorname{Sym}(G)$ は $S_n$ と同一視できる。
+[math: G] の自分自身への左からの積による作用は、準同型 [math: \rho \colon G \to \operatorname{Sym}(G)] を定める。[math: \rho_g = \mathrm{id}] なら [math: g = ge = \rho_g(e) = e] なので、[math: \rho] は単射である。第一同型定理（定理 [ref-number thm-hom-first]）により [math: G \cong \operatorname{Im}\rho] であり、[math: G] の元に [math: 1, \ldots, n] の番号を付ければ [math: \operatorname{Sym}(G)] は [math: S_n] と同一視できる。
 
 ## 軌道と安定化群
 
 @label def-act-orbit
 @style definition
-$G$ が $X$ に作用しているとする。$x \in X$ について、$G \cdot x = \{\, g \cdot x \mid g \in G \,\}$ を $x$ の[strong: 軌道]、$G_x = \{\, g \in G \mid g \cdot x = x \,\}$ を $x$ の[strong: 安定化群]という。軌道が一つしかないとき、作用は[strong: 推移的]であるという。
+[math: G] が [math: X] に作用しているとする。[math: x \in X] について、[math: G \cdot x = \{\, g \cdot x \mid g \in G \,\}] を [math: x] の[strong: 軌道]、[math: G_x = \{\, g \in G \mid g \cdot x = x \,\}] を [math: x] の[strong: 安定化群]という。軌道が一つしかないとき、作用は[strong: 推移的]であるという。
 
-$x \sim y$ を「$y = g \cdot x$ となる $g \in G$ がある」と定めると、式 [ref-number eq-act-unit] と式 [ref-number eq-act-compat] から同値関係になり、その同値類が軌道である。したがって $X$ は軌道に分割される。安定化群 $G_x$ は $G$ の部分群である。
+[math: x \sim y] を「[math: y = g \cdot x] となる [math: g \in G] がある」と定めると、式 [ref-number eq-act-unit] と式 [ref-number eq-act-compat] から同値関係になり、その同値類が軌道である。したがって [math: X] は軌道に分割される。安定化群 [math: G_x] は [math: G] の部分群である。
 
 @label thm-act-orbit-stabilizer
 @style theorem
-（軌道・安定化群定理）$G$ が $X$ に作用しているとき、各 $x \in X$ について、写像 $G/G_x \to G \cdot x$, $gG_x \mapsto g \cdot x$ は矛盾なく定まる全単射である。特に $G$ が有限群なら次が成り立つ。
+（軌道・安定化群定理）[math: G] が [math: X] に作用しているとき、各 [math: x \in X] について、写像 [math: G/G_x \to G \cdot x], [math: gG_x \mapsto g \cdot x] は矛盾なく定まる全単射である。特に [math: G] が有限群なら次が成り立つ。
 
+@math
 ```math
 \lvert G \cdot x \rvert = [G : G_x] = \frac{\lvert G \rvert}{\lvert G_x \rvert} \label{eq-act-orbit-stabilizer}
 ```
 
 @style proof
-$gG_x = hG_x$ は $h^{-1}g \in G_x$、すなわち $h^{-1}g \cdot x = x$ と同値であり、これは $g \cdot x = h \cdot x$ と同値である。左から右へ読めば写像が代表によらないこと、右から左へ読めば単射であることがわかる。全射であることは軌道の定義から明らかである。式 [ref-number eq-act-orbit-stabilizer] の二つめの等号はラグランジュの定理である。
+[math: gG_x = hG_x] は [math: h^{-1}g \in G_x]、すなわち [math: h^{-1}g \cdot x = x] と同値であり、これは [math: g \cdot x = h \cdot x] と同値である。左から右へ読めば写像が代表によらないこと、右から左へ読めば単射であることがわかる。全射であることは軌道の定義から明らかである。式 [ref-number eq-act-orbit-stabilizer] の二つめの等号はラグランジュの定理である。
 
 @label ex-act-square
 @style example
-$D_4$ を正方形の頂点の集合 $\{1, 2, 3, 4\}$ に作用させる。作用は推移的なので頂点 $1$ の軌道の大きさは $4$ である。頂点 $1$ の安定化群は、単位元と、頂点 $1$ を通る対角線についての鏡映の二つからなる。式 [ref-number eq-act-orbit-stabilizer] のとおり $4 = 8/2$ である。
+[math: D_4] を正方形の頂点の集合 [math: \{1, 2, 3, 4\}] に作用させる。作用は推移的なので頂点 [math: 1] の軌道の大きさは [math: 4] である。頂点 [math: 1] の安定化群は、単位元と、頂点 [math: 1] を通る対角線についての鏡映の二つからなる。式 [ref-number eq-act-orbit-stabilizer] のとおり [math: 4 = 8/2] である。
 
 ## バーンサイドの補題
 
-正方形の四つの頂点に白か黒の玉を置く。置き方は $2^4 = 16$ 通りあるが、正方形を回したり裏返したりして重なるものを同じと見なすと、何通りになるだろうか。これは、$D_4$ の $16$ 通りの置き方の集合への作用の軌道を数える問題である。軌道の個数は、各元が動かさない点の個数から計算できる。
+正方形の四つの頂点に白か黒の玉を置く。置き方は [math: 2^4 = 16] 通りあるが、正方形を回したり裏返したりして重なるものを同じと見なすと、何通りになるだろうか。これは、[math: D_4] の [math: 16] 通りの置き方の集合への作用の軌道を数える問題である。軌道の個数は、各元が動かさない点の個数から計算できる。
 
 @label thm-act-burnside
 @style theorem
-（バーンサイドの補題）有限群 $G$ が有限集合 $X$ に作用しているとき、$X^g = \{\, x \in X \mid g \cdot x = x \,\}$ とおくと、軌道の個数は次で与えられる。
+（バーンサイドの補題）有限群 [math: G] が有限集合 [math: X] に作用しているとき、[math: X^g = \{\, x \in X \mid g \cdot x = x \,\}] とおくと、軌道の個数は次で与えられる。
 
+@math
 ```math
 \lvert X / G \rvert = \frac{1}{\lvert G \rvert} \sum_{g \in G} \lvert X^g \rvert \label{eq-act-burnside}
 ```
 
 @style proof
-$g \cdot x = x$ を満たす組 $(g, x) \in G \times X$ の個数を二通りに数える。$g$ ごとに数えると $\sum_{g} \lvert X^g \rvert$ であり、$x$ ごとに数えると $\sum_{x} \lvert G_x \rvert$ である。定理 [ref-number thm-act-orbit-stabilizer] により $\lvert G_x \rvert = \lvert G \rvert / \lvert G \cdot x \rvert$ なので、一つの軌道 $O$ に属する $x$ についての和は $\lvert O \rvert \cdot \lvert G \rvert / \lvert O \rvert = \lvert G \rvert$ である。よって $\sum_{x} \lvert G_x \rvert = \lvert G \rvert \cdot \lvert X/G \rvert$ であり、式 [ref-number eq-act-burnside] が従う。
+[math: g \cdot x = x] を満たす組 [math: (g, x) \in G \times X] の個数を二通りに数える。[math: g] ごとに数えると [math: \sum_{g} \lvert X^g \rvert] であり、[math: x] ごとに数えると [math: \sum_{x} \lvert G_x \rvert] である。定理 [ref-number thm-act-orbit-stabilizer] により [math: \lvert G_x \rvert = \lvert G \rvert / \lvert G \cdot x \rvert] なので、一つの軌道 [math: O] に属する [math: x] についての和は [math: \lvert O \rvert \cdot \lvert G \rvert / \lvert O \rvert = \lvert G \rvert] である。よって [math: \sum_{x} \lvert G_x \rvert = \lvert G \rvert \cdot \lvert X/G \rvert] であり、式 [ref-number eq-act-burnside] が従う。
 
-正方形の玉の問題に当てはめる。表 [ref-number tab-act-burnside] は、$D_4$ の各元が動かさない置き方の数である。回転 $r$ で動かない置き方は、四つの玉がすべて同じ色のものに限るので $2$ 通りである。対角線についての鏡映は二つの頂点を固定し、残りの二つを入れ替えるので、$2^3 = 8$ 通りを動かさない。
+正方形の玉の問題に当てはめる。表 [ref-number tab-act-burnside] は、[math: D_4] の各元が動かさない置き方の数である。回転 [math: r] で動かない置き方は、四つの玉がすべて同じ色のものに限るので [math: 2] 通りである。対角線についての鏡映は二つの頂点を固定し、残りの二つを入れ替えるので、[math: 2^3 = 8] 通りを動かさない。
 
 @label tab-act-burnside
 @caption 正方形の玉の置き方のうち D4 の各元が動かさないものの数
 | 元の種類 | 元の個数 | 動かさない置き方の数 |
 |:---|:---:|:---:|
-| 単位元 $e$ | $1$ | $16$ |
-| 回転 $r$, $r^3$ | $2$ | $2$ |
-| 回転 $r^2$ | $1$ | $4$ |
-| 対角線についての鏡映 | $2$ | $8$ |
-| 辺の中点を通る軸についての鏡映 | $2$ | $4$ |
+| 単位元 [math: e] | [math: 1] | [math: 16] |
+| 回転 [math: r], [math: r^3] | [math: 2] | [math: 2] |
+| 回転 [math: r^2] | [math: 1] | [math: 4] |
+| 対角線についての鏡映 | [math: 2] | [math: 8] |
+| 辺の中点を通る軸についての鏡映 | [math: 2] | [math: 4] |
 
 式 [ref-number eq-act-burnside] により、軌道の個数は次のように計算できる。
 
+@math
 ```math
 \frac{1}{8}\,(16 + 2 + 2 + 4 + 8 + 8 + 4 + 4) = \frac{48}{8} = 6 \label{eq-act-necklace}
 ```
 
-六つの軌道の代表を図 [ref-number fig-act-necklaces] に示す。黒い玉の数で分けると $0, 1, 2, 2, 3, 4$ 個であり、黒が二つのときだけ、隣り合う置き方と向かい合う置き方の二つの軌道に分かれる。
+六つの軌道の代表を図 [ref-number fig-act-necklaces] に示す。黒い玉の数で分けると [math: 0, 1, 2, 2, 3, 4] 個であり、黒が二つのときだけ、隣り合う置き方と向かい合う置き方の二つの軌道に分かれる。
 
 @label fig-act-necklaces
+@math
 ```tikz caption="正方形の頂点への 2 色の玉の置き方の六つの軌道" alt="六つの正方形を横に並べ、頂点に置いた黒い玉の数が左から 0、1、隣り合う 2、向かい合う 2、3、4 になっている"
 \foreach \k in {0,...,5} { \draw (1.7*\k,0) rectangle (1.7*\k+1,1); }
 \foreach \k/\a/\b/\c/\d in {0/0/0/0/0, 1/1/0/0/0, 2/1/1/0/0, 3/1/0/1/0, 4/1/1/1/0, 5/1/1/1/1} {
@@ -103,76 +108,77 @@ $g \cdot x = x$ を満たす組 $(g, x) \in G \times X$ の個数を二通りに
 
 ## 共役類と類等式
 
-群 $G$ の自分自身への共役による作用 $g \cdot x = gxg^{-1}$ を考える。この作用の軌道を[strong: 共役類]といい、$x$ の安定化群 $C_G(x) = \{\, g \in G \mid gx = xg \,\}$ を $x$ の[strong: 中心化群]という。$x$ の共役類が $x$ だけからなるのは、$x$ がすべての元と可換なとき、すなわち $x \in Z(G)$ のときに限る。
+群 [math: G] の自分自身への共役による作用 [math: g \cdot x = gxg^{-1}] を考える。この作用の軌道を[strong: 共役類]といい、[math: x] の安定化群 [math: C_G(x) = \{\, g \in G \mid gx = xg \,\}] を [math: x] の[strong: 中心化群]という。[math: x] の共役類が [math: x] だけからなるのは、[math: x] がすべての元と可換なとき、すなわち [math: x \in Z(G)] のときに限る。
 
 @label thm-act-class-equation
 @style theorem
-（類等式）$G$ を有限群とし、$Z(G)$ に含まれない共役類の代表を $x_1, \ldots, x_k$ とする。このとき次が成り立ち、右辺の和の各項は $1$ より大きい $\lvert G \rvert$ の約数である。
+（類等式）[math: G] を有限群とし、[math: Z(G)] に含まれない共役類の代表を [math: x_1, \ldots, x_k] とする。このとき次が成り立ち、右辺の和の各項は [math: 1] より大きい [math: \lvert G \rvert] の約数である。
 
+@math
 ```math
 \lvert G \rvert = \lvert Z(G) \rvert + \sum_{i=1}^{k} [G : C_G(x_i)] \label{eq-act-class}
 ```
 
 @style proof
-$G$ は共役類に分割される。大きさ $1$ の共役類は $Z(G)$ の元に一つずつ対応し、その個数の和が $\lvert Z(G) \rvert$ である。残りの共役類の大きさは、定理 [ref-number thm-act-orbit-stabilizer] により $\lbrack G : C_G(x_i)]$ であり、これは $1$ より大きい。ラグランジュの定理により、これは $\lvert G \rvert$ の約数である。
+[math: G] は共役類に分割される。大きさ [math: 1] の共役類は [math: Z(G)] の元に一つずつ対応し、その個数の和が [math: \lvert Z(G) \rvert] である。残りの共役類の大きさは、定理 [ref-number thm-act-orbit-stabilizer] により [math: [G : C_G(x_i)]] であり、これは [math: 1] より大きい。ラグランジュの定理により、これは [math: \lvert G \rvert] の約数である。
 
-対称群では、共役類は巡回置換の長さの組で決まる。$\sigma$ を互いに素な巡回置換の積に書いたときの長さを大きい順に並べたものを、$\sigma$ の[strong: 型]という。たとえば $(1\ 3\ 4)(2\ 5) \in S_6$ の型は $(3, 2, 1)$ である。
+対称群では、共役類は巡回置換の長さの組で決まる。[math: \sigma] を互いに素な巡回置換の積に書いたときの長さを大きい順に並べたものを、[math: \sigma] の[strong: 型]という。たとえば [math: (1\ 3\ 4)(2\ 5) \in S_6] の型は [math: (3, 2, 1)] である。
 
 @label prop-act-cycle-type
 @style proposition
-$\sigma, \tau \in S_n$ について、$\tau\sigma\tau^{-1}$ は、$\sigma$ の巡回置換の表示に現れる各文字 $a$ を $\tau(a)$ に置き換えたものである。特に $S_n$ の二つの元が共役であるのは、型が等しいときに限る。
+[math: \sigma, \tau \in S_n] について、[math: \tau\sigma\tau^{-1}] は、[math: \sigma] の巡回置換の表示に現れる各文字 [math: a] を [math: \tau(a)] に置き換えたものである。特に [math: S_n] の二つの元が共役であるのは、型が等しいときに限る。
 
 @style proof
-$\sigma(a) = b$ なら $\tau\sigma\tau^{-1}(\tau(a)) = \tau(b)$ である。よって $\sigma$ が $a$ を $b$ に送ることは、$\tau\sigma\tau^{-1}$ が $\tau(a)$ を $\tau(b)$ に送ることに対応し、前半が従う。前半から共役な元の型は等しい。逆に型が等しい二つの元があれば、巡回置換の表示を上下に並べて、上の文字を下の文字に送る置換を $\tau$ とすればよい。
+[math: \sigma(a) = b] なら [math: \tau\sigma\tau^{-1}(\tau(a)) = \tau(b)] である。よって [math: \sigma] が [math: a] を [math: b] に送ることは、[math: \tau\sigma\tau^{-1}] が [math: \tau(a)] を [math: \tau(b)] に送ることに対応し、前半が従う。前半から共役な元の型は等しい。逆に型が等しい二つの元があれば、巡回置換の表示を上下に並べて、上の文字を下の文字に送る置換を [math: \tau] とすればよい。
 
-命題 [ref-number prop-act-cycle-type] を使うと、$S_4$ の共役類は表 [ref-number tab-act-s4-classes] の五つになる。大きさの和は $1 + 6 + 3 + 8 + 6 = 24$ であり、$Z(S_4) = \{e\}$ なので、これが $S_4$ の類等式である。
+命題 [ref-number prop-act-cycle-type] を使うと、[math: S_4] の共役類は表 [ref-number tab-act-s4-classes] の五つになる。大きさの和は [math: 1 + 6 + 3 + 8 + 6 = 24] であり、[math: Z(S_4) = \{e\}] なので、これが [math: S_4] の類等式である。
 
 @label tab-act-s4-classes
 @caption S4 の共役類
 | 型 | 代表 | 共役類の大きさ | 位数 | 符号 |
 |:---:|:---:|:---:|:---:|:---:|
-| $(1, 1, 1, 1)$ | $e$ | $1$ | $1$ | $1$ |
-| $(2, 1, 1)$ | $(1\ 2)$ | $6$ | $2$ | $-1$ |
-| $(2, 2)$ | $(1\ 2)(3\ 4)$ | $3$ | $2$ | $1$ |
-| $(3, 1)$ | $(1\ 2\ 3)$ | $8$ | $3$ | $1$ |
-| $(4)$ | $(1\ 2\ 3\ 4)$ | $6$ | $4$ | $-1$ |
+| [math: (1, 1, 1, 1)] | [math: e] | [math: 1] | [math: 1] | [math: 1] |
+| [math: (2, 1, 1)] | [math: (1\ 2)] | [math: 6] | [math: 2] | [math: -1] |
+| [math: (2, 2)] | [math: (1\ 2)(3\ 4)] | [math: 3] | [math: 2] | [math: 1] |
+| [math: (3, 1)] | [math: (1\ 2\ 3)] | [math: 8] | [math: 3] | [math: 1] |
+| [math: (4)] | [math: (1\ 2\ 3\ 4)] | [math: 6] | [math: 4] | [math: -1] |
 
-## $p$ 群の中心
+## [math: p] 群の中心
 
-類等式は、素数のべきを位数に持つ群に強い制約を与える。素数 $p$ について、位数が $p$ のべきである群を [strong: $p$ 群]という。
+類等式は、素数のべきを位数に持つ群に強い制約を与える。素数 [math: p] について、位数が [math: p] のべきである群を [strong: [math: p] 群]という。
 
 @label thm-act-p-center
 @style theorem
-$p$ を素数とし、$G$ を位数 $p^m$ ($m \ge 1$) の群とする。このとき $Z(G) \ne \{e\}$ である。
+[math: p] を素数とし、[math: G] を位数 [math: p^m] ([math: m \ge 1]) の群とする。このとき [math: Z(G) \ne \{e\}] である。
 
 @style proof
-式 [ref-number eq-act-class] の右辺の和の各項は、$1$ より大きい $p^m$ の約数なので $p$ で割り切れる。左辺も $p$ で割り切れるので、$\lvert Z(G) \rvert$ も $p$ で割り切れる。$e \in Z(G)$ なので $\lvert Z(G) \rvert \ge 1$ であり、したがって $\lvert Z(G) \rvert \ge p$ である。
+式 [ref-number eq-act-class] の右辺の和の各項は、[math: 1] より大きい [math: p^m] の約数なので [math: p] で割り切れる。左辺も [math: p] で割り切れるので、[math: \lvert Z(G) \rvert] も [math: p] で割り切れる。[math: e \in Z(G)] なので [math: \lvert Z(G) \rvert \ge 1] であり、したがって [math: \lvert Z(G) \rvert \ge p] である。
 
 @label cor-act-p2
 @style corollary
-素数 $p$ について、位数 $p^2$ の群は可換である。
+素数 [math: p] について、位数 [math: p^2] の群は可換である。
 
 @style proof
-定理 [ref-number thm-act-p-center] とラグランジュの定理から、$\lvert Z(G) \rvert$ は $p$ か $p^2$ である。$p$ だとすると $G/Z(G)$ の位数は $p$ なので、系 [ref-number cor-sub-lagrange] により巡回群であり、ある $g$ について $G = \bigcup_k g^k Z(G)$ となる。すると $G$ のどの二元も $g^i z$, $g^j z'$ ($z, z' \in Z(G)$) の形に書けて可換になり、$Z(G) = G$ となって矛盾する。よって $Z(G) = G$ である。
+定理 [ref-number thm-act-p-center] とラグランジュの定理から、[math: \lvert Z(G) \rvert] は [math: p] か [math: p^2] である。[math: p] だとすると [math: G/Z(G)] の位数は [math: p] なので、系 [ref-number cor-sub-lagrange] により巡回群であり、ある [math: g] について [math: G = \bigcup_k g^k Z(G)] となる。すると [math: G] のどの二元も [math: g^i z], [math: g^j z'] ([math: z, z' \in Z(G)]) の形に書けて可換になり、[math: Z(G) = G] となって矛盾する。よって [math: Z(G) = G] である。
 
-$D_4$ と $Q_8$ は位数 $2^3$ の非可換群なので、系 [ref-number cor-act-p2] の指数 $2$ を $3$ に上げることはできない。実際、どちらの中心も位数 $2$ であり、定理 [ref-number thm-act-p-center] のとおり自明ではない。
+[math: D_4] と [math: Q_8] は位数 [math: 2^3] の非可換群なので、系 [ref-number cor-act-p2] の指数 [math: 2] を [math: 3] に上げることはできない。実際、どちらの中心も位数 [math: 2] であり、定理 [ref-number thm-act-p-center] のとおり自明ではない。
 
 ## 演習問題
 
 @style exercise
-立方体を自分自身に重ねる回転の全体は、位数 $24$ の群をなすことを、六つの面への作用に軌道・安定化群定理を使って示せ。
+立方体を自分自身に重ねる回転の全体は、位数 [math: 24] の群をなすことを、六つの面への作用に軌道・安定化群定理を使って示せ。
 
 @style exercise
-正六角形の頂点に $2$ 色の玉を置く置き方を、正六角形の対称変換 $D_6$ で重なるものを同じと見なして数えよ。
+正六角形の頂点に [math: 2] 色の玉を置く置き方を、正六角形の対称変換 [math: D_6] で重なるものを同じと見なして数えよ。
 
 @style exercise
-$D_4$ と $Q_8$ の共役類をすべて求め、それぞれの類等式を書け。
+[math: D_4] と [math: Q_8] の共役類をすべて求め、それぞれの類等式を書け。
 
 @style exercise
-$S_5$ の共役類を型ごとに列挙し、大きさを求めよ。その和が $120$ になることを確かめよ。
+[math: S_5] の共役類を型ごとに列挙し、大きさを求めよ。その和が [math: 120] になることを確かめよ。
 
 @style exercise
-有限群 $G$ が、元の個数が $2$ 以上の有限集合 $X$ に推移的に作用しているとする。バーンサイドの補題を使って、$X$ のどの元も動かす $g \in G$ があることを示せ。
+有限群 [math: G] が、元の個数が [math: 2] 以上の有限集合 [math: X] に推移的に作用しているとする。バーンサイドの補題を使って、[math: X] のどの元も動かす [math: g \in G] があることを示せ。
 
 @style exercise
-$H$ を有限群 $G$ の指数 $n$ の部分群とする。$G$ の $G/H$ への作用から、$G/N$ が $S_n$ の部分群と同型になる正規部分群 $N \le H$ があることを示せ。
+[math: H] を有限群 [math: G] の指数 [math: n] の部分群とする。[math: G] の [math: G/H] への作用から、[math: G/N] が [math: S_n] の部分群と同型になる正規部分群 [math: N \le H] があることを示せ。

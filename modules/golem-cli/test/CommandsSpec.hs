@@ -1629,6 +1629,22 @@ inspectTests =
                 "    KNewline@9..10 \"\\n\"",
                 "    KWhitespace@10..10 \"\""
               ],
+      testCase "root ADR 0784 I10: the manifest does not change how golem fmt and golem inspect --as ast read a file" $ do
+        let source = "式 [math:K[X] ] と $5。\n\n@math\n```tex\nx\n```\n\n```math\ny\n```\n\n[math: [0,1)]\n"
+            good = "式 [math:K[X] ] と $5。\n\n@math\n```tex\nx\n```\n"
+            manifest extra = "chapters = [\"a.gm\"]\n\n[metadata]\nid = \"urn:uuid:01234567-89ab-4def-8123-456789abcdef\"\ntitle = \"書名\"\nlanguage = \"ja\"\ndate = 2026-01-01\n" <> extra
+            outputs files = withSystemTempDirectory "golem-math-manifest" $ \tmp -> do
+              writeFiles tmp ([("a.gm", source), ("b.gm", good)] <> files)
+              trees <- mapM (\f -> golemAt tmp ["inspect", f, "--as", "ast"]) ["a.gm", "b.gm"]
+              (code, _, err) <- golemAt tmp ["fmt", "b.gm"]
+              formattedText <- BS.readFile (tmp </> "b.gm")
+              pure (trees, code, err, formattedText)
+        without <- outputs []
+        forM_ [manifest "", manifest "\n[syntax]\nmath = true\n", manifest "\n[syntax]\nmath = false\n"] $ \m -> do
+          with <- outputs [("manifest.toml", m)]
+          with @?= without
+        let (_, _, _, formattedText) = without
+        assertBool (show formattedText) (TE.encodeUtf8 "[math: K[X]] と $5" `BS.isInfixOf` formattedText),
       testCase "--as cst is the default" $ withSystemTempDirectory "golem-inspect" $ \tmp -> do
         writeFiles tmp [("a.gm", "# 見出し\n\n本文。\n")]
         (_, byDefault, _) <- golemAt tmp ["inspect", "a.gm"]

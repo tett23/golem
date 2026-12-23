@@ -888,7 +888,6 @@ projectEvalContext profile project style assets citeKeys hook table fid sf =
         ctxStyle = style,
         ctxLocalStyles = noLocalStyles,
         ctxFunctions = table,
-        ctxMathEnabled = manifestSyntaxMath (projectManifest project),
         ctxBuiltinImport = Nothing,
         ctxBuiltinTable = Nothing,
         ctxBuiltinSet = Nothing,
@@ -993,13 +992,12 @@ drawingManifest chapters =
       manifestSilencedNotices = Set.empty,
       manifestSilencedInfo = Set.empty,
       manifestRequiredFiles = Nothing,
-      manifestVars = Map.empty,
-      manifestSyntaxMath = False
+      manifestVars = Map.empty
     }
 
 looseContext :: FilePath -> FileId -> EvalContext
 looseContext path fid =
-  withBundledCommands $ EvalContext fid path Dev Map.empty Map.empty UnresolvedImports Set.empty (Map.keysSet (stCharStyles defaultStyle)) (paraLineBreaks defaultStyle) "sesame" Set.empty Map.empty noPlugins defaultSourceSettings defaultStyle noLocalStyles noFunctions False Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
+  withBundledCommands $ EvalContext fid path Dev Map.empty Map.empty UnresolvedImports Set.empty (Map.keysSet (stCharStyles defaultStyle)) (paraLineBreaks defaultStyle) "sesame" Set.empty Map.empty noPlugins defaultSourceSettings defaultStyle noLocalStyles noFunctions Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing Nothing
 
 -- | How a file of the project is read (docs/adr ADR 0013).
 sourceSettingsOf :: Project -> FileId -> SourceSettings
