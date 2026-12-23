@@ -18,6 +18,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Parser.AST
 import Golem.Parser.CST
+import Golem.Parser.Math (mathFault, mathTeX)
 import Golem.Syntax.Span
 import Golem.Syntax.Text (isSpaceTab)
 
@@ -450,6 +451,7 @@ inline inCode = \case
   PT {} -> []
   PN NBlankLines _ _ -> []
   PN NExpr sp cs -> [Located sp (Expr (exprOf sp (filter isExprNode cs)))]
+  PN NMath sp cs -> [math sp cs]
   p@(PN NInlineCommand sp cs)
     | inCode,
       name : _ <- [t | PT KIdent _ t <- cs],
@@ -464,6 +466,14 @@ inline inCode = \case
      in [Located (mkSpan (spanFile sp) (spanStart sp) end) HardBreak]
   PN NErrorNode sp _ -> [Located sp ErrorInline]
   PN _ _ cs -> concatMap (inline inCode) cs
+
+{- | A formula, whose span is that of its TeX (root ADR 0784). One that the
+parser reports is an error, so that it is not evaluated.
+-}
+math :: SrcSpan -> [P] -> Located Inline
+math sp cs = case mathTeX [(pkind c, written c) | c <- cs] of
+  Just tex | isNothing (mathFault tex) -> Located (coverSpan [pspan c | c <- cs, pkind c `elem` [KMathText, KNewline]]) (MathInline tex)
+  _ -> Located sp ErrorInline
 
 -- | The text of a proof comment, its CRLF read as LF (root ADR 0685).
 proofText :: Text -> Text
@@ -538,6 +548,7 @@ argValue = \case
   PT KEscape _ t -> Just (Word (T.drop 1 t))
   PN NExpr sp cs -> Just (ExprArg (Located sp (locValue (exprOf sp (filter isExprNode cs)))))
   p@(PN NInlineCommand _ _) -> Just (CommandArg (command p))
+  PN NMath sp cs -> Just (CommandArg (math sp cs))
   _ -> Nothing
 
 unquoteSymbol :: Text -> Text

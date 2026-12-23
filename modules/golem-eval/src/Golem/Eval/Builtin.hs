@@ -31,6 +31,7 @@ module Golem.Eval.Builtin
     parseOverridableBlock,
     overridableBlockCommands,
     fixedBlockCommands,
+    fixedInlineCommands,
   )
 where
 
@@ -46,7 +47,8 @@ import Golem.Project.Style.Local (charStyleKeys, gradientStyleKeys, paraStyleKey
 import Numeric.Natural (Natural)
 
 {- | A built-in inline command. A plugin (overrides) or a name listed by
-@import may override each of them (root ADR 0471).
+@import may override each of them (root ADR 0471) but those of
+'fixedInlineCommands'.
 -}
 data BuiltinInline
   = BStrong
@@ -100,6 +102,10 @@ data BuiltinInline
   | BHide
   | -- | a kana with a voiced sound mark (root ADR 0673)
     BDakuten
+  | {- | [math] without the colon after its name; the parser reads a
+    formula, [math: …] (root ADR 0784)
+    -}
+    BMath
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | The built-in inline commands, in the order of builtinInlineCommands.
@@ -148,6 +154,14 @@ builtinName = \case
   BJoinUp -> "join-up"
   BDistribute -> "distribute"
   BHide -> "hide"
+  BMath -> "math"
+
+{- | The built-in inline commands no plugin and no listed name may override:
+hide (root ADR 0589), and math, whose TeX the parser reads by its name
+(root ADR 0784).
+-}
+fixedInlineCommands :: [BuiltinInline]
+fixedInlineCommands = [BHide, BMath]
 
 -- | The command of a name, the inverse of 'builtinName'.
 parseBuiltin :: Text -> Maybe BuiltinInline
@@ -279,6 +293,7 @@ inlineSignature = \case
   BJoinLeft -> signature none [] NoSlots
   BJoinUp -> signature none [] NoSlots
   BHide -> signature none ["width"] OneSlot
+  BMath -> plain
   BDistribute -> (signature (one "width") [] OneSlot) {signatureInlineArgument = Just PositionalDistributeWidth}
   where
     signature positionals keywords slots = CommandSignature positionals keywords slots False Nothing Nothing Nothing Nothing
@@ -403,7 +418,9 @@ fixedBlockCommands =
     -- root ADR 0526
     -- root ADR 0438
     "frame",
-    "hide"
+    "hide",
+    -- the parser reads the caption of a tikz fence by its name (root ADR 0784)
+    "math"
   ]
 
 -- | The source-level signatures of block commands (root ADR 0515).
@@ -449,6 +466,7 @@ blockSignatures =
       ("number", required "number"),
       ("nonumber", noArguments),
       ("notoc", noArguments),
+      ("math", noArguments),
       ("caption", required "caption"),
       ("column-widths", signature (Arguments ["width"] [] (Just "width"))),
       ("table-style", required "name"),

@@ -9,9 +9,8 @@ module Golem.Fmt
   ( preprocess,
     formatTable,
     format,
-    formatWithOptions,
     FormatResult (..),
-    astFingerprintWithOpts,
+    astFingerprint,
     removableEscape,
     rules,
   )
@@ -24,7 +23,7 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Parser (ParserOptions (..), defaultParserOptions, parse, parseAst, parseAstWith)
+import Golem.Parser (parse, parseAst)
 import Golem.Parser.AST (plainEscapesIn)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.CST
@@ -59,9 +58,9 @@ normalizeLineEndings = T.replace "\r" "\n" . T.replace "\r\n" "\n"
 {- | The AST without source positions, with the escaped characters that
 match made text (golem-parser ADR 0010).
 -}
-astFingerprintWithOpts :: ParserOptions -> (Char -> Bool) -> Text -> Text
-astFingerprintWithOpts opts p src =
-  let (f, _, _) = parseAstWith opts (FileId 0) src
+astFingerprint :: (Char -> Bool) -> Text -> Text
+astFingerprint p src =
+  let (f, _, _) = parseAst (FileId 0) src
    in T.pack (eraseSpans (show (plainEscapesIn p f)))
   where
     -- Skip records only outside the quoted Text and Char literals of Show.
@@ -83,18 +82,14 @@ must keep; only the spaces of a list of names of @import change how its
 words are split, and not what it imports (root ADR 0451, 0458).
 -}
 format :: Text -> FormatResult
-format = formatWithOptions defaultParserOptions
-
--- | Format with explicit parser options (e.g. @[syntax] math = true@) (root ADR 0703).
-formatWithOptions :: ParserOptions -> Text -> FormatResult
-formatWithOptions opts src0 =
+format src0 =
   let src1 = preprocess src0
-      (_, _, diags) = parseAstWith opts (FileId 0) src1
+      (_, _, diags) = parseAst (FileId 0) src1
    in if hasErrors diags
         then Unformattable diags
         else
           let spaced = importLists src1
-              (_, _, sDiags) = parseAstWith opts (FileId 0) spaced
+              (_, _, sDiags) = parseAst (FileId 0) spaced
               src = if hasErrors sDiags then src1 else spaced
               (root, _) = parse (FileId 0) src
            in Formatted (foldl' (apply src) (render root) rulesWith)
@@ -104,8 +99,8 @@ formatWithOptions opts src0 =
     apply orig cur (removable, rule) =
       let (r, _) = parse (FileId 0) cur
           next = render (rule r)
-          (_, _, nextDiags) = parseAstWith opts (FileId 0) next
-       in if next /= cur && astFingerprintWithOpts opts removable next == astFingerprintWithOpts opts removable orig && not (hasErrors nextDiags)
+          (_, _, nextDiags) = parseAst (FileId 0) next
+       in if next /= cur && astFingerprint removable next == astFingerprint removable orig && not (hasErrors nextDiags)
             then next
             else cur
 
@@ -258,7 +253,8 @@ trailingWhitespace = mapChildren go
     isEmptyTok _ = False
 
 {- | One space between a command name and its arguments and between
-arguments, none before @:@, one after @:@ and @|@, none before @]@.
+arguments, none before @:@, one after @:@ and @|@, none before @]@. The TeX
+of a formula is not changed (root ADR 0784).
 -}
 commandSpacing :: Node -> Node
 commandSpacing = rewrite
@@ -266,9 +262,18 @@ commandSpacing = rewrite
     rewrite n
       | nodeKind n `elem` [NInlineCommand, NBlockCommand] =
           node (nodeKind n) (fixCommand (nodeKind n) (map deep (nodeChildren n)))
+      | nodeKind n == NMath = node NMath (formula (nodeChildren n))
       | otherwise = node (nodeKind n) (map deep (nodeChildren n))
     deep (ElemNode m) = ElemNode (rewrite m)
     deep e = e
+    formula = \case
+      (w : c : rest) | isTok KWhitespace w && isTok KColon c -> formula (c : rest)
+      (c : rest) | isTok KColon c -> case dropWhile (isTok KWhitespace) rest of
+        tex@(t : _) | isTok KMathText t -> c : token KWhitespace " " : formula tex
+        after -> c : formula after
+      (w : e : rest) | isTok KWhitespace w && isTok KRBracket e -> e : rest
+      (e : rest) -> e : formula rest
+      [] -> []
     fixCommand _ cs =
       -- the indentation, '[' and '@' before the name are not touched
       let (pre, body) = break (isTok KIdent) cs

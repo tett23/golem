@@ -103,10 +103,10 @@ import Golem.Eval.Functions (BlockFunction (bfParams), ExprFunction (ExprConstru
 import Golem.Eval.Value (ArgType (..), Value (..), nullaryChoiceNames, projectVarValues, typeName)
 import Golem.Evaluate (Evaluated (..), metadataValues)
 import Golem.Evaluate.TitleFormats (styleDefTitleFormats)
-import Golem.Fmt (FormatResult (..), formatWithOptions)
+import Golem.Fmt (FormatResult (..), format)
 import Golem.Lsp.Toml (Context (..), NameSite (..), Quote (..), contextAt, definedPaths, definedStrings, nameSites)
 import Golem.Lsp.Workspace
-import Golem.Parser (ParserOptions (..), parse, parseAst)
+import Golem.Parser (parse, parseAst)
 import Golem.Parser.AST
 import Golem.Parser.CST qualified as C
 import Golem.Parser.SourceSettings (paragraphSeparators, sourceKeys)
@@ -1701,6 +1701,21 @@ codeBlockAt off (File _ blocks) = any inside blocks
       DefList groups -> any (any (any inside) . dgDefs) groups
       _ -> False
 
+{- | Whether the cursor is in the TeX of a formula, [math: …], which takes no
+command of Golem (root ADR 0784): after the colon and before the closing
+bracket, or anywhere after the colon of one that does not close.
+-}
+formulaAt :: Int -> C.Node -> Bool
+formulaAt off = go 0
+  where
+    go start n
+      | off < start || start + C.nodeWidth n < off = False
+      | C.nodeKind n == C.NMath, colon : _ <- [s | (s, C.ElemToken (C.Token C.KColon _)) <- children] = colon < off && (off < start + C.nodeWidth n || C.KRBracket `notElem` kinds)
+      | otherwise = or [go s m | (s, C.ElemNode m) <- children]
+      where
+        children = zip (scanl (+) start (map C.elementWidth (C.nodeChildren n))) (C.nodeChildren n)
+        kinds = [C.tokKind t | (_, C.ElemToken t) <- children]
+
 -- | Completion from the text before the cursor on its line.
 completions :: Workspace -> FilePath -> Int -> [Completion]
 completions ws path off = case sourceOf ws path of
@@ -1709,7 +1724,7 @@ completions ws path off = case sourceOf ws path of
   -- a .emet is completed via completionsIO (root ADR 0733)
   Nothing -> []
   Just src
-    | codeBlockAt off (srcAst src) -> []
+    | codeBlockAt off (srcAst src) || formulaAt off (srcCst src) -> []
     | Just names <- typedStyleCompletions ws src off -> names
     | Just names <- expectedConstructors ws src off -> names
     | Just names <- namespaceCompletions ws src off -> names
@@ -1720,7 +1735,7 @@ completions ws path off = case sourceOf ws path of
         -- @style names a style of the kind of its next block (root ADR 0542).
         remainingLines = T.lines (T.drop 1 (T.dropWhile (/= '\n') (T.drop (T.length before) (srcText src))))
         firstWord = listToMaybe . T.words
-        targetLines = dropWhile (\line -> firstWord line `elem` map Just ["@style", "@caption", "@column-widths", "@label", "@number", "@nonumber", "@notoc", "@toc-title"]) remainingLines
+        targetLines = dropWhile (\line -> firstWord line `elem` map Just ["@style", "@caption", "@column-widths", "@label", "@number", "@nonumber", "@notoc", "@toc-title", "@math"]) remainingLines
         nextLine = maybe "" T.stripStart (listToMaybe targetLines)
         pathNext = firstWord nextLine == Just "@path"
         tableNext = "|" `T.isPrefixOf` nextLine || (firstWord nextLine == Just "@table" && builtinHere BlockSpace "table")
@@ -2626,8 +2641,7 @@ formatting ws path
   | otherwise = do
       src <- sourceOf ws path
       -- the old notations are left to golem migrate, as in golem fmt (root ADR 0657)
-      let mathOn = maybe False (manifestSyntaxMath . projectManifest . evProject) (wsEvaluated ws)
-      case formatWithOptions (ParserOptions mathOn) (srcText src) of
+      case format (srcText src) of
         Formatted t | t /= srcText src -> Just t
         _ -> Nothing
 
@@ -2711,7 +2725,7 @@ semanticTokensOf enc text root = placeTokens enc text (classify 0 root)
 
 -- | The nodes of commands and their arguments (golem-lsp ADR 0008).
 commandNodes :: [C.SyntaxKind]
-commandNodes = [C.NInlineCommand, C.NBlockCommand, C.NArgument, C.NKeywordArgument, C.NSplatArgument]
+commandNodes = [C.NInlineCommand, C.NMath, C.NBlockCommand, C.NArgument, C.NKeywordArgument, C.NSplatArgument]
 
 -- | The nodes of expressions (golem-lsp ADR 0008).
 expressionNodes :: [C.SyntaxKind]
@@ -2795,7 +2809,7 @@ classifyIn :: Bool -> Int -> C.Node -> [(Int, Int, SemanticTokenTypes, [Semantic
 classifyIn outer start n = go start True [] False (C.nodeChildren n)
   where
     parent = C.nodeKind n
-    inExpr = (outer || parent `elem` (C.NSplatArgument : expressionNodes)) && parent `notElem` [C.NProseSlot, C.NInlineCommand]
+    inExpr = (outer || parent `elem` (C.NSplatArgument : expressionNodes)) && parent `notElem` [C.NProseSlot, C.NInlineCommand, C.NMath]
     go _ _ _ _ [] = []
     go off first idents word (e : es) =
       let w = C.elementWidth e
@@ -2821,7 +2835,7 @@ tokenType (Place parent inExpr first idents word) = \case
     | parent == C.NBlockCommand, null idents -> plain SemanticTokenTypes_Decorator
     -- the name of @set (golem-lsp ADR 0008)
     | parent == C.NBlockCommand, idents == ["set"] -> Just (SemanticTokenTypes_Variable, [SemanticTokenModifiers_Declaration])
-    | parent == C.NInlineCommand, null idents -> plain SemanticTokenTypes_Function
+    | parent `elem` [C.NInlineCommand, C.NMath], null idents -> plain SemanticTokenTypes_Function
     -- both names of ns.f (golem-lsp ADR 0007)
     | parent == C.NCallExpr -> plain SemanticTokenTypes_Function
     -- the name of a keyword argument of a call (root ADR 0613)
@@ -2835,6 +2849,8 @@ tokenType (Place parent inExpr first idents word) = \case
     | parent == C.NCodeBlock -> plain SemanticTokenTypes_Type
   C.KString -> plain SemanticTokenTypes_String
   C.KSymbol -> plain SemanticTokenTypes_String
+  -- the TeX of a formula (root ADR 0784)
+  C.KMathText -> plain SemanticTokenTypes_String
   C.KExprOpen -> plain SemanticTokenTypes_Keyword
   C.KNumber -> plain SemanticTokenTypes_Number
   C.KKeyword -> plain SemanticTokenTypes_Keyword
@@ -2867,7 +2883,7 @@ tokenType (Place parent inExpr first idents word) = \case
       not (first && parent == C.NBlockCommand) ->
         plain SemanticTokenTypes_Operator
   -- the brackets and the colon of an inline command (golem-lsp ADR 0007)
-  k | parent == C.NInlineCommand, k `elem` [C.KLBracket, C.KColon, C.KRBracket] -> plain SemanticTokenTypes_Operator
+  k | parent `elem` [C.NInlineCommand, C.NMath], k `elem` [C.KLBracket, C.KColon, C.KRBracket] -> plain SemanticTokenTypes_Operator
   -- the punctuation of an expression (golem-lsp ADR 0007)
   k | inExpr, k `elem` exprPunctuation -> plain SemanticTokenTypes_Operator
   _ -> Nothing

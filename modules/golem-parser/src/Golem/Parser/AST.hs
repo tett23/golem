@@ -89,7 +89,7 @@ data Inline
   | Expr (Located Expr)
   | Command (Located Name) [Located Argument] [[Located Inline]]
   | ProofComment Text
-  | -- | inline TeX math between $...$, with the inner source (root ADR 0703)
+  | -- | a formula in the text, [math: …], with its TeX (root ADR 0703, root ADR 0784)
     MathInline Text
   | ErrorInline
   deriving stock (Eq, Show)
@@ -106,7 +106,7 @@ data ArgValue
   | StringLit Text
   | ExprArg (Located Expr)
   | CommandArg (Located Inline)
-  | -- | the text of caption= of a tikz fence, read as that of @caption (root ADR 0782)
+  | -- | the text of caption= of a tikz fence after @math, read as that of @caption (root ADR 0782, root ADR 0784)
     CaptionArg [Located Inline]
   deriving stock (Eq, Show)
 

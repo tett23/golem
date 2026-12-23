@@ -292,10 +292,8 @@ pluginDataTests =
         fmap (fmap pdData . Map.lookup "lk" . manifestPlugins) (parse "[plugins.lk]\nurl = \"https://example.com/lk.wasm\"\n") @?= Right (Just Map.empty),
       testCase "root ADR 0547 I2: a path that is not a string is G03137" $
         codes (parse "[plugins.lk]\nurl = \"https://example.com/lk.wasm\"\ndata = { table = 1 }\n") @?= ["G03137"],
-      testCase "root ADR 0703: [syntax] math defaults to false and rejects non-booleans at value" $ do
-        fmap manifestSyntaxMath (parse "") @?= Right False
-        fmap manifestSyntaxMath (parse "[syntax]\nmath = true\n") @?= Right True
-        codes (parse "[syntax]\nmath = \"yes\"\n") @?= ["G03137"]
+      testCase "root ADR 0784 I10: [syntax] is an unknown table, G03136" $
+        codes (parse "[syntax]\nmath = true\n") @?= ["G03136"]
     ]
   where
     parse extra = parseManifest (FileId 0) (manifestWith ["\"a.gm\""] extra)

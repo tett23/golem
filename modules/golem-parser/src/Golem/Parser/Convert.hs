@@ -23,7 +23,8 @@ kindForRule = \case
   "SeparatorLine" -> Just NSeparatorLine
   "Heading" -> Just NHeading
   "Paragraph" -> Just NParagraph
-  "InlineCommand" -> Just NInlineCommand
+  "NamedCommand" -> Just NInlineCommand
+  "MathCommand" -> Just NMath
   "Argument" -> Just NArgument
   -- the parts of the text of @caption and @toc-title (docs/markup.md)
   "LineTextArgument" -> Just NArgument
@@ -133,6 +134,10 @@ kindForToken = \case
   "SkippedCallArgs" -> KError
   "SkippedExpr" -> KError
   "SkippedReserved" -> KError
+  "MathName" -> KIdent
+  "MathText" -> KMathText
+  "MathOpen" -> KMathText
+  "MathClose" -> KMathText
   "ERROR" -> KError
   _ -> KOperator
 
@@ -143,7 +148,12 @@ convert root
   | otherwise = node NFile (nodeElement green)
   where
     green = P.syntaxGreen root
-    children n = concatMap (element . snd) (P.greenNodeChildren n)
+    children n = joinMath (concatMap (element . snd) (P.greenNodeChildren n))
+    -- the TeX of a line of a formula is one token (root ADR 0784)
+    joinMath = \case
+      ElemToken (Token KMathText a) : ElemToken (Token KMathText b) : rest -> joinMath (token KMathText (a <> b) : rest)
+      e : rest -> e : joinMath rest
+      [] -> []
     element = \case
       P.GreenTokenElement t -> [token (kindForToken (nameOfSyntaxKind (P.greenTokenKind t))) (P.greenTokenText t)]
       P.GreenNodeElement m -> nodeElement m

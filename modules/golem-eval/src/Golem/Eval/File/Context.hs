@@ -139,10 +139,9 @@ data EvalContext = EvalContext
     ctxLocalStyles :: !LocalStyles,
     -- | the functions of the .emet of the project (docs/adr/0162)
     ctxFunctions :: !FunctionTable,
-    -- | whether built-in math and tikz syntax are enabled (root ADR 0703)
-    ctxMathEnabled :: !Bool,
-    -- | Bundled command entry points (root ADR 0570).
-    ctxBuiltinImport :: !(Maybe (SrcSpan -> M ImportExports -> (ImportExports -> M ()) -> M ())),
+    {- | whether built-in math and tikz syntax are enabled (root ADR 0703)
+    | Bundled command entry points (root ADR 0570).
+    -} ctxBuiltinImport :: !(Maybe (SrcSpan -> M ImportExports -> (ImportExports -> M ()) -> M ())),
     ctxBuiltinTable :: !(Maybe (SrcSpan -> M TableAsset -> M [Block])),
     ctxBuiltinSet :: !(Maybe (SrcSpan -> M () -> M ())),
     ctxBuiltinBody :: !(Maybe (SrcSpan -> Maybe Text -> (Maybe Text -> M [Block]) -> M [Block])),
@@ -266,7 +265,7 @@ noOverrides = Overrides Set.empty []
 calls the built-in command (root ADR 0471).
 -}
 callsBuiltin :: Overrides -> Space -> Text -> Int -> Bool
-callsBuiltin _ InlineSpace "hide" _ = True
+callsBuiltin _ InlineSpace n _ | n `elem` map builtinName fixedInlineCommands = True
 callsBuiltin (Overrides plugins listed) s n pos = not (Set.member (s, n) plugins || or [True | (s', n', from) <- listed, s' == s, n' == n, from <= pos])
 
 data St = St
@@ -419,7 +418,7 @@ builtinInlineCommands :: [Text]
 builtinInlineCommands = map builtinName allBuiltins
 
 attributeCommands :: [Text]
-attributeCommands = ["label", "toc-title", "number", "nonumber", "notoc", "style", "caption", "lang", "column-widths"]
+attributeCommands = ["label", "toc-title", "number", "nonumber", "notoc", "style", "caption", "lang", "column-widths", "math"]
 
 -- | The shapes of kenten (golem-driver ADR 0019); an unknown one is G02039.
 kentenShapes :: [Text]

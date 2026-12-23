@@ -95,7 +95,7 @@ tests =
               (file, _, _) = parseAst (FileId 1) src
               ctx = baseCtx {ctxSwatches = Set.singleton "x", ctxCharStyles = Set.singleton "x"}
               expected =
-                ["G02038" | invalidSlots name args slots]
+                ["G02038" | if name == "math" then args > 0 || slots == 0 else invalidSlots name args slots]
                   <> argumentCodes name args
                   <> ["G02342" | slots == 1, name `elem` ["ivs", "cid", "ot-features", "font-axes", "font-fallback"]]
                   <> ["G02820" | slots == 1, name == "dakuten"]
@@ -170,7 +170,7 @@ tests =
       testCase "parseBuiltin rejects names that are not built in" $
         map parseBuiltin ["nope", "", "Strong", "greet", "strong "] @?= replicate 5 Nothing,
       testCase "builtinInlineCommands keeps its names and order" $
-        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "q", "shy", "fill", "br", "join-left", "join-up", "distribute", "ivs", "cid", "ot-features", "font-axes", "font-fallback", "outline", "hide", "dakuten"],
+        builtinInlineCommands @?= ["strong", "bold", "italic", "code", "ruby", "kenten", "color", "style", "warichu", "upright", "tcy", "number-text", "ref-number", "ref-title", "ref-page", "note", "sidenote", "endnote", "index", "cite", "cites", "aki", "kern", "link", "lang", "q", "shy", "fill", "br", "join-left", "join-up", "distribute", "ivs", "cid", "ot-features", "font-axes", "font-fallback", "outline", "hide", "dakuten", "math"],
       -- docs/adr ADR 0031, root ADR 0471: a plugin may override every built-in inline command
       testCase "root ADR 0471 I2: every built-in inline command is one a plugin may override" $
         map builtinName allBuiltins @?= builtinInlineCommands,

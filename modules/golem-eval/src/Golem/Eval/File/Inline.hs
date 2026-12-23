@@ -692,7 +692,7 @@ evalInline ctx inHeading (A.Located sp i) = case i of
 -- | An inline command, its repeated keys dropped (golem-parser ADR 0013).
 evalCommand :: EvalContext -> Bool -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 evalCommand ctx inHeading sp (A.Located nsp name) args slots
-  | parsed == Just BHide = builtin ctx inHeading sp BHide args slots
+  | Just b <- parsed, b `elem` fixedInlineCommands = builtin ctx inHeading sp b args slots
   | Just o <- parsed, Just pc <- Map.lookup o (phOverrides (ctxPlugins ctx)) = plugin pc
   -- a built-in command a name listed by @import overrides (root ADR 0453, root ADR 0471)
   | Just b <- parsed = listedFunction InlineSpace name >>= maybe (builtin ctx inHeading sp b args slots) listed
@@ -738,6 +738,7 @@ builtinInlineCall sp b args slots =
     <> [d | null (spreadsOf args), Just d <- [builtinInlineArgument sp b args]]
 
 builtinSlotDiagnostic :: SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> Int -> Maybe Diagnostic
+builtinSlotDiagnostic sp BMath _ _ = Just (diagnostic "G02038" Error sp "数式は [math: 式] と書きます")
 builtinSlotDiagnostic sp b args count = case signatureSlots (inlineSignature b) of
   NoSlots | takesNoSlot b && count /= 0 -> bad (name <> " は散文スロットを取りません")
   OneSlot | b /= BDistribute && count /= 1 -> bad (name <> " には散文スロットが一つ必要です")
@@ -1025,6 +1026,8 @@ builtinWith ctx inHeading sp b args slots = do
     BJoinLeft -> cellCommand (JoinLeft sp) "G02184" "[join-left] は表のセルにただ一つの中身として書きます"
     BJoinUp -> cellCommand (JoinUp sp) "G02184" "[join-up] は表のセルにただ一つの中身として書きます"
     BDistribute -> distribute ctx inHeading sp args slots
+    -- builtinSlotDiagnostic is never empty for it
+    BMath -> oneSlot (const (pure []))
     BHide
       | [_ : _] <- slots,
         all (\(A.Located _ a) -> case a of A.Keyword {} -> True; _ -> False) args,
@@ -1138,7 +1141,7 @@ akiDiagnostic sp why = diagnostic "G02055" Error sp (why <> "。" <> akiAmounts)
 -- | An import and a plugin can each override a built-in inline command.
 resolvedBuiltinInline :: EvalContext -> Text -> M (Maybe BuiltinInline)
 resolvedBuiltinInline ctx name = case parseBuiltin name of
-  Just BHide -> pure (Just BHide)
+  Just b | b `elem` fixedInlineCommands -> pure (Just b)
   Just b | Map.notMember b (phOverrides (ctxPlugins ctx)) -> do
     listed <- gets (Map.member (InlineSpace, name) . stListedFns)
     pure (if listed then Nothing else Just b)
@@ -1162,6 +1165,7 @@ builtinInlineKeywordSignature = \case
   BShy -> Nothing -- G02152
   BFill -> Nothing -- G02301
   BDistribute -> Nothing -- G02302
+  BMath -> Nothing -- G02038
   b -> Just (inlineSignature b)
 
 -- The argument position expects a Kenten value. A quoted spelling is

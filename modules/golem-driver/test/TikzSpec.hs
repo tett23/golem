@@ -27,11 +27,13 @@ tikzTests =
           ( T.unlines
               [ "# 第一章",
                 "",
+                "@math",
                 "```tikz alt=\"不透明度の図\"",
                 "\\fill[opacity=0.5, blue] (0,0) rectangle (1,1);",
                 "\\node at (0.5,0.5) {$x$ と A};",
                 "```",
                 "",
+                "@math",
                 "```tikz alt=\"黒箱\"",
                 "\\draw[mybox] (0,0) rectangle (1,1);",
                 "```",
@@ -68,14 +70,17 @@ tikzTests =
           ( T.unlines
               [ "# 第一章",
                 "",
+                "@math",
                 "```tikz alt=\"線1\"",
                 "\\draw (0,0) -- (2,0);",
                 "```",
                 "",
+                "@math",
                 "```tikz alt=\"線1\"",
                 "\\draw (0,0) -- (2,0);",
                 "```",
                 "",
+                "@math",
                 "```tikz alt=\"数式ノード\"",
                 "\\node at (0,0) {$x$};",
                 "```"
@@ -102,6 +107,7 @@ tikzTests =
           ( T.unlines
               [ "# 圏論",
                 "",
+                "@math",
                 "```tikz alt=\"自然変換\"",
                 "\\begin{tikzcd}",
                 "A \\ar[r, bend left=30, \"F\", \"\"{name=U, below}]",
@@ -125,6 +131,7 @@ tikzTests =
           ( T.unlines
               [ "# エラー",
                 "",
+                "@math",
                 "```tikz alt=\"誤り\"",
                 "\\foo (0,0);",
                 "\\draw[color={rgb:red,1}] (0,0) -- (1,0);",
@@ -156,7 +163,7 @@ withTikzBook extraStyle chapterSrc action =
       (dir </> "manifest.toml")
       ( TE.encodeUtf8
           ( T.replace "chapters = [\"a.gm\"]" "chapters = [\"ch01.gm\"]" (TE.decodeUtf8 miniManifest)
-              <> "\n[targets.html]\n[syntax]\nmath = true\n"
+              <> "\n[targets.html]\n"
           )
       )
     BS.writeFile

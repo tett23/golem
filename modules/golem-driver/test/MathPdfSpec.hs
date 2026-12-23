@@ -51,7 +51,7 @@ mathPdfTests =
           assertBool ("unexpected G08800 in " <> show codes) (DiagnosticCode "G08800" `notElem` codes)
           assertBool ("unexpected G08801 in " <> show codes) (DiagnosticCode "G08801" `notElem` codes),
       testCase "root ADR 0782 A1, A3: math only in the caption of a tikz fence" $ do
-        let captionOnly dir = BS.writeFile (dir </> "ch01.gm") (TE.encodeUtf8 "# 図\n\n```tikz caption=\"共通部分 $A \\cap B$ と差 $A \\setminus B$\" alt=\"線\"\n\\draw (0,0) -- (1,0);\n```\n")
+        let captionOnly dir = BS.writeFile (dir </> "ch01.gm") (TE.encodeUtf8 "# 図\n\n@math\n```tikz caption=\"共通部分 [math: A \\cap B] と差 [math: A \\setminus B]\" alt=\"線\"\n\\draw (0,0) -- (1,0);\n```\n")
         withMathBook True True False $ \dir -> do
           captionOnly dir
           r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetHtml, TargetEpub, TargetText], optFonts = realProvider}
@@ -71,14 +71,14 @@ mathPdfTests =
         let findWritten sub ws = case [p | p <- ws, sub `T.isInfixOf` T.pack p, ".pdf" `T.isSuffixOf` T.pack p] of
               (p : _) -> pure p
               [] -> assertFailure ("missing pdf for " <> T.unpack sub <> " in " <> show ws) >> pure ""
-        withCustomMathBook ["[math.macros]", "R = \"\\\\frac{1}{2}\""] [("ch01.gm", "# 見出し $x$\n\n本文\n")] $ \dir -> do
+        withCustomMathBook ["[math.macros]", "R = \"\\\\frac{1}{2}\""] [("ch01.gm", "# 見出し [math: x]\n\n本文\n")] $ \dir -> do
           r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetPdfScreen], optFonts = realProvider}
           [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
           pdfRaw <- BS.readFile =<< findWritten "build/pdf/" (brWritten r)
           screenRaw <- BS.readFile =<< findWritten "build/pdf-screen/" (brWritten r)
           length (occurrences "/S /Formula" pdfRaw) @?= 1
           length (occurrences "/S /Formula" screenRaw) @?= 1
-        withCustomMathBook [] [("ch01.gm", "# 第一章\n\n```math\n\\begin{align}\na &= b \\\\\nc &= d \\\\\ne &= f\n\\end{align}\n```\n")] $ \dir -> do
+        withCustomMathBook [] [("ch01.gm", "# 第一章\n\n@math\n```math\n\\begin{align}\na &= b \\\\\nc &= d \\\\\ne &= f\n\\end{align}\n```\n")] $ \dir -> do
           r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetPdfScreen], optFonts = realProvider}
           [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
           pdfRaw <- BS.readFile =<< findWritten "build/pdf/" (brWritten r)
@@ -91,7 +91,7 @@ mathPdfTests =
           pdfRaw <- BS.readFile =<< findWritten "build/pdf/" (brWritten r)
           length (occurrences "/S /Formula" pdfRaw) @?= 0,
       testCase "root ADR 0643 I2, I5: PDF ActualText uses expanded TeX while plain text keeps author source" $
-        withCustomMathBook ["[math.macros]", "R = \"\\\\frac{1}{2}\""] [("ch01.gm", "# 見出し $\\R$\n\n本文 $\\R$\n\n```math\nx = 1\n```\n")] $ \dir -> do
+        withCustomMathBook ["[math.macros]", "R = \"\\\\frac{1}{2}\""] [("ch01.gm", "# 見出し [math: \\R]\n\n本文 [math: \\R]\n\n@math\n```math\nx = 1\n```\n")] $ \dir -> do
           r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetText], optFonts = realProvider}
           [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
           pdfPath <- case [p | p <- brWritten r, "build/pdf/" `T.isInfixOf` T.pack p, ".pdf" `T.isSuffixOf` T.pack p] of
@@ -113,7 +113,7 @@ mathPdfTests =
         $ withCustomMathBook
           ["[math.macros]", "R = \"\\\\frac{1}{2}\""]
           [ ("ch01.gm", "# 第一章\n\n数式なしの章です。\n"),
-            ("ch02.gm", "# 第二章 $\\R$\n\n本文 $\\R$ です。\n\n```math\n\\begin{align}\na &= b \\\\\nc &= d \\\\\ne &= f\n\\end{align}\n```\n")
+            ("ch02.gm", "# 第二章 [math: \\R]\n\n本文 [math: \\R] です。\n\n@math\n```math\n\\begin{align}\na &= b \\\\\nc &= d \\\\\ne &= f\n\\end{align}\n```\n")
           ]
         $ \dir -> do
           r <- build (defaultOptions dir) {optTargets = Just [TargetHtml, TargetEpub], optFonts = realProvider}
@@ -135,15 +135,15 @@ mathPdfTests =
           assertBool "ch02 has properties=mathml" ("href=\"ch02.xhtml\" media-type=\"application/xhtml+xml\" properties=\"mathml\"" `T.isInfixOf` opf)
           assertBool "ch01 lacks properties=mathml" (not ("href=\"ch01.xhtml\" media-type=\"application/xhtml+xml\" properties=\"mathml\"" `T.isInfixOf` opf)),
       testCase "root ADR 0640 I2: a display formula has the spaces of display-math around it, and space-between between two" $ do
-        [around] <- roomsAround [] ["前の文。", "", "```math", "a = b \\notag", "```", "", "後の文。"]
+        [around] <- roomsAround [] ["前の文。", "", "@math", "```math", "a = b \\notag", "```", "", "後の文。"]
         around @?= (2, 2)
-        [(tight, _)] <- roomsAround ["[paragraph-styles.display-math]", "space-before = 0"] ["前の文。", "", "```math", "a = b \\notag", "```", "", "後の文。"]
+        [(tight, _)] <- roomsAround ["[paragraph-styles.display-math]", "space-before = 0"] ["前の文。", "", "@math", "```math", "a = b \\notag", "```", "", "後の文。"]
         tight @?= 1
-        pages <- mathBaselines [] ["前の文。", "", "```math", "a = b \\notag", "```", "", "```math", "a = b \\notag", "```", "", "後の文。"]
+        pages <- mathBaselines [] ["前の文。", "", "@math", "```math", "a = b \\notag", "```", "", "@math", "```math", "a = b \\notag", "```", "", "後の文。"]
         [linesBetween (maximum ys) (minimum ys) | (_, ys) <- pages, not (null ys)] @?= [2],
       testCase "root ADR 0640 I2, I3: a display formula taller than the line pitch keeps clear of the text around it, which stays on the grid" $
         forM_ [["a &= b \\\\", "&= c"], ["a &= b \\\\", "&= c \\\\", "&= d"], ["a &= b \\\\", "&= c \\\\", "&= d \\\\", "&= e \\\\", "&= f"]] $ \rows -> do
-          let body = ["前の文。", "", "```math", "\\begin{aligned}"] <> rows <> ["\\end{aligned} \\notag", "```", "", "後の文。"]
+          let body = ["前の文。", "", "@math", "```math", "\\begin{aligned}"] <> rows <> ["\\end{aligned} \\notag", "```", "", "後の文。"]
           pages <- mathBaselines [] body
           case pages of
             [(texts, maths)] -> do
@@ -155,7 +155,7 @@ mathPdfTests =
               onGrid (above - below)
             _ -> assertFailure ("expected one page: " <> show pages),
       testCase "root ADR 0640 I3: tall rows of align do not meet each other" $ do
-        pages <- mathBaselines [] ["前の文。", "", "```math", "\\begin{align}", "a &= \\dfrac{b}{c} \\notag \\\\", "d &= \\dfrac{e}{f} \\notag", "\\end{align}", "```", "", "後の文。"]
+        pages <- mathBaselines [] ["前の文。", "", "@math", "```math", "\\begin{align}", "a &= \\dfrac{b}{c} \\notag \\\\", "d &= \\dfrac{e}{f} \\notag", "\\end{align}", "```", "", "後の文。"]
         case pages of
           [(texts, maths)] -> do
             -- the baselines of a row from the top: numerator, the row, denominator
@@ -167,7 +167,7 @@ mathPdfTests =
       testCase "root ADR 0640 I7: a tall display formula that does not fit at the end of a page goes whole to the next page" $
         forM_ [8 .. 14] $ \n -> do
           let rows = ["a &= b \\\\", "&= c \\\\", "&= d"]
-              body = intercalate [""] (replicate n ["前の文。"]) <> ["", "```math", "\\begin{aligned}"] <> rows <> ["\\end{aligned} \\notag", "```", "", "後の文。"]
+              body = intercalate [""] (replicate n ["前の文。"]) <> ["", "@math", "```math", "\\begin{aligned}"] <> rows <> ["\\end{aligned} \\notag", "```", "", "後の文。"]
           pages <- mathBaselines [] body
           let held = [ys | (_, ys) <- pages, not (null ys)]
           length held @?= 1
@@ -187,7 +187,7 @@ mathPdfTests =
               onGrid (above - below)
             _ -> assertFailure ("expected one page: " <> show pages),
       testCase "root ADR 0640 I3: an inline formula within the line pitch does not widen its line" $ do
-        pages <- mathBaselines [] [T.replicate 60 "あ" <> "$a = b$" <> T.replicate 60 "い"]
+        pages <- mathBaselines [] [T.replicate 60 "あ" <> "[math: a = b]" <> T.replicate 60 "い"]
         forM_ pages $ \(texts, _) ->
           let ys = reverse (nubSort texts) in assertBool (show ys) (and [linesBetween a b == 1 | (a, b) <- zip ys (drop 1 ys)]),
       testCase "root ADR 0640 I3: a line widened by an inline formula goes whole to the next page" $
@@ -200,7 +200,7 @@ mathPdfTests =
 
 -- | An inline column of letters, as tall as its rows.
 tallInline :: [T.Text] -> T.Text
-tallInline rows = "$\\begin{pmatrix} " <> T.intercalate " \\\\ " rows <> " \\end{pmatrix}$"
+tallInline rows = "[math: \\begin{pmatrix} " <> T.intercalate " \\\\ " rows <> " \\end{pmatrix}]"
 
 -- | The line pitch (22H), the font size (13Q) and the top of the type area (A5, 18 mm) of 'withCustomMathBook', in points.
 linePitchPt, fontSizePt, typeAreaTopPt :: Double
@@ -258,7 +258,7 @@ withMathBook hasMathRole hasMathTable vertical action =
       (dir </> "manifest.toml")
       ( TE.encodeUtf8
           ( T.replace "chapters = [\"a.gm\"]" "chapters = [\"ch01.gm\"]" (TE.decodeUtf8 miniManifest)
-              <> "\n[targets.html]\n[targets.epub]\n[targets.text]\n[syntax]\nmath = true\n"
+              <> "\n[targets.html]\n[targets.epub]\n[targets.text]\n"
           )
       )
     let mathFontPath = if hasMathTable then "fonts/math.otf" else "fonts/latin.otf"
@@ -298,7 +298,7 @@ withMathBook hasMathRole hasMathTable vertical action =
           ( T.unlines
               [ "# 数式",
                 "",
-                "本文中の $a + b = \\frac{x}{y}$ と $x^2 + y_1$ です。",
+                "本文中の [math: a + b = \\frac{x}{y}] と [math: x^2 + y_1] です。",
                 "",
                 "```equation",
                 "E = mc^2",
@@ -325,7 +325,7 @@ withCustomMathBook extraStyle chapters action =
       (dir </> "manifest.toml")
       ( TE.encodeUtf8
           ( T.replace "chapters = [\"a.gm\"]" ("chapters = [" <> chapterList <> "]") (TE.decodeUtf8 miniManifest)
-              <> "\n[targets.html]\n[targets.epub]\n[targets.text]\n[targets.pdf-screen]\n[syntax]\nmath = true\n"
+              <> "\n[targets.html]\n[targets.epub]\n[targets.text]\n[targets.pdf-screen]\n"
           )
       )
     BS.writeFile

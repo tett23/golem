@@ -26,7 +26,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR (ChannelDecl (..), Document (..))
-import Golem.Eval.Builtin (BuiltinInline (BHide), OverridableBlock, PluginCommandName, builtinBlockCommands, parseBuiltin, parseOverridableBlock, pluginCommandName)
+import Golem.Eval.Builtin (BuiltinInline, OverridableBlock, PluginCommandName, builtinBlockCommands, fixedInlineCommands, parseBuiltin, parseOverridableBlock, pluginCommandName)
 import Golem.Eval.File.Context (PluginBlockCommand (..), PluginCommand (..), PluginHook (..), noPlugins)
 import Golem.Eval.Functions (CommandHandler)
 import Golem.Plugin
@@ -170,7 +170,7 @@ loadPlugins root overlay cacheDir mfid mtext lfid lockText (FileId dataBase) con
           checkedOverrides = [((n, o), overrideTarget o n p) | (o, n, p) <- overrides]
           overrideTarget o n p
             | o `notElem` pluginCommands p = Left ("プラグインが提供していないコマンドを overrides に書いています: " <> n <> "." <> o)
-            | Just b <- parseBuiltin o, b /= BHide = Right b
+            | Just b <- parseBuiltin o, b `notElem` fixedInlineCommands = Right b
             | otherwise = Left ("上書きできる組み込みのコマンドではありません: " <> n <> "." <> o)
           -- each command a plugin provides as a key of the hook (docs/adr ADR 0027):
           -- a name of its own, a declared override, or G06007 for an undeclared

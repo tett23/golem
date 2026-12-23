@@ -68,7 +68,17 @@ semanticTokensTests :: TestTree
 semanticTokensTests =
   testGroup
     "semantic tokens (golem-lsp ADR 0006)"
-    [ testCase "commands, arguments, headings, expressions and comments" $
+    [ testCase "root ADR 0784: the TeX of a formula is one string" $
+        toks Utf8 "a [math: K[X] + \\frac{1}{2}] b\n"
+          @?= [ (0, 2, 1, L.SemanticTokenTypes_Operator, []),
+                (0, 3, 4, L.SemanticTokenTypes_Function, []),
+                (0, 7, 1, L.SemanticTokenTypes_Operator, []),
+                -- the space of a command, as in [ruby …]
+                (0, 8, 1, L.SemanticTokenTypes_Operator, []),
+                (0, 9, 18, L.SemanticTokenTypes_String, []),
+                (0, 27, 1, L.SemanticTokenTypes_Operator, [])
+              ],
+      testCase "commands, arguments, headings, expressions and comments" $
         toks Utf8 "@label intro\n# 見出し\n\n[ruby 漢字: かんじ]と[= f(1, x.y) + 2]。%%=校正%%\n"
           @?= [ (0, 0, 1, L.SemanticTokenTypes_Decorator, []),
                 (0, 1, 5, L.SemanticTokenTypes_Decorator, []),

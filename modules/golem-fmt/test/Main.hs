@@ -7,7 +7,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Fmt
-import Golem.Parser (ParserOptions (..), defaultParserOptions, parse)
+import Golem.Parser (parse)
 import Golem.Syntax
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
@@ -24,7 +24,7 @@ main :: IO ()
 main = defaultMain (testGroup "golem-fmt" [tests, migrateTests])
 
 astFingerprintWith :: (Char -> Bool) -> Text -> Text
-astFingerprintWith = astFingerprintWithOpts defaultParserOptions
+astFingerprintWith = astFingerprint
 
 -- The alternatives come from the grammar used by the parser, not a second
 -- handwritten list of accepted heading marks (Golem ADR 0310).
@@ -365,13 +365,20 @@ tests =
         astFingerprintWith (const False) (formatted s) @?= astFingerprintWith (const False) s,
       tableTests,
       grammarRoundTrips,
-      testCase "root ADR 0703 I1, I2: formatter honors ParserOptions math setting" $ do
-        case formatWithOptions (ParserOptions True) "式 $x$ と \\$5\n" of
-          Formatted out -> out @?= "式 $x$ と \\$5\n"
-          Unformattable ds -> assertFailure (show ds)
-        case formatWithOptions (ParserOptions True) "閉じない $x\n" of
+      testCase "root ADR 0784: the spaces around the TeX of a formula are canonical and its characters stay" $ do
+        formatted "[math:x ]\n" @?= "[math: x]\n"
+        formatted "[math:  a  b|c%%d ]\n" @?= "[math: a  b|c%%d]\n"
+        formatted "[math:a\\ ]\n" @?= "[math: a\\ ]\n"
+        formatted "a [math:x\n  y ] b\n" @?= "a [math: x\n  y] b\n"
+        mapM_ (\s -> formatted (formatted s) @?= formatted s) ["[math:x ]\n", "[math:  a  b|c%%d ]\n", "[math:a\\ ]\n", "a [math:x\n  y ] b\n", "| [math:|x| ] | b |\n| --- | --- |\n"]
+        formatted "$x $ と \\$5\n" @?= "$x $ と \\$5\n"
+        case format "[math: x[ ]\n" of
           Unformattable _ -> pure ()
-          Formatted out -> assertFailure ("expected unformattable, got: " <> T.unpack out)
+          Formatted out -> assertFailure ("expected unformattable, got: " <> T.unpack out),
+      testCase "root ADR 0784: @math is formatted as the other attributes are" $ do
+        let s = "@label   a\n@math   \n```tex\n x\n```\n"
+        formatted s @?= "@label a\n@math\n```tex\n x\n```\n"
+        astFingerprintWith (const False) (formatted s) @?= astFingerprintWith (const False) s
     ]
 
 -- | The preprocessing of the table files (docs/adr/0186).

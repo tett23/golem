@@ -67,6 +67,11 @@ tests =
         newlineCodes "Golem は\n日本語\n" @?= []
         newlineCodes "日本語\nGolem\n" @?= []
         newlineCodes "Ελληνικά\nκείμενο\n" @?= ["G05001"],
+      testCase "root ADR 0784: the TeX of a formula is not text of G05001 and G05101" $ do
+        newlineCodes "[math: a\nb]\n" @?= []
+        newlineCodes "This [math: a\nb] is\n" @?= []
+        newlineCodes "This [math: a] is\nEnglish\n" @?= ["G05001"]
+        numberSpans "式 [math: a\n1. b]\n" @?= [],
       testCase "G05001 sees through indentation of continuation lines but not commands" $ do
         newlineCodes "- word\n  word\n" @?= ["G05001"]
         newlineCodes "[strong: a]\n[strong: b]\n" @?= [],
