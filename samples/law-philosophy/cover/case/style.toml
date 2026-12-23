@@ -33,6 +33,12 @@ ja-license = "fonts/LICENSE-NotoSansJP.txt"
 latin = "fonts/SourceSans3-Bold.otf"
 latin-license = "fonts/LICENSE-SourceSans3.md"
 
+[fonts.title]
+ja = "fonts/ShipporiMincho-ExtraBold.ttf"
+ja-license = "fonts/LICENSE-ShipporiMincho.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
 [color.swatches]
 paper = { cmyk = [0, 0, 0, 0] }
 ink = { cmyk = [0, 0, 0, 100] }
@@ -53,18 +59,18 @@ size = "26Q"
 color = "paper"
 
 [character-styles.title]
-font = "body"
-size = "46Q"
+font = "title"
+size = "56Q"
 color = "ink"
 
 [character-styles.title-small]
-font = "body"
-size = "30Q"
+font = "title"
+size = "34Q"
 color = "ink"
 
 [character-styles.spine-title]
-font = "body"
-size = "22Q"
+font = "title"
+size = "26Q"
 color = "ink"
 
 [paragraph-styles.one]
@@ -76,16 +82,16 @@ align = "left"
 [masters.case]
 
 [frames.title-1]
-x = "103.00mm"
-y = "13.00mm"
-width = "13.00mm"
-height = "160.00mm"
+x = "101.00mm"
+y = "12.50mm"
+width = "14.50mm"
+height = "165.00mm"
 paragraph-style = "one"
 [frames.title-2]
-x = "86.00mm"
-y = "59.50mm"
-width = "9.00mm"
-height = "125.00mm"
+x = "84.00mm"
+y = "54.00mm"
+width = "9.50mm"
+height = "130.00mm"
 paragraph-style = "one"
 [frames.statute-1]
 x = "65.20mm"

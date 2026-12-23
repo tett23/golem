@@ -41,6 +41,13 @@ ja-license = "fonts/LICENSE-NotoSansJP.txt"
 latin = "fonts/SourceCodePro-Regular.otf"
 latin-license = "fonts/LICENSE-SourceCodePro.md"
 
+# 書名だけに使う。
+[fonts.title]
+ja = "fonts/ShipporiMincho-ExtraBold.ttf"
+ja-license = "fonts/LICENSE-ShipporiMincho.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
 [color.swatches]
 ink = { cmyk = [0, 0, 0, 100] }
 gray = { cmyk = [0, 0, 0, 55] }
@@ -293,17 +300,17 @@ folio = { position = "bottom-outside", format = "{n}", character-style = "folio"
 paths = ["cover-bars"]
 
 [character-styles.cover-title]
-font = "body"
-size = "42Q"
+font = "title"
+size = "56Q"
 color = "ink"
 
 [character-styles.cover-title-small]
-font = "body"
-size = "30Q"
+font = "title"
+size = "34Q"
 color = "ink"
 
 [character-styles.cover-sub]
-font = "sans"
+font = "body"
 size = "13Q"
 color = "ink"
 
@@ -316,23 +323,23 @@ first-line-indent = "0zw"
 align = "left"
 
 [frames.cover-title-1]
-x = "104mm"
-y = "16mm"
-width = "12mm"
+x = "101mm"
+y = "12.5mm"
+width = "14.5mm"
 height = "160mm"
 paragraph-style = "cover-statute"
 
 [frames.cover-title-2]
-x = "88mm"
-y = "34mm"
-width = "12mm"
-height = "145mm"
+x = "84mm"
+y = "54mm"
+width = "9.5mm"
+height = "130mm"
 paragraph-style = "cover-statute"
 
 [frames.cover-credit]
-x = "88mm"
+x = "87mm"
 y = "150mm"
-width = "12mm"
+width = "4mm"
 height = "28mm"
 paragraph-style = "cover-statute"
 

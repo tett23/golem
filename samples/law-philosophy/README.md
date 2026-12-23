@@ -15,7 +15,7 @@ sh samples/law-philosophy/prepare-fonts.sh
 cd samples/law-philosophy && golem build --target pdf
 ```
 
-フォントは、マニュアルと同じものを `scripts/manual/fetch-fonts.sh` で取得する。
+フォントは、マニュアルと同じものを `scripts/manual/fetch-fonts.sh` で、書名だけに使う Shippori Mincho ExtraBold を `prepare-fonts.sh` で取得する。
 
 ## カバーと表紙
 

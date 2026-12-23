@@ -33,6 +33,12 @@ ja-license = "fonts/LICENSE-NotoSansJP.txt"
 latin = "fonts/SourceSans3-Bold.otf"
 latin-license = "fonts/LICENSE-SourceSans3.md"
 
+[fonts.title]
+ja = "fonts/ShipporiMincho-ExtraBold.ttf"
+ja-license = "fonts/LICENSE-ShipporiMincho.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
 [color.swatches]
 ink = { cmyk = [0, 0, 0, 100] }
 gray = { cmyk = [0, 0, 0, 55] }
@@ -58,27 +64,27 @@ size = "26Q"
 color = "ink"
 
 [character-styles.title]
-font = "body"
-size = "46Q"
+font = "title"
+size = "56Q"
 color = "ink"
 
 [character-styles.title-small]
-font = "body"
-size = "30Q"
+font = "title"
+size = "34Q"
 color = "ink"
 
 [character-styles.credit]
-font = "sans"
+font = "body"
 size = "12Q"
 color = "ink"
 
 [character-styles.spine-title]
-font = "body"
-size = "22Q"
+font = "title"
+size = "26Q"
 color = "ink"
 
 [character-styles.spine-foot]
-font = "sans"
+font = "body"
 size = "10Q"
 color = "ink"
 
@@ -137,21 +143,21 @@ path = "M 261.90 20.00 L 330.90 20.00 L 330.90 106.00 L 261.90 106.00 Z"
 fill = "gradient:ink"
 
 [frames.title-1]
-x = "183.00mm"
-y = "13.00mm"
-width = "13.00mm"
-height = "160.00mm"
+x = "181.00mm"
+y = "12.50mm"
+width = "14.50mm"
+height = "165.00mm"
 paragraph-style = "one"
 [frames.title-2]
-x = "166.00mm"
-y = "59.50mm"
-width = "9.00mm"
-height = "125.00mm"
+x = "164.00mm"
+y = "54.00mm"
+width = "9.50mm"
+height = "130.00mm"
 paragraph-style = "one"
 [frames.credit]
-x = "168.00mm"
+x = "167.00mm"
 y = "150.00mm"
-width = "12.00mm"
+width = "4.00mm"
 height = "28.00mm"
 paragraph-style = "one"
 [frames.statute-1]
