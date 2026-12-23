@@ -44,21 +44,21 @@
 @column-widths 7zw auto 8zw
 | 年 | 事件と、決まったこと | 出てくる章 |
 |---|---|---|
-| 一九五一年 | サンデー娯楽事件。わいせつの三つの要素を示した | [ref-number ch-history] |
-| 一九五七年 | チャタレー事件。社会通念で裁判官が決める | [ref-number ch-history] |
-| 一九六九年 | 悪徳の栄え事件。全体との関連で見る。反対は五人 | [ref-number ch-judge] |
-| 一九六九年 | 黒い雪事件（東京高裁）。審査に通ったと信じた人を無罪とした | [ref-number ch-choice] |
-| 一九七七年 | 国外で売るために持っていた人を無罪とした | [ref-number ch-data] |
-| 一九八〇年 | 四畳半襖の下張事件。全体を見るための着眼点を挙げた | [ref-number ch-history] |
-| 一九八〇年 | 公訴権の濫用を、極限的な場合に限った | [ref-number ch-choice] |
-| 一九八四年 | 札幌税関検査事件。税関の検査は検閲ではない | [ref-number ch-offense] |
-| 二〇〇一年 | ハードディスクをわいせつ物とした | [ref-number ch-data] |
-| 二〇〇五年 | 松文館事件（東京高裁）。漫画を有罪とし、罰金にした | [ref-number ch-normal] |
-| 二〇〇八年 | メイプルソープ事件。写真集はわいせつでない | [ref-number ch-normal] |
-| 二〇一四年 | ビデオの審査団体の有罪を保った | [ref-number ch-choice] |
-| 二〇一四年 | 取りに来た客への送信も頒布だとした | [ref-number ch-data] |
-| 二〇二〇年 | 三次元データ事件。見えるようにしたものだけを見て決める | [ref-number ch-show] |
-| 二〇二三年 | 一七五条が合憲であることは「極めて明らか」 | [ref-number ch-judge] |
+| 一九五一年 | サンデー娯楽事件。わいせつの三つの要素を示した | 第[ref-number ch-history]章 |
+| 一九五七年 | チャタレー事件。社会通念で裁判官が決める | 第[ref-number ch-history]章 |
+| 一九六九年 | 悪徳の栄え事件。全体との関連で見る。反対は五人 | 第[ref-number ch-judge]章 |
+| 一九六九年 | 黒い雪事件（東京高裁）。審査に通ったと信じた人を無罪とした | 第[ref-number ch-choice]章 |
+| 一九七七年 | 国外で売るために持っていた人を無罪とした | 第[ref-number ch-data]章 |
+| 一九八〇年 | 四畳半襖の下張事件。全体を見るための着眼点を挙げた | 第[ref-number ch-history]章 |
+| 一九八〇年 | 公訴権の濫用を、極限的な場合に限った | 第[ref-number ch-choice]章 |
+| 一九八四年 | 札幌税関検査事件。税関の検査は検閲ではない | 第[ref-number ch-offense]章 |
+| 二〇〇一年 | ハードディスクをわいせつ物とした | 第[ref-number ch-data]章 |
+| 二〇〇五年 | 松文館事件（東京高裁）。漫画を有罪とし、罰金にした | 第[ref-number ch-normal]章 |
+| 二〇〇八年 | メイプルソープ事件。写真集はわいせつでない | 第[ref-number ch-normal]章 |
+| 二〇一四年 | ビデオの審査団体の有罪を保った | 第[ref-number ch-choice]章 |
+| 二〇一四年 | 取りに来た客への送信も頒布だとした | 第[ref-number ch-data]章 |
+| 二〇二〇年 | 三次元データ事件。見えるようにしたものだけを見て決める | 第[ref-number ch-show]章 |
+| 二〇二三年 | 一七五条が合憲であることは「極めて明らか」 | 第[ref-number ch-judge]章 |
 
 判例集の巻と頁は、それぞれの章の注にある。
 最高裁の判決と決定の多くは、裁判所のウェブサイトで、だれでも無料で読むことができる。
@@ -86,7 +86,7 @@
 二〇一四年に逮捕された美術家も、自分の言葉で本を書いている。[note: [cite rokudenashiko2015]。]
 判決が一行で片づけた人が、一冊分の言葉を持っていることがわかる。
 
-ポルノグラフィと平等については、[ref-number ch-eyes]に出てきた人たちの本を、対立する順に読むのがよい。[note: [cite mackinnon1995]と[cite strossen2007]。]
+ポルノグラフィと平等については、第[ref-number ch-eyes]章に出てきた人たちの本を、対立する順に読むのがよい。[note: [cite mackinnon1995]と[cite strossen2007]。]
 どちらかに賛成しながら読み、もう一冊で裏切られるはずである。
 
 @nonumber

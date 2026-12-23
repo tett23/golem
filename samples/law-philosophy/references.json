@@ -1451,5 +1451,145 @@
    ]
   },
   "language": "en"
+ },
+ {
+  "id": "eguchi2016",
+  "type": "article-journal",
+  "title": "「ノーはノー」から「イエスがイエス」へ：なぜ性的同意の哲学的分析が必要か",
+  "author": [
+   {
+    "family": "江口",
+    "given": "聡",
+    "golem-sort-key": "えぐちさとし"
+   }
+  ],
+  "container-title": "現代社会研究（京都女子大学）",
+  "volume": "19",
+  "issued": {
+   "date-parts": [
+    [
+     2016
+    ]
+   ]
+  },
+  "language": "ja"
+ },
+ {
+  "id": "eguchi2026",
+  "type": "article-journal",
+  "title": "明示的同意、熱烈同意、そして「バッドセックス」：性的同意論の現在",
+  "author": [
+   {
+    "family": "江口",
+    "given": "聡",
+    "golem-sort-key": "えぐちさとし"
+   }
+  ],
+  "container-title": "現代社会研究（京都女子大学）",
+  "volume": "28",
+  "page": "33-47",
+  "issued": {
+   "date-parts": [
+    [
+     2026,
+     1
+    ]
+   ]
+  },
+  "language": "ja"
+ },
+ {
+  "id": "konishi2021",
+  "type": "article-journal",
+  "title": "支配する技術・欲望される支配：SMをめぐるトラウマ研究に向けての試論",
+  "author": [
+   {
+    "family": "小西",
+    "given": "真理子",
+    "golem-sort-key": "こにしまりこ"
+   }
+  ],
+  "container-title": "臨床哲学ニューズレター",
+  "volume": "3",
+  "page": "118-147",
+  "issued": {
+   "date-parts": [
+    [
+     2021
+    ]
+   ]
+  },
+  "language": "ja",
+  "DOI": "10.18910/79259"
+ },
+ {
+  "id": "kawahara2021",
+  "type": "article-journal",
+  "title": "現代日本のSMクラブにおける「暴力的」な実践：女王様とマゾヒストの完全奴隷プレイをめぐって",
+  "author": [
+   {
+    "family": "河原",
+    "given": "梓水",
+    "golem-sort-key": "かわはらあずみ"
+   }
+  ],
+  "container-title": "臨床哲学ニューズレター",
+  "volume": "3",
+  "page": "148-171",
+  "issued": {
+   "date-parts": [
+    [
+     2021
+    ]
+   ]
+  },
+  "language": "ja",
+  "DOI": "10.18910/79260"
+ },
+ {
+  "id": "wright2018",
+  "type": "article-journal",
+  "title": "De-Pathologization of Consensual BDSM",
+  "author": [
+   {
+    "family": "Wright",
+    "given": "Susan"
+   }
+  ],
+  "container-title": "The Journal of Sexual Medicine",
+  "volume": "15",
+  "page": "622-624",
+  "issued": {
+   "date-parts": [
+    [
+     2018
+    ]
+   ]
+  },
+  "language": "en",
+  "DOI": "10.1016/j.jsxm.2018.02.018"
+ },
+ {
+  "id": "sep-rape",
+  "type": "webpage",
+  "title": "Feminist Perspectives on Rape",
+  "author": [
+   {
+    "family": "Whisnant",
+    "given": "Rebecca"
+   }
+  ],
+  "container-title": "Stanford Encyclopedia of Philosophy",
+  "URL": "https://plato.stanford.edu/entries/feminism-rape/",
+  "accessed": {
+   "date-parts": [
+    [
+     2026,
+     12,
+     23
+    ]
+   ]
+  },
+  "language": "en"
  }
 ]
