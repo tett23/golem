@@ -1214,6 +1214,10 @@ staticBookDiagnostics selected project style styleSource overrides
       A.OrderedList items -> any (any writtenMath) items
       A.DefList groups -> any (\(A.DefGroup terms defs) -> any (any isMathInline) terms || any (any writtenMath) defs) groups
       A.Table _ headers rows -> any (any isMathInline) (headers <> concat rows)
+      A.Attributed attributes target -> any captionMath attributes || any writtenMath target
+      _ -> False
+    captionMath (A.Located _ node) = case node of
+      A.BlockCommand (A.Located _ "caption") args _ _ -> or [isMathInline i | A.Located _ (A.Positional (A.CommandArg i)) <- args]
       _ -> False
     isMathInline (A.Located _ (A.MathInline _)) = True
     isMathInline (A.Located sp (A.Command (A.Located _ "math") _ _)) = builtin InlineSpace "math" sp
