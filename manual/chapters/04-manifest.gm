@@ -121,22 +121,23 @@ chapters = [
 
 [code: "blank-line"] と [code: "line"] のほかの値を書くと、エラーになります。
 
-## 数式と図版の記法を有効にする
+## 数式と図版を書く
 
-[code: \[syntax\]] の [code: math] に [code: true] を書くと、そのプロジェクトで組み込みの数式（[code: $…$] と [code: math] の囲み）と [code: tikz] の囲みが有効になります。
-既定値は [code: false] であり、無効時は [code: $…$] を文字として読み、[code: math] と [code: tikz] をコードブロックの言語名として扱います。
-有効時は、文字の [code: $] には [code: \\$] を書き、プロジェクト共通の数式マクロは [code: style.toml] の [code: \[math.macros\]] に定義します。
+行の中の数式は [code: \[math: 式\]]、独立した行の数式と TikZ の図は、[code: @math] の次の行に [code: ```] の囲みを置いて書きます。
+囲みの言語は、数式では省くか [code: tex]、図では [code: tikz] です。
+
+```golem
+多項式環 [math: K[X]] と半開区間 [math: \lbrack 0,1)] を使う。
+```
+
+対応しない角括弧は [code: \\lbrack] と [code: \\rbrack] で書きます。
+共通の数式マクロは [code: style.toml] の [code: \[math.macros\]] に定義します。
 
 出力ごとの数式の扱いは次のとおりです。
 PDF では数式の組版結果を出し、構造要素と代替テキストには展開後の TeX 文字列を入れます。
 HTML と EPUB では MathML Core として出力し、EPUB のパッケージ文書では数式を含む章にだけ [code: properties="mathml"] を付けます。
 プレーンテキストと Markdown では書き手の原文のまま出し、Markdown ではコードの外の数式でない [code: $] を [code: \$] にします。
 プレーンテキストでは書き手の原文を [code: $…$] のまま出します。
-
-```toml
-[syntax]
-math = true
-```
 
 [code: tikz] の囲みでは [code: tikzpicture] の中身だけを書き（[code: tikzcd] 環境は全体を書きます）、[code: alt="…"] を必須とし、[code: options="…"] や [code: caption="…"] などの図版属性を指定できます。
 直線の二重線には [code: double]、[code: double=<スウォッチ名>]、[code: double distance=<長さ>]（既定 [code: 0.6pt]）、[code: tikzcd] の [code: Rightarrow] と [code: equal]（既定間隔は基準数式サイズの 5 分の 1）を使えます。
