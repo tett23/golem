@@ -478,6 +478,7 @@ CI が生成した最新のゲラを URL で共有すれば、関係者は常に
 - **ユーザー定義の lint / fmt ルールと lint の抑制**：ルールは処理系が固定し、個別の箇所で警告を止める手段も持たない。ユーザー拡張を許すと、ルールの妥当性をめぐる合意コストが処理系の外に漏れ出すためである。notice の抑制（`silence-notices` と `--no-notices`）は lint の警告の抑制ではない。lint の規則が出す notice は、誤検知の余地のある規則に限る（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
 - **数式の組版**：行の中の数式は `[math: 式]`、独立した行の数式と TikZ の図は、`@math` を前に置いたコードブロックで書く（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
   数式は組み込みの TeX の部分集合で読み（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)、[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）、有効にする設定は無い。
+  `$…$` と `$$…$$` は、区切りを宣言したプラグインを使う本でだけ数式として読む（[root ADR 0785](adr/0785-declare-math-delimiters-in-plugins.md)）。
 - **ソースファイルのプリアンブル**：初期の設計にあった `--- ... ---` によるファイル先頭のメタデータは廃止した。メタデータはマニフェストに一元化する。ただし、`[source]` のキーの上書き（`@manifest`）と、文字スタイルと段落スタイルの定義（`@style-def`）に限り、ファイルの先頭のブロックコマンドで書ける（[docs/adr/0014](adr/0014-in-file-settings.md)）。
 - **総ルビ**：全漢字への自動ルビ振りは組み込まない。将来のプラグイン（コンパイル時評価と辞書引き）に委ねる。
 
@@ -12008,6 +12009,7 @@ LSP は、`@table` が参照する表のファイルの変更を受けても評�
 `manifest.toml` の通知を受けたら、プロジェクトをディスクから読み直して評価し直す。
 `[vars]` の値を変えれば、`vars` を使う原稿の diagnostics とホバーが新しい値になる。
 `manifest.toml` はエディタで開いていてもディスクの内容を読み、エディタの未保存の内容は使わない。
+`plugins.lock` も同じに監視し、変わればプロジェクトを読み直す（[root ADR 0785](adr/0785-declare-math-delimiters-in-plugins.md)）。
 
 動的な登録を申し出ないクライアントでは監視せず、原稿を編集したときに評価し直す。
 図版と `@listing` のファイルは監視しない。
@@ -14208,9 +14210,10 @@ Emet では `DisplayMath (Maybe String) String String (List MathRow)` で表し�
 ほかの所に置いた出力は、プラグインでは G06009、Emet の関数では E06104 になる。
 
 Haskell の `Golem.Doc.IR`（`MathInline`、`DisplayMath`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`Inline::DisplayMath`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
-数式の記法は、どのプロジェクトでも、マニフェストの無いファイルでも同じに読む（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
+次の二つの記法は、どのプロジェクトでも、マニフェストの無いファイルでも同じに読む（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
 行の中の数式は `[math: 式]`、独立した行の数式と TikZ の図は `@math` を前に置いたコードブロックである。
-`$` は、どの場所でも字である。
+`$` は、区切りを宣言したプラグインの無いプロジェクトでは、どの場所でも字である。
+宣言のあるプロジェクトでの読み方は、下の「`$` と `$$` の数式」に書く（[root ADR 0785](adr/0785-declare-math-delimiters-in-plugins.md)）。
 書き方は [原稿の記法](markup.md#数式) の「数式」の節に書いた。
 `golem-parser` は数式の原文と UTF-8 バイト範囲を AST に渡し、`golem-eval` は `golem-math` で各数式を評価して展開済みの構文木と原文を意味論 IR に渡す。
 式の原文は、`golem-parser` の文法が `[math:` のコロンから、対応する `[` の無い `]` までを生の文字列として読む。
@@ -14238,6 +14241,48 @@ AST の範囲は、両端の空白を除いた原文の範囲である。
 空の式は G02801、原文に `\begin{tikzpicture}`、`\begin{tikzcd}`、`\tikz` のどれかを含む式は G02823 だけを出す。
 コロンの無い `[math]` と、引数を書いた `[math x: y]` は G02038 になる。
 
+##### `$` と `$$` の数式
+
+プラグインが `golem_describe` の欄 `math-delimiters` で区切り `$` か `$$` を宣言すると、そのプロジェクトの原稿では、宣言した区切りで囲んだ式も数式として読む（[root ADR 0785](adr/0785-declare-math-delimiters-in-plugins.md)）。
+読むのは本体の `golem-parser` であり、プラグインには原稿も式も渡さない。
+`golem-parser` は、区切りの集合を `ParserOptions` の `poMathDelimiters` で受け取り、文法の規則の引数で区切りの有無を伝える。
+AST では、`$` の数式は `[math: …]` と同じ `MathInline`、`$$` の数式は `@math` を付けた言語の無い囲みと同じ形になる。
+
+`$` を宣言したプロジェクトでは、`$` から次の `$` までを一つの行の中の数式とする。
+中身は `[math: …]` と同じ生の文字列であり、両端の空白、改行、インラインの TikZ（G02823）の扱いも同じである。
+違いは、次のとおりである。
+
+- 原文の中では、`\` と次の一字を左から順に組にし、組の中の `$` では終わらない。`$\$5$` の原文は `\$5` である。
+- 角括弧は数えない。`$[0,1)$` も一つの数式であり、G02822 の四つの条件を当てない。四つめの条件で裸の `]` の前の数式を探すときも、`$` の数式は数えない。
+- 原文が空か空白だけなら G02801 とし、位置は開く `$` から閉じる `$` までとする。
+- 段落、見出し、セル、スロットの続きが次の `$` より先に終われば G02800 とし、位置は開いた `$` とする。その `$` は字として残し、すぐ後ろの字から地の文として読み直す。
+- 地の文の `\$` は字の `$` であり、数式を開きも閉じもしない。
+
+`$` を区切りとして読む場所は、`[math: …]` を書ける場所から、`[code: …]` の中を除いたものである。
+`[code: …]` の中では、内側の別のコマンドの中も含めて字である。
+`[math: …]` の中、文字列の引数、属性の値、コードブロックの中でも字である。
+ただし、`@math` を付けた `tikz` の囲みの `caption` の値は、`@caption` の本文と同じに読む。
+
+`$$` を宣言したプロジェクトでは、次の二つの形を、独立した行の数式として読む。
+
+- `$$` だけの行で始まり、同じ字下げの `$$` だけの行で終わる形。間の行が中身になる。
+- `$$` で始まり `$$` で終わる一行で、間に `$$` を含まない形。間の字が中身になる。
+
+どちらの形も、行頭の字下げと行末の空白を許す。
+ほかのブロックと違い、属するブロックの深さより多く字下げしても、G01011 にしない。
+ただし、本文の引用（行頭の `>`）と `quote`、`prose` の囲みの中では、囲みのコードブロックと同じく、独立した行の数式を書けない。
+中身の読み方と、前後の文とのつながりは、`@math` を付けた囲みと同じである。
+`@label` などの属性を前に置け、`@math` を前に置くと G02012 になる。
+一行の形で中身が空か空白だけなら G02801 とする。
+二つの形のどちらにも当たらない `$$` は、`$` の宣言もあれば空の数式の G02801、無ければ字になる。
+終わりの行より先に空行かファイルの終わりが来れば、始まりの `$$` に G02800 を出す。
+そのときは、始まりの行を字の段落とし、次の行からふつうに読む。
+
+`golem fmt` は、`$` と `$$` で書いた数式の字を変えず、`[math: …]` や `@math` に書き換えない。
+言語サーバーは、囲まれた原文を `[math: …]` の原文と同じ種類の字句として色分けし、式の中では補完を出さない。
+
+##### `@math` の囲み
+
 `@math` は、次のコードブロックに付く属性である（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
 囲みの言語が無いか `tex` か `math` ならディスプレイ数式、`tikz` なら図版として読み、ほかの言語と、引数を書いた `@math` は G02824 とする。
 ほかの言語の囲みは、G02824 を出した後、コードブロックとして評価を続ける。
@@ -14247,7 +14292,7 @@ AST の範囲は、両端の空白を除いた原文の範囲である。
 全ファイル共通の数式マクロは `style.toml` の `[math.macros]` に書き、原稿内の `\newcommand`、`\renewcommand`、`\DeclareMathOperator` は同一ファイルの後続の数式に適用する。
 マクロ定義は式の読み取りと展開が成功した後に同じファイルの後続の式から見えるようにし、失敗した式で書いた定義は破棄する。
 展開深さの上限は 64 とする。
-構文と評価のエラーには G02801〜G02818 と G02822〜G02824 を割り当て、G02800 は廃止した。
+構文と評価のエラーには G02800〜G02818 と G02822〜G02824 を割り当て、G02800 は区切りを宣言したプロジェクトだけに出す。
 ディスプレイ数式の行と整列列はマクロ展開前の原稿トークンから外側の `\\` と `&` で確定し、行の `span` は外側の環境と行区切りを除いた UTF-8 バイト範囲、行の `source` はそこから `\tag`、`\label`、`\notag`、`\nonumber`、`\qedhere` を除いた原文とする（[root ADR 0702](adr/0702-preserve-display-math-rows-and-columns.md)）。
 各列はマクロ展開して構文木にし、空の列も `MathSeq []` として順序を保つ。
 マクロが外側の行区切り、列区切り、採番命令、ディスプレイ環境の開始または終了を新たに作った場合は、その呼び出し位置を指す G02818 を出す。
@@ -14465,11 +14510,46 @@ CI の `changes` ジョブの `scripts/ci/abi-version-agree.sh` は、リリー�
 この環境変数があっても、出力のファイルと diagnostic は変わらない。
 
 プラグインは、`golem_describe` の応答で、提供するものと受け取るものを宣言する（[docs/adr/0107](adr/0107-named-describe-fields.md)、[docs/adr/0121](adr/0121-host-context-in-plugin-requests.md)、[docs/adr/0122](adr/0122-block-commands-in-plugins.md)）。
-欄は、提供するコマンド（`commands`）、フィルタ（`filters`）、チャネル（`channels`）、受け取るデータの名前（`data`）、受け取る本の文脈の名前（`context`）、ブロックコマンド（`blocks`）である。
+欄は、提供するコマンド（`commands`）、フィルタ（`filters`）、チャネル（`channels`）、受け取るデータの名前（`data`）、受け取る本の文脈の名前（`context`）、ブロックコマンド（`blocks`）、数式の区切り（`math-delimiters`）である。
 
 - 応答は、欄の名前から配列へのマップである。欄の順は問わない。
 - 書かない欄は、空の配列と同じである。
 - 未知の欄、二度書いた欄、配列でない欄の値、マップでない応答は、不正な `golem_describe`（G06005）になる。
+
+### 数式の区切りの宣言
+
+プラグインは、`golem_describe` の欄 `math-delimiters` で、数式の区切り `$` と `$$` を足せる（[root ADR 0785](adr/0785-declare-math-delimiters-in-plugins.md)）。
+宣言は一般の字句の拡張ではなく、ほかの字や、数式のほかの読み替え先は書けない。
+区切りごとの読み方は、数式の節の「`$` と `$$` の数式」に書いた。
+
+- 知らない区切りと、二度書いた区切りは、不正な `golem_describe`（G06005）になる。
+- 二つ以上のプラグインが同じ区切りを宣言すると、区切りごとに一つの G06013 になる。
+
+処理系は、原稿を構文解析する前に宣言を読む。
+
+1. マニフェストを読む。
+2. `[plugins]` のそれぞれの wasm を読み、`golem_describe` の応答を得る。`[plugins]` が空なら、この手順を省く。
+3. 宣言された区切りの集合を構文の設定とし、原稿を構文解析する。
+4. プラグインのデータの検査、上書きの検査、評価を進める。手順 2 で読んだプラグインを使い、wasm を二度読まない。
+
+章の評価のキャッシュのキーには、区切りの集合を含める。
+
+構文の設定は、入口ごとに次のとおりに決まる。
+
+| 入口 | 構文の設定 |
+| --- | --- |
+| `golem check`、`golem build`、`golem lint`、`golem inspect --as ir` と `--as cbor` | 上の手順で得る |
+| `golem fmt`、`golem migrate` | 手順 1 から 3 で得る |
+| 言語サーバー | 評価したプロジェクトの設定を、編集中の原稿の解析、整形、色分けに使う。`manifest.toml`、`plugins.lock`、wasm が変われば、開いている原稿を読み直す |
+| `golem inspect --as cst` と `--as ast`、プロジェクトの外の原稿 | 区切り無し |
+
+プロジェクトのフォルダの下の原稿は、`manifest.toml` の章に載せていなくても、プロジェクトの原稿とする。
+
+プラグインの読み込みに失敗したとき（プラグインの機能の無いビルドの G06106 を含む）は、次のとおりにする。
+
+- `golem check` と `golem build` は、プラグインのエラーを出し、原稿を区切り無しで読む。
+- `golem fmt` と `golem migrate` は、プラグインのエラーを出し、どのファイルも書き換えずに終了コード 1 で終わる。区切りを知らずに整形すると、式の中の字を変えるおそれがあるからである。
+- 言語サーバーは、整形の結果を返さない。
 
 ### データ
 
@@ -14732,7 +14812,7 @@ S0 の評価は、媒体ごとに分かれていないからである。
 ### 見本のプラグイン
 
 Golem は、プラグインの仕組みを通す見本のプラグインを、リポジトリの `extensions/` に Rust の Cargo のワークスペースとして持つ（[docs/adr/0106](adr/0106-sample-plugins-in-rust.md)、[root ADR 0604](adr/0604-gather-samples-in-extensions-and-add-kunojiten.md)）。
-今の見本のプラグインは `lookup`、`bar-chart`、`glossary`、`kansuji`、`auto-tcy`、`tsv-table`、`sou-ruby`、`first-ruby` である。
+今の見本のプラグインは `lookup`、`bar-chart`、`glossary`、`kansuji`、`auto-tcy`、`tsv-table`、`sou-ruby`、`first-ruby`、`dollar-math` である。
 
 見本のプラグインの作り方は、次のとおりである。
 
@@ -14755,6 +14835,14 @@ Golem は、プラグインの仕組みを通す見本のプラグインを、�
 
 `[lookup: キー]` は、データ `table` で渡した TSV（キー、タブ、値の行）から、キーの値を返す。
 空の行と `#` で始まる行は飛ばし、同じキーの行が二つあれば先の行を使う。
+
+#### dollar-math
+
+`dollar-math` は、数式の区切り `$` と `$$` を宣言する（[root ADR 0785](adr/0785-declare-math-delimiters-in-plugins.md)）。
+コマンド、フィルタ、データは持たず、`golem_invoke` は呼ばれない。
+`[plugins.dollar-math]` に `path` か `url` を書くだけで働き、`[[filters]]` は要らない。
+使う本では、地の文の字の `$` を `\$` と書く。
+`math` と `tikz` の囲みには、この拡張を使う本でも `@math` が要る。
 
 #### bar-chart
 
@@ -14977,7 +15065,7 @@ path = "plugins/local.wasm"
 
 ### プラグインの diagnostic
 
-プラグインの読み込みと検査の誤りは、G06002 から G06012、G06101 から G06106、G06108、G06109 の diagnostic で報告する（[golem-plugin ADR 0003](golem-plugin/adr/0003-plugin-diagnostic-codes.md)、[golem-doc ADR 0007](golem-doc/adr/0007-plugin-channel-lists.md)、[docs/adr/0105](adr/0105-plugin-data.md)、[docs/adr/0109](adr/0109-local-plugin-path.md)、[docs/adr/0121](adr/0121-host-context-in-plugin-requests.md)、[ADR 0199](adr/0199-pdf-typesetting-as-wasm-reactor.md)）。
+プラグインの読み込みと検査の誤りは、G06002 から G06013、G06101 から G06106、G06108、G06109 の diagnostic で報告する（[golem-plugin ADR 0003](golem-plugin/adr/0003-plugin-diagnostic-codes.md)、[golem-doc ADR 0007](golem-doc/adr/0007-plugin-channel-lists.md)、[docs/adr/0105](adr/0105-plugin-data.md)、[docs/adr/0109](adr/0109-local-plugin-path.md)、[docs/adr/0121](adr/0121-host-context-in-plugin-requests.md)、[ADR 0199](adr/0199-pdf-typesetting-as-wasm-reactor.md)）。
 diagnostic の位置は、誤りの種類で決まる。
 
 - `plugins.lock` が TOML として読めない誤り（G06011）は、`plugins.lock` の中の位置を指す。

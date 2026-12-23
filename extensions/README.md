@@ -85,6 +85,7 @@ Golem のリリースにも、同じ `.wasm` が添えてある。
 | `sou-ruby.wasm` | フィルタ `sou-ruby`。本文の漢字にすべてルビを振る（総ルビ）。読みは `words` と Lindera の辞書で引く | 地の文の漢字 | `[[filters]]` と、`words` と辞書の `data`。辞書は使う人が用意する |
 | `lookup.wasm` | `[lookup: キー]` で、データ `table` の TSV（キー、タブ、値の行）からキーの値を返す | `[lookup: 組版]` | `data = { table = "data/words.tsv" }` |
 | `bar-chart.wasm` | ブロックコマンド `@bar-chart`。TSV の一つの列の 0 以上の整数を、SVG の棒グラフの図版にする | `@bar-chart sales column=2 alt="売上"` | `data = { sales = "data/sales.tsv" }` |
+| `dollar-math.wasm` | 数式を `$…$` と `$$…$$` で書けるようにする | `半開区間 $[0,1)$` | `[plugins.dollar-math]` だけ |
 
 各プラグインの引数、データの形、出す diagnostic は、仕様書の「[見本のプラグイン](../docs/specifications.md#見本のプラグイン)」の節と、使い手のマニュアルの第 10 章にある。
 
@@ -220,6 +221,31 @@ plugin = "auto-tcy"
 filter = "auto-tcy"
 files = ["chapters/01.gm"]
 ```
+
+### 数式の区切りを使う
+
+`dollar-math.wasm` は、`[plugins]` に書くだけで働く。
+`[[filters]]` は要らない。
+
+```toml
+[plugins.dollar-math]
+path = "plugins/dollar-math.wasm"
+```
+
+原稿では、行の中の数式を `$…$`、独立した行の数式を `$$…$$` で書ける。
+
+```text
+半開区間 $[0,1)$ の長さは $1$ で、値段は \$5 である。
+
+$$
+\int_0^1 f(x)\,dx
+$$
+```
+
+この拡張を使う本では、地の文の字の `$` を `\$` と書く。
+`値は $5 と $6` と書くと、二つの金額の間を数式として読む。
+コードの中の `$` は、そのまま書ける。
+`math` と `tikz` の囲みには、この拡張を使う本でも `@math` を前に置く。
 
 ## 自分で作るときの案内
 

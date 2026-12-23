@@ -124,7 +124,7 @@ WASI がないので、標準入出力やファイルを使うライブラリは
 | --- | --- | --- |
 | [code: memory] | メモリ | 入力と出力を置く線形メモリ |
 | [code: golem_abi_version] | [code: () -> u32] | ABI のバージョン |
-| [code: golem_describe] | [code: () -> u64] | コマンドとフィルタの名前と、チャネルの宣言の一覧を CBOR で返す |
+| [code: golem_describe] | [code: () -> u64] | コマンドとフィルタの名前、チャネル、数式の区切りなどの宣言を CBOR で返す |
 | [code: golem_alloc] | [code: (len: u32) -> u32] | 入力を書く領域を確保し、その位置を返す |
 | [code: golem_invoke] | [code: (ptr: u32, len: u32) -> u64] | CBOR の要求を受け取り、CBOR の応答を返す |
 | [code: golem_check_data] | [code: (ptr: u32, len: u32) -> u64] | 任意。データを検査し、誤りを CBOR で返す |
@@ -150,6 +150,9 @@ WASI がないので、標準入出力やファイルを使うライブラリは
 ABI のバージョンをいつ上げるかは、「[ref-title plugin-abi-notice]」の節で説明する。
 続けて [code: golem_describe] を呼び、プラグインが提供するコマンドとフィルタの名前と、宣言するチャネルを得る。
 チャネルの名前が予約した名前か形の誤った名前であるか、二つのプラグインが同じチャネルを宣言すると、G06012 のエラーになる。
+[code: math-delimiters] に数式の区切り [code: $] か [code: $$] を宣言すると、パーサーがその本の原稿の区切りを数式として読む。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0785-declare-math-delimiters-in-plugins.md]（root ADR 0785「数式の区切り $ をプラグインで足す」）]
+このため、宣言は原稿の構文解析より先に読む。
+二つのプラグインが同じ区切りを宣言すると、G06013 のエラーになる。
 プラグインが [code: golem_check_data] を公開していれば、データを読んだ後に一度だけ呼ぶ。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0120-plugin-data-check-at-load.md]（docs/adr/0120「プラグインのデータを読み込みで一度だけ検査する」）]
 呼び方は [code: golem_invoke] と同じである。
 データの誤りをここで返せば、コマンドを書いた箇所の数によらず一度だけ報告され、コマンドを一度も書いていない本でも報告される。
@@ -206,7 +209,9 @@ data-diagnostic = [code: tstr, severity: 0 / 1, name: tstr / null,
                    line: uint64 / null, message: tstr]
 description = {? "commands" => [* tstr], ? "filters" => [* tstr],
                ? "channels" => [* channel-decl], ? "data" => [* tstr],
-               ? "context" => [* context-name], ? "blocks" => [* tstr]}
+               ? "context" => [* context-name], ? "blocks" => [* tstr],
+               ? "math-delimiters" => [* math-delimiter]}
+math-delimiter = "$" / "$$"
 context-name = "vertical-numbers" / "writing-mode"
 channel-decl = [name: tstr, order: 0 / 1, locators: bool]
 ```
@@ -257,7 +262,7 @@ channel-decl = [name: tstr, order: 0 / 1, locators: bool]
 
 ## プラグインの diagnostic
 
-プラグインの読み込みと実行の誤りは、G06002 から G06012 と G06101 から G06107 で報告する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-plugin/adr/0003-plugin-diagnostic-codes.md]（golem-plugin ADR 0003「プラグインの診断のコード（G06002 から G06010）」）]
+プラグインの読み込みと実行の誤りは、G06002 から G06013 と G06101 から G06107 で報告する。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-plugin/adr/0003-plugin-diagnostic-codes.md]（golem-plugin ADR 0003「プラグインの診断のコード（G06002 から G06010）」）]
 
 | コード | 内容 |
 | --- | --- |
@@ -272,6 +277,7 @@ channel-decl = [name: tstr, order: 0 / 1, locators: bool]
 | G06010 | [code: \[\[filters\]\]] の [code: plugin] が未宣言のプラグインを指す |
 | G06011 | [code: plugins.lock] が TOML として読めない |
 | G06012 | チャネルの宣言が誤っている |
+| G06013 | 二つ以上のプラグインが同じ数式の区切りを宣言する |
 | G06107 | [code: \[\[filters\]\]] の [code: filter] をプラグインが提供していない |
 | G06101 | [code: data] のファイルがない |
 | G06102 | [code: data] の名前をプラグインが受け取らない |

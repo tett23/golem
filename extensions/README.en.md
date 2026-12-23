@@ -85,6 +85,7 @@ When you hand a `.wasm` to others, hand these with it.
 | `sou-ruby.wasm` | The filter `sou-ruby`, which gives every kanji of the text a ruby. The readings come from `words` and a Lindera dictionary | Kanji of the plain text | `[[filters]]`, and `data` with `words` and the dictionary. The user provides the dictionary |
 | `lookup.wasm` | `[lookup: key]` returns the value of the key in the TSV of the data `table` (lines of a key, a tab and a value) | `[lookup: 組版]` | `data = { table = "data/words.tsv" }` |
 | `bar-chart.wasm` | The block command `@bar-chart`, which makes the non-negative integers of one column of a TSV a figure of an SVG bar chart | `@bar-chart sales column=2 alt="売上"` | `data = { sales = "data/sales.tsv" }` |
+| `dollar-math.wasm` | Lets a formula be written as `$…$` and `$$…$$` | `半開区間 $[0,1)$` | `[plugins.dollar-math]` alone |
 
 The arguments, the forms of the data and the diagnostics of each plugin are in the section "[見本のプラグイン](../docs/specifications.md#見本のプラグイン)" of the specification and in chapter 10 of the user manual.
 
@@ -220,6 +221,30 @@ plugin = "auto-tcy"
 filter = "auto-tcy"
 files = ["chapters/01.gm"]
 ```
+
+### Using the delimiters of formulas
+
+`dollar-math.wasm` needs only its entry in `[plugins]`, and no `[[filters]]`.
+
+```toml
+[plugins.dollar-math]
+path = "plugins/dollar-math.wasm"
+```
+
+A manuscript can then have a formula in a line as `$…$`, and a formula on lines of its own as `$$…$$`.
+
+```text
+半開区間 $[0,1)$ の長さは $1$ で、値段は \$5 である。
+
+$$
+\int_0^1 f(x)\,dx
+$$
+```
+
+In a book with this plugin, a `$` that is a character of the text is written `\$`.
+`値は $5 と $6` has a formula between the two prices.
+A `$` in code needs no escape.
+A fence of `math` or `tikz` needs `@math` before it in such a book too.
 
 ## Making your own
 
