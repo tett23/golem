@@ -373,6 +373,12 @@ PDF の格子モードでは、表の行がセルの全体を収める最も少�
 
 [code: display-math] も [code: body] を引き継がず、書けるキーは [code: space-before]、[code: space-after]、[code: space-between]、[code: align]（[code: "left"]、[code: "center"]、[code: "right"]）、[code: size] の五つだけです（G08804）。
 既定の揃えは [code: "center"] です。
+ディスプレイ数式の前と後、続いた二つのディスプレイ数式のあいだには、既定で 1 行ずつアキが入ります。
+
+分数や行列のように行送りより高いディスプレイ数式は、その高さが収まる行数を占め、占めた範囲の中央に組まれます。
+そのため、前後の本文とは重なりません。
+一つの行が二つのページに分かれることはありません。
+[code: align] で何行も並べた数式は、行ごとにこのとおりに扱い、行と行のあいだではページが変わることがあります。
 
 [code: rule-before] と [code: rule-after] には、脚注の区切り線と同じキーの表を書きます（「[ref-title notes-style]」、[ref-page notes-style] ページ）。
 InDesign の段落境界線に当たり、節の区切りの罫線に使います。

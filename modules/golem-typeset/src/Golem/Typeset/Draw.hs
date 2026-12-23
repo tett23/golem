@@ -2684,7 +2684,7 @@ textAt env kind anchor name txt =
         Just sw -> [P.Saved (P.SetColor sw : marks)]
       pad = lkPadding look
       box = BoxContent txt False 0 0 (fromEnum KindText) look 0 0 [] pad pad noBoxSource Nothing noLeaf 0 Nothing Nothing Nothing
-      line = SetLine (Line [Box (w + 2 * pad) box | not (T.null txt)] 0 (w + 2 * pad) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform) size 0 [] [] Nothing
+      line = SetLine (Line [Box (w + 2 * pad) box | not (T.null txt)] 0 (w + 2 * pad) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform) size 0 [] [] Nothing 0
       horizontal = env {deGeom = (deGeom env) {pgVertical = False}}
       start = (x0 - pad, anY anchor)
       (backs, unders, strikes) = decorationMarks horizontal start line
@@ -2719,8 +2719,8 @@ linePosition env lid position sl
       let pitch = Map.findWithDefault (pgLinePitch geom) lid (plLinePitches (deLayout env))
           size = slSize sl
           baseline = if pgVertical geom then Sp (unSp size `div` 2) else zwToSp size baselineRatio
-       in position + faceOffset pitch size + baseline
-  | otherwise = position + gridLine geom 0
+       in position + faceOffset pitch size + baseline + slAcross sl
+  | otherwise = position + gridLine geom 0 + slAcross sl
   where
     geom = deGeom env
 
@@ -2744,7 +2744,7 @@ drawColumn env p =
       withTocLink slot lid e@(rec, x) = case Map.lookup lid (plTocPages layout) of
         Nothing -> e
         Just tp ->
-          let tails = concat [linkRects env (lineStart env ta (gridAt slot)) (SetLine l (pgFontSize geom) start [] [] Nothing) | (l, start) <- tocTail lid tp]
+          let tails = concat [linkRects env (lineStart env ta (gridAt slot)) (SetLine l (pgFontSize geom) start [] [] Nothing 0) | (l, start) <- tocTail lid tp]
               tailRects = [r | (_, _, _, r) <- tails]
               links = case (reverse (lrLinks rec), reverse tails) of
                 ((t, lf, sp, r) : before, _) -> reverse before <> [(t, lf, sp, foldl' unionRect r tailRects)]
@@ -2757,14 +2757,14 @@ drawColumn env p =
           {- the leader and page number of a table of contents entry (golem-driver
           ADR 0009): the page number in the leaf of the end of the entry, the
           leader an artifact (docs/adr ADR 0183); their link is that of the line (docs/adr/0267) -}
-          <> [ withoutLinks (entry env "目次の行" (spanOfLine env lid) ta (gridAt slot) (SetLine l (pgFontSize geom) start [] [] Nothing))
+          <> [ withoutLinks (entry env "目次の行" (spanOfLine env lid) ta (gridAt slot) (SetLine l (pgFontSize geom) start [] [] Nothing 0))
              | (slot, SLine lid) <- poSlots p,
                Just tp <- [Map.lookup lid (plTocPages layout)],
                (l, start) <- tocTail lid tp
              ]
           <> [orAgain lid (entry env "表の行" (spanOfLine env lid) ta (tableLineAt env slot j cell) cell) | (slot, SLine lid) <- poSlots p, (j, cell) <- Map.findWithDefault [] lid (plTableLines layout)]
           -- the caption of a table, from its first grid line (docs/adr/0262)
-          <> [ anchoredAt lid (entry env "キャプションの行" (spanOfLine env lid) ta (codeCaptionTop env slot (ccPitch cc) (ccSize cc) (ptRow pl')) (SetLine (ptLine pl') (ccSize cc) (ptIndent pl') [] [] Nothing))
+          <> [ anchoredAt lid (entry env "キャプションの行" (spanOfLine env lid) ta (codeCaptionTop env slot (ccPitch cc) (ccSize cc) (ptRow pl')) (SetLine (ptLine pl') (ccSize cc) (ptIndent pl') [] [] Nothing 0))
              | (slot, SLine lid) <- poSlots p,
                Just cc <- [Map.lookup lid (plTableCaptions layout)],
                pl' <- ccLines cc
@@ -2774,7 +2774,7 @@ drawColumn env p =
                Just hb <- [Map.lookup lid (plHeadings layout)],
                (j, Just sl) <- [(j, Map.lookup (lid + j) (plLines layout)) | j <- [0 .. m - 1]]
              ]
-          <> [ entry env "キャプションの行" (pfSpan pf) ta (captionLineAt env slot pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (captionIndent env ta pf + ptIndent pl') [] [] Nothing)
+          <> [ entry env "キャプションの行" (pfSpan pf) ta (captionLineAt env slot pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (captionIndent env ta pf + ptIndent pl') [] [] Nothing 0)
              | (slot, fid) <- placedFigures p,
                Just pf <- [Map.lookup fid (plFigures layout)],
                pl' <- pfCaption pf
@@ -2793,9 +2793,9 @@ drawColumn env p =
                let (_, codeSlot, k', cont) = codePartOf (pgLinePitch geom) slot lid k ci,
                cont,
                Just l <- [ciContinued ci],
-               let sl = SetLine l (ciSize ci) (ciIndent ci) [] [] Nothing
+               let sl = SetLine l (ciSize ci) (ciIndent ci) [] [] Nothing 0
              ]
-          <> [ anchoredAt lid (entry env "キャプションの行" (spanOfLine env lid) ta (codeCaptionLineAt env slot ci (ptRow pl')) (SetLine (ptLine pl') (ciCaptionSize ci) (ciStart ci + ptIndent pl') [] [] Nothing))
+          <> [ anchoredAt lid (entry env "キャプションの行" (spanOfLine env lid) ta (codeCaptionLineAt env slot ci (ptRow pl')) (SetLine (ptLine pl') (ciCaptionSize ci) (ciStart ci + ptIndent pl') [] [] Nothing 0))
              | (slot, SCode lid _ _) <- poSlots p,
                Just ci <- [Map.lookup lid (plCodes layout)],
                lid == ciFirst ci,
@@ -2851,7 +2851,7 @@ drawColumn env p =
         [ let pageTa = typeAreaFor geom n
               (paper, area) = turnedFrame geom t pageTa pf
               imageR = imageRect geom paper area 0 pf
-              captions = [entry env "キャプションの行" (pfSpan pf) area (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (pfCaptionStart pf + ptIndent pl') [] [] Nothing) | pl' <- pfCaption pf]
+              captions = [entry env "キャプションの行" (pfSpan pf) area (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (pfCaptionStart pf + ptIndent pl') [] [] Nothing 0) | pl' <- pfCaption pf]
               onPage (rec, (_, uses)) = (rec {lrRect = P.turnRect t pageTa <$> lrRect rec, lrLinks = [(lt, lf, sp, P.turnRect t pageTa r) | (lt, lf, sp, r) <- lrLinks rec]}, ([], uses))
               (figM, figU) = figureMarkWithUses env fid imageR pf
            in (P.Moved (P.MoveTurn t pageTa) (figM : concatMap (fst . snd) captions), DrawnFigure (P.turnRect t pageTa imageR) (P.turnRect t pageTa imageR) pf, map onPage captions, figU)
@@ -2879,7 +2879,7 @@ drawColumn env p =
               leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
               marks = [P.Clipped (r clipR) [image]]
               mark = if pgfHalf pgf == 0 then P.Tagged leaf marks else P.Artifact P.Pagination marks
-              captions = [entry env "キャプションの行" (pfSpan pf) pageTa (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (ptIndent pl') [] [] Nothing) | pl' <- pfCaption pf]
+              captions = [entry env "キャプションの行" (pfSpan pf) pageTa (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (ptIndent pl') [] [] Nothing 0) | pl' <- pfCaption pf]
            in -- the caption over the image: drawn after it (root ADR 0509)
               (mark : concat [cs | (_, (cs, _)) <- captions], DrawnFigure (r clipR) (r imageR) pf, [(rec, ([], uses)) | (rec, (_, uses)) <- captions])
         | (_, SPageFigure fid) <- poSlots p,
@@ -2893,7 +2893,7 @@ drawColumn env p =
       noteLines = concat [[(nid, l) | l <- take cnt (drop from (Map.findWithDefault [] nid (deNoteBodies env)))] | (nid, from, cnt) <- poFootnotes p]
       -- the foot of the column, of its lines with @page-lines (docs/adr ADR 0030)
       bottomSlots = [poLines p - fromIntegral k * pgLinePitch geom | k <- [length noteLines, length noteLines - 1 .. 1]]
-      noteParts = [entry env "脚注の行" (noteSpan env nid) ta (gridAt slot) (SetLine l (pgFontSize geom) 0 [] [] Nothing) | (slot, (nid, l)) <- zip bottomSlots noteLines]
+      noteParts = [entry env "脚注の行" (noteSpan env nid) ta (gridAt slot) (SetLine l (pgFontSize geom) 0 [] [] Nothing 0) | (slot, (nid, l)) <- zip bottomSlots noteLines]
       {- each rule with its band, the weight of its thinnest part, its
       marks and its swatch (golem-driver ADR 0028) -}
       rules =
@@ -3092,7 +3092,7 @@ drawPage env clip ps named bodyFrame = case ps of
         hiddenParts = hiddenMarks env n
         -- sidenotes in the sidenote column of the page (golem-driver ADR 0006)
         sidenoteParts =
-          [ entryAt env "傍注の行" (psSpan ps') (rectX area, rectY area + rectH area - (psTop ps' + fromIntegral (ptRow pl') * snPitch + zwToSp snSize' baselineRatio)) (SetLine (ptLine pl') snSize' (ptIndent pl') [] [] Nothing)
+          [ entryAt env "傍注の行" (psSpan ps') (rectX area, rectY area + rectH area - (psTop ps' + fromIntegral (ptRow pl') * snPitch + zwToSp snSize' baselineRatio)) (SetLine (ptLine pl') snSize' (ptIndent pl') [] [] Nothing 0)
           | Just area <- [sidenoteAreaFor geom n],
             ps' <- Map.findWithDefault [] n (plSidenotes layout),
             let (_, snSize', snPitch) = sidenoteMetrics (docStyle inp (spanFile (psSpan ps'))) geom,

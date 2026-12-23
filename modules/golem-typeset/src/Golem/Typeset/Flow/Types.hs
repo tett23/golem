@@ -140,7 +140,10 @@ data SetLine = SetLine
     slSidenotes :: ![(SrcSpan, [PartLine])],
     {- | a line aligned towards the spine (True) or away from it (False),
     shifted when its page is known (docs/adr/0189)
-    -} slSpine :: !(Maybe Bool)
+    -} slSpine :: !(Maybe Bool),
+    {- | how far the baseline goes across the lines from that of its grid
+    line, for a row of a display formula over several lines (root ADR 0640)
+    -} slAcross :: !Sp
   }
   deriving stock (Show)
 
