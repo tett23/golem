@@ -145,6 +145,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dollar-math"
+version = "0.1.0"
+dependencies = [
+ "golem-plugin-sdk",
+]
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
