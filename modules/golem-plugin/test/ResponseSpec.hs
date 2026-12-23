@@ -123,7 +123,23 @@ invalidDocumentTests =
                 Left (InvalidNodes (_ : _)) -> pure ()
                 other -> assertFailure ("not rejected by Validate: " <> show other)
           )
-          [PageControl NoBreak, BlankLines 1]
+          [PageControl NoBreak, BlankLines 1],
+      testCase "root ADR 0783 I4: a filter returns a displayed formula at the top of a paragraph, and one in a heading or a character style is not taken" $ do
+        let at = mkSpan (FileId 1) 10 20
+            formula = DisplayMath at (Just "eq:one") (MathBlockBody "x" "" [MathRow at "x" [MathAtom "x"] False Nothing Nothing])
+            written body = Document (FileId 1) [Block at Nothing Nothing body]
+            filtered body = do
+              p <- answering (cbor (TList [documentTerm (written body), TList []]))
+              pure (applyFilter p "upper" (mkSpan (FileId 0) 3 3) originDoc)
+            kept = Paragraph Nothing [Text at "前", formula, Text at "後"]
+        filtered kept >>= (@?= Right (written kept, []))
+        mapM_
+          ( \body ->
+              filtered body >>= \case
+                Left (InvalidNodes (_ : _)) -> pure ()
+                other -> assertFailure ("not rejected by Validate: " <> show other)
+          )
+          [Heading 1 noHeadingAttrs [formula], Paragraph Nothing [CharStyle at "strong" [formula]]]
     ]
 
 originDoc :: Document

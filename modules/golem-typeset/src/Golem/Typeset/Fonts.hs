@@ -614,6 +614,7 @@ bookHasMath book = or [any blockHas bs | Document _ bs <- bookDocs book]
     inlineHas :: InlineF r -> Bool
     inlineHas = \case
       MathInline {} -> True
+      DisplayMath {} -> True
       CharStyle _ _ xs -> any inlineHas xs
       OpenTypeFeatures _ _ _ xs -> any inlineHas xs
       FontAxes _ _ _ xs -> any inlineHas xs

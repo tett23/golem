@@ -3,6 +3,8 @@ the evaluation of a file (root ADR 0497).
 -}
 module Golem.Eval.File.Text
   ( paragraphBlocks,
+    paragraphPartsWritten,
+    joinedParagraphName,
     unwritableText,
     textArtAltWarnings,
     kernDiagnostics,
@@ -21,10 +23,12 @@ where
 
 import Data.Char (isSpace)
 import Data.IntSet qualified as IntSet
-import Data.List (mapAccumL, nub)
+import Data.List (mapAccumL, nub, partition)
+import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
+import Golem.Eval.File.Context (attributeCommands)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.SourceSettings
 import Golem.Syntax
@@ -123,6 +127,8 @@ unwritableText = concatMap blockDiags . docBlocks
       ChannelItem sp c -> concatMap (at sp) (ciChannel c : maybe [] pure (ciKey c) <> maybe [] pure (ciReading c)) <> inlines (ciBody c)
       Link _ _ xs -> inlines xs
       Lang _ _ xs -> inlines xs
+      -- a displayed formula inside a paragraph, as a displayed formula of its own (root ADR 0783)
+      DisplayMath {} -> []
       Resolved _ _ _ xs -> inlines xs
       Distribute _ _ xs -> inlines xs
       Boxed _ _ xs -> inlines xs
@@ -345,6 +351,8 @@ normalizeBlock isBuiltin lb@(A.Located sp b) = A.Located sp $ case b of
   A.DefList gs -> A.DefList [A.DefGroup (map joinSoftBreaks ts) (map (map normalize) ds) | A.DefGroup ts ds <- gs]
   A.Table al h rows -> A.Table al (map joinSoftBreaks h) (map (map joinSoftBreaks) rows)
   A.BlockCommand n args prose body
+    -- the parts of a paragraph with displayed formulas, as paragraphs (root ADR 0783)
+    | Just parts <- paragraphPartsWritten lb -> A.BlockCommand n args prose (map normalize parts)
     | builtinCommand isBuiltin lb == Just "style" -> A.BlockCommand n (map normalizeArg args) prose (map (styledBlock isBuiltin) body)
     -- the newlines of a caption are left to the paragraph style caption (docs/adr/0367)
     | builtinCommand isBuiltin lb == Just "figure" -> A.BlockCommand n (map normalizeArg args) prose (map captionBody body)
@@ -365,7 +373,9 @@ normalizeBlock isBuiltin lb@(A.Located sp b) = A.Located sp $ case b of
       other -> normalize other
     nextBody = \case
       A.Located psp (A.Paragraph is) -> A.Located psp (A.Paragraph (map nestedInline is))
-      other -> normalize other
+      other
+        | Just _ <- paragraphPartsWritten other -> styledBlock isBuiltin other
+        | otherwise -> normalize other
 
 {- | A block of the body of @style, its paragraphs with their newlines
 (root ADR 0460): those of lists, definitions, @lang, groups and the
@@ -377,6 +387,7 @@ styledBlock isBuiltin lb@(A.Located sp b) = case b of
   A.BulletList items -> A.Located sp (A.BulletList (map (map styled) items))
   A.OrderedList items -> A.Located sp (A.OrderedList (map (map styled) items))
   A.DefList gs -> A.Located sp (A.DefList [A.DefGroup (map joinSoftBreaks ts) (map (map styled) ds) | A.DefGroup ts ds <- gs])
+  A.BlockCommand n args prose _ | Just parts <- paragraphPartsWritten lb -> A.Located sp (A.BlockCommand n args prose (map styled parts))
   A.BlockCommand n args prose body | isLangCommand isBuiltin lb -> A.Located sp (A.BlockCommand n (map normalizeArg args) prose (map styled body))
   A.Attributed cs t -> A.Located sp (A.Attributed (map styled cs) (styled <$> t))
   A.Fenced closed bs -> A.Located sp (A.Fenced closed (map styled bs))
@@ -391,25 +402,143 @@ isStyleCommand :: (Text -> Bool) -> A.Located A.Block -> Bool
 isStyleCommand isBuiltin c = builtinCommand isBuiltin c == Just "style"
 
 {- | Normalize paragraph boundaries before binding bodies (root ADR 0473).
-Only the source paragraph separator and hard breaks determine the boundary;
-command names, paragraph styles and the next style are not inputs.
+Only the source paragraph separator, hard breaks and the displayed formulas
+that touch a line of text (root ADR 0783) determine the boundary; paragraph
+styles and the next style are not inputs. A paragraph with formulas is a
+call of 'joinedParagraphName', its parts in its body.
 -}
 paragraphBlocks :: SourceSettings -> [A.Located A.Block] -> [A.Located A.Block]
-paragraphBlocks source = concatMap normalize
+paragraphBlocks source = sequenceOf True
   where
-    normalize lb@(A.Located sp value) = case value of
+    -- joins: whether formulas join the text here, which they do not in the bodies of 'unjoinedBodies'
+    sequenceOf joins = concatMap (joinedRun . concatMap (atoms joins)) . runs
+    -- the blocks next to each other in the source, without an empty line between them
+    runs = \case
+      [] -> []
+      b : rest -> case runs rest of
+        (next : more) : others | touches b next -> (b : next : more) : others
+        others -> [b] : others
+    touches (A.Located a _) (A.Located b _) = spanFile a == spanFile b && spanEnd a == spanStart b
+    normalize joins lb@(A.Located sp value) = case value of
       A.Paragraph is | ssParagraphSeparator source == LineSeparated -> splitParagraph is
-      A.BulletList items -> [A.Located sp (A.BulletList (map (paragraphBlocks source) items))]
-      A.OrderedList items -> [A.Located sp (A.OrderedList (map (paragraphBlocks source) items))]
-      A.DefList groups -> [A.Located sp (A.DefList [A.DefGroup terms (map (paragraphBlocks source) definitions) | A.DefGroup terms definitions <- groups])]
-      A.BlockCommand name args prose body -> [A.Located sp (A.BlockCommand name args prose (paragraphBlocks source body))]
-      A.Fenced closed body -> [A.Located sp (A.Fenced closed (paragraphBlocks source body))]
+      A.BulletList items -> [A.Located sp (A.BulletList (map (sequenceOf joins) items))]
+      A.OrderedList items -> [A.Located sp (A.OrderedList (map (sequenceOf joins) items))]
+      A.DefList groups -> [A.Located sp (A.DefList [A.DefGroup terms (map (sequenceOf joins) definitions) | A.DefGroup terms definitions <- groups])]
+      A.BlockCommand name args prose body -> [A.Located sp (A.BlockCommand name args prose (sequenceOf (joins && joinsBody lb) body))]
+      A.Fenced closed body -> [A.Located sp (A.Fenced closed (sequenceOf joins body))]
       A.Attributed commands target ->
-        let commands' = paragraphBlocks source commands
-         in case maybe [] normalize target of
+        let commands' = sequenceOf joins commands
+         in case maybe [] (normalize (joins && all joinsBody commands)) target of
               [] -> [A.Located sp (A.Attributed commands' Nothing)]
               first : rest -> A.Located (mkSpan (spanFile sp) (spanStart sp) (spanEnd (A.locSpan first))) (A.Attributed commands' (Just first)) : rest
       _ -> [lb]
+    joinsBody = \case
+      A.Located _ (A.BlockCommand (A.Located _ n) _ _ _) -> n `notElem` unjoinedBodies
+      _ -> True
+    atoms joins lb = case A.locValue lb of
+      A.Paragraph _ -> texts (normalize joins lb)
+      A.Attributed commands (Just (A.Located _ (A.Paragraph _)))
+        | joins,
+          all joinsBody commands -> case normalize joins lb of
+            first@(A.Located _ (A.Attributed _ (Just text))) : rest -> Atom AtomText True (attributesOf first) text first : texts rest
+            others -> map other others
+      A.Attributed commands (Just fence)
+        | joins,
+          all joinsBody commands,
+          Just (outside, own) <- formulaAttributes commands fence ->
+            let start = maybe (A.locSpan lb) A.locSpan (listToMaybe own)
+                sp = mkSpan (spanFile start) (spanStart start) (spanEnd (A.locSpan fence))
+             in [Atom AtomFormula (not (null outside)) outside (A.Located sp (A.Attributed own (Just fence))) lb]
+      _ -> map other (normalize joins lb)
+      where
+        texts bs = [Atom (if joins then AtomText else AtomOther) False [] b b | b <- bs]
+        other b = Atom AtomOther False [] b b
+    attributesOf = \case
+      A.Located _ (A.Attributed commands _) -> commands
+      _ -> []
+
+-- | The commands in whose bodies a displayed formula is no part of a paragraph (root ADR 0783).
+unjoinedBodies :: [Text]
+unjoinedBodies = ["note", "endnote", "frame", "set", "figure"]
+
+{- | The commands before a fence of a displayed formula: those that stay
+outside the paragraph the formula is in, and @math with its attributes.
+Nothing for another block. The attributes written before a command that
+takes a body are those of its output, and stay with it.
+-}
+formulaAttributes :: [A.Located A.Block] -> A.Located A.Block -> Maybe ([A.Located A.Block], [A.Located A.Block])
+formulaAttributes commands = \case
+  A.Located _ (A.CodeBlock lang _ _)
+    | maybe True (`elem` ["tex", "math"]) lang,
+      any ((== Just "math") . nameOf) commands ->
+        let (row, before) = span ((`elem` map Just (["style", "lang"] <> formulaCommands)) . nameOf) (reverse commands)
+            (own, wrappers) = partition ((`elem` map Just formulaCommands) . nameOf) (reverse row)
+         in if any ((== Just "math") . nameOf) own then Just (reverse before <> wrappers, own) else Nothing
+  _ -> Nothing
+  where
+    nameOf = \case
+      A.Located _ (A.BlockCommand (A.Located _ n) _ _ []) -> Just n
+      _ -> Nothing
+    formulaCommands = filter (`notElem` ["style", "lang"]) attributeCommands
+
+-- | A line of text, a displayed formula or another block of a run of blocks that touch.
+data Atom = Atom
+  { atomKind :: !AtomKind,
+    -- | whether a new block begins here
+    atomOpens :: !Bool,
+    -- | the commands around the paragraph that begins here
+    atomCommands :: ![A.Located A.Block],
+    -- | the block as a part of a paragraph
+    atomPart :: !(A.Located A.Block),
+    -- | the block on its own
+    atomWhole :: !(A.Located A.Block)
+  }
+
+data AtomKind = AtomText | AtomFormula | AtomOther
+  deriving stock (Eq)
+
+{- | The blocks of a run with each displayed formula and the lines of text
+that touch it as one paragraph. A formula no line touches, and a line no
+formula touches, stay as they are.
+-}
+joinedRun :: [Atom] -> [A.Located A.Block]
+joinedRun = concatMap paragraph . groups
+  where
+    groups = \case
+      [] -> []
+      a : rest -> let (more, after) = belong a rest in (a : more) : groups after
+    belong a = \case
+      b : rest
+        | not (atomOpens b),
+          AtomOther `notElem` [atomKind a, atomKind b],
+          AtomFormula `elem` [atomKind a, atomKind b] ->
+            let (more, after) = belong b rest in (b : more, after)
+      rest -> ([], rest)
+    paragraph atoms
+      | first : _ <- atoms,
+        AtomText `elem` map atomKind atoms,
+        AtomFormula `elem` map atomKind atoms =
+          let parts = map atomPart atoms
+              from = A.locSpan (atomPart first)
+              to = spanEnd (foldl (\_ p -> A.locSpan p) from parts)
+              sp = mkSpan (spanFile from) (spanStart from) to
+              joined = A.Located sp (A.BlockCommand (A.Located sp joinedParagraphName) [] Nothing parts)
+              whole = mkSpan (spanFile from) (min (spanStart (A.locSpan (atomWhole first))) (spanStart from)) to
+           in [if null (atomCommands first) then joined else A.Located whole (A.Attributed (atomCommands first) (Just joined))]
+      | otherwise = map atomWhole atoms
+
+{- | The name of the call that stands for a paragraph with displayed
+formulas after 'paragraphBlocks' (root ADR 0783), which no name written can
+be.
+-}
+joinedParagraphName :: Text
+joinedParagraphName = "@paragraph"
+
+-- | The parts of a paragraph with displayed formulas: paragraphs, and the fences with @math.
+paragraphPartsWritten :: A.Located A.Block -> Maybe [A.Located A.Block]
+paragraphPartsWritten = \case
+  A.Located _ (A.BlockCommand (A.Located _ n) _ _ parts) | n == joinedParagraphName -> Just parts
+  _ -> Nothing
 
 {- | The lines of a paragraph as paragraphs: spaces and tabs at the start of
 each line are not text (the ideographic space is), and a line left empty

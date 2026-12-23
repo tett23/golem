@@ -1737,7 +1737,32 @@ inlineFontTests =
               assertBool "equation container" ("class=\"equation\"" `T.isInfixOf` out)
               assertBool "math tag once" ("<span class=\"equation-number\">(*)</span>" `T.isInfixOf` out)
               assertBool "inline mathml" ("display=\"inline\" alttext=\"y\"><mi>y</mi></math>" `T.isInfixOf` out)
-            _ -> assertFailure "expected 1 page"
+            _ -> assertFailure "expected 1 page",
+      testCase "root ADR 0783 I11: a paragraph with a displayed formula is one p, the formula a grid of spans" $ do
+        let row = MathRow (at 1) "x" [MathAtom "x"] False Nothing Nothing
+            formula = DisplayMath (at 1) Nothing (MathBlockBody "x" "" [row])
+            theorem title is = Block (at 5) Nothing Nothing (TheoremBlock (StyleRef "proof" mempty) (TheoremHead title False) is)
+            grid = "<span class=\"equation\" style=\"grid-template-columns: 1fr repeat(1, auto) 1fr\"><span class=\"equation-row\"><math"
+        forM_ [renderHtml, renderXhtml] $ \render -> do
+          let one bs = case map (bodyOf . snd) (sitePages (render cfg0 ft (bookOf bs))) of
+                [out] -> pure out
+                _ -> assertFailure "expected 1 page" >> pure ""
+          out <- one [para 0 [txt "前", formula, txt "後"]]
+          T.count "<p" out @?= 1
+          T.count "<div class=\"equation" out @?= 0
+          assertBool (T.unpack out) (("前" <> grid) `T.isInfixOf` out)
+          assertBool (T.unpack out) ("</math></span></span>後</p>" `T.isInfixOf` out)
+          headed <- one [theorem (Just (TheoremTitle "証明" Nothing)) [formula, txt "後"]]
+          assertBool (T.unpack headed) (("証明</span>" <> grid) `T.isInfixOf` headed)
+          continued <- one [theorem Nothing [txt "続き"]]
+          assertBool (T.unpack continued) ("<p class=\"para-proof\">続き</p>" `T.isInfixOf` continued),
+      testCase "root ADR 0783 I14: a book without a displayed formula in a paragraph has no rule for one" $ do
+        let row = MathRow (at 1) "x" [MathAtom "x"] False Nothing Nothing
+            m = MathBlockBody "x" "" [row]
+            sheetOf bs = siteCss (renderHtml cfg0 ft (bookOf bs))
+            rule = "span.equation { text-indent: 0; }"
+        T.count rule (sheetOf [Block (at 0) Nothing Nothing (MathBlock m)]) @?= 0
+        T.count rule (sheetOf [para 0 [txt "前", DisplayMath (at 1) Nothing m]]) @?= 1
     ]
   where
     checkBoth cfg xs expected =

@@ -27,6 +27,7 @@ import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import DisplayMathSpec (displayMathTests)
 import EmetCompileSpec (emetCompileTests)
 import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
@@ -299,6 +300,7 @@ tests =
       halftoneTests,
       kinsokuTests,
       alephTests,
+      displayMathTests,
       emetCompileTests,
       markdownImportTests,
       kinsokuSetsTests,

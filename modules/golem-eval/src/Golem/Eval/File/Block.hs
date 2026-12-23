@@ -25,7 +25,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
 import Data.Either (rights)
-import Data.List (nub, partition, tails)
+import Data.List (nub, partition, sortOn, tails)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -37,6 +37,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Doc.Drawing qualified as D
 import Golem.Doc.FigureWidth (FigureWidth (..), parseCaptionGap, parseFigureWidth, readFigureWidth)
 import Golem.Doc.IR
+import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems, withoutTheorems)
 import Golem.Eval.Builtin
 import Golem.Eval.Expr
 import Golem.Eval.File.Code
@@ -142,6 +143,7 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
             (filterPathDiags, filterPaths, filteredBlocks) = takeDeclared (ctxStyle ctx) (Map.size (stPaths st)) (docBlocks filtered)
             doc = filtered {docBlocks = filteredBlocks}
             filterDiags = filterDiags0 <> filterPathDiags
+            theoremDiags = joinedTheorems (stStyleOwners st) filteredBlocks
             -- the regex styles last, so that the text of filters is matched too (docs/adr ADR 0015)
             rules = regexRules fileStyle
             -- the first characters after them, so that the regex styles match the text as written (docs/adr/0374)
@@ -152,7 +154,7 @@ prepareFileEvaluation ctx0 file@(A.File fid blocks0) =
                 erExports = stVars st,
                 -- the use of the names after the filters, which may call the functions of @import (root ADR 0608)
                 erUsage = Usage (stDefined st) (chRefs commands) (chNsRefs commands) (stImports st) (stListedSites st) (chListedRefs commands) (fileOverrides (ctxFunctions ctx) (ctxPlugins ctx) (A.File fid blocks0)),
-                erDiagnostics = reconcileStatic staticCommands (stDiags st <> kernDiagnostics styled) <> noteDiags <> breakDiags <> filterDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> textArtAltWarnings styled,
+                erDiagnostics = reconcileStatic staticCommands (stDiags st <> kernDiagnostics styled) <> noteDiags <> breakDiags <> filterDiags <> theoremDiags <> dropCapDiagnostics fileStyle styled <> unwritableText styled <> textArtAltWarnings styled,
                 erSource = ctxSource ctx,
                 erStyles = local,
                 erNumberSites = stNumberSites st,
@@ -262,7 +264,7 @@ holdsNote = \case
 -- | Start the two passes with the source-level declarations.
 fileState :: EvalContext -> A.File -> St
 fileState ctx file =
-  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty Nothing 0 Nothing (fst (MS.parseStyleMacros (stMathMacros (ctxStyle ctx)))))
+  (St Map.empty (Map.fromList [("meta", ctxMeta ctx), ("vars", ctxVars ctx)]) Map.empty [] Set.empty Map.empty [] 0 0 0 [] Map.empty Map.empty [] [] [] [] Map.empty [] Set.empty Map.empty Map.empty [] Set.empty Set.empty Set.empty [] Map.empty Map.empty Nothing Map.empty Nothing 0 Nothing (fst (MS.parseStyleMacros (stMathMacros (ctxStyle ctx)))) Map.empty)
     { stFileImports = rights (importsOf file),
       stSetNames = Set.fromList (concatMap setNames (A.fileBlocks file))
     }
@@ -389,7 +391,7 @@ staticChecksOf ctx file one =
         checked sp args blocks = when (null (spreadsOf args)) $ do
           ref <- gets (evalState (styleName staticCtx sp args))
           when ((ref >>= paragraphLineBreaks staticCtx) == Just KeepLines) $
-            forM_ blocks $ \case
+            forM_ (concatMap (\b -> fromMaybe [b] (paragraphPartsWritten b)) blocks) $ \case
               A.Located at (A.Paragraph inlines) -> mapM_ report (keptWhitespaceDiagnostics (keptParagraphLines at inlines))
               _ -> pure ()
     visitCommand top target held (cmd@(A.Located csp command), later) = do
@@ -636,9 +638,12 @@ nextStyledFrom ctx style = go
 -- | Whether the paragraph can inherit the style from the preceding block.
 receivesNextStyle :: (Text -> Bool) -> A.Located A.Block -> Bool
 receivesNextStyle isBuiltin = \case
-  A.Located _ (A.Paragraph _) -> True
-  A.Located _ (A.Attributed cmds (Just (A.Located _ (A.Paragraph _)))) -> not (any (\c -> isStyleCommand isBuiltin c || isBreakCommand isBuiltin c || isSettingCommand c) cmds)
-  _ -> False
+  A.Located _ (A.Attributed cmds (Just b)) | isParagraph b -> not (any (\c -> isStyleCommand isBuiltin c || isBreakCommand isBuiltin c || isSettingCommand c) cmds)
+  b -> isParagraph b
+  where
+    isParagraph = \case
+      A.Located _ (A.Paragraph _) -> True
+      b -> isJust (paragraphPartsWritten b)
 
 -- | The last emitted paragraph or heading supplies the next paragraph style; empty output leaves it alone.
 followingStyle :: Style -> Maybe Text -> [Block] -> Maybe Text
@@ -654,23 +659,27 @@ styleCommand :: SrcSpan -> Text -> [A.Located A.Block] -> A.Block
 styleCommand sp n = A.BlockCommand (A.Located sp nextStyleName) [A.Located sp (A.Positional (A.Word n))] Nothing
 
 withStyle :: Text -> A.Located A.Block -> A.Located A.Block
-withStyle n (A.Located sp b) = A.Located sp $ case b of
-  A.Paragraph is -> styleCommand sp n [A.Located sp (A.Paragraph is)]
+withStyle n lb@(A.Located sp b) = A.Located sp $ case b of
+  A.Paragraph _ -> styleCommand sp n [lb]
+  A.BlockCommand {} | Just _ <- paragraphPartsWritten lb -> styleCommand sp n [lb]
   A.Attributed cmds t -> A.Attributed (cmds <> [A.Located sp (styleCommand sp n [])]) t
   other -> other
 
 evalBlock :: EvalContext -> A.Located A.Block -> M [Block]
-evalBlock ctx lb@(A.Located sp (A.BlockCommand name args _ body)) | not (null body) = do
-  existing <- gets (listToMaybe . stBodyScopes)
-  if maybe False (\scope -> scopeCommand scope == sp && scopeInput scope == body) existing
-    then evalBlockRaw ctx lb
-    else
-      let delimited = if A.locValue name == "set" && isJust (A.contentVariableName args) then Just sp else Nothing
-       in withBodyScope sp delimited False body (evalBlockRaw ctx lb)
+evalBlock ctx lb@(A.Located sp (A.BlockCommand name args _ body))
+  | not (null body),
+    isNothing (paragraphPartsWritten lb) = do
+      existing <- gets (listToMaybe . stBodyScopes)
+      if maybe False (\scope -> scopeCommand scope == sp && scopeInput scope == body) existing
+        then evalBlockRaw ctx lb
+        else
+          let delimited = if A.locValue name == "set" && isJust (A.contentVariableName args) then Just sp else Nothing
+           in withBodyScope sp delimited False body (evalBlockRaw ctx lb)
 evalBlock ctx lb = evalBlockRaw ctx lb
 
 evalBlockRaw :: EvalContext -> A.Located A.Block -> M [Block]
-evalBlockRaw ctx (A.Located sp b) = case b of
+evalBlockRaw ctx lb@(A.Located sp b) = case b of
+  _ | Just parts <- paragraphPartsWritten lb -> paragraphOf ctx sp Nothing parts
   A.Separator name -> pure [block sp (Separator name)]
   -- items, definitions and captions break their lines by the same rule (docs/adr ADR 0016)
   A.Paragraph is -> styledParagraph ctx sp Nothing is
@@ -732,7 +741,7 @@ evalBlockRaw ctx (A.Located sp b) = case b of
   A.ProseFence bs -> evalBlocks ctx bs
   A.ErrorBlock -> pure []
   where
-    one x = [block sp x]
+    one x = withoutInnerTheorems [block sp x]
 
 {- | The fence after @math (root ADR 0784): its language says how it is
 read, a displayed formula without one, with tex or with math, and a figure
@@ -955,7 +964,7 @@ builtinBlock ctx sp (A.Located nsp name) args prose body
       "figure" -> figure ctx sp args body
       "table" -> csvTable ctx sp args
       "listing" -> listing ctx sp args
-      "style" -> styleBody ctx sp (maximum (spanEnd nsp : map (spanEnd . A.locSpan) args)) args body
+      "style" -> styleBody ctx sp (nsp /= sp) (maximum (spanEnd nsp : map (spanEnd . A.locSpan) args)) args body
       "lang" | not (null body) -> langBody ctx sp args body
       -- the file settings are read before the blocks; elsewhere they are errors (docs/adr ADR 0014)
       _ | name `elem` settingCommands -> pure []
@@ -1571,6 +1580,7 @@ keep their own styles (root ADR 0573).
 evalStyled :: EvalContext -> Passed -> A.Located A.Block -> M [Block]
 evalStyled ctx ps lb@(A.Located sp b) =
   builtinBlockAt ctx >>= \isBuiltin -> case b of
+    _ | Just parts <- paragraphPartsWritten lb -> paragraphOf ctx sp (psRef ps) parts
     A.Paragraph is -> styledParagraph ctx sp (psRef ps) is
     A.BulletList items -> one . BulletList <$> mapM (fmap (ListItem Nothing) . inner) items
     A.OrderedList items -> one . OrderedList <$> mapM (fmap (ListItem Nothing) . inner) items
@@ -1587,7 +1597,8 @@ evalStyled ctx ps lb@(A.Located sp b) =
     _ -> evalBlock ctx lb
   where
     inner = fmap concat . mapM (evalStyled ctx ps)
-    one x = [block sp x]
+    -- a paragraph in a list or a quote takes the look of the style alone (root ADR 0783)
+    one x = withoutInnerTheorems [block sp x]
 
 {- | The paragraph style of a @style on a block a command put out (root ADR
 0460): its paragraphs without a style, those of its lists too. An
@@ -1602,10 +1613,11 @@ styledOutput ctx ps b = case blockBody b of
     Nothing -> pure b
   BulletList items -> (\xs -> b {blockBody = BulletList xs}) <$> mapM item items
   OrderedList items -> (\xs -> b {blockBody = OrderedList xs}) <$> mapM item items
-  DefList gs -> (\xs -> b {blockBody = DefList xs}) <$> mapM (\(DefGroup ts ds) -> DefGroup ts <$> mapM (mapM (styledOutput ctx ps)) ds) gs
+  DefList gs -> (\xs -> b {blockBody = DefList xs}) <$> mapM (\(DefGroup ts ds) -> DefGroup ts <$> mapM (fmap withoutTheorems . mapM (styledOutput ctx ps)) ds) gs
   _ -> pure b
   where
-    item (ListItem n bs) = ListItem n <$> mapM (styledOutput ctx ps) bs
+    -- the look of the style alone, no theorem (root ADR 0783)
+    item (ListItem n bs) = ListItem n . withoutTheorems <$> mapM (styledOutput ctx ps) bs
 
 -- | Whether some block has a paragraph or a table, in its lists too (G02046, root ADR 0460).
 hasParagraphOrTable :: [Block] -> Bool
@@ -2027,6 +2039,8 @@ writtenBlankLineDiagnostics ctx file =
         | Just members <- traverse writtenCommand commands ->
             concat members <> maybe [] writtenBlock target
       A.Paragraph inlines | any hasText inlines -> [WrittenBoundary]
+      -- a paragraph with displayed formulas always puts out a block (root ADR 0783)
+      _ | Just _ <- paragraphPartsWritten node -> [WrittenBoundary]
       A.Heading {} -> [WrittenBoundary]
       A.Separator {} -> [WrittenBoundary]
       _ -> fromMaybe [UnknownBoundary] (writtenCommand node)
@@ -2711,6 +2725,8 @@ checkWrittenStyle ctx commandSpan args body = do
       targetOf = styleTarget isBuiltin
       sites lb@(A.Located sp b) = case b of
         A.Paragraph _ -> [sp]
+        -- once for the paragraph, where its first part is
+        _ | Just parts <- paragraphPartsWritten lb -> take 1 (map A.locSpan parts)
         A.BulletList items -> concatMap (concatMap sites) items
         A.OrderedList items -> concatMap (concatMap sites) items
         A.DefList gs -> concat [concatMap sites bs | A.DefGroup _ definitions <- gs, bs <- definitions]
@@ -2811,10 +2827,11 @@ tableStyleDiagnostic ctx sp name
 {- | The body form of @style (docs/adr ADR 0005): the blocks of the body in
 order, with the paragraph style passed to them (root ADR 0460,
 'evalStyled'). G02046 when the result has neither a paragraph nor a
-table; the blocks are put out all the same.
+table; the blocks are put out all the same. The @style of the source, not
+that of a next-style, owns the theorems it makes (root ADR 0783).
 -}
-styleBody :: EvalContext -> SrcSpan -> Int -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
-styleBody ctx sp headerEnd args body
+styleBody :: EvalContext -> SrcSpan -> Bool -> Int -> [A.Located A.Argument] -> [A.Located A.Block] -> M [Block]
+styleBody ctx sp written headerEnd args body
   -- no body at all, or a body of comments only (the command spans more than its line)
   | null body && spanEnd sp <= headerEnd + 1 = dispatch StyleEmptyLine
   | null body = dispatch StyleEmptyBody
@@ -2863,7 +2880,7 @@ styleBody ctx sp headerEnd args body
         [Block _ _ _ (TableBlock _)] -> tablesStyled bs
         _
           | any isTable bs -> err "G02013" sp mixedMessage >> pure bs
-          | otherwise -> styleName ctx sp args >>= \ref -> mapM (styledOutput ctx (Passed ref)) bs
+          | otherwise -> styleName ctx sp args >>= \ref -> mapM (styledOutput ctx (Passed ref)) bs >>= owned ref
     isTable b = case blockBody b of
       TableBlock _ -> True
       _ -> False
@@ -2896,7 +2913,25 @@ styleBody ctx sp headerEnd args body
       -- The body is validated before styling can become a successful result.
       bodyValues body (concat <$> mapM (evalStyled ctx (Passed ref)) body) $ \bs -> do
         unless (hasParagraphOrTable bs) $ err "G02046" sp "@style の本体に段落がありません"
-        pure bs
+        owned ref bs
+    -- an outer @style of the same style ends later, and takes the paragraphs of an inner one
+    owned ref bs = do
+      let theorems = [blockSpan b | b <- bs, TheoremBlock st _ _ <- [blockBody b], Just (styleRefName st) == (styleRefName <$> ref)]
+      when written $ modify' (\st -> st {stStyleOwners = Map.union (Map.fromList (map (,sp) theorems)) (stStyleOwners st)})
+      pure bs
+
+{- | G02825 at each @style of the source whose theorem goes on with that of
+an @style before it (root ADR 0783): for a theorem of a style with qed, at
+the owners of its paragraphs but the first in the source.
+-}
+joinedTheorems :: Map SrcSpan SrcSpan -> [Block] -> [Diagnostic]
+joinedTheorems owners bs =
+  [ (diagnostic "G02825" Warning sp ("前の @style " <> styleRefName st <> " と一つの定理になるので、頭書きが出ません。別の定理なら前に @blank-line を書き、続きなら一つの @style の ::: に入れます")) {diagRelated = [(first, "この @style と一つの定理になります")]}
+  | theorem@(Block _ _ _ (TheoremBlock st hd _) : _) <- theoremGroups bs,
+    thQed hd,
+    first : others <- [nub (sortOn spanStart [o | b <- theorem, Just o <- [Map.lookup (blockSpan b) owners]])],
+    sp <- others
+  ]
 
 {- | A paragraph in a paragraph style (docs/adr ADR 0005). An unknown style
 is G02047 and the paragraph is body. With line-breaks = "keep" each line
@@ -2904,25 +2939,34 @@ of the source is a line, joined by 'LineBreak'; a paragraph with no line
 left is dropped.
 -}
 styledParagraph :: EvalContext -> SrcSpan -> Maybe StyleRef -> [A.Located A.Inline] -> M [Block]
-styledParagraph ctx sp mref is = case mref of
+styledParagraph ctx sp mref is = paragraphOf ctx sp mref [A.Located sp (A.Paragraph is)]
+
+-- | The paragraph of its parts in order, paragraphs of text and fences with @math (root ADR 0783).
+paragraphOf :: EvalContext -> SrcSpan -> Maybe StyleRef -> [A.Located A.Block] -> M [Block]
+paragraphOf ctx sp mref parts = case mref of
   Nothing -> joined Nothing
   Just ref -> case paragraphLineBreaks ctx ref of
-    Nothing -> mapM_ report (paragraphStyleDiagnostic ctx sp (styleRefName ref)) >> joined Nothing
+    Nothing -> mapM_ report (paragraphStyleDiagnostic ctx (maybe sp A.locSpan (listToMaybe parts)) (styleRefName ref)) >> joined Nothing
     Just JoinLines -> joined (paragraphRef ref)
-    Just KeepLines -> do
-      let lines' = keptParagraphLines sp is
+    Just KeepLines -> (\xs -> [block sp (paragraphBlockBody ctx (paragraphRef ref) xs) | not (null xs)]) <$> evaluated keptLines
+  where
+    joined st = (\xs -> [block sp (paragraphBlockBody ctx st xs)]) <$> evaluated (hardLines ctx)
+    evaluated text = fmap concat . forM parts $ \case
+      A.Located psp (A.Paragraph is) -> text psp is
+      formula -> concatMap displayed <$> evalBlock ctx formula
+    displayed b = [DisplayMath (blockSpan b) (blockLabel b) m | MathBlock m <- [blockBody b]]
+    keptLines psp is = do
+      let lines' = keptParagraphLines psp is
       mapM_ report (keptWhitespaceDiagnostics lines')
       ls <- filter (not . null . snd) <$> mapM (\(bsp, l) -> (bsp,) <$> evalInlines ctx False (A.plainEscapes (trimLine l))) lines'
       pure $ case ls of
         [] -> []
-        ((_, first) : rest) -> [block sp (paragraphBlockBody ctx (paragraphRef ref) (first <> concat [LineBreak bsp : l | (bsp, l) <- rest]))]
-  where
-    joined st = (\x -> [block sp (paragraphBlockBody ctx st x)]) <$> hardLines ctx sp is
+        ((_, first) : rest) -> first <> concat [LineBreak bsp : l | (bsp, l) <- rest]
 
 paragraphBlockBody :: EvalContext -> Maybe StyleRef -> [Inline] -> BlockBody
 paragraphBlockBody ctx (Just st) is
   | Just ts <- Map.lookup (styleRefName st) (stTheorems (ctxStyle ctx)) =
-      TheoremBlock st (TheoremHead (tsName ts) Nothing (tsQed ts)) is
+      TheoremBlock st (TheoremHead (Just (TheoremTitle (tsName ts) Nothing)) (tsQed ts)) is
 paragraphBlockBody _ st is = Paragraph st is
 
 -- | An inline line-breaks key overrides a known paragraph style.

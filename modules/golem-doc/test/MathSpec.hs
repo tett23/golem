@@ -27,6 +27,9 @@ docBytes bodies =
 inlBytes :: Term -> ByteString
 inlBytes t = toStrictByteString (encodeTerm (TList [t]))
 
+display :: Inline
+display = DisplayMath sp (Just "eq:d") (MathBlockBody "x" "" [MathRow sp "x" [MathAtom "x"] False Nothing Nothing])
+
 tests :: TestTree
 tests =
   testGroup
@@ -65,7 +68,7 @@ tests =
                 (Just "ja")
                 ( TheoremBlock
                     (StyleRef "theorem" (Map.singleton "indent" (StyleWord "0")))
-                    (TheoremHead "定理" Nothing True)
+                    (TheoremHead (Just (TheoremTitle "定理" Nothing)) True)
                     [inlineMath]
                 )
             doc =
@@ -118,7 +121,36 @@ tests =
         assertBool "theorem-body in inline-no-ruby" (isLeft (decodeInlines (inlBytes theoremTerm)))
         -- valid block-body 37 and 38 succeed
         assertBool "valid math-block-body" (not (isLeft (decodeDocument (docBytes [mathBlockTerm]))))
-        assertBool "valid theorem-body" (not (isLeft (decodeDocument (docBytes [theoremTerm]))))
+        assertBool "valid theorem-body" (not (isLeft (decodeDocument (docBytes [theoremTerm])))),
+      testCase "root ADR 0783 I4: a displayed formula round trips in a paragraph and a theorem paragraph" $ do
+        let doc =
+              Document
+                (FileId 0)
+                [ Block sp Nothing Nothing (Paragraph Nothing [Text sp "a", display, Text sp "b"]),
+                  Block sp Nothing Nothing (TheoremBlock "proof" (TheoremHead (Just (TheoremTitle "証明" Nothing)) True) [display])
+                ]
+        decodeDocument (encodeDocument doc) @?= Right doc
+        validateDocument (const (Just 10)) [] doc @?= [],
+      testCase "root ADR 0783 I4: a displayed formula anywhere else is an error of the IR" $ do
+        let messages bs = map snd (validateDocument (const (Just 10)) [] (Document (FileId 0) [Block sp Nothing Nothing b | b <- bs]))
+            figure = Figure (FigureFile "a.svg") Nothing "" Nothing Nothing [paragraph] Nothing False False Nothing noPlacement
+            only = ["ディスプレイの数式は段落の直下にだけ置けます"]
+            paragraph = Block sp Nothing Nothing (Paragraph Nothing [display])
+        messages [Heading 1 noHeadingAttrs [display]] @?= only
+        messages [Paragraph Nothing [CharStyle sp "a" [display]]] @?= only
+        messages [Paragraph Nothing [Note sp 1 Nothing [paragraph]]] @?= only
+        messages [FrameBlock "f" [paragraph]] @?= only
+        messages [DefList [DefGroup [[display]] []]] @?= only
+        messages [BulletList [ListItem Nothing [paragraph]], QuoteBlock [paragraph]] @?= []
+        messages [FigureBlock figure] @?= only,
+      testCase "root ADR 0783 I4: line breaks are between the inlines of one part of the text" $ do
+        let messages is = map snd (validateDocument (const (Just 10)) [] (Document (FileId 0) [Block sp Nothing Nothing (Paragraph Nothing is)]))
+        messages [Text sp "a", LineBreak sp, Text sp "b", display, Text sp "c"] @?= []
+        length (messages [Text sp "a", LineBreak sp, display, Text sp "c"]) @?= 1,
+      testCase "root ADR 0783 I5: a paragraph that goes on with a theorem round trips, and no plugin may make one" $ do
+        let doc = Document (FileId 0) [Block sp Nothing Nothing (TheoremBlock "proof" (TheoremHead Nothing True) [Text sp "a"])]
+        decodeDocument (encodeDocument doc) @?= Right doc
+        map snd (validateDocument (const (Just 10)) [] doc) @?= ["頭書きのない定理の段落は文書の組み立てだけが作ります"]
     ]
   where
     isLeft (Left _) = True

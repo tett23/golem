@@ -178,7 +178,7 @@ mathTests =
 
         -- Units that differ only in their math boxes have different cache keys
         let unitWith = Unit (UGap 1) Nothing [MathInline (mkSpan (FileId 0) 0 1) (mathSlotKey 0) (MathAtom "")] (mkSpan (FileId 0) 0 1) (plainLook "body" (Sp 655360)) defaultStyle [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing
-            keyOf mathBoxes = chapterFlowKey BS.empty Map.empty [] [unitWith mathBoxes]
+            keyOf mathBoxes = chapterFlowKey BS.empty Map.empty [] [unitWith mathBoxes Nothing]
             displayOf x = IntMap.singleton 0 (MathBoxDisplay 0 "equation" [[MathAtom x]] x)
         assertBool "units differing only in uMathBoxes share a cache key" (keyOf (displayOf "a") /= keyOf (displayOf "b"))
 

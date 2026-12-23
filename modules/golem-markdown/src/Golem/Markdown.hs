@@ -20,6 +20,7 @@ import Golem.Assemble.BibliographyNoteContext (citationCount, citationOffsets)
 import Golem.Bibliography (EntryPart, entryText)
 import Golem.Doc.Citation (citationText)
 import Golem.Doc.IR
+import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
 import Golem.Numerals (circled)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (numberedTitleText)
@@ -198,7 +199,7 @@ block c (Block sp _ _ body) = case body of
   -- the art the web output did not make an image of: its lines
   TextArtBlock t -> paragraphText (T.intercalate "\\\n" (map (esc c) (taLines t)))
   QuoteBlock bs -> T.intercalate "\n" [if T.null line then ">" else "> " <> line | line <- T.lines (joinBlocks (map (block c) bs))]
-  MathBlock m -> "$$\n" <> mathBlockSource m <> "\n$$"
+  MathBlock m -> displayedMath m
   TheoremBlock _ _ xs -> paragraph c xs
   where
     item marker it = listItem marker (itemBody it)
@@ -231,10 +232,18 @@ joinItem = \case
       OrderedList items | take 1 (itemNumbers items) == [1] -> T.length (firstLine u) > 2
       _ -> False
 
--- | A paragraph on one line, a line break a hard break; no line break at its ends.
+{- | A paragraph on one line, a line break a hard break; no line break at its ends.
+| A displayed formula, a paragraph of Markdown of its own (root ADR 0783).
+-}
+displayedMath :: MathBlockBody -> Text
+displayedMath m = "$$\n" <> mathBlockSource m <> "\n$$"
+
 paragraph :: Ctx -> [Inline] -> Text
-paragraph c is = paragraphText (inlines c (trim is))
+paragraph c is = joinBlocks (map part (paragraphParts is))
   where
+    part = \case
+      TextPart xs -> paragraphText (inlines c (trim xs))
+      MathPart _ _ m -> displayedMath m
     trim = reverse . dropWhile isLineBreak . reverse . dropWhile isLineBreak
 
 -- | Text as the lines of a paragraph, each kept from starting a block or losing its spaces at its ends.
@@ -410,6 +419,8 @@ inline c = \case
   Fill _ -> " "
   HideInline _ _ -> esc c "[黒塗り]"
   MathInline _ src _ -> "$" <> src <> "$"
+  -- written by the paragraph it is in (root ADR 0783)
+  DisplayMath _ _ m -> displayedMath m
   Link _ u xs
     | cMode c == Raw -> inlines c xs
     | inlines c {cMode = Raw} xs == u && autolinkable u -> "<" <> pipes c u <> ">"

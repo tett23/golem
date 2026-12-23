@@ -63,13 +63,17 @@ numberVerseLines sp interval
   | otherwise = go 0
   where
     go count xs =
-      let (line, rest) = break isLineBreak xs
+      let (line, rest) = break endsLine xs
           nonempty = any hasContent line
           next = if nonempty then count + 1 else count
           prefix = [Text sp (T.pack (show next) <> " ") | nonempty, next `mod` toInteger interval == 0]
        in prefix <> line <> case rest of
             [] -> []
             br : after -> br : go next after
+    -- a displayed formula stands between two lines and has no number of a line itself (root ADR 0783)
+    endsLine = \case
+      DisplayMath {} -> True
+      x -> isLineBreak x
 
 -- References and note marks occupy a source line even without literal text.
 hasContent :: InlineF r -> Bool

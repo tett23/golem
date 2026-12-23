@@ -444,6 +444,10 @@ tests commonMark gfm =
           @?= "```sh\necho $HOME\n```\n"
         one [MathBlock (MathBlockBody "a+b" "equation" [])]
           @?= "$$\na+b\n$$\n",
+      testCase "root ADR 0783: a formula inside a paragraph is a paragraph of Markdown, and a paragraph that goes on with a theorem has its text" $ do
+        let formula = DisplayMath sp Nothing (MathBlockBody "a+b" "" [])
+        one [para [txt "前", formula, txt "後"]] @?= "前\n\n$$\na+b\n$$\n\n後\n"
+        one [TheoremBlock (StyleRef "proof" mempty) (TheoremHead Nothing True) [formula, txt "後"]] @?= "$$\na+b\n$$\n\n後\n",
       testCase "root_adr0666_i2_grammar: Zenn extensions do not trigger inside code blocks and 4-colon wraps 3-colon" $ do
         let md = encodeUtf8 "```hs:Main.hs\n:::message\nhi\n:::\n```\n\n::::details 外側\n:::message\n内側\n:::\n::::\n"
             (mOut, ws, ds) = importManuscript (Markdown Zenn) [] (FileId 0) md

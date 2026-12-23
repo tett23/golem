@@ -23,6 +23,7 @@ import Data.Ratio (denominator, numerator)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
+import Golem.Doc.Paragraph
 import Golem.Doc.Url
 import Golem.Length (Sp (..))
 import Golem.Syntax.LanguageTag (isLanguageTag)
@@ -111,8 +112,7 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
         bodyErrors = \case
           Paragraph st is ->
             at (["段落スタイル body は null で表します" | st == Just "body"] <> styleRefErrors st)
-              <> concatMap (inlineErrors fileSize allowed) is
-              <> at (breakErrors True is)
+              <> paragraphInlines is
           Heading l a is ->
             at ["見出しの階層が範囲外です: " <> T.pack (show l) | l < 1 || l > 6]
               <> maybe [] inl (haTocTitle a)
@@ -133,7 +133,7 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
               -- only a code block with a caption has a number to go without (docs/adr/0200; G02134)
               <> at ["キャプションのないコードブロックは番号を持たないので、@nonumber は要りません" | codeNoNumber c, isNothing (codeCaption c)]
           -- a caption holds paragraphs only (docs/adr/0144)
-          FigureBlock f -> at (figureSourceErrors fileSize f) <> at (captionErrors f) <> concatMap blockErrors [b | b@(Block _ _ _ (Paragraph _ _)) <- figCaption f]
+          FigureBlock f -> at (figureSourceErrors fileSize f) <> at (captionErrors f) <> displayedIn (figCaption f) <> concatMap blockErrors [b | b@(Block _ _ _ (Paragraph _ _)) <- figCaption f]
           ChannelOutput _ -> []
           ForcedBreak _ -> []
           PageControl _ -> []
@@ -146,6 +146,7 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
             at ["フレームの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
               <> at ["フレームの中身は段落の列か、図版一つです" | not (all isParagraph bs || length [() | Block _ _ _ (FigureBlock _) <- bs] == 1 && length bs == 1)]
               <> at ["フレームの中の図版はキャプションと配置の引数を持てません" | Block _ _ _ (FigureBlock f) <- bs, placed f]
+              <> displayedIn bs
               <> concatMap blockErrors bs
           -- the number of a path is a row of the table of the shapes of its file, from 1 (root ADR 0525)
           PathBlock (PathNumber n) -> at ["パスの番号は 1 以上です: " <> T.pack (show n) | n < 1]
@@ -166,14 +167,27 @@ blocksAt fileSize allowed top0 = concatMap (blockAt top0)
             at ["引用の中身は段落の列です" | not (all isParagraph bs)]
               <> concatMap blockErrors bs
           MasterBlock name -> at ["マスターページの名前は英小文字で始まり、英小文字、数字、- だけからなります: " <> name | not (frameName name)]
-          MathBlock m ->
-            at
-              ( ["ディスプレイ数式の行が空です" | null (mathBlockRows m)]
-                  <> concatMap (\r -> spanErrors fileSize (mathRowSpan r) <> ["ディスプレイ数式の列が空です" | null (mathRowCells r)]) (mathBlockRows m)
-              )
-          TheoremBlock st _ is ->
-            at (styleRefErrors (Just st) <> breakErrors True is)
-              <> concatMap (inlineErrors fileSize allowed) is
+          MathBlock m -> at (mathErrors m)
+          -- only the assembly makes a paragraph that goes on with a theorem (root ADR 0783)
+          TheoremBlock st hd is ->
+            at (styleRefErrors (Just st) <> ["頭書きのない定理の段落は文書の組み立てだけが作ります" | isNothing (thTitle hd)])
+              <> paragraphInlines is
+        {- the inlines at the top of a paragraph, where a displayed formula
+        stands; the line breaks are between the inlines of the text before,
+        between and after the formulas (root ADR 0783) -}
+        paragraphInlines is =
+          concatMap
+            ( \case
+                DisplayMath s _ m -> map (s,) (spanErrors fileSize s <> mathErrors m)
+                i -> inlineErrors fileSize allowed i
+            )
+            is
+            <> at (nub (concat [breakErrors True xs | TextPart xs <- paragraphParts is]))
+        mathErrors m =
+          ["ディスプレイ数式の行が空です" | null (mathBlockRows m)]
+            <> concatMap (\r -> spanErrors fileSize (mathRowSpan r) <> ["ディスプレイ数式の列が空です" | null (mathRowCells r)]) (mathBlockRows m)
+        -- the paragraphs of a caption and of a frame hold no displayed formula, as they hold no block of one (root ADR 0783)
+        displayedIn bs = [(s, displayMathMessage) | Block _ _ _ (Paragraph _ is) <- bs, DisplayMath s _ _ <- is]
     frameName name = case T.uncons name of
       Just (c, rest) -> isAsciiLower c && T.all (\x -> isAsciiLower x || isDigit x || x == '-') rest
       Nothing -> False
@@ -210,6 +224,10 @@ tableErrors t =
 -- | A mark of a join anywhere but as the only inline of a table cell (root ADR 0636).
 joinMarkMessage :: Text
 joinMarkMessage = "結合の印は表のセルのただ一つの中身にだけ置けます"
+
+-- | A displayed formula anywhere but at the top of a paragraph of the flow (root ADR 0783).
+displayMathMessage :: Text
+displayMathMessage = "ディスプレイの数式は段落の直下にだけ置けます"
 
 {- | Joins that do not make rectangles (root ADR 0636): a region that is
 not a rectangle, a join to the left in the first column, a join up in the
@@ -375,6 +393,8 @@ inlineErrors fileSize allowed i =
     -- a mark of a join that is the only inline of a cell is not checked as an inline (root ADR 0636)
     JoinLeft _ -> own [joinMarkMessage]
     JoinUp _ -> own [joinMarkMessage]
+    -- one at the top of a paragraph is not checked as an inline (root ADR 0783)
+    DisplayMath {} -> own [displayMathMessage]
     _ -> []
   where
     isSelector c = c >= '\xFE00' && c <= '\xFE0F' || c >= '\xE0100' && c <= '\xE01EF'
@@ -540,6 +560,7 @@ inlineSpan = \case
   Distribute s _ _ -> s
   Boxed s _ _ -> s
   MathInline s _ _ -> s
+  DisplayMath s _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s

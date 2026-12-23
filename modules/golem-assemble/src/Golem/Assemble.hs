@@ -48,7 +48,7 @@ module Golem.Assemble
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (unless, void, when, zipWithM)
+import Control.Monad (forM_, guard, unless, void, when, zipWithM)
 import Control.Monad.State.Strict
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
@@ -67,6 +67,7 @@ import Golem.Bibliography (EntryPart)
 import Golem.Doc.Citation (CitePiece, citationPieces)
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
+import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems)
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece)
@@ -488,6 +489,7 @@ inlineText = \case
   -- a fill is a space (root ADR 0491)
   Fill _ -> " "
   MathInline _ src _ -> src
+  DisplayMath _ _ m -> mathBlockSource m
   HideInline _ _ -> "黒塗り"
   _ -> ""
 
@@ -529,7 +531,7 @@ numberDocs :: AssembleConfig -> [Document] -> NumSt
 numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels 0) Nothing Nothing 0 Map.empty Map.empty 0 Map.empty 0 Map.empty Map.empty Map.empty 0 Map.empty [])
   where
     doc (Document fid bs) = mapM_ (blk fid) bs
-    blk fid (Block sp lbl lang b) = case b of
+    blk fid whole@(Block sp lbl lang b) = case b of
       Heading l a is -> do
         st <- get
         let cs = nsCounters st
@@ -591,9 +593,9 @@ numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels
         st <- get
         let n = nsTable st + 1
         put st {nsTable = n, nsTables = Map.insert sp (nsChapter st, n) (nsTables st)}
-      TheoremBlock stRef _ _ -> case Map.lookup (styleRefName stRef) (acTheorems cfg) of
-        Nothing -> pure ()
-        Just ts -> do
+      -- the formulas of a paragraph take their numbers in the order of the document, as those of their own do (root ADR 0783)
+      TheoremBlock stRef hd _ -> do
+        forM_ (guard (isJust (thTitle hd)) *> Map.lookup (styleRefName stRef) (acTheorems cfg)) $ \ts -> do
           st <- get
           if thsNumbered ts
             then do
@@ -605,12 +607,15 @@ numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels
                     nsTheorems = Map.insert sp (Just (nsChapter st, n), ts) (nsTheorems st)
                   }
             else put st {nsTheorems = Map.insert sp (Nothing, ts) (nsTheorems st)}
-      MathBlock (MathBlockBody _ _ rows) -> mapM_ numberMathRow rows
+        formulas whole
+      Paragraph _ _ -> formulas whole
+      MathBlock _ -> formulas whole
       QuoteBlock bs -> mapM_ (blk fid) bs
       BulletList items -> mapM_ (mapM_ (blk fid) . itemBlocks) items
       OrderedList items -> mapM_ (mapM_ (blk fid) . itemBlocks) items
       DefList gs -> mapM_ (mapM_ (mapM_ (blk fid)) . dgDefs) gs
       _ -> pure ()
+    formulas b = mapM_ numberMathRow [r | (_, _, m) <- displayedFormulas b, r <- mathBlockRows m]
     numberMathRow r
       | mathRowNumbered r && isNothing (mathRowTag r) = do
           st <- get
@@ -630,7 +635,8 @@ assemble ::
   [Document] ->
   (Book, [Diagnostic])
 assemble cfg evalDeferred docs0 =
-  let (docs, blankDiags) = droppedBlankLines (acPageLines cfg) docs0
+  let (docs1, blankDiags) = droppedBlankLines (acPageLines cfg) docs0
+      docs = map withTheoremGroups docs1
       ns = numberDocs cfg docs
       figureWritten = Map.map (\(ch, n) -> formatNumber (acFigureFormat cfg) [n] ch) (nsFigures ns)
       listingWritten = Map.map (\(ch, n) -> formatNumber (acListingFormat cfg) [n] ch) (nsListings ns)
@@ -894,10 +900,15 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
     targets =
       [ t
       | Document fid bs <- docs,
-        Block sp l _ body <- allBlocks bs,
+        whole@(Block sp l _ body) <- allBlocks bs,
         t <-
           [(name, LabelTarget sp num title (headingAnchor (Just name) sp) fid Nothing) | let (num, title) = describe sp body, Just name <- [l]]
-            <> [(lbl, LabelTarget (mathRowSpan r) (mathRowRef r) [] lbl fid Nothing) | MathBlock (MathBlockBody _ _ rows) <- [body], r <- rows, Just lbl <- [mathRowLabel r]]
+            <> concat
+              [ -- the label of a formula in a paragraph has no number and no title, as that of a formula of its own (root ADR 0783)
+              [(name, LabelTarget dsp Nothing [] (headingAnchor (Just name) dsp) fid Nothing) | Just name <- [lbl]]
+                <> [(name, LabelTarget (mathRowSpan r) (mathRowRef r) [] name fid Nothing) | r <- mathBlockRows m, Just name <- [mathRowLabel r]]
+              | (dsp, lbl, m) <- displayedFormulas whole
+              ]
             <> [(name, LabelTarget nsp (Just (Number nsp (fromIntegral n) Nothing)) [] name fid (Just (NoteTarget ch n))) | (nsp, ch, n, name) <- mapMaybe noteLabel [note | (_, note) <- noteInlines Nothing (bodyInlineRoots body)]]
       ]
     mathRowRef r = case mathRowTag r of
@@ -934,11 +945,13 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
       TableBlock t -> case Map.lookup sp (nsTables ns) of
         Just chn -> (refText sp (acTableFormat cfg) chn, withoutAnchors (fromMaybe [] (tableCaption t)))
         Nothing -> (Nothing, withoutAnchors (fromMaybe [] (tableCaption t)))
-      TheoremBlock _ hd _ ->
-        let num = case Map.lookup sp (nsTheorems ns) of
-              Just (Just chn, ts) -> refText sp (thsNumber ts) chn
-              _ -> Nothing
-         in (num, [Text sp (thName hd)])
+      -- a paragraph that goes on with a theorem has neither (root ADR 0783)
+      TheoremBlock _ hd _
+        | Just title <- thTitle hd ->
+            let num = case Map.lookup sp (nsTheorems ns) of
+                  Just (Just chn, ts) -> refText sp (thsNumber ts) chn
+                  _ -> Nothing
+             in (num, [Text sp (ttName title)])
       _ -> (Nothing, [])
     add (m, ds) (l, t) = case Map.lookup l m of
       Just prev ->
@@ -1387,27 +1400,63 @@ inLang sp = \case
   Just t -> \is -> [Lang sp t is]
   Nothing -> id
 
+{- | The document with only the theorems at its top, the paragraphs that go
+on with one without the word and the number of its head (root ADR 0783). The
+functions of Emet, the plugins and the filters of the book put out the
+theorems as the evaluation does, so it is told here, for all of them.
+-}
+withTheoremGroups :: Document -> Document
+withTheoremGroups (Document fid bs) = Document fid (concatMap group (theoremGroups (withoutInnerTheorems bs)))
+  where
+    group = \case
+      b : rest -> b : map goesOn rest
+      [] -> []
+    goesOn b = case blockBody b of
+      TheoremBlock st hd is -> b {blockBody = TheoremBlock st hd {thTitle = Nothing} is}
+      _ -> b
+
+{- | The displayed formulas of a block, itself or in its paragraph, with
+where they are (root ADR 0783). The label of one that is a block is that of
+the block, and is not here.
+-}
+displayedFormulas :: Block -> [(SrcSpan, Maybe Text, MathBlockBody)]
+displayedFormulas (Block sp _ _ body) = case body of
+  MathBlock m -> [(sp, Nothing, m)]
+  Paragraph _ is -> inline is
+  TheoremBlock _ _ is -> inline is
+  _ -> []
+  where
+    inline is = [(dsp, lbl, m) | DisplayMath dsp lbl m <- is]
+
+{- | The numbers of the theorems and the formulas in their places, and the
+mark of the end of each theorem of a style with qed, once at the end of its
+last line or of the last row of its last formula.
+-}
 applyTheoremsAndMath ::
   AssembleConfig ->
   Map SrcSpan (Either Unwritable Text) ->
   Map SrcSpan (Either Unwritable Text) ->
   [Document] ->
   [Document]
-applyTheoremsAndMath cfg theoremWritten mathWritten = map (\(Document fid bs) -> Document fid (mergeQed (map fillBlock bs)))
+applyTheoremsAndMath cfg theoremWritten mathWritten = map (\(Document fid bs) -> Document fid (concatMap placed (theoremGroups (map fillBlock bs))))
   where
     fillBlock b@(Block sp _ _ body) = case body of
       TheoremBlock st hd is ->
         let num = case Map.lookup sp theoremWritten of
               Just (Right t) -> Just t
               _ -> Nothing
-         in b {blockBody = TheoremBlock st hd {thNumber = num} is}
-      MathBlock mb -> b {blockBody = MathBlock mb {mathBlockRows = map fillRow (mathBlockRows mb)}}
-      QuoteBlock bs -> b {blockBody = QuoteBlock (mergeQed (map fillBlock bs))}
-      FrameBlock n bs -> b {blockBody = FrameBlock n (mergeQed (map fillBlock bs))}
-      BulletList items -> b {blockBody = BulletList [i {itemBlocks = mergeQed (map fillBlock (itemBlocks i))} | i <- items]}
-      OrderedList items -> b {blockBody = OrderedList [i {itemBlocks = mergeQed (map fillBlock (itemBlocks i))} | i <- items]}
-      DefList gs -> b {blockBody = DefList [g {dgDefs = map (mergeQed . map fillBlock) (dgDefs g)} | g <- gs]}
+         in b {blockBody = TheoremBlock st hd {thTitle = (\title -> title {ttNumber = num}) <$> thTitle hd} (map fillInline is)}
+      Paragraph st is -> b {blockBody = Paragraph st (map fillInline is)}
+      MathBlock mb -> b {blockBody = MathBlock (fillRows mb)}
+      QuoteBlock bs -> b {blockBody = QuoteBlock (map fillBlock bs)}
+      BulletList items -> b {blockBody = BulletList [i {itemBlocks = map fillBlock (itemBlocks i)} | i <- items]}
+      OrderedList items -> b {blockBody = OrderedList [i {itemBlocks = map fillBlock (itemBlocks i)} | i <- items]}
+      DefList gs -> b {blockBody = DefList [g {dgDefs = map (map fillBlock) (dgDefs g)} | g <- gs]}
       _ -> b
+    fillRows mb = mb {mathBlockRows = map fillRow (mathBlockRows mb)}
+    fillInline = \case
+      DisplayMath dsp lbl m -> DisplayMath dsp lbl (fillRows m)
+      i -> i
     fillRow r =
       let tag' = case mathRowTag r of
             Just t
@@ -1419,29 +1468,24 @@ applyTheoremsAndMath cfg theoremWritten mathWritten = map (\(Document fid bs) ->
                   Just ("\x1d" <> numTxt)
               | otherwise -> Nothing
        in r {mathRowTag = tag'}
-    mergeQed = \case
-      b@(Block _ _ _ (TheoremBlock st hd _)) : rest
-        | thQed hd,
-          (grp, after) <- spanGroup (styleRefName st) rest,
-          not (null grp) ->
-            placeQed (styleRefName st) (b : grp) <> mergeQed after
-      b : rest -> b : mergeQed rest
-      [] -> []
-    spanGroup styleName bs = case bs of
-      b@(Block _ _ _ (TheoremBlock st _ _)) : rest | styleRefName st == styleName -> let (g, r) = spanGroup styleName rest in (b : g, r)
-      b@(Block _ _ _ (MathBlock _)) : rest -> let (g, r) = spanGroup styleName rest in (b : g, r)
-      _ -> ([], bs)
-    placeQed styleName grp = case reverse grp of
-      [] -> []
-      lastB : initRev ->
-        let clearQed b = case blockBody b of
-              TheoremBlock st hd is | styleRefName st == styleName -> b {blockBody = TheoremBlock st hd {thQed = False} is}
-              _ -> b
-            lastB' = case blockBody lastB of
-              TheoremBlock st hd is -> lastB {blockBody = TheoremBlock st hd {thQed = True} is}
-              MathBlock mb -> lastB {blockBody = MathBlock mb {mathBlockRows = appendQedToLastRow (mathBlockRows mb)}}
-              _ -> lastB
-         in map clearQed (reverse initRev) <> [lastB']
+    placed group = case (group, reverse group) of
+      (b : _, lastB : before) | Just hd <- headOf b, thQed hd -> map clearQed (reverse before) <> [endQed lastB]
+      _ -> group
+    headOf b = case blockBody b of
+      TheoremBlock _ hd _ -> Just hd
+      _ -> Nothing
+    clearQed b = case blockBody b of
+      TheoremBlock st hd is -> b {blockBody = TheoremBlock st hd {thQed = False} is}
+      _ -> b
+    -- the mark at the end of the last line, or of the last row of a formula
+    endQed b = case blockBody b of
+      TheoremBlock st hd is
+        | DisplayMath dsp lbl m : before <- reverse is ->
+            b {blockBody = TheoremBlock st hd {thQed = False} (reverse (DisplayMath dsp lbl (qedRows m) : before))}
+        | otherwise -> b {blockBody = TheoremBlock st hd {thQed = True} is}
+      MathBlock m -> b {blockBody = MathBlock (qedRows m)}
+      _ -> b
+    qedRows m = m {mathBlockRows = appendQedToLastRow (mathBlockRows m)}
     appendQedToLastRow rs = case reverse rs of
       [] -> []
       lastR : initRev ->

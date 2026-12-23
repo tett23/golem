@@ -322,7 +322,9 @@ data St = St
     -- | the span of the command at the top of a table cell being evaluated, where [br], [join-left] and [join-up] are written (root ADR 0636)
     stCellCommand :: !(Maybe SrcSpan),
     -- | TeX math macros defined earlier in the current file (root ADR 0703)
-    stFileMathMacros :: !(Map Text MS.Macro)
+    stFileMathMacros :: !(Map Text MS.Macro),
+    -- | the @style of the source that made a theorem paragraph, by the span of the paragraph (root ADR 0783)
+    stStyleOwners :: !(Map SrcSpan SrcSpan)
   }
 
 -- | A body accepted by one command, before its callback is entered (root ADR 0473).
