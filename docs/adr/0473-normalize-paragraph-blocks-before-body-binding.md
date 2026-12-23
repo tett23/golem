@@ -1,6 +1,6 @@
 # ADR 0473: IR の段落境界を正規化し、一段落を一ブロックにする
 
-Status: accepted
+Status: superseded [{"part":"段落の境界","by":["docs/adr/0783-keep-a-paragraph-through-display-math.md"],"kind":"supplement"}]
 
 ## 文脈
 
