@@ -174,8 +174,33 @@ mathPdfTests =
           forM_ held $ \ys -> do
             length (nubSort ys) @?= 3
             -- inside the type area: 15 lines from 18 mm under the top of an A5 page
-            assertBool (show (n, ys)) (maximum ys < typeAreaTopPt && minimum ys > typeAreaTopPt - 15 * linePitchPt)
+            assertBool (show (n, ys)) (maximum ys < typeAreaTopPt && minimum ys > typeAreaTopPt - 15 * linePitchPt),
+      testCase "root ADR 0640 I3: a line with an inline formula taller than the line pitch keeps clear of the lines around it, which stay on the grid" $
+        forM_ [["b", "c"], ["b", "c", "d"], ["b", "c", "d", "e", "f"]] $ \rows -> do
+          pages <- mathBaselines [] [T.replicate 60 "あ" <> tallInline rows <> T.replicate 60 "い"]
+          case pages of
+            [(texts, maths)] -> do
+              let above = minimum [y | y <- texts, y > maximum maths + 0.5 * fontSizePt]
+                  below = maximum [y | y <- texts, y < minimum maths - 0.5 * fontSizePt]
+              assertBool ("above: " <> show (above, maths)) (above - maximum maths >= 0.9 * fontSizePt)
+              assertBool ("below: " <> show (below, maths)) (minimum maths - below >= 0.9 * fontSizePt)
+              onGrid (above - below)
+            _ -> assertFailure ("expected one page: " <> show pages),
+      testCase "root ADR 0640 I3: an inline formula within the line pitch does not widen its line" $ do
+        pages <- mathBaselines [] [T.replicate 60 "あ" <> "$a = b$" <> T.replicate 60 "い"]
+        forM_ pages $ \(texts, _) ->
+          let ys = reverse (nubSort texts) in assertBool (show ys) (and [linesBetween a b == 1 | (a, b) <- zip ys (drop 1 ys)]),
+      testCase "root ADR 0640 I3: a line widened by an inline formula goes whole to the next page" $
+        forM_ [8 .. 14] $ \n -> do
+          pages <- mathBaselines [] (intercalate [""] (replicate n ["前の文。"]) <> ["", "式" <> tallInline ["b", "c", "d"] <> "の後。", "", "後の文。"])
+          let held = [ys | (_, ys) <- pages, not (null ys)]
+          length held @?= 1
+          forM_ held $ \ys -> assertBool (show (n, ys)) (maximum ys < typeAreaTopPt && minimum ys > typeAreaTopPt - 15 * linePitchPt)
     ]
+
+-- | An inline column of letters, as tall as its rows.
+tallInline :: [T.Text] -> T.Text
+tallInline rows = "$\\begin{pmatrix} " <> T.intercalate " \\\\ " rows <> " \\end{pmatrix}$"
 
 -- | The line pitch (22H), the font size (13Q) and the top of the type area (A5, 18 mm) of 'withCustomMathBook', in points.
 linePitchPt, fontSizePt, typeAreaTopPt :: Double
