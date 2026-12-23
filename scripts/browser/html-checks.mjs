@@ -194,6 +194,79 @@ export async function boxes(page, url) {
   return out;
 }
 
+// The pictures of TikZ of scripts/browser/fixtures/pictures-horizontal and
+// pictures-vertical (root ADR 0786 A3), by their alternate text: the lowest
+// ink of the picture above the baseline of the line, in em. It follows from
+// the source of the picture alone, not from what golem writes in the HTML: a
+// filled square stands on its bottom, H stands on its own baseline, and a
+// rectangle with baseline=15pt reaches 15pt, 1.5em, below it.
+export const PICTURES = {
+  'baseline の無い図': 0,
+  '文字に合わせた図': 0,
+  '行送りより高い図': -1.5,
+  '一行の可換図式': 0,
+};
+
+// The size of the text in the check of the pictures, in CSS pixels: a pixel
+// is a third of the tolerance below at devicePixelRatio 1.
+const PICTURE_TEXT = 64;
+
+// The most that a picture may be off its place, in em (root ADR 0786 A3).
+export const PICTURE_TOLERANCE = 0.05;
+
+// Where the pictures of a page are: for each img, its alternate text and the
+// lowest ink of the picture above the baseline, in em. The baseline is read
+// from the ink of the text before the img, set in the font at FONT (Noto
+// Serif JP): in a horizontal line the bottom of H, and in a vertical one,
+// where a picture is turned right and its lower side is on the left, 0.3em
+// left of the centre of the full-width square, as in the PDF (root ADR 0640).
+export async function picturePlaces(page, url, font) {
+  await load(page, url);
+  await page.evaluateAsync(`(async () => {
+    const face = new FontFace('golem-check', 'url(' + ${JSON.stringify(JSON.stringify(font))} + ')');
+    document.fonts.add(await face.load());
+    document.documentElement.style.fontSize = '${PICTURE_TEXT}px';
+    document.body.style.fontFamily = 'golem-check';
+    return true;
+  })()`);
+  await page.evaluateAsync(settle);
+  const imgs = await page.evaluate(`[...document.querySelectorAll('p > img')].map((img) => {
+    const vertical = getComputedStyle(img).writingMode.startsWith('vertical');
+    const text = img.previousSibling;
+    const at = text?.nodeType === Node.TEXT_NODE ? text.data.lastIndexOf(vertical ? '■' : 'H') : -1;
+    if (at < 0) return { alt: img.alt };
+    const range = document.createRange();
+    range.setStart(text, at);
+    range.setEnd(text, at + 1);
+    return { alt: img.alt, vertical, mark: (${docRect})(range.getBoundingClientRect()), box: (${docRect})(img.getBoundingClientRect()) };
+  })`);
+  const out = [];
+  for (const { alt, vertical, mark, box } of imgs) {
+    // a rectangle left of the document (vertical-rl) cannot be captured
+    const inks = mark && mark.x >= 0 && box.x >= 0 ? [inkBox(await capture(page, mark), mark), inkBox(await capture(page, box), box)] : [null, null];
+    const [m, i] = inks;
+    if (!m || !i) out.push({ alt, above: null });
+    else if (vertical) out.push({ alt, above: (i.x - (m.x + m.width / 2)) / PICTURE_TEXT + 0.3 });
+    else out.push({ alt, above: (m.y + m.height - (i.y + i.height)) / PICTURE_TEXT });
+  }
+  return out;
+}
+
+// Pictures in lines (root ADR 0786 A3): each of PICTURES is on the page once,
+// and its place is that of PICTURES within PICTURE_TOLERANCE.
+export async function pictures(page, url, font) {
+  const places = await picturePlaces(page, url, font);
+  const out = [];
+  for (const [alt, want] of Object.entries(PICTURES)) {
+    const found = places.filter((p) => p.alt === alt);
+    if (found.length !== 1) { out.push(`${url}: ${found.length} pictures "${alt}", not one`); continue; }
+    const { above } = found[0];
+    if (above === null) out.push(`${url}: "${alt}": no ink of the picture, or no text before it to measure from`);
+    else if (Math.abs(above - want) > PICTURE_TOLERANCE) out.push(`${url}: "${alt}": the lowest ink is ${above.toFixed(3)}em above the baseline, not ${want}em`);
+  }
+  return out;
+}
+
 // The colour of the ground behind an element: the first background that is
 // not transparent, from its parent up, or white.
 const ground = `(e) => {

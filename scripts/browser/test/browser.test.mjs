@@ -137,6 +137,22 @@ function suite(scale) {
       assert.match(f[0], /not taller than wide/);
     });
 
+    for (const d of ['horizontal', 'vertical']) {
+      test(`root ADR 0786 A3: pictures on the baseline of ${d} lines pass`, async () => {
+        assert.deepEqual(await html.pictures(page, u(`pictures-${d}-ok.html`), u('ja.otf')), []);
+      });
+      test(`root ADR 0786 A3: a picture moved by 0.1em in ${d} lines fails`, async () => {
+        const f = await html.pictures(page, u(`pictures-${d}-moved.html`), u('ja.otf'));
+        assert.equal(f.length, 1, f.join('\n'));
+        assert.match(f[0], /"文字に合わせた図": the lowest ink is 0\.(0[89]|1[012])\d*em above the baseline, not 0em/);
+      });
+      test(`root ADR 0786 A3: a picture that is not in the ${d} lines fails`, async () => {
+        const f = await html.pictures(page, u(`pictures-${d}-missing.html`), u('ja.otf'));
+        assert.equal(f.length, 1, f.join('\n'));
+        assert.match(f[0], /0 pictures "一行の可換図式", not one/);
+      });
+    }
+
     test('I4: text moved by 1 CSS pixel passes', async () => {
       const r = await svgText(page, svg.url, ['shift1']);
       assert.deepEqual(r.failures, []);

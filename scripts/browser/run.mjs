@@ -1,8 +1,10 @@
 // The checks of .github/workflows/browser.yml in one browser (docs/adr/0234):
 //
 //   node run.mjs BROWSER html INPUTS
-//       the checks of html-checks.mjs: INPUTS/horizontal, INPUTS/vertical
-//       and INPUTS/figures are the HTML of build-fixtures.sh, and
+//       the checks of html-checks.mjs: INPUTS/horizontal, INPUTS/vertical,
+//       INPUTS/pictures-horizontal, INPUTS/pictures-vertical and
+//       INPUTS/figures are the HTML of build-fixtures.sh, INPUTS/ja.otf is
+//       the font it gives to the check of the pictures, and
 //       INPUTS/manual/html and INPUTS/manual-dev/html those of the manuals
 //   node run.mjs BROWSER svg IMAGES FONTS
 //       the check of svg-text.mjs: IMAGES is manual-dev/images (the
@@ -75,6 +77,7 @@ async function htmlChecks(page, inputs) {
     results.push(await report('paragraph rules, vertical', await html.paragraphRules(page, u(vertical))));
     results.push(await report('boxes of paragraphs, horizontal', await html.boxes(page, u(horizontal))));
     results.push(await report('boxes of paragraphs, vertical', await html.boxes(page, u(vertical))));
+    for (const d of ['horizontal', 'vertical']) results.push(await report(`pictures in lines, ${d} (root ADR 0786 A3)`, await html.pictures(page, u(await pageOf(inputs, `pictures-${d}/book`)), u('ja.otf'))));
     results.push(await report('tRNS (I3)', await html.trns(page, u(figures))));
     const manuals = [];
     for (const m of ['manual/html', 'manual-dev/html']) for (const f of await pagesUnder(join(inputs, m))) manuals.push(u(relative(inputs, f).split('\\').join('/')));

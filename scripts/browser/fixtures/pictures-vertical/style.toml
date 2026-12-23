@@ -1,0 +1,20 @@
+# The sizes of the pictures of book.gm are in pt: 10pt is 1em of the text,
+# as the values of PICTURES of scripts/browser/html-checks.mjs have it.
+[page]
+size = "B6"
+binding = "right"
+writing-mode = "vertical"
+
+[page.grid]
+font-size = "10pt"
+characters = 38
+lines = 14
+line-pitch = "17pt"
+position = { top = "20mm", gutter = "15mm" }
+
+[fonts.body]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+[fonts.math]
+latin = "fonts/math.otf"

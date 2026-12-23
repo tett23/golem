@@ -1,0 +1,7 @@
+■H[math alt="baseline の無い図": \tikz \fill (0,0) rectangle (10pt,10pt);]
+
+■H[math alt="文字に合わせた図": \tikz[baseline=(X.base)]{\node[inner sep=3pt] (X) {H};}]
+
+■H[math alt="行送りより高い図": \tikz[baseline=15pt]{\fill (0,0) rectangle (10pt,40pt);}]
+
+■H[math alt="一行の可換図式": \begin{tikzcd} H \arrow[r] & H \end{tikzcd}]
