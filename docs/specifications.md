@@ -2109,6 +2109,7 @@ G02011 と G02123 では、解いた先が分からない名前を出すだけ�
 強制改行は、一つの `Paragraph` ブロックの中の `LineBreak` として保つ。
 `line-breaks = "keep"` は、一段落の内部の改行だけを保持し、別の段落を結合しない。
 正規化した各段落にも原稿の位置を保ち、リストの項目や表のセルを周囲のブロック列に取り出さない。
+空行を挟まずに段落の行に続くディスプレイの数式も、この処理が段落の中に入れる（「段落の中のディスプレイの数式」の節、[root ADR 0783](adr/0783-keep-a-paragraph-through-display-math.md)）。
 
 暗黙の本体は、正規化した直後の一ブロックだけである。
 後続の段落はふつうのブロックとして一度ずつ評価する。
@@ -7497,7 +7498,23 @@ G07135 は、ほかの G07 系のエラーと同じく PDF をターゲットに
 `style.toml` の `[theorems.<段落スタイル>]` で、段落スタイルを定理の段落にする（[root ADR 0641](adr/0641-theorems-and-number-formats.md)）。
 欄は `name`（必須）、`counter`（既定 `"theorem"`）、`numbered`（既定 `true`）、`number`（既定 `"{chapter}.{n}"`）、`name-style`（既定、組み込み文字スタイル `"theorem-name"`）、`qed`（既定 `false`）である。
 番号は階層 1 の見出しごとに 1 から数え、同じ `counter` を持つスタイルは番号を共有し、`numbered = false` は番号を消費しない。
-`qed = true` のスタイルの段落が、行アキの無いまま続く同じスタイルの段落やディスプレイの数式を伴うときは、それらをまとめて一つの定理とし、□ はまとまりの最後に置く。
+`qed = true` のスタイルの段落が、行アキの無いまま続く同じスタイルの段落やディスプレイの数式を伴うときは、それらをまとめて一つの定理とする（[root ADR 0783](adr/0783-keep-a-paragraph-through-display-math.md)）。
+`qed = false` のスタイルの段落は、一つで一つの定理である。
+頭書きは定理の最初の段落だけに置き、`numbered = true` の定理は番号を一つ使い、`qed = true` の定理は □ を終わりに一つ置く。
+定理の二つめ以降の段落には、語も番号も後の全角の空白も置かない。
+数式で始まる段落では、頭書きだけの行を置いてから数式を置く。
+定理の終わりが数式なら、□ は数式の最後の行の行末で、番号があれば番号の前に置く。
+
+一つの定理の範囲は、`@style` の回数を見ずに決める。
+一つの証明の続きは一つの `@style` の `:::` に入れ、別々の証明を続けて書くときは、あいだに `@blank-line` を書く。
+`qed = true` のスタイルの `@style` が前の `@style` と一つの定理になると、評価は後の `@style` の位置に警告の [G02825](diagnostics/02.md#g02825) を出し、定理の最初の `@style` の位置を関連情報に入れる。
+この警告は、ファイルのフィルタを掛けた後の並びで判定し、`next-style` が当てたスタイルの段落と、関数が返した定理の段落には出さない。
+
+リスト、引用、定義リストの中の段落に定理のスタイルを当てると、見た目だけが変わり、頭書き、番号、□ は付かない。
+リストは定理を終わらせるので、リストの後の同じスタイルの段落は、新しい頭書きを持つ。
+定理の番号と頭書きの語は、最初の段落のラベルで参照する。
+二つめ以降の段落のラベルへの `[ref-number]` は [G04005](diagnostics/04.md#g04005)、`[ref-title]` は [G04006](diagnostics/04.md#g04006) になる。
+
 ディスプレイの数式の番号の書式は `[math]` の `number`（既定 `"({chapter}.{n})"`）で決め、階層 1 の見出しごとに 1 から数える。
 `\tag{A}` を書いた行は番号を消費せず、書式の最初の差し込みから最後の差し込みまでを `A` に置き換えて組み、`[ref-number]` は `A` を返す。
 
@@ -8716,6 +8733,40 @@ HTML と EPUB では強制改行を `<br/>` にし、プレーンテキストで
 評価の入口で、改行の様式のファイルの段落を、最上位の `SoftBreak` で分けて複数の段落にする。
 そのため、`golem fmt`、構文の diagnostics、LSP の構文解析はマニフェストを知らずに済み、整形の不変条件も様式によらない。
 代わりに、改行の様式では、AST の段落が出力の段落と一致しない。
+
+### 段落の中のディスプレイの数式
+
+`@math` のコードブロックがディスプレイの数式になり、段落の行と空行を挟まずに続くとき、両者は一つの段落になる（[root ADR 0783](adr/0783-keep-a-paragraph-through-display-math.md)）。
+前だけ、後だけ、両方のどれに続いても同じであり、続けて書いた二つ以上の数式も、どれかが段落の行に続けば、すべて同じ段落に入る。
+空行があれば段落は切れ、段落の行に続かない数式は独立したブロックになる。
+数式には、`@math` の前に続けて書いた `@label` などの属性を含める。
+TikZ の図になる `@math` は、段落に入れない。
+
+改行の様式でも、数式に続く改行は段落を区切らない。
+ほかの改行は段落を区切るので、数式と同じ段落になるのは、数式の直前の一行と直後の一行だけである。
+
+次の所では、段落は続かない。
+
+- `@style` か `@lang` を `@math` の前に書くと、そこから新しいブロックが始まる。
+- 数式の後に、次の `@math` の属性でないコマンドの行が続けば、そこから新しいブロックが始まる。
+- 見出し、リスト、引用、表の行は、数式と一つの段落にならない。
+- `@note`、`@endnote`、`@frame`、`@set` の内容とキャプションの中では、つながない。
+
+リストの項目と定義リストの説明の中でも、同じ字下げの行で同じ規則を当てる。
+字下げした本体の最後の行と、本体の外の `@math` は、深さが違うのでつながない。
+`golem fmt` は、`@math` のブロックと段落の行のあいだの空行を、足しも消しもしない。
+
+段落スタイル、ラベル、定理の頭書き、番号は、段落に一つである。
+中の数式は、独立した数式と同じく段落スタイル `display-math` で組み、段落に付けた `@style` は数式の見た目を変えない。
+`@math` に付けた `@label` と数式の番号も、独立した数式と同じに働く。
+
+PDF では、段落の中で数式に挟まれた文の並び（文の部分）と数式の行を、順に組む。
+
+- `first-line-indent` と `opening-indent` は最初の文の部分だけに、`indent` はすべての文の部分に当てる。段落が数式で始まり頭書きも無ければ、`first-line-indent` と `opening-indent` をどちらも当てない。
+- 文の部分と数式のあいだは、`display-math` の `space-before` と `space-after` だけで空ける。続いた二つの数式のあいだは、`display-math` の `space-between` で空ける。
+- 段落スタイルの `space-before`、`space-after`、`keep-all-lines`、段落の前後の罫、背景、枠は、数式を含む段落の全体に当てる。
+- `keep-first-lines` と `keep-last-lines` は、文の部分のそれぞれに、一つの段落と同じに当てる。
+- `line-breaks = "keep"` の段落スタイルでは、文の部分の中の行を保つ。
 
 ## 引用と散文のフェンス
 
@@ -14148,7 +14199,15 @@ ABI は [ADR 0052](adr/0052-plugin-abi-version-bump-rule.md) に従い、未リ�
 `math-row` は `[span, source, cells, numbered, tag, label]` であり、`rows` と `cells` はそれぞれ一つ以上の要素を持つ。
 `math-expr` は、原子（0）、列（1）、演算（2）、上下付き（3）、行列（4）を最初の整数で区別する。
 `theorem-head` は `[name, number, qed]` であり、番号がなければ `number` を `null` にする。
-Haskell の `Golem.Doc.IR`（`MathInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
+定理の二つめ以降の段落の `theorem-head` は `[null, null, qed]` であり、文書の組み立てだけが作る（[root ADR 0783](adr/0783-keep-a-paragraph-through-display-math.md)）。
+プラグインと Emet の関数の出力にこの形があれば、不変条件の違反（`頭書きのない定理の段落は文書の組み立てだけが作ります`）とする。
+
+段落の中のディスプレイの数式は、インラインのタグ 52 の `[52, span, label, [37, source, environment, rows]]` で表す（Haskell では `DisplayMath !SrcSpan !(Maybe Text) !MathBlockBody`、[root ADR 0783](adr/0783-keep-a-paragraph-through-display-math.md)）。
+Emet では `DisplayMath (Maybe String) String String (List MathRow)` で表し、欄は順にラベル、原文、環境、行である。
+置ける所は、本文の段落と定理の段落の直下だけであり、ほかのインラインの中、見出し、キャプション、注、枠の中には置けない。
+ほかの所に置いた出力は、プラグインでは G06009、Emet の関数では E06104 になる。
+
+Haskell の `Golem.Doc.IR`（`MathInline`、`DisplayMath`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`Inline::DisplayMath`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
 数式の記法は、どのプロジェクトでも、マニフェストの無いファイルでも同じに読む（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
 行の中の数式は `[math: 式]`、独立した行の数式と TikZ の図は `@math` を前に置いたコードブロックである。
 `$` は、どの場所でも字である。
@@ -14223,6 +14282,11 @@ PDF と pdf-screen では、インライン数式とディスプレイ数式の�
 HTML と EPUB では、インライン数式を `display="inline"` の MathML Core `math` 要素に、ディスプレイ数式を `div.equation` の CSS グリッド（行を `div.equation-row`、`&` で区切った各列を `display="block"` の `math` 要素、番号を `math` の外の `span.equation-number`）に出し、`alttext` に展開後の TeX 文字列を入れる。
 見出しの中の数式は本文の見出しで MathML を出し、EPUB の nav 文書、HTML の目次、`title` 要素には `$` を除いた書き手の原文を書き、EPUB のパッケージ文書では数式を含む内容文書の項目にだけ `properties="mathml"` を付ける。
 プレーンテキストでは、インライン数式を見出しを含めて `$原文$` の形で出し、ディスプレイ数式は行ごとに原文を出し、番号があれば空白を挟んで続ける。
+段落の中のディスプレイの数式は、段落と同じ要素の中に出す（[root ADR 0783](adr/0783-keep-a-paragraph-through-display-math.md)）。
+PDF と pdf-screen では、段落の全体を一つの `P` とし、数式の行ごとの `Formula` をその中に置く。
+HTML と EPUB では、段落の全体を一つの `p` とし、数式を `div` の代わりに `span` を使った同じグリッドにして、`text-indent` を 0 にする。
+プレーンテキストでは、文の部分と数式の行を、空行を挟まずに改行で並べ、頭書きの後が数式なら頭書きだけの行を置く。
+Markdown では、文の部分と `$$` の数式のあいだに空行を置く。
 Markdown では、インライン数式を見出しを含めて `$原文$` の形で出し、コードスパンとコードブロックの外の、数式でない `$` は `\$` と書く。
 
 `@math` を前に置いた `tikz` のコードブロックを図版として組む（[root ADR 0642](adr/0642-tikz-drawings.md)、[root ADR 0701](adr/0701-carry-tikz-source-in-the-figure-ir.md)、[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
