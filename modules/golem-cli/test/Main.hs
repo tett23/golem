@@ -361,7 +361,12 @@ the project; the exit code, stdout and stderr of each, and the files
 afterwards.
 -}
 golemSteps :: [(FilePath, String)] -> [[String]] -> IO ([(ExitCode, String, String)], [(FilePath, String)])
-golemSteps files steps = withSystemTempDirectory "golem-cli" $ \tmp -> do
+golemSteps = golemStepsWith []
+
+-- | The same with sample plugins of extensions/, each at a path of the directory.
+golemStepsWith :: [(FilePath, FilePath)] -> [(FilePath, String)] -> [[String]] -> IO ([(ExitCode, String, String)], [(FilePath, String)])
+golemStepsWith plugins files steps = withSystemTempDirectory "golem-cli" $ \tmp -> do
+  mapM_ (\(p, wasm) -> BS.readFile ("../../extensions" </> wasm) >>= BS.writeFile (tmp </> p)) plugins
   mapM_ (\(p, c) -> BL.writeFile (tmp </> p) (BL.fromStrict (TE.encodeUtf8 (T.pack c)))) files
   rs <- mapM (\args -> readCreateProcessWithExitCode (proc "golem" args) {cwd = Just tmp} "") steps
   result <- mapM (\(p, _) -> (p,) . T.unpack . TE.decodeUtf8 <$> BS.readFile (tmp </> p)) files
@@ -401,7 +406,7 @@ fmtCrTests =
       -- the same chapter as golem-lsp's test of formatting with a plugin that overrides ruby
       testCase "root ADR 0511: the old notation of a ruby a plugin overrides is kept" $ do
         let manifest = crManifest ["b.gm"] <> "\n[plugins.rubyish]\npath = \"rubyish.wasm\"\noverrides = [\"ruby\"]\n"
-        ([(code, _, err)], files') <- golemSteps [("manifest.toml", manifest), ("b.gm", "@label second\n# 次の章\n\n\n\n[ruby: 東/京|とう/きょう]\n")] [["fmt"]]
+        ([(code, _, err)], files') <- golemStepsWith [("rubyish.wasm", "lookup.wasm")] [("manifest.toml", manifest), ("b.gm", "@label second\n# 次の章\n\n\n\n[ruby: 東/京|とう/きょう]\n")] [["fmt"]]
         assertEqual err ExitSuccess code
         lookup "b.gm" files' @?= Just "@label second\n# 次の章\n\n[ruby: 東/京 | とう/きょう]\n",
       -- docs/adr/0162

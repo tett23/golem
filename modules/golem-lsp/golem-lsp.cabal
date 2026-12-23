@@ -70,7 +70,9 @@ test-suite golem-lsp-test
     , golem-eval
     , golem-evaluate
     , golem-lsp
+    , golem-parser
     , golem-plugin
+    , golem-project
     , golem-syntax
     , golem-test-support
     , hedgehog       >=1.4 && <1.6

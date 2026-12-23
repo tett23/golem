@@ -21,11 +21,14 @@ import FileMoveSpec (fileMoveTests)
 import FileRenameSpec (fileRenameTests)
 import FunctionsLspSpec (functionsLspTests)
 import Golem.Eval.File.Context (builtinInlineCommands)
+import Golem.Evaluate (Evaluated (..), evaluateProject)
 import Golem.Evaluate.Explain (codeDescriptionUrl)
 import Golem.Lsp.Features
 import Golem.Lsp.Server (lspSeverity, rewriteInitializeResponse, runGolemLspWithHandles, toDiagnostic)
 import Golem.Lsp.Workspace
+import Golem.Parser.CST (Positioned (..), SyntaxKind (..), withPositions)
 import Golem.Plugin.Lock (defaultCacheDir, lockPlugins, renderLock)
+import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Syntax
 import Golem.TestSupport.Env (withEnv)
 import Golem.TestSupport.Gen (genText)
@@ -49,7 +52,7 @@ import SetRenameSpec (setRenameTests)
 import StaleS1Spec (staleS1Tests)
 import StandaloneEmetSpec (standaloneEmetTests)
 import Support (codesOf, renameAt)
-import System.Directory (canonicalizePath, copyFile, createDirectoryIfMissing, doesDirectoryExist, listDirectory, makeAbsolute)
+import System.Directory (canonicalizePath, copyFile, createDirectoryIfMissing, doesDirectoryExist, listDirectory, makeAbsolute, removeFile)
 import System.Environment (lookupEnv)
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hClose)
@@ -291,7 +294,7 @@ tests =
         assertBool "labels" ("sec" `elem` map cmpLabel (completions ws "b.gm" (offsetIn src "[ref-title " 11)))
         map (slice ws) (definition ws "b.gm" (offsetIn src "sec]。" 1)) @?= ["sec"]
         map (slice ws) (definition ws "b.gm" (offsetIn src "sec]\n" 1)) @?= ["sec"]
-        foldingRanges src @?= [(1, 5), (8, 18), (12, 16)],
+        fmap (foldingRanges . srcCst) (sourceOf ws "b.gm") @?= Just [(1, 5), (8, 18), (12, 16)],
       testCase "root ADR 0784: math completes in the text and as a block command, and nothing completes in a formula" $ do
         ws0 <- openWorkspace root
         let names src = do
@@ -305,6 +308,45 @@ tests =
         let src = textOf ws "b.gm"
         map cmpLabel (completions ws "b.gm" (offsetIn src "a[co" 4)) @?= []
         assertBool "after the formula" ("color" `elem` map cmpLabel (completions ws "b.gm" (offsetIn src "と [co" (BS.length (TE.encodeUtf8 "と [co"))))),
+      testCase "root ADR 0785 I8: the formulas of the project are those of golem check, without the plugin and with it again" $
+        withSystemTempDirectory "golem-lsp-dollar" $ \tmp -> do
+          let source = "値 \\$5 と $[strong :x] [0,1)$。\n\n$$\n[co\n$$\n"
+              manifest plugins = manifestToml testManifest {tmChapters = ["a.gm"]} <> plugins
+              declared = manifest "\n[plugins.dollar-math]\npath = \"dollar-math.wasm\"\n"
+              writeManifest = BS.writeFile (tmp </> "manifest.toml") . TE.encodeUtf8
+              ranges node = [(posKind p, posSpan p) | p <- withPositions (FileId 0) node, posKind p `elem` [NMath, NDisplayMath]]
+              formulasOf ws path = maybe [] (map (\(k, sp) -> (k, spanStart sp, spanEnd sp)) . ranges . srcCst) (sourceOf ws path)
+              checked =
+                evaluateProject Dev tmp >>= \case
+                  Left f -> assertFailure (show (pfDiagnostics f))
+                  Right e -> pure [(k, spanStart sp, spanEnd sp) | sf <- Map.elems (projectSources (evProject e)), (k, sp) <- ranges (sfCst sf)]
+          writeManifest declared
+          BS.writeFile (tmp </> "a.gm") (TE.encodeUtf8 source)
+          BS.readFile "../../extensions/dollar-math.wasm" >>= BS.writeFile (tmp </> "dollar-math.wasm")
+          ws0 <- openWorkspace tmp >>= \ws -> updateFile ws "loose.gm" "$[strong :x]$\n"
+          -- typed again, the file is read alone
+          ws1 <- updateFile ws0 "a.gm" source >>= \ws -> updateFile ws "a.gm" (source <> "\n字。\n") >>= \ws' -> updateFile ws' "a.gm" source
+          length (formulasOf ws1 "a.gm") @?= 2
+          formulasOf ws1 "loose.gm" @?= [(NMath, 0, 13)]
+          checked >>= (@?= formulasOf ws1 "a.gm")
+          formatting ws1 "a.gm" @?= Nothing
+          map cmpLabel (completions ws1 "a.gm" (offsetIn source "[co" 3)) @?= []
+          -- the plugin is taken out of the manifest, and the files the client has open are read again
+          writeManifest (manifest "")
+          assertBool "the client watches the wasm and plugins.lock" (all (`Set.member` tablesToWatch ws1) ["dollar-math.wasm", "plugins.lock", "manifest.toml"])
+          ws2 <- reloadWorkspace ws1
+          (formulasOf ws2 "a.gm", formulasOf ws2 "loose.gm") @?= ([], [])
+          checked >>= (@?= [])
+          formatting ws2 "loose.gm" @?= Just "$[strong: x]$\n"
+          -- the plugin again
+          writeManifest declared
+          ws3 <- reloadWorkspace ws2
+          (formulasOf ws3 "a.gm", formulasOf ws3 "loose.gm") @?= (formulasOf ws1 "a.gm", [(NMath, 0, 13)])
+          checked >>= (@?= formulasOf ws3 "a.gm")
+          -- a plugin that cannot be read: nothing is formatted
+          removeFile (tmp </> "dollar-math.wasm")
+          ws4 <- reloadWorkspace ws3
+          (formatting ws4 "a.gm", formatting ws4 "loose.gm") @?= (Nothing, Nothing),
       testCase "completion: a project without plugins has the built-in names only" $ do
         ws0 <- openWorkspace root
         ws <- updateFile ws0 "b.gm" "本文。\n\n["

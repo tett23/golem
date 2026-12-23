@@ -2,12 +2,13 @@ module Main (main) where
 
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Fmt
-import Golem.Parser (parse)
+import Golem.Parser (MathDelimiter (..), ParserOptions (..), noDelimiters, parse)
 import Golem.Syntax
 import Hedgehog
 import Hedgehog.Gen qualified as Gen
@@ -23,8 +24,12 @@ import Test.Tasty.Hedgehog (testProperty)
 main :: IO ()
 main = defaultMain (testGroup "golem-fmt" [tests, migrateTests])
 
+-- | A source of no project.
+format' :: Text -> FormatResult
+format' = format noDelimiters
+
 astFingerprintWith :: (Char -> Bool) -> Text -> Text
-astFingerprintWith = astFingerprint
+astFingerprintWith = astFingerprint noDelimiters
 
 -- The alternatives come from the grammar used by the parser, not a second
 -- handwritten list of accepted heading marks (Golem ADR 0310).
@@ -55,7 +60,7 @@ grammarRoundTrips =
                 : [mark <> " " <> letter <> "\n" | mark <- marks, letter <- letters]
                 ++ [a <> "\n\n" <> b | a <- letters, b <- letters]
         mapM_
-          ( \source -> case format source of
+          ( \source -> case format' source of
               Formatted result -> do
                 assertEqual ("source: " <> show source) [] (snd (parse (FileId 0) source))
                 assertEqual ("source: " <> show source) (astFingerprintWith (const False) source) (astFingerprintWith (const False) result)
@@ -70,8 +75,8 @@ grammarRoundTrips =
                 : [mark <> " " <> letter <> "\n" | mark <- marks, letter <- letters]
                 ++ [a <> "\n\n" <> b | a <- letters, b <- letters]
         mapM_
-          ( \source -> case format source of
-              Formatted once -> case format once of
+          ( \source -> case format' source of
+              Formatted once -> case format' once of
                 Formatted twice -> assertEqual ("source: " <> show source) once twice
                 Unformattable diagnostics -> assertFailure ("source: " <> show source <> ": " <> show diagnostics)
               Unformattable diagnostics -> assertFailure ("source: " <> show source <> ": " <> show diagnostics)
@@ -153,7 +158,7 @@ document = do
   pure (lead <> header <> T.concat (zipWith (<>) bs seps) <> end)
 
 formatted :: Text -> Text
-formatted t = case format t of
+formatted t = case format' t of
   Formatted r -> r
   Unformattable _ -> t
 
@@ -175,8 +180,8 @@ tests =
     [ -- the escapes the formatter may remove are made text first (golem-parser ADR 0010)
       testProperty "output is unchanged: the AST is preserved" $ property $ do
         src <- forAll document
-        cover 80 "formattable" (isFormatted (format src))
-        case format src of
+        cover 80 "formattable" (isFormatted (format' src))
+        case format' src of
           Formatted r -> astFingerprintWith removableEscape r === astFingerprintWith removableEscape (preprocess src)
           Unformattable _ -> discard,
       testCase "Golem ADR 0351 I2: literal SrcSpan text remains part of the AST (root ADR 0495 I3)" $ do
@@ -202,7 +207,7 @@ tests =
         formatted (formatted source) @?= formatted source,
       testCase "root ADR 0657 I3: golem fmt keeps the AST of every old notation the rules of golem migrate rewrite" $
         mapM_
-          ( \src -> case format src of
+          ( \src -> case format' src of
               Formatted r -> assertEqual (T.unpack src) (astFingerprintWith removableEscape (preprocess src)) (astFingerprintWith removableEscape r)
               Unformattable ds -> assertFailure (show (src, ds))
           )
@@ -236,7 +241,7 @@ tests =
       testCase "root ADR 0458 I6: formatting the aliases is idempotent" $
         mapM_ (\src -> formatted (formatted src) @?= formatted src) ["@import f.emet {a as b,c}\n", "@import f.emet { x as x }\n"],
       testCase "Golem ADR 0339 I5: missing quotes prevent rewriting" $
-        case format "[cmd key=x%%注%%]\n" of
+        case format' "[cmd key=x%%注%%]\n" of
           Unformattable ds -> map diagCode ds @?= [DiagnosticCode "G01102"]
           Formatted r -> assertFailure ("rewritten: " <> show r),
       testCase "Golem ADR 0339 I2: expression delimiters touch boundary comments" $ do
@@ -247,7 +252,7 @@ tests =
         formatted "[= values%%注%%.price]\n" @?= "[= values %%注%% .price]\n",
       testProperty "Golem ADR 0354 I3: table formatting is idempotent" $ property $ do
         src <- forAll document
-        cover 80 "formattable" (isFormatted (format src))
+        cover 80 "formattable" (isFormatted (format' src))
         let once = formatted src
         formatted once === once,
       testGroup
@@ -298,13 +303,13 @@ tests =
       testCase "the escape of every digit stays" $
         mapM_ (\d -> formatted ("\\" <> T.singleton d <> "\n") @?= "\\" <> T.singleton d <> "\n") ['0' .. '9'],
       testCase "a file with syntax errors is not formatted" $
-        case format "[strong: a\n" of
+        case format' "[strong: a\n" of
           Unformattable ds -> assertBool "diagnostics" (not (null ds))
           Formatted r -> assertFailure ("formatted: " <> show r),
       testCase "root ADR 0603 I1: ##…## is text that formatting keeps; the escape of \\##1## stays" $
         mapM_
           ( \source -> do
-              assertBool ("formattable: " <> show source) (isFormatted (format source))
+              assertBool ("formattable: " <> show source) (isFormatted (format' source))
               let once = formatted source
               once @?= source
               astFingerprintWith (const False) once @?= astFingerprintWith (const False) source
@@ -322,7 +327,7 @@ tests =
           ],
       -- golem-parser ADR 0013
       testCase "**[...] after a keyword argument is formatted" $
-        case format "[f k=v **[h]]\n" of
+        case format' "[f k=v **[h]]\n" of
           Formatted _ -> pure ()
           Unformattable ds -> assertFailure (show ds),
       testGroup
@@ -333,7 +338,7 @@ tests =
             formatted "@verse   \n  a  \n" @?= "@verse\n  a\n",
           testCase "the AST of the source is kept (root ADR 0495 I3)" $
             let src = "@label song\n@verse\n  Full fathom five\n"
-             in case format src of
+             in case format' src of
                   Formatted r -> astFingerprintWith (const False) r @?= astFingerprintWith (const False) src
                   Unformattable ds -> assertFailure (show ds)
         ],
@@ -365,6 +370,23 @@ tests =
         astFingerprintWith (const False) (formatted s) @?= astFingerprintWith (const False) s,
       tableTests,
       grammarRoundTrips,
+      testCase "root ADR 0785: the formulas between declared delimiters keep their characters" $ do
+        let opts = ParserOptions (Set.fromList [DollarInline, DollarDisplay])
+            both src = case format opts src of
+              Formatted t -> t
+              Unformattable ds -> T.pack (show (map diagCode ds))
+        mapM_
+          (\src -> both src @?= src)
+          [ "本文 $ a  b $ と $[strong :x] [0,1)$。\n",
+            "$$\n  [strong :x]  \n$$\n",
+            "$$ [strong :x]  %%  $$\n",
+            "| $|x|$ | $a  b$ |\n|---|---|\n| c | d |\n",
+            "値 \\$5 と $\\$5$。\n"
+          ]
+        -- what is around them is formatted
+        both "[strong :$ x ]$ ]\n" @?= "[strong: $ x ]$]\n"
+        -- without the delimiters the same characters are commands
+        formatted "本文 $[strong :x]$。\n" @?= "本文 $[strong: x]$。\n",
       testCase "root ADR 0784: the spaces around the TeX of a formula are canonical and its characters stay" $ do
         formatted "[math:x ]\n" @?= "[math: x]\n"
         formatted "[math:  a  b|c%%d ]\n" @?= "[math: a  b|c%%d]\n"
@@ -372,7 +394,7 @@ tests =
         formatted "a [math:x\n  y ] b\n" @?= "a [math: x\n  y] b\n"
         mapM_ (\s -> formatted (formatted s) @?= formatted s) ["[math:x ]\n", "[math:  a  b|c%%d ]\n", "[math:a\\ ]\n", "a [math:x\n  y ] b\n", "| [math:|x| ] | b |\n| --- | --- |\n"]
         formatted "$x $ と \\$5\n" @?= "$x $ と \\$5\n"
-        case format "[math: x[ ]\n" of
+        case format' "[math: x[ ]\n" of
           Unformattable _ -> pure ()
           Formatted out -> assertFailure ("expected unformattable, got: " <> T.unpack out),
       testCase "root ADR 0784: @math is formatted as the other attributes are" $ do

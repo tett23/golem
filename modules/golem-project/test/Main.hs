@@ -38,7 +38,7 @@ import Golem.Numerals.Format (MarkFormat (..))
 import Golem.Numerals.ListMarkers (ListNumberStyle (..), NumberFormat (..))
 import Golem.Numerals.Notation (arabic, asterisksNotation, circledNotation, kanjiNotation, lowerAlphaNotation, notationName, noteSymbolsNotation)
 import Golem.Numerals.Numbering (NoteNumbering (..))
-import Golem.Parser (parseAst)
+import Golem.Parser (noDelimiters, parseAst)
 import Golem.Parser.SourceSettings
 import Golem.Project hiding (loadProject)
 import Golem.Project qualified as P
@@ -962,7 +962,7 @@ diagnosticCodeTests =
       testCase "root ADR 0570 I1: a rejected declaration is reported before its source is resolved" $
         withProject [("manifest.toml", manifest ["\"a.gm\""]), ("a.gm", "@import missing.gm { total as number }\n")] $ \root -> do
           let reject site = Left (diagnostic "E05109" Error (isSpan site) "importDeclaration")
-          result <- loadProjectWithImportDeclaration reject (diskFiles root) Map.empty root
+          result <- loadProjectWithImportDeclaration (\_ _ _ -> pure (noDelimiters, ())) reject (diskFiles root) Map.empty root
           case result of
             Left failure -> map (\d -> (diagCode d, diagSeverity d, diagSpan d)) (pfDiagnostics failure) @?= [(DiagnosticCode "E05109", Error, mkSpan (FileId 1) 0 39)]
             Right _ -> assertFailure "the rejected declaration reached the import graph",
@@ -972,10 +972,10 @@ diagnosticCodeTests =
               accept site
                 | site == expected = Right site
                 | otherwise = Left (diagnostic "E05109" Error (isSpan site) "incorrect import site")
-          result <- loadProjectWithImportDeclaration accept (diskFiles root) Map.empty root
+          result <- loadProjectWithImportDeclaration (\_ _ _ -> pure (noDelimiters, ())) accept (diskFiles root) Map.empty root
           case result of
             Left failure -> assertFailure (show (pfDiagnostics failure))
-            Right project -> do
+            Right (project, ()) -> do
               let ImportGraph graph = projectImports project
               Map.lookup (FileId 1) graph @?= Just [(FileId 2, expected)]
               fmap sfImports (Map.lookup (FileId 1) (projectSources project)) @?= Just [expected],

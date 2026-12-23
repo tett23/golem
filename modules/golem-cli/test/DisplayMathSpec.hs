@@ -16,6 +16,7 @@ import Golem.Doc.IR
 import Golem.Driver (Evaluated (..), evaluateProject)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Fmt (FormatResult (..), format)
+import Golem.Parser (noDelimiters)
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
@@ -76,7 +77,7 @@ displayMathTests =
             "- a\n  @math\n  ```\n  x\n  ```\n  b\n"
           ]
         $ \source -> forM_ ["blank-line", "line"] $ \separator -> do
-          formatted <- case format source of
+          formatted <- case format noDelimiters source of
             Formatted t -> pure t
             Unformattable ds -> assertFailure (show ds)
           written <- evaluated separator source

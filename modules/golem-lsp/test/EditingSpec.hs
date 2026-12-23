@@ -186,6 +186,7 @@ featureTests =
       withSystemTempDirectory "golem-lsp-fmt" $ \tmp -> do
         copyDir root tmp
         BS.appendFile (tmp </> "manifest.toml") "\n[plugins.rubyish]\npath = \"rubyish.wasm\"\noverrides = [\"ruby\"]\n"
+        copyFile "../../extensions/lookup.wasm" (tmp </> "rubyish.wasm")
         ws0 <- openWorkspace tmp
         ws <- updateFile ws0 "b.gm" "@label second\n# 次の章\n\n\n\n[ruby: 東/京|とう/きょう]\n"
         formatting ws "b.gm" @?= Just "@label second\n# 次の章\n\n[ruby: 東/京 | とう/きょう]\n",

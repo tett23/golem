@@ -4,7 +4,9 @@ turned into the evaluator's plugin hook. Builds never use the network.
 The codes, messages and spans of the diagnostics: golem-plugin ADR 0003.
 -}
 module Golem.Evaluate.Plugins
-  ( loadPlugins,
+  ( DescribedPlugins (dpSyntax),
+    describePlugins,
+    loadPlugins,
     LoadedPlugins (..),
     FunctionFilter,
     -- of golem-plugin, for Golem.Evaluate and Golem.Evaluate.Functions; src-no-plugins/ has its own (docs/adr/0199)
@@ -18,10 +20,11 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isDigit)
 import Data.Containers.ListUtils (nubOrd)
-import Data.Either (lefts, partitionEithers, rights)
+import Data.Either (fromLeft, lefts, partitionEithers, rights)
 import Data.List (sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -29,6 +32,7 @@ import Golem.Doc.IR (ChannelDecl (..), Document (..))
 import Golem.Eval.Builtin (BuiltinInline, OverridableBlock, PluginCommandName, builtinBlockCommands, fixedInlineCommands, parseBuiltin, parseOverridableBlock, pluginCommandName)
 import Golem.Eval.File.Context (PluginBlockCommand (..), PluginCommand (..), PluginHook (..), noPlugins)
 import Golem.Eval.Functions (CommandHandler)
+import Golem.Parser.Options (ParserOptions (..), mathDelimiterText, noDelimiters)
 import Golem.Plugin
 import Golem.Plugin.Lock
 import Golem.Project.Manifest
@@ -90,24 +94,85 @@ filtersOver lookupPlugin functionFilter manifest commands0 path doc0 =
     (Right (doc0, [], commands0))
     (manifestFilters manifest)
 
-{- | Given the root of the project, the texts of the editor (the LSP), the
-cache, the FileId of manifest.toml, where most diagnostics point, the
-FileId and text of plugins.lock (empty when there is none), where G06011
+{- | The plugins read before the sources (root ADR 0785): the syntax that
+their delimiters make, or the errors of reading them, given the FileId of
+plugins.lock, which the files of the project come before; and what
+'loadPlugins' goes on with.
+-}
+data DescribedPlugins = DescribedPlugins
+  { dpSyntax :: !(Either (FileId -> [Diagnostic]) ParserOptions),
+    dpPlugins :: !(Either (FileId -> [Diagnostic]) [(Text, PluginDecl, Either [Diagnostic] Plugin)])
+  }
+
+{- | Reads each plugin of the manifest up to its description, given the root
+of the project, the cache, the FileId and the text of manifest.toml, where
+most diagnostics point, and the text of plugins.lock (empty when there is
+none), where G06011 points. A project without [plugins] has the syntax
+without delimiters, whatever its [[filters]].
+-}
+describePlugins :: FilePath -> FilePath -> FileId -> Text -> Text -> Manifest -> IO DescribedPlugins
+describePlugins root cacheDir mfid mtext lockText manifest
+  | null declared && null [() | FilterDecl (FilterPlugin _) _ _ _ _ _ <- manifestFilters manifest] = pure (DescribedPlugins (Right noDelimiters) (Right []))
+  | otherwise = case parseLock (FileId 0) lockText of
+      Left _ -> do
+        let failed lfid = fromLeft [] (parseLock lfid lockText)
+        pure (DescribedPlugins (if null declared then Right noDelimiters else Left failed) (Left failed))
+      Right lock -> do
+        plugins <- mapM (\(name, decl) -> (name,decl,) <$> describeOne lock name decl) declared
+        pure . (`DescribedPlugins` Right plugins) $ case partitionEithers [p | (_, _, p) <- plugins] of
+          ([], ps) -> Right (ParserOptions (Set.fromList (concatMap pluginMathDelimiters ps)))
+          (dss, _) -> Left (const (concat dss))
+  where
+    declared = Map.toList (manifestPlugins manifest)
+    err code = diagnostic code Error (mkSpan mfid 0 0)
+    describeOne lock name decl = case pdSource decl of
+      -- a plugin of the project: not in plugins.lock nor in the cache (docs/adr/0109)
+      PluginPath path -> do
+        let what = name <> ": " <> T.pack path
+            errAtPath code = diagnostic code Error (pluginValueAt mfid mtext [name, "path"])
+        res <- resolveInRoot root path
+        case res of
+          Left Missing -> pure (Left [errAtPath "G06104" ("プラグインのファイルがありません: " <> what)])
+          Left e -> pure (Left [errAtPath "G03003" (T.pack (pathErrorMessage e) <> ": " <> what)])
+          Right rel -> BS.readFile (root </> rel) >>= described name
+      PluginUrl url -> case Map.lookup name lock of
+        Just e | leUrl e == url -> do
+          cached <- readCached cacheDir e
+          case cached of
+            Left NotCached -> pure (Left [err "G06003" ("キャッシュにないプラグインです。golem plugin fetch を実行してください: " <> name)])
+            Left HashMismatch -> pure (Left [err "G06004" ("キャッシュの配布物のハッシュが plugins.lock と一致しません: " <> name)])
+            Right bytes -> described name bytes
+        Just _ -> pure (Left [err "G06002" ("plugins.lock の URL が manifest.toml と違います。golem plugin lock を実行してください: " <> name)])
+        Nothing -> pure (Left [err "G06002" ("plugins.lock にないプラグインです。golem plugin lock を実行してください: " <> name)])
+    described name bytes =
+      loadPlugin bytes >>= \case
+        -- G06105: context the host does not have (docs/adr/0121)
+        Left pe@(UnknownContext _) -> pure (Left [err "G06105" (name <> ": " <> describePluginError pe)])
+        Left pe -> pure (Left [err "G06005" (name <> ": " <> describePluginError pe)])
+        Right p -> pure (Right p)
+
+-- | The range of a value of [plugins.<name>] in manifest.toml (root ADR 0609).
+pluginValueAt :: FileId -> Text -> [Text] -> SrcSpan
+pluginValueAt mfid mtext keys = manifestValueAt mfid mtext (map ValueKey ("plugins" : keys))
+
+{- | Given the plugins read, the root of the project, the texts of the editor
+(the LSP), the FileId and text of manifest.toml, where most diagnostics
+point, the FileId of plugins.lock, where G06011
 points, and the first FileId for the files of data that the checks of
 the data point at (docs/adr/0120), one for each file in the order of the
 paths, the context of the book a plugin may ask for (docs/adr/0121), and
 the filters of the .emet (docs/adr/0162), which apply in one order with
 those of the plugins.
 -}
-loadPlugins :: FilePath -> Map.Map FilePath Text -> FilePath -> FileId -> Text -> FileId -> Text -> FileId -> HostContext -> FunctionFilter -> Manifest -> IO LoadedPlugins
-loadPlugins root overlay cacheDir mfid mtext lfid lockText (FileId dataBase) context functionFilter manifest
+loadPlugins :: DescribedPlugins -> FilePath -> Map.Map FilePath Text -> FileId -> Text -> FileId -> FileId -> HostContext -> FunctionFilter -> Manifest -> IO LoadedPlugins
+loadPlugins described root overlay mfid mtext lfid (FileId dataBase) context functionFilter manifest
   | Map.null (manifestPlugins manifest) && null [() | FilterDecl (FilterPlugin _) _ _ _ _ _ <- manifestFilters manifest] =
       pure (LoadedPlugins (Right noPlugins {phApplyFilters = filtersOver (const Nothing) functionFilter manifest}) [] Map.empty)
   | otherwise =
-      case parseLock lfid lockText of
-        Left ds -> pure (LoadedPlugins (Left ds) [] Map.empty)
-        Right lock -> do
-          results <- mapM (loadOne lock) (Map.toList (manifestPlugins manifest))
+      case dpPlugins described of
+        Left ds -> pure (LoadedPlugins (Left (ds lfid)) [] Map.empty)
+        Right plugins -> do
+          results <- mapM (\(name, decl, p) -> either (pure . Left . map Ready) (loaded name decl) p) plugins
           let pending = concat (lefts results) <> concatMap snd (rights results)
               files = Map.fromList [(rel, bytes) | AtData _ rel bytes _ _ <- pending]
               fids = Map.fromList (zip (Map.keys files) (map FileId [dataBase ..]))
@@ -121,43 +186,19 @@ loadPlugins root overlay cacheDir mfid mtext lfid lockText (FileId dataBase) con
             dss -> LoadedPlugins (Left (concat dss)) warnings sources
   where
     err code = diagnostic code Error (mkSpan mfid 0 0)
-    -- a value of [plugins.<name>] (root ADR 0609)
-    errAt keys code = diagnostic code Error (manifestValueAt mfid mtext (map ValueKey ("plugins" : keys)))
-    loadOne lock (name, decl) = case pdSource decl of
-      -- a plugin of the project: not in plugins.lock nor in the cache (docs/adr/0109)
-      PluginPath path -> do
-        let what = name <> ": " <> T.pack path
-        res <- resolveInRoot root path
-        case res of
-          Left Missing -> pure (Left [Ready (errAt [name, "path"] "G06104" ("プラグインのファイルがありません: " <> what))])
-          Left e -> pure (Left [Ready (errAt [name, "path"] "G03003" (T.pack (pathErrorMessage e) <> ": " <> what))])
-          Right rel -> BS.readFile (root </> rel) >>= loaded name decl
-      PluginUrl url -> case Map.lookup name lock of
-        Just e | leUrl e == url -> do
-          cached <- readCached cacheDir e
-          case cached of
-            Left NotCached -> pure (Left [Ready (err "G06003" ("キャッシュにないプラグインです。golem plugin fetch を実行してください: " <> name))])
-            Left HashMismatch -> pure (Left [Ready (err "G06004" ("キャッシュの配布物のハッシュが plugins.lock と一致しません: " <> name))])
-            Right bytes -> loaded name decl bytes
-        Just _ -> pure (Left [Ready (err "G06002" ("plugins.lock の URL が manifest.toml と違います。golem plugin lock を実行してください: " <> name))])
-        Nothing -> pure (Left [Ready (err "G06002" ("plugins.lock にないプラグインです。golem plugin lock を実行してください: " <> name))])
-    loaded name decl bytes =
-      loadPlugin bytes >>= \case
-        -- G06105: context the host does not have (docs/adr/0121)
-        Left pe@(UnknownContext _) -> pure (Left [Ready (err "G06105" (name <> ": " <> describePluginError pe))])
-        Left pe -> pure (Left [Ready (err "G06005" (name <> ": " <> describePluginError pe))])
-        Right p ->
-          loadData root overlay err (\k -> errAt [name, "data", k]) name decl p >>= \case
-            Left ds -> pure (Left (map Ready ds))
-            Right files -> do
-              let p' = withPluginData (Map.map snd files) (withPluginContext context p)
-              checked <- checkData p'
-              pure $ case checked >>= \dds -> (dds,) <$> mapM (located (mkSpan mfid 0 0) name files) dds of
-                Left pe -> Left [Ready (err (pluginErrorCode pe) (qualified name "golem_check_data" pe))]
-                -- an error of the data stops the plugin, as an error of loading (docs/adr/0120)
-                Right (dds, ps)
-                  | any ((== Error) . ddSeverity) dds -> Left ps
-                  | otherwise -> Right ((name, decl, p'), ps)
+    errAt keys code = diagnostic code Error (pluginValueAt mfid mtext keys)
+    loaded name decl p =
+      loadData root overlay err (\k -> errAt [name, "data", k]) name decl p >>= \case
+        Left ds -> pure (Left (map Ready ds))
+        Right files -> do
+          let p' = withPluginData (Map.map snd files) (withPluginContext context p)
+          checked <- checkData p'
+          pure $ case checked >>= \dds -> (dds,) <$> mapM (located (mkSpan mfid 0 0) name files) dds of
+            Left pe -> Left [Ready (err (pluginErrorCode pe) (qualified name "golem_check_data" pe))]
+            -- an error of the data stops the plugin, as an error of loading (docs/adr/0120)
+            Right (dds, ps)
+              | any ((== Error) . ddSeverity) dds -> Left ps
+              | otherwise -> Right ((name, decl, p'), ps)
     hook plugins =
       let provided = [(c, name) | (name, _, p) <- plugins, c <- pluginCommands p]
           overrides = [(o, name, p) | (name, decl, p) <- plugins, o <- pdOverrides decl]
@@ -206,6 +247,8 @@ loadPlugins root overlay cacheDir mfid mtext lfid lockText (FileId dataBase) con
           channelProviders = Map.fromListWith (flip (<>)) [(c, [n]) | (c, (n, _)) <- declared]
           channelCollisions = [(c, ns) | (c, ns) <- Map.toList channelProviders, length ns > 1]
           badChannels = [(n, c) | (c, (n, _)) <- declared, not (validChannelName c)]
+          -- the delimiters of formulas (root ADR 0785)
+          delimiterProviders = Map.fromListWith (flip (<>)) [(d, [n]) | (n, _, p) <- plugins, d <- pluginMathDelimiters p]
           diags =
             [err "G06006" ("複数のプラグインが同じコマンドを提供しています: " <> c <> "（" <> T.intercalate "、" ns <> "）") | (c, ns) <- collisions]
               <> [err "G06006" ("複数のプラグインが同じブロックコマンドを提供しています: @" <> c <> "（" <> T.intercalate "、" ns <> "）") | (c, ns) <- blockCollisions]
@@ -215,6 +258,7 @@ loadPlugins root overlay cacheDir mfid mtext lfid lockText (FileId dataBase) con
               <> [err "G06008" m | (_, Left m) <- checkedBlockOverrides]
               <> [diagnostic code Error (fromMaybe (mkSpan mfid 0 0) spanAt) message | Just (code, spanAt, message) <- map filterError (manifestFilters manifest)]
               <> [err "G06012" ("複数のプラグインが同じチャネルを宣言しています: " <> c <> "（" <> T.intercalate "、" ns <> "）") | (c, ns) <- channelCollisions]
+              <> [err "G06013" ("複数のプラグインが同じ数式の区切りを宣言しています: " <> mathDelimiterText d <> "（" <> T.intercalate "、" ns <> "）") | (d, ns) <- Map.toList delimiterProviders, length ns > 1]
               <> [err "G06109" (n <> ": このチャネルの名前は使えません: " <> c) | (n, c) <- badChannels]
           call pname p name = PluginCommand $ \vals slots sp ->
             either (\pe -> Left [diagnostic (pluginErrorCode pe) Error sp (qualified pname name pe)]) (Right . fmap (map (ofPlugin pname))) (callCommand p name vals slots sp)

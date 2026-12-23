@@ -8,7 +8,9 @@ the filters of the .emet (docs/adr/0162). Any other gets G06106 at the
 top of manifest.toml.
 -}
 module Golem.Evaluate.Plugins
-  ( loadPlugins,
+  ( DescribedPlugins (dpSyntax),
+    describePlugins,
+    loadPlugins,
     LoadedPlugins (..),
     FunctionFilter,
     HostContext (..),
@@ -23,6 +25,7 @@ import Data.Text (Text)
 import Golem.Doc.IR (Document (..))
 import Golem.Eval.File.Context (PluginHook (..), noPlugins)
 import Golem.Eval.Functions (CommandHandler)
+import Golem.Parser.Options (ParserOptions, noDelimiters)
 import Golem.Project.Manifest
 import Golem.Syntax
 
@@ -69,12 +72,24 @@ filtersOver functionFilter manifest commands0 path doc0 =
     (Right (doc0, [], commands0))
     (manifestFilters manifest)
 
+-- | As in src-plugins/Golem/Evaluate/Plugins.hs, with no plugin read.
+newtype DescribedPlugins = DescribedPlugins
+  { dpSyntax :: Either (FileId -> [Diagnostic]) ParserOptions
+  }
+
+-- | The arguments of src-plugins/Golem/Evaluate/Plugins.hs; only the FileId of manifest.toml and the manifest are used.
+describePlugins :: FilePath -> FilePath -> FileId -> Text -> Text -> Manifest -> IO DescribedPlugins
+describePlugins _ _ mfid _ _ manifest = pure (DescribedPlugins (if Map.null (manifestPlugins manifest) then Right noDelimiters else Left (const [noPluginsHere mfid])))
+
 {- | The arguments of src-plugins/Golem/Evaluate/Plugins.hs; only the FileId
 of manifest.toml, the filters of the .emet and the manifest are used.
 -}
-loadPlugins :: FilePath -> Map.Map FilePath Text -> FilePath -> FileId -> Text -> FileId -> Text -> FileId -> HostContext -> FunctionFilter -> Manifest -> IO LoadedPlugins
-loadPlugins _ _ _ mfid _ _ _ _ _ functionFilter manifest
+loadPlugins :: DescribedPlugins -> FilePath -> Map.Map FilePath Text -> FileId -> Text -> FileId -> FileId -> HostContext -> FunctionFilter -> Manifest -> IO LoadedPlugins
+loadPlugins _ _ _ mfid _ _ _ _ functionFilter manifest
   | Map.null (manifestPlugins manifest) && null [() | FilterDecl (FilterPlugin _) _ _ _ _ _ <- manifestFilters manifest] =
       pure (LoadedPlugins (Right noPlugins {phApplyFilters = filtersOver functionFilter manifest}) [] Map.empty)
   | otherwise =
-      pure (LoadedPlugins (Left [diagnostic "G06106" Error (mkSpan mfid 0 0) "このビルドの Golem にはプラグインの機能がありません"]) [] Map.empty)
+      pure (LoadedPlugins (Left [noPluginsHere mfid]) [] Map.empty)
+
+noPluginsHere :: FileId -> Diagnostic
+noPluginsHere mfid = diagnostic "G06106" Error (mkSpan mfid 0 0) "このビルドの Golem にはプラグインの機能がありません"

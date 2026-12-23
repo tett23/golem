@@ -17,6 +17,7 @@ import Golem.Emet.Gm (EmbedProgram (..))
 import Golem.Emet.Host (defaultBookSettings)
 import Golem.Eval.File.Context (EvalResult (erDocument))
 import Golem.Evaluate.Functions
+import Golem.Parser (noDelimiters)
 import Golem.Project (Project (..), ProjectFailure (..), loadProjectWith)
 import Golem.Project.Files (diskFiles)
 import Golem.Project.Imports (ImportGraph (..), ImportSite (isPath))
@@ -48,14 +49,14 @@ projectCodes tmp = do
 -- | The files of [functions.requires] of the project, read.
 required :: FilePath -> IO RequiredFiles
 required tmp =
-  loadProjectWith (diskFiles tmp) Map.empty tmp >>= \case
+  loadProjectWith noDelimiters (diskFiles tmp) Map.empty tmp >>= \case
     Left f -> assertFailure (show (pfDiagnostics f)) >> fail "unreachable"
     Right p -> loadRequiredFiles (diskFiles tmp) Map.empty (projectManifestFile p) (projectManifestText p) (projectManifest p)
 
 -- | The functions of these .emet, with the requirements checked against the manifest.
 functionsOf :: FilePath -> [FilePath] -> IO LoadedFunctions
 functionsOf tmp roots =
-  loadProjectWith (diskFiles tmp) Map.empty tmp >>= \case
+  loadProjectWith noDelimiters (diskFiles tmp) Map.empty tmp >>= \case
     Left f -> assertFailure (show (pfDiagnostics f)) >> fail "unreachable"
     Right p -> loadFunctions (diskFiles tmp) Map.empty (FileId 1000000) (projectManifest p) roots
 

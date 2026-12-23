@@ -11,6 +11,7 @@ import Data.ByteString qualified as BS
 import Data.IORef (modifyIORef, newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf, sort)
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Cli.Migrate (Planned (..), replaceFiles)
 import Golem.Cli.Migrate.Emet (migrateEmet)
@@ -40,8 +41,13 @@ checkUnreadable tmp = do
 
 -- | The runs of golem in a folder of the files, and the files after them.
 runs :: [(FilePath, Text)] -> [[String]] -> IO ([(ExitCode, String, String)], [(FilePath, Text)])
-runs files steps = withSystemTempDirectory "golem-migrate" $ \tmp -> do
+runs = runsWith []
+
+-- | The same with sample plugins of extensions/, each at a path of the folder.
+runsWith :: [(FilePath, FilePath)] -> [(FilePath, Text)] -> [[String]] -> IO ([(ExitCode, String, String)], [(FilePath, Text)])
+runsWith plugins files steps = withSystemTempDirectory "golem-migrate" $ \tmp -> do
   write tmp files
+  mapM_ (\(path, wasm) -> BS.readFile ("../../extensions" </> wasm) >>= BS.writeFile (tmp </> path)) plugins
   rs <- mapM (golemIn tmp) steps
   after <- mapM (\(p, _) -> (p,) . TE.decodeUtf8 <$> BS.readFile (tmp </> p)) files
   pure (rs, after)
@@ -51,6 +57,10 @@ write tmp = mapM_ (\(p, c) -> Directory.createDirectoryIfMissing True (takeDirec
 
 golemIn :: FilePath -> [String] -> IO (ExitCode, String, String)
 golemIn tmp args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just tmp} ""
+
+-- | A project of the chapter a.gm with the plugin dollar-math, whose wasm is not among the files.
+dollarProject :: [(FilePath, Text)] -> [(FilePath, Text)]
+dollarProject files = ("manifest.toml", manifestToml testManifest {tmChapters = ["a.gm"]} <> "\n[plugins.dollar-math]\npath = \"dollar-math.wasm\"\n") : files
 
 -- | The codes of the diagnostics in the output, in order.
 codesIn :: String -> [String]
@@ -231,9 +241,28 @@ migrateTests =
         let manifest = manifestToml testManifest {tmChapters = ["a.gm"]} <> "\n[plugins.rubyish]\npath = \"rubyish.wasm\"\noverrides = [\"ruby\"]\n"
             rubies = oldRuby <> "\n[ruby: 東/京 | とう]\n"
             files = [("manifest.toml", manifest), ("a.gm", rubies <> "\n@import v.gm as v\n"), ("v.gm", "@set x = 1\n")]
-        ([(code, out, err)], after) <- runs files [["migrate", "a.gm"]]
+        ([(code, out, err)], after) <- runsWith [("rubyish.wasm", "lookup.wasm")] files [["migrate", "a.gm"]]
         (code, out, err) @?= (ExitSuccess, "a.gm\n", "")
         lookup "a.gm" after @?= Just (rubies <> "\n@import v.gm * as v\n"),
+      testCase "root ADR 0785 I9: golem fmt and golem migrate change no file when a plugin cannot be read" $ do
+        let files = dollarProject [("a.gm", "[strong :x]\n\n" <> oldRuby), ("v.gm", "[strong :x]\n")]
+        (rs, after) <- runs files [["fmt"], ["fmt", "a.gm", "v.gm"], ["fmt", "--check"], ["migrate"], ["migrate", "a.gm"], ["migrate", "--check"]]
+        [(code, out, codesIn err) | (code, out, err) <- rs] @?= replicate 6 (ExitFailure 1, "", ["G06104"])
+        after @?= files,
+      testCase "root ADR 0785 I8: golem check, golem fmt and golem migrate read the same formulas" $ do
+        let source = "値 \\$5 と $[ruby: 東/京|とう/きょう] [0,1)$。\n\n$$\n[strong :x]\n$$\n"
+            files = dollarProject [("a.gm", source <> "\n[strong :x]\n\n" <> oldRuby)]
+        (rs, after) <- runsWith [("dollar-math.wasm", "dollar-math.wasm")] files [["migrate"], ["fmt"], ["fmt", "a.gm"], ["inspect", "a.gm", "--as", "ir"]]
+        take 3 [(code, err) | (code, _, err) <- rs] @?= replicate 3 (ExitSuccess, "")
+        lookup "a.gm" after @?= Just (source <> "\n[strong: x]\n\n" <> newRuby)
+        let tree = T.pack (concat [out | (_, out, _) <- drop 3 rs])
+        (T.count "MathInline" tree, T.count "MathBlockBody" tree) @?= (1, 1),
+      testCase "root ADR 0785: a source outside the project has no delimiter, and needs no plugin" $
+        withSystemTempDirectory "golem-outside" $ \tmp -> do
+          write tmp (("other.gm", "$[strong :x]$\n") : [("book" </> p, t) | (p, t) <- dollarProject [("a.gm", "本文。\n")]])
+          (code, _, err) <- golemIn (tmp </> "book") ["fmt", "../other.gm"]
+          (code, err) @?= (ExitSuccess, "")
+          BS.readFile (tmp </> "other.gm") >>= (@?= "$[strong: x]$\n"),
       testCase "root ADR 0657 I3: golem fmt leaves an old ruby and an @import without *" $ do
         let files = project ["a.gm"] [("a.gm", "[ruby: 東/京 | とう/きょう]\n\n@import f.emet { total as total }\n")]
         ([(code, _, err)], after) <- runs files [["fmt", "a.gm"]]

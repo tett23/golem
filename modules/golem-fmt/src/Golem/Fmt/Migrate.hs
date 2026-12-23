@@ -28,7 +28,7 @@ import Data.Maybe (fromMaybe, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Parser (parse, parseAst)
+import Golem.Parser (ParserOptions, parseAstWith, parseWith)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.CST (Positioned (..), SyntaxKind (..), withPositions)
 import Golem.Syntax
@@ -83,10 +83,11 @@ ruleAdr = \case
   TableStyle0542 -> "root ADR 0542"
   IndexEscape0544 -> "root ADR 0544"
 
--- | The inline and the block command names the project's plugins override.
+-- | The inline and the block command names the project's plugins override, and the syntax they declare (root ADR 0785).
 data Overrides = Overrides
   { inlineOverrides :: [Text],
-    blockOverrides :: [Text]
+    blockOverrides :: [Text],
+    sourceSyntax :: ParserOptions
   }
 
 {- | The source with the rules given applied in the order of 'allRules',
@@ -98,7 +99,7 @@ migrate overrides chosen src
   | not (null refused) = Left refused
   | otherwise = (,[]) <$> foldM step src [r | r <- allRules, r `elem` chosen]
   where
-    syntax = snd (parse (FileId 0) src)
+    syntax = snd (parseWith (sourceSyntax overrides) (FileId 0) src)
     -- Report every refusal against the original spans, before applying any rule.
     refused =
       sortOn (spanStart . diagSpan) $
@@ -107,26 +108,26 @@ migrate overrides chosen src
              | (rule, name, legacy, rewrite) <-
                  [(Ruby0511, "ruby", oldRuby, ruby), (IndexLevels0511, "index", oldIndex, index)],
                rule `elem` chosen,
-               (sp, cmd, hasComment) <- commandSites (inlineOverrides overrides) name src,
+               (sp, cmd, hasComment) <- commandSites overrides name src,
                legacy cmd,
                hasComment || isNothing (rewrite bytes sp cmd)
              ]
     bytes = TE.encodeUtf8 src
     step cur r =
       let next = apply overrides r cur
-          errors = filter ((== Error) . diagSeverity) (snd (parse (FileId 0) next))
+          errors = filter ((== Error) . diagSeverity) (snd (parseWith (sourceSyntax overrides) (FileId 0) next))
        in if next /= cur && not (null errors)
             then Left [diagnostic "G03332" Error (mkSpan (FileId 0) 0 0) ("規則 " <> ruleName r <> " で書き換えた原稿に構文の誤りがあります（規則の不具合です）: " <> T.intercalate "、" [c | DiagnosticCode c <- map diagCode errors])]
             else Right next
 
 apply :: Overrides -> Rule -> Text -> Text
 apply overrides = \case
-  IndexLevels0511 -> commands (inlineOverrides overrides) "index" index
-  ImportStar0451 -> imports (blockOverrides overrides) importStar
-  ImportAlias0458 -> imports (blockOverrides overrides) importAlias
-  Ruby0511 -> commands (inlineOverrides overrides) "ruby" ruby
+  IndexLevels0511 -> commands overrides "index" index
+  ImportStar0451 -> imports overrides importStar
+  ImportAlias0458 -> imports overrides importAlias
+  Ruby0511 -> commands overrides "ruby" ruby
   TableStyle0542 -> \src -> splice (TE.encodeUtf8 src) [(spanStart sp, spanEnd sp, "style") | Right sp <- tableStyleSites overrides src]
-  IndexEscape0544 -> commands (inlineOverrides overrides) "index" indexSlashes
+  IndexEscape0544 -> commands overrides "index" indexSlashes
 
 -- ------------------------------------------------------------------ @import
 
@@ -135,12 +136,12 @@ with their words after the path as written: the end of the path, the end of
 the last word, and the words. One with anything but spaces between its
 words (a comment) is not among them.
 -}
-imports :: [Text] -> (ByteString -> (Int, Int, [Text]) -> [(Int, Int, Text)]) -> Text -> Text
-imports overridden rewrite src
-  | "import" `elem` (overridden <> importedNames bs) = src
+imports :: Overrides -> (ByteString -> (Int, Int, [Text]) -> [(Int, Int, Text)]) -> Text -> Text
+imports overrides rewrite src
+  | "import" `elem` (blockOverrides overrides <> importedNames bs) = src
   | otherwise = splice bytes (concatMap (rewrite bytes) (concatMap site bs))
   where
-    (A.File _ bs, _, _) = parseAst (FileId 0) src
+    (A.File _ bs, _, _) = parseAstWith (sourceSyntax overrides) (FileId 0) src
     bytes = TE.encodeUtf8 src
     site (A.Located _ b) = case b of
       A.BlockCommand (A.Located _ "import") (A.Located psp pathArg : rest@(_ : _)) _ []
@@ -227,7 +228,7 @@ is left alone without a diagnostic.
 tableStyleSites :: Overrides -> Text -> [Either Diagnostic SrcSpan]
 tableStyleSites overrides src = sortOn place (concatMap editsOf blocks)
   where
-    (A.File _ blocks, _, _) = parseAst (FileId 0) src
+    (A.File _ blocks, _, _) = parseAstWith (sourceSyntax overrides) (FileId 0) src
     protected = blockOverrides overrides <> importedNames blocks
     isBuiltin name = name `notElem` protected
     place = either (spanStart . diagSpan) spanStart
@@ -275,8 +276,8 @@ an old command inside one is rewritten by the next round. A command with a
 comment inside it is left alone. Every round rewrites one command or more
 and makes none, so the rounds end; the bound is only a guard.
 -}
-commands :: [Text] -> Text -> (ByteString -> SrcSpan -> Command -> Maybe Text) -> Text -> Text
-commands overridden name rewrite = \src -> go (T.length src) src
+commands :: Overrides -> Text -> (ByteString -> SrcSpan -> Command -> Maybe Text) -> Text -> Text
+commands overrides name rewrite = \src -> go (T.length src) src
   where
     go 0 src = src
     go n src = let next = once src in if next == src then src else go (n - 1) next
@@ -287,7 +288,7 @@ commands overridden name rewrite = \src -> go (T.length src) src
           sortOn
             (\(start, _, _) -> start)
             [ (spanStart sp, spanEnd sp, new)
-            | (sp, cmd, False) <- commandSites overridden name src,
+            | (sp, cmd, False) <- commandSites overrides name src,
               Just new <- [rewrite bytes sp cmd]
             ]
     nonOverlapping _ [] = []
@@ -295,12 +296,12 @@ commands overridden name rewrite = \src -> go (T.length src) src
       | s >= end = edit : nonOverlapping e rest
       | otherwise = nonOverlapping end rest
 
-commandSites :: [Text] -> Text -> Text -> [(SrcSpan, Command, Bool)]
-commandSites overridden name src
-  | name `elem` (overridden <> importedNames bs) = []
+commandSites :: Overrides -> Text -> Text -> [(SrcSpan, Command, Bool)]
+commandSites overrides name src
+  | name `elem` (inlineOverrides overrides <> importedNames bs) = []
   | otherwise = [(sp, cmd, any (inside sp) comments) | (sp, cmd) <- concatMap (blockCommands name) bs]
   where
-    (A.File _ bs, root, _) = parseAst (FileId 0) src
+    (A.File _ bs, root, _) = parseAstWith (sourceSyntax overrides) (FileId 0) src
     comments = [posSpan p | p <- withPositions (FileId 0) root, posKind p `elem` [KComment, KProofComment]]
     inside (SrcSpan _ s e) (SrcSpan _ cs ce) = cs < e && ce > s
 

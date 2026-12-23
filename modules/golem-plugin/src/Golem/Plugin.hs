@@ -15,6 +15,7 @@ module Golem.Plugin
     pluginChannels,
     pluginDataNames,
     pluginBlocks,
+    pluginMathDelimiters,
     takesData,
     withPluginData,
     HostContext (..),
@@ -73,6 +74,7 @@ import Golem.Doc.IR hiding (abiVersion)
 import Golem.Doc.Made (documentTexts, placelessAt, settleMade, unborrowed)
 import Golem.Doc.Validate (captionErrors, langErrors, linkErrors, pathErrors, validateCommandBlocks, validateDocument)
 import Golem.Eval.Value (PluginArg (..), Value (..))
+import Golem.Parser.Options (MathDelimiter, mathDelimiterText)
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Span (Segment (segSpan))
@@ -153,7 +155,9 @@ data Plugin = Plugin
     -- | the names of the context of the book it asks for (docs/adr/0121)
     pluginContextNames :: ![Text],
     -- | the context, as the CBOR of the element of a request before the data
-    plContext :: !ByteString
+    plContext :: !ByteString,
+    -- | the delimiters of formulas it adds to the syntax (root ADR 0785)
+    pluginMathDelimiters :: ![MathDelimiter]
   }
 
 {- | The context of the book a plugin may ask for (docs/adr/0121): the
@@ -271,7 +275,7 @@ loadPluginWith fuel memory wasm = do
       n <- c_importCount p
       names <- mapM (\i -> c_importName p i >>= \c -> T.pack <$> peekCString c <* c_freeBytes c) [0 .. n - 1]
       checks <- withCString "golem_check_data" (c_hasExport p)
-      let plugin = Plugin fp fuel memory [] [] [] [] [] noData (checks /= 0) [] noData
+      let plugin = Plugin fp fuel memory [] [] [] [] [] noData (checks /= 0) [] noData []
       if not (null names)
         then pure (Left (HasImports names))
         else do
@@ -284,8 +288,8 @@ loadPluginWith fuel memory wasm = do
                   described <- callMode plugin 1 BS.empty
                   pure $ do
                     (bytes, _) <- described
-                    (cmds, filts, chans, dataNames, ctx, blocks) <- decodeDescription bytes
-                    Right plugin {pluginCommands = cmds, pluginFilters = filts, pluginChannels = chans, pluginDataNames = dataNames, pluginContextNames = ctx, pluginBlocks = blocks}
+                    (cmds, filts, chans, dataNames, ctx, blocks, delimiters) <- decodeDescription bytes
+                    Right plugin {pluginCommands = cmds, pluginFilters = filts, pluginChannels = chans, pluginDataNames = dataNames, pluginContextNames = ctx, pluginBlocks = blocks, pluginMathDelimiters = delimiters}
 
 -- | No data, no context: the empty array.
 noData :: ByteString
@@ -362,9 +366,10 @@ letters, digits and -, and is given once; or the data is * alone, any
 name (docs/adr/0119). A name of the context (docs/adr/0121) is one of
 'contextNames', given once; the others are 'UnknownContext', all of
 them. A block command (docs/adr/0122) is a name of the form of a name of
-data, given once, and not the name of a built-in block command.
+data, given once, and not the name of a built-in block command. A
+delimiter of formulas (root ADR 0785) is $ or $$, given once.
 -}
-decodeDescription :: ByteString -> Either PluginError ([Text], [Text], [ChannelDecl], [Text], [Text], [Text])
+decodeDescription :: ByteString -> Either PluginError ([Text], [Text], [ChannelDecl], [Text], [Text], [Text], [MathDelimiter])
 decodeDescription b = do
   t <- decodeTermBytes b
   kvs <- case t of
@@ -387,9 +392,16 @@ decodeDescription b = do
   ds <- field "data"
   xs <- field "context"
   bs <- field "blocks"
-  (,,,,,) <$> mapM name cs <*> mapM name fs <*> mapM channel chs <*> (mapM name ds >>= dataNames) <*> (mapM name xs >>= contextOf) <*> (mapM name bs >>= blockNames)
+  ms <- field "math-delimiters"
+  (,,,,,,) <$> mapM name cs <*> mapM name fs <*> mapM channel chs <*> (mapM name ds >>= dataNames) <*> (mapM name xs >>= contextOf) <*> (mapM name bs >>= blockNames) <*> (mapM name ms >>= mapM delimiter >>= delimitersOnce)
   where
-    fields = ["commands", "filters", "channels", "data", "context", "blocks"]
+    fields = ["commands", "filters", "channels", "data", "context", "blocks", "math-delimiters"]
+    delimiter n = case [d | d <- [minBound ..], mathDelimiterText d == n] of
+      d : _ -> Right d
+      [] -> Left (BadOutput ("数式の区切りが不正です: " <> n))
+    delimitersOnce ds = case [d | (i, d) <- zip [0 :: Int ..] ds, d `elem` take i ds] of
+      d : _ -> Left (BadOutput ("数式の区切りが重複しています: " <> mathDelimiterText d))
+      [] -> Right ds
     blockNames ns = case [n | n <- ns, not (dataName n)] of
       (n : _) -> Left (BadOutput ("ブロックコマンドの名前が不正です: " <> n))
       -- a name of a built-in block command is checked against block-overrides by golem-evaluate (G06007 and G06108, root ADR 0453, root ADR 0547)

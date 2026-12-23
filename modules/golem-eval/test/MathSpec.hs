@@ -4,6 +4,7 @@ import Control.Monad (forM_, replicateM)
 import Data.ByteString qualified as BS
 import Data.List (permutations)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -12,7 +13,7 @@ import Golem.Doc.IR
 import Golem.Eval.File.Block (evalFile, styleMathMacroDiags)
 import Golem.Eval.File.Context (EvalContext (..), EvalResult (..))
 import Golem.Math.MathML (Xml (..), mathExprToMathML)
-import Golem.Parser (parseAst)
+import Golem.Parser (MathDelimiter (..), ParserOptions (..), noDelimiters, parseAst, parseAstWith)
 import Golem.Project.Style.Types (Style (..), defaultStyle)
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..), SrcSpan (..))
 import Support (baseCtx)
@@ -48,8 +49,11 @@ oneSided = go (0 :: Int) (0 :: Int)
 
 -- | The codes of the parser and the evaluator, and the bodies of the blocks.
 evalBoth :: Text -> ([Text], [BlockBody])
-evalBoth src =
-  let (ast, _, ds) = parseAst (FileId 1) src
+evalBoth = evalBothWith noDelimiters
+
+evalBothWith :: ParserOptions -> Text -> ([Text], [BlockBody])
+evalBothWith opts src =
+  let (ast, _, ds) = parseAstWith opts (FileId 1) src
       res = evalFile (baseCtx {ctxFile = FileId 1}) ast
    in ([code | Diagnostic {diagCode = DiagnosticCode code} <- ds <> erDiagnostics res], map blockBody (docBlocks (erDocument res)))
 
@@ -71,6 +75,17 @@ tests =
         forM_ [T.pack v | n <- [1 .. 4], v <- replicateM n "a $]|", any (/= ' ') v] $ \text -> do
           let (codes, bodies) = evalBoth ("x" <> text <> "\n")
           assertBool (show text) (not (any ("G028" `T.isPrefixOf`) codes) && not ("MathInline" `T.isInfixOf` T.pack (show bodies))),
+      testCase "root ADR 0785 I7: the two forms of $$ are the fence after @math in the IR" $ do
+        let withDollars = evalBothWith (ParserOptions (Set.fromList [DollarInline, DollarDisplay]))
+            fence s = "@math\n```\n" <> s <> "\n```\n"
+        forM_ ["x", "\\frac{a}{b} = c", "a &= b \\\\ c &= d", "\\text{$x$}", "x[", "\\unknown", "\\newcommand{\\R}{r} \\R"] $ \s ->
+          forM_ [("$$\n" <> s <> "\n$$\n", fence s), ("$$" <> s <> "$$\n", fence s), ("前の文\n$$" <> s <> "$$\n後の文\n", "前の文\n" <> fence s <> "後の文\n"), ("@label eq\n$$" <> s <> "$$\n", "@label eq\n" <> fence s)] $ \(dollars, fenced) ->
+            withDollars dollars `sameAs` evalBoth fenced
+        -- both have the formula, not an error alone
+        fst (withDollars "$$x$$\n") @?= []
+        withDollars "$$\n$$\n" `sameAs` evalBoth "@math\n```\n```\n",
+      testCase "root ADR 0785: @math before $$ is G02012" $
+        fst (evalBothWith (ParserOptions (Set.fromList [DollarDisplay])) "@math\n$$x$$\n") @?= ["G02012"],
       testCase "root ADR 0784 I8: a fence without @math is code in every language" $
         forM_ ["", "tex", "math", "tikz", "python"] $ \lang ->
           case evalBoth ("```" <> lang <> "\n\\draw (0,0);\n```\n") of

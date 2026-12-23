@@ -15,6 +15,7 @@ module Golem.Lsp.Workspace
     watchGlob,
     tableFilesChanged,
     sourceOf,
+    sourceSyntax,
     emetText,
     emetSourceFiles,
     isEmet,
@@ -43,11 +44,11 @@ import Golem.Emet.Gm (EmbedProgram (..), embedDiagToGolem)
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
 import Golem.Eval.Settings (isSettingCommand)
 import Golem.Eval.Value (Value)
-import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evRecheckPdfSourceFor, evReevaluate, evaluateLoose, evaluateProjectWith, keepStyles, pdfStaticDiagnostics)
+import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evRecheckPdfSourceFor, evReevaluate, evaluateLooseWith, evaluateProjectWith, keepStyles, manifestSyntax, pdfStaticDiagnostics)
 import Golem.Evaluate.Lint (lintEvaluated)
 import Golem.Lint
 import Golem.Lsp.FileRename qualified as Rename
-import Golem.Parser (parseAst)
+import Golem.Parser (ParserOptions, noDelimiters, parseAstWith)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.CST (Node)
 import Golem.Parser.Read (checkText)
@@ -80,6 +81,10 @@ data Workspace = Workspace
     wsOverlay :: !(Map FilePath Text),
     wsSettings :: !(Map FilePath Text),
     wsEvaluated :: !(Maybe Evaluated),
+    {- | the syntax that the plugins of the project declare, also when the
+    project does not load; Nothing when the plugins cannot be read, and then
+    the sources are read without a delimiter (root ADR 0785)
+    -} wsDeclaredSyntax :: !(Maybe ParserOptions),
     -- | errors that stop the project from loading (bad manifest, import cycle…)
     wsProjectErrors :: ![Diagnostic],
     -- | the files those errors point at (golem-project ADR 0006)
@@ -133,7 +138,7 @@ summaryOf ast res =
 openWorkspace :: FilePath -> IO Workspace
 openWorkspace root = do
   files <- listSources root
-  fullEvaluate (Workspace root Map.empty Map.empty Nothing [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing Map.empty)
+  fullEvaluate (Workspace root Map.empty Map.empty Nothing (Just noDelimiters) [] Map.empty Map.empty 0 files Map.empty Set.empty Nothing Map.empty)
 
 listSources :: FilePath -> IO [FilePath]
 listSources root = map (makeRelative root) <$> go root
@@ -163,7 +168,10 @@ fullEvaluate ws = do
             pure (fmap (path,) (either (const Nothing) (either (const Nothing) Just . TE.decodeUtf8') readResult))
   settings <- Map.fromList . catMaybes <$> mapM readSetting ["style.toml", "manifest.toml"]
   r <- evaluateProjectWith disk (wsOverlay ws) Dev (wsRoot ws)
-  let ws' = ws {wsFullEvaluations = wsFullEvaluations ws + 1, wsSettings = settings}
+  declared <- case r of
+    Right e -> pure (evDeclaredSyntax e)
+    Left _ -> either (const Nothing) Just <$> manifestSyntax disk (wsRoot ws)
+  let ws' = ws {wsFullEvaluations = wsFullEvaluations ws + 1, wsSettings = settings, wsDeclaredSyntax = declared}
       ws'' = rememberFunctions . rebuildLines $ case r of
         Left f -> refreshLoose ws' {wsEvaluated = Nothing, wsProjectErrors = pfDiagnostics f, wsProjectSources = pfSources f}
         Right e -> refreshLoose ws' {wsEvaluated = Just e, wsProjectErrors = [], wsProjectSources = Map.empty}
@@ -214,13 +222,18 @@ assetSources = maybe Map.empty evAssetSources . wsEvaluated
 assetPaths :: Workspace -> Set.Set FilePath
 assetPaths = Set.fromList . map siPath . Map.elems . assetSources
 
+-- | The files that the project reads from the disk even if they are open.
+settingsFiles :: [FilePath]
+settingsFiles = ["manifest.toml", "plugins.lock", "style.toml"]
+
 {- | The client watches the table files from the last evaluation (golem-eval
 ADR 0004) and the settings of the project even if loading failed. The sources
 read manifest variables (root ADR 0185) and PDF checks also depend on the style
-(root ADR 0516).
+(root ADR 0516), and plugins.lock names the plugins that declare the syntax
+(root ADR 0785).
 -}
 tablesToWatch :: Workspace -> Set.Set FilePath
-tablesToWatch = Set.union (Set.fromList ["manifest.toml", "style.toml"]) . maybe Set.empty evTableFiles . wsEvaluated
+tablesToWatch = Set.union (Set.fromList settingsFiles) . maybe Set.empty evTableFiles . wsEvaluated
 
 {- | The glob that watches one table file (docs/adr ADR 0042): each
 metacharacter of the glob of LSP ('*', '?', '[', ']', '{', '}') in the
@@ -241,7 +254,7 @@ open, since the editor's text of an open file comes first (golem-eval ADR
 (root ADRs 0185 and 0516).
 -}
 tableFilesChanged :: Workspace -> [FilePath] -> Bool
-tableFilesChanged ws = any (\p -> Set.member p (wsWatchedTables ws) && (p `elem` ["manifest.toml", "style.toml"] || Map.notMember p (wsOverlay ws)))
+tableFilesChanged ws = any (\p -> Set.member p (wsWatchedTables ws) && (p `elem` settingsFiles || Map.notMember p (wsOverlay ws)))
 
 -- | The line index of a file; an unknown file has the index of empty text.
 lineIndexOf :: Workspace -> FilePath -> LineIndex
@@ -269,7 +282,7 @@ it keeps its text and its line index, and nothing else (docs/adr ADR 0169).
 -}
 refreshLoose :: Workspace -> Workspace
 refreshLoose ws =
-  ws {wsLoose = Map.fromList [(p, loose p t) | (p, t) <- Map.toList (wsOverlay ws), takeExtension p == ".gm", not (p `Set.member` projectPaths ws), not (p `Set.member` assetPaths ws)]}
+  ws {wsLoose = Map.fromList [(p, loose (sourceSyntax ws) p t) | (p, t) <- Map.toList (wsOverlay ws), takeExtension p == ".gm", not (p `Set.member` projectPaths ws), not (p `Set.member` assetPaths ws)]}
 
 -- | Open .emet files that the project did not load (root ADR 0754).
 standaloneEmetPaths :: Workspace -> Map FilePath Text
@@ -305,11 +318,15 @@ refreshLooseEmet ws = do
               toDiags [relocateDiagnostic t d | d <- eds, isUserVirtualFile (T.unpack (edFile d))]
         Left _ -> []
 
-loose :: FilePath -> Text -> Source
-loose path text =
+-- | The syntax of the sources under the root (root ADR 0785).
+sourceSyntax :: Workspace -> ParserOptions
+sourceSyntax = fromMaybe noDelimiters . wsDeclaredSyntax
+
+loose :: ParserOptions -> FilePath -> Text -> Source
+loose opts path text =
   let fid = FileId 0
-      (ast, cst, _) = parseAst fid text
-   in Source path fid text cst ast (Just (evaluateLoose path text)) False
+      (ast, cst, _) = parseAstWith opts fid text
+   in Source path fid text cst ast (Just (evaluateLooseWith opts path text)) False
 
 {- | An edit. The edited file alone is evaluated again; the project is
 evaluated again only when its summary changed.
@@ -324,7 +341,7 @@ updateFile ws0 path text = do
   case wsEvaluated ws of
     Just e
       | Just (fid, old) <- findSource e path ->
-          let (ast, cst, synDiags0) = parseAst fid text
+          let (ast, cst, synDiags0) = parseAstWith (projectSyntax (evProject e)) fid text
               synDiags = checkText fid text <> synDiags0
               sf = old {sfText = text, sfCst = cst, sfAst = ast, sfSyntaxDiagnostics = synDiags}
               res = evReevaluate e fid sf

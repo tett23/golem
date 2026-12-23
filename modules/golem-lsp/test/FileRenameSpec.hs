@@ -9,6 +9,7 @@ import Data.Text.IO qualified as TIO
 import Golem.Lsp.FileRename (planEmetImports, planImports, planManifest, planPlotCsv, planStyle, planWiki, renamePath, validateRenames)
 import Golem.Lsp.Server (runGolemLspWithHandles, safeRenamePair)
 import Golem.Lsp.Workspace (emetSourceFiles, openWorkspace, renameWorkspace, updateFile, wsOverlay, wsSourceFiles)
+import Golem.Parser (noDelimiters)
 import Language.LSP.Protocol.Message qualified as M
 import Language.LSP.Protocol.Types qualified as L
 import Language.LSP.Test qualified as LT
@@ -34,17 +35,17 @@ fileRenameTests =
         validateRenames [("chapters", "parts"), ("chapters/a.gm", "other/a.gm")] @?= Left "conflicting destination"
         validateRenames [("chapters", "parts"), ("chapters/a.gm", "parts/a.gm")] @?= Right [("chapters", "parts"), ("chapters/a.gm", "parts/a.gm")],
       testCase "R2: every import occurrence has its own byte range" $ do
-        planImports [("a.gm", "b.gm")] "@import a.gm * as first\n@import a.gm * as second\n"
+        planImports noDelimiters [("a.gm", "b.gm")] "@import a.gm * as first\n@import a.gm * as second\n"
           @?= Right [(8, 12, "b.gm"), (32, 36, "b.gm")],
       testCase "R2: quoted import keeps its quoting and escapes the new path" $ do
-        planImports [("a.gm", "a name.gm")] "@import \"a.gm\" * as first\n"
+        planImports noDelimiters [("a.gm", "a name.gm")] "@import \"a.gm\" * as first\n"
           @?= Right [(8, 14, "\"a name.gm\"")],
       testCase "R1: an unrelated word in the manuscript stays unchanged" $ do
-        planImports [("a.gm", "b.gm")] "a.gm\n@import b.gm * as first\n" @?= Right [],
+        planImports noDelimiters [("a.gm", "b.gm")] "a.gm\n@import b.gm * as first\n" @?= Right [],
       testCase "R2: figure, table and listing edit only their file arguments" $ do
         let source = "@figure a.png web=\"web.png\"\n@table data.csv\n@listing code.txt\n"
             operations = [("a.png", "b.png"), ("web.png", "screen.png"), ("data.csv", "other.csv"), ("code.txt", "new.txt")]
-        case planImports operations source of
+        case planImports noDelimiters operations source of
           Left err -> fail err
           Right edits -> do
             length edits @?= 4

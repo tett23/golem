@@ -18,7 +18,7 @@ import Golem.Driver
 import Golem.Eval.Builtin (builtinName, unPluginCommandName)
 import Golem.Eval.File.Context (EvalResult (..), PluginHook (..))
 import Golem.Evaluate.Lint (lintProject)
-import Golem.Evaluate.Plugins (LoadedPlugins (..), loadPlugins)
+import Golem.Evaluate.Plugins (LoadedPlugins (..), describePlugins, loadPlugins)
 import Golem.Plugin (HostContext (..), maxDataBytes)
 import Golem.Plugin.Lock (defaultCacheDir, lockPlugins, renderLock)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..), SourceFile (..))
@@ -183,6 +183,34 @@ channelTests =
               (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: index"),
               (DiagnosticCode "G06109", "bad: このチャネルの名前は使えません: Glossary")
             ],
+    testCase "root ADR 0785 I10: a delimiter of two plugins is one G06013" $
+      withPlugins [("b", "dollar-math.wat"), ("a", "dollar-math.wasm")] (pluginDeclOf "b" "" <> pluginDeclOf "a" "") $ \tmp -> do
+        r <- build (defaultOptions tmp)
+        atManifestTop r
+          >>= ( @?=
+                  [ (DiagnosticCode "G06013", "複数のプラグインが同じ数式の区切りを宣言しています: $$（a、b）"),
+                    (DiagnosticCode "G06013", "複数のプラグインが同じ数式の区切りを宣言しています: $（a、b）")
+                  ]
+              ),
+    testCase "root ADR 0785 I11: the delimiters of a plugin whose every call traps" $
+      forM_ ["dollar-math.wat", "dollar-math.wasm"] $ \file -> do
+        let source = "# 章\n\n値 \\$5 と $[0,1)$ と [code: $x]。\n\n$$\ny\n$$\n\n$$z$$\n"
+            formulas plugins extra = withPlugins plugins extra $ \tmp -> do
+              TIO.writeFile (tmp </> "chapters/01.gm") source
+              r <- evaluateProject Dev tmp
+              case r of
+                Left f -> assertFailure (show (pfDiagnostics f))
+                Right e -> do
+                  let docs = T.pack (show (map erDocument (Map.elems (evResults e))))
+                  pure ([diagCode d | d <- evDiagnostics e, isError d], T.count "MathInline " docs, T.count "MathBlock " docs)
+        formulas [("dollar-math", file)] (pluginDeclOf "dollar-math" "") >>= (@?= ([], 1, 2))
+        -- without the plugin the $ are characters, and the [ between them is an error
+        formulas [] "" >>= (@?= ([DiagnosticCode "G01021"], 0, 0)),
+    testCase "root ADR 0785: after an error of the plugins the sources have no delimiter" $
+      withPlugins [("dollar-math", "dollar-math.wat")] (pluginDeclOf "dollar-math" "" <> "\n[plugins.gone]\npath = \"gone.wasm\"\n") $ \tmp -> do
+        TIO.writeFile (tmp </> "chapters/01.gm") "$x$ と $y\n"
+        r <- build (defaultOptions tmp)
+        [diagCode d | d <- brDiagnostics (withoutFollowOns r), isError d] @?= [DiagnosticCode "G06104"],
     testCase "G06012: two plugins declare glossary" $
       withPlugins [("a", "channels.wat"), ("b", "channels.wat")] (pluginDeclOf "a" "" <> pluginDeclOf "b" "") $ \tmp -> do
         r <- build (defaultOptions tmp)
@@ -1660,7 +1688,8 @@ pluginTests =
                 cache <- defaultCacheDir
                 lockText <- TIO.readFile (tmp </> "plugins.lock")
                 m <- TIO.readFile (tmp </> "manifest.toml") >>= either (assertFailure . show) pure . parseManifest (FileId 0)
-                hook <- loadPlugins tmp Map.empty cache (FileId 0) "" (FileId 1) lockText (FileId 2) (HostContext "horizontal" "kanji") (\_ _ _ _ _ _ -> Nothing) m >>= either (assertFailure . show) pure . lpHook
+                declarations <- describePlugins tmp cache (FileId 0) "" lockText m
+                hook <- loadPlugins declarations tmp Map.empty (FileId 0) "" (FileId 1) (FileId 2) (HostContext "horizontal" "kanji") (\_ _ _ _ _ _ -> Nothing) m >>= either (assertFailure . show) pure . lpHook
                 let overrides = map builtinName (Map.keys (phOverrides hook))
                 pure (sort (overrides <> map unPluginCommandName (Map.keys (phCommands hook))), sort overrides)
           keysOf [("ov", "override-ruby.wat")] (pluginDeclOf "ov" "overrides = [\"ruby\"]\n") >>= (@?= (["greet", "ruby"], ["ruby"]))
