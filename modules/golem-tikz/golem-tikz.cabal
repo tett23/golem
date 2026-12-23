@@ -41,7 +41,9 @@ test-suite golem-tikz-test
   main-is:          Main.hs
   build-depends:
     , base
+    , bytestring
     , containers
+    , directory
     , golem-doc
     , golem-syntax
     , golem-tikz
