@@ -1,6 +1,6 @@
 # ADR 0784: 数式を `[math: …]` と `@math` で書く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

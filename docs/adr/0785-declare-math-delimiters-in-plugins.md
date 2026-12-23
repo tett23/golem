@@ -1,6 +1,6 @@
 # ADR 0785: 数式の区切り `$` をプラグインで足す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
