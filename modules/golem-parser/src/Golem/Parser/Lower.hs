@@ -253,7 +253,8 @@ items cs = [item ics | PN NListItem _ ics <- cs]
       let (first, rest) = break isBlockNode (dropMarker ics)
           firstPara = case inlines first of
             [] -> []
-            is -> [Located (coverSpan (pspan <$> first)) (Paragraph is)]
+            -- the empty lines after the line are not of the paragraph, as of one outside a list (root ADR 0783)
+            is -> [Located (coverSpan (pspan <$> filter ((/= NBlankLines) . pkind) first)) (Paragraph is)]
        in firstPara <> blocks rest
     dropMarker = filter (\c -> pkind c `notElem` [KDash, KPlus])
 
