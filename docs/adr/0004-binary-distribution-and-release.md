@@ -1,6 +1,6 @@
 # ADR 0004: 実行ファイルの配布とリリースの自動化
 
-Status: superseded [{"by":["docs/adr/0044-release-workflow-hardening.md"],"part":"リリースノートを書くジョブ、Claude Code の入れ方、ノートのリンクの検査"},{"by":["docs/adr/0246-bound-the-prompt-of-the-release-notes.md"],"part":"プロンプトに入れる ADR の中身（題名とステータスの行）と変更の一覧の `## ADRs whose status changed`"}]
+Status: superseded [{"by":["docs/adr/0044-release-workflow-hardening.md"],"part":"リリースノートを書くジョブ、Claude Code の入れ方、ノートのリンクの検査"},{"by":["docs/adr/0246-bound-the-prompt-of-the-release-notes.md"],"part":"プロンプトに入れる ADR の中身（題名とステータスの行）と変更の一覧の `## ADRs whose status changed`"},{"by":["docs/adr/0781-restore-the-release-workflow.md"],"part":"リリースのワークフローを動かすとき（週に一度の `schedule` を足す）と、タグを付ける前の `workflow_dispatch` の確かめ、`BUILDINFO` の項目"}]
 
 ## 文脈
 

@@ -1,9 +1,16 @@
 # 組版と印刷のサンプル
 
 `manifest.toml` を持つディレクトリが、一つの見本の本である。
-見本の本の題、内容、その PDF で確かめられることは、[一覧](books.tsv) にある。
-見本の本を足したり消したりするときは、同じ変更で一覧も直す。
-リリースには、見本の本の PDF と README をまとめた `golem-samples-<タグ>.zip` を添える（[仕様書](../docs/specifications.md#見本の本の-zip)）。
+
+見本の本の一覧は、二つある。
+
+- [books.tsv](books.tsv) は、リリースの zip に PDF を入れる本の一覧である。本ごとに、題、内容、その PDF で確かめられることを書く。
+- [books-excluded.tsv](books-excluded.tsv) は、zip に入れないディレクトリと、その理由の一覧である。行のディレクトリの下にある本も、`books.tsv` に行がなければ入れない。
+
+人が読む本は `books.tsv` に書く。
+本の部品や例のように単独で読む本でないものと、準備のスクリプトが用意できない材料の要る本は、`books-excluded.tsv` に書く。
+見本の本を足したり消したりするときは、同じ変更で一覧も直し、リポジトリのルートで `sh scripts/release/sample-books.sh --check samples` を動かして確かめる。
+リリースには、`books.tsv` の本の PDF と README をまとめた `golem-samples-<タグ>.zip` を添える（[仕様書](../docs/specifications.md#見本の本の-zip)）。
 
 リポジトリのルートで `sh samples/prepare.sh` を実行すると、見本の本に必要なフォントと画像を一括して用意できる。
 特定の見本だけを用意するときは、`sh samples/prepare.sh samples/<ディレクトリ>` のようにパスを指定する。

@@ -4,6 +4,7 @@
 # ADR 0716).
 #
 # Usage: sample-books.sh [--keep-going] SAMPLES GOLEM TAG OUT
+#        sample-books.sh --check SAMPLES
 #
 #   SAMPLES  the directory of the sample books (samples/ of the repository)
 #   GOLEM    the golem that builds them
@@ -11,9 +12,15 @@
 #            README links to the manuscripts of the books at it
 #   OUT      the directory to write golem-samples-<TAG>.zip into
 #
-# A sample book is a directory under SAMPLES with manifest.toml. The paths
-# of the rows of SAMPLES/books.tsv must be exactly those directories. The
-# script runs every SAMPLES/*/prepare.sh and SAMPLES/*/prepare-fonts.sh in
+# A sample book is a directory under SAMPLES with manifest.toml.
+# SAMPLES/books.tsv has a row for each book of the zip, and
+# SAMPLES/books-excluded.tsv (path and reason; it may be absent) the
+# directories that are left out of it. Every row of books.tsv must be a
+# book; every book must have a row there, or be a directory of
+# books-excluded.tsv or under one; every row of books-excluded.tsv must be a
+# directory; and no path is in both (root ADR 0781). A book with a row is
+# built even under an excluded directory. --check checks the two lists
+# alone: it runs nothing and writes no zip. Without it, the script runs every SAMPLES/*/prepare.sh and SAMPLES/*/prepare-fonts.sh in
 # the order of their paths, then `GOLEM build --target pdf` in each book,
 # in the order of books.tsv. A book fails when golem ends with a code that
 # is not 0 or when its build/pdf/ has not exactly one PDF. Without
@@ -26,49 +33,66 @@
 # time 1980-01-01 00:00 UTC and the mode 644, and its entries are in the
 # order of their names, with no directory entry and no extra field.
 #
-# Exit codes: 0 the zip is made; 1 no book, a list that differs, a
+# Exit codes: 0 the zip is made, or with --check the lists are right; 1 no book, a list that differs, a
 # preparing script or a book that fails; 2 a usage error.
 set -eu
 
 usage() {
   echo "usage: sample-books.sh [--keep-going] SAMPLES GOLEM TAG OUT" >&2
+  echo "       sample-books.sh --check SAMPLES" >&2
   exit 2
 }
 
 KEEP_GOING=0
-if [ "${1:-}" = --keep-going ]; then
-  KEEP_GOING=1
-  shift
-fi
-[ $# -eq 4 ] || usage
-SAMPLES=$1 GOLEM=$2 TAG=$3 OUT=$4
-case $TAG in
-  '' | *[!A-Za-z0-9._-]*)
-    echo "sample-books: the tag must be letters, digits, '.', '_' and '-': $TAG" >&2
-    exit 2
+CHECK=0
+case ${1:-} in
+  --keep-going)
+    KEEP_GOING=1
+    shift
+    ;;
+  --check)
+    CHECK=1
+    shift
     ;;
 esac
+if [ "$CHECK" = 1 ]; then
+  [ $# -eq 1 ] || usage
+  SAMPLES=$1
+else
+  [ $# -eq 4 ] || usage
+  SAMPLES=$1 GOLEM=$2 TAG=$3 OUT=$4
+  case $TAG in
+    '' | *[!A-Za-z0-9._-]*)
+      echo "sample-books: the tag must be letters, digits, '.', '_' and '-': $TAG" >&2
+      exit 2
+      ;;
+  esac
+fi
 [ -d "$SAMPLES" ] || {
   echo "sample-books: no directory $SAMPLES" >&2
   exit 2
 }
 SAMPLES=$(cd "$SAMPLES" && pwd)
-case $GOLEM in
-  /*) ;;
-  */*) GOLEM=$(pwd)/$GOLEM ;;
-esac
-mkdir -p "$OUT"
-OUT=$(cd "$OUT" && pwd)
-NAME=golem-samples-$TAG
-ZIP=$OUT/$NAME.zip
-rm -f "$ZIP"
+if [ "$CHECK" = 0 ]; then
+  case $GOLEM in
+    /*) ;;
+    */*) GOLEM=$(pwd)/$GOLEM ;;
+  esac
+  mkdir -p "$OUT"
+  OUT=$(cd "$OUT" && pwd)
+  NAME=golem-samples-$TAG
+  ZIP=$OUT/$NAME.zip
+  rm -f "$ZIP"
+fi
 
 WORK=$(mktemp -d)
 trap 'rm -rf "${WORK:?}"' EXIT
 LIST=$SAMPLES/books.tsv
+EXCLUDED=$SAMPLES/books-excluded.tsv
 TAB=$(printf '\t')
 
-# 1. the rows of books.tsv against the directories with manifest.toml
+# 1. the rows of books.tsv and of books-excluded.tsv against the
+# directories with manifest.toml (root ADR 0781 I5)
 if [ -f "$LIST" ]; then
   if [ "$(sed -n 1p "$LIST")" != "path${TAB}title${TAB}contents${TAB}checks" ]; then
     echo "sample-books: the first line of $LIST is not path, title, contents and checks" >&2
@@ -90,6 +114,21 @@ if [ -n "$dups" ]; then
   printf 'sample-books: a path is in more than one row of %s: %s\n' "$LIST" "$dups" >&2
   exit 1
 fi
+if [ -f "$EXCLUDED" ]; then
+  if [ "$(sed -n 1p "$EXCLUDED")" != "path${TAB}reason" ]; then
+    echo "sample-books: the first line of $EXCLUDED is not path and reason" >&2
+    exit 1
+  fi
+  bad=$(awk -F '\t' 'NR > 1 && (NF != 2 || $1 == "" || $2 == "") { print NR }' "$EXCLUDED")
+  if [ -n "$bad" ]; then
+    echo "sample-books: these lines of $EXCLUDED do not have two columns that are not empty: $bad" | tr '\n' ' ' >&2
+    echo >&2
+    exit 1
+  fi
+  sed 1d "$EXCLUDED" | cut -f 1 | LC_ALL=C sort -u >"$WORK/excluded"
+else
+  : >"$WORK/excluded"
+fi
 (cd "$SAMPLES" && find . -name manifest.toml -type f) |
   sed -e 's|^\./||' -e 's|/manifest\.toml$||' | LC_ALL=C sort >"$WORK/books"
 if [ ! -s "$WORK/listed" ] && [ ! -s "$WORK/books" ]; then
@@ -97,16 +136,34 @@ if [ ! -s "$WORK/listed" ] && [ ! -s "$WORK/books" ]; then
   exit 1
 fi
 LC_ALL=C comm -23 "$WORK/listed" "$WORK/books" >"$WORK/no-manifest"
-LC_ALL=C comm -13 "$WORK/listed" "$WORK/books" >"$WORK/no-row"
-if [ -s "$WORK/no-manifest" ] || [ -s "$WORK/no-row" ]; then
+# the books without a row, but those at an excluded path or under one
+LC_ALL=C comm -13 "$WORK/listed" "$WORK/books" | awk -v list="$WORK/excluded" '
+  BEGIN { while ((getline line < list) > 0) excluded[line] = 1 }
+  {
+    p = $0
+    while (!(p in excluded) && match(p, /\/[^\/]*$/)) p = substr(p, 1, RSTART - 1)
+    if (!(p in excluded)) print
+  }' >"$WORK/no-row"
+LC_ALL=C comm -12 "$WORK/listed" "$WORK/excluded" >"$WORK/both"
+while IFS= read -r p; do
+  [ -d "$SAMPLES/$p" ] || printf '%s\n' "$p"
+done <"$WORK/excluded" >"$WORK/no-directory"
+if [ -s "$WORK/no-manifest" ] || [ -s "$WORK/no-row" ] || [ -s "$WORK/both" ] || [ -s "$WORK/no-directory" ]; then
   while IFS= read -r p; do
     printf 'sample-books: %s is in %s but has no manifest.toml\n' "$p" "$LIST" >&2
   done <"$WORK/no-manifest"
   while IFS= read -r p; do
     printf 'sample-books: %s has manifest.toml but no row in %s\n' "$p" "$LIST" >&2
   done <"$WORK/no-row"
+  while IFS= read -r p; do
+    printf 'sample-books: %s is in both %s and %s\n' "$p" "$LIST" "$EXCLUDED" >&2
+  done <"$WORK/both"
+  while IFS= read -r p; do
+    printf 'sample-books: %s is in %s but is not a directory\n' "$p" "$EXCLUDED" >&2
+  done <"$WORK/no-directory"
   exit 1
 fi
+[ "$CHECK" = 0 ] || exit 0
 
 # 2. the preparing scripts, in the order of their paths
 for s in "$SAMPLES"/*/prepare.sh "$SAMPLES"/*/prepare-fonts.sh; do

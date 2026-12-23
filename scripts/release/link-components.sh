@@ -16,6 +16,8 @@
 #   libHS<name>-<version>-*.a                    haskell
 #   libgmp.a                                     gmp
 #   third_party/wasmtime/lib/libwasmtime.a       wasmtime
+#   third_party/sofel/<target>/lib/libsofel_capi.a  sofel (docs/adr/0781)
+#   third_party/emet/<target>/lib/libemet.a      emet (docs/adr/0781)
 #   a file of a package in APK_DB (Alpine)       apk:<origin>
 #   libclang_rt.*.a of Xcode (ld64)              compiler-rt
 #
@@ -139,6 +141,15 @@ apk_owner() {
     done
 }
 
+# prepared ARCHIVE NAME LIB: ARCHIVE is third_party/NAME/<target>/lib/LIB,
+# where fetch-NAME.sh puts it, <target> being one directory
+prepared() {
+  case "/$1" in */third_party/"$2"/*/lib/"$3") ;; *) return 1 ;; esac
+  target=${1##*third_party/"$2"/}
+  target=${target%/lib/"$3"}
+  case "$target" in '' | */*) return 1 ;; esac
+}
+
 GHC_REAL=$(resolve "$GHC_LIBDIR")
 GHC_REAL=${GHC_REAL%/}
 : >"$TMP/rows"
@@ -166,6 +177,8 @@ while IFS= read -r a; do
   fi
   if [ -z "$comp" ]; then
     case "$a" in */third_party/wasmtime/lib/libwasmtime.a | third_party/wasmtime/lib/libwasmtime.a) comp=wasmtime ;; esac
+    if prepared "$a" sofel libsofel_capi.a; then comp=sofel; fi
+    if prepared "$a" emet libemet.a; then comp=emet; fi
   fi
   if [ -z "$comp" ] && [ -s "$TMP/apk" ]; then
     owner=$(apk_owner "$a")

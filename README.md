@@ -191,9 +191,9 @@ wasmtime の版を上げるブランチを worktree から push するときは�
 
 | ライブラリ | バージョン |
 |---|---|
-| emet | コミット 6e4a76a6 |
-| mimoid | コミット 840acc99 |
-| sofel | v1.0.0-rc4 |
+| emet | コミット db777fda |
+| mimoid | コミット 624c92b9 |
+| sofel | v1.0.0-rc6 の後のコミット aa174521 |
 | wasmtime | 50.0.1 |
 | zlib | 1.3.2 |
 | hyph-utf8（欧文の八つの言語のハイフネーションのパターン） | コミット 5684c0f |
@@ -927,8 +927,9 @@ step を一つも走らせずに取り消されたジョブは、ジョブの一
 
 #### リリースのワークフロー（release.yml）
 
-`.github/workflows/release.yml` は、`v` で始まるタグの push と `workflow_dispatch` で動く（[docs/adr/0004](./docs/adr/0004-binary-distribution-and-release.md)）。
+`.github/workflows/release.yml` は、`v` で始まるタグの push、`workflow_dispatch`、週に一度の `schedule`（月曜の 15:17 UTC）で動く（[docs/adr/0004](./docs/adr/0004-binary-distribution-and-release.md)、[root ADR 0781](./docs/adr/0781-restore-the-release-workflow.md)）。
 `workflow_dispatch` では、配布物を作って検査し、そのコミットのリリースノートを書くところまでを行い、リリースは作らない。
+`schedule` では、`main` の配布物を作って検査し、`ci`、`determinism`、`notes`、`release` は走らせない。
 リリースノートを書く AI の API キーは、リポジトリの秘密情報 `ANTHROPIC_API_KEY` に置く。
 
 - `ci`：`ci.yml` を再利用可能なワークフローとして呼ぶ。

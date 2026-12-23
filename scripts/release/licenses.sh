@@ -8,7 +8,7 @@
 #
 # --wasm writes them for the archive of golem.wasm (docs/adr/0199,
 # docs/adr/0202): the packages that exe:golem-wasm of golem-wasm depends on
-# in the plan of cabal.project.wasm, the wasm GHC and its RTS, sofel,
+# in the plan of cabal.project.wasm, the wasm GHC and its RTS, sofel, emet, mimoid,
 # hyph-utf8, GMP, and licenses/wasi-sdk/ of the repository (the
 # wasi-libc, libc++, libc++abi, compiler-rt and libffi-wasm of the
 # toolchain of scripts/fetch-ghc-wasm.sh, whose wasi-sdk must be the one
@@ -42,7 +42,9 @@
 #   apk:<origin> the license files of the Alpine package from APK_LICENSES,
 #                or from licenses/alpine/<origin>/ of the repository
 #   compiler-rt  the license of LLVM (Apache-2.0 WITH LLVM-exception)
-# The sofel distribution and the Rust runtime it links, hyph-utf8,
+# The sofel distribution and the Rust runtime it links, emet with the
+# Unicode data and the Rust runtime in it, mimoid, which emet links
+# (docs/adr/0781), hyph-utf8,
 # the notices of
 # golem-unicode (the ISC license of libgrapheme, whose implementation it
 # follows, and the Unicode License of the Unicode data of its tables;
@@ -53,6 +55,8 @@
 # Environment:
 #   GOLEM_ROOT        the repository (default: two directories up)
 #   SOFEL_ROOT        the prepared archive for this target (default: fetch-sofel.sh --path)
+#   EMET_ROOT         the prepared directory of emet for this target, made with
+#                     GOLEM_EMET_LICENSES=1 (default: fetch-emet.sh --path)
 #   LINK_MAP          the link map of golem (required)
 #   CABAL_PACKAGES    the Hackage package cache (default: from cabal path)
 #   GHC_VERSION       default 9.10.3 (with --wasm, the version of the wasm GHC)
@@ -316,6 +320,11 @@ if [ -z "${EMET_ROOT:-}" ]; then
   fi
 fi
 copy "$EMET_ROOT/LICENSE" emet
+copy "$EMET_ROOT/Unicode-LICENSE.txt" emet
+copy "$EMET_ROOT/rust/COPYRIGHT-library.html" emet/rust
+[ -n "$(find "$EMET_ROOT/rust/licenses" -type f 2>/dev/null | head -n 1)" ] ||
+  fail "no license files in $EMET_ROOT/rust/licenses"
+cp -R "$EMET_ROOT/rust/licenses" "$OUT/emet/rust/"
 copy "$EMET_ROOT/mimoid-LICENSE" mimoid
 # the hyphenation patterns of hyph-utf8, one directory a language (docs/adr/0276)
 for l in $HYPH_LANGUAGES; do
@@ -458,6 +467,10 @@ done
   line '' "17.0.0 data of its tables (UNICODE-LICENSE)"
   line sofel/ 'sofel, its third-party notices, and the Rust runtime'
   line '' 'used by its static library'
+  line emet/ 'emet (LICENSE), the Unicode 17.0.0 data of its case'
+  line '' 'folding table (Unicode-LICENSE.txt), and the Rust'
+  line '' 'runtime used by its static library (rust/)'
+  line mimoid/ 'mimoid, which the static library of emet contains'
   if [ -d "$OUT/wasmtime" ]; then
     line wasmtime/ 'the wasmtime C API (LICENSE), and the Rust crates'
     line '' 'and the Rust standard library in it (MANIFEST.tsv,'

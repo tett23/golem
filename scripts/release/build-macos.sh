@@ -23,6 +23,7 @@ MACOSX_DEPLOYMENT_TARGET=14.0
 export MACOSX_DEPLOYMENT_TARGET
 sh scripts/fetch-wasmtime.sh
 GOLEM_SOFEL_LICENSES=1 sh scripts/fetch-sofel.sh
+GOLEM_EMET_LICENSES=1 sh scripts/fetch-emet.sh
 # the link map of golem (docs/adr/0007), in cabal.project.local as
 # fetch-wasmtime.sh writes
 mkdir -p dist

@@ -1,6 +1,6 @@
 # ADR 0716: 『蟹工船』と『テンペスト』を samples に移し、見本の本の PDF を zip にしてリリースに添える
 
-Status: accepted
+Status: superseded [{"by":["docs/adr/0781-restore-the-release-workflow.md"],"part":"不変条件の I4 のうち、一覧の食い違いの判定"},{"by":["docs/adr/0781-restore-the-release-workflow.md"],"part":"見本の本の一覧（`samples/books-excluded.tsv` を足し、`monet-catalog` を zip から外す）"}]
 
 ## 文脈
 

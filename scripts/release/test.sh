@@ -1109,6 +1109,25 @@ gnu_map "$GHCLIB/rts-1.0.2/libCffi.a(ffi.o)" >"$LC/gnu-cffi.map"
 run link_components "$LC/gnu-cffi.map"
 expect "link-components: libCffi.a of GHC" 0
 if grep -q "^ghc-libffi	$GHCLIB/rts-1.0.2/libCffi.a" "$WORK/out"; then ok; else ng "link-components: libCffi.a is ghc-libffi"; fi
+# sofel and emet, prepared per target by fetch-sofel.sh and fetch-emet.sh
+# (root ADR 0781 I1)
+R781_MUSL=x86_64-unknown-linux-musl
+R781_SOFEL=$LC/root/third_party/sofel/$R781_MUSL/lib/libsofel_capi.a
+R781_EMET=$LC/root/third_party/emet/$R781_MUSL/lib/libemet.a
+gnu_map "$R781_SOFEL(sofel-1.rcgu.o)" "$R781_EMET(emet-1.rcgu.o)" "$R781_SOFEL(sofel-2.rcgu.o)" >"$LC/gnu-rust.map"
+run link_components "$LC/gnu-rust.map"
+expect "root ADR 0781 I1: sofel and emet in a map of GNU ld" 0
+if [ "$(grep -c '^sofel	' "$WORK/out")" = 1 ] && [ "$(grep -c '^emet	' "$WORK/out")" = 1 ] &&
+  grep -qx "sofel	$R781_SOFEL" "$WORK/out" && grep -qx "emet	$R781_EMET" "$WORK/out"; then ok; else ng "root ADR 0781 I1: one line for sofel and one for emet in a map of GNU ld"; fi
+# the same names anywhere else have no component
+for r781_a in "$LC/elsewhere/libemet.a" "$LC/elsewhere/libsofel_capi.a" "$LC/root/third_party/emet/lib/libemet.a" \
+  "$LC/root/third_party/emet/a/b/lib/libemet.a" "$LC/root/third_party/sofel/$R781_MUSL/lib/libemet.a" \
+  "$LC/root/third_party/emet/$R781_MUSL/lib/libsofel_capi.a"; do
+  gnu_map "$r781_a(x.o)" >"$LC/gnu-rust-elsewhere.map"
+  run link_components "$LC/gnu-rust-elsewhere.map"
+  expect "root ADR 0781 I1: ${r781_a#"$LC"/} has no component" 1
+  if grep -qxF "  $r781_a" "$WORK/err"; then ok; else ng "root ADR 0781 I1: ${r781_a#"$LC"/} is named on stderr"; fi
+done
 mkdir -p "$LC/elsewhere"
 : >"$LC/elsewhere/libCffi.a"
 gnu_map "$LC/elsewhere/libCffi.a(ffi.o)" >"$LC/gnu-cffi-elsewhere.map"
@@ -1172,6 +1191,15 @@ ld64_map "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xct
 run link_components "$LC/ld64-rt.map"
 expect "link-components: ld64 with compiler-rt" 0
 if [ "$(cut -f1 "$WORK/out" | tr '\n' ' ')" = "haskell ghc gmp wasmtime compiler-rt " ]; then ok; else ng "link-components: compiler-rt"; fi
+R781_MAC=$LC/root/third_party
+ld64_map "$R781_MAC/sofel/aarch64-apple-darwin/lib/libsofel_capi.a[13](sofel-1.rcgu.o)" "$R781_MAC/emet/aarch64-apple-darwin/lib/libemet.a[14](emet-1.rcgu.o)" >"$LC/ld64-rust.map"
+run link_components "$LC/ld64-rust.map"
+expect "root ADR 0781 I1: sofel and emet in a map of ld64" 0
+if [ "$(cut -f1 "$WORK/out" | tr '\n' ' ')" = "haskell ghc gmp wasmtime sofel emet " ]; then ok; else ng "root ADR 0781 I1: one line for sofel and one for emet in a map of ld64"; fi
+ld64_map "$LC/elsewhere/libemet.a[13](emet-1.rcgu.o)" >"$LC/ld64-rust-elsewhere.map"
+run link_components "$LC/ld64-rust-elsewhere.map"
+expect "root ADR 0781 I1: libemet.a outside third_party/ in a map of ld64" 1
+if grep -qxF "  $LC/elsewhere/libemet.a" "$WORK/err"; then ok; else ng "root ADR 0781 I1: libemet.a outside third_party/ is named on stderr"; fi
 run link_components "$LC/ld64-rt.map" --apk
 if [ "$CODE" = 0 ] && [ ! -s "$WORK/out" ]; then ok; else ng "link-components: --apk on macOS is empty"; fi
 run link_components "$LC/gnu.map" --apk
@@ -1281,13 +1309,42 @@ printf '0 T __RNvCs6h3VoTfJ7Jy_8wasmtime3foo\n0 T __RNvCsairsClScZ4T_4ring3bar\n
 printf '/index.crates.io-1949cf8c6b5b557f/ring-0.17.14/src/lib.rs\n/index.crates.io-1949cf8c6b5b557f/rustls-webpki-0.103.13/src/lib.rs\nrustc version 1.98.0 (88d9e12ae 2026-08-18)\n' >"$L/strings"
 printf '__.SYMDEF\n0123456789abcdef-aes_nohw.o\nwasmtime-1.wasmtime.2-cgu.0.rcgu.o\n' >"$L/ar"
 LINKMAP=$LC/gnu.map
+# the documents of the prepared directory of emet (root ADR 0781)
+EMET_DOCS="LICENSE Unicode-LICENSE.txt mimoid-LICENSE rust/COPYRIGHT-library.html rust/licenses/MIT.txt rust/licenses/Apache-2.0.txt"
+emet_docs() {
+  rm -rf "${L:?}/emet"
+  mkdir -p "$L/emet/rust/licenses"
+  for f in $EMET_DOCS; do echo "emet $f" >"$L/emet/$f"; done
+}
+emet_docs
+# every_directory_listed: each directory at the top of the output has an
+# item of the README that starts with its name (root ADR 0781 I2)
+every_directory_listed() {
+  [ -f "$L/out/README" ] || return 1
+  for d in "$L/out"/*/; do
+    d=$(basename "$d")
+    grep -qF "  $d/" "$L/out/README" || { echo "  no item for $d/"; return 1; }
+  done
+}
+# emet_doc_missing NAME CMD: CMD fails without any one of the documents of
+# emet (root ADR 0781 I3)
+emet_doc_missing() {
+  for m in LICENSE Unicode-LICENSE.txt mimoid-LICENSE rust/COPYRIGHT-library.html rust/licenses "rust/licenses/*"; do
+    emet_docs
+    case $m in
+      'rust/licenses/*') rm -f "$L/emet/rust/licenses"/* ;;
+      *) rm -rf "${L:?}/emet/$m" ;;
+    esac
+    rm -rf "${L:?}/out"
+    run "$2"
+    if [ "$CODE" -ne 0 ] && grep -qF "$L/emet/${m%/\*}" "$WORK/err"; then ok; else ng "root ADR 0781 I3: $1 fails without $m of emet, and names it (exit code $CODE)"; fi
+  done
+  emet_docs
+}
 licenses() {
-  mkdir -p "$L/emet"
-  echo emet >"$L/emet/LICENSE"
-  echo mimoid >"$L/emet/mimoid-LICENSE"
   EMET_ROOT="$L/emet" SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$L/ghcdoc" GHC_VERSION=9.10.3 \
     GMP_SOURCE="$L/gmp/gmp-6.3.0.tar.xz" GMP_VERSION=6.3.0 \
-    LINK_MAP="$LINKMAP" GHC_LIBDIR="$LC/ghc/lib" APK_DB="$LC/installed" APK_ROOT="$SYS" APK_LICENSES="$L/apklic" \
+    LINK_MAP="$LINKMAP" GHC_LIBDIR="$LC/ghc/lib" APK_DB="${APKDB:-$LC/installed}" APK_ROOT="$SYS" APK_LICENSES="$L/apklic" \
     WASMTIME_NM="$L/nm" WASMTIME_STRINGS="$L/strings" WASMTIME_AR="$L/ar" \
     sh "$HERE/licenses.sh" "$L/plan.json" "$L/out" v0.1.0
 }
@@ -1304,6 +1361,12 @@ for f in README LICENSE-golem haskell/foo-1.0/LICENSE haskell/bar-2.1/license.md
 done
 if grep -q 'copyright © 2026 The FreeType Project' "$L/out/README" && grep -q 'GNU MP 6.3.0' "$L/out/README" &&
   grep -q 'https://github.com/tett23/golem/tree/v0.1.0' "$L/out/README"; then ok; else ng "licenses: README"; fi
+for f in emet/LICENSE emet/Unicode-LICENSE.txt emet/rust/COPYRIGHT-library.html emet/rust/licenses/MIT.txt mimoid/mimoid-LICENSE; do
+  if [ -f "$L/out/$f" ]; then ok; else ng "root ADR 0781 I3: licenses writes $f"; fi
+done
+if every_directory_listed; then ok; else ng "root ADR 0781 I2: the README of licenses lists every directory"; fi
+if grep -q '^  emet/ ' "$L/out/README" && grep -q '^  mimoid/ ' "$L/out/README"; then ok; else ng "root ADR 0781 I2: the README of licenses has emet/ and mimoid/"; fi
+emet_doc_missing licenses licenses
 for d in golem-cli-0.1.0 golem-driver-0.1.0 happy-2.2 testonly-1.0 setuponly-1.0; do
   if [ -e "$L/out/haskell/$d" ]; then ng "licenses: $d is skipped"; else ok; fi
 done
@@ -1374,6 +1437,30 @@ expect "licenses: licenses/alpine of the version" 0
 if [ -f "$L/out/libffi/LICENSE" ] && [ ! -e "$L/out/libffi/VERSION" ]; then ok; else ng "licenses: licenses/alpine is copied"; fi
 rm -rf "${L:?}/out" "${L:?}/root/licenses/alpine/libffi"
 mv "$L/apklic-libffi" "$L/apklic/libffi"
+
+# ncurses, which haskeline and terminfo of GHC link for golem repl: Alpine
+# has no license document in ncurses-doc, so the document of the repository
+# is used, for the version linked (root ADR 0781 A3)
+rm -rf "${L:?}/root/licenses/alpine/ncurses"
+cp -R "$HERE/../../licenses/alpine/ncurses" "$L/root/licenses/alpine/ncurses" 2>/dev/null || :
+ncurses_installed() { # ncurses_installed VERSION: an apk database with ncurses-static VERSION
+  cat "$LC/installed"
+  printf '\nP:ncurses-static\nV:%s\no:ncurses\nL:X11\nF:usr/lib\nR:libncursesw.a\n' "$1"
+}
+LINKMAP=$LC/gnu-ncurses.map
+APKDB=$LC/installed-ncurses
+ncurses_installed 6.6_p20260516-r0 >"$APKDB"
+run licenses
+expect "root ADR 0781 A3: licenses with ncurses of Alpine linked" 0
+if grep -q 'Thomas E. Dickey' "$L/out/ncurses/COPYING" 2>/dev/null && [ ! -e "$L/out/ncurses/VERSION" ]; then ok; else ng "root ADR 0781 A3: ncurses/COPYING is written, VERSION is not"; fi
+if every_directory_listed && grep -q 'ncurses-static 6.6_p20260516-r0 (X11)' "$L/out/README"; then ok; else ng "root ADR 0781 A3: the README of licenses lists ncurses"; fi
+rm -rf "${L:?}/out"
+ncurses_installed 6.6_p20270101-r0 >"$APKDB"
+relicense
+expect "root ADR 0781 A3: licenses with another version of ncurses linked" 1
+if grep -q 'licenses/alpine/ncurses is of 6.6_p20260516' "$WORK/err"; then ok; else ng "root ADR 0781 A3: the version of ncurses is named"; fi
+LINKMAP=$LC/gnu.map
+APKDB=
 
 cp "$L/nm" "$L/nm.orig"
 echo '0 T __RNvCsz_8left_pad3pad' >>"$L/nm"
@@ -1447,9 +1534,6 @@ cat >"$LW/plan.json" <<'JSON'
 ]}
 JSON
 licenses_wasm() {
-  mkdir -p "$L/emet"
-  echo emet >"$L/emet/LICENSE"
-  echo mimoid >"$L/emet/mimoid-LICENSE"
   EMET_ROOT="$L/emet" SOFEL_ROOT="$L/sofel" GOLEM_ROOT="$L/root" CABAL_PACKAGES="$L/packages" GHC_DOCDIR="$LW/ghcdoc" GHC_VERSION=9.10.3.20260731 \
     GMP_SOURCE="$L/gmp/gmp-6.3.0.tar.xz" GMP_VERSION=6.3.0 SOURCE_REPOS="$L/root/dist-wasm/src" \
     sh "$HERE/licenses.sh" --wasm "$LW/plan.json" "$L/out" v0.1.0
@@ -1472,10 +1556,16 @@ if grep -q 'commit: 6ef2791ca41b397a3e36c868ad3e66a0d09f19b2' "$L/out/haskell/cb
 if grep -q 'https://hackage.haskell.org/package/skylighting-0.15/skylighting-0.15.tar.gz' "$L/out/haskell/skylighting-0.15/SOURCE"; then ok; else ng "licenses --wasm: the archive of skylighting"; fi
 if grep -q '^golem.wasm is distributed under the MIT License' "$L/out/README" && grep -q 'golem.wasm links GNU MP 6.3.0' "$L/out/README" &&
   grep -q 'wasi-sdk/wasi-libc/' "$L/out/README"; then ok; else ng "licenses --wasm: README"; fi
+for f in emet/LICENSE emet/Unicode-LICENSE.txt emet/rust/COPYRIGHT-library.html emet/rust/licenses/MIT.txt mimoid/mimoid-LICENSE; do
+  if [ -f "$L/out/$f" ]; then ok; else ng "root ADR 0781 I3: licenses --wasm writes $f"; fi
+done
+if every_directory_listed; then ok; else ng "root ADR 0781 I2: the README of licenses --wasm lists every directory"; fi
+if grep -q '^  emet/ ' "$L/out/README" && grep -q '^  mimoid/ ' "$L/out/README"; then ok; else ng "root ADR 0781 I2: the README of licenses --wasm has emet/ and mimoid/"; fi
 for d in golem-wasm-0.1.0 golem-driver-0.1.0 happy-2.2 rts-1.0.2 wasmtime musl compiler-rt; do
   if [ -e "$L/out/haskell/$d" ] || [ -e "$L/out/$d" ]; then ng "licenses --wasm: no $d"; else ok; fi
 done
 if [ -e "$L/out/wasi-sdk/README.md" ] || [ -e "$L/out/wasi-sdk/VERSION" ]; then ng "licenses --wasm: only the licenses of licenses/wasi-sdk/"; else ok; fi
+emet_doc_missing "licenses --wasm" licenses_wasm
 rm -rf "${L:?}/out"
 echo 20250101T000000/wasi-sdk.tar.gz >"$L/root/licenses/wasi-sdk/VERSION"
 run licenses_wasm
@@ -1591,6 +1681,13 @@ for f in $EDITOR_FILES tree-sitter-emet/test/corpus/blocks.txt; do
   printf '%s\n' "$f" >"$PK/root/tools/editors/$f"
 done
 printf 'v99.0.0\n' >"$PK/root/third_party/wasmtime/VERSION"
+# the prepared directories of sofel and emet, whose VERSION goes to
+# BUILDINFO (root ADR 0781)
+for n in sofel emet; do
+  mkdir -p "$PK/root/third_party/$n/target"
+  printf '%s-pins 1234 target\n' "$n" >"$PK/root/third_party/$n/target/VERSION"
+  fake "$PK/root/scripts" "fetch-$n.sh" "[ \"\$*\" = --path ] && echo \"$PK/root/third_party/$n/target\""
+done
 : >"$PK/root/dist-newstyle/cache/plan.json"
 # licenses.sh PLAN OUTDIR TAG writes the README of OUTDIR
 fake "$PK/root/scripts/release" licenses.sh 'mkdir -p "$2" && printf "licenses of %s\n" "$3" >"$2/README"'
@@ -1621,6 +1718,8 @@ if [ ! -e "$PK/x/golem-v1.2.3-linux-x86_64/share/golem/editors/tree-sitter-emet/
 if grep -qx 'commit: 0123456789abcdef0123456789abcdef01234567' "$PK/x/golem-v1.2.3-linux-x86_64/BUILDINFO" 2>/dev/null &&
   grep -qx 'gmp: 6.3.0' "$PK/x/golem-v1.2.3-linux-x86_64/BUILDINFO" &&
   grep -qx 'wasmtime: v99.0.0' "$PK/x/golem-v1.2.3-linux-x86_64/BUILDINFO"; then ok; else ng "package: BUILDINFO"; fi
+if grep -qx 'sofel: sofel-pins 1234 target' "$PK/x/golem-v1.2.3-linux-x86_64/BUILDINFO" 2>/dev/null &&
+  grep -qx 'emet: emet-pins 1234 target' "$PK/x/golem-v1.2.3-linux-x86_64/BUILDINFO"; then ok; else ng "root ADR 0781 A4: BUILDINFO has the VERSION of sofel and of emet"; fi
 if [ "$(cat "$A.sha256" 2>/dev/null)" = "$(sha "$A")  golem-v1.2.3-linux-x86_64.tar.gz" ]; then ok; else ng "package: the .sha256 is that of the archive"; fi
 if [ ! -e "$PK/out/golem-v1.2.3-linux-x86_64" ]; then ok; else ng "package: the stage is removed"; fi
 run sh "$PK/root/scripts/release/package.sh" v1.2.3 linux-x86_64 "$PK/golem.bin"
@@ -1780,6 +1879,7 @@ cp "$HERE/build-macos.sh" "$BM/root/scripts/release/build-macos.sh"
 : >"$BM/root/third_party/wasmtime/lib/libwasmtime.a"
 fake "$BM/root/scripts" fetch-wasmtime.sh "echo fetch-wasmtime >>\"$BM/calls\""
 fake "$BM/root/scripts" fetch-sofel.sh "echo \"fetch-sofel \$GOLEM_SOFEL_LICENSES\" >>\"$BM/calls\""
+fake "$BM/root/scripts" fetch-emet.sh "echo \"fetch-emet \$GOLEM_EMET_LICENSES\" >>\"$BM/calls\""
 fake "$BM/root/scripts/release" gmp-version.sh "echo gmp-version >>\"$BM/calls\"; echo 6.3.0"
 fake "$BM/root/scripts/release" fetch-gmp.sh "echo \"fetch-gmp \$*\" >>\"$BM/calls\""
 fake "$BM/root/scripts/release" package.sh "echo \"package \$1 \$2 \$3 \$4 \$GMP_VERSION \${GMP_SOURCE##*/} \${LINK_MAP##*/}\" >>\"$BM/calls\""
@@ -1798,11 +1898,12 @@ run build_macos v1.2.3 macos-arm64
 expect "build-macos: the steps run" 0
 if [ "$(cat "$BM/calls" 2>/dev/null)" = "fetch-wasmtime
 fetch-sofel 1
+fetch-emet 1
 cabal build exe:golem
 gmp-version
 fetch-gmp 6.3.0 dist
 package v1.2.3 macos-arm64 /bin/golem dist 6.3.0 gmp-6.3.0.tar.xz golem.map" ]; then ok; else
-  ng "root ADR 0581 A3: build-macos prepares sofel and its licences before building and packaging"
+  ng "root ADR 0581 A3, root ADR 0781 I4: build-macos prepares sofel, emet and their licences before building and packaging"
   sed 's/^/  calls: /' "$BM/calls" 2>/dev/null
 fi
 if grep -qF -- "-optl-Wl,-map,$BM/root/dist/golem.map" "$BM/root/cabal.project.local"; then ok; else ng "build-macos: the link map is asked for in cabal.project.local"; fi
@@ -1878,6 +1979,8 @@ CW_DOCS="ghc/LICENSE haskell/base-4.20.2.0/LICENSE haskell/ghc-prim-0.12.0/LICEN
 golem-unicode/LICENSE-libgrapheme golem-unicode/UNICODE-LICENSE
 haskell/ghc-internal-9.1003.0/LICENSE sofel/LICENSE sofel/THIRD_PARTY_NOTICES.md
 sofel/rust/COPYRIGHT-library.html sofel/rust/licenses/MIT.txt sofel/rust/licenses/Apache-2.0.txt
+emet/LICENSE emet/Unicode-LICENSE.txt emet/rust/COPYRIGHT-library.html emet/rust/licenses/MIT.txt
+emet/rust/licenses/Apache-2.0.txt mimoid/mimoid-LICENSE
 hyph-en-us/LICENSE-hyph-en-us.txt hyph-en-gb/LICENSE-hyph-en-gb.txt hyph-fr/LICENSE-hyph-fr.txt
 hyph-de-1996/LICENSE-hyph-de-1996.txt hyph-es/LICENSE-hyph-es.txt hyph-it/LICENSE-hyph-it.txt
 hyph-pt/LICENSE-hyph-pt.txt hyph-nl/LICENSE-hyph-nl.txt haskell/zlib-clib-1.3.2/LICENSE wasi-sdk/wasi-libc/COPYRIGHT-musl
@@ -2166,21 +2269,97 @@ case $(sb_readme) in
   *) ng "root ADR 0716 I3: the README follows the order of the rows of books.tsv" ;;
 esac
 
-# a row without manifest.toml; a manifest.toml without a row
+# the two lists against the directories (root ADR 0781 I5, which replaces
+# this part of root ADR 0716 I4)
+
+# sb_dir PATH...: a book that is in neither list
+sb_dir() {
+  for p in "$@"; do
+    mkdir -p "$SB/samples/$p"
+    : >"$SB/samples/$p/manifest.toml"
+    printf 'ok\n' >"$SB/samples/$p/behaviour"
+    printf '%s\n' "$p" >"$SB/samples/$p/name"
+  done
+}
+# sb_exclude PATH...: samples/books-excluded.tsv with those rows
+sb_exclude() {
+  printf 'path\treason\n' >"$SB/samples/books-excluded.tsv"
+  for p in "$@"; do printf '%s\t%s を除く理由。\n' "$p" "$p" >>"$SB/samples/books-excluded.tsv"; done
+}
+# sb_differs NAME PATH: the build, the build with --keep-going and --check
+# end with 1, name PATH on stderr, and make no zip
+sb_differs() {
+  for how in build --keep-going --check; do
+    case $how in
+      build) sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out" ;;
+      --keep-going) sb --keep-going "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out" ;;
+      --check) sb --check "$SB/samples" ;;
+    esac
+    expect "root ADR 0781 I5: $1 fails ($how)" 1
+    if grep -q "^sample-books: $2 " "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0781 I5: $1: $2 is on stderr, and no zip ($how)"; fi
+  done
+}
+# sb_agrees NAME ENTRIES: --check says nothing and ends with 0, and the
+# build makes a zip with ENTRIES besides the README
+sb_agrees() {
+  sb --check "$SB/samples"
+  expect "root ADR 0781 I5: $1 (--check)" 0 ""
+  if [ ! -s "$WORK/err" ] && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0781 I5: $1: --check writes nothing"; fi
+  sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+  expect "root ADR 0781 I5: $1" 0
+  if [ "$(sb_entries 2>/dev/null | sed -e 's|^golem-samples-v9.9.9/||' -e '/^README\.md$/d' | tr '\n' ' ')" = "$2" ]; then ok; else ng "root ADR 0781 I5: $1: the PDFs of the zip ($(sb_entries 2>/dev/null | tr '\n' ' '))"; fi
+}
+sb_tree one:ok a/b:ok
+sb_agrees "no list of the excluded, and a row for every book" "a-b.pdf one.pdf "
 sb_tree one:ok
 printf 'ghost\tG\tC。\tK。\n' >>"$SB/samples/books.tsv"
-sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
-expect "root ADR 0716 I4: a row of books.tsv without manifest.toml fails" 1
-if grep -q 'ghost' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the path of the row is on stderr, and no zip"; fi
+sb_differs "a row of books.tsv without manifest.toml" ghost
 sb_tree one:ok
-mkdir -p "$SB/samples/stray"
-: >"$SB/samples/stray/manifest.toml"
-sb "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
-expect "root ADR 0716 I4: a manifest.toml without a row fails" 1
-if grep -q 'stray' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: the directory without a row is on stderr, and no zip"; fi
-sb --keep-going "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
-expect "root ADR 0716 I4: --keep-going with a list that differs fails" 1
-if grep -q 'stray' "$WORK/err" && [ ! -e "$SBZ" ]; then ok; else ng "root ADR 0716 I4: --keep-going makes no zip when the list differs"; fi
+sb_dir a
+sb_differs "a book in neither list" a
+sb_tree one:ok
+sb_dir a/b
+sb_exclude a
+sb_agrees "a book under an excluded directory" "one.pdf "
+sb_tree
+sb_dir a a/b
+sb_exclude a
+sb_agrees "an excluded book and a book under it, and no other book" ""
+sb_tree a/b:ok
+sb_dir a a/c
+sb_exclude a
+sb_agrees "a book with a row under an excluded directory" "a-b.pdf "
+sb_tree one:ok
+sb_dir a ab
+sb_exclude a
+sb_differs "a book whose path only starts with an excluded path" ab
+if grep -q '^sample-books: a ' "$WORK/err"; then ng "root ADR 0781 I5: the excluded path itself is not named"; else ok; fi
+sb_tree one:ok a:ok
+sb_exclude a
+sb_differs "a path in both lists" a
+sb_tree one:ok
+sb_exclude x
+sb_differs "an excluded path without a directory" x
+# the form of the list of the excluded
+sb_tree one:ok
+printf 'path\twhy\n' >"$SB/samples/books-excluded.tsv"
+sb --check "$SB/samples"
+expect "root ADR 0781 I5: books-excluded.tsv with other columns fails" 1
+sb_tree one:ok
+sb_dir a
+printf 'path\treason\na\n' >"$SB/samples/books-excluded.tsv"
+sb --check "$SB/samples"
+expect "root ADR 0781 I5: a row of books-excluded.tsv without a reason fails" 1
+# --check runs no preparing script
+sb_tree one:ok
+printf 'touch "%s"\n' "$SB/check-prepared" >"$SB/samples/one/prepare.sh"
+sb --check "$SB/samples"
+expect "root ADR 0781 I5: --check with a preparing script" 0 ""
+if [ ! -e "$SB/check-prepared" ] && [ ! -e "$SB/samples/one/build" ]; then ok; else ng "root ADR 0781 I5: --check runs neither the preparing scripts nor golem"; fi
+# the lists of the repository
+sb --check "$HERE/../../samples"
+expect "root ADR 0781 A2: the lists of samples/ agree with its directories" 0 ""
+if [ ! -s "$WORK/err" ]; then ok; else ng "root ADR 0781 A2: the lists of samples/"; sed 's/^/  /' "$WORK/err"; fi
 
 # the preparing scripts run, in the order of their paths
 sb_tree one:ok
@@ -2256,6 +2435,12 @@ sb "$SB/samples" "$SB/bin/golem" v9.9.9
 expect "root ADR 0716: three arguments are a usage error" 2
 sb --keep-going
 expect "root ADR 0716: --keep-going alone is a usage error" 2
+sb --check
+expect "root ADR 0781: --check alone is a usage error" 2
+sb --check "$SB/samples" "$SB/bin/golem" v9.9.9 "$SB/out"
+expect "root ADR 0781: --check with the arguments of the build is a usage error" 2
+sb --check "$SB/none"
+expect "root ADR 0781: --check of no directory is a usage error" 2
 
 run sh "$HERE/test-product-manifest.sh"
 expect "root ADR 0672: product manifest and example self-tests" 0

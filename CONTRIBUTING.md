@@ -487,16 +487,18 @@ CI の `textlint` ジョブ（`docs.yml`）も同じスクリプトを走らせ�
 1. セキュリティ監査をする（[docs/adr/0035](./docs/adr/0035-security-hardening.md)）。プレリリース（`rc` などの識別子が付くタグ）を含め、`v` で始まるタグのリリースのたびに行う。前の監査からの変更を中心に、信頼できない入力（原稿、TOML、画像、フォント、CSL-JSON、プラグイン、シンボリックリンク）と CI のワークフローを調べる。結果は `docs/audits/<日付>-security-audit.md` に日本語で記録し、プルリクエストで `main` に入れる。記録はコミットしたあとは変更しない。見つかった問題は、失敗するテストを先に書いてから直す。仕様を変える修正には ADR を書く。監査の記録と修正が `main` に入るまで、タグを付けない。
 2. バージョンを上げるプルリクエストを作る。リポジトリの根の `VERSION` を新しいバージョン（例：`0.1.0-rc1`）に書き換え、識別子を除いた `X.Y.Z` を全パッケージの cabal ファイルの `version` に書く。CI の `release-scripts` ジョブが、二つの一致を検査する。`VERSION` を書き換えた後に `sh scripts/gen-embedded.sh` を走らせ、生成し直した `modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` も同じプルリクエストに入れる（[docs/adr/0203](./docs/adr/0203-generated-modules-instead-of-template-haskell-in-golem-driver.md)）。
 3. プルリクエストを `main` にマージする。
-4. マージしたコミットに、`v` に `VERSION` の内容を続けたタグ（例：`v0.1.0-rc1`）を付けて push する。タグと `VERSION` が一致しないとき、タグのコミットが `main` に含まれないときは、ワークフローの `version` ジョブが失敗し、リリースは作られない。
-5. `.github/workflows/release.yml` が、配布物を作って検査し、下書きのリリースを作る。プレリリースのタグでは、プレリリースの印が付く。
+4. マージしたコミットで、`.github/workflows/release.yml` の `workflow_dispatch` の実行が成功したことを確かめる（[root ADR 0781](./docs/adr/0781-restore-the-release-workflow.md)）。`gh workflow run release.yml --ref <ブランチ>` で、そのコミットを指すブランチから起動し、`gh run view <実行の ID> --json headSha,conclusion` で、`headSha` がそのコミットで、`conclusion` が `success` であることを見る。週に一度の `schedule` の実行は、`ci` と `determinism` を省くので、代わりにはならない。成功するまで、タグを付けない。
+5. 確かめたコミットに、`v` に `VERSION` の内容を続けたタグ（例：`v0.1.0-rc1`）を付けて push する。タグと `VERSION` が一致しないとき、タグのコミットが `main` に含まれないときは、ワークフローの `version` ジョブが失敗し、リリースは作られない。
+6. `.github/workflows/release.yml` が、配布物を作って検査し、下書きのリリースを作る。プレリリースのタグでは、プレリリースの印が付く。
    ジョブ `wasm` は、`golem.wasm` のアーカイブを作った直後に `scripts/release/check-wasm-archive.sh` でライセンスの文書と `.sha256` を確かめる。`workflow_dispatch` でも走る（[docs/adr/0230](./docs/adr/0230-check-the-release-workflow-and-ci-history-by-scripts.md)）。
    `release` ジョブは、下書きのリリースを作った後に、上げたアーカイブのそれぞれに `gh attestation verify` を走らせ、下書きの `SHA256SUMS` で `dist/` のファイルと照らす（[docs/adr/0230](./docs/adr/0230-check-the-release-workflow-and-ci-history-by-scripts.md)）。
-6. 下書きのリリースノートを読む。AI が書いたノートの分類やまとめ方がおかしければ、手で直す。AI の実行か検査に失敗したときは、`## Unsorted` に変更の一覧が残ったノートになるので、分類して書き直す。ワークフローの要約に、失敗の理由が書かれる。
+7. 下書きのリリースノートを読む。AI が書いたノートの分類やまとめ方がおかしければ、手で直す。AI の実行か検査に失敗したときは、`## Unsorted` に変更の一覧が残ったノートになるので、分類して書き直す。ワークフローの要約に、失敗の理由が書かれる。
    v1.0.0 より前のリリースでは、PDF/X-4 の本文リンクのクリック領域を省くことと、ISO 15930-7 の残る未照合事項をノートに書く ([Golem ADR 0350](./docs/adr/0350-omit-page-link-annotations-from-pdf-x-4.md))。
-7. GitHub の Releases の画面で、下書きを公開する。公開の操作はワークフローでは行わない。
+8. GitHub の Releases の画面で、下書きを公開する。公開の操作はワークフローでは行わない。
 
 配布物を作って検査するところまでを試すときは、`gh workflow run release.yml --ref <ブランチ>` で `workflow_dispatch` から起動する。
 このときはリリースを作らない。
+リリースノートを書くジョブ `notes` は走り、AI の API を使う。
 
 タグは次のとおり扱う（[docs/adr/0008](./docs/adr/0008-first-release-verification.md)）。
 

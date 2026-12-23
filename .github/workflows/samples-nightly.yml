@@ -61,7 +61,7 @@ jobs:
           done
           test -n "$RUN" || { echo "no successful run of ci.yml on main has golem-linux-x86_64" >&2; exit 1; }
           echo "ci.yml run $RUN, commit $(gh run view "$RUN" --json headSha --jq .headSha)" | tee -a "$GITHUB_STEP_SUMMARY"
-          gh run download "$RUN" -n golem-linux-x86_64 -D "$RUNNER_TEMP/ci"
+          gh run download "$RUN" -n golem-linux-x86_64 -D "$RUNNER_TEMP/ci/golem-linux-x86_64"
       # every book, even after one fails; the paths of those that fail go
       # to the summary of the run, and the script ends with 1
       - name: The PDFs of the sample books (root ADR 0716)
