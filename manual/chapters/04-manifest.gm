@@ -137,7 +137,7 @@ chapters = [
 出力ごとの数式の扱いは次のとおりです。
 PDF では数式の組版結果を出し、構造要素と代替テキストには展開後の TeX 文字列を入れます。
 HTML と EPUB では MathML Core として出力し、EPUB のパッケージ文書では数式を含む章にだけ [code: properties="mathml"] を付けます。
-プレーンテキストと Markdown では書き手の原文を [code: $…$] で出し、Markdown ではコードの外の数式でない [code: $] を [code: \$] にします。
+プレーンテキストと Markdown では書き手の原文を [code: $…$] で出し、Markdown ではコードの外の数式でない [code: $] を [code: \\$] にします。
 
 [code: tikz] の囲みでは [code: tikzpicture] の中身だけを書き（[code: tikzcd] 環境は全体を書きます）、[code: alt="…"] を必須とし、[code: options="…"] や [code: caption="…"] などの図版属性を指定できます。
 小さい図は [code: \[math alt="…": \\tikz …;\]] で行の中にも置け、上下の位置は引数の [code: baseline] で決めます。
