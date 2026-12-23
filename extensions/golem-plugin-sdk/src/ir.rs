@@ -307,6 +307,9 @@ pub enum Inline {
     /// 52: a displayed formula inside a paragraph, only at the top of
     /// `BlockBody::Paragraph` and `BlockBody::Theorem` (root ADR 0783)
     DisplayMath { span: Span, label: Option<String>, source: String, environment: String, rows: Vec<MathRow> },
+    /// 53: a picture of TikZ in the line, with its alternative text and the
+    /// same body and options as `FigureSource::Tikz` (root ADR 0786)
+    TikzInline { span: Span, alt: String, body: Vec<LocatedText>, options: Option<LocatedText> },
 }
 
 /// The spans the characters of a text map to, one per character.
@@ -400,7 +403,8 @@ impl Inline {
             | Inline::OpenTypeFeatures { span, .. }
             | Inline::FontAxes { span, .. }
             | Inline::MathInline { span, .. }
-            | Inline::DisplayMath { span, .. } => *span,
+            | Inline::DisplayMath { span, .. }
+            | Inline::TikzInline { span, .. } => *span,
         }
     }
 }
@@ -704,6 +708,7 @@ pub fn inline_value(x: &Inline) -> Value {
         }
         Inline::MathInline { span, source, expr } => t(37, span, vec![text(source), math_expr_value(expr)]),
         Inline::DisplayMath { span, label, source, environment, rows } => t(52, span, vec![opt_text(label), math_block_value(source, environment, rows)]),
+        Inline::TikzInline { span, alt, body, options } => t(53, span, vec![text(alt), tikz_source_value(body, options)]),
     }
 }
 
@@ -872,15 +877,20 @@ pub fn located_text_of(v: &Value) -> R<LocatedText> {
 pub fn figure_source_value(src: &FigureSource) -> Value {
     match src {
         FigureSource::File(path) => text(path),
-        FigureSource::Tikz { body, options } => Value::Array(vec![
-            int(0u8),
-            Value::Array(body.iter().map(located_text_value).collect()),
-            match options {
-                Some(opt) => located_text_value(opt),
-                None => Value::Null,
-            },
-        ]),
+        FigureSource::Tikz { body, options } => tikz_source_value(body, options),
     }
+}
+
+/// The lines and the options of a picture of TikZ, of a figure and of a line.
+fn tikz_source_value(body: &[LocatedText], options: &Option<LocatedText>) -> Value {
+    Value::Array(vec![
+        int(0u8),
+        Value::Array(body.iter().map(located_text_value).collect()),
+        match options {
+            Some(opt) => located_text_value(opt),
+            None => Value::Null,
+        },
+    ])
 }
 
 pub fn figure_source_of(v: &Value) -> R<FigureSource> {
@@ -1217,6 +1227,10 @@ pub fn inline_of(v: &Value) -> R<Inline> {
             };
             Inline::DisplayMath { span, label: opt(label, text_of)?, source, environment, rows }
         }
+        (53, [alt, source]) => match figure_source_of(source)? {
+            FigureSource::Tikz { body, options } => Inline::TikzInline { span, alt: text_of(alt)?, body, options },
+            FigureSource::File(_) => return Err(DecodeError::Shape("tikz-source")),
+        },
         _ => return Err(bad()),
     })
 }
@@ -1945,6 +1959,27 @@ mod tests {
         decoded.map_inlines(&mut |xs| xs);
         assert_eq!(decoded, doc);
         assert_eq!(encode(&document_value(&decoded)), bytes);
+    }
+
+    #[test]
+    fn root_adr_0786_i12_round_trip_inline_pictures() {
+        let picture = |body: Vec<LocatedText>, options| Inline::TikzInline { span: sp(0, 40), alt: "図 \u{1f600}".into(), body, options };
+        let lines = vec![
+            LocatedText { span: sp(5, 11), text: "\\fill ".into() },
+            LocatedText { span: sp(12, 30), text: "(0,0) circle (2pt);".into() },
+        ];
+        for one in [
+            picture(lines.clone(), Some(LocatedText { span: sp(2, 4), text: "scale=2".into() })),
+            picture(lines, None),
+            picture(vec![], None),
+        ] {
+            let bytes = encode(&inline_value(&one));
+            assert_eq!(inline_of(&decode(&bytes).unwrap()).unwrap(), one);
+            assert_eq!(one.span(), sp(0, 40));
+        }
+        // the source of a picture is never the path of a file
+        let file = Value::Array(vec![int(53u8), span_value(sp(0, 1)), text("a"), text("a.svg")]);
+        assert!(inline_of(&file).is_err());
     }
 
     #[test]
