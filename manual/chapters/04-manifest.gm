@@ -137,10 +137,10 @@ chapters = [
 出力ごとの数式の扱いは次のとおりです。
 PDF では数式の組版結果を出し、構造要素と代替テキストには展開後の TeX 文字列を入れます。
 HTML と EPUB では MathML Core として出力し、EPUB のパッケージ文書では数式を含む章にだけ [code: properties="mathml"] を付けます。
-プレーンテキストと Markdown では書き手の原文のまま出し、Markdown ではコードの外の数式でない [code: $] を [code: \$] にします。
-プレーンテキストでは書き手の原文を [code: $…$] のまま出します。
+プレーンテキストと Markdown では書き手の原文を [code: $…$] で出し、Markdown ではコードの外の数式でない [code: $] を [code: \$] にします。
 
 [code: tikz] の囲みでは [code: tikzpicture] の中身だけを書き（[code: tikzcd] 環境は全体を書きます）、[code: alt="…"] を必須とし、[code: options="…"] や [code: caption="…"] などの図版属性を指定できます。
+小さい図は [code: \[math alt="…": \\tikz …;\]] で行の中にも置け、上下の位置は引数の [code: baseline] で決めます。
 直線の二重線には [code: double]、[code: double=<スウォッチ名>]、[code: double distance=<長さ>]（既定 [code: 0.6pt]）、[code: tikzcd] の [code: Rightarrow] と [code: equal]（既定間隔は基準数式サイズの 5 分の 1）を使えます。
 [code: tikzcd] の矢印のラベルに [code: ""\{name=U, below\}] のように名前（ASCII 英字始まり、英数字、ハイフン、アンダースコア、[code: r]/[code: l]/[code: u]/[code: d] のみは不可）を付け、別の矢印から [code: from=U] や [code: to=D] で接続できます。
 二重線の制約違反や [code: from]/[code: to] と相対方向の併用は G08812、0 以下の寸法や一致端点は G08816、未定義スウォッチは G08814、未定義ラベル参照は G08817、重複ラベル名は G08822 となります。

@@ -132,6 +132,7 @@ CBOR のインラインのタグ 8 は、中身を文字列なら [code: \[0, ts
 ディスプレイ数式の行と列はマクロ展開前の原稿から分け、マクロが外側の行区切り、列区切り、採番命令、ディスプレイ環境を作ったときは G02818 を出す。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0702-preserve-display-math-rows-and-columns.md]（root ADR 0702「ディスプレイ数式の行の原文と整列列を保持する」）]
 定理の段落は、段落スタイル、定理の頭書き（[code: TheoremHead]）、本文のインラインを持つ。
 段落の中のディスプレイ数式はインラインのタグ 52（[code: DisplayMath]）で表し、本文の段落と定理の段落の直下にだけ置ける。
+行の中の TikZ の図はタグ 53（[code: TikzInline]）で、代替文字列、中身、引数を持つ（root ADR 0786）。
 一つの定理の二つめ以降の段落は、語も番号も無い頭書きを持ち、文書の組み立てだけが作る。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0783-keep-a-paragraph-through-display-math.md]（root ADR 0783「ディスプレイの数式で段落を終わらせない」）]
 ABI のバージョンは未リリースの 9 のままとする。[note: [style url: https://github.com/tett23/golem/blob/main/docs/adr/0700-encode-math-and-theorem-nodes-in-plugin-abi.md]（root ADR 0700「数式と定理の意味論 IR をプラグイン ABI に載せる」）と [style url: https://github.com/tett23/golem/blob/main/docs/adr/0723-assign-free-cbor-tag-to-inline-math.md]（root ADR 0723「インライン数式の CBOR タグを空いている 37 に移す」）]
 

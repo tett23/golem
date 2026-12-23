@@ -443,6 +443,7 @@ Emet が返す `Layout.Drawing` か `Pdf.Program` を置くときは、`@figure`
 `caption` の値は `@caption` の本文と同じに読むので、`caption="共通部分 [math: A \cap B]"` のように数式やインラインのコマンドを書ける（[root ADR 0782](adr/0782-read-tikz-caption-attributes-as-caption-text.md)）。
 値の中の字の `"` は、数式の中でも `\"` と書く。
 `style.toml` の `[tikz.styles]` にプロジェクト共通のスタイルを定義できる。
+小さい図は、囲みを使わずに行の中にも置ける（「行の中の図」の項）。
 
 ```golem
 @label fig-cd
@@ -462,6 +463,34 @@ A \ar[r, bend left=30, "F", ""{name=U, below}]
 
 `tikzcd` の矢印のラベルに `""{name=U, below}` のように名前を付け、別の矢印で `from=U` や `to=D` を指定して接続できる（[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
 名前は ASCII 英字で始まり ASCII 英数字、ハイフン、アンダースコアから成り、`r`、`l`、`u`、`d` の小文字だけの名前（G08810）や、`from`/`to` と相対方向や新しいラベル名の併用（G08812）、未定義参照（G08817）、重複定義（G08822）はエラーとなる。
+
+##### 行の中の図
+
+小さい図は、`[math alt="代替文字列": 図]` で行の中に置く（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
+
+```golem
+右向きの矢印 [math alt="右向きの矢印": \tikz[baseline=-0.5ex]{\draw[->] (0,0) -- (0.5,0);}] を引く。
+点 [math alt="点": \tikz \fill (0,0) circle (1.5pt);] を打つ。
+射 [math alt="A から B への射 f": \begin{tikzcd} A \arrow[r, "f"] & B \end{tikzcd}] を考える。
+```
+
+図は、次の形のどれか一つで書く。
+
+| 形 | 使うとき |
+| --- | --- |
+| `\tikz[引数] 文;` | 一文だけの図 |
+| `\tikz[引数]{中身}` | 二文以上の図 |
+| `\begin{tikzpicture}[引数]…\end{tikzpicture}` | LaTeX の原稿から写す図 |
+| `\begin{tikzcd}[引数]…\end{tikzcd}` | 可換図式 |
+
+- `alt` は必ず書く。無ければ G02028 のエラーになる。図でない数式には書けない（G02038）。
+- 一つの `[math …]` には図を一つだけ書く。式やほかの図と混ぜると G02823、終わりの `;` や `}` が無いと G08810 のエラーになる。
+- 何も指定しなければ、図の下端が文字のベースラインに載る。引数の `baseline` で変えられる。`baseline=-0.5ex` は y 座標が −0.5ex の高さを、`baseline=(X.base)` はノード X の字のベースラインを、文字のベースラインにそろえる。
+- 図の大きさは、本文では TikZ に書いた寸法のとおりになり、見出しと注では字の大きさに合わせて変わる。
+- 行送りより高い図を段落に置くと、その行の前後の行間が広がる。
+- 図の中に空行は書けない。図はキャプション、番号、`@label` を持たない。
+- 縦組みでは、数式と同じく時計回りに 90 度回る。
+- 数式の無い図には、`[fonts.math]` は要らない。
 
 ```
 @label fig-workflow
@@ -1790,7 +1819,7 @@ HTML と EPUB では `<code>` の要素になる。
 
 対応の崩れた式は G02822 のエラーになる。
 数式の後の地の文に `]` だけを書くときは、`\]` と書く。
-空の `[math:]` は G02801、行の中の TikZ の図は G02823、コロンの無い `[math x]` は G02038 のエラーになる。
+空の `[math:]` は G02801、コロンの無い `[math x]` は G02038 のエラーになる。
 
 `@math` の次の囲みは、言語で読み方が決まる。
 
