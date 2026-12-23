@@ -1,6 +1,6 @@
 # ADR 0782: `tikz` の囲みの `caption` をキャプションの本文として読む
 
-Status: accepted
+Status: superseded [{"part":"値の読み方のうち数式の書き方、不変条件の I2 と I6、実装しないことのうち [ の扱い","by":["docs/adr/0784-write-math-with-explicit-commands.md"],"kind":"replace"}]
 
 ## 文脈
 

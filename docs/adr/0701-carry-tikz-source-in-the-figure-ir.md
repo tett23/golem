@@ -1,6 +1,6 @@
 # ADR 0701: TikZ の原文を図版の意味論 IR に持つ
 
-Status: accepted
+Status: superseded [{"part":"TikZ の原文を持つ場所","by":["docs/adr/0786-place-tikz-pictures-in-lines.md"],"kind":"supplement"}]
 
 ## 文脈
 

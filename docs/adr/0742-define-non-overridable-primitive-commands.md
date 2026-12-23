@@ -1,6 +1,6 @@
 # ADR 0742: 上書きできない基礎的な命令の用語と基準を定め、`root ADR 0471` の二区分を再定義する
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"プリミティブ命令の一覧","by":["docs/adr/0784-write-math-with-explicit-commands.md"],"kind":"supplement"}]
 
 ## 文脈
 

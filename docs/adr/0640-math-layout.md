@@ -1,6 +1,6 @@
 # ADR 0640: 数式の組み方
 
-Status: accepted
+Status: superseded [{"part":"段落の中のディスプレイの数式の字下げと空き","by":["docs/adr/0783-keep-a-paragraph-through-display-math.md"],"kind":"supplement"},{"part":"インラインの数式と縦組みの決まりを当てる範囲","by":["docs/adr/0786-place-tikz-pictures-in-lines.md"],"kind":"supplement"}]
 
 ## 文脈
 

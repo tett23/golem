@@ -1,6 +1,6 @@
 # ADR 0603: 糖衣構文を本体から外し、利用者が足す Emet のフィルタで書く
 
-Status: superseded [{"part":"見本の置き場所","by":["docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md"],"kind":"replace"},{"part":"実装すること の 見本のフィルタ","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"},{"part":"実装すること の 見本のフィルタ の ドライバの作用を使わない形、および テスト設計 の ドライバの作用を使わないことの型検査","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"replace"},{"part":"実装すること の 新しい diagnostic","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"},{"part":"不変条件 の I2","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"}]
+Status: superseded [{"part":"見本の置き場所","by":["docs/adr/0604-gather-samples-in-extensions-and-add-kunojiten.md"],"kind":"replace"},{"part":"実装すること の 見本のフィルタ","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"},{"part":"実装すること の 見本のフィルタ の ドライバの作用を使わない形、および テスト設計 の ドライバの作用を使わないことの型検査","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"replace"},{"part":"実装すること の 新しい diagnostic","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"},{"part":"不変条件 の I2","by":["docs/adr/0608-fix-the-sample-sugar-filters-to-match-0603.md"],"kind":"supplement"},{"part":"実装しないことのうち、パーサーの段で記法を足す仕組み","by":["docs/adr/0785-declare-math-delimiters-in-plugins.md"],"kind":"supplement"}]
 
 ## 文脈
 

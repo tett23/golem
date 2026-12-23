@@ -1,6 +1,6 @@
 # ADR 0642: TikZ の図
 
-Status: superseded [{"part":"範囲","by":["docs/adr/0690-draw-tikz-double-lines.md"],"kind":"supplement"},{"part":"範囲","by":["docs/adr/0692-connect-tikz-cd-arrows-to-named-labels.md"],"kind":"supplement"},{"part":"図版の意味論 IR","by":["docs/adr/0701-carry-tikz-source-in-the-figure-ir.md"],"kind":"supplement"},{"part":"TikZ の有効化","by":["docs/adr/0703-port-the-math-parser-and-evaluator.md"],"kind":"supplement"},{"part":"記法","by":["docs/adr/0782-read-tikz-caption-attributes-as-caption-text.md"],"kind":"supplement"}]
+Status: superseded [{"part":"範囲","by":["docs/adr/0690-draw-tikz-double-lines.md"],"kind":"supplement"},{"part":"範囲","by":["docs/adr/0692-connect-tikz-cd-arrows-to-named-labels.md"],"kind":"supplement"},{"part":"図版の意味論 IR","by":["docs/adr/0701-carry-tikz-source-in-the-figure-ir.md"],"kind":"supplement"},{"part":"TikZ の有効化","by":["docs/adr/0703-port-the-math-parser-and-evaluator.md"],"kind":"supplement"},{"part":"記法","by":["docs/adr/0782-read-tikz-caption-attributes-as-caption-text.md"],"kind":"supplement"},{"part":"記法のうち、図を tikz の囲みで書く決まり","by":["docs/adr/0784-write-math-with-explicit-commands.md"],"kind":"supplement"},{"part":"記法、PDF、HTML と EPUB","by":["docs/adr/0786-place-tikz-pictures-in-lines.md"],"kind":"supplement"}]
 
 ## 文脈
 

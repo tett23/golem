@@ -1,6 +1,6 @@
 # ADR 0666: LaTeX と TikZ と Markdown を共通の手順で原稿に変換する
 
-Status: accepted
+Status: superseded [{"part":"数式と図の書き出し方","by":["docs/adr/0784-write-math-with-explicit-commands.md"],"kind":"supplement"}]
 
 ## 文脈
 
