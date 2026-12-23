@@ -12,9 +12,10 @@ Golem の変換コマンドは、[strong: 太字]や[italic: 斜体]といった
 
 ## 数式と図の表現
 
-インライン数式 $E = mc^2$ や、次のような別行立て数式も [code: --dialect zenn] を指定して変換できる。
+インライン数式 [math: E = mc^2] や、次のような別行立て数式も [code: --dialect zenn] を指定して変換できる。
 
-```math
+@math
+```tex
 \sum_{i=1}^{n} i = \frac{n(n+1)}{2}
 ```
 

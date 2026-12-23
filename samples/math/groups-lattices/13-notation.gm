@@ -7,53 +7,53 @@
 @caption 群論の記号
 | 記号 | 意味 | 章 |
 |:---|:---|:---:|
-| $\lvert G \rvert$ | 群 $G$ の位数（元の個数）| 1 |
-| $e$, $a^{-1}$ | 単位元、$a$ の逆元 | 1 |
-| $\operatorname{ord}(a)$ | 元 $a$ の位数 | 1 |
-| $\langle a \rangle$, $\langle S \rangle$ | $a$ や $S$ で生成される部分群 | 1, 2 |
-| $\mathbb{Z}/n\mathbb{Z}$ | 位数 $n$ の巡回群 | 1 |
-| $(\mathbb{Z}/n\mathbb{Z})^{\times}$ | $n$ と互いに素な余りの類の乗法群 | 1, 2 |
-| $V_4$ | クラインの四元群 | 1 |
-| $D_n$, $r$, $s$ | 二面体群（位数 $2n$）、回転、鏡映 | 1 |
-| $S_n$, $A_n$ | 対称群、交代群 | 1 |
-| $(a_1\ a_2\ \cdots\ a_k)$ | 巡回置換 | 1 |
-| $\operatorname{sgn}(\sigma)$ | 置換の符号 | 1 |
-| $\mathrm{GL}_n$, $\mathrm{SL}_n$ | 一般線形群、特殊線形群 | 1 |
-| $Q_8$ | 四元数群 | 1 |
-| $H \le G$, $H < G$ | 部分群、真部分群 | 2 |
-| $Z(G)$ | 群の中心 | 2 |
-| $aH$, $Ha$, $G/H$ | 左剰余類、右剰余類、左剰余類の集合 | 2 |
-| $\lbrack G : H]$ | 指数 | 2 |
-| $\varphi(n)$ | オイラーの関数 | 2 |
-| $\ker\varphi$, $\operatorname{Im}\varphi$ | 準同型の核と像 | 3 |
-| $G \cong H$ | 同型 | 3 |
-| $N \unlhd G$ | 正規部分群 | 3 |
-| $G \cdot x$, $G_x$ | 軌道、安定化群 | 4 |
-| $X^g$, $X^H$ | 動かない点の集合 | 4, 11 |
-| $C_G(x)$, $N_G(H)$ | 中心化群、正規化群 | 4, 5 |
-| $n_p$, $\operatorname{Syl}_p(G)$ | シロー $p$ 部分群の個数とその全体 | 5 |
-| $\lbrack a, b]$, $G'$ | 交換子、交換子群 | 6 |
-| $G^{(i)}$ | 導来列 | 6 |
-| $G \times H$, $A \oplus B$ | 直積、直和 | 7 |
-| $F(S)$, $F_n$ | 自由群 | 7 |
-| $\langle S \mid R \rangle$ | 群の表示 | 7 |
+| [math: \lvert G \rvert] | 群 [math: G] の位数（元の個数）| 1 |
+| [math: e], [math: a^{-1}] | 単位元、[math: a] の逆元 | 1 |
+| [math: \operatorname{ord}(a)] | 元 [math: a] の位数 | 1 |
+| [math: \langle a \rangle], [math: \langle S \rangle] | [math: a] や [math: S] で生成される部分群 | 1, 2 |
+| [math: \mathbb{Z}/n\mathbb{Z}] | 位数 [math: n] の巡回群 | 1 |
+| [math: (\mathbb{Z}/n\mathbb{Z})^{\times}] | [math: n] と互いに素な余りの類の乗法群 | 1, 2 |
+| [math: V_4] | クラインの四元群 | 1 |
+| [math: D_n], [math: r], [math: s] | 二面体群（位数 [math: 2n]）、回転、鏡映 | 1 |
+| [math: S_n], [math: A_n] | 対称群、交代群 | 1 |
+| [math: (a_1\ a_2\ \cdots\ a_k)] | 巡回置換 | 1 |
+| [math: \operatorname{sgn}(\sigma)] | 置換の符号 | 1 |
+| [math: \mathrm{GL}_n], [math: \mathrm{SL}_n] | 一般線形群、特殊線形群 | 1 |
+| [math: Q_8] | 四元数群 | 1 |
+| [math: H \le G], [math: H < G] | 部分群、真部分群 | 2 |
+| [math: Z(G)] | 群の中心 | 2 |
+| [math: aH], [math: Ha], [math: G/H] | 左剰余類、右剰余類、左剰余類の集合 | 2 |
+| [math: [G : H]] | 指数 | 2 |
+| [math: \varphi(n)] | オイラーの関数 | 2 |
+| [math: \ker\varphi], [math: \operatorname{Im}\varphi] | 準同型の核と像 | 3 |
+| [math: G \cong H] | 同型 | 3 |
+| [math: N \unlhd G] | 正規部分群 | 3 |
+| [math: G \cdot x], [math: G_x] | 軌道、安定化群 | 4 |
+| [math: X^g], [math: X^H] | 動かない点の集合 | 4, 11 |
+| [math: C_G(x)], [math: N_G(H)] | 中心化群、正規化群 | 4, 5 |
+| [math: n_p], [math: \operatorname{Syl}_p(G)] | シロー [math: p] 部分群の個数とその全体 | 5 |
+| [math: [a, b]], [math: G'] | 交換子、交換子群 | 6 |
+| [math: G^{(i)}] | 導来列 | 6 |
+| [math: G \times H], [math: A \oplus B] | 直積、直和 | 7 |
+| [math: F(S)], [math: F_n] | 自由群 | 7 |
+| [math: \langle S \mid R \rangle] | 群の表示 | 7 |
 
 @nonumber
 @caption 束論の記号
 | 記号 | 意味 | 章 |
 |:---|:---|:---:|
-| $x \le y$, $x < y$ | 半順序 | 8 |
-| $x \lessdot y$ | $y$ は $x$ を被覆する | 8 |
-| $\sup S$, $\inf S$ | 上限、下限 | 8 |
-| $x \vee y$, $x \wedge y$ | 結び、交わり | 8 |
-| $\bigvee S$, $\bigwedge S$ | 任意の部分集合の結びと交わり | 10 |
-| $D(n)$ | $n$ の約数の束 | 8 |
-| $\mathcal{P}(X)$ | 冪集合の束 | 8 |
-| $\operatorname{Sub}(G)$, $\operatorname{N}(G)$ | 部分群の束、正規部分群の束 | 8, 12 |
-| $N_5$, $M_3$ | 五元の束（ペンタゴンとダイヤモンド）| 9 |
-| $\lbrack u, w]$ | 区間 | 9 |
-| $\operatorname{Fix}(f)$, $\mu f$, $\nu f$ | 不動点の全体、最小と最大の不動点 | 10 |
-| $0$, $1$, $\neg x$ | 最小元、最大元、補元 | 10 |
-| $A^{\uparrow}$, $B^{\downarrow}$ | 関係から作るガロア接続 | 11 |
-| $\lfloor x \rfloor$, $\lceil x \rceil$ | 床関数、天井関数 | 11 |
-| $\operatorname{Gal}(E/F)$, $E^H$ | ガロア群、固定体 | 12 |
+| [math: x \le y], [math: x < y] | 半順序 | 8 |
+| [math: x \lessdot y] | [math: y] は [math: x] を被覆する | 8 |
+| [math: \sup S], [math: \inf S] | 上限、下限 | 8 |
+| [math: x \vee y], [math: x \wedge y] | 結び、交わり | 8 |
+| [math: \bigvee S], [math: \bigwedge S] | 任意の部分集合の結びと交わり | 10 |
+| [math: D(n)] | [math: n] の約数の束 | 8 |
+| [math: \mathcal{P}(X)] | 冪集合の束 | 8 |
+| [math: \operatorname{Sub}(G)], [math: \operatorname{N}(G)] | 部分群の束、正規部分群の束 | 8, 12 |
+| [math: N_5], [math: M_3] | 五元の束（ペンタゴンとダイヤモンド）| 9 |
+| [math: [u, w]] | 区間 | 9 |
+| [math: \operatorname{Fix}(f)], [math: \mu f], [math: \nu f] | 不動点の全体、最小と最大の不動点 | 10 |
+| [math: 0], [math: 1], [math: \neg x] | 最小元、最大元、補元 | 10 |
+| [math: A^{\uparrow}], [math: B^{\downarrow}] | 関係から作るガロア接続 | 11 |
+| [math: \lfloor x \rfloor], [math: \lceil x \rceil] | 床関数、天井関数 | 11 |
+| [math: \operatorname{Gal}(E/F)], [math: E^H] | ガロア群、固定体 | 12 |

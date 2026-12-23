@@ -3,12 +3,13 @@
 
 ## モナドの定義
 
-第9章で、自由モノイドと忘却の随伴 $F \dashv U$ を見た。二つの関手を合成した $UF \colon \mathbf{Set} \to \mathbf{Set}$ は、集合 $X$ に有限列の集合 $X^{\ast}$ を対応させる関手である。この関手には、元を長さ1の列として包む写像 $X \to X^{\ast}$ と、列の列を連結して一つの列にする写像 $(X^{\ast})^{\ast} \to X^{\ast}$ が備わっている。ある圏からそれ自身への関手と、このような「包む」射と「平たくする」射の組を抽象化したものがモナドである。
+第9章で、自由モノイドと忘却の随伴 [math: F \dashv U] を見た。二つの関手を合成した [math: UF \colon \mathbf{Set} \to \mathbf{Set}] は、集合 [math: X] に有限列の集合 [math: X^{\ast}] を対応させる関手である。この関手には、元を長さ1の列として包む写像 [math: X \to X^{\ast}] と、列の列を連結して一つの列にする写像 [math: (X^{\ast})^{\ast} \to X^{\ast}] が備わっている。ある圏からそれ自身への関手と、このような「包む」射と「平たくする」射の組を抽象化したものがモナドである。
 
 @label c10-def-monad
 @style definition
-圏 $\mathcal{C}$ 上の[strong: モナド]とは、関手 $T \colon \mathcal{C} \to \mathcal{C}$ と二つの自然変換 $\eta \colon \mathrm{id}_{\mathcal{C}} \Rightarrow T$, $\mu \colon TT \Rightarrow T$ の組 $(T, \eta, \mu)$ であって、次の等式を満たすものである。$\eta$ を[strong: 単位]、$\mu$ を[strong: 乗法]という。
+圏 [math: \mathcal{C}] 上の[strong: モナド]とは、関手 [math: T \colon \mathcal{C} \to \mathcal{C}] と二つの自然変換 [math: \eta \colon \mathrm{id}_{\mathcal{C}} \Rightarrow T], [math: \mu \colon TT \Rightarrow T] の組 [math: (T, \eta, \mu)] であって、次の等式を満たすものである。[math: \eta] を[strong: 単位]、[math: \mu] を[strong: 乗法]という。
 
+@math
 ```math
 \begin{align}
 \mu \cdot T\mu &= \mu \cdot \mu T \label{c10-eq-assoc} \\
@@ -16,9 +17,10 @@
 \end{align}
 ```
 
-$TT$ を $T^2$ とも書く。式 [ref-number c10-eq-assoc] を[strong: 結合律]、式 [ref-number c10-eq-unit] を[strong: 単位律]という。成分で書けば、結合律は各対象 $A$ について $\mu_A \circ T(\mu_A) = \mu_A \circ \mu_{TA}$ であり、図 [ref-number c10-fig-assoc] の四角形の可換性を表す。$T^3 A$ の元を平たくするとき、内側から平たくしても外側から平たくしても結果は同じだということである。
+[math: TT] を [math: T^2] とも書く。式 [ref-number c10-eq-assoc] を[strong: 結合律]、式 [ref-number c10-eq-unit] を[strong: 単位律]という。成分で書けば、結合律は各対象 [math: A] について [math: \mu_A \circ T(\mu_A) = \mu_A \circ \mu_{TA}] であり、図 [ref-number c10-fig-assoc] の四角形の可換性を表す。[math: T^3 A] の元を平たくするとき、内側から平たくしても外側から平たくしても結果は同じだということである。
 
 @label c10-fig-assoc
+@math
 ```tikz caption="モナドの結合律" alt="T^3A から T^2A への T(μ_A) と μ_TA、T^2A から TA への μ_A を四隅に配した四角形"
 \begin{tikzcd}[column sep=huge, row sep=large]
 T^3 A \arrow[r, "T(\mu_A)"] \arrow[d, "\mu_{TA}"'] & T^2 A \arrow[d, "\mu_A"] \\
@@ -29,6 +31,7 @@ T^2 A \arrow[r, "\mu_A"'] & TA
 単位律は図 [ref-number c10-fig-unit] の二つの三角形の可換性を表す。包んでから平たくすれば、内側を包んでも外側を包んでも元に戻る。
 
 @label c10-fig-unit
+@math
 ```tikz caption="モナドの単位律" alt="中央上に T^2A、左右に TA を置き、左の TA から η_TA、右の TA から T(η_A) が T^2A に入り、T^2A から下の TA へ μ_A、左右の TA から下の TA へ恒等射を描いた図"
 \begin{tikzcd}[column sep=large, row sep=large]
 TA \arrow[r, "\eta_{TA}"] \arrow[dr, equal] & T^2 A \arrow[d, "\mu_A" description] & TA \arrow[l, "T(\eta_A)"'] \arrow[dl, equal] \\
@@ -36,7 +39,7 @@ TA \arrow[r, "\eta_{TA}"] \arrow[dr, equal] & T^2 A \arrow[d, "\mu_A" descriptio
 \end{tikzcd}
 ```
 
-モナドの定義は、モノイドの定義とよく似ている。モノイドの積 $M \times M \to M$ と単位元 $1 \to M$ を、関手の合成 $T \circ T \Rightarrow T$ と恒等関手からの $\mathrm{id} \Rightarrow T$ に置き換えたものが、式 [ref-number c10-eq-assoc] と [ref-number c10-eq-unit] である。この類似は偶然ではないが、詳しくはこの本の範囲を超える。
+モナドの定義は、モノイドの定義とよく似ている。モノイドの積 [math: M \times M \to M] と単位元 [math: 1 \to M] を、関手の合成 [math: T \circ T \Rightarrow T] と恒等関手からの [math: \mathrm{id} \Rightarrow T] に置き換えたものが、式 [ref-number c10-eq-assoc] と [ref-number c10-eq-unit] である。この類似は偶然ではないが、詳しくはこの本の範囲を超える。
 
 ## 随伴から生じるモナド
 
@@ -44,72 +47,78 @@ TA \arrow[r, "\eta_{TA}"] \arrow[dr, equal] & T^2 A \arrow[d, "\mu_A" descriptio
 
 @label c10-thm-adj-monad
 @style theorem
-$F \colon \mathcal{C} \to \mathcal{D}$, $G \colon \mathcal{D} \to \mathcal{C}$ が随伴 $F \dashv G$ をなし、単位を $\eta$、余単位を $\varepsilon$ とする。$T = GF$ とおき、$\mu = G\varepsilon F$ と定めると、$(T, \eta, \mu)$ は $\mathcal{C}$ 上のモナドである。
+[math: F \colon \mathcal{C} \to \mathcal{D}], [math: G \colon \mathcal{D} \to \mathcal{C}] が随伴 [math: F \dashv G] をなし、単位を [math: \eta]、余単位を [math: \varepsilon] とする。[math: T = GF] とおき、[math: \mu = G\varepsilon F] と定めると、[math: (T, \eta, \mu)] は [math: \mathcal{C}] 上のモナドである。
 
 成分で書けば、乗法は次の射である。
 
+@math
 ```math
 \mu_A = G(\varepsilon_{FA}) \colon GFGFA \to GFA \label{c10-eq-mu-adj}
 ```
 
 @style proof
-結合律を示す。$\varepsilon$ の自然性を射 $\varepsilon_{FA} \colon FGFA \to FA$ に適用すると $\varepsilon_{FA} \circ FG(\varepsilon_{FA}) = \varepsilon_{FA} \circ \varepsilon_{FGFA}$ を得る。両辺に $G$ を施すと、式 [ref-number c10-eq-mu-adj] により左辺は $\mu_A \circ T(\mu_A)$、右辺は $\mu_A \circ \mu_{TA}$ となる。単位律を示す。$\mu_A \circ \eta_{TA} = G(\varepsilon_{FA}) \circ \eta_{GFA}$ は、第9章の三角等式の二つめで $B = FA$ とおいたものであるから恒等射である。また $\mu_A \circ T(\eta_A) = G(\varepsilon_{FA} \circ F(\eta_A))$ は、三角等式の一つめにより $G(\mathrm{id}_{FA}) = \mathrm{id}_{TA}$ である。
+結合律を示す。[math: \varepsilon] の自然性を射 [math: \varepsilon_{FA} \colon FGFA \to FA] に適用すると [math: \varepsilon_{FA} \circ FG(\varepsilon_{FA}) = \varepsilon_{FA} \circ \varepsilon_{FGFA}] を得る。両辺に [math: G] を施すと、式 [ref-number c10-eq-mu-adj] により左辺は [math: \mu_A \circ T(\mu_A)]、右辺は [math: \mu_A \circ \mu_{TA}] となる。単位律を示す。[math: \mu_A \circ \eta_{TA} = G(\varepsilon_{FA}) \circ \eta_{GFA}] は、第9章の三角等式の二つめで [math: B = FA] とおいたものであるから恒等射である。また [math: \mu_A \circ T(\eta_A) = G(\varepsilon_{FA} \circ F(\eta_A))] は、三角等式の一つめにより [math: G(\mathrm{id}_{FA}) = \mathrm{id}_{TA}] である。
 
-乗法 $\mu = G\varepsilon F$ は、第4章のひげの記法で、余単位 $\varepsilon$ の左に $G$、右に $F$ を付けた自然変換である。図 [ref-number c10-fig-mu-whisker] のように、$\varepsilon$ を表す 2-セルの両側に関手 $F$ と $G$ を貼り合わせたものと見ることができる。左端の $\mathcal{C}$ から右端の $\mathcal{C}$ への上の道は $GFGF = T^2$、下の道は $GF = T$ であるから、この 2-セルは $T^2 \Rightarrow T$ である。
+乗法 [math: \mu = G\varepsilon F] は、第4章のひげの記法で、余単位 [math: \varepsilon] の左に [math: G]、右に [math: F] を付けた自然変換である。図 [ref-number c10-fig-mu-whisker] のように、[math: \varepsilon] を表す 2-セルの両側に関手 [math: F] と [math: G] を貼り合わせたものと見ることができる。左端の [math: \mathcal{C}] から右端の [math: \mathcal{C}] への上の道は [math: GFGF = T^2]、下の道は [math: GF = T] であるから、この 2-セルは [math: T^2 \Rightarrow T] である。
 
 @label c10-fig-mu-whisker
-```tikz caption="乗法 $\mu = G\varepsilon F$ の貼り合わせ図" alt="C から D へ F、D から D へ上下二本の曲がった矢印 FG と id とそのあいだの二重矢印 ε、D から C へ G を横に並べた図"
+@math
+```tikz caption="乗法 [math: \mu = G\varepsilon F] の貼り合わせ図" alt="C から D へ F、D から D へ上下二本の曲がった矢印 FG と id とそのあいだの二重矢印 ε、D から C へ G を横に並べた図"
 \begin{tikzcd}[column sep=large]
 \mathcal{C} \arrow[r, "F"] & \mathcal{D} \arrow[r, bend left=50, "FG", ""{name=U, below}] \arrow[r, bend right=50, "\mathrm{id}"', ""{name=D, above}] & \mathcal{D} \arrow[r, "G"] & \mathcal{C}
 \arrow[Rightarrow, from=U, to=D, "\varepsilon"]
 \end{tikzcd}
 ```
 
-定理 [ref-number c10-thm-adj-monad] は、随伴の豊富な例をそのままモナドの例に変える。双対的に、$FG$ は $\mathcal{D}$ 上の[strong: 余モナド]になるが、この章では扱わない。
+定理 [ref-number c10-thm-adj-monad] は、随伴の豊富な例をそのままモナドの例に変える。双対的に、[math: FG] は [math: \mathcal{D}] 上の[strong: 余モナド]になるが、この章では扱わない。
 
 ## モナドの例
 
 @label c10-ex-list
 @style example
-（リストモナド）自由モノイドの随伴から生じるモナドを $\mathbf{Set}$ 上の[strong: リストモナド]という。$T(X) = X^{\ast}$ であり、写像 $f$ に対して $T(f)$ は列の各項に $f$ を施す写像である。単位は $\eta_X(x) = \lbrack x]$ であり、乗法は余単位（列をモノイドの積で潰す写像）を列のモノイド $X^{\ast}$ に適用したものであるから、列の列の連結になる。
+（リストモナド）自由モノイドの随伴から生じるモナドを [math: \mathbf{Set}] 上の[strong: リストモナド]という。[math: T(X) = X^{\ast}] であり、写像 [math: f] に対して [math: T(f)] は列の各項に [math: f] を施す写像である。単位は [math: \eta_X(x) = [x]] であり、乗法は余単位（列をモノイドの積で潰す写像）を列のモノイド [math: X^{\ast}] に適用したものであるから、列の列の連結になる。
 
+@math
 ```math
 \mu_X([[x_1, x_2], [\,], [x_3]]) = [x_1, x_2, x_3]
 ```
 
 @label c10-ex-maybe
 @style example
-（例外モナド）$\mathbf{Set}$ 上で $T(X) = X \sqcup 1$ とおく。$1 = \{\ast\}$ の元 $\ast$ を「失敗」と読む。単位は入射 $\eta_X = \iota_1 \colon X \to X \sqcup 1$ であり、乗法 $\mu_X \colon (X \sqcup 1) \sqcup 1 \to X \sqcup 1$ は、二つの $\ast$ をどちらも $\ast$ に送り、$X$ の元はそのままにする写像である。余組の記号で書けば $\mu_X = \lbrack \mathrm{id}_{X \sqcup 1}, \iota_2]$ である。「失敗したか、成功して失敗を返したか」を区別せずにまとめるのが乗法の役割である。
+（例外モナド）[math: \mathbf{Set}] 上で [math: T(X) = X \sqcup 1] とおく。[math: 1 = \{\ast\}] の元 [math: \ast] を「失敗」と読む。単位は入射 [math: \eta_X = \iota_1 \colon X \to X \sqcup 1] であり、乗法 [math: \mu_X \colon (X \sqcup 1) \sqcup 1 \to X \sqcup 1] は、二つの [math: \ast] をどちらも [math: \ast] に送り、[math: X] の元はそのままにする写像である。余組の記号で書けば [math: \mu_X = [\mathrm{id}_{X \sqcup 1}, \iota_2]] である。「失敗したか、成功して失敗を返したか」を区別せずにまとめるのが乗法の役割である。
 
 @label c10-ex-power
 @style example
-（冪集合モナド）$\mathbf{Set}$ 上で、$T(X) = \mathcal{P}(X)$ とし、写像 $f$ には像をとる写像 $T(f)(S) = f(S)$ を対応させる。単位を $\eta_X(x) = \{x\}$、乗法を和集合 $\mu_X(\mathcal{S}) = \bigcup \mathcal{S}$ とすれば、モナドになる。たとえば $\mu_X(\{\{x\}, \{x, y\}, \varnothing\}) = \{x, y\}$ である。
+（冪集合モナド）[math: \mathbf{Set}] 上で、[math: T(X) = \mathcal{P}(X)] とし、写像 [math: f] には像をとる写像 [math: T(f)(S) = f(S)] を対応させる。単位を [math: \eta_X(x) = \{x\}]、乗法を和集合 [math: \mu_X(\mathcal{S}) = \bigcup \mathcal{S}] とすれば、モナドになる。たとえば [math: \mu_X(\{\{x\}, \{x, y\}, \varnothing\}) = \{x, y\}] である。
 
 @label c10-ex-state
 @style example
-（状態モナド）集合 $S$ を一つ固定する。第9章のカリー化の随伴 $(-) \times S \dashv (-)^S$ に定理 [ref-number c10-thm-adj-monad] を適用すると、次の関手 $T$ を持つモナドが得られる。これを[strong: 状態モナド]という。
+（状態モナド）集合 [math: S] を一つ固定する。第9章のカリー化の随伴 [math: (-) \times S \dashv (-)^S] に定理 [ref-number c10-thm-adj-monad] を適用すると、次の関手 [math: T] を持つモナドが得られる。これを[strong: 状態モナド]という。
 
+@math
 ```math
 T(X) = (X \times S)^S \label{c10-eq-state}
 ```
 
-$T(X)$ の元は、状態 $s$ を受け取って値と新しい状態の組を返す写像である。単位は $\eta_X(x) = (s \mapsto (x, s))$ で、状態を変えずに値 $x$ を返す。乗法は余単位（評価写像）から作られ、$t \in T(T(X))$ に対し、$t(s) = (u, s')$ のとき $\mu_X(t)(s) = u(s')$ である。すなわち、外側の計算を状態 $s$ で走らせ、得られた計算 $u$ を新しい状態 $s'$ で走らせる。
+[math: T(X)] の元は、状態 [math: s] を受け取って値と新しい状態の組を返す写像である。単位は [math: \eta_X(x) = (s \mapsto (x, s))] で、状態を変えずに値 [math: x] を返す。乗法は余単位（評価写像）から作られ、[math: t \in T(T(X))] に対し、[math: t(s) = (u, s')] のとき [math: \mu_X(t)(s) = u(s')] である。すなわち、外側の計算を状態 [math: s] で走らせ、得られた計算 [math: u] を新しい状態 [math: s'] で走らせる。
 
 ## クライスリ圏
 
-モナド $T$ が与えられると、射 $A \to TB$ を「$A$ から $B$ への一般化された射」と見ることができる。例外モナドなら部分写像、冪集合モナドなら関係、状態モナドなら状態を書き換える写像である。これらを合成できるようにしたものがクライスリ圏である。
+モナド [math: T] が与えられると、射 [math: A \to TB] を「[math: A] から [math: B] への一般化された射」と見ることができる。例外モナドなら部分写像、冪集合モナドなら関係、状態モナドなら状態を書き換える写像である。これらを合成できるようにしたものがクライスリ圏である。
 
 @label c10-def-kleisli
 @style definition
-圏 $\mathcal{C}$ 上のモナド $(T, \eta, \mu)$ の[strong: クライスリ圏] $\mathcal{C}_T$ を次で定める。対象は $\mathcal{C}$ の対象とし、射の集合を $\operatorname{Hom}_{\mathcal{C}_T}(A, B) = \operatorname{Hom}_{\mathcal{C}}(A, TB)$ とする。$A$ の恒等射は $\eta_A$ とし、$f \colon A \to TB$ と $g \colon B \to TC$ の合成を次で定める。
+圏 [math: \mathcal{C}] 上のモナド [math: (T, \eta, \mu)] の[strong: クライスリ圏] [math: \mathcal{C}_T] を次で定める。対象は [math: \mathcal{C}] の対象とし、射の集合を [math: \operatorname{Hom}_{\mathcal{C}_T}(A, B) = \operatorname{Hom}_{\mathcal{C}}(A, TB)] とする。[math: A] の恒等射は [math: \eta_A] とし、[math: f \colon A \to TB] と [math: g \colon B \to TC] の合成を次で定める。
 
+@math
 ```math
 g \circ_T f = \mu_C \circ T(g) \circ f \label{c10-eq-kleisli}
 ```
 
-式 [ref-number c10-eq-kleisli] は、図 [ref-number c10-fig-kleisli] のように $f$ の結果の各項に $g$ を施し、二重になった $T$ を乗法で平たくする操作である。
+式 [ref-number c10-eq-kleisli] は、図 [ref-number c10-fig-kleisli] のように [math: f] の結果の各項に [math: g] を施し、二重になった [math: T] を乗法で平たくする操作である。
 
 @label c10-fig-kleisli
+@math
 ```tikz caption="クライスリ合成" alt="A から TB へ f、TB から T^2C へ T(g)、T^2C から TC へ μ_C を横に並べ、下に A から TC へ曲がった矢印 g∘_T f を描いた図"
 \begin{tikzcd}[column sep=large]
 A \arrow[r, "f"] \arrow[rrr, bend right=25, "g \circ_T f"'] & TB \arrow[r, "T(g)"] & T^2 C \arrow[r, "\mu_C"] & TC
@@ -118,19 +127,20 @@ A \arrow[r, "f"] \arrow[rrr, bend right=25, "g \circ_T f"'] & TB \arrow[r, "T(g)
 
 @label c10-prop-kleisli
 @style proposition
-$\mathcal{C}_T$ は圏である。
+[math: \mathcal{C}_T] は圏である。
 
 @style proof
-単位律を示す。$\eta$ の自然性 $T(f) \circ \eta_A = \eta_{TB} \circ f$ と単位律 [ref-number c10-eq-unit] から、$f \circ_T \eta_A = \mu_B \circ \eta_{TB} \circ f = f$ である。また $\eta_B \circ_T f = \mu_B \circ T(\eta_B) \circ f = f$ である。結合律を示す。$h \colon C \to TD$ について、$\mu$ の自然性 $T(h) \circ \mu_C = \mu_{TD} \circ T^2(h)$ を使うと、$h \circ_T (g \circ_T f) = \mu_D \circ \mu_{TD} \circ T^2(h) \circ T(g) \circ f$ となる。ここで結合律 [ref-number c10-eq-assoc] により $\mu_D \circ \mu_{TD} = \mu_D \circ T(\mu_D)$ と書き換えれば、これは $\mu_D \circ T(\mu_D \circ T(h) \circ g) \circ f = (h \circ_T g) \circ_T f$ に等しい。
+単位律を示す。[math: \eta] の自然性 [math: T(f) \circ \eta_A = \eta_{TB} \circ f] と単位律 [ref-number c10-eq-unit] から、[math: f \circ_T \eta_A = \mu_B \circ \eta_{TB} \circ f = f] である。また [math: \eta_B \circ_T f = \mu_B \circ T(\eta_B) \circ f = f] である。結合律を示す。[math: h \colon C \to TD] について、[math: \mu] の自然性 [math: T(h) \circ \mu_C = \mu_{TD} \circ T^2(h)] を使うと、[math: h \circ_T (g \circ_T f) = \mu_D \circ \mu_{TD} \circ T^2(h) \circ T(g) \circ f] となる。ここで結合律 [ref-number c10-eq-assoc] により [math: \mu_D \circ \mu_{TD} = \mu_D \circ T(\mu_D)] と書き換えれば、これは [math: \mu_D \circ T(\mu_D \circ T(h) \circ g) \circ f = (h \circ_T g) \circ_T f] に等しい。
 
 @label c10-ex-rel
 @style example
-冪集合モナドのクライスリ圏を考える。写像 $f \colon A \to \mathcal{P}(B)$ は、$b \in f(a)$ のとき $a$ と $b$ を結ぶ関係 $R_f \subseteq A \times B$ と同じものである。式 [ref-number c10-eq-kleisli] を計算すると $(g \circ_T f)(a) = \bigcup_{b \in f(a)} g(b)$ となり、これは関係の合成「ある $b$ について $a R_f b$ かつ $b R_g c$」にほかならない。恒等射 $\eta_A$ は等号の関係である。したがって $\mathbf{Set}_{\mathcal{P}}$ は、集合を対象とし関係を射とする圏 $\mathbf{Rel}$ と同型である。
+冪集合モナドのクライスリ圏を考える。写像 [math: f \colon A \to \mathcal{P}(B)] は、[math: b \in f(a)] のとき [math: a] と [math: b] を結ぶ関係 [math: R_f \subseteq A \times B] と同じものである。式 [ref-number c10-eq-kleisli] を計算すると [math: (g \circ_T f)(a) = \bigcup_{b \in f(a)} g(b)] となり、これは関係の合成「ある [math: b] について [math: a R_f b] かつ [math: b R_g c]」にほかならない。恒等射 [math: \eta_A] は等号の関係である。したがって [math: \mathbf{Set}_{\mathcal{P}}] は、集合を対象とし関係を射とする圏 [math: \mathbf{Rel}] と同型である。
 
-図 [ref-number c10-fig-rel] に、関係の合成の例を示す。$a_1$ から $c_1$ へは $b_1$ を経由する道が、$a_2$ から $c_1$ へは $b_1$ と $b_2$ を経由する二つの道があるが、合成された関係では道の数は数えず、道があるかどうかだけを見る。
+図 [ref-number c10-fig-rel] に、関係の合成の例を示す。[math: a_1] から [math: c_1] へは [math: b_1] を経由する道が、[math: a_2] から [math: c_1] へは [math: b_1] と [math: b_2] を経由する二つの道があるが、合成された関係では道の数は数えず、道があるかどうかだけを見る。
 
 @label c10-fig-rel
-```tikz caption="クライスリ圏 $\mathbf{Set}_{\mathcal{P}}$ における合成" alt="左から A の元 a1, a2、B の元 b1, b2, b3、C の元 c1, c2 を縦に並べ、関係 f と g の対を線で結んだ図"
+@math
+```tikz caption="クライスリ圏 [math: \mathbf{Set}_{\mathcal{P}}] における合成" alt="左から A の元 a1, a2、B の元 b1, b2, b3、C の元 c1, c2 を縦に並べ、関係 f と g の対を線で結んだ図"
 \foreach \y/\n in {0.5/1, -0.5/2} { \node (a\n) at (0,\y) {$a_\n$}; }
 \foreach \y/\n in {1/1, 0/2, -1/3} { \node (b\n) at (2.6,\y) {$b_\n$}; }
 \foreach \y/\n in {0.5/1, -0.5/2} { \node (c\n) at (5.2,\y) {$c_\n$}; }
@@ -149,18 +159,19 @@ $\mathcal{C}_T$ は圏である。
 
 @label c10-ex-list-kleisli
 @style example
-リストモナドのクライスリ圏の射 $f \colon A \to B^{\ast}$ は、一つの入力に対して有限個の結果を順に返す「非決定的な」写像である。たとえば整数 $n$ に $\lbrack n, -n]$ を返す $f$ と、$m$ に $\lbrack m, m + 1]$ を返す $g$ を合成すると、式 [ref-number c10-eq-kleisli] により、まず $T(g)$ で列の列 $\lbrack \lbrack n, n + 1], \lbrack -n, -n + 1]]$ を作り、それを連結して $(g \circ_T f)(n) = \lbrack n, n + 1, -n, -n + 1]$ を得る。冪集合モナドの場合と違い、結果の順序と重複は保たれる。
+リストモナドのクライスリ圏の射 [math: f \colon A \to B^{\ast}] は、一つの入力に対して有限個の結果を順に返す「非決定的な」写像である。たとえば整数 [math: n] に [math: [n, -n]] を返す [math: f] と、[math: m] に [math: [m, m + 1]] を返す [math: g] を合成すると、式 [ref-number c10-eq-kleisli] により、まず [math: T(g)] で列の列 [math: [[n, n + 1], [-n, -n + 1]]] を作り、それを連結して [math: (g \circ_T f)(n) = [n, n + 1, -n, -n + 1]] を得る。冪集合モナドの場合と違い、結果の順序と重複は保たれる。
 
-例外モナドのクライスリ圏は部分写像の圏であり、状態モナドのクライスリ圏の射 $A \to (B \times S)^S$ は、カリー化により写像 $A \times S \to B \times S$ と同じものである。
+例外モナドのクライスリ圏は部分写像の圏であり、状態モナドのクライスリ圏の射 [math: A \to (B \times S)^S] は、カリー化により写像 [math: A \times S \to B \times S] と同じものである。
 
 ## アイレンベルグ・ムーア代数
 
-クライスリ圏が「一般化された射」の圏であるのに対し、モナドの代数は「$T$ の構造を一つの値に潰す方法」を備えた対象である。
+クライスリ圏が「一般化された射」の圏であるのに対し、モナドの代数は「[math: T] の構造を一つの値に潰す方法」を備えた対象である。
 
 @label c10-def-algebra
 @style definition
-モナド $(T, \eta, \mu)$ の[strong: 代数]（アイレンベルグ・ムーア代数）とは、$\mathcal{C}$ の対象 $A$ と射 $a \colon TA \to A$ の組 $(A, a)$ であって、次を満たすものである。
+モナド [math: (T, \eta, \mu)] の[strong: 代数]（アイレンベルグ・ムーア代数）とは、[math: \mathcal{C}] の対象 [math: A] と射 [math: a \colon TA \to A] の組 [math: (A, a)] であって、次を満たすものである。
 
+@math
 ```math
 \begin{align}
 a \circ \eta_A &= \mathrm{id}_A \label{c10-eq-alg-unit} \\
@@ -168,11 +179,12 @@ a \circ T(a) &= a \circ \mu_A \label{c10-eq-alg-assoc}
 \end{align}
 ```
 
-代数 $(A, a)$ から $(B, b)$ への[strong: 準同型]とは、$b \circ T(h) = h \circ a$ を満たす射 $h \colon A \to B$ である。
+代数 [math: (A, a)] から [math: (B, b)] への[strong: 準同型]とは、[math: b \circ T(h) = h \circ a] を満たす射 [math: h \colon A \to B] である。
 
-式 [ref-number c10-eq-alg-unit] と [ref-number c10-eq-alg-assoc] は、図 [ref-number c10-fig-algebra] の二つの図式の可換性を表す。代数と準同型のなす圏を[strong: アイレンベルグ・ムーア圏]といい、$\mathcal{C}^T$ と書く。準同型の条件は図 [ref-number c10-fig-alg-hom] の四角形である。
+式 [ref-number c10-eq-alg-unit] と [ref-number c10-eq-alg-assoc] は、図 [ref-number c10-fig-algebra] の二つの図式の可換性を表す。代数と準同型のなす圏を[strong: アイレンベルグ・ムーア圏]といい、[math: \mathcal{C}^T] と書く。準同型の条件は図 [ref-number c10-fig-alg-hom] の四角形である。
 
 @label c10-fig-algebra
+@math
 ```tikz caption="代数の二つの図式" alt="左は A から TA への η_A、TA から A への a、A から A への恒等射の三角形。右は T^2A から TA への T(a) と μ_A、TA から A への a の四角形"
 \begin{tikzcd}[row sep=large]
 A \arrow[r, "\eta_A"] \arrow[dr, equal] & TA \arrow[d, "a"] & T^2 A \arrow[r, "T(a)"] \arrow[d, "\mu_A"'] & TA \arrow[d, "a"] \\
@@ -181,6 +193,7 @@ A \arrow[r, "\eta_A"] \arrow[dr, equal] & TA \arrow[d, "a"] & T^2 A \arrow[r, "T
 ```
 
 @label c10-fig-alg-hom
+@math
 ```tikz caption="代数の準同型" alt="TA から TB への T(h)、TA から A への a、TB から B への b、A から B への h の四角形"
 \begin{tikzcd}[column sep=large, row sep=large]
 TA \arrow[r, "T(h)"] \arrow[d, "a"'] & TB \arrow[d, "b"] \\
@@ -188,24 +201,25 @@ A \arrow[r, "h"'] & B
 \end{tikzcd}
 ```
 
-各対象 $A$ について $(TA, \mu_A)$ は代数である。式 [ref-number c10-eq-alg-unit] と [ref-number c10-eq-alg-assoc] はこのとき単位律と結合律そのものになるからである。これを $A$ 上の[strong: 自由代数]という。
+各対象 [math: A] について [math: (TA, \mu_A)] は代数である。式 [ref-number c10-eq-alg-unit] と [ref-number c10-eq-alg-assoc] はこのとき単位律と結合律そのものになるからである。これを [math: A] 上の[strong: 自由代数]という。
 
 @label c10-prop-list-alg
 @style proposition
-リストモナドの代数の圏は、モノイドの圏 $\mathbf{Mon}$ と同型である。
+リストモナドの代数の圏は、モノイドの圏 [math: \mathbf{Mon}] と同型である。
 
 @style proof
-（概略）モノイド $M$ には、列をその積に潰す写像 $a(\lbrack m_1, \ldots, m_n]) = m_1 \cdots m_n$ を対応させる。これが式 [ref-number c10-eq-alg-unit] と [ref-number c10-eq-alg-assoc] を満たすことは、積の結合律と単位元の性質から従う。逆に代数 $(A, a)$ が与えられたとき、$m \cdot n = a(\lbrack m, n])$, $e = a(\lbrack \,])$ と定める。式 [ref-number c10-eq-alg-unit] より $a(\lbrack p]) = p$ なので、$(m \cdot n) \cdot p = a(\lbrack a(\lbrack m, n]), a(\lbrack p])])$ である。これは $a(T(a)(\lbrack \lbrack m, n], \lbrack p]]))$ であるから、式 [ref-number c10-eq-alg-assoc] により $a(\mu(\lbrack \lbrack m, n], \lbrack p]])) = a(\lbrack m, n, p])$ に等しい。同様に $m \cdot (n \cdot p) = a(\lbrack m, n, p])$ なので積は結合的である。$e \cdot m = a(\mu(\lbrack \lbrack \,], \lbrack m]])) = a(\lbrack m]) = m$ も同様に示せる。二つの対応は互いに逆であり、代数の準同型の条件は積と単位元を保つことと同値である。
+（概略）モノイド [math: M] には、列をその積に潰す写像 [math: a([m_1, \ldots, m_n]) = m_1 \cdots m_n] を対応させる。これが式 [ref-number c10-eq-alg-unit] と [ref-number c10-eq-alg-assoc] を満たすことは、積の結合律と単位元の性質から従う。逆に代数 [math: (A, a)] が与えられたとき、[math: m \cdot n = a([m, n])], [math: e = a([\,])] と定める。式 [ref-number c10-eq-alg-unit] より [math: a([p]) = p] なので、[math: (m \cdot n) \cdot p = a([a([m, n]), a([p])])] である。これは [math: a(T(a)([[m, n], [p]]))] であるから、式 [ref-number c10-eq-alg-assoc] により [math: a(\mu([[m, n], [p]])) = a([m, n, p])] に等しい。同様に [math: m \cdot (n \cdot p) = a([m, n, p])] なので積は結合的である。[math: e \cdot m = a(\mu([[\,], [m]])) = a([m]) = m] も同様に示せる。二つの対応は互いに逆であり、代数の準同型の条件は積と単位元を保つことと同値である。
 
 こうして、モノイドという代数的な構造が、リストモナドから「代数」として復元される。群、環、ベクトル空間などについても、自由な構成のモナドの代数の圏はもとの圏と同値になる。
 
 ## 随伴とモナドの往復
 
-定理 [ref-number c10-thm-adj-monad] で随伴からモナドを作った。逆に、モナドから随伴を作る方法が少なくとも二つある。クライスリ圏への関手 $F_T \colon \mathcal{C} \to \mathcal{C}_T$ （$A \mapsto A$, $f \mapsto \eta_B \circ f$）は、$G_T(B) = TB$ で与えられる関手の左随伴である。また、自由代数をとる関手 $F^T(A) = (TA, \mu_A)$ は、代数から台の対象を取り出す忘却関手 $G^T \colon \mathcal{C}^T \to \mathcal{C}$ の左随伴である。どちらの随伴からも、もとのモナド $T$ が得られる。
+定理 [ref-number c10-thm-adj-monad] で随伴からモナドを作った。逆に、モナドから随伴を作る方法が少なくとも二つある。クライスリ圏への関手 [math: F_T \colon \mathcal{C} \to \mathcal{C}_T] （[math: A \mapsto A], [math: f \mapsto \eta_B \circ f]）は、[math: G_T(B) = TB] で与えられる関手の左随伴である。また、自由代数をとる関手 [math: F^T(A) = (TA, \mu_A)] は、代数から台の対象を取り出す忘却関手 [math: G^T \colon \mathcal{C}^T \to \mathcal{C}] の左随伴である。どちらの随伴からも、もとのモナド [math: T] が得られる。
 
-モナド $T$ を生じる随伴 $F \dashv G$（$G \colon \mathcal{D} \to \mathcal{C}$）が任意に与えられたとき、図 [ref-number c10-fig-comparison] のように、$\mathcal{C}_T$ から $\mathcal{D}$ へ、$\mathcal{D}$ から $\mathcal{C}^T$ への[strong: 比較関手] $K$, $K'$ がただ一つずつ存在し、$K \circ F_T = F$, $G \circ K = G_T$ と $K' \circ F = F^T$, $G^T \circ K' = G$ を満たす。$\mathcal{D}$ の対象 $B$ は代数 $(GB, G(\varepsilon_B))$ に移る。この意味で、クライスリ圏は $T$ を生じる随伴のうちで「もっとも小さい」もの、アイレンベルグ・ムーア圏は「もっとも大きい」ものである。比較関手が圏同値になる随伴を[strong: モナド的]という。例えば自由モノイドの随伴はモナド的であり、命題 [ref-number c10-prop-list-alg] はそのことを述べている。
+モナド [math: T] を生じる随伴 [math: F \dashv G]（[math: G \colon \mathcal{D} \to \mathcal{C}]）が任意に与えられたとき、図 [ref-number c10-fig-comparison] のように、[math: \mathcal{C}_T] から [math: \mathcal{D}] へ、[math: \mathcal{D}] から [math: \mathcal{C}^T] への[strong: 比較関手] [math: K], [math: K'] がただ一つずつ存在し、[math: K \circ F_T = F], [math: G \circ K = G_T] と [math: K' \circ F = F^T], [math: G^T \circ K' = G] を満たす。[math: \mathcal{D}] の対象 [math: B] は代数 [math: (GB, G(\varepsilon_B))] に移る。この意味で、クライスリ圏は [math: T] を生じる随伴のうちで「もっとも小さい」もの、アイレンベルグ・ムーア圏は「もっとも大きい」ものである。比較関手が圏同値になる随伴を[strong: モナド的]という。例えば自由モノイドの随伴はモナド的であり、命題 [ref-number c10-prop-list-alg] はそのことを述べている。
 
 @label c10-fig-comparison
+@math
 ```tikz caption="比較関手" alt="下に C、上段に左から C_T、D、C^T を並べ、C_T から D へ破線、D から C^T へ破線の比較関手を描き、C から三つの圏へ左随伴を描いた図"
 \begin{tikzcd}[column sep=large, row sep=large]
 \mathcal{C}_T \arrow[r, dashed, "K"] & \mathcal{D} \arrow[r, dashed, "K'"] & \mathcal{C}^T \\
@@ -215,7 +229,7 @@ A \arrow[r, "h"'] & B
 
 ## プログラミングとの関係
 
-関数型プログラミングでは、モナドは副作用を持つ計算を純粋な関数で表すために使われる。値 $x$ を計算に持ち上げる操作が単位 $\eta$ であり、計算の結果を受けて次の計算を続ける操作は、クライスリ合成の式 [ref-number c10-eq-kleisli] の形をしている。例外モナドは失敗しうる計算、リストモナドは複数の結果を返す非決定的な計算、状態モナドは状態を読み書きする計算を表す。モナドの結合律は、計算をどの区切りでまとめても結果が変わらないことを保証し、プログラムを部品に分けて組み立てる根拠になる。
+関数型プログラミングでは、モナドは副作用を持つ計算を純粋な関数で表すために使われる。値 [math: x] を計算に持ち上げる操作が単位 [math: \eta] であり、計算の結果を受けて次の計算を続ける操作は、クライスリ合成の式 [ref-number c10-eq-kleisli] の形をしている。例外モナドは失敗しうる計算、リストモナドは複数の結果を返す非決定的な計算、状態モナドは状態を読み書きする計算を表す。モナドの結合律は、計算をどの区切りでまとめても結果が変わらないことを保証し、プログラムを部品に分けて組み立てる根拠になる。
 
 ## 演習問題
 
@@ -226,13 +240,13 @@ A \arrow[r, "h"'] & B
 例 [ref-number c10-ex-power] の冪集合モナドが、ある随伴から生じることを示せ （ヒント：すべての部分集合が上限を持つ半順序集合と、上限を保つ写像のなす圏を考える）。
 
 @style exercise
-第9章のガロア接続 $\lceil - \rceil \dashv \iota$ に定理 [ref-number c10-thm-adj-monad] を適用すると、$\mathbb{R}$ 上のどのようなモナドが得られるか。$\iota \dashv \lfloor - \rfloor$ からはどうか。
+第9章のガロア接続 [math: \lceil - \rceil \dashv \iota] に定理 [ref-number c10-thm-adj-monad] を適用すると、[math: \mathbb{R}] 上のどのようなモナドが得られるか。[math: \iota \dashv \lfloor - \rfloor] からはどうか。
 
 @style exercise
-例 [ref-number c10-ex-state] の状態モナドで、$\mu_X$ が第9章の余単位から $\mu = G \varepsilon F$ として得られることを、元を追って確かめよ。
+例 [ref-number c10-ex-state] の状態モナドで、[math: \mu_X] が第9章の余単位から [math: \mu = G \varepsilon F] として得られることを、元を追って確かめよ。
 
 @style exercise
-モナド $T$ の代数 $(A, a)$ について、$a \colon (TA, \mu_A) \to (A, a)$ が代数の準同型であることを示せ。
+モナド [math: T] の代数 [math: (A, a)] について、[math: a \colon (TA, \mu_A) \to (A, a)] が代数の準同型であることを示せ。
 
 @style exercise
-半順序集合 $P$ を圏と見たとき、$P$ 上のモナドは閉包作用素、すなわち $p \le T(p)$ と $T(T(p)) = T(p)$ を満たす単調写像と同じものであることを示せ。また、その代数は $T(p) = p$ を満たす元、すなわち閉じた元であることを示せ。
+半順序集合 [math: P] を圏と見たとき、[math: P] 上のモナドは閉包作用素、すなわち [math: p \le T(p)] と [math: T(T(p)) = T(p)] を満たす単調写像と同じものであることを示せ。また、その代数は [math: T(p) = p] を満たす元、すなわち閉じた元であることを示せ。

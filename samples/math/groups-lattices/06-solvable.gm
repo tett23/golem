@@ -7,50 +7,52 @@
 
 @label def-sol-commutator
 @style definition
-群 $G$ の元 $a$, $b$ について、$\lbrack a, b] = aba^{-1}b^{-1}$ を $a$ と $b$ の[strong: 交換子]という。交換子の全体で生成される部分群を $G$ の[strong: 交換子群]といい、$G'$ または $\lbrack G, G]$ と書く。
+群 [math: G] の元 [math: a], [math: b] について、[math: [a, b] = aba^{-1}b^{-1}] を [math: a] と [math: b] の[strong: 交換子]という。交換子の全体で生成される部分群を [math: G] の[strong: 交換子群]といい、[math: G'] または [math: [G, G]] と書く。
 
-$\lbrack a, b] = e$ となるのは $ab = ba$ のときに限るので、$G$ が可換であることと $G' = \{e\}$ であることは同値である。また $g\lbrack a, b]g^{-1} = \lbrack gag^{-1}, gbg^{-1}]$ なので、交換子の共役は交換子であり、$G'$ は $G$ の正規部分群である。
+[math: [a, b] = e] となるのは [math: ab = ba] のときに限るので、[math: G] が可換であることと [math: G' = \{e\}] であることは同値である。また [math: g[a, b]g^{-1} = [gag^{-1}, gbg^{-1}]] なので、交換子の共役は交換子であり、[math: G'] は [math: G] の正規部分群である。
 
 @label prop-sol-abelianization
 @style proposition
-$N \unlhd G$ について、$G/N$ が可換であるのは $G' \le N$ のときに限る。特に $G/G'$ は可換であり、$G$ の可換な剰余群のうちで最大のものである。
+[math: N \unlhd G] について、[math: G/N] が可換であるのは [math: G' \le N] のときに限る。特に [math: G/G'] は可換であり、[math: G] の可換な剰余群のうちで最大のものである。
 
 @style proof
-$G/N$ が可換であることは、すべての $a, b \in G$ について $abN = baN$、すなわち $\lbrack a, b] = aba^{-1}b^{-1} \in N$ となることと同値である。これは $G$ のすべての交換子が $N$ に入ること、すなわち $G' \le N$ と同値である。
+[math: G/N] が可換であることは、すべての [math: a, b \in G] について [math: abN = baN]、すなわち [math: [a, b] = aba^{-1}b^{-1} \in N] となることと同値である。これは [math: G] のすべての交換子が [math: N] に入ること、すなわち [math: G' \le N] と同値である。
 
 @label ex-sol-commutators
 @style example
-$S_3$ では、$\operatorname{sgn}$ が交換子を $1$ に送るので $S_3' \le A_3$ であり、$\lbrack (1\ 2), (1\ 3)] = (1\ 2)(1\ 3)(1\ 2)(1\ 3) = (1\ 2\ 3)$ から $S_3' = A_3$ である。$D_4$ では、$\lbrack r, s] = rsr^{-1}s^{-1} = r^2$ であり、$D_4/\langle r^2 \rangle \cong V_4$ は可換なので $D_4' = \langle r^2 \rangle$ である。同じように $Q_8' = \{\pm 1\}$, $A_4' = V_4$ が確かめられる。
+[math: S_3] では、[math: \operatorname{sgn}] が交換子を [math: 1] に送るので [math: S_3' \le A_3] であり、[math: [(1\ 2), (1\ 3)] = (1\ 2)(1\ 3)(1\ 2)(1\ 3) = (1\ 2\ 3)] から [math: S_3' = A_3] である。[math: D_4] では、[math: [r, s] = rsr^{-1}s^{-1} = r^2] であり、[math: D_4/\langle r^2 \rangle \cong V_4] は可換なので [math: D_4' = \langle r^2 \rangle] である。同じように [math: Q_8' = \{\pm 1\}], [math: A_4' = V_4] が確かめられる。
 
 ## 可解群
 
-交換子群をとる操作を繰り返す。$G^{(0)} = G$, $G^{(i+1)} = (G^{(i)})'$ と定めた部分群の列
+交換子群をとる操作を繰り返す。[math: G^{(0)} = G], [math: G^{(i+1)} = (G^{(i)})'] と定めた部分群の列
 
+@math
 ```math
 G = G^{(0)} \ge G^{(1)} \ge G^{(2)} \ge \cdots \label{eq-sol-derived}
 ```
 
-を $G$ の[strong: 導来列]という。
+を [math: G] の[strong: 導来列]という。
 
 @label def-sol-solvable
 @style definition
-ある $k$ について $G^{(k)} = \{e\}$ となる群を[strong: 可解群]という。
+ある [math: k] について [math: G^{(k)} = \{e\}] となる群を[strong: 可解群]という。
 
-可解群は、次のように可換群を積み重ねたものとして特徴づけられる。部分群の列 $G = G_0 \ge G_1 \ge \cdots \ge G_k = \{e\}$ で、各 $i$ について $G_{i+1} \unlhd G_i$ となるものを、$G$ の[strong: 正規列]と呼ぶ。剰余群 $G_i / G_{i+1}$ をその[strong: 因子]という。$G_{i+1}$ は $G_i$ のなかで正規であればよく、$G$ のなかで正規である必要はない。
+可解群は、次のように可換群を積み重ねたものとして特徴づけられる。部分群の列 [math: G = G_0 \ge G_1 \ge \cdots \ge G_k = \{e\}] で、各 [math: i] について [math: G_{i+1} \unlhd G_i] となるものを、[math: G] の[strong: 正規列]と呼ぶ。剰余群 [math: G_i / G_{i+1}] をその[strong: 因子]という。[math: G_{i+1}] は [math: G_i] のなかで正規であればよく、[math: G] のなかで正規である必要はない。
 
 @label prop-sol-series
 @style proposition
-$G$ が可解群であることと、すべての因子が可換である正規列を持つことは同値である。
+[math: G] が可解群であることと、すべての因子が可換である正規列を持つことは同値である。
 
 @style proof
-$G$ が可解なら、導来列そのものがそのような正規列である。命題 [ref-number prop-sol-abelianization] により $G^{(i)}/G^{(i+1)}$ は可換だからである。逆に、因子が可換な正規列 $G = G_0 \ge \cdots \ge G_k = \{e\}$ があるとする。$G^{(i)} \le G_i$ を $i$ についての帰納法で示す。$i = 0$ では明らかである。$G^{(i)} \le G_i$ なら、$G_i/G_{i+1}$ が可換なので命題 [ref-number prop-sol-abelianization] により $G_i' \le G_{i+1}$ であり、$G^{(i+1)} = (G^{(i)})' \le G_i' \le G_{i+1}$ となる。よって $G^{(k)} \le G_k = \{e\}$ である。
+[math: G] が可解なら、導来列そのものがそのような正規列である。命題 [ref-number prop-sol-abelianization] により [math: G^{(i)}/G^{(i+1)}] は可換だからである。逆に、因子が可換な正規列 [math: G = G_0 \ge \cdots \ge G_k = \{e\}] があるとする。[math: G^{(i)} \le G_i] を [math: i] についての帰納法で示す。[math: i = 0] では明らかである。[math: G^{(i)} \le G_i] なら、[math: G_i/G_{i+1}] が可換なので命題 [ref-number prop-sol-abelianization] により [math: G_i' \le G_{i+1}] であり、[math: G^{(i+1)} = (G^{(i)})' \le G_i' \le G_{i+1}] となる。よって [math: G^{(k)} \le G_k = \{e\}] である。
 
 @label ex-sol-s4
 @style example
-可換群は可解である。$S_3 \ge A_3 \ge \{e\}$ は因子が $\mathbb{Z}/2\mathbb{Z}$ と $\mathbb{Z}/3\mathbb{Z}$ の正規列なので、$S_3$ は可解である。$S_4$ には図 [ref-number fig-sol-s4] の正規列があり、因子は $\mathbb{Z}/2\mathbb{Z}$, $\mathbb{Z}/3\mathbb{Z}$, $V_4$ でどれも可換なので、$S_4$ も可解である。一方、第5章で見たように $A_5$ は非可換な単純群なので、$A_5' = A_5$ であり、可解でない。
+可換群は可解である。[math: S_3 \ge A_3 \ge \{e\}] は因子が [math: \mathbb{Z}/2\mathbb{Z}] と [math: \mathbb{Z}/3\mathbb{Z}] の正規列なので、[math: S_3] は可解である。[math: S_4] には図 [ref-number fig-sol-s4] の正規列があり、因子は [math: \mathbb{Z}/2\mathbb{Z}], [math: \mathbb{Z}/3\mathbb{Z}], [math: V_4] でどれも可換なので、[math: S_4] も可解である。一方、第5章で見たように [math: A_5] は非可換な単純群なので、[math: A_5' = A_5] であり、可解でない。
 
 @label fig-sol-s4
-```tikz caption="$S_4$ の正規列と因子" alt="上から S_4、A_4、V_4、単位元だけの部分群を縦に並べて線で結び、各区間の右側に因子 Z/2Z、Z/3Z、V_4 を濃灰で添えた図"
+@math
+```tikz caption="[math: S_4] の正規列と因子" alt="上から S_4、A_4、V_4、単位元だけの部分群を縦に並べて線で結び、各区間の右側に因子 Z/2Z、Z/3Z、V_4 を濃灰で添えた図"
 \node (a) at (0,4.2) {$S_4$};
 \node (b) at (0,2.8) {$A_4$};
 \node (c) at (0,1.4) {$V_4$};
@@ -68,12 +70,12 @@ $G$ が可解なら、導来列そのものがそのような正規列である�
 
 @label prop-sol-closure
 @style proposition
-(1) 可解群の部分群と剰余群は可解である。(2) $N \unlhd G$ で、$N$ と $G/N$ がともに可解なら、$G$ は可解である。
+(1) 可解群の部分群と剰余群は可解である。(2) [math: N \unlhd G] で、[math: N] と [math: G/N] がともに可解なら、[math: G] は可解である。
 
 @style proof
-(1) $H \le G$ なら、帰納法で $H^{(i)} \le G^{(i)}$ がわかる。全射準同型 $\pi \colon G \to G/N$ について、交換子は交換子に移るので $\pi(G^{(i)}) = (G/N)^{(i)}$ である。どちらも $G^{(k)} = \{e\}$ から従う。(2) $(G/N)^{(k)} = \{e\}$ なら、(1) の証明の等式から $G^{(k)} \le N$ であり、$N^{(l)} = \{e\}$ なら $G^{(k+l)} \le N^{(l)} = \{e\}$ である。
+(1) [math: H \le G] なら、帰納法で [math: H^{(i)} \le G^{(i)}] がわかる。全射準同型 [math: \pi \colon G \to G/N] について、交換子は交換子に移るので [math: \pi(G^{(i)}) = (G/N)^{(i)}] である。どちらも [math: G^{(k)} = \{e\}] から従う。(2) [math: (G/N)^{(k)} = \{e\}] なら、(1) の証明の等式から [math: G^{(k)} \le N] であり、[math: N^{(l)} = \{e\}] なら [math: G^{(k+l)} \le N^{(l)} = \{e\}] である。
 
-命題 [ref-number prop-sol-closure] と第4章の定理 [ref-number thm-act-p-center] を組み合わせると、すべての $p$ 群が可解であることがわかる。位数についての帰納法で、$Z(G)$ は可換、$G/Z(G)$ は位数がより小さい $p$ 群だからである。また $A_5 \le S_5$ なので、$S_5$ は可解でない。同じように $n \ge 5$ の $S_n$ は可解でない。この事実は、第12章で触れるように、五次以上の方程式に根の公式がないことの群論的な理由になっている。
+命題 [ref-number prop-sol-closure] と第4章の定理 [ref-number thm-act-p-center] を組み合わせると、すべての [math: p] 群が可解であることがわかる。位数についての帰納法で、[math: Z(G)] は可換、[math: G/Z(G)] は位数がより小さい [math: p] 群だからである。また [math: A_5 \le S_5] なので、[math: S_5] は可解でない。同じように [math: n \ge 5] の [math: S_n] は可解でない。この事実は、第12章で触れるように、五次以上の方程式に根の公式がないことの群論的な理由になっている。
 
 ## 組成列
 
@@ -81,14 +83,15 @@ $G$ が可解なら、導来列そのものがそのような正規列である�
 
 @label def-sol-composition
 @style definition
-正規列 $G = G_0 > G_1 > \cdots > G_k = \{e\}$ で、すべての因子 $G_i/G_{i+1}$ が単純群であるものを、$G$ の[strong: 組成列]という。$k$ を組成列の長さ、因子を[strong: 組成因子]という。
+正規列 [math: G = G_0 > G_1 > \cdots > G_k = \{e\}] で、すべての因子 [math: G_i/G_{i+1}] が単純群であるものを、[math: G] の[strong: 組成列]という。[math: k] を組成列の長さ、因子を[strong: 組成因子]という。
 
-対応定理（定理 [ref-number thm-hom-correspondence]）により、$G_i/G_{i+1}$ が単純であることは、$G_{i+1}$ と $G_i$ のあいだに $G_i$ の正規部分群がないことと同値である。有限群は組成列を持つ。$G$ の真の正規部分群のうち極大なものを一つとって $G_1$ とし、同じことを $G_1$ について繰り返せば、位数が減り続けるので有限回で $\{e\}$ に達する。
+対応定理（定理 [ref-number thm-hom-correspondence]）により、[math: G_i/G_{i+1}] が単純であることは、[math: G_{i+1}] と [math: G_i] のあいだに [math: G_i] の正規部分群がないことと同値である。有限群は組成列を持つ。[math: G] の真の正規部分群のうち極大なものを一つとって [math: G_1] とし、同じことを [math: G_1] について繰り返せば、位数が減り続けるので有限回で [math: \{e\}] に達する。
 
 @label ex-sol-z12
 @style example
-$\mathbb{Z}/12\mathbb{Z}$ の組成列は次の三つである。ここで $\langle k \rangle$ は $k$ で生成される部分群である。
+[math: \mathbb{Z}/12\mathbb{Z}] の組成列は次の三つである。ここで [math: \langle k \rangle] は [math: k] で生成される部分群である。
 
+@math
 ```math
 \begin{align*}
 &\mathbb{Z}/12\mathbb{Z} > \langle 2 \rangle > \langle 4 \rangle > \{0\} && \text{因子は } \mathbb{Z}/2\mathbb{Z},\ \mathbb{Z}/2\mathbb{Z},\ \mathbb{Z}/3\mathbb{Z} \\
@@ -100,7 +103,8 @@ $\mathbb{Z}/12\mathbb{Z}$ の組成列は次の三つである。ここで $\lan
 三つの組成列は、図 [ref-number fig-sol-z12-chains] のハッセ図で、下から上へたどる三本の道にあたる。道ごとに因子の順序は違うが、因子を並べ替えれば一致する。
 
 @label fig-sol-z12-chains
-```tikz caption="$\mathbb{Z}/12\mathbb{Z}$ の組成列と因子の位数" alt="図 2.1 と同じ部分群を、位数 2 の包含が左上へ、位数 3 の包含が右上へ向かうように平行四辺形の格子に並べたハッセ図。各辺の横に因子の位数 2 または 3 を添え、位数 2 の辺を薄灰、位数 3 の辺を濃灰で描いた"
+@math
+```tikz caption="[math: \mathbb{Z}/12\mathbb{Z}] の組成列と因子の位数" alt="図 2.1 と同じ部分群を、位数 2 の包含が左上へ、位数 3 の包含が右上へ向かうように平行四辺形の格子に並べたハッセ図。各辺の横に因子の位数 2 または 3 を添え、位数 2 の辺を薄灰、位数 3 の辺を濃灰で描いた"
 \node (z0) at (0,0) {$\{0\}$};
 \node (z6) at (-1.2,1.0) {$\langle 6 \rangle$};
 \node (z4) at (1.4,1.4) {$\langle 4 \rangle$};
@@ -124,36 +128,37 @@ $\mathbb{Z}/12\mathbb{Z}$ の組成列は次の三つである。ここで $\lan
 
 @label thm-sol-jordan-holder
 @style theorem
-（ジョルダン・ヘルダーの定理）有限群 $G$ の二つの組成列は同じ長さを持ち、組成因子は、並べ替えと同型を除いて一致する。
+（ジョルダン・ヘルダーの定理）有限群 [math: G] の二つの組成列は同じ長さを持ち、組成因子は、並べ替えと同型を除いて一致する。
 
-証明の考え方だけを述べる。二つの組成列の最初の段 $G_1$ と $H_1$ が等しければ、$G_1$ について帰納法の仮定を使えばよい。等しくなければ、$G_1$ と $H_1$ はどちらも極大な正規部分群なので $G_1 H_1 = G$ であり、$K = G_1 \cap H_1$ とおくと、第二同型定理により次が成り立つ。
+証明の考え方だけを述べる。二つの組成列の最初の段 [math: G_1] と [math: H_1] が等しければ、[math: G_1] について帰納法の仮定を使えばよい。等しくなければ、[math: G_1] と [math: H_1] はどちらも極大な正規部分群なので [math: G_1 H_1 = G] であり、[math: K = G_1 \cap H_1] とおくと、第二同型定理により次が成り立つ。
 
+@math
 ```math
 G/G_1 = G_1H_1/G_1 \cong H_1/K, \qquad G/H_1 = G_1H_1/H_1 \cong G_1/K \label{eq-sol-jh}
 ```
 
-そこで $K$ の組成列を一つ選び、その上に $G_1$ を載せた組成列と $H_1$ を載せた組成列を作る。式 [ref-number eq-sol-jh] により、この二つは最初の二つの因子が入れ替わっているだけである。あとは $G_1$ と $H_1$ のそれぞれで帰納法の仮定を使えば、もとの二つの組成列の因子が一致することがわかる。
+そこで [math: K] の組成列を一つ選び、その上に [math: G_1] を載せた組成列と [math: H_1] を載せた組成列を作る。式 [ref-number eq-sol-jh] により、この二つは最初の二つの因子が入れ替わっているだけである。あとは [math: G_1] と [math: H_1] のそれぞれで帰納法の仮定を使えば、もとの二つの組成列の因子が一致することがわかる。
 
-組成因子は、有限群を単純群に分解したときの「素因数」のようなものである。たとえば $S_4$ の組成因子は、図 [ref-number fig-sol-s4] の $V_4$ をさらに $\mathbb{Z}/2\mathbb{Z}$ 二つに分けて、$\mathbb{Z}/2\mathbb{Z}$, $\mathbb{Z}/3\mathbb{Z}$, $\mathbb{Z}/2\mathbb{Z}$, $\mathbb{Z}/2\mathbb{Z}$ である。命題 [ref-number prop-sol-series] から、有限群が可解であることは、すべての組成因子が素数位数の巡回群であることと同値になる。
+組成因子は、有限群を単純群に分解したときの「素因数」のようなものである。たとえば [math: S_4] の組成因子は、図 [ref-number fig-sol-s4] の [math: V_4] をさらに [math: \mathbb{Z}/2\mathbb{Z}] 二つに分けて、[math: \mathbb{Z}/2\mathbb{Z}], [math: \mathbb{Z}/3\mathbb{Z}], [math: \mathbb{Z}/2\mathbb{Z}], [math: \mathbb{Z}/2\mathbb{Z}] である。命題 [ref-number prop-sol-series] から、有限群が可解であることは、すべての組成因子が素数位数の巡回群であることと同値になる。
 
-ただし、素因数分解と違って、組成因子は群を決めない。$\mathbb{Z}/4\mathbb{Z}$ と $V_4$ の組成因子はどちらも $\mathbb{Z}/2\mathbb{Z}$ 二つであり、$\mathbb{Z}/6\mathbb{Z}$ と $S_3$ の組成因子はどちらも $\mathbb{Z}/2\mathbb{Z}$ と $\mathbb{Z}/3\mathbb{Z}$ である。因子からもとの群を組み立てる問題は拡大の問題と呼ばれ、一般には難しい。
+ただし、素因数分解と違って、組成因子は群を決めない。[math: \mathbb{Z}/4\mathbb{Z}] と [math: V_4] の組成因子はどちらも [math: \mathbb{Z}/2\mathbb{Z}] 二つであり、[math: \mathbb{Z}/6\mathbb{Z}] と [math: S_3] の組成因子はどちらも [math: \mathbb{Z}/2\mathbb{Z}] と [math: \mathbb{Z}/3\mathbb{Z}] である。因子からもとの群を組み立てる問題は拡大の問題と呼ばれ、一般には難しい。
 
 ## 演習問題
 
 @style exercise
-$Q_8' = \{\pm 1\}$ と $A_4' = V_4$ を確かめよ。また $S_4' = A_4$ を示せ。
+[math: Q_8' = \{\pm 1\}] と [math: A_4' = V_4] を確かめよ。また [math: S_4' = A_4] を示せ。
 
 @style exercise
-$D_n$ はすべての $n \ge 3$ について可解であることを示せ。
+[math: D_n] はすべての [math: n \ge 3] について可解であることを示せ。
 
 @style exercise
-位数 $15$ の群と位数 $12$ の群は可解であることを、第5章の結果を使って示せ。
+位数 [math: 15] の群と位数 [math: 12] の群は可解であることを、第5章の結果を使って示せ。
 
 @style exercise
-$\mathbb{Z}/30\mathbb{Z}$ の組成列はいくつあるか。また $\mathbb{Z}/p^n\mathbb{Z}$（$p$ は素数）の組成列はただ一つであることを示せ。
+[math: \mathbb{Z}/30\mathbb{Z}] の組成列はいくつあるか。また [math: \mathbb{Z}/p^n\mathbb{Z}]（[math: p] は素数）の組成列はただ一つであることを示せ。
 
 @style exercise
-$D_4$ の組成列を一つ書き、組成因子を求めよ。組成列はいくつあるか。
+[math: D_4] の組成列を一つ書き、組成因子を求めよ。組成列はいくつあるか。
 
 @style exercise
-$\mathbb{Z}$ は組成列を持たないことを示せ。（ヒント: $\mathbb{Z}$ の $\{0\}$ でない部分群は $n\mathbb{Z} \cong \mathbb{Z}$ の形をしている。）
+[math: \mathbb{Z}] は組成列を持たないことを示せ。（ヒント: [math: \mathbb{Z}] の [math: \{0\}] でない部分群は [math: n\mathbb{Z} \cong \mathbb{Z}] の形をしている。）

@@ -5,48 +5,53 @@
 
 unicode-math の流儀では、数式の中に Unicode の字を直に書ける。命令で書いた式と字で書いた式は、同じ組版になるはずである。次の二つの式は、上が命令で、下が字で書いたものである。
 
+@math
 ```math
 \forall \varepsilon > 0,\ \exists \delta > 0,\ \forall x \in \mathbb{R},\ \lvert x - a \rvert < \delta \implies \lvert f(x) - f(a) \rvert < \varepsilon
 ```
 
+@math
 ```math
 ∀ ε > 0,\ ∃ δ > 0,\ ∀ x ∈ ℝ,\ \lvert x - a \rvert < δ ⟹ \lvert f(x) - f(a) \rvert < ε
 ```
 
-本文の中でも同じで、$α + β ≤ γ$ と $\alpha + \beta \le \gamma$、$A ⊆ B ≠ ∅$ と $A \subseteq B \neq \emptyset$、$n ∈ ℕ$ と $n \in \mathbb{N}$ は同じに見えなければならない。
+本文の中でも同じで、[math: α + β ≤ γ] と [math: \alpha + \beta \le \gamma]、[math: A ⊆ B ≠ ∅] と [math: A \subseteq B \neq \emptyset]、[math: n ∈ ℕ] と [math: n \in \mathbb{N}] は同じに見えなければならない。
 
-大型演算子も字で書ける。$∑$ と $∫$ を直に書いた式を、命令の式と並べる。
+大型演算子も字で書ける。[math: ∑] と [math: ∫] を直に書いた式を、命令の式と並べる。
 
+@math
 ```math
 \begin{align}
 ∑_{k=1}^{n} k^2 = \frac{n(n+1)(2n+1)}{6}, \qquad ∫_0^1 x^2 \, dx = \frac{1}{3} \label{eq-sum-direct}
 \end{align}
 ```
 
+@math
 ```math
 \begin{align}
 \sum_{k=1}^{n} k^2 = \frac{n(n+1)(2n+1)}{6}, \qquad \int_0^1 x^2 \, dx = \frac{1}{3} \label{eq-sum-command}
 \end{align}
 ```
 
-式 [ref-number eq-sum-direct] と式 [ref-number eq-sum-command] は同じ形に組まれる。内積 $⟨u, v⟩ = \langle u, v \rangle$、写像 $f : X → Y$、$x ↦ x^2$ も字で書ける。
+式 [ref-number eq-sum-direct] と式 [ref-number eq-sum-command] は同じ形に組まれる。内積 [math: ⟨u, v⟩ = \langle u, v \rangle]、写像 [math: f : X → Y]、[math: x ↦ x^2] も字で書ける。
 
 ## 立体と斜体のギリシャ文字
 
-TeX の既定では、小文字のギリシャ文字は斜体に、大文字は立体に組む。$α β γ δ ε θ λ μ π σ φ ω$ と $Γ Δ Θ Λ Ξ Π Σ Φ Ψ Ω$ を比べる。
+TeX の既定では、小文字のギリシャ文字は斜体に、大文字は立体に組む。[math: α β γ δ ε θ λ μ π σ φ ω] と [math: Γ Δ Θ Λ Ξ Π Σ Φ Ψ Ω] を比べる。
 
-大文字を斜体にするには \\symit を、小文字を立体にするには \\symup を使う。$\symit{Γ Δ Λ Ω}$ と $\symup{α β γ π}$ である。太字のギリシャ文字は \\symbf で立体の太字、\\symbfit で斜体の太字になる。$\symbf{α β Γ Δ}$ と $\symbfit{α β Γ Δ}$ を並べる。\\boldsymbol は TeX と同じく、小文字を斜体の太字に、大文字を立体の太字にする。$\boldsymbol{α β Γ Δ x 1}$ である。
+大文字を斜体にするには \\symit を、小文字を立体にするには \\symup を使う。[math: \symit{Γ Δ Λ Ω}] と [math: \symup{α β γ π}] である。太字のギリシャ文字は \\symbf で立体の太字、\\symbfit で斜体の太字になる。[math: \symbf{α β Γ Δ}] と [math: \symbfit{α β Γ Δ}] を並べる。\\boldsymbol は TeX と同じく、小文字を斜体の太字に、大文字を立体の太字にする。[math: \boldsymbol{α β Γ Δ x 1}] である。
 
-数学用英数字記号の字を直に書いたもの $𝐱 + 𝒚 = 𝔣(𝕜)$ は、書いたままの字で組まれる。
+数学用英数字記号の字を直に書いたもの [math: 𝐱 + 𝒚 = 𝔣(𝕜)] は、書いたままの字で組まれる。
 
 ## プライム
 
-プライムは \\prime と ' の二通りで書ける。$f'(x)$、$f''(x)$、$g'''$、$P^{\prime}$、$h'_1$、$y'^2$ を見る。
+プライムは \\prime と ' の二通りで書ける。[math: f'(x)]、[math: f''(x)]、[math: g''']、[math: P^{\prime}]、[math: h'_1]、[math: y'^2] を見る。
 
+@math
 ```math
 f'(x) = \lim_{h \to 0} \frac{f(x+h) - f(x)}{h}, \qquad (f g)' = f' g + f g' \label{eq-prime}
 ```
 
-合同式は \\pmod で、剰余の演算は \\bmod で書く。$a \equiv b \pmod{n}$ のとき $a \bmod n = b \bmod n$ であり、$\gcd(a, n) = 1$ なら $a^{\varphi(n)} \equiv 1 \pmod{n}$ が成り立つ。
+合同式は \\pmod で、剰余の演算は \\bmod で書く。[math: a \equiv b \pmod{n}] のとき [math: a \bmod n = b \bmod n] であり、[math: \gcd(a, n) = 1] なら [math: a^{\varphi(n)} \equiv 1 \pmod{n}] が成り立つ。
 
-証明の終わりの印は \\qed で書き、行の終わりに寄せる。この段落はその例である。$\qed$
+証明の終わりの印は \\qed で書き、行の終わりに寄せる。この段落はその例である。[math: \qed]

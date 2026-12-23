@@ -5,20 +5,22 @@
 
 第 [ref-number ch-stlc] 章では、項に型をつける規則を推論規則の形で書いた。この章では、まったく別の動機から生まれた体系である論理の証明体系を同じ形で書き、二つが規則の一つ一つまで対応していることを見る。この対応を[strong: カリー・ハワード対応]という。標語にすれば「命題は型であり、証明は項である」となる。
 
-扱う論理は命題論理である。論理式は、原子命題 $P, Q, \ldots$ から含意、連言、選言と偽 $\bot$ で組み立てる。否定は独立の結合子とせず、$\bot$ への含意の略記とする。
+扱う論理は命題論理である。論理式は、原子命題 [math: P, Q, \ldots] から含意、連言、選言と偽 [math: \bot] で組み立てる。否定は独立の結合子とせず、[math: \bot] への含意の略記とする。
 
+@math
 ```math
 A, B, C ::= P \mid A \to B \mid A \land B \mid A \lor B \mid \bot
 \qquad \neg A := A \to \bot \label{eq-cu-formula}
 ```
 
-証明の体系として、ゲンツェンに始まる[strong: 自然演繹]を使う。自然演繹では、結合子ごとに、その結合子を含む論理式を結論に導く[strong: 導入規則]と、その結合子を含む論理式から何かを取り出す[strong: 除去規則]を置く。ここでは、仮定の集まりを明示する形で判断を書く。判断 $\Gamma \vdash A$ は「仮定の列 $\Gamma$ から $A$ が証明できる」と読む。$\Gamma$ は論理式の有限列である。
+証明の体系として、ゲンツェンに始まる[strong: 自然演繹]を使う。自然演繹では、結合子ごとに、その結合子を含む論理式を結論に導く[strong: 導入規則]と、その結合子を含む論理式から何かを取り出す[strong: 除去規則]を置く。ここでは、仮定の集まりを明示する形で判断を書く。判断 [math: \Gamma \vdash A] は「仮定の列 [math: \Gamma] から [math: A] が証明できる」と読む。[math: \Gamma] は論理式の有限列である。
 
 @label def-cu-nd
 @style definition
 :::
-自然演繹の規則を次のように定める。規則 $\mathsf{Ax}$ は仮定をそのまま使う規則であり、$A \in \Gamma$ は $A$ が列 $\Gamma$ に現れることを表す。
+自然演繹の規則を次のように定める。規則 [math: \mathsf{Ax}] は仮定をそのまま使う規則であり、[math: A \in \Gamma] は [math: A] が列 [math: \Gamma] に現れることを表す。
 
+@math
 ```math
 \begin{gather*}
 \dfrac{A \in \Gamma}{\Gamma \vdash A}\;\mathsf{Ax}
@@ -44,13 +46,14 @@ A, B, C ::= P \mid A \to B \mid A \land B \mid A \lor B \mid \bot
 ```
 :::
 
-規則 $\mathsf{{\to}I}$ は「$A$ を仮定して $B$ が示せたなら、仮定を取り下げて $A \to B$ を結論してよい」という、数学でふだん行う推論を形にしたものである。規則 $\mathsf{{\lor}E}$ は場合分けである。$A \lor B$ が示せていて、$A$ を仮定しても $B$ を仮定しても $C$ が示せるなら、$C$ が言える。規則 $\mathsf{{\bot}E}$ は、矛盾からは何でも導けることを表す。$\bot$ には導入規則が無い。これは、何の仮定も無いところから偽を作る手段が無いことに対応する。
+規則 [math: \mathsf{{\to}I}] は「[math: A] を仮定して [math: B] が示せたなら、仮定を取り下げて [math: A \to B] を結論してよい」という、数学でふだん行う推論を形にしたものである。規則 [math: \mathsf{{\lor}E}] は場合分けである。[math: A \lor B] が示せていて、[math: A] を仮定しても [math: B] を仮定しても [math: C] が示せるなら、[math: C] が言える。規則 [math: \mathsf{{\bot}E}] は、矛盾からは何でも導けることを表す。[math: \bot] には導入規則が無い。これは、何の仮定も無いところから偽を作る手段が無いことに対応する。
 
 @label ex-cu-k
 @style example
 :::
-$\vdash A \to (B \to A)$ の導出木は次のとおりである。仮定 $A$ と $B$ を順に置き、仮定 $A$ をそのまま使い、二回の $\mathsf{{\to}I}$ で仮定を取り下げる。仮定 $B$ は一度も使わない。
+[math: \vdash A \to (B \to A)] の導出木は次のとおりである。仮定 [math: A] と [math: B] を順に置き、仮定 [math: A] をそのまま使い、二回の [math: \mathsf{{\to}I}] で仮定を取り下げる。仮定 [math: B] は一度も使わない。
 
+@math
 ```math
 \dfrac{\dfrac{\dfrac{A \in (A, B)}{A, B \vdash A}\;\mathsf{Ax}}{A \vdash B \to A}\;\mathsf{{\to}I}}{\vdash A \to (B \to A)}\;\mathsf{{\to}I}
 ```
@@ -60,10 +63,11 @@ $\vdash A \to (B \to A)$ の導出木は次のとおりである。仮定 $A$ �
 
 ## 証明を項で表す
 
-例 [ref-number ex-cu-k] の導出木から論理式を取り除き、どの仮定をどこで使ったかだけを残すと、何が残るだろうか。仮定に名前 $x$, $y$ をつけ、$\mathsf{{\to}I}$ で仮定 $x$ を取り下げることを $\lambda x$ と書けば、証明は $\lambda x.\, \lambda y.\, x$ という項になる。これは第 [ref-number ch-lambda] 章の $\mathsf{K}$ コンビネータである。
+例 [ref-number ex-cu-k] の導出木から論理式を取り除き、どの仮定をどこで使ったかだけを残すと、何が残るだろうか。仮定に名前 [math: x], [math: y] をつけ、[math: \mathsf{{\to}I}] で仮定 [math: x] を取り下げることを [math: \lambda x] と書けば、証明は [math: \lambda x.\, \lambda y.\, x] という項になる。これは第 [ref-number ch-lambda] 章の [math: \mathsf{K}] コンビネータである。
 
-この見方を連言、選言、偽に広げるため、単純型付きラムダ計算に型と項を足す。型の $A \times B$ は対の型、$A + B$ は二つの場合のどちらかを持つ値の型である。型 $\bot$ は値を一つも持たない空の型である。
+この見方を連言、選言、偽に広げるため、単純型付きラムダ計算に型と項を足す。型の [math: A \times B] は対の型、[math: A + B] は二つの場合のどちらかを持つ値の型である。型 [math: \bot] は値を一つも持たない空の型である。
 
+@math
 ```math
 \begin{aligned}
 A, B &::= P \mid A \to B \mid A \times B \mid A + B \mid \bot \\
@@ -72,13 +76,14 @@ M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \langle M, N \rangle \mid \p
 \end{aligned} \label{eq-cu-terms}
 ```
 
-$\langle M, N \rangle$ は対で、$\pi_1$ と $\pi_2$ はその第一成分と第二成分を取り出す。$\mathsf{inl}\, M$ と $\mathsf{inr}\, M$ は和の左と右に値を入れる。$\mathsf{case}(M;\, x.N_1;\, y.N_2)$ は $M$ が $\mathsf{inl}$ で作られていればその中身を $x$ として $N_1$ を、$\mathsf{inr}$ で作られていれば中身を $y$ として $N_2$ を計算する。$x$ は $N_1$ の中で、$y$ は $N_2$ の中で束縛される。$\mathsf{abort}\, M$ は空の型の値から任意の型の値を作る。空の型に値は無いので、この項が実際に計算されることは無い。
+[math: \langle M, N \rangle] は対で、[math: \pi_1] と [math: \pi_2] はその第一成分と第二成分を取り出す。[math: \mathsf{inl}\, M] と [math: \mathsf{inr}\, M] は和の左と右に値を入れる。[math: \mathsf{case}(M;\, x.N_1;\, y.N_2)] は [math: M] が [math: \mathsf{inl}] で作られていればその中身を [math: x] として [math: N_1] を、[math: \mathsf{inr}] で作られていれば中身を [math: y] として [math: N_2] を計算する。[math: x] は [math: N_1] の中で、[math: y] は [math: N_2] の中で束縛される。[math: \mathsf{abort}\, M] は空の型の値から任意の型の値を作る。空の型に値は無いので、この項が実際に計算されることは無い。
 
 @label def-cu-typing
 @style definition
 :::
 型付け規則の T‐Var、T‐Abs、T‐App は第 [ref-number ch-stlc] 章と同じとし、次の規則を足す。
 
+@math
 ```math
 \begin{gather*}
 \dfrac{\Gamma \vdash M : A \qquad \Gamma \vdash N : B}{\Gamma \vdash \langle M, N \rangle : A \times B}\;\mathsf{T‐Pair}
@@ -98,80 +103,85 @@ $\langle M, N \rangle$ は対で、$\pi_1$ と $\pi_2$ はその第一成分と�
 ```
 :::
 
-定義 [ref-number def-cu-nd] と定義 [ref-number def-cu-typing] を見比べると、型付け規則から項と変数を消せば自然演繹の規則になることがわかる。ただし $\times$ を $\land$ に、$+$ を $\lor$ に読み替える。表 [ref-number tab-cu-correspondence] はこの対応をまとめたものである。
+定義 [ref-number def-cu-nd] と定義 [ref-number def-cu-typing] を見比べると、型付け規則から項と変数を消せば自然演繹の規則になることがわかる。ただし [math: \times] を [math: \land] に、[math: +] を [math: \lor] に読み替える。表 [ref-number tab-cu-correspondence] はこの対応をまとめたものである。
 
 @label tab-cu-correspondence
 @caption 自然演繹と型付きラムダ計算の対応
 | 自然演繹 | 型付け規則 | 項の形 |
 |:---|:---|:---|
-| 仮定 $A$ を使う $\mathsf{Ax}$ | T‐Var | 変数 $x$ |
-| $\mathsf{{\to}I}$（仮定の取り下げ） | T‐Abs | $\lambda x{:}A.\, M$ |
-| $\mathsf{{\to}E}$（三段論法） | T‐App | $M\, N$ |
-| $\mathsf{{\land}I}$ | T‐Pair | $\langle M, N \rangle$ |
-| $\mathsf{{\land}E_1}$, $\mathsf{{\land}E_2}$ | T‐Fst, T‐Snd | $\pi_1 M$, $\pi_2 M$ |
-| $\mathsf{{\lor}I_1}$, $\mathsf{{\lor}I_2}$ | T‐Inl, T‐Inr | $\mathsf{inl}\, M$, $\mathsf{inr}\, M$ |
-| $\mathsf{{\lor}E}$（場合分け） | T‐Case | $\mathsf{case}(M;\, x.N_1;\, y.N_2)$ |
-| $\mathsf{{\bot}E}$ | T‐Abort | $\mathsf{abort}\, M$ |
+| 仮定 [math: A] を使う [math: \mathsf{Ax}] | T‐Var | 変数 [math: x] |
+| [math: \mathsf{{\to}I}]（仮定の取り下げ） | T‐Abs | [math: \lambda x{:}A.\, M] |
+| [math: \mathsf{{\to}E}]（三段論法） | T‐App | [math: M\, N] |
+| [math: \mathsf{{\land}I}] | T‐Pair | [math: \langle M, N \rangle] |
+| [math: \mathsf{{\land}E_1}], [math: \mathsf{{\land}E_2}] | T‐Fst, T‐Snd | [math: \pi_1 M], [math: \pi_2 M] |
+| [math: \mathsf{{\lor}I_1}], [math: \mathsf{{\lor}I_2}] | T‐Inl, T‐Inr | [math: \mathsf{inl}\, M], [math: \mathsf{inr}\, M] |
+| [math: \mathsf{{\lor}E}]（場合分け） | T‐Case | [math: \mathsf{case}(M;\, x.N_1;\, y.N_2)] |
+| [math: \mathsf{{\bot}E}] | T‐Abort | [math: \mathsf{abort}\, M] |
 
-この対応を定理として述べる。文脈 $\Gamma = x_1 : A_1, \ldots, x_n : A_n$ から変数を消した列 $A_1, \ldots, A_n$ を $|\Gamma|$ と書く。
+この対応を定理として述べる。文脈 [math: \Gamma = x_1 : A_1, \ldots, x_n : A_n] から変数を消した列 [math: A_1, \ldots, A_n] を [math: |\Gamma|] と書く。
 
 @label thm-cu-ch
 @style theorem
 :::
-(1) $\Gamma \vdash M : A$ ならば $|\Gamma| \vdash A$ である。
+(1) [math: \Gamma \vdash M : A] ならば [math: |\Gamma| \vdash A] である。
 
-(2) $\Delta \vdash A$ ならば、$\Delta$ の各論理式に相異なる変数をつけた文脈 $\Gamma$（$|\Gamma| = \Delta$）と項 $M$ があって、$\Gamma \vdash M : A$ となる。
+(2) [math: \Delta \vdash A] ならば、[math: \Delta] の各論理式に相異なる変数をつけた文脈 [math: \Gamma]（[math: |\Gamma| = \Delta]）と項 [math: M] があって、[math: \Gamma \vdash M : A] となる。
 :::
 
 @style proof
 :::
-(1) は型付けの導出の高さについての帰納法で示す。導出の各段の規則を表 [ref-number tab-cu-correspondence] で自然演繹の規則に置き換え、判断から項を消せばよい。たとえば最後の規則が T‐Abs で、前提が $\Gamma, x : A \vdash M : B$ なら、帰納法の仮定から $|\Gamma|, A \vdash B$ が得られ、$\mathsf{{\to}I}$ で $|\Gamma| \vdash A \to B$ となる。T‐Var の前提 $x : A \in \Gamma$ からは $A \in |\Gamma|$ が出る。
+(1) は型付けの導出の高さについての帰納法で示す。導出の各段の規則を表 [ref-number tab-cu-correspondence] で自然演繹の規則に置き換え、判断から項を消せばよい。たとえば最後の規則が T‐Abs で、前提が [math: \Gamma, x : A \vdash M : B] なら、帰納法の仮定から [math: |\Gamma|, A \vdash B] が得られ、[math: \mathsf{{\to}I}] で [math: |\Gamma| \vdash A \to B] となる。T‐Var の前提 [math: x : A \in \Gamma] からは [math: A \in |\Gamma|] が出る。
 
-(2) は自然演繹の導出の高さについての帰納法で示す。最後の規則が $\mathsf{{\to}I}$ で前提が $\Delta, A \vdash B$ なら、帰納法の仮定から $\Gamma, x : A \vdash M : B$ となる $\Gamma$, $x$, $M$ が得られる。$x$ は $\Gamma$ と異なる変数なので、T‐Abs で $\Gamma \vdash \lambda x{:}A.\, M : A \to B$ となる。$\mathsf{Ax}$ の場合は、$\Gamma$ の中で $A$ についた変数を項とする。前提が二つ以上ある規則では、前提ごとに得た文脈の変数を共通の名前にそろえる必要がある。束縛された変数は名前をつけ替えてよい（$\alpha$ 同値）ので、これは常にできる。残りの規則も同じように対応する型付け規則に置き換えられる。
+(2) は自然演繹の導出の高さについての帰納法で示す。最後の規則が [math: \mathsf{{\to}I}] で前提が [math: \Delta, A \vdash B] なら、帰納法の仮定から [math: \Gamma, x : A \vdash M : B] となる [math: \Gamma], [math: x], [math: M] が得られる。[math: x] は [math: \Gamma] と異なる変数なので、T‐Abs で [math: \Gamma \vdash \lambda x{:}A.\, M : A \to B] となる。[math: \mathsf{Ax}] の場合は、[math: \Gamma] の中で [math: A] についた変数を項とする。前提が二つ以上ある規則では、前提ごとに得た文脈の変数を共通の名前にそろえる必要がある。束縛された変数は名前をつけ替えてよい（[math: \alpha] 同値）ので、これは常にできる。残りの規則も同じように対応する型付け規則に置き換えられる。
 :::
 
 定理 [ref-number thm-cu-ch] の (1) によれば、型のついた閉じた項は、その型を命題として読んだものの証明である。逆に (2) によれば、どの証明も項として書ける。以下では、この対応を具体的な導出木で確かめる。
 
 ## 証明木と型付けの導出木を並べる
 
-例 [ref-number ex-cu-k] の導出木と、対応する項 $\lambda x{:}A.\, \lambda y{:}B.\, x$ の型付けの導出木を並べると次のようになる。左が自然演繹、右が型付けである。
+例 [ref-number ex-cu-k] の導出木と、対応する項 [math: \lambda x{:}A.\, \lambda y{:}B.\, x] の型付けの導出木を並べると次のようになる。左が自然演繹、右が型付けである。
 
+@math
 ```math
 \dfrac{\dfrac{\dfrac{}{A, B \vdash A}\;\mathsf{Ax}}{A \vdash B \to A}\;\mathsf{{\to}I}}{\vdash A \to (B \to A)}\;\mathsf{{\to}I}
 \qquad
 \dfrac{\dfrac{\dfrac{}{x : A, y : B \vdash x : A}\;\mathsf{T‐Var}}{x : A \vdash \lambda y{:}B.\, x : B \to A}\;\mathsf{T‐Abs}}{\vdash \lambda x{:}A.\, \lambda y{:}B.\, x : A \to B \to A}\;\mathsf{T‐Abs} \label{eq-cu-k-pair}
 ```
 
-式 [ref-number eq-cu-k-pair] では、葉の所属の前提を省いた。二つの木は形がまったく同じで、右の木の各判断から「変数 $:$」と項を消すと左の木になる。右の木の項は、左の木の構造を一行に書き下したものと見てよい。項 $\lambda x.\, \lambda y.\, x$ を見るだけで、「仮定 $x$ を置き、仮定 $y$ を置き、$x$ を結論とした」という証明の筋が読み取れる。
+式 [ref-number eq-cu-k-pair] では、葉の所属の前提を省いた。二つの木は形がまったく同じで、右の木の各判断から「変数 [math: :]」と項を消すと左の木になる。右の木の項は、左の木の構造を一行に書き下したものと見てよい。項 [math: \lambda x.\, \lambda y.\, x] を見るだけで、「仮定 [math: x] を置き、仮定 [math: y] を置き、[math: x] を結論とした」という証明の筋が読み取れる。
 
-次に連言の交換法則 $(A \land B) \to (B \land A)$ を証明する。証明項は、対の二つの成分を入れ替える $\lambda p{:}A \times B.\, \langle \pi_2 p, \pi_1 p \rangle$ である。木の幅が版面に収まらないので、二つの木を上下に置く。
+次に連言の交換法則 [math: (A \land B) \to (B \land A)] を証明する。証明項は、対の二つの成分を入れ替える [math: \lambda p{:}A \times B.\, \langle \pi_2 p, \pi_1 p \rangle] である。木の幅が版面に収まらないので、二つの木を上下に置く。
 
+@math
 ```math
 \dfrac{\dfrac{\dfrac{\dfrac{}{A \land B \vdash A \land B}\;\mathsf{Ax}}{A \land B \vdash B}\;\mathsf{{\land}E_2} \qquad \dfrac{\dfrac{}{A \land B \vdash A \land B}\;\mathsf{Ax}}{A \land B \vdash A}\;\mathsf{{\land}E_1}}{A \land B \vdash B \land A}\;\mathsf{{\land}I}}{\vdash (A \land B) \to (B \land A)}\;\mathsf{{\to}I} \label{eq-cu-swap-nd}
 ```
 
-文脈 $p : A \times B$ を $\Gamma_p$ と略記すると、型付けの導出木は次のとおりである。ただし、最後の T‐Abs の一段は略した。
+文脈 [math: p : A \times B] を [math: \Gamma_p] と略記すると、型付けの導出木は次のとおりである。ただし、最後の T‐Abs の一段は略した。
 
+@math
 ```math
 \dfrac{\dfrac{\dfrac{}{\Gamma_p \vdash p : A \times B}\;\mathsf{T‐Var}}{\Gamma_p \vdash \pi_2 p : B}\;\mathsf{T‐Snd} \qquad \dfrac{\dfrac{}{\Gamma_p \vdash p : A \times B}\;\mathsf{T‐Var}}{\Gamma_p \vdash \pi_1 p : A}\;\mathsf{T‐Fst}}{\Gamma_p \vdash \langle \pi_2 p, \pi_1 p \rangle : B \times A}\;\mathsf{T‐Pair} \label{eq-cu-swap-ty}
 ```
 
-式 [ref-number eq-cu-swap-nd] で仮定 $A \land B$ を二回使っていることが、式 [ref-number eq-cu-swap-ty] では変数 $p$ が二回現れることに対応する。証明の中で仮定を何回使うかは、項の中で変数が何回現れるかとして見える。例 [ref-number ex-cu-k] で $B$ を一度も使わなかったことは、$\lambda y.\, x$ の本体に $y$ が現れないことに対応していた。
+式 [ref-number eq-cu-swap-nd] で仮定 [math: A \land B] を二回使っていることが、式 [ref-number eq-cu-swap-ty] では変数 [math: p] が二回現れることに対応する。証明の中で仮定を何回使うかは、項の中で変数が何回現れるかとして見える。例 [ref-number ex-cu-k] で [math: B] を一度も使わなかったことは、[math: \lambda y.\, x] の本体に [math: y] が現れないことに対応していた。
 
-選言を含む例として $(A \lor B) \to (B \lor A)$ を取り上げる。証明項は場合分けを使った $\lambda s{:}A + B.\, \mathsf{case}(s;\, x.\mathsf{inr}\, x;\, y.\mathsf{inl}\, y)$ である。文脈を $\Gamma_s = s : A + B$ と略記し、$\Gamma_x = \Gamma_s, x : A$、$\Gamma_y = \Gamma_s, y : B$ とおく。本体の導出木は次のとおりである。
+選言を含む例として [math: (A \lor B) \to (B \lor A)] を取り上げる。証明項は場合分けを使った [math: \lambda s{:}A + B.\, \mathsf{case}(s;\, x.\mathsf{inr}\, x;\, y.\mathsf{inl}\, y)] である。文脈を [math: \Gamma_s = s : A + B] と略記し、[math: \Gamma_x = \Gamma_s, x : A]、[math: \Gamma_y = \Gamma_s, y : B] とおく。本体の導出木は次のとおりである。
 
+@math
 ```math
 \dfrac{\dfrac{}{\Gamma_s \vdash s : A + B}\;\mathsf{T‐Var} \quad \dfrac{\dfrac{}{\Gamma_x \vdash x : A}\;\mathsf{T‐Var}}{\Gamma_x \vdash \mathsf{inr}\, x : B + A}\;\mathsf{T‐Inr} \quad \dfrac{\dfrac{}{\Gamma_y \vdash y : B}\;\mathsf{T‐Var}}{\Gamma_y \vdash \mathsf{inl}\, y : B + A}\;\mathsf{T‐Inl}}{\Gamma_s \vdash \mathsf{case}(s;\, x.\mathsf{inr}\, x;\, y.\mathsf{inl}\, y) : B + A}\;\mathsf{T‐Case}
 ```
 
-この木の下に T‐Abs を一段置けば、閉じた項の導出木になる。自然演繹の側では $\mathsf{{\lor}E}$ が場合分けをし、左の場合では $\mathsf{{\lor}I_2}$、右の場合では $\mathsf{{\lor}I_1}$ を使う。$\mathsf{case}$ の二つの枝が、場合分けの二つの場合そのものである。
+この木の下に T‐Abs を一段置けば、閉じた項の導出木になる。自然演繹の側では [math: \mathsf{{\lor}E}] が場合分けをし、左の場合では [math: \mathsf{{\lor}I_2}]、右の場合では [math: \mathsf{{\lor}I_1}] を使う。[math: \mathsf{case}] の二つの枝が、場合分けの二つの場合そのものである。
 
 ## 証明の正規化と β 簡約
 
-導入規則で作った論理式を、すぐ次の段の除去規則で分解する証明を考える。たとえば $A \to B$ を $\mathsf{{\to}I}$ で示し、直後に $\mathsf{{\to}E}$ で $A$ に適用して $B$ を得るのは、遠回りである。$A$ の証明を、$A \to B$ の証明の中で仮定 $A$ を使った場所に直接はめ込めば、$B$ の証明が直に得られる。このような導入の直後の除去を[strong: 回り道]（detour）といい、回り道を取り除く変形を[strong: 証明の正規化]という。
+導入規則で作った論理式を、すぐ次の段の除去規則で分解する証明を考える。たとえば [math: A \to B] を [math: \mathsf{{\to}I}] で示し、直後に [math: \mathsf{{\to}E}] で [math: A] に適用して [math: B] を得るのは、遠回りである。[math: A] の証明を、[math: A \to B] の証明の中で仮定 [math: A] を使った場所に直接はめ込めば、[math: B] の証明が直に得られる。このような導入の直後の除去を[strong: 回り道]（detour）といい、回り道を取り除く変形を[strong: 証明の正規化]という。
 
-項の言葉では、回り道は $(\lambda x{:}A.\, M)\, N$ のような形の部分項、すなわち $\beta$ 基である。仮定をはめ込む操作は代入 $M\lbrack x := N]$ にほかならない。連言と選言の回り道も同じように簡約規則として書ける。
+項の言葉では、回り道は [math: (\lambda x{:}A.\, M)\, N] のような形の部分項、すなわち [math: \beta] 基である。仮定をはめ込む操作は代入 [math: M[x := N]] にほかならない。連言と選言の回り道も同じように簡約規則として書ける。
 
+@math
 ```math
 \begin{aligned}
 (\lambda x{:}A.\, M)\, N &\to_\beta M[x := N] \\
@@ -185,37 +195,38 @@ $\langle M, N \rangle$ は対で、$\pi_1$ と $\pi_2$ はその第一成分と�
 @label ex-cu-detour
 @style example
 :::
-文脈 $\Gamma_1 = a : A,\ b : B$ のもとで、項 $\pi_1 \langle a, b \rangle$ は $A$ の証明である。その導出木は $\mathsf{{\land}I}$ の直後に $\mathsf{{\land}E_1}$ を使う回り道を含む。
+文脈 [math: \Gamma_1 = a : A,\ b : B] のもとで、項 [math: \pi_1 \langle a, b \rangle] は [math: A] の証明である。その導出木は [math: \mathsf{{\land}I}] の直後に [math: \mathsf{{\land}E_1}] を使う回り道を含む。
 
+@math
 ```math
 \dfrac{\dfrac{\dfrac{}{\Gamma_1 \vdash a : A}\;\mathsf{T‐Var} \qquad \dfrac{}{\Gamma_1 \vdash b : B}\;\mathsf{T‐Var}}{\Gamma_1 \vdash \langle a, b \rangle : A \times B}\;\mathsf{T‐Pair}}{\Gamma_1 \vdash \pi_1 \langle a, b \rangle : A}\;\mathsf{T‐Fst}
 ```
 
-簡約 $\pi_1 \langle a, b \rangle \to_\beta a$ の後の導出木は、左の部分木だけが残った T‐Var の一段である。$B$ の証明は結論に寄与していなかったので、木から消える。
+簡約 [math: \pi_1 \langle a, b \rangle \to_\beta a] の後の導出木は、左の部分木だけが残った T‐Var の一段である。[math: B] の証明は結論に寄与していなかったので、木から消える。
 :::
 
-簡約の前後で項の型が変わらないことは、第 [ref-number ch-stlc] 章の保存定理と同じ方法で示せる。$\beta$ 簡約の場合の要になるのは代入補題であった。論理の側から見れば、代入補題は「仮定 $A$ を使う証明に $A$ の証明をはめ込むと、仮定 $A$ のない証明になる」という主張である。
+簡約の前後で項の型が変わらないことは、第 [ref-number ch-stlc] 章の保存定理と同じ方法で示せる。[math: \beta] 簡約の場合の要になるのは代入補題であった。論理の側から見れば、代入補題は「仮定 [math: A] を使う証明に [math: A] の証明をはめ込むと、仮定 [math: A] のない証明になる」という主張である。
 
 @label thm-cu-normalization
 @style theorem
-この節の型付きラムダ計算では、型のつく項はすべて強正規化可能である。すなわち、$\Gamma \vdash M : A$ ならば、$M$ から始まる $\to_\beta$ の列はすべて有限の長さで止まる。
+この節の型付きラムダ計算では、型のつく項はすべて強正規化可能である。すなわち、[math: \Gamma \vdash M : A] ならば、[math: M] から始まる [math: \to_\beta] の列はすべて有限の長さで止まる。
 
 証明はテイトの還元可能性の方法による。第 [ref-number ch-stlc] 章で述べた単純型付きラムダ計算の場合を、対と和に広げればよい。ここでは証明を略す。論理の側では、定理 [ref-number thm-cu-normalization] はどの証明も回り道の無い証明に変形できることを意味する。回り道の無い証明は、次の補題のように形がはっきりしている。
 
 @label lem-cu-normal-shape
 @style lemma
 :::
-簡約できない項を[strong: 正規形]という。$\Gamma \vdash M : A$ で $M$ が正規形なら、$M$ は次のどちらかである。
+簡約できない項を[strong: 正規形]という。[math: \Gamma \vdash M : A] で [math: M] が正規形なら、[math: M] は次のどちらかである。
 
-- [strong: 導入形]: $\lambda x{:}B.\, N$、$\langle N_1, N_2 \rangle$、$\mathsf{inl}\, N$、$\mathsf{inr}\, N$ のどれか。
-- [strong: 中立項]: 変数 $x$ から始めて、適用 $(-)\, N$、射影 $\pi_i(-)$、$\mathsf{case}(-;\, \ldots)$、$\mathsf{abort}(-)$ を何回か施した形。先頭の変数 $x$ は $\Gamma$ に現れる。
+- [strong: 導入形]: [math: \lambda x{:}B.\, N]、[math: \langle N_1, N_2 \rangle]、[math: \mathsf{inl}\, N]、[math: \mathsf{inr}\, N] のどれか。
+- [strong: 中立項]: 変数 [math: x] から始めて、適用 [math: (-)\, N]、射影 [math: \pi_i(-)]、[math: \mathsf{case}(-;\, \ldots)]、[math: \mathsf{abort}(-)] を何回か施した形。先頭の変数 [math: x] は [math: \Gamma] に現れる。
 :::
 
 @style proof
 :::
-$M$ の構造についての帰納法で示す。$M$ が変数か導入形なら主張は明らかである。$M$ が除去形 $M'\, N$、$\pi_i M'$、$\mathsf{case}(M';\, \ldots)$、$\mathsf{abort}\, M'$ のどれかなら、$M'$ も正規形であり、帰納法の仮定から導入形か中立項である。
+[math: M] の構造についての帰納法で示す。[math: M] が変数か導入形なら主張は明らかである。[math: M] が除去形 [math: M'\, N]、[math: \pi_i M']、[math: \mathsf{case}(M';\, \ldots)]、[math: \mathsf{abort}\, M'] のどれかなら、[math: M'] も正規形であり、帰納法の仮定から導入形か中立項である。
 
-$M'$ が導入形だとする。$M = M'\, N$ なら $M'$ は関数型を持つので $\lambda$ 抽象であり、$M$ は $\beta$ 基になる。ほかの除去形でも、$M'$ の型からその導入形が決まり、$M$ は式 [ref-number eq-cu-reduction] のどれかの左辺になる。$\mathsf{abort}\, M'$ では、$M'$ の型 $\bot$ に導入形が無い。どの場合も、$M$ が正規形であるか、$M'$ が型を持つことに反する。したがって $M'$ は中立項で、$M$ も中立項である。
+[math: M'] が導入形だとする。[math: M = M'\, N] なら [math: M'] は関数型を持つので [math: \lambda] 抽象であり、[math: M] は [math: \beta] 基になる。ほかの除去形でも、[math: M'] の型からその導入形が決まり、[math: M] は式 [ref-number eq-cu-reduction] のどれかの左辺になる。[math: \mathsf{abort}\, M'] では、[math: M'] の型 [math: \bot] に導入形が無い。どの場合も、[math: M] が正規形であるか、[math: M'] が型を持つことに反する。したがって [math: M'] は中立項で、[math: M] も中立項である。
 :::
 
 ## 直観主義論理と排中律
@@ -224,49 +235,52 @@ $M'$ が導入形だとする。$M = M'\, N$ なら $M'$ は関数型を持つ�
 
 @label cor-cu-consistency
 @style corollary
-型 $\bot$ を持つ閉じた項は存在しない。したがって、自然演繹で $\vdash \bot$ は証明できない。
+型 [math: \bot] を持つ閉じた項は存在しない。したがって、自然演繹で [math: \vdash \bot] は証明できない。
 
 @style proof
-$\vdash M : \bot$ とする。定理 [ref-number thm-cu-normalization] から $M$ は正規形 $M'$ に簡約され、保存定理から $\vdash M' : \bot$ である。$M'$ は閉じた正規形なので導入形だが、$\bot$ の導入形は無い。これは矛盾である。定理 [ref-number thm-cu-ch] の (2) から、$\vdash \bot$ の証明があれば型 $\bot$ の閉じた項があることになるので、$\vdash \bot$ も証明できない。
+[math: \vdash M : \bot] とする。定理 [ref-number thm-cu-normalization] から [math: M] は正規形 [math: M'] に簡約され、保存定理から [math: \vdash M' : \bot] である。[math: M'] は閉じた正規形なので導入形だが、[math: \bot] の導入形は無い。これは矛盾である。定理 [ref-number thm-cu-ch] の (2) から、[math: \vdash \bot] の証明があれば型 [math: \bot] の閉じた項があることになるので、[math: \vdash \bot] も証明できない。
 
-系 [ref-number cor-cu-consistency] は体系の[strong: 無矛盾性]である。同じ論法で、古典論理では成り立つ論理式の中に、この体系では証明できないものがあることも示せる。その代表が排中律 $A \lor \neg A$ である。
+系 [ref-number cor-cu-consistency] は体系の[strong: 無矛盾性]である。同じ論法で、古典論理では成り立つ論理式の中に、この体系では証明できないものがあることも示せる。その代表が排中律 [math: A \lor \neg A] である。
 
 @label thm-cu-lem
 @style theorem
-原子命題 $P$ について、型 $P + (P \to \bot)$ を持つ閉じた項は存在しない。すなわち、排中律 $P \lor \neg P$ はこの自然演繹では証明できない。
+原子命題 [math: P] について、型 [math: P + (P \to \bot)] を持つ閉じた項は存在しない。すなわち、排中律 [math: P \lor \neg P] はこの自然演繹では証明できない。
 
 @style proof
 :::
-そのような項があるとする。系 [ref-number cor-cu-consistency] の証明と同じく、閉じた正規形 $M$ で $\vdash M : P + (P \to \bot)$ となるものがとれる。$M$ は導入形なので、$\mathsf{inl}\, M_1$ か $\mathsf{inr}\, M_1$ であり、$M_1$ も閉じた正規形である。
+そのような項があるとする。系 [ref-number cor-cu-consistency] の証明と同じく、閉じた正規形 [math: M] で [math: \vdash M : P + (P \to \bot)] となるものがとれる。[math: M] は導入形なので、[math: \mathsf{inl}\, M_1] か [math: \mathsf{inr}\, M_1] であり、[math: M_1] も閉じた正規形である。
 
-$M = \mathsf{inl}\, M_1$ なら $\vdash M_1 : P$ である。$M_1$ は導入形のはずだが、原子命題 $P$ には導入形が無い。$M = \mathsf{inr}\, M_1$ なら $\vdash M_1 : P \to \bot$ で、$M_1 = \lambda x{:}P.\, N$、$x : P \vdash N : \bot$ である。$N$ は導入形でないので中立項であり、先頭の変数は $x$ しかない。$x$ の型 $P$ は関数型でも対の型でも和の型でも $\bot$ でもないので、$x$ にはどの除去も施せない。よって $N = x$ となり、$N$ の型は $P$ であって $\bot$ ではない。どちらの場合も矛盾するので、そのような項は存在しない。
+[math: M = \mathsf{inl}\, M_1] なら [math: \vdash M_1 : P] である。[math: M_1] は導入形のはずだが、原子命題 [math: P] には導入形が無い。[math: M = \mathsf{inr}\, M_1] なら [math: \vdash M_1 : P \to \bot] で、[math: M_1 = \lambda x{:}P.\, N]、[math: x : P \vdash N : \bot] である。[math: N] は導入形でないので中立項であり、先頭の変数は [math: x] しかない。[math: x] の型 [math: P] は関数型でも対の型でも和の型でも [math: \bot] でもないので、[math: x] にはどの除去も施せない。よって [math: N = x] となり、[math: N] の型は [math: P] であって [math: \bot] ではない。どちらの場合も矛盾するので、そのような項は存在しない。
 :::
 
-排中律を公理として持たない論理を[strong: 直観主義論理]という。定理 [ref-number thm-cu-lem] は、カリー・ハワード対応が直観主義論理の対応であることを示している。項として読めば理由がわかる。排中律の証明項は、何の情報も無いところから「$P$ の値」か「$P$ を受け取って矛盾を返す関数」のどちらかを、計算によって選んで返さなければならない。そのような計算は書けない。
+排中律を公理として持たない論理を[strong: 直観主義論理]という。定理 [ref-number thm-cu-lem] は、カリー・ハワード対応が直観主義論理の対応であることを示している。項として読めば理由がわかる。排中律の証明項は、何の情報も無いところから「[math: P] の値」か「[math: P] を受け取って矛盾を返す関数」のどちらかを、計算によって選んで返さなければならない。そのような計算は書けない。
 
-一方、排中律の二重否定 $\neg\neg(A \lor \neg A)$ は証明できる。型 $A + (A \to \bot)$ を $E$ と略すと、証明項は次のとおりである。
+一方、排中律の二重否定 [math: \neg\neg(A \lor \neg A)] は証明できる。型 [math: A + (A \to \bot)] を [math: E] と略すと、証明項は次のとおりである。
 
+@math
 ```math
 \lambda k{:}E \to \bot.\, k\, \bigl(\mathsf{inr}\, (\lambda a{:}A.\, k\, (\mathsf{inl}\, a))\bigr) \label{eq-cu-nnlem}
 ```
 
-文脈を $\Gamma_k = k : E \to \bot$、$\Gamma_a = \Gamma_k, a : A$ とおく。まず内側の部分木 $\mathcal{D}_1$ を示す。
+文脈を [math: \Gamma_k = k : E \to \bot]、[math: \Gamma_a = \Gamma_k, a : A] とおく。まず内側の部分木 [math: \mathcal{D}_1] を示す。
 
+@math
 ```math
 \mathcal{D}_1 =\ \dfrac{\dfrac{}{\Gamma_a \vdash k : E \to \bot}\;\mathsf{T‐Var} \qquad \dfrac{\dfrac{}{\Gamma_a \vdash a : A}\;\mathsf{T‐Var}}{\Gamma_a \vdash \mathsf{inl}\, a : E}\;\mathsf{T‐Inl}}{\Gamma_a \vdash k\, (\mathsf{inl}\, a) : \bot}\;\mathsf{T‐App}
 ```
 
 これを使うと、本体の導出木は次のようになる。この下に T‐Abs を一段置けば、式 [ref-number eq-cu-nnlem] の型付けになる。
 
+@math
 ```math
 \dfrac{\dfrac{}{\Gamma_k \vdash k : E \to \bot}\;\mathsf{T‐Var} \qquad \dfrac{\dfrac{\mathcal{D}_1}{\Gamma_k \vdash \lambda a{:}A.\, k\, (\mathsf{inl}\, a) : A \to \bot}\;\mathsf{T‐Abs}}{\Gamma_k \vdash \mathsf{inr}\, (\cdots) : E}\;\mathsf{T‐Inr}}{\Gamma_k \vdash k\, (\mathsf{inr}\, (\cdots)) : \bot}\;\mathsf{T‐App}
 ```
 
-この項の動きは巧妙である。$k$ は「$E$ の値を渡されたら矛盾を返す」関数である。項はまず「$A$ ではない」と主張して $\mathsf{inr}$ を $k$ に渡す。その中身の関数が $A$ の値 $a$ を受け取ったときには、前言を翻して $\mathsf{inl}\, a$ を $k$ に渡し直す。古典論理を継続の操作で解釈する研究は、この種の項の振る舞いを出発点にしている。
+この項の動きは巧妙である。[math: k] は「[math: E] の値を渡されたら矛盾を返す」関数である。項はまず「[math: A] ではない」と主張して [math: \mathsf{inr}] を [math: k] に渡す。その中身の関数が [math: A] の値 [math: a] を受け取ったときには、前言を翻して [math: \mathsf{inl}\, a] を [math: k] に渡し直す。古典論理を継続の操作で解釈する研究は、この種の項の振る舞いを出発点にしている。
 
 ## TypeScript で見る対応
 
-TypeScript の型でも、ここまでの対応の一部を見ることができる。連言は組の型 $\mathtt{\lbrack A, B]}$、選言は判別ユニオン、$\bot$ は値を持たない型 $\mathtt{never}$ に当たる。型変数 $\mathtt{A}$, $\mathtt{B}$ を持つ関数は、すべての命題について成り立つ論理式の証明と読める。型変数による多相は第 [ref-number ch-poly] 章で扱う。
+TypeScript の型でも、ここまでの対応の一部を見ることができる。連言は組の型 [math: \mathtt{[A, B]}]、選言は判別ユニオン、[math: \bot] は値を持たない型 [math: \mathtt{never}] に当たる。型変数 [math: \mathtt{A}], [math: \mathtt{B}] を持つ関数は、すべての命題について成り立つ論理式の証明と読める。型変数による多相は第 [ref-number ch-poly] 章で扱う。
 
 @label lst-cu-ts
 @caption TypeScript で書いた証明項
@@ -291,9 +305,9 @@ function dni<A>(a: A): Not<Not<A>> {
 }
 ```
 
-リスト [ref-number lst-cu-ts] の $\mathtt{swap}$ は式 [ref-number eq-cu-swap-ty] の項 $\lambda p.\, \langle \pi_2 p, \pi_1 p \rangle$ を、$\mathtt{konst}$ は $\lambda x.\, \lambda y.\, x$ を、そのまま書き写したものである。$\mathtt{dni}$ は $\lambda a.\, \lambda k.\, k\, a$ であり、$A \to \neg\neg A$ の証明になっている。
+リスト [ref-number lst-cu-ts] の [math: \mathtt{swap}] は式 [ref-number eq-cu-swap-ty] の項 [math: \lambda p.\, \langle \pi_2 p, \pi_1 p \rangle] を、[math: \mathtt{konst}] は [math: \lambda x.\, \lambda y.\, x] を、そのまま書き写したものである。[math: \mathtt{dni}] は [math: \lambda a.\, \lambda k.\, k\, a] であり、[math: A \to \neg\neg A] の証明になっている。
 
-ただし、TypeScript の型検査を証明の検査として信じてはならない。次のリストの関数は、どんな型 $\mathtt{A}$ についても型検査を通る。
+ただし、TypeScript の型検査を証明の検査として信じてはならない。次のリストの関数は、どんな型 [math: \mathtt{A}] についても型検査を通る。
 
 @label lst-cu-ts-cheat
 @caption 証明にならない関数
@@ -306,15 +320,15 @@ function lem<A>(): Or<A, Not<A>> {
 }
 ```
 
-$\mathtt{cheat}$ の本体は例外を投げるだけで、終わりまで到達しないので、戻り値が無くても型エラーにならない。無限ループ、型アサーション $\mathtt{as}$、型 $\mathtt{any}$ でも同じことができる。論理として読めば、偽の命題まで「証明」できてしまう。カリー・ハワード対応が論理の証明を与えるのは、すべての項が値に正規化される体系、すなわち定理 [ref-number thm-cu-normalization] が成り立つ体系に限られる。TypeScript で上の対応を使うときは、例外もループも $\mathtt{as}$ も $\mathtt{any}$ も使っていない部分に話を限る必要がある。
+[math: \mathtt{cheat}] の本体は例外を投げるだけで、終わりまで到達しないので、戻り値が無くても型エラーにならない。無限ループ、型アサーション [math: \mathtt{as}]、型 [math: \mathtt{any}] でも同じことができる。論理として読めば、偽の命題まで「証明」できてしまう。カリー・ハワード対応が論理の証明を与えるのは、すべての項が値に正規化される体系、すなわち定理 [ref-number thm-cu-normalization] が成り立つ体系に限られる。TypeScript で上の対応を使うときは、例外もループも [math: \mathtt{as}] も [math: \mathtt{any}] も使っていない部分に話を限る必要がある。
 
 ## 演習問題
 
-+ 論理式 $(A \to B \to C) \to (B \to A \to C)$ の自然演繹の導出木を書け。また対応する証明項を求め、その型付けの導出木を並べて書け。
-+ $(A \to B) \to (\neg B \to \neg A)$ の証明項を求めよ。ここで $\neg A = A \to \bot$ である。
-+ $((A \lor B) \to C) \to ((A \to C) \land (B \to C))$ とその逆の $((A \to C) \land (B \to C)) \to ((A \lor B) \to C)$ の証明項をそれぞれ求めよ。
-+ $\neg\neg\neg A \to \neg A$ の証明項を求めよ。
-+ 項 $((\lambda x{:}A.\, \lambda y{:}B.\, x)\, a)\, b$ の、文脈 $a : A,\ b : B$ のもとでの型付けの導出木を書け。次にこの項を正規形まで簡約し、各段の導出木が回り道をどのように失うかを説明せよ。
-+ 補題 [ref-number lem-cu-normal-shape] を使い、原子命題 $P$, $Q$ についてパースの法則 $((P \to Q) \to P) \to P$ の閉じた項が存在しないことを示せ。
-+ 定理 [ref-number thm-cu-lem] の証明で、$P$ が原子命題であるという仮定はどこで使ったか。$P$ を $\bot \to \bot$ に置き換えると、型 $P + (P \to \bot)$ の閉じた項が作れることを確かめよ。
-+ リスト [ref-number lst-cu-ts] にならい、$(A \to B \to C) \to (A \land B \to C)$ を証明する TypeScript の関数を書け。対応する証明項も示せ。
++ 論理式 [math: (A \to B \to C) \to (B \to A \to C)] の自然演繹の導出木を書け。また対応する証明項を求め、その型付けの導出木を並べて書け。
++ [math: (A \to B) \to (\neg B \to \neg A)] の証明項を求めよ。ここで [math: \neg A = A \to \bot] である。
++ [math: ((A \lor B) \to C) \to ((A \to C) \land (B \to C))] とその逆の [math: ((A \to C) \land (B \to C)) \to ((A \lor B) \to C)] の証明項をそれぞれ求めよ。
++ [math: \neg\neg\neg A \to \neg A] の証明項を求めよ。
++ 項 [math: ((\lambda x{:}A.\, \lambda y{:}B.\, x)\, a)\, b] の、文脈 [math: a : A,\ b : B] のもとでの型付けの導出木を書け。次にこの項を正規形まで簡約し、各段の導出木が回り道をどのように失うかを説明せよ。
++ 補題 [ref-number lem-cu-normal-shape] を使い、原子命題 [math: P], [math: Q] についてパースの法則 [math: ((P \to Q) \to P) \to P] の閉じた項が存在しないことを示せ。
++ 定理 [ref-number thm-cu-lem] の証明で、[math: P] が原子命題であるという仮定はどこで使ったか。[math: P] を [math: \bot \to \bot] に置き換えると、型 [math: P + (P \to \bot)] の閉じた項が作れることを確かめよ。
++ リスト [ref-number lst-cu-ts] にならい、[math: (A \to B \to C) \to (A \land B \to C)] を証明する TypeScript の関数を書け。対応する証明項も示せ。

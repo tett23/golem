@@ -9,26 +9,27 @@
 @caption 書体の命令と組んだ結果
 | 命令 | 大文字 | 小文字 | 数字 | ギリシャ文字 |
 |:---|:---|:---|:---|:---|
-| なし | $ABCXYZ$ | $abcxyz$ | $0123$ | $αβγ ΓΔΩ$ |
-| [code: \\symup] | $\symup{ABCXYZ}$ | $\symup{abcxyz}$ | $\symup{0123}$ | $\symup{αβγ ΓΔΩ}$ |
-| [code: \\symit] | $\symit{ABCXYZ}$ | $\symit{abcxyz}$ | $\symit{0123}$ | $\symit{αβγ ΓΔΩ}$ |
-| [code: \\symbf] | $\symbf{ABCXYZ}$ | $\symbf{abcxyz}$ | $\symbf{0123}$ | $\symbf{αβγ ΓΔΩ}$ |
-| [code: \\symbfit] | $\symbfit{ABCXYZ}$ | $\symbfit{abcxyz}$ | $\symbfit{0123}$ | $\symbfit{αβγ ΓΔΩ}$ |
-| [code: \\symbb] | $\symbb{ABCXYZ}$ | $\symbb{abcxyz}$ | $\symbb{0123}$ | $\symbb{αβγ}$ |
-| [code: \\symcal] | $\symcal{ABCXYZ}$ | $\symcal{abcxyz}$ | $\symcal{0123}$ | $\symcal{αβγ}$ |
-| [code: \\symscr] | $\symscr{ABCXYZ}$ | $\symscr{abcxyz}$ | $\symscr{0123}$ | $\symscr{αβγ}$ |
-| [code: \\symbfscr] | $\symbfscr{ABCXYZ}$ | $\symbfscr{abcxyz}$ | $\symbfscr{0123}$ | $\symbfscr{αβγ}$ |
-| [code: \\symfrak] | $\symfrak{ABCXYZ}$ | $\symfrak{abcxyz}$ | $\symfrak{0123}$ | $\symfrak{αβγ}$ |
-| [code: \\symbffrak] | $\symbffrak{ABCXYZ}$ | $\symbffrak{abcxyz}$ | $\symbffrak{0123}$ | $\symbffrak{αβγ}$ |
-| [code: \\symsf] | $\symsf{ABCXYZ}$ | $\symsf{abcxyz}$ | $\symsf{0123}$ | $\symsf{αβγ}$ |
-| [code: \\symbfsf] | $\symbfsf{ABCXYZ}$ | $\symbfsf{abcxyz}$ | $\symbfsf{0123}$ | $\symbfsf{αβγ ΓΔΩ}$ |
-| [code: \\symsfit] | $\symsfit{ABCXYZ}$ | $\symsfit{abcxyz}$ | $\symsfit{0123}$ | $\symsfit{αβγ}$ |
-| [code: \\symtt] | $\symtt{ABCXYZ}$ | $\symtt{abcxyz}$ | $\symtt{0123}$ | $\symtt{αβγ}$ |
+| なし | [math: ABCXYZ] | [math: abcxyz] | [math: 0123] | [math: αβγ ΓΔΩ] |
+| [code: \\symup] | [math: \symup{ABCXYZ}] | [math: \symup{abcxyz}] | [math: \symup{0123}] | [math: \symup{αβγ ΓΔΩ}] |
+| [code: \\symit] | [math: \symit{ABCXYZ}] | [math: \symit{abcxyz}] | [math: \symit{0123}] | [math: \symit{αβγ ΓΔΩ}] |
+| [code: \\symbf] | [math: \symbf{ABCXYZ}] | [math: \symbf{abcxyz}] | [math: \symbf{0123}] | [math: \symbf{αβγ ΓΔΩ}] |
+| [code: \\symbfit] | [math: \symbfit{ABCXYZ}] | [math: \symbfit{abcxyz}] | [math: \symbfit{0123}] | [math: \symbfit{αβγ ΓΔΩ}] |
+| [code: \\symbb] | [math: \symbb{ABCXYZ}] | [math: \symbb{abcxyz}] | [math: \symbb{0123}] | [math: \symbb{αβγ}] |
+| [code: \\symcal] | [math: \symcal{ABCXYZ}] | [math: \symcal{abcxyz}] | [math: \symcal{0123}] | [math: \symcal{αβγ}] |
+| [code: \\symscr] | [math: \symscr{ABCXYZ}] | [math: \symscr{abcxyz}] | [math: \symscr{0123}] | [math: \symscr{αβγ}] |
+| [code: \\symbfscr] | [math: \symbfscr{ABCXYZ}] | [math: \symbfscr{abcxyz}] | [math: \symbfscr{0123}] | [math: \symbfscr{αβγ}] |
+| [code: \\symfrak] | [math: \symfrak{ABCXYZ}] | [math: \symfrak{abcxyz}] | [math: \symfrak{0123}] | [math: \symfrak{αβγ}] |
+| [code: \\symbffrak] | [math: \symbffrak{ABCXYZ}] | [math: \symbffrak{abcxyz}] | [math: \symbffrak{0123}] | [math: \symbffrak{αβγ}] |
+| [code: \\symsf] | [math: \symsf{ABCXYZ}] | [math: \symsf{abcxyz}] | [math: \symsf{0123}] | [math: \symsf{αβγ}] |
+| [code: \\symbfsf] | [math: \symbfsf{ABCXYZ}] | [math: \symbfsf{abcxyz}] | [math: \symbfsf{0123}] | [math: \symbfsf{αβγ ΓΔΩ}] |
+| [code: \\symsfit] | [math: \symsfit{ABCXYZ}] | [math: \symsfit{abcxyz}] | [math: \symsfit{0123}] | [math: \symsfit{αβγ}] |
+| [code: \\symtt] | [math: \symtt{ABCXYZ}] | [math: \symtt{abcxyz}] | [math: \symtt{0123}] | [math: \symtt{αβγ}] |
 
 ## LaTeX の名前
 
 LaTeX の \\mathbf などの命令は、unicode-math では対応する \\sym の命令の別名として働く。次の式の左右は同じに組まれるはずである。
 
+@math
 ```math
 \begin{gather*}
 \mathbf{v} = \symbf{v}, \quad \mathbb{R} = \symbb{R} = ℝ, \quad \mathcal{L} = \symcal{L}, \quad \mathfrak{g} = \symfrak{g}, \\
@@ -40,6 +41,7 @@ LaTeX の \\mathbf などの命令は、unicode-math では対応する \\sym �
 
 書体の違いは意味の違いを表すことが多い。ベクトルを太字の立体で、行列を太字の斜体で、集合族を筆記体で、リー環をフラクトゥールで書く流儀では、次のような式になる。
 
+@math
 ```math
 \begin{align}
 \symbf{y} = \symbfit{A}\,\symbf{x} + \symbf{b}, \qquad

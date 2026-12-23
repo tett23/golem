@@ -8,35 +8,37 @@
 @label def-la-terms
 @style definition
 :::
-変数の可算無限集合 $V$ を固定する。[strong: ラムダ項]（以下、単に項）の集合 $\Lambda$ を、次の三つの形で帰納的に定義する。
+変数の可算無限集合 [math: V] を固定する。[strong: ラムダ項]（以下、単に項）の集合 [math: \Lambda] を、次の三つの形で帰納的に定義する。
 
+@math
 ```math
 M, N ::= x \mid \lambda x.\, M \mid M\, N \qquad (x \in V)
 ```
 
-$x$ を[strong: 変数]、$\lambda x.\, M$ を[strong: 抽象]、$M\, N$ を[strong: 適用]という。抽象 $\lambda x.\, M$ の $M$ を、その抽象の[strong: 本体]という。
+[math: x] を[strong: 変数]、[math: \lambda x.\, M] を[strong: 抽象]、[math: M\, N] を[strong: 適用]という。抽象 [math: \lambda x.\, M] の [math: M] を、その抽象の[strong: 本体]という。
 :::
 
-抽象 $\lambda x.\, M$ は「$x$ を受け取って $M$ を返す関数」を表し、適用 $M\, N$ は「関数 $M$ に $N$ を渡す」ことを表す。たとえば $\lambda x.\, x$ は受け取ったものをそのまま返す恒等関数であり、$\lambda x.\, \lambda y.\, x$ は二つ受け取って一つ目を返す関数である。関数は一つの引数しか取らないので、二引数の関数は「一つ目を受け取って、二つ目を待つ関数を返す関数」として書く。この書き方を[strong: カリー化]という。
+抽象 [math: \lambda x.\, M] は「[math: x] を受け取って [math: M] を返す関数」を表し、適用 [math: M\, N] は「関数 [math: M] に [math: N] を渡す」ことを表す。たとえば [math: \lambda x.\, x] は受け取ったものをそのまま返す恒等関数であり、[math: \lambda x.\, \lambda y.\, x] は二つ受け取って一つ目を返す関数である。関数は一つの引数しか取らないので、二引数の関数は「一つ目を受け取って、二つ目を待つ関数を返す関数」として書く。この書き方を[strong: カリー化]という。
 
 括弧を減らすために、次の二つの約束を置く。
 
-+ 適用は左に結合する。$M\, N\, P$ は $(M\, N)\, P$ と読む。
-+ 抽象の本体はできるだけ右に延びる。$\lambda x.\, M\, N$ は $\lambda x.\, (M\, N)$ と読み、$(\lambda x.\, M)\, N$ とは読まない。
++ 適用は左に結合する。[math: M\, N\, P] は [math: (M\, N)\, P] と読む。
++ 抽象の本体はできるだけ右に延びる。[math: \lambda x.\, M\, N] は [math: \lambda x.\, (M\, N)] と読み、[math: (\lambda x.\, M)\, N] とは読まない。
 
-この約束のもとで、$\lambda x.\, \lambda y.\, x\, y\, z$ は $\lambda x.\, (\lambda y.\, ((x\, y)\, z))$ を表す。抽象が続くときは $\lambda x\, y.\, M$ と略すこともあるが、この本では規則との対応を見やすくするため、略さずに書く。
+この約束のもとで、[math: \lambda x.\, \lambda y.\, x\, y\, z] は [math: \lambda x.\, (\lambda y.\, ((x\, y)\, z))] を表す。抽象が続くときは [math: \lambda x\, y.\, M] と略すこともあるが、この本では規則との対応を見やすくするため、略さずに書く。
 
 項の定義は第 [ref-number ch-rules] 章の帰納的定義そのものなので、項についての性質は構造帰納法で示せる。以下で項の上の関数や関係を定義するときも、三つの形ごとに場合を分けて定める。
 
 ## 自由変数と代入
 
-項 $\lambda x.\, y\, x$ で、$x$ は抽象 $\lambda x$ に結びつけられており、$y$ は外から値を与えられるのを待っている。この区別を判断 $x \in \mathrm{FV}(M)$ として規則で定める。
+項 [math: \lambda x.\, y\, x] で、[math: x] は抽象 [math: \lambda x] に結びつけられており、[math: y] は外から値を与えられるのを待っている。この区別を判断 [math: x \in \mathrm{FV}(M)] として規則で定める。
 
 @label def-la-fv
 @style definition
 :::
-判断 $x \in \mathrm{FV}(M)$（$x$ は $M$ の[strong: 自由変数]である）を、次の規則で帰納的に定義する。
+判断 [math: x \in \mathrm{FV}(M)]（[math: x] は [math: M] の[strong: 自由変数]である）を、次の規則で帰納的に定義する。
 
+@math
 ```math
 \begin{gathered}
 \dfrac{}{x \in \mathrm{FV}(x)}\;\mathsf{FV‐Var}
@@ -49,26 +51,28 @@ $x$ を[strong: 変数]、$\lambda x.\, M$ を[strong: 抽象]、$M\, N$ を[str
 \end{gathered} \label{eq-la-fv-rules}
 ```
 
-$M$ の中に現れるが自由でない変数を[strong: 束縛変数]という。自由変数を持たない項を[strong: 閉じた項]という。
+[math: M] の中に現れるが自由でない変数を[strong: 束縛変数]という。自由変数を持たない項を[strong: 閉じた項]という。
 :::
 
-規則 FV‐Abs の前提 $x \neq y$ は、抽象 $\lambda y$ が $y$ を束縛し、その外へは $y$ を自由変数として出さないことを表す。たとえば $y \in \mathrm{FV}((\lambda x.\, x\, y)\, z)$ は、次の導出木で示せる。右端の $(y \neq x)$ は FV‐Abs の付帯条件である。
+規則 FV‐Abs の前提 [math: x \neq y] は、抽象 [math: \lambda y] が [math: y] を束縛し、その外へは [math: y] を自由変数として出さないことを表す。たとえば [math: y \in \mathrm{FV}((\lambda x.\, x\, y)\, z)] は、次の導出木で示せる。右端の [math: (y \neq x)] は FV‐Abs の付帯条件である。
 
+@math
 ```math
 \dfrac{\dfrac{\dfrac{}{y \in \mathrm{FV}(y)}\;\mathsf{FV‐Var}}{y \in \mathrm{FV}(x\, y)}\;\mathsf{FV‐AppR}}{y \in \mathrm{FV}(\lambda x.\, x\, y)}\;\mathsf{FV‐Abs}\ (y \neq x)
 ```
 
-これに FV‐AppL を一段重ねれば、目標の判断が得られる。一方、$x \in \mathrm{FV}(\lambda x.\, x\, y)$ を結論とする導出木は無い。結論の形から最後の規則は FV‐Abs しかありえず、その付帯条件 $x \neq x$ が成り立たないからである。
+これに FV‐AppL を一段重ねれば、目標の判断が得られる。一方、[math: x \in \mathrm{FV}(\lambda x.\, x\, y)] を結論とする導出木は無い。結論の形から最後の規則は FV‐Abs しかありえず、その付帯条件 [math: x \neq x] が成り立たないからである。
 
-束縛変数の名前は、意味に関わらない。$\lambda x.\, x$ と $\lambda y.\, y$ はどちらも恒等関数である。束縛変数を、本体に自由に現れない新しい名前へ一斉に付け替える操作を[strong: α 変換]といい、α 変換を何度か施して移り合う二つの項を[strong: α 同値]であるといって $M =_\alpha N$ と書く。以後、α 同値な項は同じ項とみなす。
+束縛変数の名前は、意味に関わらない。[math: \lambda x.\, x] と [math: \lambda y.\, y] はどちらも恒等関数である。束縛変数を、本体に自由に現れない新しい名前へ一斉に付け替える操作を[strong: α 変換]といい、α 変換を何度か施して移り合う二つの項を[strong: α 同値]であるといって [math: M =_\alpha N] と書く。以後、α 同値な項は同じ項とみなす。
 
-関数の適用を計算するには、本体の中の束縛変数を引数で置き換える必要がある。ここで素朴な置き換えは誤る。$\lambda y.\, x$ は「何を受け取っても $x$ を返す関数」だが、その $x$ を $y$ で素朴に置き換えると $\lambda y.\, y$ になり、恒等関数に変わってしまう。外から来た自由変数 $y$ が、内側の $\lambda y$ に捕まったのである。
+関数の適用を計算するには、本体の中の束縛変数を引数で置き換える必要がある。ここで素朴な置き換えは誤る。[math: \lambda y.\, x] は「何を受け取っても [math: x] を返す関数」だが、その [math: x] を [math: y] で素朴に置き換えると [math: \lambda y.\, y] になり、恒等関数に変わってしまう。外から来た自由変数 [math: y] が、内側の [math: \lambda y] に捕まったのである。
 
 @label def-la-subst
 @style definition
 :::
-項 $M$ の自由な $x$ を $N$ で置き換えた項 $M\lbrack x := N]$ を、$M$ の構造について次のように定義する。
+項 [math: M] の自由な [math: x] を [math: N] で置き換えた項 [math: M[x := N]] を、[math: M] の構造について次のように定義する。
 
+@math
 ```math
 \begin{aligned}
 x[x := N] &= N \\
@@ -79,20 +83,21 @@ y[x := N] &= y && (y \neq x) \\
 \end{aligned}
 ```
 
-最後の場合で $y \in \mathrm{FV}(N)$ のときは、先に $\lambda y.\, M$ を α 変換して、束縛変数を $N$ にも $M$ にも現れない名前に替えてから適用する。
+最後の場合で [math: y \in \mathrm{FV}(N)] のときは、先に [math: \lambda y.\, M] を α 変換して、束縛変数を [math: N] にも [math: M] にも現れない名前に替えてから適用する。
 :::
 
-この代入を[strong: 捕獲を避ける代入]という。先の例では $\lambda y.\, x$ を $\lambda w.\, x$ に α 変換してから代入するので、$(\lambda y.\, x)\lbrack x := y] = \lambda w.\, y$ となり、「何を受け取っても $y$ を返す関数」が正しく得られる。
+この代入を[strong: 捕獲を避ける代入]という。先の例では [math: \lambda y.\, x] を [math: \lambda w.\, x] に α 変換してから代入するので、[math: (\lambda y.\, x)[x := y] = \lambda w.\, y] となり、「何を受け取っても [math: y] を返す関数」が正しく得られる。
 
 ## β 簡約と合流性
 
-関数をその引数に適用した項 $(\lambda x.\, M)\, N$ を[strong: β 基]（β redex）という。β 基を $M\lbrack x := N]$ に書き換えることが、ラムダ計算の唯一の計算規則である。
+関数をその引数に適用した項 [math: (\lambda x.\, M)\, N] を[strong: β 基]（β redex）という。β 基を [math: M[x := N]] に書き換えることが、ラムダ計算の唯一の計算規則である。
 
 @label def-la-beta
 @style definition
 :::
-一段の[strong: β 簡約] $M \to_\beta N$ を、次の規則で定義する。
+一段の[strong: β 簡約] [math: M \to_\beta N] を、次の規則で定義する。
 
+@math
 ```math
 \begin{gathered}
 \dfrac{}{(\lambda x.\, M)\, N \to_\beta M[x := N]}\;\mathsf{R‐Beta}
@@ -105,7 +110,7 @@ y[x := N] &= y && (y \neq x) \\
 \end{gathered} \label{eq-la-beta-rules}
 ```
 
-$\to_\beta$ を0回以上繰り返した関係を $\to_\beta^{*}$ と書き、[strong: 多段簡約]という。$\to_\beta$ と逆向きの $\to_\beta$ とで生成される同値関係を[strong: β 同値]といい、$M =_\beta N$ と書く。
+[math: \to_\beta] を0回以上繰り返した関係を [math: \to_\beta^{*}] と書き、[strong: 多段簡約]という。[math: \to_\beta] と逆向きの [math: \to_\beta] とで生成される同値関係を[strong: β 同値]といい、[math: M =_\beta N] と書く。
 :::
 
 R‐Beta だけが実際に計算し、ほかの三つの規則は「項のどの位置にある β 基を簡約してもよい」ことを表す。どの位置を簡約したかは、導出木の形に現れる。
@@ -113,32 +118,35 @@ R‐Beta だけが実際に計算し、ほかの三つの規則は「項のど�
 @label ex-la-beta-tree
 @style example
 :::
-項 $\lambda z.\, (\lambda x.\, x)\, ((\lambda y.\, y)\, z)$ は二つの β 基を含む。内側の $(\lambda y.\, y)\, z$ を簡約する一段は、次の導出木で示される。
+項 [math: \lambda z.\, (\lambda x.\, x)\, ((\lambda y.\, y)\, z)] は二つの β 基を含む。内側の [math: (\lambda y.\, y)\, z] を簡約する一段は、次の導出木で示される。
 
+@math
 ```math
 \dfrac{\dfrac{\dfrac{}{(\lambda y.\, y)\, z \to_\beta z}\;\mathsf{R‐Beta}}{(\lambda x.\, x)\, ((\lambda y.\, y)\, z) \to_\beta (\lambda x.\, x)\, z}\;\mathsf{R‐AppR}}{\lambda z.\, (\lambda x.\, x)\, ((\lambda y.\, y)\, z) \to_\beta \lambda z.\, (\lambda x.\, x)\, z}\;\mathsf{R‐Abs}
 ```
 
-外側の β 基を先に簡約するなら、R‐Beta の上に R‐Abs だけを重ねて $\lambda z.\, (\lambda y.\, y)\, z$ を得る。どちらの道からも、もう一段で $\lambda z.\, z$ に着く。
+外側の β 基を先に簡約するなら、R‐Beta の上に R‐Abs だけを重ねて [math: \lambda z.\, (\lambda y.\, y)\, z] を得る。どちらの道からも、もう一段で [math: \lambda z.\, z] に着く。
 :::
 
-β 基を含まない項を[strong: 正規形]という。$M \to_\beta^{*} N$ で $N$ が正規形のとき、$N$ を $M$ の正規形という。すべての項が正規形を持つわけではない。$\omega = \lambda x.\, x\, x$ として $\Omega = \omega\, \omega$ とおくと、$\Omega$ が含む β 基は全体だけで、
+β 基を含まない項を[strong: 正規形]という。[math: M \to_\beta^{*} N] で [math: N] が正規形のとき、[math: N] を [math: M] の正規形という。すべての項が正規形を持つわけではない。[math: \omega = \lambda x.\, x\, x] として [math: \Omega = \omega\, \omega] とおくと、[math: \Omega] が含む β 基は全体だけで、
 
+@math
 ```math
 \Omega = (\lambda x.\, x\, x)\, \omega \to_\beta (x\, x)[x := \omega] = \omega\, \omega = \Omega
 ```
 
-となるので、$\Omega$ からの簡約はいつまでも終わらない。
+となるので、[math: \Omega] からの簡約はいつまでも終わらない。
 
 例 [ref-number ex-la-beta-tree] では、簡約の順序を変えても同じ項に着いた。これは偶然ではない。
 
 @label thm-la-church-rosser
 @style theorem
-（チャーチ・ロッサーの定理）$M \to_\beta^{*} N_1$ かつ $M \to_\beta^{*} N_2$ ならば、ある項 $P$ があって、$N_1 \to_\beta^{*} P$ かつ $N_2 \to_\beta^{*} P$ である。
+（チャーチ・ロッサーの定理）[math: M \to_\beta^{*} N_1] かつ [math: M \to_\beta^{*} N_2] ならば、ある項 [math: P] があって、[math: N_1 \to_\beta^{*} P] かつ [math: N_2 \to_\beta^{*} P] である。
 
 この性質を[strong: 合流性]という。図 [ref-number fig-la-diamond] のように、分かれた簡約の道はいつか合流できる。証明には並行簡約という道具が要り、この本の範囲を越えるので略す。
 
 @label fig-la-diamond
+@math
 ```tikz caption="合流性（破線は定理が保証する簡約）" alt="上に M、左下に N1、右下に N2、その下に P を置き、M から N1 と N2 へ実線、N1 と N2 から P へ破線の矢印を描いた菱形の図"
 \node (m) at (0,2) {$M$};
 \node (n1) at (-1.8,0.8) {$N_1$};
@@ -156,11 +164,11 @@ R‐Beta だけが実際に計算し、ほかの三つの規則は「項のど�
 
 @label prf-la-unique-nf
 @style proof
-$N_1$ と $N_2$ がともに $M$ の正規形だとする。定理 [ref-number thm-la-church-rosser] より $N_1 \to_\beta^{*} P$ かつ $N_2 \to_\beta^{*} P$ となる $P$ がある。正規形からは一段も簡約できないので、どちらの簡約も0段であり、$N_1 = P = N_2$ である。
+[math: N_1] と [math: N_2] がともに [math: M] の正規形だとする。定理 [ref-number thm-la-church-rosser] より [math: N_1 \to_\beta^{*} P] かつ [math: N_2 \to_\beta^{*} P] となる [math: P] がある。正規形からは一段も簡約できないので、どちらの簡約も0段であり、[math: N_1 = P = N_2] である。
 
 ## 簡約戦略
 
-正規形が一つしかないとしても、そこへ着けるかどうかは簡約の順序による。項 $(\lambda x.\, y)\, \Omega$ で全体の β 基を先に簡約すれば、本体に $x$ が無いので一段で正規形 $y$ になる。一方、引数の $\Omega$ を先に簡約し続けると、いつまでも終わらない。どの β 基を選ぶかの決めかたを[strong: 簡約戦略]という。
+正規形が一つしかないとしても、そこへ着けるかどうかは簡約の順序による。項 [math: (\lambda x.\, y)\, \Omega] で全体の β 基を先に簡約すれば、本体に [math: x] が無いので一段で正規形 [math: y] になる。一方、引数の [math: \Omega] を先に簡約し続けると、いつまでも終わらない。どの β 基を選ぶかの決めかたを[strong: 簡約戦略]という。
 
 @label def-la-strategies
 @style definition
@@ -168,26 +176,27 @@ $N_1$ と $N_2$ がともに $M$ の正規形だとする。定理 [ref-number t
 代表的な簡約戦略を二つ定める。
 
 - [strong: 正規順序]: 最も左にあり、最も外側にある β 基を簡約する。抽象の本体の中も簡約する。
-- [strong: 値呼び]: 変数と抽象を[strong: 値]と呼ぶ。適用 $M\, N$ では、まず $M$ を値になるまで簡約し、次に $N$ を値になるまで簡約し、$M$ が抽象で $N$ が値になったときに初めて R‐Beta を使う。抽象の本体の中は簡約しない。
+- [strong: 値呼び]: 変数と抽象を[strong: 値]と呼ぶ。適用 [math: M\, N] では、まず [math: M] を値になるまで簡約し、次に [math: N] を値になるまで簡約し、[math: M] が抽象で [math: N] が値になったときに初めて R‐Beta を使う。抽象の本体の中は簡約しない。
 :::
 
-正規順序は、引数を使う直前まで評価しない戦略にあたり、値呼びは、多くのプログラミング言語と同じく引数を先に評価する戦略にあたる。$(\lambda x.\, y)\, \Omega$ では、正規順序は $y$ に着き、値呼びは $\Omega$ の簡約を繰り返して止まらない。この違いは偶然ではなく、次の定理が知られている（証明は略す）。
+正規順序は、引数を使う直前まで評価しない戦略にあたり、値呼びは、多くのプログラミング言語と同じく引数を先に評価する戦略にあたる。[math: (\lambda x.\, y)\, \Omega] では、正規順序は [math: y] に着き、値呼びは [math: \Omega] の簡約を繰り返して止まらない。この違いは偶然ではなく、次の定理が知られている（証明は略す）。
 
 @label thm-la-normal-order
 @style theorem
-項 $M$ が正規形を持つならば、正規順序の簡約は有限回で $M$ の正規形に着く。
+項 [math: M] が正規形を持つならば、正規順序の簡約は有限回で [math: M] の正規形に着く。
 
 値呼びには、評価の順序が読みやすく、実装しやすいという利点がある。そのため、第 [ref-number ch-stlc] 章では値呼びの評価規則を使う。
 
 ## チャーチ数とペアノ数
 
-ラムダ計算には数が無いが、自然数 $n$ を「関数 $f$ を $n$ 回繰り返す」という働きで表せる。$f^{0}\, x = x$、$f^{n+1}\, x = f\, (f^{n}\, x)$ と書くことにする。
+ラムダ計算には数が無いが、自然数 [math: n] を「関数 [math: f] を [math: n] 回繰り返す」という働きで表せる。[math: f^{0}\, x = x]、[math: f^{n+1}\, x = f\, (f^{n}\, x)] と書くことにする。
 
 @label def-la-church
 @style definition
 :::
-自然数 $n$ の[strong: チャーチ数]を $c_n = \lambda f.\, \lambda x.\, f^{n}\, x$ とおく。たとえば $c_0 = \lambda f.\, \lambda x.\, x$、$c_2 = \lambda f.\, \lambda x.\, f\, (f\, x)$ である。演算を次のように定める。
+自然数 [math: n] の[strong: チャーチ数]を [math: c_n = \lambda f.\, \lambda x.\, f^{n}\, x] とおく。たとえば [math: c_0 = \lambda f.\, \lambda x.\, x]、[math: c_2 = \lambda f.\, \lambda x.\, f\, (f\, x)] である。演算を次のように定める。
 
+@math
 ```math
 \begin{aligned}
 \mathsf{succ} &= \lambda n.\, \lambda f.\, \lambda x.\, f\, (n\, f\, x) \\
@@ -197,8 +206,9 @@ $N_1$ と $N_2$ がともに $M$ の正規形だとする。定理 [ref-number t
 ```
 :::
 
-$\mathsf{succ}$ は「$n$ 回繰り返した後に、もう1回 $f$ を施す」関数であり、$\mathsf{plus}$ は「$n$ 回の後に $m$ 回」、$\mathsf{mult}$ は「$n$ 回の繰り返しを一つの関数として $m$ 回」である。実際に $\mathsf{succ}\, c_1$ を簡約してみる。$c_1$ を α 変換して $\lambda g.\, \lambda y.\, g\, y$ と書くと、
+[math: \mathsf{succ}] は「[math: n] 回繰り返した後に、もう1回 [math: f] を施す」関数であり、[math: \mathsf{plus}] は「[math: n] 回の後に [math: m] 回」、[math: \mathsf{mult}] は「[math: n] 回の繰り返しを一つの関数として [math: m] 回」である。実際に [math: \mathsf{succ}\, c_1] を簡約してみる。[math: c_1] を α 変換して [math: \lambda g.\, \lambda y.\, g\, y] と書くと、
 
+@math
 ```math
 \begin{aligned}
 \mathsf{succ}\, c_1
@@ -208,8 +218,9 @@ $\mathsf{succ}$ は「$n$ 回繰り返した後に、もう1回 $f$ を施す」
 \end{aligned}
 ```
 
-となる。二段目と三段目は抽象の本体の中の簡約なので、R‐Abs を使っている。同じように $\mathsf{mult}\, c_2\, c_2$ は次のように $c_4$ に着く。
+となる。二段目と三段目は抽象の本体の中の簡約なので、R‐Abs を使っている。同じように [math: \mathsf{mult}\, c_2\, c_2] は次のように [math: c_4] に着く。
 
+@math
 ```math
 \begin{aligned}
 \mathsf{mult}\, c_2\, c_2
@@ -224,17 +235,18 @@ $\mathsf{succ}$ は「$n$ 回繰り返した後に、もう1回 $f$ を施す」
 
 @label lem-la-iterate
 @style lemma
-任意の項 $F$、$X$ と自然数 $n$ について、$c_n\, F\, X \to_\beta^{*} F^{n}\, X$ である。
+任意の項 [math: F]、[math: X] と自然数 [math: n] について、[math: c_n\, F\, X \to_\beta^{*} F^{n}\, X] である。
 
 @label prf-la-iterate
 @style proof
-$c_n\, F\, X$ の外側の β 基を2回簡約すると、$(\lambda x.\, F^{n}\, x)\, X$ を経て $F^{n}\, X$ になる。ここで $F$ に $x$ が自由に現れるときは、先に $c_n$ の束縛変数を α 変換しておけばよい。
+[math: c_n\, F\, X] の外側の β 基を2回簡約すると、[math: (\lambda x.\, F^{n}\, x)\, X] を経て [math: F^{n}\, X] になる。ここで [math: F] に [math: x] が自由に現れるときは、先に [math: c_n] の束縛変数を α 変換しておけばよい。
 
 @label thm-la-peano
 @style theorem
 :::
-すべての自然数 $m$、$n$ について、次が成り立つ。
+すべての自然数 [math: m]、[math: n] について、次が成り立つ。
 
+@math
 ```math
 \mathsf{succ}\, c_n \to_\beta^{*} c_{n+1}, \qquad
 \mathsf{plus}\, c_m\, c_n \to_\beta^{*} c_{m+n}, \qquad
@@ -245,12 +257,12 @@ $c_n\, F\, X$ の外側の β 基を2回簡約すると、$(\lambda x.\, F^{n}\,
 @label prf-la-peano
 @style proof
 :::
-$\mathsf{succ}$ は、2回の β 簡約で $\lambda f.\, \lambda x.\, f\, (c_n\, f\, x)$ になり、補題 [ref-number lem-la-iterate] で本体の中を簡約すると $\lambda f.\, \lambda x.\, f\, (f^{n}\, x) = c_{n+1}$ になる。$\mathsf{plus}$ は、同様に $\lambda f.\, \lambda x.\, c_m\, f\, (c_n\, f\, x)$ を経て、補題を2回使うと $\lambda f.\, \lambda x.\, f^{m}\, (f^{n}\, x) = c_{m+n}$ になる。
+[math: \mathsf{succ}] は、2回の β 簡約で [math: \lambda f.\, \lambda x.\, f\, (c_n\, f\, x)] になり、補題 [ref-number lem-la-iterate] で本体の中を簡約すると [math: \lambda f.\, \lambda x.\, f\, (f^{n}\, x) = c_{n+1}] になる。[math: \mathsf{plus}] は、同様に [math: \lambda f.\, \lambda x.\, c_m\, f\, (c_n\, f\, x)] を経て、補題を2回使うと [math: \lambda f.\, \lambda x.\, f^{m}\, (f^{n}\, x) = c_{m+n}] になる。
 
-$\mathsf{mult}$ は $\lambda f.\, c_m\, (c_n\, f)$ を経る。$c_n\, f \to_\beta \lambda x.\, f^{n}\, x$ であり、この関数を $G$ とおく。$m$ についての帰納法で $G^{m}\, x \to_\beta^{*} f^{m n}\, x$ が示せるので、$\lambda f.\, c_m\, G \to_\beta \lambda f.\, \lambda x.\, G^{m}\, x \to_\beta^{*} c_{m n}$ を得る。
+[math: \mathsf{mult}] は [math: \lambda f.\, c_m\, (c_n\, f)] を経る。[math: c_n\, f \to_\beta \lambda x.\, f^{n}\, x] であり、この関数を [math: G] とおく。[math: m] についての帰納法で [math: G^{m}\, x \to_\beta^{*} f^{m n}\, x] が示せるので、[math: \lambda f.\, c_m\, G \to_\beta \lambda f.\, \lambda x.\, G^{m}\, x \to_\beta^{*} c_{m n}] を得る。
 :::
 
-第 [ref-number ch-peano] 章のペアノ数 $\mathsf{Z}$、$\mathsf{S}\, n$ を $\ulcorner \mathsf{Z} \urcorner = c_0$、$\ulcorner \mathsf{S}\, n \urcorner = \mathsf{succ}\, \ulcorner n \urcorner$ と翻訳すれば、定理 [ref-number thm-la-peano] は、加法と乗法の再帰的定義がチャーチ数の簡約で再現されることを述べている。たとえば $m + \mathsf{S}(n) = \mathsf{S}(m + n)$ に対応して、$\mathsf{plus}\, c_m\, (\mathsf{succ}\, c_n)$ と $\mathsf{succ}\, (\mathsf{plus}\, c_m\, c_n)$ はどちらも $c_{m+n+1}$ に簡約される。
+第 [ref-number ch-peano] 章のペアノ数 [math: \mathsf{Z}]、[math: \mathsf{S}\, n] を [math: \ulcorner \mathsf{Z} \urcorner = c_0]、[math: \ulcorner \mathsf{S}\, n \urcorner = \mathsf{succ}\, \ulcorner n \urcorner] と翻訳すれば、定理 [ref-number thm-la-peano] は、加法と乗法の再帰的定義がチャーチ数の簡約で再現されることを述べている。たとえば [math: m + \mathsf{S}(n) = \mathsf{S}(m + n)] に対応して、[math: \mathsf{plus}\, c_m\, (\mathsf{succ}\, c_n)] と [math: \mathsf{succ}\, (\mathsf{plus}\, c_m\, c_n)] はどちらも [math: c_{m+n+1}] に簡約される。
 
 ## 真偽値、対、不動点
 
@@ -261,6 +273,7 @@ $\mathsf{mult}$ は $\lambda f.\, c_m\, (c_n\, f)$ を経る。$c_n\, f \to_\bet
 :::
 真偽値、条件分岐、論理積、対、零の判定を次のように定める。
 
+@math
 ```math
 \begin{aligned}
 \mathsf{tru} &= \lambda t.\, \lambda f.\, t &
@@ -277,6 +290,7 @@ $\mathsf{mult}$ は $\lambda f.\, c_m\, (c_n\, f)$ を経る。$c_n\, f \to_\bet
 
 これらは、次のように期待どおりに働く。
 
+@math
 ```math
 \begin{aligned}
 \mathsf{test}\, \mathsf{tru}\, M\, N &\to_\beta^{*} M &
@@ -286,35 +300,39 @@ $\mathsf{mult}$ は $\lambda f.\, c_m\, (c_n\, f)$ を経る。$c_n\, f \to_\bet
 \end{aligned}
 ```
 
-また、$\mathsf{iszero}\, c_0$ は $\mathsf{tru}$ に、$\mathsf{iszero}\, c_{n+1}$ は定数関数 $\lambda x.\, \mathsf{fls}$ を1回以上施すので $\mathsf{fls}$ に簡約される。
+また、[math: \mathsf{iszero}\, c_0] は [math: \mathsf{tru}] に、[math: \mathsf{iszero}\, c_{n+1}] は定数関数 [math: \lambda x.\, \mathsf{fls}] を1回以上施すので [math: \mathsf{fls}] に簡約される。
 
-前者関数は、対を使うと書ける。対 $(i, j)$ を $(j, j+1)$ に送る関数を $n$ 回繰り返せば、$n \geq 1$ のとき $(0, 0)$ は $(n-1, n)$ に移るので、その一つ目を取り出せばよい。
+前者関数は、対を使うと書ける。対 [math: (i, j)] を [math: (j, j+1)] に送る関数を [math: n] 回繰り返せば、[math: n \geq 1] のとき [math: (0, 0)] は [math: (n-1, n)] に移るので、その一つ目を取り出せばよい。
 
+@math
 ```math
 \mathsf{pred} = \lambda n.\, \mathsf{fst}\, (n\, (\lambda p.\, \mathsf{pair}\, (\mathsf{snd}\, p)\, (\mathsf{succ}\, (\mathsf{snd}\, p)))\, (\mathsf{pair}\, c_0\, c_0))
 ```
 
-$\mathsf{pred}\, c_0$ は $c_0$ に簡約されるので、これはペアノ数の前者関数を $\mathsf{pred}(\mathsf{Z}) = \mathsf{Z}$ と拡げたものにあたる。
+[math: \mathsf{pred}\, c_0] は [math: c_0] に簡約されるので、これはペアノ数の前者関数を [math: \mathsf{pred}(\mathsf{Z}) = \mathsf{Z}] と拡げたものにあたる。
 
 残るのは再帰である。階乗を
 
+@math
 ```math
 \mathit{fact} = \lambda n.\, \mathsf{test}\, (\mathsf{iszero}\, n)\, c_1\, (\mathsf{mult}\, n\, (\mathit{fact}\, (\mathsf{pred}\, n)))
 ```
 
 と書きたいが、ラムダ項は自分の名前を参照できない。そこで、自分自身を引数として受け取る形にした項
 
+@math
 ```math
 G = \lambda f.\, \lambda n.\, \mathsf{test}\, (\mathsf{iszero}\, n)\, c_1\, (\mathsf{mult}\, n\, (f\, (\mathsf{pred}\, n)))
 ```
 
-を考え、$\mathit{fact} =_\beta G\, \mathit{fact}$ を満たす項、つまり $G$ の[strong: 不動点]を探す。
+を考え、[math: \mathit{fact} =_\beta G\, \mathit{fact}] を満たす項、つまり [math: G] の[strong: 不動点]を探す。
 
 @label thm-la-fixpoint
 @style theorem
 :::
-$Y = \lambda f.\, (\lambda x.\, f\, (x\, x))\, (\lambda x.\, f\, (x\, x))$、$A = \lambda x.\, \lambda f.\, f\, (x\, x\, f)$、$\Theta = A\, A$ とおく。任意の項 $F$ について、次が成り立つ。
+[math: Y = \lambda f.\, (\lambda x.\, f\, (x\, x))\, (\lambda x.\, f\, (x\, x))]、[math: A = \lambda x.\, \lambda f.\, f\, (x\, x\, f)]、[math: \Theta = A\, A] とおく。任意の項 [math: F] について、次が成り立つ。
 
+@math
 ```math
 Y\, F =_\beta F\, (Y\, F), \qquad \Theta\, F \to_\beta^{*} F\, (\Theta\, F)
 ```
@@ -323,15 +341,16 @@ Y\, F =_\beta F\, (Y\, F), \qquad \Theta\, F \to_\beta^{*} F\, (\Theta\, F)
 @label prf-la-fixpoint
 @style proof
 :::
-$W = \lambda x.\, F\, (x\, x)$ とおくと、$Y\, F \to_\beta W\, W \to_\beta F\, (W\, W)$ である。一方 $F\, (Y\, F) \to_\beta F\, (W\, W)$ なので、両者は共通の項に簡約され、β 同値である。
+[math: W = \lambda x.\, F\, (x\, x)] とおくと、[math: Y\, F \to_\beta W\, W \to_\beta F\, (W\, W)] である。一方 [math: F\, (Y\, F) \to_\beta F\, (W\, W)] なので、両者は共通の項に簡約され、β 同値である。
 
-$\Theta$ については、$\Theta\, F = A\, A\, F \to_\beta (\lambda f.\, f\, (A\, A\, f))\, F \to_\beta F\, (A\, A\, F) = F\, (\Theta\, F)$ である。
+[math: \Theta] については、[math: \Theta\, F = A\, A\, F \to_\beta (\lambda f.\, f\, (A\, A\, f))\, F \to_\beta F\, (A\, A\, F) = F\, (\Theta\, F)] である。
 :::
 
-$Y\, F$ と $F\, (Y\, F)$ は β 同値だが、一方から他方へ簡約できるわけではない。チューリングの $\Theta$ は、$\Theta\, F$ が実際に $F\, (\Theta\, F)$ へ簡約される点で、$Y$ より強い。
+[math: Y\, F] と [math: F\, (Y\, F)] は β 同値だが、一方から他方へ簡約できるわけではない。チューリングの [math: \Theta] は、[math: \Theta\, F] が実際に [math: F\, (\Theta\, F)] へ簡約される点で、[math: Y] より強い。
 
-$\mathit{fact} = Y\, G$ とおくと、$\mathit{fact} =_\beta G\, \mathit{fact}$ だから、
+[math: \mathit{fact} = Y\, G] とおくと、[math: \mathit{fact} =_\beta G\, \mathit{fact}] だから、
 
+@math
 ```math
 \begin{aligned}
 \mathit{fact}\, c_2
@@ -343,20 +362,20 @@ $\mathit{fact} = Y\, G$ とおくと、$\mathit{fact} =_\beta G\, \mathit{fact}$
 \end{aligned}
 ```
 
-となり、$2! = 2$ が計算できる。正規順序で簡約すれば、$\mathit{fact}\, c_2$ は実際に $c_2$ に着く。値呼びでは $Y\, G$ が $G\, (W\, W)$ の引数 $W\, W$ を先に簡約し続けて止まらないので、$x\, x$ を $\lambda v.\, x\, x\, v$ に替えた $Z = \lambda f.\, (\lambda x.\, f\, (\lambda v.\, x\, x\, v))\, (\lambda x.\, f\, (\lambda v.\, x\, x\, v))$ を使う。
+となり、[math: 2! = 2] が計算できる。正規順序で簡約すれば、[math: \mathit{fact}\, c_2] は実際に [math: c_2] に着く。値呼びでは [math: Y\, G] が [math: G\, (W\, W)] の引数 [math: W\, W] を先に簡約し続けて止まらないので、[math: x\, x] を [math: \lambda v.\, x\, x\, v] に替えた [math: Z = \lambda f.\, (\lambda x.\, f\, (\lambda v.\, x\, x\, v))\, (\lambda x.\, f\, (\lambda v.\, x\, x\, v))] を使う。
 
 @label rem-la-turing
 @style remark
-真偽値、数、対、再帰がそろったので、型なしラムダ計算では計算可能な関数をすべて表せる。その代わり、$\Omega$ のように止まらない項も書けてしまう。第 [ref-number ch-stlc] 章では、型によってこの自由を制限する。
+真偽値、数、対、再帰がそろったので、型なしラムダ計算では計算可能な関数をすべて表せる。その代わり、[math: \Omega] のように止まらない項も書けてしまう。第 [ref-number ch-stlc] 章では、型によってこの自由を制限する。
 
 ## 演習問題
 
-+ 次の項の括弧を省かずに書け。$\lambda x.\, \lambda y.\, x\, y\, (\lambda z.\, z\, y)$
-+ $\mathrm{FV}(\lambda x.\, (\lambda y.\, y\, x)\, y)$ を求め、$y$ が自由変数であることを規則 [ref-number eq-la-fv-rules] の導出木で示せ。
-+ $(\lambda x.\, \lambda y.\, x\, y)\lbrack x := y]$ と $(\lambda y.\, x\, (\lambda x.\, x))\lbrack x := \lambda z.\, z]$ を計算せよ。
-+ 項 $(\lambda x.\, x\, x)\, ((\lambda y.\, y)\, z)$ の正規形を、正規順序と値呼びの両方で求め、簡約の段数を比べよ。
-+ $\mathsf{plus}\, c_1\, c_2 \to_\beta^{*} c_3$ を、一段ずつ書き下せ。
-+ 真偽値の否定 $\mathsf{not}$ と論理和 $\mathsf{or}$ を定義し、真理値表のとおりに簡約されることを確かめよ。
-+ $\mathsf{pred}\, c_2 \to_\beta^{*} c_1$ を確かめよ。
-+ 冪 $m^{n}$ を計算する項を定義せよ（ヒント: $c_n\, c_m$ を考えよ）。
-+ 正規形を持つが、値呼びではその正規形に着かない項の例を、$\Omega$ を使わずに $Y$ を使って作れ。
++ 次の項の括弧を省かずに書け。[math: \lambda x.\, \lambda y.\, x\, y\, (\lambda z.\, z\, y)]
++ [math: \mathrm{FV}(\lambda x.\, (\lambda y.\, y\, x)\, y)] を求め、[math: y] が自由変数であることを規則 [ref-number eq-la-fv-rules] の導出木で示せ。
++ [math: (\lambda x.\, \lambda y.\, x\, y)[x := y]] と [math: (\lambda y.\, x\, (\lambda x.\, x))[x := \lambda z.\, z]] を計算せよ。
++ 項 [math: (\lambda x.\, x\, x)\, ((\lambda y.\, y)\, z)] の正規形を、正規順序と値呼びの両方で求め、簡約の段数を比べよ。
++ [math: \mathsf{plus}\, c_1\, c_2 \to_\beta^{*} c_3] を、一段ずつ書き下せ。
++ 真偽値の否定 [math: \mathsf{not}] と論理和 [math: \mathsf{or}] を定義し、真理値表のとおりに簡約されることを確かめよ。
++ [math: \mathsf{pred}\, c_2 \to_\beta^{*} c_1] を確かめよ。
++ 冪 [math: m^{n}] を計算する項を定義せよ（ヒント: [math: c_n\, c_m] を考えよ）。
++ 正規形を持つが、値呼びではその正規形に着かない項の例を、[math: \Omega] を使わずに [math: Y] を使って作れ。

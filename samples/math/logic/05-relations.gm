@@ -3,47 +3,50 @@
 
 ## 二項関係
 
-「$3$ は $5$ より小さい」「$6$ は $2$ で割り切れる」「この二人は同じ年に生まれた」のように、二つのものの間に成り立ったり成り立たなかったりする事柄は数学のいたるところに現れる。こうした事柄を、規則の言葉ではなく集合の言葉で捉えるのがこの章の出発点である。
+「[math: 3] は [math: 5] より小さい」「[math: 6] は [math: 2] で割り切れる」「この二人は同じ年に生まれた」のように、二つのものの間に成り立ったり成り立たなかったりする事柄は数学のいたるところに現れる。こうした事柄を、規則の言葉ではなく集合の言葉で捉えるのがこの章の出発点である。
 
-二つのものの間の関係は、その関係にある組をすべて集めれば決まる。そこで、組の集まりそのものを関係と呼ぶことにする。直積 $A \times B$ は第 [ref-number ch-sets] 章で定めた順序対 $(a, b)$ の集合である。
+二つのものの間の関係は、その関係にある組をすべて集めれば決まる。そこで、組の集まりそのものを関係と呼ぶことにする。直積 [math: A \times B] は第 [ref-number ch-sets] 章で定めた順序対 [math: (a, b)] の集合である。
 
 @label def-rel-relation
 @style definition
-集合 $A$ と $B$ について、直積 $A \times B$ の部分集合 $R$ を、$A$ から $B$ への[strong: 二項関係]という。$(a, b) \in R$ のとき $a \, R \, b$ と書き、$a$ と $b$ は関係 $R$ にあるという。$A = B$ のときは、$R$ を $A$ 上の関係という。
+集合 [math: A] と [math: B] について、直積 [math: A \times B] の部分集合 [math: R] を、[math: A] から [math: B] への[strong: 二項関係]という。[math: (a, b) \in R] のとき [math: a \, R \, b] と書き、[math: a] と [math: b] は関係 [math: R] にあるという。[math: A = B] のときは、[math: R] を [math: A] 上の関係という。
 
 この定義では、関係は「どの組が関係にあるか」という情報だけを持つ。規則の書き方が違っても、関係にある組が同じなら、二つの関係は等しい。
 
 @label ex-rel-basic
 @style example
 :::
-$A = \{1, 2, 3\}$ 上の大小関係 $<$ は、次の三つの組からなる集合である。
+[math: A = \{1, 2, 3\}] 上の大小関係 [math: <] は、次の三つの組からなる集合である。
 
+@math
 ```math
 {<} = \{(1, 2), (1, 3), (2, 3)\} \subseteq A \times A
 ```
 
-$A \times A$ の要素は九つあるので、$A$ 上の関係は全部で $2^{9} = 512$ 個ある。空集合 $\emptyset$ もその一つで、どの組も関係にない関係である。また、$\Delta_A = \{\, (a, a) \mid a \in A \,\}$ を[strong: 対角線]または相等関係という。
+[math: A \times A] の要素は九つあるので、[math: A] 上の関係は全部で [math: 2^{9} = 512] 個ある。空集合 [math: \emptyset] もその一つで、どの組も関係にない関係である。また、[math: \Delta_A = \{\, (a, a) \mid a \in A \,\}] を[strong: 対角線]または相等関係という。
 :::
 
-関係 $R \subseteq A \times B$ の向きを逆にした関係 $R^{-1} = \{\, (b, a) \mid (a, b) \in R \,\}$ を、$R$ の[strong: 逆関係]という。$<$ の逆関係は $>$ である。
+関係 [math: R \subseteq A \times B] の向きを逆にした関係 [math: R^{-1} = \{\, (b, a) \mid (a, b) \in R \,\}] を、[math: R] の[strong: 逆関係]という。[math: <] の逆関係は [math: >] である。
 
-関係は、写像と同じように合成できる。$R \subseteq A \times B$ と $S \subseteq B \times C$ について、次の関係を $R$ と $S$ の[strong: 合成]といい、$S \circ R$ と書く。
+関係は、写像と同じように合成できる。[math: R \subseteq A \times B] と [math: S \subseteq B \times C] について、次の関係を [math: R] と [math: S] の[strong: 合成]といい、[math: S \circ R] と書く。
 
+@math
 ```math
 S \circ R = \{\, (a, c) \in A \times C \mid \exists b \in B,\ (a, b) \in R \land (b, c) \in S \,\} \label{eq-rel-compose}
 ```
 
-$a$ から $R$ で $b$ へ進み、$b$ から $S$ で $c$ へ進める、ということである。たとえば $\mathbb{Z}$ 上で $R = \{\, (n, n + 1) \mid n \in \mathbb{Z} \,\}$ とすれば、$R \circ R = \{\, (n, n + 2) \mid n \in \mathbb{Z} \,\}$ となる。次の節で見る推移性は、合成を使えば $R \circ R \subseteq R$ と短く書ける。
+[math: a] から [math: R] で [math: b] へ進み、[math: b] から [math: S] で [math: c] へ進める、ということである。たとえば [math: \mathbb{Z}] 上で [math: R = \{\, (n, n + 1) \mid n \in \mathbb{Z} \,\}] とすれば、[math: R \circ R = \{\, (n, n + 2) \mid n \in \mathbb{Z} \,\}] となる。次の節で見る推移性は、合成を使えば [math: R \circ R \subseteq R] と短く書ける。
 
 ## 関係の性質
 
-集合 $A$ 上の関係には、よく現れる性質がいくつかある。それぞれを量化子で書いておく。
+集合 [math: A] 上の関係には、よく現れる性質がいくつかある。それぞれを量化子で書いておく。
 
 @label def-rel-properties
 @style definition
 :::
-集合 $A$ 上の関係 $R$ について、次のように定める。
+集合 [math: A] 上の関係 [math: R] について、次のように定める。
 
+@math
 ```math
 \begin{align}
 &\text{反射的} &&\iff \forall a \in A,\ a \, R \, a \label{eq-rel-refl} \\
@@ -53,56 +56,57 @@ $a$ から $R$ で $b$ へ進み、$b$ から $S$ で $c$ へ進める、とい�
 \end{align}
 ```
 
-反射的は $\Delta_A \subseteq R$ と、対称的は $R^{-1} \subseteq R$ と同値である。
+反射的は [math: \Delta_A \subseteq R] と、対称的は [math: R^{-1} \subseteq R] と同値である。
 :::
 
-対称的と反対称的は互いの否定ではない。相等関係 $\Delta_A$ は両方を満たし、$\{1, 2, 3\}$ 上の関係 $\{(1, 2), (2, 1), (2, 3)\}$ はどちらも満たさない。
+対称的と反対称的は互いの否定ではない。相等関係 [math: \Delta_A] は両方を満たし、[math: \{1, 2, 3\}] 上の関係 [math: \{(1, 2), (2, 1), (2, 3)\}] はどちらも満たさない。
 
 @label ex-rel-properties
 @style example
 :::
-整数の集合 $\mathbb{Z}$ 上のいくつかの関係について、四つの性質を確かめると表 [ref-number tab-rel-properties] のようになる。$a \mid b$ は「$a$ が $b$ を割り切る」すなわち $b = ak$ となる整数 $k$ があることを表す。
+整数の集合 [math: \mathbb{Z}] 上のいくつかの関係について、四つの性質を確かめると表 [ref-number tab-rel-properties] のようになる。[math: a \mid b] は「[math: a] が [math: b] を割り切る」すなわち [math: b = ak] となる整数 [math: k] があることを表す。
 :::
 
 @label tab-rel-properties
 @caption 整数の上の関係の性質
 | 関係 | 反射的 | 対称的 | 推移的 | 反対称的 |
 |:---:|:---:|:---:|:---:|:---:|
-| $a = b$ | ○ | ○ | ○ | ○ |
-| $a \le b$ | ○ | × | ○ | ○ |
-| $a < b$ | × | × | ○ | ○ |
-| $a \mid b$ | ○ | × | ○ | × |
-| $a \neq b$ | × | ○ | × | × |
+| [math: a = b] | ○ | ○ | ○ | ○ |
+| [math: a \le b] | ○ | × | ○ | ○ |
+| [math: a < b] | × | × | ○ | ○ |
+| [math: a \mid b] | ○ | × | ○ | × |
+| [math: a \neq b] | × | ○ | × | × |
 
-$\mathbb{Z}$ 上の整除 $\mid$ が反対称的でないのは、$2 \mid -2$ かつ $-2 \mid 2$ なのに $2 \neq -2$ だからである。定義域を自然数 $\mathbb{N}$ に限ると、整除は反対称的になる。関係の性質は、規則だけでなく、どの集合の上で考えるかにも左右される。
+[math: \mathbb{Z}] 上の整除 [math: \mid] が反対称的でないのは、[math: 2 \mid -2] かつ [math: -2 \mid 2] なのに [math: 2 \neq -2] だからである。定義域を自然数 [math: \mathbb{N}] に限ると、整除は反対称的になる。関係の性質は、規則だけでなく、どの集合の上で考えるかにも左右される。
 
 ## 同値関係と同値類
 
-「同じ年に生まれた」「$3$ で割った余りが等しい」のように、ある観点で同じとみなす関係は、反射的、対称的、推移的の三つを満たす。
+「同じ年に生まれた」「[math: 3] で割った余りが等しい」のように、ある観点で同じとみなす関係は、反射的、対称的、推移的の三つを満たす。
 
 @label def-rel-equivalence
 @style definition
-反射的、対称的、推移的な関係を[strong: 同値関係]という。同値関係はしばしば $\sim$ で表す。$A$ 上の同値関係 $\sim$ と $a \in A$ に対し、$\lbrack a] = \{\, x \in A \mid x \sim a \,\}$ を $a$ の[strong: 同値類]といい、$a$ をその代表元という。
+反射的、対称的、推移的な関係を[strong: 同値関係]という。同値関係はしばしば [math: \sim] で表す。[math: A] 上の同値関係 [math: \sim] と [math: a \in A] に対し、[math: [a] = \{\, x \in A \mid x \sim a \,\}] を [math: a] の[strong: 同値類]といい、[math: a] をその代表元という。
 
-同値類は、$a$ と同じとみなされる要素をすべて集めた集合である。同値類どうしは、一致するか交わらないかのどちらかになる。
+同値類は、[math: a] と同じとみなされる要素をすべて集めた集合である。同値類どうしは、一致するか交わらないかのどちらかになる。
 
 @label ex-rel-equivalence
 @style example
 :::
 次の関係は、どれも同値関係である。
 
-- 平面の直線全体の上で、「$\ell$ と $m$ が平行であるか一致する」。同値類は、一つの向きを持つ直線全体である。
-- 実数全体 $\mathbb{R}$ の上で、「$x - y$ が整数である」。同値類は $x + \mathbb{Z} = \{\, x + k \mid k \in \mathbb{Z} \,\}$ であり、$0 \le x < 1$ の $x$ で代表できる。
-- 集合 $A$ の上の相等関係 $\Delta_A$。同値類はすべて一元集合 $\{a\}$ である。
+- 平面の直線全体の上で、「[math: \ell] と [math: m] が平行であるか一致する」。同値類は、一つの向きを持つ直線全体である。
+- 実数全体 [math: \mathbb{R}] の上で、「[math: x - y] が整数である」。同値類は [math: x + \mathbb{Z} = \{\, x + k \mid k \in \mathbb{Z} \,\}] であり、[math: 0 \le x < 1] の [math: x] で代表できる。
+- 集合 [math: A] の上の相等関係 [math: \Delta_A]。同値類はすべて一元集合 [math: \{a\}] である。
 
-一方、$\mathbb{Z}$ 上の「$\lvert x - y \rvert \le 1$」は反射的かつ対称的だが推移的ではない。$0$ と $1$、$1$ と $2$ はそれぞれ近いが、$0$ と $2$ は近くない。「近い」は同値関係にならないのである。
+一方、[math: \mathbb{Z}] 上の「[math: \lvert x - y \rvert \le 1]」は反射的かつ対称的だが推移的ではない。[math: 0] と [math: 1]、[math: 1] と [math: 2] はそれぞれ近いが、[math: 0] と [math: 2] は近くない。「近い」は同値関係にならないのである。
 :::
 
 @label lem-rel-classes
 @style lemma
 :::
-$\sim$ を $A$ 上の同値関係とする。$a, b \in A$ について、次の三つは同値である。
+[math: \sim] を [math: A] 上の同値関係とする。[math: a, b \in A] について、次の三つは同値である。
 
+@math
 ```math
 \begin{align}
 &\text{(i)}\ a \sim b, &&\text{(ii)}\ [a] = [b], &&\text{(iii)}\ [a] \cap [b] \neq \emptyset \label{eq-rel-class-cond}
@@ -112,11 +116,11 @@ $\sim$ を $A$ 上の同値関係とする。$a, b \in A$ について、次の�
 
 @style proof
 :::
-(i) から (ii) を示す。$a \sim b$ とする。$x \in \lbrack a]$ なら $x \sim a$ であり、推移性から $x \sim b$、すなわち $x \in \lbrack b]$ となる。対称性から $b \sim a$ でもあるので、同じ議論で $\lbrack b] \subseteq \lbrack a]$ が出る。
+(i) から (ii) を示す。[math: a \sim b] とする。[math: x \in [a]] なら [math: x \sim a] であり、推移性から [math: x \sim b]、すなわち [math: x \in [b]] となる。対称性から [math: b \sim a] でもあるので、同じ議論で [math: [b] \subseteq [a]] が出る。
 
-(ii) から (iii) を示す。反射性から $a \in \lbrack a] = \lbrack b]$ なので、$\lbrack a] \cap \lbrack b]$ は $a$ を含む。
+(ii) から (iii) を示す。反射性から [math: a \in [a] = [b]] なので、[math: [a] \cap [b]] は [math: a] を含む。
 
-(iii) から (i) を示す。$x \in \lbrack a] \cap \lbrack b]$ を取ると $x \sim a$ かつ $x \sim b$ である。対称性から $a \sim x$ となり、推移性から $a \sim b$ が従う。
+(iii) から (i) を示す。[math: x \in [a] \cap [b]] を取ると [math: x \sim a] かつ [math: x \sim b] である。対称性から [math: a \sim x] となり、推移性から [math: a \sim b] が従う。
 :::
 
 ## 商集合と分割
@@ -126,41 +130,42 @@ $\sim$ を $A$ 上の同値関係とする。$a, b \in A$ について、次の�
 @label def-rel-quotient
 @style definition
 :::
-$A$ 上の同値関係 $\sim$ について、同値類全体の集合
+[math: A] 上の同値関係 [math: \sim] について、同値類全体の集合
 
+@math
 ```math
 A/{\sim} = \{\, [a] \mid a \in A \,\} \label{eq-rel-quotient}
 ```
 
-を、$A$ の $\sim$ による[strong: 商集合]という。
+を、[math: A] の [math: \sim] による[strong: 商集合]という。
 :::
 
 一方、集合をいくつかの重ならない部分に切り分けたものを分割という。
 
 @label def-rel-partition
 @style definition
-$A$ の部分集合の族 $\mathcal{P}$ が次の三つを満たすとき、$\mathcal{P}$ を $A$ の[strong: 分割]という。(1) 各 $P \in \mathcal{P}$ は空でない。(2) $\bigcup_{P \in \mathcal{P}} P = A$ である。(3) $P, Q \in \mathcal{P}$ かつ $P \neq Q$ なら $P \cap Q = \emptyset$ である。
+[math: A] の部分集合の族 [math: \mathcal{P}] が次の三つを満たすとき、[math: \mathcal{P}] を [math: A] の[strong: 分割]という。(1) 各 [math: P \in \mathcal{P}] は空でない。(2) [math: \bigcup_{P \in \mathcal{P}} P = A] である。(3) [math: P, Q \in \mathcal{P}] かつ [math: P \neq Q] なら [math: P \cap Q = \emptyset] である。
 
 補題 [ref-number lem-rel-classes] から、商集合は分割になる。逆に、分割があれば「同じ部分に属する」という同値関係が定まる。二つの対応は互いに逆になっている。
 
 @label thm-rel-partition
 @style theorem
 :::
-集合 $A$ の上で、次が成り立つ。
+集合 [math: A] の上で、次が成り立つ。
 
-- $\sim$ が同値関係なら、$A/{\sim}$ は $A$ の分割である。
-- $\mathcal{P}$ が分割なら、$a \approx b \iff \exists P \in \mathcal{P},\ a \in P \land b \in P$ で定まる $\approx$ は同値関係であり、$A/{\approx} = \mathcal{P}$ である。
+- [math: \sim] が同値関係なら、[math: A/{\sim}] は [math: A] の分割である。
+- [math: \mathcal{P}] が分割なら、[math: a \approx b \iff \exists P \in \mathcal{P},\ a \in P \land b \in P] で定まる [math: \approx] は同値関係であり、[math: A/{\approx} = \mathcal{P}] である。
 
 さらに、同値関係から分割を作り、その分割から同値関係を作ると、もとの同値関係に戻る。
 :::
 
 @style proof
 :::
-前半を示す。反射性から $a \in \lbrack a]$ なので、同値類は空でなく、その合併は $A$ になる。異なる同値類が交わらないことは、補題 [ref-number lem-rel-classes] の (iii) から (ii) が出ることにほかならない。
+前半を示す。反射性から [math: a \in [a]] なので、同値類は空でなく、その合併は [math: A] になる。異なる同値類が交わらないことは、補題 [ref-number lem-rel-classes] の (iii) から (ii) が出ることにほかならない。
 
-後半を示す。条件 (2) から各 $a$ はある $P$ に属するので、$\approx$ は反射的である。対称性は定義から明らかである。$a \approx b$ と $b \approx c$ がそれぞれ $P$ と $Q$ で成り立つとき、$b \in P \cap Q$ なので条件 (3) から $P = Q$ となり、$a \approx c$ が出る。$a \in P$ のとき $\lbrack a] = P$ となることも、同じく条件 (3) から分かる。
+後半を示す。条件 (2) から各 [math: a] はある [math: P] に属するので、[math: \approx] は反射的である。対称性は定義から明らかである。[math: a \approx b] と [math: b \approx c] がそれぞれ [math: P] と [math: Q] で成り立つとき、[math: b \in P \cap Q] なので条件 (3) から [math: P = Q] となり、[math: a \approx c] が出る。[math: a \in P] のとき [math: [a] = P] となることも、同じく条件 (3) から分かる。
 
-最後に、$\sim$ から作った分割 $A/{\sim}$ で $a \approx b$ となるのは、ある同値類が $a$ と $b$ を含むとき、すなわち補題 [ref-number lem-rel-classes] から $a \sim b$ のときである。よって $\approx$ は $\sim$ と一致する。
+最後に、[math: \sim] から作った分割 [math: A/{\sim}] で [math: a \approx b] となるのは、ある同値類が [math: a] と [math: b] を含むとき、すなわち補題 [ref-number lem-rel-classes] から [math: a \sim b] のときである。よって [math: \approx] は [math: \sim] と一致する。
 :::
 
 この定理により、同値関係を与えることと分割を与えることは、同じ情報を別の形で述べることだと分かる。
@@ -168,39 +173,40 @@ $A$ の部分集合の族 $\mathcal{P}$ が次の三つを満たすとき、$\ma
 @label ex-rel-rational
 @style example
 :::
-$X = \mathbb{Z} \times (\mathbb{Z} \setminus \{0\})$ の上で、次の関係を考える。
+[math: X = \mathbb{Z} \times (\mathbb{Z} \setminus \{0\})] の上で、次の関係を考える。
 
+@math
 ```math
 (a, b) \sim (c, d) \iff ad = bc \label{eq-rel-rational}
 ```
 
-$(a, b)$ を分数 $a/b$ と読めば、$\sim$ は「同じ値を表す」という関係である。反射性と対称性は明らかである。推移性を確かめる。$(a, b) \sim (c, d)$ かつ $(c, d) \sim (e, f)$ とすると $ad = bc$ かつ $cf = de$ である。両辺に $f$ と $b$ を掛けて $adf = bcf = bde$ を得る。$d \neq 0$ なので $af = be$ となり、$(a, b) \sim (e, f)$ が出る。
+[math: (a, b)] を分数 [math: a/b] と読めば、[math: \sim] は「同じ値を表す」という関係である。反射性と対称性は明らかである。推移性を確かめる。[math: (a, b) \sim (c, d)] かつ [math: (c, d) \sim (e, f)] とすると [math: ad = bc] かつ [math: cf = de] である。両辺に [math: f] と [math: b] を掛けて [math: adf = bcf = bde] を得る。[math: d \neq 0] なので [math: af = be] となり、[math: (a, b) \sim (e, f)] が出る。
 
-この同値関係による商集合 $X/{\sim}$ が、有理数の集合 $\mathbb{Q}$ の一つの作り方である。$\lbrack (1, 2)] = \lbrack (2, 4)] = \lbrack (-3, -6)]$ はどれも同じ有理数 $1/2$ を表す。分数の表し方の違いを、同値類が吸収するのである。
+この同値関係による商集合 [math: X/{\sim}] が、有理数の集合 [math: \mathbb{Q}] の一つの作り方である。[math: [(1, 2)] = [(2, 4)] = [(-3, -6)]] はどれも同じ有理数 [math: 1/2] を表す。分数の表し方の違いを、同値類が吸収するのである。
 :::
 
-与えられた関係が同値関係でないとき、それを含む最小の同値関係を作りたいことがある。たとえば「$a$ と $b$ は直接の知り合いである」という関係から、「知り合いをたどって行き着ける」という同値関係を作る場面である。
+与えられた関係が同値関係でないとき、それを含む最小の同値関係を作りたいことがある。たとえば「[math: a] と [math: b] は直接の知り合いである」という関係から、「知り合いをたどって行き着ける」という同値関係を作る場面である。
 
 @label def-rel-generated
 @style definition
 :::
-$A$ 上の関係 $R$ について、$R$ を含む同値関係すべての共通部分を、$R$ の[strong: 生成する同値関係]といい、$\langle R \rangle$ と書く。また、$a = b$ であるか、有限の列 $a = x_0, x_1, \ldots, x_n = b$ で各 $i$ について $x_i \, R \, x_{i+1}$ となるものがあるとき $a \, R^{*} \, b$ と定め、$R^{*}$ を $R$ の[strong: 反射推移閉包]という。
+[math: A] 上の関係 [math: R] について、[math: R] を含む同値関係すべての共通部分を、[math: R] の[strong: 生成する同値関係]といい、[math: \langle R \rangle] と書く。また、[math: a = b] であるか、有限の列 [math: a = x_0, x_1, \ldots, x_n = b] で各 [math: i] について [math: x_i \, R \, x_{i+1}] となるものがあるとき [math: a \, R^{*} \, b] と定め、[math: R^{*}] を [math: R] の[strong: 反射推移閉包]という。
 :::
 
-$A \times A$ 自身が $R$ を含む同値関係なので、共通部分を取る族は空ではない。同値関係の族の共通部分は、また同値関係になる。三つの性質はどれも「すべての組について〜」という形をしており、各同値関係で成り立てば共通部分でも成り立つからである。したがって $\langle R \rangle$ は、$R$ を含む同値関係のうちで最小のものである。
+[math: A \times A] 自身が [math: R] を含む同値関係なので、共通部分を取る族は空ではない。同値関係の族の共通部分は、また同値関係になる。三つの性質はどれも「すべての組について〜」という形をしており、各同値関係で成り立てば共通部分でも成り立つからである。したがって [math: \langle R \rangle] は、[math: R] を含む同値関係のうちで最小のものである。
 
 @label prop-rel-generated
 @style proposition
-$A$ 上の関係 $R$ について、$\langle R \rangle = (R \cup R^{-1})^{*}$ が成り立つ。すなわち $a$ と $b$ が $\langle R \rangle$ の関係にあるのは、$a$ から $b$ へ、$R$ の組を向きを問わずにたどって行き着けるときである。
+[math: A] 上の関係 [math: R] について、[math: \langle R \rangle = (R \cup R^{-1})^{*}] が成り立つ。すなわち [math: a] と [math: b] が [math: \langle R \rangle] の関係にあるのは、[math: a] から [math: b] へ、[math: R] の組を向きを問わずにたどって行き着けるときである。
 
 @style proof
 :::
-$E = (R \cup R^{-1})^{*}$ とおく。$E$ は定義から反射的である。列をつなげれば推移的であり、列を逆にたどれば $R \cup R^{-1}$ が対称的であることから対称的である。また $R \subseteq E$ である。よって $E$ は $R$ を含む同値関係であり、$\langle R \rangle \subseteq E$ となる。
+[math: E = (R \cup R^{-1})^{*}] とおく。[math: E] は定義から反射的である。列をつなげれば推移的であり、列を逆にたどれば [math: R \cup R^{-1}] が対称的であることから対称的である。また [math: R \subseteq E] である。よって [math: E] は [math: R] を含む同値関係であり、[math: \langle R \rangle \subseteq E] となる。
 
-逆に、$\sim$ を $R$ を含む任意の同値関係とする。対称性から $R^{-1} \subseteq {\sim}$ である。$a \, E \, b$ を与える列の隣り合う項はどれも $\sim$ の関係にあるので、推移性を繰り返し使って $a \sim b$ が出る。よって $E \subseteq {\sim}$ であり、$\sim$ は任意だったので $E \subseteq \langle R \rangle$ が成り立つ。
+逆に、[math: \sim] を [math: R] を含む任意の同値関係とする。対称性から [math: R^{-1} \subseteq {\sim}] である。[math: a \, E \, b] を与える列の隣り合う項はどれも [math: \sim] の関係にあるので、推移性を繰り返し使って [math: a \sim b] が出る。よって [math: E \subseteq {\sim}] であり、[math: \sim] は任意だったので [math: E \subseteq \langle R \rangle] が成り立つ。
 :::
 
-たとえば $\mathbb{Z}$ 上の $R = \{\, (n, n + 3) \mid n \in \mathbb{Z} \,\}$ が生成する同値関係は、$3$ を法とする合同である。
+たとえば [math: \mathbb{Z}] 上の [math: R = \{\, (n, n + 3) \mid n \in \mathbb{Z} \,\}] が生成する同値関係は、[math: 3] を法とする合同である。
 
 ## 合同と剰余類
 
@@ -209,8 +215,9 @@ $E = (R \cup R^{-1})^{*}$ とおく。$E$ は定義から反射的である。�
 @label def-rel-congruence
 @style definition
 :::
-正の整数 $n$ を一つ固定する。整数 $a, b$ について、$n \mid (a - b)$ のとき、$a$ と $b$ は $n$ を法として[strong: 合同]であるといい、次のように書く。
+正の整数 [math: n] を一つ固定する。整数 [math: a, b] について、[math: n \mid (a - b)] のとき、[math: a] と [math: b] は [math: n] を法として[strong: 合同]であるといい、次のように書く。
 
+@math
 ```math
 a \equiv b \pmod{n} \label{eq-rel-congruence}
 ```
@@ -218,13 +225,14 @@ a \equiv b \pmod{n} \label{eq-rel-congruence}
 
 @label prop-rel-congruence
 @style proposition
-$n$ を法とする合同は $\mathbb{Z}$ 上の同値関係である。
+[math: n] を法とする合同は [math: \mathbb{Z}] 上の同値関係である。
 
 @style proof
-$a - a = 0 = n \cdot 0$ なので反射的である。$a - b = nk$ なら $b - a = n(-k)$ なので対称的である。$a - b = nk$ かつ $b - c = nl$ なら $a - c = n(k + l)$ なので推移的である。
+[math: a - a = 0 = n \cdot 0] なので反射的である。[math: a - b = nk] なら [math: b - a = n(-k)] なので対称的である。[math: a - b = nk] かつ [math: b - c = nl] なら [math: a - c = n(k + l)] なので推移的である。
 
-整数 $a$ を $n$ で割った余りを $a \bmod n$ と書く。$0 \le a \bmod n < n$ であり、$a \equiv b \pmod{n}$ は $a \bmod n = b \bmod n$ と同値である。したがって同値類はちょうど $n$ 個あり、それぞれ余りで代表できる。
+整数 [math: a] を [math: n] で割った余りを [math: a \bmod n] と書く。[math: 0 \le a \bmod n < n] であり、[math: a \equiv b \pmod{n}] は [math: a \bmod n = b \bmod n] と同値である。したがって同値類はちょうど [math: n] 個あり、それぞれ余りで代表できる。
 
+@math
 ```math
 \begin{align*}
 [0] &= \{\, \ldots, -2n, -n, 0, n, 2n, \ldots \,\} \\
@@ -234,24 +242,25 @@ $a - a = 0 = n \cdot 0$ なので反射的である。$a - b = nk$ なら $b - a
 \end{align*}
 ```
 
-この商集合を $\mathbb{Z}/n\mathbb{Z}$ と書き、各同値類を[strong: 剰余類]という。$n = 2$ のとき $\mathbb{Z}/2\mathbb{Z} = \{\lbrack 0], \lbrack 1]\}$ は偶数と奇数への分割である。
+この商集合を [math: \mathbb{Z}/n\mathbb{Z}] と書き、各同値類を[strong: 剰余類]という。[math: n = 2] のとき [math: \mathbb{Z}/2\mathbb{Z} = \{[0], [1]\}] は偶数と奇数への分割である。
 
-剰余類どうしには足し算と掛け算が定まる。$\lbrack a] + \lbrack b] = \lbrack a + b]$、$\lbrack a]\lbrack b] = \lbrack ab]$ と定めたいが、右辺が代表元の選び方によらないことを確かめる必要がある。
+剰余類どうしには足し算と掛け算が定まる。[math: [a] + [b] = [a + b]]、[math: [a][b] = [ab]] と定めたいが、右辺が代表元の選び方によらないことを確かめる必要がある。
 
 @label prop-rel-well-defined
 @style proposition
 :::
-$a \equiv a' \pmod{n}$ かつ $b \equiv b' \pmod{n}$ なら、次が成り立つ。
+[math: a \equiv a' \pmod{n}] かつ [math: b \equiv b' \pmod{n}] なら、次が成り立つ。
 
+@math
 ```math
 a + b \equiv a' + b' \pmod{n}, \qquad ab \equiv a'b' \pmod{n} \label{eq-rel-well-defined}
 ```
 :::
 
 @style proof
-$a' = a + nk$、$b' = b + nl$ とおく。$(a' + b') - (a + b) = n(k + l)$ である。また $a'b' - ab = n(al + bk + nkl)$ である。どちらも $n$ の倍数なので、結論が成り立つ。
+[math: a' = a + nk]、[math: b' = b + nl] とおく。[math: (a' + b') - (a + b) = n(k + l)] である。また [math: a'b' - ab = n(al + bk + nkl)] である。どちらも [math: n] の倍数なので、結論が成り立つ。
 
-たとえば $\mathbb{Z}/12\mathbb{Z}$ では $\lbrack 9] + \lbrack 5] = \lbrack 14] = \lbrack 2]$ となる。時計の針の計算は、この足し算にほかならない。
+たとえば [math: \mathbb{Z}/12\mathbb{Z}] では [math: [9] + [5] = [14] = [2]] となる。時計の針の計算は、この足し算にほかならない。
 
 ## 順序関係
 
@@ -259,17 +268,18 @@ $a' = a + nk$、$b' = b + nl$ とおく。$(a' + b') - (a + b) = n(k + l)$ で�
 
 @label def-rel-order
 @style definition
-反射的、反対称的、推移的な関係を[strong: 半順序]という。集合 $A$ とその上の半順序 $\le$ の組 $(A, \le)$ を半順序集合という。さらに、任意の $a, b \in A$ について $a \le b$ または $b \le a$ が成り立つとき、$\le$ を[strong: 全順序]という。
+反射的、反対称的、推移的な関係を[strong: 半順序]という。集合 [math: A] とその上の半順序 [math: \le] の組 [math: (A, \le)] を半順序集合という。さらに、任意の [math: a, b \in A] について [math: a \le b] または [math: b \le a] が成り立つとき、[math: \le] を[strong: 全順序]という。
 
-$(\mathbb{R}, \le)$ は全順序集合である。集合 $X$ の冪集合 $\mathcal{P}(X)$ 上の包含 $\subseteq$ や、$\mathbb{N}$ 上の整除 $\mid$ は半順序であるが、全順序ではない。たとえば $\{a\}$ と $\{b\}$ はどちらも他方を含まず、$2$ と $3$ はどちらも他方を割り切らない。このような二つの要素を比較不能という。
+[math: (\mathbb{R}, \le)] は全順序集合である。集合 [math: X] の冪集合 [math: \mathcal{P}(X)] 上の包含 [math: \subseteq] や、[math: \mathbb{N}] 上の整除 [math: \mid] は半順序であるが、全順序ではない。たとえば [math: \{a\}] と [math: \{b\}] はどちらも他方を含まず、[math: 2] と [math: 3] はどちらも他方を割り切らない。このような二つの要素を比較不能という。
 
-半順序 $\le$ から等号の場合を除くと、狭義の順序 $<$ が得られる。
+半順序 [math: \le] から等号の場合を除くと、狭義の順序 [math: <] が得られる。
 
 @label prop-rel-strict
 @style proposition
 :::
-$\le$ を $A$ 上の半順序とし、$a < b \iff a \le b \land a \neq b$ と定める。このとき $<$ は次の二つを満たす。
+[math: \le] を [math: A] 上の半順序とし、[math: a < b \iff a \le b \land a \neq b] と定める。このとき [math: <] は次の二つを満たす。
 
+@math
 ```math
 \begin{align}
 &\forall a \in A,\ \lnot(a < a) \label{eq-rel-irrefl} \\
@@ -280,15 +290,16 @@ $\le$ を $A$ 上の半順序とし、$a < b \iff a \le b \land a \neq b$ と定
 
 @style proof
 :::
-式 [ref-number eq-rel-irrefl] は $a \neq a$ が偽であることから従う。
+式 [ref-number eq-rel-irrefl] は [math: a \neq a] が偽であることから従う。
 
-式 [ref-number eq-rel-strict-trans] を示す。$a < b$ かつ $b < c$ とする。$\le$ の推移性から $a \le c$ である。$a = c$ と仮定すると、$a \le b$ と $b \le c = a$ から反対称性により $a = b$ となり、$a < b$ に反する。よって $a \neq c$ であり、$a < c$ が成り立つ。
+式 [ref-number eq-rel-strict-trans] を示す。[math: a < b] かつ [math: b < c] とする。[math: \le] の推移性から [math: a \le c] である。[math: a = c] と仮定すると、[math: a \le b] と [math: b \le c = a] から反対称性により [math: a = b] となり、[math: a < b] に反する。よって [math: a \neq c] であり、[math: a < c] が成り立つ。
 :::
 
-有限の半順序集合は[strong: ハッセ図]で描ける。$a < b$ であって $a < c < b$ となる $c$ が無いとき、$b$ を $a$ より上に置き、二つを線で結ぶ。推移性で分かる線と反射性の輪は省く。図 [ref-number fig-rel-hasse-power] と図 [ref-number fig-rel-hasse-divisors] がその例である。
+有限の半順序集合は[strong: ハッセ図]で描ける。[math: a < b] であって [math: a < c < b] となる [math: c] が無いとき、[math: b] を [math: a] より上に置き、二つを線で結ぶ。推移性で分かる線と反射性の輪は省く。図 [ref-number fig-rel-hasse-power] と図 [ref-number fig-rel-hasse-divisors] がその例である。
 
 @label fig-rel-hasse-power
-```tikz caption="$(\mathcal{P}(\{a, b, c\}), \subseteq)$ のハッセ図" alt="下に空集合、その上に三つの一元集合、その上に三つの二元集合、最上段に a, b, c の集合があり、包含で隣り合うものが線で結ばれている"
+@math
+```tikz caption="[math: (\mathcal{P}(\{a, b, c\}), \subseteq)] のハッセ図" alt="下に空集合、その上に三つの一元集合、その上に三つの二元集合、最上段に a, b, c の集合があり、包含で隣り合うものが線で結ばれている"
 \node (e) at (0,0) {$\emptyset$};
 \node (a) at (-2,1.4) {$\{a\}$};
 \node (b) at (0,1.4) {$\{b\}$};
@@ -303,7 +314,8 @@ $\le$ を $A$ 上の半順序とし、$a < b \iff a \le b \land a \neq b$ と定
 ```
 
 @label fig-rel-hasse-divisors
-```tikz caption="$12$ の約数の集合と整除 $\mid$ のハッセ図" alt="下に 1、その上に 2 と 3、その上に 4 と 6、最上段に 12 があり、割り切る関係で隣り合うものが線で結ばれている"
+@math
+```tikz caption="[math: 12] の約数の集合と整除 [math: \mid] のハッセ図" alt="下に 1、その上に 2 と 3、その上に 4 と 6、最上段に 12 があり、割り切る関係で隣り合うものが線で結ばれている"
 \node (1) at (0,0) {$1$};
 \node (2) at (-1,1.2) {$2$};
 \node (3) at (1,1.2) {$3$};
@@ -316,13 +328,14 @@ $\le$ を $A$ 上の半順序とし、$a < b \iff a \le b \land a \neq b$ と定
 @label ex-rel-lex
 @style example
 :::
-$\mathbb{N} \times \mathbb{N}$ の上で、次の関係 $\le_{\mathrm{lex}}$ を考える。
+[math: \mathbb{N} \times \mathbb{N}] の上で、次の関係 [math: \le_{\mathrm{lex}}] を考える。
 
+@math
 ```math
 (a, b) \le_{\mathrm{lex}} (c, d) \iff a < c \lor (a = c \land b \le d) \label{eq-rel-lex}
 ```
 
-まず第一成分で比べ、等しいときだけ第二成分で比べる。辞書で単語を並べるときと同じなので、これを[strong: 辞書式順序]という。辞書式順序は全順序である。たとえば $(1, 100) \le_{\mathrm{lex}} (2, 0)$ であり、第二成分がいくら大きくても第一成分の差は覆らない。
+まず第一成分で比べ、等しいときだけ第二成分で比べる。辞書で単語を並べるときと同じなので、これを[strong: 辞書式順序]という。辞書式順序は全順序である。たとえば [math: (1, 100) \le_{\mathrm{lex}} (2, 0)] であり、第二成分がいくら大きくても第一成分の差は覆らない。
 :::
 
 半順序集合の中で「いちばん大きい」ものには、いくつかの異なる意味がある。
@@ -330,12 +343,12 @@ $\mathbb{N} \times \mathbb{N}$ の上で、次の関係 $\le_{\mathrm{lex}}$ を
 @label def-rel-extremal
 @style definition
 :::
-$(A, \le)$ を半順序集合とし、$S \subseteq A$、$a \in A$ とする。
+[math: (A, \le)] を半順序集合とし、[math: S \subseteq A]、[math: a \in A] とする。
 
-- $a \in S$ かつ、すべての $x \in S$ で $x \le a$ のとき、$a$ を $S$ の[strong: 最大元]という。不等号を逆にして[strong: 最小元]を定める。
-- $a \in S$ かつ、$a < x$ となる $x \in S$ が無いとき、$a$ を $S$ の[strong: 極大元]という。同様に[strong: 極小元]を定める。
-- すべての $x \in S$ で $x \le a$ のとき、$a$ を $S$ の[strong: 上界]という。$a \in S$ でなくてもよい。
-- $S$ の上界全体に最小元があるとき、それを $S$ の[strong: 上限]といい、$\sup S$ と書く。同様に下界と下限 $\inf S$ を定める。
+- [math: a \in S] かつ、すべての [math: x \in S] で [math: x \le a] のとき、[math: a] を [math: S] の[strong: 最大元]という。不等号を逆にして[strong: 最小元]を定める。
+- [math: a \in S] かつ、[math: a < x] となる [math: x \in S] が無いとき、[math: a] を [math: S] の[strong: 極大元]という。同様に[strong: 極小元]を定める。
+- すべての [math: x \in S] で [math: x \le a] のとき、[math: a] を [math: S] の[strong: 上界]という。[math: a \in S] でなくてもよい。
+- [math: S] の上界全体に最小元があるとき、それを [math: S] の[strong: 上限]といい、[math: \sup S] と書く。同様に下界と下限 [math: \inf S] を定める。
 :::
 
 最大元はあればただ一つであり、極大元でもある。しかし極大元は一つとは限らず、極大元があっても最大元が無いことがある。
@@ -343,11 +356,11 @@ $(A, \le)$ を半順序集合とし、$S \subseteq A$、$a \in A$ とする。
 @label ex-rel-extremal
 @style example
 :::
-図 [ref-number fig-rel-hasse-power] で $S = \{\{a\}, \{b\}, \{a, b\}\}$ とすると、$\{a, b\}$ は $S$ の最大元であり、上界は $\{a, b\}$ と $\{a, b, c\}$ の二つ、上限は $\{a, b\}$ である。一般に $\mathcal{P}(X)$ の部分集合の族の上限は、合併で与えられる。
+図 [ref-number fig-rel-hasse-power] で [math: S = \{\{a\}, \{b\}, \{a, b\}\}] とすると、[math: \{a, b\}] は [math: S] の最大元であり、上界は [math: \{a, b\}] と [math: \{a, b, c\}] の二つ、上限は [math: \{a, b\}] である。一般に [math: \mathcal{P}(X)] の部分集合の族の上限は、合併で与えられる。
 
-図 [ref-number fig-rel-hasse-divisors] で $S = \{2, 3, 4, 6\}$ とすると、$S$ の極大元は $4$ と $6$ の二つであり、最大元は無い。$S$ の上界は $12$ だけなので、$\sup S = 12$ となるが、$12 \notin S$ である。極小元は $2$ と $3$ で、下限は $1$ である。
+図 [ref-number fig-rel-hasse-divisors] で [math: S = \{2, 3, 4, 6\}] とすると、[math: S] の極大元は [math: 4] と [math: 6] の二つであり、最大元は無い。[math: S] の上界は [math: 12] だけなので、[math: \sup S = 12] となるが、[math: 12 \notin S] である。極小元は [math: 2] と [math: 3] で、下限は [math: 1] である。
 
-$(\mathbb{Q}, \le)$ で $S = \{\, x \in \mathbb{Q} \mid x^2 < 2 \,\}$ とすると、$S$ には上界があるが、上限は $\mathbb{Q}$ の中に無い。
+[math: (\mathbb{Q}, \le)] で [math: S = \{\, x \in \mathbb{Q} \mid x^2 < 2 \,\}] とすると、[math: S] には上界があるが、上限は [math: \mathbb{Q}] の中に無い。
 :::
 
 全順序集合では、極大元は最大元と一致する。比較不能な要素が無いので、「より大きいものが無い」ことが「すべてより大きい」ことに等しくなるからである。極大元の存在は、第 [ref-number ch-choice] 章のツォルンの補題で中心的な役割を果たす。
@@ -356,44 +369,44 @@ $(\mathbb{Q}, \le)$ で $S = \{\, x \in \mathbb{Q} \mid x^2 < 2 \,\}$ とする�
 
 @label prop-rel-finite-maximal
 @style proposition
-空でない有限の半順序集合 $(A, \le)$ には、極大元がある。
+空でない有限の半順序集合 [math: (A, \le)] には、極大元がある。
 
 @style proof
 :::
-$a_0 \in A$ を一つ取る。$a_0$ が極大元でなければ、$a_0 < a_1$ となる $a_1 \in A$ がある。$a_1$ も極大元でなければ $a_1 < a_2$ となる $a_2$ がある。これを続けると $a_0 < a_1 < a_2 < \cdots$ という列ができる。
+[math: a_0 \in A] を一つ取る。[math: a_0] が極大元でなければ、[math: a_0 < a_1] となる [math: a_1 \in A] がある。[math: a_1] も極大元でなければ [math: a_1 < a_2] となる [math: a_2] がある。これを続けると [math: a_0 < a_1 < a_2 < \cdots] という列ができる。
 
-命題 [ref-number prop-rel-strict] の推移性から $i < j$ なら $a_i < a_j$ であり、とくに $a_i \neq a_j$ である。したがって列の項はすべて異なる。$A$ は有限なので、この列は $\lvert A \rvert$ 項より長く続けられない。よって、どこかで止まった項 $a_k$ が極大元である。
+命題 [ref-number prop-rel-strict] の推移性から [math: i < j] なら [math: a_i < a_j] であり、とくに [math: a_i \neq a_j] である。したがって列の項はすべて異なる。[math: A] は有限なので、この列は [math: \lvert A \rvert] 項より長く続けられない。よって、どこかで止まった項 [math: a_k] が極大元である。
 :::
 
-無限の半順序集合では、この議論は使えない。$(\mathbb{N}, \le)$ には極大元が無い。
+無限の半順序集合では、この議論は使えない。[math: (\mathbb{N}, \le)] には極大元が無い。
 
 最小元の存在を、空でないすべての部分集合に求めると、強い条件になる。
 
 @label def-rel-well-order
 @style definition
-全順序集合 $(A, \le)$ の空でない部分集合がどれも最小元を持つとき、$\le$ を[strong: 整列順序]といい、$(A, \le)$ を整列集合という。
+全順序集合 [math: (A, \le)] の空でない部分集合がどれも最小元を持つとき、[math: \le] を[strong: 整列順序]といい、[math: (A, \le)] を整列集合という。
 
-$(\mathbb{N}, \le)$ は整列集合である。これは第 [ref-number ch-proof] 章の数学的帰納法と同じ内容を述べている。一方、$(\mathbb{Z}, \le)$ は整列集合でない。$\mathbb{Z}$ 自身に最小元が無いからである。$\{\, x \in \mathbb{Q} \mid x > 0 \,\}$ も最小元を持たないので、$(\mathbb{Q}, \le)$ も整列集合でない。
+[math: (\mathbb{N}, \le)] は整列集合である。これは第 [ref-number ch-proof] 章の数学的帰納法と同じ内容を述べている。一方、[math: (\mathbb{Z}, \le)] は整列集合でない。[math: \mathbb{Z}] 自身に最小元が無いからである。[math: \{\, x \in \mathbb{Q} \mid x > 0 \,\}] も最小元を持たないので、[math: (\mathbb{Q}, \le)] も整列集合でない。
 
 @label ex-rel-well-lex
 @style example
 :::
-例 [ref-number ex-rel-lex] の辞書式順序 $\le_{\mathrm{lex}}$ で、$\mathbb{N} \times \mathbb{N}$ は整列集合になる。空でない $S \subseteq \mathbb{N} \times \mathbb{N}$ について、第一成分の集合 $\{\, a \mid (a, b) \in S \,\}$ の最小元 $a_0$ を取り、次に $\{\, b \mid (a_0, b) \in S \,\}$ の最小元 $b_0$ を取る。$(a_0, b_0)$ が $S$ の最小元である。
+例 [ref-number ex-rel-lex] の辞書式順序 [math: \le_{\mathrm{lex}}] で、[math: \mathbb{N} \times \mathbb{N}] は整列集合になる。空でない [math: S \subseteq \mathbb{N} \times \mathbb{N}] について、第一成分の集合 [math: \{\, a \mid (a, b) \in S \,\}] の最小元 [math: a_0] を取り、次に [math: \{\, b \mid (a_0, b) \in S \,\}] の最小元 [math: b_0] を取る。[math: (a_0, b_0)] が [math: S] の最小元である。
 
-この整列集合では、$(1, 0)$ より小さい要素が $(0, 0), (0, 1), (0, 2), \ldots$ と無限にある。整列集合でも、ある要素の手前に無限個の要素が並びうる。
+この整列集合では、[math: (1, 0)] より小さい要素が [math: (0, 0), (0, 1), (0, 2), \ldots] と無限にある。整列集合でも、ある要素の手前に無限個の要素が並びうる。
 :::
 
 整列順序は、第 [ref-number ch-choice] 章の整列可能定理で再び現れる。
 
 ## 演習問題
 
-+ $A = \{1, 2, 3\}$ 上の関係で、反射的かつ対称的だが推移的でないものを一つ挙げよ。
-+ 対称的かつ推移的な関係 $R$ について、「$a \, R \, b$ なら $b \, R \, a$、よって $a \, R \, a$」という議論から $R$ は反射的だと結論するのは誤りである。どこが誤りかを指摘し、反例を挙げよ。
-+ $\mathbb{R}^2$ 上で $(x, y) \sim (x', y') \iff x^2 + y^2 = x'^2 + y'^2$ と定める。$\sim$ が同値関係であることを示し、同値類を図形として述べよ。
-+ $A = \{1, 2, 3, 4\}$ の分割 $\{\{1, 2\}, \{3\}, \{4\}\}$ に対応する同値関係を、$A \times A$ の部分集合として書き出せ。
-+ $a \equiv b \pmod{n}$ なら、任意の $k \in \mathbb{N}$ で $a^k \equiv b^k \pmod{n}$ であることを示せ。これを使って $7^{100} \bmod 6$ を求めよ。
-+ $\mathbb{Z}/6\mathbb{Z}$ の足し算と掛け算の表を書け。$\lbrack a]\lbrack b] = \lbrack 0]$ だが $\lbrack a] \neq \lbrack 0]$ かつ $\lbrack b] \neq \lbrack 0]$ となる組を挙げよ。
-+ $30$ の約数の集合に整除で順序を入れたハッセ図を描け。図 [ref-number fig-rel-hasse-power] と見比べて、気づいたことを述べよ。
-+ $\{1, 2, 3, 4, 5, 6\}$ 上の関係 $R = \{(1, 2), (2, 3), (5, 4)\}$ が生成する同値関係 $\langle R \rangle$ の同値類をすべて求めよ。また、反射推移閉包 $R^{*}$ が同値関係でないことを確かめよ。
-+ 整列集合の部分集合は、同じ順序で整列集合になることを示せ。また、$\{\, 1 - 1/n \mid n \ge 1 \,\} \cup \{1\}$ は $\le$ で整列集合になるか。
-+ $\mathbb{N} \setminus \{0, 1\}$ に整除で順序を入れる。極小元をすべて求めよ。最小元はあるか。
++ [math: A = \{1, 2, 3\}] 上の関係で、反射的かつ対称的だが推移的でないものを一つ挙げよ。
++ 対称的かつ推移的な関係 [math: R] について、「[math: a \, R \, b] なら [math: b \, R \, a]、よって [math: a \, R \, a]」という議論から [math: R] は反射的だと結論するのは誤りである。どこが誤りかを指摘し、反例を挙げよ。
++ [math: \mathbb{R}^2] 上で [math: (x, y) \sim (x', y') \iff x^2 + y^2 = x'^2 + y'^2] と定める。[math: \sim] が同値関係であることを示し、同値類を図形として述べよ。
++ [math: A = \{1, 2, 3, 4\}] の分割 [math: \{\{1, 2\}, \{3\}, \{4\}\}] に対応する同値関係を、[math: A \times A] の部分集合として書き出せ。
++ [math: a \equiv b \pmod{n}] なら、任意の [math: k \in \mathbb{N}] で [math: a^k \equiv b^k \pmod{n}] であることを示せ。これを使って [math: 7^{100} \bmod 6] を求めよ。
++ [math: \mathbb{Z}/6\mathbb{Z}] の足し算と掛け算の表を書け。[math: [a][b] = [0]] だが [math: [a] \neq [0]] かつ [math: [b] \neq [0]] となる組を挙げよ。
++ [math: 30] の約数の集合に整除で順序を入れたハッセ図を描け。図 [ref-number fig-rel-hasse-power] と見比べて、気づいたことを述べよ。
++ [math: \{1, 2, 3, 4, 5, 6\}] 上の関係 [math: R = \{(1, 2), (2, 3), (5, 4)\}] が生成する同値関係 [math: \langle R \rangle] の同値類をすべて求めよ。また、反射推移閉包 [math: R^{*}] が同値関係でないことを確かめよ。
++ 整列集合の部分集合は、同じ順序で整列集合になることを示せ。また、[math: \{\, 1 - 1/n \mid n \ge 1 \,\} \cup \{1\}] は [math: \le] で整列集合になるか。
++ [math: \mathbb{N} \setminus \{0, 1\}] に整除で順序を入れる。極小元をすべて求めよ。最小元はあるか。

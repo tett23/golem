@@ -3,15 +3,16 @@
 
 ## 平行四辺形の辺を貼り合わせる
 
-前の章で、格子 $\Lambda$ から $\wp$ 関数を作り、点 $(\wp(z), \wp'(z)/2)$ が楕円曲線の上を動くことを見た。$\wp$ は周期 $\Lambda$ を持つので、$z$ と $z + \omega$（$\omega \in \Lambda$）は同じ点に移る。そこで、差が格子に入る複素数どうしを同じものとみなした集合を考える。
+前の章で、格子 [math: \Lambda] から [math: \wp] 関数を作り、点 [math: (\wp(z), \wp'(z)/2)] が楕円曲線の上を動くことを見た。[math: \wp] は周期 [math: \Lambda] を持つので、[math: z] と [math: z + \omega]（[math: \omega \in \Lambda]）は同じ点に移る。そこで、差が格子に入る複素数どうしを同じものとみなした集合を考える。
 
 @label def-torus
 @style definition
-複素数 $z$, $w$ について $z - w \in \Lambda$ のとき $z \sim w$ と定める。この同値関係による商集合を $\mathbb{C}/\Lambda$ と書き、[strong: 複素トーラス]という。
+複素数 [math: z], [math: w] について [math: z - w \in \Lambda] のとき [math: z \sim w] と定める。この同値関係による商集合を [math: \mathbb{C}/\Lambda] と書き、[strong: 複素トーラス]という。
 
-すべての複素数は、基本平行四辺形の中の点と同値である。基本平行四辺形の向かい合う辺の点は、$\omega_1$ または $\omega_2$ だけずれているので同値である。したがって $\mathbb{C}/\Lambda$ は、図 [ref-number fig-glue] のように平行四辺形の向かい合う辺を貼り合わせたものと考えられる。
+すべての複素数は、基本平行四辺形の中の点と同値である。基本平行四辺形の向かい合う辺の点は、[math: \omega_1] または [math: \omega_2] だけずれているので同値である。したがって [math: \mathbb{C}/\Lambda] は、図 [ref-number fig-glue] のように平行四辺形の向かい合う辺を貼り合わせたものと考えられる。
 
 @label fig-glue
+@math
 ```tikz caption="向かい合う辺を矢印の向きに貼り合わせる" alt="色の付いた平行四辺形の横の二辺に一重の矢印、斜めの二辺に二重の矢印が同じ向きに付いている図"
 \fill[cyan!12] (0,0) -- (3,0) -- (3.9,2) -- (0.9,2) -- cycle;
 \draw[thick, ->] (0,0) -- (1.6,0);
@@ -32,7 +33,8 @@
 一重の矢印の辺どうしを貼ると筒になり、さらに筒の両端の円（二重の矢印の辺）を貼ると、図 [ref-number fig-torus] のような浮き輪の形になる。これがトーラスという名前の由来である。
 
 @label fig-torus
-```tikz caption="トーラスと、その上の二つの閉じた道 $a$, $b$" alt="横長のドーナツ形の図。穴を一周する濃灰の道 a と、管を一周する薄灰の道 b が描かれ、b の裏側は破線"
+@math
+```tikz caption="トーラスと、その上の二つの閉じた道 [math: a], [math: b]" alt="横長のドーナツ形の図。穴を一周する濃灰の道 a と、管を一周する薄灰の道 b が描かれ、b の裏側は破線"
 \draw[thick] (0,0) ellipse (3.2 and 1.5);
 \draw[thick] (-1.3,0.15) arc (200:340:1.38 and 0.55);
 \draw[thick] (-1.05,-0.02) arc (160:20:1.12 and 0.42);
@@ -43,18 +45,19 @@
 \node[red, right] at (0.32,-1.25) {$b$};
 ```
 
-基本平行四辺形の辺 $0 \to \omega_1$ はトーラスの上の閉じた道 $a$ に、辺 $0 \to \omega_2$ は閉じた道 $b$ になる。二つの道は、トーラスの上で互いに連続変形で移り合わない、本質的に異なる道である。
+基本平行四辺形の辺 [math: 0 \to \omega_1] はトーラスの上の閉じた道 [math: a] に、辺 [math: 0 \to \omega_2] は閉じた道 [math: b] になる。二つの道は、トーラスの上で互いに連続変形で移り合わない、本質的に異なる道である。
 
-複素数の足し算は、同値関係と両立する。$z \sim z'$, $w \sim w'$ なら $z + w \sim z' + w'$ だからである。よって $\mathbb{C}/\Lambda$ はアーベル群であり、$0$ の類が零元である。
+複素数の足し算は、同値関係と両立する。[math: z \sim z'], [math: w \sim w'] なら [math: z + w \sim z' + w'] だからである。よって [math: \mathbb{C}/\Lambda] はアーベル群であり、[math: 0] の類が零元である。
 
 ## 楕円曲線との対応
 
-格子 $\Lambda$ の $g_2$, $g_3$ を使って、曲線 $E_\Lambda \colon y^2 = x^3 - (g_2/4)\,x - g_3/4$ を考える。前の章の命題 [ref-number prop-ei-distinct] から、この曲線は特異点を持たない。
+格子 [math: \Lambda] の [math: g_2], [math: g_3] を使って、曲線 [math: E_\Lambda \colon y^2 = x^3 - (g_2/4)\,x - g_3/4] を考える。前の章の命題 [ref-number prop-ei-distinct] から、この曲線は特異点を持たない。
 
 @label thm-uniformization
 @style theorem
-次の写像 $\Phi$ は、$\mathbb{C}/\Lambda$ から $E_\Lambda(\mathbb{C})$ への全単射であり、群の同型である。
+次の写像 [math: \Phi] は、[math: \mathbb{C}/\Lambda] から [math: E_\Lambda(\mathbb{C})] への全単射であり、群の同型である。
 
+@math
 ```math
 \Phi(z) =
 \begin{cases}
@@ -64,34 +67,36 @@ O & (z \in \Lambda)
 ```
 
 @style proof
-式 [ref-number eq-ode] から、$\Phi(z)$ は $E_\Lambda$ の上にある。全射であることを示す。点 $(x_0, y_0) \in E_\Lambda(\mathbb{C})$ をとる。$\wp - x_0$ は基本平行四辺形の中にちょうど二つの極を持つ（原点の二位の極）ので、第 [ref-number ch-properties] 章の定理により零点もちょうど二つ持つ。$\wp$ は偶関数なので、零点は $z_0$ と $-z_0$ の組である。$\wp'(-z_0) = -\wp'(z_0)$ であり、$\wp'(z_0)^2/4 = y_0^2$ なので、$z_0$ か $-z_0$ のどちらかで $\wp'/2 = y_0$ となる。単射も同じ議論からわかる。$\Phi(z) = \Phi(w)$ なら $\wp(z) = \wp(w)$ なので $w \equiv \pm z$ であり、$\wp'(z) = \wp'(w)$ と合わせると、$\wp'(z) = 0$ でない限り $w \equiv z$ となる。$\wp'(z) = 0$ なら $z$ は半周期であり、$z \equiv -z$ なので、やはり $w \equiv z$ である。群の同型であることは、第 [ref-number ch-properties] 章の加法定理から従う。
+式 [ref-number eq-ode] から、[math: \Phi(z)] は [math: E_\Lambda] の上にある。全射であることを示す。点 [math: (x_0, y_0) \in E_\Lambda(\mathbb{C})] をとる。[math: \wp - x_0] は基本平行四辺形の中にちょうど二つの極を持つ（原点の二位の極）ので、第 [ref-number ch-properties] 章の定理により零点もちょうど二つ持つ。[math: \wp] は偶関数なので、零点は [math: z_0] と [math: -z_0] の組である。[math: \wp'(-z_0) = -\wp'(z_0)] であり、[math: \wp'(z_0)^2/4 = y_0^2] なので、[math: z_0] か [math: -z_0] のどちらかで [math: \wp'/2 = y_0] となる。単射も同じ議論からわかる。[math: \Phi(z) = \Phi(w)] なら [math: \wp(z) = \wp(w)] なので [math: w \equiv \pm z] であり、[math: \wp'(z) = \wp'(w)] と合わせると、[math: \wp'(z) = 0] でない限り [math: w \equiv z] となる。[math: \wp'(z) = 0] なら [math: z] は半周期であり、[math: z \equiv -z] なので、やはり [math: w \equiv z] である。群の同型であることは、第 [ref-number ch-properties] 章の加法定理から従う。
 
-定理 [ref-number thm-uniformization] によって、楕円曲線の点の足し算は、トーラスの上の複素数の足し算と同じものになる。弦と接線の幾何的な操作が、ただの足し算 $z + w$ に置き換わるのである。
+定理 [ref-number thm-uniformization] によって、楕円曲線の点の足し算は、トーラスの上の複素数の足し算と同じものになる。弦と接線の幾何的な操作が、ただの足し算 [math: z + w] に置き換わるのである。
 
 逆向きの事実も成り立つ。
 
 @label thm-every-curve
 @style theorem
-複素数を係数とする任意の楕円曲線 $y^2 = x^3 + ax + b$ に対し、$g_2(\Lambda) = -4a$, $g_3(\Lambda) = -4b$ を満たす格子 $\Lambda$ がただ一つある。
+複素数を係数とする任意の楕円曲線 [math: y^2 = x^3 + ax + b] に対し、[math: g_2(\Lambda) = -4a], [math: g_3(\Lambda) = -4b] を満たす格子 [math: \Lambda] がただ一つある。
 
-この定理の証明には、j 不変量を格子の比 $\tau$ の関数として見たとき、上半平面から複素数全体への全射になることを使う。これは保型関数の理論の結果であり、ここでは認めることにする。定理 [ref-number thm-every-curve] と定理 [ref-number thm-uniformization] を合わせると、複素数の上の楕円曲線は、どれも複素トーラスと同じものだといえる。
+この定理の証明には、j 不変量を格子の比 [math: \tau] の関数として見たとき、上半平面から複素数全体への全射になることを使う。これは保型関数の理論の結果であり、ここでは認めることにする。定理 [ref-number thm-every-curve] と定理 [ref-number thm-uniformization] を合わせると、複素数の上の楕円曲線は、どれも複素トーラスと同じものだといえる。
 
 ## ねじれ点の構造
 
-定理 [ref-number thm-uniformization] から、$E(\mathbb{C})$ のねじれ点の構造がすぐにわかる。$nP = O$ は、トーラスの上で $nz \in \Lambda$ を意味する。そのような $z$ は、基本平行四辺形の中では次の $n^2$ 個である。
+定理 [ref-number thm-uniformization] から、[math: E(\mathbb{C})] のねじれ点の構造がすぐにわかる。[math: nP = O] は、トーラスの上で [math: nz \in \Lambda] を意味する。そのような [math: z] は、基本平行四辺形の中では次の [math: n^2] 個である。
 
+@math
 ```math
 z = \frac{r}{n}\,\omega_1 + \frac{s}{n}\,\omega_2 \qquad (0 \le r, s \le n - 1) \label{eq-n-torsion}
 ```
 
 @label thm-torsion-structure
 @style theorem
-複素数の上の楕円曲線について、$E\lbrack n] \cong \mathbb{Z}/n \oplus \mathbb{Z}/n$ である。とくに $E\lbrack n]$ はちょうど $n^2$ 個の点からなる。
+複素数の上の楕円曲線について、[math: E[n] \cong \mathbb{Z}/n \oplus \mathbb{Z}/n] である。とくに [math: E[n]] はちょうど [math: n^2] 個の点からなる。
 
-図 [ref-number fig-torsion3] は $n = 3$ の場合の九つの点である。原点を除く八つが位数 $3$ の点であり、第 [ref-number ch-torsion] 章で見た「$\psi_3$ の四つの根と、それぞれの $\pm y$」の八点に対応する。
+図 [ref-number fig-torsion3] は [math: n = 3] の場合の九つの点である。原点を除く八つが位数 [math: 3] の点であり、第 [ref-number ch-torsion] 章で見た「[math: \psi_3] の四つの根と、それぞれの [math: \pm y]」の八点に対応する。
 
 @label fig-torsion3
-```tikz caption="基本平行四辺形の中の $E\lbrack 3]$ の九つの点" alt="平行四辺形の中に三かける三の格子状に並んだ九つの点。一つは原点の頂点にある"
+@math
+```tikz caption="基本平行四辺形の中の [math: E[3]] の九つの点" alt="平行四辺形の中に三かける三の格子状に並んだ九つの点。一つは原点の頂点にある"
 \fill[cyan!12] (0,0) -- (4.5,0) -- (5.7,3.3) -- (1.2,3.3) -- cycle;
 \draw (0,0) -- (4.5,0) -- (5.7,3.3) -- (1.2,3.3) -- cycle;
 \node[below left] at (0,0) {$0$};
@@ -108,22 +113,23 @@ z = \frac{r}{n}\,\omega_1 + \frac{s}{n}\,\omega_2 \qquad (0 \le r, s \le n - 1) 
 \fill (3.8,2.2) circle (0.07);
 ```
 
-有理数の上の曲線では、$E(\mathbb{Q})$ のねじれ部分群はずっと小さかった。$E\lbrack n]$ の $n^2$ 個の点は、一般には座標に複素数や無理数を含み、有理点になるのはそのごく一部である。たとえば $E\lbrack 2]$ の三つの点 $(e_i, 0)$ がすべて有理点になるのは、$f$ が有理数の根を三つ持つときに限られる。
+有理数の上の曲線では、[math: E(\mathbb{Q})] のねじれ部分群はずっと小さかった。[math: E[n]] の [math: n^2] 個の点は、一般には座標に複素数や無理数を含み、有理点になるのはそのごく一部である。たとえば [math: E[2]] の三つの点 [math: (e_i, 0)] がすべて有理点になるのは、[math: f] が有理数の根を三つ持つときに限られる。
 
 ## 実数の点と格子
 
-係数 $a$, $b$ が実数のとき、対応する格子にはどんな特徴があるか。$\wp$ の係数 $g_2$, $g_3$ が実数なので、格子は複素共役で自分自身に移る。このような格子は、次の二種類に限られることが知られている。
+係数 [math: a], [math: b] が実数のとき、対応する格子にはどんな特徴があるか。[math: \wp] の係数 [math: g_2], [math: g_3] が実数なので、格子は複素共役で自分自身に移る。このような格子は、次の二種類に限られることが知られている。
 
 @label prop-real-lattice
 @style proposition
-$g_2$, $g_3$ が実数で判別式が $0$ でないとき、格子 $\Lambda$ は、実数 $\omega_1 > 0$ と次のどちらかの $\omega_2$ で生成される。
+[math: g_2], [math: g_3] が実数で判別式が [math: 0] でないとき、格子 [math: \Lambda] は、実数 [math: \omega_1 > 0] と次のどちらかの [math: \omega_2] で生成される。
 
-+ $\Delta > 0$ のとき、$\omega_2$ は純虚数であり、格子は長方形である。
-+ $\Delta < 0$ のとき、$\omega_2$ の実部は $\omega_1/2$ であり、格子はひし形である。
++ [math: \Delta > 0] のとき、[math: \omega_2] は純虚数であり、格子は長方形である。
++ [math: \Delta < 0] のとき、[math: \omega_2] の実部は [math: \omega_1/2] であり、格子はひし形である。
 
-長方形の格子の場合を考える。$z$ が実数なら、級数 [ref-number eq-wp] の各項は共役を取ると対になるので、$\wp(z)$ と $\wp'(z)$ は実数である。横線 $\mathrm{Im}\,z = \mathrm{Im}\,\omega_2/2$ の上でも同じことがいえる。こうして、実数の点は二本の横線から来る。
+長方形の格子の場合を考える。[math: z] が実数なら、級数 [ref-number eq-wp] の各項は共役を取ると対になるので、[math: \wp(z)] と [math: \wp'(z)] は実数である。横線 [math: \mathrm{Im}\,z = \mathrm{Im}\,\omega_2/2] の上でも同じことがいえる。こうして、実数の点は二本の横線から来る。
 
 @label fig-real-locus
+@math
 ```tikz caption="長方形の格子で、実数の点に移る二本の横線" alt="長方形の下の辺が濃灰の太線、高さの半分の横線が薄灰の太線で描かれ、それぞれ右へ伸びる枝、卵形と記されている"
 \fill[cyan!12] (0,0) rectangle (4,2.4);
 \draw (0,0) rectangle (4,2.4);
@@ -137,8 +143,9 @@ $g_2$, $g_3$ が実数で判別式が $0$ でないとき、格子 $\Lambda$ は
 \node[red, above] at (2,1.2) {卵形};
 ```
 
-図 [ref-number fig-real-locus] の下の辺 $0 \le z \le \omega_1$ は右へ伸びる枝に、中央の横線 $z = t + \omega_2/2$ は卵形に移る。前の章の図 [ref-number fig-wp-real] は、正方形の格子でこの様子を数値で示したものだった。どちらの横線もトーラスの上では円なので、実数の点の群は次のようになる。
+図 [ref-number fig-real-locus] の下の辺 [math: 0 \le z \le \omega_1] は右へ伸びる枝に、中央の横線 [math: z = t + \omega_2/2] は卵形に移る。前の章の図 [ref-number fig-wp-real] は、正方形の格子でこの様子を数値で示したものだった。どちらの横線もトーラスの上では円なので、実数の点の群は次のようになる。
 
+@math
 ```math
 E(\mathbb{R}) \cong
 \begin{cases}
@@ -147,30 +154,31 @@ S^1 & (\Delta < 0)
 \end{cases} \label{eq-real-group}
 ```
 
-ここで $S^1$ は円周 $\mathbb{R}/\mathbb{Z}$ の加法群である。$E(\mathbb{R})$ の位数 $3$ の点が二つしかないこと（第 [ref-number ch-torsion] 章）は、$S^1$ の中の位数 $3$ の元が $1/3$ と $2/3$ の二つだけであることの反映である。
+ここで [math: S^1] は円周 [math: \mathbb{R}/\mathbb{Z}] の加法群である。[math: E(\mathbb{R})] の位数 [math: 3] の点が二つしかないこと（第 [ref-number ch-torsion] 章）は、[math: S^1] の中の位数 [math: 3] の元が [math: 1/3] と [math: 2/3] の二つだけであることの反映である。
 
 ## 周期の計算
 
-曲線が与えられたとき、その格子の周期は楕円積分で計算できる。$4x^3 - g_2 x - g_3$ が三つの実根 $r_1 > r_2 > r_3$ を持つとき、実の周期は、右へ伸びる枝に沿った積分である。
+曲線が与えられたとき、その格子の周期は楕円積分で計算できる。[math: 4x^3 - g_2 x - g_3] が三つの実根 [math: r_1 > r_2 > r_3] を持つとき、実の周期は、右へ伸びる枝に沿った積分である。
 
+@math
 ```math
 \omega_1 = 2\int_{r_1}^{\infty} \frac{dx}{\sqrt{4x^3 - g_2 x - g_3}} = \frac{\pi}{M\!\left(\sqrt{r_1 - r_3},\ \sqrt{r_1 - r_2}\right)} \label{eq-real-period}
 ```
 
-右の等号は、第 [ref-number ch-integrals] 章の算術幾何平均の定理 [ref-number thm-agm] を書き直したものである。虚の周期は $\omega_2 = i\pi/M\bigl(\sqrt{r_1 - r_3}, \sqrt{r_2 - r_3}\bigr)$ で与えられる。
+右の等号は、第 [ref-number ch-integrals] 章の算術幾何平均の定理 [ref-number thm-agm] を書き直したものである。虚の周期は [math: \omega_2 = i\pi/M\bigl(\sqrt{r_1 - r_3}, \sqrt{r_2 - r_3}\bigr)] で与えられる。
 
 @label ex-lemniscatic
 @style example
-曲線 $y^2 = x^3 - x$ は、$Y = 2y$ とおくと $Y^2 = 4x^3 - 4x$ であり、$g_2 = 4$, $g_3 = 0$ に対応する。根は $1, 0, -1$ なので、$\omega_1 = \pi/M(\sqrt{2}, 1)$, $\omega_2 = i\pi/M(\sqrt{2}, 1)$ である。第 [ref-number ch-integrals] 章で見たように $\pi/M(1, \sqrt{2}) = \varpi$ なので、格子は $\varpi(\mathbb{Z} + \mathbb{Z}i)$ である。
+曲線 [math: y^2 = x^3 - x] は、[math: Y = 2y] とおくと [math: Y^2 = 4x^3 - 4x] であり、[math: g_2 = 4], [math: g_3 = 0] に対応する。根は [math: 1, 0, -1] なので、[math: \omega_1 = \pi/M(\sqrt{2}, 1)], [math: \omega_2 = i\pi/M(\sqrt{2}, 1)] である。第 [ref-number ch-integrals] 章で見たように [math: \pi/M(1, \sqrt{2}) = \varpi] なので、格子は [math: \varpi(\mathbb{Z} + \mathbb{Z}i)] である。
 
-例 [ref-number ex-lemniscatic] で格子が正方形になるのは、$y^2 = x^3 - x$ の j 不変量が $1728$ であることと合っている。レムニスケートの弧長の定数 $\varpi$ が、楕円曲線の周期として現れたのである。正方形の格子 $\mathbb{Z} + \mathbb{Z}i$ の $e_1 \approx 6.875186$ は $\varpi^2$ に等しい。格子を $\varpi$ 倍すると $\wp$ の値は $\varpi^{-2}$ 倍になり、$e_1$ が $1$ に移るからである。
+例 [ref-number ex-lemniscatic] で格子が正方形になるのは、[math: y^2 = x^3 - x] の j 不変量が [math: 1728] であることと合っている。レムニスケートの弧長の定数 [math: \varpi] が、楕円曲線の周期として現れたのである。正方形の格子 [math: \mathbb{Z} + \mathbb{Z}i] の [math: e_1 \approx 6.875186] は [math: \varpi^2] に等しい。格子を [math: \varpi] 倍すると [math: \wp] の値は [math: \varpi^{-2}] 倍になり、[math: e_1] が [math: 1] に移るからである。
 
-$\Delta < 0$ の曲線では、実根が一つしかないので式 [ref-number eq-real-period] はそのままでは使えない。それでも実の周期は、実根 $r$ から右へ伸びる枝の積分 $2\int_r^\infty dx/\sqrt{4x^3 - g_2 x - g_3}$ で与えられる。$E_1 \colon y^2 = x^3 - x + 1$ では $r \approx -1.324718$ であり、数値積分により $\omega_1 \approx 4.70709$ となる。
+[math: \Delta < 0] の曲線では、実根が一つしかないので式 [ref-number eq-real-period] はそのままでは使えない。それでも実の周期は、実根 [math: r] から右へ伸びる枝の積分 [math: 2\int_r^\infty dx/\sqrt{4x^3 - g_2 x - g_3}] で与えられる。[math: E_1 \colon y^2 = x^3 - x + 1] では [math: r \approx -1.324718] であり、数値積分により [math: \omega_1 \approx 4.70709] となる。
 
 ## 演習問題
 
-+ $\mathbb{C}/\Lambda$ の足し算が、代表元の選び方によらずに定まることを確かめよ。
-+ $E\lbrack 2]$ の三つの点が、トーラスの上の $\omega_1/2$, $\omega_2/2$, $(\omega_1 + \omega_2)/2$ に対応することを確かめよ。
-+ $E\lbrack 4]$ の点のうち、位数がちょうど $4$ のものはいくつあるか。
-+ 長方形の格子で、縦線 $\mathrm{Re}\,z = \omega_1/2$ の上の $\wp(z)$ が実数であることを示し、その値の範囲を求めよ。
-+ 曲線 $y^2 = x^3 - 36x$ の格子の周期 $\omega_1$, $\omega_2$ を、算術幾何平均で表せ。
++ [math: \mathbb{C}/\Lambda] の足し算が、代表元の選び方によらずに定まることを確かめよ。
++ [math: E[2]] の三つの点が、トーラスの上の [math: \omega_1/2], [math: \omega_2/2], [math: (\omega_1 + \omega_2)/2] に対応することを確かめよ。
++ [math: E[4]] の点のうち、位数がちょうど [math: 4] のものはいくつあるか。
++ 長方形の格子で、縦線 [math: \mathrm{Re}\,z = \omega_1/2] の上の [math: \wp(z)] が実数であることを示し、その値の範囲を求めよ。
++ 曲線 [math: y^2 = x^3 - 36x] の格子の周期 [math: \omega_1], [math: \omega_2] を、算術幾何平均で表せ。

@@ -7,88 +7,92 @@
 
 @label def-card-equipotent
 @style definition
-集合 $A$ から集合 $B$ への全単射が存在するとき、$A$ と $B$ は[strong: 対等]であるといい、$\lvert A \rvert = \lvert B \rvert$ と書く。$\lvert A \rvert$ を $A$ の[strong: 濃度]という。
+集合 [math: A] から集合 [math: B] への全単射が存在するとき、[math: A] と [math: B] は[strong: 対等]であるといい、[math: \lvert A \rvert = \lvert B \rvert] と書く。[math: \lvert A \rvert] を [math: A] の[strong: 濃度]という。
 
-ここで $\lvert A \rvert$ はそれ自体を一つの対象として定めたわけではない。$\lvert A \rvert = \lvert B \rvert$ という式全体を、全単射の存在の言い換えとして読む。濃度そのものを集合として定義する方法もあるが、この本では扱わない。
+ここで [math: \lvert A \rvert] はそれ自体を一つの対象として定めたわけではない。[math: \lvert A \rvert = \lvert B \rvert] という式全体を、全単射の存在の言い換えとして読む。濃度そのものを集合として定義する方法もあるが、この本では扱わない。
 
 @label prop-card-equiv
 @style proposition
-対等は同値関係の三つの性質を満たす。すなわち、$\lvert A \rvert = \lvert A \rvert$ であり、$\lvert A \rvert = \lvert B \rvert$ なら $\lvert B \rvert = \lvert A \rvert$ であり、$\lvert A \rvert = \lvert B \rvert$ かつ $\lvert B \rvert = \lvert C \rvert$ なら $\lvert A \rvert = \lvert C \rvert$ である。
+対等は同値関係の三つの性質を満たす。すなわち、[math: \lvert A \rvert = \lvert A \rvert] であり、[math: \lvert A \rvert = \lvert B \rvert] なら [math: \lvert B \rvert = \lvert A \rvert] であり、[math: \lvert A \rvert = \lvert B \rvert] かつ [math: \lvert B \rvert = \lvert C \rvert] なら [math: \lvert A \rvert = \lvert C \rvert] である。
 
 @style proof
-恒等写像 $\mathrm{id}_A$ は全単射である。全単射 $f$ の逆写像 $f^{-1}$ は全単射である。全単射 $f \colon A \to B$ と $g \colon B \to C$ の合成 $g \circ f$ は全単射である。
+恒等写像 [math: \mathrm{id}_A] は全単射である。全単射 [math: f] の逆写像 [math: f^{-1}] は全単射である。全単射 [math: f \colon A \to B] と [math: g \colon B \to C] の合成 [math: g \circ f] は全単射である。
 
 @label ex-card-even
 @style example
-偶数の集合 $E = \{0, 2, 4, \ldots\}$ は $\mathbb{N}$ と対等である。$n \mapsto 2n$ が $\mathbb{N}$ から $E$ への全単射だからである。また、実数 $a < b$ について、$x \mapsto a + (b - a)x$ は開区間 $(0, 1)$ から $(a, b)$ への全単射なので、長さの違う開区間どうしも対等である。
+偶数の集合 [math: E = \{0, 2, 4, \ldots\}] は [math: \mathbb{N}] と対等である。[math: n \mapsto 2n] が [math: \mathbb{N}] から [math: E] への全単射だからである。また、実数 [math: a < b] について、[math: x \mapsto a + (b - a)x] は開区間 [math: (0, 1)] から [math: (a, b)] への全単射なので、長さの違う開区間どうしも対等である。
 
-例 [ref-number ex-card-even] の前半は、$\mathbb{N}$ がその真部分集合 $E$ と対等であることを示している。有限集合ではこのようなことは起きない。それを確かめるのが次の節の目標である。
+例 [ref-number ex-card-even] の前半は、[math: \mathbb{N}] がその真部分集合 [math: E] と対等であることを示している。有限集合ではこのようなことは起きない。それを確かめるのが次の節の目標である。
 
 「すべての集合の集まり」は集合ではないので、対等を集合の上の関係と呼ぶのは正確ではない。命題 [ref-number prop-card-equiv] が「三つの性質を満たす」という言い方をしているのはそのためである。
 
 ## 有限集合と鳩の巣原理
 
-自然数 $n$ に対し、$n$ 個の要素からなる標準の集合を次のように置く。
+自然数 [math: n] に対し、[math: n] 個の要素からなる標準の集合を次のように置く。
 
+@math
 ```math
 [n] = \{\, k \in \mathbb{N} \mid k < n \,\} = \{0, 1, \ldots, n - 1\} \label{eq-card-std}
 ```
 
-$\lbrack 0] = \emptyset$ である。ある $n$ について $\lvert A \rvert = \lvert \lbrack n] \rvert$ となるとき、$A$ は[strong: 有限]であるといい、$\lvert A \rvert = n$ と書く。有限でない集合を[strong: 無限]であるという。この書き方が意味を持つには、$n$ がただ一つに定まらなければならない。それを保証するのが次の定理である。
+[math: [0] = \emptyset] である。ある [math: n] について [math: \lvert A \rvert = \lvert [n] \rvert] となるとき、[math: A] は[strong: 有限]であるといい、[math: \lvert A \rvert = n] と書く。有限でない集合を[strong: 無限]であるという。この書き方が意味を持つには、[math: n] がただ一つに定まらなければならない。それを保証するのが次の定理である。
 
 @label thm-card-pigeon
 @style theorem
-$m > n$ なら、$\lbrack m]$ から $\lbrack n]$ への単射は存在しない。
+[math: m > n] なら、[math: [m]] から [math: [n]] への単射は存在しない。
 
 @style proof
-$n$ についての帰納法で示す。$n = 0$ のとき、$m > 0$ なら $\lbrack m]$ は空でなく、空集合への写像は存在しない。$n$ で成り立つとして、$m > n + 1$ と単射 $f \colon \lbrack m] \to \lbrack n+1]$ があったとする。値 $n$ をとる要素が無ければ、$f$ を $\lbrack m - 1]$ に制限したものは $\lbrack n]$ への単射であり、$m - 1 > n$ に反する。値 $n$ をとる要素 $k$ があれば、$k$ と $m - 1$ の値を入れ替えた写像も単射である。単射なので値 $n$ をとるのは $m - 1$ だけであり、それを $\lbrack m - 1]$ に制限すれば $\lbrack n]$ への単射が得られ、やはり矛盾する。
+[math: n] についての帰納法で示す。[math: n = 0] のとき、[math: m > 0] なら [math: [m]] は空でなく、空集合への写像は存在しない。[math: n] で成り立つとして、[math: m > n + 1] と単射 [math: f \colon [m] \to [n+1]] があったとする。値 [math: n] をとる要素が無ければ、[math: f] を [math: [m - 1]] に制限したものは [math: [n]] への単射であり、[math: m - 1 > n] に反する。値 [math: n] をとる要素 [math: k] があれば、[math: k] と [math: m - 1] の値を入れ替えた写像も単射である。単射なので値 [math: n] をとるのは [math: m - 1] だけであり、それを [math: [m - 1]] に制限すれば [math: [n]] への単射が得られ、やはり矛盾する。
 
-定理 [ref-number thm-card-pigeon] は[strong: 鳩の巣原理]と呼ばれる。$m$ 羽の鳩を $n$ 個の巣に入れれば、$m > n$ のとき、二羽以上が入る巣がある。全単射 $\lbrack m] \to \lbrack n]$ があれば単射でもあるので、$\lvert \lbrack m] \rvert = \lvert \lbrack n] \rvert$ なら $m = n$ である。
+定理 [ref-number thm-card-pigeon] は[strong: 鳩の巣原理]と呼ばれる。[math: m] 羽の鳩を [math: n] 個の巣に入れれば、[math: m > n] のとき、二羽以上が入る巣がある。全単射 [math: [m] \to [n]] があれば単射でもあるので、[math: \lvert [m] \rvert = \lvert [n] \rvert] なら [math: m = n] である。
 
-有限集合の基本的な性質も、標準の集合 $\lbrack n]$ との全単射を通して確かめられる。
+有限集合の基本的な性質も、標準の集合 [math: [n]] との全単射を通して確かめられる。
 
 @label prop-card-finite
 @style proposition
-$A$ と $B$ が有限で $A \cap B = \emptyset$ なら、$\lvert A \cup B \rvert = \lvert A \rvert + \lvert B \rvert$ である。また、$\lvert A \rvert = n$ なら $\lvert \mathcal{P}(A) \rvert = 2^{n}$ である。
+[math: A] と [math: B] が有限で [math: A \cap B = \emptyset] なら、[math: \lvert A \cup B \rvert = \lvert A \rvert + \lvert B \rvert] である。また、[math: \lvert A \rvert = n] なら [math: \lvert \mathcal{P}(A) \rvert = 2^{n}] である。
 
 @style proof
-$\lvert A \rvert = m$、$\lvert B \rvert = n$ とし、全単射 $f \colon \lbrack m] \to A$ と $g \colon \lbrack n] \to B$ をとる。$k < m$ なら $f(k)$ を、$m \leq k < m + n$ なら $g(k - m)$ を対応させる写像は、$\lbrack m + n]$ から $A \cup B$ への全単射である。後半は $n$ についての帰納法で示す。$n = 0$ なら $\mathcal{P}(\emptyset) = \{\emptyset\}$ である。$n \geq 1$ のとき、$A$ の要素 $a$ を一つ固定すると、$A$ の部分集合は $a$ を含まないものと含むものに分かれ、どちらも $A \setminus \{a\}$ の部分集合と一対一に対応する。前半から $2^{n-1} + 2^{n-1} = 2^{n}$ 個となる。
+[math: \lvert A \rvert = m]、[math: \lvert B \rvert = n] とし、全単射 [math: f \colon [m] \to A] と [math: g \colon [n] \to B] をとる。[math: k < m] なら [math: f(k)] を、[math: m \leq k < m + n] なら [math: g(k - m)] を対応させる写像は、[math: [m + n]] から [math: A \cup B] への全単射である。後半は [math: n] についての帰納法で示す。[math: n = 0] なら [math: \mathcal{P}(\emptyset) = \{\emptyset\}] である。[math: n \geq 1] のとき、[math: A] の要素 [math: a] を一つ固定すると、[math: A] の部分集合は [math: a] を含まないものと含むものに分かれ、どちらも [math: A \setminus \{a\}] の部分集合と一対一に対応する。前半から [math: 2^{n-1} + 2^{n-1} = 2^{n}] 個となる。
 
 @style example
-13 人の集まりには、誕生月が同じ二人が必ずいる。人の集合から月の集合への写像は、$13 > 12$ なので単射になりえないからである。
+13 人の集まりには、誕生月が同じ二人が必ずいる。人の集合から月の集合への写像は、[math: 13 > 12] なので単射になりえないからである。
 
 ## 可算集合
 
 @label def-card-countable
 @style definition
-$\lvert A \rvert = \lvert \mathbb{N} \rvert$ となる集合 $A$ を[strong: 可算]であるという。有限であるか可算である集合を[strong: 高々可算]であるという。$\mathbb{N}$ の濃度を $\aleph_0$ と書く。
+[math: \lvert A \rvert = \lvert \mathbb{N} \rvert] となる集合 [math: A] を[strong: 可算]であるという。有限であるか可算である集合を[strong: 高々可算]であるという。[math: \mathbb{N}] の濃度を [math: \aleph_0] と書く。
 
-可算集合の要素は、全単射 $f \colon \mathbb{N} \to A$ によって $f(0), f(1), f(2), \ldots$ と一列に並べられる。逆に、重複も漏れもなく一列に並べられれば可算である。
+可算集合の要素は、全単射 [math: f \colon \mathbb{N} \to A] によって [math: f(0), f(1), f(2), \ldots] と一列に並べられる。逆に、重複も漏れもなく一列に並べられれば可算である。
 
 @label ex-card-integers
 @style example
 :::
-整数の集合 $\mathbb{Z}$ は可算である。$0, -1, 1, -2, 2, \ldots$ と並べればよい。式で書けば、次の $f$ が全単射である。
+整数の集合 [math: \mathbb{Z}] は可算である。[math: 0, -1, 1, -2, 2, \ldots] と並べればよい。式で書けば、次の [math: f] が全単射である。
 
+@math
 ```math
 f(n) = \begin{cases} 2n & (n \geq 0) \\ -2n - 1 & (n < 0) \end{cases} \label{eq-card-z}
 ```
 
-$f$ は非負の整数を偶数に、負の整数を奇数に一対一に移す。
+[math: f] は非負の整数を偶数に、負の整数を奇数に一対一に移す。
 :::
 
-$\mathbb{Z}$ は $\mathbb{N}$ を真部分集合として含むが、濃度は同じである。定理 [ref-number thm-card-pigeon] から、有限集合はその真部分集合と対等にならない。全体と部分が対等になりうることは、無限集合だけが持つ性質である。
+[math: \mathbb{Z}] は [math: \mathbb{N}] を真部分集合として含むが、濃度は同じである。定理 [ref-number thm-card-pigeon] から、有限集合はその真部分集合と対等にならない。全体と部分が対等になりうることは、無限集合だけが持つ性質である。
 
-この性質は、ヒルベルトのホテルと呼ばれるたとえでよく説明される。部屋番号が $0, 1, 2, \ldots$ と無限に続くホテルが満室だとする。新しい客が一人来たら、部屋 $n$ の客を部屋 $n + 1$ に移せば、部屋 $0$ が空く。これは $n \mapsto n + 1$ が $\mathbb{N}$ から $\mathbb{N} \setminus \{0\}$ への全単射であることの言い換えである。新しい客が可算無限人来ても、部屋 $n$ の客を部屋 $2n$ に移せば、奇数の部屋がすべて空く。
+この性質は、ヒルベルトのホテルと呼ばれるたとえでよく説明される。部屋番号が [math: 0, 1, 2, \ldots] と無限に続くホテルが満室だとする。新しい客が一人来たら、部屋 [math: n] の客を部屋 [math: n + 1] に移せば、部屋 [math: 0] が空く。これは [math: n \mapsto n + 1] が [math: \mathbb{N}] から [math: \mathbb{N} \setminus \{0\}] への全単射であることの言い換えである。新しい客が可算無限人来ても、部屋 [math: n] の客を部屋 [math: 2n] に移せば、奇数の部屋がすべて空く。
 
-次に $\mathbb{N} \times \mathbb{N}$ を考える。図 [ref-number fig-card-pairs] のように、格子点を左下から斜めの列ごとにたどれば、すべての組を一列に並べられる。$m + n = s$ の列には $s + 1$ 個の点があり、それより前の列の点の数は $1 + 2 + \cdots + s$ である。したがって、組 $(m, n)$ の順番は次の式で与えられる。
+次に [math: \mathbb{N} \times \mathbb{N}] を考える。図 [ref-number fig-card-pairs] のように、格子点を左下から斜めの列ごとにたどれば、すべての組を一列に並べられる。[math: m + n = s] の列には [math: s + 1] 個の点があり、それより前の列の点の数は [math: 1 + 2 + \cdots + s] である。したがって、組 [math: (m, n)] の順番は次の式で与えられる。
 
+@math
 ```math
 \pi(m, n) = \frac{(m + n)(m + n + 1)}{2} + n \label{eq-card-pairing}
 ```
 
 @label fig-card-pairs
-```tikz caption="$\mathbb{N} \times \mathbb{N}$ の数え上げ" alt="格子点が4行4列に並び、左下の原点から斜めの列ごとに矢印でたどる道筋が描かれ、各点に順番の数が添えてある"
+@math
+```tikz caption="[math: \mathbb{N} \times \mathbb{N}] の数え上げ" alt="格子点が4行4列に並び、左下の原点から斜めの列ごとに矢印でたどる道筋が描かれ、各点に順番の数が添えてある"
 \draw[->] (-0.3,0) -- (4.6,0) node[right] {$m$};
 \draw[->] (0,-0.3) -- (0,4.6) node[above] {$n$};
 \foreach \x in {0,1,2,3} { \node[below left] at (1.2*\x,0) {$\x$}; }
@@ -107,70 +111,71 @@ $\mathbb{Z}$ は $\mathbb{N}$ を真部分集合として含むが、濃度は�
 
 @label thm-card-pairing
 @style theorem
-式 [ref-number eq-card-pairing] の $\pi$ は、$\mathbb{N} \times \mathbb{N}$ から $\mathbb{N}$ への全単射である。したがって、$\mathbb{N} \times \mathbb{N}$ は可算である。
+式 [ref-number eq-card-pairing] の [math: \pi] は、[math: \mathbb{N} \times \mathbb{N}] から [math: \mathbb{N}] への全単射である。したがって、[math: \mathbb{N} \times \mathbb{N}] は可算である。
 
 @style proof
-$T(s) = s(s+1)/2$ と置く。$s = m + n$ の列の組は、$\pi$ によって $T(s)$ 以上 $T(s) + s$ 以下の数に移る。$T(s) + s + 1 = T(s + 1)$ なので、列ごとの値の範囲は重ならずに隙間なく続き、$\mathbb{N}$ を覆う。各列の中では $n$ が違えば値が違う。よって $\pi$ は全単射である。
+[math: T(s) = s(s+1)/2] と置く。[math: s = m + n] の列の組は、[math: \pi] によって [math: T(s)] 以上 [math: T(s) + s] 以下の数に移る。[math: T(s) + s + 1 = T(s + 1)] なので、列ごとの値の範囲は重ならずに隙間なく続き、[math: \mathbb{N}] を覆う。各列の中では [math: n] が違えば値が違う。よって [math: \pi] は全単射である。
 
-$\pi$ を[strong: カントールの対関数]という。たとえば $\pi(2, 1) = 3 \cdot 4 / 2 + 1 = 7$ であり、図 [ref-number fig-card-pairs] の番号と一致する。$\pi$ を繰り返し使えば、$(a, b, c) \mapsto \pi(\pi(a, b), c)$ のように、$\mathbb{N}$ の三つ組の集合も可算であることが分かる。
+[math: \pi] を[strong: カントールの対関数]という。たとえば [math: \pi(2, 1) = 3 \cdot 4 / 2 + 1 = 7] であり、図 [ref-number fig-card-pairs] の番号と一致する。[math: \pi] を繰り返し使えば、[math: (a, b, c) \mapsto \pi(\pi(a, b), c)] のように、[math: \mathbb{N}] の三つ組の集合も可算であることが分かる。
 
 @label cor-card-power
 @style corollary
-正の整数 $k$ について、$\mathbb{N}^{k}$ は可算である。
+正の整数 [math: k] について、[math: \mathbb{N}^{k}] は可算である。
 
 @style proof
-$k$ についての帰納法で示す。$k = 1$ なら明らかである。$\mathbb{N}^{k}$ から $\mathbb{N}$ への全単射 $\varphi$ があれば、$\mathbb{N}^{k+1}$ を $\mathbb{N}^{k} \times \mathbb{N}$ とみなせば、$(x, y) \mapsto \pi(\varphi(x), y)$ は $\mathbb{N}^{k+1}$ から $\mathbb{N}$ への全単射である。
+[math: k] についての帰納法で示す。[math: k = 1] なら明らかである。[math: \mathbb{N}^{k}] から [math: \mathbb{N}] への全単射 [math: \varphi] があれば、[math: \mathbb{N}^{k+1}] を [math: \mathbb{N}^{k} \times \mathbb{N}] とみなせば、[math: (x, y) \mapsto \pi(\varphi(x), y)] は [math: \mathbb{N}^{k+1}] から [math: \mathbb{N}] への全単射である。
 
 定理 [ref-number thm-card-pairing] から有理数の可算性が従う。その前に、可算集合の部分集合についての補題を用意する。
 
 @label lem-card-subset
 @style lemma
-$\mathbb{N}$ の無限部分集合は可算である。また、$\mathbb{N}$ からの全射 $g \colon \mathbb{N} \to A$ があれば、$A$ は高々可算である。
+[math: \mathbb{N}] の無限部分集合は可算である。また、[math: \mathbb{N}] からの全射 [math: g \colon \mathbb{N} \to A] があれば、[math: A] は高々可算である。
 
 @style proof
-$S \subseteq \mathbb{N}$ が無限なら、$S$ の要素を小さい順に $s_0 < s_1 < s_2 < \cdots$ と並べられ、$k \mapsto s_k$ が全単射になる。全射 $g$ があれば、各 $a \in A$ に $g(k) = a$ となる最小の $k$ を対応させる写像 $h$ は単射であり、$A$ は $h(A) \subseteq \mathbb{N}$ と対等になる。
+[math: S \subseteq \mathbb{N}] が無限なら、[math: S] の要素を小さい順に [math: s_0 < s_1 < s_2 < \cdots] と並べられ、[math: k \mapsto s_k] が全単射になる。全射 [math: g] があれば、各 [math: a \in A] に [math: g(k) = a] となる最小の [math: k] を対応させる写像 [math: h] は単射であり、[math: A] は [math: h(A) \subseteq \mathbb{N}] と対等になる。
 
 @label thm-card-rationals
 @style theorem
-有理数の集合 $\mathbb{Q}$ は可算である。
+有理数の集合 [math: \mathbb{Q}] は可算である。
 
 @style proof
-写像 $\mathbb{Z} \times \mathbb{N} \to \mathbb{Q}$ を $(p, q) \mapsto p / (q + 1)$ で定めると全射である。例 [ref-number ex-card-integers] と定理 [ref-number thm-card-pairing] から $\mathbb{N}$ から $\mathbb{Z} \times \mathbb{N}$ への全単射があるので、合成して $\mathbb{N}$ から $\mathbb{Q}$ への全射が得られる。$\mathbb{Q}$ は $\mathbb{N}$ を含むので無限であり、補題 [ref-number lem-card-subset] により可算である。
+写像 [math: \mathbb{Z} \times \mathbb{N} \to \mathbb{Q}] を [math: (p, q) \mapsto p / (q + 1)] で定めると全射である。例 [ref-number ex-card-integers] と定理 [ref-number thm-card-pairing] から [math: \mathbb{N}] から [math: \mathbb{Z} \times \mathbb{N}] への全単射があるので、合成して [math: \mathbb{N}] から [math: \mathbb{Q}] への全射が得られる。[math: \mathbb{Q}] は [math: \mathbb{N}] を含むので無限であり、補題 [ref-number lem-card-subset] により可算である。
 
 ## 可算集合の可算和
 
 @label thm-card-union
 @style theorem
-$A_0, A_1, A_2, \ldots$ がどれも高々可算で空でないなら、和集合 $\bigcup_{i \in \mathbb{N}} A_i$ は高々可算である。
+[math: A_0, A_1, A_2, \ldots] がどれも高々可算で空でないなら、和集合 [math: \bigcup_{i \in \mathbb{N}} A_i] は高々可算である。
 
 @style proof
-各 $i$ について全射 $g_i \colon \mathbb{N} \to A_i$ を一つずつ選ぶ。$(i, k) \mapsto g_i(k)$ は $\mathbb{N} \times \mathbb{N}$ から和集合への全射である。定理 [ref-number thm-card-pairing] の $\pi$ の逆写像と合成すれば $\mathbb{N}$ からの全射になり、補題 [ref-number lem-card-subset] から結論が従う。
+各 [math: i] について全射 [math: g_i \colon \mathbb{N} \to A_i] を一つずつ選ぶ。[math: (i, k) \mapsto g_i(k)] は [math: \mathbb{N} \times \mathbb{N}] から和集合への全射である。定理 [ref-number thm-card-pairing] の [math: \pi] の逆写像と合成すれば [math: \mathbb{N}] からの全射になり、補題 [ref-number lem-card-subset] から結論が従う。
 
-この証明では、無限個の $i$ について全射 $g_i$ を同時に選んでいる。各 $A_i$ に全射が存在することは仮定から分かるが、それらを一度に選んでよいことは、第 [ref-number ch-choice] 章で扱う選択公理の一種を必要とする。$A_i$ ごとに並べ方があらかじめ与えられていれば、選ぶ必要はなく、選択公理も要らない。
+この証明では、無限個の [math: i] について全射 [math: g_i] を同時に選んでいる。各 [math: A_i] に全射が存在することは仮定から分かるが、それらを一度に選んでよいことは、第 [ref-number ch-choice] 章で扱う選択公理の一種を必要とする。[math: A_i] ごとに並べ方があらかじめ与えられていれば、選ぶ必要はなく、選択公理も要らない。
 
 @label prop-card-smallest
 @style proposition
-無限集合 $A$ は可算な部分集合を持つ。したがって、$\aleph_0$ は無限集合の濃度のうちで最小である。
+無限集合 [math: A] は可算な部分集合を持つ。したがって、[math: \aleph_0] は無限集合の濃度のうちで最小である。
 
 @style proof
-$A$ は無限なので空でなく、要素 $a_0$ を選べる。$a_0, \ldots, a_{n}$ を選んだとき、$A \setminus \{a_0, \ldots, a_{n}\}$ は空でない。空なら $A$ が有限になるからである。そこから $a_{n+1}$ を選ぶ。こうして得た $\{\, a_n \mid n \in \mathbb{N} \,\}$ は可算である。
+[math: A] は無限なので空でなく、要素 [math: a_0] を選べる。[math: a_0, \ldots, a_{n}] を選んだとき、[math: A \setminus \{a_0, \ldots, a_{n}\}] は空でない。空なら [math: A] が有限になるからである。そこから [math: a_{n+1}] を選ぶ。こうして得た [math: \{\, a_n \mid n \in \mathbb{N} \,\}] は可算である。
 
 命題 [ref-number prop-card-smallest] の証明も、選ぶ操作を無限回繰り返しているので、選択公理の一種を使っている。
 
 ## 非可算集合
 
-無限集合がすべて可算なら、濃度の理論は貧しいものになる。実際にはそうでないことを、カントールの対角線論法で示す。$0$ と $1$ からなる無限列 $(x_0, x_1, x_2, \ldots)$ 全体の集合を $\{0, 1\}^{\mathbb{N}}$ と書く。
+無限集合がすべて可算なら、濃度の理論は貧しいものになる。実際にはそうでないことを、カントールの対角線論法で示す。[math: 0] と [math: 1] からなる無限列 [math: (x_0, x_1, x_2, \ldots)] 全体の集合を [math: \{0, 1\}^{\mathbb{N}}] と書く。
 
 @label thm-card-diagonal
 @style theorem
-$\{0, 1\}^{\mathbb{N}}$ は可算でない。
+[math: \{0, 1\}^{\mathbb{N}}] は可算でない。
 
 @style proof
-写像 $f \colon \mathbb{N} \to \{0, 1\}^{\mathbb{N}}$ が全射でないことを示せばよい。$f(i)$ の第 $j$ 項を $x_{ij}$ と書き、列 $d$ を $d_i = 1 - x_{ii}$ で定める。どの $i$ についても $d$ と $f(i)$ は第 $i$ 項が異なるので $d \neq f(i)$ であり、$d$ は $f$ の像に入らない。
+写像 [math: f \colon \mathbb{N} \to \{0, 1\}^{\mathbb{N}}] が全射でないことを示せばよい。[math: f(i)] の第 [math: j] 項を [math: x_{ij}] と書き、列 [math: d] を [math: d_i = 1 - x_{ii}] で定める。どの [math: i] についても [math: d] と [math: f(i)] は第 [math: i] 項が異なるので [math: d \neq f(i)] であり、[math: d] は [math: f] の像に入らない。
 
-図 [ref-number fig-card-diagonal] は $x_{ij}$ をマス目に並べたものである。対角線のマスの値を反転して作った列は、表のどの行とも対角線の位置で食い違う。
+図 [ref-number fig-card-diagonal] は [math: x_{ij}] をマス目に並べたものである。対角線のマスの値を反転して作った列は、表のどの行とも対角線の位置で食い違う。
 
 @label fig-card-diagonal
+@math
 ```tikz caption="対角線論法" alt="5行5列のマス目に0と1が並び、対角線上のマスが色で塗られている。下に、対角線の値を反転した列が書かれている"
 \foreach \i in {0,1,2,3,4} { \fill[red, fill opacity=0.25] (0.8*\i,-0.8*\i) rectangle (0.8*\i+0.8,-0.8*\i-0.8); }
 \draw (0,0) grid[step=0.8] (4,-4);
@@ -187,14 +192,14 @@ $\{0, 1\}^{\mathbb{N}}$ は可算でない。
 \foreach \j/\v in {0/0, 1/1, 2/0, 3/0, 4/1} { \node[blue] at (0.8*\j+0.4,-4.6) {$\v$}; }
 ```
 
-同じ考え方で、開区間 $(0, 1)$ も可算でないことが分かる。各実数を小数で $0{.}a_0 a_1 a_2 \ldots$ と書く。$0{.}1999\ldots = 0{.}2000\ldots$ のように表し方が二通りある数があるので、$9$ が無限に続く表し方は使わないと決めておく。$f \colon \mathbb{N} \to (0, 1)$ に対し、$f(i)$ の小数第 $i + 1$ 位を $a_{ii}$ とし、$a_{ii} = 5$ なら $d_i = 4$、そうでなければ $d_i = 5$ と置く。小数 $0{.}d_0 d_1 d_2 \ldots$ は $(0, 1)$ の数を表し、どの $f(i)$ とも第 $i + 1$ 位が違う。数字に $4$ と $5$ だけを使ったので、表し方の二通りの問題も起きない。
+同じ考え方で、開区間 [math: (0, 1)] も可算でないことが分かる。各実数を小数で [math: 0{.}a_0 a_1 a_2 \ldots] と書く。[math: 0{.}1999\ldots = 0{.}2000\ldots] のように表し方が二通りある数があるので、[math: 9] が無限に続く表し方は使わないと決めておく。[math: f \colon \mathbb{N} \to (0, 1)] に対し、[math: f(i)] の小数第 [math: i + 1] 位を [math: a_{ii}] とし、[math: a_{ii} = 5] なら [math: d_i = 4]、そうでなければ [math: d_i = 5] と置く。小数 [math: 0{.}d_0 d_1 d_2 \ldots] は [math: (0, 1)] の数を表し、どの [math: f(i)] とも第 [math: i + 1] 位が違う。数字に [math: 4] と [math: 5] だけを使ったので、表し方の二通りの問題も起きない。
 
 @label cor-card-irrational
 @style corollary
-無理数の集合 $\mathbb{R} \setminus \mathbb{Q}$ は可算でない。とくに、無理数は存在する。
+無理数の集合 [math: \mathbb{R} \setminus \mathbb{Q}] は可算でない。とくに、無理数は存在する。
 
 @style proof
-$\mathbb{R} \setminus \mathbb{Q}$ が高々可算なら、$\mathbb{Q}$ との和集合である $\mathbb{R}$ も、定理 [ref-number thm-card-union] により高々可算になる。$(0, 1) \subseteq \mathbb{R}$ なので、$(0, 1)$ も高々可算になり、上の議論に反する。
+[math: \mathbb{R} \setminus \mathbb{Q}] が高々可算なら、[math: \mathbb{Q}] との和集合である [math: \mathbb{R}] も、定理 [ref-number thm-card-union] により高々可算になる。[math: (0, 1) \subseteq \mathbb{R}] なので、[math: (0, 1)] も高々可算になり、上の議論に反する。
 
 この証明は、無理数を一つも具体的に挙げずに、その存在を示している。有理数は実数の中で可算個しかなく、実数のほとんどは無理数である。
 
@@ -204,12 +209,12 @@ $\mathbb{R} \setminus \mathbb{Q}$ が高々可算なら、$\mathbb{Q}$ との和
 
 @label thm-card-cantor
 @style theorem
-どの集合 $A$ についても、$A$ から冪集合 $\mathcal{P}(A)$ への全射は存在しない。
+どの集合 [math: A] についても、[math: A] から冪集合 [math: \mathcal{P}(A)] への全射は存在しない。
 
 @style proof
-写像 $g \colon A \to \mathcal{P}(A)$ に対し、$D = \{\, a \in A \mid a \notin g(a) \,\}$ と置く。ある $b \in A$ で $g(b) = D$ となったとする。$b \in D$ なら $D$ の定義から $b \notin g(b) = D$ となり、$b \notin D$ なら $b \in g(b) = D$ となる。どちらも矛盾するので、$D$ は $g$ の像に入らない。
+写像 [math: g \colon A \to \mathcal{P}(A)] に対し、[math: D = \{\, a \in A \mid a \notin g(a) \,\}] と置く。ある [math: b \in A] で [math: g(b) = D] となったとする。[math: b \in D] なら [math: D] の定義から [math: b \notin g(b) = D] となり、[math: b \notin D] なら [math: b \in g(b) = D] となる。どちらも矛盾するので、[math: D] は [math: g] の像に入らない。
 
-$\{0, 1\}^{\mathbb{N}}$ の列 $x$ と、$x_i = 1$ となる $i$ の集合を対応させれば、$\lvert \{0, 1\}^{\mathbb{N}} \rvert = \lvert \mathcal{P}(\mathbb{N}) \rvert$ となる。定理 [ref-number thm-card-diagonal] の $d$ は、定理 [ref-number thm-card-cantor] の $D$ にあたる。
+[math: \{0, 1\}^{\mathbb{N}}] の列 [math: x] と、[math: x_i = 1] となる [math: i] の集合を対応させれば、[math: \lvert \{0, 1\}^{\mathbb{N}} \rvert = \lvert \mathcal{P}(\mathbb{N}) \rvert] となる。定理 [ref-number thm-card-diagonal] の [math: d] は、定理 [ref-number thm-card-cantor] の [math: D] にあたる。
 
 カントールの定理からは、集合として扱えない集まりがあることも分かる。
 
@@ -218,7 +223,7 @@ $\{0, 1\}^{\mathbb{N}}$ の列 $x$ と、$x_i = 1$ となる $i$ の集合を対
 すべての集合を要素とする集合は存在しない。
 
 @style proof
-そのような集合 $V$ があったとする。$\mathcal{P}(V)$ の要素はどれも集合なので $\mathcal{P}(V) \subseteq V$ である。$V$ は空でないので要素 $v_0$ を一つとり、$x \in \mathcal{P}(V)$ なら $x$ に、そうでなければ $v_0$ に移す写像を考えると、$V$ から $\mathcal{P}(V)$ への全射になる。これは定理 [ref-number thm-card-cantor] に反する。
+そのような集合 [math: V] があったとする。[math: \mathcal{P}(V)] の要素はどれも集合なので [math: \mathcal{P}(V) \subseteq V] である。[math: V] は空でないので要素 [math: v_0] を一つとり、[math: x \in \mathcal{P}(V)] なら [math: x] に、そうでなければ [math: v_0] に移す写像を考えると、[math: V] から [math: \mathcal{P}(V)] への全射になる。これは定理 [ref-number thm-card-cantor] に反する。
 
 この章の初めに、対等を「すべての集合の上の関係」と呼ばなかったのは、この系があるからである。
 
@@ -226,38 +231,41 @@ $\{0, 1\}^{\mathbb{N}}$ の列 $x$ と、$x_i = 1$ となる $i$ の集合を対
 
 @label def-card-order
 @style definition
-$A$ から $B$ への単射が存在するとき $\lvert A \rvert \leq \lvert B \rvert$ と書く。$\lvert A \rvert \leq \lvert B \rvert$ かつ $\lvert A \rvert \neq \lvert B \rvert$ のとき $\lvert A \rvert < \lvert B \rvert$ と書く。
+[math: A] から [math: B] への単射が存在するとき [math: \lvert A \rvert \leq \lvert B \rvert] と書く。[math: \lvert A \rvert \leq \lvert B \rvert] かつ [math: \lvert A \rvert \neq \lvert B \rvert] のとき [math: \lvert A \rvert < \lvert B \rvert] と書く。
 
-$a \mapsto \{a\}$ は $A$ から $\mathcal{P}(A)$ への単射であり、定理 [ref-number thm-card-cantor] から全単射は無いので、次の不等式が成り立つ。
+[math: a \mapsto \{a\}] は [math: A] から [math: \mathcal{P}(A)] への単射であり、定理 [ref-number thm-card-cantor] から全単射は無いので、次の不等式が成り立つ。
 
+@math
 ```math
 \lvert A \rvert < \lvert \mathcal{P}(A) \rvert \label{eq-card-cantor}
 ```
 
-この不等式を繰り返し使えば、$\lvert \mathbb{N} \rvert < \lvert \mathcal{P}(\mathbb{N}) \rvert < \lvert \mathcal{P}(\mathcal{P}(\mathbb{N})) \rvert < \cdots$ と、いくらでも大きな濃度が得られる。
+この不等式を繰り返し使えば、[math: \lvert \mathbb{N} \rvert < \lvert \mathcal{P}(\mathbb{N}) \rvert < \lvert \mathcal{P}(\mathcal{P}(\mathbb{N})) \rvert < \cdots] と、いくらでも大きな濃度が得られる。
 
-$\lvert A \rvert \leq \lvert A \rvert$ であり、$\lvert A \rvert \leq \lvert B \rvert$ かつ $\lvert B \rvert \leq \lvert C \rvert$ なら $\lvert A \rvert \leq \lvert C \rvert$ である。恒等写像が単射であり、単射の合成が単射だからである。任意の二つの集合について $\lvert A \rvert \leq \lvert B \rvert$ か $\lvert B \rvert \leq \lvert A \rvert$ のどちらかが成り立つことは、選択公理を使えば示せる。
+[math: \lvert A \rvert \leq \lvert A \rvert] であり、[math: \lvert A \rvert \leq \lvert B \rvert] かつ [math: \lvert B \rvert \leq \lvert C \rvert] なら [math: \lvert A \rvert \leq \lvert C \rvert] である。恒等写像が単射であり、単射の合成が単射だからである。任意の二つの集合について [math: \lvert A \rvert \leq \lvert B \rvert] か [math: \lvert B \rvert \leq \lvert A \rvert] のどちらかが成り立つことは、選択公理を使えば示せる。
 
-記号 $\leq$ が順序らしく振る舞うには、$\lvert A \rvert \leq \lvert B \rvert$ と $\lvert B \rvert \leq \lvert A \rvert$ から $\lvert A \rvert = \lvert B \rvert$ が従わなければならない。これは自明ではない。単射が二つあっても、どちらも全射とは限らないからである。
+記号 [math: \leq] が順序らしく振る舞うには、[math: \lvert A \rvert \leq \lvert B \rvert] と [math: \lvert B \rvert \leq \lvert A \rvert] から [math: \lvert A \rvert = \lvert B \rvert] が従わなければならない。これは自明ではない。単射が二つあっても、どちらも全射とは限らないからである。
 
 @label thm-card-bernstein
 @style theorem
-単射 $f \colon A \to B$ と $g \colon B \to A$ があれば、$A$ から $B$ への全単射が存在する。
+単射 [math: f \colon A \to B] と [math: g \colon B \to A] があれば、[math: A] から [math: B] への全単射が存在する。
 
 @style proof
 :::
-$C_0 = A \setminus g(B)$ とし、$C_{k+1} = g(f(C_k))$ によって $C_1, C_2, \ldots$ を定める。これらすべての和集合を $C$ と置く。写像 $h \colon A \to B$ を次で定める。
+[math: C_0 = A \setminus g(B)] とし、[math: C_{k+1} = g(f(C_k))] によって [math: C_1, C_2, \ldots] を定める。これらすべての和集合を [math: C] と置く。写像 [math: h \colon A \to B] を次で定める。
 
+@math
 ```math
 h(a) = \begin{cases} f(a) & (a \in C) \\ g^{-1}(a) & (a \notin C) \end{cases} \label{eq-card-bernstein}
 ```
 
-$a \notin C$ なら $a \notin C_0$ なので $a \in g(B)$ であり、$g$ は単射なので $g^{-1}(a)$ はただ一つに定まる。$h$ が単射であることは、$f(a) = g^{-1}(a')$ で $a \in C_k$ なら $a' = g(f(a)) \in C_{k+1}$ となって $a' \notin C$ に反することから分かる。全射であることは、$b \in B$ について $g(b) \in C$ なら $g(b) \in C_{k+1}$ となる $k$ があり $b \in f(C_k)$ となること、$g(b) \notin C$ なら $h(g(b)) = b$ となることから分かる。
+[math: a \notin C] なら [math: a \notin C_0] なので [math: a \in g(B)] であり、[math: g] は単射なので [math: g^{-1}(a)] はただ一つに定まる。[math: h] が単射であることは、[math: f(a) = g^{-1}(a')] で [math: a \in C_k] なら [math: a' = g(f(a)) \in C_{k+1}] となって [math: a' \notin C] に反することから分かる。全射であることは、[math: b \in B] について [math: g(b) \in C] なら [math: g(b) \in C_{k+1}] となる [math: k] があり [math: b \in f(C_k)] となること、[math: g(b) \notin C] なら [math: h(g(b)) = b] となることから分かる。
 :::
 
-図 [ref-number fig-card-bernstein] は証明の構成を表している。$g$ の像から外れた要素を出発点に $f$ と $g$ を交互にたどる鎖が $C$ をなす。$C$ の上では $f$ で、残りの部分では $g$ を逆にたどって、$A$ と $B$ を組にする。
+図 [ref-number fig-card-bernstein] は証明の構成を表している。[math: g] の像から外れた要素を出発点に [math: f] と [math: g] を交互にたどる鎖が [math: C] をなす。[math: C] の上では [math: f] で、残りの部分では [math: g] を逆にたどって、[math: A] と [math: B] を組にする。
 
 @label fig-card-bernstein
+@math
 ```tikz caption="ベルンシュタインの定理の証明の鎖" alt="左に集合A、右に集合Bの楕円がある。Aの上端にある灰色の点からfでBへ、gでAへと矢印がジグザグに下っていく。Aの下部の点はgの逆でBの点に結ばれている"
 \tikzset{pt/.style={circle, fill, inner sep=0pt, minimum size=3.5pt}}
 \draw[thick] (0,0) ellipse (1.2 and 2.3);
@@ -287,47 +295,48 @@ $a \notin C$ なら $a \notin C_0$ なので $a \in g(B)$ であり、$g$ は単
 
 @label ex-card-bernstein
 @style example
-$\mathbb{N} \times \mathbb{N}$ が可算であることは、ベルンシュタインの定理からも分かる。$(m, n) \mapsto 2^{m} 3^{n}$ は素因数分解の一意性により単射であり、$n \mapsto (n, 0)$ も単射だからである。式 [ref-number eq-card-pairing] のような全単射を見つける必要はない。
+[math: \mathbb{N} \times \mathbb{N}] が可算であることは、ベルンシュタインの定理からも分かる。[math: (m, n) \mapsto 2^{m} 3^{n}] は素因数分解の一意性により単射であり、[math: n \mapsto (n, 0)] も単射だからである。式 [ref-number eq-card-pairing] のような全単射を見つける必要はない。
 
 ## 連続体濃度と連続体仮説
 
-実数の集合 $\mathbb{R}$ の濃度を[strong: 連続体濃度]といい、$\mathfrak{c}$ と書く。$x \mapsto \tan(\pi(x - 1/2))$ は $(0, 1)$ から $\mathbb{R}$ への全単射なので、$\lvert (0, 1) \rvert = \mathfrak{c}$ である。
+実数の集合 [math: \mathbb{R}] の濃度を[strong: 連続体濃度]といい、[math: \mathfrak{c}] と書く。[math: x \mapsto \tan(\pi(x - 1/2))] は [math: (0, 1)] から [math: \mathbb{R}] への全単射なので、[math: \lvert (0, 1) \rvert = \mathfrak{c}] である。
 
 @label thm-card-continuum
 @style theorem
-$\mathfrak{c} = \lvert \mathcal{P}(\mathbb{N}) \rvert$ である。
+[math: \mathfrak{c} = \lvert \mathcal{P}(\mathbb{N}) \rvert] である。
 
 @style proof
-定理 [ref-number thm-card-bernstein] により、単射を二つ作ればよい。$S \subseteq \mathbb{N}$ に対し、小数第 $i + 1$ 位が $i \in S$ なら $1$、そうでなければ $2$ である小数を対応させると、$\mathcal{P}(\mathbb{N})$ から $(0, 1)$ への単射になる。逆向きには、$x \in (0, 1)$ を $1$ が無限に続かない二進小数 $0{.}b_0 b_1 b_2 \ldots$ で表し、$\{\, i \mid b_i = 1 \,\}$ を対応させれば単射になる。
+定理 [ref-number thm-card-bernstein] により、単射を二つ作ればよい。[math: S \subseteq \mathbb{N}] に対し、小数第 [math: i + 1] 位が [math: i \in S] なら [math: 1]、そうでなければ [math: 2] である小数を対応させると、[math: \mathcal{P}(\mathbb{N})] から [math: (0, 1)] への単射になる。逆向きには、[math: x \in (0, 1)] を [math: 1] が無限に続かない二進小数 [math: 0{.}b_0 b_1 b_2 \ldots] で表し、[math: \{\, i \mid b_i = 1 \,\}] を対応させれば単射になる。
 
-$\lvert \mathcal{P}(\mathbb{N}) \rvert$ を $2^{\aleph_0}$ とも書く。$\{0, 1\}^{\mathbb{N}}$ が $\mathbb{N}$ から $\{0, 1\}$ への写像全体であることから来る記法である。まとめると次のようになる。
+[math: \lvert \mathcal{P}(\mathbb{N}) \rvert] を [math: 2^{\aleph_0}] とも書く。[math: \{0, 1\}^{\mathbb{N}}] が [math: \mathbb{N}] から [math: \{0, 1\}] への写像全体であることから来る記法である。まとめると次のようになる。
 
+@math
 ```math
 \aleph_0 < 2^{\aleph_0} = \mathfrak{c} \label{eq-card-c}
 ```
 
-ここまでに現れた集合の濃度を表 [ref-number tab-card-summary] にまとめる。最後の行は、$\mathcal{P}(\mathbb{R})$ と式 [ref-number eq-card-cantor] から、$\mathfrak{c}$ より大きな濃度があることを示している。
+ここまでに現れた集合の濃度を表 [ref-number tab-card-summary] にまとめる。最後の行は、[math: \mathcal{P}(\mathbb{R})] と式 [ref-number eq-card-cantor] から、[math: \mathfrak{c}] より大きな濃度があることを示している。
 
 @label tab-card-summary
 @caption 集合とその濃度
 | 集合 | 濃度 |
 |:---|:---:|
-| $\lbrack n]$ | $n$ |
-| $\mathbb{N}$, $\mathbb{Z}$, $\mathbb{Q}$, $\mathbb{N} \times \mathbb{N}$ | $\aleph_0$ |
-| $\mathbb{R}$, $(0, 1)$, $\{0, 1\}^{\mathbb{N}}$, $\mathcal{P}(\mathbb{N})$ | $\mathfrak{c} = 2^{\aleph_0}$ |
-| $\mathcal{P}(\mathbb{R})$ | $2^{\mathfrak{c}}$ |
+| [math: [n]] | [math: n] |
+| [math: \mathbb{N}], [math: \mathbb{Z}], [math: \mathbb{Q}], [math: \mathbb{N} \times \mathbb{N}] | [math: \aleph_0] |
+| [math: \mathbb{R}], [math: (0, 1)], [math: \{0, 1\}^{\mathbb{N}}], [math: \mathcal{P}(\mathbb{N})] | [math: \mathfrak{c} = 2^{\aleph_0}] |
+| [math: \mathcal{P}(\mathbb{R})] | [math: 2^{\mathfrak{c}}] |
 
-$\aleph_0$ と $\mathfrak{c}$ の間に、別の濃度はあるだろうか。カントールは、$\mathbb{R}$ の無限部分集合はどれも $\mathbb{N}$ か $\mathbb{R}$ のどちらかと対等だろうと予想した。これを[strong: 連続体仮説]という。ゲーデルは 1940 年に、連続体仮説を集合論の標準の公理系 ZFC に加えても矛盾が生じないことを示した。コーエンは 1963 年に、その否定を加えても矛盾が生じないことを示した。したがって連続体仮説は、ZFC からは証明も反証もできない。これは、ZFC が数学の多くを支える基盤でありながら、実数の集合の大きさという素朴な問いに答えを出せないことを意味する。この結論は、公理系とその限界についての研究を大きく進めた。
+[math: \aleph_0] と [math: \mathfrak{c}] の間に、別の濃度はあるだろうか。カントールは、[math: \mathbb{R}] の無限部分集合はどれも [math: \mathbb{N}] か [math: \mathbb{R}] のどちらかと対等だろうと予想した。これを[strong: 連続体仮説]という。ゲーデルは 1940 年に、連続体仮説を集合論の標準の公理系 ZFC に加えても矛盾が生じないことを示した。コーエンは 1963 年に、その否定を加えても矛盾が生じないことを示した。したがって連続体仮説は、ZFC からは証明も反証もできない。これは、ZFC が数学の多くを支える基盤でありながら、実数の集合の大きさという素朴な問いに答えを出せないことを意味する。この結論は、公理系とその限界についての研究を大きく進めた。
 
 ## 演習問題
 
-+ $\mathbb{N}$ から $\mathbb{N} \times \{0, 1\}$ への全単射を一つ書け。
-+ 閉区間 $\lbrack 0, 1]$ と開区間 $(0, 1)$ が対等であることを、ベルンシュタインの定理を使って示せ。
-+ 式 [ref-number eq-card-pairing] の $\pi$ について、$\pi(m, n) = 20$ となる $(m, n)$ を求めよ。
-+ 有限集合 $A$ と $B$ について、$\lvert A \rvert = \lvert B \rvert$ のとき、$A$ から $B$ への写像が単射であることと全射であることが同値であることを、鳩の巣原理を使って示せ。
-+ 可算集合 $A$ について、$A$ の有限部分集合の全体が可算であることを示せ。
++ [math: \mathbb{N}] から [math: \mathbb{N} \times \{0, 1\}] への全単射を一つ書け。
++ 閉区間 [math: [0, 1]] と開区間 [math: (0, 1)] が対等であることを、ベルンシュタインの定理を使って示せ。
++ 式 [ref-number eq-card-pairing] の [math: \pi] について、[math: \pi(m, n) = 20] となる [math: (m, n)] を求めよ。
++ 有限集合 [math: A] と [math: B] について、[math: \lvert A \rvert = \lvert B \rvert] のとき、[math: A] から [math: B] への写像が単射であることと全射であることが同値であることを、鳩の巣原理を使って示せ。
++ 可算集合 [math: A] について、[math: A] の有限部分集合の全体が可算であることを示せ。
 + 代数的数（整数係数の多項式の根になる実数）の全体が可算であることを示し、超越数が存在することを導け。
-+ 定理 [ref-number thm-card-cantor] の証明を、$A = \{0, 1\}$ で $g(0) = \{0\}$、$g(1) = \emptyset$ のときに具体的にたどり、$D$ を求めよ。
-+ $\mathbb{N}$ から $\mathbb{N}$ への写像全体の集合が可算でないことを、対角線論法で示せ。
-+ 有限集合 $A$ と無限集合 $B$ について、$\lvert A \rvert < \lvert B \rvert$ であることを示せ。
-+ $\lvert \mathbb{R} \times \mathbb{R} \rvert = \mathfrak{c}$ を示せ。（ヒント：$\mathcal{P}(\mathbb{N}) \times \mathcal{P}(\mathbb{N})$ と $\mathcal{P}(\mathbb{N})$ の対等を、偶数と奇数に分けて作る。）
++ 定理 [ref-number thm-card-cantor] の証明を、[math: A = \{0, 1\}] で [math: g(0) = \{0\}]、[math: g(1) = \emptyset] のときに具体的にたどり、[math: D] を求めよ。
++ [math: \mathbb{N}] から [math: \mathbb{N}] への写像全体の集合が可算でないことを、対角線論法で示せ。
++ 有限集合 [math: A] と無限集合 [math: B] について、[math: \lvert A \rvert < \lvert B \rvert] であることを示せ。
++ [math: \lvert \mathbb{R} \times \mathbb{R} \rvert = \mathfrak{c}] を示せ。（ヒント：[math: \mathcal{P}(\mathbb{N}) \times \mathcal{P}(\mathbb{N})] と [math: \mathcal{P}(\mathbb{N})] の対等を、偶数と奇数に分けて作る。）

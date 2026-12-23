@@ -7,16 +7,18 @@
 
 @label def-comp-evidence
 @style definition
-パラメータ $\theta$ をもつ模型 $M$ の尤度を $p(y \mid \theta, M)$、事前分布を $p(\theta \mid M)$ とする。次の量を、模型 $M$ の[strong: 周辺尤度]またはエビデンスという。
+パラメータ [math: \theta] をもつ模型 [math: M] の尤度を [math: p(y \mid \theta, M)]、事前分布を [math: p(\theta \mid M)] とする。次の量を、模型 [math: M] の[strong: 周辺尤度]またはエビデンスという。
 
+@math
 ```math
 p(y \mid M) = \int p(y \mid \theta, M)\, p(\theta \mid M)\, d\theta \label{eq-comp-evidence}
 ```
 
-周辺尤度は、ベイズの定理 $p(\theta \mid y, M) = p(y \mid \theta, M)\, p(\theta \mid M) / p(y \mid M)$ の分母に現れる正規化定数そのものである。パラメータの推論だけをするときは、この分母を計算しなくても事後分布の形はわかった。模型を比べるときには、まさにこの分母が主役になる。
+周辺尤度は、ベイズの定理 [math: p(\theta \mid y, M) = p(y \mid \theta, M)\, p(\theta \mid M) / p(y \mid M)] の分母に現れる正規化定数そのものである。パラメータの推論だけをするときは、この分母を計算しなくても事後分布の形はわかった。模型を比べるときには、まさにこの分母が主役になる。
 
-周辺尤度の意味は、二通りに読める。一つは、事前分布で重みをつけた尤度の平均である。尤度が高いのが $\theta$ のごく狭い範囲だけで、事前分布がそこにほとんど確率を置いていなければ、平均は小さくなる。もう一つは、データを見る前に模型が出した予言の確率である。条件付き確率の積の規則から、次の分解が成り立つ。
+周辺尤度の意味は、二通りに読める。一つは、事前分布で重みをつけた尤度の平均である。尤度が高いのが [math: \theta] のごく狭い範囲だけで、事前分布がそこにほとんど確率を置いていなければ、平均は小さくなる。もう一つは、データを見る前に模型が出した予言の確率である。条件付き確率の積の規則から、次の分解が成り立つ。
 
+@math
 ```math
 \log p(y_1, \ldots, y_n \mid M) = \sum_{i=1}^{n} \log p(y_i \mid y_1, \ldots, y_{i-1}, M) \label{eq-comp-chain}
 ```
@@ -26,60 +28,65 @@ p(y \mid M) = \int p(y \mid \theta, M)\, p(\theta \mid M)\, d\theta \label{eq-co
 @label ex-comp-gauss
 @style example
 :::
-第 [ref-number ch-reg] 章の正規線形回帰模型で、$\sigma^2$ を既知、事前分布を $\boldsymbol{\beta} \sim \mathcal{N}(\mathbf{m}_0, S_0)$ とする。$\mathbf{y} = X\boldsymbol{\beta} + \boldsymbol{\varepsilon}$ は正規確率変数の一次式なので、$\boldsymbol{\beta}$ を積分で消すと $\mathbf{y}$ の周辺分布は正規分布になる。
+第 [ref-number ch-reg] 章の正規線形回帰模型で、[math: \sigma^2] を既知、事前分布を [math: \boldsymbol{\beta} \sim \mathcal{N}(\mathbf{m}_0, S_0)] とする。[math: \mathbf{y} = X\boldsymbol{\beta} + \boldsymbol{\varepsilon}] は正規確率変数の一次式なので、[math: \boldsymbol{\beta}] を積分で消すと [math: \mathbf{y}] の周辺分布は正規分布になる。
 
+@math
 ```math
 \mathbf{y} \mid M \sim \mathcal{N}\left( X\mathbf{m}_0,\ \sigma^2 I_n + X S_0 X^\top \right) \label{eq-comp-gauss}
 ```
 
-周辺尤度は、この $n$ 次元の正規密度を観測値 $\mathbf{y}$ で評価した値である。
+周辺尤度は、この [math: n] 次元の正規密度を観測値 [math: \mathbf{y}] で評価した値である。
 :::
 
 ## ベイズ因子
 
-二つの模型 $M_0$ と $M_1$ に事前確率 $p(M_0)$、$p(M_1)$ を割り当てると、模型そのものについてベイズの定理が使える。事後確率の比をとると、正規化定数 $p(y)$ が消えて次の関係が残る。
+二つの模型 [math: M_0] と [math: M_1] に事前確率 [math: p(M_0)]、[math: p(M_1)] を割り当てると、模型そのものについてベイズの定理が使える。事後確率の比をとると、正規化定数 [math: p(y)] が消えて次の関係が残る。
 
+@math
 ```math
 \frac{p(M_1 \mid y)}{p(M_0 \mid y)} = \frac{p(y \mid M_1)}{p(y \mid M_0)} \times \frac{p(M_1)}{p(M_0)} \label{eq-comp-odds}
 ```
 
 @label def-comp-bf
 @style definition
-周辺尤度の比 $B_{10} = p(y \mid M_1) / p(y \mid M_0)$ を、$M_0$ に対する $M_1$ の[strong: ベイズ因子]という。$B_{01} = 1 / B_{10}$ である。
+周辺尤度の比 [math: B_{10} = p(y \mid M_1) / p(y \mid M_0)] を、[math: M_0] に対する [math: M_1] の[strong: ベイズ因子]という。[math: B_{01} = 1 / B_{10}] である。
 
 式 [ref-number eq-comp-odds] は、事後オッズが事前オッズにベイズ因子を掛けたものであることを表す。ベイズ因子は、データによって二つの模型の相対的な信頼がどれだけ動いたかを測る。事前確率の選び方に左右されないので、結果の報告にはベイズ因子そのものを示すことが多い。大きさの読み方の目安としては、Kass と Raftery による表 [ref-number tab-comp-scale] の区分がよく引かれる。
 
 @label tab-comp-scale
 @caption ベイズ因子の大きさの目安
-| $B_{10}$ | $2 \log B_{10}$ | $M_1$ を支持する証拠 |
+| [math: B_{10}] | [math: 2 \log B_{10}] | [math: M_1] を支持する証拠 |
 |:---|:---|:---|
-| $1$ から $3$ | $0$ から $2$ | ほとんど区別できない |
-| $3$ から $20$ | $2$ から $6$ | 肯定的 |
-| $20$ から $150$ | $6$ から $10$ | 強い |
-| $150$ 以上 | $10$ 以上 | 非常に強い |
+| [math: 1] から [math: 3] | [math: 0] から [math: 2] | ほとんど区別できない |
+| [math: 3] から [math: 20] | [math: 2] から [math: 6] | 肯定的 |
+| [math: 20] から [math: 150] | [math: 6] から [math: 10] | 強い |
+| [math: 150] 以上 | [math: 10] 以上 | 非常に強い |
 
 @label ex-comp-coin
 @style example
 :::
-硬貨を $20$ 回投げて表が $14$ 回出た。$M_0$ は「表の確率はちょうど $\theta = 0{.}5$」、$M_1$ は「$\theta$ は未知で、事前分布は一様分布 $\mathrm{Beta}(1, 1)$」とする。$M_0$ にはパラメータがないので、周辺尤度は二項確率そのものである。
+硬貨を [math: 20] 回投げて表が [math: 14] 回出た。[math: M_0] は「表の確率はちょうど [math: \theta = 0{.}5]」、[math: M_1] は「[math: \theta] は未知で、事前分布は一様分布 [math: \mathrm{Beta}(1, 1)]」とする。[math: M_0] にはパラメータがないので、周辺尤度は二項確率そのものである。
 
+@math
 ```math
 p(y \mid M_0) = \binom{20}{14} \left( \frac{1}{2} \right)^{20} = \frac{38760}{1048576} \approx 0{.}0370
 ```
 
-$M_1$ の周辺尤度はベータ関数の積分で求まる。
+[math: M_1] の周辺尤度はベータ関数の積分で求まる。
 
+@math
 ```math
 p(y \mid M_1) = \int_0^1 \binom{20}{14} \theta^{14} (1 - \theta)^{6}\, d\theta = \binom{20}{14} \mathrm{B}(15, 7) = \frac{1}{21} \approx 0{.}0476
 ```
 
-したがって $B_{10} \approx 1{.}29$ であり、データは $M_1$ をわずかに支持するが、表 [ref-number tab-comp-scale] の区分ではほとんど区別できない程度である。
+したがって [math: B_{10} \approx 1{.}29] であり、データは [math: M_1] をわずかに支持するが、表 [ref-number tab-comp-scale] の区分ではほとんど区別できない程度である。
 :::
 
-$p(y \mid M_1) = 1/21$ が $y$ によらないのは偶然ではない。一様事前分布のもとでは、表の回数 $y$ の予測分布は $0, 1, \ldots, 20$ の上の一様分布になる。図 [ref-number fig-comp-coin] は、二つの模型がデータを見る前に出していた $y$ の予言を並べたものである。濃灰の棒が $M_0$、薄灰の棒が $M_1$ の確率であり、縦の線は観測値 $y = 14$ を示す。$M_0$ は $10$ のまわりに確率を集中させ、$M_1$ はすべての値に $1/21$ ずつ確率を広げている。$y = 14$ はちょうど二つの棒の高さが近い場所にあり、これがベイズ因子が $1$ に近い理由である。
+[math: p(y \mid M_1) = 1/21] が [math: y] によらないのは偶然ではない。一様事前分布のもとでは、表の回数 [math: y] の予測分布は [math: 0, 1, \ldots, 20] の上の一様分布になる。図 [ref-number fig-comp-coin] は、二つの模型がデータを見る前に出していた [math: y] の予言を並べたものである。濃灰の棒が [math: M_0]、薄灰の棒が [math: M_1] の確率であり、縦の線は観測値 [math: y = 14] を示す。[math: M_0] は [math: 10] のまわりに確率を集中させ、[math: M_1] はすべての値に [math: 1/21] ずつ確率を広げている。[math: y = 14] はちょうど二つの棒の高さが近い場所にあり、これがベイズ因子が [math: 1] に近い理由である。
 
 @label fig-comp-coin
-```tikz caption="表の回数 $y$ の事前予測分布" alt="横軸 0 から 20 に、中央で高い濃灰の棒と、すべて同じ高さの薄灰の棒が並び、14 の位置に縦線がある"
+@math
+```tikz caption="表の回数 [math: y] の事前予測分布" alt="横軸 0 から 20 に、中央で高い濃灰の棒と、すべて同じ高さの薄灰の棒が並び、14 の位置に縦線がある"
 \begin{axis}[xlabel=$y$, xmin=-1, xmax=21, ymin=0, ymax=0.2, width=11cm, height=5.6cm, xtick={0,2,4,6,8,10,12,14,16,18,20}, ytick={0,0.05,0.1,0.15,0.2}, yticklabels={$0$, $0{.}05$, $0{.}10$, $0{.}15$, $0{.}20$}]
 \node[anchor=south west, inner sep=1pt] at (-1,0.2) {確率};
 \fill[blue!45] (-0.4,0) rectangle (0,9.537e-07);
@@ -130,16 +137,18 @@ $p(y \mid M_1) = 1/21$ が $y$ によらないのは偶然ではない。一様�
 
 ### 事前分布への敏感さ
 
-推定の問題では、データが多ければ事前分布の影響は薄れていった。模型の比較では事情が違う。周辺尤度は事前分布による尤度の平均なので、事前分布の広がりがそのまま結果に効く。例 [ref-number ex-comp-coin] の $M_1$ の事前分布を $\mathrm{Beta}(a, a)$ に取り替えると、周辺尤度は次のようになる。
+推定の問題では、データが多ければ事前分布の影響は薄れていった。模型の比較では事情が違う。周辺尤度は事前分布による尤度の平均なので、事前分布の広がりがそのまま結果に効く。例 [ref-number ex-comp-coin] の [math: M_1] の事前分布を [math: \mathrm{Beta}(a, a)] に取り替えると、周辺尤度は次のようになる。
 
+@math
 ```math
 p(y \mid M_1) = \binom{n}{y} \frac{\mathrm{B}(y + a,\ n - y + a)}{\mathrm{B}(a, a)} \label{eq-comp-betabf}
 ```
 
-図 [ref-number fig-comp-sens] は、$n = 20$、$y = 14$ のまま $a$ を $0{.}1$ から $100$ まで動かしたときの $B_{10}$ である。$a$ が小さいと事前分布は $\theta = 0$ と $\theta = 1$ の近くに確率を寄せるので、$14/20$ というほどほどの偏りを説明するのが下手になり、$B_{10}$ は $0{.}28$ まで下がる。$a$ が大きいと $M_1$ は $M_0$ と見分けがつかなくなり、$B_{10}$ は $1$ に近づく。最大でも $a \approx 4{.}5$ での約 $1{.}74$ にとどまる。
+図 [ref-number fig-comp-sens] は、[math: n = 20]、[math: y = 14] のまま [math: a] を [math: 0{.}1] から [math: 100] まで動かしたときの [math: B_{10}] である。[math: a] が小さいと事前分布は [math: \theta = 0] と [math: \theta = 1] の近くに確率を寄せるので、[math: 14/20] というほどほどの偏りを説明するのが下手になり、[math: B_{10}] は [math: 0{.}28] まで下がる。[math: a] が大きいと [math: M_1] は [math: M_0] と見分けがつかなくなり、[math: B_{10}] は [math: 1] に近づく。最大でも [math: a \approx 4{.}5] での約 [math: 1{.}74] にとどまる。
 
 @label fig-comp-sens
-```tikz caption="事前分布の $a$ とベイズ因子 $B_{10}$" alt="横軸が a の対数、曲線は左端の 0.3 付近から上がって a が 4 から 5 のあたりで 1.7 強の最大をとり、右へゆっくり 1 に近づく"
+@math
+```tikz caption="事前分布の [math: a] とベイズ因子 [math: B_{10}]" alt="横軸が a の対数、曲線は左端の 0.3 付近から上がって a が 4 から 5 のあたりで 1.7 強の最大をとり、右へゆっくり 1 に近づく"
 \begin{axis}[xlabel=$a$, xmin=-1, xmax=2, ymin=0, ymax=2, width=9cm, height=5.6cm, xtick={-1,0,1,2}, xticklabels={$0{.}1$, $1$, $10$, $100$}, ytick={0,0.5,1,1.5,2}, yticklabels={$0$, $0{.}5$, $1$, $1{.}5$, $2$}]
 \node[anchor=south west, inner sep=1pt] at (-1,2) {$B_{10}$};
 \draw[gray, dashed] (-1,1) -- (2,1);
@@ -147,15 +156,16 @@ p(y \mid M_1) = \binom{n}{y} \frac{\mathrm{B}(y + a,\ n - y + a)}{\mathrm{B}(a, 
 \end{axis}
 ```
 
-この敏感さは欠点ではなく、周辺尤度の定義の帰結である。模型 $M_1$ とは尤度と事前分布の組であり、事前分布を変えれば別の模型になる。模型の比較にベイズ因子を使うときは、事前分布を推定のとき以上に注意深く選び、いくつかの選び方で結果がどう変わるかを報告するのがよい。
+この敏感さは欠点ではなく、周辺尤度の定義の帰結である。模型 [math: M_1] とは尤度と事前分布の組であり、事前分布を変えれば別の模型になる。模型の比較にベイズ因子を使うときは、事前分布を推定のとき以上に注意深く選び、いくつかの選び方で結果がどう変わるかを報告するのがよい。
 
 ## オッカムの剃刀
 
 尤度の最大値だけで模型を比べると、パラメータの多い模型がいつも勝つ。多項式の次数を上げれば、当てはまりは悪くならないからである。周辺尤度はこの傾向に自然に歯止めをかける。
 
-第 [ref-number ch-reg] 章の $12$ 点のデータに、次数 $D = 0, 1, \ldots, 9$ の多項式を当てはめる。誤差の標準偏差は $\sigma = 0{.}3$ で既知とし、各係数の事前分布を独立な $\mathcal{N}(0, 1)$ とする。図 [ref-number fig-comp-occam] は、最大対数尤度と対数周辺尤度を次数ごとに描いたものである。最大対数尤度は次数とともに増え続ける。対数周辺尤度は $D = 3$ で最大となり、その後はゆるやかに下がる。
+第 [ref-number ch-reg] 章の [math: 12] 点のデータに、次数 [math: D = 0, 1, \ldots, 9] の多項式を当てはめる。誤差の標準偏差は [math: \sigma = 0{.}3] で既知とし、各係数の事前分布を独立な [math: \mathcal{N}(0, 1)] とする。図 [ref-number fig-comp-occam] は、最大対数尤度と対数周辺尤度を次数ごとに描いたものである。最大対数尤度は次数とともに増え続ける。対数周辺尤度は [math: D = 3] で最大となり、その後はゆるやかに下がる。
 
 @label fig-comp-occam
+@math
 ```tikz caption="多項式の次数と二つの対数尤度" alt="薄灰の折れ線は次数とともに上がり続け、濃灰の折れ線は次数 3 で頂点に達してから少しずつ下がる"
 \begin{axis}[xlabel=$D$, xmin=-0.5, xmax=9.5, ymin=-45, ymax=10, width=9.5cm, height=6cm, xtick={0,1,2,3,4,5,6,7,8,9}, ytick={-40,-30,-20,-10,0,10}, legend pos=south east]
 \node[anchor=south west, inner sep=1pt] at (-0.5,10) {対数尤度};
@@ -165,18 +175,20 @@ p(y \mid M_1) = \binom{n}{y} \frac{\mathrm{B}(y + a,\ n - y + a)}{\mathrm{B}(a, 
 \end{axis}
 ```
 
-複雑な模型が罰せられる仕組みは、パラメータが一つの場合に近似で見るとわかりやすい。尤度が最尤推定値 $\hat{\theta}$ のまわりの幅 $\Delta_{\text{post}}$ の範囲で高く、事前分布がおよそ幅 $\Delta_{\text{prior}}$ にわたって平らだとすれば、式 [ref-number eq-comp-evidence] の積分は次のように見積もれる。
+複雑な模型が罰せられる仕組みは、パラメータが一つの場合に近似で見るとわかりやすい。尤度が最尤推定値 [math: \hat{\theta}] のまわりの幅 [math: \Delta_{\text{post}}] の範囲で高く、事前分布がおよそ幅 [math: \Delta_{\text{prior}}] にわたって平らだとすれば、式 [ref-number eq-comp-evidence] の積分は次のように見積もれる。
 
+@math
 ```math
 p(y \mid M) \approx p(y \mid \hat{\theta}, M) \times \frac{\Delta_{\text{post}}}{\Delta_{\text{prior}}} \label{eq-comp-occam}
 ```
 
-右辺の二つめの因子を[strong: オッカム因子]と呼ぶ。データによって絞り込まれた範囲が、事前に許していた範囲のどれだけの割合かを表し、つねに $1$ 以下である。パラメータが $k$ 個あれば、この因子がおよそ $k$ 回掛かる。当てはまりの改善が、増えたパラメータのぶんのオッカム因子を埋め合わせられなければ、周辺尤度は下がる。
+右辺の二つめの因子を[strong: オッカム因子]と呼ぶ。データによって絞り込まれた範囲が、事前に許していた範囲のどれだけの割合かを表し、つねに [math: 1] 以下である。パラメータが [math: k] 個あれば、この因子がおよそ [math: k] 回掛かる。当てはまりの改善が、増えたパラメータのぶんのオッカム因子を埋め合わせられなければ、周辺尤度は下がる。
 
-同じ理屈から、事前分布を広くしすぎても周辺尤度は下がる。図 [ref-number fig-comp-width] は、係数の事前標準偏差 $\tau$ を変えたときの対数周辺尤度である。$\tau$ が小さすぎると事前分布がデータを説明できる係数を許さず、大きすぎるとオッカム因子が小さくなる。三次式では $\tau \approx 1{.}6$ 付近で最大になる。
+同じ理屈から、事前分布を広くしすぎても周辺尤度は下がる。図 [ref-number fig-comp-width] は、係数の事前標準偏差 [math: \tau] を変えたときの対数周辺尤度である。[math: \tau] が小さすぎると事前分布がデータを説明できる係数を許さず、大きすぎるとオッカム因子が小さくなる。三次式では [math: \tau \approx 1{.}6] 付近で最大になる。
 
 @label fig-comp-width
-```tikz caption="事前標準偏差 $\tau$ と対数周辺尤度" alt="三本の曲線が左で急に下がり、中ほどで山をもち、右へゆるやかに下がる。濃灰の曲線がいちばん上にある"
+@math
+```tikz caption="事前標準偏差 [math: \tau] と対数周辺尤度" alt="三本の曲線が左で急に下がり、中ほどで山をもち、右へゆるやかに下がる。濃灰の曲線がいちばん上にある"
 \begin{axis}[xlabel=$\tau$, xmin=-1.5, xmax=2.5, ymin=-60, ymax=0, width=9.5cm, height=6cm, xtick={-1,0,1,2}, xticklabels={$0{.}1$, $1$, $10$, $100$}, ytick={-60,-40,-20,0}, legend pos=south east]
 \node[anchor=south west, inner sep=1pt] at (-1.5,0) {対数周辺尤度};
 \addplot[gray, thick] coordinates {(-1.5,-100.8) (-1.4,-96.09) (-1.3,-89.78) (-1.2,-81.94) (-1.1,-73.03) (-1,-63.87) (-0.9,-55.38) (-0.8,-48.24) (-0.7,-42.73) (-0.6,-38.78) (-0.5,-36.14) (-0.4,-34.49) (-0.3,-33.55) (-0.2,-33.09) (-0.1,-32.97) (0,-33.05) (0.1,-33.27) (0.2,-33.58) (0.3,-33.94) (0.4,-34.34) (0.5,-34.77) (0.6,-35.2) (0.7,-35.65) (0.8,-36.1) (0.9,-36.55) (1,-37.01) (1.1,-37.47) (1.2,-37.93) (1.3,-38.39) (1.4,-38.85) (1.5,-39.31) (1.6,-39.77) (1.7,-40.23) (1.8,-40.69) (1.9,-41.15) (2,-41.61) (2.1,-42.07) (2.2,-42.53) (2.3,-42.99) (2.4,-43.45) (2.5,-43.91)};
@@ -188,18 +200,20 @@ p(y \mid M) \approx p(y \mid \hat{\theta}, M) \times \frac{\Delta_{\text{post}}}
 
 ### リンドリーのパラドックス
 
-事前分布の広さへの依存がもっとも鋭く現れるのが、次の例である。$y_1, \ldots, y_n$ を $\mathcal{N}(\mu, 1)$ からの標本とし、$M_0 \colon \mu = 0$ と $M_1 \colon \mu \sim \mathcal{N}(0, \tau^2)$ を比べる。標本平均 $\bar{y}$ が十分統計量なので、$z = \sqrt{n}\,\bar{y}$ とおき、式 [ref-number eq-comp-gauss] を一次元で使えば、ベイズ因子は次のように書ける。
+事前分布の広さへの依存がもっとも鋭く現れるのが、次の例である。[math: y_1, \ldots, y_n] を [math: \mathcal{N}(\mu, 1)] からの標本とし、[math: M_0 \colon \mu = 0] と [math: M_1 \colon \mu \sim \mathcal{N}(0, \tau^2)] を比べる。標本平均 [math: \bar{y}] が十分統計量なので、[math: z = \sqrt{n}\,\bar{y}] とおき、式 [ref-number eq-comp-gauss] を一次元で使えば、ベイズ因子は次のように書ける。
 
+@math
 ```math
 B_{01} = \sqrt{1 + n\tau^2}\, \exp\left( -\frac{z^2}{2} \cdot \frac{n\tau^2}{1 + n\tau^2} \right) \label{eq-comp-lindley}
 ```
 
-$z$ を固定して $\tau \to \infty$ とすると、指数の部分は $e^{-z^2/2}$ に近づくのに対し、前の平方根はいくらでも大きくなる。つまり、事前分布を限りなく広くすると、どんなデータでも $M_0$ が支持される。同じことは、$z$ を固定して $n \to \infty$ としても起こる。
+[math: z] を固定して [math: \tau \to \infty] とすると、指数の部分は [math: e^{-z^2/2}] に近づくのに対し、前の平方根はいくらでも大きくなる。つまり、事前分布を限りなく広くすると、どんなデータでも [math: M_0] が支持される。同じことは、[math: z] を固定して [math: n \to \infty] としても起こる。
 
-図 [ref-number fig-comp-lindley] は $z = 2{.}2$ の場合の $\log_{10} B_{01}$ であり、$0$ より上では $M_0$ が支持される。$z = 2{.}2$ は両側検定の p 値が約 $0{.}028$ になる値で、有意水準 $5\%$ の検定なら $M_0$ を棄却する。それにもかかわらず、$n = 50$ に固定した左の図で $\tau$ を約 $1{.}55$ より大きくとると $B_{01} > 1$ となり、ベイズ因子は $M_0$ のほうを支持する。$\tau = 1$ に固定して $n$ を増やした右の図では、$n$ が約 $121$ を超えると同じく $M_0$ が支持される。p 値とベイズ因子が逆の結論を出すこの現象を[strong: リンドリーのパラドックス]という。第 [ref-number ch-freq] 章で p 値の意味を改めて取り上げる。
+図 [ref-number fig-comp-lindley] は [math: z = 2{.}2] の場合の [math: \log_{10} B_{01}] であり、[math: 0] より上では [math: M_0] が支持される。[math: z = 2{.}2] は両側検定の p 値が約 [math: 0{.}028] になる値で、有意水準 [math: 5\%] の検定なら [math: M_0] を棄却する。それにもかかわらず、[math: n = 50] に固定した左の図で [math: \tau] を約 [math: 1{.}55] より大きくとると [math: B_{01} > 1] となり、ベイズ因子は [math: M_0] のほうを支持する。[math: \tau = 1] に固定して [math: n] を増やした右の図では、[math: n] が約 [math: 121] を超えると同じく [math: M_0] が支持される。p 値とベイズ因子が逆の結論を出すこの現象を[strong: リンドリーのパラドックス]という。第 [ref-number ch-freq] 章で p 値の意味を改めて取り上げる。
 
 @label fig-comp-lindley
-```tikz caption="$z = 2{.}2$ のときの $\log_{10} B_{01}$" alt="左右とも曲線がはじめゼロより下に沈み、その後右上がりにゼロを越えて上がっていく"
+@math
+```tikz caption="[math: z = 2{.}2] のときの [math: \log_{10} B_{01}]" alt="左右とも曲線がはじめゼロより下に沈み、その後右上がりにゼロを越えて上がっていく"
 \begin{axis}[xlabel=$\tau$, xmin=-2, xmax=2, ymin=-1, ymax=2, width=6.4cm, height=5.4cm, xtick={-2,-1,0,1,2}, xticklabels={$10^{-2}$, $10^{-1}$, $1$, $10$, $10^{2}$}, ytick={-1,0,1,2}]
 \node[anchor=south west, inner sep=1pt] at (-2,2) {$\log_{10} B_{01}$};
 \draw[gray, dashed] (-2,0) -- (2,0);
@@ -213,7 +227,7 @@ $z$ を固定して $\tau \to \infty$ とすると、指数の部分は $e^{-z^2
 \end{scope}
 ```
 
-この「パラドックス」は計算の誤りではなく、二つの方法が違う問いに答えていることから生じる。p 値は $M_0$ のもとでこのデータがどれほど珍しいかだけを問う。ベイズ因子は、$M_1$ がこのデータをどれほどよく予言したかと比べる。$\tau$ を大きくとった $M_1$ は、$\mu$ が $0$ から遠い値をとることにほとんどの確率を使ってしまい、$\bar{y} \approx 0{.}31$ のような小さなずれを予言するのが下手になる。
+この「パラドックス」は計算の誤りではなく、二つの方法が違う問いに答えていることから生じる。p 値は [math: M_0] のもとでこのデータがどれほど珍しいかだけを問う。ベイズ因子は、[math: M_1] がこのデータをどれほどよく予言したかと比べる。[math: \tau] を大きくとった [math: M_1] は、[math: \mu] が [math: 0] から遠い値をとることにほとんどの確率を使ってしまい、[math: \bar{y} \approx 0{.}31] のような小さなずれを予言するのが下手になる。
 
 ## BIC
 
@@ -221,13 +235,14 @@ $z$ を固定して $\tau \to \infty$ とすると、指数の部分は $e^{-z^2
 
 @label def-comp-bic
 @style definition
-パラメータの数が $k$、データの数が $n$、最大対数尤度が $\log p(y \mid \hat{\theta}, M)$ の模型に対し、$\mathrm{BIC} = -2 \log p(y \mid \hat{\theta}, M) + k \log n$ を[strong: ベイズ情報量規準]という。
+パラメータの数が [math: k]、データの数が [math: n]、最大対数尤度が [math: \log p(y \mid \hat{\theta}, M)] の模型に対し、[math: \mathrm{BIC} = -2 \log p(y \mid \hat{\theta}, M) + k \log n] を[strong: ベイズ情報量規準]という。
 
 @label prop-comp-bic
 @style proposition
 :::
-適当な正則条件のもとで、$n \to \infty$ のとき次が成り立つ。
+適当な正則条件のもとで、[math: n \to \infty] のとき次が成り立つ。
 
+@math
 ```math
 -2 \log p(y \mid M) = \mathrm{BIC} + O(1) \label{eq-comp-bic}
 ```
@@ -235,36 +250,38 @@ $z$ を固定して $\tau \to \infty$ とすると、指数の部分は $e^{-z^2
 
 @style proof
 :::
-証明の概略を述べる。$h(\theta) = \log p(y \mid \theta, M) + \log p(\theta \mid M)$ を、その最大点 $\tilde{\theta}$ のまわりで二次まで展開する。$H$ を $-h$ のヘッセ行列とすると、ラプラス近似により次を得る。
+証明の概略を述べる。[math: h(\theta) = \log p(y \mid \theta, M) + \log p(\theta \mid M)] を、その最大点 [math: \tilde{\theta}] のまわりで二次まで展開する。[math: H] を [math: -h] のヘッセ行列とすると、ラプラス近似により次を得る。
 
+@math
 ```math
 \log p(y \mid M) = \log \int e^{h(\theta)}\, d\theta \approx h(\tilde{\theta}) + \frac{k}{2} \log (2\pi) - \frac{1}{2} \log \det H
 ```
 
-$H$ はデータ一つあたりのフィッシャー情報行列 $I_1$ を使って $H \approx n I_1$ と書けるので、$\log \det H = k \log n + \log \det I_1$ である。また $h(\tilde{\theta})$ と最大対数尤度の差は事前密度の対数で、$n$ によらず有界である。$n$ に依存しない項をすべて $O(1)$ にまとめ、全体に $-2$ を掛ければ主張の式になる。
+[math: H] はデータ一つあたりのフィッシャー情報行列 [math: I_1] を使って [math: H \approx n I_1] と書けるので、[math: \log \det H = k \log n + \log \det I_1] である。また [math: h(\tilde{\theta})] と最大対数尤度の差は事前密度の対数で、[math: n] によらず有界である。[math: n] に依存しない項をすべて [math: O(1)] にまとめ、全体に [math: -2] を掛ければ主張の式になる。
 :::
 
-BIC は事前分布を含まないので計算が簡単だが、命題 [ref-number prop-comp-bic] の誤差 $O(1)$ には事前分布の情報が押し込められている。データが少ないときや、事前分布が結果に効く問題では、BIC と周辺尤度は大きくずれることがある。表 [ref-number tab-comp-degree] の BIC は $D = 4$ で最小になり、$D = 3$ を選ぶ周辺尤度と食い違っている。$n = 12$ は漸近論に頼るには少なすぎる。
+BIC は事前分布を含まないので計算が簡単だが、命題 [ref-number prop-comp-bic] の誤差 [math: O(1)] には事前分布の情報が押し込められている。データが少ないときや、事前分布が結果に効く問題では、BIC と周辺尤度は大きくずれることがある。表 [ref-number tab-comp-degree] の BIC は [math: D = 4] で最小になり、[math: D = 3] を選ぶ周辺尤度と食い違っている。[math: n = 12] は漸近論に頼るには少なすぎる。
 
 ## 予測による比較
 
 周辺尤度は、事前分布から出発して全データを予言する力を測った。実用の場面では、手元のデータで学習した後に新しいデータをどれだけ当てられるかのほうが関心事であることが多い。この問いに答える量を二つ紹介する。
 
-新しいデータ $\tilde{y}$ に対する予測の良さを、事後予測分布の対数 $\log p(\tilde{y} \mid y)$ の期待値で測る。新しいデータが手元にないので、手元のデータで代用する。そのいちばん素直な方法は、一つずつ抜いて残りで学習し、抜いた点を予測するものである。
+新しいデータ [math: \tilde{y}] に対する予測の良さを、事後予測分布の対数 [math: \log p(\tilde{y} \mid y)] の期待値で測る。新しいデータが手元にないので、手元のデータで代用する。そのいちばん素直な方法は、一つずつ抜いて残りで学習し、抜いた点を予測するものである。
 
 @label def-comp-loo
 @style definition
-$y_{-i}$ を $i$ 番目を除いたデータとする。$\mathrm{elpd}_{\mathrm{loo}} = \sum_{i=1}^{n} \log p(y_i \mid y_{-i})$ を、[strong: 一つ抜き交差検証]（LOO）による予測の良さの推定値という。$-2$ を掛けた $\mathrm{LOOIC} = -2\, \mathrm{elpd}_{\mathrm{loo}}$ もよく使われる。
+[math: y_{-i}] を [math: i] 番目を除いたデータとする。[math: \mathrm{elpd}_{\mathrm{loo}} = \sum_{i=1}^{n} \log p(y_i \mid y_{-i})] を、[strong: 一つ抜き交差検証]（LOO）による予測の良さの推定値という。[math: -2] を掛けた [math: \mathrm{LOOIC} = -2\, \mathrm{elpd}_{\mathrm{loo}}] もよく使われる。
 
 式 [ref-number eq-comp-chain] と見比べると、周辺尤度が「それまでのデータだけで次を当てる」のに対し、LOO は「ほかのすべてのデータで一つを当てる」ことがわかる。前者は事前分布だけで予言する最初の数項の影響を強く受けるが、後者は受けにくい。
 
-LOO を正直に計算するには、模型を $n$ 回学習し直す必要がある。事後分布からの標本が一組あれば、それだけで近似できる量として渡辺が提案した WAIC がある。
+LOO を正直に計算するには、模型を [math: n] 回学習し直す必要がある。事後分布からの標本が一組あれば、それだけで近似できる量として渡辺が提案した WAIC がある。
 
 @label def-comp-waic
 @style definition
 :::
-事後分布についての期待値と分散を $\mathbb{E}_{\text{post}}$、$\operatorname{Var}_{\text{post}}$ と書く。次の量を定める。
+事後分布についての期待値と分散を [math: \mathbb{E}_{\text{post}}]、[math: \operatorname{Var}_{\text{post}}] と書く。次の量を定める。
 
+@math
 ```math
 \begin{align}
 \mathrm{lppd} &= \sum_{i=1}^{n} \log \mathbb{E}_{\text{post}} \bigl[ p(y_i \mid \theta) \bigr] \label{eq-comp-lppd} \\
@@ -273,38 +290,40 @@ p_{\mathrm{WAIC}} &= \sum_{i=1}^{n} \operatorname{Var}_{\text{post}} \bigl[ \log
 \end{align}
 ```
 
-$\mathrm{lppd}$ を対数点ごと予測密度、$p_{\mathrm{WAIC}}$ を実効パラメータ数という。
+[math: \mathrm{lppd}] を対数点ごと予測密度、[math: p_{\mathrm{WAIC}}] を実効パラメータ数という。
 :::
 
-$\mathrm{lppd}$ は手元のデータを学習と評価の両方に使っているので、予測の良さを楽観的に見積もる。$p_{\mathrm{WAIC}}$ はその楽観の大きさを補正する項である。事前分布が弱く、模型がデータによく合う場合には、$p_{\mathrm{WAIC}}$ はパラメータの数に近い値になる。事前分布が係数を強く縮めると、実効的なパラメータ数はそれより小さくなる。
+[math: \mathrm{lppd}] は手元のデータを学習と評価の両方に使っているので、予測の良さを楽観的に見積もる。[math: p_{\mathrm{WAIC}}] はその楽観の大きさを補正する項である。事前分布が弱く、模型がデータによく合う場合には、[math: p_{\mathrm{WAIC}}] はパラメータの数に近い値になる。事前分布が係数を強く縮めると、実効的なパラメータ数はそれより小さくなる。
 
-正規線形回帰模型では、事後分布が正規分布なので、これらの量はすべて解析的に計算できる。$\mu_i = \mathbf{x}_i^\top \boldsymbol{\beta}$ の事後平均を $a_i$、事後分散を $s_i^2$ とし、$d_i = y_i - a_i$ とおくと、正規分布の性質から次が成り立つ。
+正規線形回帰模型では、事後分布が正規分布なので、これらの量はすべて解析的に計算できる。[math: \mu_i = \mathbf{x}_i^\top \boldsymbol{\beta}] の事後平均を [math: a_i]、事後分散を [math: s_i^2] とし、[math: d_i = y_i - a_i] とおくと、正規分布の性質から次が成り立つ。
 
+@math
 ```math
 \mathbb{E}_{\text{post}} \bigl[ p(y_i \mid \boldsymbol{\beta}) \bigr] = \mathcal{N}(y_i \mid a_i, \sigma^2 + s_i^2), \qquad
 \operatorname{Var}_{\text{post}} \bigl[ \log p(y_i \mid \boldsymbol{\beta}) \bigr] = \frac{4 d_i^2 s_i^2 + 2 s_i^4}{4 \sigma^4} \label{eq-comp-waic-gauss}
 ```
 
-二つめの式は、$\log p(y_i \mid \boldsymbol{\beta})$ が $-(y_i - \mu_i)^2/(2\sigma^2)$ に定数を足したものであり、$y_i - \mu_i$ が平均 $d_i$、分散 $s_i^2$ の正規分布に従うことから従う。表 [ref-number tab-comp-degree] は、多項式回帰の各次数についてこれらを計算したものである。LOO は $12$ 回の学習し直しを実際に行って求めた。
+二つめの式は、[math: \log p(y_i \mid \boldsymbol{\beta})] が [math: -(y_i - \mu_i)^2/(2\sigma^2)] に定数を足したものであり、[math: y_i - \mu_i] が平均 [math: d_i]、分散 [math: s_i^2] の正規分布に従うことから従う。表 [ref-number tab-comp-degree] は、多項式回帰の各次数についてこれらを計算したものである。LOO は [math: 12] 回の学習し直しを実際に行って求めた。
 
 @label tab-comp-degree
 @caption 多項式の次数ごとの比較（誤差の標準偏差 0.3、係数の事前分布は標準正規分布、12 点）
-| $D$ | 最大対数尤度 | 対数周辺尤度 | BIC | lppd | $p_{\mathrm{WAIC}}$ | WAIC | LOOIC |
+| [math: D] | 最大対数尤度 | 対数周辺尤度 | BIC | lppd | [math: p_{\mathrm{WAIC}}] | WAIC | LOOIC |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| $0$ | $-38{.}48$ | $-41{.}46$ | $79{.}44$ | $-35{.}76$ | $6{.}97$ | $85{.}46$ | $85{.}55$ |
-| $1$ | $-28{.}08$ | $-33{.}05$ | $61{.}12$ | $-24{.}73$ | $10{.}38$ | $70{.}21$ | $71{.}35$ |
-| $2$ | $-2{.}98$ | $-12{.}91$ | $13{.}41$ | $-3{.}60$ | $3{.}12$ | $13{.}44$ | $14{.}34$ |
-| $3$ | $-0{.}70$ | $-12{.}03$ | $11{.}33$ | $-2{.}01$ | $2{.}80$ | $9{.}62$ | $10{.}30$ |
-| $4$ | $0{.}93$ | $-12{.}13$ | $10{.}57$ | $-2{.}38$ | $3{.}21$ | $11{.}18$ | $12{.}23$ |
-| $5$ | $1{.}34$ | $-12{.}33$ | $12{.}24$ | $-2{.}44$ | $3{.}36$ | $11{.}60$ | $12{.}74$ |
-| $6$ | $1{.}44$ | $-12{.}51$ | $14{.}51$ | $-2{.}41$ | $3{.}45$ | $11{.}71$ | $12{.}94$ |
-| $7$ | $1{.}50$ | $-12{.}67$ | $16{.}87$ | $-2{.}40$ | $3{.}54$ | $11{.}88$ | $13{.}20$ |
-| $8$ | $2{.}57$ | $-12{.}74$ | $17{.}23$ | $-2{.}27$ | $3{.}53$ | $11{.}61$ | $12{.}97$ |
-| $9$ | $3{.}12$ | $-12{.}82$ | $18{.}60$ | $-2{.}23$ | $3{.}56$ | $11{.}59$ | $13{.}03$ |
+| [math: 0] | [math: -38{.}48] | [math: -41{.}46] | [math: 79{.}44] | [math: -35{.}76] | [math: 6{.}97] | [math: 85{.}46] | [math: 85{.}55] |
+| [math: 1] | [math: -28{.}08] | [math: -33{.}05] | [math: 61{.}12] | [math: -24{.}73] | [math: 10{.}38] | [math: 70{.}21] | [math: 71{.}35] |
+| [math: 2] | [math: -2{.}98] | [math: -12{.}91] | [math: 13{.}41] | [math: -3{.}60] | [math: 3{.}12] | [math: 13{.}44] | [math: 14{.}34] |
+| [math: 3] | [math: -0{.}70] | [math: -12{.}03] | [math: 11{.}33] | [math: -2{.}01] | [math: 2{.}80] | [math: 9{.}62] | [math: 10{.}30] |
+| [math: 4] | [math: 0{.}93] | [math: -12{.}13] | [math: 10{.}57] | [math: -2{.}38] | [math: 3{.}21] | [math: 11{.}18] | [math: 12{.}23] |
+| [math: 5] | [math: 1{.}34] | [math: -12{.}33] | [math: 12{.}24] | [math: -2{.}44] | [math: 3{.}36] | [math: 11{.}60] | [math: 12{.}74] |
+| [math: 6] | [math: 1{.}44] | [math: -12{.}51] | [math: 14{.}51] | [math: -2{.}41] | [math: 3{.}45] | [math: 11{.}71] | [math: 12{.}94] |
+| [math: 7] | [math: 1{.}50] | [math: -12{.}67] | [math: 16{.}87] | [math: -2{.}40] | [math: 3{.}54] | [math: 11{.}88] | [math: 13{.}20] |
+| [math: 8] | [math: 2{.}57] | [math: -12{.}74] | [math: 17{.}23] | [math: -2{.}27] | [math: 3{.}53] | [math: 11{.}61] | [math: 12{.}97] |
+| [math: 9] | [math: 3{.}12] | [math: -12{.}82] | [math: 18{.}60] | [math: -2{.}23] | [math: 3{.}56] | [math: 11{.}59] | [math: 13{.}03] |
 
-図 [ref-number fig-comp-waic] は、表の WAIC（濃灰）、LOOIC（薄灰）、対数周辺尤度の $-2$ 倍（黒）を並べたものである。三つとも小さいほうがよい。$D = 0$ と $D = 1$ は値が大きすぎて図の外に出ている。三つの規準はいずれも $D = 3$ を選ぶ。$D = 3$ を越えてからの悪化はどれも $2$ 程度と小さい。事前分布が高い次数の係数を縮めているので、余分な項があっても予測の良さはあまり落ちないからである。
+図 [ref-number fig-comp-waic] は、表の WAIC（濃灰）、LOOIC（薄灰）、対数周辺尤度の [math: -2] 倍（黒）を並べたものである。三つとも小さいほうがよい。[math: D = 0] と [math: D = 1] は値が大きすぎて図の外に出ている。三つの規準はいずれも [math: D = 3] を選ぶ。[math: D = 3] を越えてからの悪化はどれも [math: 2] 程度と小さい。事前分布が高い次数の係数を縮めているので、余分な項があっても予測の良さはあまり落ちないからである。
 
 @label fig-comp-waic
+@math
 ```tikz caption="多項式の次数と三つの規準" alt="三本の折れ線が次数 2 から下がって次数 3 で最小になり、その後わずかに上がって平らになる"
 \begin{axis}[xlabel=$D$, xmin=1.5, xmax=9.5, ymin=0, ymax=50, width=9.5cm, height=6cm, xtick={2,3,4,5,6,7,8,9}, ytick={0,10,20,30,40,50}, legend pos=north east]
 \node[anchor=south west, inner sep=1pt] at (1.5,50) {規準の値};
@@ -315,11 +334,12 @@ $\mathrm{lppd}$ は手元のデータを学習と評価の両方に使ってい�
 \end{axis}
 ```
 
-表の $p_{\mathrm{WAIC}}$ にはもう一つ注目すべき点がある。$D = 1$ ではパラメータが $2$ 個しかないのに、$p_{\mathrm{WAIC}}$ は $10$ を超えている。直線ではデータの曲がりを説明できず、残差 $d_i$ が大きいので、式 [ref-number eq-comp-waic-gauss] の分散が膨らむのである。$p_{\mathrm{WAIC}}$ がパラメータの数より目立って大きいときは、模型がデータに合っていない兆候と読むのがよい。
+表の [math: p_{\mathrm{WAIC}}] にはもう一つ注目すべき点がある。[math: D = 1] ではパラメータが [math: 2] 個しかないのに、[math: p_{\mathrm{WAIC}}] は [math: 10] を超えている。直線ではデータの曲がりを説明できず、残差 [math: d_i] が大きいので、式 [ref-number eq-comp-waic-gauss] の分散が膨らむのである。[math: p_{\mathrm{WAIC}}] がパラメータの数より目立って大きいときは、模型がデータに合っていない兆候と読むのがよい。
 
-規準の差がどれほど確かかも見ておく必要がある。LOO の値は点ごとの項 $\log p(y_i \mid y_{-i})$ の和なので、二つの模型の点ごとの差を並べれば、その和の標準誤差を見積もれる。図 [ref-number fig-comp-pointwise] は、$D = 3$ と $D = 9$ の点ごとの差 $\log p(y_i \mid y_{-i}, D = 3) - \log p(y_i \mid y_{-i}, D = 9)$ を、各点の $x_i$ の位置に棒で描いたものである。和は $1{.}37$、標準誤差はおよそ $0{.}50$ であり、三次式のほうが予測がよいと言ってよい。一方、$D = 3$ と $D = 2$ の差は $2{.}02$ だが、標準誤差は $1{.}42$ と大きく、一つの点の当てはまりに左右されている。
+規準の差がどれほど確かかも見ておく必要がある。LOO の値は点ごとの項 [math: \log p(y_i \mid y_{-i})] の和なので、二つの模型の点ごとの差を並べれば、その和の標準誤差を見積もれる。図 [ref-number fig-comp-pointwise] は、[math: D = 3] と [math: D = 9] の点ごとの差 [math: \log p(y_i \mid y_{-i}, D = 3) - \log p(y_i \mid y_{-i}, D = 9)] を、各点の [math: x_i] の位置に棒で描いたものである。和は [math: 1{.}37]、標準誤差はおよそ [math: 0{.}50] であり、三次式のほうが予測がよいと言ってよい。一方、[math: D = 3] と [math: D = 2] の差は [math: 2{.}02] だが、標準誤差は [math: 1{.}42] と大きく、一つの点の当てはまりに左右されている。
 
 @label fig-comp-pointwise
+@math
 ```tikz caption="点ごとの LOO の差" alt="12 本の細い棒のうち 10 本が上向き、2 本が小さく下向きで、両端の棒が比較的高い"
 \begin{axis}[xlabel=$x_i$, xmin=0, xmax=5, ymin=-0.2, ymax=0.4, width=9.5cm, height=5cm, xtick={0,1,2,3,4,5}, ytick={-0.2,0,0.2,0.4}, yticklabels={$-0{.}2$, $0$, $0{.}2$, $0{.}4$}]
 \node[anchor=south west, inner sep=1pt] at (0,0.4) {差};
@@ -343,10 +363,10 @@ $\mathrm{lppd}$ は手元のデータを学習と評価の両方に使ってい�
 
 ## 演習問題
 
-+ 例 [ref-number ex-comp-coin] で、$M_1$ の事前分布を一様分布としたとき、$y$ の事前予測分布が $\{0, 1, \ldots, n\}$ の上の一様分布になることを、ベータ関数の公式 $\mathrm{B}(y + 1, n - y + 1) = y!\,(n - y)!/(n + 1)!$ を使って示せ。
-+ 例 [ref-number ex-comp-coin] で、$20$ 回中 $17$ 回表が出たとき、$B_{10}$ を求めよ。また両側検定の p 値と比べよ。
++ 例 [ref-number ex-comp-coin] で、[math: M_1] の事前分布を一様分布としたとき、[math: y] の事前予測分布が [math: \{0, 1, \ldots, n\}] の上の一様分布になることを、ベータ関数の公式 [math: \mathrm{B}(y + 1, n - y + 1) = y!\,(n - y)!/(n + 1)!] を使って示せ。
++ 例 [ref-number ex-comp-coin] で、[math: 20] 回中 [math: 17] 回表が出たとき、[math: B_{10}] を求めよ。また両側検定の p 値と比べよ。
 + 式 [ref-number eq-comp-chain] を、条件付き確率の定義から導け。
-+ 式 [ref-number eq-comp-lindley] を、$\bar{y}$ の $M_0$ のもとでの分布 $\mathcal{N}(0, 1/n)$ と、$M_1$ のもとでの分布 $\mathcal{N}(0, \tau^2 + 1/n)$ から導け。
-+ 式 [ref-number eq-comp-lindley] で $z$ を固定し、$n \to \infty$ としたとき、$\log B_{01}$ がおよそ $\frac{1}{2} \log n$ の速さで増えることを示せ。これを命題 [ref-number prop-comp-bic] の $k \log n$ の項と比べよ。
-+ 式 [ref-number eq-comp-waic-gauss] の二つめの式を、正規確率変数 $W \sim \mathcal{N}(d, s^2)$ について $\operatorname{Var}\lbrack W^2] = 4d^2 s^2 + 2s^4$ が成り立つことを使って導け。
++ 式 [ref-number eq-comp-lindley] を、[math: \bar{y}] の [math: M_0] のもとでの分布 [math: \mathcal{N}(0, 1/n)] と、[math: M_1] のもとでの分布 [math: \mathcal{N}(0, \tau^2 + 1/n)] から導け。
++ 式 [ref-number eq-comp-lindley] で [math: z] を固定し、[math: n \to \infty] としたとき、[math: \log B_{01}] がおよそ [math: \frac{1}{2} \log n] の速さで増えることを示せ。これを命題 [ref-number prop-comp-bic] の [math: k \log n] の項と比べよ。
++ 式 [ref-number eq-comp-waic-gauss] の二つめの式を、正規確率変数 [math: W \sim \mathcal{N}(d, s^2)] について [math: \operatorname{Var}[W^2] = 4d^2 s^2 + 2s^4] が成り立つことを使って導け。
 + 事前分布を広くしていくと、LOO の値はどう変わるか。図 [ref-number fig-comp-width] の周辺尤度の振る舞いと比べて考察せよ。

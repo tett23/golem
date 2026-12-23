@@ -9,73 +9,73 @@
 
 | 記法 | 意味 |
 |---|---|
-| $\mathcal{C}$, $\mathcal{D}$, $\mathcal{E}$ | 圏（第1章） |
-| $\operatorname{Ob}(\mathcal{C})$ | 圏 $\mathcal{C}$ の対象の集まり（第1章） |
-| $\operatorname{Hom}_{\mathcal{C}}(A, B)$ | $A$ から $B$ への射の集合。圏が明らかなら添字を省く（第1章） |
-| $f \colon A \to B$ | 始域 $A$、終域 $B$ の射（第1章） |
-| $g \circ f$ | $f$ の後に $g$ を行う合成（第1章） |
-| $\mathrm{id}_A$ | 対象 $A$ の恒等射（第1章） |
-| $A \cong B$ | $A$ と $B$ は同型である（第2章） |
-| $A \hookrightarrow B$ | モノ射、とくに包含（第2章） |
-| $A \twoheadrightarrow B$ | エピ射、とくに全射（第2章） |
-| $\mathcal{C}^{\mathrm{op}}$ | 双対圏。射の向きを逆にした圏（第2章） |
-| $\mathcal{C} \times \mathcal{D}$ | 積圏（第1章） |
-| $\mathcal{C}/X$ | $X$ の上のスライス圏（第1章） |
+| [math: \mathcal{C}], [math: \mathcal{D}], [math: \mathcal{E}] | 圏（第1章） |
+| [math: \operatorname{Ob}(\mathcal{C})] | 圏 [math: \mathcal{C}] の対象の集まり（第1章） |
+| [math: \operatorname{Hom}_{\mathcal{C}}(A, B)] | [math: A] から [math: B] への射の集合。圏が明らかなら添字を省く（第1章） |
+| [math: f \colon A \to B] | 始域 [math: A]、終域 [math: B] の射（第1章） |
+| [math: g \circ f] | [math: f] の後に [math: g] を行う合成（第1章） |
+| [math: \mathrm{id}_A] | 対象 [math: A] の恒等射（第1章） |
+| [math: A \cong B] | [math: A] と [math: B] は同型である（第2章） |
+| [math: A \hookrightarrow B] | モノ射、とくに包含（第2章） |
+| [math: A \twoheadrightarrow B] | エピ射、とくに全射（第2章） |
+| [math: \mathcal{C}^{\mathrm{op}}] | 双対圏。射の向きを逆にした圏（第2章） |
+| [math: \mathcal{C} \times \mathcal{D}] | 積圏（第1章） |
+| [math: \mathcal{C}/X] | [math: X] の上のスライス圏（第1章） |
 
 @nonumber
 ## 具体的な圏
 
 | 記法 | 対象と射 |
 |---|---|
-| $\mathbf{Set}$ | 集合と写像 |
-| $\mathbf{Grp}$ | 群と準同型 |
-| $\mathbf{Ab}$ | アーベル群と準同型 |
-| $\mathbf{Mon}$ | モノイドとモノイド準同型 |
-| $\mathbf{Ring}$ | 単位元を持つ環と、単位元を保つ準同型 |
-| $\mathbf{Top}$ | 位相空間と連続写像 |
-| $\mathbf{Vect}_K$ | 体 $K$ 上のベクトル空間と線形写像 |
-| $\mathbf{Pos}$ | 半順序集合と単調写像 |
-| $\mathbf{Cat}$ | 小さな圏と関手 |
+| [math: \mathbf{Set}] | 集合と写像 |
+| [math: \mathbf{Grp}] | 群と準同型 |
+| [math: \mathbf{Ab}] | アーベル群と準同型 |
+| [math: \mathbf{Mon}] | モノイドとモノイド準同型 |
+| [math: \mathbf{Ring}] | 単位元を持つ環と、単位元を保つ準同型 |
+| [math: \mathbf{Top}] | 位相空間と連続写像 |
+| [math: \mathbf{Vect}_K] | 体 [math: K] 上のベクトル空間と線形写像 |
+| [math: \mathbf{Pos}] | 半順序集合と単調写像 |
+| [math: \mathbf{Cat}] | 小さな圏と関手 |
 
 @nonumber
 ## 関手と自然変換
 
 | 記法 | 意味 |
 |---|---|
-| $F \colon \mathcal{C} \to \mathcal{D}$ | 関手（第3章） |
-| $U$ | 忘却関手（第3章） |
-| $\operatorname{Hom}(A, -)$ | $A$ からの射の集合を与える共変関手（第3章） |
-| $\operatorname{Hom}(-, A)$ | $A$ への射の集合を与える反変関手（第3章） |
-| $\alpha \colon F \Rightarrow G$ | 自然変換。$\alpha_A$ はその $A$ での成分（第4章） |
-| $\beta \cdot \alpha$ | 自然変換の垂直合成（第4章） |
-| $\beta \ast \alpha$ | 自然変換の水平合成（第4章） |
-| $\alpha H$, $K \alpha$ | 自然変換と関手の合成（ひげ）（第4章） |
-| $\lbrack \mathcal{C}, \mathcal{D}]$ | 関手圏（第4章） |
-| $\mathcal{C} \simeq \mathcal{D}$ | 圏同値（第4章） |
-| $\mathbf{y}$ | 米田埋め込み $\mathbf{y}(A) = \operatorname{Hom}(-, A)$（第8章） |
+| [math: F \colon \mathcal{C} \to \mathcal{D}] | 関手（第3章） |
+| [math: U] | 忘却関手（第3章） |
+| [math: \operatorname{Hom}(A, -)] | [math: A] からの射の集合を与える共変関手（第3章） |
+| [math: \operatorname{Hom}(-, A)] | [math: A] への射の集合を与える反変関手（第3章） |
+| [math: \alpha \colon F \Rightarrow G] | 自然変換。[math: \alpha_A] はその [math: A] での成分（第4章） |
+| [math: \beta \cdot \alpha] | 自然変換の垂直合成（第4章） |
+| [math: \beta \ast \alpha] | 自然変換の水平合成（第4章） |
+| [math: \alpha H], [math: K \alpha] | 自然変換と関手の合成（ひげ）（第4章） |
+| [math: [\mathcal{C}, \mathcal{D}]] | 関手圏（第4章） |
+| [math: \mathcal{C} \simeq \mathcal{D}] | 圏同値（第4章） |
+| [math: \mathbf{y}] | 米田埋め込み [math: \mathbf{y}(A) = \operatorname{Hom}(-, A)]（第8章） |
 
 @nonumber
 ## 普遍性と極限
 
 | 記法 | 意味 |
 |---|---|
-| $0$, $1$ | 始対象、終対象（第5章） |
-| $A \times B$, $\pi_1$, $\pi_2$ | 積と射影（第5章） |
-| $\langle f, g \rangle$ | 積への射の組（第5章） |
-| $A \sqcup B$, $\iota_1$, $\iota_2$ | 余積と入射（第5章） |
-| $\lbrack f, g]$ | 余積からの射の組（第5章） |
-| $\prod_{i \in I} A_i$, $\coprod_{i \in I} A_i$ | 一般の積と余積（第5章） |
-| $A \times_C B$ | 引き戻し（第6章） |
-| $\lim D$, $\operatorname{colim} D$ | 図式 $D$ の極限と余極限（第7章） |
+| [math: 0], [math: 1] | 始対象、終対象（第5章） |
+| [math: A \times B], [math: \pi_1], [math: \pi_2] | 積と射影（第5章） |
+| [math: \langle f, g \rangle] | 積への射の組（第5章） |
+| [math: A \sqcup B], [math: \iota_1], [math: \iota_2] | 余積と入射（第5章） |
+| [math: [f, g]] | 余積からの射の組（第5章） |
+| [math: \prod_{i \in I} A_i], [math: \coprod_{i \in I} A_i] | 一般の積と余積（第5章） |
+| [math: A \times_C B] | 引き戻し（第6章） |
+| [math: \lim D], [math: \operatorname{colim} D] | 図式 [math: D] の極限と余極限（第7章） |
 
 @nonumber
 ## 随伴とモナド
 
 | 記法 | 意味 |
 |---|---|
-| $F \dashv G$ | $F$ が $G$ の左随伴である（第9章） |
-| $\eta$, $\varepsilon$ | 随伴の単位と余単位（第9章） |
-| $\varphi_{A,B}$ | 随伴の射の集合のあいだの全単射（第9章） |
-| $(T, \eta, \mu)$ | モナド（第10章） |
-| $\mathcal{C}_T$ | モナド $T$ のクライスリ圏（第10章） |
-| $\mathcal{C}^T$ | モナド $T$ の代数の圏（第10章） |
+| [math: F \dashv G] | [math: F] が [math: G] の左随伴である（第9章） |
+| [math: \eta], [math: \varepsilon] | 随伴の単位と余単位（第9章） |
+| [math: \varphi_{A,B}] | 随伴の射の集合のあいだの全単射（第9章） |
+| [math: (T, \eta, \mu)] | モナド（第10章） |
+| [math: \mathcal{C}_T] | モナド [math: T] のクライスリ圏（第10章） |
+| [math: \mathcal{C}^T] | モナド [math: T] の代数の圏（第10章） |

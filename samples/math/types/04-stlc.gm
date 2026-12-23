@@ -3,13 +3,14 @@
 
 ## 型と項
 
-第 [ref-number ch-lambda] 章の型なしラムダ計算では、どんな項でも何にでも適用できた。そのおかげで再帰も書けたが、$\mathsf{tru}\, c_3$ のように意味の無い適用も、$\Omega$ のように止まらない項も同じく書けてしまう。この章では、項に[strong: 型]を割り当て、型の合わない適用を前もって退ける体系を作る。これを[strong: 単純型付きラムダ計算]という。
+第 [ref-number ch-lambda] 章の型なしラムダ計算では、どんな項でも何にでも適用できた。そのおかげで再帰も書けたが、[math: \mathsf{tru}\, c_3] のように意味の無い適用も、[math: \Omega] のように止まらない項も同じく書けてしまう。この章では、項に[strong: 型]を割り当て、型の合わない適用を前もって退ける体系を作る。これを[strong: 単純型付きラムダ計算]という。
 
 @label def-st-syntax
 @style definition
 :::
 [strong: 型]と[strong: 項]を、次のように定義する。
 
+@math
 ```math
 \begin{aligned}
 A, B &::= \mathsf{Bool} \mid \mathsf{Nat} \mid A \to B \\
@@ -18,28 +19,29 @@ M, N &::= x \mid \lambda x{:}A.\, M \mid M\, N \mid \mathsf{true} \mid \mathsf{f
 \end{aligned}
 ```
 
-$\mathsf{Bool}$ と $\mathsf{Nat}$ を[strong: 基本型]、$A \to B$ を[strong: 関数型]という。
+[math: \mathsf{Bool}] と [math: \mathsf{Nat}] を[strong: 基本型]、[math: A \to B] を[strong: 関数型]という。
 :::
 
-関数型の矢印は右に結合する。$\mathsf{Nat} \to \mathsf{Nat} \to \mathsf{Bool}$ は $\mathsf{Nat} \to (\mathsf{Nat} \to \mathsf{Bool})$ であり、カリー化された二引数の関数の型である。型なしの場合との違いは二つある。一つは、抽象 $\lambda x{:}A.\, M$ が引数の型 $A$ を注釈として持つことである。もう一つは、真偽値と自然数を、チャーチ符号化ではなく定数として持つことである。$\mathsf{succ}$ などは関数ではなく、項を作る構文の一部である。
+関数型の矢印は右に結合する。[math: \mathsf{Nat} \to \mathsf{Nat} \to \mathsf{Bool}] は [math: \mathsf{Nat} \to (\mathsf{Nat} \to \mathsf{Bool})] であり、カリー化された二引数の関数の型である。型なしの場合との違いは二つある。一つは、抽象 [math: \lambda x{:}A.\, M] が引数の型 [math: A] を注釈として持つことである。もう一つは、真偽値と自然数を、チャーチ符号化ではなく定数として持つことである。[math: \mathsf{succ}] などは関数ではなく、項を作る構文の一部である。
 
-項の自由変数、α 同値、捕獲を避ける代入 $M\lbrack x := N]$ は、第 [ref-number ch-lambda] 章と同じく定める。$\lambda x{:}A$ は $x$ を束縛し、型注釈 $A$ は代入で変わらない。
+項の自由変数、α 同値、捕獲を避ける代入 [math: M[x := N]] は、第 [ref-number ch-lambda] 章と同じく定める。[math: \lambda x{:}A] は [math: x] を束縛し、型注釈 [math: A] は代入で変わらない。
 
-項に型をつけるには、自由変数の型を知らなければならない。$x\, \mathsf{0}$ が型を持つかどうかは、$x$ が関数かどうかで決まる。
+項に型をつけるには、自由変数の型を知らなければならない。[math: x\, \mathsf{0}] が型を持つかどうかは、[math: x] が関数かどうかで決まる。
 
 @label def-st-context
 @style definition
 :::
 [strong: 文脈]を、変数と型の組の有限列として定義する。
 
+@math
 ```math
 \Gamma ::= \emptyset \mid \Gamma, x{:}A
 ```
 
-ただし、一つの文脈に同じ変数は二度現れないとする。$x{:}A \in \Gamma$ は、組 $x{:}A$ が $\Gamma$ に現れることを表す。[strong: 型付け判断] $\Gamma \vdash M : A$ は「文脈 $\Gamma$ のもとで、項 $M$ は型 $A$ を持つ」と読む。$\Gamma$ が空のときは $\vdash M : A$ と書く。
+ただし、一つの文脈に同じ変数は二度現れないとする。[math: x{:}A \in \Gamma] は、組 [math: x{:}A] が [math: \Gamma] に現れることを表す。[strong: 型付け判断] [math: \Gamma \vdash M : A] は「文脈 [math: \Gamma] のもとで、項 [math: M] は型 [math: A] を持つ」と読む。[math: \Gamma] が空のときは [math: \vdash M : A] と書く。
 :::
 
-$\Gamma, x{:}A$ と書くときは、$x$ が $\Gamma$ に無いことを前提とする。$x$ が $\Gamma$ にすでにあるときは、束縛変数を α 変換して新しい名前にすればよい。
+[math: \Gamma, x{:}A] と書くときは、[math: x] が [math: \Gamma] に無いことを前提とする。[math: x] が [math: \Gamma] にすでにあるときは、束縛変数を α 変換して新しい名前にすればよい。
 
 ## 型付け規則
 
@@ -48,8 +50,9 @@ $\Gamma, x{:}A$ と書くときは、$x$ が $\Gamma$ に無いことを前提�
 @label def-st-typing
 @style definition
 :::
-型付け判断 $\Gamma \vdash M : A$ を、次の規則で定義する。
+型付け判断 [math: \Gamma \vdash M : A] を、次の規則で定義する。
 
+@math
 ```math
 \begin{gathered}
 \dfrac{x{:}A \in \Gamma}{\Gamma \vdash x : A}\;\mathsf{T‐Var}
@@ -75,9 +78,9 @@ $\Gamma, x{:}A$ と書くときは、$x$ が $\Gamma$ に無いことを前提�
 ```
 :::
 
-規則は項の形ごとにちょうど一つあり、結論の項の形を見れば、最後に使われた規則が決まる。この性質は、後で逆転補題として使う。T‐Abs は、本体 $M$ を「$x$ の型が $A$ である」と仮定を一つ増やした文脈で調べることを表し、T‐App は、関数の引数の型と実際の引数の型が一致することを要求する。T‐If は、二つの枝が同じ型を持つことを要求する。条件が $\mathsf{true}$ か $\mathsf{false}$ かを型検査の時点では知らないので、どちらの枝が選ばれても同じ型であることを保証しなければならないからである。
+規則は項の形ごとにちょうど一つあり、結論の項の形を見れば、最後に使われた規則が決まる。この性質は、後で逆転補題として使う。T‐Abs は、本体 [math: M] を「[math: x] の型が [math: A] である」と仮定を一つ増やした文脈で調べることを表し、T‐App は、関数の引数の型と実際の引数の型が一致することを要求する。T‐If は、二つの枝が同じ型を持つことを要求する。条件が [math: \mathsf{true}] か [math: \mathsf{false}] かを型検査の時点では知らないので、どちらの枝が選ばれても同じ型であることを保証しなければならないからである。
 
-型付け判断 $\Gamma \vdash M : A$ が成り立つ、つまり導出木を持つとき、$M$ は $\Gamma$ のもとで[strong: 型付け可能]であるという。
+型付け判断 [math: \Gamma \vdash M : A] が成り立つ、つまり導出木を持つとき、[math: M] は [math: \Gamma] のもとで[strong: 型付け可能]であるという。
 
 ## 導出木の例
 
@@ -86,14 +89,16 @@ $\Gamma, x{:}A$ と書くときは、$x$ が $\Gamma$ に無いことを前提�
 @label ex-st-not
 @style example
 :::
-否定 $\mathit{not} = \lambda x{:}\mathsf{Bool}.\, M_0$、ただし $M_0 = \mathsf{if}\ x\ \mathsf{then}\ \mathsf{false}\ \mathsf{else}\ \mathsf{true}$ の型は $\mathsf{Bool} \to \mathsf{Bool}$ である。文脈 $x{:}\mathsf{Bool}$ を $\Gamma_1$ と略記する。まず本体 $M_0$ の導出木 $\mathcal{D}_0$ を作る。
+否定 [math: \mathit{not} = \lambda x{:}\mathsf{Bool}.\, M_0]、ただし [math: M_0 = \mathsf{if}\ x\ \mathsf{then}\ \mathsf{false}\ \mathsf{else}\ \mathsf{true}] の型は [math: \mathsf{Bool} \to \mathsf{Bool}] である。文脈 [math: x{:}\mathsf{Bool}] を [math: \Gamma_1] と略記する。まず本体 [math: M_0] の導出木 [math: \mathcal{D}_0] を作る。
 
+@math
 ```math
 \dfrac{\dfrac{x{:}\mathsf{Bool} \in \Gamma_1}{\Gamma_1 \vdash x : \mathsf{Bool}}\;\mathsf{T‐Var} \quad \dfrac{}{\Gamma_1 \vdash \mathsf{false} : \mathsf{Bool}}\;\mathsf{T‐False} \quad \dfrac{}{\Gamma_1 \vdash \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐True}}{\Gamma_1 \vdash \mathsf{if}\ x\ \mathsf{then}\ \mathsf{false}\ \mathsf{else}\ \mathsf{true} : \mathsf{Bool}}\;\mathsf{T‐If}
 ```
 
-これに T‐Abs を一段重ねると、文脈から $x{:}\mathsf{Bool}$ が外れ、型に $\mathsf{Bool} \to$ が加わる。
+これに T‐Abs を一段重ねると、文脈から [math: x{:}\mathsf{Bool}] が外れ、型に [math: \mathsf{Bool} \to] が加わる。
 
+@math
 ```math
 \dfrac{\dfrac{\mathcal{D}_0}{\Gamma_1 \vdash M_0 : \mathsf{Bool}}}{\vdash \lambda x{:}\mathsf{Bool}.\, M_0 : \mathsf{Bool} \to \mathsf{Bool}}\;\mathsf{T‐Abs}
 ```
@@ -102,8 +107,9 @@ $\Gamma, x{:}A$ と書くときは、$x$ が $\Gamma$ に無いことを前提�
 @label ex-st-app
 @style example
 :::
-項 $(\lambda x{:}\mathsf{Nat}.\, \mathsf{succ}\ x)\, (\mathsf{succ}\ \mathsf{0})$ は型 $\mathsf{Nat}$ を持つ。T‐App の左の前提で関数の型 $\mathsf{Nat} \to \mathsf{Nat}$ が、右の前提で引数の型 $\mathsf{Nat}$ が求まり、二つの $\mathsf{Nat}$ が一致するので、結論が得られる。
+項 [math: (\lambda x{:}\mathsf{Nat}.\, \mathsf{succ}\ x)\, (\mathsf{succ}\ \mathsf{0})] は型 [math: \mathsf{Nat}] を持つ。T‐App の左の前提で関数の型 [math: \mathsf{Nat} \to \mathsf{Nat}] が、右の前提で引数の型 [math: \mathsf{Nat}] が求まり、二つの [math: \mathsf{Nat}] が一致するので、結論が得られる。
 
+@math
 ```math
 \dfrac{\dfrac{\dfrac{\dfrac{x{:}\mathsf{Nat} \in x{:}\mathsf{Nat}}{x{:}\mathsf{Nat} \vdash x : \mathsf{Nat}}\;\mathsf{T‐Var}}{x{:}\mathsf{Nat} \vdash \mathsf{succ}\ x : \mathsf{Nat}}\;\mathsf{T‐Succ}}{\vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{succ}\ x : \mathsf{Nat} \to \mathsf{Nat}}\;\mathsf{T‐Abs} \qquad \dfrac{\dfrac{}{\vdash \mathsf{0} : \mathsf{Nat}}\;\mathsf{T‐Zero}}{\vdash \mathsf{succ}\ \mathsf{0} : \mathsf{Nat}}\;\mathsf{T‐Succ}}{\vdash (\lambda x{:}\mathsf{Nat}.\, \mathsf{succ}\ x)\, (\mathsf{succ}\ \mathsf{0}) : \mathsf{Nat}}\;\mathsf{T‐App}
 ```
@@ -114,13 +120,14 @@ $\Gamma, x{:}A$ と書くときは、$x$ が $\Gamma$ に無いことを前提�
 @label ex-st-chain
 @style example
 :::
-$\vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ x)) : \mathsf{Nat} \to \mathsf{Bool}$ の導出木は、規則が5段重なる一本の柱である。$x{:}\mathsf{Nat}$ を $\Gamma_3$ と略記する。
+[math: \vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ x)) : \mathsf{Nat} \to \mathsf{Bool}] の導出木は、規則が5段重なる一本の柱である。[math: x{:}\mathsf{Nat}] を [math: \Gamma_3] と略記する。
 
+@math
 ```math
 \dfrac{\dfrac{\dfrac{\dfrac{\dfrac{x{:}\mathsf{Nat} \in \Gamma_3}{\Gamma_3 \vdash x : \mathsf{Nat}}\;\mathsf{T‐Var}}{\Gamma_3 \vdash \mathsf{succ}\ x : \mathsf{Nat}}\;\mathsf{T‐Succ}}{\Gamma_3 \vdash \mathsf{pred}\ (\mathsf{succ}\ x) : \mathsf{Nat}}\;\mathsf{T‐Pred}}{\Gamma_3 \vdash \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ x)) : \mathsf{Bool}}\;\mathsf{T‐IsZero}}{\vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ x)) : \mathsf{Nat} \to \mathsf{Bool}}\;\mathsf{T‐Abs}
 ```
 
-型は葉の $\mathsf{Nat}$ から下へ運ばれ、T‐IsZero で $\mathsf{Bool}$ に変わり、最後の T‐Abs で関数型になる。
+型は葉の [math: \mathsf{Nat}] から下へ運ばれ、T‐IsZero で [math: \mathsf{Bool}] に変わり、最後の T‐Abs で関数型になる。
 :::
 
 次の例は、関数を受け取ってそれを2回施す高階関数である。全体の導出木は、根から葉まで規則が5段重なる。版面に収めるため、二つに分けて示す。
@@ -128,53 +135,56 @@ $\vdash \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{su
 @label ex-st-twice
 @style example
 :::
-$\mathit{twice} = \lambda f{:}\mathsf{Nat} \to \mathsf{Nat}.\, \lambda x{:}\mathsf{Nat}.\, f\, (f\, x)$ とおく。文脈 $f{:}\mathsf{Nat} \to \mathsf{Nat}, x{:}\mathsf{Nat}$ を $\Gamma_0$ と略記し、関数型 $\mathsf{Nat} \to \mathsf{Nat}$ を $N_2$ と略記する。本体 $f\, (f\, x)$ の導出木は、T‐App が二段重なった次の木 $\mathcal{D}_2$ である。
+[math: \mathit{twice} = \lambda f{:}\mathsf{Nat} \to \mathsf{Nat}.\, \lambda x{:}\mathsf{Nat}.\, f\, (f\, x)] とおく。文脈 [math: f{:}\mathsf{Nat} \to \mathsf{Nat}, x{:}\mathsf{Nat}] を [math: \Gamma_0] と略記し、関数型 [math: \mathsf{Nat} \to \mathsf{Nat}] を [math: N_2] と略記する。本体 [math: f\, (f\, x)] の導出木は、T‐App が二段重なった次の木 [math: \mathcal{D}_2] である。
 
+@math
 ```math
 \dfrac{\dfrac{f{:}N_2 \in \Gamma_0}{\Gamma_0 \vdash f : N_2}\;\mathsf{T‐Var} \quad \dfrac{\dfrac{f{:}N_2 \in \Gamma_0}{\Gamma_0 \vdash f : N_2}\;\mathsf{T‐Var} \quad \dfrac{x{:}\mathsf{Nat} \in \Gamma_0}{\Gamma_0 \vdash x : \mathsf{Nat}}\;\mathsf{T‐Var}}{\Gamma_0 \vdash f\, x : \mathsf{Nat}}\;\mathsf{T‐App}}{\Gamma_0 \vdash f\, (f\, x) : \mathsf{Nat}}\;\mathsf{T‐App}
 ```
 
-その下に T‐Abs を二段重ねて、文脈の $x$ と $f$ を順に外すと、$\vdash \mathit{twice} : N_2 \to N_2$ の導出木が得られる。
+その下に T‐Abs を二段重ねて、文脈の [math: x] と [math: f] を順に外すと、[math: \vdash \mathit{twice} : N_2 \to N_2] の導出木が得られる。
 
+@math
 ```math
 \dfrac{\dfrac{\dfrac{\mathcal{D}_2}{\Gamma_0 \vdash f\, (f\, x) : \mathsf{Nat}}}{f{:}N_2 \vdash \lambda x{:}\mathsf{Nat}.\, f\, (f\, x) : N_2}\;\mathsf{T‐Abs}}{\vdash \mathit{twice} : N_2 \to N_2}\;\mathsf{T‐Abs}
 ```
 
-最下段の結論の型 $N_2 \to N_2$ は、矢印が右に結合するので $(\mathsf{Nat} \to \mathsf{Nat}) \to \mathsf{Nat} \to \mathsf{Nat}$ である。
+最下段の結論の型 [math: N_2 \to N_2] は、矢印が右に結合するので [math: (\mathsf{Nat} \to \mathsf{Nat}) \to \mathsf{Nat} \to \mathsf{Nat}] である。
 :::
 
 @label ex-st-twice-app
 @style example
 :::
-例 [ref-number ex-st-twice] で得た $\vdash \mathit{twice} : N_2 \to N_2$ の導出木を $\mathcal{D}_1$ とおく。$\mathit{twice}$ に後者関数 $S = \lambda y{:}\mathsf{Nat}.\, \mathsf{succ}\ y$ を渡した項 $\mathit{twice}\, S$ の導出木は、$\mathcal{D}_1$ を部分木として含む。$y{:}\mathsf{Nat}$ を $\Gamma_2$ と略記する。
+例 [ref-number ex-st-twice] で得た [math: \vdash \mathit{twice} : N_2 \to N_2] の導出木を [math: \mathcal{D}_1] とおく。[math: \mathit{twice}] に後者関数 [math: S = \lambda y{:}\mathsf{Nat}.\, \mathsf{succ}\ y] を渡した項 [math: \mathit{twice}\, S] の導出木は、[math: \mathcal{D}_1] を部分木として含む。[math: y{:}\mathsf{Nat}] を [math: \Gamma_2] と略記する。
 
+@math
 ```math
 \dfrac{\dfrac{\mathcal{D}_1}{\vdash \mathit{twice} : N_2 \to N_2} \quad \dfrac{\dfrac{\dfrac{y{:}\mathsf{Nat} \in \Gamma_2}{\Gamma_2 \vdash y : \mathsf{Nat}}\;\mathsf{T‐Var}}{\Gamma_2 \vdash \mathsf{succ}\ y : \mathsf{Nat}}\;\mathsf{T‐Succ}}{\vdash S : N_2}\;\mathsf{T‐Abs}}{\vdash \mathit{twice}\, S : N_2}\;\mathsf{T‐App}
 ```
 
-$\mathcal{D}_1$ を展開すると、根から葉まで規則が6段重なる。この結論と T‐Zero の $\vdash \mathsf{0} : \mathsf{Nat}$ を T‐App で組めば、$\vdash \mathit{twice}\, S\, \mathsf{0} : \mathsf{Nat}$ が得られる。
+[math: \mathcal{D}_1] を展開すると、根から葉まで規則が6段重なる。この結論と T‐Zero の [math: \vdash \mathsf{0} : \mathsf{Nat}] を T‐App で組めば、[math: \vdash \mathit{twice}\, S\, \mathsf{0} : \mathsf{Nat}] が得られる。
 :::
 
-導出木が無いことを示すには、結論から上へ組もうとして、どこかで行き詰まることを言えばよい。たとえば $\mathsf{if}\ \mathsf{true}\ \mathsf{then}\ \mathsf{0}\ \mathsf{else}\ \mathsf{false}$ の最後の規則は T‐If しかありえず、その前提は二つの枝が同じ型 $A$ を持つことを要求する。しかし $\mathsf{0}$ の型は $\mathsf{Nat}$ だけ、$\mathsf{false}$ の型は $\mathsf{Bool}$ だけなので、そのような $A$ は無い。この議論を一般の形にしたものが、次の補題である。
+導出木が無いことを示すには、結論から上へ組もうとして、どこかで行き詰まることを言えばよい。たとえば [math: \mathsf{if}\ \mathsf{true}\ \mathsf{then}\ \mathsf{0}\ \mathsf{else}\ \mathsf{false}] の最後の規則は T‐If しかありえず、その前提は二つの枝が同じ型 [math: A] を持つことを要求する。しかし [math: \mathsf{0}] の型は [math: \mathsf{Nat}] だけ、[math: \mathsf{false}] の型は [math: \mathsf{Bool}] だけなので、そのような [math: A] は無い。この議論を一般の形にしたものが、次の補題である。
 
 @label lem-st-inversion
 @style lemma
 :::
 （逆転補題）
 
-+ $\Gamma \vdash x : A$ ならば、$x{:}A \in \Gamma$ である。
-+ $\Gamma \vdash \lambda x{:}A.\, M : C$ ならば、ある $B$ があって $C = A \to B$ かつ $\Gamma, x{:}A \vdash M : B$ である。
-+ $\Gamma \vdash M\, N : B$ ならば、ある $A$ があって $\Gamma \vdash M : A \to B$ かつ $\Gamma \vdash N : A$ である。
-+ $\Gamma \vdash \mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 : A$ ならば、$\Gamma \vdash M : \mathsf{Bool}$、$\Gamma \vdash N_1 : A$、$\Gamma \vdash N_2 : A$ である。
-+ $\Gamma \vdash \mathsf{true} : A$ または $\Gamma \vdash \mathsf{false} : A$ ならば $A = \mathsf{Bool}$ である。$\Gamma \vdash \mathsf{0} : A$ ならば $A = \mathsf{Nat}$ である。
-+ $\Gamma \vdash \mathsf{succ}\ M : A$ または $\Gamma \vdash \mathsf{pred}\ M : A$ ならば、$A = \mathsf{Nat}$ かつ $\Gamma \vdash M : \mathsf{Nat}$ である。$\Gamma \vdash \mathsf{iszero}\ M : A$ ならば、$A = \mathsf{Bool}$ かつ $\Gamma \vdash M : \mathsf{Nat}$ である。
++ [math: \Gamma \vdash x : A] ならば、[math: x{:}A \in \Gamma] である。
++ [math: \Gamma \vdash \lambda x{:}A.\, M : C] ならば、ある [math: B] があって [math: C = A \to B] かつ [math: \Gamma, x{:}A \vdash M : B] である。
++ [math: \Gamma \vdash M\, N : B] ならば、ある [math: A] があって [math: \Gamma \vdash M : A \to B] かつ [math: \Gamma \vdash N : A] である。
++ [math: \Gamma \vdash \mathsf{if}\ M\ \mathsf{then}\ N_1\ \mathsf{else}\ N_2 : A] ならば、[math: \Gamma \vdash M : \mathsf{Bool}]、[math: \Gamma \vdash N_1 : A]、[math: \Gamma \vdash N_2 : A] である。
++ [math: \Gamma \vdash \mathsf{true} : A] または [math: \Gamma \vdash \mathsf{false} : A] ならば [math: A = \mathsf{Bool}] である。[math: \Gamma \vdash \mathsf{0} : A] ならば [math: A = \mathsf{Nat}] である。
++ [math: \Gamma \vdash \mathsf{succ}\ M : A] または [math: \Gamma \vdash \mathsf{pred}\ M : A] ならば、[math: A = \mathsf{Nat}] かつ [math: \Gamma \vdash M : \mathsf{Nat}] である。[math: \Gamma \vdash \mathsf{iszero}\ M : A] ならば、[math: A = \mathsf{Bool}] かつ [math: \Gamma \vdash M : \mathsf{Nat}] である。
 :::
 
 @label prf-st-inversion
 @style proof
 どの場合も、結論の項の形に合う規則がただ一つしかないので、導出木の最後の規則はその規則であり、その前提が主張を与える。
 
-逆転補題から、構造帰納法によって、型の一意性も導ける。すなわち、$\Gamma \vdash M : A$ かつ $\Gamma \vdash M : B$ ならば $A = B$ である。抽象が引数の型注釈を持つことが、ここで効いている。
+逆転補題から、構造帰納法によって、型の一意性も導ける。すなわち、[math: \Gamma \vdash M : A] かつ [math: \Gamma \vdash M : B] ならば [math: A = B] である。抽象が引数の型注釈を持つことが、ここで効いている。
 
 ## 評価と型安全性
 
@@ -183,16 +193,18 @@ $\mathcal{D}_1$ を展開すると、根から葉まで規則が6段重なる。
 @label def-st-values
 @style definition
 :::
-[strong: 値] $v$ と[strong: 数値] $\mathit{nv}$ を次のように定める。
+[strong: 値] [math: v] と[strong: 数値] [math: \mathit{nv}] を次のように定める。
 
+@math
 ```math
 v ::= \lambda x{:}A.\, M \mid \mathsf{true} \mid \mathsf{false} \mid \mathit{nv}
 \qquad
 \mathit{nv} ::= \mathsf{0} \mid \mathsf{succ}\ \mathit{nv}
 ```
 
-一段の[strong: 評価] $M \longrightarrow M'$ を、次の規則で定義する。$\longrightarrow$ を0回以上繰り返した関係を $\longrightarrow^{*}$ と書く。関数と条件分岐についての規則は次のとおりである。
+一段の[strong: 評価] [math: M \longrightarrow M'] を、次の規則で定義する。[math: \longrightarrow] を0回以上繰り返した関係を [math: \longrightarrow^{*}] と書く。関数と条件分岐についての規則は次のとおりである。
 
+@math
 ```math
 \begin{gathered}
 \dfrac{M \longrightarrow M'}{M\, N \longrightarrow M'\, N}\;\mathsf{E‐App1}
@@ -211,6 +223,7 @@ v ::= \lambda x{:}A.\, M \mid \mathsf{true} \mid \mathsf{false} \mid \mathit{nv}
 
 数についての規則は次のとおりである。
 
+@math
 ```math
 \begin{gathered}
 \dfrac{M \longrightarrow M'}{\mathsf{succ}\ M \longrightarrow \mathsf{succ}\ M'}\;\mathsf{E‐Succ}
@@ -235,8 +248,9 @@ E‐App2 は関数の側が値になってから引数を評価することを�
 @label ex-st-eval
 @style example
 :::
-$\mathit{isone} = \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ x)$ とおくと、$\mathit{isone}\, (\mathsf{succ}\ \mathsf{0})$ は次のように評価される。
+[math: \mathit{isone} = \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ x)] とおくと、[math: \mathit{isone}\, (\mathsf{succ}\ \mathsf{0})] は次のように評価される。
 
+@math
 ```math
 \begin{aligned}
 \mathit{isone}\, (\mathsf{succ}\ \mathsf{0})
@@ -248,113 +262,115 @@ $\mathit{isone} = \lambda x{:}\mathsf{Nat}.\, \mathsf{iszero}\ (\mathsf{pred}\ x
 
 二段目は、E‐PredSucc の上に E‐IsZero を重ねた導出木で示される。
 
+@math
 ```math
 \dfrac{\dfrac{}{\mathsf{pred}\ (\mathsf{succ}\ \mathsf{0}) \longrightarrow \mathsf{0}}\;\mathsf{E‐PredSucc}}{\mathsf{iszero}\ (\mathsf{pred}\ (\mathsf{succ}\ \mathsf{0})) \longrightarrow \mathsf{iszero}\ \mathsf{0}}\;\mathsf{E‐IsZero}
 ```
 :::
 
-値でもなく、どの評価規則も使えない項を、[strong: 行き詰まった]項という。$\mathsf{if}\ \mathsf{0}\ \mathsf{then}\ \mathsf{true}\ \mathsf{else}\ \mathsf{false}$ や $\mathsf{true}\, \mathsf{0}$ がその例である。これらは実行時の型エラーにあたる。型付け可能な閉じた項が決して行き詰まらないことを、二つの定理に分けて示す。まず、値の型からその形がわかる。
+値でもなく、どの評価規則も使えない項を、[strong: 行き詰まった]項という。[math: \mathsf{if}\ \mathsf{0}\ \mathsf{then}\ \mathsf{true}\ \mathsf{else}\ \mathsf{false}] や [math: \mathsf{true}\, \mathsf{0}] がその例である。これらは実行時の型エラーにあたる。型付け可能な閉じた項が決して行き詰まらないことを、二つの定理に分けて示す。まず、値の型からその形がわかる。
 
 @label lem-st-canonical
 @style lemma
 :::
-（正準形補題）$v$ を値とする。
+（正準形補題）[math: v] を値とする。
 
-+ $\vdash v : \mathsf{Bool}$ ならば、$v$ は $\mathsf{true}$ か $\mathsf{false}$ である。
-+ $\vdash v : \mathsf{Nat}$ ならば、$v$ は数値である。
-+ $\vdash v : A \to B$ ならば、ある $M$ があって $v = \lambda x{:}A.\, M$ である。
++ [math: \vdash v : \mathsf{Bool}] ならば、[math: v] は [math: \mathsf{true}] か [math: \mathsf{false}] である。
++ [math: \vdash v : \mathsf{Nat}] ならば、[math: v] は数値である。
++ [math: \vdash v : A \to B] ならば、ある [math: M] があって [math: v = \lambda x{:}A.\, M] である。
 :::
 
 @label prf-st-canonical
 @style proof
-値の形は、抽象、$\mathsf{true}$、$\mathsf{false}$、数値の四つである。逆転補題 [ref-number lem-st-inversion] より、それぞれの型は関数型、$\mathsf{Bool}$、$\mathsf{Bool}$、$\mathsf{Nat}$ に限られるので、型から形が一つに絞られる。
+値の形は、抽象、[math: \mathsf{true}]、[math: \mathsf{false}]、数値の四つである。逆転補題 [ref-number lem-st-inversion] より、それぞれの型は関数型、[math: \mathsf{Bool}]、[math: \mathsf{Bool}]、[math: \mathsf{Nat}] に限られるので、型から形が一つに絞られる。
 
 @label thm-st-progress
 @style theorem
-（進行定理）$\vdash M : A$ ならば、$M$ は値であるか、ある $M'$ があって $M \longrightarrow M'$ である。
+（進行定理）[math: \vdash M : A] ならば、[math: M] は値であるか、ある [math: M'] があって [math: M \longrightarrow M'] である。
 
 @label prf-st-progress
 @style proof
 :::
-$\vdash M : A$ の導出木についての帰納法で示す。文脈が空なので、最後の規則が T‐Var であることはない。T‐Abs、T‐True、T‐False、T‐Zero の場合は、$M$ は値である。
+[math: \vdash M : A] の導出木についての帰納法で示す。文脈が空なので、最後の規則が T‐Var であることはない。T‐Abs、T‐True、T‐False、T‐Zero の場合は、[math: M] は値である。
 
-最後の規則が T‐App で $M = M_1\, M_2$ のとき、前提は $\vdash M_1 : B \to A$ と $\vdash M_2 : B$ である。帰納法の仮定より、$M_1$ が評価できるなら E‐App1 で $M$ が評価できる。$M_1$ が値で $M_2$ が評価できるなら E‐App2 が使える。両方が値なら、正準形補題 [ref-number lem-st-canonical] より $M_1 = \lambda x{:}B.\, N$ の形なので、E‐AppAbs が使える。
+最後の規則が T‐App で [math: M = M_1\, M_2] のとき、前提は [math: \vdash M_1 : B \to A] と [math: \vdash M_2 : B] である。帰納法の仮定より、[math: M_1] が評価できるなら E‐App1 で [math: M] が評価できる。[math: M_1] が値で [math: M_2] が評価できるなら E‐App2 が使える。両方が値なら、正準形補題 [ref-number lem-st-canonical] より [math: M_1 = \lambda x{:}B.\, N] の形なので、E‐AppAbs が使える。
 
-最後の規則が T‐If のとき、条件 $M_0$ は $\vdash M_0 : \mathsf{Bool}$ を満たす。$M_0$ が評価できれば E‐If が使え、$M_0$ が値なら正準形補題より $\mathsf{true}$ か $\mathsf{false}$ なので、E‐IfTrue か E‐IfFalse が使える。T‐Succ、T‐Pred、T‐IsZero の場合も同様に、部分項が評価できるか、数値であるかで場合を分ければよい。
+最後の規則が T‐If のとき、条件 [math: M_0] は [math: \vdash M_0 : \mathsf{Bool}] を満たす。[math: M_0] が評価できれば E‐If が使え、[math: M_0] が値なら正準形補題より [math: \mathsf{true}] か [math: \mathsf{false}] なので、E‐IfTrue か E‐IfFalse が使える。T‐Succ、T‐Pred、T‐IsZero の場合も同様に、部分項が評価できるか、数値であるかで場合を分ければよい。
 :::
 
 もう一つの定理は、評価で型が変わらないことである。その証明には、代入が型を保つという補題が要る。
 
 @label lem-st-subst
 @style lemma
-（代入補題）$\Gamma, x{:}A \vdash M : B$ かつ $\Gamma \vdash N : A$ ならば、$\Gamma \vdash M\lbrack x := N] : B$ である。
+（代入補題）[math: \Gamma, x{:}A \vdash M : B] かつ [math: \Gamma \vdash N : A] ならば、[math: \Gamma \vdash M[x := N] : B] である。
 
 @label prf-st-subst
 @style proof
 :::
-$M$ の構造についての帰納法で示す。$M$ が変数 $x$ なら、逆転補題より $B = A$ であり、$M\lbrack x := N] = N$ なので仮定そのものである。$M$ が $x$ と異なる変数 $y$ なら、$M\lbrack x := N] = y$ であり、$y{:}B \in \Gamma$ なので T‐Var で型がつく。
+[math: M] の構造についての帰納法で示す。[math: M] が変数 [math: x] なら、逆転補題より [math: B = A] であり、[math: M[x := N] = N] なので仮定そのものである。[math: M] が [math: x] と異なる変数 [math: y] なら、[math: M[x := N] = y] であり、[math: y{:}B \in \Gamma] なので T‐Var で型がつく。
 
-$M = \lambda y{:}C.\, M_1$ のときは、α 変換して $y \neq x$ かつ $y \notin \mathrm{FV}(N)$ としてよい。逆転補題より $B = C \to D$ かつ $\Gamma, x{:}A, y{:}C \vdash M_1 : D$ である。文脈の中の順序を入れ替えて $\Gamma, y{:}C, x{:}A \vdash M_1 : D$ とし、仮定 $\Gamma \vdash N : A$ の文脈に使われない $y{:}C$ を加えて $\Gamma, y{:}C \vdash N : A$ とする。この二つの操作で型付け判断が保たれることは、導出木についての帰納法で示せる。帰納法の仮定から $\Gamma, y{:}C \vdash M_1\lbrack x := N] : D$ が得られ、T‐Abs で $\Gamma \vdash \lambda y{:}C.\, M_1\lbrack x := N] : C \to D$ となる。残りの場合は、部分項に帰納法の仮定を使って同じ規則を当てはめればよい。
+[math: M = \lambda y{:}C.\, M_1] のときは、α 変換して [math: y \neq x] かつ [math: y \notin \mathrm{FV}(N)] としてよい。逆転補題より [math: B = C \to D] かつ [math: \Gamma, x{:}A, y{:}C \vdash M_1 : D] である。文脈の中の順序を入れ替えて [math: \Gamma, y{:}C, x{:}A \vdash M_1 : D] とし、仮定 [math: \Gamma \vdash N : A] の文脈に使われない [math: y{:}C] を加えて [math: \Gamma, y{:}C \vdash N : A] とする。この二つの操作で型付け判断が保たれることは、導出木についての帰納法で示せる。帰納法の仮定から [math: \Gamma, y{:}C \vdash M_1[x := N] : D] が得られ、T‐Abs で [math: \Gamma \vdash \lambda y{:}C.\, M_1[x := N] : C \to D] となる。残りの場合は、部分項に帰納法の仮定を使って同じ規則を当てはめればよい。
 :::
 
 @label thm-st-preservation
 @style theorem
-（保存定理）$\Gamma \vdash M : A$ かつ $M \longrightarrow M'$ ならば、$\Gamma \vdash M' : A$ である。
+（保存定理）[math: \Gamma \vdash M : A] かつ [math: M \longrightarrow M'] ならば、[math: \Gamma \vdash M' : A] である。
 
 @label prf-st-preservation
 @style proof
 :::
-$\Gamma \vdash M : A$ の導出木についての帰納法で示す。主要な場合は、最後の規則が T‐App で $M = M_1\, M_2$ のときであり、前提は $\Gamma \vdash M_1 : B \to A$ と $\Gamma \vdash M_2 : B$ である。$M \longrightarrow M'$ の最後の規則で場合を分ける。
+[math: \Gamma \vdash M : A] の導出木についての帰納法で示す。主要な場合は、最後の規則が T‐App で [math: M = M_1\, M_2] のときであり、前提は [math: \Gamma \vdash M_1 : B \to A] と [math: \Gamma \vdash M_2 : B] である。[math: M \longrightarrow M'] の最後の規則で場合を分ける。
 
-E‐App1 なら $M' = M_1'\, M_2$ で $M_1 \longrightarrow M_1'$ である。帰納法の仮定より $\Gamma \vdash M_1' : B \to A$ なので、T‐App で $\Gamma \vdash M' : A$ を得る。E‐App2 も同様である。
+E‐App1 なら [math: M' = M_1'\, M_2] で [math: M_1 \longrightarrow M_1'] である。帰納法の仮定より [math: \Gamma \vdash M_1' : B \to A] なので、T‐App で [math: \Gamma \vdash M' : A] を得る。E‐App2 も同様である。
 
-E‐AppAbs なら $M_1 = \lambda x{:}B'.\, N$、$M_2$ は値で、$M' = N\lbrack x := M_2]$ である。逆転補題より $B' \to A_0 = B \to A$ かつ $\Gamma, x{:}B' \vdash N : A_0$ なので、$B' = B$、$A_0 = A$ である。代入補題 [ref-number lem-st-subst] より $\Gamma \vdash N\lbrack x := M_2] : A$ を得る。
+E‐AppAbs なら [math: M_1 = \lambda x{:}B'.\, N]、[math: M_2] は値で、[math: M' = N[x := M_2]] である。逆転補題より [math: B' \to A_0 = B \to A] かつ [math: \Gamma, x{:}B' \vdash N : A_0] なので、[math: B' = B]、[math: A_0 = A] である。代入補題 [ref-number lem-st-subst] より [math: \Gamma \vdash N[x := M_2] : A] を得る。
 
-T‐If で E‐IfTrue の場合は、$M' = N_1$ であり、T‐If の前提に $\Gamma \vdash N_1 : A$ がある。ほかの場合も、同じように前提か帰納法の仮定から結論が出る。
+T‐If で E‐IfTrue の場合は、[math: M' = N_1] であり、T‐If の前提に [math: \Gamma \vdash N_1 : A] がある。ほかの場合も、同じように前提か帰納法の仮定から結論が出る。
 :::
 
 @label cor-st-safety
 @style corollary
-（型安全性）$\vdash M : A$ かつ $M \longrightarrow^{*} M'$ ならば、$M'$ は行き詰まっていない。
+（型安全性）[math: \vdash M : A] かつ [math: M \longrightarrow^{*} M'] ならば、[math: M'] は行き詰まっていない。
 
 @label prf-st-safety
 @style proof
-保存定理 [ref-number thm-st-preservation] を簡約の段数だけ繰り返して $\vdash M' : A$ を得る。進行定理 [ref-number thm-st-progress] より、$M'$ は値であるか、さらに評価できる。
+保存定理 [ref-number thm-st-preservation] を簡約の段数だけ繰り返して [math: \vdash M' : A] を得る。進行定理 [ref-number thm-st-progress] より、[math: M'] は値であるか、さらに評価できる。
 
 ## 強正規化
 
-型は行き詰まりを防ぐだけでなく、計算の停止も保証する。型なしラムダ計算の $\Omega$ のような項は、この体系には現れない。
+型は行き詰まりを防ぐだけでなく、計算の停止も保証する。型なしラムダ計算の [math: \Omega] のような項は、この体系には現れない。
 
 @label thm-st-sn
 @style theorem
-（強正規化定理）$\Gamma \vdash M : A$ ならば、$M$ から始まる β 簡約の列は、どの β 基をどの順序で選んでも有限である。
+（強正規化定理）[math: \Gamma \vdash M : A] ならば、[math: M] から始まる β 簡約の列は、どの β 基をどの順序で選んでも有限である。
 
-この定理は、評価 $\longrightarrow$ のように順序を決めた簡約だけでなく、抽象の中も含めたあらゆる簡約の列について成り立つ。証明にはテイトの方法（還元可能性の述語を型についての帰納法で定める方法）が要り、この本の範囲を越えるので略す。ここでは、止まらない項がなぜ型付けできないかを見ておく。
+この定理は、評価 [math: \longrightarrow] のように順序を決めた簡約だけでなく、抽象の中も含めたあらゆる簡約の列について成り立つ。証明にはテイトの方法（還元可能性の述語を型についての帰納法で定める方法）が要り、この本の範囲を越えるので略す。ここでは、止まらない項がなぜ型付けできないかを見ておく。
 
 @label prop-st-omega
 @style proposition
-どの型 $A$ についても、$\lambda x{:}A.\, x\, x$ は型付け可能でない。
+どの型 [math: A] についても、[math: \lambda x{:}A.\, x\, x] は型付け可能でない。
 
 @label prf-st-omega
 @style proof
-$\Gamma \vdash \lambda x{:}A.\, x\, x : C$ と仮定する。逆転補題より $\Gamma, x{:}A \vdash x\, x : B$ となる $B$ がある。再び逆転補題より、ある $A'$ について $\Gamma, x{:}A \vdash x : A' \to B$ かつ $\Gamma, x{:}A \vdash x : A'$ である。型の一意性から $A = A' \to B$ かつ $A = A'$ なので、$A = A \to B$ となる。しかし右辺は左辺より記号の数が多いので、この等式を満たす有限の型は無い。
+[math: \Gamma \vdash \lambda x{:}A.\, x\, x : C] と仮定する。逆転補題より [math: \Gamma, x{:}A \vdash x\, x : B] となる [math: B] がある。再び逆転補題より、ある [math: A'] について [math: \Gamma, x{:}A \vdash x : A' \to B] かつ [math: \Gamma, x{:}A \vdash x : A'] である。型の一意性から [math: A = A' \to B] かつ [math: A = A'] なので、[math: A = A \to B] となる。しかし右辺は左辺より記号の数が多いので、この等式を満たす有限の型は無い。
 
-$\Omega$ と、第 [ref-number ch-lambda] 章の不動点コンビネータ $Y$ と $\Theta$ は、どれも自分自身への適用 $x\, x$ を含むので、同じ理由で型付けできない。強正規化の代償として、単純型付きラムダ計算では一般の再帰が書けない。実用の言語は、項 $\mathsf{fix}\ M$ と規則
+[math: \Omega] と、第 [ref-number ch-lambda] 章の不動点コンビネータ [math: Y] と [math: \Theta] は、どれも自分自身への適用 [math: x\, x] を含むので、同じ理由で型付けできない。強正規化の代償として、単純型付きラムダ計算では一般の再帰が書けない。実用の言語は、項 [math: \mathsf{fix}\ M] と規則
 
+@math
 ```math
 \dfrac{\Gamma \vdash M : A \to A}{\Gamma \vdash \mathsf{fix}\ M : A}\;\mathsf{T‐Fix}
 ```
 
-を加え、$\mathsf{fix}\ (\lambda f{:}A.\, M) \longrightarrow M\lbrack f := \mathsf{fix}\ (\lambda f{:}A.\, M)]$ で再帰を取り戻す。そのとき強正規化は失われるが、進行定理と保存定理は保たれる。型が保証する「行き詰まらない」と「止まる」は、別々の性質なのである。
+を加え、[math: \mathsf{fix}\ (\lambda f{:}A.\, M) \longrightarrow M[f := \mathsf{fix}\ (\lambda f{:}A.\, M)]] で再帰を取り戻す。そのとき強正規化は失われるが、進行定理と保存定理は保たれる。型が保証する「行き詰まらない」と「止まる」は、別々の性質なのである。
 
 ## 演習問題
 
-+ $\vdash \lambda x{:}\mathsf{Nat}.\, \lambda y{:}\mathsf{Bool}.\, \mathsf{if}\ y\ \mathsf{then}\ x\ \mathsf{else}\ \mathsf{succ}\ x : \mathsf{Nat} \to \mathsf{Bool} \to \mathsf{Nat}$ の導出木を書け。
-+ 関数合成 $\lambda f{:}\mathsf{Nat} \to \mathsf{Bool}.\, \lambda g{:}\mathsf{Nat} \to \mathsf{Nat}.\, \lambda x{:}\mathsf{Nat}.\, f\, (g\, x)$ の型を求め、導出木を書け。
-+ $\mathsf{iszero}\ \mathsf{true}$ と $\lambda x{:}\mathsf{Bool}.\, \mathsf{succ}\ x$ が型付け可能でないことを、逆転補題を使って示せ。
-+ $\mathit{twice}\, (\lambda y{:}\mathsf{Nat}.\, \mathsf{succ}\ y)\, \mathsf{0}$ を評価規則で一段ずつ評価し、各段で使った規則を書け。
++ [math: \vdash \lambda x{:}\mathsf{Nat}.\, \lambda y{:}\mathsf{Bool}.\, \mathsf{if}\ y\ \mathsf{then}\ x\ \mathsf{else}\ \mathsf{succ}\ x : \mathsf{Nat} \to \mathsf{Bool} \to \mathsf{Nat}] の導出木を書け。
++ 関数合成 [math: \lambda f{:}\mathsf{Nat} \to \mathsf{Bool}.\, \lambda g{:}\mathsf{Nat} \to \mathsf{Nat}.\, \lambda x{:}\mathsf{Nat}.\, f\, (g\, x)] の型を求め、導出木を書け。
++ [math: \mathsf{iszero}\ \mathsf{true}] と [math: \lambda x{:}\mathsf{Bool}.\, \mathsf{succ}\ x] が型付け可能でないことを、逆転補題を使って示せ。
++ [math: \mathit{twice}\, (\lambda y{:}\mathsf{Nat}.\, \mathsf{succ}\ y)\, \mathsf{0}] を評価規則で一段ずつ評価し、各段で使った規則を書け。
 + 型付け可能でないが、評価すると値になる閉じた項の例を挙げよ。この例は、型検査が何を失っているかについて何を示すか。
 + 型の一意性を、逆転補題を使って項の構造帰納法で証明せよ。
 + 保存定理の証明で、最後の型付け規則が T‐Pred の場合を書け。
-+ 抽象の型注釈を省いた $\lambda x.\, M$ を許すと、型の一意性が成り立たなくなることを例で示せ。
-+ $\mathsf{fix}$ を加えた体系で、$\vdash \mathsf{fix}\ (\lambda x{:}\mathsf{Nat}.\, x) : \mathsf{Nat}$ を導出し、この項の評価が止まらないことを確かめよ。
++ 抽象の型注釈を省いた [math: \lambda x.\, M] を許すと、型の一意性が成り立たなくなることを例で示せ。
++ [math: \mathsf{fix}] を加えた体系で、[math: \vdash \mathsf{fix}\ (\lambda x{:}\mathsf{Nat}.\, x) : \mathsf{Nat}] を導出し、この項の評価が止まらないことを確かめよ。

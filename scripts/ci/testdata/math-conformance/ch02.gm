@@ -1,7 +1,8 @@
-# 第二章 $\R$
+# 第二章 [math: \R]
 
-本文中の数式 $\R$ と $x^2 + y^2 = z^2$ である。
+本文中の数式 [math: \R] と [math: x^2 + y^2 = z^2] である。
 
+@math
 ```math
 \begin{align}
 a &= b + c \\

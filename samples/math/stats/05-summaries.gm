@@ -3,15 +3,16 @@
 
 ## 点推定と損失関数
 
-事後分布 $p(\theta \mid y)$ はデータを見た後の $\theta$ についての知識のすべてを表す。しかし報告や意思決定では、分布を一つの数や区間に縮めたいことが多い。本章では、まず点推定、次に区間推定、最後に将来の観測の予測を扱う。例には第 [ref-number ch-conj] 章のクリックの事後分布 $\mathrm{Beta}(16, 8)$ と、問い合わせ件数の事後分布 $\mathrm{Gamma}(46, 13)$ を使う。
+事後分布 [math: p(\theta \mid y)] はデータを見た後の [math: \theta] についての知識のすべてを表す。しかし報告や意思決定では、分布を一つの数や区間に縮めたいことが多い。本章では、まず点推定、次に区間推定、最後に将来の観測の予測を扱う。例には第 [ref-number ch-conj] 章のクリックの事後分布 [math: \mathrm{Beta}(16, 8)] と、問い合わせ件数の事後分布 [math: \mathrm{Gamma}(46, 13)] を使う。
 
 事後分布から一つの値を選ぶ代表的なやり方は三つある。
 
 @label def-summ-point
 @style definition
 :::
-事後分布 $p(\theta \mid y)$ について、次の三つを定める。
+事後分布 [math: p(\theta \mid y)] について、次の三つを定める。
 
+@math
 ```math
 \begin{align}
 \hat{\theta}_{\mathrm{mean}} &= \mathbb{E}[\theta \mid y] = \int \theta\, p(\theta \mid y)\, d\theta \label{eq-summ-mean} \\
@@ -23,39 +24,42 @@
 それぞれを[strong: 事後平均]、[strong: 事後中央値]、[strong: 事後最頻値]（MAP 推定値）と呼ぶ。
 :::
 
-どれを使うべきかは、推定を誤ったときの損失をどう測るかで決まる。真の値が $\theta$ のときに $a$ と答えた損失を $L(\theta, a)$ とし、事後分布のもとでの期待損失
+どれを使うべきかは、推定を誤ったときの損失をどう測るかで決まる。真の値が [math: \theta] のときに [math: a] と答えた損失を [math: L(\theta, a)] とし、事後分布のもとでの期待損失
 
+@math
 ```math
 \rho(a \mid y) = \int L(\theta, a)\, p(\theta \mid y)\, d\theta \label{eq-summ-risk}
 ```
 
-を最小にする $a$ を[strong: ベイズ推定値]と呼ぶ。
+を最小にする [math: a] を[strong: ベイズ推定値]と呼ぶ。
 
 @label thm-summ-loss
 @style theorem
 :::
 事後分布が有限の分散を持つとする。
 
-+ 二乗損失 $L(\theta, a) = (\theta - a)^2$ のベイズ推定値は事後平均である。
-+ 絶対損失 $L(\theta, a) = \lvert \theta - a \rvert$ のベイズ推定値は事後中央値である。
-+ 幅 $\varepsilon$ の 0–1 損失（$\lvert \theta - a \rvert > \varepsilon$ なら $1$、そうでなければ $0$）のベイズ推定値は、$\varepsilon \to 0$ の極限で事後最頻値に近づく。
++ 二乗損失 [math: L(\theta, a) = (\theta - a)^2] のベイズ推定値は事後平均である。
++ 絶対損失 [math: L(\theta, a) = \lvert \theta - a \rvert] のベイズ推定値は事後中央値である。
++ 幅 [math: \varepsilon] の 0–1 損失（[math: \lvert \theta - a \rvert > \varepsilon] なら [math: 1]、そうでなければ [math: 0]）のベイズ推定値は、[math: \varepsilon \to 0] の極限で事後最頻値に近づく。
 :::
 
 @style proof
 :::
-二乗損失では、$\mu = \mathbb{E}\lbrack \theta \mid y]$ とおくと次のように分解できる。
+二乗損失では、[math: \mu = \mathbb{E}[\theta \mid y]] とおくと次のように分解できる。
 
+@math
 ```math
 \rho(a \mid y) = \mathbb{E}\bigl[(\theta - \mu)^2 \mid y\bigr] + (\mu - a)^2
 ```
 
-第一項は $a$ によらないので、$\rho$ は $a = \mu$ で最小になる。絶対損失では、$\rho(a \mid y)$ を $a$ で微分すると $P(\theta < a \mid y) - P(\theta > a \mid y)$ となる。これは $a$ が中央値より小さければ負、大きければ正なので、中央値で最小になる。0–1 損失では $\rho(a \mid y) = 1 - P(\lvert \theta - a \rvert \le \varepsilon \mid y)$ であり、これを最小にするのは長さ $2\varepsilon$ の区間に最も多くの確率を含む位置である。密度が連続なら、$\varepsilon \to 0$ でその位置は密度の最大点に近づく。
+第一項は [math: a] によらないので、[math: \rho] は [math: a = \mu] で最小になる。絶対損失では、[math: \rho(a \mid y)] を [math: a] で微分すると [math: P(\theta < a \mid y) - P(\theta > a \mid y)] となる。これは [math: a] が中央値より小さければ負、大きければ正なので、中央値で最小になる。0–1 損失では [math: \rho(a \mid y) = 1 - P(\lvert \theta - a \rvert \le \varepsilon \mid y)] であり、これを最小にするのは長さ [math: 2\varepsilon] の区間に最も多くの確率を含む位置である。密度が連続なら、[math: \varepsilon \to 0] でその位置は密度の最大点に近づく。
 :::
 
-図 [ref-number fig-summ-loss] は三つの損失を、誤差 $a - \theta$ の関数として描いたものである。二乗損失は大きな外れを強く罰するので、推定値は分布の裾に引かれやすい。絶対損失は外れを線形にしか罰しないので、裾の影響を受けにくい。
+図 [ref-number fig-summ-loss] は三つの損失を、誤差 [math: a - \theta] の関数として描いたものである。二乗損失は大きな外れを強く罰するので、推定値は分布の裾に引かれやすい。絶対損失は外れを線形にしか罰しないので、裾の影響を受けにくい。
 
 @label fig-summ-loss
-```tikz caption="二乗損失、絶対損失、0–1 損失（$\varepsilon = 0{.}25$）" alt="誤差を横軸にとり、放物線の二乗損失、V 字の絶対損失、中央の幅 0.5 の部分だけ 0 で外側は 1 の階段状の 0-1 損失"
+@math
+```tikz caption="二乗損失、絶対損失、0–1 損失（[math: \varepsilon = 0{.}25]）" alt="誤差を横軸にとり、放物線の二乗損失、V 字の絶対損失、中央の幅 0.5 の部分だけ 0 で外側は 1 の階段状の 0-1 損失"
 \begin{axis}[xlabel={誤差 $a - \theta$}, ylabel={損失}, xmin=-2, xmax=2, ymin=0, ymax=3, width=9cm, height=5.5cm, xtick={-2,-1,0,1,2}, ytick={0,1,2,3}, legend pos=outer north east]
 \addplot[blue, thick, domain=-2:2, samples=80] {x^2};
 \addplot[red, domain=-2:2, samples=41] {abs(x)};
@@ -67,8 +71,9 @@
 @label ex-summ-beta
 @style example
 :::
-事後分布 $\mathrm{Beta}(16, 8)$ について三つの点推定値を求める。ベータ分布 $\mathrm{Beta}(a, b)$ の平均は $a/(a + b)$、最頻値は $a, b > 1$ のとき $(a - 1)/(a + b - 2)$ である。
+事後分布 [math: \mathrm{Beta}(16, 8)] について三つの点推定値を求める。ベータ分布 [math: \mathrm{Beta}(a, b)] の平均は [math: a/(a + b)]、最頻値は [math: a, b > 1] のとき [math: (a - 1)/(a + b - 2)] である。
 
+@math
 ```math
 \hat{\theta}_{\mathrm{mean}} = \frac{16}{24} \approx 0{.}667, \qquad \hat{\theta}_{\mathrm{MAP}} = \frac{15}{22} \approx 0{.}682, \qquad \hat{\theta}_{\mathrm{med}} \approx 0{.}671
 ```
@@ -77,7 +82,8 @@
 :::
 
 @label fig-summ-point
-```tikz caption="事後分布 $\mathrm{Beta}(16,8)$ と三つの点推定値" alt="0.67 付近に山を持つ事後分布の曲線に、平均、中央値、最頻値の位置を示す三本の縦線が近接して引かれている"
+@math
+```tikz caption="事後分布 [math: \mathrm{Beta}(16,8)] と三つの点推定値" alt="0.67 付近に山を持つ事後分布の曲線に、平均、中央値、最頻値の位置を示す三本の縦線が近接して引かれている"
 \begin{axis}[xlabel=$\theta$, ylabel={密度}, xmin=0.3, xmax=1, ymin=0, ymax=4.8, width=11cm, height=6cm, xtick={0.3,0.4,0.5,0.6,0.7,0.8,0.9,1}, xticklabels={$0{.}3$,$0{.}4$,$0{.}5$,$0{.}6$,$0{.}7$,$0{.}8$,$0{.}9$,$1$}, ytick={0,1,2,3,4}, legend pos=north west]
 \addplot[blue, thick, domain=0.3:0.998, samples=150] {exp(15.182243 + 15*ln(x) + 7*ln(1-x))};
 \addplot[red, densely dashed] coordinates {(0.66667,0) (0.66667,4.6)};
@@ -87,45 +93,47 @@
 \end{axis}
 ```
 
-MAP 推定値は事後分布の最適化だけで求まるので、計算が軽い。一様事前分布のもとでは MAP 推定値は最尤推定値（第 [ref-number ch-lik] 章）と一致する。ただし MAP 推定値はパラメータの取り方に依存する。$\theta$ の密度の最大点を $\phi = h(\theta)$ に写しても、$\phi$ の密度の最大点になるとは限らない。変数変換でヤコビアンが掛かるからである。事後中央値は単調な変換で写り合うので、この点では扱いやすい。
+MAP 推定値は事後分布の最適化だけで求まるので、計算が軽い。一様事前分布のもとでは MAP 推定値は最尤推定値（第 [ref-number ch-lik] 章）と一致する。ただし MAP 推定値はパラメータの取り方に依存する。[math: \theta] の密度の最大点を [math: \phi = h(\theta)] に写しても、[math: \phi] の密度の最大点になるとは限らない。変数変換でヤコビアンが掛かるからである。事後中央値は単調な変換で写り合うので、この点では扱いやすい。
 
 ## 確信区間
 
-点推定は不確かさの大きさを伝えない。そこで、$\theta$ がある確率で入る区間を報告する。
+点推定は不確かさの大きさを伝えない。そこで、[math: \theta] がある確率で入る区間を報告する。
 
 @label def-summ-credible
 @style definition
-$0 < \alpha < 1$ とする。$P(\theta \in C \mid y) = 1 - \alpha$ を満たす集合 $C$ を、$\theta$ の $100(1 - \alpha)\%$ [strong: 確信区間]（信用区間）と呼ぶ。とくに、下側 $\alpha/2$ 分位点から上側 $\alpha/2$ 分位点までの区間を[strong: 等裾確信区間]と呼ぶ。
+[math: 0 < \alpha < 1] とする。[math: P(\theta \in C \mid y) = 1 - \alpha] を満たす集合 [math: C] を、[math: \theta] の [math: 100(1 - \alpha)\%] [strong: 確信区間]（信用区間）と呼ぶ。とくに、下側 [math: \alpha/2] 分位点から上側 [math: \alpha/2] 分位点までの区間を[strong: 等裾確信区間]と呼ぶ。
 
-確信区間は「データ $y$ を見た後で、$\theta$ がこの区間に入る確率は $1 - \alpha$ である」とそのまま読める。頻度論の信頼区間は、この読み方を許さない。違いは第 [ref-number ch-freq] 章で詳しく見る。
+確信区間は「データ [math: y] を見た後で、[math: \theta] がこの区間に入る確率は [math: 1 - \alpha] である」とそのまま読める。頻度論の信頼区間は、この読み方を許さない。違いは第 [ref-number ch-freq] 章で詳しく見る。
 
 確信区間の選び方は一通りではない。等裾区間は計算しやすく、単調な変換で写り合う。一方、分布が歪んでいると、等裾区間は密度の低い点を含み、密度の高い点を外すことがある。区間の幅を最小にしたいなら、次の区間を使う。
 
 @label def-summ-hpd
 @style definition
 :::
-$P(\theta \in C \mid y) = 1 - \alpha$ を満たす集合のうち、次の形のものを $100(1 - \alpha)\%$ [strong: 最高事後密度区間]（HPD 区間）と呼ぶ。
+[math: P(\theta \in C \mid y) = 1 - \alpha] を満たす集合のうち、次の形のものを [math: 100(1 - \alpha)\%] [strong: 最高事後密度区間]（HPD 区間）と呼ぶ。
 
+@math
 ```math
 C = \{\, \theta \mid p(\theta \mid y) \ge k \,\} \label{eq-summ-hpd}
 ```
 
-ここで $k$ は、確率が $1 - \alpha$ になるように選んだ定数である。
+ここで [math: k] は、確率が [math: 1 - \alpha] になるように選んだ定数である。
 :::
 
 @label prop-summ-hpd-shortest
 @style proposition
-事後密度が単峰で連続なら、HPD 区間は区間であり、確率 $1 - \alpha$ を持つ区間のうちで長さが最小である。また両端の密度は等しい。
+事後密度が単峰で連続なら、HPD 区間は区間であり、確率 [math: 1 - \alpha] を持つ区間のうちで長さが最小である。また両端の密度は等しい。
 
 @style proof
-単峰性から、集合 [ref-number eq-summ-hpd] は一つの区間 $\lbrack l, u]$ になり、端点では $p(l \mid y) = p(u \mid y) = k$ である。同じ確率を持つ別の区間 $\lbrack l', u']$ を考える。$\lbrack l', u']$ にあって $\lbrack l, u]$ にない部分の密度は $k$ 以下、$\lbrack l, u]$ にあって $\lbrack l', u']$ にない部分の密度は $k$ 以上である。両者の確率は等しいので、前者の長さは後者の長さ以上でなければならない。よって $u' - l' \ge u - l$ である。
+単峰性から、集合 [ref-number eq-summ-hpd] は一つの区間 [math: [l, u]] になり、端点では [math: p(l \mid y) = p(u \mid y) = k] である。同じ確率を持つ別の区間 [math: [l', u']] を考える。[math: [l', u']] にあって [math: [l, u]] にない部分の密度は [math: k] 以下、[math: [l, u]] にあって [math: [l', u']] にない部分の密度は [math: k] 以上である。両者の確率は等しいので、前者の長さは後者の長さ以上でなければならない。よって [math: u' - l' \ge u - l] である。
 
 @label ex-summ-skewed
 @style example
-ある不良品率 $\theta$ の事後分布が $\mathrm{Beta}(3, 15)$ であったとする。これは $\theta = 0{.}125$ に山を持ち、右に長く裾を引く。数値積分で求めると、$95\%$ 等裾区間は $\lbrack 0{.}038, 0{.}364]$（幅 $0{.}326$）、$95\%$ HPD 区間は $\lbrack 0{.}023, 0{.}334]$（幅 $0{.}311$）である。HPD 区間の両端の密度はどちらもおよそ $0{.}77$ である。
+ある不良品率 [math: \theta] の事後分布が [math: \mathrm{Beta}(3, 15)] であったとする。これは [math: \theta = 0{.}125] に山を持ち、右に長く裾を引く。数値積分で求めると、[math: 95\%] 等裾区間は [math: [0{.}038, 0{.}364]]（幅 [math: 0{.}326]）、[math: 95\%] HPD 区間は [math: [0{.}023, 0{.}334]]（幅 [math: 0{.}311]）である。HPD 区間の両端の密度はどちらもおよそ [math: 0{.}77] である。
 
 @label fig-summ-et-hpd
-```tikz caption="$\mathrm{Beta}(3,15)$ の $95\%$ 等裾区間（左）と HPD 区間（右）" alt="右に裾を引く密度曲線の下を塗った二つのパネル。右のパネルの塗りは左より少し左にずれ、両端の高さが等しいことを示す水平の破線がある"
+@math
+```tikz caption="[math: \mathrm{Beta}(3,15)] の [math: 95\%] 等裾区間（左）と HPD 区間（右）" alt="右に裾を引く密度曲線の下を塗った二つのパネル。右のパネルの塗りは左より少し左にずれ、両端の高さが等しいことを示す水平の破線がある"
 \begin{axis}[xlabel=$\theta$, ylabel={密度}, xmin=0, xmax=0.6, ymin=0, ymax=5.5, width=6.4cm, height=5.5cm, xtick={0,0.2,0.4,0.6}, xticklabels={$0$,$0{.}2$,$0{.}4$,$0{.}6$}, ytick={0,1,2,3,4,5}, title={等裾区間}]
 \addplot[blue, thick, domain=0.001:0.6, samples=150] {exp(7.620705 + 2*ln(x) + 14*ln(1-x))};
 \fill[blue, fill opacity=0.25] plot[domain=0.0380:0.3644, samples=60] (\x, {exp(7.620705 + 2*ln(\x) + 14*ln(1-\x))}) -- (0.3644,0) -- (0.0380,0) -- cycle;
@@ -139,7 +147,7 @@ C = \{\, \theta \mid p(\theta \mid y) \ge k \,\} \label{eq-summ-hpd}
 \end{scope}
 ```
 
-図 [ref-number fig-summ-et-hpd] で、等裾区間は左端の密度の高い部分（$0{.}023$ から $0{.}038$）を外し、右の裾の密度の低い部分を含んでいる。HPD 区間はその逆である。分布が対称なら二つの区間は一致する。事後分布 $\mathrm{Beta}(16, 8)$ のように歪みが小さいときは、両者の差はわずかである。
+図 [ref-number fig-summ-et-hpd] で、等裾区間は左端の密度の高い部分（[math: 0{.}023] から [math: 0{.}038]）を外し、右の裾の密度の低い部分を含んでいる。HPD 区間はその逆である。分布が対称なら二つの区間は一致する。事後分布 [math: \mathrm{Beta}(16, 8)] のように歪みが小さいときは、両者の差はわずかである。
 
 表 [ref-number tab-summ-summary] に、本書の三つの事後分布の要約をまとめる。区間の端点はすべて数値積分で求めた。
 
@@ -147,21 +155,22 @@ C = \{\, \theta \mid p(\theta \mid y) \ge k \,\} \label{eq-summ-hpd}
 @caption 事後分布の要約（区間の確率は 0.95）
 | 事後分布 | 平均 | 中央値 | 最頻値 | 等裾区間 | HPD 区間 |
 |:---|---:|---:|---:|:---:|:---:|
-| $\mathrm{Beta}(16, 8)$ | $0{.}667$ | $0{.}671$ | $0{.}682$ | $\lbrack 0{.}471, 0{.}836]$ | $\lbrack 0{.}481, 0{.}845]$ |
-| $\mathrm{Beta}(3, 15)$ | $0{.}167$ | $0{.}154$ | $0{.}125$ | $\lbrack 0{.}038, 0{.}364]$ | $\lbrack 0{.}023, 0{.}334]$ |
-| $\mathrm{Gamma}(46, 13)$ | $3{.}538$ | $3{.}513$ | $3{.}462$ | $\lbrack 2{.}591, 4{.}632]$ | $\lbrack 2{.}544, 4{.}575]$ |
+| [math: \mathrm{Beta}(16, 8)] | [math: 0{.}667] | [math: 0{.}671] | [math: 0{.}682] | [math: [0{.}471, 0{.}836]] | [math: [0{.}481, 0{.}845]] |
+| [math: \mathrm{Beta}(3, 15)] | [math: 0{.}167] | [math: 0{.}154] | [math: 0{.}125] | [math: [0{.}038, 0{.}364]] | [math: [0{.}023, 0{.}334]] |
+| [math: \mathrm{Gamma}(46, 13)] | [math: 3{.}538] | [math: 3{.}513] | [math: 3{.}462] | [math: [2{.}591, 4{.}632]] | [math: [2{.}544, 4{.}575]] |
 
-HPD 区間は単調な変換で写り合わない。$\theta$ の HPD 区間を対数オッズに写したものは、対数オッズの事後分布の HPD 区間とは一般に異なる。報告する区間がどの尺度での HPD かは、明記しておく必要がある。
+HPD 区間は単調な変換で写り合わない。[math: \theta] の HPD 区間を対数オッズに写したものは、対数オッズの事後分布の HPD 区間とは一般に異なる。報告する区間がどの尺度での HPD かは、明記しておく必要がある。
 
 ## 事後予測分布
 
-将来の観測 $\tilde{y}$ を予測するには、$\theta$ の不確かさも含めて $\tilde{y}$ の分布を求める。
+将来の観測 [math: \tilde{y}] を予測するには、[math: \theta] の不確かさも含めて [math: \tilde{y}] の分布を求める。
 
 @label def-summ-predictive
 @style definition
 :::
-$\tilde{y}$ と $y$ が $\theta$ を与えたもとで条件付き独立であるとき、
+[math: \tilde{y}] と [math: y] が [math: \theta] を与えたもとで条件付き独立であるとき、
 
+@math
 ```math
 p(\tilde{y} \mid y) = \int p(\tilde{y} \mid \theta)\, p(\theta \mid y)\, d\theta \label{eq-summ-predictive}
 ```
@@ -169,34 +178,37 @@ p(\tilde{y} \mid y) = \int p(\tilde{y} \mid \theta)\, p(\theta \mid y)\, d\theta
 を[strong: 事後予測分布]と呼ぶ。
 :::
 
-式 [ref-number eq-summ-predictive] は、$\theta$ の各値での予測分布を事後確率で平均したものである。一つの推定値 $\hat{\theta}$ を代入した $p(\tilde{y} \mid \hat{\theta})$ を[strong: プラグイン予測]と呼ぶ。プラグイン予測は $\theta$ の不確かさを無視するので、予測の幅が狭くなりすぎる。
+式 [ref-number eq-summ-predictive] は、[math: \theta] の各値での予測分布を事後確率で平均したものである。一つの推定値 [math: \hat{\theta}] を代入した [math: p(\tilde{y} \mid \hat{\theta})] を[strong: プラグイン予測]と呼ぶ。プラグイン予測は [math: \theta] の不確かさを無視するので、予測の幅が狭くなりすぎる。
 
 @label thm-summ-beta-binom-pred
 @style theorem
 :::
-事後分布を $\theta \mid y \sim \mathrm{Beta}(a, b)$ とし、新しく $m$ 回の試行を行うとする。成功回数 $\tilde{y}$ の事後予測分布は、次の[strong: ベータ二項分布]である。
+事後分布を [math: \theta \mid y \sim \mathrm{Beta}(a, b)] とし、新しく [math: m] 回の試行を行うとする。成功回数 [math: \tilde{y}] の事後予測分布は、次の[strong: ベータ二項分布]である。
 
+@math
 ```math
 p(\tilde{y} \mid y) = \binom{m}{\tilde{y}} \frac{B(a + \tilde{y},\ b + m - \tilde{y})}{B(a, b)}, \qquad \tilde{y} = 0, 1, \ldots, m \label{eq-summ-betabinom}
 ```
 
-ここで $B$ はベータ関数である。平均は $ma/(a + b)$、分散は $mab(a + b + m)/\{(a + b)^2(a + b + 1)\}$ である。
+ここで [math: B] はベータ関数である。平均は [math: ma/(a + b)]、分散は [math: mab(a + b + m)/\{(a + b)^2(a + b + 1)\}] である。
 :::
 
 @style proof
 :::
 式 [ref-number eq-summ-predictive] に二項分布とベータ分布の密度を代入する。
 
+@math
 ```math
 p(\tilde{y} \mid y) = \int_0^1 \binom{m}{\tilde{y}} \theta^{\tilde{y}} (1 - \theta)^{m - \tilde{y}} \frac{\theta^{a - 1}(1 - \theta)^{b - 1}}{B(a, b)}\, d\theta
 ```
 
-被積分関数の $\theta$ を含む部分は $\theta^{a + \tilde{y} - 1}(1 - \theta)^{b + m - \tilde{y} - 1}$ であり、その積分はベータ関数の定義から $B(a + \tilde{y}, b + m - \tilde{y})$ に等しい。平均と分散は、全期待値の法則 $\mathbb{E}\lbrack \tilde{y}] = \mathbb{E}\lbrack m\theta]$ と全分散の法則 $\operatorname{Var}\lbrack \tilde{y}] = \mathbb{E}\lbrack m\theta(1 - \theta)] + \operatorname{Var}\lbrack m\theta]$ に、ベータ分布の平均と分散を代入して整理すれば得られる。
+被積分関数の [math: \theta] を含む部分は [math: \theta^{a + \tilde{y} - 1}(1 - \theta)^{b + m - \tilde{y} - 1}] であり、その積分はベータ関数の定義から [math: B(a + \tilde{y}, b + m - \tilde{y})] に等しい。平均と分散は、全期待値の法則 [math: \mathbb{E}[\tilde{y}] = \mathbb{E}[m\theta]] と全分散の法則 [math: \operatorname{Var}[\tilde{y}] = \mathbb{E}[m\theta(1 - \theta)] + \operatorname{Var}[m\theta]] に、ベータ分布の平均と分散を代入して整理すれば得られる。
 :::
 
-クリックの例で、次の $10$ 人のうち何人がクリックするかを予測する。事後分布 $\mathrm{Beta}(16, 8)$ からの予測は平均 $6{.}67$、分散 $3{.}02$ のベータ二項分布である。事後平均 $\hat{\theta} = 2/3$ を代入したプラグイン予測 $\mathrm{Bin}(10, 2/3)$ は、平均は同じだが分散は $2{.}22$ しかない。図 [ref-number fig-summ-betabinom] のとおり、ベータ二項分布は両側の裾が厚い。
+クリックの例で、次の [math: 10] 人のうち何人がクリックするかを予測する。事後分布 [math: \mathrm{Beta}(16, 8)] からの予測は平均 [math: 6{.}67]、分散 [math: 3{.}02] のベータ二項分布である。事後平均 [math: \hat{\theta} = 2/3] を代入したプラグイン予測 [math: \mathrm{Bin}(10, 2/3)] は、平均は同じだが分散は [math: 2{.}22] しかない。図 [ref-number fig-summ-betabinom] のとおり、ベータ二項分布は両側の裾が厚い。
 
 @label fig-summ-betabinom
+@math
 ```tikz caption="次の 10 人のクリック数の事後予測分布とプラグイン予測" alt="0 から 10 までの各値に二本ずつ並んだ棒グラフ。濃灰の棒のベータ二項分布は薄灰の棒の二項分布より中央が低く、両端が高い"
 \begin{axis}[xlabel={クリック数 $\tilde{y}$}, ylabel={確率}, xmin=-0.7, xmax=10.7, ymin=0, ymax=0.3, width=11cm, height=6cm, xtick={0,1,2,3,4,5,6,7,8,9,10}, ytick={0,0.1,0.2,0.3}, yticklabels={$0$,$0{.}1$,$0{.}2$,$0{.}3$}]
 \fill[blue!45] (-0.38,0) rectangle (-0.02,0.0002);
@@ -228,15 +240,17 @@ p(\tilde{y} \mid y) = \int_0^1 \binom{m}{\tilde{y}} \theta^{\tilde{y}} (1 - \the
 \end{axis}
 ```
 
-ポアソンの場合も同様に計算できる。事後分布が $\mathrm{Gamma}(\alpha, \beta)$ のとき、次の一日の件数 $\tilde{y}$ の事後予測分布は
+ポアソンの場合も同様に計算できる。事後分布が [math: \mathrm{Gamma}(\alpha, \beta)] のとき、次の一日の件数 [math: \tilde{y}] の事後予測分布は
 
+@math
 ```math
 p(\tilde{y} \mid y) = \frac{\Gamma(\alpha + \tilde{y})}{\Gamma(\alpha)\, \tilde{y}!} \left( \frac{\beta}{\beta + 1} \right)^{\alpha} \left( \frac{1}{\beta + 1} \right)^{\tilde{y}} \label{eq-summ-negbin}
 ```
 
-であり、これは負の二項分布である。平均は $\alpha/\beta$、分散は $(\alpha/\beta)(1 + 1/\beta)$ で、ポアソン分布の分散（平均と等しい）より $1/\beta$ の割合だけ大きい。事後分布 $\mathrm{Gamma}(46, 13)$ では、平均 $3{.}54$ に対し分散 $3{.}81$ である。図 [ref-number fig-summ-negbin] は、これをプラグインのポアソン分布 $\mathrm{Pois}(3{.}54)$ と比べたものである。データが $12$ 日分あるので、二つの差は図 [ref-number fig-summ-betabinom] より小さい。
+であり、これは負の二項分布である。平均は [math: \alpha/\beta]、分散は [math: (\alpha/\beta)(1 + 1/\beta)] で、ポアソン分布の分散（平均と等しい）より [math: 1/\beta] の割合だけ大きい。事後分布 [math: \mathrm{Gamma}(46, 13)] では、平均 [math: 3{.}54] に対し分散 [math: 3{.}81] である。図 [ref-number fig-summ-negbin] は、これをプラグインのポアソン分布 [math: \mathrm{Pois}(3{.}54)] と比べたものである。データが [math: 12] 日分あるので、二つの差は図 [ref-number fig-summ-betabinom] より小さい。
 
 @label fig-summ-negbin
+@math
 ```tikz caption="次の一日の件数の事後予測分布とプラグイン予測" alt="0 から 11 までの各値に二本ずつ並んだ棒グラフ。二つの分布はほぼ重なり、負の二項分布がわずかに裾が厚い"
 \begin{axis}[xlabel={件数 $\tilde{y}$}, ylabel={確率}, xmin=-0.7, xmax=11.7, ymin=0, ymax=0.25, width=11cm, height=6cm, xtick={0,1,2,3,4,5,6,7,8,9,10,11}, ytick={0,0.05,0.1,0.15,0.2,0.25}, yticklabels={$0$,$0{.}05$,$0{.}1$,$0{.}15$,$0{.}2$,$0{.}25$}]
 \fill[blue!45] (-0.38,0) rectangle (-0.02,0.0331);
@@ -277,24 +291,27 @@ p(\tilde{y} \mid y) = \frac{\Gamma(\alpha + \tilde{y})}{\Gamma(\alpha)\, \tilde{
 @label def-summ-ppc
 @style definition
 :::
-データの性質を測る統計量 $T(y)$ を選ぶ。$\theta^{(s)} \sim p(\theta \mid y)$ を引き、続けて $y^{\mathrm{rep},(s)} \sim p(y \mid \theta^{(s)})$ を引くことを $s = 1, \ldots, S$ について繰り返す。
+データの性質を測る統計量 [math: T(y)] を選ぶ。[math: \theta^{(s)} \sim p(\theta \mid y)] を引き、続けて [math: y^{\mathrm{rep},(s)} \sim p(y \mid \theta^{(s)})] を引くことを [math: s = 1, \ldots, S] について繰り返す。
 
+@math
 ```math
 p_{\mathrm{B}} = \frac{1}{S} \sum_{s=1}^{S} \mathbf{1}\bigl[ T(y^{\mathrm{rep},(s)}) \ge T(y) \bigr] \label{eq-summ-ppp}
 ```
 
-を[strong: 事後予測 $p$ 値]と呼ぶ。$p_{\mathrm{B}}$ が $0$ や $1$ に近いとき、$T$ で測った性質についてモデルはデータと合っていない。
+を[strong: 事後予測 [math: p] 値]と呼ぶ。[math: p_{\mathrm{B}}] が [math: 0] や [math: 1] に近いとき、[math: T] で測った性質についてモデルはデータと合っていない。
 :::
 
-ポアソンモデルは平均と分散が等しいという強い制約を持つ。実際のデータの分散が平均より大きいこと（過分散）はよくあるので、$T(y)$ に標本分散を選んで確かめる。式 [ref-number eq-summ-counts-rep] のように、データと同じ $12$ 日分の複製を $S = 2000$ 組作った。
+ポアソンモデルは平均と分散が等しいという強い制約を持つ。実際のデータの分散が平均より大きいこと（過分散）はよくあるので、[math: T(y)] に標本分散を選んで確かめる。式 [ref-number eq-summ-counts-rep] のように、データと同じ [math: 12] 日分の複製を [math: S = 2000] 組作った。
 
+@math
 ```math
 \lambda^{(s)} \sim \mathrm{Gamma}(46, 13), \qquad y_i^{\mathrm{rep},(s)} \sim \mathrm{Pois}(\lambda^{(s)}), \quad i = 1, \ldots, 12 \label{eq-summ-counts-rep}
 ```
 
-観測データの標本分散は $2{.}97$、最大値は $7$ である。複製での標本分散が $2{.}97$ 以上になった割合は $0{.}58$、最大値が $7$ 以上になった割合は $0{.}56$ であった。図 [ref-number fig-summ-ppc] の二つのヒストグラムで、観測値（灰色の線）は複製の分布の中ほどにある。このデータについては、ポアソンモデルに目立った問題は見られない。
+観測データの標本分散は [math: 2{.}97]、最大値は [math: 7] である。複製での標本分散が [math: 2{.}97] 以上になった割合は [math: 0{.}58]、最大値が [math: 7] 以上になった割合は [math: 0{.}56] であった。図 [ref-number fig-summ-ppc] の二つのヒストグラムで、観測値（灰色の線）は複製の分布の中ほどにある。このデータについては、ポアソンモデルに目立った問題は見られない。
 
 @label fig-summ-ppc
+@math
 ```tikz caption="事後予測チェック：複製データの標本分散（左）と最大値（右）" alt="左は 0 から 11 にわたる右に裾を引くヒストグラムで、観測値 2.97 の灰色の縦線が山の付近にある。右は 3 から 14 の棒グラフで、観測値 7 の灰色の縦線が最も高い棒の位置にある"
 \begin{axis}[xlabel={標本分散}, ylabel={度数}, xmin=0, xmax=11, ymin=0, ymax=600, width=6.4cm, height=5.5cm, xtick={0,2,4,6,8,10}, ytick={0,200,400,600}]
 \fill[blue!30] (0,0) rectangle (1,36);
@@ -350,14 +367,14 @@ p_{\mathrm{B}} = \frac{1}{S} \sum_{s=1}^{S} \mathbf{1}\bigl[ T(y^{\mathrm{rep},(
 \end{scope}
 ```
 
-事後予測 $p$ 値は、モデルを「棄却」する検定の道具ではなく、モデルのどこがデータと合わないかを探す道具である。データを二度使う（事後分布の計算と比較の両方に使う）ので、$p_{\mathrm{B}}$ は $0{.}5$ に寄りやすく、合わなさを見逃しやすい。統計量は、モデルの仮定のうち疑わしい部分を狙って選ぶのがよい。
+事後予測 [math: p] 値は、モデルを「棄却」する検定の道具ではなく、モデルのどこがデータと合わないかを探す道具である。データを二度使う（事後分布の計算と比較の両方に使う）ので、[math: p_{\mathrm{B}}] は [math: 0{.}5] に寄りやすく、合わなさを見逃しやすい。統計量は、モデルの仮定のうち疑わしい部分を狙って選ぶのがよい。
 
 ## 演習問題
 
-+ 事後分布 $\mathrm{Gamma}(\alpha, \beta)$ の平均と最頻値を求め、$\alpha > 1$ のとき最頻値が平均より小さいことを示せ。表 [ref-number tab-summ-summary] の値と照らし合わせよ。
-+ 非対称な損失 $L(\theta, a) = c_1 (\theta - a)$（$\theta > a$ のとき）、$c_2 (a - \theta)$（$\theta \le a$ のとき）のベイズ推定値は、事後分布の $c_1/(c_1 + c_2)$ 分位点であることを示せ。
-+ 正規分布の事後分布 $\mathcal{N}(\mu_n, \tau_n^2)$ について、$95\%$ 等裾区間と HPD 区間が一致することを示せ。
-+ 定理 [ref-number thm-summ-beta-binom-pred] の分散の式を、全分散の法則から導け。$a + b \to \infty$ で $a/(a + b)$ を一定に保つと、ベータ二項分布はどうなるか。
-+ 式 [ref-number eq-summ-negbin] を導け。また $\beta$ が大きくなると、負の二項分布がポアソン分布に近づくことを説明せよ。
-+ $\theta$ の事後分布が $\mathrm{Beta}(16, 8)$ のとき、対数オッズ $\phi = \log\{\theta/(1 - \theta)\}$ の事後密度を書き、その最頻値が $\log(15/7)$ ではなく $\log 2$ になることを確かめよ。
-+ 事後予測チェックで $T(y)$ に標本平均を使うと、$p_{\mathrm{B}}$ がほぼ必ず $0{.}5$ の近くになる理由を説明せよ。
++ 事後分布 [math: \mathrm{Gamma}(\alpha, \beta)] の平均と最頻値を求め、[math: \alpha > 1] のとき最頻値が平均より小さいことを示せ。表 [ref-number tab-summ-summary] の値と照らし合わせよ。
++ 非対称な損失 [math: L(\theta, a) = c_1 (\theta - a)]（[math: \theta > a] のとき）、[math: c_2 (a - \theta)]（[math: \theta \le a] のとき）のベイズ推定値は、事後分布の [math: c_1/(c_1 + c_2)] 分位点であることを示せ。
++ 正規分布の事後分布 [math: \mathcal{N}(\mu_n, \tau_n^2)] について、[math: 95\%] 等裾区間と HPD 区間が一致することを示せ。
++ 定理 [ref-number thm-summ-beta-binom-pred] の分散の式を、全分散の法則から導け。[math: a + b \to \infty] で [math: a/(a + b)] を一定に保つと、ベータ二項分布はどうなるか。
++ 式 [ref-number eq-summ-negbin] を導け。また [math: \beta] が大きくなると、負の二項分布がポアソン分布に近づくことを説明せよ。
++ [math: \theta] の事後分布が [math: \mathrm{Beta}(16, 8)] のとき、対数オッズ [math: \phi = \log\{\theta/(1 - \theta)\}] の事後密度を書き、その最頻値が [math: \log(15/7)] ではなく [math: \log 2] になることを確かめよ。
++ 事後予測チェックで [math: T(y)] に標本平均を使うと、[math: p_{\mathrm{B}}] がほぼ必ず [math: 0{.}5] の近くになる理由を説明せよ。
