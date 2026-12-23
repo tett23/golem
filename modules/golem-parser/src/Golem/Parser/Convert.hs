@@ -31,6 +31,7 @@ kindForRule = \case
   "LineTextArgument" -> Just NArgument
   "LineTextQuoted" -> Just NArgument
   "KeywordArgument" -> Just NKeywordArgument
+  "MathAlt" -> Just NKeywordArgument
   "SplatArgument" -> Just NSplatArgument
   "ProseSlot" -> Just NProseSlot
   "ExprCtx" -> Just NExpr
@@ -143,6 +144,7 @@ kindForToken = \case
   "SkippedExpr" -> KError
   "SkippedReserved" -> KError
   "MathName" -> KIdent
+  "MathAltKey" -> KWord
   "MathText" -> KMathText
   "MathOpen" -> KMathText
   "MathClose" -> KMathText

@@ -41,7 +41,7 @@ test-suite golem-parser-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    AnchorSpec AstShapeSpec CrlfSpec CSTSpec DivSpec DollarMathSpec ExprKeywordSpec GreenConvertSpec JoinTextSpec LabelSafetySpec LowerSpec MathSpec MemoAllGrammar MemoRepeatSpec ParserSpec QuoteSpec SourceSettingsSpec SplatEscapeSpec StrippedGrammar
+  other-modules:    AnchorSpec AstShapeSpec CrlfSpec CSTSpec DivSpec DollarMathSpec ExprKeywordSpec GreenConvertSpec InlineTikzSpec JoinTextSpec LabelSafetySpec LowerSpec MathSpec MemoAllGrammar MemoRepeatSpec ParserSpec QuoteSpec SourceSettingsSpec SplatEscapeSpec StrippedGrammar
   build-depends:
     , base
     , bytestring

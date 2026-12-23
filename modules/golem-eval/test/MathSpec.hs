@@ -136,7 +136,36 @@ tests =
         forM_ ["[math]", "[math x]", "[math x=1]", "[math x: y]"] $ \command -> do
           let (ast, _, ds) = parseAst (FileId 1) (command <> "\n")
           [(code, diagMessage d) | d@Diagnostic {diagCode = DiagnosticCode code} <- ds <> erDiagnostics (evalFile (baseCtx {ctxFile = FileId 1}) ast)]
-            @?= [("G02038", "数式は [math: 式] と書きます")],
+            @?= [("G02038", "数式は [math: 式]、図は [math alt=\"…\": 図] と書きます")],
+      testCase "root ADR 0786 I3, I4: read one picture or one formula" $ do
+        forM_
+          [ ("[math: \\tikz \\draw (0,0);]", ["G02028"]),
+            ("[math alt=\"a\": \\tikz \\draw (0,0);]", []),
+            ("[math alt=\"\": \\tikz \\draw (0,0);]", []),
+            ("[math alt=\"a\" : \\tikz \\draw (0,0);]", []),
+            ("[math alt=\"a\" x=\"b\": \\tikz \\draw (0,0);]", ["G02038"]),
+            ("[math alt=\"a\" alt=\"b\": \\tikz \\draw (0,0);]", ["G02038"]),
+            ("[math alt=a: \\tikz \\draw (0,0);]", ["G02038"]),
+            ("[math alt=\"a\"]", ["G02038"]),
+            ("[math alt=\"a\":]", ["G02801"]),
+            ("[math alt=\"a\": \\tikz{}]", []),
+            ("[math alt=\"a\": \\tikz \\draw (0,0)]", ["G08810"]),
+            ("[math alt=\"a\": \\tikz \\draw (0,0); \\tikz \\draw (1,0);]", ["G02823"]),
+            ("[math alt=\"a\": x + \\tikz \\draw (0,0);]", ["G02823"]),
+            ("[math: x + \\tikz \\draw (0,0);]", ["G02823"]),
+            ("[math alt=\"x\": x^2]", ["G02038"])
+          ]
+          $ \(src, codes) -> (src, fst (evalBoth ("前" <> src <> "後\n"))) @?= (src, codes)
+        case evalBoth "[math alt=\"図 \\\"a\\\"\": \\tikz[red]{a\nb}]\n" of
+          ([], [Paragraph Nothing [TikzInline _ "図 \"a\"" [LocatedText _ "a", LocatedText _ "b"] (Just (LocatedText _ "red"))]]) -> pure ()
+          other -> assertFailure (show other)
+        let messages src =
+              let (ast, _, _) = parseAst (FileId 1) src
+               in map diagMessage (erDiagnostics (evalFile (baseCtx {ctxFile = FileId 1}) ast))
+        messages "[math alt=\"x\": x^2]\n" @?= ["alt は TikZ の図にだけ書けます"]
+        messages "[math: \\tikz{}]\n" @?= ["図版には alt の代替テキストが必要です"],
+      testCase "root ADR 0786: characters that no output holds are errors in the alternate text" $
+        fst (evalBoth "[math alt=\"a\1b\": \\tikz{}]\n") @?= ["G02089"],
       testCase "root ADR 0784 I4: a bracket alone is an error of the parser or the evaluator" $
         forM_ [v | n <- [1 .. 5], v <- replicateM n "a()[]|\\ ", oneSided v, last v /= '\\'] $ \v ->
           assertBool (show v) (not (null (fst (evalBoth ("[math: " <> T.pack v <> "]\n"))))),

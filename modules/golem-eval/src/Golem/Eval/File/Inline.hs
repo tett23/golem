@@ -650,6 +650,12 @@ evalInline ctx inHeading (A.Located sp i) = case i of
     mapM_ report ds
     when (null ds) $ modify' (\st -> st {stFileMathMacros = Map.union localMacros (stFileMathMacros st)})
     pure [MathInline sp src (MS.nodesToMathExpr nodes)]
+  -- a picture of TikZ in the line (root ADR 0786)
+  A.TikzInline alt body opts -> case alt of
+    Nothing -> err "G02028" sp "図版には alt の代替テキストが必要です" >> pure []
+    Just t -> pure [TikzInline sp t (map located body) (located <$> opts)]
+    where
+      located (A.Located lsp l) = LocatedText lsp l
   A.ProofComment t -> case proofCommentDiagnostic (ctxProfile ctx) sp of
     Just d -> report d >> pure []
     Nothing -> pure [ProofComment sp t]
@@ -664,7 +670,10 @@ evalInline ctx inHeading (A.Located sp i) = case i of
   A.Command n args slots -> do
     builtinCommand <- resolvedBuiltinInline ctx (A.locValue n)
     let signature = builtinCommand >>= builtinInlineKeywordSignature
-        prepare = maybe prepareArgs (prepareBuiltinArgs (A.locValue n)) signature
+        prepare
+          -- what is not [math: …] is one error, whatever its arguments (root ADR 0786)
+          | builtinCommand == Just BMath = pure . Just
+          | otherwise = maybe prepareArgs (prepareBuiltinArgs (A.locValue n)) signature
     prepare args >>= maybe (pure []) (\args' -> evalCommand ctx inHeading sp n args' slots)
   where
     exprInline en e =
@@ -738,7 +747,10 @@ builtinInlineCall sp b args slots =
     <> [d | null (spreadsOf args), Just d <- [builtinInlineArgument sp b args]]
 
 builtinSlotDiagnostic :: SrcSpan -> BuiltinInline -> [A.Located A.Argument] -> Int -> Maybe Diagnostic
-builtinSlotDiagnostic sp BMath _ _ = Just (diagnostic "G02038" Error sp "数式は [math: 式] と書きます")
+builtinSlotDiagnostic sp BMath args count = Just . diagnostic "G02038" Error sp $ case args of
+  -- the parser leaves a formula with an alternate text as a command (root ADR 0786)
+  [A.Located _ (A.Keyword (A.Located _ "alt") (A.StringLit _))] | count == 1 -> "alt は TikZ の図にだけ書けます"
+  _ -> "数式は [math: 式]、図は [math alt=\"…\": 図] と書きます"
 builtinSlotDiagnostic sp b args count = case signatureSlots (inlineSignature b) of
   NoSlots | takesNoSlot b && count /= 0 -> bad (name <> " は散文スロットを取りません")
   OneSlot | b /= BDistribute && count /= 1 -> bad (name <> " には散文スロットが一つ必要です")

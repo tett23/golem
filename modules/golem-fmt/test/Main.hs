@@ -397,6 +397,10 @@ tests =
         case format' "[math: x[ ]\n" of
           Unformattable _ -> pure ()
           Formatted out -> assertFailure ("expected unformattable, got: " <> T.unpack out),
+      testCase "root ADR 0786: the source of a picture in a line keeps its characters" $ do
+        formatted "[math   alt=\"a  b\"  :\\tikz  \\fill (0,0)  circle (2pt) ; ]\n" @?= "[math alt=\"a  b\": \\tikz  \\fill (0,0)  circle (2pt) ;]\n"
+        let kept = "a [math alt=\"図\": \\begin{tikzpicture}\n  \\draw (0,0)\n    -- (1,0);  % x\n\\end{tikzpicture}] b\n"
+        formatted kept @?= kept,
       testCase "root ADR 0784: @math is formatted as the other attributes are" $ do
         let s = "@label   a\n@math   \n```tex\n x\n```\n"
         formatted s @?= "@label a\n@math\n```tex\n x\n```\n"

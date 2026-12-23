@@ -15,6 +15,7 @@ where
 
 import Control.Monad (zipWithM)
 import Data.ByteString (ByteString)
+import Data.Either (partitionEithers)
 import Data.List (mapAccumL)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -23,9 +24,10 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Assemble (Book (..))
+import Golem.Assemble (Book (..), LinePicture (..))
 import Golem.Color qualified as Color
 import Golem.Doc.IR
+import Golem.Doc.Made (documentPictures, pictureKey)
 import Golem.Font (GlyphOutline (..), OutlineSegment (..))
 import Golem.LayoutSpec (PageGeometry (..), pageGeometry)
 import Golem.Length (Sp (..), Unit (Pt), fromSp, zwToSp)
@@ -35,7 +37,7 @@ import Golem.Math.Syntax (mathExprToNodes, nodesToMathExpr, parseMathWithDiags, 
 import Golem.Pdf qualified as P
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Project.Style.Types (Style (..), Swatch (..))
-import Golem.Syntax (Diagnostic, Severity (Error), diagnostic)
+import Golem.Syntax (Diagnostic, Severity (Error), diagnostic, mkSpan)
 import Golem.Tikz
 import Golem.Tikz.IR
 import Golem.Typeset.Fonts (FontProvider, LoadedFonts (..), PdfInput (..), Shaped (..), Shaping (..), bodyRole, loadPdfFonts)
@@ -110,14 +112,26 @@ splitMathParts = go False []
          in part <> go (not inMath) [] rest
       Just (c, rest) -> go inMath (c : acc) rest
 
--- | Compile all FigureTikz in a Book, replacing them with FigureFile "golem-tikz:N".
+{- | Compile all FigureTikz in a Book, replacing them with FigureFile
+"golem-tikz:N", and the pictures in the lines (root ADR 0786), whose
+drawings are by their names and whose sizes the book takes.
+-}
 tikzBook :: LoadedFonts -> Style -> Sp -> Book -> Either [Diagnostic] (Book, Map Text TikzFigure)
 tikzBook fonts style size book =
-  case concat errors of
-    [] -> Right (book {bookDocs = docs}, Map.fromList (concat figs))
+  case concat errors <> lineErrors of
+    [] -> Right (book {bookDocs = docs, bookLinePictures = Map.map (linePicture size) lines'}, Map.union lines' (Map.fromList (concat figs)))
     ds -> Left ds
   where
     env = tikzEnv fonts style size
+    (lines', lineErrors) = foldl' line (Map.empty, []) (concatMap documentPictures (bookDocs book))
+    line (done, es) (body, opts)
+      | Map.member key done = (done, es)
+      | otherwise = case compileInlineTikz env opts body of
+          Left tds -> (done, es <> map tikzDiagnostic tds)
+          Right tf -> (Map.insert key tf done, es)
+      where
+        key = pictureKey body opts
+    tikzDiagnostic d = diagnostic (tdCode d) Error (tdSpan d) (tdMessage d)
     (docs, figs, errors) = unzip3 (snd (mapAccumL doc 1 (bookDocs book)))
     doc k (Document fid bs) = let (k', (bs', fs, es)) = blocks k bs in (k', (Document fid bs', fs, es))
     blocks k bs =
@@ -127,7 +141,7 @@ tikzBook fonts style size book =
       FigureBlock fig@Figure {figSource = FigureTikz bodyLines mOpts} ->
         case compileTikz env mOpts bodyLines of
           Left tds ->
-            let ds = [diagnostic (tdCode d) Error (tdSpan d) (tdMessage d) | d <- tds]
+            let ds = map tikzDiagnostic tds
              in (k, (b, [], ds))
           Right tf ->
             let src = tikzSource k
@@ -148,8 +162,19 @@ tikzBook fonts style size book =
       let (k', rs) = mapAccumL (\j i -> blocks j (itemBlocks i)) k items
        in (k', ([i {itemBlocks = x} | (i, (x, _, _)) <- zip items rs], concat [f | (_, f, _) <- rs], concat [e | (_, _, e) <- rs]))
 
+{- | The size of a picture in a line, in the size of the type of the body:
+whole units of that size, so that what is as tall as the pitch of the
+lines is not taller by a rounding.
+-}
+linePicture :: Sp -> TikzFigure -> LinePicture
+linePicture size tf = LinePicture (part width) (part (height - depth)) (part depth) Nothing Nothing
+  where
+    (width, height, depth) = (sp (tfWidth tf), sp (tfHeight tf), sp (tfBaseline tf))
+    sp pt = round (toRational pt * 65536) :: Integer
+    part n = fromInteger n / fromIntegral (unSp size)
+
 bookHasTikz :: Book -> Bool
-bookHasTikz book = or [any hasTikz (docBlocks d) | d <- bookDocs book]
+bookHasTikz book = or [any hasTikz (docBlocks d) || not (null (documentPictures d)) | d <- bookDocs book]
   where
     hasTikz (Block _ _ _ body) = case body of
       FigureBlock Figure {figSource = FigureTikz {}} -> True
@@ -172,16 +197,31 @@ tikzWebBook provider inp
           fonts <- loaded
           (drawn, tfMap) <- tikzBook fonts (piStyle inp) (pgFontSize geom) book
           let existingUsed = Set.fromList (Map.keys (bookImages book))
-              (_, results) = mapAccumL (rewriteDoc fonts (pgFontSize geom) tfMap) (existingUsed, Map.empty) (bookDocs drawn)
+              (st', results) = mapAccumL (rewriteDoc fonts (pgFontSize geom) tfMap) (existingUsed, Map.empty) (bookDocs drawn)
               (docs', svgsList, svgErrsList) = unzip3 results
               svgs = Map.unions svgsList
               svgErrs = concat svgErrsList
-          case svgErrs of
+              (_, lineSvgs) = mapAccumL (lineImage fonts geom) st' [(key, turned, tf) | (key, tf) <- Map.toList tfMap, not (isTikzSource key), turned <- False : [True | pgVertical geom]]
+              (lineErrs, lineImages) = partitionEithers lineSvgs
+              paths = Map.fromList [((key, turned), path) | (key, turned, path, _) <- lineImages]
+              withImage key p = p {lpImage = Map.lookup (key, False) paths, lpTurned = Map.lookup (key, True) paths}
+          case svgErrs <> lineErrs of
             d : _ -> Left [d]
-            [] -> Right drawn {bookDocs = docs', bookImages = Map.union (bookImages book) svgs}
+            [] ->
+              Right
+                drawn
+                  { bookDocs = docs',
+                    bookImages = Map.unions [bookImages book, svgs, Map.fromList [(path, bytes) | (_, _, path, bytes) <- lineImages]],
+                    bookLinePictures = Map.mapWithKey withImage (bookLinePictures drawn)
+                  }
   where
     book = piBook inp
     style = piStyle inp
+    -- a picture in a line, also turned as a whole in a vertical book (root ADR 0786); its words are on its element
+    lineImage fonts geom st (key, turned, tf) = case tikzFigureSvg fonts style (pgFontSize geom) turned "" tf of
+      Left why -> (st, Left (diagnostic "G08810" Error (pictureSpan key) why))
+      Right bytes -> let (path, _, next) = allocSvgPath st bytes in (next, Right (key, turned, path, bytes))
+    pictureSpan key = fromMaybe (mkSpan (piStyleFile inp) 0 0) (listToMaybe [locSpan l | d <- bookDocs book, (body, opts) <- documentPictures d, pictureKey body opts == key, l <- body])
     rewriteDoc fonts fontSize tfMap st (Document fid bs) =
       let (st', (bs', svgs, errs)) = rewriteBlocks fonts fontSize tfMap st bs
        in (st', (Document fid bs', svgs, errs))
@@ -194,7 +234,7 @@ tikzWebBook provider inp
       FigureBlock fig@Figure {figSource = FigureFile src}
         | isTikzSource src,
           Just tf <- Map.lookup src tfMap ->
-            case tikzFigureSvg fonts style fontSize (figAlt fig) tf of
+            case tikzFigureSvg fonts style fontSize False (figAlt fig) tf of
               Left why -> (st, (b, Map.empty, [diagnostic "G08810" Error sp why]))
               Right bytes ->
                 let (path, _, nextSt) = allocSvgPath st bytes
@@ -340,24 +380,30 @@ tikzFigureMarks fonts style isScreen size (Rect rx ry rw rh) tf
           rendered = map renderItem (tfItems tf)
        in (concatMap fst rendered, concatMap snd rendered)
 
--- | Render a TikzFigure to SVG bytes, outlining text and math glyphs as paths (root ADR 0642).
-tikzFigureSvg :: LoadedFonts -> Style -> Sp -> Text -> TikzFigure -> Either Text ByteString
-tikzFigureSvg fonts style size alt tf = do
+-- | Render a TikzFigure to SVG bytes, outlining text and math glyphs as paths (root ADR 0642), upright or turned a quarter clockwise (root ADR 0786).
+tikzFigureSvg :: LoadedFonts -> Style -> Sp -> Bool -> Text -> TikzFigure -> Either Text ByteString
+tikzFigureSvg fonts style size turned alt tf = do
   itemsSvg <- zipWithM' renderSvgItem [0 :: Int ..] (tfItems tf)
-  let body = T.concat itemsSvg
+  let drawn = T.concat itemsSvg
+      (width, height)
+        | turned = (tfHeight tf, tfWidth tf)
+        | otherwise = (tfWidth tf, tfHeight tf)
+      body
+        | turned = "<g transform=\"translate(" <> fmtD width <> " 0) rotate(90)\">" <> drawn <> "</g>"
+        | otherwise = drawn
       wrapped =
         if T.null alt
           then body
           else "<g><desc>" <> escapeXml alt <> "</desc>" <> body <> "</g>"
       svg =
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\""
-          <> fmtD (tfWidth tf)
+          <> fmtD width
           <> "pt\" height=\""
-          <> fmtD (tfHeight tf)
+          <> fmtD height
           <> "pt\" viewBox=\"0 0 "
-          <> fmtD (tfWidth tf)
+          <> fmtD width
           <> " "
-          <> fmtD (tfHeight tf)
+          <> fmtD height
           <> "\">"
           <> wrapped
           <> "</svg>"

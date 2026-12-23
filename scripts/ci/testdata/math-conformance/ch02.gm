@@ -9,3 +9,5 @@ a &= b + c \\
 d &= e + f
 \end{align}
 ```
+
+図の矢印[math alt="右向きの矢印": \tikz[baseline=-0.5ex]{\draw[->] (0,0) -- (0.5,0);}]と、数式の入った図[math alt="閉区間": \tikz[baseline=(X.base)]{\node[draw, inner sep=1pt] (X) {$[0,1]$};}]を行の中に置く。

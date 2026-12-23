@@ -801,6 +801,8 @@ data LineRec = LineRec
     the line (docs/adr ADR 0182), each with the leaf of its first box (docs/adr
     ADR 0183) and the place of its first box in the source (docs/adr/0267)
     -} lrLinks :: ![(LinkTarget, Maybe Leaf, SrcSpan, Rect)],
+    -- | the pictures of TikZ on the line, on the page, each with its leaf (root ADR 0786)
+    lrPictures :: ![(Leaf, Rect)],
     {- | the underlines and strikethroughs of the line (docs/adr/0270): what
     golem preflight sees of them as rules, the kind, the band and the
     thinnest part, and the swatch of each
@@ -1077,7 +1079,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
       actionOf = \case
         LinkUri u -> Just (P.UriAction u)
         LinkTo d -> P.GoTo <$> Map.lookup d dests
-      (originalStructure, originalLinkContents) = structureTree (plFlowEnv layout) (plUnits layout) figureAttrs (\i -> Map.findWithDefault "" i (plTocNumbers layout))
+      (originalStructure, originalLinkContents) = structureTree (plFlowEnv layout) (plUnits layout) figureAttrs pictureAttrs (\i -> Map.findWithDefault "" i (plTocNumbers layout))
       linkOfLeaf = linksOfLeaves originalStructure
       affectedAnnotations = Set.fromList [aid | leaf <- Set.toList affectedLeaves, Just aid <- [Map.lookup leaf linkOfLeaf]]
       safeAnnotation aid = Set.notMember aid affectedAnnotations
@@ -1110,7 +1112,11 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
       space of its page, and its placement (docs/adr ADR 0183) -}
       origin = P.frameOrigin (piMarks inp) bleed (pw, ph)
       figureBoxes = Map.fromListWith (\_ old -> old) [(pfUnit (dfFigure f), dfClipped f) | pd <- drawn, f <- pdImages pd]
-      figureAttrs i = [P.Attribute "Layout" [("BBox", P.rectObj (r {rectX = rectX r + origin, rectY = rectY r + origin})), ("Placement", P.OName "Block")] | Just r <- [Map.lookup i figureBoxes]]
+      figureAttrs i = [P.Attribute "Layout" [("BBox", boxOnPage r), ("Placement", P.OName "Block")] | Just r <- [Map.lookup i figureBoxes]]
+      -- the pictures in the lines, by their leaves (root ADR 0786)
+      pictureBoxes = Map.fromListWith (\_ old -> old) [(P.LeafId (site <> [k]), r) | pd <- drawn, (rec, _) <- pdLines pd, (Leaf site k, r) <- lrPictures rec]
+      pictureAttrs leaf = [P.Attribute "Layout" [("BBox", boxOnPage r)] | Just r <- [Map.lookup leaf pictureBoxes]]
+      boxOnPage r = P.rectObj (r {rectX = rectX r + origin, rectY = rectY r + origin})
       {- each glyph once per font, with the text of its cluster; a whole
       cluster wins, then the first drawn (golem-driver ADR 0030),
       each glyph drawn only after the first of its cluster embedded too (root ADR 0673),
@@ -1430,6 +1436,18 @@ ref ix v = P.FontRef (2 * ix + (if v then 1 else 0))
 -- | Marks and glyph uses of an inline math piece or display row (root ADR 0640, root ADR 0643, root ADR 0761).
 inlineMathAt :: DrawEnv -> Look -> Bool -> (Sp, Sp) -> Maybe MathBox -> ([P.Mark], [RunGlyph])
 inlineMathAt env look vertical (ox, oy) mb = case (mb, mathFontOf fonts (lkFace look)) of
+  -- a picture of TikZ, from its drawing (root ADR 0786)
+  (Just picture@(MathBoxPicture key _ _ _), _)
+    | Just tf <- Map.lookup key (deTikz env) ->
+        let r = pictureRect vertical look (ox, oy) picture
+            draw at = tikzFigureMarks fonts (piStyle (deInput env)) (deScreen env) (pgFontSize (deGeom env)) at tf
+            -- a rectangle of the picture before the turn, on the page
+            turned (Rect x y w h) = Rect (rectX r + y) (rectY r + rectH r - x - w) h w
+            whole turn (f, g, t, at) = (f, g, t, ClusterWhole, RegularGlyph, turn at)
+         in if vertical
+              then let (marks, uses) = draw (Rect 0 0 (rectH r) (rectW r)) in ([P.Turned P.TurnedRight r marks], map (whole turned) uses)
+              else map (whole id) <$> draw r
+    | otherwise -> ([], [])
   (Just mathPayload, Just mf) ->
     let box = inlineMathBoxOf mf mathPayload
         size = lkSize look
@@ -1437,7 +1455,7 @@ inlineMathAt env look vertical (ox, oy) mb = case (mb, mathFontOf fonts (lkFace 
         h = toSp size (ML.bH box)
         d = toSp size (ML.bD box)
         shift = lkBaselineShift look
-        baselineX = ox + shift - Sp (unSp (size * 3) `div` 10)
+        baselineX = mathBaselineX look ox
         (marks, uses) = mathMarks fonts size (if vertical then (0, d) else (ox, oy + shift)) box
         missingUses =
           [ (ref (ML.mfFace mf) False, 0, T.singleton c, ClusterWhole, RegularGlyph, Rect ox oy size size)
@@ -2125,7 +2143,7 @@ entry :: DrawEnv -> Text -> SrcSpan -> Rect -> Sp -> SetLine -> (LineRec, ([P.Co
 entry env kind sp ta cross = entryAt env kind sp (lineStart env ta cross)
 
 entryAt :: DrawEnv -> Text -> SrcSpan -> (Sp, Sp) -> SetLine -> (LineRec, ([P.Content], [GlyphUse]))
-entryAt env kind sp start sl = (LineRec kind sp (lineFace env start sl) (overfullOf sp sl) (map fst (codeBackgrounds env start sl)) (linkRects env start sl) (decorationRecords env start sl) (overfullInRange sl) Nothing V.RuleInPage False, drawLineAt env start sl)
+entryAt env kind sp start sl = (LineRec kind sp (lineFace env start sl) (overfullOf sp sl) (map fst (codeBackgrounds env start sl)) (linkRects env start sl) (pictureRects env start sl) (decorationRecords env start sl) (overfullInRange sl) Nothing V.RuleInPage False, drawLineAt env start sl)
 
 -- | The underlines and strikethroughs of a line as golem preflight sees them (docs/adr/0270).
 decorationRecords :: DrawEnv -> (Sp, Sp) -> SetLine -> [(Text, Rect, Sp, Maybe P.Swatch)]
@@ -2321,6 +2339,35 @@ linkRects env start sl =
            in [(off + pos, width, lkLink lk, rubyBaseLeaf (bcLeaf c) lk, snd (bcSource c), if isJust (lkLink (bcLook c)) then Nothing else Just (rubyBaseLeaf (bcLeaf c) lk)) | (lk, pos, width) <- zip3 looks (rpBase rp) advances]
       | otherwise = [(off, w, lkLink (bcLook c), bcLeaf c, snd (bcSource c), Nothing)]
     vertical = pgVertical (deGeom env)
+
+-- | The boxes of the pictures of TikZ on a line, each with its leaf (root ADR 0786).
+pictureRects :: DrawEnv -> (Sp, Sp) -> SetLine -> [(Leaf, Rect)]
+pictureRects env (x0, y0) sl =
+  [ (bcLeaf c, pictureRect vertical (bcLook c) (if vertical then (x0, y0 - at) else (x0 + at, y0)) mb)
+  | (Box _ c, off) <- placeLine (slLine sl),
+    let at = off + slIndent sl,
+    Just mb@MathBoxPicture {} <- [bcMath c]
+  ]
+  where
+    vertical = pgVertical (deGeom env)
+
+{- | Where a box of math of a look goes from its point on the line: on the
+baseline, or turned in a vertical line, its baseline 0.3 em past the
+middle (root ADR 0640).
+-}
+pictureRect :: Bool -> Look -> (Sp, Sp) -> MathBox -> Rect
+pictureRect vertical look (ox, oy) = \case
+  MathBoxPicture _ w0 h0 d0
+    | vertical -> Rect (mathBaselineX look ox - d) (oy - w) (h + d) w
+    | otherwise -> Rect ox (oy + lkBaselineShift look - d) w (h + d)
+    where
+      (w, h, d) = (at w0, at h0, at d0)
+      at = toSp (lkSize look)
+  _ -> Rect ox oy 0 0
+
+-- | The baseline of math turned in a vertical line, from the middle of the line.
+mathBaselineX :: Look -> Sp -> Sp
+mathBaselineX look ox = ox + lkBaselineShift look - Sp (unSp (lkSize look * 3) `div` 10)
 
 -- the face of a line: from its first box to the end of its last, the height of its size
 lineFace :: DrawEnv -> (Sp, Sp) -> SetLine -> Maybe Rect
@@ -2621,8 +2668,9 @@ drawLineAt env (x0, y0) sl =
                     | otherwise = runAtU env (whoBefore i) small vertical rotated 0 pt m
                in (Nothing, ([(Nothing, [P.Saved (colour : fst r)])], snd r))
         _ -> (Nothing, ([], []))
-      -- The default wrap shape and the concealment rectangle draw without glyphs.
+      -- The default wrap shape, the concealment rectangle and a picture of TikZ draw without glyphs.
       hasShapeMark j = \case
+        Box _ BoxContent {bcMath = Just MathBoxPicture {}} -> True
         Box _ c -> boxKind c == KindHide
         Penalty hw _ (WrapMark m) -> j == lastIx && hw > 0 && m == shapedWrapMark
         Glue {itemKind = kind} -> isJust (outlinedSpaceCount kind)
@@ -2688,7 +2736,7 @@ textAt env kind anchor name txt =
       horizontal = env {deGeom = (deGeom env) {pgVertical = False}}
       start = (x0 - pad, anY anchor)
       (backs, unders, strikes) = decorationMarks horizontal start line
-      record = LineRec kind styleSpan (Just face) Nothing (map fst (codeBackgrounds horizontal start line)) [] (decorationRecords horizontal start line) OverflowText Nothing V.RuleInPage False
+      record = LineRec kind styleSpan (Just face) Nothing (map fst (codeBackgrounds horizontal start line)) [] [] (decorationRecords horizontal start line) OverflowText Nothing V.RuleInPage False
       drawn = mconcat [runAtU env (source, V.PartBase, styleSpan, Nothing) look False False 0 (x0 + o, anY anchor) t | (o, t) <- runs]
    in (record, first (\marks -> [P.Artifact P.Pagination (backs <> unders <> paint marks <> strikes)]) drawn)
   where
@@ -2852,7 +2900,7 @@ drawColumn env p =
               (paper, area) = turnedFrame geom t pageTa pf
               imageR = imageRect geom paper area 0 pf
               captions = [entry env "キャプションの行" (pfSpan pf) area (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (pfCaptionStart pf + ptIndent pl') [] [] Nothing 0) | pl' <- pfCaption pf]
-              onPage (rec, (_, uses)) = (rec {lrRect = P.turnRect t pageTa <$> lrRect rec, lrLinks = [(lt, lf, sp, P.turnRect t pageTa r) | (lt, lf, sp, r) <- lrLinks rec]}, ([], uses))
+              onPage (rec, (_, uses)) = (rec {lrRect = P.turnRect t pageTa <$> lrRect rec, lrLinks = [(lt, lf, sp, P.turnRect t pageTa r) | (lt, lf, sp, r) <- lrLinks rec], lrPictures = [(lf, P.turnRect t pageTa r) | (lf, r) <- lrPictures rec]}, ([], uses))
               (figM, figU) = figureMarkWithUses env fid imageR pf
            in (P.Moved (P.MoveTurn t pageTa) (figM : concatMap (fst . snd) captions), DrawnFigure (P.turnRect t pageTa imageR) (P.turnRect t pageTa imageR) pf, map onPage captions, figU)
         | (_, SPageFigure fid) <- poSlots p,

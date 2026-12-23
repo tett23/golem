@@ -27,7 +27,7 @@ import Golem.Parser.CST
 import Golem.Parser.Convert (convert)
 import Golem.Parser.Generated qualified as G
 import Golem.Parser.Lower (concealedSpans, lower, lowerWithin)
-import Golem.Parser.Math (MathFault (..), blankTeX, mathFault, mathTeX, oneLineTeX)
+import Golem.Parser.Math (MathFault (..), blankTeX, mathContent, mathTeX, oneLineTeX)
 import Golem.Parser.Options
 import Golem.Parser.Read (readSource)
 import Golem.Syntax
@@ -275,8 +275,8 @@ readCaptions opts fid src (File f bs) = File f <$$> blocks bs
     utf8Length = BS.length . TE.encodeUtf8
 
 {- | The checks of the formulas in the text (root ADR 0784): one that does
-not close, is empty, draws with TikZ or has square brackets that do not
-pair, and one before a bare ] of the same inlines, which nothing opens.
+not close, is empty, has a picture of TikZ beside something else or without
+its end (root ADR 0786) or has square brackets that do not pair, and one before a bare ] of the same inlines, which nothing opens.
 Where a plugin declares $ or $$ (root ADR 0785), also one that does not
 close; the brackets of a formula between two of them say nothing.
 -}
@@ -288,11 +288,12 @@ mathDiagnostics fid root = map snd own <> dollars 0 root <> [bare m at | (m, at)
       Nothing -> Just (unpaired (mkSpan fid start (start + sum (map elementWidth (takeThrough isColon (nodeChildren n))))))
       Just tex ->
         let sp = mkSpan fid start (start + nodeWidth n)
-         in case mathFault (not (delimited n)) tex of
-              Just MathEmpty -> Just (diagnostic "G02801" Error sp "空の数式です")
-              Just MathTikz -> Just (diagnostic "G02823" Error sp "TikZ の図は行の中に書けません。@math を付けた tikz のコードブロックに書きます")
-              Just MathBracket -> Just (unpaired sp)
-              Nothing -> Nothing
+         in case mathContent (not (delimited n)) tex of
+              Left MathEmpty -> Just (diagnostic "G02801" Error sp "空の数式です")
+              Left MathMixed -> Just (diagnostic "G02823" Error sp "TikZ の図は式やほかの図と混ぜて書けません。[math alt=\"…\": 図] に図を一つだけ書きます")
+              Left MathOpenPicture -> Just (diagnostic "G08810" Error sp "TikZ の図が終わっていません。図は ;、}、\\end{…} のどれかで終わります")
+              Left MathBracket -> Just (unpaired sp)
+              Right _ -> Nothing
     delimited n = KDollar `elem` [tokKind t | ElemToken t <- nodeChildren n]
     -- a $ or $$ outside a formula, and an empty formula between two $$ on one line
     dollars start n =

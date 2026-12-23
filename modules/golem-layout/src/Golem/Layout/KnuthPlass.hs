@@ -120,6 +120,8 @@ data MathBox
   | MathBoxPhantom !Text
   | MathBoxNumber !Text !Text
   | MathBoxPiece !Int !MathExpr
+  | -- | a picture of TikZ by its name, with its width, height and depth in the size of the type (root ADR 0786)
+    MathBoxPicture !Text !Rational !Rational !Rational
   deriving stock (Eq, Show)
 
 -- | The text of a math box: one object replacement character (root ADR 0761).

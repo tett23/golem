@@ -72,6 +72,9 @@ tests =
         newlineCodes "This [math: a\nb] is\n" @?= []
         newlineCodes "This [math: a] is\nEnglish\n" @?= ["G05001"]
         numberSpans "式 [math: a\n1. b]\n" @?= [],
+      testCase "root ADR 0786: the source of a picture is not text of G05001 and G05101" $ do
+        newlineCodes "This [math alt=\"x\": \\tikz\n\\fill (0,0);] is\n" @?= []
+        numberSpans "図 [math alt=\"x\": \\tikz\n1. b;]\n" @?= [],
       testCase "G05001 sees through indentation of continuation lines but not commands" $ do
         newlineCodes "- word\n  word\n" @?= ["G05001"]
         newlineCodes "[strong: a]\n[strong: b]\n" @?= [],

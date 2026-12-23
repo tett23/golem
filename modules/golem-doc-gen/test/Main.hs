@@ -74,6 +74,7 @@ data InlineKind
   | KBoxed
   | KMathInline
   | KDisplayMath
+  | KTikzInline
   | KChannelItem
   | KLink
   | KLang
@@ -143,6 +144,7 @@ inlineKind = \case
   Boxed {} -> KBoxed
   MathInline {} -> KMathInline
   DisplayMath {} -> KDisplayMath
+  TikzInline {} -> KTikzInline
   ChannelItem {} -> KChannelItem
   Link {} -> KLink
   Lang {} -> KLang
@@ -213,6 +215,7 @@ kinds = foldMap block . docBlocks
       Boxed _ _ is -> inlines is
       MathInline {} -> mempty
       DisplayMath {} -> mempty
+      TikzInline {} -> mempty
       Fill {} -> mempty
       Text {} -> mempty
       Tcy {} -> mempty

@@ -139,7 +139,17 @@ invalidDocumentTests =
                 Left (InvalidNodes (_ : _)) -> pure ()
                 other -> assertFailure ("not rejected by Validate: " <> show other)
           )
-          [Heading 1 noHeadingAttrs [formula], Paragraph Nothing [CharStyle at "strong" [formula]]]
+          [Heading 1 noHeadingAttrs [formula], Paragraph Nothing [CharStyle at "strong" [formula]]],
+      testCase "root ADR 0786 I12: a filter returns a picture in a line, in a heading and in a character style too" $ do
+        let at = mkSpan (FileId 1) 10 20
+            picture = TikzInline at "丸" [LocatedText (mkSpan (FileId 1) 12 14) "\\fill", LocatedText (mkSpan (FileId 1) 14 18) "(0,0);"] (Just (LocatedText (mkSpan (FileId 1) 11 12) "scale=2"))
+        mapM_
+          ( \body -> do
+              let out = Document (FileId 1) [Block at Nothing Nothing body]
+              p <- answering (cbor (TList [documentTerm out, TList []]))
+              applyFilter p "upper" (mkSpan (FileId 0) 3 3) originDoc @?= Right (out, [])
+          )
+          [Paragraph Nothing [Text at "前", picture], Heading 1 noHeadingAttrs [picture], Paragraph Nothing [CharStyle at "strong" [picture]]]
     ]
 
 originDoc :: Document

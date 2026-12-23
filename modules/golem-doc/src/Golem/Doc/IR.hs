@@ -735,6 +735,8 @@ data InlineF r
     MathInline !SrcSpan !Text !MathExpr
   | -- | a displayed formula inside a paragraph, with its label, only between the inlines at the top of a paragraph or a theorem paragraph (root ADR 0783)
     DisplayMath !SrcSpan !(Maybe Text) !MathBlockBody
+  | -- | a picture of TikZ in the line: its alternate text, the lines of its body and its options (root ADR 0786)
+    TikzInline !SrcSpan !Text ![LocatedText] !(Maybe LocatedText)
   | -- | an item of a channel of a plugin (golem-doc ADR 0007)
     ChannelItem !SrcSpan !ChannelItem
   | -- | a link to an external URL, as written (docs/adr ADR 0182)
@@ -1114,6 +1116,7 @@ noRuby = \case
   Boxed s b xs -> Boxed s b <$> traverse noRuby xs
   MathInline s src expr -> Just (MathInline s src expr)
   DisplayMath s lbl m -> Just (DisplayMath s lbl m)
+  TikzInline s alt body opts -> Just (TikzInline s alt body opts)
   ChannelItem s c -> Just (ChannelItem s c)
   Link s u xs -> Link s u <$> traverse noRuby xs
   Lang s l xs -> Lang s l <$> traverse noRuby xs

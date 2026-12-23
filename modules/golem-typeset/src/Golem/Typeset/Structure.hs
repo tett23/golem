@@ -43,11 +43,12 @@ data Node
 table of contents, the index and so on), each unit an element of its
 kind, the Notes after their marks. @figureAttrs@ gives the attributes of
 the Figure of each figure by its unit (its BBox, from the drawing),
+@pictureAttrs@ those of each picture in a line by its leaf,
 @tocNumber the page number of each entry of the table of contents by its
 unit, as set (docs/adr/0267).
 -}
-structureTree :: FlowEnv -> [(Int, Unit)] -> (Int -> [P.Attribute]) -> (Int -> T.Text) -> (P.StructElem, Map P.AnnotId T.Text)
-structureTree fe units figureAttrs tocNumber =
+structureTree :: FlowEnv -> [(Int, Unit)] -> (Int -> [P.Attribute]) -> (P.LeafId -> [P.Attribute]) -> (Int -> T.Text) -> (P.StructElem, Map P.AnnotId T.Text)
+structureTree fe units figureAttrs pictureAttrs tocNumber =
   let body = [(uFrames u, n) | (i, u) <- units, not (isEndNote u), n <- unitNodes i u]
       kids = concatMap nodeKids (build body)
       root = (P.structElem P.SDocument kids) {P.seAttrs = [P.Attribute "Layout" [("WritingMode", P.OName "TbRl")] | pgVertical geom]}
@@ -78,6 +79,8 @@ structureTree fe units figureAttrs tocNumber =
       NodeElem (RoleAlt alt) ns -> P.KidElem ((P.structElem P.SSpan [toKid (site, m) | m <- ns]) {P.seAlt = Just alt})
       NodeElem RoleStrikethrough ns -> P.KidElem (decorated "LineThrough" [toKid (site, m) | m <- ns])
       NodeElem (RoleFormula alt) ns -> P.KidElem ((P.structElem P.SFormula [toKid (site, m) | m <- ns]) {P.seAlt = Just alt})
+      -- a picture in the line: a Figure with its box (root ADR 0786)
+      NodeElem (RolePicture alt) ns -> P.KidElem ((P.structElem P.SFigure [toKid (site, m) | m <- ns]) {P.seAlt = Just alt, P.seAttrs = concat [pictureAttrs (P.LeafId (site <> [k])) | NodeLeaf k <- ns]})
       NodeElem role ns -> P.KidElem (P.structElem (roleType role) [toKid (site, m) | m <- ns])
       NodeNote sp k num nbody -> P.KidElem (noteElem sp k num nbody)
       NodeSidenote sp num snBody -> P.KidElem (sidenoteElem sp num (concat snBody))
@@ -111,6 +114,7 @@ structureTree fe units figureAttrs tocNumber =
       RoleHide -> P.SFigure
       RoleAlt _ -> P.SSpan
       RoleFormula _ -> P.SFormula
+      RolePicture _ -> P.SFigure
     decorated kind kids = (P.structElem P.SSpan kids) {P.seAttrs = [P.Attribute "Layout" [("TextDecorationType", P.OName kind)]]}
     -- a Note: the mark (Lbl), then the body (P)
     noteFrom kids = case kids of

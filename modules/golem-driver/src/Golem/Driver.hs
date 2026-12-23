@@ -161,7 +161,7 @@ import Golem.Typeset
 import Golem.Typeset.Draw (prepareGalleyPdfWithCache)
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes, webInlineGlyphs)
-import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText)
+import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText, tikzHasMath)
 import Golem.Typeset.Galley (GalleyTicket (..))
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing, svgProblemMessages)
 import Golem.Typeset.TextArt (textArtWebBook)
@@ -1224,6 +1224,7 @@ staticBookDiagnostics selected project style styleSource overrides
       A.BlockCommand (A.Located _ "caption") args _ _ -> or [isMathInline i | A.Located _ (A.Positional (A.CommandArg i)) <- args]
       _ -> False
     isMathInline (A.Located _ (A.MathInline _)) = True
+    isMathInline (A.Located _ (A.TikzInline _ body _)) = tikzHasMath (map A.locValue body)
     isMathInline _ = False
     numbers
       | web && stNotesNumbering style == NumberPerPage = maybe [] ((: []) . pageNumberingAt) (firstNote blocks)
@@ -1715,7 +1716,9 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
       let originalSite = renderXhtml config ft artBook
       (colored, ds) <- recolorWebFigures opts (evStyle e) artBook originalSite
       if null ds then (,ds) <$> readWebImages opts colored else pure (colored, ds)
-  let siteFor t hcfg = (if t == TargetHtml then renderHtml else renderXhtml) hcfg ft webBook
+  let siteFor t hcfg = (if t == TargetHtml then renderHtml else renderXhtml) hcfg ft (booked hcfg)
+      -- the pictures in the lines turned with the pages (root ADR 0786)
+      booked hcfg = withPictureDirection (hcVertical hcfg) webBook
       sites = [(t, (cfg, siteFor t cfg)) | (t, cfg) <- configs]
       web t writeSite =
         case lookup t sites of
@@ -1724,7 +1727,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
             let ds = siteDiagnostics site
             if not (any isError ds) && null webDiags
               then do
-                (written, writeDiags, pdf) <- writeSite hcfg ft webBook site
+                (written, writeDiags, pdf) <- writeSite hcfg ft (booked hcfg) site
                 pure (written, ds <> writeDiags, pdf)
               else cleanDir (root </> targetOutputDir t) >> pure ([], ds, Nothing)
       write pdfApproval = \case
@@ -1732,7 +1735,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
         TargetEpub -> observeSpan obs PhaseTarget [TTargetEpub] (web TargetEpub (writeEpubTarget root opts (eFor TargetEpub)))
         TargetText -> observeSpan obs PhaseTarget [TTargetText] (writeTextTarget root (optProfile opts == Dev) e bib ft book)
         TargetMarkdown
-          | null webDiags -> writeMarkdownTarget root opts e bib ft webBook
+          | null webDiags -> writeMarkdownTarget root opts e bib ft (withPictureDirection False webBook)
           | otherwise -> cleanDir (root </> targetOutputDir TargetMarkdown) >> pure ([], [], Nothing)
         -- one layout for the PDF for print and the PDF for the screen (root ADR 0431)
         TargetPdf -> observeSpan obs PhaseTarget (if TargetPdfScreen `elem` targets then [TTargetPdf, TTargetPdfScreen] else [TTargetPdf]) (writePdfTarget root pdfApproval (sharedWithNamed (optMarks opts)) inMemory True (TargetPdfScreen `elem` targets) opts (eFor TargetPdf) diagFid book bib)
@@ -2183,7 +2186,7 @@ writeMarkdownTarget root opts e bib ft book = do
   let style = evStyle e
       dir = root </> targetOutputDir TargetMarkdown
       aliases = imageAliases book
-      imagePath f = let source = webSource f in T.unpack (webOutput (Map.findWithDefault source source aliases))
+      imagePath source = T.unpack (webOutput (Map.findWithDefault source source aliases))
       cfg = MarkdownConfig (mdLanguage (manifestMetadata (projectManifest (evProject e)))) (optProfile opts == Dev) (stTableCaption style == CaptionBelow) bib imagePath
       pages = renderMarkdown cfg ft book
   cleanDir dir

@@ -76,7 +76,8 @@ bookWithFormat pieces =
       bookTitleFormats = Map.singleton (FileId 0, Nothing) pieces,
       bookTheoremNameStyles = Map.empty,
       bookImages = Map.empty,
-      bookDrawings = Map.empty
+      bookDrawings = Map.empty,
+      bookLinePictures = Map.empty
     }
 
 genFeatureToken :: Gen Text

@@ -109,7 +109,7 @@ data SyntaxKind
   | NDefNew
   | NTableCell
   | NInlineCommand
-  | -- | a formula in the text, [math: …] (root ADR 0784) or $…$ (root ADR 0785)
+  | -- | a formula in the text, [math: …] (root ADR 0784) or $…$ (root ADR 0785), or a picture of TikZ in it (root ADR 0786)
     NMath
   | -- | a formula of its own lines between $$ (root ADR 0785)
     NDisplayMath

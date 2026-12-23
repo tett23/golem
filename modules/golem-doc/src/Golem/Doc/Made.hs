@@ -10,6 +10,8 @@ module Golem.Doc.Made
   ( traverseSpans,
     traverseNodes,
     documentTexts,
+    documentPictures,
+    pictureKey,
     inlineTexts,
     traverseInlineSpans,
     withoutOrigins,
@@ -25,6 +27,7 @@ import Data.Functor.Const (Const (..))
 import Data.Functor.Identity (Identity (..))
 import Data.IntMap.Strict qualified as IntMap
 import Data.Text (Text)
+import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Syntax.Span
 
@@ -38,7 +41,27 @@ traverseSpans f = traverseNodes f (const . f)
 
 -- | 'traverseSpans' with the spans of the texts given with their texts.
 traverseNodes :: (Applicative f) => (SrcSpan -> f SrcSpan) -> (SrcSpan -> Text -> f SrcSpan) -> Document -> f Document
-traverseNodes f g (Document file bs) = Document file <$> traverse (blockT f g) bs
+traverseNodes f g = traverseWith (Visit f g (\s _ _ -> f s))
+
+-- | What is done at the span of each node: of a text and of a picture of TikZ in a line, with what they hold.
+data Visit f = Visit
+  { viNode :: SrcSpan -> f SrcSpan,
+    viText :: SrcSpan -> Text -> f SrcSpan,
+    viPicture :: SrcSpan -> [LocatedText] -> Maybe LocatedText -> f SrcSpan
+  }
+
+traverseWith :: (Applicative f) => Visit f -> Document -> f Document
+traverseWith visit (Document file bs) = Document file <$> traverse (blockT visit) bs
+
+-- | The bodies and the options of the pictures of TikZ in the lines of a document, in order (root ADR 0786).
+documentPictures :: Document -> [([LocatedText], Maybe LocatedText)]
+documentPictures = getConst . traverseWith (Visit (\_ -> Const []) (\_ _ -> Const []) (\_ body opts -> Const [(body, opts)]))
+
+{- | The name of a picture of TikZ in a line by what it is drawn from (root
+ADR 0786): two pictures of one body and the same options are one drawing.
+-}
+pictureKey :: [LocatedText] -> Maybe LocatedText -> Text
+pictureKey body opts = "golem-inline-tikz:" <> T.intercalate "\n" (map locText body) <> maybe "" (("\0" <>) . locText) opts
 
 -- | The texts of a document with their spans, in order.
 documentTexts :: Document -> [(SrcSpan, Text)]
@@ -46,13 +69,13 @@ documentTexts = getConst . traverseNodes (\_ -> Const []) (\s t -> Const [(s, t)
 
 -- | The texts of inlines with their spans, in order.
 inlineTexts :: InlineF r -> [(SrcSpan, Text)]
-inlineTexts = getConst . inlineT (\_ -> Const []) (\s t -> Const [(s, t)])
+inlineTexts = getConst . inlineT (Visit (\_ -> Const []) (\s t -> Const [(s, t)]) (\_ _ _ -> Const []))
 
-blockT :: (Applicative f) => (SrcSpan -> f SrcSpan) -> (SrcSpan -> Text -> f SrcSpan) -> Block -> f Block
-blockT f g (Block sp lbl lang body) = (\sp' body' -> Block sp' lbl lang body') <$> f sp <*> bodyT body
+blockT :: (Applicative f) => Visit f -> Block -> f Block
+blockT visit@Visit {viNode = f} (Block sp lbl lang body) = (\sp' body' -> Block sp' lbl lang body') <$> f sp <*> bodyT body
   where
-    inls = traverse (inlineT f g)
-    blocks = traverse (blockT f g)
+    inls = traverse (inlineT visit)
+    blocks = traverse (blockT visit)
     bodyT = \case
       Paragraph st is -> Paragraph st <$> inls is
       Heading lv a is -> (\toc is' -> Heading lv a {haTocTitle = toc} is') <$> traverse inls (haTocTitle a) <*> inls is
@@ -73,10 +96,10 @@ blockT f g (Block sp lbl lang body) = (\sp' body' -> Block sp' lbl lang body') <
       other -> pure other
     item (ListItem n held) = ListItem n <$> blocks held
 
-inlineT :: (Applicative f) => (SrcSpan -> f SrcSpan) -> (SrcSpan -> Text -> f SrcSpan) -> InlineF r -> f (InlineF r)
-inlineT f g = \case
-  Text s t -> (`Text` t) <$> g s t
-  Ruby s r a -> (\s' base -> Ruby s' r a {raBase = base}) <$> f s <*> traverse (inlineT f g) (raBase a)
+inlineT :: (Applicative f) => Visit f -> InlineF r -> f (InlineF r)
+inlineT visit@Visit {viNode = f} = \case
+  Text s t -> (`Text` t) <$> viText visit s t
+  Ruby s r a -> (\s' base -> Ruby s' r a {raBase = base}) <$> f s <*> traverse (inlineT visit) (raBase a)
   Kenten s k xs -> Kenten <$> f s <*> pure k <*> inls xs
   Color s c xs -> Color <$> f s <*> pure c <*> inls xs
   CharStyle s c xs -> CharStyle <$> f s <*> pure c <*> inls xs
@@ -86,9 +109,9 @@ inlineT f g = \case
   Number s q st -> (\s' -> Number s' q st) <$> f s
   Ref s k l -> (\s' -> Ref s' k l) <$> f s
   Deferred s e -> (`Deferred` e) <$> f s
-  Note s n l bs -> (\s' bs' -> Note s' n l bs') <$> f s <*> traverse (blockT f g) bs
-  Sidenote s n l bs -> (\s' bs' -> Sidenote s' n l bs') <$> f s <*> traverse (blockT f g) bs
-  Endnote s n l bs -> (\s' bs' -> Endnote s' n l bs') <$> f s <*> traverse (blockT f g) bs
+  Note s n l bs -> (\s' bs' -> Note s' n l bs') <$> f s <*> traverse (blockT visit) bs
+  Sidenote s n l bs -> (\s' bs' -> Sidenote s' n l bs') <$> f s <*> traverse (blockT visit) bs
+  Endnote s n l bs -> (\s' bs' -> Endnote s' n l bs') <$> f s <*> traverse (blockT visit) bs
   IndexMark s e -> (`IndexMark` e) <$> f s
   Cite s items -> Cite <$> f s <*> traverse item items
   ProofComment s t -> (`ProofComment` t) <$> f s
@@ -116,6 +139,7 @@ inlineT f g = \case
   HideInline s w -> (`HideInline` w) <$> f s
   MathInline s src expr -> (\s' -> MathInline s' src expr) <$> f s
   DisplayMath s lbl m -> (\s' -> DisplayMath s' lbl m) <$> f s
+  TikzInline s alt body opts -> (\s' -> TikzInline s' alt body opts) <$> viPicture visit s body opts
   ChannelItem s c -> (\s' body -> ChannelItem s' c {ciBody = body}) <$> f s <*> inls (ciBody c)
   Link s u xs -> Link <$> f s <*> pure u <*> inls xs
   Lang s l xs -> Lang <$> f s <*> pure l <*> inls xs
@@ -124,14 +148,14 @@ inlineT f g = \case
   JoinLeft s -> JoinLeft <$> f s
   JoinUp s -> JoinUp <$> f s
   where
-    inls = traverse (inlineT f g)
+    inls = traverse (inlineT visit)
     item = \case
       CiteItem k l p q -> CiteItem k l <$> inls p <*> inls q
       CiteYearItem k l p q -> CiteYearItem k l <$> inls p <*> inls q
 
 -- | 'traverseSpans' over one inline.
 traverseInlineSpans :: (Applicative f) => (SrcSpan -> f SrcSpan) -> InlineF r -> f (InlineF r)
-traverseInlineSpans f = inlineT f (const . f)
+traverseInlineSpans f = inlineT (Visit f (const . f) (\s _ _ -> f s))
 
 {- | The document without the tables of the origins of its texts (root ADR
 0609), which no output has.

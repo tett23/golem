@@ -52,7 +52,7 @@ import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, isNothing, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, mapMaybe)
 import Data.Ratio (denominator, numerator)
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -66,6 +66,7 @@ import Golem.Color qualified as Color
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.FigureWidth (FigureWidth (..), parseCaptionGap, parseFigureWidth)
 import Golem.Doc.IR
+import Golem.Doc.Made (pictureKey)
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
 import Golem.Html.Markup (AttrValue (..), Node (..), Syntax (..), plainAttr)
 import Golem.Html.Markup qualified as M
@@ -512,6 +513,8 @@ data Ctx = Ctx
     -- | only top-level paragraphs receive drop caps (root ADR 0465)
     cDropAllowed :: Bool,
     cImageAliases :: Map Text Text,
+    -- | a picture in a line is its words, as in the table of contents (root ADR 0786)
+    cPictureWords :: Bool,
     cInlineFont :: InlineFont,
     {- | each RGI emoji cluster of the text is in a span of the class emoji:
     in a vertical book, outside code (root ADR 0621)
@@ -636,7 +639,9 @@ webOutput source = fromMaybe source (pluginImageOutput source)
 imageAliases :: Book -> Map Text Text
 imageAliases book = snd (foldl' add (Map.empty, Map.empty) sources)
   where
-    sources = [s | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs, let s = webSource f, not (T.null s)]
+    sources =
+      [s | Document _ bs <- bookDocs book, Block _ _ _ (FigureBlock f) <- allFigures bs, let s = webSource f, not (T.null s)]
+        <> concat [catMaybes [lpImage p, lpTurned p] | p <- Map.elems (bookLinePictures book)]
     add maps@(hashes, aliases) source
       | Map.member source aliases = maps
       | Just bytes <- Map.lookup source (bookImages book) =
@@ -646,9 +651,11 @@ imageAliases book = snd (foldl' add (Map.empty, Map.empty) sources)
       | otherwise = (hashes, Map.insert source source aliases)
 
 imagePath :: Ctx -> Figure -> FilePath
-imagePath c f = T.unpack (webOutput (Map.findWithDefault source source (cImageAliases c)))
-  where
-    source = webSource f
+imagePath c = imageOutput c . webSource
+
+-- | Where the image of a source is written.
+imageOutput :: Ctx -> Text -> FilePath
+imageOutput c source = T.unpack (webOutput (Map.findWithDefault source source (cImageAliases c)))
 
 fontOut :: FilePath -> FilePath
 fontOut p = "fonts" </> takeFileName p
@@ -710,7 +717,7 @@ page aliases cfg ft book pageBreaks notes endnotes docIndex (Document fid bs) =
       local = Map.lookup fid (hcLocalStyles cfg)
       anonymous = Map.union (Map.findWithDefault Map.empty fid (hcLocalAnonymousStyles cfg)) (hcAnonymousStyles cfg)
       numbered = Map.fromList [(r, (n, Map.lookup r anonymous)) | (r, n) <- Map.toList (anonymousStyleNumbers book)]
-      c = Ctx cfg ft book here (maybe id (Map.union . hlParaStyles) local (hcParaStyles cfg)) numbered 0 notes endnotes (citeIds book) (maybe id (Map.union . hlCharStyles) local (hcCharStyles cfg)) False Nothing pageBreaks docIndex True aliases (defaultInlineFont {ifLanguage = Just (hcLanguage cfg)}) (hcVertical cfg)
+      c = Ctx cfg ft book here (maybe id (Map.union . hlParaStyles) local (hcParaStyles cfg)) numbered 0 notes endnotes (citeIds book) (maybe id (Map.union . hlCharStyles) local (hcCharStyles cfg)) False Nothing pageBreaks docIndex True aliases False (defaultInlineFont {ifLanguage = Just (hcLanguage cfg)}) (hcVertical cfg)
       -- a page with styles of its own has the class of its position (docs/adr ADR 0014)
       classes = ["vertical" | hcVertical cfg] <> ["file-" <> tshow n | Just _ <- [local], (n, Document fid' _) <- zip [1 :: Int ..] (bookDocs book), fid' == fid]
       body = topBlocks c bs <> notesSection c <> endnotesSection c
@@ -1382,7 +1389,7 @@ toc c depth =
                       [ Element
                           "a"
                           [("href", linkTo c (teFile e) (teAnchor e))]
-                          (titledNodes (hcLanguage (cCfg c)) (cBook c) (teFile e) (Just (teLevel e)) False (teNumber e) (foldMap inlineText (teTitle e)) (inlines c {cInLink = True, cPageBreaks = Map.empty} (teTitle e)))
+                          (titledNodes (hcLanguage (cCfg c)) (cBook c) (teFile e) (Just (teLevel e)) False (teNumber e) (foldMap inlineText (teTitle e)) (inlines c {cInLink = True, cPictureWords = True, cPageBreaks = Map.empty} (teTitle e)))
                       ],
                     nl
                   ]
@@ -1759,6 +1766,13 @@ inlineBody c = \case
   MathInline _ _ expr -> [xmlToHtmlNode (MathML.mathExprToMathML False (mathExprToTex expr) expr)]
   -- written by the paragraph it is in (root ADR 0783)
   DisplayMath _ _ m -> [displayedMathHtml "span" m]
+  -- a picture of TikZ, an image in the line; its words where only words go (root ADR 0786)
+  TikzInline _ alt body opts
+    | not (cPictureWords c),
+      Just p <- Map.lookup (pictureKey body opts) (bookLinePictures (cBook c)),
+      Just source <- lpTurned p <|> lpImage p ->
+        [el "img" [("src", relLink (cHere c) (imageOutput c source)), ("alt", alt), ("style", linePictureStyle (hcVertical (cCfg c)) p)] []]
+    | otherwise -> textHtml c alt
   where
     styled name = case Map.lookup name (cCharStyles c) of
       Nothing -> c
@@ -3023,6 +3037,19 @@ figureWidthStyle vertical width = case width >>= parseFigureWidth of
           WidthZw r -> L.emText r <> "em"
           WidthPercent r -> showRationalDigits 4 r <> "%"
      in [("style", prop <> ": " <> len <> "; max-" <> prop <> ": 100%")]
+
+{- | The size and the place of a picture in a line (root ADR 0786), in the
+size of the type around it. In a vertical book the image is turned; a
+browser centres it on the line, and the baseline of math is 0.3 em past
+the middle.
+-}
+linePictureStyle :: Bool -> LinePicture -> Text
+linePictureStyle vertical p
+  | vertical = "width: " <> em across <> "; vertical-align: " <> em ((lpHeight p - lpDepth p) / 2 - 3 / 10)
+  | otherwise = "height: " <> em across <> "; vertical-align: " <> em (negate (lpDepth p))
+  where
+    across = lpHeight p + lpDepth p
+    em r = showRationalDigits 4 r <> "em"
 
 -- | The base of a segment of a ruby, in a span of its own with a base-tracking (root ADR 0507).
 rubyBase :: Ctx -> [Node] -> [Node]

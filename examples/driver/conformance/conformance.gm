@@ -72,6 +72,8 @@ main = do
 
 二つめの段落である[note: 二つめの注。]。
 
+行の中に図の矢印[math alt="右向きの矢印": \tikz[baseline=-0.5ex]{\draw[->] (0,0) -- (0.5,0);}]と四角[math alt="字の入った四角": \tikz[baseline=(X.base)]{\node[draw, inner sep=1pt] (X) {字};}]を置く。
+
 外部のリンクを置く。[link "https://www.w3.org/TR/jlreq/": 日本語組版処理の要件]は行をまたぐことがある長い題のリンクとして書き、[link "https://example.com/"]は URL だけのリンクである。
 
 @nonumber

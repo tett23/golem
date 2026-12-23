@@ -843,6 +843,7 @@ inlineSpans = \case
   Boxed s _ xs -> s : concatMap inlineSpans xs
   MathInline s _ _ -> [s]
   DisplayMath s _ _ -> [s]
+  TikzInline s _ body opts -> s : map locSpan (body <> maybe [] pure opts)
   ChannelItem s c -> s : concatMap inlineSpans (ciBody c)
   Link s _ xs -> s : concatMap inlineSpans xs
   Lang s _ xs -> s : concatMap inlineSpans xs

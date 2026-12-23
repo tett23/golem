@@ -63,8 +63,8 @@ alignment = 0..3                                   ; default, left, center, righ
 table = [aligns: [* alignment], widths: [* column-width], caption: inlines / null, nonumber: bool, style: style-ref / null, header: [* inlines], rows: [* [* inlines]], ? table-style: tstr / null] ; style: null is table (docs/adr/0262); table-style: root ADR 0526
 column-width = [0] / [1, rational] / [2, uint64] / [3, rational]  ; auto, zw, sp, percent
 figure = [src: figure-source, web: tstr / null, alt: tstr, wrap: (0 / 1) / null, width: tstr / null, caption: [* block], page: uint64 / null, rotate: bool, nonumber: bool, ? (outline: tstr / null, ? placement: figure-placement)] ; page: golem-pdf ADR 0008; rotate: golem-driver ADR 0034; nonumber: docs/adr/0200; outline: root ADR 0464; placement: root ADR 0509; src: root ADR 0701
-figure-source = tstr
-              / [0, body: [* located-text], options: located-text / null]
+figure-source = tstr / tikz-source
+tikz-source = [0, body: [* located-text], options: located-text / null] ; the lines of a picture of TikZ and its options (root ADR 0701, root ADR 0786)
 located-text = [span, tstr]
 figure-placement = [caption-position: (0 / 1 / 2) / null, caption-align: (0 / 1 / 2) / null, caption-gap: tstr / null, split: uint64 / null, spread: bool, extent: (0 / 1) / null, ? (halftone: tstr / null, ? (align: (0 / 1 / 2) / null, space-before: tstr / null, space-after: tstr / null))] ; caption-position: 0 above, 1 below, 2 side; caption-align: 0 start, 1 center, 2 end; split: 2 or more; extent: 0 trim, 1 bleed (root ADR 0509); halftone: print preset name (root ADR 0574); align/space-before/space-after: root ADR 0641
 code = [lang: tstr / null, numbers: bool / null, file: tstr / null, caption: inlines / null, diff: bool, lines: [* code-line], nonumber: bool] ; nonumber: docs/adr/0200
@@ -119,6 +119,7 @@ inline-no-ruby =
   / [50, span]                                     ; table cell joined to the cell on its left, the only inline of a table cell (root ADR 0636)
   / [51, span]                                     ; table cell joined to the cell above it, the only inline of a table cell (root ADR 0636)
   / math-inline                                    ; inline math (root ADR 0700, root ADR 0723)
+  / tikz-inline                                    ; a picture of TikZ in the line (root ADR 0786)
 ; 1 (strong), 2 (bold) and 3 (italic) are retired: they are character styles (docs/adr ADR 0005);
 ; 12 and 13 (notes of inlines) are retired (docs/adr/0263);
 ; 15 (a citation of one key) is retired (docs/adr/0266)
@@ -230,6 +231,7 @@ tcy-content = [0, tstr] / [1, rational]
 
 ; math and theorem nodes (root ADR 0700, root ADR 0723)
 math-inline = [37, span, source: tstr, math-expr]
+tikz-inline = [53, span, alt: tstr, tikz-source]
 math-block-body = [37, source: tstr, environment: tstr, rows: [+ math-row]]
 math-row = [span, source: tstr, cells: [+ math-expr], numbered: bool, tag: tstr / null, label: tstr / null]
 math-expr = [0, atom: tstr]

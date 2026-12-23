@@ -40,7 +40,7 @@ Document
     TOCI
       Reference
         Link
-          "参考文献7"
+          "参考文献8"
           OBJR 1
     TOCI
       Reference
@@ -357,6 +357,14 @@ Document
       P
         "二つめの注。"
     "。"
+  P
+    "行の中に図の矢印"
+    Figure Alt="右向きの矢印" /Layout /BBox [135.3543 519.3106 149.7807 524.5106]
+      ""
+    "と四角"
+    Figure Alt="字の入った四角" /Layout /BBox [179.5445 516.4346 190.4484 527.3386]
+      "字"
+    "を置く。"
   P
     "外部のリンクを置く。"
     Link

@@ -38,6 +38,7 @@ import Golem.Assemble.ListMarkers (listNumberDiagnostics)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (citationCount)
 import Golem.Doc.IR
+import Golem.Doc.Made (pictureKey)
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
 import Golem.Doc.Validate (inlineSpan)
 import Golem.Layout.Align qualified as A
@@ -79,7 +80,7 @@ import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
 import Golem.Typeset.TextArt (textArtBook, textArtSource)
-import Golem.Typeset.Tikz (tikzBook)
+import Golem.Typeset.Tikz (isTikzSource, tikzBook)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
@@ -151,7 +152,7 @@ settlePagesOf cacheDir printed tikzMap inp0 geom fonts =
                 [] -> do
                   -- the resolutions of the images of the frames, which give their sizes at 100% (root ADR 0527)
                   resolutions <- loadResolutions loadedInput
-                  let tikzContents = Map.fromList [((s, 1), P.SvgFigure (P.Drawing (toRational (tfWidth tf), toRational (tfHeight tf)) [] [])) | (s, tf) <- Map.toList tikzMap]
+                  let tikzContents = Map.fromList [((s, 1), P.SvgFigure (P.Drawing (toRational (tfWidth tf), toRational (tfHeight tf)) [] [])) | (s, tf) <- Map.toList tikzMap, isTikzSource s]
                   layoutFigures cacheDir inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
 
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
@@ -1244,13 +1245,15 @@ G07146 (root ADR 0491).
 -}
 fitCharacterWarnings :: PdfInput -> PageGeometry -> LoadedFonts -> [Diagnostic]
 fitCharacterWarnings inp geom fonts =
-  let fe = flowEnv inp geom fonts emptyAssumed
+  let -- the pictures in the lines, for their widths (root ADR 0786)
+      drawn = either (const Map.empty) (bookLinePictures . fst) (tikzBook fonts (piStyle inp) (pgFontSize geom) (piBook inp))
+      fe = flowEnv inp {piBook = (piBook inp) {bookLinePictures = drawn}} geom fonts emptyAssumed
       units = fst (flowUnits fe)
    in fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units
 
 {- | The grid lines a set line takes, and how far its baseline moves from
-that of its first one: more than one when a formula in it is taller than
-the line pitch (root ADR 0640). The formula, with the text beside it, is
+that of its first one: more than one when a formula or a picture of TikZ
+in it is taller than the line pitch (root ADR 0640, root ADR 0786). It, with the text beside it, is
 in the middle of the lines it takes.
 -}
 mathLineRoom :: FlowEnv -> Unit -> Line -> (Int, Sp)
@@ -1264,10 +1267,11 @@ mathLineRoom fe u l
     formulas =
       [ (L.zwToSp size h, L.zwToSp size d)
       | Box _ c <- lineItems l,
+        let size = lkSize (bcLook c),
         Just mb <- [bcMath c],
-        Just mf <- [mathFontOf (feFonts fe) (lkFace (bcLook c))],
-        let size = lkSize (bcLook c)
-            (_, h, d) = mathMetricsEm (inlineMathBoxOf mf mb)
+        (h, d) <- case mb of
+          MathBoxPicture _ _ h d -> [(h, d)]
+          _ -> [(h, d) | Just mf <- [mathFontOf (feFonts fe) (lkFace (bcLook c))], let (_, h, d) = mathMetricsEm (inlineMathBoxOf mf mb)]
       ]
     texts = or [not (T.null (bcText c)) | Box _ c <- lineItems l, isNothing (bcMath c)]
     free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle (feInput fe)) >>= pageGrid)
@@ -1284,12 +1288,37 @@ mathLineRoom fe u l
     count = max 1 (fromInteger ((L.unSp extent + L.unSp pitch - 1) `div` L.unSp pitch)) :: Int
     room = L.Sp ((fromIntegral count * L.unSp pitch - L.unSp extent) `div` 2)
 
--- | Diagnostics for math overflow (G08802) and math taller than the line pitch (G08803) (root ADR 0640).
+{- | Diagnostics for math overflow (G08802) and math taller than the line
+pitch (G08803) (root ADR 0640), and for pictures of TikZ in the lines that
+are wider than the line (G08802, root ADR 0786).
+-}
 mathLayoutDiagnostics :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
 mathLayoutDiagnostics fe = concatMap perUnit
   where
     pitch = pgLinePitch (feGeom fe)
-    perUnit (_, u) = case mathFontOf (feFonts fe) (lkFace (uLook u)) of
+    perUnit (i, u) = formulas (i, u) <> concatMap (wide (feMeasure (forUnit fe u)) (lkSize (uLook u))) (uInlines u)
+    wide :: Sp -> Sp -> Inline -> [Diagnostic]
+    wide measure size = \case
+      TikzInline sp _ body opts
+        | (w, _, _) <- linePictureSize (piBook (feInput fe)) (pictureKey body opts),
+          L.zwToSp size w > measure ->
+            [diagnostic "G08802" Warning sp "図が版面の幅または段落の行幅を超えています"]
+      Kenten _ _ xs -> inside xs
+      Color _ _ xs -> inside xs
+      CharStyle _ _ xs -> inside xs
+      OpenTypeFeatures _ _ _ xs -> inside xs
+      FontAxes _ _ _ xs -> inside xs
+      FontFallback _ _ xs -> inside xs
+      Outlined _ xs -> inside xs
+      Link _ _ xs -> inside xs
+      Lang _ _ xs -> inside xs
+      Resolved _ _ _ xs -> inside xs
+      Distribute _ _ xs -> inside xs
+      Boxed _ _ xs -> inside xs
+      _ -> []
+      where
+        inside = concatMap (wide measure size)
+    formulas (_, u) = case mathFontOf (feFonts fe) (lkFace (uLook u)) of
       Nothing -> []
       Just mf ->
         let measure = feMeasure (forUnit fe u)
