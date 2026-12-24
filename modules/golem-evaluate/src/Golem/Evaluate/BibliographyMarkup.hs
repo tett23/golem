@@ -15,11 +15,12 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (ceId)
 import Golem.Bibliography.Csl
 import Golem.Doc.IR
 import Golem.Doc.Made (withPlace)
-import Golem.Doc.Plain (deferredInline, inlineText, placedInline, unlikeText)
+import Golem.Doc.Plain (deferredInline, placedInline, unlikeText)
 import Golem.Eval.File.Block (evalFile)
 import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), PluginHook (..), noPlugins)
 import Golem.Parser (ParserOptions, parseAstWith)

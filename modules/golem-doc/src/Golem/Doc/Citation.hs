@@ -18,7 +18,7 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
-import Golem.Doc.Plain (inlineText)
+import Golem.Doc.Plain (inlineTextWith)
 import Golem.Syntax.Span (SrcSpan)
 
 {- | A piece of a mark: a number and the key it stands for, text, or the
@@ -50,8 +50,8 @@ the PDF sets it so, the HTML and the plain text leave the mark out. Literal
 prefixes and suffixes stay with their item (root ADR 0385). A visible
 affix prevents a run from hiding individual numbers; empty affixes do not.
 -}
-citationPieces :: [(CiteItem r, Maybe Int)] -> [CitePiece]
-citationPieces items =
+citationPieces :: (Rational -> Text) -> [(CiteItem r, Maybe Int)] -> [CitePiece]
+citationPieces number items =
   [CiteText "["] <> body <> [CiteText "]"]
   where
     body
@@ -62,12 +62,12 @@ citationPieces items =
           let numbered = sortOn snd [(citKey i, n) | (i, Just n) <- items]
               unnumbered = [[CiteText (citKey i)] | (i, Nothing) <- items]
            in joinWith ", " (map runPieces (runs numbered) <> unnumbered)
-    hasAffix item = not (null (affixPieces (citPrefix item) <> affixPieces (citSuffix item)))
+    hasAffix item = not (null (affixPieces number (citPrefix item) <> affixPieces number (citSuffix item)))
     located (i, n) =
-      affixPieces (citPrefix i)
+      affixPieces number (citPrefix i)
         <> [maybe (CiteText (citKey i)) (CiteNumber (citKey i)) n]
         <> maybe [] (\l -> [CiteText ", ", locatorPiece l]) (citLocator i)
-        <> affixPieces (citSuffix i)
+        <> affixPieces number (citSuffix i)
     runPieces = \case
       [(k, n)] -> [CiteNumber k n]
       run@((k, n) : _ : _ : _) | (k', n') <- last run -> [CiteNumber k n, CiteText "\x2013", CiteNumber k' n']
@@ -77,11 +77,11 @@ citationPieces items =
       [x] -> x
       x : rest -> x <> [CiteText sep] <> joinWith sep rest
 
--- | The pieces of a prefix or a suffix: its text, or its inlines when it has markup (root ADR 0790).
-affixPieces :: [InlineF r] -> [CitePiece]
-affixPieces inlines = case traverse plain inlines of
+-- | The pieces of a prefix or a suffix: its text, or its inlines when it has markup (root ADR 0790). The text of a number is given, as to 'inlineTextWith'.
+affixPieces :: (Rational -> Text) -> [InlineF r] -> [CitePiece]
+affixPieces number inlines = case traverse plain inlines of
   Just texts -> [CiteText text | let text = T.concat texts, not (T.null text)]
-  Nothing -> [CiteInlines (foldMap inlineText inlines) (map void inlines)]
+  Nothing -> [CiteInlines (foldMap (inlineTextWith number) inlines) (map void inlines)]
   where
     plain = \case
       Text _ text -> Just text

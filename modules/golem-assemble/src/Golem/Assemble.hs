@@ -75,6 +75,7 @@ import Golem.Doc.IR
 import Golem.Doc.Made (withoutPlaces)
 import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems)
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
+import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece)
 import Golem.Syntax
 
@@ -357,7 +358,7 @@ bookCitationItems book = concat [bodyCitationItems body | Document _ blocks <- b
 
 -- | A prepared mark, or the legacy numeric representation.
 citationPiecesFor :: Book -> SrcSpan -> [(CiteItem r, Maybe Int)] -> [CitePiece]
-citationPiecesFor book sp items = fromMaybe (citationPieces items) (resolvedCitationPieces book sp (map fst items))
+citationPiecesFor book sp items = fromMaybe (citationPieces renderIRNumber items) (resolvedCitationPieces book sp (map fst items))
 
 -- | A span is not a unique identity for plugin-generated marks.
 resolvedCitationPieces :: Book -> SrcSpan -> [CiteItem r] -> Maybe [CitePiece]

@@ -8,9 +8,10 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
-import Golem.Doc.Plain (inlineText)
+import Golem.Doc.Plain (inlineTextWith)
 import Golem.Eval.Builtin (BuiltinInline (..))
 import Golem.Eval.File.Context (EvalContext (..), PluginCommand (..), PluginHook (..), noPlugins)
+import Golem.Eval.Number (renderIRNumber)
 import Golem.Eval.Value (PluginArg (..), Value (..))
 import Golem.Parser (parseAst)
 import Golem.Syntax
@@ -111,7 +112,7 @@ tests =
           let written = "\"" <> T.replace "]" "\\]" (T.replace "[" "\\[" literal) <> "\""
               source = "[cite a prefix=" <> written <> " suffix=" <> written <> "]\n"
               (items, ds) = citesOf source
-           in (ds, [[(foldMap inlineText (citPrefix item), foldMap inlineText (citSuffix item)) | item <- xs] | xs <- items])
+           in (ds, [[(foldMap (inlineTextWith renderIRNumber) (citPrefix item), foldMap (inlineTextWith renderIRNumber) (citSuffix item)) | item <- xs] | xs <- items])
                 @?= ([], [[(literal, literal)]]),
       testCase "root ADR 0790 I7: a prefix and a suffix without markup are one text, with their spaces" $
         forM_ [("\"see \"", "see "), ("\" \"", " "), ("see", "see"), ("\"\\\"参\\\" \"", "\"参\" "), ("[= \"[strong: x]\"]", "[strong: x]")] $ \(value, expected) ->

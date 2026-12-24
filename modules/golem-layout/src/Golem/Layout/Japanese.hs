@@ -494,7 +494,7 @@ citationLookup env sp items =
 
 -- | The pieces of the mark of a citation: the prepared ones, or those of the default style.
 citeMark :: ComposeEnv -> SrcSpan -> [CiteItem ()] -> [CitePiece]
-citeMark env sp is = fromMaybe (citationPieces [(i, ceCiteNumber env sp (citKey i)) | i <- is]) (citationLookup env sp is)
+citeMark env sp is = fromMaybe (citationPieces renderIRNumber [(i, ceCiteNumber env sp (citKey i)) | i <- is]) (citationLookup env sp is)
 
 -- | Whether a piece of a mark has markup (root ADR 0790).
 isCiteInlines :: CitePiece -> Bool

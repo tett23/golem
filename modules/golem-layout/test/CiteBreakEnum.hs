@@ -57,7 +57,7 @@ envOf vertical s = (composeEnv vertical s) {ceCiteNumber = \_ k -> numberOf k}
 -- | The text of a citation: its mark.
 markOf :: IR.Inline -> Text
 markOf = \case
-  IR.Cite _ is -> citationText (citationPieces [(i, numberOf (IR.citKey i)) | i <- is])
+  IR.Cite _ is -> citationText (citationPieces (const "") [(i, numberOf (IR.citKey i)) | i <- is])
   IR.Text _ t -> t
   _ -> ""
 

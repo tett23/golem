@@ -20,6 +20,7 @@ import Golem.Bibliography.Names qualified as Names
 import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece, affixPieces)
 import Golem.Doc.IR (CiteItem (..), Inline, citationYearOnly)
+import Golem.Numerals.Number (renderIRNumber)
 import Golem.Syntax (SrcSpan)
 
 data BibliographyCitationUse
@@ -63,7 +64,7 @@ formatBibliographyCitationMark global input = do
       pure ([authorSortKey separator reading (Just (bibName name)) | CslPerson name reading <- recordNames "author" (bcrRecord value)], citationYear pair)
     citation (item, value) = do
       pieces <- formatBibliographyCitationFormWithSuffix (citationForm item value) (bcrYearSuffix value) (bcrStyle value) (bcrNumber value) (citLocator item) (bcrRecord value)
-      pure (affixPieces (citPrefix item) <> pieces <> affixPieces (citSuffix item))
+      pure (affixPieces renderIRNumber (citPrefix item) <> pieces <> affixPieces renderIRNumber (citSuffix item))
 
 {- | The cited key and field of each place in the items where a field's
 period meets the next literal's (root ADR 0487), in input order. The
