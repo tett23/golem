@@ -75,7 +75,7 @@ x86_64	aws	golem-lsp-test	64
 x86_64	aws	golem-markdown-test	10
 x86_64	aws	golem-math-test	10
 x86_64	aws	golem-numerals-test	10
-x86_64	aws	golem-parser-test	32
+x86_64	aws	golem-parser-test	64
 x86_64	aws	golem-pdf-test	100
 x86_64	aws	golem-plugin-test	10
 x86_64	aws	golem-preflight-test	10
@@ -88,7 +88,7 @@ x86_64	aws	golem-test-support-par-test	10
 x86_64	aws	golem-test-support-test	60
 x86_64	aws	golem-text-test	10
 x86_64	aws	golem-tikz-test	10
-x86_64	aws	golem-typeset-test	10
+x86_64	aws	golem-typeset-test	20
 x86_64	aws	golem-unicode-test	10
 x86_64	aws	golem-wasm-test	10
 x86_64	azure	golem-assemble-test	10
@@ -121,7 +121,7 @@ x86_64	azure	golem-lsp-test	64
 x86_64	azure	golem-markdown-test	10
 x86_64	azure	golem-math-test	10
 x86_64	azure	golem-numerals-test	10
-x86_64	azure	golem-parser-test	38
+x86_64	azure	golem-parser-test	76
 x86_64	azure	golem-pdf-test	176
 x86_64	azure	golem-plugin-test	10
 x86_64	azure	golem-preflight-test	10
@@ -134,6 +134,6 @@ x86_64	azure	golem-test-support-par-test	10
 x86_64	azure	golem-test-support-test	64
 x86_64	azure	golem-text-test	10
 x86_64	azure	golem-tikz-test	10
-x86_64	azure	golem-typeset-test	12
+x86_64	azure	golem-typeset-test	24
 x86_64	azure	golem-unicode-test	10
 x86_64	azure	golem-wasm-test	10
