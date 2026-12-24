@@ -88,8 +88,8 @@ tests =
         let src = "[index reading=\"[a]\" see=\"[upright: SM]\" see-sub=\"[upright: MS]\": 語]\n"
         [shape is | ProseArg _ is _ <- values src] @?= [["[upright: SM]"], ["[upright: MS]"]]
         length (T.breakOnAll "ProseArg" (T.pack (show (parseAst (FileId 0) src)))) @?= 2,
-      testCase "root ADR 0789: an index mark is read wherever a text is" $
-        forM_
+      testCase "root ADR 0789: an index mark is read wherever a text is"
+        $ forM_
           [ "# 章" <> m,
             "- 項" <> m,
             "1. 項" <> m,
@@ -102,7 +102,7 @@ tests =
             "@quote\n  あ" <> m,
             "[note: " <> m <> "]"
           ]
-          $ \src -> assertBool (T.unpack src) ("ProseArg" `T.isInfixOf` T.pack (show (let (f, _, _) = parseAst (FileId 0) (src <> "\n") in f))),
+        $ \src -> assertBool (T.unpack src) ("ProseArg" `T.isInfixOf` T.pack (show (let (f, _, _) = parseAst (FileId 0) (src <> "\n") in f))),
       testCase "root ADR 0789: a syntax error of a value is told at its place" $ do
         let src = source "\"a[upright: SM\""
         case values src of

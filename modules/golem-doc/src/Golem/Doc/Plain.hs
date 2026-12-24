@@ -75,17 +75,18 @@ deferredInline = holds $ \case
 
 -- | Whether an inline or one at any depth in its text is one asked for.
 holds :: (forall s. InlineF s -> Bool) -> InlineF r -> Bool
-holds asked i = asked i || case i of
-  Ruby _ _ a -> any (holds asked) (raBase a)
-  Kenten _ _ xs -> any (holds asked) xs
-  Color _ _ xs -> any (holds asked) xs
-  CharStyle _ _ xs -> any (holds asked) xs
-  OpenTypeFeatures _ _ _ xs -> any (holds asked) xs
-  FontAxes _ _ _ xs -> any (holds asked) xs
-  FontFallback _ _ xs -> any (holds asked) xs
-  Outlined _ xs -> any (holds asked) xs
-  Link _ _ xs -> any (holds asked) xs
-  Lang _ _ xs -> any (holds asked) xs
-  Distribute _ _ xs -> any (holds asked) xs
-  Boxed _ _ xs -> any (holds asked) xs
-  _ -> False
+holds asked i =
+  asked i || case i of
+    Ruby _ _ a -> any (holds asked) (raBase a)
+    Kenten _ _ xs -> any (holds asked) xs
+    Color _ _ xs -> any (holds asked) xs
+    CharStyle _ _ xs -> any (holds asked) xs
+    OpenTypeFeatures _ _ _ xs -> any (holds asked) xs
+    FontAxes _ _ _ xs -> any (holds asked) xs
+    FontFallback _ _ xs -> any (holds asked) xs
+    Outlined _ xs -> any (holds asked) xs
+    Link _ _ xs -> any (holds asked) xs
+    Lang _ _ xs -> any (holds asked) xs
+    Distribute _ _ xs -> any (holds asked) xs
+    Boxed _ _ xs -> any (holds asked) xs
+    _ -> False

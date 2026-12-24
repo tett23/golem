@@ -15,8 +15,8 @@ import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
-import Golem.Bibliography (EntryPart)
 import Golem.Assemble (IndexTerm (..))
+import Golem.Bibliography (EntryPart)
 import Golem.Doc.IR (Inline, InlineF (Text))
 import Golem.Doc.Plain (inlineText)
 import Golem.Driver
@@ -220,7 +220,6 @@ indexTerm :: T.Text -> IndexTerm
 indexTerm t = IndexTerm t [Text (mkSpan (FileId 0) 0 0) t]
 
 -- | The inlines of a line of the index (docs/adr/0265).
-
 indexLineInlines :: IndexLine -> [Inline]
 indexLineInlines = \case
   IndexHeadingLine is -> is
