@@ -1702,19 +1702,21 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
   let (artBook, artDiags) = case tikzBookRes of
         Left ds -> (artBook0, artDiags0 <> ds)
         Right b -> (b, artDiags0)
+      -- the SVG images of the pictures Golem draws, TikZ and characters
+      drawnImages = Map.keysSet (Map.difference (bookImages artBook) (bookImages book))
   configs <- forM webTargets $ \t -> do
     let embed = isJust (targetEmbedding declared t)
     (t,) <$> webConfig opts (eFor t) diagFid missing artBook bib embed
   (webBook, webDiags) <- case configs of
     [] | markdown, not (null artDiags) -> pure (artBook, artDiags)
     [] | markdown -> do
-      (colored, ds) <- recolorWebFigures opts (evStyle e) artBook (XhtmlSite {sitePages = [], siteCss = "", siteAssets = webImages artBook, siteLicenses = [], siteDiagnostics = []})
+      (colored, ds) <- recolorWebFigures opts (evStyle e) drawnImages artBook (XhtmlSite {sitePages = [], siteCss = "", siteAssets = webImages artBook, siteLicenses = [], siteDiagnostics = []})
       if null ds then (,ds) <$> readWebImages opts colored else pure (colored, ds)
     [] -> pure (book, [])
     _ | not (null artDiags) -> pure (artBook, artDiags)
     (_, config) : _ -> do
       let originalSite = renderXhtml config ft artBook
-      (colored, ds) <- recolorWebFigures opts (evStyle e) artBook originalSite
+      (colored, ds) <- recolorWebFigures opts (evStyle e) drawnImages artBook originalSite
       if null ds then (,ds) <$> readWebImages opts colored else pure (colored, ds)
   let siteFor t hcfg = (if t == TargetHtml then renderHtml else renderXhtml) hcfg ft (booked hcfg)
       -- the pictures in the lines turned with the pages (root ADR 0786)
@@ -2069,12 +2071,15 @@ writeHtmlTarget root files hcfg ft book site = do
     pure (dir </> o)
   pure (map ((dir </>) . fst) (sitePages site) <> [dir </> "style.css", dir </> "index.html"] <> copied, [], Nothing)
 
--- | Convert only monochrome assets; generated PNG paths cannot shadow an existing asset.
-recolorWebFigures :: BuildOptions -> Style -> Book -> XhtmlSite -> IO (Book, [Diagnostic])
-recolorWebFigures opts style book site = case figureColor style of
+{- | Convert only monochrome assets; generated PNG paths cannot shadow an existing asset.
+The images of drawn have the colours of their source, as in the PDF: the colour is
+for the figures of files (root ADR 0403), and TikZ names its swatches (root ADR 0642).
+-}
+recolorWebFigures :: BuildOptions -> Style -> Set.Set Text -> Book -> XhtmlSite -> IO (Book, [Diagnostic])
+recolorWebFigures opts style drawn book site = case figureColor style of
   Nothing -> pure (book, [])
   Just swatch -> do
-    checked <- forM (nub (map snd (siteAssets site))) $ \path -> do
+    checked <- forM (filter ((`Set.notMember` drawn) . T.pack) (nub (map snd (siteAssets site)))) $ \path -> do
       let lower = T.toLower (T.pack path)
           svg = ".svg" `T.isSuffixOf` lower
           raster = any (`T.isSuffixOf` lower) [".png", ".jpg", ".jpeg"]
