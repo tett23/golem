@@ -213,8 +213,20 @@ gridTests =
           heights flows = [n | (_, _, n) <- colLineCounts (balGrid True 2 5 ([para 0 3, para 3 4] <> flows))]
       heights [] @?= [3, 4]
       heights [FNeedLines (at 0) 2, FSpace 1, FNeedLines (at 1) 4] @?= [3, 4]
-      heights [FNeedLines (at 0) 2, FNeedLines (at 1) 4, FSpace 1] @?= [3, 4]
+      heights [FNeedLines (at 0) 2, FNeedLines (at 1) 4, FSpace 1] @?= [3, 4],
+    testCase "root ADR 0654 I2: a need-lines asks for the lines left in the column, not up to h" $ do
+      let flows = needLinesBeforeFigure 1
+      map (map snd . poSlots) (balGrid True 2 4 flows) @?= [[SLine 0, SFigure 1000], [SLine 1]],
+    testCase "root ADR 0654 A4 (P5): a figure that a need-lines met by the column leaves in place does not make the figure after it wait" $ do
+      let flows = [para 0 1, FNeedLines (mkSpan (FileId 1) 0 1) 3, FFigure 1000 1 [] [], FBlank (mkSpan (FileId 1) 1 2) 1, FFigure 1001 1 [] []]
+          ps = balGrid True 2 4 flows
+      ps @?= balGrid False 2 4 flows
+      breaches 1 flows ps @?= []
   ]
+
+-- | A line, a need-lines of 3 lines, a figure and a line: with 4 lines in the column the need-lines is met after the first line.
+needLinesBeforeFigure :: pos -> [FlowAt pos]
+needLinesBeforeFigure h = [para 0 1, FNeedLines (mkSpan (FileId 1) 0 1) 3, FFigure 1000 h [] [], para 1 1]
 
 {- | A blank line between two figures before a recto: with the first figure
 in its column, the blank line is dropped at the top of the second one; with
@@ -260,6 +272,9 @@ freeTests =
           ps = balFree True cfg flows
           p1 = filter ((== 1) . poNumber) ps
       [(poNumber p, poColumn p, length (poSlots p)) | p <- p1] @?= [(1, 0, 4), (1, 1, 4)],
+    testCase "root ADR 0654 I2 (free): a need-lines asks for the lines left in the column, not up to h" $ do
+      let flows = needLinesBeforeFigure 16
+      map (map snd . poSlots) (balFree True (freeCfg 2 64) flows) @?= [[SLine 0, SFigure 1000], [SLine 1]],
     testCase "root ADR 0654 I3 (free): balance-columns = false -> unchanged" $ do
       let cfg = freeCfg 2 160
           flows = [para 0 10]

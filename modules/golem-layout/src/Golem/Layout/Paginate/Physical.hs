@@ -1448,8 +1448,10 @@ placeFlow cfg st = \case
         bounded = min required (physicalCapacity cfg)
         tooMuch = required > physicalCapacity cfg
         marked = if tooMuch then st {psUnmet = psUnmet st <> [UnmetNeedLines span' n]} else st
+        -- without the height the columns are balanced to, which holds the body only (root ADR 0654)
+        left current = room cfg current {psBalanceHeight = Nothing}
         judge current
-          | bounded <= room cfg current = current
+          | bounded <= left current = current
           | empty current && psAdjustment current < 0 = judge (nextColumn cfg current)
           | empty current = current
           | otherwise = judge (nextColumn cfg current)

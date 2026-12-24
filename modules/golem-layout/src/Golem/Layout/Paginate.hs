@@ -584,7 +584,7 @@ needBefore :: Env -> St -> [Flow] -> St
 needBefore env st flows = case (sNeed st, sNeedAt st) of
   (Just (_, n), Just at)
     | at == (sPage st, sColumn st) ->
-        keep env st {sNeed = Nothing, sNeedAt = Nothing} (\s -> if (sPage s, sColumn s) == at then needIn env s mempty (nextNeed env flows) else n)
+        keep env st {sNeed = Nothing, sNeedAt = Nothing} (\s -> if (sPage s, sColumn s) == at then needIn env s mempty (nextNeed env flows) else needLines env s n)
   _ -> applyNeed env st {sNeedAt = Nothing}
 
 {- | Whether a figure waits, placing nothing where it is in the flow: a
@@ -659,7 +659,17 @@ applyNeed env st = case sNeed st of
     | n > cap env st ->
         let st1 = addUnmet (UnmetNeedLines sp n) st {sNeed = Nothing}
          in if isEmpty st1 then st1 else nextColumn env st1
-    | otherwise -> keep env st {sNeed = Nothing} (const n)
+    | otherwise -> keep env st {sNeed = Nothing} (\s -> needLines env s n)
+
+{- | The grid lines that a need-lines of @n@ asks to be 'free'. It is met
+where the column has @n@ lines left without the height the columns are
+balanced to, which holds the body only (root ADR 0654): it then asks for no
+more than there are, and the block after it is placed by its own needs.
+-}
+needLines :: Env -> St -> Int -> Int
+needLines env st n
+  | free env st {sBalanceHeight = Nothing} >= n = min n (free env st)
+  | otherwise = n
 
 -- | At least one line and the lines placed, at most maxLines.
 adjustLines :: Env -> St -> SrcSpan -> Int -> St
