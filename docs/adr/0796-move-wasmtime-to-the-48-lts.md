@@ -1,6 +1,6 @@
 # ADR 0796: wasmtime を LTS の 48.0.12 に移す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
