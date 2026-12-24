@@ -90,6 +90,8 @@ static void barrier_destroy(struct simple_barrier *b) {
   pthread_cond_destroy(&b->cv);
 }
 
+enum { NWORKERS = 20 };
+
 struct portable_ctx {
   golem_font *font;
   int tid;
@@ -125,20 +127,49 @@ static void *worker_fn(void *arg) {
   return NULL;
 }
 
+/* wasm32-wasi has no threads (pthread_create always fails there), so the workers run one after another on the thread of the caller. */
+#ifdef __wasi__
+enum { WORKERS_AT_ONCE = 1 };
+static int run_workers(struct portable_ctx *ctx, int n) {
+  for (int t = 0; t < n; ++t) worker_fn(&ctx[t]);
+  return 0;
+}
+#else
+enum { WORKERS_AT_ONCE = NWORKERS };
+static int run_workers(struct portable_ctx *ctx, int n) {
+  pthread_t threads[NWORKERS];
+  for (int t = 0; t < n; ++t) {
+    if (pthread_create(&threads[t], NULL, worker_fn, &ctx[t]) != 0) {
+      /* let the workers that started pass the barrier */
+      pthread_mutex_lock(&ctx[0].barrier->mu);
+      ctx[0].barrier->target = 0;
+      pthread_cond_broadcast(&ctx[0].barrier->cv);
+      pthread_mutex_unlock(&ctx[0].barrier->mu);
+      for (int j = 0; j < t; ++j) pthread_join(threads[j], NULL);
+      return -1;
+    }
+  }
+  for (int t = 0; t < n; ++t) pthread_join(threads[t], NULL);
+  return 0;
+}
+#endif
+
 int golem_test_shape_cache_i3_concurrency(const uint8_t *bytes, size_t len) {
-  enum { NTHREADS = 20 };
   golem_font *f = golem_font_open(bytes, len, 0);
   if (!f) return 1;
 
   const char *text = "office AVA 「日本語」";
   int tlen = (int)strlen(text);
-  struct portable_ctx ctx[NTHREADS];
-  pthread_t threads[NTHREADS];
+  size_t plans = 0, buffers = 0;
+  uint64_t epoch = 0;
+  int rc = 0;
   struct simple_barrier barrier;
-  barrier_init(&barrier, NTHREADS);
+  barrier_init(&barrier, WORKERS_AT_ONCE);
+  /* About 250 KB, more than the whole stack of wasm32 (64 KB). */
+  struct portable_ctx *ctx = calloc(NWORKERS, sizeof *ctx);
+  if (!ctx) { rc = 7; goto done; }
 
-  for (int t = 0; t < NTHREADS; ++t) {
-    memset(&ctx[t], 0, sizeof ctx[t]);
+  for (int t = 0; t < NWORKERS; ++t) {
     ctx[t].font = f;
     ctx[t].tid = t;
     ctx[t].barrier = &barrier;
@@ -150,33 +181,20 @@ int golem_test_shape_cache_i3_concurrency(const uint8_t *bytes, size_t len) {
       ctx[t].ref_n[k] = golem_font_shape(f, text, tlen, NULL, lang, vertical,
                                          feat, 1, ctx[t].ref_g[k], ctx[t].ref_c[k],
                                          ctx[t].ref_p[k], 64);
-      if (ctx[t].ref_n[k] <= 0) {
-        barrier_destroy(&barrier);
-        golem_font_close(f);
-        return 2;
-      }
+      if (ctx[t].ref_n[k] <= 0) { rc = 2; goto done; }
     }
   }
 
-  for (int t = 0; t < NTHREADS; ++t) {
-    if (pthread_create(&threads[t], NULL, worker_fn, &ctx[t]) != 0) {
-      for (int j = 0; j < t; ++j) pthread_join(threads[j], NULL);
-      barrier_destroy(&barrier);
-      golem_font_close(f);
-      return 3;
-    }
-  }
-  int rc = 0;
-  for (int t = 0; t < NTHREADS; ++t) {
-    pthread_join(threads[t], NULL);
+  if (run_workers(ctx, NWORKERS) != 0) { rc = 3; goto done; }
+  for (int t = 0; t < NWORKERS; ++t) {
     if (ctx[t].failed) rc = 4;
   }
 
-  size_t plans = 0, buffers = 0;
-  uint64_t epoch = 0;
   if (golem_font_shape_cache_stats(f, &plans, &buffers, &epoch) != 0) rc = 5;
   else if (plans > 64 || buffers > 16) rc = 6;
 
+done:
+  free(ctx);
   barrier_destroy(&barrier);
   golem_font_close(f);
   return rc;
