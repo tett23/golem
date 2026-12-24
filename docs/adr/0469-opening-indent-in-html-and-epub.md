@@ -1,6 +1,6 @@
 # ADR 0469: 始め括弧の字下げを HTML と EPUB にも当てる
 
-Status: superseded [{"part":"テストのための公開の openingIndent","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"}]
+Status: superseded [{"part":"テストのための公開の openingIndent","by":["docs/adr/0495-no-src-code-only-for-tests.md"],"kind":"replace"},{"part":"data-opening を足す段落スタイルと I1","by":["docs/adr/0788-set-opening-brackets-half-an-em-down-by-default.md"],"kind":"replace"}]
 
 ## 文脈
 

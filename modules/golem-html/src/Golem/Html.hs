@@ -15,6 +15,7 @@ module Golem.Html
     HtmlHeadingStyle (..),
     HtmlPhysicalParagraph (..),
     HtmlIndent (..),
+    HtmlOpening (..),
     HtmlBox (..),
     defaultAlignDecls,
     HtmlRule (..),
@@ -382,15 +383,18 @@ data HtmlParaStyle = HtmlParaStyle
     hpsBox :: !(Maybe HtmlBox),
     -- | Resolved absolute lengths in free placement (root ADR 0397).
     hpsPhysical :: !(Maybe HtmlPhysicalParagraph),
-    {- | the first-line indent of a style with opening-indent = "half", Nothing
-    for any other (root ADR 0469)
-    -} hpsOpeningHalf :: !(Maybe HtmlIndent),
+    -- | opening-indent, with the first-line indent it is taken from (root ADR 0469, 0788)
+    hpsOpening :: !HtmlOpening,
     -- | fit-characters, none with drop-lines too (root ADR 0466)
     hpsFitCharacters :: !(Maybe Int),
     -- | the lines and the CSS gap of a drop cap (root ADR 0465)
     hpsDropCap :: !(Maybe (Int, Text))
   }
   deriving stock (Eq)
+
+-- | The opening-indent of a paragraph style, with its first-line indent (root ADR 0469, 0788).
+data HtmlOpening = HtmlOpeningNormal | HtmlOpeningHalf !HtmlIndent | HtmlOpeningTight !HtmlIndent
+  deriving stock (Eq, Show)
 
 -- | A first-line indent as style.toml gives it: in em, or absolute in sp (root ADR 0469).
 data HtmlIndent = IndentEm !Rational | IndentAbs !L.Sp
@@ -935,15 +939,24 @@ firstCharOf lang = \case
           _ -> Nothing
 
 {- | The text-indent of the first line of a paragraph that starts with an
-opening bracket (root ADR 0469): max(min(f, 0), f - 0.5em) of the
-first-line indent f, computed for em, written with max() of CSS for an
-absolute length.
+opening bracket, computed for em, written with max() of CSS for an absolute
+length; Nothing for a style that leaves such a paragraph as the others. Of
+the first-line indent f, "half" is max(min(f, 0), f - 0.5em) (root ADR
+0469), and "tight" with f over 0 is max(0, f - 1em), the blank half of the
+glyph of the bracket being the space before it (root ADR 0788).
 -}
-openingTextIndent :: HtmlIndent -> Text
-openingTextIndent = \case
-  IndentEm r -> let v = max (min r 0) (r - 1 / 2) in if v == 0 then "0" else L.emText v <> "em"
-  IndentAbs 0 -> "0"
-  IndentAbs sp -> let f = L.ptText sp <> "pt" in "max(min(" <> f <> ", 0em), " <> f <> " - 0.5em)"
+openingTextIndent :: HtmlParaStyle -> Maybe Text
+openingTextIndent ps = case hpsOpening ps of
+  HtmlOpeningNormal -> Nothing
+  HtmlOpeningHalf (IndentEm r) -> Just (em (max (min r 0) (r - 1 / 2)))
+  HtmlOpeningHalf (IndentAbs 0) -> Just "0"
+  HtmlOpeningHalf (IndentAbs sp) -> Just ("max(min(" <> pt sp <> ", 0em), " <> pt sp <> " - 0.5em)")
+  HtmlOpeningTight (IndentEm r) | r > 0 -> Just (em (max 0 (r - 1)))
+  HtmlOpeningTight (IndentAbs sp) | sp > 0 -> Just ("max(0em, " <> pt sp <> " - 1em)")
+  HtmlOpeningTight _ -> Nothing
+  where
+    em v = if v == 0 then "0" else L.emText v <> "em"
+    pt sp = L.ptText sp <> "pt"
 
 {- | The selector of the paragraphs of a style that start with an opening
 bracket (root ADR 0469): the selector of the style with data-opening; the
@@ -962,8 +975,8 @@ blockHtml c (Block sp lbl blang body) = case body of
         content
           | keepsLines c st = paragraphNodes (\xs -> intercalate [el "br" [] [], nl] [[el "span" [("class", "line")] (inlines paragraph l)] | l <- splitAtLineBreaks xs]) is
           | otherwise = paragraphNodes (inlines paragraph) is
-        -- a paragraph of a style with opening-indent = "half" that starts with an opening bracket, outside lists, which have no indent (root ADR 0469)
-        opening = [("data-opening", "") | cListDepth c == 0, isJust (paraStyleOf c st >>= hpsOpeningHalf), opensWithBracket blang is]
+        -- a paragraph that starts with an opening bracket, of a style with a rule for it, outside lists, which have no indent (root ADR 0469, 0788)
+        opening = [("data-opening", "") | cListDepth c == 0, isJust (paraStyleOf c st >>= openingTextIndent), opensWithBracket blang is]
         dropStyle = paraStyleOf c st >>= hpsDropCap
         namedDrop styles = Map.lookup (maybe "body" styleRefName st) styles >>= hpsDropCap
         hasDropRule = isJust dropStyle || isJust (namedDrop (cParaStyles c)) || isJust (namedDrop (hcParaStyles (cCfg c)))
@@ -2524,7 +2537,7 @@ css cfg book =
               ),
             rule (pre <> "p.ps-" <> key <> " + p.ps-" <> key) ["margin-block-start: " <> (if spaceBetween ps > 0 then spaceText ps (spaceBetween ps) else if spaceBefore ps > 0 || spaceAfter ps > 0 then "0" else marginOf ps)]
           ]
-            <> [rule (openingSelector (pre <> "p.ps-" <> key) ps) ["text-indent: " <> openingTextIndent f] | Just f <- [hpsOpeningHalf ps]]
+            <> [rule (openingSelector (pre <> "p.ps-" <> key) ps) ["text-indent: " <> f] | Just f <- [openingTextIndent ps]]
             <> dropRules (pre <> "p.ps-" <> key) ps
             <> ruleRules (pre <> "p.ps-" <> key) (hpsRuleBefore ps) (hpsRuleAfter ps)
             <> [rule (pre <> "div.box-" <> key) (hbDecls hb) | Just hb <- [hpsBox ps]]
@@ -2728,7 +2741,7 @@ css cfg book =
                | indentRule name ps
                ]
             -- the first line of a paragraph that starts with an opening bracket (root ADR 0469)
-            <> [openingSelector sel ps <> " { text-indent: " <> openingTextIndent f <> "; }" | Just f <- [hpsOpeningHalf ps]]
+            <> [openingSelector sel ps <> " { text-indent: " <> f <> "; }" | Just f <- [openingTextIndent ps]]
             <> [rule sel (hpsAlign ps) | alignRule name ps]
             -- the width of so many characters, the characters spread over it (root ADR 0466)
             <> [rule sel (fitDecls n) | Just n <- [hpsFitCharacters ps]]
@@ -2875,7 +2888,7 @@ css cfg book =
                   rule (paraSel name <> " + " <> paraOf name) ["margin-block-start: " <> (if spaceBetween ps > 0 then spaceText ps (spaceBetween ps) else if spaced ps then "0" else margin ps)]
                 ]
                   -- the first line of a paragraph that starts with an opening bracket (root ADR 0469)
-                  <> [rule (openingSelector (paraSel name) ps) ["text-indent: " <> openingTextIndent f] | Just f <- [hpsOpeningHalf ps]]
+                  <> [rule (openingSelector (paraSel name) ps) ["text-indent: " <> f] | Just f <- [openingTextIndent ps]]
                   -- fit-characters (root ADR 0466)
                   <> [rule (paraSel name) (fitDecls k) | Just k <- [hpsFitCharacters ps]]
                   <> dropRules (paraSel name) ps

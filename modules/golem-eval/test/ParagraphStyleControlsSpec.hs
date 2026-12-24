@@ -207,7 +207,8 @@ keyTests =
             keys n = fmap (\d -> (psNextStyle d, psInitialStyle d, psOpeningIndent d)) (paraStyle s (Just n))
         keys "a" @?= Just (Just "b", Just "drop", Just OpeningHalf)
         keys "b" @?= Just (Just "b", Just "drop", Just OpeningHalf)
-        fmap psOpeningIndent (paraStyle s Nothing) @?= Just (Just OpeningNormal),
+        -- root ADR 0788 I8
+        fmap psOpeningIndent (paraStyle s Nothing) @?= Just (Just OpeningTight),
       testCase "ADR 0374: a next-style or an initial-style that names no style is an error at the key (G03013)" $ do
         styleCodes "[paragraph-styles.a]\nnext-style = \"nope\"\n" @?= ["G03013"]
         styleCodes "[paragraph-styles.a]\ninitial-style = \"nope\"\n" @?= ["G03013"]

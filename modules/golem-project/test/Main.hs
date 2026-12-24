@@ -50,7 +50,7 @@ import Golem.Project.Style.Fonts (fontFiles, fontHashDiagnostics, loadStyle)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), charStyleKeys, checkLocalRegexStyles, checkLocalStyles, localRegexStyleDef, localStyleDef, localStyleDefWithValues, noLocalStyles, paraStyleKeys, regexStyleKeys, withLocalStyles)
 import Golem.Project.Style.Read (alignValues, kentenShapeNames)
 import Golem.Project.Style.Resolve (charStyleBackground, layoutValueSites, paraRules)
-import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharBox (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Halftone (..), HalftonePlate (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), Page (..), PageBreakingMode (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ProcessInk (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), UnicodeFontRule (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingBoxDef, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
+import Golem.Project.Style.Types (AkiRuleDef (..), AkiSetDef (..), BoxSide (..), CaptionPosition (..), CharBox (..), CharStyleDef (..), CodeStyle (..), Composition (..), Dim (..), FontRole (..), Halftone (..), HalftonePlate (..), HeadForm (..), HeadPick (..), HeadingBlockAlign (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), IndexStyle (..), Kerning (..), LineAdjustment (..), LineBreaks (..), ListStyle (..), MasterDef (..), NotesPlacement (..), OpeningIndent (..), Page (..), PageBreakingMode (..), PageSize (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), ProcessInk (..), PunctuationWidth (..), RegexStyleDef (..), RubyStyleDef (..), RuleSpec (..), RuleStyle (..), RunningContent (..), RunningHeadDef (..), RunningPart (..), RunningRef (..), SeparatorDef (..), SidenoteStyle (..), Style (..), Swatch (..), UnicodeFontRule (..), borderStyleName, captionZeroIndentKeys, charStyle, defaultCodeStyle, defaultStyle, endnoteStyle, hasBox, headingBoxDef, headingParaName, headingParaStyle, indexSectionHeadings, isCodeCharStyle, isUrlCharStyle, lineAdjustmentValues, noCharDef, noParaDef, noteStyleFor, openingIndentValues, pageSize, pageTrimSize, paraStartValues, paraStyle, parseAki, parseDim, parseRunningFormat, parseSignedDim)
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import HyphenationExceptionsSpec qualified
@@ -375,6 +375,25 @@ keepOptionTests =
         @?= Right (Just (Just 2, Just True, Just StartColumn))
       either (map fst) (const []) (localStyleDef ParagraphKind [("keep-first-lines", LocalWord "0")]) @?= ["G03143"]
       either (map fst) (const []) (localStyleDef ParagraphKind [("keep-last-lines", LocalWord "-1")]) @?= ["G02103"]
+  ]
+
+-- | The values of opening-indent and its default (root ADR 0788).
+openingIndentTests :: [TestTree]
+openingIndentTests =
+  [ testCase "root ADR 0788 I8: a body without opening-indent is tight, inherited through based-on" $ do
+      let openings src = do
+            s <- either (assertFailure . show) pure (parseStyle (FileId 0) src)
+            pure [paraStyle s st >>= psOpeningIndent | st <- [Nothing, Just "body", Just "verse", Just "a"]]
+          a = "[paragraph-styles.a]\nfirst-line-indent = \"1zw\"\n"
+      openings a >>= (@?= replicate 4 (Just OpeningTight))
+      openings (a <> "\n[paragraph-styles.body]\nopening-indent = \"normal\"\n") >>= (@?= replicate 4 (Just OpeningNormal)),
+    testCase "root ADR 0788 I8: style.toml and @style-def read each value of opening-indent" $ do
+      let read' v = either (const Nothing) (\s -> paraStyle s (Just "a") >>= psOpeningIndent) (parseStyle (FileId 0) ("[paragraph-styles.a]\nopening-indent = \"" <> v <> "\"\n"))
+          local v = either (const Nothing) (either (const Nothing) psOpeningIndent) (localStyleDef ParagraphKind [("opening-indent", LocalWord v)])
+          values = [("normal", OpeningNormal), ("half", OpeningHalf), ("tight", OpeningTight)]
+      openingIndentValues @?= map fst values
+      map (read' . fst) values @?= map (Just . snd) values
+      map (local . fst) values @?= map (Just . snd) values
   ]
 
 -- | The line adjustment and the stretch limit of paragraph styles (docs/adr/0274).
@@ -1891,6 +1910,7 @@ styleTests =
         s' <- parsed "[fonts.gothic]\nja = \"g.otf\"\n\n[paragraph-styles.toc-2]\nfont = \"gothic\"\nspace-before = 1\n"
         fmap (\d -> (psFont d, psSpaceBefore d, psIndent d, psSize d)) (Map.lookup "toc-2" (stParaStyles s')) @?= Just (Just "gothic", Just 1, Just (Zw 1), Just (Zw 1)),
       testGroup "the keep options of paragraph styles (docs/adr/0261)" keepOptionTests,
+      testGroup "the opening-indent of paragraph styles (root ADR 0788)" openingIndentTests,
       testGroup "the line adjustment of paragraph styles (docs/adr/0274)" lineAdjustmentTests,
       testGroup "the order of the places of line adjustment (docs/adr/0278)" adjustOrderTests,
       testCase "the built-in styles" $ do
