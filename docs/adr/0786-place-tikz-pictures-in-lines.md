@@ -1,6 +1,6 @@
 # ADR 0786: 行の中に TikZ の図を置く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
