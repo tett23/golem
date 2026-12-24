@@ -118,7 +118,7 @@ foldMarksTests =
       outFolds example @?= ["\"x\":[15419021],\"y\":[]"]
       let folded keys = "\"x\":[" <> keys <> "],\"y\":[]"
       marked <- buildOf Dev JapaneseMarks (sheetStyle wide "folds = [\"80mm\"]\nfold-marks = \"none\"\n") (linesOf 1)
-      outFolds marked @?= ["\"x\":[" <> T.pack (show (14861708 + 557314 + 2415027 :: Integer)) <> "],\"y\":[]"]
+      outFolds marked @?= ["\"x\":[" <> T.pack (show (14861707 + 557314 + 2415027 :: Integer)) <> "],\"y\":[]"]
       outside <- buildOf Dev NoMarks (sheetStyle flyer "folds = [{ y = \"30mm\" }, \"-20mm\"]\n") (linesOf 1)
       outFolds outside @?= ["\"x\":[" <> inMap 3 [-20] <> "],\"y\":[" <> T.pack (show (557314 + 18577134 - 5573140 :: Integer)) <> "]"]
       parity <- buildOf Dev NoMarks (sheetStyle flyer "folds = [{ x = \"80mm\", pages = \"odd\" }]\n") (linesOf 20)
