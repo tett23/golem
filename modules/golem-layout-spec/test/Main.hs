@@ -25,7 +25,7 @@ a5W = 27494158
 a5H = 39011981
 
 styleWith :: Bool -> Bool -> Grid -> Style
-styleWith bindingRight vertical g = defaultStyle {stPage = Just (Page (NamedSize "A5") (if bindingRight then FacingRight else FacingLeft) vertical (Just g) 0)}
+styleWith bindingRight vertical g = defaultStyle {stPage = Just (Page (NamedSize "A5") (if bindingRight then FacingRight else FacingLeft) vertical (Just g) 0 Nothing Nothing)}
 
 tests :: TestTree
 tests =
@@ -56,7 +56,7 @@ tests =
           (if vertical then rectH area else rectW area) @?= pt (19 * step + 10),
       geometryTests,
       testCase "a page size by dimensions is the same as the named size (golem-project ADR 0005)" $ do
-        let withSize sz = defaultStyle {stPage = Just (Page sz FacingRight True (Just (grid 30 15 1 Nothing)) 0)}
+        let withSize sz = defaultStyle {stPage = Just (Page sz FacingRight True (Just (grid 30 15 1 Nothing)) 0 Nothing Nothing)}
             dim t = case parseDim t of
               Just (Abs x) -> x
               d -> error (show d)
@@ -111,7 +111,7 @@ tests =
       testCase "root ADR 0547 I2, I3: one diagnostic per failed condition, its code by the cause, an error at the top of the given file (golem-driver ADR 0016)" $ do
         let sn w = SidenoteStyle (Abs (pt w)) (Abs (pt 10)) "{n}" Nothing "outside"
             base = styleWith False False (grid 30 30 1 Nothing)
-            noGrid = defaultStyle {stPage = Just (Page (NamedSize "A5") FacingLeft False Nothing 0)}
+            noGrid = defaultStyle {stPage = Just (Page (NamedSize "A5") FacingLeft False Nothing 0 Nothing Nothing)}
             zwSize = styleWith False False ((grid 30 30 1 Nothing) {gridFontSize = Zw 1})
             cases =
               [ ("no [page]", defaultStyle, "G07001", "style.toml に [page] がないため、版面を計算できません"),
@@ -271,7 +271,7 @@ tests =
       testCase "G07050: a hidden folio on the type area, only with crop marks and when enabled (golem-driver ADR 0021)" $ do
         let mm15 = 2786570 -- 15mm
             mm15' = 278657 -- 1.5mm
-            withGutter gt = defaultStyle {stPage = Just (Page (NamedSize "A5") FacingLeft False (Just ((grid 30 30 1 Nothing) {gridPosition = GutterPosition (Abs gt)})) 0)}
+            withGutter gt = defaultStyle {stPage = Just (Page (NamedSize "A5") FacingLeft False (Just ((grid 30 30 1 Nothing) {gridPosition = GutterPosition (Abs gt)})) 0 Nothing Nothing)}
             codesOf marks st = either (map diagCode) (const []) (pageGeometry (FileId 3) marks st)
         codesOf True (withGutter mm15') @?= [DiagnosticCode "G07050"]
         case pageGeometry (FileId 3) True (withGutter mm15') of
@@ -287,7 +287,7 @@ tests =
         let m = 2786570
             withFolio bindingRight hg =
               defaultStyle
-                { stPage = Just (Page (NamedSize "A5") (if bindingRight then FacingRight else FacingLeft) False (Just ((grid 30 30 1 Nothing) {gridPosition = GutterPosition (Abs m)})) 0),
+                { stPage = Just (Page (NamedSize "A5") (if bindingRight then FacingRight else FacingLeft) False (Just ((grid 30 30 1 Nothing) {gridPosition = GutterPosition (Abs m)})) 0 Nothing Nothing),
                   stHiddenFolio = (stHiddenFolio defaultStyle) {hfSize = Abs (pt 6), hfGutter = Abs hg}
                 }
             codesOf st = either (map diagCode) (const []) (pageGeometry (FileId 3) True st)
@@ -299,7 +299,7 @@ tests =
         let margin = 2786570
             base =
               defaultStyle
-                { stPage = Just (Page (NamedSize "A5") FacingLeft False (Just ((grid 30 30 1 Nothing) {gridPosition = GutterPosition (Abs margin)})) 0),
+                { stPage = Just (Page (NamedSize "A5") FacingLeft False (Just ((grid 30 30 1 Nothing) {gridPosition = GutterPosition (Abs margin)})) 0 Nothing Nothing),
                   stCharStyles = Map.insert "hidden" noCharDef {csSize = Just (Abs (pt 12))} (stCharStyles defaultStyle),
                   stHiddenFolio = (stHiddenFolio defaultStyle) {hfCharacterStyle = Just "hidden", hfGutter = Abs (margin - pt 4)}
                 }
