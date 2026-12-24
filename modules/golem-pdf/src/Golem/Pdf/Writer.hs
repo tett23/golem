@@ -68,6 +68,7 @@ module Golem.Pdf.Writer
     documentId,
     nameBasedUuid,
     instanceId,
+    serializePdf,
   )
 where
 
