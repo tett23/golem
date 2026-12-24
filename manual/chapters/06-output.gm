@@ -160,6 +160,27 @@ $ golem build --target pdf --marks japanese
 日本式のトンボは、塗り足しの幅を二本の線の間隔で示すので、[code: bleed] に 0 より大きい長さを書いてください。
 省いた場合と 0 の場合はエラー（G07002）になります。
 
+カバーや帯のように折る紙には、折りトンボ[index reading=おりとんぼ: 折りトンボ]も付けられます。
+折りトンボは、折る位置を印刷所に伝える短い線です。
+[code: size] に、[code: width] の代わりに [code: panels] を書き、折りで区切った面の幅を左から右へ並べます。
+
+```toml
+[page]
+size = { panels = [
+  "80mm", "127mm", "19mm", "127mm", "80mm",
+], height = "188mm" }
+layout = "single"
+bleed = "3mm"
+```
+
+この例は、袖、表紙、背、表紙、袖の順に幅を書いたカバーです。
+五つの幅を足した 433mm が判型の幅になり、[code: --marks] でトンボを付けると、面の境の四か所に折りトンボが出ます。
+[code: panels] は、左右固定モード（[code: layout = "single"]）でだけ使えます。
+
+印刷所が別の位置や線を求めるときは、[code: \[page\]] の [code: folds] と [code: fold-marks] で直せます。
+[code: folds = \["panels", "40mm"\]] は、面の境の折りに加えて、左端から 40mm の位置にも折りを置き、[code: fold-marks = "dashed"] は線を破線にします（「[ref-title app-style]」、[ref-page app-style] ページ）。
+折りの位置が紙の外にあるときのように、刷り上がりが壊れうる指定には警告（G07173）が出ますが、PDF は書き出します。
+
 見開きモードでトンボを付けた PDF には、隠しノンブル[index reading=かくしのんぶる: 隠しノンブル]が入ります。
 左右固定モードでは入らず、[code: \[hidden-folio\]] に [code: enabled = true] を書くとエラーになります。
 隠しノンブルは、ノドの側の、製本で綴じ込まれて見えなくなる位置に入れる小さなページ番号です。

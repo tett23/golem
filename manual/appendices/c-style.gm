@@ -67,11 +67,13 @@ HTML と EPUB は組み方向を使い、自由な配置の段落の寸法を解
 
 | キー | 既定 | 意味 |
 |:---|:---|:---|
-| [code: size] | （必須） | 判型です。[code: "A4"]、[code: "A5"]、[code: "A6"]、[code: "B5"]、[code: "B6"]、[code: "四六判"]、[code: "菊判"]、[code: "新書判"]、[code: "mass-market"] のどれかか、[code: { width = "148mm", height = "210mm" }] のように幅と高さで書きます。英語の本の判型は [code: { width = "5.5in", height = "8.5in" }] のようにインチでも書けます。幅と高さに [code: zw] は使えません。 |
+| [code: size] | （必須） | 判型です。[code: "A4"]、[code: "A5"]、[code: "A6"]、[code: "B5"]、[code: "B6"]、[code: "四六判"]、[code: "菊判"]、[code: "新書判"]、[code: "mass-market"] のどれかか、[code: { width = "148mm", height = "210mm" }] のように幅と高さで書きます。英語の本の判型は [code: { width = "5.5in", height = "8.5in" }] のようにインチでも書けます。折る紙では、[code: { panels = \["80mm", "127mm"\], height = "188mm" }] のように、幅の代わりに、折りで区切った面の幅を左から右へ並べます（左右固定モードだけ）。幅と高さに [code: zw] は使えません。 |
 | [code: layout] | [code: "facing"] | 見開きモードです。[code: "single"] は、綴じない資料の左右を全ページで固定します。 |
 | [code: binding] | 見開きモードは [code: "left"] | 見開きモードで綴じる側です。[code: "right"]（右綴じ）か [code: "left"]（左綴じ）です。左右固定モードでは省きます。 |
 | [code: writing-mode] | [code: "horizontal"] | [code: "vertical"]（縦組み）か [code: "horizontal"]（横組み）です。 |
 | [code: bleed] | [code: "0mm"] | 塗り足しの幅です。[code: zw] は使えません。 |
+| [code: folds] | [code: panels] の境 | 折りの位置の配列です。[code: "panels"] は [code: panels] の境のすべて、[code: "40mm"] は左端から 40mm の縦の折りです。[code: { y = "30mm" }] は上端から 30mm の横の折り、[code: { x = "40mm", pages = "odd" }] は奇数ページだけの縦の折りです。[code: pages] は [code: "all"]、[code: "odd"]、[code: "even"] から選びます。[code: \[\]] は折りを無くします。 |
+| [code: fold-marks] | [code: "solid"] | 折りトンボの線です。[code: "solid"]（実線）、[code: "dashed"]（破線）、[code: "none"]（描かない）から選びます。[code: { line = "dashed", length = "5mm", weight = "0.05mm" }] のように、長さ（13mm まで、既定は 4mm）と太さ（2mm まで、既定は 0.25pt）も書けます。 |
 
 @nonumber
 ## [code: \[page.grid\]]

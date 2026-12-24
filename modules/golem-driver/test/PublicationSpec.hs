@@ -98,6 +98,18 @@ publicationTests =
           kept @?= before
           removeFile (tmp </> lockFileName)
           load tmp >>= either (assertFailure . show . snd) (const (pure ())),
+      testCase "root ADR 0797 A11: a trim replaces the panels of size, and the folds left over warn and do not stop the PDF" $
+        withSystemTempDirectory "golem-publication" $ \tmp -> do
+          publicationProject tmp
+          style <- TE.decodeUtf8 <$> BS.readFile (tmp </> "style.toml")
+          BS.writeFile (tmp </> "style.toml") . TE.encodeUtf8 $
+            T.replace "size = \"B6\"\nbinding = \"right\"" "size = { panels = [\"210mm\", \"210mm\"], height = \"297mm\" }\nlayout = \"single\"\nbleed = \"3mm\"\nfolds = [\"panels\", \"74mm\", \"210mm\"]\nfold-marks = \"dashed\"" (T.replace "gutter =" "left =" (T.replace "bottom-outside" "bottom-right" style))
+          inputs <- load tmp >>= either (assertFailure . show . snd) pure
+          r <- build (defaultOptions tmp) {optProfile = Prod, optFiles = publicationFiles inputs (diskFiles tmp), optTargets = Just [TargetPdf], optMarks = JapaneseMarks}
+          map diagMessage (filter isError (brDiagnostics r)) @?= []
+          assertBool "a PDF" (any (".pdf" `isSuffixOf`) (brWritten r))
+          -- "panels" without panels, and 210 mm out of the MediaBox of a page of 148 mm
+          length [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G07173"] @?= 2,
       testCase "root_adr0664_i2_lock: a style that changes the locked trim: refused before a lock is written" $
         withSystemTempDirectory "golem-publication" $ \tmp -> do
           publicationProject tmp

@@ -243,6 +243,7 @@ test-suite golem-driver-page-test
     DropCapsSpec
     FrameLinksSpec
     FramesSpec
+    FoldMarksSpec
     FrameAlignSpec
     HeadingBoxesSpec
     HeadingLevelsSpec

@@ -67,7 +67,7 @@ final layout go.
 galleyStyle :: Galley -> GalleyArea -> Style -> Style
 galleyStyle g a st =
   st
-    { stPage = Just (Page (NamedSize (gaPaper g)) SinglePage (gaVertical g) (Just grid) 0),
+    { stPage = Just (Page (NamedSize (gaPaper g)) SinglePage (gaVertical g) (Just grid) 0 Nothing Nothing),
       stMasters = Map.empty,
       stMasterDefs = Map.empty,
       stFrames = Map.empty,

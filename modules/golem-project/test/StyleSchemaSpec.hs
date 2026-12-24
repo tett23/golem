@@ -60,9 +60,11 @@ docWith steps leaf = go [] steps
       SIndex : rest -> List (go (here <> ["[]"]) rest : arraySiblings here)
     -- Physical anchors are meaningful only without a gutter in single mode.
     physical = keysOf steps `elem` [["page", "grid", "position", "left"], ["page", "grid", "position", "right"]]
+    -- the panels of a page too (root ADR 0797)
+    panels = take 3 (keysOf steps) == ["page", "size", "panels"]
     requiredFor here k
       | null here && plateSwatch = [("plate", List [Table (table (required ["plate", "[]"] ""))])]
-      | physical && here == ["page"] = ("layout", Text "single") : required here k
+      | (physical || panels) && here == ["page"] = ("layout", Text "single") : required here k
       | physical && here == ["page", "grid", "position"] = [("top", Text "10mm")]
       | otherwise = required here k
     plateSwatch = case keysOf steps of
@@ -79,7 +81,8 @@ docWith steps leaf = go [] steps
 required :: [Text] -> Text -> [(Text, Value)]
 required here k = case here of
   ["page"] -> [("size", Text "B6")]
-  ["page", "size"] -> [("width", Text "100mm"), ("height", Text "100mm")]
+  ["page", "size"] -> [("width", Text "100mm") | k /= "panels"] <> [("height", Text "100mm")]
+  ["page", "folds", "[]"] -> [("x", Text "1mm") | k /= "y"]
   ["page", "grid"] ->
     [ ("font-size", Text "10pt"),
       ("characters", Integer 40),

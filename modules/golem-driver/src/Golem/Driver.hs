@@ -160,6 +160,7 @@ import Golem.Text qualified as GT
 import Golem.Typeset
 import Golem.Typeset.Draw (prepareGalleyPdfWithCache)
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
+import Golem.Typeset.FoldMarks (foldMarkDiagnostics)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes, webInlineGlyphs)
 import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText, tikzHasMath)
 import Golem.Typeset.Galley (GalleyTicket (..))
@@ -1605,6 +1606,17 @@ cropMarkDiagnostics opts e fid targets =
     maybe 0 pageBleed (stPage (evStyle e)) == 0
   ]
 
+{- | G07173 (root ADR 0797) of a PDF for print written with crop marks: the
+folds that may spoil the print. They never hold back the PDF.
+-}
+foldWarnings :: BuildOptions -> Evaluated -> FileId -> View -> [Diagnostic]
+foldWarnings opts e fid view =
+  [ d
+  | Just style <- [markStyle (optMarks opts)],
+    Just page <- [stPage (evStyle e)],
+    d <- foldMarkDiagnostics fid (evStyleText e) style page (length (vwFrames view))
+  ]
+
 -- | The crop marks of golem-pdf.
 markStyle :: CropMarks -> Maybe P.MarkStyle
 markStyle = \case
@@ -2309,7 +2321,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                   writePdfToFile prepared screenOut
                   pure [screenOut]
                 _ -> pure []
-              pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice, Nothing)
+              pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice <> [d | printed, d <- foldWarnings opts e diagFid view], Nothing)
       where
         -- G08100: the characters drawn as glyph 0, from the characters of the view (docs/adr 0081);
         -- an error in every profile when the PDF is a PDF/X-4 (golem-pdf ADR 0019)
@@ -2478,7 +2490,9 @@ data PreparedNamedPdf = PreparedNamedPdf
     -- | the notices of the fonts and the kenten of the book
     npBookNotices :: ![Diagnostic],
     -- | G07128 of its layout, which stops the PDF where it is an error
-    npSidenotes :: ![Diagnostic]
+    npSidenotes :: ![Diagnostic],
+    -- | G07173 of its folds, reported when it is written (root ADR 0797)
+    npFoldWarnings :: [Diagnostic]
   }
 
 -- | Write the named PDFs, a group of the same crop marks at a time.
@@ -2511,7 +2525,7 @@ prepareNamedPdfs composition opts e fid book bib group@((_, firstSetting) : _) =
           identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))
        in (setting, input {piProject = namedProject, piStyle = effectiveStyle, piInputs = piInputs input <> [identity]})
     prepared (name, setting) output =
-      PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style book <> kentenRubyNotices book) (pdfSidenoteIndents groupOpts e fid)
+      PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style book <> kentenRubyNotices book) (pdfSidenoteIndents groupOpts e fid) [d | Right ((_, _, view, _), _) <- [output], d <- foldWarnings groupOpts e fid view]
 
 -- | What the making of a named PDF reports: the errors that stopped it, or its notices and the characters without a glyph.
 namedPdfReports :: PreparedNamedPdf -> [Diagnostic]
@@ -2556,7 +2570,7 @@ publishNamedPdf root inMemory p = fmap (namedPdfResult p) $ case npOutput p of
         outcome <- try (publishPdfDirectory dir ((filename, bytes) : pages <> sourceMap)) :: IO (Either IOException [FilePath])
         pure $ case outcome of
           Left err -> ([], diagnostic "G08143" Error (namedPdfSite project name "from") ("PDF を書き出せません: " <> T.pack (show err)) : ds, Nothing)
-          Right paths -> (paths, ds, Nothing)
+          Right paths -> (paths, ds <> npFoldWarnings p, Nothing)
   where
     PreparedNamedPdf {npName = name, npSetting = setting, npOptions = opts, npEvaluated = e} = p
     project = evProject e

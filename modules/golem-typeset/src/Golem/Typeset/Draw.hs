@@ -83,9 +83,10 @@ import Golem.Project.Feature
     normalFeatures,
     parseFeature,
   )
+import Golem.Project.Style.Folds (foldsOf, writesFolds)
 import Golem.Project.Style.Local (LocalStyles (..))
 import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
-import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameDef (frYBaseline), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), PrintPlate (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, gradientStops)
+import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameDef (frYBaseline), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), PrintPlate (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, foldMarksOf, gradientStops)
 import Golem.Syntax
 import Golem.Syntax.Span (verbatimOrigins)
 import Golem.Tikz.IR (TikzFigure)
@@ -100,6 +101,7 @@ import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, la
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv, unitSite)
 import Golem.Typeset.Flow.Units (isLatin)
+import Golem.Typeset.FoldMarks (foldShape)
 import Golem.Typeset.Fonts
 import Golem.Typeset.Galley (GalleyDrawn (..), GalleyLine (..), GalleyMark (..), GalleyOverlay (..), GalleyTicket (..), galleyMarks)
 import Golem.Typeset.GlyphRuns (glyphRuns)
@@ -1073,9 +1075,11 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
       plates = [P.SpotInk name (plateCmyk plate) | (name, plate) <- Map.toAscList (stPlates style)]
       plateDeclaration = [P.Artifact P.Layout [P.DeclaredPlates plates] | not screen, not (null plates)]
       pdfPages =
-        [ P.framePageWith (piMarks inp) bleed (pw, ph) (pdContent pd <> [decl | i == (1 :: Int), decl <- plateDeclaration]) [P.LinkAnnotation r action aid (aid >>= (`Map.lookup` linkContents)) | (t, lf, _, r) <- pdLinks pd, let aid = lf >>= leafOf >>= (`Map.lookup` linkOfLeaf), maybe True safeAnnotation aid, Just action <- [actionOf t]]
+        [ P.framePageWith (piMarks inp) bleed (pw, ph) (stPage style >>= foldShape . foldMarksOf) (pageFoldsOf i) (pdContent pd <> [decl | i == (1 :: Int), decl <- plateDeclaration]) [P.LinkAnnotation r action aid (aid >>= (`Map.lookup` linkContents)) | (t, lf, _, r) <- pdLinks pd, let aid = lf >>= leafOf >>= (`Map.lookup` linkOfLeaf), maybe True safeAnnotation aid, Just action <- [actionOf t]]
         | (i, pd) <- zip [1 ..] drawn
         ]
+      -- the folds of a page by its place in the PDF (root ADR 0797)
+      pageFoldsOf n = maybe (P.Folds [] []) (`foldsOf` n) (stPage style)
       actionOf = \case
         LinkUri u -> Just (P.UriAction u)
         LinkTo d -> P.GoTo <$> Map.lookup d dests
@@ -1257,11 +1261,15 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                     vm = Map.fromList (P.fontVerticalMetrics pf)
               ]
             frames =
-              [ V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsOfPage n ps)) (map (\r -> r {V.srRect = moved (V.srRect r)}) (sourceRuns (Map.keysSet (projectSources (piProject inp))) pd))
+              [ V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsOfPage n ps)) (map (\r -> r {V.srRect = moved (V.srRect r)}) (sourceRuns (Map.keysSet (projectSources (piProject inp))) pd)) (framedFolds n)
               | (n, pg, ps, pd) <- zip4 [1 ..] pdfPages (pagesOf (plPages layout)) drawn
               ]
                 -- the pages of redlines of the galley: the columns of the geometry, with no run of the body (root ADR 0662)
-                <> [V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsFor geom n)) [] | (n, pg) <- drop (length flattened) (zip [1 ..] pdfPages)]
+                <> [V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsFor geom n)) [] (framedFolds n) | (n, pg) <- drop (length flattened) (zip [1 ..] pdfPages)]
+            -- in the default user space, as the boxes are; only when the style writes panels or folds (root ADR 0797)
+            framedFolds n = case stPage style of
+              Just page | writesFolds page, P.Folds xs ys <- foldsOf page n -> Just (P.Folds (map (+ origin) xs) (map (+ origin) ys))
+              _ -> Nothing
             columnsOfPage n = \case
               p : _ | poColumnSet p /= deBaseSet env -> columnSetRects geom n (poColumnSet p)
               _ -> columnsFor geom n
