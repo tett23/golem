@@ -35,6 +35,7 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseNative } from './native.mjs';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const source = fileURLToPath(new URL('../../../modules/golem-parser/grammar/Golem.hpeg', import.meta.url));
@@ -407,7 +408,7 @@ try {
   for (const [sample, node, cells, chosen, slots, counts] of parserCases) {
     const samplePath = join(work, 'sample.gm');
     writeFileSync(samplePath, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', source, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status, 0, parsed.stderr);
@@ -426,7 +427,7 @@ try {
   for (const [sample, counts] of legacyBodyParserCases) {
     const input = join(work, 'legacy-body.gm');
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--format', 'cst', source, input],
+    const parsed = parseNative(['parse', '--format', 'cst', source, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status, 0, parsed.stderr);
     assert.match(parsed.stdout, new RegExp(`^File@0\\.\\.${Buffer.byteLength(sample)}$`, 'm'));
@@ -437,7 +438,7 @@ try {
   // The grammar keeps an unclosed Div for G01030; this is not a valid CLI manuscript.
   const unclosedFenceInput = join(work, 'unclosed-fence.gm');
   writeFileSync(unclosedFenceInput, unclosedFenceSyntax);
-  const unclosedFence = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+  const unclosedFence = parseNative(
     ['parse', '--format', 'cst', source, unclosedFenceInput],
     { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
   assert.equal(unclosedFence.status, 0, unclosedFence.stderr);
@@ -447,7 +448,7 @@ try {
   for (const sample of emptyItemRejectedCases) {
     const input = join(work, 'empty-item.gm');
     writeFileSync(input, sample);
-    const rejected = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--format', 'cst', source, input],
+    const rejected = parseNative(['parse', '--format', 'cst', source, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(rejected.status, 0);
     assert.match(rejected.stderr, /^\d+:\d+: expected /m);
@@ -456,7 +457,7 @@ try {
   // Keep syntax acceptance separate from a valid manuscript round trip.
   const syntaxOnlyPath = join(work, 'syntax-only.gm');
   writeFileSync(syntaxOnlyPath, '@foo foo=%%\n');
-  const syntaxOnly = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+  const syntaxOnly = parseNative(
     ['parse', '--format', 'cst', source, syntaxOnlyPath],
     { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
   assert.equal(syntaxOnly.status, 0, syntaxOnly.stderr);
@@ -465,7 +466,7 @@ try {
   for (const sample of rejectedParserCases) {
     const samplePath = join(work, 'rejected.gm');
     writeFileSync(samplePath, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', source, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(parsed.status, 0, 'the proof comment prefix cannot start a plain keyword name');
@@ -476,7 +477,7 @@ try {
   for (const delim of badDelimiterCases) {
     const samplePath = join(work, 'bad-delimiter.gm');
     writeFileSync(samplePath, `| a |\n|${delim}|\n`);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', source, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(parsed.status, 0, 'root ADR 0351 I1/I2: delimiter requires a contiguous nonempty dash run');
@@ -491,7 +492,7 @@ try {
   for (const sample of lexicalRejectedCases) {
     const samplePath = join(work, 'bad-lexical.gm');
     writeFileSync(samplePath, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', source, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(parsed.status, 0, `root ADR 0351 I1/I2: reject invalid lexical boundary ${JSON.stringify(sample)}`);
@@ -505,7 +506,7 @@ try {
   for (const sample of compositionRejectedCases) {
     const samplePath = join(work, 'bad-composition.gm');
     writeFileSync(samplePath, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', source, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(parsed.status, 0, `root ADR 0351 I1/I2: reject invalid composition ${JSON.stringify(sample)}`);
@@ -517,7 +518,7 @@ try {
   for (const body of argumentRejectedCases) {
     const samplePath = join(work, 'bad-argument-order.gm');
     writeFileSync(samplePath, body + '\n');
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', source, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(parsed.status, 0, `root ADR 0351 I1/I2: reject invalid argument order/body ${body}`);
@@ -527,7 +528,7 @@ try {
   for (const sample of blockLeafRejectedCases) {
     const samplePath = join(work, 'bad-block-leaf.gm');
     writeFileSync(samplePath, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', source, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(parsed.status, 0, `root ADR 0351 I1/I2: reject invalid block leaf ${JSON.stringify(sample)}`);
@@ -598,7 +599,7 @@ try {
     const input = join(work, 'native-block-remainder.gm');
     writeFileSync(grammar, original.replace(before, after));
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--format', 'cst', grammar, input],
+    const parsed = parseNative(['parse', '--format', 'cst', grammar, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, accepted, `root ADR 0351 I1, I2: ${name}: ${parsed.stderr}`);
     if (!accepted) assert.match(parsed.stderr, /^\d+:\d+: expected /m);
@@ -649,7 +650,7 @@ try {
     const input = join(work, 'native-body-dispatch.gm');
     writeFileSync(grammar, original.replace(before, after));
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--format', 'cst', grammar, input],
+    const parsed = parseNative(['parse', '--format', 'cst', grammar, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, accepted, `root ADR 0351 I1, I2: ${name}: ${parsed.stderr}`);
     if (!accepted) assert.match(parsed.stderr, /^\d+:\d+: expected /m);
@@ -685,7 +686,7 @@ try {
     const input = join(work, 'native-file.gm');
     writeFileSync(grammar, original.replace(fileShape, changed));
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--format', 'cst', grammar, input],
+    const parsed = parseNative(['parse', '--format', 'cst', grammar, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(parsed.status, 0, `root ADR 0351 I1, I2: File${name} must reject its boundary input`);
     assert.match(parsed.stderr, /^\d+:\d+: expected /m);
@@ -729,7 +730,7 @@ try {
     const input = join(work, 'native-block-sequence.gm');
     writeFileSync(grammar, original.replace(before, after));
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--format', 'cst', grammar, input],
+    const parsed = parseNative(['parse', '--format', 'cst', grammar, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, accepted, `root ADR 0351 I1, I2: ${name}: ${parsed.stderr}`);
     if (!accepted) assert.match(parsed.stderr, /^\d+:\d+: expected /m);
@@ -756,8 +757,8 @@ try {
     const input = join(work, 'trace-block-sequence.gm');
     writeFileSync(input, sample);
     const opts = { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } };
-    const ordinary = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--format', 'cst', source, input], opts);
-    const traced = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--format', 'cst', tracedGrammar, input], opts);
+    const ordinary = parseNative(['parse', '--format', 'cst', source, input], opts);
+    const traced = parseNative(['parse', '--format', 'cst', tracedGrammar, input], opts);
     assert.equal(ordinary.status, 0, ordinary.stderr);
     assert.equal(traced.status, 0, traced.stderr);
     assert.match(traced.stdout, /^ +Blocks@/m);
@@ -797,7 +798,7 @@ try {
     const samplePath = join(work, 'native-list.gm');
     writeFileSync(changedPath, original.replace(before, after));
     writeFileSync(samplePath, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--format', 'cst', changedPath, samplePath],
+    const parsed = parseNative(['parse', '--format', 'cst', changedPath, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, accepted, `root ADR 0351 I1, I2: ${name}: ${parsed.stderr}`);
     if (!accepted) assert.match(parsed.stderr, /^\d+:\d+: expected /m);
@@ -854,7 +855,7 @@ try {
     const input = join(work, 'native-definition.gm');
     writeFileSync(grammar, original.replace(before, after));
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--format', 'cst', grammar, input],
+    const parsed = parseNative(['parse', '--format', 'cst', grammar, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, accepted, `root ADR 0351 I1, I2: ${name}: ${parsed.stderr}`);
     if (!accepted) assert.match(parsed.stderr, /^\d+:\d+: expected /m);
@@ -876,7 +877,7 @@ try {
     const samplePath = join(work, 'native-block-leaf.gm');
     writeFileSync(changedPath, original.replace(before, after));
     writeFileSync(samplePath, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', changedPath, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, accepted,
@@ -922,7 +923,7 @@ try {
     const samplePath = join(work, 'native-argument-order.gm');
     writeFileSync(changedPath, original.replace(before, after));
     writeFileSync(samplePath, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', changedPath, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, accepted,
@@ -940,7 +941,7 @@ try {
   for (const expr of expressionRejectedCases) {
     const samplePath = join(work, 'bad-expression.gm');
     writeFileSync(samplePath, `[= ${expr}]\n`);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', source, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(parsed.status, 0, `root ADR 0351 I1/I2: reject invalid call/range ${expr}`);
@@ -998,7 +999,7 @@ try {
     reservedRangeBody.replace('&{ False }', '&{ True }')));
   const nativeReservedSample = join(work, 'native-reserved-range.gm');
   writeFileSync(nativeReservedSample, '[= 1..2]\n');
-  const nativeReserved = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+  const nativeReserved = parseNative(
     ['parse', '--format', 'cst', nativeReservedPath, nativeReservedSample],
     { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
   assert.equal(nativeReserved.status, 0, nativeReserved.stdout + nativeReserved.stderr);
@@ -1037,7 +1038,7 @@ try {
   for (const sample of nativeBodySamples) {
     const input = join(work, 'native-reserved-body.gm');
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--entry', 'ReservedBracketBody', '--format', 'cst', nativeBodyPath, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status, 0, parsed.stdout + parsed.stderr);
@@ -1048,7 +1049,7 @@ try {
     reservedComment.replace("!'%%'", "&'%%'")));
   const nativeBodyCounterexample = join(work, 'native-reserved-body-counterexample.gm');
   writeFileSync(nativeBodyCounterexample, '%%]text%%');
-  const nativeBodyRejected = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+  const nativeBodyRejected = parseNative(
     ['parse', '--entry', 'ReservedBracketBody', '--format', 'cst', nativeBodyMutated, nativeBodyCounterexample],
     { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
   assert.notEqual(nativeBodyRejected.status, 0,
@@ -1071,7 +1072,7 @@ try {
   for (const [sample, suffix] of recoveryFixtures) {
     const input = join(work, 'recovery-entry.gm');
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--entry', 'SkippedReserved', '--format', 'cst', nativeBodyPath, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, suffix === '', parsed.stdout + parsed.stderr);
@@ -1081,7 +1082,7 @@ try {
   for (const [sample, count] of nestedBodyCases) {
     const input = join(work, 'nested-body.gm');
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--entry', 'ReservedBracketBody', '--format', 'cst', nativeBodyPath, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status, 0, parsed.stderr);
@@ -1091,7 +1092,7 @@ try {
   for (const sample of bodyEntryRejectedCases) {
     const input = join(work, 'rejected-body-entry.gm');
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--entry', 'ReservedBracketBody', '--format', 'cst', nativeBodyPath, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(parsed.status, 0);
@@ -1147,7 +1148,7 @@ try {
       writeFileSync(grammar, nativeBodyGrammar.replace(before, after));
       const input = join(work, 'native-recovery-counterexample.gm');
       writeFileSync(input, sample);
-      const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--entry', rule, '--format', 'cst', grammar, input],
+      const parsed = parseNative(['parse', '--entry', rule, '--format', 'cst', grammar, input],
         { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
       assert.notEqual(parsed.status, 0, `root ADR 0351: ${name} must reject its native entry counterexample`);
       assert.match(parsed.stderr, /^\d+:\d+: expected /m,
@@ -1174,7 +1175,7 @@ try {
   for (const [sample, ind, count] of tableRowCases) {
     const input = join(work, 'table-row-entry.gm');
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--entry', ind === 2 ? 'RowTwoProbe' : 'RowZeroProbe',
+    const parsed = parseNative(['parse', '--entry', ind === 2 ? 'RowTwoProbe' : 'RowZeroProbe',
       '--format', 'ast', tableRowEntryPath, input], { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     if (count === null) {
       assert.notEqual(parsed.status, 0, sample + parsed.stdout);
@@ -1203,7 +1204,7 @@ try {
     writeFileSync(grammar, tableRowEntryGrammar.replace(tableRowShape, replacement));
     const input = join(work, 'table-row-counterexample.gm');
     writeFileSync(input, sample);
-    const nativeMutation = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--entry', 'RowZeroProbe', '--format', 'ast', grammar, input], { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
+    const nativeMutation = parseNative(['parse', '--entry', 'RowZeroProbe', '--format', 'ast', grammar, input], { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     if (count === null) {
       assert.notEqual(nativeMutation.status, 0, name + nativeMutation.stdout);
       assert.match(nativeMutation.stderr + nativeMutation.stdout, /^\d+:\d+: expected/m);
@@ -1226,7 +1227,7 @@ try {
   for (const [sample, ind, value] of commandRecognitionCases) {
     const input = join(work, 'command-entry.gm');
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--entry', ind === 2 ? 'CommandTwoProbe' : 'CommandZeroProbe',
+    const parsed = parseNative(['parse', '--entry', ind === 2 ? 'CommandTwoProbe' : 'CommandZeroProbe',
       '--format', 'ast', commandEntryPath, input], { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     if (value === null) {
       assert.notEqual(parsed.status, 0, sample + parsed.stdout);
@@ -1254,7 +1255,7 @@ try {
     writeFileSync(grammar, commandEntryGrammar.replace(commandSecond, changed));
     const input = join(work, 'command-counterexample.gm');
     writeFileSync(input, sample);
-    const native = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--entry', 'CommandZeroProbe', '--format', 'ast', grammar, input],
+    const native = parseNative(['parse', '--entry', 'CommandZeroProbe', '--format', 'ast', grammar, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(native.status, 0, name + native.stdout);
     assert.match(native.stderr + native.stdout, /^\d+:\d+: expected/m);
@@ -1284,7 +1285,7 @@ try {
   for (const [sample, ind, accepted] of groupCases) {
     const input = join(work, 'group-entry.gm');
     writeFileSync(input, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--entry', ind === 2 ? 'GroupTwoProbe' : 'GroupZeroProbe',
+    const parsed = parseNative(['parse', '--entry', ind === 2 ? 'GroupTwoProbe' : 'GroupZeroProbe',
       '--format', 'ast', groupEntryPath, input], { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, accepted, sample + parsed.stderr);
     if (accepted) assert.equal(parsed.stdout.trim(), '()');
@@ -1327,7 +1328,7 @@ try {
   for (const [entry, , , source, accepted] of tableCompositionCases) {
     const input = join(work, 'table-composition-entry.gm');
     writeFileSync(input, source);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--entry', entry, '--format', 'ast', tableCompositionPath, input],
+    const parsed = parseNative(['parse', '--entry', entry, '--format', 'ast', tableCompositionPath, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, accepted, source + parsed.stderr);
     if (accepted) assert.equal(parsed.stdout.trim(), '()');
@@ -1354,7 +1355,7 @@ try {
     writeFileSync(grammar, tableCompositionEntry.replace(before, after));
     const input = join(work, 'table-composition-counterexample.gm');
     writeFileSync(input, source);
-    const native = spawnSync(process.env.PEG_HS ?? 'peg-hs', ['parse', '--entry', entry, '--format', 'ast', grammar, input],
+    const native = parseNative(['parse', '--entry', entry, '--format', 'ast', grammar, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(native.status === 0, accepted, name + native.stderr);
     if (accepted) assert.equal(native.stdout.trim(), '()');
@@ -1372,7 +1373,7 @@ try {
     const samplePath = join(work, 'native-expression.gm');
     writeFileSync(changedPath, original.replace(before, after));
     writeFileSync(samplePath, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', changedPath, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, accepted,
@@ -1431,7 +1432,7 @@ try {
     const samplePath = join(work, 'native-composition.gm');
     writeFileSync(changedPath, original.replace(before, after));
     writeFileSync(samplePath, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', changedPath, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, accepted,
@@ -1472,7 +1473,7 @@ try {
     const samplePath = join(work, 'native-lexical-boundary.gm');
     writeFileSync(changedPath, original.replace(before, after));
     writeFileSync(samplePath, sample);
-    const parsed = spawnSync(process.env.PEG_HS ?? 'peg-hs',
+    const parsed = parseNative(
       ['parse', '--format', 'cst', changedPath, samplePath],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.equal(parsed.status === 0, accepted,
@@ -1505,7 +1506,7 @@ try {
     'TableDelimiter <- Ind(ind) (Pipe Delim)* Pipe Sp'));
   const emptyRowInput = join(work, 'empty-delimiter-row.gm');
   writeFileSync(emptyRowInput, '| a |\n|\n');
-  const parseEmptyRow = grammar => spawnSync(process.env.PEG_HS ?? 'peg-hs',
+  const parseEmptyRow = grammar => parseNative(
     ['parse', '--format', 'cst', grammar, emptyRowInput],
     { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
   const emptyRow = parseEmptyRow(source);

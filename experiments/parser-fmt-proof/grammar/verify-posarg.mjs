@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {argumentCases,expectedArgument,argumentModelProgram} from './argument-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyPosArg({here,work,lean,growthEnv,original,model,generator}) {
   const compile=(name,output=false,reject=false,pattern=/type mismatch|unsolved goals|tactic 'change' failed/,directory=work)=>{
@@ -65,7 +66,7 @@ export function verifyPosArg({here,work,lean,growthEnv,original,model,generator}
   const entry=text=>text.replace('%syntax\n','%syntax\n%entry PosArgProbe\n')+'\nPosArgProbe :: ()\nPosArgProbe <- PosArg(False) .* { () }\n';
   const native=text=>{
     writeFileSync(input,text);
-    return spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','PosArgProbe','--format','cst',grammar,input],
+    return parseNative(['parse','--entry','PosArgProbe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'posarg-native-cache')}});
   };
   writeFileSync(grammar,entry(original));

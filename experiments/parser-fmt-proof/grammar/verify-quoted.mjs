@@ -3,6 +3,7 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { expectedQuoted, quotedCases, quotedModelProgram } from './quoted-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyQuoted({ here, work, generated, model, original, lean, growthEnv }) {
   const compile = (name, output = false, reject = false) => {
@@ -62,7 +63,6 @@ export function verifyQuoted({ here, work, generated, model, original, lean, gro
     ['Name', 'KeywordArgument <- Word Eq ArgValue(True)', 'KeywordArgument <- Ident Eq ArgValue(True)', '@inspect %k="value"\n'],
     ['EscapeOrder', stringLine, reversedString, '@inspect path="a\\"b"\n'],
   ];
-  const peg = process.env.PEG_HS ?? 'peg-hs';
   for (const [name, before, after, sample] of grammarMutants) {
     const changed = original.replace(before, after);
     assert.notEqual(changed, original);
@@ -73,7 +73,7 @@ export function verifyQuoted({ here, work, generated, model, original, lean, gro
     assert.match(gate.stderr, name === 'EscapeOrder' ? /^unsupported StringLit choice /m : /KeywordArgument: unsupported production/);
     const input = join(work, 'quoted-counterexample.gm');
     writeFileSync(input, sample);
-    const native = spawnSync(peg, ['parse', '--format', 'cst', grammar, input],
+    const native = parseNative(['parse', '--format', 'cst', grammar, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(native.status, 0, native.stdout);
     assert.match(native.stdout + native.stderr, /^\d+:\d+: expected/m);

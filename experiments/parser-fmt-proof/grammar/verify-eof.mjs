@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {eofWords,eofModelProgram,expectedEof} from './eof-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyEof({here,work,lean,growthEnv,original,generator}) {
   const compile=(name,output=false,reject=false,pattern=/type mismatch|unsolved goals|tactic 'change' failed|tactic 'rfl' failed/,directory=work)=>{
@@ -48,7 +49,7 @@ export function verifyEof({here,work,lean,growthEnv,original,generator}) {
   const entry=text=>text.replace('%syntax\n','%syntax\n%entry EofProbe\n')+
     '\nEofProbe :: ()\nEofProbe <- PosArg(False) !. { () }\n';
   const native=text=>{
-    writeFileSync(input,text);const result=spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','EofProbe','--format','cst',grammar,input],
+    writeFileSync(input,text);const result=parseNative(['parse','--entry','EofProbe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'eof-native-cache')}});
     assert.equal(result.error,undefined);assert.equal(result.signal,null);assert.equal(typeof result.status,'number');return result;
   };

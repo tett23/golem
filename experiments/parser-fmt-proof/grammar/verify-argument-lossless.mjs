@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {argumentLosslessCases,argumentLosslessProgram} from './argument-lossless-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyArgumentLossless({here,work,lean,growthEnv,original}){
   const compile=(name,{directory=work,output=false,reject=false,pattern=/type mismatch|unsolved goals|tactic .* failed/}={})=>{
@@ -45,7 +46,7 @@ import CstRender
   let successes=0,scopeControls=0;
   for(const row of rows){
     writeFileSync(input,row.text);
-    const result=spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry',row.rule+'Probe','--format','cst',grammar,input],
+    const result=parseNative(['parse','--entry',row.rule+'Probe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'argument-lossless-native-cache')}});
     assert.equal(result.error,undefined);assert.equal(result.signal,null);assert.equal(result.status,0,result.stdout+result.stderr);
     const tokens=[...result.stdout.matchAll(/^\s+(\w+)@\d+\.\.\d+ (".*")$/gm)].map(match=>[match[1],JSON.parse(match[2])]);

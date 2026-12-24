@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {traceCases,expectedTrace,traceModelProgram} from './trace-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyKwArg({here,work,lean,growthEnv,original,model,generator}){
  const compile=(name,output=false,reject=false,pattern=/type mismatch|unsolved goals/,directory=work)=>{
@@ -54,7 +55,7 @@ export function verifyKwArg({here,work,lean,growthEnv,original,model,generator})
  const entry=source=>source.replace('%syntax\n','%syntax\n%entry KwArgProbe\n')+'\nKwArgProbe :: ()\nKwArgProbe <- KwArg .* { () }\n';
  const native=text=>{
   writeFileSync(input,text);
-  return spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','KwArgProbe','--format','cst',grammar,input],{encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'kwarg-native-cache')}});
+  return parseNative(['parse','--entry','KwArgProbe','--format','cst',grammar,input],{encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'kwarg-native-cache')}});
  };
  writeFileSync(grammar,entry(original));
  const normal=native('key="value"');assert.equal(normal.status,0,normal.stdout+normal.stderr);

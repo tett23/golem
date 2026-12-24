@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {keywordLosslessProgram,posargLosslessProgram} from './reader-lossless-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyReaderLossless({here,work,lean,growthEnv,original}){
  const compile=(name,{directory=work,output=false,reject=false,pattern=/type mismatch|unsolved goals|tactic .* failed/}={})=>{
@@ -62,7 +63,7 @@ export function verifyReaderLossless({here,work,lean,growthEnv,original}){
   '\n'+rules.map(rule=>`${rule}Probe :: ()\n${rule}Probe <- ${rule === 'PosArg' ? 'PosArg(False)' : rule} LosslessSuffix !. { () }\n`).join('')+'LosslessSuffix :: ()\nLosslessSuffix <- .* { () }\n');
  let fixtures=0,scopeControls=0,guardMisses=0;
  for(const row of results){
-  writeFileSync(input,row.text);const result=spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry',row.rule+'Probe','--format','cst',grammar,input],
+  writeFileSync(input,row.text);const result=parseNative(['parse','--entry',row.rule+'Probe','--format','cst',grammar,input],
    {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'reader-lossless-native-cache')}});
   assert.equal(result.error,undefined);assert.equal(result.signal,null);
   if(row.miss){assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,/parse error|expected |unexpected|failed/i);guardMisses++;continue;}

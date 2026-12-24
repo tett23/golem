@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {varCases,varRejected,varModelProgram} from './var-path-cases.mjs';
+import { parseNative } from './native.mjs';
 
 function checker({work,lean,growthEnv}){
   return (name,{output=false,reject=false,pattern=/unsolved goals|type mismatch|tactic .* failed/,directory=work,isolated=false}={})=>{
@@ -135,7 +136,7 @@ export function verifyCstPath({here,work,lean,growthEnv,original}){
     const source=original.replace('%syntax\n','%syntax\n%entry CstLosslessProbe\n%token CstLosslessRest\n')+
       `\nCstLosslessProbe :: ()\nCstLosslessProbe <- ${rule} CstLosslessRest !. { () }\nCstLosslessRest :: ()\nCstLosslessRest <- .* { () }\n`;
     writeFileSync(grammar,source);writeFileSync(input,text);
-    const result=spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','CstLosslessProbe','--format','cst',grammar,input],
+    const result=parseNative(['parse','--entry','CstLosslessProbe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'cst-lossless-native-cache')}});
     assert.equal(result.error,undefined);assert.equal(result.signal,null);assert.equal(result.status,0,result.stdout+result.stderr);
     return [...result.stdout.matchAll(/^\s+(ExprIdent|Dot|Ws|Comment|ProofComment)@\d+\.\.\d+ (.+)$/gm)].map(match=>[match[1],JSON.parse(match[2])]);
