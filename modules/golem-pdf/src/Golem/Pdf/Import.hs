@@ -1336,7 +1336,7 @@ expanded d v0 = fst <$> go 0 (100000 :: Int) v0
 
 {- | A Separation is taken when the PDF has one of the same colorant with
 the same alternate colour space and tint transform. A DeviceN is taken when
-its spot colorants are all known and it is one of that PDF, or its
+it is one of that PDF, or when its spot colorants are all known and its
 Colorants give a Separation for each of them, which is compared as such.
 -}
 checkSpot :: Doc -> SpotDefinitions -> [V] -> M ()
@@ -1356,9 +1356,9 @@ checkSpot d (SpotDefinitions separations deviceNs) = \case
         VArr ns -> traverse (resolve d) ns
         _ -> badM "色空間"
     let plates = [c | VName c <- colorants, isPlateName c]
-    mapM_ known plates
     v <- expanded d (VArr (names : take 2 rest))
     unless (v `elem` deviceNs) $ do
+      mapM_ known plates
       attributes <- maybe (pure VNull) (resolve d) (listToMaybe (drop 2 rest))
       given <- maybe (pure VNull) (resolve d) (look "Colorants" attributes)
       mapM_ (\c -> maybe (refuse SpotDiffers c) (own c) (look c given)) plates

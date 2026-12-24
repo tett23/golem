@@ -483,6 +483,12 @@ tests =
             TE.encodeUtf8 (T.filter (/= '-') (TE.decodeUtf8 (BS.drop 5 (instanceOf xmp)))) @?= BS.init (BS.drop 1 b)
           v -> assertFailure (show v)
         assertBool "another replacement" (ids (rdPdf other) /= ids out),
+      testCase "root ADR 0799 I2: a DeviceN of the base is taken where the base has no Separation of its spot colour" $ do
+        let alone c1 = resources ("/ColorSpace << /CS0 [/DeviceN [/Gold /Black] /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [" <> c1 <> "] /N 1 >>] >>") "/CS0 cs 1 0 scn 0 0 1 1 re f"
+            base = written (onLeaf 1 (alone "0 0.2 0.6 0.2") (book 2))
+        r <- done (replacePages base [Replacement 1 base 1] (Just (platesOf base)))
+        keeps base [1] (rdPdf r)
+        refused (replacePages base [Replacement 1 (written (fixOf (alone "0 0.2 0.6 0.3"))) 1] (Just (platesOf base))) >>= (@?= [PageRefused 1 (SpotNotDefined "Gold")]),
       testCase "root ADR 0799: a page replaced by itself draws the same" $ do
         let base = written (onLeaf 2 marks (book 3))
         r <- done (replacePages base [Replacement 2 base 2] Nothing)
