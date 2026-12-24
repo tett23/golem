@@ -14,6 +14,7 @@ import Control.Monad (forM_)
 import Data.Bits (shiftR)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.Int (Int32)
 import Data.IntSet qualified as IntSet
 import Data.Maybe (fromMaybe)
 import Data.Word (Word8)
@@ -475,7 +476,10 @@ indexItems b o =
       base = o + 3 + (count + 1) * size - 1
    in if count == 0 then ([], o + 2) else ([BS.take (y - x) (BS.drop (base + x) b) | (x, y) <- zip offs (drop 1 offs)], base + last offs)
 
--- | The integer operands of the entries of a DICT (reals as 0).
+{- | The integer operands of the entries of a DICT (reals as 0). The
+operand of four bytes is signed through Int32, as the Int of wasm32 has
+32 bits and holds neither 0x80000000 nor 0x100000000.
+-}
 dictEntries :: ByteString -> [(Int, [Int])]
 dictEntries = go []
   where
@@ -485,7 +489,7 @@ dictEntries = go []
         | b0 == 12 -> (1200 + fromIntegral (BS.index b 1), reverse ops) : go [] (BS.drop 2 b)
         | b0 <= 21 -> (fromIntegral b0, reverse ops) : go [] (BS.drop 1 b)
         | b0 == 28 -> let v = be b 2 1 in go ((if v >= 0x8000 then v - 0x10000 else v) : ops) (BS.drop 3 b)
-        | b0 == 29 -> let v = be b 4 1 in go ((if v >= 0x80000000 then v - 0x100000000 else v) : ops) (BS.drop 5 b)
+        | b0 == 29 -> go (fromIntegral (fromIntegral (be b 4 1) :: Int32) : ops) (BS.drop 5 b)
         | b0 == 30 -> let n = maybe (BS.length b) (+ 2) (BS.findIndex (\w -> w `mod` 16 == 15 || w `div` 16 == 15) (BS.drop 1 b)) in go (0 : ops) (BS.drop n b)
         | b0 >= 32 && b0 <= 246 -> go ((fromIntegral b0 - 139) : ops) (BS.drop 1 b)
         | b0 >= 247 && b0 <= 250 -> go (((fromIntegral b0 - 247) * 256 + fromIntegral (BS.index b 1) + 108) : ops) (BS.drop 2 b)

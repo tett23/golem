@@ -1089,6 +1089,7 @@ N は全角の数字も半角の数字も読む。
   どちらの値を使うかは、実行のときの環境の変数ではなく、コンパイルのときに `wasm32_HOST_ARCH` で決める（[docs/adr/0388](adr/0388-widen-the-time-limits-of-tests-on-wasm32.md)）。
 - `Golem.TestSupport.Watchdog`（`watchTests`）：`-threaded` のテストのスイートが止まったときに、Haskell のランタイムの外の POSIX のスレッドで実時間を測り、走っていたテストの名前を書いてプロセスを止める補助。
   golem-driver-parallel-test がこれを使う（[docs/adr/0117](adr/0117-watchdog-outside-the-runtime-for-threaded-tests.md)）。
+  wasm32 にはスレッドがないので、見張りを始めずにテストを走らせ、止まったスイートは `wasm-tests.yml` がプロセスの外から 1800 秒で打ち切る。
   見張りは、tasty の `withResource` のリソースを作る処理と片づける処理も包み、そのあいだを「最後のテストが終わってからの時間」に数えない（[root ADR 0528](adr/0528-let-the-watchdog-watch-the-acquisition-of-resources.md)）。
   リソースを作り終えるか片づけ終えると、その時から数え直す。
   リソースを作る処理と片づける処理には見張りの上限を当てず、時間の上限はスイートの打ち切りだけである。
