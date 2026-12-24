@@ -14,13 +14,12 @@ import Data.Text (Text)
 import Golem.Assemble.BibliographyRecords
 import Golem.Assemble.BibliographySort (authorSortKey)
 import Golem.Assemble.CitationFormats (joinBibliographyCitations)
-import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (CslDate (..), CslName (..))
 import Golem.Bibliography.Csl (CslPerson (..), CslRecord, recordDate, recordNames)
 import Golem.Bibliography.Names qualified as Names
 import Golem.Bibliography.Style
-import Golem.Doc.Citation (CitePiece (..))
-import Golem.Doc.IR (CiteItem (..), citationYearOnly)
+import Golem.Doc.Citation (CitePiece, affixPieces)
+import Golem.Doc.IR (CiteItem (..), Inline, citationYearOnly)
 import Golem.Syntax (SrcSpan)
 
 data BibliographyCitationUse
@@ -30,7 +29,7 @@ data BibliographyCitationUse
   deriving stock (Eq, Show)
 
 data BibliographyCitationRecord d = BibliographyCitationRecord
-  { bcrRecord :: !CslRecord,
+  { bcrRecord :: !(CslRecord Inline),
     bcrStyle :: !(BibliographyStyle d),
     bcrNumber :: !Int,
     bcrYearSuffix :: !Text,
@@ -64,8 +63,7 @@ formatBibliographyCitationMark global input = do
       pure ([authorSortKey separator reading (Just (bibName name)) | CslPerson name reading <- recordNames "author" (bcrRecord value)], citationYear pair)
     citation (item, value) = do
       pieces <- formatBibliographyCitationFormWithSuffix (citationForm item value) (bcrYearSuffix value) (bcrStyle value) (bcrNumber value) (citLocator item) (bcrRecord value)
-      let literal inlines = [CiteText text | let text = foldMap inlineText inlines, text /= ""]
-      pure (literal (citPrefix item) <> pieces <> literal (citSuffix item))
+      pure (affixPieces (citPrefix item) <> pieces <> affixPieces (citSuffix item))
 
 {- | The cited key and field of each place in the items where a field's
 period meets the next literal's (root ADR 0487), in input order. The

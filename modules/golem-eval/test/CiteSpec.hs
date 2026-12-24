@@ -8,6 +8,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
+import Golem.Doc.Plain (inlineText)
 import Golem.Eval.Builtin (BuiltinInline (..))
 import Golem.Eval.File.Context (EvalContext (..), PluginCommand (..), PluginHook (..), noPlugins)
 import Golem.Eval.Value (PluginArg (..), Value (..))
@@ -105,12 +106,27 @@ tests =
         let (items, ds) = citesOf "[cites: [cite a form=year chapter=3 prefix=\"<see>& \" suffix=\"!\"]|[cite b]]\n"
          in (ds, [[(citKey item, citationYearOnly item, citLocator item, [text | Text _ text <- citPrefix item], [text | Text _ text <- citSuffix item]) | item <- xs] | xs <- items])
               @?= ([], [[("a", True, Just (Locator LocatorChapter (LocNumber 3)), ["<see>& "], ["!"]), ("b", False, Nothing, [], [])]]),
-      testCase "root ADR 0475 I6: citation affixes are literal text, including markup and empty strings" $
+      testCase "root ADR 0475 I6: citation affixes are literal text, with escaped brackets, and empty strings" $
         forM_ ["", "<a>&[cite x]", "参照: {year}"] $ \literal ->
-          let source = "[cite a prefix=" <> ("\"" <> literal <> "\"") <> " suffix=" <> ("\"" <> literal <> "\"") <> "]\n"
+          let written = "\"" <> T.replace "]" "\\]" (T.replace "[" "\\[" literal) <> "\""
+              source = "[cite a prefix=" <> written <> " suffix=" <> written <> "]\n"
               (items, ds) = citesOf source
+           in (ds, [[(foldMap inlineText (citPrefix item), foldMap inlineText (citSuffix item)) | item <- xs] | xs <- items])
+                @?= ([], [[(literal, literal)]]),
+      testCase "root ADR 0790 I7: a prefix and a suffix without markup are one text, with their spaces" $
+        forM_ [("\"see \"", "see "), ("\" \"", " "), ("see", "see"), ("\"\\\"参\\\" \"", "\"参\" "), ("[= \"[strong: x]\"]", "[strong: x]")] $ \(value, expected) ->
+          let (items, ds) = citesOf ("[cite a prefix=" <> value <> " suffix=" <> value <> "]\n")
            in (ds, [[([t | Text _ t <- citPrefix item], [t | Text _ t <- citSuffix item]) | item <- xs] | xs <- items])
-                @?= ([], [[([literal], [literal])]]),
+                @?= ([], [[([expected], [expected])]]),
+      testCase "root ADR 0790: a prefix and a suffix have the inlines of the text" $
+        forM_ ["\"[upright: SM] \"", "[upright: SM]"] $ \value ->
+          let (items, ds) = citesOf ("[cite a prefix=" <> value <> " suffix=" <> value <> "]\n")
+           in (ds, [[(any isUpright (citPrefix item), any isUpright (citSuffix item)) | item <- xs] | xs <- items]) @?= ([], [[(True, True)]]),
+      testCase "root ADR 0790: an inline that stands for its place in an affix is G02299, at any depth" $
+        forM_ ["prefix", "suffix"] $ \name ->
+          forM_ ["[note: 注]", "[strong: [cite b]]", "[index reading=え: 語]", "[sidenote: 注]"] $ \value ->
+            let (items, ds) = citesOf ("[cite a " <> name <> "=\"" <> value <> "\"]\n")
+             in (items, ds) @?= ([], [("G02299", "cite の " <> name <> " には、注、索引の印、引用、相互参照、改行を書けません")]),
       testCase "root ADR 0475 I1, I6: every non-string affix reports G02299 and removes the citation" $
         forM_ ["prefix", "suffix"] $ \name ->
           forM_ ["7", "[= true]", "[= nil]", "[= [1]]", "[= 1/2]", "2...4"] $ \value ->
@@ -201,3 +217,7 @@ tests =
       testCase "cite takes no prose slot, as before (G02038)" $
         codes "[cite a: x]\n" @?= ["G02038"]
     ]
+  where
+    isUpright = \case
+      Upright {} -> True
+      _ -> False

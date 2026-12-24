@@ -30,6 +30,7 @@ module Golem.Assemble
     tocWithinDepth,
     bibliographyAt,
     bibliographyEntriesFor,
+    bookTexts,
     bibliographyLabelFor,
     citationPiecesFor,
     resolvedCitationPieces,
@@ -271,7 +272,9 @@ data Book = Book
     the whole book (golem-doc ADR 0008)
     -} bookBibliographies :: ![(Maybe ListAt, [(Text, Int)])],
     -- | Declared entry parts for each list and citation key.
-    bookBibliographyEntries :: !(Map (Maybe ListAt, Text) [EntryPart]),
+    bookBibliographyEntries :: !(Map (Maybe ListAt, Text) [EntryPart Inline]),
+    -- | The markup of the works cited, set in the entries and the marks and written in no document (root ADR 0790).
+    bookBibliographyMarkup :: ![Document],
     -- | Resolved labels, including empty labels, for declared list styles.
     bookBibliographyLabels :: !(Map (Maybe ListAt, Text) Text),
     -- | Declared hanging indent; Nothing retains legacy output.
@@ -309,6 +312,13 @@ data Book = Book
     -- | the pictures of TikZ in the lines by their names ('Golem.Doc.Made.pictureKey'), once an output has drawn them (root ADR 0786)
     bookLinePictures :: !(Map Text LinePicture)
   }
+
+{- | Everything the outputs set from inlines: the documents, and the markup of
+the works cited (root ADR 0790). What a font or a picture is needed for is
+looked for here.
+-}
+bookTexts :: Book -> [Document]
+bookTexts book = bookDocs book <> bookBibliographyMarkup book
 
 {- | A picture of TikZ in a line (root ADR 0786): its width, and its height
 and depth from the baseline, in the size of the type of the body, and the
@@ -377,7 +387,7 @@ bibliographyLabelFor book at key number =
    in if T.null label then "" else label <> " "
 
 -- | The entries resolved for this list, with legacy entries as fallback.
-bibliographyEntriesFor :: Book -> Maybe ListAt -> Map Text [EntryPart] -> Map Text [EntryPart]
+bibliographyEntriesFor :: Book -> Maybe ListAt -> Map Text [EntryPart Inline] -> Map Text [EntryPart Inline]
 bibliographyEntriesFor book at = Map.union (Map.fromList [(key, parts) | ((place, key), parts) <- Map.toList (bookBibliographyEntries book), place == at])
 
 {- | The number of a citation mark: its number in the list it belongs to
@@ -716,6 +726,7 @@ assemble cfg evalDeferred docs0 =
             bookIndexes = indexes,
             bookBibliographies = bibliographies,
             bookBibliographyEntries = Map.empty,
+            bookBibliographyMarkup = [],
             bookBibliographyLabels = Map.empty,
             bookBibliographyHangingIndent = Nothing,
             bookCitationPieces = Map.empty,
@@ -1069,6 +1080,8 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       -- the body of an item resolves like the text around it (golem-doc ADR 0007)
       ChannelItem sp c -> (\b -> [ChannelItem sp c {ciBody = b}]) <$> inls (ciBody c)
       IndexMark sp e -> (\ts -> [IndexMark sp e {ieTerms = ts}]) <$> traverse inls (ieTerms e)
+      -- the markup of a prefix or a suffix (root ADR 0790)
+      Cite sp items -> (\is -> [Cite sp is]) <$> traverse (\i -> (\p s -> i {citPrefix = p, citSuffix = s}) <$> inls (citPrefix i) <*> inls (citSuffix i)) items
       Sidenote sp n lbl body -> pure . Sidenote sp n lbl <$> traverseNoteBody inls body
       Endnote sp n lbl body -> pure . Endnote sp n lbl <$> traverseNoteBody inls body
       other -> pure [other]

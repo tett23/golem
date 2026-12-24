@@ -12,7 +12,7 @@ module Golem.Bibliography
 where
 
 import Data.Char (isDigit, ord)
-import Data.Maybe (catMaybes, fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (catMaybes, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Syntax.Text (tshow)
@@ -50,48 +50,57 @@ data CslEntry = CslEntry
   deriving stock (Eq, Show)
 
 {- | Text, a URL, or a sequence with a named character style. Outputs keep
-the style around its own field and preserve URL handling inside it.
+the style around its own field and preserve URL handling inside it. A field
+with markup is its characters, which every decision here reads, and the
+inlines @a@ of the caller that are set (root ADR 0790).
 -}
-data EntryPart = EntryText !Text | EntryUrl !Text | EntryStyled !Text ![EntryPart]
+data EntryPart a
+  = EntryText !Text
+  | EntryMarkup !Text ![a]
+  | EntryUrl !Text
+  | EntryStyled !Text ![EntryPart a]
   deriving stock (Eq, Show)
 
 -- | The parts joined: the text of the entry.
-entryText :: [EntryPart] -> Text
+entryText :: [EntryPart a] -> Text
 entryText = T.concat . map partText
 
-partText :: EntryPart -> Text
+partText :: EntryPart a -> Text
 partText = \case
   EntryText t -> t
+  EntryMarkup t _ -> t
   EntryUrl t -> t
   EntryStyled _ parts -> entryText parts
 
 {- | One entry: authors, title, container, publisher, year, and the URL
 with the date of access, the fields that are not empty, separated by
 @、@ and closed by @。@ in a Japanese entry, by @. @ and @.@ in a Latin
-one. A Latin entry that ends in a URL without a date takes no period.
+one. A Latin entry that ends in a URL without a date takes no period. The
+markup of a field is found by its name (root ADR 0790).
 -}
-formatEntry :: CslEntry -> [EntryPart]
-formatEntry e = merge (if isJapaneseEntry e then japanese else latin)
+formatEntry :: (Text -> Maybe [a]) -> CslEntry -> [EntryPart a]
+formatEntry markup e = merge (if isJapaneseEntry e then japanese else latin)
   where
     names sep = T.intercalate sep (filter (not . T.null) (map nameText (ceAuthors e)))
-    opt = fromMaybe ""
     year = maybe "" issuedYear (ceIssued e)
+    field name = maybe [] (\t -> [maybe (EntryText t) (EntryMarkup t) (markup name)])
+    text t = [EntryText t]
     -- the date of access only with a URL
     urlField date = case ceUrl e of
       Nothing -> []
       Just u -> [[EntryUrl u] <> maybe [] (\d -> [EntryText (date d)]) (ceAccessed e)]
-    fieldsOf ts url = filter (not . null) ([[EntryText t] | t <- ts, not (T.null t)] <> url)
+    fieldsOf ps url = filter (not . T.null . entryText) ps <> filter (not . null) url
     japanese =
       let (titleB, containerB) = japaneseBrackets (ceType e)
           fs =
             fieldsOf
-              [ names "、",
-                maybe "" titleB (ceTitle e),
-                maybe "" containerB (ceContainerTitle e),
-                maybe "" (numbered "第" "巻") (ceVolume e) <> maybe "" (numbered "第" "号") (ceIssue e),
-                maybe "" (\p -> fst (pageText p) <> "頁") (cePage e),
-                opt (cePublisher e),
-                year
+              [ text (names "、"),
+                titleB (field "title" (ceTitle e)),
+                containerB (field "container-title" (ceContainerTitle e)),
+                text (maybe "" (numbered "第" "巻") (ceVolume e) <> maybe "" (numbered "第" "号") (ceIssue e)),
+                text (maybe "" (\p -> fst (pageText p) <> "頁") (cePage e)),
+                field "publisher" (cePublisher e),
+                text year
               ]
               (urlField (\d -> "（" <> japaneseDate d <> "閲覧）"))
        in case fs of
@@ -99,17 +108,17 @@ formatEntry e = merge (if isJapaneseEntry e then japanese else latin)
             _ -> concat (intercalateParts [EntryText "、"] fs) <> [EntryText "。" | not (endsWithAny "。？！" (entryText (last fs)))]
     latin =
       let container =
-            T.intercalate ", " $
+            concat . intercalateParts [EntryText ", "] $
               filter
-                (not . T.null)
-                [ opt (ceContainerTitle e),
-                  maybe "" (numbered "vol. " "") (ceVolume e),
-                  maybe "" (numbered "no. " "") (ceIssue e),
-                  maybe "" (\p -> let (t, range) = pageText p in (if range then "pp. " else "p. ") <> t) (cePage e)
+                (not . T.null . entryText)
+                [ field "container-title" (ceContainerTitle e),
+                  text (maybe "" (numbered "vol. " "") (ceVolume e)),
+                  text (maybe "" (numbered "no. " "") (ceIssue e)),
+                  text (maybe "" (\p -> let (t, range) = pageText p in (if range then "pp. " else "p. ") <> t) (cePage e))
                 ]
           fs =
             fieldsOf
-              [names ", ", opt (ceTitle e), container, opt (cePublisher e), year]
+              [text (names ", "), field "title" (ceTitle e), container, field "publisher" (cePublisher e), text year]
               (urlField (\d -> " (accessed " <> latinDate d <> ")"))
        in concat (zipWith latinField fs (map Just (drop 1 fs) <> [Nothing]))
     latinField f next
@@ -118,13 +127,13 @@ formatEntry e = merge (if isJapaneseEntry e then japanese else latin)
       | Nothing <- next, [EntryUrl _] <- f = f
       | otherwise = f <> [EntryText (maybe "." (const ". ") next)]
 
-intercalateParts :: [EntryPart] -> [[EntryPart]] -> [[EntryPart]]
+intercalateParts :: [EntryPart a] -> [[EntryPart a]] -> [[EntryPart a]]
 intercalateParts sep = \case
   (x : xs@(_ : _)) -> x : sep : intercalateParts sep xs
   xs -> xs
 
 -- | Adjacent texts joined, empty texts left out.
-merge :: [EntryPart] -> [EntryPart]
+merge :: [EntryPart a] -> [EntryPart a]
 merge = \case
   EntryText a : EntryText b : rest -> merge (EntryText (a <> b) : rest)
   EntryText "" : rest -> merge rest
@@ -134,7 +143,7 @@ merge = \case
 {- | The brackets of the title and of the container of a Japanese entry
 by its type (golem-doc ADR 0005).
 -}
-japaneseBrackets :: Maybe Text -> (Text -> Text, Text -> Text)
+japaneseBrackets :: Maybe Text -> ([EntryPart a] -> [EntryPart a], [EntryPart a] -> [EntryPart a])
 japaneseBrackets = \case
   Just t
     | t `elem` partTypes -> (bracket "「" "」", bracket "『" "』")
@@ -146,11 +155,13 @@ japaneseBrackets = \case
     webTypes = ["webpage", "post", "post-weblog"]
     wholeTypes = ["book", "thesis", "report", "manuscript", "pamphlet"]
 
--- | A text in brackets, unless it is already in them.
-bracket :: Text -> Text -> Text -> Text
-bracket open close t
-  | open `T.isPrefixOf` t && close `T.isSuffixOf` t = t
-  | otherwise = open <> t <> close
+-- | A field in brackets, unless its text is empty or already in them.
+bracket :: Text -> Text -> [EntryPart a] -> [EntryPart a]
+bracket open close parts
+  | T.null t || open `T.isPrefixOf` t && close `T.isSuffixOf` t = parts
+  | otherwise = [EntryText open] <> parts <> [EntryText close]
+  where
+    t = entryText parts
 
 -- | A volume or an issue: marked when it is ASCII digits, as written otherwise.
 numbered :: Text -> Text -> Text -> Text

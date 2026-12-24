@@ -424,16 +424,14 @@ inlineErrors fileSize allowed i =
     plain = \case
       Block _ _ _ (Paragraph Nothing _) -> True
       _ -> False
-    {- a citation of one item or more, their keys distinct; the values the
-    outputs cannot set yet stop it (docs/adr/0266) -}
+    {- a citation of one item or more, their keys distinct, with values
+    that the outputs can set (docs/adr/0266) -}
     citeErrors is =
       ["引用は一つ以上の文献を持ちます" | null is]
         <> ["引用に同じキーが二度あります: " <> k | k <- twice (map citKey is)]
         <> concat [locatorErrors l | Just l <- map citLocator is]
-        <> ["まだ組めない引用の値です: 前置きと後置き" | any (any nonLiteral . citeInlines . pure) is]
-    nonLiteral = \case
-      Text {} -> False
-      _ -> True
+        -- an affix is set in the mark, as a term in the index (root ADR 0790)
+        <> ["引用の前置きと後置きには、注、索引の印、引用、相互参照、改行を書けません" | any placedInline (citeInlines is)]
     locatorErrors (Locator _ v) = case v of
       LocNumber n -> ["引用の位置の数が負です" | n < 0]
       LocRange a b -> ["引用の位置の範囲が負か逆向きです" | a < 0 || b < a]

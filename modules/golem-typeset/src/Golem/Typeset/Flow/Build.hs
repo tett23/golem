@@ -598,7 +598,7 @@ withoutFrames = concatMap $ \b -> case blockBody b of
   DefList gs -> [b {blockBody = DefList [g {dgDefs = map withoutFrames (dgDefs g)} | g <- gs]}]
   _ -> [b]
 
-unitsOf :: Text -> Book -> PageGeometry -> Maybe ColumnSet -> (FileId -> Style) -> (SrcSpan -> Maybe PageLabel) -> Map Text [EntryPart] -> Map Int (Maybe Integer) -> Maybe (FileId -> Maybe Text -> Int) -> [Unit]
+unitsOf :: Text -> Book -> PageGeometry -> Maybe ColumnSet -> (FileId -> Style) -> (SrcSpan -> Maybe PageLabel) -> Map Text [EntryPart Inline] -> Map Int (Maybe Integer) -> Maybe (FileId -> Maybe Text -> Int) -> [Unit]
 unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = concat (snd (mapAccumL chapter 0 indexedChapters))
   where
     fs = pgFontSize geom

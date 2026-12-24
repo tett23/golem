@@ -122,6 +122,7 @@ bookOf bs =
       bookIndexes = [],
       bookBibliographies = [],
       bookBibliographyEntries = Map.empty,
+      bookBibliographyMarkup = [],
       bookBibliographyLabels = Map.empty,
       bookBibliographyHangingIndent = Nothing,
       bookCitationPieces = Map.empty,

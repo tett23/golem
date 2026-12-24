@@ -85,12 +85,38 @@ tests =
       testCase "root ADR 0470 I1, root ADR 0495 I3: legacy entries and their order are unchanged" $ do
         let input = "[{\"id\":\"a\",\"title\":\"Title\",\"author\":[{\"family\":\"Knuth\",\"given\":\"Donald\"}],\"issued\":{\"date-parts\":[[1981]]}},{\"title\":\"no id\"},null,{\"id\":\"b\"}]"
         fmap (map (ceId . recordEntry)) (decodeCslRecords input) @?= Right ["a", "b"]
-        fmap (map (entryText . formatEntry . recordEntry)) (decodeCslRecords input) @?= Right ["Knuth Donald. Title. 1981.", ""],
+        fmap (map (entryText . formatEntry (const Nothing) . recordEntry)) (decodeCslRecords input) @?= Right ["Knuth Donald. Title. 1981.", ""],
       testCase "root ADR 0470 I1: unknown fields still participate in unwritable character validation" $
-        decodeCslRecords (BL.pack "[{\"id\":\"a\",\"unread\":\"\\u0000\"}]") @?= Left (CslUnwritable '\0' "/0/unread" 0),
+        unread (BL.pack "[{\"id\":\"a\",\"unread\":\"\\u0000\"}]") @?= Left (CslUnwritable '\0' "/0/unread" 0),
       testCase "root ADR 0470 I1: malformed and non-array JSON are still refused" $ do
-        decodeCslRecords "{}" @?= Left CslNotArray
-        case decodeCslRecords "[" of
+        unread "{}" @?= Left CslNotArray
+        case unread "[" of
           Left CslNotJson {} -> pure ()
-          other -> assertFailure (show other)
+          other -> assertFailure (show other),
+      testCase "root ADR 0790: the markup written in custom.golem, by field, and the values that are none" $ do
+        let markupOf item = either (assertFailure . show) pure (unread ("[" <> standard <> "," <> item <> "]")) >>= \case [a, b] -> pure (writtenMarkup a b); _ -> assertFailure "two items"
+            standard = "{\"id\":\"a\",\"title\":\"T\",\"note\":\" \"}"
+        markupOf "{\"id\":\"a\",\"custom\":{\"golem\":{\"title\":\"[x: T]\",\"DOI\":\"d\",\"note\":\"n\",\"medium\":3,\"a/b\":\"\"}}}"
+          >>= ( @?=
+                  [ Left ("/custom/golem/DOI", MarkupNoField),
+                    Left ("/custom/golem/a~1b", MarkupNoField),
+                    Left ("/custom/golem/medium", MarkupNotText),
+                    Left ("/custom/golem/note", MarkupNoStandard),
+                    Right (WrittenMarkup "/custom/golem/title" "title" "[x: T]" "T")
+                  ]
+              )
+        markupOf "{\"id\":\"a\",\"custom\":{\"golem\":[]}}" >>= (@?= [Left ("/custom/golem", MarkupNotText)])
+        markupOf "{\"id\":\"a\",\"custom\":{\"other\":1}}" >>= (@?= []),
+      testCase "root ADR 0790: an item of id and custom.golem alone is a supplement" $
+        fmap (map isSupplement) (unread "[{\"id\":\"a\",\"custom\":{\"golem\":{}}},{\"id\":\"a\",\"custom\":{}},{\"id\":\"a\"},{\"id\":\"a\",\"type\":\"book\",\"custom\":{\"golem\":{}}}]")
+          @?= Right [True, False, False, False],
+      testCase "root ADR 0790: the markup of the title, the container and the publisher is set inside the brackets and the commas" $ do
+        let entry json = either (assertFailure . show) pure (unread json) >>= \case [r] -> pure (formatEntry (`lookup` [("title", [1]), ("container-title", [2]), ("publisher", [3 :: Int])]) (recordEntry r)); _ -> assertFailure "one item"
+        entry "[{\"id\":\"a\",\"type\":\"article-journal\",\"title\":\"\\u8ad6\",\"container-title\":\"\\u8a8c\",\"publisher\":\"\\u793e\"}]"
+          >>= (@?= [EntryText "「", EntryMarkup "論" [1], EntryText "」、『", EntryMarkup "誌" [2], EntryText "』、", EntryMarkup "社" [3], EntryText "。"])
+        entry "[{\"id\":\"a\",\"title\":\"T\",\"container-title\":\"C\",\"volume\":2,\"publisher\":\"P\"}]"
+          >>= (@?= [EntryMarkup "T" [1], EntryText ". ", EntryMarkup "C" [2], EntryText ", vol. 2. ", EntryMarkup "P" [3], EntryText "."])
     ]
+  where
+    unread :: BL.ByteString -> Either CslJsonError [CslRecord ()]
+    unread = decodeCslRecords

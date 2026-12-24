@@ -6,6 +6,7 @@ module Golem.Doc.Plain
   ( inlineTextWith,
     placedInline,
     deferredInline,
+    unlikeText,
   )
 where
 
@@ -76,6 +77,19 @@ whole book: it is, or holds at any depth, an expression not yet evaluated.
 deferredInline :: InlineF r -> Bool
 deferredInline = holds $ \case
   Deferred {} -> True
+  _ -> False
+
+{- | Whether the characters of an inline are not what it shows (root ADR
+0790): it is, or holds at any depth, a formula, a picture of TikZ, a
+blacked-out width or a fill.
+-}
+unlikeText :: InlineF r -> Bool
+unlikeText = holds $ \case
+  MathInline {} -> True
+  DisplayMath {} -> True
+  TikzInline {} -> True
+  HideInline {} -> True
+  Fill {} -> True
   _ -> False
 
 -- | Whether an inline or one at any depth in its text is one asked for.

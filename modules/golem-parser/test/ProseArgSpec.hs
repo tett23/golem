@@ -88,6 +88,10 @@ tests =
         let src = "[index reading=\"[a]\" see=\"[upright: SM]\" see-sub=\"[upright: MS]\": 語]\n"
         [shape is | ProseArg _ is _ <- values src] @?= [["[upright: SM]"], ["[upright: MS]"]]
         length (T.breakOnAll "ProseArg" (T.pack (show (parseAst (FileId 0) src)))) @?= 2,
+      testCase "root ADR 0790: prefix= and suffix= of [cite] are read, and its other values are not" $ do
+        let args src = let (File _ bs, _, _) = parseAst (FileId 0) src in [(key, v) | Located _ (Paragraph is) <- bs, Located _ (Command (Located _ "cite") as _) <- is, Located _ (Keyword (Located _ key) v) <- as]
+        [(key, shape is) | (key, ProseArg _ is _) <- args "あ[cite a prefix=\"[strong: 参] \" suffix=\" [upright: SM]\" page=\"[a]\"]\n"] @?= [("prefix", ["[strong: 参]", " "]), ("suffix", [" ", "[upright: SM]"])]
+        args "あ[cite a prefix=\"see \" suffix=see]\n" @?= [("prefix", StringLit "see "), ("suffix", Word "see")],
       testCase "root ADR 0789: an index mark is read wherever a text is"
         $ forM_
           [ "# 章" <> m,

@@ -15,13 +15,12 @@ import Golem.Assemble (AssembleConfig (..), Book (..), IndexGroup (..), IndexLoc
 import Golem.Assemble.BibliographyNoteContext (NoteCitationOccurrence (..), bibliographyNoteCitations)
 import Golem.Assemble.BibliographyNotes
 import Golem.Bibliography (EntryPart (..), entryText, formatEntry)
-import Golem.Bibliography.Csl (decodeCslRecords, recordEntry, recordText)
+import Golem.Bibliography.Csl (decodeCslRecords, recordEntry)
 import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..), citationText)
 import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), CiteItem (..), Code (..), Document (..), Inline, InlineF (..), noteBody, plainTable, tableCaption)
 import Golem.Driver
 import Golem.Eval.File.Context (EvalResult (..))
-import Golem.Evaluate (loadBibliographyRecords)
 import Golem.Layout.KnuthPlass (AdjustOrder (..), BoxContent (..), Item (..), Line (..), MarkBox (..), MarkNumber (..), glueRatio, noLeaf, placeLine)
 import Golem.Layout.Look (Look (..), noBoxSource, plainLook)
 import Golem.Layout.PageLabel (PageLabel (..), plainLabel)
@@ -32,7 +31,6 @@ import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf (spToPt)
 import Golem.Project (ProjectFailure (..))
 import Golem.Project.Bibliography.Builtin (bundledBibliographySource)
-import Golem.Project.Files (diskFiles)
 import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax
 import Golem.Typeset (IndexLine (..), PartLine (..), PdfInput (..), PdfLayout (..), PlacedSidenote (..), SetLine (..), TocGeometry (..), TocPage (..), indexLines, layoutPdf, tocPage)
@@ -82,7 +80,7 @@ noPeriodRefsJson =
     <> T.intercalate "," ["{\"family\":\"" <> family <> "\",\"given\":\"Ann\"}" | family <- ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta"]]
     <> "]}]"
 
-abcEntries :: Map.Map T.Text [EntryPart]
+abcEntries :: Map.Map T.Text [EntryPart Inline]
 abcEntries = Map.fromList [(k, [EntryText ("Entry " <> T.toUpper k)]) | k <- ["a", "b", "c"]]
 
 indexTests :: [TestTree]
@@ -230,19 +228,17 @@ withBibProject bibLine source files act = withSystemTempDirectory "golem-bib" $ 
   forM_ files $ \(to, bytes) -> BS.writeFile (tmp </> to) bytes
   act tmp
 
--- | loadBibliography of a project: diagnostics, keys and entries.
+-- | The bibliography of a project: its errors and warnings, and its entries by key.
 bibOf :: T.Text -> [(FilePath, BS.ByteString)] -> IO ([Diagnostic], Map.Map T.Text T.Text)
 bibOf bibLine files = fmap (Map.map entryText) <$> bibPartsOf bibLine files
 
--- | loadBibliography of a project: diagnostics, keys and entries as parts.
-bibPartsOf :: T.Text -> [(FilePath, BS.ByteString)] -> IO ([Diagnostic], Map.Map T.Text [EntryPart])
+-- | The same with the entries as parts.
+bibPartsOf :: T.Text -> [(FilePath, BS.ByteString)] -> IO ([Diagnostic], Map.Map T.Text [EntryPart Inline])
 bibPartsOf bibLine files = withBibProject bibLine "本文。\n" files $ \tmp -> do
   ev <- evaluateProject Dev tmp
   case ev of
     Left f -> assertFailure (show (pfDiagnostics f))
-    Right e -> do
-      (ds, _, m) <- loadBibliography (diskFiles tmp) (evProject e)
-      pure (ds, m)
+    Right e -> pure ([d | d <- evDiagnostics e, isError d || diagSeverity d == Warning], evBibliography e)
 
 customBibliographyDeclaration :: T.Text
 customBibliographyDeclaration =
@@ -550,30 +546,25 @@ bibliographyFormatTests =
     testCase "root ADR 0470: project loading retains the last complete CSL record without changing legacy entries"
       $ withBibProject
         "bibliography = [\"first.json\", \"second.json\"]"
-        "本文。\n"
+        "[cite shared]\n\n@bibliography\n"
         [ ("first.json", "[{\"id\":\"shared\",\"title\":\"Earlier\",\"DOI\":\"old\"}]"),
           ("second.json", "[{\"id\":\"shared\",\"title\":\"Later\",\"DOI\":\"10.1/later\",\"publisher-place\":\"Kyoto\"}]")
         ]
       $ \tmp -> do
+        TIO.appendFile (tmp </> "style.toml") (T.replace ".types.book]" ".types.default]" (T.replace "pieces=['DOI {DOI}.']" "pieces=['{title}, {publisher-place}, DOI {DOI}.']" customBibliographyDeclaration))
         ev <- evaluateProject Dev tmp
         case ev of
           Left failure -> assertFailure (show (pfDiagnostics failure))
           Right e -> do
-            let files = diskFiles tmp
-            (ds, keys, records) <- loadBibliographyRecords files (evProject e)
-            (legacyDs, legacyKeys, legacy) <- loadBibliography files (evProject e)
-            ds @?= []
-            (legacyDs, legacyKeys) @?= (ds, keys)
-            keys @?= Map.keysSet records
-            (Map.lookup "shared" records >>= recordText "DOI") @?= Just "10.1/later"
-            (Map.lookup "shared" records >>= recordText "publisher-place") @?= Just "Kyoto"
-            legacy @?= Map.map (formatEntry . recordEntry) records,
+            map diagCode (filter isError (evDiagnostics e)) @?= []
+            Map.map entryText (evBibliography e) @?= Map.singleton "shared" "Later."
+            maybe [] (map entryText . Map.elems . bookBibliographyEntries) (evBook e) @?= ["Later, Kyoto, DOI 10.1/later."],
     testCase "root ADR 0547 I2, I3: a locator label without a declared style is G03166 at the citation" $
       withBibProject "bibliography = [\"refs.json\"]" "[cite a chapter=2]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
         result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
         map diagCode (filter isError (brDiagnostics result)) @?= [DiagnosticCode "G03166"],
     testCase "root ADR 0385 I1: locator and literal affixes reach every text output" $
-      withBibProject "bibliography = [\"refs.json\"]" "[cite a chapter=2 prefix=\"<a>&[cite x]\" suffix=\"?\"]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a chapter=2 prefix=\"<a>&\\[cite x\\]\" suffix=\"?\"]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
         let declaration = T.replace "citation=['ref-{number}']" "citation=['ref-{number}', ', {locator}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration)
         TIO.appendFile (tmp </> "style.toml") (declaration <> "\n[bibliography.styles.custom.locator-labels]\nchapter=['ch.', 'chs.']\n")
         TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
@@ -669,7 +660,7 @@ bibliographyFormatTests =
         let xhtml = maybe "" (TE.decodeUtf8 . BL.toStrict . fromEntry) (findEntryByPath "OEBPS/a.xhtml" archive)
         assertBool (T.unpack xhtml) ("#cite-a\">一</a>" `T.isInfixOf` xhtml),
     testCase "root ADR 0385: default style emits literal affixes in every text output" $
-      withBibProject "bibliography = [\"refs.json\"]" "[cite a prefix=\"<a>&[cite x]\" suffix=\"?\"]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
+      withBibProject "bibliography = [\"refs.json\"]" "[cite a prefix=\"<a>&\\[cite x\\]\" suffix=\"?\"]\n\n@bibliography\n" [("refs.json", abcJson)] $ \tmp -> do
         TIO.appendFile (tmp </> "manifest.toml") "[targets.text]\n[targets.epub]\n"
         result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetText, TargetEpub]}
         assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
@@ -892,7 +883,7 @@ bibliographyFormatTests =
         output <- TIO.readFile (tmp </> "build/text/horizontal/a.txt")
         record <- either (assertFailure . show) pure (decodeCslRecords (BL.fromStrict refsJson)) >>= \case [one] -> pure one; _ -> assertFailure "one record"
         assertBool (T.unpack output) ("本文[1]。" `T.isInfixOf` output)
-        assertBool (T.unpack output) (("[1] " <> entryText (formatEntry (recordEntry record))) `T.isInfixOf` output),
+        assertBool (T.unpack output) (("[1] " <> entryText (formatEntry (const Nothing) (recordEntry record))) `T.isInfixOf` output),
     testCase "root ADR 0475 A1, root ADR 0480 A1: each bundled style and its writer copy give the same PDF, HTML, EPUB and text" $
       forM_ ["ieee", "vancouver", "sist02", "unified-linguistics", "apa", "chicago-notes-bibliography", "chicago-author-date"] $ \name -> do
         source <- maybe (assertFailure ("no bundled " <> T.unpack name)) pure (bundledBibliographySource name)

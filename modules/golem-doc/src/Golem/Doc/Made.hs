@@ -15,6 +15,7 @@ module Golem.Doc.Made
     inlineTexts,
     traverseInlineSpans,
     withoutPlaces,
+    withPlace,
     withoutOrigins,
     documentNodeSpans,
     settleMade,
@@ -162,10 +163,13 @@ traverseInlineSpans f = inlineT (Visit f (const . f) (\s body opts -> (,body,opt
 
 -- | Inlines at the top of the file at every depth, to compare what is written without where (root ADR 0789).
 withoutPlaces :: [InlineF r] -> [InlineF r]
-withoutPlaces = runIdentity . traverse (inlineT (Visit (Identity . const nowhere) (\_ _ -> Identity nowhere) (\_ body opts -> Identity (nowhere, map unplaced body, unplaced <$> opts))))
+withoutPlaces = withPlace (mkSpan (FileId 0) 0 0)
+
+-- | Inlines at one place at every depth: those of a text that is in no source of the book (root ADR 0790).
+withPlace :: SrcSpan -> [InlineF r] -> [InlineF r]
+withPlace place = runIdentity . traverse (inlineT (Visit (Identity . const place) (\_ _ -> Identity place) (\_ body opts -> Identity (place, map placed body, placed <$> opts))))
   where
-    nowhere = mkSpan (FileId 0) 0 0
-    unplaced t = t {locSpan = nowhere}
+    placed t = t {locSpan = place}
 
 {- | The document without the tables of the origins of its texts (root ADR
 0609), which no output has.

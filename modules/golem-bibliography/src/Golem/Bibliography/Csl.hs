@@ -7,6 +7,14 @@ module Golem.Bibliography.Csl
     CslRecord,
     CslPerson (..),
     decodeCslRecords,
+    decodeCslItems,
+    isSupplement,
+    WrittenMarkup (..),
+    MarkupProblem (..),
+    writtenMarkup,
+    recordMarkup,
+    recordMarkups,
+    setRecordMarkup,
     recordEntry,
     recordValue,
     recordText,
@@ -24,7 +32,9 @@ import Data.Aeson.KeyMap qualified as KM
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isDigit)
 import Data.List (sortOn)
-import Data.Maybe (mapMaybe, maybeToList)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust, mapMaybe, maybeToList)
 import Data.Scientific (FPFormat (..), Scientific, base10Exponent, coefficient, formatScientific, normalize, toBoundedInteger)
 import Data.Text qualified as T
 import Data.Vector qualified as V
@@ -44,9 +54,11 @@ data CslJsonError
 
 {- | A CSL item with its original fields for a declared bibliography
 style (root ADR 0470). The constructor is private so that every record
-has the same entry eligibility rules as 'cslEntry'.
+has the same entry eligibility rules as 'cslEntry'. Its markup, by the name
+of its field, is of inlines @a@ of the caller (root ADR 0790); a decoded
+record has none until the caller reads what is written.
 -}
-data CslRecord = CslRecord !CslEntry !J.Object
+data CslRecord a = CslRecord !CslEntry !J.Object !(Map T.Text [a])
   deriving stock (Eq, Show)
 
 -- | A personal or literal name with its explicit bibliography sort key.
@@ -54,31 +66,94 @@ data CslPerson = CslPerson !CslName !(Maybe T.Text)
   deriving stock (Eq, Show)
 
 -- | The existing view used by the default bibliography formatter.
-recordEntry :: CslRecord -> CslEntry
-recordEntry (CslRecord entry _) = entry
+recordEntry :: CslRecord a -> CslEntry
+recordEntry (CslRecord entry _ _) = entry
 
 {- | Reads the whole CSL array, retaining each eligible item's fields.
 Unwritable characters anywhere in the file reject it, including fields no
 selected style uses.
 -}
-decodeCslRecords :: BL.ByteString -> Either CslJsonError [CslRecord]
-decodeCslRecords source = case J.eitherDecode source of
+decodeCslRecords :: BL.ByteString -> Either CslJsonError [CslRecord a]
+decodeCslRecords = fmap (map snd) . decodeCslItems
+
+-- | 'decodeCslRecords' with the index of each item in the array.
+decodeCslItems :: BL.ByteString -> Either CslJsonError [(Int, CslRecord a)]
+decodeCslItems source = case J.eitherDecode source of
   Left err -> Left (CslNotJson err)
   Right v@(J.Array xs) -> case unwritables v of
     (c, path) : rest -> Left (CslUnwritable c path (length rest))
-    [] -> Right (mapMaybe record (V.toList xs))
+    [] -> Right (mapMaybe (traverse record) (zip [0 ..] (V.toList xs)))
   Right _ -> Left CslNotArray
   where
-    record v@(J.Object object) = (`CslRecord` object) <$> cslEntry v
+    record v@(J.Object object) = (\entry -> CslRecord entry object Map.empty) <$> cslEntry v
     record _ = Nothing
 
+{- | Whether an item has only markup (root ADR 0790): @id@ and @custom@ alone,
+with @custom.golem@.
+-}
+isSupplement :: CslRecord a -> Bool
+isSupplement record@(CslRecord _ object _) = all (`elem` ["id", "custom"]) (KM.keys object) && isJust (markupObject record)
+
+markupObject :: CslRecord a -> Maybe J.Value
+markupObject record = case recordValue "custom" record of
+  Just (J.Object custom) -> KM.lookup "golem" custom
+  _ -> Nothing
+
+-- | The markup of one field in @custom.golem@: its JSON Pointer in the item, its field and the text of the field.
+data WrittenMarkup = WrittenMarkup {wmPointer :: !T.Text, wmField :: !T.Text, wmSource :: !T.Text, wmStandard :: !T.Text}
+  deriving stock (Eq, Show)
+
+-- | Why a value in @custom.golem@ is no markup of a field.
+data MarkupProblem = MarkupNoField | MarkupNotText | MarkupNoStandard
+  deriving stock (Eq, Show)
+
+{- | What an item writes in @custom.golem@ for the fields of an item, in the
+order of the names (root ADR 0790): each markup, or the pointer of a value
+that is none. The two items are one but for a supplement.
+-}
+writtenMarkup :: CslRecord a -> CslRecord b -> [Either (T.Text, MarkupProblem) WrittenMarkup]
+writtenMarkup standard item = case markupObject item of
+  Nothing -> []
+  Just (J.Object fields) -> [field (JK.toText key) value | (key, value) <- sortOn (JK.toText . fst) (KM.toList fields)]
+  Just _ -> [Left (place, MarkupNotText)]
+  where
+    place = "/custom/golem"
+    field key value = case value of
+      _ | key `notElem` markupFields -> Left (pointer, MarkupNoField)
+      J.String source -> case recordText key standard of
+        Just text -> Right (WrittenMarkup pointer key source text)
+        Nothing -> Left (pointer, MarkupNoStandard)
+      _ -> Left (pointer, MarkupNotText)
+      where
+        pointer = place <> "/" <> pointerToken key
+
+-- | The fields of words, which can have markup (root ADR 0790).
+markupFields :: [T.Text]
+markupFields =
+  ["title", "title-short", "original-title", "part-title", "reviewed-title", "volume-title", "volume-title-short", "event-title"]
+    <> ["container-title", "container-title-short", "collection-title"]
+    <> ["publisher", "publisher-place", "original-publisher", "original-publisher-place", "archive", "archive-place"]
+    <> ["genre", "medium", "note"]
+
+-- | The inlines of a field with markup.
+recordMarkup :: CslRecord a -> T.Text -> Maybe [a]
+recordMarkup (CslRecord _ _ markup) key = Map.lookup key markup
+
+-- | The inlines of every field with markup, in the order of the names.
+recordMarkups :: CslRecord a -> [[a]]
+recordMarkups (CslRecord _ _ markup) = Map.elems markup
+
+-- | A record with the markup of a field, or without any for it.
+setRecordMarkup :: T.Text -> Maybe [a] -> CslRecord a -> CslRecord a
+setRecordMarkup key inlines (CslRecord entry object markup) = CslRecord entry object (Map.alter (const inlines) key markup)
+
 -- | The original value, including fields outside the legacy entry view.
-recordValue :: T.Text -> CslRecord -> Maybe J.Value
-recordValue key (CslRecord _ object) = KM.lookup (JK.fromText key) object
+recordValue :: T.Text -> CslRecord a -> Maybe J.Value
+recordValue key (CslRecord _ object _) = KM.lookup (JK.fromText key) object
 
 -- | A nonblank string or a bounded integer as text, by its CSL field name.
-recordText :: T.Text -> CslRecord -> Maybe T.Text
-recordText key (CslRecord _ object) = strOrInt key object
+recordText :: T.Text -> CslRecord a -> Maybe T.Text
+recordText key (CslRecord _ object _) = strOrInt key object
 
 {- | Any JSON number as decimal text (root ADR 0480 I6): an integral value
 as its integer, another as its fixed-point decimal. A value that would need
@@ -86,7 +161,7 @@ more than 1024 digits stays in exponent form ("1.0e1000000000"), which is
 not an integer, so an explicit ordinal keeps it as written instead of
 expanding a power of ten.
 -}
-recordNumberText :: T.Text -> CslRecord -> Maybe T.Text
+recordNumberText :: T.Text -> CslRecord a -> Maybe T.Text
 recordNumberText key record = case recordValue key record of
   Just (J.Number n) -> Just (T.pack (numberText (normalize n)))
   _ -> Nothing
@@ -98,8 +173,8 @@ recordNumberText key record = case recordValue key record of
     width n = length (show (abs (coefficient n))) + abs (base10Exponent n)
 
 -- | Eligible names in order, each retaining its own explicit sort key.
-recordNames :: T.Text -> CslRecord -> [CslPerson]
-recordNames key (CslRecord _ object) = case KM.lookup (JK.fromText key) object of
+recordNames :: T.Text -> CslRecord a -> [CslPerson]
+recordNames key (CslRecord _ object _) = case KM.lookup (JK.fromText key) object of
   Just (J.Array names) -> mapMaybe person (V.toList names)
   _ -> []
   where
@@ -107,8 +182,8 @@ recordNames key (CslRecord _ object) = case KM.lookup (JK.fromText key) object o
     person _ = Nothing
 
 -- | A date with the same date-parts and literal rules as the default entry.
-recordDate :: T.Text -> CslRecord -> Maybe CslDate
-recordDate key (CslRecord _ object) = KM.lookup (JK.fromText key) object >>= date
+recordDate :: T.Text -> CslRecord a -> Maybe CslDate
+recordDate key (CslRecord _ object _) = KM.lookup (JK.fromText key) object >>= date
 
 {- | The strings and keys of a JSON value with a character that cannot be
 written, each with its first such character and its JSON Pointer (RFC
@@ -128,8 +203,10 @@ unwritables = go ""
             let here = path <> "/" <> pointerToken k
           ]
       _ -> []
-    -- ~ is ~0 and / is ~1 (RFC 6901, 3)
-    pointerToken = T.replace "/" "~1" . T.replace "~" "~0"
+
+-- | A key in a JSON Pointer: ~ is ~0 and / is ~1 (RFC 6901, 3).
+pointerToken :: T.Text -> T.Text
+pointerToken = T.replace "/" "~1" . T.replace "~" "~0"
 
 {- | The fields of a CSL-JSON item that the bibliography shows; Nothing
 without a string id (golem-doc ADR 0004, 0005). An empty string, or one
