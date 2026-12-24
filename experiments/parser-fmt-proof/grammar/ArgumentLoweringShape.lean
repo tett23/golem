@@ -1,4 +1,5 @@
 import ArgumentTrace
+variable [PegModel.ParseEnv]
 namespace ArgumentLoweringShape
 open PegModel CstWrapper KeywordTrace
 set_option autoImplicit false

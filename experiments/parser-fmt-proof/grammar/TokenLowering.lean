@@ -1,5 +1,6 @@
 import CstWrapper
 import KeywordLowering
+variable [PegModel.ParseEnv]
 namespace TokenLowering
 open CstWrapper
 

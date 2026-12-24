@@ -1,4 +1,5 @@
 import KwArgTrace
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 #eval show IO Unit from do
   let got := KwArgTrace.read Generated.pegGrammar 512 "key=\"value\"@tail".toList

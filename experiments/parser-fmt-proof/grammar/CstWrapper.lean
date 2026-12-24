@@ -1,6 +1,7 @@
 import StringRoundTrip
 import ArgumentsRoundTrip
 import CstWrapperMetadata
+variable [PegModel.ParseEnv]
 namespace CstWrapper
 inductive Element where
   | token (name : String) (chars : List Char)

@@ -1,4 +1,5 @@
 import Generated
+variable [PegModel.ParseEnv]
 namespace ArgumentTrace
 open PegModel
 

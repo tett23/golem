@@ -2,6 +2,7 @@ import CaptureSoundness
 import KwArgTraceModel
 import PosArgTrace
 import UnboundSequenceTotal
+variable [PegModel.ParseEnv]
 namespace CaptureSoundnessExtended
 open PegModel CstWrapper KeywordTrace CaptureSoundness
 set_option autoImplicit false

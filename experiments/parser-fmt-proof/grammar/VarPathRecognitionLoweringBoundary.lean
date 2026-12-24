@@ -1,4 +1,5 @@
 import VarPathRecognitionLowering
+attribute [local instance] PegModel.undeclaredEnv
 #check VarPathRecognitionLowering.I1_recognition_lowering
 example (fuel : Nat) (input rest : List Char)
     (hit : PegModel.recognizeEnv Generated.pegGrammar [] fuel (.ref "VarExpr" []) input = .ok (some rest)) :

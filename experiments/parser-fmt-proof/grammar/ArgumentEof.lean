@@ -1,5 +1,6 @@
 import WordEof
 import ArgumentTrace
+variable [PegModel.ParseEnv]
 namespace ArgumentEof
 open PegModel CstWrapper KeywordTrace
 set_option autoImplicit false

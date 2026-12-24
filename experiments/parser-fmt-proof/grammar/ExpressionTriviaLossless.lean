@@ -1,5 +1,6 @@
 import CstTokenLossless
 import ExpressionTriviaTraceModel
+variable [PegModel.ParseEnv]
 namespace ExpressionTriviaLossless
 open PegModel CstWrapper KeywordTrace ExpressionTriviaTrace CstTokenLossless
 set_option autoImplicit false

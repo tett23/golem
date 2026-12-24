@@ -1,4 +1,5 @@
 import ArgumentLossless
+attribute [local instance] PegModel.undeclaredEnv
 namespace ArgumentLosslessBoundary
 
 theorem root_adr0351_i1_all_grammars (grammar : PegModel.Grammar) (fuel : Nat) (input : List Char) :

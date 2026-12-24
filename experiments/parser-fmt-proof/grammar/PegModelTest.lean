@@ -1,6 +1,16 @@
 import Generated
+variable [PegModel.ParseEnv]
 
 namespace PegModelTest
+
+/-- One rule in the environment without declared delimiters. -/
+@[reducible] def readRule (fuel : Nat) (expr : PegModel.Expr) (input : List Char) : PegModel.ParseResult :=
+  @PegModel.recognize PegModel.undeclaredEnv.toParseEnv Generated.pegGrammar fuel expr input
+
+/-- A whole file in the environment without declared delimiters. The examples
+    that start at File need values for the environment. -/
+@[reducible] def readFile (fuel : Nat) (input : List Char) : PegModel.ParseResult :=
+  @PegModel.recognizeStart PegModel.undeclaredEnv.toParseEnv Generated.pegGrammar fuel input
 
 private theorem prefix_self_append (xs ys : List Char) : xs.isPrefixOf (xs ++ ys) = true := by
   induction xs with
@@ -21,7 +31,7 @@ theorem literal_roundtrip (grammar : PegModel.Grammar) (value written : String)
   simp [PegModel.recognize, PegModel.recognizeEnv, prefix_self_append, drop_self_append, Id.run]
   rfl
 
-theorem literal_production_count : Generated.literalProductions.length = 22 := by rfl
+theorem literal_production_count : Generated.literalProductions.length = 27 := by rfl
 
 theorem class_plus_production_count : Generated.classPlusProductions.length = 2 := by rfl
 
@@ -136,25 +146,25 @@ theorem class_plus_boundary (grammar : PegModel.Grammar) (ranges : List (Nat × 
   rw [hit]
   simp [class_star_boundary grammar ranges written tail rest tailHit boundary]
 
-example : PegModel.recognize Generated.pegGrammar 12 (.ref "Ws" []) " \t!".toList =
+example : readRule 12 (.ref "Ws" []) " \t!".toList =
     .ok (some "!".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 12 (.ref "Sp" []) "!".toList =
+example : readRule 12 (.ref "Sp" []) "!".toList =
     .ok (some "!".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 12 (.ref "Sp" []) " \t!".toList =
+example : readRule 12 (.ref "Sp" []) " \t!".toList =
     .ok (some "!".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 12 (.ref "Lang" []) "en-US!".toList =
+example : readRule 12 (.ref "Lang" []) "en-US!".toList =
     .ok (some "!".toList) := by rfl
 
-example : PegModel.recognizeStart Generated.pegGrammar 300 "```en-US\nx\n```\n".toList =
+example : readFile 300 "```en-US\nx\n```\n".toList =
     .ok (some []) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 4 (.ref "Nl" []) "\nx".toList =
+example : readRule 4 (.ref "Nl" []) "\nx".toList =
     .ok (some "x".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 4 (.ref "Fence" []) "```x".toList =
+example : readRule 4 (.ref "Fence" []) "```x".toList =
     .ok (some "x".toList) := by rfl
 
 theorem ordered_choice_first (grammar : PegModel.Grammar) (value written : String)
@@ -346,7 +356,7 @@ private def leadingChoice (name : String) : Option PegModel.Expr := do
   alt.items.head?
 
 private def blockRefs : List (String × List String) :=
-  ["Heading", "BulletList", "OrderedList", "DefList", "Table", "Quote", "ProseBlock", "CodeBlock", "Paragraph"].map
+  ["Heading", "BulletList", "OrderedList", "DefList", "Table", "Quote", "ProseBlock", "CodeBlock", "DisplayMath", "OpenDisplay", "Paragraph"].map
     (fun name => (name, ["ind"]))
 
 private def hashKeyRefs : List (String × List String) := [("ExprIdent", []), ("StringLit", [])]
@@ -1144,28 +1154,28 @@ theorem generated_word_ordinary (first : Char) (tail suffix : List Char)
         (91, 91), (34, 34), (92, 92)] "[ \\t\\n\\]:|\\[\"\\\\]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]))
     first tail suffix allowed noCr boundary missPrefix
 
-example : PegModel.recognize Generated.pegGrammar 8 (.ref "HashMark" []) "######!".toList =
+example : readRule 8 (.ref "HashMark" []) "######!".toList =
     .ok (some "!".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 8 (.ref "HashMark" []) "##!".toList =
+example : readRule 8 (.ref "HashMark" []) "##!".toList =
     .ok (some "!".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 8 (.ref "Splat" []) "**[!".toList =
+example : readRule 8 (.ref "Splat" []) "**[!".toList =
     .ok (some "!".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 8 (.ref "CmpOp" []) ">=!".toList =
+example : readRule 8 (.ref "CmpOp" []) ">=!".toList =
     .ok (some "!".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 8 (.ref "AddOp" []) "+!".toList =
+example : readRule 8 (.ref "AddOp" []) "+!".toList =
     .ok (some "!".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 300 (.ref "BlockCommand" ["0"]) "@set x = 1+2\n".toList =
+example : readRule 300 (.ref "BlockCommand" ["0"]) "@set x = 1+2\n".toList =
     .ok (some []) := by rfl
 
-example : PegModel.recognizeStart Generated.pegGrammar 300 "[= 1>=0]\n".toList =
+example : readFile 300 "[= 1>=0]\n".toList =
     .ok (some []) := by rfl
 
-example : PegModel.recognizeStart Generated.pegGrammar 300 "[foo *[1]]\n".toList =
+example : readFile 300 "[foo *[1]]\n".toList =
     .ok (some []) := by rfl
 
 theorem repeated_a_roundtrip (grammar : PegModel.Grammar) (count : Nat) :
@@ -1184,49 +1194,49 @@ theorem repeated_a_roundtrip (grammar : PegModel.Grammar) (count : Nat) :
       simp [ih, Id.run]
 
 -- These use the rule and ordered escape choice exported from Golem.hpeg.
-example : PegModel.recognize Generated.pegGrammar 40 (.ref "StringLit" [])
+example : readRule 40 (.ref "StringLit" [])
     "\"a\\\"b\"!".toList = .ok (some ['!']) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 44 (.ref "StringLiteral" [])
+example : readRule 44 (.ref "StringLiteral" [])
     "\"a\\\"b\"!".toList = .ok (some ['!']) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 40 (.ref "StringLit" [])
+example : readRule 40 (.ref "StringLit" [])
     "\"a".toList = .ok none := by rfl
 
-example : PegModel.recognizeStart Generated.pegGrammar 50 [] = .ok (some []) := by rfl
+example : readFile 50 [] = .ok (some []) := by rfl
 
-example : PegModel.recognizeStart Generated.pegGrammar 100 "abc\n".toList =
+example : readFile 100 "abc\n".toList =
     .ok (some []) := by rfl
 
 -- The source PEG has direct left recursion in AddExpr and MulExpr.
-example : PegModel.recognize Generated.pegGrammar 200 (.ref "AddExpr" [])
+example : readRule 200 (.ref "AddExpr" [])
     "1!".toList = .ok (some "!".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 200 (.ref "AddExpr" [])
+example : readRule 200 (.ref "AddExpr" [])
     "1+2!".toList = .ok (some "!".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 200 (.ref "AddExpr" [])
+example : readRule 200 (.ref "AddExpr" [])
     "1+2*3!".toList = .ok (some "!".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 200 (.ref "AddExpr" [])
+example : readRule 200 (.ref "AddExpr" [])
     "1+!".toList = .ok (some "+!".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 300 (.ref "BlockCommand" ["0"]) "@set x = 1\n".toList =
+example : readRule 300 (.ref "BlockCommand" ["0"]) "@set x = 1\n".toList =
     .ok (some []) := by rfl
 
 -- BlockGroup uses the last captured command Bool (root ADR 0459).
 -- A standalone declaration has no body and consumes the complete file.
-example : PegModel.recognizeStart Generated.pegGrammar 300 "@set x = 1\n".toList =
+example : readFile 300 "@set x = 1\n".toList =
     .ok (some []) := by rfl
 
 -- TableRow returns length cs, which the table passes as h to body rows.
-example : PegModel.recognizeStart Generated.pegGrammar 300
+example : readFile 300
     "| a |\n|---|\n".toList = .ok (some []) := by rfl
 
-example : PegModel.recognizeStart Generated.pegGrammar 300
+example : readFile 300
     "| a |\n|---|\n| b |\n".toList = .ok (some []) := by rfl
 
-example : PegModel.recognizeStart Generated.pegGrammar 300
+example : readFile 300
     "| a | b |\n|---|---|\n| c | d |\n".toList = .ok (some []) := by rfl
 
 -- Ind(n) consumes exactly n spaces; these are the parameter boundary cases.
@@ -1236,24 +1246,45 @@ example : PegModel.integer [("n", 0)] "n - 1" = none := by rfl
 
 example : PegModel.predicate [("ordered", 1)] " ordered == 1 " = some true := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 30 (.ref "Ind" ["0"])
+example : readRule 30 (.ref "Ind" ["0"])
     "x".toList = .ok (some "x".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 30 (.ref "Ind" ["1"])
+example : readRule 30 (.ref "Ind" ["1"])
     " x".toList = .ok (some "x".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 30 (.ref "Ind" ["2"])
+example : readRule 30 (.ref "Ind" ["2"])
     " x".toList = .ok none := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 30 (.ref "Ind" ["2"])
+example : readRule 30 (.ref "Ind" ["2"])
     "  x".toList = .ok (some "x".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 30 (.ref "Ind" [])
+example : readRule 30 (.ref "Ind" [])
     "x".toList = .error "argument count for Ind" := by rfl
 
 -- Between ::: lines the parameter carries fenceBit, which reads no space
 -- (root ADR 0459): col drops it, fenced sets it, inFence tests it.
 example : PegModel.integer [("ind", 1048578)] "col ind + 2" = some 4 := by rfl
+
+-- $ is a delimiter in the text at dollarBit, and $$ on its own lines at
+-- displayBit (root ADR 0785); the other bits do not change them.
+example : PegModel.integer [("ind", 8388610)] "deeper ind" = some 8388612 := by rfl
+example : PegModel.integer [("ind", 25165826)] "quoted ind" = some 27262978 := by rfl
+example : PegModel.integer [("ind", 25165826)] "undelimited ind" = some 2 := by rfl
+example : PegModel.predicate [("ind", 8388608)] " dollars ind " = some true := by rfl
+example : PegModel.predicate [("ind", 16777216)] " not (dollars ind) " = some true := by rfl
+example : PegModel.predicate [("ind", 8388608)] " displays ind " = some false := by rfl
+example : PegModel.predicate [("ind", 8388608)] " inProse ind " = some false := by rfl
+
+example : readRule 60 (.ref "InlineText" ["8388608"]) "$a$!".toList = .ok (some "!".toList) := by rfl
+example : readRule 60 (.ref "InlineText" ["0"]) "$a$!".toList = .ok (some []) := by rfl
+example : readRule 60 (.ref "DisplayMath" ["16777216"]) "  $$a$$\n".toList = .ok (some []) := by rfl
+example : readRule 60 (.ref "MathCommand" ["0"]) "[math: a[b]c]!".toList = .ok (some "!".toList) := by rfl
+
+-- In the value of a caption= a string literal is written \"…\" (root ADR 0787).
+example : @PegModel.recognize ⟨false, false, true⟩ Generated.pegGrammar 40 (.ref "StringLit" [])
+    "\\\"a\\\"!".toList = .ok (some ['!']) := by rfl
+example : @PegModel.recognize ⟨false, false, true⟩ Generated.pegGrammar 40 (.ref "StringLit" [])
+    "\"a\"".toList = .ok none := by rfl
 
 example : PegModel.integer [("ind", 2)] "fenced ind" = some 1048578 := by rfl
 
@@ -1263,38 +1294,38 @@ example : PegModel.predicate [("ind", 1048576)] " inFence ind " = some true := b
 
 example : PegModel.predicate [("ind", 1048575)] " inFence ind " = some false := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 30 (.ref "Ind" ["1048576"])
+example : readRule 30 (.ref "Ind" ["1048576"])
     " x".toList = .ok (some " x".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 30 (.ref "Ind" ["1048578"])
+example : readRule 30 (.ref "Ind" ["1048578"])
     "  x".toList = .ok (some "x".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 30 (.ref "Ind" ["1048578"])
+example : readRule 30 (.ref "Ind" ["1048578"])
     " x".toList = .ok none := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 30 (.ref "Ind" ["unknown"])
+example : readRule 30 (.ref "Ind" ["unknown"])
     "x".toList = .error "opaque argument for Ind" := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 30 (.ref "ListMark" ["0"])
+example : readRule 30 (.ref "ListMark" ["0"])
     "-x".toList = .ok (some "x".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 30 (.ref "ListMark" ["1"])
+example : readRule 30 (.ref "ListMark" ["1"])
     "+x".toList = .ok (some "x".toList) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 30 (.ref "ListMark" ["1"])
+example : readRule 30 (.ref "ListMark" ["1"])
     "-x".toList = .ok none := by rfl
 
 -- Supported Haskell boolean predicates preserve positive and negative tests.
-example : PegModel.recognize Generated.pegGrammar 2
+example : readRule 2
     (.semanticPred true " True ") [] = .ok (some []) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 2
+example : readRule 2
     (.semanticPred false " False ") [] = .ok (some []) := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 2
+example : readRule 2
     (.semanticPred true " False ") [] = .ok none := by rfl
 
-example : PegModel.recognize Generated.pegGrammar 2
+example : readRule 2
     (.semanticPred true " r == h ") [] = .error "opaque semantic predicate" := by rfl
 
 def permitted (ranges : List (Nat × Nat)) (c : Char) : Bool :=

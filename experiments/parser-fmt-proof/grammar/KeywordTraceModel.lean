@@ -1,4 +1,5 @@
 import TokenLowering
+variable [PegModel.ParseEnv]
 namespace KeywordTrace
 open PegModel CstWrapper
 abbrev Result := Except String (Option (List Char × List Element))

@@ -1,4 +1,5 @@
 import KeywordTrace
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   let input := "key=\"a\\\"b\"@tail".toList
   let got := KeywordTrace.keyword Generated.pegGrammar 512 input

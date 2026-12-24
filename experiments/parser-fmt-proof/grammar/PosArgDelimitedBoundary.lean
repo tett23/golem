@@ -1,4 +1,5 @@
 import PosArgDelimited
+attribute [local instance] PegModel.undeclaredEnv
 open PegModel CstWrapper
 example (word : WordRoundTrip.Word) (separator : Char) (tail : List Char) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false)

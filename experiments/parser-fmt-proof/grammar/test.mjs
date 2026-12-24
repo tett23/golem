@@ -200,6 +200,30 @@ try {
   assert.match(strictOrdered.stderr, /unsupported HashMark choice \d+ at .*'extra'/,
     'a non-literal branch must return the ordered rule to the unsupported report');
 
+  // root ADR 0784 to 0787: a changed formula rule returns to the report
+  const formulaMutations = [
+    ['MathCommand', '(Sp RBr)^math_close', '(Sp RBr)'],
+    ['MathText', "/ [ \\t]+ !']')+", "/ [ \\t]+)+"],
+    ['DollarMath', 'LineContinuation(ind))* Sp Dollar', 'LineContinuation(ind))+ Sp Dollar'],
+    ['InlineText', '&{ not (dollars ind) } Text', '&{ dollars ind } Text'],
+    ['Deeper', '!(&{ displays ind } DisplayStart)', '!DisplayStart'],
+    ['DisplayMath', 'DisplayBody(ind + extra)', 'DisplayBody(ind)'],
+    ['Spaces', '{ n + 1 }', '{ n + 2 }'],
+    ['CellInline', '&{ not (dollars ind) } CellText', 'CellText'],
+    ['NamedCommand', 'LBr !MathHead', 'LBr'],
+    ['StringLit', "/ !'\\\\\"' NestedChar)*", '/ NestedChar)*'],
+  ];
+  for (const [name, before, after] of formulaMutations) {
+    const start = original.search(new RegExp(`^${name} <- `, 'm'));
+    const at = original.indexOf(before, start);
+    assert.ok(start >= 0 && at >= 0 && at - start < 1200, `${name}: mutation target`);
+    const path = join(work, `Formula${name}.hpeg`);
+    writeFileSync(path, original.slice(0, at) + after + original.slice(at + before.length));
+    const report = spawnSync(process.execPath, [join(here, 'generate.mjs'), path, generated], { encoding: 'utf8' });
+    assert.notEqual(report.status, 0, name);
+    assert.match(report.stderr, new RegExp(`(unsupported ${name} choice|${name}: unsupported production)`), name);
+  }
+
   const invalidPeg = generate(`${original}\nUnclosed <- (\n`);
   assert.notEqual(invalidPeg.status, 0, 'the canonical PEG parser must reject malformed grammar');
   assert.match(invalidPeg.stderr, /peg-hs/);
@@ -1915,6 +1939,14 @@ try {
   writeFileSync(unboundSequenceSource, unboundSequenceCanonical);
   const unboundSequenceProof = spawnSync(lean, ['-o', join(work, 'UnboundSequenceTotal.olean'), unboundSequenceSource], growthEnv);
   assert.equal(unboundSequenceProof.status, 0, unboundSequenceProof.stdout + unboundSequenceProof.stderr);
+  // root ADR 0784 to 0787: the rules of formulas, delimiters and nested strings
+  for (const name of ['FormulaComposition', 'FormulaCapture']) {
+    const source = join(work, `${name}.lean`);
+    copyFileSync(join(here, `${name}.lean`), source);
+    const proof = spawnSync(lean, ['-o', join(work, `${name}.olean`), source], growthEnv);
+    assert.equal(proof.status, 0, proof.stdout + proof.stderr);
+    assert.doesNotMatch(proof.stdout + proof.stderr, /sorryAx|declaration uses 'sorry'/);
+  }
   assert.doesNotMatch(unboundSequenceProof.stdout + unboundSequenceProof.stderr, /sorryAx|declaration uses 'sorry'/);
   const droppedTail = unboundSequenceCanonical.replace('follow read items rest', '.ok (some rest)');
   assert.notEqual(droppedTail, unboundSequenceCanonical);

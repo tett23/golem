@@ -1,5 +1,6 @@
 import PosArgTrace
 import ArgumentTrace
+attribute [local instance] PegModel.undeclaredEnv
 open PegModel CstWrapper
 #eval show IO Unit from do
   for (raw,value) in [("\"value\"","value"),("\"\"",""),("\"a\\\"b\"","a\"b"),

@@ -1,5 +1,6 @@
 import ArgumentLoweringCorrespondence
 import PosArgTrace
+variable [PegModel.ParseEnv]
 set_option autoImplicit false
 namespace PosArgLoweringCorrespondence
 open PegModel CstWrapper KeywordTrace

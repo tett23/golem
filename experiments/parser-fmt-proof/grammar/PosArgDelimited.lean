@@ -2,6 +2,7 @@ import PosArgTrace
 import ArgumentTrace
 import PosArgDelimitedMetadata
 import PosArgBracketPrefix
+variable [PegModel.ParseEnv]
 namespace PosArgDelimited
 open PegModel CstWrapper PosArgTrace
 set_option autoImplicit false

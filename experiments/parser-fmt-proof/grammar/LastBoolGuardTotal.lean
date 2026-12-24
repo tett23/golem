@@ -1,4 +1,5 @@
 import PegModelTest
+variable [PegModel.ParseEnv]
 namespace LastBoolGuardTotal
 
 def last (items : List Bool) : Bool := items.reverse.head?.getD false

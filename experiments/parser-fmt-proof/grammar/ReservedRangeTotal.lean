@@ -1,4 +1,5 @@
 import ThrowingPrefixTotal
+variable [PegModel.ParseEnv]
 
 open PegModelTest ThrowingPrefixTotal
 set_option maxHeartbeats 1000000

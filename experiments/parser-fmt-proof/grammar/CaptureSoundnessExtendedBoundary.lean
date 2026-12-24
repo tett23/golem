@@ -1,4 +1,5 @@
 import CaptureSoundnessExtended
+attribute [local instance] PegModel.undeclaredEnv
 #check CaptureSoundnessExtended.I1_keyword
 #check CaptureSoundnessExtended.I1_kwarg
 #check CaptureSoundnessExtended.I1_posarg

@@ -1,5 +1,6 @@
 import ArgumentTraceModel
 import TraceReaderLossless
+variable [PegModel.ParseEnv]
 namespace ArgumentLossless
 open PegModel CstWrapper KeywordTrace CstTokenLossless
 set_option autoImplicit false

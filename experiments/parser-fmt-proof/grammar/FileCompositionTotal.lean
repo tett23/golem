@@ -1,4 +1,5 @@
 import PegModelTest
+variable [PegModel.ParseEnv]
 
 namespace FileCompositionTotal
 open PegModel
@@ -23,7 +24,7 @@ theorem optional_eq (grammar : Grammar) (env : Params) (fuel : Nat) (item : Expr
   | error reason => rfl
   | ok value => cases value <;> rfl
 
-def body : Expr := .choice [[.andPred .any, .ref "Blocks" ["0"], .opt (.ref "BlankLines" [])]]
+def body : Expr := .choice [[.andPred .any, .ref "Blocks" ["declared _env"], .opt (.ref "BlankLines" [])]]
 
 theorem nonempty_guard (grammar : Grammar) (env : Params) (fuel : Nat) (input : List Char) :
     recognizeEnv grammar env (fuel + 2) (.andPred .any) input =
@@ -33,16 +34,16 @@ theorem nonempty_guard (grammar : Grammar) (env : Params) (fuel : Nat) (input : 
 theorem body_eq (fuel : Nat) (input : List Char) :
     recognizeEnv Generated.pegGrammar [] (fuel + 3) body input =
       if input.isEmpty then .ok none else
-        next (recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "Blocks" ["0"]) input)
+        next (recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "Blocks" ["declared _env"]) input)
           (fun rest => optional rest
             (recognizeEnv Generated.pegGrammar [] (fuel + 1) (.ref "BlankLines" []) rest)) := by
   change runChoices (fun items => runSequence
     (fun scope item rest => recognizeEnv Generated.pegGrammar scope (fuel + 2) item rest)
-    _ [] items input) [[.andPred .any, .ref "Blocks" ["0"], .opt (.ref "BlankLines" [])]] = _
+    _ [] items input) [[.andPred .any, .ref "Blocks" ["declared _env"], .opt (.ref "BlankLines" [])]] = _
   cases input with
   | nil => simp [runChoices, foldChoice, runSequence, nonempty_guard]; rfl
   | cons c cs =>
-      cases blocks : recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "Blocks" ["0"]) (c :: cs) with
+      cases blocks : recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "Blocks" ["declared _env"]) (c :: cs) with
       | error reason => simp [runChoices, foldChoice, runSequence, nonempty_guard, List.isEmpty, optional_eq, next, blocks]; rfl
       | ok value => cases value with
         | none => simp [runChoices, foldChoice, runSequence, nonempty_guard, List.isEmpty, optional_eq, next, blocks]; rfl
@@ -68,7 +69,7 @@ theorem generated_file (env : Params) (fuel : Nat) (input : List Char) :
       next (optional input
         (recognizeEnv Generated.pegGrammar [] (fuel + 3) (.ref "BlankLines" []) input))
         (fun rest => optional rest (if rest.isEmpty then .ok none else
-          next (recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "Blocks" ["0"]) rest)
+          next (recognizeEnv Generated.pegGrammar [] (fuel + 2) (.ref "Blocks" ["declared _env"]) rest)
             (fun tail => optional tail
               (recognizeEnv Generated.pegGrammar [] (fuel + 1) (.ref "BlankLines" []) tail)))) := by
   rw [file_ref _ _ _ _ 219 (some " () ") (by rfl)]

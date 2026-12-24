@@ -1,4 +1,5 @@
 import ExpressionTriviaTrace
+attribute [local instance] PegModel.undeclaredEnv
 namespace ExpressionTriviaTraceBoundary
 open ExpressionTriviaTrace
 

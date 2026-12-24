@@ -1,4 +1,5 @@
 import KeywordLossless
+attribute [local instance] PegModel.undeclaredEnv
 example (g : PegModel.Grammar) (fuel : Nat) (input : List Char) :
     CstTokenLossless.Lossless input (KeywordTrace.keyword g fuel input) :=
   KeywordLossless.keyword_lossless g fuel input

@@ -1,6 +1,7 @@
 import ExprIdentCapture
 import ExprIdentTrace
 import ExpressionTriviaEmpty
+variable [PegModel.ParseEnv]
 namespace VarPathLexical
 open CstWrapper
 set_option autoImplicit false

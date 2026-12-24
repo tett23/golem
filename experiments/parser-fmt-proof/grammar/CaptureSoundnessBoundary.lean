@@ -1,4 +1,5 @@
 import CaptureSoundness
+attribute [local instance] PegModel.undeclaredEnv
 #check CaptureSoundness.I1_argument
 example (fuel : Nat) (input rest : List Char) (fields : List CstWrapper.Element)
     (hit : ArgumentTrace.read Generated.pegGrammar fuel input = .ok (some (rest,fields))) :

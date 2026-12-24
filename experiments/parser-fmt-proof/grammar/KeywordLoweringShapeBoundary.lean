@@ -1,4 +1,5 @@
 import KeywordLoweringShape
+attribute [local instance] PegModel.undeclaredEnv
 #check KeywordLoweringShape.I1_keyword
 #check KeywordLoweringShape.I1_kwarg
 example (fuel : Nat) (input rest : List Char) (fields : List CstWrapper.Element)

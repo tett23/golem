@@ -1,6 +1,7 @@
 import StringRoundTrip
 import ArgumentsRoundTrip
 import QuotedArgumentRules
+variable [PegModel.ParseEnv]
 namespace QuotedKeywords
 open WordRoundTrip
 

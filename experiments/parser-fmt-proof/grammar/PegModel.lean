@@ -49,18 +49,61 @@ structure Grammar where
 
 abbrev ParseResult := Except String (Option (List Char))
 
+-- The value of a rule that counts the spaces it reads: ' ' n:R { n + 1 } /
+-- !' ' { 0 }. Such a rule reads every space and always succeeds.
+def countsSpaces (rule : Rule) : Bool :=
+  rule.resultType.trim == "Int" && rule.params.isEmpty && rule.templateParams.isEmpty &&
+  match rule.alts with
+  | [more, stop] =>
+      more.action.map String.trim == some "n + 1" && stop.action.map String.trim == some "0" &&
+      more.constructor.isNone && stop.constructor.isNone &&
+      (match more.items, stop.items with
+       | [.lit " " _, .bind (some "n") (.ref target [])], [.notPred (.lit " " _)] => target == rule.name
+       | _, _ => false)
+  | _ => false
+
+def leadingSpaces (input : List Char) : Nat := (input.takeWhile (· == ' ')).length
+
 def isLabelFailure (reason : String) : Bool :=
   "label: ".toList.isPrefixOf reason.toList
 
 abbrev Params := List (String × Nat)
 
--- The helpers of the grammar's Haskell block (root ADR 0459, 0696): an
+-- The parse environment of the grammar (%env): whether $ and whether $$ is a
+-- delimiter of formulas, and whether the source is the value of a caption=
+-- (root ADR 0785, 0787). It does not change during a parse, so it is an
+-- instance argument: a theorem with [ParseEnv] holds in every environment.
+class ParseEnv where
+  dollar : Bool
+  display : Bool
+  nested : Bool
+
+-- The environments in which a string literal is written "…".
+class PlainEnv extends ParseEnv where
+  plain : ParseEnv.nested = false
+
+-- The environment of a file whose project declares no delimiter.
+@[reducible] def undeclaredEnv : PlainEnv where
+  dollar := false
+  display := false
+  nested := false
+  plain := rfl
+
+-- The helpers of the grammar's Haskell block (root ADR 0459, 0696, 0785): an
 -- indentation parameter is the number of spaces, plus fenceBit between :::
--- lines, quoteBit in quotes, proseBit in prose fences.
+-- lines, quoteBit in quotes, proseBit in prose fences, dollarBit where $ and
+-- displayBit where $$ is a delimiter.
 -- generate.mjs refuses a grammar whose helper block differs from these.
 def fenceBit : Nat := 1048576
 def quoteBit : Nat := 2097152
 def proseBit : Nat := 4194304
+def dollarBit : Nat := 8388608
+def displayBit : Nat := 16777216
+
+def delimiters (n : Nat) : Nat := n - n % dollarBit
+
+def declared [ParseEnv] : Nat :=
+  (if ParseEnv.dollar then dollarBit else 0) + (if ParseEnv.display then displayBit else 0)
 
 def plainAtom (env : Params) (source : String) : Option Nat :=
   match source.trim with
@@ -68,19 +111,28 @@ def plainAtom (env : Params) (source : String) : Option Nat :=
   | "False" => some 0
   | s => s.toNat?.orElse (fun _ => (env.find? (fun pair => pair.1 == s)).map Prod.snd)
 
-def atom (env : Params) (source : String) : Option Nat :=
+def atom [ParseEnv] (env : Params) (source : String) : Option Nat :=
   match source.splitOn " " with
+  | ["declared", "_env"] => some declared
   | ["col", name] => (plainAtom env name).map (· % fenceBit)
-  | ["fenced", name] => (plainAtom env name).map (fun n => n % fenceBit + fenceBit)
-  | ["quoted", name] => (plainAtom env name).map (fun n => n % quoteBit + quoteBit)
-  | ["prosed", name] => (plainAtom env name).map (fun n => n % quoteBit + proseBit)
+  | ["fenced", name] => (plainAtom env name).map (fun n => n % fenceBit + fenceBit + delimiters n)
+  | ["quoted", name] => (plainAtom env name).map (fun n => n % quoteBit + quoteBit + delimiters n)
+  | ["prosed", name] => (plainAtom env name).map (fun n => n % quoteBit + proseBit + delimiters n)
+  | ["deeper", name] => (plainAtom env name).map (fun n => n % fenceBit + 2 + delimiters n)
+  | ["delimiters", name] => (plainAtom env name).map delimiters
+  | ["undelimited", name] => (plainAtom env name).map (· % dollarBit)
+  | ["if", condition, "then", "undelimited", name, "else", other] => do
+      let flag ← plainAtom env condition
+      let inside ← plainAtom env name
+      let outside ← plainAtom env other
+      some (if flag ≠ 0 then inside % dollarBit else outside)
   | _ => plainAtom env source
 
-def integer (env : Params) (source : String) : Option Nat :=
+def integer [ParseEnv] (env : Params) (source : String) : Option Nat :=
   match source.splitOn " + " with
   | [name, offset] => do
       let base ← atom env name
-      let delta ← offset.toNat?
+      let delta ← plainAtom env offset
       some (base + delta)
   | _ =>
       match source.splitOn " - " with
@@ -90,7 +142,7 @@ def integer (env : Params) (source : String) : Option Nat :=
           if delta ≤ base then some (base - delta) else none
       | _ => atom env source
 
-def boolAtom (env : Params) (source : String) : Option Bool :=
+def boolAtom [ParseEnv] (env : Params) (source : String) : Option Bool :=
   match source.trim with
   | "True" => some true
   | "False" => some false
@@ -99,10 +151,13 @@ def boolAtom (env : Params) (source : String) : Option Bool :=
       match s.splitOn " " with
       | ["inFence", name] => (plainAtom env name).map (fun n => decide (fenceBit ≤ n % quoteBit))
       | ["inQuote", name] => (plainAtom env name).map (fun n => decide (quoteBit ≤ n % proseBit))
-      | ["inProse", name] => (plainAtom env name).map (fun n => decide (proseBit ≤ n))
+      | ["inProse", name] => (plainAtom env name).map (fun n => decide (proseBit ≤ n % dollarBit))
+      | ["dollars", name] => (plainAtom env name).map (fun n => decide (dollarBit ≤ n % displayBit))
+      | ["displays", name] => (plainAtom env name).map (fun n => decide (displayBit ≤ n))
+      | ["nested", "_env"] => some ParseEnv.nested
       | _ => none
 
-def evalDisj (env : Params) (source : String) : Option Bool :=
+def evalDisj [ParseEnv] (env : Params) (source : String) : Option Bool :=
   match source.splitOn " || " with
   | [a] => boolAtom env a
   | [a, b] => do
@@ -111,7 +166,7 @@ def evalDisj (env : Params) (source : String) : Option Bool :=
       some (va || vb)
   | _ => none
 
-def predicate (env : Params) (source : String) : Option Bool :=
+def predicate [ParseEnv] (env : Params) (source : String) : Option Bool :=
   match source.trim with
   | "or (take 1 (reverse cs))" => do
       let value ← plainAtom env "cs"
@@ -230,8 +285,8 @@ def optional (read : Read) (env : Params) : Nat → Expr → List Char → FlagR
   | fuel+2, child, input => flag (fun rest => read env fuel child rest) input
 
 def setItems : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .ref "SetIdent" [], .ref "Ws" [], .ref "SetName" [], .ref "Sp" [], .ref "Eq" [], .ref "ExprBody" [], .choice [[.ref "Nl" []], [.notPred .any]]]
-def lineTextPrefix : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .andPred (.ref "LineTextName" []), .ref "Ident" [], .opt (.ref "LineText" []), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]]]
-def callPrefix : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .bind (some "symbols") (.ref "BlockSymbolCommand" []), .ref "Ident" [], .ref "Arguments" ["symbols"], .opt (.choice [[.ref "Sp" [], .ref "Colon" [], .ref "BlockProse" ["ind"]]]), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]]]
+def lineTextPrefix : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .andPred (.ref "LineTextName" []), .ref "Ident" [], .opt (.ref "LineText" ["delimiters ind"]), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]]]
+def callPrefix : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .bind (some "symbols") (.ref "BlockSymbolCommand" []), .ref "Ident" [], .ref "Arguments" ["symbols", "delimiters ind"], .opt (.choice [[.ref "Sp" [], .ref "Colon" [], .ref "BlockProse" ["ind"]]]), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]]]
 
 def walkScope (read : Params → Expr → List Char → ParseResult)
     (bound : Params → Expr → List Char → Except String (Option Nat))
@@ -321,8 +376,8 @@ def supported (grammar : Grammar) : Bool :=
     | [first, second, third] =>
       match first.items, second.items, third.items with
       | [.ref "Ind" ["ind"], .ref "At" [], .ref "SetIdent" [], .ref "Ws" [], .ref "SetName" [], .ref "Sp" [], .ref "Eq" [], .ref "ExprBody" [], .choice [[.ref "Nl" []], [.notPred .any]]],
-        [.ref "Ind" ["ind"], .ref "At" [], .andPred (.ref "LineTextName" []), .ref "Ident" [], .opt (.ref "LineText" []), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]], .bind (some "b") (.opt (.ref "CommandBody" ["ind"]))],
-        [.ref "Ind" ["ind"], .ref "At" [], .bind (some "symbols") (.ref "BlockSymbolCommand" []), .ref "Ident" [], .ref "Arguments" ["symbols"], .opt (.choice [[.ref "Sp" [], .ref "Colon" [], .ref "BlockProse" ["ind"]]]), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]], .bind (some "b") (.opt (.ref "CommandBody" ["ind"]))] =>
+        [.ref "Ind" ["ind"], .ref "At" [], .andPred (.ref "LineTextName" []), .ref "Ident" [], .opt (.ref "LineText" ["delimiters ind"]), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]], .bind (some "b") (.opt (.ref "CommandBody" ["ind"]))],
+        [.ref "Ind" ["ind"], .ref "At" [], .bind (some "symbols") (.ref "BlockSymbolCommand" []), .ref "Ident" [], .ref "Arguments" ["symbols", "delimiters ind"], .opt (.choice [[.ref "Sp" [], .ref "Colon" [], .ref "BlockProse" ["ind"]]]), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred .any]], .bind (some "b") (.opt (.ref "CommandBody" ["ind"]))] =>
         first.constructor.isNone && second.constructor.isNone && third.constructor.isNone &&
           first.action.map String.trim == some "False" &&
           second.action.map String.trim == some "maybe False (const True) b" &&
@@ -335,7 +390,7 @@ end BoolPayload
 -- and template calls are errors, never accepted input. Fuel exhaustion is
 -- distinct from an ordinary PEG failure.
 abbrev Interpreter := Params → Expr → List Char → ParseResult
-@[reducible] def interpreterStep (grammar : Grammar) :
+@[reducible] def interpreterStep [ParseEnv] (grammar : Grammar) :
     (fuel : Nat) → Nat.below (motive := fun _ => Interpreter) fuel → Interpreter
   | 0, _ => fun _ _ _ => .error "fuel exhausted"
   | fuel + 1, lower => fun env expr input => Id.run do
@@ -354,6 +409,7 @@ abbrev Interpreter := Params → Expr → List Char → ParseResult
             match grammar.rules.find? (fun rule => rule.name == target) with
             | none => return .ok none
             | some rule =>
+                if countsSpaces rule then return .ok (some (leadingSpaces before))
                 match args.mapM (integer scope), rule.alts with
                 | some values, [alt0, alt1] =>
                     if rule.resultType.trim == "Bool" &&
@@ -466,7 +522,7 @@ abbrev Interpreter := Params → Expr → List Char → ParseResult
           | some hit => return .ok (if hit == positive then some input else none)
       | .template name _ _ => return .error s!"opaque template {name}"
 
-def recognizeEnv (grammar : Grammar) (env : Params) : Nat → Expr → List Char → ParseResult
+def recognizeEnv [ParseEnv] (grammar : Grammar) (env : Params) : Nat → Expr → List Char → ParseResult
   | 0, _, _ => .error "fuel exhausted"
   | fuel + 1, expr, input => Id.run do
       let boundLength (scope : Params) (item : Expr) (before : List Char) : Except String (Option Nat) := Id.run do
@@ -483,6 +539,7 @@ def recognizeEnv (grammar : Grammar) (env : Params) : Nat → Expr → List Char
             match grammar.rules.find? (fun rule => rule.name == target) with
             | none => return .ok none
             | some rule =>
+                if countsSpaces rule then return .ok (some (leadingSpaces before))
                 match args.mapM (integer scope), rule.alts with
                 | some values, [alt0, alt1] =>
                     if rule.resultType.trim == "Bool" &&
@@ -596,13 +653,13 @@ def recognizeEnv (grammar : Grammar) (env : Params) : Nat → Expr → List Char
       | .template name _ _ => return .error s!"opaque template {name}"
 
 
-def recognize (grammar : Grammar) (fuel : Nat) (expr : Expr) (input : List Char) : ParseResult :=
+def recognize [ParseEnv] (grammar : Grammar) (fuel : Nat) (expr : Expr) (input : List Char) : ParseResult :=
   recognizeEnv grammar [] fuel expr input
 
-def recognizeStart (grammar : Grammar) (fuel : Nat) (input : List Char) : ParseResult :=
+def recognizeStart [ParseEnv] (grammar : Grammar) (fuel : Nat) (input : List Char) : ParseResult :=
   recognize grammar fuel (.ref grammar.start []) input
 
-theorem label_of_miss (grammar : Grammar) (env : Params) (fuel : Nat)
+theorem label_of_miss [ParseEnv] (grammar : Grammar) (env : Params) (fuel : Nat)
     (child : Expr) (input : List Char) (name : String)
     (miss : recognizeEnv grammar env fuel child input = .ok none) :
     recognizeEnv grammar env (fuel + 1) (.label child name) input =
@@ -612,7 +669,7 @@ theorem label_of_miss (grammar : Grammar) (env : Params) (fuel : Nat)
     | result => result) = _
   rw [miss]
 
-theorem thrown_label_lookahead (grammar : Grammar) (env : Params) (fuel : Nat)
+theorem thrown_label_lookahead [ParseEnv] (grammar : Grammar) (env : Params) (fuel : Nat)
     (child : Expr) (input : List Char) (name : String)
     (thrown : recognizeEnv grammar env fuel child input = .error ("label: " ++ name)) :
     recognizeEnv grammar env (fuel + 1) (.andPred child) input = .ok none ∧
@@ -635,6 +692,8 @@ theorem thrown_label_lookahead (grammar : Grammar) (env : Params) (fuel : Nat)
     simp [tagged]
 
 namespace StrictLabelTests
+
+variable [ParseEnv]
 
 private def g : Grammar := ⟨"", [], [], [], []⟩
 private def failed := Expr.label (.lit "x" "'x'") "inner"

@@ -1,6 +1,7 @@
 import ExpressionIdentTotal
 import CstWrapper
 import CharacterClassStar
+variable [PegModel.ParseEnv]
 set_option autoImplicit false
 namespace ExprIdentLexicalSuccess
 open PegModel CstWrapper

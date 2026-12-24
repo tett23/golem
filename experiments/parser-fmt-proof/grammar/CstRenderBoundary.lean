@@ -1,4 +1,5 @@
 import CstRender
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 set_option autoImplicit false
 example (name : String) (chars : List Char) :

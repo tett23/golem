@@ -1,4 +1,5 @@
 import ArgumentTrace
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 #eval show IO Unit from do
   for (input,suffix,raw,kind) in

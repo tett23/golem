@@ -1,4 +1,5 @@
 import PosArgLossless
+attribute [local instance] PegModel.undeclaredEnv
 example (grammar : PegModel.Grammar) (fuel : Nat) (input : List Char) :
     CstTokenLossless.Lossless input (PosArgTrace.read grammar fuel input) :=
   PosArgLossless.read_lossless grammar fuel input

@@ -1,4 +1,5 @@
 import Generated
+variable [PegModel.ParseEnv]
 namespace CstWrapper
 theorem word_token : Generated.pegGrammar.tokens.contains "Word" = true := by decide
 theorem word_not_inline : Generated.pegGrammar.inline.contains "Word" = false := by decide

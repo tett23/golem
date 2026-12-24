@@ -1,4 +1,5 @@
 import Generated
+variable [PegModel.ParseEnv]
 namespace KwArgTrace
 open PegModel
 def fallback : List (List Expr) :=

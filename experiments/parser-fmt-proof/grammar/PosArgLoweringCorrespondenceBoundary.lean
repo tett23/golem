@@ -1,4 +1,5 @@
 import PosArgLoweringCorrespondence
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 example (fuel : Nat) (input rest : List Char) (fields : List Element)
     (hit : PosArgTrace.read Generated.pegGrammar fuel input = .ok (some (rest,fields))) :=

@@ -1,5 +1,6 @@
 import VarPathTrace
 import VarPathLoweringShape
+variable [PegModel.ParseEnv]
 namespace VarPathRecognitionLowering
 open PegModel CstWrapper
 set_option autoImplicit false

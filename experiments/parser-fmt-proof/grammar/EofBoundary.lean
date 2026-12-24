@@ -1,4 +1,5 @@
 import PosArgEof
+attribute [local instance] PegModel.undeclaredEnv
 set_option autoImplicit false
 example (word : WordRoundTrip.Word) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false) :

@@ -1,4 +1,5 @@
 import PegModel
+variable [PegModel.ParseEnv]
 namespace SuffixSafety
 open PegModel
 set_option autoImplicit false

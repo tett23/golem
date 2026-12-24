@@ -1,4 +1,5 @@
 import ArgumentLoweringShape
+variable [PegModel.ParseEnv]
 namespace ArgumentLoweringCorrespondence
 open CstWrapper
 set_option autoImplicit false

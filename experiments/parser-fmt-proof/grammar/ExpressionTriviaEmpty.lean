@@ -1,4 +1,5 @@
 import CommentTotal
+variable [PegModel.ParseEnv]
 namespace ExpressionTriviaEmpty
 open PegModel PegModelTest
 set_option autoImplicit false

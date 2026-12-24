@@ -1,4 +1,5 @@
 import PosArgDelimited
+attribute [local instance] PegModel.undeclaredEnv
 open WordRoundTrip PegModel CstWrapper PosArgTrace
 set_option autoImplicit false
 example (word : Word) (tail : List Char) (extra : Nat)

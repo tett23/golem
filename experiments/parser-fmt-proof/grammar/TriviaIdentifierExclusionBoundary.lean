@@ -1,4 +1,5 @@
 import TriviaIdentifierExclusion
+attribute [local instance] PegModel.undeclaredEnv
 #check TriviaIdentifierExclusion.I1_capture
 #check TriviaIdentifierExclusion.I1_token_tags
 example (fuel : Nat) (input rest : List Char) (fields : List CstWrapper.Element)

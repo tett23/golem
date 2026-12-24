@@ -1,5 +1,6 @@
 import ArgumentLoweringShape
 import KwArgTraceModel
+variable [PegModel.ParseEnv]
 namespace KeywordLoweringShape
 open PegModel CstWrapper KeywordTrace ArgumentLoweringShape
 set_option autoImplicit false

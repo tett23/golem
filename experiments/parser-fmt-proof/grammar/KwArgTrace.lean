@@ -1,5 +1,6 @@
 import KwArgTraceModel
 import KeywordTrace
+variable [PegModel.ParseEnv]
 namespace KwArgTrace
 open PegModel CstWrapper
 

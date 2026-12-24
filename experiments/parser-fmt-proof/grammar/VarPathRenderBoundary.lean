@@ -1,5 +1,6 @@
 import CstRender
 import VarPathRender
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper VarPathLexical
 set_option autoImplicit false
 example (rest : List Name) : CstRender.render (VarPathCanonical.fields rest) = tailSpelling rest :=

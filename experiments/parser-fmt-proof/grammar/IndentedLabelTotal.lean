@@ -1,5 +1,6 @@
 import IndentTotal
 import ThrowingPrefixTotal
+variable [PegModel.ParseEnv]
 
 namespace IndentedLabelTotal
 

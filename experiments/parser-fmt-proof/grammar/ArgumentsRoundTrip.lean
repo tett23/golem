@@ -1,5 +1,6 @@
 import WordRoundTrip
 import PegModelTest
+variable [PegModel.ParseEnv]
 
 namespace ArgumentsRoundTrip
 

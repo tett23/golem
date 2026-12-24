@@ -1,5 +1,6 @@
 import ArgumentEof
 import PosArgTrace
+variable [PegModel.ParseEnv]
 namespace PosArgEof
 open PegModel CstWrapper PosArgTrace
 set_option autoImplicit false

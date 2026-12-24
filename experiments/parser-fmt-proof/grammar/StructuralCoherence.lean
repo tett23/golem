@@ -1,4 +1,5 @@
 import Generated
+variable [PegModel.ParseEnv]
 namespace PegModel
 
 theorem structural_pack (grammar : Grammar) (fuel : Nat) (env : Params) (expr : Expr) (input : List Char) :

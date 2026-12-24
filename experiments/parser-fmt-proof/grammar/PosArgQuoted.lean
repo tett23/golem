@@ -1,5 +1,6 @@
 import PosArgTrace
 import ArgumentTrace
+variable [PegModel.ParseEnv]
 namespace PosArgTrace
 open PegModel CstWrapper
 

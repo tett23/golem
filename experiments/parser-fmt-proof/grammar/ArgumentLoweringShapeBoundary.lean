@@ -1,5 +1,6 @@
 import ArgumentLoweringShape
 import ArgumentLoweringCorrespondence
+attribute [local instance] PegModel.undeclaredEnv
 #check ArgumentLoweringShape.I1_capture_shape
 #check ArgumentLoweringShape.I1_lower_singleton
 example (fuel : Nat) (input rest : List Char) (fields : List CstWrapper.Element)

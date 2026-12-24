@@ -1,4 +1,5 @@
 import PegModelTest
+variable [PegModel.ParseEnv]
 
 namespace RuleRepetition
 
@@ -41,14 +42,14 @@ theorem generated_slot (ind fuel : Nat) (input : List Char) :
     (.choice [[.star (.ref "SlotInline" ["ind"])]]) input = _
   rw [PegModelTest.single_group _ _ _ _ _ (by simp), star]
 
-theorem generated_table_cell (env : Params) (fuel : Nat) (input : List Char) :
-    recognizeEnv Generated.pegGrammar env (fuel + 2) (.ref "TableCell" []) input =
-      scan (fun n => recognizeEnv Generated.pegGrammar [] n (.ref "CellInline" [])) fuel input := by
-  change recognizeEnv Generated.pegGrammar [] (fuel + 1)
-    (.choice [[.star (.ref "CellInline" [])]]) input = _
+theorem generated_table_cell (ind fuel : Nat) (input : List Char) :
+    recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 2) (.ref "TableCell" ["ind"]) input =
+      scan (fun n => recognizeEnv Generated.pegGrammar [("ind", ind)] n (.ref "CellInline" ["ind"])) fuel input := by
+  change recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1)
+    (.choice [[.star (.ref "CellInline" ["ind"])]]) input = _
   rw [PegModelTest.single_group _ _ _ _ _ (by simp), star]
 
-private def recoveryArgument : Expr := .choice [[.ref "PosArg" ["False"]]]
+private def recoveryArgument : Expr := .choice [[.ref "PosArg" ["False", "declared _env"]]]
 
 theorem generated_skipped (env : Params) (fuel : Nat) (input : List Char) :
     recognizeEnv Generated.pegGrammar env (fuel + 3) (.ref "SkippedArgs" []) input =
