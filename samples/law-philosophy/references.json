@@ -1636,5 +1636,25 @@
    ]
   },
   "language": "en"
+ },
+ {
+  "id": "lippmann1922",
+  "type": "book",
+  "title": "Public Opinion",
+  "author": [
+   {
+    "family": "Lippmann",
+    "given": "Walter"
+   }
+  ],
+  "publisher": "Harcourt, Brace and Company",
+  "issued": {
+   "date-parts": [
+    [
+     1922
+    ]
+   ]
+  },
+  "language": "en"
  }
 ]
