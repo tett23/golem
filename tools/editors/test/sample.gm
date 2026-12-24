@@ -51,6 +51,14 @@ Plain text with \[ an escape, [ruby kanji: reading] and [note alt="x": a | b].
 漢字の本文 [em 強調] と [= "文字列"]。
 %%     ^^ entity.name.function.golem
 %%                 ^^^^^ string.quoted.double.golem
+Math [math: \sqrt[3]{x} |a| %% b] and [math alt="p": \tikz[scale=2]{\draw (0,0);}] then [em x].
+%%    ^^^^ entity.name.function.golem
+%%          ^^^^^^^^^^^^^^^^^^^^ markup.raw.inline.golem
+%%                                     ^^^^ entity.name.function.golem
+%%                                          ^^^ variable.parameter.golem
+%%                                              ^^^ string.quoted.double.golem
+%%                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ markup.raw.inline.golem
+%%                                                                                       ^^ entity.name.function.golem
 
 - an item
 %%<- keyword.control.list.golem

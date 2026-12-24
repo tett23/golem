@@ -2,7 +2,7 @@
 ; of the semantic tokens of golem-lsp ADR 0006, by the captures of
 ; nvim-treesitter. Every node matches one pattern only, so the result does
 ; not depend on whether an editor lets the first or the last pattern win.
-; Text, the text of prose slots and the lines of code blocks have no
+; Text, the text of prose slots, formulas and the lines of code blocks have no
 ; capture, as they have no semantic token.
 
 (comment) @comment

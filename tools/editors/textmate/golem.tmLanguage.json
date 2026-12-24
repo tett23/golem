@@ -160,6 +160,9 @@
           "include": "#expression"
         },
         {
+          "include": "#inline-math"
+        },
+        {
           "include": "#inline-command"
         }
       ]
@@ -181,6 +184,39 @@
     "escape": {
       "match": "\\\\.",
       "name": "constant.character.escape.golem"
+    },
+    "inline-math": {
+      "begin": "(\\[)(math)(?![a-z0-9\\-.])",
+      "beginCaptures": {
+        "2": {
+          "name": "entity.name.function.golem"
+        }
+      },
+      "end": "\\]",
+      "patterns": [
+        {
+          "begin": ":",
+          "end": "(?=\\])",
+          "contentName": "markup.raw.inline.golem",
+          "patterns": [
+            {
+              "include": "#math-brackets"
+            }
+          ]
+        },
+        {
+          "include": "#arguments"
+        }
+      ]
+    },
+    "math-brackets": {
+      "begin": "\\[",
+      "end": "\\]",
+      "patterns": [
+        {
+          "include": "#math-brackets"
+        }
+      ]
     },
     "inline-command": {
       "begin": "(\\[)([a-z][a-z0-9\\-]*(?:\\.[a-z][a-z0-9\\-]*)?)",
@@ -239,6 +275,9 @@
         },
         {
           "include": "#expression"
+        },
+        {
+          "include": "#inline-math"
         },
         {
           "include": "#inline-command"

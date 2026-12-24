@@ -19,6 +19,8 @@
  * - the start of a paragraph: a line that does not start a block;
  * - the text, which stops at [, \, the end of the line and %% (and at
  *   | and ] in a prose slot, at | in a cell of a table);
+ * - the formula of [math: ...], which is raw text up to the ] that has no [
+ *   (docs/adr/0784);
  * - comments, which may cross lines but not a blank line;
  * - the lines of a code block, which end at the fence of the same
  *   indentation.
@@ -59,6 +61,7 @@ module.exports = grammar({
     $._text,
     $._slot_text,
     $._cell_text,
+    $.math_content,
     $.comment,
     $.proof_comment,
     $.code_content,
@@ -129,9 +132,19 @@ module.exports = grammar({
 
     inline_command: $ => seq(
       '[',
-      field('name', $.command_name),
-      repeat($._argument),
-      optional($.prose_slots),
+      choice(
+        seq(
+          field('name', $.command_name),
+          repeat($._argument),
+          optional($.prose_slots),
+        ),
+        // [math: x], [math alt="...": \tikz ...;] (docs/adr/0784, docs/adr/0786)
+        seq(
+          field('name', alias(token.immediate('math'), $.command_name)),
+          repeat($._argument),
+          optional(seq(':', optional($.math_content))),
+        ),
+      ),
       ']',
     ),
 
