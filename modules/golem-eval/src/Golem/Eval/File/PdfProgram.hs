@@ -17,7 +17,7 @@ data State = State
   }
 
 resolvePdfProgram ::
-  (Text -> Either Text D.ProcessColor) ->
+  (Text -> Either Text D.Paint) ->
   (Text -> Either Text D.Shading) ->
   Rational ->
   Rational ->

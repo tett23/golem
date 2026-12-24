@@ -9,6 +9,7 @@ module Golem.Pdf
     module Golem.Pdf.Number,
     module Golem.Pdf.Paint,
     module Golem.Pdf.Structure,
+    module Golem.Pdf.Swatch,
     module Golem.Pdf.X4,
     sha256,
     srgbProfile,
@@ -25,5 +26,6 @@ import Golem.Pdf.Paint
 import Golem.Pdf.Sha256 (sha256)
 import Golem.Pdf.Srgb (srgbProfile)
 import Golem.Pdf.Structure
+import Golem.Pdf.Swatch
 import Golem.Pdf.Writer hiding (RegistrationRules)
 import Golem.Pdf.X4

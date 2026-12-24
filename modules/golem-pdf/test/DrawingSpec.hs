@@ -6,7 +6,10 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy qualified as BL
+import Data.List (isSuffixOf)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
+import Data.Text.Encoding qualified as TE
 import Golem.Color qualified as Color
 import Golem.Pdf
 import Golem.Pdf.Rect (Rect (..))
@@ -224,9 +227,9 @@ tests =
                 PdfMiterLimit 5,
                 PdfDash [3, 1] 0,
                 PdfFillColorSpace "DeviceCMYK",
-                PdfFillProcessColor (0, 100, 100, 0),
+                PdfFillProcessColor (Swatch 0 100 100 0),
                 PdfStrokeColorSpace "DeviceCMYK",
-                PdfStrokeProcessColor (100, 0, 0, 0),
+                PdfStrokeProcessColor (Swatch 100 0 0 0),
                 PdfRect 1 1 5 5,
                 PdfClipEvenOdd,
                 PdfRect 1 1 5 5,
@@ -237,7 +240,86 @@ tests =
             content = drawingContent d
             screenContent = drawingContent (screenDrawing d)
         mapM_ (\needle -> assertBool (show needle) (needle `BS.isInfixOf` content)) ["q\n", "1 0 0 1 2 3 cm\n", "0 0 10 10 re\n", "W n\n", "W* n\n", "f*\n", "2 w\n", "1 J\n", "2 j\n", "5 M\n", "[3 1] 0 d\n", "/DeviceCMYK cs\n", "sc\n", "SC\n", "B\n", "Q\n"]
-        assertBool "screenDrawing uses GolemSRGB" ("/GolemSRGB cs" `BS.isInfixOf` screenContent && not ("/DeviceCMYK cs 0 1 1 0 sc" `BS.isInfixOf` screenContent))
+        assertBool "screenDrawing uses GolemSRGB" ("/GolemSRGB cs" `BS.isInfixOf` screenContent && not ("/DeviceCMYK cs 0 1 1 0 sc" `BS.isInfixOf` screenContent)),
+      testCase "root ADR 0792 I1, I2, I4: every pair of a fill and a stroke in process colours, overprints and plates paints with its own colours and overprint" $
+        sequence_
+          [ do
+              let ops = [PdfFillProcessColor fill, PdfStrokeProcessColor line, PdfSaveState, PdfRect 0 0 5 5, op, PdfRestoreState, PdfMove (0, 0), PdfLine (5, 5), PdfClose, op]
+                  drawn = paintedWith (drawingContent (Drawing (20, 20) [DrawPdfOps ops] [1, 0, 0, 1, 0, 0]))
+                  one = [(True, fill) | op /= PdfStroke] <> [(False, line) | op `notElem` [PdfFill, PdfFillEvenOdd]]
+              assertEqual (show (fill, line, op)) (map (uncurry expectedPaint) (one <> one)) drawn
+          | fill <- palette,
+            line <- palette,
+            op <- [PdfFill, PdfFillEvenOdd, PdfStroke, PdfFillStroke, PdfFillStrokeEvenOdd]
+          ],
+      testCase "root ADR 0792 I1, I2: the fill and the stroke of a path of an Emet drawing keep their own overprint" $
+        sequence_
+          [ assertEqual
+              (show (fill, line))
+              ([expectedPaint True sw | Just sw <- [fill]] <> [expectedPaint False sw | Just sw <- [line]])
+              (paintedWith (drawingContent (Drawing (20, 20) [DrawProcessPath fill ((,2) <$> line) [SegMove (0, 0), SegLine (5, 0), SegLine (5, 5), SegClose]] [1, 0, 0, 1, 0, 0])))
+          | fill <- Nothing : map Just palette,
+            line <- Nothing : map Just palette
+          ],
+      testCase "root ADR 0792 I5: the resources of a drawing name the spaces and the states its content uses, and no others" $
+        sequence_
+          [ do
+              let d = Drawing (20, 20) items [1, 0, 0, 1, 0, 0]
+                  pdf = writePdfWithImageDigests Map.empty (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm d)] Map.empty)
+                  names line' = [w | w <- BC.words line', "/Plate" `BS.isPrefixOf` w]
+                  used = Set.fromList (concatMap names (BC.lines (drawingContent d)))
+                  form = BC.unlines [l | l <- BC.lines pdf, "/Subtype /Form" `BS.isInfixOf` l]
+              assertEqual (show items) used (Set.fromList (names form))
+          | fill <- palette,
+            line <- palette,
+            items <-
+              [ [DrawProcessPath (Just fill) (Just (line, 1)) [SegMove (0, 0), SegLine (5, 0), SegClose]],
+                [DrawGroup [1, 0, 0, 1, 2, 2] Nothing [DrawProcessPath (Just fill) Nothing [SegMove (0, 0), SegLine (5, 0), SegClose]]],
+                [DrawPdfOps [PdfFillProcessColor fill, PdfStrokeProcessColor line, PdfRect 0 0 5 5, PdfFillStroke]]
+              ]
+          ],
+      testCase "root ADR 0792 I3: process colours without overprint keep the operators they had" $ do
+        let content = drawingContent (Drawing (20, 20) [DrawProcessPath (Just (Swatch 0 50 0 0)) (Just (Swatch 0 0 0 100, 2)) [SegMove (0, 0), SegLine (5, 0), SegClose], DrawPdfOps [PdfFillProcessColor (Swatch 0 50 0 0), PdfRect 0 0 5 5, PdfFill]] [1, 0, 0, 1, 0, 0])
+        content @?= "1 0 0 -1 0 20 cm\n/GolemSRGB cs /GolemSRGB CS\nq\n0 0.5 0 0 k\n0 0 0 1 K 2 w 0 J 0 j 4 M [] 0 d\n0 0 m\n5 0 l\nh\nB\nQ\n/DeviceCMYK cs 0 0.5 0 0 sc\n0 0 5 5 re\nf\n",
+      testCase "root ADR 0792 I6: a drawing on the screen is that of the alternate colours" $
+        sequence_
+          [ screenDrawing (drawing sw) @?= screenDrawing (drawing (let (c, m, y, k) = alternateSwatch sw in Swatch c m y k))
+          | let drawing c = Drawing (9, 9) [DrawProcessPath (Just c) (Just (c, 1)) [SegMove (0, 0), SegLine (5, 0), SegClose], DrawPdfOps [PdfFillProcessColor c, PdfStrokeProcessColor c, PdfRect 0 0 5 5, PdfFillStroke]] [1, 0, 0, 1, 0, 0],
+            sw <- palette
+          ],
+      testCase "root ADR 0792 I2, I4: one B has the op of the fill and the OP of the stroke, and becomes f and S where both read other OPMs" $ do
+        let over s f mode = PrintSwatch (0, 0, 0, 100) [] (Overprint s f mode)
+            plain = Swatch 0 50 0 0
+            path = "0 0 5 5 re\n"
+            tailOf ops = snd (BS.breakSubstring "/PlateOP" (drawingContent (Drawing (20, 20) [DrawPdfOps ops] [1, 0, 0, 1, 0, 0])))
+            both fill line = tailOf [PdfFillProcessColor fill, PdfStrokeProcessColor line, PdfRect 0 0 5 5, PdfFillStroke]
+        both (over False True 1) plain @?= "/PlateOP011 gs\n" <> path <> "B\n"
+        both plain (over True False 1) @?= "/PlateOP101 gs\n" <> path <> "B\n"
+        both (over True True 1) (over True True 0) @?= "/PlateOP111 gs\n" <> path <> "f\n/PlateOP110 gs\n" <> path <> "S\n",
+      testCase "root ADR 0792 I2, I4: a colour set inside a path, and a restored state, put the gs before the whole path" $ do
+        let over = PrintSwatch (0, 0, 0, 100) [] (Overprint True True 1)
+            plain = Swatch 0 50 0 0
+            content ops = BC.lines (drawingContent (Drawing (20, 20) [DrawPdfOps ops] [1, 0, 0, 1, 0, 0]))
+        drop 2 (content [PdfMove (0, 0), PdfFillProcessColor over, PdfLine (5, 5), PdfLine (0, 5), PdfFill])
+          @?= ["/PlateOP111 gs", "0 0 m", "/DeviceCMYK cs 0 0 0 1 sc", "5 5 l", "0 5 l", "f"]
+        [l | l <- content [PdfFillProcessColor plain, PdfSaveState, PdfFillProcessColor over, PdfRect 0 0 5 5, PdfFill, PdfRestoreState, PdfRect 0 0 5 5, PdfFill, PdfRect 1 1 5 5, PdfFill], l `elem` ["q", "Q", "f"] || "/PlateOP" `BS.isPrefixOf` l]
+          @?= ["q", "/PlateOP111 gs", "f", "Q", "/PlateOP000 gs", "f", "f"]
+        -- a clip ends a path without paint, and the colour of a bare colour space does not overprint
+        [l | l <- content [PdfFillProcessColor over, PdfRect 0 0 5 5, PdfClip, PdfFillColorSpace "DeviceCMYK", PdfRect 0 0 5 5, PdfFill], "/PlateOP" `BS.isPrefixOf` l]
+          @?= ["/PlateOP000 gs"],
+      testCase "root ADR 0792 I3: a gradient keeps the process colours of its stops, and the overprint of a swatch before it does not reach it" $ do
+        let stops = [(0, (60, 0, 90, 0)), (1, (0, 50, 0, 0))]
+            gradient = PdfProcessShading (Axial (0, 0) (9, 0)) stops
+            content ops = drawingContent (Drawing (20, 20) [DrawPdfOps ops] [1, 0, 0, 1, 0, 0])
+        content [gradient] @?= "1 0 0 -1 0 20 cm\n/GolemSRGB cs /GolemSRGB CS\n/Sh1 sh\n"
+        BC.lines (content [PdfFillProcessColor (PrintSwatch (0, 0, 0, 100) [] (Overprint True True 1)), PdfRect 0 0 5 5, PdfFill, gradient])
+          @?= ["1 0 0 -1 0 20 cm", "/GolemSRGB cs /GolemSRGB CS", "/DeviceCMYK cs 0 0 0 1 sc", "/PlateOP111 gs", "0 0 5 5 re", "f", "/PlateOP000 gs", "/Sh1 sh"],
+      testCase "root ADR 0792 I3, I5: a drawing without operators and one in process colours have no resources of plates" $
+        sequence_
+          [ assertBool (show ops) (not ("/Plate" `BS.isInfixOf` pdf))
+          | ops <- [[], [PdfFillProcessColor (Swatch 0 50 0 0), PdfRect 0 0 5 5, PdfFill]],
+            let pdf = writePdfWithImageDigests Map.empty (doc [Form (FormRef 1) (Rect 0 0 65536 65536)] [(FormRef 1, DrawnForm (Drawing (20, 20) [DrawPdfOps ops] [1, 0, 0, 1, 0, 0]))] Map.empty)
+          ]
     ]
   where
     black = PathStroke (rgb 0 0 0) 1 ButtCap MiterJoin 4 [] 0
@@ -276,3 +358,68 @@ rgbPng =
     be32 :: Int -> ByteString
     be32 n = BS.pack [fromIntegral (n `div` (256 ^ i) `mod` 256) | i <- [3, 2, 1, 0 :: Int]]
     chunk name d = be32 (BS.length d) <> name <> d <> be32 0
+
+-- | A process colour, two that overprint in each mode, a plate at half and at 0, a plate that overprints and two plates.
+palette :: [Swatch]
+palette =
+  [ Swatch 0 50 0 0,
+    PrintSwatch (0, 0, 0, 100) [] (Overprint True True 1),
+    PrintSwatch (25, 0, 0, 0) [] (Overprint True True 0),
+    PrintSwatch (30, 0, 45, 0) [(leaf, 32768)] knockout,
+    PrintSwatch (0, 0, 0, 0) [(leaf, 0)] knockout,
+    PrintSwatch (60, 0, 90, 0) [(leaf, 65535)] (Overprint True True 0),
+    PrintSwatch (95, 30, 95, 40) [(leaf, 13107), (moss, 65535)] (Overprint False True 1)
+  ]
+
+leaf, moss :: SpotInk
+leaf = SpotInk "Leaf" (39321, 0, 58982, 0)
+moss = SpotInk "Moss \28145" (55705, 19660, 62258, 26214)
+
+{- | What a fill (True) or a stroke in a swatch reads: the colour operands
+with the space, whether it overprints, and the overprint mode where it
+matters, for a process colour that overprints.
+-}
+expectedPaint :: Bool -> Swatch -> (Bool, [ByteString], Bool, Maybe Int)
+expectedPaint isFill sw = (isFill, colour, over, if null (swatchInks sw) && over then Just mode else Nothing)
+  where
+    Overprint stroke fill mode = swatchOverprint sw
+    over = if isFill then fill else stroke
+    ratio n = BC.pack . trim . show $ (fromIntegral n / 100 :: Double)
+    trim t = if ".0" `isSuffixOf` t then take (length t - 2) t else t
+    colour = case swatchInks sw of
+      [] -> let (c, m, y, k) = alternateSwatch sw in "/DeviceCMYK" : map ratio [c, m, y, k]
+      inks -> ("/" <> TE.encodeUtf8 (spotSpaceName (map fst inks))) : map (TE.encodeUtf8 . componentRatio . snd) inks
+
+{- | Each fill and stroke of a content stream with the colour and the
+overprint in force. A gs or a colour between the operators of a path
+fails: the PDF does not allow it.
+-}
+paintedWith :: ByteString -> [(Bool, [ByteString], Bool, Maybe Int)]
+paintedWith = go start [] [] . BC.words
+  where
+    start = ((["?"], ["?"], (False, False, 0 :: Int)), False)
+    go _ _ _ [] = []
+    go st@((f, s, o@(ostroke, ofill, mode)), inPath) stack args (w : ws)
+      | w `elem` ["m", "l", "c", "h", "re"] = go ((f, s, o), True) stack [] ws
+      | w `elem` ["f", "f*"] = paint True : go ((f, s, o), False) stack [] ws
+      | w == "n" = go ((f, s, o), False) stack [] ws
+      | w == "S" = paint False : go ((f, s, o), False) stack [] ws
+      | w `elem` ["B", "B*"] = paint True : paint False : go ((f, s, o), False) stack [] ws
+      | w `elem` ["k", "K", "cs", "CS", "sc", "scn", "SC", "SCN", "gs", "q", "Q"], inPath = error ("inside a path: " <> show w)
+      | w == "k" = go (("/DeviceCMYK" : operands, s, o), inPath) stack [] ws
+      | w == "K" = go ((f, "/DeviceCMYK" : operands, o), inPath) stack [] ws
+      | w == "cs" = go ((take 1 args, s, o), inPath) stack [] ws
+      | w == "CS" = go ((f, take 1 args, o), inPath) stack [] ws
+      | w `elem` ["sc", "scn"] = go ((take 1 f <> operands, s, o), inPath) stack [] ws
+      | w `elem` ["SC", "SCN"] = go ((f, take 1 s <> operands, o), inPath) stack [] ws
+      | w == "gs" = go ((f, s, case BC.unpack (BC.concat args) of { '/' : 'P' : 'l' : 'a' : 't' : 'e' : 'O' : 'P' : [a, b, c] -> (a == '1', b == '1', fromEnum c - 48); n -> error n }), inPath) stack [] ws
+      | w == "q" = go st (st : stack) [] ws
+      | w == "Q" = case stack of top : rest -> go top rest [] ws; [] -> error "Q"
+      | w `elem` ["w", "J", "j", "M", "d", "cm"] = go st stack [] ws
+      | otherwise = go st stack (w : args) ws
+      where
+        operands = reverse args
+        paint isFill =
+          let colour = if isFill then f else s
+              over = if isFill then ofill else ostroke
+           in (isFill, colour, over, if take 1 colour == ["/DeviceCMYK"] && over then Just mode else Nothing)

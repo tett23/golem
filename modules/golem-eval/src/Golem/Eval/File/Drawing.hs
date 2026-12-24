@@ -3,7 +3,7 @@ against the styles visible at the call (root ADR 0579).
 -}
 module Golem.Eval.File.Drawing (resolveDrawing) where
 
-import Control.Monad (unless)
+import Control.Monad (mfilter, unless)
 import Data.Int (Int64)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
@@ -12,7 +12,7 @@ import Data.Text (Text)
 import Golem.Doc.Drawing qualified as D
 import Golem.Eval.File.PdfProgram (resolvePdfProgram)
 import Golem.Length (Unit (Pt), fromSp)
-import Golem.Project.Style.Types (GradientDef (..), Style (..), Swatch (..))
+import Golem.Project.Style.Types (GradientDef (..), PrintPaint (..), PrintPlate (..), Style (..), Swatch (..), swatchInput)
 
 resolveDrawing :: Style -> D.DeclaredDrawing -> Either Text D.ResolvedDrawing
 resolveDrawing style = \case
@@ -35,9 +35,14 @@ resolveDrawing style = \case
     strokeByName (D.Stroke name width') = do
       unless (positive width') (Left "レイアウト図版の線幅には範囲内の正のポイント値が必要です")
       D.Stroke <$> color name <*> pure width'
-    color name = case Map.lookup name (stSwatches style) of
-      Just (Swatch c) -> Right c
+    -- the plates and the overprint of the swatch go with it to the PDF (root ADR 0792)
+    color name = case swatchInput style name of
+      Just (Swatch c, paint) -> Right (D.Paint c (printInks <$> mfilter prints paint))
       Nothing -> Left ("スウォッチの名前がありません: " <> name)
+    -- a process colour whose overprint keys say no is one without them
+    prints (PrintPaint tints stroke fill _) = not (Map.null tints) || stroke || fill
+    printInks (PrintPaint tints stroke fill mode) =
+      D.PrintInks [(n, plateCmyk plate, tint) | (n, tint) <- Map.toAscList tints, Just plate <- [Map.lookup n (stPlates style)]] stroke fill mode
     gradient name = case Map.lookup name (stGradients style) of
       Nothing -> Left ("グラデーションの名前がありません: " <> name)
       Just (LinearGradient (a, b) stops) -> D.Axial (pt a) (pt b) <$> traverse stop (NonEmpty.toList stops)
