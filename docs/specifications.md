@@ -9376,6 +9376,7 @@ HTML と EPUB では、`@no-page-break` の後の最初のブロックの要素�
 ディスクに書く prod ビルドで PDF を対象に選び、エラーで今回の PDF を書けなければ、前の `build/pdf` と `pages.json` を片付ける（[ADR 0326](adr/0326-discard-stale-pdf-after-build-errors.md)）。
 `--force-print` のビルドは、`build/pdf` を書きも消しもしない（「[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)」の節）。
 dev ビルド、`golem check`、`golem preflight`、PDF を選ばないビルドでは前の PDF を残す。
+片付けるビルドでも、前に書き出せた PDF の控えは `build` の外に残る（「[書き出せた PDF の控え](#書き出せた-pdf-の控え)」の節）。
 
 `pages.json` は、ページの順に、ページごとに一つのオブジェクトを並べた配列である。
 配列は diagnostics と同じく一行に書き、改行で終える。
@@ -9508,6 +9509,7 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 出力は UTF-8 の JSON 一行で、末尾に LF を一つ置き、`schema`（`"golem.build.timings.v1"`）、`golemVersion`、`profile`（`"dev"` か `"prod"`）、`result`（`"ok"` か `"error"`）、`root`、`rts` の順にキーを並べる。
 `root` とその子孫の区間は `phase`、`targets`、`elapsedNs`、`selfNs`、`children` を持ち、`elapsedNs` は `selfNs` と直下の子の `elapsedNs` の和に等しい。
 共通処理の `targets` は空配列とし、ターゲット固有の処理には対象を `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen` の順で重複なく並べる。
+書き出せた PDF の控えを残す処理は、`pdf.keep` の区間として測る（[root ADR 0800](adr/0800-keep-the-last-good-pdfs-outside-build.md)）。
 GHC の RTS 統計が有効なときは `rts` に `allocatedBytes`、`gcs`、`majorGcs`、`gcCpuNs` の差を出し、取得できないときや値が逆行したときは `null` とする。
 
 ビルド結果と diagnostic を確定した後に同じ親ディレクトリの一時ファイルへ書き、既存の宛先を置換しない操作で公開する。
@@ -15617,6 +15619,112 @@ Golem は Shem を呼ばないので、通した PDF が刷れるとは言わな
 しおり、リンク、読み上げの順は、通した PDF で欠けるか乱れる。
 紙の本には影響しないが、同じ PDF を電子版として配ってはならない。
 
+### 書き出せた PDF の控え
+
+`golem build` は、`pdf` か `pdf:<名前>` をエラー無しで書き出すと、dev でも prod でも、その PDF と隣に書いたファイルを `.golem/kept-pdf/` に写す（[root ADR 0800](adr/0800-keep-the-last-good-pdfs-outside-build.md)）。
+この組を**控え**と呼ぶ。
+次のビルドの失敗や、紙面の崩れに気づかずに組み直したことで、刷れる PDF を失わないようにするためにある。
+`build` の片付けの決まりと、`build` の中のファイルは、控えの有無で変わらない。
+
+次のビルドでは控えを作らない。
+
+- `--snapshot-stdin` のビルド。保存した原稿から作った出力ではない。
+- `--font-approval` のビルド。出力を公開するのは呼び出し側である。
+- `--force-print` のビルド。エラー無しで書き出した PDF ではない。
+- `pdf-screen` とゲラ。入稿に使わない。
+- PDF をファイルに書かない `golem check`、`golem preflight`、`--no-output` のビルド。
+
+控えは、`build` への書き出しがすべて終わってから、プロジェクトのロックの中で写す。
+`--check-font-licenses` か `check = "ktav"` のビルドでは、許可を確かめ直して公開した後に写す。
+
+#### 控えの場所と残す数
+
+```text
+.golem/kept-pdf/
+  .gitignore            （中身は * の一行）
+  pdf/
+    0012-prod/
+      <本の PDF>  pages.json  plates.json  layout-map.json
+      kept.json
+    0013-dev/
+  pdf-outputs/<名前>/
+    0002-prod/
+```
+
+フォルダーの名前は、出力ごとに増える四桁以上の番号とプロファイルである。
+PDF と隣のファイルの名前は `build` の中と同じなので、`plates.json` のある控えは、そのまま `shem rip` に渡せる。
+`.gitignore` は、無いときだけ Golem が書く。
+
+出力ごとに、prod の新しいものから 3 件、dev の新しいものから 1 件を残し、ほかは消す。
+同じプロファイルの最も新しい控えと、PDF と隣のファイルのバイト列がすべて等しければ、控えを足さない。
+名前が `.` で始まるファイル（Finder の `.DS_Store` など）は比べない。
+
+控えは別の名前のフォルダーに書き、書き終えてから名前を変え、古い控えはその後に消す。
+控えを書けなかったときは G08158 の警告を出し、ビルドは成功のままとする。
+`.golem`、`.golem/kept-pdf`、出力ごとのフォルダーのどれかがシンボリックリンクか通常のファイルのときも、書かずに G08158 を出す。
+
+控えには、後から隠した文や、使うのをやめたフォントを含む PDF が残ることがある。
+取り除くには `.golem/kept-pdf` を消す。
+ディスクは、出力ごとに PDF の大きさの 4 倍まで使う。
+
+#### 控えの記録
+
+`kept.json` は、どの Golem と入力から作ったかの記録で、次のキーをこの順に持つ。
+
+| キー | 値 |
+|---|---|
+| `version` | 形式の番号の `1` |
+| `target` | `pdf` か `pdf:<名前>` |
+| `profile` | `dev` か `prod` |
+| `marks` | `--marks` の値。付けなければ `none` |
+| `golem` | Golem の `version` と、ビルドしたソースのコミット ID の `commit`。分からなければ `commit` は `null` |
+| `pdf` | PDF のファイル名の `file` と、`sha256` |
+| `inputs` | ビルドが読んだすべてのファイルの配列。それぞれ `path` と `sha256` を持つ |
+
+`inputs` は、原稿、設定、図版、ICC プロファイル、フォント、拡張を含む。
+`path` はプロジェクトのルートからのパスである。
+プロジェクトの外のファイルは、`path` の代わりに、場所を含まないファイル名を `name` に書く。
+SHA-256 は小文字の 16 進で書き、時刻と絶対パスは書かない。
+
+`commit` は、Golem をビルドするときに環境変数 `GOLEM_COMMIT` で渡した値である。
+値は 40 桁か 64 桁の小文字の 16 進とし、ほかの値ではビルドが止まる。
+golem-cli の前処理のプログラム `golem-embed-commit` が、`Golem.Cli.Commit` をコンパイルするときに埋め込む。
+配布する Golem には、`scripts/release/build-linux.sh` と `scripts/release/build-macos.sh` が必ず渡す。
+`golem --version` の出力には現れない。
+
+#### 控えの知らせ
+
+選んだ `pdf` か `pdf:<名前>` を書けず、その出力の控えがあるビルドは、G08157 の警告を出力ごとに一つ、ほかの診断の後に出す。
+`--snapshot-stdin`、`--font-approval`、`--force-print` のビルドの失敗と、`--publication` を解決できなかったときにも出し、`--no-output` のビルドでは出さない。
+`--no-notices` と、プロジェクトでの通知の抑制では消えず、終了コードも変えない。
+
+```text
+warning[G08157]: 今回の PDF は書き出せませんでした。前に書き出せた PDF を残しています
+  .golem/kept-pdf/pdf/0012-prod/book.pdf
+  prod、トンボ japanese、golem 0.1.0-rc4（23860d7d5、今と同じ）
+  その後に変わった入力: 03.gm、style.toml
+  今の原稿の PDF ではありません。入稿に使うなら、全ページを見て確かめてください
+```
+
+示すのは最も新しい prod の控えとし、dev の控えのほうが新しいか、prod の控えが無ければ、dev の控えも示す。
+変わった入力は、`kept.json` の `inputs` を今のファイルと比べて求め、五つを超えたら五つと残りの数を書く。
+プロジェクトの外のファイルは比べず、比べていないファイルの名前を書く。
+変わった入力が無く、バージョンかコミット ID が違えば、読んだ入力は同じで Golem だけが違うことを書く。
+そのときプロファイルかトンボの指定も違えば、それも書く。
+バージョンが同じで、どちらかのコミット ID が分からなければ、同じ Golem かどうかは分からないと書く。
+
+`--format json` では、同じ内容を `facts` に書く。
+`target`、`golem-version`、`golem-commit` のほかは、控えのプロファイルを頭に付けた次のキーである。
+
+| キー | 値 |
+|---|---|
+| `<プロファイル>-path` | 控えの PDF のパス |
+| `<プロファイル>-marks` | トンボの指定 |
+| `<プロファイル>-golem-version`、`<プロファイル>-golem-commit` | 控えを作った Golem。コミット ID が分からなければ、そのキーを書かない |
+| `<プロファイル>-same-golem` | 今の Golem と同じか。分からなければ書かない |
+| `<プロファイル>-changed-inputs` | 変わった入力のすべてのパス |
+| `<プロファイル>-outside-inputs` | 比べていない、プロジェクトの外のファイルの名前 |
+
 ### golem svg
 
 `.gm` や `.emet` を渡すと、原稿のパスと Emet のレイアウト図版を一つの SVG に書き出す。 [root ADR 0584](adr/0584-export-standalone-svg-drawings.md)
@@ -16912,6 +17020,10 @@ RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つデ�
 同じジョブは、`--force-print G08134` で書いた PDF も、同じ `golem` と Shem で確かめる（[root ADR 0798](adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)）。
 `scripts/samples/force-print.sh` は、欧文フォントの unitsPerEm を 1536 にした二ページの本を作り、`--force-print` を付けないと PDF ができず、付けると PDF と `forced-print.json` ができることを確かめる。
 次に、その PDF を `shem separate` が全ページで分版し、警告を一つも出さないことを確かめる。
+
+同じジョブは、書き出せた PDF の控えも、同じ `golem` と Shem で確かめる（[root ADR 0800](adr/0800-keep-the-last-good-pdfs-outside-build.md)）。
+`scripts/samples/kept-pdf.sh` は、特色のある一ページの本を dev で組み、原稿に誤りを入れて prod で組んで、`build/pdf` が無くなり、画面に出た控えの PDF が dev で組んだものと等しいことを確かめる。
+次に、その控えの PDF と `plates.json` で `shem rip` が通ることを確かめる。
 
 三つの RIP 入力（`samples/surface-study/body-rip/surface-rip.pdf`、`samples/surface-study/cover-rip/surface-cover-rip.pdf`、`samples/monet-catalog/rip/finish-proof/proof.pdf`）は、元の PDF の後ろに、PDF/X-4 の識別を足す増分更新を書き足したものである。
 更新は、XMP のメタデータのストリーム、元の Catalog に `/Metadata` を足した Catalog、XMP と同じ値を持つ文書情報、相互参照表、`/Prev` と `/ID` を持つトレーラーであり、元の PDF は更新した PDF の先頭にそのまま残る。
