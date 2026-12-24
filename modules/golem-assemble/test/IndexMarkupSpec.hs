@@ -6,9 +6,9 @@ import Data.List (permutations)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Assemble
+import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.IR
 import Golem.Doc.Made (withoutPlaces)
-import Golem.Doc.Plain (inlineText)
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax
 import Test.Tasty

@@ -12,9 +12,9 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Assemble (Book (..))
+import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubyAnnotation (..), Table (..), TcyContent (..), plainTable)
-import Golem.Doc.Plain (inlineText)
 import Golem.Driver
 import Golem.Eval.Builtin (builtinName, unPluginCommandName)
 import Golem.Eval.File.Context (EvalResult (..), PluginHook (..))

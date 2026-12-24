@@ -12,8 +12,8 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.IR
-import Golem.Doc.Plain (inlineText)
 import Golem.Driver (Evaluated (..), evaluateProject)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Fmt.Migrate (Overrides (..), allRules, migrate)

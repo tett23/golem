@@ -53,9 +53,9 @@ import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.IR
-import Golem.Doc.Plain (inlineText)
 import Golem.Doc.Url (checkUrl)
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass hiding (Sp)

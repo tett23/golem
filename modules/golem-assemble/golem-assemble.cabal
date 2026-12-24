@@ -26,6 +26,7 @@ library
     Golem.Assemble.BibliographySort
     Golem.Assemble.Collation
     Golem.Assemble.ListMarkers
+    Golem.Assemble.Plain
   build-depends:
     , base          >=4.20 && <4.21
     , bytestring    >=0.11 && <0.13

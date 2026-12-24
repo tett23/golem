@@ -35,12 +35,12 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble
 import Golem.Assemble.ListMarkers (listNumberDiagnostics)
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (citationCount)
 import Golem.Doc.IR
 import Golem.Doc.Made (pictureKey)
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
-import Golem.Doc.Plain (inlineText)
 import Golem.Doc.Validate (inlineSpan)
 import Golem.Layout.Align qualified as A
 import Golem.Layout.FreeGeometry (boxExtras, faceOffset, intersects, rowExtent)

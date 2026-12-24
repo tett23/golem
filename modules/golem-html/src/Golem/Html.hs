@@ -62,6 +62,7 @@ import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Assemble.BibliographyNoteContext (citationCount, citationOffsets)
 import Golem.Assemble.ListMarkers (ListSite (..), listSites)
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Color qualified as Color
 import Golem.Doc.Citation (CitePiece (..))
@@ -69,7 +70,6 @@ import Golem.Doc.FigureWidth (FigureWidth (..), parseCaptionGap, parseFigureWidt
 import Golem.Doc.IR
 import Golem.Doc.Made (pictureKey)
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
-import Golem.Doc.Plain (inlineText)
 import Golem.Html.Markup (AttrValue (..), Node (..), Syntax (..), plainAttr)
 import Golem.Html.Markup qualified as M
 import Golem.Length qualified as L

@@ -3,8 +3,8 @@ module Golem.Evaluate.Verse (numberVerseDocument, numberVerseLines) where
 
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
+import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.IR
-import Golem.Doc.Plain (inlineText)
 import Golem.Project.Style.Local (LocalValue (..), paraStyleWith)
 import Golem.Project.Style.Types (LineBreaks (..), ParaStyleDef (..), Style (..))
 import Golem.Syntax (SrcSpan)

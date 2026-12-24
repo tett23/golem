@@ -14,13 +14,13 @@ import Data.Text (Text)
 import Golem.Assemble.BibliographyRecords
 import Golem.Assemble.BibliographySort (authorSortKey)
 import Golem.Assemble.CitationFormats (joinBibliographyCitations)
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (CslDate (..), CslName (..))
 import Golem.Bibliography.Csl (CslPerson (..), CslRecord, recordDate, recordNames)
 import Golem.Bibliography.Names qualified as Names
 import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.IR (CiteItem (..), citationYearOnly)
-import Golem.Doc.Plain (inlineText)
 import Golem.Syntax (SrcSpan)
 
 data BibliographyCitationUse

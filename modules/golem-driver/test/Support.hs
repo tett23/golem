@@ -16,9 +16,9 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Assemble (IndexTerm (..))
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart)
 import Golem.Doc.IR (Inline, InlineF (Text))
-import Golem.Doc.Plain (inlineText)
 import Golem.Driver
 import Golem.Layout.Japanese (punctSpace)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))

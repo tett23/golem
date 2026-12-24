@@ -3,7 +3,7 @@ for a key, a bookmark or metadata, and the inlines that a text which is
 set in another place cannot hold.
 -}
 module Golem.Doc.Plain
-  ( inlineText,
+  ( inlineTextWith,
     placedInline,
     deferredInline,
   )
@@ -12,40 +12,45 @@ where
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
-import Golem.Numerals.Number (renderIRNumber)
 
--- | The plain text of inlines (used for titles in plain contexts).
-inlineText :: InlineF r -> Text
-inlineText = \case
-  Text _ t -> t
-  QuoteMark _ _ t -> t
-  Ruby _ _ a -> foldMap inlineText (raBase a)
-  Kenten _ _ xs -> foldMap inlineText xs
-  Color _ _ xs -> foldMap inlineText xs
-  CharStyle _ _ xs -> foldMap inlineText xs
-  OpenTypeFeatures _ _ _ xs -> foldMap inlineText xs
-  FontAxes _ _ _ xs -> foldMap inlineText xs
-  FontFallback _ _ xs -> foldMap inlineText xs
-  Outlined _ xs -> foldMap inlineText xs
-  VariationGlyph _ base selector _ -> T.pack [base, selector]
-  DirectCid _ _ _ _ fallback -> fallback
-  Link _ _ xs -> foldMap inlineText xs
-  Lang _ _ xs -> foldMap inlineText xs
-  Resolved _ _ _ xs -> foldMap inlineText xs
-  Distribute _ _ xs -> foldMap inlineText xs
-  Boxed _ _ xs -> foldMap inlineText xs
-  Tcy _ t -> case t of TcyLiteral literal -> literal; TcyNumber q -> renderIRNumber q
-  Warichu _ t -> t
-  Upright _ t -> t
-  InlineUnit _ _ t -> t
-  Number _ n _ -> renderIRNumber n
-  -- a fill is a space (root ADR 0491)
-  Fill _ -> " "
-  MathInline _ src _ -> src
-  DisplayMath _ _ m -> mathBlockSource m
-  TikzInline _ alt _ _ -> alt
-  HideInline _ _ -> "黒塗り"
-  _ -> ""
+{- | The plain text of an inline, with the text of a number given: the
+notations of numbers are in golem-numerals, which the library of golem-doc
+does not depend on (root ADR 0173).
+-}
+inlineTextWith :: (Rational -> Text) -> InlineF r -> Text
+inlineTextWith number = text
+  where
+    text :: InlineF s -> Text
+    text = \case
+      Text _ t -> t
+      QuoteMark _ _ t -> t
+      Ruby _ _ a -> foldMap text (raBase a)
+      Kenten _ _ xs -> foldMap text xs
+      Color _ _ xs -> foldMap text xs
+      CharStyle _ _ xs -> foldMap text xs
+      OpenTypeFeatures _ _ _ xs -> foldMap text xs
+      FontAxes _ _ _ xs -> foldMap text xs
+      FontFallback _ _ xs -> foldMap text xs
+      Outlined _ xs -> foldMap text xs
+      VariationGlyph _ base selector _ -> T.pack [base, selector]
+      DirectCid _ _ _ _ fallback -> fallback
+      Link _ _ xs -> foldMap text xs
+      Lang _ _ xs -> foldMap text xs
+      Resolved _ _ _ xs -> foldMap text xs
+      Distribute _ _ xs -> foldMap text xs
+      Boxed _ _ xs -> foldMap text xs
+      Tcy _ t -> case t of TcyLiteral literal -> literal; TcyNumber q -> number q
+      Warichu _ t -> t
+      Upright _ t -> t
+      InlineUnit _ _ t -> t
+      Number _ n _ -> number n
+      -- a fill is a space (root ADR 0491)
+      Fill _ -> " "
+      MathInline _ src _ -> src
+      DisplayMath _ _ m -> mathBlockSource m
+      TikzInline _ alt _ _ -> alt
+      HideInline _ _ -> "黒塗り"
+      _ -> ""
 
 {- | Whether an inline is, or holds at any depth, one that stands for its
 own place or only at the top of a paragraph (root ADR 0789): a note, an

@@ -34,7 +34,6 @@ library
     , containers    >=0.6  && <0.8
     , mtl           >=2.3  && <2.4
     , golem-length
-    , golem-numerals
     , golem-parser
     , golem-unicode
     , golem-syntax

@@ -17,7 +17,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Void (absurd)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Doc.IR
-import Golem.Doc.Plain (inlineText)
+import Golem.Doc.Plain (inlineTextWith)
 import Golem.Doc.Validate (validateDocument)
 import Golem.Eval.Builtin (BuiltinInline (..), builtinBlockCommands, pluginCommandName)
 import Golem.Eval.File.Block (evalFile)
@@ -317,7 +317,7 @@ rubiesOf src = case body src of
 -- | The index entries of a paragraph.
 indexOf :: Text -> [([Text], [Text], IndexKind)]
 indexOf src = case body src of
-  [Paragraph Nothing is] -> [(map (foldMap inlineText) ts, rs, k) | IndexMark _ (IndexEntry ts rs k) <- is]
+  [Paragraph Nothing is] -> [(map (foldMap (inlineTextWith renderIRNumber)) ts, rs, k) | IndexMark _ (IndexEntry ts rs k) <- is]
   other -> error (show other)
 
 -- | Escaped characters (golem-parser ADR 0010).

@@ -11,8 +11,8 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Assemble.Collation
+import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.IR
-import Golem.Doc.Plain (inlineText)
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax
 import Test.Tasty

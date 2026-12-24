@@ -45,7 +45,7 @@ indexMarkupOutputTests =
         archive <- toArchive <$> BL.readFile (tmp </> "build/epub/book.epub")
         let epub = T.concat [TE.decodeUtf8 (BL.toStrict (fromEntry entry)) | entry <- zEntries archive, ".xhtml" `isSuffixOf` eRelativePath entry]
         forM_ [("HTML", html), ("EPUB", epub)] $ \(name, page) -> do
-          let inText = [T.takeWhile (/= '終') rest | (_, rest) <- map (T.splitAt 1) (map snd (T.breakOnAll "始" page))]
+          let inText = [T.takeWhile (/= '終') rest | (_, rest) <- map (T.splitAt 1 . snd) (T.breakOnAll "始" page)]
               (_, index) = T.breakOn "class=\"index" page
           length inText @?= length terms
           forM_ inText $ \shape -> assertBool (name <> ": " <> T.unpack shape <> "\n" <> T.unpack index) (shape `T.isInfixOf` index)

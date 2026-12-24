@@ -12866,7 +12866,7 @@ PDF のほかの媒体では、傍注に番号を付け、次の位置に置く�
 
 1. 原稿（`.gm`）に直に書き、読み手の目に触れる文字は、本文と同じ規則で読む。
 2. 原稿の外のデータ（CSL-JSON、CSV、TSV、`manifest.toml`、`style.toml`）の文字は、字のまま読む。
-3. 文字だけが要る所（並べ替え、照合、しおり、メタデータ、プレーンテキスト）では、式を golem-doc の `Golem.Doc.Plain` の `inlineText` で字にする。
+3. 文字だけが要る所（並べ替え、照合、しおり、メタデータ、プレーンテキスト）では、式を `inlineText` で字にする。`inlineText` は golem-assemble の `Golem.Assemble.Plain` にあり、数の字を渡されて字にする golem-doc の `inlineTextWith` を使う。
 
 索引では、語、`sub`、`see`、`see-sub` が一つめ、読みが三つめに当たる。
 `sub`、`see`、`see-sub` の値は、次のとおりに読む。

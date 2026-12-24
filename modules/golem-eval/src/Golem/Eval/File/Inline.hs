@@ -76,7 +76,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
-import Golem.Doc.Plain (deferredInline, inlineText, placedInline)
+import Golem.Doc.Plain (deferredInline, inlineTextWith, placedInline)
 import Golem.Doc.Url (UrlProblem (..), checkUrl, linkElements, urlProblemMessage)
 import Golem.Doc.Validate (langTagMessage)
 import Golem.Eval.Analysis (analyse)
@@ -87,7 +87,7 @@ import Golem.Eval.File.Context
 import Golem.Eval.File.Functions
 import Golem.Eval.Functions
 import Golem.Eval.LiteralChecks
-import Golem.Eval.Number (exactText)
+import Golem.Eval.Number (exactText, renderIRNumber)
 import Golem.Eval.Value
 import Golem.Length (Sp (..))
 import Golem.Math.Syntax qualified as MS
@@ -1748,10 +1748,10 @@ indexMark ctx inHeading sp args slots = case slots of
     let given k = lookup k values
         word k = plainText <$> given k
         -- a text known only with the numbers of the book is no target
-        target k = (\is -> if any placedInline is || any deferredInline is then Nothing else Just (foldMap inlineText is)) <$> given k
+        target k = (\is -> if any placedInline is || any deferredInline is then Nothing else Just (foldMap (inlineTextWith renderIRNumber) is)) <$> given k
         present k = isJust (lookup k kw)
         terms = term : maybe [] pure (given "sub")
-        emptyTerm is = not (any deferredInline is) && T.null (foldMap inlineText is)
+        emptyTerm is = not (any deferredInline is) && T.null (foldMap (inlineTextWith renderIRNumber) is)
     result <- case word "reading" of
       Nothing -> err "G02020" sp "索引には reading が必要です" >> pure Nothing
       Just reading

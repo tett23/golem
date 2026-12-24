@@ -5,7 +5,8 @@ import Data.List (sort)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
-import Golem.Doc.Plain (inlineText)
+import Golem.Doc.Plain (inlineTextWith)
+import Golem.Eval.Number (renderIRNumber)
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -24,7 +25,7 @@ rubiesOf src = [(baseText (raBase a), raReading a, raOtherReading a, roReadingKe
 
 -- | The index marks of a source.
 indexOf :: Text -> [([Text], [Text], IndexKind)]
-indexOf src = [(map (foldMap inlineText) ts, rs, k) | IndexMark _ (IndexEntry ts rs k) <- fst (evaluated src)]
+indexOf src = [(map (foldMap (inlineTextWith renderIRNumber)) ts, rs, k) | IndexMark _ (IndexEntry ts rs k) <- fst (evaluated src)]
 
 codes :: Text -> [Text]
 codes = sort . snd . evaluated

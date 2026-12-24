@@ -3,7 +3,8 @@ module IndexKindSpec (tests) where
 
 import Data.Text (Text)
 import Golem.Doc.IR
-import Golem.Doc.Plain (inlineText)
+import Golem.Doc.Plain (inlineTextWith)
+import Golem.Eval.Number (renderIRNumber)
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -12,7 +13,7 @@ import Test.Tasty.HUnit
 marksOf :: Text -> ([([Text], [Text], IndexKind)], [Text])
 marksOf src =
   let (ds, r) = evalSource baseCtx src
-   in ([(map (foldMap inlineText) ts, rs, k) | Paragraph _ xs <- resultBodies r, IndexMark _ (IndexEntry ts rs k) <- xs], map diagCodeText ds)
+   in ([(map (foldMap (inlineTextWith renderIRNumber)) ts, rs, k) | Paragraph _ xs <- resultBodies r, IndexMark _ (IndexEntry ts rs k) <- xs], map diagCodeText ds)
 
 tests :: TestTree
 tests =

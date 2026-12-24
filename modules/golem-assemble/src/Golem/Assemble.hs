@@ -66,13 +66,13 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble.Collation
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart)
 import Golem.Doc.Citation (CitePiece, citationPieces)
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
 import Golem.Doc.Made (withoutPlaces)
 import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems)
-import Golem.Doc.Plain (inlineText)
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece)
 import Golem.Syntax
@@ -1274,7 +1274,7 @@ groupMarks marks =
       targetLook t =
         fromMaybe
           (map (\x -> IndexTerm x (plainTerm x)) t)
-          (listToMaybe ([lookOf k | (k@(ts, _), _) <- kept, ts == t] <> [take 1 (lookOf k) | (k@(ts, _), _) <- kept, length t == 1, take 1 ts == t]))
+          (listToMaybe ([lookOf k | (k@(ts, _), _) <- kept, ts == t] <> [take 1 (lookOf k) | length t == 1, (k@(ts, _), _) <- kept, take 1 ts == t]))
       sorted = sortOn (\((ts, rs), _) -> (map collationKey rs, map T.unpack ts)) collected
       kept = [(k, c) | (k, c) <- sorted, not (null (coLocators c)) || not (null (coSee c))]
       terms = [ts | ((ts, _), _) <- kept]

@@ -17,8 +17,8 @@ import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble
+import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.IR
-import Golem.Doc.Plain (inlineText)
 import Golem.Layout.Japanese (ComposeEnv (..), InlineNode (..), InlineRole (..), inlineStructure)
 import Golem.Layout.Look (LinkDest (..), LinkTarget (..), Look (..))
 import Golem.Layout.Paginate (NoteId (..))
