@@ -63,13 +63,13 @@ failure = diagnostic "G08126" Error (mkSpan (FileId 0) 0 0)
 
 #if defined(mingw32_HOST_OS)
 buildWithKtav :: FontLicenseOptions -> BuildOptions -> IO BuildResult
-buildWithKtav _ _ =
-  pure (BuildResult [failure "Windows ではスタンドアロンビルドのフォント許諾公開に対応していません"] Map.empty [])
+buildWithKtav _ opts =
+  tellOfKeptPdfs opts (BuildResult [failure "Windows ではスタンドアロンビルドのフォント許諾公開に対応していません"] Map.empty [])
 #else
 buildWithKtav :: FontLicenseOptions -> BuildOptions -> IO BuildResult
 buildWithKtav ktav opts =
   Exception.try @Exception.IOException checked >>= \case
-    Left err -> pure (BuildResult [failure (T.pack (show err))] Map.empty [])
+    Left err -> tellOfKeptPdfs opts (BuildResult [failure (T.pack (show err))] Map.empty [])
     Right result -> pure result
   where
     checked = do

@@ -41,8 +41,9 @@ data PlannedFont = PlannedFont
 
 {- | Freeze each resolved path and file on its first use. Compare both against
 the source again at each handoff so a retargeted symlink also invalidates it.
+The last result gives the files read, in the order of their paths (root ADR 0800).
 -}
-frozenFiles :: Files -> IO (Files, IO [FilePath])
+frozenFiles :: Files -> IO (Files, IO [FilePath], IO [(FilePath, BS.ByteString)])
 frozenFiles source = do
   locations <- newMVar Map.empty
   contents <- newMVar Map.empty
@@ -60,7 +61,7 @@ frozenFiles source = do
         moved <- filterM (\(path, previous) -> (/= previous) <$> filesResolve source path) paths
         changed <- filterM (\(path, previous) -> (either (const True) (/= previous) :: Either IOException BS.ByteString -> Bool) <$> try (filesRead source path)) files
         pure (nub (map fst moved <> map fst changed))
-  pure (Files resolve readBytes (fmap (toInteger . BS.length) . readBytes), stale)
+  pure (Files resolve readBytes (fmap (toInteger . BS.length) . readBytes), stale, Map.toList <$> readMVar contents)
 
 readPlannedFile :: Files -> FilePath -> IO (Either Text (FilePath, BS.ByteString))
 readPlannedFile files original = do

@@ -40,6 +40,7 @@ library
                     Golem.Typeset.Flow.Units
                     Golem.Typeset.FoldMarks
                     Golem.Typeset.FontProvider
+                    Golem.Typeset.ForcePrint
                     Golem.Typeset.Fonts
                     Golem.Typeset.GlyphRuns
                     Golem.Typeset.Math

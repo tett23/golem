@@ -129,7 +129,7 @@ PDF に PDF/X-4 の出力インテント[^intent]を書くのは、`style.toml` 
 `intent` があるときは、PDF/X-4 の要件のために、次の二つの診断をエラーとし、PDF を書かない（[golem-pdf ADR 0019](golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md)）。
 
 - フォントにない字の G08100 は、dev でもエラーとする（「フォントにない字」の節）。
-- フォントの `W`、`W2`、`DW2` に書く寸法（グリフの送り、縦の送り、縦の原点の 1000/unitsPerEm 倍）が有限の小数にならないときは、G08134 とする。`intent` が無いときは、その値を小数点以下 6 桁に丸めて書く。
+- フォントの `W`、`W2`、`DW2` に書く寸法（グリフの送り、縦の送り、縦の原点の 1000/unitsPerEm 倍）が有限の小数にならないときは、G08134 とする。この G08134 は `--force-print G08134` で通せて、そのときは次の `intent` が無いときと同じ値を書く（「[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)」の節）。`intent` が無いときは、その値を小数点以下 6 桁に丸めて書く。
 
 フォントの埋め込みの形と、書く寸法の求め方は、[golem-pdf の仕様書](golem-pdf/specifications.md) の「フォントの埋め込み」の節にある。
 名前キーの CFF は、どの PDF でも CID キーの CFF に直して埋め込み、使う字のグリフの seac の部品がフォントに無いときは G08115 のエラーとする（[golem-pdf ADR 0020](golem-pdf/adr/0020-report-a-missing-seac-component-once-as-g08115.md)）。
@@ -223,6 +223,7 @@ PDF/X-4 では、上表の `Link` は文字を保持する `Span` になり、�
 すべてのページを描いた後、PDF を書く前に、描いた葉のうち構造の木にないもの（孤立した葉）を調べる。
 孤立した葉が一つでもあれば、PDF ごとに一つの G07107 のエラーを出し、PDF を書かない。
 孤立した葉は Golem の誤りでしかできず、dev と prod、`pdfa` と `pdfua` の宣言によらずエラーとする。
+`--force-print G07107` で通したときは、孤立した葉を、描いた順に `Document` の最後の `P` にする（「[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)」の節）。
 位置は、最初に描いた孤立した葉の原稿の位置（本文の葉はそのブロック、脚注と傍注の葉はその注）で、引けないときは `manifest.toml` の先頭である。
 
 リンクの注釈は、`/StructParent` と、プレーンテキストのリンクの書き方の文字（散文スロットを書いたリンクは `表示の文字（URL）`、省いたリンクは URL）の `/Contents` を持つ。
@@ -8747,13 +8748,14 @@ LSP には `--no-notices` と `--verbose` に当たる設定を設けず、`sile
 ### 事実
 
 diagnostic は、プログラムが読む事実（`diagFacts`）を持てる（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
-事実は、名前と値（整数、文字列、整数の配列、文字列の配列）の組の並びである。
+事実は、名前と値（整数、文字列、真偽値、整数の配列、文字列の配列）の組の並びである。
 事実を持つのは、次の diagnostics だけである。
 どれも、ページ番号（`pdf-pages`）や測った値（`ppi` など）を持つ。
 
 - プリフライトの diagnostics
 - フォントにない字の G08100（[docs/adr/0081](adr/0081-missing-glyphs-warn-in-build.md)）
 - 行長からはみ出す行の G07105（[docs/adr/0210](adr/0210-warn-overfull-lines-in-build.md)）
+- `--force-print` で通した G07107、G07120、G08134（「[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)」の節）。値は `forced` の `true` だけである
 
 
 JSON の形式では、事実を持つ diagnostic にだけ、書いた順にキーを並べた `"facts"` のオブジェクトを `"fixes"` の後に加える。
@@ -9372,7 +9374,9 @@ HTML と EPUB では、`@no-page-break` の後の最初のブロックの要素�
 エディタは、`pages.json` を読んで、改ページの位置の印を原稿に出す。
 `golem preflight` は PDF をファイルに書かないので、`pages.json` も書かない。
 ディスクに書く prod ビルドで PDF を対象に選び、エラーで今回の PDF を書けなければ、前の `build/pdf` と `pages.json` を片付ける（[ADR 0326](adr/0326-discard-stale-pdf-after-build-errors.md)）。
+`--force-print` のビルドは、`build/pdf` を書きも消しもしない（「[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)」の節）。
 dev ビルド、`golem check`、`golem preflight`、PDF を選ばないビルドでは前の PDF を残す。
+片付けるビルドでも、前に書き出せた PDF の控えは `build` の外に残る（「[書き出せた PDF の控え](#書き出せた-pdf-の控え)」の節）。
 
 `pages.json` は、ページの順に、ページごとに一つのオブジェクトを並べた配列である。
 配列は diagnostics と同じく一行に書き、改行で終える。
@@ -9505,6 +9509,7 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 出力は UTF-8 の JSON 一行で、末尾に LF を一つ置き、`schema`（`"golem.build.timings.v1"`）、`golemVersion`、`profile`（`"dev"` か `"prod"`）、`result`（`"ok"` か `"error"`）、`root`、`rts` の順にキーを並べる。
 `root` とその子孫の区間は `phase`、`targets`、`elapsedNs`、`selfNs`、`children` を持ち、`elapsedNs` は `selfNs` と直下の子の `elapsedNs` の和に等しい。
 共通処理の `targets` は空配列とし、ターゲット固有の処理には対象を `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen` の順で重複なく並べる。
+書き出せた PDF の控えを残す処理は、`pdf.keep` の区間として測る（[root ADR 0800](adr/0800-keep-the-last-good-pdfs-outside-build.md)）。
 GHC の RTS 統計が有効なときは `rts` に `allocatedBytes`、`gcs`、`majorGcs`、`gcCpuNs` の差を出し、取得できないときや値が逆行したときは `null` とする。
 
 ビルド結果と diagnostic を確定した後に同じ親ディレクトリの一時ファイルへ書き、既存の宛先を置換しない操作で公開する。
@@ -11498,6 +11503,7 @@ PDF/X-4 を宣言しない場合、次のものを文書の中の行先へのリ
 
 行先が描いたページにないリンクの元かしおりの項目があれば、G07120 のエラーとする。
 このときは PDF を書かず、HTML、EPUB、プレーンテキストは書く。
+`--force-print G07120` で通したときは、行先のないリンクの注釈としおりの項目だけを省いて PDF を書く（「[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)」の節）。
 G07120 は、行先を集める処理とリンクの元を作る処理が食い違ったときにだけ起き、原稿では起こせない。
 位置は最初のリンクの元の原稿の位置で、しおりの項目なら見出しのブロックである。
 
@@ -15396,11 +15402,12 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin [--no-output]] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE]` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--snapshot-stdin` は、まだ保存していない原稿と設定を標準入力から読んで PDF を試し組みし、`--no-output` を足すと成果物を書かずに diagnostics だけを返す（[root ADR 0776](adr/0776-try-a-snapshot-without-writing-output.md)）。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)） |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin [--no-output]] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE] [--force-print CODE]...` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--snapshot-stdin` は、まだ保存していない原稿と設定を標準入力から読んで PDF を試し組みし、`--no-output` を足すと成果物を書かずに diagnostics だけを返す（[root ADR 0776](adr/0776-try-a-snapshot-without-writing-output.md)）。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)）。`--force-print CODE` は、紙面に影響しない三つのエラーのうち名指ししたものを通し、PDF を `build/pdf-forced` に書く（[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)、[root ADR 0798](adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)） |
 | `golem build --list-targets [--format human\|json]` | ビルドせずに、`--target` に書ける固定の名前の一覧を標準出力に書く（[root ADR 0774](adr/0774-list-build-targets-as-json.md)）。「[ターゲットの一覧](#ターゲットの一覧)」の節を参照 |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
-| `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
+| `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json] [--force-print CODE]...` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
 | `golem cover FILE (--plan \| --output DIR)` | 本体表紙またはブックカバーを、一ページの PDF と外面の加工指示で出力する。「[golem cover](#golem-cover)」の節を参照 |
+| `golem pdf replace BASE --page N=FILE[:M]... --output OUT [--plates FILE] [--format human\|json]` | 完成した PDF のページを、組版せずにほかの PDF のページに差し替える。「[golem pdf replace](#golem-pdf-replace)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |
 | `golem repl emet` | 標準入力から Emet の式を読み、値を標準出力に一行ずつ書く。端末ではプロンプトと補完を出す（[Golem ADR 0348](adr/0348-revise-emet-expression-repl.md)）。「[関数の言語 Emet](#関数の言語-emet)」の節を参照 |
 | `golem emet compile FILE --output FILE.wasm` | Emet の入口ファイルが公開する一つのインラインコマンド（`String -> Inlines`）を、ホスト関数を取り込まない Wasm プラグインにコンパイルする（[root ADR 0557](adr/0557-compile-emet-to-wasm-plugins.md)） |
@@ -15530,6 +15537,194 @@ ktav は、ワークスペースの `.ktav/font-permissions.json` にある個�
 新しい成果物は作業先に生成し、使用した個別許可と計画時の入力を公開前に再確認する。
 選択不可、差し替え、許可の取消、判定不能の場合は以前の成果物を保持する。
 外部検査モードでは、外部の呼び出し側の応答で判定する。
+
+### 紙面に影響しないエラーを通すビルド
+
+`golem build --force-print CODE` は、紙面をすべて描き終えた後に Golem の検査が PDF を捨てるエラーのうち、名指ししたものだけを通して、入稿用の PDF を書く（[root ADR 0798](adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)）。
+締め切りの直前に、書き手の直せない Golem の誤りで PDF が出なくなったときのためにある。
+
+通せるコードは次の三つで、`--force-print` を何度書いてもよい。
+ほかの値は使い方の誤り（終了コード 2）とし、通せるコードの一覧を示す。
+すべてを通す値は無い。
+
+| コード | 内容 | 通した PDF に書くもの |
+|---|---|---|
+| [G07107](diagnostics/07.md#g07107) | 構造の木にない内容 | その内容を、構造の木の `Document` の最後の `P` にする |
+| [G07120](diagnostics/07.md#g07120) | 行先のないリンクかしおりの項目 | そのリンクの注釈としおりの項目を省く |
+| [G08134](diagnostics/08.md#g08134) | 有限の小数にならないフォントの寸法 | その値を小数点以下 6 桁に丸める |
+
+`[targets.pdf]` に `pdfa` か `pdfua` を宣言した本では、G07107 と G07120 を通さない。
+宣言に反する PDF を書くことになるためである。
+この場合のメッセージには、宣言を外せば通せることを添える。
+
+通したエラーは、重大度を警告に下げ、メッセージの頭に `強制出力: ` を付け、`facts` に `forced` を `true` として書く。
+G07107 と G07120 には、ルビの親文字の中に注を書いた本では注の印が紙面から欠けることも添える（「[既知の不具合](#既知の不具合)」）。
+通していないエラーが一つでもあれば、PDF を書かない。
+設定ファイルには、同じ働きのキーを置かない。
+一度書いた設定が、次の本や次の刷りで黙って適用され続けるのを避けるためである。
+
+`--force-print` は `--target pdf` だけと使う。
+ほかのターゲットを選ぶかターゲットを省くと、使い方の誤りとする。
+`--galley`、`--font-approval`、`--check-font-licenses`、`--snapshot-stdin` と一緒に書いたときも同じである。
+`manifest.toml` の `[font-licenses]` に `check = "ktav"` がある本では、G08126 のエラーとし、PDF を書かない。
+このビルドはフォントの許諾を ktav で確認しないためである（「[単体ビルドのフォント許諾](#単体ビルドのフォント許諾)」の節）。
+
+#### 強制出力の出力先と記録
+
+PDF は `build/pdf-forced/` に、`build/pdf/` に書くときと同じファイル名で書く。
+通すエラーが無かったときは、PDF のバイト列も `build/pdf/` に書くものと等しい。
+`pages.json` と、`[plates]` のある本の `plates.json`、`--source-map` を付けたときの `layout-map.json` も、同じフォルダに書く。
+`build/pdf/` は、成功でも失敗でも変えない。
+`build/pdf-forced/` はビルドの始めに片付けるので、失敗した後に前の強制出力は残らない。
+
+同じフォルダの `forced-print.json` は、PDF より先に書く記録で、次のキーをこの順に持つ。
+
+| キー | 値 |
+|---|---|
+| `version` | 形式の番号の `1` |
+| `golem` | Golem のバージョン |
+| `pdfSha256` | PDF の SHA-256（小文字の 16 進） |
+| `codes` | 名指しされたコードの配列。番号の順に、一つずつ書く |
+| `diagnostics` | 通した diagnostic の配列。それぞれ `code`、`message`、`file`、`line`、`column` を持つ |
+
+`file` はプロジェクトのルートからのパス、`line` と `column` は 1 から数えた位置である。
+通したものが無ければ、`diagnostics` は空の配列にする。
+時刻と絶対パスは書かない。
+
+`--format human` では、標準エラー出力の最後に次の形の要約を必ず出し、`--no-notices` でも消さない。
+
+```text
+強制出力: 1 件のエラーを通しました（G07120 が 1 件）
+  build/pdf-forced/book.pdf
+入稿の前に、全ページを分版できることを確かめてください:
+  shem separate --dpi 600 build/pdf-forced/book.pdf plates-check
+```
+
+PDF を書かなかったときは、要約の代わりに、通せないエラーの件数とコードを一行で示す。
+`--format json` では、どちらも出さない。
+終了コードは、PDF を書ければ 0、書けなければ 1 である。
+
+#### 強制出力を入稿してよい条件
+
+Golem は Shem を呼ばないので、通した PDF が刷れるとは言わない。
+次の三つを満たした PDF だけを入稿してよい。
+
+1. `golem preflight --force-print CODE` に、G09002（グリフのない文字）と G09019（埋め込んでいないフォント）が無い。`CODE` と `--marks` は、ビルドと同じにする。
+2. `shem separate` が、全ページで終了コード 0 を返し、文字の欠けとフォントの代替を警告しない。`shem rip` が通れば、これを満たすとみなしてよい。
+3. プリフライトにほかのエラーが残るときは、その一覧を印刷所に伝え、受け付けると返事を得ている。
+
+ただし、ルビの親文字の中に `[endnote]` を書いた本では、三つを満たしていても、G07107 と G07120 を通した PDF を入稿してはならない。
+この本では、既知の不具合「PDF のルビの親文字内の注」により、注の印が紙面から欠ける。
+
+しおり、リンク、読み上げの順は、通した PDF で欠けるか乱れる。
+紙の本には影響しないが、同じ PDF を電子版として配ってはならない。
+
+### 書き出せた PDF の控え
+
+`golem build` は、`pdf` か `pdf:<名前>` をエラー無しで書き出すと、dev でも prod でも、その PDF と隣に書いたファイルを `.golem/kept-pdf/` に写す（[root ADR 0800](adr/0800-keep-the-last-good-pdfs-outside-build.md)）。
+この組を**控え**と呼ぶ。
+次のビルドの失敗や、紙面の崩れに気づかずに組み直したことで、刷れる PDF を失わないようにするためにある。
+`build` の片付けの決まりと、`build` の中のファイルは、控えの有無で変わらない。
+
+次のビルドでは控えを作らない。
+
+- `--snapshot-stdin` のビルド。保存した原稿から作った出力ではない。
+- `--font-approval` のビルド。出力を公開するのは呼び出し側である。
+- `--force-print` のビルド。エラー無しで書き出した PDF ではない。
+- `pdf-screen` とゲラ。入稿に使わない。
+- PDF をファイルに書かない `golem check`、`golem preflight`、`--no-output` のビルド。
+
+控えは、`build` への書き出しがすべて終わってから、プロジェクトのロックの中で写す。
+`--check-font-licenses` か `check = "ktav"` のビルドでは、許可を確かめ直して公開した後に写す。
+
+#### 控えの場所と残す数
+
+```text
+.golem/kept-pdf/
+  .gitignore            （中身は * の一行）
+  pdf/
+    0012-prod/
+      <本の PDF>  pages.json  plates.json  layout-map.json
+      kept.json
+    0013-dev/
+  pdf-outputs/<名前>/
+    0002-prod/
+```
+
+フォルダーの名前は、出力ごとに増える四桁以上の番号とプロファイルである。
+PDF と隣のファイルの名前は `build` の中と同じなので、`plates.json` のある控えは、そのまま `shem rip` に渡せる。
+`.gitignore` は、無いときだけ Golem が書く。
+
+出力ごとに、prod の新しいものから 3 件、dev の新しいものから 1 件を残し、ほかは消す。
+同じプロファイルの最も新しい控えと、PDF と隣のファイルのバイト列がすべて等しければ、控えを足さない。
+名前が `.` で始まるファイル（Finder の `.DS_Store` など）は比べない。
+
+控えは別の名前のフォルダーに書き、書き終えてから名前を変え、古い控えはその後に消す。
+控えを書けなかったときは G08158 の警告を出し、ビルドは成功のままとする。
+`.golem`、`.golem/kept-pdf`、出力ごとのフォルダーのどれかがシンボリックリンクか通常のファイルのときも、書かずに G08158 を出す。
+
+控えには、後から隠した文や、使うのをやめたフォントを含む PDF が残ることがある。
+取り除くには `.golem/kept-pdf` を消す。
+ディスクは、出力ごとに PDF の大きさの 4 倍まで使う。
+
+#### 控えの記録
+
+`kept.json` は、どの Golem と入力から作ったかの記録で、次のキーをこの順に持つ。
+
+| キー | 値 |
+|---|---|
+| `version` | 形式の番号の `1` |
+| `target` | `pdf` か `pdf:<名前>` |
+| `profile` | `dev` か `prod` |
+| `marks` | `--marks` の値。付けなければ `none` |
+| `golem` | Golem の `version` と、ビルドしたソースのコミット ID の `commit`。分からなければ `commit` は `null` |
+| `pdf` | PDF のファイル名の `file` と、`sha256` |
+| `inputs` | ビルドが読んだすべてのファイルの配列。それぞれ `path` と `sha256` を持つ |
+
+`inputs` は、原稿、設定、図版、ICC プロファイル、フォント、拡張を含む。
+`path` はプロジェクトのルートからのパスである。
+プロジェクトの外のファイルは、`path` の代わりに、場所を含まないファイル名を `name` に書く。
+SHA-256 は小文字の 16 進で書き、時刻と絶対パスは書かない。
+
+`commit` は、Golem をビルドするときに環境変数 `GOLEM_COMMIT` で渡した値である。
+値は 40 桁か 64 桁の小文字の 16 進とし、ほかの値ではビルドが止まる。
+cabal はこの変数の変更を見ないので、ソースを変えずに変数だけを変えても、前にビルドした `golem` のコミット ID は変わらない。
+golem-cli の前処理のプログラム `golem-embed-commit` が、`Golem.Cli.Commit` をコンパイルするときに埋め込む。
+配布する Golem には、`scripts/release/build-linux.sh` と `scripts/release/build-macos.sh` が必ず渡す。
+`golem --version` の出力には現れない。
+
+#### 控えの知らせ
+
+選んだ `pdf` か `pdf:<名前>` を書けず、その出力の控えがあるビルドは、G08157 の警告を出力ごとに一つ、ほかの診断の後に出す。
+`--snapshot-stdin`、`--font-approval`、`--force-print` のビルドの失敗と、`--publication` を解決できなかったときにも出し、`--no-output` のビルドでは出さない。
+`--no-notices` と、プロジェクトでの通知の抑制では消えず、終了コードも変えない。
+
+```text
+warning[G08157]: 今回の PDF は書き出せませんでした。前に書き出せた PDF を残しています
+  .golem/kept-pdf/pdf/0012-prod/book.pdf
+  prod、トンボ japanese、golem 0.1.0-rc4（23860d7d5、今と同じ）
+  その後に変わった入力: 03.gm、style.toml
+  今の原稿の PDF ではありません。入稿に使うなら、全ページを見て確かめてください
+```
+
+示すのは最も新しい prod の控えとし、dev の控えのほうが新しいか、prod の控えが無ければ、dev の控えも示す。
+変わった入力は、`kept.json` の `inputs` を今のファイルと比べて求め、五つを超えたら五つと残りの数を書く。
+プロジェクトの外のファイルは比べず、比べていないファイルの名前を書く。
+変わった入力が無く、バージョンかコミット ID が違えば、読んだ入力は同じで Golem だけが違うことを書く。
+そのときプロファイルかトンボの指定も違えば、それも書く。
+バージョンが同じで、どちらかのコミット ID が分からなければ、同じ Golem かどうかは分からないと書く。
+
+`--format json` では、同じ内容を `facts` に書く。
+`target`、`golem-version`、`golem-commit` のほかは、控えのプロファイルを頭に付けた次のキーである。
+
+| キー | 値 |
+|---|---|
+| `<プロファイル>-path` | 控えの PDF のパス |
+| `<プロファイル>-marks` | トンボの指定 |
+| `<プロファイル>-golem-version`、`<プロファイル>-golem-commit` | 控えを作った Golem。コミット ID が分からなければ、そのキーを書かない |
+| `<プロファイル>-same-golem` | 今の Golem と同じか。分からなければ書かない |
+| `<プロファイル>-changed-inputs` | 変わった入力のすべてのパス |
+| `<プロファイル>-outside-inputs` | 比べていない、プロジェクトの外のファイルの名前 |
 
 ### golem svg
 
@@ -16179,6 +16374,81 @@ JSON 設定は、`kind` に `cover` または `jacket` を、`binding` に `left
 PDF のページボックスには用紙、断裁、塗り足しを記録する。
 外面のグロス PP またはマット PP は加工指示に記録する。
 
+### golem pdf replace
+
+`golem pdf replace` は、完成した PDF（元の PDF）のページを、ほかの PDF（差し替え用の PDF）のページに替えた新しい PDF を書く（[root ADR 0799](adr/0799-replace-pages-of-finished-pdfs.md)）。
+組版が壊れているときにも動くように、`manifest.toml`、原稿、フォントのファイル、レイアウトの処理を読まない。
+
+`--page N=FILE[:M]` は、元の PDF の N ページめを、`FILE` の M ページめに替える。
+`:M` を省くと 1 とする。
+最後のコロンの後がすべて数字のときだけを M と読むので、ほかのコロンはパスの一部になる。
+ページは、ノンブルではなく PDF の何ページめかを 1 から数えて書く。
+`--page` は何度でも書けるが、同じ N を二度書くと使い方の誤りになる。
+
+`--output` の `OUT` は新しいファイルとする。
+`OUT` の隣に、報告の `<OUT の名前>.replaced.json` を書く。
+`--plates` には元の PDF の `plates.json` を渡し、`pdfSha256` だけを新しい PDF の SHA-256 に替えた `plates.json` を `OUT` の隣に書く。
+特色のある元の PDF では、`--plates` を必須とする。
+書き出すファイルのどれかがすでにあれば、`OUT` が元の PDF と同じ場合を含めて G08153 で拒み、どのファイルも上書きしない。
+
+#### 残すものと失うもの
+
+ページのオブジェクトの番号は変わらず、しおりとほかのページからのリンクは同じページを指し続ける。
+替えないページの内容、リソース、フォント、画像のストリームは、元のバイト列のまま写す。
+出力インテントと文書情報は元の PDF のものを使い、XMP のインスタンス ID とトレーラーの二つめの ID だけを新しくする。
+新しい ID は入力と引数から計算するので、同じ入力と引数からは同じバイト列の PDF ができる。
+PDF の全体を書き直すので、元の PDF のオブジェクトストリームと増分更新は、一つの相互参照表にまとまる。
+替えたページの前の内容のように、どこからも参照されなくなったものは残らない。
+
+次のものは失われ、報告に載る。
+
+- 替えたページの注釈。前の文字の位置に付いたリンクが残るのを避けるために消す。差し替え用のページの注釈も写さない。
+- 替えたページの `Thumb`、`PieceInfo`、`LastModified`。前の内容についての項目なので消す。
+- 文書全体の構造の木。替えたページの内容に対応する要素が無くなるので外す。
+- 電子署名の効力。元の PDF のカタログに `Perms` があるか、`AcroForm` の `SigFlags` の 1 ビットめが立っていれば、拒まずに、電子署名は無効になると報告する。署名のデータは消さない。
+
+#### 拒む条件と警告
+
+次の表の「拒む」に当たれば、何も書かずに終了コード 1 で終わる。
+
+| 対象 | 比べかた | 食い違うとき |
+|---|---|---|
+| ページのボックス | MediaBox、BleedBox、TrimBox の位置、幅、高さを 0.01pt 以内で、`Rotate` と `UserUnit` を等しいかで、替える前のページと比べる | G08144 で拒む |
+| トンボ | レジストレーションの色（`Separation` の `All`）で描く内容の有無を、替える前のページと比べる | G08145 で拒む |
+| 出力インテント | ICC プロファイルの SHA-256 を比べる | 違えば G08146 で拒む。差し替え用の PDF に無ければ G08147 で警告する |
+| フォント | すべて埋め込んであること | G08148 で拒む |
+| 特色 | 名前、代替色、濃度の変換が、元の PDF の同じ名前の特色と等しいこと | G08149 で拒む |
+| RGB と透明 | 使用の有無を、元の PDF の全ページと比べる | 元に無ければ G08150 で警告する |
+| PDF/X-4 | 書く前のバイト列を PDF/X-4 の要件に照らし、元の PDF の結果と比べる | 元に無い違反があれば G08151 で拒む |
+| PDF の形 | 読めること、暗号化、レイヤー、写せないフィルターが無いこと | G08152 で拒む |
+| ページの番号 | 元の PDF と差し替え用の PDF にあること | G08154 で拒む |
+| PDF/A と PDF/UA | 元の PDF の XMP が宣言していないこと | G08155 で拒む |
+| `plates.json` | `pdfSha256` が元の PDF の SHA-256 と等しいこと | 違うか、特色があるのに `--plates` が無ければ G08156 で拒む |
+
+`All`、`None`、`Cyan`、`Magenta`、`Yellow`、`Black` は特色に数えない。
+`DeviceN` は、元の PDF に同じものがあるか、`Colorants` に書いた特色がどれも元の PDF のものと等しいときに使える。
+PDF/X-4 の検査で確かめられない箇所は、違反に数えず、元の PDF より増えた分を報告に書く。
+同じページで内容の同じ箇所は件数で比べ、元にもあった分は書かない。
+
+#### 報告
+
+標準出力に、替えたページ、差し替え用の PDF の名前と SHA-256、失ったもの、確かめられない箇所の増えた件数と内容、警告、替えたページを指すしおりの題、出力の SHA-256 を書く。
+ノンブル、柱、前後のページとの文のつながりは検査できないので、目で確かめるよう書く。
+`--format json` では、`<OUT の名前>.replaced.json` と同じ一行の JSON を書く。
+
+| キー | 値 |
+|---|---|
+| `version` | 1 |
+| `base`、`output` | `path` と `sha256` |
+| `plates` | 書いた `plates.json` の `path` と `sha256`。書かなければ `null` |
+| `pages` | 替えたページの順の配列。項目は `page`、`source`（`path`、`sha256`、`page`）、`annotationsRemoved`、`sourceAnnotationsNotCopied`、`entriesRemoved`、`bookmarks` |
+| `structureTreeRemoved` | 構造の木を外したか |
+| `signatureInvalidated` | 元の PDF の電子署名が無効になるか |
+| `unchecked` | PDF/X-4 の検査で確かめられない箇所のうち、元の PDF より増えた分。`count` は件数、`items` は `page`（ページによらなければ `null`）、`clause`、`requirement`、`detail` の配列 |
+| `warnings` | 警告の配列。項目は `code`、`page`、`message` |
+
+終了コードは、書ければ 0、拒めば 1、使い方の誤りは 2 とする。
+
 ### golem preflight
 
 `golem preflight` は、印刷所に入稿する前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
@@ -16188,6 +16458,7 @@ PDF のページボックスには用紙、断裁、塗り足しを記録する�
 - プロファイルは常に prod で、`--profile` を付けると使い方の誤りになる。
 - `manifest.toml` の `[targets.*]` の有無は見ず、常に PDF を組む。
 - `--marks` は `golem build` と同じ意味で、入稿する PDF と同じトンボで検査するためにある。
+- `--force-print` は、`golem build` と同じエラーを警告に下げて PDF を組み、残りの検査をすべてかける（「[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)」の節）。名前付き PDF の `--target` と一緒に書くと使い方の誤りとする。
 
 構文から出力までの段階の誤りは、`golem build` と同じコードで出す。
 PDF のページ情報を作れない場合も、読み取れた版面設定と有効な規則から塗り足しの幅を検査する（[Golem ADR 0325](adr/0325-preflight-glyph-severity.md)）。
@@ -16742,6 +17013,19 @@ RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つデ�
 この版は、見た目の回帰テストの Shem（`scripts/visual/fetch-shem.sh`）とは別に固定する。
 ジョブの時間の上限は 120 分である。
 
+同じジョブは、`golem pdf replace` で差し替えた PDF も Shem で確かめる（[root ADR 0799](adr/0799-replace-pages-of-finished-pdfs.md)）。
+`scripts/samples/pdf-replace.sh` は、`samples/surface-study/body-rip` の PDF の 2 ページめを同じページに替え、`shem diff` が全ページで違いを出さないことを確かめる。
+次に、2 ページめを 1 ページめに替え、`golem` が書いた `plates.json` で `shem rip` が通ることを確かめる。
+使う `golem` は、`books` と同じく、main で最後に成功した `ci.yml` のものである。
+
+同じジョブは、`--force-print G08134` で書いた PDF も、同じ `golem` と Shem で確かめる（[root ADR 0798](adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)）。
+`scripts/samples/force-print.sh` は、欧文フォントの unitsPerEm を 1536 にした二ページの本を作り、`--force-print` を付けないと PDF ができず、付けると PDF と `forced-print.json` ができることを確かめる。
+次に、その PDF を `shem separate` が全ページで分版し、警告を一つも出さないことを確かめる。
+
+同じジョブは、書き出せた PDF の控えも、同じ `golem` と Shem で確かめる（[root ADR 0800](adr/0800-keep-the-last-good-pdfs-outside-build.md)）。
+`scripts/samples/kept-pdf.sh` は、特色のある一ページの本を dev で組み、原稿に誤りを入れて prod で組んで、`build/pdf` が無くなり、画面に出た控えの PDF が dev で組んだものと等しいことを確かめる。
+次に、その控えの PDF と `plates.json` で `shem rip` が通ることを確かめる。
+
 三つの RIP 入力（`samples/surface-study/body-rip/surface-rip.pdf`、`samples/surface-study/cover-rip/surface-cover-rip.pdf`、`samples/monet-catalog/rip/finish-proof/proof.pdf`）は、元の PDF の後ろに、PDF/X-4 の識別を足す増分更新を書き足したものである。
 更新は、XMP のメタデータのストリーム、元の Catalog に `/Metadata` を足した Catalog、XMP と同じ値を持つ文書情報、相互参照表、`/Prev` と `/ID` を持つトレーラーであり、元の PDF は更新した PDF の先頭にそのまま残る。
 各 RIP 入力のディレクトリの `identify.sh` が、元の PDF の大きさと SHA-256、文書情報に書く値を `scripts/samples/pdfx4-identify.sh` に渡して、更新を書き直す。
@@ -17049,7 +17333,7 @@ PDF 経路は、最重量の工程（フォントのサブセット化と PDF/X-
 テストを足すときに見つかったものは、該当する場合をテストに入れずに残している。
 直すときは、仕様とコードのどちらに合わせるかを決め、必要なら ADR を作成する。
 
-- **PDF のルビの親文字内の注**：注の印や本文が欠ける。`[endnote]` では、[G07107](diagnostics/07.md#g07107) と [G07120](diagnostics/07.md#g07120) で PDF の生成を中止する場合もある。ルビ内の注の配置は [root ADR 0482](adr/0482-fix-note-loss-as-a-default-output-compatibility-exception.md) の対象外であり、未決として残す。注をルビの前後に書けば、既存の注の配置を使える。
+- **PDF のルビの親文字内の注**：注の印や本文が欠ける。`[endnote]` では、[G07107](diagnostics/07.md#g07107) と [G07120](diagnostics/07.md#g07120) で PDF の生成を中止する場合もある。この二つのエラーを `--force-print` で通した PDF では、本文にあるはずの注の印が欠けたままになるので、入稿してはならない。ルビ内の注の配置は [root ADR 0482](adr/0482-fix-note-loss-as-a-default-output-compatibility-exception.md) の対象外であり、未決として残す。注をルビの前後に書けば、既存の注の配置を使える。
 - **HTML で本文の段落の前の空きが、すべての段落に当たる**：`style.toml` の本文（`[paragraph-styles.body]`）の `space-before` は、HTML の `style.css` で `p` の規則として書かれる（[`Html.hs`](https://github.com/tett23/golem/blob/16045dd620f382484894d4fa817f4731e52972e0/modules/golem-html/src/Golem/Html.hs#L1183-L1192)）。`p` はどの段落スタイルの段落にも当たるので、`space-before = 0` を書いた段落スタイルの段落にも、本文の前の空きが付く。PDF では付かない（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md) の実装で見つかった）。
 - **HTML で本文の段落のあいだの空きが、どのスタイルの段落の後にも当たる**：本文の `space-between` と、前後の空きを 0 に戻す規則は、`p + p` として書かれる（[`Html.hs`](https://github.com/tett23/golem/blob/16045dd620f382484894d4fa817f4731e52972e0/modules/golem-html/src/Golem/Html.hs#L1153-L1166)）。この規則は、本文の段落どうしだけでなく、どの段落スタイルの段落の後の段落にも当たる（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md) の実装で見つかった）。
 - **異なる原因を一つにまとめた diagnostic のコードが残っている**：設計原則の「一つのコードに一つの原因」に反し、異なる原因を一つのコードで報告する箇所が 62 件ある。[Golem ADR 0356](adr/0356-diagnostic-cause-audit.md) の [監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) が、コードごとの条件、再現の入力、旧コードを期待する試験、分け方の提案を挙げている。

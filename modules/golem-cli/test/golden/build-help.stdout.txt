@@ -5,6 +5,7 @@
                     [--source-map] [--snapshot-stdin] [--no-output]
                     [--publication FILE] [--galley] [--show-redlines]
                     [--galley-redlines FILE] [--timings FILE] [--list-targets]
+                    [--force-print CODE]
 
   出力を build/ に書く
 
@@ -34,4 +35,6 @@
   --timings FILE           ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く
   --list-targets           ビルドせずに、--target に書ける固定の名前の一覧を表示する（--format
                            のほかのオプションは使わない）
+  --force-print CODE       紙面に影響しないエラーを通し、build/pdf-forced に PDF
+                           を書く（G07107、G07120、G08134。複数指定可）
   -h,--help                このヘルプを表示する

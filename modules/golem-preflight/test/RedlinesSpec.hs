@@ -58,6 +58,7 @@ shown d = diagMessage d : concatMap (\(k, v) -> k : factTexts v) (diagFacts d)
       FactTexts ts -> ts
       FactInt _ -> []
       FactInts _ -> []
+      FactBool _ -> []
 
 tests :: TestTree
 tests =

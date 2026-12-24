@@ -277,6 +277,7 @@ v3 の GUI は、次の原則に従って作る。
 - **tikz-cd の名前付きラベルへの矢印の接続**：[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md) の A2（圏論サンプルの米田の補題の図から抽出した fixture を PDF と SVG に出力し、矢印の端を目で確かめる）が残っている。I1 から I4 のテスト、仕様書とマニュアルへの記述は完了している。
 - **見本の本のリリース用 zip と README のリンク**（次のリリースのときに確かめる）：[root ADR 0716](adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md) の A3（次のタグのリリースの下書きに `golem-samples-<タグ>.zip` があり、`SHA256SUMS` に載っていること）と A4（zip の README のリンクから、そのタグの原稿のディレクトリを開けることを手で確かめる）が残っている。
 - **入れ子の `.golem/cache/` と Aleph の自動コミット**：[root ADR 0770](adr/0770-ignore-nested-golem-caches.md) の A1（`samples/` を登録した Aleph を一日使った後に、その日の自動コミットの `git show --name-only` に `.golem/cache/` の下のファイルが無いことを確かめる）が残っている。どの深さの `.golem/cache/` も無視され、`.golem/redlines/` は無視されないことは、CI の `Docs` のワークフローの `adr` のジョブが確かめる。
+- **InDesign のページへの差し替え**：[root ADR 0799](adr/0799-replace-pages-of-finished-pdfs.md) の A3（Adobe InDesign で書き出した、同じボックスの一ページの PDF/X-4 に `golem pdf replace` で差し替え、`shem separate` が全ページを分版することを確かめ、結果を `docs/audits/` に記録する）が残っている。A1 と A2 は `samples-nightly.yml` のジョブ `rip-inputs` が、不変条件は golem-pdf と golem-cli のテストが確かめる。
 
 ## 未決事項
 
