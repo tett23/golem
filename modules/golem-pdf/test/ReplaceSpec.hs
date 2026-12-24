@@ -508,6 +508,16 @@ tests =
         refusedLeaf id (resources "" "1 0 0 rg 0 0 1 1 re f") >>= \case
           [NewViolations ps] -> map x4Rule ps @?= ["device-colour-space"]
           other -> assertFailure (show other),
+      testCase "root ADR 0799 I2: content that a page names twice is not clipped to the page" $ do
+        let b0 = book 2
+            o = extraObject b0
+            parts = ["q 0 0 0 1 k -50 10 20 20 re f Q", "1 0 0 1 100 0 cm"]
+            contents = "/Contents [" <> BC.unwords (map ref [o, o + 1, o]) <> "]"
+            twice = b0 {bkExtra = map (stream "") parts}
+            base = render (Pdf (replaceFirst ("/Contents " <> ref (pageObject 1 + 1)) contents (bodies twice)) ("/Root 1 0 R " <> bkTrailer twice))
+        r <- done (replaceOne base 1 base)
+        keeps base [1] (rdPdf r)
+        contentOf (rdPdf r) 1 @?= BC.intercalate "\n" (parts <> take 1 parts),
       testCase "root ADR 0799: a page replaced by itself draws the same" $ do
         let base = written (onLeaf 2 marks (book 3))
         r <- done (replacePages base [Replacement 2 base 2] Nothing)

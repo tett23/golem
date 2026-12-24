@@ -1449,7 +1449,10 @@ importM use n bytes = do
         [(k, o) | (k, o, Content) <- objs]
   uses <- objectUses doc values
   -- the content streams decoded, checked and, for a figure, with DeviceRGB replaced; a stream named more than once is written once (docs/adr ADR 0051)
-  shared <- reusedContent doc resources parts
+  -- but in a page that replaces another, where the BBox of a Form would cut what is drawn (root ADR 0799)
+  shared <- case use of
+    FigureUse -> reusedContent doc resources parts
+    ReplacementUse _ -> pure Nothing
   (pageBytes, pageChanged, pageUses, inner) <- case shared of
     Just r -> pure r
     Nothing -> do
