@@ -320,6 +320,7 @@ test-suite golem-driver-output-test
     InsideLinksSpec
     ManualEmetSpec
     MarkdownTargetSpec
+    OnlyWithPlugins
     OutputGoldenSpec
     OutputFormatsSpec
     ReferencesSpec
@@ -356,6 +357,7 @@ test-suite golem-driver-cli-test
     HalftoneDriverSpec
     ImportGraphSpec
     NumberUnitBuildSpec
+    OnlyWithPlugins
     PublicationSpec
     PathDrawingSpec
     SecuritySpec

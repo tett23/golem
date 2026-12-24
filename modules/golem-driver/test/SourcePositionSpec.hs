@@ -17,6 +17,7 @@ import Golem.Driver
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Syntax
+import OnlyWithPlugins (onlyWithPlugins)
 import Support
 import System.Directory (createDirectoryIfMissing)
 import System.FilePath (takeDirectory, (</>))
@@ -119,14 +120,16 @@ i1Cases =
     ("G03102", [("a.gm", "本文。\n")], [("w.tsv", "w\n")], "[functions.requires]\nfile = [\"w.tsv\", \"none.tsv\"]\n"),
     ("G03004", [("a.gm", "本文。\n")], [("w.tsv", "w\n")], "[functions.requires]\nfile = [\"w.tsv\", \"W.tsv\"]\n"),
     ("G03026", [("a.gm", "本文。\n")], [], "bibliography = [\"none.json\"]\n"),
-    ("G03108", [("a.gm", "本文。\n")], [("refs.json", "[{\"id\":\"a\",\"title\":\"\\u0001\"}]")], "bibliography = [\"refs.json\"]\n"),
-    ("G06104", [("a.gm", "本文。\n")], [], "[plugins.p]\npath = \"none.wasm\"\n")
+    ("G03108", [("a.gm", "本文。\n")], [("refs.json", "[{\"id\":\"a\",\"title\":\"\\u0001\"}]")], "bibliography = [\"refs.json\"]\n")
   ]
+    <> onlyWithPlugins [("G06104", [("a.gm", "本文。\n")], [], "[plugins.p]\npath = \"none.wasm\"\n")]
 
 sourcePositionTests :: TestTree
 sourcePositionTests =
   testGroup
     "the positions of the diagnostics of filters, Emet and the manifest (root ADR 0609)"
+    $ onlyWithPlugins [missingPluginTest]
+      <>
     [ -- one test for each project, so that each build has the time limit of one test (ADR 0091)
       testGroup
         "root ADR 0609 I1: none of the diagnostics of the list is at the top of a file"
@@ -220,11 +223,6 @@ sourcePositionTests =
           ds <- codeOf "G03026" <$> buildDiagnostics tmp
           at <- inManifest tmp "\"none.json\""
           map diagSpan ds @?= [at],
-      testCase "root ADR 0609 I13: a missing file of a plugin of the project is G06104 at its path" $
-        withBook [("a.gm", "本文。\n")] [] "[plugins.p]\npath = \"none.wasm\"\n" $ \tmp -> do
-          ds <- codeOf "G06104" <$> buildDiagnostics tmp
-          at <- inManifest tmp "\"none.wasm\""
-          map diagSpan ds @?= [at],
       testCase "root ADR 0609 I13: a chapter that is missing is G03002 at its entry" $
         withBook [("a.gm", "本文。\n")] [] "" $ \tmp -> do
           m <- TIO.readFile (tmp </> "manifest.toml")
@@ -240,3 +238,12 @@ sourcePositionTests =
           assertBool "some diagnostics" (not (null a))
           sites a @?= sites b
     ]
+
+-- | Without the plugins, the project is G06106 instead.
+missingPluginTest :: TestTree
+missingPluginTest =
+  testCase "root ADR 0609 I13: a missing file of a plugin of the project is G06104 at its path" $
+    withBook [("a.gm", "本文。\n")] [] "[plugins.p]\npath = \"none.wasm\"\n" $ \tmp -> do
+      ds <- codeOf "G06104" <$> buildDiagnostics tmp
+      at <- inManifest tmp "\"none.wasm\""
+      map diagSpan ds @?= [at]
