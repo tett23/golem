@@ -36,6 +36,7 @@ library
     Golem.Project.Paths
     Golem.Project.SuiteLock
     Golem.Project.Style.Checks
+    Golem.Project.Style.Folds
     Golem.Project.Style.Fonts
     Golem.Project.Style.Local
     Golem.Project.Style.Read
@@ -93,6 +94,7 @@ test-suite golem-project-test
                     KeepPartsSpec
                     FeaturesSpec
                     FitCharactersSpec
+                    FoldsSpec
                     FontLicensesSpec
                     GenericFontsSpec
                     PositionSpec
@@ -128,6 +130,7 @@ test-suite golem-project-test
     , directory
     , filepath
     , golem-bibliography
+    , golem-geometry
     , golem-length
     , golem-numerals
     , golem-parser

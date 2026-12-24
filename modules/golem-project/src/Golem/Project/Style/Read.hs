@@ -10,6 +10,8 @@ module Golem.Project.Style.Read
     enumKey,
     baseSpacingValues,
     bindingValues,
+    foldLineValues,
+    foldPagesValues,
     groupAlignValues,
     keepPartsValues,
     kinsokuValues,
@@ -115,6 +117,11 @@ numberingValues = ["chapter", "file", "book", "page"]
 -- [notes] mark-shape (docs/adr/0381): "flat" alone; the usual marks are set without the key
 markShapeValues = ["flat"]
 leaderValues = ["dots", "none"]
+
+-- | [page] fold-marks, and the pages of a fold (root ADR 0797).
+foldLineValues, foldPagesValues :: [Text]
+foldLineValues = ["solid", "dashed", "none"]
+foldPagesValues = ["all", "odd", "even"]
 
 -- | [composition.ruby] adjacent (root ADR 0511).
 rubyAdjacentValues :: [Text]

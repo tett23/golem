@@ -17,6 +17,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import DrawingSpec qualified
+import FoldMarksSpec qualified
 import FormMatrixSpec qualified
 import Golem.Pdf
 import Golem.Pdf.Rect (Rect (..))
@@ -572,16 +573,16 @@ marksTests tinyJpeg =
           assertBool "jpeg" (jpeg tinyJpeg `BS.isInfixOf` pdf),
         testCase "a framed page without marks or bleed keeps its content (ADR 0004, root ADR 0495 I3)" $ do
           let content = [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]]
-          framePageWith Nothing 0 (w, h) content [] @?= Page (Rect 0 0 w h) (Rect 0 0 w h) (Rect 0 0 w h) content [],
+          framePageWith Nothing 0 (w, h) Nothing (Folds [] []) content [] @?= Page (Rect 0 0 w h) (Rect 0 0 w h) (Rect 0 0 w h) content [],
         testCase "a framed page with Japanese marks draws them in the registration colour in page coordinates after the moved content (ADR 0007, root ADR 0495 I3)" $ do
           let content = [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]]
               m = b + mm13
-          pageContent (framePageWith (Just Japanese) b (w, h) content [])
+          pageContent (framePageWith (Just Japanese) b (w, h) Nothing (Folds [] []) content [])
             @?= [Moved (MoveBy m m) content, Artifact Pagination [RegistrationRules [Rect (x + m) (y + m) rw rh | Rect x y rw rh <- markRules Japanese b (w, h)]]],
         testCase "a framed page without marks has no registration rules (ADR 0007, root ADR 0495 I3)" $ do
           let content = [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]]
           forM_ [0, b] $ \bl ->
-            map snd (pdfRegistration (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [framePageWith Nothing bl (w, h) content []]))) @?= [[]],
+            map snd (pdfRegistration (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [framePageWith Nothing bl (w, h) Nothing (Folds [] []) content []]))) @?= [[]],
         testCase "registration rules: q, the Separation All fill, the rectangles, Q" $
           contentStream Map.empty Map.empty [RegistrationRules [Rect 0 0 65536 65536]] @?= "q\n/Reg cs 1 scn\n0 0 1 1 re f\nQ\n",
         testCase "a page with registration rules has the Reg colour space resource" $ do
@@ -597,12 +598,12 @@ marksTests tinyJpeg =
           assertBool (show pdf) (registrationResource `BS.isInfixOf` pdf),
         testCase "framed pages keep the registration colour out of the BleedBox in the PDF written (ADR 0007, root ADR 0495 I3)" $
           forM_ [(st, bl) | st <- [Japanese, Western], bl <- [0, b]] $ \(st, bl) -> do
-            let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [framePageWith (Just st) bl (w, h) [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]] []])
+            let pdf = writePdfWithImageDigests Map.empty (documentWith tinyJpeg [framePageWith (Just st) bl (w, h) Nothing (Folds [] []) [Tagged (LeafId [0]) [Rule (Rect 0 0 65536 65536)]] []])
             -- every line of the marks is read from the PDF, so the check is not empty
             map (length . snd) (pdfRegistration pdf) @?= [length (markRules st bl (w, h))]
             checkRegistration pdf @?= [],
         testCase "registration rules on the trimmed page are reported by page number in the PDF written (ADR 0007, root ADR 0495 I3)" $ do
-          let framed = framePageWith Nothing b (w, h) [] []
+          let framed = framePageWith Nothing b (w, h) Nothing (Folds [] []) [] []
               inside = framed {pageContent = [Artifact Layout [Translated b b [RegistrationRules [Rect 0 0 65536 65536]]]]}
           checkRegistration (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [framed, inside])) @?= [2],
         testCase "registration rules inside Translated are read at their moved positions from the PDF written (ADR 0007, root ADR 0495 I3)" $ do
@@ -616,7 +617,7 @@ marksTests tinyJpeg =
             exe <- qpdf
             withSystemTempDirectory "golem-pdf" $ \dir -> do
               let path = dir </> "marks.pdf"
-                  framed = framePageWith (Just Japanese) b (w, h) [Tagged (LeafId [0]) [GlyphRun (FontRef 7) (10 * 65536) [(1, 72 * 65536, 700 * 65536)]]] []
+                  framed = framePageWith (Just Japanese) b (w, h) Nothing (Folds [] []) [Tagged (LeafId [0]) [GlyphRun (FontRef 7) (10 * 65536) [(1, 72 * 65536, 700 * 65536)]]] []
               BS.writeFile path (writePdfWithImageDigests Map.empty (documentWith tinyJpeg [framed]) {docPdfX = Just (PdfX "fake" "JC200103" [] [] Nothing)})
               (code, out, err) <- readProcessWithExitCode exe ["--check", path] ""
               assertEqual (out <> err) ExitSuccess code
@@ -683,7 +684,7 @@ linkTests tinyJpeg =
       assertBool (show pdf) ("/URI (https://example.com/%E7%B5%84%E7%89%88)" `BS.isInfixOf` pdf),
     testCase "a framed page moves its annotations with its content" $ do
       let b = 3 * 65536
-          framed = framePageWith (Just Japanese) b (100 * 65536, 100 * 65536) [] [LinkAnnotation (Rect 0 0 65536 65536) (UriAction "https://example.com/") Nothing Nothing]
+          framed = framePageWith (Just Japanese) b (100 * 65536, 100 * 65536) Nothing (Folds [] []) [] [LinkAnnotation (Rect 0 0 65536 65536) (UriAction "https://example.com/") Nothing Nothing]
           m = b + 2415027
       pageAnnots framed @?= [LinkAnnotation (Rect m m 65536 65536) (UriAction "https://example.com/") Nothing Nothing],
     testCase "root ADR 0350 I1, I2, I3, I4: print links retain text and outline destinations without page annotations" $ do
@@ -1241,6 +1242,7 @@ tests tinyJpeg =
       X4ConformanceSpec.conformanceTests,
       X4OutputSpec.x4OutputTests,
       testGroup "crop marks and bleed (ADR 0004)" (marksTests tinyJpeg),
+      FoldMarksSpec.foldMarksTests,
       testGroup "Producer (ADR 0005)" (producerTests tinyJpeg),
       testGroup "link annotations (docs/adr ADR 0182)" (linkTests tinyJpeg),
       testGroup "links inside the document and the outline (docs/adr/0267)" (insideTests tinyJpeg),

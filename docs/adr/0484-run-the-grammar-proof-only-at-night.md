@@ -1,6 +1,6 @@
 # ADR 0484: 文法の証明を夜間だけで動かす
 
-Status: accepted
+Status: superseded [{"part":"実装すること","by":["docs/adr/0795-check-the-grammar-model-shape-on-pull-requests.md"],"kind":"supplement"}]
 
 ## 文脈
 
