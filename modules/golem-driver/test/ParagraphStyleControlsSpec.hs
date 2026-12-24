@@ -127,7 +127,7 @@ paragraphStyleControlsTests =
         let second src = snd <$> openingPlaces vertical 1 (bodyWith "1" "tight") src
         second ("「" <> kuni 40) >>= (@?= Just 0)
         -- the blank half of the glyph is before the line
-        second ("「" <> kuni 31 <> "「" <> kuni 3) >>= (@?= Just (-1 / 2)),
+        second ("「" <> kuni 31 <> "「" <> kuni 3) >>= (@?= Just (-(1 / 2))),
     testCase "root ADR 0788 I2: a paragraph out of the reach of tight is set as with normal" $
       forM_ [False, True] $ \vertical -> do
         let same keys src = do

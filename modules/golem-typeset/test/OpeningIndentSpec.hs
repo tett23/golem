@@ -93,8 +93,8 @@ openingIndentTests =
                openingWith OpeningTight (withStart a) (em f) Nothing is @?= openingWith OpeningNormal (withStart a) (em f) Nothing is
            | (name, opens, is) <- firsts,
              f <- [-1, 0, 1 / 4, 1, 2],
-             a <- [0, 1 / 2],
-             not (opens && f > 0)
+             not (opens && f > 0),
+             a <- [0, 1 / 2]
            ]
         <> [ testCase ("root ADR 0788 I4: normal and half with f = " <> show f <> " keep the space of the aki set") $
                [openingWith oi defaultAkiSet (em f) Nothing [txt "「あ」"] | oi <- [OpeningNormal, OpeningHalf]]
