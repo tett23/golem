@@ -93,7 +93,7 @@ when its end is not there.
 readPicture :: Int -> Text -> Maybe (Picture, Int)
 readPicture at t
   | Just rest <- T.stripPrefix "\\begin{tikzcd}" t = do
-      (_, end) <- environmentEnd "tikzcd" (at + 15) rest
+      (_, end) <- environmentEnd "tikzcd" (at + 14) rest
       Just (Picture (at, end) Nothing, end)
   | Just rest <- T.stripPrefix "\\begin{tikzpicture}" t = do
       (options, from, body) <- withOptions (at + 19) rest

@@ -93,6 +93,8 @@ blockT visit@Visit {viNode = f} (Block sp lbl lang body) = (\sp' body' -> Block 
           <*> traverse (\l -> (\s -> l {clSpan = s}) <$> traverse f (clSpan l)) (codeLines c)
       FigureBlock fig -> (\cap -> FigureBlock fig {figCaption = cap}) <$> blocks (figCaption fig)
       FrameBlock name held -> FrameBlock name <$> blocks held
+      QuoteBlock held -> QuoteBlock <$> blocks held
+      TheoremBlock st hd is -> TheoremBlock st hd <$> inls is
       other -> pure other
     item (ListItem n held) = ListItem n <$> blocks held
 

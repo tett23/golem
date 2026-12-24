@@ -208,6 +208,28 @@ inlineTikzTests =
         vpage <- maybe (assertFailure "no page") pure (listToMaybe [t | t <- decoded (outputs ".html" v), "本文" `T.isInfixOf` t])
         assertBool (T.unpack vpage) ("alt=\"line\" style=\"width: 0.5em; vertical-align: -0.05em\"" `T.isInfixOf` vpage)
         assertBool "turned" (any ("rotate(90)" `T.isInfixOf`) (decoded (outputs ".svg" v))),
+      testCase "root ADR 0786 I10: draw a picture in every block that holds lines" $ do
+        let p = picture "\\tikz \\fill (0,0) rectangle (5pt,5pt);"
+            style = styleOf False True <> "\n[paragraph-styles.proof]\nindent = \"1zw\"\n\n[theorems.proof]\nname = \"Proof\"\nnumbered = false\nqed = true\n"
+        mapM_
+          ( \(what, src) -> do
+              n <- built [TargetPdf, TargetHtml] style src id
+              (what, codesIn n) @?= (what :: String, [])
+              (what, sum (map (T.count "<img " . TE.decodeUtf8Lenient) (outputs ".html" n))) @?= (what, 1)
+              pdf <- maybe (assertFailure "no PDF") pure (listToMaybe (outputs ".pdf" n))
+              -- two corners of the rectangle in a row, 5pt apart
+              ops <- operators pdf
+              let xs = [x | (o, [x, _]) <- ops, o `elem` ["m", "l"]]
+              assertBool (what <> " in the PDF: " <> show xs) (or [abs (abs (x - y) - 5) < 0.01 | (x, y) <- zip xs (drop 1 xs)])
+          )
+          [ ("a paragraph", "字" <> p <> "字\n"),
+            ("a quote", "> 字" <> p <> "字\n"),
+            ("a proof", "@style proof\n字" <> p <> "字\n"),
+            ("a list", "- 字" <> p <> "字\n"),
+            ("a definition", "= 語\n  字" <> p <> "字\n"),
+            ("a cell", "| 甲 | 乙 |\n| - | - |\n| 字" <> p <> " | 丁 |\n"),
+            ("a note", "本文[note: 注" <> p <> "]\n")
+          ],
       testCase "root ADR 0786 I13: set a picture without a math font" $ do
         let run src check = codesIn <$> built [TargetPdf, TargetHtml] (styleOf False False) src (\o -> o {optCheckOnly = check})
         mapM_
