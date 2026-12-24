@@ -346,7 +346,7 @@ m2Places =
     ]
   where
     marks = citeOf Nothing : locatedMarks <> [IR.Cite sp [citeItem "a", citeItem "c"]]
-    indexMark = IR.IndexMark sp (IR.IndexEntry ["x"] [] IR.IndexPoint)
+    indexMark = IR.IndexMark sp (IR.IndexEntry [[IR.Text sp "x"]] [] IR.IndexPoint)
 
 -- A formatter oracle using the existing public mark formats; ordinal-en is
 -- specific to bibliography templates and is checked independently here.

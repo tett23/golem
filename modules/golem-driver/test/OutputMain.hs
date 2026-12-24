@@ -21,6 +21,7 @@ import Golem.TestSupport.Watchdog (watchTests)
 import HtmlSyntaxBuildSpec (htmlSyntaxBuildTests)
 import InMemorySpec (inMemoryTests)
 import IndexColumnsSpec (indexColumnsTests)
+import IndexMarkupOutputsSpec (indexMarkupOutputTests)
 import IndexRangeSpec (indexRangeTests)
 import InsideLinksSpec (insideLinksTests)
 import ManualEmetSpec (manualEmetTests)
@@ -59,6 +60,7 @@ tests skips =
   testGroup
     "golem-driver (ADR 0001)"
     ( [ testGroup "extended Japanese composition (root ADR 0380)" extendedJapaneseOutputTests,
+        testGroup "the markup in the terms of the index (root ADR 0789)" indexMarkupOutputTests,
         htmlSyntaxBuildTests,
         indexRangeTests,
         indexColumnsTests,

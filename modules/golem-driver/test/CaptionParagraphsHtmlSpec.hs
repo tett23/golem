@@ -12,8 +12,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
-import Golem.Assemble (Book (..), inlineText)
+import Golem.Assemble (Book (..))
 import Golem.Doc.IR
+import Golem.Doc.Plain (inlineText)
 import Golem.Driver
 import Golem.Syntax
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)

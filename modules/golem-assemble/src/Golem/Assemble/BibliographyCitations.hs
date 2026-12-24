@@ -11,7 +11,6 @@ import Data.List (sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
-import Golem.Assemble (inlineText)
 import Golem.Assemble.BibliographyRecords
 import Golem.Assemble.BibliographySort (authorSortKey)
 import Golem.Assemble.CitationFormats (joinBibliographyCitations)
@@ -21,6 +20,7 @@ import Golem.Bibliography.Names qualified as Names
 import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.IR (CiteItem (..), citationYearOnly)
+import Golem.Doc.Plain (inlineText)
 import Golem.Syntax (SrcSpan)
 
 data BibliographyCitationUse

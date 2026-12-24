@@ -479,7 +479,7 @@ anchorAt at = \case
   AnchorNote i n s b -> AnchorNote (at i) n s b
   AnchorSidenote i n s b -> AnchorSidenote (at i) n s b
   AnchorPageRef i t -> AnchorPageRef (at i) t
-  AnchorIndex i s e -> AnchorIndex (at i) s e
+  AnchorIndex i s -> AnchorIndex (at i) s
 
 {- | G07144 (root ADR 0466): a paragraph of fit-characters that is not
 fitted, for its line breaks or for its graphemes wider than its width,

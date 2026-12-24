@@ -76,6 +76,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
+import Golem.Doc.Plain (deferredInline, inlineText, placedInline)
 import Golem.Doc.Url (UrlProblem (..), checkUrl, linkElements, urlProblemMessage)
 import Golem.Doc.Validate (langTagMessage)
 import Golem.Eval.Analysis (analyse)
@@ -700,11 +701,11 @@ evalInline ctx inHeading (A.Located sp i) = case i of
 
 -- | An inline command, its repeated keys dropped (golem-parser ADR 0013).
 evalCommand :: EvalContext -> Bool -> SrcSpan -> A.Located A.Name -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
-evalCommand ctx inHeading sp (A.Located nsp name) args slots
-  | Just b <- parsed, b `elem` fixedInlineCommands = builtin ctx inHeading sp b args slots
+evalCommand ctx inHeading sp (A.Located nsp name) prose slots
+  | Just b <- parsed, b `elem` fixedInlineCommands = builtin ctx inHeading sp b prose slots
   | Just o <- parsed, Just pc <- Map.lookup o (phOverrides (ctxPlugins ctx)) = plugin pc
   -- a built-in command a name listed by @import overrides (root ADR 0453, root ADR 0471)
-  | Just b <- parsed = listedFunction InlineSpace name >>= maybe (builtin ctx inHeading sp b args slots) listed
+  | Just b <- parsed = listedFunction InlineSpace name >>= maybe (builtin ctx inHeading sp b prose slots) listed
   | Just pc <- pluginCommandName name >>= (`Map.lookup` phCommands (ctxPlugins ctx)) = plugin pc
   | Just (ns, n) <- splitNamespace name = functionInline ctx inHeading sp nsp ns n args slots
   | otherwise =
@@ -712,6 +713,8 @@ evalCommand ctx inHeading sp (A.Located nsp name) args slots
       listedFunction InlineSpace name >>= maybe (pure []) listed
   where
     parsed = parseBuiltin name
+    -- a command in the place of a built-in one has its values as written (root ADR 0789)
+    args = map (fmap A.writtenArgument) prose
     listed = \case
       Loaded fns | Just f <- Map.lookup name (fnInline fns) -> callInline ctx inHeading sp name f args slots
       Unloaded why -> unloadedCall why nsp name
@@ -816,6 +819,7 @@ staticInlineValueDiagnostics ctx sp command args slots
     writtenValue v@(A.Located _ value) = case value of
       A.CommandArg _ -> Left (fontControlDiagnostic (A.locSpan v) "引数の型が不正です")
       A.CaptionArg _ -> Left (fontControlDiagnostic (A.locSpan v) "引数の型が不正です")
+      A.ProseArg {} -> Left (fontControlDiagnostic (A.locSpan v) "引数の型が不正です")
       A.ExprArg (A.Located _ (A.ESymbol name))
         | command == BFontFallback -> Right (Just (FontControlText name))
         | command == BCid, Just font <- keywordAt "font" args, A.locValue font == value -> Right (Just (FontControlText name))
@@ -1724,37 +1728,41 @@ argInlines asp = \case
   A.StringLit t -> [A.Located asp (A.Text t)]
   A.CommandArg i -> [i]
   A.CaptionArg is -> is
+  A.ProseArg _ is _ -> is
   A.ExprArg e -> [A.Located asp (A.Expr e)]
 
 {- | [index] (root ADR 0511): the term of the main entry in the slot, its
 reading in reading, the subentry in sub and sub-reading, and the target of
-a reference in see and see-sub. A slash is literal (root ADR 0544).
+a reference in see and see-sub. A slash is literal (root ADR 0544). The
+terms are inlines as in the text; the readings and the targets are
+characters (root ADR 0789).
 -}
 indexMark :: EvalContext -> Bool -> SrcSpan -> [A.Located A.Argument] -> [[A.Located A.Inline]] -> M [Inline]
 indexMark ctx inHeading sp args slots = case slots of
   [s] -> do
     kw <- keywords ctx args
-    let values = [(k, asp, v) | A.Located asp (A.Keyword (A.Located _ k) v) <- args]
     term <- evalInlines ctx inHeading s
-    texts <- forM values $ \(k, asp, v) -> do
-      t <- plainText <$> evalInlines ctx inHeading (argInlines asp v)
-      pure (k, (asp, t))
-    let given k = snd <$> lookup k texts
-        word k = fromMaybe Nothing (given k)
+    values <- forM [(k, asp, v) | A.Located asp (A.Keyword (A.Located _ k) v) <- args] $ \(k, asp, v) -> do
+      mapM_ report (case v of A.ProseArg _ _ ds -> ds; _ -> [])
+      (,) k <$> evalInlines ctx inHeading (argInlines asp v)
+    let given k = lookup k values
+        word k = plainText <$> given k
+        -- a text known only with the numbers of the book is no target
+        target k = (\is -> if any placedInline is || any deferredInline is then Nothing else Just (foldMap inlineText is)) <$> given k
         present k = isJust (lookup k kw)
-    result <- case (plainText term, given "reading") of
-      (_, Nothing) -> err "G02020" sp "索引には reading が必要です" >> pure Nothing
-      (Nothing, _) -> err "G02041" sp "索引の語は地の文に限ります" >> pure Nothing
-      (Just t, Just reading)
-        | present "sub", Nothing <- word "sub" -> err "G02041" sp "索引の語は地の文に限ります" >> pure Nothing
+        terms = term : maybe [] pure (given "sub")
+        emptyTerm is = not (any deferredInline is) && T.null (foldMap inlineText is)
+    result <- case word "reading" of
+      Nothing -> err "G02020" sp "索引には reading が必要です" >> pure Nothing
+      Just reading
+        | any (any placedInline) terms -> err "G02041" sp "索引の語には、注、索引の印、引用、相互参照、改行を書けません" >> pure Nothing
         | present "sub" /= present "sub-reading" -> err "G02042" sp "索引の sub と sub-reading は両方を書くか、両方を書きません" >> pure Nothing
-        | any (maybe True T.null) (Just t : reading : [word k | k <- ["sub", "sub-reading"], present k]) -> err "G02163" sp "索引の語と読みは空にできません" >> pure Nothing
+        | any emptyTerm terms || any (maybe True T.null) (reading : maybe [] pure (word "sub-reading")) -> err "G02163" sp "索引の語と読みは空にできません" >> pure Nothing
         | otherwise -> do
-            let levels = t : maybe [] pure (word "sub")
-                readings = fromMaybe "" reading : maybe [] pure (word "sub-reading")
+            let readings = fromMaybe "" reading : maybe [] (pure . fromMaybe "") (word "sub-reading")
             range <- traverse (\argument -> choiceArgument ctx sp argument readRange indexRange) (keywordAt "range" args)
-            case indexKindOf sp range (given "see") (given "see-sub") of
-              Right k -> pure (Just (IndexEntry levels readings k))
+            case indexKindOf sp range (target "see") (target "see-sub") of
+              Right k -> pure (Just (IndexEntry terms readings k))
               Left d -> report d >> pure Nothing
     pure [IndexMark sp e | Just e <- [result]]
   _ -> err "G02038" sp "index には散文スロットが一つ必要です" >> pure []
@@ -1938,6 +1946,7 @@ citationKeywordValue ctx signature (asp, nameAt, name, value)
       A.ExprArg (A.Located valueAt _) -> valueAt
       A.CommandArg (A.Located valueAt _) -> valueAt
       A.CaptionArg _ -> at
+      A.ProseArg v _ _ -> valueSite at v
       A.Word word -> mkSpan (spanFile at) (max (spanStart at) (spanEnd at - T.length word)) (spanEnd at)
       A.StringLit _ -> at
 
@@ -2068,6 +2077,7 @@ argValueRaw :: A.ArgValue -> Value
 argValueRaw = \case
   A.Word t -> fromMaybe (VString t) (wordNumber t)
   A.StringLit t -> VString t
+  A.ProseArg v _ _ -> argValueRaw v
   _ -> VNil
 
 {- | A word that is a number literal of the expression language, with one
@@ -2260,6 +2270,7 @@ lineRanges ctx what sp = \case
       Right val -> ofValue val
   A.CommandArg _ -> neither ""
   A.CaptionArg _ -> neither ""
+  A.ProseArg {} -> neither ""
   where
     -- U+0020 spaces only after a comma (ADR 0342)
     ofText t = case traverse rangeItem (afterCommas (T.splitOn "," t)) of

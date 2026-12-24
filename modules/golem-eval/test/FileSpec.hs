@@ -17,6 +17,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Void (absurd)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Doc.IR
+import Golem.Doc.Plain (inlineText)
 import Golem.Doc.Validate (validateDocument)
 import Golem.Eval.Builtin (BuiltinInline (..), builtinBlockCommands, pluginCommandName)
 import Golem.Eval.File.Block (evalFile)
@@ -314,9 +315,9 @@ rubiesOf src = case body src of
       other -> [T.pack (show other)]
 
 -- | The index entries of a paragraph.
-indexOf :: Text -> [IndexEntry]
+indexOf :: Text -> [([Text], [Text], IndexKind)]
 indexOf src = case body src of
-  [Paragraph Nothing is] -> [e | IndexMark _ e <- is]
+  [Paragraph Nothing is] -> [(map (foldMap inlineText) ts, rs, k) | IndexMark _ (IndexEntry ts rs k) <- is]
   other -> error (show other)
 
 -- | Escaped characters (golem-parser ADR 0010).
@@ -348,9 +349,9 @@ escapeTests =
         rubiesOf "[ruby えー: [= \"a/b\"]]\n" @?= [(["a/b"], "えー")]
         errs "[ruby えー: [= \"a/b\"]]\n" @?= [],
       testCase "\\/ in the term of an index is a /" $ do
-        indexOf "[index reading=えー: a\\/b]\n" @?= [IndexEntry ["a/b"] ["えー"] IndexPoint]
+        indexOf "[index reading=えー: a\\/b]\n" @?= [(["a/b"], ["えー"], IndexPoint)]
         errs "[index reading=えー: a\\/b]\n" @?= []
-        indexOf "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]\n" @?= [IndexEntry ["組版", "和文"] ["くみはん", "わぶん"] IndexPoint],
+        indexOf "[index reading=くみはん sub=和文 sub-reading=わぶん: 組版]\n" @?= [(["組版", "和文"], ["くみはん", "わぶん"], IndexPoint)],
       testCase "the IR of escaped text is as before: one text, one span" $
         case body "a\\[b\\\\c\n" of
           [Paragraph Nothing [Text sp t]] -> (t, spanStart sp, spanEnd sp) @?= ("a[b\\c", 0, 7)
@@ -2455,7 +2456,7 @@ diagnosticTests =
         msgs "[tcy: [strong: 12]]\n" @?= [("G02040", "縦中横の中身は地の文に限ります")]
         errs "a[tcy: %% c %%]b\n" @?= []
         paraOf "a[tcy: %% c %%]b\n" @?= ["ab"]
-        msgs "[index reading=あ: [strong: 語]]\n" @?= [("G02041", "索引の語は地の文に限ります")]
+        msgs "[index reading=あ: [note: 語]]\n" @?= [("G02041", "索引の語には、注、索引の印、引用、相互参照、改行を書けません")]
         msgs "[ruby [strong: じ]: 字]\n" @?= [("G02043", "ルビの読みは地の文に限ります")],
       testCase "G02005: kept in dev, a warning over the comment in prod" $ do
         errs "本文%%= メモ %%\n" @?= []

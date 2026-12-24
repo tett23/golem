@@ -705,7 +705,7 @@ data InlineF r
     Sidenote !SrcSpan !Int !(Maybe Text) [Block]
   | -- | an endnote, its number, its label (root ADR 0422) and its body: paragraphs without a paragraph style, at the end of the chapter in every output (root ADR 0412)
     Endnote !SrcSpan !Int !(Maybe Text) [Block]
-  | IndexMark !SrcSpan IndexEntry
+  | IndexMark !SrcSpan (IndexEntry r)
   | -- | a citation: one or more items, their keys distinct (docs/adr/0266)
     Cite !SrcSpan ![CiteItem r]
   | ProofComment !SrcSpan Text
@@ -937,13 +937,18 @@ verticalNumbersNamed = \case
 data RefKind = RefNumber | RefTitle | RefPage
   deriving stock (Eq, Show, Enum, Bounded)
 
-data IndexEntry = IndexEntry
-  { ieTerms :: ![Text], -- one or two levels
+{- | An entry of the index. A term has the inlines of the text (root ADR
+0789), but no note, index mark, citation, reference, channel item or line
+break at any depth ('placedInline' of "Golem.Doc.Plain").
+-}
+data IndexEntry r = IndexEntry
+  { -- | one or two levels
+    ieTerms :: ![[InlineF r]],
     ieReadings :: ![Text],
     -- | a page, an end of a range, or a reference (docs/adr/0265)
     ieKind :: !IndexKind
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Functor)
 
 {- | The kind of an index mark (docs/adr/0265): the page of the mark, the
 begin or the end of a range, or a cross reference to the terms of another
@@ -1097,7 +1102,7 @@ noRuby = \case
   Note s n lbl bs -> Just (Note s n lbl bs)
   Sidenote s n lbl bs -> Just (Sidenote s n lbl bs)
   Endnote s n lbl bs -> Just (Endnote s n lbl bs)
-  IndexMark s e -> Just (IndexMark s e)
+  IndexMark s e -> (\ts -> IndexMark s e {ieTerms = ts}) <$> traverse (traverse noRuby) (ieTerms e)
   Cite s is -> Cite s <$> traverse itemNoRuby is
   ProofComment s t -> Just (ProofComment s t)
   LineBreak s -> Just (LineBreak s)

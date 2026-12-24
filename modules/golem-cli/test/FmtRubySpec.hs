@@ -13,6 +13,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
+import Golem.Doc.Plain (inlineText)
 import Golem.Driver (Evaluated (..), evaluateProject)
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Fmt.Migrate (Overrides (..), allRules, migrate)
@@ -71,7 +72,7 @@ describe = \case
   Ruby _ _ a ->
     let o = raOptions a
      in "  ruby " <> T.intercalate " " [plain (raBase a), raReading a, fromMaybe "-" (raOtherReading a), shown (roReadingKenten o), shown (roOtherKenten o), sideOf (roSide o), shown (roOverhangSide o), shown (roSize o), shown (roAlign o)]
-  IndexMark _ (IndexEntry ts rs k) -> "  index " <> T.intercalate "|" ts <> " " <> T.intercalate "|" rs <> " " <> kindOf k
+  IndexMark _ (IndexEntry ts rs k) -> "  index " <> T.intercalate "|" (map (foldMap inlineText) ts) <> " " <> T.intercalate "|" rs <> " " <> kindOf k
   _ -> ""
   where
     sideOf = \case

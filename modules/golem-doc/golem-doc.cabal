@@ -24,6 +24,7 @@ library
     Golem.Doc.IR
     Golem.Doc.Made
     Golem.Doc.Paragraph
+    Golem.Doc.Plain
     Golem.Doc.Url
     Golem.Doc.Validate
   build-depends:
@@ -33,6 +34,7 @@ library
     , containers    >=0.6  && <0.8
     , mtl           >=2.3  && <2.4
     , golem-length
+    , golem-numerals
     , golem-parser
     , golem-unicode
     , golem-syntax

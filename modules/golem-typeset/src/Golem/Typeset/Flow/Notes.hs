@@ -447,9 +447,9 @@ unitSidenotes fe u shift anchors = [(i + shift, sp, sidenoteLines fe {feDocument
 -- | The index marks of a unit, those of its notes and sidenotes with the item of their marker.
 unitMarks :: FlowEnv -> Unit -> Int -> [Golem.Layout.Japanese.Anchor] -> [(Int, SrcSpan)]
 unitMarks fe u shift anchors =
-  [(i + shift, sp) | AnchorIndex i sp _ <- anchors]
-    <> [(i + shift, sp) | not (feNotesAtEnd fe), AnchorNote i _ _ nbody <- anchors, AnchorIndex _ sp _ <- snd (composeInlines env (concat nbody))]
-    <> [(i + shift, sp) | AnchorSidenote i _ _ snBody <- anchors, AnchorIndex _ sp _ <- snd (composeInlines env (concat snBody))]
+  [(i + shift, sp) | AnchorIndex i sp <- anchors]
+    <> [(i + shift, sp) | not (feNotesAtEnd fe), AnchorNote i _ _ nbody <- anchors, AnchorIndex _ sp <- snd (composeInlines env (concat nbody))]
+    <> [(i + shift, sp) | AnchorSidenote i _ _ snBody <- anchors, AnchorIndex _ sp <- snd (composeInlines env (concat snBody))]
   where
     env = noteEnv fe (uStyle u)
 
@@ -499,11 +499,11 @@ anchoredByLine fe st items anchors ls =
   let lineOf = lineIndexOfItems items ls
       env = withDocStyle st (feBodyEnv fe)
       footnote k = footnoteLines fe (withFileExceptions fe (spanFile (noteIdSpan k)) env) (piStyle (feInput fe)) k
-      marksIn b = [sp | AnchorIndex _ sp _ <- snd (composeInlines env (concat b))]
+      marksIn b = [sp | AnchorIndex _ sp <- snd (composeInlines env (concat b))]
       atEnd = feNotesAtEnd fe
    in ( Map.fromListWith (flip (<>)) [(lineOf i, [(k, footnote k n b)]) | not atEnd, (i, k, n, b) <- noteAnchors anchors],
         Map.fromListWith (flip (<>)) [(lineOf i, [(sp, sidenoteLines fe st sp n (concat b))]) | AnchorSidenote i n sp b <- anchors],
-        Map.fromListWith (flip (<>)) ([(lineOf i, [sp]) | AnchorIndex i sp _ <- anchors] <> [(lineOf i, sps) | not atEnd, AnchorNote i _ _ b <- anchors, let { sps = marksIn b }, not (null sps)] <> [(lineOf i, sps) | AnchorSidenote i _ _ b <- anchors, let sps = marksIn b, not (null sps)])
+        Map.fromListWith (flip (<>)) ([(lineOf i, [sp]) | AnchorIndex i sp <- anchors] <> [(lineOf i, sps) | not atEnd, AnchorNote i _ _ b <- anchors, let { sps = marksIn b }, not (null sps)] <> [(lineOf i, sps) | AnchorSidenote i _ _ b <- anchors, let sps = marksIn b, not (null sps)])
       )
 
 -- | Which line (0-based) contains the item at an index.

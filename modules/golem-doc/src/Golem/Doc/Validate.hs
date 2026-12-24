@@ -24,6 +24,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
 import Golem.Doc.Paragraph
+import Golem.Doc.Plain (placedInline)
 import Golem.Doc.Url
 import Golem.Length (Sp (..))
 import Golem.Syntax.LanguageTag (isLanguageTag)
@@ -359,12 +360,16 @@ inlineErrors fileSize allowed i =
     Endnote _ _ _ bs -> noteErrors ["章末の注の本文は一つ以上の段落です" | null bs] bs
     Cite _ is -> own (citeErrors is) <> sub (citeInlines is)
     IndexMark _ (IndexEntry ts rs k) ->
-      own $
-        ["索引の項目の段の数が不正です" | null ts || length ts > 2 || length ts /= length rs]
-          -- a target of one level or two, none empty (docs/adr/0265)
-          <> case k of
-            IndexSee _ target -> ["索引の参照先の段の数が不正です" | null target || length target > 2 || any T.null target]
-            _ -> []
+      own
+        ( ["索引の項目の段の数が不正です" | null ts || length ts > 2 || length ts /= length rs]
+            -- a term is set in the index, away from its mark (root ADR 0789)
+            <> ["索引の語には、注、索引の印、引用、相互参照、改行を書けません" | any (any placedInline) ts]
+            -- a target of one level or two, none empty (docs/adr/0265)
+            <> case k of
+              IndexSee _ target -> ["索引の参照先の段の数が不正です" | null target || length target > 2 || any T.null target]
+              _ -> []
+        )
+        <> concatMap sub ts
     -- negative amounts are not written (docs/adr ADR 0019)
     Aki _ a -> own ["アキの量が負です" | negativeAki a]
     HideInline _ w -> own (hideSizeErrors w)
@@ -487,6 +492,7 @@ linkErrors = concatMap $ \case
   Sidenote _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
   Endnote _ _ _ bs -> concatMap linkErrors (noteParagraphs bs)
   Cite _ is -> linkErrors (citeInlines is)
+  IndexMark _ e -> concatMap linkErrors (ieTerms e)
   ChannelItem _ c -> linkErrors (ciBody c)
   Lang _ _ xs -> linkErrors xs
   Resolved _ _ _ xs -> linkErrors xs
@@ -523,6 +529,7 @@ langErrors = concatMap $ \case
   Sidenote _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
   Endnote _ _ _ bs -> concat [langTagErrors l | Block _ _ l _ <- bs] <> concatMap langErrors (noteParagraphs bs)
   Cite _ is -> langErrors (citeInlines is)
+  IndexMark _ e -> concatMap langErrors (ieTerms e)
   ChannelItem _ c -> langErrors (ciBody c)
   Resolved _ _ _ xs -> langErrors xs
   Distribute _ _ xs -> langErrors xs
