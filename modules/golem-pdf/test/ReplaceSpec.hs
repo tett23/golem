@@ -579,6 +579,27 @@ tests =
               ("a field of text", "<< /FT /Tx /T (a) /V (b) >>", False)
             ]
         ],
+      testGroup
+        "root ADR 0799 I6: the instance ID of an XMP is new in its own encoding"
+        [ testCase name $ do
+            let packet = mark <> encode (TE.decodeUtf8 minimalXmp)
+                xmpOf r = fromMaybe "" (Map.lookup 3 (pdfIndirect (rdPdf r)) >>= snd)
+            r <- done (replaceOne (written (book 2) {bkXmp = packet}) 1 fix)
+            plain <- done (replaceOne (written (book 2)) 1 fix)
+            let (front, new) = BS.breakSubstring (encode "<xmpMM:InstanceID>") (xmpOf r)
+                (front', old) = BS.breakSubstring (encode "<xmpMM:InstanceID>") packet
+                size = BS.length (encode (T.replicate 41 "0"))
+                ends = BS.drop (BS.length (encode "<xmpMM:InstanceID>") + size)
+            assertBool "another instance" (xmpOf r /= packet && xmpOf plain /= minimalXmp)
+            (front, ends new) @?= (front', ends old)
+        | (name, mark, encode) <-
+            [ ("UTF-16BE", "\xfe\xff", TE.encodeUtf16BE),
+              ("UTF-16LE", "\xff\xfe", TE.encodeUtf16LE),
+              ("UTF-16LE without a mark", "", TE.encodeUtf16LE),
+              ("UTF-32BE", "\0\0\xfe\xff", TE.encodeUtf32BE),
+              ("UTF-32LE", "\xff\xfe\0\0", TE.encodeUtf32LE)
+            ]
+        ],
       testCase "root ADR 0799: a page replaced by itself draws the same" $ do
         let base = written (onLeaf 2 marks (book 3))
         r <- done (replacePages base [Replacement 2 base 2] Nothing)

@@ -523,7 +523,7 @@ assemble doc newId taken = (IntMap.restrictKeys complete used, trailer, reports)
       k <- objectNumber raw
       OStream kvs _ <- IntMap.lookup k objects
       bytes <- either (const Nothing) Just (decodeObjectStream (resolve objects) raw)
-      let new = setInstance ("uuid:" <> TE.encodeUtf8 (uuidText newId)) bytes
+      let new = Xml.mapXmlPacket (setInstance ("uuid:" <> TE.encodeUtf8 (uuidText newId))) bytes
       if new == bytes then Nothing else Just (IntMap.insert k (OStream [e | e@(key, _) <- kvs, key `notElem` ["Filter", "DecodeParms", "DL"]] new) objects)
 
 -- | The entries of a page that are about its old content.
