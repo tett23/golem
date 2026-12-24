@@ -6590,12 +6590,18 @@ RGB に保存した白黒図版の明示的な置換も、元の見た目に近�
 `role = "height"` には正の整数の `maxUm` を書き、濃度を 0 µm から指定した最大高さまでの比例値として扱う。
 
 スウォッチの `plates` は、宣言した版名をキーとして 0 から 65535 の整数で濃度を指定する。
-特色と加工版の色材は、文字、罫線、背景とパスの線に使える。
+特色と加工版の色材は、文字、罫線、背景、パスの線と、[Emet の図版](#emet-が返すレイアウト-ir-の図版)（`Layout.Drawing` と `Pdf.Program`）の塗りと線に使える。 [root ADR 0792](adr/0792-paint-emet-drawings-on-their-plates.md)
 図版の単色化とグラデーションでは、スウォッチの代替色を使う。
 一つの版は `Separation`、複数の版は版名の UTF-8 のバイト順で並べた `DeviceN` で書く。
 代替色は濃度で重み付けした各色の合計を成分ごとに 1 以下に収めた DeviceCMYK とする。
 加工版を使うスウォッチには `overprint-stroke` と `overprint-fill` を明示する。
 `overprint-mode` は 0 または 1 で、既定は 0 である。
+
+Emet の図版では、塗りは塗りのスウォッチの `overprint-fill` に、線は線のスウォッチの `overprint-stroke` に従う。
+`cmyk` のスウォッチのオーバープリントは、`overprint-mode` にも従う。
+`Pdf.Program` の `FillColorSpace` と `StrokeColorSpace` で色空間だけを変えた後の色と、`Shading` は、オーバープリントしない。
+`Pdf.Program` の `FillStroke` と `FillStrokeEvenOdd` で、塗りと線の `cmyk` のスウォッチがどちらもオーバープリントし、`overprint-mode` が違うときは、同じパスを塗り、線の順に二度描く。
+
 画面用 PDF では特色と加工版を代替色で描き、版を宣言した場合は G07168 で知らせる。
 
 印刷用 PDF と同じフォルダーに書く `plates.json` は、`version`、`pdfSha256`、`plates` の順を持つ。
