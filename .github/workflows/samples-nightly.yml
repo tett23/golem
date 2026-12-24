@@ -12,7 +12,8 @@ name: Samples nightly
 # the summary of the run, and the zip of the others is its artifact. On the
 # same days, the job rip-inputs puts the RIP inputs of samples/ through
 # shem rip (root ADR 0771), and has shem read one of them after golem pdf
-# replace replaced a page of it (root ADR 0799).
+# replace replaced a page of it (root ADR 0799), and a PDF written by
+# golem build --force-print (root ADR 0798).
 on:
   schedule:
     - cron: "47 19 * * *"
@@ -138,3 +139,9 @@ jobs:
           test -n "$GOLEM"
           chmod +x "$GOLEM"
           GOLEM=$GOLEM sh scripts/samples/pdf-replace.sh
+      - name: "root ADR 0798 A1, A2: shem separate after golem build --force-print"
+        if: steps.needed.outputs.run == 'true'
+        run: |
+          GOLEM=$(find "$RUNNER_TEMP/ci/golem-linux-x86_64" -type f -name golem | head -n 1)
+          test -n "$GOLEM"
+          GOLEM=$GOLEM sh scripts/samples/force-print.sh

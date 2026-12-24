@@ -9226,6 +9226,43 @@ for fake in diff:A1 rip:A2; do
   fi
 done
 
+# root ADR 0798 A1, A2: scripts/samples/force-print.sh ends with 1 when
+# golem writes the PDF without --force-print or not with it, and when shem
+# separate fails, warns or leaves out a page. The fake golem takes the
+# unitsPerEm of the Latin font, which the script must have set to 1536.
+R798=$WORK/r798
+mkdir -p "$R798"
+cat >"$R798/golem" <<'SH'
+#!/bin/sh
+grep -q 'intent = "x.icc"' style.toml && [ "$(head -c 20 x.icc | tail -c 8)" = prtrCMYK ] || exit 2
+od -An -v -tx1 fonts/latin.otf | tr -d ' \n' | grep -q '5f0f3cf5[0-9a-f]\{4\}0600' || exit 2
+case "$*" in
+  *"--force-print G08134"*)
+    [ "${FAKE:-}" != unwritten ] || exit 1
+    mkdir -p build/pdf-forced && echo pdf >build/pdf-forced/a.pdf && echo '{}' >build/pdf-forced/forced-print.json ;;
+  *) [ "${FAKE:-}" = passes ] || { echo 'a.gm:1:1: error[G08134]: m' >&2; exit 1; } ;;
+esac
+SH
+cat >"$R798/shem" <<'SH'
+#!/bin/sh
+[ "$1 $2 $3" = "separate --dpi 600" ] && [ "${FAKE:-}" != fails ] || exit 1
+[ "${FAKE:-}" != warns ] || echo 'warning: a font is replaced' >&2
+mkdir -p "$5/page-0001"
+[ "${FAKE:-}" = short ] || mkdir "$5/page-0002"
+SH
+chmod +x "$R798/golem" "$R798/shem"
+run env GOLEM="$R798/golem" SHEM="$R798/shem" sh "$HERE/../samples/force-print.sh"
+expect "root ADR 0798 A1, A2: both hold" 0 "force-print: A1: no PDF without --force-print, the PDF and its record with it
+force-print: A2: shem separate wrote 2 pages without a warning"
+for fake in passes:A1 unwritten:A1 fails:A2 warns:A2 short:A2; do
+  run env FAKE="${fake%:*}" GOLEM="$R798/golem" SHEM="$R798/shem" sh "$HERE/../samples/force-print.sh"
+  if [ "$CODE" = 1 ] && grep -q "^force-print: root ADR 0798 ${fake#*:}: " "$WORK/err"; then
+    ok
+  else
+    ng "root ADR 0798 ${fake#*:}: the script ends with 1 for ${fake%:*}"
+  fi
+done
+
 # ---------------------------------------------------------------- root ADR 0781
 # The release prepares what ci.yml prepares (I4), and the weekly run of
 # release.yml neither calls ci.yml nor writes notes (I6).
