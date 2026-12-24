@@ -79,17 +79,24 @@ displays n = n >= displayBit
 undelimited :: Int -> Int
 undelimited n = mod n dollarBit
 
--- The parse environment: whether $ and whether $$ is a delimiter.
-declared :: (Bool, Bool) -> Int
-declared (inline, display) = (if inline then dollarBit else 0) + (if display then displayBit else 0)
-{-# LINE 86 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+-- The parse environment: whether $ and whether $$ is a delimiter, and
+-- whether the source is the value of a caption= (nested).
+declared :: (Bool, Bool, Bool) -> Int
+declared (inline, display, _) = (if inline then dollarBit else 0) + (if display then displayBit else 0)
+
+-- Whether the source is the string literal of a caption= read again, in
+-- which the quotes of a string literal are written \" (root ADR 0787). The
+-- rules of the expressions have no parameter, so it is not a bit of ind.
+nested :: (Bool, Bool, Bool) -> Bool
+nested (_, _, inString) = inString
+{-# LINE 93 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
 
 -- | The lossless syntax tree of the whole input, recovering from labelled failures.
 -- Always returns a tree; unrecovered input becomes error nodes.
 parseSyntaxRecover :: (
-{-# LINE 84 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 1 #-}(Bool, Bool)
-{-# LINE 93 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 91 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 1 #-}(Bool, Bool, Bool)
+{-# LINE 100 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.Text -> (PegRt.SyntaxNode, [PegRt.SyntaxError])
 parseSyntaxRecover peg'env peg'input =
   let (peg'n, peg'e, _) = PegRt.runSyntaxRecover peg'config (peg'newStore peg'env) peg'rule'File syntaxKindFile peg'input
@@ -311,477 +318,481 @@ syntaxKindSymbolLit = PegRt.SyntaxKind 54
 syntaxKindStringLit :: PegRt.SyntaxKind
 syntaxKindStringLit = PegRt.SyntaxKind 55
 
+-- | The syntax kind of @NestedChar@.
+syntaxKindNestedChar :: PegRt.SyntaxKind
+syntaxKindNestedChar = PegRt.SyntaxKind 56
+
 -- | The syntax kind of @ProseSlots@.
 syntaxKindProseSlots :: PegRt.SyntaxKind
-syntaxKindProseSlots = PegRt.SyntaxKind 56
+syntaxKindProseSlots = PegRt.SyntaxKind 57
 
 -- | The syntax kind of @Colon@.
 syntaxKindColon :: PegRt.SyntaxKind
-syntaxKindColon = PegRt.SyntaxKind 57
+syntaxKindColon = PegRt.SyntaxKind 58
 
 -- | The syntax kind of @Pipe@.
 syntaxKindPipe :: PegRt.SyntaxKind
-syntaxKindPipe = PegRt.SyntaxKind 58
+syntaxKindPipe = PegRt.SyntaxKind 59
 
 -- | The syntax kind of @ProseSlot@.
 syntaxKindProseSlot :: PegRt.SyntaxKind
-syntaxKindProseSlot = PegRt.SyntaxKind 59
+syntaxKindProseSlot = PegRt.SyntaxKind 60
 
 -- | The syntax kind of @SlotText@.
 syntaxKindSlotText :: PegRt.SyntaxKind
-syntaxKindSlotText = PegRt.SyntaxKind 60
+syntaxKindSlotText = PegRt.SyntaxKind 61
 
 -- | The syntax kind of @DollarSlotText@.
 syntaxKindDollarSlotText :: PegRt.SyntaxKind
-syntaxKindDollarSlotText = PegRt.SyntaxKind 61
+syntaxKindDollarSlotText = PegRt.SyntaxKind 62
 
 -- | The syntax kind of @ExprCtx@.
 syntaxKindExprCtx :: PegRt.SyntaxKind
-syntaxKindExprCtx = PegRt.SyntaxKind 62
+syntaxKindExprCtx = PegRt.SyntaxKind 63
 
 -- | The syntax kind of @ExprOpen@.
 syntaxKindExprOpen :: PegRt.SyntaxKind
-syntaxKindExprOpen = PegRt.SyntaxKind 63
+syntaxKindExprOpen = PegRt.SyntaxKind 64
 
 -- | The syntax kind of @ExprBody@.
 syntaxKindExprBody :: PegRt.SyntaxKind
-syntaxKindExprBody = PegRt.SyntaxKind 64
+syntaxKindExprBody = PegRt.SyntaxKind 65
 
 -- | The syntax kind of @Expr@.
 syntaxKindExpr :: PegRt.SyntaxKind
-syntaxKindExpr = PegRt.SyntaxKind 65
+syntaxKindExpr = PegRt.SyntaxKind 66
 
 -- | The syntax kind of @RangeExpr@.
 syntaxKindRangeExpr :: PegRt.SyntaxKind
-syntaxKindRangeExpr = PegRt.SyntaxKind 66
+syntaxKindRangeExpr = PegRt.SyntaxKind 67
 
 -- | The syntax kind of @RangeOp@.
 syntaxKindRangeOp :: PegRt.SyntaxKind
-syntaxKindRangeOp = PegRt.SyntaxKind 67
+syntaxKindRangeOp = PegRt.SyntaxKind 68
 
 -- | The syntax kind of @CompareExpr@.
 syntaxKindCompareExpr :: PegRt.SyntaxKind
-syntaxKindCompareExpr = PegRt.SyntaxKind 68
+syntaxKindCompareExpr = PegRt.SyntaxKind 69
 
 -- | The syntax kind of @CmpOp@.
 syntaxKindCmpOp :: PegRt.SyntaxKind
-syntaxKindCmpOp = PegRt.SyntaxKind 69
+syntaxKindCmpOp = PegRt.SyntaxKind 70
 
 -- | The syntax kind of @AddExpr@.
 syntaxKindAddExpr :: PegRt.SyntaxKind
-syntaxKindAddExpr = PegRt.SyntaxKind 70
+syntaxKindAddExpr = PegRt.SyntaxKind 71
 
 -- | The syntax kind of @AddOp@.
 syntaxKindAddOp :: PegRt.SyntaxKind
-syntaxKindAddOp = PegRt.SyntaxKind 71
+syntaxKindAddOp = PegRt.SyntaxKind 72
 
 -- | The syntax kind of @MulExpr@.
 syntaxKindMulExpr :: PegRt.SyntaxKind
-syntaxKindMulExpr = PegRt.SyntaxKind 72
+syntaxKindMulExpr = PegRt.SyntaxKind 73
 
 -- | The syntax kind of @MulOp@.
 syntaxKindMulOp :: PegRt.SyntaxKind
-syntaxKindMulOp = PegRt.SyntaxKind 73
+syntaxKindMulOp = PegRt.SyntaxKind 74
 
 -- | The syntax kind of @UnaryExpr@.
 syntaxKindUnaryExpr :: PegRt.SyntaxKind
-syntaxKindUnaryExpr = PegRt.SyntaxKind 74
+syntaxKindUnaryExpr = PegRt.SyntaxKind 75
 
 -- | The syntax kind of @NegOp@.
 syntaxKindNegOp :: PegRt.SyntaxKind
-syntaxKindNegOp = PegRt.SyntaxKind 75
+syntaxKindNegOp = PegRt.SyntaxKind 76
 
 -- | The syntax kind of @PowExpr@.
 syntaxKindPowExpr :: PegRt.SyntaxKind
-syntaxKindPowExpr = PegRt.SyntaxKind 76
+syntaxKindPowExpr = PegRt.SyntaxKind 77
 
 -- | The syntax kind of @PowOp@.
 syntaxKindPowOp :: PegRt.SyntaxKind
-syntaxKindPowOp = PegRt.SyntaxKind 77
+syntaxKindPowOp = PegRt.SyntaxKind 78
 
 -- | The syntax kind of @PostfixExpr@.
 syntaxKindPostfixExpr :: PegRt.SyntaxKind
-syntaxKindPostfixExpr = PegRt.SyntaxKind 78
+syntaxKindPostfixExpr = PegRt.SyntaxKind 79
 
 -- | The syntax kind of @CallExpr@.
 syntaxKindCallExpr :: PegRt.SyntaxKind
-syntaxKindCallExpr = PegRt.SyntaxKind 79
+syntaxKindCallExpr = PegRt.SyntaxKind 80
 
 -- | The syntax kind of @CallArgs@.
 syntaxKindCallArgs :: PegRt.SyntaxKind
-syntaxKindCallArgs = PegRt.SyntaxKind 80
+syntaxKindCallArgs = PegRt.SyntaxKind 81
 
 -- | The syntax kind of @CallPosArgs@.
 syntaxKindCallPosArgs :: PegRt.SyntaxKind
-syntaxKindCallPosArgs = PegRt.SyntaxKind 81
+syntaxKindCallPosArgs = PegRt.SyntaxKind 82
 
 -- | The syntax kind of @CallPosArg@.
 syntaxKindCallPosArg :: PegRt.SyntaxKind
-syntaxKindCallPosArg = PegRt.SyntaxKind 82
+syntaxKindCallPosArg = PegRt.SyntaxKind 83
 
 -- | The syntax kind of @CallKwArgs@.
 syntaxKindCallKwArgs :: PegRt.SyntaxKind
-syntaxKindCallKwArgs = PegRt.SyntaxKind 83
+syntaxKindCallKwArgs = PegRt.SyntaxKind 84
 
 -- | The syntax kind of @CallKwArg@.
 syntaxKindCallKwArg :: PegRt.SyntaxKind
-syntaxKindCallKwArg = PegRt.SyntaxKind 84
+syntaxKindCallKwArg = PegRt.SyntaxKind 85
 
 -- | The syntax kind of @CallKwHead@.
 syntaxKindCallKwHead :: PegRt.SyntaxKind
-syntaxKindCallKwHead = PegRt.SyntaxKind 85
+syntaxKindCallKwHead = PegRt.SyntaxKind 86
 
 -- | The syntax kind of @NumberLiteral@.
 syntaxKindNumberLiteral :: PegRt.SyntaxKind
-syntaxKindNumberLiteral = PegRt.SyntaxKind 86
+syntaxKindNumberLiteral = PegRt.SyntaxKind 87
 
 -- | The syntax kind of @Number@.
 syntaxKindNumber :: PegRt.SyntaxKind
-syntaxKindNumber = PegRt.SyntaxKind 87
+syntaxKindNumber = PegRt.SyntaxKind 88
 
 -- | The syntax kind of @SymbolLiteral@.
 syntaxKindSymbolLiteral :: PegRt.SyntaxKind
-syntaxKindSymbolLiteral = PegRt.SyntaxKind 88
+syntaxKindSymbolLiteral = PegRt.SyntaxKind 89
 
 -- | The syntax kind of @StringLiteral@.
 syntaxKindStringLiteral :: PegRt.SyntaxKind
-syntaxKindStringLiteral = PegRt.SyntaxKind 89
+syntaxKindStringLiteral = PegRt.SyntaxKind 90
 
 -- | The syntax kind of @KeywordLiteral@.
 syntaxKindKeywordLiteral :: PegRt.SyntaxKind
-syntaxKindKeywordLiteral = PegRt.SyntaxKind 90
+syntaxKindKeywordLiteral = PegRt.SyntaxKind 91
 
 -- | The syntax kind of @Keyword@.
 syntaxKindKeyword :: PegRt.SyntaxKind
-syntaxKindKeyword = PegRt.SyntaxKind 91
+syntaxKindKeyword = PegRt.SyntaxKind 92
 
 -- | The syntax kind of @VarExpr@.
 syntaxKindVarExpr :: PegRt.SyntaxKind
-syntaxKindVarExpr = PegRt.SyntaxKind 92
+syntaxKindVarExpr = PegRt.SyntaxKind 93
 
 -- | The syntax kind of @ExprIdent@.
 syntaxKindExprIdent :: PegRt.SyntaxKind
-syntaxKindExprIdent = PegRt.SyntaxKind 93
+syntaxKindExprIdent = PegRt.SyntaxKind 94
 
 -- | The syntax kind of @Dot@.
 syntaxKindDot :: PegRt.SyntaxKind
-syntaxKindDot = PegRt.SyntaxKind 94
+syntaxKindDot = PegRt.SyntaxKind 95
 
 -- | The syntax kind of @ArrayExpr@.
 syntaxKindArrayExpr :: PegRt.SyntaxKind
-syntaxKindArrayExpr = PegRt.SyntaxKind 95
+syntaxKindArrayExpr = PegRt.SyntaxKind 96
 
 -- | The syntax kind of @HashExpr@.
 syntaxKindHashExpr :: PegRt.SyntaxKind
-syntaxKindHashExpr = PegRt.SyntaxKind 96
+syntaxKindHashExpr = PegRt.SyntaxKind 97
 
 -- | The syntax kind of @HashEntry@.
 syntaxKindHashEntry :: PegRt.SyntaxKind
-syntaxKindHashEntry = PegRt.SyntaxKind 97
+syntaxKindHashEntry = PegRt.SyntaxKind 98
 
 -- | The syntax kind of @ParenExpr@.
 syntaxKindParenExpr :: PegRt.SyntaxKind
-syntaxKindParenExpr = PegRt.SyntaxKind 98
+syntaxKindParenExpr = PegRt.SyntaxKind 99
 
 -- | The syntax kind of @Comma@.
 syntaxKindComma :: PegRt.SyntaxKind
-syntaxKindComma = PegRt.SyntaxKind 99
+syntaxKindComma = PegRt.SyntaxKind 100
 
 -- | The syntax kind of @LBrace@.
 syntaxKindLBrace :: PegRt.SyntaxKind
-syntaxKindLBrace = PegRt.SyntaxKind 100
+syntaxKindLBrace = PegRt.SyntaxKind 101
 
 -- | The syntax kind of @RBrace@.
 syntaxKindRBrace :: PegRt.SyntaxKind
-syntaxKindRBrace = PegRt.SyntaxKind 101
+syntaxKindRBrace = PegRt.SyntaxKind 102
 
 -- | The syntax kind of @LParen@.
 syntaxKindLParen :: PegRt.SyntaxKind
-syntaxKindLParen = PegRt.SyntaxKind 102
+syntaxKindLParen = PegRt.SyntaxKind 103
 
 -- | The syntax kind of @RParen@.
 syntaxKindRParen :: PegRt.SyntaxKind
-syntaxKindRParen = PegRt.SyntaxKind 103
+syntaxKindRParen = PegRt.SyntaxKind 104
 
 -- | The syntax kind of @BlockGroup@.
 syntaxKindBlockGroup :: PegRt.SyntaxKind
-syntaxKindBlockGroup = PegRt.SyntaxKind 104
+syntaxKindBlockGroup = PegRt.SyntaxKind 105
 
 -- | The syntax kind of @GroupBody@.
 syntaxKindGroupBody :: PegRt.SyntaxKind
-syntaxKindGroupBody = PegRt.SyntaxKind 105
+syntaxKindGroupBody = PegRt.SyntaxKind 106
 
 -- | The syntax kind of @Div@.
 syntaxKindDiv :: PegRt.SyntaxKind
-syntaxKindDiv = PegRt.SyntaxKind 106
+syntaxKindDiv = PegRt.SyntaxKind 107
 
 -- | The syntax kind of @DivEnd@.
 syntaxKindDivEnd :: PegRt.SyntaxKind
-syntaxKindDivEnd = PegRt.SyntaxKind 107
+syntaxKindDivEnd = PegRt.SyntaxKind 108
 
 -- | The syntax kind of @DivBlocks@.
 syntaxKindDivBlocks :: PegRt.SyntaxKind
-syntaxKindDivBlocks = PegRt.SyntaxKind 108
+syntaxKindDivBlocks = PegRt.SyntaxKind 109
 
 -- | The syntax kind of @DivLine@.
 syntaxKindDivLine :: PegRt.SyntaxKind
-syntaxKindDivLine = PegRt.SyntaxKind 109
+syntaxKindDivLine = PegRt.SyntaxKind 110
 
 -- | The syntax kind of @DivMark@.
 syntaxKindDivMark :: PegRt.SyntaxKind
-syntaxKindDivMark = PegRt.SyntaxKind 110
+syntaxKindDivMark = PegRt.SyntaxKind 111
 
 -- | The syntax kind of @BlockCommandStart@.
 syntaxKindBlockCommandStart :: PegRt.SyntaxKind
-syntaxKindBlockCommandStart = PegRt.SyntaxKind 111
+syntaxKindBlockCommandStart = PegRt.SyntaxKind 112
 
 -- | The syntax kind of @AttributedBlock@.
 syntaxKindAttributedBlock :: PegRt.SyntaxKind
-syntaxKindAttributedBlock = PegRt.SyntaxKind 112
+syntaxKindAttributedBlock = PegRt.SyntaxKind 113
 
 -- | The syntax kind of @BlockCommand@.
 syntaxKindBlockCommand :: PegRt.SyntaxKind
-syntaxKindBlockCommand = PegRt.SyntaxKind 113
+syntaxKindBlockCommand = PegRt.SyntaxKind 114
 
 -- | The syntax kind of @BlockProse@.
 syntaxKindBlockProse :: PegRt.SyntaxKind
-syntaxKindBlockProse = PegRt.SyntaxKind 114
+syntaxKindBlockProse = PegRt.SyntaxKind 115
 
 -- | The syntax kind of @At@.
 syntaxKindAt :: PegRt.SyntaxKind
-syntaxKindAt = PegRt.SyntaxKind 115
+syntaxKindAt = PegRt.SyntaxKind 116
 
 -- | The syntax kind of @SetIdent@.
 syntaxKindSetIdent :: PegRt.SyntaxKind
-syntaxKindSetIdent = PegRt.SyntaxKind 116
+syntaxKindSetIdent = PegRt.SyntaxKind 117
 
 -- | The syntax kind of @SetName@.
 syntaxKindSetName :: PegRt.SyntaxKind
-syntaxKindSetName = PegRt.SyntaxKind 117
+syntaxKindSetName = PegRt.SyntaxKind 118
 
 -- | The syntax kind of @LineTextName@.
 syntaxKindLineTextName :: PegRt.SyntaxKind
-syntaxKindLineTextName = PegRt.SyntaxKind 118
+syntaxKindLineTextName = PegRt.SyntaxKind 119
 
 -- | The syntax kind of @LineText@.
 syntaxKindLineText :: PegRt.SyntaxKind
-syntaxKindLineText = PegRt.SyntaxKind 119
+syntaxKindLineText = PegRt.SyntaxKind 120
 
 -- | The syntax kind of @LineTextQuoted@.
 syntaxKindLineTextQuoted :: PegRt.SyntaxKind
-syntaxKindLineTextQuoted = PegRt.SyntaxKind 120
+syntaxKindLineTextQuoted = PegRt.SyntaxKind 121
 
 -- | The syntax kind of @LineTextPart@.
 syntaxKindLineTextPart :: PegRt.SyntaxKind
-syntaxKindLineTextPart = PegRt.SyntaxKind 121
+syntaxKindLineTextPart = PegRt.SyntaxKind 122
 
 -- | The syntax kind of @LineTextArgument@.
 syntaxKindLineTextArgument :: PegRt.SyntaxKind
-syntaxKindLineTextArgument = PegRt.SyntaxKind 122
+syntaxKindLineTextArgument = PegRt.SyntaxKind 123
 
 -- | The syntax kind of @LineTextWord@.
 syntaxKindLineTextWord :: PegRt.SyntaxKind
-syntaxKindLineTextWord = PegRt.SyntaxKind 123
+syntaxKindLineTextWord = PegRt.SyntaxKind 124
 
 -- | The syntax kind of @DollarWord@.
 syntaxKindDollarWord :: PegRt.SyntaxKind
-syntaxKindDollarWord = PegRt.SyntaxKind 124
+syntaxKindDollarWord = PegRt.SyntaxKind 125
 
 -- | The syntax kind of @CommandBody@.
 syntaxKindCommandBody :: PegRt.SyntaxKind
-syntaxKindCommandBody = PegRt.SyntaxKind 125
+syntaxKindCommandBody = PegRt.SyntaxKind 126
 
 -- | The syntax kind of @BulletList@.
 syntaxKindBulletList :: PegRt.SyntaxKind
-syntaxKindBulletList = PegRt.SyntaxKind 126
+syntaxKindBulletList = PegRt.SyntaxKind 127
 
 -- | The syntax kind of @OrderedList@.
 syntaxKindOrderedList :: PegRt.SyntaxKind
-syntaxKindOrderedList = PegRt.SyntaxKind 127
+syntaxKindOrderedList = PegRt.SyntaxKind 128
 
 -- | The syntax kind of @ListItem@.
 syntaxKindListItem :: PegRt.SyntaxKind
-syntaxKindListItem = PegRt.SyntaxKind 128
+syntaxKindListItem = PegRt.SyntaxKind 129
 
 -- | The syntax kind of @ListMark@.
 syntaxKindListMark :: PegRt.SyntaxKind
-syntaxKindListMark = PegRt.SyntaxKind 129
+syntaxKindListMark = PegRt.SyntaxKind 130
 
 -- | The syntax kind of @BulletMark@.
 syntaxKindBulletMark :: PegRt.SyntaxKind
-syntaxKindBulletMark = PegRt.SyntaxKind 130
+syntaxKindBulletMark = PegRt.SyntaxKind 131
 
 -- | The syntax kind of @OrderedMark@.
 syntaxKindOrderedMark :: PegRt.SyntaxKind
-syntaxKindOrderedMark = PegRt.SyntaxKind 131
+syntaxKindOrderedMark = PegRt.SyntaxKind 132
 
 -- | The syntax kind of @DefList@.
 syntaxKindDefList :: PegRt.SyntaxKind
-syntaxKindDefList = PegRt.SyntaxKind 132
+syntaxKindDefList = PegRt.SyntaxKind 133
 
 -- | The syntax kind of @DefGroup@.
 syntaxKindDefGroup :: PegRt.SyntaxKind
-syntaxKindDefGroup = PegRt.SyntaxKind 133
+syntaxKindDefGroup = PegRt.SyntaxKind 134
 
 -- | The syntax kind of @DefTerm@.
 syntaxKindDefTerm :: PegRt.SyntaxKind
-syntaxKindDefTerm = PegRt.SyntaxKind 134
+syntaxKindDefTerm = PegRt.SyntaxKind 135
 
 -- | The syntax kind of @TermMark@.
 syntaxKindTermMark :: PegRt.SyntaxKind
-syntaxKindTermMark = PegRt.SyntaxKind 135
+syntaxKindTermMark = PegRt.SyntaxKind 136
 
 -- | The syntax kind of @DefNew@.
 syntaxKindDefNew :: PegRt.SyntaxKind
-syntaxKindDefNew = PegRt.SyntaxKind 136
+syntaxKindDefNew = PegRt.SyntaxKind 137
 
 -- | The syntax kind of @NewDefMark@.
 syntaxKindNewDefMark :: PegRt.SyntaxKind
-syntaxKindNewDefMark = PegRt.SyntaxKind 137
+syntaxKindNewDefMark = PegRt.SyntaxKind 138
 
 -- | The syntax kind of @DefBody@.
 syntaxKindDefBody :: PegRt.SyntaxKind
-syntaxKindDefBody = PegRt.SyntaxKind 138
+syntaxKindDefBody = PegRt.SyntaxKind 139
 
 -- | The syntax kind of @Table@.
 syntaxKindTable :: PegRt.SyntaxKind
-syntaxKindTable = PegRt.SyntaxKind 139
+syntaxKindTable = PegRt.SyntaxKind 140
 
 -- | The syntax kind of @TableRow@.
 syntaxKindTableRow :: PegRt.SyntaxKind
-syntaxKindTableRow = PegRt.SyntaxKind 140
+syntaxKindTableRow = PegRt.SyntaxKind 141
 
 -- | The syntax kind of @RowBreak@.
 syntaxKindRowBreak :: PegRt.SyntaxKind
-syntaxKindRowBreak = PegRt.SyntaxKind 141
+syntaxKindRowBreak = PegRt.SyntaxKind 142
 
 -- | The syntax kind of @TableCellAndPipe@.
 syntaxKindTableCellAndPipe :: PegRt.SyntaxKind
-syntaxKindTableCellAndPipe = PegRt.SyntaxKind 142
+syntaxKindTableCellAndPipe = PegRt.SyntaxKind 143
 
 -- | The syntax kind of @TableCell@.
 syntaxKindTableCell :: PegRt.SyntaxKind
-syntaxKindTableCell = PegRt.SyntaxKind 143
+syntaxKindTableCell = PegRt.SyntaxKind 144
 
 -- | The syntax kind of @CellText@.
 syntaxKindCellText :: PegRt.SyntaxKind
-syntaxKindCellText = PegRt.SyntaxKind 144
+syntaxKindCellText = PegRt.SyntaxKind 145
 
 -- | The syntax kind of @DollarCellText@.
 syntaxKindDollarCellText :: PegRt.SyntaxKind
-syntaxKindDollarCellText = PegRt.SyntaxKind 145
+syntaxKindDollarCellText = PegRt.SyntaxKind 146
 
 -- | The syntax kind of @TableDelimiter@.
 syntaxKindTableDelimiter :: PegRt.SyntaxKind
-syntaxKindTableDelimiter = PegRt.SyntaxKind 146
+syntaxKindTableDelimiter = PegRt.SyntaxKind 147
 
 -- | The syntax kind of @Delim@.
 syntaxKindDelim :: PegRt.SyntaxKind
-syntaxKindDelim = PegRt.SyntaxKind 147
+syntaxKindDelim = PegRt.SyntaxKind 148
 
 -- | The syntax kind of @Quote@.
 syntaxKindQuote :: PegRt.SyntaxKind
-syntaxKindQuote = PegRt.SyntaxKind 148
+syntaxKindQuote = PegRt.SyntaxKind 149
 
 -- | The syntax kind of @QuoteGap@.
 syntaxKindQuoteGap :: PegRt.SyntaxKind
-syntaxKindQuoteGap = PegRt.SyntaxKind 149
+syntaxKindQuoteGap = PegRt.SyntaxKind 150
 
 -- | The syntax kind of @QuoteParagraph@.
 syntaxKindQuoteParagraph :: PegRt.SyntaxKind
-syntaxKindQuoteParagraph = PegRt.SyntaxKind 150
+syntaxKindQuoteParagraph = PegRt.SyntaxKind 151
 
 -- | The syntax kind of @QuoteMark@.
 syntaxKindQuoteMark :: PegRt.SyntaxKind
-syntaxKindQuoteMark = PegRt.SyntaxKind 151
+syntaxKindQuoteMark = PegRt.SyntaxKind 152
 
 -- | The syntax kind of @ProseBlock@.
 syntaxKindProseBlock :: PegRt.SyntaxKind
-syntaxKindProseBlock = PegRt.SyntaxKind 152
+syntaxKindProseBlock = PegRt.SyntaxKind 153
 
 -- | The syntax kind of @ProseLang@.
 syntaxKindProseLang :: PegRt.SyntaxKind
-syntaxKindProseLang = PegRt.SyntaxKind 153
+syntaxKindProseLang = PegRt.SyntaxKind 154
 
 -- | The syntax kind of @ProseParagraph@.
 syntaxKindProseParagraph :: PegRt.SyntaxKind
-syntaxKindProseParagraph = PegRt.SyntaxKind 154
+syntaxKindProseParagraph = PegRt.SyntaxKind 155
 
 -- | The syntax kind of @CodeBlock@.
 syntaxKindCodeBlock :: PegRt.SyntaxKind
-syntaxKindCodeBlock = PegRt.SyntaxKind 155
+syntaxKindCodeBlock = PegRt.SyntaxKind 156
 
 -- | The syntax kind of @Fence@.
 syntaxKindFence :: PegRt.SyntaxKind
-syntaxKindFence = PegRt.SyntaxKind 156
+syntaxKindFence = PegRt.SyntaxKind 157
 
 -- | The syntax kind of @Lang@.
 syntaxKindLang :: PegRt.SyntaxKind
-syntaxKindLang = PegRt.SyntaxKind 157
+syntaxKindLang = PegRt.SyntaxKind 158
 
 -- | The syntax kind of @CodeLine@.
 syntaxKindCodeLine :: PegRt.SyntaxKind
-syntaxKindCodeLine = PegRt.SyntaxKind 158
+syntaxKindCodeLine = PegRt.SyntaxKind 159
 
 -- | The syntax kind of @CodeClose@.
 syntaxKindCodeClose :: PegRt.SyntaxKind
-syntaxKindCodeClose = PegRt.SyntaxKind 159
+syntaxKindCodeClose = PegRt.SyntaxKind 160
 
 -- | The syntax kind of @SkipBlock@.
 syntaxKindSkipBlock :: PegRt.SyntaxKind
-syntaxKindSkipBlock = PegRt.SyntaxKind 160
+syntaxKindSkipBlock = PegRt.SyntaxKind 161
 
 -- | The syntax kind of @Rest@.
 syntaxKindRest :: PegRt.SyntaxKind
-syntaxKindRest = PegRt.SyntaxKind 161
+syntaxKindRest = PegRt.SyntaxKind 162
 
 -- | The syntax kind of @SkipParagraph@.
 syntaxKindSkipParagraph :: PegRt.SyntaxKind
-syntaxKindSkipParagraph = PegRt.SyntaxKind 162
+syntaxKindSkipParagraph = PegRt.SyntaxKind 163
 
 -- | The syntax kind of @SkipLine@.
 syntaxKindSkipLine :: PegRt.SyntaxKind
-syntaxKindSkipLine = PegRt.SyntaxKind 163
+syntaxKindSkipLine = PegRt.SyntaxKind 164
 
 -- | The syntax kind of @SkipAll@.
 syntaxKindSkipAll :: PegRt.SyntaxKind
-syntaxKindSkipAll = PegRt.SyntaxKind 164
+syntaxKindSkipAll = PegRt.SyntaxKind 165
 
 -- | The syntax kind of @SkipArgs@.
 syntaxKindSkipArgs :: PegRt.SyntaxKind
-syntaxKindSkipArgs = PegRt.SyntaxKind 165
+syntaxKindSkipArgs = PegRt.SyntaxKind 166
 
 -- | The syntax kind of @SkipCallArgs@.
 syntaxKindSkipCallArgs :: PegRt.SyntaxKind
-syntaxKindSkipCallArgs = PegRt.SyntaxKind 166
+syntaxKindSkipCallArgs = PegRt.SyntaxKind 167
 
 -- | The syntax kind of @SkippedCallArgs@.
 syntaxKindSkippedCallArgs :: PegRt.SyntaxKind
-syntaxKindSkippedCallArgs = PegRt.SyntaxKind 167
+syntaxKindSkippedCallArgs = PegRt.SyntaxKind 168
 
 -- | The syntax kind of @SkippedArgs@.
 syntaxKindSkippedArgs :: PegRt.SyntaxKind
-syntaxKindSkippedArgs = PegRt.SyntaxKind 168
+syntaxKindSkippedArgs = PegRt.SyntaxKind 169
 
 -- | The syntax kind of @SkipExpr@.
 syntaxKindSkipExpr :: PegRt.SyntaxKind
-syntaxKindSkipExpr = PegRt.SyntaxKind 169
+syntaxKindSkipExpr = PegRt.SyntaxKind 170
 
 -- | The syntax kind of @SkippedExpr@.
 syntaxKindSkippedExpr :: PegRt.SyntaxKind
-syntaxKindSkippedExpr = PegRt.SyntaxKind 170
+syntaxKindSkippedExpr = PegRt.SyntaxKind 171
 
 -- | The syntax kind of @SkipReserved@.
 syntaxKindSkipReserved :: PegRt.SyntaxKind
-syntaxKindSkipReserved = PegRt.SyntaxKind 171
+syntaxKindSkipReserved = PegRt.SyntaxKind 172
 
 -- | The syntax kind of @SkippedReserved@.
 syntaxKindSkippedReserved :: PegRt.SyntaxKind
-syntaxKindSkippedReserved = PegRt.SyntaxKind 172
+syntaxKindSkippedReserved = PegRt.SyntaxKind 173
 
 -- | The syntax kind of @ReservedBracketBody@.
 syntaxKindReservedBracketBody :: PegRt.SyntaxKind
-syntaxKindReservedBracketBody = PegRt.SyntaxKind 173
+syntaxKindReservedBracketBody = PegRt.SyntaxKind 174
 
 -- | The name of a syntax kind.
 nameOfSyntaxKind :: PegRt.SyntaxKind -> PegRt.Text
@@ -842,124 +853,125 @@ nameOfSyntaxKind peg'k = PegRt.labelText (case peg'k of
   ; PegRt.SyntaxKind 53 -> "Eq"
   ; PegRt.SyntaxKind 54 -> "SymbolLit"
   ; PegRt.SyntaxKind 55 -> "StringLit"
-  ; PegRt.SyntaxKind 56 -> "ProseSlots"
-  ; PegRt.SyntaxKind 57 -> "Colon"
-  ; PegRt.SyntaxKind 58 -> "Pipe"
-  ; PegRt.SyntaxKind 59 -> "ProseSlot"
-  ; PegRt.SyntaxKind 60 -> "SlotText"
-  ; PegRt.SyntaxKind 61 -> "DollarSlotText"
-  ; PegRt.SyntaxKind 62 -> "ExprCtx"
-  ; PegRt.SyntaxKind 63 -> "ExprOpen"
-  ; PegRt.SyntaxKind 64 -> "ExprBody"
-  ; PegRt.SyntaxKind 65 -> "Expr"
-  ; PegRt.SyntaxKind 66 -> "RangeExpr"
-  ; PegRt.SyntaxKind 67 -> "RangeOp"
-  ; PegRt.SyntaxKind 68 -> "CompareExpr"
-  ; PegRt.SyntaxKind 69 -> "CmpOp"
-  ; PegRt.SyntaxKind 70 -> "AddExpr"
-  ; PegRt.SyntaxKind 71 -> "AddOp"
-  ; PegRt.SyntaxKind 72 -> "MulExpr"
-  ; PegRt.SyntaxKind 73 -> "MulOp"
-  ; PegRt.SyntaxKind 74 -> "UnaryExpr"
-  ; PegRt.SyntaxKind 75 -> "NegOp"
-  ; PegRt.SyntaxKind 76 -> "PowExpr"
-  ; PegRt.SyntaxKind 77 -> "PowOp"
-  ; PegRt.SyntaxKind 78 -> "PostfixExpr"
-  ; PegRt.SyntaxKind 79 -> "CallExpr"
-  ; PegRt.SyntaxKind 80 -> "CallArgs"
-  ; PegRt.SyntaxKind 81 -> "CallPosArgs"
-  ; PegRt.SyntaxKind 82 -> "CallPosArg"
-  ; PegRt.SyntaxKind 83 -> "CallKwArgs"
-  ; PegRt.SyntaxKind 84 -> "CallKwArg"
-  ; PegRt.SyntaxKind 85 -> "CallKwHead"
-  ; PegRt.SyntaxKind 86 -> "NumberLiteral"
-  ; PegRt.SyntaxKind 87 -> "Number"
-  ; PegRt.SyntaxKind 88 -> "SymbolLiteral"
-  ; PegRt.SyntaxKind 89 -> "StringLiteral"
-  ; PegRt.SyntaxKind 90 -> "KeywordLiteral"
-  ; PegRt.SyntaxKind 91 -> "Keyword"
-  ; PegRt.SyntaxKind 92 -> "VarExpr"
-  ; PegRt.SyntaxKind 93 -> "ExprIdent"
-  ; PegRt.SyntaxKind 94 -> "Dot"
-  ; PegRt.SyntaxKind 95 -> "ArrayExpr"
-  ; PegRt.SyntaxKind 96 -> "HashExpr"
-  ; PegRt.SyntaxKind 97 -> "HashEntry"
-  ; PegRt.SyntaxKind 98 -> "ParenExpr"
-  ; PegRt.SyntaxKind 99 -> "Comma"
-  ; PegRt.SyntaxKind 100 -> "LBrace"
-  ; PegRt.SyntaxKind 101 -> "RBrace"
-  ; PegRt.SyntaxKind 102 -> "LParen"
-  ; PegRt.SyntaxKind 103 -> "RParen"
-  ; PegRt.SyntaxKind 104 -> "BlockGroup"
-  ; PegRt.SyntaxKind 105 -> "GroupBody"
-  ; PegRt.SyntaxKind 106 -> "Div"
-  ; PegRt.SyntaxKind 107 -> "DivEnd"
-  ; PegRt.SyntaxKind 108 -> "DivBlocks"
-  ; PegRt.SyntaxKind 109 -> "DivLine"
-  ; PegRt.SyntaxKind 110 -> "DivMark"
-  ; PegRt.SyntaxKind 111 -> "BlockCommandStart"
-  ; PegRt.SyntaxKind 112 -> "AttributedBlock"
-  ; PegRt.SyntaxKind 113 -> "BlockCommand"
-  ; PegRt.SyntaxKind 114 -> "BlockProse"
-  ; PegRt.SyntaxKind 115 -> "At"
-  ; PegRt.SyntaxKind 116 -> "SetIdent"
-  ; PegRt.SyntaxKind 117 -> "SetName"
-  ; PegRt.SyntaxKind 118 -> "LineTextName"
-  ; PegRt.SyntaxKind 119 -> "LineText"
-  ; PegRt.SyntaxKind 120 -> "LineTextQuoted"
-  ; PegRt.SyntaxKind 121 -> "LineTextPart"
-  ; PegRt.SyntaxKind 122 -> "LineTextArgument"
-  ; PegRt.SyntaxKind 123 -> "LineTextWord"
-  ; PegRt.SyntaxKind 124 -> "DollarWord"
-  ; PegRt.SyntaxKind 125 -> "CommandBody"
-  ; PegRt.SyntaxKind 126 -> "BulletList"
-  ; PegRt.SyntaxKind 127 -> "OrderedList"
-  ; PegRt.SyntaxKind 128 -> "ListItem"
-  ; PegRt.SyntaxKind 129 -> "ListMark"
-  ; PegRt.SyntaxKind 130 -> "BulletMark"
-  ; PegRt.SyntaxKind 131 -> "OrderedMark"
-  ; PegRt.SyntaxKind 132 -> "DefList"
-  ; PegRt.SyntaxKind 133 -> "DefGroup"
-  ; PegRt.SyntaxKind 134 -> "DefTerm"
-  ; PegRt.SyntaxKind 135 -> "TermMark"
-  ; PegRt.SyntaxKind 136 -> "DefNew"
-  ; PegRt.SyntaxKind 137 -> "NewDefMark"
-  ; PegRt.SyntaxKind 138 -> "DefBody"
-  ; PegRt.SyntaxKind 139 -> "Table"
-  ; PegRt.SyntaxKind 140 -> "TableRow"
-  ; PegRt.SyntaxKind 141 -> "RowBreak"
-  ; PegRt.SyntaxKind 142 -> "TableCellAndPipe"
-  ; PegRt.SyntaxKind 143 -> "TableCell"
-  ; PegRt.SyntaxKind 144 -> "CellText"
-  ; PegRt.SyntaxKind 145 -> "DollarCellText"
-  ; PegRt.SyntaxKind 146 -> "TableDelimiter"
-  ; PegRt.SyntaxKind 147 -> "Delim"
-  ; PegRt.SyntaxKind 148 -> "Quote"
-  ; PegRt.SyntaxKind 149 -> "QuoteGap"
-  ; PegRt.SyntaxKind 150 -> "QuoteParagraph"
-  ; PegRt.SyntaxKind 151 -> "QuoteMark"
-  ; PegRt.SyntaxKind 152 -> "ProseBlock"
-  ; PegRt.SyntaxKind 153 -> "ProseLang"
-  ; PegRt.SyntaxKind 154 -> "ProseParagraph"
-  ; PegRt.SyntaxKind 155 -> "CodeBlock"
-  ; PegRt.SyntaxKind 156 -> "Fence"
-  ; PegRt.SyntaxKind 157 -> "Lang"
-  ; PegRt.SyntaxKind 158 -> "CodeLine"
-  ; PegRt.SyntaxKind 159 -> "CodeClose"
-  ; PegRt.SyntaxKind 160 -> "SkipBlock"
-  ; PegRt.SyntaxKind 161 -> "Rest"
-  ; PegRt.SyntaxKind 162 -> "SkipParagraph"
-  ; PegRt.SyntaxKind 163 -> "SkipLine"
-  ; PegRt.SyntaxKind 164 -> "SkipAll"
-  ; PegRt.SyntaxKind 165 -> "SkipArgs"
-  ; PegRt.SyntaxKind 166 -> "SkipCallArgs"
-  ; PegRt.SyntaxKind 167 -> "SkippedCallArgs"
-  ; PegRt.SyntaxKind 168 -> "SkippedArgs"
-  ; PegRt.SyntaxKind 169 -> "SkipExpr"
-  ; PegRt.SyntaxKind 170 -> "SkippedExpr"
-  ; PegRt.SyntaxKind 171 -> "SkipReserved"
-  ; PegRt.SyntaxKind 172 -> "SkippedReserved"
-  ; PegRt.SyntaxKind 173 -> "ReservedBracketBody"
+  ; PegRt.SyntaxKind 56 -> "NestedChar"
+  ; PegRt.SyntaxKind 57 -> "ProseSlots"
+  ; PegRt.SyntaxKind 58 -> "Colon"
+  ; PegRt.SyntaxKind 59 -> "Pipe"
+  ; PegRt.SyntaxKind 60 -> "ProseSlot"
+  ; PegRt.SyntaxKind 61 -> "SlotText"
+  ; PegRt.SyntaxKind 62 -> "DollarSlotText"
+  ; PegRt.SyntaxKind 63 -> "ExprCtx"
+  ; PegRt.SyntaxKind 64 -> "ExprOpen"
+  ; PegRt.SyntaxKind 65 -> "ExprBody"
+  ; PegRt.SyntaxKind 66 -> "Expr"
+  ; PegRt.SyntaxKind 67 -> "RangeExpr"
+  ; PegRt.SyntaxKind 68 -> "RangeOp"
+  ; PegRt.SyntaxKind 69 -> "CompareExpr"
+  ; PegRt.SyntaxKind 70 -> "CmpOp"
+  ; PegRt.SyntaxKind 71 -> "AddExpr"
+  ; PegRt.SyntaxKind 72 -> "AddOp"
+  ; PegRt.SyntaxKind 73 -> "MulExpr"
+  ; PegRt.SyntaxKind 74 -> "MulOp"
+  ; PegRt.SyntaxKind 75 -> "UnaryExpr"
+  ; PegRt.SyntaxKind 76 -> "NegOp"
+  ; PegRt.SyntaxKind 77 -> "PowExpr"
+  ; PegRt.SyntaxKind 78 -> "PowOp"
+  ; PegRt.SyntaxKind 79 -> "PostfixExpr"
+  ; PegRt.SyntaxKind 80 -> "CallExpr"
+  ; PegRt.SyntaxKind 81 -> "CallArgs"
+  ; PegRt.SyntaxKind 82 -> "CallPosArgs"
+  ; PegRt.SyntaxKind 83 -> "CallPosArg"
+  ; PegRt.SyntaxKind 84 -> "CallKwArgs"
+  ; PegRt.SyntaxKind 85 -> "CallKwArg"
+  ; PegRt.SyntaxKind 86 -> "CallKwHead"
+  ; PegRt.SyntaxKind 87 -> "NumberLiteral"
+  ; PegRt.SyntaxKind 88 -> "Number"
+  ; PegRt.SyntaxKind 89 -> "SymbolLiteral"
+  ; PegRt.SyntaxKind 90 -> "StringLiteral"
+  ; PegRt.SyntaxKind 91 -> "KeywordLiteral"
+  ; PegRt.SyntaxKind 92 -> "Keyword"
+  ; PegRt.SyntaxKind 93 -> "VarExpr"
+  ; PegRt.SyntaxKind 94 -> "ExprIdent"
+  ; PegRt.SyntaxKind 95 -> "Dot"
+  ; PegRt.SyntaxKind 96 -> "ArrayExpr"
+  ; PegRt.SyntaxKind 97 -> "HashExpr"
+  ; PegRt.SyntaxKind 98 -> "HashEntry"
+  ; PegRt.SyntaxKind 99 -> "ParenExpr"
+  ; PegRt.SyntaxKind 100 -> "Comma"
+  ; PegRt.SyntaxKind 101 -> "LBrace"
+  ; PegRt.SyntaxKind 102 -> "RBrace"
+  ; PegRt.SyntaxKind 103 -> "LParen"
+  ; PegRt.SyntaxKind 104 -> "RParen"
+  ; PegRt.SyntaxKind 105 -> "BlockGroup"
+  ; PegRt.SyntaxKind 106 -> "GroupBody"
+  ; PegRt.SyntaxKind 107 -> "Div"
+  ; PegRt.SyntaxKind 108 -> "DivEnd"
+  ; PegRt.SyntaxKind 109 -> "DivBlocks"
+  ; PegRt.SyntaxKind 110 -> "DivLine"
+  ; PegRt.SyntaxKind 111 -> "DivMark"
+  ; PegRt.SyntaxKind 112 -> "BlockCommandStart"
+  ; PegRt.SyntaxKind 113 -> "AttributedBlock"
+  ; PegRt.SyntaxKind 114 -> "BlockCommand"
+  ; PegRt.SyntaxKind 115 -> "BlockProse"
+  ; PegRt.SyntaxKind 116 -> "At"
+  ; PegRt.SyntaxKind 117 -> "SetIdent"
+  ; PegRt.SyntaxKind 118 -> "SetName"
+  ; PegRt.SyntaxKind 119 -> "LineTextName"
+  ; PegRt.SyntaxKind 120 -> "LineText"
+  ; PegRt.SyntaxKind 121 -> "LineTextQuoted"
+  ; PegRt.SyntaxKind 122 -> "LineTextPart"
+  ; PegRt.SyntaxKind 123 -> "LineTextArgument"
+  ; PegRt.SyntaxKind 124 -> "LineTextWord"
+  ; PegRt.SyntaxKind 125 -> "DollarWord"
+  ; PegRt.SyntaxKind 126 -> "CommandBody"
+  ; PegRt.SyntaxKind 127 -> "BulletList"
+  ; PegRt.SyntaxKind 128 -> "OrderedList"
+  ; PegRt.SyntaxKind 129 -> "ListItem"
+  ; PegRt.SyntaxKind 130 -> "ListMark"
+  ; PegRt.SyntaxKind 131 -> "BulletMark"
+  ; PegRt.SyntaxKind 132 -> "OrderedMark"
+  ; PegRt.SyntaxKind 133 -> "DefList"
+  ; PegRt.SyntaxKind 134 -> "DefGroup"
+  ; PegRt.SyntaxKind 135 -> "DefTerm"
+  ; PegRt.SyntaxKind 136 -> "TermMark"
+  ; PegRt.SyntaxKind 137 -> "DefNew"
+  ; PegRt.SyntaxKind 138 -> "NewDefMark"
+  ; PegRt.SyntaxKind 139 -> "DefBody"
+  ; PegRt.SyntaxKind 140 -> "Table"
+  ; PegRt.SyntaxKind 141 -> "TableRow"
+  ; PegRt.SyntaxKind 142 -> "RowBreak"
+  ; PegRt.SyntaxKind 143 -> "TableCellAndPipe"
+  ; PegRt.SyntaxKind 144 -> "TableCell"
+  ; PegRt.SyntaxKind 145 -> "CellText"
+  ; PegRt.SyntaxKind 146 -> "DollarCellText"
+  ; PegRt.SyntaxKind 147 -> "TableDelimiter"
+  ; PegRt.SyntaxKind 148 -> "Delim"
+  ; PegRt.SyntaxKind 149 -> "Quote"
+  ; PegRt.SyntaxKind 150 -> "QuoteGap"
+  ; PegRt.SyntaxKind 151 -> "QuoteParagraph"
+  ; PegRt.SyntaxKind 152 -> "QuoteMark"
+  ; PegRt.SyntaxKind 153 -> "ProseBlock"
+  ; PegRt.SyntaxKind 154 -> "ProseLang"
+  ; PegRt.SyntaxKind 155 -> "ProseParagraph"
+  ; PegRt.SyntaxKind 156 -> "CodeBlock"
+  ; PegRt.SyntaxKind 157 -> "Fence"
+  ; PegRt.SyntaxKind 158 -> "Lang"
+  ; PegRt.SyntaxKind 159 -> "CodeLine"
+  ; PegRt.SyntaxKind 160 -> "CodeClose"
+  ; PegRt.SyntaxKind 161 -> "SkipBlock"
+  ; PegRt.SyntaxKind 162 -> "Rest"
+  ; PegRt.SyntaxKind 163 -> "SkipParagraph"
+  ; PegRt.SyntaxKind 164 -> "SkipLine"
+  ; PegRt.SyntaxKind 165 -> "SkipAll"
+  ; PegRt.SyntaxKind 166 -> "SkipArgs"
+  ; PegRt.SyntaxKind 167 -> "SkipCallArgs"
+  ; PegRt.SyntaxKind 168 -> "SkippedCallArgs"
+  ; PegRt.SyntaxKind 169 -> "SkippedArgs"
+  ; PegRt.SyntaxKind 170 -> "SkipExpr"
+  ; PegRt.SyntaxKind 171 -> "SkippedExpr"
+  ; PegRt.SyntaxKind 172 -> "SkipReserved"
+  ; PegRt.SyntaxKind 173 -> "SkippedReserved"
+  ; PegRt.SyntaxKind 174 -> "ReservedBracketBody"
   ; _ -> "UNKNOWN"
   })
 
@@ -968,1617 +980,1623 @@ peg'config = PegRt.defaultConfig
 
 data Peg'Store peg's = Peg'Store
   { peg'env :: (
-{-# LINE 84 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 1 #-}(Bool, Bool)
-{-# LINE 974 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 91 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 1 #-}(Bool, Bool, Bool)
+{-# LINE 986 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'File :: PegRt.Table peg's ((
-{-# LINE 276 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 283 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 979 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 991 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'BlankLines :: PegRt.Table peg's ((
-{-# LINE 279 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 286 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 984 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 996 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'BlankLines'1 :: PegRt.RepTable peg's
   , peg'memo'BlankLine :: PegRt.Table peg's ((
-{-# LINE 282 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 289 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 990 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1002 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Blocks :: PegRt.ArgTable peg's (
-{-# LINE 286 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 293 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}Int
-{-# LINE 995 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1007 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 286 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 293 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}()
-{-# LINE 999 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1011 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'Blocks'1 :: PegRt.RepArgTable peg's (
-{-# LINE 286 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 293 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}Int
-{-# LINE 1004 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1016 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'Block :: PegRt.ArgTable peg's (
-{-# LINE 289 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 296 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}Int
-{-# LINE 1009 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1021 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 289 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 296 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}()
-{-# LINE 1013 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1025 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'BadIndent :: PegRt.ArgTable peg's (
-{-# LINE 313 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 320 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 1018 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1030 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 313 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 320 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 1022 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1034 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'OrphanDef :: PegRt.ArgTable peg's (
-{-# LINE 316 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 323 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 1027 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1039 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 316 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 323 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 1031 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1043 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ReservedBracket :: PegRt.Table peg's ((
-{-# LINE 322 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 329 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 1036 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1048 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ReservedBlock :: PegRt.ArgTable peg's (
-{-# LINE 325 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 332 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}Int
-{-# LINE 1041 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1053 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 325 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 332 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-}()
-{-# LINE 1045 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1057 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Ind :: PegRt.ArgTable peg's (
-{-# LINE 330 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 337 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}Int
-{-# LINE 1050 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1062 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 330 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 337 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 1054 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1066 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Ws :: PegRt.Table peg's ((
-{-# LINE 334 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 7 #-}()
-{-# LINE 1059 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'Sp :: PegRt.Table peg's ((
-{-# LINE 337 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 7 #-}()
-{-# LINE 1064 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'Nl :: PegRt.Table peg's ((
 {-# LINE 341 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 7 #-}()
-{-# LINE 1069 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1071 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'memo'Sp :: PegRt.Table peg's ((
+{-# LINE 344 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 7 #-}()
+{-# LINE 1076 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'memo'Nl :: PegRt.Table peg's ((
+{-# LINE 348 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 7 #-}()
+{-# LINE 1081 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'EOL :: PegRt.Table peg's ((
-{-# LINE 344 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 351 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 8 #-}()
-{-# LINE 1074 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1086 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ParaEnd :: PegRt.Table peg's ((
-{-# LINE 348 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 355 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1079 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1091 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'BlockStart :: PegRt.ArgTable peg's (
-{-# LINE 353 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 360 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 1084 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1096 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 353 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 360 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 1088 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1100 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SeparatorLine :: PegRt.ArgTable peg's (
-{-# LINE 368 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 375 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}Int
-{-# LINE 1093 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1105 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 368 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 375 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-}()
-{-# LINE 1097 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1109 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Heading :: PegRt.ArgTable peg's (
-{-# LINE 371 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 378 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Int
-{-# LINE 1102 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1114 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 371 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 378 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}()
-{-# LINE 1106 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1118 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'Heading'1 :: PegRt.RepArgTable peg's (
-{-# LINE 371 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 378 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Int
-{-# LINE 1111 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1123 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'TooDeep :: PegRt.Table peg's ((
-{-# LINE 374 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 381 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1116 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1128 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'HeadInline :: PegRt.ArgTable peg's (
-{-# LINE 377 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 384 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 1121 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1133 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 377 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 384 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 1125 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1137 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'HashMark :: PegRt.Table peg's ((
-{-# LINE 388 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 395 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 1130 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1142 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Paragraph :: PegRt.ArgTable peg's (
-{-# LINE 393 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 400 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 1135 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1147 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 393 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 400 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 1139 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1151 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'Paragraph'1 :: PegRt.RepArgTable peg's (
-{-# LINE 393 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 400 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 1144 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1156 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'LineContinuation :: PegRt.ArgTable peg's (
-{-# LINE 399 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 406 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}Int
-{-# LINE 1149 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1161 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 399 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 406 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-}()
-{-# LINE 1153 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1165 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Inline :: PegRt.ArgTable peg's (
-{-# LINE 404 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 411 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}Int
-{-# LINE 1158 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1170 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 404 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 411 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}()
-{-# LINE 1162 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1174 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'InlineText :: PegRt.ArgTable peg's (
-{-# LINE 417 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 424 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 1167 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1179 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 417 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 424 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 1171 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1183 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Text :: PegRt.Table peg's ((
-{-# LINE 421 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 428 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 1176 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1188 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'DollarText :: PegRt.Table peg's ((
-{-# LINE 425 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 432 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 1181 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1193 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DollarText'1 :: PegRt.RepTable peg's
   , peg'memo'Escape :: PegRt.Table peg's ((
-{-# LINE 428 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 435 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 1187 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1199 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'HardBreak :: PegRt.ArgTable peg's (
-{-# LINE 434 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 441 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 1192 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1204 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 434 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 441 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 1196 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1208 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Backslash :: PegRt.Table peg's ((
-{-# LINE 437 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 444 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 1201 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1213 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'BadBreak :: PegRt.Table peg's ((
-{-# LINE 442 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 449 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 1206 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1218 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Comment :: PegRt.Table peg's ((
-{-# LINE 445 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 452 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1211 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1223 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'Comment'1 :: PegRt.RepTable peg's
   , peg'memo'ProofComment :: PegRt.Table peg's ((
-{-# LINE 448 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 455 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 1217 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1229 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'ProofComment'1 :: PegRt.RepTable peg's
   , peg'memo'InlineCommand :: PegRt.ArgTable peg's (
-{-# LINE 453 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 460 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}Int
-{-# LINE 1223 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1235 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 453 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 460 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-}()
-{-# LINE 1227 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1239 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'NamedCommand :: PegRt.ArgTable peg's (
-{-# LINE 457 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 464 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}Int
-{-# LINE 1232 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1244 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 457 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 464 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-}()
-{-# LINE 1236 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1248 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'CodeCommand :: PegRt.Table peg's ((
-{-# LINE 461 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 468 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Bool
-{-# LINE 1241 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1253 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'MathCommand :: PegRt.ArgTable peg's (
-{-# LINE 467 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 474 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 1246 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1258 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 467 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 474 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}()
-{-# LINE 1250 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1262 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'MathHead :: PegRt.Table peg's ((
-{-# LINE 472 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 479 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 1255 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1267 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'MathHead'1 :: PegRt.RepTable peg's
   , peg'memo'MathName :: PegRt.Table peg's ((
-{-# LINE 475 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 482 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 1261 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1273 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'MathAlt :: PegRt.Table peg's ((
-{-# LINE 478 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 485 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1266 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1278 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'MathAltKey :: PegRt.Table peg's ((
-{-# LINE 481 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 488 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 1271 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1283 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'MathBody :: PegRt.ArgTable peg's (
-{-# LINE 484 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 491 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 1276 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1288 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 484 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 491 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}()
-{-# LINE 1280 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1292 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'MathBody'1 :: PegRt.RepArgTable peg's (
-{-# LINE 484 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 491 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 1285 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1297 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'MathGroup :: PegRt.ArgTable peg's (
-{-# LINE 487 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 494 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 1290 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1302 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 487 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 494 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 1294 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1306 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'MathText :: PegRt.Table peg's ((
-{-# LINE 492 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 499 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 1299 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1311 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'MathText'1 :: PegRt.RepTable peg's
   , peg'rep'MathText'2 :: PegRt.RepTable peg's
   , peg'memo'MathOpen :: PegRt.Table peg's ((
-{-# LINE 495 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 502 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 1306 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1318 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'MathClose :: PegRt.Table peg's ((
-{-# LINE 498 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 505 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 1311 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1323 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'DollarPart :: PegRt.ArgTable peg's (
-{-# LINE 505 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 512 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 1316 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1328 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 505 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 512 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 1320 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1332 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'DollarMath :: PegRt.ArgTable peg's (
-{-# LINE 508 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 515 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 1325 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1337 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 508 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 515 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 1329 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1341 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DollarMath'1 :: PegRt.RepArgTable peg's (
-{-# LINE 508 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 515 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 1334 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1346 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'Dollar :: PegRt.Table peg's ((
-{-# LINE 511 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 518 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 1339 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1351 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'DollarTeX :: PegRt.Table peg's ((
-{-# LINE 516 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 523 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 1344 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1356 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DollarTeX'1 :: PegRt.RepTable peg's
   , peg'rep'DollarTeX'2 :: PegRt.RepTable peg's
   , peg'memo'Deeper :: PegRt.ArgTable peg's (
-{-# LINE 521 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 528 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}Int
-{-# LINE 1351 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1363 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 521 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 528 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}()
-{-# LINE 1355 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1367 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Spaces :: PegRt.Table peg's ((
-{-# LINE 525 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 532 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}Int
-{-# LINE 1360 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1372 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'DisplayMath :: PegRt.ArgTable peg's (
-{-# LINE 532 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 539 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 1365 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1377 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 532 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 539 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}()
-{-# LINE 1369 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1381 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'DisplayBody :: PegRt.ArgTable peg's (
-{-# LINE 535 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 542 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 1374 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1386 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 535 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 542 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}()
-{-# LINE 1378 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1390 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DisplayBody'1 :: PegRt.RepArgTable peg's (
-{-# LINE 535 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 542 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 1383 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1395 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'DisplayClose :: PegRt.ArgTable peg's (
-{-# LINE 539 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 546 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}Int
-{-# LINE 1388 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1400 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 539 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 546 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-}()
-{-# LINE 1392 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1404 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'DisplayEnd :: PegRt.Table peg's ((
-{-# LINE 542 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 549 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 1397 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1409 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'OpenDisplay :: PegRt.ArgTable peg's (
-{-# LINE 545 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 552 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 1402 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1414 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 545 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 552 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}()
-{-# LINE 1406 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1418 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'DisplayStart :: PegRt.Table peg's ((
-{-# LINE 549 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 556 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 1411 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1423 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DisplayStart'1 :: PegRt.RepTable peg's
   , peg'memo'DisplayMark :: PegRt.Table peg's ((
-{-# LINE 552 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 559 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 1417 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1429 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'DisplayLine :: PegRt.Table peg's ((
-{-# LINE 555 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 562 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 1422 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1434 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DisplayLine'1 :: PegRt.RepTable peg's
   , peg'memo'DisplayTeX :: PegRt.Table peg's ((
-{-# LINE 558 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 565 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 1428 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1440 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DisplayTeX'1 :: PegRt.RepTable peg's
   , peg'memo'LBr :: PegRt.Table peg's ((
-{-# LINE 561 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 568 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 8 #-}()
-{-# LINE 1434 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1446 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'BadBracket :: PegRt.Table peg's ((
-{-# LINE 564 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 571 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 1439 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1451 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'RBr :: PegRt.Table peg's ((
-{-# LINE 567 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 574 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 8 #-}()
-{-# LINE 1444 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1456 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Ident :: PegRt.Table peg's ((
-{-# LINE 572 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 579 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 1449 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1461 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'Ident'1 :: PegRt.RepTable peg's
   , peg'rep'Ident'2 :: PegRt.RepTable peg's
   , peg'memo'SymbolCommand :: PegRt.Table peg's ((
-{-# LINE 577 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 584 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Bool
-{-# LINE 1456 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1468 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'BlockSymbolCommand :: PegRt.Table peg's ((
-{-# LINE 582 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 589 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Bool
-{-# LINE 1461 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1473 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SymbolBlockName :: PegRt.Table peg's ((
-{-# LINE 585 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 592 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 1466 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1478 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Arguments :: PegRt.ArgTable peg's ((
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}Bool
-{-# LINE 1471 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1483 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), (
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-}Int
-{-# LINE 1475 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1487 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )) ((
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 47 #-}()
-{-# LINE 1479 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1491 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'Arguments'1 :: PegRt.RepArgTable peg's ((
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}Bool
-{-# LINE 1484 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1496 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), (
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-}Int
-{-# LINE 1488 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1500 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
   , peg'rep'Arguments'2 :: PegRt.RepArgTable peg's ((
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}Bool
-{-# LINE 1493 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1505 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), (
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-}Int
-{-# LINE 1497 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1509 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
   , peg'rep'Arguments'3 :: PegRt.RepArgTable peg's ((
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}Bool
-{-# LINE 1502 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1514 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), (
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-}Int
-{-# LINE 1506 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1518 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
   , peg'rep'Arguments'4 :: PegRt.RepArgTable peg's ((
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}Bool
-{-# LINE 1511 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1523 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), (
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-}Int
-{-# LINE 1515 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1527 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
   , peg'rep'Arguments'5 :: PegRt.RepArgTable peg's ((
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}Bool
-{-# LINE 1520 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1532 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), (
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-}Int
-{-# LINE 1524 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1536 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
   , peg'memo'ArgComment :: PegRt.Table peg's ((
-{-# LINE 594 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 601 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 1529 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1541 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'PosArg :: PegRt.ArgTable peg's ((
-{-# LINE 599 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 606 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Bool
-{-# LINE 1534 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1546 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), (
-{-# LINE 599 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 606 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 36 #-}Int
-{-# LINE 1538 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1550 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )) ((
-{-# LINE 599 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 606 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 44 #-}()
-{-# LINE 1542 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1554 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'KwArg :: PegRt.ArgTable peg's (
-{-# LINE 604 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 611 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}Int
-{-# LINE 1547 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1559 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 604 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 611 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}()
-{-# LINE 1551 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1563 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Argument :: PegRt.ArgTable peg's ((
-{-# LINE 608 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 615 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}Bool
-{-# LINE 1556 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1568 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), (
-{-# LINE 608 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 615 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-}Int
-{-# LINE 1560 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1572 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )) ((
-{-# LINE 608 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 615 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 46 #-}()
-{-# LINE 1564 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1576 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'KeywordArgument :: PegRt.ArgTable peg's (
-{-# LINE 611 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 618 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}Int
-{-# LINE 1569 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1581 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 611 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 618 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-}()
-{-# LINE 1573 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1585 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SplatArgument :: PegRt.Table peg's ((
-{-# LINE 614 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 621 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 1578 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1590 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Splat :: PegRt.Table peg's ((
-{-# LINE 617 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 624 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 1583 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1595 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ArgValue :: PegRt.ArgTable peg's ((
-{-# LINE 620 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 627 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}Bool
-{-# LINE 1588 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1600 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), (
-{-# LINE 620 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 627 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-}Int
-{-# LINE 1592 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1604 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )) ((
-{-# LINE 620 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 627 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 46 #-}()
-{-# LINE 1596 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1608 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Word :: PegRt.Table peg's ((
-{-# LINE 628 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 635 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 1601 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1613 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'Word'1 :: PegRt.RepTable peg's
   , peg'rep'Word'2 :: PegRt.RepTable peg's
   , peg'memo'Eq :: PegRt.Table peg's ((
-{-# LINE 634 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 641 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 7 #-}()
-{-# LINE 1608 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1620 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SymbolLit :: PegRt.Table peg's ((
-{-# LINE 637 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 644 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 1613 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1625 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'SymbolLit'1 :: PegRt.RepTable peg's
   , peg'memo'StringLit :: PegRt.Table peg's ((
-{-# LINE 640 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 647 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 1619 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1631 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'StringLit'1 :: PegRt.RepTable peg's
+  , peg'rep'StringLit'2 :: PegRt.RepTable peg's
+  , peg'memo'NestedChar :: PegRt.Table peg's ((
+{-# LINE 653 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 15 #-}()
+{-# LINE 1638 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
   , peg'memo'ProseSlots :: PegRt.ArgTable peg's (
-{-# LINE 643 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 656 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 1625 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1643 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 643 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 656 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 1629 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1647 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'ProseSlots'1 :: PegRt.RepArgTable peg's (
-{-# LINE 643 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 656 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 1634 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1652 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'Colon :: PegRt.Table peg's ((
-{-# LINE 646 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 659 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 1639 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1657 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Pipe :: PegRt.Table peg's ((
-{-# LINE 649 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 662 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 1644 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1662 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ProseSlot :: PegRt.ArgTable peg's (
-{-# LINE 652 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 665 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 1649 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1667 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 652 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 665 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 1653 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1671 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'ProseSlot'1 :: PegRt.RepArgTable peg's (
-{-# LINE 652 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 665 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 1658 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1676 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'SlotInline :: PegRt.ArgTable peg's (
-{-# LINE 655 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 668 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 1663 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1681 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 655 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 668 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 1667 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1685 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SlotText :: PegRt.Table peg's ((
-{-# LINE 669 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 682 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 1672 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1690 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'SlotText'1 :: PegRt.RepTable peg's
   , peg'memo'DollarSlotText :: PegRt.Table peg's ((
-{-# LINE 672 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 685 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}()
-{-# LINE 1678 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1696 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DollarSlotText'1 :: PegRt.RepTable peg's
   , peg'memo'ExprCtx :: PegRt.Table peg's ((
-{-# LINE 677 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 690 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1684 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1702 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ExprOpen :: PegRt.Table peg's ((
-{-# LINE 680 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 693 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 1689 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1707 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ExprBody :: PegRt.Table peg's ((
-{-# LINE 683 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 696 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 1694 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1712 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ES :: PegRt.Table peg's ((
-{-# LINE 686 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 699 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 7 #-}()
-{-# LINE 1699 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1717 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'ES'1 :: PegRt.RepTable peg's
   , peg'memo'ExprComment :: PegRt.Table peg's ((
-{-# LINE 689 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 702 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 1705 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1723 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Expr :: PegRt.Table peg's ((
-{-# LINE 692 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 705 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 1710 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1728 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'RangeExpr :: PegRt.Table peg's ((
-{-# LINE 703 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 716 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 1715 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1733 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ReservedRange :: PegRt.Table peg's ((
-{-# LINE 713 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 726 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 1720 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1738 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'ReservedRange'1 :: PegRt.RepTable peg's
   , peg'memo'RangeOp :: PegRt.Table peg's ((
-{-# LINE 717 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 730 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1726 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1744 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'CompareExpr :: PegRt.Table peg's ((
-{-# LINE 720 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 733 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 1731 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1749 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'CmpOp :: PegRt.Table peg's ((
-{-# LINE 724 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 737 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 1736 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1754 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'AddExpr :: PegRt.Table peg's ((
-{-# LINE 727 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 740 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1741 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1759 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'AddOp :: PegRt.Table peg's ((
-{-# LINE 731 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 744 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 1746 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1764 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'MulExpr :: PegRt.Table peg's ((
-{-# LINE 734 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 747 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1751 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1769 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'MulOp :: PegRt.Table peg's ((
-{-# LINE 738 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 751 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 1756 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1774 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'UnaryExpr :: PegRt.Table peg's ((
-{-# LINE 741 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 754 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 1761 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1779 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'NegOp :: PegRt.Table peg's ((
-{-# LINE 745 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 758 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 1766 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1784 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'PowExpr :: PegRt.Table peg's ((
-{-# LINE 748 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 761 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1771 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1789 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'PowOp :: PegRt.Table peg's ((
-{-# LINE 752 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 765 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 1776 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1794 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'PostfixExpr :: PegRt.Table peg's ((
-{-# LINE 755 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 16 #-}()
-{-# LINE 1781 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'CallExpr :: PegRt.Table peg's ((
-{-# LINE 759 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 13 #-}()
-{-# LINE 1786 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'CallArgs :: PegRt.Table peg's ((
-{-# LINE 765 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 13 #-}()
-{-# LINE 1791 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'CallPosArgs :: PegRt.Table peg's ((
 {-# LINE 768 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 1796 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1799 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'memo'CallExpr :: PegRt.Table peg's ((
+{-# LINE 772 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 13 #-}()
+{-# LINE 1804 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'memo'CallArgs :: PegRt.Table peg's ((
+{-# LINE 778 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 13 #-}()
+{-# LINE 1809 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'memo'CallPosArgs :: PegRt.Table peg's ((
+{-# LINE 781 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 16 #-}()
+{-# LINE 1814 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'CallPosArgs'1 :: PegRt.RepTable peg's
   , peg'memo'CallPosArg :: PegRt.Table peg's ((
-{-# LINE 771 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 784 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 1802 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1820 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'CallKwArgs :: PegRt.Table peg's ((
-{-# LINE 776 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 789 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 1807 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1825 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'CallKwArgs'1 :: PegRt.RepTable peg's
   , peg'memo'CallKwArg :: PegRt.Table peg's ((
-{-# LINE 779 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 792 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 1813 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1831 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'CallKwHead :: PegRt.Table peg's ((
-{-# LINE 782 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 795 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 1818 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1836 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Primary :: PegRt.Table peg's ((
-{-# LINE 785 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 798 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1823 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1841 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'NumberLiteral :: PegRt.Table peg's ((
-{-# LINE 795 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 808 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 1828 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1846 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Number :: PegRt.Table peg's ((
-{-# LINE 798 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 811 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 1833 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1851 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'Number'1 :: PegRt.RepTable peg's
   , peg'rep'Number'2 :: PegRt.RepTable peg's
   , peg'rep'Number'3 :: PegRt.RepTable peg's
   , peg'memo'SymbolLiteral :: PegRt.Table peg's ((
-{-# LINE 801 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 814 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 1841 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1859 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'StringLiteral :: PegRt.Table peg's ((
-{-# LINE 804 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 817 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 1846 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1864 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'KeywordLiteral :: PegRt.Table peg's ((
-{-# LINE 807 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 820 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}()
-{-# LINE 1851 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1869 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Keyword :: PegRt.Table peg's ((
-{-# LINE 810 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 823 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1856 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1874 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'VarExpr :: PegRt.Table peg's ((
-{-# LINE 813 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 826 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1861 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1879 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'VarExpr'1 :: PegRt.RepTable peg's
   , peg'memo'ExprIdent :: PegRt.Table peg's ((
-{-# LINE 816 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 829 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 1867 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1885 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'ExprIdent'1 :: PegRt.RepTable peg's
   , peg'memo'Dot :: PegRt.Table peg's ((
-{-# LINE 819 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 832 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 8 #-}()
-{-# LINE 1873 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1891 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ArrayExpr :: PegRt.Table peg's ((
-{-# LINE 822 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 835 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 1878 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1896 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'ArrayExpr'1 :: PegRt.RepTable peg's
   , peg'memo'HashExpr :: PegRt.Table peg's ((
-{-# LINE 825 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 838 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 1884 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1902 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'HashExpr'1 :: PegRt.RepTable peg's
   , peg'memo'HashEntry :: PegRt.Table peg's ((
-{-# LINE 828 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 841 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 1890 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1908 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ParenExpr :: PegRt.Table peg's ((
-{-# LINE 831 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 844 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 1895 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1913 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Comma :: PegRt.Table peg's ((
-{-# LINE 834 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 847 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 1900 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1918 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'LBrace :: PegRt.Table peg's ((
-{-# LINE 837 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 850 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 1905 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1923 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'RBrace :: PegRt.Table peg's ((
-{-# LINE 840 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 853 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 1910 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1928 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'LParen :: PegRt.Table peg's ((
-{-# LINE 843 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 856 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 1915 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1933 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'RParen :: PegRt.Table peg's ((
-{-# LINE 846 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 859 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 1920 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1938 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'BlockGroup :: PegRt.ArgTable peg's (
-{-# LINE 851 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 864 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 1925 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1943 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 851 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 864 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 1929 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1947 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'BlockGroup'1 :: PegRt.RepArgTable peg's (
-{-# LINE 851 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 864 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 1934 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1952 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'GroupBody :: PegRt.ArgTable peg's (
-{-# LINE 860 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 18 #-}Int
-{-# LINE 1939 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ) ((
-{-# LINE 860 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 26 #-}()
-{-# LINE 1943 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'Div :: PegRt.ArgTable peg's (
-{-# LINE 869 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 12 #-}Int
-{-# LINE 1948 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ) ((
-{-# LINE 869 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 20 #-}()
-{-# LINE 1952 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'DivEnd :: PegRt.ArgTable peg's (
 {-# LINE 873 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 15 #-}Int
+ {-# COLUMN 18 #-}Int
 {-# LINE 1957 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
 {-# LINE 873 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 23 #-}()
+ {-# COLUMN 26 #-}()
 {-# LINE 1961 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
-  , peg'memo'DivBlocks :: PegRt.ArgTable peg's (
-{-# LINE 876 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 18 #-}Int
+  , peg'memo'Div :: PegRt.ArgTable peg's (
+{-# LINE 882 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 12 #-}Int
 {-# LINE 1966 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 876 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 26 #-}()
+{-# LINE 882 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 20 #-}()
 {-# LINE 1970 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
-  , peg'rep'DivBlocks'1 :: PegRt.RepArgTable peg's (
-{-# LINE 876 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 18 #-}Int
+  , peg'memo'DivEnd :: PegRt.ArgTable peg's (
+{-# LINE 886 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 15 #-}Int
 {-# LINE 1975 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ) ((
+{-# LINE 886 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 23 #-}()
+{-# LINE 1979 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'memo'DivBlocks :: PegRt.ArgTable peg's (
+{-# LINE 889 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 18 #-}Int
+{-# LINE 1984 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ) ((
+{-# LINE 889 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 26 #-}()
+{-# LINE 1988 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'rep'DivBlocks'1 :: PegRt.RepArgTable peg's (
+{-# LINE 889 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 18 #-}Int
+{-# LINE 1993 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'DivLine :: PegRt.Table peg's ((
-{-# LINE 879 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 892 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1980 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 1998 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'DivMark :: PegRt.Table peg's ((
-{-# LINE 882 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 895 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1985 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2003 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'BlockCommandStart :: PegRt.Table peg's ((
-{-# LINE 885 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 898 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}()
-{-# LINE 1990 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'AttributedBlock :: PegRt.ArgTable peg's (
-{-# LINE 888 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 24 #-}Int
-{-# LINE 1995 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ) ((
-{-# LINE 888 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 32 #-}()
-{-# LINE 1999 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'BlockCommand :: PegRt.ArgTable peg's (
-{-# LINE 902 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 21 #-}Int
-{-# LINE 2004 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ) ((
-{-# LINE 902 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 29 #-}Bool
 {-# LINE 2008 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
-  , peg'memo'BlockProse :: PegRt.ArgTable peg's (
-{-# LINE 907 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 19 #-}Int
+  , peg'memo'AttributedBlock :: PegRt.ArgTable peg's (
+{-# LINE 901 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 24 #-}Int
 {-# LINE 2013 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 907 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 27 #-}()
+{-# LINE 901 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 32 #-}()
 {-# LINE 2017 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
-  , peg'rep'BlockProse'1 :: PegRt.RepArgTable peg's (
-{-# LINE 907 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 19 #-}Int
+  , peg'memo'BlockCommand :: PegRt.ArgTable peg's (
+{-# LINE 915 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 21 #-}Int
 {-# LINE 2022 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ) ((
+{-# LINE 915 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 29 #-}Bool
+{-# LINE 2026 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'memo'BlockProse :: PegRt.ArgTable peg's (
+{-# LINE 920 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 19 #-}Int
+{-# LINE 2031 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ) ((
+{-# LINE 920 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 27 #-}()
+{-# LINE 2035 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'rep'BlockProse'1 :: PegRt.RepArgTable peg's (
+{-# LINE 920 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 19 #-}Int
+{-# LINE 2040 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'At :: PegRt.Table peg's ((
-{-# LINE 911 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 924 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 7 #-}()
-{-# LINE 2027 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2045 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SetIdent :: PegRt.Table peg's ((
-{-# LINE 914 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 927 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 2032 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2050 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SetName :: PegRt.Table peg's ((
-{-# LINE 917 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 930 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 2037 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2055 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'LineTextName :: PegRt.Table peg's ((
-{-# LINE 925 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 939 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 2042 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2060 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'LineText :: PegRt.ArgTable peg's (
-{-# LINE 928 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 942 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 2047 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2065 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 928 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 942 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}()
-{-# LINE 2051 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2069 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'LineText'1 :: PegRt.RepArgTable peg's (
-{-# LINE 928 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 942 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 2056 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2074 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'rep'LineText'2 :: PegRt.RepArgTable peg's (
-{-# LINE 928 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 942 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 2061 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2079 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'LineTextQuoted :: PegRt.Table peg's ((
-{-# LINE 931 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 945 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}()
-{-# LINE 2066 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'LineTextPart :: PegRt.ArgTable peg's (
-{-# LINE 934 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 21 #-}Int
-{-# LINE 2071 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ) ((
-{-# LINE 934 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 29 #-}()
-{-# LINE 2075 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'LineTextArgument :: PegRt.ArgTable peg's (
-{-# LINE 939 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 25 #-}Int
-{-# LINE 2080 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ) ((
-{-# LINE 939 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 33 #-}()
 {-# LINE 2084 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
-  , peg'memo'LineTextWord :: PegRt.Table peg's ((
+  , peg'memo'LineTextPart :: PegRt.ArgTable peg's (
 {-# LINE 948 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 17 #-}()
+ {-# COLUMN 21 #-}Int
 {-# LINE 2089 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ) ((
+{-# LINE 948 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 29 #-}()
+{-# LINE 2093 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'memo'LineTextArgument :: PegRt.ArgTable peg's (
+{-# LINE 953 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 25 #-}Int
+{-# LINE 2098 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ) ((
+{-# LINE 953 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 33 #-}()
+{-# LINE 2102 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'memo'LineTextWord :: PegRt.Table peg's ((
+{-# LINE 962 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 17 #-}()
+{-# LINE 2107 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'LineTextWord'1 :: PegRt.RepTable peg's
   , peg'memo'DollarWord :: PegRt.Table peg's ((
-{-# LINE 951 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 965 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 2095 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2113 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DollarWord'1 :: PegRt.RepTable peg's
   , peg'memo'CommandBody :: PegRt.ArgTable peg's (
-{-# LINE 954 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 968 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 2101 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2119 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 954 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 968 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}()
-{-# LINE 2105 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2123 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'BulletList :: PegRt.ArgTable peg's (
-{-# LINE 959 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 973 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 2110 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2128 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 959 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 973 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 2114 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2132 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'BulletList'1 :: PegRt.RepArgTable peg's (
-{-# LINE 959 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 973 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 2119 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2137 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'OrderedList :: PegRt.ArgTable peg's (
-{-# LINE 962 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 976 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 2124 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ) ((
-{-# LINE 962 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 28 #-}()
-{-# LINE 2128 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'rep'OrderedList'1 :: PegRt.RepArgTable peg's (
-{-# LINE 962 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 20 #-}Int
-{-# LINE 2133 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    )
-  , peg'memo'ListItem :: PegRt.ArgTable peg's ((
-{-# LINE 965 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 17 #-}Int
-{-# LINE 2138 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), (
-{-# LINE 965 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 33 #-}Int
 {-# LINE 2142 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    )) ((
-{-# LINE 965 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 41 #-}()
+    ) ((
+{-# LINE 976 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 28 #-}()
 {-# LINE 2146 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
-  , peg'rep'ListItem'1 :: PegRt.RepArgTable peg's ((
-{-# LINE 965 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 17 #-}Int
+  , peg'rep'OrderedList'1 :: PegRt.RepArgTable peg's (
+{-# LINE 976 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 20 #-}Int
 {-# LINE 2151 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    )
+  , peg'memo'ListItem :: PegRt.ArgTable peg's ((
+{-# LINE 979 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 17 #-}Int
+{-# LINE 2156 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), (
-{-# LINE 965 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 979 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-}Int
-{-# LINE 2155 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ))
-  , peg'memo'ListMark :: PegRt.ArgTable peg's (
-{-# LINE 968 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 21 #-}Int
 {-# LINE 2160 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ) ((
-{-# LINE 968 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 29 #-}()
+    )) ((
+{-# LINE 979 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 41 #-}()
 {-# LINE 2164 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
-  , peg'memo'BulletMark :: PegRt.Table peg's ((
-{-# LINE 972 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 15 #-}()
+  , peg'rep'ListItem'1 :: PegRt.RepArgTable peg's ((
+{-# LINE 979 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 17 #-}Int
 {-# LINE 2169 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), (
+{-# LINE 979 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 33 #-}Int
+{-# LINE 2173 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ))
+  , peg'memo'ListMark :: PegRt.ArgTable peg's (
+{-# LINE 982 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 21 #-}Int
+{-# LINE 2178 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ) ((
+{-# LINE 982 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 29 #-}()
+{-# LINE 2182 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'memo'BulletMark :: PegRt.Table peg's ((
+{-# LINE 986 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 15 #-}()
+{-# LINE 2187 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'OrderedMark :: PegRt.Table peg's ((
-{-# LINE 975 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 989 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 2174 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2192 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ItemTail :: PegRt.ArgTable peg's (
-{-# LINE 978 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 992 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 2179 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2197 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 978 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 992 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}()
-{-# LINE 2183 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2201 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'ItemTail'1 :: PegRt.RepArgTable peg's (
-{-# LINE 978 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 992 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 2188 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2206 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'DefList :: PegRt.ArgTable peg's (
-{-# LINE 983 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 997 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Int
-{-# LINE 2193 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2211 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 983 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 997 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}()
-{-# LINE 2197 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2215 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DefList'1 :: PegRt.RepArgTable peg's (
-{-# LINE 983 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 997 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Int
-{-# LINE 2202 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2220 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'DefGroup :: PegRt.ArgTable peg's (
-{-# LINE 986 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1000 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 2207 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2225 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 986 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1000 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}()
-{-# LINE 2211 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2229 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DefGroup'1 :: PegRt.RepArgTable peg's (
-{-# LINE 986 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1000 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 2216 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2234 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'rep'DefGroup'2 :: PegRt.RepArgTable peg's (
-{-# LINE 986 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1000 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 2221 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2239 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'DefTerm :: PegRt.ArgTable peg's (
-{-# LINE 989 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1003 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Int
-{-# LINE 2226 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2244 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 989 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1003 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}()
-{-# LINE 2230 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2248 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DefTerm'1 :: PegRt.RepArgTable peg's (
-{-# LINE 989 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1003 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Int
-{-# LINE 2235 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2253 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'TermMark :: PegRt.Table peg's ((
-{-# LINE 992 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1006 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 2240 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2258 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'DefNew :: PegRt.ArgTable peg's (
-{-# LINE 995 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1009 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}Int
-{-# LINE 2245 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2263 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 995 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1009 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}()
-{-# LINE 2249 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2267 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'NewDefMark :: PegRt.Table peg's ((
-{-# LINE 998 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1012 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 2254 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2272 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'DefBody :: PegRt.ArgTable peg's (
-{-# LINE 1001 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1015 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Int
-{-# LINE 2259 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2277 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 1001 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1015 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}()
-{-# LINE 2263 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2281 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DefBody'1 :: PegRt.RepArgTable peg's (
-{-# LINE 1001 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1015 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Int
-{-# LINE 2268 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2286 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'Table :: PegRt.ArgTable peg's (
-{-# LINE 1006 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1020 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}Int
-{-# LINE 2273 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2291 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 1006 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1020 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}()
-{-# LINE 2277 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2295 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'TableBodyRow :: PegRt.ArgTable peg's ((
-{-# LINE 1010 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1024 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}Int
-{-# LINE 2282 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2300 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), (
-{-# LINE 1010 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1024 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}Int
-{-# LINE 2286 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2304 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )) ((
-{-# LINE 1010 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1024 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-}()
-{-# LINE 2290 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2308 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'TableRow :: PegRt.ArgTable peg's (
-{-# LINE 1013 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1027 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 2295 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2313 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 1013 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1027 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}Int
-{-# LINE 2299 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2317 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'TableRow'1 :: PegRt.RepArgTable peg's (
-{-# LINE 1013 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1027 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 2304 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2322 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'RowBreak :: PegRt.Table peg's ((
-{-# LINE 1019 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1033 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 2309 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'TableCellAndPipe :: PegRt.ArgTable peg's (
-{-# LINE 1022 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 25 #-}Int
-{-# LINE 2314 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ) ((
-{-# LINE 1022 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 33 #-}()
-{-# LINE 2318 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), [PegRt.Child])
-  , peg'memo'TableCell :: PegRt.ArgTable peg's (
-{-# LINE 1025 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 18 #-}Int
-{-# LINE 2323 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ) ((
-{-# LINE 1025 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 26 #-}()
 {-# LINE 2327 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
-  , peg'rep'TableCell'1 :: PegRt.RepArgTable peg's (
-{-# LINE 1025 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 18 #-}Int
+  , peg'memo'TableCellAndPipe :: PegRt.ArgTable peg's (
+{-# LINE 1036 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 25 #-}Int
 {-# LINE 2332 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ) ((
+{-# LINE 1036 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 33 #-}()
+{-# LINE 2336 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'memo'TableCell :: PegRt.ArgTable peg's (
+{-# LINE 1039 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 18 #-}Int
+{-# LINE 2341 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ) ((
+{-# LINE 1039 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 26 #-}()
+{-# LINE 2345 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+  , peg'rep'TableCell'1 :: PegRt.RepArgTable peg's (
+{-# LINE 1039 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 18 #-}Int
+{-# LINE 2350 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'CellInline :: PegRt.ArgTable peg's (
-{-# LINE 1028 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1042 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 2337 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2355 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 1028 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1042 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 2341 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2359 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'CellText :: PegRt.Table peg's ((
-{-# LINE 1039 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1053 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 2346 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2364 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'CellText'1 :: PegRt.RepTable peg's
   , peg'memo'DollarCellText :: PegRt.Table peg's ((
-{-# LINE 1042 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1056 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}()
-{-# LINE 2352 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2370 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'DollarCellText'1 :: PegRt.RepTable peg's
   , peg'memo'TableDelimiter :: PegRt.ArgTable peg's (
-{-# LINE 1045 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1059 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Int
-{-# LINE 2358 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2376 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 1045 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1059 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}()
-{-# LINE 2362 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2380 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'TableDelimiter'1 :: PegRt.RepArgTable peg's (
-{-# LINE 1045 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1059 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Int
-{-# LINE 2367 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2385 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'Delim :: PegRt.Table peg's ((
-{-# LINE 1048 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1062 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 2372 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2390 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'Delim'1 :: PegRt.RepTable peg's
   , peg'memo'Quote :: PegRt.ArgTable peg's (
-{-# LINE 1057 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1071 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}Int
-{-# LINE 2378 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2396 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 1057 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1071 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}()
-{-# LINE 2382 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2400 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'Quote'1 :: PegRt.RepArgTable peg's (
-{-# LINE 1057 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1071 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}Int
-{-# LINE 2387 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2405 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'QuoteGap :: PegRt.ArgTable peg's (
-{-# LINE 1060 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1074 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 2392 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2410 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 1060 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1074 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}()
-{-# LINE 2396 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2414 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'QuoteParagraph :: PegRt.ArgTable peg's (
-{-# LINE 1063 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1077 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Int
-{-# LINE 2401 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2419 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 1063 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1077 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}()
-{-# LINE 2405 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2423 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'QuoteParagraph'1 :: PegRt.RepArgTable peg's (
-{-# LINE 1063 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1077 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Int
-{-# LINE 2410 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2428 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'QuoteMark :: PegRt.Table peg's ((
-{-# LINE 1066 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1080 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 2415 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2433 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ProseBlock :: PegRt.ArgTable peg's (
-{-# LINE 1071 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1085 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 2420 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2438 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 1071 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1085 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 2424 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2442 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'ProseBlock'1 :: PegRt.RepArgTable peg's (
-{-# LINE 1071 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1085 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 2429 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2447 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'ProseLang :: PegRt.Table peg's ((
-{-# LINE 1076 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1090 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 2434 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2452 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'ProseParagraph :: PegRt.ArgTable peg's (
-{-# LINE 1079 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1093 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Int
-{-# LINE 2439 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2457 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 1079 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1093 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}()
-{-# LINE 2443 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2461 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'ProseParagraph'1 :: PegRt.RepArgTable peg's (
-{-# LINE 1079 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1093 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Int
-{-# LINE 2448 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2466 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'CodeBlock :: PegRt.ArgTable peg's (
-{-# LINE 1086 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1100 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 2453 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2471 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 1086 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1100 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 2457 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2475 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'CodeBlock'1 :: PegRt.RepArgTable peg's (
-{-# LINE 1086 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1100 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 2462 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2480 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )
   , peg'memo'Fence :: PegRt.Table peg's ((
-{-# LINE 1091 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1105 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 2467 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2485 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Lang :: PegRt.Table peg's ((
-{-# LINE 1094 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1108 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 2472 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2490 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'Lang'1 :: PegRt.RepTable peg's
   , peg'memo'CodeLine :: PegRt.Table peg's ((
-{-# LINE 1097 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1111 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 2478 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2496 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'CodeLine'1 :: PegRt.RepTable peg's
   , peg'memo'CodeClose :: PegRt.ArgTable peg's (
-{-# LINE 1100 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1114 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 2484 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2502 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) ((
-{-# LINE 1100 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1114 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 2488 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2506 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SkipBlock :: PegRt.Table peg's ((
-{-# LINE 1105 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1119 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 2493 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2511 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'Rest :: PegRt.Table peg's ((
-{-# LINE 1108 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1122 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 2498 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2516 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'Rest'1 :: PegRt.RepTable peg's
   , peg'memo'SkipParagraph :: PegRt.Table peg's ((
-{-# LINE 1111 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1125 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 2504 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2522 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SkipLine :: PegRt.Table peg's ((
-{-# LINE 1114 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1128 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 2509 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2527 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'SkipLine'1 :: PegRt.RepTable peg's
   , peg'memo'SkipAll :: PegRt.Table peg's ((
-{-# LINE 1117 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1131 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 2515 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2533 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'SkipAll'1 :: PegRt.RepTable peg's
   , peg'memo'SkipArgs :: PegRt.Table peg's ((
-{-# LINE 1120 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1134 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 2521 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2539 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SkipCallArgs :: PegRt.Table peg's ((
-{-# LINE 1126 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1140 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 2526 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2544 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SkippedCallArgs :: PegRt.Table peg's ((
-{-# LINE 1129 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1143 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 2531 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2549 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'SkippedCallArgs'1 :: PegRt.RepTable peg's
   , peg'memo'SkippedArgs :: PegRt.Table peg's ((
-{-# LINE 1132 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1146 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 2537 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2555 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'SkippedArgs'1 :: PegRt.RepTable peg's
   , peg'memo'SkipExpr :: PegRt.Table peg's ((
-{-# LINE 1135 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1149 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 2543 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2561 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SkippedExpr :: PegRt.Table peg's ((
-{-# LINE 1138 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1152 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 2548 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2566 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'SkippedExpr'1 :: PegRt.RepTable peg's
   , peg'memo'SkipReserved :: PegRt.Table peg's ((
-{-# LINE 1141 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1155 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 2554 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2572 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'memo'SkippedReserved :: PegRt.Table peg's ((
-{-# LINE 1148 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1162 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 2559 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2577 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'SkippedReserved'1 :: PegRt.RepTable peg's
   , peg'memo'ReservedBracketBody :: PegRt.Table peg's ((
-{-# LINE 1155 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1169 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}()
-{-# LINE 2565 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2583 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
   , peg'rep'ReservedBracketBody'1 :: PegRt.RepTable peg's
   , peg'rep'ReservedBracketBody'2 :: PegRt.RepTable peg's
   }
 
 peg'newStore :: (
-{-# LINE 84 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 1 #-}(Bool, Bool)
-{-# LINE 2574 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 91 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 1 #-}(Bool, Bool, Bool)
+{-# LINE 2592 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.ST peg's (Peg'Store peg's)
 peg'newStore peg'env =
-  Peg'Store peg'env PegPrelude.<$> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable
+  Peg'Store peg'env PegPrelude.<$> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable
 
 peg'rule'File :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 276 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 283 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 2582 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2600 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'File =
   PegRt.memo peg'memo'File "File"
@@ -2588,26 +2606,26 @@ peg'rule'File =
           ; (_, peg'k0) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; (_, peg'k4) <- (PegRt.optionalS) (PegRt.choice [do { (_, peg'k1) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.plain (PegRt.anyChar))
           ; (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'Blocks (
-{-# LINE 277 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 284 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-}declared _env
-{-# LINE 2594 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2612 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k2, peg'k3])
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 277 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 284 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 62 #-} () 
-{-# LINE 2603 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2621 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k4])
           }
       ]))
 
 peg'rule'BlankLines :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 279 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 286 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 2611 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2629 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BlankLines =
   PegRt.memo peg'memo'BlankLines "BlankLines"
@@ -2617,17 +2635,17 @@ peg'rule'BlankLines =
           ; (_, peg'k0) <- (PegRt.many1MemoS (PegRt.repSlot PegPrelude.. peg'rep'BlankLines'1) "BlankLines*1") (peg'rule'BlankLine)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 280 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 287 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-} () 
-{-# LINE 2623 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2641 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'BlankLine :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 282 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 289 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 2631 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2649 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BlankLine =
   PegRt.memo peg'memo'BlankLine "BlankLine"
@@ -2638,9 +2656,9 @@ peg'rule'BlankLine =
           ; (_, peg'k1) <- peg'rule'Nl
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 283 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 290 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-} () 
-{-# LINE 2644 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2662 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -2649,21 +2667,21 @@ peg'rule'BlankLine =
           ; (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.anyChar))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 284 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 291 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-} () 
-{-# LINE 2655 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2673 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k2, peg'k3])
           }
       ])
 
 peg'rule'Blocks :: (
-{-# LINE 286 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 293 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}Int
-{-# LINE 2663 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2681 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 286 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 293 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}()
-{-# LINE 2667 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2685 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Blocks ind =
   let peg'key = ind in
@@ -2672,44 +2690,44 @@ peg'rule'Blocks ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Block (
-{-# LINE 287 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 294 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}ind
-{-# LINE 2678 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2696 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k7) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Blocks'1) "Blocks*1") (PegRt.choice [do { (_, peg'k1) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; (_, peg'k5) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.choice [do { (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 287 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 294 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 41 #-}ind
-{-# LINE 2684 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2702 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'BlankLine)
           ; (_, peg'k4) <- PegRt.plain (PegRt.anyChar)
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k2, peg'k3, peg'k4])
           }])
           ; (_, peg'k6) <- PegRt.withCol (\_col -> peg'rule'Block (
-{-# LINE 287 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 294 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 66 #-}ind
-{-# LINE 2693 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2711 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k5, peg'k6])
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 287 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 294 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 74 #-} () 
-{-# LINE 2701 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2719 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k7])
           }
       ])
 
 peg'rule'Block :: (
-{-# LINE 289 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 296 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}Int
-{-# LINE 2709 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2727 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 289 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 296 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}()
-{-# LINE 2713 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2731 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Block ind =
   PegRt.memoArg peg'memo'Block "Block" ind
@@ -2717,119 +2735,119 @@ peg'rule'Block ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k16) <- PegRt.labeledS "block" (PegPrelude.Just (PegRt.voidS peg'rule'SkipBlock)) (PegRt.voidS (PegRt.choice [do { (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'BadIndent (
-{-# LINE 290 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 297 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}ind
-{-# LINE 2723 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2741 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k0)
           }, do { (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'OrphanDef (
-{-# LINE 291 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 298 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}ind
-{-# LINE 2729 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2747 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k1)
           }, do { (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'ReservedBlock (
-{-# LINE 292 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 299 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}ind
-{-# LINE 2735 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2753 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k2)
           }, do { (_, peg'k3) <- PegRt.withCol (\_col -> peg'rule'SeparatorLine (
-{-# LINE 293 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 300 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}ind
-{-# LINE 2741 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2759 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k3)
           }, do { (_, peg'k4) <- PegRt.withCol (\_col -> peg'rule'BlockGroup (
-{-# LINE 294 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 301 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}ind
-{-# LINE 2747 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2765 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k4)
           }, do { (_, peg'k5) <- PegRt.withCol (\_col -> peg'rule'Heading (
-{-# LINE 295 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 20 #-}ind
-{-# LINE 2753 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ))
-          ; PegPrelude.pure ((), peg'k5)
-          }, do { (_, peg'k6) <- PegRt.withCol (\_col -> peg'rule'BulletList (
-{-# LINE 296 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 23 #-}ind
-{-# LINE 2759 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ))
-          ; PegPrelude.pure ((), peg'k6)
-          }, do { (_, peg'k7) <- PegRt.withCol (\_col -> peg'rule'OrderedList (
-{-# LINE 297 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 24 #-}ind
-{-# LINE 2765 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ))
-          ; PegPrelude.pure ((), peg'k7)
-          }, do { (_, peg'k8) <- PegRt.withCol (\_col -> peg'rule'DefList (
-{-# LINE 298 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 302 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}ind
 {-# LINE 2771 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
+          ; PegPrelude.pure ((), peg'k5)
+          }, do { (_, peg'k6) <- PegRt.withCol (\_col -> peg'rule'BulletList (
+{-# LINE 303 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 23 #-}ind
+{-# LINE 2777 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ))
+          ; PegPrelude.pure ((), peg'k6)
+          }, do { (_, peg'k7) <- PegRt.withCol (\_col -> peg'rule'OrderedList (
+{-# LINE 304 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 24 #-}ind
+{-# LINE 2783 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ))
+          ; PegPrelude.pure ((), peg'k7)
+          }, do { (_, peg'k8) <- PegRt.withCol (\_col -> peg'rule'DefList (
+{-# LINE 305 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 20 #-}ind
+{-# LINE 2789 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ))
           ; PegPrelude.pure ((), peg'k8)
           }, do { (_, peg'k9) <- PegRt.withCol (\_col -> peg'rule'Table (
-{-# LINE 299 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 306 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}ind
-{-# LINE 2777 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2795 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k9)
           }, do { (_, peg'k10) <- PegRt.withCol (\_col -> peg'rule'Quote (
-{-# LINE 300 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 307 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}ind
-{-# LINE 2783 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2801 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k10)
           }, do { (_, peg'k11) <- PegRt.withCol (\_col -> peg'rule'ProseBlock (
-{-# LINE 301 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 308 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}ind
-{-# LINE 2789 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2807 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k11)
           }, do { (_, peg'k12) <- PegRt.withCol (\_col -> peg'rule'CodeBlock (
-{-# LINE 302 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 309 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}ind
-{-# LINE 2795 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2813 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k12)
           }, do { (_, peg'k13) <- PegRt.withCol (\_col -> peg'rule'DisplayMath (
-{-# LINE 303 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 310 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}ind
-{-# LINE 2801 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2819 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k13)
           }, do { (_, peg'k14) <- PegRt.withCol (\_col -> peg'rule'OpenDisplay (
-{-# LINE 304 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 311 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}ind
-{-# LINE 2807 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2825 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k14)
           }, do { (_, peg'k15) <- PegRt.withCol (\_col -> peg'rule'Paragraph (
-{-# LINE 305 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 312 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}ind
-{-# LINE 2813 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2831 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k15)
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 306 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 313 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-} () 
-{-# LINE 2821 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2839 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k16)
           }
       ])
 
 peg'rule'BadIndent :: (
-{-# LINE 313 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 320 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 2829 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2847 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 313 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 320 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 2833 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2851 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BadIndent ind =
   PegRt.memoArg peg'memo'BadIndent "BadIndent" ind
@@ -2837,40 +2855,40 @@ peg'rule'BadIndent ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 314 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 321 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}ind
-{-# LINE 2843 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2861 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.withCol (\_col -> peg'rule'Deeper (
-{-# LINE 314 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 321 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}ind
-{-# LINE 2848 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2866 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k4) <- PegRt.labeledS "indent" (PegPrelude.Just (PegRt.voidS peg'rule'SkipBlock)) (PegRt.voidS (PegRt.choice [do { (_, peg'k2) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 314 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 321 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-} False 
-{-# LINE 2853 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2871 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- PegRt.plain (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k2, peg'k3])
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 314 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 321 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 63 #-} () 
-{-# LINE 2862 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2880 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k4])
           }
       ])
 
 peg'rule'OrphanDef :: (
-{-# LINE 316 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 323 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 2870 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2888 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 316 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 323 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 2874 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2892 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'OrphanDef ind =
   PegRt.memoArg peg'memo'OrphanDef "OrphanDef" ind
@@ -2878,32 +2896,32 @@ peg'rule'OrphanDef ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 317 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 324 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}ind
-{-# LINE 2884 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2902 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.plain (PegRt.lit "=:" "'=:'"))
           ; (_, peg'k4) <- PegRt.labeledS "def_orphan" (PegPrelude.Just (PegRt.voidS peg'rule'SkipBlock)) (PegRt.voidS (PegRt.choice [do { (_, peg'k2) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 317 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 324 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} False 
-{-# LINE 2890 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2908 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- PegRt.plain (PegRt.lit "=:" "'=:'")
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k2, peg'k3])
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 317 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 324 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 59 #-} () 
-{-# LINE 2899 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2917 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k4])
           }
       ])
 
 peg'rule'ReservedBracket :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 322 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 329 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 2907 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2925 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ReservedBracket =
   PegRt.memo peg'memo'ReservedBracket "ReservedBracket"
@@ -2912,30 +2930,30 @@ peg'rule'ReservedBracket =
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.plain (PegRt.lit "[!" "'[!'"))
           ; (_, peg'k3) <- PegRt.labeledS "reserved" (PegPrelude.Just (PegRt.voidS peg'rule'SkipReserved)) (PegRt.voidS (PegRt.choice [do { (_, peg'k1) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 323 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 330 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-} False 
-{-# LINE 2918 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2936 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k2) <- PegRt.plain (PegRt.lit "[!" "'[!'")
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k2])
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 323 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 330 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 54 #-} () 
-{-# LINE 2927 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2945 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k3])
           }
       ])
 
 peg'rule'ReservedBlock :: (
-{-# LINE 325 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 332 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}Int
-{-# LINE 2935 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2953 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 325 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 332 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-}()
-{-# LINE 2939 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2957 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ReservedBlock ind =
   PegRt.memoArg peg'memo'ReservedBlock "ReservedBlock" ind
@@ -2943,36 +2961,36 @@ peg'rule'ReservedBlock ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 326 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 333 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}ind
-{-# LINE 2949 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2967 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.plain (PegRt.lit "@!" "'@!'"))
           ; (_, peg'k4) <- PegRt.labeledS "reserved" (PegPrelude.Just (PegRt.voidS peg'rule'SkipReserved)) (PegRt.voidS (PegRt.choice [do { (_, peg'k2) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 326 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 333 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 36 #-} False 
-{-# LINE 2955 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2973 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- PegRt.plain (PegRt.lit "@!" "'@!'")
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k2, peg'k3])
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 326 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 333 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 61 #-} () 
-{-# LINE 2964 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2982 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k4])
           }
       ])
 
 peg'rule'Ind :: (
-{-# LINE 330 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 337 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}Int
-{-# LINE 2972 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2990 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 330 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 337 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 2976 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 2994 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Ind n =
   PegRt.memoArg peg'memo'Ind "Ind" n
@@ -2980,38 +2998,38 @@ peg'rule'Ind n =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 331 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 338 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-} col n == 0 
-{-# LINE 2986 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3004 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 331 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 338 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-} () 
-{-# LINE 2992 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3010 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k1) <- PegRt.plain (PegRt.lit " " "' '")
           ; (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 332 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 339 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}n - 1
-{-# LINE 3001 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3019 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 332 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 339 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} () 
-{-# LINE 3007 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3025 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k1, peg'k2])
           }
       ]))
 
 peg'rule'Ws :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 334 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 341 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 7 #-}()
-{-# LINE 3015 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3033 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Ws =
   PegRt.memo peg'memo'Ws "Ws"
@@ -3021,17 +3039,17 @@ peg'rule'Ws =
           ; (_, peg'k0) <- (PegRt.many1S PegPrelude.. PegRt.iteration "Ws*1") (PegRt.plain (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]"))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 335 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 342 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-} () 
-{-# LINE 3027 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3045 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'Sp :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 337 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 344 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 7 #-}()
-{-# LINE 3035 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3053 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Sp =
   PegRt.memo peg'memo'Sp "Sp"
@@ -3041,17 +3059,17 @@ peg'rule'Sp =
           ; (_, peg'k0) <- (PegRt.optionalS) (peg'rule'Ws)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 338 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 345 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-} () 
-{-# LINE 3047 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3065 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ])
 
 peg'rule'Nl :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 341 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 348 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 7 #-}()
-{-# LINE 3055 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3073 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Nl =
   PegRt.memo peg'memo'Nl "Nl"
@@ -3061,9 +3079,9 @@ peg'rule'Nl =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "\r\n" "'\\r\\n'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 342 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 349 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-} () 
-{-# LINE 3067 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3085 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3071,17 +3089,17 @@ peg'rule'Nl =
           ; (_, peg'k1) <- PegRt.plain (PegRt.lit "\n" "'\\n'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 342 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 349 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-} () 
-{-# LINE 3077 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3095 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       ]))
 
 peg'rule'EOL :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 344 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 351 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 8 #-}()
-{-# LINE 3085 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3103 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'EOL =
   PegRt.memo peg'memo'EOL "EOL"
@@ -3096,17 +3114,17 @@ peg'rule'EOL =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 345 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 352 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-} () 
-{-# LINE 3102 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3120 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k3])
           }
       ])
 
 peg'rule'ParaEnd :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 348 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 355 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 3110 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3128 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ParaEnd =
   PegRt.memo peg'memo'ParaEnd "ParaEnd"
@@ -3121,9 +3139,9 @@ peg'rule'ParaEnd =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 349 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 356 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-} () 
-{-# LINE 3127 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3145 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k3])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3131,21 +3149,21 @@ peg'rule'ParaEnd =
           ; (_, peg'k4) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.anyChar))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 350 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 357 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-} () 
-{-# LINE 3137 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3155 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       ])
 
 peg'rule'BlockStart :: (
-{-# LINE 353 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 360 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 3145 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3163 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 353 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 360 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 3149 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3167 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BlockStart ind =
   PegRt.memoArg peg'memo'BlockStart "BlockStart" ind
@@ -3161,9 +3179,9 @@ peg'rule'BlockStart ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 354 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 361 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 35 #-} () 
-{-# LINE 3167 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3185 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k4])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3171,9 +3189,9 @@ peg'rule'BlockStart ind =
           ; (_, peg'k5) <- PegRt.plain (PegRt.lit "#" "'#'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 355 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 362 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-} () 
-{-# LINE 3177 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3195 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3182,9 +3200,9 @@ peg'rule'BlockStart ind =
           ; (_, peg'k7) <- PegRt.plain (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 356 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 363 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-} () 
-{-# LINE 3188 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3206 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k6, peg'k7])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3193,9 +3211,9 @@ peg'rule'BlockStart ind =
           ; (_, peg'k9) <- PegRt.plain (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 357 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 364 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-} () 
-{-# LINE 3199 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3217 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k8, peg'k9])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3204,9 +3222,9 @@ peg'rule'BlockStart ind =
           ; (_, peg'k11) <- PegRt.plain (PegRt.cls [(' ', ' '), ('\t', '\t'), (':', ':')] "[ \\t:]")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 358 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 365 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-} () 
-{-# LINE 3210 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3228 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k10, peg'k11])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3214,9 +3232,9 @@ peg'rule'BlockStart ind =
           ; (_, peg'k12) <- PegRt.plain (PegRt.lit "|" "'|'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 359 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 366 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-} () 
-{-# LINE 3220 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3238 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k12)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3224,9 +3242,9 @@ peg'rule'BlockStart ind =
           ; (_, peg'k13) <- PegRt.plain (PegRt.lit "```" "'```'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 360 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 367 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-} () 
-{-# LINE 3230 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3248 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k13)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3241,9 +3259,9 @@ peg'rule'BlockStart ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 361 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 368 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-} () 
-{-# LINE 3247 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3265 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k14, peg'k18])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3252,9 +3270,9 @@ peg'rule'BlockStart ind =
           ; (_, peg'k20) <- PegRt.plain (PegRt.cls [('a', 'z')] "[a-z]")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 362 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 369 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-} () 
-{-# LINE 3258 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3276 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k19, peg'k20])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3262,36 +3280,36 @@ peg'rule'BlockStart ind =
           ; (_, peg'k21) <- PegRt.plain (PegRt.lit "@!" "'@!'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 363 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 370 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-} () 
-{-# LINE 3268 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3286 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k21)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k22) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 364 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 371 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-} displays ind 
-{-# LINE 3276 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3294 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k23) <- peg'rule'DisplayStart
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 364 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 371 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 47 #-} () 
-{-# LINE 3283 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3301 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k22, peg'k23])
           }
       ])
 
 peg'rule'SeparatorLine :: (
-{-# LINE 368 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 375 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}Int
-{-# LINE 3291 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3309 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 368 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 375 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-}()
-{-# LINE 3295 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3313 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SeparatorLine ind =
   PegRt.memoArg peg'memo'SeparatorLine "SeparatorLine" ind
@@ -3299,29 +3317,29 @@ peg'rule'SeparatorLine ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 369 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 376 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}ind
-{-# LINE 3305 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3323 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- PegRt.plain (PegRt.lit "---" "'---'")
           ; (_, peg'k2) <- peg'rule'EOL
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 369 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 376 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-} () 
-{-# LINE 3313 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3331 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2])
           }
       ]))
 
 peg'rule'Heading :: (
-{-# LINE 371 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 378 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Int
-{-# LINE 3321 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3339 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 371 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 378 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}()
-{-# LINE 3325 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3343 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Heading ind =
   let peg'key = ind in
@@ -3330,35 +3348,35 @@ peg'rule'Heading ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 372 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 379 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}ind
-{-# LINE 3336 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3354 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'HashMark
           ; (_, peg'k6) <- PegRt.choice [do { (_, peg'k2) <- peg'rule'TooDeep
           ; PegPrelude.pure ((), peg'k2)
           }, do { (_, peg'k3) <- peg'rule'Ws
           ; (_, peg'k4) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Heading'1) "Heading*1") (PegRt.withCol (\_col -> peg'rule'HeadInline (
-{-# LINE 372 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 379 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 55 #-}ind
-{-# LINE 3345 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3363 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k5) <- peg'rule'EOL
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k3, peg'k4, peg'k5])
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 372 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 379 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 67 #-} () 
-{-# LINE 3354 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3372 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k6])
           }
       ]))
 
 peg'rule'TooDeep :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 374 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 381 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 3362 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3380 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'TooDeep =
   PegRt.memo peg'memo'TooDeep "TooDeep"
@@ -3367,30 +3385,30 @@ peg'rule'TooDeep =
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.plain (PegRt.lit "#" "'#'"))
           ; (_, peg'k3) <- PegRt.labeledS "heading_level" (PegPrelude.Just (PegRt.voidS peg'rule'SkipBlock)) (PegRt.voidS (PegRt.choice [do { (_, peg'k1) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 375 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 382 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-} False 
-{-# LINE 3373 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3391 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k2) <- PegRt.plain (PegRt.lit "#" "'#'")
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k2])
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 375 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 382 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 49 #-} () 
-{-# LINE 3382 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3400 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k3])
           }
       ])
 
 peg'rule'HeadInline :: (
-{-# LINE 377 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 384 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 3390 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3408 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 377 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 384 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 3394 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3412 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'HeadInline ind =
   PegRt.memoArg peg'memo'HeadInline "HeadInline" ind
@@ -3400,9 +3418,9 @@ peg'rule'HeadInline ind =
           ; (_, peg'k0) <- peg'rule'Escape
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 378 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 385 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 3406 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3424 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3410,9 +3428,9 @@ peg'rule'HeadInline ind =
           ; (_, peg'k1) <- peg'rule'ProofComment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 379 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 386 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-} () 
-{-# LINE 3416 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3434 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3420,9 +3438,9 @@ peg'rule'HeadInline ind =
           ; (_, peg'k2) <- peg'rule'Comment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 380 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 387 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} () 
-{-# LINE 3426 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3444 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3430,9 +3448,9 @@ peg'rule'HeadInline ind =
           ; (_, peg'k3) <- peg'rule'ExprCtx
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 381 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 388 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} () 
-{-# LINE 3436 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3454 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3440,23 +3458,23 @@ peg'rule'HeadInline ind =
           ; (_, peg'k4) <- peg'rule'ReservedBracket
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 382 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 389 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 3446 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3464 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k5) <- PegRt.withCol (\_col -> peg'rule'InlineCommand (
-{-# LINE 383 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 390 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-}ind
-{-# LINE 3454 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3472 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 383 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 390 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 35 #-} () 
-{-# LINE 3460 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3478 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3464,9 +3482,9 @@ peg'rule'HeadInline ind =
           ; (_, peg'k6) <- peg'rule'BadBracket
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 384 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 391 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-} () 
-{-# LINE 3470 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3488 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k6)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3474,31 +3492,31 @@ peg'rule'HeadInline ind =
           ; (_, peg'k7) <- peg'rule'BadBreak
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 385 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 392 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-} () 
-{-# LINE 3480 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3498 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k7)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k8) <- PegRt.withCol (\_col -> peg'rule'InlineText (
-{-# LINE 386 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 393 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}ind
-{-# LINE 3488 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3506 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 386 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 393 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 3494 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3512 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k8)
           }
       ])
 
 peg'rule'HashMark :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 388 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 395 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 3502 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3520 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'HashMark =
   PegRt.memo peg'memo'HashMark "HashMark"
@@ -3508,9 +3526,9 @@ peg'rule'HashMark =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "######" "'######'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 389 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 396 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 3514 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3532 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3518,9 +3536,9 @@ peg'rule'HashMark =
           ; (_, peg'k1) <- PegRt.plain (PegRt.lit "#####" "'#####'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 389 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 396 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 40 #-} () 
-{-# LINE 3524 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3542 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3528,9 +3546,9 @@ peg'rule'HashMark =
           ; (_, peg'k2) <- PegRt.plain (PegRt.lit "####" "'####'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 389 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 396 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 56 #-} () 
-{-# LINE 3534 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3552 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3538,9 +3556,9 @@ peg'rule'HashMark =
           ; (_, peg'k3) <- PegRt.plain (PegRt.lit "###" "'###'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 389 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 396 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 71 #-} () 
-{-# LINE 3544 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3562 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3548,9 +3566,9 @@ peg'rule'HashMark =
           ; (_, peg'k4) <- PegRt.plain (PegRt.lit "##" "'##'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 389 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 396 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 85 #-} () 
-{-# LINE 3554 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3572 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3558,21 +3576,21 @@ peg'rule'HashMark =
           ; (_, peg'k5) <- PegRt.plain (PegRt.lit "#" "'#'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 389 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 396 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 98 #-} () 
-{-# LINE 3564 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3582 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       ]))
 
 peg'rule'Paragraph :: (
-{-# LINE 393 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 400 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 3572 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3590 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 393 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 400 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 3576 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3594 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Paragraph ind =
   let peg'key = ind in
@@ -3581,20 +3599,20 @@ peg'rule'Paragraph ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 394 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 401 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}ind
-{-# LINE 3587 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3605 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]"))
           ; (_, peg'k2) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'BlockStart (
-{-# LINE 394 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 401 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 42 #-}ind
-{-# LINE 3593 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3611 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k3) <- (PegRt.many1MemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Paragraph'1) "Paragraph*1") (PegRt.withCol (\_col -> peg'rule'Inline (
-{-# LINE 394 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 401 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 54 #-}ind
-{-# LINE 3598 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3616 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k6) <- PegRt.choice [do { (_, peg'k4) <- peg'rule'Nl
           ; PegPrelude.pure ((), peg'k4)
@@ -3603,21 +3621,21 @@ peg'rule'Paragraph ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 394 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 401 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 71 #-} () 
-{-# LINE 3609 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3627 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k6])
           }
       ]))
 
 peg'rule'LineContinuation :: (
-{-# LINE 399 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 406 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}Int
-{-# LINE 3617 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3635 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 399 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 406 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-}()
-{-# LINE 3621 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3639 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'LineContinuation ind =
   PegRt.memoArg peg'memo'LineContinuation "LineContinuation" ind
@@ -3625,15 +3643,15 @@ peg'rule'LineContinuation ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 400 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 407 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} inQuote ind 
-{-# LINE 3631 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3649 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'Nl
           ; (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 400 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 407 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 45 #-}ind
-{-# LINE 3637 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3655 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- peg'rule'QuoteMark
           ; (_, peg'k4) <- peg'rule'Ws
@@ -3644,81 +3662,81 @@ peg'rule'LineContinuation ind =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 400 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 407 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 75 #-} () 
-{-# LINE 3650 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3668 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k4, peg'k7])
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k8) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 401 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 408 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} inProse ind 
-{-# LINE 3658 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3676 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k9) <- peg'rule'Nl
           ; (_, peg'k10) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'BlankLine)
           ; (_, peg'k11) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'CodeClose (
-{-# LINE 401 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 408 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 63 #-}ind
-{-# LINE 3665 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3683 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k12) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 401 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 408 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 72 #-}ind
-{-# LINE 3670 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3688 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 401 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 408 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 78 #-} () 
-{-# LINE 3676 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3694 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k8, peg'k9, peg'k10, peg'k11, peg'k12])
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k13) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 402 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 409 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} not (inQuote ind || inProse ind) 
-{-# LINE 3684 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3702 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k14) <- peg'rule'Nl
           ; (_, peg'k15) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'BlankLine)
           ; (_, peg'k16) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 402 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 409 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 77 #-}ind
-{-# LINE 3691 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3709 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k17) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'BlockStart (
-{-# LINE 402 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 409 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 94 #-}ind
-{-# LINE 3696 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3714 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k20) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.choice [do { (_, peg'k18) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 402 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 409 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 103 #-} inFence ind 
-{-# LINE 3701 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3719 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k19) <- peg'rule'DivLine
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k18, peg'k19])
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 402 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 409 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 128 #-} () 
-{-# LINE 3710 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3728 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k13, peg'k14, peg'k15, peg'k16, peg'k17, peg'k20])
           }
       ]))
 
 peg'rule'Inline :: (
-{-# LINE 404 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 411 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}Int
-{-# LINE 3718 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3736 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 404 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 411 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}()
-{-# LINE 3722 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3740 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Inline ind =
   PegRt.memoArg peg'memo'Inline "Inline" ind
@@ -3728,23 +3746,23 @@ peg'rule'Inline ind =
           ; (_, peg'k0) <- peg'rule'Escape
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 405 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 412 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-} () 
-{-# LINE 3734 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3752 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'HardBreak (
-{-# LINE 406 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 413 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}ind
-{-# LINE 3742 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3760 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 406 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 413 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-} () 
-{-# LINE 3748 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3766 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3752,9 +3770,9 @@ peg'rule'Inline ind =
           ; (_, peg'k2) <- peg'rule'ProofComment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 407 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 414 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-} () 
-{-# LINE 3758 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3776 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3762,9 +3780,9 @@ peg'rule'Inline ind =
           ; (_, peg'k3) <- peg'rule'Comment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 408 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 415 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-} () 
-{-# LINE 3768 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3786 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3772,9 +3790,9 @@ peg'rule'Inline ind =
           ; (_, peg'k4) <- peg'rule'ExprCtx
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 409 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 416 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-} () 
-{-# LINE 3778 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3796 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3782,23 +3800,23 @@ peg'rule'Inline ind =
           ; (_, peg'k5) <- peg'rule'ReservedBracket
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 410 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 417 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-} () 
-{-# LINE 3788 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3806 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k6) <- PegRt.withCol (\_col -> peg'rule'InlineCommand (
-{-# LINE 411 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 418 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}ind
-{-# LINE 3796 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3814 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 411 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 418 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-} () 
-{-# LINE 3802 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3820 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k6)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3806,9 +3824,9 @@ peg'rule'Inline ind =
           ; (_, peg'k7) <- peg'rule'BadBracket
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 412 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 419 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 3812 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3830 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k7)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -3816,49 +3834,49 @@ peg'rule'Inline ind =
           ; (_, peg'k8) <- peg'rule'BadBreak
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 413 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 420 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-} () 
-{-# LINE 3822 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3840 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k8)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k9) <- PegRt.withCol (\_col -> peg'rule'InlineText (
-{-# LINE 414 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 421 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}ind
-{-# LINE 3830 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3848 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 414 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 421 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-} () 
-{-# LINE 3836 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3854 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k9)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k10) <- PegRt.withCol (\_col -> peg'rule'LineContinuation (
-{-# LINE 415 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 422 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}ind
-{-# LINE 3844 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3862 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 415 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 422 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 34 #-} () 
-{-# LINE 3850 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3868 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k10)
           }
       ])
 
 peg'rule'InlineText :: (
-{-# LINE 417 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 424 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 3858 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3876 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 417 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 424 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 3862 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3880 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'InlineText ind =
   PegRt.memoArg peg'memo'InlineText "InlineText" ind
@@ -3866,29 +3884,29 @@ peg'rule'InlineText ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 418 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 425 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-} not (dollars ind) 
-{-# LINE 3872 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3890 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'Text
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 418 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 425 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 44 #-} () 
-{-# LINE 3879 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3897 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k2) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 419 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 426 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-} dollars ind 
-{-# LINE 3887 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3905 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k5) <- PegRt.choice [do { (_, peg'k3) <- PegRt.withCol (\_col -> peg'rule'DollarPart (
-{-# LINE 419 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 426 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 44 #-}ind
-{-# LINE 3892 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3910 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k3)
           }, do { (_, peg'k4) <- peg'rule'DollarText
@@ -3896,17 +3914,17 @@ peg'rule'InlineText ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 419 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 426 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 64 #-} () 
-{-# LINE 3902 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3920 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k2, peg'k5])
           }
       ])
 
 peg'rule'Text :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 421 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 428 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 3910 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3928 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Text =
   PegRt.memo peg'memo'Text "Text"
@@ -3921,17 +3939,17 @@ peg'rule'Text =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 422 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 429 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-} () 
-{-# LINE 3927 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3945 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       ]))
 
 peg'rule'DollarText :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 425 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 432 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 3935 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3953 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DollarText =
   PegRt.memo peg'memo'DollarText "DollarText"
@@ -3946,17 +3964,17 @@ peg'rule'DollarText =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 426 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 433 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 46 #-} () 
-{-# LINE 3952 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3970 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       ]))
 
 peg'rule'Escape :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 428 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 435 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 3960 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3978 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Escape =
   PegRt.memo peg'memo'Escape "Escape"
@@ -3968,21 +3986,21 @@ peg'rule'Escape =
           ; (_, peg'k2) <- PegRt.plain (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 429 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 436 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 3974 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 3992 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2])
           }
       ]))
 
 peg'rule'HardBreak :: (
-{-# LINE 434 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 441 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 3982 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4000 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 434 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 441 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 3986 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4004 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'HardBreak ind =
   PegRt.memoArg peg'memo'HardBreak "HardBreak" ind
@@ -3991,24 +4009,24 @@ peg'rule'HardBreak ind =
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- peg'rule'Backslash
           ; (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'LineContinuation (
-{-# LINE 435 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 442 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 41 #-}ind
-{-# LINE 3997 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4015 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k2) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.plain (PegRt.anyChar))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 435 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 442 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 50 #-} () 
-{-# LINE 4004 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4022 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2])
           }
       ]))
 
 peg'rule'Backslash :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 437 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 444 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 4012 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4030 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Backslash =
   PegRt.memo peg'memo'Backslash "Backslash"
@@ -4019,17 +4037,17 @@ peg'rule'Backslash =
           ; (_, peg'k1) <- (PegRt.plain PegPrelude.. PegRt.andP) (peg'rule'Nl)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 438 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 445 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} () 
-{-# LINE 4025 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4043 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       ]))
 
 peg'rule'BadBreak :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 442 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 449 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 4033 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4051 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BadBreak =
   PegRt.memo peg'memo'BadBreak "BadBreak"
@@ -4038,25 +4056,25 @@ peg'rule'BadBreak =
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "\\" "'\\\\'")
           ; (_, peg'k2) <- PegRt.labeledS "hard_break" (PegPrelude.Just (PegRt.voidS peg'rule'SkipLine)) (PegRt.voidS (PegRt.choice [do { (_, peg'k1) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 443 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 450 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-} False 
-{-# LINE 4044 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4062 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k1)
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 443 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 450 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 43 #-} () 
-{-# LINE 4052 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4070 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k2])
           }
       ])
 
 peg'rule'Comment :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 445 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 452 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 4060 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4078 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Comment =
   PegRt.memo peg'memo'Comment "Comment"
@@ -4074,17 +4092,17 @@ peg'rule'Comment =
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 446 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 453 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 59 #-} () 
-{-# LINE 4080 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4098 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k4, peg'k6])
           }
       ]))
 
 peg'rule'ProofComment :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 448 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 455 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 4088 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4106 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ProofComment =
   PegRt.memo peg'memo'ProofComment "ProofComment"
@@ -4102,21 +4120,21 @@ peg'rule'ProofComment =
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 449 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 456 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 65 #-} () 
-{-# LINE 4108 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4126 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k4, peg'k6])
           }
       ]))
 
 peg'rule'InlineCommand :: (
-{-# LINE 453 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 460 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}Int
-{-# LINE 4116 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4134 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 453 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 460 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-}()
-{-# LINE 4120 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4138 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'InlineCommand ind =
   PegRt.memoArg peg'memo'InlineCommand "InlineCommand" ind
@@ -4124,41 +4142,41 @@ peg'rule'InlineCommand ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'MathCommand (
-{-# LINE 454 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 461 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-}ind
-{-# LINE 4130 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4148 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 454 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 461 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 36 #-} () 
-{-# LINE 4136 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4154 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'NamedCommand (
-{-# LINE 455 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 462 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}ind
-{-# LINE 4144 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4162 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 455 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 462 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 37 #-} () 
-{-# LINE 4150 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4168 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       ]))
 
 peg'rule'NamedCommand :: (
-{-# LINE 457 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 464 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}Int
-{-# LINE 4158 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4176 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 457 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 464 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-}()
-{-# LINE 4162 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4180 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'NamedCommand ind =
   PegRt.memoArg peg'memo'NamedCommand "NamedCommand" ind
@@ -4173,18 +4191,18 @@ peg'rule'NamedCommand ind =
           ; PegRt.touch code
           ; (_, peg'k4) <- peg'rule'Ident
           ; (_, peg'k5) <- PegRt.withCol (\_col -> peg'rule'Arguments (
-{-# LINE 458 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 465 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 86 #-}symbols
-{-# LINE 4179 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4197 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 458 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 465 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 95 #-}delimiters ind
-{-# LINE 4183 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4201 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k6) <- (PegRt.optionalS) (PegRt.withCol (\_col -> peg'rule'ProseSlots (
-{-# LINE 458 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 465 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 122 #-}if code then undelimited ind else ind
-{-# LINE 4188 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4206 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k9) <- PegRt.labeledS "close" (PegPrelude.Just (PegRt.voidS peg'rule'SkipParagraph)) (PegRt.voidS (PegRt.choice [do { (_, peg'k7) <- peg'rule'Sp
           ; (_, peg'k8) <- peg'rule'RBr
@@ -4192,17 +4210,17 @@ peg'rule'NamedCommand ind =
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 458 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 465 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 178 #-} () 
-{-# LINE 4198 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4216 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k4, peg'k5, peg'k6, peg'k9])
           }
       ]))
 
 peg'rule'CodeCommand :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 461 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 468 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Bool
-{-# LINE 4206 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4224 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CodeCommand =
   PegRt.memo peg'memo'CodeCommand "CodeCommand"
@@ -4215,30 +4233,30 @@ peg'rule'CodeCommand =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 462 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 469 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 40 #-} True 
-{-# LINE 4221 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4239 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 462 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 469 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 51 #-} False 
-{-# LINE 4230 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4248 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [])
           }
       ]))
 
 peg'rule'MathCommand :: (
-{-# LINE 467 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 474 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 4238 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4256 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 467 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 474 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}()
-{-# LINE 4242 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4260 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'MathCommand ind =
   PegRt.memoArg peg'memo'MathCommand "MathCommand" ind
@@ -4256,9 +4274,9 @@ peg'rule'MathCommand ind =
           ; (_, peg'k7) <- peg'rule'Colon
           ; (_, peg'k8) <- peg'rule'Sp
           ; (_, peg'k9) <- PegRt.withCol (\_col -> peg'rule'MathBody (
-{-# LINE 468 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 475 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 74 #-}ind
-{-# LINE 4262 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4280 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k12) <- PegRt.labeledS "math_close" (PegPrelude.Just (PegRt.voidS peg'rule'SkipParagraph)) (PegRt.voidS (PegRt.choice [do { (_, peg'k10) <- peg'rule'Sp
           ; (_, peg'k11) <- peg'rule'RBr
@@ -4266,17 +4284,17 @@ peg'rule'MathCommand ind =
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 468 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 475 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 100 #-} () 
-{-# LINE 4272 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4290 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k5, peg'k6, peg'k7, peg'k8, peg'k9, peg'k12])
           }
       ]))
 
 peg'rule'MathHead :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 472 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 479 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 4280 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4298 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'MathHead =
   PegRt.memo peg'memo'MathHead "MathHead"
@@ -4292,17 +4310,17 @@ peg'rule'MathHead =
           ; (_, peg'k5) <- PegRt.plain (PegRt.lit ":" "':'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 473 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 480 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 46 #-} () 
-{-# LINE 4298 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4316 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k3, peg'k4, peg'k5])
           }
       ]))
 
 peg'rule'MathName :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 475 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 482 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 4306 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4324 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'MathName =
   PegRt.memo peg'memo'MathName "MathName"
@@ -4312,17 +4330,17 @@ peg'rule'MathName =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "math" "'math'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 476 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 483 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-} () 
-{-# LINE 4318 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4336 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'MathAlt :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 478 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 485 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 4326 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4344 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'MathAlt =
   PegRt.memo peg'memo'MathAlt "MathAlt"
@@ -4334,17 +4352,17 @@ peg'rule'MathAlt =
           ; (_, peg'k2) <- peg'rule'StringLit
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 479 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 486 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 37 #-} () 
-{-# LINE 4340 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4358 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2])
           }
       ]))
 
 peg'rule'MathAltKey :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 481 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 488 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 4348 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4366 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'MathAltKey =
   PegRt.memo peg'memo'MathAltKey "MathAltKey"
@@ -4354,21 +4372,21 @@ peg'rule'MathAltKey =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "alt" "'alt'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 482 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 489 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-} () 
-{-# LINE 4360 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4378 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'MathBody :: (
-{-# LINE 484 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 491 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 4368 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4386 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 484 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 491 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}()
-{-# LINE 4372 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4390 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'MathBody ind =
   let peg'key = ind in
@@ -4379,35 +4397,35 @@ peg'rule'MathBody ind =
           ; (_, peg'k3) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'MathBody'1) "MathBody*1") (PegRt.choice [do { (_, peg'k0) <- peg'rule'MathText
           ; PegPrelude.pure ((), peg'k0)
           }, do { (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'MathGroup (
-{-# LINE 485 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 492 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 35 #-}ind
-{-# LINE 4385 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4403 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k1)
           }, do { (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'LineContinuation (
-{-# LINE 485 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 492 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 59 #-}ind
-{-# LINE 4391 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4409 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k2)
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 485 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 492 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 67 #-} () 
-{-# LINE 4399 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4417 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       ]))
 
 peg'rule'MathGroup :: (
-{-# LINE 487 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 494 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 4407 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4425 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 487 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 494 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 4411 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4429 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'MathGroup ind =
   PegRt.memoArg peg'memo'MathGroup "MathGroup" ind
@@ -4416,24 +4434,24 @@ peg'rule'MathGroup ind =
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- peg'rule'MathOpen
           ; (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'MathBody (
-{-# LINE 488 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 495 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-}ind
-{-# LINE 4422 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4440 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k2) <- peg'rule'MathClose
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 488 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 495 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 48 #-} () 
-{-# LINE 4429 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4447 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2])
           }
       ]))
 
 peg'rule'MathText :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 492 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 499 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 4437 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4455 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'MathText =
   PegRt.memo peg'memo'MathText "MathText"
@@ -4453,17 +4471,17 @@ peg'rule'MathText =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 493 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 500 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 67 #-} () 
-{-# LINE 4459 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4477 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k7)
           }
       ]))
 
 peg'rule'MathOpen :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 495 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 502 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 4467 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4485 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'MathOpen =
   PegRt.memo peg'memo'MathOpen "MathOpen"
@@ -4473,17 +4491,17 @@ peg'rule'MathOpen =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "[" "'['")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 496 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 503 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-} () 
-{-# LINE 4479 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4497 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'MathClose :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 498 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 505 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 4487 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4505 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'MathClose =
   PegRt.memo peg'memo'MathClose "MathClose"
@@ -4494,21 +4512,21 @@ peg'rule'MathClose =
           ; (_, peg'k1) <- PegRt.plain (PegRt.lit "]" "']'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 499 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 506 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-} () 
-{-# LINE 4500 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4518 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       ]))
 
 peg'rule'DollarPart :: (
-{-# LINE 505 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 512 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 4508 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4526 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 505 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 512 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 4512 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4530 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DollarPart ind =
   PegRt.memoArg peg'memo'DollarPart "DollarPart" ind
@@ -4516,15 +4534,15 @@ peg'rule'DollarPart ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'DollarMath (
-{-# LINE 506 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 513 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}ind
-{-# LINE 4522 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4540 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 506 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 513 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 4528 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4546 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -4532,21 +4550,21 @@ peg'rule'DollarPart ind =
           ; (_, peg'k1) <- peg'rule'Dollar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 506 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 513 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 48 #-} () 
-{-# LINE 4538 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4556 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       ]))
 
 peg'rule'DollarMath :: (
-{-# LINE 508 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 515 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 4546 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4564 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 508 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 515 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 4550 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4568 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DollarMath ind =
   let peg'key = ind in
@@ -4559,9 +4577,9 @@ peg'rule'DollarMath ind =
           ; (_, peg'k4) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'DollarMath'1) "DollarMath*1") (PegRt.choice [do { (_, peg'k2) <- peg'rule'DollarTeX
           ; PegPrelude.pure ((), peg'k2)
           }, do { (_, peg'k3) <- PegRt.withCol (\_col -> peg'rule'LineContinuation (
-{-# LINE 509 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 516 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 55 #-}ind
-{-# LINE 4565 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4583 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k3)
           }])
@@ -4569,17 +4587,17 @@ peg'rule'DollarMath ind =
           ; (_, peg'k6) <- peg'rule'Dollar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 509 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 516 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 73 #-} () 
-{-# LINE 4575 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4593 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k4, peg'k5, peg'k6])
           }
       ]))
 
 peg'rule'Dollar :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 511 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 518 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 4583 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4601 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Dollar =
   PegRt.memo peg'memo'Dollar "Dollar"
@@ -4589,17 +4607,17 @@ peg'rule'Dollar =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "$" "'$'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 512 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 519 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-} () 
-{-# LINE 4595 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4613 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'DollarTeX :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 516 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 523 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 4603 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4621 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DollarTeX =
   PegRt.memo peg'memo'DollarTeX "DollarTeX"
@@ -4627,21 +4645,21 @@ peg'rule'DollarTeX =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 517 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 524 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 97 #-} () 
-{-# LINE 4633 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4651 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k13)
           }
       ]))
 
 peg'rule'Deeper :: (
-{-# LINE 521 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 528 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}Int
-{-# LINE 4641 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4659 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 521 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 528 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}()
-{-# LINE 4645 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4663 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Deeper ind =
   PegRt.memoArg peg'memo'Deeper "Deeper" ind
@@ -4649,9 +4667,9 @@ peg'rule'Deeper ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k2) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.choice [do { (_, peg'k0) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 522 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 529 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-} displays ind 
-{-# LINE 4655 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4673 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'DisplayStart
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k0, peg'k1])
@@ -4659,17 +4677,17 @@ peg'rule'Deeper ind =
           ; (_, peg'k3) <- PegRt.plain (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 522 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 529 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 52 #-} () 
-{-# LINE 4665 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4683 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k2, peg'k3])
           }
       ])
 
 peg'rule'Spaces :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 525 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 532 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}Int
-{-# LINE 4673 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4691 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Spaces =
   PegRt.memo peg'memo'Spaces "Spaces"
@@ -4681,9 +4699,9 @@ peg'rule'Spaces =
           ; PegRt.touch n
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 526 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 533 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-} n + 1 
-{-# LINE 4687 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4705 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -4691,21 +4709,21 @@ peg'rule'Spaces =
           ; (_, peg'k2) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.lit " " "' '"))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 526 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 533 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 42 #-} 0 
-{-# LINE 4697 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4715 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       ]))
 
 peg'rule'DisplayMath :: (
-{-# LINE 532 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 539 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 4705 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4723 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 532 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 539 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}()
-{-# LINE 4709 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4727 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DisplayMath ind =
   PegRt.memoArg peg'memo'DisplayMath "DisplayMath" ind
@@ -4713,39 +4731,39 @@ peg'rule'DisplayMath ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 533 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 540 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-} displays ind 
-{-# LINE 4719 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4737 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 533 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 540 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-}ind
-{-# LINE 4724 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4742 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (extra, peg'k2) <- PegRt.label "extra" (peg'rule'Spaces)
           ; PegRt.touch extra
           ; (_, peg'k3) <- PegRt.withCol (\_col -> peg'rule'DisplayBody (
-{-# LINE 533 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 540 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 68 #-}ind + extra
-{-# LINE 4731 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4749 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 533 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 540 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 82 #-} () 
-{-# LINE 4737 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4755 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3])
           }
       ]))
 
 peg'rule'DisplayBody :: (
-{-# LINE 535 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 542 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 4745 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4763 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 535 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 542 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}()
-{-# LINE 4749 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4767 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DisplayBody ind =
   let peg'key = ind in
@@ -4757,9 +4775,9 @@ peg'rule'DisplayBody ind =
           ; (_, peg'k1) <- peg'rule'Sp
           ; (_, peg'k2) <- peg'rule'Nl
           ; (_, peg'k7) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'DisplayBody'1) "DisplayBody*1") (PegRt.choice [do { (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'DisplayClose (
-{-# LINE 536 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 543 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 49 #-}ind
-{-# LINE 4763 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4781 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k4) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'BlankLine)
           ; (_, peg'k5) <- peg'rule'DisplayLine
@@ -4767,15 +4785,15 @@ peg'rule'DisplayBody ind =
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k3, peg'k4, peg'k5, peg'k6])
           }])
           ; (_, peg'k8) <- PegRt.withCol (\_col -> peg'rule'DisplayClose (
-{-# LINE 536 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 543 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 95 #-}ind
-{-# LINE 4773 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4791 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 536 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 543 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 101 #-} () 
-{-# LINE 4779 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4797 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k7, peg'k8])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -4785,21 +4803,21 @@ peg'rule'DisplayBody ind =
           ; (_, peg'k11) <- peg'rule'DisplayEnd
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 537 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 544 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 52 #-} () 
-{-# LINE 4791 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4809 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k9, peg'k10, peg'k11])
           }
       ])
 
 peg'rule'DisplayClose :: (
-{-# LINE 539 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 546 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}Int
-{-# LINE 4799 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4817 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 539 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 546 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-}()
-{-# LINE 4803 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4821 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DisplayClose ind =
   PegRt.memoArg peg'memo'DisplayClose "DisplayClose" ind
@@ -4807,24 +4825,24 @@ peg'rule'DisplayClose ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 540 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 547 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}ind
-{-# LINE 4813 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4831 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'DisplayEnd
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 540 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 547 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-} () 
-{-# LINE 4820 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4838 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       ]))
 
 peg'rule'DisplayEnd :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 542 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 549 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 4828 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4846 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DisplayEnd =
   PegRt.memo peg'memo'DisplayEnd "DisplayEnd"
@@ -4840,21 +4858,21 @@ peg'rule'DisplayEnd =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 543 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 550 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 41 #-} () 
-{-# LINE 4846 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4864 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k4])
           }
       ]))
 
 peg'rule'OpenDisplay :: (
-{-# LINE 545 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 552 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 4854 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4872 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 545 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 552 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}()
-{-# LINE 4858 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4876 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'OpenDisplay ind =
   PegRt.memoArg peg'memo'OpenDisplay "OpenDisplay" ind
@@ -4862,30 +4880,30 @@ peg'rule'OpenDisplay ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 546 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 553 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-} displays ind 
-{-# LINE 4868 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4886 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 546 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 553 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-}ind
-{-# LINE 4873 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4891 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k2) <- peg'rule'Spaces
           ; (_, peg'k3) <- peg'rule'DisplayEnd
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 546 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 553 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 62 #-} () 
-{-# LINE 4881 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4899 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3])
           }
       ]))
 
 peg'rule'DisplayStart :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 549 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 556 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 4889 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4907 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DisplayStart =
   PegRt.memo peg'memo'DisplayStart "DisplayStart"
@@ -4906,17 +4924,17 @@ peg'rule'DisplayStart =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 550 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 557 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 75 #-} () 
-{-# LINE 4912 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4930 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k4, peg'k5, peg'k8])
           }
       ])
 
 peg'rule'DisplayMark :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 552 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 559 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 4920 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4938 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DisplayMark =
   PegRt.memo peg'memo'DisplayMark "DisplayMark"
@@ -4926,17 +4944,17 @@ peg'rule'DisplayMark =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "$$" "'$$'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 553 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 560 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-} () 
-{-# LINE 4932 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4950 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'DisplayLine :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 555 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 562 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 4940 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4958 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DisplayLine =
   PegRt.memo peg'memo'DisplayLine "DisplayLine"
@@ -4949,17 +4967,17 @@ peg'rule'DisplayLine =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 556 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 563 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-} () 
-{-# LINE 4955 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4973 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       ]))
 
 peg'rule'DisplayTeX :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 558 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 565 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 4963 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 4981 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DisplayTeX =
   PegRt.memo peg'memo'DisplayTeX "DisplayTeX"
@@ -4979,17 +4997,17 @@ peg'rule'DisplayTeX =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 559 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 566 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 63 #-} () 
-{-# LINE 4985 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5003 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k7)
           }
       ]))
 
 peg'rule'LBr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 561 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 568 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 8 #-}()
-{-# LINE 4993 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5011 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'LBr =
   PegRt.memo peg'memo'LBr "LBr"
@@ -4999,17 +5017,17 @@ peg'rule'LBr =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "[" "'['")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 562 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 569 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-} () 
-{-# LINE 5005 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5023 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'BadBracket :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 564 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 571 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 5013 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5031 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BadBracket =
   PegRt.memo peg'memo'BadBracket "BadBracket"
@@ -5018,26 +5036,26 @@ peg'rule'BadBracket =
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- (PegRt.plain PegPrelude.. PegRt.andP) (peg'rule'LBr)
           ; (_, peg'k3) <- PegRt.labeledS "bracket" (PegPrelude.Just (PegRt.voidS peg'rule'SkipParagraph)) (PegRt.voidS (PegRt.choice [do { (_, peg'k1) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 565 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 572 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} False 
-{-# LINE 5024 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5042 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k2) <- peg'rule'LBr
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k2])
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 565 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 572 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 46 #-} () 
-{-# LINE 5033 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5051 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k3])
           }
       ])
 
 peg'rule'RBr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 567 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 574 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 8 #-}()
-{-# LINE 5041 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5059 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'RBr =
   PegRt.memo peg'memo'RBr "RBr"
@@ -5047,17 +5065,17 @@ peg'rule'RBr =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "]" "']'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 568 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 575 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-} () 
-{-# LINE 5053 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5071 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'Ident :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 572 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 579 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 5061 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5079 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Ident =
   PegRt.memo peg'memo'Ident "Ident"
@@ -5077,17 +5095,17 @@ peg'rule'Ident =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 573 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 580 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 67 #-} () 
-{-# LINE 5083 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5101 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k5, peg'k8])
           }
       ]))
 
 peg'rule'SymbolCommand :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 577 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 584 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Bool
-{-# LINE 5091 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5109 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SymbolCommand =
   PegRt.memo peg'memo'SymbolCommand "SymbolCommand"
@@ -5109,26 +5127,26 @@ peg'rule'SymbolCommand =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 578 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 585 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 75 #-} True 
-{-# LINE 5115 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5133 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k2, peg'k7])
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 579 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 586 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-} False 
-{-# LINE 5124 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5142 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [])
           }
       ])
 
 peg'rule'BlockSymbolCommand :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 582 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 589 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Bool
-{-# LINE 5132 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5150 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BlockSymbolCommand =
   PegRt.memo peg'memo'BlockSymbolCommand "BlockSymbolCommand"
@@ -5141,26 +5159,26 @@ peg'rule'BlockSymbolCommand =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 583 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 56 #-} True 
-{-# LINE 5147 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5165 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 583 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 67 #-} False 
-{-# LINE 5156 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5174 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [])
           }
       ])
 
 peg'rule'SymbolBlockName :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 585 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 592 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 5164 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5182 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SymbolBlockName =
   PegRt.memo peg'memo'SymbolBlockName "SymbolBlockName"
@@ -5180,25 +5198,25 @@ peg'rule'SymbolBlockName =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 586 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 593 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 80 #-} () 
-{-# LINE 5186 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5204 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       ])
 
 peg'rule'Arguments :: (
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}Bool
-{-# LINE 5194 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5212 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> (
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-}Int
-{-# LINE 5198 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5216 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 590 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 597 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 47 #-}()
-{-# LINE 5202 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5220 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Arguments allowSymbol ind =
   let peg'key = (allowSymbol, ind) in
@@ -5211,13 +5229,13 @@ peg'rule'Arguments allowSymbol ind =
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k0, peg'k1])
           }])
           ; (_, peg'k7) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Arguments'2) "Arguments*2") (PegRt.choice [do { (_, peg'k3) <- PegRt.withCol (\_col -> peg'rule'PosArg (
-{-# LINE 591 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 598 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-}allowSymbol
-{-# LINE 5217 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5235 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 591 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 598 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 52 #-}ind
-{-# LINE 5221 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5239 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k6) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Arguments'3) "Arguments*3") (PegRt.choice [do { (_, peg'k4) <- peg'rule'Sp
           ; (_, peg'k5) <- peg'rule'ArgComment
@@ -5227,9 +5245,9 @@ peg'rule'Arguments allowSymbol ind =
           }])
           ; (_, peg'k13) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Arguments'4) "Arguments*4") (PegRt.choice [do { (_, peg'k8) <- peg'rule'Sp
           ; (_, peg'k9) <- PegRt.withCol (\_col -> peg'rule'KwArg (
-{-# LINE 592 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 599 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}ind
-{-# LINE 5233 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5251 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k12) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Arguments'5) "Arguments*5") (PegRt.choice [do { (_, peg'k10) <- peg'rule'Sp
           ; (_, peg'k11) <- peg'rule'ArgComment
@@ -5238,29 +5256,29 @@ peg'rule'Arguments allowSymbol ind =
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k8, peg'k9, peg'k12])
           }])
           ; (_, peg'k15) <- PegRt.labeledS "arg_order" (PegPrelude.Just (PegRt.voidS peg'rule'SkipArgs)) (PegRt.voidS (PegRt.choice [do { (_, peg'k14) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'PosArg (
-{-# LINE 592 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 599 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 57 #-}allowSymbol
-{-# LINE 5244 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5262 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 592 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 599 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 70 #-}ind
-{-# LINE 5248 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5266 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; PegPrelude.pure ((), peg'k14)
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 592 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 599 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 87 #-} () 
-{-# LINE 5256 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5274 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k2, peg'k7, peg'k13, peg'k15])
           }
       ]))
 
 peg'rule'ArgComment :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 594 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 601 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 5264 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5282 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ArgComment =
   PegRt.memo peg'memo'ArgComment "ArgComment"
@@ -5270,9 +5288,9 @@ peg'rule'ArgComment =
           ; (_, peg'k0) <- peg'rule'ProofComment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 595 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 602 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-} () 
-{-# LINE 5276 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5294 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5280,25 +5298,25 @@ peg'rule'ArgComment =
           ; (_, peg'k1) <- peg'rule'Comment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 595 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 602 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 46 #-} () 
-{-# LINE 5286 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5304 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       ])
 
 peg'rule'PosArg :: (
-{-# LINE 599 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 606 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Bool
-{-# LINE 5294 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5312 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> (
-{-# LINE 599 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 606 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 36 #-}Int
-{-# LINE 5298 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5316 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 599 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 606 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 44 #-}()
-{-# LINE 5302 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5320 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'PosArg allowSymbol ind =
   PegRt.memoArg peg'memo'PosArg "PosArg" (allowSymbol, ind)
@@ -5306,26 +5324,26 @@ peg'rule'PosArg allowSymbol ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 600 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 607 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-} allowSymbol 
-{-# LINE 5312 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5330 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'Ws
           ; (_, peg'k2) <- (PegRt.plain PegPrelude.. PegRt.andP) (peg'rule'SymbolLit)
           ; (_, peg'k3) <- PegRt.withCol (\_col -> peg'rule'Argument (
-{-# LINE 600 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 607 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 51 #-}True
-{-# LINE 5319 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5337 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 600 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 607 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 57 #-}ind
-{-# LINE 5323 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5341 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 600 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 607 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 63 #-} () 
-{-# LINE 5329 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5347 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5340,9 +5358,9 @@ peg'rule'PosArg allowSymbol ind =
           ; (_, peg'k10) <- peg'rule'SplatArgument
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 601 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 608 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 53 #-} () 
-{-# LINE 5346 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5364 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k4, peg'k5, peg'k8, peg'k9, peg'k10])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5355,31 +5373,31 @@ peg'rule'PosArg allowSymbol ind =
           }])
           ; (_, peg'k16) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'Splat)
           ; (_, peg'k17) <- PegRt.withCol (\_col -> peg'rule'Argument (
-{-# LINE 602 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 609 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 47 #-}False
-{-# LINE 5361 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5379 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 602 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 609 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 54 #-}ind
-{-# LINE 5365 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5383 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 602 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 609 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 60 #-} () 
-{-# LINE 5371 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5389 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k11, peg'k12, peg'k15, peg'k16, peg'k17])
           }
       ])
 
 peg'rule'KwArg :: (
-{-# LINE 604 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 611 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}Int
-{-# LINE 5379 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5397 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 604 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 611 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}()
-{-# LINE 5383 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5401 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'KwArg ind =
   PegRt.memoArg peg'memo'KwArg "KwArg" ind
@@ -5387,15 +5405,15 @@ peg'rule'KwArg ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'KeywordArgument (
-{-# LINE 605 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 612 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}ind
-{-# LINE 5393 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5411 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 605 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 612 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 5399 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5417 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5404,25 +5422,25 @@ peg'rule'KwArg ind =
           ; (_, peg'k2) <- peg'rule'SplatArgument
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 606 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 613 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 5410 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5428 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k1, peg'k2])
           }
       ])
 
 peg'rule'Argument :: (
-{-# LINE 608 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 615 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}Bool
-{-# LINE 5418 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5436 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> (
-{-# LINE 608 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 615 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-}Int
-{-# LINE 5422 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5440 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 608 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 615 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 46 #-}()
-{-# LINE 5426 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5444 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Argument allowSymbol ind =
   PegRt.memoArg peg'memo'Argument "Argument" (allowSymbol, ind)
@@ -5430,31 +5448,31 @@ peg'rule'Argument allowSymbol ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'ArgValue (
-{-# LINE 609 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 616 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}allowSymbol
-{-# LINE 5436 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5454 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 609 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 616 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 35 #-}ind
-{-# LINE 5440 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5458 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 609 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 616 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 41 #-} () 
-{-# LINE 5446 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5464 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'KeywordArgument :: (
-{-# LINE 611 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 618 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}Int
-{-# LINE 5454 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5472 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 611 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 618 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-}()
-{-# LINE 5458 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5476 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'KeywordArgument ind =
   PegRt.memoArg peg'memo'KeywordArgument "KeywordArgument" ind
@@ -5464,27 +5482,27 @@ peg'rule'KeywordArgument ind =
           ; (_, peg'k0) <- peg'rule'Word
           ; (_, peg'k1) <- peg'rule'Eq
           ; (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'ArgValue (
-{-# LINE 612 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 619 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 37 #-}True
-{-# LINE 5470 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5488 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 612 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 619 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 43 #-}ind
-{-# LINE 5474 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5492 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 612 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 619 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 49 #-} () 
-{-# LINE 5480 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5498 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2])
           }
       ]))
 
 peg'rule'SplatArgument :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 614 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 621 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 5488 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5506 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SplatArgument =
   PegRt.memo peg'memo'SplatArgument "SplatArgument"
@@ -5498,17 +5516,17 @@ peg'rule'SplatArgument =
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 615 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 622 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 46 #-} () 
-{-# LINE 5504 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5522 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k3])
           }
       ]))
 
 peg'rule'Splat :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 617 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 624 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 5512 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5530 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Splat =
   PegRt.memo peg'memo'Splat "Splat"
@@ -5518,9 +5536,9 @@ peg'rule'Splat =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "**[" "'**['")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 618 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 625 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-} () 
-{-# LINE 5524 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5542 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5528,25 +5546,25 @@ peg'rule'Splat =
           ; (_, peg'k1) <- PegRt.plain (PegRt.lit "*[" "'*['")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 618 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 625 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-} () 
-{-# LINE 5534 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5552 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       ]))
 
 peg'rule'ArgValue :: (
-{-# LINE 620 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 627 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}Bool
-{-# LINE 5542 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5560 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> (
-{-# LINE 620 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 627 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-}Int
-{-# LINE 5546 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5564 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 620 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 627 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 46 #-}()
-{-# LINE 5550 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5568 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ArgValue allowSymbol ind =
   PegRt.memoArg peg'memo'ArgValue "ArgValue" (allowSymbol, ind)
@@ -5554,16 +5572,16 @@ peg'rule'ArgValue allowSymbol ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 621 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 628 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-} allowSymbol 
-{-# LINE 5560 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5578 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'SymbolLit
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 621 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 628 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 41 #-} () 
-{-# LINE 5567 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5585 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5571,9 +5589,9 @@ peg'rule'ArgValue allowSymbol ind =
           ; (_, peg'k2) <- peg'rule'StringLit
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 622 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 629 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} () 
-{-# LINE 5577 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5595 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5581,9 +5599,9 @@ peg'rule'ArgValue allowSymbol ind =
           ; (_, peg'k3) <- peg'rule'ExprCtx
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 623 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 630 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-} () 
-{-# LINE 5587 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5605 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5591,23 +5609,23 @@ peg'rule'ArgValue allowSymbol ind =
           ; (_, peg'k4) <- peg'rule'ReservedBracket
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 624 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 631 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-} () 
-{-# LINE 5597 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5615 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k5) <- PegRt.withCol (\_col -> peg'rule'InlineCommand (
-{-# LINE 625 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 632 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}ind
-{-# LINE 5605 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5623 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 625 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 632 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-} () 
-{-# LINE 5611 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5629 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5615,17 +5633,17 @@ peg'rule'ArgValue allowSymbol ind =
           ; (_, peg'k6) <- peg'rule'Word
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 626 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 633 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-} () 
-{-# LINE 5621 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5639 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k6)
           }
       ])
 
 peg'rule'Word :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 628 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 635 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 5629 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5647 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Word =
   PegRt.memo peg'memo'Word "Word"
@@ -5640,9 +5658,9 @@ peg'rule'Word =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 631 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 638 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 47 #-} () 
-{-# LINE 5646 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5664 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k4])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5654,17 +5672,17 @@ peg'rule'Word =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 632 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 639 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 42 #-} () 
-{-# LINE 5660 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5678 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k8)
           }
       ]))
 
 peg'rule'Eq :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 634 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 641 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 7 #-}()
-{-# LINE 5668 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5686 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Eq =
   PegRt.memo peg'memo'Eq "Eq"
@@ -5674,17 +5692,17 @@ peg'rule'Eq =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "=" "'='")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 635 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 642 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-} () 
-{-# LINE 5680 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5698 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'SymbolLit :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 637 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 644 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 5688 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5706 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SymbolLit =
   PegRt.memo peg'memo'SymbolLit "SymbolLit"
@@ -5700,54 +5718,115 @@ peg'rule'SymbolLit =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 638 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 645 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 59 #-} () 
-{-# LINE 5706 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5724 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k4])
           }
       ]))
 
 peg'rule'StringLit :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 640 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 647 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 5714 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5732 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'StringLit =
   PegRt.memo peg'memo'StringLit "StringLit"
     (PegRt.token syntaxKindStringLit (PegRt.choice
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
-          ; (_, peg'k0) <- PegRt.plain (PegRt.lit "\"" "'\"'")
-          ; (_, peg'k8) <- (PegRt.manyMemoS (PegRt.repSlot PegPrelude.. peg'rep'StringLit'1) "StringLit*1") (PegRt.choice [do { (_, peg'k1) <- PegRt.plain (PegRt.lit "\\" "'\\\\'")
-          ; (_, peg'k4) <- PegRt.choice [do { (_, peg'k2) <- PegRt.plain (PegRt.lit "\r\n" "'\\r\\n'")
-          ; PegPrelude.pure ((), peg'k2)
-          }, do { (_, peg'k3) <- PegRt.plain (PegRt.anyChar)
+          ; (_, peg'k0) <- PegRt.plain (PegRt.predicate (\_col -> 
+{-# LINE 648 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 16 #-} not (nested _env) 
+{-# LINE 5742 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ))
+          ; (_, peg'k1) <- PegRt.plain (PegRt.lit "\"" "'\"'")
+          ; (_, peg'k9) <- (PegRt.manyMemoS (PegRt.repSlot PegPrelude.. peg'rep'StringLit'1) "StringLit*1") (PegRt.choice [do { (_, peg'k2) <- PegRt.plain (PegRt.lit "\\" "'\\\\'")
+          ; (_, peg'k5) <- PegRt.choice [do { (_, peg'k3) <- PegRt.plain (PegRt.lit "\r\n" "'\\r\\n'")
           ; PegPrelude.pure ((), peg'k3)
+          }, do { (_, peg'k4) <- PegRt.plain (PegRt.anyChar)
+          ; PegPrelude.pure ((), peg'k4)
           }]
-          ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k4])
-          }, do { (_, peg'k5) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.cls [('"', '"'), ('\n', '\n')] "[\"\\n]"))
-          ; (_, peg'k6) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.lit "\r\n" "'\\r\\n'"))
-          ; (_, peg'k7) <- PegRt.plain (PegRt.anyChar)
-          ; PegPrelude.pure ((), PegPrelude.concat [peg'k5, peg'k6, peg'k7])
+          ; PegPrelude.pure ((), PegPrelude.concat [peg'k2, peg'k5])
+          }, do { (_, peg'k6) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.cls [('"', '"'), ('\n', '\n')] "[\"\\n]"))
+          ; (_, peg'k7) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.lit "\r\n" "'\\r\\n'"))
+          ; (_, peg'k8) <- PegRt.plain (PegRt.anyChar)
+          ; PegPrelude.pure ((), PegPrelude.concat [peg'k6, peg'k7, peg'k8])
           }])
-          ; (_, peg'k9) <- PegRt.plain (PegRt.lit "\"" "'\"'")
+          ; (_, peg'k10) <- PegRt.plain (PegRt.lit "\"" "'\"'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 641 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 63 #-} () 
-{-# LINE 5739 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), PegPrelude.concat [peg'k0, peg'k8, peg'k9])
+{-# LINE 648 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 86 #-} () 
+{-# LINE 5762 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), PegPrelude.concat [peg'k0, peg'k1, peg'k9, peg'k10])
+          }
+      , do { _env <- PegRt.askStore peg'env
+          ; peg'start <- PegRt.getOffset
+          ; (_, peg'k11) <- PegRt.plain (PegRt.predicate (\_col -> 
+{-# LINE 649 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 16 #-} nested _env 
+{-# LINE 5770 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ))
+          ; (_, peg'k12) <- PegRt.plain (PegRt.lit "\\\"" "'\\\\\"'")
+          ; (_, peg'k17) <- (PegRt.manyMemoS (PegRt.repSlot PegPrelude.. peg'rep'StringLit'2) "StringLit*2") (PegRt.choice [do { (_, peg'k13) <- PegRt.plain (PegRt.lit "\\\\" "'\\\\\\\\'")
+          ; (_, peg'k14) <- peg'rule'NestedChar
+          ; PegPrelude.pure ((), PegPrelude.concat [peg'k13, peg'k14])
+          }, do { (_, peg'k15) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.lit "\\\"" "'\\\\\"'"))
+          ; (_, peg'k16) <- peg'rule'NestedChar
+          ; PegPrelude.pure ((), PegPrelude.concat [peg'k15, peg'k16])
+          }])
+          ; (_, peg'k18) <- PegRt.plain (PegRt.lit "\\\"" "'\\\\\"'")
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure ((
+{-# LINE 649 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 85 #-} () 
+{-# LINE 5785 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), PegPrelude.concat [peg'k11, peg'k12, peg'k17, peg'k18])
+          }
+      ]))
+
+peg'rule'NestedChar :: PegRt.P (Peg'Store peg's) peg's ((
+{-# LINE 653 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 15 #-}()
+{-# LINE 5793 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), [PegRt.Child])
+peg'rule'NestedChar =
+  PegRt.memo peg'memo'NestedChar "NestedChar"
+    (PegRt.node syntaxKindNestedChar (PegRt.choice
+      [ do { _env <- PegRt.askStore peg'env
+          ; peg'start <- PegRt.getOffset
+          ; (_, peg'k0) <- PegRt.plain (PegRt.lit "\\" "'\\\\'")
+          ; (_, peg'k1) <- PegRt.plain (PegRt.anyChar)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure ((
+{-# LINE 654 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 23 #-} () 
+{-# LINE 5806 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), PegPrelude.concat [peg'k0, peg'k1])
+          }
+      , do { _env <- PegRt.askStore peg'env
+          ; peg'start <- PegRt.getOffset
+          ; (_, peg'k2) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.cls [('"', '"'), ('\\', '\\'), ('\n', '\n')] "[\"\\\\\\n]"))
+          ; (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.lit "\r\n" "'\\r\\n'"))
+          ; (_, peg'k4) <- PegRt.plain (PegRt.anyChar)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure ((
+{-# LINE 654 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 51 #-} () 
+{-# LINE 5818 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), PegPrelude.concat [peg'k2, peg'k3, peg'k4])
           }
       ]))
 
 peg'rule'ProseSlots :: (
-{-# LINE 643 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 656 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 5747 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5826 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 643 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 656 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 5751 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5830 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ProseSlots ind =
   let peg'key = ind in
@@ -5759,33 +5838,33 @@ peg'rule'ProseSlots ind =
           ; (_, peg'k1) <- peg'rule'Colon
           ; (_, peg'k2) <- peg'rule'Sp
           ; (_, peg'k3) <- PegRt.withCol (\_col -> peg'rule'ProseSlot (
-{-# LINE 644 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 657 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 37 #-}ind
-{-# LINE 5765 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5844 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k8) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'ProseSlots'1) "ProseSlots*1") (PegRt.choice [do { (_, peg'k4) <- peg'rule'Sp
           ; (_, peg'k5) <- peg'rule'Pipe
           ; (_, peg'k6) <- peg'rule'Sp
           ; (_, peg'k7) <- PegRt.withCol (\_col -> peg'rule'ProseSlot (
-{-# LINE 644 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 657 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 64 #-}ind
-{-# LINE 5773 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5852 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k4, peg'k5, peg'k6, peg'k7])
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 644 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 657 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 72 #-} () 
-{-# LINE 5781 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5860 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k8])
           }
       ]))
 
 peg'rule'Colon :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 646 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 659 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 5789 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5868 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Colon =
   PegRt.memo peg'memo'Colon "Colon"
@@ -5795,17 +5874,17 @@ peg'rule'Colon =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit ":" "':'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 647 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 660 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-} () 
-{-# LINE 5801 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5880 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'Pipe :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 649 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 662 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 5809 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5888 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Pipe =
   PegRt.memo peg'memo'Pipe "Pipe"
@@ -5815,21 +5894,21 @@ peg'rule'Pipe =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "|" "'|'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 650 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 663 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-} () 
-{-# LINE 5821 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5900 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'ProseSlot :: (
-{-# LINE 652 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 665 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 5829 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5908 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 652 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 665 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 5833 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5912 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ProseSlot ind =
   let peg'key = ind in
@@ -5838,27 +5917,27 @@ peg'rule'ProseSlot ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'ProseSlot'1) "ProseSlot*1") (PegRt.withCol (\_col -> peg'rule'SlotInline (
-{-# LINE 653 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 666 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}ind
-{-# LINE 5844 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5923 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 653 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 666 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 5850 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5929 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'SlotInline :: (
-{-# LINE 655 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 668 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 5858 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5937 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 655 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 668 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 5862 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5941 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SlotInline ind =
   PegRt.memoArg peg'memo'SlotInline "SlotInline" ind
@@ -5868,23 +5947,23 @@ peg'rule'SlotInline ind =
           ; (_, peg'k0) <- peg'rule'Escape
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 656 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 669 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 5874 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5953 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'HardBreak (
-{-# LINE 657 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 670 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}ind
-{-# LINE 5882 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5961 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 657 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 670 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-} () 
-{-# LINE 5888 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5967 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5892,9 +5971,9 @@ peg'rule'SlotInline ind =
           ; (_, peg'k2) <- peg'rule'ProofComment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 658 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 671 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-} () 
-{-# LINE 5898 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5977 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5902,9 +5981,9 @@ peg'rule'SlotInline ind =
           ; (_, peg'k3) <- peg'rule'Comment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 659 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 672 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} () 
-{-# LINE 5908 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5987 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5912,9 +5991,9 @@ peg'rule'SlotInline ind =
           ; (_, peg'k4) <- peg'rule'ExprCtx
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 660 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 673 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} () 
-{-# LINE 5918 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 5997 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5922,23 +6001,23 @@ peg'rule'SlotInline ind =
           ; (_, peg'k5) <- peg'rule'ReservedBracket
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 661 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 674 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 5928 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6007 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k6) <- PegRt.withCol (\_col -> peg'rule'InlineCommand (
-{-# LINE 662 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 675 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-}ind
-{-# LINE 5936 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6015 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 662 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 675 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 35 #-} () 
-{-# LINE 5942 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6021 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k6)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5946,9 +6025,9 @@ peg'rule'SlotInline ind =
           ; (_, peg'k7) <- peg'rule'BadBracket
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 663 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 676 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-} () 
-{-# LINE 5952 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6031 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k7)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -5956,37 +6035,37 @@ peg'rule'SlotInline ind =
           ; (_, peg'k8) <- peg'rule'BadBreak
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 664 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 677 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-} () 
-{-# LINE 5962 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6041 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k8)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k9) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 665 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 678 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-} not (dollars ind) 
-{-# LINE 5970 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6049 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k10) <- peg'rule'SlotText
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 665 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 678 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 48 #-} () 
-{-# LINE 5977 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6056 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k9, peg'k10])
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k11) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 666 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 679 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-} dollars ind 
-{-# LINE 5985 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6064 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k14) <- PegRt.choice [do { (_, peg'k12) <- PegRt.withCol (\_col -> peg'rule'DollarPart (
-{-# LINE 666 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 679 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 44 #-}ind
-{-# LINE 5990 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6069 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k12)
           }, do { (_, peg'k13) <- peg'rule'DollarSlotText
@@ -5994,31 +6073,31 @@ peg'rule'SlotInline ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 666 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 679 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 68 #-} () 
-{-# LINE 6000 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6079 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k11, peg'k14])
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k15) <- PegRt.withCol (\_col -> peg'rule'LineContinuation (
-{-# LINE 667 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 680 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-}ind
-{-# LINE 6008 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6087 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 667 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 680 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-} () 
-{-# LINE 6014 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6093 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k15)
           }
       ])
 
 peg'rule'SlotText :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 669 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 682 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 6022 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6101 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SlotText =
   PegRt.memo peg'memo'SlotText "SlotText"
@@ -6033,17 +6112,17 @@ peg'rule'SlotText =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 670 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 683 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 46 #-} () 
-{-# LINE 6039 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6118 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       ]))
 
 peg'rule'DollarSlotText :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 672 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 685 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}()
-{-# LINE 6047 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6126 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DollarSlotText =
   PegRt.memo peg'memo'DollarSlotText "DollarSlotText"
@@ -6058,17 +6137,17 @@ peg'rule'DollarSlotText =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 673 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 686 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 53 #-} () 
-{-# LINE 6064 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6143 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       ]))
 
 peg'rule'ExprCtx :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 677 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 690 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 6072 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6151 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ExprCtx =
   PegRt.memo peg'memo'ExprCtx "ExprCtx"
@@ -6082,17 +6161,17 @@ peg'rule'ExprCtx =
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 678 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 691 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 43 #-} () 
-{-# LINE 6088 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6167 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k3])
           }
       ]))
 
 peg'rule'ExprOpen :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 680 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 693 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 6096 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6175 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ExprOpen =
   PegRt.memo peg'memo'ExprOpen "ExprOpen"
@@ -6102,17 +6181,17 @@ peg'rule'ExprOpen =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "[=" "'[='")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 681 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 694 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-} () 
-{-# LINE 6108 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6187 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'ExprBody :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 683 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 696 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 6116 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6195 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ExprBody =
   PegRt.memo peg'memo'ExprBody "ExprBody"
@@ -6126,17 +6205,17 @@ peg'rule'ExprBody =
           ; (_, peg'k3) <- peg'rule'ES
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 684 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 697 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 6132 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6211 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k2, peg'k3])
           }
       ]))
 
 peg'rule'ES :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 686 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 699 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 7 #-}()
-{-# LINE 6140 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6219 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ES =
   PegRt.memo peg'memo'ES "ES"
@@ -6150,17 +6229,17 @@ peg'rule'ES =
           ; (_, peg'k3) <- (PegRt.optionalS) (peg'rule'Ws)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 687 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 700 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-} () 
-{-# LINE 6156 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6235 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k2, peg'k3])
           }
       ])
 
 peg'rule'ExprComment :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 689 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 702 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 6164 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6243 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ExprComment =
   PegRt.memo peg'memo'ExprComment "ExprComment"
@@ -6170,9 +6249,9 @@ peg'rule'ExprComment =
           ; (_, peg'k0) <- peg'rule'ProofComment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 690 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 703 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-} () 
-{-# LINE 6176 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6255 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6180,17 +6259,17 @@ peg'rule'ExprComment =
           ; (_, peg'k1) <- peg'rule'Comment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 690 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 703 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 47 #-} () 
-{-# LINE 6186 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6265 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       ])
 
 peg'rule'Expr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 692 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 705 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 6194 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6273 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Expr =
   PegRt.memo peg'memo'Expr "Expr"
@@ -6200,17 +6279,17 @@ peg'rule'Expr =
           ; (_, peg'k0) <- peg'rule'RangeExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 693 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 706 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-} () 
-{-# LINE 6206 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6285 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'RangeExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 703 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 716 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 6214 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6293 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'RangeExpr =
   PegRt.memo peg'memo'RangeExpr "RangeExpr"
@@ -6219,18 +6298,18 @@ peg'rule'RangeExpr =
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.plain (PegRt.lit "..." "'...'"))
           ; (_, peg'k3) <- PegRt.labeledS "range_end" (PegPrelude.Just (PegRt.voidS peg'rule'SkipExpr)) (PegRt.voidS (PegRt.choice [do { (_, peg'k1) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 704 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 717 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} False 
-{-# LINE 6225 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6304 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k2) <- PegRt.plain (PegRt.lit "..." "'...'")
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k2])
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 704 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 717 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 51 #-} () 
-{-# LINE 6234 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6313 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k3])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6238,9 +6317,9 @@ peg'rule'RangeExpr =
           ; (_, peg'k4) <- peg'rule'ReservedRange
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 705 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 718 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-} () 
-{-# LINE 6244 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6323 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6250,9 +6329,9 @@ peg'rule'RangeExpr =
           ; (_, peg'k7) <- peg'rule'ReservedRange
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 706 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 719 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 40 #-} () 
-{-# LINE 6256 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6335 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k5, peg'k6, peg'k7])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6272,9 +6351,9 @@ peg'rule'RangeExpr =
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 707 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 720 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 80 #-} () 
-{-# LINE 6278 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6357 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k8, peg'k9, peg'k10, peg'k11, peg'k13, peg'k17])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6282,17 +6361,17 @@ peg'rule'RangeExpr =
           ; (_, peg'k18) <- peg'rule'CompareExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 708 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 721 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-} () 
-{-# LINE 6288 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6367 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k18)
           }
       ]))
 
 peg'rule'ReservedRange :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 713 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 726 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 6296 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6375 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ReservedRange =
   PegRt.memo peg'memo'ReservedRange "ReservedRange"
@@ -6302,9 +6381,9 @@ peg'rule'ReservedRange =
           ; (_, peg'k0) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.lit "..." "'...'"))
           ; (_, peg'k1) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.plain (PegRt.lit ".." "'..'"))
           ; (_, peg'k4) <- PegRt.labeledS "reserved_range" (PegPrelude.Just (PegRt.voidS peg'rule'SkipReserved)) (PegRt.voidS (PegRt.choice [do { (_, peg'k2) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 714 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 727 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 34 #-} False 
-{-# LINE 6308 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6387 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- PegRt.plain (PegRt.lit ".." "'..'")
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k2, peg'k3])
@@ -6327,17 +6406,17 @@ peg'rule'ReservedRange =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 715 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 728 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 79 #-} () 
-{-# LINE 6333 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6412 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k4, peg'k7, peg'k15])
           }
       ])
 
 peg'rule'RangeOp :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 717 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 730 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 6341 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6420 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'RangeOp =
   PegRt.memo peg'memo'RangeOp "RangeOp"
@@ -6347,17 +6426,17 @@ peg'rule'RangeOp =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "..." "'...'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 718 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 731 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-} () 
-{-# LINE 6353 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6432 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'CompareExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 720 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 733 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 6361 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6440 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CompareExpr =
   PegRt.memo peg'memo'CompareExpr "CompareExpr"
@@ -6371,9 +6450,9 @@ peg'rule'CompareExpr =
           ; (_, peg'k4) <- peg'rule'AddExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 721 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 734 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 45 #-} () 
-{-# LINE 6377 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6456 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k4])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6381,17 +6460,17 @@ peg'rule'CompareExpr =
           ; (_, peg'k5) <- peg'rule'AddExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 722 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 735 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-} () 
-{-# LINE 6387 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6466 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       ]))
 
 peg'rule'CmpOp :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 724 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 737 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 6395 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6474 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CmpOp =
   PegRt.memo peg'memo'CmpOp "CmpOp"
@@ -6401,9 +6480,9 @@ peg'rule'CmpOp =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "==" "'=='")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 725 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 738 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-} () 
-{-# LINE 6407 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6486 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6411,9 +6490,9 @@ peg'rule'CmpOp =
           ; (_, peg'k1) <- PegRt.plain (PegRt.lit "!=" "'!='")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 725 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 738 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-} () 
-{-# LINE 6417 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6496 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6421,9 +6500,9 @@ peg'rule'CmpOp =
           ; (_, peg'k2) <- PegRt.plain (PegRt.lit "<=" "'<='")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 725 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 738 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 44 #-} () 
-{-# LINE 6427 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6506 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6431,9 +6510,9 @@ peg'rule'CmpOp =
           ; (_, peg'k3) <- PegRt.plain (PegRt.lit ">=" "'>='")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 725 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 738 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 58 #-} () 
-{-# LINE 6437 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6516 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6441,9 +6520,9 @@ peg'rule'CmpOp =
           ; (_, peg'k4) <- PegRt.plain (PegRt.lit "<" "'<'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 725 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 738 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 71 #-} () 
-{-# LINE 6447 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6526 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6451,17 +6530,17 @@ peg'rule'CmpOp =
           ; (_, peg'k5) <- PegRt.plain (PegRt.lit ">" "'>'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 725 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 738 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 84 #-} () 
-{-# LINE 6457 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6536 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       ]))
 
 peg'rule'AddExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 727 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 740 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 6465 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6544 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'AddExpr =
   PegRt.memoLR peg'memo'AddExpr "AddExpr"
@@ -6475,9 +6554,9 @@ peg'rule'AddExpr =
           ; (_, peg'k4) <- peg'rule'MulExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 728 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 741 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 41 #-} () 
-{-# LINE 6481 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6560 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k4])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6485,17 +6564,17 @@ peg'rule'AddExpr =
           ; (_, peg'k5) <- peg'rule'MulExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 729 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 742 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-} () 
-{-# LINE 6491 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6570 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       ]))
 
 peg'rule'AddOp :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 731 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 744 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 6499 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6578 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'AddOp =
   PegRt.memo peg'memo'AddOp "AddOp"
@@ -6505,9 +6584,9 @@ peg'rule'AddOp =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "+" "'+'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 732 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 745 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-} () 
-{-# LINE 6511 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6590 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6515,17 +6594,17 @@ peg'rule'AddOp =
           ; (_, peg'k1) <- PegRt.plain (PegRt.lit "-" "'-'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 732 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 745 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-} () 
-{-# LINE 6521 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6600 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       ]))
 
 peg'rule'MulExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 734 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 747 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 6529 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6608 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'MulExpr =
   PegRt.memoLR peg'memo'MulExpr "MulExpr"
@@ -6539,9 +6618,9 @@ peg'rule'MulExpr =
           ; (_, peg'k4) <- peg'rule'UnaryExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 735 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 748 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 43 #-} () 
-{-# LINE 6545 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6624 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k4])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6549,17 +6628,17 @@ peg'rule'MulExpr =
           ; (_, peg'k5) <- peg'rule'UnaryExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 736 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 749 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 6555 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6634 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       ]))
 
 peg'rule'MulOp :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 738 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 751 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 6563 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6642 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'MulOp =
   PegRt.memo peg'memo'MulOp "MulOp"
@@ -6570,9 +6649,9 @@ peg'rule'MulOp =
           ; (_, peg'k1) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.lit "*" "'*'"))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 739 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 752 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-} () 
-{-# LINE 6576 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6655 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6580,9 +6659,9 @@ peg'rule'MulOp =
           ; (_, peg'k2) <- PegRt.plain (PegRt.lit "/" "'/'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 739 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 752 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-} () 
-{-# LINE 6586 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6665 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6591,17 +6670,17 @@ peg'rule'MulOp =
           ; (_, peg'k4) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.lit "%" "'%'"))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 739 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 752 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 51 #-} () 
-{-# LINE 6597 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6676 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k3, peg'k4])
           }
       ]))
 
 peg'rule'UnaryExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 741 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 754 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 6605 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6684 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'UnaryExpr =
   PegRt.memo peg'memo'UnaryExpr "UnaryExpr"
@@ -6613,9 +6692,9 @@ peg'rule'UnaryExpr =
           ; (_, peg'k2) <- peg'rule'UnaryExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 742 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 755 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 34 #-} () 
-{-# LINE 6619 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6698 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6623,17 +6702,17 @@ peg'rule'UnaryExpr =
           ; (_, peg'k3) <- peg'rule'PowExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 743 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 756 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 6629 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6708 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       ]))
 
 peg'rule'NegOp :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 745 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 758 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 6637 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6716 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'NegOp =
   PegRt.memo peg'memo'NegOp "NegOp"
@@ -6643,17 +6722,17 @@ peg'rule'NegOp =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "-" "'-'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 746 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 759 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-} () 
-{-# LINE 6649 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6728 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'PowExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 748 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 761 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 6657 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6736 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'PowExpr =
   PegRt.memo peg'memo'PowExpr "PowExpr"
@@ -6667,9 +6746,9 @@ peg'rule'PowExpr =
           ; (_, peg'k4) <- peg'rule'UnaryExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 749 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 762 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 47 #-} () 
-{-# LINE 6673 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6752 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k4])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6677,17 +6756,17 @@ peg'rule'PowExpr =
           ; (_, peg'k5) <- peg'rule'PostfixExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 750 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 763 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-} () 
-{-# LINE 6683 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6762 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       ]))
 
 peg'rule'PowOp :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 752 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 765 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 6691 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6770 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'PowOp =
   PegRt.memo peg'memo'PowOp "PowOp"
@@ -6697,17 +6776,17 @@ peg'rule'PowOp =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "**" "'**'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 753 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 766 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-} () 
-{-# LINE 6703 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6782 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'PostfixExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 755 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 768 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 6711 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6790 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'PostfixExpr =
   PegRt.memo peg'memo'PostfixExpr "PostfixExpr"
@@ -6717,9 +6796,9 @@ peg'rule'PostfixExpr =
           ; (_, peg'k0) <- peg'rule'CallExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 756 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 769 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-} () 
-{-# LINE 6723 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6802 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6727,17 +6806,17 @@ peg'rule'PostfixExpr =
           ; (_, peg'k1) <- peg'rule'Primary
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 757 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 770 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-} () 
-{-# LINE 6733 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6812 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       ]))
 
 peg'rule'CallExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 759 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 772 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 6741 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6820 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CallExpr =
   PegRt.memo peg'memo'CallExpr "CallExpr"
@@ -6761,17 +6840,17 @@ peg'rule'CallExpr =
           ; (_, peg'k12) <- peg'rule'RParen
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 760 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 773 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 82 #-} () 
-{-# LINE 6767 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6846 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k5, peg'k6, peg'k7, peg'k8, peg'k11, peg'k12])
           }
       ]))
 
 peg'rule'CallArgs :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 765 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 778 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 6775 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6854 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CallArgs =
   PegRt.memo peg'memo'CallArgs "CallArgs"
@@ -6787,9 +6866,9 @@ peg'rule'CallArgs =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 766 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 779 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 52 #-} () 
-{-# LINE 6793 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6872 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k5])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6797,17 +6876,17 @@ peg'rule'CallArgs =
           ; (_, peg'k6) <- peg'rule'CallKwArgs
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 766 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 779 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 72 #-} () 
-{-# LINE 6803 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6882 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k6)
           }
       ]))
 
 peg'rule'CallPosArgs :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 768 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 781 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 6811 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6890 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CallPosArgs =
   PegRt.memo peg'memo'CallPosArgs "CallPosArgs"
@@ -6823,17 +6902,17 @@ peg'rule'CallPosArgs =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 769 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 782 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 54 #-} () 
-{-# LINE 6829 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6908 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k5])
           }
       ]))
 
 peg'rule'CallPosArg :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 771 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 784 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 6837 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6916 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CallPosArg =
   PegRt.memo peg'memo'CallPosArg "CallPosArg"
@@ -6844,17 +6923,17 @@ peg'rule'CallPosArg =
           ; (_, peg'k1) <- peg'rule'Expr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 772 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 785 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-} () 
-{-# LINE 6850 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6929 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       ]))
 
 peg'rule'CallKwArgs :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 776 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 789 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 6858 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6937 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CallKwArgs =
   PegRt.memo peg'memo'CallKwArgs "CallKwArgs"
@@ -6874,17 +6953,17 @@ peg'rule'CallKwArgs =
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 777 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 790 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 78 #-} () 
-{-# LINE 6880 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6959 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k5, peg'k6, peg'k8])
           }
       ]))
 
 peg'rule'CallKwArg :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 779 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 792 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 6888 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6967 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CallKwArg =
   PegRt.memo peg'memo'CallKwArg "CallKwArg"
@@ -6896,17 +6975,17 @@ peg'rule'CallKwArg =
           ; (_, peg'k2) <- peg'rule'Expr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 780 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 793 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 34 #-} () 
-{-# LINE 6902 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6981 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2])
           }
       ]))
 
 peg'rule'CallKwHead :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 782 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 795 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 6910 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 6989 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CallKwHead =
   PegRt.memo peg'memo'CallKwHead "CallKwHead"
@@ -6919,17 +6998,17 @@ peg'rule'CallKwHead =
           ; (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.lit "=" "'='"))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 783 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 796 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 37 #-} () 
-{-# LINE 6925 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7004 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3])
           }
       ]))
 
 peg'rule'Primary :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 785 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 798 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 6933 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7012 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Primary =
   PegRt.memo peg'memo'Primary "Primary"
@@ -6939,9 +7018,9 @@ peg'rule'Primary =
           ; (_, peg'k0) <- peg'rule'NumberLiteral
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 786 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 799 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-} () 
-{-# LINE 6945 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7024 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6949,9 +7028,9 @@ peg'rule'Primary =
           ; (_, peg'k1) <- peg'rule'StringLiteral
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 787 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 800 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-} () 
-{-# LINE 6955 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7034 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6959,9 +7038,9 @@ peg'rule'Primary =
           ; (_, peg'k2) <- peg'rule'SymbolLiteral
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 788 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 801 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-} () 
-{-# LINE 6965 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7044 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6969,9 +7048,9 @@ peg'rule'Primary =
           ; (_, peg'k3) <- peg'rule'KeywordLiteral
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 789 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 802 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-} () 
-{-# LINE 6975 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7054 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6979,9 +7058,9 @@ peg'rule'Primary =
           ; (_, peg'k4) <- peg'rule'ArrayExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 790 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 803 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 6985 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7064 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6989,9 +7068,9 @@ peg'rule'Primary =
           ; (_, peg'k5) <- peg'rule'HashExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 791 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 804 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-} () 
-{-# LINE 6995 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7074 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -6999,9 +7078,9 @@ peg'rule'Primary =
           ; (_, peg'k6) <- peg'rule'ParenExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 792 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 805 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 7005 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7084 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k6)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -7009,17 +7088,17 @@ peg'rule'Primary =
           ; (_, peg'k7) <- peg'rule'VarExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 793 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 806 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-} () 
-{-# LINE 7015 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7094 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k7)
           }
       ])
 
 peg'rule'NumberLiteral :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 795 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 808 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 7023 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7102 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'NumberLiteral =
   PegRt.memo peg'memo'NumberLiteral "NumberLiteral"
@@ -7029,17 +7108,17 @@ peg'rule'NumberLiteral =
           ; (_, peg'k0) <- peg'rule'Number
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 796 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 809 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-} () 
-{-# LINE 7035 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7114 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'Number :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 798 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 811 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 7043 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7122 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Number =
   PegRt.memo peg'memo'Number "Number"
@@ -7058,17 +7137,17 @@ peg'rule'Number =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 799 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 812 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 54 #-} () 
-{-# LINE 7064 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7143 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k3, peg'k7])
           }
       ]))
 
 peg'rule'SymbolLiteral :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 801 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 814 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 7072 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7151 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SymbolLiteral =
   PegRt.memo peg'memo'SymbolLiteral "SymbolLiteral"
@@ -7078,17 +7157,17 @@ peg'rule'SymbolLiteral =
           ; (_, peg'k0) <- peg'rule'SymbolLit
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 802 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 815 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-} () 
-{-# LINE 7084 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7163 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'StringLiteral :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 804 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 817 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 7092 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7171 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'StringLiteral =
   PegRt.memo peg'memo'StringLiteral "StringLiteral"
@@ -7098,17 +7177,17 @@ peg'rule'StringLiteral =
           ; (_, peg'k0) <- peg'rule'StringLit
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 805 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 818 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-} () 
-{-# LINE 7104 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7183 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'KeywordLiteral :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 807 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 820 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}()
-{-# LINE 7112 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7191 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'KeywordLiteral =
   PegRt.memo peg'memo'KeywordLiteral "KeywordLiteral"
@@ -7118,17 +7197,17 @@ peg'rule'KeywordLiteral =
           ; (_, peg'k0) <- peg'rule'Keyword
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 808 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 821 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-} () 
-{-# LINE 7124 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7203 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'Keyword :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 810 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 823 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 7132 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7211 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Keyword =
   PegRt.memo peg'memo'Keyword "Keyword"
@@ -7145,17 +7224,17 @@ peg'rule'Keyword =
           ; (_, peg'k4) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.cls [('a', 'z'), ('0', '9'), ('_', '_')] "[a-z0-9_]"))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 811 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 824 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 51 #-} () 
-{-# LINE 7151 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7230 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k3, peg'k4])
           }
       ]))
 
 peg'rule'VarExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 813 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 826 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 7159 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7238 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'VarExpr =
   PegRt.memo peg'memo'VarExpr "VarExpr"
@@ -7172,17 +7251,17 @@ peg'rule'VarExpr =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 814 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 827 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 55 #-} () 
-{-# LINE 7178 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7257 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k6])
           }
       ]))
 
 peg'rule'ExprIdent :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 816 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 829 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 7186 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7265 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ExprIdent =
   PegRt.memo peg'memo'ExprIdent "ExprIdent"
@@ -7193,17 +7272,17 @@ peg'rule'ExprIdent =
           ; (_, peg'k1) <- (PegRt.manyMemoS (PegRt.repSlot PegPrelude.. peg'rep'ExprIdent'1) "ExprIdent*1") (PegRt.plain (PegRt.cls [('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_')] "[a-zA-Z0-9_]"))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 817 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 830 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-} () 
-{-# LINE 7199 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7278 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       ]))
 
 peg'rule'Dot :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 819 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 832 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 8 #-}()
-{-# LINE 7207 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7286 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Dot =
   PegRt.memo peg'memo'Dot "Dot"
@@ -7213,17 +7292,17 @@ peg'rule'Dot =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "." "'.'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 820 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 833 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-} () 
-{-# LINE 7219 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7298 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'ArrayExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 822 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 835 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 7227 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7306 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ArrayExpr =
   PegRt.memo peg'memo'ArrayExpr "ArrayExpr"
@@ -7245,17 +7324,17 @@ peg'rule'ArrayExpr =
           ; (_, peg'k10) <- peg'rule'RBr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 823 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 836 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 57 #-} () 
-{-# LINE 7251 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7330 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k9, peg'k10])
           }
       ]))
 
 peg'rule'HashExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 825 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 838 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 7259 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7338 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'HashExpr =
   PegRt.memo peg'memo'HashExpr "HashExpr"
@@ -7277,17 +7356,17 @@ peg'rule'HashExpr =
           ; (_, peg'k10) <- peg'rule'RBrace
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 826 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 839 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 72 #-} () 
-{-# LINE 7283 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7362 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k9, peg'k10])
           }
       ]))
 
 peg'rule'HashEntry :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 828 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 841 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 7291 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7370 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'HashEntry =
   PegRt.memo peg'memo'HashEntry "HashEntry"
@@ -7305,17 +7384,17 @@ peg'rule'HashEntry =
           ; (_, peg'k6) <- peg'rule'Expr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 829 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 842 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 56 #-} () 
-{-# LINE 7311 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7390 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k2, peg'k3, peg'k4, peg'k5, peg'k6])
           }
       ]))
 
 peg'rule'ParenExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 831 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 844 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 7319 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7398 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ParenExpr =
   PegRt.memo peg'memo'ParenExpr "ParenExpr"
@@ -7329,17 +7408,17 @@ peg'rule'ParenExpr =
           ; (_, peg'k4) <- peg'rule'RParen
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 832 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 845 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 40 #-} () 
-{-# LINE 7335 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7414 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k4])
           }
       ]))
 
 peg'rule'Comma :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 834 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 847 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 7343 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7422 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Comma =
   PegRt.memo peg'memo'Comma "Comma"
@@ -7349,17 +7428,17 @@ peg'rule'Comma =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "," "','")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 835 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 848 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-} () 
-{-# LINE 7355 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7434 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'LBrace :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 837 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 850 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 7363 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7442 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'LBrace =
   PegRt.memo peg'memo'LBrace "LBrace"
@@ -7369,17 +7448,17 @@ peg'rule'LBrace =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "{" "'{'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 838 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 851 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-} () 
-{-# LINE 7375 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7454 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'RBrace :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 840 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 853 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 7383 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7462 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'RBrace =
   PegRt.memo peg'memo'RBrace "RBrace"
@@ -7389,17 +7468,17 @@ peg'rule'RBrace =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "}" "'}'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 841 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 854 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-} () 
-{-# LINE 7395 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7474 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'LParen :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 843 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 856 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 7403 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7482 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'LParen =
   PegRt.memo peg'memo'LParen "LParen"
@@ -7409,17 +7488,17 @@ peg'rule'LParen =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "(" "'('")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 844 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 857 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-} () 
-{-# LINE 7415 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7494 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'RParen :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 846 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 859 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 7423 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7502 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'RParen =
   PegRt.memo peg'memo'RParen "RParen"
@@ -7429,21 +7508,21 @@ peg'rule'RParen =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit ")" "')'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 847 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 860 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-} () 
-{-# LINE 7435 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7514 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'BlockGroup :: (
-{-# LINE 851 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 864 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 7443 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7522 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 851 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 864 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 7447 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7526 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BlockGroup ind =
   let peg'key = ind in
@@ -7452,27 +7531,27 @@ peg'rule'BlockGroup ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (cs, peg'k0) <- PegRt.label "cs" ((PegRt.many1MemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'BlockGroup'1) "BlockGroup*1") (PegRt.withCol (\_col -> peg'rule'BlockCommand (
-{-# LINE 858 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 871 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}ind
-{-# LINE 7458 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7537 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))))
           ; PegRt.touch cs
           ; (_, peg'k6) <- PegRt.choice [do { (_, peg'k1) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 858 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 871 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 40 #-} or (take 1 (reverse cs)) 
-{-# LINE 7464 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7543 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k1)
           }, do { (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'GroupBody (
-{-# LINE 858 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 871 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 80 #-}ind
-{-# LINE 7470 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7549 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k2)
           }, do { (_, peg'k5) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.choice [do { (_, peg'k3) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 858 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 871 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 93 #-}ind
-{-# LINE 7476 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7555 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k4) <- peg'rule'DivLine
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k3, peg'k4])
@@ -7481,21 +7560,21 @@ peg'rule'BlockGroup ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 858 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 871 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 109 #-} () 
-{-# LINE 7487 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7566 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k6])
           }
       ]))
 
 peg'rule'GroupBody :: (
-{-# LINE 860 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 873 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 7495 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7574 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 860 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 873 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 7499 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7578 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'GroupBody ind =
   PegRt.memoArg peg'memo'GroupBody "GroupBody" ind
@@ -7503,56 +7582,56 @@ peg'rule'GroupBody ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Div (
-{-# LINE 861 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 874 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}ind
-{-# LINE 7509 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7588 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 861 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 874 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} () 
-{-# LINE 7515 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7594 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k6) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.choice [do { (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 862 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 875 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}ind
-{-# LINE 7523 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7602 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k2) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'BlockCommandStart)
           ; (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'DivLine)
           ; (_, peg'k4) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'Deeper (
-{-# LINE 862 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 875 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 61 #-}ind
-{-# LINE 7530 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7609 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k5) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'BlankLine)
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k2, peg'k3, peg'k4, peg'k5])
           }])
           ; (_, peg'k7) <- PegRt.withCol (\_col -> peg'rule'AttributedBlock (
-{-# LINE 862 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 875 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 94 #-}ind
-{-# LINE 7538 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7617 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 862 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 875 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 100 #-} () 
-{-# LINE 7544 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7623 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k6, peg'k7])
           }
       ]))
 
 peg'rule'Div :: (
-{-# LINE 869 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 882 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}Int
-{-# LINE 7552 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7631 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 869 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 882 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 7556 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7635 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Div ind =
   PegRt.memoArg peg'memo'Div "Div" ind
@@ -7560,9 +7639,9 @@ peg'rule'Div ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 870 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 883 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}ind
-{-# LINE 7566 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7645 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'DivMark
           ; (_, peg'k2) <- peg'rule'Sp
@@ -7572,15 +7651,15 @@ peg'rule'Div ind =
           ; PegPrelude.pure ((), peg'k4)
           }]
           ; (_, peg'k6) <- PegRt.withCol (\_col -> peg'rule'DivBlocks (
-{-# LINE 870 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 883 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 48 #-}fenced ind
-{-# LINE 7578 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7657 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k15) <- PegRt.choice [do { (_, peg'k7) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; (_, peg'k8) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 870 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 883 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 77 #-}ind
-{-# LINE 7584 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7663 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k9) <- peg'rule'DivMark
           ; (_, peg'k10) <- peg'rule'Sp
@@ -7591,29 +7670,29 @@ peg'rule'Div ind =
           }]
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k7, peg'k8, peg'k9, peg'k10, peg'k13])
           }, do { (_, peg'k14) <- PegRt.withCol (\_col -> peg'rule'DivEnd (
-{-# LINE 870 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 883 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 112 #-}ind
-{-# LINE 7597 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7676 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k14)
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 870 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 883 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 119 #-} () 
-{-# LINE 7605 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7684 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k5, peg'k6, peg'k15])
           }
       ]))
 
 peg'rule'DivEnd :: (
-{-# LINE 873 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 886 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}Int
-{-# LINE 7613 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7692 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 873 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 886 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}()
-{-# LINE 7617 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7696 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DivEnd ind =
   PegRt.memoArg peg'memo'DivEnd "DivEnd" ind
@@ -7624,14 +7703,14 @@ peg'rule'DivEnd ind =
           ; (_, peg'k5) <- PegRt.choice [do { (_, peg'k1) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.anyChar))
           ; PegPrelude.pure ((), peg'k1)
           }, do { (_, peg'k4) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.choice [do { (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 874 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 887 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 37 #-}ind
-{-# LINE 7630 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7709 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'Deeper (
-{-# LINE 874 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 887 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 50 #-}ind
-{-# LINE 7635 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7714 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k2, peg'k3])
           }])
@@ -7641,21 +7720,21 @@ peg'rule'DivEnd ind =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 874 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 887 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 59 #-} () 
-{-# LINE 7647 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7726 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k6)
           }
       ]))
 
 peg'rule'DivBlocks :: (
-{-# LINE 876 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 889 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 7655 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7734 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 876 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 889 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 7659 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7738 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DivBlocks ind =
   let peg'key = ind in
@@ -7665,47 +7744,47 @@ peg'rule'DivBlocks ind =
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k10) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'DivBlocks'1) "DivBlocks*1") (PegRt.choice [do { (_, peg'k0) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.choice [do { (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 877 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 890 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-}ind
-{-# LINE 7671 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7750 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k2) <- peg'rule'DivLine
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k2])
           }])
           ; (_, peg'k8) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.choice [do { (_, peg'k4) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 877 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 890 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 53 #-}ind
-{-# LINE 7679 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7758 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k5) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'Deeper (
-{-# LINE 877 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 890 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 66 #-}ind
-{-# LINE 7684 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7763 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k6) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'BlankLine)
           ; (_, peg'k7) <- PegRt.plain (PegRt.anyChar)
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k4, peg'k5, peg'k6, peg'k7])
           }])
           ; (_, peg'k9) <- PegRt.withCol (\_col -> peg'rule'Block (
-{-# LINE 877 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 890 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 91 #-}ind
-{-# LINE 7693 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7772 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k0, peg'k3, peg'k8, peg'k9])
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 877 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 890 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 99 #-} () 
-{-# LINE 7701 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7780 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k10)
           }
       ]))
 
 peg'rule'DivLine :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 879 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 892 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 7709 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7788 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DivLine =
   PegRt.memo peg'memo'DivLine "DivLine"
@@ -7721,17 +7800,17 @@ peg'rule'DivLine =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 880 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 893 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 7727 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7806 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k4])
           }
       ]))
 
 peg'rule'DivMark :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 882 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 895 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 7735 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7814 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DivMark =
   PegRt.memo peg'memo'DivMark "DivMark"
@@ -7741,17 +7820,17 @@ peg'rule'DivMark =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit ":::" "':::'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 883 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 896 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-} () 
-{-# LINE 7747 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7826 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'BlockCommandStart :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 885 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 898 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}()
-{-# LINE 7755 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7834 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BlockCommandStart =
   PegRt.memo peg'memo'BlockCommandStart "BlockCommandStart"
@@ -7762,21 +7841,21 @@ peg'rule'BlockCommandStart =
           ; (_, peg'k1) <- PegRt.plain (PegRt.cls [('a', 'z')] "[a-z]")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 886 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 899 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-} () 
-{-# LINE 7768 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7847 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       ]))
 
 peg'rule'AttributedBlock :: (
-{-# LINE 888 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 901 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}Int
-{-# LINE 7776 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7855 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 888 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 901 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-}()
-{-# LINE 7780 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7859 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'AttributedBlock ind =
   PegRt.memoArg peg'memo'AttributedBlock "AttributedBlock" ind
@@ -7784,89 +7863,89 @@ peg'rule'AttributedBlock ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k11) <- PegRt.choice [do { (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Heading (
-{-# LINE 889 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 902 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-}ind
-{-# LINE 7790 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7869 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k0)
           }, do { (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'BulletList (
-{-# LINE 890 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 903 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-}ind
-{-# LINE 7796 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7875 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k1)
           }, do { (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'OrderedList (
-{-# LINE 891 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 904 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 34 #-}ind
-{-# LINE 7802 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7881 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k2)
           }, do { (_, peg'k3) <- PegRt.withCol (\_col -> peg'rule'DefList (
-{-# LINE 892 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 905 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-}ind
-{-# LINE 7808 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7887 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k3)
           }, do { (_, peg'k4) <- PegRt.withCol (\_col -> peg'rule'Table (
-{-# LINE 893 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 906 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}ind
-{-# LINE 7814 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7893 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k4)
           }, do { (_, peg'k5) <- PegRt.withCol (\_col -> peg'rule'Quote (
-{-# LINE 894 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 907 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}ind
-{-# LINE 7820 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7899 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k5)
           }, do { (_, peg'k6) <- PegRt.withCol (\_col -> peg'rule'ProseBlock (
-{-# LINE 895 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 908 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-}ind
-{-# LINE 7826 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7905 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k6)
           }, do { (_, peg'k7) <- PegRt.withCol (\_col -> peg'rule'CodeBlock (
-{-# LINE 896 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 909 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-}ind
-{-# LINE 7832 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7911 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k7)
           }, do { (_, peg'k8) <- PegRt.withCol (\_col -> peg'rule'DisplayMath (
-{-# LINE 897 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 910 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 34 #-}ind
-{-# LINE 7838 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7917 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k8)
           }, do { (_, peg'k9) <- PegRt.withCol (\_col -> peg'rule'OpenDisplay (
-{-# LINE 898 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 911 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 34 #-}ind
-{-# LINE 7844 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7923 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k9)
           }, do { (_, peg'k10) <- PegRt.withCol (\_col -> peg'rule'Paragraph (
-{-# LINE 899 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 912 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-}ind
-{-# LINE 7850 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7929 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k10)
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 900 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 913 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 7858 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7937 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k11)
           }
       ]))
 
 peg'rule'BlockCommand :: (
-{-# LINE 902 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 915 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}Int
-{-# LINE 7866 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7945 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 902 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 915 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-}Bool
-{-# LINE 7870 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7949 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BlockCommand ind =
   PegRt.memoArg peg'memo'BlockCommand "BlockCommand" ind
@@ -7874,9 +7953,9 @@ peg'rule'BlockCommand ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 903 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 916 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}ind
-{-# LINE 7880 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7959 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'At
           ; (_, peg'k2) <- peg'rule'SetIdent
@@ -7892,25 +7971,25 @@ peg'rule'BlockCommand ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 903 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 916 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 75 #-} False 
-{-# LINE 7898 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7977 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k4, peg'k5, peg'k6, peg'k7, peg'k10])
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k11) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 904 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 917 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}ind
-{-# LINE 7906 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7985 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k12) <- peg'rule'At
           ; (_, peg'k13) <- (PegRt.plain PegPrelude.. PegRt.andP) (peg'rule'LineTextName)
           ; (_, peg'k14) <- peg'rule'Ident
           ; (_, peg'k15) <- (PegRt.optionalS) (PegRt.withCol (\_col -> peg'rule'LineText (
-{-# LINE 904 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 917 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 58 #-}delimiters ind
-{-# LINE 7914 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 7993 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k16) <- peg'rule'Sp
           ; (_, peg'k19) <- PegRt.choice [do { (_, peg'k17) <- peg'rule'Nl
@@ -7919,44 +7998,44 @@ peg'rule'BlockCommand ind =
           ; PegPrelude.pure ((), peg'k18)
           }]
           ; (b, peg'k20) <- PegRt.label "b" ((PegRt.optionalS) (PegRt.withCol (\_col -> peg'rule'CommandBody (
-{-# LINE 904 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 917 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 102 #-}ind
-{-# LINE 7925 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8004 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))))
           ; PegRt.touch b
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 904 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 917 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 109 #-} maybe False (const True) b 
-{-# LINE 7932 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8011 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k11, peg'k12, peg'k13, peg'k14, peg'k15, peg'k16, peg'k19, peg'k20])
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k21) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 905 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 918 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}ind
-{-# LINE 7940 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8019 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k22) <- peg'rule'At
           ; (symbols, peg'k23) <- PegRt.label "symbols" (peg'rule'BlockSymbolCommand)
           ; PegRt.touch symbols
           ; (_, peg'k24) <- peg'rule'Ident
           ; (_, peg'k25) <- PegRt.withCol (\_col -> peg'rule'Arguments (
-{-# LINE 905 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 918 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 72 #-}symbols
-{-# LINE 7949 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8028 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 905 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 918 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 81 #-}delimiters ind
-{-# LINE 7953 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8032 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k29) <- (PegRt.optionalS) (PegRt.choice [do { (_, peg'k26) <- peg'rule'Sp
           ; (_, peg'k27) <- peg'rule'Colon
           ; (_, peg'k28) <- PegRt.withCol (\_col -> peg'rule'BlockProse (
-{-# LINE 905 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 918 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 118 #-}ind
-{-# LINE 7960 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8039 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k26, peg'k27, peg'k28])
           }])
@@ -7967,28 +8046,28 @@ peg'rule'BlockCommand ind =
           ; PegPrelude.pure ((), peg'k32)
           }]
           ; (b, peg'k34) <- PegRt.label "b" ((PegRt.optionalS) (PegRt.withCol (\_col -> peg'rule'CommandBody (
-{-# LINE 905 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 918 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 152 #-}ind
-{-# LINE 7973 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8052 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))))
           ; PegRt.touch b
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 905 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 918 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 159 #-} maybe False (const True) b 
-{-# LINE 7980 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8059 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k21, peg'k22, peg'k23, peg'k24, peg'k25, peg'k29, peg'k30, peg'k33, peg'k34])
           }
       ]))
 
 peg'rule'BlockProse :: (
-{-# LINE 907 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 920 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 7988 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8067 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 907 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 920 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 7992 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8071 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BlockProse ind =
   let peg'key = ind in
@@ -7998,15 +8077,15 @@ peg'rule'BlockProse ind =
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- peg'rule'Ws
           ; (_, peg'k1) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'BlockProse'1) "BlockProse*1") (PegRt.withCol (\_col -> peg'rule'HeadInline (
-{-# LINE 908 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 921 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-}ind
-{-# LINE 8004 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8083 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 908 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 921 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 36 #-} () 
-{-# LINE 8010 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8089 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -8021,17 +8100,17 @@ peg'rule'BlockProse ind =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 909 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 922 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 8027 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8106 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k6)
           }
       ]))
 
 peg'rule'At :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 911 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 924 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 7 #-}()
-{-# LINE 8035 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8114 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'At =
   PegRt.memo peg'memo'At "At"
@@ -8041,17 +8120,17 @@ peg'rule'At =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "@" "'@'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 912 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 925 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-} () 
-{-# LINE 8047 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8126 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'SetIdent :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 914 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 927 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 8055 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8134 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SetIdent =
   PegRt.memo peg'memo'SetIdent "SetIdent"
@@ -8062,17 +8141,17 @@ peg'rule'SetIdent =
           ; (_, peg'k1) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.cls [('a', 'z'), ('0', '9'), ('-', '-')] "[a-z0-9\\-]"))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 915 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 928 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 8068 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8147 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       ]))
 
 peg'rule'SetName :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 917 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 930 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 8076 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8155 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SetName =
   PegRt.memo peg'memo'SetName "SetName"
@@ -8082,17 +8161,17 @@ peg'rule'SetName =
           ; (_, peg'k0) <- peg'rule'ExprIdent
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 918 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 931 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 8088 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8167 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'LineTextName :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 925 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 939 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 8096 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8175 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'LineTextName =
   PegRt.memo peg'memo'LineTextName "LineTextName"
@@ -8107,21 +8186,21 @@ peg'rule'LineTextName =
           ; (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.cls [('a', 'z'), ('0', '9'), ('.', '.'), ('-', '-')] "[a-z0-9.\\-]"))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 926 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 940 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 57 #-} () 
-{-# LINE 8113 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8192 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k2, peg'k3])
           }
       ]))
 
 peg'rule'LineText :: (
-{-# LINE 928 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 942 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 8121 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8200 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 928 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 942 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}()
-{-# LINE 8125 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8204 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'LineText ind =
   let peg'key = ind in
@@ -8133,9 +8212,9 @@ peg'rule'LineText ind =
           ; (_, peg'k3) <- PegRt.choice [do { (_, peg'k1) <- peg'rule'LineTextQuoted
           ; PegPrelude.pure ((), peg'k1)
           }, do { (_, peg'k2) <- (PegRt.many1MemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'LineText'2) "LineText*2") (PegRt.withCol (\_col -> peg'rule'LineTextPart (
-{-# LINE 929 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 943 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 48 #-}ind
-{-# LINE 8139 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8218 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; PegPrelude.pure ((), peg'k2)
           }]
@@ -8143,48 +8222,53 @@ peg'rule'LineText ind =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 929 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 943 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 58 #-} () 
-{-# LINE 8149 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8228 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       ]))
 
 peg'rule'LineTextQuoted :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 931 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 945 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}()
-{-# LINE 8157 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8236 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'LineTextQuoted =
   PegRt.memo peg'memo'LineTextQuoted "LineTextQuoted"
     (PegRt.node syntaxKindLineTextQuoted (PegRt.choice
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
-          ; (_, peg'k0) <- peg'rule'StringLit
-          ; (_, peg'k4) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.choice [do { (_, peg'k1) <- PegRt.plain (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
-          ; PegPrelude.pure ((), peg'k1)
-          }, do { (_, peg'k2) <- peg'rule'Nl
+          ; (_, peg'k0) <- PegRt.plain (PegRt.predicate (\_col -> 
+{-# LINE 946 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 21 #-} not (nested _env) 
+{-# LINE 8246 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ))
+          ; (_, peg'k1) <- peg'rule'StringLit
+          ; (_, peg'k5) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.choice [do { (_, peg'k2) <- PegRt.plain (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
           ; PegPrelude.pure ((), peg'k2)
-          }, do { (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.anyChar))
+          }, do { (_, peg'k3) <- peg'rule'Nl
           ; PegPrelude.pure ((), peg'k3)
+          }, do { (_, peg'k4) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.anyChar))
+          ; PegPrelude.pure ((), peg'k4)
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 932 "modules/golem-parser/grammar/Golem.hpeg" #-}
- {-# COLUMN 49 #-} () 
-{-# LINE 8176 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
-    ), PegPrelude.concat [peg'k0, peg'k4])
+{-# LINE 946 "modules/golem-parser/grammar/Golem.hpeg" #-}
+ {-# COLUMN 72 #-} () 
+{-# LINE 8260 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+    ), PegPrelude.concat [peg'k0, peg'k1, peg'k5])
           }
       ]))
 
 peg'rule'LineTextPart :: (
-{-# LINE 934 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 948 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}Int
-{-# LINE 8184 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8268 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 934 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 948 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-}()
-{-# LINE 8188 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8272 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'LineTextPart ind =
   PegRt.memoArg peg'memo'LineTextPart "LineTextPart" ind
@@ -8194,9 +8278,9 @@ peg'rule'LineTextPart ind =
           ; (_, peg'k0) <- peg'rule'ProofComment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 935 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 949 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-} () 
-{-# LINE 8200 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8284 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -8204,35 +8288,35 @@ peg'rule'LineTextPart ind =
           ; (_, peg'k1) <- peg'rule'Comment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 936 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 950 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-} () 
-{-# LINE 8210 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8294 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'LineTextArgument (
-{-# LINE 937 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 951 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 34 #-}ind
-{-# LINE 8218 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8302 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 937 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 951 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 40 #-} () 
-{-# LINE 8224 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8308 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       ]))
 
 peg'rule'LineTextArgument :: (
-{-# LINE 939 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 953 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}Int
-{-# LINE 8232 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8316 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 939 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 953 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-}()
-{-# LINE 8236 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8320 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'LineTextArgument ind =
   PegRt.memoArg peg'memo'LineTextArgument "LineTextArgument" ind
@@ -8242,9 +8326,9 @@ peg'rule'LineTextArgument ind =
           ; (_, peg'k0) <- peg'rule'ExprCtx
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 940 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 954 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-} () 
-{-# LINE 8248 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8332 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -8252,23 +8336,23 @@ peg'rule'LineTextArgument ind =
           ; (_, peg'k1) <- peg'rule'ReservedBracket
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 941 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 955 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-} () 
-{-# LINE 8258 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8342 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'InlineCommand (
-{-# LINE 942 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 956 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 35 #-}ind
-{-# LINE 8266 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8350 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 942 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 956 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 41 #-} () 
-{-# LINE 8272 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8356 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -8276,9 +8360,9 @@ peg'rule'LineTextArgument ind =
           ; (_, peg'k3) <- peg'rule'BadBracket
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 943 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 957 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-} () 
-{-# LINE 8282 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8366 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -8286,37 +8370,37 @@ peg'rule'LineTextArgument ind =
           ; (_, peg'k4) <- peg'rule'Escape
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 944 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 958 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-} () 
-{-# LINE 8292 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8376 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k5) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 945 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 959 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} not (dollars ind) 
-{-# LINE 8300 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8384 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k6) <- peg'rule'LineTextWord
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 945 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 959 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 58 #-} () 
-{-# LINE 8307 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8391 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k5, peg'k6])
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k7) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 946 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 960 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} dollars ind 
-{-# LINE 8315 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8399 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k10) <- PegRt.choice [do { (_, peg'k8) <- PegRt.withCol (\_col -> peg'rule'DollarPart (
-{-# LINE 946 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 960 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 50 #-}ind
-{-# LINE 8320 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8404 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k8)
           }, do { (_, peg'k9) <- peg'rule'DollarWord
@@ -8324,17 +8408,17 @@ peg'rule'LineTextArgument ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 946 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 960 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 70 #-} () 
-{-# LINE 8330 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8414 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k7, peg'k10])
           }
       ]))
 
 peg'rule'LineTextWord :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 948 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 962 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 8338 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8422 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'LineTextWord =
   PegRt.memo peg'memo'LineTextWord "LineTextWord"
@@ -8348,17 +8432,17 @@ peg'rule'LineTextWord =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 949 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 963 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 42 #-} () 
-{-# LINE 8354 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8438 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       ]))
 
 peg'rule'DollarWord :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 951 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 965 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 8362 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8446 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DollarWord =
   PegRt.memo peg'memo'DollarWord "DollarWord"
@@ -8372,21 +8456,21 @@ peg'rule'DollarWord =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 952 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 966 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 41 #-} () 
-{-# LINE 8378 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8462 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       ]))
 
 peg'rule'CommandBody :: (
-{-# LINE 954 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 968 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 8386 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8470 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 954 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 968 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}()
-{-# LINE 8390 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8474 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CommandBody ind =
   PegRt.memoArg peg'memo'CommandBody "CommandBody" ind
@@ -8394,41 +8478,41 @@ peg'rule'CommandBody ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k4) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.choice [do { (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 955 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 969 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}deeper ind
-{-# LINE 8400 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8484 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'Deeper (
-{-# LINE 955 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 969 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 41 #-}ind
-{-# LINE 8405 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8489 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k2) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'BlankLine)
           ; (_, peg'k3) <- PegRt.plain (PegRt.anyChar)
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3])
           }])
           ; (_, peg'k5) <- PegRt.withCol (\_col -> peg'rule'Blocks (
-{-# LINE 955 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 969 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 67 #-}deeper ind
-{-# LINE 8414 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8498 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 955 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 969 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 80 #-} () 
-{-# LINE 8420 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8504 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k4, peg'k5])
           }
       ]))
 
 peg'rule'BulletList :: (
-{-# LINE 959 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 973 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 8428 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8512 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 959 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 973 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 8432 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8516 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BulletList ind =
   let peg'key = ind in
@@ -8437,43 +8521,43 @@ peg'rule'BulletList ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'ListItem (
-{-# LINE 960 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 974 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}ind
-{-# LINE 8443 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8527 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 960 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 974 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-}0
-{-# LINE 8447 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8531 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'BulletList'1) "BulletList*1") (PegRt.choice [do { (_, peg'k1) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'ListItem (
-{-# LINE 960 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 974 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 54 #-}ind
-{-# LINE 8453 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8537 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 960 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 974 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 59 #-}0
-{-# LINE 8457 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8541 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k2])
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 960 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 974 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 65 #-} () 
-{-# LINE 8465 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8549 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k3])
           }
       ]))
 
 peg'rule'OrderedList :: (
-{-# LINE 962 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 976 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}Int
-{-# LINE 8473 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8557 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 962 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 976 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}()
-{-# LINE 8477 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8561 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'OrderedList ind =
   let peg'key = ind in
@@ -8482,47 +8566,47 @@ peg'rule'OrderedList ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'ListItem (
-{-# LINE 963 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 977 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}ind
-{-# LINE 8488 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8572 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 963 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 977 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 30 #-}1
-{-# LINE 8492 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8576 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'OrderedList'1) "OrderedList*1") (PegRt.choice [do { (_, peg'k1) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'ListItem (
-{-# LINE 963 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 977 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 55 #-}ind
-{-# LINE 8498 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8582 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 963 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 977 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 60 #-}1
-{-# LINE 8502 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8586 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k2])
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 963 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 977 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 66 #-} () 
-{-# LINE 8510 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8594 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k3])
           }
       ]))
 
 peg'rule'ListItem :: (
-{-# LINE 965 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 979 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 8518 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8602 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> (
-{-# LINE 965 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 979 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-}Int
-{-# LINE 8522 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8606 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 965 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 979 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 41 #-}()
-{-# LINE 8526 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8610 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ListItem ind ordered =
   let peg'key = (ind, ordered) in
@@ -8531,20 +8615,20 @@ peg'rule'ListItem ind ordered =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 966 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 980 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}ind
-{-# LINE 8537 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8621 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'ListMark (
-{-# LINE 966 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 980 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}ordered
-{-# LINE 8542 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8626 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k2) <- peg'rule'Ws
           ; (_, peg'k3) <- (PegRt.many1MemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'ListItem'1) "ListItem*1") (PegRt.withCol (\_col -> peg'rule'Inline (
-{-# LINE 966 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 980 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 50 #-}deeper ind
-{-# LINE 8548 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8632 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k6) <- PegRt.choice [do { (_, peg'k4) <- peg'rule'Nl
           ; PegPrelude.pure ((), peg'k4)
@@ -8552,27 +8636,27 @@ peg'rule'ListItem ind ordered =
           ; PegPrelude.pure ((), peg'k5)
           }]
           ; (_, peg'k7) <- PegRt.withCol (\_col -> peg'rule'ItemTail (
-{-# LINE 966 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 980 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 82 #-}deeper ind
-{-# LINE 8558 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8642 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 966 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 980 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 95 #-} () 
-{-# LINE 8564 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8648 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k6, peg'k7])
           }
       ]))
 
 peg'rule'ListMark :: (
-{-# LINE 968 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 982 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}Int
-{-# LINE 8572 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8656 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 968 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 982 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-}()
-{-# LINE 8576 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8660 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ListMark ordered =
   PegRt.memoArg peg'memo'ListMark "ListMark" ordered
@@ -8580,39 +8664,39 @@ peg'rule'ListMark ordered =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 969 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 983 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-} ordered == 0 
-{-# LINE 8586 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8670 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'BulletMark
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 969 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 983 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 43 #-} () 
-{-# LINE 8593 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8677 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1])
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k2) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 970 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 984 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-} ordered == 1 
-{-# LINE 8601 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8685 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- peg'rule'OrderedMark
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 970 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 984 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 44 #-} () 
-{-# LINE 8608 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8692 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k2, peg'k3])
           }
       ]))
 
 peg'rule'BulletMark :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 972 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 986 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 8616 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8700 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'BulletMark =
   PegRt.memo peg'memo'BulletMark "BulletMark"
@@ -8622,17 +8706,17 @@ peg'rule'BulletMark =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "-" "'-'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 973 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 987 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-} () 
-{-# LINE 8628 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8712 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'OrderedMark :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 975 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 989 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 8636 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8720 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'OrderedMark =
   PegRt.memo peg'memo'OrderedMark "OrderedMark"
@@ -8642,21 +8726,21 @@ peg'rule'OrderedMark =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "+" "'+'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 976 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 990 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-} () 
-{-# LINE 8648 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8732 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'ItemTail :: (
-{-# LINE 978 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 992 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 8656 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8740 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 978 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 992 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}()
-{-# LINE 8660 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8744 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ItemTail ind =
   let peg'key = ind in
@@ -8666,43 +8750,43 @@ peg'rule'ItemTail ind =
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k7) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'ItemTail'1) "ItemTail*1") (PegRt.choice [do { (_, peg'k0) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; (_, peg'k5) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.choice [do { (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 979 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 993 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-}ind
-{-# LINE 8672 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8756 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k2) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'Deeper (
-{-# LINE 979 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 993 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 45 #-}ind
-{-# LINE 8677 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8761 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'BlankLine)
           ; (_, peg'k4) <- PegRt.plain (PegRt.anyChar)
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k2, peg'k3, peg'k4])
           }])
           ; (_, peg'k6) <- PegRt.withCol (\_col -> peg'rule'Block (
-{-# LINE 979 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 993 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 70 #-}ind
-{-# LINE 8686 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8770 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k0, peg'k5, peg'k6])
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 979 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 993 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 78 #-} () 
-{-# LINE 8694 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8778 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k7)
           }
       ])
 
 peg'rule'DefList :: (
-{-# LINE 983 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 997 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Int
-{-# LINE 8702 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8786 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 983 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 997 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}()
-{-# LINE 8706 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8790 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DefList ind =
   let peg'key = ind in
@@ -8711,44 +8795,44 @@ peg'rule'DefList ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'DefGroup (
-{-# LINE 984 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 998 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}ind
-{-# LINE 8717 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8801 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k7) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'DefList'1) "DefList*1") (PegRt.choice [do { (_, peg'k1) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; (_, peg'k5) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.choice [do { (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 984 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 998 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 45 #-}ind
-{-# LINE 8723 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8807 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- PegRt.plain (PegRt.lit "=" "'='")
           ; (_, peg'k4) <- PegRt.plain (PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]")
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k2, peg'k3, peg'k4])
           }])
           ; (_, peg'k6) <- PegRt.withCol (\_col -> peg'rule'DefGroup (
-{-# LINE 984 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 998 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 70 #-}ind
-{-# LINE 8732 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8816 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k1, peg'k5, peg'k6])
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 984 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 998 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 78 #-} () 
-{-# LINE 8740 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8824 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k7])
           }
       ]))
 
 peg'rule'DefGroup :: (
-{-# LINE 986 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1000 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 8748 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8832 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 986 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1000 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}()
-{-# LINE 8752 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8836 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DefGroup ind =
   let peg'key = ind in
@@ -8757,45 +8841,45 @@ peg'rule'DefGroup ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- (PegRt.many1MemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'DefGroup'1) "DefGroup*1") (PegRt.withCol (\_col -> peg'rule'DefTerm (
-{-# LINE 987 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1001 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}ind
-{-# LINE 8763 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8847 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'DefBody (
-{-# LINE 987 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1001 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 35 #-}ind
-{-# LINE 8768 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8852 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k5) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'DefGroup'2) "DefGroup*2") (PegRt.choice [do { (_, peg'k2) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; (_, peg'k3) <- PegRt.withCol (\_col -> peg'rule'DefNew (
-{-# LINE 987 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1001 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 60 #-}ind
-{-# LINE 8774 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8858 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k4) <- PegRt.withCol (\_col -> peg'rule'DefBody (
-{-# LINE 987 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1001 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 73 #-}ind
-{-# LINE 8779 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8863 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k2, peg'k3, peg'k4])
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 987 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1001 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 81 #-} () 
-{-# LINE 8787 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8871 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k5])
           }
       ]))
 
 peg'rule'DefTerm :: (
-{-# LINE 989 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1003 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Int
-{-# LINE 8795 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8879 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 989 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1003 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}()
-{-# LINE 8799 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8883 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DefTerm ind =
   let peg'key = ind in
@@ -8804,16 +8888,16 @@ peg'rule'DefTerm ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 990 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1004 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}ind
-{-# LINE 8810 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8894 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'TermMark
           ; (_, peg'k2) <- peg'rule'Ws
           ; (_, peg'k3) <- (PegRt.many1MemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'DefTerm'1) "DefTerm*1") (PegRt.withCol (\_col -> peg'rule'HeadInline (
-{-# LINE 990 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1004 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 44 #-}deeper ind
-{-# LINE 8817 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8901 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k6) <- PegRt.choice [do { (_, peg'k4) <- peg'rule'Nl
           ; PegPrelude.pure ((), peg'k4)
@@ -8822,17 +8906,17 @@ peg'rule'DefTerm ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 990 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1004 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 68 #-} () 
-{-# LINE 8828 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8912 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k6])
           }
       ]))
 
 peg'rule'TermMark :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 992 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1006 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 8836 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8920 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'TermMark =
   PegRt.memo peg'memo'TermMark "TermMark"
@@ -8842,21 +8926,21 @@ peg'rule'TermMark =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "=" "'='")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 993 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1007 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-} () 
-{-# LINE 8848 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8932 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'DefNew :: (
-{-# LINE 995 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1009 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}Int
-{-# LINE 8856 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8940 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 995 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1009 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}()
-{-# LINE 8860 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8944 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DefNew ind =
   PegRt.memoArg peg'memo'DefNew "DefNew" ind
@@ -8864,9 +8948,9 @@ peg'rule'DefNew ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 996 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1010 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}ind
-{-# LINE 8870 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8954 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'NewDefMark
           ; (_, peg'k2) <- peg'rule'Sp
@@ -8877,17 +8961,17 @@ peg'rule'DefNew ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 996 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1010 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 45 #-} () 
-{-# LINE 8883 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8967 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k5])
           }
       ]))
 
 peg'rule'NewDefMark :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 998 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1012 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 8891 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8975 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'NewDefMark =
   PegRt.memo peg'memo'NewDefMark "NewDefMark"
@@ -8897,21 +8981,21 @@ peg'rule'NewDefMark =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "=:" "'=:'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 999 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1013 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-} () 
-{-# LINE 8903 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8987 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'DefBody :: (
-{-# LINE 1001 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1015 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}Int
-{-# LINE 8911 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8995 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1001 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1015 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}()
-{-# LINE 8915 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 8999 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DefBody ind =
   let peg'key = ind in
@@ -8920,63 +9004,63 @@ peg'rule'DefBody ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k4) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.choice [do { (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 1002 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1016 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}deeper ind
-{-# LINE 8926 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9010 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'Deeper (
-{-# LINE 1002 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1016 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-}ind
-{-# LINE 8931 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9015 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k2) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'BlankLine)
           ; (_, peg'k3) <- PegRt.plain (PegRt.anyChar)
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3])
           }])
           ; (_, peg'k5) <- PegRt.withCol (\_col -> peg'rule'Block (
-{-# LINE 1002 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1016 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 63 #-}deeper ind
-{-# LINE 8940 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9024 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k13) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'DefBody'1) "DefBody*1") (PegRt.choice [do { (_, peg'k6) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; (_, peg'k11) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.choice [do { (_, peg'k7) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 1002 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1016 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 94 #-}deeper ind
-{-# LINE 8946 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9030 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k8) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'Deeper (
-{-# LINE 1002 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1016 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 114 #-}ind
-{-# LINE 8951 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9035 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k9) <- (PegRt.plain PegPrelude.. PegRt.notP) (peg'rule'BlankLine)
           ; (_, peg'k10) <- PegRt.plain (PegRt.anyChar)
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k7, peg'k8, peg'k9, peg'k10])
           }])
           ; (_, peg'k12) <- PegRt.withCol (\_col -> peg'rule'Block (
-{-# LINE 1002 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1016 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 139 #-}deeper ind
-{-# LINE 8960 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9044 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k6, peg'k11, peg'k12])
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1002 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1016 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 154 #-} () 
-{-# LINE 8968 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9052 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k4, peg'k5, peg'k13])
           }
       ]))
 
 peg'rule'Table :: (
-{-# LINE 1006 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1020 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}Int
-{-# LINE 8976 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9060 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1006 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1020 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}()
-{-# LINE 8980 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9064 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Table ind =
   PegRt.memoArg peg'memo'Table "Table" ind
@@ -8984,33 +9068,33 @@ peg'rule'Table ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (h, peg'k0) <- PegRt.label "h" (PegRt.withCol (\_col -> peg'rule'TableRow (
-{-# LINE 1007 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1021 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}ind
-{-# LINE 8990 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9074 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; PegRt.touch h
           ; (_, peg'k1) <- peg'rule'Nl
           ; (_, peg'k3) <- PegRt.labeledS "table_delimiter" (PegPrelude.Just (PegRt.voidS peg'rule'SkipBlock)) (PegRt.voidS (PegRt.choice [do { (_, peg'k2) <- PegRt.withCol (\_col -> peg'rule'TableDelimiter (
-{-# LINE 1007 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1021 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 45 #-}ind
-{-# LINE 8997 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9081 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k2)
           }]))
           ; (_, peg'k4) <- (PegRt.manyS PegPrelude.. PegRt.iteration "Table*1") (PegRt.withCol (\_col -> peg'rule'TableBodyRow (
-{-# LINE 1008 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1022 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}ind
-{-# LINE 9004 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9088 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 1008 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1022 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-}h
-{-# LINE 9008 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9092 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k9) <- PegRt.labeledS "table_row" (PegPrelude.Just (PegRt.voidS peg'rule'SkipBlock)) (PegRt.voidS (PegRt.choice [do { (_, peg'k8) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.choice [do { (_, peg'k5) <- peg'rule'Nl
           ; (_, peg'k6) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 1008 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1022 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 42 #-}ind
-{-# LINE 9014 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9098 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k7) <- peg'rule'Pipe
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k5, peg'k6, peg'k7])
@@ -9024,25 +9108,25 @@ peg'rule'Table ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1008 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1022 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 75 #-} () 
-{-# LINE 9030 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9114 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k3, peg'k4, peg'k9, peg'k12])
           }
       ]))
 
 peg'rule'TableBodyRow :: (
-{-# LINE 1010 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1024 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 21 #-}Int
-{-# LINE 9038 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9122 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> (
-{-# LINE 1010 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1024 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}Int
-{-# LINE 9042 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9126 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1010 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1024 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-}()
-{-# LINE 9046 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9130 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'TableBodyRow ind h =
   PegRt.memoArg peg'memo'TableBodyRow "TableBodyRow" (ind, h)
@@ -9051,35 +9135,35 @@ peg'rule'TableBodyRow ind h =
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- peg'rule'Nl
           ; (r, peg'k1) <- PegRt.label "r" (PegRt.withCol (\_col -> peg'rule'TableRow (
-{-# LINE 1011 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1025 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}ind
-{-# LINE 9057 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9141 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; PegRt.touch r
           ; (_, peg'k3) <- PegRt.labeledS "table_cells" (PegPrelude.Just (PegRt.voidS peg'rule'SkipLine)) (PegRt.voidS (PegRt.choice [do { (_, peg'k2) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 1011 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1025 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-} r == h 
-{-# LINE 9063 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9147 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k2)
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1011 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1025 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 63 #-} () 
-{-# LINE 9071 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9155 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k3])
           }
       ])
 
 peg'rule'TableRow :: (
-{-# LINE 1013 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1027 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 9079 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9163 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1013 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1027 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}Int
-{-# LINE 9083 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9167 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'TableRow ind =
   let peg'key = ind in
@@ -9088,14 +9172,14 @@ peg'rule'TableRow ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 1014 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1028 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}ind
-{-# LINE 9094 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9178 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (cs, peg'k1) <- PegRt.label "cs" ((PegRt.many1MemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'TableRow'1) "TableRow*1") (PegRt.withCol (\_col -> peg'rule'TableCellAndPipe (
-{-# LINE 1014 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1028 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 42 #-}delimiters ind
-{-# LINE 9099 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9183 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))))
           ; PegRt.touch cs
           ; (_, peg'k2) <- peg'rule'Pipe
@@ -9103,17 +9187,17 @@ peg'rule'TableRow ind =
           ; (_, peg'k4) <- (PegRt.optionalS) (peg'rule'RowBreak)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1014 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1028 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 78 #-} length cs 
-{-# LINE 9109 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9193 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k4])
           }
       ]))
 
 peg'rule'RowBreak :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1019 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1033 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 9117 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9201 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'RowBreak =
   PegRt.memo peg'memo'RowBreak "RowBreak"
@@ -9131,21 +9215,21 @@ peg'rule'RowBreak =
           ; (_, peg'k5) <- peg'rule'BadBreak
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1020 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1034 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 41 #-} () 
-{-# LINE 9137 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9221 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k4, peg'k5])
           }
       ]))
 
 peg'rule'TableCellAndPipe :: (
-{-# LINE 1022 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1036 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}Int
-{-# LINE 9145 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9229 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1022 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1036 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 33 #-}()
-{-# LINE 9149 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9233 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'TableCellAndPipe ind =
   PegRt.memoArg peg'memo'TableCellAndPipe "TableCellAndPipe" ind
@@ -9154,30 +9238,30 @@ peg'rule'TableCellAndPipe ind =
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- peg'rule'Pipe
           ; (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'TableCell (
-{-# LINE 1023 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1037 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 36 #-}ind
-{-# LINE 9160 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9244 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.andP) (PegRt.choice [do { (_, peg'k2) <- peg'rule'Pipe
           ; PegPrelude.pure ((), peg'k2)
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1023 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1037 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 50 #-} () 
-{-# LINE 9169 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9253 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k3])
           }
       ]))
 
 peg'rule'TableCell :: (
-{-# LINE 1025 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1039 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 9177 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9261 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1025 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1039 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 9181 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9265 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'TableCell ind =
   let peg'key = ind in
@@ -9186,27 +9270,27 @@ peg'rule'TableCell ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'TableCell'1) "TableCell*1") (PegRt.withCol (\_col -> peg'rule'CellInline (
-{-# LINE 1026 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1040 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}ind
-{-# LINE 9192 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9276 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1026 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1040 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 9198 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9282 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'CellInline :: (
-{-# LINE 1028 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1042 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 9206 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9290 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1028 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1042 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 9210 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9294 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CellInline ind =
   PegRt.memoArg peg'memo'CellInline "CellInline" ind
@@ -9216,9 +9300,9 @@ peg'rule'CellInline ind =
           ; (_, peg'k0) <- peg'rule'Escape
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1029 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1043 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 9222 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9306 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -9226,9 +9310,9 @@ peg'rule'CellInline ind =
           ; (_, peg'k1) <- peg'rule'Comment
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1030 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1044 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} () 
-{-# LINE 9232 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9316 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -9236,9 +9320,9 @@ peg'rule'CellInline ind =
           ; (_, peg'k2) <- peg'rule'ExprCtx
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1031 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1045 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} () 
-{-# LINE 9242 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9326 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -9246,23 +9330,23 @@ peg'rule'CellInline ind =
           ; (_, peg'k3) <- peg'rule'ReservedBracket
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1032 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1046 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 9252 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9336 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k4) <- PegRt.withCol (\_col -> peg'rule'InlineCommand (
-{-# LINE 1033 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1047 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 29 #-}ind
-{-# LINE 9260 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9344 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1033 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1047 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 35 #-} () 
-{-# LINE 9266 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9350 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -9270,9 +9354,9 @@ peg'rule'CellInline ind =
           ; (_, peg'k5) <- peg'rule'BadBracket
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1034 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1048 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-} () 
-{-# LINE 9276 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9360 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k5)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -9280,37 +9364,37 @@ peg'rule'CellInline ind =
           ; (_, peg'k6) <- peg'rule'BadBreak
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1035 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1049 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-} () 
-{-# LINE 9286 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9370 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k6)
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k7) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 1036 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1050 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-} not (dollars ind) 
-{-# LINE 9294 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9378 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k8) <- peg'rule'CellText
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1036 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1050 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 48 #-} () 
-{-# LINE 9301 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9385 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k7, peg'k8])
           }
       , do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k9) <- PegRt.plain (PegRt.predicate (\_col -> 
-{-# LINE 1037 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1051 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-} dollars ind 
-{-# LINE 9309 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9393 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k12) <- PegRt.choice [do { (_, peg'k10) <- PegRt.withCol (\_col -> peg'rule'DollarPart (
-{-# LINE 1037 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1051 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 44 #-}ind
-{-# LINE 9314 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9398 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k10)
           }, do { (_, peg'k11) <- peg'rule'DollarCellText
@@ -9318,17 +9402,17 @@ peg'rule'CellInline ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1037 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1051 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 68 #-} () 
-{-# LINE 9324 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9408 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k9, peg'k12])
           }
       ])
 
 peg'rule'CellText :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1039 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1053 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 9332 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9416 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CellText =
   PegRt.memo peg'memo'CellText "CellText"
@@ -9343,17 +9427,17 @@ peg'rule'CellText =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1040 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1054 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 44 #-} () 
-{-# LINE 9349 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9433 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       ]))
 
 peg'rule'DollarCellText :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1042 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1056 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}()
-{-# LINE 9357 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9441 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'DollarCellText =
   PegRt.memo peg'memo'DollarCellText "DollarCellText"
@@ -9368,21 +9452,21 @@ peg'rule'DollarCellText =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1043 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1057 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 51 #-} () 
-{-# LINE 9374 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9458 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k4)
           }
       ]))
 
 peg'rule'TableDelimiter :: (
-{-# LINE 1045 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1059 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Int
-{-# LINE 9382 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9466 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1045 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1059 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}()
-{-# LINE 9386 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9470 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'TableDelimiter ind =
   let peg'key = ind in
@@ -9391,9 +9475,9 @@ peg'rule'TableDelimiter ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 1046 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1060 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}ind
-{-# LINE 9397 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9481 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k3) <- (PegRt.many1MemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'TableDelimiter'1) "TableDelimiter*1") (PegRt.choice [do { (_, peg'k1) <- peg'rule'Pipe
           ; (_, peg'k2) <- peg'rule'Delim
@@ -9403,17 +9487,17 @@ peg'rule'TableDelimiter ind =
           ; (_, peg'k5) <- peg'rule'Sp
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1046 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1060 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 51 #-} () 
-{-# LINE 9409 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9493 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k3, peg'k4, peg'k5])
           }
       ]))
 
 peg'rule'Delim :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1048 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1062 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 9417 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9501 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Delim =
   PegRt.memo peg'memo'Delim "Delim"
@@ -9427,21 +9511,21 @@ peg'rule'Delim =
           ; (_, peg'k4) <- peg'rule'Sp
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1049 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1063 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 9433 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9517 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k4])
           }
       ]))
 
 peg'rule'Quote :: (
-{-# LINE 1057 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1071 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}Int
-{-# LINE 9441 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9525 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1057 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1071 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 22 #-}()
-{-# LINE 9445 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9529 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Quote ind =
   let peg'key = ind in
@@ -9450,35 +9534,35 @@ peg'rule'Quote ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k2) <- (PegRt.many1MemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'Quote'1) "Quote*1") (PegRt.choice [do { (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'QuoteGap (
-{-# LINE 1058 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1072 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}ind
-{-# LINE 9456 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9540 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k0)
           }, do { (_, peg'k1) <- PegRt.withCol (\_col -> peg'rule'QuoteParagraph (
-{-# LINE 1058 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1072 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 42 #-}ind
-{-# LINE 9462 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9546 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k1)
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1058 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1072 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 50 #-} () 
-{-# LINE 9470 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9554 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       ]))
 
 peg'rule'QuoteGap :: (
-{-# LINE 1060 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1074 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}Int
-{-# LINE 9478 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9562 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1060 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1074 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}()
-{-# LINE 9482 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9566 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'QuoteGap ind =
   PegRt.memoArg peg'memo'QuoteGap "QuoteGap" ind
@@ -9486,9 +9570,9 @@ peg'rule'QuoteGap ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 1061 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1075 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}ind
-{-# LINE 9492 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9576 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'QuoteMark
           ; (_, peg'k2) <- peg'rule'Sp
@@ -9499,21 +9583,21 @@ peg'rule'QuoteGap ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1061 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1075 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 46 #-} () 
-{-# LINE 9505 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9589 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k5])
           }
       ]))
 
 peg'rule'QuoteParagraph :: (
-{-# LINE 1063 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1077 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Int
-{-# LINE 9513 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9597 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1063 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1077 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}()
-{-# LINE 9517 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9601 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'QuoteParagraph ind =
   let peg'key = ind in
@@ -9522,16 +9606,16 @@ peg'rule'QuoteParagraph ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 1064 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1078 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}ind
-{-# LINE 9528 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9612 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'QuoteMark
           ; (_, peg'k2) <- peg'rule'Ws
           ; (_, peg'k3) <- (PegRt.many1MemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'QuoteParagraph'1) "QuoteParagraph*1") (PegRt.withCol (\_col -> peg'rule'Inline (
-{-# LINE 1064 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1078 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 48 #-}quoted ind
-{-# LINE 9535 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9619 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k6) <- PegRt.choice [do { (_, peg'k4) <- peg'rule'Nl
           ; PegPrelude.pure ((), peg'k4)
@@ -9540,17 +9624,17 @@ peg'rule'QuoteParagraph ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1064 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1078 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 72 #-} () 
-{-# LINE 9546 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9630 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k6])
           }
       ]))
 
 peg'rule'QuoteMark :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1066 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1080 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 9554 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9638 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'QuoteMark =
   PegRt.memo peg'memo'QuoteMark "QuoteMark"
@@ -9567,21 +9651,21 @@ peg'rule'QuoteMark =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1067 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1081 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-} () 
-{-# LINE 9573 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9657 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k4])
           }
       ]))
 
 peg'rule'ProseBlock :: (
-{-# LINE 1071 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1085 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}Int
-{-# LINE 9581 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9665 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1071 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1085 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-}()
-{-# LINE 9585 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9669 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ProseBlock ind =
   let peg'key = ind in
@@ -9590,9 +9674,9 @@ peg'rule'ProseBlock ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 1072 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1086 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 19 #-}ind
-{-# LINE 9596 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9680 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'Fence
           ; (_, peg'k2) <- peg'rule'ProseLang
@@ -9600,38 +9684,38 @@ peg'rule'ProseBlock ind =
           ; (_, peg'k4) <- peg'rule'Nl
           ; (_, peg'k8) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'ProseBlock'1) "ProseBlock*1") (PegRt.choice [do { (_, peg'k5) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; (_, peg'k6) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'CodeClose (
-{-# LINE 1073 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1087 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 39 #-}ind
-{-# LINE 9606 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9690 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k7) <- PegRt.withCol (\_col -> peg'rule'ProseParagraph (
-{-# LINE 1073 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1087 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 59 #-}ind
-{-# LINE 9611 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9695 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k5, peg'k6, peg'k7])
           }])
           ; (_, peg'k9) <- (PegRt.optionalS) (peg'rule'BlankLines)
           ; (_, peg'k11) <- PegRt.labeledS "code_close" (PegPrelude.Just (PegRt.voidS peg'rule'SkipAll)) (PegRt.voidS (PegRt.choice [do { (_, peg'k10) <- PegRt.withCol (\_col -> peg'rule'CodeClose (
-{-# LINE 1074 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1088 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}ind
-{-# LINE 9619 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9703 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k10)
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1074 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1088 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 44 #-} () 
-{-# LINE 9627 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9711 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k3, peg'k4, peg'k8, peg'k9, peg'k11])
           }
       ]))
 
 peg'rule'ProseLang :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1076 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1090 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 9635 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9719 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ProseLang =
   PegRt.memo peg'memo'ProseLang "ProseLang"
@@ -9646,21 +9730,21 @@ peg'rule'ProseLang =
           ; (_, peg'k3) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.plain (PegRt.cls [('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_'), ('+', '+'), ('-', '-')] "[a-zA-Z0-9_+\\-]"))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1077 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1091 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 52 #-} () 
-{-# LINE 9652 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9736 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k2, peg'k3])
           }
       ]))
 
 peg'rule'ProseParagraph :: (
-{-# LINE 1079 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1093 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}Int
-{-# LINE 9660 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9744 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1079 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1093 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}()
-{-# LINE 9664 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9748 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ProseParagraph ind =
   let peg'key = ind in
@@ -9669,15 +9753,15 @@ peg'rule'ProseParagraph ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 1080 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1094 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-}ind
-{-# LINE 9675 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9759 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'Sp
           ; (_, peg'k2) <- (PegRt.many1MemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'ProseParagraph'1) "ProseParagraph*1") (PegRt.withCol (\_col -> peg'rule'Inline (
-{-# LINE 1080 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1094 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 38 #-}prosed ind
-{-# LINE 9681 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9765 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k5) <- PegRt.choice [do { (_, peg'k3) <- peg'rule'Nl
           ; PegPrelude.pure ((), peg'k3)
@@ -9686,21 +9770,21 @@ peg'rule'ProseParagraph ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1080 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1094 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 62 #-} () 
-{-# LINE 9692 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9776 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k5])
           }
       ]))
 
 peg'rule'CodeBlock :: (
-{-# LINE 1086 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1100 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 9700 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9784 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1086 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1100 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 9704 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9788 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CodeBlock ind =
   let peg'key = ind in
@@ -9709,9 +9793,9 @@ peg'rule'CodeBlock ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 1087 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1101 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}ind
-{-# LINE 9715 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9799 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'Fence
           ; (_, peg'k5) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.choice [do { (_, peg'k2) <- peg'rule'ProseLang
@@ -9721,44 +9805,44 @@ peg'rule'CodeBlock ind =
           }])
           ; (_, peg'k6) <- (PegRt.optionalS) (peg'rule'Lang)
           ; (_, peg'k7) <- PegRt.withCol (\_col -> peg'rule'Arguments (
-{-# LINE 1087 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1101 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 64 #-}False
-{-# LINE 9727 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9811 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 1087 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1101 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 71 #-}delimiters ind
-{-# LINE 9731 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9815 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k8) <- peg'rule'Sp
           ; (_, peg'k9) <- peg'rule'Nl
           ; (_, peg'k12) <- (PegRt.manyMemoS (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'CodeBlock'1) "CodeBlock*1") (PegRt.choice [do { (_, peg'k10) <- (PegRt.plain PegPrelude.. PegRt.notP) (PegRt.withCol (\_col -> peg'rule'CodeClose (
-{-# LINE 1088 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1102 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}ind
-{-# LINE 9738 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9822 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     )))
           ; (_, peg'k11) <- peg'rule'CodeLine
           ; PegPrelude.pure ((), PegPrelude.concat [peg'k10, peg'k11])
           }])
           ; (_, peg'k14) <- PegRt.labeledS "code_close" (PegPrelude.Just (PegRt.voidS peg'rule'SkipAll)) (PegRt.voidS (PegRt.choice [do { (_, peg'k13) <- PegRt.withCol (\_col -> peg'rule'CodeClose (
-{-# LINE 1089 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1103 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 25 #-}ind
-{-# LINE 9746 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9830 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k13)
           }]))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1089 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1103 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 43 #-} () 
-{-# LINE 9754 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9838 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k5, peg'k6, peg'k7, peg'k8, peg'k9, peg'k12, peg'k14])
           }
       ]))
 
 peg'rule'Fence :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1091 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1105 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 10 #-}()
-{-# LINE 9762 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9846 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Fence =
   PegRt.memo peg'memo'Fence "Fence"
@@ -9768,17 +9852,17 @@ peg'rule'Fence =
           ; (_, peg'k0) <- PegRt.plain (PegRt.lit "```" "'```'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1092 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1106 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-} () 
-{-# LINE 9774 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9858 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'Lang :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1094 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1108 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 9782 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9866 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Lang =
   PegRt.memo peg'memo'Lang "Lang"
@@ -9788,17 +9872,17 @@ peg'rule'Lang =
           ; (_, peg'k0) <- (PegRt.many1MemoS (PegRt.repSlot PegPrelude.. peg'rep'Lang'1) "Lang*1") (PegRt.plain (PegRt.cls [('a', 'z'), ('A', 'Z'), ('0', '9'), ('_', '_'), ('+', '+'), ('-', '-')] "[a-zA-Z0-9_+\\-]"))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1095 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1109 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 27 #-} () 
-{-# LINE 9794 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9878 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'CodeLine :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1097 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1111 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 9802 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9886 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CodeLine =
   PegRt.memo peg'memo'CodeLine "CodeLine"
@@ -9812,21 +9896,21 @@ peg'rule'CodeLine =
           ; (_, peg'k3) <- peg'rule'Nl
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1098 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1112 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-} () 
-{-# LINE 9818 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9902 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k2, peg'k3])
           }
       ]))
 
 peg'rule'CodeClose :: (
-{-# LINE 1100 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1114 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}Int
-{-# LINE 9826 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9910 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1100 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1114 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-}()
-{-# LINE 9830 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9914 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'CodeClose ind =
   PegRt.memoArg peg'memo'CodeClose "CodeClose" ind
@@ -9834,9 +9918,9 @@ peg'rule'CodeClose ind =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'Ind (
-{-# LINE 1101 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1115 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}ind
-{-# LINE 9840 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9924 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; (_, peg'k1) <- peg'rule'Fence
           ; (_, peg'k2) <- peg'rule'Sp
@@ -9847,17 +9931,17 @@ peg'rule'CodeClose ind =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1101 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1115 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 43 #-} () 
-{-# LINE 9853 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9937 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2, peg'k5])
           }
       ]))
 
 peg'rule'SkipBlock :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1105 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1119 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 9861 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9945 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SkipBlock =
   PegRt.memo peg'memo'SkipBlock "SkipBlock"
@@ -9867,17 +9951,17 @@ peg'rule'SkipBlock =
           ; (_, peg'k0) <- peg'rule'Rest
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1106 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1120 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-} () 
-{-# LINE 9873 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9957 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'Rest :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1108 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1122 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 9 #-}()
-{-# LINE 9881 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9965 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'Rest =
   PegRt.memo peg'memo'Rest "Rest"
@@ -9890,17 +9974,17 @@ peg'rule'Rest =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1109 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1123 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} () 
-{-# LINE 9896 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9980 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       ]))
 
 peg'rule'SkipParagraph :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1111 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1125 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 9904 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 9988 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SkipParagraph =
   PegRt.memo peg'memo'SkipParagraph "SkipParagraph"
@@ -9910,17 +9994,17 @@ peg'rule'SkipParagraph =
           ; (_, peg'k0) <- peg'rule'Rest
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1112 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1126 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-} () 
-{-# LINE 9916 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10000 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'SkipLine :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1114 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1128 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 9924 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10008 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SkipLine =
   PegRt.memo peg'memo'SkipLine "SkipLine"
@@ -9933,17 +10017,17 @@ peg'rule'SkipLine =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1115 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1129 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 23 #-} () 
-{-# LINE 9939 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10023 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k2)
           }
       ]))
 
 peg'rule'SkipAll :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1117 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1131 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 9947 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10031 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SkipAll =
   PegRt.memo peg'memo'SkipAll "SkipAll"
@@ -9953,17 +10037,17 @@ peg'rule'SkipAll =
           ; (_, peg'k0) <- (PegRt.manyMemoS (PegRt.repSlot PegPrelude.. peg'rep'SkipAll'1) "SkipAll*1") (PegRt.plain (PegRt.anyChar))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1118 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1132 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-} () 
-{-# LINE 9959 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10043 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'SkipArgs :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1120 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1134 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 9967 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10051 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SkipArgs =
   PegRt.memo peg'memo'SkipArgs "SkipArgs"
@@ -9973,17 +10057,17 @@ peg'rule'SkipArgs =
           ; (_, peg'k0) <- peg'rule'SkippedArgs
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1121 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1135 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-} () 
-{-# LINE 9979 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10063 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'SkipCallArgs :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1126 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1140 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 9987 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10071 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SkipCallArgs =
   PegRt.memo peg'memo'SkipCallArgs "SkipCallArgs"
@@ -9993,17 +10077,17 @@ peg'rule'SkipCallArgs =
           ; (_, peg'k0) <- peg'rule'SkippedCallArgs
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1127 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1141 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 34 #-} () 
-{-# LINE 9999 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10083 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'SkippedCallArgs :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1129 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1143 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 10007 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10091 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SkippedCallArgs =
   PegRt.memo peg'memo'SkippedCallArgs "SkippedCallArgs"
@@ -10022,17 +10106,17 @@ peg'rule'SkippedCallArgs =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1130 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1144 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 56 #-} () 
-{-# LINE 10028 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10112 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k6)
           }
       ]))
 
 peg'rule'SkippedArgs :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1132 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1146 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 10036 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10120 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SkippedArgs =
   PegRt.memo peg'memo'SkippedArgs "SkippedArgs"
@@ -10040,29 +10124,29 @@ peg'rule'SkippedArgs =
       [ do { _env <- PegRt.askStore peg'env
           ; peg'start <- PegRt.getOffset
           ; (_, peg'k1) <- (PegRt.many1MemoS (PegRt.repSlot PegPrelude.. peg'rep'SkippedArgs'1) "SkippedArgs*1") (PegRt.choice [do { (_, peg'k0) <- PegRt.withCol (\_col -> peg'rule'PosArg (
-{-# LINE 1133 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1147 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}False
-{-# LINE 10046 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10130 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ) (
-{-# LINE 1133 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1147 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 31 #-}declared _env
-{-# LINE 10050 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10134 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ))
           ; PegPrelude.pure ((), peg'k0)
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1133 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1147 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 49 #-} () 
-{-# LINE 10058 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10142 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k1)
           }
       ]))
 
 peg'rule'SkipExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1135 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1149 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 10066 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10150 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SkipExpr =
   PegRt.memo peg'memo'SkipExpr "SkipExpr"
@@ -10072,17 +10156,17 @@ peg'rule'SkipExpr =
           ; (_, peg'k0) <- peg'rule'SkippedExpr
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1136 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1150 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-} () 
-{-# LINE 10078 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10162 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'SkippedExpr :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1138 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1152 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 16 #-}()
-{-# LINE 10086 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10170 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SkippedExpr =
   PegRt.memo peg'memo'SkippedExpr "SkippedExpr"
@@ -10096,17 +10180,17 @@ peg'rule'SkippedExpr =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1139 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1153 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 36 #-} () 
-{-# LINE 10102 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10186 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       ]))
 
 peg'rule'SkipReserved :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1141 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1155 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 10110 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10194 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SkipReserved =
   PegRt.memo peg'memo'SkipReserved "SkipReserved"
@@ -10116,17 +10200,17 @@ peg'rule'SkipReserved =
           ; (_, peg'k0) <- peg'rule'SkippedReserved
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1142 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1156 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 34 #-} () 
-{-# LINE 10122 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10206 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k0)
           }
       ]))
 
 peg'rule'SkippedReserved :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1148 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1162 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 10130 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10214 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'SkippedReserved =
   PegRt.memo peg'memo'SkippedReserved "SkippedReserved"
@@ -10138,9 +10222,9 @@ peg'rule'SkippedReserved =
           ; (_, peg'k2) <- PegRt.plain (PegRt.lit "]" "']'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1149 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1163 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 50 #-} () 
-{-# LINE 10144 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10228 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k0, peg'k1, peg'k2])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -10148,9 +10232,9 @@ peg'rule'SkippedReserved =
           ; (_, peg'k3) <- PegRt.plain (PegRt.lit "[!" "'[!'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1150 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1164 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-} () 
-{-# LINE 10154 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10238 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k3)
           }
       , do { _env <- PegRt.askStore peg'env
@@ -10162,9 +10246,9 @@ peg'rule'SkippedReserved =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1151 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1165 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 35 #-} () 
-{-# LINE 10168 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10252 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), PegPrelude.concat [peg'k4, peg'k7])
           }
       , do { _env <- PegRt.askStore peg'env
@@ -10172,17 +10256,17 @@ peg'rule'SkippedReserved =
           ; (_, peg'k8) <- PegRt.plain (PegRt.lit ".." "'..'")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1152 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1166 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 26 #-} () 
-{-# LINE 10178 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10262 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k8)
           }
       ]))
 
 peg'rule'ReservedBracketBody :: PegRt.P (Peg'Store peg's) peg's ((
-{-# LINE 1155 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1169 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 24 #-}()
-{-# LINE 10186 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10270 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), [PegRt.Child])
 peg'rule'ReservedBracketBody =
   PegRt.memo peg'memo'ReservedBracketBody "ReservedBracketBody"
@@ -10212,9 +10296,9 @@ peg'rule'ReservedBracketBody =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure ((
-{-# LINE 1160 "modules/golem-parser/grammar/Golem.hpeg" #-}
+{-# LINE 1174 "modules/golem-parser/grammar/Golem.hpeg" #-}
  {-# COLUMN 28 #-} () 
-{-# LINE 10218 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
+{-# LINE 10302 "modules/golem-parser/src/Golem/Parser/Generated.hs" #-}
     ), peg'k15)
           }
       ]))

@@ -254,7 +254,7 @@ tests =
             badRes = evalWith (FileId 2) badSrc
         map diagCode (erDiagnostics badRes) @?= [DiagnosticCode "G02028"]
         docBlocks (erDocument badRes) @?= [],
-      testCase "root ADR 0782 I1, I2, I3: the caption of a tikz fence is caption text" $ do
+      testCase "root ADR 0782 I1, I2, root ADR 0787 I2: the caption of a tikz fence is caption text" $ do
         let bodyOf value = snd (figureOf ("@math\n```tikz caption=\"" <> value <> "\" alt=\"a\"\n```\n"))
             plain = map erased
         plain (bodyOf "図の説明") @?= plain [Paragraph Nothing [Text (SrcSpan (FileId 1) 0 0) "図の説明"]]
@@ -306,7 +306,20 @@ tests =
         case snd (figureOf (fence "caption=[strong: [math: x]]")) of
           [Paragraph Nothing [CharStyle _ "strong" [MathInline _ "x" _]]] -> pure ()
           other -> assertFailure ("unexpected caption: " <> show other)
-        forM_ ["", " "] $ \value -> figureOf (fence ("caption=\"" <> value <> "\"")) @?= (["G02170"], [])
+        forM_ ["", " "] $ \value -> figureOf (fence ("caption=\"" <> value <> "\"")) @?= (["G02170"], []),
+      testCase "root ADR 0787 I2, I3, I4: a caption with string arguments is that of @caption"
+        $ forM_
+          [ ("[math alt=\\\"右向き\\\": \\tikz \\draw (0,0) -- (0.3,0);]", "[math alt=\"右向き\": \\tikz \\draw (0,0) -- (0.3,0);]"),
+            ("[math alt=\\\"射\\\": \\begin{tikzcd} A \\arrow[r, \\\"f\\\"] & B \\end{tikzcd}]", "[math alt=\"射\": \\begin{tikzcd} A \\arrow[r, \"f\"] & B \\end{tikzcd}]"),
+            ("出典は [link \\\"https://example.com\\\": 例]", "出典は [link \"https://example.com\": 例]"),
+            ("[link \\\"\\\": 例]", "[link \"\": 例]"),
+            ("[strong: [link \\\"https://example.com\\\": \\\"v\\\"]]", "[strong: [link \"https://example.com\": \\\"v\\\"]]"),
+            ("[= \\\"値\\\"] と [= {\\\"a\\\": \\\"b\\\"} == nil]", "[= \"値\"] と [= {\"a\": \"b\"} == nil]"),
+            ("a\\\"b と \\\"引用\\\" と [strong: \\\"引用\\\"]", "a\\\"b と \\\"引用\\\" と [strong: \\\"引用\\\"]"),
+            ("[code: [ivs \\\"U+E0100\\\": 葛]]", "[code: [ivs \"U+E0100\": 葛]]")
+          ]
+        $ \(written, plain) ->
+          figureOf ("@math\n```tikz caption=\"" <> written <> "\" alt=\"a\"\n```\n") `sameAs` figureOf ("@caption " <> plain <> "\n@math\n```tikz alt=\"a\"\n```\n")
     ]
   where
     -- the codes of the diagnostics and the bodies of the caption of the one figure

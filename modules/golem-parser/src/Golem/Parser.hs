@@ -40,14 +40,29 @@ parse = parseWith noDelimiters
 
 -- | Total and lossless: @render (fst (parseWith o f t)) == t@ for every input.
 parseWith :: ParserOptions -> FileId -> Text -> (Node, [Diagnostic])
-parseWith opts fid src =
+parseWith = parseIn FileText
+
+{- | What a source is: a file, or the string literal of a caption= read
+again, in which the quotes of a string literal are written \" (root ADR 0787).
+-}
+data Place = FileText | CaptionValue
+  deriving stock (Eq)
+
+-- | A quote of a string literal as it is written there.
+quoteIn :: Place -> Text
+quoteIn = \case
+  FileText -> "\""
+  CaptionValue -> "\\\""
+
+parseIn :: Place -> ParserOptions -> FileId -> Text -> (Node, [Diagnostic])
+parseIn place opts fid src =
   let isDelimiter = (`Set.member` poMathDelimiters opts)
-      (tree, errs0) = G.parseSyntaxRecover (isDelimiter DollarInline, isDelimiter DollarDisplay) src
+      (tree, errs0) = G.parseSyntaxRecover (isDelimiter DollarInline, isDelimiter DollarDisplay, place == CaptionValue) src
       cst = convert tree
       -- a formula that does not close is reported once, from the tree (root ADR 0784)
       errs = filter ((/= Just "math_close") . syntaxErrorLabel) errs0
-      recovered = recoverExpressionComments fid cst
-      extra = commentDiagnostics fid cst <> recovered <> divDiagnostics fid cst <> (if "[math" `T.isInfixOf` src || (opts /= noDelimiters && "$" `T.isInfixOf` src) then mathDiagnostics fid cst else [])
+      recovered = recoverExpressionComments place fid cst
+      extra = commentDiagnostics place fid cst <> recovered <> divDiagnostics fid cst <> (if "[math" `T.isInfixOf` src || (opts /= noDelimiters && "$" `T.isInfixOf` src) then mathDiagnostics fid cst else [])
       unclosedAt p =
         any
           ( \x ->
@@ -89,8 +104,8 @@ divDiagnostics fid = walk 0
     placed start n = zip (scanl (+) start (map elementWidth (nodeChildren n))) (nodeChildren n)
 
 -- Diagnostics whose spans and suggested edits depend on the lossless tokens.
-commentDiagnostics :: FileId -> Node -> [Diagnostic]
-commentDiagnostics fid = walk False 0
+commentDiagnostics :: Place -> FileId -> Node -> [Diagnostic]
+commentDiagnostics place fid = walk False 0
   where
     walk inExpr start n =
       let k = nodeKind n
@@ -129,7 +144,7 @@ commentDiagnostics fid = walk False 0
           let full = mkSpan fid start (start + BS.length (TE.encodeUtf8 value))
            in Just
                 ( (diagnostic "G01102" Error full "引用符なしの値に %% が含まれています。値全体を引用符で囲みます")
-                    { diagFixes = [Fix "値を引用符で囲む" [(full, "\"" <> value <> "\"")] | not (T.any (`elem` ['\n', '"']) value)]
+                    { diagFixes = [Fix "値を引用符で囲む" [(full, quoteIn place <> value <> quoteIn place)] | not (T.any (`elem` ['\n', '"']) value)]
                     }
                 )
       | otherwise = Nothing
@@ -138,8 +153,8 @@ commentDiagnostics fid = walk False 0
 
 -- An operator before an unclosed expression comment may make PEG backtrack
 -- to a shorter expression. Recover its comment from the retained error token.
-recoverExpressionComments :: FileId -> Node -> [Diagnostic]
-recoverExpressionComments fid = walk False 0
+recoverExpressionComments :: Place -> FileId -> Node -> [Diagnostic]
+recoverExpressionComments place fid = walk False 0
   where
     walk inExpr start n = snd (foldl' step (start, []) (nodeChildren n))
       where
@@ -163,6 +178,8 @@ recoverExpressionComments fid = walk False 0
       where
         scan before quoted rest = case T.uncons rest of
           Nothing -> Nothing
+          Just _ | place == CaptionValue, Just xs <- T.stripPrefix (quoteIn place) rest -> scan (before <> quoteIn place) (not quoted) xs
+          Just _ | place == CaptionValue, quoted, Just xs <- T.stripPrefix "\\\\" rest, let (c, after) = T.splitAt (if "\\" `T.isPrefixOf` xs then 2 else 1) xs -> scan (before <> "\\\\" <> c) quoted after
           Just ('\\', tailText) | quoted -> case T.uncons tailText of
             Just (c, xs) -> scan (before <> "\\" <> T.singleton c) quoted xs
             Nothing -> Nothing
@@ -246,9 +263,9 @@ readCaptions opts fid src (File f bs) = File f <$$> blocks bs
       let value = written (mkSpan fid from to)
           start = "\n\n@caption "
           line = T.replicate (from - utf8Length start) "a" <> start <> escapedNewlines value
-          (cst, ds) = parseWith opts fid line
+          (cst, ds) = parseIn CaptionValue opts fid line
           site = listToMaybe [s | Segment _ _ r <- concat (spanOrigins sp), Just s <- [spanSourceNode r]]
-          File _ captionBlocks = maybe lower lowerWithin site fid cst
+          File _ captionBlocks = lowerWithin written site fid cst
           commands = \case
             Located _ (Attributed attrs _) -> attrs
             b -> [b]
@@ -258,14 +275,21 @@ readCaptions opts fid src (File f bs) = File f <$$> blocks bs
             _ -> [Located (mkSpan fid from to) ErrorInline]
        in (CaptionArg text, ds)
 
-    -- a backslash and a newline of a string literal are spaces of the same length
+    -- a backslash and a newline of a string literal are spaces of the same
+    -- length; an argument in quotes takes its text from the file
     escapedNewlines = T.replace "\\\n" "  " . T.replace "\\\r\n" "   "
 
-    -- \" is the character " in math too
+    -- \" is the character " in the source of math and of a picture too
     plainQuotes = \case
-      MathInline t -> MathInline (T.pack (quotes (T.unpack t)))
-      Command n args slots -> Command n args (map (map (fmap plainQuotes)) slots)
+      MathInline t -> MathInline (quotesOf t)
+      TikzInline alt body options -> TikzInline alt (map (fmap quotesOf) body) (fmap quotesOf <$> options)
+      Command n args slots -> Command n (map (fmap argumentQuotes) args) (map (map (fmap plainQuotes)) slots)
       other -> other
+    argumentQuotes = \case
+      Positional (CommandArg i) -> Positional (CommandArg (plainQuotes <$> i))
+      Keyword key (CommandArg i) -> Keyword key (CommandArg (plainQuotes <$> i))
+      other -> other
+    quotesOf = T.pack . quotes . T.unpack
     quotes = \case
       '\\' : '"' : rest -> '"' : quotes rest
       '\\' : c : rest -> '\\' : c : quotes rest

@@ -241,6 +241,20 @@ inlineTikzTests =
         sort (outputs ".svg" b) @?= sort (outputs ".svg" a)
         [p, q] <- mapM (maybe (assertFailure "no PDF") operators . listToMaybe . outputs ".pdf") [a, b]
         q @?= p,
+      testCase "root ADR 0787 A2: a caption= holds a picture and a link" $ do
+        let src =
+              "# 章\n\n@math\n```tikz alt=\"図\" caption=\"矢印 [math alt=\\\"右向き\\\": \\tikz \\draw (0,0) -- (0.3,0);] と [link \\\"https://example.com/a\\\": 例]\"\n\\draw (0,0) -- (1,0);\n```\n"
+        pdf <- pdfOf False False src
+        let elements = [t | (_, ElementLine t) <- pdfStructureLines pdf]
+        map (T.isInfixOf "右向き") (filter ("Figure" `T.isPrefixOf`) elements) @?= [False, True]
+        length (filter ("Link" `T.isPrefixOf`) elements) @?= 1
+        inside <- BS.concat . (pdf :) <$> inflateAll pdf
+        assertBool "the link of the PDF" ("https://example.com/a" `BS.isInfixOf` inside)
+        n <- built [TargetHtml] (styleOf False False) src id
+        codesIn n @?= []
+        let html = BS.concat (outputs ".html" n)
+        assertBool "the picture of the HTML" ("alt=\"右向き\"" `T.isInfixOf` TE.decodeUtf8 html)
+        assertBool "the link of the HTML" ("href=\"https://example.com/a\"" `BS.isInfixOf` html),
       testCase "root ADR 0786 I13: set a picture without a math font" $ do
         let run src check = codesIn <$> built [TargetPdf, TargetHtml] (styleOf False False) src (\o -> o {optCheckOnly = check})
         mapM_

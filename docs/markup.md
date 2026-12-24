@@ -441,7 +441,9 @@ Emet が返す `Layout.Drawing` か `Pdf.Program` を置くときは、`@figure`
 `@math` が無い囲みはふつうのコードブロックなので、`alt` などの図版の属性は G02069 のエラーになる。
 囲みの中には `tikzpicture` の中身だけを書き、`tikzpicture` の引数は `options="..."` に、`alt="..."`（必須）や `caption="..."`、`width`、`wrap` などの属性はコードブロックの開始行に書く。
 `caption` の値は `@caption` の本文と同じに読むので、`caption="共通部分 [math: A \cap B]"` のように数式やインラインのコマンドを書ける（[root ADR 0782](adr/0782-read-tikz-caption-attributes-as-caption-text.md)）。
-値の中の字の `"` は、数式の中でも `\"` と書く。
+値の中の `"` は、字でも引数の引用符でも `\"` と書く（[root ADR 0787](adr/0787-read-quoted-arguments-in-tikz-captions.md)）。
+たとえば、行の中の図は `caption="矢印 [math alt=\"右向き\": \tikz \draw[->] (0,0) -- (0.3,0);] の図"`、リンクは `caption="出典は [link \"https://example.com\": 例]"` と書く。
+引用符で囲んだ引数の中では、字の `"` を `\\\"`、字の `\` を `\\\\` と書く。
 `style.toml` の `[tikz.styles]` にプロジェクト共通のスタイルを定義できる。
 小さい図は、囲みを使わずに行の中にも置ける（「行の中の図」の項）。
 
