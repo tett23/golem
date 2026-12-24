@@ -308,7 +308,7 @@ Golem には、LSP（Language Server Protocol）という、テキストエデ�
 対応したエディタなら、書いている途中の原稿の誤りの表示や、入力の補完ができます（第[ref-number editor]章）。
 
 逆に、[tex] にあって Golem にないものもあります。
-数式の組版は、今の Golem にはありません（今後の予定は付録H）[note: 仕様書の「意図的に採用しなかったもの」の節。数式は画像にして図版として入れます。[code: https://github.com/tett23/golem/blob/main/docs/specifications.md]]。
+数式と TikZ の図は [tex] の記法で書けますが、Golem が読むのは、その記法の一部です（第[ref-number manifest]章）。
 また、[tex] には四十年を超える歴史と、多くの人が作ってきたパッケージの蓄積があります。
 Golem は生まれたばかりで、そうした蓄積はありません。
 

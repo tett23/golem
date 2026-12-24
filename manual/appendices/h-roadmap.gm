@@ -36,16 +36,12 @@ v1 までの予定を示します。
 - [link "https://github.com/tett23/emet": tett23/emet] を Golem に組み込み、原稿から呼び出す Emet の関数を実行すること
 - [link "https://github.com/tett23/megillah": Megillah] で Golem が書き出した EPUB を読み、Aleph でも同じ仕組みで表示を確かめられるようにすること
 
-- [link "https://github.com/tett23/emet": tett23/emet] を Golem に組み込み、原稿から呼び出す Emet の関数を実行すること
-- [link "https://github.com/tett23/megillah": Megillah] で Golem が書き出した EPUB を読み、Aleph でも同じ仕組みで表示を確かめられるようにすること
-
 @nonumber
 ## v2 で予定していること
 
 @nonumber
 ### 組版の機能
 
-- 数式の組版。数式は [tex] の記法で、図は TikZ で書けるようにする予定です。今は、数式を画像にして図版として入れます。
 - 漢文の訓点（返り点、送り仮名）
 - ルビの拡張（両側ルビ、熟語ルビ、ルビの文字の大きさとルビを置く側の設定など）
 - 文字を斜めに傾ける変形（skew）の設定。雑誌のような組版で使うためのものです。
