@@ -133,6 +133,7 @@ unwritableText = concatMap blockDiags . docBlocks
       Distribute _ _ xs -> inlines xs
       Boxed _ _ xs -> inlines xs
       MathInline {} -> []
+      TikzInline sp alt _ _ -> at sp alt
 
 -- A text run crosses a change of character style, but never a composition
 -- object. Its Unicode boundaries are calculated with every command removed.

@@ -341,6 +341,7 @@ pageMapTests =
           bookTheoremNameStyles = Map.empty,
           bookSeparators = Map.empty,
           bookImages = Map.empty,
-          bookDrawings = Map.empty
+          bookDrawings = Map.empty,
+          bookLinePictures = Map.empty
         }
     hex = T.pack . concatMap (\byte -> let h = showHex byte "" in replicate (2 - length h) '0' <> h) . BS.unpack

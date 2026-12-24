@@ -69,7 +69,9 @@ genInlineWith mr =
         -- an item of a channel of a plugin (golem-doc ADR 0007)
         ChannelItem <$> genSpan <*> (ChannelItemData <$> genText <*> Gen.maybe genText <*> Gen.maybe genText <*> Gen.list (Range.linear 0 2) (Text <$> genSpan <*> genText)),
         -- an inline math expression (root ADR 0700, root ADR 0723)
-        MathInline <$> genSpan <*> genText <*> genMathExpr
+        MathInline <$> genSpan <*> genText <*> genMathExpr,
+        -- a picture of TikZ in the line (root ADR 0786)
+        TikzInline <$> genSpan <*> genText <*> genTikzBody <*> genTikzOptions
       ]
         <> maybe [] (\gr -> [Ruby <$> genSpan <*> gr <*> (RubyAnnotation <$> Gen.list (Range.linear 0 2) genNoRuby <*> genText <*> pure Nothing <*> pure defaultRubyOptions)]) mr
     )
@@ -224,7 +226,7 @@ genBlock =
       [ BulletList <$> Gen.list (Range.linear 1 3) (ListItem <$> Gen.maybe genNat <*> Gen.list (Range.linear 0 2) genBlock),
         OrderedList <$> Gen.list (Range.linear 1 3) (ListItem Nothing <$> Gen.list (Range.linear 0 2) genBlock),
         DefList <$> Gen.list (Range.linear 1 2) (DefGroup <$> Gen.list (Range.linear 1 2) inl <*> Gen.list (Range.linear 1 2) (Gen.list (Range.linear 0 2) genBlock)),
-        FigureBlock <$> (Figure <$> Gen.choice [FigureFile <$> genText, FigureTikz <$> Gen.list (Range.linear 0 2) (LocatedText <$> genSpan <*> genText) <*> Gen.maybe (LocatedText <$> genSpan <*> genText)] <*> Gen.maybe genText <*> genText <*> Gen.maybe Gen.enumBounded <*> Gen.maybe genText <*> Gen.list (Range.linear 0 1) genBlock <*> Gen.maybe (Gen.integral (Range.linear 1 9)) <*> Gen.bool <*> Gen.bool <*> Gen.maybe genText <*> (FigurePlacement <$> Gen.maybe Gen.enumBounded <*> Gen.maybe Gen.enumBounded <*> Gen.maybe (Gen.element ["0", "1zw", "3mm"]) <*> Gen.maybe (Gen.integral (Range.linear 2 4)) <*> Gen.bool <*> Gen.maybe Gen.enumBounded <*> Gen.maybe genText <*> Gen.maybe Gen.enumBounded <*> Gen.maybe (Gen.element ["0", "1", "1zw"]) <*> Gen.maybe (Gen.element ["0", "1", "1zw"]))),
+        FigureBlock <$> (Figure <$> Gen.choice [FigureFile <$> genText, FigureTikz <$> genTikzBody <*> genTikzOptions] <*> Gen.maybe genText <*> genText <*> Gen.maybe Gen.enumBounded <*> Gen.maybe genText <*> Gen.list (Range.linear 0 1) genBlock <*> Gen.maybe (Gen.integral (Range.linear 1 9)) <*> Gen.bool <*> Gen.bool <*> Gen.maybe genText <*> (FigurePlacement <$> Gen.maybe Gen.enumBounded <*> Gen.maybe Gen.enumBounded <*> Gen.maybe (Gen.element ["0", "1zw", "3mm"]) <*> Gen.maybe (Gen.integral (Range.linear 2 4)) <*> Gen.bool <*> Gen.maybe Gen.enumBounded <*> Gen.maybe genText <*> Gen.maybe Gen.enumBounded <*> Gen.maybe (Gen.element ["0", "1", "1zw"]) <*> Gen.maybe (Gen.element ["0", "1", "1zw"]))),
         -- a text frame of paragraphs (root ADR 0438)
         FrameBlock <$> Gen.element ["quote", "a", "side-1"] <*> Gen.list (Range.linear 0 2) (Block <$> genSpan <*> Gen.maybe genText <*> Gen.maybe genText <*> (Paragraph <$> Gen.maybe genStyleRef <*> inl)),
         -- a quote of paragraphs (root ADR 0696)
@@ -245,6 +247,13 @@ genBlock =
     -- the inlines at the top of a paragraph, with displayed formulas among them (root ADR 0783)
     paragraphInl = Gen.list (Range.linear 0 4) (Gen.frequency [(6, genInline), (1, DisplayMath <$> genSpan <*> Gen.maybe genText <*> genMathBlock)])
     attrs = HeadingAttrs <$> Gen.maybe inl <*> Gen.maybe genNat <*> Gen.bool <*> Gen.bool
+
+-- | The lines of the body of a picture of TikZ (root ADR 0701).
+genTikzBody :: Gen [LocatedText]
+genTikzBody = Gen.list (Range.linear 0 2) (LocatedText <$> genSpan <*> genText)
+
+genTikzOptions :: Gen (Maybe LocatedText)
+genTikzOptions = Gen.maybe (LocatedText <$> genSpan <*> genText)
 
 {- | A paragraph style (root ADR 0467): a name alone, or a name with keys
 other than based-on and their words or strings.

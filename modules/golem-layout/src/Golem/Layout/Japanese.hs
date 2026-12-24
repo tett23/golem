@@ -75,6 +75,7 @@ import Data.Text.Unsafe (lengthWord8)
 import Data.Void (absurd)
 import Golem.Doc.Citation (CitePiece (..), citationCount, citationOffsets, citationPieces, citationText)
 import Golem.Doc.IR
+import Golem.Doc.Made (pictureKey)
 import Golem.Layout.Aki (AkiPos (..), AkiSet, akiBetween, defaultAkiSet, noAki)
 import Golem.Layout.Aki qualified as A
 import Golem.Layout.Hyphenation
@@ -288,7 +289,9 @@ data ComposeEnv = ComposeEnv
     -- | Pieces of an inline math expression: (payload, width in em, (glue width, stretch, shrink), penalty) (root ADR 0640, root ADR 0761).
     ceMathPieces :: Look -> Text -> MathExpr -> [(MathBox, Rational, (Rational, Rational, Rational), Int)],
     -- | Expanded TeX alt text for Formula / ActualText (root ADR 0640, root ADR 0643).
-    ceMathAlt :: Text -> MathExpr -> Text
+    ceMathAlt :: Text -> MathExpr -> Text,
+    -- | The width, the height and the depth of a picture of TikZ by its name, in em (root ADR 0786).
+    cePictureSize :: Text -> (Rational, Rational, Rational)
   }
 
 -- | The mark of a sidenote in the text: its number, ※ or nothing.
@@ -355,7 +358,8 @@ defaultComposeEnv fs =
       ceCiteNoteRefOf = \_ _ -> Nothing,
       ceNestedKagi = False,
       ceMathPieces = \_ t expr -> [(MathBoxPiece 0 expr, fromIntegral (T.length t) / 2, (0, 0, 0), 10000)],
-      ceMathAlt = const
+      ceMathAlt = const,
+      cePictureSize = const (0, 0, 0)
     }
   where
     defaultAdvance c
@@ -841,7 +845,7 @@ data InlineNode
   deriving stock (Eq, Show)
 
 -- | The elements of inlines: the label of 'ceLabelInlines', ruby, its base and reading, a reference, code and a language span (docs/adr ADR 0187).
-data InlineRole = RoleLabel | RoleRuby | RoleRubyBase | RoleRubyText | RoleReference | RoleCode | RoleLang !Text | RoleUnderline | RoleStrikethrough | RoleHide | RoleAlt !Text | RoleFormula !Text
+data InlineRole = RoleLabel | RoleRuby | RoleRubyBase | RoleRubyText | RoleReference | RoleCode | RoleLang !Text | RoleUnderline | RoleStrikethrough | RoleHide | RoleAlt !Text | RoleFormula !Text | RolePicture !Text
   deriving stock (Eq, Show)
 
 -- the state of 'structured': the next leaf, the leaf of the content, the notes seen by their span
@@ -1077,6 +1081,8 @@ walk env st@(LeafState next cur seen) run inl = case inl of
      in if T.null alt
           then (st, [], [(cur, s, p) | (s, p) <- piecesOf env inl])
           else element (RoleFormula alt) (\st' -> (st', [], [(leafOf st', s, p) | (s, p) <- piecesOf env inl]))
+  -- a picture is a figure, even with no words for it (root ADR 0786)
+  TikzInline _ alt _ _ -> element (RolePicture alt) (\st' -> (st', [], [(leafOf st', s, p) | (s, p) <- piecesOf env inl]))
   -- the phrase of a [distribute] between the pieces of its start and its end (root ADR 0491)
   Distribute sp w xs ->
     let (st1, ns, ps) = walkAll env st xs
@@ -1410,6 +1416,11 @@ piecesOf env inl = case inl of
         [ PMathBox lk mb (toSp w) : [PMathGlue lk (toSp g) (toSp y) (toSp z) p | g /= 0 || p < infPenalty]
         | (mb, w, (g, y, z), p) <- ceMathPieces env lk src expr
         ]
+  -- one box, as a formula that does not break (root ADR 0786)
+  TikzInline sp _ body opts ->
+    let key = pictureKey body opts
+        (w, h, d) = cePictureSize env key
+     in at sp [PMathBox lk (MathBoxPicture key w h d) (toSp w)]
   where
     lk = ceLook env
     toSp = L.zwToSp (lkSize lk)
@@ -2152,6 +2163,7 @@ withRuby = \case
   Boxed s w xs -> Boxed s w (map withRuby xs)
   MathInline s src expr -> MathInline s src expr
   DisplayMath s lbl m -> DisplayMath s lbl m
+  TikzInline s alt body opts -> TikzInline s alt body opts
   ChannelItem s c -> ChannelItem s c
   Link s u xs -> Link s u (map withRuby xs)
   Lang s l xs -> Lang s l (map withRuby xs)
@@ -2355,6 +2367,7 @@ scriptRanges env = go
       PLocator lk label delimiter value after inner -> PLocator (set lk) label delimiter value after inner
       PSpace lk held n -> PSpace (set lk) held n
       PBox lk t kind w -> PBox (set lk) t kind (if w == lkSize lk then lkSize (set lk) else w)
+      PMathBox lk mb@(MathBoxPicture _ w _ _) _ -> PMathBox (set lk) mb (L.zwToSp (lkSize (set lk)) w)
       PMathBox lk mb w -> PMathBox (set lk) mb (if w == lkSize lk then lkSize (set lk) else w)
       PRuby lk kind base looks reading -> PRuby (set lk) kind base (map set looks) reading
       PWarichu lk a b w -> PWarichu (set lk) a b (L.zwToSp w (toRational (unSp (lkSize (set lk))) / toRational (unSp (lkSize lk))))

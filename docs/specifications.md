@@ -476,7 +476,7 @@ CI が生成した最新のゲラを URL で共有すれば、関係者は常に
 - **スポットカラー**：プロセスカラーのみ扱う。色は名前で指定し、出力インテント[^intent]（Japan Color 2001 Coated）に束縛して解決する。トンボのレジストレーションの色（Separation の `All`）だけは例外とする（[golem-pdf ADR 0007](golem-pdf/adr/0007-registration-crop-marks.md)）。特色を扱う予定は [docs/roadmap.md](roadmap.md) に書く。
 - **雑誌級のレイアウトエンジン**：レイアウト IR はフレーム間制約（レベル 3）[^frame-levels]まで表現できる型を持つが、今のエンジンは単一フローと除外領域（レベル 1、図版の回り込み）のみ実装する。エンジンは未実装の制約に遭遇したらエラーで停止し、黙って無視しない。
 - **ユーザー定義の lint / fmt ルールと lint の抑制**：ルールは処理系が固定し、個別の箇所で警告を止める手段も持たない。ユーザー拡張を許すと、ルールの妥当性をめぐる合意コストが処理系の外に漏れ出すためである。notice の抑制（`silence-notices` と `--no-notices`）は lint の警告の抑制ではない。lint の規則が出す notice は、誤検知の余地のある規則に限る（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
-- **数式の組版**：行の中の数式は `[math: 式]`、独立した行の数式と TikZ の図は、`@math` を前に置いたコードブロックで書く（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
+- **数式の組版**：行の中の数式は `[math: 式]`、独立した行の数式と TikZ の図は、`@math` を前に置いたコードブロックで書く（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。TikZ の図は `[math alt="…": 図]` で行の中にも置ける（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
   数式は組み込みの TeX の部分集合で読み（[root ADR 0639](adr/0639-math-notation-ir-and-packages.md)、[root ADR 0703](adr/0703-port-the-math-parser-and-evaluator.md)）、有効にする設定は無い。
   `$…$` と `$$…$$` は、区切りを宣言したプラグインを使う本でだけ数式として読む（[root ADR 0785](adr/0785-declare-math-delimiters-in-plugins.md)）。
 - **ソースファイルのプリアンブル**：初期の設計にあった `--- ... ---` によるファイル先頭のメタデータは廃止した。メタデータはマニフェストに一元化する。ただし、`[source]` のキーの上書き（`@manifest`）と、文字スタイルと段落スタイルの定義（`@style-def`）に限り、ファイルの先頭のブロックコマンドで書ける（[docs/adr/0014](adr/0014-in-file-settings.md)）。
@@ -2673,6 +2673,8 @@ root の下を指すリンクは返し、実のパスを求められないリン
 検査は二つのブラウザで同じ関数で走り、同じ基準を当てる（例外は、下の Chromium の起動の引数と Safari の縦書きである）。
 
 確かめるのは、技術書のコードブロックの選択とコピーに行番号と差分の印が入らないこと、`pre` の `white-space` とコードの書体、縦組みのダッシュの墨が縦に長いこと、圏点の十の形の `text-emphasis-style`、段落の罫線が段落の前後にあること、tRNS の透明の画素でページの背景が見えること、二冊のマニュアルのすべてのページで画像とスタイルシートと書体が読み込まれ、`#` のリンクの先があることである（`scripts/browser/html-checks.mjs`）。
+行の中の TikZ の図については、横組みと縦組みの本で、図の墨の下端の位置を直前の字の墨から測り、図の原稿から決まる位置との差が字の大きさの 5% 以下であることも確かめる（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
+縦組みの位置は、全角の字の中央から字の大きさの 0.3 倍だけ左を図のベースラインとして測る。
 Chromium では、加えてコンソールの誤りと読み込みの失敗がないことを確かめる。
 WebDriver にはそれを受け取る命令がないので、Safari では確かめない。
 
@@ -14209,7 +14211,13 @@ Emet では `DisplayMath (Maybe String) String String (List MathRow)` で表し�
 置ける所は、本文の段落と定理の段落の直下だけであり、ほかのインラインの中、見出し、キャプション、注、枠の中には置けない。
 ほかの所に置いた出力は、プラグインでは G06009、Emet の関数では E06104 になる。
 
-Haskell の `Golem.Doc.IR`（`MathInline`、`DisplayMath`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`Inline::DisplayMath`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
+行の中の TikZ の図は、インラインのタグ 53 の `[53, span, alt, tikz-source]` で表す（Haskell では `TikzInline !SrcSpan !Text ![LocatedText] !(Maybe LocatedText)`、[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
+`tikz-source` は、図版の取得元と同じ `[0, body, options]` であり、`\tikz` の命令、中身を囲む波括弧、`\begin{tikzpicture}` と `\end{tikzpicture}` を含めない。
+`tikzcd` は環境の全体を、`\tikz` の一文は `;` までを `body` に入れる。
+Emet では `TikzInline String (List LocatedText) (Maybe LocatedText)` で表し、欄は順に代替文字列、中身、引数であり、`plainOf` は代替文字列を返す。
+置ける所は `math-inline` と同じで、ルビの親文字のほかの、インラインの列を置けるすべての所である。
+
+Haskell の `Golem.Doc.IR`（`MathInline`、`DisplayMath`、`TikzInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`Inline::DisplayMath`、`Inline::TikzInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
 次の二つの記法は、どのプロジェクトでも、マニフェストの無いファイルでも同じに読む（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
 行の中の数式は `[math: 式]`、独立した行の数式と TikZ の図は `@math` を前に置いたコードブロックである。
 `$` は、区切りを宣言したプラグインの無いプロジェクトでは、どの場所でも字である。
@@ -14223,7 +14231,8 @@ AST の範囲は、両端の空白を除いた原文の範囲である。
 
 構文木では、数式は `NMath` の節点、原文は `KMathText` の字句になる。
 `golem fmt` は、コロンの後の空白を一つ、閉じる `]` の前の空白を無しにそろえ、原文の字を変えない。
-言語サーバーは、`math` をインラインとブロックの両方の補完の候補に出し、原文を一つの文字列として色分けし、式の中では補完を出さない。
+図の `alt="…"` は `NKeywordArgument` の節点になり、`golem fmt` はその前の空白を一つにそろえる。
+言語サーバーは、`math` をインラインとブロックの両方の補完の候補に出し、`alt` をほかのコマンドの引数と同じに、原文を一つの文字列として色分けし、式の中では補完を出さない。
 `golem lint` は、原文を地の文として検査しない。
 
 角括弧の対応が崩れた式は、次のどれかに当たれば G02822 とする。
@@ -14237,9 +14246,39 @@ AST の範囲は、両端の空白を除いた原文の範囲である。
 | 数式の後の同じインラインの列に、前の `\[` と組にならない裸の `]` がある | `[math: (0,1]]` |
 
 四つめの条件は、段落、見出し、項目の本文、用語、セル、キャプションのそれぞれに当て、その `]` の前の最後の数式を報告し、`]` の位置を関連情報に入れる。
-空の式、行の中の TikZ、ほかの三つの条件でもうエラーになった数式には重ねない。
-空の式は G02801、原文に `\begin{tikzpicture}`、`\begin{tikzcd}`、`\tikz` のどれかを含む式は G02823 だけを出す。
-コロンの無い `[math]` と、引数を書いた `[math x: y]` は G02038 になる。
+空の式、図の形のエラーの G02823 と G08810、ほかの三つの条件でもうエラーになった数式には重ねない。
+空の式は G02801 だけを出す。
+コロンの無い `[math]` と、`alt` のほかの引数を書いた `[math x: y]` は G02038 になる。
+
+##### 行の中の TikZ の図
+
+TikZ の図は、`[math alt="代替文字列": 図]` と書いて行の中に置ける（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
+図の始まりは、`\tikz`（後ろに英字の続かないもの）、`\begin{tikzpicture}`、`\begin{tikzcd}` の三つである。
+
+| 形 | 図の中身 | 図の引数 |
+| --- | --- | --- |
+| `\tikz[引数]{中身}` | 波括弧の中 | 角括弧の中 |
+| `\tikz[引数] 文;` | 丸括弧、角括弧、波括弧の外にある最初の `;` までの一文 | 角括弧の中 |
+| `\begin{tikzpicture}[引数]中身\end{tikzpicture}` | 環境の中 | 角括弧の中 |
+| `\begin{tikzcd}[引数]中身\end{tikzcd}` | 環境の全体 | 中身の一部として読む |
+
+原文の切り出し、改行、書ける場所、角括弧の検査は数式と同じであり、`[math alt="…":` の後にも同じ検査を当てる。
+`\;` は文の終わりに数えず、`%` から行の終わりまでのコメントは図の終わりを探すときに飛ばし、同じ名前の環境は入れ子に数える。
+引数の角括弧は省け、命令、引数、中身のあいだには空白と改行を書ける。
+`alt` の値は文字列リテラルであり、`golem-parser` は AST の `TikzInline` に、代替文字列、中身の行、引数を、それぞれの原稿の範囲とともに入れる。
+
+一つの `[math …]` は、図一つか、式一つか、エラー一つである。
+エラーは次の順に調べ、最初に当たった段だけを出す。
+
+1. 角括弧の検査の G02822
+2. 空の原文の G02801（`alt` の有無によらない）
+3. 図を式やほかの図と混ぜた G02823 と、図の始まりで始まる原文で図が終わらない G08810
+4. 図に `alt` が無い G02028 と、式に `alt` がある G02038
+5. 図か式の中身のエラー
+
+`alt=""` はエラーにせず、`alt` を二つ書いた形、値を引用符で囲まない形、`alt` のほかの引数は G02038 とする。
+`$…$` の中の図は、`alt` を書く場所が無いので、G02823 とする。
+図はキャプション、番号、`@label` を持たない。
 
 ##### `$` と `$$` の数式
 
@@ -14249,7 +14288,8 @@ AST の範囲は、両端の空白を除いた原文の範囲である。
 AST では、`$` の数式は `[math: …]` と同じ `MathInline`、`$$` の数式は `@math` を付けた言語の無い囲みと同じ形になる。
 
 `$` を宣言したプロジェクトでは、`$` から次の `$` までを一つの行の中の数式とする。
-中身は `[math: …]` と同じ生の文字列であり、両端の空白、改行、インラインの TikZ（G02823）の扱いも同じである。
+中身は `[math: …]` と同じ生の文字列であり、両端の空白と改行の扱いも同じである。
+図の始まりを含む原文は G02823 とする。
 違いは、次のとおりである。
 
 - 原文の中では、`\` と次の一字を左から順に組にし、組の中の `$` では終わらない。`$\$5$` の原文は `\$5` である。
@@ -14320,7 +14360,9 @@ HTML、EPUB、プレーンテキストのみを出力する場合はこれらの
 インライン数式のピースとディスプレイ数式の行、番号、番号の幅の空箱は、行分割の箱（`BoxContent`）の `bcMath` に型付きの `MathBox` として載せて描画まで運び、`MathExpr` を文字列に書き出して読み戻すことはしない。
 数式の箱の `bcText` は 1 文字の印 U+FFFC である。
 ディスプレイ数式の行は、`MathInline` の原文の欄にスロット番号（`"\0m\0"` と 10 進の番号）だけを置き、その `MathBox` を行のユニットの `uMathBoxes` に持つ。
-行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V2` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)）。
+行の中の TikZ の図も一つの `MathBox`（`MathBoxPicture`）であり、図のキー、幅、高さ、深さを持つ（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
+図のキーは中身と引数の文字列から作り、原稿での順番を使わない。
+行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V3` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)、[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
 
 各出力での数式の書き方は次のとおりである（[root ADR 0643](adr/0643-math-in-pdf-html-epub-and-text-outputs.md)）。
 PDF と pdf-screen では、インライン数式とディスプレイ数式の行ごとに構造要素 `Formula` を置き、`/Alt` と `ActualText` に `golem-math` の `mathExprToTex` が作る展開後の TeX 文字列を入れ、数式番号は `Formula` の外の文字として書き、しおりには `$` を除いた書き手の原文を入れる。
@@ -14390,6 +14432,51 @@ TikZ の diagnostic コードは、構文エラーに G08810、未対応の命�
 
 PDF ではパスを DeviceCMYK（不透明度 1 未満はページ固有の `ExtGState` の `ca`/`CA` で指定し、透明グループは付けない）、ノードの文字をフォントの文字として書き、図全体を構造要素 `Figure` で囲む（中に `Formula` 要素は置かない）。
 HTML と EPUB では、`golem-typeset` が文字と数式を字形輪郭パスにした SVG を生成し、`images/golem-tikz/<sha256>.svg`（衝突時は `-1` 等を付与、同一内容は共有）として出力する。
+
+行の中の図は、囲みの図と同じ `golem-tikz` で図の IR にし、インラインの数式と同じ一つの箱として行に入れる（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
+箱は描いた形の外接矩形（`\useasboundingbox` があればその矩形）であり、囲みの図が持つ 0.5pt の余白を付けない。
+幅、高さ、深さは、本文の字の大きさに対する比で持ち、箱のある所の字の大きさを掛けて使う。
+したがって、段落の本文では TikZ に書いた寸法のとおりになり、見出しと注では字に合わせて大きさが変わる。
+
+図の引数の `baseline` で、行のベースラインに載せる高さを決める。
+
+| `baseline` の値 | 行のベースラインに載る高さ |
+| --- | --- |
+| 無し、`default` | 箱の下端 |
+| 値の無い `baseline` | y 座標が 0 の高さ |
+| 寸法 | y 座標がその寸法の高さ |
+| `(ノード.アンカー)`、`(ノード)` | 描き終えた図での、その点の高さ |
+| `(current bounding box.アンカー)` | 箱の、そのアンカーの高さ |
+| `(x,y)` などの数の座標 | その点の高さ（単位は 1cm） |
+
+寸法と数の座標には、引数の `scale`、`rotate`、`xshift`、`yshift`、`x`、`y` を当てない。
+`tikzcd` に `baseline` が無ければ、一行の図式はセルの字のベースライン、二行以上の図式は y 座標が 0 の高さを載せる。
+読めない値は G08812、無いノードは G08817 とし、ベースラインが箱の外にあれば高さか深さは負になる。
+囲みの図の `baseline` は、値を見ずに読み捨てる。
+
+図の前後の空きは、字のクラス `western` として段落スタイルの `aki-set` で決め、行分割の候補は数式の箱と同じに置く。
+高さと深さの和が行送りを超える図は、`[fonts.math]` の有無によらず、数式と同じ規則で段落の行を格子の行の単位に広げる。
+見出し、表のセル、注では広げない。
+行が広がっても diagnostic は出さず、G08803 も出さない。
+行長より広い図は縮めずに置き、G08802 の警告を出す。
+縦組みでは、図の全体を時計回りに 90 度回し、数式と同じく字の中心から 0.3em の所にベースラインを置く。
+`[fonts.math]` が要るのは、ノードかラベルに数式を持つ図だけである。
+
+各出力での行の中の図の書き方は次のとおりである（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
+
+| 出力 | 形 |
+| --- | --- |
+| PDF と pdf-screen | まわりの文の構造要素の中の `Figure`。`Alt` に代替文字列、`BBox` に図の箱を書き、`Formula` と `ActualText` は置かない |
+| HTML と EPUB | `img` 一つ。`src` は `images/golem-tikz/` の下の SVG、`alt` は代替文字列 |
+| プレーンテキスト | 代替文字列 |
+| Markdown | `![代替文字列](SVG のパス)` |
+| しおり、柱、HTML の目次、EPUB の nav 文書、`title` 要素 | 代替文字列 |
+
+PDF と Markdown の目次は見出しのインラインを組むので、図を置く。
+HTML と EPUB の `img` の大きさと位置は、`style` 属性に `em` で書く。
+高さを h、深さを d とすると、横組みでは `height` を h + d、`vertical-align` を −d とする。
+縦組みでは時計回りに 90 度回した SVG を使い、`width` を h + d、`vertical-align` を (h − d) ÷ 2 − 0.3em とする。
+縦書きの行ではブラウザーが画像の中央を行の中央に置くので、この値で図のベースラインが PDF と同じ所に来る。
 
 コードの行は `[text, number, diff-mark, highlight, callouts, span]` であり、`span` は行の本文の原稿の範囲か null である（[docs/adr/0218](adr/0218-page-starts-inside-code-blocks.md)）。
 範囲は、差分の印の後から、注釈の印を外す前の行の終わりまでとする。

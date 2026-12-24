@@ -9,6 +9,7 @@ import DollarMathSpec qualified
 import ExprKeywordSpec qualified
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import GreenConvertSpec qualified
+import InlineTikzSpec qualified
 import JoinTextSpec qualified
 import LabelSafetySpec qualified
 import LowerSpec qualified
@@ -21,4 +22,4 @@ import SplatEscapeSpec qualified
 import Test.Tasty
 
 main :: IO ()
-main = enterPackageDirectory >> defaultMain (testGroup "golem-parser" [AnchorSpec.tests, CrlfSpec.tests, CSTSpec.tests, GreenConvertSpec.tests, ParserSpec.tests, AstShapeSpec.tests, LowerSpec.tests, LabelSafetySpec.tests, MemoRepeatSpec.tests, SourceSettingsSpec.tests, SplatEscapeSpec.tests, DivSpec.tests, QuoteSpec.tests, JoinTextSpec.tests, ExprKeywordSpec.tests, DollarMathSpec.tests, MathSpec.tests])
+main = enterPackageDirectory >> defaultMain (testGroup "golem-parser" [AnchorSpec.tests, CrlfSpec.tests, CSTSpec.tests, GreenConvertSpec.tests, ParserSpec.tests, AstShapeSpec.tests, LowerSpec.tests, LabelSafetySpec.tests, MemoRepeatSpec.tests, SourceSettingsSpec.tests, SplatEscapeSpec.tests, DivSpec.tests, QuoteSpec.tests, JoinTextSpec.tests, ExprKeywordSpec.tests, DollarMathSpec.tests, MathSpec.tests, InlineTikzSpec.tests])

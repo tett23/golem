@@ -1206,7 +1206,8 @@ withUnitMathBoxes fe boxes env =
               Nothing -> inlineMathPieces mf expr,
           ceMathAlt = \src expr -> case lookupBox src of
             Just mb -> mathBoxAltText mb
-            Nothing -> mathExprToTex expr
+            Nothing -> mathExprToTex expr,
+          cePictureSize = linePictureSize (piBook (feInput fe))
         }
 
 {- | The page of a label (docs/adr/0260): of the block it is on, or of the

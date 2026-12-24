@@ -122,3 +122,58 @@ Symbols as arguments and keyword values (root ADR 0583)
       (prose_slots
         (prose_slot
           (text))))))
+
+================================================================================
+Formulas are raw text up to the bracket that closes them (root ADR 0784, root ADR 0786)
+================================================================================
+
+[math: \sqrt[3]{x} |a| %% "b] と [math: \[a\]
++b] と [math alt="矢印": \tikz[baseline=-0.5ex]{\draw[->] (0,0) -- (0.5,0);}] と [note: [math: K[X]]。] と [mathx: a]
+
+| [math: |x|] | b |
+|---|---|
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_command
+      (command_name)
+      (math_content))
+    (text)
+    (inline_command
+      (command_name)
+      (math_content))
+    (text)
+    (inline_command
+      (command_name)
+      (keyword_argument
+        (argument_name)
+        (string))
+      (math_content))
+    (text)
+    (inline_command
+      (command_name)
+      (prose_slots
+        (prose_slot
+          (inline_command
+            (command_name)
+            (math_content))
+          (text))))
+    (text)
+    (inline_command
+      (command_name)
+      (prose_slots
+        (prose_slot
+          (text)))))
+  (table
+    (table_row
+      (table_cell
+        (inline_command
+          (command_name)
+          (math_content)))
+      (table_cell
+        (text)))
+    (table_delimiter_row
+      (table_delimiter)
+      (table_delimiter))))

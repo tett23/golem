@@ -334,6 +334,8 @@ inline c = \case
   MathInline _ src _ -> "$" <> src <> "$"
   -- written by the block it is in (root ADR 0783)
   DisplayMath _ _ m -> mathBlockText m
+  -- the words of a picture (root ADR 0786)
+  TikzInline _ alt _ _ -> alt
 
 {- | A run of rubies (root ADR 0511) as 「対象（読み）」: the bases joined, then
 the readings joined. A run with a reading on the other side writes each

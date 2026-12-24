@@ -376,6 +376,7 @@ spanOf = \case
   Boxed s _ _ -> s
   MathInline s _ _ -> s
   DisplayMath s _ _ -> s
+  TikzInline s _ _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s

@@ -91,6 +91,8 @@ data Inline
   | ProofComment Text
   | -- | a formula in the text, [math: …], with its TeX (root ADR 0703, root ADR 0784)
     MathInline Text
+  | -- | a picture of TikZ in the text, [math alt="…": …]: its alternate text, the lines of its body and its options (root ADR 0786)
+    TikzInline (Maybe Text) [Located Text] (Maybe (Located Text))
   | ErrorInline
   deriving stock (Eq, Show)
 

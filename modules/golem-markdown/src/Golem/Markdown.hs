@@ -20,6 +20,7 @@ import Golem.Assemble.BibliographyNoteContext (citationCount, citationOffsets)
 import Golem.Bibliography (EntryPart, entryText)
 import Golem.Doc.Citation (citationText)
 import Golem.Doc.IR
+import Golem.Doc.Made (pictureKey)
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
 import Golem.Numerals (circled)
 import Golem.Numerals.Number (renderIRNumber)
@@ -37,7 +38,7 @@ data MarkdownConfig = MarkdownConfig
     mcDev :: Bool,
     mcTableCaptionBelow :: Bool,
     mcBibliography :: Map Text [EntryPart],
-    mcImagePath :: Figure -> FilePath
+    mcImagePath :: Text -> FilePath
   }
 
 -- | How the characters of text are written: in Markdown, inside an HTML element, or as they are (code, comparisons).
@@ -170,7 +171,7 @@ block c (Block sp _ _ body) = case body of
     let num = Map.lookup sp (bookFigures (cBook c))
         cap = T.concat [inlines c {cBreak = " "} is | Block _ _ _ (Paragraph _ is) <- figCaption f]
         caption = T.strip (numbered c (spanFile sp, Nothing) cap num)
-        image = "![" <> esc c (figAlt f) <> "](" <> destination c (T.pack (relativePath (cPath c) (mcImagePath (cCfg c) f))) <> ")"
+        image = imageOf c (figAlt f) (fromMaybe (fromMaybe "" (figureFileSource (figSource f))) (figWeb f))
      in joinBlocks [image, if T.null caption then "" else paragraphText caption]
   -- the titles, each a link to the file of its heading
   ChannelOutput (TocOutput depth) ->
@@ -292,6 +293,10 @@ relativePath from to =
 -- | The link to the Markdown file of a source file.
 fileLink :: Ctx -> FileId -> Text
 fileLink c fid = destination c (T.pack (relativePath (cPath c) (markdownPath (cFiles c) fid)))
+
+-- | An image of a source with its words.
+imageOf :: Ctx -> Text -> Text -> Text
+imageOf c alt source = "![" <> esc c alt <> "](" <> destination c (T.pack (relativePath (cPath c) (mcImagePath (cCfg c) source))) <> ")"
 
 -- | The destination of a link: in angle brackets when it has spaces, its parentheses escaped otherwise.
 destination :: Ctx -> Text -> Text
@@ -421,6 +426,12 @@ inline c = \case
   MathInline _ src _ -> "$" <> src <> "$"
   -- written by the paragraph it is in (root ADR 0783)
   DisplayMath _ _ m -> displayedMath m
+  -- a picture of TikZ, as a figure (root ADR 0786)
+  TikzInline _ alt body opts
+    | cMode c /= Raw,
+      Just source <- Map.lookup (pictureKey body opts) (bookLinePictures (cBook c)) >>= lpImage ->
+        imageOf c alt source
+    | otherwise -> esc c alt
   Link _ u xs
     | cMode c == Raw -> inlines c xs
     | inlines c {cMode = Raw} xs == u && autolinkable u -> "<" <> pipes c u <> ">"

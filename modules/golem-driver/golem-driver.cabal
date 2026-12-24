@@ -178,6 +178,7 @@ test-suite golem-driver-pdf-test
     DoubleDashSpec
     ExpansionSpec
     DisplayMathPdfSpec
+    InlineTikzSpec
     FigureExternalSpec
     FontInstanceSpec
     FrameImagesSpec

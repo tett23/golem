@@ -39,6 +39,7 @@ module Golem.Typeset.Fonts
     codeFontNotice,
     mathFontDiagnostics,
     mathFontDiagnosticsWhen,
+    tikzHasMath,
     kentenShaped,
     kentenRubyNotices,
     dashShaped,
@@ -615,6 +616,7 @@ bookHasMath book = or [any blockHas bs | Document _ bs <- bookDocs book]
     inlineHas = \case
       MathInline {} -> True
       DisplayMath {} -> True
+      TikzInline _ _ body _ -> tikzHasMath (map locText body)
       CharStyle _ _ xs -> any inlineHas xs
       OpenTypeFeatures _ _ _ xs -> any inlineHas xs
       FontAxes _ _ _ xs -> any inlineHas xs
@@ -1158,9 +1160,13 @@ emBoxCentralOf fonts look = lfEmBoxCentral fonts (maybe 0 shFace (listToMaybe (l
 figureTikzHasMath :: FigureSource -> Bool
 figureTikzHasMath = \case
   FigureFile _ -> False
-  FigureTikz body _ ->
-    let src = T.intercalate "\n" (map locText body)
-     in T.isInfixOf "\\begin{tikzcd}" src || hasInlineDollar src
+  FigureTikz body _ -> tikzHasMath (map locText body)
+
+-- | Whether the lines of a picture of TikZ have math in a node or a label, which needs @[fonts.math]@ (root ADR 0692).
+tikzHasMath :: [Text] -> Bool
+tikzHasMath body =
+  let src = T.intercalate "\n" body
+   in T.isInfixOf "\\begin{tikzcd}" src || hasInlineDollar src
   where
     hasInlineDollar t = case T.breakOn "$" t of
       (before, rest)

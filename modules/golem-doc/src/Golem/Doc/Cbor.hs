@@ -223,7 +223,11 @@ figureT (Figure src web alt wr w cap pg rot nn ol pl)
 figureSourceT :: FigureSource -> Term
 figureSourceT = \case
   FigureFile path -> text path
-  FigureTikz body opts -> tagged 0 [list locatedTextT body, opt locatedTextT opts]
+  FigureTikz body opts -> tikzSourceT body opts
+
+-- | The source of a picture of TikZ, the same in a figure and in the text (root ADR 0701, root ADR 0786).
+tikzSourceT :: [LocatedText] -> Maybe LocatedText -> Term
+tikzSourceT body opts = tagged 0 [list locatedTextT body, opt locatedTextT opts]
 
 locatedTextT :: LocatedText -> Term
 locatedTextT (LocatedText sp t) = TList [spanT sp, text t]
@@ -296,6 +300,8 @@ inlineT rt = \case
   MathInline s src expr -> tagged 37 [spanT s, text src, mathExprT expr]
   -- a displayed formula inside a paragraph (root ADR 0783)
   DisplayMath s lbl m -> tagged 52 [spanT s, opt text lbl, mathBlockT m]
+  -- a picture of TikZ in the line (root ADR 0786)
+  TikzInline s alt body opts -> tagged 53 [spanT s, text alt, tikzSourceT body opts]
   ChannelItem s (ChannelItemData c k r body) -> tagged 19 [spanT s, text c, opt text k, opt text r, inlinesTerm body]
   -- a link to an external URL (docs/adr ADR 0182)
   Link s u xs -> tagged 20 [spanT s, text u, sub xs]
@@ -713,8 +719,12 @@ termFigure t =
 termFigureSource :: Term -> D FigureSource
 termFigureSource = \case
   TString s -> pure (FigureFile s)
+  t -> uncurry FigureTikz <$> termTikzSource t
+
+termTikzSource :: Term -> D ([LocatedText], Maybe LocatedText)
+termTikzSource = \case
   TList [TInt 0, body, opts] ->
-    FigureTikz <$> (asList body >>= traverse termLocatedText) <*> asOpt termLocatedText opts
+    (,) <$> (asList body >>= traverse termLocatedText) <*> asOpt termLocatedText opts
   _ -> bad "図版の取得元"
 
 termLocatedText :: Term -> D LocatedText
@@ -830,6 +840,7 @@ termInline rd t =
         (36, [k, w, tr, x]) -> Boxed s <$> (InlineBox <$> asEnum k <*> asRational w <*> asOpt asIntI tr) <*> sub x
         (37, [src, expr]) -> MathInline s <$> asText src <*> termMathExpr expr
         (52, [lbl, m]) -> DisplayMath s <$> asOpt asText lbl <*> termMathBlock m
+        (53, [alt, src]) -> (\a (body, opts) -> TikzInline s a body opts) <$> asText alt <*> termTikzSource src
         -- an item of a channel of a plugin (golem-doc ADR 0007)
         (19, [c, k, r, x]) -> fmap (ChannelItem s) (ChannelItemData <$> asText c <*> asOpt asText k <*> asOpt asText r <*> termInlinesE x)
         -- a link to an external URL (docs/adr ADR 0182)

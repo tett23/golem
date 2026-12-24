@@ -23,6 +23,7 @@ enum TokenType {
   TEXT,
   SLOT_TEXT,
   CELL_TEXT,
+  MATH_CONTENT,
   COMMENT,
   PROOF_COMMENT,
   CODE_CONTENT,
@@ -294,6 +295,44 @@ static bool scan_text(TSLexer *lexer, enum TokenType kind, bool any) {
   return true;
 }
 
+/* The formula of [math: ...] up to the ] that has no [ before it. Nothing
+ * else is special, \[ and \] included (docs/adr/0784). It goes on over the
+ * lines that continue the block, as a prose slot does. */
+static bool scan_math(Scanner *s, TSLexer *lexer) {
+  unsigned open = 0;
+  bool any = false;
+  while (!lexer->eof(lexer)) {
+    int32_t c = lexer->lookahead;
+    if (c == '\n') {
+      advance(lexer);
+      unsigned col = 0;
+      while (is_space(lexer->lookahead) || lexer->lookahead == '\r') {
+        if (lexer->lookahead != '\r') col++;
+        advance(lexer);
+      }
+      if (lexer->eof(lexer) || lexer->lookahead == '\n' || col < s->content_col) break;
+      if (col == s->content_col) {
+        if (line_start(lexer).block_start) break;
+        /* looking may have read characters of the formula, but no bracket */
+        any = true;
+        lexer->mark_end(lexer);
+      }
+      continue;
+    }
+    if (c == ']' && open == 0) break;
+    if (c == '[') open++;
+    if (c == ']') open--;
+    advance(lexer);
+    if (!is_space(c) && c != '\r') {
+      any = true;
+      lexer->mark_end(lexer);
+    }
+  }
+  if (!any) return false;
+  lexer->result_symbol = MATH_CONTENT;
+  return true;
+}
+
 bool tree_sitter_golem_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid) {
   Scanner *s = payload;
   /* every symbol is valid only while the parser recovers from an error */
@@ -322,6 +361,8 @@ bool tree_sitter_golem_external_scanner_scan(void *payload, TSLexer *lexer, cons
   }
 
   while (is_space(lexer->lookahead) || lexer->lookahead == '\r') lexer->advance(lexer, true);
+
+  if (valid[MATH_CONTENT] && !recovering) return scan_math(s, lexer);
 
   if (lexer->lookahead == '\n' || lexer->eof(lexer)) {
     if (valid[NEWLINE] || valid[INDENT] || valid[DEDENT] || valid[CONTINUATION]) {

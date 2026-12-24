@@ -230,6 +230,7 @@ withRuby = \case
   Boxed s w xs -> Boxed s w (map withRuby xs)
   MathInline s src expr -> MathInline s src expr
   DisplayMath s lbl m -> DisplayMath s lbl m
+  TikzInline s alt body opts -> TikzInline s alt body opts
   ChannelItem s c -> ChannelItem s c
   Link s u xs -> Link s u (map withRuby xs)
   Lang s l xs -> Lang s l (map withRuby xs)
@@ -326,6 +327,7 @@ encodeInline = \case
   MathInline sp src expr -> at sp "MathInline" [str src, mathExprR expr]
   -- a displayed formula inside a paragraph (root ADR 0783)
   DisplayMath sp lbl m -> mathBlockR m >>= \fields -> at sp "DisplayMath" (maybeR str lbl : fields)
+  TikzInline sp alt body opts -> at sp "TikzInline" [str alt, RList (map locatedTextR body), maybeR locatedTextR opts]
   {- the functions run in S0, before the regex styles lay their boxes
   (root ADR 0661): a box is the text of its characters, and comes back
   as it came in when the text is the same -}
@@ -495,7 +497,6 @@ encodeBlock (Block sp lbl blang body) = do
     figureSourceR = \case
       FigureFile path -> con "FigureFile" [str path]
       FigureTikz tikzBody opts -> con "FigureTikz" [RList (map locatedTextR tikzBody), maybeR locatedTextR opts]
-    locatedTextR (LocatedText (SrcSpan (FileId f) s e) t) = con "LocatedText" [con "Span" [nat f, nat s, nat e], str t]
     channel = \case
       TocOutput d -> con "TocOutput" [nat d]
       IndexOutput -> con "IndexOutput" []
@@ -512,6 +513,10 @@ encodeBlock (Block sp lbl blang body) = do
       NeedLines n -> con "NeedLines" [nat n]
       AdjustLines n -> con "AdjustLines" [int n]
       ColumnSwitch name -> con "ColumnSwitch" [maybeR str name]
+
+-- | A line of a picture of TikZ or its options.
+locatedTextR :: LocatedText -> Result
+locatedTextR (LocatedText (SrcSpan (FileId f) s e) t) = con "LocatedText" [con "Span" [nat f, nat s, nat e], str t]
 
 -- | The fields of a displayed formula, a block or in a paragraph.
 mathBlockR :: MathBlockBody -> Enc [Result]
@@ -751,6 +756,9 @@ inlineD cx = \case
     "MathInline" -> one2 $ \s src expr -> MathInline s <$> strD src <*> mathExprD expr
     "DisplayMath" -> one 4 $ \s -> \case
       [lbl, src, env, rs] -> DisplayMath s <$> maybeD strD lbl <*> mathBlockD cx src env rs
+      _ -> arity
+    "TikzInline" -> one 3 $ \s -> \case
+      [alt, tikzBody, opts] -> TikzInline s <$> strD alt <*> listD locatedTextD tikzBody <*> maybeD locatedTextD opts
       _ -> arity
     _ -> bad ("インラインではない値です: " <> c)
     where
@@ -1023,12 +1031,6 @@ blockD cx = \case
       RCon "FigureFile" [path] -> FigureFile <$> strD path
       RCon "FigureTikz" [body, opts] -> FigureTikz <$> listD locatedTextD body <*> maybeD locatedTextD opts
       r -> bad ("図版の取得元ではない値です: " <> shown r)
-    locatedTextD = \case
-      RCon "LocatedText" [sp, t] -> LocatedText <$> spanD sp <*> strD t
-      r -> bad ("位置付きの文字列ではない値です: " <> shown r)
-    spanD = \case
-      RCon "Span" [f, s, e] -> (SrcSpan . FileId . fromIntegral <$> natD f) <*> (fromIntegral <$> natD s) <*> (fromIntegral <$> natD e)
-      r -> bad ("位置ではない値です: " <> shown r)
     wrapD = \case
       RCon "WrapStart" [] -> pure WrapStart
       RCon "WrapEnd" [] -> pure WrapEnd
@@ -1052,6 +1054,15 @@ blockD cx = \case
       RCon "AdjustLines" [n] -> AdjustLines <$> smallD n
       RCon "ColumnSwitch" [name] -> ColumnSwitch <$> maybeD strD name
       r -> bad ("改ページの制御ではない値です: " <> shown r)
+
+locatedTextD :: Result -> Dec LocatedText
+locatedTextD = \case
+  RCon "LocatedText" [sp, t] -> LocatedText <$> spanD sp <*> strD t
+  r -> bad ("位置付きの文字列ではない値です: " <> shown r)
+  where
+    spanD = \case
+      RCon "Span" [f, s, e] -> (SrcSpan . FileId . fromIntegral <$> natD f) <*> (fromIntegral <$> natD s) <*> (fromIntegral <$> natD e)
+      r -> bad ("位置ではない値です: " <> shown r)
 
 mathBlockD :: Ctx -> Result -> Result -> Result -> Dec MathBlockBody
 mathBlockD cx src env rs = do
@@ -1251,6 +1262,7 @@ stripCarriedVal = \case
                  "QuoteMark",
                  "MathInline",
                  "DisplayMath",
+                 "TikzInline",
                  "Paragraph",
                  "KeyedParagraph",
                  "Heading",

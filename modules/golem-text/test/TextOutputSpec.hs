@@ -61,6 +61,7 @@ bookOf bs =
       bookTheoremNameStyles = Map.empty,
       bookImages = Map.empty,
       bookDrawings = Map.empty,
+      bookLinePictures = Map.empty,
       bookSeparators = Map.empty
     }
 

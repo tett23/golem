@@ -6,6 +6,9 @@ module Golem.Assemble
     TheoremSpec (..),
     DocValues (..),
     Book (..),
+    LinePicture (..),
+    linePictureSize,
+    withPictureDirection,
     BibliographyHangingIndent (..),
     SeparatorAppearance (..),
     SeparatorStroke (..),
@@ -290,8 +293,34 @@ data Book = Book
     (docs/adr/0123); the outputs read them instead of a file of the project
     -} bookImages :: !(Map Text ByteString),
     -- | Layout drawings returned by Emet, by the source of the figure.
-    bookDrawings :: !(Map Text ResolvedDrawing)
+    bookDrawings :: !(Map Text ResolvedDrawing),
+    -- | the pictures of TikZ in the lines by their names ('Golem.Doc.Made.pictureKey'), once an output has drawn them (root ADR 0786)
+    bookLinePictures :: !(Map Text LinePicture)
   }
+
+{- | A picture of TikZ in a line (root ADR 0786): its width, and its height
+and depth from the baseline, in the size of the type of the body, and the
+images for HTML, EPUB and Markdown.
+-}
+data LinePicture = LinePicture
+  { lpWidth :: !Rational,
+    lpHeight :: !Rational,
+    lpDepth :: !Rational,
+    lpImage :: !(Maybe Text),
+    -- | the image turned a quarter clockwise, for the vertical pages of HTML and EPUB
+    lpTurned :: !(Maybe Text)
+  }
+  deriving stock (Eq, Show)
+
+-- | The book for an output whose lines are horizontal or vertical: its pictures have only the images that go with them.
+withPictureDirection :: Bool -> Book -> Book
+withPictureDirection vertical book = book {bookLinePictures = Map.map one (bookLinePictures book)}
+  where
+    one p = if vertical then p {lpImage = Nothing} else p {lpTurned = Nothing}
+
+-- | The width, the height and the depth of a picture in a line, 0 before it is drawn.
+linePictureSize :: Book -> Text -> (Rational, Rational, Rational)
+linePictureSize book key = maybe (0, 0, 0) (\p -> (lpWidth p, lpHeight p, lpDepth p)) (Map.lookup key (bookLinePictures book))
 
 {- | The place of a list of a channel: the file and the span of its block
 (golem-doc ADR 0008).
@@ -490,6 +519,7 @@ inlineText = \case
   Fill _ -> " "
   MathInline _ src _ -> src
   DisplayMath _ _ m -> mathBlockSource m
+  TikzInline _ alt _ _ -> alt
   HideInline _ _ -> "黒塗り"
   _ -> ""
 
@@ -720,7 +750,8 @@ assemble cfg evalDeferred docs0 =
             bookTitleFormats = Map.empty,
             bookTheoremNameStyles = Map.map thsNameStyle (acTheorems cfg),
             bookImages = Map.empty,
-            bookDrawings = Map.empty
+            bookDrawings = Map.empty,
+            bookLinePictures = Map.empty
           },
         sortDiagnostics (nsDiags ns <> figureErrors <> unwritableErrors <> labelDiags <> resolveDiags <> tocDiags <> listNumberNotices cfg docs <> trailingBreaks docs <> blankDiags <> indexDiags)
       )

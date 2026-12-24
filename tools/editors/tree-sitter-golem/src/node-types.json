@@ -786,6 +786,10 @@
           "named": true
         },
         {
+          "type": "math_content",
+          "named": true
+        },
+        {
           "type": "prose_slots",
           "named": true
         },
@@ -1624,6 +1628,10 @@
   },
   {
     "type": "list_marker",
+    "named": true
+  },
+  {
+    "type": "math_content",
     "named": true
   },
   {

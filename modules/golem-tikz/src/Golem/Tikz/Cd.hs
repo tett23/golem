@@ -7,13 +7,14 @@ of 0.5ex, the cm tips.
 -}
 module Golem.Tikz.Cd
   ( tikzcdSource,
+    tikzcdBaseline,
   )
 where
 
 import Control.Monad (when)
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
 import Data.Either (fromRight)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -41,13 +42,28 @@ data Arrow = Arrow
     aHasRelDir :: !Bool
   }
 
+-- | The options of a tikz-cd diagram, and what follows them.
+tikzcdOptions :: Text -> Maybe ([Text], Text)
+tikzcdOptions src = do
+  rest <- T.stripPrefix "\\begin{tikzcd}" (T.strip src)
+  let (o, body) = bracket (T.stripStart rest)
+  pure (map T.strip (filter (not . T.null . T.strip) (topSplit ',' o)), body)
+
+-- | The value of the last @baseline@ of the options of a tikz-cd diagram, 'Nothing' inside for one without a value (root ADR 0786).
+tikzcdBaseline :: Text -> Maybe (Maybe Text)
+tikzcdBaseline src =
+  listToMaybe
+    [ if T.null v then Nothing else Just (T.strip (T.drop 1 v))
+    | (globals, _) <- maybe [] pure (tikzcdOptions src),
+      (k, v) <- map (T.breakOn "=") (reverse globals),
+      T.strip k == "baseline"
+    ]
+
 -- | The TikZ statements of a tikz-cd diagram, given the size of the type.
 tikzcdSource :: Double -> Text -> Either Text Text
 tikzcdSource fs src = do
-  rest0 <- maybe (Left "tikzcd の始まりがありません") pure (T.stripPrefix "\\begin{tikzcd}" (T.strip src))
-  let (o, rest1) = bracket (T.stripStart rest0)
-      body = fst (T.breakOn "\\end{tikzcd}" rest1)
-      globals = map T.strip (filter (not . T.null . T.strip) (topSplit ',' o))
+  (globals, rest1) <- maybe (Left "tikzcd の始まりがありません") pure (tikzcdOptions src)
+  let body = fst (T.breakOn "\\end{tikzcd}" rest1)
   (rowSep, colSep, arrowExtra, labelExtra, cellExtra) <- foldl' (\acc g -> acc >>= global g) (Right (sepOf "normal" True, sepOf "normal" False, [], [], [])) globals
   let ampersand = any ("ampersand replacement" `T.isPrefixOf`) globals
       body' = if ampersand then T.replace "\\&" "\x1" body else body

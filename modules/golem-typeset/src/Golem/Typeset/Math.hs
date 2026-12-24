@@ -127,6 +127,7 @@ mathBoxSourceText = \case
   MathBoxNumber _ n -> n
   MathBoxPiece i expr -> if i == 0 then mathExprToTex expr else ""
   MathBoxDisplay _ _ _ tex -> tex
+  MathBoxPicture {} -> ""
 
 -- | The laid-out box of an inline math piece or display row.
 inlineMathBoxOf :: MathFont -> MathBox -> Box
@@ -141,6 +142,8 @@ inlineMathBoxOf f = \case
   MathBoxDisplay i env rows _ ->
     let boxes = layoutDisplayCells f env rows
      in fromMaybe (layoutInline f []) (listToMaybe (drop i boxes))
+  -- a picture is drawn from its own drawing (root ADR 0786)
+  MathBoxPicture _ w h d -> Box w h d 0 [] Nothing False
 
 layoutDisplayCells :: MathFont -> Text -> [[MathExpr]] -> [Box]
 layoutDisplayCells f env rows = case rows of

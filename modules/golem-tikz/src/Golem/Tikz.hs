@@ -44,6 +44,7 @@ module Golem.Tikz
   ( NodeBox (..),
     TikzEnv (..),
     compileTikz,
+    compileInlineTikz,
     evalExpr,
   )
 where
@@ -54,13 +55,13 @@ import Data.Char (isAlpha, isSpace)
 import Data.Either (fromRight)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR (LocatedText (..))
 import Golem.Syntax.Span (FileId (..), SrcSpan (..))
 import Golem.Tikz.Arrows
-import Golem.Tikz.Cd (tikzcdSource)
+import Golem.Tikz.Cd (tikzcdBaseline, tikzcdSource)
 import Golem.Tikz.Color (mixColor, resolveColor)
 import Golem.Tikz.Expr hiding (cosD, sinD)
 import Golem.Tikz.Geometry
@@ -708,8 +709,16 @@ data St = St
     stBBox :: !(Maybe [P])
   }
 
+-- | A picture that stands as a figure: its box has a margin, and its baseline is not read.
 compileTikz :: TikzEnv -> Maybe LocatedText -> [LocatedText] -> Either [TikzDiagnostic] TikzFigure
-compileTikz env mOpts bodyLines =
+compileTikz = compileAs False
+
+-- | A picture in a line (root ADR 0786): its box is what is drawn, and its options say where the baseline of the line is.
+compileInlineTikz :: TikzEnv -> Maybe LocatedText -> [LocatedText] -> Either [TikzDiagnostic] TikzFigure
+compileInlineTikz = compileAs True
+
+compileAs :: Bool -> TikzEnv -> Maybe LocatedText -> [LocatedText] -> Either [TikzDiagnostic] TikzFigure
+compileAs inline env mOpts bodyLines =
   let rawSrc = T.intercalate "\n" (map locText bodyLines)
       src1 = stripComments rawSrc
       optTxt = maybe "" locText mOpts
@@ -721,10 +730,11 @@ compileTikz env mOpts bodyLines =
       st0 = St Map.empty [] ctx0 Nothing
       bodyTrimmed = T.strip src1
    in if T.null bodyTrimmed && T.null (T.strip optTxt)
-        then Right (TikzFigure 0 0 [])
+        then Right (TikzFigure 0 0 0 [])
         else
-          let bodyResult =
-                if "\\begin{tikzcd}" `T.isPrefixOf` bodyTrimmed
+          let isCd = "\\begin{tikzcd}" `T.isPrefixOf` bodyTrimmed
+              bodyResult =
+                if isCd
                   then tikzcdSource (teFontSize env) bodyTrimmed
                   else Right bodyTrimmed
            in case bodyResult of
@@ -740,16 +750,52 @@ compileTikz env mOpts bodyLines =
                         else
                           let drawn = reverse (stDrawn stFinal)
                               pts = fromMaybe (concatMap drawnPoints drawn) (stBBox stFinal)
-                           in if null pts
-                                then Right (TikzFigure 0 0 [])
-                                else
-                                  let margin = 0.5
-                                      minX = minimum (map fst pts) - margin
-                                      maxX = maximum (map fst pts) + margin
-                                      minY = minimum (map snd pts) - margin
-                                      maxY = maximum (map snd pts) + margin
-                                      out (x, y) = (x - minX, maxY - y)
-                                   in Right (TikzFigure (maxX - minX) (maxY - minY) (concatMap (toFigureItems out []) drawn))
+                              margin = if inline then 0 else 0.5
+                              box@(minX, maxX, minY, maxY)
+                                | null pts = (0, 0, 0, 0)
+                                | otherwise = (minimum (map fst pts) - margin, maximum (map fst pts) + margin, minimum (map snd pts) - margin, maximum (map snd pts) + margin)
+                              out (x, y) = (x - minX, maxY - y)
+                              items = if null pts then [] else concatMap (toFigureItems out []) drawn
+                              written = pictureBaseline (cStyles (stCtx st0)) optTxt <|> (if isCd then tikzcdBaseline bodyTrimmed else Nothing)
+                              baseline
+                                | not inline = Right minY
+                                | isNothing written && isCd = Right (cdBaseline (stNodes stFinal))
+                                | otherwise = baselineAt env stFinal box written
+                           in case baseline of
+                                Left why -> Left [toDiag (maybe defaultSpan locSpan mOpts) why]
+                                Right y -> Right (TikzFigure (maxX - minX) (maxY - minY) (y - minY) items)
+
+-- | The value of the last @baseline@ of the options of a picture, 'Nothing' inside for one without a value.
+pictureBaseline :: Map Text StyleDef -> Text -> Maybe (Maybe Text)
+pictureBaseline styles o = case expandKVs styles (parseKVs o) of
+  Right (kvs, _) -> listToMaybe [v | ("baseline", v) <- reverse kvs]
+  Left _ -> Nothing
+
+-- | The y of the baseline of tikz-cd without @baseline@: that of the text of a single row, or 0.
+cdBaseline :: Map Text NodeGeom -> Double
+cdBaseline nodes = case Map.lookup "tikzcd-1-1" nodes of
+  Just g | Map.notMember "tikzcd-2-1" nodes -> ngBase g
+  _ -> 0
+
+{- | The y of the canvas that goes on the baseline of the line. The
+transformations and the vectors of the options do not apply to a number or
+to a coordinate of numbers, as in TikZ.
+-}
+baselineAt :: TikzEnv -> St -> (Double, Double, Double, Double) -> Maybe (Maybe Text) -> Either Text Double
+baselineAt env st (minX, maxX, minY, maxY) written = case fmap (unbrace . fromMaybe "") written of
+  Nothing -> Right minY
+  Just "default" -> Right minY
+  Just "" -> Right 0
+  Just v -> either (Left . unread v) Right $ case T.stripPrefix "(" v >>= T.stripSuffix ")" of
+    Just at -> snd . fst <$> coordAt env st {stNodes = Map.insert "current bounding box" pictureBox (stNodes st), stCtx = plain} (Frame idM (cm, 0) (0, cm)) at
+    Nothing -> fst <$> evalExpr Map.empty v
+  where
+    plain = (stCtx st) {cM = idM, cX = (cm, 0), cY = (0, cm)}
+    (halfW, halfH) = ((maxX - minX) / 2, (maxY - minY) / 2)
+    pictureBox = NodeGeom (minX + halfW, minY + halfH) halfW halfW halfH halfH ShRect minY
+    unread v why
+      | "G08817" `T.isPrefixOf` why = why
+      | otherwise = "G08812: baseline の値を読めません: " <> v
 
 toDiag :: SrcSpan -> Text -> TikzDiagnostic
 toDiag sp raw = case T.breakOn ": " raw of

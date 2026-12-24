@@ -18,7 +18,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Parser.AST
 import Golem.Parser.CST
-import Golem.Parser.Math (blankTeX, mathFault, mathTeX, oneLineTeX)
+import Golem.Parser.Math (MathContent (..), Picture (..), blankTeX, mathContent, mathTeX, oneLineTeX)
 import Golem.Syntax.Span
 import Golem.Syntax.Text (isSpaceTab)
 
@@ -494,13 +494,44 @@ inline inCode = \case
   PN NErrorNode sp _ -> [Located sp ErrorInline]
   PN _ _ cs -> concatMap (inline inCode) cs
 
-{- | A formula, whose span is that of its TeX (root ADR 0784). One that the
-parser reports is an error, so that it is not evaluated.
+{- | A formula or a picture of TikZ, whose span is that of its TeX (root ADR
+0784, root ADR 0786). One that the parser reports is an error, so that it is
+not evaluated. A formula with an alternate text, which only a picture takes,
+is the command as it is written, for the evaluation to report.
 -}
 math :: SrcSpan -> [P] -> Located Inline
 math sp cs = case mathTeX [(pkind c, written c) | c <- cs] of
-  Just tex | isNothing (mathFault (KRBracket `elem` map pkind cs) tex) -> Located (coverSpan [pspan c | c <- cs, pkind c `elem` [KMathText, KNewline]]) (MathInline tex)
+  Just tex | Right content <- mathContent (KRBracket `elem` map pkind cs) tex -> case content of
+    MathPicture p -> Located texSpan (TikzInline alt (map piece (linesIn tex (picBody p))) (piece <$> picOptions p))
+      where
+        piece range@(from, to) = Located (texRange range) (T.take (to - from) (T.drop from tex))
+    MathFormula
+      | null args -> formula
+      | otherwise -> Located sp (Command (Located (coverSpan [pspan c | c <- cs, pkind c == KIdent]) "math") args [[formula]])
+      where
+        formula = Located texSpan (MathInline tex)
   _ -> Located sp ErrorInline
+  where
+    args = arguments (significant cs)
+    alt = listToMaybe [t | Located _ (Keyword _ (StringLit t)) <- args]
+    texParts = [c | c <- cs, pkind c `elem` [KMathText, KNewline]]
+    texSpan = coverSpan (map pspan texParts)
+    -- the lines of a range of the TeX, each without its newline
+    linesIn tex (from, to) = case T.breakOn "\n" (T.take (to - from) (T.drop from tex)) of
+      (line, rest)
+        | T.null rest -> [(from, to)]
+        | end <- from + T.length line -> (from, end) : linesIn tex (end + 1, to)
+    -- where a range of the characters of the TeX, inside a line, is written
+    texRange (from, to) = go 0 texParts
+      where
+        go _ [] = (coverSpan [texSpan]) {spanStart = spanEnd texSpan}
+        go at (c : rest)
+          | n <- T.length (texOf c), from > at + n || (from == at + n && not (null rest) && pkind c == KNewline) = go (at + n) rest
+          | otherwise =
+              let bytes = utf8Len . (`T.take` texOf c)
+                  start = spanStart (pspan c)
+               in mkSpan (spanFile (pspan c)) (start + bytes (from - at)) (start + bytes (to - at))
+    texOf c = if pkind c == KNewline then "\n" else written c
 
 -- | The text of a proof comment, its CRLF read as LF (root ADR 0685).
 proofText :: Text -> Text

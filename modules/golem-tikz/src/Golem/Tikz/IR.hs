@@ -81,6 +81,8 @@ data TikzItem
 data TikzFigure = TikzFigure
   { tfWidth :: !Double,
     tfHeight :: !Double,
+    -- | from the bottom of the box up to the baseline of the line it stands in, 0 in a figure of its own (root ADR 0786)
+    tfBaseline :: !Double,
     tfItems :: ![TikzItem]
   }
   deriving stock (Eq, Show)

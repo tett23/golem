@@ -145,6 +145,7 @@ declared (inline, display) = (if inline then dollarBit else 0) + (if display the
 %token SkippedReserved
 %token RangeOp
 %token MathName
+%token MathAltKey
 %token MathText
 %token MathOpen
 %token MathClose
@@ -255,7 +256,7 @@ declared (inline, display) = (if inline then dollarBit else 0) + (if display the
 %safe close
 # The same as the close of SplatArgument.
 %safe expr
-# root ADR 0784: NamedCommand does not read [math:, and BadBracket reads no
+# root ADR 0784: NamedCommand does not read [math: nor [math alt="...":, and BadBracket reads no
 # character, so no alternative goes on at the [ of a formula that fails.
 %safe math_close
 # The same as block, and for ProofComment: on an unclosed %%=, Comment fails
@@ -454,7 +455,7 @@ InlineCommand <- MathCommand(ind) { () }
                / NamedCommand(ind) { () }
 
 NamedCommand(ind :: Int) :: ()
-NamedCommand <- LBr !MathName symbols:SymbolCommand code:CodeCommand Ident Arguments(symbols, delimiters ind) ProseSlots(if code then undelimited ind else ind)? (Sp RBr)^close { () }
+NamedCommand <- LBr !MathHead symbols:SymbolCommand code:CodeCommand Ident Arguments(symbols, delimiters ind) ProseSlots(if code then undelimited ind else ind)? (Sp RBr)^close { () }
 
 # [code: ...], in which a $ is always a character (root ADR 0785).
 CodeCommand :: Bool
@@ -464,10 +465,21 @@ CodeCommand <- &('code' ![a-z0-9.\-]) { True } / { False }
 # the ] that no [ of the TeX opens. Nothing else of Golem is read in them. A
 # group that does not close is not read, so that the label is thrown at its [.
 MathCommand(ind :: Int) :: ()
-MathCommand <- LBr MathName Sp Colon Sp MathBody(ind) (Sp RBr)^math_close { () }
+MathCommand <- LBr &MathHead MathName (Sp MathAlt)? Sp Colon Sp MathBody(ind) (Sp RBr)^math_close { () }
+
+# What starts a formula or a picture of TikZ (root ADR 0786): the name, the
+# alternate text and the colon. Another [math ...] is a NamedCommand.
+MathHead :: ()
+MathHead <- 'math' ([ \t]+ MathAlt)? Sp ':' { () }
 
 MathName :: ()
-MathName <- 'math' &(Sp ':') { () }
+MathName <- 'math' { () }
+
+MathAlt :: ()
+MathAlt <- MathAltKey Eq StringLit { () }
+
+MathAltKey :: ()
+MathAltKey <- 'alt' { () }
 
 MathBody(ind :: Int) :: ()
 MathBody <- (MathText / MathGroup(ind) / LineContinuation(ind))* { () }

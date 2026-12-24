@@ -239,8 +239,10 @@ joinRegionMessage = "表の結合の領域が長方形ではありません"
 figureSourceErrors :: (FileId -> Maybe Int) -> Figure -> [Text]
 figureSourceErrors fileSize f = case figSource f of
   FigureFile _ -> []
-  FigureTikz body opts ->
-    concatMap (spanErrors fileSize . locSpan) (body <> maybe [] pure opts)
+  FigureTikz body opts -> tikzSourceErrors fileSize body opts
+
+tikzSourceErrors :: (FileId -> Maybe Int) -> [LocatedText] -> Maybe LocatedText -> [Text]
+tikzSourceErrors fileSize body opts = concatMap (spanErrors fileSize . locSpan) (body <> maybe [] pure opts)
 
 {- | A caption of a figure holds paragraphs only (docs/adr/0144): the
 outputs set nothing else of it, so anything else would vanish.
@@ -395,6 +397,7 @@ inlineErrors fileSize allowed i =
     JoinUp _ -> own [joinMarkMessage]
     -- one at the top of a paragraph is not checked as an inline (root ADR 0783)
     DisplayMath {} -> own [displayMathMessage]
+    TikzInline _ _ body opts -> own (tikzSourceErrors fileSize body opts)
     _ -> []
   where
     isSelector c = c >= '\xFE00' && c <= '\xFE0F' || c >= '\xE0100' && c <= '\xE01EF'
@@ -561,6 +564,7 @@ inlineSpan = \case
   Boxed s _ _ -> s
   MathInline s _ _ -> s
   DisplayMath s _ _ -> s
+  TikzInline s _ _ _ -> s
   ChannelItem s _ -> s
   Link s _ _ -> s
   Lang s _ _ -> s

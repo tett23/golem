@@ -15,6 +15,7 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
 import Golem.TestSupport.Watchdog (watchTests)
 import GutterFramesSpec (framesFirstTests, gutterFramesTests)
+import InlineTikzSpec (inlineTikzTests)
 import KaomojiAaEmojiSpec (kaomojiAaEmojiTests)
 import KunojiSpec (kunojiTests)
 import LatinWordFontSpec (latinWordFontTests)
@@ -114,5 +115,6 @@ tests =
       testGroup "figures written by other tools (docs/adr ADR 0232)" figureExternalTests,
       FontInstanceSpec.tests,
       mathPdfTests,
-      displayMathPdfTests
+      displayMathPdfTests,
+      inlineTikzTests
     ]

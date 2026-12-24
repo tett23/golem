@@ -131,6 +131,23 @@ tests =
                 ]
         decodeDocument (encodeDocument doc) @?= Right doc
         validateDocument (const (Just 10)) [] doc @?= [],
+      testCase "root ADR 0786 I12: a picture in the line round trips everywhere an inline goes" $ do
+        let line a b = LocatedText (SrcSpan (FileId 0) a b)
+            pictures =
+              [ TikzInline sp "図 \"a\"" [line 0 1 "\\draw (0,0);", line 1 1 ""] (Just (line 0 0 "scale=2")),
+                TikzInline sp "" [] Nothing
+              ]
+            block = Block sp Nothing Nothing
+            doc =
+              Document
+                (FileId 0)
+                [ block (Paragraph Nothing (pictures <> [CharStyle sp "strong" pictures, Note sp 1 Nothing [block (Paragraph Nothing pictures)]])),
+                  block (Heading 1 (HeadingAttrs (Just pictures) Nothing False False) pictures)
+                ]
+        decodeDocument (encodeDocument doc) @?= Right doc
+        validateDocument (const (Just 1)) [] doc @?= []
+        assertBool "a span out of the file" (not (null (validateDocument (const (Just 1)) [] (Document (FileId 0) [block (Paragraph Nothing [TikzInline sp "" [line 0 9 "x"] Nothing])]))))
+        fmap encodeInlines (either (const Nothing) Just (decodeInlines (inlBytes (TList [TInt 53, spT, TString "a", TList [TInt 0, TList [TList [spT, TString "x"]], TNull]])))) @?= Just (encodeInlines [TikzInline sp "a" [LocatedText sp "x"] Nothing]),
       testCase "root ADR 0783 I4: a displayed formula anywhere else is an error of the IR" $ do
         let messages bs = map snd (validateDocument (const (Just 10)) [] (Document (FileId 0) [Block sp Nothing Nothing b | b <- bs]))
             figure = Figure (FigureFile "a.svg") Nothing "" Nothing Nothing [paragraph] Nothing False False Nothing noPlacement

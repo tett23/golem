@@ -415,6 +415,7 @@
   行の中の数式です。式は TeX の記法で書きます（第[ref-number manifest]章）。
   対応する [code: \[] の無い [code: \]] までがすべて式の字で、エスケープは要りません。
   対応しない角括弧は [code: \\lbrack] と [code: \\rbrack] で書きます。
+  TikZ の図は [code: \[math alt="代替文字列": 図\]] で置きます。
 = [strong: [code: \[style :strong: 語\]]]
   [code: style.toml] で定義した文字スタイルを付けます。
   [code: \[strong: 語\]] は [code: \[style :strong: 語\]] と同じ意味です。

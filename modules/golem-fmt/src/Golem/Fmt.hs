@@ -273,6 +273,8 @@ commandSpacing = rewrite
         tex@(t : _) | isTok KMathText t -> c : token KWhitespace " " : formula tex
         after -> c : formula after
       (w : e : rest) | isTok KWhitespace w && isTok KRBracket e -> e : rest
+      -- before the alt of a picture (root ADR 0786)
+      (w : a : rest) | isTok KWhitespace w, ElemNode m <- a, nodeKind m == NKeywordArgument -> token KWhitespace " " : a : formula rest
       (e : rest) -> e : formula rest
       [] -> []
     fixCommand _ cs =

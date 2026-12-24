@@ -50,7 +50,7 @@ import System.FilePath ((</>))
 import Prelude hiding (getLine)
 
 flowMagic :: ByteString
-flowMagic = "GOLEM_GALLEY_FLOW_V2"
+flowMagic = "GOLEM_GALLEY_FLOW_V3"
 
 type TableResult = Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 
@@ -428,6 +428,7 @@ putMathBox = \case
   MathBoxPhantom t -> putWord8 1 >> putText t
   MathBoxNumber w n -> putWord8 2 >> putText w >> putText n
   MathBoxPiece i expr -> putWord8 3 >> putInt i >> putMathExpr expr
+  MathBoxPicture key w h d -> putWord8 4 >> putText key >> putRational w >> putRational h >> putRational d
 
 getMathBox :: Get MathBox
 getMathBox =
@@ -436,6 +437,7 @@ getMathBox =
     1 -> MathBoxPhantom <$> getText
     2 -> MathBoxNumber <$> getText <*> getText
     3 -> MathBoxPiece <$> getInt <*> getMathExpr
+    4 -> MathBoxPicture <$> getText <*> getRational <*> getRational <*> getRational
     _ -> fail "invalid MathBox"
 
 putMathExpr :: MathExpr -> Put

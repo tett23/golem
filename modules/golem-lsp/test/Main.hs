@@ -307,6 +307,10 @@ tests =
         ws <- updateFile ws0 "b.gm" "本文 [math: a[co] + b] と [co\n"
         let src = textOf ws "b.gm"
         map cmpLabel (completions ws "b.gm" (offsetIn src "a[co" 4)) @?= []
+        -- a picture with its alt (root ADR 0786)
+        ws' <- updateFile ws0 "b.gm" "本文 [math alt=\"x\": \\tikz[co] \\fill;] と [co\n"
+        map cmpLabel (completions ws' "b.gm" (offsetIn (textOf ws' "b.gm") "tikz[co" 7)) @?= []
+        assertBool "after the picture" ("color" `elem` map cmpLabel (completions ws' "b.gm" (offsetIn (textOf ws' "b.gm") "と [co" (BS.length (TE.encodeUtf8 "と [co")))))
         assertBool "after the formula" ("color" `elem` map cmpLabel (completions ws "b.gm" (offsetIn src "と [co" (BS.length (TE.encodeUtf8 "と [co"))))),
       testCase "root ADR 0785 I8: the formulas of the project are those of golem check, without the plugin and with it again" $
         withSystemTempDirectory "golem-lsp-dollar" $ \tmp -> do

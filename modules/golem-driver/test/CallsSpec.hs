@@ -449,6 +449,33 @@ callsTests =
           codesIn e @?= []
           shape e @?= [["文", "$x = 1 \\label{eq-x}", "後"], ["前", "$y"]]
         evaluatedWith "inside" $ \e -> codesIn e @?= ["E06104"],
+      testCase "root ADR 0786 I12: a function of a .emet keeps, changes and reads a picture in a line" $ do
+        let functions =
+              T.unlines
+                [ "@inline\npub keep :: Inlines -> Inlines",
+                  "keep xs = xs",
+                  "",
+                  "@inline\npub renamed :: Inlines -> Inlines",
+                  "renamed (x : _) = case x of { TikzInline alt body options -> [TikzInline (alt ++ \"!\") body options]; _ -> [] }",
+                  "renamed _ = []",
+                  "",
+                  "@inline\npub words :: Inlines -> Inlines",
+                  "words xs = inline::text (inline::plain xs)"
+                ]
+            formula = "[math alt=\"丸\": \\tikz[scale=2] \\fill (0,0) circle (2pt);]"
+        withBook
+          [("a.gm", "@import functions/f.emet * as f\n\n" <> T.intercalate "\n\n" [formula, "[f.keep: " <> formula <> "]", "[f.renamed: " <> formula <> "]", "[f.words: " <> formula <> "]"] <> "\n")]
+          [("functions/f.emet", functions)]
+          ""
+          $ \tmp -> do
+            e <- evaluated tmp
+            codesIn e @?= []
+            let shape i = case i of
+                  TikzInline _ alt body options -> (alt, map locText body, fmap locText options)
+                  Text _ t -> ("text " <> t, [], Nothing)
+                  _ -> ("?", [], Nothing)
+                picture alt = (alt, ["\\fill (0,0) circle (2pt);"], Just "scale=2")
+            [map shape is | Block _ _ _ (Paragraph _ is) <- blocksOf e "a.gm"] @?= [[picture "丸"], [picture "丸"], [picture "丸!"], [("text 丸", [], Nothing)]],
       -- docs/adr ADR 0182
       testCase "a filter of a .emet that makes a link of javascript: is E06104; one of https is a link"
         $ withBook

@@ -70,7 +70,7 @@ sameText :: Text -> Text
 sameText = T.filter (`elem` ("[]" :: String))
 
 config :: MarkdownConfig
-config = MarkdownConfig "ja" False False Map.empty (maybe "" T.unpack . figureFileSource . figSource)
+config = MarkdownConfig "ja" False False Map.empty T.unpack
 
 -- | A book of files at the paths, each of its blocks at offsets 0, 1, ...
 bookOf :: [(FilePath, [BlockBody])] -> (FileTable, Book)
@@ -105,6 +105,7 @@ bookOf files =
             bookTitleFormats = Map.empty,
             bookImages = Map.empty,
             bookDrawings = Map.empty,
+            bookLinePictures = Map.empty,
             bookSeparators = Map.empty,
             bookTheoremNameStyles = Map.empty
           }

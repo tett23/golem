@@ -95,6 +95,19 @@ semanticTokensTests =
                 (0, 9, 18, L.SemanticTokenTypes_String, []),
                 (0, 27, 1, L.SemanticTokenTypes_Operator, [])
               ],
+      testCase "root ADR 0786: the alt of a picture in a line is an argument and its source is one string" $
+        toks Utf8 "a [math alt=\"x\": \\tikz \\fill;] b\n"
+          @?= [ (0, 2, 1, L.SemanticTokenTypes_Operator, []),
+                (0, 3, 4, L.SemanticTokenTypes_Function, []),
+                (0, 7, 1, L.SemanticTokenTypes_Operator, []),
+                (0, 8, 3, L.SemanticTokenTypes_Parameter, []),
+                (0, 11, 1, L.SemanticTokenTypes_Operator, []),
+                (0, 12, 3, L.SemanticTokenTypes_String, []),
+                (0, 15, 1, L.SemanticTokenTypes_Operator, []),
+                (0, 16, 1, L.SemanticTokenTypes_Operator, []),
+                (0, 17, 12, L.SemanticTokenTypes_String, []),
+                (0, 29, 1, L.SemanticTokenTypes_Operator, [])
+              ],
       testCase "commands, arguments, headings, expressions and comments" $
         toks Utf8 "@label intro\n# 見出し\n\n[ruby 漢字: かんじ]と[= f(1, x.y) + 2]。%%=校正%%\n"
           @?= [ (0, 0, 1, L.SemanticTokenTypes_Decorator, []),

@@ -200,9 +200,9 @@ tests =
         found "[math:]\n" @?= [("G02801", 0, 7)]
         found "[math: ]\n" @?= [("G02801", 0, 8)]
         codesOf "[math: ]0,1[]\n" @?= ["G02801", "G01021"],
-      testCase "root ADR 0784: a figure of TikZ in the text is G02823 alone" $ do
-        forM_ ["\\tikz \\draw (0,0);", "\\begin{tikzpicture}[x)]\\end{tikzpicture}", "\\begin{tikzcd}\\end{tikzcd}"] $ \tex ->
-          (tex, codesOf ("[math: " <> tex <> "] ]\n")) @?= (tex, ["G02823"])
+      testCase "root ADR 0784, root ADR 0786: a picture of TikZ in a formula is G02823 alone" $ do
+        forM_ ["\\tikz \\draw (0,0);", "\\begin{tikzpicture}[x]\\end{tikzpicture}", "\\begin{tikzcd}\\end{tikzcd}"] $ \tex ->
+          (tex, codesOf ("[math: x " <> tex <> "] ]\n")) @?= (tex, ["G02823"])
         codesOf "[math: \\tikzset]\n" @?= [],
       testCase "root ADR 0784: [math] without a colon after its name is no formula" $
         forM_ ["[math]\n", "[math x]\n", "[math x: y]\n", "[math x=1]\n", "[mathx: y]\n", "[ns.math: y]\n"] $
