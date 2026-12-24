@@ -40,6 +40,9 @@ jobs:
         run: |
           scripts/fetch-wasmtime.sh
           sh scripts/fetch-sofel.sh
+      - name: emet C API (root ADR 0659)
+        timeout-minutes: 15
+        run: sh scripts/fetch-emet.sh
       - name: Build every package for plan.json and cabal exec
         run: cabal build all
       - name: Check the pagination proof

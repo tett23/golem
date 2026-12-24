@@ -28,6 +28,10 @@ concurrency:
 
 env:
   GHC_VERSION: "9.10.3"
+  # cabal-install, for haskell-actions/setup and the key of the Hackage
+  # index, whose 01-index.cache another version of cabal cannot read, as in
+  # ci.yml
+  CABAL_VERSION: "3.18.2.0"
 
 jobs:
   prepare:
@@ -79,7 +83,7 @@ jobs:
         uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
         with:
           ghc-version: ${{ env.GHC_VERSION }}
-          cabal-version: "3.16.1.0"
+          cabal-version: ${{ env.CABAL_VERSION }}
           cabal-update: false
       - name: GHC on the PATH (docs/adr/0009)
         run: |
@@ -93,7 +97,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cabal/packages/hackage.haskell.org
-          key: hackage-index-no-gz-${{ hashFiles('cabal.project.freeze') }}
+          key: hackage-index-no-gz-cabal-${{ env.CABAL_VERSION }}-${{ hashFiles('cabal.project.freeze') }}
       - if: steps.index.outputs.cache-hit != 'true'
         run: cabal update
       - name: Restore the cabal store
@@ -106,8 +110,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dist-newstyle
-          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-${{ github.sha }}
-          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-${{ github.sha }}
+          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-
       - name: The setup-config of dist-newstyle newer than the .cabal files (docs/adr/0147)
         run: |
           if [ -d dist-newstyle ]; then find dist-newstyle -name setup-config -exec touch {} +; fi
@@ -117,6 +121,9 @@ jobs:
         run: |
           sh scripts/fetch-wasmtime.sh
           sh scripts/fetch-sofel.sh
+      - name: emet C API (root ADR 0659)
+        timeout-minutes: 15
+        run: sh scripts/fetch-emet.sh
       - name: The suites of test-suites.sh wasm
         run: cabal build $(sh scripts/ci/test-suites.sh wasm)
       # each suite in the directory of its package, as cabal test runs it
@@ -177,7 +184,7 @@ jobs:
         uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
         with:
           ghc-version: ${{ env.GHC_VERSION }}
-          cabal-version: "3.16.1.0"
+          cabal-version: ${{ env.CABAL_VERSION }}
           cabal-update: true
       - if: steps.hosttools.outputs.cache-hit != 'true'
         name: The native alex and happy (docs/adr/0202)
@@ -215,8 +222,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dist-wasm
-          key: dist-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh', 'scripts/fetch-sofel.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}-${{ github.sha }}
-          restore-keys: dist-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh', 'scripts/fetch-sofel.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}-
+          key: dist-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}-${{ github.sha }}
+          restore-keys: dist-wasm-${{ hashFiles('scripts/fetch-ghc-wasm.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-${{ hashFiles('cabal.project.wasm', 'cabal.project.wasm.freeze') }}-
       - name: The setup-config of dist-wasm newer than the .cabal files (docs/adr/0147)
         run: |
           if [ -d dist-wasm ]; then find dist-wasm -name setup-config -exec touch {} +; fi
@@ -231,6 +238,7 @@ jobs:
           s=$(date +%s)
           code=0
           sh scripts/fetch-sofel.sh --wasm
+          sh scripts/fetch-emet.sh --wasm
           wasm32-wasi-cabal --project-file=cabal.project.wasm-tests --builddir=dist-wasm build --keep-going $(sh scripts/ci/test-suites.sh wasm) 2>&1 | tee "$RUNNER_TEMP/wasm-tests-build.log" || code=$?
           echo "the build of the suites: $(( $(date +%s) - s )) s, exit $code" | tee -a "$GITHUB_STEP_SUMMARY"
           mkdir -p "$RUNNER_TEMP/suites"

@@ -2673,6 +2673,28 @@ for jk in "ci.yml cache-dist downloads-build-\${{ runner.os }}-\${{ runner.arch 
     ng "$wf: $job restores third_party/downloads by $key and saves it (docs/adr/0243)"
   fi
 done
+# golem-emet links emet, and the jobs that build golem-font, which links sofel,
+# build it too: a job that fetches sofel fetches emet, or its build finds no
+# emet.h (root ADR 0659), and the keys of the caches of ci.yml name fetch-emet.sh with
+# fetch-sofel.sh, or they never hit
+NO_EMET=$(for wf in "$WORKFLOWS"/*.yml; do
+  awk -v f="$(basename "$wf")" '
+    function report() { if (sofel && !emet) print f ": " job }
+    /^  [a-z][a-z0-9-]*:$/ { report(); job = $1; sofel = emet = 0 }
+    /^ *#/ || /hashFiles/ { next }
+    /scripts\/fetch-sofel\.sh/ { sofel = 1 }
+    /scripts\/fetch-emet\.sh/ { emet = 1 }
+    END { report() }' "$wf"
+done)
+if [ -z "$NO_EMET" ]; then ok; else
+  printf '%s\n' "$NO_EMET" | sed 's/^/  /'
+  ng "workflows: a job that runs fetch-sofel.sh runs fetch-emet.sh (root ADR 0659)"
+fi
+OLD_KEYS=$(grep -nE "^ +(key|restore-keys): (dist|dist-wasm|downloads-build)-.*'scripts/fetch-sofel\.sh'\)" "$WORKFLOWS"/*.yml)
+if [ -z "$OLD_KEYS" ]; then ok; else
+  printf '%s\n' "$OLD_KEYS" | sed 's/^/  /'
+  ng "workflows: the keys of dist-newstyle, dist-wasm and the archives name fetch-emet.sh (root ADR 0659)"
+fi
 if grep -q 'restore-keys: downloads-' "$WORKFLOWS"/*.yml; then ng "workflows: the archives have no restore-keys (docs/adr/0243)"; else ok; fi
 # the archives of build are restored before the wasmtime C API; cache-dist,
 # which restores them by the same key, saves them on a push to main, and no
