@@ -109,6 +109,10 @@ data Replaced = Replaced
     -- | in the order of the pages
     rdPages :: ![ReplacedPage],
     rdStructureRemoved :: !Bool,
+    -- | whether the base has a digital signature, which does not hold for the outcome
+    rdSignatureInvalid :: !Bool,
+    -- | what 'verifyPdf' cannot check in the outcome, more than it could not check in the base
+    rdUnchecked :: ![X4Problem],
     rdWarnings :: ![Warning]
   }
   deriving stock (Eq, Show)
@@ -129,7 +133,8 @@ replacePages base unordered plates = do
       total = maybe 0 fst (IntMap.lookupMax objects)
       out = serializePdf (PdfObjects (docVersion doc) [IntMap.findWithDefault ONull n objects | n <- [1 .. total]] trailer)
       before = verifyPdf base
-      worse = filter (\p -> not (x4Unchecked p || known before p)) (verifyPdf out)
+      after = verifyPdf out
+      worse = filter (\p -> not (x4Unchecked p || known before p)) after
   unless (null worse) (Left [NewViolations worse])
   pure
     Replaced
@@ -138,6 +143,8 @@ replacePages base unordered plates = do
         rdPageCount = length (docPages doc),
         rdPages = reports,
         rdStructureRemoved = tagged doc,
+        rdSignatureInvalid = signed doc,
+        rdUnchecked = moreUnchecked before after,
         rdWarnings = concatMap (warnings doc) taken
       }
   where
@@ -161,7 +168,22 @@ known before = \p -> Set.member p exact || (isJust (x4Page p) && Set.member (onP
   where
     exact = Set.fromList before
     paged = Set.fromList (map onPage before)
-    onPage p = (x4Page p, x4Rule p, x4Clause p, x4Requirement p, x4Detail p)
+
+-- | A finding by its page and what it says, without its object.
+onPage :: X4Problem -> (Maybe Int, Text, Text, Text, Text)
+onPage p = (x4Page p, x4Rule p, x4Clause p, x4Requirement p, x4Detail p)
+
+{- | What 'verifyPdf' could not check in the second findings beyond the
+first: as many on a page that say the same as there are more of them.
+-}
+moreUnchecked :: [X4Problem] -> [X4Problem] -> [X4Problem]
+moreUnchecked before after = go (Map.fromListWith (+) [(onPage p, 1 :: Int) | p <- before, x4Unchecked p]) (filter x4Unchecked after)
+  where
+    go had = \case
+      [] -> []
+      p : rest
+        | Map.findWithDefault 0 (onPage p) had > 0 -> go (Map.adjust (subtract 1) (onPage p) had) rest
+        | otherwise -> p : go had rest
 
 -- ------------------------------------------------------------------ reading
 
@@ -392,6 +414,16 @@ taggedConformance doc = case field "Metadata" (docCatalog doc) of
 
 tagged :: Doc -> Bool
 tagged = isJust . field "StructTreeRoot" . docCatalog
+
+{- | Whether the document has a digital signature: Perms in the catalog, or
+the first bit of SigFlags in AcroForm.
+-}
+signed :: Doc -> Bool
+signed doc = maybe False (/= ONull) (look doc "Perms" (docCatalog doc)) || (look doc "AcroForm" (docCatalog doc) >>= look doc "SigFlags" >>= flag) == Just True
+  where
+    flag = \case
+      OInt n -> Just (odd n)
+      _ -> Nothing
 
 {- | The titles of the bookmarks to each page object, in the order of the
 outline: their Dest or the D of their GoTo action, as an array or a name.

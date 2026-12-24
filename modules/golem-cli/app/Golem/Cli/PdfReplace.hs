@@ -26,7 +26,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
 import Golem.Cli.NewFile (writeNew)
-import Golem.Pdf (ImportError (..), importErrorText, sha256, x4Clause, x4Detail, x4Page, x4Requirement)
+import Golem.Pdf (ImportError (..), X4Problem, importErrorText, sha256, x4Clause, x4Detail, x4Page, x4Requirement)
 import Golem.Pdf.Replace
 import Golem.Syntax
 import Options.Applicative
@@ -173,7 +173,10 @@ refusalProblem base plates fileOf = \case
   PlatesMismatch -> (fromMaybe base plates, "G08156", "plates.json の pdfSha256 が元の PDF の SHA-256 と合いません")
   where
     onPage n code message = (fileOf n, code, tshow n <> " ページめに替えるページを使えません: " <> message)
-    violation p = maybe "" (\n -> tshow n <> " ページめの ") (x4Page p) <> x4Requirement p <> "（ISO 15930-7 の " <> x4Clause p <> "）: " <> x4Detail p
+
+-- | A finding of the PDF/X-4 check in one line.
+violation :: X4Problem -> Text
+violation p = maybe "" (\n -> tshow n <> " ページめの ") (x4Page p) <> x4Requirement p <> "（ISO 15930-7 の " <> x4Clause p <> "）: " <> x4Detail p
 
 -- ------------------------------------------------------------------ the report
 
@@ -202,6 +205,9 @@ reportText (Report o files _ r plates) =
           let n = paPage p
         ]
       <> ["構造の木を外しました。この PDF を電子版として配らないでください。" | rdStructureRemoved r]
+      <> ["電子署名は無効になります。PDF を書き直したためです。" | rdSignatureInvalid r]
+      <> ["PDF/X-4 の検査で確かめられない箇所が、元の PDF より " <> tshow (length (rdUnchecked r)) <> " 件増えました:" | not (null (rdUnchecked r))]
+      <> map (("  " <>) . violation) (rdUnchecked r)
       <> ["警告 " <> code <> ": " <> tshow n <> " ページめ: " <> message | (code, n, message) <- map warningProblem (rdWarnings r)]
       <> [ tshow (rgPage g) <> " ページめを指すしおり: " <> tshow (length titles) <> " 件（" <> T.concat ["「" <> t <> "」" | t <- titles] <> "）"
          | g <- rdPages r,
@@ -231,6 +237,8 @@ reportJson (Report o files base r plates) =
       <> JE.pair "plates" (maybe JE.null_ (\path -> maybe JE.null_ (named path) (rdPlates r)) plates)
       <> JE.pair "pages" (JE.list page (zip files (rdPages r)))
       <> "structureTreeRemoved" J..= rdStructureRemoved r
+      <> "signatureInvalidated" J..= rdSignatureInvalid r
+      <> JE.pair "unchecked" (J.pairs ("count" J..= length (rdUnchecked r) <> JE.pair "items" (JE.list unchecked (rdUnchecked r))))
       <> JE.pair "warnings" (JE.list warning (map warningProblem (rdWarnings r)))
   where
     named path bytes = J.pairs ("path" J..= path <> "sha256" J..= hexSha bytes)
@@ -242,6 +250,7 @@ reportJson (Report o files base r plates) =
           <> "sourceAnnotationsNotCopied" J..= rgSourceAnnotations g
           <> "entriesRemoved" J..= rgDropped g
           <> "bookmarks" J..= rgBookmarks g
+    unchecked p = J.pairs ("page" J..= x4Page p <> "clause" J..= x4Clause p <> "requirement" J..= x4Requirement p <> "detail" J..= x4Detail p)
     warning (code, n, message) = J.pairs ("code" J..= code <> "page" J..= n <> "message" J..= message)
 
 hexSha :: ByteString -> Text

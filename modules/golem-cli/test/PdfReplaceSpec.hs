@@ -7,6 +7,7 @@ import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
+import Data.Foldable (toList)
 import Data.List (isInfixOf, sort)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -55,6 +56,28 @@ pdfReplaceTests =
               (KeyMap.lookup "base" o >>= key "path") @?= Just (String "book.pdf")
               KeyMap.lookup "structureTreeRemoved" o @?= Just (Bool False)
             other -> assertFailure (show other),
+      testCase "root ADR 0799: what cannot be checked and the signature are in both reports" $ do
+        let deviceN = "/ColorSpace << /CS0 [/DeviceN [/Cyan /Black] /DeviceCMYK << /FunctionType 4 /Domain [0 1 0 1] /Range [0 1 0 1 0 1 0 1] >>] >>"
+            signed = pdfOf "/Perms << /DocMDP << /Type /Sig >> >>" "" "[0 0 200 300]" 2 "base"
+            unclear = pdfOf "" deviceN "[0 0 200 300]" 1 "/CS0 cs"
+            signature = "電子署名は無効になります"
+            report dir = eitherDecodeStrict' <$> BS.readFile (dir </> "out.pdf.replaced.json")
+            unchecked = \case
+              Right (Object o) -> (KeyMap.lookup "signatureInvalidated" o, KeyMap.lookup "unchecked" o >>= key "count", KeyMap.lookup "unchecked" o >>= key "items")
+              _ -> (Nothing, Nothing, Nothing)
+        inDirectory [("book.pdf", signed), ("fix.pdf", unclear)] $ \dir -> do
+          (code, out, err) <- replace dir ["book.pdf", "--page", "1=fix.pdf", "--output", "out.pdf"]
+          (code, err) @?= (ExitSuccess, "")
+          forM_ [signature, "確かめられない箇所が、元の PDF より 1 件増えました", "  1 ページめの DeviceN（ISO 15930-7 の 6.4.3.4）"] $ \line -> assertBool (line <> "\n" <> out) (line `isInfixOf` out)
+          report dir >>= \r -> case unchecked r of
+            (Just (Bool True), Just (Number 1), Just (Array items)) | [Object item] <- toList items -> do
+              KeyMap.lookup "page" item @?= Just (Number 1)
+              KeyMap.lookup "requirement" item @?= Just (String "DeviceN")
+            other -> assertFailure (show other)
+        inDirectory [("book.pdf", pdf 2 "base"), ("fix.pdf", pdf 1 "fixed")] $ \dir -> do
+          (_, out, _) <- replace dir ["book.pdf", "--page", "1=fix.pdf", "--output", "out.pdf"]
+          forM_ [signature, "確かめられない箇所"] $ \line -> assertBool out (not (line `isInfixOf` out))
+          report dir >>= \r -> unchecked r @?= (Just (Bool False), Just (Number 0), Just (Array mempty)),
       testCase "root ADR 0799 I6: the same input and arguments give the same bytes" $
         inDirectory [("book.pdf", pdf 2 "base"), ("fix.pdf", pdf 1 "fixed")] $ \dir -> do
           outs <- mapM (\o -> replace dir ["book.pdf", "--page", "1=fix.pdf", "--output", o] >> BS.readFile (dir </> o)) ["a.pdf", "b.pdf"]
@@ -138,27 +161,30 @@ hex = concatMap (printf "%02x") . BS.unpack . sha256
 
 -- | A PDF of so many pages, each with a black rectangle and a comment of its own.
 pdf :: Int -> ByteString -> ByteString
-pdf = pdfOf "[0 0 200 300]"
+pdf = pdfOf "" "" "[0 0 200 300]"
 
 wide :: ByteString
-wide = pdfOf "[0 0 201 300]" 1 "wide"
+wide = pdfOf "" "" "[0 0 201 300]" 1 "wide"
 
-pdfOf :: ByteString -> Int -> ByteString -> ByteString
-pdfOf media n note = BS.concat (header : bodies) <> xref
+{- | With entries of the catalog, resources, a MediaBox and a number of
+pages; the note begins the content when it is an operation.
+-}
+pdfOf :: ByteString -> ByteString -> ByteString -> Int -> ByteString -> ByteString
+pdfOf catalog resources media n note = BS.concat (header : bodies) <> xref
   where
     header = "%PDF-1.6\n"
     number = BC.pack . show
     pages = [1 .. n]
     objects =
-      [ "<< /Type /Catalog /Pages 2 0 R >>",
+      [ "<< /Type /Catalog /Pages 2 0 R " <> catalog <> " >>",
         "<< /Type /Pages /Count " <> number n <> " /Kids [" <> BC.unwords [number (2 * i + 1) <> " 0 R" | i <- pages] <> "] >>"
       ]
         <> concat
-          [ [ "<< /Type /Page /Parent 2 0 R /MediaBox " <> media <> " /Resources << >> /Contents " <> number (2 * i + 2) <> " 0 R >>",
+          [ [ "<< /Type /Page /Parent 2 0 R /MediaBox " <> media <> " /Resources << " <> resources <> " >> /Contents " <> number (2 * i + 2) <> " 0 R >>",
               "<< /Length " <> number (BS.length content) <> " >>\nstream\n" <> content <> "\nendstream"
             ]
           | i <- pages,
-            let content = "0 0 0 1 k 10 10 " <> number (10 * i + BS.length note) <> " 20 re f"
+            let content = (if BS.null resources then "0 0 0 1 k" else note <> " 1 0 scn") <> " 10 10 " <> number (10 * i + BS.length note) <> " 20 re f"
           ]
     bodies = [number i <> " 0 obj\n" <> body <> "\nendobj\n" | (i, body) <- zip [1 :: Int ..] objects]
     offsets = scanl (+) (BS.length header) (map BS.length bodies)

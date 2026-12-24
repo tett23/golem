@@ -371,6 +371,43 @@ tests =
         -- the objects of the page replaced have other numbers
         let without pdf = [(x4Page p, x4Rule p, x4Detail p) | p <- verifyPdf pdf]
         without (rdPdf r) @?= without base,
+      testGroup
+        "root ADR 0799: what verifyPdf cannot check is reported when the base does not have it"
+        [ testCase name $ do
+            let base = written (onLeaf 1 ofFirst (onLeaf 2 (spot "Gold" "0 0.2 0.6 0.2") (book 2)))
+            r <- done (replacePages base [Replacement 1 (written (fixOf ofFix)) 1] (Just (platesOf base)))
+            [(x4Page p, x4Rule p) | p <- rdUnchecked r] @?= added
+        | let gold = deviceN "0 0.2 0.6 0.2"
+              one = [(Just 1, "devicen-attributes")],
+          (name, ofFirst, ofFix, added) <-
+            [ ("a page with one more", id, gold, one),
+              ("the page had it", gold, gold, []),
+              ("the page had it and no longer has it", gold, id, [])
+            ]
+        ],
+      testCase "root ADR 0799: of two fonts that verifyPdf cannot check, where the page had one, one is reported" $ do
+        -- the second font is in the resources of a form that the page draws
+        let form = stream "/Type /XObject /Subtype /Form /BBox [0 0 9 9] /Resources << /Font << /F2 13 0 R >> >>" "BT /F2 10 Tf (b) Tj ET"
+            font = "<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Mincho /FirstChar 0 /LastChar 0 /Widths [500] /FontDescriptor 7 0 R >>"
+            two = (fixOf (\l -> l {lfEntries = "", lfResources = "", lfContent = lfContent l <> " /Fm Do"})) {bkExtra = [form, font]}
+            withForm = replaceFirst "/Im1 11 0 R" "/Im1 11 0 R /Fm 12 0 R" (bodies two)
+            source = render (Pdf withForm ("/Root 1 0 R " <> bkTrailer two))
+        r <- done (replaceOne (written (book 2)) 1 source)
+        [(x4Page p, x4Rule p) | p <- rdUnchecked r] @?= [(Just 1, "glyph-resolution")],
+      testGroup
+        "root ADR 0799: a digital signature of the base is reported as no longer valid"
+        [ testCase (BC.unpack entries) $ do
+            r <- done (replaceOne (written (book 2) {bkCatalog = entries}) 1 fix)
+            rdSignatureInvalid r @?= signed
+        | (entries, signed) <-
+            [ ("", False),
+              ("/Perms << /DocMDP << /Type /Sig >> >>", True),
+              ("/AcroForm << /Fields [] /SigFlags 1 >>", True),
+              ("/AcroForm << /Fields [] /SigFlags 3 >>", True),
+              ("/AcroForm << /Fields [] /SigFlags 2 >>", False),
+              ("/AcroForm << /Fields [] >>", False)
+            ]
+        ],
       testCase "root ADR 0799: the annotations go and the bookmarks stay" $ do
         let b0 = book 3
             o = extraObject b0
@@ -455,6 +492,8 @@ tests =
         sha (rdPdf r) /= sha base @? "the file is new"
     ]
   where
+    -- in the bodies of the objects, before their offsets are counted
+    replaceFirst old new = map (\b -> case BS.breakSubstring old b of (a, rest) | BS.null rest -> b | otherwise -> a <> new <> BS.drop (BS.length old) rest)
     marks = spot "All" "1 1 1 1"
     deviceN c1 =
       resources
