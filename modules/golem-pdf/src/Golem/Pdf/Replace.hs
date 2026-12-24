@@ -130,8 +130,7 @@ replacePages base unordered plates = do
   unless (null refusals) (Left refusals)
   let taken = rights checked
       (objects, trailer, reports) = assemble doc instanceBytes taken
-      total = maybe 0 fst (IntMap.lookupMax objects)
-      out = serializePdf (PdfObjects (docVersion doc) [IntMap.findWithDefault ONull n objects | n <- [1 .. total]] trailer)
+      out = serializePdf (PdfObjects (docVersion doc) (numbered objects) trailer)
       before = verifyPdf base
       after = verifyPdf out
       worse = filter (\p -> not (x4Unchecked p || known before p)) after
@@ -213,9 +212,13 @@ deref doc = either (const Nothing) Just . resolve (docObjects doc)
 look :: Doc -> Text -> Obj -> Maybe Obj
 look doc key o = field key o >>= deref doc
 
--- | The whole PDF as the objects "Golem.Pdf.Paint" reads.
+-- | The whole PDF as the objects "Golem.Pdf.Paint" reads, each in the place of its number.
 wholeDoc :: Doc -> PdfObjects
-wholeDoc doc = PdfObjects (docVersion doc) (IntMap.elems (docObjects doc)) (docTrailer doc)
+wholeDoc doc = PdfObjects (docVersion doc) (numbered (docObjects doc)) (docTrailer doc)
+
+-- | The objects from 1 to the last, null for a number without one.
+numbered :: Objects -> [Obj]
+numbered objects = [IntMap.findWithDefault ONull n objects | n <- [1 .. maybe 0 fst (IntMap.lookupMax objects)]]
 
 pageNumbered :: Doc -> Int -> Maybe PdfPage
 pageNumbered doc n = if n < 1 then Nothing else listToMaybe (drop (n - 1) (docPages doc))
@@ -366,11 +369,11 @@ CalRGB or an ICC profile of three components.
 usesRgb :: Alone -> Bool
 usesRgb (Alone (PdfObjects _ objects _) contents) = any (any rgb . values) objects || any (any operation . fromMaybe [] . contentOperations) contents
   where
-    numbered = IntMap.fromList (zip [1 ..] objects)
+    own = IntMap.fromList (zip [1 ..] objects)
     rgb = \case
       OName "DeviceRGB" -> True
       OArr (OName "CalRGB" : _) -> True
-      OArr [OName "ICCBased", profile] -> (either (const Nothing) Just (resolve numbered profile) >>= field "N") == Just (OInt 3)
+      OArr [OName "ICCBased", profile] -> (either (const Nothing) Just (resolve own profile) >>= field "N") == Just (OInt 3)
       _ -> False
     operation (op, args) = case op of
       "rg" -> True
@@ -384,8 +387,8 @@ usesRgb (Alone (PdfObjects _ objects _) contents) = any (any rgb . values) objec
 usesTransparency :: Alone -> Bool
 usesTransparency (Alone (PdfObjects _ objects _) _) = any (any transparent . dictionaries) objects
   where
-    numbered = IntMap.fromList (zip [1 ..] objects)
-    get key d = lookup key d >>= either (const Nothing) Just . resolve numbered
+    own = IntMap.fromList (zip [1 ..] objects)
+    get key d = lookup key d >>= either (const Nothing) Just . resolve own
     transparent d =
       maybe False (`notElem` [OName "None", ONull]) (get "SMask" d)
         || or [v < 1 | key <- ["ca", "CA"], Just v <- [get key d >>= decimal]]

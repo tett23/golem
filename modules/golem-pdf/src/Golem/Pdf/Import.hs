@@ -1298,7 +1298,7 @@ spotDefinitions bytes = fst <$> runM go (St maxDecodedBytes Map.empty Map.empty 
   where
     go = do
       (doc, _, active) <- activeObjects bytes
-      let arrays = [xs | (_, o) <- active, VArr xs <- valuesIn o]
+      arrays <- concat <$> traverse (spotArrays doc . snd) active
       separations <- traverse (separation doc) [(n, rest) | VName "Separation" : n : rest <- arrays]
       deviceNs <- traverse (expanded doc . VArr . take 3) [rest | VName "DeviceN" : rest <- arrays]
       pure (SpotDefinitions (nub <$> Map.fromListWith (<>) (concat separations)) (nub deviceNs))
@@ -1306,6 +1306,23 @@ spotDefinitions bytes = fst <$> runM go (St maxDecodedBytes Map.empty Map.empty 
       resolve doc n >>= \case
         VName c | isPlateName c -> (\v -> [(c, [v])]) <$> expanded doc (VArr (take 2 rest))
         _ -> pure []
+
+{- | The Separation and DeviceN colour spaces in a value, not following
+references but that of the family, which is given as its name.
+-}
+spotArrays :: Doc -> V -> M [[V]]
+spotArrays d v = concat <$> traverse spot [xs | VArr xs <- valuesIn v]
+  where
+    spot = \case
+      VName family : rest | isSpotFamily family -> pure [VName family : rest]
+      VRef k : rest ->
+        attempt (fetch d k) >>= \case
+          Right (VName family) | isSpotFamily family -> pure [VName family : rest]
+          _ -> pure []
+      _ -> pure []
+
+isSpotFamily :: ByteString -> Bool
+isSpotFamily s = s == "Separation" || s == "DeviceN"
 
 {- | Whether a colorant is a spot colour: All and None are no plate, and the
 process colorants no plate of their own, as 'Golem.Pdf.Paint.spotColorants'
@@ -1703,7 +1720,7 @@ checkObjects use d objs values = do
   mapM_ fontOk (concatMap dictsIn values)
   case use of
     FigureUse -> when (any (any isSpot . valuesIn) values) (liftR (Left SpotColor))
-    ReplacementUse spots -> mapM_ (checkSpot d spots) [xs | v <- values, x@(VArr xs) <- valuesIn v, isSpot x]
+    ReplacementUse spots -> mapM_ (\v -> spotArrays d v >>= mapM_ (checkSpot d spots)) values
   when (any (any layer . dictsIn) values) (liftR (Left OptionalContent))
   where
     filterOk (_, o, role) = case o of
@@ -1725,7 +1742,7 @@ checkObjects use d objs values = do
       VName b -> TE.decodeLatin1 b
       _ -> "名前のないフォント"
     isSpot = \case
-      VArr (VName s : _) -> s == "Separation" || s == "DeviceN"
+      VArr (VName s : _) -> isSpotFamily s
       _ -> False
     layer kv = isJust (lookup "OC" kv) || lookup "Type" kv `elem` [Just (VName "OCG"), Just (VName "OCMD")]
 

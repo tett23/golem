@@ -535,6 +535,26 @@ tests =
               ("an annotation that draws no marks", annotated "" (book 2), fixOf id, Right [1])
             ]
         ],
+      testGroup
+        "root ADR 0799 I4: a base whose spot colour is named by reference needs plates.json"
+        [ testCase name $ do
+            let b0 = book 2
+                o = extraObject b0
+                base = written (onLeaf 2 (resources ("/ColorSpace << /CS0 " <> space (ref o) <> " >>") "/CS0 cs 1 scn 0 0 1 1 re f") b0) {bkExtra = [object]}
+            refused (replaceOne base 1 fix) >>= (@?= [PlatesMissing ["Gold"]])
+        | let tint = " /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0.2 0.6 0.2] /N 1 >>]",
+          (name, space, object) <-
+            [ ("the colorant of a Separation", \n -> "[/Separation " <> n <> tint, "/Gold"),
+              ("the colorants of a DeviceN", \n -> "[/DeviceN " <> n <> tint, "[/Gold]"),
+              ("one colorant of a DeviceN", \n -> "[/DeviceN [" <> n <> "]" <> tint, "/Gold"),
+              ("the family", \n -> "[" <> n <> " /Gold" <> tint, "/Separation")
+            ]
+        ],
+      testCase "root ADR 0799 I4: a spot colour whose family is named by reference is compared with those of the base" $ do
+        let b0 = fixOf id
+            space = "[" <> ref (extraObject b0) <> " /Gold /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0.2 0.6 0.2] /N 1 >>]"
+            source = written (fixOf (resources ("/ColorSpace << /CS0 " <> space <> " >>") "/CS0 cs 1 scn 0 0 1 1 re f")) {bkExtra = ["/Separation"]}
+        refused (replaceOne (written (book 2)) 1 source) >>= (@?= [PageRefused 1 (SpotNotDefined "Gold")]),
       testCase "root ADR 0799: a page replaced by itself draws the same" $ do
         let base = written (onLeaf 2 marks (book 3))
         r <- done (replacePages base [Replacement 2 base 2] Nothing)
