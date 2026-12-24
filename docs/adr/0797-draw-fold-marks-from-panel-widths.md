@@ -1,6 +1,6 @@
 # ADR 0797: 判型をパネルの幅で書き、折りトンボを出す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
