@@ -1517,7 +1517,9 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                       dpIsGreedy = dpIsGreedy node && d == 0,
                       dpOutRev = reverse newPages <> dpOutRev node
                     }
-             in (finished, unmets, node')
+                -- the rules drawn, that waiting to be drawn too
+                drawn = concatMap poRules newPages <> sRules st1 <> [PlacedRule i False 0 | Just (i, _, _, _) <- [sJoin st1]]
+             in (finished, (unmets, drawn, [f | RFlow f <- rem1]), node')
           accountPage (origMap, accCost) c =
             let (m1, c1) = foldl' (accountSlot (poNumber c)) (origMap, accCost) (poSlots c)
                 m2 = foldl' dropUnplaced m1 (poUnmet c)
@@ -1533,14 +1535,15 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
             Nothing -> (m, acc)
           dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
           dropUnplaced m _ = m
-          (fin0, unmet0, node0) = runWith 0
+          (fin0, (unmet0, rules0, _), node0) = runWith 0
           candidates =
             (fin0, node0)
               : [ (finD, nodeD)
                 | d <- [1 .. shortfall],
-                  let (finD, unmetD, nodeD) = runWith d,
+                  let (finD, (unmetD, rulesD, leftD), nodeD) = runWith d,
                   dpPages nodeD > dpPages node,
-                  all (`elem` unmet0) unmetD
+                  all (`elem` unmet0) unmetD,
+                  not (losesRule rules0 rulesD leftD)
                 ]
           fins = [n | (True, n) <- candidates]
           conts = [n | (False, n) <- candidates]

@@ -11,6 +11,7 @@ module Golem.Layout.Paginate.Optimize
     spreadIndex,
     figureDistance,
     accountSpreadMismatch,
+    losesRule,
   )
 where
 
@@ -18,7 +19,7 @@ import Data.List (minimumBy, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Ord (Down (..), comparing)
 import Golem.Doc.IR (BreakKind (..))
-import Golem.Layout.Paginate.Types (ColumnSetAt (..), FlowAt (..), PageOptConfig (..))
+import Golem.Layout.Paginate.Types (ColumnSetAt (..), FlowAt (..), PageOptConfig (..), PlacedRule (..))
 
 -- | A state in the dynamic programming search for one interval.
 data DPNode key st out = DPNode
@@ -80,6 +81,20 @@ pruneLayer maxStates nodes =
 -- | Pick the winning node from finished states.
 pickWinner :: [DPNode key st out] -> DPNode key st out
 pickWinner = minimumBy (comparing dpRank)
+
+{- | Whether a ruled block loses a rule by closing the page early (G07046,
+golem-driver ADR 0027, root ADR 0655 I8): a rule drawn at d = 0 is not
+drawn, and its block is not among the flows left. The notice is made from
+the pages after the search, so the search compares the rules itself.
+-}
+losesRule :: [PlacedRule] -> [PlacedRule] -> [FlowAt pos] -> Bool
+losesRule atFull drawn left = any (\r -> key r `notElem` map key drawn && prId r `notElem` concatMap ruled left) atFull
+  where
+    key r = (prId r, prBefore r)
+    ruled = \case
+      FRuled {frId = i} -> [i]
+      FBookPart _ _ _ _ body -> concatMap ruled body
+      _ -> []
 
 -- | Run breadth-first DP per page until all states finish the interval.
 solveInterval ::

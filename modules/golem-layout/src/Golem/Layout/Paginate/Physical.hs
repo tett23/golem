@@ -2765,7 +2765,9 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
                       dpIsGreedy = dpIsGreedy node && d == 0,
                       dpOutRev = reverse newPages <> dpOutRev node
                     }
-            pure (finished, unmets, node')
+                -- the rules drawn, that waiting to be drawn too
+                drawn = concatMap poRules newPages <> psRules st1 <> [PlacedRule (pendingId j) False 0 | Just j <- [psJoin st1]]
+            pure (finished, (unmets, drawn, [f | RFFlow f <- rem1]), node')
           accountPage (origMap, accCost) c =
             let (m1, c1) = foldl' (accountSlot (poNumber c)) (origMap, accCost) (poSlots c)
                 m2 = foldl' dropUnplaced m1 (poUnmet c)
@@ -2781,13 +2783,14 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
             Nothing -> (m, acc)
           dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
           dropUnplaced m _ = m
-      (fin0, unmet0, node0) <- runWith 0
+      (fin0, (unmet0, rules0, _), node0) <- runWith 0
       let restCandidates =
             [ (finD, nodeD)
             | d <- [1 .. shortfall],
-              Right (finD, unmetD, nodeD) <- [runWith d],
+              Right (finD, (unmetD, rulesD, leftD), nodeD) <- [runWith d],
               dpPages nodeD > dpPages node,
-              all (`elem` unmet0) unmetD
+              all (`elem` unmet0) unmetD,
+              not (losesRule rules0 rulesD leftD)
             ]
           allCandidates = (fin0, node0) : restCandidates
       pure ([n | (True, n) <- allCandidates], [n | (False, n) <- allCandidates])
