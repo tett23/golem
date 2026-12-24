@@ -533,5 +533,5 @@ golem-pdf の型は golem-numerals に依らず、様式（`D`、`R`、`r`、な
 `orphanLeaves` は、構造の木と描いた葉の並びから、木にない葉（孤立した葉）を、最初に描いた順に、重ねずに返す（[docs/adr/0216](../adr/0216-drawn-content-missing-from-the-structure-tree-is-an-error.md)）。
 golem-typeset は、PDF を書く前に `orphanLeaves` で調べ、孤立した葉があれば G07107 で PDF を書かない。
 
-- 書き手の `withOrphans` は、関数を全域に保つために、孤立した葉を一つずつ `P` にして `Document` の子の最後に足す。golem は G07107 の検査の後でしか書き手を呼ばないので、golem の PDF にこの `P` は現れない。
+- 書き手の `withOrphans` は、関数を全域に保つために、孤立した葉を一つずつ `P` にして `Document` の子の最後に足す。golem は G07107 の検査の後でしか書き手を呼ばないので、golem の PDF にこの `P` が現れるのは、`golem build --force-print G07107` で検査を通したときだけである（[root ADR 0798](../adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)）。
 - 木にあって描かない葉は、今のとおり書かない。
