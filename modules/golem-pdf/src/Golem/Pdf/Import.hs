@@ -1432,8 +1432,12 @@ importM use n bytes = do
   (page, inh) <- pageAt doc n pagesRoot >>= either (liftR . Left . NoSuchPage n) pure
   -- PDF 2.0 can set the output intent on a page (ISO 32000-2, 14.11.5).
   -- Placing the page as a form would discard that intent.
-  when (effectiveVersion == "2.0" && maybe False (/= VNull) (lookup "OutputIntents" page)) $
-    badM "ページ単位の OutputIntents は使えません"
+  -- A page that replaces another has its intent compared instead (root ADR 0799).
+  case use of
+    FigureUse ->
+      when (effectiveVersion == "2.0" && maybe False (/= VNull) (lookup "OutputIntents" page)) $
+        badM "ページ単位の OutputIntents は使えません"
+    ReplacementUse _ -> pure ()
   userUnit <- maybe (pure Nothing) (fmap numberOf . resolve doc) (lookup "UserUnit" page)
   -- a page that replaces another is written with the UserUnit of that page, which is compared (root ADR 0799)
   case use of

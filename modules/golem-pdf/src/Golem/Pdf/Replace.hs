@@ -299,7 +299,8 @@ first one with a profile.
 intentProfile :: Doc -> PdfPage -> Either Text (Maybe ByteString)
 intentProfile doc p = traverse (fmap sha256 . decodeObjectStream (resolve (docObjects doc))) (listToMaybe (ofPdfX <> others))
   where
-    intents = mapMaybe (deref doc) (fromMaybe [] ((look doc "OutputIntents" (pageDictionary p) <|> look doc "OutputIntents" (docCatalog doc)) >>= array))
+    intents = mapMaybe (deref doc) (fromMaybe [] ((ofPage <|> look doc "OutputIntents" (docCatalog doc)) >>= array))
+    ofPage = if docVersion doc == "2.0" || look doc "Version" (docCatalog doc) == Just (OName "2.0") then look doc "OutputIntents" (pageDictionary p) else Nothing
     ofPdfX = [profile | i <- intents, nameAt (resolve (docObjects doc)) "S" i == Just "GTS_PDFX", Just profile <- [field "DestOutputProfile" i]]
     others = mapMaybe (field "DestOutputProfile") intents
 

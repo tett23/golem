@@ -600,6 +600,22 @@ tests =
               ("UTF-32LE", "\xff\xfe\0\0", TE.encodeUtf32LE)
             ]
         ],
+      testGroup
+        "root ADR 0799 I2: the output intent of a page of its own is compared"
+        [ testCase name $ do
+            let b0 = book 2
+                o = extraObject b0
+                other = BS.take 60 fakeCmykProfile <> "x" <> BS.drop 61 fakeCmykProfile
+                own = (onLeaf 1 (\l -> l {lfEntries = "/OutputIntents [<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (own) /DestOutputProfile " <> ref o <> " >>]"}) b0) {bkCatalog = version, bkExtra = [stream "/N 4" other]}
+                shared = b0 {bkCatalog = version}
+            either Left (const (Right ())) (replaceOne (written (if ofBase then own else shared)) 1 (written (if ofFix then own else shared))) @?= expected
+        | (name, version, ofBase, ofFix, expected) <-
+            [ ("the same on both pages", "/Version /2.0", True, True, Right ()),
+              ("on the page of the fix", "/Version /2.0", False, True, Left [IntentDiffers 1]),
+              ("on the page of the base", "/Version /2.0", True, False, Left [IntentDiffers 1]),
+              ("on the page of the fix, before PDF 2.0, where it says nothing", "", False, True, Right ())
+            ]
+        ],
       testCase "root ADR 0799: a page replaced by itself draws the same" $ do
         let base = written (onLeaf 2 marks (book 3))
         r <- done (replacePages base [Replacement 2 base 2] Nothing)
