@@ -40,6 +40,7 @@ import Golem.Syntax.Sha256 (sha256)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Golem.TestSupport.Watchdog (watchTests)
 import HalftoneSpec (halftoneTests)
+import KeptPdfSpec (keptPdfTests)
 import KinsokuSetsSpec (kinsokuSetsTests)
 import KinsokuSpec (kinsokuTests)
 import LayoutMapSpec (layoutMapTests)
@@ -288,6 +289,7 @@ tests =
       migrateTests,
       coverTests,
       forcePrintTests,
+      keptPdfTests,
       pdfReplaceTests,
       missingFontTests,
       marksTests,

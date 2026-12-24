@@ -28,6 +28,7 @@ import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
 import Golem.Cli.BibtexImport qualified as BibtexImport
 import Golem.Cli.BuildCommand (BuildMode (..), buildOptions, jsonResult, runBuild)
+import Golem.Cli.Commit (golemCommit)
 import Golem.Cli.Cover (CoverOutput (..), coverCommand)
 import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
 import Golem.Cli.ForcePrint (forceBuildRefusal, forcePreflightRefusal, forcePrintOpt, forcedSummary)
@@ -544,21 +545,21 @@ run = \case
             | approved /= isJust stage -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
             | otherwise -> withTimings profile timingsPath $ \obs -> do
                 unless (Set.null forced) (discardForcedPrint ".")
-                withPublication fmt publication $ \inputs -> do
-                  let (isGalley, shown, file) = galley
-                      base = buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose
-                      options =
-                        base
-                          { optFiles = publicationFiles inputs (optFiles base),
-                            optGalley = if isGalley then Just (GalleyRequest shown file) else Nothing,
-                            optTimings = obs,
-                            optForcePrint = forced
-                          }
+                let (isGalley, shown, file) = galley
+                    base =
+                      (buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose)
+                        { optGalley = if isGalley then Just (GalleyRequest shown file) else Nothing,
+                          optTimings = obs,
+                          optForcePrint = forced,
+                          optGolemCommit = golemCommit
+                        }
+                withPublication fmt publication (tellOfKeptPdfs base) $ \inputs -> do
+                  let options = base {optFiles = publicationFiles inputs (optFiles base)}
                   -- ktav checks the fonts of every build that no caller approves, the galley too (root ADR 0777)
                   -- and golem-driver refuses --force-print in a book that asks for that check (root ADR 0798)
                   checked <- if approved || not (Set.null forced) then pure False else if checkFonts ktav then pure True else fontCheckConfigured (diskFiles ".")
                   case stage of
-                    Just dir -> runApprovedBuild dir fmt options
+                    Just dir -> runApprovedBuild dir fmt options {optKeptPdfs = TellKeptPdfs}
                     Nothing -> do
                       r <- if checked then buildWithKtav ktav options else build options
                       code <- report fmt r
@@ -571,7 +572,7 @@ run = \case
   Preflight rules target marks fmt publication forced
     | Just why <- forcePreflightRefusal forced target -> refuseOptions ("golem preflight: " <> why)
     | Just _ <- rules, Just _ <- publication -> refuseOptions "golem preflight: --rules は --publication と使えません"
-    | otherwise -> withPublication fmt publication $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) (publicationFiles inputs) target marks fmt forced
+    | otherwise -> withPublication fmt publication pure $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) (publicationFiles inputs) target marks fmt forced
   PluginFetch -> pluginFetch
   PluginLock -> pluginLock
   Stats charsPerLine rows -> do
@@ -836,14 +837,15 @@ publicationOpt = optional (strOption (long "publication" <> metavar "FILE" <> he
 
 {- | The inputs of a publication file, or the project's own without one
 (root ADR 0664). A publication that does not resolve, or whose inputs
-differ from publication.lock.json, is reported and nothing is built.
+differ from publication.lock.json, is reported and nothing is built; the
+third argument adds to that report.
 -}
-withPublication :: Format -> Maybe FilePath -> (PublicationInputs -> IO ExitCode) -> IO ExitCode
-withPublication fmt publication k = case publication of
+withPublication :: Format -> Maybe FilePath -> (BuildResult -> IO BuildResult) -> (PublicationInputs -> IO ExitCode) -> IO ExitCode
+withPublication fmt publication refused k = case publication of
   Nothing -> k (PublicationInputs id Nothing)
   Just file ->
     loadPublication "." file >>= \case
-      Left (ds, sources) -> report fmt (BuildResult ds sources [])
+      Left (ds, sources) -> report fmt =<< refused (BuildResult ds sources [])
       Right inputs -> k inputs
 
 refuseOptions :: T.Text -> IO ExitCode
@@ -1062,12 +1064,13 @@ buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap noOutput
         Right snap -> withTimings profile timingsPath $ \obs -> do
           let base = buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose
               files = snapshotFiles snap (optFiles base)
-              options = base {optFiles = files, optTimings = obs}
+              -- what it writes is not of the saved manuscripts, so it is not kept (root ADR 0800)
+              options = base {optFiles = files, optTimings = obs, optKeptPdfs = TellKeptPdfs, optGolemCommit = golemCommit}
           -- the manifest of the disk or the unsaved one
           checked <- if noOutput then pure False else (||) <$> fontCheckConfigured (optFiles base) <*> fontCheckConfigured files
           r <-
             if checked
-              then uncheckedTrial snap
+              then uncheckedTrial snap >>= tellOfKeptPdfs options
               else (if noOutput then buildWithoutOutput else build) options
           let revision d = d {diagFacts = diagFacts d <> [("revision", FactInt (toInteger (snapRevision snap)))]}
           report fmt r {brDiagnostics = map revision (brDiagnostics r)}

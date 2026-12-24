@@ -174,6 +174,19 @@ ktavFontTests =
           readFile (project </> "build/html/index.html") >>= (@?= "previous HTML")
           pdfs <- filter (isSuffixOf ".pdf") <$> listDirectory (project </> "build/pdf")
           length pdfs @?= 1,
+      testCase "root ADR 0800 I1, I2, I5: the PDF published after ktav allowed it is kept, and a build it refuses names that PDF" $
+        checkedFixture True $ \project ktav -> do
+          (code, _, errs) <- golemAt project ["build", "--ktav", ktav, "--target", "pdf"]
+          assertEqual errs ExitSuccess code
+          published <- filesUnder (project </> "build/pdf")
+          kept <- filesUnder (project </> ".golem/kept-pdf/pdf/0001-dev")
+          kept @?= sort ("kept.json" : published)
+          forM_ published $ \path ->
+            BS.readFile (project </> ".golem/kept-pdf/pdf/0001-dev" </> path) >>= \bytes -> BS.readFile (project </> "build/pdf" </> path) >>= (@?= bytes)
+          writeUtf8 (project </> "mode") "invalid"
+          (refused, _, why) <- golemAt project ["build", "--ktav", ktav, "--target", "pdf"]
+          assertBool why (refused /= ExitSuccess && "G08126" `isInfixOf` why && "  .golem/kept-pdf/pdf/0001-dev/" `isInfixOf` why)
+          filesUnder (project </> ".golem/kept-pdf/pdf/0001-dev") >>= (@?= kept),
       testCase "root ADR 0592 I1, I3, root ADR 0600 I2: CLI flag rejects an invalid ktav answer with G08126 only" $
         checkedFixture False $ \project ktav -> do
           writeUtf8 (project </> "mode") "invalid"

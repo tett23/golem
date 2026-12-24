@@ -22,6 +22,7 @@ import Data.Word (Word64)
 import Golem.Driver
   ( BuildOptions (..),
     BuildResult (..),
+    KeptPdfs (..),
     RtsStatsSnapshot (..),
     Target (..),
     TimingsClock (..),
@@ -121,6 +122,13 @@ timingsTests =
           assertBool "has pdf.embed" ((PhasePdfEmbed, [TTargetPdf]) `elem` phases1)
           assertBool "has pdf.write" ((PhasePdfWrite, [TTargetPdf]) `elem` phases1)
           assertBool "no approval" (all ((/= PhaseApproval) . fst) phases1)
+          assertBool "no pdf.keep: the library keeps no PDF unless asked to" (all ((/= PhasePdfKeep) . fst) phases1)
+          -- root ADR 0800: the copy of the PDF is timed, and is asked for by golem build
+          s0 <- startTimingsSession (TimingsClock (pure 10) (pure Nothing))
+          r0 <- build (defaultOptions root) {optTargets = Just [TargetPdf], optTimings = Just (observerOfSession s0), optKeptPdfs = KeepPdfs}
+          assertBool "kept ok" (not (hasErrors (brDiagnostics r0)))
+          rep0 <- either (assertFailure . T.unpack) pure =<< finishTimingsSession s0 "0.0.0" "dev" ResultOk
+          filter ((== PhasePdfKeep) . fst) (collectPhases (trRoot rep0)) @?= [(PhasePdfKeep, [TTargetPdf])]
           -- both PDFs: shared layout and shared embed
           s2 <- startTimingsSession (TimingsClock (pure 10) (pure Nothing))
           r2 <- build (defaultOptions root) {optTargets = Just [TargetPdf, TargetPdfScreen], optTimings = Just (observerOfSession s2)}

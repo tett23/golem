@@ -21,6 +21,19 @@ flag debug-rts
   default:     False
   manual:      True
 
+-- The preprocessor that writes GOLEM_COMMIT in Golem.Cli.Commit when GHC
+-- compiles it (root ADR 0800); no package of Golem uses Template Haskell
+-- (root ADR 0779). It is a program of the build and is not distributed.
+executable golem-embed-commit
+  hs-source-dirs:   embed-commit
+  main-is:          Main.hs
+  ghc-options:      -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
+  default-extensions: LambdaCase OverloadedStrings
+  build-depends:
+    , base
+    , bytestring
+  default-language: GHC2021
+
 executable golem
   hs-source-dirs:   app shared
   main-is:          Main.hs
@@ -31,6 +44,7 @@ executable golem
                     Golem.Cli.Bibtex.Source
                     Golem.Cli.BibtexImport
                     Golem.Cli.BuildCommand
+                    Golem.Cli.Commit
                     Golem.Cli.ListTargets
                     Golem.Cli.Migrate
                     Golem.Cli.Migrate.Emet
@@ -49,6 +63,8 @@ executable golem
                     Repl
                     Stats
                     Specimen
+  -- the preprocessor of Golem.Cli.Commit (root ADR 0800)
+  build-tool-depends: golem-cli:golem-embed-commit
   c-sources:        cbits/font-outputs.c
   if os(darwin) && !arch(wasm32)
     c-sources: cbits/specimen-isolation.c
@@ -136,6 +152,7 @@ test-suite golem-cli-test
                     LocaleSpec
                     PathAnchorSpec
                     ForcePrintSpec
+                    KeptPdfSpec
                     PdfReplaceSpec
                     RtsSpec
                     SpecimenSpec
