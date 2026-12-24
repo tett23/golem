@@ -4113,7 +4113,7 @@ PDF の合成の太字の線の幅は、和文で文字の大きさの 1/80、�
 | `shrink-order`、`stretch-order` | 行の調整の順（[ADR 0278](adr/0278-use-the-places-of-line-adjustment-in-the-order-of-jlreq.md)、「行分割」の節） |
 | `regex-styles` | 正規表現スタイル（「正規表現スタイル」） |
 | `next-style`、`initial-style` | 次の段落の段落スタイルと、段落の先頭の一字の文字スタイル（「次の段落スタイルと先頭の文字スタイル」、[ADR 0374](adr/0374-paragraph-style-controls.md)） |
-| `opening-indent` | 始め括弧類で始まる段落の字下げ（「字下げ」、[ADR 0374](adr/0374-paragraph-style-controls.md)） |
+| `opening-indent` | 始め括弧類で始まる段落の字下げ。`"normal"`、`"half"`、`"tight"` のどれかで、`body` の既定は `"tight"`（「字下げ」、[ADR 0374](adr/0374-paragraph-style-controls.md)、[root ADR 0788](adr/0788-set-opening-brackets-half-an-em-down-by-default.md)） |
 | `fit-characters` | 一行の段落を組む幅の字数。0 より大きい整数（「字取り」、[root ADR 0466](adr/0466-fit-characters.md)） |
 | `drop-lines` | ドロップキャップの行数。0 より大きい整数（「ドロップキャップ」、[root ADR 0465](adr/0465-drop-caps.md)） |
 | `drop-gap` | ドロップキャップの字と本文のあいだの空き。0 以上の寸法で、既定は 0（「ドロップキャップ」、[root ADR 0465](adr/0465-drop-caps.md)） |
@@ -5347,30 +5347,56 @@ PDF では、項目の印を行の始まりにぶら下げ、項目の二行目�
 
 段落の先頭の始め括弧類の位置は、字下げの方法で変わる。
 全角の空白で字下げした段落の先頭の始め括弧類は、全角の空白の直後に置かれる。
-`first-line-indent` で字下げした段落の先頭の始め括弧類は、`paragraph-start` の規則で二分下がる（[golem-layout ADR 0041](golem-layout/adr/0041-take-the-ideographic-space-out-of-japanese-characters-in-the-default-aki-set.md)）。
+`first-line-indent` で字下げした段落の先頭の始め括弧類の位置は、次に書く `opening-indent` で決まる。
+どちらの方法でも、既定のアキ量のセットは、折り返した行の行頭の始め括弧類の前を空けない。
 
-段落スタイルの `opening-indent` は、始め括弧類で始まる段落の最初の行の字下げを決める（[ADR 0374](adr/0374-paragraph-style-controls.md)）。
-値は `"normal"` か `"half"` で、`body` の既定は `"normal"` であり、`based-on` で引き継ぐ。
+段落スタイルの `opening-indent` は、始め括弧類で始まる段落の最初の行の、括弧の前の空きを決める（[ADR 0374](adr/0374-paragraph-style-controls.md)、[root ADR 0788](adr/0788-set-opening-brackets-half-an-em-down-by-default.md)）。
+値は `"normal"`、`"half"`、`"tight"` のどれかで、`body` の既定は `"tight"` であり、`based-on` で引き継ぐ。
 ほかの値は G03006、文字列でない値は G03142 とする。
 `@style-def` にも、同じキーを同じ検査で書ける。
-`"normal"` は、字下げをそのまま使う。
-`"half"` は、`first-line-indent` から段落の文字の大きさの半分を引く。
-引いた結果の下限は 0 とし、`first-line-indent` がはじめから負（ぶら下げ）なら、`first-line-indent` をそのまま使う。
-式で書くと、`first-line-indent` を f、文字の大きさの半分を h として、`max(min(f, 0), f - h)` である。
-たとえば `first-line-indent` が `"1zw"` なら `"0.5zw"`、`"0.25zw"` なら 0、`"-1zw"` なら `"-1zw"` になる。
-二行目からの行の始まりは変えない。
-`"half"` の段落でも、`paragraph-start` の規則の二分の空きは残るので、`first-line-indent = "1zw"` の段落の先頭の始め括弧類は一字下がりの位置に来る。
-始め括弧類かどうかは、段落の先頭の字の分類（「アキ量」の節の `opening`）で決める。
-先頭の字は、文字スタイル、圏点、色、リンク、言語の範囲、ルビの親文字の中の字も数え、索引の印のように字を持たない要素は飛ばす。
-`line-breaks = "keep"` の段落では、最初の行の字下げを受ける行のそれぞれを、その行の先頭の字で決める。
-`opening-indent` は、PDF の文書の最上位の段落と `@style` の本体の段落にだけ当たり、定義リストの説明の段落、キャプション、傍注の本文には当たらない。
 
-HTML と EPUB でも、`opening-indent = "half"` は、始め括弧類で始まる段落の最初の行の字下げを、PDF と同じ式 `max(min(f, 0), f - h)` で決める（[root ADR 0469](adr/0469-opening-indent-in-html-and-epub.md)）。
+PDF の括弧の前の空きは、最初の行の字下げと、アキ量のセットの空きの和である。
+アキ量のセットの空きは、`paragraph-start` と `opening` の組の規則が決め、既定のセットでは二分である（「アキ量のセット」の節）。
+この空きは伸縮するので、行を詰めるときに 0 まで縮む。
+`first-line-indent = "1zw"` で既定のセットなら、括弧の前の空きは次のとおりである。
+
+| `opening-indent` | 最初の行の字下げ | アキ量のセットの空き | 括弧の前の空き |
+| --- | --- | --- | --- |
+| `"normal"` | 1 字 | 二分 | 1.5 字。行を詰めると 1 字まで縮む |
+| `"half"` | 0.5 字 | 二分 | 1 字。行を詰めると 0.5 字まで縮む |
+| `"tight"`（既定） | 0.5 字 | 置かない | 0.5 字。行を詰めても空けても変わらない |
+
+最初の行の字下げは、値ごとに次の式で決める。
+式では、`first-line-indent` を f、段落の文字の大きさの半分を h、アキ量のセットの `paragraph-start` と `opening` の組の最適の空きを a とする。
+
+- `"normal"`：f をそのまま使う。
+- `"half"`：`max(min(f, 0), f - h)` とする。f から h を引き、下限は 0 とする。f がはじめから負（ぶら下げ）なら、f をそのまま使う。たとえば f が `"0.25zw"` なら 0、`"-1zw"` なら `"-1zw"` になる。
+- `"tight"`：f が 0 より大きければ `max(a, f - h)` とし、その段落では a の空きを置かない。f が 0 以下なら、`"normal"` と同じに組む。たとえば既定のセットで f が `"0.25zw"` なら 0.5 字、`"2zw"` なら 1.5 字になる。
+
+どの値でも、二行目からの行の始まりは変えない。
+縦組みと横組みは同じに扱う。
+
+始め括弧類かどうかは、段落の先頭の字の分類（「アキ量のセット」の節の `opening`）で決める。
+先頭の字は、文字スタイル、圏点、色、リンク、言語の範囲、ルビの親文字の中の字も数え、索引の印のように字を持たない要素は飛ばす。
+`[aki]` で始まる段落は先頭の字が無いものとし、`opening-indent` を当てない。
+`line-breaks = "keep"` の段落では、最初の行の字下げを受ける行のそれぞれを、その行の先頭の字で決める。
+
+`opening-indent` は、文書の最上位の段落、`@style` の本体の段落、定義リストの説明の段落に当たる。
+見出し、目次、索引、リストの項目、表、脚注の本文、フレームの中の段落、キャプション、傍注の本文には当たらない。
+
+HTML と EPUB でも、`opening-indent` は、始め括弧類で始まる段落の最初の行の字下げを決める（[root ADR 0469](adr/0469-opening-indent-in-html-and-epub.md)、[root ADR 0788](adr/0788-set-opening-brackets-half-an-em-down-by-default.md)）。
+HTML と EPUB にはアキ量のセットが当たらず、括弧の字形が全角の枠の中に持つ二分の余白が、PDF の既定のセットの二分に当たる。
+そのため、`"half"` の字下げは PDF と同じ `max(min(f, 0), f - h)`、`"tight"` の字下げは余白の分を引いた `max(0, f - 1em)` とする。
+f が `"1zw"` の `"tight"` なら字下げは 0 で、字形の余白が 0.5 字の空きになる。
+自分のアキ量のセットで a を変えても、HTML と EPUB の字下げは変わらない。
+括弧の字形に余白が無いフォントや、余白を詰める字形の機能を使うと、f が `"1zw"` の `"tight"` の括弧は天付きになる。
+
 先頭の字が始め括弧類かどうかは、PDF と同じく、先頭の字とその字の区間の言語で決める。
-始め括弧類で始まる段落の `p` には、属性 `data-opening` を足す。
+`"half"` の段落と、f が 0 より大きい `"tight"` の段落のうち、始め括弧類で始まるものの `p` には、属性 `data-opening` を足す。
 class ではなく属性で示すので、class の無い `p` を選ぶ `body` の規則は、そのまま当たる。
 その段落スタイルの CSS には、`p.ps-<名前>[data-opening]`（`body` では `p[data-opening]`、ファイルの段落スタイルではファイルの class の下）の規則で、`text-indent` を書く。
-`first-line-indent` が `zw` なら、出力の側で計算した `em` の値を書き、絶対の長さなら、CSS の `max(min(f, 0em), f - 0.5em)` を書く。
+`first-line-indent` が `zw` なら、出力の側で計算した `em` の値を書き、絶対の長さなら、CSS の `max(min(f, 0em), f - 0.5em)`（`"half"`）か `max(0em, f - 1em)`（`"tight"`）を書く。
+`"normal"` の段落スタイルと、f が 0 以下の `"tight"` の段落スタイルには、`data-opening` も規則も書かない。
 ブラウザーの `em` は段落の文字の大きさなので、半角分は PDF と同じ長さになる。
 `line-breaks = "keep"` の段落は HTML では一つの `p` なので、`data-opening` は段落の先頭の字で決め、規則は最初の行（`> .line:first-child`）にだけ当たる。
 リストの項目の中の段落は字下げを持たないので、`data-opening` を足さない。
@@ -5835,6 +5861,10 @@ aki-set = "wide-waou"
 - 和欧間は (八分, 四分, 二分) である。ただし、和文の字と欧文の語のあいだに語間の空白を書いたときは、和欧間の空きを足さず、語間の空白だけを入れる（[docs/adr/0222](adr/0222-line-breaking-points-the-invariants-did-not-decide.md)）。
 - 終わり括弧類と句読点の後ろと始め括弧類の前は (0, 二分, 二分)、中点類の前後は (0, 四分, 四分) である。
 - 和文どうしの字間は (0, 0, 0.1zw) である。
+
+段落の先頭の空きは、始め括弧類の前が (0, 二分, 二分)、中点類の前が (0, 四分, 四分) である。
+ただし、`opening-indent` が `"tight"` で字下げのある段落では、始め括弧類の前のこの空きを置かず、括弧の前の空きを字下げだけで決める（「字下げ」の節、[root ADR 0788](adr/0788-set-opening-brackets-half-an-em-down-by-default.md)）。
+行頭には規則が無いので、折り返した行の行頭の始め括弧類は天付きになる。
 
 隣り合う約物の空きは、次のとおりである。
 
