@@ -68,7 +68,7 @@ jobs:
         run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
       - id: setup
         if: steps.needed.outputs.run == 'true'
-        uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
         with:
           ghc-version: ${{ env.GHC_VERSION }}
           cabal-version: ${{ env.CABAL_VERSION }}
@@ -142,7 +142,7 @@ jobs:
       # and against the SHA-256 pinned here before it is unpacked. Once
       # v1.0.0 is released, this step may go: the comparison checks the
       # move from the forms that rc4 retired
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ !cancelled() && steps.needed.outputs.run == 'true' }}
         with:
           node-version: lts/*
