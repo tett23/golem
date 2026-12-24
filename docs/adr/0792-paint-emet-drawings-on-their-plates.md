@@ -1,6 +1,6 @@
 # ADR 0792: Emet の図版の塗りと線を、スウォッチの版で描く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
