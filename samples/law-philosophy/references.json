@@ -1591,5 +1591,70 @@
    ]
   },
   "language": "en"
+ },
+ {
+  "id": "meyer2003",
+  "type": "article-journal",
+  "title": "Prejudice, Social Stress, and Mental Health in Lesbian, Gay, and Bisexual Populations: Conceptual Issues and Research Evidence",
+  "author": [
+   {
+    "family": "Meyer",
+    "given": "Ilan H."
+   }
+  ],
+  "container-title": "Psychological Bulletin",
+  "volume": "129",
+  "issue": "5",
+  "page": "674-697",
+  "issued": {
+   "date-parts": [
+    [
+     2003
+    ]
+   ]
+  },
+  "DOI": "10.1037/0033-2909.129.5.674",
+  "language": "en"
+ },
+ {
+  "id": "vale2021",
+  "type": "thesis",
+  "title": "Daily Assessments of Minority Stress in a Lifespan Sample of Sexual Minorities",
+  "author": [
+   {
+    "family": "Vale",
+    "given": "Michael T."
+   }
+  ],
+  "publisher": "University of Akron",
+  "genre": "PhD thesis",
+  "issued": {
+   "date-parts": [
+    [
+     2021
+    ]
+   ]
+  },
+  "language": "en"
+ },
+ {
+  "id": "lippmann1922",
+  "type": "book",
+  "title": "Public Opinion",
+  "author": [
+   {
+    "family": "Lippmann",
+    "given": "Walter"
+   }
+  ],
+  "publisher": "Harcourt, Brace and Company",
+  "issued": {
+   "date-parts": [
+    [
+     1922
+    ]
+   ]
+  },
+  "language": "en"
  }
 ]

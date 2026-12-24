@@ -1,8 +1,8 @@
-# 表紙。左から、表1 127 mm、背 18.60 mm、表4 127 mm。カバーで伏せた語だけを、同じ位置に刷る。
-# 背幅 18.60 mm は、本文 362 ページ（181 枚）に、仮定した紙の厚さ 0.1 mm を掛け、表紙の厚さとして 0.5 mm を足した値である。
+# 表紙。左から、表1 127 mm、背 19.00 mm、表4 127 mm。カバーで伏せた語だけを、同じ位置に刷る。
+# 背幅 19.00 mm は、本文 370 ページ（185 枚）に、仮定した紙の厚さ 0.1 mm を掛け、表紙の厚さとして 0.5 mm を足した値である。
 
 [page]
-size = { width = "272.60mm", height = "188mm" }
+size = { width = "273.00mm", height = "188mm" }
 writing-mode = "vertical"
 layout = "single"
 bleed = "3mm"
@@ -137,7 +137,7 @@ width = "7.00mm"
 height = "170.00mm"
 paragraph-style = "one"
 [frames.spine-title]
-x = "133.10mm"
+x = "133.30mm"
 y = "16.00mm"
 width = "6.40mm"
 height = "140.00mm"
