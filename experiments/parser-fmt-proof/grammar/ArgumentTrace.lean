@@ -172,7 +172,7 @@ theorem I1_quoted_erasure [PlainQuotes] (parts : List StringRoundTrip.Part) (suf
       recognizeEnv Generated.pegGrammar [("ind", ind)] (parts.length+11+extra) (.ref "Argument" ["False","ind"]) (front++suffix) := by
   dsimp only
   rw [I1_quoted_capture parts suffix extra]
-  have recognized := argument_of_value (parts.length+9+extra) _ _ (quoted_value_recognizer parts suffix extra)
+  have recognized := argument_of_value (ind := ind) (parts.length+9+extra) _ _ (quoted_value_recognizer (ind := ind) parts suffix extra)
   have budget : parts.length+9+extra+2 = parts.length+11+extra := by omega
   rw [budget] at recognized
   simpa [KeywordTrace.erase,Except.map] using recognized.symm

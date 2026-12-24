@@ -7,6 +7,35 @@ namespace IndentedLabelTotal
 
 open PegModel
 
+theorem and_pred (grammar : Grammar) (env : Params) (fuel : Nat) (child : Expr) (input : List Char) :
+    recognizeEnv grammar env (fuel + 1) (.andPred child) input =
+      match recognizeEnv grammar env fuel child input with
+      | .error reason => if isLabelFailure reason then .ok none else .error reason
+      | .ok none => .ok none
+      | .ok (some _) => .ok (some input) := by
+  change (match recognizeEnv grammar env fuel child input with
+    | .error reason => if isLabelFailure reason then Except.ok none else Except.error reason
+    | .ok none => Except.ok none
+    | .ok (some _) => Except.ok (some input)) = _
+  rfl
+
+theorem not_pred_of_miss (grammar : Grammar) (env : Params) (fuel : Nat) (child : Expr)
+    (input : List Char) (miss : recognizeEnv grammar env fuel child input = .ok none) :
+    recognizeEnv grammar env (fuel + 1) (.notPred child) input = .ok (some input) := by
+  change (match recognizeEnv grammar env fuel child input with
+    | .error reason => if isLabelFailure reason then Except.ok (some input) else Except.error reason
+    | .ok none => Except.ok (some input)
+    | .ok (some _) => Except.ok none) = _
+  rw [miss]
+
+theorem semantic_of_false (grammar : Grammar) (env : Params) (fuel : Nat) (code : String)
+    (input : List Char) (off : predicate env code = some false) :
+    recognizeEnv grammar env (fuel + 1) (.semanticPred true code) input = .ok none := by
+  conv => lhs; unfold recognizeEnv
+  dsimp only
+  rw [off]
+  rfl
+
 def items (marker written label : String) : List Expr :=
   [.ref "Ind" ["ind"], .andPred (.lit marker written),
    .label (.choice [[.semanticPred true " False ", .lit marker written]]) label]
@@ -71,13 +100,13 @@ def badOutcomeOf (deeper : List Char → ParseResult) (n : Nat) (input : List Ch
   | none => .ok none
   | some rest =>
       match deeper rest with
-      | .error reason => .error reason
+      | .error reason => if isLabelFailure reason then .ok none else .error reason
       | .ok none => .ok none
       | .ok (some _) => .error "label: indent"
 
 /-- For every indentation parameter, delimiters included: BadIndent throws its
-    label exactly where Deeper matches after the indentation, and passes an
-    error of Deeper on. -/
+    label exactly where Deeper matches after the indentation. A label thrown in
+    the lookahead is a mismatch, and any other error of Deeper is passed on. -/
 theorem generated_bad_indent_of (env : Params) (arg : String) (n extra : Nat) (input : List Char)
     (value : integer env arg = some n) :
     recognizeEnv Generated.pegGrammar env (2*n + 6 + extra) (.ref "BadIndent" [arg]) input =
@@ -102,18 +131,19 @@ theorem generated_bad_indent_of (env : Params) (arg : String) (n extra : Nat) (i
   | some rest =>
       have look : recognizeEnv Generated.pegGrammar scope fuel (.andPred (.ref "Deeper" ["ind"])) rest =
           match recognizeEnv Generated.pegGrammar scope (2*n + 3 + extra) (.ref "Deeper" ["ind"]) rest with
-          | .error reason => .error reason
+          | .error reason => if isLabelFailure reason then .ok none else .error reason
           | .ok none => .ok none
           | .ok (some _) => .ok (some rest) := by
         rw [show fuel = (2*n + 3 + extra) + 1 by dsimp [fuel]; omega]
-        rfl
+        exact and_pred _ _ _ _ _
       have label : recognizeEnv Generated.pegGrammar scope fuel indentError rest = .error "label: indent" := by
         rw [show fuel = (2*n + extra) + 4 by dsimp [fuel]; omega]
         exact label_of_miss _ _ _ _ _ _ (by rfl)
       cases read : recognizeEnv Generated.pegGrammar scope (2*n + 3 + extra) (.ref "Deeper" ["ind"]) rest with
       | error reason =>
           rw [read] at look
-          simp [badItems, badOutcomeOf, ind, found, look, read, runChoices, runSequence, foldChoice,
+          cases thrown : isLabelFailure reason <;>
+          simp [badItems, badOutcomeOf, ind, found, look, read, thrown, runChoices, runSequence, foldChoice,
             List.foldlM, Bind.bind, Except.bind, pure, Except.pure, Except.map]
       | ok result =>
           rw [read] at look
@@ -132,12 +162,8 @@ theorem generated_deeper_plain (n fuel : Nat) (input : List Char) (plain : n < d
     show some (decide (displayBit ≤ n)) = some false
     simp [Nat.not_le.mpr plain]
   have semantic : recognizeEnv Generated.pegGrammar [("ind", n)] (fuel + 2)
-      (.semanticPred true " displays ind ") input = .ok none := by
-    show (match predicate [("ind", n)] " displays ind " with
-      | none => _
-      | some b => _) = _
-    rw [off]
-    rfl
+      (.semanticPred true " displays ind ") input = .ok none :=
+    semantic_of_false _ _ _ _ _ off
   have guard : recognizeEnv Generated.pegGrammar [("ind", n)] (fuel + 3) displayGuard input = .ok none := by
     rw [show fuel + 3 = (fuel + 2) + 1 by omega]
     unfold displayGuard
@@ -145,12 +171,7 @@ theorem generated_deeper_plain (n fuel : Nat) (input : List Char) (plain : n < d
     simp [FormulaComposition.branches, foldChoice, UnboundSequenceTotal.follow, List.foldlM, semantic,
       Bind.bind, Except.bind, pure, Except.pure]
   have open_ : recognizeEnv Generated.pegGrammar [("ind", n)] (fuel + 4) (.notPred displayGuard) input =
-      .ok (some input) := by
-    show (match recognizeEnv Generated.pegGrammar [("ind", n)] (fuel + 3) displayGuard input with
-      | .error reason => .error reason
-      | .ok none => .ok (some input)
-      | .ok (some _) => .ok none) = _
-    rw [guard]
+      .ok (some input) := not_pred_of_miss _ _ _ _ _ guard
   have cls := PegModelTest.class_total Generated.pegGrammar [("ind", n)] (fuel + 3) spaces "[ \\t]" input
   show FormulaComposition.branches _ [[.notPred displayGuard, spaceClass]] input = _
   cases input with
@@ -158,9 +179,11 @@ theorem generated_deeper_plain (n fuel : Nat) (input : List Char) (plain : n < d
       simp [FormulaComposition.branches, foldChoice, UnboundSequenceTotal.follow, List.foldlM, open_,
         spaceClass, cls, Bind.bind, Except.bind, pure, Except.pure]
   | cons c tail =>
+      have cls' : recognizeEnv Generated.pegGrammar [("ind", n)] (fuel + 4) spaceClass (c :: tail) =
+          .ok (if spaceHit c then some tail else none) := cls
       cases hit : spaceHit c <;>
-        simp_all [FormulaComposition.branches, foldChoice, UnboundSequenceTotal.follow, List.foldlM,
-          spaceClass, spaceHit, Bind.bind, Except.bind, pure, Except.pure]
+        simp [FormulaComposition.branches, foldChoice, UnboundSequenceTotal.follow, List.foldlM, open_,
+          cls', hit, Bind.bind, Except.bind, pure, Except.pure]
 
 def badOutcome (n : Nat) (input : List Char) : ParseResult :=
   match IndentTotal.expected n input with
