@@ -31,6 +31,7 @@ import DisplayMathSpec (displayMathTests)
 import EmetCompileSpec (emetCompileTests)
 import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
+import ForcePrintSpec (forcePrintTests)
 import FrameSnapshotSpec (frameSnapshotTests, noOutputTests)
 import GalleySpec (galleyTests)
 import Golem.Driver.Version (golemVersion)
@@ -286,6 +287,7 @@ tests =
       fmtRubyTests,
       migrateTests,
       coverTests,
+      forcePrintTests,
       pdfReplaceTests,
       missingFontTests,
       marksTests,
