@@ -5,6 +5,8 @@
 # a continued paragraph, a definition term, a stanza, a code block, a ruled
 # block and a table, the first line of a heading, the id of a figure and of
 # a wrapped figure with the lines beside it, and none of any other flow.
+# A split figure (FSplitFigure, root ADR 0623) gives the ids of its parts;
+# Whole.lean's Flow has none, so the theorems are of flows without one.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
 parts=$root/modules/golem-layout/src/Golem/Layout/Paginate/BookParts.hs
@@ -17,6 +19,7 @@ flowSlotIds = \case
   FStanza _ vs -> map lbId (concat vs)
   FHeading _ _ _ ls -> map lbId (take 1 ls)
   FFigure i _ _ _ -> [i]
+  FSplitFigure parts -> concatMap flowSlotIds parts
   FPageFigure i _ _ -> [i]
   FWrapped i _ _ _ beside -> i : map lbId beside
   FTable _ _ header rows caption _ -> map lbId (header <> concat rows <> caption)

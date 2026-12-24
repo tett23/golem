@@ -4,7 +4,8 @@
 # (FFigure, or FPageFigure when it is turned) at its id and takes one id
 # (nuNext = nextId + 1), and a heading gives its lines, numbered from its id
 # by numberedLines, in one FHeading and takes one id for each line
-# (nuNext = nextId + length ls).
+# (nuNext = nextId + length boxes): a line of a heading takes one grid line
+# of its own (rooms, root ADR 0640), so its boxes are those of its text.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
 flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
@@ -20,8 +21,12 @@ done <<'EOF2'
   _ -> placed (FFigure nextId (fromIntegral (pfLines pf) * pgLinePitch (feGeom fe)) (unitLabel u) fmarks)
     placed f = nb {nuNext = nextId + 1, nuFlow = nuFlow nb <> [f], nuFigures = Map.insert nextId pf (nuFigures nb), nuErrors = nuErrors nb <> ferrs}
       ls = cLines c
-      (boxes, set) = numberedLines fe nextId u c (\k -> unitLineIndent fs (uKind u) k + startCut k)
+      (textBoxes, textSet) = numberedLines fe nextId u c (\k -> unitLineIndent fs (uKind u) k + startCut k)
+      rooms = map (if isJust headingLevel then const (1, 0) else mathLineRoom fe u) ls
+      groups = snd (mapAccumL (\next (box, (count, _)) -> (next + count - 1, box : [LineBox lid [] [] [] 0 | lid <- [next .. next + count - 2]])) (nextId + length ls) (zip textBoxes rooms))
+      boxes = concat groups
+        UHeading l _ _ -> Just l
         UHeading l _ recto -> [FHeading l recto (fromIntegral (hbSpan hb) * pitch) boxes]
-   in nb {nuNext = nextId + length ls, nuFlow = flow', nuLines = Map.union (nuLines nb) set, nuHeadings = headAcc', nuErrors = errs', nuBoxes = boxes'}
+   in nb {nuNext = nextId + length boxes, nuFlow = flow', nuLines = Map.union (nuLines nb) set, nuHeadings = headAcc', nuErrors = errs', nuBoxes = boxes'}
 EOF2
 exit "$status"
