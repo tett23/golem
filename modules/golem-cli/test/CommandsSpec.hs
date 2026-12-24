@@ -174,7 +174,8 @@ ktavFontTests =
           readFile (project </> "build/html/index.html") >>= (@?= "previous HTML")
           pdfs <- filter (isSuffixOf ".pdf") <$> listDirectory (project </> "build/pdf")
           length pdfs @?= 1,
-      testCase "root ADR 0800 I1, I2, I5: the PDF published after ktav allowed it is kept, and a build it refuses names that PDF" $
+      -- Windows refuses the standalone font-license check with G08126, as below
+      testCase "root ADR 0800 I1, I2, I5: the PDF published after ktav allowed it is kept, and a build it refuses names that PDF" $ unless (os == "mingw32") $
         checkedFixture True $ \project ktav -> do
           (code, _, errs) <- golemAt project ["build", "--ktav", ktav, "--target", "pdf"]
           assertEqual errs ExitSuccess code
