@@ -22,6 +22,7 @@ import Golem.Syntax
 import Support
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory, removeFile)
 import System.FilePath (takeDirectory, (</>))
+import System.FilePath.Windows qualified as Windows
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -268,6 +269,19 @@ namedPdfTests =
               any (\d -> diagCode d == DiagnosticCode "G08104" && ("target", FactText "pdf:press") `elem` diagFacts d) failures
             map (takeDirectory . drop (length tmp + 1)) (brWritten result) @?= replicate 2 "build/pdf-outputs/exchange"
             BS.readFile blocked >>= (@?= "keep this file"),
+      testCase "root_adr0689_i5_publication_failure: the folder of the named PDFs is on the way to that of each, whichever separator the system writes" $
+        map outputParents ["build/pdf", "build/pdf-outputs/press", Windows.combine "build/pdf-outputs" "press"]
+          @?= [["build"], ["build", "build/pdf-outputs"], ["build", "build/pdf-outputs"]],
+      testCase "root_adr0689_i5_publication_failure: a file in the place of the folder of the named PDFs is reported by its path, and stays" $
+        withSystemTempDirectory "golem-named-parent" $ \tmp -> do
+          writeProject tmp (miniManifest <> definitions) horizontalStyle source []
+          createDirectoryIfMissing True (tmp </> "build")
+          BS.writeFile (tmp </> "build/pdf-outputs") "keep this file"
+          result <- build (defaultOptions tmp) {optTargets = Just [named "press"], optFonts = fakeProvider}
+          [d] <- pure (filter isError (brDiagnostics result))
+          diagCode d @?= DiagnosticCode "G08104"
+          assertBool (show d) (": build/pdf-outputs" `T.isSuffixOf` diagMessage d)
+          BS.readFile (tmp </> "build/pdf-outputs") >>= (@?= "keep this file"),
       testCase "root_adr0689_i5_publication_failure: retain the previous failed output in dev and clean it in prod" $
         withSystemTempDirectory "golem-named-cleanup" $ \tmp -> do
           let opts = (defaultOptions tmp) {optTargets = Just [named "press", named "exchange"], optFonts = fakeProvider}
