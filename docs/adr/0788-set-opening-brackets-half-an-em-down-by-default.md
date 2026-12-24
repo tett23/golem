@@ -253,7 +253,7 @@ openingIndentValues = ["normal", "half", "tight"]
 - golem-project で、`"tight"` の読み込みと既定を確かめる（I8）。
 - A1 と A2 は、PDF の字の位置を取り出して比べる。`golem build --galley` は縦組みの本も横組みで組むので使わない。A3 は手で確かめる。
 
-既定の変更で期待を直すゴールデンは、`body` が 1 字下げの `modules/golem-driver/test/golden/epub-complex-horizontal.txt` と `epub-complex-vertical.txt` で、CSS に `data-opening` の規則が増える。
+既定の変更で期待を直す golden は、`body` が 1 字下げの `modules/golem-driver/test/golden/epub-complex-horizontal.txt` と `epub-complex-vertical.txt` で、CSS に `data-opening` の規則が増える。
 `default-aki-set.tsv` は変わらない。
 見た目の回帰テストの `specimens-horizontal` と `specimens-vertical` は、括弧で始まる段落の f が 0 なので、基準の画像は変わらない見込みである。
 
