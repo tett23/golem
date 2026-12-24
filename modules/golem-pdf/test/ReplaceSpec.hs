@@ -518,6 +518,23 @@ tests =
         r <- done (replaceOne base 1 base)
         keeps base [1] (rdPdf r)
         contentOf (rdPdf r) 1 @?= BC.intercalate "\n" (parts <> take 1 parts),
+      testGroup
+        "root ADR 0799 I4: crop marks drawn by an annotation, which goes with the page"
+        [ testCase name $ outcome (replaceOne (written ofBase) 1 (written ofFix)) @?= expected
+        | let annotated content b =
+                (onLeaf 1 (\l -> l {lfEntries = "/Annots [<< /Type /Annot /Subtype /PrinterMark /Rect [0 0 5 5] /F 68 /AP << /N " <> ref (extraObject b) <> " >> >>]"}) b)
+                  { bkExtra = [stream ("/Type /XObject /Subtype /Form /BBox [0 0 200 300] /Resources << /ColorSpace << /CS0 " <> separation "All" "1 1 1 1" <> " >> >>") content]
+                  }
+              printed = annotated "/CS0 cs 1 scn 0 0 5 5 re f"
+              outcome = either Left (Right . map rgAnnotations . rdPages),
+          (name, ofBase, ofFix, expected) <-
+            [ ("the base has them and the fix has none", printed (book 2), fixOf id, Left [MarksDiffer 1 True]),
+              ("those of the fix are not copied", printed (book 2), printed (fixOf id), Left [MarksDiffer 1 True]),
+              ("the content of the fix has them", printed (book 2), fixOf marks, Right [1]),
+              ("the fix alone has them", book 2, printed (fixOf id), Right [0]),
+              ("an annotation that draws no marks", annotated "" (book 2), fixOf id, Right [1])
+            ]
+        ],
       testCase "root ADR 0799: a page replaced by itself draws the same" $ do
         let base = written (onLeaf 2 marks (book 3))
         r <- done (replacePages base [Replacement 2 base 2] Nothing)

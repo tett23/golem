@@ -43,7 +43,7 @@ import Golem.Pdf.Writer (instanceId, serializePdf)
 import Golem.Pdf.X4
 import Golem.Pdf.X4.Check (Location (..), Objects, array, box, decimal, field, fields, nameAt, objectNumber, pdfText, resolve, string)
 import Golem.Pdf.X4.Color (decodeObjectStream)
-import Golem.Pdf.X4.Structure (PdfPage (..), pages)
+import Golem.Pdf.X4.Structure (PdfPage (..), annotationAppearances, pages)
 import Golem.Pdf.X4.Xml qualified as Xml
 import Golem.Syntax.Text (tshow)
 
@@ -243,7 +243,7 @@ checkPage doc source spots (Replacement n bytes m) = do
   let boxes = case (,) <$> pageBoxes doc old <*> pageBoxes other new of
         Nothing -> [SourceRefused n "ページのボックスを読めません"]
         Just (a, b) -> [BoxesDiffer n names | names@(_ : _) <- [differing a b]]
-      marks = case (,) <$> hasMarks doc old <*> hasMarks other new of
+      marks = case (,) <$> ((||) <$> hasMarks doc old <*> annotationMarks doc old) <*> hasMarks other new of
         Left why -> [SourceRefused n why]
         Right (a, b) -> [MarksDiffer n a | a /= b]
       (intents, missing) = case (,) <$> intentProfile doc old <*> intentProfile other new of
@@ -349,6 +349,16 @@ alone doc p = do
 -- | Whether a page paints with the registration colour, as crop marks do.
 hasMarks :: Doc -> PdfPage -> Either Text Bool
 hasMarks doc p = (\(Alone pdf _) -> any ((== PsSeparation "All") . paSpace) (paintsOf pdf)) <$> alone doc p
+
+{- | Whether an annotation of a page that is printed (PrinterMark, TrapNet)
+paints with the registration colour. The annotations go with the page
+replaced and those of the page put in do not come, so that only the content
+of the latter can have the marks.
+-}
+annotationMarks :: Doc -> PdfPage -> Either Text Bool
+annotationMarks doc p = or <$> traverse (hasMarks doc . appearance) (annotationAppearances (resolve (docObjects doc)) p)
+  where
+    appearance form = p {pageDictionary = ODict [("Contents", form)], pageResources = fromMaybe (pageResources p) (deref doc form >>= field "Resources")}
 
 {- | Whether the content or the resources of a page name RGB: DeviceRGB,
 CalRGB or an ICC profile of three components.
