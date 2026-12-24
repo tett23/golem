@@ -36,6 +36,10 @@ report written while one is being acquired names its group:
 
 The limit only detects a suite that does not end (docs/adr ADR 0073): a
 test that ends within it is not fast for that.
+
+wasm32-wasi has no threads, so the watchdog cannot run there and the
+tests run without it. The nightly workflow wasm-tests.yml stops each
+suite from outside, with timeout around run-tests.mjs.
 -}
 module Golem.TestSupport.Watchdog
   ( watchTests,
@@ -50,6 +54,7 @@ import Data.Coerce (coerce)
 import Data.List (intercalate)
 import Foreign.C.String (CString, withCString)
 import Foreign.C.Types (CInt (..), CLong (..))
+import System.Info (arch)
 import Test.Tasty.Providers (IsTest (..), TestName)
 import Test.Tasty.Runners (ResourceSpec (..), TestTree (..))
 
@@ -76,9 +81,10 @@ instance (IsTest t) => IsTest (Watched t) where
 {- | Runs an action in a slot of the table, taken by the action given,
 after starting the watchdog with the limit. The first action of a
 process starts the heartbeat, which tells a stuck runtime from stuck
-tests.
+tests. On wasm32 it only runs the action.
 -}
 watched :: Integer -> IO CInt -> String -> IO a -> IO a
+watched _ _ _ action | arch == "wasm32" = action
 watched limit takeSlot full action = do
   started <- c_start (fromInteger limit)
   when (started < 0) (ioError (userError "watchTests: the watchdog thread could not be started"))

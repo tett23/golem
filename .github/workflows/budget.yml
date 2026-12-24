@@ -85,7 +85,7 @@ jobs:
       - name: cabal's directory (docs/adr/0201)
         run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
       - id: setup
-        uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
         with:
           ghc-version: ${{ env.GHC_VERSION }}
           cabal-version: ${{ env.CABAL_VERSION }}
@@ -120,8 +120,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dist-newstyle
-          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-${{ github.sha }}
-          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-${{ github.sha }}
+          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-
       - name: Build golem-layout-test (root ADR 0750)
         run: cabal build golem-layout-test
       - name: Measure enumeration timings once (root ADR 0750)
@@ -160,7 +160,7 @@ jobs:
       - name: cabal's directory (docs/adr/0201)
         run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
       - id: setup
-        uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
         with:
           ghc-version: ${{ env.GHC_VERSION }}
           cabal-version: ${{ env.CABAL_VERSION }}
@@ -258,7 +258,7 @@ jobs:
       - name: cabal's directory (docs/adr/0201)
         run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
       - id: setup
-        uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
         with:
           ghc-version: ${{ env.GHC_VERSION }}
           cabal-version: ${{ env.CABAL_VERSION }}
@@ -293,8 +293,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: dist-newstyle
-          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-${{ github.sha }}
-          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh') }}-
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-${{ github.sha }}
+          restore-keys: dist-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-
       # the enumeration budgets build it too; built apart, its time is not
       # in their measure
       - name: Build the test suites of the enumeration budgets
@@ -313,23 +313,25 @@ jobs:
           path: ${{ runner.temp }}/long-paragraph
       - name: Aggregate 4-runner enumeration medians (root ADR 0750)
         run: |
-          mkdir -p "$RUNNER_TEMP/budget/results"
+          mkdir -p "$RUNNER_TEMP/budget"
           set -- "$RUNNER_TEMP"/enum-tables/enum-timings-*/enum-timings.md
           test "$#" -eq 4
-          sh scripts/ci/enum-timings.sh --median "$@" > "$RUNNER_TEMP/budget/results/enum-median.md"
-          cat "$RUNNER_TEMP/budget/results/enum-median.md" >> "$GITHUB_STEP_SUMMARY"
+          sh scripts/ci/enum-timings.sh --median "$@" > "$RUNNER_TEMP/budget/enum-median.md"
+          cat "$RUNNER_TEMP/budget/enum-median.md" >> "$GITHUB_STEP_SUMMARY"
+      # budget-check writes its results to a file; the medians are beside it,
+      # so that the artifact budget-results holds both (root ADR 0750 I1)
       - name: Measure the budgets (root ADR 0706, dotfiles ADR 0132, root ADR 0735, root ADR 0750, root ADR 0766)
         run: |
           export GOLEM_CI_JOBS_DIR="$RUNNER_TEMP/budget-inputs/ci-jobs"
           export GOLEM_CACHE_USAGE="$RUNNER_TEMP/budget-inputs/cache-usage.json"
           export GOLEM_CI_SKIPS_FILE="$RUNNER_TEMP/budget-inputs/ci-skips.txt"
-          export GOLEM_ENUM_MEDIAN_FILE="$RUNNER_TEMP/budget/results/enum-median.md"
+          export GOLEM_ENUM_MEDIAN_FILE="$RUNNER_TEMP/budget/enum-median.md"
           export GOLEM_LONG_PARAGRAPH_FILE="$RUNNER_TEMP/long-paragraph/metrics.tsv"
           sh .ci-tools/bin/budget-check --measure-to "$RUNNER_TEMP/budget/results"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: budget-results
-          path: ${{ runner.temp }}/budget/results
+          path: ${{ runner.temp }}/budget
           if-no-files-found: error
 
   # the issues of the budgets that are over, from the results alone
