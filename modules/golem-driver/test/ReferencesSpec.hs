@@ -1165,17 +1165,17 @@ bibliographyFormatTests =
   ]
     <> onlyWithPlugins
       [ testCase "root ADR 0470: an actual SDK Wasm filter preserves the explicit year form" $ do
-        wasm <- BS.readFile (".." </> ".." </> "extensions" </> "auto-tcy.wasm")
-        withBibProject "bibliography = [\"refs.json\"]" "12\n\n[cite knuth1981 form=year]。\n" [("refs.json", refsJson), ("auto-tcy.wasm", wasm)] $ \tmp -> do
-          TIO.writeFile (tmp </> "style.toml") (T.replace "writing-mode = \"horizontal\"" "writing-mode = \"vertical\"" (TE.decodeUtf8 horizontalStyle))
-          let declaration = T.replace "citation-mode='numeric'" "citation-mode='author-year'\ncitation-year=['{year}']" (T.replace "citation=['ref-{number}']" "citation=['{author}, {year}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration))
-          TIO.appendFile (tmp </> "style.toml") (declaration <> "\n[bibliography.styles.custom.names.short]\ndelimiter=''\nlast-delimiter=''\n")
-          TIO.appendFile (tmp </> "manifest.toml") "[plugins.auto-tcy]\npath='auto-tcy.wasm'\n[[filters]]\nplugin='auto-tcy'\nfilter='auto-tcy'\nfiles=['a.gm']\n"
-          result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
-          assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
-          html <- TIO.readFile (tmp </> "build/html/a.html")
-          assertBool (T.unpack html) ("<span class=\"tcy\">12</span>" `T.isInfixOf` html)
-          assertBool (T.unpack html) ("(1981)" `T.isInfixOf` html)
+          wasm <- BS.readFile (".." </> ".." </> "extensions" </> "auto-tcy.wasm")
+          withBibProject "bibliography = [\"refs.json\"]" "12\n\n[cite knuth1981 form=year]。\n" [("refs.json", refsJson), ("auto-tcy.wasm", wasm)] $ \tmp -> do
+            TIO.writeFile (tmp </> "style.toml") (T.replace "writing-mode = \"horizontal\"" "writing-mode = \"vertical\"" (TE.decodeUtf8 horizontalStyle))
+            let declaration = T.replace "citation-mode='numeric'" "citation-mode='author-year'\ncitation-year=['{year}']" (T.replace "citation=['ref-{number}']" "citation=['{author}, {year}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration))
+            TIO.appendFile (tmp </> "style.toml") (declaration <> "\n[bibliography.styles.custom.names.short]\ndelimiter=''\nlast-delimiter=''\n")
+            TIO.appendFile (tmp </> "manifest.toml") "[plugins.auto-tcy]\npath='auto-tcy.wasm'\n[[filters]]\nplugin='auto-tcy'\nfilter='auto-tcy'\nfiles=['a.gm']\n"
+            result <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
+            assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics result)))
+            html <- TIO.readFile (tmp </> "build/html/a.html")
+            assertBool (T.unpack html) ("<span class=\"tcy\">12</span>" `T.isInfixOf` html)
+            assertBool (T.unpack html) ("(1981)" `T.isInfixOf` html)
       ]
 
 -- | A Japanese web page with a URL and a date of access, and an entry with a URL of javascript:.
