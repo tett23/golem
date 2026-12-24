@@ -1,6 +1,6 @@
 # ADR 0789: 本文でない文字の式を一つの決まりで読み、索引の語に式を書けるようにする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
