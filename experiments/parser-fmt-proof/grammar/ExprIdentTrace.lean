@@ -1,4 +1,5 @@
 import CstWrapper
+variable [PegModel.ParseEnv]
 namespace ExprIdentTrace
 set_option autoImplicit false
 

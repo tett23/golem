@@ -1,4 +1,5 @@
 import PegModel
+variable [PegModel.ParseEnv]
 set_option autoImplicit false
 namespace CharacterClassStar
 open PegModel

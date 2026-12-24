@@ -1,4 +1,5 @@
 import NumberCaptureShape
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 set_option autoImplicit false
 example (fuel : Nat) (input rest : List Char) (children fields : List Element)

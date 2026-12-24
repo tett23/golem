@@ -3,6 +3,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { expectedWrapper, wrapperCases, wrapperModelProgram } from './wrapper-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyWrapper({ here, work, lean, growthEnv, model, original }) {
   const compile = (name, output = false, reject = false, directory = work) => {
@@ -60,11 +61,10 @@ export function verifyWrapper({ here, work, lean, growthEnv, model, original }) 
   compile('CstWrapperMetadata', false, false, controls);
   const input = join(controls, 'input.gm');
   writeFileSync(input, '[inspect key="a\\"b"]\n');
-  const peg = process.env.PEG_HS ?? 'peg-hs';
   const native = grammar => {
     const file = join(controls, 'native.hpeg');
     writeFileSync(file, grammar);
-    return spawnSync(peg, ['parse', '--format', 'cst', file, input],
+    return parseNative(['parse', '--format', 'cst', file, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(controls, 'cache') } });
   };
   const normal = native(original);

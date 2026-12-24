@@ -1,4 +1,5 @@
 import PegModelTest
+variable [PegModel.ParseEnv]
 
 open PegModelTest
 set_option maxHeartbeats 1000000

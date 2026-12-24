@@ -1,5 +1,6 @@
 import ExprIdentLoweringShape
 import SuffixSafety
+variable [PegModel.ParseEnv]
 namespace ExprIdentPayloadNonempty
 open PegModel CstWrapper
 set_option autoImplicit false

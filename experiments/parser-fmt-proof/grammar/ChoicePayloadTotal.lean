@@ -1,4 +1,5 @@
 import PegModelTest
+variable [PegModel.ParseEnv]
 namespace ChoicePayloadTotal
 open PegModel
 private theorem folded {α β γ : Type} (read : α → Except String (Option β))

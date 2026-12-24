@@ -1,4 +1,5 @@
 import CapturedValueTotal
+variable [PegModel.ParseEnv]
 namespace TableCompositionTotal
 open PegModel
 def tableItems : List Expr := [.bind (some "h") (.ref "TableRow" ["ind"]), .ref "Nl" [], .label (.choice [[.ref "TableDelimiter" ["ind"]]]) "table_delimiter", .star (.ref "TableBodyRow" ["ind", "h"]), .label (.choice [[.notPred (.choice [[.ref "Nl" [], .ref "Ind" ["ind"], .ref "Pipe" []]])]]) "table_row", .choice [[.ref "Nl" []], [.notPred (.any)]]]

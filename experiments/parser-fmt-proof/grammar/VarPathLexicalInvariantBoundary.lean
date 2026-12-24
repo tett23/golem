@@ -1,4 +1,5 @@
 import VarPathLexicalInvariant
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 set_option autoImplicit false
 example (fuel : Nat) (input rest : List Char) (fields : List Element)

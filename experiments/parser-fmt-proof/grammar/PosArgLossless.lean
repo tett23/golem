@@ -1,5 +1,6 @@
 import PosArgTrace
 import ArgumentLossless
+variable [PegModel.ParseEnv]
 namespace PosArgLossless
 open PegModel CstWrapper KeywordTrace CstTokenLossless
 set_option autoImplicit false
@@ -148,15 +149,15 @@ theorem choicesEnv_lossless (grammar : Grammar) (env : Params) (fuel : Nat) (rea
       | none => exact ih
       | some pair => rw [hit] at first; exact first
 
-theorem read_lossless (grammar : Grammar) (fuel : Nat) (input : List Char) :
-    Lossless input (PosArgTrace.read grammar fuel input) := by
+theorem read_lossless (grammar : Grammar) (ind fuel : Nat) (input : List Char) :
+    Lossless input (PosArgTrace.read grammar ind fuel input) := by
   simp only [PosArgTrace.read]
   split
   · trivial
   · split
     · trivial
     · split
-      · cases List.mapM (integer []) ["False"] with
+      · cases List.mapM (integer [("ind", ind)]) ["False","ind"] with
         | none => trivial
         | some values =>
           dsimp only
@@ -165,9 +166,7 @@ theorem read_lossless (grammar : Grammar) (fuel : Nat) (input : List Char) :
             apply choicesEnv_lossless
             intro env name args source
             split
-            · cases args.mapM (integer env) with
-              | none => trivial
-              | some _ => exact ArgumentLossless.readEnv_lossless grammar (fuel-2) _ source
+            · exact ArgumentLossless.readEnv_lossless grammar env (fuel-2) args source
             · split
               · cases recognizeEnv grammar env (fuel-2) (.ref "Sp" args) source with
                 | error _ => trivial
@@ -180,14 +179,14 @@ theorem read_lossless (grammar : Grammar) (fuel : Nat) (input : List Char) :
                       have : rest = source := eq_of_beq heq
                       subst this; rfl
                     · trivial
-              · exact ArgumentLossless.leaf_lossless grammar (fuel-2) name args source
+              · exact ArgumentLossless.leaf_lossless grammar env (fuel-2) name args source
           · trivial
       · trivial
 
-theorem I1_capture (fuel : Nat) (input rest : List Char) (fields : List Element)
-    (hit : PosArgTrace.read Generated.pegGrammar fuel input = .ok (some (rest,fields))) :
+theorem I1_capture (ind fuel : Nat) (input rest : List Char) (fields : List Element)
+    (hit : PosArgTrace.read Generated.pegGrammar ind fuel input = .ok (some (rest,fields))) :
     CstRender.render fields ++ rest = input := by
-  have all := read_lossless Generated.pegGrammar fuel input
+  have all := read_lossless Generated.pegGrammar ind fuel input
   rw [hit] at all
   exact all
 #print axioms I1_capture

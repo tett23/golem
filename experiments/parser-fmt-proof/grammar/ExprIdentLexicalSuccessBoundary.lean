@@ -1,4 +1,5 @@
 import ExprIdentLexicalSuccess
+attribute [local instance] PegModel.undeclaredEnv
 open PegModel CstWrapper
 example (fuel : Nat) (input rest : List Char)
     (hit : recognizeEnv Generated.pegGrammar [] fuel (.ref "ExprIdent" []) input = .ok (some rest)) :

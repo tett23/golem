@@ -1,8 +1,9 @@
 import InertCaptureSequenceTotal
+variable [PegModel.ParseEnv]
 namespace TableRowCompositionTotal
 open PegModel
 
-def items : List Expr := [.ref "Ind" ["ind"], .bind (some "cs") (.plus (.ref "TableCellAndPipe" [])), .ref "Pipe" [], .ref "Sp" [], .opt (.ref "RowBreak" [])]
+def items : List Expr := [.ref "Ind" ["ind"], .bind (some "cs") (.plus (.ref "TableCellAndPipe" ["delimiters ind"])), .ref "Pipe" [], .ref "Sp" [], .opt (.ref "RowBreak" [])]
 private def sourceRule : Rule :=
   (Generated.pegGrammar.rules.find? (fun rule => rule.name == "TableRow")).getD default
 private def layout (line : Nat) (altLine : Nat) : Rule :=

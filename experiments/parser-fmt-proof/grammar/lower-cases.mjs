@@ -28,6 +28,7 @@ export function lowerModelProgram() {
   }).join(',') + ']').join(',\n');
   return `import Lean
 import KeywordLowering
+attribute [local instance] PegModel.undeclaredEnv
 open KeywordLowering
 #eval do
   let fixtures : List (List Element) := [${input}]

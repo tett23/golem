@@ -1,4 +1,5 @@
 import CharacterClassStar
+attribute [local instance] PegModel.undeclaredEnv
 open PegModel
 example (g : Grammar) (env : Params) (fuel : Nat) (ranges : List (Nat × Nat))
     (written : String) (input rest : List Char)

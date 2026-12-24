@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {delimitedCases,delimitedModelProgram,expectedDelimited} from './delimited-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyDelimited({here,work,lean,growthEnv,original,model,generator}) {
   const compile=(name,output=false,reject=false,pattern=/type mismatch|unsolved goals|tactic 'change' failed|tactic 'rfl' failed/,directory=work)=>{
@@ -29,7 +30,7 @@ export function verifyDelimited({here,work,lean,growthEnv,original,model,generat
   rows.forEach((row,index)=>assert.deepEqual(row,expectedDelimited(delimitedCases[index])));
   const source=readFileSync(join(here,'PosArgTrace.lean'),'utf8');
   const boundary=readFileSync(join(here,'PosArgDelimitedBoundary.lean'),'utf8');assert.equal(boundary.split('#eval').length,2);
-  writeFileSync(join(work,'DelimitedRuntime.lean'),'import PosArgTrace\nimport ArgumentTrace\nopen PegModel CstWrapper\n#eval'+boundary.split('#eval')[1]);
+  writeFileSync(join(work,'DelimitedRuntime.lean'),'import PosArgTrace\nimport ArgumentTrace\nattribute [local instance] PegModel.undeclaredEnv\nopen PegModel CstWrapper\n#eval'+boundary.split('#eval')[1]);
   const mutants=[
     ['Dispatch','name == "Argument"','name == "ArgValue"'],
     ['Wrapper','KeywordTrace.finish grammar "PosArg"','KeywordTrace.finish grammar "Argument"'],
@@ -47,9 +48,9 @@ export function verifyDelimited({here,work,lean,growthEnv,original,model,generat
   }
   const grammar=join(work,'DelimitedNative.hpeg'),input=join(work,'DelimitedNative.gm');
   const entry=text=>text.replace('%syntax\n','%syntax\n%entry DelimitedProbe\n%token DelimitedRest\n')+
-    '\nDelimitedProbe :: ()\nDelimitedProbe <- PosArg(False) DelimitedRest { () }\nDelimitedRest :: ()\nDelimitedRest <- .* { () }\n';
+    '\nDelimitedProbe :: ()\nDelimitedProbe <- PosArg(False, 0) DelimitedRest { () }\nDelimitedRest :: ()\nDelimitedRest <- .* { () }\n';
   const native=text=>{
-    writeFileSync(input,text);const result=spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','DelimitedProbe','--format','cst',grammar,input],
+    writeFileSync(input,text);const result=parseNative(['parse','--entry','DelimitedProbe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'delimited-native-cache')}});
     assert.equal(result.error,undefined);assert.equal(result.signal,null);assert.equal(typeof result.status,'number');return result;
   };

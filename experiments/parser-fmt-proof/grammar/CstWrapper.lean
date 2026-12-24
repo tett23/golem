@@ -1,6 +1,7 @@
 import StringRoundTrip
 import ArgumentsRoundTrip
 import CstWrapperMetadata
+variable [PegModel.ParseEnv]
 namespace CstWrapper
 inductive Element where
   | token (name : String) (chars : List Char)
@@ -56,7 +57,7 @@ theorem I1_generated_word_token (word : WordRoundTrip.Word) (sep : Char) (tail :
   simp only
   rw [wrap_token _ _ _ _ _ word_not_inline word_token,consumed_append]
 
-theorem I1_generated_quoted_token (parts : List StringRoundTrip.Part) (suffix : List Char)
+theorem I1_generated_quoted_token [PegModel.PlainQuotes] (parts : List StringRoundTrip.Part) (suffix : List Char)
     (extra : Nat) (children : List Element) :
     let front := '"'::(StringRoundTrip.spell parts ++ ['"'])
     project Generated.pegGrammar "StringLit" (parts.length+7+extra) (front ++ suffix) children =

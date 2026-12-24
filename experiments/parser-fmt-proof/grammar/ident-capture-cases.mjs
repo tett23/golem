@@ -8,6 +8,7 @@ export function identModelProgram(){
   return `import ExprIdentTrace
 import ExpressionIdentTotal
 import KeywordTrace
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   let entries : List (String × String) := [${entries}]
   for (name,suffix) in entries do

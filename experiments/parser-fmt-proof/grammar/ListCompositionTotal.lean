@@ -1,4 +1,5 @@
 import RuleRepetition
+variable [PegModel.ParseEnv]
 
 namespace ListCompositionTotal
 open PegModel

@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {keywordLosslessProgram,posargLosslessProgram} from './reader-lossless-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyReaderLossless({here,work,lean,growthEnv,original}){
  const compile=(name,{directory=work,output=false,reject=false,pattern=/type mismatch|unsolved goals|tactic .* failed/}={})=>{
@@ -20,9 +21,9 @@ export function verifyReaderLossless({here,work,lean,growthEnv,original}){
  const kwarg=readFileSync(join(here,'KwArgTraceModel.lean'),'utf8');
  const posarg=readFileSync(join(here,'PosArgTrace.lean'),'utf8');
  const start=keyword.indexOf('def keyword');assert.ok(start>=0);
- const dropped=keyword.slice(0,start)+keyword.slice(start).replace('else bodyEnv grammar [] "KeywordArgument" []','else (bodyEnv grammar [] "KeywordArgument" []').replace('source) input','source) input).map (fun answer => answer.map fun (rest,_) => (rest,[]))');
- const rested=kwarg.replace('else KeywordTrace.body grammar "KwArg"','else (KeywordTrace.body grammar "KwArg"').replace('source) input','source) input).map (fun answer => answer.map fun (_,fields) => (input,fields))');
- const runtime=(reader,text)=>`import KeywordTraceModel\nimport KwArgTraceModel\nimport PosArgTrace\nimport CstRender\n#eval show IO Unit from do\n  match ${reader} Generated.pegGrammar 512 ${JSON.stringify(text)}.toList with\n  | .ok (some (rest,fields)) => unless CstRender.render fields ++ rest == ${JSON.stringify(text)}.toList do throw (IO.userError "different reader reconstruction")\n  | _ => throw (IO.userError "missing reader reconstruction")\n`;
+ const dropped=keyword.slice(0,start)+keyword.slice(start).replace('else bodyEnv grammar [("ind", ind)] "KeywordArgument" ["ind"]','else (bodyEnv grammar [("ind", ind)] "KeywordArgument" ["ind"]').replace('source) input','source) input).map (fun answer => answer.map fun (rest,_) => (rest,[]))');
+ const rested=kwarg.replace('else KeywordTrace.bodyEnv grammar [("ind", ind)] "KwArg"','else (KeywordTrace.bodyEnv grammar [("ind", ind)] "KwArg"').replace('source) input','source) input).map (fun answer => answer.map fun (_,fields) => (input,fields))');
+ const runtime=(reader,text)=>`import KeywordTraceModel\nimport KwArgTraceModel\nimport PosArgTrace\nimport CstRender\nattribute [local instance] PegModel.undeclaredEnv\n#eval show IO Unit from do\n  match ${reader} Generated.pegGrammar 0 512 ${JSON.stringify(text)}.toList with\n  | .ok (some (rest,fields)) => unless CstRender.render fields ++ rest == ${JSON.stringify(text)}.toList do throw (IO.userError "different reader reconstruction")\n  | _ => throw (IO.userError "missing reader reconstruction")\n`;
  const variants=[
   ['DropKeyword',keyword,dropped,'KeywordTraceModel','KeywordLossless','KeywordTrace.keyword','key=cinder]'],
   ['KeepKwArgInput',kwarg,rested,'KwArgTraceModel','KeywordLossless','KwArgTrace.read','key=cinder]'],
@@ -48,7 +49,7 @@ export function verifyReaderLossless({here,work,lean,growthEnv,original}){
  const branch=proof.lastIndexOf('  case notPred child =>');const next=proof.indexOf('\ntheorem sequenceEnv_lossless',branch);assert.ok(branch>=0&&next>branch);
  // The redundant proof branch disappears with the guard; all theorem statements remain unchanged.
  writeFileSync(join(directory,'PosArgLossless.lean'),proof.slice(0,branch)+proof.slice(next));compile('PosArgLossless',{directory,output:true});
- const guardProgram=expected=>`import PosArgTrace\n#eval show IO Unit from do\n  for text in ["key=cinder]","%%comment%%]"] do\n    match PosArgTrace.read Generated.pegGrammar 512 text.toList with\n    | ${expected} => pure ()\n    | _ => throw (IO.userError "different guard acceptance")\n`;
+ const guardProgram=expected=>`import PosArgTrace\nattribute [local instance] PegModel.undeclaredEnv\n#eval show IO Unit from do\n  for text in ["key=cinder]","%%comment%%]"] do\n    match PosArgTrace.read Generated.pegGrammar 0 512 text.toList with\n    | ${expected} => pure ()\n    | _ => throw (IO.userError "different guard acceptance")\n`;
  writeFileSync(join(work,'ReaderGuardBaseline.lean'),guardProgram('.ok none'));compile('ReaderGuardBaseline');
  writeFileSync(join(directory,'ReaderGuardRemoved.lean'),guardProgram('.ok (some _)'));compile('ReaderGuardRemoved',{directory});
  const results=[];
@@ -59,10 +60,10 @@ export function verifyReaderLossless({here,work,lean,growthEnv,original}){
  const grammar=join(work,'ReaderLosslessNative.hpeg'),input=join(work,'ReaderLosslessNative.gm');
  const rules=['KeywordArgument','KwArg','PosArg'];
  writeFileSync(grammar,original.replace('%syntax\n','%syntax\n'+rules.map(rule=>'%entry '+rule+'Probe\n').join('')+'%token LosslessSuffix\n')+
-  '\n'+rules.map(rule=>`${rule}Probe :: ()\n${rule}Probe <- ${rule === 'PosArg' ? 'PosArg(False)' : rule} LosslessSuffix !. { () }\n`).join('')+'LosslessSuffix :: ()\nLosslessSuffix <- .* { () }\n');
+  '\n'+rules.map(rule=>`${rule}Probe :: ()\n${rule}Probe <- ${rule === 'PosArg' ? 'PosArg(False, 0)' : `${rule}(0)`} LosslessSuffix !. { () }\n`).join('')+'LosslessSuffix :: ()\nLosslessSuffix <- .* { () }\n');
  let fixtures=0,scopeControls=0,guardMisses=0;
  for(const row of results){
-  writeFileSync(input,row.text);const result=spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry',row.rule+'Probe','--format','cst',grammar,input],
+  writeFileSync(input,row.text);const result=parseNative(['parse','--entry',row.rule+'Probe','--format','cst',grammar,input],
    {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'reader-lossless-native-cache')}});
   assert.equal(result.error,undefined);assert.equal(result.signal,null);
   if(row.miss){assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,/parse error|expected |unexpected|failed/i);guardMisses++;continue;}

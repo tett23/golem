@@ -1,7 +1,9 @@
 import PosArgTrace
 import ArgumentTrace
+variable [PegModel.ParseEnv]
 namespace PosArgTrace
 open PegModel CstWrapper
+variable {ind : Nat}
 
 private theorem space_safe (word : WordRoundTrip.Word) (tail : List Char)
     (safe : WordRoundTrip.startsComment word.chars = false) :
@@ -87,14 +89,10 @@ private theorem sp_on_word_tail (word : WordRoundTrip.Word) (tail : List Char) (
         (.charClass [(32, 32), (9, 9)] "[ \\t]") (c :: (rest ++ ' ' :: tail)) = .ok none := by
       conv => lhs; unfold recognizeEnv; dsimp only
       simp [hany]; rfl
-    have hws_found : Generated.pegGrammar.rules.find? (fun rule => rule.name == "Ws") =
-        some { name := "Ws", line := 275, params := [], templateParams := [], resultType := "()",
-               alts := [{ line := 275, items := [.plus (.charClass [(32, 32), (9, 9)] "[ \\t]")],
-                          action := some " () ", constructor := none }] } := by rfl
     have hws_step : recognizeEnv Generated.pegGrammar [] (fuel + 4) (.ref "Ws" []) (c :: (rest ++ ' ' :: tail)) =
         recognizeEnv Generated.pegGrammar [] (fuel + 3)
           (.choice [[.plus (.charClass [(32, 32), (9, 9)] "[ \\t]")]]) (c :: (rest ++ ' ' :: tail)) := by
-      conv => lhs; unfold recognizeEnv; dsimp only; rw [hws_found]
+      rfl
     have hplus : recognizeEnv Generated.pegGrammar [] (fuel + 2)
         (.plus (.charClass [(32, 32), (9, 9)] "[ \\t]")) (c :: (rest ++ ' ' :: tail)) = .ok none := by
       unfold recognizeEnv; dsimp only; rw [hclass]; rfl
@@ -103,14 +101,10 @@ private theorem sp_on_word_tail (word : WordRoundTrip.Word) (tail : List Char) (
       conv => lhs; unfold recognizeEnv
       simp only [runChoices, foldChoice, List.foldlM, runSequence, Except.map, Except.bind, bind, pure, Except.pure, hplus]
       rfl
-    have hsp_found : Generated.pegGrammar.rules.find? (fun rule => rule.name == "Sp") =
-        some { name := "Sp", line := 278, params := [], templateParams := [], resultType := "()",
-               alts := [{ line := 278, items := [.opt (.ref "Ws" [])],
-                          action := some " () ", constructor := none }] } := by rfl
     have hsp_step : recognizeEnv Generated.pegGrammar env (fuel + 7) (.ref "Sp" []) (c :: (rest ++ ' ' :: tail)) =
         recognizeEnv Generated.pegGrammar [] (fuel + 6)
           (.choice [[.opt (.ref "Ws" [])]]) (c :: (rest ++ ' ' :: tail)) := by
-      conv => lhs; unfold recognizeEnv; dsimp only; rw [hsp_found]
+      rfl
     have hopt : recognizeEnv Generated.pegGrammar [] (fuel + 5) (.opt (.ref "Ws" [])) (c :: (rest ++ ' ' :: tail)) =
         .ok (some (c :: (rest ++ ' ' :: tail))) := by
       unfold recognizeEnv; dsimp only; rw [hws]; rfl
@@ -161,18 +155,14 @@ private theorem word_guards (word : WordRoundTrip.Word) (tail : List Char) (extr
 theorem I1_word_capture_space (word : WordRoundTrip.Word) (tail : List Char) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false) :
     let input := word.chars ++ ' ' :: tail
-    read Generated.pegGrammar (input.length+14+extra) input =
+    read Generated.pegGrammar ind (input.length+14+extra) input =
       .ok (some (' ' :: tail,[Element.node "Argument" [Element.token "Word" word.chars]])) := by
   dsimp only
   let input := word.chars ++ ' '::tail
   let budget := input.length+12+extra
   let reader : KeywordTrace.ReaderEnv := fun env name args source =>
     if name == "Argument" then
-      match args.mapM (integer env) with
-      | none => .error "opaque guarded trace argument"
-      | some childVals =>
-        ArgumentTrace.read Generated.pegGrammar budget source
-          (childVals.map (fun v => if v == 0 then "False" else "True"))
+      ArgumentTrace.readEnv Generated.pegGrammar env budget args source
     else if name == "Sp" then
       match recognizeEnv Generated.pegGrammar env budget (.ref "Sp" args) source with
       | .error reason => .error reason
@@ -180,7 +170,7 @@ theorem I1_word_capture_space (word : WordRoundTrip.Word) (tail : List Char) (ex
       | .ok (some rest) =>
         if rest == source then .ok (some (rest, []))
         else .error "unmodeled non-token capture"
-    else KeywordTrace.leaf Generated.pegGrammar budget name args source
+    else KeywordTrace.leaf Generated.pegGrammar env budget name args source
   have guards := word_guards word tail extra safe
   rcases guards with ⟨comment,keyword,doubleSplat,splat,notSplat⟩
   change recognizeEnv Generated.pegGrammar [] budget noComment input = .ok (some input) at comment
@@ -188,53 +178,54 @@ theorem I1_word_capture_space (word : WordRoundTrip.Word) (tail : List Char) (ex
   change recognizeEnv Generated.pegGrammar [] budget noDoubleSplat input = .ok (some input) at doubleSplat
   change recognizeEnv Generated.pegGrammar [] budget noSplat input = .ok (some input) at splat
   dsimp only [noComment,noKeyword,noDoubleSplat,noSplat] at comment keyword doubleSplat splat
-  have missing : reader [("allowSymbol", 0)] "SplatArgument" [] input = .ok none := by
-    change KeywordTrace.leaf Generated.pegGrammar budget "SplatArgument" [] input = _
+  have missing : reader [("allowSymbol", 0), ("ind", ind)] "SplatArgument" [] input = .ok none := by
+    change KeywordTrace.leaf Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget "SplatArgument" [] input = _
     change recognizeEnv Generated.pegGrammar [] budget (.ref "SplatArgument" []) input = .ok none at notSplat
     unfold KeywordTrace.leaf
-    rw [notSplat]
-  have argument : reader [("allowSymbol", 0)] "Argument" ["False"] input =
+    rw [WordRoundTrip.closed_ref _ _ [],notSplat]
+  have argument : reader [("allowSymbol", 0), ("ind", ind)] "Argument" ["False","ind"] input =
       .ok (some (' '::tail,[Element.node "Argument" [Element.token "Word" word.chars]])) := by
-    change ArgumentTrace.read Generated.pegGrammar budget input ["False"] = _
+    change ArgumentTrace.readEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget ["False","ind"] input = _
+    rw [ArgumentTrace.readEnv_values _ _ [("ind", ind)] _ _ _ (by rfl)]
     exact ArgumentTrace.I1_word_capture word ' ' tail extra safe (by decide) (by simp)
-  have spHit : reader [("allowSymbol", 0)] "Sp" [] input = .ok (some (input, [])) := by
-    have hsp := sp_on_word_tail word tail (input.length + 5 + extra) [("allowSymbol", 0)]
+  have spHit : reader [("allowSymbol", 0), ("ind", ind)] "Sp" [] input = .ok (some (input, [])) := by
+    have hsp := sp_on_word_tail word tail (input.length + 5 + extra) [("allowSymbol", 0), ("ind", ind)]
     rw [show input.length + 5 + extra + 7 = budget by dsimp [budget]; omega] at hsp
     dsimp [reader]
     rw [hsp]
     simp; intro h; exact absurd h (by decide)
-  have notSplatLeaf : reader [("allowSymbol", 0)] "SplatArgument" [] input = .ok none := missing
-  have hcomment : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget noComment input = .ok (some input) := by
+  have notSplatLeaf : reader [("allowSymbol", 0), ("ind", ind)] "SplatArgument" [] input = .ok none := missing
+  have hcomment : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget noComment input = .ok (some input) := by
     rw [show budget = (input.length + 10 + extra) + 2 by dsimp [budget]; omega] at comment ⊢
     unfold noComment recognizeEnv; dsimp only
     simpa [noComment, recognizeEnv] using comment
-  have hkeyword : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget noKeyword input = .ok (some input) := by
+  have hkeyword : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget noKeyword input = .ok (some input) := by
     rw [show budget = (input.length + 10 + extra) + 2 by dsimp [budget]; omega]
-    have hword : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + 10 + extra) (.ref "Word" []) input = .ok (some (' ' :: tail)) := by
+    have hword : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (input.length + 10 + extra) (.ref "Word" []) input = .ok (some (' ' :: tail)) := by
       rw [show input.length + 10 + extra = (input.length + 9 + extra) + 1 by omega]
-      have h1 : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + 9 + extra + 1) (.ref "Word" []) input =
+      have h1 : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (input.length + 9 + extra + 1) (.ref "Word" []) input =
           recognizeEnv Generated.pegGrammar [] (input.length + 9 + extra + 1) (.ref "Word" []) input := by
         unfold recognizeEnv; dsimp only
         cases Generated.pegGrammar.rules.find? (fun rule => rule.name == "Word") <;> rfl
       rw [h1]
       exact ArgumentsRoundTrip.canonical_word_at_budget word ' ' tail (input.length + 9 + extra + 1) safe (by decide) (by dsimp [input]; omega) (by simp)
-    have heq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + 10 + extra) (.ref "Eq" []) (' ' :: tail) = .ok none := by
+    have heq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (input.length + 10 + extra) (.ref "Eq" []) (' ' :: tail) = .ok none := by
       rw [show input.length + 10 + extra = (input.length + 5 + extra) + 5 by omega]
       rfl
-    have hchoice : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + 10 + extra + 1)
+    have hchoice : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (input.length + 10 + extra + 1)
         (.choice [[.ref "Word" [], .ref "Eq" []]]) input = .ok none := by
       change runChoices (fun items => runSequence
         (fun scope item source => recognizeEnv Generated.pegGrammar scope (input.length + 10 + extra) item source)
-        _ [("allowSymbol", 0)] items input) [[.ref "Word" [], .ref "Eq" []]] = _
+        _ [("allowSymbol", 0), ("ind", ind)] items input) [[.ref "Word" [], .ref "Eq" []]] = _
       simp [runChoices, foldChoice, runSequence, hword, heq, Except.map] <;> rfl
     unfold noKeyword recognizeEnv; dsimp only; rw [hchoice]; rfl
-  have hdouble : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget noDoubleSplat input = .ok (some input) := by
+  have hdouble : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget noDoubleSplat input = .ok (some input) := by
     rw [show budget = (input.length + 10 + extra) + 2 by dsimp [budget]; omega] at doubleSplat ⊢
     unfold noDoubleSplat recognizeEnv; dsimp only
     simpa [noDoubleSplat, recognizeEnv] using doubleSplat
-  have hsplat : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget noSplat input = .ok (some input) := by
+  have hsplat : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget noSplat input = .ok (some input) := by
     rw [show budget = (input.length + 10 + extra) + 2 by dsimp [budget]; omega] at splat ⊢
-    have hEq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + 10 + extra + 1) (.ref "Splat" []) input =
+    have hEq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (input.length + 10 + extra + 1) (.ref "Splat" []) input =
         recognizeEnv Generated.pegGrammar [] (input.length + 10 + extra + 1) (.ref "Splat" []) input := by
       unfold recognizeEnv; dsimp only
       cases Generated.pegGrammar.rules.find? (fun rule => rule.name == "Splat") <;> rfl
@@ -246,18 +237,18 @@ theorem I1_word_capture_space (word : WordRoundTrip.Word) (tail : List Char) (ex
   unfold read
   rw [if_neg (by omega),posarg_found]
   have htpl : (layout sourceRule).templateParams = [] := by rfl
-  have hpar : (layout sourceRule).params = ["allowSymbol"] := by rfl
+  have hpar : (layout sourceRule).params = ["allowSymbol","ind"] := by rfl
   have halts : (layout sourceRule).alts.map (·.items) = branches := by rfl
-  have hmap : List.mapM (integer []) ["False"] = some [0] := by rfl
+  have hmap : List.mapM (integer [("ind", ind)]) ["False","ind"] = some [0, ind] := by rfl
   dsimp only
   rw [htpl, hpar, halts, hmap]
   dsimp only [List.isEmpty, ite_true, List.length, beq_self_eq_true, List.zip, List.zipWith]
   change KeywordTrace.finish Generated.pegGrammar "PosArg" input
-    (choicesEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length+14+extra-2) _ branches input) = _
+    (choicesEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (input.length+14+extra-2) _ branches input) = _
   rw [show input.length+14+extra-2 = budget by dsimp [budget]; omega]
   change KeywordTrace.finish Generated.pegGrammar "PosArg" input
-    (choicesEnv Generated.pegGrammar [("allowSymbol", 0)] budget reader branches input) = _
-  have hpred : predicate [("allowSymbol", 0)] " allowSymbol " = some false := by rfl
+    (choicesEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget reader branches input) = _
+  have hpred : predicate [("allowSymbol", 0), ("ind", ind)] " allowSymbol " = some false := by rfl
   simp [branches,choicesEnv,sequenceEnv,expressionEnv,hpred,
     noComment,noKeyword,noDoubleSplat,noSplat,hcomment,hkeyword,hdouble,hsplat,
     spHit,notSplatLeaf,argument,KeywordTrace.finish,Except.map,CstWrapper.wrap,posarg_inline]
@@ -265,7 +256,7 @@ theorem I1_word_capture_space (word : WordRoundTrip.Word) (tail : List Char) (ex
 theorem I1_word_ast_space (word : WordRoundTrip.Word) (tail : List Char) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false) :
     let input := word.chars ++ ' ' :: tail
-    ArgumentTrace.lower (read Generated.pegGrammar (input.length+14+extra) input) =
+    ArgumentTrace.lower (read Generated.pegGrammar ind (input.length+14+extra) input) =
       .ok (some (' '::tail,[.positional (.word word.chars)])) := by
   dsimp only
   rw [I1_word_capture_space word tail extra safe]
@@ -274,7 +265,7 @@ theorem I1_word_ast_space (word : WordRoundTrip.Word) (tail : List Char) (extra 
 private theorem word_recognizer (word : WordRoundTrip.Word) (tail : List Char) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false) :
     let input := word.chars ++ ' ' :: tail
-    recognizeEnv Generated.pegGrammar [] (input.length+14+extra) (.ref "PosArg" ["False"]) input =
+    recognizeEnv Generated.pegGrammar [("ind", ind)] (input.length+14+extra) (.ref "PosArg" ["False","ind"]) input =
       .ok (some (' '::tail)) := by
   dsimp only
   let input := word.chars ++ ' '::tail
@@ -287,58 +278,57 @@ private theorem word_recognizer (word : WordRoundTrip.Word) (tail : List Char) (
   change recognizeEnv Generated.pegGrammar [] budget noSplat input = .ok (some input) at splat
   change recognizeEnv Generated.pegGrammar [] budget (.ref "SplatArgument" []) input = .ok none at notSplat
   dsimp only [noComment,noKeyword,noDoubleSplat,noSplat] at comment keyword doubleSplat splat
-  have argument : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget (.ref "Argument" ["False"]) input = .ok (some (' '::tail)) := by
-    have hEq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget (.ref "Argument" ["False"]) input =
-        recognizeEnv Generated.pegGrammar [] budget (.ref "Argument" ["False"]) input := by
-      rw [show budget = (input.length + 11 + extra) + 1 by dsimp [budget]; omega]
-      conv => lhs; unfold recognizeEnv; dsimp only; rw [ArgumentTrace.argument_found]
+  have argument : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget (.ref "Argument" ["False","ind"]) input = .ok (some (' '::tail)) := by
+    have hEq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget (.ref "Argument" ["False","ind"]) input =
+        recognizeEnv Generated.pegGrammar [("ind", ind)] budget (.ref "Argument" ["False","ind"]) input :=
+      WordRoundTrip.scope_ref _ _ _ _ _ _ _ (by rfl)
     rw [hEq]
-    have projected := ArgumentTrace.I1_word_erasure word ' ' tail extra safe (by decide) (by simp)
+    have projected := ArgumentTrace.I1_word_erasure (ind := ind) word ' ' tail extra safe (by decide) (by simp)
     dsimp only at projected
     rw [ArgumentTrace.I1_word_capture word ' ' tail extra safe (by decide) (by simp)] at projected
     simpa only [KeywordTrace.erase,Except.map,Option.map] using projected.symm
-  have spHit : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget (.ref "Sp" []) input = .ok (some input) := by
-    have hsp := sp_on_word_tail word tail (input.length + 5 + extra) [("allowSymbol", 0)]
+  have spHit : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget (.ref "Sp" []) input = .ok (some input) := by
+    have hsp := sp_on_word_tail word tail (input.length + 5 + extra) [("allowSymbol", 0), ("ind", ind)]
     rw [show input.length + 5 + extra + 7 = budget by dsimp [budget]; omega] at hsp
     exact hsp
-  have hcomment : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget noComment input = .ok (some input) := by
+  have hcomment : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget noComment input = .ok (some input) := by
     rw [show budget = (input.length + 10 + extra) + 2 by dsimp [budget]; omega] at comment ⊢
     unfold noComment recognizeEnv; dsimp only
     simpa [noComment, recognizeEnv] using comment
-  have hkeyword : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget noKeyword input = .ok (some input) := by
+  have hkeyword : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget noKeyword input = .ok (some input) := by
     rw [show budget = (input.length + 10 + extra) + 2 by dsimp [budget]; omega]
-    have hword : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + 10 + extra) (.ref "Word" []) input = .ok (some (' ' :: tail)) := by
+    have hword : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (input.length + 10 + extra) (.ref "Word" []) input = .ok (some (' ' :: tail)) := by
       rw [show input.length + 10 + extra = (input.length + 9 + extra) + 1 by omega]
-      have h1 : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + 9 + extra + 1) (.ref "Word" []) input =
+      have h1 : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (input.length + 9 + extra + 1) (.ref "Word" []) input =
           recognizeEnv Generated.pegGrammar [] (input.length + 9 + extra + 1) (.ref "Word" []) input := by
         unfold recognizeEnv; dsimp only
         cases Generated.pegGrammar.rules.find? (fun rule => rule.name == "Word") <;> rfl
       rw [h1]
       exact ArgumentsRoundTrip.canonical_word_at_budget word ' ' tail (input.length + 9 + extra + 1) safe (by decide) (by dsimp [input]; omega) (by simp)
-    have heq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + 10 + extra) (.ref "Eq" []) (' ' :: tail) = .ok none := by
+    have heq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (input.length + 10 + extra) (.ref "Eq" []) (' ' :: tail) = .ok none := by
       rw [show input.length + 10 + extra = (input.length + 5 + extra) + 5 by omega]
       rfl
-    have hchoice : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + 10 + extra + 1)
+    have hchoice : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (input.length + 10 + extra + 1)
         (.choice [[.ref "Word" [], .ref "Eq" []]]) input = .ok none := by
       change runChoices (fun items => runSequence
         (fun scope item source => recognizeEnv Generated.pegGrammar scope (input.length + 10 + extra) item source)
-        _ [("allowSymbol", 0)] items input) [[.ref "Word" [], .ref "Eq" []]] = _
+        _ [("allowSymbol", 0), ("ind", ind)] items input) [[.ref "Word" [], .ref "Eq" []]] = _
       simp [runChoices, foldChoice, runSequence, hword, heq, Except.map] <;> rfl
     unfold noKeyword recognizeEnv; dsimp only; rw [hchoice]; rfl
-  have hdouble : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget noDoubleSplat input = .ok (some input) := by
+  have hdouble : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget noDoubleSplat input = .ok (some input) := by
     rw [show budget = (input.length + 10 + extra) + 2 by dsimp [budget]; omega] at doubleSplat ⊢
     unfold noDoubleSplat recognizeEnv; dsimp only
     simpa [noDoubleSplat, recognizeEnv] using doubleSplat
-  have hsplat : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget noSplat input = .ok (some input) := by
+  have hsplat : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget noSplat input = .ok (some input) := by
     rw [show budget = (input.length + 10 + extra) + 2 by dsimp [budget]; omega] at splat ⊢
-    have hEq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + 10 + extra + 1) (.ref "Splat" []) input =
+    have hEq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (input.length + 10 + extra + 1) (.ref "Splat" []) input =
         recognizeEnv Generated.pegGrammar [] (input.length + 10 + extra + 1) (.ref "Splat" []) input := by
       unfold recognizeEnv; dsimp only
       cases Generated.pegGrammar.rules.find? (fun rule => rule.name == "Splat") <;> rfl
     simpa [noSplat, recognizeEnv, hEq] using splat
-  have hnotSplat : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget (.ref "SplatArgument" []) input = .ok none := by
+  have hnotSplat : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget (.ref "SplatArgument" []) input = .ok none := by
     rw [show budget = (input.length + 11 + extra) + 1 by dsimp [budget]; omega] at notSplat ⊢
-    have hEq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (input.length + 11 + extra + 1) (.ref "SplatArgument" []) input =
+    have hEq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (input.length + 11 + extra + 1) (.ref "SplatArgument" []) input =
         recognizeEnv Generated.pegGrammar [] (input.length + 11 + extra + 1) (.ref "SplatArgument" []) input := by
       unfold recognizeEnv; dsimp only
       cases Generated.pegGrammar.rules.find? (fun rule => rule.name == "SplatArgument") <;> rfl
@@ -350,17 +340,17 @@ private theorem word_recognizer (word : WordRoundTrip.Word) (tail : List Char) (
   rw [show input.length+14+extra = budget+2 by dsimp [budget]; omega]
   conv => lhs; unfold recognizeEnv; dsimp only; rw [posarg_found]
   have htpl : (layout sourceRule).templateParams = [] := by rfl
-  have hpar : (layout sourceRule).params = ["allowSymbol"] := by rfl
+  have hpar : (layout sourceRule).params = ["allowSymbol","ind"] := by rfl
   have halts : (layout sourceRule).alts.map (·.items) = branches := by rfl
-  have hmap : List.mapM (integer []) ["False"] = some [0] := by rfl
+  have hmap : List.mapM (integer [("ind", ind)]) ["False","ind"] = some [0, ind] := by rfl
   dsimp only
   rw [htpl, hpar, halts, hmap]
   dsimp only [List.isEmpty, ite_true, List.length, beq_self_eq_true, List.zip, List.zipWith]
   change runChoices (fun items => runSequence
     (fun scope item source => recognizeEnv Generated.pegGrammar scope budget item source)
-    _ [("allowSymbol", 0)] items input) branches = _
-  have hpred : predicate [("allowSymbol", 0)] " allowSymbol " = some false := by rfl
-  have hpred_rec : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] budget (.semanticPred true " allowSymbol ") input = .ok none := by
+    _ [("allowSymbol", 0), ("ind", ind)] items input) branches = _
+  have hpred : predicate [("allowSymbol", 0), ("ind", ind)] " allowSymbol " = some false := by rfl
+  have hpred_rec : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] budget (.semanticPred true " allowSymbol ") input = .ok none := by
     rw [show budget = (input.length + 11 + extra) + 1 by dsimp [budget]; omega]
     unfold recognizeEnv; dsimp only; rw [hpred]; rfl
   simp [branches,runChoices,foldChoice,runSequence,hpred_rec,
@@ -371,8 +361,8 @@ private theorem word_recognizer (word : WordRoundTrip.Word) (tail : List Char) (
 theorem I1_word_erasure_space (word : WordRoundTrip.Word) (tail : List Char) (extra : Nat)
     (safe : WordRoundTrip.startsComment word.chars = false) :
     let input := word.chars ++ ' ' :: tail
-    KeywordTrace.erase (read Generated.pegGrammar (input.length+14+extra) input) =
-      recognizeEnv Generated.pegGrammar [] (input.length+14+extra) (.ref "PosArg" ["False"]) input := by
+    KeywordTrace.erase (read Generated.pegGrammar ind (input.length+14+extra) input) =
+      recognizeEnv Generated.pegGrammar [("ind", ind)] (input.length+14+extra) (.ref "PosArg" ["False","ind"]) input := by
   dsimp only
   rw [I1_word_capture_space word tail extra safe]
   simpa only [KeywordTrace.erase,Except.map,Option.map] using (word_recognizer word tail extra safe).symm

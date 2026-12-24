@@ -1,4 +1,5 @@
 import ExprIdentLoweringShape
+attribute [local instance] PegModel.undeclaredEnv
 #check ExprIdentLoweringShape.I1_capture_shape
 #check ExprIdentLoweringShape.I1_read_value
 example (fuel : Nat) (input rest : List Char) (fields : List CstWrapper.Element)

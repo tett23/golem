@@ -28,6 +28,7 @@ export function quotedModelProgram() {
     [...value].map(leanPart).join(',') + '])').join(',') + ']').join(',\n');
   return `import Lean
 import QuotedCanonical
+attribute [local instance] PegModel.undeclaredEnv
 open QuotedKeywords
 #eval do
   let fixtures : List (List Entry) := [${fixtures}]
@@ -38,7 +39,7 @@ open QuotedKeywords
       ("name",.str (String.mk name)),
       ("kind",.str (match value with | QuotedKeywords.Value.string _ => "StringLit" | QuotedKeywords.Value.word _ => "Word")),
       ("value",.str (String.mk (match value with | QuotedKeywords.Value.string cs => cs | QuotedKeywords.Value.word cs => cs)))]
-    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] 512 (.ref "Arguments" ["False"]) (printArgs args ++ "@suffix\\n".toList)
+    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] 512 (.ref "Arguments" ["False","0"]) (printArgs args ++ "@suffix\\n".toList)
     unless (match recognized with | .ok (some rest) => rest == "\\n@suffix\\n".toList | _ => false) do
       throw (IO.userError "canonical quoted arguments mismatch")
     IO.println (Lean.Json.compress (.arr rows.toArray))

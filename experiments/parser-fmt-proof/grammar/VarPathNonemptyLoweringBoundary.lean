@@ -1,4 +1,5 @@
 import VarPathNonemptyLowering
+attribute [local instance] PegModel.undeclaredEnv
 set_option autoImplicit false
 example (fuel : Nat) (input rest : List Char)
     (recognized : PegModel.recognizeEnv Generated.pegGrammar [] fuel (.ref "VarExpr" []) input = .ok (some rest)) :=

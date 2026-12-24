@@ -1,4 +1,5 @@
 import QuotedCanonical
+variable [PegModel.ParseEnv]
 namespace MixedKeywords
 open WordRoundTrip
 inductive Input where

@@ -1,4 +1,5 @@
 import VarPathTrace
+variable [PegModel.ParseEnv]
 namespace VarPathKeyword
 open PegModel PegModelTest
 set_option autoImplicit false

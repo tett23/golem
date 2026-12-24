@@ -1,4 +1,5 @@
 import PosArgTrace
+variable [PegModel.ParseEnv]
 namespace PosArgBracketPrefix
 open WordRoundTrip
 set_option autoImplicit false

@@ -1,5 +1,6 @@
 import LexicalTotal
 import IndentTotal
+variable [PegModel.ParseEnv]
 
 namespace SyntaxComposition
 
@@ -87,7 +88,7 @@ private def proseCont : List Expr :=
   [.semanticPred true " inProse ind ", .ref "Nl" [], .notPred (.ref "BlankLine" []), .notPred (.ref "CodeClose" ["ind"]), .ref "Ind" ["ind"]]
 
 private def normalCont : List Expr :=
-  [.semanticPred true " not (inQuote ind || inProse ind) ", .ref "Nl" [], .notPred (.ref "BlankLine" []), .ref "Ind" ["ind"], .notPred (.ref "BlockStart" []), fenceGuard]
+  [.semanticPred true " not (inQuote ind || inProse ind) ", .ref "Nl" [], .notPred (.ref "BlankLine" []), .ref "Ind" ["ind"], .notPred (.ref "BlockStart" ["ind"]), fenceGuard]
 
 private def chooseCont : List ParseResult → ParseResult
   | [] => .ok none

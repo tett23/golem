@@ -1,4 +1,5 @@
 import UnboundSequenceTotal
+variable [PegModel.ParseEnv]
 namespace InertCaptureSequenceTotal
 open PegModel
 

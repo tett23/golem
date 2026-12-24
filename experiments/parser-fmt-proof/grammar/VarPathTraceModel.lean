@@ -1,6 +1,7 @@
 import KeywordTrace
 import ExprIdentTrace
 import ExpressionTriviaTraceModel
+variable [PegModel.ParseEnv]
 namespace VarPathTrace
 open PegModel CstWrapper KeywordTrace
 set_option autoImplicit false

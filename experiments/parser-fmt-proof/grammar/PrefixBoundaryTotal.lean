@@ -1,5 +1,6 @@
 import PegModelTest
 import LineBoundaryTotal
+variable [PegModel.ParseEnv]
 
 open PegModelTest
 set_option maxHeartbeats 1000000

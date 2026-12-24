@@ -1,4 +1,5 @@
 import PegModelTest
+variable [PegModel.ParseEnv]
 
 namespace ReservedCommentTotal
 

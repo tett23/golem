@@ -1,4 +1,5 @@
 import VarPathLoweringShape
+attribute [local instance] PegModel.undeclaredEnv
 #check VarPathLoweringShape.I1_capture_shape
 #check VarPathLoweringShape.I1_names
 example (fuel : Nat) (input rest : List Char) (fields : List CstWrapper.Element)

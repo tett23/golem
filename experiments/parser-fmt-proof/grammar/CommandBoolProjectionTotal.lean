@@ -1,5 +1,6 @@
 import PayloadSequenceTotal
 import CommandRecognitionTotal
+variable [PegModel.ParseEnv]
 namespace CommandBoolProjectionTotal
 open PegModel OptionalBoolTotal PayloadSequenceTotal
 private def lineTextPrefix : List Expr := CommandRecognitionTotal.lineTextItems.take 7

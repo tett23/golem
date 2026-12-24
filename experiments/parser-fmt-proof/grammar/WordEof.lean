@@ -1,4 +1,5 @@
 import ArgumentsRoundTrip
+variable [PegModel.ParseEnv]
 namespace WordEof
 set_option autoImplicit false
 private theorem generated_ordinary_ranges :

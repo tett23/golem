@@ -2,6 +2,7 @@ import ExprIdentCapture
 import ExpressionIdentTotal
 import CstWrapper
 import KeywordTrace
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 set_option autoImplicit false
 

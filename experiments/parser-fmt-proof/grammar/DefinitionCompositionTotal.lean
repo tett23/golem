@@ -1,5 +1,6 @@
 import ListCompositionTotal
 import PlusComposition
+variable [PegModel.ParseEnv]
 
 namespace DefinitionCompositionTotal
 open PegModel
@@ -18,12 +19,12 @@ def groupStep : Expr :=
   .choice [[.opt (.ref "BlankLines" []), .ref "DefNew" ["ind"], .ref "DefBody" ["ind"]]]
 
 def bodyGuard : Expr :=
-  .andPred (.choice [[.ref "Ind" ["col ind + 2"],
-    .notPred (.charClass [(32, 32), (9, 9)] "[ \\t]"),
+  .andPred (.choice [[.ref "Ind" ["deeper ind"],
+    .notPred (.ref "Deeper" ["ind"]),
     .notPred (.ref "BlankLine" []), .any]])
 
 def bodyStep : Expr :=
-  .choice [[.opt (.ref "BlankLines" []), bodyGuard, .ref "Block" ["col ind + 2"]]]
+  .choice [[.opt (.ref "BlankLines" []), bodyGuard, .ref "Block" ["deeper ind"]]]
 
 /-- The actual definition-list wrapper preserves every child result for
     arbitrary input, indentation and fuel, without a child-success premise. -/
@@ -84,27 +85,27 @@ theorem generated_body (ind fuel : Nat) (input : List Char) :
       (.ref "DefBody" ["ind"]) input =
       next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) bodyGuard input) (fun rest0 =>
         next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1)
-          (.ref "Block" ["col ind + 2"]) rest0) (fun rest1 =>
+          (.ref "Block" ["deeper ind"]) rest0) (fun rest1 =>
           RuleRepetition.scan
             (fun n => recognizeEnv Generated.pegGrammar [("ind", ind)] n bodyStep)
             (fuel + 1) rest1)) := by
   change recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 2)
-    (.choice [[bodyGuard, .ref "Block" ["col ind + 2"], .star bodyStep]]) input = _
+    (.choice [[bodyGuard, .ref "Block" ["deeper ind"], .star bodyStep]]) input = _
   change runChoices (fun xs => runSequence
     (fun scope item rest => recognizeEnv Generated.pegGrammar scope (fuel + 1) item rest)
     _ [("ind", ind)] xs input)
-    [[bodyGuard, .ref "Block" ["col ind + 2"], .star bodyStep]] = _
+    [[bodyGuard, .ref "Block" ["deeper ind"], .star bodyStep]] = _
   have repeated := RuleRepetition.star Generated.pegGrammar [("ind", ind)] bodyStep (fuel + 1)
   unfold bodyGuard
   cases read0 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1)
-      (.andPred (.choice [[.ref "Ind" ["col ind + 2"],
-        .notPred (.charClass [(32, 32), (9, 9)] "[ \\t]"),
+      (.andPred (.choice [[.ref "Ind" ["deeper ind"],
+        .notPred (.ref "Deeper" ["ind"]),
         .notPred (.ref "BlankLine" []), .any]])) input with
   | error reason => simp [runChoices, foldChoice, runSequence, next, bodyGuard, repeated, read0]; rfl
   | ok value => cases value with
     | none => simp [runChoices, foldChoice, runSequence, next, bodyGuard, repeated, read0]; rfl
     | some rest0 =>
-      cases read1 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Block" ["col ind + 2"]) rest0 with
+      cases read1 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Block" ["deeper ind"]) rest0 with
       | error reason => simp [runChoices, foldChoice, runSequence, next, bodyGuard, repeated, read0, read1]; rfl
       | ok value => cases value with
         | none => simp [runChoices, foldChoice, runSequence, next, bodyGuard, repeated, read0, read1]; rfl

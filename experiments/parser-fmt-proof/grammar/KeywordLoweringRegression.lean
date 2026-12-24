@@ -1,4 +1,5 @@
 import KeywordLowering
+attribute [local instance] PegModel.undeclaredEnv
 open KeywordLowering
 #eval show IO Unit from do
   let input : List Token := [⟨.whitespace," ".toList⟩,⟨.word,"mode".toList⟩,

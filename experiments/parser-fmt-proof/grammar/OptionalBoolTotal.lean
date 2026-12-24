@@ -1,4 +1,5 @@
 import PegModelTest
+variable [PegModel.ParseEnv]
 namespace OptionalBoolTotal
 open PegModel
 abbrev BoolResult := Except String (Option (List Char × Bool))

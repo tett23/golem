@@ -1,5 +1,6 @@
 import StructuralCoherence
 import UnboundSequenceTotal
+variable [PegModel.ParseEnv]
 namespace CoreWalkerCoherence
 open PegModel
 
