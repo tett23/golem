@@ -134,6 +134,22 @@ referenceTests =
     [ testCase "root ADR 0547 I2, I3: a missing style of a separator and a missing swatch of a stop are G03013" $ do
         styleCodes "[separators.star]\nkind = \"text\"\ntext = \"*\"\ncharacter-style = \"nosuch\"\n" @?= ["G03013"]
         styleCodes "[gradients.g]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"20pt\", \"20pt\"]\nstops = [{ at = 0, color = \"nosuch\" }, { at = 1, color = \"nosuch\" }]\n" @?= ["G03013"],
+      testCase "root ADR 0793 I6: stops of different overprints and more than 32 plates are G03435" $ do
+        let plates n = T.concat ["[[plate]]\nname = \"P" <> number i <> "\"\nrole = \"spot\"\ncmyk = [0, 0, 0, 65535]\n" | i <- [1 .. n]]
+            number = T.pack . show :: Int -> Text
+            spread from to = "{ plates = { " <> T.intercalate ", " ["P" <> number i <> " = 65535" | i <- [from .. to]] <> " } }"
+            gradient swatches stops =
+              "[color.swatches]\n" <> T.concat [n <> " = " <> v <> "\n" | (n, v) <- swatches] <> "[gradients.g]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"20pt\", \"20pt\"]\nstops = [" <> T.intercalate ", " ["{ at = " <> at <> ", color = \"" <> n <> "\" }" | (at, n) <- zip ["0", "1"] stops] <> "]\n"
+            ink = "cmyk = [0, 50, 0, 0]"
+            two a b = styleCodes (gradient [("a", "{ " <> ink <> a <> " }"), ("b", "{ " <> ink <> b <> " }")] ["a", "b"])
+        two ", overprint-fill = true" "" @?= ["G03435"]
+        two ", overprint-fill = true, overprint-mode = 1" ", overprint-fill = true, overprint-mode = 0" @?= ["G03435"]
+        two ", overprint-fill = true, overprint-mode = 1" ", overprint-fill = true, overprint-mode = 1" @?= []
+        two ", overprint-stroke = true, overprint-mode = 1" "" @?= []
+        two ", overprint-fill = false, overprint-mode = 1" ", overprint-fill = false, overprint-mode = 0" @?= []
+        -- every plate alone; then with the four process colours
+        [styleCodes (plates n <> gradient [("a", spread 1 16), ("b", spread 17 n)] ["a", "b"]) | n <- [32, 33]] @?= [[], ["G03435"]]
+        [styleCodes (plates n <> gradient [("a", spread 1 n), ("b", "{ " <> ink <> " }")] ["a", "b"]) | n <- [28, 29]] @?= [[], ["G03435"]],
       testCase "root ADR 0547 I2, I3: based-on in a cycle is G03147" $
         styleCodes "[character-styles.a]\nbased-on = \"b\"\n[character-styles.b]\nbased-on = \"a\"\n" @?= ["G03147"],
       testCase "root ADR 0547 I2, I3: based-on on body and on code is G03148" $ do

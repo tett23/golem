@@ -104,6 +104,7 @@ import Golem.Pdf.Sha1 (sha1)
 import Golem.Pdf.Sha256 (sha256)
 import Golem.Pdf.Srgb (srgbProfile)
 import Golem.Pdf.Structure
+import Golem.Pdf.Swatch
 import Golem.Pdf.TextCarrier (textCarrierProgram)
 import Golem.Pdf.X4
 import Golem.Syntax.Text (tshow)
@@ -150,23 +151,6 @@ glyphImageRef img =
 -- | A Form XObject: a page of a PDF figure (ADR 0008).
 newtype FormRef = FormRef Int
   deriving stock (Eq, Ord, Show)
-
--- | Process colour in percent.
-data Swatch
-  = Swatch !Int !Int !Int !Int
-  | PrintSwatch !(Int, Int, Int, Int) ![(SpotInk, Int)] !Overprint
-  deriving stock (Eq, Show)
-
--- | A colorant name and its 16-bit alternate process color.
-data SpotInk = SpotInk !Text !(Int, Int, Int, Int)
-  deriving stock (Eq, Ord, Show)
-
-data Overprint = Overprint !Bool !Bool !Int
-  deriving stock (Eq, Ord, Show)
-
-alternateSwatch :: Swatch -> (Int, Int, Int, Int)
-alternateSwatch (Swatch c m y k) = (c, m, y, k)
-alternateSwatch (PrintSwatch cmyk _ _) = cmyk
 
 {- | A swatch on the screen (root ADR 0431): each of R, G and B from 0 to
 255, using the shared approximation without a dependency on golem-html.
@@ -619,7 +603,7 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
       FilledPath _ (Path []) -> mempty
       FilledPath rule p -> path p (case rule of NonZero -> "f"; EvenOdd -> "f*")
       GradientPath _ (Path []) _ -> mempty
-      GradientPath rule p gradient -> shadeClipped rule (path p) (shadingNames Map.! gradient)
+      GradientPath rule p gradient -> shadeClipped rule (path p) gradient (shadingNames Map.! gradient)
       StrokedPath _ (Path []) -> mempty
       StrokedPath (LineStroke (Stroke w cap corner) dash phase) p ->
         num w
@@ -1023,7 +1007,7 @@ documentObjectsForVersion version people strategy imageDigests input =
       srgbRef = afterImages0
       srgbObjs = [OStream [("N", OInt 3), ("Filter", OName "FlateDecode")] (flate srgbProfile) | needSrgb]
       -- the Form XObjects of PDF figures and drawings, each followed by the objects it brings that are not yet written (ADR 0008)
-      (formBase, formObjsAll, afterImages) = formObjects srgbRef (afterImages0 + length srgbObjs) forms
+      (formBase, formObjsAll, afterImages) = formObjects srgbRef plateSpaces (afterImages0 + length srgbObjs) forms
       {- PDF/X-4: the output profile and the XMP metadata come last before
       the information dictionary; PDF/A adds its output intent on the same
       profile, and PDF/UA alone writes XMP too (docs/adr ADR 0183) -}
@@ -1052,8 +1036,7 @@ documentObjectsForVersion version people strategy imageDigests input =
                   )
       -- the annotations of each page, the pages in order (docs/adr ADR 0182)
       plateBase = afterImages + length xObjs
-      (plateColors, plateStates) = plateResources plateBase marks
-      plateObjects = snd plateColors
+      (plateSpaces, plateObjects, overprintStates) = plateResources plateBase (foldMap plateUses marks <> mconcat [drawingPlates d | (_, DrawnForm d, _, _) <- forms])
       annotBase = plateBase + length plateObjects
       annotNums = drop 1 (scanl (+) annotBase (map (length . pageAnnots) pages))
       annotRefs = [[ORef n | n <- take (length (pageAnnots p)) [from ..]] | (p, from) <- zip pages (annotBase : annotNums)]
@@ -1091,10 +1074,10 @@ documentObjectsForVersion version people strategy imageDigests input =
       spaces =
         [("Reg", registrationColorSpace) | any usesRegistration marks]
           <> [("GolemSRGB", OArr [OName "ICCBased", ORef srgbRef]) | screenRgb]
-          <> fst plateColors
+          <> [(spotSpaceName inks, space) | (inks, space) <- plateSpaces]
       resources shades opStates =
-        let extStates = plateStates <> opStates
-         in ODict (commonResources <> [("ExtGState", ODict extStates) | not (null extStates)] <> gradientResources (OArr [OName "ICCBased", ORef srgbRef]) shades)
+        let extStates = overprintStates <> opStates
+         in ODict (commonResources <> [("ExtGState", ODict extStates) | not (null extStates)] <> gradientResources (OArr [OName "ICCBased", ORef srgbRef]) plateSpaces shades)
       -- the language of the book and its title shown by viewers, in every PDF (docs/adr ADR 0183)
       catalog =
         ODict
@@ -1406,9 +1389,9 @@ the file, an 'ObjNum', which is numbered again as an 'Int' of the PDF
 written; docs/adr ADR 0247). Returns the number of each form, the objects
 and the next number.
 -}
-formObjects :: Int -> Int -> [(FormRef, FormContent, Int, FormBox)] -> (Map FormRef Int, [Obj], Int)
-formObjects srgbRef base forms =
-  let step (fm, nums, acc, next) (f, DrawnForm d, _, box) = (Map.insert f next fm, nums, acc <> [[drawnObject srgbRef box d]], next + 1)
+formObjects :: Int -> [([SpotInk], Obj)] -> Int -> [(FormRef, FormContent, Int, FormBox)] -> (Map FormRef Int, [Obj], Int)
+formObjects srgbRef plateSpaces base forms =
+  let step (fm, nums, acc, next) (f, DrawnForm d, _, box) = (Map.insert f next fm, nums, acc <> [[drawnObject srgbRef plateSpaces box d]], next + 1)
       step (fm, nums, acc, next) (f, ImportedForm ip, rotation, box) =
         -- key 0 is the sRGB profile, written once for the whole document
         let new = nub [k | (k, _) <- ipObjects ip, k /= 0, Map.notMember (ipFile ip, k) nums]
@@ -1492,20 +1475,31 @@ negateEdge (FormEdge value digits) = FormEdge (negate value) digits
 boxObj :: FormBox -> Obj
 boxObj (x0, y0, x1, y1) = OArr (map formEdge [x0, y0, x1, y1])
 
--- | The Form XObject of a drawing keeps its own size and identity Matrix.
-drawnObject :: Int -> FormBox -> Drawing -> Obj
-drawnObject srgbRef box d =
+{- | The Form XObject of a drawing keeps its own size and identity Matrix.
+Its resources name the colour spaces of plates and the graphics states it
+uses itself, as those of the pages do (root ADR 0792).
+-}
+drawnObject :: Int -> [([SpotInk], Obj)] -> FormBox -> Drawing -> Obj
+drawnObject srgbRef plateSpaces box d =
   OStream
     [ ("Type", OName "XObject"),
       ("Subtype", OName "Form"),
       ("BBox", boxObj box),
       ("Matrix", OArr (map OInt [1, 0, 0, 1, 0, 0])),
-      ("Resources", ODict (("ColorSpace", ODict [("GolemSRGB", srgb)]) : gradientResources srgb (drawingGradients d))),
+      ( "Resources",
+        ODict
+          ( ("ColorSpace", ODict (("GolemSRGB", srgb) : [(spotSpaceName inks, space) | (inks, space) <- plateSpaces, inks `elem` puSpaces used]))
+              : [("ExtGState", ODict states) | not (null states)]
+                <> gradientResources srgb plateSpaces (drawingGradients d)
+          )
+      ),
       ("Filter", OName "FlateDecode")
     ]
     (flate (drawingContent d))
   where
     srgb = OArr [OName "ICCBased", ORef srgbRef]
+    used = drawingPlates d
+    states = plateStates (puStates used)
 
 {- | The Form XObject of a PDF figure turns its emitted box by Rotate and
 moves it exactly to the origin, without scaling it.
@@ -1637,24 +1631,6 @@ screenContent = \case
       Turned t r ms -> Turned t r (map screenMark ms)
       other -> other
 
--- | The original colorant names are written with uppercase PDF name escapes.
-colorantName :: Text -> Text
-colorantName = T.pack . concatMap escape . BS.unpack . TE.encodeUtf8
-  where
-    escape b
-      | b >= 33 && b <= 126 && toEnum (fromIntegral b) `notElem` ("()<>[]{}/%#" :: String) = [toEnum (fromIntegral b)]
-      | otherwise = printf "#%02X" b
-
-spotSpaceName :: [SpotInk] -> Text
-spotSpaceName inks =
-  "Plate" <> TE.decodeUtf8 (BL.toStrict (B.toLazyByteString (B.byteStringHex digest)))
-  where
-    digest = sha256 (BS.intercalate "\0" [TE.encodeUtf8 name | SpotInk name _ <- inks])
-
-overprintName :: Overprint -> Text
-overprintName (Overprint stroke fill mode) =
-  "PlateOP" <> (if stroke then "1" else "0") <> (if fill then "1" else "0") <> tshow mode
-
 opacityName :: Rational -> Text
 opacityName a = "GsAlpha" <> tshow (round (a * 10000) :: Int)
 
@@ -1678,40 +1654,52 @@ markOpacities = \case
   Turned _ _ ms -> concatMap markOpacities ms
   _ -> []
 
-plateResources :: Int -> [Mark] -> (([(Text, Obj)], [Obj]), [(Text, Obj)])
-plateResources base marks = ((singleSpaces <> multiSpaces, map separation separations <> map calculator combinations), states)
+{- | The colour space of each set of plates with its plates, in the order of
+the resources, the objects they need from object @base@, and the graphics
+states.
+-}
+plateResources :: Int -> PlateUses -> ([([SpotInk], Obj)], [Obj], [(Text, Obj)])
+plateResources base (PlateUses declared named overprints shaded) = (singleSpaces <> multiSpaces, map separation separations <> map calculator combinations, plateStates overprints)
   where
-    (declared, paintStyles) = mconcat (map plateUses marks)
-    separations = Set.toAscList (Set.fromList (declared <> concatMap fst paintStyles))
-    combinations = Set.toAscList (Set.fromList [inks | (inks@(_ : _ : _), _) <- paintStyles])
+    spaces = named <> shaded
+    separations = filter (not . isProcessInk) (Set.toAscList (Set.fromList (declared <> concat spaces)))
+    combinations = Set.toAscList (Set.fromList [inks | inks@(_ : _ : _) <- spaces])
     references = Map.fromList (zip separations [base ..])
-    singleSpaces = [(spotSpaceName [ink], ORef ref) | (ink, ref) <- Map.toAscList references]
-    multiSpaces = [(spotSpaceName inks, deviceN inks ref) | (inks, ref) <- zip combinations [base + length separations ..]]
+    singleSpaces = [([ink], ORef ref) | (ink, ref) <- Map.toAscList references]
+    multiSpaces = [(inks, deviceN inks ref) | (inks, ref) <- zip combinations [base + length separations ..]]
     deviceN inks ref =
       OArr
         [ OName "DeviceN",
           OArr [OName (colorantName name) | SpotInk name _ <- inks],
           OName "DeviceCMYK",
           ORef ref,
-          ODict [("Colorants", ODict [(colorantName name, ORef (references Map.! ink)) | ink@(SpotInk name _) <- inks])]
+          ODict
+            ( ("Colorants", ODict [(colorantName name, ORef (references Map.! ink)) | ink@(SpotInk name _) <- inks, not (isProcessInk ink)])
+                : [("Process", ODict [("ColorSpace", OName "DeviceCMYK"), ("Components", OArr [OName name | SpotInk name _ <- processInks])]) | any isProcessInk inks]
+            )
         ]
-    states = [(overprintName o, overprintState o) | o <- Set.toAscList (Set.fromList (map snd paintStyles))]
-    overprintState (Overprint stroke fill mode) =
+
+-- | The graphics states of overprint, each once, by their names.
+plateStates :: [Overprint] -> [(Text, Obj)]
+plateStates overprints = [(overprintName o, state o) | o <- Set.toAscList (Set.fromList overprints)]
+  where
+    state (Overprint stroke fill mode) =
       ODict [("Type", OName "ExtGState"), ("OP", OBool stroke), ("op", OBool fill), ("OPM", OInt (toInteger mode))]
 
-plateUses :: Mark -> ([SpotInk], [([SpotInk], Overprint)])
+plateUses :: Mark -> PlateUses
 plateUses = \case
-  DeclaredPlates inks -> (inks, [])
-  SetColor (PrintSwatch _ inks state) -> ([], [(map fst inks, state)])
+  DeclaredPlates inks -> PlateUses inks [] [] []
+  GradientPath _ (Path (_ : _)) gradient -> gradientPlates gradient
+  SetColor swatch@PrintSwatch {} -> PlateUses [] [map fst (swatchInks swatch)] [swatchOverprint swatch] []
   Saved ms -> children ms
   Clipped _ ms -> children ms
   ClippedPath _ ms -> children ms
   ActualText _ ms -> children ms
   Translated _ _ ms -> children ms
   Turned _ _ ms -> children ms
-  _ -> ([], [])
+  _ -> mempty
   where
-    children = mconcat . map plateUses
+    children = foldMap plateUses
 
 separation :: SpotInk -> Obj
 separation (SpotInk name (c, m, y, k)) =
@@ -1727,9 +1715,6 @@ separation (SpotInk name (c, m, y, k)) =
           ("N", OInt 1)
         ]
     ]
-
-componentRatio :: Int -> Text
-componentRatio value = showRationalDigits 8 (toInteger value % 65535)
 
 calculator :: [SpotInk] -> Obj
 calculator inks =

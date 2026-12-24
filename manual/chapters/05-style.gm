@@ -1823,6 +1823,9 @@ overprint-mode = 1
 原稿で [code: \[color finish: 加工する文字\]] と書くと、OP ニス版を最大濃度で重ね刷りします。
 加工版を使うときは、線と塗りの両方について、下の版に重ねるかどうかを書きます。
 高さ版は [code: role = "height"] とし、最大高さを [code: maxUm] に µm 単位の正の整数で書きます。
+Emet で描く図版（第[ref-number emet-intro]章）の塗りと線も、スウォッチに指定した版に出ます。
+グラデーションも、停止点のスウォッチに指定した版に出ます。
+停止点のスウォッチの [code: overprint-fill] と [code: overprint-mode] は、同じ値にそろえてください（違うと G03435 になります）。
 
 [code: golem build --target pdf --profile prod] は、印刷用 PDF の隣に [code: plates.json] を書き出します。
 分版するときは、この二つのファイルを Shem に渡します。
