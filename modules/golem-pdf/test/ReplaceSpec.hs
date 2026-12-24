@@ -567,6 +567,18 @@ tests =
         refused (replaceOne one 1 (states 2 (fixOf id))) >>= \case
           [NewViolations ps] -> map x4Rule ps @?= ["extended-graphics-state"]
           other -> assertFailure (show other),
+      testGroup
+        "root ADR 0799: a signed field tells of the digital signature where SigFlags does not"
+        [ testCase name $ do
+            r <- done (replaceOne (written (book 2) {bkCatalog = "/AcroForm << /Fields [" <> fieldOf <> "] >>"}) 1 fix)
+            rdSignatureInvalid r @?= signed
+        | (name, fieldOf, signed) <-
+            [ ("a field with a signature", "<< /FT /Sig /T (a) /V << /Type /Sig /Contents <00> >> >>", True),
+              ("a field in a field, with the type of its parent", "<< /FT /Sig /T (a) /Kids [<< /T (b) /V << /Contents <00> >> >>] >>", True),
+              ("a field with no signature yet", "<< /FT /Sig /T (a) >>", False),
+              ("a field of text", "<< /FT /Tx /T (a) /V (b) >>", False)
+            ]
+        ],
       testCase "root ADR 0799: a page replaced by itself draws the same" $ do
         let base = written (onLeaf 2 marks (book 3))
         r <- done (replacePages base [Replacement 2 base 2] Nothing)

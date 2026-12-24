@@ -424,15 +424,29 @@ taggedConformance doc = case field "Metadata" (docCatalog doc) of
 tagged :: Doc -> Bool
 tagged = isJust . field "StructTreeRoot" . docCatalog
 
-{- | Whether the document has a digital signature: Perms in the catalog, or
-the first bit of SigFlags in AcroForm.
+{- | Whether the document has a digital signature: Perms in the catalog, the
+first bit of SigFlags in AcroForm, which may be left out, or a signature
+field with a value.
 -}
 signed :: Doc -> Bool
-signed doc = maybe False (/= ONull) (look doc "Perms" (docCatalog doc)) || (look doc "AcroForm" (docCatalog doc) >>= look doc "SigFlags" >>= flag) == Just True
+signed doc = maybe False (/= ONull) (look doc "Perms" (docCatalog doc)) || (form >>= look doc "SigFlags" >>= flag) == Just True || snd (signedIn (form >>= look doc "Fields") Nothing Nothing IntSet.empty)
   where
+    form = look doc "AcroForm" (docCatalog doc)
     flag = \case
       OInt n -> Just (odd n)
       _ -> Nothing
+    -- a field without its type or its value has those of the field it is in
+    signedIn list kind value seen = foldl' (visit kind value) (seen, False) (fromMaybe [] (list >>= array))
+    visit kind value (seen, found) raw
+      | found || maybe False (`IntSet.member` seen) (objectNumber raw) = (seen, found)
+      | otherwise =
+          let o = deref doc raw
+              kind' = (o >>= look doc "FT") <|> kind
+              value' = (o >>= look doc "V") <|> value
+              seen' = maybe seen (`IntSet.insert` seen) (objectNumber raw)
+           in if kind' == Just (OName "Sig") && maybe False (/= ONull) value'
+                then (seen', True)
+                else signedIn (o >>= look doc "Kids") kind' value' seen'
 
 {- | The titles of the bookmarks to each page object, in the order of the
 outline: their Dest or the D of their GoTo action, as an array or a name.
