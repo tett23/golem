@@ -388,6 +388,7 @@ tRNS の置き場所（PLTE の前や IDAT の後）は調べない。
 取り込みの使いかたは `importPageFor` の `PageUse` で選ぶ。
 `FigureUse` は図版の取り込み（`importPage`）で、特色をすべて拒む。
 `ReplacementUse` はページの差し替えで、渡した定義（`spotDefinitions` が元の PDF から集める）と等しい特色を通し、1 でない `UserUnit` も通す。
+`FigureUse` は `DeviceRGB` を sRGB の `ICCBased` に替え、`ReplacementUse` は替えない（`DefaultRGB` を持つページ、パターン、Form の色が変わるため）。
 
 ### ページの差し替え
 

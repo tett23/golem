@@ -7,7 +7,7 @@ module ReplaceSpec (tests) where
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
-import Data.List (isInfixOf, sortOn)
+import Data.List (isInfixOf, sort, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Text (Text)
@@ -489,6 +489,25 @@ tests =
         r <- done (replacePages base [Replacement 1 base 1] (Just (platesOf base)))
         keeps base [1] (rdPdf r)
         refused (replacePages base [Replacement 1 (written (fixOf (alone "0 0.2 0.6 0.3"))) 1] (Just (platesOf base))) >>= (@?= [PageRefused 1 (SpotNotDefined "Gold")]),
+      testCase "root ADR 0799 I2: the default colour spaces of a page, a pattern and a form stay those of what they draw" $ do
+        let o = extraObject (book 2)
+            defaults gamma = "/ColorSpace << /DefaultRGB [/CalRGB << /WhitePoint [0.95 1 1.09] /Gamma [" <> gamma <> "] >>] /DefaultGray [/CalGray << /WhitePoint [0.95 1 1.09] >>] /DefaultCMYK [/Lab << /WhitePoint [0.95 1 1.09] >>] >>"
+            page = resources (defaults "1 1 1" <> " /Shading << /S0 << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 1 1] /Function << /FunctionType 2 /Domain [0 1] /C0 [0 0 0] /C1 [1 0 0] /N 1 >> >> >> /Pattern << /P0 " <> ref o <> " >>") "1 0 0 rg 0 1 0 RG 0 0 1 1 re B 0.5 g 0 0 0 1 k /DeviceRGB cs 0 0 1 sc 0 0 1 1 re f /S0 sh /Pattern cs /P0 scn 0 0 1 1 re f"
+            base =
+              written
+                (onLeaf 1 page (book 2))
+                  { bkExtra =
+                      [ stream ("/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 9 9] /XStep 9 /YStep 9 /Resources << " <> defaults "2 2 2" <> " /XObject << /Fm " <> ref (o + 1) <> " >> >>") "0 1 0 rg 0 0 1 1 re f /Fm Do",
+                        stream ("/Type /XObject /Subtype /Form /BBox [0 0 9 9] /Resources << " <> defaults "3 3 3" <> " >>") "0 0 1 rg 0 0 1 1 re f"
+                      ]
+                  }
+        r <- done (replacePages base [Replacement 1 base 1] Nothing)
+        sort (map snd (streamsOf (rdPdf r) 1)) @?= sort (map snd (streamsOf base 1))
+        [length (T.breakOnAll name (TE.decodeLatin1 (rdPdf r))) | name <- ["/ColorSpace /DeviceRGB", "/DefaultRGB", "/DefaultGray", "/DefaultCMYK", "/GolemSRGB"]] @?= [1, 3, 3, 3, 0],
+      testCase "root ADR 0799 I3: DeviceRGB that the output intent does not define is refused, not made sRGB" $
+        refusedLeaf id (resources "" "1 0 0 rg 0 0 1 1 re f") >>= \case
+          [NewViolations ps] -> map x4Rule ps @?= ["device-colour-space"]
+          other -> assertFailure (show other),
       testCase "root ADR 0799: a page replaced by itself draws the same" $ do
         let base = written (onLeaf 2 marks (book 3))
         r <- done (replacePages base [Replacement 2 base 2] Nothing)
