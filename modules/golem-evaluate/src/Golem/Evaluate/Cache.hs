@@ -858,7 +858,7 @@ putParaStyleDef p = do
   putMaybe putPunctuationWidth (psPunctuationWidth p)
   putMaybe putText (psNextStyle p)
   putMaybe putText (psInitialStyle p)
-  putMaybe (\o -> putWord8 $ case o of OpeningNormal -> 0; OpeningHalf -> 1) (psOpeningIndent p)
+  putMaybe (\o -> putWord8 $ case o of OpeningNormal -> 0; OpeningHalf -> 1; OpeningTight -> 2) (psOpeningIndent p)
   putMaybe putText (psNumberTitleSeparator p)
   putMaybe put (psLineNumberInterval p)
   putMaybe (putList putTitleFormatPart) (psTitleFormat p)
@@ -916,7 +916,7 @@ getParaStyleDef =
     <*> getMaybe getPunctuationWidth
     <*> getMaybe getText
     <*> getMaybe getText
-    <*> getMaybe (getWord8 >>= \case 0 -> pure OpeningNormal; 1 -> pure OpeningHalf; _ -> fail "bad OpeningIndent")
+    <*> getMaybe (getWord8 >>= \case 0 -> pure OpeningNormal; 1 -> pure OpeningHalf; 2 -> pure OpeningTight; _ -> fail "bad OpeningIndent")
     <*> getMaybe getText
     <*> getMaybe get
     <*> getMaybe (getList getTitleFormatPart)

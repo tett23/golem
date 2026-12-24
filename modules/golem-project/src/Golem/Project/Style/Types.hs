@@ -753,16 +753,17 @@ data ParaStyleDef = ParaStyleDef
   }
   deriving stock (Eq, Show)
 
-{- | The first-line indent of a paragraph that starts with an opening
-bracket (docs/adr/0374): the indent as it is, or less half a character,
-0 at the least.
+{- | The space before the opening bracket that starts a paragraph
+(docs/adr/0374, root ADR 0788): the first-line indent as it is, or less
+half a character, 0 at the least, each with the space of the aki set after
+it; or an indent less half a character in place of the two.
 -}
-data OpeningIndent = OpeningNormal | OpeningHalf
+data OpeningIndent = OpeningNormal | OpeningHalf | OpeningTight
   deriving stock (Eq, Show, Enum, Bounded)
 
--- | The values of opening-indent, in the order of 'OpeningIndent' (docs/adr/0374).
+-- | The values of opening-indent, in the order of 'OpeningIndent' (docs/adr/0374, root ADR 0788).
 openingIndentValues :: [Text]
-openingIndentValues = ["normal", "half"]
+openingIndentValues = ["normal", "half", "tight"]
 
 {- | A side of a box (docs/adr/0271): before (the top, the right in
 vertical text), after, the start of the lines and their end.
@@ -917,7 +918,7 @@ bodyDefaults =
       psProportional = Just False,
       psBaselineShift = Just (Abs 0),
       psPunctuationWidth = Just PunctuationFullWidth,
-      psOpeningIndent = Just OpeningNormal,
+      psOpeningIndent = Just OpeningTight,
       psAlign = Just ParaLeftJustified,
       psSpaceBefore = Just 0,
       psSpaceAfter = Just 0,

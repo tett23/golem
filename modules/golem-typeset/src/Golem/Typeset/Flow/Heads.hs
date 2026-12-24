@@ -611,7 +611,7 @@ tocLineErrors :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
 tocLineErrors fe units =
   [ diagnostic "G07117" Error (fromMaybe (uSpan u) (written l)) ("目次の階層 " <> T.pack (show l) <> " の項目の行の長さが、段落スタイル " <> tocStyleName l <> " の一字に足りません。indent、first-line-indent、end-indent を狭めてください")
   | (l, u) <- Map.toList (Map.fromListWith (\_ first' -> first') [(l, u) | (_, u) <- units, UTocEntry l _ _ _ <- [uKind u]]),
-    UTocEntry _ _ (Indent st f e _) r <- [uKind u],
+    UTocEntry _ _ Indent {inStart = st, inFirst = f, inEnd = e} r <- [uKind u],
     feMeasure (forUnit fe u) - max (st + f) st - e - r < lkSize (uLook u)
   ]
   where
