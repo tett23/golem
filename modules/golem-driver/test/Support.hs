@@ -530,7 +530,7 @@ layoutHeadsWith projectVars manifest style sources = withSystemTempDirectory "go
         r <- layoutPdf inp geom fakeFonts
         case r of
           Left ds -> assertFailure (show ds)
-          Right layout -> pure (runningHeads inp geom layout, layout)
+          Right layout -> pure (Map.map (map (foldMap inlineText)) (runningHeads inp geom layout), layout)
       (_, Left ds) -> assertFailure (show ds)
       (Nothing, _) -> assertFailure "no book"
 

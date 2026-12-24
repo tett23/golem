@@ -98,7 +98,7 @@ import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPdfCache
 import Golem.Typeset.Flow.Figures (figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, pdfXPeople, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, layoutLines, pageColumnSet, punctuationInkNotices)
-import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, masterLook, masterRuns, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads)
+import Golem.Typeset.Flow.Heads (MasterLine (..), bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, masterLine, masterLook, naturalLine, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv, unitSite)
 import Golem.Typeset.Flow.Units (isLatin)
@@ -919,7 +919,7 @@ data DrawEnv = DrawEnv
     deFonts :: LoadedFonts,
     deLayout :: PdfLayout,
     -- | the running head of each page (golem-driver ADR 0014)
-    deHeads :: Map Int [Text],
+    deHeads :: Map Int [[Inline]],
     -- | the column set of the page geometry; the pages of an index may set another (docs/adr ADR 0025)
     deBaseSet :: ColumnSetAt Sp,
     -- | the ToUnicode entries the marks are checked against for ActualText (golem-driver ADR 0030)
@@ -2727,16 +2727,17 @@ rubyTextLeaf (Leaf site k) = Leaf site (k + 1)
 The background, the underline and the strikethrough of its character
 style are drawn as those of a horizontal line of the body of one box of
 its text (docs/adr/0410), in vertical books too: the padding of code
-before and after the text, which does not move the characters.
+before and after the text, which does not move the characters. A running
+head that has more than text is drawn as a horizontal line of the body
+(root ADR 0791).
 -}
-textAt :: DrawEnv -> Text -> LS.PageAnchor -> Maybe Text -> Text -> (LineRec, ([P.Content], [GlyphUse]))
-textAt env kind anchor name txt =
+textAt :: DrawEnv -> Text -> LS.PageAnchor -> Maybe Text -> [Inline] -> (LineRec, ([P.Content], [GlyphUse]))
+textAt env kind anchor name is =
   let style = piStyle (deInput env)
       look = masterLook style (pgFontSize (deGeom env)) name
       size = lkSize look
       source = maybe SourceGrid SourceCharacterStyle (name >>= charSizeSource style)
-      -- the runs of the text set with the aki set of body, and its width (root ADR 0651)
-      (runs, w) = masterRuns (deInput env) (deGeom env) fonts look txt
+      (set, w) = masterLine (deInput env) (deGeom env) fonts look is
       x0 = case anAlign anchor of
         LS.AlignStart -> anX anchor
         LS.AlignCenter -> anX anchor - Sp (unSp w `div` 2)
@@ -2745,18 +2746,35 @@ textAt env kind anchor name txt =
       paint marks = case swatchOf env look of
         Nothing -> marks
         Just sw -> [P.Saved (P.SetColor sw : marks)]
-      pad = lkPadding look
-      box = BoxContent txt False 0 0 (fromEnum KindText) look 0 0 [] pad pad noBoxSource Nothing noLeaf 0 Nothing Nothing Nothing
-      line = SetLine (Line [Box (w + 2 * pad) box | not (T.null txt)] 0 (w + 2 * pad) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform) size 0 [] [] Nothing 0
       horizontal = env {deGeom = (deGeom env) {pgVertical = False}}
-      start = (x0 - pad, anY anchor)
-      (backs, unders, strikes) = decorationMarks horizontal start line
+      -- the line, how far before the text it starts, and what it draws from its start
+      (items, before, drawnFrom) = case set of
+        -- the runs of the text set with the aki set of body (root ADR 0651)
+        MasterText txt runs ->
+          let pad = lkPadding look
+              box = BoxContent txt False 0 0 (fromEnum KindText) look 0 0 [] pad pad noBoxSource Nothing noLeaf 0 Nothing Nothing Nothing
+              textFrom from l =
+                let (backs, unders, strikes) = decorationMarks horizontal from l
+                 in first (\marks -> [P.Artifact P.Pagination (backs <> unders <> paint marks <> strikes)]) $
+                      mconcat [runAtU env (source, V.PartBase, styleSpan, Nothing) look False False 0 (x0 + o, anY anchor) t | (o, t) <- runs]
+           in ([Box (w + 2 * pad) box | not (T.null txt)], pad, textFrom)
+        MasterItems composed lead -> (map (ofStyle source) composed, lead, \from -> first (map ofPage) . drawLineAt horizontal from)
+      line = SetLine (naturalLine items) size 0 [] [] Nothing 0
+      start = (x0 - before, anY anchor)
       record = LineRec kind styleSpan (Just face) Nothing (map fst (codeBackgrounds horizontal start line)) [] [] (decorationRecords horizontal start line) OverflowText Nothing V.RuleInPage False
-      drawn = mconcat [runAtU env (source, V.PartBase, styleSpan, Nothing) look False False 0 (x0 + o, anY anchor) t | (o, t) <- runs]
-   in (record, first (\marks -> [P.Artifact P.Pagination (backs <> unders <> paint marks <> strikes)]) drawn)
+   in (record, drawnFrom start line)
   where
     fonts = deFonts env
     styleSpan = mkSpan (piStyleFile (deInput env)) 0 0
+    {- a box of a line is of the running head of style.toml, not of the
+    heading it is a copy of, and is in no leaf of the structure tree; its
+    size is that of the running head unless a style in it decides it -}
+    ofStyle source = \case
+      Box w c -> Box w c {bcSource = (case fst (bcSource c) of SourceGrid -> source; own -> own, styleSpan), bcAt = -1, bcLeaf = noLeaf}
+      item -> item
+    ofPage = \case
+      P.Artifact _ marks -> P.Artifact P.Pagination marks
+      content -> content
 
 {- one column of a page, against the rectangle of the column (docs/adr
 ADR 0018): its text, its images and its rules -}
@@ -3539,12 +3557,12 @@ galleyPages env pds o =
           runAtU env (SourceGrid, V.PartBase, styleSpan, Nothing) (look size) False False 0 at txt
       GalleyRule r -> ([P.Artifact P.Layout [P.Saved [P.SetColor red, P.Rule r]]], [])
 
-masterMarks :: DrawEnv -> Int -> Bool -> Maybe MasterGeometry -> [Text] -> [(LineRec, ([P.Content], [GlyphUse]))]
+masterMarks :: DrawEnv -> Int -> Bool -> Maybe MasterGeometry -> [[Inline]] -> [(LineRec, ([P.Content], [GlyphUse]))]
 masterMarks env n blank master headLines = case master of
   Nothing -> []
   Just m ->
     let pick a1 a2 = if odd n then a1 else a2
-        folio = [textAt env "ノンブル" (pick a1 a2) (mgFolioStyle m) t | drawsFolio blank master, Just (_, a1, a2) <- [mgFolio m], Right t <- [folioText (deLabels env) m n]]
+        folio = [textAt env "ノンブル" (pick a1 a2) (mgFolioStyle m) [Text (mkSpan (FileId 0) 0 0) t] | drawsFolio blank master, Just (_, a1, a2) <- [mgFolio m], Right t <- [folioText (deLabels env) m n]]
         -- the lines of the running head from the type area out (golem-driver ADR 0022)
         runningHead =
           [ textAt env "柱" a {anY = hy} (mgHeadStyle m) h

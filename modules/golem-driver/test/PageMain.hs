@@ -48,6 +48,7 @@ import ParagraphSpec
 import ParagraphStyleControlsSpec (paragraphStyleControlsTests)
 import ParagraphWrapPitchSpec (paragraphWrapPitchTests)
 import ReuseSpec
+import RunningHeadMarkupSpec (runningHeadMarkupTests)
 import SeparatorSpec (visibleSeparatorTests)
 import ShapePathsSpec (shapePathsTests)
 import SinglePageSpec qualified
@@ -135,6 +136,7 @@ tests =
       testGroup "columns (docs/adr ADR 0018)" columnTests,
       testGroup "running heads (ADR 0014)" runningHeadTests,
       testGroup "the decorations of running heads and folios (docs/adr/0410)" runningHeadDecorationTests,
+      testGroup "the inlines of a heading in the running heads (root ADR 0791)" runningHeadMarkupTests,
       testGroup "footnote marks and numbers (ADR 0018)" footnoteTests,
       testGroup "the footnote separator (ADR 0024)" noteRuleTests,
       testGroup "notes at the end of the chapter (ADR 0026)" chapterNoteTests,

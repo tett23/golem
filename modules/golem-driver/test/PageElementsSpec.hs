@@ -12,6 +12,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Assemble (HeadingInfo (..))
+import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.IR (InlineF (..))
 import Golem.Driver
 import Golem.Driver.Html (cssLength)
@@ -403,7 +404,7 @@ runningHeadTests =
           h12 = Map.fromList [(1, Just umi), (2, Just asa)]
           h12' = Map.fromList [(1, Just umi), (2, Just hiru)]
           h1' = Map.fromList [(1, Just yama), (2, Nothing)]
-          at c st hs = listToMaybe (runningHeadLinesWith (const (Nothing, Nothing)) meta Map.empty Map.empty c st hs)
+          at c st hs = listToMaybe (linesWith meta Map.empty Map.empty c st hs)
       -- 海 and 一 朝 start on the page
       at (heading 1 HeadShort PickFirst) Map.empty [umi, asa] @?= Just "海"
       at (heading 2 HeadShort PickFirst) Map.empty [umi, asa] @?= Just "朝"
@@ -451,8 +452,8 @@ runningHeadTests =
       lines'' (fmt [["校正刷り"]]) Map.empty [] @?= ["校正刷り"]
       lines'' (fmt [["校正刷り"]]) Map.empty [umi] @?= ["校正刷り"],
     testCase "variables of the file (ADR 0022, root ADR 0495 I3)" $ do
-      runningHeadLinesWith (const (Nothing, Nothing)) meta Map.empty (Map.fromList [(["revision"], "r1")]) (fmt [["{set.revision}"]]) Map.empty [] @?= ["r1"]
-      runningHeadLinesWith (const (Nothing, Nothing)) meta Map.empty (Map.fromList [(["values", "price"], "100")]) (fmt [["{set.values.price}"]]) Map.empty [] @?= ["100"]
+      linesWith meta Map.empty (Map.fromList [(["revision"], "r1")]) (fmt [["{set.revision}"]]) Map.empty [] @?= ["r1"]
+      linesWith meta Map.empty (Map.fromList [(["values", "price"], "100")]) (fmt [["{set.values.price}"]]) Map.empty [] @?= ["100"]
       forM_ [("\"r1\"", "r1"), ("3", "3"), ("0.5", "0.5")] $ \(v, shown) -> do
         (heads, _) <- layoutHeads miniManifest (headsStyle "content = [\"{set.revision}\"]") [("a.gm", "@set revision = " <> v <> "\n\n" <> twoChapters)]
         Map.lookup 2 heads @?= Just [shown],
@@ -572,7 +573,8 @@ runningHeadTests =
     hiru = info 2 2 "二" "昼"
     yama = info 1 2 "第二章" "山"
     meta = Map.fromList [("title", "書名"), ("language", "ja")]
-    lines'' = runningHeadLinesWith (const (Nothing, Nothing)) meta Map.empty Map.empty
+    lines'' = linesWith meta Map.empty Map.empty
+    linesWith m projectVars vars content start = map (foldMap inlineText) . runningHeadLinesWith (const (Nothing, Nothing)) m projectVars vars content start
     heading l f p = RunningLines ([PartRef (RefHeading l f p) False] :| [])
     -- a format, read as style.toml reads it
     fmt ls = case traverse (fmap concat . traverse parseRunningFormat) ls of

@@ -1357,7 +1357,9 @@ staticBookDiagnostics selected project style styleSource overrides
             _ -> maybe True (`elem` ["tex", "math"]) lang
       _ -> False
     captionMath (A.Located _ node) = case node of
-      A.BlockCommand (A.Located _ "caption") args _ _ -> or [isMathInline i | A.Located _ (A.Positional (A.CommandArg i)) <- args]
+      A.BlockCommand (A.Located _ name) args _ _
+        -- a caption, and the short title of a heading (root ADR 0791)
+        | name `elem` ["caption", "toc-title"] -> or [isMathInline i | A.Located _ (A.Positional (A.CommandArg i)) <- args]
       _ -> False
     isMathInline (A.Located _ (A.MathInline _)) = True
     isMathInline (A.Located _ (A.TikzInline _ body _)) = tikzHasMath (map A.locValue body)
