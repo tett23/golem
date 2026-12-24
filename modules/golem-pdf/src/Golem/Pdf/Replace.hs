@@ -30,7 +30,7 @@ import Data.IntSet qualified as IntSet
 import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
@@ -139,7 +139,7 @@ replacePages base unordered plates = do
   pure
     Replaced
       { rdPdf = out,
-        rdPlates = ($ hexSha out) . snd <$> (plates >>= platesHash),
+        rdPlates = flip snd (hexSha out) <$> (plates >>= platesHash),
         rdPageCount = length (docPages doc),
         rdPages = reports,
         rdStructureRemoved = tagged doc,
@@ -248,7 +248,7 @@ checkPage doc source spots (Replacement n bytes m) = do
         Right (a, b) -> [MarksDiffer n a | a /= b]
       (intents, missing) = case (,) <$> intentProfile doc old <*> intentProfile other new of
         Left why -> ([SourceRefused n why], False)
-        Right (a, b) -> ([IntentDiffers n | isJust b, a /= b], b == Nothing)
+        Right (a, b) -> ([IntentDiffers n | isJust b, a /= b], isNothing b)
       refusals = boxes <> marks <> intents
   unless (null refusals) (Left refusals)
   pure (Taken n object old other new imported missing)
@@ -333,7 +333,7 @@ alone doc p = do
   let contents = joined : mapMaybe snd streams
   unless (all (isJust . contentOperations) contents) (Left "内容のストリームを解釈できません")
   -- a page that a resource names is not one of this PDF
-  let plain = mapObj (\k -> Map.lookup k renumber) (filter (/= ("Type", OName "Page")))
+  let plain = mapObj (`Map.lookup` renumber) (filter (/= ("Type", OName "Page")))
   pure (Alone (PdfObjects "1.6" (mapObj (`Map.lookup` renumber) id root : map (plain . fst) streams) ONull) contents)
   where
     objects = docObjects doc
@@ -367,7 +367,7 @@ usesRgb (Alone (PdfObjects _ objects _) contents) = any (any rgb . values) objec
       "RG" -> True
       "cs" -> args == ["/DeviceRGB"]
       "CS" -> args == ["/DeviceRGB"]
-      "BI" | [part] <- args, Just (dict, _) <- inlineImageParts part -> maybe False (any (== OName "DeviceRGB") . values) (lookup "ColorSpace" dict)
+      "BI" | [part] <- args, Just (dict, _) <- inlineImageParts part -> maybe False (elem (OName "DeviceRGB") . values) (lookup "ColorSpace" dict)
       _ -> False
 
 -- | Whether the resources of a page have a soft mask, an opacity below 1 or a blend mode other than Normal.
@@ -474,7 +474,7 @@ assemble doc newId taken = (IntMap.restrictKeys complete used, trailer, reports)
     top = maybe 0 fst (IntMap.lookupMax (docObjects doc))
     (_, placed) = foldl' (\(next, acc) t -> let (next', objects) = place next t in (next', acc <> objects)) (top + 1, []) taken
     replaced = IntMap.union (IntMap.fromList placed) (withInstance (docObjects doc))
-    present = \k -> if IntMap.member k replaced then Just k else Nothing
+    present k = if IntMap.member k replaced then Just k else Nothing
     complete = IntMap.map (mapObj present (if tagged doc then untagged else id)) replaced
     trailer =
       mapObj present id . ODict $

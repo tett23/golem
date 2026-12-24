@@ -31,7 +31,7 @@ pdfReplaceTests =
           (code, err) @?= (ExitSuccess, "")
           written <- BS.readFile (dir </> "out.pdf")
           assertBool "the page put in is there" ("%%EOF" `BS.isInfixOf` written)
-          sort <$> listDirectory dir >>= (@?= ["book.pdf", "fix.pdf", "out.pdf", "out.pdf.replaced.json"])
+          listDirectory dir >>= (@?= ["book.pdf", "fix.pdf", "out.pdf", "out.pdf.replaced.json"]) . sort
           forM_
             [ "差し替え: 1 ページ",
               "  2 ページめ ← fix.pdf の 1 ページめ（SHA-256: " <> hex (pdf 1 "fixed") <> "）",
@@ -118,7 +118,7 @@ pdfReplaceTests =
             inDirectory [("book.pdf", pdf 2 "base"), ("fix.pdf", pdf 1 "fixed")] $ \dir -> do
               (code, _, err) <- replace dir args
               (code, null err) @?= (ExitFailure 2, False)
-              sort <$> listDirectory dir >>= (@?= ["book.pdf", "fix.pdf"])
+              listDirectory dir >>= (@?= ["book.pdf", "fix.pdf"]) . sort
         | args <-
             [ ["book.pdf", "--output", "out.pdf"],
               ["book.pdf", "--page", "1=fix.pdf"],
@@ -143,7 +143,7 @@ refused name code extra args = testCase name $ inDirectory files $ \dir -> do
   (exit, out, err) <- replace dir args
   (exit, out) @?= (ExitFailure 1, "")
   assertBool err (code `isInfixOf` err)
-  sort <$> listDirectory dir >>= (@?= sort (map fst files))
+  listDirectory dir >>= (@?= sort (map fst files)) . sort
   forM_ files $ \(path, bytes) -> BS.readFile (dir </> path) >>= (@?= bytes)
   where
     files = [("book.pdf", pdf 2 "base"), ("fix.pdf", pdf 1 "fixed")] <> extra

@@ -9,7 +9,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.List (isInfixOf, sortOn)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -139,7 +139,7 @@ pagesOf pdf = case at objects "/Kids" (at objects "/Pages" (catalogOf pdf object
 
 -- | The streams the content and the resources of a page reach, with their dictionaries.
 streamsOf :: ByteString -> Int -> [(PdfValue, ByteString)]
-streamsOf pdf i = [(ordered v, s) | n <- reached [] (concatMap refs [v | Just v <- [entry "/Contents" page, entry "/Resources" page]]), Just (v, Just s) <- [Map.lookup n objects]]
+streamsOf pdf i = [(ordered v, s) | n <- reached [] (concatMap refs (catMaybes [entry "/Contents" page, entry "/Resources" page])), Just (v, Just s) <- [Map.lookup n objects]]
   where
     objects = pdfIndirect pdf
     page = snd (pagesOf pdf !! (i - 1))
