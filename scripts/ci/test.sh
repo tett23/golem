@@ -9189,6 +9189,43 @@ else
   ng "root ADR 0771 I4: two PDFs beside plates.json and job.json"
 fi
 
+# root ADR 0799 A1, A2: scripts/samples/pdf-replace.sh ends with 1 when shem
+# draws a page replaced by itself otherwise, and when shem rip rejects the
+# PDF with a page replaced. A fake golem copies the PDF; the plates.json it
+# writes is what the fake shem rip looks for.
+R799=$WORK/r799
+mkdir -p "$R799/rip"
+cat >"$R799/golem" <<'SH'
+#!/bin/sh
+[ "$1 $2 $4 $6 $8" = "pdf replace --page --output --plates" ] || exit 2
+cp "$3" "$7" && echo new >"$(dirname "$7")/plates.json"
+SH
+cat >"$R799/shem" <<'SH'
+#!/bin/sh
+case $1 in
+  render) mkdir "$5" && echo page >"$5/page-0001.png" ;;
+  diff) [ "${FAKE:-}" != diff ] ;;
+  rip) [ "${FAKE:-}" != rip ] && [ "$(cat "$4")" = new ] ;;
+  *) exit 2 ;;
+esac
+SH
+chmod +x "$R799/golem" "$R799/shem"
+echo pdf >"$R799/rip/book.pdf"
+echo old >"$R799/rip/plates.json"
+echo job >"$R799/rip/job.json"
+: >"$WORK/in"
+run env GOLEM="$R799/golem" SHEM="$R799/shem" sh "$HERE/../samples/pdf-replace.sh" "$R799/rip"
+expect "root ADR 0799 A1, A2: both hold" 0 "pdf-replace: A1: 1 pages, no difference
+pdf-replace: A2: shem rip accepts it with the new plates.json"
+for fake in diff:A1 rip:A2; do
+  run env FAKE="${fake%:*}" GOLEM="$R799/golem" SHEM="$R799/shem" sh "$HERE/../samples/pdf-replace.sh" "$R799/rip"
+  if [ "$CODE" = 1 ] && grep -q "^pdf-replace: root ADR 0799 ${fake#*:}: " "$WORK/err"; then
+    ok
+  else
+    ng "root ADR 0799 ${fake#*:}: a failure of shem ${fake%:*} ends the script with 1"
+  fi
+done
+
 # ---------------------------------------------------------------- root ADR 0781
 # The release prepares what ci.yml prepares (I4), and the weekly run of
 # release.yml neither calls ci.yml nor writes notes (I6).

@@ -11,7 +11,8 @@ name: Samples nightly
 # (ci-failure.yml, root ADR 0706); the paths of the books that failed are in
 # the summary of the run, and the zip of the others is its artifact. On the
 # same days, the job rip-inputs puts the RIP inputs of samples/ through
-# shem rip (root ADR 0771).
+# shem rip (root ADR 0771), and has shem read one of them after golem pdf
+# replace replaced a page of it (root ADR 0799).
 on:
   schedule:
     - cron: "47 19 * * *"
@@ -115,3 +116,25 @@ jobs:
       - name: "root ADR 0771 I1, I3: shem rip accepts every RIP input of samples/"
         if: steps.needed.outputs.run == 'true'
         run: sh scripts/samples/rip-inputs.sh
+      # the golem that the job books takes
+      - name: The golem of the last successful ci.yml of main (root ADR 0234)
+        if: steps.needed.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          RUN=
+          for id in $(gh run list --workflow ci.yml --branch main --event push --status success --limit 30 --json databaseId --jq '.[].databaseId'); do
+            names=" $(gh api "repos/$GH_REPO/actions/runs/$id/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired | not) | .name] | join(" ")') "
+            case "$names" in *" golem-linux-x86_64 "*) RUN=$id; break ;; esac
+          done
+          test -n "$RUN" || { echo "no successful run of ci.yml on main has golem-linux-x86_64" >&2; exit 1; }
+          echo "ci.yml run $RUN, commit $(gh run view "$RUN" --json headSha --jq .headSha)" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh run download "$RUN" -n golem-linux-x86_64 -D "$RUNNER_TEMP/ci/golem-linux-x86_64"
+      - name: "root ADR 0799 A1, A2: shem diff and shem rip after golem pdf replace"
+        if: steps.needed.outputs.run == 'true'
+        run: |
+          GOLEM=$(find "$RUNNER_TEMP/ci/golem-linux-x86_64" -type f -name golem | head -n 1)
+          test -n "$GOLEM"
+          chmod +x "$GOLEM"
+          GOLEM=$GOLEM sh scripts/samples/pdf-replace.sh
