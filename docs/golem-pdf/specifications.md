@@ -298,6 +298,14 @@ golem-pdf のテストの `X4ExpectationsSpec` は、実装のある行が期待
 BleedBox の辺も同じ丸めで書くので、sp で BleedBox に接するだけの線は、丸めた後も BleedBox の内部に入らない。
 テストは、書いた PDF のバイトから BleedBox と Separation `/All` で塗った矩形を読んで、このことを確かめる。
 
+折りトンボの線は `foldRules` が作る（[root ADR 0797](../adr/0797-draw-fold-marks-from-panel-widths.md)）。
+結果は `markRules` と同じく、仕上がりの左下を原点とする座標の矩形である。
+折りの位置は `Folds`（golem-geometry の `Golem.Geometry.Folds`）で受け取り、縦の折りは左端から、横の折りは下端からの距離とする。
+線の形は `FoldShape` の、破線かどうか、長さ、太さで決まる。
+線が MediaBox に収まらない折りには、矩形を作らない。
+`framePageWith` は、形を受け取ったときだけ、折りの矩形をトンボの矩形の後に続けて、同じ `RegistrationRules` に入れる。
+`foldCollides` は、折りの線が、センタートンボの縁に直角の線を除くトンボの線に重なるかを判定する。
+
 グリフの符号（`Tj` の `<...>` と `ToUnicode` の CMap の `beginbfchar` の左の値）は、大文字の 16 進 4 桁で書く。
 xref の表の各行のオフセットは、0 で左から埋めた 10 桁の 10 進で書く。
 どちらも `Text.Printf` を使わず、`Golem.Pdf.Number` の `hex4` と `decimal10` が `Builder` で直接に書く。

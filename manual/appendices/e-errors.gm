@@ -955,8 +955,8 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 = [strong: G03017 [code: 未知の判型です: …]] など
   [code: \[page\]] の [code: size] が違います。
   表の名前を書くか、[code: { width = "148mm", height = "210mm" }] のように幅と高さで書いてください。
-= [strong: G03152 [code: 判型の width と height はどちらも必須です]]
-  [code: size] の幅と高さを両方書いてください。
+= [strong: G03152 [code: 判型には height と、width か panels のどちらか一方を書きます。…]] など
+  [code: size] の幅（[code: width] か [code: panels]）と高さを両方書いてください。
 = [strong: G03153 [code: 判型の幅と高さは 0 より大きい寸法です]] など
   判型の寸法は、[code: zw] でない単位で、0 より大きい値を書いてください。
 = [strong: G03142 [code: … には…を書きます（…が書かれています）]]
@@ -1373,6 +1373,10 @@ PDF を組むときに出るエラーです。
   [code: caption-position=side] の図版で、画像の横に残る長さが、キャプションの文字の 4 字に足りません。
   キャプションは画像の下（縦組みでは左）に置きます。
   [code: width] で画像を小さくするか、[code: caption-gap] を小さくしてください。横に置かなくてよいなら [code: caption-position] を [code: below] か [code: above] にしてください。
+= [strong: G07173 折りトンボに、刷り上がりを壊しうる指定があります]（警告）
+  折りの位置が紙の外にある、二つの折りが 1mm より近い、面の境に折りが無い、線がほかのトンボと重なる、といった指定があります。
+  PDF は書き出します。
+  メッセージの示す [code: \[page\]] の [code: folds] か [code: fold-marks] を、印刷所に伝えたい位置と線に直してください。
 
 @nonumber
 ## フォントと色のファイル
