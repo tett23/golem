@@ -305,7 +305,10 @@ embedTests =
       testCase "root ADR 0739 I1: Emet style constructors map only to style-ref without raw layout data" $ do
         let src =
               T.unlines
-                [ "pub mkChar :: String -> List Inline",
+                [ "pub mkIndex :: String -> List Inline",
+                  "mkIndex s = [IndexMark [[Upright s], List.concat [inline::text s, inline::style :em (inline::text s)]] [s, s] IndexPoint]",
+                  "",
+                  "pub mkChar :: String -> List Inline",
                   "mkChar s = inline::style :em (inline::text s)",
                   "",
                   "pub mkPara :: String -> List Block",
@@ -337,6 +340,10 @@ embedTests =
                 case raw of
                   Right (val, _, _) -> pure (decodeBlocksValue emptyCarried zeroSpan val)
                   Left err -> assertFailure ("call " <> T.unpack fn <> " failed: " <> show err)
+          -- root ADR 0789 I7: round-trip marked-up terms
+          callInlines "mkIndex" >>= \case
+            Right [D.IndexMark _ (D.IndexEntry [[D.Upright _ "x"], [D.Text _ "x", D.CharStyle _ "em" [D.Text _ "x"]]] ["x", "x"] D.IndexPoint)] -> pure ()
+            other -> assertFailure ("unexpected mkIndex: " <> show other)
           callInlines "mkChar" >>= \case
             Right [D.CharStyle _ "em" [D.Text _ "x"]] -> pure ()
             other -> assertFailure ("unexpected mkChar: " <> show other)

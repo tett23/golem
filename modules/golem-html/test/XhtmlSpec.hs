@@ -11,7 +11,7 @@ import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble (AssembleConfig (..), Book (..), HeadingInfo (..), IndexGroup (..), IndexLocator (..), IndexSection (..), LabelTarget (..), NoteChannelKind (..), NoteCitationContext (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
+import Golem.Assemble (AssembleConfig (..), Book (..), HeadingInfo (..), IndexGroup (..), IndexLocator (..), IndexSection (..), IndexTerm (..), LabelTarget (..), NoteChannelKind (..), NoteCitationContext (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.FigureWidth (FigureWidth (..))
@@ -1010,13 +1010,13 @@ tests =
           bodyA cfg0 (bookOf [para 0 [Resolved (at 1) RefNumber "missing" [txt "1"]]]) @?= "<p>1</p>\n"
       ],
     testCase "an index mark is an empty span with an id from its position" $
-      bodyA cfg0 (bookOf [para 0 [txt "組版", IndexMark (at 7) (IndexEntry ["組版"] ["くみはん"] IndexPoint)]]) @?= "<p>組版<span id=\"i-0-7\"></span></p>\n",
+      bodyA cfg0 (bookOf [para 0 [txt "組版", IndexMark (at 7) (IndexEntry [[txt "組版"]] ["くみはん"] IndexPoint)]]) @?= "<p>組版<span id=\"i-0-7\"></span></p>\n",
     testCase "I7: the index links each location by its order; without headings as before" $
-      let book = (bookOf [Block (at 0) Nothing Nothing (ChannelOutput IndexOutput)]) {bookIndexes = [((fidA, at 0), [IndexSection "か" [IndexGroup ["組版", "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (fidA, at 7), AtMark (fidA, at 20)] []]])]}
+      let book = (bookOf [Block (at 0) Nothing Nothing (ChannelOutput IndexOutput)]) {bookIndexes = [((fidA, at 0), [IndexSection "か" [IndexGroup [indexTerm "組版", indexTerm "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (fidA, at 7), AtMark (fidA, at 20)] []]])]}
        in bodyA cfg0 {hcIndexSectionHeadings = False} book @?= "<section class=\"index\">\n<ul>\n<li>組版 / 和文組版 <a href=\"#i-0-7\">1</a>, <a href=\"#i-0-20\">2</a></li>\n</ul>\n</section>\n",
     testCase "the index: a heading and a list for each section, a range of two links, a reference not linked (docs/adr/0265)" $ do
-      let g1 = IndexGroup ["組版"] ["くみはん"] [Between (fidA, at 7) (fidA, at 20), AtMark (fidA, at 30)] [(SeeAuto, ["印刷"])]
-          g2 = IndexGroup ["タイプセッティング"] ["たいぷせってぃんぐ"] [] [(SeeAuto, ["組版"])]
+      let g1 = IndexGroup [indexTerm "組版"] ["くみはん"] [Between (fidA, at 7) (fidA, at 20), AtMark (fidA, at 30)] [(SeeAuto, [indexTerm "印刷"])]
+          g2 = IndexGroup [indexTerm "タイプセッティング"] ["たいぷせってぃんぐ"] [] [(SeeAuto, [indexTerm "組版"])]
           book = (bookOf [Block (at 0) Nothing Nothing (ChannelOutput IndexOutput)]) {bookIndexes = [((fidA, at 0), [IndexSection "か" [g1], IndexSection "た" [g2]])]}
           e1 = "<li>組版 <a href=\"#i-0-7\">1</a>–<a href=\"#i-0-20\">2</a>, <a href=\"#i-0-30\">3</a>（印刷をも見よ）</li>\n"
           e2 = "<li>タイプセッティング（組版を見よ）</li>\n"
@@ -1866,3 +1866,7 @@ emojiTests =
       (before, rest)
         | T.null rest -> before
         | otherwise -> before <> stripTags (T.drop 1 (T.dropWhile (/= '>') rest))
+
+-- | A term of an index without markup (root ADR 0789).
+indexTerm :: Text -> IndexTerm
+indexTerm t = IndexTerm t [txt t]

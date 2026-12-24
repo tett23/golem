@@ -32,7 +32,7 @@ import Data.IntMap.Strict qualified as IntMap
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Golem.Doc.Cbor (inlinesTerm, termInlinesE)
-import Golem.Doc.IR (CellSpan (..), IndexEntry (..), IndexKind (..), Inline, MathExpr (..), RubyOptions (..), RubySize (..))
+import Golem.Doc.IR (CellSpan (..), Inline, MathExpr (..), RubyOptions (..), RubySize (..))
 import Golem.Layout.Japanese (Anchor (..))
 import Golem.Layout.KnuthPlass (AdjustOrder (..), BoxContent (..), GlueKind (..), Hyphen (..), Item (..), Leaf (..), Line (..), MarkBox (..), MarkNumber (..), MathBox (..), NoteChannel (..))
 import Golem.Layout.Look (AxisSetting (..), BoxSource, Decoration (..), InlineGlyph (..), Kerning (..), LinkDest (..), LinkTarget (..), Look (..), NoteId (..), Synthetic (..))
@@ -50,7 +50,7 @@ import System.FilePath ((</>))
 import Prelude hiding (getLine)
 
 flowMagic :: ByteString
-flowMagic = "GOLEM_GALLEY_FLOW_V3"
+flowMagic = "GOLEM_GALLEY_FLOW_V4"
 
 type TableResult = Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 
@@ -729,7 +729,7 @@ putAnchor = \case
   AnchorNote i n sp body -> putWord8 0 >> putInt i >> putInt n >> putSrcSpan sp >> putList putInlines body
   AnchorSidenote i n sp body -> putWord8 1 >> putInt i >> putInt n >> putSrcSpan sp >> putList putInlines body
   AnchorPageRef i t -> putWord8 2 >> putInt i >> putText t
-  AnchorIndex i sp ie -> putWord8 3 >> putInt i >> putSrcSpan sp >> putIndexEntry ie
+  AnchorIndex i sp -> putWord8 3 >> putInt i >> putSrcSpan sp
 
 getAnchor :: Get Anchor
 getAnchor =
@@ -737,30 +737,8 @@ getAnchor =
     0 -> AnchorNote <$> getInt <*> getInt <*> getSrcSpan <*> getList getInlines
     1 -> AnchorSidenote <$> getInt <*> getInt <*> getSrcSpan <*> getList getInlines
     2 -> AnchorPageRef <$> getInt <*> getText
-    3 -> AnchorIndex <$> getInt <*> getSrcSpan <*> getIndexEntry
+    3 -> AnchorIndex <$> getInt <*> getSrcSpan
     _ -> fail "invalid Anchor"
-
-putIndexEntry :: IndexEntry -> Put
-putIndexEntry (IndexEntry ts rs k) = putList putText ts >> putList putText rs >> putIndexKind k
-
-getIndexEntry :: Get IndexEntry
-getIndexEntry = IndexEntry <$> getList getText <*> getList getText <*> getIndexKind
-
-putIndexKind :: IndexKind -> Put
-putIndexKind = \case
-  IndexPoint -> putWord8 0
-  IndexRangeBegin -> putWord8 1
-  IndexRangeEnd -> putWord8 2
-  IndexSee sk ts -> putWord8 3 >> putEnum' sk >> putList putText ts
-
-getIndexKind :: Get IndexKind
-getIndexKind =
-  getWord8 >>= \case
-    0 -> pure IndexPoint
-    1 -> pure IndexRangeBegin
-    2 -> pure IndexRangeEnd
-    3 -> IndexSee <$> getEnum' <*> getList getText
-    _ -> fail "invalid IndexKind"
 
 putTableResult :: TableResult -> Put
 putTableResult = \case

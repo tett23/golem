@@ -11,6 +11,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Assemble.Collation
+import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.IR
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax
@@ -38,11 +39,11 @@ sited ds = [(c, spanStart (diagSpan d)) | d <- ds, let DiagnosticCode c = diagCo
 
 -- | A mark of one level at a place.
 mark :: Int -> Text -> Text -> IndexKind -> Inline
-mark s t r = IndexMark (sp s) . IndexEntry [t] [r]
+mark s t r = IndexMark (sp s) . IndexEntry [[Text (sp s) t]] [r]
 
 -- | A mark of two levels at a place.
 mark2 :: Int -> (Text, Text) -> (Text, Text) -> IndexKind -> Inline
-mark2 s (t, sub) (r, rsub) = IndexMark (sp s) . IndexEntry [t, sub] [r, rsub]
+mark2 s (t, sub) (r, rsub) = IndexMark (sp s) . IndexEntry [[Text (sp s) t], [Text (sp s) sub]] [r, rsub]
 
 -- | One file of the marks, one paragraph each, and @index after them at 1000.
 bookOf :: [Inline] -> (Book, [Diagnostic])
@@ -57,6 +58,10 @@ docsOf ms = [Document (FileId 1) ([Block (spanOf m) Nothing Nothing (Paragraph N
 
 sectionsOf :: Book -> [IndexSection]
 sectionsOf = concatMap snd . bookIndexes
+
+-- | The references of terms without markup as the text they are.
+references :: Bool -> [(SeeKind, [Text])] -> Text
+references hasPages refs = foldMap inlineText (indexReferences hasPages [(k, [IndexTerm t [Text (sp 0) t] | t <- ts]) | (k, ts) <- refs])
 
 groupsOf :: Book -> [IndexGroup]
 groupsOf = concatMap isGroups . sectionsOf
@@ -112,7 +117,7 @@ tests =
   testGroup
     "the ranges, the references and the headings of the index (docs/adr/0265)"
     [ testCase "root ADR 0482 I5: ruby index marks keep the existing uncollected scope" $ do
-        let docs = docsOf [Ruby (sp 0) () (RubyAnnotation [IndexMark (sp 1) (IndexEntry ["語"] ["じ"] IndexPoint)] "じ" Nothing defaultRubyOptions)]
+        let docs = docsOf [Ruby (sp 0) () (RubyAnnotation [IndexMark (sp 1) (IndexEntry [[Text (sp 1) "語"]] ["じ"] IndexPoint)] "じ" Nothing defaultRubyOptions)]
             (book, ds) = assemble cfg noEval docs
         codes ds @?= []
         indexGroups docs @?= []
@@ -157,18 +162,18 @@ tests =
       testCase "I5: an automatic reference reads を見よ only for an entry without pages" $ do
         let (book, ds) = bookOf [mark 0 "組版" "くみはん" IndexPoint, mark 1 "タイプセッティング" "たいぷせってぃんぐ" (IndexSee SeeAuto ["組版"]), mark 2 "印刷" "いんさつ" IndexPoint, mark 3 "組版" "くみはん" (IndexSee SeeAuto ["印刷"])]
         ds @?= []
-        [(igTerms g, null (igLocators g), indexReferences (not (null (igLocators g))) (igSee g)) | g <- groupsOf book]
+        [(map itText (igTerms g), null (igLocators g), references (not (null (igLocators g))) [(k, map itText ts) | (k, ts) <- igSee g]) | g <- groupsOf book]
           @?= [ (["印刷"], False, ""),
                 (["組版"], False, "（印刷をも見よ）"),
                 (["タイプセッティング"], True, "（組版を見よ）")
               ],
       testCase "I5: the explicit kinds keep their form; を見よ before をも見よ; the targets in collation order, each once" $ do
-        indexReferences True [(SeeOnly, ["組版"])] @?= "（組版を見よ）"
-        indexReferences False [(SeeAlso, ["組版"])] @?= "（組版をも見よ）"
-        indexReferences False [(SeeAlso, ["印刷"]), (SeeOnly, ["組版"]), (SeeAuto, ["版面"])] @?= "（組版、版面を見よ）（印刷をも見よ）"
-        indexReferences True [(SeeAuto, ["組版", "和文組版"])] @?= "（組版：和文組版をも見よ）"
+        references True [(SeeOnly, ["組版"])] @?= "（組版を見よ）"
+        references False [(SeeAlso, ["組版"])] @?= "（組版をも見よ）"
+        references False [(SeeAlso, ["印刷"]), (SeeOnly, ["組版"]), (SeeAuto, ["版面"])] @?= "（組版、版面を見よ）（印刷をも見よ）"
+        references True [(SeeAuto, ["組版", "和文組版"])] @?= "（組版：和文組版をも見よ）"
         let (book, _) = bookOf [mark 0 "組版" "くみはん" IndexPoint, mark 1 "印刷" "いんさつ" IndexPoint, mark 2 "語" "ご" (IndexSee SeeAuto ["組版"]), mark 3 "語" "ご" (IndexSee SeeAuto ["印刷"]), mark 4 "語" "ご" (IndexSee SeeAuto ["組版"])]
-        [igSee g | g <- groupsOf book, igTerms g == ["語"]] @?= [[(SeeAuto, ["印刷"]), (SeeAuto, ["組版"])]],
+        [[(k, map itText ts) | (k, ts) <- igSee g] | g <- groupsOf book, map itText (igTerms g) == ["語"]] @?= [[(SeeAuto, ["印刷"]), (SeeAuto, ["組版"])]],
       testCase "I6: G04101 at each reference to terms no entry of the list has; readings are not compared" $ do
         sited (snd (bookOf [mark 0 "組版" "くみはん" IndexPoint, mark 1 "語" "ご" (IndexSee SeeAuto ["印刷"]), mark 2 "語" "ご" (IndexSee SeeAuto ["組版"])])) @?= [("G04101", 1)]
         codes (snd (bookOf [mark 0 "組版" "そばん" IndexPoint, mark 1 "語" "ご" (IndexSee SeeAuto ["組版"])])) @?= []
@@ -189,5 +194,5 @@ tests =
       testCase "a reference makes no page and keeps its entry; ranges in the order of their begins" $ do
         let (book, ds) = bookOf [mark 0 "組版" "くみはん" IndexRangeBegin, mark 1 "組版" "くみはん" IndexPoint, mark 2 "組版" "くみはん" IndexRangeEnd, mark 3 "印刷" "いんさつ" (IndexSee SeeAuto ["組版"])]
         ds @?= []
-        [(igTerms g, igLocators g) | g <- groupsOf book] @?= [(["印刷"], []), (["組版"], [Between (at 0) (at 2), AtMark (at 1)])]
+        [(map itText (igTerms g), igLocators g) | g <- groupsOf book] @?= [(["印刷"], []), (["組版"], [Between (at 0) (at 2), AtMark (at 1)])]
     ]

@@ -35,6 +35,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble
 import Golem.Assemble.ListMarkers (listNumberDiagnostics)
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (citationCount)
 import Golem.Doc.IR
@@ -162,7 +163,7 @@ layoutFigures cacheDir inp geom fonts resolutions digests tikzMap figures = do
   -- the names of the marks for G07021: the terms of the index, the bodies of the entries of channels (golem-doc ADR 0007)
   let terms =
         Map.fromList
-          ( [(sp, T.intercalate " / " (igTerms g)) | g <- indexGroups (bookDocs (piBook inp)), l <- igLocators g, (_, sp) <- locatorMarks l]
+          ( [(sp, T.intercalate " / " (map itText (igTerms g))) | g <- indexGroups (bookDocs (piBook inp)), l <- igLocators g, (_, sp) <- locatorMarks l]
               <> [(sp, T.concat (map inlineText (ceBody e))) | (_, _, es) <- bookChannels (piBook inp), e <- es, (_, sp) <- ceLocations e]
               -- the labels of the notes, whose pages are those of their marks (root ADR 0422)
               <> Map.toList (noteLabelSpans (piBook inp))

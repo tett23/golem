@@ -283,6 +283,8 @@ bookFontFallbacks book = blocks (concatMap docBlocks (bookDocs book))
       Link _ _ xs -> concatMap inline xs
       Resolved _ _ _ xs -> concatMap inline xs
       Distribute _ _ xs -> concatMap inline xs
+      -- the terms the index shows (root ADR 0789)
+      IndexMark _ e -> concatMap (concatMap inline) (ieTerms e)
       Kenten _ _ xs -> concatMap inline xs
       Ruby _ _ ruby -> concatMap inline (raBase ruby)
       Note _ _ _ bs -> blocks bs
@@ -348,6 +350,7 @@ bookFontControls book =
       Resolved _ _ _ xs -> children outer xs
       Distribute _ _ xs -> children outer xs
       Boxed _ _ xs -> children outer xs
+      IndexMark _ e -> children [] (concat (ieTerms e))
       Kenten _ _ xs -> children outer xs
       Ruby _ _ ruby -> children outer (raBase ruby)
       Note _ _ _ bs -> blocks bs
@@ -489,6 +492,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       Resolved _ _ _ xs -> any (inlineHas st) xs
       Distribute _ _ xs -> any (inlineHas st) xs
       Boxed _ _ xs -> any (inlineHas st) xs
+      IndexMark _ e -> any (any (inlineHas st)) (ieTerms e)
       Ruby _ _ a -> any (inlineHas st) (raBase a)
       _ -> False
 
@@ -628,6 +632,7 @@ bookHasMath book = or [any blockHas bs | Document _ bs <- bookDocs book]
       Resolved _ _ _ xs -> any inlineHas xs
       Distribute _ _ xs -> any inlineHas xs
       Boxed _ _ xs -> any inlineHas xs
+      IndexMark _ e -> any (any inlineHas) (ieTerms e)
       Ruby _ _ a -> any inlineHas (raBase a)
       _ -> False
 
@@ -783,6 +788,7 @@ kentenRubyNotices book =
       Resolved _ _ _ xs -> concatMap (sites inKenten) xs
       Distribute _ _ xs -> concatMap (sites inKenten) xs
       Boxed _ _ xs -> concatMap (sites inKenten) xs
+      IndexMark _ e -> concatMap (sites False) (concat (ieTerms e))
       Note _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
       Sidenote _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
       Endnote _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))

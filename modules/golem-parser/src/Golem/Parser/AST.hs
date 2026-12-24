@@ -17,6 +17,7 @@ module Golem.Parser.AST
     Argument (..),
     ArgValue (..),
     captionInlines,
+    writtenArgument,
     contentVariableName,
     variableReference,
     Expr (..),
@@ -34,6 +35,7 @@ import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Syntax.Diagnostic (Diagnostic)
 import Golem.Syntax.Span
 import Numeric.Natural (Natural)
 
@@ -110,7 +112,19 @@ data ArgValue
   | CommandArg (Located Inline)
   | -- | the text of caption= of a tikz fence after @math, read as that of @caption (root ADR 0782, root ADR 0784)
     CaptionArg [Located Inline]
+  | {- | a word or a string literal that the built-in command of its name
+    reads as text of the source (root ADR 0789): the value as written, for
+    a command of a plugin or a function in its place, its inlines, and
+    what is wrong in them. A value without markup stays as it is written.
+    -}
+    ProseArg ArgValue [Located Inline] [Diagnostic]
   deriving stock (Eq, Show)
+
+-- | An argument with the value of a 'ProseArg' as it is written.
+writtenArgument :: Argument -> Argument
+writtenArgument = \case
+  Keyword key (ProseArg value _ _) -> Keyword key value
+  other -> other
 
 {- | The arguments of @caption as inlines (golem-driver ADR 0023): words
 and strings are text, commands and expressions are themselves, a space
@@ -129,6 +143,7 @@ captionInlines args = concat (zipWith (\prev a -> [space a | Just p <- [prev], s
       StringLit t -> [Located asp (Text t)]
       CommandArg i -> [i]
       CaptionArg is -> is
+      ProseArg _ is _ -> is
       ExprArg e -> [Located asp (Expr e)]
 
 -- | The single, unquoted name of a content declaration (root ADR 0531).
@@ -257,4 +272,5 @@ plainEscapesIn p (File fid bs) = File fid (map (fmap block) bs)
     value = \case
       CommandArg i -> CommandArg (fmap inline i)
       CaptionArg is -> CaptionArg (inlines is)
+      ProseArg v is ds -> ProseArg v (inlines is) ds
       other -> other

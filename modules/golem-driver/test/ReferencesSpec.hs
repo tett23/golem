@@ -91,25 +91,25 @@ indexTests =
       let sp i = mkSpan (FileId 0) i (i + 1)
           pages = Map.map plainLabel (Map.fromList [(sp 1, 3), (sp 2, 3), (sp 3, 10), (sp 4, 12)])
           groups =
-            [ IndexGroup ["組版"] ["くみはん"] [AtMark (FileId 0, sp 1), AtMark (FileId 0, sp 2)] [],
-              IndexGroup ["組版", "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (FileId 0, sp 3)] [],
-              IndexGroup ["和文"] ["わぶん"] [AtMark (FileId 0, sp 4)] []
+            [ IndexGroup [indexTerm "組版"] ["くみはん"] [AtMark (FileId 0, sp 1), AtMark (FileId 0, sp 2)] [],
+              IndexGroup [indexTerm "組版", indexTerm "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (FileId 0, sp 3)] [],
+              IndexGroup [indexTerm "和文"] ["わぶん"] [AtMark (FileId 0, sp 4)] []
             ]
       map (rendered . indexLineInlines) (indexLines False False (`Map.lookup` pages) [IndexSection "" groups]) @?= ["組版　3", "　和文組版　10", "和文　12"],
     testCase "a sub-entry without its main entry gets a main line without pages" $ do
       let sp i = mkSpan (FileId 0) i (i + 1)
-      map (rendered . indexLineInlines) (indexLines False False (const (Just (plainLabel 5))) [IndexSection "" [IndexGroup ["組版", "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (FileId 0, sp 1)] []]]) @?= ["組版", "　和文組版　5"],
+      map (rendered . indexLineInlines) (indexLines False False (const (Just (plainLabel 5))) [IndexSection "" [IndexGroup [indexTerm "組版", indexTerm "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (FileId 0, sp 1)] []]]) @?= ["組版", "　和文組版　5"],
     testCase "two sub-entries share one main line" $ do
       let sp i = mkSpan (FileId 0) i (i + 1)
           groups =
-            [ IndexGroup ["組版", "欧文組版"] ["くみはん", "おうぶんくみはん"] [AtMark (FileId 0, sp 1)] [],
-              IndexGroup ["組版", "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (FileId 0, sp 2)] []
+            [ IndexGroup [indexTerm "組版", indexTerm "欧文組版"] ["くみはん", "おうぶんくみはん"] [AtMark (FileId 0, sp 1)] [],
+              IndexGroup [indexTerm "組版", indexTerm "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (FileId 0, sp 2)] []
             ]
       map (rendered . indexLineInlines) (indexLines False False (const (Just (plainLabel 5))) [IndexSection "" groups]) @?= ["組版", "　欧文組版　5", "　和文組版　5"],
     testCase "vertical index pages are numbers separated by 、" $ do
       let sp i = mkSpan (FileId 0) i (i + 1)
           pages = Map.map plainLabel (Map.fromList [(sp 1, 3), (sp 2, 12)])
-      case indexLines True False (`Map.lookup` pages) [IndexSection "" [IndexGroup ["組版"] ["くみはん"] [AtMark (FileId 0, sp 2), AtMark (FileId 0, sp 1)] []]] of
+      case indexLines True False (`Map.lookup` pages) [IndexSection "" [IndexGroup [indexTerm "組版"] ["くみはん"] [AtMark (FileId 0, sp 2), AtMark (FileId 0, sp 1)] []]] of
         [IndexEntryLine l] -> do
           numbersIn l @?= [3, 12]
           rendered l @?= "組版　3、12"

@@ -11,10 +11,10 @@ import Data.List (sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
-import Golem.Assemble (inlineText)
 import Golem.Assemble.BibliographyRecords
 import Golem.Assemble.BibliographySort (authorSortKey)
 import Golem.Assemble.CitationFormats (joinBibliographyCitations)
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (CslDate (..), CslName (..))
 import Golem.Bibliography.Csl (CslPerson (..), CslRecord, recordDate, recordNames)
 import Golem.Bibliography.Names qualified as Names

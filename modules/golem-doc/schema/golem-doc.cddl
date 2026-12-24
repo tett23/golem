@@ -91,7 +91,7 @@ inline-no-ruby =
   / [9, span, rational, number-style / null]          ; number
   / [10, span, ref-kind, label: tstr]              ; reference
   / [11, span, expr]                               ; deferred expression (S1)
-  / [14, span, terms: [1*2 tstr], readings: [1*2 tstr], kind: index-kind] ; index mark (docs/adr/0265)
+  / [14, span, terms: [1*2 inlines], readings: [1*2 tstr], kind: index-kind] ; index mark (docs/adr/0265, root ADR 0789)
   / [16, span, tstr]                               ; proofreading comment
   / [17, span]                                     ; line break
   / [18, span, zw: [uint64, 1..9223372036854775807] / null, sp: uint64 / null] ; aki: zw or sp, exactly one (docs/adr ADR 0019)

@@ -273,7 +273,7 @@ inlineT rt = \case
   Sidenote s n lbl bs -> tagged 24 ([spanT s, int n, list blockT bs] <> maybe [] (pure . text) lbl)
   -- an endnote (root ADR 0412)
   Endnote s n lbl bs -> tagged 26 ([spanT s, int n, list blockT bs] <> maybe [] (pure . text) lbl)
-  IndexMark s (IndexEntry ts rs k) -> tagged 14 [spanT s, list text ts, list text rs, indexKindT k]
+  IndexMark s (IndexEntry ts rs k) -> tagged 14 [spanT s, TList (map sub ts), list text rs, indexKindT k]
   -- 15 is retired: a citation is its items (docs/adr/0266)
   Cite s is -> tagged 25 [spanT s, list citeItemT is]
   ProofComment s t -> tagged 16 [spanT s, text t]
@@ -806,7 +806,7 @@ termInline rd t =
         (23, n : x : l) | length l <= 1 -> Note s <$> asIntI n <*> traverse asText (listToMaybe l) <*> (asList x >>= traverse termBlock)
         (24, n : x : l) | length l <= 1 -> Sidenote s <$> asIntI n <*> traverse asText (listToMaybe l) <*> (asList x >>= traverse termBlock)
         (26, n : x : l) | length l <= 1 -> Endnote s <$> asIntI n <*> traverse asText (listToMaybe l) <*> (asList x >>= traverse termBlock)
-        (14, [ts, rs, k]) -> (\a b c -> IndexMark s (IndexEntry a b c)) <$> (asList ts >>= traverse asText) <*> (asList rs >>= traverse asText) <*> termIndexKind k
+        (14, [ts, rs, k]) -> (\a b c -> IndexMark s (IndexEntry a b c)) <$> (asList ts >>= traverse sub) <*> (asList rs >>= traverse asText) <*> termIndexKind k
         -- 15 is retired (docs/adr/0266)
         (25, [x]) -> Cite s <$> (asList x >>= traverse (termCiteItem sub))
         (16, [x]) -> ProofComment s <$> asText x

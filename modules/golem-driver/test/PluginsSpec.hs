@@ -11,7 +11,8 @@ import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
-import Golem.Assemble (Book (..), inlineText)
+import Golem.Assemble (Book (..))
+import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Doc.IR (Alignment (..), Block (..), BlockBody (..), Document (..), Inline, InlineF (..), ListItem (..), RubyAnnotation (..), Table (..), TcyContent (..), plainTable)
 import Golem.Driver

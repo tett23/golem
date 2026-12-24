@@ -14,6 +14,7 @@ module Golem.Doc.Made
     pictureKey,
     inlineTexts,
     traverseInlineSpans,
+    withoutPlaces,
     withoutOrigins,
     documentNodeSpans,
     settleMade,
@@ -41,13 +42,13 @@ traverseSpans f = traverseNodes f (const . f)
 
 -- | 'traverseSpans' with the spans of the texts given with their texts.
 traverseNodes :: (Applicative f) => (SrcSpan -> f SrcSpan) -> (SrcSpan -> Text -> f SrcSpan) -> Document -> f Document
-traverseNodes f g = traverseWith (Visit f g (\s _ _ -> f s))
+traverseNodes f g = traverseWith (Visit f g (\s body opts -> (,body,opts) <$> f s))
 
 -- | What is done at the span of each node: of a text and of a picture of TikZ in a line, with what they hold.
 data Visit f = Visit
   { viNode :: SrcSpan -> f SrcSpan,
     viText :: SrcSpan -> Text -> f SrcSpan,
-    viPicture :: SrcSpan -> [LocatedText] -> Maybe LocatedText -> f SrcSpan
+    viPicture :: SrcSpan -> [LocatedText] -> Maybe LocatedText -> f (SrcSpan, [LocatedText], Maybe LocatedText)
   }
 
 traverseWith :: (Applicative f) => Visit f -> Document -> f Document
@@ -114,7 +115,7 @@ inlineT visit@Visit {viNode = f} = \case
   Note s n l bs -> (\s' bs' -> Note s' n l bs') <$> f s <*> traverse (blockT visit) bs
   Sidenote s n l bs -> (\s' bs' -> Sidenote s' n l bs') <$> f s <*> traverse (blockT visit) bs
   Endnote s n l bs -> (\s' bs' -> Endnote s' n l bs') <$> f s <*> traverse (blockT visit) bs
-  IndexMark s e -> (`IndexMark` e) <$> f s
+  IndexMark s e -> (\s' ts -> IndexMark s' e {ieTerms = ts}) <$> f s <*> traverse inls (ieTerms e)
   Cite s items -> Cite <$> f s <*> traverse item items
   ProofComment s t -> (`ProofComment` t) <$> f s
   LineBreak s -> LineBreak <$> f s
@@ -141,7 +142,7 @@ inlineT visit@Visit {viNode = f} = \case
   HideInline s w -> (`HideInline` w) <$> f s
   MathInline s src expr -> (\s' -> MathInline s' src expr) <$> f s
   DisplayMath s lbl m -> (\s' -> DisplayMath s' lbl m) <$> f s
-  TikzInline s alt body opts -> (\s' -> TikzInline s' alt body opts) <$> viPicture visit s body opts
+  TikzInline s alt body opts -> (\(s', body', opts') -> TikzInline s' alt body' opts') <$> viPicture visit s body opts
   ChannelItem s c -> (\s' body -> ChannelItem s' c {ciBody = body}) <$> f s <*> inls (ciBody c)
   Link s u xs -> Link <$> f s <*> pure u <*> inls xs
   Lang s l xs -> Lang <$> f s <*> pure l <*> inls xs
@@ -157,7 +158,14 @@ inlineT visit@Visit {viNode = f} = \case
 
 -- | 'traverseSpans' over one inline.
 traverseInlineSpans :: (Applicative f) => (SrcSpan -> f SrcSpan) -> InlineF r -> f (InlineF r)
-traverseInlineSpans f = inlineT (Visit f (const . f) (\s _ _ -> f s))
+traverseInlineSpans f = inlineT (Visit f (const . f) (\s body opts -> (,body,opts) <$> f s))
+
+-- | Inlines at the top of the file at every depth, to compare what is written without where (root ADR 0789).
+withoutPlaces :: [InlineF r] -> [InlineF r]
+withoutPlaces = runIdentity . traverse (inlineT (Visit (Identity . const nowhere) (\_ _ -> Identity nowhere) (\_ body opts -> Identity (nowhere, map unplaced body, unplaced <$> opts))))
+  where
+    nowhere = mkSpan (FileId 0) 0 0
+    unplaced t = t {locSpan = nowhere}
 
 {- | The document without the tables of the origins of its texts (root ADR
 0609), which no output has.

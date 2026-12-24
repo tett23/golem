@@ -52,7 +52,8 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Calendar (toGregorian)
 import GHC.Conc (pseq)
-import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), inlineText, tocWithinDepth)
+import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), tocWithinDepth)
+import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.IR
 import Golem.Font (GlyphOutline (..), NonOutlineGlyph (..), OutlineSegment (..))
 import Golem.Geometry qualified as G

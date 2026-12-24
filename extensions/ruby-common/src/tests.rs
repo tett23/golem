@@ -127,7 +127,7 @@ fn doc() -> Document {
         Inline::CharStyle { span: SP, style: "code".into(), body: vec![t("code")] },
         Inline::Kenten { span: SP, shape: None, body: vec![t("kenten")] },
         Inline::Tcy { span: SP, content: golem_plugin_sdk::TcyContent::Literal("12".into()) },
-        Inline::IndexMark { span: SP, terms: vec!["語".into()], readings: vec!["ご".into()], kind: IndexKind::Point },
+        Inline::IndexMark { span: SP, terms: vec![vec![t("語")]], readings: vec!["ご".into()], kind: IndexKind::Point },
         Inline::ChannelItem { span: SP, channel: "c".into(), key: None, reading: None, body: vec![t("item")] },
         Inline::ProofComment { span: SP, text: "comment".into() },
     ];

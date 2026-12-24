@@ -829,7 +829,7 @@ inlineSpans = \case
   Note s _ _ nb -> s : map blockSpan nb <> concatMap inlineSpans (concat (noteParagraphs nb))
   Sidenote s _ _ nb -> s : map blockSpan nb <> concatMap inlineSpans (concat (noteParagraphs nb))
   Endnote s _ _ nb -> s : map blockSpan nb <> concatMap inlineSpans (concat (noteParagraphs nb))
-  IndexMark s _ -> [s]
+  IndexMark s e -> s : concatMap (concatMap inlineSpans) (ieTerms e)
   Cite s is -> s : concatMap inlineSpans (citeInlines is)
   ProofComment s _ -> [s]
   LineBreak s -> [s]
@@ -861,6 +861,7 @@ inlineDeferred = \case
   Endnote _ _ _ nb -> concatMap inlineDeferred (concat (noteParagraphs nb))
   Cite _ is -> concatMap inlineDeferred (citeInlines is)
   ChannelItem _ c -> concatMap inlineDeferred (ciBody c)
+  IndexMark _ e -> concatMap (concatMap inlineDeferred) (ieTerms e)
   Link _ _ xs -> concatMap inlineDeferred xs
   Lang _ _ xs -> concatMap inlineDeferred xs
   Resolved _ _ _ xs -> concatMap inlineDeferred xs

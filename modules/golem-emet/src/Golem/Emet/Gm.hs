@@ -277,7 +277,7 @@ restoreBlocks inputs outputs = evalState (traverse restoreOne outputs) inputs
       Note _ _ l bs -> Note zeroSp 0 l (map stripBlockMeta bs)
       Sidenote _ _ l bs -> Sidenote zeroSp 0 l (map stripBlockMeta bs)
       Endnote _ _ l bs -> Endnote zeroSp 0 l (map stripBlockMeta bs)
-      IndexMark _ e -> IndexMark zeroSp e
+      IndexMark _ e -> IndexMark zeroSp e {ieTerms = map (map stripInlineMeta) (ieTerms e)}
       Cite _ cs -> Cite zeroSp cs
       ProofComment _ t -> ProofComment zeroSp t
       LineBreak _ -> LineBreak zeroSp
@@ -1009,6 +1009,7 @@ collectInlineSpans bs = concatMap inlineChildren (allBlocks bs)
       FontFallback _ _ xs -> concatMap flatInlines xs
       Outlined _ xs -> concatMap flatInlines xs
       Distribute _ _ xs -> concatMap flatInlines xs
+      IndexMark _ e -> concatMap (concatMap flatInlines) (ieTerms e)
       _ -> []
 
 decodeCallPayload :: Text -> Maybe (Text, Int, Int, Text, [CommandArg])

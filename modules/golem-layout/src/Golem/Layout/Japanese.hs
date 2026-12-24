@@ -388,8 +388,8 @@ data Anchor
   = AnchorNote !Int !Int !SrcSpan [[Inline]] -- item index, note number, span, the paragraphs of the body (docs/adr/0263)
   | AnchorSidenote !Int !Int !SrcSpan [[Inline]] -- item index, sidenote number, span, the paragraphs of the body
   | AnchorPageRef !Int !Text
-  | -- | item index, the mark, the entry; an item of a channel has an empty entry (golem-doc ADR 0007)
-    AnchorIndex !Int !SrcSpan IndexEntry
+  | -- | item index, the mark of the index or an item of a channel (golem-doc ADR 0007)
+    AnchorIndex !Int !SrcSpan
   deriving stock (Eq, Show)
 
 {- | What a box shows (kept in 'bcTag').
@@ -1388,9 +1388,9 @@ piecesOf env inl = case inl of
                 lk' = ceRestyle env lk styled
              in [(((ceSizeSourceOf env (ceSizeSource env) styled, sp), const (spanStart sp), const sp), PBox lk' "※" KindText (lkSize lk'))]
         MarkerNone -> []
-  IndexMark sp e -> at sp [PAnchor (\i -> AnchorIndex i sp e)]
+  IndexMark sp _ -> at sp [PAnchor (`AnchorIndex` sp)]
   -- nothing shows; its page is followed like that of an index mark (golem-doc ADR 0007)
-  ChannelItem sp _ -> at sp [PAnchor (\i -> AnchorIndex i sp (IndexEntry [] [] IndexPoint))]
+  ChannelItem sp _ -> at sp [PAnchor (`AnchorIndex` sp)]
   -- the mark of the default style; a key whose number is not known as itself (docs/adr/0266)
   Cite sp is -> at sp (citeTextPieces env lk (fromMaybe (citationPieces [(i, ceCiteNumber env sp (citKey i)) | i <- is]) (citationLookup env sp is)))
   ProofComment {} -> []
@@ -1434,7 +1434,7 @@ piecesOf env inl = case inl of
     markPiece num parts = PMark lk (ceNoteMarkLook env lk) parts 0 0 num
     {- a labelled note is followed like an index mark, by its span: the page
     of its mark is the page of its label (root ADR 0422) -}
-    labelled sp lbl = [(((ceSizeSource env, sp), const (spanStart sp), const sp), PAnchor (\i -> AnchorIndex i sp (IndexEntry [] [] IndexPoint))) | isJust lbl]
+    labelled sp lbl = [(((ceSizeSource env, sp), const (spanStart sp), const sp), PAnchor (`AnchorIndex` sp)) | isJust lbl]
     -- the number of a mark when notes are numbered per page (docs/adr/0383)
     numbered ch n = MarkNumber ch n True False <$ ceMarkReserve env
     markSource = ceNoteMarkSource env (ceSizeSource env)
@@ -2149,7 +2149,7 @@ withRuby = \case
   Note s n lbl bs -> Note s n lbl bs
   Sidenote s n lbl bs -> Sidenote s n lbl bs
   Endnote s n lbl bs -> Endnote s n lbl bs
-  IndexMark s e -> IndexMark s e
+  IndexMark s e -> IndexMark s (absurd <$> e)
   Cite s is -> Cite s (map (fmap absurd) is)
   ProofComment s t -> ProofComment s t
   LineBreak s -> LineBreak s

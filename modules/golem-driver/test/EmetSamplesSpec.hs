@@ -11,6 +11,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.IR
 import Golem.Driver
 import Golem.Eval.File.Context (EvalResult (..))
@@ -55,7 +56,7 @@ emetSamplesTests =
           [(k, l) | Ref _ k l <- inlinesOf text] @?= [(RefPage, "terms")]
           [l | Block _ (Just l) Nothing _ <- text] @?= ["terms"]
           -- 11. term: an index entry with its reading, and the index
-          [(ieTerms i, ieReadings i) | IndexMark _ i <- inlinesOf text] @?= [(["組版"], ["くみはん"])]
+          [(map (foldMap inlineText) (ieTerms i), ieReadings i) | IndexMark _ i <- inlinesOf text] @?= [(["組版"], ["くみはん"])]
           [() | Block _ _ _ (ChannelOutput IndexOutput) <- text] @?= [()]
           -- 12. box: the title and the body in their paragraph styles
           [(s, plainOf is) | Block _ _ _ (Paragraph s is) <- blocks]

@@ -47,6 +47,7 @@ where
 import Control.Applicative ((<|>))
 import Data.Char (isAsciiUpper, isDigit)
 import Data.Either (fromRight)
+import Data.Function (on)
 import Data.List (find, groupBy, intercalate, mapAccumL, nub, sortOn, zip4)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NE
@@ -61,6 +62,7 @@ import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Assemble.BibliographyNoteContext (citationCount, citationOffsets)
 import Golem.Assemble.ListMarkers (ListSite (..), listSites)
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Color qualified as Color
 import Golem.Doc.Citation (CitePiece (..))
@@ -1432,12 +1434,18 @@ index c sp =
       [ el
           "li"
           []
-          ( [textOf (T.intercalate " / " (igTerms g))]
+          ( intercalate [textOf " / "] (map (shown . itInlines) (igTerms g))
               <> (if null (igLocators g) then [] else textOf " " : intercalate [textOf ", "] (snd (mapAccumL link 1 (igLocators g))))
-              <> [textOf (indexReferences (not (null (igLocators g))) (igSee g))]
+              <> shown (indexReferences (not (null (igLocators g))) (igSee g))
           ),
         nl
       ]
+    {- a term with markup as in the text (root ADR 0789), without the page
+    breaks of the text it was written in; what has no place is a text as it is -}
+    shown is = concat [if all unplaced run then map (textOf . inlineText) run else inlines c {cPageBreaks = Map.empty} run | run <- groupBy ((==) `on` unplaced) is]
+    unplaced = \case
+      Text s _ -> s == mkSpan (FileId 0) 0 0
+      _ -> False
     anchor i (fid, loc) = [Element "a" [("href", linkTo c fid (spanAnchor loc))] [textOf (T.pack (show (i :: Int)))]]
     link i = \case
       AtMark m -> (i + 1, anchor i m)
@@ -2319,6 +2327,8 @@ extendedInlineCss book
       Note _ _ _ blocks -> any hasBlock blocks
       Sidenote _ _ _ blocks -> any hasBlock blocks
       ChannelItem _ c -> any hasInline (ciBody c)
+      -- the terms the index shows (root ADR 0789)
+      IndexMark _ e -> any (any hasInline) (ieTerms e)
       _ -> False
 
 {- | The style sheet; the documents of the book in order number the rules

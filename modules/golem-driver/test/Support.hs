@@ -15,9 +15,10 @@ import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
-import Golem.Assemble (inlineText)
+import Golem.Assemble (IndexTerm (..))
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart)
-import Golem.Doc.IR (Inline)
+import Golem.Doc.IR (Inline, InlineF (Text))
 import Golem.Driver
 import Golem.Layout.Japanese (punctSpace)
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
@@ -213,6 +214,10 @@ layoutPages provider inp0 = case checkedGeometry inp of
       | p <- plPages layout
       ]
     boxesText l = T.concat [bcText c | Box _ c <- lineItems l]
+
+-- | A term of the index without markup (root ADR 0789).
+indexTerm :: T.Text -> IndexTerm
+indexTerm t = IndexTerm t [Text (mkSpan (FileId 0) 0 0) t]
 
 -- | The inlines of a line of the index (docs/adr/0265).
 indexLineInlines :: IndexLine -> [Inline]

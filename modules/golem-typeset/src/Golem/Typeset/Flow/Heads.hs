@@ -53,6 +53,7 @@ import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.IR
 import Golem.Doc.Url (checkUrl)
@@ -662,8 +663,8 @@ indexLines vertical headings pageOf = go Nothing
       let (prevMain', entries) = mapAccumL entryLines prevMain (isGroups s)
        in [IndexHeadingLine [CharStyle sp0 "strong" [txt (isHeading s)]] | headings] <> concat entries <> go prevMain' ss
     entryLines prevMain g = case (igTerms g, igReadings g) of
-      ([t], [r]) -> (Just (t, r), [IndexEntryLine (entry [] t g)])
-      ([t, sub], [r, _]) -> (Just (t, r), [IndexEntryLine [txt t] | prevMain /= Just (t, r)] <> [IndexEntryLine (entry [txt "　"] sub g)])
+      ([t], [r]) -> (Just (itText t, r), [IndexEntryLine (entry [] t g)])
+      ([t, sub], [r, _]) -> (Just (itText t, r), [IndexEntryLine (itInlines t) | prevMain /= Just (itText t, r)] <> [IndexEntryLine (entry [txt "　"] sub g)])
       _ -> (prevMain, [])
     entry prefix term g =
       let runs = indexPageRuns (mapMaybe ends (igLocators g))
@@ -679,9 +680,9 @@ indexLines vertical headings pageOf = go Nothing
             | plIndex a == plIndex b = linked (firstOn a False) a
             | otherwise = linked (firstOn a False) a <> [txt (if vertical then "〜" else "\x2013")] <> linked (firstOn b True <|> firstOn b False) b
        in prefix
-            <> [txt term]
+            <> itInlines term
             <> (if null runs then [] else txt "　" : intercalate [txt (if vertical then "、" else ", ")] (map run runs))
-            <> [txt refs | not (T.null refs)]
+            <> refs
     markEnds = \case
       AtMark (_, m) -> [(m, False)]
       Between (_, a) (_, b) -> [(a, False), (b, True)]
@@ -721,7 +722,7 @@ begin, and the two ends in two sections.
 indexRangeDiagnostics :: Book -> (SrcSpan -> Maybe PageLabel) -> [Diagnostic]
 indexRangeDiagnostics book pageOf =
   concat
-    [ range (T.intercalate "/" (igTerms g)) a b
+    [ range (T.intercalate "/" (map itText (igTerms g))) a b
     | (_, sections) <- bookIndexes book,
       g <- concatMap isGroups sections,
       Between (_, a) (_, b) <- igLocators g

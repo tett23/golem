@@ -1075,6 +1075,7 @@ bookHasInline matches book = any (any block . docBlocks) (bookDocs book)
         Endnote _ _ _ bs -> any block bs
         Cite _ items -> any inline (citeInlines items)
         ChannelItem _ c -> any inline (ciBody c)
+        IndexMark _ e -> any (any inline) (ieTerms e)
         _ -> False
 
 {- | G08102 (docs/adr/0123): a figure of the source whose image HTML and
