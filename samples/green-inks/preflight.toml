@@ -1,0 +1,15 @@
+# 入稿前の検査の設定。版の名前と用途は style.toml の [[plate]] と同じである。
+based-on = "print"
+
+[spot-colors]
+severity = "error"
+allowed = [
+  { name = "Golem Wakaba", role = "spot" },
+  { name = "Golem Fukamidori", role = "spot" },
+  { name = "Golem Kimidori", role = "spot" },
+  { name = "Golem Aomidori", role = "spot" },
+  { name = "Golem Usumidori", role = "spot" },
+  { name = "Golem Matsuba", role = "spot" },
+  { name = "常磐 緑", role = "spot" },
+  { name = "golem wakaba", role = "spot" },
+]
