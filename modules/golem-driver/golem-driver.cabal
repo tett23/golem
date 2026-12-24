@@ -175,6 +175,8 @@ test-suite golem-driver-pdf-test
   import:           driver-suite
   type:             exitcode-stdio-1.0
   main-is:          PdfMain.hs
+  -- forced-print.json of --force-print (root ADR 0798)
+  build-depends:    aeson
   other-modules:
     CodeFontSpec
     ComplexV1Spec
@@ -185,6 +187,7 @@ test-suite golem-driver-pdf-test
     InlineTikzSpec
     FigureExternalSpec
     FontInstanceSpec
+    ForcePrintSpec
     FrameImagesSpec
     FrameWritingModeSpec
     GalleySnapshotSpec
