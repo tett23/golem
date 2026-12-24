@@ -17,7 +17,7 @@ import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest
 import Golem.TestSupport.Sfnt (setUnitsPerEm)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory)
 import System.Exit (ExitCode (..))
-import System.FilePath (takeDirectory, (</>))
+import System.FilePath (normalise, takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 import Test.Tasty
@@ -104,7 +104,8 @@ forcePrintTests =
           doesDirectoryExist (dir </> "build") >>= (@?= False)
     ]
   where
-    pdfPath = "build/pdf-forced/urn-uuid-11111111-2222-4333-8444-555555555555.pdf"
+    -- the separators of the system, as the summary writes them
+    pdfPath = normalise "build/pdf-forced/urn-uuid-11111111-2222-4333-8444-555555555555.pdf"
     lastLines n = reverse . take n . reverse . lines
     golem dir args = readCreateProcessWithExitCode (proc "golem" args) {cwd = Just dir} ""
     recorded dir = do
