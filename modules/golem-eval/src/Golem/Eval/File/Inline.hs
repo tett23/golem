@@ -1934,7 +1934,8 @@ cite ctx inHeading signature sp args = do
     blocking (Right _) = True
     -- the value of a prefix or a suffix with markup, Nothing for another value
     citationAffix (asp, _, name, value)
-      | name `elem` ["prefix", "suffix"], markedUp value = do
+      | name `elem` ["prefix", "suffix"],
+        markedUp value = do
           mapM_ report (case value of A.ProseArg _ _ ds -> ds; _ -> [])
           is <- evalInlines ctx inHeading (argInlines asp value)
           pure . Just $
