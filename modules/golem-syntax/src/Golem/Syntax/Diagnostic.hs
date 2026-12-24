@@ -263,7 +263,8 @@ finishDiagnostics prof silenced silencedInfo verbose =
 (golem-syntax ADR 0002), infos last (docs/adr 0104); within each, the code,
 then the file, the start, the end, the message and the rest (golem-syntax
 ADR 0003). Errors and warnings are not told apart: they mix in the order of
-their codes.
+their codes. The kept PDF of a build that wrote none is told of after all of
+them (root ADR 0800).
 -}
 sortDiagnostics :: [Diagnostic] -> [Diagnostic]
 sortDiagnostics ds = placeArguments orderedArguments codeOrder
@@ -272,7 +273,7 @@ sortDiagnostics ds = placeArguments orderedArguments codeOrder
     -- Stable ties retain declaration order for missing arguments at one site.
     orderedArguments = sortOn argumentKey (filter isArgumentError ds)
     codeKey d =
-      ( tier (diagSeverity d),
+      ( tier d,
         diagCode d,
         spanFile (diagSpan d),
         spanStart (diagSpan d),
@@ -283,7 +284,7 @@ sortDiagnostics ds = placeArguments orderedArguments codeOrder
     -- ADR 0351 I8 changes only the relative order of argument errors.
     -- Every other diagnostic keeps the order specified by ADR 0003.
     argumentKey d =
-      ( tier (diagSeverity d),
+      ( tier d,
         spanFile (diagSpan d),
         spanStart (diagSpan d),
         argumentPriority (diagCode d),
@@ -299,8 +300,9 @@ sortDiagnostics ds = placeArguments orderedArguments codeOrder
     placeArguments (a : as) (d : rest) | isArgumentError d = a : placeArguments as rest
     placeArguments as (d : rest) = d : placeArguments as rest
     placeArguments _ [] = []
-    tier :: Severity -> Int
-    tier = \case
+    tier :: Diagnostic -> Int
+    tier d = case diagSeverity d of
+      _ | diagCode d == DiagnosticCode "G08157" -> 3
       Notice -> 1
       Info -> 2
       _ -> 0

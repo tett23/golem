@@ -18,6 +18,7 @@ import Golem.TestSupport.Watchdog (watchTests)
 import GutterFramesSpec (framesFirstTests, gutterFramesTests)
 import InlineTikzSpec (inlineTikzTests)
 import KaomojiAaEmojiSpec (kaomojiAaEmojiTests)
+import KeptPdfSpec (keptPdfTests)
 import KunojiSpec (kunojiTests)
 import LatinWordFontSpec (latinWordFontTests)
 import LinkSpec (linkTests)
@@ -102,6 +103,7 @@ tests =
       pdfScreenTests,
       pdfX4FontsTests,
       forcePrintTests,
+      keptPdfTests,
       testGroup "ruby placement (golem-layout ADR 0009)" rubyTests,
       testGroup "vertical glyphs turned without a vertical form (ADR 0015)" turnedTests,
       testGroup "kenten in the PDF (golem-driver ADR 0019)" kentenTests,

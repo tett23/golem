@@ -11,6 +11,7 @@ module Golem.Driver
     targetCatalog,
     allTargets,
     CropMarks (..),
+    KeptPdfs (..),
     BuildOptions (..),
     defaultOptions,
     BuildResult (..),
@@ -29,6 +30,7 @@ module Golem.Driver
     isForced,
     discardForcedPrint,
     unwrittenTargetDiagnostics,
+    tellOfKeptPdfs,
     standaloneSvg,
     projectFigureSvg,
     projectFigureSvgs,
@@ -84,7 +86,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (fromLeft, fromRight, isLeft, partitionEithers, rights)
-import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (groupBy, isPrefixOf, nub, partition, sort)
 import Data.Map.Strict (Map)
@@ -120,6 +122,7 @@ import Golem.Driver.FontApproval
 import Golem.Driver.FontEmbedding (fontEmbeddingPlans)
 import Golem.Driver.Galley (GalleyRequest (..), galleyBook, galleyDir, galleyOverlay, galleyStyle, parseSnapshot, redlineLabel, snapshotTickets)
 import Golem.Driver.Html
+import Golem.Driver.KeptPdf (BuildNow (..), GolemBuild (..), KeptPdfs (..), KeptSource (..), keepPdf, keptFacts, keptMessage, readShownKept)
 import Golem.Driver.LayoutMap (layoutMapJsonWith)
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
 import Golem.Driver.Svg (activeDiagnostic)
@@ -408,11 +411,15 @@ data BuildOptions = BuildOptions
     -- | --timings FILE: optional phase timings observer (root ADR 0683)
     optTimings :: !(Maybe TimingsObserver),
     -- | --force-print CODE: the errors passed; the PDF for print goes to build/pdf-forced (root ADR 0798)
-    optForcePrint :: !(Set.Set ForceCode)
+    optForcePrint :: !(Set.Set ForceCode),
+    -- | what is done with .golem/kept-pdf (root ADR 0800); golem build keeps the PDFs it writes
+    optKeptPdfs :: !KeptPdfs,
+    -- | the commit of the source of this golem, for kept.json (root ADR 0800)
+    optGolemCommit :: !(Maybe Text)
   }
 
 defaultOptions :: FilePath -> BuildOptions
-defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing Nothing Set.empty
+defaultOptions root = BuildOptions root (diskFiles root) Nothing Dev False golemFontProvider True NoMarks False False False Nothing Nothing Set.empty NoKeptPdfs Nothing
 
 data BuildResult = BuildResult
   { brDiagnostics :: ![Diagnostic],
@@ -533,10 +540,21 @@ cleanFinderInfo _ _ = pure ()
 
 build :: BuildOptions -> IO BuildResult
 build opts | Just request <- optGalley opts = withOutputLock (optRoot opts) (buildGalley request opts)
-build opts = withOutputLock (optRoot opts) $ do
+build opts = withOutputLock (optRoot opts) . observeSpan (optTimings opts) PhaseBuild [] $ do
+  -- the files are remembered as they are read, for kept.json (root ADR 0800)
+  (files, readFiles) <-
+    if optKeptPdfs opts == KeepPdfs && not (optCheckOnly opts)
+      then (\(files, _, contents) -> (files, contents)) <$> frozenFiles (optFiles opts)
+      else pure (optFiles opts, pure [])
+  (result, selectedTargets) <- buildLocked opts {optFiles = files}
+  settleKeptPdfs opts readFiles selectedTargets result
+
+-- | 'build' under the lock, with the targets it selected.
+buildLocked :: BuildOptions -> IO (BuildResult, Maybe [Target])
+buildLocked opts = do
   let forced = not (Set.null (optForcePrint opts) || optCheckOnly opts)
   when forced (cleanForced (optRoot opts))
-  (result, _, _, selectedTargets) <- buildCore Nothing False opts
+  (result, _, _, selectedTargets) <- buildCoreIn Nothing False opts
   let failedNamed name = any (\d -> isError d && lookup "target" (diagFacts d) == Just (FactText (namedPdfLabel name))) (brDiagnostics result)
       cleaned target = case target of
         TargetNamedPdf name -> not (failedNamed name)
@@ -573,9 +591,59 @@ build opts = withOutputLock (optRoot opts) $ do
             pure ()
         _ -> cleanDir dir
   -- a PDF of --force-print is there only when every error left is passed (root ADR 0798)
-  if forced && hasErrors buildFindings
-    then cleanForced (optRoot opts) >> pure result {brWritten = []}
-    else pure result
+  (,selectedTargets)
+    <$> if forced && hasErrors buildFindings
+      then cleanForced (optRoot opts) >> pure result {brWritten = []}
+      else pure result
+
+{- | Keep the PDFs for print and the named PDFs that a build wrote, and tell
+of the kept ones of those it did not write (root ADR 0800), for a caller
+that holds the lock. Neither is an error of the build.
+-}
+settleKeptPdfs :: BuildOptions -> IO [(FilePath, BS.ByteString)] -> Maybe [Target] -> BuildResult -> IO BuildResult
+settleKeptPdfs opts readFiles selectedTargets result
+  | optKeptPdfs opts == NoKeptPdfs || optCheckOnly opts || isJust (optGalley opts) = pure result
+  | otherwise = do
+      reports <- forM [(t, output) | t <- nub requested, Just output <- [keptOutput t]] $ \(t, output) ->
+        case writtenOf t of
+          [] -> told t <$> readShownKept (optRoot opts) (optFiles opts) output
+          names
+            | optKeptPdfs opts == KeepPdfs && targetOutputDir t == outputDirOf opts t ->
+                observeSpan (optTimings opts) PhasePdfKeep [TTargetPdf | t == TargetPdf] $ do
+                  inputs <- readFiles
+                  maybe [] (\why -> [forOutput t (diagnostic "G08158" Warning at ("PDF の控えを残せません: " <> why))])
+                    <$> keepPdf (optRoot opts) (KeptSource output (targetName t) now [optRoot opts </> targetOutputDir t </> name | name <- names] inputs)
+            | otherwise -> pure []
+      pure $ case concat reports of
+        [] -> result
+        ds -> result {brDiagnostics = brDiagnostics result <> ds, brSources = Map.insertWith (\_ known -> known) manifestFile (SourceInfo "manifest.toml" (mkLineIndex "")) (brSources result)}
+  where
+    requested = fromMaybe (fromMaybe allTargets selectedTargets) (optTargets opts)
+    keptOutput = \case
+      TargetPdf -> Just "pdf"
+      TargetNamedPdf name -> Just ("pdf-outputs/" <> T.unpack (pdfOutputNameText name))
+      _ -> Nothing
+    -- written under the root, or named from the stage of a build with font approval
+    writtenOf t =
+      let dirs = map FilePath.normalise [outputDirOf opts t, optRoot opts </> outputDirOf opts t]
+       in [takeFileName path | path <- brWritten result, FilePath.normalise (takeDirectory path) `elem` dirs]
+    told _ [] = []
+    told t kept = [forOutput t (diagnostic "G08157" Warning at (keptMessage now kept)) {diagFacts = [("target", FactText "pdf") | t == TargetPdf] <> keptFacts now kept}]
+    forOutput t d = case t of
+      TargetNamedPdf name -> forNamedPdf name d
+      _ -> d
+    now = BuildNow (GolemBuild golemVersion (optGolemCommit opts)) (optProfile opts) (marksName (optMarks opts))
+    at = mkSpan manifestFile 0 0
+    -- the manifest, or a file of its own when the manifest is not among the sources
+    manifestFile = case [fid | (fid, info) <- Map.toList (brSources result), siPath info == "manifest.toml"] of
+      fid : _ -> fid
+      [] -> let used = Map.keys (brSources result) <> map (spanFile . diagSpan) (brDiagnostics result) in FileId (maximum (-1 : [n | FileId n <- used]) + 1)
+
+{- | 'build' of a request that ended before the build, as a publication does
+not resolve: the kept PDFs are told of all the same (root ADR 0800).
+-}
+tellOfKeptPdfs :: BuildOptions -> BuildResult -> IO BuildResult
+tellOfKeptPdfs opts result = withOutputLock (optRoot opts) (settleKeptPdfs opts (pure []) Nothing result {brWritten = []})
 
 {- | Remove build/pdf-forced, so that the PDF of an earlier --force-print is
 not left by a build that fails (root ADR 0798). A symbolic link on the way
@@ -621,6 +689,17 @@ after preparation, then calls the prepared publication action.
 -}
 buildWithFontApprovalAndPublish :: FilePath -> ([Target] -> [PlannedFont] -> IO Bool) -> (BuildResult -> IO (Either Text (IO ()))) -> BuildOptions -> IO BuildResult
 buildWithFontApprovalAndPublish stage reply preparePublish opts = do
+  readFiles <- newIORef (pure [])
+  let run = approvedBuild readFiles stage reply preparePublish opts
+  if isJust (optGalley opts)
+    then run
+    else observeSpan (optTimings opts) PhaseBuild [] $ do
+      result <- run
+      settleKeptPdfs opts (join (readIORef readFiles)) Nothing result
+
+-- | 'buildWithFontApprovalAndPublish' that leaves how to get the files it read in the reference.
+approvedBuild :: IORef (IO [(FilePath, BS.ByteString)]) -> FilePath -> ([Target] -> [PlannedFont] -> IO Bool) -> (BuildResult -> IO (Either Text (IO ()))) -> BuildOptions -> IO BuildResult
+approvedBuild readFiles stage reply preparePublish opts = do
   let at = mkSpan (FileId 0) 0 0
       failed why = BuildResult [fontApprovalError at why] Map.empty []
   prepared <- try $ do
@@ -635,7 +714,8 @@ buildWithFontApprovalAndPublish stage reply preparePublish opts = do
     Left e -> pure (failed ("作業先を確認できません: " <> T.pack (show e)))
     Right (_, False) -> pure (failed "プロジェクトの出力先と重ならない空の作業用フォルダを選んでください")
     Right (canonical, True) -> do
-      (files, stale) <- frozenFiles (optFiles opts)
+      (files, stale, contents) <- frozenFiles (optFiles opts)
+      writeIORef readFiles contents
       owned <- newIORef False
       let outputDirectory = canonical </> "build"
           prepare = do
@@ -651,7 +731,7 @@ buildWithFontApprovalAndPublish stage reply preparePublish opts = do
           run = do
             result <- case optGalley opts of
               Just req -> buildGalleyWithApproval (Just approval) req opts {optFiles = files}
-              Nothing -> (\(r, _, _, _) -> r) <$> buildCore (Just approval) False opts {optFiles = files}
+              Nothing -> (\(r, _, _, _) -> r) <$> buildCoreIn (Just approval) False opts {optFiles = files}
             let slashes = map (\c -> if c == '\\' then '/' else c)
                 staged = result {brWritten = map (slashes . makeRelative canonical) (brWritten result)}
                 stop ds = do
@@ -785,7 +865,11 @@ buildPdfInMemory table = do
 its view (golem preflight, golem-cli ADR 0006).
 -}
 buildCore :: Maybe FontApproval -> Bool -> BuildOptions -> IO (BuildResult, Maybe InMemoryPdf, Maybe (SrcSpan, Sp), Maybe [Target])
-buildCore approval inMemory opts0 = observeSpan (optTimings opts0) PhaseBuild [] $ do
+buildCore approval inMemory opts = observeSpan (optTimings opts) PhaseBuild [] (buildCoreIn approval inMemory opts)
+
+-- | 'buildCore' in the span of the build that the caller measures.
+buildCoreIn :: Maybe FontApproval -> Bool -> BuildOptions -> IO (BuildResult, Maybe InMemoryPdf, Maybe (SrcSpan, Sp), Maybe [Target])
+buildCoreIn approval inMemory opts0 = do
   let obs = optTimings opts0
   ev <- observeSpan obs PhaseEvaluate [] $ evaluateProjectWithBookChecks (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
   case ev of
@@ -1682,9 +1766,16 @@ do not change the bytes of the PDF and are left out.
 optionsInput :: BuildOptions -> Text
 optionsInput opts =
   "options marks="
-    <> (case optMarks opts of NoMarks -> "none"; JapaneseMarks -> "japanese"; WesternMarks -> "western")
+    <> marksName (optMarks opts)
     <> " profile="
     <> (case optProfile opts of Dev -> "dev"; Prod -> "prod")
+
+-- | The crop marks as on the command line.
+marksName :: CropMarks -> Text
+marksName = \case
+  NoMarks -> "none"
+  JapaneseMarks -> "japanese"
+  WesternMarks -> "western"
 
 {- | Check that @build@ and the output directories are real directories
 or absent (root ADR 0035). A named PDF has an independent output check.

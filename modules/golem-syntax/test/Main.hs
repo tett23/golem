@@ -255,6 +255,11 @@ noticeTests =
             e = diagnostic "G02001" Error (mkSpan (FileId 0) 5 6) "e"
             n = notice "G02062" (mkSpan (FileId 0) 1 2) "n"
         sortDiagnostics [e, n, w] @?= [e, w, n],
+      testCase "root ADR 0800 I5: the kept PDFs are told of after the errors, the notices and the infos" $ do
+        let at code severity = (diagnostic code severity (mkSpan (FileId 0) 0 1) "x") {diagSeverity = severity}
+            kept = at "G08157" Warning
+            others = [at "G09999" Error, at "G02063" Notice, at "G05901" Info]
+        last (sortDiagnostics (kept : others)) @?= kept,
       testProperty "notices come last, whatever the input order" $ property $ do
         ds <- forAll (Gen.list (Range.linear 0 20) genDiagWithNotices)
         perm <- forAll (Gen.shuffle ds)
