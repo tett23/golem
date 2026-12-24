@@ -2733,8 +2733,12 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
             let (finished, st1, rem1) = case res of
                   Left (s', r') -> (False, s', r')
                   Right s' -> (True, s', [])
-                newPages = reverse (take (length (psDone st1) - prevCount) (psDone st1))
-                unmets = concatMap poUnmet newPages <> [u | finished, u <- psUnmet st1]
+                pagesOf st = reverse (take (length (psDone st) - prevCount) (psDone st))
+                newPages = pagesOf st1
+                -- a control waiting on the page closed is met on it or not at all: 'checkWaits' records it there
+                -- only with the next page, and it is a diagnostic of this one
+                judged = if finished then st1 else checkWaits st1
+                unmets = concatMap poUnmet (pagesOf judged) <> psUnmet judged
                 (origins', figCost) = foldl' accountPage (psDeferredOrigins st1, 0) newPages
                 origins'' = if finished then foldl' dropUnplaced origins' (psUnmet st1) else origins'
                 empties = psColumnEmpties st1

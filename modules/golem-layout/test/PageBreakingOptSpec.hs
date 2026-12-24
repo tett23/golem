@@ -16,7 +16,7 @@ import Golem.Layout.Paginate.Physical qualified as Physical
 import Golem.Layout.Paginate.State qualified as State
 import Golem.Length (Sp (..))
 import Golem.Project.Style.Types (KeepParts (..), PageBreakingMode (..))
-import Golem.Syntax (FileId (..), mkSpan)
+import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
 import PaginateFixtures (breakingBefore, noAvoid)
 import PaginateInvariants (breaches)
 import Test.Tasty
@@ -33,6 +33,20 @@ para base n = FParagraph defaultKeep (linesN base n)
 
 optGrid :: PageOptConfig -> Int -> Int -> [Flow] -> [PageOut]
 optGrid cfg cols = paginateHardPrefixesOpt cfg True breakingBefore Map.empty noAvoid Set.empty maxBound 1 (ColumnSet cols 0 0 0)
+
+-- | 'optGrid' of one column, 'heldSpan' the keep-with-next of a separator (root ADR 0398 I7).
+optGridHeld :: PageOptConfig -> Int -> [Flow] -> [PageOut]
+optGridHeld cfg = paginateHardPrefixesOpt cfg True breakingBefore Map.empty noAvoid (Set.singleton heldSpan) maxBound 1 (ColumnSet 1 0 0 0)
+
+keepSpan :: Int -> SrcSpan
+keepSpan i = mkSpan (FileId 1) i (i + 1)
+
+heldSpan :: SrcSpan
+heldSpan = keepSpan 0
+
+-- | The one line of a separator.
+separator :: Int -> FlowAt pos
+separator i = FParagraph (Keep 1 1 False) [line i]
 
 defaultPageOptConfig :: PageOptConfig
 defaultPageOptConfig = PageOptConfig PageBreakOptimal 2 10 False 4
@@ -286,6 +300,39 @@ pageBreakingOptTests =
           (op1 : _, gp1 : _) ->
             assertBool "I4 (free): page 1 shortfall <= 2" (length (poSlots gp1) - length (poSlots op1) <= 2)
           _ -> assertFailure "expected non-empty pages",
+      testCase "root ADR 0655 I1/I8, 0656 I1: a separator held with the paragraph after it takes no more pages, and is not parted from it" $ do
+        -- a paragraph, a separator with a grid line before and after it, and paragraphs, in pages of three lines
+        let flows = [para 0 1, FSpace 1, separator 1, FKeepNext heldSpan 1, FSpace 1, para 2 1, para 3 1, para 4 2]
+            greedy = optGridHeld greedyPageOptConfig 3 flows
+        pageCount greedy @?= 3
+        forM_ [defaultPageOptConfig, spreadOptConfig] $ \cfg -> do
+          let pages = optGridHeld cfg 3 flows
+          pageCount pages @?= 3
+          concatMap poUnmet pages @?= [],
+      testCase "root ADR 0655 I1/I8: a paragraph is not kept with the one after it" $ do
+        let flows = [para 0 1, para 1 1, FSpace 1, separator 2, FKeepNext heldSpan 1, FSpace 1, para 3 1, para 4 2]
+            greedy = optGridHeld greedyPageOptConfig 3 flows
+        forM_ [defaultPageOptConfig, spreadOptConfig] $ \cfg -> do
+          let pages = optGridHeld cfg 3 flows
+          pageCount pages @?= pageCount greedy
+          concatMap poUnmet pages @?= concatMap poUnmet greedy,
+      testCase "root ADR 0655 I8: a page is not closed early when that parts a keep-with-next from the paragraph after it" $ do
+        -- closed a line early, page 2 would end with the separator, and the keep-with-next be recorded on page 3
+        let flows = [para 0 3, para 3 1, separator 4, FKeepNext heldSpan 1, para 5 1, FHeading 1 False 2 (linesN 100 1), para 6 2]
+        forM_ [defaultPageOptConfig, spreadOptConfig] $ \cfg -> do
+          concatMap poUnmet (optGridHeld cfg 4 flows) @?= []
+          let free = [para 0 3, para 3 1, separator 4, FKeepNext heldSpan 1, para 5 1, FHeading 1 False 32 (linesN 100 1), para 6 2]
+          concatMap poUnmet (optFree cfg (freeCfg 1 64) free) @?= [],
+      testCase "root ADR 0655 I1, 0656 I1: no more pages than greedy for every small input of paragraphs, spaces, keeps and separators" $ do
+        let block i = [[para (10 * i) 1], [para (10 * i) 2], [para (10 * i) 4], [separator (10 * i), FKeepNext (keepSpan i) 1], [FNoBreak (keepSpan i)]]
+            gridBlocks i = [FSpace 1] : block i
+            freeBlocks i = [FSpace 16] : block i
+            books blocks = [concat fs | n <- [1 .. 5 :: Int], fs <- mapM blocks [1 .. n]]
+            worse cfg = [(c, flows) | c <- [3, 4], flows <- books gridBlocks, pageCount (optGrid cfg 1 c flows) > pageCount (greedyGrid 1 c flows)]
+            worseFree cfg = [(c, flows) | c <- [48, 64], flows <- books freeBlocks, pageCount (optFree cfg (freeCfg 1 c) flows) > pageCount (greedyFree (freeCfg 1 c) flows)]
+        forM_ [defaultPageOptConfig, spreadOptConfig] $ \cfg -> do
+          (length (worse cfg), take 1 (worse cfg)) @?= (0, [])
+          (length (worseFree cfg), take 1 (worseFree cfg)) @?= (0, []),
       testCase "root ADR 0655 I4: single-page shortfall never exceeds page-shortfall" $ do
         let flows = [para 1 16, FHeading 1 False 3 (linesN 100 1), para 200 10]
             gPages = greedyGrid 1 10 flows

@@ -1489,7 +1489,9 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                   Left (s', r') -> (False, s', r')
                   Right s' -> (True, s', [])
                 newPages = reverse (take (length (sDone st1) - prevCount) (sDone st1))
-                unmets = concatMap poUnmet newPages <> [u | finished, u <- reverse (sUnmet st1)]
+                -- the controls waiting on the page closed are met on it or not at all: one parted there from the
+                -- flow after it is recorded only with the next page, and is a diagnostic of this one
+                unmets = concatMap poUnmet newPages <> sUnmet (if finished then st1 else checkNoBreak st1)
                 (origins', figCost) = foldl' accountPage (sDeferredOrigins st1, 0) newPages
                 origins'' = if finished then foldl' dropUnplaced origins' (sUnmet st1) else origins'
                 empties = sColumnEmpties st1
@@ -1585,25 +1587,17 @@ stepOnePageGrid env hasMore targetP = go
                  in Left (stChecked, RCode ident c isFirst' ls' : rest)
               Right st' -> finishFlow st'
             RFlow f -> case f of
-              FParagraph kp ls ->
-                let stB = applyBreaks env' st
-                 in if sPage stB > targetP
-                      then Left (stB, item : rest)
-                      else
-                        let stPre = placeBlank env' (needBefore env' stB (f : flowRest)) f flowRest
-                         in if sPage stPre > targetP
-                              then Left (stPre, item : rest)
-                              else case ls of
-                                [] -> finishFlow stPre
-                                (l0 : _) ->
-                                  let stKeep = keep env' stPre (\s -> needIn env' s (Need (firstPart kp True (length ls)) 0) (nextNeed env' flowRest))
-                                   in if sPage stKeep > targetP
-                                        then Left (stKeep, item : rest)
-                                        else case placeLinesFrom (Just targetP) env' (lbId l0) kp stKeep True ls of
-                                          Left (st', kp', isStart', ls') ->
-                                            let stChecked = if isStart' then st' else checkNoBreak st'
-                                             in Left (stChecked, RLines (lbId l0) kp' isStart' ls' : rest)
-                                          Right st' -> finishFlow st'
+              -- as 'step' places it; one kept with what follows it is placed whole ('placeFlow')
+              FParagraph kp ls@(l0 : _)
+                | Nothing <- keptNeed env' flowRest ->
+                    let stB = applyBreaks env' st
+                     in if sPage stB > targetP
+                          then Left (stB, item : rest)
+                          else
+                            let stPre = placeBlank env' (needBefore env' stB (f : flowRest)) f flowRest
+                             in if sPage stPre > targetP
+                                  then Left (stPre, item : rest)
+                                  else go stPre (RLines (lbId l0) kp True ls : rest)
               _ ->
                 let st' = step env' st f flowRest
                  in if sPage st' > targetP
