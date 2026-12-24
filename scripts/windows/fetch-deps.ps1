@@ -45,7 +45,7 @@ $RustTarget = 'x86_64-pc-windows-msvc'
 # The SHA-256 of the Windows archive of each wasmtime release. A new
 # VERSION in fetch-wasmtime.sh fails here until its line is added.
 $WasmtimeSha = @{
-  '50.0.1' = '8b461d9dc12b076d0414b1023433bbb2dc08d3b1c0f0a156853ede35f0147802'
+  '48.0.12' = '80895ddec6efef0d59efb3ea0cb5faac0d726d3c48f7e7fe800d0820bfbbfbdd'
 }[$WasmtimeVersion]
 if (-not $WasmtimeSha) { throw "fetch-deps: no SHA-256 of the Windows archive of wasmtime $WasmtimeVersion" }
 
