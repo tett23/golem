@@ -133,7 +133,7 @@ replacePages base unordered plates = do
       out = serializePdf (PdfObjects (docVersion doc) (numbered objects) trailer)
       before = verifyPdf base
       after = verifyPdf out
-      worse = filter (\p -> not (x4Unchecked p || known before p)) after
+      worse = beyond sameViolation (filter (not . x4Unchecked) before) (filter (not . x4Unchecked) after)
   unless (null worse) (Left [NewViolations worse])
   pure
     Replaced
@@ -143,7 +143,7 @@ replacePages base unordered plates = do
         rdPages = reports,
         rdStructureRemoved = tagged doc,
         rdSignatureInvalid = signed doc,
-        rdUnchecked = moreUnchecked before after,
+        rdUnchecked = beyond onPage (filter x4Unchecked before) (filter x4Unchecked after),
         rdWarnings = concatMap (warnings doc) taken
       }
   where
@@ -158,30 +158,26 @@ replacePages base unordered plates = do
           Nothing | names@(_ : _) <- spotColorants (wholeDoc doc) -> [PlatesMissing names]
           _ -> []
 
-{- | Whether a violation of the outcome is one of the base. The content of a
-page replaced has new object numbers, so one on a page is compared
-without its object.
+{- | What tells one violation from another. The content of a page replaced
+has new object numbers, so one on a page is taken without its object.
 -}
-known :: [X4Problem] -> X4Problem -> Bool
-known before = \p -> Set.member p exact || (isJust (x4Page p) && Set.member (onPage p) paged)
-  where
-    exact = Set.fromList before
-    paged = Set.fromList (map onPage before)
+sameViolation :: X4Problem -> (Maybe Int, (Maybe Int, Text, Text, Text, Text))
+sameViolation p = (if isJust (x4Page p) then Nothing else x4Object p, onPage p)
 
 -- | A finding by its page and what it says, without its object.
 onPage :: X4Problem -> (Maybe Int, Text, Text, Text, Text)
 onPage p = (x4Page p, x4Rule p, x4Clause p, x4Requirement p, x4Detail p)
 
-{- | What 'verifyPdf' could not check in the second findings beyond the
-first: as many on a page that say the same as there are more of them.
+{- | The second findings beyond the first: as many that are the same as there
+are more of them.
 -}
-moreUnchecked :: [X4Problem] -> [X4Problem] -> [X4Problem]
-moreUnchecked before after = go (Map.fromListWith (+) [(onPage p, 1 :: Int) | p <- before, x4Unchecked p]) (filter x4Unchecked after)
+beyond :: (Ord k) => (X4Problem -> k) -> [X4Problem] -> [X4Problem] -> [X4Problem]
+beyond key before after = go (Map.fromListWith (+) [(key p, 1 :: Int) | p <- before]) after
   where
     go had = \case
       [] -> []
       p : rest
-        | Map.findWithDefault 0 (onPage p) had > 0 -> go (Map.adjust (subtract 1) (onPage p) had) rest
+        | Map.findWithDefault 0 (key p) had > 0 -> go (Map.adjust (subtract 1) (key p) had) rest
         | otherwise -> p : go had rest
 
 -- ------------------------------------------------------------------ reading

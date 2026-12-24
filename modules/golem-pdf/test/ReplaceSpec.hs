@@ -555,6 +555,18 @@ tests =
             space = "[" <> ref (extraObject b0) <> " /Gold /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0.2 0.6 0.2] /N 1 >>]"
             source = written (fixOf (resources ("/ColorSpace << /CS0 " <> space <> " >>") "/CS0 cs 1 scn 0 0 1 1 re f")) {bkExtra = ["/Separation"]}
         refused (replaceOne (written (book 2)) 1 source) >>= (@?= [PageRefused 1 (SpotNotDefined "Gold")]),
+      testCase "root ADR 0799 I3: one more of a violation that the page had is refused" $ do
+        let states n b =
+              written
+                (onLeaf 1 (resources ("/ExtGState << " <> BC.unwords ["/G" <> number i <> " " <> ref (extraObject b + i) | i <- [0 .. n - 1]] <> " >>") (BC.unwords ["/G" <> number i <> " gs" | i <- [0 .. n - 1]])) b)
+                  { bkExtra = replicate n "<< /TR /Identity >>"
+                  }
+            one = states 1 (book 2)
+        _ <- done (replaceOne one 1 (states 1 (fixOf id)))
+        _ <- done (replaceOne (states 2 (book 2)) 1 (states 1 (fixOf id)))
+        refused (replaceOne one 1 (states 2 (fixOf id))) >>= \case
+          [NewViolations ps] -> map x4Rule ps @?= ["extended-graphics-state"]
+          other -> assertFailure (show other),
       testCase "root ADR 0799: a page replaced by itself draws the same" $ do
         let base = written (onLeaf 2 marks (book 3))
         r <- done (replacePages base [Replacement 2 base 2] Nothing)
