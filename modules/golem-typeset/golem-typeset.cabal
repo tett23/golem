@@ -38,6 +38,7 @@ library
                     Golem.Typeset.Flow.Heads
                     Golem.Typeset.Flow.Types
                     Golem.Typeset.Flow.Units
+                    Golem.Typeset.FoldMarks
                     Golem.Typeset.FontProvider
                     Golem.Typeset.Fonts
                     Golem.Typeset.GlyphRuns

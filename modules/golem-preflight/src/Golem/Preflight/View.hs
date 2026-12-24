@@ -30,7 +30,7 @@ import Data.ByteString (ByteString)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 import Golem.Length (Sp)
-import Golem.Pdf (FigureContent, PageImage, Paint, Transparency, X4Problem)
+import Golem.Pdf (FigureContent, Folds, PageImage, Paint, Transparency, X4Problem)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Syntax (SrcSpan)
@@ -121,7 +121,9 @@ data PageFrame = PageFrame
     pfVertical :: !Bool,
     pfColumns :: ![Rect],
     -- | the clusters drawn on the page, in reading order
-    pfRuns :: ![SourceRun]
+    pfRuns :: ![SourceRun],
+    -- | the folds of the page, when style.toml writes panels or folds (root ADR 0797)
+    pfFolds :: !(Maybe Folds)
   }
   deriving stock (Eq, Show)
 
