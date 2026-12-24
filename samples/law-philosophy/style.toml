@@ -75,7 +75,14 @@ size = "11Q"
 
 # ---- 段落スタイル ----
 
+# 段落や見出しの先頭の始め括弧は、前の半角のアキを取る。
+[aki-sets.flush-brackets]
+rules = [{ before = "paragraph-start", after = "opening", optimum = "0zw" }]
+
+# 始め括弧で始まる段落は半字下げ、括弧の次の字を、ほかの段落の一字めとそろえる。
 [paragraph-styles.body]
+aki-set = "flush-brackets"
+opening-indent = "half"
 first-line-indent = "1zw"
 
 # 条文、判決、文献からの引用。前後を一行空け、二字下げる。
