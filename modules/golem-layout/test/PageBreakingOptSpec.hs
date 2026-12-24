@@ -336,7 +336,7 @@ pageBreakingOptTests =
             rulesOf pages = [(poNumber p, prId r, prBefore r) | p <- pages, r <- poRules p]
         forM_ [defaultPageOptConfig, spreadOptConfig] $ \cfg ->
           forM_ [[ruled], [para 0 1, FBreak BreakPage, ruled], [para 0 3, ruled]] $ \before -> do
-            let flows = before <> separated 0 20
+            let flows = before <> [separator 20]
             rulesOf (optGridHeld cfg 3 flows) @?= rulesOf (optGridHeld greedyPageOptConfig 3 flows),
       testCase "root ADR 0655 I1/I8, 0656 I1: every small input of paragraphs, separators, headings and figures takes no more pages than greedy, and parts no more separators" $ do
         let blocks :: (Num pos) => pos -> Int -> [[FlowAt pos]]
