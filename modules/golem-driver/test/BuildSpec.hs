@@ -188,18 +188,18 @@ unwrittenTargetTests =
       | (t, dir) <- [(TargetHtml, "build/html"), (TargetEpub, "build/epub"), (TargetText, "build/text"), (TargetMarkdown, "build/markdown")]
       ]
         <> [ testCase "root ADR 0620 I2, I3: one requested target, nothing written and no error give one G08136 at the manifest" $
-               map codeAndMessage (unwrittenTargetDiagnostics at "/p" [TargetPdfScreen] [] [])
+               map codeAndMessage (unwrittenTargetDiagnostics targetOutputDir at "/p" [TargetPdfScreen] [] [])
                  @?= [(DiagnosticCode "G08136", Error, "頼んだ形式 pdf-screen の出力を書きませんでした")],
              testCase "root ADR 0620 I2, I3: two requested targets with one written give one G08136 for the other" $
-               map codeAndMessage (unwrittenTargetDiagnostics at "/p" [TargetHtml, TargetPdf] ["/p/build/html/a.html"] [warning])
+               map codeAndMessage (unwrittenTargetDiagnostics targetOutputDir at "/p" [TargetHtml, TargetPdf] ["/p/build/html/a.html"] [warning])
                  @?= [(DiagnosticCode "G08136", Error, "頼んだ形式 pdf の出力を書きませんでした")],
              testCase "root ADR 0620 I2: a file under a subfolder of the folder of the target is written; one under another folder is not" $ do
-               unwrittenTargetDiagnostics at "/p" [TargetText] ["/p/build/text/vertical/a.txt"] [] @?= []
-               map diagCode (unwrittenTargetDiagnostics at "/p" [TargetPdf] ["/p/build/pdf-screen/a.pdf"] []) @?= [DiagnosticCode "G08136"],
+               unwrittenTargetDiagnostics targetOutputDir at "/p" [TargetText] ["/p/build/text/vertical/a.txt"] [] @?= []
+               map diagCode (unwrittenTargetDiagnostics targetOutputDir at "/p" [TargetPdf] ["/p/build/pdf-screen/a.pdf"] []) @?= [DiagnosticCode "G08136"],
              testCase "root ADR 0620 I3: with an error already reported, nothing written gives no G08136" $
-               unwrittenTargetDiagnostics at "/p" [TargetPdf, TargetHtml] [] [diagnostic "G01017" Error at "x"] @?= [],
+               unwrittenTargetDiagnostics targetOutputDir at "/p" [TargetPdf, TargetHtml] [] [diagnostic "G01017" Error at "x"] @?= [],
              testCase "root ADR 0620 I1: all requested targets written give no G08136" $
-               unwrittenTargetDiagnostics at "/p" [TargetPdf, TargetPdfScreen] ["/p/build/pdf/a.pdf", "/p/build/pdf/pages.json", "/p/build/pdf-screen/a.pdf"] [] @?= [],
+               unwrittenTargetDiagnostics targetOutputDir at "/p" [TargetPdf, TargetPdfScreen] ["/p/build/pdf/a.pdf", "/p/build/pdf/pages.json", "/p/build/pdf-screen/a.pdf"] [] @?= [],
              testCase "root ADR 0620 I2, I3: a source with an error writes nothing and reports its error without G08136" $
                withSystemTempDirectory "golem-0620" $ \tmp -> do
                  copyTree fixture tmp

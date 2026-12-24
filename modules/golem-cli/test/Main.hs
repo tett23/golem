@@ -31,6 +31,7 @@ import DisplayMathSpec (displayMathTests)
 import EmetCompileSpec (emetCompileTests)
 import FmtRubySpec (fmtRubyTests)
 import FmtTableSpec (fmtTableTests)
+import ForcePrintSpec (forcePrintTests)
 import FrameSnapshotSpec (frameSnapshotTests, noOutputTests)
 import GalleySpec (galleyTests)
 import Golem.Driver.Version (golemVersion)
@@ -39,6 +40,7 @@ import Golem.Syntax.Sha256 (sha256)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Golem.TestSupport.Watchdog (watchTests)
 import HalftoneSpec (halftoneTests)
+import KeptPdfSpec (keptPdfTests)
 import KinsokuSetsSpec (kinsokuSetsTests)
 import KinsokuSpec (kinsokuTests)
 import LayoutMapSpec (layoutMapTests)
@@ -47,6 +49,7 @@ import LocaleSpec (localeTests)
 import MarkdownImportSpec (markdownImportTests)
 import MigrateSpec (migrateTests)
 import PathAnchorSpec (pathAnchorTests)
+import PdfReplaceSpec (pdfReplaceTests)
 import RtsSpec (rtsTests)
 import SpecimenSpec (specimenTests)
 import SuiteLockCliSpec (suiteLockCliTests)
@@ -285,6 +288,9 @@ tests =
       fmtRubyTests,
       migrateTests,
       coverTests,
+      forcePrintTests,
+      keptPdfTests,
+      pdfReplaceTests,
       missingFontTests,
       marksTests,
       shortFootnoteTests,

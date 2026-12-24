@@ -195,6 +195,7 @@ renderJson files ds = "[" <> T.intercalate "," (map one (sortDiagnostics ds)) <>
       FactText t -> jsonString t
       FactInts is -> "[" <> T.intercalate "," (map (T.pack . show) is) <> "]"
       FactTexts ts -> "[" <> T.intercalate "," (map jsonString ts) <> "]"
+      FactBool b -> if b then "true" else "false"
     rel sp m = "{\"span\":" <> jsonSpan files sp <> ",\"message\":" <> jsonString m <> "}"
     fix f =
       "{\"title\":"

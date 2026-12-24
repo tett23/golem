@@ -9189,6 +9189,125 @@ else
   ng "root ADR 0771 I4: two PDFs beside plates.json and job.json"
 fi
 
+# root ADR 0799 A1, A2: scripts/samples/pdf-replace.sh ends with 1 when shem
+# draws a page replaced by itself otherwise, and when shem rip rejects the
+# PDF with a page replaced. A fake golem copies the PDF; the plates.json it
+# writes is what the fake shem rip looks for.
+R799=$WORK/r799
+mkdir -p "$R799/rip"
+cat >"$R799/golem" <<'SH'
+#!/bin/sh
+[ "$1 $2 $4 $6 $8" = "pdf replace --page --output --plates" ] || exit 2
+cp "$3" "$7" && echo new >"$(dirname "$7")/plates.json"
+SH
+cat >"$R799/shem" <<'SH'
+#!/bin/sh
+case $1 in
+  render) mkdir "$5" && echo page >"$5/page-0001.png" ;;
+  diff) [ "${FAKE:-}" != diff ] ;;
+  rip) [ "${FAKE:-}" != rip ] && [ "$(cat "$4")" = new ] ;;
+  *) exit 2 ;;
+esac
+SH
+chmod +x "$R799/golem" "$R799/shem"
+echo pdf >"$R799/rip/book.pdf"
+echo old >"$R799/rip/plates.json"
+echo job >"$R799/rip/job.json"
+: >"$WORK/in"
+run env GOLEM="$R799/golem" SHEM="$R799/shem" sh "$HERE/../samples/pdf-replace.sh" "$R799/rip"
+expect "root ADR 0799 A1, A2: both hold" 0 "pdf-replace: A1: 1 pages, no difference
+pdf-replace: A2: shem rip accepts it with the new plates.json"
+for fake in diff:A1 rip:A2; do
+  run env FAKE="${fake%:*}" GOLEM="$R799/golem" SHEM="$R799/shem" sh "$HERE/../samples/pdf-replace.sh" "$R799/rip"
+  if [ "$CODE" = 1 ] && grep -q "^pdf-replace: root ADR 0799 ${fake#*:}: " "$WORK/err"; then
+    ok
+  else
+    ng "root ADR 0799 ${fake#*:}: a failure of shem ${fake%:*} ends the script with 1"
+  fi
+done
+
+# root ADR 0798 A1, A2: scripts/samples/force-print.sh ends with 1 when
+# golem writes the PDF without --force-print or not with it, and when shem
+# separate fails, warns or leaves out a page. The fake golem takes the
+# unitsPerEm of the Latin font, which the script must have set to 1536.
+R798=$WORK/r798
+mkdir -p "$R798"
+cat >"$R798/golem" <<'SH'
+#!/bin/sh
+grep -q 'intent = "x.icc"' style.toml && [ "$(head -c 20 x.icc | tail -c 8)" = prtrCMYK ] || exit 2
+od -An -v -tx1 fonts/latin.otf | tr -d ' \n' | grep -q '5f0f3cf5[0-9a-f]\{4\}0600' || exit 2
+case "$*" in
+  *"--force-print G08134"*)
+    [ "${FAKE:-}" != unwritten ] || exit 1
+    mkdir -p build/pdf-forced && echo pdf >build/pdf-forced/a.pdf && echo '{}' >build/pdf-forced/forced-print.json ;;
+  *) [ "${FAKE:-}" = passes ] || { echo 'a.gm:1:1: error[G08134]: m' >&2; exit 1; } ;;
+esac
+SH
+cat >"$R798/shem" <<'SH'
+#!/bin/sh
+[ "$1 $2 $3" = "separate --dpi 600" ] && [ "${FAKE:-}" != fails ] || exit 1
+[ "${FAKE:-}" != warns ] || echo 'warning: a font is replaced' >&2
+mkdir -p "$5/page-0001"
+[ "${FAKE:-}" = short ] || mkdir "$5/page-0002"
+SH
+chmod +x "$R798/golem" "$R798/shem"
+run env GOLEM="$R798/golem" SHEM="$R798/shem" sh "$HERE/../samples/force-print.sh"
+expect "root ADR 0798 A1, A2: both hold" 0 "force-print: A1: no PDF without --force-print, the PDF and its record with it
+force-print: A2: shem separate wrote 2 pages without a warning"
+for fake in passes:A1 unwritten:A1 fails:A2 warns:A2 short:A2; do
+  run env FAKE="${fake%:*}" GOLEM="$R798/golem" SHEM="$R798/shem" sh "$HERE/../samples/force-print.sh"
+  if [ "$CODE" = 1 ] && grep -q "^force-print: root ADR 0798 ${fake#*:}: " "$WORK/err"; then
+    ok
+  else
+    ng "root ADR 0798 ${fake#*:}: the script ends with 1 for ${fake%:*}"
+  fi
+done
+
+# root ADR 0800 A1, A2: scripts/samples/kept-pdf.sh ends with 1 when the prod
+# build that fails leaves build/pdf, prints no path or that of another PDF,
+# and when shem rip rejects the PDF kept.
+R800=$WORK/r800
+mkdir -p "$R800"
+cat >"$R800/golem" <<'SH'
+#!/bin/sh
+KEPT=.golem/kept-pdf/pdf/0001-dev
+case "$*" in
+  *"--profile prod"*)
+    grep -q no-such-command a.gm || exit 2
+    [ "${FAKE:-}" = left ] || rm -rf build/pdf
+    [ "${FAKE:-}" != other ] || echo other >"$KEPT/a.pdf"
+    [ "${FAKE:-}" = silent ] || printf 'manifest.toml:1:1: warning[G08157]: m\n  %s/a.pdf\n' "$KEPT" >&2
+    exit 1 ;;
+  *) mkdir -p build/pdf "$KEPT" && echo pdf >build/pdf/a.pdf && cp build/pdf/a.pdf "$KEPT/a.pdf" && echo '{}' >"$KEPT/plates.json" ;;
+esac
+SH
+cat >"$R800/shem" <<'SH'
+#!/bin/sh
+[ "$1 $2 $3 $4" = "rip .golem/kept-pdf/pdf/0001-dev/a.pdf --plates .golem/kept-pdf/pdf/0001-dev/plates.json" ] && [ -f "$4" ] && [ "${FAKE:-}" != rejects ]
+SH
+chmod +x "$R800/golem" "$R800/shem"
+run env GOLEM="$R800/golem" SHEM="$R800/shem" sh "$HERE/../samples/kept-pdf.sh"
+expect "root ADR 0800 A1, A2: both hold" 0 "kept-pdf: A1: no build/pdf, and .golem/kept-pdf/pdf/0001-dev/a.pdf is the PDF of the dev build
+kept-pdf: A2: shem rip accepts it with the plates.json next to it"
+for fake in left:A1 other:A1 silent:A1 rejects:A2; do
+  run env FAKE="${fake%:*}" GOLEM="$R800/golem" SHEM="$R800/shem" sh "$HERE/../samples/kept-pdf.sh"
+  if [ "$CODE" = 1 ] && grep -q "^kept-pdf: root ADR 0800 ${fake#*:}: " "$WORK/err"; then
+    ok
+  else
+    ng "root ADR 0800 ${fake#*:}: the script ends with 1 for ${fake%:*}"
+  fi
+done
+
+# The release gives golem the commit of its source (root ADR 0800), which
+# kept.json records.
+for build in build-linux.sh build-macos.sh; do
+  if grep -B2 'cabal build exe:golem' "$HERE/../release/$build" | grep -q '^GOLEM_COMMIT='; then
+    ok
+  else
+    ng "root ADR 0800: $build builds golem without GOLEM_COMMIT"
+  fi
+done
+
 # ---------------------------------------------------------------- root ADR 0781
 # The release prepares what ci.yml prepares (I4), and the weekly run of
 # release.yml neither calls ci.yml nor writes notes (I6).

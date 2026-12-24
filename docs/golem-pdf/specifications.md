@@ -385,6 +385,23 @@ tRNS の置き場所（PLTE の前や IDAT の後）は調べない。
 
 `Golem.Pdf.Import` は、`@figure` の PDF の図版の 1 ページを読み、Form XObject として写せる形にする（[golem-pdf ADR 0008](adr/0008-pdf-figures.md)）。
 
+取り込みの使いかたは `importPageFor` の `PageUse` で選ぶ。
+`FigureUse` は図版の取り込み（`importPage`）で、特色をすべて拒む。
+`ReplacementUse` はページの差し替えで、渡した定義（`spotDefinitions` が元の PDF から集める）と等しい特色を通し、1 でない `UserUnit` も通す。
+
+### ページの差し替え
+
+`Golem.Pdf.Replace` の `replacePages` は、元の PDF のバイト列、差し替えの一覧、`plates.json` のバイト列を受け、新しい PDF か、拒む理由の一覧を返す純粋な関数である（[root ADR 0799](../adr/0799-replace-pages-of-finished-pdfs.md)）。
+ファイルの読み書きと表示は、golem-cli の `Golem.Cli.PdfReplace` が受け持つ。
+
+- 元の PDF のオブジェクトは番号を保ち、取り込んだオブジェクトは最大の番号の後に続ける。トレーラーから届かないオブジェクトの番号には `null` を書く。
+- XMP のほかのストリームは、バイト列を変えずに写す。辞書では、`Length` を直接の値で書き、無いオブジェクトへの参照を `null` に替える。
+- 印字できる ASCII のほかのバイトを含む文字列は、十六進数の文字列で書く。
+- 元の PDF が暗号化されているとき、ページの木に問題があるとき、一つのページのオブジェクトがページの木に二度出るときは拒む。
+- PDF/X-4 の違反は、同じものか、ページが同じでオブジェクトの番号だけが違うものを、元の PDF にもある違反とみなす。
+- 検査で確かめられない箇所（`x4Unchecked`）は違反に数えない。ページ、規則、内容の同じものの件数を元の PDF と比べ、増えた分を `rdUnchecked` で返す。
+- 元の PDF のカタログの `Perms` か、`AcroForm` の `SigFlags` の 1 ビットめから電子署名の有無を調べ、`rdSignatureInvalid` で返す。
+
 ### リソースの上限
 
 上限は、図版のファイル一つの取り込み（`importPage` の一回の呼び出し）の中で数える（[docs/adr/0040](../adr/0040-pdf-import-resource-limits.md)）。
@@ -516,5 +533,5 @@ golem-pdf の型は golem-numerals に依らず、様式（`D`、`R`、`r`、な
 `orphanLeaves` は、構造の木と描いた葉の並びから、木にない葉（孤立した葉）を、最初に描いた順に、重ねずに返す（[docs/adr/0216](../adr/0216-drawn-content-missing-from-the-structure-tree-is-an-error.md)）。
 golem-typeset は、PDF を書く前に `orphanLeaves` で調べ、孤立した葉があれば G07107 で PDF を書かない。
 
-- 書き手の `withOrphans` は、関数を全域に保つために、孤立した葉を一つずつ `P` にして `Document` の子の最後に足す。golem は G07107 の検査の後でしか書き手を呼ばないので、golem の PDF にこの `P` は現れない。
+- 書き手の `withOrphans` は、関数を全域に保つために、孤立した葉を一つずつ `P` にして `Document` の子の最後に足す。golem は G07107 の検査の後でしか書き手を呼ばないので、golem の PDF にこの `P` が現れるのは、`golem build --force-print G07107` で検査を通したときだけである（[root ADR 0798](../adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)）。
 - 木にあって描かない葉は、今のとおり書かない。

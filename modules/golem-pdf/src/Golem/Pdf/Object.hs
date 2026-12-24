@@ -27,7 +27,7 @@ data ObjOf r
   | OBool !Bool
   | OStream ![(Text, ObjOf r)] !ByteString
   | ONull
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Functor)
 
 -- | An object of the PDF written, its references numbered from 1.
 type Obj = ObjOf Int

@@ -59,6 +59,7 @@ data TimingsPhase
   | PhasePdfHalftone
   | PhasePdfEmbed
   | PhasePdfWrite
+  | PhasePdfKeep
   | PhaseApproval
   deriving stock (Eq, Ord, Show)
 
@@ -286,6 +287,7 @@ renderPhaseName = \case
   PhasePdfHalftone -> "pdf.halftone"
   PhasePdfEmbed -> "pdf.embed"
   PhasePdfWrite -> "pdf.write"
+  PhasePdfKeep -> "pdf.keep"
   PhaseApproval -> "approval"
 
 encodeTimingsReport :: TimingsReport -> BL.ByteString

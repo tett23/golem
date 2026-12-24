@@ -6,7 +6,8 @@
 decoders (Flate with predictors, ASCIIHex, ASCII85) and the page tree.
 A broken cross-reference is not repaired. DeviceRGB becomes the sRGB
 ICCBased colour space; spot colours, layers, fonts not embedded and RGB
-inline images are refused.
+inline images are refused. A page that replaces one of a finished PDF may use
+the spot colours of that PDF (root ADR 0799).
 
 Reading is total and bounded (docs/adr ADR 0035, 0040): nesting,
 references and the revisions are followed to fixed depths, every node of
@@ -22,6 +23,10 @@ module Golem.Pdf.Import
     FigureContent (..),
     FormContent (..),
     importPage,
+    PageUse (..),
+    SpotDefinitions,
+    spotDefinitions,
+    importPageFor,
     readInspectionObjects,
     contentOperand,
     importErrorText,
@@ -54,11 +59,11 @@ import Data.Either (fromRight)
 import Data.Foldable (asum)
 import Data.Int (Int64)
 import Data.IntMap.Strict qualified as IntMap
-import Data.List (find, nub)
+import Data.List (find, nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, mapMaybe)
-import Data.Ratio ((%))
+import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
+import Data.Ratio (denominator, numerator, (%))
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -134,6 +139,10 @@ data ImportError
   | UnsupportedFilter !Text
   | FontNotEmbedded !Text
   | SpotColor
+  | -- | a spot colour that the PDF whose page is replaced does not have (root ADR 0799)
+    SpotNotDefined !Text
+  | -- | a spot colour that the PDF whose page is replaced defines in another way (root ADR 0799)
+    SpotDiffers !Text
   | RgbInlineImage
   | OptionalContent
   | UnsupportedUserUnit
@@ -167,6 +176,8 @@ importErrorText = \case
   UnsupportedFilter f -> f <> " で圧縮された PDF は使えません"
   FontNotEmbedded f -> "埋め込んでいないフォントがあります: " <> f
   SpotColor -> "特色（Separation か DeviceN）があります"
+  SpotNotDefined n -> "元の PDF に無い特色があります: " <> n
+  SpotDiffers n -> "特色の代替色か濃度の変換が元の PDF と違います: " <> n
   RgbInlineImage -> "RGB のインライン画像があります"
   OptionalContent -> "レイヤー（オプショナルコンテンツ）があります"
   UnsupportedUserUnit -> "UserUnit が 1 でないページは使えません"
@@ -879,22 +890,25 @@ Keep stream filters, content, external references, and the original
 object numbers for inspection (golem-pdf ADR 0016).
 -}
 readInspectionObjects :: ByteString -> Either ImportError (IntMap.IntMap Obj, Obj)
-readInspectionObjects bytes =
-  fst <$> runM readObjects (St maxDecodedBytes Map.empty Map.empty Map.empty Set.empty)
+readInspectionObjects bytes = do
+  ((_, trailer, active), _) <- runM (activeObjects bytes) (St maxDecodedBytes Map.empty Map.empty Map.empty Set.empty)
+  pure (IntMap.fromDistinctAscList [(fromIntegral k, inspectionObject v) | (k, v) <- active], inspectionObject (VDict trailer))
+
+-- | Every object in use by its number, in ascending order, with the trailer.
+activeObjects :: ByteString -> M (Doc, Dict, [(ObjNum, V)])
+activeObjects bytes = do
+  _ <- liftR (readHeaderVersion bytes)
+  (xref, trailer) <- readXref bytes
+  let doc = Doc bytes xref
+      numbers = Set.toAscList (Set.fromList (concatMap sectionNumbers xref))
+      present k = case asum (map (sectionEntry k) xref) of
+        Just InFile {} -> True
+        Just InStream {} -> True
+        _ -> False
+  let active = filter present numbers
+  when (any (\k -> k <= 0 || toInteger k > toInteger (maxBound :: Int)) active) (badM "PDF オブジェクト番号")
+  (doc,trailer,) <$> traverse (\k -> (k,) <$> fetch doc k) active
   where
-    readObjects = do
-      _ <- liftR (readHeaderVersion bytes)
-      (xref, trailer) <- readXref bytes
-      let doc = Doc bytes xref
-          numbers = Set.toAscList (Set.fromList (concatMap sectionNumbers xref))
-          present k = case asum (map (sectionEntry k) xref) of
-            Just InFile {} -> True
-            Just InStream {} -> True
-            _ -> False
-      let active = filter present numbers
-      when (any (\k -> k <= 0 || toInteger k > toInteger (maxBound :: Int)) active) (badM "PDF オブジェクト番号")
-      numbered <- traverse (\k -> (fromIntegral k,) . inspectionObject <$> fetch doc k) active
-      pure (IntMap.fromDistinctAscList numbered, inspectionObject (VDict trailer))
     sectionNumbers (TableSection entries) = Map.keys entries
     sectionNumbers (StreamSection _ subs _) =
       [start + fromIntegral offset | (start, (count, _)) <- Map.toAscList subs, offset <- [0 .. count - 1]]
@@ -1253,18 +1267,126 @@ boxOf d v =
         _ -> badM "ページの大きさ"
     _ -> badM "ページの大きさ"
 
+-- ------------------------------------------------------------------ spot colours
+
+{- | The spot colours a PDF defines (root ADR 0799): the alternate colour
+space and the tint transform of each Separation by its colorant, and its
+DeviceN colour spaces, with every reference followed.
+-}
+data SpotDefinitions = SpotDefinitions !(Map ByteString [V]) ![V]
+
+{- | What a page is read for: a figure takes no spot colour, and a page that
+replaces one of a finished PDF only those that PDF defines alike (root ADR
+0799).
+-}
+data PageUse = FigureUse | ReplacementUse !SpotDefinitions
+
+spotDefinitions :: ByteString -> Either ImportError SpotDefinitions
+spotDefinitions bytes = fst <$> runM go (St maxDecodedBytes Map.empty Map.empty Map.empty Set.empty)
+  where
+    go = do
+      (doc, _, active) <- activeObjects bytes
+      let arrays = [xs | (_, o) <- active, VArr xs <- valuesIn o]
+      separations <- traverse (separation doc) [(n, rest) | VName "Separation" : n : rest <- arrays]
+      deviceNs <- traverse (expanded doc . VArr . take 3) [rest | VName "DeviceN" : rest <- arrays]
+      pure (SpotDefinitions (nub <$> Map.fromListWith (<>) (concat separations)) (nub deviceNs))
+    separation doc (n, rest) =
+      resolve doc n >>= \case
+        VName c | isPlateName c -> (\v -> [(c, [v])]) <$> expanded doc (VArr (take 2 rest))
+        _ -> pure []
+
+{- | Whether a colorant is a spot colour: All and None are no plate, and the
+process colorants no plate of their own, as 'Golem.Pdf.Paint.spotColorants'
+takes them.
+-}
+isPlateName :: ByteString -> Bool
+isPlateName = (`notElem` ["All", "None", "Cyan", "Magenta", "Yellow", "Black"])
+
+{- | A value to compare: references followed, streams decoded, numbers as
+fractions and dictionaries sorted. The nesting and the number of values
+are bounded.
+-}
+expanded :: Doc -> V -> M V
+expanded d v0 = fst <$> go 0 (100000 :: Int) v0
+  where
+    go :: Int -> Int -> V -> M (V, Int)
+    go depth left v
+      | depth > maxNesting || left <= 0 = badM tooDeep
+      | otherwise = case v of
+          VRef k ->
+            fetch d k >>= \case
+              VStream dict body -> do
+                decoded <- decodedObject d k dict body
+                (entries, left') <- dictionary depth (left - 1) (filter ((`notElem` ["Length", "Filter", "DecodeParms", "DL"]) . fst) dict)
+                pure (VStream entries decoded, left')
+              o -> go (depth + 1) (left - 1) o
+          VArr xs -> first VArr <$> list depth (left - 1) xs
+          VDict kv -> first VDict <$> dictionary depth (left - 1) kv
+          VReal _ | Just q <- numberOf v -> pure (if denominator q == 1 then VInt (numerator q) else VReal (TE.encodeUtf8 (tshow q)), left - 1)
+          _ -> pure (v, left - 1)
+    list depth left = \case
+      [] -> pure ([], left)
+      x : xs -> do
+        (y, left') <- go (depth + 1) left x
+        first (y :) <$> list depth left' xs
+    dictionary depth left kv = do
+      let sorted = sortOn fst [e | e@(_, x) <- kv, x /= VNull]
+      (vs, left') <- list depth left (map snd sorted)
+      pure (zip (map fst sorted) vs, left')
+
+{- | A Separation is taken when the PDF has one of the same colorant with
+the same alternate colour space and tint transform. A DeviceN is taken when
+its spot colorants are all known and it is one of that PDF, or its
+Colorants give a Separation for each of them, which is compared as such.
+-}
+checkSpot :: Doc -> SpotDefinitions -> [V] -> M ()
+checkSpot d (SpotDefinitions separations deviceNs) = \case
+  VName "Separation" : n : rest ->
+    resolve d n >>= \case
+      VName c
+        | not (isPlateName c) -> pure ()
+        | otherwise -> do
+            definitions <- known c
+            v <- expanded d (VArr (take 2 rest))
+            unless (v `elem` definitions) (refuse SpotDiffers c)
+      _ -> badM "色空間"
+  VName "DeviceN" : names : rest -> do
+    colorants <-
+      resolve d names >>= \case
+        VArr ns -> traverse (resolve d) ns
+        _ -> badM "色空間"
+    let plates = [c | VName c <- colorants, isPlateName c]
+    mapM_ known plates
+    v <- expanded d (VArr (names : take 2 rest))
+    unless (v `elem` deviceNs) $ do
+      attributes <- maybe (pure VNull) (resolve d) (listToMaybe (drop 2 rest))
+      given <- maybe (pure VNull) (resolve d) (look "Colorants" attributes)
+      mapM_ (\c -> maybe (refuse SpotDiffers c) (own c) (look c given)) plates
+  _ -> pure ()
+  where
+    refuse e c = liftR (Left (e (TE.decodeUtf8Lenient c)))
+    known c = maybe (refuse SpotNotDefined c) pure (Map.lookup c separations)
+    own c v =
+      resolve d v >>= \case
+        VArr (VName "Separation" : n : _) -> resolve d n >>= \n' -> unless (n' == VName c) (refuse SpotDiffers c)
+        _ -> refuse SpotDiffers c
+
 -- ------------------------------------------------------------------ importing
 
 {- | The page @n@ (from 1) of a PDF, as a Form XObject can be written from
 it (golem-pdf ADR 0008).
 -}
 importPage :: Int -> ByteString -> Either ImportError ImportedPage
-importPage n bytes = do
-  (page, state) <- runM (importM n bytes) (St maxDecodedBytes Map.empty Map.empty Map.empty Set.empty)
+importPage = importPageFor FigureUse
+
+-- | 'importPage' for a figure or for a page that replaces another (root ADR 0799).
+importPageFor :: PageUse -> Int -> ByteString -> Either ImportError ImportedPage
+importPageFor use n bytes = do
+  (page, state) <- runM (importM use n bytes) (St maxDecodedBytes Map.empty Map.empty Map.empty Set.empty)
   pure page {ipDecodedBytes = maxDecodedBytes - stLeft state}
 
-importM :: Int -> ByteString -> M ImportedPage
-importM n bytes = do
+importM :: PageUse -> Int -> ByteString -> M ImportedPage
+importM use n bytes = do
   headerVersion <- liftR (readHeaderVersion bytes)
   (xref, trailer) <- readXref bytes
   when (isJust (lookup "Encrypt" trailer)) (liftR (Left Encrypted))
@@ -1284,7 +1406,10 @@ importM n bytes = do
   when (effectiveVersion == "2.0" && maybe False (/= VNull) (lookup "OutputIntents" page)) $
     badM "ページ単位の OutputIntents は使えません"
   userUnit <- maybe (pure Nothing) (fmap numberOf . resolve doc) (lookup "UserUnit" page)
-  when (maybe False (/= 1) userUnit) (liftR (Left UnsupportedUserUnit))
+  -- a page that replaces another is written with the UserUnit of that page, which is compared (root ADR 0799)
+  case use of
+    FigureUse -> when (maybe False (/= 1) userUnit) (liftR (Left UnsupportedUserUnit))
+    ReplacementUse _ -> pure ()
   media <- maybe (badM "ページの大きさ") (boxOf doc) (inMediaBox inh)
   crop <- maybe (pure media) (boxOf doc) (inCropBox inh)
   let (mx0, my0, mx1, my1) = media
@@ -1302,7 +1427,7 @@ importM n bytes = do
   objs <- collect doc (resources : maybe [] pure group)
   let roots = resources : maybe [] pure group
       values = roots <> [o | (_, o, _) <- objs]
-  checkObjects doc objs values
+  checkObjects use doc objs values
   -- every other stream decoded before the content is joined, so that the
   -- decoded total and the joined content are both checked before joining (Golem ADR 0359)
   rewritten <-
@@ -1554,11 +1679,13 @@ valuesIn v =
 {- | The refusals of ADR 0008 on the objects copied: filters, fonts not
 embedded, spot colours and layers, in that order.
 -}
-checkObjects :: Doc -> [(ObjNum, V, Role)] -> [V] -> M ()
-checkObjects d objs values = do
+checkObjects :: PageUse -> Doc -> [(ObjNum, V, Role)] -> [V] -> M ()
+checkObjects use d objs values = do
   mapM_ filterOk objs
   mapM_ fontOk (concatMap dictsIn values)
-  when (any (any isSpot . valuesIn) values) (liftR (Left SpotColor))
+  case use of
+    FigureUse -> when (any (any isSpot . valuesIn) values) (liftR (Left SpotColor))
+    ReplacementUse spots -> mapM_ (checkSpot d spots) [xs | v <- values, x@(VArr xs) <- valuesIn v, isSpot x]
   when (any (any layer . dictsIn) values) (liftR (Left OptionalContent))
   where
     filterOk (_, o, role) = case o of

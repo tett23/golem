@@ -533,6 +533,7 @@ putDiagnostic d = do
       FactText t -> putWord8 1 >> putText t
       FactInts is -> putWord8 2 >> putList put is
       FactTexts ts -> putWord8 3 >> putList putText ts
+      FactBool b -> putWord8 4 >> put b
 
 getDiagnostic :: Get Diagnostic
 getDiagnostic =
@@ -551,6 +552,7 @@ getDiagnostic =
         1 -> FactText <$> getText
         2 -> FactInts <$> getList get
         3 -> FactTexts <$> getList getText
+        4 -> FactBool <$> get
         _ -> fail "bad Fact"
 
 putSourceSettings :: SourceSettings -> Put

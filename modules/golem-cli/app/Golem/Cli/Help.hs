@@ -337,6 +337,7 @@ examplesFor = \case
   ["check"] -> ["golem check"]
   ["preflight"] -> ["golem preflight"]
   ["import", "markdown"] -> ["golem import markdown input.md -o chapters/01.gm"]
+  ["pdf", "replace"] -> ["golem pdf replace book.pdf --page 37=fix.pdf:1 --output out.pdf"]
   ["aleph", "anchor", "encode"] -> ["golem aleph anchor encode --start 0 --end 10 main.gm"]
   ["help"] -> ["golem help", "golem help build --ai", "golem help aleph anchor encode --ai"]
   _ -> []

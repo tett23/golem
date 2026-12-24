@@ -104,6 +104,7 @@ import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), 
 import Golem.Typeset.Flow.Units (isLatin)
 import Golem.Typeset.FoldMarks (foldShape)
 import Golem.Typeset.Fonts
+import Golem.Typeset.ForcePrint (ForceCode, splitForced)
 import Golem.Typeset.Galley (GalleyDrawn (..), GalleyLine (..), GalleyMark (..), GalleyOverlay (..), GalleyTicket (..), galleyMarks)
 import Golem.Typeset.GlyphRuns (glyphRuns)
 import Golem.Typeset.Math (inlineMathBoxOf, mathBoxSourceText, mathFontOf)
@@ -174,10 +175,11 @@ data PreparedPdf = PreparedPdf
   }
 
 {- | Prepare the PDFs without serializing them before the caller has checked
-the diagnostics, with the fonts that each PDF embeds (root ADR 0591).
+the diagnostics, with the fonts that each PDF embeds (root ADR 0591). The
+errors of @forced@ are passed as warnings with the notices (root ADR 0798).
 -}
-preparePdfOutputsTimed :: Maybe TimingsObserver -> Maybe PdfComposition -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
-preparePdfOutputsTimed obs shared printed screen (printVersion, screenVersion) = renderPdfOutputsTimed obs shared (PdfOutputs printed screen printVersion screenVersion Nothing)
+preparePdfOutputsTimed :: Set.Set ForceCode -> Maybe TimingsObserver -> Maybe PdfComposition -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
+preparePdfOutputsTimed forced obs shared printed screen (printVersion, screenVersion) = renderPdfOutputsTimed obs shared (PdfOutputs printed screen printVersion screenVersion Nothing forced)
 
 -- | Write the selected PDFs with the resolved print and screen versions, in that order.
 renderPdfOutputsWithVersions :: Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] RenderedPdf)
@@ -185,7 +187,7 @@ renderPdfOutputsWithVersions = renderPdfOutputsWithVersionsTimed Nothing
 
 -- | 'renderPdfOutputsWithVersions' with an optional timings observer (root ADR 0683).
 renderPdfOutputsWithVersionsTimed :: Maybe TimingsObserver -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] RenderedPdf)
-renderPdfOutputsWithVersionsTimed obs printed screen versions diagnostics version provider input = inMemoryPdfs (preparePdfOutputsTimed obs Nothing printed screen versions diagnostics version provider input)
+renderPdfOutputsWithVersionsTimed obs printed screen versions diagnostics version provider input = inMemoryPdfs (preparePdfOutputsTimed Set.empty obs Nothing printed screen versions diagnostics version provider input)
 
 {- | The galley (root ADR 0662): the PDF of the layout of the input, with
 the line numbers and the redlines of the overlay drawn over its pages.
@@ -193,7 +195,7 @@ the line numbers and the redlines of the overlay drawn over its pages.
 
 -- | 'prepareGalleyPdfWithCache' prepares a galley PDF with an optional chapter-level cache directory and reports its embedded fonts (root ADR 0662, root ADR 0591).
 prepareGalleyPdfWithCache :: Maybe FilePath -> GalleyOverlay -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
-prepareGalleyPdfWithCache cacheDir overlay = renderPdfOutputsTimedCached cacheDir Nothing Nothing (PdfOutputs True Nothing Pdf16 Pdf17 (Just overlay)) []
+prepareGalleyPdfWithCache cacheDir overlay = renderPdfOutputsTimedCached cacheDir Nothing Nothing (PdfOutputs True Nothing Pdf16 Pdf17 (Just overlay) Set.empty) []
 
 -- | A composition shared by outputs whose layout inputs, including marks, agree.
 data PdfComposition = PdfComposition
@@ -235,9 +237,10 @@ memoPdfActionWith action = do
       pure (Just result, result)
 
 {- | Which PDFs are written from one layout (root ADRs 0431, 0686):
-that for print, that for the screen with its PDF/UA, and their versions.
+that for print, that for the screen with its PDF/UA, their versions, the
+overlay of the galley and the errors passed (root ADR 0798).
 -}
-data PdfOutputs = PdfOutputs !Bool !(Maybe (Maybe PdfUaPart)) !PdfVersion !PdfVersion !(Maybe GalleyOverlay)
+data PdfOutputs = PdfOutputs !Bool !(Maybe (Maybe PdfUaPart)) !PdfVersion !PdfVersion !(Maybe GalleyOverlay) !(Set.Set ForceCode)
 
 {- | G07144 of a book (root ADR 0466) for golem check: its fonts loaded and
 its paragraphs composed, without the pages; nothing when the geometry or
@@ -346,7 +349,7 @@ renderPdfOutputsTimed :: Maybe TimingsObserver -> Maybe PdfComposition -> PdfOut
 renderPdfOutputsTimed = renderPdfOutputsTimedCached Nothing
 
 renderPdfOutputsTimedCached :: Maybe FilePath -> Maybe TimingsObserver -> Maybe PdfComposition -> PdfOutputs -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
-renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen printVersion screenVersion galley) diagnostics version provider inp0 =
+renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen printVersion screenVersion galley forced) diagnostics version provider inp0 =
   let pdfTargets = [TTargetPdf | printed] <> [TTargetPdfScreen | isJust screen]
    in observeSpan obs PhasePdfPrepare pdfTargets $ case (nub (diagnostics <> declarationErrors printed screen inp), checkedGeometry inp) of
         (ds, Left gs) -> pure (Left (ds <> gs))
@@ -382,12 +385,12 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
                           screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
                           let (used, roles, printStops, overfull, missingFeatures, colourImages, finish, firstUses) = writeDocumentViewWith galley printed version printVersion (PrintPdf halftones) inp geom fonts layout intent
                               screenView = [writeDocumentView False version screenVersion (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
-                              stops = nub ((if printed then printStops else []) <> concat [st | (_, _, st, _, _, _, _, _) <- screenView])
+                              (stops, passed) = force (nub ((if printed then printStops else []) <> concat [st | (_, _, st, _, _, _, _, _) <- screenView]))
                           {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
                           G07107, content drawn but not in the structure tree, stops every PDF (docs/adr ADR 0216),
                           and so does G07120, a link or a bookmark whose destination is not drawn (docs/adr/0267) -}
                           if not (null stops)
-                            then pure (Left stops)
+                            then pure (Left (stops <> passed))
                             else do
                               -- the fonts are subset and embedded here, at the writing edge (docs/adr ADR 0034)
                               let embedWith = Map.traverseWithKey (\(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) gts)
@@ -400,8 +403,8 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
                               -- G08134: a width or a vertical metric of the PDF/X-4 that is not a terminating decimal (golem-pdf ADR 0019)
                               let inexact = if printed && isJust intent then inexactMetrics fonts firstUses (Map.mapMaybe (either (const Nothing) (Just . fst)) embedded) else []
                               -- a face used horizontally and vertically is reported once
-                              case nub (concat (lefts (concatMap Map.elems (embedded : [ef | (ef, _, _, _) <- screenEmbedded]))) <> inexact) of
-                                [] -> do
+                              case force (nub (concat (lefts (concatMap Map.elems (embedded : [ef | (ef, _, _, _) <- screenEmbedded]))) <> inexact)) of
+                                ([], passedMetrics) -> do
                                   let fontsOf = Map.mapMaybe (either (const Nothing) (Just . fst))
                                       screenRendered = [f (fontsOf e) | (e, _, _, f) <- screenEmbedded]
                                       (output, view) = finish (fontsOf embedded)
@@ -410,10 +413,13 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
                                   -- G07101: dashes without ink (docs/adr ADR 0172)
                                   -- G07105: the lines past their measure, from the lines drawn, not from the view (docs/adr ADR 0210)
                                   -- G07109: the sections with no page (docs/adr/0260); G08103: the features the fonts do not have (docs/adr/0268)
-                                  pure (Right ((output, plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices <> inlineChecks layout, view, pageStarts layout, screenOutput), uses))
-                                ds -> pure (Left ds)
+                                  pure (Right ((output, passed <> passedMetrics <> plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices <> inlineChecks layout, view, pageStarts layout, screenOutput), uses))
+                                (ds, passedMetrics) -> pure (Left (ds <> passed <> passedMetrics))
   where
     inp = codeInput inp0
+    -- the stops, and the errors that --force-print passes (root ADR 0798)
+    force = splitForced (isJust (tgPdfA declared) || isJust (tgPdfUa declared)) forced
+    declared = manifestTargets (projectManifest (piProject inp))
 
 {- | G08134 (golem-pdf ADR 0019): the glyphs of the fonts of a PDF/X-4 whose
 width in W, or whose vertical displacement or position vector in W2, is

@@ -68,6 +68,7 @@ module Golem.Pdf.Writer
     documentId,
     nameBasedUuid,
     instanceId,
+    serializePdf,
   )
 where
 
@@ -1219,7 +1220,7 @@ contentLeaves = concatMap $ \case
 
 {- | The leaves drawn that the structure tree does not have (orphans), in
 the order first drawn, each once (docs/adr ADR 0216). golem reports any
-as G07107 and writes no PDF.
+as G07107 and writes no PDF, unless --force-print G07107 passes it (root ADR 0798).
 -}
 orphanLeaves :: StructElem -> [LeafId] -> [LeafId]
 orphanLeaves root drawn =
@@ -1229,8 +1230,8 @@ orphanLeaves root drawn =
 {- | The structure tree with the leaves the pages draw but the tree does
 not have, each a P at the end of the root in the order first drawn, and
 the type of the element of each leaf: the tag of its marked content
-(docs/adr ADR 0183). The orphans are there only to keep the writer total:
-golem calls it only after G07107 found none (docs/adr ADR 0216).
+(docs/adr ADR 0183). golem writes a PDF with orphans only when
+--force-print G07107 passes them (docs/adr ADR 0216, root ADR 0798).
 -}
 withOrphans :: StructElem -> [LeafId] -> (StructElem, LeafId -> Text)
 withOrphans root drawn =
