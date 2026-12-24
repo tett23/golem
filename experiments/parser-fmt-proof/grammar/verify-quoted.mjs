@@ -54,7 +54,7 @@ export function verifyQuoted({ here, work, generated, model, original, lean, gro
   }
 
   const stringLine = original.split('\n').find(line => line.startsWith('StringLit <-'));
-  const body = stringLine.match(/\((.+) \/ (.+)\)\*/);
+  const body = stringLine.match(/'"' \((.+) \/ (.+)\)\*/);
   assert.ok(body);
   const reversedString = stringLine.replace('(' + body[1] + ' / ' + body[2] + ')*',
     '(' + body[2] + ' / ' + body[1] + ')*');
