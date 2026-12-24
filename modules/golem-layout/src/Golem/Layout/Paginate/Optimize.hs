@@ -31,6 +31,7 @@ data DPNode key st out = DPNode
     dpDRev :: ![Int],
     -- | (page, d) pairs in reverse order
     dpShortfallsRev :: ![(Int, Int)],
+    -- | in the state that went on by d = 0 alone from the start of the interval
     dpIsGreedy :: !Bool,
     dpOutRev :: ![out]
   }
@@ -59,13 +60,16 @@ splitIntervals baseSet = go (csColumns baseSet) (csColumns baseSet) []
       _ -> go cur outer (f : acc) rest
 
 {- | Merge nodes with equal DP keys, keeping the best by 'dpRank', then
-cap to @maxStates@ while always preserving the all-greedy (@d = 0@) path.
+cap to @maxStates@ while always preserving the all-greedy (@d = 0@) path,
+or the better node of the same state that stands for it (I1).
 -}
 pruneLayer :: (Ord key) => Int -> [DPNode key st out] -> [DPNode key st out]
 pruneLayer maxStates nodes =
   let pick (_, newRank, newNode) (oldIdx, oldRank, oldNode)
-        | newRank < oldRank = (oldIdx, newRank, newNode)
-        | otherwise = (oldIdx, oldRank, oldNode)
+        | newRank < oldRank = (oldIdx, newRank, newNode {dpIsGreedy = greedy})
+        | otherwise = (oldIdx, oldRank, oldNode {dpIsGreedy = greedy})
+        where
+          greedy = dpIsGreedy newNode || dpIsGreedy oldNode
       mergedMap = Map.fromListWith pick [(dpKey n, (idx, dpRank n, n)) | (idx, n) <- zip [0 :: Int ..] nodes]
       sorted = [n | (_, _, n) <- sortOn (\(idx, r, _) -> (r, Down idx)) (Map.elems mergedMap)]
    in if length sorted <= maxStates

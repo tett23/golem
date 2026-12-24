@@ -489,6 +489,13 @@ pageBreakingOptTests =
             poMarks po @?= [spA, spB, spC, spC]
             poUnmet po @?= [TallHeading 4 6 0, UnmetNoBreak spA]
           other -> assertFailure ("expected single PageOut: " <> show other),
+      -- root ADR 0655: the state that went on by d = 0 alone is always left, also when an equal state of a lower cost
+      -- stands for it, so that the interval has no more pages than the greedy one
+      testCase "root ADR 0655 I1: the state equal to the greedy one is left past the cap" $ do
+        let mkNode k cost greedy = DPNode k () 1 cost [if greedy then 0 else 1] [] greedy [] :: DPNode Int () ()
+            nodes = [mkNode 0 90 True, mkNode 0 80 False, mkNode 1 10 False, mkNode 2 20 False, mkNode 3 30 False]
+        [(dpKey n, dpCost n) | n <- pruneLayer 2 nodes] @?= [(1, 10), (0, 80)]
+        [(dpKey n, dpCost n) | n <- pruneLayer 2 (reverse nodes)] @?= [(1, 10), (0, 80)],
       testCase "root ADR 0741 I3: pruneLayer keeps minimum dpRank and preserves tie-breaking order" $ do
         let mkNode :: Int -> String -> Int -> Int -> [Int] -> Bool -> DPNode Int String ()
             mkNode k st pgs cost dRev greedy = DPNode k st pgs cost dRev [] greedy []
