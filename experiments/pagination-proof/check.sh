@@ -555,6 +555,16 @@ LEAN_PATH="$tmp" "$lean" -o "$tmp/PayloadRounds.olean" "$payloadRounds"
 LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/PayloadRoundsBoundary.lean"
 echo "root ADR 0352 I5: reachable payload tables derive their paragraph typing and preserve ordered readback"
 
+# The paragraphs read from the disk are a run of the same producer (root ADR 0662).
+besideDisk=$root/experiments/pagination-proof/BesideDisk.lean
+if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$besideDisk"; then
+  echo "unproved or unchecked Lean declaration in $besideDisk" >&2
+  exit 1
+fi
+LEAN_PATH="$tmp" "$lean" -o "$tmp/BesideDisk.olean" "$besideDisk"
+LEAN_PATH="$tmp" "$lean" "$root/experiments/pagination-proof/BesideDiskBoundary.lean"
+echo "root ADR 0352 I5: the paragraphs read from the disk keep the keys, the typing and the readback of the payload rounds"
+
 # Derive job legality from a source-index scan before connecting cache rounds.
 derivedJobs=$root/experiments/pagination-proof/DerivedJobs.lean
 if grep -En '(^|[^A-Za-z_])(sorry|admit|axiom|partial|unsafe|implemented_by|extern|native_decide)([^A-Za-z_]|$)' "$derivedJobs"; then

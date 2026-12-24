@@ -2117,6 +2117,13 @@ sh experiments/pagination-proof/check-alloy-diff.sh 97
 前の payload が新たな整形結果と一致する条件や、実装の IO とモデルとの一般的な対応は証明していない。
 根拠と残件は [payload cache の帰納の依存関係](../../docs/research/0352-payload-rounds-dependencies.md) にまとめた。
 
+`BesideDisk.lean` は、図版の横の段落をディスクの控えから読む経路（`reusedBesideDisk`、[root ADR 0662](../../docs/adr/0662-galley-output.md)）を足す。
+控えから読む組は、「控えを読む」という状態で動かした `composePayloads` の出力と等しい。
+そのため、前の round、控え、新しい整形の三つから選ぶ round も `PayloadRounds.lean` の round になり、キーの型、重複のなさ、読み戻しの定理をそのまま使える。
+前提は三つある。控えのキーは段落を指す。控えを探すのを止める単位は段落でない。自由な配置では、図版の横の段落を控えに保存しない。
+二つ目と三つ目の前提は、`check-side-payload-shape.sh` が本体の行と照合する。
+控えの値が新しい整形の結果と一致することは証明していない。
+
 `DerivedJobs.lean` は、現在の単位の添字を順に走査し、選ばれた図版だけから job を作る。
 この生成から所有者の順序と図版の条件を導き、前の payload cache の帰納へ渡す。
 `DerivedJobs.hs` は、実フォントの六つの変更で、生成した job が本体の所有者と単位数に対応すること、その job を使った cache の値を照合する。

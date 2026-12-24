@@ -7,7 +7,8 @@
 # paragraphs composeBeside takes and the controls it passes over, the jobs
 # of the wrapped figures, the table of their paragraphs (cuBesides) the
 # numbering classifies by and holds (bComposed), and the loop that starts
-# at it.
+# at it. The paragraphs read from the disk (reusedBesideDisk, root ADR
+# 0662) are those a run of composeBeside's copy takes (BesideDisk.lean).
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
 flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
@@ -30,7 +31,7 @@ composeBeside fe widths unitAt i pf = go (i + 1) 0 0
       | Just u@Unit {uKind = UPara _, uRules = (Nothing, Nothing), uBox = Nothing} <- Map.lookup j unitAt,
       | free, Just u <- Map.lookup j unitAt, Just controls <- besideControlFlow u = go (j + 1) offset (distance + sum [gap | FSpace gap <- controls])
       jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
-  besides <- Map.fromList . concat <$> mapper (\(i, pf) -> maybe (composeBeside fe widths unitAt i pf) pure (reusedBeside i)) jobs
+  besides <- Map.fromList . concat <$> mapper (\(i, pf) -> maybe (maybe (composeBeside fe widths unitAt i pf) pure (reusedBesideDisk i)) pure (reusedBeside i)) jobs
       composed = ComposedUnits unitAt besides figures singles tables (codeBlocksOf fe units) ownedControls
       built = numberComposedFlow inp geom fe units widths composed
 causalFreeFlow inp geom fe units widths jobs initialBuilt = jobsFrom Nothing Nothing initialBuilt (startPhysicalCursor (settings initialBuilt)) jobs
