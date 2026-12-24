@@ -52,7 +52,7 @@ private theorem recognizeEnv_leadingComments_ignore_env (env : PegModel.Params) 
       PegModel.recognizeEnv Generated.pegGrammar [] f leadingComments s := by
   apply star_scope env []
   intro f' s'
-    cases f' with
+  cases f' with
   | zero => rfl
   | succ f'' =>
     unfold PegModel.recognizeEnv

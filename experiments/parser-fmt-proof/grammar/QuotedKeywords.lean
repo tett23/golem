@@ -102,7 +102,7 @@ theorem I1_generated_quoted_keyword [PegModel.PlainQuotes] (ind : Nat) (name : W
   have symbolMiss : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1), ("ind", ind)] ((fuel-2)+1)
       (.ref "SymbolLit" []) ('"' :: (StringRoundTrip.spell parts ++ '"' :: suffix)) = .ok none := by
     rfl
-  have valueHit := argvalue_first (ind fuel-2) _ _ symbolMiss stringHit
+  have valueHit := argvalue_first ind (fuel-2) _ _ symbolMiss stringHit
   have enough : fuel-2+3 = fuel+1 := by dsimp [fuel]; omega
   rw [enough] at valueHit
   have keyword : PegModel.recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel+3)
