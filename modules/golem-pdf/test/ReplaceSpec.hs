@@ -4,10 +4,11 @@ stream and an image of its own.
 -}
 module ReplaceSpec (tests) where
 
+import Control.Monad (void)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
-import Data.List (isInfixOf, sortOn)
+import Data.List (isInfixOf, sort, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Text (Text)
@@ -483,6 +484,139 @@ tests =
             TE.encodeUtf8 (T.filter (/= '-') (TE.decodeUtf8 (BS.drop 5 (instanceOf xmp)))) @?= BS.init (BS.drop 1 b)
           v -> assertFailure (show v)
         assertBool "another replacement" (ids (rdPdf other) /= ids out),
+      testCase "root ADR 0799 I2: a DeviceN of the base is taken where the base has no Separation of its spot colour" $ do
+        let alone c1 = resources ("/ColorSpace << /CS0 [/DeviceN [/Gold /Black] /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [" <> c1 <> "] /N 1 >>] >>") "/CS0 cs 1 0 scn 0 0 1 1 re f"
+            base = written (onLeaf 1 (alone "0 0.2 0.6 0.2") (book 2))
+        r <- done (replacePages base [Replacement 1 base 1] (Just (platesOf base)))
+        keeps base [1] (rdPdf r)
+        refused (replacePages base [Replacement 1 (written (fixOf (alone "0 0.2 0.6 0.3"))) 1] (Just (platesOf base))) >>= (@?= [PageRefused 1 (SpotNotDefined "Gold")]),
+      testCase "root ADR 0799 I2: the default colour spaces of a page, a pattern and a form stay those of what they draw" $ do
+        let o = extraObject (book 2)
+            defaults gamma = "/ColorSpace << /DefaultRGB [/CalRGB << /WhitePoint [0.95 1 1.09] /Gamma [" <> gamma <> "] >>] /DefaultGray [/CalGray << /WhitePoint [0.95 1 1.09] >>] /DefaultCMYK [/Lab << /WhitePoint [0.95 1 1.09] >>] >>"
+            page = resources (defaults "1 1 1" <> " /Shading << /S0 << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 1 1] /Function << /FunctionType 2 /Domain [0 1] /C0 [0 0 0] /C1 [1 0 0] /N 1 >> >> >> /Pattern << /P0 " <> ref o <> " >>") "1 0 0 rg 0 1 0 RG 0 0 1 1 re B 0.5 g 0 0 0 1 k /DeviceRGB cs 0 0 1 sc 0 0 1 1 re f /S0 sh /Pattern cs /P0 scn 0 0 1 1 re f"
+            base =
+              written
+                (onLeaf 1 page (book 2))
+                  { bkExtra =
+                      [ stream ("/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 9 9] /XStep 9 /YStep 9 /Resources << " <> defaults "2 2 2" <> " /XObject << /Fm " <> ref (o + 1) <> " >> >>") "0 1 0 rg 0 0 1 1 re f /Fm Do",
+                        stream ("/Type /XObject /Subtype /Form /BBox [0 0 9 9] /Resources << " <> defaults "3 3 3" <> " >>") "0 0 1 rg 0 0 1 1 re f"
+                      ]
+                  }
+        r <- done (replacePages base [Replacement 1 base 1] Nothing)
+        sort (map snd (streamsOf (rdPdf r) 1)) @?= sort (map snd (streamsOf base 1))
+        [length (T.breakOnAll name (TE.decodeLatin1 (rdPdf r))) | name <- ["/ColorSpace /DeviceRGB", "/DefaultRGB", "/DefaultGray", "/DefaultCMYK", "/GolemSRGB"]] @?= [1, 3, 3, 3, 0],
+      testCase "root ADR 0799 I3: DeviceRGB that the output intent does not define is refused, not made sRGB" $
+        refusedLeaf id (resources "" "1 0 0 rg 0 0 1 1 re f") >>= \case
+          [NewViolations ps] -> map x4Rule ps @?= ["device-colour-space"]
+          other -> assertFailure (show other),
+      testCase "root ADR 0799 I2: content that a page names twice is not clipped to the page" $ do
+        let b0 = book 2
+            o = extraObject b0
+            parts = ["q 0 0 0 1 k -50 10 20 20 re f Q", "1 0 0 1 100 0 cm"]
+            contents = "/Contents [" <> BC.unwords (map ref [o, o + 1, o]) <> "]"
+            twice = b0 {bkExtra = map (stream "") parts}
+            base = render (Pdf (replaceFirst ("/Contents " <> ref (pageObject 1 + 1)) contents (bodies twice)) ("/Root 1 0 R " <> bkTrailer twice))
+        r <- done (replaceOne base 1 base)
+        keeps base [1] (rdPdf r)
+        contentOf (rdPdf r) 1 @?= BC.intercalate "\n" (parts <> take 1 parts),
+      testGroup
+        "root ADR 0799 I4: crop marks drawn by an annotation, which goes with the page"
+        [ testCase name $ outcome (replaceOne (written ofBase) 1 (written ofFix)) @?= expected
+        | let annotated content b =
+                (onLeaf 1 (\l -> l {lfEntries = "/Annots [<< /Type /Annot /Subtype /PrinterMark /Rect [0 0 5 5] /F 68 /AP << /N " <> ref (extraObject b) <> " >> >>]"}) b)
+                  { bkExtra = [stream ("/Type /XObject /Subtype /Form /BBox [0 0 200 300] /Resources << /ColorSpace << /CS0 " <> separation "All" "1 1 1 1" <> " >> >>") content]
+                  }
+              printed = annotated "/CS0 cs 1 scn 0 0 5 5 re f"
+              outcome = fmap (map rgAnnotations . rdPages),
+          (name, ofBase, ofFix, expected) <-
+            [ ("the base has them and the fix has none", printed (book 2), fixOf id, Left [MarksDiffer 1 True]),
+              ("those of the fix are not copied", printed (book 2), printed (fixOf id), Left [MarksDiffer 1 True]),
+              ("the content of the fix has them", printed (book 2), fixOf marks, Right [1]),
+              ("the fix alone has them", book 2, printed (fixOf id), Right [0]),
+              ("an annotation that draws no marks", annotated "" (book 2), fixOf id, Right [1])
+            ]
+        ],
+      testGroup
+        "root ADR 0799 I4: a base whose spot colour is named by reference needs plates.json"
+        [ testCase name $ do
+            let b0 = book 2
+                o = extraObject b0
+                base = written (onLeaf 2 (resources ("/ColorSpace << /CS0 " <> space (ref o) <> " >>") "/CS0 cs 1 scn 0 0 1 1 re f") b0) {bkExtra = [object]}
+            refused (replaceOne base 1 fix) >>= (@?= [PlatesMissing ["Gold"]])
+        | let tint = " /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0.2 0.6 0.2] /N 1 >>]",
+          (name, space, object) <-
+            [ ("the colorant of a Separation", \n -> "[/Separation " <> n <> tint, "/Gold"),
+              ("the colorants of a DeviceN", \n -> "[/DeviceN " <> n <> tint, "[/Gold]"),
+              ("one colorant of a DeviceN", \n -> "[/DeviceN [" <> n <> "]" <> tint, "/Gold"),
+              ("the family", \n -> "[" <> n <> " /Gold" <> tint, "/Separation")
+            ]
+        ],
+      testCase "root ADR 0799 I4: a spot colour whose family is named by reference is compared with those of the base" $ do
+        let b0 = fixOf id
+            space = "[" <> ref (extraObject b0) <> " /Gold /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 0.2 0.6 0.2] /N 1 >>]"
+            source = written (fixOf (resources ("/ColorSpace << /CS0 " <> space <> " >>") "/CS0 cs 1 scn 0 0 1 1 re f")) {bkExtra = ["/Separation"]}
+        refused (replaceOne (written (book 2)) 1 source) >>= (@?= [PageRefused 1 (SpotNotDefined "Gold")]),
+      testCase "root ADR 0799 I3: one more of a violation that the page had is refused" $ do
+        let states n b =
+              written
+                (onLeaf 1 (resources ("/ExtGState << " <> BC.unwords ["/G" <> number i <> " " <> ref (extraObject b + i) | i <- [0 .. n - 1]] <> " >>") (BC.unwords ["/G" <> number i <> " gs" | i <- [0 .. n - 1]])) b)
+                  { bkExtra = replicate n "<< /TR /Identity >>"
+                  }
+            one = states 1 (book 2)
+        _ <- done (replaceOne one 1 (states 1 (fixOf id)))
+        _ <- done (replaceOne (states 2 (book 2)) 1 (states 1 (fixOf id)))
+        refused (replaceOne one 1 (states 2 (fixOf id))) >>= \case
+          [NewViolations ps] -> map x4Rule ps @?= ["extended-graphics-state"]
+          other -> assertFailure (show other),
+      testGroup
+        "root ADR 0799: a signed field tells of the digital signature where SigFlags does not"
+        [ testCase name $ do
+            r <- done (replaceOne (written (book 2) {bkCatalog = "/AcroForm << /Fields [" <> fieldOf <> "] >>"}) 1 fix)
+            rdSignatureInvalid r @?= signed
+        | (name, fieldOf, signed) <-
+            [ ("a field with a signature", "<< /FT /Sig /T (a) /V << /Type /Sig /Contents <00> >> >>", True),
+              ("a field in a field, with the type of its parent", "<< /FT /Sig /T (a) /Kids [<< /T (b) /V << /Contents <00> >> >>] >>", True),
+              ("a field with no signature yet", "<< /FT /Sig /T (a) >>", False),
+              ("a field of text", "<< /FT /Tx /T (a) /V (b) >>", False)
+            ]
+        ],
+      testGroup
+        "root ADR 0799 I6: the instance ID of an XMP is new in its own encoding"
+        [ testCase name $ do
+            let packet = mark <> encode (TE.decodeUtf8 minimalXmp)
+                xmpOf r = fromMaybe "" (Map.lookup 3 (pdfIndirect (rdPdf r)) >>= snd)
+            r <- done (replaceOne (written (book 2) {bkXmp = packet}) 1 fix)
+            plain <- done (replaceOne (written (book 2)) 1 fix)
+            let (front, new) = BS.breakSubstring (encode "<xmpMM:InstanceID>") (xmpOf r)
+                (front', old) = BS.breakSubstring (encode "<xmpMM:InstanceID>") packet
+                size = BS.length (encode (T.replicate 41 "0"))
+                ends = BS.drop (BS.length (encode "<xmpMM:InstanceID>") + size)
+            assertBool "another instance" (xmpOf r /= packet && xmpOf plain /= minimalXmp)
+            (front, ends new) @?= (front', ends old)
+        | (name, mark, encode) <-
+            [ ("UTF-16BE", "\xfe\xff", TE.encodeUtf16BE),
+              ("UTF-16LE", "\xff\xfe", TE.encodeUtf16LE),
+              ("UTF-16LE without a mark", "", TE.encodeUtf16LE),
+              ("UTF-32BE", "\0\0\xfe\xff", TE.encodeUtf32BE),
+              ("UTF-32LE", "\xff\xfe\0\0", TE.encodeUtf32LE)
+            ]
+        ],
+      testGroup
+        "root ADR 0799 I2: the output intent of a page of its own is compared"
+        [ testCase name $ do
+            let b0 = book 2
+                o = extraObject b0
+                other = BS.take 60 fakeCmykProfile <> "x" <> BS.drop 61 fakeCmykProfile
+                own = (onLeaf 1 (\l -> l {lfEntries = "/OutputIntents [<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (own) /DestOutputProfile " <> ref o <> " >>]"}) b0) {bkCatalog = version, bkExtra = [stream "/N 4" other]}
+                shared = b0 {bkCatalog = version}
+            void (replaceOne (written (if ofBase then own else shared)) 1 (written (if ofFix then own else shared))) @?= expected
+        | (name, version, ofBase, ofFix, expected) <-
+            [ ("the same on both pages", "/Version /2.0", True, True, Right ()),
+              ("on the page of the fix", "/Version /2.0", False, True, Left [IntentDiffers 1]),
+              ("on the page of the base", "/Version /2.0", True, False, Left [IntentDiffers 1]),
+              ("on the page of the fix, before PDF 2.0, where it says nothing", "", False, True, Right ())
+            ]
+        ],
       testCase "root ADR 0799: a page replaced by itself draws the same" $ do
         let base = written (onLeaf 2 marks (book 3))
         r <- done (replacePages base [Replacement 2 base 2] Nothing)

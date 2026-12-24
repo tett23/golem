@@ -7,7 +7,7 @@ module KeptPdfSpec (keptPdfTests) where
 import Control.Exception (throw)
 import Control.Monad (forM, forM_, replicateM, replicateM_, void)
 import Data.ByteString qualified as BS
-import Data.List (isPrefixOf, sort)
+import Data.List (isPrefixOf, nub, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set qualified as Set
@@ -277,6 +277,30 @@ keptPdfTests =
           refused <- run False "b"
           assertBool "refused" (hasErrors (brDiagnostics refused))
           void (toldPath "prod" refused),
+      testGroup
+        "root ADR 0800: a file over its limit is refused by its size, and is not read to remember the inputs"
+        [ testCase (T.unpack code <> ", " <> how) $
+            inBook $ \dir -> withSystemTempDirectory "golem-kept-stage" $ \stage -> do
+              let disk = diskFiles dir
+                  files =
+                    disk
+                      { filesRead = \p -> if p == big then assertFailure "the large file was read" else filesRead disk p,
+                        filesSize = \p -> if p == big then pure (2 ^ (40 :: Int)) else filesSize disk p
+                      }
+              BS.writeFile (dir </> big) "a"
+              BS.appendFile (dir </> file) text
+              r <- run stage (options dir Prod) {optFiles = files}
+              nub (map diagCode (filter isError (brDiagnostics r))) @?= [DiagnosticCode code]
+        | let big = "big.csv",
+          (code, file, text) <-
+            [ ("G02088", "a.gm", "\n@table big.csv\n"),
+              ("E05105", "manifest.toml", "\n[functions.requires]\nfile = [\"big.csv\"]\n")
+            ],
+          (how, run) <-
+            [ ("a build", const build),
+              ("a build whose fonts are approved", \stage -> buildWithFontApproval stage (\_ _ -> pure True))
+            ]
+        ],
       testCase "root ADR 0800 I5: a file read from outside the project is named as not compared" $
         inBook $ \dir -> do
           let disk = diskFiles dir

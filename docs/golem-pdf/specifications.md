@@ -388,6 +388,8 @@ tRNS の置き場所（PLTE の前や IDAT の後）は調べない。
 取り込みの使いかたは `importPageFor` の `PageUse` で選ぶ。
 `FigureUse` は図版の取り込み（`importPage`）で、特色をすべて拒む。
 `ReplacementUse` はページの差し替えで、渡した定義（`spotDefinitions` が元の PDF から集める）と等しい特色を通し、1 でない `UserUnit` も通す。
+`FigureUse` は `DeviceRGB` を sRGB の `ICCBased` に替え、`ReplacementUse` は替えない（`DefaultRGB` を持つページ、パターン、Form の色が変わるため）。
+`Contents` が同じストリームを二度以上名指すとき、`FigureUse` は内側の Form にし、`ReplacementUse` はつなぐだけにする（Form の `BBox` が、後の `cm` でページに入る絵を切るため）。
 
 ### ページの差し替え
 
@@ -398,9 +400,9 @@ tRNS の置き場所（PLTE の前や IDAT の後）は調べない。
 - XMP のほかのストリームは、バイト列を変えずに写す。辞書では、`Length` を直接の値で書き、無いオブジェクトへの参照を `null` に替える。
 - 印字できる ASCII のほかのバイトを含む文字列は、十六進数の文字列で書く。
 - 元の PDF が暗号化されているとき、ページの木に問題があるとき、一つのページのオブジェクトがページの木に二度出るときは拒む。
-- PDF/X-4 の違反は、同じものか、ページが同じでオブジェクトの番号だけが違うものを、元の PDF にもある違反とみなす。
+- PDF/X-4 の違反は、同じものか、ページが同じでオブジェクトの番号だけが違うものを、元の PDF にもある違反とみなす。同じ違反は件数で比べ、元の PDF より増えた分を新しい違反とする。
 - 検査で確かめられない箇所（`x4Unchecked`）は違反に数えない。ページ、規則、内容の同じものの件数を元の PDF と比べ、増えた分を `rdUnchecked` で返す。
-- 元の PDF のカタログの `Perms` か、`AcroForm` の `SigFlags` の 1 ビットめから電子署名の有無を調べ、`rdSignatureInvalid` で返す。
+- 元の PDF のカタログの `Perms` か、`AcroForm` の `SigFlags` の 1 ビットめか、`AcroForm` の `Fields` から届く署名フィールド（`FT` が `Sig`）の値から電子署名の有無を調べ、`rdSignatureInvalid` で返す。
 
 ### リソースの上限
 
