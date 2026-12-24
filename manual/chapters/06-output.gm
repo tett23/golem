@@ -178,7 +178,7 @@ bleed = "3mm"
 [code: panels] は、左右固定モード（[code: layout = "single"]）でだけ使えます。
 
 印刷所が別の位置や線を求めるときは、[code: \[page\]] の [code: folds] と [code: fold-marks] で直せます。
-[code: folds = \["panels", "40mm"\]] は面の境に左端から 40mm の折りを足し、[code: fold-marks = "dashed"] は線を破線にします（「[ref-title app-style]」、[ref-page app-style] ページ）。
+[code: folds = \["panels", "40mm"\]] は、面の境の折りに加えて、左端から 40mm の位置にも折りを置き、[code: fold-marks = "dashed"] は線を破線にします（「[ref-title app-style]」、[ref-page app-style] ページ）。
 折りの位置が紙の外にあるときのように、刷り上がりが壊れうる指定には警告（G07173）が出ますが、PDF は書き出します。
 
 見開きモードでトンボを付けた PDF には、隠しノンブル[index reading=かくしのんぶる: 隠しノンブル]が入ります。
