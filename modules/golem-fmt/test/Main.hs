@@ -387,6 +387,16 @@ tests =
         both "[strong :$ x ]$ ]\n" @?= "[strong: $ x ]$]\n"
         -- without the delimiters the same characters are commands
         formatted "本文 $[strong :x]$。\n" @?= "本文 $[strong: x]$。\n",
+      testCase "root ADR 0787 I6: the text of caption= of a tikz fence stays" $
+        mapM_
+          (\value -> let src = "@math\n```tikz alt=\"a\" caption=\"" <> value <> "\"\n```\n" in formatted src @?= src)
+          [ "[math: A \\cap  B]",
+            "\\\"引用\\\"  の例",
+            "[math  alt=\\\"右 \\\\\\\"A\\\\\\\"\\\":\\tikz \\draw (0,0);]",
+            "[link  \\\"https://example.com\\\":例]",
+            "[= \\\"値\\\" ]",
+            "[link \\\"a\\\nb\\\": 例]"
+          ],
       testCase "root ADR 0784: the spaces around the TeX of a formula are canonical and its characters stay" $ do
         formatted "[math:x ]\n" @?= "[math: x]\n"
         formatted "[math:  a  b|c%%d ]\n" @?= "[math: a  b|c%%d]\n"

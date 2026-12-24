@@ -47,8 +47,8 @@ errorsOf = map (\e -> (fst (labelCode (syntaxErrorLabel e)), syntaxErrorRange e)
 -- | The parse of both grammars agrees, and the CST keeps the input.
 agreeOn :: Text -> Assertion
 agreeOn src = do
-  let (gt, ge) = G.parseSyntaxRecover (False, False) src
-      (mt, me) = M.parseSyntaxRecover (False, False) src
+  let (gt, ge) = G.parseSyntaxRecover (False, False, False) src
+      (mt, me) = M.parseSyntaxRecover (False, False, False) src
       cst = convert gt
       bytes = TE.encodeUtf8 src
   pegTree G.nameOfSyntaxKind gt @?= pegTree M.nameOfSyntaxKind mt
@@ -119,7 +119,7 @@ tests =
       testProperty "golem-parser_adr0015_i1_fragments: concatenations of fragments parse alike" $
         property $ do
           src <- forAll (T.concat <$> Gen.list (Range.linear 0 12) fragment)
-          declared <- forAll ((,) <$> Gen.bool <*> Gen.bool)
+          declared <- forAll ((,,) <$> Gen.bool <*> Gen.bool <*> Gen.bool)
           let (gt, ge) = G.parseSyntaxRecover declared src
               (mt, me) = M.parseSyntaxRecover declared src
           pegTree G.nameOfSyntaxKind gt === pegTree M.nameOfSyntaxKind mt

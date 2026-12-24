@@ -110,7 +110,7 @@ tests =
         codesOf "[math: [math alt=\"a\": x]]\n" @?= ["G02822"]
         codesOf "[math: [math alt=a: x]]\n" @?= [],
       testCase "root ADR 0786 I3: a picture is the same in every place" $
-        -- the text of caption= is itself a string, which holds no other
+        -- the quotes in the text of caption= are written \" (root ADR 0787 I3)
         forM_ [p | p <- places, not ("caption=" `T.isInfixOf` p)] $ \place -> do
           let src = T.replace "{}" "[math alt=\"a|b\": \\tikz[x=1]{|;\"}]" place
               (file, _, ds) = parseAst (FileId 0) src

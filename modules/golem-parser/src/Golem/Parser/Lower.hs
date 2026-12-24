@@ -46,16 +46,18 @@ ranges of its written characters and their CST nodes for the source map
 (root ADR 0663). The origins take no part in comparing or showing spans.
 -}
 lower :: FileId -> Node -> File
-lower fid = lowerAnnotated fid . annotate fid Nothing
+lower fid = lowerAnnotated fid . annotate (const id) fid Nothing
 
 {- | As 'lower', for the CST of a part of a file read again (root ADR 0782):
-the written characters are in the given node of the CST of the file.
+the written characters are in the given node of the CST of the file. What
+the file has in a range is the text of a string literal, whose escaped
+newlines the text read again does not have (root ADR 0787).
 -}
-lowerWithin :: SourceNode -> FileId -> Node -> File
-lowerWithin site fid = lowerAnnotated fid . annotate fid (Just site)
+lowerWithin :: (SrcSpan -> Text) -> Maybe SourceNode -> FileId -> Node -> File
+lowerWithin inFile site fid = lowerAnnotated fid . annotate (const . inFile) fid site
 
-annotate :: FileId -> Maybe SourceNode -> Node -> P
-annotate fid within = descend [] 0
+annotate :: (SrcSpan -> Text -> Text) -> FileId -> Maybe SourceNode -> Node -> P
+annotate literal fid within = descend [] 0
   where
     descend steps start n =
       let range = mkSpan fid start (start + nodeWidth n)
@@ -75,7 +77,7 @@ annotate fid within = descend [] 0
                   KDollar -> verbatimOrigins writtenSpan text
                   KMathText | nodeKind n == NDisplayMath -> verbatimOrigins writtenSpan text
                   _ -> sp
-             in PT kind traced text
+             in PT kind traced (if kind `elem` [KString, KSymbol] then literal sp text else text)
        in PN (nodeKind n) range (map child (indexedChildrenAt start n))
 
 lowerAnnotated :: FileId -> P -> File
@@ -148,7 +150,7 @@ concealedSource fid root source
     blank b = b == 9 || b == 32
 
 concealedSpans :: FileId -> Node -> [SrcSpan]
-concealedSpans fid = walk . annotate fid Nothing
+concealedSpans fid = walk . annotate (const id) fid Nothing
   where
     walk (PN NInlineCommand _ cs)
       | commandName cs == "hide" = [pspan slot | slot@(PN NProseSlot _ _) <- cs]
@@ -563,7 +565,9 @@ commandWithin _ p = Located (pspan p) ErrorInline
 
 -- | Code keeps the exact spelling of a [kern] command (root ADR 0551).
 written :: P -> Text
-written (PT _ _ t) = t
+written (PT kind _ t)
+  | kind `elem` [KString, KSymbol], (mark, quoted) <- T.breakOn "\"" t, Just before <- T.stripSuffix "\\" mark = before <> "\"" <> T.pack (map snd (outerCharacters (T.dropEnd 2 (T.drop 1 quoted)))) <> "\""
+  | otherwise = t
 written (PN _ _ cs) = foldMap written cs
 
 arguments :: [P] -> [Located Argument]
@@ -595,7 +599,8 @@ argumentOrigins sp = \case
                   range = (mkSpan (spanFile raw) offset end) {spanSourceNode = Just nodeSite}
                   kind = if mark > 0 then TokenSegment else OneToOneSegment
                in Segment kind 1 range : walk end rest
-         in withOrigins (walk (spanStart raw + 1) (quotedCharacters t)) sp
+            open = if inCaption t then 2 else 1
+         in withOrigins (walk (spanStart raw + open) (quotedCharacters t)) sp
   _ -> sp
 
 argValue :: P -> Maybe ArgValue
@@ -614,20 +619,45 @@ argValue = \case
 unquoteSymbol :: Text -> Text
 unquoteSymbol raw =
   let t = T.drop 1 raw
-   in if T.isPrefixOf "\"" t then unquote t else t
+   in if T.isPrefixOf "\"" t || inCaption t then unquote t else t
 
 unquote :: Text -> Text
 unquote = T.pack . map snd . quotedCharacters
+
+{- | Whether a string literal is written \"…\", inside the string literal of
+a caption= (root ADR 0787).
+-}
+inCaption :: Text -> Bool
+inCaption = T.isPrefixOf "\\"
 
 {- | The characters of a string literal, each with the bytes of its escape
 before it.
 -}
 quotedCharacters :: Text -> [(Int, Char)]
-quotedCharacters = go . T.unpack . T.dropEnd 1 . T.drop 1
+quotedCharacters literal
+  | inCaption literal = inner (outerCharacters (T.dropEnd 2 (T.drop 2 literal)))
+  | otherwise = go (T.unpack (T.dropEnd 1 (T.drop 1 literal)))
   where
+    -- the escapes of the literal left when those of the caption= are gone
+    inner ((mark, '\\') : (mark', c) : rest) = (mark + 1 + mark', c) : inner rest
+    inner (c : rest) = c : inner rest
+    inner [] = []
     -- an escaped CRLF is a newline, as an escaped LF, and its escape is
     -- the backslash and the CR (root ADR 0685)
     go ('\\' : '\r' : '\n' : rest) = (2, '\n') : go rest
+    go ('\\' : c : rest) = (1, c) : go rest
+    go (c : rest) = (0, c) : go rest
+    go [] = []
+
+{- | The characters of a part of the string literal of a caption=, each with
+the bytes of its escape before it; an escaped newline is one space (root ADR
+0782, root ADR 0787).
+-}
+outerCharacters :: Text -> [(Int, Char)]
+outerCharacters = go . T.unpack
+  where
+    go ('\\' : '\r' : '\n' : rest) = (2, ' ') : go rest
+    go ('\\' : '\n' : rest) = (1, ' ') : go rest
     go ('\\' : c : rest) = (1, c) : go rest
     go (c : rest) = (0, c) : go rest
     go [] = []

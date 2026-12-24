@@ -25,17 +25,17 @@ import Test.Tasty.Hedgehog
 
 -- | The two grammars agree on an input.
 agree :: Text -> Bool
-agree = agreeWith (False, False)
+agree = agreeWith (False, False, False)
 
 -- | The same where plugins declare $ and $$ (root ADR 0785).
-agreeWith :: (Bool, Bool) -> Text -> Bool
+agreeWith :: (Bool, Bool, Bool) -> Text -> Bool
 agreeWith declared src = isRight (Stripped.parse declared src) == null (snd (G.parseSyntaxRecover declared src))
 
 -- | Fails with the first inputs on which the grammars disagree.
 allAgree :: [Text] -> Assertion
-allAgree = allAgreeWith (False, False)
+allAgree = allAgreeWith (False, False, False)
 
-allAgreeWith :: (Bool, Bool) -> [Text] -> Assertion
+allAgreeWith :: (Bool, Bool, Bool) -> [Text] -> Assertion
 allAgreeWith declared inputs = case filter (not . agreeWith declared) inputs of
   [] -> pure ()
   bad -> assertFailure (show (length bad) <> " inputs disagree, for example " <> show (take 5 bad))
@@ -111,11 +111,11 @@ tests =
       testCase "a backslash after the last | of a table row" $ do
         let rows = ["| a | b |\\\n|---|---|\n| c | d |\n", "| a | b |\n|---|---|\n| c | d |\\\n| e | f |\n", "| a | b |\n|---|---|\n| c | d |\\", "| a | b |\n|---|---|\n| c | d \\\n"]
         allAgree rows
-        mapM_ (\src -> assertBool (show src) (not (isRight (Stripped.parse (False, False) src)))) rows,
+        mapM_ (\src -> assertBool (show src) (not (isRight (Stripped.parse (False, False, False) src)))) rows,
       -- the counterexample of the property below in the CI of PR #1412
       testCase "a fenced block with a heading closed by an escaped fence" $ do
         let src = "@label a\n:::\n\26412\25991\n\n# \35211\20986\12375\n:::\\\n:::"
-        assertBool (show (isRight (Stripped.parse (False, False) src), snd (G.parseSyntaxRecover (False, False) src))) (agree src),
+        assertBool (show (isRight (Stripped.parse (False, False, False) src), snd (G.parseSyntaxRecover (False, False, False) src))) (agree src),
       -- the label call_arg_order (root ADR 0613), alone, in pairs and before each piece
       testCase "the keyword arguments of expression calls" $
         allAgree (calls <> [a <> b | a <- calls, b <- calls] <> [a <> b | a <- calls, b <- pieces] <> [b <> a | a <- calls, b <- pieces]),
@@ -125,12 +125,16 @@ tests =
       testCase "a quote or prose fence that fails is not a code block" $ do
         let srcs = ["```quote\n%%\n```", "```prose\n%%\n```", "```quote\n[\n```", "```prose\nx\n"]
         allAgree srcs
-        mapM_ (\src -> assertBool (show src) (not (isRight (Stripped.parse (False, False) src)))) srcs,
+        mapM_ (\src -> assertBool (show src) (not (isRight (Stripped.parse (False, False, False) src)))) srcs,
       testCase "every concatenation of up to two fragments where $ and $$ are delimiters (root ADR 0785)" $
-        mapM_ (\declared -> allAgreeWith declared ([""] <> pieces <> [a <> b | a <- pieces, b <- pieces])) [(True, False), (False, True), (True, True)],
+        mapM_ (\declared -> allAgreeWith declared ([""] <> pieces <> [a <> b | a <- pieces, b <- pieces])) [(True, False, False), (False, True, False), (True, True, False)],
+      -- in the value of a caption= the quote of a string literal is \"
+      testCase "root ADR 0787: every concatenation of up to two fragments in a caption" $ do
+        let quoted = map (T.replace "\"" "\\\"") pieces <> ["[link \\\"u\\\": ", "[math alt=\\\"a\\\": ", "[= \\\"", "\\\\\\\"", "\\\"", ":\\\"a\\\"", "@caption "]
+        mapM_ (\inline -> allAgreeWith (inline, False, True) ([""] <> quoted <> [a <> b | a <- quoted, b <- quoted])) [False, True],
       testProperty "arbitrary fragments" $ withTests 500 $ property $ do
         src <- forAll (T.concat <$> Gen.list (Range.linear 0 30) fragment)
-        declared <- forAll ((,) <$> Gen.bool <*> Gen.bool)
+        declared <- forAll ((,,) <$> Gen.bool <*> Gen.bool <*> Gen.bool)
         assert (agreeWith declared src),
       testProperty "the parts together are the inputs" $ property $ do
         xs <- forAll (Gen.list (Range.linear 0 50) (Gen.int (Range.linear 0 1000)))

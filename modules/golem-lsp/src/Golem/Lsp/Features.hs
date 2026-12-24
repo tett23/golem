@@ -256,6 +256,8 @@ occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
       Fenced _ fbs -> concatMap block fbs
       Quoted fbs -> concatMap block fbs
       ProseFence fbs -> concatMap block fbs
+      -- the commands in the caption= of a tikz fence (root ADR 0787)
+      CodeBlock _ args _ -> concat [concatMap inline is | Located _ (Keyword _ (CaptionArg is)) <- args]
       _ -> []
     tailsAfter [] _ = []
     tailsAfter (_ : rest) target = (rest, target) : tailsAfter rest target
@@ -652,7 +654,9 @@ data ProjectSite = ProjectSite
     psLocation :: !Location,
     psDeclaration :: !Bool,
     psQuote :: !(Maybe Quote),
-    psSymbol :: !Bool
+    psSymbol :: !Bool,
+    -- | in the string literal of a caption=, where a quote is written \" (root ADR 0787)
+    psInCaption :: !Bool
   }
   deriving stock (Eq, Show)
 
@@ -672,7 +676,7 @@ projectSettingSites ws = styleNames <> manifestNames <> layoutNames <> concatMap
         | Just name <- T.stripPrefix "gradient:" written,
           validStyleName name ->
             let end = nameEnd site
-             in [ProjectSite (StyleName Gradients name) (Location "style.toml" (end - BS.length (TE.encodeUtf8 name)) end) False (Just (nameQuote site)) False]
+             in [ProjectSite (StyleName Gradients name) (Location "style.toml" (end - BS.length (TE.encodeUtf8 name)) end) False (Just (nameQuote site)) False False]
       _ -> []
       where
         ps = namePath site
@@ -687,10 +691,26 @@ projectSettingSites ws = styleNames <> manifestNames <> layoutNames <> concatMap
         "vars" : n : rest <- [namePath site]
       ]
     layoutNames =
-      [ ProjectSite (LayoutName k n) (Location "style.toml" start end) def Nothing False
+      [ ProjectSite (LayoutName k n) (Location "style.toml" start end) def Nothing False False
       | (k, n, start, end, def) <- layoutValueSites styleText
       ]
-    atName f site key def = ProjectSite key (Location f (nameStart site) (nameEnd site)) def (Just (nameQuote site)) False
+    atName f site key def = ProjectSite key (Location f (nameStart site) (nameEnd site)) def (Just (nameQuote site)) False False
+
+-- | The string literals of the caption= of the tikz fences after @math.
+captionValues :: File -> [SrcSpan]
+captionValues (File _ blocks) = concatMap block blocks
+  where
+    block (Located _ b) = case b of
+      BulletList items -> concatMap (concatMap block) items
+      OrderedList items -> concatMap (concatMap block) items
+      DefList groups -> concatMap (concatMap (concatMap block) . dgDefs) groups
+      BlockCommand _ _ _ body -> concatMap block body
+      Attributed _ (Just (Located _ (CodeBlock _ args _))) -> [sp | Located sp (Keyword _ (CaptionArg _)) <- args]
+      Attributed attrs body -> concatMap block (attrs <> maybe [] pure body)
+      Fenced _ body -> concatMap block body
+      Quoted body -> concatMap block body
+      ProseFence body -> concatMap block body
+      _ -> []
 
 projectSourceSites :: Source -> [ProjectSite]
 projectSourceSites src
@@ -717,20 +737,25 @@ projectSourceSites src
             | otherwise = styleRef sp ns n
        in site {psDeclaration = True, psKey = LocalStyleName (srcPath src) ns n}
     fontRoleSite sp role False = (styleRef sp FontRoles role) {psQuote = Just Bare}
-    fontRoleSite sp role True = ProjectSite (StyleName FontRoles role) location False (Just Basic) False
+    fontRoleSite sp role True = ProjectSite (StyleName FontRoles role) location False (Just Basic) False (atCaption sp)
       where
         encoded = TE.encodeUtf8 (srcText src)
         start = spanStart sp
         value = BS.take (spanLength sp) (BS.drop start encoded)
         content = maybe start (start + 1 +) (BS.elemIndex 34 value)
-        location = Location (srcPath src) content (spanEnd sp - 1)
+        location = Location (srcPath src) content (spanEnd sp - closing sp)
     symbolBytes = TE.encodeUtf8 (srcText src)
     symbolSite sp ns n =
       let start = spanStart sp + 1
-          quoted = BS.take 1 (BS.drop start symbolBytes) == "\""
-          location = Location (srcPath src) (start + fromEnum quoted) (spanEnd sp - fromEnum quoted)
-       in ProjectSite (StyleName ns n) location False (Just (if quoted then Basic else Bare)) True
-    styleRef sp ns n = ProjectSite (StyleName ns n) nameLocation False Nothing False
+          quoted = BS.take 1 (BS.drop start symbolBytes) `elem` ["\"", "\\"]
+          mark = if quoted then closing sp else 0
+          location = Location (srcPath src) (start + mark) (spanEnd sp - mark)
+       in ProjectSite (StyleName ns n) location False (Just (if quoted then Basic else Bare)) True (atCaption sp)
+    -- the bytes of a quote of a string literal
+    closing sp = if atCaption sp then 2 else 1
+    atCaption sp = any (\c -> spanStart c <= spanStart sp && spanEnd sp <= spanEnd c) captions
+    captions = captionValues (srcAst src)
+    styleRef sp ns n = ProjectSite (StyleName ns n) nameLocation False Nothing False (atCaption sp)
       where
         end = spanEnd sp
         nameLocation = Location (srcPath src) (end - BS.length (TE.encodeUtf8 n)) end
@@ -769,7 +794,7 @@ projectPathSites _ _ [] = []
 projectPathSites file path ((start, name) : rest) =
   let key = path <> [name]
       end = start + BS.length (TE.encodeUtf8 name)
-   in ProjectSite (ManifestName key) (Location file start end) False Nothing False : projectPathSites file key rest
+   in ProjectSite (ManifestName key) (Location file start end) False Nothing False False : projectPathSites file key rest
 
 type FormatSource = (Int, Text, [(RunningRef, Bool)])
 
@@ -815,7 +840,7 @@ projectSites ws = projectSettingSites ws <> concatMap projectSourceSites (allSou
 
 layoutSourceSites :: Workspace -> [ProjectSite]
 layoutSourceSites ws =
-  [ ProjectSite (LayoutName k n) at' def Nothing False
+  [ ProjectSite (LayoutName k n) at' def Nothing False False
   | text <- maybe [] pure (settingsText ws "style.toml"),
     not (null (layoutValueSites text)),
     (k, n, at', def) <- layoutSites ws text,
@@ -935,12 +960,14 @@ resolveProjectTarget ws path off = do
       _ | T.null new || T.any isControl new -> Left (InvalidProjectName new)
       Nothing | validSource new (psKey s) -> Right (psLocation s, new)
       Nothing -> Left (InvalidProjectName new)
-      Just Basic -> Right (psLocation s, escaped new)
+      Just Basic -> Right (psLocation s, inPlace s (escaped new))
       Just Literal | not (T.any (== '\'') new) -> Right (psLocation s, new)
       Just Literal -> Left (InvalidProjectName new)
       Just Bare | psSymbol s && isBareSymbolName new -> Right (psLocation s, new)
       Just Bare | not (psSymbol s) && T.all bare new -> Right (psLocation s, new)
-      Just Bare -> Right (psLocation s, "\"" <> escaped new <> "\"")
+      Just Bare -> Right (psLocation s, inPlace s ("\"" <> escaped new <> "\""))
+    -- in the string literal of a caption= every " and \ is escaped once more (root ADR 0787)
+    inPlace s written = if psInCaption s then escaped written else written
     validSource new (ManifestName _) = case T.uncons new of
       Just (first, rest) -> exprNameStart first && T.all (\c -> exprNameStart c || isDigit c) rest
       Nothing -> False
