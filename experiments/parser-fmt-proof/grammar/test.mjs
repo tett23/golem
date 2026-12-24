@@ -1517,7 +1517,7 @@ try {
   assert.match(weakenedEmptyRow.stdout, /^ +Table@/m,
     'root ADR 0351 I1/I2: weakening plus to star must expose the native parser boundary');
 
-  const reversed = original.replace(/^(StringLit <- )'"' \('\\\\' \('\\r\\n' \/ \.\) \/ !\["\\n\] !'\\r\\n' \.\)\* '"'/m, '$1\'"\' (!["\\n] !\'\\r\\n\' . / \'\\\\\' (\'\\r\\n\' / .))* \'"\'');
+  const reversed = original.replace(/^(StringLit <- &\{ not \(nested _env\) \} )'"' \('\\\\' \('\\r\\n' \/ \.\) \/ !\["\\n\] !'\\r\\n' \.\)\* '"'/m, '$1\'"\' (!["\\n] !\'\\r\\n\' . / \'\\\\\' (\'\\r\\n\' / .))* \'"\'');
   assert.notEqual(reversed, original, 'the negative test must change StringLit');
   assert.equal(generate(reversed).status, 0);
   const mutation = readFileSync(generated, 'utf8');

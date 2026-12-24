@@ -36,6 +36,21 @@ node experiments/parser-fmt-proof/grammar/check-deferred.mjs \
   /tmp/Golem-Generated.lean
 ```
 
+## 文法の環境と字下げの引数のモデル
+
+`Golem.hpeg` は `%env` で三つの真偽値を受け取る。
+三つは、`$` を数式の区切りにするか、`$$` を区切りにするか、引用符で囲んだ値の中の本文を読んでいるかを表す（[root ADR 0785](../../../docs/adr/0785-declare-math-delimiters-in-plugins.md)、[root ADR 0787](../../../docs/adr/0787-read-quoted-arguments-in-tikz-captions.md)）。
+`PegModel.lean` は、この三つを型クラス `ParseEnv` で表す。
+定理は `ParseEnv` のインスタンスを引数に取り、断りがなければ 8 通りのどの環境でも成り立つ。
+
+文法の `ind` は字下げの幅だけでなく、読んでいる場所を表すビットも持つ。
+モデルは `ind` を自然数のまま渡すので、任意の `ind` についての定理は、すべてのビットの組み合わせを含む。
+
+`"…"` の文字列を読む定理は、型クラス `PlainQuotes` を仮定に取る。
+この仮定は、引用符で囲んだ値の中の本文を読んでいないことを表し、`tikz` の囲みの `caption="…"` の値を除いて成り立つ。
+この値の中では、文字列の引用符を `\"` と書く。
+この書き方の文字列には、往復の定理がまだない。
+
 ## ReservedRange の任意入力の証明
 
 `ReservedRangeTotal.lean` は、任意の入力について、`ReservedRange` の認識結果を証明する。
