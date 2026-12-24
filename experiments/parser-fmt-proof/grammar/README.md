@@ -51,6 +51,16 @@ node experiments/parser-fmt-proof/grammar/check-deferred.mjs \
 この値の中では、文字列の引用符を `\"` と書く。
 この書き方の文字列には、往復の定理がまだない。
 
+## 数式の規則と字下げの誤りの合成
+
+`FormulaComposition.lean` と `FormulaCapture.lean` は、数式とプラグインの区切りの規則を、選択肢と並びの走査へ分解する。
+各定理は、任意の `ind`、入力、fuel と 8 通りの環境で、生成したルールの結果と走査の結果が一致することを示す。
+`FormulaCapture.lean` は、`DisplayMath` の `extra:Spaces` が空白の字数を束縛し、`NamedCommand` の `symbols` と `code` が後続の引数へ渡ることも示す。
+子のルールの結果は仮定せず、子の再帰全体の証明は残る。
+
+`IndentedLabelTotal.lean` の `generated_bad_indent_of` は、`BadIndent` の結果を `Deeper` の結果から求める。
+`$$` を区切りにしない `ind` では、`generated_bad_indent` が `Deeper` の結果も仮定せずに求める。
+
 ## ReservedRange の任意入力の証明
 
 `ReservedRangeTotal.lean` は、任意の入力について、`ReservedRange` の認識結果を証明する。
