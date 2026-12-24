@@ -3,6 +3,7 @@ module Main (main) where
 import AnchorSpec qualified
 import AstShapeSpec qualified
 import CSTSpec qualified
+import CaptionQuoteSpec qualified
 import CrlfSpec qualified
 import DivSpec qualified
 import DollarMathSpec qualified
@@ -22,4 +23,4 @@ import SplatEscapeSpec qualified
 import Test.Tasty
 
 main :: IO ()
-main = enterPackageDirectory >> defaultMain (testGroup "golem-parser" [AnchorSpec.tests, CrlfSpec.tests, CSTSpec.tests, GreenConvertSpec.tests, ParserSpec.tests, AstShapeSpec.tests, LowerSpec.tests, LabelSafetySpec.tests, MemoRepeatSpec.tests, SourceSettingsSpec.tests, SplatEscapeSpec.tests, DivSpec.tests, QuoteSpec.tests, JoinTextSpec.tests, ExprKeywordSpec.tests, DollarMathSpec.tests, MathSpec.tests, InlineTikzSpec.tests])
+main = enterPackageDirectory >> defaultMain (testGroup "golem-parser" [AnchorSpec.tests, CrlfSpec.tests, CSTSpec.tests, GreenConvertSpec.tests, ParserSpec.tests, AstShapeSpec.tests, LowerSpec.tests, LabelSafetySpec.tests, MemoRepeatSpec.tests, SourceSettingsSpec.tests, SplatEscapeSpec.tests, DivSpec.tests, QuoteSpec.tests, JoinTextSpec.tests, ExprKeywordSpec.tests, DollarMathSpec.tests, MathSpec.tests, InlineTikzSpec.tests, CaptionQuoteSpec.tests])

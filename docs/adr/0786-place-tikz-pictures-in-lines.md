@@ -1,6 +1,6 @@
 # ADR 0786: 行の中に TikZ の図を置く
 
-Status: accepted
+Status: superseded [{"part":"`caption` の値の中での `alt` の引用符と図の原文","by":["docs/adr/0787-read-quoted-arguments-in-tikz-captions.md"],"kind":"supplement"}]
 
 ## 文脈
 

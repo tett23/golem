@@ -9,6 +9,7 @@ import Data.Aeson qualified as J
 import Data.Bifunctor (first)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.List (sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
 import Data.Set qualified as Set
@@ -26,6 +27,7 @@ import Golem.Evaluate.Explain (codeDescriptionUrl)
 import Golem.Lsp.Features
 import Golem.Lsp.Server (lspSeverity, rewriteInitializeResponse, runGolemLspWithHandles, toDiagnostic)
 import Golem.Lsp.Workspace
+import Golem.Parser (parseAst)
 import Golem.Parser.CST (Positioned (..), SyntaxKind (..), withPositions)
 import Golem.Plugin.Lock (defaultCacheDir, lockPlugins, renderLock)
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
@@ -251,6 +253,25 @@ tests =
           hover ws "a.gm" reference @?= Just "dusk :: グラデーション"
           references ws "a.gm" reference @?= [location declaration, location reference]
           renameAt ws Nothing Nothing "a.gm" reference "dawn" @?= Right [(location declaration, "dawn"), (location reference, "dawn")],
+      testCase "root ADR 0787 A4: a name in the caption of a tikz fence is renamed with its quotes" $ do
+        let styleText = "[character-styles.strong]\nsize = \"1zw\"\n[color.swatches]\nshared = { cmyk = [0,0,0,100] }\n\"潮 影\" = { cmyk = [0,0,0,50] }\n[fonts.headline]\nja = \"font.otf\"\n"
+            src = "@math\n```tikz alt=\"a\" caption=\"[color :\\\"潮 影\\\": あ] [color :shared: い] [cid 1 font=\\\"headline\\\" collection=\\\"Adobe-Japan1\\\": 葛] [cid 1 font=headline collection=\\\"Adobe-Japan1\\\": 葛]\"\n\\draw (0,0);\n```\n"
+            sliceOf (Location _ a b) = TE.decodeUtf8 (BS.take (b - a) (BS.drop a (TE.encodeUtf8 src)))
+            apply edits = TE.decodeUtf8 (foldr (\(Location _ a b, new) t -> BS.take a t <> TE.encodeUtf8 new <> BS.drop b t) (TE.encodeUtf8 src) (sortOn (locStart . fst) edits))
+            renamed ws needle inner new = case renameAt ws Nothing Nothing "a.gm" (offsetIn src needle inner) new of
+              Right edits -> do
+                let own = [e | e@(l, _) <- edits, locPath l == "a.gm"]
+                    (_, _, ds) = parseAst (FileId 0) (apply own)
+                map diagCode ds @?= []
+                pure [(sliceOf l, t) | (l, t) <- own]
+              Left e -> assertFailure (show e)
+            closed name = "\\\"" <> name <> "\\\""
+        withFrameProject styleText src $ \ws -> do
+          renamed ws "潮 影" 1 "夜 \"潮\\" >>= (@?= [("潮 影", "夜 \\\\\\\"潮\\\\\\\\")])
+          renamed ws ":shared" 2 "色 見本" >>= (@?= [("shared", closed "色 見本")])
+          renamed ws ":shared" 2 "shade" >>= (@?= [("shared", "shade")])
+          renamed ws "headline" 2 "title" >>= (@?= [("headline", "title"), ("headline", "title")])
+          renamed ws "headline" 2 "見出し" >>= (@?= [("headline", "見出し"), ("headline", closed "見出し")]),
       testCase "root ADR 0582 A3: the CID role is a quoted project reference" $ do
         let styleText = "[fonts.headline]\nja = \"font.otf\"\ndisplay-name = \"見出し書体\"\n"
             src = "本文 [cid 1234 font=\"headline\" collection=\"Adobe-Japan1\": 葛]。\n"

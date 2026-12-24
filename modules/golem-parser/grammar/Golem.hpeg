@@ -76,12 +76,19 @@ displays n = n >= displayBit
 undelimited :: Int -> Int
 undelimited n = mod n dollarBit
 
--- The parse environment: whether $ and whether $$ is a delimiter.
-declared :: (Bool, Bool) -> Int
-declared (inline, display) = (if inline then dollarBit else 0) + (if display then displayBit else 0)
+-- The parse environment: whether $ and whether $$ is a delimiter, and
+-- whether the source is the value of a caption= (nested).
+declared :: (Bool, Bool, Bool) -> Int
+declared (inline, display, _) = (if inline then dollarBit else 0) + (if display then displayBit else 0)
+
+-- Whether the source is the string literal of a caption= read again, in
+-- which the quotes of a string literal are written \" (root ADR 0787). The
+-- rules of the expressions have no parameter, so it is not a bit of ind.
+nested :: (Bool, Bool, Bool) -> Bool
+nested (_, _, inString) = inString
 }%
 
-%env (Bool, Bool)
+%env (Bool, Bool, Bool)
 
 %token Text
 %token SlotText
@@ -638,7 +645,13 @@ SymbolLit :: ()
 SymbolLit <- ':' (StringLit / [a-zA-Z_] [a-zA-Z0-9_\-]*) { () }
 
 StringLit :: ()
-StringLit <- '"' ('\\' ('\r\n' / .) / !["\n] !'\r\n' .)* '"' { () }
+StringLit <- &{ not (nested _env) } '"' ('\\' ('\r\n' / .) / !["\n] !'\r\n' .)* '"' { () }
+           / &{ nested _env } '\\"' ('\\\\' NestedChar / !'\\"' NestedChar)* '\\"' { () }
+
+# One character of a string literal inside another (root ADR 0787): a
+# backslash of the inner one is written \\.
+NestedChar :: ()
+NestedChar <- '\\' . { () } / !["\\\n] !'\r\n' . { () }
 
 ProseSlots(ind :: Int) :: ()
 ProseSlots <- Sp Colon Sp ProseSlot(ind) (Sp Pipe Sp ProseSlot(ind))* { () }
@@ -919,7 +932,8 @@ SetName <- ExprIdent { () }
 
 # The text of @caption and @toc-title is the rest of the line, as body text is
 # (docs/markup.md): = and : are text, and a backslash escapes the next
-# character. A string literal alone between spaces keeps the quoted form.
+# character. A string literal alone between spaces keeps the quoted form,
+# but not in the value of a caption=, where \" is the character (root ADR 0787).
 # Each part is an argument; the evaluation puts a space only where the
 # source has one between two parts.
 LineTextName :: ()
@@ -929,7 +943,7 @@ LineText(ind :: Int) :: ()
 LineText <- (Ws (LineTextQuoted / LineTextPart(ind)+))+ { () }
 
 LineTextQuoted :: ()
-LineTextQuoted <- StringLit &([ \t] / Nl / !.) { () }
+LineTextQuoted <- &{ not (nested _env) } StringLit &([ \t] / Nl / !.) { () }
 
 LineTextPart(ind :: Int) :: ()
 LineTextPart <- ProofComment { () }
