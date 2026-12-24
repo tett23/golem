@@ -6591,7 +6591,8 @@ RGB に保存した白黒図版の明示的な置換も、元の見た目に近�
 
 スウォッチの `plates` は、宣言した版名をキーとして 0 から 65535 の整数で濃度を指定する。
 特色と加工版の色材は、文字、罫線、背景、パスの線と、[Emet の図版](#emet-が返すレイアウト-ir-の図版)（`Layout.Drawing` と `Pdf.Program`）の塗りと線に使える。 [root ADR 0792](adr/0792-paint-emet-drawings-on-their-plates.md)
-図版の単色化とグラデーションでは、スウォッチの代替色を使う。
+[パスのグラデーション塗り](#パスのグラデーション塗り) と Emet の図版のグラデーションも、停止点のスウォッチの版で描く。 [root ADR 0793](adr/0793-shade-gradients-on-their-plates.md)
+図版の単色化では、スウォッチの代替色を使う。
 一つの版は `Separation`、複数の版は版名の UTF-8 のバイト順で並べた `DeviceN` で書く。
 代替色は濃度で重み付けした各色の合計を成分ごとに 1 以下に収めた DeviceCMYK とする。
 加工版を使うスウォッチには `overprint-stroke` と `overprint-fill` を明示する。
@@ -6599,8 +6600,30 @@ RGB に保存した白黒図版の明示的な置換も、元の見た目に近�
 
 Emet の図版では、塗りは塗りのスウォッチの `overprint-fill` に、線は線のスウォッチの `overprint-stroke` に従う。
 `cmyk` のスウォッチのオーバープリントは、`overprint-mode` にも従う。
-`Pdf.Program` の `FillColorSpace` と `StrokeColorSpace` で色空間だけを変えた後の色と、`Shading` は、オーバープリントしない。
+`Pdf.Program` の `FillColorSpace` と `StrokeColorSpace` で色空間だけを変えた後の色は、オーバープリントしない。
 `Pdf.Program` の `FillStroke` と `FillStrokeEvenOdd` で、塗りと線の `cmyk` のスウォッチがどちらもオーバープリントし、`overprint-mode` が違うときは、同じパスを塗り、線の順に二度描く。
+
+グラデーションの色空間は、停止点のスウォッチから次のとおり決める。
+
+| 停止点のスウォッチ | 色空間 |
+| --- | --- |
+| すべて `cmyk` | DeviceCMYK |
+| すべて `plates` で、版を合わせて一つ | その版の `Separation` |
+| すべて `plates` で、版を合わせて二つ以上 | 版名の UTF-8 のバイト順の `DeviceN` |
+| `cmyk` と `plates` が混ざる | シアン、マゼンタ、イエロー、ブラックに、版名の UTF-8 のバイト順の版を続けた `DeviceN` |
+
+停止点のスウォッチに無い版の濃度は 0 とする。
+混ざる場合の `cmyk` の停止点は 4 色の値だけを、`plates` の停止点は版の濃度だけを持ち、どの停止点も代替色に置き換えない。
+この `DeviceN` は、属性の `Process` に DeviceCMYK と 4 色の名前を書く。
+
+グラデーションは塗りなので、停止点のスウォッチの `overprint-fill` と `overprint-mode` に従う。
+停止点の `overprint-fill` が違うか、どれも `true` で `overprint-mode` が違えば、G03435 とする。
+色空間の版が 32 を超える場合も G03435 とし、`cmyk` と `plates` が混ざるときは 4 色も数に入れる。
+参照の無いグラデーションの定義も検査する。
+`overprint-stroke` は比べない。
+`cmyk` だけのグラデーションは、オーバープリントしても、下のシアン、マゼンタ、イエロー、ブラックの版を抜き、下の特色の版だけを残す。
+PDF の規格では、`overprint-mode = 1` の働きがシェーディングには適用されないので、値が 0 の版にも 0 を描く。
+`overprint-mode = 1` の墨の文字が下の 4 色を残すのとは、結果が違う。
 
 画面用 PDF では特色と加工版を代替色で描き、版を宣言した場合は G07168 で知らせる。
 
@@ -11102,7 +11125,8 @@ LSP は、`@path` の前の `@style` で `[line-styles]` のキーを補完す�
 
 塗りはパスと同じ配置変換を使い、非ゼロ巻き数で定めた領域に描く。
 その後に線を描く。
-印刷用 PDF はスウォッチの CMYK、画面用 PDF はスウォッチから変換した sRGB で補間する。
+印刷用 PDF はスウォッチの CMYK の値と版の濃度を、画面用 PDF と `golem svg` はスウォッチの代替色から変換した sRGB を補間する。
+印刷用 PDF の色空間とオーバープリントは、[特色と加工版](#特色と加工版) の節の規則に従う。 [root ADR 0793](adr/0793-shade-gradients-on-their-plates.md)
 停止点の間は色空間の成分ごとに線形補間し、外側には近い端の色を延ばす。
 
 SVG 図版は、`defs` の `linearGradient` と `radialGradient` を、閉じたパスの `fill="url(#名前)"` から参照できる。
