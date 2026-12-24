@@ -4,6 +4,7 @@ stream and an image of its own.
 -}
 module ReplaceSpec (tests) where
 
+import Control.Monad (void)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
@@ -526,7 +527,7 @@ tests =
                   { bkExtra = [stream ("/Type /XObject /Subtype /Form /BBox [0 0 200 300] /Resources << /ColorSpace << /CS0 " <> separation "All" "1 1 1 1" <> " >> >>") content]
                   }
               printed = annotated "/CS0 cs 1 scn 0 0 5 5 re f"
-              outcome = either Left (Right . map rgAnnotations . rdPages),
+              outcome = fmap (map rgAnnotations . rdPages),
           (name, ofBase, ofFix, expected) <-
             [ ("the base has them and the fix has none", printed (book 2), fixOf id, Left [MarksDiffer 1 True]),
               ("those of the fix are not copied", printed (book 2), printed (fixOf id), Left [MarksDiffer 1 True]),
@@ -608,7 +609,7 @@ tests =
                 other = BS.take 60 fakeCmykProfile <> "x" <> BS.drop 61 fakeCmykProfile
                 own = (onLeaf 1 (\l -> l {lfEntries = "/OutputIntents [<< /Type /OutputIntent /S /GTS_PDFX /OutputConditionIdentifier (own) /DestOutputProfile " <> ref o <> " >>]"}) b0) {bkCatalog = version, bkExtra = [stream "/N 4" other]}
                 shared = b0 {bkCatalog = version}
-            either Left (const (Right ())) (replaceOne (written (if ofBase then own else shared)) 1 (written (if ofFix then own else shared))) @?= expected
+            void (replaceOne (written (if ofBase then own else shared)) 1 (written (if ofFix then own else shared))) @?= expected
         | (name, version, ofBase, ofFix, expected) <-
             [ ("the same on both pages", "/Version /2.0", True, True, Right ()),
               ("on the page of the fix", "/Version /2.0", False, True, Left [IntentDiffers 1]),

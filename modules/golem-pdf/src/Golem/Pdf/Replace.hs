@@ -172,7 +172,7 @@ onPage p = (x4Page p, x4Rule p, x4Clause p, x4Requirement p, x4Detail p)
 are more of them.
 -}
 beyond :: (Ord k) => (X4Problem -> k) -> [X4Problem] -> [X4Problem] -> [X4Problem]
-beyond key before after = go (Map.fromListWith (+) [(key p, 1 :: Int) | p <- before]) after
+beyond key before = go (Map.fromListWith (+) [(key p, 1 :: Int) | p <- before])
   where
     go had = \case
       [] -> []
