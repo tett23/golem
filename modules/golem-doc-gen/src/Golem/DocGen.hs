@@ -30,6 +30,18 @@ genSpan = do
 genText :: Gen Text
 genText = Gen.text (Range.linear 0 8) (Gen.element ("aあ漢😀 [" :: String))
 
+{- | An inline of a term of the index, plain or with markup (root ADR 0789),
+of those a term may hold.
+-}
+genTerm :: Gen (InlineF r)
+genTerm =
+  Gen.choice
+    [ Text <$> genSpan <*> genText,
+      Upright <$> genSpan <*> genText,
+      MathInline <$> genSpan <*> genText <*> genMathExpr,
+      (\s name t -> CharStyle s name [Text s t]) <$> genSpan <*> genText <*> genText
+    ]
+
 genInline :: Gen Inline
 genInline = genInlineWith (Just (pure ()))
 
@@ -48,7 +60,7 @@ genInlineWith mr =
         Ref <$> genSpan <*> Gen.enumBounded <*> genText,
         Deferred <$> genSpan <*> (DeferredExpr <$> genExpr),
         -- every kind of a mark, a target of one level or two (docs/adr/0265)
-        IndexMark <$> genSpan <*> (IndexEntry <$> Gen.list (Range.singleton 1) genText <*> Gen.list (Range.singleton 1) genText <*> genIndexKind),
+        IndexMark <$> genSpan <*> (IndexEntry <$> Gen.list (Range.singleton 1) (Gen.list (Range.linear 0 2) genTerm) <*> Gen.list (Range.singleton 1) genText <*> genIndexKind),
         ProofComment <$> genSpan <*> genText,
         LineBreak <$> genSpan,
         -- the marks of the joins of table cells (root ADR 0636)

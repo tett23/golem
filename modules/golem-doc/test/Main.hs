@@ -526,7 +526,7 @@ cbor =
         validateInlines size [] [Text (SrcSpan (FileId 0) 5 20) "x"] @?= ["ソース位置がファイルの範囲外です"]
         validateInlines size [] [Deferred sp e] @?= ["プラグインが新しい遅延式を作っています"]
         validateInlines size [e] [Deferred sp e] @?= []
-        validateInlines size [] [IndexMark sp (IndexEntry ["a", "b", "c"] ["a", "b", "c"] IndexPoint)] @?= ["索引の項目の段の数が不正です"]
+        validateInlines size [] [IndexMark sp (IndexEntry [[Text sp "a"], [Text sp "b"], [Text sp "c"]] ["a", "b", "c"] IndexPoint)] @?= ["索引の項目の段の数が不正です"]
     ]
 
 rationalNumberTests :: TestTree

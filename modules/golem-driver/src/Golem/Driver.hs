@@ -38,7 +38,6 @@ module Golem.Driver
     evaluateProjectWith,
     evaluateLoose,
     functionPaths,
-    loadBibliography,
     manuscriptLines,
     metadataValues,
     epubConfig,
@@ -935,8 +934,7 @@ buildCore approval inMemory opts0 = observeSpan (optTimings opts0) PhaseBuild []
                     -- the nested kagi brackets of "short" too: G08138 (root ADR 0632)
                     checkFonts = bookHasInline isInlineFontControl book || compNestedKagiShort (stComposition (styleFor TargetPdf)),
                 checkHide || checkFit || checkFonts -> do
-                  (_, _, bib) <- loadBibliography (optFiles opts) project
-                  let input = pdfInputOf opts e {evStyle = styleFor TargetPdf} diagFid book bib
+                  let input = pdfInputOf opts e {evStyle = styleFor TargetPdf} diagFid book (evBibliography e)
                   fitDiags <- if checkFit then fitCharacterDiagnostics (optFonts opts) input else pure []
                   inlineDiags <- if checkFonts then inlineFontDiagnostics (optFonts opts) input else pure []
                   hideDiags <-
@@ -1039,7 +1037,7 @@ isWebFontControl inline = isWebGlyphControl inline || isFontAxes inline
 
 -- | Find inline commands before running the PDF checks that need layout.
 bookHasInline :: (forall r. InlineF r -> Bool) -> Book -> Bool
-bookHasInline matches book = any (any block . docBlocks) (bookDocs book)
+bookHasInline matches book = any (any block . docBlocks) (bookTexts book)
   where
     block :: Block -> Bool
     block (Block _ _ _ b) = case b of
@@ -1075,6 +1073,7 @@ bookHasInline matches book = any (any block . docBlocks) (bookDocs book)
         Endnote _ _ _ bs -> any block bs
         Cite _ items -> any inline (citeInlines items)
         ChannelItem _ c -> any inline (ciBody c)
+        IndexMark _ e -> any (any inline) (ieTerms e)
         _ -> False
 
 {- | G08102 (docs/adr/0123): a figure of the source whose image HTML and
@@ -1689,7 +1688,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
   let root = maybe (optRoot opts) approvalStage approval
       obs = optTimings opts
       ft = projectFiles (evProject e)
-  (_, _, bib) <- observeSpan obs PhaseBibliography [] (loadBibliography (optFiles opts) (evProject e))
+  bib <- observeSpan obs PhaseBibliography [] (pure $! evBibliography e)
   let declared = manifestTargets (projectManifest (evProject e))
       webTargets = filter (`elem` [TargetHtml, TargetEpub]) targets
       -- the Markdown has the figures and the images of HTML (root ADR 0606)
@@ -1850,7 +1849,7 @@ embeddingFailure :: Diagnostic -> Bool
 embeddingFailure d =
   isError d && diagCode d `elem` map DiagnosticCode ["G08124", "G03282", "G03283", "G08004"]
 
-webConfig :: BuildOptions -> Evaluated -> FileId -> Map FilePath PathError -> Book -> Map Text [EntryPart] -> Bool -> IO HtmlConfig
+webConfig :: BuildOptions -> Evaluated -> FileId -> Map FilePath PathError -> Book -> Map Text [EntryPart Inline] -> Bool -> IO HtmlConfig
 webConfig opts e fid missing book bib embed = do
   axes <- webAxisResolver opts fid roles book embed
   glyphs <-
@@ -1906,7 +1905,7 @@ styles of its files: @dev@ for the profile dev, @embed@ for fonts =
 "embed" (docs/adr/0423), the fonts that are @missing@ left out, the
 entries of the bibliography.
 -}
-htmlConfig :: Bool -> Bool -> Evaluated -> Book -> Map FilePath PathError -> Map Text [EntryPart] -> Maybe HtmlAxisResolver -> HtmlConfig
+htmlConfig :: Bool -> Bool -> Evaluated -> Book -> Map FilePath PathError -> Map Text [EntryPart Inline] -> Maybe HtmlAxisResolver -> HtmlConfig
 htmlConfig dev embed e book missing bib resolver =
   HtmlConfig
     { hcTitle = mdTitle md,
@@ -2198,7 +2197,7 @@ webImages book = Map.toList (Map.fromList [(T.unpack (webOutput source), T.unpac
 {- | Writes the Markdown of each source file to build/markdown, with the
 images of the HTML output at their paths there (root ADR 0606).
 -}
-writeMarkdownTarget :: FilePath -> BuildOptions -> Evaluated -> Map Text [EntryPart] -> FileTable -> Book -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
+writeMarkdownTarget :: FilePath -> BuildOptions -> Evaluated -> Map Text [EntryPart Inline] -> FileTable -> Book -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
 writeMarkdownTarget root opts e bib ft book = do
   let style = evStyle e
       dir = root </> targetOutputDir TargetMarkdown
@@ -2216,7 +2215,7 @@ writeMarkdownTarget root opts e bib ft book = do
   pure (map ((dir </>) . fst) pages <> copied, [], Nothing)
 
 -- | Writes the plain text of each variant to build/text; @dev@ for the profile dev.
-writeTextTarget :: FilePath -> Bool -> Evaluated -> Map Text [EntryPart] -> FileTable -> Book -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
+writeTextTarget :: FilePath -> Bool -> Evaluated -> Map Text [EntryPart Inline] -> FileTable -> Book -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
 writeTextTarget root dev e bib ft book = do
   let manifest = projectManifest (evProject e)
       style = evStyle e
@@ -2244,7 +2243,7 @@ PDF for the screen of the same layout to build/pdf-screen when @screen@
 (root ADR 0431), or keeps the PDF for print in memory with its view for
 golem preflight (@inMemory@), with the notices of the PDF.
 -}
-writePdfTarget :: FilePath -> Maybe ([PdfFontUse] -> IO (Either [Diagnostic] ())) -> Maybe PdfComposition -> Bool -> Bool -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart] -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
+writePdfTarget :: FilePath -> Maybe ([PdfFontUse] -> IO (Either [Diagnostic] ())) -> Maybe PdfComposition -> Bool -> Bool -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart Inline] -> IO ([FilePath], [Diagnostic], Maybe InMemoryPdf)
 writePdfTarget root approve shared inMemory printed screen opts e diagFid book bib = do
   let project = evProject e
       style = evStyle e
@@ -2418,26 +2417,24 @@ buildGalleyWithApproval approval request opts = do
                    in case [(rid, why) | Left (rid, why) <- map one ts] of
                         [] -> Right (rights (map one ts), [("redlines:" <> T.pack p, b) | (p, EntryBytes b) <- entries])
                         stops -> Left (map refused stops)
-          (bds, _, bib) <- loadBibliography (optFiles opts) project
           case chosen of
             Left ds -> stop (evDiagnostics e <> ds)
-            _ | hasErrors bds -> stop (evDiagnostics e <> bds)
             Right (tickets, more) -> do
               let area = galleyArea galley
                   styled = galleyStyle galley area (evStyle e)
                   e' = e {evStyle = styled}
                   -- the inputs of the instance ID: those of the final layout, the resolved format and the redlines printed
-                  inputs = piInputs (pdfInputOf opts {optMarks = NoMarks} e diagFid book bib) <> [TE.encodeUtf8 (T.pack (show galley)), TE.encodeUtf8 (T.pack (show tickets))]
-                  input = (pdfInputOf opts {optMarks = NoMarks} e' diagFid (galleyBook book) bib) {piMasters = Map.empty, piInputs = inputs}
+                  inputs = piInputs (pdfInputOf opts {optMarks = NoMarks} e diagFid book (evBibliography e)) <> [TE.encodeUtf8 (T.pack (show galley)), TE.encodeUtf8 (T.pack (show tickets))]
+                  input = (pdfInputOf opts {optMarks = NoMarks} e' diagFid (galleyBook book) (evBibliography e)) {piMasters = Map.empty, piInputs = inputs}
                   dir = maybe (optRoot opts) approvalStage approval </> galleyDir
                   out = dir </> pdfFileName (mdId (manifestMetadata (projectManifest project)))
                   confirmApproval handshake pdfFonts =
                     confirmFontPlan handshake (optFiles opts) (const styled) (manifestTargets (projectManifest project)) [] (mkSpan diagFid 0 0) [TargetPdf] (map unnamedFontUse pdfFonts)
               r <- prepareGalleyPdfWithCache galleyCacheDir (galleyOverlay galley area tickets) golemVersion (optFonts opts) input
               case r of
-                Left ds -> stop (evDiagnostics e <> bds <> ds)
+                Left ds -> stop (evDiagnostics e <> ds)
                 Right ((output, notices, view, _, _), pdfFonts) -> do
-                  let baseDiags = evDiagnostics e <> bds <> notices
+                  let baseDiags = evDiagnostics e <> notices
                   if hasErrors (finish baseDiags)
                     then stop baseDiags
                     else do
@@ -2496,7 +2493,7 @@ data PreparedNamedPdf = PreparedNamedPdf
   }
 
 -- | Write the named PDFs, a group of the same crop marks at a time.
-writeNamedPdfTargets :: FilePath -> (CropMarks -> PdfComposition) -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO [([FilePath], [Diagnostic], Maybe InMemoryPdf)]
+writeNamedPdfTargets :: FilePath -> (CropMarks -> PdfComposition) -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart Inline] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO [([FilePath], [Diagnostic], Maybe InMemoryPdf)]
 writeNamedPdfTargets root composition inMemory opts e fid book bib requests =
   concat <$> traverse (mapM (publishNamedPdf root inMemory) <=< prepareNamedPdfs composition opts e fid book bib) (namedPdfGroups opts requests)
 
@@ -2507,7 +2504,7 @@ namedPdfGroups opts requests
   | otherwise = let (printRequests, screenRequests) = partition ((== PdfBasePrint) . resolvedPdfBase . snd) requests in [printRequests, screenRequests]
 
 -- | Adapt the shared composition to the resolved declaration and identity of each PDF of a group.
-prepareNamedPdfs :: (CropMarks -> PdfComposition) -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO [PreparedNamedPdf]
+prepareNamedPdfs :: (CropMarks -> PdfComposition) -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart Inline] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO [PreparedNamedPdf]
 prepareNamedPdfs _ _ _ _ _ _ [] = pure []
 prepareNamedPdfs composition opts e fid book bib group@((_, firstSetting) : _) =
   zipWith prepared group <$> renderNamedPdfOutputs (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
@@ -2667,7 +2664,7 @@ pdfSidenoteIndents :: BuildOptions -> Evaluated -> FileId -> [Diagnostic]
 pdfSidenoteIndents opts e diagFid = sidenoteIndentDiagnostics diagFid (isJust (markStyle (optMarks opts))) (evStyle e) (Map.elems (localStylesOf e))
 
 -- | The input of the PDF of an evaluated project.
-pdfInputOf :: BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart] -> PdfInput
+pdfInputOf :: BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart Inline] -> PdfInput
 pdfInputOf opts e diagFid book bib =
   let project = evProject e
       -- the manifest, style.toml, the sources and the options that change the output (golem-pdf ADR 0004)
@@ -2698,12 +2695,8 @@ manuscriptLines opts = do
           failure ds = Left (sources, ds)
       case evBook e of
         Just book | not (hasErrors (evDiagnostics e)) -> do
-          (ds, _, bib) <- loadBibliography (optFiles opts) (evProject e)
-          if hasErrors ds
-            then pure (failure ds)
-            else do
-              result <- masterFlowText (optFonts opts) (pdfInputOf opts e (evStyleFile e) book bib)
-              pure (either failure Right result)
+          result <- masterFlowText (optFonts opts) (pdfInputOf opts e (evStyleFile e) book (evBibliography e))
+          pure (either failure Right result)
         _ -> pure (failure (evDiagnostics e))
 
 -- | Removes a folder and what it holds, if it is there.

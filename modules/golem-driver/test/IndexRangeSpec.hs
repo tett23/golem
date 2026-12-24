@@ -83,7 +83,7 @@ pagesOfLine t = case T.splitOn "　" t of
 entryLines :: Map.Map Int PageLabel -> [Element] -> [Text]
 entryLines labels es =
   let (locs, pages) = locatorsOf labels es
-   in map textOf (indexLines False False (`Map.lookup` pages) [IndexSection "か" [IndexGroup ["語"] ["ご"] locs []]])
+   in map textOf (indexLines False False (`Map.lookup` pages) [IndexSection "か" [IndexGroup [indexTerm "語"] ["ご"] locs []]])
 
 -- | Every element of the pages 1 to 5: a page, or two pages in order.
 elements :: [Element]
@@ -135,19 +135,19 @@ indexRangeTests =
         let front = PageLabel 12 12 (notationNamed "lower-roman") 1
             body = PageLabel 13 1 Nothing 13
             pages = Map.fromList [(sp 0, front), (sp 1, body)]
-        map textOf (indexLines False False (`Map.lookup` pages) (oneSection [IndexGroup ["語"] ["ご"] [AtMark (at 0), AtMark (at 1)] []])) @?= ["語　xii, 1"],
+        map textOf (indexLines False False (`Map.lookup` pages) (oneSection [IndexGroup [indexTerm "語"] ["ご"] [AtMark (at 0), AtMark (at 1)] []])) @?= ["語　xii, 1"],
       testCase "I4: a range is joined by an en dash across, a wave dash down" $ do
         let pages = Map.fromList [(sp 0, plainLabel 3), (sp 1, plainLabel 4), (sp 2, plainLabel 12)]
-            groups = oneSection [IndexGroup ["組版"] ["くみはん"] [AtMark (at 0), AtMark (at 1), AtMark (at 2)] []]
+            groups = oneSection [IndexGroup [indexTerm "組版"] ["くみはん"] [AtMark (at 0), AtMark (at 1), AtMark (at 2)] []]
         map textOf (indexLines False False (`Map.lookup` pages) groups) @?= ["組版　3–4, 12"]
         map textOf (indexLines True False (`Map.lookup` pages) groups) @?= ["組版　3〜4、12"],
       testCase "I5: an automatic reference of an entry without pages is を見よ, with pages をも見よ" $ do
         let pages = Map.fromList [(sp i, plainLabel p) | (i, p) <- [(0, 12), (1, 13), (2, 18), (3, 25)]]
             groups =
               oneSection
-                [ IndexGroup ["タイプセッティング"] ["たいぷせってぃんぐ"] [] [(SeeAuto, ["組版"])],
-                  IndexGroup ["組版"] ["くみはん"] [Between (at 0) (at 2), AtMark (at 1), AtMark (at 3)] [(SeeAuto, ["印刷"])],
-                  IndexGroup ["和文"] ["わぶん"] [] [(SeeAuto, ["組版", "和文組版"]), (SeeAlso, ["組版"])]
+                [ IndexGroup [indexTerm "タイプセッティング"] ["たいぷせってぃんぐ"] [] [(SeeAuto, [indexTerm "組版"])],
+                  IndexGroup [indexTerm "組版"] ["くみはん"] [Between (at 0) (at 2), AtMark (at 1), AtMark (at 3)] [(SeeAuto, [indexTerm "印刷"])],
+                  IndexGroup [indexTerm "和文"] ["わぶん"] [] [(SeeAuto, [indexTerm "組版", indexTerm "和文組版"]), (SeeAlso, [indexTerm "組版"])]
                 ]
         map textOf (indexLines False False (`Map.lookup` pages) groups)
           @?= ["タイプセッティング（組版を見よ）", "組版　12–18, 25（印刷をも見よ）", "和文（組版：和文組版を見よ）（組版をも見よ）"],
@@ -155,20 +155,20 @@ indexRangeTests =
         let pages = Map.map plainLabel (Map.fromList [(sp 1, 3), (sp 2, 3), (sp 3, 10), (sp 4, 12)])
             groups =
               oneSection
-                [ IndexGroup ["組版"] ["くみはん"] [AtMark (at 1), AtMark (at 2)] [],
-                  IndexGroup ["組版", "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (at 3)] [],
-                  IndexGroup ["和文"] ["わぶん"] [AtMark (at 4)] []
+                [ IndexGroup [indexTerm "組版"] ["くみはん"] [AtMark (at 1), AtMark (at 2)] [],
+                  IndexGroup [indexTerm "組版", indexTerm "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (at 3)] [],
+                  IndexGroup [indexTerm "和文"] ["わぶん"] [AtMark (at 4)] []
                 ]
         map textOf (indexLines False False (`Map.lookup` pages) groups) @?= ["組版　3", "　和文組版　10", "和文　12"]
-        map textOf (indexLines False False (const (Just (plainLabel 5))) (oneSection [IndexGroup ["組版", "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (at 1)] []])) @?= ["組版", "　和文組版　5"],
+        map textOf (indexLines False False (const (Just (plainLabel 5))) (oneSection [IndexGroup [indexTerm "組版", indexTerm "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (at 1)] []])) @?= ["組版", "　和文組版　5"],
       testCase "I7: the pages next to each other of before become a range" $ do
         let pages = Map.map plainLabel (Map.fromList [(sp 1, 3), (sp 2, 4), (sp 3, 5), (sp 4, 12)])
-            groups = oneSection [IndexGroup ["組版"] ["くみはん"] [AtMark (at 4), AtMark (at 2), AtMark (at 1), AtMark (at 3)] []]
+            groups = oneSection [IndexGroup [indexTerm "組版"] ["くみはん"] [AtMark (at 4), AtMark (at 2), AtMark (at 1), AtMark (at 3)] []]
         map textOf (indexLines False False (`Map.lookup` pages) groups) @?= ["組版　3–5, 12"]
         map textOf (indexLines True False (`Map.lookup` pages) groups) @?= ["組版　3〜5、12"],
       testCase "the headings: a paragraph of strong before the entries of each section" $ do
         let pages = Map.fromList [(sp 1, plainLabel 3), (sp 2, plainLabel 7)]
-            sections = [IndexSection "か" [IndexGroup ["組版"] ["くみはん"] [AtMark (at 1)] []], IndexSection "わ" [IndexGroup ["和文"] ["わぶん"] [AtMark (at 2)] []]]
+            sections = [IndexSection "か" [IndexGroup [indexTerm "組版"] ["くみはん"] [AtMark (at 1)] []], IndexSection "わ" [IndexGroup [indexTerm "和文"] ["わぶん"] [AtMark (at 2)] []]]
             ls = indexLines False True (`Map.lookup` pages) sections
         map textOf ls @?= ["か", "組版　3", "わ", "和文　7"]
         [[n | CharStyle _ n _ <- is] | IndexHeadingLine is <- ls] @?= [["strong"], ["strong"]]

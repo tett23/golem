@@ -1,4 +1,5 @@
 import CstWrapper
+variable [PegModel.ParseEnv]
 namespace CstRender
 open CstWrapper
 set_option autoImplicit false

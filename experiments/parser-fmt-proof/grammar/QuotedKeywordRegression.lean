@@ -1,4 +1,5 @@
 import QuotedKeywords
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   let source := " path=\"a\\\"b\"\n".toList
   let got := QuotedKeywords.parseArgs 1 source

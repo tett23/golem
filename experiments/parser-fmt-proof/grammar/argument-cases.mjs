@@ -16,15 +16,16 @@ export function argumentModelProgram() {
   const fixtures=argumentCases.map(({raw})=>JSON.stringify(raw+']\n')).join(',\n');
   return `import Lean
 import ArgumentTrace
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 #eval do
   let fixtures : List String := [${fixtures}]
   for input in fixtures do
-    let got := ArgumentTrace.read Generated.pegGrammar 512 input.toList
+    let got := ArgumentTrace.read Generated.pegGrammar 0 512 input.toList
     let .ok (some (rest,[Element.node "Argument" fields])) := got
       | throw (IO.userError s!"missing argument capture {repr got}")
     unless rest == [']','\\n'] do throw (IO.userError "wrong positional suffix")
-    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] 512 (.ref "Argument" ["False"]) input.toList
+    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] 512 (.ref "Argument" ["False","0"]) input.toList
     unless (match recognized with | .ok (some suffix) => suffix == rest | _ => false) do
       throw (IO.userError "actual Argument recognition mismatch")
     let raw : List Lean.Json ← fields.mapM fun field => match field with

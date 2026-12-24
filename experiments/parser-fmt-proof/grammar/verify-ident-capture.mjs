@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {identCases,identRejected,identModelProgram,expectedIdent} from './ident-capture-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyIdentCapture({here,work,lean,growthEnv,original,generator}){
   const compile=(name,output=false,reject=false,pattern=/type mismatch|unsolved goals|tactic 'rewrite' failed|tactic 'rfl' failed/,directory=work)=>{
@@ -48,7 +49,7 @@ export function verifyIdentCapture({here,work,lean,growthEnv,original,generator}
   const entry=text=>text.replace('%syntax\n','%syntax\n%entry IdentCaptureProbe\n%token IdentCaptureSuffix\n')+
     '\nIdentCaptureProbe :: ()\nIdentCaptureProbe <- ExprIdent IdentCaptureSuffix !. { () }\nIdentCaptureSuffix :: ()\nIdentCaptureSuffix <- .* { () }\n';
   const native=text=>{
-    writeFileSync(input,text);const result=spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','IdentCaptureProbe','--format','cst',grammar,input],
+    writeFileSync(input,text);const result=parseNative(['parse','--entry','IdentCaptureProbe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'ident-capture-native-cache')}});
     assert.equal(result.error,undefined);assert.equal(result.signal,null);assert.equal(typeof result.status,'number');return result;
   };
@@ -77,7 +78,7 @@ export function verifyIdentCapture({here,work,lean,growthEnv,original,generator}
     assert.equal(emitted.error,undefined);assert.equal(emitted.signal,null);assert.equal(emitted.status,0,emitted.stdout+emitted.stderr);
     assert.doesNotMatch(emitted.stderr,/^unsupported /m);
     compile('PegModel',true,false,undefined,directory);compile('Generated',true,false,undefined,directory);
-    writeFileSync(join(directory,'IdentCaptureMetadata.lean'),'import Generated\nexample : Generated.pegGrammar.tokens.contains "ExprIdent" = true := by decide\n');
+    writeFileSync(join(directory,'IdentCaptureMetadata.lean'),'import Generated\nattribute [local instance] PegModel.undeclaredEnv\nexample : Generated.pegGrammar.tokens.contains "ExprIdent" = true := by decide\n');
     compile('IdentCaptureMetadata',false,name==='mutant',/tactic 'decide' proved that the proposition/,directory);
   }
   return {modules:3,fixtures:rows.length,nativeFixtures:identCases.length,semanticMutants:3,sourceMutants:1,

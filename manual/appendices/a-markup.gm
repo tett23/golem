@@ -598,13 +598,17 @@
   ほかの項目に送るときは、[code: see=語] と、副項目なら [code: see-sub=副項目] を書きます。
   語の中の [code: /] は [code: \\/] と書きます。
   [code: \\/] と書かない [code: /] と、読みと送り先の [code: /] は、以前の版の二段の書き方と見分けるため、エラーになります。
-  語と読みには文字だけを書けます。
+  語と [code: sub] には、[code: \[upright: SM\]] のようなコマンドも書けます。
+  注、引用、相互参照、改行は書けません。
+  読みには文字だけを書けます。
 = [strong: [code: \[cite キー\]]]
   文献を引用します。
   キーは、[code: manifest.toml] の [code: bibliography] に並べたファイルの [code: id] です。
   キーを二つ以上書くと、一つの印で複数の文献を引きます。
   [code: page=5]、[code: page=5...7]、[code: page=xii] のように書くと、引用した文献の頁が番号の後に組まれます。
   [code: page] は、キーが一つのときだけ書けます。
+  前後に言葉を添えるときは、[code: prefix="参照 "] と [code: suffix=" ほか"] のように書きます。
+  この二つには、[code: \[strong: 参照\]] のようなコマンドも書けます。
 
 = [strong: [code: \[cites: \[cite a page=5\]\|\[cite b page=7\]\]]]
   文献ごとの頁を一つの引用の印にまとめます。

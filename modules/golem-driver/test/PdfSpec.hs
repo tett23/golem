@@ -5,9 +5,7 @@ module PdfSpec (qpdfInstalled, extractedText, toUnicodeEntries, fontResources, p
 import Control.Monad (forM_, replicateM)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
-#ifdef GOLEM_PLUGINS
 import Data.Either (isRight)
-#endif
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.IntSet qualified as IntSet
 import Data.List (group, isPrefixOf, isSuffixOf, nub, sort, sortOn, zip4)

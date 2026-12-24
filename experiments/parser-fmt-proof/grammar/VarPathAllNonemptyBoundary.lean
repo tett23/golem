@@ -1,4 +1,5 @@
 import VarPathAllNonempty
+attribute [local instance] PegModel.undeclaredEnv
 #check VarPathAllNonempty.I1_all_names_nonempty
 example (fuel : Nat) (input rest : List Char) (fields : List CstWrapper.Element)
     (hit : VarPathTrace.capture fuel input = .ok (some (rest,fields))) :

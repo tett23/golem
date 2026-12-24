@@ -1463,7 +1463,7 @@ PID が書かれていなければ、断言は失敗する。
 `-P` を伴わない `pgrep`、`pkill`、`killall` と、すべてのプロセスを並べる `ps` を使う行があれば、`scripts/ci/test.sh` が `ファイル:行` を出して失敗する。
 
 夜ごとの `.github/workflows/browser.yml` は、同じ `golem.wasm` をほかの実行環境で動かす。
-Deno の `node:wasi`（`scripts/wasm/run.mjs` をそのまま `deno run` で動かす）と、wasmtime 50.0.1 の C API と、`browser_wasi_shim` を使う Chromium と Safari（`scripts/wasm/browser/run.html`）で動かし、`scripts/wasm/compare.sh` の `--deno`、`--wasmtime`、`--browser` の一覧を同じコミットのネイティブの一覧と比べる（[ADR 0234](adr/0234-check-html-and-golem-wasm-in-a-pinned-headless-chromium.md)、[ADR 0238](adr/0238-build-golem-wasm-with-the-standard-exception-handling-and-run-it-under-wasmtime.md)）。
+Deno の `node:wasi`（`scripts/wasm/run.mjs` をそのまま `deno run` で動かす）と、wasmtime 48.0.12 の C API と、`browser_wasi_shim` を使う Chromium と Safari（`scripts/wasm/browser/run.html`）で動かし、`scripts/wasm/compare.sh` の `--deno`、`--wasmtime`、`--browser` の一覧を同じコミットのネイティブの一覧と比べる（[ADR 0234](adr/0234-check-html-and-golem-wasm-in-a-pinned-headless-chromium.md)、[ADR 0238](adr/0238-build-golem-wasm-with-the-standard-exception-handling-and-run-it-under-wasmtime.md)）。
 ブラウザのページは `scripts/wasm/browser/worker.js` の module Worker で `golem.wasm` を動かし、PDF の SHA-256、長さ、状態、diagnostics を受け取る（[ADR 0309](adr/0309-run-golem-wasm-in-a-worker-of-the-browser-page.md)）。
 夜ごとの Safari の専用ランナーでは、打ち切りが WebContent のプロセスを入力の数だけ残さないことを確かめる。
 この検査に限り、実行前後の WebContent の PID の差を読み取る（[ADR 0303](adr/0303-check-only-the-processes-a-test-started.md) の例外）。
@@ -1479,7 +1479,7 @@ wasmtime の CLI は、メモリにバイト列を書いて渡す手段がない
 `golem_alloc` と `golem_build_pdf` に渡す長さは、`uint32_t` のビットの並びのまま `i32` に入れる。
 空でない入力の枠に `golem_alloc` が 0 を返したときは、`run-wasmtime: golem_alloc could not allocate <長さ> bytes` と書いて終了コード 3 で終わる。
 `engine()` は memory64 を切って engine を作るので、`golem.wasm` の線形メモリは wasm32 の 2^16 ページ（4 GiB）を超えて伸びない。
-wasmtime 50.0.1 の既定では memory64 が有効であり（C API のヘッダー `wasmtime/config.h` の文書は既定を偽と書くが、既定の設定は 64 ビットのメモリを持つモジュールを受け付ける）、上限は既定ではなくホストの設定で保つ。
+wasmtime 48.0.12 の既定では memory64 が有効であり（C API のヘッダー `wasmtime/config.h` の文書は既定を偽と書くが、既定の設定は 64 ビットのメモリを持つモジュールを受け付ける）、上限は既定ではなくホストの設定で保つ。
 memory64 を切ったホストは、memory64 を有効にしてコンパイルした `golem.cwasm` を読まない。
 fuel、epoch、store の limiter は置かない。
 ホストが動かすのはリポジトリ自身のビルドした `golem.wasm` だけであり、時間は `chromium` のジョブの時間切れと `compare.sh` の `COMPARE_TIMEOUT` が縛る。
@@ -3295,6 +3295,8 @@ HTML と EPUB のレイアウトには反映しないが、スタイルの設定
 段の高さは、流れの途中のページと改段の前の段ではそろえず、`[composition]` の `balance-columns` が `true`（既定）のとき、本の最後のページ、原稿の改ページと改丁で閉じるページ、段の数が変わる前のページでそろえる（[root ADR 0654](adr/0654-balance-column-heights-before-page-breaks.md)）。
 そろえるページに置いた要素の集まりと順を変えず、本文の高さの上限 `h` を小さいほうから順に試し、孤立行と寡婦行、見出しと後の段落、表と図版、脚注の規則を守ってすべての要素がそのページの段に収まり、新しい diagnostic が出ない最小の `h` で段に置き直す。
 `h` の候補は、格子モードでは本文の行数を段の数で割った切り上げから段の行数まで、自由な配置ではそのページの本文の各行と各ブロックの下端の段の始まりからの高さとする。
+格子モードでは、置き直すと後のページの組み方や、後のページへ持ち越す行アキ、図版、脚注が変わる `h` は使わない。
+`@need-lines` は、`h` ではなく、そろえないときの段の残りで判定する。
 脚注の位置は段の終わりのまま変えず、段に脚注があるときは `h` と段の残りの小さいほうを本文の上限とする。
 `balance-columns = false` のときは段の高さをそろえず、本の最後のページや改丁の前のページでは後ろの段が空のまま残る。
 
@@ -12825,6 +12827,7 @@ PDF のほかの媒体では、傍注に番号を付け、次の位置に置く�
 階層は主項目と副項目の二段までとし、副項目の語と読みを `sub` と `sub-reading` に書く（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)、三段以上の階層の予定は [docs/roadmap.md](roadmap.md)）。
 `sub` と `sub-reading` は両方を書くか両方を書かず、片方だけなら G02042 とする。
 索引は `/` の字でスロットも引数も分けない。
+語と `sub` に書ける式と、項目の見た目は、次の「[語の式](#語の式)」に書く。
 索引の語、読み、参照先では、`/` は文字の一つである（[root ADR 0544](adr/0544-retire-index-slash-migration-diagnostics-at-v1.md)）。
 語を `a/b` と書いても `a\/b` と書いても、同じ一段の項目になる。
 `golem migrate` の規則 `index-escape-0544` は、組み込みの索引の語の `\/` を `/` に書き換える（[root ADR 0657](adr/0657-migrate-notation-with-named-rules.md)）。
@@ -12836,7 +12839,7 @@ PDF のほかの媒体では、傍注に番号を付け、次の位置に置く�
 索引の一覧は `@index` の位置に出し、その中身は媒体ごとに異なる。
 
 - **PDF**：ページ番号を出す。
-- **HTML と EPUB**：出現位置へのリンクを出す。見出しを入れる本では、見出しごとに `<p class="index-heading">あ</p>` とその見出しの項目の `<ul>` を出し、見出しを入れない本では一つの `<ul>` を出す。リンクの番号は、項目の出現位置を 1 から数えたものである。範囲は、始めの印へのリンクと終わりの印へのリンクを `–` でつなぐ。HTML にはページがないので、範囲の中の一つのページの印もそのまま出す。参照は、PDF と同じ文字列をリンクにせずに出す（[docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)）。
+- **HTML と EPUB**：出現位置へのリンクを出す。見出しを入れる本では、見出しごとに `<p class="index-heading">あ</p>` とその見出しの項目の `<ul>` を出し、見出しを入れない本では一つの `<ul>` を出す。リンクの番号は、項目の出現位置を 1 から数えたものである。範囲は、始めの印へのリンクと終わりの印へのリンクを `–` でつなぐ。HTML にはページがないので、範囲の中の一つのページの印もそのまま出す。参照は、PDF と同じ文言をリンクにせずに出す（[docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)）。
 - **プレーンテキスト**：索引を出力しない。
 
 `@index` と `@bibliography` は、文書にいくつでも置ける（[golem-doc ADR 0008](golem-doc/adr/0008-multiple-index-and-bibliography.md)）。
@@ -12850,6 +12853,42 @@ PDF のほかの媒体では、傍注に番号を付け、次の位置に置く�
 - 章の末尾ごとに `@bibliography` を置けば、章ごとの参考文献になる。
 - 索引の一覧は、その範囲の印だけで項目を作る。並べ替えとページ番号の規則は一覧が一つのときと同じである。PDF の印のページの収束の判定（G07021）は、すべての一覧の印を合わせて行う。
 
+#### 語の式
+
+索引の語と `sub` には、本文と同じインラインを書ける（[root ADR 0789](adr/0789-read-inline-markup-in-index-terms.md)）。
+
+```
+[index reading=えすえむ: [upright: SM]]
+[index reading=みせ sub="[upright: SM]の店" sub-reading=えすえむのみせ: 店]
+```
+
+本文でない文字は、次の三つからなる一つの決まりで読む。
+
+1. 原稿（`.gm`）に直に書き、読み手の目に触れる文字は、本文と同じ規則で読む。
+2. 原稿の外のデータ（CSL-JSON、CSV、TSV、`manifest.toml`、`style.toml`）の文字は、字のまま読む。CSL-JSON の項目の `custom.golem` だけは式として読む（[root ADR 0790](adr/0790-write-bibliography-markup-in-csl-custom.md)、「書誌の欄の式」の節）。
+3. 文字だけが要る所（並べ替え、照合、しおり、メタデータ、プレーンテキスト）では、式を `inlineText` で字にする。`inlineText` は golem-assemble の `Golem.Assemble.Plain` にあり、数の字を渡されて字にする golem-doc の `inlineTextWith` を使う。
+
+索引では、語、`sub`、`see`、`see-sub` が一つめ、読みが三つめに当たる。
+`sub`、`see`、`see-sub` の値は、次のとおりに読む。
+
+- 引用符で囲んだ値と、引用符の無い語は、`tikz` の `caption` と同じ規則で読む。値の中の `\"` は `"` の一字になり、空白は書いたとおりに保つ。
+- `sub=[upright: SM]` のように直に書いたコマンドは、そのインラインになる。
+- `[= …]` で計算した文字列と、`**[式]` で渡した文字列は、字のまま使う。
+
+`index` を `@import` やプラグインで上書きしたファイルでは、上書きしたコマンドが値を書いたままの文字列で受け取る。
+`tikz` の `caption` の文字列の中の索引の印では、`\` を含む値は字のまま使う。
+
+語と `sub` には、脚注、傍注、章末注、索引の印、引用、相互参照、チャネル項目、改行を、どの深さにも書けない（G02041。原稿に書いた `[br]` は、セルの外の `[br]` と同じ G02186 とする）。
+プラグインと Emet の関数が作った語は、`Golem.Doc.Validate` が同じ検査をする。
+字にすると空になる語は、空の語と同じ G02163 とする。
+正規表現スタイルは、索引の語に当てない。
+
+項目の同一は、語の字（`inlineText`）と読みの組で決める。
+項目は、文書の順で最初の、式のある印の語で組む。
+副項目を持つ印では、主項目と副項目の語を合わせて一つの語とみなす。
+式のある印が無ければ、字のまま組む。
+同じ項目に、原稿の位置を除いて異なる式が二つ以上あれば、最初の式と食い違う最初の印に警告 G04106 を、項目ごとに一つ出す。
+
 #### 範囲と参照
 
 ```
@@ -12860,10 +12899,11 @@ PDF のほかの媒体では、傍注に番号を付け、次の位置に置く�
 ```
 
 参照先の主項目の語は `see` に、副項目の語は `see-sub` に書く（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
-`see-sub` だけを書くか、参照先の語が空か地の文でなければ G02146 とする。
+値は字にして参照先の項目の語の字と照合し、表示には参照先の項目の見た目を使う（[root ADR 0789](adr/0789-read-inline-markup-in-index-terms.md)）。
+`see-sub` だけを書くか、参照先の語が空か、語に書けないものを含めば G02146 とする。
 
 索引の印は、一つのページの印、範囲の始め（`range=begin`）と終わり（`range=end`）の印、ほかの項目への参照（`see`）の印のどれかである（[docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)）。
-IR の `IndexEntry` は、印の種類 `ieKind` を持つ（`IndexPoint`、`IndexRangeBegin`、`IndexRangeEnd`、`IndexSee`）。
+IR の `IndexEntry` は、段ごとのインライン `ieTerms`（CBOR のタグ 14 の `terms: [1*2 inlines]`）、読み `ieReadings`、印の種類 `ieKind` を持つ（`IndexPoint`、`IndexRangeBegin`、`IndexRangeEnd`、`IndexSee`）。
 参照の種類は、自動（`SeeAuto`）、を見よ（`SeeOnly`）、をも見よ（`SeeAlso`）の三つである。
 記法が作るのは自動だけであり、ほかの二つはプラグインと Emet の関数が作れる。
 範囲と参照は、次の規則に従う。
@@ -12962,15 +13002,18 @@ G02289 以外のエラーが一つでもあれば、外側の引用を作らな�
 `form=year` の一件は `CiteYearItem` として保ち、通常の `CiteItem` の構築と区別する（[root ADR 0470](adr/0470-bibliography-styles-by-name-and-by-declaration.md)）。
 記法も、26 種類の位置と文字列の前置きと後置きを作る（[root ADR 0385](adr/0385-bibliography-and-citation-styles.md)）。
 `page` 以外の位置を展開するときは、選んだ宣言に対応するラベルを要する。
-プラグインと Emet の関数の出力の検査（`Golem.Doc.Validate`）も、これらの位置と地の文の前置きと後置きを許す。
-装飾などのインラインを含む前置きと後置きは、まだ組まないので不正とする（G06009、E06104）。
+前置きと後置きは、索引の `sub` と同じ規則で本文のインラインとして読む（[root ADR 0790](adr/0790-write-bibliography-markup-in-csl-custom.md)、[root ADR 0789](adr/0789-read-inline-markup-in-index-terms.md)）。
+値の頭と末尾の空白は保つ。
+`[= …]` で計算した文字列は、字のまま使う。
+脚注、傍注、章末注、索引の印、引用、相互参照、チャネル項目、改行を含む値と、数などの値は、G02299 とする。
+プラグインと Emet の関数の出力の検査（`Golem.Doc.Validate`）も、これらの位置と、同じ範囲のインラインの前置きと後置きを許し、書けないインラインを含むものを不正とする（G06009、E06104）。
 検査は、このほかに、一件もない引用、同じキーの二件、空の文字列の位置、負の数と逆向きの範囲を不正とする。
 
 #### 引用の印
 
 スタイルを指定しないときの引用の印は、PDF も HTML も番号（`[1]`、`[1–3]`、`[1, p. 5]`）で組み、次の書式（番号の書式）に従う。
 書式の規則は golem-doc の `Golem.Doc.Citation.citationPieces` に一つだけ置き、PDF、HTML、EPUB、プレーンテキストが同じ片を使う。
-片は、番号（`CiteNumber`）、指定した表記の番号と参照先（`CiteReference`）、文字列（`CiteText`）、位置の文言と値の組（`CiteLocator`、`"pp."` と `"5–7"`）である（[docs/adr/0277](adr/0277-keep-the-page-label-of-a-citation-mark-with-its-value.md)）。
+片は、番号（`CiteNumber`）、指定した表記の番号と参照先（`CiteReference`）、文字列（`CiteText`）、字とそれを組むインライン（`CiteInlines`、[root ADR 0790](adr/0790-write-bibliography-markup-in-csl-custom.md)）、位置の文言と値の組（`CiteLocator`、`"pp."` と `"5–7"`）である（[docs/adr/0277](adr/0277-keep-the-page-label-of-a-citation-mark-with-its-value.md)）。
 PDF とプレーンテキストの文字列は、組の文言と値を U+0020 でつなぐ。
 
 1. 位置を持つ件が一つもなければ、番号を昇順に並べ、三つ以上連続する番号を `a–b`（U+2013 EN DASH）にまとめ、残りを `, ` で区切る。`[1, 2]`、`[1–3]`、`[1, 3–5, 7]` になる。
@@ -13110,7 +13153,7 @@ JSON の元のトークンは保持しないため、`1e0` と `1.0` は `1` に
 `issued.literal` と年の無い文献は、接尾辞の対象にしない。
 接尾辞は `{year}` の数の表記の後に付き、引用と一覧で同じものを使う。
 別の一覧の範囲と、引用しない文献は、この割り当てに加えない。
-前置きと後置きは差し込みやマークアップとして読み直さず、HTML と EPUB では文字をエスケープする。
+前置きと後置きは差し込みとして読み直さず、その文字は HTML と EPUB でエスケープする。
 漢数字などで組んだ番号も、対応する一覧へのリンクを保つ。
 一覧を置かない本では、一覧の文献種別の書式を要しない。
 IEEE、Vancouver、SIST 02、Unified Style Sheet for Linguistics、APA、Chicago の二つの同梱宣言のファイルは `modules/golem-project/data/bibliography/` にある。
@@ -13215,11 +13258,11 @@ S1 の仮の番号だけでは範囲の誤りにせず、実際に組んだ参�
 
 
 引用の引数を扱うライブラリ API の `Golem.Eval.CitationArgument.decodeCitationArgument` は、位置の 26 種類と文字列の前置きと後置きを型付きの値に変換する。
-通常の `cite` は、この API で位置と文字列の前置きと後置きを読む。
+通常の `cite` は、この API で位置を読み、前置きと後置きは本文のインラインとして読む。
 `validateCitationLocatorNames` は、引数名とその位置の列について、位置の種類の競合と重複、未知の引数名を入力順に検査する。
 `validateCitationLocatorValue` は、名前と値の位置を持つ一つの引数について、不正な位置の値を検査する。
 通常の CLI も同じように検査し、引数名と値の位置で誤りを報告する。
-位置の種類の競合は G02295、重複は G02296、未知の引数名は G02297、不正な位置の値は G02298、文字列でない前置きと後置きは G02299 とする。
+位置の種類の競合は G02295、重複は G02296、未知の引数名は G02297、不正な位置の値は G02298、数などの前置きと後置きと、書けないインラインを含むものは G02299 とする。
 `page` の不正な値と複数キーへの指定は従来の G02148 と G02149、ほかの位置の複数キーへの指定は G02300 とする。
 
 既定の書式は、項目ごとに和文の項目か欧文の項目かで変わる。
@@ -13288,6 +13331,60 @@ PDF では、文字スタイル `url` で組む（「style.toml」の節）。
 HTML と EPUB では、scheme が `http` か `https`（大文字と小文字を区別しない）の URL を `<a class="cs-url" href="URL">` に、ほかの URL を `<span class="cs-url">` にする。
 プレーンテキストは、部分をつないだ文字列を書く。
 
+#### 書誌の欄の式
+
+CSL-JSON の標準の欄は字のまま読み、`[` と `]` も字である。
+縦中横、正立、ルビ、数式などを組みたい欄には、項目の `custom.golem` に、標準の欄と同じ名前で式を書く（[root ADR 0790](adr/0790-write-bibliography-markup-in-csl-custom.md)）。
+
+```json
+{
+  "id": "konishi2021",
+  "type": "article-journal",
+  "title": "SMをめぐる試論",
+  "custom": { "golem": { "title": "[upright: SM]をめぐる試論" } }
+}
+```
+
+式を書ける欄は、次の言葉の欄である。
+
+- 題：`title`、`title-short`、`original-title`、`part-title`、`reviewed-title`、`volume-title`、`volume-title-short`、`event-title`
+- 掲載先と叢書：`container-title`、`container-title-short`、`collection-title`
+- 発行者と所蔵：`publisher`、`publisher-place`、`original-publisher`、`original-publisher-place`、`archive`、`archive-place`
+- そのほか：`genre`、`medium`、`note`
+
+ほかの名前、文字列でない値、標準の欄に字の無い欄の式は G03432 とする。
+標準の欄が無い、空か空白だけである、または文字列でも整数でもないとき、字が無いとみなす。
+
+式は、プロジェクトの空の原稿に一つの段落として書いたときと同じに読む。
+`style.toml` の文字スタイル、プラグインと Emet のコマンド、数式の区切り（[root ADR 0785](adr/0785-declare-math-delimiters-in-plugins.md)）を使える。
+`[[filters]]` のフィルタ、正規表現スタイル、段落の先頭のスタイルは、式に当てない。
+構文か評価のエラーのある式、一つの段落にならない式、索引の語に書けないインラインを含む式、本の番号で決まる値を含む式は、G03431 とする。
+式の警告は、元のコードのまま、ファイル名と JSON Pointer を文言の頭に付けて出す。
+
+式を `inlineText` で字にしたものが標準の欄の字と違えば、警告 G03433 を出し、標準の欄の字を組む。
+数式、`tikz`、黒塗り、`[fill]` の伸びる空きを含む式は比べずに、式を組む。
+
+キーが `id` と `custom` だけで `custom.golem` を持つ項目は、補足の項目である。
+補足の項目は、それより前にある同じ `id` の項目に、式を欄ごとに足す。
+同じ欄の式は、後のものを使う。
+前に同じ `id` の項目が無ければ G03434 とする。
+前に並べたファイルに読めないものがあるときは、G03434 を出さない。
+ほかの項目は、同じ `id` の前の項目を、その式ごと置き換える。
+
+G03431 から G03434 は、引用したかどうかによらず、すべての項目について出す。
+位置は、`manifest.toml` の `bibliography` のそのファイルの値の始まりであり、文言にファイル名と JSON Pointer を入れる。
+
+PDF、HTML、EPUB、Markdown の参考文献の一覧と、欄を差し込む引用の印は、式を組む。
+欄ごとの文字スタイルは、式の外側に当てる。
+並べ替え、文献の区別、言語の判定、括弧の重なりと末尾の句点の判定、URL の検出、プレーンテキスト、しおり、メタデータは、標準の欄の字を使う。
+URL が式を持つ欄に重なるときは、その URL をリンクにしない。
+数の表記を指定した差し込み片は、式を使わない。
+
+式は golem-bibliography の `CslRecord` が欄の名前ごとに持ち、`EntryMarkup` と `BibliographyField` が標準の字と並べて運ぶ。
+golem-bibliography は、インラインの型を引数に取り、中身を見ない。
+式を読むのは golem-evaluate の `Golem.Evaluate.BibliographyMarkup` である。
+引用した文献の式は、`Book` の `bookBibliographyMarkup` にも入れ、本に要るフォントと図を `bookTexts` で探すときに使う。
+
 #### 書誌データのファイルの誤り
 
 `manifest.toml` の `bibliography` に並べたファイルがないときは G03026、JSON として読めないときは G03160、最上位が配列でないときは G03161 のエラーを（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）、`manifest.toml` の `bibliography` のそのファイルの値（配列なら、その要素）の始まりに出す（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
@@ -13298,7 +13395,7 @@ JSON として読めた配列は、値の全体をたどり、すべての文字
 引用されている項目かどうか、Golem が読むフィールドかどうかを問わない。
 一つでもあれば、G03108 のエラーを G03026 と同じ位置に出し、そのファイルの項目を一つも使わない（G03026 と同じ扱い）。
 dev と prod の両方でエラーであり、ターゲットを問わず出し、LSP も出す。
-検査は golem-bibliography の `Golem.Bibliography.Csl.decodeCslRecords` が行い（`CslUnwritable`）、golem-evaluate の `loadBibliography` が G03108 にする。
+検査は golem-bibliography の `Golem.Bibliography.Csl.decodeCslItems` が行い（`CslUnwritable`）、golem-evaluate の `loadBibliographyRecords` が G03108 にする。
 
 G03108 は、一つのファイルに一つ出す。
 たどる順は、配列は添字の小さい順、オブジェクトはキーの符号位置の順（aeson の `KeyMap` の並びには依らない）で、キーはその値より先に検査する。

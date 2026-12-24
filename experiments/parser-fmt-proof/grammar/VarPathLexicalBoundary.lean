@@ -1,4 +1,5 @@
 import VarPathLexical
+attribute [local instance] PegModel.undeclaredEnv
 namespace VarPathLexicalBoundary
 open VarPathLexical
 set_option autoImplicit false

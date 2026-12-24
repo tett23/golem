@@ -1,5 +1,6 @@
 import VarPathTraceModel
 import TriviaIdentifierExclusion
+variable [PegModel.ParseEnv]
 namespace VarPathNameInvariant
 open PegModel CstWrapper KeywordTrace VarPathTrace
 set_option autoImplicit false

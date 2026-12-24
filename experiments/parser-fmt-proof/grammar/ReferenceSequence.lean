@@ -1,4 +1,5 @@
 import PegModelTest
+variable [PegModel.ParseEnv]
 
 namespace ReferenceSequence
 
@@ -88,8 +89,7 @@ private def alternative (name : String) (idx : Nat) : Option (List Expr) := do
   pure alt.items
 
 private def chains : List (String × Nat × List String) :=
-  [("KwArg", 0, ["KeywordArgument"]),
-   ("RangeExpr", 1, ["ReservedRange"]), ("RangeExpr", 2, ["AddExpr", "ES", "ReservedRange"]),
+  [("RangeExpr", 1, ["ReservedRange"]), ("RangeExpr", 2, ["AddExpr", "ES", "ReservedRange"]),
    ("RangeExpr", 4, ["CompareExpr"]),
    ("CompareExpr", 0, ["AddExpr", "ES", "CmpOp", "ES", "AddExpr"]), ("CompareExpr", 1, ["AddExpr"]),
    ("AddExpr", 1, ["MulExpr"]), ("MulExpr", 1, ["UnaryExpr"]),
@@ -102,7 +102,7 @@ theorem generated_chains :
       chains.map (fun (_, _, names) => some (expressions names)) := by rfl
 
 theorem generated_keyword_argument :
-    alternative "KeywordArgument" 0 = some [.ref "Word" [], .ref "Eq" [], .ref "ArgValue" ["True"]] := by rfl
+    alternative "KeywordArgument" 0 = some [.ref "Word" [], .ref "Eq" [], .ref "ArgValue" ["True", "ind"]] := by rfl
 
 private def closedItems (opening : String) : List Expr :=
   [.ref opening [], .ref "ExprBody" [], .label (.choice [[.ref "RBr" []]]) "close"]
@@ -173,36 +173,36 @@ theorem generated_closed (name opening : String)
                   | ok tail =>
                       cases tail <;> simp [closedItems, runChoices, foldChoice, runSequence, first, body, after, closing_total, closer] <;> rfl
 
-private theorem pipe_total (input : List Char) (fuel : Nat) :
-    recognizeEnv Generated.pegGrammar [] (fuel + 3) (.ref "Pipe" []) input =
+private theorem pipe_total (env : Params) (input : List Char) (fuel : Nat) :
+    recognizeEnv Generated.pegGrammar env (fuel + 3) (.ref "Pipe" []) input =
       (if "|".toList.isPrefixOf input then .ok (some (input.drop 1)) else .ok none) := by
   change runChoices (fun items => runSequence (fun env e x => recognizeEnv Generated.pegGrammar env (fuel+1) e x) _ [] items input) [[.lit "|" "'|'"]] = _
   have lit := PegModelTest.literal_total Generated.pegGrammar [] fuel "|" "'|'" input
   cases hit : "|".toList.isPrefixOf input <;> simp [runChoices, foldChoice, runSequence, lit, hit] <;> rfl
 
-private theorem pipe_ahead (input : List Char) (fuel : Nat) :
-    recognizeEnv Generated.pegGrammar [] (fuel + 5) (.andPred (.choice [[.ref "Pipe" []]])) input =
+private theorem pipe_ahead (env : Params) (input : List Char) (fuel : Nat) :
+    recognizeEnv Generated.pegGrammar env (fuel + 5) (.andPred (.choice [[.ref "Pipe" []]])) input =
       (if "|".toList.isPrefixOf input then .ok (some input) else .ok none) := by
-  change (match recognizeEnv Generated.pegGrammar [] (fuel + 4) (.choice [[.ref "Pipe" []]]) input with
+  change (match recognizeEnv Generated.pegGrammar env (fuel + 4) (.choice [[.ref "Pipe" []]]) input with
     | .error reason => if isLabelFailure reason then Except.ok none else Except.error reason
     | .ok none => Except.ok none
     | .ok (some _) => Except.ok (some input)) = _
   rw [PegModelTest.single_group _ _ _ _ _ (by simp), pipe_total]
   cases "|".toList.isPrefixOf input <;> rfl
 
-theorem generated_table_cell_and_pipe (env : Params) (input : List Char) (fuel : Nat) :
-    recognizeEnv Generated.pegGrammar env (fuel + 7) (.ref "TableCellAndPipe" []) input =
+theorem generated_table_cell_and_pipe (ind : Nat) (input : List Char) (fuel : Nat) :
+    recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 7) (.ref "TableCellAndPipe" ["ind"]) input =
       if "|".toList.isPrefixOf input then
-        after (recognizeEnv Generated.pegGrammar [] (fuel+5) (.ref "TableCell" []) (input.drop 1))
+        after (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel+5) (.ref "TableCell" ["ind"]) (input.drop 1))
           (fun rest => if "|".toList.isPrefixOf rest then .ok (some rest) else .ok none)
       else .ok none := by
-  change runChoices (fun items => runSequence (fun scope e x => recognizeEnv Generated.pegGrammar scope (fuel+5) e x) _ [] items input)
-    [[.ref "Pipe" [], .ref "TableCell" [], .andPred (.choice [[.ref "Pipe" []]])]] = _
-  have opening := pipe_total input (fuel+2)
+  change runChoices (fun items => runSequence (fun scope e x => recognizeEnv Generated.pegGrammar scope (fuel+5) e x) _ [("ind", ind)] items input)
+    [[.ref "Pipe" [], .ref "TableCell" ["ind"], .andPred (.choice [[.ref "Pipe" []]])]] = _
+  have opening := pipe_total [("ind", ind)] input (fuel+2)
   cases hit : "|".toList.isPrefixOf input with
   | false => simp [runChoices, foldChoice, runSequence, opening, hit]; rfl
   | true =>
-      cases cell : recognizeEnv Generated.pegGrammar [] (fuel+5) (.ref "TableCell" []) (input.drop 1) with
+      cases cell : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel+5) (.ref "TableCell" ["ind"]) (input.drop 1) with
       | error reason => simp [runChoices, foldChoice, runSequence, opening, hit, cell, after]; rfl
       | ok value =>
           cases value with
@@ -248,25 +248,25 @@ theorem generated_expr_body (env : Params) (fuel : Nat) (input : List Char) :
                   | error reason => simp [runChoices, foldChoice, runSequence, first, after, required_expr, body, last]; rfl
                   | ok tail => cases tail <;> simp [runChoices, foldChoice, runSequence, first, after, required_expr, body, last] <;> rfl
 
-private theorem splat_ahead (fuel : Nat) (input : List Char) :
-    recognizeEnv Generated.pegGrammar [] (fuel+2) (.andPred (.lit "**[" "'**['")) input =
+private theorem splat_ahead (env : Params) (fuel : Nat) (input : List Char) :
+    recognizeEnv Generated.pegGrammar env (fuel+2) (.andPred (.lit "**[" "'**['")) input =
       .ok (if "**[".toList.isPrefixOf input then some input else none) := by
-  change (match recognizeEnv Generated.pegGrammar [] (fuel+1) (.lit "**[" "'**['") input with
+  change (match recognizeEnv Generated.pegGrammar env (fuel+1) (.lit "**[" "'**['") input with
     | .error reason => if isLabelFailure reason then Except.ok none else Except.error reason
     | .ok none => Except.ok none
     | .ok (some _) => Except.ok (some input)) = _
   rw [PegModelTest.literal_total]
   cases "**[".toList.isPrefixOf input <;> rfl
 
-theorem generated_kwarg (env : Params) (fuel : Nat) (input : List Char) :
-    recognizeEnv Generated.pegGrammar env (fuel+4) (.ref "KwArg" []) input =
-      match recognizeEnv Generated.pegGrammar [] (fuel+2) (.ref "KeywordArgument" []) input with
+theorem generated_kwarg (ind fuel : Nat) (input : List Char) :
+    recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel+4) (.ref "KwArg" ["ind"]) input =
+      match recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel+2) (.ref "KeywordArgument" ["ind"]) input with
       | .ok none => if "**[".toList.isPrefixOf input then
-          recognizeEnv Generated.pegGrammar [] (fuel+2) (.ref "SplatArgument" []) input else .ok none
+          recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel+2) (.ref "SplatArgument" []) input else .ok none
       | result => result := by
-  change runChoices (fun items => runSequence (fun scope e x => recognizeEnv Generated.pegGrammar scope (fuel+2) e x) _ [] items input)
-    [[.ref "KeywordArgument" []], [.andPred (.lit "**[" "'**['"), .ref "SplatArgument" []]] = _
-  cases first : recognizeEnv Generated.pegGrammar [] (fuel+2) (.ref "KeywordArgument" []) input with
+  change runChoices (fun items => runSequence (fun scope e x => recognizeEnv Generated.pegGrammar scope (fuel+2) e x) _ [("ind", ind)] items input)
+    [[.ref "KeywordArgument" ["ind"]], [.andPred (.lit "**[" "'**['"), .ref "SplatArgument" []]] = _
+  cases first : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel+2) (.ref "KeywordArgument" ["ind"]) input with
   | error reason => simp [runChoices, foldChoice, runSequence, first]; rfl
   | ok val =>
       cases val with
@@ -275,7 +275,7 @@ theorem generated_kwarg (env : Params) (fuel : Nat) (input : List Char) :
           cases guardHit : "**[".toList.isPrefixOf input with
           | false => simp [runChoices, foldChoice, runSequence, first, splat_ahead, guardHit]; rfl
           | true =>
-              cases splat : recognizeEnv Generated.pegGrammar [] (fuel+2) (.ref "SplatArgument" []) input with
+              cases splat : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel+2) (.ref "SplatArgument" []) input with
               | error reason => simp [runChoices, foldChoice, runSequence, first, splat_ahead, guardHit, splat]; rfl
               | ok tail => cases tail <;> simp [runChoices, foldChoice, runSequence, first, splat_ahead, guardHit, splat] <;> rfl
 

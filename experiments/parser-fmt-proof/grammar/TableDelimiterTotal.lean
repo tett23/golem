@@ -1,6 +1,7 @@
 import LineBoundaryTotal
 import RuleRepetition
 import IndentTotal
+variable [PegModel.ParseEnv]
 
 namespace TableDelimiterTotal
 

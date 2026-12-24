@@ -47,6 +47,7 @@ where
 import Control.Applicative ((<|>))
 import Data.Char (isAsciiUpper, isDigit)
 import Data.Either (fromRight)
+import Data.Function (on)
 import Data.List (find, groupBy, intercalate, mapAccumL, nub, sortOn, zip4)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NE
@@ -61,6 +62,7 @@ import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Assemble.BibliographyNoteContext (citationCount, citationOffsets)
 import Golem.Assemble.ListMarkers (ListSite (..), listSites)
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Color qualified as Color
 import Golem.Doc.Citation (CitePiece (..))
@@ -171,7 +173,7 @@ data HtmlConfig = HtmlConfig
     hcFigureTitleStyle :: !(Maybe Text),
     -- | whether the index has its section headings, [index] section-headings (docs/adr/0265)
     hcIndexSectionHeadings :: !Bool,
-    hcBibliography :: !(Map Text [EntryPart]), -- key -> formatted entry (golem-doc ADR 0005)
+    hcBibliography :: !(Map Text [EntryPart Inline]), -- key -> formatted entry (golem-doc ADR 0005)
     hcDev :: !Bool,
     -- | [composition.ruby] as CSS ruby-align values (golem-layout ADR 0009)
     hcRubyMonoAlign :: !Text,
@@ -1131,6 +1133,7 @@ blockHtml c (Block sp lbl blang body) = case body of
     -- a URL of http or https is a link; another URL is not (golem-doc ADR 0005)
     entryPart = \case
       EntryText t -> [textOf t]
+      EntryMarkup _ is -> inlines c is
       EntryStyled name parts -> [el "span" [("class", "cs-" <> name)] (concatMap entryPart parts)]
       EntryUrl u
         | any (`T.isPrefixOf` T.toLower u) ["http:", "https:"] -> [el "a" [("class", "cs-url"), ("href", u)] [textOf u]]
@@ -1432,12 +1435,18 @@ index c sp =
       [ el
           "li"
           []
-          ( [textOf (T.intercalate " / " (igTerms g))]
+          ( intercalate [textOf " / "] (map (shown . itInlines) (igTerms g))
               <> (if null (igLocators g) then [] else textOf " " : intercalate [textOf ", "] (snd (mapAccumL link 1 (igLocators g))))
-              <> [textOf (indexReferences (not (null (igLocators g))) (igSee g))]
+              <> shown (indexReferences (not (null (igLocators g))) (igSee g))
           ),
         nl
       ]
+    {- a term with markup as in the text (root ADR 0789), without the page
+    breaks of the text it was written in; what has no place is a text as it is -}
+    shown is = concat [if all unplaced run then map (textOf . inlineText) run else inlines c {cPageBreaks = Map.empty} run | run <- groupBy ((==) `on` unplaced) is]
+    unplaced = \case
+      Text s _ -> s == mkSpan (FileId 0) 0 0
+      _ -> False
     anchor i (fid, loc) = [Element "a" [("href", linkTo c fid (spanAnchor loc))] [textOf (T.pack (show (i :: Int)))]]
     link i = \case
       AtMark m -> (i + 1, anchor i m)
@@ -1714,6 +1723,7 @@ inlineBody c = \case
       let at = fst =<< Map.lookup (spanFile sp, sp) (bookCiteMarks (cBook c))
           piece = \case
             CiteText t -> [textOf t]
+            CiteInlines _ xs -> inlines c xs
             CiteNoteNumber _ n _ value -> [textOf (fromMaybe (tshow n) value)]
             -- U+00A0: the browser does not break between the label of a page and its value (docs/adr/0277)
             CiteLocator l v -> [textOf (l <> "\xA0" <> v)]
@@ -2280,7 +2290,7 @@ hasDisplayMath b = case blockBody b of
 -- | Only books using the new inline forms receive their CSS (root ADR 0380).
 extendedInlineCss :: Book -> [Text]
 extendedInlineCss book
-  | any (any hasBlock . docBlocks) (bookDocs book) || or [any hasInline (ceBody e) | (_, _, entries) <- bookChannels book, e <- entries] =
+  | any (any hasBlock . docBlocks) (bookTexts book) || or [any hasInline (ceBody e) | (_, _, entries) <- bookChannels book, e <- entries] =
       [ ".upright { text-orientation: upright; }",
         ".warichu { display: inline-flex; flex-direction: column; font-size: 0.5em; line-height: 1; vertical-align: middle; white-space: nowrap; }",
         ".warichu-line { display: block; }",
@@ -2319,6 +2329,9 @@ extendedInlineCss book
       Note _ _ _ blocks -> any hasBlock blocks
       Sidenote _ _ _ blocks -> any hasBlock blocks
       ChannelItem _ c -> any hasInline (ciBody c)
+      Cite _ items -> any hasInline (citeInlines items)
+      -- the terms the index shows (root ADR 0789)
+      IndexMark _ e -> any (any hasInline) (ieTerms e)
       _ -> False
 
 {- | The style sheet; the documents of the book in order number the rules
@@ -2376,7 +2389,7 @@ css cfg book =
                 QuoteBlock bs -> any hasMathBlock bs
                 FrameBlock _ bs -> any hasMathBlock bs
                 _ -> False
-              inParagraph = any (any hasDisplayMath . docBlocks) (bookDocs book),
+              inParagraph = any (any hasDisplayMath . docBlocks) (bookTexts book),
           inParagraph || any (any hasMathBlock . docBlocks) (bookDocs book)
         ]
       -- strong is always written (docs/adr ADR 0005)

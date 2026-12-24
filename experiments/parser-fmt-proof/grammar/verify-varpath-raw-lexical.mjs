@@ -30,6 +30,7 @@ export function verifyVarPathRawLexical({here,work,lean,growthEnv}) {
   writeFileSync(join(baseline,'source-sha256.json'),JSON.stringify(Object.fromEntries(order.map(name=>[name,createHash('sha256').update(staged.get(name)).digest('hex')])),null,2)+'\n');
   put(baseline,'Runtime',`import VarPathRawLexicalLowering
 import ExpressionIdentTotal
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   for text in ["cinder7]","_.A7]星","A.nilBox._7]"] do
     let input := text.toList

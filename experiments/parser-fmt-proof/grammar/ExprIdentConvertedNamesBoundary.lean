@@ -1,4 +1,5 @@
 import ExprIdentConvertedNames
+attribute [local instance] PegModel.undeclaredEnv
 #check ExprIdentConvertedNames.I1_capture_names
 #check ExprIdentConvertedNames.I1_capture_lower
 example (fuel : Nat) (input rest : List Char) (fields : List CstWrapper.Element)

@@ -27,12 +27,12 @@ sp = mkSpan (FileId 1) 10 20
 style :: BibliographyStyle Int
 style = emptyBibliographyStyle {bsCitationMode = Just "note", bsCitation = Just ["{title}"], bsSubsequent = Just ["{title} at {first-note:kanji}"], bsCitationPrefix = Just "(", bsCitationSuffix = Just ")", bsCitationDelimiter = Just "; ", bsCitationSort = Just "written", bsLocatorLabels = Map.singleton "page" ("p.", "pp.")}
 
-withRecords :: (CslRecord -> CslRecord -> Assertion) -> Assertion
+withRecords :: (CslRecord Inline -> CslRecord Inline -> Assertion) -> Assertion
 withRecords action = case decodeCslRecords "[{\"id\":\"a\",\"type\":\"book\",\"title\":\"A\",\"issued\":{\"date-parts\":[[2020]]}},{\"id\":\"b\",\"type\":\"book\",\"title\":\"B\",\"issued\":{\"date-parts\":[[1990]]}}]" of
   Right [a, b] -> action a b
   other -> assertFailure (show other)
 
-resolved :: CslRecord -> BibliographyCitationRecord Int
+resolved :: CslRecord Inline -> BibliographyCitationRecord Int
 resolved record = BibliographyCitationRecord record style 1 "" BibliographyInitialCitation
 
 paragraph :: [Inline] -> Block

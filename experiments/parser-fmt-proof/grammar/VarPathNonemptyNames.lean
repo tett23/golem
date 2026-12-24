@@ -1,5 +1,6 @@
 import VarPathTraceModel
 import ExprIdentLoweringShape
+variable [PegModel.ParseEnv]
 namespace VarPathNonemptyNames
 open PegModel CstWrapper KeywordTrace VarPathTrace
 set_option autoImplicit false

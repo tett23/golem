@@ -38,6 +38,7 @@ export function verifyVarPathNonempty({here,work,lean,growthEnv}) {
   writeFileSync(join(baseline,'build-order.txt'),order.join('\n')+'\n');
   writeFileSync(join(baseline,'source-sha256.json'),JSON.stringify(Object.fromEntries(order.map(name=>[name,sha(staged.get(name))])),null,2)+'\n');
   const runtime=`import VarPathTraceModel
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   let .ok (some (_,fields)) := VarPathTrace.capture 100 "cinder.value7]".toList
     | throw (IO.userError "unexpected capture failure")
@@ -62,6 +63,7 @@ export function verifyVarPathNonempty({here,work,lean,growthEnv}) {
   put(dir,'Runtime',runtime);compile('Runtime',{dir,reject:true,pattern:/empty member payload despite nonempty names/});
   put(dir,'Counterexample',`import VarPathTraceModel
 import ExprIdentPayloadNonempty
+attribute [local instance] PegModel.undeclaredEnv
 example : ExprIdentTrace.capture 100 "cinder]".toList = .ok (some ([']'],[.token "ExprIdent" "cinder".toList])) := by rfl
 example : VarPathTrace.capture 100 "cinder.value7]".toList = .ok (some ([']'],[.node "VarExpr" [.token "ExprIdent" [],.token "Dot" ['.'],.token "ExprIdent" []]])) := by rfl
 example : VarPathTrace.read 100 "cinder.value7]".toList = .ok (some ([']'],[[],[]])) := by rfl

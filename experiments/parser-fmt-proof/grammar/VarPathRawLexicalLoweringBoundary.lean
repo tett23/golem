@@ -1,4 +1,5 @@
 import VarPathRawLexicalLowering
+attribute [local instance] PegModel.undeclaredEnv
 open PegModel CstWrapper
 set_option autoImplicit false
 example (fuel : Nat) (input rest : List Char)

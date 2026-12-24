@@ -1,4 +1,5 @@
 import ListCompositionTotal
+variable [PegModel.ParseEnv]
 
 namespace BlockSequenceTotal
 open PegModel
@@ -15,7 +16,7 @@ def blocksStep : Expr :=
 
 def nonblankGuard : Expr :=
   .andPred (.choice [[.ref "Ind" ["ind"],
-    .notPred (.charClass [(32, 32), (9, 9)] "[ \\t]"),
+    .notPred (.ref "Deeper" ["ind"]),
     .notPred (.ref "BlankLine" []), .any]])
 
 def itemStep : Expr :=

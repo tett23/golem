@@ -194,7 +194,7 @@ wasmtime の版を上げるブランチを worktree から push するときは�
 | emet | コミット db777fda |
 | mimoid | コミット 624c92b9 |
 | sofel | v1.0.0-rc6 の後のコミット aa174521 |
-| wasmtime | 50.0.1 |
+| wasmtime | 48.0.12 |
 | zlib | 1.3.2 |
 | hyph-utf8（欧文の八つの言語のハイフネーションのパターン） | コミット 5684c0f |
 | wasm のツールチェーン（ghc-wasm-meta の 9.10 の flavour） | ghc-wasm-meta のコミット 8079eb96、GHC 9.10.3.20260731、wasi-sdk（clang 21.1.8）、cabal 3.14.2.0 |

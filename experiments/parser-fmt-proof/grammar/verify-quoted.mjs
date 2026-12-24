@@ -3,6 +3,7 @@ import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { expectedQuoted, quotedCases, quotedModelProgram } from './quoted-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyQuoted({ here, work, generated, model, original, lean, growthEnv }) {
   const compile = (name, output = false, reject = false) => {
@@ -53,16 +54,15 @@ export function verifyQuoted({ here, work, generated, model, original, lean, gro
   }
 
   const stringLine = original.split('\n').find(line => line.startsWith('StringLit <-'));
-  const body = stringLine.match(/\((.+) \/ (.+)\)\*/);
+  const body = stringLine.match(/'"' \((.+) \/ (.+)\)\*/);
   assert.ok(body);
   const reversedString = stringLine.replace('(' + body[1] + ' / ' + body[2] + ')*',
     '(' + body[2] + ' / ' + body[1] + ')*');
   const grammarMutants = [
-    ['Value', 'KeywordArgument <- Word Eq ArgValue(True)', 'KeywordArgument <- Word Eq Word', '@inspect path="a\\"b"\n'],
-    ['Name', 'KeywordArgument <- Word Eq ArgValue(True)', 'KeywordArgument <- Ident Eq ArgValue(True)', '@inspect %k="value"\n'],
+    ['Value', 'KeywordArgument <- Word Eq ArgValue(True, ind)', 'KeywordArgument <- Word Eq Word', '@inspect path="a\\"b"\n'],
+    ['Name', 'KeywordArgument <- Word Eq ArgValue(True, ind)', 'KeywordArgument <- Ident Eq ArgValue(True, ind)', '@inspect %k="value"\n'],
     ['EscapeOrder', stringLine, reversedString, '@inspect path="a\\"b"\n'],
   ];
-  const peg = process.env.PEG_HS ?? 'peg-hs';
   for (const [name, before, after, sample] of grammarMutants) {
     const changed = original.replace(before, after);
     assert.notEqual(changed, original);
@@ -73,7 +73,7 @@ export function verifyQuoted({ here, work, generated, model, original, lean, gro
     assert.match(gate.stderr, name === 'EscapeOrder' ? /^unsupported StringLit choice /m : /KeywordArgument: unsupported production/);
     const input = join(work, 'quoted-counterexample.gm');
     writeFileSync(input, sample);
-    const native = spawnSync(peg, ['parse', '--format', 'cst', grammar, input],
+    const native = parseNative(['parse', '--format', 'cst', grammar, input],
       { encoding: 'utf8', env: { ...process.env, XDG_CACHE_HOME: join(work, 'cache') } });
     assert.notEqual(native.status, 0, native.stdout);
     assert.match(native.stdout + native.stderr, /^\d+:\d+: expected/m);
@@ -88,7 +88,7 @@ export function verifyQuoted({ here, work, generated, model, original, lean, gro
       ast = ast.replace('def stringLitEscapeFirst : Bool := true', 'def stringLitEscapeFirst : Bool := false');
     } else {
       ast = ast.split('\n').map(row => row.includes('name := "KeywordArgument"')
-        ? name === 'Value' ? row.replace('.ref "ArgValue" ["True"]', '.ref "Word" []')
+        ? name === 'Value' ? row.replace('.ref "ArgValue" ["True", "ind"]', '.ref "Word" []')
           : row.replace('.ref "Word" []', '.ref "Ident" []') : row).join('\n');
     }
     assert.notEqual(ast, model);

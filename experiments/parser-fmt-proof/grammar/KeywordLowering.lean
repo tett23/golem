@@ -1,4 +1,5 @@
 import MixedKeywords
+variable [PegModel.ParseEnv]
 namespace KeywordLowering
 inductive Kind where
   | word | equals | quoted | whitespace | comment | newline | proofComment | ignored

@@ -1,4 +1,5 @@
 import PrefixBoundaryTotal
+variable [PegModel.ParseEnv]
 
 namespace TextRunTotal
 
@@ -90,15 +91,22 @@ private theorem plus (r : Run) (input : List Char) (extra : Nat) :
       cases a : allowed r (c :: cs) <;> simp [hit, a, tail, result, Id.run]
 
 inductive TextKind where
-  | prose | slot | cell
+  | prose | slot | cell | dollarProse | dollarSlot | dollarCell | dollarWord
 
 def TextKind.ruleName : TextKind → String
   | .prose => "Text" | .slot => "SlotText" | .cell => "CellText"
+  | .dollarProse => "DollarText" | .dollarSlot => "DollarSlotText"
+  | .dollarCell => "DollarCellText" | .dollarWord => "DollarWord"
 
 def TextKind.run : TextKind → Run
   | .prose => ⟨[(91, 91), (92, 92), (10, 10)], "[\\[\\\\\\n]", true⟩
   | .slot => ⟨[(91, 91), (92, 92), (10, 10), (124, 124), (93, 93)], "[\\[\\\\\\n|\\]]", true⟩
   | .cell => ⟨[(91, 91), (92, 92), (10, 10), (124, 124)], "[\\[\\\\\\n|]", true⟩
+  -- the same up to a $ that is a delimiter (root ADR 0785)
+  | .dollarProse => ⟨[(91, 91), (92, 92), (10, 10), (36, 36)], "[\\[\\\\\\n$]", true⟩
+  | .dollarSlot => ⟨[(91, 91), (92, 92), (10, 10), (124, 124), (93, 93), (36, 36)], "[\\[\\\\\\n|\\]$]", true⟩
+  | .dollarCell => ⟨[(91, 91), (92, 92), (10, 10), (124, 124), (36, 36)], "[\\[\\\\\\n|$]", true⟩
+  | .dollarWord => ⟨[(32, 32), (9, 9), (10, 10), (91, 91), (92, 92), (36, 36)], "[ \\t\\n\\[\\\\$]", false⟩
 
 theorem generated_text_run (kind : TextKind) (env : Params) (input : List Char) (extra : Nat) :
     recognizeEnv Generated.pegGrammar env (input.length + 8 + extra) (.ref kind.ruleName []) input =

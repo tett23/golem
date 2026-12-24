@@ -1,4 +1,5 @@
 import ExprIdentTrace
+variable [PegModel.ParseEnv]
 namespace ExprIdentLoweringShape
 open CstWrapper
 set_option autoImplicit false

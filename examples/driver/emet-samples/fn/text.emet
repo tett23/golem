@@ -40,4 +40,4 @@ see label = [Text "→ p.", Ref RefPage label]
 -- `[t.term 組版 くみはん]` → 組版, and an entry 組版 (くみはん) in `@index`
 @inline
 pub term :: String -> String -> Inlines
-term word reading = [Text word, IndexMark [word] [reading] IndexPoint]
+term word reading = [Text word, IndexMark [[Text word]] [reading] IndexPoint]

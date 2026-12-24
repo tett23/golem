@@ -1,4 +1,5 @@
 import VarPathTrace
+attribute [local instance] PegModel.undeclaredEnv
 namespace VarPathTraceBoundary
 open VarPathTrace
 

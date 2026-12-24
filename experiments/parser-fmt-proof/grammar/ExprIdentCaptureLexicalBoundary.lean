@@ -1,4 +1,5 @@
 import ExprIdentCaptureLexical
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 example (fuel : Nat) (input rest : List Char) (fields : List Element)
     (hit : ExprIdentTrace.capture fuel input = .ok (some (rest,fields))) :

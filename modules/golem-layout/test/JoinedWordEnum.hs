@@ -521,7 +521,7 @@ citeMark = IR.Cite sp [IR.CiteItem "a" Nothing [] []]
 
 -- | An index mark: an anchor, no items.
 indexMark :: IR.Inline
-indexMark = IR.IndexMark sp (IR.IndexEntry ["x"] [] IR.IndexPoint)
+indexMark = IR.IndexMark sp (IR.IndexEntry [[IR.Text sp "x"]] [] IR.IndexPoint)
 
 {- | The rows of 「今の振る舞い」 of the ADR, and the places of a character
 of both scripts against the nearest character across a boundary: a Latin

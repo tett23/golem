@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {argumentCases,expectedArgument,argumentModelProgram} from './argument-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyArgument({here,work,lean,growthEnv,original,model,generator}) {
   const compile=(name,output=false,reject=false,pattern=/type mismatch|unsolved goals/,directory=work)=>{
@@ -29,7 +30,7 @@ export function verifyArgument({here,work,lean,growthEnv,original,model,generato
   const source=readFileSync(join(here,'ArgumentTrace.lean'),'utf8');
   const modelSource=readFileSync(join(here,'ArgumentTraceModel.lean'),'utf8');
   const mutants=[
-    ['InlineNode','KeywordTrace.bodyEnv grammar [] "Argument" args','KeywordTrace.bodyEnv {grammar with inline := "Argument"::grammar.inline} [] "Argument" args'],
+    ['InlineNode','KeywordTrace.bodyEnv grammar env "Argument" args','KeywordTrace.bodyEnv {grammar with inline := "Argument"::grammar.inline} env "Argument" args'],
     ['WrongDispatch','name == "ArgValue"','name == "StringLit"'],
     ['WrongValue','.map Argument.positional','.map (fun _ => Argument.positional (.word []))'],
   ];
@@ -61,24 +62,24 @@ export function verifyArgument({here,work,lean,growthEnv,original,model,generato
   copyFileSync(join(work,'PegModel.olean'),join(controls,'PegModel.olean'));
   copyFileSync(join(here,'ArgumentMetadata.lean'),join(controls,'ArgumentMetadata.lean'));
   const grammar=join(work,'Argument-native.hpeg');const input=join(work,'Argument-native.gm');
-  const entry=text=>text.replace('%syntax\n','%syntax\n%entry ArgumentProbe\n')+'\nArgumentProbe :: ()\nArgumentProbe <- Argument(False) .* { () }\n';
+  const entry=text=>text.replace('%syntax\n','%syntax\n%entry ArgumentProbe\n')+'\nArgumentProbe :: ()\nArgumentProbe <- Argument(False, 0) .* { () }\n';
   const native=text=>{
     writeFileSync(input,text);
-    return spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','ArgumentProbe','--format','cst',grammar,input],
+    return parseNative(['parse','--entry','ArgumentProbe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'argument-native-cache')}});
   };
   writeFileSync(grammar,entry(original));
   const normal=native('"value"');assert.equal(normal.status,0,normal.stdout+normal.stderr);assert.match(normal.stdout,/^\s+Argument@/m);
   const expression=native('[=1 + 2]');assert.equal(expression.status,0,expression.stdout+expression.stderr);
   assert.match(expression.stdout,/ExprCtx@/);
-  writeFileSync(join(work,'ArgumentScope.lean'),'import ArgumentTrace\n#eval show IO Unit from do\n'+
-    '  match ArgumentTrace.read Generated.pegGrammar 512 "[=1 + 2]".toList with\n'+
+  writeFileSync(join(work,'ArgumentScope.lean'),'import ArgumentTrace\nattribute [local instance] PegModel.undeclaredEnv\n#eval show IO Unit from do\n'+
+    '  match ArgumentTrace.read Generated.pegGrammar 0 512 "[=1 + 2]".toList with\n'+
     '  | .error "unmodeled non-token capture" => IO.println "expression capture remains outside this increment"\n'+
     '  | got => throw (IO.userError s!"unexpected expression capture {repr got}")\n');
   assert.match(compile('ArgumentScope'),/expression capture remains outside this increment/);
   const sourceMutants=[
     ['InlineArgument','%syntax\n','%syntax\n%inline Argument\n'],
-    ['WrongChild','Argument <- ArgValue(allowSymbol)','Argument <- StringLit'],
+    ['WrongChild','Argument <- ArgValue(allowSymbol, ind)','Argument <- StringLit'],
   ];
   for(const [name,before,after] of sourceMutants) {
     const changed=original.replace(before,after);assert.notEqual(changed,original,name);

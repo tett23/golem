@@ -1,4 +1,5 @@
 import SuffixSafety
+attribute [local instance] PegModel.undeclaredEnv
 namespace SuffixSafetyBoundary
 
 theorem root_adr0351_i1_actual (grammar : PegModel.Grammar) (env : PegModel.Params) (fuel : Nat)

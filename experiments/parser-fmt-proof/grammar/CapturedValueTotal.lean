@@ -1,4 +1,5 @@
 import CapturedSequenceTotal
+variable [PegModel.ParseEnv]
 namespace CapturedValueTotal
 open PegModel
 def value (grammar : Grammar) (read : Params → Expr → List Char → ParseResult) (fuel : Nat) (scope : Params) (item : Expr) (before : List Char) : Except String (Option Nat) := Id.run do

@@ -1,4 +1,5 @@
 import RuleRepetition
+variable [PegModel.ParseEnv]
 namespace PlusComposition
 open PegModel
 

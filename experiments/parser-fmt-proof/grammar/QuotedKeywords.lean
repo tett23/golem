@@ -1,6 +1,7 @@
 import StringRoundTrip
 import ArgumentsRoundTrip
 import QuotedArgumentRules
+variable [PegModel.ParseEnv]
 namespace QuotedKeywords
 open WordRoundTrip
 
@@ -63,30 +64,29 @@ theorem I1_I2_quoted_arguments (args : List Entry) (fuel : Nat)
         drop_append name.chars ('"' :: (StringRoundTrip.spell parts ++ '"' :: printArgs args)) '=' name.valid (by decide),
         guarded,not_empty name,StringRoundTrip.scan_spell,StringRoundTrip.unescape_spell,
         ih fuel restSafe restEnough,abstract]
-private theorem argvalue_first (fuel : Nat) (input rest : List Char)
-    (symbolMiss : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1)] (fuel+1) (.ref "SymbolLit" []) input = .ok none)
+private theorem argvalue_first (ind fuel : Nat) (input rest : List Char)
+    (symbolMiss : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1), ("ind", ind)] (fuel+1) (.ref "SymbolLit" []) input = .ok none)
     (hit : PegModel.recognizeEnv Generated.pegGrammar [] (fuel+1) (.ref "StringLit" []) input = .ok (some rest)) :
-    PegModel.recognizeEnv Generated.pegGrammar [] (fuel+3) (.ref "ArgValue" ["True"]) input = .ok (some rest) := by
-  rw [QuotedArgumentRules.value_ref _ [] "True" 1 (by rfl) (fuel+2) input
+    PegModel.recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel+3) (.ref "ArgValue" ["True", "ind"]) input = .ok (some rest) := by
+  rw [QuotedArgumentRules.value_ref _ [("ind", ind)] "True" "ind" 1 ind (by rfl) (by rfl) (fuel+2) input
     (QuotedArgumentRules.sourceRule "ArgValue") QuotedArgumentRules.value_found]
-  have semHit : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1)] (fuel+1)
+  have semHit : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1), ("ind", ind)] (fuel+1)
       (.semanticPred true " allowSymbol ") input = .ok (some input) := by rfl
-  have hit' : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1)] (fuel+1)
+  have hit' : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1), ("ind", ind)] (fuel+1)
       (.ref "StringLit" []) input = .ok (some rest) := by
-    conv => lhs; unfold PegModel.recognizeEnv; dsimp only; rw [QuotedArgumentRules.string_found]
-    conv at hit => lhs; unfold PegModel.recognizeEnv; dsimp only; rw [QuotedArgumentRules.string_found]
+    rw [closed_ref _ _ []]
     exact hit
   change PegModel.runChoices (fun items => PegModel.runSequence
     (fun scope item source => PegModel.recognizeEnv Generated.pegGrammar scope (fuel+1) item source)
-    _ [("allowSymbol", 1)] items input) QuotedArgumentRules.valueItems = _
+    _ [("allowSymbol", 1), ("ind", ind)] items input) QuotedArgumentRules.valueItems = _
   simp [QuotedArgumentRules.valueItems, PegModel.runChoices, PegModel.foldChoice,
     PegModel.runSequence, semHit, symbolMiss, hit', Except.map] <;> rfl
 
-theorem I1_generated_quoted_keyword (name : Word) (parts : List StringRoundTrip.Part)
+theorem I1_generated_quoted_keyword [PegModel.PlainQuotes] (ind : Nat) (name : Word) (parts : List StringRoundTrip.Part)
     (suffix : List Char) (extra : Nat) (safe : startsComment name.chars = false) :
     let input := name.chars ++ '=' :: '"' :: (StringRoundTrip.spell parts ++ '"' :: suffix)
-    PegModel.recognizeEnv Generated.pegGrammar [] (input.length + parts.length + 16 + extra)
-      (.ref "KeywordArgument" []) input = .ok (some suffix) := by
+    PegModel.recognizeEnv Generated.pegGrammar [("ind", ind)] (input.length + parts.length + 16 + extra)
+      (.ref "KeywordArgument" ["ind"]) input = .ok (some suffix) := by
   let input := name.chars ++ '=' :: '"' :: (StringRoundTrip.spell parts ++ '"' :: suffix)
   let fuel := input.length + parts.length + extra + 13
   have word := ArgumentsRoundTrip.canonical_word_at_budget name '='
@@ -95,26 +95,27 @@ theorem I1_generated_quoted_keyword (name : Word) (parts : List StringRoundTrip.
   have eqHit : PegModel.recognizeEnv Generated.pegGrammar [] (fuel+1) (.ref "Eq" [])
     ('=' :: '"' :: (StringRoundTrip.spell parts ++ '"' :: suffix)) =
     .ok (some ('"' :: (StringRoundTrip.spell parts ++ '"' :: suffix))) := by rfl
+  rw [closed_ref _ [] [("ind", ind)]] at word eqHit
   have stringHit := (StringRoundTrip.I1_generated_quoted_round_trip parts suffix (input.length+5+extra)).1
   have matchFuel : parts.length+7+(input.length+5+extra) = (fuel-2)+1 := by dsimp [fuel]; omega
   rw [matchFuel] at stringHit
-  have symbolMiss : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1)] ((fuel-2)+1)
+  have symbolMiss : PegModel.recognizeEnv Generated.pegGrammar [("allowSymbol", 1), ("ind", ind)] ((fuel-2)+1)
       (.ref "SymbolLit" []) ('"' :: (StringRoundTrip.spell parts ++ '"' :: suffix)) = .ok none := by
     rfl
-  have valueHit := argvalue_first (fuel-2) _ _ symbolMiss stringHit
+  have valueHit := argvalue_first ind (fuel-2) _ _ symbolMiss stringHit
   have enough : fuel-2+3 = fuel+1 := by dsimp [fuel]; omega
   rw [enough] at valueHit
-  have keyword : PegModel.recognizeEnv Generated.pegGrammar [] (fuel+3)
-      (.ref "KeywordArgument" []) input = .ok (some suffix) := by
-    rw [QuotedArgumentRules.keyword_ref _ (fuel+2) input
+  have keyword : PegModel.recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel+3)
+      (.ref "KeywordArgument" ["ind"]) input = .ok (some suffix) := by
+    rw [QuotedArgumentRules.keyword_ref _ ind (fuel+2) input
       (QuotedArgumentRules.sourceRule "KeywordArgument") QuotedArgumentRules.keyword_found]
     change PegModel.runChoices (fun items => PegModel.runSequence
       (fun scope item source => PegModel.recognizeEnv Generated.pegGrammar scope (fuel+1) item source)
-      _ [] items input) [QuotedArgumentRules.keywordItems] = _
+      _ [("ind", ind)] items input) [QuotedArgumentRules.keywordItems] = _
     simp [QuotedArgumentRules.keywordItems, PegModel.runChoices, PegModel.foldChoice,
       PegModel.runSequence, word, eqHit, valueHit, Except.map] <;> rfl
-  change PegModel.recognizeEnv Generated.pegGrammar [] (input.length+parts.length+16+extra)
-    (.ref "KeywordArgument" []) input = _
+  change PegModel.recognizeEnv Generated.pegGrammar [("ind", ind)] (input.length+parts.length+16+extra)
+    (.ref "KeywordArgument" ["ind"]) input = _
   rw [show input.length+parts.length+16+extra = fuel+3 by dsimp [fuel]; omega]
   exact keyword
 #print axioms I1_I2_quoted_arguments

@@ -82,7 +82,7 @@ import System.FilePath ((</>))
 import Toml.Schema.Matcher (Scope (..))
 
 evalMagic :: ByteString
-evalMagic = "GOLEM_GALLEY_EVAL_V1"
+evalMagic = "GOLEM_GALLEY_EVAL_V3"
 
 hexKey :: ByteString -> FilePath
 hexKey = concatMap (\w -> let s = showHex w "" in if length s == 1 then '0' : s else s) . BS.unpack

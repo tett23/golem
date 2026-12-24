@@ -20,8 +20,8 @@ export function verifyEqCapture({here,work,lean,growthEnv}) {
   const wrapper=extract('CstWrapper','namespace CstWrapper','theorem I1_generated_word_token',
     ['Element','consumed','wrap','project','consumed_append','wrap_token','wrap_inline','wrap_node']);
   const sources={PegModel:read('PegModel'),Generated:read('Generated'),
-    PegModelTest:'import PegModel\nnamespace PegModelTest\n'+literal.body+'end PegModelTest\n',
-    CstWrapper:'import Generated\nimport PegModelTest\n'+wrapper.body+'end CstWrapper\n'};
+    PegModelTest:'import PegModel\nvariable [PegModel.ParseEnv]\nnamespace PegModelTest\n'+literal.body+'end PegModelTest\n',
+    CstWrapper:'import Generated\nimport PegModelTest\nvariable [PegModel.ParseEnv]\n'+wrapper.body+'end CstWrapper\n'};
   const proof=read('EqCaptureShape'),boundary=read('EqCaptureShapeBoundary');
   const rules=sources.Generated.split('\n').filter(line=>line.includes('name := "Eq",'));
   assert.equal(rules.length,1);const rule=rules[0],needle='.lit "=" "\'=\'"';
@@ -36,6 +36,7 @@ export function verifyEqCapture({here,work,lean,growthEnv}) {
     else{assert.equal(result.status,0,text);assert.doesNotMatch(text,/sorryAx|declaration uses 'sorry'/);}
   }
   const runtime=`import CstWrapper
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   for text in ["=λ]",":λ]"] do
     let input := text.toList
@@ -59,6 +60,7 @@ export function verifyEqCapture({here,work,lean,growthEnv}) {
     if(mode==='baseline'){
       put(dir,'EqCaptureShapeBoundary',boundary);run(dir,'EqCaptureShapeBoundary',{output:true});
       put(dir,'Inspect',`import EqCaptureShape
+attribute [local instance] PegModel.undeclaredEnv
 #print EqCaptureShape.I1_capture
 #print axioms EqCaptureShape.I1_capture
 `);run(dir,'Inspect');
@@ -66,6 +68,7 @@ export function verifyEqCapture({here,work,lean,growthEnv}) {
     put(dir,'Runtime',runtime);run(dir,'Runtime',{reject:mode==='colon'?/accepted non-equals Eq/:null});
     if(mode==='colon'){
       put(dir,'Counterexample',`import CstWrapper
+attribute [local instance] PegModel.undeclaredEnv
 example : PegModel.recognizeEnv Generated.pegGrammar [] 3 (.ref "Eq" []) ":λ]".toList = .ok (some "λ]".toList) := by rfl
 example : CstWrapper.project Generated.pegGrammar "Eq" 3 ":λ]".toList [] = .ok (some ("λ]".toList,[.token "Eq" [':']])) := by rfl
 example : CstWrapper.project Generated.pegGrammar "Eq" 3 "=λ]".toList [] = .ok none := by rfl

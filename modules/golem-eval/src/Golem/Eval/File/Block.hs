@@ -458,6 +458,9 @@ staticChecksOf ctx file one =
               mapM_ report (functionInlineSlots sp name f (length slots))
             Just _ -> pure ()
             Nothing -> forM_ (parseBuiltin name) $ \b -> do
+              -- the values that are text of the source (root ADR 0789)
+              forM_ [(is, ds) | A.Located _ (A.Keyword _ (A.ProseArg _ is ds)) <- args] $ \(is, ds) ->
+                mapM_ report ds >> visitInlines False is
               let signature = builtinInlineKeywordSignature b
                   knownArgs = maybe args (`knownBuiltinArguments` args) signature
               forM_ signature $ \sig -> mapM_ report (builtinKeywordDiagnostics name sig args)
@@ -3558,5 +3561,6 @@ tikzFigureBlock ctx sp args ls = do
           pure [Block csp Nothing Nothing (Paragraph Nothing is)]
     emptyCaption = \case
       A.CaptionArg is -> null is
+      A.ProseArg _ is _ -> null is
       A.StringLit t -> T.null (T.strip t)
       _ -> False

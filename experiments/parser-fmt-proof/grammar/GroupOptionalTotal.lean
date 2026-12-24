@@ -1,5 +1,6 @@
 import CachedPayloadCoherence
 import UnboundSequenceTotal
+variable [PegModel.ParseEnv]
 namespace GroupOptionalTotal
 open PegModel
 

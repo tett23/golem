@@ -36,11 +36,11 @@ export function verifyPosArgLowering({here,work,lean,growthEnv}) {
   };
   // Recover the saved initial theorem without reading a private prototype path.
   let initial=replaceOnce(proof,
-    '    ArgumentTrace.read Generated.pegGrammar (fuel-2) input = .ok (some (rest,fields)) ∧\n    ((∃ chars,',
+    '    ArgumentTrace.read Generated.pegGrammar ind (fuel-2) input = .ok (some (rest,fields)) ∧\n    ((∃ chars,',
     '    (∃ chars,');
   initial=replaceOnce(initial,'(KeywordLowering.unquote chars))])))) := by','(KeywordLowering.unquote chars))]))) := by');
   initial=replaceOnce(initial,'  refine ⟨child,?_⟩\n','');
-  assert.equal(sha(initial),'5006441edb4bc58020de32fd7fbd03e47f1d26e6b59f0afb3a6076b25a5190aa','saved initial source');
+  assert.equal(sha(initial),'ab13e073942ec6c64d9a6f2a080d0c8e34233801a4e8ad78a28953b92ace158a','saved initial source');
   const publicType=text=>{
     const start=text.indexOf('theorem I1_capture_lower'),end=text.indexOf(' := by',start);
     assert.ok(start>=0&&end>start);return text.slice(start,end);
@@ -49,12 +49,13 @@ export function verifyPosArgLowering({here,work,lean,growthEnv}) {
   writeFileSync(join(baseline,'type-change.json'),JSON.stringify({initial:publicType(initial),strengthened:publicType(proof)},null,2)+'\n');
   const runtime=`import PosArgTrace
 import ArgumentLoweringCorrespondence
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   let input := "abcde]".toList
-  let result := PosArgTrace.read Generated.pegGrammar 100 input
+  let result := PosArgTrace.read Generated.pegGrammar 0 100 input
   match result with
   | .ok (some _) =>
-    unless reprStr result == reprStr (ArgumentTrace.read Generated.pegGrammar 98 input) do
+    unless reprStr result == reprStr (ArgumentTrace.read Generated.pegGrammar 0 98 input) do
       throw (IO.userError "PosArg child result differs at original input and fuel")
   | _ => throw (IO.userError "unexpected PosArg non-success")
 `;
@@ -77,9 +78,10 @@ import ArgumentLoweringCorrespondence
     const fields=mode==='guard-drop'?'[.node "Argument" [.token "Word" "de".toList]]':'[.node "Argument" [.node "Argument" [.token "Word" "abcde".toList]]]';
     put(dir,'Counterexample',`import PosArgTrace
 import ArgumentLoweringCorrespondence
-example : PosArgTrace.read Generated.pegGrammar 100 "abcde]".toList = .ok (some ([']'],${fields})) := by rfl
-example : ArgumentTrace.read Generated.pegGrammar 98 "abcde]".toList = .ok (some ([']'],[.node "Argument" [.token "Word" "abcde".toList]])) := by rfl
-example : PosArgTrace.read Generated.pegGrammar 100 "abcde]".toList ≠ ArgumentTrace.read Generated.pegGrammar 98 "abcde]".toList := by intro h; cases h
+attribute [local instance] PegModel.undeclaredEnv
+example : PosArgTrace.read Generated.pegGrammar 0 100 "abcde]".toList = .ok (some ([']'],${fields})) := by rfl
+example : ArgumentTrace.read Generated.pegGrammar 0 98 "abcde]".toList = .ok (some ([']'],[.node "Argument" [.token "Word" "abcde".toList]])) := by rfl
+example : PosArgTrace.read Generated.pegGrammar 0 100 "abcde]".toList ≠ ArgumentTrace.read Generated.pegGrammar 0 98 "abcde]".toList := by intro h; cases h
 `);run(dir,'Counterexample');
     applied.push({mode,sha256:sha(readFileSync(join(dir,'PosArgLoweringCorrespondence.lean'),'utf8'))});
     writeFileSync(join(dir,'source-sha256.json'),JSON.stringify(Object.fromEntries(['PosArgTrace','ArgumentTrace','ArgumentLoweringCorrespondence','PosArgLoweringCorrespondence'].map(n=>[n,sha(readFileSync(join(dir,n+'.lean'),'utf8'))])),null,2)+'\n');

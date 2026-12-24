@@ -21,6 +21,7 @@ module Golem.Assemble
     IndexGroup (..),
     IndexLocator (..),
     IndexSection (..),
+    IndexTerm (..),
     ChannelEntry (..),
     ListAt,
     assemble,
@@ -29,6 +30,7 @@ module Golem.Assemble
     tocWithinDepth,
     bibliographyAt,
     bibliographyEntriesFor,
+    bookTexts,
     bibliographyLabelFor,
     citationPiecesFor,
     resolvedCitationPieces,
@@ -46,7 +48,6 @@ module Golem.Assemble
     inlineSidenotes,
     endnotesTitle,
     headingAnchor,
-    inlineText,
   )
 where
 
@@ -57,7 +58,7 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.Function (on)
 import Data.Graph (SCC (..), stronglyConnComp)
-import Data.List (groupBy, nub, sortOn)
+import Data.List (groupBy, intercalate, nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -66,10 +67,12 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble.Collation
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart)
 import Golem.Doc.Citation (CitePiece, citationPieces)
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
+import Golem.Doc.Made (withoutPlaces)
 import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems)
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
@@ -203,10 +206,21 @@ it points in document order of the first mark of each, and its cross
 references, each once, in the collation order of their targets.
 -}
 data IndexGroup = IndexGroup
-  { igTerms :: ![Text],
+  { igTerms :: ![IndexTerm],
     igReadings :: ![Text],
     igLocators :: ![IndexLocator],
-    igSee :: ![(SeeKind, [Text])]
+    -- | the targets with the looks of their entries (root ADR 0789)
+    igSee :: ![(SeeKind, [IndexTerm])]
+  }
+  deriving stock (Eq, Show)
+
+{- | A term of the index (root ADR 0789): its characters, by which entries
+are told apart, sorted and found by a reference, and the inlines it is set
+as. A term without markup is one text without a place in the source.
+-}
+data IndexTerm = IndexTerm
+  { itText :: !Text,
+    itInlines :: ![Inline]
   }
   deriving stock (Eq, Show)
 
@@ -259,7 +273,9 @@ data Book = Book
     the whole book (golem-doc ADR 0008)
     -} bookBibliographies :: ![(Maybe ListAt, [(Text, Int)])],
     -- | Declared entry parts for each list and citation key.
-    bookBibliographyEntries :: !(Map (Maybe ListAt, Text) [EntryPart]),
+    bookBibliographyEntries :: !(Map (Maybe ListAt, Text) [EntryPart Inline]),
+    -- | The markup of the works cited, set in the entries and the marks and written in no document (root ADR 0790).
+    bookBibliographyMarkup :: ![Document],
     -- | Resolved labels, including empty labels, for declared list styles.
     bookBibliographyLabels :: !(Map (Maybe ListAt, Text) Text),
     -- | Declared hanging indent; Nothing retains legacy output.
@@ -298,6 +314,13 @@ data Book = Book
     bookLinePictures :: !(Map Text LinePicture)
   }
 
+{- | Everything the outputs set from inlines: the documents, and the markup of
+the works cited (root ADR 0790). What a font or a picture is needed for is
+looked for here.
+-}
+bookTexts :: Book -> [Document]
+bookTexts book = bookDocs book <> bookBibliographyMarkup book
+
 {- | A picture of TikZ in a line (root ADR 0786): its width, and its height
 and depth from the baseline, in the size of the type of the body, and the
 images for HTML, EPUB and Markdown.
@@ -335,7 +358,7 @@ bookCitationItems book = concat [bodyCitationItems body | Document _ blocks <- b
 
 -- | A prepared mark, or the legacy numeric representation.
 citationPiecesFor :: Book -> SrcSpan -> [(CiteItem r, Maybe Int)] -> [CitePiece]
-citationPiecesFor book sp items = fromMaybe (citationPieces items) (resolvedCitationPieces book sp (map fst items))
+citationPiecesFor book sp items = fromMaybe (citationPieces renderIRNumber items) (resolvedCitationPieces book sp (map fst items))
 
 -- | A span is not a unique identity for plugin-generated marks.
 resolvedCitationPieces :: Book -> SrcSpan -> [CiteItem r] -> Maybe [CitePiece]
@@ -365,7 +388,7 @@ bibliographyLabelFor book at key number =
    in if T.null label then "" else label <> " "
 
 -- | The entries resolved for this list, with legacy entries as fallback.
-bibliographyEntriesFor :: Book -> Maybe ListAt -> Map Text [EntryPart] -> Map Text [EntryPart]
+bibliographyEntriesFor :: Book -> Maybe ListAt -> Map Text [EntryPart Inline] -> Map Text [EntryPart Inline]
 bibliographyEntriesFor book at = Map.union (Map.fromList [(key, parts) | ((place, key), parts) <- Map.toList (bookBibliographyEntries book), place == at])
 
 {- | The number of a citation mark: its number in the list it belongs to
@@ -489,39 +512,6 @@ traverseNoteBody f = traverse $ \case
 headingAnchor :: Maybe Text -> SrcSpan -> Text
 headingAnchor (Just l) _ = l
 headingAnchor Nothing (SrcSpan (FileId f) s _) = "h-" <> T.pack (show f) <> "-" <> T.pack (show s)
-
--- | The plain text of inlines (used for titles in plain contexts).
-inlineText :: InlineF r -> Text
-inlineText = \case
-  Text _ t -> t
-  QuoteMark _ _ t -> t
-  Ruby _ _ a -> foldMap inlineText (raBase a)
-  Kenten _ _ xs -> foldMap inlineText xs
-  Color _ _ xs -> foldMap inlineText xs
-  CharStyle _ _ xs -> foldMap inlineText xs
-  OpenTypeFeatures _ _ _ xs -> foldMap inlineText xs
-  FontAxes _ _ _ xs -> foldMap inlineText xs
-  FontFallback _ _ xs -> foldMap inlineText xs
-  Outlined _ xs -> foldMap inlineText xs
-  VariationGlyph _ base selector _ -> T.pack [base, selector]
-  DirectCid _ _ _ _ fallback -> fallback
-  Link _ _ xs -> foldMap inlineText xs
-  Lang _ _ xs -> foldMap inlineText xs
-  Resolved _ _ _ xs -> foldMap inlineText xs
-  Distribute _ _ xs -> foldMap inlineText xs
-  Boxed _ _ xs -> foldMap inlineText xs
-  Tcy _ t -> case t of TcyLiteral literal -> literal; TcyNumber q -> renderIRNumber q
-  Warichu _ t -> t
-  Upright _ t -> t
-  InlineUnit _ _ t -> t
-  Number _ n _ -> renderIRNumber n
-  -- a fill is a space (root ADR 0491)
-  Fill _ -> " "
-  MathInline _ src _ -> src
-  DisplayMath _ _ m -> mathBlockSource m
-  TikzInline _ alt _ _ -> alt
-  HideInline _ _ -> "黒塗り"
-  _ -> ""
 
 -- | @{n}@, @{1}.{n}@, ... @{1}.{2}.{3}.{4}.{5}.{n}@ by the level (docs/adr/0188).
 defaultHeadingFormat :: Int -> Text
@@ -721,7 +711,8 @@ assemble cfg evalDeferred docs0 =
           Just h <- [Map.lookup sp (nsHeadings ns)]
         ]
       (bibliographies, citeMarks) = numberCitations docs
-      (indexes, indexDiags) = indexLists docs
+      -- with the values of the terms, which the marks of the output have too (root ADR 0789)
+      (indexes, indexDiags) = indexLists docs'
    in ( Book
           { bookDocs = docsFinal,
             bookSeparators = Map.empty,
@@ -736,6 +727,7 @@ assemble cfg evalDeferred docs0 =
             bookIndexes = indexes,
             bookBibliographies = bibliographies,
             bookBibliographyEntries = Map.empty,
+            bookBibliographyMarkup = [],
             bookBibliographyLabels = Map.empty,
             bookBibliographyHangingIndent = Nothing,
             bookCitationPieces = Map.empty,
@@ -1088,6 +1080,9 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Note sp n lbl body -> pure . Note sp n lbl <$> traverseNoteBody inls body
       -- the body of an item resolves like the text around it (golem-doc ADR 0007)
       ChannelItem sp c -> (\b -> [ChannelItem sp c {ciBody = b}]) <$> inls (ciBody c)
+      IndexMark sp e -> (\ts -> [IndexMark sp e {ieTerms = ts}]) <$> traverse inls (ieTerms e)
+      -- the markup of a prefix or a suffix (root ADR 0790)
+      Cite sp items -> (\is -> [Cite sp is]) <$> traverse (\i -> (\p s -> i {citPrefix = p, citSuffix = s}) <$> inls (citPrefix i) <*> inls (citSuffix i)) items
       Sidenote sp n lbl body -> pure . Sidenote sp n lbl <$> traverseNoteBody inls body
       Endnote sp n lbl body -> pure . Endnote sp n lbl <$> traverseNoteBody inls body
       other -> pure [other]
@@ -1283,9 +1278,17 @@ data Collected = Collected
 an entry of no locator and no reference (of unpaired ends alone) is left
 out. G04101 to G04104 of the marks.
 -}
-groupMarks :: [((FileId, SrcSpan), IndexEntry)] -> ([IndexGroup], [Diagnostic])
+groupMarks :: [((FileId, SrcSpan), IndexEntry ())] -> ([IndexGroup], [Diagnostic])
 groupMarks marks =
   let collected = Map.toList (foldl collect Map.empty (zip [0 :: Int ..] marks))
+      looks = termLooks marks
+      lookOf (ts, rs) = zipWith IndexTerm ts (Map.findWithDefault (map plainTerm ts) (ts, rs) looks)
+      {- the terms a reference shows: those of its entry, or of the main
+      entry its sub-entries show; of one that is not there, as written -}
+      targetLook t =
+        fromMaybe
+          (map (\x -> IndexTerm x (plainTerm x)) t)
+          (listToMaybe ([lookOf k | (k@(ts, _), _) <- kept, ts == t] <> [take 1 (lookOf k) | length t == 1, (k@(ts, _), _) <- kept, take 1 ts == t]))
       sorted = sortOn (\((ts, rs), _) -> (map collationKey rs, map T.unpack ts)) collected
       kept = [(k, c) | (k, c) <- sorted, not (null (coLocators c)) || not (null (coSee c))]
       terms = [ts | ((ts, _), _) <- kept]
@@ -1293,8 +1296,8 @@ groupMarks marks =
       items = Set.fromList (terms <> [[t] | t : _ : _ <- terms])
       rank target = fromMaybe maxBound (listToMaybe [i | (i, ts) <- zip [0 :: Int ..] terms, ts == target || [take 1 ts] == [target] && length target == 1])
       groups =
-        [ IndexGroup ts rs (map snd (sortOn fst (coLocators c))) (sortOn (\(k, t) -> (rank t, map T.unpack t, k)) (nub [r | (_, _, r) <- coSee c]))
-        | ((ts, rs), c) <- kept
+        [ IndexGroup (lookOf key) rs (map snd (sortOn fst (coLocators c))) (map (fmap targetLook) (sortOn (\(k, t) -> (rank t, map T.unpack t, k)) (nub [r | (_, _, r) <- coSee c])))
+        | (key@(_, rs), c) <- kept
         ]
       unpaired =
         [diagnostic "G04103" Error sp ("索引の範囲の始めに、対になる終わりがありません: " <> T.intercalate "/" ts) | ((ts, _), c) <- sorted, (_, (_, sp)) <- coOpen c]
@@ -1305,10 +1308,11 @@ groupMarks marks =
           (_, (_, sp), (_, t)) <- coSee c,
           not (Set.member t items)
         ]
-   in (groups, unpaired <> missing <> seeCycles kept)
+   in (groups, unpaired <> missing <> seeCycles kept <> differentLooks marks)
   where
-    collect acc (i, (loc, IndexEntry ts rs k)) =
-      let c0 = Map.findWithDefault (Collected [] [] [] []) (ts, rs) acc
+    collect acc (i, (loc, entry@(IndexEntry _ rs k))) =
+      let ts = termTexts entry
+          c0 = Map.findWithDefault (Collected [] [] [] []) (ts, rs) acc
           c = case k of
             IndexPoint -> c0 {coLocators = coLocators c0 <> [(i, AtMark loc)]}
             IndexRangeBegin -> c0 {coOpen = (i, loc) : coOpen c0}
@@ -1317,6 +1321,49 @@ groupMarks marks =
               [] -> c0 {coUnpairedEnds = coUnpairedEnds c0 <> [loc]}
             IndexSee sk target -> c0 {coSee = coSee c0 <> [(i, loc, (sk, target))]}
        in Map.insert (ts, rs) c acc
+
+-- | The characters of the terms of an entry (root ADR 0789).
+termTexts :: IndexEntry r -> [Text]
+termTexts = map (foldMap inlineText) . ieTerms
+
+-- | A term without markup.
+plainTerm :: Text -> [Inline]
+plainTerm t = [Text (mkSpan (FileId 0) 0 0) t]
+
+-- | The terms of the marks that have markup, by their entries, in document order.
+markedUp :: [((FileId, SrcSpan), IndexEntry ())] -> Map ([Text], [Text]) [(SrcSpan, [[Inline]])]
+markedUp marks =
+  Map.fromListWith
+    (flip (<>))
+    [ ((termTexts e, ieReadings e), [(sp, terms)])
+    | ((_, sp), e) <- marks,
+      let terms = map (filter (not . isComment)) (ieTerms e),
+      any (any (\case Text {} -> False; _ -> True)) terms
+    ]
+  where
+    -- a comment of the proof is none of the look
+    isComment = \case
+      ProofComment {} -> True
+      _ -> False
+
+{- | The terms an entry is set as (root ADR 0789): those of its first mark
+that has markup.
+-}
+termLooks :: [((FileId, SrcSpan), IndexEntry ())] -> Map ([Text], [Text]) [[Inline]]
+termLooks = Map.mapMaybe (fmap snd . listToMaybe) . markedUp
+
+{- | G04106 (root ADR 0789): the entries whose marks have different markup,
+one for each, at the first mark that differs from the one the entry is set
+as.
+-}
+differentLooks :: [((FileId, SrcSpan), IndexEntry ())] -> [Diagnostic]
+differentLooks marks =
+  [ (diagnostic "G04106" Warning sp ("索引の同じ項目に、異なる式の語があります。最初の式で組みます: " <> T.intercalate "/" ts)) {diagRelated = [(first', "項目の見た目になる印")]}
+  | ((ts, _), (first', look) : rest) <- Map.toList (markedUp marks),
+    (sp, _) : _ <- [[m | m@(_, other) <- rest, shape other /= shape look]]
+  ]
+  where
+    shape = map (unplacedRuns . withoutPlaces)
 
 {- | G04102 (docs/adr/0265): the cycles of the references that read
 を見よ between entries without pages, a main entry of sub-entries not
@@ -1351,12 +1398,19 @@ seeCycles kept =
 see also in another, each once, the levels joined by ：. An automatic
 reference is see when the entry has no pages and see also when it has.
 -}
-indexReferences :: Bool -> [(SeeKind, [Text])] -> Text
+indexReferences :: Bool -> [(SeeKind, [IndexTerm])] -> [Inline]
 indexReferences hasPages sees =
   let only = nub [t | (k, t) <- sees, k == SeeOnly || (k == SeeAuto && not hasPages)]
       also = nub [t | (k, t) <- sees, k == SeeAlso || (k == SeeAuto && hasPages)]
-      paren word ts = if null ts then "" else "（" <> T.intercalate "、" (map (T.intercalate "：") ts) <> word <> "）"
-   in paren "を見よ" only <> paren "をも見よ" also
+      paren word ts = if null ts then [] else plainTerm "（" <> intercalate (plainTerm "、") (map (intercalate (plainTerm "：") . map itInlines) ts) <> plainTerm (word <> "）")
+   in unplacedRuns (paren "を見よ" only <> paren "をも見よ" also)
+
+-- | The neighbouring texts without a place as one, as the outputs set a text.
+unplacedRuns :: [Inline] -> [Inline]
+unplacedRuns = \case
+  Text a x : Text b y : rest | a == b, [Text a x] == plainTerm x -> unplacedRuns (Text a (x <> y) : rest)
+  i : rest -> i : unplacedRuns rest
+  [] -> []
 
 -- | Inlines of a block body, descending into inline containers.
 bodyInlines :: BlockBody -> [Inline]

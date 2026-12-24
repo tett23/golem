@@ -1,5 +1,6 @@
 import ExprIdentLexicalSuccess
 import ExprIdentLoweringShape
+variable [PegModel.ParseEnv]
 set_option autoImplicit false
 namespace ExprIdentCaptureLexical
 open PegModel CstWrapper

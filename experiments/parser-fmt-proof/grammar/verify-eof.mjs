@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {eofWords,eofModelProgram,expectedEof} from './eof-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyEof({here,work,lean,growthEnv,original,generator}) {
   const compile=(name,output=false,reject=false,pattern=/type mismatch|unsolved goals|tactic 'change' failed|tactic 'rfl' failed/,directory=work)=>{
@@ -29,7 +30,7 @@ export function verifyEof({here,work,lean,growthEnv,original,generator}) {
   rows.forEach((row,index)=>assert.deepEqual(row,expectedEof(eofWords[index])));
   const source=readFileSync(join(here,'PosArgTrace.lean'),'utf8');
   const boundary=readFileSync(join(here,'EofBoundary.lean'),'utf8');assert.equal(boundary.split('#eval').length,2);
-  writeFileSync(join(work,'EofRuntime.lean'),'import PosArgTrace\nimport ArgumentTrace\n#eval'+boundary.split('#eval')[1]);
+  writeFileSync(join(work,'EofRuntime.lean'),'import PosArgTrace\nimport ArgumentTrace\nattribute [local instance] PegModel.undeclaredEnv\n#eval'+boundary.split('#eval')[1]);
   for(const [name,before,after] of [
     ['Dispatch','name == "Argument"','name == "ArgValue"'],
     ['Wrapper','KeywordTrace.finish grammar "PosArg"','KeywordTrace.finish grammar "Argument"'],
@@ -46,9 +47,9 @@ export function verifyEof({here,work,lean,growthEnv,original,generator}) {
   }
   const grammar=join(work,'EofNative.hpeg'),input=join(work,'EofNative.gm');
   const entry=text=>text.replace('%syntax\n','%syntax\n%entry EofProbe\n')+
-    '\nEofProbe :: ()\nEofProbe <- PosArg(False) !. { () }\n';
+    '\nEofProbe :: ()\nEofProbe <- PosArg(False, 0) !. { () }\n';
   const native=text=>{
-    writeFileSync(input,text);const result=spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','EofProbe','--format','cst',grammar,input],
+    writeFileSync(input,text);const result=parseNative(['parse','--entry','EofProbe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'eof-native-cache')}});
     assert.equal(result.error,undefined);assert.equal(result.signal,null);assert.equal(typeof result.status,'number');return result;
   };
@@ -81,8 +82,9 @@ export function verifyEof({here,work,lean,growthEnv,original,generator}) {
     compile('PegModel',true,false,undefined,directory);compile('Generated',true,false,undefined,directory);
     writeFileSync(join(directory,'EofSource.lean'),`import PegModel
 import Generated
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
-  let got := PegModel.recognizeEnv Generated.pegGrammar [] 512 (.ref "PosArg" ["False"]) ['*']
+  let got := PegModel.recognizeEnv Generated.pegGrammar [] 512 (.ref "PosArg" ["False","0"]) ['*']
   match got with
   | .ok (some []) => IO.println "EOF Word '*' recognized"
   | other => throw (IO.userError s!"different EOF Word recognition {repr other}")

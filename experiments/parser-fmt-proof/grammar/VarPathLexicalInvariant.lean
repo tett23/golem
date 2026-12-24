@@ -1,6 +1,7 @@
 import VarPathNameInvariant
 import ExprIdentCaptureLexical
 import VarPathLexical
+variable [PegModel.ParseEnv]
 namespace VarPathLexicalInvariant
 open CstWrapper
 set_option autoImplicit false

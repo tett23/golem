@@ -1,5 +1,6 @@
 import VarPathLexical
 import VarPathKeyword
+variable [PegModel.ParseEnv]
 namespace VarPathCanonical
 open PegModel CstWrapper VarPathLexical VarPathTrace
 set_option autoImplicit false

@@ -1,4 +1,5 @@
 import ExprIdentPayloadNonempty
+attribute [local instance] PegModel.undeclaredEnv
 #check ExprIdentPayloadNonempty.I1_recognition_nonempty
 #check ExprIdentPayloadNonempty.I1_capture_nonempty
 example (fuel : Nat) (input rest : List Char)
