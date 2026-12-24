@@ -135,6 +135,19 @@ tests =
         -- root ADR 0547 I2, I3: an unknown key of a gradient is G03136, a stop not written as position:name stays G03006
         codes context ("@style-def gradient dusk kind=radial center=\"10pt, 10pt\" radius=5pt stops=\"0:red, 1:blue\" colour=x\n\n" <> filled) @?= ["G03136"]
         codes context ("@style-def gradient dusk kind=radial center=\"10pt, 10pt\" radius=5pt stops=\"red\"\n\n" <> filled) @?= ["G03006"],
+      testCase "root ADR 0793 I6: a gradient of a manuscript whose stops one shading cannot paint is G03435 at its stops, used or not" $ do
+        let plates n = T.concat ["[[plate]]\nname = \"P" <> number i <> "\"\nrole = \"spot\"\ncmyk = [0, 0, 0, 65535]\n" | i <- [1 .. n]]
+            number = T.pack . show :: Int -> T.Text
+            spread name from to = name <> " = { plates = { " <> T.intercalate ", " ["P" <> number i <> " = 65535" | i <- [from .. to]] <> " } }\n"
+            styled swatches = ctx {ctxStyle = either (error . show) id (parseStyle (FileId 9) swatches)}
+            definition = "@style-def gradient dusk kind=radial center=\"10pt, 10pt\" radius=5pt stops=\"0:a, 1:b\"\n"
+            overprints a b = styled ("[color.swatches]\na = { cmyk = [0, 50, 0, 0]" <> a <> " }\nb = { cmyk = [0, 0, 0, 100]" <> b <> " }\n")
+        codes (overprints ", overprint-fill = true" "") definition @?= ["G03435"]
+        codes (overprints ", overprint-mode = 1" "") definition @?= []
+        [codes (styled (plates n <> "[color.swatches]\n" <> spread "a" 1 16 <> spread "b" 17 n)) definition | n <- [32, 33]] @?= [[], ["G03435"]]
+        [codes (styled (plates n <> "[color.swatches]\nb = { cmyk = [0, 50, 0, 0] }\n" <> spread "a" 1 n)) definition | n <- [28, 29]] @?= [[], ["G03435"]]
+        let (ds, _) = evalSource (overprints ", overprint-fill = true" "") definition
+        [T.take 5 (T.drop (spanStart (diagSpan d)) definition) | d <- ds] @?= ["stops"],
       testCase "root ADR 0583 I1, I3, A1: a typed path fill has the legacy gradient's path table and IR" $ do
         let styleSource =
               "[color.swatches.red]\ncmyk = [0, 100, 100, 0]\n[color.swatches.blue]\ncmyk = [100, 100, 0, 0]\n"

@@ -10,6 +10,8 @@ module Golem.Pdf.Swatch
     swatchInks,
     swatchOverprint,
     knockout,
+    processInks,
+    isProcessInk,
     colorantName,
     spotSpaceName,
     overprintName,
@@ -63,6 +65,21 @@ swatchOverprint = \case
 knockout :: Overprint
 knockout = Overprint False False 0
 
+{- | The process colorants as inks of a DeviceN that has plates too (root
+ADR 0793), in the order of DeviceCMYK. No plate has these names: style.toml
+reserves them (root ADR 0660).
+-}
+processInks :: [SpotInk]
+processInks =
+  [ SpotInk "Cyan" (65535, 0, 0, 0),
+    SpotInk "Magenta" (0, 65535, 0, 0),
+    SpotInk "Yellow" (0, 0, 65535, 0),
+    SpotInk "Black" (0, 0, 0, 65535)
+  ]
+
+isProcessInk :: SpotInk -> Bool
+isProcessInk = (`elem` processInks)
+
 -- | The original colorant names are written with uppercase PDF name escapes.
 colorantName :: Text -> Text
 colorantName = T.pack . concatMap escape . BS.unpack . TE.encodeUtf8
@@ -85,17 +102,19 @@ componentRatio :: Int -> Text
 componentRatio value = showRationalDigits 8 (toInteger value % 65535)
 
 {- | What the resources need: the plates declared, the plates of each
-colour space painted with, and the graphics states.
+colour space the content names, the graphics states, and the plates of each
+colour space written in a shading (root ADR 0793).
 -}
 data PlateUses = PlateUses
   { puDeclared :: ![SpotInk],
     puSpaces :: ![[SpotInk]],
-    puStates :: ![Overprint]
+    puStates :: ![Overprint],
+    puShadings :: ![[SpotInk]]
   }
   deriving stock (Eq, Show)
 
 instance Semigroup PlateUses where
-  PlateUses a b c <> PlateUses a' b' c' = PlateUses (a <> a') (b <> b') (c <> c')
+  PlateUses a b c d <> PlateUses a' b' c' d' = PlateUses (a <> a') (b <> b') (c <> c') (d <> d')
 
 instance Monoid PlateUses where
-  mempty = PlateUses [] [] []
+  mempty = PlateUses [] [] [] []

@@ -3068,14 +3068,14 @@ drawPage env clip ps named bodyFrame = case ps of
           [ (shape, fill, outline)
           | (shape, gradient) <- paths,
             let mirror = mirroredOn n (LS.shXFrom shape)
-                fill = maybe [] (pathFillMarks (pgPageSize geom) mirror (stSwatches style) shape) gradient
+                fill = maybe [] (pathFillMarks (pgPageSize geom) mirror style shape) gradient
                 outline = shapeMarks (pgPageSize geom) mirror (shapeSwatch shape) shape
           ]
         -- paths are artifacts of layout, as rules are (docs/adr ADR 0183)
         pathMarks = concat [fill <> maybe [] sdMarks outline | (_, fill, outline) <- pathsDrawn]
         pathContent = [P.Artifact P.Layout pathMarks | not (null pathMarks)]
         pathSwatches =
-          [P.Swatch c m y k | (_, Just gradient) <- paths, (_, name) <- toList (gradientStops gradient), Just (Swatch (c, m, y, k)) <- [Map.lookup name (stSwatches style)]]
+          [sw | (_, Just gradient) <- paths, (_, name) <- toList (gradientStops gradient), Just sw <- [pdfSwatch style name]]
             <> [sw | (sh, _, Just _) <- pathsDrawn, Just sw <- [shapeSwatch sh]]
         -- the border of a text frame placed on page k, as drawn on k (root ADR 0525)
         borderOf k f =

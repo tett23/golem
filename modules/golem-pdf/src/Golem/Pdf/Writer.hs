@@ -603,7 +603,7 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
       FilledPath _ (Path []) -> mempty
       FilledPath rule p -> path p (case rule of NonZero -> "f"; EvenOdd -> "f*")
       GradientPath _ (Path []) _ -> mempty
-      GradientPath rule p gradient -> shadeClipped rule (path p) (shadingNames Map.! gradient)
+      GradientPath rule p gradient -> shadeClipped rule (path p) gradient (shadingNames Map.! gradient)
       StrokedPath _ (Path []) -> mempty
       StrokedPath (LineStroke (Stroke w cap corner) dash phase) p ->
         num w
@@ -1077,7 +1077,7 @@ documentObjectsForVersion version people strategy imageDigests input =
           <> [(spotSpaceName inks, space) | (inks, space) <- plateSpaces]
       resources shades opStates =
         let extStates = overprintStates <> opStates
-         in ODict (commonResources <> [("ExtGState", ODict extStates) | not (null extStates)] <> gradientResources (OArr [OName "ICCBased", ORef srgbRef]) shades)
+         in ODict (commonResources <> [("ExtGState", ODict extStates) | not (null extStates)] <> gradientResources (OArr [OName "ICCBased", ORef srgbRef]) plateSpaces shades)
       -- the language of the book and its title shown by viewers, in every PDF (docs/adr ADR 0183)
       catalog =
         ODict
@@ -1490,7 +1490,7 @@ drawnObject srgbRef plateSpaces box d =
         ODict
           ( ("ColorSpace", ODict (("GolemSRGB", srgb) : [(spotSpaceName inks, space) | (inks, space) <- plateSpaces, inks `elem` puSpaces used]))
               : [("ExtGState", ODict states) | not (null states)]
-                <> gradientResources srgb (drawingGradients d)
+                <> gradientResources srgb plateSpaces (drawingGradients d)
           )
       ),
       ("Filter", OName "FlateDecode")
@@ -1659,9 +1659,10 @@ the resources, the objects they need from object @base@, and the graphics
 states.
 -}
 plateResources :: Int -> PlateUses -> ([([SpotInk], Obj)], [Obj], [(Text, Obj)])
-plateResources base (PlateUses declared spaces overprints) = (singleSpaces <> multiSpaces, map separation separations <> map calculator combinations, plateStates overprints)
+plateResources base (PlateUses declared named overprints shaded) = (singleSpaces <> multiSpaces, map separation separations <> map calculator combinations, plateStates overprints)
   where
-    separations = Set.toAscList (Set.fromList (declared <> concat spaces))
+    spaces = named <> shaded
+    separations = filter (not . isProcessInk) (Set.toAscList (Set.fromList (declared <> concat spaces)))
     combinations = Set.toAscList (Set.fromList [inks | inks@(_ : _ : _) <- spaces])
     references = Map.fromList (zip separations [base ..])
     singleSpaces = [([ink], ORef ref) | (ink, ref) <- Map.toAscList references]
@@ -1672,7 +1673,10 @@ plateResources base (PlateUses declared spaces overprints) = (singleSpaces <> mu
           OArr [OName (colorantName name) | SpotInk name _ <- inks],
           OName "DeviceCMYK",
           ORef ref,
-          ODict [("Colorants", ODict [(colorantName name, ORef (references Map.! ink)) | ink@(SpotInk name _) <- inks])]
+          ODict
+            ( ("Colorants", ODict [(colorantName name, ORef (references Map.! ink)) | ink@(SpotInk name _) <- inks, not (isProcessInk ink)])
+                : [("Process", ODict [("ColorSpace", OName "DeviceCMYK"), ("Components", OArr [OName name | SpotInk name _ <- processInks])]) | any isProcessInk inks]
+            )
         ]
 
 -- | The graphics states of overprint, each once, by their names.
@@ -1684,8 +1688,9 @@ plateStates overprints = [(overprintName o, state o) | o <- Set.toAscList (Set.f
 
 plateUses :: Mark -> PlateUses
 plateUses = \case
-  DeclaredPlates inks -> PlateUses inks [] []
-  SetColor swatch@PrintSwatch {} -> PlateUses [] [map fst (swatchInks swatch)] [swatchOverprint swatch]
+  DeclaredPlates inks -> PlateUses inks [] [] []
+  GradientPath _ (Path (_ : _)) gradient -> gradientPlates gradient
+  SetColor swatch@PrintSwatch {} -> PlateUses [] [map fst (swatchInks swatch)] [swatchOverprint swatch] []
   Saved ms -> children ms
   Clipped _ ms -> children ms
   ClippedPath _ ms -> children ms

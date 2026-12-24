@@ -141,7 +141,7 @@ drawingImportedPage drawing =
   let (width, height) = P.drSize drawing
       content = P.drawingContentForRecoloring drawing
       srgb = O.OArr [O.OName "ICCBased", O.ORef 0]
-      shadings = P.gradientResources srgb (P.drawingGradients drawing)
+      shadings = P.gradientResources srgb [] (P.drawingGradients drawing)
       resourceIdentity = if null shadings then "" else "\n" <> TE.encodeUtf8 (T.pack (show shadings))
    in P.ImportedPage
         (P.sha256 ("Golem SVG figure\n" <> content <> resourceIdentity))
@@ -258,9 +258,9 @@ paintSwatch (D.Paint cmyk@(c, m, y, k) ink) = case ink of
   Just (D.PrintInks plates stroke fill mode) ->
     P.PrintSwatch cmyk [(P.SpotInk name alternate, tint) | (name, alternate, tint) <- plates] (P.Overprint stroke fill mode)
 
--- | The stops of a gradient of a drawing, in the process colours of their swatches.
-stopColors :: [(Rational, D.Paint)] -> [(Rational, D.ProcessColor)]
-stopColors stops = [(at, D.paintProcess c) | (at, c) <- stops]
+-- | The stops of a gradient of a drawing on their plates (root ADR 0793).
+stopColors :: [(Rational, D.Paint)] -> P.GradientColors
+stopColors stops = P.swatchGradient [(at, paintSwatch c) | (at, c) <- stops]
 
 -- | A self-contained SVG of the supported drawing subset, preserving geometry.
 drawingSvg :: P.Drawing -> Text
@@ -302,7 +302,7 @@ standalonePath styles size@(_, height) def = do
       RadialGradient center radius stops -> go path (P.Concentric (point center) (pt radius)) stops
     go path geometry stops = do
       colors <- traverse (\(at, name) -> (at,) <$> swatchColor name) (toList stops)
-      pure [P.DrawProcessGradient geometry colors (segments point path)]
+      pure [P.DrawProcessGradient geometry (P.CmykGradient colors) (segments point path)]
     segments convert (G.Path subs) = concatMap sub subs
       where
         sub (G.SubPath start rest closed) =

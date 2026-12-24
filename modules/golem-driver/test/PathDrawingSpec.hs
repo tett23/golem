@@ -69,6 +69,13 @@ plateStyle =
       "kover = { cmyk = [0, 0, 0, 100], overprint-fill = true, overprint-mode = 1 }"
     ]
 
+-- | The parts of bytes between each occurrence of a separator.
+splitOn :: BS.ByteString -> BS.ByteString -> [BS.ByteString]
+splitOn sep bytes = case BS.breakSubstring sep bytes of
+  (part, rest)
+    | BS.null rest -> [part]
+    | otherwise -> part : splitOn sep (BS.drop (BS.length sep) rest)
+
 -- | A figure of Emet of the source, without a number.
 figureOf :: Text -> Text
 figureOf src = "FigureBlock (Figure (FigureFile " <> emetString src <> ") Nothing \"x\" Nothing Nothing [] Nothing False True)"
@@ -187,7 +194,7 @@ pathDrawingTests =
           [code | d <- brDiagnostics webAndText, isError d, DiagnosticCode code <- [diagCode d]] @?= ["G08118"]
           texts <- traverse BS.readFile (filter (".txt" `isSuffixOf`) (brWritten webAndText))
           assertBool "plain text includes the alternate description" (any ("Alt from Emet" `BS.isInfixOf`) texts),
-      testCase "root ADR 0792 I1, I2, A1: the swatches of plates and overprint of the drawings of Emet paint on their plates, and a gradient in its process colours" $ do
+      testCase "root ADR 0792 I1, I2, A1, root ADR 0793 I1, I2, A1: the swatches of plates and overprint of the drawings of Emet paint on their plates, and a gradient of theirs and of @path on those of its stops" $ do
         let emet = TE.encodeUtf8 . T.unlines
             names = ["leaf", "moss", "mix", "mag", "over", "mag", "kover"]
             drawingFile =
@@ -205,7 +212,7 @@ pathDrawingTests =
                   "@block\npub prog :: Program",
                   "prog = program 90 40 \"prog\" [" <> T.intercalate ", " (concat [["fillColor \"" <> n <> "\"", "rect 0 0 30 30", "Fill"] | n <- names] <> ["shading \"fade\""]) <> "]"
                 ]
-        withArt "@import f.emet * as f\n@import g.emet * as g\n\n@f.fig\n\n@g.prog\n" [("f.emet", drawingFile), ("g.emet", programFile)] "" $ \tmp -> do
+        withArt "@import f.emet * as f\n@import g.emet * as g\n\n@f.fig\n\n@g.prog\n\n@path d=\"M 20 20 L 80 20 L 80 50 Z\" fill=\"gradient:fade\"\n" [("f.emet", drawingFile), ("g.emet", programFile)] "" $ \tmp -> do
           BS.appendFile (tmp </> "style.toml") plateStyle
           p <- preflight (defaultPreflightOptions tmp) {poFonts = fakeProvider}
           v <- maybe (assertFailure (show (prDiagnostics p))) pure (prView p)
@@ -219,21 +226,25 @@ pathDrawingTests =
                   (PsDeviceCmyk, ["0", "0.5", "0", "0"]),
                   (PsDeviceCmyk, ["0", "0", "0", "1"]),
                   -- the space of the gradient, with the colour it starts with
-                  (PsDeviceCmyk, ["0", "0", "0", "1"])
+                  (PsDeviceN ["Cyan", "Magenta", "Yellow", "Black", "Leaf"], ["1", "1", "1", "1", "1"])
                 ]
           length formPaints @?= 2
           forM_ formPaints $ \source -> [(paSpace q, paComponents q) | q <- vwPaints v, paSource q == source] @?= expected
-          -- the text of the book uses no plate
+          -- the text of the book uses no plate, and the process colorants of the gradient are none
           vwSpotColorants v @?= ["Leaf", "Moss \28145"]
           (mbPdf, _) <- pdfBuild tmp
           pdf <- maybe (assertFailure "no pdf") pure mbPdf
           contents <- drawingStreams pdf
           [map NE.head (NE.group (filter ("/PlateOP" `BS.isPrefixOf`) (BS8.lines content))) | content <- contents]
-            @?= [ ["/PlateOP000 gs", "/PlateOP010 gs", "/PlateOP011 gs"],
+            @?= [ ["/PlateOP000 gs", "/PlateOP010 gs", "/PlateOP011 gs", "/PlateOP000 gs"],
                   ["/PlateOP000 gs", "/PlateOP010 gs", "/PlateOP000 gs", "/PlateOP011 gs", "/PlateOP000 gs"]
                 ]
-          -- the stop in Leaf has its alternate colour
-          assertBool "the gradient in process colours" ("/C0 [0.6 0 0.9 0] /C1 [0 0.5 0 0]" `BS.isInfixOf` pdf),
+          -- on the page and in each of the two forms; the function is linear (N 1), so halfway it is Leaf 50% and magenta 25% alone
+          let parts sep = drop 1 (splitOn sep pdf)
+              shadings = parts "/ColorSpace [/DeviceN [/Cyan /Magenta /Yellow /Black /Leaf] /DeviceCMYK "
+          (length (parts "/ShadingType "), length shadings) @?= (3, 3)
+          forM_ shadings $ \s ->
+            assertBool (BS8.unpack (BS.take 400 s)) ("/C0 [0 0 0 0 1] /C1 [0 0.5 0 0 0] /Domain [0 1] /FunctionType 2 /N 1 >> /ShadingType 2 " `BS.isInfixOf` BS.take 400 s),
       testCase "root ADR 0792 I3: a swatch whose overprint keys say no draws as one without them" $ do
         let emet = "import golem::layout::*\nimport golem::types::*\n@block\npub fig :: Drawing\nfig = drawing 90 40 \"fig\" [path (Just (solidFill :a)) (Just (stroke :a 1)) [moveTo 0 0, lineTo 30 0, lineTo 0 30, closePath]]\n"
             contentsWith keys = withArt "@import f.emet * as f\n\n@f.fig\n" [("f.emet", emet)] "" $ \tmp -> do

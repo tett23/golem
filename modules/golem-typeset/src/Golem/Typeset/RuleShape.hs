@@ -21,7 +21,6 @@ where
 
 import Data.Bifunctor (bimap, first, second)
 import Data.Foldable (toList)
-import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Point, Segment (..), Stroke (..), SubPath (..))
@@ -264,9 +263,9 @@ shapeMarks (pw, ph) mirrored sw shape = do
          in Rect (minimum xs) (minimum ys) (maximum xs - minimum xs) (maximum ys - minimum ys)
 
 -- | The path and its shading use the same page coordinates (root ADR 0576).
-pathFillMarks :: (Sp, Sp) -> Bool -> Map Text Swatch -> Shape -> GradientDef -> [P.Mark]
-pathFillMarks (pw, ph) mirrored swatches shape gradient =
-  [ P.GradientPath NonZero (mapPoints place (shPath shape)) (P.Gradient geometry (P.CmykGradient stops))
+pathFillMarks :: (Sp, Sp) -> Bool -> Style -> Shape -> GradientDef -> [P.Mark]
+pathFillMarks (pw, ph) mirrored style shape gradient =
+  [ P.GradientPath NonZero (mapPoints place (shPath shape)) (P.Gradient geometry (P.swatchGradient stops))
   | Just stops <- [traverse stop (toList (gradientStops gradient))]
   ]
   where
@@ -276,9 +275,7 @@ pathFillMarks (pw, ph) mirrored swatches shape gradient =
     geometry = case gradient of
       LinearGradient (start, end) _ -> P.Axial (point start) (point end)
       RadialGradient center radius _ -> P.Concentric (point center) (pt radius)
-    stop (at, name) = do
-      Swatch cmyk <- Map.lookup name swatches
-      pure (at, cmyk)
+    stop (at, name) = (at,) <$> pdfSwatch style name
 
 -- | The points of a path, its control points too.
 pathPoints :: Path -> [Point]

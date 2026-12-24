@@ -24,7 +24,7 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (listToMaybe)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
@@ -48,7 +48,8 @@ data DrawItem
   = DrawPath !PathPaint ![PathSeg]
   | DrawGradient !FillRule !GradientGeometry ![(Rational, Rgb8)] ![PathSeg]
   | DrawProcessPath !(Maybe Swatch) !(Maybe (Swatch, Rational)) ![PathSeg]
-  | DrawProcessGradient !GradientGeometry ![(Rational, ProcessColor)] ![PathSeg]
+  | -- | a gradient in swatches, process or of plates (root ADR 0793)
+    DrawProcessGradient !GradientGeometry !GradientColors ![PathSeg]
   | -- | the matrix [a b c d e f], a clip (x, y, width, height) in the coordinates of the group, the items inside
     DrawGroup ![Rational] !(Maybe (Rational, Rational, Rational, Rational)) ![DrawItem]
   | DrawPdfOps ![PdfOp]
@@ -82,13 +83,11 @@ data PdfOp
   | PdfStrokeColorSpace !Text
   | PdfStrokeProcessColor !Swatch
   | PdfStrokeRgbColor !Rgb8
-  | PdfProcessShading !GradientGeometry ![(Rational, ProcessColor)]
+  | PdfProcessShading !GradientGeometry !GradientColors
   | PdfRgbShading !GradientGeometry ![(Rational, Rgb8)]
   | -- | the graphics state of overprint, put in by 'withOverprints' (root ADR 0792)
     PdfOverprint !Overprint
   deriving stock (Eq, Show)
-
-type ProcessColor = (Int, Int, Int, Int)
 
 data PathPaint = PathPaint
   { -- | sRGB from 0 to 255
@@ -145,13 +144,13 @@ drawingGradients = gradientNames . concatMap gradients . drItems
   where
     gradients = \case
       DrawGradient _ geometry stops _ -> [Gradient geometry (RgbGradient stops)]
-      DrawProcessGradient geometry stops _ -> [Gradient geometry (CmykGradient stops)]
+      DrawProcessGradient geometry colors _ -> [Gradient geometry colors]
       DrawProcessPath {} -> []
       DrawPath {} -> []
       DrawGroup _ _ inner -> concatMap gradients inner
       DrawPdfOps ops -> concatMap opGradients ops
     opGradients = \case
-      PdfProcessShading geometry stops -> [Gradient geometry (CmykGradient stops)]
+      PdfProcessShading geometry colors -> [Gradient geometry colors]
       PdfRgbShading geometry stops -> [Gradient geometry (RgbGradient stops)]
       _ -> []
 
@@ -166,13 +165,15 @@ drawingPlates = foldMap item . drItems
       DrawProcessPath fill stroke _ -> foldMap swatch fill <> foldMap (swatch . fst) stroke
       DrawGroup _ _ inner -> foldMap item inner
       DrawPdfOps ops -> foldMap op (withOverprints ops)
+      DrawProcessGradient geometry colors _ -> gradientPlates (Gradient geometry colors)
       _ -> mempty
-    swatch sw@(PrintSwatch _ _ overprint) = PlateUses [] (spaces sw) [overprint]
+    swatch sw@(PrintSwatch _ _ overprint) = PlateUses [] (spaces sw) [overprint] []
     swatch Swatch {} = mempty
     op = \case
-      PdfFillProcessColor sw -> PlateUses [] (spaces sw) []
-      PdfStrokeProcessColor sw -> PlateUses [] (spaces sw) []
-      PdfOverprint overprint -> PlateUses [] [] [overprint]
+      PdfFillProcessColor sw -> PlateUses [] (spaces sw) [] []
+      PdfStrokeProcessColor sw -> PlateUses [] (spaces sw) [] []
+      PdfProcessShading geometry colors -> (gradientPlates (Gradient geometry colors)) {puStates = []}
+      PdfOverprint overprint -> PlateUses [] [] [overprint] []
       _ -> mempty
     spaces sw = [map fst inks | inks@(_ : _) <- [swatchInks sw]]
 
@@ -189,7 +190,8 @@ the one that ends it the PDF allows no gs. @f@ paints with the state of
 the fill swatch, @S@ with that of the stroke swatch, @B@ with the @op@ of
 the one and the @OP@ of the other. Both share one OPM, which only a
 process colour that overprints reads; when the two need different ones,
-@B@ becomes @f@ and @S@ of the same path. A gradient does not overprint.
+@B@ becomes @f@ and @S@ of the same path. @sh@ paints with the state of its
+gradient (root ADR 0793).
 A program without a swatch of plates or overprint is as it is.
 -}
 withOverprints :: [PdfOp] -> [PdfOp]
@@ -201,6 +203,7 @@ withOverprints ops
     prints = \case
       PdfFillProcessColor PrintSwatch {} -> True
       PdfStrokeProcessColor PrintSwatch {} -> True
+      PdfProcessShading _ PlateGradient {} -> True
       _ -> False
     go _ [] = []
     go state input@(op : rest)
@@ -212,7 +215,7 @@ withOverprints ops
               (gs', behind) = written (foldl' after before path) (drop 1 (map fst painted))
               again = [again' | (_, paint) <- drop 1 painted, again' <- gs' <> filter constructs path <> [paint]]
            in gs <> path <> maybe [end] (pure . snd) (listToMaybe painted) <> again <> go behind rest'
-      | PdfProcessShading {} <- op = let (gs, state') = written state [knockout] in gs <> (op : go state' rest)
+      | PdfProcessShading _ colors <- op = let (gs, state') = written state [fromMaybe knockout (gradientOverprint colors)] in gs <> (op : go state' rest)
       | otherwise = op : go (after state op) rest
     -- the state an operator needs, unless it is the one in force
     written state [] = ([], state)
@@ -295,9 +298,9 @@ drawingContentWithPrecision digits straightCurves drawing@(Drawing (_, h) items 
           <> "Q"
           <> nl
       DrawGradient rule geometry stops segs ->
-        shadeClipped rule (\op -> mconcat (map seg segs) <> op <> nl) (names Map.! Gradient geometry (RgbGradient stops))
-      DrawProcessGradient geometry stops segs ->
-        shadeClipped NonZero (\op -> mconcat (map seg segs) <> op <> nl) (names Map.! Gradient geometry (CmykGradient stops))
+        shadeClipped rule (\op -> mconcat (map seg segs) <> op <> nl) (Gradient geometry (RgbGradient stops)) (names Map.! Gradient geometry (RgbGradient stops))
+      DrawProcessGradient geometry colors segs ->
+        shadeClipped NonZero (\op -> mconcat (map seg segs) <> op <> nl) (Gradient geometry colors) (names Map.! Gradient geometry colors)
       -- each of the two paints with its own overprint (root ADR 0792)
       DrawProcessPath (Just fill) (Just stroke) segs
         | any (overprints . swatchOverprint) [fill, fst stroke] ->
@@ -372,8 +375,8 @@ drawingContentWithPrecision digits straightCurves drawing@(Drawing (_, h) items 
         [] -> "/DeviceCMYK CS " <> process (alternateSwatch sw) <> "SC" <> nl
         inks -> spot inks <> " CS " <> tints inks <> "SCN" <> nl
       PdfStrokeRgbColor c -> "/GolemSRGB CS " <> rgb c <> " SC" <> nl
-      PdfProcessShading geometry stops ->
-        "/Sh" <> B.intDec (names Map.! Gradient geometry (CmykGradient stops)) <> " sh" <> nl
+      PdfProcessShading geometry colors ->
+        "/Sh" <> B.intDec (names Map.! Gradient geometry colors) <> " sh" <> nl
       PdfRgbShading geometry stops ->
         "/Sh" <> B.intDec (names Map.! Gradient geometry (RgbGradient stops)) <> " sh" <> nl
       PdfOverprint overprint -> name (overprintName overprint) <> " gs" <> nl
@@ -415,15 +418,18 @@ screenDrawing d = d {drItems = map screen (drItems d)}
   where
     rgb c = let (r, g, b) = Color.cmykPercentToRgb8 c in Color.rgb8Clamped r g b
     ink = rgb . alternateSwatch
+    onScreen geometry colors = case screenGradient (Gradient geometry colors) of
+      Gradient _ (RgbGradient stops) -> stops
+      _ -> []
     screen = \case
       DrawProcessPath fill stroke segs ->
         DrawPath (PathPaint (ink <$> fill) NonZero ((\(sw, w) -> PathStroke (ink sw) w ButtCap MiterJoin 4 [] 0) <$> stroke)) segs
-      DrawProcessGradient geometry stops segs -> DrawGradient NonZero geometry [(at, rgb c) | (at, c) <- stops] segs
+      DrawProcessGradient geometry colors segs -> DrawGradient NonZero geometry (onScreen geometry colors) segs
       DrawGroup matrix clip items -> DrawGroup matrix clip (map screen items)
       DrawPdfOps ops -> DrawPdfOps (map screenOp ops)
       item -> item
     screenOp = \case
       PdfFillProcessColor sw -> PdfFillRgbColor (ink sw)
       PdfStrokeProcessColor sw -> PdfStrokeRgbColor (ink sw)
-      PdfProcessShading geometry stops -> PdfRgbShading geometry [(at, rgb c) | (at, c) <- stops]
+      PdfProcessShading geometry colors -> PdfRgbShading geometry (onScreen geometry colors)
       op -> op
