@@ -15401,6 +15401,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json]` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
 | `golem cover FILE (--plan \| --output DIR)` | 本体表紙またはブックカバーを、一ページの PDF と外面の加工指示で出力する。「[golem cover](#golem-cover)」の節を参照 |
+| `golem pdf replace BASE --page N=FILE[:M]... --output OUT [--plates FILE] [--format human\|json]` | 完成した PDF のページを、組版せずにほかの PDF のページに差し替える。「[golem pdf replace](#golem-pdf-replace)」の節を参照 |
 | `golem stats [--chars-per-line N] [--lines-per-page N]` | PDF を書き出さずに本文の分量を数え、指定した字数と行数でページ数に換算する（[Golem ADR 0355](adr/0355-manuscript-statistics.md)）。「[golem stats](#golem-stats)」の節を参照 |
 | `golem repl emet` | 標準入力から Emet の式を読み、値を標準出力に一行ずつ書く。端末ではプロンプトと補完を出す（[Golem ADR 0348](adr/0348-revise-emet-expression-repl.md)）。「[関数の言語 Emet](#関数の言語-emet)」の節を参照 |
 | `golem emet compile FILE --output FILE.wasm` | Emet の入口ファイルが公開する一つのインラインコマンド（`String -> Inlines`）を、ホスト関数を取り込まない Wasm プラグインにコンパイルする（[root ADR 0557](adr/0557-compile-emet-to-wasm-plugins.md)） |
@@ -16179,6 +16180,77 @@ JSON 設定は、`kind` に `cover` または `jacket` を、`binding` に `left
 PDF のページボックスには用紙、断裁、塗り足しを記録する。
 外面のグロス PP またはマット PP は加工指示に記録する。
 
+### golem pdf replace
+
+`golem pdf replace` は、完成した PDF（元の PDF）のページを、ほかの PDF（差し替え用の PDF）のページに替えた新しい PDF を書く（[root ADR 0799](adr/0799-replace-pages-of-finished-pdfs.md)）。
+組版が壊れているときにも動くように、`manifest.toml`、原稿、フォントのファイル、レイアウトの処理を読まない。
+
+`--page N=FILE[:M]` は、元の PDF の N ページめを、`FILE` の M ページめに替える。
+`:M` を省くと 1 とする。
+最後のコロンの後がすべて数字のときだけを M と読むので、ほかのコロンはパスの一部になる。
+ページは、ノンブルではなく PDF の何ページめかを 1 から数えて書く。
+`--page` は何度でも書けるが、同じ N を二度書くと使い方の誤りになる。
+
+`--output` の `OUT` は新しいファイルとする。
+`OUT` の隣に、報告の `<OUT の名前>.replaced.json` を書く。
+`--plates` には元の PDF の `plates.json` を渡し、`pdfSha256` だけを新しい PDF の SHA-256 に替えた `plates.json` を `OUT` の隣に書く。
+特色のある元の PDF では、`--plates` を必須とする。
+書き出すファイルのどれかがすでにあれば、`OUT` が元の PDF と同じ場合を含めて G08153 で拒み、どのファイルも上書きしない。
+
+#### 残すものと失うもの
+
+ページのオブジェクトの番号は変わらず、しおりとほかのページからのリンクは同じページを指し続ける。
+替えないページの内容、リソース、フォント、画像のストリームは、元のバイト列のまま写す。
+出力インテントと文書情報は元の PDF のものを使い、XMP のインスタンス ID とトレーラーの二つめの ID だけを新しくする。
+新しい ID は入力と引数から計算するので、同じ入力と引数からは同じバイト列の PDF ができる。
+PDF の全体を書き直すので、元の PDF のオブジェクトストリームと増分更新は、一つの相互参照表にまとまる。
+替えたページの前の内容のように、どこからも参照されなくなったものは残らない。
+
+次のものは失われ、報告に載る。
+
+- 替えたページの注釈。前の文字の位置に付いたリンクが残るのを避けるために消す。差し替え用のページの注釈も写さない。
+- 替えたページの `Thumb`、`PieceInfo`、`LastModified`。前の内容についての項目なので消す。
+- 文書全体の構造の木。替えたページの内容に対応する要素が無くなるので外す。
+
+#### 拒む条件と警告
+
+次の表の「拒む」に当たれば、何も書かずに終了コード 1 で終わる。
+
+| 対象 | 比べかた | 食い違うとき |
+|---|---|---|
+| ページのボックス | MediaBox、BleedBox、TrimBox の位置、幅、高さを 0.01pt 以内で、`Rotate` と `UserUnit` を等しいかで、替える前のページと比べる | G08144 で拒む |
+| トンボ | レジストレーションの色（`Separation` の `All`）で描く内容の有無を、替える前のページと比べる | G08145 で拒む |
+| 出力インテント | ICC プロファイルの SHA-256 を比べる | 違えば G08146 で拒む。差し替え用の PDF に無ければ G08147 で警告する |
+| フォント | すべて埋め込んであること | G08148 で拒む |
+| 特色 | 名前、代替色、濃度の変換が、元の PDF の同じ名前の特色と等しいこと | G08149 で拒む |
+| RGB と透明 | 使用の有無を、元の PDF の全ページと比べる | 元に無ければ G08150 で警告する |
+| PDF/X-4 | 書く前のバイト列を PDF/X-4 の要件に照らし、元の PDF の結果と比べる | 元に無い違反があれば G08151 で拒む |
+| PDF の形 | 読めること、暗号化、レイヤー、写せないフィルターが無いこと | G08152 で拒む |
+| ページの番号 | 元の PDF と差し替え用の PDF にあること | G08154 で拒む |
+| PDF/A と PDF/UA | 元の PDF の XMP が宣言していないこと | G08155 で拒む |
+| `plates.json` | `pdfSha256` が元の PDF の SHA-256 と等しいこと | 違うか、特色があるのに `--plates` が無ければ G08156 で拒む |
+
+`All`、`None`、`Cyan`、`Magenta`、`Yellow`、`Black` は特色に数えない。
+`DeviceN` は、元の PDF に同じものがあるか、`Colorants` に書いた特色がどれも元の PDF のものと等しいときに使える。
+PDF/X-4 の検査で判定できない箇所は、違反に数えない。
+
+#### 報告
+
+標準出力に、替えたページ、差し替え用の PDF の名前と SHA-256、失ったもの、警告、替えたページを指すしおりの題、出力の SHA-256 を書く。
+ノンブル、柱、前後のページとの文のつながりは検査できないので、目で確かめるよう書く。
+`--format json` では、`<OUT の名前>.replaced.json` と同じ一行の JSON を書く。
+
+| キー | 値 |
+|---|---|
+| `version` | 1 |
+| `base`、`output` | `path` と `sha256` |
+| `plates` | 書いた `plates.json` の `path` と `sha256`。書かなければ `null` |
+| `pages` | 替えたページの順の配列。項目は `page`、`source`（`path`、`sha256`、`page`）、`annotationsRemoved`、`sourceAnnotationsNotCopied`、`entriesRemoved`、`bookmarks` |
+| `structureTreeRemoved` | 構造の木を外したか |
+| `warnings` | 警告の配列。項目は `code`、`page`、`message` |
+
+終了コードは、書ければ 0、拒めば 1、使い方の誤りは 2 とする。
+
 ### golem preflight
 
 `golem preflight` は、印刷所に入稿する前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
@@ -16741,6 +16813,11 @@ RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つデ�
 ジョブは、RIP 入力の PDF/X-4 の文書の識別を検査する最初の版である Shem `v0.1.0-rc13` の x86-64 の Linux の配布物を、SHA-256 で確かめて取る。
 この版は、見た目の回帰テストの Shem（`scripts/visual/fetch-shem.sh`）とは別に固定する。
 ジョブの時間の上限は 120 分である。
+
+同じジョブは、`golem pdf replace` で差し替えた PDF も Shem で確かめる（[root ADR 0799](adr/0799-replace-pages-of-finished-pdfs.md)）。
+`scripts/samples/pdf-replace.sh` は、`samples/surface-study/body-rip` の PDF の 2 ページめを同じページに替え、`shem diff` が全ページで違いを出さないことを確かめる。
+次に、2 ページめを 1 ページめに替え、`golem` が書いた `plates.json` で `shem rip` が通ることを確かめる。
+使う `golem` は、`books` と同じく、main で最後に成功した `ci.yml` のものである。
 
 三つの RIP 入力（`samples/surface-study/body-rip/surface-rip.pdf`、`samples/surface-study/cover-rip/surface-cover-rip.pdf`、`samples/monet-catalog/rip/finish-proof/proof.pdf`）は、元の PDF の後ろに、PDF/X-4 の識別を足す増分更新を書き足したものである。
 更新は、XMP のメタデータのストリーム、元の Catalog に `/Metadata` を足した Catalog、XMP と同じ値を持つ文書情報、相互参照表、`/Prev` と `/ID` を持つトレーラーであり、元の PDF は更新した PDF の先頭にそのまま残る。

@@ -385,6 +385,21 @@ tRNS の置き場所（PLTE の前や IDAT の後）は調べない。
 
 `Golem.Pdf.Import` は、`@figure` の PDF の図版の 1 ページを読み、Form XObject として写せる形にする（[golem-pdf ADR 0008](adr/0008-pdf-figures.md)）。
 
+取り込みの使いかたは `importPageFor` の `PageUse` で選ぶ。
+`FigureUse` は図版の取り込み（`importPage`）で、特色をすべて拒む。
+`ReplacementUse` はページの差し替えで、渡した定義（`spotDefinitions` が元の PDF から集める）と等しい特色を通し、1 でない `UserUnit` も通す。
+
+### ページの差し替え
+
+`Golem.Pdf.Replace` の `replacePages` は、元の PDF のバイト列、差し替えの一覧、`plates.json` のバイト列を受け、新しい PDF か、拒む理由の一覧を返す純粋な関数である（[root ADR 0799](../adr/0799-replace-pages-of-finished-pdfs.md)）。
+ファイルの読み書きと表示は、golem-cli の `Golem.Cli.PdfReplace` が受け持つ。
+
+- 元の PDF のオブジェクトは番号を保ち、取り込んだオブジェクトは最大の番号の後に続ける。トレーラーから届かないオブジェクトの番号には `null` を書く。
+- XMP のほかのストリームは、バイト列を変えずに写す。辞書では、`Length` を直接の値で書き、無いオブジェクトへの参照を `null` に替える。
+- 印字できる ASCII のほかのバイトを含む文字列は、十六進数の文字列で書く。
+- 元の PDF が暗号化されているとき、ページの木に問題があるとき、一つのページのオブジェクトがページの木に二度出るときは拒む。
+- PDF/X-4 の違反は、同じものか、ページが同じでオブジェクトの番号だけが違うものを、元の PDF にもある違反とみなす。検査できない箇所（`x4Unchecked`）は違反に数えない。
+
 ### リソースの上限
 
 上限は、図版のファイル一つの取り込み（`importPage` の一回の呼び出し）の中で数える（[docs/adr/0040](../adr/0040-pdf-import-resource-limits.md)）。

@@ -242,6 +242,43 @@ golem cover jacket.json --output build/jacket
 外面のグロス PP やマット PP を指定した場合は、PDF と一緒に書き出す [code: finishing.json] に記録されます。
 絵柄を指定しない場合は、断裁線と折り線の位置を確認するためのテンプレートが出ます。
 
+@label pdf-replace
+## 完成した PDF のページの差し替え
+
+締め切りの直前に、一ページだけが崩れていると気付くことがあります。
+[code: golem pdf replace][index reading=ごーれむぴーでぃーえふりぷれーす: golem pdf replace] は、完成した PDF のページを、別の PDF のページに差し替えます。
+原稿も設定も読まずに PDF だけを扱うので、本を組み直せないときにも使えます。
+
+正しく組めたページの PDF を [code: fix.pdf] に用意し、本の 37 ページめを差し替えます。
+
+```sh
+golem pdf replace book.pdf \
+  --page 37=fix.pdf:1 --output out.pdf
+```
+
+[code: 37] は、ノンブルではなく、PDF の何ページめかを 1 から数えた番号です。
+[code: :1] は [code: fix.pdf] の 1 ページめを表し、省いても 1 ページめになります。
+何ページも差し替えるときは、[code: --page] を並べます。
+[code: --output] には、まだ無いファイルの名前を書きます。
+元の PDF は変わりません。
+
+差し替えるページは、元の PDF と同じ判型、塗り足し、[code: --marks]、出力インテントで作ってください。
+どれかが違うと、位置や色の合わないページが混ざらないように、エラーを出して何も書き出しません。
+
+特色や加工版を使う本では、PDF と一緒に書き出された [code: plates.json] も渡します。
+新しい PDF に合わせた [code: plates.json] が [code: out.pdf] の隣にできるので、元の [code: plates.json] とは別のディレクトリに出力します。
+
+```sh
+mkdir submit
+golem pdf replace book.pdf --page 37=fix.pdf \
+  --plates plates.json --output submit/out.pdf
+```
+
+終わると、差し替えたページ、消したリンクなどの数、差し替えたページを指すしおりの題が表示されます。
+同じ内容は [code: out.pdf.replaced.json] にも残ります。
+ノンブル、柱、前後のページとの文のつながりは検査されないので、目で確かめてください。
+読み上げに使う構造の情報は本の全体から外れるので、差し替えた PDF は入稿だけに使い、電子版として配らないでください。
+
 @label preflight
 ## 入稿の前の検査
 
