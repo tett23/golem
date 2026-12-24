@@ -47,6 +47,7 @@ import LocaleSpec (localeTests)
 import MarkdownImportSpec (markdownImportTests)
 import MigrateSpec (migrateTests)
 import PathAnchorSpec (pathAnchorTests)
+import PdfReplaceSpec (pdfReplaceTests)
 import RtsSpec (rtsTests)
 import SpecimenSpec (specimenTests)
 import SuiteLockCliSpec (suiteLockCliTests)
@@ -285,6 +286,7 @@ tests =
       fmtRubyTests,
       migrateTests,
       coverTests,
+      pdfReplaceTests,
       missingFontTests,
       marksTests,
       shortFootnoteTests,

@@ -64,7 +64,7 @@ golem をビルドするときに `docs/diagnostics/` の文書を埋め込み�
 | 05 | lint | golem-lint |
 | 06 | プラグイン | golem-plugin、golem-evaluate |
 | 07 | レイアウト（版面、改ページ、傍注、表） | golem-layout-spec、golem-layout、golem-typeset、golem-assemble、golem-driver |
-| 08 | 出力（フォント、出力インテント） | golem-typeset、golem-driver |
+| 08 | 出力（フォント、出力インテント、ページの差し替え） | golem-typeset、golem-driver、golem-cli |
 | 09 | プリフライト | golem-preflight |
 | 10 | Markdown の読み込み（`golem import markdown`） | golem-markdown |
 

@@ -32,6 +32,7 @@ import Golem.Cli.Help (aiHelpFooterDoc, runHelp, runNoArgs)
 import Golem.Cli.ListTargets (listTargets)
 import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Cli.NewFile (writeNew)
+import Golem.Cli.PdfReplace (ReplaceOptions, replaceCommand, replaceOptions)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
 import Golem.Cli.SuiteLock (SuiteLockCmd, runSuiteLock, suiteLockOptions)
 import Golem.Cli.Syntax (syntaxOfPaths)
@@ -115,6 +116,7 @@ data Command
   | Aleph AlephCommand
   | Help [T.Text] Bool Bool
   | ValidatePdfX4 ValidateOptions
+  | PdfReplace ReplaceOptions
 
 main :: IO ()
 main = do
@@ -331,6 +333,15 @@ commands =
           )
           "外部の原稿と書誌を取り込む"
         <> cmd "cover" coverOptions "本体表紙またはカバーを作る"
+        <> cmd
+          "pdf"
+          ( subparser
+              ( commandGroup "コマンド:"
+                  <> metavar "COMMAND"
+                  <> cmd "replace" (PdfReplace <$> replaceOptions) "完成した PDF のページを、組版せずに差し替える"
+              )
+          )
+          "完成した PDF を扱う"
         <> cmd
           "emet"
           ( subparser
@@ -572,6 +583,7 @@ run = \case
   Aleph sub -> runAleph putHuman sub
   Help subcommands humanFlag aiFlag -> runHelp localize cli subcommands humanFlag aiFlag
   ValidatePdfX4 opts -> validatePdfX4 opts
+  PdfReplace opts -> replaceCommand opts
 
 -- | One versioned exchange before any output is written (root ADR 0591).
 runApprovedBuild :: FilePath -> Format -> BuildOptions -> IO ExitCode

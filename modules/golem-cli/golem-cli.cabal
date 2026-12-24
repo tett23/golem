@@ -41,6 +41,7 @@ executable golem
                     Golem.Cli.Snapshot
                     Golem.Cli.SuiteLock
                     Golem.Cli.NewFile
+                    Golem.Cli.PdfReplace
                     Golem.Cli.Cover
                     Golem.Cli.Cover.Config
                     Golem.Cli.Cover.Render
@@ -133,6 +134,7 @@ test-suite golem-cli-test
                     MigrateSpec
                     LocaleSpec
                     PathAnchorSpec
+                    PdfReplaceSpec
                     RtsSpec
                     SpecimenSpec
                     SuiteLockCliSpec
