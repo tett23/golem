@@ -15688,6 +15688,7 @@ SHA-256 は小文字の 16 進で書き、時刻と絶対パスは書かない�
 
 `commit` は、Golem をビルドするときに環境変数 `GOLEM_COMMIT` で渡した値である。
 値は 40 桁か 64 桁の小文字の 16 進とし、ほかの値ではビルドが止まる。
+cabal はこの変数の変更を見ないので、ソースを変えずに変数だけを変えても、前にビルドした `golem` のコミット ID は変わらない。
 golem-cli の前処理のプログラム `golem-embed-commit` が、`Golem.Cli.Commit` をコンパイルするときに埋め込む。
 配布する Golem には、`scripts/release/build-linux.sh` と `scripts/release/build-macos.sh` が必ず渡す。
 `golem --version` の出力には現れない。
