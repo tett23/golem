@@ -185,9 +185,9 @@ tests =
           @?= "[{\"code\":\"G02001\",\"severity\":\"error\",\"span\":{\"file\":\"a.gm\",\"start\":0,\"end\":1,\"line\":1,\"column\":1},\"message\":\"m\",\"related\":[],\"fixes\":[]}]\n",
       testCase "facts (golem-cli ADR 0006): written in the order given" $ do
         let files = Map.fromList [(FileId 0, SourceInfo "a.gm" (mkLineIndex "x"))]
-            d = (diagnostic "G09006" Warning (mkSpan (FileId 0) 0 1) "m") {diagFacts = [("pdf-pages", FactInts [12, 13]), ("ppi", FactInt 212), ("font", FactText "f\"x"), ("names", FactTexts ["a", "b"])]}
+            d = (diagnostic "G09006" Warning (mkSpan (FileId 0) 0 1) "m") {diagFacts = [("pdf-pages", FactInts [12, 13]), ("ppi", FactInt 212), ("font", FactText "f\"x"), ("names", FactTexts ["a", "b"]), ("yes", FactBool True), ("no", FactBool False)]}
         renderJson files [d]
-          @?= "[{\"code\":\"G09006\",\"severity\":\"warning\",\"span\":{\"file\":\"a.gm\",\"start\":0,\"end\":1,\"line\":1,\"column\":1},\"message\":\"m\",\"related\":[],\"fixes\":[],\"facts\":{\"pdf-pages\":[12,13],\"ppi\":212,\"font\":\"f\\\"x\",\"names\":[\"a\",\"b\"]}}]\n"
+          @?= "[{\"code\":\"G09006\",\"severity\":\"warning\",\"span\":{\"file\":\"a.gm\",\"start\":0,\"end\":1,\"line\":1,\"column\":1},\"message\":\"m\",\"related\":[],\"fixes\":[],\"facts\":{\"pdf-pages\":[12,13],\"ppi\":212,\"font\":\"f\\\"x\",\"names\":[\"a\",\"b\"],\"yes\":true,\"no\":false}}]\n"
         renderHuman files [d] @?= renderHuman files [d {diagFacts = []}],
       testCase "preflightCodes are G09002 to G09021 but the retired G09005, G09107 to G09109 (root ADR 0644), G09112, G09113, and G09114 (root ADR 0676), and G09115 and G09116 (root ADR 0678), apart from notices and the profile" $ do
         preflightCodes @?= [DiagnosticCode (T.pack ("G090" <> (if n < 10 then "0" else "") <> show n)) | n <- [2 .. 21 :: Int], n /= 5] <> map DiagnosticCode ["G09107", "G09108", "G09109", "G09112", "G09113", "G09114", "G09115", "G09116"]

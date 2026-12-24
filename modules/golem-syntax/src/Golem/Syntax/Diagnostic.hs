@@ -65,9 +65,10 @@ data Fix = Fix
   deriving stock (Eq, Ord, Show)
 
 {- | A value a machine reads from a diagnostic (golem-cli ADR 0006): a page
-number, a measured value, a path.
+number, a measured value, a path, whether --force-print passed the error
+(root ADR 0798).
 -}
-data Fact = FactInt !Integer | FactText !Text | FactInts ![Integer] | FactTexts ![Text]
+data Fact = FactInt !Integer | FactText !Text | FactInts ![Integer] | FactTexts ![Text] | FactBool !Bool
   deriving stock (Eq, Ord, Show)
 
 data Diagnostic = Diagnostic
