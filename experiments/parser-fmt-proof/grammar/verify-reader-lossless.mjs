@@ -49,7 +49,7 @@ export function verifyReaderLossless({here,work,lean,growthEnv,original}){
  const branch=proof.lastIndexOf('  case notPred child =>');const next=proof.indexOf('\ntheorem sequenceEnv_lossless',branch);assert.ok(branch>=0&&next>branch);
  // The redundant proof branch disappears with the guard; all theorem statements remain unchanged.
  writeFileSync(join(directory,'PosArgLossless.lean'),proof.slice(0,branch)+proof.slice(next));compile('PosArgLossless',{directory,output:true});
- const guardProgram=expected=>`import PosArgTrace\nattribute [local instance] PegModel.undeclaredEnv\n#eval show IO Unit from do\n  for text in ["key=cinder]","%%comment%%]"] do\n    match PosArgTrace.read Generated.pegGrammar 512 text.toList with\n    | ${expected} => pure ()\n    | _ => throw (IO.userError "different guard acceptance")\n`;
+ const guardProgram=expected=>`import PosArgTrace\nattribute [local instance] PegModel.undeclaredEnv\n#eval show IO Unit from do\n  for text in ["key=cinder]","%%comment%%]"] do\n    match PosArgTrace.read Generated.pegGrammar 0 512 text.toList with\n    | ${expected} => pure ()\n    | _ => throw (IO.userError "different guard acceptance")\n`;
  writeFileSync(join(work,'ReaderGuardBaseline.lean'),guardProgram('.ok none'));compile('ReaderGuardBaseline');
  writeFileSync(join(directory,'ReaderGuardRemoved.lean'),guardProgram('.ok (some _)'));compile('ReaderGuardRemoved',{directory});
  const results=[];

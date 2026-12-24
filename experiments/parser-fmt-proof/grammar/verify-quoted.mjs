@@ -60,7 +60,7 @@ export function verifyQuoted({ here, work, generated, model, original, lean, gro
     '(' + body[2] + ' / ' + body[1] + ')*');
   const grammarMutants = [
     ['Value', 'KeywordArgument <- Word Eq ArgValue(True, ind)', 'KeywordArgument <- Word Eq Word', '@inspect path="a\\"b"\n'],
-    ['Name', 'KeywordArgument <- Word Eq ArgValue(True, ind)', 'KeywordArgument <- Ident Eq ArgValue(True)', '@inspect %k="value"\n'],
+    ['Name', 'KeywordArgument <- Word Eq ArgValue(True, ind)', 'KeywordArgument <- Ident Eq ArgValue(True, ind)', '@inspect %k="value"\n'],
     ['EscapeOrder', stringLine, reversedString, '@inspect path="a\\"b"\n'],
   ];
   for (const [name, before, after, sample] of grammarMutants) {

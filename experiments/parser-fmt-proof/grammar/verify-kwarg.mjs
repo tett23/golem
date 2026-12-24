@@ -69,11 +69,11 @@ export function verifyKwArg({here,work,lean,growthEnv,original,model,generator})
  assert.match(compile('KwArgScope'),/splat remains an explicit capture-model limitation/);
  const sourceMutants=[
   ['NodeKwArg','%inline KwArg\n',''],
-  ['WrongFirst','KwArg <- KeywordArgument','KwArg <- StringLit'],
+  ['WrongFirst','KwArg <- KeywordArgument(ind)','KwArg <- StringLit'],
  ];
  for(const [name,before,after] of sourceMutants){
   let changed=original.replace(before,after);assert.notEqual(changed,original,name);
-  if(name==='WrongFirst')changed=changed.replace('%syntax\n','%syntax\n%entry KeywordArgument\n');
+  if(name==='WrongFirst')changed=changed.replace('%syntax\n','%syntax\n%entry KeywordArgumentRoot\n')+'\nKeywordArgumentRoot :: ()\nKeywordArgumentRoot <- KeywordArgument(0) { () }\n';
   const changedPath=join(controls,name+'.hpeg');writeFileSync(changedPath,changed);
   const emitted=spawnSync(process.execPath,[generator,'--fragment',changedPath,join(controls,'Generated.lean')],{encoding:'utf8'});
   assert.equal(emitted.status,0,emitted.stdout+emitted.stderr);

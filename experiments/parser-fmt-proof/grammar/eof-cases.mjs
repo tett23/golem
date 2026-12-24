@@ -11,7 +11,7 @@ open CstWrapper
     unless !text.isEmpty && text.toList.all WordRoundTrip.allowed && !WordRoundTrip.startsComment text.toList do
       throw (IO.userError "invalid EOF positional fixture")
     let input := text.toList
-    let got := PosArgTrace.read Generated.pegGrammar (input.length+14) input
+    let got := PosArgTrace.read Generated.pegGrammar 0 (input.length+14) input
     let .ok (some ([],[Element.node "Argument" [Element.token "Word" raw]])) := got
       | throw (IO.userError s!"missing EOF capture {repr got}")
     let .ok (some ([],[.positional (.word value)])) := ArgumentTrace.lower got

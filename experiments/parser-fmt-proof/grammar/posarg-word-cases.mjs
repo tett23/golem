@@ -17,7 +17,7 @@ open CstWrapper
   let values : List String := [${posargWordCases.map(JSON.stringify).join(',')}]
   for value in values do
     let input := (value++" ]\\n").toList
-    let got := PosArgTrace.read Generated.pegGrammar (input.length+14) input
+    let got := PosArgTrace.read Generated.pegGrammar 0 (input.length+14) input
     let .ok (some (rest,[Element.node "Argument" [Element.token "Word" raw]])) := got
       | throw (IO.userError s!"missing space-delimited word capture {repr got}")
     unless rest == " ]\\n".toList && raw == value.toList do

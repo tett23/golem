@@ -11,7 +11,7 @@ open CstWrapper
   let inputs : List String := [${bracketCases.map(row=>JSON.stringify(row.word+row.suffix)).join(',')}]
   for text in inputs do
     let input := text.toList
-    let got := PosArgTrace.read Generated.pegGrammar (input.length+14) input
+    let got := PosArgTrace.read Generated.pegGrammar 0 (input.length+14) input
     let .ok (some (rest,[Element.node "Argument" [Element.token "Word" raw]])) := got
       | throw (IO.userError s!"missing bracket capture {repr got}")
     let .ok (some (suffix,[.positional (.word value)])) := ArgumentTrace.lower got
