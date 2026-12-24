@@ -395,8 +395,10 @@ CI はこれを付けて実行する。
 wasmtime を取得したあとで、次のコマンドを実行すると、実行ファイルを `~/.local/bin` に置く。
 
 ```bash
-cabal install exe:golem --installdir="$HOME/.local/bin" --install-method=copy --overwrite-policy=always
+GOLEM_COMMIT=$(git rev-parse HEAD) cabal install exe:golem --installdir="$HOME/.local/bin" --install-method=copy --overwrite-policy=always
 ```
+
+`GOLEM_COMMIT` は、どのソースからビルドしたかを実行ファイルに埋め込む環境変数で、付けなくてもビルドできる（[root ADR 0800](docs/adr/0800-keep-the-last-good-pdfs-outside-build.md)）。
 
 `--installdir` を変えれば、ほかのディレクトリにも置ける。
 そのディレクトリを `PATH` に加えておけば、`golem` で呼び出せる。
