@@ -259,8 +259,8 @@ incomplete rawInput src eds =
    in not (null eds) && any atEnd eds
 
 -- Haskeline supplies the prefix in reverse order, with the suffix left in the editor.
-completeEntry :: FilePath -> Files -> Session -> Entry -> H.CompletionFunc IO
-completeEntry root files (Session declarations _) entry (back, _) = do
+completeEntry :: FilePath -> Session -> Entry -> H.CompletionFunc IO
+completeEntry root (Session declarations sources) entry (back, _) = do
   let left = reverse back
       typed = T.pack left
       lead = T.stripStart typed
@@ -298,9 +298,19 @@ completeEntry root files (Session declarations _) entry (back, _) = do
     _
       | literalOrComment left -> pure (back, [])
       | otherwise -> do
-          sources <- collectSessionSources files sourceTxt
-          items <- ideCompletions sources sessionFile (max 0 (lineCount - 1)) lastLineLen >>= either (const (pure [])) pure
-          let names = [T.unpack (eicLabel item) | item <- items, kindOk (eicKind item)]
+          -- The input is not a whole module, and emet resolves no import of a
+          -- module with a syntax error. The names of the session, which every
+          -- unqualified position of the input sees, come from the session alone
+          -- (root ADR 0348 R7); the input adds the names that it binds.
+          let candidates srcs line column = ideCompletions srcs sessionFile line column >>= either (const (pure [])) pure
+              confirmed = Map.findWithDefault "" sessionFile sources
+              qualified = case rest of
+                '.' : _ -> True
+                ':' : ':' : c : _ -> isAlphaNum c
+                _ -> False
+          known <- if qualified then pure [] else candidates sources (T.count "\n" confirmed) 0
+          typing <- candidates (Map.insert sessionFile sourceTxt sources) (max 0 (lineCount - 1)) lastLineLen
+          let names = [T.unpack (eicLabel item) | item <- known <> typing, kindOk (eicKind item)]
           pure (rest, options name names)
   where
     literalOrComment = outside
@@ -330,7 +340,7 @@ run = do
       loop !ok entry = do
         current <- readIORef session
         let prompt = case entry of Ready -> "emet> "; _ -> "....> "
-            settings = H.Settings (completeEntry root files current entry) Nothing False
+            settings = H.Settings (completeEntry root current entry) Nothing False
             terminal = try (H.runInputT settings (H.withInterrupt (H.getInputLine prompt)))
             lineInput
               | interactive = terminal >>= \case Left H.Interrupt -> throwIO UserInterrupt; Right line -> pure (TE.encodeUtf8 . T.pack <$> line)
