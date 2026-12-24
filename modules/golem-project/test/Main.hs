@@ -25,6 +25,7 @@ import DiagnosticSplitSpec qualified
 import FeaturesSpec qualified
 import FilesSpec qualified
 import FitCharactersSpec qualified
+import FoldsSpec qualified
 import FontLicensesSpec qualified
 import FrameImagesSpec qualified
 import FrameLinksSpec qualified
@@ -804,7 +805,7 @@ tomlMessageTests =
         msgs (parseStyle (FileId 0) "[page]\nsize = \"A6\"\nbinding = 3\n") @?= ["page.binding には文字列を書きます（整数が書かれています）"],
       testCase "a page size that is neither a name nor a table" $ do
         let r = parseStyle (FileId 0) "[page]\nsize = 3\n"
-        assertBool (show (msgs r)) (not (null (msgs r)) && all ("判型の名前か { width = ..., height = ... } を書きます" `T.isPrefixOf`) (msgs r)),
+        assertBool (show (msgs r)) (not (null (msgs r)) && all ("判型の名前か、{ width = ..., height = ... } か、{ panels = [...], height = ... } を書きます" `T.isPrefixOf`) (msgs r)),
       testCase "a chapter that is not a path names chapters[0]" $
         withProject [("manifest.toml", T.replace "chapters = [\"a.gm\"]" "chapters = [3]" (manifest ["\"a.gm\""])), ("a.gm", "")] $ \root -> do
           r <- loadProject root
@@ -1162,6 +1163,7 @@ tests =
       SharedValuesSpec.tests,
       SignedDimSpaceSpec.tests,
       SinglePageSpec.tests,
+      FoldsSpec.tests,
       StylePositionSpec.tests,
       StyleCauseCodesSpec.tests,
       DiagnosticSplitSpec.tests,
@@ -3215,7 +3217,7 @@ pageSizeTests =
       sizeError "G03017" "\"148x210\"" "未知の判型です: 148x210"
       sizeError "G03017" "\"菊版\"" "未知の判型です: 菊版"
       sizeError "G03017" "\"新書版\"" "未知の判型です: 新書版"
-      sizeError "G03152" "{ width = \"148mm\" }" "判型の width と height はどちらも必須です"
+      sizeError "G03152" "{ width = \"148mm\" }" "判型には height と、width か panels のどちらか一方を書きます"
       sizeError "G03136" "{ width = \"148mm\", height = \"210mm\", depth = \"1mm\" }" "depth"
       sizeError "G03153" "{ width = \"10zw\", height = \"210mm\" }" "判型には zw を使えません"
       sizeError "G03153" "{ width = \"0mm\", height = \"210mm\" }" "判型の幅と高さは 0 より大きい寸法です"

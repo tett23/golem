@@ -19,6 +19,7 @@ library
   exposed-modules:
     Golem.Geometry
     Golem.Geometry.Along
+    Golem.Geometry.Folds
     Golem.Geometry.Polygon
   build-depends:
     , base          >=4.20 && <4.21

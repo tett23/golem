@@ -14,3 +14,6 @@ date = 2026-11-08
 paragraph-separator = "blank-line"
 
 [targets.html]
+# the check of pre and code looks for the code font of style.toml among the
+# faces of the page, which the default of fonts does not write (root ADR 0423)
+fonts = "embed"

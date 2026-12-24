@@ -2673,6 +2673,28 @@ for jk in "ci.yml cache-dist downloads-build-\${{ runner.os }}-\${{ runner.arch 
     ng "$wf: $job restores third_party/downloads by $key and saves it (docs/adr/0243)"
   fi
 done
+# golem-emet links emet, and the jobs that build golem-font, which links sofel,
+# build it too: a job that fetches sofel fetches emet, or its build finds no
+# emet.h (root ADR 0659), and the keys of the caches of ci.yml name fetch-emet.sh with
+# fetch-sofel.sh, or they never hit
+NO_EMET=$(for wf in "$WORKFLOWS"/*.yml; do
+  awk -v f="$(basename "$wf")" '
+    function report() { if (sofel && !emet) print f ": " job }
+    /^  [a-z][a-z0-9-]*:$/ { report(); job = $1; sofel = emet = 0 }
+    /^ *#/ || /hashFiles/ { next }
+    /scripts\/fetch-sofel\.sh/ { sofel = 1 }
+    /scripts\/fetch-emet\.sh/ { emet = 1 }
+    END { report() }' "$wf"
+done)
+if [ -z "$NO_EMET" ]; then ok; else
+  printf '%s\n' "$NO_EMET" | sed 's/^/  /'
+  ng "workflows: a job that runs fetch-sofel.sh runs fetch-emet.sh (root ADR 0659)"
+fi
+OLD_KEYS=$(grep -nE "^ +(key|restore-keys): (dist|dist-wasm|downloads-build)-.*'scripts/fetch-sofel\.sh'\)" "$WORKFLOWS"/*.yml)
+if [ -z "$OLD_KEYS" ]; then ok; else
+  printf '%s\n' "$OLD_KEYS" | sed 's/^/  /'
+  ng "workflows: the keys of dist-newstyle, dist-wasm and the archives name fetch-emet.sh (root ADR 0659)"
+fi
 if grep -q 'restore-keys: downloads-' "$WORKFLOWS"/*.yml; then ng "workflows: the archives have no restore-keys (docs/adr/0243)"; else ok; fi
 # the archives of build are restored before the wasmtime C API; cache-dist,
 # which restores them by the same key, saves them on a push to main, and no
@@ -8797,6 +8819,50 @@ if awk '/^  measure-enum:/{f=1} f && /^  [a-z]/ && !/^  measure-enum:/{f=0} f' "
   ok
 else
   ng "root ADR 0750 I1: budget.yml runs measure-enum in 4 parallel jobs and aggregates via --median"
+fi
+# I1: the steps of measure, run with a budget-check that writes its results as
+# --measure-to does, leave the medians and the results in the artifact, and
+# report reads the results where download-artifact puts them
+r750_run_of() { # r750_run_of JOB STEP: the script of the first step whose name starts with STEP
+  job_of "$R750_BYML" "$1" | awk -v n="      - name: $2" '
+    index($0, n) == 1 { on = 1; next }
+    on && /^        run: \|$/ { body = 1; next }
+    body && /^          / { print substr($0, 11); next }
+    body { exit }'
+}
+r750_path_of() { # r750_path_of JOB: the path: of the artifact budget-results in the job
+  job_of "$R750_BYML" "$1" | awk '$0 == "          name: budget-results" { on = 1; next } on && sub(/^          path: /, "") { print; exit }'
+}
+R750_BR=$WORK/r750-budget-results
+mkdir -p "$R750_BR/tree/.ci-tools/bin" "$R750_BR/tree/scripts/ci" "$R750_BR/measure" "$R750_BR/report"
+for i in 1 2 3 4; do
+  mkdir -p "$R750_BR/measure/enum-tables/enum-timings-$i"
+  : >"$R750_BR/measure/enum-tables/enum-timings-$i/enum-timings.md"
+done
+printf 'echo medians\n' >"$R750_BR/tree/scripts/ci/enum-timings.sh"
+cat >"$R750_BR/tree/.ci-tools/bin/budget-check" <<'EOF'
+[ "$1" = --measure-to ] || exit 9
+[ "$(cat "$GOLEM_ENUM_MEDIAN_FILE")" = medians ] || exit 8
+mkdir -p "$(dirname "$2")" && echo results >"$2"
+EOF
+r750_run_of measure 'Aggregate 4-runner enumeration medians' >"$R750_BR/aggregate.sh"
+r750_run_of measure 'Measure the budgets' >"$R750_BR/measure.sh"
+r750_measure() (
+  cd "$R750_BR/tree" || exit 1
+  export RUNNER_TEMP="$R750_BR/measure" GITHUB_STEP_SUMMARY="$R750_BR/summary"
+  sh -e "$R750_BR/aggregate.sh" && sh -e "$R750_BR/measure.sh"
+)
+run r750_measure
+R750_UP=$(r750_path_of measure | sed 's/^\${{ runner\.temp }}//')
+R750_DOWN=$(r750_path_of report | sed 's/^\${{ runner\.temp }}//')
+R750_FROM=$(job_of "$R750_BYML" report | sed -n 's/.*--report-from "\$RUNNER_TEMP\(.*\)"$/\1/p')
+# upload-artifact puts the contents of a directory at the root of the artifact
+if [ "$CODE" = 0 ] && [ -s "$R750_BR/measure.sh" ] && [ -n "$R750_UP" ] && [ -d "$R750_BR/measure$R750_UP" ] && [ -n "$R750_DOWN" ] && [ -n "$R750_FROM" ] &&
+  mkdir -p "$R750_BR/report$R750_DOWN" && cp -R "$R750_BR/measure$R750_UP/." "$R750_BR/report$R750_DOWN/" &&
+  [ "$(cat "$R750_BR/report$R750_FROM" 2>/dev/null)" = results ] &&
+  [ "$(cat "$R750_BR/report$R750_DOWN/enum-median.md" 2>/dev/null)" = medians ]; then ok; else
+  ng "root ADR 0750 I1: measure writes the results and the medians, and report reads the results from the artifact"
+  sed 's/^/  /' "$WORK/err"
 fi
 
 # I2: enum-timings.sh --max-area and --sum read GOLEM_ENUM_MEDIAN_FILE without cabal and fail on invalid input

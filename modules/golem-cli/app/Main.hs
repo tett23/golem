@@ -215,7 +215,7 @@ marksOpt :: Parser CropMarks
 marksOpt =
   option
     (choice "トンボの形" [("japanese", JapaneseMarks), ("western", WesternMarks), ("none", NoMarks)])
-    (long "marks" <> value NoMarks <> metavar "japanese|western|none" <> help "PDF に付けるトンボ（既定は none）")
+    (long "marks" <> value NoMarks <> metavar "japanese|western|none" <> help "PDF に付けるトンボ（既定は none）。style.toml の [page] に panels か folds があれば、折りトンボも描く")
 
 -- | golem migrate (root ADR 0657): the rules by name, --check, --list and the files.
 migrateOptions :: Parser Command

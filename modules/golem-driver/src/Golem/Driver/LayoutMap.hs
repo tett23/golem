@@ -1,7 +1,7 @@
 {- | layout-map.json, the source map that @golem build --source-map@ writes
 next to the PDF (root ADR 0663): the inputs of the build, each page with
-its boxes, its writing mode and the rectangles of its columns, and the
-runs of the drawn clusters. UTF-8 JSON with the keys of every object in
+its boxes, its writing mode, the rectangles of its columns and its folds
+(root ADR 0797), and the runs of the drawn clusters. UTF-8 JSON with the keys of every object in
 the ascending order of their UTF-8 bytes, without spaces and without a
 newline at the end; the lengths are integers, the coordinates of the PDF
 times 65536.
@@ -26,6 +26,7 @@ import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Golem.Length (Sp (..))
+import Golem.Pdf.Marks (Folds (..))
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight.View (PageFrame (..), RunRole (..), SourceRun (..))
 import Golem.Syntax (FileId, LineCol (..), SrcSpan (..), jsonString, mkLineIndex, offsetToUtf16LineCol)
@@ -63,15 +64,18 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
     page (f, rs) =
       let firsts = [firstRun c rs | c <- [1 .. length (pfColumns f)]]
           starts = map (>>= startOf) firsts
-       in object
+       in object $
             [ ("columnRects", array (map rect (pfColumns f))),
-              ("firstRunByColumn", array (map (maybe nullValue (B.intDec . nId)) firsts)),
-              ("mediaBox", rect (pfMediaBox f)),
-              ("pageStart", maybe nullValue start (join (listToMaybe [s | (Just _, s) <- zip firsts starts]))),
-              ("starts", array (map (maybe nullValue start) starts)),
-              ("trimBox", rect (pfTrimBox f)),
-              ("writingMode", text (if pfVertical f then "vertical" else "horizontal"))
+              ("firstRunByColumn", array (map (maybe nullValue (B.intDec . nId)) firsts))
             ]
+              -- only with panels or folds (root ADR 0797)
+              <> [("folds", object [("x", sps xs), ("y", sps ys)]) | Just (Folds xs ys) <- [pfFolds f]]
+              <> [ ("mediaBox", rect (pfMediaBox f)),
+                   ("pageStart", maybe nullValue start (join (listToMaybe [s | (Just _, s) <- zip firsts starts]))),
+                   ("starts", array (map (maybe nullValue start) starts)),
+                   ("trimBox", rect (pfTrimBox f)),
+                   ("writingMode", text (if pfVertical f then "vertical" else "horizontal"))
+                 ]
     {- the first run of the body with a place in a manuscript on the first
     line of a column that has one -}
     firstRun c rs = case [r | r <- rs, srColumn (nRun r) == Just c, srRole (nRun r) == RoleBody, not (null (srSources (nRun r)))] of
@@ -106,7 +110,8 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
       let LineCol l c = maybe (LineCol 0 0) (`offsetToUtf16LineCol` b) (Map.lookup fid indexes)
        in object [("byte", B.intDec b), ("column", B.intDec c), ("line", B.intDec l)]
     nullValue = B.string7 "null"
-    rect (Rect x y w h) = array (map (B.integerDec . unSp) [x, y, x + w, y + h])
+    rect (Rect x y w h) = sps [x, y, x + w, y + h]
+    sps = array . map (B.integerDec . unSp)
     text = B.byteString . TE.encodeUtf8 . jsonString
     hex bs = B.char7 '"' <> B.byteStringHex bs <> B.char7 '"'
     object fs = B.char7 '{' <> mconcat (intersperse (B.char7 ',') [text k <> B.char7 ':' <> v | (k, v) <- fs]) <> B.char7 '}'

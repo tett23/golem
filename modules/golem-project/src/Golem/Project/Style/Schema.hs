@@ -91,12 +91,15 @@ styleSchema =
     plateNode = NTable [("lpi", int), ("angle", numberNode), ("origin", NArray str)]
     pageNode =
       NTable
-        [ ("size", NEither [enum (map fst pageSizes), NTable [("width", dim), ("height", dim)]]),
+        [ ("size", NEither [enum (map fst pageSizes), NTable [("width", dim), ("panels", NArray dim), ("height", dim)]]),
           ("binding", enum bindingValues),
           ("layout", enum ["single", "facing"]),
           ("writing-mode", enum writingModeValues),
           ("grid", gridNode),
-          ("bleed", dim)
+          ("bleed", dim),
+          -- root ADR 0797
+          ("folds", NArray (NEither [enum ["panels"], dim, NTable [("x", dim), ("y", dim), ("pages", enum foldPagesValues)]])),
+          ("fold-marks", NEither [enum foldLineValues, NTable [("line", enum foldLineValues), ("length", dim), ("weight", dim)]])
         ]
     gridNode =
       NTable

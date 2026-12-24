@@ -35,6 +35,9 @@ Timeout.timeout(30) do
       wait_for.call(prompt)
       writer.write("ad\t 5\r")
       wait_for.call(prompt)
+      # The input up to the cursor is no whole expression either.
+      writer.write("(ad\t 1) + (twi\t 2)\r")
+      wait_for.call(prompt)
       writer.write("twin :: Nat -> Nat\r")
       wait_for.call("....> ")
       writer.write("twin n = n + 1\r")
@@ -59,7 +62,7 @@ Timeout.timeout(30) do
       _, status = Process.wait2(pid)
       raise "session exited with #{status}" unless status.success?
       values = File.read(stdout)
-      raise "unexpected stdout: #{values.inspect}" unless values == "=> 6\n=> 7\n=> 9\n"
+      raise "unexpected stdout: #{values.inspect}" unless values == "=> 6\n=> 7\n=> 7\n=> 9\n"
     end
   end
 end

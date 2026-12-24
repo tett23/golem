@@ -110,7 +110,7 @@ tomlTests =
           exactly "style.toml" "[page]\nbinding = \"\"\"\n▮" [],
           exactly "style.toml" "[page]\nsize = \n[page.grid]\n▮" ["font-size", "character-advance", "characters", "lines", "line-pitch", "alignment", "columns", "column-gap", "position"],
           exactly "style.toml" "# 日本語のコメント😀\n[page]\nbinding = ▮" ["\"right\"", "\"left\""],
-          exactly "style.toml" "[page]\nsize = { width = \"100mm\", ▮" ["height"],
+          exactly "style.toml" "[page]\nsize = { width = \"100mm\", ▮" ["panels", "height"],
           exactly "style.toml" "[headings.1]\nrunning-head = ▮" [],
           including "style.toml" "[headings.1]\n▮" ["font", "page-break", "rule-before"] ["running-head"],
           exactly "style.toml" "[paragraph-styles.body]\nrule-before = ▮" ["false"],

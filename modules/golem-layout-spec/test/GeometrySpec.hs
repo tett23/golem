@@ -19,11 +19,11 @@ import Test.Tasty.HUnit
 
 -- | A5, left binding, horizontal.
 a5 :: Grid -> Style
-a5 g = defaultStyle {stPage = Just (Page (NamedSize "A5") FacingLeft False (Just g) 0)}
+a5 g = defaultStyle {stPage = Just (Page (NamedSize "A5") FacingLeft False (Just g) 0 Nothing Nothing)}
 
 -- | A page of the given size in sp, left binding, horizontal.
 sized :: Sp -> Sp -> Grid -> Style
-sized w h g = defaultStyle {stPage = Just (Page (CustomSize w h) FacingLeft False (Just g) 0)}
+sized w h g = defaultStyle {stPage = Just (Page (CustomSize w h) FacingLeft False (Just g) 0 Nothing Nothing)}
 
 -- | The code and the message of the one error of the geometry, or what came instead.
 g07001 :: Style -> Either (Text, Text) [Sp]
