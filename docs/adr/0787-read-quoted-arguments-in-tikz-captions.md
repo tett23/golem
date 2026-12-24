@@ -1,6 +1,6 @@
 # ADR 0787: `tikz` の `caption` の中で、引数の文字列を `\"…\"` で書く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
