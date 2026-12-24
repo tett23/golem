@@ -1,6 +1,6 @@
 # ADR 0799: 完成した PDF のページを、組版を通さずに差し替える
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
