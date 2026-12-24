@@ -1,6 +1,6 @@
 # ADR 0788: 始め括弧類で始まる段落の既定を、半字下げと天付きにする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
