@@ -30,7 +30,7 @@ export function verifyBracket({here,work,lean,growthEnv,original,model,generator
   rows.forEach((row,index)=>assert.deepEqual(row,expectedBracket(bracketCases[index])));
   const source=readFileSync(join(here,'PosArgTrace.lean'),'utf8');
   const boundary=readFileSync(join(here,'PosArgBracketBoundary.lean'),'utf8');assert.equal(boundary.split('#eval').length,2);
-  writeFileSync(join(work,'BracketRuntime.lean'),'import PosArgTrace\nimport ArgumentTrace\nopen PegModel CstWrapper\n#eval'+boundary.split('#eval')[1]);
+  writeFileSync(join(work,'BracketRuntime.lean'),'import PosArgTrace\nimport ArgumentTrace\nattribute [local instance] PegModel.undeclaredEnv\nopen PegModel CstWrapper\n#eval'+boundary.split('#eval')[1]);
   const mutants=[
     ['Dispatch','name == "Argument"','name == "ArgValue"'],
     ['Wrapper','KeywordTrace.finish grammar "PosArg"','KeywordTrace.finish grammar "Argument"'],
@@ -48,7 +48,7 @@ export function verifyBracket({here,work,lean,growthEnv,original,model,generator
   }
   const grammar=join(work,'BracketNative.hpeg'),input=join(work,'BracketNative.gm');
   const entry=text=>text.replace('%syntax\n','%syntax\n%entry BracketProbe\n%token BracketRest\n')+
-    '\nBracketProbe :: ()\nBracketProbe <- PosArg(False) BracketRest { () }\nBracketRest :: ()\nBracketRest <- .* { () }\n';
+    '\nBracketProbe :: ()\nBracketProbe <- PosArg(False, 0) BracketRest { () }\nBracketRest :: ()\nBracketRest <- .* { () }\n';
   const native=text=>{
     writeFileSync(input,text);const result=parseNative(['parse','--entry','BracketProbe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'bracket-native-cache')}});

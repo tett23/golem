@@ -78,16 +78,19 @@ class ParseEnv where
   display : Bool
   nested : Bool
 
--- The environments in which a string literal is written "…".
-class PlainEnv extends ParseEnv where
+-- The environments in which a string literal is written "…". Only what reads
+-- a string literal needs it, and only the value of a caption= is read in
+-- another environment (root ADR 0787).
+class PlainQuotes [ParseEnv] : Prop where
   plain : ParseEnv.nested = false
 
 -- The environment of a file whose project declares no delimiter.
-@[reducible] def undeclaredEnv : PlainEnv where
+@[reducible] def undeclaredEnv : ParseEnv where
   dollar := false
   display := false
   nested := false
-  plain := rfl
+
+instance : @PlainQuotes undeclaredEnv := @PlainQuotes.mk undeclaredEnv rfl
 
 -- The helpers of the grammar's Haskell block (root ADR 0459, 0696, 0785): an
 -- indentation parameter is the number of spaces, plus fenceBit between :::

@@ -31,9 +31,9 @@ export function verifyKwArg({here,work,lean,growthEnv,original,model,generator})
  const source=readFileSync(join(here,'KwArgTrace.lean'),'utf8');
  const modelSource=readFileSync(join(here,'KwArgTraceModel.lean'),'utf8');
  const mutants=[
-  ['IgnoreInline','KeywordTrace.body grammar "KwArg"','KeywordTrace.body {grammar with inline := grammar.inline.filter (fun name => name != "KwArg")} "KwArg"'],
+  ['IgnoreInline','KeywordTrace.bodyEnv grammar [("ind", ind)] "KwArg"','KeywordTrace.bodyEnv {grammar with inline := grammar.inline.filter (fun name => name != "KwArg")} [("ind", ind)] "KwArg"'],
   ['WrongDispatch','name == "KeywordArgument"','name == "Word"'],
-  ['WrongRule','KeywordTrace.body grammar "KwArg"','KeywordTrace.body grammar "Missing"'],
+  ['WrongRule','KeywordTrace.bodyEnv grammar [("ind", ind)] "KwArg"','KeywordTrace.bodyEnv grammar [("ind", ind)] "Missing"'],
  ];
  for(const [name,before,after] of mutants){
   const directory=join(work,'kwarg-model-'+name);mkdirSync(directory);
@@ -52,7 +52,7 @@ export function verifyKwArg({here,work,lean,growthEnv,original,model,generator})
  copyFileSync(join(work,'PegModel.olean'),join(controls,'PegModel.olean'));
  copyFileSync(join(here,'KwArgMetadata.lean'),join(controls,'KwArgMetadata.lean'));
  const grammar=join(work,'KwArg-native.hpeg');const input=join(work,'KwArg-native.gm');
- const entry=source=>source.replace('%syntax\n','%syntax\n%entry KwArgProbe\n')+'\nKwArgProbe :: ()\nKwArgProbe <- KwArg .* { () }\n';
+ const entry=source=>source.replace('%syntax\n','%syntax\n%entry KwArgProbe\n')+'\nKwArgProbe :: ()\nKwArgProbe <- KwArg(0) .* { () }\n';
  const native=text=>{
   writeFileSync(input,text);
   return parseNative(['parse','--entry','KwArgProbe','--format','cst',grammar,input],{encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'kwarg-native-cache')}});
@@ -61,8 +61,8 @@ export function verifyKwArg({here,work,lean,growthEnv,original,model,generator})
  const normal=native('key="value"');assert.equal(normal.status,0,normal.stdout+normal.stderr);
  assert.match(normal.stdout,/KeywordArgument@/);assert.doesNotMatch(normal.stdout,/^\s+KwArg@/m);
  const splat=native('**[items]');assert.equal(splat.status,0,splat.stdout+splat.stderr);assert.match(splat.stdout,/SplatArgument@/);
- writeFileSync(join(work,'KwArgScope.lean'),'import KwArgTrace\n#eval show IO Unit from do\n'+
-  '  let got := KwArgTrace.read Generated.pegGrammar 512 "**[items]".toList\n'+
+ writeFileSync(join(work,'KwArgScope.lean'),'import KwArgTrace\nattribute [local instance] PegModel.undeclaredEnv\n#eval show IO Unit from do\n'+
+  '  let got := KwArgTrace.read Generated.pegGrammar 0 512 "**[items]".toList\n'+
   '  match got with\n'+
   '  | .error "unmodeled non-reference expression" => IO.println "splat remains an explicit capture-model limitation"\n'+
   '  | _ => throw (IO.userError s!"unexpected splat capture {repr got}")\n');

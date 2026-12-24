@@ -5,12 +5,12 @@ namespace PegModelTest
 
 /-- One rule in the environment without declared delimiters. -/
 @[reducible] def readRule (fuel : Nat) (expr : PegModel.Expr) (input : List Char) : PegModel.ParseResult :=
-  @PegModel.recognize PegModel.undeclaredEnv.toParseEnv Generated.pegGrammar fuel expr input
+  @PegModel.recognize PegModel.undeclaredEnv Generated.pegGrammar fuel expr input
 
 /-- A whole file in the environment without declared delimiters. The examples
     that start at File need values for the environment. -/
 @[reducible] def readFile (fuel : Nat) (input : List Char) : PegModel.ParseResult :=
-  @PegModel.recognizeStart PegModel.undeclaredEnv.toParseEnv Generated.pegGrammar fuel input
+  @PegModel.recognizeStart PegModel.undeclaredEnv Generated.pegGrammar fuel input
 
 private theorem prefix_self_append (xs ys : List Char) : xs.isPrefixOf (xs ++ ys) = true := by
   induction xs with

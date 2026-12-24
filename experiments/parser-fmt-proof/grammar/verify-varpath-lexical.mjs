@@ -33,6 +33,7 @@ export function verifyVarPathLexical({here,work,lean,growthEnv}) {
   writeFileSync(join(baseline,'source-sha256.json'),JSON.stringify(Object.fromEntries(order.map(name=>[name,sha(staged.get(name))])),null,2)+'\n');
   const runtime=`import VarPathTraceModel
 import ExpressionIdentTotal
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   let .ok (some (_,fields)) := VarPathTrace.capture 100 "cinder.value7]".toList
     | throw (IO.userError "unexpected capture failure")
@@ -63,6 +64,7 @@ import ExpressionIdentTotal
     const first=label==='digit-prefix'?'0cinder':'cinder-',later=label==='digit-prefix'?'0value7':'value7-';
     put(dir,'Counterexample',`import VarPathTraceModel
 import ExprIdentCaptureLexical
+attribute [local instance] PegModel.undeclaredEnv
 example : ExprIdentTrace.capture 100 "cinder]".toList = .ok (some ([']'],[.token "ExprIdent" "cinder".toList])) := by rfl
 example : VarPathTrace.read 100 "cinder.value7]".toList = .ok (some ([']'],["${first}".toList,"${later}".toList])) := by rfl
 example : (["${first}".toList,"${later}".toList]).all (fun name => !name.isEmpty) = true := by decide

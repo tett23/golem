@@ -71,14 +71,14 @@ def choicesEnv (grammar : Grammar) (env : Params) (fuel : Nat) (read : KeywordTr
     | .ok none => choicesEnv grammar env fuel read more input
     | result => result
 
-def read (grammar : Grammar) (fuel : Nat) (input : List Char) (args : List String := ["False"]) : KeywordTrace.Result :=
+def read (grammar : Grammar) (ind fuel : Nat) (input : List Char) : KeywordTrace.Result :=
   if fuel < 2 then .error "fuel"
   else
     match grammar.rules.find? (fun rule => rule.name == "PosArg") with
     | none => .error "missing guarded trace rule"
     | some rule =>
       if rule.templateParams.isEmpty then
-        match args.mapM (integer []) with
+        match ["False","ind"].mapM (integer [("ind", ind)]) with
         | none => .error "opaque guarded trace argument"
         | some values =>
           if values.length == rule.params.length then
@@ -87,11 +87,7 @@ def read (grammar : Grammar) (fuel : Nat) (input : List Char) (args : List Strin
               (choicesEnv grammar env (fuel-2)
                 (fun childEnv name childArgs source =>
                   if name == "Argument" then
-                    match childArgs.mapM (integer childEnv) with
-                    | none => .error "opaque guarded trace argument"
-                    | some childVals =>
-                      ArgumentTrace.read grammar (fuel-2) source
-                        (childVals.map (fun v => if v == 0 then "False" else "True"))
+                    ArgumentTrace.readEnv grammar childEnv (fuel-2) childArgs source
                   else if name == "Sp" then
                     match recognizeEnv grammar childEnv (fuel-2) (.ref "Sp" childArgs) source with
                     | .error reason => .error reason
@@ -99,7 +95,7 @@ def read (grammar : Grammar) (fuel : Nat) (input : List Char) (args : List Strin
                     | .ok (some rest) =>
                       if rest == source then .ok (some (rest, []))
                       else .error "unmodeled non-token capture"
-                  else KeywordTrace.leaf grammar (fuel-2) name childArgs source)
+                  else KeywordTrace.leaf grammar childEnv (fuel-2) name childArgs source)
                 (rule.alts.map (·.items)) input)
           else .error "guarded trace argument count"
       else .error "unmodeled parameterized guarded trace rule"

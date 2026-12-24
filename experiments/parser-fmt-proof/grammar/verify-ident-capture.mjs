@@ -78,7 +78,7 @@ export function verifyIdentCapture({here,work,lean,growthEnv,original,generator}
     assert.equal(emitted.error,undefined);assert.equal(emitted.signal,null);assert.equal(emitted.status,0,emitted.stdout+emitted.stderr);
     assert.doesNotMatch(emitted.stderr,/^unsupported /m);
     compile('PegModel',true,false,undefined,directory);compile('Generated',true,false,undefined,directory);
-    writeFileSync(join(directory,'IdentCaptureMetadata.lean'),'import Generated\nexample : Generated.pegGrammar.tokens.contains "ExprIdent" = true := by decide\n');
+    writeFileSync(join(directory,'IdentCaptureMetadata.lean'),'import Generated\nattribute [local instance] PegModel.undeclaredEnv\nexample : Generated.pegGrammar.tokens.contains "ExprIdent" = true := by decide\n');
     compile('IdentCaptureMetadata',false,name==='mutant',/tactic 'decide' proved that the proposition/,directory);
   }
   return {modules:3,fixtures:rows.length,nativeFixtures:identCases.length,semanticMutants:3,sourceMutants:1,

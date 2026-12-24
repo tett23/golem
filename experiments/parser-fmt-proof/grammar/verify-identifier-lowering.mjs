@@ -26,10 +26,10 @@ export function verifyIdentifierLowering({here,work,lean,growthEnv}){
  const originalIdent=source('ExprIdentTrace');
  const duplicate=once(originalIdent,'CstWrapper.project Generated.pegGrammar "ExprIdent" fuel input []',
   '(CstWrapper.project Generated.pegGrammar "ExprIdent" fuel input []).map (fun result => result.map fun (rest,fields) => (rest,fields ++ fields))');
- const singletonRuntime='import ExprIdentTrace\n#eval show IO Unit from do\n  let .ok (some (_,fields)) := ExprIdentTrace.capture 30 "cinder]".toList\n    | throw (IO.userError "unexpected capture failure")\n  unless fields.length == 1 do throw (IO.userError "overcapture: expected singleton")\n';
- const convertedRuntime='import ExprIdentConvertedNames\n#eval show IO Unit from do\n  let .ok (some (_,fields)) := ExprIdentTrace.capture 30 "cinder]".toList\n    | throw (IO.userError "capture unexpectedly failed")\n  unless ExprIdentConvertedNames.names fields == ["cinder".toList] do\n    throw (IO.userError "converted identifier payload differs")\n';
- const triviaRuntime='import ExpressionTriviaTraceModel\n#eval show IO Unit from do\n  let .ok (some (_,fields)) := ExpressionTriviaTrace.capture 30 [\']\']\n    | throw (IO.userError "capture unexpectedly failed")\n  unless fields.all (fun field => match field with\n    | .token name _ => name == "Ws" || name == "Comment" || name == "ProofComment"\n    | _ => false) do throw (IO.userError "unexpected identifier or nested node in trivia")\n';
- const pathRuntime='import VarPathTraceModel\n#eval show IO Unit from do\n  let .ok (some (_,names)) := VarPathTrace.read 100 "cinder.value7]".toList\n    | throw (IO.userError "capture failed")\n  unless names == ["cinder".toList,"value7".toList] do throw (IO.userError "name order reversed")\n';
+ const singletonRuntime='import ExprIdentTrace\nattribute [local instance] PegModel.undeclaredEnv\n#eval show IO Unit from do\n  let .ok (some (_,fields)) := ExprIdentTrace.capture 30 "cinder]".toList\n    | throw (IO.userError "unexpected capture failure")\n  unless fields.length == 1 do throw (IO.userError "overcapture: expected singleton")\n';
+ const convertedRuntime='import ExprIdentConvertedNames\nattribute [local instance] PegModel.undeclaredEnv\n#eval show IO Unit from do\n  let .ok (some (_,fields)) := ExprIdentTrace.capture 30 "cinder]".toList\n    | throw (IO.userError "capture unexpectedly failed")\n  unless ExprIdentConvertedNames.names fields == ["cinder".toList] do\n    throw (IO.userError "converted identifier payload differs")\n';
+ const triviaRuntime='import ExpressionTriviaTraceModel\nattribute [local instance] PegModel.undeclaredEnv\n#eval show IO Unit from do\n  let .ok (some (_,fields)) := ExpressionTriviaTrace.capture 30 [\']\']\n    | throw (IO.userError "capture unexpectedly failed")\n  unless fields.all (fun field => match field with\n    | .token name _ => name == "Ws" || name == "Comment" || name == "ProofComment"\n    | _ => false) do throw (IO.userError "unexpected identifier or nested node in trivia")\n';
+ const pathRuntime='import VarPathTraceModel\nattribute [local instance] PegModel.undeclaredEnv\n#eval show IO Unit from do\n  let .ok (some (_,names)) := VarPathTrace.read 100 "cinder.value7]".toList\n    | throw (IO.userError "capture failed")\n  unless names == ["cinder".toList,"value7".toList] do throw (IO.userError "name order reversed")\n';
  for(const [i,text]of [singletonRuntime,convertedRuntime,triviaRuntime,pathRuntime].entries()){
   put(work,'IdentifierBaseline'+i,text);compile('IdentifierBaseline'+i);
  }
@@ -41,20 +41,20 @@ export function verifyIdentifierLowering({here,work,lean,growthEnv}){
   const dir=directory('duplicate');put(dir,'ExprIdentTrace',duplicate);compile('ExprIdentTrace',{dir,output:true});
   preserve(dir,'ExprIdentLoweringShape');compile('ExprIdentLoweringShape',{dir,reject:true});
   put(dir,'Runtime',singletonRuntime);compile('Runtime',{dir,reject:true,pattern:/overcapture: expected singleton/});
-  put(dir,'Counterexample','import ExprIdentTrace\nexample : ExprIdentTrace.capture 30 "cinder]".toList = .ok (some ([\']\'],[.token "ExprIdent" "cinder".toList,.token "ExprIdent" "cinder".toList])) := by rfl\nexample : ExprIdentTrace.read 30 "cinder]".toList = .ok (some ([\']\'],["cinder".toList,"cinder".toList])) := by rfl\n');compile('Counterexample',{dir});
+  put(dir,'Counterexample','import ExprIdentTrace\nattribute [local instance] PegModel.undeclaredEnv\nexample : ExprIdentTrace.capture 30 "cinder]".toList = .ok (some ([\']\'],[.token "ExprIdent" "cinder".toList,.token "ExprIdent" "cinder".toList])) := by rfl\nexample : ExprIdentTrace.read 30 "cinder]".toList = .ok (some ([\']\'],["cinder".toList,"cinder".toList])) := by rfl\n');compile('Counterexample',{dir});
  }
  {
   const original=source('ExprIdentConvertedNames'),marker='theorem I1_capture_names';
   assert.equal(original.split(marker).length,2);const index=original.indexOf(marker);
   const model=original.slice(0,index)+'end ExprIdentConvertedNames\n';
-  const proof='import ExprIdentConvertedNames\nnamespace ExprIdentConvertedNames\nopen CstWrapper\nset_option autoImplicit false\n'+original.slice(index);
+  const proof='import ExprIdentConvertedNames\nvariable [PegModel.ParseEnv]\nnamespace ExprIdentConvertedNames\nopen CstWrapper\nset_option autoImplicit false\n'+original.slice(index);
   for(const [name,text]of [['converted-baseline',model],['empty-payload',once(model,'then some chars else none','then some [] else none')]]){
    const dir=directory(name);put(dir,'ExprIdentConvertedNames',text);compile('ExprIdentConvertedNames',{dir,output:true});
    put(dir,'ExprIdentConvertedNamesProof',proof);assert.equal(readFileSync(join(dir,'ExprIdentConvertedNamesProof.lean'),'utf8').slice(proof.indexOf(marker)),original.slice(index));
    compile('ExprIdentConvertedNamesProof',{dir,reject:name!=='converted-baseline'});
    put(dir,'Runtime',convertedRuntime);compile('Runtime',{dir,reject:name!=='converted-baseline',pattern:/converted identifier payload differs/});
    if(name==='empty-payload'){
-    put(dir,'Counterexample','import ExprIdentConvertedNames\nexample : ExprIdentConvertedNames.names [.token "ExprIdent" "cinder".toList] = [[]] := by rfl\nexample : ExprIdentConvertedNames.names [.token "ExprIdent" "cinder".toList] ≠ ExprIdentTrace.lower [.token "ExprIdent" "cinder".toList] := by decide\n');compile('Counterexample',{dir});
+    put(dir,'Counterexample','import ExprIdentConvertedNames\nattribute [local instance] PegModel.undeclaredEnv\nexample : ExprIdentConvertedNames.names [.token "ExprIdent" "cinder".toList] = [[]] := by rfl\nexample : ExprIdentConvertedNames.names [.token "ExprIdent" "cinder".toList] ≠ ExprIdentTrace.lower [.token "ExprIdent" "cinder".toList] := by decide\n');compile('Counterexample',{dir});
    }
   }
  }
@@ -67,7 +67,7 @@ export function verifyIdentifierLowering({here,work,lean,growthEnv}){
   put(dir,'ExpressionTriviaTraceModel',changed);compile('ExpressionTriviaTraceModel',{dir,output:true});
   preserve(dir,'TriviaIdentifierExclusion');compile('TriviaIdentifierExclusion',{dir,reject:true});
   put(dir,'Runtime',triviaRuntime);compile('Runtime',{dir,reject:true,pattern:/unexpected identifier or nested node in trivia/});
-  put(dir,'Counterexample','import ExpressionTriviaTraceModel\nimport ExprIdentConvertedNames\nexample : ExpressionTriviaTrace.capture 30 [\']\'] = .ok (some ([\']\'],'+extra+')) := by rfl\nexample : ExprIdentTrace.lower '+extra+' = [] := by rfl\nexample : ExprIdentConvertedNames.names '+extra+' = '+converted+' := by rfl\nexample : ExprIdentConvertedNames.names [.token "Ident" [\'x\']] = [[\'x\']] := by rfl\n');compile('Counterexample',{dir});
+  put(dir,'Counterexample','import ExpressionTriviaTraceModel\nimport ExprIdentConvertedNames\nattribute [local instance] PegModel.undeclaredEnv\nexample : ExpressionTriviaTrace.capture 30 [\']\'] = .ok (some ([\']\'],'+extra+')) := by rfl\nexample : ExprIdentTrace.lower '+extra+' = [] := by rfl\nexample : ExprIdentConvertedNames.names '+extra+' = '+converted+' := by rfl\nexample : ExprIdentConvertedNames.names [.token "Ident" [\'x\']] = [[\'x\']] := by rfl\n');compile('Counterexample',{dir});
  }
  {
   const dir=directory('reverse'),original=source('VarPathTraceModel');
@@ -78,7 +78,7 @@ export function verifyIdentifierLowering({here,work,lean,growthEnv}){
   compile('VarPathCaptureShape',{dir,output:true});
   preserve(dir,'VarPathLoweringShape');compile('VarPathLoweringShape',{dir,reject:true});
   put(dir,'Runtime',pathRuntime);compile('Runtime',{dir,reject:true,pattern:/name order reversed/});
-  put(dir,'Counterexample','import VarPathTraceModel\nexample : VarPathTrace.capture 100 "cinder.value7]".toList = .ok (some ([\']\'],[.node "VarExpr" [.token "ExprIdent" "cinder".toList,.token "Dot" [\'.\'],.token "ExprIdent" "value7".toList]])) := by rfl\nexample : VarPathTrace.read 100 "cinder.value7]".toList = .ok (some ([\']\'],["value7".toList,"cinder".toList])) := by rfl\nexample : VarPathTrace.names [.node "VarExpr" [.token "ExprIdent" "cinder".toList,.token "Dot" [\'.\'],.token "ExprIdent" "value7".toList]] ≠ ["cinder".toList,"value7".toList] := by decide\n');compile('Counterexample',{dir});
+  put(dir,'Counterexample','import VarPathTraceModel\nattribute [local instance] PegModel.undeclaredEnv\nexample : VarPathTrace.capture 100 "cinder.value7]".toList = .ok (some ([\']\'],[.node "VarExpr" [.token "ExprIdent" "cinder".toList,.token "Dot" [\'.\'],.token "ExprIdent" "value7".toList]])) := by rfl\nexample : VarPathTrace.read 100 "cinder.value7]".toList = .ok (some ([\']\'],["value7".toList,"cinder".toList])) := by rfl\nexample : VarPathTrace.names [.node "VarExpr" [.token "ExprIdent" "cinder".toList,.token "Dot" [\'.\'],.token "ExprIdent" "value7".toList]] ≠ ["cinder".toList,"value7".toList] := by decide\n');compile('Counterexample',{dir});
  }
  {
   const dir=directory('drop-first');let model=source('VarPathTraceModel');
@@ -87,10 +87,10 @@ export function verifyIdentifierLowering({here,work,lean,growthEnv}){
   model=once(model,'def names (',replacement);
   put(dir,'VarPathTraceModel',model);compile('VarPathTraceModel',{dir,output:true});
   preserve(dir,'VarPathNonemptyNames');compile('VarPathNonemptyNames',{dir,reject:true});
-  const runtime='import VarPathTraceModel\n#eval show IO Unit from do\n  let .ok (some (_,fields)) := VarPathTrace.capture 100 "cinder]".toList\n    | throw (IO.userError "unexpected miss")\n  if (VarPathTrace.names fields).isEmpty then throw (IO.userError "empty names after successful capture")\n';
+  const runtime='import VarPathTraceModel\nattribute [local instance] PegModel.undeclaredEnv\n#eval show IO Unit from do\n  let .ok (some (_,fields)) := VarPathTrace.capture 100 "cinder]".toList\n    | throw (IO.userError "unexpected miss")\n  if (VarPathTrace.names fields).isEmpty then throw (IO.userError "empty names after successful capture")\n';
   put(work,'IdentifierNonemptyBaseline',runtime);compile('IdentifierNonemptyBaseline');
   put(dir,'Runtime',runtime);compile('Runtime',{dir,reject:true,pattern:/empty names after successful capture/});
-  const counter='import VarPathTraceModel\nexample : VarPathTrace.capture 100 "cinder]".toList = .ok (some ([\']\'],[.node "VarExpr" []])) := by rfl\nexample : VarPathTrace.read 100 "cinder]".toList = .ok (some ([\']\'],[])) := by rfl\nexample : VarPathTrace.read 100 "cinder.value7]".toList = .ok (some ([\']\'],["value7".toList])) := by rfl\n';
+  const counter='import VarPathTraceModel\nattribute [local instance] PegModel.undeclaredEnv\nexample : VarPathTrace.capture 100 "cinder]".toList = .ok (some ([\']\'],[.node "VarExpr" []])) := by rfl\nexample : VarPathTrace.read 100 "cinder]".toList = .ok (some ([\']\'],[])) := by rfl\nexample : VarPathTrace.read 100 "cinder.value7]".toList = .ok (some ([\']\'],["value7".toList])) := by rfl\n';
   put(dir,'Counterexample',counter);compile('Counterexample',{dir});
  }
  return {modules:modules.length,semanticMutants:6,runtimeWitnesses:6,closedWitnesses:18,

@@ -66,46 +66,134 @@ private theorem literal_misses (fuel : Nat) (env : PegModel.Params) (value writt
     PegModel.recognizeEnv Generated.pegGrammar env (fuel+1) (.lit value written) input = .ok none := by
   simp [PegModel.recognizeEnv, miss]; rfl
 
-set_option maxRecDepth 8192 in
-theorem ordinary_value_precedence (fuel : Nat) (c : Char) (tail : List Char)
+/-- A rule reads the same in two scopes that give its arguments the same values. -/
+theorem scope_ref (grammar : PegModel.Grammar) (env other : PegModel.Params) (fuel : Nat)
+    (name : String) (args : List String) (input : List Char)
+    (same : args.mapM (PegModel.integer env) = args.mapM (PegModel.integer other)) :
+    PegModel.recognizeEnv grammar env fuel (.ref name args) input =
+      PegModel.recognizeEnv grammar other fuel (.ref name args) input := by
+  cases fuel with
+  | zero => rfl
+  | succ fuel =>
+      conv => lhs; unfold PegModel.recognizeEnv
+      conv => rhs; unfold PegModel.recognizeEnv
+      simp only [same]
+
+/-- A rule without parameters reads the same in every scope. -/
+theorem closed_ref (grammar : PegModel.Grammar) (env other : PegModel.Params) (fuel : Nat)
+    (name : String) (input : List Char) :
+    PegModel.recognizeEnv grammar env fuel (.ref name []) input =
+      PegModel.recognizeEnv grammar other fuel (.ref name []) input :=
+  scope_ref grammar env other fuel name [] input rfl
+
+/-- A check by computation in both quotings of a string literal. The
+    delimiters of formulas stay arbitrary. -/
+macro "in_both_quotings" : tactic =>
+  `(tactic| cases ‹PegModel.ParseEnv› with
+    | mk _ _ nested => cases nested <;> rfl)
+
+def stringLitItems : List (List PegModel.Expr) :=
+  [[.semanticPred true " not (nested _env) ", .lit "\"" "'\"'",
+    .star (.choice [[.lit "\\" "'\\\\'", .choice [[.lit "\r\n" "'\\r\\n'"], [.any]]],
+      [.notPred (.charClass [(34, 34), (10, 10)] "[\"\\n]"), .notPred (.lit "\r\n" "'\\r\\n'"), .any]]),
+    .lit "\"" "'\"'"],
+   [.semanticPred true " nested _env ", .lit "\\\"" "'\\\\\"'",
+    .star (.choice [[.lit "\\\\" "'\\\\\\\\'", .ref "NestedChar" []],
+      [.notPred (.lit "\\\"" "'\\\\\"'"), .ref "NestedChar" []]]),
+    .lit "\\\"" "'\\\\\"'"]]
+
+theorem generated_string_items :
+    ((Generated.pegGrammar.rules.find? (fun r => r.name == "StringLit")).map
+      (fun r => r.alts.map PegModel.Alt.items)) = some stringLitItems := by rfl
+
+theorem ordinary_quoting (env : PegModel.Params) (fuel : Nat) (input : List Char) :
+    PegModel.recognizeEnv Generated.pegGrammar env (fuel + 1)
+      (.semanticPred true " not (nested _env) ") input =
+        .ok (if PegModel.ParseEnv.nested then none else some input) := by
+  cases ‹PegModel.ParseEnv› with
+  | mk dollar display nested => cases nested <;> rfl
+
+theorem inner_quoting (env : PegModel.Params) (fuel : Nat) (input : List Char) :
+    PegModel.recognizeEnv Generated.pegGrammar env (fuel + 1)
+      (.semanticPred true " nested _env ") input =
+        .ok (if PegModel.ParseEnv.nested then some input else none) := by
+  cases ‹PegModel.ParseEnv› with
+  | mk dollar display nested => cases nested <;> rfl
+
+/-- In both quotings a string literal starts with its own quote. -/
+theorem string_misses (env : PegModel.Params) (fuel : Nat) (input : List Char)
+    (quote : "\"".toList.isPrefixOf input = false)
+    (escaped : "\\\"".toList.isPrefixOf input = false) :
+    PegModel.recognizeEnv Generated.pegGrammar env (fuel + 7) (.ref "StringLit" []) input = .ok none := by
+  have ordinary := ordinary_quoting [] (fuel + 4) input
+  have inner := inner_quoting [] (fuel + 4) input
+  have first := literal_misses (fuel + 4) [] "\"" "'\"'" input quote
+  have second := literal_misses (fuel + 4) [] "\\\"" "'\\\\\"'" input escaped
+  change PegModel.runChoices (fun items => PegModel.runSequence
+    (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 5) item s)
+    _ [] items input) stringLitItems = _
+  cases nested : (PegModel.ParseEnv.nested : Bool) <;>
+    simp [stringLitItems, PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence,
+      ordinary, inner, first, second, nested, Except.map] <;> rfl
+
+/-- What ArgValue tries before Word misses at the first character of a word,
+    for every indentation parameter: the delimiters of formulas do not matter
+    here, since both inline commands start with a bracket. -/
+theorem ordinary_value_precedence (fuel : Nat) (allow ind : Nat) (c : Char) (tail : List Char)
     (valid : allowed c = true) :
-    let misses := fun name args => PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 8)
-      (.ref name args) (c :: tail) = .ok none
+    let misses := fun name args => PegModel.recognizeEnv Generated.pegGrammar
+      [("allowSymbol", allow), ("ind", ind)] (fuel + 8) (.ref name args) (c :: tail) = .ok none
     misses "StringLit" [] ∧ misses "ExprCtx" [] ∧ misses "ReservedBracket" [] ∧
-      misses "InlineCommand" ["0"] := by
+      misses "InlineCommand" ["ind"] := by
   have unequal (a : Char) (blocked : allowed a = false) : (a == c) = false := by
     cases h : (a == c) with
     | false => rfl
     | true => have he := eq_of_beq h; subst a; simp_all
   have q := unequal '"' (by decide)
   have b := unequal '[' (by decide)
+  have slash := unequal '\\' (by decide)
   dsimp only
   constructor
-  · apply first_misses (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel+6) item s) _ [] (.lit "\"" "'\"'") _ (c :: tail)
-    apply literal_misses
-    change (['"'].isPrefixOf (c :: tail)) = false
-    simp [List.isPrefixOf,q]
+  · apply string_misses _ (fuel + 1)
+    · change (['"'].isPrefixOf (c :: tail)) = false
+      simp [List.isPrefixOf, q]
+    · change (['\\', '"'].isPrefixOf (c :: tail)) = false
+      simp [List.isPrefixOf, slash]
   · constructor
-    · apply first_misses (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel+6) item s) _ [] (.ref "ExprOpen" []) _ (c :: tail)
-      apply first_misses (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel+4) item s) _ [] (.lit "[=" "'[='") _ (c :: tail)
+    · apply first_misses (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 6) item s) _ [] (.ref "ExprOpen" []) _ (c :: tail)
+      apply first_misses (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 4) item s) _ [] (.lit "[=" "'[='") _ (c :: tail)
       apply literal_misses
       change ['[','='].isPrefixOf (c :: tail) = false
       simp [List.isPrefixOf,b]
     · constructor
-      · apply first_misses (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel+6) item s) _ [] (.andPred (.lit "[!" "'[!'")) _ (c :: tail)
-        have mh := literal_misses (fuel+4) [] "[!" "'[!'" (c :: tail) (by
+      · apply first_misses (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 6) item s) _ [] (.andPred (.lit "[!" "'[!'")) _ (c :: tail)
+        have mh := literal_misses (fuel + 4) [] "[!" "'[!'" (c :: tail) (by
           change ['[','!'].isPrefixOf (c :: tail) = false
           simp [List.isPrefixOf,b])
-        change (match PegModel.recognizeEnv Generated.pegGrammar [] (fuel+5) (.lit "[!" "'[!'") (c :: tail) with
+        change (match PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 5) (.lit "[!" "'[!'") (c :: tail) with
           | .error e => if PegModel.isLabelFailure e then Except.ok none else Except.error e
           | .ok none => Except.ok none
           | .ok (some _) => Except.ok (some (c :: tail))) = _
         rw [mh]
-      · apply first_misses (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel+6) item s) _ [("ind",0)] (.ref "LBr" []) _ (c :: tail)
-        apply first_misses (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel+4) item s) _ [] (.lit "[" "'['") _ (c :: tail)
-        apply literal_misses
-        change ['['].isPrefixOf (c :: tail) = false
-        simp [List.isPrefixOf,b]
+      · have command (name : String)
+            (selected : name = "MathCommand" ∨ name = "NamedCommand") :
+            PegModel.recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 6)
+              (.ref name ["ind"]) (c :: tail) = .ok none := by
+          have bracket : PegModel.recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 4)
+              (.ref "LBr" []) (c :: tail) = .ok none := by
+            apply first_misses (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 2) item s) _ [] (.lit "[" "'['") _ (c :: tail)
+            apply literal_misses
+            change ['['].isPrefixOf (c :: tail) = false
+            simp [List.isPrefixOf,b]
+          rcases selected with rfl | rfl
+          · exact first_misses (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 4) item s) _ [("ind",ind)] (.ref "LBr" []) _ (c :: tail) bracket
+          · exact first_misses (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 4) item s) _ [("ind",ind)] (.ref "LBr" []) _ (c :: tail) bracket
+        have formula := command "MathCommand" (.inl rfl)
+        have named := command "NamedCommand" (.inr rfl)
+        change PegModel.runChoices (fun items => PegModel.runSequence
+          (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 6) item s)
+          _ [("ind", ind)] items (c :: tail)) [[.ref "MathCommand" ["ind"]], [.ref "NamedCommand" ["ind"]]] = _
+        simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, formula, named, Except.map] <;> rfl
 
 structure Word where
   chars : List Char
@@ -441,10 +529,10 @@ theorem canonical_space_before_word (fuel : Nat) (c : Char) (tail : List Char)
 
 -- The optional comments after a keyword must leave the separating space
 -- available to the next keyword when no comment follows it.
-theorem comments_before_keyword (fuel : Nat) (name : Word) (suffix : List Char)
+theorem comments_before_keyword (env : PegModel.Params) (fuel : Nat) (name : Word) (suffix : List Char)
     (safe : startsComment name.chars = false) :
     let input := ' ' :: name.chars ++ '=' :: suffix
-    PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 12)
+    PegModel.recognizeEnv Generated.pegGrammar env (fuel + 12)
       (.star (.choice [[.ref "Sp" [], .ref "ArgComment" []]])) input = .ok (some input) := by
   have guarded := safe_name_before_equals name suffix safe
   cases chars : name.chars with
@@ -453,22 +541,24 @@ theorem comments_before_keyword (fuel : Nat) (name : Word) (suffix : List Char)
     have valid := name.valid c (by simp [chars])
     let afterSpace := c :: rest ++ '=' :: suffix
     have space := canonical_space_before_word fuel c (rest ++ '=' :: suffix) valid
+    rw [closed_ref _ [] env] at space
     have comment := ordinary_comment_misses (fuel + 2) afterSpace (by simpa [afterSpace, chars] using guarded)
-    have stop : PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 11)
+    rw [closed_ref _ [] env] at comment
+    have stop : PegModel.recognizeEnv Generated.pegGrammar env (fuel + 11)
         (.choice [[.ref "Sp" [], .ref "ArgComment" []]]) (' ' :: afterSpace) = .ok none := by
       change PegModel.runChoices (fun items => PegModel.runSequence
         (fun scope item s => PegModel.recognizeEnv Generated.pegGrammar scope (fuel + 10) item s)
-        _ [] items (' ' :: afterSpace)) [[.ref "Sp" [], .ref "ArgComment" []]] = _
-      change PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 10) (.ref "Sp" [])
+        _ env items (' ' :: afterSpace)) [[.ref "Sp" [], .ref "ArgComment" []]] = _
+      change PegModel.recognizeEnv Generated.pegGrammar env (fuel + 10) (.ref "Sp" [])
         (' ' :: afterSpace) = .ok (some afterSpace) at space
       simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, List.foldlM,
         space, comment, Except.map] <;> rfl
-    change (match PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 11)
+    change (match PegModel.recognizeEnv Generated.pegGrammar env (fuel + 11)
           (.choice [[.ref "Sp" [], .ref "ArgComment" []]]) (' ' :: afterSpace) with
       | .error e => Except.error e
       | .ok none => Except.ok (some (' ' :: afterSpace))
       | .ok (some remaining) => if remaining.length < (' ' :: afterSpace).length then
-          PegModel.recognizeEnv Generated.pegGrammar [] (fuel + 11)
+          PegModel.recognizeEnv Generated.pegGrammar env (fuel + 11)
             (.star (.choice [[.ref "Sp" [], .ref "ArgComment" []]])) remaining
         else Except.error "zero-width repetition") = _
     rw [stop]

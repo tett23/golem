@@ -52,7 +52,8 @@ def bodyChoices : List (List PegModel.Expr) :=
 theorem generated_body_choices :
     ((Generated.pegGrammar.rules.find? (fun r => r.name == "StringLit")).bind
       (fun r => r.alts.head?.map (fun a => a.items))) =
-      some [.lit "\"" "'\"'", .star (.choice bodyChoices), .lit "\"" "'\"'"] := by rfl
+      some [.semanticPred true " not (nested _env) ", .lit "\"" "'\"'",
+        .star (.choice bodyChoices), .lit "\"" "'\"'"] := by rfl
 
 theorem escaped_step (env : PegModel.Params) (fuel : Nat) (c : Char) (tail : List Char)
     (notCrlf : ¬(c = '\r' ∧ match tail with | '\n' :: _ => True | _ => False)) :
@@ -222,7 +223,7 @@ theorem unescape_spell (parts : List Part) :
           rcases p with ⟨c, notSlash, _, _⟩
           simp [spell, unescape, notSlash, ih, partValue]
 
-theorem I1_generated_quoted_round_trip (parts : List Part) (tail : List Char) (extra : Nat) :
+theorem I1_generated_quoted_round_trip [PegModel.PlainQuotes] (parts : List Part) (tail : List Char) (extra : Nat) :
     let input := '"' :: (spell parts ++ '"' :: tail)
     PegModel.recognizeEnv Generated.pegGrammar [] (parts.length + 7 + extra)
       (.ref "StringLit" []) input = .ok (some tail) ∧
@@ -233,19 +234,25 @@ theorem I1_generated_quoted_round_trip (parts : List Part) (tail : List Char) (e
   · have fuelEq : parts.length + 7 + extra = (parts.length + 5 + extra) + 1 + 1 := by omega
     rw [fuelEq]
     change PegModel.recognizeEnv Generated.pegGrammar [] ((parts.length + 5 + extra) + 1)
-      (.choice [[.lit "\"" "'\"'", .star (.choice bodyChoices), .lit "\"" "'\"'"]])
+      (.choice WordRoundTrip.stringLitItems)
       ('"' :: (spell parts ++ '"' :: tail)) = _
     change PegModel.runChoices (fun items => PegModel.runSequence
       (fun scope item rest => PegModel.recognizeEnv Generated.pegGrammar scope
         (parts.length + 5 + extra) item rest) (fun _ _ _ => .ok none) [] items
-      ('"' :: (spell parts ++ '"' :: tail))) [[.lit "\"" "'\"'", .star (.choice bodyChoices), .lit "\"" "'\"'"]] = _
+      ('"' :: (spell parts ++ '"' :: tail))) WordRoundTrip.stringLitItems = _
+    have ordinary := WordRoundTrip.ordinary_quoting [] (parts.length + 4 + extra)
+      ('"' :: (spell parts ++ '"' :: tail))
+    rw [show parts.length + 4 + extra + 1 = parts.length + 5 + extra by omega,
+      PegModel.PlainQuotes.plain] at ordinary
+    have body := repeated_spell [] parts tail extra
     have quote (rest : List Char) : PegModel.recognizeEnv Generated.pegGrammar []
         (parts.length + 5 + extra) (.lit "\"" "'\"'") ('"' :: rest) = .ok (some rest) := by
       rw [show parts.length + 5 + extra = (parts.length + 4 + extra) + 1 by omega]
       rw [PegModelTest.literal_total]
       simp [show "\"".toList = ['"'] by rfl, List.isPrefixOf]
-    simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, quote,
-      repeated_spell [] parts tail extra, List.foldlM, Bind.bind, Except.bind, pure, Except.pure, Except.map]
+    simp only [bodyChoices] at body
+    simp [WordRoundTrip.stringLitItems, PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence,
+      ordinary, quote, body, List.foldlM, Bind.bind, Except.bind, pure, Except.pure, Except.map]
   · exact ⟨scan_spell parts tail, unescape_spell parts⟩
 
 def stopsBody (c : Char) : Bool :=
@@ -431,23 +438,27 @@ theorem quote_total (env : PegModel.Params) (fuel : Nat) (input : List Char) :
           cases h : ('"' == c) <;> simp_all <;> exact quoted h.symm
         simp [afterQuote, quoted, show "\"".toList = ['"'] by rfl, List.isPrefixOf, miss]
 
-theorem generated_string_total (env : PegModel.Params) (input : List Char) (extra : Nat) :
+theorem generated_string_total [PegModel.PlainQuotes] (env : PegModel.Params) (input : List Char) (extra : Nat) :
     PegModel.recognizeEnv Generated.pegGrammar env (input.length + 7 + extra)
       (.ref "StringLit" []) input =
       .ok ((afterQuote input).bind fun rest => afterQuote (bodySuffix rest)) := by
   have fuelEq : input.length + 7 + extra = (input.length + 5 + extra) + 1 + 1 := by omega
   rw [fuelEq]
   change PegModel.recognizeEnv Generated.pegGrammar [] ((input.length + 5 + extra) + 1)
-    (.choice [[.lit "\"" "'\"'", .star (.choice bodyChoices), .lit "\"" "'\"'"]]) input = _
+    (.choice WordRoundTrip.stringLitItems) input = _
   change PegModel.runChoices (fun items => PegModel.runSequence
     (fun scope item rest => PegModel.recognizeEnv Generated.pegGrammar scope
       (input.length + 5 + extra) item rest) (fun _ _ _ => .ok none) [] items input)
-    [[.lit "\"" "'\"'", .star (.choice bodyChoices), .lit "\"" "'\"'"]] = _
+    WordRoundTrip.stringLitItems = _
+  have ordinary := WordRoundTrip.ordinary_quoting [] (input.length + 4 + extra) input
+  have inner := WordRoundTrip.inner_quoting [] (input.length + 4 + extra) input
+  rw [show input.length + 4 + extra + 1 = input.length + 5 + extra by omega,
+    PegModel.PlainQuotes.plain] at ordinary inner
   have quote (remaining : List Char) := quote_total [] (input.length + 4 + extra) remaining
   simp only [show input.length + 4 + extra + 1 = input.length + 5 + extra by omega] at quote
   cases h : afterQuote input with
   | none =>
-      simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, List.foldlM, Bind.bind,
+      simp [WordRoundTrip.stringLitItems, ordinary, inner, PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, List.foldlM, Bind.bind,
         Except.bind, pure, Except.pure, Except.map, quote, h]
   | some rest =>
       have lengthEq : input.length = rest.length + 1 := by
@@ -459,8 +470,9 @@ theorem generated_string_total (env : PegModel.Params) (input : List Char) (extr
             · simp [afterQuote, quoted] at h
       have body := body_total [] rest (extra + 1)
       rw [show rest.length + 5 + (extra + 1) = input.length + 5 + extra by omega] at body
+      simp only [bodyChoices] at body
       cases trailing : afterQuote (bodySuffix rest) <;>
-        simp [PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, List.foldlM, Bind.bind,
+        simp [WordRoundTrip.stringLitItems, ordinary, inner, PegModel.runChoices, PegModel.foldChoice, PegModel.runSequence, List.foldlM, Bind.bind,
           Except.bind, pure, Except.pure, Except.map, quote, h, body, trailing]
 
 end StringRoundTrip

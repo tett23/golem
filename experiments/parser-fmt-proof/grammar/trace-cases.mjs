@@ -13,11 +13,12 @@ export function traceModelProgram() {
   const rows=traceCases.map(({row:[key,kind,raw]}) => '('+JSON.stringify(key)+','+JSON.stringify(kind)+','+JSON.stringify(raw)+')').join(',\n');
   return `import Lean
 import KeywordTrace
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 #eval do
   let fixtures : List (String × String × String) := [${rows}]
   for (key,_,raw) in fixtures do
-    let got := KeywordTrace.keyword Generated.pegGrammar 512 (key ++ "=" ++ raw ++ "]\\n").toList
+    let got := KeywordTrace.keyword Generated.pegGrammar 0 512 (key ++ "=" ++ raw ++ "]\\n").toList
     let .ok (some (rest,[Element.node "KeywordArgument" fields])) := got
       | throw (IO.userError s!"missing traced keyword {repr got}")
     unless rest == "]\\n".toList do throw (IO.userError "wrong trace suffix")
@@ -39,8 +40,9 @@ open CstWrapper
 `;
 }
 export const scopeProgram=`import KeywordTrace
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
-  let got := KeywordTrace.keyword Generated.pegGrammar 512 "key=[= 1]@tail".toList
+  let got := KeywordTrace.keyword Generated.pegGrammar 0 512 "key=[= 1]@tail".toList
   match got with
   | .error "unmodeled non-token capture" => IO.println "unsupported non-token capture rejected"
   | _ => throw (IO.userError s!"expected unsupported non-token capture, got {repr got}")
@@ -63,10 +65,11 @@ export function diagnosticModelProgram(){
  const rows=diagnosticTraceCases.map(({name,value})=>'('+JSON.stringify(name)+','+JSON.stringify(value)+')').join(',');
  return `import Lean
 import KeywordTrace
+attribute [local instance] PegModel.undeclaredEnv
 #eval do
   let inputs : List (String × String) := [${rows}]
   for (name,value) in inputs do
-    let got := KeywordTrace.keyword Generated.pegGrammar 512 (name ++ "=" ++ value ++ "]\\n").toList
+    let got := KeywordTrace.keyword Generated.pegGrammar 0 512 (name ++ "=" ++ value ++ "]\\n").toList
     let .ok (some (rest,codes)) := KeywordTrace.quoteFlags got
       | throw (IO.userError "missing G01102 projection")
     unless rest == "]\\n".toList do throw (IO.userError "wrong G01102 projection suffix")

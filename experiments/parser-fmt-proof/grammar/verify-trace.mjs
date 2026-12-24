@@ -47,7 +47,7 @@ export function verifyTrace({here,work,lean,growthEnv,grammar}) {
     ['DropNode','(rest,wrap grammar name input rest children)','(rest,children)'],
     ['IgnoreInline','wrap grammar name input rest children','wrap {grammar with inline:=[]} name input rest children'],
     ['SkipFirst','rule.alts.map (·.items)','(rule.alts.drop 1).map (·.items)'],
-    ['WrongDispatch','if name == "ArgValue" && args == ["True"]','if name == "Word" && args == ["True"]'],
+    ['WrongDispatch','if name == "ArgValue"','if name == "Word"'],
     ['IgnoreQuoteCode','if WordRoundTrip.containsDoublePercent chars then some "G01102" else none','none'],
     ['NameQuoteCode','(wordTokens fields).drop 1','(wordTokens fields).drop 0'],
     ['DropQuoteProjection','.node "KeywordArgument" fields => keywordQuoteCodes fields','.node "KeywordArgument" fields => []'],

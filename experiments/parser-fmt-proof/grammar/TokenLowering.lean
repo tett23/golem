@@ -32,7 +32,7 @@ theorem I1_generated_word_value (word : WordRoundTrip.Word) (sep : Char) (tail :
   rw [CstWrapper.I1_generated_word_token word sep tail extra children safe blocked noCrlf]
   rfl
 
-theorem I1_generated_quoted_value (parts : List StringRoundTrip.Part) (suffix : List Char)
+theorem I1_generated_quoted_value [PegModel.PlainQuotes] (parts : List StringRoundTrip.Part) (suffix : List Char)
     (extra : Nat) (children : List Element) :
     let front := '"'::(StringRoundTrip.spell parts ++ ['"'])
     read Generated.pegGrammar "StringLit" (parts.length+7+extra) (front ++ suffix) children =

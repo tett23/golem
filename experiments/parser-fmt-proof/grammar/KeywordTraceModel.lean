@@ -5,9 +5,9 @@ open PegModel CstWrapper
 abbrev Result := Except String (Option (List Char × List Element))
 abbrev Reader := String → List String → List Char → Result
 
-def leaf (grammar : Grammar) (fuel : Nat) (name : String) (args : List String)
+def leaf (grammar : Grammar) (env : Params) (fuel : Nat) (name : String) (args : List String)
     (input : List Char) : Result :=
-  match recognizeEnv grammar [] fuel (.ref name args) input with
+  match recognizeEnv grammar env fuel (.ref name args) input with
   | .error reason => .error reason
   | .ok none => .ok none
   | .ok (some rest) =>
@@ -87,18 +87,19 @@ def bodyEnv (grammar : Grammar) (env : Params) (name : String) (args : List Stri
         else .error "trace argument count"
     else .error "unmodeled parameterized trace rule"
 
-def valueEnv (grammar : Grammar) (fuel : Nat) (args : List String) (input : List Char) : Result :=
+def valueEnv (grammar : Grammar) (env : Params) (fuel : Nat) (args : List String)
+    (input : List Char) : Result :=
   if fuel < 2 then .error "fuel"
-  else bodyEnv grammar [] "ArgValue" args (fun _ => leaf grammar (fuel-2)) input
+  else bodyEnv grammar env "ArgValue" args (fun scope => leaf grammar scope (fuel-2)) input
 
-def value (grammar : Grammar) (fuel : Nat) (input : List Char) : Result :=
-  valueEnv grammar fuel ["True"] input
+def value (grammar : Grammar) (ind fuel : Nat) (input : List Char) : Result :=
+  valueEnv grammar [("ind", ind)] fuel ["True","ind"] input
 
-def keyword (grammar : Grammar) (fuel : Nat) (input : List Char) : Result :=
+def keyword (grammar : Grammar) (ind fuel : Nat) (input : List Char) : Result :=
   if fuel < 2 then .error "fuel"
-  else bodyEnv grammar [] "KeywordArgument" []
-    (fun _ name args source =>
-      if name == "ArgValue" && args == ["True"] then value grammar (fuel-2) source
-      else leaf grammar (fuel-2) name args source) input
+  else bodyEnv grammar [("ind", ind)] "KeywordArgument" ["ind"]
+    (fun scope name args source =>
+      if name == "ArgValue" then valueEnv grammar scope (fuel-2) args source
+      else leaf grammar scope (fuel-2) name args source) input
 
 end KeywordTrace

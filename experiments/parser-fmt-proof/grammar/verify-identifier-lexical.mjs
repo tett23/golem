@@ -51,9 +51,9 @@ export function verifyIdentifierLexical({here,work,lean,growthEnv}) {
     ['leading','continuing','starts','continues']);
   const focusSources={
     PegModel:staged.get('PegModel'),Generated:staged.get('Generated'),
-    PegModelTest:'import PegModel\nnamespace PegModelTest\n'+generic.body+'end PegModelTest\n',
-    CstWrapper:'import Generated\nimport PegModelTest\n'+wrapper.body+'end CstWrapper\n',
-    ExpressionIdentTotal:'import Generated\nimport PegModelTest\nnamespace ExpressionIdentTotal\n'+lexical.body+'end ExpressionIdentTotal\n',
+    PegModelTest:'import PegModel\nvariable [PegModel.ParseEnv]\nnamespace PegModelTest\n'+generic.body+'end PegModelTest\n',
+    CstWrapper:'import Generated\nimport PegModelTest\nvariable [PegModel.ParseEnv]\n'+wrapper.body+'end CstWrapper\n',
+    ExpressionIdentTotal:'import Generated\nimport PegModelTest\nvariable [PegModel.ParseEnv]\nnamespace ExpressionIdentTotal\n'+lexical.body+'end ExpressionIdentTotal\n',
     CharacterClassStar:staged.get('CharacterClassStar')
   };
   const generated=focusSources.Generated;
@@ -81,6 +81,7 @@ export function verifyIdentifierLexical({here,work,lean,growthEnv}) {
     const input=mode==='hyphen-tail'?'a-]':'0]';
     put(dir,'Runtime',`import CstWrapper
 import ExpressionIdentTotal
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   match PegModel.recognizeEnv Generated.pegGrammar [] 20 (.ref "ExprIdent" []) "${input}".toList with
   | .ok (some rest) =>
@@ -97,6 +98,7 @@ import ExpressionIdentTotal
       const bad=mode==='digit-head'?"ExpressionIdentTotal.starts '0' = false":"ExpressionIdentTotal.continues '-' = false";
       put(dir,'Counterexample',`import CstWrapper
 import ExpressionIdentTotal
+attribute [local instance] PegModel.undeclaredEnv
 example : PegModel.recognizeEnv Generated.pegGrammar [] 20 (.ref "ExprIdent" []) "${input}".toList = .ok (some [']']) := by rfl
 example : CstWrapper.consumed "${input}".toList [']'] = "${chars}".toList := by rfl
 example : CstWrapper.consumed "${input}".toList [']'] ≠ [] := by decide

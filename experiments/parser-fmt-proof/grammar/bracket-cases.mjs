@@ -5,6 +5,7 @@ export const expectedBracket=({word,suffix})=>({rest:suffix,cst:[[{name:'Word',t
 export function bracketModelProgram(){
  return `import Lean
 import PosArgDelimited
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 #eval do
   let inputs : List String := [${bracketCases.map(row=>JSON.stringify(row.word+row.suffix)).join(',')}]
@@ -16,7 +17,7 @@ open CstWrapper
     let .ok (some (suffix,[.positional (.word value)])) := ArgumentTrace.lower got
       | throw (IO.userError "missing bracket AST")
     unless suffix == rest do throw (IO.userError "different bracket AST suffix")
-    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] (input.length+14) (.ref "PosArg" ["False"]) input
+    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] (input.length+14) (.ref "PosArg" ["False","0"]) input
     unless (match recognized with | .ok (some r) => r == rest | _ => false) do
       throw (IO.userError "different bracket recognition suffix")
     IO.println (Lean.Json.compress (Lean.Json.mkObj [

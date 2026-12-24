@@ -59,8 +59,8 @@ export function verifyQuoted({ here, work, generated, model, original, lean, gro
   const reversedString = stringLine.replace('(' + body[1] + ' / ' + body[2] + ')*',
     '(' + body[2] + ' / ' + body[1] + ')*');
   const grammarMutants = [
-    ['Value', 'KeywordArgument <- Word Eq ArgValue(True)', 'KeywordArgument <- Word Eq Word', '@inspect path="a\\"b"\n'],
-    ['Name', 'KeywordArgument <- Word Eq ArgValue(True)', 'KeywordArgument <- Ident Eq ArgValue(True)', '@inspect %k="value"\n'],
+    ['Value', 'KeywordArgument <- Word Eq ArgValue(True, ind)', 'KeywordArgument <- Word Eq Word', '@inspect path="a\\"b"\n'],
+    ['Name', 'KeywordArgument <- Word Eq ArgValue(True, ind)', 'KeywordArgument <- Ident Eq ArgValue(True)', '@inspect %k="value"\n'],
     ['EscapeOrder', stringLine, reversedString, '@inspect path="a\\"b"\n'],
   ];
   for (const [name, before, after, sample] of grammarMutants) {
@@ -88,7 +88,7 @@ export function verifyQuoted({ here, work, generated, model, original, lean, gro
       ast = ast.replace('def stringLitEscapeFirst : Bool := true', 'def stringLitEscapeFirst : Bool := false');
     } else {
       ast = ast.split('\n').map(row => row.includes('name := "KeywordArgument"')
-        ? name === 'Value' ? row.replace('.ref "ArgValue" ["True"]', '.ref "Word" []')
+        ? name === 'Value' ? row.replace('.ref "ArgValue" ["True", "ind"]', '.ref "Word" []')
           : row.replace('.ref "Word" []', '.ref "Ident" []') : row).join('\n');
     }
     assert.notEqual(ast, model);

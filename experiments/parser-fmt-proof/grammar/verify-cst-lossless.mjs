@@ -18,12 +18,14 @@ function checker({work,lean,growthEnv}){
 }
 function stage(here,directory,names){mkdirSync(directory,{recursive:true});for(const name of names)copyFileSync(join(here,name+'.lean'),join(directory,name+'.lean'));}
 const suffixRuntime=`import PegModel
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   match PegModel.recognizeEnv (default : PegModel.Grammar) [] 1 (.lit "a" "'a'") "ab".toList with
   | .ok (some rest) => unless rest == ['b'] do throw (IO.userError "different literal suffix")
   | _ => throw (IO.userError "missing literal suffix")
 `;
 const renderRuntime=`import CstRenderModel
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 #eval show IO Unit from do
   let fields := [Element.node "VarExpr" [.token "ExprIdent" "cinder".toList,.token "Dot" ['.'],.token "ExprIdent" "value7".toList]]
@@ -31,6 +33,7 @@ open CstWrapper
 `;
 const esRuntime=`import ExpressionTriviaTraceModel
 import CstRender
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   match ExpressionTriviaTrace.capture 128 "%%a%%%%b%%]".toList with
   | .ok (some (rest,fields)) =>
@@ -85,6 +88,7 @@ function cstFixtureProgram(){
 import VarPathTraceModel
 import ExpressionTriviaTraceModel
 import CstRender
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 private def leaves : List Element → Except String (List (String × String))
   | [] => .ok []

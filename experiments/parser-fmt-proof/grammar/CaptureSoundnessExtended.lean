@@ -14,16 +14,6 @@ private theorem finish_compatible (grammar : Grammar) (name : String) (input : L
   | error _ => trivial
   | ok answer => cases answer <;> exact good
 
-private theorem single_compatible (read : Reader) (name : String) (args : List String)
-    (input : List Char) (raw : ParseResult) (good : Compatible (read name args input) raw) :
-    Compatible (KeywordTrace.sequence read [.ref name args] input) raw := by
-  simp only [KeywordTrace.sequence]
-  cases hit : read name args input with
-  | error _ => trivial
-  | ok answer => cases answer with
-    | none => rw [hit] at good; exact good
-    | some pair => rw [hit] at good; exact good
-
 private theorem keep (step : Option (List Char) → List Expr → ParseResult)
     (alts : List (List Expr)) (rest : List Char)
     (fixed : ∀ item, step (some rest) item = .ok (some rest)) :
@@ -48,16 +38,16 @@ private theorem choice_cons (raw : List Expr → ParseResult) (items : List Expr
       intro item
       rfl
 
-private theorem choices_compatible (read : Reader) (raw : List Expr → ParseResult)
+private theorem choicesEnv_compatible (env : Params) (read : ReaderEnv) (raw : List Expr → ParseResult)
     (alts : List (List Expr)) (input : List Char)
-    (good : ∀ items ∈ alts, Compatible (KeywordTrace.sequence read items input) (raw items)) :
-    Compatible (choices read alts input) (runChoices raw alts) := by
+    (good : ∀ items ∈ alts, Compatible (KeywordTrace.sequenceEnv env read items input) (raw items)) :
+    Compatible (choicesEnv env read alts input) (runChoices raw alts) := by
   induction alts with
   | nil => rfl
   | cons items alts ih =>
     have first := good items (by simp)
-    simp only [choices,choice_cons]
-    cases hit : KeywordTrace.sequence read items input with
+    simp only [choicesEnv,choice_cons]
+    cases hit : KeywordTrace.sequenceEnv env read items input with
     | error _ => trivial
     | ok answer =>
       rw [hit] at first
@@ -67,18 +57,19 @@ private theorem choices_compatible (read : Reader) (raw : List Expr → ParseRes
       | none => exact ih (fun items member => good items (by simp [member]))
       | some pair => rfl
 
-private theorem sequence_compatible (read : Reader) (raw : Expr → List Char → ParseResult)
-    (contract : ∀ name args input, Compatible (read name args input) (raw (.ref name args) input))
-    (items : List Expr) (input : List Char) :
-    Compatible (KeywordTrace.sequence read items input) (UnboundSequenceTotal.follow raw items input) := by
+private theorem sequenceEnv_compatible (env : Params) (read : ReaderEnv) (raw : Expr → List Char → ParseResult)
+    (contract : ∀ name args input, Compatible (read env name args input) (raw (.ref name args) input))
+    (items : List Expr) (unguarded : ∀ expected cond, .semanticPred expected cond ∉ items) (input : List Char) :
+    Compatible (KeywordTrace.sequenceEnv env read items input) (UnboundSequenceTotal.follow raw items input) := by
   induction items generalizing input with
   | nil => rfl
   | cons item items ih =>
     cases item <;> try trivial
+    case semanticPred expected cond => exact False.elim (unguarded expected cond (by simp))
     case ref name args =>
       have first := contract name args input
-      simp only [KeywordTrace.sequence,UnboundSequenceTotal.follow]
-      cases hit : read name args input with
+      simp only [KeywordTrace.sequenceEnv,UnboundSequenceTotal.follow]
+      cases hit : read env name args input with
       | error _ => trivial
       | ok answer =>
         rw [hit] at first
@@ -88,22 +79,23 @@ private theorem sequence_compatible (read : Reader) (raw : Expr → List Char �
         | none => rfl
         | some pair =>
           rcases pair with ⟨after,fields⟩
-          have later := ih after
+          have later := ih (fun expected cond member => unguarded expected cond (by simp [member])) after
           simp only
-          cases tailHit : KeywordTrace.sequence read items after with
+          cases tailHit : KeywordTrace.sequenceEnv env read items after with
           | error _ => trivial
           | ok tailAnswer =>
             rw [tailHit] at later
             cases tailAnswer <;> exact later
 
-private theorem choice_follow_compatible (read : Reader) (raw : Expr → List Char → ParseResult)
-    (contract : ∀ name args input, Compatible (read name args input) (raw (.ref name args) input))
-    (alts : List (List Expr)) (input : List Char) :
-    Compatible (choices read alts input)
+private theorem choice_follow_compatible (env : Params) (read : ReaderEnv) (raw : Expr → List Char → ParseResult)
+    (contract : ∀ name args input, Compatible (read env name args input) (raw (.ref name args) input))
+    (alts : List (List Expr))
+    (unguarded : ∀ items ∈ alts, ∀ expected cond, .semanticPred expected cond ∉ items) (input : List Char) :
+    Compatible (choicesEnv env read alts input)
       (runChoices (fun items => UnboundSequenceTotal.follow raw items input) alts) := by
-  apply choices_compatible
-  intro items _
-  exact sequence_compatible read raw contract items input
+  apply choicesEnv_compatible
+  intro items member
+  exact sequenceEnv_compatible env read raw contract items (unguarded items member) input
 
 private theorem choices_unbound_env (parse : Params → Expr → List Char → ParseResult)
     (bound : Params → Expr → List Char → Except String (Option Nat))
@@ -121,17 +113,9 @@ private theorem choices_unbound_env (parse : Params → Expr → List Char → P
       | some _ => rfl
       | none => exact ih (fun items member => unbound items (by simp [member]))
 
-private theorem choices_unbound (parse : Params → Expr → List Char → ParseResult)
-    (bound : Params → Expr → List Char → Except String (Option Nat))
-    (alts : List (List Expr)) (input : List Char)
-    (unbound : ∀ items ∈ alts, ∀ item ∈ items, ∀ name child, item ≠ .bind (some name) child) :
-    runChoices (fun items => runSequence parse bound [] items input) alts =
-      runChoices (fun items => UnboundSequenceTotal.follow (parse []) items input) alts :=
-  choices_unbound_env parse bound [] alts input unbound
-
-theorem keyword_compatible (fuel : Nat) (input : List Char) :
-    Compatible (keyword Generated.pegGrammar fuel input)
-      (recognizeEnv Generated.pegGrammar [] fuel (.ref "KeywordArgument" []) input) := by
+theorem keyword_compatible (ind fuel : Nat) (input : List Char) :
+    Compatible (keyword Generated.pegGrammar ind fuel input)
+      (recognizeEnv Generated.pegGrammar [("ind", ind)] fuel (.ref "KeywordArgument" ["ind"]) input) := by
   cases fuel with
   | zero => trivial
   | succ fuel => cases fuel with
@@ -141,56 +125,48 @@ theorem keyword_compatible (fuel : Nat) (input : List Char) :
       rw [if_neg (by omega)]
       unfold bodyEnv
       rw [QuotedArgumentRules.keyword_found]
-      have htpl : (QuotedArgumentRules.keywordLayout (QuotedArgumentRules.sourceRule "KeywordArgument")).templateParams = [] := by rfl
-      have hpar : (QuotedArgumentRules.keywordLayout (QuotedArgumentRules.sourceRule "KeywordArgument")).params = [] := by rfl
-      have halts : (QuotedArgumentRules.keywordLayout (QuotedArgumentRules.sourceRule "KeywordArgument")).alts.map (·.items) =
-          [QuotedArgumentRules.keywordItems] := by rfl
-      have hmap : List.mapM (integer []) [] = some ([] : List Nat) := by rfl
-      dsimp only
-      rw [htpl, hpar, halts, hmap]
-      dsimp only [List.isEmpty, ite_true, List.length, beq_self_eq_true, List.zip, List.zipWith]
-      have hch : choicesEnv [] (fun _ name args source =>
-          if name == "ArgValue" && args == ["True"] then value Generated.pegGrammar (Nat.succ (Nat.succ fuel) - 2) source
-          else leaf Generated.pegGrammar (Nat.succ (Nat.succ fuel) - 2) name args source)
-          [QuotedArgumentRules.keywordItems] input =
-          choices (fun name args source =>
-            if name == "ArgValue" && args == ["True"] then value Generated.pegGrammar fuel source
-            else leaf Generated.pegGrammar fuel name args source)
-            [QuotedArgumentRules.keywordItems] input := by rfl
-      rw [hch]
+      change Compatible (finish Generated.pegGrammar "KeywordArgument" input
+        (choicesEnv [("ind", ind)]
+          (fun scope name args source =>
+            if name == "ArgValue" then valueEnv Generated.pegGrammar scope fuel args source
+            else leaf Generated.pegGrammar scope fuel name args source)
+          [QuotedArgumentRules.keywordItems] input)) _
       apply finish_compatible
-      rw [QuotedArgumentRules.keyword_ref _ (fuel+1) _ _ QuotedArgumentRules.keyword_found]
+      rw [QuotedArgumentRules.keyword_ref _ ind (fuel+1) _ _ QuotedArgumentRules.keyword_found]
       unfold recognizeEnv
-      change Compatible (choices _ [QuotedArgumentRules.keywordItems] input)
+      change Compatible _
         (runChoices (fun items => runSequence
           (fun scope item source => recognizeEnv Generated.pegGrammar scope fuel item source)
-          _ [] items input) [QuotedArgumentRules.keywordItems])
-      rw [choices_unbound _ _ _ _ (by
+          _ [("ind", ind)] items input) [QuotedArgumentRules.keywordItems])
+      rw [choices_unbound_env _ _ _ _ _ (by
         intro items member item memberItem name child
         have eq : items = QuotedArgumentRules.keywordItems := by simpa using member
         subst items
         simp only [QuotedArgumentRules.keywordItems,List.mem_cons,List.not_mem_nil,or_false] at memberItem
         rcases memberItem with rfl | rfl | rfl <;> intro h <;> cases h)]
       apply choice_follow_compatible
-      intro name args source
-      split
-      · rename_i selected
-        have both : name = "ArgValue" ∧ args = ["True"] := by
-          simp only [Bool.and_eq_true, beq_iff_eq] at selected
-          exact selected
-        rcases both with ⟨rfl,rfl⟩
-        exact value_compatible fuel source
-      · exact leaf_compatible _ _ _ _ _
+      · intro name args source
+        dsimp only
+        split
+        · rename_i selected
+          have named : name = "ArgValue" := by simpa using selected
+          subst name
+          exact valueEnv_compatible _ fuel args source
+        · exact leaf_compatible _ _ _ _ _ _
+      · intro items member expected cond guarded
+        have eq : items = QuotedArgumentRules.keywordItems := by simpa using member
+        subst items
+        simp [QuotedArgumentRules.keywordItems] at guarded
 
 private def kwargItems : List (List Expr) :=
-  [[.ref "KeywordArgument" []],[.andPred (.lit "**[" "'**['"),.ref "SplatArgument" []]]
-private theorem kwarg_ref (fuel : Nat) (input : List Char) :
-    recognizeEnv Generated.pegGrammar [] (fuel+1) (.ref "KwArg" []) input =
-      recognizeEnv Generated.pegGrammar [] fuel (.choice kwargItems) input := by rfl
+  [[.ref "KeywordArgument" ["ind"]],[.andPred (.lit "**[" "'**['"),.ref "SplatArgument" []]]
+private theorem kwarg_ref (ind fuel : Nat) (input : List Char) :
+    recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel+1) (.ref "KwArg" ["ind"]) input =
+      recognizeEnv Generated.pegGrammar [("ind", ind)] fuel (.choice kwargItems) input := by rfl
 
-theorem kwarg_compatible (fuel : Nat) (input : List Char) :
-    Compatible (KwArgTrace.read Generated.pegGrammar fuel input)
-      (recognizeEnv Generated.pegGrammar [] fuel (.ref "KwArg" []) input) := by
+theorem kwarg_compatible (ind fuel : Nat) (input : List Char) :
+    Compatible (KwArgTrace.read Generated.pegGrammar ind fuel input)
+      (recognizeEnv Generated.pegGrammar [("ind", ind)] fuel (.ref "KwArg" ["ind"]) input) := by
   cases fuel with
   | zero => trivial
   | succ fuel => cases fuel with
@@ -198,17 +174,24 @@ theorem kwarg_compatible (fuel : Nat) (input : List Char) :
     | succ fuel =>
       unfold KwArgTrace.read
       rw [if_neg (by omega)]
-      unfold body
+      unfold bodyEnv
       change Compatible (finish Generated.pegGrammar "KwArg" input
-        (choices _ kwargItems input)) _
+        (choicesEnv [("ind", ind)]
+          (fun scope name args source =>
+            if name == "KeywordArgument" then
+              match args.mapM (integer scope) with
+              | some [inner] => keyword Generated.pegGrammar inner fuel source
+              | _ => .error "opaque trace argument"
+            else leaf Generated.pegGrammar scope fuel name args source)
+          kwargItems input)) _
       apply finish_compatible
-      rw [kwarg_ref (fuel+1) input]
+      rw [kwarg_ref ind (fuel+1) input]
       unfold recognizeEnv
-      change Compatible (choices _ kwargItems input)
+      change Compatible _
         (runChoices (fun items => runSequence
           (fun scope item source => recognizeEnv Generated.pegGrammar scope fuel item source)
-          _ [] items input) kwargItems)
-      rw [choices_unbound _ _ _ _ (by
+          _ [("ind", ind)] items input) kwargItems)
+      rw [choices_unbound_env _ _ _ _ _ (by
         intro items member item memberItem name child
         simp only [kwargItems,List.mem_cons,List.not_mem_nil,or_false] at member
         rcases member with rfl | rfl <;>
@@ -216,13 +199,25 @@ theorem kwarg_compatible (fuel : Nat) (input : List Char) :
         · subst item; intro h; cases h
         · rcases memberItem with rfl | rfl <;> intro h <;> cases h)]
       apply choice_follow_compatible
-      intro name args source
-      split
-      · rename_i selected
-        have both : name = "KeywordArgument" ∧ args = [] := by cases args <;> simpa [List.isEmpty] using selected
-        rcases both with ⟨rfl,rfl⟩
-        exact keyword_compatible fuel source
-      · exact leaf_compatible _ _ _ _ _
+      · intro name args source
+        dsimp only
+        split
+        · rename_i selected
+          have named : name = "KeywordArgument" := by simpa using selected
+          subst name
+          cases bound : args.mapM (integer [("ind", ind)]) with
+          | none => trivial
+          | some values =>
+            match values, bound with
+            | [],_ => trivial
+            | _::_::_,_ => trivial
+            | [inner],bound =>
+              rw [ref_values _ _ [("ind", inner)] args ["ind"] [inner] bound (by rfl)]
+              exact keyword_compatible inner fuel source
+        · exact leaf_compatible _ _ _ _ _ _
+      · intro items member expected cond guarded
+        simp only [kwargItems,List.mem_cons,List.not_mem_nil,or_false] at member
+        rcases member with rfl | rfl <;> simp at guarded
 
 private theorem expressionEnv_compatible (env : Params) (fuel : Nat) (pos : 0 < fuel) (read : ReaderEnv)
     (expr : Expr)
@@ -310,14 +305,14 @@ private theorem pos_choicesEnv (env : Params) (fuel : Nat) (pos : 0 < fuel) (rea
       | none => exact ih (fun items member => contract items (by simp [member]))
       | some pair => rfl
 
-private theorem posarg_ref (fuel : Nat) (input : List Char) :
-    recognizeEnv Generated.pegGrammar [] (fuel+1) (.ref "PosArg" ["False"]) input =
-      recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] fuel (.choice PosArgTrace.branches) input := by
+private theorem posarg_ref (ind fuel : Nat) (input : List Char) :
+    recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel+1) (.ref "PosArg" ["False","ind"]) input =
+      recognizeEnv Generated.pegGrammar [("allowSymbol", 0),("ind", ind)] fuel (.choice PosArgTrace.branches) input := by
   conv => lhs; unfold recognizeEnv; dsimp only; rw [PosArgTrace.posarg_found]
 
-theorem posarg_compatible (fuel : Nat) (input : List Char) :
-    Compatible (PosArgTrace.read Generated.pegGrammar fuel input)
-      (recognizeEnv Generated.pegGrammar [] fuel (.ref "PosArg" ["False"]) input) := by
+theorem posarg_compatible (ind fuel : Nat) (input : List Char) :
+    Compatible (PosArgTrace.read Generated.pegGrammar ind fuel input)
+      (recognizeEnv Generated.pegGrammar [("ind", ind)] fuel (.ref "PosArg" ["False","ind"]) input) := by
   cases fuel with
   | zero => trivial
   | succ fuel => cases fuel with
@@ -326,17 +321,18 @@ theorem posarg_compatible (fuel : Nat) (input : List Char) :
       unfold PosArgTrace.read
       rw [if_neg (by omega),PosArgTrace.posarg_found]
       have htpl : (PosArgTrace.layout PosArgTrace.sourceRule).templateParams = [] := by rfl
-      have hpar : (PosArgTrace.layout PosArgTrace.sourceRule).params = ["allowSymbol"] := by rfl
+      have hpar : (PosArgTrace.layout PosArgTrace.sourceRule).params = ["allowSymbol","ind"] := by rfl
       have halts : (PosArgTrace.layout PosArgTrace.sourceRule).alts.map (·.items) = PosArgTrace.branches := by rfl
-      have hmap : List.mapM (integer []) ["False"] = some [0] := by rfl
+      have hmap : List.mapM (integer [("ind", ind)]) ["False","ind"] = some [0,ind] := by rfl
       dsimp only
       rw [htpl, hpar, halts, hmap]
       dsimp only [List.isEmpty, ite_true, List.length, beq_self_eq_true, List.zip, List.zipWith]
-      rw [posarg_ref (fuel+1) input]
+      rw [posarg_ref ind (fuel+1) input]
       cases fuel with
       | zero =>
+        have refused : predicate [("allowSymbol", 0),("ind", ind)] " allowSymbol " = some false := by rfl
         simp only [PosArgTrace.branches, PosArgTrace.choicesEnv, PosArgTrace.sequenceEnv,
-          PosArgTrace.expressionEnv, leaf, predicate, String.trim, boolAtom, finish]
+          PosArgTrace.expressionEnv, refused, finish]
         change Compatible (Except.error "fuel exhausted") _
         trivial
       | succ fuel =>
@@ -350,43 +346,16 @@ theorem posarg_compatible (fuel : Nat) (input : List Char) :
             simp only [List.mem_cons,List.not_mem_nil,or_false] at memberItem <;>
             rcases memberItem with rfl | rfl | rfl | rfl | rfl <;>
             intro h <;> cases h)]
-        apply pos_choicesEnv [("allowSymbol", 0)] (fuel+1) (Nat.succ_pos _) _ PosArgTrace.branches
+        apply pos_choicesEnv [("allowSymbol", 0),("ind", ind)] (fuel+1) (Nat.succ_pos _) _ PosArgTrace.branches
         intro items member name args source hmem
-        have hArg : ∀ (a : String) (v : Bool),
-            integer [("allowSymbol", 0)] a = some (if v then 1 else 0) →
-            Compatible (ArgumentTrace.read Generated.pegGrammar (fuel+1) source [if v then "True" else "False"])
-              (recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel+1) (.ref "Argument" [a]) source) := by
-          intro a v ha
-          have hvc := CaptureSoundness.argumentEnv_compatible (fuel+1) (if v then "True" else "False") v (by cases v <;> rfl) source
-          have hEq : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel+1) (.ref "Argument" [a]) source =
-              recognizeEnv Generated.pegGrammar [] (fuel+1) (.ref "Argument" [if v then "True" else "False"]) source := by
-            unfold recognizeEnv; dsimp only; rw [ArgumentTrace.argument_found]
-            have hm1 : List.mapM (integer [("allowSymbol", 0)]) [a] = some [if v then 1 else 0] := by
-              simp [List.mapM, List.mapM.loop, ha]
-            have hm2 : List.mapM (integer []) [if v then "True" else "False"] = some [if v then 1 else 0] := by
-              cases v <;> rfl
-            dsimp only [List.length]; rw [hm1, hm2]
-          rw [hEq]; exact hvc
-        have hLeaf : ∀ (r : String),
-            Compatible (leaf Generated.pegGrammar (fuel+1) r [] source)
-              (recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel+1) (.ref r []) source) := by
-          intro r
-          have hL := leaf_compatible Generated.pegGrammar (fuel+1) r [] source
-          have hIndep : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel+1) (.ref r []) source =
-              recognizeEnv Generated.pegGrammar [] (fuel+1) (.ref r []) source := by
-            unfold recognizeEnv; dsimp only
-            cases Generated.pegGrammar.rules.find? (fun rule => rule.name == r) with
-            | none => rfl
-            | some rule => dsimp only; split <;> first | rfl | (split <;> rfl)
-          rw [hIndep]; exact hL
-        have hSpCompat :
+        have spaces :
             Compatible
-              (match recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 1) (.ref "Sp" []) source with
+              (match recognizeEnv Generated.pegGrammar [("allowSymbol", 0),("ind", ind)] (fuel + 1) (.ref "Sp" []) source with
                 | .error reason => .error reason
                 | .ok none => .ok none
                 | .ok (some rest) => if rest == source then .ok (some (rest, [])) else .error "unmodeled non-token capture")
-              (recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 1) (.ref "Sp" []) source) := by
-          cases hsp : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel + 1) (.ref "Sp" []) source with
+              (recognizeEnv Generated.pegGrammar [("allowSymbol", 0),("ind", ind)] (fuel + 1) (.ref "Sp" []) source) := by
+          cases hsp : recognizeEnv Generated.pegGrammar [("allowSymbol", 0),("ind", ind)] (fuel + 1) (.ref "Sp" []) source with
           | error _ => simp [Compatible]
           | ok v => cases v with
             | none => simp [Compatible]
@@ -395,33 +364,33 @@ theorem posarg_compatible (fuel : Nat) (input : List Char) :
         rcases member with rfl | rfl | rfl <;>
           simp [PosArgTrace.noComment, PosArgTrace.noKeyword, PosArgTrace.noDoubleSplat, PosArgTrace.noSplat] at hmem
         · rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-          · simpa using hLeaf "Ws"
-          · simpa using hArg "True" true rfl
+          · exact leaf_compatible _ _ (fuel+1) "Ws" [] source
+          · exact argumentEnv_compatible _ (fuel+1) _ source
         · rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-          · simpa using hSpCompat
-          · simpa using hLeaf "SplatArgument"
+          · exact spaces
+          · exact leaf_compatible _ _ (fuel+1) "SplatArgument" [] source
         · rcases hmem with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-          · simpa using hSpCompat
-          · simpa using hArg "False" false rfl
+          · exact spaces
+          · exact argumentEnv_compatible _ (fuel+1) _ source
 
-theorem I1_keyword (fuel : Nat) (input rest : List Char) (fields : List Element)
-    (hit : keyword Generated.pegGrammar fuel input = .ok (some (rest,fields))) :
-    recognizeEnv Generated.pegGrammar [] fuel (.ref "KeywordArgument" []) input = .ok (some rest) := by
-  have all := keyword_compatible fuel input
+theorem I1_keyword (ind fuel : Nat) (input rest : List Char) (fields : List Element)
+    (hit : keyword Generated.pegGrammar ind fuel input = .ok (some (rest,fields))) :
+    recognizeEnv Generated.pegGrammar [("ind", ind)] fuel (.ref "KeywordArgument" ["ind"]) input = .ok (some rest) := by
+  have all := keyword_compatible ind fuel input
   rw [hit] at all
   exact all
 
-theorem I1_kwarg (fuel : Nat) (input rest : List Char) (fields : List Element)
-    (hit : KwArgTrace.read Generated.pegGrammar fuel input = .ok (some (rest,fields))) :
-    recognizeEnv Generated.pegGrammar [] fuel (.ref "KwArg" []) input = .ok (some rest) := by
-  have all := kwarg_compatible fuel input
+theorem I1_kwarg (ind fuel : Nat) (input rest : List Char) (fields : List Element)
+    (hit : KwArgTrace.read Generated.pegGrammar ind fuel input = .ok (some (rest,fields))) :
+    recognizeEnv Generated.pegGrammar [("ind", ind)] fuel (.ref "KwArg" ["ind"]) input = .ok (some rest) := by
+  have all := kwarg_compatible ind fuel input
   rw [hit] at all
   exact all
 
-theorem I1_posarg (fuel : Nat) (input rest : List Char) (fields : List Element)
-    (hit : PosArgTrace.read Generated.pegGrammar fuel input = .ok (some (rest,fields))) :
-    recognizeEnv Generated.pegGrammar [] fuel (.ref "PosArg" ["False"]) input = .ok (some rest) := by
-  have all := posarg_compatible fuel input
+theorem I1_posarg (ind fuel : Nat) (input rest : List Char) (fields : List Element)
+    (hit : PosArgTrace.read Generated.pegGrammar ind fuel input = .ok (some (rest,fields))) :
+    recognizeEnv Generated.pegGrammar [("ind", ind)] fuel (.ref "PosArg" ["False","ind"]) input = .ok (some rest) := by
+  have all := posarg_compatible ind fuel input
   rw [hit] at all
   exact all
 #print axioms I1_keyword

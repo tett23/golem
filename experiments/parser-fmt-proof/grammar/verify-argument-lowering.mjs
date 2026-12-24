@@ -20,12 +20,13 @@ export function verifyArgumentLowering({here,work,lean,growthEnv}){
  const pure=original.slice(0,end)+'\nend ArgumentTrace\n';
  const model=readFileSync(join(here,'ArgumentTraceModel.lean'),'utf8');
  const shape=readFileSync(join(here,'ArgumentLoweringShape.lean'),'utf8');
- const dropped=model.replace('else KeywordTrace.bodyEnv grammar [] "Argument" args','else (KeywordTrace.bodyEnv grammar [] "Argument" args').replace('source) input','source) input).map (fun answer => answer.map fun (rest,_) => (rest,[]))');assert.notEqual(dropped,model);
+ const dropped=model.replace('else KeywordTrace.bodyEnv grammar env "Argument" args','else (KeywordTrace.bodyEnv grammar env "Argument" args').replace('source) input','source) input).map (fun answer => answer.map fun (rest,_) => (rest,[]))');assert.notEqual(dropped,model);
  const lowerDrop=pure.replace('(rest,arguments children)','(rest,[])');assert.notEqual(lowerDrop,pure);
  const valueEmpty=pure.replace('(rest,arguments children)','(rest,[Argument.positional (.word [])])');assert.notEqual(valueEmpty,pure);
  const runtime=`import ArgumentTrace
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
-  let result := ArgumentTrace.read Generated.pegGrammar 512 "cinder]".toList
+  let result := ArgumentTrace.read Generated.pegGrammar 0 512 "cinder]".toList
   let .ok (some (_, [.node "Argument" [.token "Word" chars]])) := result
     | throw (IO.userError "missing positional capture shape")
   unless chars == "cinder".toList do throw (IO.userError "wrong positional captured characters")

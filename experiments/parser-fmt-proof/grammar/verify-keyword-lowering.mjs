@@ -20,17 +20,18 @@ export function verifyKeywordLowering({here,work,lean,growthEnv}){
  const declarations=[...original.matchAll(/^(?:private )?(?:def|abbrev|inductive|theorem|#print|end)\b/gm)];
  const definitions=declarations.map((match,index)=>original.slice(match.index,declarations[index+1]?.index??original.length)).filter(text=>text.startsWith('def '));
  assert.equal(definitions.length,5);
- const pure='import KeywordTraceModel\nnamespace KeywordTrace\nopen PegModel CstWrapper\n'+definitions.join('')+'end KeywordTrace\n';
+ const pure='import KeywordTraceModel\nvariable [PegModel.ParseEnv]\nnamespace KeywordTrace\nopen PegModel CstWrapper\n'+definitions.join('')+'end KeywordTrace\n';
  const argument=readFileSync(join(here,'ArgumentTrace.lean'),'utf8');const end=argument.indexOf('theorem I1_quoted_capture');assert.ok(end>=0);
  const argumentPure=argument.slice(0,end)+'end ArgumentTrace\n';
  const proof=readFileSync(join(here,'KeywordLoweringShape.lean'),'utf8');
  const start=keyword.indexOf('def keyword');assert.ok(start>=0);
- const dropped=keyword.slice(0,start)+keyword.slice(start).replace('else bodyEnv grammar [] "KeywordArgument" []','else (bodyEnv grammar [] "KeywordArgument" []').replace('source) input','source) input).map (fun answer => answer.map fun (rest,_) => (rest,[]))');assert.notEqual(dropped,keyword);
+ const dropped=keyword.slice(0,start)+keyword.slice(start).replace('else bodyEnv grammar [("ind", ind)] "KeywordArgument" ["ind"]','else (bodyEnv grammar [("ind", ind)] "KeywordArgument" ["ind"]').replace('source) input','source) input).map (fun answer => answer.map fun (rest,_) => (rest,[]))');assert.notEqual(dropped,keyword);
  const nameEmpty=pure.replace('(rest,TokenLowering.arguments children)','(rest,(TokenLowering.arguments children).map fun (_,value) => ([],value))');assert.notEqual(nameEmpty,pure);
  const valueEmpty=pure.replace('(rest,TokenLowering.arguments children)','(rest,(TokenLowering.arguments children).map fun (name,_) => (name,QuotedKeywords.Value.word []))');assert.notEqual(valueEmpty,pure);
  const runtime=`import KeywordTrace
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
-  let got := KeywordTrace.keyword Generated.pegGrammar 512 "key=cinder]".toList
+  let got := KeywordTrace.keyword Generated.pegGrammar 0 512 "key=cinder]".toList
   let .ok (some (_, [.node "KeywordArgument" [.token "Word" name,.token "Eq" _,.token "Word" chars]])) := got
     | throw (IO.userError "missing keyword capture shape")
   let .ok (some (_,[(outName,QuotedKeywords.Value.word value)])) := KeywordTrace.lower got

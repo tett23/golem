@@ -3,6 +3,7 @@ export const expectedEof=word=>({rest:'',cst:[[{name:'Word',text:word}]],ast:[{a
 export function eofModelProgram(){
  return `import Lean
 import PosArgEof
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 #eval do
   let inputs : List String := [${eofWords.map(word=>JSON.stringify(word)).join(',')}]
@@ -15,7 +16,7 @@ open CstWrapper
       | throw (IO.userError s!"missing EOF capture {repr got}")
     let .ok (some ([],[.positional (.word value)])) := ArgumentTrace.lower got
       | throw (IO.userError "missing EOF AST")
-    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] (input.length+14) (.ref "PosArg" ["False"]) input
+    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] (input.length+14) (.ref "PosArg" ["False","0"]) input
     unless (match recognized with | .ok (some []) => true | _ => false) do
       throw (IO.userError "different EOF recognition suffix")
     IO.println (Lean.Json.compress (Lean.Json.mkObj [

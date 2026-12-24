@@ -535,11 +535,11 @@ try {
     assert.match(parsed.stderr, /^\d+:\d+: expected /m);
   }
   const blockLeafMutations = [
-    ['ParaBlockGuard', 'Paragraph <- Ind(ind) ![ \\t] !BlockStart', 'Paragraph <- Ind(ind) ![ \\t]', 'Paragraph'],
-    ['ParaInlinePlus', 'Paragraph <- Ind(ind) ![ \\t] !BlockStart Inline(ind)+', 'Paragraph <- Ind(ind) ![ \\t] !BlockStart Inline(ind)*', 'Paragraph'],
+    ['ParaBlockGuard', 'Paragraph <- Ind(ind) ![ \\t] !BlockStart(ind)', 'Paragraph <- Ind(ind) ![ \\t]', 'Paragraph'],
+    ['ParaInlinePlus', 'Paragraph <- Ind(ind) ![ \\t] !BlockStart(ind) Inline(ind)+', 'Paragraph <- Ind(ind) ![ \\t] !BlockStart(ind) Inline(ind)*', 'Paragraph'],
     ['ParaIndentGuard', 'Paragraph <- Ind(ind) ![ \\t]', 'Paragraph <- Ind(ind)', 'Paragraph'],
-    ['TermPlus', 'DefTerm <- Ind(ind) TermMark Ws HeadInline(col ind + 2)+', 'DefTerm <- Ind(ind) TermMark Ws HeadInline(col ind + 2)*', 'DefTerm'],
-    ['TermIndent', 'DefTerm <- Ind(ind) TermMark Ws HeadInline(col ind + 2)+', 'DefTerm <- Ind(ind) TermMark Ws HeadInline(ind)+', 'DefTerm'],
+    ['TermPlus', 'DefTerm <- Ind(ind) TermMark Ws HeadInline(deeper ind)+', 'DefTerm <- Ind(ind) TermMark Ws HeadInline(deeper ind)*', 'DefTerm'],
+    ['TermIndent', 'DefTerm <- Ind(ind) TermMark Ws HeadInline(deeper ind)+', 'DefTerm <- Ind(ind) TermMark Ws HeadInline(ind)+', 'DefTerm'],
     ['TermWs', 'DefTerm <- Ind(ind) TermMark Ws', 'DefTerm <- Ind(ind) TermMark Ws?', 'DefTerm'],
     ['CodeClosingGuard', '(!CodeClose(ind) CodeLine)*', '(CodeLine)*', 'CodeBlock'],
     ['CodeNeedLine', '(!CodeClose(ind) CodeLine)*', '(!CodeClose(ind) CodeLine)+', 'CodeBlock'],
@@ -555,16 +555,16 @@ try {
     assert.match(rejected.stderr, new RegExp(`^unsupported ${rule} choice `, 'm'),
       `root ADR 0351 I1/I2: ${name} must invalidate the block composition proof`);
   }
-  const listItemShape = 'ListItem <- Ind(ind) ListMark(ordered) Ws Inline(col ind + 2)+ (Nl / !.) ItemTail(col ind + 2)';
+  const listItemShape = 'ListItem <- Ind(ind) ListMark(ordered) Ws Inline(deeper ind)+ (Nl / !.) ItemTail(deeper ind)';
   const divShape = 'Div <- Ind(ind) DivMark Sp (Nl / !.) DivBlocks(fenced ind) (BlankLines? Ind(ind) DivMark Sp (Nl / !.) / DivEnd(ind))';
-  const divEndShape = String.raw`DivEnd <- &(BlankLines? (!. / !(Ind(ind) ![ \t])))`;
+  const divEndShape = String.raw`DivEnd <- &(BlankLines? (!. / !(Ind(ind) !Deeper(ind))))`;
   const blockRemainderMutations = [
-    ['InlineStar', 'ListItem', listItemShape, listItemShape.replace('Inline(col ind + 2)+', 'Inline(col ind + 2)*')],
+    ['InlineStar', 'ListItem', listItemShape, listItemShape.replace('Inline(deeper ind)+', 'Inline(deeper ind)*')],
     ['OptionalSpace', 'ListItem', listItemShape, listItemShape.replace(' Ws ', ' Sp ')],
     ['WrongOrder', 'ListItem', listItemShape, listItemShape.replace('ListMark(ordered)', 'ListMark(0)')],
-    ['InlineIndent', 'ListItem', listItemShape, listItemShape.replace('Inline(col ind + 2)', 'Inline(col ind + 3)')],
+    ['InlineIndent', 'ListItem', listItemShape, listItemShape.replace('Inline(deeper ind)', 'Inline(col ind + 3)')],
     ['ItemNewline', 'ListItem', listItemShape, listItemShape.replace('(Nl / !.)', 'Nl')],
-    ['TailIndent', 'ListItem', listItemShape, listItemShape.replace('ItemTail(col ind + 2)', 'ItemTail(ind)')],
+    ['TailIndent', 'ListItem', listItemShape, listItemShape.replace('ItemTail(deeper ind)', 'ItemTail(ind)')],
     ['DivOpenIndent', 'Div', divShape, divShape.replace('Ind(ind)', 'Ind(col ind + 1)')],
     ['DivCloseRequired', 'Div', divShape, divShape.replace(' / DivEnd(ind)', ' / DivEnd(ind) &{ False }')],
     ['DivNewline', 'Div', divShape, divShape.replaceAll('(Nl / !.)', 'Nl')],
@@ -607,16 +607,16 @@ try {
       assert.equal([...parsed.stdout.matchAll(new RegExp(`^ +${kind}@`, 'gm'))].length, count);
     }
   }
-  const commandShape = String.raw`CommandBody <-&(Ind(col ind + 2) ![ \t] !BlankLine .) Blocks(col ind + 2)`;
+  const commandShape = String.raw`CommandBody <-&(Ind(deeper ind) !Deeper(ind) !BlankLine .) Blocks(deeper ind)`;
   const groupShape = String.raw`GroupBody <- Div(ind) { () }
-           / &(Ind(ind) !BlockCommandStart !DivLine ![ \t] !BlankLine) AttributedBlock(ind) { () }`;
-  const reversedGroup = String.raw`GroupBody <- &(Ind(ind) !BlockCommandStart !DivLine ![ \t] !BlankLine) AttributedBlock(ind) { () }
+           / &(Ind(ind) !BlockCommandStart !DivLine !Deeper(ind) !BlankLine) AttributedBlock(ind) { () }`;
+  const reversedGroup = String.raw`GroupBody <- &(Ind(ind) !BlockCommandStart !DivLine !Deeper(ind) !BlankLine) AttributedBlock(ind) { () }
            / Div(ind) { () }`;
   const bodyDispatchMutations = [
     ['CommandGuard', 'CommandBody', commandShape, commandShape.replace('&(', '!(')],
-    ['CommandIndent', 'CommandBody', commandShape, commandShape.replaceAll('col ind + 2', 'col ind + 3')],
-    ['CommandSingle', 'CommandBody', commandShape, commandShape.replace('Blocks(col ind + 2)', 'Block(col ind + 2)')],
-    ['CommandSpace', 'CommandBody', commandShape, commandShape.replace(String.raw`![ \t] `, '')],
+    ['CommandIndent', 'CommandBody', commandShape, commandShape.replaceAll('deeper ind', 'col ind + 3')],
+    ['CommandSingle', 'CommandBody', commandShape, commandShape.replace('Blocks(deeper ind)', 'Block(deeper ind)')],
+    ['CommandSpace', 'CommandBody', commandShape, commandShape.replace('!Deeper(ind) ', '')],
     ['CommandBlank', 'CommandBody', commandShape, commandShape.replace('!BlankLine ', '')],
     ['GroupOrder', 'GroupBody', groupShape, reversedGroup],
     ['GroupOrderWithoutFenceGuard', 'GroupBody', groupShape, reversedGroup.replace(' !DivLine ', ' ')],
@@ -658,13 +658,13 @@ try {
       assert.equal([...parsed.stdout.matchAll(new RegExp(`^ +(?:[a-z]+: )?${kind}@`, 'gm'))].length, count);
     }
   }
-  const fileShape = 'File <- BlankLines? (&. Blocks(0) BlankLines?)?';
+  const fileShape = 'File <- BlankLines? (&. Blocks(declared _env) BlankLines?)?';
   const fileMutations = [
     ['LeadingRequired', fileShape.replace('BlankLines?', 'BlankLines')],
     ['BodyRequired', fileShape.replace('BlankLines?)?', 'BlankLines?)')],
     ['GuardReverse', fileShape.replace('&.', '!.')],
-    ['IndentChanged', fileShape.replace('Blocks(0)', 'Blocks(1)')],
-    ['TrailingRequired', fileShape.replace('Blocks(0) BlankLines?', 'Blocks(0) BlankLines')],
+    ['IndentChanged', fileShape.replace('Blocks(declared _env)', 'Blocks(1)')],
+    ['TrailingRequired', fileShape.replace('Blocks(declared _env) BlankLines?', 'Blocks(declared _env) BlankLines')],
   ];
   for (const [name, changed] of fileMutations) {
     assert.ok(original.includes(fileShape));
@@ -693,8 +693,8 @@ try {
   }
   const blockSequenceShapes = [
     ['Blocks', 'Block(ind) (BlankLines? &(Ind(ind) !BlankLine .) Block(ind))*'],
-    ['ItemTail', '(BlankLines? &(Ind(ind) ![ \\t] !BlankLine .) Block(ind))*'],
-    ['DivBlocks', '(BlankLines? !(Ind(ind) DivLine) &(Ind(ind) ![ \\t] !BlankLine .) Block(ind))*'],
+    ['ItemTail', '(BlankLines? &(Ind(ind) !Deeper(ind) !BlankLine .) Block(ind))*'],
+    ['DivBlocks', '(BlankLines? !(Ind(ind) DivLine) &(Ind(ind) !Deeper(ind) !BlankLine .) Block(ind))*'],
   ];
   const blockSequenceMutations = [];
   for (const [rule, shape] of blockSequenceShapes) {
@@ -809,7 +809,7 @@ try {
   const definitionShapes = [
     ['DefList', "DefGroup(ind) (BlankLines? &(Ind(ind) '=' [ \\t]) DefGroup(ind))*"],
     ['DefGroup', 'DefTerm(ind)+ DefBody(ind) (BlankLines? DefNew(ind) DefBody(ind))*'],
-    ['DefBody', '&(Ind(col ind + 2) ![ \\t] !BlankLine .) Block(col ind + 2) (BlankLines? &(Ind(col ind + 2) ![ \\t] !BlankLine .) Block(col ind + 2))*'],
+    ['DefBody', '&(Ind(deeper ind) !Deeper(ind) !BlankLine .) Block(deeper ind) (BlankLines? &(Ind(deeper ind) !Deeper(ind) !BlankLine .) Block(deeper ind))*'],
   ];
   const definitionMutations = [];
   for (const [rule, shape] of definitionShapes) {
@@ -827,8 +827,8 @@ try {
     ] : [
       ['NeedsMore', shape.replace(')*', ')+')],
       ['GuardNegative', shape.replace('&(', '!(')],
-      ['IndentMismatch', shape.replace('col ind + 2', 'col ind + 1')],
-      ['RepeatedBlock', shape.replace(/Block\(col ind \+ 2\)\)\*$/, 'Paragraph(col ind + 2))*')],
+      ['IndentMismatch', shape.replace('deeper ind', 'col ind + 1')],
+      ['RepeatedBlock', shape.replace(/Block\(deeper ind\)\)\*$/, 'Paragraph(deeper ind))*')],
     ];
     for (const [name, changedShape] of changes) {
       const after = `${rule} <- ${changedShape}`;
@@ -889,13 +889,13 @@ try {
   }
   const argumentMutations = [
     ['PosSplatGuard', "        / Sp !'%%' !(Word Eq) !'**[' SplatArgument { () }", "        / Sp !'%%' !(Word Eq) SplatArgument { () }", 'PosArg'],
-    ['PosKeywordGuard', "/ Sp !'%%' !(Word Eq) !Splat Argument(False)", "/ Sp !'%%' !Splat Argument(False)", 'PosArg'],
+    ['PosKeywordGuard', "/ Sp !'%%' !(Word Eq) !Splat Argument(False, ind)", "/ Sp !'%%' !Splat Argument(False, ind)", 'PosArg'],
     ['ArgsNeedComment', 'Arguments <- (Sp ArgComment)*', 'Arguments <- (Sp ArgComment)+', 'Arguments'],
-    ['ArgsPosNoComments', '(PosArg(allowSymbol) (Sp ArgComment)*)*', '(PosArg(allowSymbol))*', 'Arguments'],
-    ['ArgsKwNoComments', '(Sp KwArg (Sp ArgComment)*)*', '(Sp KwArg)*', 'Arguments'],
-    ['ArgsAllowTailPos', '(Sp KwArg (Sp ArgComment)*)* (!PosArg(allowSymbol))^arg_order', '(Sp KwArg (Sp ArgComment)*)* (PosArg(allowSymbol))* (!PosArg(allowSymbol))^arg_order', 'Arguments'],
-    ['InlineProseZero', 'InlineCommand <- LBr symbols:SymbolCommand Ident Arguments(symbols) ProseSlots(ind)?', 'InlineCommand <- LBr symbols:SymbolCommand Ident Arguments(symbols) ProseSlots(0)?', 'InlineCommand'],
-    ['InlineNoCloseSpace', 'ProseSlots(ind)? (Sp RBr)^close', 'ProseSlots(ind)? (RBr)^close', 'InlineCommand'],
+    ['ArgsPosNoComments', '(PosArg(allowSymbol, ind) (Sp ArgComment)*)*', '(PosArg(allowSymbol, ind))*', 'Arguments'],
+    ['ArgsKwNoComments', '(Sp KwArg(ind) (Sp ArgComment)*)*', '(Sp KwArg(ind))*', 'Arguments'],
+    ['ArgsAllowTailPos', '(Sp KwArg(ind) (Sp ArgComment)*)* (!PosArg(allowSymbol, ind))^arg_order', '(Sp KwArg(ind) (Sp ArgComment)*)* (PosArg(allowSymbol, ind))* (!PosArg(allowSymbol, ind))^arg_order', 'Arguments'],
+    ['InlineProseZero', 'ProseSlots(if code then undelimited ind else ind)?', 'ProseSlots(0)?', 'NamedCommand'],
+    ['InlineNoCloseSpace', 'ProseSlots(if code then undelimited ind else ind)? (Sp RBr)^close', 'ProseSlots(if code then undelimited ind else ind)? (RBr)^close', 'NamedCommand'],
     ['ArgCommentOrder', 'ArgComment <- ProofComment { () } / Comment { () }', 'ArgComment <- Comment { () } / ProofComment { () }', 'Arguments'],
     ['ArgEqDependency', "Eq <- '='", "Eq <- '=='", 'Arguments'],
   ];
@@ -1185,16 +1185,16 @@ try {
       assert.equal(parsed.stdout.trim(), String(count), 'the native length-cs action retains the number of cells');
     }
   }
-  const tableRowShape = 'TableRow <- Ind(ind) cs:TableCellAndPipe+ Pipe Sp RowBreak? { length cs }';
+  const tableRowShape = 'TableRow <- Ind(ind) cs:TableCellAndPipe(delimiters ind)+ Pipe Sp RowBreak? { length cs }';
   assert.ok(original.includes(tableRowShape));
   const tableRowMutations = [
-    ['AllowEmpty', 'TableRow <- Ind(ind) cs:TableCellAndPipe* Pipe Sp RowBreak? { length cs }', '|', '0'],
-    ['Indent', 'TableRow <- Ind(ind + 1) cs:TableCellAndPipe+ Pipe Sp RowBreak? { length cs }', '|a|', null],
-    ['Cells', 'TableRow <- Ind(ind) cs:(TableCellAndPipe / Pipe)+ Pipe Sp RowBreak? { length cs }', '|a|', null],
-    ['Closing', 'TableRow <- Ind(ind) cs:TableCellAndPipe+ Ws Sp RowBreak? { length cs }', '|a|', null],
-    ['Space', 'TableRow <- Ind(ind) cs:TableCellAndPipe+ Pipe Ws RowBreak? { length cs }', '|a|', null],
-    ['Break', 'TableRow <- Ind(ind) cs:TableCellAndPipe+ Pipe Sp RowBreak { length cs }', '|a|', null],
-    ['Count', 'TableRow <- Ind(ind) cs:TableCellAndPipe+ Pipe Sp RowBreak? { 0 }', '|a|b|', '0'],
+    ['AllowEmpty', 'TableRow <- Ind(ind) cs:TableCellAndPipe(delimiters ind)* Pipe Sp RowBreak? { length cs }', '|', '0'],
+    ['Indent', 'TableRow <- Ind(ind + 1) cs:TableCellAndPipe(delimiters ind)+ Pipe Sp RowBreak? { length cs }', '|a|', null],
+    ['Cells', 'TableRow <- Ind(ind) cs:(TableCellAndPipe(delimiters ind) / Pipe)+ Pipe Sp RowBreak? { length cs }', '|a|', null],
+    ['Closing', 'TableRow <- Ind(ind) cs:TableCellAndPipe(delimiters ind)+ Ws Sp RowBreak? { length cs }', '|a|', null],
+    ['Space', 'TableRow <- Ind(ind) cs:TableCellAndPipe(delimiters ind)+ Pipe Ws RowBreak? { length cs }', '|a|', null],
+    ['Break', 'TableRow <- Ind(ind) cs:TableCellAndPipe(delimiters ind)+ Pipe Sp RowBreak { length cs }', '|a|', null],
+    ['Count', 'TableRow <- Ind(ind) cs:TableCellAndPipe(delimiters ind)+ Pipe Sp RowBreak? { 0 }', '|a|b|', '0'],
   ];
   for (const [name, replacement, sample, count] of tableRowMutations) {
     const grammar = join(work, `ChangedTableRow${name}.hpeg`);
@@ -1238,7 +1238,7 @@ try {
     }
   }
   const commandFirst = 'BlockCommand <- Ind(ind) At SetIdent Ws SetName Sp Eq ExprBody (Nl / !.) { False }';
-  const commandSecond = '              / Ind(ind) At symbols:BlockSymbolCommand Ident Arguments(symbols) (Sp Colon BlockProse(ind))? Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }';
+  const commandSecond = '              / Ind(ind) At symbols:BlockSymbolCommand Ident Arguments(symbols, delimiters ind) (Sp Colon BlockProse(ind))? Sp (Nl / !.) b:CommandBody(ind)? { maybe False (const True) b }';
   assert.ok(original.includes(commandFirst) && original.includes(commandSecond));
   const commandRecognitionMutations = [
     ['Indent', commandSecond.replace('Ind(ind)', 'Ind(ind + 1)'), '@style body align=center\n'],
@@ -1389,9 +1389,9 @@ try {
     ['VarComma', 'VarExpr <- !Keyword ExprIdent (ES Dot ES ExprIdent)*', 'VarExpr <- !Keyword ExprIdent (ES Comma ES ExprIdent)*', 'VarExpr'],
     ['SlotsNeedMore', 'ProseSlot(ind) (Sp Pipe Sp ProseSlot(ind))*', 'ProseSlot(ind) (Sp Pipe Sp ProseSlot(ind))+', 'ProseSlots'],
     ['SlotsColon', 'ProseSlot(ind) (Sp Pipe Sp ProseSlot(ind))*', 'ProseSlot(ind) (Sp Colon Sp ProseSlot(ind))*', 'ProseSlots'],
-    ['ContinuationBlank', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart', '&{ not (inQuote ind || inProse ind) } Nl Ind(ind) !BlockStart', 'LineContinuation'],
-    ['ContinuationBlock', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind)', 'LineContinuation'],
-    ['ContinuationIndent', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(0) !BlockStart', 'LineContinuation'],
+    ['ContinuationBlank', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart(ind)', '&{ not (inQuote ind || inProse ind) } Nl Ind(ind) !BlockStart(ind)', 'LineContinuation'],
+    ['ContinuationBlock', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart(ind)', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind)', 'LineContinuation'],
+    ['ContinuationIndent', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(ind) !BlockStart(ind)', '&{ not (inQuote ind || inProse ind) } Nl !BlankLine Ind(0) !BlockStart(ind)', 'LineContinuation'],
     ['VarDotDependency', "Dot <- '.'", "Dot <- ','", 'VarExpr'],
     ['SlotsBodyDependency', 'ProseSlot <- SlotInline(ind)*', 'ProseSlot <- SlotInline(ind)+', 'ProseSlots'],
     ['ContinuationMarkerDependency', "/ '@!' { () }", "/ '@?' { () }", 'LineContinuation'],
@@ -1399,7 +1399,7 @@ try {
     ['SeparatorLineEnd', "SeparatorLine <- Ind(ind) '---' EOL", "SeparatorLine <- Ind(ind) '---' Sp", 'SeparatorLine'],
     // root ADR 0459: the ::: guard of a continuation, the ::: line and the
     // helpers that give the indentation parameter its fence bit
-    ['ContinuationFence', '!BlockStart !(&{ inFence ind } DivLine)', '!BlockStart', 'LineContinuation'],
+    ['ContinuationFence', '!BlockStart(ind) !(&{ inFence ind } DivLine)', '!BlockStart(ind)', 'LineContinuation'],
     ['ContinuationFenceAlways', '!(&{ inFence ind } DivLine)', '!(DivLine)', 'LineContinuation'],
     ['DivLineEnd', "DivLine <- ':::' Sp (Nl / !.)", "DivLine <- ':::' (Nl / !.)", 'DivLine'],
     ['ContinuationDivLineDependency', "DivLine <- ':::' Sp (Nl / !.)", "DivLine <- '::' Sp (Nl / !.)", 'LineContinuation'],
@@ -2011,6 +2011,7 @@ try {
   const fixtureItems = recoveryModelCases.map(([rule, sample, suffix]) =>
     `(${JSON.stringify(rule)}, ${JSON.stringify(sample)}, ${suffix === null ? 'none' : 'some ' + JSON.stringify(suffix)})`).join(',\n    ');
   writeFileSync(recoveryFixtureSource, `import PegModelTest
+attribute [local instance] PegModel.undeclaredEnv
 open PegModel
 #eval do
   let fixtures : List (String × String × Option String) := [${fixtureItems}]
@@ -2048,7 +2049,7 @@ open PegModel
   }
   for (const [rule, before, after] of [
     ['TableRow', '.plus', '.star'], ['TableRow', '.ref "Ind" ["ind"]', '.ref "Ind" ["col ind + 1"]'],
-    ['TableRow', '.ref "Pipe" []', '.ref "Sp" []'], ['TableRow', '.ref "TableCellAndPipe" []', '.ref "Pipe" []'],
+    ['TableRow', '.ref "Pipe" []', '.ref "Sp" []'], ['TableRow', '.ref "TableCellAndPipe" ["delimiters ind"]', '.ref "Pipe" []'],
     ['TableRow', 'length cs', '0'], ['BlockCommand', '.ref "SetIdent" []', '.ref "Ident" []'],
     ['BlockCommand', '.ref "Ws" []', '.ref "Sp" []'], ['BlockCommand', '.ref "ExprBody" []', '.ref "Number" []'],
     ['BlockCommand', null, null], ['BlockCommand', '.opt (.ref "CommandBody" ["ind"])', '.star (.ref "CommandBody" ["ind"])'],
@@ -2094,6 +2095,7 @@ open PegModel
   const captureFixtureItems = captureFixtureCases.map(([rule, ind, source, suffix, error]) =>
     `(${JSON.stringify(rule)}, ${ind}, ${JSON.stringify(source)}, ${suffix === null ? 'none' : 'some ' + JSON.stringify(suffix)}, ${error === null ? 'none' : 'some ' + JSON.stringify(error)})`).join(',\n    ');
   writeFileSync(captureFixtureSource, `import PegModelTest
+attribute [local instance] PegModel.undeclaredEnv
 open PegModel
 #eval do
   let fixtures : List (String × Nat × String × Option String × Option String) := [${captureFixtureItems}]
@@ -2175,6 +2177,7 @@ open PegModel
   const tableFixtureItems = tableCompositionCases.map(([, rule, h, source, accepted, error]) =>
     `(${JSON.stringify(rule)}, ${h}, ${JSON.stringify(source)}, ${accepted}, ${error === null ? 'none' : 'some ' + JSON.stringify(error)})`).join(',\n    ');
   writeFileSync(tableFixtureSource, `import PegModelTest
+attribute [local instance] PegModel.undeclaredEnv
 open PegModel
 #eval do
   let fixtures : List (String × Nat × String × Bool × Option String) := [${tableFixtureItems}]
@@ -2231,7 +2234,7 @@ open PegModel
   execFileSync(lean, ['-o', join(work, 'Generated.olean'), generated], growthEnv);
   const wholeFixtureSource = join(work, 'WholeParserCorpus.lean');
   const wholeFixtureItems = parserCases.map(([source]) => JSON.stringify(source)).join(',\n');
-  writeFileSync(wholeFixtureSource, 'import Generated\nopen PegModel\n#eval do\n' +
+  writeFileSync(wholeFixtureSource, 'import Generated\nattribute [local instance] PegModel.undeclaredEnv\nopen PegModel\n#eval do\n' +
     '  let sources : List String := [' + wholeFixtureItems + ']\n' +
     '  for source in sources do\n' +
     '    let got := recognizeStart Generated.pegGrammar 512 source.toList\n' +
@@ -2244,7 +2247,7 @@ open PegModel
   const groupFixtureSource = join(work, 'GroupNativeFixtures.lean');
   const groupFixtureItems = groupCases.map(([source, ind, , suffix]) =>
     '(' + JSON.stringify(source) + ', ' + ind + ', ' + (suffix === null ? 'none' : 'some ' + JSON.stringify(suffix)) + ')').join(',\n');
-  writeFileSync(groupFixtureSource, 'import BlockGroupCompositionTotal\nopen PegModel\n#eval do\n' +
+  writeFileSync(groupFixtureSource, 'import BlockGroupCompositionTotal\nattribute [local instance] PegModel.undeclaredEnv\nopen PegModel\n#eval do\n' +
     '  let fixtures : List (String × Nat × Option String) := [' + groupFixtureItems + ']\n' +
     '  for (source, ind, suffix) in fixtures do\n' +
     '    let got := recognizeEnv Generated.pegGrammar [("ind",ind)] 512 (.ref "BlockGroup" ["ind"]) source.toList\n' +
@@ -2296,7 +2299,7 @@ open PegModel
     ['ListItem', '.plus', '.star'],
     ['ListItem', '.ref "ListMark" ["ordered"]', '.ref "ListMark" ["0"]'],
     ['ListItem', '.ref "Ws" []', '.ref "Sp" []'],
-    ['ListItem', '.ref "ItemTail" ["col ind + 2"]', '.ref "ItemTail" ["col ind + 3"]'],
+    ['ListItem', '.ref "ItemTail" ["deeper ind"]', '.ref "ItemTail" ["col ind + 3"]'],
     ['Div', '.ref "Ind" ["ind"]', '.ref "Ind" ["col ind + 1"]'],
     ['Div', '.ref "DivBlocks" ["fenced ind"]', '.ref "DivBlocks" ["ind"]'],
     ['Div', '.ref "DivMark" []', '.ref "DivLine" []'],
@@ -2353,7 +2356,7 @@ open PegModel
   for (const [before, after] of [
     ['.opt (.ref "BlankLines" [])', '.ref "BlankLines" []'],
     ['.andPred (.any)', '.notPred (.any)'],
-    ['.ref "Blocks" ["0"]', '.ref "Blocks" ["1"]'],
+    ['.ref "Blocks" ["declared _env"]', '.ref "Blocks" ["1"]'],
   ]) {
     const changed = model.split('\n').map(line => {
       if (!line.includes('name := "File"')) return line;
@@ -2427,7 +2430,7 @@ open PegModel
   assert.doesNotMatch(bodyDispatchProof.stdout + bodyDispatchProof.stderr, /sorryAx|declaration uses 'sorry'/);
   for (const [rule, before, after] of [
     ['CommandBody', '.andPred', '.notPred'],
-    ['CommandBody', '.ref "Blocks" ["col ind + 2"]', '.ref "Block" ["col ind + 2"]'],
+    ['CommandBody', '.ref "Blocks" ["deeper ind"]', '.ref "Block" ["deeper ind"]'],
     ['GroupBody', '.ref "Div" ["ind"]', '.ref "Div" ["col ind + 1"]'],
     ['GroupBody', '.notPred (.ref "BlockCommandStart" [])', '.andPred (.ref "BlockCommandStart" [])'],
     ['GroupBody', null, null],
