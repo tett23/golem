@@ -2895,6 +2895,46 @@ if job_of "$PFP_YML" prove | grep -q '^ *include:\|^ *exclude:'; then ng "parser
 if [ "$(job_lines parser-fmt-proofs | grep -v '^ *#' | grep -v '^$')" = "$(printf '    needs: [changes]\n    if: needs.changes.outputs.build == '"'"'true'"'"'\n    uses: ./.github/workflows/parser-fmt-proofs.yml\n')" ]; then ok; else ng "ci.yml: parser-fmt-proofs calls the proofs without the input grammar (docs/adr/0484)"; fi
 if [ "$(job_of "$PFP_YML" nightly-cli | grep '^    if:')" = "    if: github.event_name == 'schedule'" ]; then ok; else ng "parser-fmt-proofs.yml: nightly-cli runs on schedule only (docs/adr/0484)"; fi
 
+# the shape of the grammar model is checked once on every pull request that
+# builds, on the x86-64 runner of tests-rest-a (root ADR 0795)
+SHAPE_IF="        if: matrix.tests && matrix.suites == 'rest-a' && matrix.runner == 'ubuntu-24.04'"
+# the steps of the job $2 of the workflow $1 that run check-deferred.mjs
+shape_steps() {
+  job_of "$1" "$2" | awk '
+    function flush() { if (step ~ /check-deferred\.mjs/) printf "%s", step; step = "" }
+    /^ *#/ { next }
+    /^      - / { flush() }
+    { step = step $0 "\n" }
+    END { flush() }'
+}
+# the grammar and the list that the job $2 of the workflow $1 gives it
+shape_paths() { shape_steps "$1" "$2" | sed -n 's/.*check-deferred\.mjs" \([^ ]*\) \([^ ]*\) .*/\1 \2/p'; }
+shape_dir() { shape_steps "$1" "$2" | sed -n 's/^ *grammar=//p'; }
+shape_i1() { [ "$(shape_steps "$1" build | grep -c 'check-deferred\.mjs')" = 1 ] && [ "$(shape_steps "$1" build | grep '^        if:')" = "$SHAPE_IF" ]; }
+shape_i2() {
+  ! shape_steps "$1" build | grep -q 'continue-on-error' &&
+    [ "$(shape_steps "$1" build | sed -n '/if ! node .*check-deferred\.mjs/,/^ *fi$/p' | grep -c '^ *exit 1$')" = 1 ]
+}
+shape_i3() {
+  [ -n "$(shape_paths "$1" build)" ] && [ "$(shape_paths "$1" build)" = "$(shape_paths "$PFP_YML" prove)" ] &&
+    [ -n "$(shape_dir "$1" build)" ] && [ "$(shape_dir "$1" build)" = "$(shape_dir "$PFP_YML" prove)" ]
+}
+for i in 1 2 3; do
+  if "shape_i$i" "$CI_YML"; then ok; else ng "root ADR 0795 I$i: ci.yml as it is"; fi
+done
+shape_broken() { # shape_broken INVARIANT NAME AWK: the copy that AWK makes breaks the invariant
+  awk "$3" "$CI_YML" >"$WORK/shape.yml"
+  if cmp -s "$CI_YML" "$WORK/shape.yml"; then ng "root ADR 0795 I$1: $2: the copy is not changed"; fi
+  if "shape_i$1" "$WORK/shape.yml"; then ng "root ADR 0795 I$1: $2"; else ok; fi
+}
+SHAPE_AT='/^      - / { on = /name: The grammar has the shape of its Lean model/ }'
+shape_broken 1 "no step" "$SHAPE_AT"' !on'
+shape_broken 1 "two steps" "$SHAPE_AT"' on { copy = copy $0 "\n" } copy && !on { printf "%s", copy; copy = "" } 1'
+shape_broken 1 "on the runner of rest-b" "$SHAPE_AT"' on { sub(/rest-a/, "rest-b") } 1'
+shape_broken 2 "continue-on-error" "$SHAPE_AT"' 1; on && /name:/ { print "        continue-on-error: true" }'
+shape_broken 2 "no exit 1" "$SHAPE_AT"' !(on && /exit 1/)'
+shape_broken 3 "another list" "$SHAPE_AT"' on { sub(/deferred-choices\.txt/, "other.txt") } 1'
+
 # the pagination proof runs at night and by hand only, building every package
 # and running check.sh, never from ci.yml (docs/adr/0485)
 PPF_YML=$HERE/../../.github/workflows/pagination-proof.yml
@@ -6573,7 +6613,8 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0687 adds the Markdown parser suite for workspace rename plans.
 # Root ADR 0642 adds the TikZ compiler suite.
 # Root ADR 0702 adds the math parser suite.
-grep -vF -e 'same-plan.sh' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
+# Root ADR 0795 adds the check of the shape of the grammar model and its Node.
+grep -vF -e 'same-plan.sh' -e '(root ADR 0795)' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's#\\n    JOBS: \${{ matrix\.suites == '\''driver-b'\'' && '\''2'\'' || '\''1'\'' }}##' \
       -e 's#cabal test --jobs="\$JOBS" #cabal test #' \
