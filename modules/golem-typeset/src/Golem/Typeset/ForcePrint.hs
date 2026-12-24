@@ -52,8 +52,10 @@ splitForced declared named = partitionEithers . map split
     split d = case find (`Set.member` named) (codeOf d) of
       Just code
         | declared && code /= ForceMetrics -> Left d {diagMessage = diagMessage d <> "。pdfa か pdfua を宣言した本では --force-print で通しません。manifest.toml の [targets.pdf] の宣言を外せば通せます"}
-        | otherwise -> Right d {diagSeverity = Warning, diagMessage = "強制出力: " <> diagMessage d, diagFacts = diagFacts d <> [("forced", FactBool True)]}
+        | otherwise -> Right d {diagSeverity = Warning, diagMessage = "強制出力: " <> diagMessage d <> lost code, diagFacts = diagFacts d <> [("forced", FactBool True)]}
       Nothing -> Left d
+    -- a note in the base of a ruby is reported by these two, and its mark is not on the page, a known defect
+    lost code = if code == ForceMetrics then "" else "。ルビの親文字の中に注を書いた本では、注の印が紙面から欠けるので、入稿せずに注をルビの外へ移してください"
     codeOf d = let DiagnosticCode c = diagCode d in forcedCode c
 
 -- | Whether 'splitForced' passed the diagnostic.

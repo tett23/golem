@@ -55,7 +55,7 @@ forcePrintTests =
         case splitForced False (named ["G07120"]) [unreached] of
           ([], [d]) -> do
             diagSeverity d @?= Warning
-            diagMessage d @?= "強制出力: " <> diagMessage unreached
+            diagMessage d @?= "強制出力: " <> diagMessage unreached <> "。ルビの親文字の中に注を書いた本では、注の印が紙面から欠けるので、入稿せずに注をルビの外へ移してください"
             diagSpan d @?= diagSpan unreached
             isForced d @?= True
           other -> assertFailure (show other),
