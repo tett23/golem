@@ -292,24 +292,20 @@ closedPageByBreak st f = case f of
       PendingBreak k -> k /= BreakColumn
       PendingStart _ k -> k /= BreakColumn
 
-placeAllUntil :: Env -> (Int, Int) -> St -> [Flow] -> St
-placeAllUntil env target@(targetP, targetFl) st flows
-  | sPage st > targetP || (sPage st == targetP && top st > targetFl) = closePage env st
-  | otherwise = case flows of
-      [] ->
-        let st1 = foldl' (\s' (u, _, _, _, _) -> addUnmet u s') st (sNoBreak st)
-            st2 = st1 {sBreaks = [], sNeed = Nothing, sNeedAt = Nothing, sNoBreak = [], sBlank = []}
-            dropBlanks s = foldl' (\s' (sp, _) -> addUnmet (DroppedBlank sp) s') s (sBlank st1)
-         in closePage env $
-              if null (sBlank st1)
-                then flushDeferred env st2
-                else
-                  if null (sDeferred st2)
-                    then flushDeferred env (dropBlanks st2)
-                    else flushDeferred env (dropBlanks (nextColumn env st2))
-      (f : rest) ->
-        let st' = step env {envCapacity = sCapacity st} st f rest
-         in placeAllUntil env target st' rest
+-- | A flow laid out so far: how many of its flows are placed, the state after them, and the flows left.
+data Placed = Placed !Int !St [Flow]
+
+-- | Places the flows until one of them leaves the set of columns of the target, or there are none left.
+placeUntilLeft :: Env -> (Int, Int) -> St -> [Flow] -> Placed
+placeUntilLeft env target = go 0
+  where
+    go n st flows = case flows of
+      f : rest | (sPage st, top st) <= target -> go (n + 1) (step env {envCapacity = sCapacity st} st f rest) rest
+      _ -> Placed n st flows
+
+-- | The last column closed, after the end of the book when no flow is left.
+closePlaced :: Env -> Placed -> St
+closePlaced env (Placed _ st flows) = closePage env (if null flows then placeAll env st [] else st)
 
 collectFlowHeightsGrid :: [Flow] -> Map Int Int
 collectFlowHeightsGrid = Map.fromList . concatMap go
@@ -339,7 +335,8 @@ balanceGroup env heights checkpoints closedByBreak lastKey origCols@(firstCol : 
   | otherwise = case Map.lookup key checkpoints of
       Nothing -> origCols
       Just (cpSt, cpFlows) ->
-        fromMaybe origCols $ listToMaybe [newCols | h <- candidates, Just newCols <- [tryBalanceGrid env key origCols cpSt cpFlows h]]
+        let orig = placeUntilLeft env key cpSt cpFlows
+         in fromMaybe origCols $ listToMaybe [newCols | h <- candidates, Just newCols <- [tryBalanceGrid env key origCols orig cpSt cpFlows h]]
   where
     key@(_, fl) = pageGroupKey firstCol
     cols = csColumns (poColumnSet firstCol)
@@ -360,9 +357,33 @@ balanceGroup env heights checkpoints closedByBreak lastKey origCols@(firstCol : 
     minH = max 1 ((totalLines + cols - 1) `div` cols)
     candidates = [minH .. min (capVal - 1) (origMaxH - 1)]
 
-tryBalanceGrid :: Env -> (Int, Int) -> [PageOut] -> St -> [Flow] -> Int -> Maybe [PageOut]
-tryBalanceGrid env target@(p, fl) origCols cpSt cpFlows h =
-  let resSt = placeAllUntil env target (cpSt {sBalanceHeight = Just (p, fl, h)}) cpFlows
+{- | Whether the pages after the set of columns are laid out alike from
+two layouts of its flows. They are not laid out again after a balanced
+page, so a height is usable only then (root ADR 0654): a blank line that
+the height makes wait behind a figure sent on belongs to a block of a later
+page, and would be neither placed nor recorded as dropped.
+
+A need-lines or a space at the end of the page may leave the set in one
+layout and not in the other: the layouts are compared after the same flows.
+-}
+samePagesAfter :: Env -> (Int, Int) -> Placed -> Placed -> Bool
+samePagesAfter env target a@(Placed m _ _) b@(Placed n _ _) = onward (catchUp a) == onward (catchUp b)
+  where
+    catchUp placed@(Placed k st flows) = case flows of
+      f : rest | k < max m n -> catchUp (Placed (k + 1) (step env {envCapacity = sCapacity st} st f rest) rest)
+      _ -> placed
+    onward placed@(Placed _ _ flows) =
+      let st = closePlaced env placed
+       in ( takeWhile ((> target) . pageGroupKey) (sDone st),
+            if null flows
+              then Nothing
+              else Just ((sPage st, sColumn st, sUsed st, sNoteLines st), sBlank st, sNeed st, sDeferred st, sPendingNotes st, sBreaks st, sUnmet st)
+          )
+
+tryBalanceGrid :: Env -> (Int, Int) -> [PageOut] -> Placed -> St -> [Flow] -> Int -> Maybe [PageOut]
+tryBalanceGrid env target@(p, fl) origCols orig cpSt cpFlows h =
+  let placed = placeUntilLeft env target (cpSt {sBalanceHeight = Just (p, fl, h)}) cpFlows
+      resSt = closePlaced env placed
       newCols = [c | c <- reverse (sDone resSt), pageGroupKey c == target]
       origUnmets = concatMap poUnmet origCols
       newUnmets = concatMap poUnmet newCols
@@ -381,6 +402,7 @@ tryBalanceGrid env target@(p, fl) origCols cpSt cpFlows h =
           && length finalNewCols <= colsLimit
           && gridSig origCols == gridSig finalNewCols
           && all (`elem` origUnmets) newUnmets
+          && samePagesAfter env target orig placed
    in if sameElements then Just finalNewCols else Nothing
 
 gridSig :: [PageOutAt pos] -> ([Slotted], [(NoteId, Int)], [Int], [Int], [PlacedRule], [Text], [SrcSpan])

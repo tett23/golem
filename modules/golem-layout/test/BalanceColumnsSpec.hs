@@ -200,8 +200,38 @@ gridTests =
           unbal = balGrid False 2 10 flows
       colLineCounts ps @?= [(1, 0, 4), (1, 1, 4)]
       elementsSig ps @?= elementsSig unbal
-      map poFootnotes ps @?= [[(nid, 0, 2)], []]
+      map poFootnotes ps @?= [[(nid, 0, 2)], []],
+    testCase "root ADR 0654 I1, A4 (P3, P4): a height that would make a blank line wait past the page is not used" $ do
+      let flows = blankBetweenFigures
+          ps = balGrid True 2 3 flows
+          unbal = balGrid False 2 3 flows
+      droppedOn unbal @?= [(1, 1)]
+      ps @?= unbal
+      breaches 1 flows ps @?= [],
+    testCase "root ADR 0654 I2, A4 (P9): the controls after the last block do not keep the columns from being balanced" $ do
+      let at i = mkSpan (FileId 1) i (i + 1)
+          heights flows = [n | (_, _, n) <- colLineCounts (balGrid True 2 5 ([para 0 3, para 3 4] <> flows))]
+      heights [] @?= [3, 4]
+      heights [FNeedLines (at 0) 2, FSpace 1, FNeedLines (at 1) 4] @?= [3, 4]
+      heights [FNeedLines (at 0) 2, FNeedLines (at 1) 4, FSpace 1] @?= [3, 4]
   ]
+
+{- | A blank line between two figures before a recto: with the first figure
+in its column, the blank line is dropped at the top of the second one; with
+the first figure sent on, it waits for the heading of the recto.
+-}
+blankBetweenFigures :: [Flow]
+blankBetweenFigures =
+  [ para 0 2,
+    FFigure 1000 1 [] [],
+    FBlank (mkSpan (FileId 1) 0 1) 1,
+    FFigure 1001 1 [] [],
+    FHeading 1 True 1 [line 2]
+  ]
+
+-- | The page and the column of each blank line recorded as dropped.
+droppedOn :: [PageOut] -> [(Int, Int)]
+droppedOn ps = [(poNumber p, poColumn p) | p <- ps, DroppedBlank _ <- poUnmet p]
 
 freeTests :: [TestTree]
 freeTests =
