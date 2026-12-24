@@ -230,6 +230,17 @@ inlineTikzTests =
             ("a cell", "| 甲 | 乙 |\n| - | - |\n| 字" <> p <> " | 丁 |\n"),
             ("a note", "本文[note: 注" <> p <> "]\n")
           ],
+      testCase "root ADR 0403, root ADR 0642: the figure colour leaves the colours of TikZ" $ do
+        -- a black picture in a line and one of a fence, with [figures] color and without it
+        let src = "# 章\n\n字" <> picture "\\tikz \\fill (0,0) rectangle (5pt,5pt);" <> "字\n\n@math\n```tikz alt=\"図\"\n\\draw (0,0) -- (1,0);\n```\n"
+            plain = styleOf False True
+            coloured = plain <> "\n[figures]\ncolor = \"accent\"\n\n[color.swatches.accent]\ncmyk = [0, 100, 100, 0]\n"
+        [a, b] <- mapM (\style -> built [TargetPdf, TargetHtml, TargetEpub, TargetMarkdown] style src id) [plain, coloured]
+        map codesIn [a, b] @?= [[], []]
+        length (nub (outputs ".svg" a)) @?= 2
+        sort (outputs ".svg" b) @?= sort (outputs ".svg" a)
+        [p, q] <- mapM (maybe (assertFailure "no PDF") operators . listToMaybe . outputs ".pdf") [a, b]
+        q @?= p,
       testCase "root ADR 0786 I13: set a picture without a math font" $ do
         let run src check = codesIn <$> built [TargetPdf, TargetHtml] (styleOf False False) src (\o -> o {optCheckOnly = check})
         mapM_

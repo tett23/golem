@@ -198,6 +198,14 @@ kaomojiAaEmojiTests =
           assertBool (T.unpack html) ("images/golem-text-art/1.svg" `T.isInfixOf` html && "alt=\"猫\"" `T.isInfixOf` html)
           svg <- BS.readFile (tmp </> "build" </> "html" </> "images" </> "golem-text-art" </> "1.svg")
           assertBool "an SVG" ("<svg" `BS.isInfixOf` svg),
+      testCase "root ADR 0403: the figure colour leaves the colour of a picture drawn with characters" $ do
+        let svgOf st =
+              buildChapter [TargetHtml] st "@aa alt=猫\n:::\n```\nab\n```\n:::\n" $ \tmp r -> do
+                [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+                BS.readFile (tmp </> "build" </> "html" </> "images" </> "golem-text-art" </> "1.svg")
+        plain <- svgOf style
+        coloured <- svgOf (style <> "\n[figures]\ncolor = \"accent\"\n\n[color.swatches.accent]\ncmyk = [0, 100, 100, 0]\n")
+        coloured @?= plain,
       testCase "root ADR 0620 I3: a Markdown stopped by a picture without outlines reports G08127, writes nothing and gives no G08136" $
         withSystemTempDirectory "golem-0620" $ \tmp -> do
           files <- libraryFiles
