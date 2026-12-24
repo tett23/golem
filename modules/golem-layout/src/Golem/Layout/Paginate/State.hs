@@ -176,6 +176,7 @@ data St = St
     -- | (page, body lines) for each non-blank column closed (root ADR 0656)
     sColumnBodyLines :: ![(Int, Int)]
   }
+  deriving stock (Eq)
 
 -- | Page 1, column 0, nothing placed, in the columns of the page.
 initialState :: Env -> St

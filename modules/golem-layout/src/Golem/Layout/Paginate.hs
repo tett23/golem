@@ -67,7 +67,7 @@ import Data.IntSet qualified as IntSet
 import Data.List (groupBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Ratio ((%))
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -1535,11 +1535,15 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
             Nothing -> (m, acc)
           dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
           dropUnplaced m _ = m
+          -- a block begun on the page before and ended on this one is placed before the d of this one is chosen;
+          -- the layout places it within d, so it has to fit there
+          holdsPlaced d = sColumn st0 == 0 && isNothing (sJoin st0) && sUsed st0 <= bodyMax env st0 {sPageShortfall = Map.singleton p d}
           (fin0, (unmet0, rules0, _), node0) = runWith 0
           candidates =
             (fin0, node0)
               : [ (finD, nodeD)
                 | d <- [1 .. shortfall],
+                  holdsPlaced d,
                   let (finD, (unmetD, rulesD, leftD), nodeD) = runWith d,
                   dpPages nodeD > dpPages node,
                   all (`elem` unmet0) unmetD,
@@ -1603,6 +1607,9 @@ stepOnePageGrid env hasMore targetP = go
                                   else go stPre (RLines (lbId l0) kp True ls : rest)
               _ ->
                 let st' = step env' st f flowRest
+                    -- sent on whole, it is placed again from the start of its page, within the d of that page
+                    start = until ((> targetP) . sPage) (nextColumn env') (flushJoin env' st)
+                    again = step env {envCapacity = sCapacity start} start f flowRest
                  in if sPage st' > targetP
-                      then Left (st', rest)
+                      then Left (if again == st' then (start, item : rest) else (st', rest))
                       else go st' rest

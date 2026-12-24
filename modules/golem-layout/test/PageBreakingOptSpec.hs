@@ -332,10 +332,11 @@ pageBreakingOptTests =
           concatMap poUnmet (optFree cfg (freeCfg 1 64) free) @?= [],
       testCase "root ADR 0655 I8: a page is not closed early when that leaves out the rules of a block" $ do
         -- [R S] of experiments/pagination-proof/SeparatorBoundary.hs: the block takes a whole page of three lines
-        let ruled = FRuled 9 (Just (RuleSide 5 10 1 True Nothing)) (Just (RuleSide 10 5 1 True Nothing)) False (RuleGrid 15 10) 0 (RuledLines defaultKeep [line 9])
+        -- and two after another, the first sent on from the page before, as in [P1 T P1 R R]
+        let ruled joined i = FRuled i (Just (RuleSide 5 10 1 True Nothing)) (Just (RuleSide 10 5 1 True Nothing)) joined (RuleGrid 15 10) 0 (RuledLines defaultKeep [line i])
             rulesOf pages = [(poNumber p, prId r, prBefore r) | p <- pages, r <- poRules p]
         forM_ [defaultPageOptConfig, spreadOptConfig] $ \cfg ->
-          forM_ [[ruled], [para 0 1, FBreak BreakPage, ruled], [para 0 3, ruled]] $ \before -> do
+          forM_ [[ruled False 9], [para 0 1, FBreak BreakPage, ruled False 9], [para 0 3, ruled False 9], [para 0 3, para 3 2, ruled False 9, ruled True 10]] $ \before -> do
             let flows = before <> [separator 20]
             rulesOf (optGridHeld cfg 3 flows) @?= rulesOf (optGridHeld greedyPageOptConfig 3 flows),
       testCase "root ADR 0655 I1/I8, 0656 I1: every small input of paragraphs, separators, headings and figures takes no more pages than greedy, and parts no more separators" $ do

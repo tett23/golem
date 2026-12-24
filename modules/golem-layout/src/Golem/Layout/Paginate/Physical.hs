@@ -154,6 +154,7 @@ data PhysicalState = PhysicalState
     -- | (page, body height) for each non-blank column closed (root ADR 0656)
     psColumnBodyHeight :: ![(Int, Sp)]
   }
+  deriving stock (Eq)
 
 {- | The rule after of a ruled block that waits to share its area with
 the rule before of the next block (golem-driver ADR 0027, root ADR
@@ -2784,9 +2785,13 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
           dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
           dropUnplaced m _ = m
       (fin0, (unmet0, rules0, _), node0) <- runWith 0
-      let restCandidates =
+      let -- a block begun on the page before and ended on this one is placed before the d of this one is chosen;
+          -- the layout places it within d, so it has to fit there
+          holdsPlaced d = psColumn st0 == 0 && isNothing (psJoin st0) && psUsed st0 <= bodyMaxSp cfg st0 {psPageShortfall = Map.singleton p d}
+          restCandidates =
             [ (finD, nodeD)
             | d <- [1 .. shortfall],
+              holdsPlaced d,
               Right (finD, (unmetD, rulesD, leftD), nodeD) <- [runWith d],
               dpPages nodeD > dpPages node,
               all (`elem` unmet0) unmetD,
@@ -2831,7 +2836,11 @@ stepOnePageFree cfg hasMore targetP = go
               (FContinued kp ls, Nothing) -> stepLinesFlow False kp ls
               _ -> do
                 st' <- placeNext cfg st f flowRest
-                finishFlow st'
+                -- sent on whole, it is placed again from the start of its page, within the d of that page
+                let start = until ((> targetP) . psPage) (nextColumn cfg) (flushPendingRule cfg st)
+                if psPage st' > targetP && placeNext cfg start f flowRest == Right st'
+                  then Right (Left (start, item : rest))
+                  else finishFlow st'
               where
                 stepLinesFlow isStart kp ls =
                   let cfg' = cfg {physicalCapacity = psCapacity st}
