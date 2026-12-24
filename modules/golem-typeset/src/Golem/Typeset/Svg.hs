@@ -218,26 +218,26 @@ layoutDrawing (D.PdfProgram w h _ ops) = P.Drawing (w, h) [P.DrawPdfOps (map pdf
       D.PdfMiterLimit m -> P.PdfMiterLimit m
       D.PdfDash ds off -> P.PdfDash ds off
       D.PdfFillColorSpace cs -> P.PdfFillColorSpace cs
-      D.PdfFillColor c -> P.PdfFillProcessColor c
+      D.PdfFillColor c -> P.PdfFillProcessColor (paintSwatch c)
       D.PdfStrokeColorSpace cs -> P.PdfStrokeColorSpace cs
-      D.PdfStrokeColor c -> P.PdfStrokeProcessColor c
+      D.PdfStrokeColor c -> P.PdfStrokeProcessColor (paintSwatch c)
       D.PdfShading g -> case g of
-        D.Axial a b stops -> P.PdfProcessShading (P.Axial a b) stops
-        D.Concentric center radius stops -> P.PdfProcessShading (P.Concentric center radius) stops
+        D.Axial a b stops -> P.PdfProcessShading (P.Axial a b) (stopColors stops)
+        D.Concentric center radius stops -> P.PdfProcessShading (P.Concentric center radius) (stopColors stops)
 layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) [1, 0, 0, 1, 0, 0]
   where
     item = \case
       D.Group t children -> [P.DrawGroup (matrix t) Nothing (concatMap item children)]
       D.Path fill stroke segments ->
         let segs = map segment segments
-            line = (\(D.Stroke c width) -> (c, width)) <$> stroke
+            line = (\(D.Stroke c width) -> (paintSwatch c, width)) <$> stroke
          in case fill of
               Nothing -> [P.DrawProcessPath Nothing line segs]
-              Just (D.SolidFill c) -> [P.DrawProcessPath (Just c) line segs]
+              Just (D.SolidFill c) -> [P.DrawProcessPath (Just (paintSwatch c)) line segs]
               Just (D.GradientFill g) ->
                 let shade = case g of
-                      D.Axial a b stops -> P.DrawProcessGradient (P.Axial a b) stops segs
-                      D.Concentric center radius stops -> P.DrawProcessGradient (P.Concentric center radius) stops segs
+                      D.Axial a b stops -> P.DrawProcessGradient (P.Axial a b) (stopColors stops) segs
+                      D.Concentric center radius stops -> P.DrawProcessGradient (P.Concentric center radius) (stopColors stops) segs
                  in shade : [P.DrawProcessPath Nothing line segs | isJust line]
     segment = \case
       D.MoveTo p -> P.SegMove p
@@ -250,6 +250,17 @@ layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) 
       D.Rotate angle x y ->
         let (c, s) = cosSinDeg angle
          in [c, s, negate s, c, x - c * x + s * y, y - s * x - c * y]
+
+-- | The swatch of the PDF of a resolved swatch of a drawing (root ADR 0792).
+paintSwatch :: D.Paint -> P.Swatch
+paintSwatch (D.Paint cmyk@(c, m, y, k) ink) = case ink of
+  Nothing -> P.Swatch c m y k
+  Just (D.PrintInks plates stroke fill mode) ->
+    P.PrintSwatch cmyk [(P.SpotInk name alternate, tint) | (name, alternate, tint) <- plates] (P.Overprint stroke fill mode)
+
+-- | The stops of a gradient of a drawing, in the process colours of their swatches.
+stopColors :: [(Rational, D.Paint)] -> [(Rational, D.ProcessColor)]
+stopColors stops = [(at, D.paintProcess c) | (at, c) <- stops]
 
 -- | A self-contained SVG of the supported drawing subset, preserving geometry.
 drawingSvg :: P.Drawing -> Text

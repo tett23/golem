@@ -22,7 +22,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Syntax.Sha256 (sha256)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Numeric (showHex)
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory, removePathForcibly)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO (hClose, hIsEOF)
@@ -167,6 +167,21 @@ galleyTests =
           build root ["--galley"]
           outputs root
         cached @?= fresh,
+      testCase "root ADR 0792 I1, I2: a galley of the kept evaluation draws the plates and the overprint of a drawing as a fresh one" $ do
+        let setup act = withProject "\n[[plate]]\nname = \"Leaf\"\nrole = \"spot\"\ncmyk = [39321, 0, 58982, 0]\n[color.swatches]\nleaf = { plates = { Leaf = 32768 }, overprint-fill = true }\nink = { cmyk = [0, 0, 0, 100], overprint-stroke = true, overprint-mode = 1 }\n" $ \root -> do
+              BS.writeFile (root </> "f.emet") "import golem::layout::*\nimport golem::types::*\n@block\npub fig :: Drawing\nfig = drawing 90 40 \"fig\" [path (Just (solidFill :leaf)) (Just (stroke :ink 1)) [moveTo 0 0, lineTo 30 0, lineTo 0 30, closePath]]\n"
+              BS.writeFile (root </> "chapters/02.gm") (TE.encodeUtf8 "@import f.emet * as f\n\n# 第二章\n\n名前はまだ無い。\n\n@f.fig\n")
+              act root
+            galley root = build root ["--galley"] >> BS.readFile (root </> "build/galley/" <> pdfName)
+        fresh <- setup galley
+        assertBool "the plate of the drawing" ("/Separation /Leaf" `BS.isInfixOf` fresh)
+        again <- setup $ \root -> do
+          _ <- galley root
+          listDirectory (root </> ".golem/cache/galley/eval") >>= assertBool "an evaluation kept" . not . null
+          -- the lines and the pages are set again, from the evaluation kept
+          mapM_ (\sub -> removePathForcibly (root </> ".golem/cache/galley" </> sub)) ["flow", "paginate"]
+          galley root
+        again @?= fresh,
       testCase "root ADR 0591, root ADR 0662: --galley --font-approval without --staging-dir exits with 2" $ withProject "" $ \root -> do
         forM_ [["--galley", "--font-approval"], ["--galley", "--staging-dir", "staging"]] $ \args -> do
           (c, out, err) <- golemIn root ("build" : args)

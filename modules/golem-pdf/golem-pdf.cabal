@@ -29,6 +29,7 @@ library
                     Golem.Pdf.Sha256
                     Golem.Pdf.Srgb
                     Golem.Pdf.Structure
+                    Golem.Pdf.Swatch
                     Golem.Pdf.Writer
                     Golem.Pdf.X4
                     Golem.Pdf.X4.Ledger
