@@ -37,7 +37,7 @@ jobs:
         env:
           MODEL: ${{ matrix.model }}
         run: '"$LEAN" "experiments/parser-fmt-proof/$MODEL.lean"'
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: matrix.model == 'grammar'
         with:
           node-version: lts/*
@@ -57,7 +57,7 @@ jobs:
           path: ${{ env.GHC_DIR }}
           key: ghc-9.10.3-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-slim
       - id: cabal
-        uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
         if: matrix.model != 'arguments/Arguments'
         with:
           ghc-version: "9.10.3"
@@ -127,12 +127,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
       - name: cabal's directory (docs/adr/0201)
         run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
-      - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
+      - uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
         with:
           ghc-version: "9.10.3"
           cabal-version: "3.18.2.0"
