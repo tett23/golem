@@ -1,6 +1,6 @@
 # ADR 0800: 書き出せた PDF を、次の失敗で失わないように `build` の外へ残す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
