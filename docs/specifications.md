@@ -12827,6 +12827,7 @@ PDF のほかの媒体では、傍注に番号を付け、次の位置に置く�
 階層は主項目と副項目の二段までとし、副項目の語と読みを `sub` と `sub-reading` に書く（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)、三段以上の階層の予定は [docs/roadmap.md](roadmap.md)）。
 `sub` と `sub-reading` は両方を書くか両方を書かず、片方だけなら G02042 とする。
 索引は `/` の字でスロットも引数も分けない。
+語と `sub` に書ける式と、項目の見た目は、次の「[語の式](#語の式)」に書く。
 索引の語、読み、参照先では、`/` は文字の一つである（[root ADR 0544](adr/0544-retire-index-slash-migration-diagnostics-at-v1.md)）。
 語を `a/b` と書いても `a\/b` と書いても、同じ一段の項目になる。
 `golem migrate` の規則 `index-escape-0544` は、組み込みの索引の語の `\/` を `/` に書き換える（[root ADR 0657](adr/0657-migrate-notation-with-named-rules.md)）。
@@ -12838,7 +12839,7 @@ PDF のほかの媒体では、傍注に番号を付け、次の位置に置く�
 索引の一覧は `@index` の位置に出し、その中身は媒体ごとに異なる。
 
 - **PDF**：ページ番号を出す。
-- **HTML と EPUB**：出現位置へのリンクを出す。見出しを入れる本では、見出しごとに `<p class="index-heading">あ</p>` とその見出しの項目の `<ul>` を出し、見出しを入れない本では一つの `<ul>` を出す。リンクの番号は、項目の出現位置を 1 から数えたものである。範囲は、始めの印へのリンクと終わりの印へのリンクを `–` でつなぐ。HTML にはページがないので、範囲の中の一つのページの印もそのまま出す。参照は、PDF と同じ文字列をリンクにせずに出す（[docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)）。
+- **HTML と EPUB**：出現位置へのリンクを出す。見出しを入れる本では、見出しごとに `<p class="index-heading">あ</p>` とその見出しの項目の `<ul>` を出し、見出しを入れない本では一つの `<ul>` を出す。リンクの番号は、項目の出現位置を 1 から数えたものである。範囲は、始めの印へのリンクと終わりの印へのリンクを `–` でつなぐ。HTML にはページがないので、範囲の中の一つのページの印もそのまま出す。参照は、PDF と同じ文言をリンクにせずに出す（[docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)）。
 - **プレーンテキスト**：索引を出力しない。
 
 `@index` と `@bibliography` は、文書にいくつでも置ける（[golem-doc ADR 0008](golem-doc/adr/0008-multiple-index-and-bibliography.md)）。
@@ -12852,6 +12853,42 @@ PDF のほかの媒体では、傍注に番号を付け、次の位置に置く�
 - 章の末尾ごとに `@bibliography` を置けば、章ごとの参考文献になる。
 - 索引の一覧は、その範囲の印だけで項目を作る。並べ替えとページ番号の規則は一覧が一つのときと同じである。PDF の印のページの収束の判定（G07021）は、すべての一覧の印を合わせて行う。
 
+#### 語の式
+
+索引の語と `sub` には、本文と同じインラインを書ける（[root ADR 0789](adr/0789-read-inline-markup-in-index-terms.md)）。
+
+```
+[index reading=えすえむ: [upright: SM]]
+[index reading=みせ sub="[upright: SM]の店" sub-reading=えすえむのみせ: 店]
+```
+
+本文でない文字は、次の三つからなる一つの決まりで読む。
+
+1. 原稿（`.gm`）に直に書き、読み手の目に触れる文字は、本文と同じ規則で読む。
+2. 原稿の外のデータ（CSL-JSON、CSV、TSV、`manifest.toml`、`style.toml`）の文字は、字のまま読む。
+3. 文字だけが要る所（並べ替え、照合、しおり、メタデータ、プレーンテキスト）では、式を golem-doc の `Golem.Doc.Plain` の `inlineText` で字にする。
+
+索引では、語、`sub`、`see`、`see-sub` が一つめ、読みが三つめに当たる。
+`sub`、`see`、`see-sub` の値は、次のとおりに読む。
+
+- 引用符で囲んだ値と、引用符の無い語は、`tikz` の `caption` と同じ規則で読む。値の中の `\"` は `"` の一字になり、空白は書いたとおりに保つ。
+- `sub=[upright: SM]` のように直に書いたコマンドは、そのインラインになる。
+- `[= …]` で計算した文字列と、`**[式]` で渡した文字列は、字のまま使う。
+
+`index` を `@import` やプラグインで上書きしたファイルでは、上書きしたコマンドが値を書いたままの文字列で受け取る。
+`tikz` の `caption` の文字列の中の索引の印では、`\` を含む値は字のまま使う。
+
+語と `sub` には、脚注、傍注、章末注、索引の印、引用、相互参照、チャネル項目、改行を、どの深さにも書けない（G02041。原稿に書いた `[br]` は、セルの外の `[br]` と同じ G02186 とする）。
+プラグインと Emet の関数が作った語は、`Golem.Doc.Validate` が同じ検査をする。
+字にすると空になる語は、空の語と同じ G02163 とする。
+正規表現スタイルは、索引の語に当てない。
+
+項目の同一は、語の字（`inlineText`）と読みの組で決める。
+項目は、文書の順で最初の、式のある印の語で組む。
+副項目を持つ印では、主項目と副項目の語を合わせて一つの語とみなす。
+式のある印が無ければ、字のまま組む。
+同じ項目に、原稿の位置を除いて異なる式が二つ以上あれば、最初の式と食い違う最初の印に警告 G04106 を、項目ごとに一つ出す。
+
 #### 範囲と参照
 
 ```
@@ -12862,10 +12899,11 @@ PDF のほかの媒体では、傍注に番号を付け、次の位置に置く�
 ```
 
 参照先の主項目の語は `see` に、副項目の語は `see-sub` に書く（[root ADR 0511](adr/0511-ruby-with-one-reading-and-index-levels-by-name.md)）。
-`see-sub` だけを書くか、参照先の語が空か地の文でなければ G02146 とする。
+値は字にして参照先の項目の語の字と照合し、表示には参照先の項目の見た目を使う（[root ADR 0789](adr/0789-read-inline-markup-in-index-terms.md)）。
+`see-sub` だけを書くか、参照先の語が空か、語に書けないものを含めば G02146 とする。
 
 索引の印は、一つのページの印、範囲の始め（`range=begin`）と終わり（`range=end`）の印、ほかの項目への参照（`see`）の印のどれかである（[docs/adr/0265](adr/0265-index-cross-references-page-ranges-and-section-headings.md)）。
-IR の `IndexEntry` は、印の種類 `ieKind` を持つ（`IndexPoint`、`IndexRangeBegin`、`IndexRangeEnd`、`IndexSee`）。
+IR の `IndexEntry` は、段ごとのインライン `ieTerms`（CBOR のタグ 14 の `terms: [1*2 inlines]`）、読み `ieReadings`、印の種類 `ieKind` を持つ（`IndexPoint`、`IndexRangeBegin`、`IndexRangeEnd`、`IndexSee`）。
 参照の種類は、自動（`SeeAuto`）、を見よ（`SeeOnly`）、をも見よ（`SeeAlso`）の三つである。
 記法が作るのは自動だけであり、ほかの二つはプラグインと Emet の関数が作れる。
 範囲と参照は、次の規則に従う。
