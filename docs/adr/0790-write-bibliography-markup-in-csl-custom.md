@@ -1,6 +1,6 @@
 # ADR 0790: 参考文献の式を CSL-JSON の `custom` に書く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

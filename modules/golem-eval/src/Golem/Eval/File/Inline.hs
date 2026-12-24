@@ -1014,7 +1014,7 @@ builtinWith ctx inHeading sp b args slots = do
       modify' (\s -> s {stSidenote = n})
       pure [Sidenote sp n lbl (noteBody sp body)]
     BIndex -> indexMark ctx inHeading sp args slots
-    BCite -> cite ctx (inlineSignature b) sp args
+    BCite -> cite ctx inHeading (inlineSignature b) sp args
     BCites -> cites ctx inHeading sp args slots
     BRuby -> ruby ctx sp args slots
     BAki -> aki sp args slots
@@ -1884,10 +1884,12 @@ bibliography in the order written, and @page@ the page of the one key.
 Each cause in the order written, and no citation when there is one:
 G02150 for an argument that is no key, G02147 for a key written twice,
 G02021 for a key the bibliography does not have, G02148 for a page that
-is no page, G02149 for a page of two keys or more, G02151 for no key.
+is no page, G02149 for a page of two keys or more, G02151 for no key. A
+prefix or a suffix has the inlines of the text, as the sub of [index]
+(root ADR 0790).
 -}
-cite :: EvalContext -> CommandSignature -> SrcSpan -> [A.Located A.Argument] -> M [Inline]
-cite ctx signature sp args = do
+cite :: EvalContext -> Bool -> CommandSignature -> SrcSpan -> [A.Located A.Argument] -> M [Inline]
+cite ctx inHeading signature sp args = do
   -- a key is a name, or a string as written or as the value of [= ...]
   positional <- mapM (\(A.Located asp v) -> maybe (keyValue asp v) (pure . Right . Just) (nameArg v)) [A.Located asp v | A.Located asp (A.Positional v) <- args]
   let (keys, keyErrors) = foldl' key ([], []) positional
@@ -1899,9 +1901,10 @@ cite ctx signature sp args = do
           | not (Set.member k (ctxCiteKeys ctx)) -> (ks <> [k], es <> [Right ("G02021", "書誌データにないキーです: " <> k)])
           | otherwise -> (ks <> [k], es)
   let namedArgs = citationKeywordArguments args
-  namedValues <- mapM (citationKeywordValue ctx signature) namedArgs
+  affixes <- mapM citationAffix namedArgs
+  namedValues <- forM (zip affixes namedArgs) $ \(affix, arg) -> if isJust affix then pure Nothing else citationKeywordValue ctx signature arg
   let successful = [keyword | Just (Right keyword) <- namedValues]
-      valueProblems = map (maybe [] (either pure (citationValueProblems signature))) namedValues
+      valueProblems = zipWith (<>) [[d | Just (Left d) <- [affix]] | affix <- affixes] (map (maybe [] (either pure (citationValueProblems signature))) namedValues)
       nameProblems = validateCitationLocatorNames [(nameAt, name) | (_, nameAt, name, _) <- namedArgs]
       keywordProblems = concat (zipWith (<>) nameProblems valueProblems)
       locator = listToMaybe [value | keyword <- successful, Just (CitationLocator value) <- [decodeCitationArgument (ckName keyword) (ckValue keyword)]]
@@ -1913,8 +1916,11 @@ cite ctx signature sp args = do
         | at : _ <- otherLocators = [Left (diagnostic "G02300" Error at "位置を指定する cite には文献を一つだけ書きます")]
         | otherwise = []
       noKey = [Right ("G02151", "cite には書誌データのキーを書きます") | null positional]
-      prefix = [Text (ckValueSpan keyword) text | keyword <- successful, ckName keyword == "prefix", VString text <- [ckValue keyword]]
-      suffix = [Text (ckValueSpan keyword) text | keyword <- successful, ckName keyword == "suffix", VString text <- [ckValue keyword]]
+      affixNamed name = concat (zipWith (affixInlines name) affixes namedValues)
+      affixInlines name affix value = case (affix, value) of
+        (Just (Right (name', is)), _) | name' == name -> is
+        (_, Just (Right keyword)) | ckName keyword == name, VString text <- ckValue keyword -> [Text (ckValueSpan keyword) text]
+        _ -> []
       problems = keyErrors <> map Left keywordProblems <> manyKeys <> noKey
   mapM_ (either report (\(code, msg) -> err code sp msg)) problems
   -- root ADR 0470 keeps the ordinary citation after an invalid form;
@@ -1922,10 +1928,25 @@ cite ctx signature sp args = do
   let constructor = case signatureInlineArgument signature of
         Just (CitationKeywordValues form) | any (\keyword -> ckName keyword == "form" && ckValue keyword == VString form) successful -> CiteYearItem
         _ -> CiteItem
-  pure [Cite sp [constructor k locator prefix suffix | k <- keys] | not (any blocking problems)]
+  pure [Cite sp [constructor k locator (affixNamed "prefix") (affixNamed "suffix") | k <- keys] | not (any blocking problems)]
   where
     blocking (Left d) = diagCode d /= DiagnosticCode "G02289"
     blocking (Right _) = True
+    -- the value of a prefix or a suffix with markup, Nothing for another value
+    citationAffix (asp, _, name, value)
+      | name `elem` ["prefix", "suffix"],
+        markedUp value = do
+          mapM_ report (case value of A.ProseArg _ _ ds -> ds; _ -> [])
+          is <- evalInlines ctx inHeading (argInlines asp value)
+          pure . Just $
+            if any placedInline is
+              then Left (diagnostic "G02299" Error (argValueSite asp value) ("cite の " <> name <> " には、注、索引の印、引用、相互参照、改行を書けません"))
+              else Right (name, is)
+      | otherwise = pure Nothing
+    markedUp = \case
+      A.ProseArg {} -> True
+      A.CommandArg {} -> True
+      _ -> False
     keyValue asp v = fmap keyOf <$> argValue ctx asp v
     keyOf = \case
       VString k -> Just k
@@ -1940,15 +1961,17 @@ citationKeywordValue ctx signature (asp, nameAt, name, value)
   | name `notElem` signatureKeywords signature = pure Nothing
   | otherwise = do
       result <- argValue ctx asp value
-      pure (Just (CitationKeyword nameAt (valueSite asp value) name <$> result))
-  where
-    valueSite at = \case
-      A.ExprArg (A.Located valueAt _) -> valueAt
-      A.CommandArg (A.Located valueAt _) -> valueAt
-      A.CaptionArg _ -> at
-      A.ProseArg v _ _ -> valueSite at v
-      A.Word word -> mkSpan (spanFile at) (max (spanStart at) (spanEnd at - T.length word)) (spanEnd at)
-      A.StringLit _ -> at
+      pure (Just (CitationKeyword nameAt (argValueSite asp value) name <$> result))
+
+-- | The place of a value in its argument.
+argValueSite :: SrcSpan -> A.ArgValue -> SrcSpan
+argValueSite at = \case
+  A.ExprArg (A.Located valueAt _) -> valueAt
+  A.CommandArg (A.Located valueAt _) -> valueAt
+  A.CaptionArg _ -> at
+  A.ProseArg v _ _ -> argValueSite at v
+  A.Word word -> mkSpan (spanFile at) (max (spanStart at) (spanEnd at - T.length word)) (spanEnd at)
+  A.StringLit _ -> at
 
 -- | The written and computed citation values use the same value rules.
 citationValueProblems :: CommandSignature -> CitationKeyword -> [Diagnostic]

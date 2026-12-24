@@ -16,7 +16,11 @@ year :: Integer -> CslDate
 year y = DateParts y Nothing Nothing
 
 fmt :: CslEntry -> Text
-fmt = entryText . formatEntry
+fmt = entryText . unmarked
+
+-- | An entry without markup.
+unmarked :: CslEntry -> [EntryPart ()]
+unmarked = formatEntry (const Nothing)
 
 tests :: TestTree
 tests =
@@ -192,8 +196,8 @@ adr0005 =
         fmt (titled "Title") {ceAccessed = Just oct16} @?= "Title."
         fmt (titled "題") {ceAccessed = Just oct16} @?= "題。",
       testCase "the URL is one part, the separators and the date are text" $ do
-        formatEntry cssText @?= [EntryText "CSS Text Module Level 3. W3C. ", EntryUrl "https://www.w3.org/TR/css-text-3/"]
-        formatEntry cssText {ceAccessed = Just oct16} @?= [EntryText "CSS Text Module Level 3. W3C. ", EntryUrl "https://www.w3.org/TR/css-text-3/", EntryText " (accessed October 16, 2026)."]
-        formatEntry jlreq @?= [EntryText "「日本語組版処理の要件」、W3C、2020、", EntryUrl "https://www.w3.org/TR/jlreq/", EntryText "。"]
-        formatEntry (titled "Title") @?= [EntryText "Title."]
+        unmarked cssText @?= [EntryText "CSS Text Module Level 3. W3C. ", EntryUrl "https://www.w3.org/TR/css-text-3/"]
+        unmarked cssText {ceAccessed = Just oct16} @?= [EntryText "CSS Text Module Level 3. W3C. ", EntryUrl "https://www.w3.org/TR/css-text-3/", EntryText " (accessed October 16, 2026)."]
+        unmarked jlreq @?= [EntryText "「日本語組版処理の要件」、W3C、2020、", EntryUrl "https://www.w3.org/TR/jlreq/", EntryText "。"]
+        unmarked (titled "Title") @?= [EntryText "Title."]
     ]

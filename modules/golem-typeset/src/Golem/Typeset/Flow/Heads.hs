@@ -756,7 +756,7 @@ channelLines vertical pageOf locators = map line
 number, such as @[n] @) and the entry, or the key when it has none; a URL is in the character style url (golem-doc ADR 0005),
 and a link when it passes the checks of [link] (docs/adr ADR 0182).
 -}
-bibliographyLinesWithLabels :: (Text -> Int -> Text) -> Map Text [EntryPart] -> [(Text, Int)] -> [[Inline]]
+bibliographyLinesWithLabels :: (Text -> Int -> Text) -> Map Text [EntryPart Inline] -> [(Text, Int)] -> [[Inline]]
 bibliographyLinesWithLabels labelFor bib cites =
   -- the number its own inline: the label of the entry (docs/adr ADR 0183)
   [ [Text sp0 label | let { label = labelFor k n }, not (T.null label)] <> merged (fromMaybe [EntryText k] (Map.lookup k bib))
@@ -767,6 +767,7 @@ bibliographyLinesWithLabels labelFor bib cites =
     merged = \case
       EntryText a : EntryText b : rest -> merged (EntryText (a <> b) : rest)
       EntryText a : rest -> Text sp0 a : merged rest
+      EntryMarkup _ is : rest -> is <> merged rest
       EntryStyled name parts : rest -> CharStyle sp0 name (merged parts) : merged rest
       EntryUrl u : rest
         | Nothing <- checkUrl u -> Link sp0 u [CharStyle sp0 "url" [Text sp0 u]] : merged rest

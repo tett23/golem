@@ -2227,7 +2227,20 @@ HTML、EPUB、プレーンテキストでは、本の通し番号を返す。
 スロットの前後の空白は無視する。
 スロットがない呼び出しや、各スロットの形が違う呼び出しは G02038、重複するキーは二度目以降のキーの位置で G02147 にする。
 書誌データにないキー（G02021）、一つの引用に二度書いたキー（G02147）、頁として読めない `page`（G02148）、負の数と整数でない数の `page`（G02103 と G02104）、キーとして読めない引数（G02150）、キーのない `[cite]`（G02151）もコンパイルエラーとなる。
+`prefix` と `suffix` は、文献ごとの前置きと後置きである。
+
+```
+[cite knuth1981 prefix="[strong: 参照] " suffix=" ほか"]
+[cite knuth1981 prefix=[strong: 参]]
+```
+
+値は `[index]` の `sub` と同じ規則で本文として読み、頭と末尾の空白は書いたとおりに保つ（[root ADR 0790](adr/0790-write-bibliography-markup-in-csl-custom.md)）。
+字の `[` は `\[` と書く。
+`[= …]` で計算した文字列は、字のまま使う。
+注、索引の印、引用、相互参照、改行を含む値と、数などの値は G02299 とする。
+
 引用した文献は `@bibliography` の一覧に載る。
+書誌データの題などに縦中横や数式を使うときは、CSL-JSON の項目の `custom.golem` に式を書く（[root ADR 0790](adr/0790-write-bibliography-markup-in-csl-custom.md)、仕様書の「書誌の欄の式」の節）。
 `@bibliography` が二つ以上あれば、引用の印の後にある最初の一覧に載り、最後の一覧より後の印は最後の一覧に載る（[golem-doc ADR 0008](golem-doc/adr/0008-multiple-index-and-bibliography.md)）。
 `[cite ...]` は散文スロットを取らず、`: ` の後に本文を書くとコンパイルエラーとなる（[golem-eval ADR 0003](golem-eval/adr/0003-evaluation-diagnostic-codes.md)）。
 

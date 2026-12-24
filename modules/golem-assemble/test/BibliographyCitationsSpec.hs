@@ -19,7 +19,7 @@ import Test.Tasty.HUnit
 citeItem :: Text -> CiteItem r
 citeItem k = CiteItem k Nothing [] []
 
-records :: IO [CslRecord]
+records :: IO [CslRecord Inline]
 records = either (assertFailure . show) pure (decodeCslRecords (TLE.encodeUtf8 "[{\"id\":\"a\",\"type\":\"book\",\"title\":\"A\",\"author\":[{\"family\":\"Kádár\"}],\"issued\":{\"date-parts\":[[2020]]}},{\"id\":\"b\",\"type\":\"book\",\"title\":\"B\",\"author\":[{\"family\":\"Kz\"}],\"issued\":{\"date-parts\":[[1990]]}},{\"id\":\"c\",\"type\":\"book\",\"title\":\"C\",\"author\":[{\"family\":\"Kádár\"}],\"issued\":{\"literal\":\"寛永某年\"}}]"))
 
 style :: BibliographyStyle Int
@@ -28,7 +28,7 @@ style = emptyBibliographyStyle {bsCitationMode = Just "note", bsCitation = Just 
 sp :: SrcSpan
 sp = mkSpan (FileId 0) 2 3
 
-resolved :: CslRecord -> Int -> BibliographyCitationUse -> BibliographyCitationRecord Int
+resolved :: CslRecord Inline -> Int -> BibliographyCitationUse -> BibliographyCitationRecord Int
 resolved record number = BibliographyCitationRecord record style number ""
 
 textOf :: Either (Text, Text) [CitePiece] -> Either (Text, Text) Text

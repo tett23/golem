@@ -19,7 +19,6 @@ module Golem.Evaluate
     pdfStaticDiagnostics,
     hostContext,
     functionPaths,
-    loadBibliography,
     loadBibliographyRecords,
     metadataValues,
     localStylesOf,
@@ -66,7 +65,7 @@ import Golem.Assemble.BibliographyNotes (prepareBibliographyNotes)
 import Golem.Assemble.BibliographyRecords (bibliographyRecordDoubledPeriodsWithSuffix, formatBibliographyLabelWithSuffix, formatBibliographyRecordWithSuffix)
 import Golem.Assemble.BibliographySort (SortFields (..), authorNeedsSortKeyWarning, authorSortKey, bibliographyYearSuffixes, sortBibliographyEntries)
 import Golem.Bibliography (CslDate (..), CslEntry (..), CslName (..), EntryPart, formatEntry)
-import Golem.Bibliography.Csl (CslJsonError (..), CslPerson (..), CslRecord, decodeCslRecords, recordDate, recordEntry, recordNames, recordText)
+import Golem.Bibliography.Csl (CslJsonError (..), CslPerson (..), CslRecord, decodeCslItems, recordDate, recordEntry, recordMarkup, recordNames, recordText)
 import Golem.Bibliography.Names qualified as BibNames
 import Golem.Bibliography.Style qualified as Bib
 import Golem.Doc.Drawing (ResolvedDrawing)
@@ -83,6 +82,7 @@ import Golem.Eval.File.Table (tableMaxBytes)
 import Golem.Eval.Functions (BlockFunction (..), FunctionNamespace (..), FunctionTable (..), noFunctions)
 import Golem.Eval.PdfStatic (pdfSourceDiagnostics)
 import Golem.Eval.Value
+import Golem.Evaluate.BibliographyMarkup (LoadedBibliography (..), joinBibliography, markupDocuments, readBibliographyMarkup)
 import Golem.Evaluate.Bundled (declareBundledImport, withBundledCommands)
 import Golem.Evaluate.Cache (evalCacheKey, loadEvalCache, saveEvalCache)
 import Golem.Evaluate.Functions (LoadedFunctions (..), RequiredFiles (..), loadFunctions, loadRequiredFiles, requiredFileSet, requirementHandlers)
@@ -151,7 +151,9 @@ data Evaluated = Evaluated
     -- | The error of a PDF/A declaration without an output intent, when selected.
     evPdfaIntentDiagnostics :: [Diagnostic],
     -- | Rechecks the edited file without repeating the walk of other files.
-    evPdfCheckWith :: SourceSettings -> SourceFile -> [Diagnostic]
+    evPdfCheckWith :: SourceSettings -> SourceFile -> [Diagnostic],
+    -- | the entries of the default style by their keys (golem-doc ADR 0004, 0005), with their markup (root ADR 0790)
+    evBibliography :: !(Map Text [EntryPart Inline])
   }
 
 -- | Reassemble with the current project, including its replacement sources.
@@ -364,12 +366,15 @@ evaluateProjectInternal evalCacheDir bookChecks files overlay profile root = do
           frameImageDiags <- frameImageDiagnostics files styleFid (fromMaybe "" styleText) style
           let styleSource = if isJust styleBytes then styleFid else projectManifestFile project
               overrides = Map.map (fileOverrides table hook . sfAst) (projectSources project)
+              -- the markup of the bibliography is read as that of an empty source, which is not a file of the project (root ADR 0790)
+              bibliographyContext assets citeKeys =
+                projectEvalContext profile project style assets citeKeys hook table (projectManifestFile project) "manifest.toml"
               checksFor assets citeKeys =
                 Map.mapMaybeWithKey
                   ( \fid sf ->
                       if hasErrors (sfSyntaxDiagnostics sf)
                         then Nothing
-                        else Just (prepareFileEvaluation (projectEvalContext profile project style assets citeKeys hook table fid sf) (sfAst sf))
+                        else Just (prepareFileEvaluation (projectEvalContext profile project style assets citeKeys hook table fid (sfPath sf)) (sfAst sf))
                   )
                   (projectSources project)
               bookDiagnostics checks = case bookChecks of
@@ -379,12 +384,12 @@ evaluateProjectInternal evalCacheDir bookChecks files overlay profile root = do
             then do
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
-              (bibDiags, citeKeys, _) <- loadBibliography files project
+              (bibDiags, citeKeys, records) <- loadBibliographyRecords files project (bibliographyContext assets)
               let checks = checksFor assets citeKeys
                   staticDiags = concatMap fst (Map.elems checks)
                   staticBook = bookDiagnostics checks
                   projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> staticDiags
-              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText declaredSyntax Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (\_ _ -> (Nothing, [])) (\current -> reeval profile current style assets citeKeys hook table) pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck, staticBook))
+              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText declaredSyntax Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (\_ _ -> (Nothing, [])) (\current -> reeval profile current style assets citeKeys hook table) pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck (defaultEntries records), staticBook))
             else do
               let manifest = manifest0
                   -- one G03007 for each name, in the order of the chapters (golem-project ADR 0006)
@@ -398,7 +403,7 @@ evaluateProjectInternal evalCacheDir bookChecks files overlay profile root = do
               loaded <- loadAssets files overlay table hook project
               let assets = laAssets loaded
               -- G03026 and G03003 of the bibliography, for every target (golem-doc ADR 0004)
-              (bibDiags, citeKeys, records) <- loadBibliographyRecords files project
+              (bibDiags, citeKeys, records) <- loadBibliographyRecords files project (bibliographyContext assets)
               emetBytes <- forM (Map.elems fnSources) (\si -> (siPath si,) <$> readMaybeBytes files (siPath si))
               let checks = checksFor assets citeKeys
                   staticBook = bookDiagnostics checks
@@ -424,7 +429,7 @@ evaluateProjectInternal evalCacheDir bookChecks files overlay profile root = do
                     sf <- Map.lookup fid (projectSources current)
                     r <- Map.lookup fid values
                     let bookTable = table {ftFilterFiles = Set.insert (sfPath sf) (ftFilterFiles table)}
-                    pure (withFileStyles (erStyles r) (projectEvalContext profile current style assets citeKeys hook bookTable fid sf))
+                    pure (withFileStyles (erStyles r) (projectEvalContext profile current style assets citeKeys hook bookTable fid (sfPath sf)))
                   reassemble current values =
                     let (assembled, diagnostics) = assembleResults (phChannels hook) handlers fnProg (contextOf current values) style styleFid (fromMaybe "" styleText) manifest current projectDiags values
                      in case assembled of
@@ -432,7 +437,9 @@ evaluateProjectInternal evalCacheDir bookChecks files overlay profile root = do
                           Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved, diagnostics <> extra)
                   (book, s1Diags) = reassemble project results
                   again current = reeval profile current style assets citeKeys hook table
-              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText declaredSyntax results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck, staticBook))
+              length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText declaredSyntax results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck (defaultEntries records), staticBook))
+  where
+    defaultEntries = Map.map (\record -> formatEntry (recordMarkup record) (recordEntry record))
 
 {- | PDF-only findings of the source walk (root ADR 0516). Target selection
 remains with the caller, so these diagnostics never prevent web output.
@@ -450,8 +457,8 @@ pdfaIntentDiagnostics fid text manifest style =
   ]
 
 -- | Resolve list entries once, before any output (root ADR 0470).
-resolveBibliographyRecords :: Style -> FileId -> Manifest -> Map Text CslRecord -> Book -> (Book, [Diagnostic])
-resolveBibliographyRecords style fid manifest records book = case selected of
+resolveBibliographyRecords :: Style -> FileId -> Manifest -> Map Text (CslRecord Inline) -> Book -> (Book, [Diagnostic])
+resolveBibliographyRecords style fid manifest records unmarked = case selected of
   Left problems -> (book, problems)
   Right Nothing ->
     let missing = Map.fromListWith (\_ earlier -> earlier) [(locatorLabelName label, sp) | (sp, items) <- bookCitationItems book, item <- items, Just (Locator label _) <- [citLocator item], label /= LocatorPage]
@@ -463,7 +470,6 @@ resolveBibliographyRecords style fid manifest records book = case selected of
         -- a key not in the data is G02021 at its citation, which then cites nothing, so these keys are found
         unknownKey = Left ("G02021", "文献キーがありません")
         effectiveFor record = either sameTags Right (Bib.bibliographyForLanguages language (fromMaybe language (ceLanguage (recordEntry record))) declaration)
-        usedKeys = Set.fromList ([citKey item | (_, items) <- bookCitationItems book, item <- items] <> [key | (_, entries) <- bookBibliographies book, (key, _) <- entries])
         requiredProblems =
           nub
             [ (code, message)
@@ -597,6 +603,8 @@ resolveBibliographyRecords style fid manifest records book = case selected of
           else (book, problems requiredProblems)
   where
     selected = selectedBibliographyDeclaration style fid
+    usedKeys = Set.fromList ([citKey item | (_, items) <- bookCitationItems unmarked, item <- items] <> [key | (_, entries) <- bookBibliographies unmarked, (key, _) <- entries])
+    book = unmarked {bookBibliographyMarkup = markupDocuments fid (Set.toList usedKeys) records}
 
 -- | The selected declaration: the writer's, or a bundled one by its name (root ADR 0470).
 selectedBibliographyDeclaration :: Style -> FileId -> Either [Diagnostic] (Maybe (Bib.BibliographyStyle Dim))
@@ -883,7 +891,7 @@ evalAllCached (Just cacheDir) projectKey project prepared = foldlM step Map.empt
 -- | S0 of one file, with the exports of its imports taken from @acc@.
 reeval :: Profile -> Project -> Style -> Map FilePath Asset -> Set.Set Text -> PluginHook -> FunctionTable -> Map FileId EvalResult -> FileId -> SourceFile -> EvalResult
 reeval profile project style assets citeKeys hook table acc fid sf =
-  let ctx = projectEvalContext profile project style assets citeKeys hook table fid sf
+  let ctx = projectEvalContext profile project style assets citeKeys hook table fid (sfPath sf)
    in evalFile ctx {ctxImports = importExports project acc fid} (sfAst sf)
 
 importExports :: Project -> Map FileId EvalResult -> FileId -> VarImports
@@ -896,12 +904,12 @@ importExports project results fid =
             Just result <- [Map.lookup imported results]
           ]
 
-projectEvalContext :: Profile -> Project -> Style -> Map FilePath Asset -> Set.Set Text -> PluginHook -> FunctionTable -> FileId -> SourceFile -> EvalContext
-projectEvalContext profile project style assets citeKeys hook table fid sf =
+projectEvalContext :: Profile -> Project -> Style -> Map FilePath Asset -> Set.Set Text -> PluginHook -> FunctionTable -> FileId -> FilePath -> EvalContext
+projectEvalContext profile project style assets citeKeys hook table fid path =
   withBundledCommands $
     EvalContext
       { ctxFile = fid,
-        ctxPath = sfPath sf,
+        ctxPath = path,
         ctxProfile = profile,
         ctxMeta = metadataValues (manifestMetadata (projectManifest project)),
         ctxVars = projectVarValues (manifestVars (projectManifest project)),
@@ -1366,37 +1374,31 @@ assetRefsWith overrides (A.File _ bs) = concatMap blk bs
 
 {- | CSL-JSON: G03026 and G03003 for the files of the bibliography that
 cannot be read, G03108 for those with a character that cannot be written to
-the output (docs/adr/0159), the keys, and the entries formatted by golem-doc
-(golem-doc ADR 0004, 0005). The diagnostics point at the path of the file
-in the value bibliography of manifest.toml (root ADR 0609).
+the output (docs/adr/0159), G03431 to G03434 of the markup (root ADR 0790),
+the keys, and the records with all eligible CSL fields and their markup
+(root ADR 0470). The diagnostics point at the path of the file in the value
+bibliography of manifest.toml (root ADR 0609). A later item takes the place
+of an earlier one of its id. The context is that of a source of the project
+in which the keys can be cited.
 -}
-loadBibliography :: Files -> Project -> IO ([Diagnostic], Set.Set Text, Map Text [EntryPart])
-loadBibliography files project = do
-  (diagnostics, keys, records) <- loadBibliographyRecords files project
-  pure (diagnostics, keys, Map.map (formatEntry . recordEntry) records)
-
-{- | The same file and character checks as 'loadBibliography', retaining
-all eligible CSL fields for the declared formatter (root ADR 0470).
-Duplicate IDs retain the last record, as the legacy entry map does.
--}
-loadBibliographyRecords :: Files -> Project -> IO ([Diagnostic], Set.Set Text, Map Text CslRecord)
-loadBibliographyRecords files project = do
-  results <- forM (zip [0 ..] (manifestBibliography (projectManifest project))) $ \(i, p) -> do
-    let manifestHead = bibliographySite i
-        unreadable = diagnostic "G03026" Error manifestHead
+loadBibliographyRecords :: Files -> Project -> (Set.Set Text -> EvalContext) -> IO ([Diagnostic], Set.Set Text, Map Text (CslRecord Inline))
+loadBibliographyRecords files project contextOf = do
+  loaded <- forM (zip [0 ..] (manifestBibliography (projectManifest project))) $ \(i, p) -> do
+    let site = bibliographySite i
+        unreadable = diagnostic "G03026" Error site
     res <- filesResolve files p
-    case res of
+    LoadedBibliography site p <$> case res of
       Left Missing -> pure (Left (unreadable ("参考文献のファイルがありません: " <> T.pack p)))
-      Left e -> pure (Left (diagnostic "G03003" Error manifestHead (T.pack (pathErrorMessage e <> ": " <> p))))
+      Left e -> pure (Left (diagnostic "G03003" Error site (T.pack (pathErrorMessage e <> ": " <> p))))
       Right rel -> do
         r <- try (BL.fromStrict <$> filesRead files rel) :: IO (Either SomeException BL.ByteString)
-        pure $ case decodeCslRecords <$> r of
+        pure $ case decodeCslItems <$> r of
           Left _ -> Left (unreadable ("参考文献のファイルがありません: " <> T.pack p))
-          Right (Left (CslNotJson err)) -> Left (diagnostic "G03160" Error manifestHead ("参考文献のファイルを JSON として読めません: " <> T.pack p <> "（" <> T.pack err <> "）"))
-          Right (Left CslNotArray) -> Left (diagnostic "G03161" Error manifestHead ("参考文献のファイルは CSL-JSON の配列で書きます: " <> T.pack p))
+          Right (Left (CslNotJson err)) -> Left (diagnostic "G03160" Error site ("参考文献のファイルを JSON として読めません: " <> T.pack p <> "（" <> T.pack err <> "）"))
+          Right (Left CslNotArray) -> Left (diagnostic "G03161" Error site ("参考文献のファイルは CSL-JSON の配列で書きます: " <> T.pack p))
           Right (Left (CslUnwritable c ptr more)) ->
             Left
-              ( diagnostic "G03108" Error manifestHead $
+              ( diagnostic "G03108" Error site $
                   "参考文献のファイルに出力に書けない文字（"
                     <> codePointText c
                     <> "）があります: "
@@ -1406,9 +1408,13 @@ loadBibliographyRecords files project = do
                     <> "）"
                     <> (if more == 0 then "" else "、ほか " <> T.pack (show more) <> " 件")
               )
-          Right (Right es) -> Right es
-  let m = Map.fromList [(ceId (recordEntry c), c) | c <- concat (rights results)]
-  pure (lefts results, Map.keysSet m, m)
+          Right (Right items) -> Right items
+  let written = Set.fromList [ceId (recordEntry record) | file <- loaded, Right items <- [lbItems file], (_, record) <- items]
+      context = contextOf written
+      -- the place of the inlines is a point, which holds none of the text of manifest.toml
+      point sp = mkSpan (spanFile sp) (spanStart sp) (spanStart sp)
+      (diagnostics, records) = joinBibliography (readBibliographyMarkup (projectSyntax project) context . point) loaded
+  pure (diagnostics, Map.keysSet records, records)
   where
     -- the element of the array bibliography, or its string (root ADR 0609)
     bibliographySite i =

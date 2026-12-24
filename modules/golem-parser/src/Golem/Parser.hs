@@ -210,7 +210,8 @@ parseAstWith opts fid src =
 
 {- | The values of arguments that are text of the source, read as the text of
 @caption is: caption= of the tikz fences after @math (root ADR 0782, root ADR
-0784), and sub=, see= and see-sub= of [index] (root ADR 0789).
+0784), sub=, see= and see-sub= of [index] (root ADR 0789), and prefix= and
+suffix= of [cite] (root ADR 0790).
 -}
 readValues :: ParserOptions -> FileId -> Text -> File -> (File, [Diagnostic])
 readValues opts fid src (File f bs) = File f <$$> blocks bs
@@ -253,23 +254,23 @@ readValues opts fid src (File f bs) = File f <$$> blocks bs
              in (Located sp (Keyword key (CaptionArg (map (termInline CaptionValue) (maybe [Located (mkSpan fid from to) ErrorInline] captionInlines args)))), ds)
       _ -> (x, [])
 
-    -- the values of the index marks among inlines
+    -- the values of the index marks and the citations among inlines
     terms :: [Located Inline] -> [Located Inline]
     terms
-      | "[index" `T.isInfixOf` src = map (termInline FileText)
+      | any (\(name, _) -> ("[" <> name) `T.isInfixOf` src) proseKeys = map (termInline FileText)
       | otherwise = id
     termInline place (Located sp i) = Located sp $ case i of
       Command name args slots ->
         let args' = map (termArgument place) args
-         in Command name (if locValue name == "index" then map (termValue place) args' else args') (map (map (termInline place)) slots)
+         in Command name (maybe args' (\keys -> map (termValue place keys) args') (lookup (locValue name) proseKeys)) (map (map (termInline place)) slots)
       _ -> i
     termArgument place (Located sp arg) = Located sp $ case arg of
       Positional (CommandArg i) -> Positional (CommandArg (termInline place i))
       Keyword key (CommandArg i) -> Keyword key (CommandArg (termInline place i))
       _ -> arg
-    termValue place x@(Located sp arg) = case arg of
+    termValue place keys x@(Located sp arg) = case arg of
       Keyword key@(Located _ name) value
-        | name `elem` ["sub", "see", "see-sub"],
+        | name `elem` keys,
           Just (from, to) <- valueRange place sp key value,
           hasMarkup place value (written bytes (mkSpan fid from to)) ->
             let (args, ds) = writtenProse opts fid bytes sp from to
@@ -283,6 +284,10 @@ readValues opts fid src (File f bs) = File f <$$> blocks bs
       _ -> not (place == CaptionValue && T.any (== '\\') text) && (T.any (`elem` ['[', ']', '\\']) text || "%%" `T.isInfixOf` text || dollar)
       where
         dollar = opts /= noDelimiters && T.any (== '$') text
+
+-- | The keywords of the built-in inline commands whose values are text of the source.
+proseKeys :: [(Text, [Text])]
+proseKeys = [("index", ["sub", "see", "see-sub"]), ("cite", ["prefix", "suffix"])]
 
 -- | The bytes of a word or of the inside of a string literal, after the key of its argument.
 valueRange :: Place -> SrcSpan -> Located Name -> ArgValue -> Maybe (Int, Int)

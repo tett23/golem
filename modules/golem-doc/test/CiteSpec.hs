@@ -105,6 +105,10 @@ textBefore items
 locators :: [LocatorValue]
 locators = [LocNumber 5, LocNumber 0, LocRange 5 7, LocRange 5 5, LocText "xii", LocText "5 f."]
 
+-- | The pieces of a mark whose affixes have no number.
+piecesOf :: [(CiteItem r, Maybe Int)] -> [CitePiece]
+piecesOf = citationPieces (const "")
+
 tests :: TestTree
 tests =
   testGroup
@@ -115,14 +119,14 @@ tests =
         citationText [CiteNoteNumber target 60 (Just "circled") Nothing] @?= "60",
       testCase "C4 (docs/adr/0277): the text of every mark is the one before the ADR, without a locator and with one on any item" $
         forM_ orders $ \ns -> do
-          citationText (citationPieces (itemsOf ns)) @?= textBefore (itemsOf ns)
+          citationText (piecesOf (itemsOf ns)) @?= textBefore (itemsOf ns)
           forM_ locators $ \v ->
             forM_ [0 .. length ns - 1] $ \k -> do
               let items = [(if j == k then i {citLocator = page v} else i, n) | (j, (i, n)) <- zip [0 ..] (itemsOf ns)]
-              citationText (citationPieces items) @?= textBefore items,
+              citationText (piecesOf items) @?= textBefore items,
       testCase "C4 (docs/adr/0277): an item with a locator has one CiteLocator, its label p. or pp. and its value the rest" $
         forM_ locators $ \v -> do
-          let ps = citationPieces [(citeItem "b", Just 2), (CiteItem "a" (page v) [] [], Just 1)]
+          let ps = piecesOf [(citeItem "b", Just 2), (CiteItem "a" (page v) [] [], Just 1)]
           case [(l, x) | CiteLocator l x <- ps] of
             [(l, x)] -> do
               assertBool (show l) (l `elem` ["p.", "pp."])
@@ -131,13 +135,13 @@ tests =
             other -> assertFailure (show other),
       testCase "I1: the numbers of a mark without a locator, the ranges by what they cover, are the numbers cited, each once" $
         forM_ orders $
-          \ns -> covered (citationPieces (itemsOf ns)) @?= sort ns,
+          \ns -> covered (piecesOf (itemsOf ns)) @?= sort ns,
       testCase "I2: the mark without a locator does not change with the order of the keys" $
         forM_ (filter (not . null) (subsequences [1 .. 6])) $ \ns ->
-          forM_ (permutations ns) $ \o -> citationPieces (itemsOf o) @?= citationPieces (itemsOf ns),
+          forM_ (permutations ns) $ \o -> piecesOf (itemsOf o) @?= piecesOf (itemsOf ns),
       testCase "I3: the parts ascend; a range covers three or more; parts not ranges next to each other are apart or only two in a row" $
         forM_ orders $ \ns -> do
-          let ps = parts (citationPieces (itemsOf ns))
+          let ps = parts (piecesOf (itemsOf ns))
               ends = map (\q -> (minimum q, maximum q)) ps
               next a b = snd a + 1 == fst b
               single (a, b) = a == b
@@ -147,34 +151,34 @@ tests =
           assertBool (show ns) (and [single a && single b | (a, b) <- zip ends (drop 1 ends), next a b])
           assertBool (show ns) (not (or (zipWith3 (\a b c -> next a b && next b c) ends (drop 1 ends) (drop 2 ends)))),
       testCase "the marks of the ADR" $ do
-        citationText (citationPieces (itemsOf [1, 2])) @?= "[1, 2]"
-        citationText (citationPieces (itemsOf [3, 1, 2])) @?= "[1\x2013\&3]"
-        citationText (citationPieces (itemsOf [7, 5, 1, 4, 3])) @?= "[1, 3\x2013\&5, 7]"
-        citationText (citationPieces (itemsOf [1, 2, 4, 5])) @?= "[1, 2, 4, 5]"
-        citationText (citationPieces [(CiteItem "a" (page (LocNumber 5)) [] [], Just 1)]) @?= "[1, p. 5]"
-        citationText (citationPieces [(CiteItem "a" (page (LocText "xii")) [] [], Just 1)]) @?= "[1, p. xii]"
-        citationText (citationPieces [(CiteItem "a" (page (LocRange 5 7)) [] [], Just 1)]) @?= "[1, pp. 5\x2013\&7]"
-        citationText (citationPieces [(CiteItem "a" (page (LocRange 5 5)) [] [], Just 1)]) @?= "[1, p. 5]"
-        citationText (citationPieces [(CiteItem "a" (page (LocNumber 0)) [] [], Just 1)]) @?= "[1, p. 0]",
+        citationText (piecesOf (itemsOf [1, 2])) @?= "[1, 2]"
+        citationText (piecesOf (itemsOf [3, 1, 2])) @?= "[1\x2013\&3]"
+        citationText (piecesOf (itemsOf [7, 5, 1, 4, 3])) @?= "[1, 3\x2013\&5, 7]"
+        citationText (piecesOf (itemsOf [1, 2, 4, 5])) @?= "[1, 2, 4, 5]"
+        citationText (piecesOf [(CiteItem "a" (page (LocNumber 5)) [] [], Just 1)]) @?= "[1, p. 5]"
+        citationText (piecesOf [(CiteItem "a" (page (LocText "xii")) [] [], Just 1)]) @?= "[1, p. xii]"
+        citationText (piecesOf [(CiteItem "a" (page (LocRange 5 7)) [] [], Just 1)]) @?= "[1, pp. 5\x2013\&7]"
+        citationText (piecesOf [(CiteItem "a" (page (LocRange 5 5)) [] [], Just 1)]) @?= "[1, p. 5]"
+        citationText (piecesOf [(CiteItem "a" (page (LocNumber 0)) [] [], Just 1)]) @?= "[1, p. 0]",
       testCase "I4: a mark with a locator puts its numbers in the order written" $ do
         let items = [(CiteItem "c" (page (LocNumber 9)) [] [], Just 3), (citeItem "a", Just 1), (citeItem "b", Just 2)]
-        citationText (citationPieces items) @?= "[3, p. 9; 1; 2]"
-        [n | CiteNumber _ n <- citationPieces items] @?= [3, 1, 2],
+        citationText (piecesOf items) @?= "[3, p. 9; 1; 2]"
+        [n | CiteNumber _ n <- piecesOf items] @?= [3, 1, 2],
       testCase "I8: the mark of one key without a locator is [n]" $
         forM_ [1 .. 12] $
-          \n -> citationText (citationPieces (itemsOf [n])) @?= "[" <> T.pack (show n) <> "]",
+          \n -> citationText (piecesOf (itemsOf [n])) @?= "[" <> T.pack (show n) <> "]",
       testCase "each number stands with the key it stands for; a range its two ends" $ do
-        citationPieces (itemsOf [2, 1, 3]) @?= [CiteText "[", CiteNumber "k1" 1, CiteText "\x2013", CiteNumber "k3" 3, CiteText "]"]
-        citationPieces (itemsOf [2, 1]) @?= [CiteText "[", CiteNumber "k1" 1, CiteText ", ", CiteNumber "k2" 2, CiteText "]"],
+        piecesOf (itemsOf [2, 1, 3]) @?= [CiteText "[", CiteNumber "k1" 1, CiteText "\x2013", CiteNumber "k3" 3, CiteText "]"]
+        piecesOf (itemsOf [2, 1]) @?= [CiteText "[", CiteNumber "k1" 1, CiteText ", ", CiteNumber "k2" 2, CiteText "]"],
       testCase "an item without a number stands as its key, after the numbers" $
-        citationText (citationPieces [(citeItem "z", Nothing), (citeItem "a", Just 2)]) @?= "[2, z]",
+        citationText (piecesOf [(citeItem "z", Nothing), (citeItem "a", Just 2)]) @?= "[2, z]",
       testCase "root ADR 0385: default numeric citations preserve literal affixes without losing their keys" $ do
         let item key pre post = CiteItem key Nothing [Text sp pre] [Text sp post]
-        citationText (citationPieces [(item "a" "<a>&[cite x]" "?", Just 1)]) @?= "[<a>&[cite x]1?]"
-        citationText (citationPieces [(item "c" "C" "c", Just 3), (item "a" "A" "a", Just 1), (item "b" "B" "b", Just 2)]) @?= "[A1a, B2b, C3c]"
-        citationText (citationPieces [(item "a" "" "", Just 1), (item "b" "" "", Just 2), (item "c" "" "", Just 3)]) @?= "[1\x2013\&3]",
+        citationText (piecesOf [(item "a" "<a>&[cite x]" "?", Just 1)]) @?= "[<a>&[cite x]1?]"
+        citationText (piecesOf [(item "c" "C" "c", Just 3), (item "a" "A" "a", Just 1), (item "b" "B" "b", Just 2)]) @?= "[A1a, B2b, C3c]"
+        citationText (piecesOf [(item "a" "" "", Just 1), (item "b" "" "", Just 2), (item "c" "" "", Just 3)]) @?= "[1\x2013\&3]",
       testCase "root ADR 0385: default numeric locators keep affixes with the written item" $
-        citationText (citationPieces [(CiteItem "c" (page (LocNumber 9)) [Text sp "see "] [Text sp "!"], Just 3), (citeItem "a", Just 1)]) @?= "[see 3, p. 9!; 1]",
+        citationText (piecesOf [(CiteItem "c" (page (LocNumber 9)) [Text sp "see "] [Text sp "!"], Just 3), (citeItem "a", Just 1)]) @?= "[see 3, p. 9!; 1]",
       testCase "I7: citations of every locator, a prefix and a suffix survive the CBOR round trip" $
         forM_ [CiteItem, CiteYearItem] $ \constructor ->
           forM_ [minBound .. maxBound] $ \label ->
@@ -212,7 +216,8 @@ tests =
         forM_ [minBound .. maxBound] $ \label -> errs [Cite sp [CiteItem "a" (Just (Locator label (LocNumber 2))) [] []]] @?= []
         errs [Cite sp [CiteItem "a" Nothing [Text sp "前"] []]] @?= []
         errs [Cite sp [CiteItem "a" Nothing [] [Text sp "後"]]] @?= []
-        errs [Cite sp [CiteItem "a" Nothing [CharStyle sp "strong" [Text sp "前"]] []]] @?= ["まだ組めない引用の値です: 前置きと後置き"]
+        errs [Cite sp [CiteItem "a" Nothing [CharStyle sp "strong" [Text sp "前"]] []]] @?= []
+        errs [Cite sp [CiteItem "a" Nothing [] [CharStyle sp "strong" [Cite sp [CiteItem "b" Nothing [] []]]]]] @?= ["引用の前置きと後置きには、注、索引の印、引用、相互参照、改行を書けません"]
         errs [Cite sp [loc (LocNumber 0)], Cite sp [loc (LocRange 5 5)], Cite sp [loc (LocText "xii")]] @?= []
         errs [Cite sp [loc (LocNumber (-1))]] @?= ["引用の位置の数が負です"]
         errs [Cite sp [loc (LocRange 7 5)]] @?= ["引用の位置の範囲が負か逆向きです"]

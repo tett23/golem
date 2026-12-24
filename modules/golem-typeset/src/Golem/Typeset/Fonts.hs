@@ -268,7 +268,7 @@ loadPdfFontsWithChecks provider inp =
 
 -- | Collect the fallback arguments independently of the target.
 bookFontFallbacks :: Book -> [(Text, SrcSpan, Text)]
-bookFontFallbacks book = blocks (concatMap docBlocks (bookDocs book))
+bookFontFallbacks book = blocks (concatMap docBlocks (bookTexts book))
   where
     blocks = concatMap (concatMap (concatMap inline) . blockInlineListsWithCodeCaptions)
     inline :: InlineF r -> [(Text, SrcSpan, Text)]
@@ -285,6 +285,7 @@ bookFontFallbacks book = blocks (concatMap docBlocks (bookDocs book))
       Distribute _ _ xs -> concatMap inline xs
       -- the terms the index shows (root ADR 0789)
       IndexMark _ e -> concatMap (concatMap inline) (ieTerms e)
+      Cite _ items -> concatMap inline (citeInlines items)
       Kenten _ _ xs -> concatMap inline xs
       Ruby _ _ ruby -> concatMap inline (raBase ruby)
       Note _ _ _ bs -> blocks bs
@@ -296,7 +297,7 @@ bookFontFallbacks book = blocks (concatMap docBlocks (bookDocs book))
 candidate for this target.
 -}
 bookHasUnscopedFontText :: Text -> Book -> Bool
-bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookDocs book))
+bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookTexts book))
   where
     blocks covered = any (any (any (inline covered)) . blockInlineListsWithCodeCaptions)
     inline :: Bool -> InlineF r -> Bool
@@ -328,7 +329,7 @@ bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookDoc
 bookFontControls :: Book -> ([[AxisSetting]], [Text], Bool)
 bookFontControls book =
   -- the roles of the pictures drawn with characters, code when none is named (root ADR 0602)
-  append (blocks [b | Document _ bs <- bookDocs book, b <- bs]) ([], [fromMaybe "code" (taFont t) | t <- bookTextArts book], False)
+  append (blocks [b | Document _ bs <- bookTexts book, b <- bs]) ([], [fromMaybe "code" (taFont t) | t <- bookTextArts book], False)
   where
     controls :: [AxisSetting] -> InlineF r -> ([[AxisSetting]], [Text], Bool)
     controls outer i = case i of
@@ -351,6 +352,7 @@ bookFontControls book =
       Distribute _ _ xs -> children outer xs
       Boxed _ _ xs -> children outer xs
       IndexMark _ e -> children [] (concat (ieTerms e))
+      Cite _ items -> children outer (citeInlines items)
       Kenten _ _ xs -> children outer xs
       Ruby _ _ ruby -> children outer (raBase ruby)
       Note _ _ _ bs -> blocks bs
@@ -386,7 +388,7 @@ data PdfInput = PdfInput
     -- | bytes of every input, for the instance ID
     piInputs :: ![ByteString],
     -- | the formatted entries of the bibliography by key (golem-driver ADR 0007)
-    piBibliography :: !(Map Text [EntryPart]),
+    piBibliography :: !(Map Text [EntryPart Inline]),
     -- | the crop marks (golem-pdf ADR 0004)
     piMarks :: !(Maybe P.MarkStyle),
     -- | the styles each file defines (docs/adr ADR 0014)
@@ -461,7 +463,7 @@ character of a character style that is code or based on it, in the style
 of its document.
 -}
 bookHasCode :: (FileId -> Style) -> Book -> Bool
-bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs <- bookDocs book]
+bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs <- bookTexts book]
   where
     blockHas :: Style -> Block -> Bool
     blockHas st (Block _ _ _ body) = case body of
@@ -493,6 +495,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
       Distribute _ _ xs -> any (inlineHas st) xs
       Boxed _ _ xs -> any (inlineHas st) xs
       IndexMark _ e -> any (any (inlineHas st)) (ieTerms e)
+      Cite _ items -> any (inlineHas st) (citeInlines items)
       Ruby _ _ a -> any (inlineHas st) (raBase a)
       _ -> False
 
@@ -601,7 +604,7 @@ textArtRole style t = fromMaybe (if Map.member "code" (stFonts style) then "code
 
 -- | Whether a book contains inline or display math (root ADR 0640).
 bookHasMath :: Book -> Bool
-bookHasMath book = or [any blockHas bs | Document _ bs <- bookDocs book]
+bookHasMath book = or [any blockHas bs | Document _ bs <- bookTexts book]
   where
     blockHas (Block _ _ _ body) = case body of
       MathBlock {} -> True
@@ -633,6 +636,7 @@ bookHasMath book = or [any blockHas bs | Document _ bs <- bookDocs book]
       Distribute _ _ xs -> any inlineHas xs
       Boxed _ _ xs -> any inlineHas xs
       IndexMark _ e -> any (any inlineHas) (ieTerms e)
+      Cite _ items -> any inlineHas (citeInlines items)
       Ruby _ _ a -> any inlineHas (raBase a)
       _ -> False
 
@@ -768,7 +772,7 @@ marks each reading (root ADR 0379).
 kentenRubyNotices :: Book -> [Diagnostic]
 kentenRubyNotices book =
   [ notice "G07045" sp "ルビの親文字の圏点は PDF では描きません"
-  | Document _ bs <- bookDocs book,
+  | Document _ bs <- bookTexts book,
     is <- concatMap blockInlineLists bs,
     sp <- concatMap (sites False) is
   ]
@@ -789,6 +793,7 @@ kentenRubyNotices book =
       Distribute _ _ xs -> concatMap (sites inKenten) xs
       Boxed _ _ xs -> concatMap (sites inKenten) xs
       IndexMark _ e -> concatMap (sites False) (concat (ieTerms e))
+      Cite _ items -> concatMap (sites inKenten) (citeInlines items)
       Note _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
       Sidenote _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))
       Endnote _ _ _ nb -> concatMap (sites False) (concat (noteParagraphs nb))

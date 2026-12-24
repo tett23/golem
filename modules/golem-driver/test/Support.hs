@@ -495,8 +495,7 @@ withMiniInput provider manifest style source files act = withSystemTempDirectory
         loadFonts provider (diskFiles tmp) (evStyleFile e) (evStyle e) [] >>= \case
           Left ds -> pure (Left ds)
           Right fonts -> do
-            (_, _, bib) <- loadBibliography (diskFiles tmp) (evProject e)
-            Right <$> act (PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] bib Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) Map.empty (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e)) geom fonts
+            Right <$> act (PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] (evBibliography e) Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) Map.empty (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e)) geom fonts
       (_, Left ds) -> pure (Left ds)
       (Nothing, _) -> pure (Left (filter isError (evDiagnostics e)))
 
@@ -596,7 +595,7 @@ rendered = T.concat . map inlineText
 {- | Lays out a one-chapter project (with extra manifest lines before
 [metadata]) and returns the text of the lines of each page.
 -}
-pagesMini :: T.Text -> BS.ByteString -> T.Text -> [(FilePath, BS.ByteString)] -> Map.Map T.Text [EntryPart] -> IO (Either [Diagnostic] [[T.Text]])
+pagesMini :: T.Text -> BS.ByteString -> T.Text -> [(FilePath, BS.ByteString)] -> Map.Map T.Text [EntryPart Inline] -> IO (Either [Diagnostic] [[T.Text]])
 pagesMini manifestExtra style source files bib = withSystemTempDirectory "golem-pages" $ \tmp -> do
   BS.writeFile (tmp </> "manifest.toml") (TE.encodeUtf8 manifestExtra <> miniManifest)
   BS.writeFile (tmp </> "style.toml") style
