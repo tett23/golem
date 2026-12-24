@@ -12,7 +12,10 @@ import Data.ByteString.Lazy qualified as BL
 #ifdef GOLEM_PLUGINS
 import Data.Either (isRight)
 #endif
-import Data.List (isSuffixOf, nub, sort)
+import Data.List (isSuffixOf, sort)
+#ifdef GOLEM_PLUGINS
+import Data.List (nub)
+#endif
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, isNothing)
 import Data.Text qualified as T

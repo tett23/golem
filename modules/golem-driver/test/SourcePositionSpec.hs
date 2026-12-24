@@ -17,6 +17,7 @@ import Golem.Driver
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Syntax
+import OnlyWithPlugins (onlyWithPlugins)
 import Support
 import System.Directory (createDirectoryIfMissing)
 import System.FilePath (takeDirectory, (</>))
@@ -119,124 +120,130 @@ i1Cases =
     ("G03102", [("a.gm", "本文。\n")], [("w.tsv", "w\n")], "[functions.requires]\nfile = [\"w.tsv\", \"none.tsv\"]\n"),
     ("G03004", [("a.gm", "本文。\n")], [("w.tsv", "w\n")], "[functions.requires]\nfile = [\"w.tsv\", \"W.tsv\"]\n"),
     ("G03026", [("a.gm", "本文。\n")], [], "bibliography = [\"none.json\"]\n"),
-    ("G03108", [("a.gm", "本文。\n")], [("refs.json", "[{\"id\":\"a\",\"title\":\"\\u0001\"}]")], "bibliography = [\"refs.json\"]\n"),
-    ("G06104", [("a.gm", "本文。\n")], [], "[plugins.p]\npath = \"none.wasm\"\n")
+    ("G03108", [("a.gm", "本文。\n")], [("refs.json", "[{\"id\":\"a\",\"title\":\"\\u0001\"}]")], "bibliography = [\"refs.json\"]\n")
   ]
+    <> onlyWithPlugins [("G06104", [("a.gm", "本文。\n")], [], "[plugins.p]\npath = \"none.wasm\"\n")]
 
 sourcePositionTests :: TestTree
 sourcePositionTests =
   testGroup
     "the positions of the diagnostics of filters, Emet and the manifest (root ADR 0609)"
-    [ -- one test for each project, so that each build has the time limit of one test (ADR 0091)
-      testGroup
-        "root ADR 0609 I1: none of the diagnostics of the list is at the top of a file"
-        [ testCase (T.unpack code) $ withBook chapters files extra $ \tmp -> do
-            all' <- buildDiagnostics tmp
-            let ds = codeOf code all'
-            assertBool (T.unpack code <> " comes out: " <> show [(diagCode d, diagSpan d, diagMessage d) | d <- all']) (not (null ds))
-            forM_ ds $ \d -> assertBool (T.unpack code <> " at the top: " <> show d) (not (isTop (diagSpan d)))
-        | (code, chapters, files, extra) <- i1Cases
-        ],
-      testCase "root ADR 0609 I7, I8, I12: a paragraph a filter adds after the source takes the range of the last text before it" $
-        withFilter "本文。\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = bs ++ " <> unknownStyle <> "\n") $ \tmp -> do
-          ds <- codeOf "G02018" <$> buildDiagnostics tmp
-          case ds of
-            [d] -> do
-              diagSpan d @?= inChapter "本文。\n" "本文。"
-              map snd (diagRelated d) @?= [madeHereMessage]
-              assertBool (show d) (all (inEmet . fst) (diagRelated d))
-            _ -> assertFailure (show ds),
-      testCase "root ADR 0609 I12: the same unknown name at two places is two diagnostics, each at its place" $
-        withFilter "一\n\n二\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = case bs of {\n  [a, b] -> [a] ++ " <> unknownStyle <> " ++ [b] ++ " <> unknownStyle <> "\n  _ -> bs\n}\n") $ \tmp -> do
-          ds <- codeOf "G02018" <$> buildDiagnostics tmp
-          map diagSpan ds @?= [inChapter "一\n\n二\n" "一", inChapter "一\n\n二\n" "二"],
-      testCase "root ADR 0609 I7, I8, I11: a bad paragraph a filter puts first takes the range of the paragraph after it" $
-        withFilter "本文。\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = " <> badParagraph <> " ++ bs\n") $ \tmp -> do
-          ds <- codeOf "E06104" <$> buildDiagnostics tmp
-          case ds of
-            [d] -> do
-              assertEqual "at the paragraph after it" chapterFile (spanFile (diagSpan d))
-              assertBool (show d) (spanStart (diagSpan d) == 0 && spanEnd (diagSpan d) > 0)
-              map snd (diagRelated d) @?= [madeHereMessage]
-              assertBool (show d) (all (inEmet . fst) (diagRelated d))
-            _ -> assertFailure (show ds),
-      testCase "root ADR 0609 I7, I8: a bad node of a filter that keeps no node of the source is at the construction position" $
-        withFilter "本文。\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = " <> badParagraph <> "\n") $ \tmp -> do
-          ds <- codeOf "E06104" <$> buildDiagnostics tmp
-          case ds of
-            [d] -> do
-              assertBool (show d) (inEmet (diagSpan d))
-              diagRelated d @?= []
-            _ -> assertFailure (show ds),
-      testCase "root ADR 0609 I11: two bad nodes are two E06104, each at its node" $
-        withFilter "一\n\n二\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = case bs of {\n  [a, b] -> [a] ++ " <> badParagraph <> " ++ [b] ++ " <> badParagraph <> "\n  _ -> bs\n}\n") $ \tmp -> do
-          ds <- codeOf "E06104" <$> buildDiagnostics tmp
-          map diagSpan ds @?= [inChapter "一\n\n二\n" "一", inChapter "一\n\n二\n" "二"],
-      testCase "root ADR 0609 I7, I20: a paragraph the first filter adds has no range in the second, and is read back by rule 1 again"
-        $ withBook
-          [("a.gm", "本文。\n")]
-          [ ( "f.emet",
-              T.unlines
-                [ "",
-                  "",
-                  "import golem_host",
-                  "@filter\npub f :: Blocks -> Blocks",
-                  "f bs = bs ++ block::paragraph (inline::text \"足\")",
-                  "@filter\npub g :: Blocks -> Blocks",
-                  "g bs = case bs of {",
-                  "  [a, b] -> [a, b, block::at (block::spanOf b) (Paragraph Nothing (inline::text \"後\"))]",
-                  "  _ -> bs",
-                  "}"
-                ]
-            )
-          ]
-          (filterItem <> "\n[[filters]]\nfunction = \"f.emet\"\nfilter = \"g\"\nfiles = [\"a.gm\"]\n")
-        $ \tmp -> do
-          e <- evaluated tmp
-          let text = inChapter "本文。\n" "本文。"
-          case blocksOf e of
-            [_, added, later] -> do
-              -- both made: the range of the last text of the source, borrowed
-              (blockSpan added, blockSpan later) @?= (text, text)
-              [isBorrowed (spanMade (blockSpan b)) | b <- [added, later]] @?= [True, True]
-            bs -> assertFailure (show bs),
-      testCase "root ADR 0609 I13, root ADR 0547 I2: a filter the .emet has not is G03141 at the value filter" $
-        withFilter "本文。\n" "@filter\npub k :: Blocks -> Blocks\nk bs = bs\n" $ \tmp -> do
-          ds <- codeOf "G03141" <$> buildDiagnostics tmp
-          at <- inManifest tmp "\"f\"\nfiles"
-          map diagSpan ds @?= [at],
-      testCase "root ADR 0609 I13: a missing .emet of [[filters]] is G03002 at the value function" $
-        withBook [("a.gm", "本文。\n")] [] filterItem $ \tmp -> do
-          ds <- codeOf "G03002" <$> buildDiagnostics tmp
-          at <- inManifest tmp "\"f.emet\""
-          map diagSpan ds @?= [at],
-      testCase "root ADR 0609 I13: the second element of [functions.requires] that is missing is G03102 at that element" $
-        withBook [("a.gm", "本文。\n")] [("w.tsv", "w\n")] "[functions.requires]\nfile = [\"w.tsv\", \"none.tsv\"]\n" $ \tmp -> do
-          ds <- codeOf "G03102" <$> buildDiagnostics tmp
-          at <- inManifest tmp "\"none.tsv\""
-          map diagSpan ds @?= [at],
-      testCase "root ADR 0609 I13: a missing file of the bibliography is G03026 at its element" $
-        withBook [("a.gm", "本文。\n")] [] "bibliography = [\"none.json\"]\n" $ \tmp -> do
-          ds <- codeOf "G03026" <$> buildDiagnostics tmp
-          at <- inManifest tmp "\"none.json\""
-          map diagSpan ds @?= [at],
-      testCase "root ADR 0609 I13: a missing file of a plugin of the project is G06104 at its path" $
-        withBook [("a.gm", "本文。\n")] [] "[plugins.p]\npath = \"none.wasm\"\n" $ \tmp -> do
-          ds <- codeOf "G06104" <$> buildDiagnostics tmp
-          at <- inManifest tmp "\"none.wasm\""
-          map diagSpan ds @?= [at],
-      testCase "root ADR 0609 I13: a chapter that is missing is G03002 at its entry" $
-        withBook [("a.gm", "本文。\n")] [] "" $ \tmp -> do
-          m <- TIO.readFile (tmp </> "manifest.toml")
-          TIO.writeFile (tmp </> "manifest.toml") (T.replace "chapters = [\"a.gm\"]" "chapters = [\"a.gm\", \"b.gm\"]" m)
-          ds <- codeOf "G03002" <$> buildDiagnostics tmp
-          at <- inManifest tmp "\"b.gm\""
-          map diagSpan ds @?= [at],
-      testCase "root ADR 0609 I17: the same project twice gives the same diagnostics, at the same primary and related positions" $
-        withFilter "一\n\n二\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = " <> badParagraph <> " ++ bs ++ " <> unknownStyle <> "\n") $ \tmp -> do
-          a <- buildDiagnostics tmp
-          b <- buildDiagnostics tmp
-          let sites ds = [(diagCode d, diagSpan d, diagRelated d) | d <- ds]
-          assertBool "some diagnostics" (not (null a))
-          sites a @?= sites b
-    ]
+    $ onlyWithPlugins [missingPluginTest]
+      <> [
+           -- one test for each project, so that each build has the time limit of one test (ADR 0091)
+           testGroup
+             "root ADR 0609 I1: none of the diagnostics of the list is at the top of a file"
+             [ testCase (T.unpack code) $ withBook chapters files extra $ \tmp -> do
+                 all' <- buildDiagnostics tmp
+                 let ds = codeOf code all'
+                 assertBool (T.unpack code <> " comes out: " <> show [(diagCode d, diagSpan d, diagMessage d) | d <- all']) (not (null ds))
+                 forM_ ds $ \d -> assertBool (T.unpack code <> " at the top: " <> show d) (not (isTop (diagSpan d)))
+             | (code, chapters, files, extra) <- i1Cases
+             ],
+           testCase "root ADR 0609 I7, I8, I12: a paragraph a filter adds after the source takes the range of the last text before it" $
+             withFilter "本文。\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = bs ++ " <> unknownStyle <> "\n") $ \tmp -> do
+               ds <- codeOf "G02018" <$> buildDiagnostics tmp
+               case ds of
+                 [d] -> do
+                   diagSpan d @?= inChapter "本文。\n" "本文。"
+                   map snd (diagRelated d) @?= [madeHereMessage]
+                   assertBool (show d) (all (inEmet . fst) (diagRelated d))
+                 _ -> assertFailure (show ds),
+           testCase "root ADR 0609 I12: the same unknown name at two places is two diagnostics, each at its place" $
+             withFilter "一\n\n二\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = case bs of {\n  [a, b] -> [a] ++ " <> unknownStyle <> " ++ [b] ++ " <> unknownStyle <> "\n  _ -> bs\n}\n") $ \tmp -> do
+               ds <- codeOf "G02018" <$> buildDiagnostics tmp
+               map diagSpan ds @?= [inChapter "一\n\n二\n" "一", inChapter "一\n\n二\n" "二"],
+           testCase "root ADR 0609 I7, I8, I11: a bad paragraph a filter puts first takes the range of the paragraph after it" $
+             withFilter "本文。\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = " <> badParagraph <> " ++ bs\n") $ \tmp -> do
+               ds <- codeOf "E06104" <$> buildDiagnostics tmp
+               case ds of
+                 [d] -> do
+                   assertEqual "at the paragraph after it" chapterFile (spanFile (diagSpan d))
+                   assertBool (show d) (spanStart (diagSpan d) == 0 && spanEnd (diagSpan d) > 0)
+                   map snd (diagRelated d) @?= [madeHereMessage]
+                   assertBool (show d) (all (inEmet . fst) (diagRelated d))
+                 _ -> assertFailure (show ds),
+           testCase "root ADR 0609 I7, I8: a bad node of a filter that keeps no node of the source is at the construction position" $
+             withFilter "本文。\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = " <> badParagraph <> "\n") $ \tmp -> do
+               ds <- codeOf "E06104" <$> buildDiagnostics tmp
+               case ds of
+                 [d] -> do
+                   assertBool (show d) (inEmet (diagSpan d))
+                   diagRelated d @?= []
+                 _ -> assertFailure (show ds),
+           testCase "root ADR 0609 I11: two bad nodes are two E06104, each at its node" $
+             withFilter "一\n\n二\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = case bs of {\n  [a, b] -> [a] ++ " <> badParagraph <> " ++ [b] ++ " <> badParagraph <> "\n  _ -> bs\n}\n") $ \tmp -> do
+               ds <- codeOf "E06104" <$> buildDiagnostics tmp
+               map diagSpan ds @?= [inChapter "一\n\n二\n" "一", inChapter "一\n\n二\n" "二"],
+           testCase "root ADR 0609 I7, I20: a paragraph the first filter adds has no range in the second, and is read back by rule 1 again"
+             $ withBook
+               [("a.gm", "本文。\n")]
+               [ ( "f.emet",
+                   T.unlines
+                     [ "",
+                       "",
+                       "import golem_host",
+                       "@filter\npub f :: Blocks -> Blocks",
+                       "f bs = bs ++ block::paragraph (inline::text \"足\")",
+                       "@filter\npub g :: Blocks -> Blocks",
+                       "g bs = case bs of {",
+                       "  [a, b] -> [a, b, block::at (block::spanOf b) (Paragraph Nothing (inline::text \"後\"))]",
+                       "  _ -> bs",
+                       "}"
+                     ]
+                 )
+               ]
+               (filterItem <> "\n[[filters]]\nfunction = \"f.emet\"\nfilter = \"g\"\nfiles = [\"a.gm\"]\n")
+             $ \tmp -> do
+               e <- evaluated tmp
+               let text = inChapter "本文。\n" "本文。"
+               case blocksOf e of
+                 [_, added, later] -> do
+                   -- both made: the range of the last text of the source, borrowed
+                   (blockSpan added, blockSpan later) @?= (text, text)
+                   [isBorrowed (spanMade (blockSpan b)) | b <- [added, later]] @?= [True, True]
+                 bs -> assertFailure (show bs),
+           testCase "root ADR 0609 I13, root ADR 0547 I2: a filter the .emet has not is G03141 at the value filter" $
+             withFilter "本文。\n" "@filter\npub k :: Blocks -> Blocks\nk bs = bs\n" $ \tmp -> do
+               ds <- codeOf "G03141" <$> buildDiagnostics tmp
+               at <- inManifest tmp "\"f\"\nfiles"
+               map diagSpan ds @?= [at],
+           testCase "root ADR 0609 I13: a missing .emet of [[filters]] is G03002 at the value function" $
+             withBook [("a.gm", "本文。\n")] [] filterItem $ \tmp -> do
+               ds <- codeOf "G03002" <$> buildDiagnostics tmp
+               at <- inManifest tmp "\"f.emet\""
+               map diagSpan ds @?= [at],
+           testCase "root ADR 0609 I13: the second element of [functions.requires] that is missing is G03102 at that element" $
+             withBook [("a.gm", "本文。\n")] [("w.tsv", "w\n")] "[functions.requires]\nfile = [\"w.tsv\", \"none.tsv\"]\n" $ \tmp -> do
+               ds <- codeOf "G03102" <$> buildDiagnostics tmp
+               at <- inManifest tmp "\"none.tsv\""
+               map diagSpan ds @?= [at],
+           testCase "root ADR 0609 I13: a missing file of the bibliography is G03026 at its element" $
+             withBook [("a.gm", "本文。\n")] [] "bibliography = [\"none.json\"]\n" $ \tmp -> do
+               ds <- codeOf "G03026" <$> buildDiagnostics tmp
+               at <- inManifest tmp "\"none.json\""
+               map diagSpan ds @?= [at],
+           testCase "root ADR 0609 I13: a chapter that is missing is G03002 at its entry" $
+             withBook [("a.gm", "本文。\n")] [] "" $ \tmp -> do
+               m <- TIO.readFile (tmp </> "manifest.toml")
+               TIO.writeFile (tmp </> "manifest.toml") (T.replace "chapters = [\"a.gm\"]" "chapters = [\"a.gm\", \"b.gm\"]" m)
+               ds <- codeOf "G03002" <$> buildDiagnostics tmp
+               at <- inManifest tmp "\"b.gm\""
+               map diagSpan ds @?= [at],
+           testCase "root ADR 0609 I17: the same project twice gives the same diagnostics, at the same primary and related positions" $
+             withFilter "一\n\n二\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = " <> badParagraph <> " ++ bs ++ " <> unknownStyle <> "\n") $ \tmp -> do
+               a <- buildDiagnostics tmp
+               b <- buildDiagnostics tmp
+               let sites ds = [(diagCode d, diagSpan d, diagRelated d) | d <- ds]
+               assertBool "some diagnostics" (not (null a))
+               sites a @?= sites b
+         ]
+
+-- | Without the plugins, the project is G06106 instead.
+missingPluginTest :: TestTree
+missingPluginTest =
+  testCase "root ADR 0609 I13: a missing file of a plugin of the project is G06104 at its path" $
+    withBook [("a.gm", "本文。\n")] [] "[plugins.p]\npath = \"none.wasm\"\n" $ \tmp -> do
+      ds <- codeOf "G06104" <$> buildDiagnostics tmp
+      at <- inManifest tmp "\"none.wasm\""
+      map diagSpan ds @?= [at]

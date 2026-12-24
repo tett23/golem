@@ -18,6 +18,7 @@ import FigureSpec
 import FileSpacesSpec (fileSpacesTests)
 import FillDistributeSpec (fillDistributeTests)
 import FitCharactersSpec (fitCharactersTests)
+import FoldMarksSpec (foldMarksTests)
 import FrameAlignSpec (frameAlignTests)
 import FrameLinksSpec (frameLinkTests)
 import FramesSpec (framesTests)
@@ -82,6 +83,7 @@ tests =
       TableRowsSpec.tests,
       NestedFiguresSpec.tests,
       SinglePageSpec.tests,
+      testGroup "panels, folds and fold marks (root ADR 0797)" foldMarksTests,
       pageLabelsTests,
       keepOptionsTests,
       lineAdjustmentTests,

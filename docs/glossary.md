@@ -116,6 +116,8 @@ Golem の仕様書、言語仕様、ADR で使う用語をまとめる。
 - **プリフライトの設定**：プリフライトで行う検査、その重大度、しきい値の組。InDesign のプリフライトプロファイルにあたる。TOML のファイル（既定は `preflight.toml`）に書き、組み込みの `basic`、`print`、`none` のどれかを基にする。「プロファイル」の語は dev と prod を指すので使わない（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
 - **赤字のチケット**：編集者が原稿の範囲に付ける修正提案（suggestion）、コメント（comment）、確認依頼（query）の一件。Aleph がプロジェクトの `.golem/redlines/<ID>.json` に一件ずつ書き、イベントの履歴を正本とする。プリフライトの `redlines` の検査は、未解決のチケットと、採用した提案の反映を原稿で確かめられないチケットで入稿を止める（[root ADR 0678](adr/0678-redline-preflight.md)、[Aleph ADR 0246](https://github.com/tett23/aleph/blob/main/docs/adr/0246-redline-tickets.md)）。
 - **実効の解像度**：紙面に置いた画像の解像度。画素数を、置いた大きさ（インチ）で割った値で、縦と横の小さいほうを ppi で表す（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
+- **折りトンボ**：折る位置を示すために、塗り足しの外に描く短い線。`style.toml` の `[page]` に `panels` か `folds` があれば、`golem build` の `--marks` で付けたトンボとともに描く。線の形は `fold-marks` で変えられる（[root ADR 0797](adr/0797-draw-fold-marks-from-panel-widths.md)）。
+- **パネル**：折りで区切られた、紙の一つの面。カバーでは、袖、表紙、背がそれぞれ一つのパネルである。`style.toml` の `[page]` の `size` に、左から右への幅を `panels` として書く（[root ADR 0797](adr/0797-draw-fold-marks-from-panel-widths.md)）。
 - **断裁の危険域**：断裁のずれで切れたり、白い縁が出たりする位置。仕上がりの線の内側の一定の幅と、仕上がりの線から塗り足しの線までのあいだである（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
 - **安全域**：仕上がりの線から一定の幅だけ内側に縮めた矩形。文字と線をこの中に収めれば、断裁のずれで切れない（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。
 - **レジストレーションの色**：すべての版に出る色。PDF では色材の名前が `All` の Separation の色空間で表す。Golem はトンボだけをこの色で描き、本文や図版には使わない（[golem-pdf ADR 0007](golem-pdf/adr/0007-registration-crop-marks.md)）。

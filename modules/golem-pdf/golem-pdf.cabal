@@ -65,6 +65,7 @@ test-suite golem-pdf-test
   hs-source-dirs:   test
   main-is:          Main.hs
   other-modules:    DrawingSpec
+                    FoldMarksSpec
                     FormMatrixSpec
                     HexSpec
                     HorizontalScalingSpec

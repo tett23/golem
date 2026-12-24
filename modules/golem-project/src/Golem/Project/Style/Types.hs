@@ -18,6 +18,12 @@ module Golem.Project.Style.Types
     styleColumnCount,
     PageSize (..),
     Page (..),
+    FoldMarks (..),
+    FoldLine (..),
+    FoldItem (..),
+    FoldPages (..),
+    Axis (..),
+    foldMarksOf,
     GalleySection (..),
     FontRole (..),
     FontEmbedding (..),
@@ -192,7 +198,7 @@ module Golem.Project.Style.Types
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (join, unless, void, when)
+import Control.Monad (join, unless, void, when, zipWithM)
 import Data.Bifunctor (bimap)
 import Data.Bifunctor qualified as Bifunctor
 import Data.Char (isAsciiLower, isAsciiUpper, isControl, isDigit, isSpace)
@@ -200,6 +206,7 @@ import Data.Foldable (asum, toList)
 import Data.List (find, nub)
 import Data.List qualified as List
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
@@ -416,6 +423,8 @@ data PageSize
     NamedSize !Text
   | -- | 幅と高さ（sp）
     CustomSize !Sp !Sp
+  | -- | the widths of the panels from left to right, and the height (root ADR 0797)
+    PanelSize !(NonEmpty Sp) !Sp
   deriving stock (Eq, Show)
 
 data Page = Page
@@ -424,9 +433,44 @@ data Page = Page
     pageVertical :: !Bool,
     pageGrid :: !(Maybe Grid),
     -- | the bleed around the trimmed page (golem-pdf ADR 0004); 0 by default
-    pageBleed :: !Sp
+    pageBleed :: !Sp,
+    -- | fold-marks, when it is written (root ADR 0797)
+    pageFoldMarks :: !(Maybe FoldMarks),
+    -- | folds, when it is written; without it the edges between the panels are the folds (root ADR 0797)
+    pageFolds :: !(Maybe [FoldItem])
   }
   deriving stock (Eq, Show)
+
+-- | The lines of the fold marks (root ADR 0797).
+data FoldMarks = FoldMarks
+  { fmLine :: !FoldLine,
+    fmLength :: !Sp,
+    fmWeight :: !Sp
+  }
+  deriving stock (Eq, Show)
+
+data FoldLine = SolidFold | DashedFold | NoFold
+  deriving stock (Eq, Show)
+
+{- | An element of folds (root ADR 0797): every edge between the panels, or
+a fold at a distance from the left edge ('AxisX') or from the top edge
+('AxisY') of the trimmed page.
+-}
+data FoldItem = FromPanels | FoldAt !Axis !Sp !FoldPages
+  deriving stock (Eq, Show)
+
+data Axis = AxisX | AxisY
+  deriving stock (Eq, Show)
+
+data FoldPages = AllPages | OddPages | EvenPages
+  deriving stock (Eq, Show)
+
+-- | The lines of the fold marks of a page: solid, 4mm and 0.25pt where it does not write them.
+foldMarksOf :: Page -> FoldMarks
+foldMarksOf = fromMaybe defaultFoldMarks . pageFoldMarks
+
+defaultFoldMarks :: FoldMarks
+defaultFoldMarks = FoldMarks SolidFold (L.toSp L.Mm 4) (L.toSp L.Pt (1 % 4))
 
 data FontRole = FontRole
   { frJa :: !(Maybe FilePath),
@@ -2670,32 +2714,57 @@ pageTrimSize p = case pageSizeSpec p of
   -- the name was checked against the table when style.toml was read
   NamedSize n -> maybe (0, 0) (bimap mmToSp mmToSp) (pageSize n)
   CustomSize w h -> (w, h)
+  PanelSize ws h -> (sum ws, h)
 
 -- | Millimetres to sp, rounded once, half to even.
 mmToSp :: Rational -> Sp
 mmToSp = L.toSp L.Mm
 
-{- | A name of the table, or @{ width, height }@ in absolute dimensions
-greater than 0 (ADR 0005). Errors are at the value of size.
+{- | A name of the table, or @{ width, height }@ or @{ panels, height }@ in
+absolute dimensions greater than 0 (ADR 0005, root ADR 0797). Errors are at
+the value of size.
 -}
 instance FromValue PageSize where
   fromValue v = case v of
     Text' l n
       | isJust (pageSize n) -> pure (NamedSize n)
       | otherwise -> failAt l ("未知の判型です: " <> T.unpack n <> "。表にない判型は size = { width = \"…\", height = \"…\" } で書きます")
+    Table' l (MkTable t)
+      | Map.member "panels" t, Map.member "width" t -> failAtCode l "G03144" "判型の width と panels は一緒に書けません。どちらか一方を書きます"
+      | Map.member "panels" t -> do
+          (ps, h) <- parseTableFromValue ((,) <$> reqKeyOf "panels" (panelsAt l) <*> optKeyOf "height" (panelSide l "panels を書いた判型の高さ")) v
+          maybe (missing l) (pure . PanelSize ps) h
     Table' l _ -> do
       (w, h) <- parseTableFromValue ((,) <$> dimKey "width" <*> dimKey "height") v
       case (w, h) of
         (Just w', Just h') -> CustomSize <$> side l w' <*> side l h'
-        _ -> failAtCode l "G03152" "判型の width と height はどちらも必須です"
-    _ -> failAtCause (valueAnn v) WrongType "判型の名前か { width = ..., height = ... } を書きます"
+        _ -> missing l
+    _ -> failAtCause (valueAnn v) WrongType "判型の名前か、{ width = ..., height = ... } か、{ panels = [...], height = ... } を書きます"
     where
+      missing l = failAtCode l "G03152" "判型には height と、width か panels のどちらか一方を書きます。panels は左から右へのパネルの幅の配列です（panels = [\"80mm\", \"127mm\"] のように書きます）"
+      panelsAt l = \case
+        List' _ (x : xs) -> traverse (\(i, p) -> panelSide l ("panels の左から " <> show i <> " 番目のパネルの幅") p) (NE.zip (1 :| [2 :: Int ..]) (x :| xs))
+        List' _ [] -> failAtCode l "G03152" "panels には、左から右へのパネルの幅を一つ以上書きます（panels = [\"80mm\", \"127mm\"] のように書きます）"
+        _ -> failAt l "panels は、左から右へのパネルの幅の配列です（panels = [\"80mm\", \"127mm\"] のように書きます）"
+      panelSide l what x = case signedDimOf x of
+        Just (Abs s)
+          | s > 0 -> pure s
+          | otherwise -> failAtCode l "G03153" (what <> "は 0 より大きい寸法です")
+        Just (Zw _) -> failAtCode l "G03153" (what <> "には zw を使えません")
+        Nothing -> failAt l (what <> "を寸法として読めません（80mm のように書きます）")
       side l = \case
         Abs x
           | x > 0 -> pure x
           | otherwise -> failAtCode l "G03153" "判型の幅と高さは 0 より大きい寸法です"
         -- the page size does not depend on the size of the type, as the bleed
         Zw _ -> failAtCode l "G03153" "判型には zw を使えません"
+
+-- | A dimension with a sign, or the number 0; Nothing for a value that is none.
+signedDimOf :: Value' l -> Maybe Dim
+signedDimOf = \case
+  Integer' _ 0 -> Just (Abs 0)
+  Text' _ t -> parseSignedDim t
+  _ -> Nothing
 
 newtype DimV = DimV Dim
 
@@ -2836,7 +2905,7 @@ positionDim _ v = fromValue v
 
 instance FromValue Page where
   fromValue v = flip parseTableFromValue v $ do
-    size <- reqKey "size"
+    (sizeAt, size) <- reqKeyAt "size"
     layout <- enumKey "layout" ["single", "facing"]
     binding <- enumKey "binding" bindingValues
     let mode
@@ -2845,6 +2914,10 @@ instance FromValue Page where
           | otherwise = FacingLeft
     when (mode == SinglePage && isJust binding) $
       failTableAt (keyPosition v "binding") (withCode "G03144" "左右固定モードでは binding を書けません")
+    case size of
+      -- the pages of a spread are mirrored, so that a panel has no one place from the left (root ADR 0797)
+      PanelSize _ _ | mode /= SinglePage -> failTableAt sizeAt (withCode "G03144" "判型の panels は左右固定モードでだけ使えます。[page] に layout = \"single\" を書きます")
+      _ -> pure ()
     wm <- enumKey "writing-mode" writingModeValues
     grid <- optKeyOf "grid" (gridOf mode)
     bleed <-
@@ -2852,7 +2925,56 @@ instance FromValue Page where
         DimV (Abs s) -> pure s
         -- the bleed does not depend on the size of the type (golem-pdf ADR 0004)
         DimV (Zw _) -> failAt l "塗り足しには zw を使えません"
-    pure (Page size mode (wm == Just "vertical") grid bleed)
+    marks <- optKeyOf "fold-marks" fromValue
+    folds <- optKeyOf "folds" $ \case
+      List' _ xs -> zipWithM (\i x -> inIndex i (foldItemOf x)) [0 ..] xs
+      x -> failAtCause (valueAnn x) WrongType "folds は折りの配列です（folds = [\"panels\", \"40mm\"] のように書きます）"
+    pure (Page size mode (wm == Just "vertical") grid bleed marks folds)
+
+-- | An element of folds (root ADR 0797). Errors are at the element.
+foldItemOf :: Value' l -> Matcher l FoldItem
+foldItemOf v = case v of
+  Text' _ "panels" -> pure FromPanels
+  Text' _ _ -> (\x -> FoldAt AxisX x AllPages) <$> place (valueAnn v) v
+  Table' l _ -> flip parseTableFromValue v $ do
+    x <- optKeyOf "x" (place l)
+    y <- optKeyOf "y" (place l)
+    pages <- optKeyOf "pages" $ \case
+      Text' _ "all" -> pure AllPages
+      Text' _ "odd" -> pure OddPages
+      Text' _ "even" -> pure EvenPages
+      _ -> failAt l (T.unpack ("折りの pages は " <> T.intercalate "、" foldPagesValues <> " のどれかです"))
+    case (x, y) of
+      (Just a, Nothing) -> pure (FoldAt AxisX a (fromMaybe AllPages pages))
+      (Nothing, Just a) -> pure (FoldAt AxisY a (fromMaybe AllPages pages))
+      (Just _, Just _) -> failTableAt l (withCode "G03144" "一つの折りに x と y は一緒に書けません。縦の折りは x、横の折りは y だけを書きます")
+      (Nothing, Nothing) -> failTableAt l (withCode "G03166" "折りの位置がありません。縦の折りは x、横の折りは y を書きます")
+  _ -> failAtCause (valueAnn v) WrongType "折りは、\"panels\" か、左端からの寸法か、{ x = ... } か { y = ... } の表で書きます"
+  where
+    place l p = case signedDimOf p of
+      Just (Abs s) -> pure s
+      Just (Zw _) -> failAt l "折りの位置には zw を使えません"
+      Nothing -> failAt l "折りの位置を寸法として読めません（40mm のように書きます）"
+
+-- | The line of the fold marks alone, or a table with their length and weight (root ADR 0797).
+instance FromValue FoldMarks where
+  fromValue v = case v of
+    Text' l t -> maybe (failAt l (T.unpack ("fold-marks に使えない値です: " <> t <> "（" <> T.intercalate ", " foldLineValues <> " のどれか）"))) (\line -> pure defaultFoldMarks {fmLine = line}) (foldLine t)
+    Table' _ _ -> flip parseTableFromValue v $ do
+      line <- enumKey "line" foldLineValues
+      len <- optKeyOf "length" (upTo "length" 13)
+      weight <- optKeyOf "weight" (upTo "weight" 2)
+      pure (FoldMarks (fromMaybe SolidFold (line >>= foldLine)) (fromMaybe (fmLength defaultFoldMarks) len) (fromMaybe (fmWeight defaultFoldMarks) weight))
+    _ -> failAtCause (valueAnn v) WrongType "fold-marks は、線種の文字列か、{ line = ..., length = ..., weight = ... } の表で書きます"
+    where
+      foldLine t = lookup t (zip foldLineValues [SolidFold, DashedFold, NoFold])
+      upTo :: String -> Integer -> Value' l -> Matcher l Sp
+      upTo k limit x = case signedDimOf x of
+        Just (Abs s)
+          | s > 0 && s <= mmToSp (fromInteger limit) -> pure s
+          | otherwise -> failAtCause (valueAnn x) OutOfRange ("fold-marks の " <> k <> " は 0 より大きく " <> show limit <> "mm 以下の寸法です")
+        Just (Zw _) -> failAt (valueAnn x) ("fold-marks の " <> k <> " には zw を使えません")
+        Nothing -> failAt (valueAnn x) ("fold-marks の " <> k <> " を寸法として読めません（4mm のように書きます）")
 
 instance FromValue FontRole where
   fromValue =
