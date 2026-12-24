@@ -1,6 +1,6 @@
 # ADR 0798: 紙面に影響しない三つのエラーを明示して通し、入稿用の PDF を書けるようにする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
