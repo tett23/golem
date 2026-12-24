@@ -9263,6 +9263,51 @@ for fake in passes:A1 unwritten:A1 fails:A2 warns:A2 short:A2; do
   fi
 done
 
+# root ADR 0800 A1, A2: scripts/samples/kept-pdf.sh ends with 1 when the prod
+# build that fails leaves build/pdf, prints no path or that of another PDF,
+# and when shem rip rejects the PDF kept.
+R800=$WORK/r800
+mkdir -p "$R800"
+cat >"$R800/golem" <<'SH'
+#!/bin/sh
+KEPT=.golem/kept-pdf/pdf/0001-dev
+case "$*" in
+  *"--profile prod"*)
+    grep -q no-such-command a.gm || exit 2
+    [ "${FAKE:-}" = left ] || rm -rf build/pdf
+    [ "${FAKE:-}" != other ] || echo other >"$KEPT/a.pdf"
+    [ "${FAKE:-}" = silent ] || printf 'manifest.toml:1:1: warning[G08157]: m\n  %s/a.pdf\n' "$KEPT" >&2
+    exit 1 ;;
+  *) mkdir -p build/pdf "$KEPT" && echo pdf >build/pdf/a.pdf && cp build/pdf/a.pdf "$KEPT/a.pdf" && echo '{}' >"$KEPT/plates.json" ;;
+esac
+SH
+cat >"$R800/shem" <<'SH'
+#!/bin/sh
+[ "$1 $2 $3 $4" = "rip .golem/kept-pdf/pdf/0001-dev/a.pdf --plates .golem/kept-pdf/pdf/0001-dev/plates.json" ] && [ -f "$4" ] && [ "${FAKE:-}" != rejects ]
+SH
+chmod +x "$R800/golem" "$R800/shem"
+run env GOLEM="$R800/golem" SHEM="$R800/shem" sh "$HERE/../samples/kept-pdf.sh"
+expect "root ADR 0800 A1, A2: both hold" 0 "kept-pdf: A1: no build/pdf, and .golem/kept-pdf/pdf/0001-dev/a.pdf is the PDF of the dev build
+kept-pdf: A2: shem rip accepts it with the plates.json next to it"
+for fake in left:A1 other:A1 silent:A1 rejects:A2; do
+  run env FAKE="${fake%:*}" GOLEM="$R800/golem" SHEM="$R800/shem" sh "$HERE/../samples/kept-pdf.sh"
+  if [ "$CODE" = 1 ] && grep -q "^kept-pdf: root ADR 0800 ${fake#*:}: " "$WORK/err"; then
+    ok
+  else
+    ng "root ADR 0800 ${fake#*:}: the script ends with 1 for ${fake%:*}"
+  fi
+done
+
+# The release gives golem the commit of its source (root ADR 0800), which
+# kept.json records.
+for build in build-linux.sh build-macos.sh; do
+  if grep -B2 'cabal build exe:golem' "$HERE/../release/$build" | grep -q '^GOLEM_COMMIT='; then
+    ok
+  else
+    ng "root ADR 0800: $build builds golem without GOLEM_COMMIT"
+  fi
+done
+
 # ---------------------------------------------------------------- root ADR 0781
 # The release prepares what ci.yml prepares (I4), and the weekly run of
 # release.yml neither calls ci.yml nor writes notes (I6).
