@@ -1,6 +1,6 @@
 # ADR 0795: 文法と証明のモデルの形の食い違いをプルリクエストの CI で止める
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

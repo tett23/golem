@@ -696,13 +696,18 @@ rest のテストの後にも、ビルド済みの計画との要素の一覧を
 直列化の後の 20 回の中央値は 1914.5 秒で、予算を超えている（[記録](ci-timings/2026-12-01-pull-request-ci-after-adr-0481.md)）。
 
 文法の証明は、プルリクエストの CI では動かさず、夜間と手で始めた実行だけで動かす（[root ADR 0484](adr/0484-run-the-grammar-proof-only-at-night.md)）。
-パーサーと整形処理の証明のワークフロー `.github/workflows/parser-fmt-proofs.yml` は、`ci.yml` からの呼出し、毎日一回の `schedule`、手で始める `workflow_dispatch` で動き、`eval/Eval`、`arguments/Arguments`、`tables/Table`、`grammar` のモデルを確かめる（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)）。
+パーサーと整形処理の証明のワークフロー `.github/workflows/parser-fmt-proofs.yml` は、`ci.yml` からの呼出し、毎日一回の `schedule`、手で始める `workflow_dispatch` で動き、`arguments/Arguments`、`tables/Table`、`grammar` のモデルを確かめる（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)）。
 このうち、15〜55 分かかる文法のモデル `grammar` は、`schedule` と `workflow_dispatch` の実行と、真偽値の入力 `grammar`（既定は偽）を真にして呼んだときだけ確かめる。
-`ci.yml` はこの入力を渡さずに呼ぶので、プルリクエストの CI はほかの三つのモデルだけを確かめる。
+`ci.yml` はこの入力を渡さずに呼ぶので、プルリクエストの CI はほかの二つのモデルだけを確かめる。
 失敗した夜間の実行は、メンテナーへの知らせになる。
 夜間の実行が失敗したら、その日のマージから原因を探し、直すまで文法の入力を変える新しいプルリクエストを出さない。
 文法の証明の入力（`modules/golem-parser/grammar/Golem.hpeg` と `experiments/parser-fmt-proof/grammar/`）を変えるプルリクエストでは、作業者がそのブランチで `workflow_dispatch` を一度動かし、結果をプルリクエストの本文に書く。
-CI は、これを強制しない。
+CI は、`workflow_dispatch` を動かすことと、その結果を本文に書くことを強制しない。
+
+文法の証明のうち、文法と証明のモデルの形が合うかだけは、プルリクエストの CI で確かめる（[root ADR 0795](adr/0795-check-the-grammar-model-shape-on-pull-requests.md)）。
+`ci.yml` の x86-64 の `tests-rest-a` の脚が、`experiments/parser-fmt-proof/grammar/check-deferred.mjs` を動かし、`Golem.hpeg` の規則がモデルの期待する形と合わなければ CI を失敗させる。
+この検査は Lean を使わず、証明の `.lean` を読まない。
+そのため、形が合っていて証明だけが壊れる変更は、`workflow_dispatch` か夜間の実行で分かる。
 
 ページ分割の証明の検査（`experiments/pagination-proof/check.sh`）は、ワークフロー `.github/workflows/pagination-proof.yml` が、毎日一回の `schedule` と、手で始める `workflow_dispatch` で動かす（[root ADR 0485](adr/0485-run-the-pagination-proof-at-night.md)）。
 `ci.yml` はこのワークフローを呼ばないので、プルリクエストの CI では動かない。
@@ -17110,6 +17115,7 @@ RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つデ�
 同じジョブは、`--force-print G08134` で書いた PDF も、同じ `golem` と Shem で確かめる（[root ADR 0798](adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)）。
 `scripts/samples/force-print.sh` は、欧文フォントの unitsPerEm を 1536 にした二ページの本を作り、`--force-print` を付けないと PDF ができず、付けると PDF と `forced-print.json` ができることを確かめる。
 次に、その PDF を `shem separate` が全ページで分版し、警告を一つも出さないことを確かめる。
+`shem separate` は Shem `v0.1.0-rc13` に無いので、この確かめだけは、Shem の main の固定したコミットをジョブの中でビルドして使う。
 
 同じジョブは、書き出せた PDF の控えも、同じ `golem` と Shem で確かめる（[root ADR 0800](adr/0800-keep-the-last-good-pdfs-outside-build.md)）。
 `scripts/samples/kept-pdf.sh` は、特色のある一ページの本を dev で組み、原稿に誤りを入れて prod で組んで、`build/pdf` が無くなり、画面に出た控えの PDF が dev で組んだものと等しいことを確かめる。

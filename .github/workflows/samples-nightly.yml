@@ -86,7 +86,8 @@ jobs:
   # through shem rip of shem 0.1.0-rc13, the first version that checks the
   # PDF/X-4 document identification, fetched by its SHA-256; the shem of the
   # visual regression test (scripts/visual/fetch-shem.sh) is not changed
-  # (root ADR 0771). A job of its own, on the same days as books, so that
+  # (root ADR 0771). Only the step of root ADR 0798 takes a shem built from a
+  # commit. A job of its own, on the same days as books, so that
   # the time of the separations does not count against the books.
   rip-inputs:
     runs-on: ubuntu-24.04
@@ -140,12 +141,28 @@ jobs:
           test -n "$GOLEM"
           chmod +x "$GOLEM"
           GOLEM=$GOLEM sh scripts/samples/pdf-replace.sh
+      # shem separate came after the last release of shem, so that the step
+      # below takes shem from a commit of its main; the other steps keep the
+      # release that root ADR 0771 names. The toolchain is that of
+      # rust-toolchain.toml of shem, and shem has no dependencies.
+      - name: shem of a commit of main, with shem separate (root ADR 0798)
+        if: steps.needed.outputs.run == 'true'
+        env:
+          COMMIT: 447665ad4e834866b27763897fd4ccc9da260dac
+        run: |
+          git init -q "$RUNNER_TEMP/shem-src"
+          cd "$RUNNER_TEMP/shem-src"
+          git fetch -q --depth 1 https://github.com/tett23/shem.git "$COMMIT"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          cargo build --release --locked
+          echo "SHEM_SEPARATE=$PWD/target/release/shem" >> "$GITHUB_ENV"
       - name: "root ADR 0798 A1, A2: shem separate after golem build --force-print"
         if: steps.needed.outputs.run == 'true'
         run: |
           GOLEM=$(find "$RUNNER_TEMP/ci/golem-linux-x86_64" -type f -name golem | head -n 1)
           test -n "$GOLEM"
-          GOLEM=$GOLEM sh scripts/samples/force-print.sh
+          GOLEM=$GOLEM SHEM=$SHEM_SEPARATE sh scripts/samples/force-print.sh
       - name: "root ADR 0800 A1, A2: shem rip on a PDF kept after a failed build"
         if: steps.needed.outputs.run == 'true'
         run: |

@@ -725,6 +725,23 @@ jobs:
         run: |
           sh scripts/gen-embedded.sh
           git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs modules/golem-layout/src/Golem/Layout/Hyphenation/De1996/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/EnGb/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/EnUs/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Es/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Fr/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/It/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Nl/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Pt/Embedded.hs
+      # the rules of Golem.hpeg have the shapes that the Lean model of the
+      # grammar expects; the proofs themselves run at night (root ADR 0795)
+      - name: Node for the shape of the grammar model (root ADR 0795)
+        if: matrix.tests && matrix.suites == 'rest-a' && matrix.runner == 'ubuntu-24.04'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - name: The grammar has the shape of its Lean model (root ADR 0795)
+        if: matrix.tests && matrix.suites == 'rest-a' && matrix.runner == 'ubuntu-24.04'
+        run: |
+          grammar=experiments/parser-fmt-proof/grammar
+          PEG_HS=$(cabal list-bin -v0 peg-cli:exe:peg-hs)
+          export PEG_HS RUNGHC="$GHC_DIR/bin/runghc"
+          if ! node "$grammar/check-deferred.mjs" modules/golem-parser/grammar/Golem.hpeg "$grammar/deferred-choices.txt" "$RUNNER_TEMP/Generated.lean"; then
+            echo "::error::Golem.hpeg does not match the Lean model. Update $grammar in this pull request, then run parser-fmt-proofs.yml by hand (root ADR 0484, root ADR 0795)"
+            exit 1
+          fi
       - name: Cache the fonts of the manuals (docs/adr/0022, docs/adr/0024)
         if: matrix.outputs || matrix.artifacts || matrix.env
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
