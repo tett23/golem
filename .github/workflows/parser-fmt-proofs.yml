@@ -18,6 +18,12 @@ on:
 permissions:
   contents: read
 
+# those of ci.yml, whose caches it restores: a called workflow does not get
+# the env of its caller (root ADR 0816)
+env:
+  GHC_VERSION: "9.10.3"
+  CABAL_VERSION: "3.18.2.0"
+
 jobs:
   prove:
     runs-on: ubuntu-24.04
@@ -49,47 +55,67 @@ jobs:
         run: |
           test -n "$ImageOS"
           echo "ImageOS=$ImageOS" >> "$GITHUB_ENV"
-          echo "GHC_DIR=${GHCUP_INSTALL_BASE_PREFIX:-$HOME}/.ghcup/ghc/9.10.3" >> "$GITHUB_ENV"
-      - name: Restore the pinned GHC for the comparison models (root ADR 0536)
+          echo "GHC_DIR=${GHCUP_INSTALL_BASE_PREFIX:-$HOME}/.ghcup/ghc/$GHC_VERSION" >> "$GITHUB_ENV"
+      - id: ghc
+        name: Restore GHC and cabal for the comparison models (root ADR 0536, root ADR 0816)
         if: matrix.model == 'tables/Table' || matrix.model == 'eval/Eval'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.GHC_DIR }}
-          key: ghc-9.10.3-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-slim
-      - id: cabal
-        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
-        if: matrix.model != 'arguments/Arguments'
+          key: ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-slim-cabal-${{ env.CABAL_VERSION }}
+      # not on a hit, as in ci.yml; the grammar model restores no GHC, so that
+      # ghc has no output there and setup runs (root ADR 0816)
+      - uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
+        if: matrix.model != 'arguments/Arguments' && steps.ghc.outputs.cache-hit != 'true'
         with:
-          ghc-version: "9.10.3"
-          cabal-version: "3.18.2.0"
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
           cabal-update: false
+      # the directories that haskell-actions/setup adds, in its order: another
+      # PATH configures every package again (docs/adr/0097, root ADR 0816)
+      - name: The PATH of haskell-actions/setup (root ADR 0816)
+        if: steps.ghc.outputs.cache-hit == 'true'
+        run: |
+          echo "$HOME/.ghcup/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.cabal/bin" >> "$GITHUB_PATH"
       - name: Put the installed compiler on PATH
         if: matrix.model != 'arguments/Arguments'
         run: |
-          if [ ! -x "$GHC_DIR/bin/ghc-9.10.3" ]; then
+          if [ ! -x "$GHC_DIR/bin/ghc-$GHC_VERSION" ]; then
             test -x "$GHC_DIR/bin/ghc"
-            ln -s ghc "$GHC_DIR/bin/ghc-9.10.3"
+            ln -s ghc "$GHC_DIR/bin/ghc-$GHC_VERSION"
           fi
           echo "$GHC_DIR/bin" >> "$GITHUB_PATH"
+      - name: The configuration of cabal (docs/adr/0201, root ADR 0816)
+        if: steps.ghc.outputs.cache-hit == 'true'
+        run: '[ -f "$CABAL_DIR/config" ] || cabal user-config init'
       - name: cabal uses ~/.cabal (docs/adr/0201)
         if: matrix.model != 'arguments/Arguments'
         run: |
           test "$(cabal path -z --config-file)" = "$HOME/.cabal/config"
           test "$(cabal path -z --remote-repo-cache)" = "$HOME/.cabal/packages"
           test "$(cabal path -z --store-dir)" = "$HOME/.cabal/store"
+      # the log has what a hit and a miss of the cache must have in common
+      - name: The versions of GHC and cabal (root ADR 0816)
+        if: matrix.model != 'arguments/Arguments'
+        run: |
+          printf 'PATH=%s\n' "$PATH"
+          command -v ghc cabal
+          test "$(ghc --numeric-version)" = "$GHC_VERSION"
+          test "$(cabal --numeric-version)" = "$CABAL_VERSION"
       - name: Restore the Hackage index for the comparison models
         id: comparison-index
         if: matrix.model == 'tables/Table' || matrix.model == 'eval/Eval'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cabal/packages/hackage.haskell.org
-          key: hackage-index-no-gz-cabal-3.18.2.0-${{ hashFiles('cabal.project.freeze') }}
+          key: hackage-index-no-gz-cabal-${{ env.CABAL_VERSION }}-${{ hashFiles('cabal.project.freeze') }}
       - name: Restore the Cabal store for the comparison models (root ADR 0536)
         if: matrix.model == 'tables/Table' || matrix.model == 'eval/Eval'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ steps.cabal.outputs.cabal-store }}
-          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-9.10.3-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
+          path: ~/.cabal/store
+          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
       - name: Update the Cabal index
         if: matrix.model != 'arguments/Arguments' && steps.comparison-index.outputs.cache-hit != 'true'
         run: cabal update
@@ -134,8 +160,8 @@ jobs:
         run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
       - uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
         with:
-          ghc-version: "9.10.3"
-          cabal-version: "3.18.2.0"
+          ghc-version: ${{ env.GHC_VERSION }}
+          cabal-version: ${{ env.CABAL_VERSION }}
       - name: cabal uses ~/.cabal (docs/adr/0201)
         run: |
           test "$(cabal path -z --config-file)" = "$HOME/.cabal/config"

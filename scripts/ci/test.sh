@@ -2414,8 +2414,12 @@ fi
 # again, golem-font and its C sources too (docs/adr/0097). The GHC
 # directory is the same on every runner of an architecture
 build_before_cabal() { awk '$0 == "  build:" { on = 1; next } on && /^  [a-z]/ { on = 0 } on && /- id: build$/ { on = 0 } on' "$CI_YML"; }
-if [ "$(build_before_cabal | grep -c 'GITHUB_PATH')" = 1 ] && build_before_cabal | grep -qF 'echo "$GHC_DIR/bin" >> "$GITHUB_PATH"'; then ok; else
-  ng "ci.yml: no step of build but GHC on the PATH adds to PATH before cabal build"
+# (the first two are those of haskell-actions/setup, which a hit of the cache
+# of GHC skips: root ADR 0816 I4)
+if [ "$(build_before_cabal | sed -n '/GITHUB_PATH/s/^ *//p')" = 'echo "$HOME/.ghcup/bin" >> "$GITHUB_PATH"
+echo "$HOME/.cabal/bin" >> "$GITHUB_PATH"
+echo "$GHC_DIR/bin" >> "$GITHUB_PATH"' ]; then ok; else
+  ng "ci.yml: no step of build but those of GHC adds to PATH before cabal build"
 fi
 if step_has "name: epubcheck is installed" 'echo "$RUNNER_TEMP/epubcheck/bin" >> "$GITHUB_PATH"'; then ok; else ng "ci.yml: epubcheck is put on PATH after cabal build"; fi
 # the ten public-domain books are typeset to every target in CI (docs/adr/0058)
@@ -2752,8 +2756,8 @@ fi
 # no check of the path catches: no step of actions/cache has one
 if grep -n -A6 'uses: actions/cache' "$CI_YML" | grep -Eq '^[0-9]+-\s+!'; then ng "ci.yml: no path of actions/cache has a line with !"; else ok; fi
 # GHC is cached without its documentation and its libraries for profiling
-if step_has "name: Cache GHC" 'key: ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-slim'; then ok; else
-  ng "ci.yml: the key of the cache of GHC ends in -slim"
+if step_has "name: Cache GHC" 'key: ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-slim-cabal-${{ env.CABAL_VERSION }}'; then ok; else
+  ng "ci.yml: the key of the cache of GHC ends in -slim-cabal- and the version of cabal (root ADR 0816)"
 fi
 SLIM_STEP="name: The files of GHC that CI does not read"
 if step_if "$SLIM_STEP" "if: steps.ghc.outputs.cache-hit != 'true'" &&
@@ -2813,7 +2817,8 @@ if job_of "$RELEASE_YML" version | grep -q 'patch-base='; then ok; else ng "rele
 
 # every job that runs haskell-actions/setup gives cabal CABAL_DIR=$HOME/.cabal
 # before it and checks the directories cabal uses after it, before the cache
-# of the Hackage index, under the same if: (docs/adr/0201)
+# of the Hackage index, under the same if: (docs/adr/0201), and also when
+# the cache of GHC skips haskell-actions/setup (root ADR 0816)
 CABAL_DIR_RUN='run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"'
 step_line() { # step_line WORKFLOW JOB TEXT: the line in the job of the first step that has TEXT
   job_of "$1" "$2" | awk -v t="$3" '/^      - / { s = NR } index($0, t) { print s; exit }'
@@ -2843,9 +2848,10 @@ cabal_dir_case() { # cabal_dir_case WORKFLOW JOB NAME
   if [ -n "$setup" ] && [ "$check" != none ] && [ "$check" -gt "$setup" ]; then ok; else
     ng "$3: a step after haskell-actions/setup checks that cabal uses ~/.cabal (docs/adr/0201)"
   fi
-  if [ -n "$setup" ] && [ "$(step_cond "$1" "$2" "$CABAL_DIR_RUN")" = "$(step_cond "$1" "$2" 'uses: haskell-actions/setup@')" ] &&
-    [ "$(step_cond "$1" "$2" 'cabal path -z --config-file')" = "$(step_cond "$1" "$2" 'uses: haskell-actions/setup@')" ]; then ok; else
-    ng "$3: the steps of CABAL_DIR have the if: of haskell-actions/setup (docs/adr/0201)"
+  cond=$(step_cond "$1" "$2" 'uses: haskell-actions/setup@' | sed -e "s/^steps\.ghc\.outputs\.cache-hit != 'true'\$//" -e "s/ && steps\.ghc\.outputs\.cache-hit != 'true'\$//")
+  if [ -n "$setup" ] && [ "$(step_cond "$1" "$2" "$CABAL_DIR_RUN")" = "$cond" ] &&
+    [ "$(step_cond "$1" "$2" 'cabal path -z --config-file')" = "$cond" ]; then ok; else
+    ng "$3: the steps of CABAL_DIR have the if: of haskell-actions/setup but the cache of GHC (docs/adr/0201, root ADR 0816)"
   fi
 }
 cabal_dir_case "$CI_YML" build "ci.yml: build"
@@ -9645,6 +9651,148 @@ for r815_at in "budget.yml measure-long-paragraph" "debug-rts-nightly.yml suites
   if [ "$(r815_cache "$WORKFLOWS/${r815_at% *}" "${r815_at#* }")" = "restore $R815_BUILD
 restore $R815_NATIVE" ]; then ok; else ng "root ADR 0815: $r815_at restores the archives of wasmtime and those of emet and sofel"; fi
 done
+: >"$WORK/out"; : >"$WORK/err"
+
+# ---------------------------------------------------------------- root ADR 0816
+# With GHC and cabal restored from their cache, haskell-actions/setup, and
+# so ghcup, does not run. The versions and PATH of a run (I2, I4) are in its
+# log; here is the shape of the steps.
+
+R816=$WORK/r816
+mkdir -p "$R816"
+R816_KEY='ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-slim-cabal-${{ env.CABAL_VERSION }}'
+R816_HIT="steps.ghc.outputs.cache-hit == 'true'"
+R816_MISS="steps.ghc.outputs.cache-hit != 'true'"
+# FILE JOB of each job that reads the key -slim-cabal-
+R816_JOBS='ci.yml build
+ci.yml build-outputs
+ci.yml cache-dist
+wasm-tests.yml native
+debug-rts-nightly.yml suites
+parser-fmt-proofs.yml prove'
+# r816_at TEXT: "NUMBER IF" of each step of $R816/steps that has a line
+# with TEXT, with the number of the step in the job
+r816_at() {
+  awk -v t="$1" '
+    function flush() { if (found) print n, cond; found = 0; cond = "" }
+    /^      - / { flush(); n++ }
+    { u = $0; sub(/^      - /, "        ", u) }
+    u ~ /^        if: / { cond = u; sub(/^        if: /, "", cond) }
+    index($0, t) { found = 1 }
+    END { flush() }' "$R816/steps"
+}
+# r816_nr TEXT, r816_if TEXT: the number and the if: of the first such step
+r816_nr() { r816_at "$1" | sed -n '1s/ .*//p'; }
+r816_if() { r816_at "$1" | sed -n '1s/^[0-9]* //p'; }
+# r816_job DIRECTORY FILE JOB: the steps of the job, and its if: in
+# $r816_base when the job runs its steps of GHC on some rows only
+r816_job() {
+  r814_steps "$1/$2" "$3" >"$R816/steps"
+  [ -s "$R816/steps" ] || { echo "$2: no job $3" >&2; return 1; }
+  r816_base=$(r816_if 'run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"')
+}
+# r816_i1 DIRECTORY FILE JOB: haskell-actions/setup runs only when the
+# cache of GHC missed, after it
+r816_i1() {
+  r816_job "$@" || return 1
+  [ "$(r816_at 'uses: haskell-actions/setup@' | wc -l | tr -d ' ')" = 1 ] || { echo "$2: $3: haskell-actions/setup is not one step" >&2; return 1; }
+  [ "$(r816_if 'uses: haskell-actions/setup@')" = "${r816_base:+$r816_base && }$R816_MISS" ] || { echo "$2: $3: haskell-actions/setup runs when GHC is cached" >&2; return 1; }
+  [ "$(r816_nr '- id: ghc')" = "$(r816_nr "key: $R816_KEY")" ] && [ -n "$(r816_nr '- id: ghc')" ] || { echo "$2: $3: ghc is not the cache of GHC" >&2; return 1; }
+  [ "$(r816_nr '- id: ghc')" -lt "$(r816_nr 'uses: haskell-actions/setup@')" ] || { echo "$2: $3: the cache of GHC is after haskell-actions/setup" >&2; return 1; }
+  if grep -q 'steps\.\(setup\|cabal\)\.outputs\.' "$R816/steps"; then echo "$2: $3: a step reads an output of haskell-actions/setup" >&2; return 1; fi
+}
+# r816_i2 DIRECTORY FILE JOB: the versions are checked always, after GHC
+# is on the PATH and before cabal is used
+r816_i2() {
+  r816_job "$@" || return 1
+  r816_path=$(r816_nr 'echo "$GHC_DIR/bin" >> "$GITHUB_PATH"')
+  r816_check=$(r816_nr 'test "$(ghc --numeric-version)" = "$GHC_VERSION"')
+  [ -n "$r816_path" ] && [ -n "$r816_check" ] && [ "$r816_path" -lt "$r816_check" ] &&
+    [ "$r816_check" = "$(r816_nr 'test "$(cabal --numeric-version)" = "$CABAL_VERSION"')" ] || { echo "$2: $3: the versions are not checked after GHC is on the PATH" >&2; return 1; }
+  [ "$(r816_if 'test "$(ghc --numeric-version)" = "$GHC_VERSION"')" = "$r816_base" ] && [ "$(r816_if 'echo "$GHC_DIR/bin" >> "$GITHUB_PATH"')" = "$r816_base" ] || { echo "$2: $3: the versions are not checked always" >&2; return 1; }
+  for r816_use in 'cabal update' 'cabal build' 'cabal test'; do
+    r816_n=$(r816_nr "$r816_use")
+    [ -z "$r816_n" ] || [ "$r816_check" -lt "$r816_n" ] || { echo "$2: $3: $r816_use is before the check of the versions" >&2; return 1; }
+  done
+}
+# r816_i3 DIRECTORY FILE JOB: the directories of cabal are checked always;
+# without setup, cabal makes its configuration before
+r816_i3() {
+  r816_job "$@" || return 1
+  r816_init=$(r816_nr '[ -f "$CABAL_DIR/config" ] || cabal user-config init')
+  r816_dirs=$(r816_nr 'test "$(cabal path -z --store-dir)" = "$HOME/.cabal/store"')
+  [ -n "$r816_init" ] && [ "$(r816_if 'cabal user-config init')" = "$R816_HIT" ] || { echo "$2: $3: a hit does not make the configuration of cabal" >&2; return 1; }
+  [ -n "$r816_dirs" ] && [ "$(r816_nr 'echo "$GHC_DIR/bin" >> "$GITHUB_PATH"')" -lt "$r816_init" ] && [ "$r816_init" -lt "$r816_dirs" ] || { echo "$2: $3: the order of PATH, the configuration and the check" >&2; return 1; }
+  [ "$(r816_if 'cabal path -z --store-dir')" = "$r816_base" ] || { echo "$2: $3: the directories are not checked always" >&2; return 1; }
+  for r816_dir in config-file:config remote-repo-cache:packages; do
+    [ "$(r816_nr "test \"\$(cabal path -z --${r816_dir%:*})\" = \"\$HOME/.cabal/${r816_dir#*:}\"")" = "$r816_dirs" ] || { echo "$2: $3: ${r816_dir%:*} is not checked" >&2; return 1; }
+  done
+}
+# r816_i4 DIRECTORY FILE JOB: a hit adds to PATH what setup adds, in its
+# order (src/installer.ts and src/setup-haskell.ts of v2.13.1), before GHC
+r816_i4() {
+  r816_job "$@" || return 1
+  [ "$(sed -n '/- id: ghc$/,/numeric-version/s/^ *echo "\(.*\)" >> "\$GITHUB_PATH"$/\1/p' "$R816/steps")" = '$HOME/.ghcup/bin
+$HOME/.cabal/bin
+$GHC_DIR/bin' ] || { echo "$2: $3: what is added to PATH" >&2; return 1; }
+  [ "$(r816_if 'echo "$HOME/.ghcup/bin" >> "$GITHUB_PATH"')" = "$R816_HIT" ] && [ "$(r816_if 'echo "$HOME/.cabal/bin" >> "$GITHUB_PATH"')" = "$R816_HIT" ] || { echo "$2: $3: the PATH of setup is added on another condition" >&2; return 1; }
+}
+printf '%s\n' "$R816_JOBS" >"$R816/jobs"
+while read -r r816_file r816_name; do
+  for r816_n_of in 1 2 3 4; do
+    run "r816_i$r816_n_of" "$WORKFLOWS" "$r816_file" "$r816_name"
+    expect "root ADR 0816 I$r816_n_of: $r816_file: $r816_name" 0
+  done
+done <"$R816/jobs"
+
+# the jobs that save the cache put cabal in it, when it missed
+for r816_name in build build-outputs cache-dist; do
+  r816_job "$WORKFLOWS" ci.yml "$r816_name"
+  if [ "$(r816_if 'cp -L "$(command -v cabal)" "$GHC_DIR/bin/cabal"')" = "$R816_MISS" ] &&
+    [ "$(r816_nr 'uses: haskell-actions/setup@')" -lt "$(r816_nr 'cp -L "$(command -v cabal)" "$GHC_DIR/bin/cabal"')" ] &&
+    [ "$(r816_nr 'cp -L "$(command -v cabal)" "$GHC_DIR/bin/cabal"')" -lt "$(r816_nr 'echo "$GHC_DIR/bin" >> "$GITHUB_PATH"')" ]; then ok; else
+    ng "root ADR 0816 I2: ci.yml: $r816_name copies cabal into the directory of GHC after setup"
+  fi
+done
+
+# r816_i5 DIRECTORY: every key of a slim GHC is the one of ci.yml, in the
+# jobs above, and their workflows have the same versions
+r816_i5() {
+  [ "$(sed -n 's/^ *key: \(ghc-.*-slim\)/\1/p' "$1"/*.yml | sort -u)" = "$R816_KEY" ] || { echo "a workflow reads another key of the slim GHC" >&2; return 1; }
+  for r816_file in ci.yml wasm-tests.yml debug-rts-nightly.yml parser-fmt-proofs.yml; do
+    grep -qF "key: $R816_KEY" "$1/$r816_file" || { echo "$r816_file does not read the slim GHC" >&2; return 1; }
+    for r816_v in GHC_VERSION CABAL_VERSION; do
+      r816_want=$(sed -n "s/^  $r816_v: //p" "$1/ci.yml")
+      [ -n "$r816_want" ] && [ "$(sed -n "s/^ *$r816_v: //p" "$1/$r816_file")" = "$r816_want" ] || { echo "$r816_v of $r816_file is not that of ci.yml" >&2; return 1; }
+    done
+  done
+}
+run r816_i5 "$WORKFLOWS"
+expect "root ADR 0816 I5: the workflows read the GHC that ci.yml saves" 0
+
+# r816_broken FILE SED: a copy of the workflows with FILE changed by SED
+r816_broken() {
+  rm -rf "$R816/wf"
+  mkdir "$R816/wf"
+  cp "$WORKFLOWS"/*.yml "$R816/wf/"
+  sed "$2" "$WORKFLOWS/$1" >"$R816/wf/$1"
+  ! cmp -s "$WORKFLOWS/$1" "$R816/wf/$1" || echo "the workflow is not changed" >"$R816/wf/$1"
+}
+r816_broken ci.yml "/^        if: $R816_MISS\$/d"
+run r816_i1 "$R816/wf" ci.yml cache-dist
+if [ "$CODE" = 1 ] && grep -qx 'ci.yml: cache-dist: haskell-actions/setup runs when GHC is cached' "$WORK/err"; then ok; else ng "root ADR 0816 I1: setup without its if: is found"; fi
+r816_broken wasm-tests.yml '/key: ghc-/s/-slim.*/-slim/'
+run r816_i5 "$R816/wf"
+if [ "$CODE" = 1 ] && grep -qx 'a workflow reads another key of the slim GHC' "$WORK/err"; then ok; else ng "root ADR 0816 I5: the old key in wasm-tests.yml is found"; fi
+r816_broken parser-fmt-proofs.yml 's/^  CABAL_VERSION: .*/  CABAL_VERSION: "3.18.1.0"/'
+run r816_i5 "$R816/wf"
+if [ "$CODE" = 1 ] && grep -qx 'CABAL_VERSION of parser-fmt-proofs.yml is not that of ci.yml' "$WORK/err"; then ok; else ng "root ADR 0816 I5: another CABAL_VERSION in parser-fmt-proofs.yml is found"; fi
+# the grammar model restores no cache, so ghc has no output and setup runs
+r816_job "$WORKFLOWS" parser-fmt-proofs.yml prove
+if [ "$(r816_if '- id: ghc')" = "matrix.model == 'tables/Table' || matrix.model == 'eval/Eval'" ] &&
+  [ "$(r816_if 'uses: haskell-actions/setup@')" = "matrix.model != 'arguments/Arguments' && $R816_MISS" ]; then ok; else
+  ng "root ADR 0816 I2: parser-fmt-proofs.yml: the grammar model runs haskell-actions/setup"
+fi
 : >"$WORK/out"; : >"$WORK/err"
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"

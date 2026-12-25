@@ -100,27 +100,32 @@ jobs:
           test -n "$ImageOS"
           echo "ImageOS=$ImageOS" >> "$GITHUB_ENV"
           echo "GHC_DIR=${GHCUP_INSTALL_BASE_PREFIX:-$HOME}/.ghcup/ghc/$GHC_VERSION" >> "$GITHUB_ENV"
-      - name: Restore GHC (docs/adr/0009, docs/adr/0141)
+      - id: ghc
+        name: Restore GHC and cabal (root ADR 0816, docs/adr/0009, docs/adr/0141)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ env.GHC_DIR }}
-          key: ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-slim
+          key: ghc-${{ env.GHC_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-slim-cabal-${{ env.CABAL_VERSION }}
       # cabal reads and writes everything under ~/.cabal, whatever the
       # image and haskell-actions/setup leave in ~/.config/cabal
       # (docs/adr/0201)
       - name: cabal's directory (docs/adr/0201)
         run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
-      - id: setup
-        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
+      # not on a hit: setup runs ghcup, which fetches its metadata, also when
+      # GHC is there (root ADR 0816)
+      - uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
+        if: steps.ghc.outputs.cache-hit != 'true'
         with:
           ghc-version: ${{ env.GHC_VERSION }}
           cabal-version: ${{ env.CABAL_VERSION }}
           cabal-update: false
-      - name: cabal uses ~/.cabal (docs/adr/0201)
+      # the directories that haskell-actions/setup adds, in its order: another
+      # PATH configures every package again (docs/adr/0097, root ADR 0816)
+      - name: The PATH of haskell-actions/setup (root ADR 0816)
+        if: steps.ghc.outputs.cache-hit == 'true'
         run: |
-          test "$(cabal path -z --config-file)" = "$HOME/.cabal/config"
-          test "$(cabal path -z --remote-repo-cache)" = "$HOME/.cabal/packages"
-          test "$(cabal path -z --store-dir)" = "$HOME/.cabal/store"
+          echo "$HOME/.ghcup/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.cabal/bin" >> "$GITHUB_PATH"
       - name: GHC on the PATH (docs/adr/0009)
         run: |
           if [ ! -x "$GHC_DIR/bin/ghc-$GHC_VERSION" ]; then
@@ -128,6 +133,21 @@ jobs:
             ln -s ghc "$GHC_DIR/bin/ghc-$GHC_VERSION"
           fi
           echo "$GHC_DIR/bin" >> "$GITHUB_PATH"
+      - name: The configuration of cabal (docs/adr/0201, root ADR 0816)
+        if: steps.ghc.outputs.cache-hit == 'true'
+        run: '[ -f "$CABAL_DIR/config" ] || cabal user-config init'
+      - name: cabal uses ~/.cabal (docs/adr/0201)
+        run: |
+          test "$(cabal path -z --config-file)" = "$HOME/.cabal/config"
+          test "$(cabal path -z --remote-repo-cache)" = "$HOME/.cabal/packages"
+          test "$(cabal path -z --store-dir)" = "$HOME/.cabal/store"
+      # the log has what a hit and a miss of the cache must have in common
+      - name: The versions of GHC and cabal (root ADR 0816)
+        run: |
+          printf 'PATH=%s\n' "$PATH"
+          command -v ghc cabal
+          test "$(ghc --numeric-version)" = "$GHC_VERSION"
+          test "$(cabal --numeric-version)" = "$CABAL_VERSION"
       - id: index
         name: Restore the Hackage index (docs/adr/0009, docs/adr/0152)
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -139,7 +159,7 @@ jobs:
       - name: Restore the cabal store
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ steps.setup.outputs.cabal-store }}
+          path: ~/.cabal/store
           key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
           restore-keys: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-
       - name: Restore dist-newstyle (docs/adr/0009)
