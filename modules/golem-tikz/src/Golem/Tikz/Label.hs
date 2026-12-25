@@ -54,8 +54,8 @@ readLabel size0 = go (Reading "" [] 0 [] size0 [] [])
           | Just size <- lookup name labelSizes -> go (sized size r) after
           | otherwise -> go r {rdUnread = ("\\" <> name) : rdUnread r} after
       Just (c, rest)
-        -- a line break of the source is a space, with the spaces around it
-        | (spaces, after) <- T.span isSpace t, T.any (== '\n') spaces -> go r {rdText = T.snoc (rdText r) ' '} after
+        -- a line break of the source makes no character, with the spaces around it, as in a paragraph
+        | (spaces, after) <- T.span isSpace t, T.any (== '\n') spaces -> go r after
         | otherwise -> go r {rdText = T.snoc (rdText r) c} rest
     sized size r
       | size == rdSize r = r

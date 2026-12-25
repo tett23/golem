@@ -14793,9 +14793,17 @@ v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[
 | ノード、行列のセル、`\matrix` | `preaction`、`decorate`、`clip`、`use as bounding box` |
 | 行列のセルと `\matrix` | `label`、`pin`、`initial`、`above` や `right=of` などの位置 |
 | `\matrix` | ノードの形、`minimum size`、`minimum width`、`minimum height`、`outer sep`。セルには `nodes={…}` で書く |
+| 行列のセル | `base`、`base west`、`base east` のほかの `anchor` |
+| `scope` とパス | `label`、`pin`、`initial`、`above` や `right=of` などの位置。ノードに書く |
+| パスの途中の `to`、`edge`、`circle`、`ellipse`、`grid`、`plot` の引数 | `shift`、`scale`、`rotate` などの変換。パスか `scope` に書く |
 | `pin edge` | `bend left`、`bend right`、`in`、`out`、`looseness` |
 
-`scope` とパスに書いたノードの形、`inner sep`、`outer sep`、`minimum size`、`align`、`anchor` は、中のノードが引き継ぐ。
+`pin edge` と `arc` の引数に書いた `shift`、`rotate` などの変換は、TikZ と同じく図を変えない。
+PGF のノードのアンカーは、いまの変換の逆変換を掛けた点になる（[PGF のマニュアル](https://github.com/pgf-tikz/pgf/blob/f7bdae8df96bf809cc5f402f7c34b82aa174d83e/doc/generic/pgf/pgfmanual-en-base-nodes.tex#L543-L547)）。
+そのため、ノードからノードへ引く `pin edge` の線は動かない。
+`arc` の引数の変換は、引数を読むあいだだけ続き、弧を描く前に終わる（[tikz.code.tex](https://github.com/pgf-tikz/pgf/blob/f7bdae8df96bf809cc5f402f7c34b82aa174d83e/tex/generic/pgf/frontendlayer/tikz/tikz.code.tex#L3650-L3671)）。
+
+`scope` とパスに書いたノードの形、`inner sep`、`outer sep`、`minimum size`、`align`、`anchor`、`label distance`、`pin distance`、`pin edge` は、中のノードが引き継ぐ。
 `\matrix` に書いた `inner sep` は枠とセルに、`align` はセルに適用する。
 行列のセルは、`|[…]|` の `name=<名前>` か `|(名前)|` で名前を付けられる。
 
@@ -14837,7 +14845,8 @@ v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[
 波括弧の中の `\\` は G08811 とする。
 行列では、`\&` と `\\` をセルと行の区切りとして読む。
 `~` と `--` は、書いたとおりの字にする。
-原稿の改行は、前後の空白と合わせて一つの空白にする。
+原稿の改行は、本文の段落の中の改行と同じく文字を生まず、前後の空白も捨てる。
+欧文の語のあいだで行を分けると語がつながるので、語と空白は一行に書く。
 
 `\foreach` の値は、項目と、`/` で区切った各部分の、外側の波括弧を一組だけ外してから代入する。
 変数が一つなら `/` で区切らず、波括弧の中の `/` では区切らない。

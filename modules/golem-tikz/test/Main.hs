@@ -385,13 +385,41 @@ main =
           mapM_
             (\k -> compile ("\\begin{scope}[" <> k <> "]\\node[draw] {A\\\\Bbb};\\end{scope}") @?= compile ("\\node[draw, " <> k <> "] {A\\\\Bbb};"))
             ["align=left", "circle", "inner sep=9pt", "outer sep=9pt", "minimum size=3cm", "anchor=west"],
-        testCase "root ADR 0804: a line break of the source in the type of a node is a space" $ do
-          labels "\\node {A\nB};" @?= [[Literal "A B"]]
-          labels "\\node {A  \n   B};" @?= [[Literal "A B"]]
+        testCase "root ADR 0804 I1: a place on a scope or a path, a transformation of a part of a path and a cell off its baseline are errors" $ do
+          let one src = (src, codes src) @?= (src, ["G08812"])
+              places = ["above", "below=1cm", "left", "right=of a", "above left", "label=above:L", "pin=above:P", "initial", "initial text=go"]
+              moves = ["shift={(1,1)}", "xshift=1cm", "yshift=1cm", "scale=2", "rotate=30", "xslant=1", "x=2cm"]
+          mapM_ (\k -> one ("\\node (a) {}; \\begin{scope}[" <> k <> "]\\node {A};\\end{scope}")) places
+          mapM_ (\k -> one ("\\node (a) {}; \\draw[" <> k <> "] (0,0) -- node {A} (1,0);")) places
+          one "\\tikzset{every path/.style={above}} \\draw (0,0) -- node {A} (1,0);"
+          mapM_ (\k -> one ("\\path (0,0) edge[" <> k <> "] (1,0);")) moves
+          one "\\tikzset{every edge/.style={draw, xshift=1cm}} \\path (0,0) edge (1,0);"
+          mapM_ (\k -> one ("\\draw (0,0) to[" <> k <> "] (1,0);")) moves
+          mapM_ (\k -> one ("\\draw (0,0) circle[radius=1, " <> k <> "];")) moves
+          mapM_ (\k -> one ("\\draw (0,0) grid[step=1, " <> k <> "] (2,2);")) moves
+          mapM_ (\k -> one ("\\draw plot[domain=0:1, " <> k <> "] (\\x,\\x);")) moves
+          mapM_ (\k -> one ("\\matrix[matrix of nodes] {|[anchor=" <> k <> "]| A & B \\\\};")) ["north", "south", "center", "west", "mid", "north east", "30"]
+          one "\\matrix[matrix of nodes, nodes={anchor=center}] {A & A \\\\};"
+          mapM_ (\k -> codes ("\\matrix[matrix of nodes] {|[anchor=" <> k <> "]| A & B \\\\};") @?= []) ["base", "base west", "base east"],
+        testCase "root ADR 0804: a transformation of the line of a pin or of an arc changes nothing, as in TikZ" $
+          mapM_
+            ( \k -> do
+                compile ("\\node[pin=above:P, pin edge={red, " <> k <> "}] {A};") @?= compile "\\node[pin=above:P, pin edge={red}] {A};"
+                compile ("\\draw (0,0) arc[start angle=0, end angle=60, radius=1, " <> k <> "];") @?= compile "\\draw (0,0) arc[start angle=0, end angle=60, radius=1];"
+            )
+            ["shift={(1,1)}", "xshift=1cm", "scale=2", "rotate=30"],
+        testCase "root ADR 0804 I1: the distances and the line of a pin come from the scope around the node" $
+          mapM_
+            (\k -> compile ("\\begin{scope}[" <> k <> "]\\node[label=above:L, pin=below:P] {A};\\end{scope}") @?= compile ("\\node[" <> k <> ", label=above:L, pin=below:P] {A};"))
+            ["label distance=5mm", "pin distance=2cm", "pin edge={red}"],
+        testCase "root ADR 0804: a line break of the source in the type of a node makes no character, as in a paragraph" $ do
+          labels "\\node {\28201\n\24230};" @?= [[Literal "\28201\24230"]]
+          labels "\\node {A\nB};" @?= [[Literal "AB"]]
+          labels "\\node {A  \n   B};" @?= [[Literal "AB"]]
           labels "\\node {A % note\n   B};" @?= [[Literal "A B"]]
           labels "\\node {A\\\\\n  B};" @?= [[Literal "A"], [Literal "B"]]
-          labels "\\matrix[matrix of nodes] {A\nB & C \\\\};" @?= [[Literal "A B"], [Literal "C"]]
-          labels "\\node[label={above:L\nM}] {A};" @?= [[Literal "A"], [Literal "L M"]],
+          labels "\\matrix[matrix of nodes] {A\nB & C \\\\};" @?= [[Literal "AB"], [Literal "C"]]
+          labels "\\node[label={above:L\nM}] {A};" @?= [[Literal "A"], [Literal "LM"]],
         testCase "root ADR 0804 I4: the colour and the opacity that reach a node are those of its type" $ do
           let inks src = either (map (\d -> (tdCode d, 0))) (\fig -> [(name (tlColor l), tlOpacity l) | LabelItem l <- tfItems fig]) (compile src)
               name c = Map.findWithDefault "?" (ccMagenta c, ccCyan c, ccBlack c) (Map.fromList [((10000, 0, 0), "red"), ((10000, 10000, 0), "blue"), ((0, 0, 10000), "black")])

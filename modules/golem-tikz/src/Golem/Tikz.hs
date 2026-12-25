@@ -306,12 +306,18 @@ nodeBase env o =
       oOuter = oOuter o,
       oMinW = oMinW o,
       oMinH = oMinH o,
-      oAnchor = oAnchor o
+      oAnchor = oAnchor o,
+      oLabelDist = oLabelDist o,
+      oPinDist = oPinDist o,
+      oPinEdge = oPinEdge o
     }
 
 -- | The keys that change the coordinate system, which a scope folds into its matrix.
 isTransformKey :: Text -> Bool
-isTransformKey k = k `elem` ["shift", "xshift", "yshift", "scale", "xscale", "yscale", "rotate", "rotate around", "x", "y", "xslant", "yslant", "cm", "shift only", "reset cm"]
+isTransformKey = (`elem` transformKeys)
+
+transformKeys :: [Text]
+transformKeys = ["shift", "xshift", "yshift", "scale", "xscale", "yscale", "rotate", "rotate around", "x", "y", "xslant", "yslant", "cm", "shift only", "reset cm"]
 
 parseKVs :: Text -> [KV]
 parseKVs t = mapMaybe one (topSplit ',' t)
@@ -875,6 +881,7 @@ scopeIn env st o = do
   let ctx = stCtx st
   (kvs, styles) <- expandKVs (cStyles ctx) (parseKVs o)
   opts <- foldM (applyKV env) (opts0 env) kvs
+  traverse_ (undrawnKey "scope " beside . fst) kvs
   let m = mulM (cM ctx) (oM opts)
       ctx' = ctx {cM = m, cX = fromMaybe (cX ctx) (oX opts), cY = fromMaybe (cY ctx) (oY opts), cKVs = cKVs ctx <> filter (not . isTransformKey . fst) kvs, cStyles = styles}
   pure st {stCtx = ctx'}
@@ -1187,6 +1194,7 @@ pathOpts env st own = do
   let ctx = stCtx st
   (kvs, styles) <- expandKVs (cStyles ctx) (cKVs ctx <> [("every path", Nothing)] <> own)
   o <- foldM (applyKV env) (opts0 env) kvs
+  traverse_ (undrawnKey "パス" beside . fst) kvs
   pure (o, styles)
 
 clipCommand :: TikzEnv -> St -> Text -> Either Text (St, [Seg])
@@ -1451,12 +1459,12 @@ buildPath env st0 opts src = do
         | Just rest <- T.stripPrefix "to" t,
           startsOp rest -> do
             let (o, r1) = bracket (T.stripStart rest)
-            topts <- subOpts st o
+            topts <- subOpts "to " st o
             lineOp st ps KToOp topts r1
         | Just rest <- T.stripPrefix "edge" t,
           startsOp rest -> do
             let (o, r1) = bracket (T.stripStart rest)
-            eopts <- subOpts st ("every edge," <> o)
+            eopts <- subOpts "edge " st ("every edge," <> o)
             (st', edgePs) <- lineOp' st ps {psSegs = maybe [] (\p -> [SMove p]) (psCur ps), psAfter = []} KToOp eopts r1
             let segs = reverse (psSegs (fst' edgePs))
             drawnEdge <- paintPath env eopts segs
@@ -1505,7 +1513,7 @@ buildPath env st0 opts src = do
             go st ps {psSegs = reverse segs <> psSegs ps, psCur = Just end, psCurNode = Nothing, psPiece = Just (p0, segs)} rest'
         | Just rest <- T.stripPrefix "grid" t -> do
             let (o, r1) = bracket (T.stripStart rest)
-            gopts <- subOpts st o
+            gopts <- subOpts "grid " st o
             ((p1, _), rest') <- target st ps (T.stripStart r1)
             let (sx, sy) = fromMaybe ("1", "1") (oStep gopts)
             stepX <- lenOf sx
@@ -1534,7 +1542,7 @@ buildPath env st0 opts src = do
     -- a plot starts a new piece at its first point, or after -- goes on from the current one
     plotOp joined st ps rest = do
       let (o, r1) = bracket (T.stripStart rest)
-      popts <- subOpts st o
+      popts <- subOpts "plot " st o
       (runs, rest') <- plotPoints st popts (T.stripStart r1)
       let segsOf pts = case pts of
             [] -> []
@@ -1553,8 +1561,11 @@ buildPath env st0 opts src = do
     startsOp rest = case T.uncons rest of
       Just (c, _) -> not (isAlpha c)
       Nothing -> True
-    subOpts st o = do
+    -- the options of a part of the path, which has no coordinate system of its own
+    subOpts what = partOpts (undrawnKey what transformKeys)
+    partOpts check st o = do
       (kvs, _) <- expandKVs (cStyles (stCtx st)) (parseKVs o)
+      traverse_ (check . fst) kvs
       foldM (applyKV env) opts kvs
     lenOf x = (\(v, u) -> if u then v else v * cm) <$> evalExpr Map.empty x
     moveTo ps p g = ps {psSegs = SMove p : psSegs ps, psCur = Just p, psStart = Just p, psCurNode = g}
@@ -1659,7 +1670,7 @@ buildPath env st0 opts src = do
           _ -> (\x -> ((x, x), rest)) <$> radius ct
       Just ('[', _) -> do
         let (o, rest) = bracket t
-        copts <- subOpts st o
+        copts <- subOpts "circle と ellipse " st o
         rs <- radiiOf copts
         pure (rs, rest)
       _ -> (,t) <$> radiiOf opts
@@ -1684,7 +1695,7 @@ buildPath env st0 opts src = do
           _ -> Left "TikZ の arc は (始めの角:終わりの角:半径) と書きます"
       _ -> do
         let (o, rest) = bracket t
-        aopts <- subOpts st o
+        aopts <- partOpts (const (pure ())) st o
         let pick f = maybe (Left "TikZ の arc の start angle、end angle、radius が足りません") (evalNumber Map.empty) (f aopts)
         a <- pick oStartAngle
         b <- case (oEndAngle aopts, oDeltaAngle aopts) of
@@ -1941,7 +1952,7 @@ undrawnKey what keys k
 pathOnly :: [Text]
 pathOnly = ["preaction", "decorate", "clip", "use as bounding box"]
 
--- | The keys that put a node, or something beside it, in a place, which a matrix and its cells do not take.
+-- | The keys that put a node, or something beside it, in a place, which only a node takes.
 beside :: [Text]
 beside = ["label", "pin", "initial by arrow", "initial text", "initial distance", "initial where", "above", "below", "left", "right", "above left", "above right", "below left", "below right"]
 
@@ -2094,6 +2105,10 @@ matrixCmd env st rest0 = do
                     (ckvs, _) <- expandKVs styles ([("every node", Nothing)] <> oNodes o <> nsOpts spec)
                     co <- foldM (applyKV env) cellBase ckvs
                     traverse_ (undrawnKey "行列のセル" (pathOnly <> beside) . fst) ckvs
+                    -- the row stands on the baselines of its cells
+                    unless
+                      (fromMaybe "base" (oAnchor co) `elem` ["base", "base west", "base east"])
+                      (Left ("G08812: 行列のセルに anchor=" <> fromMaybe "" (oAnchor co) <> " は使えません。base、base west、base east のどれかで書く"))
                     let text = if isMath then formulaLabel (oFontScale co) content else readLabel (oFontScale co) (T.strip content)
                         (nb, runs) = nodeText env (oAlign co) (oFontScale co) text
                         g0 = nodeGeometry fs co (oShape co) nb
