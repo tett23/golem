@@ -1,0 +1,386 @@
+@import functions/art.emet * as art
+
+@master opener
+@label ch-crystal
+# 塩と金属と結晶
+
+@nonumber
+@art.opener 10
+
+@style lead
+ナトリウムは、水に触れると火を噴く金属である。
+塩素は、吸えば命にかかわる気体である。
+二つを合わせると、食卓に置ける。
+
+@page-break
+@master body
+
+## 食塩の勘定書
+
+第[ref-number ch-shell]章に、払いっぱなしの勘定があった。
+ナトリウムの原子から電子を剥がすのに、496 kJ mol⁻¹ かかる。
+塩素の原子が電子を受け取ると、349 kJ mol⁻¹ が戻る。
+差し引き 147 kJ mol⁻¹ の赤字になる。
+「ナトリウムは電子を渡したがり、塩素は電子を欲しがる」という説明は、この赤字を隠している。
+
+赤字を埋めるのは、できあがった Na⁺ と Cl⁻ が引き合う力である。
+原料の金属と気体から、結晶ができるまでを、一段ずつ勘定してみる。
+
+@label fig-bornhaber
+@math
+```tikz width=108mm caption="食塩ができるまでのエネルギーの勘定（kJ mol[style sup: –1]）。上りが払うぶん、下りが受け取るぶん。最後の一段が大きい" alt="階段状の図。金属ナトリウムと塩素の気体から始まり、百七、百二十一、四百九十六と上がり、三百四十九下がり、最後に七百八十七下がって、始まりより四百十一低い所に着く。"
+\draw[->] (0,-3.69) -- (0,6.48) node[above] {エネルギー};
+\draw[very thick] (0.50,0.00) -- (2.12,0.00);
+\node[below] at (1.31,0.00) {金属と気体};
+\draw[very thick] (2.60,0.88) -- (4.22,0.88);
+\node[below] at (3.41,0.88) {Na の気体};
+\draw[->] (2.36,0.00) -- (2.36,0.88);
+\node[anchor=east] at (2.31,0.56) {$+108$};
+\draw[very thick] (4.70,1.88) -- (6.32,1.88);
+\node[below] at (5.51,1.88) {Cl の原子};
+\draw[->] (4.46,0.88) -- (4.46,1.88);
+\node[anchor=east] at (4.41,1.50) {$+121$};
+\draw[very thick] (6.80,5.94) -- (8.42,5.94);
+\node[above] at (7.61,5.94) {電子を剥がす};
+\draw[->] (6.56,1.88) -- (6.56,5.94);
+\node[anchor=east] at (6.51,3.91) {$+496$};
+\draw[very thick] (8.90,3.08) -- (10.52,3.08);
+\node[below] at (9.71,3.08) {電子を渡す};
+\draw[ai,thick,->] (8.66,5.94) -- (8.66,3.08);
+\node[anchor=west] at (8.74,4.51) {$-349$};
+\draw[ai,very thick] (11.00,-3.37) -- (12.62,-3.37);
+\node[below] at (11.81,-3.37) {結晶};
+\draw[ai,thick,->] (10.76,3.08) -- (10.76,-3.37);
+\node[anchor=east] at (10.71,-0.14) {$-787$};
+\draw[dashed] (2.12,0) -- (12.8,0);
+\draw[<->] (12.8,0) -- (12.8,-3.37);
+\node[anchor=west] at (12.85,-1.68) {$-411$};
+```
+
+最後の一段で 787 kJ mol⁻¹ が戻り、始まりより 411 kJ mol⁻¹ 低い所に着く。
+[index reading=こうしえねるぎー: 格子エネルギー]ばらばらのイオンが集まって結晶になるときに下がる量を、[strong: 格子エネルギー]と呼ぶ。
+食塩が低い所にいるのは、ナトリウムと塩素がそれぞれ「安定な閉殻」になったからではない。
+払った額を、イオンどうしの引き合いが上回ったからである。
+
+閉殻は、別の役を持っている。
+ナトリウムから二つめの電子を剥がすには、一つめの九倍の 4562 kJ mol⁻¹ がかかる。
+Na²⁺ を作れば引き合いは強くなるが、その値段は取り戻せない。
+閉殻の崖は、どこで手を止めるかを決めている。
+
+## 隣は敵、その隣は味方
+
+イオンの結晶の中では、引き合いと反発が入り混じっている。
+Na⁺ の隣には Cl⁻ が六つあり、引き合う。
+その少し外には、別の Na⁺ が十二あり、反発する。
+さらに外には Cl⁻ が八つある。
+内から順に足していくと、引き合いが勝つのだろうか。
+
+@label fig-nacl
+@math
+```tikz width=62mm caption="食塩の結晶の一つの面。小さい丸が Na[style sup: ＋]、大きい丸が Cl[style sup: –]。どこにも、一組の NaCl という切れ目は無い" alt="小さな丸と大きな丸が、縦横に交互に並んだ格子。"
+\foreach \x/\y in {1/0,3/0,5/0,0/1,2/1,4/1,1/2,3/2,5/2,0/3,2/3,4/3,1/4,3/4,5/4} { \filldraw[fill=ai-light,draw=ink] (\x,\y) circle (0.62); }
+\foreach \x/\y in {0/0,2/0,4/0,1/1,3/1,5/1,0/2,2/2,4/2,1/3,3/3,5/3,0/4,2/4,4/4} { \filldraw[fill=paper,draw=ink] (\x,\y) circle (0.36); }
+```
+
+一列に並べた場合なら、紙の上で計算できる。
+隣までの距離を 1 とし、左右に二つずつあることに注意して、引き合いをプラス、反発をマイナスで足す。
+
+@math
+```math
+2 \left( 1 - \frac{1}{2} + \frac{1}{3} - \frac{1}{4} + \cdots \right) = 2 \ln 2 = 1.386 \tag{10.1} \label{eq-madelung}
+```
+
+値はプラスになる。
+敵がいつもいちばん近くにいるので、引き合いが勝つ。
+[index reading=まーでるんぐていすう: マーデルング定数]立体の食塩では、この和が 1.748 になる。
+[strong: マーデルング定数]と呼ばれ、結晶の並びかただけで決まる。
+
+一組の Na⁺ と Cl⁻ が 1 の距離で向き合ったときの引き合いを 1 とすると、結晶にすると 1.748 に増える。
+気体の中で一組だけで浮いている NaCl の分子より、結晶の中のほうが 230 kJ mol⁻¹ 低い。
+食塩が固体でいるのは、このためである。
+
+塩は、なぜ割れるのだろうか。
+木槌でたたくと、食塩の粒は平らな面で割れる。
+層が半分だけずれると、敵と味方の位置が入れ替わり、同じ符号どうしが向き合う。
+引き合いで固まっていたものが、反発で押し離される。
+
+## 電子の持ち寄り
+
+金属をたたくと、割れずに延びる。
+金なら、髪の毛の太さの何百分の一まで薄くなる。
+
+@label fig-slide
+@math
+```tikz width=108mm caption="結晶の層をずらしたとき。上の塩では、同じ符号が向き合って割れる。下の金属では、電子（淡い藍）がどの並びでも糊の役を続ける" alt="上の段に、プラスとマイナスが交互の二層が、ずれて同符号が向き合い、離れていく図。下の段に、同じ丸が並ぶ二層が、ずれても同じ姿を保つ図。"
+\foreach \i in {0,1,2,3} {
+  \filldraw[fill=ai-light,draw=ink] ({1.0*\i},3.0) circle (0.42);
+}
+\foreach \x/\y/\s in {0/3.9/+,1/3.9/-,2/3.9/+,3/3.9/-,0/3.0/-,1/3.0/+,2/3.0/-,3/3.0/+} { \filldraw[fill=ai-pale,draw=ink] (\x,\y) circle (0.42); \node at (\x,\y) {$\s$}; }
+\foreach \x/\y/\s in {8/4.1/+,9/4.1/-,10/4.1/+,11/4.1/-,8/2.8/+,9/2.8/-,10/2.8/+,11/2.8/-} { \filldraw[fill=ai-pale,draw=ink] (\x,\y) circle (0.42); \node at (\x,\y) {$\s$}; }
+\draw[very thick,->] (4.4,3.4) -- (6.4,3.4);
+\draw[<->] (12.1,2.9) -- (12.1,4.0);
+\fill[ai-light] (-0.6,-0.65) rectangle (3.6,1.45);
+\fill[ai-light] (7.4,-0.65) rectangle (12.6,1.45);
+\foreach \x/\y in {0/0.9,1/0.9,2/0.9,3/0.9,0/0,1/0,2/0,3/0,9/0.9,10/0.9,11/0.9,12/0.9,8/0,9/0,10/0,11/0} { \filldraw[fill=paper,draw=ink] (\x,\y) circle (0.36); \node at (\x,\y) {$+$}; }
+\draw[very thick,->] (4.4,0.4) -- (6.4,0.4);
+```
+
+[index reading=じゆうでんし: 自由電子][index reading=きんぞくけつごう: 金属結合]ナトリウムの結晶では、外側の一つの電子が、特定の原子に属さずに全体に拡がっている。
+このような電子を[strong: 自由電子]、それによる結びつきを[strong: 金属結合]と呼ぶ。
+波が広い場所を使えるほど動きのエネルギーが下がる、という水素分子の話を、結晶の端から端までやっていることになる。
+どの隣とも同じように結びついているので、層がずれても、結びつきかたは変わらない。
+
+@label tbl-crystals
+@caption 結びつきかたと溶ける温度
+| 物質 | 結びつき | 溶ける温度（℃） | たたくと |
+|---|---|---:|---|
+| 食塩 | イオン | 801 | 割れる |
+| 石英 | 共有結合が全体に続く | 約 1700 | 割れる |
+| ナトリウム | 金属 | 98 | つぶれる |
+| 鉄 | 金属 | 1538 | 延びる |
+| タングステン | 金属 | 3422 | 冷えていると割れやすい |
+| 氷 | 分子の集まり | 0 | 割れる |
+| 固体のアルゴン | 分子（原子）の集まり | −189 | つぶれる |
+
+金属の溶ける温度は、水銀の −39 ℃ からタングステンの 3422 ℃ まで開く。
+「金属結合」という一つの名前で、強さは決まらない。
+価電子の数と、d 軌道の電子がどれだけ結合に加わるかで大きく変わる。
+
+## 切れ目の無い分子
+
+ダイヤモンドでは、炭素が四本の腕をすべて隣の炭素と組んでいる。
+端から端まで共有結合でつながり、指輪の石は、一つの分子と言ってもよい。
+1 カラットの石に、炭素の原子がおよそ 10²² 個入っている。
+
+黒鉛では、炭素は平らな面の中で三本の腕を使い、残りの一つの電子を面の全体に拡げている。
+面の中の結合は、ダイヤモンドのものより短くて強い。
+面と面のあいだには、弱い引力しか働かない。
+鉛筆で字が書けるのは、面が何枚もまとまって剥がれるからである。
+
+@label fig-graphite
+@math
+```tikz width=100mm caption="黒鉛の面（左）と、その積み重なり（右）。面の中の間隔は 142 pm、面と面のあいだは 335 pm" alt="左に、六角形をつないだ網目。右に、横から見た三枚の面が平行に並び、間隔が示されている。"
+\draw[ai,very thick] (0.90,1.65) -- (1.55,1.27);
+\draw[ai,very thick] (0.25,1.27) -- (0.90,1.65);
+\draw[ai,very thick] (0.25,0.52) -- (0.25,1.27);
+\draw[ai,very thick] (0.25,0.52) -- (0.90,0.15);
+\draw[ai,very thick] (0.90,0.15) -- (1.55,0.52);
+\draw[ai,very thick] (1.55,0.52) -- (1.55,1.27);
+\draw[ai,very thick] (1.55,2.77) -- (2.20,2.40);
+\draw[ai,very thick] (0.90,2.40) -- (1.55,2.77);
+\draw[ai,very thick] (0.90,1.65) -- (0.90,2.40);
+\draw[ai,very thick] (1.55,1.27) -- (2.20,1.65);
+\draw[ai,very thick] (2.20,1.65) -- (2.20,2.40);
+\draw[ai,very thick] (0.90,3.90) -- (1.55,3.52);
+\draw[ai,very thick] (0.25,3.52) -- (0.90,3.90);
+\draw[ai,very thick] (0.25,2.77) -- (0.25,3.52);
+\draw[ai,very thick] (0.25,2.77) -- (0.90,2.40);
+\draw[ai,very thick] (1.55,2.77) -- (1.55,3.52);
+\draw[ai,very thick] (2.20,1.65) -- (2.85,1.27);
+\draw[ai,very thick] (1.55,0.52) -- (2.20,0.15);
+\draw[ai,very thick] (2.20,0.15) -- (2.85,0.52);
+\draw[ai,very thick] (2.85,0.52) -- (2.85,1.27);
+\draw[ai,very thick] (2.85,2.77) -- (3.50,2.40);
+\draw[ai,very thick] (2.20,2.40) -- (2.85,2.77);
+\draw[ai,very thick] (2.85,1.27) -- (3.50,1.65);
+\draw[ai,very thick] (3.50,1.65) -- (3.50,2.40);
+\draw[ai,very thick] (2.20,3.90) -- (2.85,3.52);
+\draw[ai,very thick] (1.55,3.52) -- (2.20,3.90);
+\draw[ai,very thick] (2.85,2.77) -- (2.85,3.52);
+\draw[ai,very thick] (3.50,1.65) -- (4.15,1.27);
+\draw[ai,very thick] (2.85,0.52) -- (3.50,0.15);
+\draw[ai,very thick] (3.50,0.15) -- (4.15,0.52);
+\draw[ai,very thick] (4.15,0.52) -- (4.15,1.27);
+\draw[ai,very thick] (4.15,2.77) -- (4.80,2.40);
+\draw[ai,very thick] (3.50,2.40) -- (4.15,2.77);
+\draw[ai,very thick] (4.15,1.27) -- (4.80,1.65);
+\draw[ai,very thick] (4.80,1.65) -- (4.80,2.40);
+\draw[ai,very thick] (3.50,3.90) -- (4.15,3.52);
+\draw[ai,very thick] (2.85,3.52) -- (3.50,3.90);
+\draw[ai,very thick] (4.15,2.77) -- (4.15,3.52);
+\draw[ai,very thick] (4.80,1.65) -- (5.45,1.27);
+\draw[ai,very thick] (4.15,0.52) -- (4.80,0.15);
+\draw[ai,very thick] (4.80,0.15) -- (5.45,0.52);
+\draw[ai,very thick] (5.45,0.52) -- (5.45,1.27);
+\draw[ai,very thick] (5.45,2.77) -- (6.10,2.40);
+\draw[ai,very thick] (4.80,2.40) -- (5.45,2.77);
+\draw[ai,very thick] (5.45,1.27) -- (6.10,1.65);
+\draw[ai,very thick] (6.10,1.65) -- (6.10,2.40);
+\draw[ai,very thick] (4.80,3.90) -- (5.45,3.52);
+\draw[ai,very thick] (4.15,3.52) -- (4.80,3.90);
+\draw[ai,very thick] (5.45,2.77) -- (5.45,3.52);
+\filldraw[fill=ink-light,draw=ink] (0.90,1.65) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (1.55,1.27) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (0.25,1.27) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (0.25,0.52) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (0.90,0.15) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (1.55,0.52) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (1.55,2.77) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (2.20,2.40) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (0.90,2.40) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (2.20,1.65) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (0.90,3.90) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (1.55,3.52) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (0.25,3.52) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (0.25,2.77) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (2.85,1.27) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (2.20,0.15) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (2.85,0.52) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (2.85,2.77) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (3.50,2.40) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (3.50,1.65) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (2.20,3.90) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (2.85,3.52) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (4.15,1.27) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (3.50,0.15) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (4.15,0.52) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (4.15,2.77) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (4.80,2.40) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (4.80,1.65) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (3.50,3.90) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (4.15,3.52) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (5.45,1.27) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (4.80,0.15) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (5.45,0.52) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (5.45,2.77) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (6.10,2.40) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (6.10,1.65) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (4.80,3.90) circle (0.14);
+\filldraw[fill=ink-light,draw=ink] (5.45,3.52) circle (0.14);
+\foreach \y in {0.6,2.2,3.8} {
+  \draw[ai,very thick] (8.2,\y) -- (12.6,\y);
+  \foreach \x in {8.4,9.3,10.2,11.1,12.0} { \filldraw[fill=ink-light,draw=ink] (\x,\y) circle (0.15); }
+}
+\draw[<->] (12.95,0.6) -- (12.95,2.2);
+\node[anchor=west] at (13.05,1.4) {335 pm};
+```
+
+どちらが低いかは、比べる条件で変わる。
+大気圧では、黒鉛が 2.9 kJ mol⁻¹ 低い。
+圧力をかけると、場所を取らないほうが有利になる。
+ダイヤモンドの密度は 1 cm³ あたり 3.5 g で、黒鉛の 2.3 g より詰まっている。
+
+@label fig-carbonphase
+@math
+```tikz width=92mm caption="炭素の低いほうの形。線の上側ではダイヤモンド、下側では黒鉛が低い。低温の側は計算からの延長（破線）" alt="横軸が温度、縦軸が圧力。右上がりの直線が領域を分け、上がダイヤモンド、下が黒鉛。地表の条件の点は黒鉛の側にあり、地下百五十キロメートルほどの点はダイヤモンドの側にある。"
+\draw[->] (0,0) -- (11.4,0) node[below left] {温度（K）};
+\draw[->] (0,0) -- (0,6.4) node[above] {圧力（GPa）};
+\foreach \x/\l in {2.5/500,5/1000,7.5/1500,10/2000} { \draw (\x,0) -- (\x,-0.1); \node[below] at (\x,-0.1) {\l}; }
+\foreach \y/\l in {1.6/2,3.2/4,4.8/6} { \draw (0,\y) -- (-0.1,\y); \node[anchor=east] at (-0.15,\y) {\l}; }
+\draw[ai,very thick] (7.0,3.592) -- (10.6,5.147);
+\draw[ai,very thick,dashed] (0.6,0.827) -- (7.0,3.592);
+\node at (3.4,4.4) {ダイヤモンドが低い};
+\node at (7.9,1.2) {黒鉛が低い};
+\fill (1.5,0.03) circle (0.1);
+\node[anchor=west] at (1.65,0.3) {地表};
+\fill (6.6,4.0) circle (0.1);
+\node[anchor=west] at (5.2,4.75) {地下 150 km あたり};
+```
+
+地下 150 km ほどの所では、ダイヤモンドのほうが低い。
+そこで育った石が、マグマに乗って短い時間で地表へ運ばれてきた。
+ゆっくり運ばれれば、熱いまま圧力が下がるあいだに黒鉛へ変わってしまう。
+速く上がれば、変わる前に冷えて、山を越えられなくなる。
+指輪の石は、低い所から高い所へ連れてこられ、そのまま凍りついた形である。
+
+## 球を詰める
+
+金属や貴ガスの原子は、方向の好みをあまり持たない。
+それなら、なるべく多くの隣と接するように詰まるだけである。
+
+@label fig-packing
+@math
+```tikz width=92mm caption="丸を敷きつめた一段め（白）と、そのくぼみに乗せた二段め（藍）。三段めを置くくぼみには二種類あり、一段めの真上（甲）と、どちらの段の真上でもない所（乙）になる" alt="白い丸が隙間なく並び、その上に藍の丸がいくつか乗っている。二種類のくぼみに甲と乙の字が付いている。"
+\filldraw[fill=paper,draw=ink-mid] (0.00,0.00) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (1.40,0.00) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (2.80,0.00) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (4.20,0.00) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (5.60,0.00) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (7.00,0.00) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (0.70,1.21) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (2.10,1.21) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (3.50,1.21) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (4.90,1.21) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (6.30,1.21) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (7.70,1.21) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (0.00,2.42) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (1.40,2.42) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (2.80,2.42) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (4.20,2.42) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (5.60,2.42) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (7.00,2.42) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (0.70,3.64) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (2.10,3.64) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (3.50,3.64) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (4.90,3.64) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (6.30,3.64) circle (0.70);
+\filldraw[fill=paper,draw=ink-mid] (7.70,3.64) circle (0.70);
+\filldraw[fill=ai-light,draw=ai,fill opacity=0.75] (2.10,0.40) circle (0.70);
+\filldraw[fill=ai-light,draw=ai,fill opacity=0.75] (3.50,0.40) circle (0.70);
+\filldraw[fill=ai-light,draw=ai,fill opacity=0.75] (2.80,1.62) circle (0.70);
+\filldraw[fill=ai-light,draw=ai,fill opacity=0.75] (4.20,1.62) circle (0.70);
+\node at (3.50,1.21) {甲};
+\node at (2.80,0.81) {乙};
+\filldraw[fill=paper,draw=ink-mid] (10.6,2.4) circle (0.3);
+\filldraw[fill=ai-light,draw=ai] (10.6,1.4) circle (0.3);
+\node[anchor=west] at (11.0,2.4) {一段め};
+\node[anchor=west] at (11.0,1.4) {二段め};
+```
+
+[index reading=さいみつじゅうてん: 最密充填]同じ大きさの球を平面に敷きつめると、一つのまわりに六つが並ぶ。
+次の段をくぼみに乗せ、さらに次の段を乗せる。
+どう重ねても一つの球は十二個と接し、体積の 74 パーセントが埋まる。
+三段めの置きかたで二通りに分かれ、六方最密構造と立方最密構造（面心立方格子）と呼ばれる。
+
+74 パーセントより詰められないことは、果物屋の店先を見れば見当がつく。
+証明されたのは 1998 年で、疑いを残さない形の検証が終わったのは 2014 年だった。
+
+二つの詰めかたの差は、隣どうしの接しかたにはまったく現れない。
+金と銅は立方、マグネシウムと亜鉛は六方を選ぶ。
+コバルトは、420 ℃ あたりで六方から立方へ乗り換える。
+差がごくわずかなので、温度のような小さな事情で順番が入れ替わる。
+
+@style column-title
+結晶の種類を四つに分ける表について
+
+@style column
+:::
+教科書には、結晶をイオン結晶、共有結合の結晶、金属結晶、分子結晶の四つに分けた表が載っている。
+最初の地図としては使いやすい。
+
+境目の物質は多い。
+黒鉛は、面の中は共有結合で、面のあいだは分子どうしのような弱い引力で、しかも電気を通す。
+硫化亜鉛では、イオンと見ても共有と見ても、どちらもそこそこ合う。
+ゲルマニウムを下へたどってスズになると、同じ物質が、13 ℃ より下では灰色のもろい共有結合の形、上では白い金属の形になる。
+
+四つの名前は、箱ではなく、方角に近い。
+:::
+
+## 安定の台帳
+
+@label tbl-ledger-10
+@caption 安定の台帳（第 10 章）
+@column-widths 6zw 10zw 8zw 7zw 7zw
+| もの | 比べる相手 | こわれる道 | 道をふさぐもの | もつ時間 |
+|---|---|---|---|---|
+| 食塩の結晶 | 金属と塩素の気体より 411 kJ 低い | 分解する | 谷の深さ | 乾いていれば億年 |
+| 同じ結晶 | 薄い塩水より高い | 水に溶ける | ほとんど無い | 数分 |
+| 地表のダイヤモンド | 黒鉛より 2.9 kJ 高い | 腕を組みかえる | 腕をほどく山 | 十億年より長い |
+| 地下のダイヤモンド | 黒鉛より低い | 黒鉛になる | 行く理由が無い | 運ばれるまで |
+
+二行めの「高い」には、まだ説明がいる。
+塩が水に溶けるとき、熱はわずかに吸われる。
+熱の勘定では、溶けた後のほうが高い。
+それでも溶けるほうが「低い」と書いたのは、熱のほかに勘定に入れるものがあるからである。
+第[ref-number ch-direction]章で、その勘定を足す。
+
+## 問い
+
+@style exercise
+問 10.1　図 [ref-number fig-bornhaber] の五つの段の値を足し、食塩ができるときに出る熱が 411 kJ mol⁻¹ になることを確かめよ。
+
+@style exercise
+問 10.2　MgO の格子エネルギーは、NaCl のおよそ五倍ある。イオンの電気の量と距離から、この大きさを説明せよ。
+
+@style exercise
+問 10.3　半径 [math: r] の球を立方最密構造に詰めたとき、体積の約 74 パーセントが埋まることを示せ。一辺が [math: 2\sqrt{2}\,r] の立方体に、球が四つぶん入る。

@@ -286,10 +286,142 @@ def eneg():
         out.append(r"\node[below] at (%.2f,-0.1) {%s};" % (0.9 + 1.9*k, l))
     return out
 
-MACROS = {"ENEG": eneg, "ARMS": arms, "ISOMERS": isomers, "LEWISSET": lewisset, "OZONE": ozone, "BENZENE": benzene, "BOXES": boxes, "CORE": core, "BROWN": brown, "CARBON": carbon, "LOBES": lobes, "IONIZATION": ionization, "BLOCKS": blocks}
+
+def haber():
+    # sodium chloride, kJ/mol
+    k = 0.0082
+    steps = [(0, "金属と気体"), (107.5, "Na の気体"), (107.5+121.3, "Cl の原子"), (107.5+121.3+495.85, "電子を剥がす"), (107.5+121.3+495.85-348.58, "電子を渡す"), (-411.1, "結晶")]
+    out = [r"\draw[->] (0,%.2f) -- (0,%.2f) node[above] {エネルギー};" % (-450*k, 790*k)]
+    w = 1.62
+    for i, (e, l) in enumerate(steps):
+        x = 0.5 + i * 2.1
+        out.append(r"\draw[%svery thick] (%.2f,%.2f) -- (%.2f,%.2f);" % ("ai," if i == 5 else "", x, e*k, x + w, e*k))
+        up = i in (0, 1, 2, 3, 4)
+        out.append(r"\node[%s] at (%.2f,%.2f) {%s};" % ("below" if i in (0, 1, 2, 5) else ("above" if i == 3 else "below"), x + w/2, e*k, l))
+        if i:
+            p = steps[i-1][0]
+            xx = x - 0.24
+            out.append(r"\draw[%s->] (%.2f,%.2f) -- (%.2f,%.2f);" % ("" if e > p else "ai,thick,", xx, p*k, xx, e*k))
+            d = e - p
+            yy = (p + e)/2*k
+            out.append(r"\node[anchor=%s] at (%.2f,%.2f) {$%s%d$};" % ("west" if i in (4, ) else "east", xx + (0.08 if i == 4 else -0.05), yy + (0.12 if i in (1, 2) else 0), "+" if d > 0 else "-", round(abs(d))))
+    out.append(r"\draw[dashed] (%.2f,0) -- (12.8,0);" % (0.5 + w))
+    out.append(r"\draw[<->] (12.8,0) -- (12.8,%.2f);" % (-411.1*k))
+    out.append(r"\node[anchor=west] at (12.85,%.2f) {$-411$};" % (-205*k))
+    return out
+
+def graphene():
+    out, seen = [], set()
+    a = 0.75
+    for i in range(4):
+        for j in range(3):
+            cx = 0.9 + i * a * math.sqrt(3) + (j % 2) * a * math.sqrt(3) / 2
+            cy = 0.9 + j * 1.5 * a
+            p = [(round(cx + a*math.cos(math.radians(30+60*k)), 2), round(cy + a*math.sin(math.radians(30+60*k)), 2)) for k in range(6)]
+            for k in range(6):
+                e = tuple(sorted((p[k], p[(k+1) % 6])))
+                key = tuple((round(u*10), round(v*10)) for u, v in e)
+                if key not in seen:
+                    seen.add(key)
+                    out.append(r"\draw[ai,very thick] (%.2f,%.2f) -- (%.2f,%.2f);" % (e[0] + e[1]))
+    pts = {}
+    for l in out:
+        q = re.findall(r"\(([\d.]+),([\d.]+)\)", l)
+        for x, y in q: pts[(round(float(x)*10), round(float(y)*10))] = (float(x), float(y))
+    out += [r"\filldraw[fill=ink-light,draw=ink] (%.2f,%.2f) circle (0.14);" % v for v in pts.values()]
+    return out
+
+def packing():
+    out = []
+    r = 0.7; h = r * math.sqrt(3)
+    for j in range(4):
+        for i in range(6):
+            out.append(r"\filldraw[fill=paper,draw=ink-mid] (%.2f,%.2f) circle (%.2f);" % (i*2*r + (j % 2)*r, j*h, r))
+    for j, i in ((0, 1), (0, 2), (1, 1), (1, 2)):
+        x = i*2*r + (j % 2)*r + r; y = j*h + h/3
+        out.append(r"\filldraw[fill=ai-light,draw=ai,fill opacity=0.75] (%.2f,%.2f) circle (%.2f);" % (x, y, r))
+    # hollow of the second layer above a ball of the first, and above a hollow of the first
+    out.append(r"\node at (%.2f,%.2f) {甲};" % (4*r + r - 0*r, h))
+    out.append(r"\node at (%.2f,%.2f) {乙};" % (4*r, h/3*2 - 0.0))
+    out.append(r"\filldraw[fill=paper,draw=ink-mid] (10.6,2.4) circle (0.3);")
+    out.append(r"\filldraw[fill=ai-light,draw=ai] (10.6,1.4) circle (0.3);")
+    out.append(r"\node[anchor=west] at (11.0,2.4) {一段め};")
+    out.append(r"\node[anchor=west] at (11.0,1.4) {二段め};")
+    return out
+
+def ice():
+    out = []
+    a = 1.5
+    verts, edges = {}, set()
+    for i in range(3):
+        for j in range(2):
+            cx = i * a * math.sqrt(3) + (j % 2) * a * math.sqrt(3) / 2
+            cy = j * 1.5 * a
+            p = [(cx + a*math.cos(math.radians(30+60*k)), cy + a*math.sin(math.radians(30+60*k))) for k in range(6)]
+            ks = [(round(x*5), round(y*5)) for x, y in p]
+            for k in range(6):
+                verts[ks[k]] = p[k]; edges.add(tuple(sorted((ks[k], ks[(k+1) % 6]))))
+    give = {v: 0 for v in verts}
+    for u, v in sorted(edges):
+        d = (u, v) if give[u] <= give[v] else (v, u)
+        if give[d[0]] >= 2: d = d[::-1]
+        give[d[0]] += 1
+        (x1, y1), (x2, y2) = verts[d[0]], verts[d[1]]
+        hx, hy = x1 + (x2-x1)*0.36, y1 + (y2-y1)*0.36
+        out.append(r"\draw[very thick] (%.2f,%.2f) -- (%.2f,%.2f);" % (x1, y1, hx, hy))
+        out.append(r"\draw[ai,dashed,thick] (%.2f,%.2f) -- (%.2f,%.2f);" % (hx, hy, x2, y2))
+        out.append(r"\filldraw[fill=paper,draw=ink] (%.2f,%.2f) circle (0.15);" % (hx, hy))
+    out += [r"\filldraw[fill=ai-light,draw=ink] (%.2f,%.2f) circle (0.27);" % v for v in verts.values()]
+    return out
+
+def hydrophobic():
+    out = []
+    def ring(cx, cy, R, n, skip=None):
+        for i in range(n):
+            t = 2*math.pi*i/n
+            out.append(r"\filldraw[fill=ink-light,draw=ink] (%.2f,%.2f) circle (0.17);" % (cx + R*math.cos(t), cy + R*math.sin(t)))
+    for cx, cy in ((1.3, 2.6), (3.9, 0.9)):
+        out.append(r"\filldraw[fill=ai-mid,draw=ink] (%.2f,%.2f) circle (0.8);" % (cx, cy))
+        ring(cx, cy, 1.05, 16)
+    a, b = (9.2, 1.75), (10.75, 1.75)
+    for c in (a, b): out.append(r"\filldraw[fill=ai-mid,draw=ink] (%.2f,%.2f) circle (0.8);" % c)
+    n = 0
+    for c, o in ((a, b), (b, a)):
+        for i in range(16):
+            t = 2*math.pi*(i+0.5)/16
+            x, y = c[0] + 1.05*math.cos(t), c[1] + 1.05*math.sin(t)
+            if math.hypot(x-o[0], y-o[1]) > 1.02:
+                out.append(r"\filldraw[fill=ink-light,draw=ink] (%.2f,%.2f) circle (0.17);" % (x, y)); n += 1
+    rnd = random.Random(5)
+    free = []
+    while len(free) < 32 - n:
+        x, y = rnd.uniform(7.4, 12.8), rnd.uniform(-0.2, 3.8)
+        if all(math.hypot(x-c[0], y-c[1]) > 1.45 for c in (a, b)) and all(math.hypot(x-u, y-v) > .45 for u, v in free): free.append((x, y))
+    out += [r"\filldraw[fill=paper,draw=ink] (%.2f,%.2f) circle (0.17);" % p for p in free]
+    out.append(r"\draw[very thick,->] (5.6,1.75) -- (6.9,1.75);")
+    return out
+
+def micelle():
+    out = []
+    def lip(x, y, ang, L=0.95):
+        t = math.radians(ang); dx, dy = math.cos(t), math.sin(t)
+        nx, ny = -dy, dx
+        pts = [(x + dx*(0.12 + L*k/6) + nx*0.05*(-1)**k, y + dy*(0.12 + L*k/6) + ny*0.05*(-1)**k) for k in range(7)]
+        out.append(poly(pts, "ai,thick"))
+        out.append(r"\filldraw[fill=ai-pale,draw=ink] (%.2f,%.2f) circle (0.15);" % (x, y))
+    out.append(r"\fill[ink-pale] (0,0) rectangle (3.6,1.7);")
+    for i in range(9): lip(0.25 + 0.39*i, 1.7, 90)
+    for i in range(18):
+        a = 20*i; lip(6.3 + 1.4*math.cos(math.radians(a)), 1.5 + 1.4*math.sin(math.radians(a)), a + 180, 0.9)
+    for i in range(10):
+        lip(9.4 + 0.38*i, 2.65, 270, 0.92); lip(9.4 + 0.38*i, 0.35, 90, 0.92)
+    out.append(r"\node at (1.8,-0.6) {水面};"); out.append(r"\node at (6.3,-0.6) {ミセル};"); out.append(r"\node at (11.1,-0.6) {二重の膜};")
+    return out
+
+MACROS = {"HABER": haber, "GRAPHENE": graphene, "PACKING": packing, "ICE": ice, "HYDROPHOBIC": hydrophobic, "MICELLE": micelle, "ENEG": eneg, "ARMS": arms, "ISOMERS": isomers, "LEWISSET": lewisset, "OZONE": ozone, "BENZENE": benzene, "BOXES": boxes, "CORE": core, "BROWN": brown, "CARBON": carbon, "LOBES": lobes, "IONIZATION": ionization, "BLOCKS": blocks}
 
 if __name__ == "__main__":
     for path in sys.argv[1:]:
         t = open(path, encoding="utf-8").read()
-        t = re.sub(r"^([A-Z]{4,})$", lambda m: "\n".join(MACROS[m[1]]()) if m[1] in MACROS else m[0], t, flags=re.M)
+        t = re.sub(r"^([A-Z]{3,})$", lambda m: "\n".join(MACROS[m[1]]()) if m[1] in MACROS else m[0], t, flags=re.M)
         open(path, "w", encoding="utf-8").write(t)
