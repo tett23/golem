@@ -55,7 +55,7 @@ paginateTests =
     [ testCase "root ADR 0482 I3: a code caption footnote is retained by fixed grid pagination" $ do
         let geometry = CodeGeometry 10 16 10 10 0
             ident = NoteId (mkSpan (FileId 0) 0 0) 0
-            pages = paginate 1 4 [FCode geometry 1 1 False [LineBox 0 [NoteBody ident 1] [] [] 0]]
+            pages = paginate 1 4 [FCode geometry 1 1 defaultKeep False [LineBox 0 [NoteBody ident 1] [] [] 0]]
         concatMap poFootnotes pages @?= [(ident, 0, 1)],
       testCase "L2 (Golem ADR 0312): heading pitches round within half a sp and ties to even" $
         forM_ headingRoundingCases $ \(fontSize, bodyPitch, headingSize, linesCount, minimumLines) -> do
@@ -344,21 +344,21 @@ keepWithNextTests =
       -- 3 free: heading 1 + header 1 + first row 2 = 4 > 3
       let ps = paginate 1 6 [FParagraph defaultKeep (lines' 0 3), heading 20, FTable 100 0 (lines' 30 1) [lines' 40 2] [] False]
       contents ps @?= [[SLine 0, SLine 1, SLine 2], [SHeading 20 1, SLine 30, SLine 40, SLine 41]],
-    testCase "a heading before a code block keeps the grid lines of its first row with padding" $ do
-      -- 2 free: heading 1 + one row with padding 2 = 3 > 2; three rows take 4 lines
-      let ps = paginate 1 5 [FParagraph defaultKeep (lines' 0 3), heading 20, FCode paddedCode 0 1 False (lines' 30 3)]
+    testCase "a heading before a code block keeps the grid lines of its first part with padding" $ do
+      -- 2 free: heading 1 + three rows, never broken (root ADR 0811), with padding 4 = 5 > 2
+      let ps = paginate 1 5 [FParagraph defaultKeep (lines' 0 3), heading 20, FCode paddedCode 0 1 defaultKeep False (lines' 30 3)]
       contents ps @?= [[SLine 0, SLine 1, SLine 2], [SHeading 20 1, SCode 30 3 4]],
-    testCase "a heading stays when the first row of the code block after it fits; the rest goes on" $ do
-      -- 3 free: heading 1 + one row 2 = 3; the other two rows take 3 lines on page 2
-      let ps = paginate 1 6 [FParagraph defaultKeep (lines' 0 3), heading 20, FCode paddedCode 0 1 False (lines' 30 3)]
-      contents ps @?= [[SLine 0, SLine 1, SLine 2, SHeading 20 1, SCode 30 1 2], [SCode 31 2 3]],
+    testCase "a heading stays when the first two rows of the code block after it fit; the rest goes on" $ do
+      -- 4 free: heading 1 + two rows 3 = 4; the other two rows take 3 lines on page 2
+      let ps = paginate 1 7 [FParagraph defaultKeep (lines' 0 3), heading 20, FCode paddedCode 0 1 defaultKeep False (lines' 30 4)]
+      contents ps @?= [[SLine 0, SLine 1, SLine 2, SHeading 20 1, SCode 30 2 3], [SCode 32 2 3]],
     testCase "a heading before a heading of two grid lines counts that span" $ do
       -- 2 free: heading 1 + the next heading's span 2 = 3 > 2
       let ps = paginate 1 5 [FParagraph defaultKeep (lines' 0 3), heading 20, FHeading 3 False 2 (lines' 25 1), FParagraph defaultKeep (lines' 30 2)]
       contents ps @?= [[SLine 0, SLine 1, SLine 2], [SHeading 20 1, SHeading 25 1, SLine 30, SLine 31]],
     testCase "a definition term before a code block keeps its first row" $ do
       -- 2 free: term 1 + one row 2 = 3 > 2
-      let ps = paginate 1 5 [FParagraph defaultKeep (lines' 0 3), FDefTerm (lines' 20 1), FCode paddedCode 0 1 False (lines' 30 1)]
+      let ps = paginate 1 5 [FParagraph defaultKeep (lines' 0 3), FDefTerm (lines' 20 1), FCode paddedCode 0 1 defaultKeep False (lines' 30 1)]
       contents ps @?= [[SLine 0, SLine 1, SLine 2], [SLine 20, SCode 30 1 2]]
   ]
 
@@ -1656,7 +1656,7 @@ waitingFigureTests =
               FBreak BreakColumn,
               FSection (OfParagraph mk) BreakPage,
               FKeepNext mk 2,
-              FCode paddedCode 0 1 False ls,
+              FCode paddedCode 0 1 defaultKeep False ls,
               ruled Nothing Nothing ls,
               FBoxed 1 0 0 [FFigure 41 1 [] []],
               FSwitchColumns (ColumnSet 2 0 0 0),
@@ -2191,7 +2191,7 @@ extraPaginationFlow used kinds =
         let side = RuleSide 0 0 1 False Nothing
          in ([FRuled base (Just side) Nothing False (RuleGrid 10 8) 0 (RuledLines defaultKeep (lines' base n))], [base .. base + n - 1], [], [])
       ExtraCode n ->
-        ([FCode (CodeGeometry 1 1 1 1 0) 0 1 True (lines' base n) | n > 0], [base .. base + n - 1], [], [])
+        ([FCode (CodeGeometry 1 1 1 1 0) 0 1 defaultKeep True (lines' base n) | n > 0], [base .. base + n - 1], [], [])
       ExtraColumns n ->
         ([FSwitchColumns (ColumnSet n 0 0 0), FParagraph defaultKeep (lines' base 1), FRestoreColumns], [base], [], [])
       ExtraBreak kind -> ([FBreak kind], [], [], [])
@@ -2307,7 +2307,7 @@ boundaryTableTests =
       FHeading _ _ _ ls -> take 1 ls
       FBoxed _ _ _ body -> concatMap kindLines' body
       FTable _ _ h rows capt below -> if below then h <> concat rows <> capt else capt <> h <> concat rows
-      FCode _ _ _ _ ls -> ls
+      FCode _ _ _ _ _ ls -> ls
       FRuled {frBody = RuledLines _ ls} -> ls
       FRuled {frBody = RuledHeading _ _ ls} -> take 1 ls
       FStanza _ vs -> concat vs
@@ -2340,7 +2340,7 @@ boundaryTableTests =
     table k sp h rows c below =
       let base = 10 * k
        in FTable base sp (lines' base h) (zipWith lines' (scanl (+) (base + h) rows) rows) (lines' (base + h + sum rows) c) below
-    code g c f cont k n = FCode (CodeGeometry 10 10 10 10 (if g == (0 :: Int) then 0 else 5)) c f cont (lines' (10 * k) n)
+    code g c f cont k n = FCode (CodeGeometry 10 10 10 10 (if g == (0 :: Int) then 0 else 5)) c f (Keep (f + 1) 2 False) cont (lines' (10 * k) n)
     ruledK k b a j body =
       let rule = RuleSide 0 0 12 False Nothing
        in FRuled (100 + k) (rule <$ guard b) (rule <$ guard a) j (RuleGrid 10 8) 0 $ case body of
@@ -2617,7 +2617,7 @@ continuedBoxNoteTests =
         assertBool ("I1 " <> what) (nid 500 `notElem` dropWhile (/= nid 510) order)
         assertEqual ("I4 " <> what) [0, 10] [i | p <- ps, (_, SLine i) <- poSlots p],
     testCase "root ADR 0444 I1: a box whose last part is a code row and no text line: the rest of note 500 comes before note 520" $ do
-      let ps = lineLessEnd (FCode plainCode 0 1 False (lines' 10 1))
+      let ps = lineLessEnd (FCode plainCode 0 1 defaultKeep False (lines' 10 1))
       notesIn ps @?= [(1, nid 500, 0, 1), (2, nid 500, 1, 2), (3, nid 520, 0, 1)]
       contents ps @?= [[SLine 0], [SCode 10 1 1], [SLine 20, SLine 30, SLine 31]],
     testCase "root ADR 0444 I1: a box whose last part is a wrapped figure without side lines: the rest of note 500 comes before note 520" $ do
@@ -2654,7 +2654,7 @@ continuedBoxNoteTests =
         <> [FParagraph defaultKeep (lines' 30 more) | more > 0]
     -- a code row, two code rows, a wrapped figure without side lines, or a text line
     lastOf = \case
-      0 -> FCode plainCode 0 1 False (lines' 10 1)
-      1 -> FCode plainCode 0 1 False (lines' 10 2)
+      0 -> FCode plainCode 0 1 defaultKeep False (lines' 10 1)
+      1 -> FCode plainCode 0 1 defaultKeep False (lines' 10 2)
       2 -> FWrapped 1 1 [] [] []
       _ -> FParagraph defaultKeep (lines' 10 1)

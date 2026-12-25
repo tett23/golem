@@ -301,18 +301,18 @@ physicalPaginateTests =
         let geometry = codeGeometry 10 16 10 0
             cfg = settings {physicalCapacity = 64, physicalMaxCapacity = 64, physicalSeparator = 16}
         forM_ [1, 3] $ \count -> do
-          pages <- either (assertFailure . show) pure (paginatePhysical cfg [FCode geometry 16 1 False [(line 0) {lbNotes = [NoteBody (NoteId span0 0) count]}]])
+          pages <- either (assertFailure . show) pure (paginatePhysical cfg [FCode geometry 16 1 defaultKeep False [(line 0) {lbNotes = [NoteBody (NoteId span0 0) count]}]])
           sum [n | page <- pages, (_, _, n) <- poFootnotes page] @?= count
           [(ident, first, n) | page <- take 1 pages, (ident, first, n) <- poFootnotes page] @?= [(NoteId span0 0, 0, 1)]
           [slot | page <- pages, (_, slot) <- poSlots page] @?= [SCode 0 1 1],
       testCase "root ADR 0482 I4: an empty column too short for code caption first row separator and one note line fails" $ do
         let geometry = codeGeometry 10 16 10 0
             cfg = settings {physicalCapacity = 48, physicalMaxCapacity = 48, physicalSeparator = 16}
-        paginatePhysical cfg [FCode geometry 16 1 False [noteLine 0]] @?= Left (PhysicalFootnoteTooTall (NoteId span0 0)),
+        paginatePhysical cfg [FCode geometry 16 1 defaultKeep False [noteLine 0]] @?= Left (PhysicalFootnoteTooTall (NoteId span0 0)),
       testCase "root ADR 0397 I8: a code block splits by rows" $
         let geometry = codeGeometry 10 16 10 0
-         in slots (paginatePhysical settings [FCode geometry 0 1 False [line 0, line 1, line 2]])
-              @?= Right [[(0, SCode 0 2 2)], [(0, SCode 2 1 1)]],
+         in slots (paginatePhysical settings [FCode geometry 0 1 defaultKeep False [line 0, line 1, line 2, line 3]])
+              @?= Right [[(0, SCode 0 2 2)], [(0, SCode 2 2 2)]],
       testCase "root ADR 0397 I8: no-break keeps the preceding paragraph with the next" $
         slots (paginatePhysical settings [FParagraph defaultKeep [line 0], FParagraph defaultKeep [line 1], FNoBreak span0, FParagraph defaultKeep [line 2]])
           @?= Right [[(0, SLine 0)], [(0, SLine 1), (16, SLine 2)]],
@@ -412,7 +412,7 @@ physicalPaginateTests =
           @?= Right [[(0, SLine 99)], [(0, SLine 0), (16, SLine 1), (32, SLine 2)]],
       testCase "root ADR 0397 I8: keep-with-next reserves code caption and minimum initial rows" $
         let geometry = codeGeometry 10 16 10 0
-         in slots (paginatePhysical settings {physicalCapacity = 64, physicalMaxCapacity = 64} [FParagraph (Keep 1 1 False) [line 99], FParagraph (Keep 1 1 False) [line 0], FKeepNext span0 1, FCode geometry 16 2 False [line 1, line 2]])
+         in slots (paginatePhysical settings {physicalCapacity = 64, physicalMaxCapacity = 64} [FParagraph (Keep 1 1 False) [line 99], FParagraph (Keep 1 1 False) [line 0], FKeepNext span0 1, FCode geometry 16 2 (Keep 3 2 False) False [line 1, line 2]])
               @?= Right [[(0, SLine 99)], [(0, SLine 0), (16, SCode 1 2 2)]],
       testCase "root ADR 0397 I8 I9: table header notes reserve the first body row" $ do
         let result = paginatePhysical settings {physicalCapacity = 64, physicalMaxCapacity = 64, physicalSeparator = 10} [FTable 10 0 [longNoteLine 0] [[line 1]] [] False]
@@ -552,7 +552,7 @@ physicalPaginateTests =
           @?= Left (PhysicalTableCaptionTooTall 10),
       testCase "root ADR 0397 I8, I13: a code block minimum part must fit" $
         let geometry = codeGeometry 10 16 10 16
-         in paginatePhysical settings [FCode geometry 0 1 False [line 0]]
+         in paginatePhysical settings [FCode geometry 0 1 defaultKeep False [line 0]]
               @?= Left (PhysicalCodeTooTall 0),
       testCase "root ADR 0397 I8: a section column start in an empty column stays there" $
         fmap (map poNumber) (paginatePhysical settings [FSection (OfParagraph span0) BreakColumn, FParagraph defaultKeep [line 0]])
@@ -621,7 +621,7 @@ physicalPaginateTests =
           @?= Right [[(0, SWrapped 10)], [(0, SLine 0)]],
       testCase "root ADR 0397 I8: code starts after a physical boundary space" $
         let geometry = codeGeometry 10 16 10 0
-         in slots (paginatePhysical settings {physicalCapacity = 70, physicalMaxCapacity = 70} [FParagraph defaultKeep [line 0], FSpace 3, FCode geometry 0 1 False [line 1]])
+         in slots (paginatePhysical settings {physicalCapacity = 70, physicalMaxCapacity = 70} [FParagraph defaultKeep [line 0], FSpace 3, FCode geometry 0 1 defaultKeep False [line 1]])
               @?= Right [[(0, SLine 0), (19, SCode 1 1 1)]],
       testCase "root ADR 0397 I13: every table row must fit with its repeated header" $
         paginatePhysical settings [FTable 10 0 [line 0] [[line 1], [line 2, line 3, line 4]] [] False]
@@ -634,7 +634,7 @@ physicalPaginateTests =
           @?= Right [(2, [(0, SLine 0), (16, SLine 1)])],
       testCase "root ADR 0397 I13: a code minimum skips an empty shortened column" $
         let geometry = codeGeometry 10 16 10 0
-         in fmap (map (\page -> (poNumber page, poSlots page))) (paginatePhysical settings [FAdjustLines span0 (-1), FCode geometry 0 2 False [line 0, line 1]])
+         in fmap (map (\page -> (poNumber page, poSlots page))) (paginatePhysical settings [FAdjustLines span0 (-1), FCode geometry 0 2 (Keep 3 2 False) False [line 0, line 1]])
               @?= Right [(2, [(0, SCode 0 2 2)])],
       testCase "root ADR 0397 I9: keep-with-next counts the next line and its note" $
         slots (paginatePhysical settings {physicalCapacity = 70, physicalMaxCapacity = 70, physicalSeparator = 10} [FParagraph defaultKeep [line 0], FParagraph defaultKeep [line 1], FKeepNext span0 1, FParagraph defaultKeep [noteLine 2]])
@@ -970,8 +970,8 @@ continuedLineLessBoxTests =
         <> [FParagraph defaultKeep (map line [30 .. 30 + more - 1]) | more > 0]
     -- a code row, two code rows, a wrapped figure without side lines, or a text line
     lastOf = \case
-      0 -> FCode geometry 0 1 False [line 10]
-      1 -> FCode geometry 0 1 False [line 10, line 11]
+      0 -> FCode geometry 0 1 defaultKeep False [line 10]
+      1 -> FCode geometry 0 1 defaultKeep False [line 10, line 11]
       2 -> FWrapped 1 10 [] [] []
       _ -> FParagraph defaultKeep [line 10]
 
