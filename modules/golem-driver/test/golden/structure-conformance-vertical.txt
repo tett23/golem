@@ -10,37 +10,37 @@ Document /Layout /WritingMode /TbRl
     TOCI
       Reference
         Link
-          "一　箇条書き三"
+          "一　箇条書き二"
           OBJR 1
     TOCI
       Reference
         Link
-          "1.1.1　定義リスト四"
+          "1.1.1　定義リスト三"
           OBJR 1
     TOCI
       Reference
         Link
-          "第二章　表とコード五"
+          "第二章　表とコード四"
           OBJR 1
     TOCI
       Reference
         Link
-          "一　表五"
+          "一　表四"
           OBJR 1
     TOCI
       Reference
         Link
-          "二　コード八"
+          "二　コード七"
           OBJR 1
     TOCI
       Reference
         Link
-          "索引十"
+          "索引八"
           OBJR 1
     TOCI
       Reference
         Link
-          "参考文献十一"
+          "参考文献九"
           OBJR 1
   H1
     "第一章　見出しと段落"
@@ -166,7 +166,7 @@ Document /Layout /WritingMode /TbRl
     "の"
     Reference
       Link
-        "六"
+        "五"
         OBJR 1
     "ページと、"
     Reference
@@ -354,10 +354,10 @@ Document /Layout /WritingMode /TbRl
     "。"
   P
     "行の中に図の矢印"
-    Figure Alt="右向きの矢印" /Layout /BBox [242.1956 354.7862 247.3956 369.2126]
+    Figure Alt="右向きの矢印" /Layout /BBox [171.3295 354.7862 176.5295 369.2126]
       ""
     "と四角"
-    Figure Alt="字の入った四角" /Layout /BBox [239.3197 314.1185 250.2236 325.0225]
+    Figure Alt="字の入った四角" /Layout /BBox [168.4535 314.1185 179.3574 325.0225]
       "字"
     "を置く。"
   P
