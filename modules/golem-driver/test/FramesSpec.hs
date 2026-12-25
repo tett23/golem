@@ -217,8 +217,16 @@ framesTests =
       pagesOfFrame "quote" pl @?= [1],
     testCase "root ADR 0438 I1: a @frame after a figure after a paragraph goes on the page of the last line of the paragraph" $ do
       img <- tinyImage
-      (_, pl) <- layoutOk (figStyle (framesStyle twoFrames [])) (fillers 30 <> "@figure images/tiny.jpg alt=\"t\"\n  図。\n\n@frame quote\n  引用。\n\n" <> fillers 3) img
-      pagesOfFrame "quote" pl @?= [1],
+      let manuscript = fillers 30 <> "@figure images/tiny.jpg alt=\"t\"\n  図。\n\n@frame quote\n  引用。\n\n" <> fillers 3
+          frameStyle = figStyle (framesStyle twoFrames [])
+          -- the pages of the lines of the 30 paragraphs before the figure
+          before pl = take 30 [p | (p, _, _, _) <- bodyLines pl]
+      -- the page is full before the figure: the figure goes on the next page, the frame stays
+      (_, full) <- layoutOk (frameStyle <> "\n[composition]\npage-breaking = \"greedy\"\n") manuscript img
+      (last (before full), pagesOfFrame "quote" full) @?= (1, [1])
+      -- the last paragraph goes on with the figure, one empty line costing less than a figure sent on (root ADR 0655)
+      (_, pl) <- layoutOk frameStyle manuscript img
+      (last (before pl), pagesOfFrame "quote" pl) @?= (2, [2]),
     testCase "root ADR 0438 I1: two @frame in a row both go on the page of the paragraph before them" $ do
       (_, pl) <- layoutOk (framesStyle twoFrames []) (fillers 30 <> "@frame quote\n  引用。\n\n@frame note\n  注記。\n\n" <> fillers 3) []
       (pagesOfFrame "quote" pl, pagesOfFrame "note" pl) @?= ([1], [1]),
