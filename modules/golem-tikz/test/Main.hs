@@ -260,5 +260,70 @@ main =
           codes "\\begin{tikzcd} A \\ar[r, from=NoSuch] & B \\end{tikzcd}" @?= ["G08812"]
           codes "\\begin{tikzcd} A \\ar[from=NoSuch] & B \\end{tikzcd}" @?= ["G08817"]
           codes "\\begin{tikzcd} A \\ar[r, \"\"{name=U}] \\ar[r, \"\"{name=U}] & B \\end{tikzcd}" @?= ["G08822"]
-          codes "\\begin{tikzcd} A \\ar[r, \"\"{name=rlud}] & B \\end{tikzcd}" @?= ["G08810"]
+          codes "\\begin{tikzcd} A \\ar[r, \"\"{name=rlud}] & B \\end{tikzcd}" @?= ["G08810"],
+        testCase "root ADR 0642: a tick says its own number" $ do
+          ticks "xmin=0, xmax=0.01, ymin=0, ymax=1" @?= ["0", "0.002", "0.004", "0.006", "0.008", "0.01", "0", "0.2", "0.4", "0.6", "0.8", "1"]
+          ticks "xmin=-0.0005, xmax=0.0005, ymin=0, ymax=40" @?= ["-0.0004", "-0.0002", "0", "0.0002", "0.0004", "0", "10", "20", "30", "40"]
+          ticks "xmin=0, xmax=1000, ymin=0, ymax=1, xtick={0,500,1000}, ytick={0,0.25,1}" @?= ["0", "500", "1000", "0", "0.25", "1"],
+        testCase "root ADR 0642 I2: a key that is not drawn is an error" $ do
+          let one src = (src, codes src) @?= (src, ["G08812"])
+          mapM_
+            one
+            [ "\\draw[" <> k <> "] (0,0) -- (1,0);"
+            | k <- ["top color=red", "ball color=red", "shade", "shading=axis", "tension=1", "relative", "aspect=2", "allow upside down", "decorate", "decorate, decoration=coil", "decorate, decoration={brace, foo=1}", "preaction={fill=red}"]
+            ]
+          mapM_
+            one
+            [ "\\begin{axis}[" <> k <> "]\\addplot {x};\\end{axis}"
+            | k <- ["legend style={draw=none}", "tick align=outside", "minor tick num=1", "nosuchkey", "grid=minor", "legend pos=south", "axis lines=right", "enlargelimits=0.2", "clip=maybe"]
+            ]
+          mapM_ one ["\\begin{axis}\\addplot[" <> k <> "] {x};\\end{axis}" | k <- ["mark=triangle*", "mark options={red}", "restrict x to domain=0:1"]]
+          codes "\\begin{axis}[samples=1]\\addplot {x};\\end{axis}" @?= ["G08821"]
+          codes "\\begin{axis}[width=1/0]\\addplot {x};\\end{axis}" @?= ["G08816"]
+          codes "\\pgfplotsset{compat=1.18}\n\\usepgfplotslibrary{polar}\n\\draw (0,0) -- (1,0);" @?= ["G08811", "G08811"],
+        testCase "root ADR 0642: decorations that are drawn, and a grid of one direction" $ do
+          codes "\\draw[decorate, decoration={brace, mirror, amplitude=4pt, raise=2pt}] (0,0) -- (3,0);" @?= []
+          codes "\\draw[decorate, decoration={snake, segment length=3mm}] (0,0) -- (3,0);" @?= []
+          let lines' o = either (const 0) (\f -> length [() | PathItem _ <- tfItems f]) (compile ("\\begin{axis}[xmin=0, xmax=1, ymin=0, ymax=1, xtick={0,1}, ytick={0,0.5,1}" <> o <> "]\\end{axis}"))
+          lines' ", xmajorgrids" - lines' "" @?= 2
+          lines' ", ymajorgrids" - lines' "" @?= 3
+          lines' ", grid=major" - lines' "" @?= 5
+          lines' ", grid=none" - lines' "" @?= 0,
+        testCase "root ADR 0642: a line break before a closing brace ends no node" $ do
+          case compile "\\node {a\\\\}; \\node at (2,0) {b};" of
+            Right fig -> length [() | LabelItem _ <- tfItems fig] @?= 2
+            Left ds -> assertFailure ("unexpected diagnostics: " <> show ds),
+        testCase "root ADR 0642: an error is on the line of its statement" $ do
+          let at src = either (map (\d -> (tdCode d, line src (tdSpan d)))) (const []) (compile src)
+              line src (SrcSpan _ from _) = 1 + T.count "\n" (T.take from src)
+          at "\\draw (0,0) -- (1,0);\n% a comment\n  \\foo;\n\\draw (0,0) % more\n  -- (1,0);\n\\draw[bad] (0,0);" @?= [("G08811", 3), ("G08812", 6)]
+          at "\\draw (0,0) -- (1,0);\n\\begin{scope}\n\\draw (0,0) -- (1,0);\n\\foo;\n\\end{scope}\n\\bar;" @?= [("G08811", 4), ("G08811", 6)]
+          at "\n\n\\begin{axis}[nosuchkey]\n\\end{axis}\n\n" @?= [("G08812", 3)],
+        testCase "root ADR 0642 I2: a key written once in a loop is one error" $ do
+          codes "\\foreach \\x in {1,2,3} { \\draw[bad=\\x] (0,0) -- (\\x,0); }" @?= ["G08812"]
+          codes "\\foreach \\x in {1,2,3} { \\foreach \\y in {1,2} { \\foo; } \\draw[bad] (0,0); }" @?= ["G08811", "G08812"]
+          codes "\\foreach \\x in {1,2,3} { \\draw (0,0) -- (\\x,0); } \\foo;" @?= ["G08811"],
+        testCase "root ADR 0642 I1: a pin is a label joined to its node by a line" $ do
+          case (compile "\\node[draw, pin=above:{far}] {a};", compile "\\node[draw, label=above:{far}] {a};") of
+            (Right pinned, Right labelled) -> do
+              [tlContent l | LabelItem l <- tfItems pinned] @?= [[Literal "a"], [Literal "far"]]
+              count pinned - count labelled @?= 1
+              assertBool "further away than a label" (abs (tfHeight pinned - tfHeight labelled - 12.9) < 1e-6)
+            other -> assertFailure (show other)
+          codes "\\node[pin={[red]north east:{far}}, pin distance=1cm, pin edge={thick}] {a};" @?= []
+          codes "\\node[pin=nowhere:{far}] {a};" @?= ["G08812"],
+        testCase "root ADR 0642 I1: a plot after -- goes on from the current point" $ do
+          case compile "\\draw (0,0) -- plot coordinates {(1,1) (2,0)};" of
+            Right fig -> case [tpShape p | PathItem p <- tfItems fig] of
+              [[Move _, Line _, Line _]] -> pure ()
+              other -> assertFailure (show other)
+            Left ds -> assertFailure ("unexpected diagnostics: " <> show ds)
+          case compile "\\draw (0,0) plot coordinates {(1,1) (2,0)};" of
+            Right fig -> length [() | PathItem p <- tfItems fig, Move _ <- tpShape p] @?= 2
+            Left ds -> assertFailure ("unexpected diagnostics: " <> show ds)
       ]
+  where
+    count f = length [() | PathItem _ <- tfItems f]
+    ticks o = case compile ("\\begin{axis}[" <> o <> "]\\end{axis}") of
+      Right fig -> [t | LabelItem l <- tfItems fig, Formula t <- tlContent l]
+      Left ds -> map tdCode ds
