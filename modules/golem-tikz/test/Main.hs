@@ -504,7 +504,7 @@ main =
           -- of the size of the figure, not of font=
           sizes "\\node[font=\\small] {a{\\Large b}};" @?= [[(0.9, Literal "a"), (1.44, Literal "b")]]
           sizes "\\node {\\Large A\\\\B};" @?= [[(1.44, Literal "A")], [(1.44, Literal "B")]]
-          map (concatMap (map fst)) [sizes ("\\node {\\" <> n <> " A};") | n <- ["tiny", "scriptsize", "footnotesize", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge"]] @?= map pure [0.5, 0.7, 0.8, 0.9, 1, 1.2, 1.44, 1.728, 2.074, 2.488],
+          [concatMap (map fst) (sizes ("\\node {\\" <> n <> " A};")) | n <- ["tiny", "scriptsize", "footnotesize", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge"]] @?= map pure [0.5, 0.7, 0.8, 0.9, 1, 1.2, 1.44, 1.728, 2.074, 2.488],
         testCase "root ADR 0804 I7: nothing that reaches the type leaves it as it was" $ do
           let plain = "\\node[draw] {A};"
           mapM_ (\k -> (k, compile ("\\node[draw, " <> k <> "] {A};")) @?= (k, compile plain)) ["rotate=0", "scale=1", "opacity=1", "text=black", "font=\\normalsize", "align=left"]

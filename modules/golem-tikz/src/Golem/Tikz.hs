@@ -1791,7 +1791,10 @@ placeNode env st frame base spec cur piece = do
   atP <- traverse (fmap fst . coordAt env st frame) (nsAt spec)
   let fs = teFontSize env
       isMath = oMatrixOf o == Just True
-      label = if nsCoordinate spec then LabelText [] [] else if isMath then formulaLabel (oFontScale o) (nsText spec) else readLabel (oFontScale o) (nsText spec)
+      label
+        | nsCoordinate spec = LabelText [] []
+        | isMath = formulaLabel (oFontScale o) (nsText spec)
+        | otherwise = readLabel (oFontScale o) (nsText spec)
       (nb, runs) = nodeText env (oAlign o) (oFontScale o) label
   unless (isBlankLabel label) (traverse_ (labelTransform "字のあるノード" ["shift", "xshift", "yshift", "rotate", "scale"] . fst) kvs)
   let shapeOf = if nsCoordinate spec then ShCoordinate else oShape o
@@ -2126,7 +2129,7 @@ matrixCmd env st rest0 = do
       -- the cells line up by their pictures' bounding boxes: their background paths, without the outer sep
       corners cell =
         let (NodeGeom (x, y) l r t b _ _, sep) = (clGeom cell, outerSep (clOpts cell))
-         in map (appM (turnOf cell (clGeom cell))) [(px, py) | px <- [x - (l - sep), x + (r - sep)], py <- [y - (b - sep), y + (t - sep)]]
+         in [appM (turnOf cell (clGeom cell)) (px, py) | px <- [x - (l - sep), x + (r - sep)], py <- [y - (b - sep), y + (t - sep)]]
       colL j = maximum (0 : [negate (minimum (map fst (corners cell))) | cell <- flat, clCol cell == j])
       colR j = maximum (0 : [maximum (map fst (corners cell)) | cell <- flat, clCol cell == j])
       rowT i = maximum (0 : [maximum (map snd (corners cell)) - clBase cell | cell <- flat, clRow cell == i])
