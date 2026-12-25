@@ -1,0 +1,13 @@
+condition	case	run	golem	instructions	cpu_s	load1
+A2	NotoSerifJP-Regular seacComponents	1	before	6512904521	1.666	
+A2	NotoSerifJP-Regular seacComponents	1	after	458026445	0.067	
+A2	NotoSerifJP-Regular seacComponents	2	before	6504461047	1.503	
+A2	NotoSerifJP-Regular seacComponents	2	after	454838541	0.056	
+A2	NotoSerifJP-Regular seacComponents	3	before	6518343076	1.586	
+A2	NotoSerifJP-Regular seacComponents	3	after	457155582	0.053	
+A3	kanikosen pdf -N1	1	before	44082817408	6.84	159.37
+A3	kanikosen pdf -N1	1	after	34600780795	4.27	158.57
+A3	kanikosen pdf -N1	2	before	44042042237	6.36	154.66
+A3	kanikosen pdf -N1	2	after	34614213000	4.25	153.25
+A3	kanikosen pdf -N1	3	before	44061981500	7.06	149.42
+A3	kanikosen pdf -N1	3	after	34414964676	4.50	147.33
