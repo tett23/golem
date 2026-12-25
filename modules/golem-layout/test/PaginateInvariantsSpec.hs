@@ -841,7 +841,7 @@ shrinkInput = shrinkWhile violates
 
 -- | The input with elements taken out as long as the predicate holds.
 shrinkWhile :: (Input -> Bool) -> Input -> Input
-shrinkWhile broken (Input c k es) = Input c k (shrinkList (broken . Input c k) es)
+shrinkWhile p (Input c k es) = Input c k (shrinkList (p . Input c k) es)
 
 -- | The keep options and the invariants but I4 and I5 an input of them breaks (docs/adr/0261).
 keepViolations :: Input -> [Violation]
@@ -933,7 +933,7 @@ exhaustiveTests =
       inElements (Input 3 1 (shrinkList (breaksWith4 . Input 3 1) [EPara 1, EFigure 3, EPara 2, EHeading])) @?= [EFigure 3, EHeading]
   ]
   where
-    violationsBy breaches input = [Violation (show (breachOf b)) (breachWhy b) | b <- breaches input]
+    violationsBy check input = [Violation (show (breachOf b)) (breachWhy b) | b <- check input]
 
 {- | A test of the inputs drawn one element past the depth (docs/adr/0208):
 its name, what it calls an input, the inputs drawn, their seed, and the
