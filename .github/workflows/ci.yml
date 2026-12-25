@@ -517,7 +517,9 @@ jobs:
       - name: Cache the cabal store
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cabal/store
+          # the same string as in the workflows that read it from
+          # haskell-actions/setup: actions/cache hashes it (root ADR 0816)
+          path: ${{ env.CABAL_DIR }}/store
           key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
           restore-keys: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-
       # a pull request restores its own newest dist-newstyle, saved by its
@@ -1119,7 +1121,9 @@ jobs:
       - name: Cache the cabal store
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cabal/store
+          # the same string as in the workflows that read it from
+          # haskell-actions/setup: actions/cache hashes it (root ADR 0816)
+          path: ${{ env.CABAL_DIR }}/store
           key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
           restore-keys: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-${{ env.GHC_VERSION }}-
       # a pull request restores its own newest dist-newstyle, saved by its

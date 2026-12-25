@@ -9770,6 +9770,37 @@ r816_i5() {
 run r816_i5 "$WORKFLOWS"
 expect "root ADR 0816 I5: the workflows read the GHC that ci.yml saves" 0
 
+# r816_store DIRECTORY: every cache of the cabal store has a path that is the
+# same string in the workflows that save and restore it: actions/cache hashes
+# the path as it is written, so ~/.cabal/store would never hit what
+# haskell-actions/setup names /home/runner/.cabal/store. CABAL_DIR is given in
+# a step before
+r816_store() {
+  : >"$R816/stores"
+  for r816_file in "$1"/*.yml; do
+    awk '
+      function flush() {
+        if (store) {
+          if (path != "${{ env.CABAL_DIR }}/store" && path != "${{ steps.setup.outputs.cabal-store }}") bad = "the path of the cabal store is " path
+          else if (path ~ /CABAL_DIR/ && !given) bad = "CABAL_DIR is not given before the cabal store"
+          else { print FILENAME ": " path; bad = "" }
+          if (bad != "") { sub(/.*\//, "", FILENAME); print FILENAME ": " bad >"/dev/stderr"; code = 1 }
+        }
+        store = 0; path = ""
+      }
+      /^  [a-z][a-z0-9-]*:$/ { flush(); given = 0 }
+      /^      - / { flush() }
+      /^ *#/ { next }
+      /run: echo "CABAL_DIR=[$]HOME\/\.cabal" >> "[$]GITHUB_ENV"/ { given = 1 }
+      /^          path: / { path = $0; sub(/^ *path: /, "", path) }
+      /^          key: cabal-store-/ { store = 1 }
+      END { flush(); exit code }' "$r816_file" >>"$R816/stores" || return 1
+  done
+  [ -s "$R816/stores" ] || { echo "no workflow caches the cabal store" >&2; return 1; }
+}
+run r816_store "$WORKFLOWS"
+expect "root ADR 0816: the caches of the cabal store have the same path" 0
+
 # r816_broken FILE SED: a copy of the workflows with FILE changed by SED
 r816_broken() {
   rm -rf "$R816/wf"
@@ -9787,6 +9818,12 @@ if [ "$CODE" = 1 ] && grep -qx 'a workflow reads another key of the slim GHC' "$
 r816_broken parser-fmt-proofs.yml 's/^  CABAL_VERSION: .*/  CABAL_VERSION: "3.18.1.0"/'
 run r816_i5 "$R816/wf"
 if [ "$CODE" = 1 ] && grep -qx 'CABAL_VERSION of parser-fmt-proofs.yml is not that of ci.yml' "$WORK/err"; then ok; else ng "root ADR 0816 I5: another CABAL_VERSION in parser-fmt-proofs.yml is found"; fi
+r816_broken enum.yml '/steps\.setup\.outputs\.cabal-store/s|path: .*|path: ~/.cabal/store|'
+run r816_store "$R816/wf"
+if [ "$CODE" = 1 ] && grep -qx 'enum.yml: the path of the cabal store is ~/.cabal/store' "$WORK/err"; then ok; else ng "root ADR 0816: another path of the cabal store is found"; fi
+r816_broken wasm-tests.yml '/run: echo "CABAL_DIR=/s/CABAL_DIR/OTHER_DIR/'
+run r816_store "$R816/wf"
+if [ "$CODE" = 1 ] && grep -qx 'wasm-tests.yml: CABAL_DIR is not given before the cabal store' "$WORK/err"; then ok; else ng "root ADR 0816: a cabal store before CABAL_DIR is found"; fi
 # the grammar model restores no cache, so ghc has no output and setup runs
 r816_job "$WORKFLOWS" parser-fmt-proofs.yml prove
 if [ "$(r816_if '- id: ghc')" = "matrix.model == 'tables/Table' || matrix.model == 'eval/Eval'" ] &&
