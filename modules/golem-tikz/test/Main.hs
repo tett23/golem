@@ -2,6 +2,7 @@ module Main (main) where
 
 import Data.Bifunctor (bimap)
 import Data.ByteString qualified as BS
+import Data.Char (isAsciiUpper)
 import Data.List (isSuffixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, listToMaybe)
@@ -22,6 +23,8 @@ env =
   TikzEnv
     { teColor = const Nothing,
       teNode = \runs -> NodeBox (sum [5 * lrScale r * widthOf (lrPart r) | r <- runs]) (7 * maximum (map lrScale runs)) (2 * maximum (map lrScale runs)),
+      teLines = fixedLines,
+      teFile = FileId 0,
       teFontSize = 10,
       teStyles = Map.empty
     }
@@ -29,6 +32,26 @@ env =
     widthOf = \case
       Literal t -> fromIntegral (T.length t)
       Formula t -> fromIntegral (T.length t) + 2
+      FormulaPiece _ t -> fromIntegral (T.length t) + 2
+
+{- | Lines of characters 5 wide, broken before the character that does not
+fit, or before and after a formula; a word in capitals does not break.
+-}
+fixedLines :: Double -> Text -> [LabelRun] -> [TextLine]
+fixedLines width _ = map (lineOf 0) . go 0 [] . concatMap unitsOf
+  where
+    unitsOf run = case lrPart run of
+      Literal t -> [run {lrPart = Literal u} | u <- T.groupBy (\a b -> isAsciiUpper a && isAsciiUpper b) t]
+      _ -> [run]
+    go _ line [] = [reverse line | not (null line)]
+    go x line (u : us)
+      | not (null line), x + widthOf u > width = reverse line : go (widthOf u) [u] us
+      | otherwise = go (x + widthOf u) (u : line) us
+    widthOf run = case lrPart run of
+      Literal t -> 5 * lrScale run * fromIntegral (T.length t)
+      Formula t -> 5 * lrScale run * (fromIntegral (T.length t) + 2)
+      FormulaPiece _ t -> 5 * lrScale run * (fromIntegral (T.length t) + 2)
+    lineOf x line = TextLine (sum (map widthOf line)) 7 2 (zipWith (\at run -> run {lrX = Just at}) (scanl (+) x (map widthOf line)) line)
 
 loc :: Text -> [LocatedText]
 loc src = go 0 (T.splitOn "\n" src)
@@ -304,7 +327,7 @@ main =
           labels "\\node {a\\\\}; \\node at (2,0) {b};" @?= [[Literal "a"], [Literal "b"]],
         testCase "root ADR 0804 I1: a key that is not drawn is an error" $ do
           let one src = (src, codes src) @?= (src, ["G08812"])
-          mapM_ one ["\\node[" <> k <> "] {A};" | k <- ["text width=2cm", "transform shape", "align=justify", "align=none", "font=\\bfseries", "font=Large", "font=\\small\\itshape", "xscale=2", "yscale=2", "xslant=1", "yslant=1", "rotate around={30:(0,0)}", "x=2cm"]]
+          mapM_ one ["\\node[" <> k <> "] {A};" | k <- ["transform shape", "align=none", "font=\\sffamily", "font=Large", "font=\\small\\ttfamily", "xscale=2", "yscale=2", "xslant=1", "yslant=1", "rotate around={30:(0,0)}", "x=2cm"]]
           mapM_ one ["\\begin{tikzcd}[" <> k <> "] A \\ar[r] & B \\end{tikzcd}" | k <- ["cramped", "math mode=false", "background color=red", "nosuchkey"]]
           mapM_
             one
@@ -314,33 +337,98 @@ main =
               "\\begin{axis}\\addplot[only marks, badkey] {x};\\end{axis}",
               "\\begin{axis}\\addplot {x};\\addlegendentry[red]{A}\\end{axis}"
             ]
-          codes "\\node[xscale=2, draw] {}; \\draw ([yshift=1mm]0,0) -- (1,0);" @?= []
-          messages "\\node[text width=2cm] {A};" @?= ["TikZ の text width は使えません。字は折り返さないので、\\\\ で行を分ける"],
+          codes "\\node[xscale=2, draw] {}; \\draw ([yshift=1mm]0,0) -- (1,0);" @?= [],
         testCase "root ADR 0804 I1: name= names a node as the parentheses do" $ do
           codes "\\node[name=a] {A}; \\draw (a) -- (2,0);" @?= []
           compile "\\node[draw, name=a] {A}; \\draw (a.east) -- (2,0);" @?= compile "\\node[draw] (a) {A}; \\draw (a.east) -- (2,0);"
           compile "\\matrix[matrix of nodes, name=m] {A \\\\}; \\draw (m-1-1) -- (2,0);" @?= compile "\\matrix[matrix of nodes] (m) {A \\\\}; \\draw (m-1-1) -- (2,0);",
         testCase "root ADR 0804 I2: one G08811 for each place of a command that is not read" $ do
           let n count' src = (src, codes src) @?= (src, replicate count' "G08811")
-          n 1 "\\node {\\textbf{A}};"
-          n 2 "\\node {\\textbf{A}\\textbf{B}};"
+          n 1 "\\node {\\textsf{A}};"
+          n 2 "\\node {\\textsf{A}\\textsf{B}};"
           n 0 "\\node {$\\mathbf{A}$};"
           n 1 "\\node {$\\mathbf{A}$ \\sffamily A};"
-          n 2 "\\draw (0,0) -- node {\\textbf{A}} (1,0) node {\\textit{B}};"
-          n 1 "\\node[label=above:{\\textbf{x}}] {A};"
-          n 1 "\\matrix[matrix of nodes] {\\textbf{A} & B \\\\};"
-          n 1 "\\begin{axis}[xlabel=\\textbf{x}, xticklabels={a,b}, xtick={0,1}]\\addplot {x};\\end{axis}"
+          n 2 "\\draw (0,0) -- node {\\textsf{A}} (1,0) node {\\texttt{B}};"
+          n 1 "\\node[label=above:{\\textsf{x}}] {A};"
+          n 1 "\\matrix[matrix of nodes] {\\textsf{A} & B \\\\};"
+          n 1 "\\begin{axis}[xlabel=\\textsf{x}, xticklabels={a,b}, xtick={0,1}]\\addplot {x};\\end{axis}"
           -- a style is one place, however many nodes have it
-          n 1 "\\tikzset{s/.style={label=above:{\\textbf{x}}}} \\node[s] {A}; \\node[s] {B};"
+          n 1 "\\tikzset{s/.style={label=above:{\\textsf{x}}}} \\node[s] {A}; \\node[s] {B};"
           -- so is what a loop writes, and each of its values
-          n 1 "\\foreach \\x in {1,2,3} { \\node at (\\x,0) {\\textbf{A}}; }"
-          n 2 "\\foreach \\l in {\\textbf{A},\\textbf{B}} { \\node {\\l}; }"
-          n 2 "\\foreach \\l in {a,\\textbf{B}} { \\node {\\l\\foo{}}; }"
-          n 1 "\\foreach \\l in {\\textbf{B},a} { \\node {\\l}; \\node {\\l}; }"
+          n 1 "\\foreach \\x in {1,2,3} { \\node at (\\x,0) {\\textsf{A}}; }"
+          n 2 "\\foreach \\l in {\\textsf{A},\\textsf{B}} { \\node {\\l}; }"
+          n 2 "\\foreach \\l in {a,\\textsf{B}} { \\node {\\l\\foo{}}; }"
+          n 1 "\\foreach \\l in {\\textsf{B},a} { \\node {\\l}; \\node {\\l}; }"
           n 0 "\\foreach \\l in {\\alpha,\\beta} { \\node {$\\l$}; }"
           -- another error of the statement hides none
-          codes "\\node[bad] {\\textbf{A}\\textbf{B}};" @?= ["G08812", "G08811", "G08811"]
+          codes "\\node[bad] {\\textsf{A}\\textsf{B}};" @?= ["G08812", "G08811", "G08811"]
           messages "\\node {\\textcolor{red}{A}};" @?= ["TikZ のノードの字で使えない命令です: \\textcolor。ノードを分けて色を付ける"],
+        testCase "root ADR 0805 I1: a node of text width is as wide as it, whatever its lines are" $ do
+          let boxed o t = compile ("\\node[draw, inner sep=0pt, outer sep=0pt, line width=0pt, " <> o <> "] {" <> t <> "};")
+              widthOf fig = [maximum xs - minimum xs | PathItem frame <- tfItems fig, let xs = [x | seg <- tpShape frame, Just (x, _) <- [pointOf seg]]]
+              pointOf = \case Move p -> Just p; Line p -> Just p; _ -> Nothing
+              wide o t = case boxed o t of
+                Right fig -> case widthOf fig of
+                  [w] -> assertBool (show (o, t, w)) (abs (w - 40) < 1e-6)
+                  other -> assertFailure (show other)
+                Left ds -> assertFailure (show ds)
+          mapM_ (uncurry wide) [("text width=40pt" <> a, t) | a <- ["", ", align=right", ", align=center", ", align=justify", ", font=\\Huge"], t <- ["", "a", "abcdefgh", "abcdefghi", "a\\\\b", "ABCDEFGHIJKL", "$x$"]]
+          map (length . tlContent) (labelsOf "\\node[text width=40pt] {};") @?= []
+          map (T.length . lineText) (labelsOf "\\node[text width=40pt] {abcdefgh};") @?= [8]
+          map (T.length . lineText) (labelsOf "\\node[text width=40pt] {abcdefghi};") @?= [8, 1]
+          -- an empty value is no width
+          compile "\\node[text width=40pt, text width={}] {abcdefghi};" @?= compile "\\node {abcdefghi};"
+          compile "\\begin{scope}[text width=40pt]\\node {abcdefghi};\\end{scope}" @?= compile "\\node[text width=40pt] {abcdefghi};"
+          compile "\\matrix[matrix of nodes, text width=40pt] {abcdefghi & b \\\\};" @?= compile "\\matrix[matrix of nodes, nodes={text width=40pt}] {abcdefghi & b \\\\};"
+          mapM_ (\w -> (w, codes ("\\node[text width=" <> w <> "] {A};")) @?= (w, ["G08816"])) ["0pt", "-1cm"],
+        testCase "root ADR 0805 I1: the lines of a node of text width are where align puts them" $ do
+          let placed o = [fst (tlAt l) | l <- labelsOf ("\\useasboundingbox (0,0) rectangle (1,1); \\node[anchor=west, inner sep=0pt, outer sep=0pt, text width=40pt" <> o <> "] {abcdefghij};")]
+              starts o = [x - minimum (placed "") | x <- placed o]
+              nearly a b = assertBool (show (a, b)) (length a == length b && and (zipWith (\x y -> abs (x - y) < 1e-6) a b))
+          starts "" `nearly` [0, 0]
+          starts ", align=left" `nearly` [0, 0]
+          starts ", align=justify" `nearly` [0, 0]
+          starts ", align=right" `nearly` [0, 30]
+          starts ", align=center" `nearly` [0, 15]
+          let downs = map (snd . tlAt) (labelsOf "\\node[text width=40pt, font=\\small] {abcdefghijklmnopqrst};")
+          zipWith (-) (drop 1 downs) downs `nearly` [10.8, 10.8],
+        testCase "root ADR 0805 I2: a line longer than text width is told with the place of its statement" $ do
+          let over src = either (const []) (map (\(SrcSpan _ from _, by) -> (from, round (by * 1000) :: Int)) . tfOverfull) (compile src)
+          over "\\node[text width=40pt] {abcdefghij};" @?= []
+          over "\\node {a};\n\\node[text width=40pt] {ab ABCDEFGHIJ c};" @?= [(11, 10000)]
+          over "\\node[text width=40pt, align=right] {ABCDEFGHIJ\\\\ABCDEFGHI};" @?= [(0, 10000), (0, 5000)]
+          over "\\matrix[matrix of nodes, nodes={text width=40pt}] {ABCDEFGHIJ & b \\\\};" @?= [(0, 10000)]
+          let startOf o = map (fst . tlAt) (labelsOf ("\\useasboundingbox (0,0) rectangle (1,1); \\node[text width=40pt, align=" <> o <> "] {ABCDEFGHIJ};"))
+          startOf "center" @?= startOf "left"
+          startOf "right" @?= startOf "left",
+        testCase "root ADR 0805 I4: the lines of a node in order are its type" $ do
+          let source = "abcdefghi\\textbf{jkl}m\\\\nop"
+          T.concat (map lineText (labelsOf ("\\node[text width=20pt] {" <> source <> "};"))) @?= "abcdefghijklmnop"
+          [T.concat (concat [[t | Literal t <- [lrPart r]] | r <- tlContent l, lrStyle r == ["bold"]]) | l <- labelsOf ("\\node[text width=20pt] {" <> source <> "};")] @?= ["", "", "jkl", "", ""],
+        testCase "root ADR 0805: a command of bold and italic is a character style of the body" $ do
+          let styles src = [[(lrStyle r, lrPart r) | r <- tlContent l] | l <- labelsOf src]
+              (b, i) = (["bold"], ["italic"])
+          styles "\\node {a\\textbf{b}c};" @?= [[([], Literal "a"), (b, Literal "b"), ([], Literal "c")]]
+          styles "\\node {{\\bfseries a}b\\itshape c};" @?= [[(b, Literal "a"), ([], Literal "b"), (i, Literal "c")]]
+          styles "\\node {\\textbf{a\\textit{b}}};" @?= [[(b, Literal "a"), (["bold", "italic"], Literal "b")]]
+          -- a style inside itself is one, and an argument can be one character
+          styles "\\node {\\textbf{\\textbf a}};" @?= [[(b, Literal "a")]]
+          styles "\\node {\\textbf ab};" @?= [[(b, Literal "a"), ([], Literal "b")]]
+          -- a formula has no style of the body
+          styles "\\node {\\textbf{a$x$}};" @?= [[(b, Literal "a"), ([], Formula "x")]]
+          styles "\\node[font=\\bfseries\\small] {a$x$};" @?= [[(b, Literal "a"), ([], Formula "x")]]
+          map (map lrScale . tlContent) (labelsOf "\\node[font=\\bfseries\\small] {a$x$};") @?= [[0.9, 0.9]]
+          styles "\\node[font=\\bfseries, font=\\small] {a};" @?= [[([], Literal "a")]]
+          styles "\\node[font=\\itshape, label=above:{\\textbf{x}}] {a};" `has` [(b, Literal "x")]
+          styles "\\matrix[matrix of nodes, font=\\bfseries] {a \\\\};" @?= [[(b, Literal "a")]]
+          styles "\\node {\\textbf{a}\\\\\\textbf{b}};" @?= [[(b, Literal "a")], [(b, Literal "b")]]
+          -- a line break of the source beside a Japanese character, over the edge of a style
+          styles "\\node {\\textbf{\28201}\n\24230};" @?= [[(b, Literal "\28201"), ([], Literal "\24230")]]
+          styles "\\node {a\n\\textbf{\24230}};" @?= [[([], Literal "a"), (b, Literal "\24230")]]
+          styles "\\node {a\n\\textbf{b}};" @?= [[([], Literal "a "), (b, Literal "b")]]
+          mapM_ (\c -> (c, codes ("\\node {" <> c <> "{a}};")) @?= (c, ["G08811"])) ["\\textsf", "\\sffamily", "\\textcolor"]
+          codes "\\node {\\textbf$x$};" @?= ["G08811"]
+          codes "\\foreach \\l in {a,\\textbf{b}} { \\node {\\l}; }" @?= [],
         testCase "root ADR 0804 I3: braces group and an escape is its character" $ do
           labels "\\node {50\\%}; \\node {\\{x\\}}; \\node {{a}{b}}; \\node {\\&\\#\\_\\$};" @?= [[Literal "50%"], [Literal "{x}"], [Literal "ab"], [Literal "&#_$"]]
           labels "\\node {a $x_{1}$ {b $y$}};" @?= [[Literal "a ", Formula "x_{1}", Literal " b ", Formula "y"]]
@@ -590,6 +678,9 @@ main =
       let sides = [(cx - bx) * (y - by) - (cy - by) * (x - bx) | ((bx, by), (cx, cy)) <- zip corners (drop 1 corners <> take 1 corners)]
        in all (>= -1e-6) sides || all (<= 1e-6) sides
     has found one = assertBool (show found) (one `elem` found)
+    -- the lines of type of a picture, and the characters of one
+    labelsOf src = either (const []) (\fig -> [l | LabelItem l <- tfItems fig]) (compile src)
+    lineText l = T.concat [t | Literal t <- map lrPart (tlContent l)]
     count f = length [() | PathItem _ <- tfItems f]
     ticks o = case compile ("\\begin{axis}[" <> o <> "]\\end{axis}") of
       Right fig -> [t | LabelItem l <- tfItems fig, Formula t <- map lrPart (tlContent l)]
