@@ -63,7 +63,7 @@ for run in $LIST; do
   if ! jq -e '([.jobs[] | select(.name | startswith("build ("))] | length > 0) and ([.jobs[] | select(.name | startswith("build (")) | .conclusion != "skipped"] | any)' "$TMP/jobs.json" >/dev/null; then
     continue
   fi
-  if jq -e '[.jobs[] | select(((.name | startswith("build (")) and .conclusion != "skipped") or .name == "scripts-linux" or .name == "scripts-macos") | select(.conclusion == "failure" or .conclusion == "cancelled")] | length > 0' "$TMP/jobs.json" >/dev/null; then
+  if jq -e '[.jobs[] | select(((.name | startswith("build (") or startswith("build-outputs (")) and .conclusion != "skipped") or .name == "scripts-linux" or .name == "scripts-macos") | select(.conclusion == "failure" or .conclusion == "cancelled")] | length > 0' "$TMP/jobs.json" >/dev/null; then
     echo "test-skips: skipping run $run (target job failed or cancelled)" >&2
     continue
   fi
@@ -75,7 +75,7 @@ done
 
 total=0
 
-for job_id in $(jq -r '.jobs[] | select((.name | startswith("build (")) and .conclusion != "skipped") | .id' "$TMP/jobs.json"); do
+for job_id in $(jq -r '.jobs[] | select((.name | startswith("build (") or startswith("build-outputs (")) and .conclusion != "skipped") | .id' "$TMP/jobs.json"); do
   n=$(sh "$HERE/github-api-read.sh" --allow-escape-sequences "repos/$REPO/actions/jobs/$job_id/logs" | awk '
     {
       sub(/\r$/, "")

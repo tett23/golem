@@ -566,9 +566,10 @@ CI の所要時間の記録は `docs/ci-timings/` に置き、`scripts/ci/timing
 `changes` の判定を待つ。
 文書だけの変更では action の固定を確かめ、スクリプトのテストを省く（[root ADR 0681](docs/adr/0681-docs-only-ci.md)）。
 
-##### `build`
+##### `build` と `build-outputs`
 
 `build` は、x86-64 と aarch64 の Linux でビルドとテストを行う。
+出力を作るランナーは、`build` と同じ手順を走らせるジョブ `build-outputs` に分ける（[root ADR 0814](./docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md)）。
 10 分で終わらないテストのスイートは `scripts/ci/suite-timeout.sh` が止めて失敗にする。
 終わったスイートは、かかった秒を標準エラーに一行で書き、その秒が `scripts/ci/suite-limits.tsv` のアーキテクチャと実行機のクラウド（`scripts/ci/runner-cloud.sh`）の組ごとの上限を超えれば失敗にする。
 上限は、直近の `main` への push の 20 回の中央値 m から `max(10, ceil(2 × m))` で決める（[ADR 0292](./docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)、[root ADR 0532](./docs/adr/0532-limit-suite-times-by-architecture-and-cloud.md)）。
@@ -599,10 +600,14 @@ x86-64 では同じコミットを八つのランナーでビルドする。
 rest の各脚は、`scripts/ci/run-rest-suites.sh` が一覧の順に一つずつ `cabal test --jobs=1 TARGET` を呼ぶ。
 途中で失敗しても残りを実行し、一つでも失敗したら脚を失敗にする（[root ADR 0481](./docs/adr/0481-run-rest-test-suites-one-at-a-time.md)）。
 driver の両脚は、従来どおり一覧を一度の `cabal test` に渡す。
-`outputs` は、ほかのジョブが待つ成果物（`editors-lsp` の golem、見た目の回帰テストの PDF（`visual` を待たせないよう最初に組む）、`wasm` と比べるネイティブの一覧、`verapdf` の PDF）を作る。
-`outputs-checks` は、そのほかの出力の手順（epubcheck、決定性の検査の出力、マニュアル）を、`env` は環境を変える検査を受け持つ（[docs/adr/0395](./docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md)）。
-aarch64 では六つのランナーでビルドする。
-x86-64 と同じく五つのテストのランナーがスイートを、`outputs` が決定性の検査の出力を受け持つ。
+`env` は環境を変える検査を受け持つ（[docs/adr/0395](./docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md)）。
+aarch64 でも、x86-64 と同じ分け方のテストのランナーがスイートを受け持つ。
+
+`build-outputs` は、x86-64 の `outputs` と `outputs-checks`、aarch64 の `outputs` の三つのランナーで走る。
+x86-64 の `outputs` は、ほかのジョブが使う成果物（`editors-lsp`、`parser-fmt-manuscripts`、`sample-papers` の golem、`wasm-compare` が比べるネイティブの一覧、`verapdf` の PDF、`visual` の見た目の回帰テストの PDF）を作る。
+`outputs-checks` は、そのほかの出力の手順（epubcheck、決定性の検査の出力、マニュアル）を受け持つ。
+aarch64 の `outputs` は、決定性の検査の出力を受け持つ。
+成果物を使うジョブは `build-outputs` を待ち、`build` のテストを待たない。
 
 ランナーは、自分が使うものだけを組む（`scripts/ci/build-targets.sh`、[docs/adr/0395](./docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md)）。
 テストのランナーは自分が走らせるテストのスイートを、出力と環境の検査のランナーは実行ファイルの `golem` だけを組む。
@@ -642,24 +647,9 @@ x86-64 の一覧からマニュアルの行を除いたものを、コミット�
 ##### `visual`
 
 `visual` は見た目の回帰テストである。
-`changes` だけを待って `build` と同時に始まり、`build` の x86-64 の `outputs` が成果物 `visual-pdfs` を上げるのを `scripts/visual/wait-pdfs.sh` で待つ（上限は 60 分、ジョブは 75 分。`outputs` が上げずに終わると失敗する、[docs/adr/0099](./docs/adr/0099-visual-job-waits-only-for-visual-pdfs.md)）。
-成果物は既定で 30 秒ごとに問い合わせる。
-見つからなければ初回と以降 4 間隔ごとに生成元のジョブを確認する。
-GitHub API が利用上限を返したときは、応答に従って待ってから再試行する（[ADR 0333](./docs/adr/0333-wait-for-ci-artifacts-with-fewer-api-requests.md)）。
-集約ジョブの警告検査でも、ジョブ一覧の取得が利用上限に達したら最大 60 分待つ（[Golem ADR 0349](./docs/adr/0349-retry-ci-job-list-on-rate-limit.md)）。
-全ページを取得してから各ジョブのログを検査する。
+`build-outputs` を待ち、その x86-64 の `outputs` が上げた成果物 `visual-pdfs` を使う（ジョブの上限は 40 分、[root ADR 0814](./docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md)）。
 
-待ち終えた後の取り寄せは、`actions/download-artifact` ではなく `scripts/ci/download-artifact.sh` で行う（[docs/adr/0442](./docs/adr/0442-download-the-waited-artifacts-with-retries-checked-by-digest.md)、[docs/adr/0446](./docs/adr/0446-pick-the-newest-artifact-of-a-name-across-attempts.md)）。
-`wait-pdfs.sh` が見つけた直後の成果物を `actions/download-artifact` が見つけられずに失敗したことがあり、このスクリプトは取れるまで取り直す。
-一覧の API で、この実行の同じ名前の期限切れでない成果物のうち `created_at` がいちばん新しいものを選び、その zip を取り寄せて、SHA-256 が成果物の `digest` と一致したら展開する。
-上げる側のジョブを再実行した実行では、前の試行の成果物が同じ名前で一覧に残るので、いちばん新しいものを選ぶ。
-選んだ成果物の id と `created_at` と、名前の一致した成果物の数は標準エラーに書く。
-成果物がない、選んだ成果物に `digest` がない、取り寄せが 404 か利用上限で失敗した、のどれかなら、5 秒おきに 12 回まで取り直す。
-いちばん新しいものが二つ以上あるとき、SHA-256 が一致しないとき、取り寄せがほかの理由（401 や 403 など）で失敗したときは、取り直さずに失敗する。
-成果物の zip を取り寄せるには、トークンに `actions: read` が要る。
-`wasm`、`editors-lsp`、`verapdf` も同じスクリプトで取り寄せる。
-
-上がった `visual-pdfs` を取り寄せ、固定した版の shem で 72 dpi の PPM に描き、ページごとの SHA-256 が `scripts/visual/pages/` の参照と一致することを `scripts/visual/check.sh` で確かめる。
+`visual-pdfs` を取り寄せ、固定した版の shem で 72 dpi の PPM に描き、ページごとの SHA-256 が `scripts/visual/pages/` の参照と一致することを `scripts/visual/check.sh` で確かめる。
 shem は、shem のアーカイブを `third_party/downloads` に `scripts/visual/fetch-shem.sh` のハッシュをキーにキャッシュし、`fetch-shem.sh` を 10 分の上限で実行して取る。
 戻したアーカイブは SHA-256 を照合してから展開する（[docs/adr/0243](./docs/adr/0243-retry-every-download-and-cache-the-archives-checked-by-sha-256.md)）。
 比べる手順の上限は実時間の 600 秒である。
@@ -708,13 +698,14 @@ Helix は版とアーカイブの SHA-256 で固定する。
 `editors-lsp` は、ヘッドレスの Neovim 0.12.6 で、golem lsp とエディタの文法を `tools/editors/nvim/test.sh` で確かめる（[docs/adr/0231](./docs/adr/0231-run-the-lsp-and-the-editor-grammars-in-headless-neovim-and-helix.md)）。
 確かめるのは、位置の符号化、diagnostic の列の丸め、notice の severity と quickfix と `silence-notices`、空白の semantic tokens とその強調のグループ、`style.toml` と `preflight.toml` の補完の一覧と選んだ後の行、`tools/editors/README.md` の nvim-treesitter を使わない手順である。
 各テストの期待を反転すると失敗することも `--self-test` で確かめる。
-`changes` だけを待ち、`build` の x86-64 の `outputs` が上げる成果物 `golem-linux-x86_64` を `scripts/visual/wait-pdfs.sh` で待ち、`visual` と同じく `scripts/ci/download-artifact.sh` で取り寄せる（トークンに `actions: read` を持つ）。
+`build-outputs` を待ち、その x86-64 の `outputs` が上げた成果物 `golem-linux-x86_64` を使う（[root ADR 0814](./docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md)）。
 Neovim は `tools/editors/fetch-nvim.sh` が版とアーカイブの SHA-256 で固定する。
 
-##### `wasm`
+##### `wasm` と `wasm-compare`
 
-`wasm` は、PDF の組版を wasm の reactor モジュールにした `golem.wasm` を組み、ネイティブの `golem` と同じ PDF と diagnostics を返すことを確かめる（[docs/adr/0199](./docs/adr/0199-pdf-typesetting-as-wasm-reactor.md)、[docs/adr/0202](./docs/adr/0202-packages-that-do-not-build-for-wasm.md)）。
+`wasm` は、PDF の組版を wasm の reactor モジュールにした `golem.wasm` を組む（[docs/adr/0199](./docs/adr/0199-pdf-typesetting-as-wasm-reactor.md)、[docs/adr/0202](./docs/adr/0202-packages-that-do-not-build-for-wasm.md)）。
 `build` と同じく `changes` の `build` が真のときに、`build` と同時に走る。
+`wasm-compare` は、`golem.wasm` がネイティブの `golem` と同じ PDF と diagnostics を返すことを確かめる（[root ADR 0814](./docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md)）。
 
 組む手順は次のとおりである。
 ghc-wasm-meta の 9.10 の flavour のツールチェーンを `scripts/fetch-ghc-wasm.sh` で取り、`skylighting` の差分を `scripts/fetch-wasm-packages.sh` で当てる。
@@ -723,9 +714,10 @@ sofel の WASI 用のヘッダーと静的ライブラリは `scripts/fetch-sofe
 組んだ直後の `golem.wasm` に例外処理の古い形の命令がないことを `scripts/wasm/legacy-eh.sh` で確かめる（Node で `--no-experimental-wasm-legacy-eh` を付けて検証する、[docs/adr/0238](./docs/adr/0238-build-golem-wasm-with-the-standard-exception-handling-and-run-it-under-wasmtime.md)）。
 
 組んだ `golem.wasm` は、二つの方法で確かめる。
+一つめは `wasm` が、二つめは `wasm-compare` が受け持つ。
 `setup-node` の Node LTS の `node:wasi` で `scripts/wasm/run.mjs` から動かし、エクスポートとインポート、読めない入力の枠、`[plugins]` を書いたマニフェスト（G06106）、同じインスタンスと新しいインスタンスでの繰り返しを確かめる。
-`scripts/wasm/compare.sh` で入力ごとの PDF と diagnostics の JSON と終了コードの SHA-256 の一覧を作り、`build` の x86-64 の `outputs` がネイティブの `golem` で作って上げる一覧 `wasm-native-list` を `scripts/visual/wait-pdfs.sh` で待ち、`visual` と同じく `scripts/ci/download-artifact.sh` で取り寄せて（トークンに `actions: read` を持つ）、`diff` で比べる。
-`golem.wasm` と一覧は成果物 `golem-wasm` として上げる。
+`wasm` は、`scripts/wasm/compare.sh` で入力ごとの PDF と diagnostics の JSON と終了コードの SHA-256 の一覧を作り、`golem.wasm` とともに成果物 `golem-wasm` として上げる。
+`wasm-compare` は、`wasm` と `build-outputs` を待ち、この一覧を、`build-outputs` の x86-64 の `outputs` がネイティブの `golem` で作った一覧 `wasm-native-list` と `diff` で比べる。
 
 キャッシュは三つに分ける。
 ツールチェーンと wasm の cabal の store と索引は一つのキャッシュ、ネイティブの GHC で組んだ `alex` と `happy` は別のキャッシュ、`dist-wasm` はコミットごとのキャッシュに置く。
@@ -737,10 +729,8 @@ sofel の WASI 用のヘッダーと静的ライブラリは `scripts/fetch-sofe
 
 ##### `verapdf`
 
-`verapdf` は、`build` の x86-64 の `outputs` が上げる成果物 `conformance-pdfs` の PDF を、veraPDF で PDF/A-2a と PDF/UA-1 として検証する（`scripts/ci/verapdf.sh`、[docs/adr/0183](./docs/adr/0183-tagged-pdf-and-pdf-a.md)）。
-`visual` と同じく `changes` だけを待って `build` と同時に始まり、Nix の導入と veraPDF の取得を終えてから、`conformance-pdfs` が上がるのを `scripts/visual/wait-pdfs.sh` で待つ（上限は 60 分、ジョブは 75 分。`outputs` が上げずに終わると失敗する）。
-待ち終えたら、`visual` と同じく `scripts/ci/download-artifact.sh` で取り寄せる（トークンに `actions: read` を持つ）。
-`build` の全体を待たないので、CI の臨界経路にない（[docs/adr/0244](./docs/adr/0244-take-verapdf-off-the-critical-path-of-ci.md)）。
+`verapdf` は、`build-outputs` の x86-64 の `outputs` が上げる成果物 `conformance-pdfs` の PDF を、veraPDF で PDF/A-2a と PDF/UA-1 として検証する（`scripts/ci/verapdf.sh`、[docs/adr/0183](./docs/adr/0183-tagged-pdf-and-pdf-a.md)）。
+`visual` と同じく `build-outputs` を待ち、`build` のテストを待たない（ジョブの上限は 20 分、[docs/adr/0244](./docs/adr/0244-take-verapdf-off-the-critical-path-of-ci.md)、[root ADR 0814](./docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md)）。
 
 ##### `caches`
 
@@ -756,6 +746,7 @@ sofel の WASI 用のヘッダーと静的ライブラリは `scripts/fetch-sofe
 `changes` が成功してビルドは不要と判定した場合に限り、ビルドやテストを行うジョブの省略を認める。
 必要なジョブが失敗、中断または省略になると `ci` も失敗する。
 別の step で、同じ実行の終わったジョブ（省かれたもの、step を一つも走らせずに取り消されたもの、`ci` 自身を除く）のログを読み、`scripts/ci/warnings-allowed.tsv` にない warning がないことを確かめる（`scripts/ci/job-logs.sh`、`scripts/ci/log-warnings.sh`、[docs/adr/0245](./docs/adr/0245-keep-the-warnings-of-ci-at-zero.md)、[docs/adr/0427](./docs/adr/0427-warning-gate-and-jobs-without-logs.md)）。
+ジョブの一覧は全ページを取得し、取得が利用上限に達したら最大 60 分待つ（[Golem ADR 0349](./docs/adr/0349-retry-ci-job-list-on-rate-limit.md)）。
 step を一つも走らせずに取り消されたジョブは、ジョブの一覧の `steps` が空のものである。
 あるジョブのログが取れなくても残りのジョブのログを読み、すべてを読んだ後で、取れないログがあるか、読むジョブが一つも無ければ失敗する。
 
