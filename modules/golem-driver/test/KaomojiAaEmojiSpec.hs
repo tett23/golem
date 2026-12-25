@@ -26,6 +26,7 @@ import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), lineItems)
 import Golem.Layout.Look (Look (..))
 import Golem.LayoutSpec (PageGeometry (..))
 import Golem.Length (Sp (..))
+import Golem.Preflight.View (PageView (..), View (..))
 import Golem.Project (ProjectFailure (..))
 import Golem.Project.Style.Types (defaultStyle)
 import Golem.Syntax
@@ -198,6 +199,18 @@ kaomojiAaEmojiTests =
           assertBool (T.unpack html) ("images/golem-text-art/1.svg" `T.isInfixOf` html && "alt=\"猫\"" `T.isInfixOf` html)
           svg <- BS.readFile (tmp </> "build" </> "html" </> "images" </> "golem-text-art" </> "1.svg")
           assertBool "an SVG" ("<svg" `BS.isInfixOf` svg),
+      testCase "root ADR 0794 I1: a picture drawn with characters is in black alone, cmyk for G09008 of golem preflight" $
+        withSystemTempDirectory "golem-0794" $ \tmp -> do
+          files <- libraryFiles
+          writeProject tmp miniManifest style (imports <> "@aa alt=猫\n:::\n```\nab\n```\n:::\n") (fakeFontFiles <> files)
+          let spacesUnder rules = do
+                BS.writeFile (tmp </> "preflight.toml") rules
+                p <- preflight (defaultPreflightOptions tmp) {poFonts = outlineProvider}
+                v <- maybe (assertFailure (show (prDiagnostics p))) pure (prView p)
+                length (concatMap pvImages (vwPages v)) @?= 1
+                pure (map (lookup "color-space" . diagFacts) (codes "G09008" (prDiagnostics p)))
+          spacesUnder "based-on = \"print\"\n" >>= (@?= [])
+          spacesUnder "based-on = \"print\"\n[image-color-space]\nallowed = [\"gray\"]\n" >>= (@?= [Just (FactText "cmyk")]),
       testCase "root ADR 0403: the figure colour leaves the colour of a picture drawn with characters" $ do
         let svgOf st =
               buildChapter [TargetHtml] st "@aa alt=猫\n:::\n```\nab\n```\n:::\n" $ \tmp r -> do
