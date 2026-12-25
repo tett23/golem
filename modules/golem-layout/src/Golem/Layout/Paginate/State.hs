@@ -149,6 +149,8 @@ data St = St
     -} sNoBreak :: ![(Unmet, Int, Int, Int, (Int, Bool))],
     -- | the blank lines not placed yet, in the order written (docs/adr ADR 0046)
     sBlank :: ![(SrcSpan, Int)],
+    -- | the grid lines of the spaces held until the switch after them (root ADR 0819)
+    sBeforeSwitch :: !Int,
     -- | whether any flow has been placed
     sSeen :: !Bool,
     -- | whether the last flow was a figure sent on
@@ -179,7 +181,7 @@ data St = St
 
 -- | Page 1, column 0, nothing placed, in the columns of the page.
 initialState :: Env -> St
-initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] False False False Nothing [] 0 (envCapacity env) Nothing Nothing Map.empty Map.empty [] []
+initialState env = St 1 0 0 0 [] [] [] [] [] [] [] [] [] [] (envBase env) {csFirstLine = 0} (envBase env) {csFirstLine = 0} 0 [] Nothing Nothing Nothing [] 0 [] [] [] 0 False False False Nothing [] 0 (envCapacity env) Nothing Nothing Map.empty Map.empty [] []
 
 -- | The first grid line of the set of columns on this page.
 top :: St -> Int

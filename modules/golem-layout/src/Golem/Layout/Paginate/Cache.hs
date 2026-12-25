@@ -66,7 +66,7 @@ import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Span (AnchorStep (..), FileId (..), Made (..), Segment (..), SourceNode (..), SrcSpan (..))
 
 cacheMagic :: ByteString
-cacheMagic = "GOLEM_GALLEY_PAGINATE_V3"
+cacheMagic = "GOLEM_GALLEY_PAGINATE_V4"
 
 data PaginateCheckpoint = PaginateCheckpoint
   { pcSection :: !Int,
@@ -245,6 +245,7 @@ putCarryState st baseId = do
   putList (putUnmetRel baseId) (sUnmet st)
   putList (\(u, p, c, n, (k, b)) -> putUnmetRel baseId u >> putInt (p - sPage st) >> putInt c >> putInt n >> putInt k >> putBool b) (sNoBreak st)
   putList (putPair putSrcSpan putInt) (sBlank st)
+  putInt (sBeforeSwitch st)
   putBool (sSeen st)
   putBool (sLastDeferred st)
   putBool (sHeadingOnly st)
@@ -675,6 +676,7 @@ putSt st = do
   putList (putUnmetRel 0) (sUnmet st)
   putList (\(u, p, c, n, (k, b)) -> putUnmetRel 0 u >> putInt p >> putInt c >> putInt n >> putInt k >> putBool b) (sNoBreak st)
   putList (putPair putSrcSpan putInt) (sBlank st)
+  putInt (sBeforeSwitch st)
   putBool (sSeen st)
   putBool (sLastDeferred st)
   putBool (sHeadingOnly st)
@@ -713,6 +715,7 @@ getSt = do
   unm <- getList getUnmet
   nb <- getList ((\u p c n k b -> (u, p, c, n, (k, b))) <$> getUnmet <*> getInt <*> getInt <*> getInt <*> getInt <*> getBool)
   blk <- getList (getPair getSrcSpan getInt)
+  bsw <- getInt
   seen <- getBool
   ld <- getBool
   ho <- getBool
@@ -722,7 +725,7 @@ getSt = do
   cap' <- getInt
   ncap <- getMaybe getInt
   bh <- getMaybe ((,,) <$> getInt <*> getInt <*> getInt)
-  pure (St pg col used nl slots notes lbs mks tbls done [] pnotes brks secs set' outer' res rls jn nd nda spc adj unm nb blk seen ld ho bx bxs sadj cap' ncap bh Map.empty Map.empty [] [])
+  pure (St pg col used nl slots notes lbs mks tbls done [] pnotes brks secs set' outer' res rls jn nd nda spc adj unm nb blk bsw seen ld ho bx bxs sadj cap' ncap bh Map.empty Map.empty [] [])
 
 putCheckpoint :: PaginateCheckpoint -> Put
 putCheckpoint cp = do
@@ -767,7 +770,7 @@ data PhysicalCheckpoint = PhysicalCheckpoint
   }
 
 physicalMagic :: ByteString
-physicalMagic = "GOLEM_GALLEY_PAG_FREE_V2"
+physicalMagic = "GOLEM_GALLEY_PAG_FREE_V3"
 
 encodePhysicalCache :: [PhysicalCheckpoint] -> ByteString
 encodePhysicalCache cps = BL.toStrict (runPut (putBytes physicalMagic >> putList putPhysicalCheckpoint cps))

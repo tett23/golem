@@ -15,6 +15,7 @@ import Golem.Length (Sp (..))
 import Golem.Project.Style.Types (KeepParts (..))
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
 import PaginateFixtures (breakingBefore, noAvoid, paginate, paginateIn)
+import SwitchSpaces
 import Test.Tasty hiding (after)
 import Test.Tasty.HUnit
 
@@ -792,6 +793,7 @@ physicalPaginateTests =
       <> continuedLineLessBoxTests
       <> indexColumnNotesTests
       <> indexOnAdjustedPageTests
+      <> switchSpaceTests
       <> joinedRuleTests
       <> outsideRuleTests
 
@@ -1042,6 +1044,62 @@ indexOnAdjustedPageTests =
     tens a b = [fromIntegral (10 * i) | i <- [a .. b]]
     -- the starts of the entries on a page, column by column
     indexAt page pages = [at | p <- pages, poNumber p == page, (at, SLine i) <- poSlots p, i >= 100]
+
+-- | The spaces before a switch from a set of one column in free alignment (root ADR 0819).
+switchSpaceTests :: [TestTree]
+switchSpaceTests =
+  [ testCase "root ADR 0819 I2, I3, I4, I6, I8, I9: freely, whatever the lines before, the note, the space and the block after, the columns start after the space or on the next page" $
+      forM_ (switchCases [0, 1 / 2, 1, 5 / 4, 2, 3]) $ \c -> do
+        pages <- either (assertFailure . show) pure (paginatePhysical cfg (switchFlows across c))
+        let (page, at, blanks) = expectedStart c
+        assertEqual (show c) (Just (Started page [across at] [across at] blanks)) (started pages)
+        assertBool (show c) (and [l + 10 <= 10 * fromIntegral (switchNoteStart c) | p <- pages, poNumber p == 1, csColumns (poColumnSet p) == 2, (l, SLine _) <- poSlots p])
+        when (scSpace c > 0 && scBefore c > 0) $ assertEqual (show c) [] [() | p <- pages, TallHeadingExtent {} <- poUnmet p],
+    testCase "root ADR 0819 I7: with whole lines, the columns start at the same line on the grid and freely" $
+      forM_ (switchCases [0 .. 3]) $ \c -> do
+        pages <- either (assertFailure . show) pure (paginatePhysical cfg (switchFlows across c))
+        let onGrid = map (fmap (\l -> 10 * fromIntegral l)) (paginate 1 10 (switchFlows round c))
+        assertEqual (show c) (started onGrid) (started pages),
+    testCase "root ADR 0819 I7: freely as on the grid, the spaces add up, a figure counts whole, one of a page of its own as a line, a term with its definition, and a break drops the space" $
+      forM_ [(before, flows) | before <- [0 .. 9], flows <- following] $ \(before, flows) -> do
+        let input :: (Num a) => (Int -> a) -> [FlowAt a]
+            input size = [FParagraph defaultKeep (map line [0 .. before - 1]) | before > 0] <> flowsAt size flows
+        free <- either (assertFailure . show) pure (paginatePhysical cfg (input (fromIntegral . (* 10))))
+        let lineOf pages = [(poNumber p, at) | p <- pages, (at, SLine 200) <- poSlots p]
+            onGrid = map (fmap (\l -> 10 * fromIntegral l)) (paginate 1 10 (input id))
+        assertEqual (show (before, flows)) (lineOf onGrid, dropped onGrid) (lineOf free, dropped free),
+    testCase "root ADR 0819 I5: freely, from a set of two columns, the block after the switch starts the next page whatever the space" $
+      forM_ [(n, s, f) | n <- [1 .. 20], s <- [0 .. 3], f <- [FSpace (fromIntegral s * 10), FBlank span0 s]] $ \(n, s, f) -> do
+        pages <- either (assertFailure . show) pure (paginatePhysical cfg {physicalColumns = two} [FParagraph defaultKeep (map line [0 .. n - 1]), f, FSetColumns False (ColumnSet 1 0 0 0), FParagraph defaultKeep [line 100, line 101]])
+        assertEqual (show (n, s, f)) [(2, 0)] [(poNumber p, l) | p <- pages, (l, SLine 100) <- poSlots p]
+  ]
+  where
+    cfg = settings {physicalPagePitch = 10, physicalFontSize = 10, physicalCapacity = 100, physicalMaxCapacity = 200, physicalSeparator = 10}
+    two :: (Num a) => ColumnSetAt a
+    two = ColumnSet 2 0 0 0
+    across :: Rational -> Sp
+    across n = Sp (round (10 * n))
+    dropped pages = length [() | p <- pages, DroppedBlank _ <- poUnmet p]
+    following = [minBound .. maxBound :: Following]
+    flowsAt :: (Num a) => (Int -> a) -> Following -> [FlowAt a]
+    flowsAt size = \case
+      SpaceAndBlank -> [FSpace (size 1), FBlank span0 1, FSetColumns True two, text]
+      WaitingFigure' -> [FSpace (size 1), FFigure 50 (size 4) [] [], FSpace (size 1), FSetColumns True two, text]
+      FigureAfter -> [FSpace (size 1), FSetColumns True two, FFigure 50 (size 5) [] [], text]
+      PageFigureAfter -> [FSpace (size 1), FSetColumns True two, FPageFigure 50 [] [], text]
+      TermAfter -> [FBlank span0 1, FSetColumns True two, FDefTerm [line 60], text]
+      TableAfter -> [FSpace (size 1), FSetColumns True two, FTable 60 (size 1) [line 60] [[line 61]] [] False, text]
+      PageBreakAfter -> [FBlank span0 1, FSetColumns True two, FBreak BreakPage, text]
+      ColumnBreakAfter -> [FBlank span0 1, FSetColumns True two, FBreak BreakColumn, text]
+      TwoSwitches -> [FBlank span0 1, FSetColumns True two, FSetColumns False (ColumnSet 3 0 0 0), text]
+      NeedBefore -> [FNeedLines span0 3, FBlank span0 1, FSetColumns True two, text]
+      NeedAfter -> [FSpace (size 1), FSetColumns True two, FNeedLines span0 3, text]
+    text :: FlowAt a
+    text = FParagraph defaultKeep [line 200]
+
+-- | What is around the switch, beside the block before it.
+data Following = SpaceAndBlank | WaitingFigure' | FigureAfter | PageFigureAfter | TermAfter | TableAfter | PageBreakAfter | ColumnBreakAfter | TwoSwitches | NeedBefore | NeedAfter
+  deriving stock (Show, Enum, Bounded)
 
 {- | The rules of a column of the free placement that are not in it: a rule
 of keep-in-column = true starts at or after the start of the column and its

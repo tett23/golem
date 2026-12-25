@@ -71,6 +71,7 @@ library
                     Golem.Layout.Wrap
   other-modules:    Golem.Layout.Orientation.Table
                     Golem.Layout.Paginate.BookParts
+                    Golem.Layout.Paginate.BeforeSwitch
                     Golem.Layout.Paginate.Types
   build-depends:
     , base               >=4.20 && <4.21
@@ -140,6 +141,7 @@ test-suite golem-layout-test
                     FeaturesSpec
                     ScriptSpec
                     PhysicalPaginateSpec
+                    SwitchSpaces
                     SplitFigureSpec
                     FreeGeometrySpec
                     LinePitchGapSpec
