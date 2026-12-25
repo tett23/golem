@@ -1,17 +1,26 @@
--- | The elements at the same place that the book cannot tell apart, G04015 and G04016 (root ADR 0810).
+-- | The nodes at one place in the manuscript, told apart by their order there (root ADR 0810).
 module SamePlaceSpec (tests) where
 
-import Control.Monad (replicateM)
-import Data.List (sort)
+import Control.Monad (forM_, replicateM)
+import Control.Monad.State.Strict (evalState, state)
+import Data.Bifunctor (first)
+import Data.Functor.Const (Const (..))
+import Data.Functor.Identity (Identity (..))
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Doc.IR
+import Golem.Doc.Made (Placed, traversePlaced, traverseSpans, withoutPlaces)
+import Golem.DocGen (genDocument)
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax
+import Hedgehog (Gen, forAll, property, (===))
+import Hedgehog.Gen qualified as Gen
+import Hedgehog.Range qualified as Range
 import Test.Tasty
 import Test.Tasty.HUnit
+import Test.Tasty.Hedgehog (testProperty)
 
 cfg :: AssembleConfig
 cfg = AssembleConfig Map.empty "図{n}" Map.empty NumberPerFile [] "リスト{n}" "表{n}" Map.empty 16 NumberPerChapter theorems "({n})"
@@ -78,75 +87,122 @@ block (i, (e, s)) = Block (if inParagraph then sp (100 + i) else sp s) Nothing N
     formula numbered tag = MathBlock (MathBlockBody "x" "" [MathRow (sp s) "x" [MathAtom "x"] numbered tag Nothing])
     mark = IndexMark (sp s) (IndexEntry [[text]] ["こう"] IndexPoint)
 
--- | What an element counts as, by the table of the ADR; Nothing for one that is not counted.
-counted :: Element -> Maybe (Text, Text)
-counted = \case
-  ChapterHeading -> Just ("G04015", "見出し")
-  BareHeading -> Just ("G04015", "見出し")
-  Fig -> Just ("G04015", "図版")
-  Listing -> Just ("G04015", "コード")
-  CaptionedTable -> Just ("G04015", "表")
-  Theorem -> Just ("G04015", "定理")
-  Row -> Just ("G04015", "式の行")
-  Toc -> Just ("G04015", "一覧の出力")
-  Index -> Just ("G04015", "一覧の出力")
-  MarkInText -> Just ("G04016", marks)
-  MarkInNote -> Just ("G04016", marks)
-  Item -> Just ("G04016", marks)
-  LabelledNote -> Just ("G04016", marks)
-  _ -> Nothing
-  where
-    marks = "ページをたどる印（索引の印、チャンネルの項目、ラベル付きの注）"
-
-expected :: [(Element, Int)] -> [(Text, SrcSpan, Text)]
-expected es =
-  sort
-    [ (code, sp s, message code kind n)
-    | (((code, kind), s), n) <- Map.toList (Map.fromListWith (+) [((c, s), 1 :: Int) | (e, s) <- es, Just c <- [counted e]]),
-      n > 1
-    ]
-  where
-    message code kind n
-      | code == "G04016" = "同じ位置に、" <> kind <> "が " <> T.pack (show n) <> " 個あり、ページを区別できません"
-      | otherwise = "同じ位置に" <> kind <> "が " <> T.pack (show n) <> " 個あり、番号、目次、一覧を区別できません。ブロックコマンドなら、一回の呼び出しで一つだけ返すように分けてください"
-
-overlaps :: [Document] -> [Diagnostic]
-overlaps docs = [d | d <- snd (assemble cfg (\_ _ _ -> Right "") docs), diagCode d `elem` map DiagnosticCode ["G04015", "G04016"]]
-
-found :: [Document] -> [(Text, SrcSpan, Text)]
-found docs = sort [(c, diagSpan d, diagMessage d) | d <- overlaps docs, let DiagnosticCode c = diagCode d]
-
 document :: [(Element, Int)] -> Document
 document es = Document (FileId 1) (zipWith (curry block) [0 ..] es)
+
+-- | The spans of the nodes the book finds by their places, in the order of the documents.
+placesOf :: [Document] -> [(Placed, SrcSpan)]
+placesOf = concatMap (getConst . traversePlaced (\p s -> Const [(p, s)]))
+
+-- | The documents with a range of its own for each of those nodes.
+apart :: [Document] -> [Document]
+apart docs = evalState (traverse (traversePlaced (\_ s -> state $ \i -> (mkSpan (spanFile s) i (i + 1), i + 10))) docs) 1000
+
+-- | Random documents whose nodes are at a few places.
+genCrowded :: Gen [Document]
+genCrowded = do
+  docs <- Gen.list (Range.linear 0 3) genDocument
+  width <- Gen.int (Range.linear 1 8)
+  let crowd s = Identity (mkSpan (FileId 1) (spanStart s `mod` width) (spanStart s `mod` width + 1))
+      crowded = map (runIdentity . traverseSpans crowd) docs
+  twice <- Gen.bool
+  pure (if twice then crowded <> crowded else crowded)
+
+{- | What a book says of its nodes: the documents, which have the numbers of
+theorems and formulas in them, the numbers of the others, the entries of the
+contents, of the indexes and of the channels. The first argument renames the
+places of the nodes, and the names of the ids are left out, as are the places in
+the documents (a theorem without a number becomes a paragraph).
+-}
+said :: (SrcSpan -> SrcSpan) -> Book -> ([Document], [(SrcSpan, (Maybe Text, [Inline]))], [(SrcSpan, Text)], [(SrcSpan, Maybe Text, [Inline])], [(SrcSpan, [([IndexTerm], [IndexLocator])])], [(SrcSpan, [(Maybe Text, [SrcSpan])])])
+said r b =
+  ( map (runIdentity . traverseSpans (const (Identity (sp 0)))) (bookDocs b),
+    renamed [(s, (hiNumberText h, withoutPlaces (hiTitle h))) | (s, h) <- Map.toList (bookHeadings b)],
+    concat [renamed (Map.toList (m b)) | m <- [bookFigures, bookListings, bookTables]],
+    [(r (teSpan e), teNumber e, withoutPlaces (teTitle e)) | e <- bookToc b],
+    [(r at, [(map plain (igTerms g), map locator (igLocators g)) | s <- sections, g <- isGroups s]) | ((_, at), sections) <- bookIndexes b],
+    [(r at, [(ceKey e, map (r . snd) (ceLocations e)) | e <- entries]) | ((_, at), _, entries) <- bookChannels b]
+  )
+  where
+    renamed xs = Map.toList (Map.fromList (map (first r) xs))
+    plain t = t {itInlines = withoutPlaces (itInlines t)}
+    locator = \case
+      AtMark a -> AtMark (r <$> a)
+      Between a c -> Between (r <$> a) (r <$> c)
+
+-- | What the book of the documents told apart says, and what that of the documents with ranges of their own says.
+bothSaid :: [Document] -> (Book, Book)
+bothSaid docs = (book (tellApart docs), book (apart docs))
+  where
+    book = fst . assemble cfg (\_ _ _ -> Right "")
+
+agrees :: [Document] -> Bool
+agrees docs = said rename told == said id own
+  where
+    (told, own) = bothSaid docs
+    names = Map.fromList (zip (map snd (placesOf (tellApart docs))) (map snd (placesOf (apart docs))))
+    rename s = Map.findWithDefault s s names
+
+-- | The orders of the elements of a document of one kind each at one place.
+ordersOf :: [Element] -> [Int]
+ordersOf es = [spanNth s | (_, s) <- placesOf (tellApart [document [(e, 1) | e <- es]])]
 
 tests :: TestTree
 tests =
   testGroup
-    "elements at the same place (root ADR 0810)"
-    [ testCase "root ADR 0810 I1: one diagnostic for each kind and range, for every document of up to three elements at two places" $ do
+    "nodes at one place (root ADR 0810)"
+    [ testProperty "root ADR 0810 I4: no two nodes have the same range and order" $ property $ do
+        docs <- forAll genCrowded
+        let places = map snd (placesOf (tellApart docs))
+        Map.size (Map.fromList (map (,()) places)) === length places,
+      testProperty "root ADR 0810 I5: nothing but the order changes" $ property $ do
+        docs <- forAll genCrowded
+        map (runIdentity . traverseSpans (\s -> Identity s {spanNth = 0})) (tellApart docs) === docs,
+      testProperty "root ADR 0810 I6: every order is 0 when no two nodes are at one range" $ property $ do
+        docs <- forAll (apart <$> genCrowded)
+        tellApart docs === docs,
+      testProperty "root ADR 0810 I7, I8: random books say of each node what books with ranges of their own say" $ property $ do
+        docs <- forAll genCrowded
+        let (told, own) = bothSaid docs
+            names = Map.fromList (zip (map snd (placesOf (tellApart docs))) (map snd (placesOf (apart docs))))
+        said (\s -> Map.findWithDefault s s names) told === said id own,
+      testCase "root ADR 0810 I7, I8: so does every document of up to three elements at two places" $ do
         let placed = [(e, s) | e <- [minBound .. maxBound], s <- [1, 2]]
-            wrong = [(es, found [document es]) | k <- [0 .. 3], es <- replicateM k placed, found [document es] /= expected es]
-        take 3 wrong @?= [],
-      testCase "root ADR 0810 I1: the elements of a chapter listed twice are at the same places" $ do
-        let es = [(ChapterHeading, 1), (CaptionedTable, 2), (PlainTable, 3)]
-        found [document es, document es] @?= expected (es <> es),
-      testCase "root ADR 0810 I1: elements in containers count, but a figure of a frame, which has no number, does not" $ do
-        let inQuote = Block (sp 50) Nothing Nothing . QuoteBlock
-            inFrame = Block (sp 51) Nothing Nothing . FrameBlock "f"
-            two e = zipWith (curry block) [0 ..] [(e, 1), (e, 1)]
-            of' b = [c | (c, _, _) <- found [Document (FileId 1) [b]]]
-        of' (inQuote (two Fig)) @?= ["G04015"]
-        of' (inFrame (two Fig)) @?= []
-        of' (inFrame (two MarkInText)) @?= ["G04016"],
-      testCase "root ADR 0810 I2: S1 gives both as warnings, and prod makes only G04015 an error" $ do
-        let ds = overlaps [document [(ChapterHeading, 1), (ChapterHeading, 1), (MarkInText, 2), (Item, 2)]]
-            severities p = [(c, diagSeverity (adjustForProfile p d)) | d <- ds, let DiagnosticCode c = diagCode d]
-        severities Dev @?= [("G04015", Warning), ("G04016", Warning)]
-        severities Prod @?= [("G04015", Error), ("G04016", Warning)],
-      testCase "root ADR 0810: the place is the range, with where it was made when the first element borrowed it" $ do
-        let made = (sp 1) {spanMade = Borrowed (sp 90)}
-            at s = Block s Nothing Nothing (Heading 1 noHeadingAttrs [])
-            places b1 b2 = [(diagSpan d, map fst (diagRelated d)) | d <- overlaps [Document (FileId 1) [at b1, at b2]]]
-        places made (sp 1) @?= [(sp 1, [sp 90])]
-        places (sp 1) made @?= [(sp 1, [])]
+        take 3 [es | k <- [0 .. 3], es <- replicateM k placed, not (agrees [document es])] @?= [],
+      testCase "root ADR 0810 I4: every kind of element is told apart, whatever the kind of the other" $
+        forM_ [minBound .. maxBound] $ \e -> do
+          -- the block of a formula has a place of its own
+          let own = filter (\(_, s) -> spanStart s == 1) (placesOf (tellApart [document [(e, 1), (Fig, 1), (e, 1)]]))
+          map (spanNth . snd) own @?= [0, 1, 2],
+      testCase "root ADR 0810: the order goes through the documents, and a book without chapters has none" $ do
+        ordersOf [CaptionedTable, Listing] @?= [0, 1]
+        map (spanNth . snd) (placesOf (tellApart [document [(Fig, 1)], document [(Fig, 1)]])) @?= [0, 1]
+        tellApart [] @?= [],
+      testGroup
+        "root ADR 0810 I9: the ids of HTML"
+        [ testCase "from the second of one name in a document, the name with its number" $ do
+            let ids es = idsOf [document es]
+            ids [(ChapterHeading, 1), (ChapterHeading, 2), (ChapterHeading, 1), (BareHeading, 1)] @?= ["h-1-1", "h-1-2", "h-1-1-2", "h-1-1-3"]
+            ids [(MarkInText, 1), (Item, 1), (MarkInNote, 1), (Item, 1)] @?= ["i-1-1", "c-terms-1-1", "i-1-1-2", "c-terms-1-1-2"],
+          testCase "a chapter listed twice has the same ids in both" $ do
+            let doc = document [(ChapterHeading, 1), (ChapterHeading, 1)]
+            idsOf [doc, doc] @?= ["h-1-1", "h-1-1-2", "h-1-1", "h-1-1-2"],
+          testCase "headings of one start and two ends are at order 0, and their ids differ" $ do
+            let docs = tellApart [Document (FileId 1) [heading (mkSpan (FileId 1) 1 e) Nothing | e <- [5, 6]]]
+            map (spanNth . snd) (placesOf docs) @?= [0, 0]
+            idsOf docs @?= ["h-1-1", "h-1-1-2"],
+          testCase "the id of a label is the label, and takes no number" $
+            idsOf [Document (FileId 1) [heading (sp 1) l | l <- [Nothing, Just "intro", Nothing]]] @?= ["h-1-1", "intro", "h-1-1-2"],
+          testCase "an entry of the contents has the id of its heading" $ do
+            let book = fst (assemble cfg (\_ _ _ -> Right "") (tellApart [document [(ChapterHeading, 1), (ChapterHeading, 1)]]))
+            map teAnchor (bookToc book) @?= ["h-1-1", "h-1-1-2"]
+            map (htmlIdAt book . teSpan) (bookToc book) @?= ["h-1-1", "h-1-1-2"]
+        ]
     ]
+  where
+    heading s l = Block s l Nothing (Heading 1 noHeadingAttrs [])
+    -- the ids of the headings, the marks and the items, in the order of the documents
+    idsOf docs =
+      let told = tellApart docs
+          book = fst (assemble cfg (\_ _ _ -> Right "") told)
+       in filter (/= "") (map (htmlIdAt book . snd) (placesOf told))

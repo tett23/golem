@@ -1,6 +1,7 @@
 module Main (main) where
 
 import Data.ByteString qualified as BS
+import Data.List (sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set qualified as Set
@@ -205,8 +206,25 @@ tests =
         -- the stage that gives each of them
         map stage noticeCodes @?= ["02", "02", "02", "02", "02", "03", "03", "03", "03", "04", "04", "04", "04", "05", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "07", "08", "08", "08", "02"]
         map stage infoCodes @?= ["01", "02", "05", "07", "05"]
-        map stage profileDependentCodes @?= ["05", "03", "08", "08", "07", "07", "07", "04"]
+        map stage profileDependentCodes @?= ["05", "03", "08", "08", "07", "07", "07"]
         assertBool "preflight is 09" (all ((== "09") . stage) preflightCodes),
+      testCase "root ADR 0810: the order of a span takes part in equality and order, and is shown when it is not 0" $ do
+        let sp0 = mkSpan (FileId 2) 3 5
+            sp1 = sp0 {spanNth = 1}
+        spanNth sp0 @?= 0
+        spanNth (plainSpan sp0) @?= 0
+        assertBool "two orders are two places" (sp0 /= sp1)
+        sort [sp1, mkSpan (FileId 2) 3 6, sp0, mkSpan (FileId 2) 4 5] @?= [sp0, sp1, mkSpan (FileId 2) 3 6, mkSpan (FileId 2) 4 5]
+        show sp0 @?= "SrcSpan {spanFile = FileId 2, spanStart = 3, spanEnd = 5}"
+        show sp1 @?= "SrcSpan {spanFile = FileId 2, spanStart = 3, spanEnd = 5, spanNth = 1}",
+      testCase "root ADR 0810 I10: no range of a diagnostic that goes out has an order" $ do
+        let sp n = (mkSpan (FileId 0) 3 5) {spanNth = n}
+            d = (diagnostic "G04106" Warning (sp 2) "m") {diagRelated = [(sp 1, "r")], diagFixes = [Fix "f" [(sp 3, "x")]]}
+            ranges x = map spanNth (diagSpan x : map fst (diagRelated x) <> [s | f <- diagFixes x, (s, _) <- fixEdits f])
+        ranges d @?= [2, 1, 3]
+        ranges (plainRanges d) @?= [0, 0, 0]
+        plainRanges d @?= d {diagSpan = sp 0, diagRelated = [(sp 0, "r")], diagFixes = [Fix "f" [(sp 0, "x")]]}
+        map ranges (finishDiagnostics Dev Nothing Set.empty True [d]) @?= [[0, 0, 0]],
       testCase "human rendering" $ do
         let src = "abc\ndef"
             files = Map.fromList [(FileId 0, SourceInfo "x.gm" (mkLineIndex src))]

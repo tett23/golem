@@ -25,6 +25,8 @@ module Golem.Assemble
     ChannelEntry (..),
     ListAt,
     assemble,
+    tellApart,
+    htmlIdAt,
     droppedBlankLines,
     citeNumber,
     tocWithinDepth,
@@ -47,7 +49,6 @@ module Golem.Assemble
     documentEndnotes,
     inlineSidenotes,
     endnotesTitle,
-    headingAnchor,
   )
 where
 
@@ -58,8 +59,9 @@ import Control.Monad.State.Strict
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.Function (on)
+import Data.Functor.Const (Const (..))
 import Data.Graph (SCC (..), stronglyConnComp)
-import Data.List (groupBy, intercalate, nub, sortOn)
+import Data.List (groupBy, intercalate, mapAccumL, nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -74,7 +76,7 @@ import Golem.Bibliography (EntryPart)
 import Golem.Doc.Citation (CitePiece, citationPieces)
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
-import Golem.Doc.Made (withoutPlaces)
+import Golem.Doc.Made (Placed (..), traversePlaced, withoutPlaces)
 import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems)
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
@@ -274,6 +276,8 @@ data Book = Book
     -- | The visible separators after style resolution, keyed also by name because Emet may assign one span to multiple results.
     bookSeparators :: !(Map (SrcSpan, Text) SeparatorAppearance),
     bookHeadings :: !(Map SrcSpan HeadingInfo),
+    -- | the id in HTML of each heading, index mark and channel item (root ADR 0810)
+    bookAnchors :: !(Map SrcSpan Text),
     bookFigures :: !(Map SrcSpan Text),
     -- | the listing number of each code block with a caption (golem-driver ADR 0023)
     bookListings :: !(Map SrcSpan Text),
@@ -528,9 +532,40 @@ traverseNoteBody f = traverse $ \case
   b@(Block _ _ _ (Paragraph st is)) -> (\is' -> b {blockBody = Paragraph st is'}) <$> f is
   b -> pure b
 
-headingAnchor :: Maybe Text -> SrcSpan -> Text
-headingAnchor (Just l) _ = l
-headingAnchor Nothing (SrcSpan (FileId f) s _) = "h-" <> T.pack (show f) <> "-" <> T.pack (show s)
+{- | The nodes the book finds by their places, told apart (root ADR 0810): each
+of those at one range has its order there, from 0, through every document and
+whatever its kind, as the PDF finds nodes of several kinds in one table.
+-}
+tellApart :: [Document] -> [Document]
+tellApart docs = evalState (traverse (traversePlaced (const place)) docs) Map.empty
+  where
+    place sp = state $ \seen ->
+      let n = Map.findWithDefault 0 sp seen
+       in (sp {spanNth = n}, Map.insert sp (n + 1) seen)
+
+{- | The ids of the headings, the index marks and the channel items (root ADR
+0810): the label of a heading, or the kind, the file and the start of the
+range, followed in one document by -2, -3, ... from the second of one name.
+-}
+anchorsOf :: [Document] -> Map SrcSpan Text
+anchorsOf = Map.fromList . concatMap (concat . snd . mapAccumL named Map.empty . getConst . traversePlaced (\p sp -> Const [(p, sp)]))
+  where
+    named seen (p, sp) = case p of
+      PlacedHeading (Just l) -> (seen, [(sp, l)])
+      PlacedHeading Nothing -> auto "h"
+      PlacedIndexMark -> auto "i"
+      PlacedItem channel -> auto ("c-" <> channel)
+      PlacedOther -> (seen, [])
+      where
+        auto kind =
+          let FileId f = spanFile sp
+              name = kind <> "-" <> T.pack (show f) <> "-" <> T.pack (show (spanStart sp))
+              n = Map.findWithDefault (1 :: Int) name seen
+           in (Map.insert name (n + 1) seen, [(sp, if n == 1 then name else name <> "-" <> T.pack (show n))])
+
+-- | The id of a heading, an index mark or a channel item (root ADR 0810).
+htmlIdAt :: Book -> SrcSpan -> Text
+htmlIdAt book sp = Map.findWithDefault "" sp (bookAnchors book)
 
 -- | @{n}@, @{1}.{n}@, ... @{1}.{2}.{3}.{4}.{5}.{n}@ by the level (docs/adr/0188).
 defaultHeadingFormat :: Int -> Text
@@ -563,20 +598,14 @@ data NumSt = NumSt
     -- | display math equation counter and assigned row numbers (root ADR 0641)
     nsMathCount :: !Integer,
     nsMathRows :: !(Map SrcSpan (Maybe Integer, Integer)),
-    -- | every element that took a number, the last one first, even at the same place as another (root ADR 0810)
-    nsNumbered :: ![(Element, SrcSpan)],
     nsDiags :: ![Diagnostic]
   }
 
--- | The kinds of the elements the book finds by their places (root ADR 0810).
-data Element = HeadingElement | ListElement | FigureElement | CodeElement | TableElement | TheoremElement | MathRowElement | PageMark
-  deriving stock (Eq, Ord)
-
-numberDocs :: AssembleConfig -> [Document] -> NumSt
-numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels 0) Nothing Nothing 0 Map.empty Map.empty 0 Map.empty 0 Map.empty Map.empty Map.empty 0 Map.empty [] [])
+numberDocs :: AssembleConfig -> Map SrcSpan Text -> [Document] -> NumSt
+numberDocs cfg anchors docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels 0) Nothing Nothing 0 Map.empty Map.empty 0 Map.empty 0 Map.empty Map.empty Map.empty 0 Map.empty [])
   where
     doc (Document fid bs) = mapM_ (blk fid) bs
-    blk fid whole@(Block sp lbl lang b) = case b of
+    blk fid whole@(Block sp _ lang b) = case b of
       Heading l a is -> do
         st <- get
         let cs = nsCounters st
@@ -604,7 +633,7 @@ numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels
             figureReset = if l == 1 then 0 else nsFigure st
             -- the title of the copies, without the anchors of lists (docs/adr/0145)
             -- the language of the heading wraps the whole title of the copies (docs/adr ADR 0187)
-            info = HeadingInfo l nums numText (inLang sp lang (withoutAnchors (fromMaybe is (haTocTitle a)))) (headingAnchor lbl sp) fid
+            info = HeadingInfo l nums numText (inLang sp lang (withoutAnchors (fromMaybe is (haTocTitle a)))) (Map.findWithDefault "" sp anchors) fid
             -- G04007: @number equal to the number it would get without it (golem-syntax ADR 0002)
             -- inside a @nonumber scope, a heading without @number gets no number, so @number is not redundant (root ADR 0648)
             redundant = [redundantNumber cfg sp n | not (haNoNumber a), isNothing scope, Just n <- [toInteger <$> haNumber a], n == cs !! (l - 1) + 1]
@@ -626,18 +655,18 @@ numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels
         unless (figNoNumber f) $ do
           st <- get
           let n = nsFigure st + 1
-          put (numbered FigureElement sp st) {nsFigure = n, nsFigures = Map.insert sp (nsChapter st, n) (nsFigures st)}
+          put st {nsFigure = n, nsFigures = Map.insert sp (nsChapter st, n) (nsFigures st)}
         mapM_ (blk fid) (figCaption f)
       -- a code block with a caption has a listing number (golem-driver ADR 0023), unless it has @nonumber (docs/adr/0200)
       CodeBlock Code {codeCaption = Just _, codeNoNumber = False} -> do
         st <- get
         let n = nsListing st + 1
-        put (numbered CodeElement sp st) {nsListing = n, nsListings = Map.insert sp (nsChapter st, n) (nsListings st)}
+        put st {nsListing = n, nsListings = Map.insert sp (nsChapter st, n) (nsListings st)}
       -- a table with a caption has a table number, unless it has @nonumber (docs/adr/0262)
       TableBlock Table {tableCaption = Just _, tableNoNumber = False} -> do
         st <- get
         let n = nsTable st + 1
-        put (numbered TableElement sp st) {nsTable = n, nsTables = Map.insert sp (nsChapter st, n) (nsTables st)}
+        put st {nsTable = n, nsTables = Map.insert sp (nsChapter st, n) (nsTables st)}
       -- the formulas of a paragraph take their numbers in the order of the document, as those of their own do (root ADR 0783)
       TheoremBlock stRef hd _ -> do
         forM_ (guard (isJust (thTitle hd)) *> Map.lookup (styleRefName stRef) (acTheorems cfg)) $ \ts -> do
@@ -647,7 +676,7 @@ numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels
               let counter = thsCounter ts
                   n = Map.findWithDefault 0 counter (nsTheoremCounts st) + 1
               put
-                (numbered TheoremElement sp st)
+                st
                   { nsTheoremCounts = Map.insert counter n (nsTheoremCounts st),
                     nsTheorems = Map.insert sp (Just (nsChapter st, n), ts) (nsTheorems st)
                   }
@@ -665,54 +694,11 @@ numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels
       | mathRowNumbered r && isNothing (mathRowTag r) = do
           st <- get
           let n = nsMathCount st + 1
-          put (numbered MathRowElement (mathRowSpan r) st) {nsMathCount = n, nsMathRows = Map.insert (mathRowSpan r) (nsChapter st, n) (nsMathRows st)}
+          put st {nsMathCount = n, nsMathRows = Map.insert (mathRowSpan r) (nsChapter st, n) (nsMathRows st)}
       | otherwise = pure ()
-    numbered element sp st = st {nsNumbered = (element, sp) : nsNumbered st}
     head' = \case
       (x : _) -> x
       [] -> 0
-
-{- | G04015 and G04016 (root ADR 0810): the elements of one kind at the same
-place. The tables of the numbers, the contents and the pages have the place
-as their key, so the last of them takes the place of the others. The kinds
-with a number are those 'numberDocs' gave one. The marks followed to their
-pages are one kind, as the PDF finds them all in one table.
--}
-overlapDiagnostics :: NumSt -> [Document] -> [Diagnostic]
-overlapDiagnostics ns docs =
-  [ diagnostic code Warning sp message
-  | ((element, _), (sp, n)) <- Map.toList places,
-    n > 1,
-    let (code, message) = describe (T.pack (show n)) element
-  ]
-  where
-    -- the place of the first with how many there are: the place in the key says nothing of where a filter made it
-    places = Map.fromListWith (\(_, n) (sp, m) -> (sp, n + m)) [((element, sp), (sp, 1 :: Int)) | (element, sp) <- elements]
-    elements = reverse (nsNumbered ns) <> [e | Document _ bs <- docs, b <- allBlocks bs, e <- placed b]
-    placed (Block sp _ _ body) =
-      [(HeadingElement, sp) | Heading {} <- [body]]
-        <> [(ListElement, sp) | ChannelOutput _ <- [body]]
-        <> [(PageMark, at) | i <- bodyInlines body, Just at <- [listed i]]
-        <> [(PageMark, at) | (_, i) <- noteInlines Nothing (bodyInlineRoots body), Just at <- [labelled i]]
-    listed = \case
-      IndexMark sp _ -> Just sp
-      ChannelItem sp _ -> Just sp
-      _ -> Nothing
-    labelled = \case
-      Note sp _ (Just _) _ -> Just sp
-      Sidenote sp _ (Just _) _ -> Just sp
-      Endnote sp _ (Just _) _ -> Just sp
-      _ -> Nothing
-    describe n = \case
-      HeadingElement -> untold n "見出し"
-      ListElement -> untold n "一覧の出力"
-      FigureElement -> untold n "図版"
-      CodeElement -> untold n "コード"
-      TableElement -> untold n "表"
-      TheoremElement -> untold n "定理"
-      MathRowElement -> untold n "式の行"
-      PageMark -> ("G04016", "同じ位置に、ページをたどる印（索引の印、チャンネルの項目、ラベル付きの注）が " <> n <> " 個あり、ページを区別できません")
-    untold n name = ("G04015", "同じ位置に" <> name <> "が " <> n <> " 個あり、番号、目次、一覧を区別できません。ブロックコマンドなら、一回の呼び出しで一つだけ返すように分けてください")
 
 -- ------------------------------------------------------------------ assembly
 
@@ -725,7 +711,8 @@ assemble ::
 assemble cfg evalDeferred docs0 =
   let (docs1, blankDiags) = droppedBlankLines (acPageLines cfg) docs0
       docs = map withTheoremGroups docs1
-      ns = numberDocs cfg docs
+      anchors = anchorsOf docs
+      ns = numberDocs cfg anchors docs
       figureWritten = Map.map (\(ch, n) -> formatNumber (acFigureFormat cfg) [n] ch) (nsFigures ns)
       listingWritten = Map.map (\(ch, n) -> formatNumber (acListingFormat cfg) [n] ch) (nsListings ns)
       tableWritten = Map.map (\(ch, n) -> formatNumber (acTableFormat cfg) [n] ch) (nsTables ns)
@@ -785,6 +772,7 @@ assemble cfg evalDeferred docs0 =
           { bookDocs = docsFinal,
             bookSeparators = Map.empty,
             bookHeadings = nsHeadings ns,
+            bookAnchors = anchors,
             bookFigures = Map.mapMaybe (either (const Nothing) Just) figureWritten,
             bookListings = Map.mapMaybe (either (const Nothing) Just) listingWritten,
             bookTables = Map.mapMaybe (either (const Nothing) Just) tableWritten,
@@ -813,7 +801,7 @@ assemble cfg evalDeferred docs0 =
             bookDrawings = Map.empty,
             bookLinePictures = Map.empty
           },
-        sortDiagnostics (nsDiags ns <> overlapDiagnostics ns docs <> figureErrors <> unwritableErrors <> labelDiags <> resolveDiags <> tocDiags <> listNumberNotices cfg docs <> trailingBreaks docs <> blankDiags <> indexDiags)
+        sortDiagnostics (nsDiags ns <> figureErrors <> unwritableErrors <> labelDiags <> resolveDiags <> tocDiags <> listNumberNotices cfg docs <> trailingBreaks docs <> blankDiags <> indexDiags)
       )
 
 {- | G04012, G04013 and G04014 (docs/adr/0213): the first slot of the
@@ -827,7 +815,8 @@ unwritableNumber code key fmt sp u =
 -- | G04007 at the @number line of the block (golem-syntax ADR 0002).
 redundantNumber :: AssembleConfig -> SrcSpan -> Integer -> Diagnostic
 redundantNumber cfg sp n =
-  notice "G04007" (Map.findWithDefault sp sp (acNumberSites cfg)) ("@number " <> T.pack (show n) <> " は自動で振られる番号と同じです")
+  -- the evaluation, which wrote the table, gives no order (root ADR 0810)
+  notice "G04007" (Map.findWithDefault sp sp {spanNth = 0} (acNumberSites cfg)) ("@number " <> T.pack (show n) <> " は自動で振られる番号と同じです")
 
 {- | G04007 for the items of numbered lists. An attribute before an item
 makes a list of its own, which without the attribute would continue the
@@ -993,10 +982,10 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
       | Document fid bs <- docs,
         whole@(Block sp l _ body) <- allBlocks bs,
         t <-
-          [(name, LabelTarget sp num title (headingAnchor (Just name) sp) fid Nothing) | let (num, title) = describe sp body, Just name <- [l]]
+          [(name, LabelTarget sp num title name fid Nothing) | let (num, title) = describe sp body, Just name <- [l]]
             <> concat
               [ -- the label of a formula in a paragraph has no number and no title, as that of a formula of its own (root ADR 0783)
-              [(name, LabelTarget dsp Nothing [] (headingAnchor (Just name) dsp) fid Nothing) | Just name <- [lbl]]
+              [(name, LabelTarget dsp Nothing [] name fid Nothing) | Just name <- [lbl]]
                 <> [(name, LabelTarget (mathRowSpan r) (mathRowRef r) [] name fid Nothing) | r <- mathBlockRows m, Just name <- [mathRowLabel r]]
               | (dsp, lbl, m) <- displayedFormulas whole
               ]

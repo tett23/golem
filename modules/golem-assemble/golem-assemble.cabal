@@ -54,10 +54,14 @@ test-suite golem-assemble-test
     , golem-assemble
     , golem-bibliography
     , golem-doc
+    , golem-doc-gen
     , golem-numerals
     , golem-syntax
     , golem-test-support
+    , hedgehog       >=1.4  && <1.6
+    , mtl
     , tasty          >=1.4 && <1.6
+    , tasty-hedgehog >=1.4  && <1.5
     , tasty-hunit    >=0.10 && <0.11
     , text
   default-language: GHC2021

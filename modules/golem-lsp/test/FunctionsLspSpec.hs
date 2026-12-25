@@ -10,13 +10,14 @@ import Data.ByteString qualified as BS
 import Data.Either (isRight)
 import Data.List (sortOn)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Lsp.Features
 import Golem.Lsp.Server (runGolemLspWithHandles)
 import Golem.Lsp.Workspace
+import Golem.Syntax
 import Golem.TestSupport.Gen (genText)
 import Golem.TestSupport.Manifest (TestManifest (..), manifestToml, testManifest)
 import Hedgehog (forAll, property, (===))
@@ -108,6 +109,17 @@ functionsLspTests =
         withFunctions $ \_ ws -> do
           codesOf ws "a.gm" @?= []
           codesOf ws "fn/book.emet" @?= [],
+      testCase "root ADR 0810 I10: the places of a diagnostic on two index marks at one place have no order" $
+        withFunctions $ \dir _ -> do
+          let marks = "tidy bs = bs ++ block::paragraph [IndexMark [[Kenten Nothing [Text \"甲\"]]] [\"甲\"] IndexPoint, IndexMark [[Upright \"甲\"]] [\"甲\"] IndexPoint] ++ [ChannelOutput IndexOutput]"
+          BS.writeFile (dir </> "fn/book.emet") (TE.encodeUtf8 (T.replace "tidy bs = bs" marks bookEmet))
+          BS.writeFile (dir </> "a.gm") (TE.encodeUtf8 chapter)
+          ws <- openWorkspace dir
+          case [d | d <- fromMaybe [] (Map.lookup "a.gm" (diagnosticsFor ws)), diagCode d == DiagnosticCode "G04106"] of
+            [d] -> do
+              assertBool "another place" (not (null (diagRelated d)))
+              filter (/= 0) (map spanNth (diagSpan d : map fst (diagRelated d))) @?= []
+            other -> assertFailure (show (other, diagnosticsFor ws)),
       testCase "completion in a .emet: the variables of the patterns and module functions" $
         withFunctions $ \_ ws -> do
           let names o = map cmpLabel <$> completionsIO ws "fn/book.emet" o

@@ -1572,7 +1572,7 @@ preflight po = do
       redlinesAfter <- if redlinesOn then readRedlines (poRoot po) else pure []
       let (redlineDs, redlineSources) = redlineChecks (ruRedlines rules) sources (findings redlinesBefore manuscripts <> changedDuring redlinesBefore redlinesAfter)
           tagged = maybe (diagnostics <> redlineDs) (\name -> map (forNamedPdf name) (diagnostics <> redlineDs)) (poTarget po)
-      pure (PreflightResult (sortDiagnostics tagged) (sources <> redlineSources) ((\(bytes, _, _) -> bytes) <$> pdf) ((\(_, view, _) -> view) <$> pdf) label skipped (ruBasedOn rules) (pdf >>= \(_, _, format) -> format))
+      pure (PreflightResult (sortDiagnostics (map plainRanges tagged)) (sources <> redlineSources) ((\(bytes, _, _) -> bytes) <$> pdf) ((\(_, view, _) -> view) <$> pdf) label skipped (ruBasedOn rules) (pdf >>= \(_, _, format) -> format))
 
 -- | A font of style.toml with its bytes, or nothing when it cannot be read (root ADR 0676).
 readFontFile :: FilePath -> T.Text -> IO (T.Text, Maybe BS.ByteString)

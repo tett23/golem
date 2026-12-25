@@ -82,7 +82,7 @@ import System.FilePath ((</>))
 import Toml.Schema.Matcher (Scope (..))
 
 evalMagic :: ByteString
-evalMagic = "GOLEM_GALLEY_EVAL_V5"
+evalMagic = "GOLEM_GALLEY_EVAL_V6"
 
 hexKey :: ByteString -> FilePath
 hexKey = concatMap (\w -> let s = showHex w "" in if length s == 1 then '0' : s else s) . BS.unpack
@@ -267,16 +267,17 @@ getSegment :: Get Golem.Syntax.Span.Segment
 getSegment = Golem.Syntax.Span.Segment . toEnum . fromIntegral <$> getWord8 <*> get <*> getSrcSpan
 
 putSrcSpan :: SrcSpan -> Put
-putSrcSpan (MkSrcSpan f s e made origins node) = do
+putSrcSpan (MkSrcSpan f s e nth made origins node) = do
   putFileId f
   put s
   put e
+  put nth
   putSpanMade made
   putMaybe (putList putSegment) origins
   putMaybe putSourceNode node
 
 getSrcSpan :: Get SrcSpan
-getSrcSpan = MkSrcSpan <$> getFileId <*> get <*> get <*> getSpanMade <*> getMaybe (getList getSegment) <*> getMaybe getSourceNode
+getSrcSpan = MkSrcSpan <$> getFileId <*> get <*> get <*> get <*> getSpanMade <*> getMaybe (getList getSegment) <*> getMaybe getSourceNode
 
 -- ------------------------------------------------------------------ Document & Content
 
