@@ -169,7 +169,7 @@ theorem root_adr0352_i5_stored_choice (stops : Nat → Bool) (disk : Nat → Opt
         free (liftHalt halt) (liftAllowed disk allowed) (liftStep paraStep) (liftStep controlStep)
         (liftPayload disk payload) fuel (jobState stops disk owner fuel state) := by
   unfold chooseStored choosePayloads jobState
-  cases gate : reuseAllowed available widthsSame oldCount count owner body before current extra with
+  cases reuseAllowed available widthsSame oldCount count owner body before current extra with
   | true => rw [if_pos (show true = true from rfl), if_pos (show true = true from rfl)]
   | false =>
     rw [if_neg (show ¬ (false = true) by decide), if_neg (show ¬ (false = true) by decide)]
@@ -182,7 +182,7 @@ theorem root_adr0352_i5_stored_choice (stops : Nat → Bool) (disk : Nat → Opt
       cases free with
       | true =>
         have empty := readPairs_none (diskRun stops (owner + 1) fuel) disk (grid rfl)
-        simp [diskReady, empty] at ready
+        simp [diskReady, empty, List.isEmpty] at ready
       | false =>
         exact (disk_lift stops disk halt allowed paraStep controlStep current payload typed barrier (owner + 1) fuel state
           (full_present _ disk (ready_full _ disk ready))).symm
