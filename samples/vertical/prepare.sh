@@ -9,6 +9,8 @@ sh "$ROOT/scripts/manual/fetch-fonts.sh" "$ROOT/manual/fonts"
 for book in magazine play audio-drama; do
     mkdir -p "$HERE/$book/fonts"
     cp "$ROOT/manual/fonts/"* "$HERE/$book/fonts/"
+    mkdir -p "$HERE/$book/icc"
+    cp "$ROOT/samples/icc/"* "$HERE/$book/icc/"
 done
 mkdir -p "$HERE/magazine/images"
 cp "$ROOT/samples/monet-catalog/assets/seine.jpg" "$HERE/magazine/images/seine.jpg"

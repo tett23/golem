@@ -1,0 +1,140 @@
+{
+  "dpi": 144,
+  "box": "bleed",
+  "plates": {
+    "C": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "M": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "Y": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "K": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "Golem Wakaba": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "Golem Fukamidori": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "Golem Kimidori": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "Golem Aomidori": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "Golem Usumidori": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "Golem Matsuba": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "常磐 緑": {
+      "kind": "gray",
+      "bits": 8
+    },
+    "golem wakaba": {
+      "kind": "gray",
+      "bits": 8
+    }
+  },
+  "delivery": {
+    "C": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "M": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "Y": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "K": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "Golem Wakaba": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "Golem Fukamidori": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "Golem Kimidori": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "Golem Aomidori": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "Golem Usumidori": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "Golem Matsuba": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "常磐 緑": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    },
+    "golem wakaba": {
+      "embeddedScreenRequired": false,
+      "compression": "none",
+      "acceptedBits": [
+        8
+      ]
+    }
+  }
+}

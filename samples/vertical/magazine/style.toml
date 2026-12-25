@@ -39,6 +39,9 @@ hanging-punctuation = true
 [numbers]
 vertical = "kanji"
 
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
 [color.swatches]
 accent = { cmyk = [85, 35, 20, 10] }
 tint = { cmyk = [12, 4, 0, 0] }

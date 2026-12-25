@@ -40,6 +40,9 @@ ja-license = "fonts/LICENSE-NotoSansJP.txt"
 latin = "fonts/SourceCodePro-Regular.otf"
 latin-license = "fonts/LICENSE-SourceCodePro.md"
 
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
 [color.swatches]
 indigo = { cmyk = [0, 0, 0, 85] }
 teal = { cmyk = [0, 0, 0, 60] }

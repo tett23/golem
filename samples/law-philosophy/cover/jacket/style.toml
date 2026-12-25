@@ -39,6 +39,9 @@ ja-license = "fonts/LICENSE-ShipporiMincho.txt"
 latin = "fonts/SourceSerif4-Regular.otf"
 latin-license = "fonts/LICENSE-SourceSerif4.md"
 
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
 [color.swatches]
 ink = { cmyk = [0, 0, 0, 100] }
 gray = { cmyk = [0, 0, 0, 55] }

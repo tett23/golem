@@ -94,6 +94,9 @@ color = "cue"
 font = "sans"
 size = "7pt"
 
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
 [color.swatches]
 cue = { cmyk = [70, 30, 0, 40] }
 

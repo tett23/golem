@@ -7,4 +7,6 @@ sh "$ROOT/scripts/manual/fetch-fonts.sh" "$ROOT/manual/fonts"
 for project in muromachi-court discourse-politeness honorifics unsupervised-proofreading; do
     mkdir -p "$HERE/$project/fonts"
     cp "$ROOT/manual/fonts/"* "$HERE/$project/fonts/"
+    mkdir -p "$HERE/$project/icc"
+    cp "$ROOT/samples/icc/"* "$HERE/$project/icc/"
 done

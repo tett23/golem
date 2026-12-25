@@ -1139,14 +1139,14 @@ decodePdfProgram = \case
   _ -> bad "Pdf.Program が必要です"
   where
     pdfOp = \case
-      RCon "MoveTo" [x, y] -> D.PdfMove <$> ratD x <*> ratD y
-      RCon "LineTo" [x, y] -> D.PdfLine <$> ratD x <*> ratD y
-      RCon "CurveTo" [x1, y1, x2, y2, x3, y3] ->
+      RCon "PdfMoveTo" [x, y] -> D.PdfMove <$> ratD x <*> ratD y
+      RCon "PdfLineTo" [x, y] -> D.PdfLine <$> ratD x <*> ratD y
+      RCon "PdfCurveTo" [x1, y1, x2, y2, x3, y3] ->
         D.PdfCurve <$> ratD x1 <*> ratD y1 <*> ratD x2 <*> ratD y2 <*> ratD x3 <*> ratD y3
-      RCon "ClosePath" [] -> pure D.PdfClose
+      RCon "PdfClosePath" [] -> pure D.PdfClose
       RCon "Rect" [x, y, w, h] -> D.PdfRect <$> ratD x <*> ratD y <*> ratD w <*> ratD h
-      RCon "Stroke" [] -> pure D.PdfStroke
-      RCon "Fill" [] -> pure D.PdfFill
+      RCon "PdfStroke" [] -> pure D.PdfStroke
+      RCon "PdfFill" [] -> pure D.PdfFill
       RCon "FillEvenOdd" [] -> pure D.PdfFillEvenOdd
       RCon "FillStroke" [] -> pure D.PdfFillStroke
       RCon "FillStrokeEvenOdd" [] -> pure D.PdfFillStrokeEvenOdd
