@@ -17087,6 +17087,7 @@ RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つデ�
 同じジョブは、`--force-print G08134` で書いた PDF も、同じ `golem` と Shem で確かめる（[root ADR 0798](adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)）。
 `scripts/samples/force-print.sh` は、欧文フォントの unitsPerEm を 1536 にした二ページの本を作り、`--force-print` を付けないと PDF ができず、付けると PDF と `forced-print.json` ができることを確かめる。
 次に、その PDF を `shem separate` が全ページで分版し、警告を一つも出さないことを確かめる。
+`shem separate` は Shem `v0.1.0-rc13` に無いので、この確かめだけは、Shem の main の固定したコミットをジョブの中でビルドして使う。
 
 同じジョブは、書き出せた PDF の控えも、同じ `golem` と Shem で確かめる（[root ADR 0800](adr/0800-keep-the-last-good-pdfs-outside-build.md)）。
 `scripts/samples/kept-pdf.sh` は、特色のある一ページの本を dev で組み、原稿に誤りを入れて prod で組んで、`build/pdf` が無くなり、画面に出た控えの PDF が dev で組んだものと等しいことを確かめる。
