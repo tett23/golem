@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""Expand the figure macros of the drafts: a line that is one upper-case word
+is replaced by TikZ paths computed here. Used while the drafts were written;
+the chapters hold the results."""
+import math, random, re, sys
+
+def brown():
+    rnd = random.Random(7)
+    x, y = 2.6, 2.4
+    pts = [(x, y)]
+    for _ in range(150):
+        x += rnd.gauss(0, 0.33); y += rnd.gauss(0, 0.33)
+        x = min(max(x, 0.1), 5.9); y = min(max(y, 0.1), 5.9)
+        pts.append((x, y))
+    out = []
+    for i in range(0, 150, 50):
+        out.append(r"\draw[ai] " + " -- ".join("(%.2f,%.2f)" % p for p in pts[i:i+51]) + ";")
+    out.append(r"\filldraw[fill=paper,draw=ink] (%.2f,%.2f) circle (0.12);" % pts[0])
+    out.append(r"\fill (%.2f,%.2f) circle (0.12);" % pts[-1])
+    return out
+
+def pack(n, seed):
+    # relax n unit discs into a compact cluster
+    rnd = random.Random(seed)
+    p = [[rnd.uniform(-1, 1), rnd.uniform(-1, 1)] for _ in range(n)]
+    d = 0.62
+    for _ in range(4000):
+        for i in range(n):
+            p[i][0] *= 0.995; p[i][1] *= 0.995
+            for j in range(i):
+                dx, dy = p[i][0]-p[j][0], p[i][1]-p[j][1]
+                r = math.hypot(dx, dy) or 1e-6
+                if r < d:
+                    k = (d-r)/r/2
+                    p[i][0] += dx*k; p[i][1] += dy*k
+                    p[j][0] -= dx*k; p[j][1] -= dy*k
+    return p
+
+def cluster(z, n, cx, cy, seed, scale=1.0):
+    p = pack(z+n, seed)
+    kinds = [1]*z + [0]*n
+    random.Random(seed+1).shuffle(kinds)
+    return [r"\filldraw[fill=%s,draw=ink] (%.2f,%.2f) circle (%.2f);" % ("ai-mid" if k else "paper", cx+scale*x, cy+scale*y, 0.33*scale) for (x, y), k in zip(p, kinds)]
+
+def carbon():
+    return cluster(6, 6, 1.5, 0, 3) + cluster(6, 7, 6.0, 0, 4) + cluster(6, 8, 10.5, 0, 5)
+
+
+def poly(pts, opts, close=False):
+    return r"\draw[%s] " % opts + " -- ".join("(%.2f,%.2f)" % p for p in pts) + (" -- cycle;" if close else ";")
+
+def lobes():
+    # contours of |psi| of the hydrogen 2p orbital, in a plane through the axis
+    out = []
+    for level, style in ((0.15, "ai-light,thick"), (0.35, "ai-mid,thick"), (0.6, "ai,thick"), (0.85, "ai,very thick")):
+        k = level * 2 / math.e
+        up = []
+        tmax = math.acos(level)
+        n = 40
+        inner, outer = [], []
+        for i in range(-n, n + 1):
+            th = tmax * i / n
+            g = min(k / math.cos(th), 2 / math.e)
+            def root(lo, hi):
+                rising = lo < hi
+                for _ in range(60):
+                    m = (lo + hi) / 2
+                    if m * math.exp(-m / 2) < g: lo = m
+                    else: hi = m
+                return m
+            a, b = root(0, 2), root(40, 2)
+            inner.append((a * math.sin(th), a * math.cos(th)))
+            outer.append((b * math.sin(th), b * math.cos(th)))
+        s = 0.42
+        for sign in (1, -1):
+            pts = [(5.9 + s * x, sign * s * z) for x, z in outer + inner[::-1]]
+            out.append(poly(pts, style, True))
+    return out
+
+def elements():
+    rows = [l.rstrip("\n").split("\t") for l in open("data/elements.tsv", encoding="utf-8")][1:]
+    return rows
+
+def ionization():
+    head = open("data/elements.tsv", encoding="utf-8").readline().rstrip("\n").split("\t")
+    col = [i for i, h in enumerate(head) if h.startswith("第一イオン化エネルギー")][0]
+    pts = [(int(r[0]), float(r[col])) for r in elements() if len(r) > col and r[col] and int(r[0]) <= 103]
+    X, Y = 0.128, 0.25
+    out = [r"\draw[->] (0,0) -- (13.7,0) node[below left] {原子番号};", r"\draw[->] (0,0) -- (0,6.9) node[above] {eV};"]
+    for y in (5, 10, 15, 20, 25):
+        out.append(r"\draw[ink-pale] (0,%.2f) -- (13.4,%.2f);" % (y*Y, y*Y))
+        out.append(r"\node[anchor=east] at (-0.05,%.2f) {%d};" % (y*Y, y))
+    for x in (20, 40, 60, 80, 100):
+        out.append(r"\draw (%.2f,0) -- (%.2f,-0.1);" % (x*X, x*X))
+    out.append(poly([(z*X, e*Y) for z, e in pts], "ai,thick"))
+    d = dict(pts)
+    for z, name, dx, dy in ((2, "He", .25, .15), (10, "Ne", 0, .3), (18, "Ar", 0, .3), (36, "Kr", 0, .3), (54, "Xe", 0, .3), (86, "Rn", 0, .3)):
+        out.append(r"\fill[ai] (%.2f,%.2f) circle (0.09);" % (z*X, d[z]*Y))
+        out.append(r"\node at (%.2f,%.2f) {%s %d};" % (z*X+dx+0.25, d[z]*Y+dy, name, z))
+    for z, name in ((3, "Li"), (11, "Na"), (19, "K"), (37, "Rb"), (55, "Cs"), (87, "Fr")):
+        out.append(r"\filldraw[fill=paper,draw=ink] (%.2f,%.2f) circle (0.08);" % (z*X, d[z]*Y))
+        out.append(r"\node[below] at (%.2f,%.2f) {%s};" % (z*X, d[z]*Y-0.05, name))
+    return out
+
+def ptable_pos(z):
+    table = [(1, 1, 1), (2, 1, 18)]
+    if z == 1: return 1, 1
+    if z == 2: return 1, 18
+    for start, period in ((3, 2), (11, 3)):
+        if start <= z < start + 8:
+            k = z - start
+            return period, (k + 1 if k < 2 else k + 11)
+    for start, period in ((19, 4), (37, 5)):
+        if start <= z < start + 18: return period, z - start + 1
+    for start, period in ((55, 6), (87, 7)):
+        if start <= z < start + 32:
+            k = z - start
+            if k < 2: return period, k + 1
+            if k < 16: return period + 2.5, k + 1.0 + 0.0
+            return period, k - 13
+    return None
+
+def blocks():
+    out = []
+    w, h = 0.74, 0.8
+    fills = {"s": "ai-light", "p": "ai-pale", "d": "ink-pale", "f": "paper"}
+    for r in elements():
+        z = int(r[0]); per, col = ptable_pos(z)
+        if per > 8: b = "f"
+        elif col <= 2 or z == 2: b = "s"
+        elif col >= 13: b = "p"
+        else: b = "d"
+        x, y = (col - 1) * w, -per * h
+        closed = z in (2, 10, 18, 36, 54, 86, 118)
+        out.append(r"\filldraw[fill=%s,draw=%s%s] (%.2f,%.2f) rectangle (%.2f,%.2f);" % (fills[b], "ink" if closed else "ink-mid", ",very thick" if closed else "", x, y, x + w, y + h))
+        out.append(r"\node at (%.2f,%.2f) {%s};" % (x + w/2, y + h/2, r[1]))
+    for n in range(1, 8):
+        out.append(r"\node[anchor=east] at (-0.1,%.2f) {%d};" % (-n * h + h/2, n))
+    return out
+
+def boxes():
+    out = []
+    names = [("H", "水素"), ("He", "ヘリウム"), ("Li", "リチウム"), ("Be", "ベリリウム"), ("B", "ホウ素"), ("C", "炭素"), ("N", "窒素"), ("O", "酸素"), ("F", "ふっ素"), ("Ne", "ネオン")]
+    xs = [4.0, 5.6, 7.2, 8.0, 8.8]
+    for x, l in ((4.4, "1s"), (6.0, "2s"), (8.4, "2p")):
+        out.append(r"\node at (%.2f,0.55) {%s};" % (x, l))
+    for i, (s, ja) in enumerate(names):
+        z = i + 1; y = -0.95 * i
+        occ = [0] * 5
+        left = z
+        for k in (0, 1):
+            occ[k] = min(2, left); left -= occ[k]
+        for k in range(2, 5):
+            if left: occ[k] += 1; left -= 1
+        for k in range(2, 5):
+            if left: occ[k] += 1; left -= 1
+        out.append(r"\node[anchor=west] at (0,%.2f) {%d};" % (y - 0.32, z))
+        out.append(r"\node[anchor=west] at (0.8,%.2f) {%s %s};" % (y - 0.32, s, ja))
+        for k, x in enumerate(xs):
+            out.append(r"\filldraw[fill=%s,draw=ink] (%.2f,%.2f) rectangle (%.2f,%.2f);" % ("ai-pale" if occ[k] == 2 else "paper", x, y - 0.68, x + 0.8, y + 0.04))
+            if occ[k] >= 1: out.append(r"\draw[ai,thick,->] (%.2f,%.2f) -- (%.2f,%.2f);" % (x + 0.27, y - 0.58, x + 0.27, y - 0.06))
+            if occ[k] == 2: out.append(r"\draw[ai,thick,<-] (%.2f,%.2f) -- (%.2f,%.2f);" % (x + 0.53, y - 0.58, x + 0.53, y - 0.06))
+    out.append(r"\node[anchor=west] at (10.0,%.2f) {1s が埋まる};" % (-0.95 - 0.32))
+    out.append(r"\node[anchor=west] at (10.0,%.2f) {一つずつ入る};" % (-0.95*6 - 0.32))
+    out.append(r"\node[anchor=west] at (10.0,%.2f) {2p まで埋まる};" % (-0.95*9 - 0.32))
+    return out
+
+def core():
+    pts = [(1.1*x/20, 18*(x/20)**2*math.exp(-x/10)) for x in range(0, 121)]
+    return [r"\fill[ai-light] " + " -- ".join("(%.2f,%.2f)" % q for q in pts) + " -- cycle;"]
+
+
+def mol(atoms, bonds, lone=(), dx=0, dy=0, gap=0.34):
+    """atoms: name -> (x, y, text); bonds: (a, b, order); lone: (atom, angle)."""
+    out = []
+    for a, b, k in bonds:
+        (x1, y1, _), (x2, y2, _) = atoms[a], atoms[b]
+        L = math.hypot(x2 - x1, y2 - y1); ux, uy = (x2 - x1) / L, (y2 - y1) / L
+        for s in {1: (0,), 2: (-.09, .09), 3: (-.14, 0, .14)}[k]:
+            out.append(r"\draw[thick] (%.2f,%.2f) -- (%.2f,%.2f);" % (dx + x1 + ux*gap - uy*s, dy + y1 + uy*gap + ux*s, dx + x2 - ux*gap - uy*s, dy + y2 - uy*gap + ux*s))
+    for a, ang in lone:
+        x, y, _ = atoms[a]; r = math.radians(ang)
+        cx, cy = dx + x + 0.36 * math.cos(r), dy + y + 0.36 * math.sin(r)
+        for s in (-.11, .11):
+            out.append(r"\fill[ai] (%.2f,%.2f) circle (0.055);" % (cx - s * math.sin(r), cy + s * math.cos(r)))
+    for x, y, txt in atoms.values():
+        out.append(r"\node at (%.2f,%.2f) {%s};" % (dx + x, dy + y, txt))
+    return out
+
+def arms():
+    out = []
+    data = [("H", 1, "水素"), ("O", 2, "酸素"), ("N", 3, "窒素"), ("C", 4, "炭素")]
+    angs = {1: [0], 2: [-37, -143], 3: [-90, 30, 150], 4: [0, 90, 180, 270]}
+    names = [r"$\text{H}_2$", r"$\text{H}_2\text{O}$", r"$\text{NH}_3$", r"$\text{CH}_4$"]
+    for i, (s, k, ja) in enumerate(data):
+        cx = 1.2 + 3.4 * i
+        for a in angs[k]:
+            r = math.radians(a)
+            out.append(r"\draw[ai,very thick] (%.2f,3) -- (%.2f,%.2f);" % (cx, cx + 0.85*math.cos(r), 3 + 0.85*math.sin(r)))
+        out.append(r"\filldraw[fill=ai-pale,draw=ink] (%.2f,3) circle (0.4);" % cx)
+        out.append(r"\node at (%.2f,3) {%s};" % (cx, s))
+        out.append(r"\node at (%.2f,1.45) {%s %d 本};" % (cx, ja, k))
+        at = {"c": (0, 0, s)}; bo = []
+        for j, a in enumerate(angs[k]):
+            r = math.radians(a)
+            at["h%d" % j] = (1.0*math.cos(r), 1.0*math.sin(r), "H"); bo.append(("c", "h%d" % j, 1))
+        if k == 1: at = {"c": (-.5, 0, "H"), "h": (.5, 0, "H")}; bo = [("c", "h", 1)]
+        out += mol(at, bo, (), cx, -0.4)
+        out.append(r"\node at (%.2f,-2.0) {%s};" % (cx, names[i]))
+    return out
+
+def isomers():
+    e = {"a": (0, 0, "C"), "b": (1.1, 0, "C"), "o": (2.2, 0, "O"), "h": (3.3, 0, "H"), "1": (-1.1, 0, "H"), "2": (0, 1, "H"), "3": (0, -1, "H"), "4": (1.1, 1, "H"), "5": (1.1, -1, "H")}
+    out = mol(e, [("1", "a", 1), ("a", "b", 1), ("b", "o", 1), ("o", "h", 1), ("a", "2", 1), ("a", "3", 1), ("b", "4", 1), ("b", "5", 1)], [("o", 90), ("o", 270)], 1.4, 0)
+    m = {"a": (0, 0, "C"), "o": (1.1, 0, "O"), "b": (2.2, 0, "C"), "1": (-1.1, 0, "H"), "2": (0, 1, "H"), "3": (0, -1, "H"), "4": (3.3, 0, "H"), "5": (2.2, 1, "H"), "6": (2.2, -1, "H")}
+    out += mol(m, [("1", "a", 1), ("a", "o", 1), ("o", "b", 1), ("b", "4", 1), ("a", "2", 1), ("a", "3", 1), ("b", "5", 1), ("b", "6", 1)], [("o", 90), ("o", 270)], 8.6, 0)
+    return out
+
+def lewisset():
+    out = []
+    w = {"o": (0, 0, "O"), "1": (-.8, -.65, "H"), "2": (.8, -.65, "H")}
+    out += mol(w, [("o", "1", 1), ("o", "2", 1)], [("o", 55), ("o", 125)], 1.0, 0)
+    n = {"n": (0, 0, "N"), "1": (-1, 0, "H"), "2": (1, 0, "H"), "3": (0, -1, "H")}
+    out += mol(n, [("n", "1", 1), ("n", "2", 1), ("n", "3", 1)], [("n", 90)], 4.1, 0)
+    c = {"c": (0, 0, "C"), "1": (-1.1, 0, "O"), "2": (1.1, 0, "O")}
+    out += mol(c, [("c", "1", 2), ("c", "2", 2)], [("1", 130), ("1", 230), ("2", 50), ("2", 310)], 7.6, 0)
+    m = {"a": (-.55, 0, "N"), "b": (.55, 0, "N")}
+    out += mol(m, [("a", "b", 3)], [("a", 180), ("b", 0)], 11.3, 0)
+    for x, t in ((1.0, r"$\text{H}_2\text{O}$"), (4.1, r"$\text{NH}_3$"), (7.6, r"$\text{CO}_2$"), (11.3, r"$\text{N}_2$")):
+        out.append(r"\node at (%.2f,-1.8) {%s};" % (x, t))
+    return out
+
+def ozone():
+    s = {"a": (-1.05, -.6, "O"), "o": (0, 0, "O"), "b": (1.05, -.6, "O")}
+    out = mol(s, [("a", "o", 2), ("o", "b", 1)], [("a", 100), ("a", 260), ("o", 90), ("b", 80), ("b", 330), ("b", 260)], 1.8, 0)
+    out += mol(s, [("a", "o", 1), ("o", "b", 2)], [("a", 100), ("a", 210), ("a", 280), ("o", 90), ("b", 80), ("b", 280)], 6.4, 0)
+    out.append(r"\draw[<->,ai,thick] (3.6,-0.3) -- (4.6,-0.3);")
+    x = 10.9
+    out.append(r"\filldraw[fill=ai-pale,draw=ai,thick] (%.2f,-0.75) .. controls (%.2f,0.6) and (%.2f,0.6) .. (%.2f,-0.75) .. controls (%.2f,-1.3) and (%.2f,-0.25) .. (%.2f,-0.25) .. controls (%.2f,-0.25) and (%.2f,-1.3) .. (%.2f,-0.75);" % (x-1.55, x-1.0, x+1.0, x+1.55, x+.9, x+.6, x, x-.6, x-.9, x-1.55))
+    for a, b in ((x-1.05, -.6), (x, 0), (x+1.05, -.6)):
+        out.append(r"\node at (%.2f,%.2f) {O};" % (a, b))
+    out.append(r"\node at (4.1,-1.9) {二つの式};")
+    out.append(r"\node at (%.2f,-1.9) {一つの分子};" % x)
+    return out
+
+def benzene():
+    out = []
+    def ring(cx, start, circle=False):
+        p = [(cx + 1.25*math.cos(math.radians(90+60*i)), 1.25*math.sin(math.radians(90+60*i))) for i in range(6)]
+        for i in range(6):
+            a, b = p[i], p[(i+1) % 6]
+            out.append(r"\draw[thick] (%.2f,%.2f) -- (%.2f,%.2f);" % (a + b))
+            if not circle and i % 2 == start:
+                f = 0.82
+                mx, my = (a[0]+b[0])/2, (a[1]+b[1])/2
+                q = lambda u: (cx + (u[0]-cx)*f, u[1]*f)
+                A, B = q(a), q(b)
+                out.append(r"\draw[ai,very thick] (%.2f,%.2f) -- (%.2f,%.2f);" % (A[0]*.9+B[0]*.1, A[1]*.9+B[1]*.1, B[0]*.9+A[0]*.1, B[1]*.9+A[1]*.1))
+        if circle: out.append(r"\draw[ai,very thick] (%.2f,0) circle (0.78);" % cx)
+    ring(1.6, 0); ring(5.6, 1); ring(11.0, 0, True)
+    out.append(r"\draw[<->,ai,thick] (3.1,0) -- (4.1,0);")
+    out.append(r"\node at (3.6,-2.0) {二つの式};")
+    out.append(r"\node at (11.0,-2.0) {一つの分子};")
+    return out
+
+
+def eneg():
+    val = {r[1]: r[-1] for r in elements()}
+    rows = [(["Li", "Be", "B", "C", "N", "O", "F"], "ai,very thick", [0,1,2,3,4,5,6]), (["Na", "Mg", "Al", "Si", "P", "S", "Cl"], "ink-mid,thick", [0,1,2,3,4,5,6]), (["K", "Ca", "Ga", "Ge", "As", "Se", "Br"], "ink-light,thick", [0,1,2,3,4,5,6])]
+    out = [r"\draw[->] (0,0) -- (13.2,0);", r"\draw[->] (0,0) -- (0,6.2) node[above] {電気陰性度};"]
+    for y in (1, 2, 3, 4):
+        out.append(r"\draw[ink-pale] (0,%.2f) -- (12.9,%.2f);" % (1.35*y, 1.35*y))
+        out.append(r"\node[anchor=east] at (-0.1,%.2f) {%d};" % (1.35*y, y))
+    for names, st, ks in rows:
+        out.append(poly([(0.9 + 1.9*k, 1.35*float(val[n])) for n, k in zip(names, ks)], st))
+    for names, st, ks in rows:
+        for n, k in zip(names, ks):
+            x, y = 0.9 + 1.9*k, 1.35*float(val[n])
+            fill = "ai-light" if st.startswith("ai") else "paper"
+            out.append(r"\filldraw[fill=%s,draw=ink] (%.2f,%.2f) circle (0.24);" % (fill, x, y))
+            out.append(r"\node at (%.2f,%.2f) {%s};" % (x, y, n))
+    h = 1.35*float(val["H"])
+    out.append(r"\draw[dashed] (0,%.2f) -- (12.9,%.2f);" % (h, h))
+    out.append(r"\node[anchor=west] at (0.1,%.2f) {水素};" % (h + 0.25))
+    for k, l in enumerate(["1 族", "2 族", "13 族", "14 族", "15 族", "16 族", "17 族"]):
+        out.append(r"\node[below] at (%.2f,-0.1) {%s};" % (0.9 + 1.9*k, l))
+    return out
+
+MACROS = {"ENEG": eneg, "ARMS": arms, "ISOMERS": isomers, "LEWISSET": lewisset, "OZONE": ozone, "BENZENE": benzene, "BOXES": boxes, "CORE": core, "BROWN": brown, "CARBON": carbon, "LOBES": lobes, "IONIZATION": ionization, "BLOCKS": blocks}
+
+if __name__ == "__main__":
+    for path in sys.argv[1:]:
+        t = open(path, encoding="utf-8").read()
+        t = re.sub(r"^([A-Z]{4,})$", lambda m: "\n".join(MACROS[m[1]]()) if m[1] in MACROS else m[0], t, flags=re.M)
+        open(path, "w", encoding="utf-8").write(t)

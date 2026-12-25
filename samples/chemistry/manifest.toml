@@ -6,6 +6,34 @@ master = "body"
 page-numbering = { style = "arabic", start = 1 }
 
 [[chapters]]
+file = "chapters/02.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/03.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/04.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/05.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/06.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/07.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/08.gm"
+master = "body"
+
+[[chapters]]
 file = "chapters/99.gm"
 master = "body"
 
@@ -29,4 +57,4 @@ paragraph-separator = "blank-line"
 [[filters]]
 function = "functions/formula.emet"
 filter = "formula"
-files = ["chapters/01.gm"]
+files = ["chapters/01.gm", "chapters/02.gm", "chapters/03.gm", "chapters/04.gm", "chapters/05.gm", "chapters/06.gm", "chapters/07.gm", "chapters/08.gm"]

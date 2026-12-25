@@ -14,6 +14,77 @@ pub cloud :: String -> Int -> Int -> Drawing
 cloud orbital half dots =
   Drawing 200 200 "原子核を通る断面で、電子が見つかる確率の高い所ほど点を密に打った図。" (cloudItems orbital half dots)
 
+-- Six orbitals at one scale, in two rows of three.
+@block
+pub gallery :: Int -> Drawing
+gallery dots = Drawing 640 420 "六つの軌道の電子雲の断面。上の段に二エス、二ピー、三エス、下の段に三ピーと三ディーの二通り。" (galleryItems dots)
+
+galleryItems :: Int -> List DrawingItem
+galleryItems dots =
+  List.concat [panel 0 0 "2s" dots, panel 1 0 "2p" dots, panel 2 0 "3s" dots, panel 0 1 "3p" dots, panel 1 1 "3d" dots, panel 2 1 "3dxz" dots]
+
+panel :: Int -> Int -> String -> Int -> List DrawingItem
+panel col row orbital dots = List.map (shift (col * 220) (row * 220)) (cloudItems orbital 20 dots)
+
+-- Two hydrogen nuclei 1.4 Bohr radii apart (a little wider for the picture),
+-- with the sum or the difference of the two 1s waves.
+@block
+pub pair :: Int -> Drawing
+pair dots =
+  Drawing 480 200 "二つの原子核のまわりの電子雲が二枚。左は核のあいだが濃く、右は核のあいだが白く抜けている。" (couple 0 1 dots ++ couple 260 (0 - 1) dots)
+
+couple :: Int -> Int -> Int -> List DrawingItem
+couple dx sign dots =
+  List.map (shift dx 0) (scatter dots (List.concatMap (coupleRow sign) (List.range 0 (side - 1))) ++ [disc (:"ink") 78 100 1.8, disc (:"ink") 122 100 1.8])
+
+coupleRow :: Int -> Int -> List (Int, Int, Int)
+coupleRow sign j = List.map (coupleCell sign j) (List.range 0 (side - 1))
+
+coupleCell :: Int -> Int -> Int -> (Int, Int, Int)
+coupleCell sign j i = (i, j, sq (wave1s (centre 5 i + 1100000) (centre 5 j) + sign * wave1s (centre 5 i - 1100000) (centre 5 j)))
+
+wave1s :: Int -> Int -> Int
+wave1s x z = expNeg (sqrtF (mul x x + mul z z))
+
+-- A picture made of specks of electrons that passed two slits, one by one.
+@block
+pub fringes :: Drawing
+fringes = Drawing 640 150 "点の数が増えるにつれて縦の縞が現れる四枚の図。" (List.concat [arrivals 0 30, arrivals 1 200, arrivals 2 1200, arrivals 3 5000])
+
+arrivals :: Int -> Int -> List DrawingItem
+arrivals col n = List.map (shift (col * 163) 0) (line (:"ink-mid") 0.4 [MoveTo 0 0, LineTo 150 0, LineTo 150 150, LineTo 0 150, ClosePath] : hits n (4711 + col))
+
+hits :: Int -> Int -> List DrawingItem
+hits n seed = case n <= 0 of {
+  True -> []
+  False -> hit (next seed) (next (next seed)) (next (next (next seed))) (n - 1)
+}
+
+-- Rejection sampling: keep the position when a second draw falls under the
+-- intensity, the square of the cosine times a slowly falling envelope.
+hit :: Int -> Int -> Int -> Int -> List DrawingItem
+hit a b c n = case below one c < intensity (below 1500 a) of {
+  True -> speck (:"ai") (below 1500 a / 10) (below 1500 b / 10) 0.55 : hits n c
+  False -> hits (n + 1) c
+}
+
+intensity :: Int -> Int
+intensity x = mul (sq (cosDeg (div ((x - 750) * 12) 10))) (sq (cosDeg (div ((x - 750) * 11) 100)))
+
+shift :: Int -> Int -> DrawingItem -> DrawingItem
+shift dx dy item = case item of {
+  Path f s segs -> Path f s (List.map (move dx dy) segs)
+  _ -> item
+}
+
+move :: Int -> Int -> Segment -> Segment
+move dx dy seg = case seg of {
+  MoveTo x y -> MoveTo (x + dx) (y + dy)
+  LineTo x y -> LineTo (x + dx) (y + dy)
+  CurveTo a b c d x y -> CurveTo (a + dx) (b + dy) (c + dx) (d + dy) (x + dx) (y + dy)
+  ClosePath -> ClosePath
+}
+
 cloudItems :: String -> Int -> Int -> List DrawingItem
 cloudItems orbital half dots =
   scatter dots (cells orbital half) ++ [disc (:"paper") 100 100 2.2, disc (:"ink") 100 100 1.4]
