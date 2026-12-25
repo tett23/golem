@@ -7,6 +7,11 @@ module Golem.Doc.Drawing
     drawingSize,
     drawingAlt,
     Item (..),
+    LabelStyle (..),
+    LabelAnchor (..),
+    LabelPart (..),
+    itemLabels,
+    drawingLabels,
     Fill (..),
     Stroke (..),
     Segment (..),
@@ -23,12 +28,15 @@ module Golem.Doc.Drawing
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
+import Golem.Doc.IR (MathExpr)
 
-type DeclaredDrawing = Drawing Text Text
+type DeclaredDrawing = Drawing Text Text ()
 
-type ResolvedDrawing = Drawing Paint Shading
+type ResolvedDrawing = Drawing Paint Shading MathExpr
 
 type ProcessColor = (Int, Int, Int, Int)
 
@@ -41,7 +49,8 @@ data Paint = Paint
   { paintProcess :: !ProcessColor,
     paintPrint :: !(Maybe PrintInks)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The plates of a swatch in the order of their names, each with its
 alternate colour and its tint, both from 0 to 65535, and the overprint of
@@ -54,23 +63,26 @@ data PrintInks = PrintInks
     piOverprintFill :: !Bool,
     piOverprintMode :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A process colour without overprint.
 processPaint :: ProcessColor -> Paint
 processPaint c = Paint c Nothing
 
-data Drawing color gradient
-  = Drawing !Rational !Rational !Text ![Item color gradient]
+-- | The math is what a formula of a label is read as: nothing as declared, its tree when resolved (root ADR 0808).
+data Drawing color gradient math
+  = Drawing !Rational !Rational !Text ![Item color gradient math]
   | PdfProgram !Rational !Rational !Text ![PdfOp color gradient]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
-drawingSize :: Drawing color gradient -> (Rational, Rational)
+drawingSize :: Drawing color gradient math -> (Rational, Rational)
 drawingSize = \case
   Drawing w h _ _ -> (w, h)
   PdfProgram w h _ _ -> (w, h)
 
-drawingAlt :: Drawing color gradient -> Text
+drawingAlt :: Drawing color gradient math -> Text
 drawingAlt = \case
   Drawing _ _ alt _ -> alt
   PdfProgram _ _ alt _ -> alt
@@ -102,36 +114,80 @@ data PdfOp color gradient
   | PdfStrokeColorSpace !Text
   | PdfStrokeColor !color
   | PdfShading !gradient
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
-data Item color gradient
+data Item color gradient math
   = Path !(Maybe (Fill color gradient)) !(Maybe (Stroke color)) ![Segment]
-  | Group !Transform ![Item color gradient]
-  deriving stock (Eq, Show)
+  | Group !Transform ![Item color gradient math]
+  | -- | text placed at a point, x and the y of the baseline (root ADR 0808)
+    Label !(LabelStyle color) !(Rational, Rational) ![LabelPart math]
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
+{- | How the type of a label is set (root ADR 0808): the role of its fonts,
+nothing for that of the body, its size in points of the drawing, its
+colour, and what of the label is at its point.
+-}
+data LabelStyle color = LabelStyle
+  { lsFont :: !(Maybe Text),
+    lsSize :: !Rational,
+    lsFill :: !color,
+    lsAnchor :: !LabelAnchor
+  }
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
+-- | The left end, the middle or the right end of a label.
+data LabelAnchor = AnchorStart | AnchorMiddle | AnchorEnd
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
+
+-- | Text, or a formula with its source.
+data LabelPart math = LabelText !Text | LabelMath !Text !math
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
+-- | The labels of an item, those of its groups too, in the order drawn.
+itemLabels :: Item color gradient math -> [(LabelStyle color, [LabelPart math])]
+itemLabels = \case
+  Path {} -> []
+  Group _ items -> concatMap itemLabels items
+  Label style _ parts -> [(style, parts)]
+
+drawingLabels :: Drawing color gradient math -> [(LabelStyle color, [LabelPart math])]
+drawingLabels = \case
+  Drawing _ _ _ items -> concatMap itemLabels items
+  PdfProgram {} -> []
 
 data Fill color gradient = SolidFill !color | GradientFill !gradient
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Stroke color = Stroke !color !Rational
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Segment
   = MoveTo !(Rational, Rational)
   | LineTo !(Rational, Rational)
   | CurveTo !(Rational, Rational) !(Rational, Rational) !(Rational, Rational)
   | ClosePath
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Transform
   = Matrix !Rational !Rational !Rational !Rational !Rational !Rational
   | Rotate !Rational !Rational !Rational
   | Translate !Rational !Rational
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Shading
   = Axial !(Rational, Rational) !(Rational, Rational) ![(Rational, Paint)]
   | Concentric !(Rational, Rational) !Rational ![(Rational, Paint)]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The reference to a native drawing placed by an explicit @figure.
 The drawing table also holds drawings produced by standalone block calls.

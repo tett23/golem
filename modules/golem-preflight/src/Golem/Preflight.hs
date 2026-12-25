@@ -10,24 +10,28 @@ module Golem.Preflight
     pageChecks,
     MissingGlyph (..),
     missingGlyphs,
+    characterText,
+    missingInPictures,
     OverfullLine (..),
     overfullLine,
     pagesPhrase,
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.ByteString (ByteString)
-import Data.Char (GeneralCategory (..), generalCategory, isControl)
+import Data.Char (isControl, isMark)
 import Data.List (minimumBy, nub, nubBy, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Ord (comparing)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Color qualified as Color
 import Golem.Length (Sp)
 import Golem.Length qualified as L
-import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), DrawingUse (..), FigureContent (..), ImageData (..), ImportedPage (..), PageImage (..), Paint (..), PaintSource (..), PaintSpace (..), Transparency (..), TransparencyKind (..), X4Problem (..), drawingUse, drawnFromSvg, reasonText, thinnestLine, x4Clause, x4Ledger, x4Object, x4Page, x4Reason, x4Rule, x4Unchecked)
+import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), DrawingUse (..), FigureContent (..), ImageData (..), ImportedPage (..), PageImage (..), Paint (..), PaintSource (..), PaintSpace (..), Transparency (..), TransparencyKind (..), X4Problem (..), drawingUse, drawnFromSvg, reasonText, swatchUse, thinnestLine, x4Clause, x4Ledger, x4Object, x4Page, x4Reason, x4Rule, x4Unchecked)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight.FontMetrics (fontMetrics)
 import Golem.Preflight.FontSubset (fontSubset)
@@ -196,15 +200,34 @@ data MissingGlyph = MissingGlyph
 -- | The characters of a view drawn as glyph 0, per character and font.
 missingGlyphs :: View -> [MissingGlyph]
 missingGlyphs v =
-  [ MissingGlyph (gvLineSpan g) msg [("code-point", FactText cp), ("font", FactText (gvFont g)), pagesFact ps, ("count", FactInt (toInteger (length gs)))]
-  | ((t, font), ps, gs@(g : _)) <- groups [((gvText gl, gvFont gl), pvIndex p, gl) | p <- vwPages v, gl <- pvGlyphs p, gvGlyph gl == 0],
-    let c = maybe ' ' fst (T.uncons t)
-        cp = codePointText c
-        shown = if isControl c || isMark c then "" else "「" <> T.singleton c <> "」"
-        msg = "フォントにグリフのない文字です: " <> cp <> shown <> "（" <> font <> "、" <> pagesPhrase ps <> "）"
+  [ missingGlyph (gvLineSpan g) t font (pagesPhrase ps) [pagesFact ps] (length gs)
+  | ((t, font), ps, gs@(g : _)) <- groups [((gvText gl, gvFont gl), pvIndex p, gl) | p <- vwPages v, gl <- pvGlyphs p, gvGlyph gl == 0]
   ]
+
+{- | The characters of the pictures of HTML and EPUB drawn as glyph 0, from
+where each is, its text and the file of its font, per character and font
+(root ADR 0804).
+-}
+missingInPictures :: [(SrcSpan, Text, FilePath)] -> [MissingGlyph]
+missingInPictures found =
+  [ missingGlyph place t (T.pack font) "HTML と EPUB の図" [] (length places)
+  | ((t, font), _, places@(place : _)) <- groups [((t, font), 0, place) | (place, t, font) <- found]
+  ]
+
+-- | A character without a glyph as messages name it: its code point, and itself when it shows.
+characterText :: Text -> Text
+characterText t = codePointText c <> (if isControl c || isMark c then "" else "「" <> T.singleton c <> "」")
   where
-    isMark c = generalCategory c `elem` [NonSpacingMark, SpacingCombiningMark, EnclosingMark]
+    c = maybe ' ' fst (T.uncons t)
+
+-- | One character without a glyph: where the first is, its text and font, where it is drawn in words and in facts, and how many there are.
+missingGlyph :: SrcSpan -> Text -> Text -> Text -> [(Text, Fact)] -> Int -> MissingGlyph
+missingGlyph sp t font place facts count =
+  MissingGlyph sp msg ([("code-point", FactText cp), ("font", FactText font)] <> facts <> [("count", FactInt (toInteger count))])
+  where
+    c = maybe ' ' fst (T.uncons t)
+    cp = codePointText c
+    msg = "フォントにグリフのない文字です: " <> characterText t <> "（" <> font <> "、" <> place <> "）"
 
 -- | G09002: glyph 0 (.notdef), per character and font.
 glyphMissing :: Rules -> View -> [Diagnostic]
@@ -238,17 +261,19 @@ typeSize :: Rules -> View -> [Diagnostic]
 typeSize r v =
   concat
     [ at (ruTypeSize r) "G09004" (gvSpan g) msg [("size", FactText (mmText (gvSize g))), ("source", FactText (sizeSourcePath src)), ("part", FactText (partName part)), pagesFact ps]
-    | ((src, part, _), ps, g) <- sortOn (\(k, _, g) -> (gvSpan g, k)) firsts,
+    | ((src, part, _, _), ps, g) <- sortOn (\(k, _, g) -> (gvSpan g, k)) firsts,
       let msg = "文字が小さすぎます: " <> mmText (gvSize g) <> "（" <> mmText (ruTypeSizeMin r) <> " 未満、" <> sourcePhrase src part <> "、色 " <> maybe "なし" fst (gvColor g) <> "、" <> pagesPhrase ps <> "）"
     ]
   where
     small =
-      [ ((gvSizeSource gl, gvPart gl, fmap fst (gvColor gl)), pvIndex p, gl)
+      [ ((gvSizeSource gl, gvPart gl, fmap fst (gvColor gl), figureOf gl), pvIndex p, gl)
       | p <- vwPages v,
         gl <- pvGlyphs p,
         gvSize gl < ruTypeSizeMin r,
         not (ruTypeSizeMultiInkOnly r) || inks (gvColor gl) >= 2
       ]
+    -- the type of each drawing is a definition of its own (root ADR 0808)
+    figureOf gl = if gvSizeSource gl == SourceFigure then Just (gvSpan gl) else Nothing
     -- the character first in the source; of two at one place, the smaller
     firsts = [(k, ps, minimumBy (comparing (\g -> (gvSpan g, gvSize g))) gs) | (k, ps, gs@(_ : _)) <- groups small]
 
@@ -343,7 +368,8 @@ colorUseName = \case
   UseLab -> "lab"
 
 {- | G09008: an image in a colour space the rules do not allow; for a PDF
-figure and a drawing of Emet (root ADR 0794), all of them in one. TikZ and
+figure and a drawing of Emet with its labels (root ADR 0794, root ADR 0808),
+all of them in one. TikZ and
 @hide have no items here: the page draws them, and G09021 and G09108 read it.
 -}
 imageColorSpace :: Rules -> View -> [Diagnostic]
@@ -362,7 +388,7 @@ imageColorSpace r v =
       SvgFigure drawing
         -- an SVG figure is sRGB (golem-pdf ADR 0009)
         | drawnFromSvg drawing -> ["rgb"]
-        | otherwise -> let used = duSpaces (drawingUse drawing) in [colorUseName c | c <- [UseGray, UseRgb, UseCmyk], c `elem` used]
+        | otherwise -> let used = duSpaces (drawingUse drawing <> foldMap swatchUse (ivLabelPaints iv)) in [colorUseName c | c <- [UseGray, UseRgb, UseCmyk], c `elem` used]
 
 -- | G09009: a CMYK image with a profile other than the output intent's.
 imageIcc :: Rules -> View -> [Diagnostic]
@@ -461,7 +487,8 @@ data OverfullLine = OverfullLine
     olMessage :: !Text,
     olFacts :: ![(Text, Fact)]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The overfull line on a page of the PDF (from 1), by its amount and where.
 overfullLine :: Int -> Sp -> SrcSpan -> OverfullLine

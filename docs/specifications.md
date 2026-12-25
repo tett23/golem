@@ -290,7 +290,7 @@ PDF/A と PDF/UA への適合は、CI の `verapdf` ジョブが確かめる。
 `verapdf` ジョブは、宣言した本の PDF を veraPDF で PDF/A-2a と PDF/UA-1 として検証する。
 `ci` ジョブはこのジョブも待つので、適合しない PDF を組む変更はマージできない。
 
-検証する PDF は、`build` の x86-64 の `outputs` のランナーが組む。
+検証する PDF は、`build-outputs` の x86-64 の `outputs` のランナーが組む。
 このランナーは、蟹工船、The Tempest、figures、言語を切り替える `languages`（[ADR 0187](adr/0187-inline-language-switch.md)）の fixture と、構造の要素をすべて含む `conformance` の fixture（横組みと縦組みの二通り）の写しに、検証用の出力インテントと `pdfa = "2a"`、`pdfua = "1"` を足して組み（`scripts/ci/conformance-pdfs.sh`）、成果物 `conformance-pdfs` として上げる。
 出力インテントには、`scripts/ci/testdata/conformance/golem-test-cmyk.icc`（Golem のために作った小さな CMYK のプロファイル）を使う。
 `style.toml` に `intent` がある本では、写しの `intent` をこのプロファイルに替える。
@@ -663,7 +663,14 @@ CI は、検査を減らさずに時間を縮める（[ADR 0395](adr/0395-bring-
 新しく足した実行ファイルも、`tests-rest-b` で組む。
 `cabal build all` を組んで `dist-newstyle` を保存するのは、アーキテクチャごとに一つ動くジョブ `cache-dist` で、`ci` はこのジョブを待たない（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I3）。
 ビルドの計画を読む検査は、どのランナーでも `cabal build all` の計画を読み、組んだときの計画と要素の一覧が等しいことを `scripts/ci/same-plan.sh` で確かめる。
-x86-64 の出力は二つのランナーに分け、`outputs` がほかのジョブ（`visual`、`verapdf`、`wasm`、`editors-lsp`）が待つ成果物を、`outputs-checks` がそのほかの手順を受け持つ。
+出力を作るランナーは、`build` と同じ手順を走らせるジョブ `build-outputs` に分ける（[root ADR 0814](adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md)）。
+`build` の行列には、出力を作る脚を置かない。
+`build-outputs` の行列は、x86-64 の `outputs` と `outputs-checks`、aarch64 の `outputs` の三つの脚だけを持ち、ジョブの名前は `build-outputs (<runner>, <part>)` である。
+x86-64 の `outputs` は、ほかのジョブが使う成果物（`golem-linux-x86_64`、`wasm-native-list`、`conformance-pdfs`、`visual-pdfs`）を上げ、`outputs-checks` はそのほかの手順を受け持つ。
+aarch64 の `outputs` は、決定性の検査の出力を上げる。
+同じ実行の成果物を取り寄せるジョブは、それを上げるジョブを `needs` に持ち、GitHub の API に問い合わせて待つ手順を持たない。
+`determinism`、`visual`、`editors-lsp`、`verapdf`、`parser-fmt-manuscripts`、`sample-papers` の `needs` は、`changes` と `build-outputs` である。
+`wasm-compare` の `needs` は `changes`、`build-outputs`、`wasm` で、`wasm` が上げる一覧と `wasm-native-list` を `scripts/wasm/compare.sh --check` で比べる。
 
 golem-driver のテストのスイートは、どちらのアーキテクチャでも二つのランナーに分け、どのスイートもちょうど一つのランナーで走る（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I2）。
 振り分けは `scripts/ci/test-suites.sh` の `driver-a` と `driver-b` が決め、`driver-a` に挙げないスイートは `tests-driver-b` で走る。
@@ -1257,8 +1264,8 @@ CI は、変更が確認済みの文書だけであればビルドとテスト�
 `ci` は `changes` が成功してビルド不要と判定した場合に限り、ビルドとテストのジョブの省略を受け入れる。
 
 CI の `build` ジョブを実行するときは、`scripts/ci/test-suites.sh` が挙げるすべてのテストスイートを走らせる（[ADR 0291](adr/0291-run-the-tests-of-every-package-on-every-change.md)）。
-CI の実行の時間は、`build` のランナーのうち最も遅いもので決まり、そのランナーは多くの実行で `outputs` か `env` である。
-2026-11-10 に数えると、テストのスイートを省いて縮むのは、`tests-rest` が最後に終わったときの二番めのランナーとの差だけで、`main` への push の 15 回では 1 回、プルリクエストの 14 回では 7 回（差の中央値は 21 秒）だった（[記録](ci-timings/2026-11-10-the-build-runners-that-finish-last.md)）。
+2026-11-10 の CI の実行の時間は、`build` のランナーのうち最も遅いもので決まり、そのランナーは多くの実行で `outputs`（今は `build-outputs` の脚）か `env` だった。
+このとき、テストのスイートを省いて縮むのは、`tests-rest` が最後に終わったときの二番めのランナーとの差だけで、`main` への push の 15 回では 1 回、プルリクエストの 14 回では 7 回（差の中央値は 21 秒）だった（[記録](ci-timings/2026-11-10-the-build-runners-that-finish-last.md)）。
 テストは、`build-depends` に現れないほかのパッケージのファイル（フォント、フィクスチャ、`VERSION` など）も相対のパスで読むので、省く規則には、テストが読むファイルの一覧と、その一覧の検査が要る。
 
 CI の `build` ジョブのテストのスイートには、スイートの全体の時間の上限がある（[ADR 0292](adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)）。
@@ -2598,7 +2605,7 @@ golem-driver のテストに使う Golem プロジェクトは、`examples/drive
 コミットをまたいで PDF の見た目が変わったことは、見た目の回帰テストが見つける（[ADR 0094](adr/0094-visual-regression-page-hashes-at-72-dpi.md)）。
 このテストは Golem 自身の開発のためのもので、利用者のためのページ画像の差分（「Golem が強いるワークフロー」の節）とは別である。
 
-入力は 26 の PDF であり、次のものからなる。
+入力は 28 の PDF であり、次のものからなる。
 
 - `sample`（`scripts/determinism.sh` と同じ B6 の縦組み）
 - `figures`
@@ -2611,6 +2618,7 @@ golem-driver のテストに使う Golem プロジェクトは、`examples/drive
 - 目で見て確かめる見た目の見本の二冊 `specimens-horizontal` と `specimens-vertical`
 - `specimens-vertical` の `[page]` に `bleed = "3mm"` を足して `--marks japanese` で組み、すべてのページに隠しノンブルを入れたもの（[ADR 0233](adr/0233-add-the-specimens-of-the-visual-checks-to-the-visual-regression-test.md)）
 - テキストフレームの見本 `specimens-frames`（マスターページが置く飾りの文と回り込むフレーム、`@frame` の引用、円と星形の閉じたパスのフレーム。[root ADR 0437](adr/0437-paths-and-the-box-model.md) の A1 と [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md) の A1）
+- ノンブルと柱を一つのフレームに並べる見本の二冊 `specimens-frame-markup-horizontal` と `specimens-frame-markup-vertical`（左綴じの横組みと、横組みのフレームを置く右綴じの縦組み。[root ADR 0809](adr/0809-place-folios-and-running-heads-in-master-frames.md) の A1 から A3）
 - パブリックドメインの十冊
 - 二つのマニュアル
 
@@ -2641,14 +2649,9 @@ shem は ICC のプロファイルを使わず、拡大した小さい画像を�
 このテストが見つけない変化もある。
 PDF の Producer とインスタンス ID は画像に現れないので、`VERSION` だけを変えても参照は変わらない。
 
-CI では、`build` の x86-64 の `outputs` のランナーが、epubcheck と決定性の検査の出力より先に PDF を組んで成果物 `visual-pdfs` として上げ、`visual` ジョブが x86-64 で描いて比べる（[ADR 0095](adr/0095-visual-job-in-ci.md)、[ADR 0140](adr/0140-ci-split-test-runners-and-visual-pdfs-first.md)）。
-成果物は既定で 30 秒ごとに問い合わせる。
-見つからなければ初回と以降 4 間隔ごとに生成元のジョブを確認する。
-GitHub API が利用上限を返したときは、応答に従って待ってから再試行する（[ADR 0333](adr/0333-wait-for-ci-artifacts-with-fewer-api-requests.md)）。
-待ち終えた成果物は、`visual`、`wasm`、`editors-lsp`、`verapdf` のどれでも `scripts/ci/download-artifact.sh` で取り寄せる。
-この実行の同じ名前の期限切れでない成果物のうち `created_at` がいちばん新しいものを選び、zip の SHA-256 が `digest` と一致したときだけ展開する。
-成果物がない、`digest` がない、取り寄せが 404 か利用上限で失敗した、のどれかなら 5 秒おきに 12 回まで取り直し、いちばん新しいものが二つ以上あるとき、SHA-256 が一致しないとき、ほかの理由で取り寄せに失敗したときは、取り直さずに失敗する（[ADR 0442](adr/0442-download-the-waited-artifacts-with-retries-checked-by-digest.md)、[ADR 0446](adr/0446-pick-the-newest-artifact-of-a-name-across-attempts.md)）。
-集約ジョブの警告検査でも、ジョブ一覧の取得が利用上限に達したら最大 60 分待つ（[Golem ADR 0349](adr/0349-retry-ci-job-list-on-rate-limit.md)）。
+CI では、`build-outputs` の x86-64 の `outputs` のランナーが PDF を組んで成果物 `visual-pdfs` として上げ、`visual` ジョブが x86-64 で描いて比べる（[ADR 0095](adr/0095-visual-job-in-ci.md)、[ADR 0140](adr/0140-ci-split-test-runners-and-visual-pdfs-first.md)）。
+`build-outputs` が失敗すると、`visual` は省かれ、`ci` は失敗する（[root ADR 0814](adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md)）。
+集約ジョブの警告検査は、ジョブ一覧の取得が利用上限に達したら最大 60 分待つ（[Golem ADR 0349](adr/0349-retry-ci-job-list-on-rate-limit.md)）。
 全ページを取得してから各ジョブのログを検査する。
 比べる手順の実時間の上限は 600 秒で、shem が止まらなくなったことだけを見つけるためのものである。
 
@@ -2659,7 +2662,7 @@ GitHub API が利用上限を返したときは、応答に従って待ってか
 ### マニュアルと fixture の出力の検査
 
 CI は、見た目の回帰テストのほかに、組んだ出力の中身を道具で確かめる。
-CI の `build` の x86-64 の `outputs` のランナーは、二冊のマニュアルを組んだ後、それぞれのプロジェクトで `golem preflight --rules ../scripts/ci/manual-preflight.toml` を走らせ、終了コードが 0 であることを確かめる（[ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
+CI の `build-outputs` の x86-64 の `outputs-checks` のランナーは、二冊のマニュアルを組んだ後、それぞれのプロジェクトで `golem preflight --rules ../scripts/ci/manual-preflight.toml` を走らせ、終了コードが 0 であることを確かめる（[ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
 この設定は `based-on = "none"` で、フォントの埋め込み（`font-embedding`、G09019）と特色の色空間（`spot-colors`、G09020）だけをエラーにする。
 
 同じランナーは、`scripts/ci/pdf-fonts.sh` で二冊の PDF の書体を確かめる。
@@ -2685,7 +2688,7 @@ fixture ごとに、置けるか、[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-f
 閾値は、fixture で測った最大の 2.56 の二倍ほどである。
 Illustrator の fixture は今はなく、ファイルがなければテストはその行を飛ばす（fixture を加える予定は [docs/roadmap.md](roadmap.md) の「Adobe の製品で確かめる見た目」）。
 
-x86-64 の `outputs` のランナーは、`sample`、`bibliographies`、`languages` に加えて `epub-forms` の EPUB を epubcheck にかける。
+x86-64 の `outputs-checks` のランナーは、`sample`、`bibliographies`、`languages` に加えて `epub-forms` の EPUB を epubcheck にかける。
 `epub-forms` は、引用と `@bibliography` を別のファイルに置き、`@toc depth=1` で階層 3 までの見出しを持ち、見本のプラグイン `glossary` のチャネルを使う。
 プラグインは `extensions/glossary.wasm` を `plugins.lock` の SHA-256 の名前でキャッシュに置いて読み、URL からは取得しない。
 
@@ -3969,7 +3972,9 @@ G03029 は、`style.toml` をスキーマのとおりに読めた後の検査で
 隠しノンブルを入れるページは `pages` で決まる。
 `pages = "unnumbered"` では、ノンブルを描かないページに入れる。
 ノンブルを描かないページとは、白ページ、マスターページがないページ（マスターページを一つも定義しない本のすべてのページ）、マスターページが `folio` を持たないページである。
-ノンブルを描くかどうかは一つの関数（`drawsFolio`）で決め、ノンブルの描画と隠しノンブルの両方がそれを使う。
+`folio` の `position` が `"frame"` のときは、全面の図版が覆うページと、その面の `markup` に `[folio]` が無いページも、ノンブルを描かないページである（[root ADR 0809](adr/0809-place-folios-and-running-heads-in-master-frames.md)）。
+ノンブルを描くページは一つの関数（`pagesWithFolio`）で決め、隠しノンブルと、ノンブルの書式の検査（G07106）がそれを使う。
+版面を基準に置くノンブルの描画は、その中の `drawsFolio` を使う。
 `pages = "all"` では、すべてのページに入れる。
 
 隠しノンブルの数字は、ページの通し番号を算用数字（ASCII の `0` から `9`）で書いたものである。
@@ -6228,6 +6233,11 @@ g は、前のまとまりの最後の行の字面の終わりから、後のま
 左右固定モードでは `inside` と `outside` を含む位置を G03018 とし、未使用のマスターも検査する。
 ほかの値は、`style.toml` を読むときに、その `position` の値の位置で G03018 とする（[golem-driver ADR 0016](golem-driver/adr/0016-output-and-layout-diagnostic-codes.md)）。
 
+`folio` と `running-head` の `position` には、`"frame"` も書ける（[root ADR 0809](adr/0809-place-folios-and-running-heads-in-master-frames.md)）。
+`"frame"` の柱とノンブルは、マスターページが置くフレームの `markup` の `[folio]` と `[running-head]` の位置にだけ出す（「[ノンブルと柱を置くフレーム](#ノンブルと柱を置くフレーム)」の節）。
+ノンブルと柱を並べるときや、ページの決まった位置に置くときに使う。
+内容、書式、`character-style` は、どの `position` でも同じ書き方で書く。
+
 柱の内容は、`content` に両方のページの値を一つ書くか、`even`（偶数ページ）と `odd`（奇数ページ）の両方に書く。
 柱の偶数と奇数はページの通し番号で決め、ノンブルのラベルの値を使わない。
 見開きモードのセクションの改ページは `start` の偶奇に合わせるので、通し番号の偶奇はノンブルの番号の偶奇と等しい（[ADR 0260](adr/0260-front-matter-folios-and-page-labels.md)）。
@@ -7111,7 +7121,7 @@ HTML と EPUB は CFF2 のフォントを事前変換せず、ファイルをそ
 ### フォントにない字
 
 PDF をターゲットに含む `golem build` は、シェイピングの結果のグリフ番号が 0（.notdef）になった字を G08100 で報告する（[docs/adr/0081](adr/0081-missing-glyphs-warn-in-build.md)）。
-対象は、原稿の文字、番号の文字列、柱、ノンブル、目次と索引の文字列、ルビ、圏点、数式の字、TikZ の図の中の字のすべてである。
+対象は、原稿の文字、番号の文字列、柱、ノンブル、目次と索引の文字列、ルビ、圏点、数式の字、TikZ の図の中の字、[Emet の図版のラベル](#図版のラベル) の字のすべてである。
 G08100 は符号位置とフォントのファイルの組ごとに一つにまとめ、その字を含む行のブロックの位置に出す。
 メッセージと事実（`code-point`、`font`、`pdf-pages`、`count`）は、プリフライトの G09002 と同じである。
 
@@ -7124,7 +7134,13 @@ prod では PDF を書かず（前のビルドの PDF も消す）、ほかの�
 PDF/X-4 は、フォントに無い字を .notdef のグリフで描くことを許さないためである。
 `intent` の無い `pdf` のターゲットと、`pdf-screen` のターゲットでは、上の重大度のままである。
 
-HTML、EPUB、プレーンテキストのターゲットでは報告しない。
+HTML、EPUB、Markdown のターゲットでは、TikZ の図の中の字だけを報告する（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+図の SVG には Golem が字形の輪郭を描くので、フォントに無い字は、読書環境によらず空の箱になる。
+符号位置とフォントのファイルの組ごとに一つにまとめ、最初の図の位置に出し、事実に `code-point`、`font`、`count` を書く。
+重大度は PDF と同じく dev では警告、prod ではエラーであり、prod ではこれらのターゲットを書かない。
+PDF も同じビルドで組めば、同じ字を PDF の G08100 でも報告する。
+
+図のほかの字は、これらのターゲットとプレーンテキストでは報告しない。
 HTML と EPUB は、フォントを同梱するときもファイルを写すだけで、字を描くのは読書環境だからである（同梱しないときは、書体も読書環境が決める）。
 プレーンテキストはフォントを使わない。
 `golem check` と LSP は組版をしないので、報告しない。
@@ -9622,6 +9638,47 @@ GHC の RTS 統計が有効なときは `rts` に `allocatedBytes`、`gcs`、`ma
 ビルド結果と diagnostic を確定した後に同じ親ディレクトリの一時ファイルへ書き、既存の宛先を置換しない操作で公開する。
 計測や書き出しに失敗したときは、標準エラー出力に理由を一行書き、元の終了コードが 0 のときだけ 1 に変える。
 
+#### 段の内訳
+
+`--timings FILE` に `--timings-detail` を添えると、評価と組版の段の内訳と CPU 時間も `FILE` に書く（[root ADR 0801](adr/0801-record-build-stages-in-detail.md)）。
+成果物、diagnostic、終了コードは、このオプションの有無で変わらない。
+`--timings` のない `--timings-detail` と、二度以上の `--timings-detail` は、ビルド前に終了コード 2 で拒む。
+
+`schema` は `"golem.build.timings.v2"` になり、どの区間も `selfNs` の後に `cpuNs` と `selfCpuNs` を持つ。
+`cpuNs` は、区間の間にプロセス全体が使った CPU 時間で、並列のワーカーと GC の分を含む。
+`selfCpuNs` は、`cpuNs` から直下の子の `cpuNs` の和を引いた値である。
+CPU 時間が逆行したときと、子の和が親を超えたときは、計測の失敗とする。
+
+上の区間に、次の区間が加わる。
+
+| 区間 | 親 | 測る処理 |
+| --- | --- | --- |
+| `evaluate.load` | `evaluate` | 原稿と設定の読み込みと、構文解析 |
+| `evaluate.extensions` | `evaluate` | Emet の関数の読み込みと、プラグインの読み込み |
+| `evaluate.assets` | `evaluate` | 画像や表などの素材と、文献の読み込み |
+| `evaluate.static` | `evaluate` | S0 の前に行う静的な検査 |
+| `evaluate.s0` | `evaluate` | 全ファイルの S0 |
+| `evaluate.s1` | `evaluate` | 本のフィルタと S1 |
+| `layout.round` | `pdf.layout` | S2 の一周。周ごとに一つ |
+| `layout.compose` | `layout.round` | 単位の組み立て（文字の組み立てと行分割） |
+| `layout.flow` | `layout.round` | 組み立てた単位を本文の流れに並べる処理 |
+| `layout.paginate` | `layout.round` | ページ割り付け |
+| `pdf.draw` | `pdf.prepare` | 割り付けたページの描画 |
+| `pdf.serialize` | `pdf.write` | PDF のバイト列の作成 |
+| `pdf.sourceMap` | `pdf.write` | `layout-map.json` の作成と書きだし。`--source-map` を付けたときだけ |
+| `measure.walk` | 対象の区間と同じ | 直前の兄弟の区間の結果を、もう一度最後までたどる処理 |
+
+行わなかった段の区間は書かない。
+版面が `alignment = "free"` の本で図版に本文を回り込ませると、流れに並べながらページに割り付けるので、その割り付けは `layout.flow` に入る。
+[名前付き PDF](#名前付き-pdf) は `pdf.write` の区間を持たないので、`pdf.serialize` と `pdf.sourceMap` もない。
+どの区間にも入らない処理は、親の `selfNs` と `selfCpuNs` に残る。
+
+`pdf.serialize` と `pdf.sourceMap` を除く段は、結果を最後まで評価してから終わり、その直後に `measure.walk` を置く。
+段の値から `measure.walk` の値を引くと、結果をたどる費用を除いた時間を見積もれる。
+関数など、最後まで評価しない値は、実装のコメントに理由とともに書く。
+この評価のため、`--timings-detail` を付けたビルドは、付けないビルドより遅い。
+`--timings` だけのビルドは、計測のための評価をせず、CPU 時間も読まない。
+
 ### ゲラ
 
 `golem build --galley` は、本組とは別の割り付けで組んだゲラの PDF と、その対応表の `layout-map.json` を `build/galley` に書く（[root ADR 0662](adr/0662-galley-output.md)）。
@@ -10479,6 +10536,7 @@ HTML と EPUB はリフローなので、パスの形を使わない。
 画像を置くフレームは、履歴書の写真の欄のように、ページの決まった位置の枠に画像を置くのに使う。
 フレームは、「パスとボックスモデル」の節の閉じたパスのボックスであり、その内側に中身を置く。
 フレームの中身は、文字（段落の列）か画像のどちらか一方である。
+マスターページが置くフレームには、そのページのノンブルと柱も並べて置ける（[root ADR 0809](adr/0809-place-folios-and-running-heads-in-master-frames.md)）。
 この節では、文字を中身にするフレームをテキストフレームと呼ぶ。
 フレームの形と位置は `style.toml` にだけ書き、原稿にはフレームの名前と、その中身か内容の変数を書く（「幾何の隔離」）。
 
@@ -10530,10 +10588,12 @@ HTML と EPUB はリフローなので、パスの形を使わない。
 原稿の `@frame` が `y-baseline` のフレームに図版を置く場合は、その `@frame` に [G03340](diagnostics/03.md#g03340) を出す。
 `y` と `y-baseline` を併記したフレームは、矩形を決められないので置かない。
 
-フレームは、段落スタイル（`paragraph-style`、既定は `body`）、書字の方向（`writing-mode`、既定は `[page]` の値）、本文の流れとの関係（`wrap` と `wrap-gap`）、マスターページが置くときの中身（`text` か `image`）、枠の線のスタイル（`line-style`）、画像の合わせ方（`fit` と `fit-anchor`）を持つ。
-`text` は、式を含まない文字列である。
+フレームは、段落スタイル（`paragraph-style`、既定は `body`）、書字の方向（`writing-mode`、既定は `[page]` の値）、本文の流れとの関係（`wrap` と `wrap-gap`）、マスターページが置くときの中身（`text`、`markup`、`image` のどれか一つ）、枠の線のスタイル（`line-style`）、画像の合わせ方（`fit` と `fit-anchor`）を持つ。
+`text` は、記法を読まずに字のまま組む文字列である。
+`markup` は、原稿のインラインの記法で書く中身であり、ノンブルと柱を置ける（「[ノンブルと柱を置くフレーム](#ノンブルと柱を置くフレーム)」の節）。
 `image` は、画像のファイルのパス（プロジェクトのルートからの相対パス）であり、`alt` はその代替テキストである。
 `text` と `image` の両方を持つフレームは G03315 とする。
+`markup` を `text` か `image` と一緒に持つフレームは、`markup` の値の位置で G03436 とする。
 `image` のファイルが無ければ G02033、パスが使えなければ G02060、形式が図版の形式（PDF、PNG、JPEG、SVG）でなければ G02074 を、`image` の値の位置に出す。
 `alt` は書かなくてよい。
 マスターページが置く画像は、HTML と EPUB に書かないからである。
@@ -10692,7 +10752,7 @@ diagnostics は `--no-output` の無いときと同じで、書く先の状態�
 - そのマスターページの `frames`（引き継いだものを含む）に挙げたフレームである。挙げていなければ、`style.toml` では `body-frame` の値の位置に G03318 とし、マニフェストでは、`@master` で切り替えていないページのマスターページの `frames` と照らして、章の項目ごとにマニフェストの先頭に G03319 とする。
 - 矩形のフレームである（違えば G03320）。
 - 行長の向きの長さ（横組みでは幅、縦組みでは高さ）が、版面の行長の向きの長さ（段組みでは、段の幅と段間の和）と 0.01 mm（1858 sp）未満の差で等しい（差が 1858 sp 以上なら G03321、[root ADR 0714](adr/0714-compare-master-frame-measures-to-a-hundredth-of-a-millimetre.md)）。等しいとみなした場合も、組版には版面の行長を使う。
-- `text` も `image` も持たない（持てば G03322、[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）。マスターフレームには本文だけを流し、枠の線だけを描く。
+- `text` も `markup` も `image` も持たない（持てば G03322、[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)、[root ADR 0809](adr/0809-place-folios-and-running-heads-in-master-frames.md)）。マスターフレームには本文だけを流し、枠の線だけを描く。
 - 行の進む向きの長さが、`[page.grid]` の文字の大きさ以上である（短ければ G03323）。
 
 G03320 から G03323 は、`style.toml` の `body-frame` ではその値の位置に、マニフェストの `body-frame` では章の項目ごとにマニフェストの先頭に出す。
@@ -10763,6 +10823,125 @@ HTML と EPUB は、`@frame` の画像を `<aside class="frame frame-<名前>">`
 マスターページが置くフレームの画像は、文字と同じく書かない。
 プレーンテキストは、`@frame` の画像の `alt` を、本文の図版と同じく書く。
 
+### ノンブルと柱を置くフレーム
+
+マスターページが置くフレームの中身は、`[frames.<名前>]` の `markup` に、原稿のインラインの記法で書ける（[root ADR 0809](adr/0809-place-folios-and-running-heads-in-master-frames.md)）。
+`markup` では、`[folio]` がそのページのノンブルに、`[running-head]` がそのページの柱になる。
+そのため、ノンブルと柱を一字の空きを挟んで並べるような組み方を、一つのフレームで書ける。
+
+```toml
+[masters.body]
+frames = ["header"]
+folio = { position = "frame", format = "{n}", character-style = "folio" }
+running-head = { position = "frame", even = "title", odd = "heading.1.numbered" }
+
+[frames.header]
+x = "17mm"
+y = "10mm"
+width = "98mm"
+height = "5mm"
+x-from = "outside"
+paragraph-style = "header" # align = "away-from-spine"
+markup = { even = "[folio][aki 1zw][running-head]", odd = "[running-head][aki 1zw][folio]" }
+```
+
+`markup` の値は、両方のページに使う文字列一つか、`even`（偶数ページ）と `odd`（奇数ページ）の両方を持つ表である。
+表に片方だけを書けば G03166、文字列でも表でもない値は G03142 とする。
+偶数と奇数は、柱と同じくページの通し番号で決め、左右固定モードでも同じである。
+上の例は左綴じの本のもので、右綴じの本では偶数ページが右に来るので、`even` と `odd` の並びを逆に書く。
+縦組みの本では、ノンブルと柱を横に並べるフレームに `writing-mode = "horizontal"` を書く。
+縦組みの本の段落スタイルには `align = "away-from-spine"` を書けない（G03118）ので、右のページの側は、`[fill][running-head][aki 1zw][folio]` のように `[fill]` で行の終わりに寄せる。
+フレームの行の長さは、段落スタイルの文字の大きさの八倍以上が要る（「閉じたパスの内側に文字を置く」の節）ので、ノンブルだけのフレームも広めに取り、段落スタイルの `align` で寄せる。
+
+#### `markup` に書けるもの
+
+文字列一つを、段落一つとして読む。
+空の文字列は、段落の無い中身である。
+書けるものは、字、原稿と同じエスケープ、`[folio]` と `[running-head]`、次の表の「書ける」のコマンドである。
+
+| 種類 | コマンド | `markup` |
+|---|---|---|
+| 字の見た目 | `style`、`strong`、`bold`、`italic`、`code`、`color`、`kenten`、`lang`、`outline`、`ot-features`、`font-axes`、`font-fallback` | 書ける。中に `[folio]` と `[running-head]` も書ける |
+| 字の組み方 | `ruby`、`warichu`、`upright`、`tcy`、`number-text`、`dakuten`、`ivs`、`cid`、`q`、`shy`、`distribute` | 書ける。中に `[folio]` と `[running-head]` は書けない |
+| 空き | `aki`、`fill`、`kern` | 書ける |
+| 参照と注 | `ref-number`、`ref-title`、`ref-page`、`cite`、`cites`、`index`、`note`、`sidenote`、`endnote`、`link` | 書けない |
+| ほか | `math`、`hide`、`br`、`join-left`、`join-up` | 書けない |
+
+書けないものは、`markup` の値の位置で G02356 とする。
+式、ラベル、段落の区切り、強制改行、プラグインと `.emet` のコマンド、チャネル項目も G02356 である。
+マスターページのフレームは多くのページに繰り返し出るので、文書の中の一か所を表すものは意味を持たない。
+変数の値は、柱の書式の差し込みで出す。
+記法の誤りと未知のコマンドは、原稿と同じコードを `markup` の値の位置に出す。
+`markup` の diagnostic は、マスターページが使わないフレームでも出す。
+
+`[folio]` と `[running-head]` は、引数も本体も取らない。
+この二つは `markup` だけのコマンドで、原稿に書けば、同じ名前のコマンドの定義が無い限り G02022 になる。
+
+`@frame` で置いたフレームと、`[frame-links]` の続きのフレームでは、`text` と同じく `markup` を使わない。
+HTML、EPUB、プレーンテキストはマスターページのフレームを出さないので、`markup` はこの三つの出力を変えない。
+
+#### `position = "frame"` との組
+
+`[folio]` と `[running-head]` は、マスターページの `folio` と `running-head` の `position = "frame"` と必ず組で書く。
+柱とノンブルが二重に出ることと、どこにも出ないことを防ぐためである。
+
+| 組の崩れかた | コード | 位置 |
+|---|---|---|
+| `frames` のどれかの `markup` に命令があるのに、対応する `folio` か `running-head` が無いか、その `position` が `"frame"` でない | G03437 | `markup` の値。`position` があれば関連する位置に添える |
+| `position` が `"frame"` なのに、`frames` のどの `markup` にも対応する命令が無い | G03438 | `position` の値 |
+
+検査は、`based-on` で引き継いだ後のマスターページごとに、命令一つにつき一件とする。
+命令は、`even` と `odd` のどちらかにあれば、あるとみなす。
+親のマスターページで同じ命令に同じコードを出していれば、子では出さない。
+`markup` に誤りのあるフレームが `frames` にあれば、そのマスターページの G03438 は出さない。
+柱だけを消す子のマスターページは、`running-head = { position = "frame", content = "none" }` と書く。
+
+#### 命令が出すもの
+
+`[folio]` は、そのページのマスターページの `folio` の `format` で書いた、ページラベルの番号を出す。
+`[running-head]` は、そのページのマスターページの `running-head` が、そのページに出す柱を出す。
+柱の書式が二行以上なら、行のあいだで改行する。
+命令を文字スタイルなどで囲んでいれば、囲みを行ごとに分けて当てる。
+
+縦組みのフレームでは、次の二つだけが横組みと違う。
+
+- 表記を決めていない番号は、目次のページ番号と同じく `[numbers]` の `vertical` の表記で書く。
+- 見出しの正立、縦中横、数は、横書きの字に直さず、見出しのまま写す。
+
+字の見た目は、フレームの段落スタイル、`markup` で命令を囲む文字スタイル、`folio` か `running-head` の `character-style` の順に、外から内へ当てる。
+字と字の空きには、フレームの段落スタイルの `aki-set` を使う。
+行を折り返す位置は、フレームの行の長さで決める。
+フレームに収まらなければ、ほかの中身と同じく G07139 とする。
+柱が版面の幅や判型を越えることの検査（G07051、G07052）は、`position = "frame"` の柱に当てない。
+
+ノンブルと柱の値は、ページの分け方が決まった後に入れる。
+そのため、`markup` の中身は、本文の行とページの数を変えない。
+`[frame-links]` の続きのために本文の最後のページの後に足したページでも、マスターページの `markup` のフレームを置く。
+見開きの隣のページにも描く行には、フレームを置いたページの値を出す。
+
+#### 値の無いページ
+
+白ページでは、`[folio]` か `[running-head]` を含む `markup` の段落を組まない。
+命令を含まない `markup` は、`text` と同じく白ページにも出す。
+全面の図版が覆うページには、`text` のフレームと同じく `markup` のフレームも置かない。
+
+白ページのほかで値が無くなるのは、柱だけである。
+「柱とノンブル」の節の規則で柱を描かないページでは、柱の値が無い。
+値の無い `[running-head]` は字を出さず、段落の端にある隣の空きも、次の規則で除く。
+
+1. 文字スタイルなどの囲みを開き、中身を左から順に並べる。`[aki …]`、空白（U+0020 と U+3000）、値の無い命令を「空き」と呼ぶ。
+2. 並びの先頭から続く空きの中に、値の無い命令が一つでもあれば、その空きをすべて除く。一つも無ければ、何も除かない。
+3. 並びの末尾から続く空きにも、同じことをする。
+4. 中身の無くなった囲みを除く。
+
+残るものがなければ、段落を組まない。
+並びの途中にある値の無い命令は字を出さず、両側の空きは残る。
+`[fill]` と `[kern …]` は、この規則では空きに数えない。
+`[running-head][fill][folio]` の柱が無いときに、ノンブルを行の終わりに保つためである。
+
+たとえば `[folio][aki 1zw][running-head]` は、章の始まりのページではノンブルだけになる。
+柱を囲む括弧のように、柱と一緒に消えるべき飾りは、`markup` ではなく柱の書式に書く。
+
 ### フレームに文字を組む
 
 フレームの中身は、フレームの段落スタイルと書字の方向で、「閉じたパスの内側に文字を置く」の規則で組む。
@@ -10781,7 +10960,8 @@ HTML と EPUB は、`@frame` の画像を `<aside class="frame frame-<名前>">`
 ドロップキャップの段落は、`align` を使わず、`left-justified` と同じく組んで、次の段落の規則でそろえる。
 
 フレームの段落スタイルが `drop-lines = n` を持てば、フレームの中の段落にも、本文と同じ規則でドロップキャップを組む（「ドロップキャップ」の節、[root ADR 0510](adr/0510-drop-caps-in-text-frames.md)）。
-`@frame` の本体の段落にも、マスターページが置くフレームの `text` の段落にも当てる。
+`@frame` の本体の段落にも、マスターページが置くフレームの `text` と `markup` の段落にも当てる。
+`markup` では、ノンブルと柱の値を入れた後の段落の先頭で、ドロップキャップを組むかを決める。
 本文と同じく、テキストでないインラインで始まる段落と空の段落には組まない（「ドロップキャップ」の節）。
 テキストでないインラインで始まる `@frame` の本体の段落には、本文と同じく段落ごとに一つ G07143 を出す。
 
@@ -13557,7 +13737,7 @@ S1 は、一覧ごとに、キーが同じ項目を一つのエントリにま�
 | 媒体 | 一覧の位置 | 項目の位置 |
 | --- | --- | --- |
 | PDF | エントリを一つの段落として `style` の段落スタイルで組む。`locators` が真なら、本文の後に全角の空白と、索引と同じ書き方のページ番号の列を付ける | 何も組まない |
-| HTML と EPUB | `<section class="channel" data-channel="<名前>">` の中の `<ul>` に、エントリを `<li>` として並べる。`locators` が真なら、本文の後に出現の位置へのリンク（`1`、`2`、…）を付ける | `locators` が真なら `<span id="c-<名前>-<ファイル>-<位置>"></span>` |
+| HTML と EPUB | `<section class="channel" data-channel="<名前>">` の中の `<ul>` に、エントリを `<li>` として並べる。`locators` が真なら、本文の後に出現の位置へのリンク（`1`、`2`、…）を付ける | `locators` が真なら `<span id="c-<名前>-<ファイル>-<位置>"></span>`。一つの文書で同じ名前になる二つめからは末尾に `-2`、`-3` を付ける（[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)） |
 | プレーンテキスト | エントリの本文を一行ずつ書く | 何も書かない |
 
 エントリのない一覧は、PDF とプレーンテキストでは何も出さず、HTML と EPUB では空の `<ul>` を持つ `<section>` を出す。
@@ -13886,7 +14066,7 @@ firstWord _ = []
 
 IR のうち、データ型の欄に出さないものと、関数が返した値の検査は次のとおりである。
 
-- ソースの位置、ブロックのラベルと言語（[docs/adr/0187](adr/0187-inline-language-switch.md)）、注の番号、コードの行の原稿の範囲（[docs/adr/0218](adr/0218-page-starts-inside-code-blocks.md)）はデータ型の欄に出さない。関数が作ったコードの行は、原稿の範囲を持たない。受け取ったまま返したノードは元の値を保ち、関数が作ったブロックは言語を持たず外のブロックの言語を受け継ぐ。関数が作ったノードは、コマンドと式では呼び出しの位置を持ち、フィルタでは下の「フィルタが作ったノードの位置」の規則で位置を決める。関数が作った注の番号は S1 が付け直す。
+- ソースの位置、同じ範囲のノードの中での順番（[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)）、ブロックのラベルと言語（[docs/adr/0187](adr/0187-inline-language-switch.md)）、注の番号、コードの行の原稿の範囲（[docs/adr/0218](adr/0218-page-starts-inside-code-blocks.md)）はデータ型の欄に出さない。関数が作ったコードの行は、原稿の範囲を持たない。受け取ったまま返したノードは元の値を保ち、関数が作ったブロックは言語を持たず外のブロックの言語を受け継ぐ。関数が作ったノードは、コマンドと式では呼び出しの位置を持ち、フィルタでは下の「フィルタが作ったノードの位置」の規則で位置を決める。関数が作った注の番号は S1 が付け直す。
 - 遅延した値（`Inline.Deferred`）は中身の読めない値で、関数はそれを返すか動かすことしかできない。
 - 意味論 IR の不変条件（ルビの中のルビなど）は型で防がず、返した時点で `Golem.Doc.Validate` で検査し、違反は E06104 とする。通常の公開ブロック関数の出力は、プラグインのブロックコマンドと同じく `validateCommandBlocks` で検査する。結果の最上位の `Separator` だけは文書の最上位として検査し、ほかは最上位でないブロックとして扱う。見出し、一覧の出力、改ページ、改ページの制御、行アキを作れば E06104 とする。区切りの定義として呼ぶ引数のない公開ブロック関数に限り、結果の最上位の行アキを許す。入れ子の行アキと、深さによらず区切りは E06104 で拒否する。公開ブロック関数は、`Blocks` の最上位に、`web` を持たず `source` が `data:image/svg+xml,` で始まる図版を返せる（[root ADR 0439](adr/0439-benchmark-path-drawing.md)。扱いは「[Emet のブロックコマンドが返す SVG の図版](#emet-のブロックコマンドが返す-svg-の図版)」）。それ以外の図版（プロジェクトのファイルを指すもの、ほかの形式の `data:` のもの、`web` を持つもの、箇条書きと定義リストの中のもの、区切りの定義が返すもの）と、フィルタが作った図版は E06104 とする。Emet の関数（ブロックコマンドでないもの）は図版を作れない。
 - 関数が返した段落スタイル（G02047）、文字スタイル（G02018）、スウォッチ（G02017）、圏点の形（G02039）、書誌のキー（G02021）は、組み込みのコマンドと同じく検査する。形のない圏点（`Kenten Nothing`）は `style.toml` の既定の形になる。
@@ -13959,6 +14139,16 @@ Emet の評価器は、コンストラクタを当てて作った `Inline` と `
 次のフィルタがそのノードを作り直さずに返したときは構成の位置を保ち、読み戻すときに 1 から 3 の規則をもう一度当てる。
 作り直したときは、構成の位置は次のフィルタのものになる。
 次のフィルタがプラグインのときは、ホストは借りた位置を持つノードを、ファイルの先頭の範囲で渡す。
+
+同じ範囲を借りたノードも、それぞれの番号、目次の項目、ページを持つ（[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)）。
+文書の組み立て（S1）の前に、本の全体を文書の順にたどり、見出し、一覧の出力、図版、コード、表、定理の段落、ディスプレイの数式とその行、索引の印、チャンネルの項目、引用、注に、範囲ごとの順番を 0 から振る。
+順番は、ノードの種類が違っても、`chapters` に同じファイルを二度並べても、続けて数える。
+一回の呼び出しが返した複数のブロックも、同じ範囲を持つので、この順番で区別する。
+順番は組み立てと組版の中でノードを区別するためだけに使い、diagnostic、ソースマップ、プラグイン、Emet のプログラムには渡さない。
+
+HTML と EPUB で、ラベルのない見出しの `id` は `h-<ファイル>-<始まり>`、索引の印の `id` は `i-<ファイル>-<始まり>` である。
+一つの文書で同じ名前になる `id` は、二つめから末尾に `-2`、`-3` と付ける。
+チャンネルの項目の `id` も同じに扱う。
 
 ##### 隠れた欄を受け継ぐ `inherit`
 
@@ -14703,7 +14893,7 @@ HTML、EPUB、プレーンテキストのみを出力する場合はこれらの
 ディスプレイ数式の行は、`MathInline` の原文の欄にスロット番号（`"\0m\0"` と 10 進の番号）だけを置き、その `MathBox` を行のユニットの `uMathBoxes` に持つ。
 行の中の TikZ の図も一つの `MathBox`（`MathBoxPicture`）であり、図のキー、幅、高さ、深さを持つ（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
 図のキーは中身と引数の文字列から作り、原稿での順番を使わない。
-行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V3` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)、[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
+行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V5` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)、[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)、[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)）。
 
 各出力での数式の書き方は次のとおりである（[root ADR 0643](adr/0643-math-in-pdf-html-epub-and-text-outputs.md)）。
 PDF と pdf-screen では、インライン数式とディスプレイ数式の行ごとに構造要素 `Formula` を置き、`/Alt` と `ActualText` に `golem-math` の `mathExprToTex` が作る展開後の TeX 文字列を入れ、数式番号は `Formula` の外の文字として書き、しおりには `$` を除いた書き手の原文を入れる。
@@ -14740,22 +14930,137 @@ LSP の改名と、G01102 の修正の候補は、値の中の引用符を `\"` 
 座標の中の `($…$)` は `calc` の座標式として扱い、数式にしない。
 ノードやラベルに数式を持つ図を含む本は、ターゲットによらず役割 `math` のフォントを要する。
 
-v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[root ADR 0642](adr/0642-tikz-drawings.md)、[root ADR 0690](adr/0690-draw-tikz-double-lines.md)、[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
+v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[root ADR 0642](adr/0642-tikz-drawings.md)、[root ADR 0690](adr/0690-draw-tikz-double-lines.md)、[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)、[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+図に書いた命令とキーは、図に反映されるか、エラーになるかのどちらかである。
 
 | 対象 | 受け付ける構文 |
 | --- | --- |
 | 文 | `\draw \fill \filldraw \path \clip \node \coordinate \matrix \useasboundingbox \tikzset \tikzstyle`、`scope` 環境、列挙した有限の値に対する `\foreach` |
 | 座標 | 直交座標、極座標、名前とアンカー、相対座標 `+` と `++`、calc の加減算と内分 |
 | パス | 線分、水平と垂直の折れ線、`to edge controls rectangle circle ellipse arc grid plot cycle` |
-| 描画キー | `draw fill color line width dashed dotted opacity draw opacity fill opacity scale rotate xshift yshift bend left bend right in out looseness domain samples double double=<スウォッチ名> double distance=<長さ>`、色名、矢印 `-> <- <->` と `Stealth Latex` |
-| ノードとスタイル | `at anchor above below left right label pin inner sep outer sep minimum size rectangle circle ellipse diamond row sep column sep .style` と定義したスタイル名 |
-| 可換図式 | `tikzcd` の矩形のセル、`&` と `\\`、`\arrow` と `\ar`、`r l u d` の連結、引用符で囲むラベル、`'` による反対側への配置、曲げ、`name=<名前>`、`from=<名前>`、`to=<名前>`、`Rightarrow`、`equal` |
-| グラフ | `axis` 環境、`\addplot coordinates` の点列、`\addplot` の一変数式、`\addlegendentry`、`xmin xmax ymin ymax xlabel ylabel xtick ytick domain samples` |
+| 色と線 | `draw`、`fill`、`color`、`line width`、`ultra thin`、`very thin`、`thin`、`semithick`、`thick`、`very thick`、`ultra thick`、`line cap`、`line join`、`rounded corners`、`sharp corners`、`double`、`double=<スウォッチ名>`、`double distance=<長さ>`、`double equal sign distance`、`preaction`、`clip`、`use as bounding box`、色名 |
+| 線種 | `solid`、`dashed`、`dotted`、`dash dot`、`dash dot dot`、`dashdotted`、`dashdotdotted` と、それぞれに `densely` か `loosely` を付けたもの、`dash pattern`、`dash phase`、`dash` |
+| 不透明度 | `opacity`、`draw opacity`、`fill opacity`、`text opacity`、`transparent`、`semitransparent`、`nearly transparent`、`nearly opaque` |
+| 矢印と飾り | `->`、`<-`、`<->`、`>=<矢じり>`、`Stealth`、`Latex`、`shorten <`、`shorten >`、`shift left`、`decorate`、`decoration`（`zigzag`、`snake`、`brace`、`mirror`、`amplitude`、`segment length`、`aspect`、`raise`） |
+| 変換 | `scale`、`xscale`、`yscale`、`rotate`、`rotate around`、`shift`、`xshift`、`yshift`、`xslant`、`yslant`、`x`、`y` |
+| 曲線とプロット | `bend left`、`bend right`、`in`、`out`、`looseness`、`min distance`、`max distance`、`domain`、`samples`、`samples at`、`variable`、`smooth`、`sharp plot` |
+| 円と格子 | `radius`、`x radius`、`y radius`、`start angle`、`end angle`、`delta angle`、`step`、`xstep`、`ystep` |
+| ノードの形と寸法 | `shape`、`rectangle`、`circle`、`ellipse`、`diamond`、`coordinate`、`regular polygon`、`regular polygon sides`、`inner sep`、`inner xsep`、`inner ysep`、`outer sep`、`minimum size`、`minimum width`、`minimum height` |
+| ノードの位置 | `at`、`anchor`、`above`、`below`、`left`、`right` とその組み合わせ、`of` を付けた相対の位置、`node distance`、`on grid`、`pos`、`midway`、`near start`、`near end`、`very near start`、`very near end`、`at start`、`at end`、`auto`、`swap`、`sloped` |
+| ノードの字 | `text`、`font`、`align`、`text centered` |
+| ノードの名前とラベル | `name`、`label`、`label distance`、`pin`、`pin distance`、`pin edge`、`initial text`、`initial distance`、`initial where` |
+| 行列 | `matrix of nodes`、`matrix of math nodes`、`row sep`、`column sep`、`nodes` |
+| スタイル | `.style` と、定義したスタイル名、`every node`、`every path`、`every label`、`every pin`、`every pin edge`、`every edge`、`every matrix`、`every loop`、`every state` |
+| 輪とオートマトン | `loop`、`loop above`、`loop below`、`loop left`、`loop right`、`state`、`state without output`、`accepting`、`accepting by double`、`initial`、`initial by arrow`、`initial above`、`initial below`、`initial left`、`initial right` |
+| 可換図式 | `tikzcd` の矩形のセル、`&` と `\\`、`\arrow` と `\ar`、`r l u d` の連結、引用符で囲むラベル、`'` による反対側への配置、`name=<名前>`。環境の引数は `row sep`、`column sep`、`sep`、`arrows`、`labels`、`cells` |
+| `tikzcd` の矢印の引数 | `from=<名前>`、`to=<名前>`、`rightarrow`、`leftarrow`、`leftrightarrow`、`Rightarrow`、`Leftarrow`、`Leftrightarrow`、`equal`、`equals`、`hook`、`hook'`、`hookrightarrow`、`hookleftarrow`、`tail`、`rightarrowtail`、`two heads`、`twoheadrightarrow`、`maps to`、`mapsto`、`mapsfrom`、`Mapsto`、`to head`、`no head`、`no tail`、`dash`、`dashed`、`dashrightarrow`、`dashleftarrow`、`phantom`、`crossing over`、`description`、`swap`、`labels`、`bend left`、`bend right`、`in`、`out`、`looseness`、`shift left`、`shift right`、`shorten`、`start anchor`、`end anchor` と、線と色のキー |
+| グラフ | `axis`、`semilogxaxis`、`semilogyaxis`、`loglogaxis` の環境、`\addplot coordinates` の点列、`\addplot` の一変数式、`\addlegendentry`（引数は受け付けない） |
+| `axis` の引数 | `width`、`height`、`scale only axis`、`xmin`、`xmax`、`ymin`、`ymax`、`axis lines`、`axis x line`、`axis y line`、`xlabel`、`ylabel`、`title`、`xtick`、`ytick`、`xticklabels`、`yticklabels`、`grid`、`xmajorgrids`、`ymajorgrids`、`legend pos`、`legend entries`、`domain`、`samples`、`axis equal`、`axis equal image`、`enlargelimits`、`clip`、`unbounded coords`、`xmode`、`ymode` |
+| `\addplot` の引数 | `mark`、`only marks`、`no marks`、`no markers`、`domain`、`samples`、`samples at`、`variable`、`unbounded coords`、`restrict y to domain`、`forget plot` と、線と色のキー |
 | 式 | 十進数、`x`、括弧、四則、整数べき、`sin cos sqrt exp ln`、`\pgfmathsetmacro` と `\pgfmathparse` |
 
 二重線は、始点と終点が異なる不透明で端が平らな実線の単一線分に適用し、`double` の既定の内側幅は `0.6pt`、`tikzcd` の `Rightarrow` と `equal` の既定間隔は基準の数式サイズの 5 分の 1 とする（[root ADR 0690](adr/0690-draw-tikz-double-lines.md)）。
 `tikzcd` のラベル名には ASCII 英字で始まり ASCII 英数字、ハイフン、アンダースコアから成る名前を使え、`r`、`l`、`u`、`d` の小文字だけを連ねた名前は方向と衝突するため受け付けない（[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
 名前を参照する矢印に相対方向や新しいラベル名を併用したときは G08812、未定義のラベル参照は G08817、重複定義は G08822、不正な名前は G08810 とする。
+
+`xmode` と `ymode` は、軸の目盛りを等間隔（`normal` と `linear`）か、10 を底とする対数（`log`）にする（[root ADR 0807](adr/0807-plot-axes-on-logarithmic-scales.md)）。
+`semilogxaxis`、`semilogyaxis`、`loglogaxis` は、それぞれ `xmode=log`、`ymode=log`、その両方を引数の先頭に書いた `axis` と同じである。
+対数目盛りの向きでは、範囲、目盛り、標本、点の値を、対数ではなく元の値で書く。
+
+対数目盛りの向きの範囲と目盛りは、次のとおりに決める。
+
+- 範囲を書かなければ点の最小と最大を端とし、端が等しければ下を十分の一に、上を十倍にする。点が無ければ 1 から 10 とする。
+- `enlargelimits` は、両端とも書いていない向きを、対数をとった長さの一割ずつ両側に広げる。
+- `axis lines=middle` の線は、対数目盛りの向きでは下の端を通る。
+- `domain=a:b` の標本は、a と b のあいだに等しい比で取る。x が対数目盛りの軸の式には、`domain` か `samples at` が要る。
+- 目盛りを書かなければ、範囲に入る 10 の整数乗を、6 個以下になる間隔で置く。二つ未満なら 1、2、5 の 10 の整数乗倍、それも二つ未満なら 1 から 9 の 10 の整数乗倍とし、それでも二つ未満なら G08816 とする。
+- 目盛りの字は、10 の整数乗を `$10^{k}$`、ほかを `$m\cdot 10^{k}$` と組み、値を丸めない。
+- 自動の目盛りが 10 倍ごとに並ぶときだけ、あいだの 2 倍から 9 倍に、字の無い長さ 0.1 cm の目盛りを引く。
+
+対数目盛りの向きの 0 以下の値と、下の端が上の端より大きい範囲は、G08816 とする。
+0 以下の点だけは、`unbounded coords=discard` で除くか、`unbounded coords=jump` でそこで線を切れる。
+
+対数目盛りの向きのある軸の中では、`\addplot` のほかの文の座標も元の値で書き、点と点のあいだの線は曲げずに引く。
+相対座標、極座標、calc、単位の無い半径、`grid`、`plot`、`arc` は、長さの意味が決まらないので G08812 とする。
+次のものも、同じ理由で G08812 とする。
+
+- 対数目盛りの向きの、単位の付いた座標
+- `axis equal` と `axis equal image`
+- パス、座標、`scope` に書いた変換と、ノードに書いた単位の無い `shift`。ただし、`xshift`、`yshift`、単位の付いた `shift` は書ける
+
+次のキーは、図を変えないが受け付ける（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+
+| キー | 理由 |
+| --- | --- |
+| `ampersand replacement` | `\&` をいつも区切りとして読む |
+| `compat` | pgfplots の版を選ぶだけで、Golem の図は一通りである |
+| 囲みの図の `baseline` | 囲みの図は行のベースラインに載らない |
+
+次のキーは、書いた所の図に反映できないので、G08812 とする（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+
+| 書いた所 | キー |
+| --- | --- |
+| `\addplot` | `mark size` と、`shift`、`scale`、`rotate` などの変換 |
+| ノード、行列のセル、`\matrix` | `preaction`、`decorate`、`clip`、`use as bounding box` |
+| 行列のセルと `\matrix` | `label`、`pin`、`initial`、`above` や `right=of` などの位置 |
+| `\matrix` | ノードの形、`minimum size`、`minimum width`、`minimum height`、`outer sep`。セルには `nodes={…}` で書く |
+| 行列のセル | `base`、`base west`、`base east` のほかの `anchor` |
+| `scope` とパス | `label`、`pin`、`initial`、`above` や `right=of` などの位置。ノードに書く |
+| パスの途中の `to`、`edge`、`circle`、`ellipse`、`grid`、`plot` の引数 | `shift`、`scale`、`rotate` などの変換。パスか `scope` に書く |
+| `pin edge` | `bend left`、`bend right`、`in`、`out`、`looseness` |
+
+`pin edge` と `arc` の引数に書いた `shift`、`rotate` などの変換は、TikZ と同じく図を変えない。
+PGF のノードのアンカーは、いまの変換の逆変換を掛けた点になる（[PGF のマニュアル](https://github.com/pgf-tikz/pgf/blob/f7bdae8df96bf809cc5f402f7c34b82aa174d83e/doc/generic/pgf/pgfmanual-en-base-nodes.tex#L543-L547)）。
+そのため、ノードからノードへ引く `pin edge` の線は動かない。
+`arc` の引数の変換は、引数を読むあいだだけ続き、弧を描く前に終わる（[tikz.code.tex](https://github.com/pgf-tikz/pgf/blob/f7bdae8df96bf809cc5f402f7c34b82aa174d83e/tex/generic/pgf/frontendlayer/tikz/tikz.code.tex#L3650-L3671)）。
+
+`scope` とパスに書いたノードの形、`inner sep`、`outer sep`、`minimum size`、`align`、`anchor`、`label distance`、`pin distance`、`pin edge` は、中のノードが引き継ぐ。
+`\matrix` に書いた `inner sep` は枠とセルに、`align` はセルに適用する。
+行列のセルは、`|[…]|` の `name=<名前>` か `|(名前)|` で名前を付けられる。
+
+ノード、`label` と `pin` の字、行列のセル、`tikzcd` のセルと矢印のラベル、`axis` の軸の名前と目盛りと凡例の字には、次のキーを適用する（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+スタイル、パス、`scope` から引き継いだキーも同じに適用する。
+
+| キー | 字への適用 |
+| --- | --- |
+| 色名、`color` | 字の色 |
+| `text` | 字だけの色。`color` と色名とのあいだでは、後に書いたほうが勝つ |
+| `opacity`、`fill opacity`、`text opacity` | 字の不透明度。`text opacity` が無ければ、塗りの不透明度 |
+| ノードに書いた `rotate`、`scale` | 枠と字を、アンカーの点を中心に同じだけ回し、拡大する |
+| ノードに書いた `shift`、`xshift`、`yshift` | 枠と字を動かす |
+| `sloped` | 枠と字を、線の傾きだけ回す |
+| `font` | 大きさの命令だけを受け付け、字の大きさを決める。枠の寸法の `em` は変えない |
+| `align` | 複数の行のそろえ方。`left`、`center`、`right` と、同じ意味の `flush left`、`flush center`、`flush right` |
+
+数式も、分数の横線や根号を含めて、字と同じに変わる。
+`scope` やパスに書いた `rotate` と `scale` は、ノードの位置だけを変える。
+`\clip` は字にも適用する。
+回したノードの縁に線をつなぐときは、回す前の縁を使う。
+
+字のあるノードには、ほかの変換（`xscale`、`xslant`、`rotate around` など）を書けない。
+`transform shape`、`text width`、`align` の `justify` と `none`、大きさの命令でない `font` の値、パスの途中の `[…]` も書けない。
+どれも G08812 とする。
+
+`$…$` の外の字は、次のとおり読む。
+
+| 書いたもの | 読み方 |
+| --- | --- |
+| `{…}` | まとまり。波括弧は字にしない |
+| `\%`、`\&`、`\#`、`\_`、`\$`、`\{`、`\}` | その一字 |
+| `\\`、`\\[寸法]` | 改行。寸法があれば、行の間隔をその分だけ足す |
+| `\tiny`、`\scriptsize`、`\footnotesize`、`\small`、`\normalsize`、`\large`、`\Large`、`\LARGE`、`\huge`、`\Huge` | まとまりの終わりまでの字の大きさ。図の基準の大きさに、順に 0.5、0.7、0.8、0.9、1、1.2、1.44、1.728、2.074、2.488 を掛ける |
+| ほかの `\` で始まる命令 | G08811。書いた所ごとに一つ |
+
+改行は `align` が無くても行い、行を中央にそろえる。
+行送りは、`font` を掛けた大きさの 1.2 倍とする。
+波括弧の中の `\\` は G08811 とする。
+行列では、`\&` と `\\` をセルと行の区切りとして読む。
+`~` と `--` は、書いたとおりの字にする。
+原稿の改行は、前後の空白と合わせて一つの空白にする。
+改行の前か後の字が和文の字（漢字、仮名、和文の約物、全角の字）なら、文字を生まない。
+
+`\foreach` の値は、項目と、`/` で区切った各部分の、外側の波括弧を一組だけ外してから代入する。
+変数が一つなら `/` で区切らず、波括弧の中の `/` では区切らない。
 
 TikZ の色は `style.toml` のスウォッチおよび `{cmyk:cyan,c;magenta,m;yellow,y;black,k}` を受け付け、RGB、HTML、HSB の色模型は G08815 のエラーとする。
 TikZ の図の中だけで引ける xcolor 基本 19 色の既定 CMYK スウォッチ（0%〜100%、`style.toml` で上書き可）は次のとおりである。
@@ -14778,8 +15083,8 @@ TikZ の diagnostic コードは、構文エラーに G08810、未対応の命�
 未定義のノードとラベルは G08817、未対応環境は G08818、外部データは G08819 とする。
 三次元プロットは G08820、範囲外 `samples` は G08821、`tikzcd` 重複ラベルは G08822 とする。
 
-PDF ではパスを DeviceCMYK（不透明度 1 未満はページ固有の `ExtGState` の `ca`/`CA` で指定し、透明グループは付けない）、ノードの文字をフォントの文字として書き、図全体を構造要素 `Figure` で囲む（中に `Formula` 要素は置かない）。
-HTML と EPUB では、`golem-typeset` が文字と数式を字形輪郭パスにした SVG を生成し、`images/golem-tikz/<sha256>.svg`（衝突時は `-1` 等を付与、同一内容は共有）として出力する。
+PDF ではパスを DeviceCMYK（不透明度 1 未満はページ固有の `ExtGState` の `ca`/`CA` で指定し、透明グループは付けない）、ノードの文字を、色、不透明度、行列を付けたフォントの文字として書き、図全体を構造要素 `Figure` で囲む（中に `Formula` 要素は置かない）。
+HTML と EPUB では、`golem-typeset` が文字と数式を、PDF と同じ色、不透明度、向きの字形輪郭パスにした SVG を生成し、`images/golem-tikz/<sha256>.svg`（衝突時は `-1` 等を付与、同一内容は共有）として出力する。
 
 行の中の図は、囲みの図と同じ `golem-tikz` で図の IR にし、インラインの数式と同じ一つの箱として行に入れる（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
 箱は描いた形の外接矩形（`\useasboundingbox` があればその矩形）であり、囲みの図が持つ 0.5pt の余白を付けない。
@@ -15123,6 +15428,7 @@ HTML と EPUB は、画像を `images/golem-plugin/<SHA-256>.<拡張子>` に書
 塗りは `Layout.SolidFill (:ink)` でスウォッチ、`Layout.GradientFill (:dusk)` でグラデーションを参照する。
 線は `Layout.Stroke (:ink) 1` のようにスウォッチの `Symbol` と幅を指定する。
 `Layout.Group` は描画項目の列に変換を適用する。
+`Label` は字を置く（「[図版のラベル](#図版のラベル)」）。
 `Layout.Rotate` の角度は時計回りを正とする度数で指定する。
 パスのグラデーションは呼び出し元の原稿の定義を先に引き、次に `style.toml` の定義を引く。
 
@@ -15142,11 +15448,67 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 `pub block` の返り値を `Pdf.Program` にすると、型付きの PDF 描画命令列（パス構築 `PdfMoveTo`/`PdfLineTo`/`PdfCurveTo`/`PdfClosePath`/`Rect`、描画 `PdfStroke`/`PdfFill`/`FillEvenOdd`/`FillStroke`/`FillStrokeEvenOdd`/`EndPath`、クリップ `Clip`/`ClipEvenOdd`、状態 `SaveState`/`RestoreState`/`ConcatMatrix`、線属性 `LineWidth`/`LineCap`/`LineJoin`/`MiterLimit`/`Dash`、色 `FillColorSpace`/`FillColor`/`StrokeColorSpace`/`StrokeColor`、シェーディング `Shading`）を返して原稿に置ける（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
 `Clip` と `ClipEvenOdd` はそれぞれ `W n` と `W* n` として書き出す。
 色とグラデーションはスウォッチ名とグラデーション名で参照し、呼び出し元のスタイルと `style.toml` から解決する。
-空の命令列は何も描かず、不正な寸法、不整合な状態やパス、未知のスウォッチやグラデーションは呼び出し位置の E06104 とする。
+空の命令列は何も描かず、不正な寸法、不整合な状態やパス、逆行列を持たない行列、パスの途中のほかの命令、未知のスウォッチやグラデーションは呼び出し位置の E06104 とする（[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。
+負の破線の位相は、0 以上の位相に直して書く（[Emet が返す PDF の描画命令](#emet-が返す-pdf-の描画命令)）。
 組版と出力の扱い（PDF と `pdf-screen` でのベクター出力、テキストの代替テキスト、HTML と EPUB での G08118）は `Layout.Drawing` と同じである。
 
 意味論 IR のパスでは、`Block.PathPainted` にパスデータ、単位、横の基準、任意の線のスタイル、`Block.GradientFill` を渡せる。
 `@path` と同じ規則で検査し、未知のグラデーションや開いた部分パスは呼び出し位置の G02326 とする。
+
+#### 図版のラベル
+
+描画項目の `Label` は、図版の中に字を置く（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
+Emet の関数はフォントを読まないので、点とそろえ方を書き、字の幅は Golem が測る。
+
+```haskell
+pub data DrawingItem = Path … | Group … | Label LabelStyle Rat Rat (List LabelPart)
+pub data LabelStyle = LabelStyle { pub font :: Maybe Symbol, pub size :: Rat, pub fill :: Symbol, pub anchor :: LabelAnchor }
+pub data LabelAnchor = AnchorStart | AnchorMiddle | AnchorEnd
+pub data LabelPart = LabelText String | LabelMath String
+```
+
+| 値 | 意味 |
+| --- | --- |
+| `font` | `style.toml` の `[fonts.<役割>]` の役割の名前。`Nothing` は本文の役割 |
+| `size` | 字の大きさ。図版の座標と同じポイント |
+| `fill` | 字と数式の罫の色のスウォッチ |
+| `anchor` | 二つの `Rat` が示す点に、ラベルの左端（`AnchorStart`）、中央（`AnchorMiddle`）、右端（`AnchorEnd`）のどれを合わせるか |
+| 二つの `Rat` | 点の x と、欧文のベースラインの y |
+| `LabelText` | 字 |
+| `LabelMath` | `[math: …]` の中身と同じ書き方の数式 |
+
+部分は、左から順に隙間を空けずに並べる。
+`LabelText` は役割のフォントで横に組み、縦組みの本でも横に組む。
+和文と欧文のフォントの選び方、`unicode-fonts`、役割の OpenType の機能は本文と同じ規則に従い、JLReq の字間、和欧間のアキ、`regex-styles` は当てない。
+`LabelMath` は `style.toml` のマクロで読み、行の中の数式として `size` の大きさで組む。
+ラベルの幅は、`LabelText` の送り幅と `LabelMath` の数式の箱の幅の合計とする。
+`Group` の変換と図版の拡大縮小は、パスと同じく、ラベルの位置と字の形の両方に掛ける。
+部分の列が空のラベルと `LabelText ""` は、何も描かない。
+
+PDF では、ラベルをフォントの文字として書き、パスと合わせて描画項目の順に描く。
+図版はラベルの所で区切り、ラベルの間の項目はそれぞれ Form XObject に、ラベルはページの内容に書く。
+ラベルの無い図版は、一つの Form XObject のままである。
+印刷用 PDF では `fill` のスウォッチの版、濃度、オーバープリントに従い、画面用 PDF では代替色を sRGB で書く。
+ラベルは図版の `Figure` の中身とし、`/Alt` は図版の代替テキストだけとする。
+`LabelMath` の字には、本文の数式と同じく、`mathExprToTex` が作る展開後の TeX 文字列を `ActualText` に付ける。
+
+ラベルの誤りと検査は、次のコードで知らせる。
+位置は、どれも図版の呼び出しである。
+
+| 起きたこと | 知らせ方 |
+| --- | --- |
+| `font` の役割か `fill` のスウォッチが無い、`size` が範囲内の正の値でない、座標が範囲の外にある、`LabelText` に改行などの制御文字がある | E06104 を出し、図版を描かない |
+| 数式の誤り | `[math: …]` と同じコードのエラー（G02802 など）。メッセージに `LabelMath` の原文を添える |
+| 数式があり、`[fonts.math]` が無い | PDF と、プロジェクトを渡した `golem svg` で G08800 |
+| フォントに字形が無い | `golem build` で G08100、`golem preflight` で G09002、プロジェクトを渡した `golem svg` で G08122 |
+| カラーかビットマップの字形しか無い | PDF と、プロジェクトを渡した `golem svg` で G08127 のエラー |
+| ラベルが図版の外に出る | PDF で G08159 の警告 |
+| 字が小さい | `golem preflight` で G09004 |
+
+G08159 は、変換を掛けたラベルの範囲が図版の矩形の外に出たとき、ラベルごとに一つ出す。
+範囲は、`LabelText` では幅と、ベースラインの上 0.88、下 0.12 に `size` を掛けた高さの矩形、`LabelMath` では数式の箱とする。
+比べるときに値を丸めず、メッセージには、はみ出す量をポイントで小数点以下 2 桁に切り上げて書く。
+ラベルは切らずに描く。
 
 ### Emet が返す PDF の描画命令
 
@@ -15186,9 +15548,17 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 `PdfCurveTo`、`PdfClosePath`、`PdfFill` を返す関数は無い。
 
 パスは `PdfMoveTo` か `Rect` で始め、描画の命令、`EndPath`、`Clip`、`ClipEvenOdd` のどれかで終える。
+この始めから終わりまでの間を、パスの途中と呼ぶ。
+パスの途中に置ける命令は、`PdfMoveTo`、`PdfLineTo`、`PdfCurveTo`、`PdfClosePath`、`Rect` と、パスを終える命令だけである。
 クリップはパスを消費し、後続の描画を、それを囲む `SaveState` と `RestoreState` の組の中に限る。
 図版は Form XObject として置くので、図版の後の描画に変換、クリップ、線と色の状態は残らない。
 空の命令の列は、図版の寸法と代替テキストを持つ図版を置き、描画の演算子を書かない。
+
+`Dash` の負の位相は、0 以上に直して書く（[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。
+直した位相は、破線の長さの和の 2 倍を、0 以上になる最小の回数だけ足した値である。
+たとえば `Dash [6, 3] (0 - 2)` は `[6 3] 16 d` と書く。
+長さの列が空なら、負の位相は 0 と書く。
+0 以上の位相は変えない。
 
 スウォッチとグラデーションの名前は、レイアウト IR の図版と同じ表から引く。
 グラデーションは呼び出し元の原稿の定義を先に引き、次に `style.toml` の定義を引く。
@@ -15197,6 +15567,8 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 シェーディングの座標は、その時点の変換を受ける。
 
 次の返り値は呼び出し位置の E06104 とし、図版を置かず、演算子を一つも書かない。
+一つの図版に誤りがいくつあっても、E06104 は一つだけ出し、理由は命令の列の先頭に最も近い誤りのものとする。
+一つの命令に誤りが二つあるときは、パスの途中であることを、値の誤りより先に出す。
 
 - 正でない幅か高さ。
 - 負の線幅、1 より小さいマイター比。
@@ -15205,6 +15577,8 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 - 始点の無い `PdfLineTo`、`PdfCurveTo`、`PdfClosePath`。
 - パスの無い描画かクリップ。
 - 描画の命令でも、`EndPath` でも、クリップでも終わらないパス。
+- パスの途中にある、状態、行列、線、破線、色空間、色、シェーディングの命令（[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。
+- `ad = bc` の行列 `ConcatMatrix a b c d e f`（逆行列を持たない行列。[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。値は、PDF に書くときの丸めの前の数で比べる。
 - 対応しない `SaveState` と `RestoreState`。
 - 上の表に無い色空間の名前。
 - 呼び出し位置から見えないスウォッチかグラデーションの名前。
@@ -15567,7 +15941,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin [--no-output]] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE] [--force-print CODE]...` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--snapshot-stdin` は、まだ保存していない原稿と設定を標準入力から読んで PDF を試し組みし、`--no-output` を足すと成果物を書かずに diagnostics だけを返す（[root ADR 0776](adr/0776-try-a-snapshot-without-writing-output.md)）。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)）。`--force-print CODE` は、紙面に影響しない三つのエラーのうち名指ししたものを通し、PDF を `build/pdf-forced` に書く（[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)、[root ADR 0798](adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)） |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin [--no-output]] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE [--timings-detail]] [--force-print CODE]...` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--snapshot-stdin` は、まだ保存していない原稿と設定を標準入力から読んで PDF を試し組みし、`--no-output` を足すと成果物を書かずに diagnostics だけを返す（[root ADR 0776](adr/0776-try-a-snapshot-without-writing-output.md)）。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)）。`--force-print CODE` は、紙面に影響しない三つのエラーのうち名指ししたものを通し、PDF を `build/pdf-forced` に書く（[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)、[root ADR 0798](adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)） |
 | `golem build --list-targets [--format human\|json]` | ビルドせずに、`--target` に書ける固定の名前の一覧を標準出力に書く（[root ADR 0774](adr/0774-list-build-targets-as-json.md)）。「[ターゲットの一覧](#ターゲットの一覧)」の節を参照 |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json] [--force-print CODE]...` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
@@ -15903,6 +16277,7 @@ warning[G08157]: 今回の PDF は書き出せませんでした。前に書き�
 本文の組版を必要とするブロックはエラーになる。
 `.emet` を渡すときは `--entry` に、引数なしで `Layout.Drawing` を返す公開ブロック関数の名前を書く。
 `Pdf.Program` を返す関数は G08122 とする（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
+`.gm` か `.emet` を一つ渡すときはフォントを読まないので、[ラベル](#図版のラベル) を持つ図版も G08122 とする（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
 キャンバスには図版の寸法を使う。
 
 SVG は標準出力に書く。
@@ -15912,6 +16287,9 @@ SVG は標準出力に書く。
 
 プロジェクトの `manifest.toml` を渡すと、`@figure` の本体で呼び出した Emet の図を、評価済みの描画項目と固有寸法で書き出す。
 各 SVG には図の代替テキストが入る。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
+[ラベル](#図版のラベル) の字形と数式の罫は、代替色で塗った輪郭のパスにする（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
+フォントは、書き出す図版にラベルがあるときだけ読む。
+字形が無い字は G08122、輪郭を持たない字は G08127 とし、SVG を書かない。
 
 `--figure LABEL` でラベルを一つ選ぶ。
 `--figures --out-dir DIR` では、対象の図版を章と原稿の出現順に書く。
@@ -16825,6 +17203,7 @@ PDF に置けない図版は、プリフライトの検査では扱わない。
 
 Emet の図版の検査は、描画に実際に使う色と線だけを読む。
 色や線幅を設定しただけで描かなければ、数えない。
+[ラベル](#図版のラベル) の `fill` も、字形を持つ字を一つでも描けば、描画に使う色に加える（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
 文字で描いた絵（「[文字で描いた絵](#文字で描いた絵)」）も、Emet の図版として検査する。
 TikZ の図と `@hide` の黒塗りは、ページの内容として描くので、G09008、G09015、G09018 では扱わない。
 その色は、G09021 と G09108 が調べる。
@@ -16850,6 +17229,10 @@ G09018 が調べる紙面での太さは、線幅に、グループの変換と�
 diagnostic は図版ごとに一つ、図版の位置に出し、最も細い線の太さを示す。
 図版の線は、G09012 では調べない。
 
+図版のラベルの字は、紙面での大きさを G09004 で調べる（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
+紙面での大きさは、`size` に G09018 の線の太さと同じ倍率を掛けた値とし、数式では添え字を含む字ごとの大きさを使う。
+大きさの出どころは「図版の字」とし、図版と色の組ごとに一つにまとめる。
+
 `rotate=true` で回した図版とキャプションの行は、回した後のページの上の矩形で検査する（[golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)）。
 回した図版の G09006 と G09007 の実効の解像度は、画素の幅を矩形の高さで、画素の高さを矩形の幅で割った値の小さいほうとする。
 実効解像度 1 ppi の PNG または JPEG の配置に対し、しきい値を 0 または 1 ppi にすれば G09006 は出ず、2 ppi にすれば一つ出る。
@@ -16873,7 +17256,7 @@ diagnostic は図版ごとに一つ、図版の位置に出し、最も細い線
 
 写しの字（`GlyphView`）は、次の四つを持つ（[golem-cli ADR 0008](golem-cli/adr/0008-g0904-by-size-source-and-colour.md)）。
 
-- `gvSizeSource`：文字の大きさを決めた `style.toml` の定義。`size` を書いた定義であり、`based-on` で引き継いだ大きさは引き継ぎ元の定義とする。
+- `gvSizeSource`：文字の大きさを決めた `style.toml` の定義。`size` を書いた定義であり、`based-on` で引き継いだ大きさは引き継ぎ元の定義とする。Emet の図版のラベルでは「図版の字」とする（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
 - `gvPart`：字の種類（親文字、ルビ、圏点）
 - `gvSpan`：原稿の位置。その字を含む原稿のテキストの位置で、テキストを持たない字（見出しの番号、目次の項目、リストの印、柱、ノンブル）はそれを生んだ要素の位置である。
 - `gvLineSpan`：字を描いた行のブロックの位置

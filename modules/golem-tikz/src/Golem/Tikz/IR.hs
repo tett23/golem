@@ -8,6 +8,7 @@ module Golem.Tikz.IR
     Segment (..),
     TikzPath (..),
     LabelPart (..),
+    LabelRun (..),
     TikzLabel (..),
     TikzItem (..),
     TikzFigure (..),
@@ -15,7 +16,9 @@ module Golem.Tikz.IR
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 import Golem.Syntax.Span (SrcSpan)
 
 type Point = (Double, Double)
@@ -27,13 +30,16 @@ data CmykColor = CmykColor
     ccYellow :: !Int,
     ccBlack :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data LineCapStyle = TikzCapButt | TikzCapRound | TikzCapSquare
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data LineJoinStyle = TikzJoinMiter | TikzJoinRound | TikzJoinBevel
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data LineStyle = LineStyle
   { lsDash :: ![Double],
@@ -41,14 +47,16 @@ data LineStyle = LineStyle
     lsCap :: !LineCapStyle,
     lsJoin :: !LineJoinStyle
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Segment
   = Move !Point
   | Line !Point
   | Curve !Point !Point !Point
   | Close
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data TikzPath = TikzPath
   { tpShape :: ![Segment],
@@ -59,24 +67,45 @@ data TikzPath = TikzPath
     tpOpacity :: !Double,
     tpClip :: ![Segment]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data LabelPart
   = Literal !Text
   | Formula !Text
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
-data TikzLabel = TikzLabel
-  { tlAt :: !Point,
-    tlRole :: !Text,
-    tlContent :: ![LabelPart]
+-- | A part of a label and its size, as a multiple of the size of the type of the figure (root ADR 0804).
+data LabelRun = LabelRun
+  { lrScale :: !Double,
+    lrPart :: !LabelPart
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
+-- | One line of the text of a node.
+data TikzLabel = TikzLabel
+  { -- | the start of the line on its baseline
+    tlAt :: !Point,
+    {- | the a, b, c and d of the turn and the scaling about 'tlAt', of
+    glyphs whose y goes up, as in the text matrix of PDF: (x, y) goes to
+    (a x + c y, b x + d y)
+    -} tlMatrix :: !(Double, Double, Double, Double),
+    tlRole :: !Text,
+    tlColor :: !CmykColor,
+    tlOpacity :: !Double,
+    tlClip :: ![Segment],
+    tlContent :: ![LabelRun]
+  }
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data TikzItem
   = PathItem !TikzPath
   | LabelItem !TikzLabel
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data TikzFigure = TikzFigure
   { tfWidth :: !Double,
@@ -85,7 +114,8 @@ data TikzFigure = TikzFigure
     tfBaseline :: !Double,
     tfItems :: ![TikzItem]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data TikzDiagnostic = TikzDiagnostic
   { tdCode :: !Text,

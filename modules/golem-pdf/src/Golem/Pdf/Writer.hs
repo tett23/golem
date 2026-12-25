@@ -72,6 +72,7 @@ module Golem.Pdf.Writer
   )
 where
 
+import Control.DeepSeq (NFData (..))
 import Control.Monad (foldM)
 import Data.Bits ((.&.), (.|.))
 import Data.ByteString (ByteString)
@@ -90,8 +91,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GHC.Conc (par, pseq)
+import GHC.Generics (Generic)
 import Golem.Color qualified as Color
-import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Segment (..), Stroke (..), SubPath (..), solidStroke)
+import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Segment (..), Stroke (..), SubPath (..), forcePath, solidStroke)
 import Golem.Length (Unit (Pt), fromSp)
 import Golem.Pdf.Drawing
 import Golem.Pdf.Gradient
@@ -114,7 +116,8 @@ import Text.Printf (printf)
 type GlyphId = Int
 
 newtype FontRef = FontRef Int
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | An image XObject of the document: a number of 'docImages', or the
 image of a colour glyph (root ADR 0596, root ADR 0594), named by the
@@ -123,6 +126,8 @@ share one image wherever they are drawn. Two glyph images are equal when
 their names are.
 -}
 data ImageRef = ImageRef !Int | GlyphImageRef !ByteString ImageData
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 instance Eq ImageRef where
   a == b = imageRefKey a == imageRefKey b
@@ -150,7 +155,8 @@ glyphImageRef img =
 
 -- | A Form XObject: a page of a PDF figure (ADR 0008).
 newtype FormRef = FormRef Int
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A swatch on the screen (root ADR 0431): each of R, G and B from 0 to
 255, using the shared approximation without a dependency on golem-html.
@@ -168,7 +174,8 @@ data RunStyle = RunStyle
     rsSlant :: !Rational,
     rsEmbolden :: !Sp
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The line a path is stroked with (docs/adr/0271, root ADR 0437): its
 width, ends and corners, its dash array (empty for a solid line) and the
@@ -177,8 +184,13 @@ phase of the dash array (root ADR 0525).
 data LineStroke = LineStroke {lsStroke :: !Stroke, lsDash :: ![Sp], lsPhase :: !Sp}
   deriving stock (Eq, Show)
 
+-- | A stroke of golem-geometry, which has no deepseq (root ADR 0437), is whole once it is evaluated.
+instance NFData LineStroke where
+  rnf (LineStroke stroke dash phase) = stroke `seq` rnf (dash, phase)
+
 data OutlineDirection = OutlineHorizontal | OutlineVertical
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Mark
   = -- | font, size, glyphs with their origins
@@ -261,12 +273,43 @@ data Mark
     Turned !Turn !Rect ![Mark]
   deriving stock (Eq, Show)
 
+-- | A rectangle or a fill rule of golem-geometry, which has no deepseq (root ADR 0437), is whole once it is evaluated.
+instance NFData Mark where
+  rnf = \case
+    GlyphRun font size glyphs -> rnf (font, size, glyphs)
+    ScaledGlyphRun font size scale glyphs -> rnf (font, size, scale, glyphs)
+    RotatedGlyphRun font size glyphs -> rnf (font, size, glyphs)
+    Rule rect -> rect `seq` ()
+    Disc x y r -> rnf (x, y, r)
+    FilledPath rule path -> rule `seq` forcePath path
+    GradientPath rule path gradient -> rule `seq` forcePath path `seq` rnf gradient
+    StrokedPath stroke path -> rnf stroke `seq` forcePath path
+    Image ref rect -> rect `seq` rnf ref
+    SetColor swatch -> rnf swatch
+    DeclaredPlates inks -> rnf inks
+    SetRgbColor r g b -> rnf (r, g, b)
+    SetOpacity opacity -> rnf opacity
+    StyledGlyphRun style font size glyphs -> rnf (style, font, size, glyphs)
+    TransformedGlyphRun font size width glyphs -> rnf (font, size, width, glyphs)
+    Saved marks -> rnf marks
+    Clipped rect marks -> rect `seq` rnf marks
+    ClippedPath path marks -> forcePath path `seq` rnf marks
+    Translated x y marks -> rnf (x, y, marks)
+    RegistrationRules rects -> foldr seq () rects
+    Form ref rect -> rect `seq` rnf ref
+    ActualText text marks -> rnf (text, marks)
+    ConcealableGlyphs rect glyphs marks -> maybe () (`seq` ()) rect `seq` rnf (glyphs, marks)
+    OutlineCluster direction rect text marks -> rect `seq` rnf (direction, text, marks)
+    ColourGlyphBox rect glyphs marks -> rect `seq` rnf (glyphs, marks)
+    Turned turn rect marks -> rect `seq` rnf (turn, marks)
+
 {- | How marks are turned onto the page (golem-driver ADR 0034): to the
 right (clockwise), the top of their frame at the right of the page; to
 the left, at the left.
 -}
 data Turn = TurnedRight | TurnedLeft
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Where a rectangle of the frame of 'Turned' lands on the page, when the
 frame is turned into the rectangle @r@ (golem-driver ADR 0034).
@@ -284,15 +327,22 @@ data Content
     Artifact !ArtifactKind ![Mark]
   | -- | q cm ... Q around content: a translation or a turn (golem-driver ADR 0034)
     Moved !Move ![Content]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The kind of an artifact: Pagination (running heads, folios, crop marks) or Layout (rules, backgrounds).
 data ArtifactKind = Pagination | Layout
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | How 'Moved' moves its content: by x and y, or turned into a rectangle as 'Turned'.
 data Move = MoveBy !Sp !Sp | MoveTurn !Turn !Rect
   deriving stock (Eq, Show)
+
+instance NFData Move where
+  rnf = \case
+    MoveBy x y -> rnf (x, y)
+    MoveTurn turn rect -> rect `seq` rnf turn
 
 -- | The marks of content, in order.
 contentMarks :: Content -> [Mark]

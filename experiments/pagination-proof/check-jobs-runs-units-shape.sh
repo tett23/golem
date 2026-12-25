@@ -33,7 +33,7 @@ composeBeside fe widths unitAt i pf = go (i + 1) 0 0
       jobs = [(i, pf) | (i, (pf, [], _, _)) <- Map.toList figures, isJust (pfExclusion pf)]
   besides <- Map.fromList . concat <$> mapper (\(i, pf) -> maybe (maybe (composeBeside fe widths unitAt i pf) pure (reusedBesideDisk i)) pure (reusedBeside i)) jobs
       composed = ComposedUnits unitAt besides figures singles tables (codeBlocksOf fe units) ownedControls
-      built = numberComposedFlow inp geom fe units widths composed
+  let built = numberComposedFlow inp geom fe units widths composed
 causalFreeFlow inp geom fe units widths jobs initialBuilt = jobsFrom Nothing Nothing initialBuilt (startPhysicalCursor (settings initialBuilt)) jobs
 EOF2
 # Built holds the units, the environment and the composed units in this order

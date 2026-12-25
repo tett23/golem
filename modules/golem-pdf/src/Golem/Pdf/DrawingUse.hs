@@ -6,6 +6,8 @@ module Golem.Pdf.DrawingUse
   ( DrawingUse (..),
     drawingUse,
     thinnestLine,
+    swatchUse,
+    weightOnPaper,
   )
 where
 
@@ -127,6 +129,10 @@ thinnestLine (sx, sy) use
   | otherwise = Just (minimum [lineWeight (times matrix (Linear sx 0 0 sy)) width | (matrix, width) <- Map.toList widths])
   where
     widths = Map.fromListWith min (duLines use)
+
+-- | A width on the paper, by the part a b c d of the matrix it is in and the scale of 'thinnestLine': the size of the type of a label (root ADR 0808).
+weightOnPaper :: (Rational, Rational, Rational, Rational) -> (Rational, Rational) -> Rational -> Sp
+weightOnPaper (a, b, c, d) (sx, sy) = lineWeight (times (Linear a b c d) (Linear sx 0 0 sy))
 
 {- | The width of a line times the smallest singular value of its matrix,
 rounded to sp with halves up. With S = a² + b² + c² + d² and D = ad − bc,

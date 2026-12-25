@@ -15,8 +15,10 @@ module Golem.Project.Feature
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import GHC.Generics (Generic)
 import Golem.Syntax (SrcSpan)
 import Golem.Syntax.OpenType (featureText, isFeatureTag, maxFeatureValue, parseFeature)
 
@@ -30,7 +32,8 @@ data FeatureSite
     SiteToml !Int !Int
   | -- | the line of a @style-def
     SiteSource !SrcSpan
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A feature: its tag of four characters and its value, 0 to 65535.
 data Feature = Feature
@@ -38,7 +41,8 @@ data Feature = Feature
     ftValue :: !Int,
     ftSite :: !FeatureSite
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The last value of each tag, at the place of its last value
 (docs/adr/0268): HarfBuzz takes the last feature of a tag, so the list

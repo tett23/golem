@@ -2,7 +2,7 @@
 
 module Golem.Syntax.Span
   ( FileId (..),
-    SrcSpan (MkSrcSpan, SrcSpan, spanFile, spanStart, spanEnd, spanMade, spanOrigins, spanSourceNode),
+    SrcSpan (MkSrcSpan, SrcSpan, spanFile, spanStart, spanEnd, spanNth, spanMade, spanOrigins, spanSourceNode),
     Made (..),
     madeBy,
     plainSpan,
@@ -32,6 +32,7 @@ module Golem.Syntax.Span
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.ByteString qualified as BS
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -39,14 +40,19 @@ import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 
 {- | Identifies a source file. Ids are assigned in a deterministic order
 (manifest order, then first reference), never per run.
 -}
 newtype FileId = FileId Int
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
-{- | A half-open byte range in the UTF-8 encoding of a file.
+{- | A half-open byte range in the UTF-8 encoding of a file, with the order of a
+node among the nodes at that range ('spanNth', root ADR 0810), 0 but where the
+assembly told several apart. The order takes part in equality and order, and no
+output has it.
 
 Three things ride with a span outside its range (root ADR 0609, root ADR 0663),
 and none takes part in equality, order or 'Show', so the comparison of the IR
@@ -60,39 +66,45 @@ data AnchorStep = AnchorStep
   { anchorKind :: !Text,
     anchorIndex :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The path from the root to the CST node that contains a written token.
 data SourceNode = SourceNode
   { sourceNodePath :: ![AnchorStep],
     sourceNodeSpan :: !SrcSpan
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data SrcSpan = MkSrcSpan
   { spanFile :: !FileId,
     spanStart :: !Int,
     spanEnd :: !Int,
+    -- | the order among the nodes at one range, from 0 (root ADR 0810)
+    spanNth :: !Int,
     spanMade :: !Made,
     spanOrigins :: !(Maybe [Segment]),
     spanSourceNode :: !(Maybe SourceNode)
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 -- | A span of the range alone.
 pattern SrcSpan :: FileId -> Int -> Int -> SrcSpan
-pattern SrcSpan f s e <- MkSrcSpan f s e _ _ _
+pattern SrcSpan f s e <- MkSrcSpan f s e _ _ _ _
   where
-    SrcSpan f s e = MkSrcSpan f s e Unmade Nothing Nothing
+    SrcSpan f s e = MkSrcSpan f s e 0 Unmade Nothing Nothing
 
 {-# COMPLETE SrcSpan #-}
 
 instance Eq SrcSpan where
-  a == b = (spanFile a, spanStart a, spanEnd a) == (spanFile b, spanStart b, spanEnd b)
+  a == b = (spanFile a, spanStart a, spanEnd a, spanNth a) == (spanFile b, spanStart b, spanEnd b, spanNth b)
 
 instance Ord SrcSpan where
-  compare a b = compare (spanFile a, spanStart a, spanEnd a) (spanFile b, spanStart b, spanEnd b)
+  compare a b = compare (spanFile a, spanStart a, spanEnd a, spanNth a) (spanFile b, spanStart b, spanEnd b, spanNth b)
 
--- | As the derived instance of the record of the range alone.
+-- | As the derived instance of the record of the range alone, with the order when it is not 0.
 instance Show SrcSpan where
   showsPrec d sp =
     showParen (d >= 11) $
@@ -102,6 +114,7 @@ instance Show SrcSpan where
         . shows (spanStart sp)
         . showString ", spanEnd = "
         . shows (spanEnd sp)
+        . (if spanNth sp == 0 then id else showString ", spanNth = " . shows (spanNth sp))
         . showString "}"
 
 {- | Where the range of a node a filter made comes from (root ADR 0609):
@@ -113,7 +126,8 @@ names the construction position as its related position; one at a
 placeless node is put at the construction position.
 -}
 data Made = Unmade | Borrowed !SrcSpan | Placeless !SrcSpan
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The construction position of a node a filter made, Nothing for a node with a range of its own.
 madeBy :: SrcSpan -> Maybe SrcSpan
@@ -133,7 +147,8 @@ token; and characters without a token, each mapped to the range of the
 node that holds them.
 -}
 data SegmentKind = OneToOneSegment | TokenSegment | NodeSegment
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 -- | A segment: its kind, the number of its characters and its range.
 data Segment = Segment
@@ -141,7 +156,8 @@ data Segment = Segment
     segCount :: !Int,
     segSpan :: !SrcSpan
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 withoutOrigins :: SrcSpan -> SrcSpan
 withoutOrigins sp = sp {spanOrigins = Nothing}
@@ -322,7 +338,8 @@ data FileTable = FileTable
     ftByPath :: !(Map FilePath FileId),
     ftById :: !(Map FileId FilePath)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 emptyFileTable :: FileTable
 emptyFileTable = FileTable 0 Map.empty Map.empty

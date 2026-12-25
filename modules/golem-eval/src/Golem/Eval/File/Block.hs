@@ -580,11 +580,13 @@ staticChecksOf ctx file one =
               | otherwise -> unknownName staticCtx shown (diagnostic code Error sp (namespaceMessage space namespace member functions))
       | otherwise = do
           exists <- gets (Map.member (space, name) . stListedFns)
-          unless exists (unknownName staticCtx shown (diagnostic code Error sp (bareMessage <> shown)))
+          unless exists (unknownName staticCtx shown (diagnostic code Error sp (bareMessage <> shown <> markupOnly)))
       where
         (code, shown, bareMessage) = case space of
           BlockSpace -> ("G02009", "@" <> name, "未知のブロックコマンドです: ")
           _ -> ("G02022", name, "未知のコマンドです: ")
+        -- the commands of the markup of a frame of style.toml (root ADR 0809)
+        markupOnly = if code == "G02022" && name `elem` ["folio", "running-head"] then "。[" <> name <> "] は、マスターページのフレームの markup で使う命令です" else ""
     known BlockSpace name = name `elem` builtinBlockCommands || Map.member name (phBlocks (ctxPlugins ctx))
     known _ name = isJust (parseBuiltin name) || maybe False (`Map.member` phCommands (ctxPlugins ctx)) (pluginCommandName name)
     hasMember BlockSpace name = Map.member name . fnBlock
@@ -1272,8 +1274,8 @@ callBlock ctx sp shown f args prose body = do
             else pure []
 
 placeDrawing :: EvalContext -> SrcSpan -> D.DeclaredDrawing -> M [Block]
-placeDrawing ctx sp drawing = case resolveDrawing style drawing of
-  Left why -> err "E06104" sp why >> pure []
+placeDrawing ctx sp drawing = case resolveDrawing style sp drawing of
+  Left ds -> mapM_ report ds >> pure []
   Right resolved -> do
     index <- gets (Map.size . stDrawings)
     let FileId file = spanFile sp

@@ -447,7 +447,7 @@ Emet が返す `Layout.Drawing` か `Pdf.Program` を置くときは、`@figure`
 `style.toml` の `[tikz.styles]` にプロジェクト共通のスタイルを定義できる。
 小さい図は、囲みを使わずに行の中にも置ける（「行の中の図」の項）。
 
-```golem
+````
 @label fig-cd
 @math
 ```tikz alt="可換図式" caption="自然変換の例"
@@ -458,13 +458,63 @@ A \ar[r, bend left=30, "F", ""{name=U, below}]
 \ar[Rightarrow, from=U, to=D, "\alpha"]
 \end{tikzcd}
 ```
-```
+````
 
 直線への二重線には `double`、`double=<スウォッチ名>`、`double distance=<長さ>`（既定 `0.6pt`）、および `tikzcd` での `Rightarrow`、`equal`（既定間隔は基準数式サイズの 1/5）を使える（[root ADR 0690](adr/0690-draw-tikz-double-lines.md)）。
 曲線、破線、不透明度 1 未満、または平らでない線端との併用は G08812、0 以下の寸法や一致端点は G08816、未定義スウォッチは G08814 となる。
 
 `tikzcd` の矢印のラベルに `""{name=U, below}` のように名前を付け、別の矢印で `from=U` や `to=D` を指定して接続できる（[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
 名前は ASCII 英字で始まり ASCII 英数字、ハイフン、アンダースコアから成り、`r`、`l`、`u`、`d` の小文字だけの名前（G08810）や、`from`/`to` と相対方向や新しいラベル名の併用（G08812）、未定義参照（G08817）、重複定義（G08822）はエラーとなる。
+
+##### ノードの字
+
+ノードの字では、`$…$` が数式になり、`{…}` はまとまりを作るだけで字にならない（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+使える命令は次のものだけで、`\textbf` や `\textcolor` のようなほかの命令は G08811 のエラーになる。
+
+| 書き方 | 働き |
+| --- | --- |
+| `\%`、`\&`、`\#`、`\_`、`\$`、`\{`、`\}` | その一字 |
+| `\\`、`\\[2pt]` | 改行。寸法を付けると、行の間隔がその分だけ広がる |
+| `\tiny`、`\scriptsize`、`\footnotesize`、`\small`、`\normalsize`、`\large`、`\Large`、`\LARGE`、`\huge`、`\Huge` | まとまりの終わりまでの字の大きさ |
+
+字の見た目は、ノードの引数で決める。
+
+| 引数 | 働き |
+| --- | --- |
+| 色名、`color=<色>` | 枠と字の色 |
+| `text=<色>` | 字だけの色。後に書いた色が勝つ |
+| `opacity`、`fill opacity`、`text opacity` | 不透明度。`text opacity` は字だけに適用する |
+| `rotate`、`scale` | 枠と字を、アンカーの点を中心に回し、拡大する |
+| `shift`、`xshift`、`yshift` | 枠と字を動かす |
+| `sloped` | 線の上のノードを、線の傾きに合わせて回す |
+| `font=<大きさの命令>` | 字の大きさ。`font=\small` のように書く |
+| `align=left`、`align=center`、`align=right`、`text centered` | 複数の行のそろえ方。既定は中央 |
+
+たとえば `\node[draw, red, rotate=90] {上\\{\small 下}};` は、赤い枠と二行の字を 90 度回す。
+字は折り返さないので、長い字は `\\` で行を分ける。
+原稿の改行は、欧文の語のあいだでは一つの空白になり、和文の字の隣では文字を生まない。
+`text width`、`transform shape`、書体を変える `font` の値と、パスの途中の `[…]` は G08812 のエラーになる。
+`scope` に書いた `rotate` と `scale` は、ノードの位置だけを変え、字は変えない。
+`\foreach` の値にコンマか `/` を含めるときは、`{(0,0)}` のように波括弧で囲む。
+
+グラフの軸を対数目盛りにするには、`axis` の代わりに `semilogxaxis`（横だけ）、`semilogyaxis`（縦だけ）、`loglogaxis`（両方）を使う（[root ADR 0807](adr/0807-plot-axes-on-logarithmic-scales.md)）。
+`axis` の引数に `xmode=log` か `ymode=log` を書いても同じになる。
+
+````
+@math
+```tikz alt="エネルギーが大きいほど半減期が短くなる、右下がりの三つの点"
+\begin{semilogyaxis}[xlabel={エネルギー（MeV）}, ylabel={半減期（秒）}, ymin=1e-5, ymax=1e20]
+\addplot[mark=*] coordinates {(4.4,3e17) (5.9,2e11) (7.7,1.6e-4)};
+\end{semilogyaxis}
+```
+````
+
+値は対数を取らず、元の値で書く。
+0 以下の値は G08816 のエラーになる。
+0 以下の点を除くには `unbounded coords=discard` を、そこで線を切るには `unbounded coords=jump` を書く。
+横を対数目盛りにした軸で式を描くときは、`domain=1:100` のように正の範囲を書く。
+
+受け付けるキーのすべては、[仕様書](specifications.md) の TikZ の構文の範囲の表にある。
 
 ##### 行の中の図
 

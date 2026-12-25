@@ -13,7 +13,7 @@ import FontSubsetSpec qualified
 import FontTablesSpec (glyphs, sfnt, tablesOf)
 import FontTablesSpec qualified
 import Golem.Length (Sp (..))
-import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), FigureContent (..), Font (..), FontProgram (..), ImageData (..), ImportedPage (..), ObjOf (..), X4Problem (..))
+import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), FigureContent (..), Font (..), FontProgram (..), ImageData (..), ImportedPage (..), ObjOf (..), Swatch (..), X4Problem (..))
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight
 import Golem.Preflight.Rules
@@ -98,11 +98,11 @@ image :: ColorSpace -> Int -> Int -> Int -> Maybe BS.ByteString -> ImageData
 image cs bits w h icc = ImageData w h bits cs icc "" False False Nothing
 
 placed :: ImageData -> Rect -> ImageView
-placed img r = ImageView r (RasterFigure img) srcSpan "images/photo.jpg" False r
+placed img r = ImageView r (RasterFigure img) srcSpan "images/photo.jpg" False r []
 
 -- | A page of a PDF figure that uses the colour spaces given, placed well inside the page (golem-pdf ADR 0008).
 vector :: [ColorUse] -> ImageView
-vector cs = ImageView rect (VectorFigure page) srcSpan "images/figure.pdf" False rect
+vector cs = ImageView rect (VectorFigure page) srcSpan "images/figure.pdf" False rect []
   where
     rect = Rect (mm 20) (mm 20) (inch 4) (inch 3)
     page = ImportedPage "file" 1 (0, 0, 288, 216) 0 (288, 216) (ODict []) Nothing "" [] cs 0
@@ -425,6 +425,20 @@ checkTests =
               "文字が小さすぎます: 1.41mm（1.76mm 未満、文字スタイル s の size のルビ、色 rich、PDF の 1 ページ目）"
             ]
       map (lookup "part" . diagFacts) ds @?= [Just (FactText "base"), Just (FactText "ruby")],
+    testCase "root ADR 0808 I9: G09004 of the labels is below min-size only, one for each drawing" $ do
+      let ofSize size at = (smallAt SourceFigure PartBase at) {gvSize = size}
+          count gs = length (only "G09004" (check printRules (withPages [(emptyPage 1) {pvGlyphs = gs}])))
+          Sp least = ruTypeSizeMin printRules
+      count [ofSize (Sp least) 10] @?= 0
+      count [ofSize (Sp (least - 1)) 10] @?= 1
+      count [ofSize (Sp (least - 1)) 10, ofSize (Sp (least - 2)) 10] @?= 1
+      count [ofSize (Sp (least - 1)) 10, ofSize (Sp (least - 1)) 20] @?= 2,
+    testCase "root ADR 0808: the ink of the labels counts with that of the paths of the drawing" $ do
+      let rect = Rect 0 0 (Sp 655360) (Sp 655360)
+          iv = ImageView rect (SvgFigure (Drawing (10, 10) [] [])) srcSpan "golem-layout:0-0" False rect
+          colours labels = length (only "G09008" (check noneRules {ruImageColorSpace = LevelError, ruColorSpacesAllowed = []} (withPages [(emptyPage 1) {pvImages = [iv labels]}])))
+      colours [] @?= 0
+      colours [Swatch 0 0 0 100] @?= 1,
     testCase "G09004: at the character first in the source, not on the first page (golem-cli ADR 0008)" $ do
       let src = SourceParagraphStyle "a"
           ds = only "G09004" (check printRules (withPages [(emptyPage 1) {pvGlyphs = [smallAt src PartBase 50]}, (emptyPage 2) {pvGlyphs = [smallAt src PartBase 10]}]))
@@ -461,7 +475,7 @@ checkTests =
       only "G09008" (check printRules (imagePage [vector [UseIcc 1 "p", UseCmyk]])) @?= [],
     testCase "an SVG figure is rgb for G09008 and not checked by G09006, G09007 and G09009 (golem-pdf ADR 0009)" $ do
       let rect = Rect (mm 20) (mm 20) (inch 100) (inch 100)
-          iv = ImageView rect (SvgFigure (Drawing (10, 10) [] [1, 0, 0, 1, 0, 0])) srcSpan "images/a.svg" False rect
+          iv = ImageView rect (SvgFigure (Drawing (10, 10) [] [1, 0, 0, 1, 0, 0])) srcSpan "images/a.svg" False rect []
           r = printRules {ruImageResolutionMax = LevelWarning, ruColorMax = 1}
       map (lookup "color-space" . diagFacts) (only "G09008" (check printRules (imagePage [iv]))) @?= [Just (FactText "rgb")]
       only "G09006" (check printRules (imagePage [iv])) @?= []

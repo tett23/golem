@@ -25,12 +25,15 @@ module Golem.Assemble
     ChannelEntry (..),
     ListAt,
     assemble,
+    tellApart,
+    htmlIdAt,
     droppedBlankLines,
     citeNumber,
     tocWithinDepth,
     bibliographyAt,
     bibliographyEntriesFor,
     bookTexts,
+    withFrameMarkup,
     bibliographyLabelFor,
     citationPiecesFor,
     resolvedCitationPieces,
@@ -47,18 +50,19 @@ module Golem.Assemble
     documentEndnotes,
     inlineSidenotes,
     endnotesTitle,
-    headingAnchor,
   )
 where
 
 import Control.Applicative ((<|>))
+import Control.DeepSeq (NFData)
 import Control.Monad (forM_, guard, unless, void, when, zipWithM)
 import Control.Monad.State.Strict
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.Function (on)
+import Data.Functor.Const (Const (..))
 import Data.Graph (SCC (..), stronglyConnComp)
-import Data.List (groupBy, intercalate, nub, sortOn)
+import Data.List (groupBy, intercalate, mapAccumL, nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -66,14 +70,17 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Assemble.Collation
+import Golem.Assemble.FrameMarkup (FrameMarkupInlines (..), MarkupInlines (..))
 import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart)
 import Golem.Doc.Citation (CitePiece, citationPieces)
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
-import Golem.Doc.Made (withoutPlaces)
+import Golem.Doc.Made (Placed (..), traversePlaced, withoutPlaces)
 import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems)
+import Golem.Doc.Validate (inlineSpan)
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece)
@@ -125,7 +132,8 @@ data ChannelEntry = ChannelEntry
     ceBody :: ![Inline],
     ceLocations :: ![(FileId, SrcSpan)]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of the @doc@ namespace.
 newtype DocValues = DocValues {dvChapterCount :: Integer}
@@ -138,7 +146,8 @@ data HeadingInfo = HeadingInfo
     hiAnchor :: !Text,
     hiFile :: !FileId
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data LabelTarget = LabelTarget
   { ltSpan :: !SrcSpan,
@@ -149,11 +158,13 @@ data LabelTarget = LabelTarget
     -- | the channel and the number in the book of a note the label is on (root ADR 0422); Nothing for a block
     ltNote :: !(Maybe NoteTarget)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The channels of notes a label can be on (root ADR 0422).
 data NoteChannelKind = FootnoteChannel | SidenoteChannel | EndnoteChannel
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 {- | A note a label is on (root ADR 0422): its channel and its number as the
 assembly numbered it, which the PDF numbers again on its pages when the
@@ -163,7 +174,8 @@ data NoteTarget = NoteTarget
   { ntChannel :: !NoteChannelKind,
     ntNumber :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A citation occurrence in an already numbered S1 note (root ADR 0470).
 data NoteCitationContext
@@ -180,7 +192,8 @@ data NoteCitationContext
         nccOccurrence :: !Int,
         nccDocumentIndex :: !Int
       }
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 data TocEntry = TocEntry
   { teLevel :: !Int,
@@ -191,7 +204,8 @@ data TocEntry = TocEntry
     -- | the span of the heading block, the key of 'bookHeadings' (golem-driver ADR 0009)
     teSpan :: !SrcSpan
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Where an entry of the index points (docs/adr/0265): the page of a
 mark, or the pages from the begin mark of a range to its end mark.
@@ -199,7 +213,8 @@ mark, or the pages from the begin mark of a range to its end mark.
 data IndexLocator
   = AtMark !(FileId, SrcSpan)
   | Between !(FileId, SrcSpan) !(FileId, SrcSpan)
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | An entry of the index (docs/adr/0265): its terms and readings, where
 it points in document order of the first mark of each, and its cross
@@ -212,7 +227,8 @@ data IndexGroup = IndexGroup
     -- | the targets with the looks of their entries (root ADR 0789)
     igSee :: ![(SeeKind, [IndexTerm])]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A term of the index (root ADR 0789): its characters, by which entries
 are told apart, sorted and found by a reference, and the inlines it is set
@@ -222,7 +238,8 @@ data IndexTerm = IndexTerm
   { itText :: !Text,
     itInlines :: ![Inline]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The entries of the index under one heading, in collation order
 (docs/adr/0265). The assembly makes the headings for every book; a book
@@ -232,13 +249,15 @@ data IndexSection = IndexSection
   { isHeading :: !Text,
     isGroups :: ![IndexGroup]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A visible separator's resolved, output-independent appearance (root ADR 0398).
 data SeparatorAppearance
   = SeparatorTextAppearance !Int !Int !Text !Text !(Maybe Text)
   | SeparatorRuleAppearance !Int !Int !Text !(Maybe Integer) !Integer !(Maybe Text) !SeparatorStroke
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data SeparatorStroke
   = StrokeSolid
@@ -247,17 +266,21 @@ data SeparatorStroke
   | StrokeDotted !Integer
   | StrokeJapaneseDots !Integer
   | StrokeWavy
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A declared hanging indent: keep font-relative values until output.
 data BibliographyHangingIndent = BibliographyIndentSp !Integer | BibliographyIndentZw !Rational
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Book = Book
   { bookDocs :: ![Document],
     -- | The visible separators after style resolution, keyed also by name because Emet may assign one span to multiple results.
     bookSeparators :: !(Map (SrcSpan, Text) SeparatorAppearance),
     bookHeadings :: !(Map SrcSpan HeadingInfo),
+    -- | the id in HTML of each heading, index mark and channel item (root ADR 0810)
+    bookAnchors :: !(Map SrcSpan Text),
     bookFigures :: !(Map SrcSpan Text),
     -- | the listing number of each code block with a caption (golem-driver ADR 0023)
     bookListings :: !(Map SrcSpan Text),
@@ -276,6 +299,8 @@ data Book = Book
     bookBibliographyEntries :: !(Map (Maybe ListAt, Text) [EntryPart Inline]),
     -- | The markup of the works cited, set in the entries and the marks and written in no document (root ADR 0790).
     bookBibliographyMarkup :: ![Document],
+    -- | The markup of the frames of master pages, by the name of the frame (root ADR 0809); only the PDF sets it, so 'bookTexts' leaves it out.
+    bookFrameMarkup :: !(Map Text FrameMarkupInlines),
     -- | Resolved labels, including empty labels, for declared list styles.
     bookBibliographyLabels :: !(Map (Maybe ListAt, Text) Text),
     -- | Declared hanging indent; Nothing retains legacy output.
@@ -313,6 +338,8 @@ data Book = Book
     -- | the pictures of TikZ in the lines by their names ('Golem.Doc.Made.pictureKey'), once an output has drawn them (root ADR 0786)
     bookLinePictures :: !(Map Text LinePicture)
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 {- | Everything the outputs set from inlines: the documents, and the markup of
 the works cited (root ADR 0790). What a font or a picture is needed for is
@@ -320,6 +347,13 @@ looked for here.
 -}
 bookTexts :: Book -> [Document]
 bookTexts book = bookDocs book <> bookBibliographyMarkup book
+
+{- | The book of a PDF, whose 'bookTexts' have the markup of the frames of
+master pages too (root ADR 0809): its fonts are looked for as those of the
+markup of the bibliography. The other outputs have no master pages.
+-}
+withFrameMarkup :: Book -> Book
+withFrameMarkup book = book {bookBibliographyMarkup = bookBibliographyMarkup book <> [Document (spanFile sp) [Block sp Nothing Nothing (Paragraph Nothing is)] | FrameMarkupInlines o e <- Map.elems (bookFrameMarkup book), is@(i : _) <- map miInlines [o, e], let sp = inlineSpan i]}
 
 {- | A picture of TikZ in a line (root ADR 0786): its width, and its height
 and depth from the baseline, in the size of the type of the body, and the
@@ -333,7 +367,8 @@ data LinePicture = LinePicture
     -- | the image turned a quarter clockwise, for the vertical pages of HTML and EPUB
     lpTurned :: !(Maybe Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The book for an output whose lines are horizontal or vertical: its pictures have only the images that go with them.
 withPictureDirection :: Bool -> Book -> Book
@@ -509,9 +544,40 @@ traverseNoteBody f = traverse $ \case
   b@(Block _ _ _ (Paragraph st is)) -> (\is' -> b {blockBody = Paragraph st is'}) <$> f is
   b -> pure b
 
-headingAnchor :: Maybe Text -> SrcSpan -> Text
-headingAnchor (Just l) _ = l
-headingAnchor Nothing (SrcSpan (FileId f) s _) = "h-" <> T.pack (show f) <> "-" <> T.pack (show s)
+{- | The nodes the book finds by their places, told apart (root ADR 0810): each
+of those at one range has its order there, from 0, through every document and
+whatever its kind, as the PDF finds nodes of several kinds in one table.
+-}
+tellApart :: [Document] -> [Document]
+tellApart docs = evalState (traverse (traversePlaced (const place)) docs) Map.empty
+  where
+    place sp = state $ \seen ->
+      let n = Map.findWithDefault 0 sp seen
+       in (sp {spanNth = n}, Map.insert sp (n + 1) seen)
+
+{- | The ids of the headings, the index marks and the channel items (root ADR
+0810): the label of a heading, or the kind, the file and the start of the
+range, followed in one document by -2, -3, ... from the second of one name.
+-}
+anchorsOf :: [Document] -> Map SrcSpan Text
+anchorsOf = Map.fromList . concatMap (concat . snd . mapAccumL named Map.empty . getConst . traversePlaced (\p sp -> Const [(p, sp)]))
+  where
+    named seen (p, sp) = case p of
+      PlacedHeading (Just l) -> (seen, [(sp, l)])
+      PlacedHeading Nothing -> auto "h"
+      PlacedIndexMark -> auto "i"
+      PlacedItem channel -> auto ("c-" <> channel)
+      PlacedOther -> (seen, [])
+      where
+        auto kind =
+          let FileId f = spanFile sp
+              name = kind <> "-" <> T.pack (show f) <> "-" <> T.pack (show (spanStart sp))
+              n = Map.findWithDefault (1 :: Int) name seen
+           in (Map.insert name (n + 1) seen, [(sp, if n == 1 then name else name <> "-" <> T.pack (show n))])
+
+-- | The id of a heading, an index mark or a channel item (root ADR 0810).
+htmlIdAt :: Book -> SrcSpan -> Text
+htmlIdAt book sp = Map.findWithDefault "" sp (bookAnchors book)
 
 -- | @{n}@, @{1}.{n}@, ... @{1}.{2}.{3}.{4}.{5}.{n}@ by the level (docs/adr/0188).
 defaultHeadingFormat :: Int -> Text
@@ -547,11 +613,11 @@ data NumSt = NumSt
     nsDiags :: ![Diagnostic]
   }
 
-numberDocs :: AssembleConfig -> [Document] -> NumSt
-numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels 0) Nothing Nothing 0 Map.empty Map.empty 0 Map.empty 0 Map.empty Map.empty Map.empty 0 Map.empty [])
+numberDocs :: AssembleConfig -> Map SrcSpan Text -> [Document] -> NumSt
+numberDocs cfg anchors docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels 0) Nothing Nothing 0 Map.empty Map.empty 0 Map.empty 0 Map.empty Map.empty Map.empty 0 Map.empty [])
   where
     doc (Document fid bs) = mapM_ (blk fid) bs
-    blk fid whole@(Block sp lbl lang b) = case b of
+    blk fid whole@(Block sp _ lang b) = case b of
       Heading l a is -> do
         st <- get
         let cs = nsCounters st
@@ -579,7 +645,7 @@ numberDocs cfg docs = execState (mapM_ doc docs) (NumSt (replicate headingLevels
             figureReset = if l == 1 then 0 else nsFigure st
             -- the title of the copies, without the anchors of lists (docs/adr/0145)
             -- the language of the heading wraps the whole title of the copies (docs/adr ADR 0187)
-            info = HeadingInfo l nums numText (inLang sp lang (withoutAnchors (fromMaybe is (haTocTitle a)))) (headingAnchor lbl sp) fid
+            info = HeadingInfo l nums numText (inLang sp lang (withoutAnchors (fromMaybe is (haTocTitle a)))) (Map.findWithDefault "" sp anchors) fid
             -- G04007: @number equal to the number it would get without it (golem-syntax ADR 0002)
             -- inside a @nonumber scope, a heading without @number gets no number, so @number is not redundant (root ADR 0648)
             redundant = [redundantNumber cfg sp n | not (haNoNumber a), isNothing scope, Just n <- [toInteger <$> haNumber a], n == cs !! (l - 1) + 1]
@@ -657,7 +723,8 @@ assemble ::
 assemble cfg evalDeferred docs0 =
   let (docs1, blankDiags) = droppedBlankLines (acPageLines cfg) docs0
       docs = map withTheoremGroups docs1
-      ns = numberDocs cfg docs
+      anchors = anchorsOf docs
+      ns = numberDocs cfg anchors docs
       figureWritten = Map.map (\(ch, n) -> formatNumber (acFigureFormat cfg) [n] ch) (nsFigures ns)
       listingWritten = Map.map (\(ch, n) -> formatNumber (acListingFormat cfg) [n] ch) (nsListings ns)
       tableWritten = Map.map (\(ch, n) -> formatNumber (acTableFormat cfg) [n] ch) (nsTables ns)
@@ -717,6 +784,7 @@ assemble cfg evalDeferred docs0 =
           { bookDocs = docsFinal,
             bookSeparators = Map.empty,
             bookHeadings = nsHeadings ns,
+            bookAnchors = anchors,
             bookFigures = Map.mapMaybe (either (const Nothing) Just) figureWritten,
             bookListings = Map.mapMaybe (either (const Nothing) Just) listingWritten,
             bookTables = Map.mapMaybe (either (const Nothing) Just) tableWritten,
@@ -728,6 +796,7 @@ assemble cfg evalDeferred docs0 =
             bookBibliographies = bibliographies,
             bookBibliographyEntries = Map.empty,
             bookBibliographyMarkup = [],
+            bookFrameMarkup = Map.empty,
             bookBibliographyLabels = Map.empty,
             bookBibliographyHangingIndent = Nothing,
             bookCitationPieces = Map.empty,
@@ -759,7 +828,8 @@ unwritableNumber code key fmt sp u =
 -- | G04007 at the @number line of the block (golem-syntax ADR 0002).
 redundantNumber :: AssembleConfig -> SrcSpan -> Integer -> Diagnostic
 redundantNumber cfg sp n =
-  notice "G04007" (Map.findWithDefault sp sp (acNumberSites cfg)) ("@number " <> T.pack (show n) <> " は自動で振られる番号と同じです")
+  -- the evaluation, which wrote the table, gives no order (root ADR 0810)
+  notice "G04007" (Map.findWithDefault sp sp {spanNth = 0} (acNumberSites cfg)) ("@number " <> T.pack (show n) <> " は自動で振られる番号と同じです")
 
 {- | G04007 for the items of numbered lists. An attribute before an item
 makes a list of its own, which without the attribute would continue the
@@ -925,10 +995,10 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
       | Document fid bs <- docs,
         whole@(Block sp l _ body) <- allBlocks bs,
         t <-
-          [(name, LabelTarget sp num title (headingAnchor (Just name) sp) fid Nothing) | let (num, title) = describe sp body, Just name <- [l]]
+          [(name, LabelTarget sp num title name fid Nothing) | let (num, title) = describe sp body, Just name <- [l]]
             <> concat
               [ -- the label of a formula in a paragraph has no number and no title, as that of a formula of its own (root ADR 0783)
-              [(name, LabelTarget dsp Nothing [] (headingAnchor (Just name) dsp) fid Nothing) | Just name <- [lbl]]
+              [(name, LabelTarget dsp Nothing [] name fid Nothing) | Just name <- [lbl]]
                 <> [(name, LabelTarget (mathRowSpan r) (mathRowRef r) [] name fid Nothing) | r <- mathBlockRows m, Just name <- [mathRowLabel r]]
               | (dsp, lbl, m) <- displayedFormulas whole
               ]

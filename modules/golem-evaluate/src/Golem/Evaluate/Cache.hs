@@ -32,7 +32,7 @@ import Data.Text.Encoding qualified as TE
 import Golem.Doc.Cbor (encodeDocument, termDocumentE)
 import Golem.Doc.Drawing (Drawing (..), Fill (..), Paint (..), PdfOp (..), PrintInks (..), ProcessColor, ResolvedDrawing, Shading (..), Stroke (..), Transform (..))
 import Golem.Doc.Drawing qualified as Draw
-import Golem.Doc.IR (Block (..), BlockBody (..), BreakKind (..), Document (..), FigureCaptionAlign (..), FigureCaptionPosition (..), IndexKind (..), NumberStyle (..))
+import Golem.Doc.IR (Block (..), BlockBody (..), BreakKind (..), Document (..), FigureCaptionAlign (..), FigureCaptionPosition (..), IndexKind (..), MathExpr (..), NumberStyle (..))
 import Golem.Doc.Made (documentNodeSpans, traverseSpans)
 import Golem.Eval.Builtin (TableFormat (..))
 import Golem.Eval.File.Context (EvalResult (..), Overrides (..), Space (..), Usage (..), VarImports (..))
@@ -82,7 +82,7 @@ import System.FilePath ((</>))
 import Toml.Schema.Matcher (Scope (..))
 
 evalMagic :: ByteString
-evalMagic = "GOLEM_GALLEY_EVAL_V5"
+evalMagic = "GOLEM_GALLEY_EVAL_V7"
 
 hexKey :: ByteString -> FilePath
 hexKey = concatMap (\w -> let s = showHex w "" in if length s == 1 then '0' : s else s) . BS.unpack
@@ -267,16 +267,17 @@ getSegment :: Get Golem.Syntax.Span.Segment
 getSegment = Golem.Syntax.Span.Segment . toEnum . fromIntegral <$> getWord8 <*> get <*> getSrcSpan
 
 putSrcSpan :: SrcSpan -> Put
-putSrcSpan (MkSrcSpan f s e made origins node) = do
+putSrcSpan (MkSrcSpan f s e nth made origins node) = do
   putFileId f
   put s
   put e
+  put nth
   putSpanMade made
   putMaybe (putList putSegment) origins
   putMaybe putSourceNode node
 
 getSrcSpan :: Get SrcSpan
-getSrcSpan = MkSrcSpan <$> getFileId <*> get <*> get <*> getSpanMade <*> getMaybe (getList getSegment) <*> getMaybe getSourceNode
+getSrcSpan = MkSrcSpan <$> getFileId <*> get <*> get <*> get <*> getSpanMade <*> getMaybe (getList getSegment) <*> getMaybe getSourceNode
 
 -- ------------------------------------------------------------------ Document & Content
 
@@ -997,6 +998,25 @@ getShading =
     1 -> Concentric <$> getRatPoint <*> getRational <*> getList (getPair getRational getPaint)
     _ -> fail "bad Shading"
 
+-- | The tree of a formula of a label (root ADR 0808).
+putMathExpr :: MathExpr -> Put
+putMathExpr = \case
+  MathAtom t -> putWord8 0 >> putText t
+  MathSeq es -> putWord8 1 >> putList putMathExpr es
+  MathOp op args -> putWord8 2 >> putText op >> putList putMathExpr args
+  MathScript base sub sup -> putWord8 3 >> putMathExpr base >> putMaybe putMathExpr sub >> putMaybe putMathExpr sup
+  MathMatrix env rows -> putWord8 4 >> putText env >> putList (putList putMathExpr) rows
+
+getMathExpr :: Get MathExpr
+getMathExpr =
+  getWord8 >>= \case
+    0 -> MathAtom <$> getText
+    1 -> MathSeq <$> getList getMathExpr
+    2 -> MathOp <$> getText <*> getList getMathExpr
+    3 -> MathScript <$> getMathExpr <*> getMaybe getMathExpr <*> getMaybe getMathExpr
+    4 -> MathMatrix <$> getText <*> getList (getList getMathExpr)
+    _ -> fail "bad MathExpr"
+
 putResolvedDrawing :: ResolvedDrawing -> Put
 putResolvedDrawing = \case
   Drawing w h alt items -> putWord8 0 >> putRational w >> putRational h >> putText alt >> putList putItem items
@@ -1005,6 +1025,11 @@ putResolvedDrawing = \case
     putItem = \case
       Draw.Path fill stroke segs -> putWord8 0 >> putMaybe putFill fill >> putMaybe putStroke stroke >> putList putSeg segs
       Draw.Group tr items -> putWord8 1 >> putTransform tr >> putList putItem items
+      Draw.Label st at parts -> putWord8 2 >> putLabelStyle st >> putRatPoint at >> putList putPart parts
+    putLabelStyle (Draw.LabelStyle font size fill anchor) = putMaybe putText font >> putRational size >> putPaint fill >> putWord8 (fromIntegral (fromEnum anchor))
+    putPart = \case
+      Draw.LabelText t -> putWord8 0 >> putText t
+      Draw.LabelMath source expr -> putWord8 1 >> putText source >> putMathExpr expr
     putFill = \case
       SolidFill c -> putWord8 0 >> putPaint c
       GradientFill g -> putWord8 1 >> putShading g
@@ -1057,7 +1082,20 @@ getResolvedDrawing =
       getWord8 >>= \case
         0 -> Draw.Path <$> getMaybe getFill <*> getMaybe getStroke <*> getList getSeg
         1 -> Draw.Group <$> getTransform <*> getList getItem
+        2 -> Draw.Label <$> getLabelStyle <*> getRatPoint <*> getList getPart
         _ -> fail "bad Item"
+    getLabelStyle = Draw.LabelStyle <$> getMaybe getText <*> getRational <*> getPaint <*> getAnchor
+    getAnchor =
+      getWord8 >>= \case
+        0 -> pure Draw.AnchorStart
+        1 -> pure Draw.AnchorMiddle
+        2 -> pure Draw.AnchorEnd
+        _ -> fail "bad LabelAnchor"
+    getPart =
+      getWord8 >>= \case
+        0 -> Draw.LabelText <$> getText
+        1 -> Draw.LabelMath <$> getText <*> getMathExpr
+        _ -> fail "bad LabelPart"
     getFill =
       getWord8 >>= \case
         0 -> SolidFill <$> getPaint

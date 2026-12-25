@@ -25,6 +25,7 @@ module Golem.Bibliography.Style
 where
 
 import Control.Applicative ((<|>))
+import Control.DeepSeq (NFData)
 import Data.Char (isAsciiUpper, toLower)
 import Data.List (sort)
 import Data.Map.Strict (Map)
@@ -32,13 +33,15 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 
 -- | The selected name and the writer's declarations.
 data Bibliography d = Bibliography
   { bibSelected :: !Text,
     bibStyles :: !(Map Text (BibliographyStyle d))
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | One declaration, or the partial declaration of a language override.
 data BibliographyStyle d = BibliographyStyle
@@ -67,14 +70,16 @@ data BibliographyStyle d = BibliographyStyle
     bsNames :: !(Map Text BibliographyNames),
     bsLanguages :: !(Map Text (BibliographyStyle d))
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The conditional pieces and per-field character styles of one entry type.
 data BibliographyType = BibliographyType
   { btPieces :: !(Maybe [Text]),
     btCharStyles :: !(Map Text Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Citation templates of a type; the legacy entry constructor stays unchanged.
 data BibliographyTypeCitations = BibliographyTypeCitations
@@ -82,7 +87,8 @@ data BibliographyTypeCitations = BibliographyTypeCitations
     btcCitationYear :: !(Maybe [Text]),
     btcSubsequent :: !(Maybe [Text])
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 emptyBibliographyTypeCitations :: BibliographyTypeCitations
 emptyBibliographyTypeCitations = BibliographyTypeCitations Nothing Nothing Nothing
@@ -103,7 +109,8 @@ data BibliographyNames = BibliographyNames
     bnEtAl :: !(Maybe Text),
     bnLabel :: !(Maybe (Text, Text))
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 defaultBibliography :: Bibliography d
 defaultBibliography = Bibliography "golem" Map.empty

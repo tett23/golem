@@ -11,7 +11,9 @@
 # commit META, checked against the SHA-256 written here and against the
 # value of its SRI hash in autogen.json, written here in hex. cabal.th.config,
 # which setup.sh of ghc-wasm-meta copies for the 9.10 flavour, is taken
-# from the same commit and checked by its SHA-256. bootstrap.sh is not
+# from the same commit and checked by its SHA-256, from the mirror of the
+# repository on GitHub: gitlab.haskell.org answers CI with a page that
+# checks for bots. bootstrap.sh is not
 # run: the part of setup.sh that unpacks the archives and writes env is
 # copied below. Nothing is written to ~/.ghc-wasm. scripts/ci/fetch-url.sh
 # fetches each file, with retries, into GOLEM_DOWNLOADS
@@ -32,7 +34,7 @@ case ${1:-} in
   *) echo "usage: fetch-ghc-wasm.sh [--expected]" >&2; exit 2 ;;
 esac
 META=8079eb96bbc63823d99ad8acaff0765532625474
-META_RAW=https://gitlab.haskell.org/haskell-wasm/ghc-wasm-meta/-/raw/$META
+META_RAW=https://raw.githubusercontent.com/haskell-wasm/ghc-wasm-meta/$META
 BINDISTS=https://github.com/haskell-wasm/ghc-wasm-bindists/releases/download
 # name, URL, SHA-256, and the SRI hash of autogen.json in hex
 GHC_URL=$BINDISTS/20260731T193144/wasm32-wasi-ghc-9.10.tar.xz

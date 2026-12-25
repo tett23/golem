@@ -1,7 +1,7 @@
 {- | PDF math layout tests (root ADR 0640): inline and display math with a
 real OpenType MATH font, vertical text rotation, and G08800/G08801/I8 target gating.
 -}
-module MathPdfSpec (mathPdfTests) where
+module MathPdfSpec (mathPdfTests, withCustomMathBook) where
 
 import Codec.Archive.Zip qualified as Zip
 import Control.Monad (forM_)

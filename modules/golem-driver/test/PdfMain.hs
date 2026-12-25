@@ -5,6 +5,7 @@ import ComplexV1Spec (complexV1Tests)
 import DecorationsSpec (decorationsTests)
 import DisplayMathPdfSpec (displayMathPdfTests)
 import DoubleDashSpec (doubleDashTests)
+import DrawingLabelsSpec (drawingLabelsTests)
 import ExpansionSpec (expansionTests)
 import FigureExternalSpec (figureExternalTests)
 import FontInstanceSpec qualified
@@ -43,6 +44,7 @@ import TaggedPdfSpec (taggedPdfTests)
 import TateChuYokoSpec (tateChuYokoTests)
 import Test.Tasty
 import Test.Tasty.Runners (NumThreads (..))
+import TikzSpec (tikzTests)
 import VisualSubsetSpec (visualSubsetTests)
 
 -- under the watchdog of golem-test-support: a test that runs for more than
@@ -120,5 +122,7 @@ tests =
       FontInstanceSpec.tests,
       mathPdfTests,
       displayMathPdfTests,
-      inlineTikzTests
+      drawingLabelsTests,
+      inlineTikzTests,
+      tikzTests
     ]

@@ -42,6 +42,7 @@ renderBlocks bib cites listings bodies =
         Book
           { bookDocs = [Document fid [Block (mkSpan fid i (i + 1)) Nothing Nothing b | (i, b) <- zip [0 ..] bodies]],
             bookHeadings = Map.empty,
+            bookAnchors = Map.empty,
             bookFigures = Map.empty,
             bookListings = Map.fromList [(mkSpan fid i (i + 1), t) | (i, t) <- Map.toList listings],
             bookTables = Map.empty,
@@ -52,6 +53,7 @@ renderBlocks bib cites listings bodies =
             bookBibliographies = [(Just (fid, mkSpan fid 0 1), cites)],
             bookBibliographyEntries = Map.empty,
             bookBibliographyMarkup = [],
+            bookFrameMarkup = Map.empty,
             bookBibliographyLabels = Map.empty,
             bookBibliographyHangingIndent = Nothing,
             bookCitationPieces = Map.empty,

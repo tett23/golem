@@ -10,7 +10,7 @@ build-type:         Simple
 
 common warnings
   ghc-options: -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
-  default-extensions: DerivingStrategies LambdaCase OverloadedStrings
+  default-extensions: DeriveAnyClass DerivingStrategies LambdaCase OverloadedStrings
 
 library
   import:           warnings
@@ -25,6 +25,7 @@ library
     Golem.Assemble.BibliographyRecords
     Golem.Assemble.BibliographySort
     Golem.Assemble.Collation
+    Golem.Assemble.FrameMarkup
     Golem.Assemble.ListMarkers
     Golem.Assemble.Plain
   build-depends:
@@ -36,6 +37,7 @@ library
     , golem-numerals
     , golem-syntax
     , golem-unicode
+    , deepseq       >=1.5  && <1.6
     , mtl           >=2.3  && <2.4
     , text          >=2.0  && <2.2
   default-language: GHC2021
@@ -45,7 +47,7 @@ test-suite golem-assemble-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    WriterNotesSpec Bibliography0487Spec BibliographyStyleFixture BibliographyCitationsSpec BibliographyNotesSpec BibliographyNoteContextSpec BibliographyNoteTableSpec BibliographyRangesSpec Bibliography0475Spec BibliographySortSpec BibliographyStyleSpec AssembleSpec IndexMarkupSpec IndexSpec ListMarkersSpec TableNumberSpec
+  other-modules:    WriterNotesSpec Bibliography0487Spec BibliographyStyleFixture BibliographyCitationsSpec BibliographyNotesSpec BibliographyNoteContextSpec BibliographyNoteTableSpec BibliographyRangesSpec Bibliography0475Spec BibliographySortSpec BibliographyStyleSpec AssembleSpec IndexMarkupSpec IndexSpec ListMarkersSpec SamePlaceSpec TableNumberSpec
   build-depends:
     , base
     , bytestring
@@ -53,10 +55,14 @@ test-suite golem-assemble-test
     , golem-assemble
     , golem-bibliography
     , golem-doc
+    , golem-doc-gen
     , golem-numerals
     , golem-syntax
     , golem-test-support
+    , hedgehog       >=1.4  && <1.6
+    , mtl
     , tasty          >=1.4 && <1.6
+    , tasty-hedgehog >=1.4  && <1.5
     , tasty-hunit    >=0.10 && <0.11
     , text
   default-language: GHC2021

@@ -2159,16 +2159,16 @@ if grep -qF "QUICK: \${{ github.event_name == 'pull_request' && '--quick' || '' 
 # ---------------------------------------------------------------- ci.yml and the parts of build
 # (docs/adr/0045-split-x86-build-and-pull-request-cache.md)
 
-# x86-64 builds seven times: four runners for the tests (the suites of
-# golem-driver in two, and the rest in two), one for the outputs, one for
-# the artifacts, one for the environment check; aarch64 builds five times,
-# for the tests in four and for the outputs. No runner of build saves
-# dist-newstyle: cache-dist does (docs/adr/0045, docs/adr/0097,
-# docs/adr/0140, root ADR 0416, root ADR 0457)
+# build has seven runners of the tests on each architecture (the suites of
+# golem-driver in three, and the rest in four) and one of the environment
+# check on x86-64; the runners of the outputs are the job build-outputs
+# (root ADR 0814 I1, below). No runner saves dist-newstyle: cache-dist does
+# (docs/adr/0045, docs/adr/0097, docs/adr/0140, root ADR 0416, root ADR 0457)
 # the runner, part, tests, outputs, artifacts, env, suites and build of
-# each row of the matrix; build is the last key of a row
+# each row of the matrix of the job $2 (build unless given); build is the
+# last key of a row
 matrix_rows() {
-  awk '$0 == "  build:" { bjob = 1; next }
+  awk -v j="  ${2:-build}:" '$0 == j { bjob = 1; next }
     bjob && /^  [a-z]/ { bjob = 0; on = 0 }
     bjob && /^        include:/ { on = 1; next }
     on && /^    [a-z]/ { on = 0 }
@@ -2176,10 +2176,8 @@ matrix_rows() {
     on && /outputs:/ { o = $2 } on && /artifacts:/ { a = $2 } on && /env:/ { e = $2 } on && /suites:/ { u = $2 }
     on && /build:/ { print r, p, t, o, a, e, u, $2 }' "$1"
 }
-# the x86-64 outputs are split in two runners: outputs makes the artifacts
-# that other jobs wait for, outputs-checks the rest (docs/adr/0395); the
-# tests of golem-driver are split in two runners (root ADR 0416), and the
-# other tests in three runners (root ADR 0536)
+# the tests of golem-driver are split in three runners, and the other tests
+# in four (root ADR 0416, root ADR 0536, root ADR 0749)
 if [ "$(matrix_rows "$CI_YML")" = "ubuntu-24.04 tests-driver-a true false false false driver-a driver-a
 ubuntu-24.04 tests-driver-b true false false false driver-b driver-b
 ubuntu-24.04 tests-driver-c true false false false driver-c driver-c
@@ -2187,8 +2185,6 @@ ubuntu-24.04 tests-rest-a true false false false rest-a rest-a
 ubuntu-24.04 tests-rest-b true false false false rest-b rest-b
 ubuntu-24.04 tests-rest-c true false false false rest-c rest-c
 ubuntu-24.04 tests-rest-d true false false false rest-d rest-d
-ubuntu-24.04 outputs false false true false none golem
-ubuntu-24.04 outputs-checks false true false false none golem
 ubuntu-24.04 env false false false true none golem
 ubuntu-24.04-arm tests-driver-a true false false false driver-a driver-a
 ubuntu-24.04-arm tests-driver-b true false false false driver-b driver-b
@@ -2196,8 +2192,7 @@ ubuntu-24.04-arm tests-driver-c true false false false driver-c driver-c
 ubuntu-24.04-arm tests-rest-a true false false false rest-a rest-a
 ubuntu-24.04-arm tests-rest-b true false false false rest-b rest-b
 ubuntu-24.04-arm tests-rest-c true false false false rest-c rest-c
-ubuntu-24.04-arm tests-rest-d true false false false rest-d rest-d
-ubuntu-24.04-arm outputs false true false false none golem" ]; then ok; else ng "ci.yml: the matrix of build has seven runners of the tests on each architecture, the outputs of both in two runners on x86-64, and the environment check of x86-64 (docs/adr/0155, docs/adr/0395, root ADR 0416, root ADR 0457, root ADR 0749)"; fi
+ubuntu-24.04-arm tests-rest-d true false false false rest-d rest-d" ]; then ok; else ng "ci.yml: the matrix of build has seven runners of the tests on each architecture, and the environment check of x86-64 (docs/adr/0155, docs/adr/0395, root ADR 0416, root ADR 0457, root ADR 0749, root ADR 0814)"; fi
 # no runner of build has save (root ADR 0416)
 if awk '$0 == "  build:" { on = 1; next } on && /^  [a-z]/ { on = 0 } on' "$CI_YML" | grep -q '^            save:'; then ng "ci.yml: no row of the matrix of build has save (root ADR 0416)"; else ok; fi
 # the step that starts at a line that matches $1 has a line that matches $2
@@ -2519,15 +2514,8 @@ if job_lines ci | grep -Eq '^    needs: \[(.*[ ,])?scripts-linux([],].*)?$'; the
 VJ=$WORK/visual.yml
 job_lines visual >"$VJ"
 if [ -s "$VJ" ]; then ok; else ng "ci.yml: there is a visual job"; fi
-if grep -qx '    needs: \[changes\]' "$VJ" && grep -qxF "    if: needs.changes.outputs.build == 'true'" "$VJ"; then ok; else ng "ci.yml: visual needs only changes and is skipped as build is (docs/adr/0099)"; fi
-if grep -qx '    runs-on: ubuntu-24.04' "$VJ" && grep -qx '    timeout-minutes: 75' "$VJ"; then ok; else ng "ci.yml: visual runs on ubuntu-24.04 with a timeout of 75 minutes"; fi
-# visual waits for visual-pdfs of the outputs runner before it downloads it
-# (docs/adr/0099)
-WAIT_AT=$(grep -n 'sh scripts/visual/wait-pdfs.sh' "$VJ" | head -1 | cut -d: -f1)
-DOWNLOAD_AT=$(grep -n 'run: sh scripts/ci/download-artifact.sh "$GITHUB_RUN_ID" visual-pdfs visual-pdfs' "$VJ" | head -1 | cut -d: -f1)
-if grep -qxF "        run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh \"\$GITHUB_RUN_ID\" \"\$GITHUB_RUN_ATTEMPT\" 'build (ubuntu-24.04, outputs)'" "$VJ" &&
-  [ -n "$WAIT_AT" ] && [ -n "$DOWNLOAD_AT" ] && [ "$WAIT_AT" -lt "$DOWNLOAD_AT" ]; then ok; else ng "ci.yml: visual waits for visual-pdfs of the outputs runner, then downloads it"; fi
-if grep -qF "name: build (\${{ matrix.runner }}, \${{ matrix.part }})" "$CI_YML" && awk '/^          - runner: ubuntu-24.04$/ { r = 1; next } r && /part: outputs$/ { f = 1 } { r = 0 } END { exit !f }' "$CI_YML"; then ok; else ng "ci.yml: the job that wait-pdfs.sh waits for is named build (ubuntu-24.04, outputs)"; fi
+if grep -qxF "    if: needs.changes.outputs.build == 'true'" "$VJ"; then ok; else ng "ci.yml: visual is skipped as build is (docs/adr/0099)"; fi
+if grep -qx '    runs-on: ubuntu-24.04' "$VJ"; then ok; else ng "ci.yml: visual runs on ubuntu-24.04"; fi
 # visual_step NAME: the lines of the step of visual that starts at a line with NAME
 visual_step() { awk -v s="$1" 'index($0, s) { on = 1; print; next } on && /^      - / { on = 0 } on' "$VJ"; }
 # the archive of shem is cached by the hash of fetch-shem.sh (docs/adr/0243)
@@ -2541,7 +2529,12 @@ CACHE_AT=$(grep -n 'name: Restore the archives of the downloads' "$VJ" | head -1
 FETCH_AT=$(grep -n 'sh scripts/visual/fetch-shem.sh' "$VJ" | head -1 | cut -d: -f1)
 CHECK_AT=$(grep -n 'sh scripts/visual/check.sh' "$VJ" | head -1 | cut -d: -f1)
 if [ -n "$CACHE_AT" ] && [ -n "$FETCH_AT" ] && [ -n "$CHECK_AT" ] && [ "$CACHE_AT" -lt "$FETCH_AT" ] && [ "$FETCH_AT" -lt "$CHECK_AT" ]; then ok; else ng "ci.yml: visual restores the cache, fetches shem, then checks"; fi
-if visual_step "name: Download visual-pdfs" | grep -qxF '        run: sh scripts/ci/download-artifact.sh "$GITHUB_RUN_ID" visual-pdfs visual-pdfs'; then ok; else ng "ci.yml: visual downloads visual-pdfs with download-artifact.sh (root ADR 0442)"; fi
+if visual_step "name: Download visual-pdfs" | grep -qF 'uses: actions/download-artifact@' &&
+  visual_step "name: Download visual-pdfs" | grep -qxF '          name: visual-pdfs' &&
+  visual_step "name: Download visual-pdfs" | grep -qxF '          path: visual-pdfs' &&
+  visual_step "name: Download visual-pdfs" | grep -qxF '        timeout-minutes: 5'; then ok; else
+  ng "ci.yml: visual downloads visual-pdfs into visual-pdfs with a timeout of 5 minutes (root ADR 0814)"
+fi
 if grep -qF 'run: timeout -k 10 600 sh scripts/visual/check.sh --lists "$RUNNER_TEMP/visual-diff/pages" visual-pdfs' "$VJ" &&
   visual_step "name: The pages match the references" | grep -qxF '        shell: bash'; then ok; else
   ng "ci.yml: visual runs check.sh under timeout -k 10 600, with pipefail"
@@ -2559,7 +2552,7 @@ if step_if "name: Upload the PDFs of the visual regression test" "$VISUAL_IF" &&
   ng "ci.yml: the x86-64 runner of the outputs uploads visual-pdfs"
 fi
 # visual-pdfs is built and uploaded before the EPUBs and the outputs of
-# determinism.sh, so that visual does not wait for them (docs/adr/0140)
+# determinism.sh (docs/adr/0140)
 DET_AT=$(grep -n 'name: Outputs for the determinism check' "$CI_YML" | cut -d: -f1)
 EPUB_AT=$(grep -n 'name: The EPUB passes epubcheck' "$CI_YML" | cut -d: -f1)
 VB_AT=$(grep -n 'name: The PDFs of the visual regression test' "$CI_YML" | cut -d: -f1)
@@ -2584,27 +2577,15 @@ VPJ=$WORK/verapdf.yml
 job_lines verapdf >"$VPJ"
 if [ -s "$VPJ" ]; then ok; else ng "ci.yml: there is a verapdf job"; fi
 # I3: verapdf does not need build, and ci needs verapdf
-if grep -qx '    needs: \[changes\]' "$VPJ" && grep -qxF "    if: needs.changes.outputs.build == 'true'" "$VPJ"; then ok; else ng "ci.yml: verapdf needs only changes and is skipped as build is (docs/adr/0244, I3)"; fi
-if grep -Eq '^    needs: .*build' "$VPJ"; then ng "ci.yml: verapdf does not need build (docs/adr/0244, I3)"; else ok; fi
+if grep -qxF "    if: needs.changes.outputs.build == 'true'" "$VPJ"; then ok; else ng "ci.yml: verapdf is skipped as build is (docs/adr/0244, I3)"; fi
+if grep -Eq '^    needs: (.*[[ ,])?build([],].*)?$' "$VPJ"; then ng "ci.yml: verapdf does not need build (docs/adr/0244, I3)"; else ok; fi
 if job_lines ci | grep -Eq '^    needs: \[(.*[ ,])?verapdf([],].*)?$'; then ok; else ng "ci.yml: ci needs verapdf (docs/adr/0244, I3)"; fi
-if grep -qx '    timeout-minutes: 75' "$VPJ"; then ok; else ng "ci.yml: verapdf has a timeout of 75 minutes, as visual (docs/adr/0244)"; fi
-# I1, I2: verapdf waits for conformance-pdfs of the outputs runner
-if grep -qxF "        run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh \"\$GITHUB_RUN_ID\" \"\$GITHUB_RUN_ATTEMPT\" 'build (ubuntu-24.04, outputs)' conformance-pdfs" "$VPJ"; then ok; else
-  ng "ci.yml: verapdf waits for conformance-pdfs of build (ubuntu-24.04, outputs) (docs/adr/0244, I1, I2)"
-fi
-# I4: what verapdf takes from the network comes before the wait; the
-# download of the artifact and the check after it
-VP_NIX_AT=$(grep -n 'uses: cachix/install-nix-action@' "$VPJ" | head -1 | cut -d: -f1)
-VP_BUILD_AT=$(grep -n 'nix build ' "$VPJ" | head -1 | cut -d: -f1)
-VP_WAIT_AT=$(grep -n 'sh scripts/visual/wait-pdfs.sh' "$VPJ" | head -1 | cut -d: -f1)
-VP_DOWNLOAD_AT=$(grep -n 'run: sh scripts/ci/download-artifact.sh "$GITHUB_RUN_ID" conformance-pdfs conformance-pdfs' "$VPJ" | head -1 | cut -d: -f1)
+# verapdf downloads conformance-pdfs, then checks it (root ADR 0814)
+VP_DOWNLOAD_AT=$(grep -nx '          name: conformance-pdfs' "$VPJ" | head -1 | cut -d: -f1)
 VP_CHECK_AT=$(grep -n 'sh scripts/ci/verapdf.sh' "$VPJ" | head -1 | cut -d: -f1)
-if [ -n "$VP_NIX_AT" ] && [ -n "$VP_BUILD_AT" ] && [ -n "$VP_WAIT_AT" ] && [ -n "$VP_DOWNLOAD_AT" ] && [ -n "$VP_CHECK_AT" ] &&
-  [ "$VP_NIX_AT" -lt "$VP_WAIT_AT" ] && [ "$VP_BUILD_AT" -lt "$VP_WAIT_AT" ] &&
-  [ "$VP_WAIT_AT" -lt "$VP_DOWNLOAD_AT" ] && [ "$VP_DOWNLOAD_AT" -lt "$VP_CHECK_AT" ]; then ok; else
-  ng "ci.yml: verapdf installs Nix and veraPDF, waits for conformance-pdfs, then downloads and checks it (docs/adr/0244, I4)"
+if [ -n "$VP_DOWNLOAD_AT" ] && [ -n "$VP_CHECK_AT" ] && [ "$VP_DOWNLOAD_AT" -lt "$VP_CHECK_AT" ]; then ok; else
+  ng "ci.yml: verapdf downloads conformance-pdfs, then checks it (root ADR 0814)"
 fi
-if grep -qxF '          GH_TOKEN: ${{ github.token }}' "$VPJ" && grep -qxF '          GH_REPO: ${{ github.repository }}' "$VPJ"; then ok; else ng "ci.yml: the wait of verapdf has GH_TOKEN and GH_REPO (docs/adr/0244)"; fi
 
 # ---------------------------------------------------------------- the workflows and the downloads
 # (docs/adr/0243)
@@ -3121,10 +3102,10 @@ needs() { # needs NAME=RESULT...: the JSON of the needs context
   done
   printf '}\n'
 }
-needs true changes=success scripts-linux=success build=success native-deps=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success manuscript-conversion-proof=success emet=success >"$WORK/in"
+needs true changes=success scripts-linux=success build=success build-outputs=success native-deps=success determinism=success visual=success release-scripts=success scripts-macos=success format=success plugins=success editors=success editors-lsp=success verapdf=success wasm=success wasm-compare=success parser-fmt-proofs=success parser-fmt-manuscripts=success sample-papers=success line-breaking-proof=success manuscript-conversion-proof=success emet=success >"$WORK/in"
 run gate
 expect "gate: all succeeded" 0
-needs false changes=success scripts-linux=success build=skipped native-deps=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped manuscript-conversion-proof=skipped emet=skipped >"$WORK/in"
+needs false changes=success scripts-linux=success build=skipped build-outputs=skipped native-deps=skipped determinism=skipped visual=skipped release-scripts=skipped scripts-macos=skipped format=skipped plugins=skipped editors=skipped editors-lsp=skipped verapdf=skipped wasm=skipped wasm-compare=skipped parser-fmt-proofs=skipped parser-fmt-manuscripts=skipped sample-papers=skipped line-breaking-proof=skipped manuscript-conversion-proof=skipped emet=skipped >"$WORK/in"
 run gate
 expect "gate: docs only" 0
 needs true changes=success scripts-linux=success build=failure determinism=skipped visual=skipped release-scripts=success scripts-macos=success format=success plugins=success editors=success >"$WORK/in"
@@ -3297,9 +3278,7 @@ else
 fi
 
 # the report of a failure needs actions: read for the artifacts of other
-# runs: visual has it, as wasm, editors-lsp and verapdf have for the zip of
-# the artifact they wait for (root ADR 0442), and the workflow keeps contents: read
-# (docs/adr/0096)
+# runs: visual has it, and the workflow keeps contents: read (docs/adr/0096)
 if [ "$(awk '/^permissions:/ { on = 1; next } on && /^[^ ]/ { on = 0 } on && /^  [a-z]/' "$CI_YML")" = "  contents: read" ]; then ok; else ng "ci.yml: the permissions of the workflow are contents: read only"; fi
 # the warnings of CI (docs/adr/0245 sections 2 and 6): werror.sh in the
 # changes job, and the logs read in the ci job, apart from gate.sh
@@ -3310,7 +3289,7 @@ if job_of "$CI_YML" ci | grep -qF 'sh scripts/ci/job-logs.sh scripts/ci/warnings
 if [ "$(perms_of "$CI_YML" visual)" = "contents: read
 actions: read" ]; then ok; else ng "ci.yml: visual has contents: read and actions: read"; fi
 ACTIONS_READ_JOBS=$(ci_jobs "$CI_YML" | while IFS= read -r j; do if perms_of "$CI_YML" "$j" | grep -qx 'actions: read'; then printf '%s\n' "$j"; fi; done)
-if [ "$(printf '%s\n' "$ACTIONS_READ_JOBS" | LC_ALL=C sort | tr '\n' ' ')" = "ci editors-lsp verapdf visual wasm " ]; then ok; else ng "ci.yml: no job but visual, ci (docs/adr/0245), and wasm, editors-lsp and verapdf (root ADR 0442) has actions: read"; fi
+if [ "$(printf '%s\n' "$ACTIONS_READ_JOBS" | LC_ALL=C sort | tr '\n' ' ')" = "ci visual " ]; then ok; else ng "ci.yml: no job but visual and ci (docs/adr/0245) has actions: read (root ADR 0814)"; fi
 # caches alone has a write permission, actions: write, to delete the stale
 # dist- caches of main; it runs on pushes to main only, after the saves of
 # build and wasm, and uses no action but checkout (docs/adr/0228)
@@ -5911,12 +5890,16 @@ CP_CURRENT_NEEDS=$(
     printf '%s\n' "$CP_NEEDS" | sed \
       -e '/^build:/s/$/ native-deps/' \
       -e '/^ci:/s/$/ native-deps parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof manuscript-conversion-proof emet/' \
-      -e '/^scripts-linux:/s/$/ changes/' -e '/^editors:/s/$/ changes/'
-    printf '%s\n' 'parser-fmt-manuscripts: changes build' 'parser-fmt-proofs: changes' 'sample-papers: changes build' 'line-breaking-proof: changes' 'manuscript-conversion-proof: changes'
+      -e '/^scripts-linux:/s/$/ changes/' -e '/^editors:/s/$/ changes/' \
+      -e '/^ci:/s/$/ build-outputs wasm-compare/' -e 's/^determinism: build$/determinism: changes build-outputs/' \
+      -e '/^editors-lsp:/s/$/ build-outputs/' -e '/^verapdf:/s/$/ build-outputs/' -e '/^visual:/s/$/ build-outputs/'
+    printf '%s\n' 'parser-fmt-manuscripts: changes build-outputs' 'parser-fmt-proofs: changes' 'sample-papers: changes build-outputs' 'line-breaking-proof: changes' 'manuscript-conversion-proof: changes'
     # Root ADR 0659 A2 adds the job that builds emet.
     printf '%s\n' 'emet: changes'
     # Root ADR 0749 adds native-deps.
     printf '%s\n' 'native-deps: changes'
+    # Root ADR 0814 adds build-outputs and wasm-compare.
+    printf '%s\n' 'build-outputs: changes native-deps' 'wasm-compare: changes build-outputs wasm'
   } | cp_norm
 )
 run cpath --needs
@@ -6415,7 +6398,8 @@ run bt golem "$TS"
 expect "build-targets: golem builds the executable golem alone" 0 "golem-cli:exe:golem"
 run bt driver "$TS"
 expect "build-targets: an unknown part" 2
-# the runners of the outputs and the environment check build golem; the
+# the runner of the environment check builds golem, as those of the outputs
+# do (root ADR 0814 I1, below); the
 # runners of the tests build the suites they run; none builds all, which
 # cache-dist builds (docs/adr/0395, root ADR 0416, root ADR 0457)
 if [ "$(matrix_rows "$CI_YML" | awk '{ print $1, $2, $8 }')" = "ubuntu-24.04 tests-driver-a driver-a
@@ -6425,8 +6409,6 @@ ubuntu-24.04 tests-rest-a rest-a
 ubuntu-24.04 tests-rest-b rest-b
 ubuntu-24.04 tests-rest-c rest-c
 ubuntu-24.04 tests-rest-d rest-d
-ubuntu-24.04 outputs golem
-ubuntu-24.04 outputs-checks golem
 ubuntu-24.04 env golem
 ubuntu-24.04-arm tests-driver-a driver-a
 ubuntu-24.04-arm tests-driver-b driver-b
@@ -6434,8 +6416,7 @@ ubuntu-24.04-arm tests-driver-c driver-c
 ubuntu-24.04-arm tests-rest-a rest-a
 ubuntu-24.04-arm tests-rest-b rest-b
 ubuntu-24.04-arm tests-rest-c rest-c
-ubuntu-24.04-arm tests-rest-d rest-d
-ubuntu-24.04-arm outputs golem" ]; then ok; else ng "ci.yml: the runners build their targets, and none builds all (docs/adr/0395, root ADR 0416, root ADR 0457, root ADR 0749)"; fi
+ubuntu-24.04-arm tests-rest-d rest-d" ]; then ok; else ng "ci.yml: the runners build their targets, and none builds all (docs/adr/0395, root ADR 0416, root ADR 0457, root ADR 0749)"; fi
 if ci_step "name: cabal build (docs/adr/0395)" | grep -qF 'cabal build $(sh scripts/ci/build-targets.sh "$TARGETS")' &&
   ci_step "name: cabal build (docs/adr/0395)" | grep -qxF '          TARGETS: ${{ matrix.build }}'; then ok; else
   ng "ci.yml: cabal build builds the targets of build-targets.sh for the runner (docs/adr/0395)"
@@ -6466,8 +6447,8 @@ DEPS_AT=$(grep -n 'run: sh scripts/ci/test-only-deps.sh' "$CI_YML" | head -1 | c
 if [ -n "$PLAN_AT" ] && [ -n "$DEPS_AT" ] && [ "$PLAN_AT" -lt "$DEPS_AT" ]; then ok; else ng "ci.yml: the plan is compared before test-only-deps.sh reads it (docs/adr/0395)"; fi
 
 # the x86-64 outputs in two runners: the artifacts that visual, verapdf,
-# wasm and editors-lsp wait for on build (ubuntu-24.04, outputs), every
-# other step of the outputs on outputs-checks (docs/adr/0395)
+# wasm-compare and editors-lsp use on build-outputs (ubuntu-24.04, outputs),
+# every other step of the outputs on outputs-checks (docs/adr/0395)
 for s in "name: Copy golem for the job editors-lsp" "name: Upload golem for the job editors-lsp" \
   "name: The PDFs of the visual regression test" "name: Upload the PDFs of the visual regression test" \
   "name: The native list of the comparison with golem.wasm" "name: Upload the native list of the comparison with golem.wasm" \
@@ -6552,7 +6533,7 @@ run cache_dist "$WORK/cd-always.yml"
 if [ "$CODE" = 1 ] && grep -qx 'cache-dist saves on another condition' "$WORK/err"; then ok; else ng "root ADR 0416 I3: a save on another condition fails the check"; fi
 # cache-dist is not on the critical path of ci.yml that ci-critical-path.sh
 # measures, however long it takes (ADR 0392 I1)
-cp_files "$WORK/cd-path.json" "$(cp_all 5 'changes:10' 'build (a):200' 'determinism:30' 'cache-dist (ubuntu-24.04):900')"
+cp_files "$WORK/cd-path.json" "$(cp_all 5 'changes:10' 'build (a):200' 'build-outputs (a):200' 'determinism:30' 'cache-dist (ubuntu-24.04):900')"
 run cpath --workflow "$CI_YML" "$WORK/cd-path.json"
 expect "root ADR 0416 I3: cache-dist, which ci does not wait for, does not count in the time of the CI" 0 245
 
@@ -6596,7 +6577,9 @@ CC=$HERE/testdata/ci-checks
   # root ADR 0670 adds the job of the line-breaking proof
   # root ADR 0679 adds the job of the manuscript-conversion proof
   # Root ADR 0659 A2 adds the job that builds emet.
-  printf 'needs\t%s\n' native-deps parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof manuscript-conversion-proof emet
+  # root ADR 0814 adds the job of the outputs and that of the comparison
+  # with golem.wasm
+  printf 'needs\t%s\n' build-outputs wasm-compare native-deps parser-fmt-proofs parser-fmt-manuscripts sample-papers line-breaking-proof manuscript-conversion-proof emet
 } | LC_ALL=C sort >"$WORK/before"
 run sh "$HERE/ci-checks.sh" "$CI_YML"
 # The plan and sdist checks, and the golem-color dependency check and suite,
@@ -7041,216 +7024,69 @@ run unsafe_ffi_0435 "$UF"
 expect "root ADR 0435 I2: an unsafe import of a test is counted" 1
 if grep -qxF "unsafe-ffi: not in scripts/ci/unsafe-ffi.tsv: modules/x/test/Main.hs	sleep" "$WORK/err"; then ok; else ng "root ADR 0435 I2: the import of the test is written"; fi
 
-# ---------------------------------------------------------------- download-artifact.sh (root ADR 0442, root ADR 0446)
-# The fake gh records its arguments in $DA_CASE/gh.log. The n-th question
-# for the list of the artifacts reads $DA_CASE/list.n, or $DA_CASE/list
-# when there is none, and applies the --jq of the call to it with jq, as gh
-# does. The n-th download of an archive_download_url fails with the text
-# of $DA_CASE/fail.n when there is one, and otherwise prints the zip
-# $DA/src/ID.zip of the id in the URL. It fails from the 21st question for
-# the list, so that a script that never stops fails instead.
-DA=$WORK/download-artifact
-mkdir -p "$DA/bin" "$DA/src" "$DA/z"
-cat >"$DA/bin/gh" <<'FAKE'
+# ---------------------------------------------------------------- github-api-read.sh (root ADR 0333, root ADR 0814)
+# W3, W4 and the side of the reader in W6, on a simulated clock: sleep
+# moves it and never past 3600 seconds, where the timeout around a step
+# would end it with 124. The fake gh answers the rate limit of CASE until
+# the clock reaches its end.
+RL=$WORK/rate-limits
+mkdir -p "$RL/bin"
+cat >"$RL/bin/sleep" <<'FAKE'
 #!/bin/sh
-printf '%s\n' "$*" >>"$DA_CASE/gh.log"
-case "$2" in
-  *'/artifacts?name='*)
-    n=$(grep -c '/artifacts?name=' "$DA_CASE/gh.log")
-    [ "$n" -le 20 ] || { echo "fake gh: asked for the list more than 20 times" >&2; exit 65; }
-    f=$DA_CASE/list.$n
-    [ -f "$f" ] || f=$DA_CASE/list
-    while [ "$1" != --jq ]; do shift; done
-    jq -r "$2" "$f" ;;
-  https://*)
-    n=$(grep -c '^api https://' "$DA_CASE/gh.log")
-    if [ -f "$DA_CASE/fail.$n" ]; then cat "$DA_CASE/fail.$n" >&2; exit 1; fi
-    id=${2%/zip}
-    id=${id##*/}
-    cat "$DA_SRC/$id.zip" ;;
-  *) exit 64 ;;
-esac
+n=$(($(cat "$RL/clock") + $1))
+if [ "$n" -ge 3600 ]; then echo 3600 >"$RL/clock"; exit 124; fi
+echo "$n" >"$RL/clock"
 FAKE
-chmod +x "$DA/bin/gh"
-da_sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
-# da_zips: the zips of the artifacts 11, 12, 13, 21 and 22, each holding
-# a.txt with "artifact ID"
-da_zips() {
-  for id in 11 12 13 21 22; do
-    mkdir -p "$DA/z/$id" && printf '%s\n' "artifact $id" >"$DA/z/$id/a.txt" &&
-      (cd "$DA/z/$id" && zip -q "$DA/src/$id.zip" a.txt) || return 1
-  done
+cat >"$RL/bin/date" <<'FAKE'
+#!/bin/sh
+[ "$*" = +%s ] || exit 80
+cat "$RL/clock"
+FAKE
+cat >"$RL/bin/gh" <<'FAKE'
+#!/bin/sh
+now=$(cat "$RL/clock")
+echo "$now" >>"$RL/calls"
+err() {
+  code=$1 message=$2
+  shift 2
+  printf 'HTTP/2.0 %s failure\n' "$code"
+  for h in "$@"; do printf '%s\n' "$h"; done
+  printf '\n{"message":"%s"}\n' "$message"
+  echo "gh: $message (HTTP $code)" >&2
+  exit 1
 }
-fixture "download-artifact: the zips" da_zips
-# the digest of the zip ID, as the list gives it
-da_digest() { printf '"sha256:%s"' "$(da_sha "$DA/src/$1.zip")"; }
-DA_BAD='"sha256:0000000000000000000000000000000000000000000000000000000000000000"'
-# da_art ID CREATED DIGEST [EXPIRED]: an artifact named pdfs of the list,
-# DIGEST being JSON (a string or null)
-da_art() {
-  printf '{"id":%s,"name":"pdfs","expired":%s,"created_at":"2026-11-24T05:%s:00Z","digest":%s,"archive_download_url":"https://api.github.com/repos/o/r/actions/artifacts/%s/zip"}' "$1" "${4:-false}" "$2" "$3" "$1"
-}
-# da_list FILE ART...: the list FILE of the case with the artifacts ART
-da_list() {
-  f=$1
-  shift
-  printf '{"total_count":%s,"artifacts":[%s]}\n' "$#" "$(IFS=,; printf '%s' "$*")" >"$DA/case/$f"
-}
-# da_case: a new case, with no list nor failure and no DIR
-da_case() { rm -rf "$DA/case" "$DA/out" && mkdir -p "$DA/case" && : >"$DA/case/gh.log"; }
-# da_run [ARG...]: download-artifact.sh 123 pdfs $DA/out, or ARG..., with
-# three attempts and no wait
-da_run() {
+case "$CASE" in
+  primary) [ "$now" -ge 125 ] || err 403 'API rate limit exceeded for installation' 'X-Ratelimit-Remaining: 0' 'X-Ratelimit-Reset: 125' ;;
+  retry-after) [ "$now" -ge 65 ] || err 429 'Too many requests' 'Retry-After: 65' ;;
+  headerless) [ "$now" -ge 170 ] || err 403 'You have exceeded a secondary rate limit' ;;
+  permanent) err 403 'Resource not accessible by integration' 'X-Ratelimit-Reset: 1000' ;;
+  credentials) err 401 'Bad credentials' ;;
+  missing-run) err 404 'Not Found' ;;
+  long) err 403 'API rate limit exceeded for installation' 'X-Ratelimit-Remaining: 0' 'X-Ratelimit-Reset: 4000' ;;
+esac
+printf 'HTTP/2.0 200 OK\nContent-Type: application/json\n\nanswer\n'
+FAKE
+chmod +x "$RL/bin/"*
+# rate_limit NAME CASE START CODE STDOUT CALLS END [SECONDS]: the reader
+# started at START, with the budget SECONDS when it is given, ends with
+# CODE and STDOUT at END, after calls at the times CALLS
+rate_limit() {
+  echo "$3" >"$RL/clock"
+  : >"$RL/calls"
   : >"$WORK/in"
-  if [ $# = 0 ]; then set -- 123 pdfs "$DA/out"; fi
-  run env PATH="$DA/bin:$PATH" DA_CASE="$DA/case" DA_SRC="$DA/src" DOWNLOAD_INTERVAL=0 DOWNLOAD_ATTEMPTS=3 sh "$HERE/download-artifact.sh" "$@"
+  run env PATH="$RL/bin:$PATH" RL="$RL" CASE="$2" GITHUB_API_READ_SECONDS="${8:-}" sh "$HERE/github-api-read.sh" repos/o/r/x
+  if [ "$CODE" = "$4" ] && [ "$(cat "$WORK/out")" = "$5" ] && [ "$(tr '\n' ' ' <"$RL/calls")" = "$6 " ] && [ "$(cat "$RL/clock")" = "$7" ]; then ok; else
+    ng "$1 (exit code $CODE, calls at $(tr '\n' ' ' <"$RL/calls"), ended at $(cat "$RL/clock"))"
+  fi
 }
-da_lists() { grep -c '/artifacts?name=' "$DA/case/gh.log"; }
-da_downloads() { grep -c '^api https://' "$DA/case/gh.log"; }
-# da_got ID: DIR holds what the zip ID holds, and nothing else
-da_got() { [ "$(ls "$DA/out")" = a.txt ] && [ "$(cat "$DA/out/a.txt")" = "artifact $1" ]; }
-
-da_case
-da_list list "$(da_art 11 30 "$(da_digest 11)")"
-da_run
-expect "root ADR 0442 I1, I3, I6, root ADR 0446 I3: one artifact whose digest matches is downloaded at the first attempt" 0
-if da_got 11 && [ "$(da_lists)" = 1 ] && [ "$(da_downloads)" = 1 ]; then ok; else ng "root ADR 0442 I1, I3, root ADR 0446 I3: DIR holds the zip whose SHA-256 is the digest, after one attempt"; fi
-if grep -q '^api repos/{owner}/{repo}/actions/runs/123/artifacts?name=pdfs ' "$DA/case/gh.log"; then ok; else ng "root ADR 0442 I6: the list asked for has RUN and NAME in its path"; fi
-
-da_case
-da_list list.1
-da_list list "$(da_art 11 30 "$(da_digest 11)")"
-da_run
-expect "root ADR 0442 I3, root ADR 0446 I3: no artifact at the first attempt, one at the second" 0
-if da_got 11 && [ "$(da_lists)" = 2 ]; then ok; else ng "root ADR 0442 I3, root ADR 0446 I3: downloaded at the second attempt"; fi
-
-da_case
-da_list list.1 "$(da_art 11 30 null)"
-da_list list "$(da_art 11 30 "$(da_digest 11)")"
-da_run
-expect "root ADR 0442 I3, root ADR 0446 I3: no digest at the first attempt, one at the second" 0
-if da_got 11 && [ "$(da_lists)" = 2 ] && [ "$(da_downloads)" = 1 ]; then ok; else ng "root ADR 0442 I3, root ADR 0446 I3: an artifact without a digest is not downloaded"; fi
-
-da_case
-da_list list "$(da_art 11 30 "$(da_digest 11)" true)"
-da_run
-expect "root ADR 0442 I4, root ADR 0446 I3: an expired artifact is no artifact" 1
-if [ "$(da_lists)" = 3 ] && [ "$(da_downloads)" = 0 ] && [ ! -e "$DA/out" ]; then ok; else ng "root ADR 0442 I4, root ADR 0446 I3: an expired artifact is asked for DOWNLOAD_ATTEMPTS times and not downloaded"; fi
-
-da_case
-da_list list "$(da_art 11 30 "$(da_digest 11)")"
-echo 'gh: Not Found (HTTP 404)' >"$DA/case/fail.1"
-da_run
-expect "root ADR 0442 I3, root ADR 0446 I3: a download that fails with 404 is tried again" 0
-if da_got 11 && [ "$(da_lists)" = 2 ] && [ "$(da_downloads)" = 2 ]; then ok; else ng "root ADR 0442 I3, root ADR 0446 I3: the second attempt asks for the list and downloads again"; fi
-
-da_case
-da_list list.1
-da_list list.2
-da_list list "$(da_art 11 30 "$(da_digest 11)")"
-da_run
-expect "root ADR 0442 I3, root ADR 0446 I3: the artifact at exactly the DOWNLOAD_ATTEMPTS-th attempt" 0
-if da_got 11 && [ "$(da_lists)" = 3 ]; then ok; else ng "root ADR 0442 I3, root ADR 0446 I3: downloaded at the third of three attempts"; fi
-
-da_case
-da_list list
-da_run
-expect "root ADR 0442 I4, root ADR 0446 I3: no artifact at any of the DOWNLOAD_ATTEMPTS attempts" 1
-if [ "$(da_lists)" = 3 ] && [ "$(da_downloads)" = 0 ]; then ok; else ng "root ADR 0442 I4, root ADR 0446 I3: DOWNLOAD_ATTEMPTS attempts and no more"; fi
-if [ "$(tail -1 "$WORK/err")" = "download-artifact: pdfs of the run 123 is not downloaded after 3 attempts: the run has no artifact pdfs" ]; then ok; else ng "root ADR 0442 I4, root ADR 0446 I3: the last reason is written on stderr"; fi
-
-da_case
-da_list list "$(da_art 11 30 "$DA_BAD")"
-da_run
-expect "root ADR 0442 I2, root ADR 0446 I3: a zip whose SHA-256 is not the digest fails" 1
-if [ ! -e "$DA/out" ] && [ "$(da_lists)" = 1 ] && [ "$(da_downloads)" = 1 ]; then ok; else ng "root ADR 0442 I2, root ADR 0446 I3: the zip is not unpacked, nor downloaded again"; fi
-
-for da_status in 'Bad credentials (HTTP 401)' 'Resource not accessible by integration (HTTP 403)'; do
-  da_case
-  da_list list "$(da_art 11 30 "$(da_digest 11)")"
-  echo "gh: $da_status" >"$DA/case/fail.1"
-  da_run
-  expect "root ADR 0442 I7, root ADR 0446 I3: a download that fails with $da_status fails" 1
-  if [ ! -e "$DA/out" ] && [ "$(da_lists)" = 1 ] && [ "$(da_downloads)" = 1 ]; then ok; else ng "root ADR 0442 I7, root ADR 0446 I3: $da_status is not tried again"; fi
-done
-
-da_case
-da_list list
-da_run 123 pdfs
-expect "download-artifact: usage with two arguments" 2
-
-da_case
-da_list list "$(da_art 21 36 "$(da_digest 21)")" "$(da_art 12 42 "$(da_digest 12)")"
-da_run
-expect "root ADR 0446 I1: of two artifacts, the newer one is downloaded although its id is smaller" 0
-if da_got 12 && [ "$(grep '^api https://' "$DA/case/gh.log" | cut -d' ' -f2)" = https://api.github.com/repos/o/r/actions/artifacts/12/zip ]; then ok; else ng "root ADR 0446 I1: only the URL of the newer artifact is downloaded"; fi
-if grep -qx 'download-artifact: pdfs: the artifact 12 created at 2026-11-24T05:42:00Z, the newest of 2' "$WORK/err"; then ok; else ng "root ADR 0446 I1: the id, created_at and the number of the artifacts are written on stderr"; fi
-
-da_case
-da_list list "$(da_art 11 30 "$(da_digest 11)")" "$(da_art 13 50 "$(da_digest 13)")" "$(da_art 12 40 "$(da_digest 12)")"
-da_run
-expect "root ADR 0446 I1: of three artifacts, the newest one is downloaded" 0
-if da_got 13 && [ "$(da_downloads)" = 1 ] && grep -q '^api https://.*/artifacts/13/zip' "$DA/case/gh.log"; then ok; else ng "root ADR 0446 I1: only the newest of three is downloaded"; fi
-
-da_case
-da_list list "$(da_art 11 40 "$(da_digest 11)")" "$(da_art 12 40 "$(da_digest 12)")"
-da_run
-expect "root ADR 0446 I2: two artifacts created at the same newest time fail" 1
-if [ "$(da_downloads)" = 0 ] && [ "$(da_lists)" = 1 ] && [ ! -e "$DA/out" ]; then ok; else ng "root ADR 0446 I2: neither is downloaded, nor the list asked for again"; fi
-da_case
-da_list list "$(da_art 11 30 "$(da_digest 11)")" "$(da_art 12 40 "$(da_digest 12)")" "$(da_art 13 40 "$(da_digest 13)")"
-da_run
-expect "root ADR 0446 I2: two of three created at the same newest time fail" 1
-
-da_case
-da_list list.1 "$(da_art 21 36 "$(da_digest 21)")" "$(da_art 12 42 null)"
-da_list list "$(da_art 21 36 "$(da_digest 21)")" "$(da_art 12 42 "$(da_digest 12)")"
-da_run
-expect "root ADR 0446 I4: the newer artifact without a digest is asked for again" 0
-if da_got 12 && [ "$(da_lists)" = 2 ] && ! grep -q '/artifacts/21/zip' "$DA/case/gh.log"; then ok; else ng "root ADR 0446 I4: the older artifact is not downloaded"; fi
-
-da_case
-da_list list "$(da_art 21 36 "$(da_digest 21)")" "$(da_art 12 42 "$(da_digest 11)")"
-da_run
-expect "root ADR 0446 I5: the newer zip whose SHA-256 is not its digest fails" 1
-if [ ! -e "$DA/out" ] && [ "$(da_lists)" = 1 ] && [ "$(da_downloads)" = 1 ] && ! grep -q '/artifacts/21/zip' "$DA/case/gh.log"; then ok; else ng "root ADR 0446 I5: not unpacked, nor tried again, nor the older one downloaded"; fi
-
-# root ADR 0442 A1: every job of ci.yml that waits with wait-pdfs.sh uses
-# no actions/download-artifact, and downloads the artifact it waited for
-# with download-artifact.sh after the wait, in a step of 5 minutes with the
-# token of the wait
-da_a1() { # da_a1 WORKFLOW: the jobs that break A1, one per line
-  ci_jobs "$1" | while IFS= read -r j; do
-    job_of "$1" "$j" >"$WORK/da-job"
-    wait_line=$(grep -n 'sh scripts/visual/wait-pdfs.sh' "$WORK/da-job" | head -1)
-    [ -n "$wait_line" ] || continue
-    wait_at=${wait_line%%:*}
-    art=$(printf '%s\n' "$wait_line" | sed -n "s/.*'build (ubuntu-24.04, outputs)' *\([^ ]*\)\$/\1/p")
-    [ -n "$art" ] || art=visual-pdfs
-    step=$(awk -v s="$wait_at" -v a="$art" '
-      /^      - / { if (f) exit; buf = "" }
-      { buf = buf $0 "\n" }
-      NR > s && index($0, "run: sh scripts/ci/download-artifact.sh \"$GITHUB_RUN_ID\" " a " ") { f = 1 }
-      END { if (f) printf "%s", buf }' "$WORK/da-job")
-    if grep -q 'uses: actions/download-artifact@' "$WORK/da-job" || [ -z "$step" ] ||
-      ! printf '%s' "$step" | grep -qx '        timeout-minutes: 5' ||
-      ! printf '%s' "$step" | grep -qxF '          GH_TOKEN: ${{ github.token }}' ||
-      ! printf '%s' "$step" | grep -qxF '          GH_REPO: ${{ github.repository }}'; then
-      printf '%s\n' "$j"
-    fi
-  done
-}
-DA_A1=$(da_a1 "$CI_YML")
-if [ -z "$DA_A1" ] && [ "$(ci_jobs "$CI_YML" | while IFS= read -r j; do if job_of "$CI_YML" "$j" | grep -q 'sh scripts/visual/wait-pdfs.sh'; then printf '%s\n' "$j"; fi; done | LC_ALL=C sort | tr '\n' ' ')" = "editors-lsp verapdf visual wasm " ]; then ok; else
-  ng "root ADR 0442 A1: the jobs that wait download with download-artifact.sh after the wait ($(printf '%s' "$DA_A1" | tr '\n' ' '))"
-fi
-# the same check finds a job that still uses actions/download-artifact
-printf '%s\n' 'jobs:' '  x:' '    steps:' "      - run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh \"\$GITHUB_RUN_ID\" \"\$GITHUB_RUN_ATTEMPT\" 'build (ubuntu-24.04, outputs)' a-b" '      - uses: actions/download-artifact@0 # v8' '        with:' '          name: a-b' >"$WORK/da-a1.yml"
-if [ "$(da_a1 "$WORK/da-a1.yml")" = x ]; then ok; else ng "root ADR 0442 A1: a job that waits and uses actions/download-artifact is found"; fi
-for j in wasm visual editors-lsp verapdf; do
-  if [ "$(perms_of "$CI_YML" "$j")" = "contents: read
-actions: read" ]; then ok; else ng "ci.yml: $j has contents: read and actions: read (root ADR 0442)"; fi
-done
+rate_limit "root ADR 0333 W3: no call before the reset of the primary rate limit" primary 120 0 answer "120 126" 126
+rate_limit "root ADR 0333 W3: no call before the end of Retry-After" retry-after 0 0 answer "0 65" 65
+rate_limit "root ADR 0333 W3: a rate limit without headers is waited out from 60 seconds, doubled" headerless 0 0 answer "0 60 180" 180
+rate_limit "root ADR 0333 W4: a 403 that is no rate limit is not asked again" permanent 0 1 "" 0 0
+rate_limit "root ADR 0333 W4: a 401 is not asked again" credentials 0 1 "" 0 0
+rate_limit "root ADR 0333 W4: a 404 is not asked again" missing-run 0 1 "" 0 0
+rate_limit "root ADR 0333 W6: a wait that is ended from outside ends the reader" long 0 124 "" 0 3600
+rate_limit "root ADR 0333 W6: a wait past the budget of the reader is not started" long 0 1 "" 0 0 3600
 
 # ---------------------------------------------------------------- root ADR 0481
 # The rest runner obtains a complete list before testing, waits for each
@@ -8826,7 +8662,7 @@ else
 fi
 if [ "$R749_PART_OK" = 1 ]; then ok; else ng "root ADR 0749 I3: driver and rest splits partition all suites disjointly and route new suites to driver-b and rest-b"; fi
 
-# I4: outputs uploads golem, wasm-native-list, and conformance-pdfs before visual PDFs and wait-pdfs targets match job names
+# I4: outputs uploads golem, wasm-native-list, and conformance-pdfs before visual PDFs
 R749_GOLEM_AT=$(grep -n 'name: Upload golem for the job editors-lsp' "$CI_YML" | head -1 | cut -d: -f1)
 R749_WASM_AT=$(grep -n 'name: Upload the native list of the comparison with golem.wasm' "$CI_YML" | head -1 | cut -d: -f1)
 R749_CONF_AT=$(grep -n 'name: Upload the PDFs that declare PDF/A-2a and PDF/UA-1' "$CI_YML" | head -1 | cut -d: -f1)
@@ -8834,11 +8670,10 @@ R749_VIS_AT=$(grep -n 'name: The PDFs of the visual regression test' "$CI_YML" |
 if [ -n "$R749_GOLEM_AT" ] && [ -n "$R749_WASM_AT" ] && [ -n "$R749_CONF_AT" ] && [ -n "$R749_VIS_AT" ] &&
   [ "$R749_GOLEM_AT" -lt "$R749_VIS_AT" ] &&
   [ "$R749_WASM_AT" -lt "$R749_VIS_AT" ] &&
-  [ "$R749_CONF_AT" -lt "$R749_VIS_AT" ] &&
-  [ "$(grep -c "wait-pdfs.sh \"\$GITHUB_RUN_ID\" \"\$GITHUB_RUN_ATTEMPT\" 'build (ubuntu-24.04, outputs)'" "$CI_YML")" -eq 4 ]; then
+  [ "$R749_CONF_AT" -lt "$R749_VIS_AT" ]; then
   ok
 else
-  ng "root ADR 0749 I4: outputs uploads golem, wasm-native-list, and conformance-pdfs before visual PDFs and wait-pdfs targets match job names"
+  ng "root ADR 0749 I4: outputs uploads golem, wasm-native-list, and conformance-pdfs before visual PDFs"
 fi
 
 # I5: cache-dist remains excluded from ci.needs
@@ -9381,7 +9216,7 @@ fi
 R781=$WORK/r781
 mkdir -p "$R781"
 # r781_add JOB: ci.yml with a step in JOB that runs scripts/fetch-x.sh
-r781_add() { awk -v j="  $1:" '{ print } $0 == j { inj = 1 } inj && $0 == "    steps:" { print "      - run: sh scripts/fetch-x.sh"; inj = 0 }' "$CI_YML"; }
+r781_add() { awk -v j="  $1:" '{ print } $0 == j { inj = 1 } inj && /^    steps:( &[a-z-]+)?$/ { print "      - run: sh scripts/fetch-x.sh"; inj = 0 }' "$CI_YML"; }
 for j in build wasm; do
   r781_add "$j" >"$R781/ci.yml"
   if job_of "$R781/ci.yml" "$j" | fetches | grep -qx scripts/fetch-x.sh && ! r781_i4 "$R781/ci.yml" "$RELEASE_YML" "$R781_MACOS" "$R781_LINUX"; then ok; else
@@ -9433,6 +9268,237 @@ if grep -qF 'gh run download "$RUN" -n golem-linux-x86_64 -D "$RUNNER_TEMP/ci/go
   grep -qF 'find "$RUNNER_TEMP/ci/golem-linux-x86_64" -type f -name golem' "$WORKFLOWS/samples-nightly.yml"; then ok; else
   ng "root ADR 0781 A5: samples-nightly.yml downloads golem where it looks for it"
 fi
+
+# ---------------------------------------------------------------- root ADR 0814
+# The runners that make outputs are the job build-outputs, apart from the
+# tests, and the jobs that use their artifacts need it.
+
+R814=$WORK/r814
+mkdir -p "$R814"
+# r814_attr WORKFLOW JOB KEY: the value of KEY of the job
+r814_attr() { job_of "$1" "$2" | sed -n "s/^    $3: *//p"; }
+# r814_steps WORKFLOW JOB: the lines of the steps of the job but the
+# comments, those of the job with the anchor when they are its alias
+r814_steps() {
+  r814_alias=$(job_of "$1" "$2" | sed -n 's/^    steps: \*\([a-z-]*\)$/\1/p')
+  if [ -n "$r814_alias" ]; then
+    awk -v a="    steps: &$r814_alias" '$0 == a { on = 1; next } on && /^ ? ? ? ?[^ #]/ { exit } on && !/^ *(#|$)/' "$1"
+  else
+    job_of "$1" "$2" | awk '/^    steps:/ { on = 1; next } on && /^    [^ #]/ { on = 0 } on && !/^ *(#|$)/'
+  fi
+}
+# r814_i1 WORKFLOW: build-outputs has the three runners of the outputs
+# alone, under its name and on the conditions of build, and build has none
+r814_i1() {
+  [ "$(matrix_rows "$1" build-outputs)" = "ubuntu-24.04 outputs false false true false none golem
+ubuntu-24.04 outputs-checks false true false false none golem
+ubuntu-24.04-arm outputs false true false false none golem" ] || { echo "the matrix of build-outputs is not the three runners of the outputs" >&2; return 1; }
+  if matrix_rows "$1" | awk '$2 ~ /^outputs/ || $4 != "false" || $5 != "false"' | grep -q .; then echo "build has a runner of the outputs" >&2; return 1; fi
+  [ "$(r814_attr "$1" build-outputs name)" = 'build-outputs (${{ matrix.runner }}, ${{ matrix.part }})' ] || { echo "the name of build-outputs" >&2; return 1; }
+  for r814_key in needs if timeout-minutes runs-on; do
+    [ -n "$(r814_attr "$1" build "$r814_key")" ] && [ "$(r814_attr "$1" build-outputs "$r814_key")" = "$(r814_attr "$1" build "$r814_key")" ] || { echo "$r814_key of build-outputs is not that of build" >&2; return 1; }
+  done
+}
+# r814_i2 WORKFLOW: the steps of build and of build-outputs are equal
+r814_i2() {
+  r814_steps "$1" build >"$R814/steps-build"
+  r814_steps "$1" build-outputs >"$R814/steps-outputs"
+  [ -s "$R814/steps-build" ] && cmp -s "$R814/steps-build" "$R814/steps-outputs"
+}
+# r814_uses WORKFLOW JOB: "up NAME" of each artifact that the job uploads
+# and "down NAME" of each that it downloads from its run, for each row of
+# its matrix whose values meet the if of the step. An if is a conjunction
+# (&&) of matrix.KEY and matrix.KEY == 'VALUE', or failure() at its start,
+# which is taken for true; any other fails, so that nothing is guessed. A
+# pattern of a download is written as it is, and an expression that is not
+# of the row as *
+# (the first awk reads to the end: the awk of macOS 15 writes an error when its
+# reader has gone)
+r814_uses() {
+  { job_of "$1" "$2" | awk '/^    steps:/ { on = 1 } !on'; echo "    steps:"; r814_steps "$1" "$2"; } | awk '
+    function flush(   r, i, n, t, w, k, v, met, a) {
+      if (kind == "") return
+      if (name == "") { print "an artifact without a name" >"/dev/stderr"; exit 3 }
+      for (r = 1; r <= (nr ? nr : 1); r++) {
+        met = 1
+        n = cond == "" ? 0 : split(cond, t, " && ")
+        for (i = 1; i <= n; i++) {
+          if (i == 1 && t[i] == "failure()") break
+          if (t[i] !~ /^matrix\.[a-z_]+( == \047[^\047]*\047)?$/) { print "an if that is not read: " cond >"/dev/stderr"; exit 3 }
+          split(t[i], w, " == ")
+          k = substr(w[1], 8)
+          v = w[2]; gsub(/\047/, "", v)
+          if (v == "" ? M[r, k] != "true" : M[r, k] != v) met = 0
+        }
+        if (!met) continue
+        a = name
+        for (k in K) gsub("[$][{][{] matrix[.]" k " [}][}]", M[r, k], a)
+        gsub(/[$][{][{][^}]*[}][}]/, "*", a)
+        print kind, a
+      }
+    }
+    /^    steps:/ { steps = 1; next }
+    !steps && /^          - [a-z_]+: / { nr++; k = $2; sub(/:$/, "", k); M[nr, k] = $3; K[k]; next }
+    !steps && /^            [a-z_]+: / { k = $1; sub(/:$/, "", k); M[nr, k] = $2; K[k]; next }
+    !steps { next }
+    /^      - / { flush(); kind = ""; name = ""; cond = "" }
+    /uses: actions\/upload-artifact@/ { kind = "up" }
+    /uses: actions\/download-artifact@/ { kind = "down" }
+    /^(      - |        )if: / { cond = $0; sub(/^.{8}if: /, "", cond) }
+    /^          (name|pattern): / { name = $0; sub(/^ *(name|pattern): */, "", name) }
+    END { flush() }' | LC_ALL=C sort -u
+}
+# r814_i3 WORKFLOW: a job that downloads an artifact of its run needs every
+# job that uploads it, and there is one
+r814_i3() {
+  : >"$R814/up"
+  : >"$R814/down"
+  for r814_job in $(ci_jobs "$1"); do
+    r814_uses "$1" "$r814_job" >"$R814/uses" 2>"$R814/uses-err" || return 1
+    if [ -s "$R814/uses-err" ]; then cat "$R814/uses-err" >&2; return 1; fi
+    sed -n "s/^up /$r814_job /p" "$R814/uses" >>"$R814/up"
+    sed -n "s/^down /$r814_job /p" "$R814/uses" >>"$R814/down"
+  done
+  [ -s "$R814/down" ] || { echo "no job downloads an artifact" >&2; return 1; }
+  r814_code=0
+  while read -r r814_job r814_want; do
+    r814_from=
+    while read -r r814_by r814_name; do
+      # shellcheck disable=SC2254 # the pattern of a download
+      case "$r814_name" in $r814_want) ;; *) continue ;; esac
+      r814_from=$r814_by
+      case " $(r814_attr "$1" "$r814_job" needs | tr -d '[],' ) " in
+        *" $r814_by "*) ;;
+        *) echo "$r814_job downloads $r814_want of $r814_by without needing it" >&2; r814_code=1 ;;
+      esac
+    done <"$R814/up"
+    [ -n "$r814_from" ] || { echo "no job uploads $r814_want, which $r814_job downloads" >&2; r814_code=1; }
+  done <"$R814/down"
+  return "$r814_code"
+}
+# r814_i4 WORKFLOW: no step asks for the artifacts of the run nor for the
+# state of its jobs; ci reads the list of the jobs for their logs
+# (docs/adr/0245)
+r814_i4() {
+  for r814_job in $(ci_jobs "$1"); do
+    r814_steps "$1" "$r814_job" >"$R814/job"
+    r814_asks='wait-pdfs|download-artifact\.sh|WAIT_FOR_JOB|actions/runs/[^ ]*/artifacts|gh run (view|watch|download)'
+    [ "$r814_job" = ci ] || r814_asks="$r814_asks|actions/runs/[^ ]*/jobs"
+    if grep -E "$r814_asks" "$R814/job" >&2; then return 1; fi
+  done
+}
+
+run r814_i1 "$CI_YML"
+expect "root ADR 0814 I1: build-outputs has the three runners of the outputs, and build has none" 0
+awk '{ print } /^  build:$/ { on = 1 } on && /^        include:$/ { on = 0
+  printf "          - runner: ubuntu-24.04\n            part: outputs\n            tests: false\n            outputs: false\n            artifacts: true\n            env: false\n            suites: none\n            build: golem\n" }' "$CI_YML" >"$R814/i1.yml"
+run r814_i1 "$R814/i1.yml"
+if [ "$CODE" = 1 ] && grep -qx 'build has a runner of the outputs' "$WORK/err"; then ok; else ng "root ADR 0814 I1: a runner of the outputs left in build is found"; fi
+
+run r814_i2 "$CI_YML"
+expect "root ADR 0814 I2: the steps of build and of build-outputs are equal" 0
+# r814_copied CHANGE: ci.yml whose build-outputs has a copy of the steps of
+# build, with CHANGE made by sed
+r814_copied() {
+  r814_steps "$CI_YML" build | sed "$1" >"$R814/copy"
+  awk -v copy="$R814/copy" '$0 == "  build-outputs:" { on = 1 }
+    on && /^    steps:/ { print "    steps:"; while ((getline line <copy) > 0) print line; on = 0; next } { print }' "$CI_YML"
+}
+r814_copied '' >"$R814/i2.yml"
+run r814_i2 "$R814/i2.yml"
+if [ "$CODE" = 0 ] && ! grep -q '^    steps: \*' "$R814/i2.yml"; then ok; else ng "root ADR 0814 I2: a copy of the steps is equal to them"; fi
+r814_copied 's/^        run: sh scripts\/ci\/driver-watchdog\.sh$/        run: true/' >"$R814/i2.yml"
+run r814_i2 "$R814/i2.yml"
+if [ "$CODE" = 1 ] && [ -s "$R814/steps-outputs" ]; then ok; else ng "root ADR 0814 I2: a step of build-outputs that is changed is found"; fi
+
+run r814_i3 "$CI_YML"
+expect "root ADR 0814 I3: a job that downloads an artifact of its run needs the job that uploads it" 0
+# the jobs and the artifacts that I3 reads, so that it does not hold for
+# want of any
+if [ "$(LC_ALL=C sort "$R814/down" | tr '\n' ';')" = "build native-deps-ubuntu-24.04;build native-deps-ubuntu-24.04-arm;build-outputs native-deps-ubuntu-24.04;build-outputs native-deps-ubuntu-24.04-arm;determinism determinism-*;editors-lsp golem-linux-x86_64;parser-fmt-manuscripts golem-linux-x86_64;sample-papers golem-linux-x86_64;verapdf conformance-pdfs;visual visual-pdfs;wasm-compare golem-wasm;wasm-compare wasm-native-list;" ]; then ok; else
+  ng "root ADR 0814 I3: the artifacts that the jobs download"
+  sed 's/^/  /' "$R814/down"
+fi
+for r814_user in determinism visual editors-lsp verapdf parser-fmt-manuscripts sample-papers; do
+  if [ "$(r814_attr "$CI_YML" "$r814_user" needs)" = '[changes, build-outputs]' ]; then ok; else ng "root ADR 0814 I3: $r814_user needs changes and build-outputs"; fi
+done
+awk '$0 == "  verapdf:" { on = 1 } on && /^    needs:/ { print "    needs: [changes]"; on = 0; next } { print }' "$CI_YML" >"$R814/i3.yml"
+run r814_i3 "$R814/i3.yml"
+if [ "$CODE" = 1 ] && grep -qx 'verapdf downloads conformance-pdfs of build-outputs without needing it' "$WORK/err"; then ok; else ng "root ADR 0814 I3: verapdf without build-outputs in its needs is found"; fi
+sed 's/^          name: conformance-pdfs$/          name: other-pdfs/' "$CI_YML" | awk '/name: other-pdfs$/ && !n++ { sub(/other/, "conformance") } { print }' >"$R814/i3.yml"
+run r814_i3 "$R814/i3.yml"
+if [ "$CODE" = 1 ] && grep -qx 'no job uploads other-pdfs, which verapdf downloads' "$WORK/err"; then ok; else ng "root ADR 0814 I3: an artifact that no job uploads is found"; fi
+
+run r814_i4 "$CI_YML"
+expect "root ADR 0814 I4: no step waits for the artifact of another job" 0
+for r814_step in 'timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" 1 x' 'gh api "repos/x/y/actions/runs/$GITHUB_RUN_ID/artifacts?name=visual-pdfs"'; do
+  # as an environment variable: awk -v would read its backslashes
+  R814_STEP=$r814_step awk '{ print } $0 == "  verapdf:" { on = 1 } on && /^    steps:$/ { print "      - run: " ENVIRON["R814_STEP"]; on = 0 }' "$CI_YML" >"$R814/i4.yml"
+  run r814_i4 "$R814/i4.yml"
+  if [ "$CODE" = 1 ] && grep -qF "$r814_step" "$WORK/err"; then ok; else ng "root ADR 0814 I4: a step that runs $r814_step is found"; fi
+done
+if [ ! -e "$HERE/../visual/wait-pdfs.sh" ] && [ ! -e "$HERE/download-artifact.sh" ]; then ok; else ng "root ADR 0814 I4: the scripts that waited for artifacts are gone"; fi
+# the limits of the jobs that waited
+for r814_limit in visual:40 editors-lsp:40 verapdf:20; do
+  if [ "$(r814_attr "$CI_YML" "${r814_limit%:*}" timeout-minutes)" = "${r814_limit#*:}" ]; then ok; else ng "root ADR 0814: ${r814_limit%:*} has a timeout of ${r814_limit#*:} minutes"; fi
+done
+if job_of "$CI_YML" wasm-compare | grep -qF 'sh scripts/wasm/compare.sh --check wasm-native-list.txt golem-wasm/wasm-list.txt' &&
+  ! job_of "$CI_YML" wasm | grep -qF 'compare.sh --check' &&
+  [ "$(r814_attr "$CI_YML" wasm-compare needs)" = '[changes, build-outputs, wasm]' ] &&
+  [ "$(r814_attr "$CI_YML" wasm-compare if)" = "needs.changes.outputs.build == 'true'" ]; then ok; else
+  ng "root ADR 0814: wasm-compare, not wasm, compares the lists of golem.wasm and of golem"
+fi
+
+# I5: three runs, newest first: 4003 with a build-outputs that failed, 4002
+# with one that was cancelled, and 4001, whose jobs all succeeded
+mkdir -p "$R814/bin" "$R814/logs"
+cat >"$R814/bin/gh" <<'FAKE'
+#!/bin/sh
+jobs() {
+  printf '{"jobs":[{"id":%s1,"name":"build (ubuntu-24.04, tests-rest-b)","conclusion":"success"},{"id":%s2,"name":"build-outputs (ubuntu-24.04, outputs)","conclusion":"%s"},{"id":%s3,"name":"scripts-linux","conclusion":"success"},{"id":%s4,"name":"scripts-macos","conclusion":"success"}]}\n' "$1" "$1" "$2" "$1" "$1"
+}
+case "$*" in
+  *"run list"*) printf '%s\n' 4003 4002 4001 ;;
+  *"actions/runs/4003/jobs"*) jobs 4003 failure ;;
+  *"actions/runs/4002/jobs"*) jobs 4002 cancelled ;;
+  *"actions/runs/4001/jobs"*) jobs 4001 success ;;
+  *"actions/jobs/"*"/logs"*) cat "$R814_LOGS/$(printf '%s\n' "$*" | sed -n 's#.*actions/jobs/\([0-9]*\)/logs.*#\1#p')" ;;
+  *) echo "fake gh: unexpected: $*" >&2; exit 1 ;;
+esac
+FAKE
+chmod +x "$R814/bin/gh"
+for r814_id in 40011 40012 40013 40014; do : >"$R814/logs/$r814_id"; done
+run env PATH="$R814/bin:$PATH" R814_LOGS="$R814/logs" GH_REPO=tett23/golem sh "$HERE/test-skips.sh"
+expect "root ADR 0814 I5: a run whose build-outputs alone failed or was cancelled is not counted" 0 0
+if grep -q 4003 "$WORK/err" && grep -q 4002 "$WORK/err"; then ok; else ng "root ADR 0814 I5: the runs left out are written"; fi
+printf '2026-12-26T00:00:00Z 1 tests skipped: no qpdf\n' >"$R814/logs/40012"
+run env PATH="$R814/bin:$PATH" R814_LOGS="$R814/logs" GH_REPO=tett23/golem sh "$HERE/test-skips.sh"
+expect "root ADR 0814 I5: the skips in the log of build-outputs are counted" 0 1
+
+# I6: r814_gate BUILD [JOB=RESULT]...: the needs of ci with those results,
+# and success for the other jobs
+r814_gate() {
+  r814_build=$1
+  shift
+  for r814_need in $(gate --names); do
+    case " $* " in *" $r814_need="*) ;; *) set -- "$@" "$r814_need=success" ;; esac
+  done
+  needs "$r814_build" "$@"
+}
+r814_gate true build-outputs=failure determinism=skipped visual=skipped editors-lsp=skipped verapdf=skipped parser-fmt-manuscripts=skipped sample-papers=skipped wasm-compare=skipped >"$WORK/in"
+run gate
+if [ "$CODE" = 1 ] && grep -qx 'gate: build-outputs: failure' "$WORK/err" && grep -qx 'gate: visual: skipped' "$WORK/err"; then ok; else ng "root ADR 0814 I6: a build-outputs that failed, with its users skipped, fails"; fi
+for r814_job in build-outputs wasm-compare; do
+  for r814_result in failure cancelled skipped; do
+    r814_gate true "$r814_job=$r814_result" >"$WORK/in"
+    run gate
+    if [ "$CODE" = 1 ] && grep -qx "gate: $r814_job: $r814_result" "$WORK/err"; then ok; else ng "root ADR 0814 I6: $r814_job that is $r814_result on a build fails"; fi
+  done
+done
+r814_gate false build-outputs=skipped wasm-compare=skipped >"$WORK/in"
+run gate
+expect "root ADR 0814 I6: build-outputs and wasm-compare may be skipped on a docs-only change" 0
+: >"$WORK/in"
 
 : >"$WORK/out"; : >"$WORK/err"
 

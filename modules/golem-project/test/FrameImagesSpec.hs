@@ -1,11 +1,11 @@
--- | The image of a frame of style.toml and its fitting (root ADR 0527).
+-- | The image of a frame of style.toml and its fitting (root ADR 0527), and its markup (root ADR 0809).
 module FrameImagesSpec (tests) where
 
 import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Project.Style.Checks (parseStyle)
-import Golem.Project.Style.Types (FitAnchor (..), FrameDef (..), FrameFit (..), Style (..))
+import Golem.Project.Style.Types (FitAnchor (..), FrameDef (..), FrameFit (..), FrameMarkup (..), MasterDef (..), MasterPlace (..), RunningHeadDef (..), Style (..))
 import Golem.Syntax
 import Support (offsetOf)
 import Test.Tasty
@@ -55,5 +55,25 @@ tests =
       testCase "root ADR 0527 I9: two frames with both text and image are G03315 once each" $
         codes (horizontal (frameX "text = \"文\"\nimage = \"a.png\"\n" <> "[frames.y]\nx = \"0mm\"\ny = \"0mm\"\nwidth = \"10mm\"\nheight = \"10mm\"\ntext = \"文\"\nimage = \"b.png\"\n")) @?= replicate 2 (DiagnosticCode "G03315"),
       testCase "root ADR 0530 I7, root ADR 0527: a master frame with image is G03322 alone" $
-        codes (horizontal (frameX "image = \"a.png\"\n" <> "[masters.a]\nframes = [\"x\"]\nbody-frame = \"x\"\n")) @?= [DiagnosticCode "G03322"]
+        codes (horizontal (frameX "image = \"a.png\"\n" <> "[masters.a]\nframes = [\"x\"]\nbody-frame = \"x\"\n")) @?= [DiagnosticCode "G03322"],
+      testCase "root ADR 0809: markup is one text for both pages, or even and odd" $ do
+        let markupOf t = Map.lookup "x" (framesOf (horizontal (frameX ("markup = " <> t <> "\n")))) >>= frMarkup
+        markupOf "\"[folio]\"" @?= Just (FrameMarkup {fmOdd = "[folio]", fmEven = "[folio]"})
+        markupOf "{ even = \"左\", odd = \"右\" }" @?= Just (FrameMarkup {fmOdd = "右", fmEven = "左"}),
+      testCase "root ADR 0809: markup of one side alone, of another key or of another type is an error" $
+        forM_ ["{ even = \"左\" }", "{ odd = \"右\" }", "{ even = \"左\", odd = \"右\", both = \"両\" }", "1", "[\"a\"]"] $ \t ->
+          assertBool (show t) (not (null (codes (horizontal (frameX ("markup = " <> t <> "\n")))))),
+      testCase "root ADR 0809: markup with text or image is G03436 once, at markup" $ do
+        let both keys = horizontal (frameX ("markup = \"[folio]\"\n" <> keys))
+        forM_ ["text = \"文\"\n", "image = \"a.png\"\n"] $ \keys ->
+          errors (both keys) @?= [(DiagnosticCode "G03436", offsetOf (both keys) "\"[folio]\"")]
+        codes (both "text = \"文\"\nimage = \"a.png\"\n") @?= [DiagnosticCode "G03315", DiagnosticCode "G03436"],
+      testCase "root ADR 0809: a master frame with markup is G03322 alone" $
+        codes (horizontal (frameX "markup = \"題\"\n" <> "[masters.a]\nframes = [\"x\"]\nbody-frame = \"x\"\n")) @?= [DiagnosticCode "G03322"],
+      testCase "root ADR 0809: the position of a folio and a running head may be frame, in both layouts of the pages" $
+        forM_ [("", "gutter"), ("layout = \"single\"\n", "left")] $ \(layout, side) -> do
+          let style = parseStyle (FileId 0) ("[page]\nsize = \"A4\"\nwriting-mode = \"horizontal\"\n" <> layout <> "[page.grid]\nfont-size = \"10pt\"\ncharacters = 30\nlines = 30\nline-pitch = \"16pt\"\nposition = { top = \"20mm\", " <> side <> " = \"25mm\" }\n[masters.a]\nfolio = { position = \"frame\", format = \"{n}\" }\nrunning-head = { position = \"frame\", content = \"title\" }\n")
+          case style of
+            Left ds -> assertFailure (show ds)
+            Right s -> fmap (\md -> (fst <$> mdFolio md, rhPosition <$> mdRunningHead md)) (Map.lookup "a" (stMasters s)) @?= Just (Just PlaceInFrame, Just PlaceInFrame)
     ]

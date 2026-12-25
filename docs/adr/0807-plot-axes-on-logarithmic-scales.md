@@ -1,6 +1,6 @@
 # ADR 0807: `axis` 環境に対数目盛りの軸を足す
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

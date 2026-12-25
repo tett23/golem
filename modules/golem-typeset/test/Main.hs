@@ -6,6 +6,7 @@ import CcittSpec (ccittTests)
 import ColourGlyphSpec (colourGlyphTests)
 import DakutenSpec (dakutenTests)
 import DrawGlyphSpec (drawGlyphTests)
+import DrawingLabelSpec (drawingLabelTests)
 import DropCapsSpec (dropCapsTests)
 import FigureCaptionSpec (figureCaptionTests)
 import FigureColorSpec (figureColorTests)
@@ -14,6 +15,7 @@ import FitFigureSpec (fitFigureTests)
 import FlattenSpec (flattenTests)
 import FontMetricsSpec (fontMetricsTests)
 import FrameAlignSpec (frameAlignTests)
+import FrameMarkupSpec (frameMarkupTests)
 import GalleySpec (galleyTests)
 import GlyphRunsSpec (glyphRunsTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
@@ -57,6 +59,7 @@ tests =
   testGroup
     "golem-typeset"
     [ bibliographyTests,
+      drawingLabelTests,
       pdfDctTests,
       testGroup "the CCITTFaxDecode filter (root ADR 0425)" ccittTests,
       figureColorTests,
@@ -100,5 +103,6 @@ tests =
       galleyTests,
       runAtSqueezedTests,
       testGroup "the inlines of a heading in the running heads (root ADR 0791)" runningHeadTests,
+      testGroup "the markup of the frames of master pages (root ADR 0809)" frameMarkupTests,
       mathTests
     ]

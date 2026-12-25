@@ -42,6 +42,7 @@ module Golem.Layout.Paginate.Physical
 where
 
 import Control.Applicative ((<|>))
+import Control.DeepSeq (NFData)
 import Data.IntSet qualified as IS
 import Data.List (groupBy, nub, sort)
 import Data.Map.Strict (Map)
@@ -50,6 +51,7 @@ import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text qualified
+import GHC.Generics (Generic)
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Code (CodeGeometry, codeSpan)
 import Golem.Layout.FreeGeometry (boxExtras, faceOffset, ruleAfterEdge, ruleAfterGap, ruleAfterOutside, ruleBeforeEdge, ruleBeforeGap, rulesSharedGap)
@@ -99,7 +101,8 @@ data PhysicalFailure
   | PhysicalBoxTooTall !Int
   | PhysicalFigureTooTall !Int
   | PhysicalPrefixTooTall !Golem.Syntax.SrcSpan !Int
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 hardPrefixRows :: PhysicalSettings -> Int -> Int
 hardPrefixRows cfg ident = maybe 0 fst (Map.lookup ident (physicalHardPrefixes cfg))

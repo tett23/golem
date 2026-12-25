@@ -1,6 +1,6 @@
 # ADR 0099: visual ジョブを build と同時に始め、成果物 visual-pdfs だけを待つ
 
-Status: superseded [{"part":"待った後の取り寄せの手順","by":["docs/adr/0442-download-the-waited-artifacts-with-retries-checked-by-digest.md"],"kind":"replace"}]
+Status: superseded [{"part":"待った後の取り寄せの手順","by":["docs/adr/0442-download-the-waited-artifacts-with-retries-checked-by-digest.md"],"kind":"replace"},{"part":"`visual` の `needs`、待ち方、75 分の上限、成果物を組む脚を別のジョブにしない決定","by":["docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -8,7 +8,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT HUP INT TERM
 grep -F 'import Data.Map.Strict qualified as Map' "$source" >/dev/null
 awk '
-  /^buildFlowCached cacheDir globalKey inp geom fonts images prev assumed = do$/ { body = 1 }
+  /^buildFlowCached stages cacheDir globalKey inp geom fonts images prev assumed = do$/ { body = 1 }
   body && /^  besides <- / { capture = 1 }
   capture && /^  -- 2\./ { exit }
   capture { sub(/--.*/, ""); print }

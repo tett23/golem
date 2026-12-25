@@ -179,7 +179,10 @@ test-suite golem-driver-pdf-test
   type:             exitcode-stdio-1.0
   main-is:          PdfMain.hs
   -- forced-print.json of --force-print (root ADR 0798)
-  build-depends:    aeson
+  -- golem-evaluate for the kept results of the evaluation (root ADR 0808)
+  build-depends:
+    , aeson
+    , golem-evaluate
   other-modules:
     CodeFontSpec
     ComplexV1Spec
@@ -187,6 +190,7 @@ test-suite golem-driver-pdf-test
     DoubleDashSpec
     ExpansionSpec
     DisplayMathPdfSpec
+    DrawingLabelsSpec
     InlineTikzSpec
     FigureExternalSpec
     FontInstanceSpec
@@ -220,6 +224,7 @@ test-suite golem-driver-pdf-test
     Support
     TaggedPdfSpec
     TateChuYokoSpec
+    TikzSpec
     VisualSubsetSpec
   -- golem-html's cmykToRgb and the HTML of the figures, which the PDF for
   -- the screen is compared with (root ADR 0445)
@@ -253,6 +258,7 @@ test-suite golem-driver-page-test
     FillDistributeSpec
     DropCapsSpec
     FrameLinksSpec
+    FrameMarkupSpec
     FramesSpec
     FoldMarksSpec
     FrameAlignSpec
@@ -355,6 +361,7 @@ test-suite golem-driver-cli-test
   build-depends:    golem-evaluate
   other-modules:
     BookFiltersSpec
+    SamePlaceBooksSpec
     CallsSpec
     SugarCallSpec
     SugarFiltersSpec
@@ -374,7 +381,6 @@ test-suite golem-driver-cli-test
     SettingSpec
     SourcePositionSpec
     Support
-    TikzSpec
     UnwritableNumbersSpec
     VarsSpec
   if flag(plugins)

@@ -20,6 +20,7 @@ module Golem.Project.Style.Resolve
   )
 where
 
+import Control.DeepSeq (NFData)
 import Control.Monad (foldM, join)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isDigit)
@@ -31,6 +32,7 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 import Golem.Length qualified as L
 import Golem.Project.Manifest (maxNaturalInt, positionSpan)
 import Golem.Project.Style.Read (validStyleName)
@@ -71,7 +73,10 @@ data SizeSource
     SourceGrid
   | -- | @[hidden-folio]@ @size@
     SourceHiddenFolio
-  deriving stock (Eq, Ord, Show)
+  | -- | a label of a drawing of Emet, which has its size (root ADR 0808)
+    SourceFigure
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The paragraph style of a based-on chain that writes @size@ (Nothing is
 body); the grid when none of the chain does.
@@ -109,6 +114,7 @@ sizeSourcePath = \case
   SourceNoteMark -> "notes.mark-size"
   SourceGrid -> "page.grid.font-size"
   SourceHiddenFolio -> "hidden-folio.size"
+  SourceFigure -> "figure"
 
 -- | A size source as messages name it: @段落スタイル a の size@.
 sizeSourceText :: SizeSource -> Text
@@ -119,6 +125,7 @@ sizeSourceText = \case
   SourceNoteMark -> "[notes] の mark-size"
   SourceGrid -> "[page.grid] の font-size"
   SourceHiddenFolio -> "[hidden-folio] の size"
+  SourceFigure -> "図版の字"
 
 {- | The rules before and after the paragraphs of a style, resolved
 through based-on (golem-driver ADR 0027).
@@ -355,7 +362,8 @@ data TableRules = TableRules
     trRows :: !(Maybe LineStyleDef),
     trColumns :: !(Maybe LineStyleDef)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The name of the table style a table is set by (root ADR 0526): its
 own when it is there (the built-in default or a key of [table-styles]),

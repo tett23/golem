@@ -14,12 +14,13 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
-import Golem.Assemble (Book (..), LabelTarget (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..))
+import Golem.Assemble (AssembleConfig (..), Book (..), LabelTarget (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
 import Golem.Html
 import Golem.Html.Markup (AttrValue (..), Node (..), writeDocument)
 import Golem.Numerals.Notation (arabic)
+import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax.Span
 import Hedgehog (Gen, forAll, property, (===))
 import Hedgehog.Gen qualified as Gen
@@ -107,6 +108,7 @@ bookOfDocs docs =
   Book
     { bookDocs = docs,
       bookHeadings = Map.empty,
+      bookAnchors = bookAnchors (fst (assemble (AssembleConfig Map.empty "" Map.empty NumberPerFile [] "" "" Map.empty 40 NumberPerChapter Map.empty "({chapter}.{n})") (\_ _ _ -> Right "") docs)),
       bookFigures = Map.empty,
       bookListings = Map.empty,
       bookTables = Map.empty,
@@ -116,6 +118,7 @@ bookOfDocs docs =
       bookBibliographies = [],
       bookBibliographyEntries = Map.empty,
       bookBibliographyMarkup = [],
+      bookFrameMarkup = Map.empty,
       bookBibliographyLabels = Map.empty,
       bookBibliographyHangingIndent = Nothing,
       bookCitationPieces = Map.empty,

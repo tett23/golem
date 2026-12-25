@@ -1036,12 +1036,20 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   名前を [code: default] か [code: \[table-styles\]] にある名前に直すか、[code: \[table-styles.名前\]] を足してください。
 = [strong: G03315 [code: フレーム … は text と image の両方を持っています。…]]
   [code: \[frames.名前\]] の中身は、文字（[code: text]）か画像（[code: image]）のどちらか一方です。
+= [strong: G03436 [code: フレーム … は markup と … の両方を持っています。…]]
+  [code: \[frames.名前\]] の中身は、[code: text]、[code: markup]、[code: image] のどれか一つです。
+= [strong: G02356 [code: フレーム … の markup: … は書けません]]
+  [code: \[frames.名前\]] の [code: markup] に、式、参照、注、改行、二つ以上の段落、プラグインのコマンドなど、書けないものがあります。
+  書名や変数は、[code: running-head] の書式の差し込みで書き、[code: markup] では [code: \[running-head\]] で出してください。
+= [strong: G03437]、[strong: G03438] フレームに置くノンブルと柱の誤り
+  [code: markup] の [code: \[folio\]] と [code: \[running-head\]] は、マスターページの [code: folio] と [code: running-head] の [code: position = "frame"] と組で書きます。
+  命令があるのに [code: position] が [code: "frame"] でなければ G03437、[code: position] が [code: "frame"] なのに命令がどのフレームにも無ければ G03438 です。
 = [strong: G03316]、[strong: G03317] マスターページの親の誤り
   [code: based-on] には [code: \[masters\]] にあるマスターページの名前を書きます（G03316）。
   [code: based-on] をたどって自分に戻らないようにしてください（G03317）。輪のマスターページごとに出ます。
 = [strong: G03318]〜[strong: G03323] マスターフレームの誤り
   [code: body-frame] のフレームは、そのマスターページの [code: frames] に挙げます（G03318）。マニフェストの [code: body-frame] は、そのファイルのマスターページの [code: frames] に挙げます（G03319）。
-  マスターフレームは矩形で（G03320）、行長の向きの長さを版面の行長と同じにし（G03321）、[code: text] も [code: image] も書かず（G03322）、行の進む向きの長さを文字の大きさ以上にします（G03323）。
+  マスターフレームは矩形で（G03320）、行長の向きの長さを版面の行長と同じにし（G03321）、[code: text] も [code: markup] も [code: image] も書かず（G03322）、行の進む向きの長さを文字の大きさ以上にします（G03323）。
 = [strong: G03338 [code: box-width は 0 より大きい数です…]]
   正規表現スタイルの箱の幅 [code: box-width] に、0 より大きい数を書いてください。
   箱のない組に [code: box-width] が適用されるときは、組か文字スタイルに [code: box = "fit"] か [code: box = "tcy"] を書くか、[code: box-width] を消します。
@@ -1511,7 +1519,9 @@ PDF を組むときに出るエラーです。
   その文字を持つフォントを [code: style.toml] の [code: \[fonts\]] に書くか、文字を替えてください。
   [code: --profile prod] ではエラーになり、PDF を書きません。
   [code: style.toml] の [code: \[color\]] に [code: intent] を書いた PDF（PDF/X-4）では、[code: --profile dev] でもエラーになり、PDF を書きません。
-  [code: golem build] の PDF と [code: golem preflight] で出ます。HTML、EPUB、プレーンテキストと [code: golem check] では出ません。
+  [code: golem build] の PDF と [code: golem preflight] で出ます。
+  HTML、EPUB、Markdown では、TikZ の図の中の文字にだけ出ます。
+  プレーンテキストと [code: golem check] では出ません。
   [code: golem preflight] では、同じ文字が G09002 でも出ます。
 = [strong: G08103 [code: フォント … に OpenType の機能 … がありません]]（[code: --profile dev] では警告）
   [code: features] で使う機能を、その文字を組むフォントが持っていません。PDF の字形は変わりません。
@@ -1603,6 +1613,12 @@ PDF を組むときに出るエラーです。
   HTML と EPUB を組むときにだけ出て、このエラーがあれば HTML と EPUB を書きません。
 = [strong: G08118 [code: レイアウト IR の図版は HTML と EPUB に出力できません]]
   Emet が返した図版を組むには、出力形式を PDF にしてください。
+= [strong: G08159 [code: 図版のラベルが図版の外に出ています: 「…」（右に …pt）]]
+  Emet が返した図版に置いた字（[code: Label]）が、図版の幅と高さの外に出ています。
+  字は切らずに描くので、まわりの本文に重なることがあります。
+  字の点を内側に移すか、図版の幅と高さを広げてください。
+  右の端に置く字では、[code: anchor] を [code: AnchorEnd] にします。
+  PDF を組むときにだけ出ます。
 = [strong: G08102 [code: 図版の画像の出力のパスが、プラグインの画像を置くフォルダ images/golem-plugin と重なります: …]]
   HTML と EPUB は、プラグインが作った画像を [code: images/golem-plugin/] に置きます。
   原稿の画像をこのフォルダに置くと取り違えるので、別のフォルダに移して [code: @figure] のパスを直してください。
@@ -1825,6 +1841,7 @@ PDF を組むときに出るエラーです。
 = [strong: E06104 [code: 関数の出力が意味論 IR の規則に反しています（… の …）: …]]
   関数が返した本文の要素やレイアウト IR の図版の指定に誤りがあります。
   ルビの中のルビ、ブロックコマンドの関数が返した見出し、目次や索引の位置、改ページ、行アキ、[code: source] が [code: data:image/svg+xml,] で始まらない図版や [code: web] を持つ図版や箇条書きの中の図版、フィルタや本のフィルタが作った図版、本のフィルタが作ったパスの宣言などです。
+  図版のラベルでは、[code: style.toml] に無い役割やスウォッチの名前、0 以下の大きさ、改行を含む字も、このエラーになります。
   メッセージの理由に従って、関数を直してください。
 = [strong: E06105 [code: Varargs は、pub inline、pub block、pub fn の引数にだけ書けます]] など
   [code: Varargs] は、原稿から呼ぶ関数の、位置で渡す引数の最後に一つだけ書けます。

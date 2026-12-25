@@ -224,7 +224,7 @@ while IFS= read -r line; do
   printf "P6\n1 1\n255\n%s\n" "$line" >"$2/$(printf "page-%04d.ppm" "$n")"
 done <"$1"'
 INPUTS=$(sh "$HERE/build.sh" --list 2>/dev/null)
-if [ "$(printf '%s\n' "$INPUTS" | wc -l | tr -d ' ')" = 26 ]; then ok; else ng "build: --list has the 26 inputs"; fi
+if [ "$(printf '%s\n' "$INPUTS" | wc -l | tr -d ' ')" = 28 ]; then ok; else ng "build: --list has the 28 inputs"; fi
 for i in complex-vertical complex-horizontal; do
   if printf '%s\n' "$INPUTS" | grep -qx "$i"; then ok; else ng "build: --list has $i (docs/adr/0175)"; fi
 done
@@ -232,7 +232,7 @@ for i in complex-vertical-multicol complex-mixed-direction; do
   if printf '%s\n' "$INPUTS" | grep -qx "$i"; then ok; else ng "build: --list has $i (root ADR 0747, I6)"; fi
 done
 # the specimens of the visual checks, and the vertical one with crop marks for the hidden folios (docs/adr/0233)
-for i in specimens-horizontal specimens-vertical specimens-vertical-marks-japanese specimens-frames; do
+for i in specimens-horizontal specimens-vertical specimens-vertical-marks-japanese specimens-frames specimens-frame-markup-horizontal specimens-frame-markup-vertical; do
   if printf '%s\n' "$INPUTS" | grep -qx "$i"; then ok; else ng "build: --list has $i (docs/adr/0233, I1)"; fi
   # a change of a page of the specimens fails the visual job because their
   # references are committed with the other inputs' (docs/adr/0233, I2)
@@ -255,13 +255,13 @@ pdfs "$CK/p"
 : >"$CK/shem.log"
 run check --accept "$CK/p"
 expect "check: --accept writes the references" 0
-if [ "$(find "$REFS" -type f -name '*.txt' | wc -l | tr -d ' ')" = 26 ]; then ok; else ng "check: --accept writes one reference per input"; fi
+if [ "$(find "$REFS" -type f -name '*.txt' | wc -l | tr -d ' ')" = 28 ]; then ok; else ng "check: --accept writes one reference per input"; fi
 if [ "$(wc -l <"$REFS/tempest.txt" | tr -d ' ')" = 3 ] && grep -Eqx '[0-9a-f]{64}  page-0001' "$REFS/tempest.txt"; then ok; else ng "check: a reference has a line <SHA-256>  page-<n> per page"; fi
 run check "$CK/p"
 expect "check: the pages are those of the references" 0
 if [ ! -s "$WORK/out" ]; then ok; else ng "check: nothing on stdout when the pages match"; fi
 if grep -q '^render ' "$CK/shem.log" && [ "$(grep -c '^render --dpi 72 --format ppm --jobs 1 ' "$CK/shem.log")" = "$(grep -c '^render ' "$CK/shem.log")" ]; then ok; else ng "check: shem renders with --jobs 1 (docs/adr/0168)"; fi
-if [ "$(grep -c '^render --dpi 72 --format ppm ' "$CK/shem.log")" = 52 ]; then ok; else ng "check: shem renders each PDF once at 72 dpi to PPM, one PDF a call"; fi
+if [ "$(grep -c '^render --dpi 72 --format ppm ' "$CK/shem.log")" = 56 ]; then ok; else ng "check: shem renders each PDF once at 72 dpi to PPM, one PDF a call"; fi
 if [ "$(grep '^render ' "$CK/shem.log" | awk '{ print NF }' | sort -u)" = 9 ]; then ok; else ng "check: one PDF to one directory a call"; fi
 missed=
 for i in $INPUTS; do
@@ -408,7 +408,8 @@ if [ "$(cat "$WORK/out")" = "$EXPECTED" ]; then ok; else ng "check: the same lin
 # PDFs of the same size by name
 pdfs "$CK/p"
 # the PDFs of three lines are ordered by the length of the name of the
-# input: specimens-vertical-marks-japanese, then complex-vertical-multicol
+# input: specimens-frame-markup-horizontal, then
+# specimens-vertical-marks-japanese
 : >"$CK/p/pd-snark.pdf"
 : >"$CK/p/tempest.pdf"
 i=1
@@ -421,100 +422,8 @@ run slow_check 1 "$CK/p"
 MAX=$(sort -n "$CK/concurrent" | tail -1)
 if [ "$MAX" = 1 ]; then ok; else ng "check: one PDF at a time with one processor (at most ${MAX:-0})"; fi
 ORDER=$(sed -n 's#^render .*/\([^/]*\)\.pdf .*#\1#p' "$CK/shem.log" | head -n 4 | tr '\n' ' ')
-if [ "$ORDER" = "pd-snark tempest specimens-vertical-marks-japanese complex-vertical-multicol " ]; then ok; else ng "check: the largest PDF first, then by name ($ORDER)"; fi
+if [ "$ORDER" = "pd-snark tempest specimens-frame-markup-horizontal specimens-vertical-marks-japanese " ]; then ok; else ng "check: the largest PDF first, then by name ($ORDER)"; fi
 pdfs "$CK/p"
-
-# ---------------------------------------------------------------- wait-pdfs.sh
-# (docs/adr/0099, docs/adr/0165)
-
-# The fake gh records its arguments. For the artifacts, it prints 1 from
-# the FAKE_ARTIFACT_AT-th call on (0 before; never when it is empty); for
-# the jobs, it makes the jobs of the attempt from FAKE_JOBS, the lines of a
-# name and a status separated by a tab, and applies the --jq of the call to
-# them with jq, as gh does: so the match of the names is tested whether
-# wait-pdfs.sh makes it in jq or in the shell. It fails from
-# the 21st question for the artifact, so that a wait-pdfs.sh that never
-# stops fails instead.
-run sh "$HERE/../../experiments/ci-wait/compare.sh" --current
-expect "Golem ADR 0333 W1-W6: artifact polling and rate limits" 0
-
-WT=$WORK/wait
-fake "$WT/bin" gh 'printf "%s\n" "$*" >>"$GH_LOG"
-case "$*" in
-  *"/artifacts?name="*)
-    n=$(grep -c "/artifacts?name=" "$GH_LOG")
-    [ "$n" -le 20 ] || { echo "fake gh: asked for the artifact more than 20 times" >&2; exit 65; }
-    if [ -n "$FAKE_ARTIFACT_AT" ] && [ "$n" -ge "$FAKE_ARTIFACT_AT" ]; then echo 1; else echo 0; fi ;;
-  *"/jobs"*)
-    while [ "$1" != --jq ]; do shift; done
-    if [ -n "$FAKE_JOBS" ]; then printf "%s\n" "$FAKE_JOBS"; fi |
-      jq -R "split(\"\t\") | {name: .[0], status: .[1]}" | jq -s "{jobs: .}" | jq -r "$2" ;;
-  *) exit 64 ;;
-esac'
-wait_pdfs() {
-  : >"$WT/gh.log"
-  env PATH="$WT/bin:$PATH" GH_LOG="$WT/gh.log" WAIT_INTERVAL=0 sh "$HERE/wait-pdfs.sh" "$@"
-}
-TAB=$(printf '\t')
-# joblist NAME STATUS ...: the lines of FAKE_JOBS
-joblist() {
-  while [ $# -gt 1 ]; do printf '%s\t%s\n' "$1" "$2"; shift 2; done
-}
-OUT='build (ubuntu-24.04, outputs)'
-FAKE_ARTIFACT_AT=3 FAKE_JOBS="$OUT${TAB}in_progress" run wait_pdfs 123 2 "$OUT"
-expect "wait-pdfs: waits until visual-pdfs is uploaded" 0
-if [ "$(grep -c '^api repos/{owner}/{repo}/actions/runs/123/artifacts?name=visual-pdfs ' "$WT/gh.log")" = 3 ]; then ok; else ng "wait-pdfs: asks for the artifact of the run until it is there"; fi
-if grep -q '^api --paginate repos/{owner}/{repo}/actions/runs/123/attempts/2/jobs ' "$WT/gh.log"; then ok; else ng "wait-pdfs: asks for the jobs of the attempt"; fi
-FAKE_ARTIFACT_AT=1 FAKE_JOBS="$OUT${TAB}completed" run wait_pdfs 123 1 "$OUT"
-expect "wait-pdfs: an uploaded artifact is enough, whatever the job" 0
-FAKE_ARTIFACT_AT='' FAKE_JOBS="$OUT${TAB}completed" run wait_pdfs 123 1 "$OUT"
-expect "wait-pdfs: the job completed without the artifact fails" 1
-if grep -q "completed without uploading visual-pdfs" "$WORK/err"; then ok; else ng "wait-pdfs: says that the job completed without visual-pdfs"; fi
-FAKE_ARTIFACT_AT='' FAKE_JOBS='' run wait_pdfs 123 1 "$OUT"
-expect "wait-pdfs: no such job fails" 1
-if grep -q "has no job '$OUT'" "$WORK/err"; then ok; else ng "wait-pdfs: names the missing job"; fi
-run wait_pdfs 123 1
-expect "wait-pdfs: usage" 2
-# another artifact of the job: the job wasm waits for wasm-native-list (docs/adr/0199)
-FAKE_ARTIFACT_AT=2 FAKE_JOBS="$OUT${TAB}in_progress" run wait_pdfs 123 1 "$OUT" wasm-native-list
-expect "wait-pdfs: waits until the artifact given is uploaded" 0
-if [ "$(grep -c '^api repos/{owner}/{repo}/actions/runs/123/artifacts?name=wasm-native-list ' "$WT/gh.log")" = 2 ] && ! grep -q visual-pdfs "$WT/gh.log"; then ok; else ng "wait-pdfs: asks for the artifact given, not visual-pdfs"; fi
-FAKE_ARTIFACT_AT='' FAKE_JOBS="$OUT${TAB}completed" run wait_pdfs 123 1 "$OUT" wasm-native-list
-expect "wait-pdfs: the job completed without the artifact given fails" 1
-if grep -q "completed without uploading wasm-native-list" "$WORK/err"; then ok; else ng "wait-pdfs: names the artifact given"; fi
-run wait_pdfs 123 1 "$OUT" a b
-expect "wait-pdfs: usage with five arguments" 2
-
-# The jobs of release.yml, as the run 41918079466 named them: ci.yml is
-# called by the job ci, so its jobs are named "ci / ..." (docs/adr/0165).
-release_jobs() {
-  joblist version completed 'ci / changes' completed 'ci / scripts-linux' completed \
-    notes completed 'build (aarch64-linux, ubuntu-24.04-arm)' completed \
-    'build (x86_64-linux, ubuntu-24.04)' completed 'build (aarch64-macos, macos-15)' completed \
-    'ci / plugins' completed 'ci / visual' in_progress \
-    'ci / build (ubuntu-24.04-arm, tests-driver)' in_progress \
-    'ci / build (ubuntu-24.04-arm, outputs)' "$2" \
-    'ci / build (ubuntu-24.04, outputs)' "$1" \
-    'ci / build (ubuntu-24.04, tests-rest)' in_progress \
-    'ci / ci' queued determinism queued release queued
-}
-FAKE_ARTIFACT_AT='' FAKE_JOBS=$(release_jobs completed in_progress) run wait_pdfs 41918079466 1 "$OUT"
-expect "wait-pdfs: a called job completed without the artifact fails" 1
-if grep -q "'ci / $OUT' completed without uploading visual-pdfs" "$WORK/err"; then ok; else ng "wait-pdfs: finds the job under the prefix of the caller"; fi
-FAKE_ARTIFACT_AT=2 FAKE_JOBS=$(release_jobs in_progress completed) run wait_pdfs 41918079466 1 "$OUT"
-expect "wait-pdfs: waits for a called job until visual-pdfs is uploaded" 0
-FAKE_ARTIFACT_AT='' FAKE_JOBS=$(joblist "a / b / $OUT" completed) run wait_pdfs 123 1 "$OUT"
-expect "wait-pdfs: a job under nested callers fails without the artifact" 1
-if grep -q "'a / b / $OUT' completed without uploading" "$WORK/err"; then ok; else ng "wait-pdfs: finds the job under nested callers"; fi
-FAKE_ARTIFACT_AT='' FAKE_JOBS=$(joblist "x$OUT" completed "$OUT / x" completed) run wait_pdfs 123 1 "$OUT"
-expect "wait-pdfs: a name that only contains JOB is not the job" 1
-if grep -q "has no job '$OUT'" "$WORK/err"; then ok; else ng "wait-pdfs: matches the whole name or the part after ' / '"; fi
-FAKE_ARTIFACT_AT='' FAKE_JOBS=$(joblist "$OUT" in_progress "ci / $OUT" in_progress) run wait_pdfs 123 1 "$OUT"
-expect "wait-pdfs: two matching jobs fail" 1
-if grep -qx "  $OUT" "$WORK/err" && grep -qx "  ci / $OUT" "$WORK/err"; then ok; else ng "wait-pdfs: names every matching job"; fi
-FAKE_ARTIFACT_AT='' FAKE_JOBS=$(joblist 'ci / build (ubuntu-24.04-arm, outputs)' completed) run wait_pdfs 123 1 "$OUT"
-expect "wait-pdfs: the aarch64 outputs is not the job" 1
-if grep -q "has no job '$OUT'" "$WORK/err"; then ok; else ng "wait-pdfs: does not take the aarch64 outputs for the job"; fi
 
 # ---------------------------------------------------------------- report.sh
 # (docs/adr/0096-before-and-after-images-of-changed-pages.md)
@@ -724,7 +633,7 @@ cp "$HERE/../fixtures/copy-fonts.sh" "$BR/scripts/fixtures/copy-fonts.sh"
 printf '[page]\nsize = "B6"\n' >"$BR/scripts/determinism/pdf-style.toml"
 : >"$BR/modules/golem-font/test/fonts/SourceSansPro-Regular.otf"
 for p in kanikosen tempest; do mkdir -p "$SX/$p"; : >"$SX/$p/manifest.toml"; done
-for p in sample figures complex-vertical complex-horizontal complex-vertical-multicol complex-mixed-direction languages specimens/horizontal specimens/vertical specimens/frames; do mkdir -p "$FX/$p"; : >"$FX/$p/manifest.toml"; done
+for p in sample figures complex-vertical complex-horizontal complex-vertical-multicol complex-mixed-direction languages specimens/horizontal specimens/vertical specimens/frames specimens/frame-markup/horizontal specimens/frame-markup/vertical; do mkdir -p "$FX/$p"; : >"$FX/$p/manifest.toml"; done
 printf '[page]\nsize = "A5"\n\n[page.grid]\nlines = 22\n' >"$FX/specimens/vertical/style.toml"
 printf '[page]\nsize = "B6"\n\n[page.grid]\nlines = 16\n' >"$SX/kanikosen/style.toml"
 mkdir -p "$SX/kanikosen/fonts" "$SX/tempest/fonts" "$FX/sample/build"
@@ -759,7 +668,7 @@ expect "build: every input builds" 0
 for i in $INPUTS; do
   [ -f "$BR/out/$i.pdf" ] || ng "build: $i.pdf is written"
 done
-if [ "$(find "$BR/out" -type f | wc -l | tr -d ' ')" = 26 ]; then ok; else ng "build: one PDF per input, and no other file"; fi
+if [ "$(find "$BR/out" -type f | wc -l | tr -d ' ')" = 28 ]; then ok; else ng "build: one PDF per input, and no other file"; fi
 if [ "$(cat "$BR/out/pd-frogs.pdf")" = pd-frogs ]; then ok; else ng "build: the PDF of an input is the one built from its project"; fi
 # the two books of docs/adr/0175 are built with the fonts copied in as
 # fonts/ja.otf and fonts/latin.otf, which the repository does not have
@@ -841,7 +750,7 @@ if [ -n "$MAX" ] && [ "$MAX" -le 3 ]; then ok; else ng "build: no more inputs at
 # a failed input: its output on stderr, exit 1, after every other golem ended
 FAKE_GOLEM_FAIL=sample run slow_build "$BR/out5"
 ENDED_AT_EXIT=$(wc -l <"$BR/ended" | tr -d ' ')
-if [ "$CODE" = 1 ] && grep -qx 'error in sample' "$WORK/err" && [ "$ENDED_AT_EXIT" = 25 ]; then ok; else
+if [ "$CODE" = 1 ] && grep -qx 'error in sample' "$WORK/err" && [ "$ENDED_AT_EXIT" = 27 ]; then ok; else
   ng "build: a failed input fails the run after the other inputs end (exit $CODE, $ENDED_AT_EXIT ended)"
 fi
 

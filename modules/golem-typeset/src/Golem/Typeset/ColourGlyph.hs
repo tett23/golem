@@ -31,6 +31,7 @@ module Golem.Typeset.ColourGlyph
   )
 where
 
+import Control.DeepSeq (NFData)
 import Control.Monad (forM_, unless, when)
 import Control.Monad.ST (runST)
 import Data.ByteString qualified as BS
@@ -41,6 +42,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Vector.Unboxed qualified as U
 import Data.Vector.Unboxed.Mutable qualified as MU
+import GHC.Generics (Generic)
 import Golem.Color qualified as Color
 import Golem.Font (ColourFormat (..), ColourStop (..), Extend (..), GlyphBitmap (..), GlyphOutline (..), GlyphPaint (..), OutlineSegment (..), PaintColour (..), PaintCommand (..))
 import Golem.Geometry qualified as G
@@ -51,7 +53,8 @@ import Golem.Typeset.Fonts (ColourFace (..))
 
 -- | How a colour glyph is drawn (root ADR 0596).
 data ColourKind = VectorColour | ImageColour
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Why a colour glyph is not drawn in colour: its paint is unusable
 (G08129, root ADR 0596), its image is larger than an image may be
@@ -59,7 +62,8 @@ data ColourKind = VectorColour | ImageColour
 0594).
 -}
 data ColourIssue = PaintIssue !Text | ImageTooLarge | BitmapIssue !Text
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Where a glyph is drawn, as its glyph run draws it: the size, the a,
 b, c and d of its text matrix, its origin, the point of the glyph (in em)

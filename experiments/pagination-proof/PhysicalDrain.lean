@@ -98,18 +98,26 @@ theorem dk_carryInto (env : Env) (st : St) : K env st (carryInto env st) := by
   · rename_i ne; rw [c] at ne; exact absurd rfl ne
 
 theorem dk_nextColumn (env : Env) (st : St) : K env st (nextColumn env st) :=
-  ((dk_carryInto env _).trans (dk_placeDeferred env _)).trans (dk_opened env false st)
+  (K.same rfl rfl : K env _ (keepBlank st _)).trans
+    (((dk_carryInto env _).trans (dk_placeDeferred env _)).trans (dk_opened env false st))
 
 theorem dk_nextPage (env : Env) (st : St) : K env st (nextPage env st) :=
-  ((dk_carryInto env _).trans (dk_placeDeferred env _)).trans (dk_opened env true st)
+  (K.same rfl rfl : K env _ (keepBlank st _)).trans
+    (((dk_carryInto env _).trans (dk_placeDeferred env _)).trans (dk_opened env true st))
 
 theorem dk_drainCarried (env : Env) (st : St) : K env st (drainCarried env st) := by
   obtain ⟨_, _, d⟩ := drainCarried_fields env st
   refine K.of (fun w m => by rw [d] at m; exact m) (fun c => ?_)
   unfold drainCarried; dsimp only; rw [if_pos (Or.inl (by rw [c]; rfl))]; exact c
 
+theorem dk_blankOn (env : Env) (need : St → Int) (st : St) : K env st (blankOn env need st) :=
+  blankOn_ind (P := fun s => K env st s) env need (fun s h _ => (dk_nextColumn env s).trans h) st id
+
 theorem dk_fit (env : Env) (st : St) (a : Int) : K env st (fit env st a) := by
   unfold fit
+  refine K.trans ?_ (dk_blankOn env (fun s => a + s.pending) st)
+  generalize blankOn env (fun s => a + s.pending) st = st
+  unfold fitHere
   repeat' split
   all_goals first
     | exact id
@@ -1329,11 +1337,10 @@ theorem dr_placeFlow (inner : Inner) (hi : InvOk inner) (env : Env) (st : St) (f
 
 theorem dk_beforeOf (env : Env) (st : St) (flow : Flow) (rest : List Flow) :
     K env st (beforeOf env st flow rest) := by
-  have a : K env st (if st.blankActive ∧ occupies flow ∧ empty st = false ∧
-      room env st < min env.capacity (st.pending + env.firstNeed (decide (0 < st.notesUsed)) 1 (flow :: rest))
-      then nextColumn env st else st) := by
+  have a : K env st (if occupies flow ∧ mayWait flow = false then
+      blankOn env (boundaryNeed env (flow :: rest)) st else st) := by
     split
-    · exact dk_nextColumn env st
+    · exact dk_blankOn env _ st
     · exact id
   unfold beforeOf
   dsimp only
@@ -1489,15 +1496,26 @@ decreasing_by
 theorem inv_initial (env : Env) : Inv env (initial env) :=
   ⟨fun _ m => absurd m (List.not_mem_nil _), Or.inl rfl⟩
 
+theorem inv_drainAll (env : Env) (st : St) (h : Inv env st) :
+    (drainAll env st).deferred = [] ∧ (drainAll env st).carry = [] := by
+  unfold drainAll
+  dsimp only
+  split
+  · exact inv_drainCarry env st h
+  · split
+    · exact inv_drainCarry env _ ((K.same rfl rfl : K env st _) h)
+    · exact inv_drainCarry env _ ((K.same rfl rfl : K env (nextColumn env _) _)
+        (dk_nextColumn env _ ((K.same rfl rfl : K env st _) h)))
+
 /-- Root ADR 0352 invariant 4 for the free placement: when the manuscript
     has no notes or a line of a note fits below the separator in an empty
-    column, the last `drainCarry` of `paginate` leaves no figure waiting and
+    column, `drainAll` at the end of `paginate` leaves no figure waiting and
     no note carried on, so `paginate` never fails there with `noProgress`. -/
 theorem I4_paginate_drained (env : Env) (flows : List Flow) (final : St)
     (h : placeAll (level (flowsDepth flows)) env (initial env) flows = .ok final)
     (hn : sourceNotes flows = [] ∨ CF env) :
-    (drainCarry env final).deferred = [] ∧ (drainCarry env final).carry = [] :=
-  inv_drainCarry env final (dr_placeAll _ (inv_level_ok _) env _ flows final h hn (inv_initial env))
+    (drainAll env final).deferred = [] ∧ (drainAll env final).carry = [] :=
+  inv_drainAll env final (dr_placeAll _ (inv_level_ok _) env _ flows final h hn (inv_initial env))
 
 mutual
 /-- The flow holds no book part, also in the bodies of its boxes. -/
@@ -1540,7 +1558,7 @@ theorem sourceNotes_nil : ∀ (fs : List Flow), partsFree fs = true → notesOf 
 end
 
 /-- A manuscript without book parts that passes `checkNotes`, with a
-    positive line pitch, never fails at the last `drainCarry` of
+    positive line pitch, never fails at `drainAll`, the end of
     `paginate`: `Inv`, and with it the premise `drainOk`, holds there and
     at every column `drainCarry` goes on to. -/
 theorem I4_paginate_checked (env : Env) (flows : List Flow) (final : St) (hp : 0 < env.pagePitch)

@@ -38,6 +38,7 @@ bookOf bs =
   Book
     { bookDocs = [Document fid bs],
       bookHeadings = Map.empty,
+      bookAnchors = Map.empty,
       bookFigures = Map.empty,
       bookListings = Map.empty,
       bookTables = Map.empty,
@@ -47,6 +48,7 @@ bookOf bs =
       bookBibliographies = [],
       bookBibliographyEntries = Map.empty,
       bookBibliographyMarkup = [],
+      bookFrameMarkup = Map.empty,
       bookBibliographyLabels = Map.empty,
       bookBibliographyHangingIndent = Nothing,
       bookCitationPieces = Map.empty,

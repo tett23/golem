@@ -68,6 +68,7 @@ emptyBook =
   Book
     { bookDocs = [Document fidA [], Document fidB []],
       bookHeadings = Map.empty,
+      bookAnchors = Map.empty,
       bookFigures = Map.empty,
       bookListings = Map.empty,
       bookTables = Map.empty,
@@ -77,6 +78,7 @@ emptyBook =
       bookBibliographies = [],
       bookBibliographyEntries = Map.empty,
       bookBibliographyMarkup = [],
+      bookFrameMarkup = Map.empty,
       bookBibliographyLabels = Map.empty,
       bookBibliographyHangingIndent = Nothing,
       bookCitationPieces = Map.empty,

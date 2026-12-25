@@ -11,7 +11,7 @@ import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble (AssembleConfig (..), Book (..), HeadingInfo (..), IndexGroup (..), IndexLocator (..), IndexSection (..), IndexTerm (..), LabelTarget (..), NoteChannelKind (..), NoteCitationContext (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
+import Golem.Assemble (AssembleConfig (..), Book (..), HeadingInfo (..), IndexGroup (..), IndexLocator (..), IndexSection (..), IndexTerm (..), LabelTarget (..), NoteChannelKind (..), NoteCitationContext (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble, tellApart)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.FigureWidth (FigureWidth (..))
@@ -114,6 +114,7 @@ bookOf bs =
   Book
     { bookDocs = [Document fidA bs],
       bookHeadings = Map.empty,
+      bookAnchors = bookAnchors (assembled [bs]),
       bookFigures = Map.empty,
       bookListings = Map.empty,
       bookTables = Map.empty,
@@ -123,6 +124,7 @@ bookOf bs =
       bookBibliographies = [],
       bookBibliographyEntries = Map.empty,
       bookBibliographyMarkup = [],
+      bookFrameMarkup = Map.empty,
       bookBibliographyLabels = Map.empty,
       bookBibliographyHangingIndent = Nothing,
       bookCitationPieces = Map.empty,
@@ -234,6 +236,52 @@ channelTests =
     withChannels bss = fst (assemble (AssembleConfig Map.empty "" Map.empty NumberPerFile [] "" "" (Map.fromList [(channelName d, d) | d <- decls]) 40 NumberPerChapter Map.empty "({chapter}.{n})") (\_ _ _ -> Right "") [Document f bs | (f, bs) <- zip [fidA, fidB] bss])
     item f s c t = ChannelItem (mkSpan f s (s + 1)) (ChannelItemData c (Just t) (Just t) [Text (mkSpan f s (s + 1)) t])
     list f s c = Block (mkSpan f s (s + 1)) Nothing Nothing (ChannelOutput (CustomOutput c Nothing))
+
+{- | Headings, index marks and channel items at one place (root ADR 0810): each
+page with its ids once, and the entries of the contents, of the index and of a
+channel with links to their own.
+-}
+samePlaceTests :: TestTree
+samePlaceTests =
+  testGroup
+    "root ADR 0810 I9: nodes at one place have ids of their own, and the links go to them"
+    [ testCase "two of each in a file, and the contents in another" $ do
+        let page = crowded "甲" "乙" <> [listed IndexOutput 3, listed (CustomOutput "people" Nothing) 4]
+            book = assembledFrom [page, [listed (TocOutput 2) 0]]
+            pages = [(f, maybe "" bodyOf (lookup f (sitePages (renderXhtml cfg0 ft book)))) | f <- ["a.xhtml", "b.xhtml"]]
+        forM_ pages $ \(f, body) -> assertBool ("ids once in " <> f) (length (idsIn body) == Set.size (Set.fromList (idsIn body)))
+        let bodyOfA = fromMaybe "" (lookup "a.xhtml" pages)
+            bodyOfB = fromMaybe "" (lookup "b.xhtml" pages)
+        -- where each node is
+        [(t, i) | (i, t) <- nodesOf bodyOfA] @?= [("見甲", "h-0-1"), ("見乙", "h-0-1-2"), ("語甲", "i-0-2"), ("語乙", "i-0-2-2"), ("人甲", "c-people-0-2"), ("人乙", "c-people-0-2-2")]
+        -- where each link goes; a list has the items before it
+        forM_ ["甲", "乙"] $ \s -> do
+          let idOf n = "a.xhtml#" <> fromMaybe "" (lookup n [(t, i) | (i, t) <- nodesOf bodyOfA])
+          linkOf ("見" <> s) bodyOfB @?= idOf ("見" <> s)
+          "a.xhtml" <> linkOf ("語" <> s) bodyOfA @?= idOf ("語" <> s)
+          "a.xhtml" <> linkOf ("人" <> s) bodyOfA @?= idOf ("人" <> s),
+      testCase "a heading in a frame, which the contents have not, has an id of its own too" $ do
+        let framed = Block (at 9) Nothing Nothing (FrameBlock "f" [heading 1 "甲", heading 1 "乙"])
+        idsIn (bodyA cfg0 (assembledFrom [[framed]])) @?= ["h-0-1", "h-0-1-2"]
+    ]
+  where
+    assembledFrom bss = fst (assemble (AssembleConfig Map.empty "" Map.empty NumberPerFile [] "" "" (Map.singleton "people" (ChannelDecl "people" OrderDocument True)) 40 NumberPerChapter Map.empty "({chapter}.{n})") (\_ _ _ -> Right "") (tellApart [Document f bs | (f, bs) <- zip [fidA, fidB] bss]))
+    heading n t = Block (at n) Nothing Nothing (Heading 1 noHeadingAttrs {haNoNumber = True} [txt t])
+    listed what n = Block (at n) Nothing Nothing (ChannelOutput what)
+    crowded x y =
+      map (heading 1 . ("見" <>)) [x, y]
+        <> [para 5 [IndexMark (at 2) (IndexEntry [[txt ("語" <> t)]] [t] IndexPoint), txt ("語" <> t)] | t <- [x, y]]
+        <> [para 6 [ChannelItem (at 2) (ChannelItemData "people" (Just t) (Just t) [txt ("人" <> t)]), txt ("人" <> t)] | t <- [x, y]]
+    idsIn body = [T.takeWhile (/= '"') i | i <- drop 1 (T.splitOn " id=\"" body)]
+    -- each id with the first text after it
+    nodesOf body = [(T.takeWhile (/= '"') i, firstText i) | i <- drop 1 (T.splitOn " id=\"" body)]
+    firstText i = case T.breakOn ">" i of
+      (_, rest) | T.null rest -> ""
+      (_, rest) -> let t = T.takeWhile (/= '<') (T.drop 1 rest) in if T.null t then firstText (T.dropWhile (/= '<') (T.drop 1 rest)) else t
+    -- the target of the link of the entry of a list with a text: around the text, or after it
+    linkOf t body = case [l | l <- T.splitOn "<li" body, t `T.isInfixOf` l, "<a href=" `T.isInfixOf` l] of
+      [l] -> T.takeWhile (/= '"') (T.drop 9 (snd (T.breakOn "<a href=\"" l)))
+      _ -> "none"
 
 -- | Links from a cite mark to the file of its bibliography (golem-html ADR 0003).
 citeLinkTests :: TestTree
@@ -1013,12 +1061,12 @@ tests =
     testCase "an index mark is an empty span with an id from its position" $
       bodyA cfg0 (bookOf [para 0 [txt "組版", IndexMark (at 7) (IndexEntry [[txt "組版"]] ["くみはん"] IndexPoint)]]) @?= "<p>組版<span id=\"i-0-7\"></span></p>\n",
     testCase "I7: the index links each location by its order; without headings as before" $
-      let book = (bookOf [Block (at 0) Nothing Nothing (ChannelOutput IndexOutput)]) {bookIndexes = [((fidA, at 0), [IndexSection "か" [IndexGroup [indexTerm "組版", indexTerm "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (fidA, at 7), AtMark (fidA, at 20)] []]])]}
+      let book = (bookOf [Block (at 0) Nothing Nothing (ChannelOutput IndexOutput)]) {bookIndexes = [((fidA, at 0), [IndexSection "か" [IndexGroup [indexTerm "組版", indexTerm "和文組版"] ["くみはん", "わぶんくみはん"] [AtMark (fidA, at 7), AtMark (fidA, at 20)] []]])], bookAnchors = Map.fromList [(at 7, "i-0-7"), (at 20, "i-0-20")]}
        in bodyA cfg0 {hcIndexSectionHeadings = False} book @?= "<section class=\"index\">\n<ul>\n<li>組版 / 和文組版 <a href=\"#i-0-7\">1</a>, <a href=\"#i-0-20\">2</a></li>\n</ul>\n</section>\n",
     testCase "the index: a heading and a list for each section, a range of two links, a reference not linked (docs/adr/0265)" $ do
       let g1 = IndexGroup [indexTerm "組版"] ["くみはん"] [Between (fidA, at 7) (fidA, at 20), AtMark (fidA, at 30)] [(SeeAuto, [indexTerm "印刷"])]
           g2 = IndexGroup [indexTerm "タイプセッティング"] ["たいぷせってぃんぐ"] [] [(SeeAuto, [indexTerm "組版"])]
-          book = (bookOf [Block (at 0) Nothing Nothing (ChannelOutput IndexOutput)]) {bookIndexes = [((fidA, at 0), [IndexSection "か" [g1], IndexSection "た" [g2]])]}
+          book = (bookOf [Block (at 0) Nothing Nothing (ChannelOutput IndexOutput)]) {bookIndexes = [((fidA, at 0), [IndexSection "か" [g1], IndexSection "た" [g2]])], bookAnchors = Map.fromList [(at n, "i-0-" <> T.pack (show n)) | n <- [7, 20, 30]]}
           e1 = "<li>組版 <a href=\"#i-0-7\">1</a>–<a href=\"#i-0-20\">2</a>, <a href=\"#i-0-30\">3</a>（印刷をも見よ）</li>\n"
           e2 = "<li>タイプセッティング（組版を見よ）</li>\n"
       bodyA cfg0 book @?= "<section class=\"index\">\n<p class=\"index-heading\">か</p>\n<ul>\n" <> e1 <> "</ul>\n<p class=\"index-heading\">た</p>\n<ul>\n" <> e2 <> "</ul>\n</section>\n"
@@ -1035,6 +1083,7 @@ tests =
     multipleBibliographyTests,
     citeLinkTests,
     channelTests,
+    samePlaceTests,
     -- docs/adr ADR 0182
     testCase "a link is an a element with the URL as written, & as &amp;" $
       bodyA cfg0 (bookOf [para 0 [Link (at 1) "https://example.com/?a=1&b=組" [txt "例"], Link (at 2) "https://example.com/" [CharStyle (at 2) "url" [txt "https://example.com/"]]]])

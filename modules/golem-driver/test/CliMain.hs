@@ -23,11 +23,11 @@ import NewPlanSpec (newPlanTests)
 import NumberUnitBuildSpec (numberUnitBuildTests)
 import PathDrawingSpec (pathDrawingTests)
 import PublicationSpec (publicationTests)
+import SamePlaceBooksSpec (samePlaceBooksTests)
 import SecuritySpec
 import SettingSpec (settingTests)
 import SourcePositionSpec (sourcePositionTests)
 import Test.Tasty
-import TikzSpec (tikzTests)
 import UnwritableNumbersSpec (unwritableNumbersTests)
 import VarsSpec (varsTests)
 
@@ -58,8 +58,8 @@ tests =
         functionsTests,
         callsTests,
         bookFiltersTests,
+        samePlaceBooksTests,
         sourcePositionTests,
-        tikzTests,
         sugarFiltersTests,
         sugarCallTests,
         pathDrawingTests,

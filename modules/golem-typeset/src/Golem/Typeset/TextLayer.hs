@@ -11,10 +11,12 @@ module Golem.Typeset.TextLayer
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 
 -- | Which glyph of its cluster a glyph is, for ToUnicode (golem-driver ADR 0030).
 data ClusterPart
@@ -24,7 +26,8 @@ data ClusterPart
     ClusterLead
   | -- | the second and later glyphs of a cluster of several glyphs
     ClusterRest
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The ToUnicode entry of each glyph from the glyphs drawn, in order, with
 their texts and parts: the glyphs of the rest of a cluster have none; a

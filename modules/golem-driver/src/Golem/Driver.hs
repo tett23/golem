@@ -34,7 +34,9 @@ module Golem.Driver
     tellOfKeptPdfs,
     standaloneSvg,
     projectFigureSvg,
+    projectFigureSvgWith,
     projectFigureSvgs,
+    projectFigureSvgsWith,
     cleanFinderInfo,
     PreflightOptions (..),
     defaultPreflightOptions,
@@ -79,7 +81,7 @@ import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, SomeException, mask_, onException, try)
 import Control.Exception qualified as Exception
-import Control.Monad (forM, forM_, guard, join, mfilter, unless, when, (<=<))
+import Control.Monad (forM, forM_, guard, join, mfilter, unless, void, when, (<=<))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Encoding qualified as Json
 import Data.Bifunctor (first)
@@ -134,6 +136,7 @@ import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), callsBui
 import Golem.Eval.Settings (fileHeader)
 import Golem.Evaluate
 import Golem.Evaluate.Lint (checkNotices)
+import Golem.Evaluate.Stages (EvaluateStage (..), StageObserver (..))
 import Golem.Html
 import Golem.Length (Sp (..))
 import Golem.Length qualified as GL
@@ -146,7 +149,7 @@ import Golem.Parser.Lower (concealedSpans, numberWord)
 import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Object (ObjOf (..))
-import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, pageChecks)
+import Golem.Preflight (MissingGlyph (..), characterText, check, checkBleed, missingGlyphs, missingInPictures, pageChecks)
 import Golem.Preflight.FontTables (fontTables)
 import Golem.Preflight.Redlines (Entry (..), Finding (..), OpenTicket (..), changedDuring, findings, openTickets, redlineDiagnostics, redlinesDir, ticketTargets)
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
@@ -168,12 +171,14 @@ import Golem.Syntax
 import Golem.Text qualified as GT
 import Golem.Typeset
 import Golem.Typeset.Draw (prepareGalleyPdfWithCache)
+import Golem.Typeset.DrawingLabel (drawingParts, missingInLabels, outlinedDrawing, unoutlined)
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FoldMarks (foldMarkDiagnostics)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes, webInlineGlyphs)
-import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText, tikzHasMath)
+import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText, loadPdfFonts, tikzHasMath)
 import Golem.Typeset.ForcePrint (ForceCode, forceCodeText, forceCodes, forcedCode, isForced)
 import Golem.Typeset.Galley (GalleyTicket (..))
+import Golem.Typeset.Math (mathTableDiagnostics)
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing, svgProblemMessages)
 import Golem.Typeset.TextArt (textArtWebBook)
 import Golem.Typeset.Tikz (tikzWebBook)
@@ -233,6 +238,10 @@ standaloneSvg file width height entry styleFile = do
                         Just Drawing.PdfProgram {} <- Map.lookup src (erDrawings result) ->
                           Left (failure infos span' programSvgMessage)
                       | Just src <- figureFileSource (figSource fig),
+                        Just native <- Map.lookup src (erDrawings result),
+                        not (null (Drawing.drawingLabels native)) ->
+                          Left (failure infos span' labelSvgMessage)
+                      | Just src <- figureFileSource (figSource fig),
                         Just native <- Map.lookup src (erDrawings result) ->
                           Right [(Just (figAlt fig), layoutDrawing native)]
                     _ -> Left (failure infos span' "単体 SVG の原稿にはパスと Emet のレイアウト図版を書きます")
@@ -246,6 +255,7 @@ standaloneSvg file width height entry styleFile = do
       _ -> bad "入力ファイルには .gm または .emet を指定します"
     entrySvg = \case
       Drawing.PdfProgram {} -> Left (failure initial at programSvgMessage)
+      native | not (null (Drawing.drawingLabels native)) -> Left (failure initial at labelSvgMessage)
       native -> Right (standaloneDrawingSvg (Drawing.drawingSize native) [(Just (Drawing.drawingAlt native), layoutDrawing native)])
     styles = case styleFile of
       Nothing -> pure (first (`ProjectFailure` initial) (loadStyle (FileId 0) Nothing))
@@ -263,64 +273,119 @@ standaloneSvg file width height entry styleFile = do
 
 -- | Write the drawing of one labeled @figure with its intrinsic canvas (root ADR 0586).
 projectFigureSvg :: FilePath -> Text -> IO (Either ProjectFailure Text)
-projectFigureSvg manifest label =
-  withProjectDrawings manifest $ \failure figures ->
-    case [svg | (_, Just name, svg) <- figures, name == label] of
-      [svg] -> Right svg
+projectFigureSvg = projectFigureSvgWith golemFontProvider
+
+projectFigureSvgWith :: FontProvider -> FilePath -> Text -> IO (Either ProjectFailure Text)
+projectFigureSvgWith provider manifest label =
+  fmap (T.concat . map snd) <$> withProjectDrawings provider manifest choose
+  where
+    choose failure figures = case filter ((== Just label) . pdLabel) figures of
+      [figure] -> Right [((), figure)]
       _ -> Left (failure [] ("ラベルの付いたレイアウト図版がありません: " <> label))
 
 -- | Determine all filenames and report every collision before returning any output.
 projectFigureSvgs :: FilePath -> IO (Either ProjectFailure [(FilePath, Text)])
-projectFigureSvgs manifest =
-  withProjectDrawings manifest $ \failure figures ->
+projectFigureSvgs = projectFigureSvgsWith golemFontProvider
+
+projectFigureSvgsWith :: FontProvider -> FilePath -> IO (Either ProjectFailure [(FilePath, Text)])
+projectFigureSvgsWith provider manifest =
+  withProjectDrawings provider manifest $ \failure figures ->
     let exports = zipWith named [1 :: Int ..] figures
-        counts = Map.fromListWith (+) [(name, 1 :: Int) | (_, name, _) <- exports]
+        counts = Map.fromListWith (+) [(name, 1 :: Int) | (name, _) <- exports]
         conflicts =
-          [ (sp, "図版の SVG の出力名が重なります: " <> T.pack name)
-          | (sp, name, _) <- exports,
+          [ (pdSpan figure, "図版の SVG の出力名が重なります: " <> T.pack name)
+          | (name, figure) <- exports,
             Map.findWithDefault 0 name counts > 1
           ]
-     in if null conflicts
-          then Right [(name, svg) | (_, name, svg) <- exports]
-          else Left (failure conflicts "")
+     in if null conflicts then Right exports else Left (failure conflicts "")
   where
-    named n (sp, label, svg) =
-      (sp, maybe (printf "figure-%04d.svg" n) ((<> ".svg") . T.unpack) label, svg)
+    named n figure = (maybe (printf "figure-%04d.svg" n) ((<> ".svg") . T.unpack) (pdLabel figure), figure)
 
+-- | A @figure of the project drawn by Emet: its place, its label, its reading and its drawing.
+data ProjectDrawing = ProjectDrawing
+  { pdSpan :: !SrcSpan,
+    pdLabel :: !(Maybe Text),
+    pdAlt :: !Text,
+    pdDrawing :: !Drawing.ResolvedDrawing
+  }
+
+-- | The SVGs of the drawings of a project that the function chooses.
 withProjectDrawings ::
+  FontProvider ->
   FilePath ->
   ( ([(SrcSpan, Text)] -> Text -> ProjectFailure) ->
-    [(SrcSpan, Maybe Text, Text)] ->
-    Either ProjectFailure a
+    [ProjectDrawing] ->
+    Either ProjectFailure [(name, ProjectDrawing)]
   ) ->
-  IO (Either ProjectFailure a)
-withProjectDrawings manifest consume
+  IO (Either ProjectFailure [(name, Text)])
+withProjectDrawings provider manifest choose
   | takeFileName manifest /= "manifest.toml" =
       pure (Left (failure (FileId 0) (Map.singleton (FileId 0) (SourceInfo manifest (mkLineIndex ""))) [] "図版の SVG を出力するには manifest.toml を指定します"))
   | otherwise = do
-      evaluated <- evaluateProject Dev (takeDirectory manifest)
-      pure $ do
-        e <- evaluated
-        let project = evProject e
-            sources = withEvaluatedSources e (sourceInfos project)
-            diagnostics = evDiagnostics e
-            failed = failure (projectManifestFile project) sources
-        case evBook e of
-          Just book | not (null (pageHides book)) -> Left (ProjectFailure (map (unsupportedHide "SVG" . fst) (pageHides book)) sources)
-          Just book
-            | all ((/= Error) . diagSeverity) diagnostics,
-              programs@(_ : _) <- programFigures book ->
-                Left (failed [(sp, programSvgMessage) | sp <- programs] "")
-          Just book | all ((/= Error) . diagSeverity) diagnostics -> consume failed (projectDrawings book)
-          _ -> Left (ProjectFailure diagnostics sources)
+      evaluated <- evaluateProject Dev root
+      case evaluated of
+        Left failed -> pure (Left failed)
+        Right e -> do
+          let project = evProject e
+              sources = withEvaluatedSources e (sourceInfos project)
+              diagnostics = evDiagnostics e
+              failed = failure (projectManifestFile project) sources
+          case evBook e of
+            Just book | not (null (pageHides book)) -> pure (Left (ProjectFailure (map (unsupportedHide "SVG" . fst) (pageHides book)) sources))
+            Just book
+              | all ((/= Error) . diagSeverity) diagnostics,
+                programs@(_ : _) <- programFigures book ->
+                  pure (Left (failed [(sp, programSvgMessage) | sp <- programs] ""))
+            Just book
+              | all ((/= Error) . diagSeverity) diagnostics ->
+                  case choose failed (projectDrawings book) of
+                    Left why -> pure (Left why)
+                    Right chosen -> do
+                      hasStyle <- isPresent (diskFiles root) "style.toml"
+                      let fid = if hasStyle then evStyleFile e else projectManifestFile project
+                      first (`ProjectFailure` diagnosticSources hasStyle e) <$> projectSvgs provider (defaultOptions root) e fid book chosen
+            _ -> pure (Left (ProjectFailure diagnostics sources))
   where
+    root = takeDirectory manifest
     failure fid sources sites message =
       let causes = if null sites then [(mkSpan fid 0 0, message)] else sites
        in ProjectFailure [diagnostic "G08122" Error sp why | (sp, why) <- causes] sources
 
+{- | The SVGs of drawings, the type of their labels as outlines (root ADR
+0808). The fonts are read when one of them has a label.
+-}
+projectSvgs :: FontProvider -> BuildOptions -> Evaluated -> FileId -> Book -> [(name, ProjectDrawing)] -> IO (Either [Diagnostic] [(name, Text)])
+projectSvgs provider opts e fid book chosen
+  | null labels = pure (Right (map (svgOf id) chosen))
+  | ds@(_ : _) <- mathFontDiagnosticsWhen fid style hasMath = pure (Left ds)
+  | otherwise = do
+      loaded <- loadPdfFonts provider (pdfInputOf opts e fid book (evBibliography e))
+      pure (loaded >>= outlined)
+  where
+    style = evStyle e
+    labels = concatMap (Drawing.drawingLabels . pdDrawing . snd) chosen
+    hasMath = not (null [() | (_, parts) <- labels, Drawing.LabelMath {} <- parts])
+    svgOf change (name, figure) = (name, standaloneDrawingSvg (Drawing.drawingSize (pdDrawing figure)) [(Just (pdAlt figure), layoutDrawing (change (pdDrawing figure)))])
+    outlined fonts
+      | not (null problems) = Left problems
+      | otherwise = Right (map (svgOf (outlinedDrawing fonts style)) chosen)
+      where
+        problems =
+          [d | hasMath, d <- mathTableDiagnostics fid style fonts]
+            <> concat
+              [ [diagnostic "G08127" Error (pdSpan figure) why | why <- unoutlined fonts parts]
+                  <> [diagnostic "G08122" Error (pdSpan figure) ("図版のラベルに、フォントにグリフのない文字があります: " <> characterText t <> "（" <> T.pack font <> "）") | (t, font) <- missingInLabels fonts parts]
+              | (_, figure) <- chosen,
+                let parts = drawingParts fonts style (pdDrawing figure)
+              ]
+
 -- | The PDF drawing operators of Emet have no SVG form (root ADR 0580).
 programSvgMessage :: Text
 programSvgMessage = "PDF の描画命令の図版は SVG に書き出せません"
+
+-- | One manuscript or one .emet reads no font, which the labels of a drawing need (root ADR 0808).
+labelSvgMessage :: Text
+labelSvgMessage = "ラベルを持つ図版は、フォントを読むために manifest.toml を指定して SVG に書き出します"
 
 -- | The places of the figures of the project drawn by PDF drawing operators.
 programFigures :: Book -> [SrcSpan]
@@ -333,14 +398,14 @@ programFigures book =
     Just Drawing.PdfProgram {} <- [Map.lookup src (bookDrawings book)]
   ]
 
-projectDrawings :: Book -> [(SrcSpan, Maybe Text, Text)]
+projectDrawings :: Book -> [ProjectDrawing]
 projectDrawings book =
-  [ (sp, label, standaloneDrawingSvg (w, h) [(Just (figAlt fig), layoutDrawing native)])
+  [ ProjectDrawing sp label (figAlt fig) native
   | Document _ blocks <- bookDocs book,
     Block sp label _ (FigureBlock fig) <- allFigures blocks,
     Just src <- [figureFileSource (figSource fig)],
     Drawing.isFigureDrawingSource src,
-    Just native@(Drawing.Drawing w h _ _) <- [Map.lookup src (bookDrawings book)]
+    Just native@Drawing.Drawing {} <- [Map.lookup src (bookDrawings book)]
   ]
 
 {- | The targets: the PDF for print, and the PDF for the screen (root ADR
@@ -869,11 +934,25 @@ its view (golem preflight, golem-cli ADR 0006).
 buildCore :: Maybe FontApproval -> Bool -> BuildOptions -> IO (BuildResult, Maybe InMemoryPdf, Maybe (SrcSpan, Sp), Maybe [Target])
 buildCore approval inMemory opts = observeSpan (optTimings opts) PhaseBuild [] (buildCoreIn approval inMemory opts)
 
+-- | The stages of the evaluation in the phases of the report (root ADR 0801).
+stageObserver :: Maybe TimingsObserver -> Maybe StageObserver
+stageObserver obs
+  | measuresStages obs = Just (StageObserver (\stage -> observeForced obs (phaseOf stage) []))
+  | otherwise = Nothing
+  where
+    phaseOf = \case
+      StageLoad -> PhaseEvaluateLoad
+      StageExtensions -> PhaseEvaluateExtensions
+      StageAssets -> PhaseEvaluateAssets
+      StageStatic -> PhaseEvaluateStatic
+      StageS0 -> PhaseEvaluateS0
+      StageS1 -> PhaseEvaluateS1
+
 -- | 'buildCore' in the span of the build that the caller measures.
 buildCoreIn :: Maybe FontApproval -> Bool -> BuildOptions -> IO (BuildResult, Maybe InMemoryPdf, Maybe (SrcSpan, Sp), Maybe [Target])
 buildCoreIn approval inMemory opts0 = do
   let obs = optTimings opts0
-  ev <- observeSpan obs PhaseEvaluate [] $ evaluateProjectWithBookChecks (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
+  ev <- observeSpan obs PhaseEvaluate [] $ evaluateProjectWithBookChecks (stageObserver obs) (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
   case ev of
     Left f -> do
       let report = finishWith Set.empty Set.empty
@@ -941,7 +1020,9 @@ buildCoreIn approval inMemory opts0 = do
       -- the files of style.toml, for the targets that use them (golem-project ADR 0004)
       missing <- missingStyleFiles (optFiles opts) (evStyle e)
       -- without code in the book, the role code is not used (golem-driver ADR 0017)
-      let fileStyle = maybe id (\b -> codeStyles (bookHasCode (docStyles e) b) (stFonts (evStyle e))) (evBook e) (evStyle e)
+      let -- what the fonts are looked for in: with a PDF, the markup of the frames too (root ADR 0809)
+          textBook = (if pdfAny then withFrameMarkup else id) <$> evBook e
+          fileStyle = maybe id (\b -> codeStyles (bookHasCode (docStyles e) b) (stFonts (evStyle e))) textBook (evStyle e)
           locals = Map.elems (localStylesOf e)
           present = (`Map.notMember` missing)
           presentFonts fr =
@@ -951,15 +1032,15 @@ buildCoreIn approval inMemory opts0 = do
                 frIpa = mfilter present (frIpa fr),
                 frUnicodeFonts = filter (present . ufFont) (frUnicodeFonts fr)
               }
-      let requiredRoles = usedRoles fileStyle locals <> maybe [] ((\(_, roles, _) -> roles) . bookFontControls) (evBook e)
+      let requiredRoles = usedRoles fileStyle locals <> maybe [] ((\(_, roles, _) -> roles) . bookFontControls) textBook
       plans <-
         fontEmbeddingPlans
           (optFiles opts)
           diagFid
           (evStyle e)
           requiredRoles
-          (maybe [] bookFontFallbacks (evBook e))
-          (\target -> maybe True (bookHasUnscopedFontText target) (evBook e))
+          (maybe [] bookFontFallbacks textBook)
+          (\target -> maybe True (bookHasUnscopedFontText target) textBook)
           (nub (mapMaybe (targetEmbedding declared . baseFor) targets))
       let styleFor = fst . planFor
           fontErrorsFor = snd . planFor
@@ -1060,9 +1141,9 @@ buildCoreIn approval inMemory opts0 = do
                 any (\t -> isPdfTarget t && null (fontErrorsFor t)) targets,
                 not (hasErrors (finish evDiags)),
                 null marksDiags,
-                let checkFit = any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || bookHasInline isDistribute book
+                let checkFit = any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || bookHasInline isDistribute (withFrameMarkup book)
                     -- the nested kagi brackets of "short" too: G08138 (root ADR 0632)
-                    checkFonts = bookHasInline isInlineFontControl book || compNestedKagiShort (stComposition (styleFor TargetPdf)),
+                    checkFonts = bookHasInline isInlineFontControl (withFrameMarkup book) || compNestedKagiShort (stComposition (styleFor TargetPdf)),
                 checkHide || checkFit || checkFonts -> do
                   let input = pdfInputOf opts e {evStyle = styleFor TargetPdf} diagFid book (evBibliography e)
                   fitDiags <- if checkFit then fitCharacterDiagnostics (optFonts opts) input else pure []
@@ -1557,7 +1638,7 @@ preflight po = do
       redlinesAfter <- if redlinesOn then readRedlines (poRoot po) else pure []
       let (redlineDs, redlineSources) = redlineChecks (ruRedlines rules) sources (findings redlinesBefore manuscripts <> changedDuring redlinesBefore redlinesAfter)
           tagged = maybe (diagnostics <> redlineDs) (\name -> map (forNamedPdf name) (diagnostics <> redlineDs)) (poTarget po)
-      pure (PreflightResult (sortDiagnostics tagged) (sources <> redlineSources) ((\(bytes, _, _) -> bytes) <$> pdf) ((\(_, view, _) -> view) <$> pdf) label skipped (ruBasedOn rules) (pdf >>= \(_, _, format) -> format))
+      pure (PreflightResult (sortDiagnostics (map plainRanges tagged)) (sources <> redlineSources) ((\(bytes, _, _) -> bytes) <$> pdf) ((\(_, view, _) -> view) <$> pdf) label skipped (ruBasedOn rules) (pdf >>= \(_, _, format) -> format))
 
 -- | A font of style.toml with its bytes, or nothing when it cannot be read (root ADR 0676).
 readFontFile :: FilePath -> T.Text -> IO (T.Text, Maybe BS.ByteString)
@@ -1862,11 +1943,14 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
   let (artBook0, artDiags0) = either (book,) (,[]) drawnBook
   tikzBookRes <-
     if (null webTargets && not markdown) || not (null artDiags0)
-      then pure (Right artBook0)
+      then pure (Right (artBook0, []))
       else tikzWebBook (optFonts opts) (pdfInputOf opts e diagFid artBook0 bib)
-  let (artBook, artDiags) = case tikzBookRes of
-        Left ds -> (artBook0, artDiags0 <> ds)
-        Right b -> (b, artDiags0)
+  let (artBook, artDiags, missingDrawn) = case tikzBookRes of
+        Left ds -> (artBook0, artDiags0 <> ds, [])
+        Right (b, found) -> (b, artDiags0, found)
+      -- the SVG images have the outlines of the characters, so that no reading system draws what a font has not (root ADR 0804)
+      pictureGlyphs = [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingInPictures missingDrawn]
+      picturesStop = hasErrors (map (adjustForProfile (optProfile opts)) pictureGlyphs)
       -- the SVG images of the pictures Golem draws, TikZ and characters
       drawnImages = Map.keysSet (Map.difference (bookImages artBook) (bookImages book))
   configs <- forM webTargets $ \t -> do
@@ -1892,7 +1976,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
           Nothing -> pure ([], [], Nothing)
           Just (hcfg, site) -> do
             let ds = siteDiagnostics site
-            if not (any isError ds) && null webDiags
+            if not (any isError ds) && null webDiags && not picturesStop
               then do
                 (written, writeDiags, pdf) <- writeSite hcfg ft (booked hcfg) site
                 pure (written, ds <> writeDiags, pdf)
@@ -1902,7 +1986,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
         TargetEpub -> observeSpan obs PhaseTarget [TTargetEpub] (web TargetEpub (writeEpubTarget root opts (eFor TargetEpub)))
         TargetText -> observeSpan obs PhaseTarget [TTargetText] (writeTextTarget root (optProfile opts == Dev) e bib ft book)
         TargetMarkdown
-          | null webDiags -> writeMarkdownTarget root opts e bib ft (withPictureDirection False webBook)
+          | null webDiags && not picturesStop -> writeMarkdownTarget root opts e bib ft (withPictureDirection False webBook)
           | otherwise -> cleanDir (root </> targetOutputDir TargetMarkdown) >> pure ([], [], Nothing)
         -- one layout for the PDF for print and the PDF for the screen (root ADR 0431)
         TargetPdf -> observeSpan obs PhaseTarget (if TargetPdfScreen `elem` targets then [TTargetPdf, TTargetPdfScreen] else [TTargetPdf]) (writePdfTarget root pdfApproval (sharedWithNamed (optMarks opts)) inMemory True (TargetPdfScreen `elem` targets) opts (eFor TargetPdf) diagFid book bib)
@@ -1913,7 +1997,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
   (results, namedResults) <- case approval of
     Nothing -> (,) <$> mapM (write Nothing) targets <*> writeNamedPdfTargets root composition inMemory opts e diagFid book bib named
     Just handshake -> do
-      let blockers = filter isError (concatMap (siteDiagnostics . snd . snd) sites <> webDiags)
+      let blockers = filter isError (concatMap (siteDiagnostics . snd . snd) sites <> webDiags) <> [d | picturesStop, d <- pictureGlyphs]
       if not (null blockers)
         then pure ([([], blockers, Nothing)], [])
         else do
@@ -1939,7 +2023,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
       otherDiags = if null webTargets then rawDiags else nub rawDiags
       namedDiags = concat [d | (_, d, _) <- namedResults]
       allResults = results <> namedResults
-  pure (concat [w | (w, _, _) <- allResults], filter (`notElem` otherDiags) webDiags <> otherDiags <> namedDiags, listToMaybe [x | (_, _, Just x) <- allResults])
+  pure (concat [w | (w, _, _) <- allResults], filter (`notElem` otherDiags) (webDiags <> pictureGlyphs) <> otherDiags <> namedDiags, listToMaybe [x | (_, _, Just x) <- allResults])
 
 {- | Sends the one plan of a build with font approval and waits for the reply
 (root ADR 0591): Right when the outputs may be written, in the stage made
@@ -2423,10 +2507,13 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
       keepPrevious = any hiddenSource (Map.elems (projectSources project)) || not (null (pageHides book))
       hiddenSource = hasConcealmentSyntax . sfText
       obs = optTimings opts
+      -- with the stages measured, a PDF is made whole in memory before it is written (root ADR 0801)
+      serialize pdfTargets bytes = when (measuresStages obs) (observeStage obs PhasePdfSerialize pdfTargets (void (Exception.evaluate bytes)))
+      writePrepared prepared path = if measuresStages obs then BS.writeFile path (pdfBytes prepared) else writePdfToFile prepared path
   r <- preparePdfOutputsTimed (optForcePrint opts) obs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
-  let fontNotice = codeFontNotice diagFid style book <> kentenRubyNotices book
+  let fontNotice = codeFontNotice diagFid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)
   case r of
     Left ds -> do
       -- with a figure colour, a figure Golem cannot read stops the PDF as a failed conversion did
@@ -2457,15 +2544,19 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                     writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) sourceStarts)
                     -- the source map of the same layout, before the PDF (root ADR 0663)
                     let bytes = pdfBytes output
-                    sourceMap <- sourceMapArtifact opts e bytes view
-                    forM_ sourceMap $ \(file, json) -> BS.writeFile (dir </> file) json
+                        mapStage = if optSourceMap opts then observeStage obs PhasePdfSourceMap [TTargetPdf] else id
+                    serialize [TTargetPdf] bytes
+                    sourceMap <- mapStage $ do
+                      made <- sourceMapArtifact opts e bytes view
+                      forM_ made $ \(file, json) -> BS.writeFile (dir </> file) json
+                      pure made
                     -- what --force-print passed, before the PDF too, so that no PDF is without it (root ADR 0798)
                     let forced = not (Set.null (optForcePrint opts))
                         recordOut = dir </> "forced-print.json"
                     when forced $
                       BL.writeFile recordOut (forcedRecord (diagnosticSources (diagFid == evStyleFile e) e) (optForcePrint opts) bytes (filter isForced notices))
                     if null plates
-                      then writePdfToFile output out
+                      then writePrepared output out
                       else do
                         BL.writeFile platesOut (printPlatesJson bytes plates)
                         BS.writeFile out bytes
@@ -2476,7 +2567,8 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                 Just prepared | screen -> observeSpan (optTimings opts) PhasePdfWrite [TTargetPdfScreen] $ do
                   cleanDir screenDir
                   createDirectoryIfMissing True screenDir
-                  writePdfToFile prepared screenOut
+                  serialize [TTargetPdfScreen] (pdfBytes prepared)
+                  writePrepared prepared screenOut
                   pure [screenOut]
                 _ -> pure []
               pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice <> [d | printed, d <- foldWarnings opts e diagFid view], Nothing)
@@ -2703,7 +2795,7 @@ prepareNamedPdfs composition opts e fid book bib group@((_, firstSetting) : _) =
           identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))
        in (setting, input {piProject = namedProject, piStyle = effectiveStyle, piInputs = piInputs input <> [identity]})
     prepared (name, setting) output =
-      PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style book <> kentenRubyNotices book) (pdfSidenoteIndents groupOpts e fid) [d | Right ((_, _, view, _), _) <- [output], d <- foldWarnings groupOpts e fid view]
+      PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)) (pdfSidenoteIndents groupOpts e fid) [d | Right ((_, _, view, _), _) <- [output], d <- foldWarnings groupOpts e fid view]
 
 -- | What the making of a named PDF reports: the errors that stopped it, or its notices and the characters without a glyph.
 namedPdfReports :: PreparedNamedPdf -> [Diagnostic]
@@ -2863,7 +2955,7 @@ pdfInputOf opts e diagFid book bib =
       legacyText = if Map.null (manifestPdfOutputs (projectManifest project)) then manifestText else manifestForPdfId manifestText
       -- style.toml without [galley], which the final layout does not read (root ADR 0662)
       inputs = legacyText : styleWithoutPlateOrder (evStyle e) (withoutGalley (evStyleText e)) : publicSources <> [optionsInput opts]
-   in PdfInput (optFiles opts) project (evStyle e) book (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e)
+   in PdfInput (optFiles opts) project (evStyle e) (withFrameMarkup book) (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e)
 
 -- | Evaluate and compose the body, without serializing or writing a PDF.
 manuscriptLines :: BuildOptions -> IO (Either (Map FileId SourceInfo, [Diagnostic]) ([Text], Integer))

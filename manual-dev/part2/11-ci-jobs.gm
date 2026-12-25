@@ -24,13 +24,14 @@ ADR の検査は、ドキュメントだけの変更こそが対象なので、�
 | [code: manual] | プルリクエストで、仕様書や [code: CONTRIBUTING.md] の変更にマニュアルが追随していること、この本の図が原稿から作られていること |
 | [code: textlint] | 文書とマニュアルの原稿が、表記の規則（一文ごとの改行、ダッシュと中黒、用語）を守っていること |
 
-[code: ci.yml] のジョブは次の九つである。
+[code: ci.yml] のおもなジョブは次のとおりである。
 
 | ジョブ | 内容 |
 | --- | --- |
 | [code: changes] | ビルドが読む文書の一覧の検査、不完全なパターンをエラーにするフラグの検査、capability の数を実行中に変えないことの検査、プラグインの ABI のバージョンの検査、diagnostic のコードの約束の検査、ビルドの要否の判定 |
 | [code: scripts-linux] | action の固定の検査と、Linux でのスクリプトのテスト |
-| [code: build] | x86-64 と aarch64 でのビルドとテスト、生成したパーサーと golem-driver の生成したモジュールの検査、二つのマニュアル、ビジュアルリグレッションテストの PDF、実行の環境を変える検査 |
+| [code: build] | x86-64 と aarch64 でのビルドとテスト、生成したパーサーと golem-driver の生成したモジュールの検査、実行の環境を変える検査 |
+| [code: build-outputs] | 二つのマニュアル、ビジュアルリグレッションテストの PDF、決定性の検査の出力、ほかのジョブが使う成果物 |
 | [code: determinism] | 二つのアーキテクチャの出力のハッシュの比較 |
 | [code: visual] | ビジュアルリグレッションテスト（PDF のページの画像と、コミットした参照の比較） |
 | [code: release-scripts] | [code: VERSION] と全パッケージのバージョンの一致、リリースのスクリプトのテスト |
@@ -95,7 +96,7 @@ tasty 1.5.4 も、capability の数がプロセッサの数より少ないと、
 - [code: scripts/manual/test.sh]：マニュアルのスクリプトのテスト。
 - [code: scripts/env-determinism/test.sh]：実行の環境を変える検査（第[ref-number determinism]章）のテスト。偽の [code: golem] で、検査が各変化を実際に当てていることを確かめる。
 - [code: scripts/test.sh]：手でだけ動くスクリプト（[code: scripts/gen-vertical-orientation.sh]、[code: scripts/fixtures/copy-fonts.sh]、[code: scripts/fixtures/fetch-public-domain.sh]）のテスト。各スクリプトは置かれたリポジトリに書き込むので、一時ディレクトリに作った偽の根に写して動かす。[code: curl] などは [code: PATH] の先頭に置いた偽物で差し替え、ネットワークを使わない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0078-tests-for-release-and-hand-run-scripts.md]（docs/adr の ADR 0078「リリースのときと手でだけ動くスクリプトにテストを書く」）]
-- [code: scripts/visual/test.sh]：ビジュアルリグレッションテストのスクリプトのテスト（第[ref-number determinism]章）。[code: uname] と [code: curl] を偽物で差し替え、ネットワークを使わずに、shem の取得が SHA-256 と版を確かめることを確かめる。偽の [code: golem] と shem で、入力の組み方と、参照との比べ方、[code: --accept] の書き方も確かめる。偽の [code: gh] で、[code: visual-pdfs] の待ち方も確かめる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md]（docs/adr の ADR 0093「ビジュアルリグレッションテストのラスタライザ shem を、版と SHA-256 を固定して配布元の release から取る」）]
+- [code: scripts/visual/test.sh]：ビジュアルリグレッションテストのスクリプトのテスト（第[ref-number determinism]章）。[code: uname] と [code: curl] を偽物で差し替え、ネットワークを使わずに、shem の取得が SHA-256 と版を確かめることを確かめる。偽の [code: golem] と shem で、入力の組み方と、参照との比べ方、[code: --accept] の書き方も確かめる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0093-fetch-shem-pinned-by-version-and-sha256.md]（docs/adr の ADR 0093「ビジュアルリグレッションテストのラスタライザ shem を、版と SHA-256 を固定して配布元の release から取る」）]
 
 テストのほかに、ワークフローのすべてのアクションがコミットの SHA と版の注釈で指定されていることを、[code: sh scripts/ci/actions-pins.sh check] で確かめる（この章の「Actions のバージョン」）。
 
@@ -104,13 +105,19 @@ tasty 1.5.4 も、capability の数がプロセッサの数より少ないと、
 [code: scripts-linux] は [code: changes] の判定を待ち、ビルドが要ると判定された場合にスクリプトをテストする。
 スクリプトのテストが失敗しても [code: build] は止まらないが、[code: ci] が両方の結果を見るので、必須の検査の結果は変わらない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0097-ci-same-path-before-build-and-env-check-runner.md]（docs/adr の ADR 0097「build のランナーの PATH をそろえ、環境を変える検査とスクリプトのテストを臨界経路から外す」）]
 
-## build
+## build と build-outputs
 
 [code: build] は、[code: ubuntu-24.04]（x86-64）と [code: ubuntu-24.04-arm]（aarch64）のランナーで実行する。
-x86-64 では同じコミットを七つのランナーでビルドし、[code: tests-driver-a]、[code: tests-driver-b]、[code: tests-rest-a]、[code: tests-rest-b] がテストを、[code: outputs] と [code: outputs-checks] が出力を作る手順を、[code: env] が実行の環境を変える検査を受け持つ。[note: [code: https://github.com/tett23/golem/blob/main/docs/adr/0045-split-x86-build-and-pull-request-cache.md]（docs/adr の ADR 0045「x86-64 の build をテストと出力の二つのランナーに分け、プルリクエストの dist-newstyle を残す」）]
-aarch64 では五つのランナーでビルドし、x86-64 と同じく [code: tests-driver-a]、[code: tests-driver-b]、[code: tests-rest-a]、[code: tests-rest-b] がテストを、[code: outputs] が出力を作る手順を受け持つ。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0140-ci-split-test-runners-and-visual-pdfs-first.md]（docs/adr の ADR 0140「build のテストを四つのランナーに分け、visual-pdfs を決定性の検査の出力より先に組む」）]
-x86-64 の出力の手順は二つに分ける。
-[code: outputs] は、ほかのジョブ（[code: visual]、[code: verapdf]、[code: wasm]、[code: editors-lsp]）が待つ成果物を作り、[code: outputs-checks] はそのほかの手順を受け持つ。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md]（docs/adr の ADR 0395「プルリクエストの CI を 5 分の予算に収める」）]
+x86-64 では、[code: tests-driver-] と [code: tests-rest-] で始まる名前のランナーがテストを、[code: env] が実行の環境を変える検査を受け持つ。[note: [code: https://github.com/tett23/golem/blob/main/docs/adr/0045-split-x86-build-and-pull-request-cache.md]（docs/adr の ADR 0045「x86-64 の build をテストと出力の二つのランナーに分け、プルリクエストの dist-newstyle を残す」）]
+aarch64 のテストのランナーも、x86-64 と同じ分け方である。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0140-ci-split-test-runners-and-visual-pdfs-first.md]（docs/adr の ADR 0140「build のテストを四つのランナーに分け、visual-pdfs を決定性の検査の出力より先に組む」）]
+
+出力を作るランナーは、別のジョブ [code: build-outputs] に分ける。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md]（root ADR 0814「成果物を作る脚を build-outputs に分け、成果物を待つだけのジョブを無くす」）]
+x86-64 の [code: outputs] は、ほかのジョブ（[code: visual]、[code: verapdf]、[code: wasm-compare]、[code: editors-lsp] など）が使う成果物を作る。
+x86-64 の [code: outputs-checks] は、そのほかの出力の手順を受け持つ。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0395-bring-the-pull-request-ci-under-five-minutes.md]（docs/adr の ADR 0395「プルリクエストの CI を 5 分の予算に収める」）]
+aarch64 の [code: outputs] は、決定性の検査の出力を作る。
+
+二つのジョブの手順は、[code: ci.yml] の YAML のアンカーで共有する。
+どの手順を走らせるかは、行列の値で決まる。
 主な手順は次のとおりである。
 
 + テストを受け持つランナーでは qpdf を、x86-64 の [code: outputs-checks] では epubcheck を、裏で入れ始める。入れ終わるのを待つのは、ビルドの直後である。
@@ -124,7 +131,7 @@ x86-64 の出力の手順は二つに分ける。
 + テストのスイートはそれぞれラッパーを通して動かし、10 分で終わらないスイートは止めて失敗にする。終わったスイートも、[code: scripts/ci/suite-limits.tsv] に書いた、アーキテクチャと実行機のクラウド（AWS か Azure）の組ごとの上限の秒を超えれば失敗にし、表にそのアーキテクチャの行のないスイートは走らせずに失敗にする。上限は、直近の [code: main] への push の 20 回の、その組の秒の中央値の 2 倍（10 秒より小さければ 10 秒）である。x86-64 の実行機には AWS と Azure の二種類があり、Azure ではスイートが遅いので、組を分ける。新しいスイートを足すときは、表に x86-64 の AWS、x86-64 の Azure、aarch64 の Azure の三行を足す。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md]（docs/adr の ADR 0292「テストのスイートごとの時間に、main の中央値から決めた上限を置く」）]手順そのものも 20 分で止める。テストには [code: GOLEM_PD_BOOKS] を付け、フィクスチャの十冊をすべてのターゲットに組む（第[ref-number fixtures]章）。[code: TASTY_NO_CREATE=true] も付け、golden のファイルが欠けていれば失敗にする（第[ref-number build-test]章）。ビルドとテストのあいだで、計画を [code: cabal build all] のものに作り直し、組んだときの計画と要素の一覧が等しいことを [code: scripts/ci/same-plan.sh] で確かめる。続けて [code: scripts/ci/test-only-deps.sh] がビルドの計画（[code: dist-newstyle/cache/plan.json]）を読み、golem-test-support に依存するのがテストのスイートだけであることと、golem-test-support が golem のパッケージに依存しないことを確かめる。
 + [code: tests-rest-a] では、[code: scripts/gen-parser.sh] でパーサーを生成し直し、コミットした生成物と差分がないことを確かめる。続けて [code: scripts/gen-embedded.sh] で golem-driver の二つのモジュールを生成し直し、同じく差分がないことを確かめる。
 + 出力を受け持つランナーと [code: env] では、二つのマニュアルのフォントをキャッシュから戻す。
-+ x86-64 の [code: outputs] では、[code: scripts/visual/build.sh] でビジュアルリグレッションテストの 24 の PDF を組み、成果物 [code: visual-pdfs] として上げる。比べるのは [code: visual] ジョブで、この成果物だけを待つので、出力の手順のうちで最初に組む。
++ x86-64 の [code: outputs] では、[code: scripts/visual/build.sh] でビジュアルリグレッションテストの 24 の PDF を組み、成果物 [code: visual-pdfs] として上げる。比べるのは [code: visual] ジョブである。
 + x86-64 の [code: outputs-checks] では、テストのサンプルのプロジェクトを EPUB にして epubcheck にかける。
 + 出力を受け持つランナーでは、[code: scripts/determinism.sh] の出力をファイルにし、成果物として上げる。このスクリプトは [code: scripts/manual/build.sh] で二つのマニュアルも組むので、diagnostic が一つでも出ればここで失敗する。
 + [code: env] では、[code: locale-gen] で日本語のロケール（UTF-8 と EUC-JP）を作り、golem-font-test でロケールを変えたシェイピングを検査する。[code: GOLEM_REQUIRE_LOCALES=1] を付け、対象のロケールが足りなければ検査を失敗させる。続いて [code: scripts/manual/fetch-fonts.sh] で二つのマニュアルのフォントを取る（キャッシュにあれば取らない）。出力を受け持つランナーでは [code: scripts/manual/build.sh] がフォントを取るが、[code: env] はマニュアルを組まないからである。続けて[code: GOLEM_REQUIRE_LOCALES=1] と [code: GOLEM_REQUIRE_FONTS=1] を付けて [code: scripts/env-determinism/check.sh] を実行する。実行の環境を変えても出力が変わらないことを確かめる（第[ref-number determinism]章）。
@@ -193,15 +200,15 @@ aarch64 も、テストと決定性の検査の出力を一つのランナーで
 環境を変える検査を [code: outputs] から [code: env] に分けたのも、同じ理由である。
 この検査は [code: outputs] のほかの手順の結果を使わず、要るのはビルドした golem、日本語のロケール、マニュアルのフォントだけである。
 [code: main] への push ではすべての入力を検査して 2 分ほどかかり、[code: outputs] の後に始まる [code: visual] をその分だけ遅らせていた。
-ビルドした golem を成果物にして [code: build] の後の別のジョブに渡すと、そのジョブは行列のすべてが終わるまで始まらない。
-行列の一つにすれば、ほかのランナーと同時に始まり、[code: PATH] がそろっていればビルドは十数秒で済む。
+ビルドした golem を成果物にして別のジョブに渡すと、そのジョブは成果物を作るジョブの行列のすべてが終わるまで始まらない。
+[code: build] の行列の一つにすれば、ほかのランナーと同時に始まり、[code: PATH] がそろっていればビルドは十数秒で済む。
 
 aarch64 のランナーで同じことをするのは、時間がかかっても省けない。
 ネイティブライブラリの結果と、それを使う組版の結果が二つのアーキテクチャで一致することが、決定性の主張の根拠そのものだからである。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0001-haskell-workspace-and-ci.md]（docs/adr の ADR 0001「Haskell のワークスペースと CI」）]
 
 ## determinism
 
-[code: determinism] は、[code: build] の二つのランナーが上げた [code: scripts/determinism.sh] の出力を取り寄せ、[code: diff] で比べる。
+[code: determinism] は、[code: build-outputs] の二つのランナーが上げた [code: scripts/determinism.sh] の出力を取り寄せ、[code: diff] で比べる。
 一行でも違えば失敗する。
 
 続けて、x86-64 の出力からマニュアルの行を除いたものを、コミットした [code: scripts/determinism/hashes.txt] と [code: scripts/ci/determinism-hashes.sh] で比べる。
@@ -235,17 +242,16 @@ aarch64 のランナーで同じことをするのは、時間がかかっても
 ## visual
 
 [code: visual] は、ビジュアルリグレッションテスト（第[ref-number determinism]章）を動かす。
-x86-64 の [code: outputs] のランナーが、ビルドの直後、ほかの成果物より先に、[code: scripts/visual/build.sh] で 24 の入力の PDF を組み、成果物 [code: visual-pdfs] として上げる。
+x86-64 の [code: outputs] のランナーが、[code: scripts/visual/build.sh] で 24 の入力の PDF を組み、成果物 [code: visual-pdfs] として上げる。
 epubcheck と [code: scripts/determinism.sh] は、別のランナー [code: outputs-checks] で走る。
 [code: scripts/visual/build.sh] は入力を一時ディレクトリに写して組み、マニュアルのフォントも自分で取るので、ほかの出力を待たない。
-[code: visual] は [code: changes] だけを待ち、[code: build] と同時に [code: ubuntu-24.04] で走り始め、次の順に進む。
+[code: visual] は [code: build-outputs] を待って [code: ubuntu-24.04] で走り始め、次の順に進む。
 
 + チェックアウトする。
 + [code: scripts/visual/fetch-shem.sh] のハッシュをキーにした [code: main] のキャッシュから、shem のアーカイブを [code: third_party/downloads] に戻す。版と SHA-256 はこのスクリプトにあるので、版を上げればキーも変わる。
 + 10 分を上限に [code: sh scripts/visual/fetch-shem.sh] を実行する。戻したアーカイブは SHA-256 を照合してから展開する。アーカイブがないか SHA-256 が合わなければ、[code: scripts/ci/fetch-url.sh] が shem の release から取り直す。取得は 3 回まで試し、試行のあいだに 10 秒と 30 秒を待つ。
 + [code: main] への push では、キャッシュになかったアーカイブを保存する。
-+ [code: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh] で、この実行に [code: visual-pdfs] が上がるのを待つ。
-+ 5 分を上限に [code: sh scripts/ci/download-artifact.sh] で、[code: visual-pdfs] を取り寄せる。
++ 5 分を上限に [code: actions/download-artifact] で、[code: visual-pdfs] を取り寄せる。
 + [code: timeout -k 10 600 sh scripts/visual/check.sh --lists ...] で、ページの画像を参照と比べる。[code: --lists] は、[code: --accept] が書くはずの参照を、報告のために別のディレクトリに書く。
 + 比べる手順が失敗したときだけ、[code: scripts/visual/report.sh] がジョブの要約と報告を書き、報告を成果物 [code: visual-diff] として上げる。
 
@@ -260,39 +266,21 @@ Golem の出力のアーキテクチャによる違いは [code: determinism] �
 CI の測定の百倍を超え、上限に届くのは shem が止まらなくなったときだけである。
 [code: check.sh] は、描き始める入力の名前を標準エラーに書く。
 PDF を並べて描くので、止まったときは、名前の出た入力のうち描き終えていないもののどれかが止まっている。
-ジョブの [code: timeout-minutes] は 75 とする。
-[code: visual-pdfs] を待つ上限の 60 分に、取得と比べる手順の時間を足したものである。
+ジョブの [code: timeout-minutes] は 40 とする。
+手順ごとの上限の和の 35 分に、5 分を足したものである。
 これとは別に、比べる手順の実時間の予算を 2 分としている。
 予算は見直しの目安で、超えてもジョブは失敗させない。
 CI でこれを超えるようになったら、入力の数か解像度を見直す。
 
 GitHub Actions の [code: needs] は、行列の一つのランナーだけを待てない。
-以前の [code: visual] は [code: needs: build] で、[code: outputs] が [code: visual-pdfs] を上げた後も、行列のほかのランナーが終わるのを待っていた。
-今は、[code: scripts/visual/wait-pdfs.sh] が既定で 30 秒ごとに、この実行の成果物 [code: visual-pdfs] を GitHub の API に問い合わせる。
-成果物がなければ、初回とその後 4 間隔ごとに生成元のジョブを調べる。
-API が利用上限を返したときは、応答の指定に従って待ち、同じ問い合わせをやり直す。
-成果物があれば終わり、[code: build (ubuntu-24.04, outputs)] のジョブが成果物を上げずに終わったか、そのジョブがなければ失敗する。
-待つのは名前で探したジョブなので、[code: build] の行列の [code: name] か [code: part] を変えると [code: visual] は失敗する。
-[code: scripts/ci/test.sh] が、待つ名前と行列から作られる名前の一致を確かめる。
-[code: release.yml] から呼ばれたときはジョブの名前の前に [code: ci / ] がつくが、[code: wait-pdfs.sh] は名前が [code: / build (ubuntu-24.04, outputs)] で終わるジョブも待つジョブとして見つける。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0165-wait-pdfs-finds-the-job-under-a-caller-prefix.md]（docs/adr の ADR 0165「wait-pdfs.sh は、呼び出し元の接頭辞のついたジョブの名前でも待つジョブを見つける」）]
-待つ上限の 60 分は、キャッシュのない [code: build] でも届く長さである。
-[code: build] が [code: visual-pdfs] を上げずに失敗すると、[code: visual] も失敗する（以前は省かれた）。
-どちらの場合も [code: ci] は失敗するので、必須の検査の結果は変わらない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0099-visual-job-waits-only-for-visual-pdfs.md]（docs/adr の ADR 0099「visual ジョブを build と同時に始め、成果物 visual-pdfs だけを待つ」）]
+[code: visual] が [code: build] を待つと、[code: outputs] が [code: visual-pdfs] を上げた後も、テストのランナーが終わるまで始まらない。
+そこで、成果物を作るランナーを [code: build-outputs] に分け、成果物を使うジョブは [code: build] でなく [code: build-outputs] を待つ。
+以前は、[code: visual] が [code: build] と同時に始まり、成果物が上がるまで GitHub の API に問い合わせていた。
+待つあいだも実行機の枠を使うので、枠が埋まると、待たれている [code: outputs] の始まりを遅らせていた。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md]（root ADR 0814「成果物を作る脚を build-outputs に分け、成果物を待つだけのジョブを無くす」）]
+同じ実行の成果物を取り寄せるジョブがそれを上げるジョブを [code: needs] に持つことは、[code: scripts/ci/test.sh] が確かめる。
 
-待ち終えた後の取り寄せには、[code: actions/download-artifact] を使わない。
-[code: wait-pdfs.sh] が成果物を見つけた 1 秒以内に、[code: actions/download-artifact] が同じ成果物を見つけられずに失敗したことがあるためである。
-代わりに [code: scripts/ci/download-artifact.sh] が、一覧の API でこの実行の [code: visual-pdfs] を問い合わせ、その zip を取り寄せる。
-zip の SHA-256 が成果物の [code: digest] と一致したときだけ展開する。
-成果物がない、[code: digest] がない、取り寄せが 404 か利用上限で失敗した、のどれかなら、5 秒おきに 12 回まで取り直す。
-SHA-256 が一致しないときと、取り寄せがほかの理由（401 や 403 など）で失敗したときは、取り直しても直らないので、すぐに失敗する。
-成果物の zip を取り寄せるには、トークンに [code: actions: read] が要る。
-[code: wasm]、[code: editors-lsp]、[code: verapdf] も、待った成果物を同じスクリプトで取り寄せる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0442-download-the-waited-artifacts-with-retries-checked-by-digest.md]（docs/adr の ADR 0442「wait-pdfs.sh で待った成果物を、digest で確かめて取り直しつきで取り寄せる」）]
-
-上げる側のジョブを再実行した実行では、前の試行の成果物が同じ名前で一覧に残る。
-一覧の API は試行の番号を返さないので、[code: download-artifact.sh] は、名前の一致する成果物のうち [code: created_at] がいちばん新しいものを選ぶ。
-いちばん新しいものが二つ以上あれば、取り寄せずに失敗する。
-選んだ成果物の id と [code: created_at] と、名前の一致した成果物の数は、標準エラーに書く。
-上げる側の再実行が成果物を上げる前に取り寄せる側が走ると、前の試行の成果物を使う。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0446-pick-the-newest-artifact-of-a-name-across-attempts.md]（docs/adr の ADR 0446「同じ名前の成果物が試行をまたいで残るときは、いちばん新しいものを取り寄せる」）]
+[code: build-outputs] のランナーが一つでも失敗すると、[code: visual] は省かれる。
+このとき [code: ci] は失敗する。
 
 [code: unreadable] は、Golem の Writer が shem の読む部分集合の外を書いたことを意味するので、参照を書き直しても通らない。
 shem を直してリリースし、固定した版を上げる（第[ref-number build-test]章）。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0095-visual-job-in-ci.md]（docs/adr の ADR 0095「ビジュアルリグレッションテストを、CI の新しいジョブ visual で動かす」）]
@@ -333,7 +321,7 @@ shem を直してリリースし、固定した版を上げる（第[ref-number 
 祖先の PDF でも、ベースと同じ画素のページなら前の画像として正しい。
 
 前の画像がないのは、次のときである。
-文書だけを変えたコミットでは [code: build] が省かれ、[code: visual-pdfs] が上がらない。
+文書だけを変えたコミットでは [code: build-outputs] が省かれ、[code: visual-pdfs] が上がらない。
 成果物は、リポジトリの設定の日数（既定は 90 日）を過ぎると消える。
 ページの SHA-256 がベースの参照と一致しないときも、そのページの前の画像は使わない。
 [code: gh] の失敗、取り寄せの失敗、20 個の祖先に成果物がないことは、報告に書くだけで、ジョブの結果を変えない。
@@ -509,7 +497,7 @@ wasmtime か sofel の版を上げるときは、このワークフローも通�
 [code: main] への push とリリースからの呼び出しは、それぞれ別の組になり、取り消されない。
 [code: main] のどのコミットも検査されるようにするためである。
 
-[code: build] は 30 分で打ち切る。
+[code: build] と [code: build-outputs] は、どちらも 30 分で打ち切る。
 CI の所要時間の記録は [code: docs/ci-timings/] に置き、[code: scripts/ci/timings.sh] で作る。
 CI の所要時間は、版によらず常に 5 分以内を保つ。
 測るのは、プルリクエストの [code: ci.yml] の成功した実行のうち [code: build] を省かなかった直近 20 回の時間の中央値で、ランナーの順番待ちは含めない。

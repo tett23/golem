@@ -1,0 +1,16 @@
+\begin{semilogyaxis}[axis lines=left, scale only axis, width=12.54cm, height=6.08cm, xmin=3.8, xmax=10.4, ymin=1e-8, ymax=1e24, xlabel={エネルギー（MeV）}, ylabel={半減期（秒）}]
+\addplot[color=ai, thick, mark=*] coordinates {(6.115,186) (6.906,0.144) (7.834,0.000163) (8.954,2.94e-07)};
+\node[above] at (6.115,186) {Po};
+\addplot[color=ai, thick, mark=*] coordinates {(5.59,3.3e+05) (6.385,1.43e+03) (6.405,55.6) (7.262,0.0338) (8.198,2.9e-05) (9.208,2.59e-07)};
+\node[above] at (5.59,3.3e+05) {Rn};
+\addplot[color=ai, thick, mark=*] coordinates {(4.871,5.05e+10) (5.789,3.14e+05) (6.678,33.6) (7.273,2.44) (7.594,0.0181) (8.54,2.59e-05) (9.526,1.72e-07)};
+\node[above] at (4.871,5.05e+10) {Ra};
+\addplot[color=ai, thick, mark=*] coordinates {(4.082,4.42e+17) (4.77,2.38e+12) (5.52,6.04e+07) (6.453,1.84e+03) (7.299,1.04) (7.827,0.087) (7.958,0.0317) (8.069,0.016) (8.072,0.0263) (8.133,0.00224) (8.202,0.0024) (8.973,1.02e-05) (9.849,1.22e-07)};
+\node[above] at (4.082,4.42e+17) {Th};
+\addplot[color=ai, thick, mark=*] coordinates {(4.27,1.41e+17) (4.573,7.39e+14) (4.858,7.75e+12) (5.414,2.17e+09) (5.992,1.75e+06) (6.8,546) (7.701,0.269) (8.531,0.0069) (8.628,0.000396) (8.775,0.000354) (9.481,4.7e-06)};
+\node[above] at (4.27,1.41e+17) {U};
+\addplot[color=ai, thick, mark=*] coordinates {(4.666,2.57e+15) (4.984,1.18e+13) (5.256,2.07e+11) (5.593,2.77e+09) (5.867,9.02e+07) (7.178,105) (7.94,2.1)};
+\node[above] at (4.666,2.57e+15) {Pu};
+\addplot[color=ai, thick, mark=*] coordinates {(6.129,4.13e+08) (6.217,8.35e+07) (6.361,2.88e+07) (6.862,1.28e+05) (7.329,1.17e+03) (7.517,209) (7.711,40.3)};
+\node[above] at (6.129,4.13e+08) {Cf};
+\end{semilogyaxis}

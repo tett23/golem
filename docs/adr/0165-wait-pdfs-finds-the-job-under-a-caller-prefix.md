@@ -1,6 +1,6 @@
 # ADR 0165: wait-pdfs.sh は、呼び出し元の接頭辞のついたジョブの名前でも待つジョブを見つける
 
-Status: accepted
+Status: superseded [{"part":"`wait-pdfs.sh` のジョブの探し方","by":["docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md"],"kind":"replace"}]
 
 ## 文脈
 

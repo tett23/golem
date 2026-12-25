@@ -21,7 +21,7 @@ c <- forceComposed (composeUnit fe widths (lineWidths !!) (fst . (lineCuts !!)) 
 EXPECTED
 diff -u "$tmp/expected-fresh" "$tmp/fresh"
 awk '
-  /^buildFlowCached cacheDir globalKey inp geom fonts images prev assumed = do$/ { body = 1 }
+  /^buildFlowCached stages cacheDir globalKey inp geom fonts images prev assumed = do$/ { body = 1 }
   body && /^      reusedBeside i = do$/ { capture = 1 }
   capture && /^      mapper ::/ { exit }
   capture { sub(/--.*/, ""); print }

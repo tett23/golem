@@ -468,7 +468,7 @@ diagnosticsFor ws =
             pdfDiags =
               [d | isJust (tgPdf declared) || isJust (tgPdfScreen declared), d <- pdfStaticDiagnostics e]
                 <> [d | isJust (tgPdf declared), d <- evPdfaIntentDiagnostics e]
-            all' = publishable (manifestSilencedNotices m) (manifestSilencedInfo m) (map (adjustForProfile Dev) (evDiagnostics e <> lintDiags <> licenseDiags <> pdfDiags))
+            all' = publishable (manifestSilencedNotices m) (manifestSilencedInfo m) (map (plainRanges . adjustForProfile Dev) (evDiagnostics e <> lintDiags <> licenseDiags <> pdfDiags))
             -- a file read for @table or @listing is where its diagnostics point too (golem-eval ADR 0004)
             pathOf fid = lookupPath fid ft <|> (siPath <$> Map.lookup fid (evAssetSources e)) <|> (if fid == evStyleFile e then Just "style.toml" else Nothing)
             byFile = Map.fromListWith (flip (<>)) [(fromMaybe "manifest.toml" (pathOf (spanFile (diagSpan d))), [d]) | d <- all']

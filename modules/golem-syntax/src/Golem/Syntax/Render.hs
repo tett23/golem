@@ -7,12 +7,14 @@ module Golem.Syntax.Render
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Char (ord)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Syntax.Diagnostic
 import Golem.Syntax.Position
 import Golem.Syntax.Span
@@ -24,6 +26,8 @@ data SourceInfo = SourceInfo
   { siPath :: !FilePath,
     siLines :: !LineIndex
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 severityText :: Severity -> Text
 severityText Error = "error"

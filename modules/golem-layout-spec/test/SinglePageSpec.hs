@@ -57,7 +57,7 @@ tests =
             let r = typeAreaFor g 1
                 middle = rectX r + Sp (unSp (rectW r) `div` 2)
             case Map.lookup "default" (pgMasters g) of
-              Just (MasterGeometry (Just (_, _, ho, he)) (Just (_, fo, fe)) _ _) -> do
+              Just (MasterGeometry (Just (_, _, Just (ho, he))) (Just (_, Just (fo, fe))) _ _) -> do
                 ho @?= he
                 fo @?= fe
                 ho @?= fo
@@ -68,10 +68,10 @@ tests =
           withGeom (src "horizontal" "left" "\"A4\"" ("[masters.default]\nfolio = { position = \"" <> vertical <> "-" <> side <> "\", format = \"{n}\" }\n")) $ \g -> do
             let r = typeAreaFor g 1
             case Map.lookup "default" (pgMasters g) >>= mgFolio of
-              Just (_, a, b) -> do
+              Just (_, Just (a, b)) -> do
                 a @?= b
                 (anX a, anAlign a) @?= if side == "left" then (rectX r, AlignStart) else (rectX r + rectW r, AlignEnd)
-              Nothing -> assertFailure "no folio anchor",
+              _ -> assertFailure "no folio anchor",
       testCase "root ADR 0400 I3: exact trim boundary is allowed" $
         withGeom (src "horizontal" "left" "{ width = \"130pt\", height = \"174pt\" }" "") $
           \g -> rectY (typeAreaFor g 1) @?= 0,

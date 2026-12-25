@@ -1076,7 +1076,8 @@ of the keys of the rectangle (G03286), a path with a subpath that is not
 closed (G03287), and a name in the frames of a master page that
 [frames] does not have (G03289). x-from inside and outside of the
 single-page mode (G03288) is in 'singlePageChecks'. A frame with both text
-and image is G03315 at its image (root ADR 0527).
+and image is G03315 at its image (root ADR 0527), and one with markup and
+either of the two G03436 at its markup (root ADR 0809).
 -}
 frameChecks :: Style -> [(Text, Text, [Scope], Text)]
 frameChecks s =
@@ -1102,6 +1103,11 @@ frameChecks s =
        | (n, f) <- Map.toList (stFrames s),
          isJust (frText f),
          isJust (frImage f)
+       ]
+    <> [ ("G03436", "", styleKeys ["frames", n, "markup"], "フレーム " <> n <> " は markup と " <> other <> " の両方を持っています。中身はどれか一つです")
+       | (n, f) <- Map.toList (stFrames s),
+         isJust (frMarkup f),
+         (other, True) <- take 1 (filter snd [("text", isJust (frText f)), ("image", isJust (frImage f))])
        ]
 
 -- | G03399: a set of columns of [column-sets] without columns, at its table (root ADR 0717).
@@ -1201,8 +1207,8 @@ masterChecks s =
 {- | What is wrong with a frame as the master frame of a page (root ADR
 0530), each with its code and a reason: a frame that is not a rectangle
 (G03320), one whose measure is not that of the type area, the columns and
-their gaps of [page.grid] (G03321), one with text or an image (G03322,
-root ADR 0527), and one
+their gaps of [page.grid] (G03321), one with text, markup or an image (G03322,
+root ADR 0527, root ADR 0809), and one
 shorter across the lines than the font size of [page.grid] (G03323). The
 lengths are in the size of the paragraph style of the frame, as the
 frame is drawn. A frame [frames] does not have, or of a shape that is
@@ -1218,7 +1224,7 @@ masterFrameProblems s name = case Map.lookup name (stFrames s) of
     Just (FramePath _) -> [("G03320", "矩形のフレームではありません。マスターフレームには x、y、width、height で矩形を書きます")] <> textProblem f
     Just (FrameRect _ _ w h) -> lengthProblems f w h <> textProblem f
   where
-    textProblem f = [("G03322", "マスターフレームには本文だけを流すので、text も image も書けません") | isJust (frText f) || isJust (frImage f)]
+    textProblem f = [("G03322", "マスターフレームには本文だけを流すので、text も markup も image も書けません") | isJust (frText f) || isJust (frMarkup f) || isJust (frImage f)]
     lengthProblems f w h = case (stPage s, stPage s >>= pageGrid) of
       (Just page, Just g@Grid {gridFontSize = Abs fs})
         | fs > 0 ->
@@ -1459,7 +1465,7 @@ singlePageChecks s
         <> [("G03144", "", styleKeys ["hidden-folio", "enabled"], "左右固定モードでは隠しノンブルを有効にできません") | hfEnabled (stHiddenFolio s)]
         <> [ ("G03018", "", styleKeys ["masters", name, kind, "position"], "左右固定モードでは柱とノンブルの inside と outside を使えません。left、right、center を使います（masters." <> name <> "." <> kind <> ".position）")
            | (name, md) <- Map.toList (stMasterDefs s),
-             (kind, Just pos) <- [("running-head", rhPosition <$> mdRunningHead md), ("folio", fst <$> mdFolio md)],
+             (kind, Just (PlaceAt pos)) <- [("running-head", rhPosition <$> mdRunningHead md), ("folio", fst <$> mdFolio md)],
              any (`T.isSuffixOf` pos) ["-inside", "-outside"]
            ]
         -- the x of a text frame from the spine or the fore-edge (root ADR 0438)

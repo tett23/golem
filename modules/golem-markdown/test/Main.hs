@@ -83,6 +83,7 @@ bookOf files =
         Book
           { bookDocs = docs,
             bookHeadings = Map.empty,
+            bookAnchors = Map.empty,
             bookFigures = Map.empty,
             bookListings = Map.empty,
             bookTables = Map.empty,
@@ -92,6 +93,7 @@ bookOf files =
             bookBibliographies = [],
             bookBibliographyEntries = Map.empty,
             bookBibliographyMarkup = [],
+            bookFrameMarkup = Map.empty,
             bookBibliographyLabels = Map.empty,
             bookBibliographyHangingIndent = Nothing,
             bookCitationPieces = Map.empty,
