@@ -1,6 +1,6 @@
 # ADR 0810: 同じ位置のノードを順番で区別し、番号と目次の取り違えをなくす
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

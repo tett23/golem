@@ -1,6 +1,6 @@
 # ADR 0805: TikZ の字を、本文の文字スタイルと行分割で組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

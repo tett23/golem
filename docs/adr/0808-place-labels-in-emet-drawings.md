@@ -1,6 +1,6 @@
 # ADR 0808: Emet の図版に、字を置くラベルを足す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

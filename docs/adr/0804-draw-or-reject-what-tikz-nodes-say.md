@@ -1,6 +1,6 @@
 # ADR 0804: TikZ の字の指定を、図に描くかエラーにする
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
