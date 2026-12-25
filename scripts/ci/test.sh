@@ -2637,7 +2637,8 @@ if [ -n "$SAVES" ] && ! printf '%s\n' "$SAVES" | grep -vF "github.ref == 'refs/h
 fi
 # each job that fetches restores the archives of its own key, without
 # restore-keys, and saves them on main
-for jk in "ci.yml cache-dist downloads-build-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}" \
+for jk in "ci.yml cache-dist downloads-build-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/fetch-wasmtime.sh') }}" \
+  "ci.yml native-deps downloads-native-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}" \
   "release.yml build downloads-release-build-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh', 'scripts/release/fetch-gmp.sh') }}" \
   "ci.yml format downloads-format-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/ci/fetch-hlint.sh') }}" \
   "ci.yml visual downloads-visual-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('scripts/visual/fetch-shem.sh') }}" \
@@ -2671,7 +2672,7 @@ if [ -z "$NO_EMET" ]; then ok; else
   printf '%s\n' "$NO_EMET" | sed 's/^/  /'
   ng "workflows: a job that runs fetch-sofel.sh runs fetch-emet.sh (root ADR 0659)"
 fi
-OLD_KEYS=$(grep -nE "^ +(key|restore-keys): (dist|dist-wasm|downloads-build)-.*'scripts/fetch-sofel\.sh'\)" "$WORKFLOWS"/*.yml)
+OLD_KEYS=$(grep -nE "^ +(key|restore-keys): (dist|dist-wasm|downloads-native)-.*'scripts/fetch-sofel\.sh'\)" "$WORKFLOWS"/*.yml)
 if [ -z "$OLD_KEYS" ]; then ok; else
   printf '%s\n' "$OLD_KEYS" | sed 's/^/  /'
   ng "workflows: the keys of dist-newstyle, dist-wasm and the archives name fetch-emet.sh (root ADR 0659)"
@@ -5888,7 +5889,7 @@ wasm: changes'
 CP_CURRENT_NEEDS=$(
   {
     printf '%s\n' "$CP_NEEDS" | sed \
-      -e '/^build:/s/$/ native-deps/' \
+      -e '/^build:/s/$/ native-deps/' -e '/^cache-dist:/s/$/ native-deps/' \
       -e '/^ci:/s/$/ native-deps parser-fmt-manuscripts parser-fmt-proofs sample-papers line-breaking-proof manuscript-conversion-proof emet/' \
       -e '/^scripts-linux:/s/$/ changes/' -e '/^editors:/s/$/ changes/' \
       -e '/^ci:/s/$/ build-outputs wasm-compare/' -e 's/^determinism: build$/determinism: changes build-outputs/' \
@@ -8597,6 +8598,9 @@ if [ -f "$HERE/native-deps.sh" ]; then
   printf 'lic\n' >"$R749_ND/src/third_party/emet/x86_64-unknown-linux-gnu/LICENSE"
   printf 'mlic\n' >"$R749_ND/src/third_party/emet/x86_64-unknown-linux-gnu/mimoid-LICENSE"
   printf 'v1\n' >"$R749_ND/src/third_party/emet/x86_64-unknown-linux-gnu/VERSION"
+  # pack takes sofel too (root ADR 0815 I1)
+  mkdir -p "$R749_ND/src/third_party/sofel/x86_64-unknown-linux-gnu"
+  printf 'v1\n' >"$R749_ND/src/third_party/sofel/x86_64-unknown-linux-gnu/VERSION"
   run env GOLEM_ROOT="$R749_ND/src" sh "$HERE/native-deps.sh" pack "$R749_ND/art" x86_64-unknown-linux-gnu
   expect "root ADR 0749 I2: native-deps pack creates SHA256SUMS artifact" 0
   run env GOLEM_ROOT="$R749_ND/dst" sh "$HERE/native-deps.sh" unpack "$R749_ND/art"
@@ -9003,6 +9007,7 @@ if [ -n "$R766_MLP" ] &&
   printf '%s\n' "$R766_MLP" | grep -qF 'persist-credentials: false' &&
   printf '%s\n' "$R766_MLP" | grep -qF 'scripts/fetch-emet.sh' &&
   printf '%s\n' "$R766_MLP" | grep -qF 'downloads-build-' &&
+  printf '%s\n' "$R766_MLP" | grep -qF 'downloads-native-' &&
   printf '%s\n' "$R766_MLP" | grep -qF 'scripts/fetch-wasmtime.sh' &&
   printf '%s\n' "$R766_MLP" | grep -qF 'scripts/fetch-sofel.sh' &&
   printf '%s\n' "$R766_MLP" | grep -qF 'cabal build exe:golem' &&
@@ -9415,7 +9420,7 @@ run r814_i3 "$CI_YML"
 expect "root ADR 0814 I3: a job that downloads an artifact of its run needs the job that uploads it" 0
 # the jobs and the artifacts that I3 reads, so that it does not hold for
 # want of any
-if [ "$(LC_ALL=C sort "$R814/down" | tr '\n' ';')" = "build native-deps-ubuntu-24.04;build native-deps-ubuntu-24.04-arm;build-outputs native-deps-ubuntu-24.04;build-outputs native-deps-ubuntu-24.04-arm;determinism determinism-*;editors-lsp golem-linux-x86_64;parser-fmt-manuscripts golem-linux-x86_64;sample-papers golem-linux-x86_64;verapdf conformance-pdfs;visual visual-pdfs;wasm-compare golem-wasm;wasm-compare wasm-native-list;" ]; then ok; else
+if [ "$(LC_ALL=C sort "$R814/down" | tr '\n' ';')" = "build native-deps-ubuntu-24.04;build native-deps-ubuntu-24.04-arm;build-outputs native-deps-ubuntu-24.04;build-outputs native-deps-ubuntu-24.04-arm;cache-dist native-deps-*;determinism determinism-*;editors-lsp golem-linux-x86_64;parser-fmt-manuscripts golem-linux-x86_64;sample-papers golem-linux-x86_64;verapdf conformance-pdfs;visual visual-pdfs;wasm-compare golem-wasm;wasm-compare wasm-native-list;" ]; then ok; else
   ng "root ADR 0814 I3: the artifacts that the jobs download"
   sed 's/^/  /' "$R814/down"
 fi
@@ -9500,6 +9505,145 @@ run gate
 expect "root ADR 0814 I6: build-outputs and wasm-compare may be skipped on a docs-only change" 0
 : >"$WORK/in"
 
+: >"$WORK/out"; : >"$WORK/err"
+
+# ---------------------------------------------------------------- root ADR 0815
+# native-deps builds emet and sofel once for each architecture, for build,
+# build-outputs and cache-dist, and keeps their archives in its own cache.
+
+R815=$WORK/r815
+R815_T=x86_64-unknown-linux-gnu
+mkdir -p "$R815/src/third_party"
+for r815_kind in emet sofel; do
+  mkdir -p "$R815/src/third_party/$r815_kind/$R815_T/include" "$R815/src/third_party/$r815_kind/$R815_T/lib"
+  printf 'v1\n' >"$R815/src/third_party/$r815_kind/$R815_T/VERSION"
+  printf 'header\n' >"$R815/src/third_party/$r815_kind/$R815_T/include/$r815_kind.h"
+  printf 'libdata\n' >"$R815/src/third_party/$r815_kind/$R815_T/lib/lib$r815_kind.a"
+done
+run env GOLEM_ROOT="$R815/src" sh "$HERE/native-deps.sh" pack "$R815/art" "$R815_T"
+expect "root ADR 0815 I1: pack takes emet and sofel" 0
+if [ -f "$R815/art/SHA256SUMS" ] &&
+  [ "$(sed 's/^[0-9a-f]*  //' "$R815/art/SHA256SUMS")" = "$(cd "$R815/art" && find . -type f ! -name SHA256SUMS | sed 's|^\./||' | LC_ALL=C sort)" ] &&
+  [ "$(wc -l <"$R815/art/SHA256SUMS" | tr -d ' ')" = 6 ] &&
+  grep -q "  sofel/$R815_T/lib/libsofel.a\$" "$R815/art/SHA256SUMS" && grep -q "  emet/$R815_T/lib/libemet.a\$" "$R815/art/SHA256SUMS"; then ok; else
+  ng "root ADR 0815 I1: SHA256SUMS lists every file of emet and of sofel"
+fi
+for r815_kind in emet sofel; do
+  rm -rf "$R815/lack"
+  cp -R "$R815/src" "$R815/lack"
+  rm -r "$R815/lack/third_party/$r815_kind"
+  run env GOLEM_ROOT="$R815/lack" sh "$HERE/native-deps.sh" pack "$R815/lack-art" "$R815_T"
+  if [ "$CODE" = 1 ] && grep -q "missing .*/$r815_kind/" "$WORK/err"; then ok; else ng "root ADR 0815 I1: pack fails without $r815_kind"; fi
+done
+# r815_i1 WORKFLOW: every runner of native-deps builds both and packs them
+r815_i1() {
+  job_of "$1" native-deps >"$R815/job"
+  if grep -Eq 'with[_-]sofel|WITH_SOFEL' "$R815/job"; then echo "native-deps chooses the runners that build sofel" >&2; return 1; fi
+  for r815_f in fetch-sofel fetch-emet; do
+    awk -v s="run: sh scripts/$r815_f.sh" '
+      function flush() { if (found && !cond) good = 1; found = cond = 0 }
+      /^      - / { flush() } /^(      - |        )if: / { cond = 1 }
+      { l = $0; sub(/^ *(- )?/, "", l); if (l == s) found = 1 }
+      END { flush(); exit !good }' "$R815/job" || { echo "native-deps does not run $r815_f.sh on every runner" >&2; return 1; }
+  done
+}
+run r815_i1 "$CI_YML"
+expect "root ADR 0815 I1: both runners of native-deps build emet and sofel" 0
+awk '/^  native-deps:$/ { on = 1 } on && /fetch-sofel\.sh$/ { print "        if: matrix.with_sofel"; on = 0 } { print }' "$CI_YML" >"$R815/i1.yml"
+run r815_i1 "$R815/i1.yml"
+if [ "$CODE" = 1 ]; then ok; else ng "root ADR 0815 I1: a runner of native-deps without sofel is found"; fi
+
+# r815_i2 WORKFLOW: a job that runs fetch-sofel.sh or fetch-emet.sh for the
+# native target is native-deps, or emet, which tests the fetch, or needs
+# native-deps and unpacks its artifact before; the jobs are left in
+# $R815/users
+r815_i2() {
+  : >"$R815/users"
+  r815_code=0
+  for r815_job in $(ci_jobs "$1"); do
+    r814_steps "$1" "$r815_job" >"$R815/steps"
+    r815_fetch=$(grep -nE 'scripts/fetch-(sofel|emet)\.sh( |$)' "$R815/steps" | grep -v -e '--wasm' | head -1 | cut -d: -f1)
+    [ -n "$r815_fetch" ] || continue
+    echo "$r815_job" >>"$R815/users"
+    case "$r815_job" in native-deps | emet) continue ;; esac
+    case " $(r814_attr "$1" "$r815_job" needs | tr -d '[],') " in
+      *" native-deps "*) ;;
+      *) echo "$r815_job builds emet or sofel without needing native-deps" >&2; r815_code=1 ;;
+    esac
+    r815_unpack=$(grep -n 'scripts/ci/native-deps\.sh unpack' "$R815/steps" | head -1 | cut -d: -f1)
+    [ -n "$r815_unpack" ] && [ "$r815_unpack" -lt "$r815_fetch" ] || { echo "$r815_job runs a fetch before native-deps.sh unpack" >&2; r815_code=1; }
+  done
+  return "$r815_code"
+}
+run r815_i2 "$CI_YML"
+expect "root ADR 0815 I2: the jobs that use emet and sofel take them from native-deps" 0
+if [ "$(LC_ALL=C sort "$R815/users" | tr '\n' ' ')" = "build build-outputs cache-dist native-deps " ]; then ok; else ng "root ADR 0815 I2: the jobs that run fetch-sofel.sh or fetch-emet.sh"; sed 's/^/  /' "$R815/users"; fi
+awk '/^  cache-dist:$/ { on = 1 } on && /^    needs:/ { print "    needs: changes"; on = 0; next } { print }' "$CI_YML" >"$R815/i2.yml"
+run r815_i2 "$R815/i2.yml"
+if [ "$CODE" = 1 ] && grep -qx 'cache-dist builds emet or sofel without needing native-deps' "$WORK/err"; then ok; else ng "root ADR 0815 I2: cache-dist that does not need native-deps is found"; fi
+awk '/^  cache-dist:$/ { on = 1 } on && /name: Restore the archives|id: downloads$/ { print "      - run: sh scripts/fetch-sofel.sh"; on = 0 } { print }' "$CI_YML" >"$R815/i2.yml"
+run r815_i2 "$R815/i2.yml"
+if [ "$CODE" = 1 ] && [ "$(cat "$WORK/err")" = 'cache-dist runs a fetch before native-deps.sh unpack' ]; then ok; else ng "root ADR 0815 I2: cache-dist that runs fetch-sofel.sh before the unpack is found"; fi
+
+# I3: one byte of sofel changed
+if [ -f "$R815/art/sofel/$R815_T/lib/libsofel.a" ]; then
+  printf 'libdatb\n' >"$R815/art/sofel/$R815_T/lib/libsofel.a"
+fi
+mkdir -p "$R815/dst"
+run env GOLEM_ROOT="$R815/dst" sh "$HERE/native-deps.sh" unpack "$R815/art"
+if [ "$CODE" = 1 ] && grep -q "SHA-256 mismatch for sofel/$R815_T/lib/libsofel.a" "$WORK/err" && [ ! -e "$R815/dst/third_party" ]; then ok; else
+  ng "root ADR 0815 I3: an artifact with a changed sofel is not unpacked"
+fi
+
+# r815_cache WORKFLOW JOB: "restore KEY" and "save KEY IF" of each step of
+# the job that restores or saves third_party/downloads
+r815_cache() {
+  r814_steps "$1" "$2" | awk '
+    function flush() { if (kind != "" && dl) print kind, key (kind == "save" ? " " cond : ""); kind = key = cond = ""; dl = 0 }
+    /^      - / { flush() }
+    /uses: actions\/cache\/restore@/ { kind = "restore" }
+    /uses: actions\/cache\/save@/ { kind = "save" }
+    /uses: actions\/cache@/ { kind = "both" }
+    /^          path: third_party\/downloads$/ { dl = 1 }
+    /^          key: / { key = $0; sub(/^ *key: /, "", key) }
+    /^(      - |        )if: / { cond = $0; sub(/^.{8}if: /, "", cond) }
+    END { flush() }'
+}
+R815_ENV='${{ runner.os }}-${{ runner.arch }}'
+R815_NATIVE="downloads-native-$R815_ENV-\${{ hashFiles('scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}"
+R815_BUILD="downloads-build-$R815_ENV-\${{ hashFiles('scripts/fetch-wasmtime.sh') }}"
+R815_SAVE="save \${{ steps.downloads.outputs.cache-primary-key }} github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.downloads.outputs.cache-hit != 'true'"
+# r815_i4 WORKFLOW: native-deps alone restores downloads-native-, by the
+# hash of the two scripts, and saves it on a push to main that missed
+r815_i4() {
+  [ "$(r815_cache "$1" native-deps)" = "restore $R815_NATIVE
+$R815_SAVE" ] || { echo "the cache of native-deps" >&2; return 1; }
+  for r815_job in $(ci_jobs "$1"); do
+    [ "$r815_job" != native-deps ] || continue
+    if r814_steps "$1" "$r815_job" | grep -q 'downloads-native-'; then echo "$r815_job uses the cache of native-deps" >&2; return 1; fi
+  done
+}
+run r815_i4 "$CI_YML"
+expect "root ADR 0815 I4: native-deps alone restores and saves the archives of emet and sofel" 0
+awk '/^  native-deps:$/ { on = 1 } on && /^        if: github\.event_name/ { print "        if: steps.downloads.outputs.cache-hit != \047true\047"; on = 0; next } { print }' "$CI_YML" >"$R815/i4.yml"
+run r815_i4 "$R815/i4.yml"
+if [ "$CODE" = 1 ] && ! cmp -s "$CI_YML" "$R815/i4.yml"; then ok; else ng "root ADR 0815 I4: a save of the archives on a pull request is found"; fi
+
+# I5: the archives of build are those of wasmtime alone
+for r815_job in build build-outputs; do
+  if [ "$(r815_cache "$CI_YML" "$r815_job")" = "restore $R815_BUILD" ]; then ok; else ng "root ADR 0815 I5: $r815_job restores the archives by the hash of fetch-wasmtime.sh"; fi
+done
+if [ "$(r815_cache "$CI_YML" cache-dist)" = "restore $R815_BUILD
+$R815_SAVE" ]; then ok; else ng "root ADR 0815 I5: cache-dist restores and saves the archives by the hash of fetch-wasmtime.sh"; fi
+if [ -z "$(sed -n 's/^ *key: \(downloads-build-\)/\1/p' "$WORKFLOWS"/*.yml | grep -vxF "$R815_BUILD")" ] &&
+  [ -z "$(sed -n 's/^ *key: \(downloads-native-\)/\1/p' "$WORKFLOWS"/*.yml | grep -vxF "$R815_NATIVE")" ]; then ok; else
+  ng "root ADR 0815 I4, I5: every workflow names the two caches by the same keys"
+fi
+# the jobs that fetch all three restore both caches in the same place
+for r815_at in "budget.yml measure-long-paragraph" "debug-rts-nightly.yml suites"; do
+  if [ "$(r815_cache "$WORKFLOWS/${r815_at% *}" "${r815_at#* }")" = "restore $R815_BUILD
+restore $R815_NATIVE" ]; then ok; else ng "root ADR 0815: $r815_at restores the archives of wasmtime and those of emet and sofel"; fi
+done
 : >"$WORK/out"; : >"$WORK/err"
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
