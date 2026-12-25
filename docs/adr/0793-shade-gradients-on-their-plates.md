@@ -1,6 +1,6 @@
 # ADR 0793: グラデーションを、停止点のスウォッチの版で描く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
