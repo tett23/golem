@@ -50,7 +50,7 @@ mathFontOf fonts role = do
         Just m -> let (x0, y0, x1, y1) = gmBBox m in (em (gmAdvance m), (em x0, em y0, em x1, em y1))
         Nothing -> (0, (0, 0, 0, 0))
       textGlyphs t =
-        [ (shFace s, shGlyph s, shAdvance s, fromMaybe (0, 0, 0, 0) (lfInkBox fonts (shFace s) (shGlyph s)))
+        [ (shFace s, shGlyph s, shText s, shAdvance s, fromMaybe (0, 0, 0, 0) (lfInkBox fonts (shFace s) (shGlyph s)))
         | s <- lfShape fonts (Shaping role False [] False) t
         ]
   pure
@@ -132,9 +132,9 @@ mathBoxSourceText = \case
 -- | The laid-out box of an inline math piece or display row.
 inlineMathBoxOf :: MathFont -> MathBox -> Box
 inlineMathBoxOf f = \case
-  MathBoxPhantom x -> Box (sum [a | (_, _, a, _) <- mfText f x]) 0 0 0 [] Nothing False
+  MathBoxPhantom x -> Box (sum [a | (_, _, _, a, _) <- mfText f x]) 0 0 0 [] Nothing False
   MathBoxNumber w n ->
-    let width = sum [a | (_, _, a, _) <- mfText f w]
+    let width = sum [a | (_, _, _, a, _) <- mfText f w]
         b = layoutInline f [NText n]
      in b {bW = width, bItems = moved (width - bW b) 0 (bItems b)}
   MathBoxPiece i expr ->

@@ -8,7 +8,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
 import Golem.Preflight.View (PageView (..), View (..))
-import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..))
+import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Fact (..), Severity (..), SrcSpan (..))
 import Support
 import System.Directory (copyFile, createDirectoryIfMissing, doesFileExist, listDirectory)
 import System.FilePath ((</>))
@@ -162,7 +162,24 @@ tikzTests =
           assertBool ("expected G08811 in " <> show codes) (DiagnosticCode "G08811" `elem` codes)
           assertBool ("expected G08815 in " <> show codes) (DiagnosticCode "G08815" `elem` codes)
           pdfExists <- doesFileExist (dir </> "build/pdf/book.pdf")
-          assertBool "PDF should not be published on error" (not pdfExists)
+          assertBool "PDF should not be published on error" (not pdfExists),
+      testCase "root ADR 0639: an error of a formula in a node is the error of a formula, where it is written, once in a loop"
+        $ withTikzBook
+          []
+          (T.unlines ["# 誤り", "", "@math", "```tikz alt=\"誤り\"", "\\node {$x$ $\\nosuch$};", "\\foreach \\x in {1,2} { \\node at (\\x,0) {$\\color$}; \\node at (\\x,1) {$\\other_\\x$}; }", "```", "", "[math alt=\"図\": \\tikz \\node {$\\nosuch$};]"])
+        $ \dir -> do
+          r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
+          source <- BS.readFile (dir </> "ch01.gm")
+          let at (SrcSpan _ s e) = TE.decodeUtf8 (BS.take (e - s) (BS.drop s source))
+          [(diagCode d, at (diagSpan d)) | d <- brDiagnostics r, diagSeverity d == Error]
+            @?= [(DiagnosticCode "G02802", "\\node {$x$ $\\nosuch$};"), (DiagnosticCode "G02802", "\\nosuch"), (DiagnosticCode "G02802", "\\nosuch"), (DiagnosticCode "G02803", "\\color")],
+      testCase "docs/adr/0081: a character of a picture without a glyph is G08100 with that character"
+        $ withTikzBook
+          []
+          (T.unlines ["# 欠けた字", "", "@math", "```tikz alt=\"欠けた字\"", "\\node {a⁻ $\\text{b₍}$};", "```", "", "[math: \\text{c₎}]"])
+        $ \dir -> do
+          r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
+          [f | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08100", ("code-point", FactText f) <- diagFacts d] @?= ["U+207B", "U+208D", "U+208E"]
     ]
 
 findPdf :: Text -> [FilePath] -> IO FilePath

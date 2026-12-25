@@ -114,7 +114,7 @@ import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathF
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextForCluster, toUnicodeOf)
-import Golem.Typeset.Tikz (tikzFigureMarks)
+import Golem.Typeset.Tikz (mathGlyphs, tikzFigureMarks)
 import Golem.Typeset.Timings (TimingsObserver, TimingsPhase (..), TimingsTarget (..), observeSpan)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.FontMatch (isEmojiCluster)
@@ -860,7 +860,9 @@ data PageDrawn = PageDrawn
     -- | the images of the frames of the page, each with its frame (root ADR 0527)
     pdFrameImages :: [(FrameImage, PlacedFrame)],
     -- | the column of each line of 'pdLines', from 1; nothing for a line outside the columns (root ADR 0663)
-    pdLineColumns :: [Maybe Int]
+    pdLineColumns :: [Maybe Int],
+    -- | the glyphs of the pictures of TikZ in blocks, also in 'pdUses'
+    pdFigureUses :: [GlyphUse]
   }
 
 -- | Collects glyph uses, ToUnicode/embedded glyph entries, and first-use spans per page (root ADR 0726).
@@ -1202,7 +1204,8 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                   V.pvImages = map (\f -> figureView (wholeRect (pgVertical geom) (dfFigure f) (dfPlaced f)) (dfClipped f) (dfFigure f)) (pdImages pd) <> map frameImageView (pdFrameImages pd),
                   V.pvLines = [V.LineView r (lrKind rec) (lrSpan rec) (lrOverfull rec) | (rec, _) <- pdLines pd, Just r <- [lrRect rec]],
                   -- the lines drawn again on the other page of a spread are measured by G09012 alone (root ADR 0492)
-                  V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us],
+                  -- of a picture, only the characters without a glyph (docs/adr/0081): the sizes of its text are those of its drawing
+                  V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us] <> [glyphView (guSpan u) u | u <- pdFigureUses pd, guGlyph u == 0],
                   V.pvRules = [V.RuleView k t r g | (k, r, t, g) <- pdRules pd],
                   V.pvBlank = pdBlank pd,
                   V.pvGutterLeft = (== SideLeft) <$> LS.gutterSideFor layoutMode (pdNumber pd),
@@ -1504,10 +1507,11 @@ mathMarks fonts size (ox, oy) box =
       mark = \case
         ML.IGlyph x y s face g -> Just (P.GlyphRun (ref face False) (at s) [(lfCode fonts face g, ox + at x, oy + at y)])
         ML.IRule x y w h -> Just (P.Rule (Rect (ox + at x) (oy + at y) (at w) (at h)))
+        ML.INotdef x y s face _ -> Just (P.GlyphRun (ref face False) (at s) [(lfCode fonts face 0, ox + at x, oy + at y)])
         ML.IMissing _ -> Nothing
       uses =
-        [ (ref face False, g, " ", ClusterWhole, RegularGlyph, Rect (ox + at x) (oy + at y) (at s) (at s))
-        | ML.IGlyph x y s face g <- ML.bItems box
+        [ (ref face False, g, t, ClusterWhole, RegularGlyph, Rect (ox + at x) (oy + at y) (at s) (at s))
+        | (x, y, s, face, g, t) <- mathGlyphs box
         ]
    in (mapMaybe mark (ML.bItems box), uses)
 
@@ -3072,7 +3076,7 @@ the other page of its spread that cross the gutter, clipped to @clip@
 running head and folio -}
 drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe (Text, MasterGeometry) -> Maybe Text -> PageDrawn
 drawPage env clip ps named bodyFrame = case ps of
-  [] -> PageDrawn [] [] [] [] [] True 0 [] [] [] []
+  [] -> PageDrawn [] [] [] [] [] True 0 [] [] [] [] []
   (p : _) ->
     let n = poNumber p
         -- the body of a page with a master frame is in the frame (root ADR 0530)
@@ -3215,6 +3219,7 @@ drawPage env clip ps named bodyFrame = case ps of
                 <> concat [fst r | (_, _, r, _) <- columns]
                 <> concatMap fst hiddenParts,
             pdUses = concatMap (snd . snd) allParts <> concatMap snd hiddenParts <> figUsesAll,
+            pdFigureUses = figUsesAll,
             pdLines = [(rec, snd part) | (rec, part) <- allParts],
             pdLineColumns = concat [Just (poColumn p' + 1) <$ t | (p', (t, _, _, _)) <- zip ps columns] <> (Nothing <$ (sidenoteParts <> masterParts <> frameParts)),
             pdImages = images,
@@ -3537,7 +3542,7 @@ and G07169 for each redline with no glyph of the body to tie it to.
 galleyPages :: DrawEnv -> [PageDrawn] -> GalleyOverlay -> ([PageDrawn], [Diagnostic])
 galleyPages env pds o =
   ( zipWith (\pd ms -> let (cs, us) = drawMarks ms in pd {pdContent = pdContent pd <> cs, pdUses = pdUses pd <> us}) pds (gdPages result)
-      <> [ PageDrawn cs us [] [] [] False n [] [] [] []
+      <> [ PageDrawn cs us [] [] [] False n [] [] [] [] []
          | (n, ms) <- zip [length pds + 1 ..] (gdMore result),
            let (cs, us) = drawMarks ms
          ],
@@ -3756,6 +3761,7 @@ concealPages (pw, ph) identities requests pages = do
               page
                 { pdContent = content <> [P.Artifact P.Layout [hideRule r] | (_, r) <- toList rs],
                   pdUses = filter safeUse (pdUses page),
+                  pdFigureUses = filter safeUse (pdFigureUses page),
                   pdLines = [(rec, filter safeUse uses) | (rec, uses) <- pdLines page],
                   pdLinks = links,
                   pdImages = filter (visible . dfClipped) (pdImages page),

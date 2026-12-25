@@ -8,6 +8,7 @@ module Golem.Typeset.Tikz
     tikzEnv,
     tikzBook,
     tikzWebBook,
+    mathGlyphs,
     tikzFigureMarks,
     tikzFigureSvg,
   )
@@ -15,8 +16,9 @@ where
 
 import Control.Monad (zipWithM)
 import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
 import Data.Either (partitionEithers)
-import Data.List (mapAccumL)
+import Data.List (mapAccumL, nub)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
@@ -33,11 +35,11 @@ import Golem.LayoutSpec (PageGeometry (..), pageGeometry)
 import Golem.Length (Sp (..), Unit (Pt), fromSp, zwToSp)
 import Golem.Length.Decimal (showRationalDigits)
 import Golem.Math.Layout qualified as ML
-import Golem.Math.Syntax (mathExprToNodes, nodesToMathExpr, parseMathWithDiags, parseStyleMacros)
+import Golem.Math.Syntax (Macro, MathDiag (..), mathDiagnostic, mathExprToNodes, nodesToMathExpr, parseMathWithDiags, parseStyleMacros)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Project.Style.Types (Style (..), Swatch (..))
-import Golem.Syntax (Diagnostic, Severity (Error), diagnostic, mkSpan)
+import Golem.Syntax (Diagnostic, FileId (..), Severity (Error), SrcSpan (..), diagnostic, mkSpan)
 import Golem.Tikz
 import Golem.Tikz.IR
 import Golem.Typeset.Fonts (FontProvider, LoadedFonts (..), PdfInput (..), Shaped (..), Shaping (..), bodyRole, loadPdfFonts)
@@ -96,6 +98,18 @@ measureNode fonts style size raw
               box = ML.layoutInline mf (mathExprToNodes (nodesToMathExpr nodes))
            in (realToFrac (ML.bW box) * pt, realToFrac (ML.bH box) * pt, realToFrac (ML.bD box) * pt)
 
+{- | The glyphs of a formula with their characters: a glyph of the font of
+the formula has a space, and the glyph 0 of a character of \text that the
+font does not have has that character.
+-}
+mathGlyphs :: ML.Box -> [(Rational, Rational, Rational, Int, Int, Text)]
+mathGlyphs box = mapMaybe glyph (ML.bItems box)
+  where
+    glyph = \case
+      ML.IGlyph x y s face g -> Just (x, y, s, face, g, " ")
+      ML.INotdef x y s face t -> Just (x, y, s, face, 0, t)
+      _ -> Nothing
+
 splitMathParts :: Text -> [LabelPart]
 splitMathParts = go False []
   where
@@ -123,12 +137,13 @@ tikzBook fonts style size book =
     ds -> Left ds
   where
     env = tikzEnv fonts style size
+    macros = fst (parseStyleMacros (stMathMacros style))
     (lines', lineErrors) = foldl' line (Map.empty, []) (concatMap documentPictures (bookTexts book))
     line (done, es) (body, opts)
       | Map.member key done = (done, es)
       | otherwise = case compileInlineTikz env opts body of
           Left tds -> (done, es <> map tikzDiagnostic tds)
-          Right tf -> (Map.insert key tf done, es)
+          Right tf -> (Map.insert key tf done, es <> formulaErrors macros body tf)
       where
         key = pictureKey body opts
     tikzDiagnostic d = diagnostic (tdCode d) Error (tdSpan d) (tdMessage d)
@@ -145,7 +160,7 @@ tikzBook fonts style size book =
              in (k, (b, [], ds))
           Right tf ->
             let src = tikzSource k
-             in (k + 1, (Block sp lbl lang (FigureBlock fig {figSource = FigureFile src}), [(src, tf)], []))
+             in (k + 1, (Block sp lbl lang (FigureBlock fig {figSource = FigureFile src}), [(src, tf)], formulaErrors macros bodyLines tf))
       BulletList items -> let (k', (is, f, e)) = listItems k items in (k', (Block sp lbl lang (BulletList is), f, e))
       OrderedList items -> let (k', (is, f, e)) = listItems k items in (k', (Block sp lbl lang (OrderedList is), f, e))
       DefList gs ->
@@ -161,6 +176,32 @@ tikzBook fonts style size book =
     listItems k items =
       let (k', rs) = mapAccumL (\j i -> blocks j (itemBlocks i)) k items
        in (k', ([i {itemBlocks = x} | (i, (x, _, _)) <- zip items rs], concat [f | (_, f, _) <- rs], concat [e | (_, _, e) <- rs]))
+
+{- | The errors of the formulas in the nodes of a picture (root ADR 0639),
+once for each formula, where it is in the source of the picture; a formula
+that is not there as it is drawn, as one made in a loop, has the first line of
+the picture, and the same error of many of them is one.
+-}
+formulaErrors :: Map Text Macro -> [LocatedText] -> TikzFigure -> [Diagnostic]
+formulaErrors macros body tf =
+  nub
+    [ mathDiagnostic place found
+    | tex <- nub [t | LabelItem l <- tfItems tf, Formula t <- tlContent l],
+      let (_, diags) = parseMathWithDiags macros tex,
+      not (null diags),
+      let (place, exact) = placeOf tex,
+      found <- if exact then diags else [d {mdSpan = (0, spanEnd place - spanStart place)} | d <- diags]
+    ]
+  where
+    placeOf tex = case [at | l <- body, Just at <- [within tex l]] of
+      at : _ -> (at, True)
+      [] -> (maybe (mkSpan (FileId 0) 0 0) locSpan (listToMaybe body), False)
+    within tex (LocatedText (SrcSpan fid from to) line)
+      | T.null rest || to - from /= bytes line = Nothing
+      | otherwise = let start = from + bytes before in Just (SrcSpan fid start (start + bytes tex))
+      where
+        (before, rest) = T.breakOn tex line
+    bytes = BS.length . TE.encodeUtf8
 
 {- | The size of a picture in a line, in the size of the type of the body:
 whole units of that size, so that what is as tall as the pitch of the
@@ -366,13 +407,15 @@ tikzFigureMarks fonts style isScreen size (Rect rx ry rw rh) tf
                                 ( \case
                                     ML.IGlyph x y s face g -> Just (P.GlyphRun (ref face) (at s) [(lfCode fonts face g, curX + at x, oy + at y)])
                                     ML.IRule x y w h -> Just (P.Rule (Rect (curX + at x) (oy + at y) (at w) (at h)))
+                                    ML.INotdef x y s face _ -> Just (P.GlyphRun (ref face) (at s) [(lfCode fonts face 0, curX + at x, oy + at y)])
                                     ML.IMissing _ -> Nothing
                                 )
                                 (ML.bItems box)
                             mUses =
-                              [ (ref face, g, " ", Rect (curX + at x) (oy + at y) (at s) (at s))
-                              | ML.IGlyph x y s face g <- ML.bItems box
+                              [ (ref face, g, t, Rect (curX + at x) (oy + at y) (at s) (at s))
+                              | (x, y, s, face, g, t) <- mathGlyphs box
                               ]
+                                <> [(ref (ML.mfFace mf), 0, T.singleton c, Rect curX oy scaledPt scaledPt) | c <- ML.missingChars box]
                          in (curX + at (ML.bW box), accM <> mMarks, accU <> mUses)
                   (_, lMarks, lUses) = foldl stepLabel (ox, [], []) (tlContent tl)
                   colMark = if isScreen then P.SetRgbColor 0 0 0 else P.SetColor (P.Swatch 0 0 0 100)
@@ -484,6 +527,8 @@ tikzFigureSvg fonts style size turned alt tf = do
               <> fmtD (realToFrac h * emPt)
               <> "\" fill=\"rgb(0,0,0)\"/>"
           )
+      ML.INotdef x y s face t ->
+        glyphPath (ox + realToFrac x * emPt) (oy - realToFrac y * emPt) (realToFrac s * emPt) (0 :: Double, 0 :: Double) face 0 t
       ML.IMissing _ -> Right ""
     glyphPath x baseline scalePt (ox, oy) face gid txt =
       case lfGlyphOutline fonts face gid of
