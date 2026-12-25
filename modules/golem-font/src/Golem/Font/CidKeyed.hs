@@ -29,6 +29,7 @@ module Golem.Font.CidKeyed
 where
 
 import Control.Monad (unless, when)
+import Data.Array (Array, listArray, (!))
 import Data.Bits (shiftL, shiftR, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -117,11 +118,19 @@ intsOf d op = lookup op d >>= mapM (\(Operand _ v) -> v)
 
 -- ------------------------------------------------------------------ the font
 
+-- | The number of subroutines, and an array of them by their numbers from 0 (root ADR 0812).
+data Subrs = Subrs !Int !(Array Int ByteString)
+
+subrsOf :: [ByteString] -> Subrs
+subrsOf items = Subrs n (listArray (0, n - 1) items)
+  where
+    n = length items
+
 -- | What the outlines of a table need: its CharStrings, its subroutines and how a glyph of a code is found.
 data Font = Font
   { fCharStrings :: ![ByteString],
-    fGlobals :: ![ByteString],
-    fLocals :: !(Int -> [ByteString]),
+    fGlobals :: !Subrs,
+    fLocals :: !(Int -> Subrs),
     -- | the glyph of a SID by the charset; Nothing in a CID-keyed font
     fGlyphOfSid :: !(Maybe (Int -> Maybe Int))
   }
@@ -170,12 +179,16 @@ readParts t = do
       (fds, _) <- readIndex t fdArrayOff
       privates <- mapM (\fd -> readDict fd >>= privateAt) fds
       select <- fdSelect t nGlyphs fdSelectOff
-      let locals g = maybe [] snd (select g >>= \fd -> if fd < length privates then privates !! fd else Nothing)
-      Just (Parts (slice hdrSize (namesEnd - hdrSize) t) top strings (slice stringsEnd (globalsEnd - stringsEnd) t) (Font charStrings globals locals Nothing) Nothing)
+      let none = subrsOf []
+          -- one value for each Font DICT, made only when a glyph of it needs it
+          tables = map (maybe none (subrsOf . snd)) privates
+          locals g = fromMaybe none (select g >>= atMaybe tables)
+      Just (Parts (slice hdrSize (namesEnd - hdrSize) t) top strings (slice stringsEnd (globalsEnd - stringsEnd) t) (Font charStrings (subrsOf globals) locals Nothing) Nothing)
     else do
       private <- privateAt top
       let charsetOff = fromMaybe 0 (intsOf top 15 >>= single)
-      Just (Parts (slice hdrSize (namesEnd - hdrSize) t) top strings (slice stringsEnd (globalsEnd - stringsEnd) t) (Font charStrings globals (const (maybe [] snd private)) (Just (sidGlyph t nGlyphs charsetOff))) private)
+          locals = subrsOf (maybe [] snd private)
+      Just (Parts (slice hdrSize (namesEnd - hdrSize) t) top strings (slice stringsEnd (globalsEnd - stringsEnd) t) (Font charStrings (subrsOf globals) (const locals) (Just (sidGlyph t nGlyphs charsetOff))) private)
   where
     single = \case
       [v] -> Just v
@@ -271,6 +284,14 @@ atMaybe xs i
       x : _ -> Just x
       [] -> Nothing
 
+-- | The subroutine that an operand calls: the operand plus the bias is its number.
+calledSubr :: Subrs -> Integer -> Maybe ByteString
+calledSubr (Subrs n items) operand
+  | k >= 0 && k < n = Just (items ! k)
+  | otherwise = Nothing
+  where
+    k = fromInteger operand + bias n
+
 closeOpen :: St -> St
 closeOpen st = case stOpen st of
   Just (p, ss@(_ : _)) -> st {stDone = (p, reverse ss) : stDone st, stOpen = Nothing}
@@ -286,7 +307,7 @@ bias n
 stepLimit :: Int
 stepLimit = 100000
 
-run :: Font -> [ByteString] -> Int -> ByteString -> St -> Either Failure (St, Exit)
+run :: Font -> Subrs -> Int -> ByteString -> St -> Either Failure (St, Exit)
 run font locals depth = go
   where
     go cs st0 = do
@@ -430,7 +451,7 @@ run font locals depth = go
       i : below
         | depth < 10,
           denominator i == 1,
-          Just body <- atMaybe subrs (fromInteger (numerator i) + bias (length subrs)) -> do
+          Just body <- calledSubr subrs (numerator i) -> do
             (st', exit) <- run font locals (depth + 1) body st {stStack = below}
             case exit of
               Returned -> go rest st'

@@ -1,6 +1,6 @@
 module Main (main) where
 
-import CffSpec (cffTests, cidKeyedTests, randomCffTests, seacTests)
+import CffSpec (cffTests, cidKeyedTests, randomCffTests, seacTests, subroutineTests)
 import CmapSpec (cmapTests)
 import ConcurrencySpec (concurrencyTests)
 import Control.Monad (forM, forM_, void, when)
@@ -68,6 +68,7 @@ suite = do
         randomCffTests,
         seacTests cffSans cffHan cffNoto,
         cidKeyedTests cffSans cffHan,
+        subroutineTests (fontBytes han),
         randomFontTests,
         instanceTests serif (fontBytes sans),
         shapeCacheTests noto (fontBytes sans) serif,

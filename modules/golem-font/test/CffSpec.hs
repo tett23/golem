@@ -8,7 +8,7 @@ check reads, so cutting the declared length by any amount leaves a used
 reference outside the table. The small tables built here call subroutines
 with computed numbers.
 -}
-module CffSpec (cffTests, cidKeyedTests, randomCffTests, seacTests) where
+module CffSpec (cffTests, cidKeyedTests, randomCffTests, seacTests, subroutineTests) where
 
 import Control.Monad (forM_)
 import Data.Bits (shiftR)
@@ -305,6 +305,80 @@ seacTests (sans, sansGlyphs) (han, hanGlyphs) (noto, notoGlyphs) =
     charStringEnd at v f = BS.take at f <> BS.pack [fromIntegral (v `shiftR` 16), fromIntegral (v `shiftR` 8), fromIntegral v] <> BS.drop (at + 3) f
     expect at bytes f patched = if BS.unpack (BS.take (length bytes) (BS.drop at f)) == bytes then patched else error ("not the bytes at " <> show at)
 
+{- | Subroutines read by their number (root ADR 0812). Subroutine k of the
+small tables draws a contour whose top is its own height, so a number off
+by one gives another top.
+-}
+subroutineTests :: ByteString -> TestTree
+subroutineTests han =
+  testGroup
+    "subroutines by their number (root ADR 0812)"
+    [ testCase "root ADR 0812 I2: subroutine numbers at the edges" $ do
+        -- the count of the subroutines and the bias it gives
+        forM_ [(1, 107), (1239, 107), (1240, 1131), (33899, 1131), (33900, 32768)] $ \(n, b) -> do
+          let numbers = [-b, n - 1 - b, -b - 1, n - b]
+              expected = [drawn 0, drawn (n - 1), Nothing, Nothing]
+              tops t = map (cffGlyphTop t) [0 .. 3]
+          assertEqual (show n <> " local subroutines") expected (tops (synthetic (map (calling callsubr . number) numbers) (contours n) []))
+          assertEqual (show n <> " global subroutines") expected (tops (synthetic (map (calling callgsubr . number) numbers) [] (contours n)))
+        -- a font without subroutines, called and not called
+        let without = synthetic [calling callsubr (num (-107)), calling callgsubr (num (-107)), calling callsubr (num 0), contour 5 <> [14]] [] []
+        map (cffGlyphTop without) [0 .. 3] @?= [Nothing, Nothing, Nothing, Just (Just 5)]
+        -- 2^64 - 107, which wraps around to -107 in an Int: 1 doubled 64 times by dup add, then 107 sub
+        let wrapping = num 1 <> concat (replicate 64 [12, 27, 12, 10]) <> num 107 <> [12, 11]
+        cffGlyphTop (synthetic [calling callsubr wrapping] (contours 1) []) 0 @?= drawn 0
+        cffGlyphTop (synthetic [calling callgsubr wrapping] [] (contours 1)) 0 @?= drawn 0,
+      testCase "root ADR 0812 I1, I2: calls by the Font DICT of a glyph" $ do
+        -- the Font DICTs 0 to 7 of the subset of Source Han Sans have 114, 0,
+        -- 11937, 180, 250, 13, 0 and 156 local subroutines; the glyphs of
+        -- those that have any call one
+        font <- loadFont han >>= either (assertFailure . show) pure
+        let upem = toRational (fontUnitsPerEm font)
+        forM_ (zip [0 :: Int ..] [[112, 182, 471], [0], [742, 744, 752], [503, 505, 507], [2, 3, 8], [10189, 10190, 10191], [17, 18, 19], [10218, 10220, 10222]]) $ \(fd, gids) ->
+          forM_ gids $ \g ->
+            assertEqual ("Font DICT " <> show fd <> ", glyph " <> show g) (Just ((* upem) <$> outlineTop (glyphOutline font g))) (cffGlyphTop (cffOf han) g)
+        -- the Font DICTs: one subroutine, no Private DICT, a Private DICT without
+        -- Subrs, and 1240 subroutines. Glyph 6 names a Font DICT the table has
+        -- not, and glyph 7 is past the ranges of FDSelect.
+        let first = calling callsubr (num (-107))
+            cid =
+              cidSynthetic
+                [first, first, contour 5 <> [14], first, calling callsubr (num (-1131)), calling callsubr (num 108), first, first]
+                [Just (contours 1), Nothing, Just [], Just (contours 1240)]
+                [(0, 0), (1, 1), (3, 2), (4, 3), (6, 4)]
+                7
+        map (cffGlyphTop cid) [0 .. 7] @?= [drawn 0, Nothing, Just (Just 5), Nothing, drawn 0, drawn 1239, Nothing, Nothing],
+      localOption (mkTimeout 30_000_000) $
+        testCase "root ADR 0812 I3: many calls into a large index" $ do
+          -- glyph 0 calls the last local and the last global subroutine by
+          -- turns, three operators and operands a call, and ends in a seac of A
+          -- and B (glyphs 34 and 35 of ISOAdobe): 99998 of the 100000 it may run
+          let lastCall op = num 32766 <> [op]
+              calls = concat (replicate 16665 (lastCall callsubr <> lastCall callgsubr)) <> lastCall callsubr
+              glyph = calls <> num 0 <> num 0 <> num 65 <> num 66 <> [14]
+              returns = replicate 65535 [11]
+              table = synthetic (glyph : replicate 35 [14]) returns returns
+          seacComponents table (replicate 20 0) @?= concat (replicate 20 [34, 35])
+    ]
+  where
+    callsubr = 10
+    callgsubr = 29
+    calling :: Word8 -> [Word8] -> [Word8]
+    calling op operand = operand <> [op, 14]
+    contours :: Int -> [[Word8]]
+    contours n = [contour (height k) <> [11] | k <- [0 .. n - 1]]
+    -- 0 y rmoveto 10 0 rlineto
+    contour :: Int -> [Word8]
+    contour y = num 0 <> num y <> [21] <> num 10 <> num 0 <> [5]
+    -- the heights of 33900 subroutines are all numbers of 16 bits
+    height k = k - 16950
+    drawn = Just . Just . fromIntegral . height
+    -- a number, by sub or add when it is not one of 16 bits
+    number v
+      | v < -32768 = num (-32768) <> num (-32768 - v) <> [12, 11]
+      | v > 32767 = num 32767 <> num (v - 32767) <> [12, 10]
+      | otherwise = num v
+
 -- | The bytes of a font file from an offset replaced by a program, the rest of the length filled.
 patch :: Int -> Int -> Word8 -> [Word8] -> ByteString -> ByteString
 patch at len fill program f
@@ -336,6 +410,29 @@ synthetic glyphs locals globals =
       privOff = csOff + BS.length cs
       lsubrs = if null locals then BS.empty else index (map BS.pack locals)
    in header <> name <> top csOff (BS.length private) privOff <> strings <> gsubrs <> cs <> private <> lsubrs
+
+{- | A CID-keyed CFF table with the CharStrings, the local subroutines of
+each Font DICT (Nothing: no Private DICT; none: no Subrs in it), and the
+ranges and the sentinel of an FDSelect of format 3.
+-}
+cidSynthetic :: [[Word8]] -> [Maybe [[Word8]]] -> [(Int, Word8)] -> Int -> ByteString
+cidSynthetic glyphs fontDicts ranges sentinel =
+  let header = BS.pack [1, 0, 4, 4]
+      name = index ["X"]
+      -- the ROS, CharStrings, FDArray and FDSelect
+      top c a s = index [int5 0 <> int5 0 <> int5 0 <> BS.pack [12, 30] <> int5 c <> BS.pack [17] <> int5 a <> BS.pack [12, 36] <> int5 s <> BS.pack [12, 37]]
+      csOff = BS.length (header <> name <> top 0 0 0 <> index [] <> index [])
+      cs = index (map BS.pack glyphs)
+      selectOff = csOff + BS.length cs
+      be16 v = BS.pack [fromIntegral (v `shiftR` 8), fromIntegral v]
+      select = BS.pack [3] <> be16 (length ranges) <> BS.concat [be16 g <> BS.pack [fd] | (g, fd) <- ranges] <> be16 sentinel
+      arrayOff = selectOff + BS.length select
+      privates = map (fmap private) fontDicts
+      private locals = if null locals then (0, BS.empty) else (6, int5 6 <> BS.pack [19] <> index (map BS.pack locals))
+      array offs = index [maybe BS.empty (\(size, _) -> int5 size <> int5 off <> BS.pack [18]) p | (p, off) <- zip privates offs]
+      bodies = map (maybe BS.empty snd) privates
+      offsets = scanl (+) (arrayOff + BS.length (array (0 <$ privates))) (map BS.length bodies)
+   in header <> name <> top csOff arrayOff selectOff <> index [] <> index [] <> cs <> select <> array offsets <> BS.concat bodies
 
 -- | An INDEX with four-byte offsets.
 index :: [ByteString] -> ByteString
@@ -440,17 +537,21 @@ cidKeyedTests (sans, sansGlyphs) (han, _) =
         font <- loadFont sans >>= either (assertFailure . show) pure
         let upem = toRational (fontUnitsPerEm font)
         forM_ [0, 2, 29, 1804] $ \g -> do
-          let ys = case glyphOutline font g of
-                OutlinePath segs -> concat [segmentYs s | s <- segs]
-                other -> error (show other)
-              expected = if null ys then Nothing else Just (maximum ys * upem)
-          cffGlyphTop (cffOf sans) g @?= Just expected
+          cffGlyphTop (cffOf sans) g @?= Just ((* upem) <$> outlineTop (glyphOutline font g))
     ]
   where
     convert f = either (assertFailure . show) pure (cidKeyedCff (IntSet.fromList [0 .. sansGlyphs - 1]) (cffOf f))
     used = patch 51650 56 14
     -- the CharString of grave (glyph 1804, 15 bytes)
     accent = patch 116734 15 14
+
+-- | The largest y of the points of an outline, in em; Nothing when it has none.
+outlineTop :: GlyphOutline -> Maybe Rational
+outlineTop outline = if null ys then Nothing else Just (maximum ys)
+  where
+    ys = case outline of
+      OutlinePath segs -> concatMap segmentYs segs
+      other -> error (show other)
     segmentYs = \case
       OutlineMove (_, y) -> [y]
       OutlineLine (_, y) -> [y]
