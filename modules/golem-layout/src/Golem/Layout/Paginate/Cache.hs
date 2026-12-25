@@ -66,7 +66,7 @@ import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Span (AnchorStep (..), FileId (..), Made (..), Segment (..), SourceNode (..), SrcSpan (..))
 
 cacheMagic :: ByteString
-cacheMagic = "GOLEM_GALLEY_PAGINATE_V2"
+cacheMagic = "GOLEM_GALLEY_PAGINATE_V3"
 
 data PaginateCheckpoint = PaginateCheckpoint
   { pcSection :: !Int,
@@ -314,10 +314,11 @@ getSp :: Get Sp
 getSp = Sp <$> getInteger
 
 putSrcSpan :: SrcSpan -> Put
-putSrcSpan (MkSrcSpan (FileId f) s e m orig sn) = do
+putSrcSpan (MkSrcSpan (FileId f) s e nth m orig sn) = do
   putInt f
   putInt s
   putInt e
+  putInt nth
   putMade m
   putMaybe (putList putSegment) orig
   putMaybe putSourceNode sn
@@ -326,6 +327,7 @@ getSrcSpan :: Get SrcSpan
 getSrcSpan =
   MkSrcSpan . FileId
     <$> getInt
+    <*> getInt
     <*> getInt
     <*> getInt
     <*> getMade
@@ -765,7 +767,7 @@ data PhysicalCheckpoint = PhysicalCheckpoint
   }
 
 physicalMagic :: ByteString
-physicalMagic = "GOLEM_GALLEY_PAG_FREE_V1"
+physicalMagic = "GOLEM_GALLEY_PAG_FREE_V2"
 
 encodePhysicalCache :: [PhysicalCheckpoint] -> ByteString
 encodePhysicalCache cps = BL.toStrict (runPut (putBytes physicalMagic >> putList putPhysicalCheckpoint cps))

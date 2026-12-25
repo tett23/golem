@@ -972,7 +972,7 @@ bibliographyFormatTests =
               (Just book, ds) -> do
                 assertEqual "no errors" [] (map diagCode (filter isError ds))
                 citationText (citationPiecesFor book shared [(citeItem "a", Just 1)]) @?= "(ref-1)"
-                citationText (citationPiecesFor book shared [(citeItem "b", Just 2)]) @?= "(ref-2)",
+                citationText (citationPiecesFor book shared {spanNth = 1} [(citeItem "b", Just 2)]) @?= "(ref-2)",
     testCase "root ADR 0470: ordinary and year forms of the same key retain a shared plugin span" $
       withBibProject "bibliography = [\"refs.json\"]" "[cite knuth1981 form=year] と [cite knuth1981]。\n\n@bibliography\n" [("refs.json", refsJson)] $ \tmp -> do
         let declaration = T.replace "citation-mode='numeric'" "citation-mode='author-year'\ncitation-year=['{year}']" (T.replace "citation=['ref-{number}']" "citation=['{author}, {year}']" (T.replace ".types.book]" ".types.default]" customBibliographyDeclaration))
@@ -989,7 +989,7 @@ bibliographyFormatTests =
               (Just book, ds) -> do
                 assertEqual "no errors" [] (map diagCode (filter isError ds))
                 citationText (citationPiecesFor book shared [(CiteYearItem "knuth1981" Nothing [] [], Just 1)]) @?= "(1981)"
-                citationText (citationPiecesFor book shared [(citeItem "knuth1981", Just 1)]) @?= "(Knuth, 1981)",
+                citationText (citationPiecesFor book shared {spanNth = 1} [(citeItem "knuth1981", Just 1)]) @?= "(Knuth, 1981)",
     testCase "root ADR 0470: selected declaration formats retained CSL metadata in HTML" $
       withBibProject "bibliography = [\"refs.json\"]" "本文[cite custom]。\n\n@bibliography\n" [("refs.json", "[{\"id\":\"custom\",\"type\":\"book\",\"title\":\"Legacy title\",\"DOI\":\"10.1/example\"}]")] $ \tmp -> do
         TIO.appendFile (tmp </> "style.toml") customBibliographyDeclaration

@@ -14,7 +14,8 @@ import Data.IntMap.Strict qualified as IntMap
 import Data.Map.Strict qualified as Map
 import Data.Ratio ((%))
 import Data.Text qualified as T
-import Golem.Doc.IR (InlineF (..), MathExpr (..), MathRow (..))
+import Golem.Doc.IR (Block (..), BlockBody (..), InlineF (..), MathExpr (..), MathRow (..))
+import Golem.Layout.Japanese (Anchor (..))
 import Golem.Layout.KnuthPlass (AdjustOrder (..), BoxContent (..), Item (..), Line (..), MathBox (..), mathBoxMark, noLeaf)
 import Golem.Layout.Look (SizeSource (..), noBoxSource, plainLook)
 import Golem.Length (Sp (..))
@@ -22,7 +23,7 @@ import Golem.Math.Layout (MathFont (..), layoutDisplay, layoutInline, layoutInli
 import Golem.Math.Layout qualified as ML
 import Golem.Math.Syntax (mathExprToNodes, mathExprToTex)
 import Golem.Project.Style.Types (defaultStyle)
-import Golem.Syntax (FileId (..), mkSpan)
+import Golem.Syntax (FileId (..), SrcSpan (..), mkSpan)
 import Golem.Typeset.Flow.Types (Composed (..), Unit (..), UnitKind (..))
 import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, getMathBox, getMathExpr, loadChapterFlowCache, putMathBox, putMathExpr, saveChapterFlowCache)
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathBoxAltText, mathBoxDisplayPosition, mathBoxSourceText, mathSlotKey, numberMathBox, phantomMathBox)
@@ -190,6 +191,22 @@ mathTests =
           Nothing -> pure ()
           Just _ -> assertFailure "expected V1 cache file to be rejected"
         removeDirectoryRecursive tmpDir,
+      testCase "root ADR 0810: the cache of lines keeps the orders of nodes at one place, and its key has them" $ do
+        let tmpDir = "dist-newstyle" </> "tmp-adr0810-galley-test"
+            at n = (mkSpan (FileId 0) 3 4) {spanNth = n}
+            body = [Text (at 0) "a", Cite (at 1) [], Lang (at 0) "en" [Text (at 0) "b", Note (at 2) 1 Nothing [Block (at 0) Nothing Nothing (Paragraph Nothing [Cite (at 3) []])]]]
+            anchors = [AnchorNote 0 1 (at 4) [body], AnchorSidenote 0 1 (at 5) [body], AnchorIndex 0 (at 6)]
+            comp = (Composed [] [] [] [] [] [] 0 [] 0 False Nothing Nothing 0 []) {cAnchors = anchors}
+            unitOf ins = Unit (UGap 1) Nothing ins (mkSpan (FileId 0) 0 1) (plainLook "body" (Sp 655360)) defaultStyle [] Nothing Nothing (Nothing, Nothing) Nothing SourceGrid [] 0 Nothing Nothing Nothing 0 Nothing mempty Nothing
+            keyOf n = chapterFlowKey BS.empty Map.empty [] [unitOf [Cite (at n) []]]
+        createDirectoryIfMissing True tmpDir
+        saveChapterFlowCache tmpDir (BS.pack [8, 1, 0]) (ChapterFlowCache [(0, comp)] [] [])
+        loaded <- loadChapterFlowCache tmpDir (BS.pack [8, 1, 0])
+        removeDirectoryRecursive tmpDir
+        case loaded of
+          Just (ChapterFlowCache [(_, got)] _ _) -> cAnchors got @?= anchors
+          _ -> assertFailure "expected a hit"
+        assertBool "units that differ only in an order share a cache key" (keyOf 0 /= keyOf 1),
       testCase "root ADR 0761 I5: math slot decoding rejects malformed keys" $ do
         decodeMathSlot (mathSlotKey 0) @?= Just 0
         decodeMathSlot (mathSlotKey 42) @?= Just 42
