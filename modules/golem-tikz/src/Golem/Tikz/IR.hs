@@ -8,6 +8,7 @@ module Golem.Tikz.IR
     Segment (..),
     TikzPath (..),
     LabelPart (..),
+    LabelRun (..),
     TikzLabel (..),
     TikzItem (..),
     TikzFigure (..),
@@ -66,10 +67,26 @@ data LabelPart
   | Formula !Text
   deriving stock (Eq, Show)
 
+-- | A part of a label and its size, as a multiple of the size of the type of the figure (root ADR 0804).
+data LabelRun = LabelRun
+  { lrScale :: !Double,
+    lrPart :: !LabelPart
+  }
+  deriving stock (Eq, Show)
+
+-- | One line of the text of a node.
 data TikzLabel = TikzLabel
-  { tlAt :: !Point,
+  { -- | the start of the line on its baseline
+    tlAt :: !Point,
+    {- | the a, b, c and d of the turn and the scaling about 'tlAt', of
+    glyphs whose y goes up, as in the text matrix of PDF: (x, y) goes to
+    (a x + c y, b x + d y)
+    -} tlMatrix :: !(Double, Double, Double, Double),
     tlRole :: !Text,
-    tlContent :: ![LabelPart]
+    tlColor :: !CmykColor,
+    tlOpacity :: !Double,
+    tlClip :: ![Segment],
+    tlContent :: ![LabelRun]
   }
   deriving stock (Eq, Show)
 

@@ -466,6 +466,38 @@ A \ar[r, bend left=30, "F", ""{name=U, below}]
 `tikzcd` の矢印のラベルに `""{name=U, below}` のように名前を付け、別の矢印で `from=U` や `to=D` を指定して接続できる（[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
 名前は ASCII 英字で始まり ASCII 英数字、ハイフン、アンダースコアから成り、`r`、`l`、`u`、`d` の小文字だけの名前（G08810）や、`from`/`to` と相対方向や新しいラベル名の併用（G08812）、未定義参照（G08817）、重複定義（G08822）はエラーとなる。
 
+##### ノードの字
+
+ノードの字では、`$…$` が数式になり、`{…}` はまとまりを作るだけで字にならない（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+使える命令は次のものだけで、`\textbf` や `\textcolor` のようなほかの命令は G08811 のエラーになる。
+
+| 書き方 | 働き |
+| --- | --- |
+| `\%`、`\&`、`\#`、`\_`、`\$`、`\{`、`\}` | その一字 |
+| `\\`、`\\[2pt]` | 改行。寸法を付けると、行の間隔がその分だけ広がる |
+| `\tiny`、`\scriptsize`、`\footnotesize`、`\small`、`\normalsize`、`\large`、`\Large`、`\LARGE`、`\huge`、`\Huge` | まとまりの終わりまでの字の大きさ |
+
+字の見た目は、ノードの引数で決める。
+
+| 引数 | 働き |
+| --- | --- |
+| 色名、`color=<色>` | 枠と字の色 |
+| `text=<色>` | 字だけの色。後に書いた色が勝つ |
+| `opacity`、`fill opacity`、`text opacity` | 不透明度。`text opacity` は字だけに適用する |
+| `rotate`、`scale` | 枠と字を、アンカーの点を中心に回し、拡大する |
+| `shift`、`xshift`、`yshift` | 枠と字を動かす |
+| `sloped` | 線の上のノードを、線の傾きに合わせて回す |
+| `font=<大きさの命令>` | 字の大きさ。`font=\small` のように書く |
+| `align=left`、`align=center`、`align=right`、`text centered` | 複数の行のそろえ方。既定は中央 |
+
+たとえば `\node[draw, red, rotate=90] {上\\{\small 下}};` は、赤い枠と二行の字を 90 度回す。
+字は折り返さないので、長い字は `\\` で行を分ける。
+`text width`、`transform shape`、書体を変える `font` の値と、パスの途中の `[…]` は G08812 のエラーになる。
+`scope` に書いた `rotate` と `scale` は、ノードの位置だけを変え、字は変えない。
+`\foreach` の値にコンマか `/` を含めるときは、`{(0,0)}` のように波括弧で囲む。
+
+受け付けるキーのすべては、[仕様書](specifications.md)の TikZ の構文の範囲の表にある。
+
 ##### 行の中の図
 
 小さい図は、`[math alt="代替文字列": 図]` で行の中に置く（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。

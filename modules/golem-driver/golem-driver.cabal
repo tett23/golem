@@ -220,6 +220,7 @@ test-suite golem-driver-pdf-test
     Support
     TaggedPdfSpec
     TateChuYokoSpec
+    TikzSpec
     VisualSubsetSpec
   -- golem-html's cmykToRgb and the HTML of the figures, which the PDF for
   -- the screen is compared with (root ADR 0445)
@@ -374,7 +375,6 @@ test-suite golem-driver-cli-test
     SettingSpec
     SourcePositionSpec
     Support
-    TikzSpec
     UnwritableNumbersSpec
     VarsSpec
   if flag(plugins)

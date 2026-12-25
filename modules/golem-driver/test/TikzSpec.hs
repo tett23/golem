@@ -2,19 +2,24 @@
 module TikzSpec (tikzTests) where
 
 import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as BC
+import Data.Char (toUpper)
 import Data.List (isSuffixOf)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
 import Golem.Preflight.View (PageView (..), View (..))
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Fact (..), Severity (..), SrcSpan (..))
+import PdfSpec (fontResources)
 import Support
 import System.Directory (copyFile, createDirectoryIfMissing, doesFileExist, listDirectory)
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty
 import Test.Tasty.HUnit
+import Text.Printf (printf)
 
 tikzTests :: TestTree
 tikzTests =
@@ -185,7 +190,7 @@ tikzTests =
         byHand <- page "\\mathrm{H}_2\\mathrm{O}" "[math: \\mathrm{H}_2\\mathrm{O}]"
         fst written @?= []
         length (snd written) @?= 1
-        assertBool "the pages have the same glyphs at the same places" (drawing (snd written) == drawing (snd byHand))
+        assertBool "the pages have the same glyphs at the same places" (drawingLines (snd written) == drawingLines (snd byHand))
         page "\\ce{NO_x}" "本文" >>= \r -> fst r @?= [(DiagnosticCode "G02826", "x")],
       testCase "docs/adr/0081: a character of a picture without a glyph is G08100 with that character"
         $ withTikzBook
@@ -193,12 +198,114 @@ tikzTests =
           (T.unlines ["# 欠けた字", "", "@math", "```tikz alt=\"欠けた字\"", "\\node {a⁻ $\\text{b₍}$};", "```", "", "[math: \\text{c₎}]"])
         $ \dir -> do
           r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
-          [f | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08100", ("code-point", FactText f) <- diagFacts d] @?= ["U+207B", "U+208D", "U+208E"]
+          [f | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08100", ("code-point", FactText f) <- diagFacts d] @?= ["U+207B", "U+208D", "U+208E"],
+      testCase "root ADR 0804 I4: the colour of a node is that of its type and its formula, in PDF and in SVG" $
+        withTikzBook [] ("# 図\n\n" <> picture "\\node[red] {Aあ $\\frac{x}{2}$};") $ \dir -> do
+          drawing <- figureOf dir
+          assertBool "the PDF sets red once" (length (occurrences "0 1 1 0 k" drawing) == 1)
+          assertBool "and no black" (null (occurrences "0 0 0 1 k" drawing))
+          svg <- svgOf dir
+          let fills = map (T.takeWhile (/= '"') . T.drop 6 . snd) (T.breakOnAll "fill=\"" svg)
+          -- A, あ, x, 2 and the bar of the fraction
+          length fills @?= 5
+          assertBool (show fills) (Set.size (Set.fromList fills) == 1 && "rgb(0,0,0)" `notElem` fills),
+      testCase "root ADR 0804: the opacity, the turn and the clip of a node reach its type, in PDF and in SVG" $
+        withTikzBook [] ("# 図\n\n" <> picture "\\clip (0,0) circle (1); \\node[rotate=90, opacity=0.5] {A $\\frac{x}{2}$};") $ \dir -> do
+          drawing <- figureOf dir
+          assertBool "opacity" ("/GsAlpha5000 gs" `BS.isInfixOf` drawing)
+          assertBool "clip" ("W n" `BS.isInfixOf` drawing)
+          -- A, the space after it, x and 2
+          length (occurrences "\n0 1 -1 0 " drawing) @?= 4
+          -- the bar of the fraction is turned with it, so it is no upright rectangle
+          assertBool "the bar" (not (" re f" `BS.isInfixOf` drawing))
+          svg <- svgOf dir
+          assertBool "opacity in SVG" ("fill-opacity=\"0.5\"" `T.isInfixOf` svg)
+          assertBool "clip in SVG" ("clip-path=" `T.isInfixOf` svg)
+          assertBool "the bar in SVG" (not ("<rect" `T.isInfixOf` svg)),
+      testCase "root ADR 0804 I7: a picture without a key or a command of its type is drawn as before it" $ do
+        let plain = "\\node[draw] {Aあ $\\frac{x}{2}$};"
+            keyed = "\\node[draw, rotate=0, scale=1, text=black, opacity=1, font=\\normalsize, align=left] {Aあ $\\frac{x}{2}$};"
+        drawn <- mapM (\src -> withTikzBook [] ("# 図\n\n" <> picture src) figureOf) [plain, keyed]
+        -- what Golem wrote before root ADR 0804
+        let before =
+              BC.unlines
+                [ "q",
+                  "0 0 0 1 k 0 0 0 1 K",
+                  "2.3528 w",
+                  "46.6372 343.0422 m",
+                  "222.6542 343.0422 l",
+                  "222.6542 462.1817 l",
+                  "46.6372 462.1817 l",
+                  "h S",
+                  "Q",
+                  "q",
+                  "0 0 0 1 k 0 0 0 1 K",
+                  "BT /F1 54.1897 Tf",
+                  "1 0 0 1 64.7004 392.8064 Tm <0002> Tj",
+                  "ET",
+                  "BT /F2 54.1897 Tf",
+                  "1 0 0 1 100.6823 392.8064 Tm <05BC> Tj",
+                  "ET",
+                  "BT /F1 54.1897 Tf",
+                  "1 0 0 1 154.872 392.8064 Tm <0001> Tj",
+                  "ET",
+                  "BT /F3 37.9328 Tf",
+                  "1 0 0 1 174.0009 424.5073 Tm <1162> Tj",
+                  "ET",
+                  "BT /F3 37.9328 Tf",
+                  "1 0 0 1 176.1062 361.1054 Tm <10B3> Tj",
+                  "ET",
+                  "174.0009 404.9448 24.0873 3.6849 re f",
+                  "Q"
+                ]
+        drawn @?= [before, before],
+      testCase "root ADR 0804 I8: the text of the PDF has the type of the nodes in the order of the source" $
+        withTikzBook [] ("# 図\n\n" <> picture "\\node[rotate=90, red] {あい\\\\う{\\small え}}; \\node at (2,0) {50\\%\\{x\\}}; \\node[opacity=0.5] at (4,0) {おわり};") $ \dir -> do
+          drawing <- figureOf dir
+          pdf <- pdfOf dir
+          resources <- fontResources pdf
+          let hex c = BC.pack (printf "%04X" (fromEnum c))
+              charOf d =
+                [ c
+                | (n, _, cmap) <- resources,
+                  n == dFont d,
+                  c <- "あいうえおわり50%{x}",
+                  ("<" <> BC.pack (printf "%04X" (dGlyph d)) <> "> <" <> hex c <> ">") `BS.isInfixOf` BC.map toUpper cmap
+                ]
+          concatMap charOf (drawnGlyphs drawing) @?= "あいうえ50%{x}おわり"
     ]
 
 -- | The page contents without the lines of ActualText, which holds the TeX of a formula.
-drawing :: [BS.ByteString] -> [[BS.ByteString]]
-drawing = map (filter (not . BS.isInfixOf "ActualText") . BS.split 10)
+drawingLines :: [BS.ByteString] -> [[BS.ByteString]]
+drawingLines = map (filter (not . BS.isInfixOf "ActualText") . BS.split 10)
+
+-- | A chapter part with one picture.
+picture :: Text -> Text
+picture body = T.unlines ["@math", "```tikz alt=\"字\"", body, "```"]
+
+pdfOf :: FilePath -> IO BS.ByteString
+pdfOf dir = do
+  r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
+  [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+  findPdf "build/pdf/" (brWritten r) >>= BS.readFile
+
+-- | What the PDF of a book draws in its one figure.
+figureOf :: FilePath -> IO BS.ByteString
+figureOf dir = do
+  content <- BS.concat <$> (pdfOf dir >>= pageContents)
+  let figure = snd (BS.breakSubstring "/Figure << " content)
+  pure (BS.drop 1 (BC.dropWhile (/= '\n') (fst (BS.breakSubstring "EMC\n" figure))))
+
+-- | The one SVG image of the pictures of a book in HTML.
+svgOf :: FilePath -> IO Text
+svgOf dir = do
+  r <- build (defaultOptions dir) {optTargets = Just [TargetHtml], optFonts = realProvider}
+  [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+  let svgDir = dir </> "build/html/images/golem-tikz"
+  svgs <- filter (".svg" `isSuffixOf`) <$> listDirectory svgDir
+  case svgs of
+    [svg] -> TE.decodeUtf8 <$> BS.readFile (svgDir </> svg)
+    other -> assertFailure (show other)
 
 findPdf :: Text -> [FilePath] -> IO FilePath
 findPdf sub ws = case [p | p <- ws, sub `T.isInfixOf` T.pack p, ".pdf" `T.isSuffixOf` T.pack p] of

@@ -86,7 +86,7 @@ data TikzEnv = TikzEnv
   { -- | a swatch of Golem by its name
     teColor :: Text -> Maybe CmykColor,
     -- | the content of a node set in Golem's fonts
-    teNode :: [LabelPart] -> NodeBox,
+    teNode :: [LabelRun] -> NodeBox,
     -- | the size of the type, in points, for em
     teFontSize :: !Double,
     -- | project-wide styles from style.toml [tikz.styles]
@@ -110,8 +110,8 @@ data Drawn
   = DPath !Paint ![Seg]
   | -- | A straight double line: rail and gap colours and widths, and its endpoints.
     DDoubleLine !Color !Color !Double !Double !P !P
-  | -- | a node's content: the matrix from its box, its size, its role, and its parts
-    DText !M !NodeBox !Text ![LabelPart]
+  | -- | a node's content: the matrix from its box, its size, its role, its colour and opacity, and its lines from the start of the first one
+    DText !M !NodeBox !Text !Color !Double ![(P, [LabelRun])]
   | DClip ![Seg] ![Drawn]
 
 -- ------------------------------------------------------------------ options
@@ -136,7 +136,8 @@ data Opts = Opts
     oDoubleDist :: !Double,
     oFillA :: !Double,
     oDrawA :: !Double,
-    oTextA :: !Double,
+    -- | the opacity of the type, that of the fill when not written
+    oTextA :: !(Maybe Double),
     oDomain :: !(Maybe (Text, Text)),
     oSamples :: !Int,
     oSamplesAt :: !(Maybe Text),
@@ -187,7 +188,6 @@ data Opts = Opts
     oMinW :: !Double,
     oMinH :: !Double,
     oFontScale :: !Double,
-    oNodeRotate :: !Double,
     oLabels :: ![Text],
     -- | labels joined to the node by a line, their distance and the options of the line
     oPins :: ![Text],
@@ -196,7 +196,6 @@ data Opts = Opts
     oNodeDist :: !(Double, Double),
     oOnGrid :: !Bool,
     oAlign :: !Text,
-    oNodeShift :: !P,
     oLabelDist :: !Double,
     -- matrix keys
     oMatrixOf :: !(Maybe Bool),
@@ -221,7 +220,7 @@ opts0 env =
       oDoubleDist = 0.6,
       oFillA = 1,
       oDrawA = 1,
-      oTextA = 1,
+      oTextA = Nothing,
       oDomain = Nothing,
       oSamples = 25,
       oSamplesAt = Nothing,
@@ -269,7 +268,6 @@ opts0 env =
       oMinW = 0,
       oMinH = 0,
       oFontScale = 1,
-      oNodeRotate = 0,
       oLabels = [],
       oPins = [],
       oPinDist = 3 * 0.43 * teFontSize env,
@@ -277,7 +275,6 @@ opts0 env =
       oNodeDist = (cm, cm),
       oOnGrid = False,
       oAlign = "center",
-      oNodeShift = (0, 0),
       oLabelDist = 0,
       oMatrixOf = Nothing,
       oRowSep = 0,
@@ -297,6 +294,8 @@ nodeBase env o =
       oAuto = oAuto o,
       oSwap = oSwap o,
       oSloped = oSloped o,
+      oFillA = oFillA o,
+      oDrawA = oDrawA o,
       oTextA = oTextA o,
       oTipDefault = oTipDefault o
     }
@@ -402,7 +401,7 @@ applyKV env o (k, mv) = case k of
   ">" -> (\t -> o {oTipDefault = t}) <$> tipName v
   "draw" -> if hasV then (\c -> o {oDraw = c}) <$> cspec v else pure o {oDraw = CCur}
   "fill" -> if hasV then (\c -> o {oFill = c}) <$> cspec v else pure o {oFill = CCur}
-  "color" -> (\c -> o {oColor = c}) <$> color v
+  "color" -> (\c -> o {oColor = c, oTextColor = Nothing}) <$> color v
   "text" -> (\c -> o {oTextColor = Just c}) <$> color v
   "line width" -> (\x -> o {oWidth = x}) <$> dim v
   "ultra thin" -> pure o {oWidth = 0.1}
@@ -437,14 +436,14 @@ applyKV env o (k, mv) = case k of
   "double" -> (\c -> o {oDouble = Just c}) <$> (if hasV then color v else pure white)
   "double distance" -> (\x -> o {oDouble = Just (fromMaybe white (oDouble o)), oDoubleDist = x}) <$> dim v
   "double equal sign distance" -> pure o {oDoubleDist = 1.8}
-  "opacity" -> (\x -> o {oFillA = x, oDrawA = x, oTextA = x}) <$> num v
+  "opacity" -> (\x -> o {oFillA = x, oDrawA = x}) <$> num v
   "fill opacity" -> (\x -> o {oFillA = x}) <$> num v
   "draw opacity" -> (\x -> o {oDrawA = x}) <$> num v
-  "text opacity" -> (\x -> o {oTextA = x}) <$> num v
-  "transparent" -> pure o {oFillA = 0, oDrawA = 0, oTextA = 0}
-  "semitransparent" -> pure o {oFillA = 0.5, oDrawA = 0.5, oTextA = 0.5}
-  "nearly transparent" -> pure o {oFillA = 0.25, oDrawA = 0.25, oTextA = 0.25}
-  "nearly opaque" -> pure o {oFillA = 0.75, oDrawA = 0.75, oTextA = 0.75}
+  "text opacity" -> (\x -> o {oTextA = Just x}) <$> num v
+  "transparent" -> pure o {oFillA = 0, oDrawA = 0}
+  "semitransparent" -> pure o {oFillA = 0.5, oDrawA = 0.5}
+  "nearly transparent" -> pure o {oFillA = 0.25, oDrawA = 0.25}
+  "nearly opaque" -> pure o {oFillA = 0.75, oDrawA = 0.75}
   "domain" -> case topSplit ':' v of
     [a, b] -> pure o {oDomain = Just (a, b)}
     _ -> Left ("TikZ の domain は a:b と書きます: " <> v)
@@ -502,14 +501,14 @@ applyKV env o (k, mv) = case k of
   "shift" -> do
     (dx, dy) <- shiftVec (unbrace v)
     pure o {oM = mulM (oM o) (translateM (dx, dy))}
-  "xshift" -> (\x -> o {oM = mulM (oM o) (translateM (x, 0)), oNodeShift = add (oNodeShift o) (x, 0)}) <$> dim v
-  "yshift" -> (\y -> o {oM = mulM (oM o) (translateM (0, y)), oNodeShift = add (oNodeShift o) (0, y)}) <$> dim v
+  "xshift" -> (\x -> o {oM = mulM (oM o) (translateM (x, 0))}) <$> dim v
+  "yshift" -> (\y -> o {oM = mulM (oM o) (translateM (0, y))}) <$> dim v
   "scale" -> (\s -> o {oM = mulM (oM o) (scaleM s s)}) <$> num v
   "xscale" -> (\s -> o {oM = mulM (oM o) (scaleM s 1)}) <$> num v
   "yscale" -> (\s -> o {oM = mulM (oM o) (scaleM 1 s)}) <$> num v
   "xslant" -> (\s -> o {oM = mulM (oM o) (M 1 0 s 1 0 0)}) <$> num v
   "yslant" -> (\s -> o {oM = mulM (oM o) (M 1 s 0 1 0 0)}) <$> num v
-  "rotate" -> (\a -> o {oM = mulM (oM o) (rotateM a), oNodeRotate = a}) <$> num v
+  "rotate" -> (\a -> o {oM = mulM (oM o) (rotateM a)}) <$> num v
   "rotate around" -> case topBreak ':' (unbrace v) of
     Just (a, c) -> do
       ang <- num a
@@ -803,7 +802,7 @@ drawnPoints :: Drawn -> [P]
 drawnPoints = \case
   DPath pa segs -> padded (maybe 0 (const (paWidth pa / 2)) (paStroke pa)) (concatMap segPoints segs)
   DDoubleLine _ _ width gap start end -> padded ((2 * width + gap) / 2) [start, end]
-  DText m nb _ _ -> map (appM m) [(0, nbHeight nb), (nbWidth nb, nbHeight nb), (0, negate (nbDepth nb)), (nbWidth nb, negate (nbDepth nb))]
+  DText m nb _ _ _ _ -> map (appM m) [(0, nbHeight nb), (nbWidth nb, nbHeight nb), (0, negate (nbDepth nb)), (nbWidth nb, negate (nbDepth nb))]
   DClip segs inner ->
     let cps = concatMap segPoints segs
         ips = concatMap drawnPoints inner
@@ -847,8 +846,8 @@ toFigureItems out clipSegs = \case
         halfGap = gap / 2
         outside = halfGap + width
      in [band gapColor (-halfGap) halfGap, band ink (-outside) (-halfGap), band ink halfGap outside]
-  DText (M _ _ _ _ e f) _ role parts ->
-    [LabelItem (TikzLabel (out (e, f)) role parts)]
+  DText m@(M a b c d _ _) _ role ink opacity runs ->
+    [LabelItem (TikzLabel (out (appM m at)) (a, b, c, d) role ink opacity clipSegs line) | (at, line) <- runs]
   DClip segs inner ->
     let clipSegs' = clipSegs <> map convSeg segs
      in concatMap (toFigureItems out clipSegs') inner
@@ -906,7 +905,7 @@ runRecover env place st t0 = case T.stripStart t0 of
     | Just rest <- T.stripPrefix "\\begin{axis}" t ->
         let (o, r1) = bracket (T.stripStart rest)
             (body, r2) = environment "axis" r1
-         in case axisSource (teFontSize env) (\txt -> let nb = nodeText env (ltParts (readLabel txt)) in (nbWidth nb, nbHeight nb + nbDepth nb)) o body of
+         in case axisSource (teFontSize env) (\txt -> let (nb, _) = nodeText env "center" 1 (readLabel 1 txt) in (nbWidth nb, nbHeight nb + nbDepth nb)) o body of
               Left why ->
                 let (e2, st2) = runRecover env place st r2
                  in (toDiag sp why : e2, st2)
@@ -950,7 +949,7 @@ runRecover env place st t0 = case T.stripStart t0 of
         let (s, rest) = statement t
             failed why =
               let (e2, st2) = runRecover env place st rest
-               in (toDiag sp why : map (unreadCommand sp) (concatMap (ltUnread . readLabel) (writtenLabels (T.strip s))) <> e2, st2)
+               in (toDiag sp why : map (unreadCommand sp) (concatMap (ltUnread . readLabel 1) (writtenLabels (T.strip s))) <> e2, st2)
          in if isClip (T.strip s)
               then case clipCommand env st (T.strip s) of
                 Left why -> failed why
@@ -1010,6 +1009,7 @@ unreadCommand :: SrcSpan -> Text -> TikzDiagnostic
 unreadCommand sp name = TikzDiagnostic "G08811" sp ("TikZ のノードの字で使えない命令です: " <> name <> fix) []
   where
     fix
+      | name == "\\\\" = "。改行は波括弧の外に書き、行の間隔は \\\\[2pt] のように単位を付ける"
       | name `elem` ["\\textcolor", "\\color"] = "。ノードを分けて色を付ける"
       | otherwise = ""
 
@@ -1770,9 +1770,9 @@ placeNode env st frame base spec cur piece = do
   atP <- traverse (fmap fst . coordAt env st frame) (nsAt spec)
   let fs = teFontSize env
       isMath = oMatrixOf o == Just True
-      label = if nsCoordinate spec then LabelText [] [] else if isMath then formulaLabel (nsText spec) else readLabel (nsText spec)
-      nb = scaleBox (oFontScale o) (nodeText env (ltParts label))
-  unless (isBlankLabel (ltParts label)) (traverse_ (labelTransform "字のあるノード" ["shift", "xshift", "yshift", "rotate", "scale"] . fst) kvs)
+      label = if nsCoordinate spec then LabelText [] [] else if isMath then formulaLabel (oFontScale o) (nsText spec) else readLabel (oFontScale o) (nsText spec)
+      (nb, runs) = nodeText env (oAlign o) (oFontScale o) label
+  unless (isBlankLabel label) (traverse_ (labelTransform "字のあるノード" ["shift", "xshift", "yshift", "rotate", "scale"] . fst) kvs)
   let shapeOf = if nsCoordinate spec then ShCoordinate else oShape o
       geom0 = nodeGeometry fs o shapeOf nb
       onPiece = case (piece, oPos o, nsMid spec) of
@@ -1790,9 +1790,10 @@ placeNode env st frame base spec cur piece = do
               let nrm = if oSwap o then (dy, negate dx) else (negate dy, dx)
                in Just (compassAnchor (angleOf (0, 0) nrm + 180))
         _ -> Nothing
-      rot = case tangent of
-        Just (dx, dy) | oSloped o -> let a = atan2D dy dx * 180 / piD in if a > 90 then a - 180 else if a < -90 then a + 180 else a
-        _ -> oNodeRotate o
+      -- the transformations of the node itself, about its anchor, after the turn of the path (sloped)
+      own = case tangent of
+        Just (dx, dy) | oSloped o -> let a = atan2D dy dx * 180 / piD in mulM (rotateM (if a > 90 then a - 180 else if a < -90 then a + 180 else a)) (oM o)
+        _ -> oM o
   (anchorName, p) <- case oPlace o of
     Nothing -> pure (fromMaybe (fromMaybe "center" autoAnchor) (oAnchor o), p0)
     Just (dir, dval, Nothing) -> do
@@ -1812,10 +1813,9 @@ placeNode env st frame base spec cur piece = do
             _ -> q
       pure (if oOnGrid o then "center" else oppositeOf dir, add from offset)
   off0 <- maybe (Left ("TikZ のアンカーを知りません: " <> anchorName)) pure (anchorPoint (fs * 0.43) geom0 anchorName)
-  -- a rotated node turns its anchors with it (TikZ's rotate): the anchor, turned about the centre, at the point
-  let off = if oSloped o then off0 else let (ax, ay) = off0 in (ax * cosD rot - ay * sinD rot, ax * sinD rot + ay * cosD rot)
-      c = add (sub p off) (oNodeShift o)
-      g = moveGeom c geom0
+  let c = placedAt own p off0
+      placed = moveGeom c geom0
+      g = moveGeom c (scaleGeom own geom0)
       named = maybe id (`Map.insert` g) (nodeName kvs spec)
       st1 = noteUnread (nsText spec) label st {stNodes = named (stNodes st)}
       strokeC = case oDraw o of
@@ -1826,9 +1826,9 @@ placeNode env st frame base spec cur piece = do
         CNone -> Nothing
         CCur -> Just (oColor o)
         CCol col -> Just col
-      shapeG = shrink (outerSep o) g
-      rotM = mulM (translateM c) (mulM (rotateM rot) (translateM (scaleP (-1) c)))
-      shapePath = map (mapSeg (appM rotM)) (shapeSegs shapeG)
+      shapeG = shrink (outerSep o) placed
+      ownM = about c own
+      shapePath = map (mapSeg (appM ownM)) (shapeSegs shapeG)
       nodeDash = (maybe [] (map (fromMaybe (oWidth o))) (oDash o), oDashPhase o)
       -- a double border: the line as wide as both and the gap, the gap drawn over it in its colour
       strokeW = maybe (oWidth o) (const (2 * oWidth o + oDoubleDist o)) (oDouble o)
@@ -1842,10 +1842,10 @@ placeNode env st frame base spec cur piece = do
                shapeOf /= ShCoordinate,
                Just dc <- [oDouble o]
              ]
-      textBL = (fst c - nbWidth nb / 2, ngBase g)
-      textM = mulM rotM (translateM textBL)
-      text = [DText textM nb (if isMath then "math" else "node") (ltParts label) | not (isBlankLabel (ltParts label))]
-  (stL, labels) <- foldM (besides "every label" (oLabelDist o) o g) (st1, []) (oLabels o)
+      textBL = (fst c - nbWidth nb / 2, ngBase placed)
+      textM = mulM ownM (translateM textBL)
+      text = [DText textM nb (if isMath then "math" else "node") (textColor o) (textOpacity o) runs | not (null runs)]
+  (stL, labels) <- foldM (besides "every label" (oLabelDist o) g) (st1, []) (oLabels o)
   (st2, pins) <- foldM (pin o g) (stL, []) (oPins o)
   (st3, initial) <- case oInitial o of
     Nothing -> pure (st2, [])
@@ -1855,16 +1855,16 @@ placeNode env st frame base spec cur piece = do
       ao <- foldM (applyKV env) (nodeBase env o) [("draw", Nothing), ("->", Nothing)]
       arrow <- paintPath env ao [SMove tailAt, SLine tipAt]
       let tspec = NodeSpec [("anchor", Just (compassAnchor (angle + 180)))] Nothing Nothing txt False False
-      (s', d') <- placeNode env st2 (Frame idM (cm, 0) (0, cm)) (nodeBase env o) tspec (Just tailAt) Nothing
+      (s', d') <- placeNode env st2 (Frame idM (cm, 0) (0, cm)) base tspec (Just tailAt) Nothing
       pure (s', arrow <> d')
   pure (st3, shape <> text <> labels <> pins <> initial)
   where
     dimOf x = (\(v, u) -> if u then v else v * cm) <$> evalExpr Map.empty (unbrace x)
-    besides style far o g (s, acc) spec0 = do
+    besides style far g (s, acc) spec0 = do
       (angle, lo, txt) <- labelSpec spec0
       let at = add (borderAngle g angle) (scaleP far (dirOf angle))
           lspec = NodeSpec ([(style, Nothing), ("anchor", Just (compassAnchor (angle + 180)))] <> lo) Nothing Nothing txt False False
-      (s', d) <- placeNode env s (Frame idM (cm, 0) (0, cm)) (nodeBase env o) lspec (Just at) Nothing
+      (s', d) <- placeNode env s (Frame idM (cm, 0) (0, cm)) base lspec (Just at) Nothing
       pure (s', acc <> d)
     -- a label at the distance of a pin, and the line from the node to it
     pin o g (s, acc) spec0 = do
@@ -1873,7 +1873,7 @@ placeNode env st frame base spec cur piece = do
       eo <- foldM (applyKV env) (opts0 env) kvs
       let from = borderAngle g angle
       line <- paintPath env eo [SMove from, SLine (add from (scaleP (oPinDist o) (dirOf angle)))]
-      besides "every pin" (oPinDist o) o g (s, acc <> line) spec0
+      besides "every pin" (oPinDist o) g (s, acc <> line) spec0
     labelSpec spec0 = do
       let (lo, rest) = bracket (T.strip spec0)
           (posT, txt) = case topBreak ':' rest of
@@ -1935,16 +1935,56 @@ noteUnread written label st
   | null (ltUnread label) = st
   | otherwise = st {stUnread = (written, ltUnread label) : stUnread st}
 
--- | The box of the text of a node.
-nodeText :: TikzEnv -> [LabelPart] -> NodeBox
-nodeText env parts = case trimLabel parts of
-  [] -> NodeBox 0 0 0
-  shown -> teNode env shown
+-- | The colour and the opacity of the type of a node.
+textColor :: Opts -> Color
+textColor o = fromMaybe (oColor o) (oTextColor o)
 
-scaleBox :: Double -> NodeBox -> NodeBox
-scaleBox s nb
-  | abs (s - 1) < 1e-9 = nb
-  | otherwise = NodeBox (s * nbWidth nb) (s * nbHeight nb) (s * nbDepth nb)
+textOpacity :: Opts -> Double
+textOpacity o = fromMaybe (oFillA o) (oTextA o)
+
+{- | The box of the text of a node and its lines that have type, from the
+start of the first line on its baseline. The lines are 1.2 times the size
+of @font=@ apart.
+-}
+nodeText :: TikzEnv -> Text -> Double -> LabelText -> (NodeBox, [(P, [LabelRun])])
+nodeText env align size label = case ltLines label of
+  [] -> (NodeBox 0 0 0, [])
+  [(_, runs)] -> (boxOf runs, [((0, 0), runs) | not (null (trimLine runs))])
+  rows ->
+    let boxes = map (boxOf . snd) rows
+        downs = drop 1 (scanl (\y (gap, _) -> y + 1.2 * size * teFontSize env + gap) (negate (1.2 * size * teFontSize env)) rows)
+        width = maximum (map nbWidth boxes)
+        start b = case T.words align of
+          ws | "left" `elem` ws -> 0
+          ws | "right" `elem` ws -> width - nbWidth b
+          _ -> (width - nbWidth b) / 2
+     in ( NodeBox width (maximum (zipWith (\b y -> nbHeight b - y) boxes downs)) (maximum (zipWith (\b y -> nbDepth b + y) boxes downs)),
+          [((start b, negate y), line) | (b, y, (_, runs)) <- zip3 boxes downs rows, let line = trimLine runs, not (null line)]
+        )
+  where
+    boxOf runs = case trimLine runs of
+      [] -> NodeBox 0 0 0
+      line -> teNode env line
+
+-- | The linear part of a matrix.
+linearOf :: M -> M
+linearOf (M a b c d _ _) = M a b c d 0 0
+
+-- | The turn and the scaling of a matrix, about a point.
+about :: P -> M -> M
+about c m = mulM (translateM c) (mulM (linearOf m) (translateM (scaleP (-1) c)))
+
+-- | Where the centre of a node comes to be: its own transformations are about its anchor, which is at the point.
+placedAt :: M -> P -> P -> P
+placedAt own@(M _ _ _ _ e f) p anchor = add (sub p (linM own anchor)) (e, f)
+
+-- | The geometry of a scaled node; its turn is not in it, and lines meet it as if it were upright.
+scaleGeom :: M -> NodeGeom -> NodeGeom
+scaleGeom (M a b c d _ _) g
+  | abs (sx - 1) < 1e-9 && abs (sy - 1) < 1e-9 = g
+  | otherwise = g {ngL = sx * ngL g, ngR = sx * ngR g, ngT = sy * ngT g, ngB = sy * ngB g, ngBase = sy * ngBase g}
+  where
+    (sx, sy) = (dist (a, b) (0, 0), dist (c, d) (0, 0))
 
 -- | The geometry of a node's shape around its text, centred at the origin.
 nodeGeometry :: Double -> Opts -> Shape -> NodeBox -> NodeGeom
@@ -2024,13 +2064,14 @@ matrixCmd env st rest0 = do
                   else do
                     (ckvs, _) <- expandKVs styles ([("every node", Nothing)] <> oNodes o <> parseKVs cellOpts)
                     co <- foldM (applyKV env) cellBase ckvs
-                    let text = if isMath then formulaLabel content else readLabel (T.strip content)
-                        nb = scaleBox (oFontScale co) (nodeText env (ltParts text))
+                    let text = if isMath then formulaLabel (oFontScale co) content else readLabel (oFontScale co) (T.strip content)
+                        (nb, runs) = nodeText env (oAlign co) (oFontScale co) text
                         g0 = nodeGeometry fs co (oShape co) nb
-                        -- the cells of a column line up at their anchors (centres unless they say)
-                        ax = maybe 0 (\q -> fst q - fst (ngC g0)) (anchorPoint (fs * 0.43) g0 (fromMaybe "center" (oAnchor co)))
-                        g = g0 {ngC = (negate ax, snd (ngC g0))}
-                    pure (Just ((i, j), co, nb, g, (T.strip content, text)))
+                        -- the cells of a column line up at their anchors, and a cell without one stands on its baseline
+                        anchor = fromMaybe (0, ngBase g0) (anchorPoint (fs * 0.43) g0 (fromMaybe "base" (oAnchor co)))
+                        g = moveGeom (placedAt (oM co) (0, snd anchor) anchor) g0
+                    unless (null runs) (traverse_ (labelTransform "字のあるセル" ["shift", "xshift", "yshift", "rotate", "scale"] . fst) ckvs)
+                    pure (Just (Cell i j co nb runs g (ngBase g0) (T.strip content, text)))
             )
             (zip [1 :: Int ..] row)
       )
@@ -2038,10 +2079,13 @@ matrixCmd env st rest0 = do
   let flat = concatMap catMaybes cells
       nCols = maximum (1 : map length rows)
       -- the cells line up by their pictures' bounding boxes: their background paths, without the outer sep
-      colL j = maximum (0 : [ngL g - outerSep co - fst (ngC g) | ((_, j'), co, _, g, _) <- flat, j' == j])
-      colR j = maximum (0 : [ngR g - outerSep co + fst (ngC g) | ((_, j'), co, _, g, _) <- flat, j' == j])
-      rowT i = maximum (0 : [ngT g - outerSep co + snd (ngC g) - ngBase g | ((i', _), co, _, g, _) <- flat, i' == i])
-      rowB i = maximum (0 : [ngB g - outerSep co - snd (ngC g) + ngBase g | ((i', _), co, _, g, _) <- flat, i' == i])
+      corners cell =
+        let (NodeGeom (x, y) l r t b _ _, sep) = (clGeom cell, outerSep (clOpts cell))
+         in map (appM (turnOf cell (clGeom cell))) [(px, py) | px <- [x - (l - sep), x + (r - sep)], py <- [y - (b - sep), y + (t - sep)]]
+      colL j = maximum (0 : [negate (minimum (map fst (corners cell))) | cell <- flat, clCol cell == j])
+      colR j = maximum (0 : [maximum (map fst (corners cell)) | cell <- flat, clCol cell == j])
+      rowT i = maximum (0 : [maximum (map snd (corners cell)) - clBase cell | cell <- flat, clRow cell == i])
+      rowB i = maximum (0 : [clBase cell - minimum (map snd (corners cell)) | cell <- flat, clRow cell == i])
       xs = scanl (\x j -> x + colR (j - 1) + oColSep o + colL j) 0 [2 .. nCols]
       ys = scanl (\y i -> y - rowB (i - 1) - oRowSep o - rowT i) 0 [2 .. length rows]
       minX = negate (colL 1)
@@ -2055,29 +2099,46 @@ matrixCmd env st rest0 = do
       mgeom0 = NodeGeom centre ((maxX - minX) / 2) ((maxX - minX) / 2) ((maxY - minY) / 2) ((maxY - minY) / 2) ShRect 0
       padA = fromMaybe 0 (oInnerX o)
       anchorOff = fromMaybe centre (anchorPoint (fs * 0.43) mgeom0 {ngL = ngL mgeom0 + padA, ngR = ngR mgeom0 + padA, ngT = ngT mgeom0 + padA, ngB = ngB mgeom0 + padA} (fromMaybe "center" (oAnchor o)))
-      shift = add (sub p anchorOff) (oNodeShift o)
+      shift = add (sub p anchorOff) (let M _ _ _ _ e f = oM o in (e, f))
       placed =
-        [ (((i, j), co, nb, ctxt), moveGeom (add shift (xs !! (j - 1), ys !! (i - 1))) (g {ngC = sub (ngC g) (0, ngBase g), ngBase = 0}))
-        | ((i, j), co, nb, g, ctxt) <- flat
+        [ (cell, moveGeom (add shift (xs !! (clCol cell - 1), ys !! (clRow cell - 1))) (g {ngC = sub (ngC g) (0, clBase cell), ngBase = ngBase g - clBase cell}))
+        | cell <- flat,
+          let g = clGeom cell
         ]
-      nodes = Map.fromList ([(name <> "-" <> tshow i <> "-" <> tshow j, g) | (((i, j), _, _, _), g) <- placed] <> [(name, moveGeom shift mgeom0 {ngC = centre})])
-      drawCell (((_, _), co, nb, ctxt), g) =
-        let strokeC = case oDraw co of CNone -> Nothing; CCur -> Just (oColor co); CCol c -> Just c
+      nodes = Map.fromList ([(name <> "-" <> tshow (clRow cell) <> "-" <> tshow (clCol cell), moveGeom (ngC g) (scaleGeom (oM (clOpts cell)) g {ngC = (0, 0), ngBase = ngBase g - snd (ngC g)})) | (cell, g) <- placed] <> [(name, moveGeom shift mgeom0 {ngC = centre})])
+      drawCell (cell, g) =
+        let co = clOpts cell
+            strokeC = case oDraw co of CNone -> Nothing; CCur -> Just (oColor co); CCol c -> Just c
             fillC = case oFill co of CNone -> Nothing; CCur -> Just (oColor co); CCol c -> Just c
-         in [DPath (Paint fillC strokeC (oWidth co) ([], 0) (oFillA co) (oDrawA co) Nothing Nothing) (shapeSegs (shrink (outerSep co) g))]
-              <> [DText (translateM (fst (ngC g) - nbWidth nb / 2, ngBase g)) nb (if isMath then "math" else "node") (ltParts text) | (_, text) <- [ctxt], not (isBlankLabel (ltParts text))]
+            start = (fst (ngC g) - nbWidth (clBox cell) / 2, ngBase g)
+         in [DPath (Paint fillC strokeC (oWidth co) ([], 0) (oFillA co) (oDrawA co) Nothing Nothing) (map (mapSeg (appM (turnOf cell g))) (shapeSegs (shrink (outerSep co) g)))]
+              <> [DText (mulM (turnOf cell g) (translateM start)) (clBox cell) (if isMath then "math" else "node") (textColor co) (textOpacity co) (clRuns cell) | not (null (clRuns cell))]
       pad = fromMaybe 0 (oInnerX o)
       frameG = (moveGeom shift mgeom0 {ngC = centre}) {ngL = (maxX - minX) / 2 + pad, ngR = (maxX - minX) / 2 + pad, ngT = (maxY - minY) / 2 + pad, ngB = (maxY - minY) / 2 + pad}
       frameStroke = case oDraw o of CNone -> Nothing; CCur -> Just (oColor o); CCol c -> Just c
       frameFill = case oFill o of CNone -> Nothing; CCur -> Just (oColor o); CCol c -> Just c
-      frameDrawn = [DPath (Paint frameFill frameStroke (oWidth o) ([], 0) 1 1 Nothing Nothing) (shapeSegs frameG)]
+      frameDrawn = [DPath (Paint frameFill frameStroke (oWidth o) ([], 0) (oFillA o) (oDrawA o) Nothing Nothing) (shapeSegs frameG)]
       drawn = frameDrawn <> concatMap drawCell placed
-  let noted = foldl' (\s (_, _, _, _, (written, text)) -> noteUnread written text s) st flat
+  let noted = foldl' (\s cell -> uncurry noteUnread (clText cell) s) st flat
       st' = noted {stNodes = Map.union nodes (stNodes st), stDrawn = reverse drawn <> stDrawn st}
   if T.null (T.strip after) then pure st' else Left ("TikZ の \\matrix の後を読めません: " <> T.take 20 after)
   where
     tshow :: Int -> Text
     tshow = T.pack . show
+    -- the turn and the scaling of a cell, about its centre
+    turnOf cell g = about (ngC g) (oM (clOpts cell))
+
+-- | A cell of a matrix: its row and column, its box, its lines, its geometry before it is turned with its anchor over the origin, where its baseline is, and its label as written and as read.
+data Cell = Cell
+  { clRow :: !Int,
+    clCol :: !Int,
+    clOpts :: !Opts,
+    clBox :: !NodeBox,
+    clRuns :: ![(P, [LabelRun])],
+    clGeom :: !NodeGeom,
+    clBase :: !Double,
+    clText :: !(Text, LabelText)
+  }
 
 -- | The options and the content of a cell.
 cellParts :: Text -> (Text, Text)

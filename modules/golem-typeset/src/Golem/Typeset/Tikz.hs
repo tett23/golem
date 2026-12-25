@@ -68,9 +68,9 @@ tikzEnv fonts style size =
       teStyles = stTikzStyles style
     }
 
-measureNode :: LoadedFonts -> Style -> Sp -> [LabelPart] -> NodeBox
-measureNode fonts style size parts =
-  let boxes = map measurePart parts
+measureNode :: LoadedFonts -> Style -> Sp -> [LabelRun] -> NodeBox
+measureNode fonts style size runs =
+  let boxes = [let (w', h', d') = measurePart part in (scale * w', scale * h', scale * d') | LabelRun scale part <- runs]
       w = sum [bw | (bw, _, _) <- boxes]
       h = maximum (0 : [bh | (_, bh, _) <- boxes])
       d = maximum (0 : [bd | (_, _, bd) <- boxes])
@@ -167,7 +167,7 @@ formulaErrors :: Map Text Macro -> [LocatedText] -> TikzFigure -> [Diagnostic]
 formulaErrors macros body tf =
   nub
     [ mathDiagnostic place found
-    | tex <- nub [t | LabelItem l <- tfItems tf, Formula t <- tlContent l],
+    | tex <- nub [t | LabelItem l <- tfItems tf, Formula t <- map lrPart (tlContent l)],
       let (_, diags) = parseMathWithDiags macros tex,
       not (null diags),
       let (place, exact) = placeOf tex,
@@ -359,8 +359,10 @@ tikzFigureMarks fonts style isScreen size (Rect rx ry rw rh) tf
               let (lx, ly) = tlAt tl
                   ox = ptX lx
                   oy = ptY ly
-                  scaledPt = Sp (round (toRational (unSp size) * (sy / 65536)))
-                  stepLabel (curX, accM, accU) = \case
+                  stepLabel (curX, accM, accU) (LabelRun scale part) =
+                    let (nextX, marks, uses) = partMarks curX (Sp (round (toRational (unSp size) * (sy / 65536) * toRational scale))) part
+                     in (nextX, accM <> marks, accU <> uses)
+                  partMarks curX scaledPt = \case
                     Literal txt ->
                       let gs = lfShape fonts shaping txt
                           placed = scanl (\x g -> x + zwToSp scaledPt (shAdvance g)) curX gs
@@ -376,9 +378,9 @@ tikzFigureMarks fonts style isScreen size (Rect rx ry rw rh) tf
                             [ (ref (shFace g), shGlyph g, shText g, Rect x oy scaledPt scaledPt)
                             | (g, x) <- zip gs placed
                             ]
-                       in (nextX, accM <> marks, accU <> uses)
+                       in (nextX, marks, uses)
                     Formula tex -> case mathFontOf fonts (bodyRole style) of
-                      Nothing -> stepLabel (curX, accM, accU) (Literal tex)
+                      Nothing -> partMarks curX scaledPt (Literal tex)
                       Just mf ->
                         let (nodes, _) = parseMathWithDiags macros tex
                             box = ML.layoutInline mf (mathExprToNodes (nodesToMathExpr nodes))
@@ -397,12 +399,46 @@ tikzFigureMarks fonts style isScreen size (Rect rx ry rw rh) tf
                               | (x, y, s, face, g, t) <- mathGlyphs box
                               ]
                                 <> [(ref (ML.mfFace mf), 0, T.singleton c, Rect curX oy scaledPt scaledPt) | c <- ML.missingChars box]
-                         in (curX + at (ML.bW box), accM <> mMarks, accU <> mUses)
+                         in (curX + at (ML.bW box), mMarks, mUses)
                   (_, lMarks, lUses) = foldl stepLabel (ox, [], []) (tlContent tl)
-                  colMark = if isScreen then P.SetRgbColor 0 0 0 else P.SetColor (P.Swatch 0 0 0 100)
-               in ([P.Saved (colMark : lMarks)], lUses)
+                  inked =
+                    [P.SetOpacity (toRational (tlOpacity tl)) | tlOpacity tl < 1]
+                      <> [toPdfColor (tlColor tl)]
+                      <> map (turnedMark (tlMatrix tl) (ox, oy)) lMarks
+                  marks' = case tlClip tl of
+                    [] -> inked
+                    cs -> [P.ClippedPath (toPdfPath cs) inked]
+               in ([P.Saved marks'], [(f, g, t, turnedBounds (tlMatrix tl) (ox, oy) at) | (f, g, t, at) <- lUses])
           rendered = map renderItem (tfItems tf)
        in (concatMap fst rendered, concatMap snd rendered)
+
+-- | A mark of an upright label turned and scaled about the start of its line.
+turnedMark :: (Double, Double, Double, Double) -> (Sp, Sp) -> P.Mark -> P.Mark
+turnedMark m start mark
+  | m == (1, 0, 0, 1) = mark
+  | otherwise = case mark of
+      P.GlyphRun f size gs -> P.TransformedGlyphRun f size 0 [((toRational a, toRational b, toRational c, toRational d), g, x', y') | (g, x, y) <- gs, let (x', y') = turn (x, y)]
+      P.Rule at | p : ps <- map turn (rectCorners at) -> P.FilledPath P.NonZero (P.Path [P.SubPath p (map P.LineTo ps) True])
+      _ -> mark
+  where
+    (a, b, c, d) = m
+    turn = turnedPoint m start
+
+turnedPoint :: (Double, Double, Double, Double) -> (Sp, Sp) -> (Sp, Sp) -> (Sp, Sp)
+turnedPoint (a, b, c, d) (x0, y0) (x, y) = (x0 + part a c, y0 + part b d)
+  where
+    part along up = Sp (round (toRational along * toRational (unSp (x - x0)) + toRational up * toRational (unSp (y - y0))))
+
+turnedBounds :: (Double, Double, Double, Double) -> (Sp, Sp) -> Rect -> Rect
+turnedBounds m start at
+  | m == (1, 0, 0, 1) = at
+  | otherwise = Rect left bottom (maximum xs - left) (maximum ys - bottom)
+  where
+    (xs, ys) = unzip (map (turnedPoint m start) (rectCorners at))
+    (left, bottom) = (minimum xs, minimum ys)
+
+rectCorners :: Rect -> [(Sp, Sp)]
+rectCorners (Rect x y w h) = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
 
 -- | Render a TikzFigure to SVG bytes, outlining text and math glyphs as paths (root ADR 0642), upright or turned a quarter clockwise (root ADR 0786).
 tikzFigureSvg :: LoadedFonts -> Style -> Sp -> Bool -> Text -> TikzFigure -> Either Text ByteString
@@ -469,54 +505,58 @@ tikzFigureSvg fonts style size turned alt tf = do
                   <> (if null (lsDash ls) then "" else " stroke-dasharray=\"" <> T.intercalate " " (map fmtD (lsDash ls)) <> "\" stroke-dashoffset=\"" <> fmtD (lsDashPhase ls) <> "\"")
                   <> (if op < 1 then " stroke-opacity=\"" <> fmtD op <> "\"" else "")
             pathEl = "<path d=\"" <> T.intercalate " " (map segD (tpShape tp)) <> "\"" <> fillPart <> strokePart <> "/>"
-         in Right $ case tpClip tp of
-              [] -> pathEl
-              cs ->
-                let cid = "tikz-clip-" <> T.pack (show idx)
-                 in "<defs><clipPath id=\"" <> cid <> "\"><path d=\"" <> T.intercalate " " (map segD cs) <> "\"/></clipPath></defs><g clip-path=\"url(#" <> cid <> ")\">" <> pathEl <> "</g>"
-      LabelItem tl ->
-        let (lx, ly) = tlAt tl
-            goPart _ [] = Right ""
-            goPart curX (part : rest) = case part of
-              Literal txt -> do
-                let gs = lfShape fonts shaping txt
-                    starts = scanl (+) curX (map (\g -> realToFrac (shAdvance g) * pt) gs)
-                paths <- mapM (\(g, x) -> glyphPath x ly pt (shOffset g) (shFace g) (shGlyph g) (shText g)) (zip gs starts)
-                more <- goPart (foldl (\_ x -> x) curX starts) rest
-                pure (T.concat paths <> more)
-              Formula tex -> case mathFontOf fonts (bodyRole style) of
-                Nothing -> goPart curX (Literal tex : rest)
-                Just mf -> do
-                  let (nodes, _) = parseMathWithDiags macros tex
-                      box = ML.layoutInline mf (mathExprToNodes (nodesToMathExpr nodes))
-                  paths <- mapM (boxItemPath curX ly pt) (ML.bItems box)
-                  more <- goPart (curX + realToFrac (ML.bW box) * pt) rest
-                  pure (T.concat paths <> more)
-         in goPart lx (tlContent tl)
-    boxItemPath ox oy emPt = \case
+         in Right (clippedBy idx (tpClip tp) pathEl)
+      LabelItem tl -> clippedBy idx (tlClip tl) <$> runPaths (labelInk tl) (fst (tlAt tl)) (tlContent tl)
+    clippedBy idx clip el = case clip of
+      [] -> el
+      cs ->
+        let cid = "tikz-clip-" <> T.pack (show idx)
+         in "<defs><clipPath id=\"" <> cid <> "\"><path d=\"" <> T.intercalate " " (map segD cs) <> "\"/></clipPath></defs><g clip-path=\"url(#" <> cid <> ")\">" <> el <> "</g>"
+    -- where a point of the upright label goes, and how its type is filled
+    labelInk tl =
+      let (x0, y0) = tlAt tl
+          (a, b, c, d) = tlMatrix tl
+          turn (x, y)
+            | tlMatrix tl == (1, 0, 0, 1) = (x, y)
+            | otherwise = (x0 + a * (x - x0) + c * (y0 - y), y0 - (b * (x - x0) + d * (y0 - y)))
+       in (y0, turn, " fill=\"" <> rgbAttr (tlColor tl) <> "\"" <> (if tlOpacity tl < 1 then " fill-opacity=\"" <> fmtD (tlOpacity tl) <> "\"" else ""))
+    runPaths _ _ [] = Right ""
+    runPaths ink@(ly, _, _) curX (LabelRun scale part : rest) = case part of
+      Literal txt -> do
+        let gs = lfShape fonts shaping txt
+            starts = scanl (+) curX (map (\g -> realToFrac (shAdvance g) * emPt) gs)
+        paths <- mapM (\(g, x) -> glyphPath ink x ly emPt (shOffset g) (shFace g) (shGlyph g) (shText g)) (zip gs starts)
+        more <- runPaths ink (foldl (\_ x -> x) curX starts) rest
+        pure (T.concat paths <> more)
+      Formula tex -> case mathFontOf fonts (bodyRole style) of
+        Nothing -> runPaths ink curX (LabelRun scale (Literal tex) : rest)
+        Just mf -> do
+          let (nodes, _) = parseMathWithDiags macros tex
+              box = ML.layoutInline mf (mathExprToNodes (nodesToMathExpr nodes))
+          paths <- mapM (boxItemPath ink curX ly emPt) (ML.bItems box)
+          more <- runPaths ink (curX + realToFrac (ML.bW box) * emPt) rest
+          pure (T.concat paths <> more)
+      where
+        emPt = scale * pt
+    boxItemPath ink@(_, turn, fill) ox oy emPt = \case
       ML.IGlyph x y s face g ->
-        glyphPath (ox + realToFrac x * emPt) (oy - realToFrac y * emPt) (realToFrac s * emPt) (0 :: Double, 0 :: Double) face g ""
+        glyphPath ink (ox + realToFrac x * emPt) (oy - realToFrac y * emPt) (realToFrac s * emPt) (0 :: Double, 0 :: Double) face g ""
       ML.IRule x y w h ->
-        Right
-          ( "<rect x=\""
-              <> fmtD (ox + realToFrac x * emPt)
-              <> "\" y=\""
-              <> fmtD (oy - realToFrac (y + h) * emPt)
-              <> "\" width=\""
-              <> fmtD (realToFrac w * emPt)
-              <> "\" height=\""
-              <> fmtD (realToFrac h * emPt)
-              <> "\" fill=\"rgb(0,0,0)\"/>"
-          )
+        let (left, top, width, height) = (ox + realToFrac x * emPt, oy - realToFrac (y + h) * emPt, realToFrac w * emPt, realToFrac h * emPt)
+            corners = [(left, top), (left + width, top), (left + width, top + height), (left, top + height)]
+         in Right $
+              if map turn corners == corners
+                then "<rect x=\"" <> fmtD left <> "\" y=\"" <> fmtD top <> "\" width=\"" <> fmtD width <> "\" height=\"" <> fmtD height <> "\"" <> fill <> "/>"
+                else "<path d=\"M " <> T.intercalate " L " [fmtD px <> " " <> fmtD py | (px, py) <- map turn corners] <> " Z\"" <> fill <> "/>"
       ML.INotdef x y s face t ->
-        glyphPath (ox + realToFrac x * emPt) (oy - realToFrac y * emPt) (realToFrac s * emPt) (0 :: Double, 0 :: Double) face 0 t
+        glyphPath ink (ox + realToFrac x * emPt) (oy - realToFrac y * emPt) (realToFrac s * emPt) (0 :: Double, 0 :: Double) face 0 t
       ML.IMissing _ -> Right ""
-    glyphPath x baseline scalePt (ox, oy) face gid txt =
+    glyphPath (_, turn, fill) x baseline scalePt (ox, oy) face gid txt =
       case lfGlyphOutline fonts face gid of
         OutlinePath segs ->
-          let at (ex, ey) = (x + (realToFrac ox + realToFrac ex) * scalePt, baseline - (realToFrac oy + realToFrac ey) * scalePt)
+          let at (ex, ey) = turn (x + (realToFrac ox + realToFrac ex) * scalePt, baseline - (realToFrac oy + realToFrac ey) * scalePt)
               ds = outlineSegs at segs
-           in if null ds then Right "" else Right ("<path d=\"" <> T.intercalate " " ds <> "\" fill=\"rgb(0,0,0)\"/>")
+           in if null ds then Right "" else Right ("<path d=\"" <> T.intercalate " " ds <> "\"" <> fill <> "/>")
         OutlineUnconvertible _ -> Left ("グリフの輪郭を取れません: " <> txt)
         OutlineReadFailure -> Left ("グリフの輪郭を読み取れません: " <> txt)
     outlineSegs at = go (0, 0)

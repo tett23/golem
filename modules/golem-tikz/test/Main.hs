@@ -19,14 +19,14 @@ env :: TikzEnv
 env =
   TikzEnv
     { teColor = const Nothing,
-      teNode = \parts -> NodeBox (5 * fromIntegral (sum (map widthOf parts))) 7 2,
+      teNode = \runs -> NodeBox (sum [5 * lrScale r * widthOf (lrPart r) | r <- runs]) (7 * maximum (map lrScale runs)) (2 * maximum (map lrScale runs)),
       teFontSize = 10,
       teStyles = Map.empty
     }
   where
     widthOf = \case
-      Literal t -> T.length t
-      Formula t -> T.length t + 2
+      Literal t -> fromIntegral (T.length t)
+      Formula t -> fromIntegral (T.length t) + 2
 
 loc :: Text -> [LocatedText]
 loc src = go 0 (T.splitOn "\n" src)
@@ -64,7 +64,7 @@ sameItems :: [TikzItem] -> [TikzItem] -> Bool
 sameItems xs ys = length xs == length ys && and (zipWith same xs ys)
   where
     same (PathItem a) (PathItem b) = a {tpShape = [], tpClip = []} == b {tpShape = [], tpClip = []} && segments (tpShape a) (tpShape b) && segments (tpClip a) (tpClip b)
-    same (LabelItem a) (LabelItem b) = tlRole a == tlRole b && tlContent a == tlContent b && moved (tlAt a) (tlAt b)
+    same (LabelItem a) (LabelItem b) = tlRole a == tlRole b && tlContent a == tlContent b && tlMatrix a == tlMatrix b && tlColor a == tlColor b && moved (tlAt a) (tlAt b) && segments (tlClip a) (tlClip b)
     same _ _ = False
     segments as bs = length as == length bs && and (zipWith segment as bs)
     segment (Move p) (Move q) = moved p q
@@ -167,7 +167,7 @@ main =
         testCase "root ADR 0642 I1: node math and literal parts" $ do
           case compile "\\node at (0,0) {$x$ and A};" of
             Right fig ->
-              [tlContent l | LabelItem l <- tfItems fig] @?= [[Formula "x", Literal " and A"]]
+              [map lrPart (tlContent l) | LabelItem l <- tfItems fig] @?= [[Formula "x", Literal " and A"]]
             Left ds -> assertFailure ("unexpected diagnostics: " <> show ds),
         testCase "root ADR 0642 I1: transcendental functions and default 101-point plot" $ do
           assertBool "sin(30)" (abs (sinDeg 30 - 0.5) < 1e-12)
@@ -294,7 +294,7 @@ main =
           lines' ", grid=major" - lines' "" @?= 5
           lines' ", grid=none" - lines' "" @?= 0,
         testCase "root ADR 0642: a line break before a closing brace ends no node" $ do
-          codes "\\node {a\\\\}; \\node at (2,0) {b};" @?= ["G08811"],
+          labels "\\node {a\\\\}; \\node at (2,0) {b};" @?= [[Literal "a"], [Literal "b"]],
         testCase "root ADR 0804 I1: a key that is not drawn is an error" $ do
           let one src = (src, codes src) @?= (src, ["G08812"])
           mapM_ one ["\\node[" <> k <> "] {A};" | k <- ["text width=2cm", "transform shape", "align=justify", "align=none", "font=\\bfseries", "font=Large", "font=\\small\\itshape", "xscale=2", "yscale=2", "xslant=1", "yslant=1", "rotate around={30:(0,0)}", "x=2cm"]]
@@ -346,6 +346,137 @@ main =
           labels "\\foreach \\l in {a/b} { \\node {\\l}; }" @?= [[Literal "a/b"]]
           labels "\\foreach \\l in {1} { \\node {\\l回}; }" @?= [[Literal "1回"]]
           compile "\\foreach \\p in {{(0,0)},{(1,1)}} { \\fill \\p circle (1pt); }" @?= compile "\\fill (0,0) circle (1pt); \\fill (1,1) circle (1pt);",
+        testCase "root ADR 0804 I1: every key of a node with type changes its picture" $ do
+          let differs with without = assertBool (T.unpack with) (either (const False) (const True) (compile with) && compile with /= compile without)
+          mapM_
+            (\k -> differs ("\\node[" <> k <> "] {A};") "\\node {A};")
+            ["red", "color=red", "text=red", "opacity=0.5", "fill opacity=0.5", "text opacity=0.5", "transparent", "rotate=30", "scale=2", "font=\\Large"]
+          mapM_
+            (\k -> differs ("\\draw (0,0) -- (1,1); \\node[" <> k <> "] {A};") "\\draw (0,0) -- (1,1); \\node {A};")
+            ["shift={(3,1)}", "xshift=1cm", "yshift=1cm"]
+          mapM_ (\k -> differs ("\\node[" <> k <> "] {A\\\\Bbbb};") "\\node {A\\\\Bbbb};") ["align=left", "align=right", "align=flush left", "align=flush right"]
+          differs "\\draw (0,0) -- node[sloped, above] {A} (1,1);" "\\draw (0,0) -- node[above] {A} (1,1);"
+          compile "\\node[align=left] {A\\\\Bbbb};" @?= compile "\\node[align=flush left] {A\\\\Bbbb};",
+        testCase "root ADR 0804 I4: the colour and the opacity that reach a node are those of its type" $ do
+          let inks src = either (map (\d -> (tdCode d, 0))) (\fig -> [(name (tlColor l), tlOpacity l) | LabelItem l <- tfItems fig]) (compile src)
+              name c = Map.findWithDefault "?" (ccMagenta c, ccCyan c, ccBlack c) (Map.fromList [((10000, 0, 0), "red"), ((10000, 10000, 0), "blue"), ((0, 0, 10000), "black")])
+              one src want = (src, inks src) @?= (src, [want])
+          one "\\node {A};" ("black", 1)
+          one "\\node[red] {A $x$};" ("red", 1)
+          one "\\node[text=red,color=blue] {A};" ("blue", 1)
+          one "\\node[color=blue,text=red] {A};" ("red", 1)
+          one "\\node[text=red,blue] {A};" ("blue", 1)
+          one "\\draw[red] (0,0) -- node {A} (1,0);" ("red", 1)
+          one "\\draw[draw=red] (0,0) -- node {A} (1,0);" ("black", 1)
+          one "\\begin{scope}[text=red] \\node {A}; \\end{scope}" ("red", 1)
+          one "\\begin{scope}[every node/.style={draw,red}] \\node {A}; \\end{scope}" ("red", 1)
+          one "\\node[opacity=0.3] {A};" ("black", 0.3)
+          one "\\node[fill=red, fill opacity=0.3] {A};" ("black", 0.3)
+          one "\\node[fill opacity=0.3, text opacity=1] {A};" ("black", 1)
+          one "\\node[text opacity=0.5, opacity=0.3] {A};" ("black", 0.5)
+          one "\\begin{scope}[opacity=0.3] \\node {A}; \\end{scope}" ("black", 0.3)
+          one "\\matrix[matrix of nodes] {|[red]| A \\\\};" ("red", 1)
+          one "\\matrix[matrix of nodes, red] {A \\\\};" ("red", 1)
+          one "\\node[label={[red]above:B}] {};" ("red", 1)
+          -- a label has the options of the path, not those of its node
+          inks "\\node[fill, text=red, label=above:B] {A};" @?= [("red", 1), ("black", 1)]
+          drop 2 (inks "\\begin{tikzcd} A \\ar[r, red, \"f\"] & B \\end{tikzcd}") @?= [("red", 1)],
+        testCase "root ADR 0804 I5: the box of the type is in the frame, turned and scaled with it" $
+          sequence_
+            [ case compile ("\\node[draw, inner sep=" <> sep <> ", rotate=" <> angle <> ", scale=" <> size <> ", anchor=" <> anchor <> place <> "] {" <> text <> "};") of
+                Right fig -> case tfItems fig of
+                  PathItem frame : lines' -> do
+                    let corners = [p | s <- tpShape frame, Just p <- [case s of Move p -> Just p; Line p -> Just p; _ -> Nothing]]
+                    length corners @?= 4
+                    assertBool "it has lines" (not (null lines'))
+                    sequence_ [assertBool (show (sep, angle, size, anchor, text, c, corners)) (inside corners c) | LabelItem l <- lines', c <- labelBox l]
+                  other -> assertFailure (show other)
+                Left ds -> assertFailure (show ds)
+            | sep <- ["0pt", "3pt"],
+              angle <- ["0", "30", "90", "-135"],
+              size <- ["0.5", "1", "2"],
+              anchor <- ["center", "south west", "east", "base"],
+              place <- ["", ", shift={(1,2)}"],
+              text <- ["A", "Abc $x$", "A\\\\Bbbb\\\\C", "{\\tiny a}\\\\\\Huge B\\\\"]
+            ],
+        testCase "root ADR 0804 I5: a node turns about its anchor" $ do
+          -- the anchor is at the point, whatever the turn
+          let boxOf o = case compile ("\\useasboundingbox (0,0) rectangle (1,1); \\node[" <> o <> "] {Ab};") of
+                Right fig -> [labelBox l | LabelItem l <- tfItems fig]
+                Left ds -> error (show ds)
+              south o = case boxOf o of
+                [[a, b, _, _]] -> ((fst a + fst b) / 2, (snd a + snd b) / 2)
+                other -> error (show other)
+              close (a, b) (c, d) = assertBool (show ((a, b), (c, d))) (abs (a - c) < 1e-6 && abs (b - d) < 1e-6)
+          close (south "inner sep=0pt, outer sep=0pt, anchor=south, rotate=90") (south "inner sep=0pt, outer sep=0pt, anchor=south")
+          close (south "inner sep=0pt, outer sep=0pt, anchor=south, scale=3") (south "inner sep=0pt, outer sep=0pt, anchor=south"),
+        testCase "root ADR 0804 I6: line breaks make lines 1.2 times the size of font= apart" $ do
+          let starts src = either (error . show) (\fig -> [snd (tlAt l) | LabelItem l <- tfItems fig]) (compile src)
+              gaps src = let ys = starts src in zipWith (-) (drop 1 ys) ys
+              near' src want = assertBool (T.unpack src <> show (gaps src)) (length (gaps src) == length want && and (zipWith (\a b -> abs (a - b) < 1e-6) (gaps src) want))
+          near' "\\node {A\\\\B};" [12]
+          near' "\\node {A\\\\B\\\\C};" [12, 12]
+          near' "\\node {A\\\\[2pt]B};" [14]
+          near' "\\node {A\\\\ [-2pt] B};" [10]
+          near' "\\node[font=\\small] {A\\\\B};" [10.8]
+          near' "\\node {\\Large A\\\\B};" [12]
+          near' "\\node {A\\\\\\\\B};" [24]
+          -- an empty last line has its room and no label
+          let height src = either (error . show) tfHeight (compile src)
+          assertBool "the room" (abs (height "\\node {A\\\\};" - height "\\node {A};" - 10) < 1e-6)
+          -- the lines are centred without align
+          let lefts src = either (error . show) (\fig -> [round (fst (tlAt l)) | LabelItem l <- tfItems fig]) (compile src) :: [Int]
+              from src = let xs = lefts src in map (subtract (minimum xs)) xs
+          from "\\node {A\\\\Bcdef};" @?= [10, 0]
+          from "\\node[align=left] {A\\\\Bcdef};" @?= [0, 0]
+          from "\\node[align=right] {A\\\\Bcdef};" @?= [20, 0]
+          codes "\\node {{A\\\\B}};" @?= ["G08811"]
+          codes "\\node {A\\\\[2]B};" @?= ["G08811"],
+        testCase "root ADR 0804 I3: a command of the size holds to the end of its group" $ do
+          let sizes src = either (error . show) (\fig -> [[(lrScale r, lrPart r) | r <- tlContent l] | LabelItem l <- tfItems fig]) (compile src)
+          sizes "\\node {{\\Large A}B};" @?= [[(1.44, Literal "A"), (1, Literal "B")]]
+          sizes "\\node {a \\small b $x$};" @?= [[(1, Literal "a "), (0.9, Literal "b "), (0.9, Formula "x")]]
+          -- of the size of the figure, not of font=
+          sizes "\\node[font=\\small] {a{\\Large b}};" @?= [[(0.9, Literal "a"), (1.44, Literal "b")]]
+          sizes "\\node {\\Large A\\\\B};" @?= [[(1.44, Literal "A")], [(1.44, Literal "B")]]
+          map (concatMap (map fst)) [sizes ("\\node {\\" <> n <> " A};") | n <- ["tiny", "scriptsize", "footnotesize", "small", "normalsize", "large", "Large", "LARGE", "huge", "Huge"]] @?= map pure [0.5, 0.7, 0.8, 0.9, 1, 1.2, 1.44, 1.728, 2.074, 2.488],
+        testCase "root ADR 0804 I7: nothing that reaches the type leaves it as it was" $ do
+          let plain = "\\node[draw] {A};"
+          mapM_ (\k -> (k, compile ("\\node[draw, " <> k <> "] {A};")) @?= (k, compile plain)) ["rotate=0", "scale=1", "opacity=1", "text=black", "font=\\normalsize", "align=left"]
+          either (error . show) (\fig -> [(tlMatrix l, tlClip l) | LabelItem l <- tfItems fig]) (compile plain) @?= [((1, 0, 0, 1), [])]
+          -- the scaling and the turn of a scope move a node only
+          either (error . show) (\fig -> [tlMatrix l | LabelItem l <- tfItems fig]) (compile "\\begin{scope}[scale=2, rotate=30] \\node at (1,0) {A}; \\end{scope}") @?= [(1, 0, 0, 1)],
+        testCase "root ADR 0804: a clip holds for the type" $
+          either (error . show) (\fig -> [not (null (tlClip l)) | LabelItem l <- tfItems fig]) (compile "\\node {A}; \\clip (0,0) rectangle (1,1); \\node {B};") @?= [False, True],
+        testCase "root ADR 0804: a cell is turned with its frame, and the matrix has its room" $
+          case compile "\\matrix[matrix of nodes, nodes={draw, inner sep=1pt}] {|[rotate=90]| Abcdef & B \\\\ C & D \\\\};" of
+            Right fig -> do
+              let frames = [[p | s <- tpShape f, Just p <- [case s of Move p -> Just p; Line p -> Just p; _ -> Nothing]] | PathItem f <- tfItems fig, Just _ <- [tpStroke f]]
+                  boxes = [labelBox l | LabelItem l <- tfItems fig]
+                  span' f ps = (minimum (map f ps), maximum (map f ps))
+                  apart (_, a) (b, _) = a <= b + 1e-6
+              length frames @?= 4
+              sequence_ [assertBool (show (f, b)) (all (inside f) b) | (f, b) <- zip frames boxes]
+              case frames of
+                [a, b, c, _] -> do
+                  assertBool "beside" (span' fst a `apart` span' fst b)
+                  assertBool "below" (span' snd a `apart` span' snd c)
+                _ -> assertFailure (show frames)
+            Left ds -> assertFailure (show ds),
+        testCase "root ADR 0804 A2: the name of the y axis is clear of the axis, its ticks and their numbers" $
+          case compile "\\begin{axis}[xlabel=$x$, ylabel={A long name}, xmin=0, xmax=1, ymin=0, ymax=1000]\\addplot {x};\\end{axis}" of
+            Right fig -> do
+              let named = [labelBox l | LabelItem l <- tfItems fig, map lrPart (tlContent l) == [Literal "A long name"]]
+                  others = [labelBox l | LabelItem l <- tfItems fig, map lrPart (tlContent l) /= [Literal "A long name"]]
+                  -- all but the plot, which is clipped to the frame
+                  strokes = [p | PathItem f <- tfItems fig, null (tpClip f), Just _ <- [tpStroke f], s <- tpShape f, Just p <- [case s of Move p -> Just p; Line p -> Just p; _ -> Nothing]]
+                  bounds ps = (minimum (map fst ps), minimum (map snd ps), maximum (map fst ps), maximum (map snd ps))
+                  meets (a, b, c, d) (e, f, g, h) = a < g && e < c && b < h && f < d
+              length named @?= 1
+              assertBool "there are numbers" (length others > 5)
+              sequence_ [assertBool (show (bounds n, bounds o)) (not (bounds n `meets` bounds o)) | n <- named, o <- others]
+              sequence_ [assertBool (show (bounds n, x)) (right < x) | n <- named, let (_, _, right, _) = bounds n, (x, _) <- strokes]
+            Left ds -> assertFailure (show ds),
         testCase "root ADR 0642: an error is on the line of its statement" $ do
           let at src = either (map (\d -> (tdCode d, line src (tdSpan d)))) (const []) (compile src)
               line src (SrcSpan _ from _) = 1 + T.count "\n" (T.take from src)
@@ -359,7 +490,7 @@ main =
         testCase "root ADR 0642 I1: a pin is a label joined to its node by a line" $ do
           case (compile "\\node[draw, pin=above:{far}] {a};", compile "\\node[draw, label=above:{far}] {a};") of
             (Right pinned, Right labelled) -> do
-              [tlContent l | LabelItem l <- tfItems pinned] @?= [[Literal "a"], [Literal "far"]]
+              [map lrPart (tlContent l) | LabelItem l <- tfItems pinned] @?= [[Literal "a"], [Literal "far"]]
               count pinned - count labelled @?= 1
               assertBool "further away than a label" (abs (tfHeight pinned - tfHeight labelled - 12.9) < 1e-6)
             other -> assertFailure (show other)
@@ -377,9 +508,17 @@ main =
       ]
   where
     messages = either (map tdMessage) (const []) . compile
-    labels src = either (map ((: []) . Literal . tdCode)) (\fig -> [tlContent l | LabelItem l <- tfItems fig]) (compile src)
+    labels src = either (map ((: []) . Literal . tdCode)) (\fig -> [map lrPart (tlContent l) | LabelItem l <- tfItems fig]) (compile src)
+    -- the corners of the box of a line, from the start of its baseline: below, below its end, above its end, above
+    labelBox l =
+      let (NodeBox w h d, (a, b, c, e), (x0, y0)) = (teNode env (tlContent l), tlMatrix l, tlAt l)
+       in [(x0 + a * x + c * y, y0 - (b * x + e * y)) | (x, y) <- [(0, -d), (w, -d), (w, h), (0, h)]]
+    -- whether a point is in a convex quadrilateral
+    inside corners (x, y) =
+      let sides = [(cx - bx) * (y - by) - (cy - by) * (x - bx) | ((bx, by), (cx, cy)) <- zip corners (drop 1 corners <> take 1 corners)]
+       in all (>= -1e-6) sides || all (<= 1e-6) sides
     has found one = assertBool (show found) (one `elem` found)
     count f = length [() | PathItem _ <- tfItems f]
     ticks o = case compile ("\\begin{axis}[" <> o <> "]\\end{axis}") of
-      Right fig -> [t | LabelItem l <- tfItems fig, Formula t <- tlContent l]
+      Right fig -> [t | LabelItem l <- tfItems fig, Formula t <- map lrPart (tlContent l)]
       Left ds -> map tdCode ds
