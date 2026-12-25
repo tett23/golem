@@ -1,6 +1,6 @@
 # ADR 0814: 成果物を作る脚を `build-outputs` に分け、成果物を待つだけのジョブを無くす
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

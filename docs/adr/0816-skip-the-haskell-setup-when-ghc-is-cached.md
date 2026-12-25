@@ -1,6 +1,6 @@
 # ADR 0816: GHC と cabal がキャッシュから戻ったとき、`haskell-actions/setup` を飛ばす
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

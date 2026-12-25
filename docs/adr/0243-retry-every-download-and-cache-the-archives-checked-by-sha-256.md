@@ -1,6 +1,6 @@
 # ADR 0243: CI の取得を一つの補助スクリプトで再試行し、取得物のアーカイブを SHA-256 で照合してキャッシュする
 
-Status: accepted
+Status: superseded [{"part":"`build` のアーカイブのキャッシュ","by":["docs/adr/0815-share-emet-and-sofel-with-every-job-that-builds-golem.md"],"kind":"supplement","note":"二つに分け、`native-deps` も保存する"}]
 
 ## 文脈
 

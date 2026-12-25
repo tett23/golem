@@ -1,6 +1,6 @@
 # ADR 0009: CI の高速化
 
-Status: superseded [{"by":["docs/adr/0021-docs-workflow-and-ci-gate.md"],"part":"docs だけの変更を省く根拠"},{"by":["docs/adr/0045-split-x86-build-and-pull-request-cache.md"],"part":"プルリクエストでの `dist-newstyle` のキャッシュの保存"},{"by":["docs/adr/0141-smaller-ghc-and-hackage-index-caches.md"],"part":"GHC と Hackage の索引のキャッシュのキーと中身"},{"by":["docs/adr/0228-keep-the-ci-caches-under-the-10-gb-limit.md"],"part":"`main` の `dist-newstyle` の保存の条件と古い `dist-` のキャッシュを消すこと"}]
+Status: superseded [{"by":["docs/adr/0021-docs-workflow-and-ci-gate.md"],"part":"docs だけの変更を省く根拠"},{"by":["docs/adr/0045-split-x86-build-and-pull-request-cache.md"],"part":"プルリクエストでの `dist-newstyle` のキャッシュの保存"},{"by":["docs/adr/0141-smaller-ghc-and-hackage-index-caches.md"],"part":"GHC と Hackage の索引のキャッシュのキーと中身"},{"by":["docs/adr/0228-keep-the-ci-caches-under-the-10-gb-limit.md"],"part":"`main` の `dist-newstyle` の保存の条件と古い `dist-` のキャッシュを消すこと"},{"part":"「3. GHC をキャッシュする」の、キャッシュが戻っても setup を走らせること","by":["docs/adr/0816-skip-the-haskell-setup-when-ghc-is-cached.md"],"kind":"replace"}]
 
 ## 文脈
 

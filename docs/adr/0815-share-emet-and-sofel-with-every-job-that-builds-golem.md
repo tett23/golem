@@ -1,6 +1,6 @@
 # ADR 0815: emet と sofel を `native-deps` で一度だけ組み、`cache-dist` にも配る
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

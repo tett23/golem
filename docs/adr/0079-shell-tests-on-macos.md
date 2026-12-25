@@ -1,6 +1,6 @@
 # ADR 0079: スクリプトのテストを macOS の BSD の道具でも走らせる
 
-Status: superseded [{"part":"実装すること","by":["docs/adr/0748-zero-test-skips-and-macos-scripts-split.md"],"kind":"supplement","note":"OS 専用項目とツール依存項目を Linux 側へ一元化し、GOLEM_SCRIPT_TEST_SCOPE で分離する"}]
+Status: superseded [{"part":"実装すること","by":["docs/adr/0748-zero-test-skips-and-macos-scripts-split.md"],"kind":"supplement","note":"OS 専用項目とツール依存項目を Linux 側へ一元化し、GOLEM_SCRIPT_TEST_SCOPE で分離する"},{"part":"`scripts-macos` を飛ばす条件","by":["docs/adr/0817-run-the-macos-script-tests-only-for-script-changes.md"],"kind":"replace"}]
 
 ## 文脈
 

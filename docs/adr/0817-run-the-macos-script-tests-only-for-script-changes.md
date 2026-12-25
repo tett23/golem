@@ -1,6 +1,6 @@
 # ADR 0817: スクリプトを変えないプルリクエストでは `scripts-macos` を省く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0211: 2026-11-08 の ADR のレビューで見つかった、実装が決めた点を記録する
 
-Status: superseded [{"by":["docs/adr/0236-record-what-implementations-decided-found-by-the-second-review-of-2026-11-08.md"],"part":"A2 の制御の後ろの空きと A3 の確かめ方"},{"by":["docs/adr/0354-remove-leading-boms-from-table-files.md"],"part":"A4 の先頭の連続 BOM"}]
+Status: superseded [{"by":["docs/adr/0236-record-what-implementations-decided-found-by-the-second-review-of-2026-11-08.md"],"part":"A2 の制御の後ろの空きと A3 の確かめ方"},{"by":["docs/adr/0354-remove-leading-boms-from-table-files.md"],"part":"A4 の先頭の連続 BOM"},{"part":"`wasm` ジョブの待ち方","by":["docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md"],"kind":"replace"}]
 
 ## 文脈
 
