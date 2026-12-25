@@ -570,8 +570,14 @@ data UnicodeFontRule = UnicodeFontRule
     ufSha256 :: !(Maybe Text),
     ufVersion :: !(Maybe Text)
   }
-  deriving stock (Eq, Show, Generic)
-  deriving anyclass (NFData)
+  deriving stock (Eq, Show)
+
+{- | Written out because golem-unicode has no 'NFData' (root ADR 0411 I5): the
+fields of a 'UnicodeFontMatch' are strict texts and numbers, so that evaluated
+to its constructor it is evaluated whole.
+-}
+instance NFData UnicodeFontRule where
+  rnf (UnicodeFontRule matches font sha256 version) = foldr seq () matches `seq` rnf (font, sha256, version)
 
 -- | The generic families a role can name (docs/adr/0423): Mincho-like, Gothic-like, and monospace.
 data GenericFamily = GenericSerif | GenericSansSerif | GenericMonospace

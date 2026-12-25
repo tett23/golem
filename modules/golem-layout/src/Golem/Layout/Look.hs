@@ -25,7 +25,7 @@ module Golem.Layout.Look
   )
 where
 
-import Control.DeepSeq (NFData)
+import Control.DeepSeq (NFData (..))
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import GHC.Generics (Generic)
@@ -247,8 +247,22 @@ data Look = Look
     one; set on the look of the box alone
     -} lkBox :: !(Maybe (Sp, Maybe Int))
   }
-  deriving stock (Eq, Ord, Show, Generic)
-  deriving anyclass (NFData)
+  deriving stock (Eq, Ord, Show)
+
+{- | Written out because golem-unicode has no 'NFData' (root ADR 0411 I5): a
+'CharClass' has no fields, so that evaluated to its constructor it is
+evaluated whole. The pattern names every field: a new one does not compile
+until it is added here.
+-}
+instance NFData Look where
+  rnf (Look face latinFace size synthetic latinSynthetic color kerning tracking proportional baselineShift code url kenten background padding link lang wrapMark features inlineFeatures axisSettings embeddingScope inlineGlyph outline outlineRanges position nominalSize scriptGlyphs underline strikethrough noBreak fullWidthPunctuation rubyBaseLeaf rubyBaseLength rubyReading rubyOptions rubyOtherReading rubyFollowed latinWord quote refNumber box) =
+    maybe () (`seq` ()) quote
+      `seq` rnf (face, latinFace, size, synthetic, latinSynthetic, color, kerning)
+      `seq` rnf (tracking, proportional, baselineShift, code, url, kenten, background)
+      `seq` rnf (padding, link, lang, wrapMark, features, inlineFeatures, axisSettings)
+      `seq` rnf (embeddingScope, inlineGlyph, outline, outlineRanges, position, nominalSize, scriptGlyphs)
+      `seq` rnf (underline, strikethrough, noBreak, fullWidthPunctuation, rubyBaseLeaf, rubyBaseLength, rubyReading)
+      `seq` rnf (rubyOptions, rubyOtherReading, rubyFollowed, latinWord, refNumber, box)
 
 data InlineGlyph
   = VariationRequest !SrcSpan !Char !Char

@@ -22,13 +22,11 @@ module Golem.Unicode.CharClass
   )
 where
 
-import Control.DeepSeq (NFData)
 import Data.Char (GeneralCategory (..), generalCategory, isAscii, isDigit, isSpace, ord)
 import Data.IntSet qualified as IntSet
 import Data.List (mapAccumL)
 import Data.Text (Text)
 import Data.Text qualified as T
-import GHC.Generics (Generic)
 
 -- | JLReq character classes used by the rules (cl-01 … cl-27).
 data CharClass
@@ -48,8 +46,7 @@ data CharClass
   | Ideograph -- cl-19 and other full-width characters
   | Western -- cl-27
   | Phonetic -- IPA, neither Japanese nor Western (root ADR 0601)
-  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (NFData)
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 {- | The classes as tables (docs/adr/0250): each list is made a set once,
 when it is first used, so that a character is looked up, not compared
