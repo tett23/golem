@@ -22,6 +22,7 @@ module Golem.Length
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -29,7 +30,7 @@ import Golem.Length.Decimal (showRationalDigits)
 
 -- | Scaled points: 1pt = 65536sp. A newtype, so as not to be taken for another integer.
 newtype Sp = Sp {unSp :: Integer}
-  deriving newtype (Eq, Ord, Show, Num)
+  deriving newtype (Eq, Ord, Show, Num, NFData)
 
 -- | The units of absolute lengths a writer may write.
 data Unit = Pt | Mm | In | Q | H

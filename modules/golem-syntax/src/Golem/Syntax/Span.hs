@@ -32,6 +32,7 @@ module Golem.Syntax.Span
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.ByteString qualified as BS
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -39,12 +40,14 @@ import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 
 {- | Identifies a source file. Ids are assigned in a deterministic order
 (manifest order, then first reference), never per run.
 -}
 newtype FileId = FileId Int
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A half-open byte range in the UTF-8 encoding of a file.
 
@@ -60,14 +63,16 @@ data AnchorStep = AnchorStep
   { anchorKind :: !Text,
     anchorIndex :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The path from the root to the CST node that contains a written token.
 data SourceNode = SourceNode
   { sourceNodePath :: ![AnchorStep],
     sourceNodeSpan :: !SrcSpan
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data SrcSpan = MkSrcSpan
   { spanFile :: !FileId,
@@ -77,6 +82,8 @@ data SrcSpan = MkSrcSpan
     spanOrigins :: !(Maybe [Segment]),
     spanSourceNode :: !(Maybe SourceNode)
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 -- | A span of the range alone.
 pattern SrcSpan :: FileId -> Int -> Int -> SrcSpan
@@ -113,7 +120,8 @@ names the construction position as its related position; one at a
 placeless node is put at the construction position.
 -}
 data Made = Unmade | Borrowed !SrcSpan | Placeless !SrcSpan
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The construction position of a node a filter made, Nothing for a node with a range of its own.
 madeBy :: SrcSpan -> Maybe SrcSpan
@@ -133,7 +141,8 @@ token; and characters without a token, each mapped to the range of the
 node that holds them.
 -}
 data SegmentKind = OneToOneSegment | TokenSegment | NodeSegment
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 -- | A segment: its kind, the number of its characters and its range.
 data Segment = Segment
@@ -141,7 +150,8 @@ data Segment = Segment
     segCount :: !Int,
     segSpan :: !SrcSpan
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 withoutOrigins :: SrcSpan -> SrcSpan
 withoutOrigins sp = sp {spanOrigins = Nothing}
@@ -322,7 +332,8 @@ data FileTable = FileTable
     ftByPath :: !(Map FilePath FileId),
     ftById :: !(Map FileId FilePath)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 emptyFileTable :: FileTable
 emptyFileTable = FileTable 0 Map.empty Map.empty

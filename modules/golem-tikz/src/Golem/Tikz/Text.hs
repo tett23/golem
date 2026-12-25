@@ -6,6 +6,7 @@ module Golem.Tikz.Text
     matching,
     topSplit,
     topBreak,
+    braceSplit,
   )
 where
 
@@ -64,3 +65,16 @@ topBreak :: Char -> Text -> Maybe (Text, Text)
 topBreak sep t = case topSplit sep t of
   a : rest@(_ : _) -> Just (a, T.intercalate (T.singleton sep) rest)
   _ -> Nothing
+
+-- | Split at a character that is not in braces.
+braceSplit :: Char -> Text -> [Text]
+braceSplit sep = go (0 :: Int) ""
+  where
+    go depth acc t = case T.uncons t of
+      Nothing -> [acc]
+      Just (c, rest)
+        | c == '\\' -> go depth (acc <> T.take 2 t) (T.drop 2 t)
+        | c == sep && depth == 0 -> acc : go depth "" rest
+        | c == '{' -> go (depth + 1) (T.snoc acc c) rest
+        | c == '}' -> go (depth - 1) (T.snoc acc c) rest
+        | otherwise -> go depth (T.snoc acc c) rest

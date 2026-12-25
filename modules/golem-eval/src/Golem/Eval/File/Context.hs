@@ -41,6 +41,7 @@ module Golem.Eval.File.Context
   )
 where
 
+import Control.DeepSeq (NFData)
 import Control.Monad (unless, when)
 import Control.Monad.State.Strict
 import Data.ByteString (ByteString)
@@ -51,6 +52,7 @@ import Data.Maybe (isNothing, listToMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import GHC.Generics (Generic)
 import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
 import Golem.Eval.Builtin
@@ -203,7 +205,8 @@ data Asset
     AssetPresent
   | -- | a path that cannot be used: absolute, a URL, outside the root, or missing
     AssetInvalid !PathError
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A table read by a bundled command (root ADR 0570).
 data TableAsset = TableParsed !Table | TableAbsent | TableRejectedAsset
@@ -221,7 +224,8 @@ data Usage = Usage
     -- | where the file overrides the built-in commands, for the tools (root ADR 0471)
     usageOverrides :: !Overrides
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data EvalResult = EvalResult
   { erDocument :: !Document,
@@ -245,6 +249,8 @@ data EvalResult = EvalResult
     -- | the matches of the regex styles of each paragraph matched, in the order of the document (root ADR 0661)
     erRegexMatches :: ![[RegexCandidate]]
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 {- | Where a file overrides the built-in commands (root ADR 0471), for the
 stages before the evaluation and the tools: the names the plugins
@@ -256,7 +262,8 @@ data Overrides = Overrides
   { ovPlugins :: !(Set (Space, Text)),
     ovListed :: ![(Space, Text, Int)]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 noOverrides :: Overrides
 noOverrides = Overrides Set.empty []
@@ -381,7 +388,8 @@ withBodyValues rejected input evaluate consume =
 
 -- | Where .gm uses a name: an inline command, a block command, or an expression (root ADR 0451).
 data Space = InlineSpace | BlockSpace | ExprSpace
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 type M = State St
 

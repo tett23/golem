@@ -28,7 +28,9 @@ module Golem.Typeset.Box
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Maybe (isJust)
+import GHC.Generics (Generic)
 import Golem.Geometry (Path (..), Segment (..), SubPath (..), segmentEnd)
 import Golem.Geometry qualified as G
 import Golem.LayoutSpec (Rect (..))
@@ -254,7 +256,8 @@ data BoxPaint = BoxPaint
     bpSides :: ![BoxSide],
     bpRadius :: !Sp
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The marks of a part of a box in its rectangle, with their swatches:
 those of the background and those of the border (docs/adr/0271). A part with no round
