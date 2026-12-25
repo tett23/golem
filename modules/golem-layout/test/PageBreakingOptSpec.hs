@@ -10,7 +10,7 @@ import Data.Set qualified as Set
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Decide qualified as Decide
-import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer, shortfallsToTry)
+import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer, shortfallsToTry, splitIntervals)
 import Golem.Layout.Paginate.Physical
 import Golem.Layout.Paginate.Physical qualified as Physical
 import Golem.Layout.Paginate.State qualified as State
@@ -148,6 +148,52 @@ freeIntervalCost figWeight (Sp pitch) figOrigins pages =
             let d = max 0 (poNumber c - orig)
           ]
    in emptyCost + figCost
+
+-- | The pages of the first chapter: those with a block of an id under 500.
+firstChapter :: [PageOutAt pos] -> [(Int, [(pos, Slotted)])]
+firstChapter pages = [(poNumber p, poSlots p) | p <- pages, any ((< 500) . slotId . snd) (poSlots p)]
+
+slotId :: Slotted -> Int
+slotId = \case
+  SLine i -> i
+  SFigure i -> i
+  SWrapped i -> i
+  SHeading i _ -> i
+  SCode i _ _ -> i
+  SPageFigure i -> i
+
+-- | The starts of a chapter and of a paragraph of a style with page-break, the breaks, and the headings at a recto, that close the page of one column.
+closings :: (Num pos) => [(String, FlowAt pos)]
+closings =
+  ("heading at a recto", FHeading 1 True 1 (linesN 600 1))
+    : [ (name <> " " <> show k, f k)
+      | (name, f) <- [("section", FSection (OfSection 2)), ("paragraph", FSection (OfParagraph (keepSpan 1))), ("break", FBreak)],
+        k <- [BreakPage, BreakRecto, BreakVerso, BreakColumn]
+      ]
+
+-- | Chapters whose last page is short on 16 lines a page.
+shortChapters :: (Num pos) => [(String, [FlowAt pos])]
+shortChapters =
+  [ ("118 lines", [FSection (OfSection 1) BreakRecto, para 0 118]),
+    ("39 lines", [para 0 39]),
+    ("a heading after 25 lines", [para 0 25, FHeading 1 False 3 (linesN 100 1), para 200 14])
+  ]
+
+-- | 'shortChapters' in free placement, a line 16 sp.
+freeChapters :: [(String, [FlowAt Sp])]
+freeChapters = [(what, map free fs) | (what, fs) <- shortChapters]
+  where
+    free = \case
+      FHeading l r _ ls -> FHeading l r 48 ls
+      f -> f
+
+-- | Chapters that end with a figure or the rest of a note sent on to the next page.
+waitingChapters :: [(String, [Flow])]
+waitingChapters =
+  [ ("a figure", [para 0 30, FFigure 300 8 [] []]),
+    ("two figures", [para 0 30, FFigure 300 9 [] [], FFigure 301 9 [] []]),
+    ("a note", [para 0 29, FParagraph defaultKeep [LineBox 40 [NoteBody (NoteId (keepSpan 3) 1) 12] [] [] 0]])
+  ]
 
 pageBreakingOptTests :: TestTree
 pageBreakingOptTests =
@@ -351,6 +397,35 @@ pageBreakingOptTests =
         forM_ [defaultPageOptConfig, spreadOptConfig] $ \cfg -> do
           take 1 [(c, flows) | c <- [3, 4], flows <- books 1, worse (optGridHeld cfg c) (optGridHeld greedyPageOptConfig c) flows] @?= []
           take 1 [(c, flows) | c <- [48, 64], flows <- books 16, worse (optFree cfg (freeCfg 1 c)) (greedyFree (freeCfg 1 c)) flows] @?= [],
+      -- root ADR 0655: the start of a chapter closes the page, so the chapter before it ends an interval, and the lines
+      -- its last page leaves empty cost nothing: the pages of the chapter are those it has as a book of its own
+      testCase "root ADR 0655 I7, 0656 I3: a chapter before a flow that closes the page has the pages it has alone, on the grid" $
+        forM_ [(cfg, c, k) | cfg <- [defaultPageOptConfig, spreadOptConfig], c <- shortChapters, k <- closings] $ \(cfg, (what, chapter), (kind, close)) ->
+          assertEqual (what <> ", " <> kind) (firstChapter (optGrid cfg 1 16 chapter)) (firstChapter (optGrid cfg 1 16 (chapter <> [close, para 500 40]))),
+      testCase "root ADR 0655 I7, 0656 I3: a chapter before a flow that closes the page has the pages it has alone, in free placement" $
+        forM_ [(cfg, c, k) | cfg <- [defaultPageOptConfig, spreadOptConfig], c <- freeChapters, k <- closings] $ \(cfg, (what, chapter), (kind, close)) ->
+          assertEqual (what <> ", " <> kind) (firstChapter (optFree cfg (freeCfg 1 256) chapter)) (firstChapter (optFree cfg (freeCfg 1 256) (chapter <> [close, para 500 40]))),
+      testCase "root ADR 0655 I1, I7: a figure and a note that wait at the start of a chapter are placed before it, as greedy places them" $
+        forM_ [(cfg, c, k) | cfg <- [defaultPageOptConfig, spreadOptConfig], c <- waitingChapters, k <- [BreakPage, BreakRecto, BreakVerso]] $ \(cfg, (what, chapter), k) -> do
+          let flows = chapter <> [FSection (OfSection 2) k, para 500 40]
+              pages = optGrid cfg 1 16 flows
+              starts ps = [n | (n, slots) <- [(poNumber p, map (slotId . snd) (poSlots p)) | p <- ps], 500 `elem` slots]
+          assertEqual (what <> ", " <> show k) (firstChapter (optGrid cfg 1 16 chapter)) (firstChapter pages)
+          assertEqual (what <> ", " <> show k <> ": the start") (starts (greedyGrid 1 16 flows)) (starts pages)
+          assertEqual (what <> ", " <> show k <> ": the notes") (concatMap poFootnotes (optGrid cfg 1 16 chapter)) (concatMap poFootnotes pages)
+          assertBool (what <> ", " <> show k <> ": I1") (pageCount pages <= pageCount (greedyGrid 1 16 flows)),
+      testCase "root ADR 0655: only a flow that closes the page ends an interval" $ do
+        let sizes cols flows = [(length fs, more) | (fs, more) <- splitIntervals (ColumnSet cols 0 0 0) (flows :: [Flow])]
+            two = ColumnSet 2 0 0 0
+        forM_ (drop 1 closings) $ \(kind, close) -> assertEqual kind [(2, True), (1, False)] (sizes 1 [para 0 1, close, para 500 1])
+        -- a heading at a recto starts the next interval, after a break of the same kind
+        sizes 1 [para 0 1, FHeading 1 True 1 (linesN 100 1), para 500 1] @?= [(2, True), (2, False)]
+        sizes 1 [FHeading 1 True 1 (linesN 100 1), para 500 1] @?= [(2, False)]
+        sizes 1 [para 0 1, FHeading 1 False 1 (linesN 100 1), para 500 1] @?= [(3, False)]
+        sizes 2 [para 0 1, FSection (OfSection 2) BreakColumn, para 500 1] @?= [(3, False)]
+        sizes 2 [para 0 1, FSection (OfSection 2) BreakPage, para 500 1] @?= [(2, True), (1, False)]
+        sizes 1 [para 0 1, FSwitchColumns two, FSection (OfSection 2) BreakColumn, para 500 1] @?= [(4, False)]
+        sizes 1 [para 0 1, FSection (OfSection 2) BreakPage] @?= [(2, False)],
       testCase "root ADR 0655 I4: single-page shortfall never exceeds page-shortfall" $ do
         let flows = [para 1 16, FHeading 1 False 3 (linesN 100 1), para 200 10]
             gPages = greedyGrid 1 10 flows
