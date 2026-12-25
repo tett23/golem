@@ -17,7 +17,9 @@ The enumeration is the one shortened by docs/adr/0208 (its section 3):
 columns of 3 to 5 grid lines and figures of 1, C − 1 and C lines, checked
 on every processor in one scan that also counts the known bugs. The
 inputs it leaves out are drawn from the enumeration of docs/adr/0204,
-one element past the depth: @GOLEM_ENUM_PAGINATION_SAMPLES@ of them.
+one element past the depth: @GOLEM_ENUM_PAGINATION_SAMPLES@ of them, and
+for balanced columns, page breaks chosen by cost and balanced spreads
+(root ADR 0654, 0655, 0656) as many as the variable of each.
 -}
 module PaginateInvariantsSpec (invariantTests, prDepth, KnownBug (..), knownBugs) where
 
@@ -30,6 +32,7 @@ import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate
 import Golem.Project.Style.Types (PageBreakingMode (..))
 import Golem.TestSupport.Enum
+import Numeric (showHex)
 import PaginateEnum
 import PaginateFixtures (breakingBefore, noAvoid, paginate, paginateWithin)
 import PaginateInvariants
@@ -70,6 +73,30 @@ enumSamples = wholeNumber "GOLEM_ENUM_PAGINATION_SAMPLES" 0
 -- | The seed of the inputs drawn: the same inputs on every run of a commit.
 sampleSeed :: Word64
 sampleSeed = 0x0208
+
+{- | The inputs drawn one element past the depth with balance-columns =
+true (root ADR 0654): GOLEM_ENUM_PAGINATION_BALANCED_SAMPLES, or none.
+-}
+balancedSamples :: IO Int
+balancedSamples = wholeNumber "GOLEM_ENUM_PAGINATION_BALANCED_SAMPLES" 0
+
+{- | The inputs drawn one element past the depth with page-breaking =
+optimal (root ADR 0655): GOLEM_ENUM_PAGINATION_OPTIMAL_SAMPLES, or none.
+-}
+optimalSamples :: IO Int
+optimalSamples = wholeNumber "GOLEM_ENUM_PAGINATION_OPTIMAL_SAMPLES" 0
+
+{- | The inputs drawn one element past the depth with balance-spreads =
+true (root ADR 0656): GOLEM_ENUM_PAGINATION_SPREADS_SAMPLES, or none.
+-}
+spreadsSamples :: IO Int
+spreadsSamples = wholeNumber "GOLEM_ENUM_PAGINATION_SPREADS_SAMPLES" 0
+
+-- | The seeds of the inputs drawn with balanced columns, page breaks chosen by cost and balanced spreads: each other inputs.
+balancedSeed, optimalSeed, spreadsSeed :: Word64
+balancedSeed = 0x0654
+optimalSeed = 0x0655
+spreadsSeed = 0x0656
 
 {- | The depth of the keep options (docs/adr/0261), an area of its own
 (docs/adr ADR 0304): GOLEM_ENUM_KEEP_DEPTH, a whole number of 0 or more,
@@ -810,7 +837,11 @@ invariant no known bug excuses ('shrinkList'): a counterexample drawn is
 not the smallest, and this one is smaller.
 -}
 shrinkInput :: Input -> Input
-shrinkInput (Input c k es) = Input c k (shrinkList (violates . Input c k) es)
+shrinkInput = shrinkWhile violates
+
+-- | The input with elements taken out as long as the predicate holds.
+shrinkWhile :: (Input -> Bool) -> Input -> Input
+shrinkWhile broken (Input c k es) = Input c k (shrinkList (broken . Input c k) es)
 
 -- | The keep options and the invariants but I4 and I5 an input of them breaks (docs/adr/0261).
 keepViolations :: Input -> [Violation]
@@ -870,24 +901,30 @@ exhaustiveTests =
       case checkAllPar depth (inputsOver [3 .. 5] shortElementsFor) (\input -> [Violation (show (breachOf b)) (breachWhy b) | b <- breachesOfSpreadOpt input]) of
         Passed _ -> pure ()
         Failed k input vs -> assertFailure (report ("the smallest spread-optimal input that breaks an invariant has " <> show k <> " elements") input vs),
-    testCase "I1 to I8, P1 to P5, P9 (P9′), P11, W3, and PL1, PL2, PL3, PL7 (docs/adr/0260) hold for every input drawn from the enumeration of docs/adr/0204 one element past GOLEM_ENUM_DEPTH, GOLEM_ENUM_PAGINATION_SAMPLES of them, but the known bugs" $ do
-      depth <- enumDepth
-      count <- enumSamples
-      let drawn = Tiers [sampleT sampleSeed count (drawInput (depth + 1))]
-      case checkAllPar 0 drawn (fst . judge knownBugs) of
-        Passed _ -> pure ()
-        Failed _ input _ ->
-          let small = shrinkInput input
-           in assertFailure
-                ( report
-                    ( "an input drawn with "
-                        <> show (depth + 1)
-                        <> " elements breaks an invariant; with elements taken out as long as it still does, it has "
-                        <> show (length (inElements small))
-                    )
-                    small
-                    (fst (judge knownBugs small))
-                ),
+    drawnCase
+      "I1 to I8, P1 to P5, P9 (P9′), P11, W3, and PL1, PL2, PL3, PL7 (docs/adr/0260) hold for every input drawn from the enumeration of docs/adr/0204 one element past GOLEM_ENUM_DEPTH, GOLEM_ENUM_PAGINATION_SAMPLES of them, but the known bugs"
+      "an input"
+      enumSamples
+      sampleSeed
+      (fst . judge knownBugs),
+    drawnCase
+      "root ADR 0654 A4: I1 to I8, P1 to P5, P9, P11, W3, and PL1, PL2, PL3, PL7 hold with balance-columns = true for every input drawn from the enumeration of docs/adr/0204 one element past GOLEM_ENUM_DEPTH, GOLEM_ENUM_PAGINATION_BALANCED_SAMPLES of them"
+      "a balanced input"
+      balancedSamples
+      balancedSeed
+      (violationsBy breachesOfBalanced),
+    drawnCase
+      "root ADR 0655 A4: I1 to I8, P1 to P5, P9, P11, W3, and PL1, PL2, PL3, PL7 hold with page-breaking = optimal for every input drawn from the enumeration of docs/adr/0204 one element past GOLEM_ENUM_DEPTH, GOLEM_ENUM_PAGINATION_OPTIMAL_SAMPLES of them"
+      "an optimal input"
+      optimalSamples
+      optimalSeed
+      (violationsBy breachesOfOpt),
+    drawnCase
+      "root ADR 0656 A4: I1 to I8, P1 to P5, P9, P11, W3, and PL1, PL2, PL3, PL7 hold with balance-spreads = true for every input drawn from the enumeration of docs/adr/0204 one element past GOLEM_ENUM_DEPTH, GOLEM_ENUM_PAGINATION_SPREADS_SAMPLES of them"
+      "a spread-optimal input"
+      spreadsSamples
+      spreadsSeed
+      (violationsBy breachesOfSpreadOpt),
     testCase "a counterexample drawn is shrunk to one that breaks the invariant without any one of its elements" $ do
       -- an input that breaks no invariant is left as it is; a predicate of
       -- the input breaks with its elements taken out from the first on
@@ -895,3 +932,33 @@ exhaustiveTests =
       let breaksWith4 (Input _ _ es) = length es >= 2 && EFigure 3 `elem` es
       inElements (Input 3 1 (shrinkList (breaksWith4 . Input 3 1) [EPara 1, EFigure 3, EPara 2, EHeading])) @?= [EFigure 3, EHeading]
   ]
+  where
+    violationsBy breaches input = [Violation (show (breachOf b)) (breachWhy b) | b <- breaches input]
+
+{- | A test of the inputs drawn one element past the depth (docs/adr/0208):
+its name, what it calls an input, the inputs drawn, their seed, and the
+violations of an input. A counterexample is shown with the seed, and with
+elements taken out as long as it still breaks an invariant.
+-}
+drawnCase :: String -> String -> IO Int -> Word64 -> (Input -> [Violation]) -> TestTree
+drawnCase name what samples seed violations = testCase name $ do
+  depth <- enumDepth
+  count <- samples
+  let drawn = Tiers [sampleT seed count (drawInput (depth + 1))]
+  case checkAllPar 0 drawn violations of
+    Passed _ -> pure ()
+    Failed _ input _ ->
+      let small = shrinkWhile (not . null . violations) input
+       in assertFailure
+            ( report
+                ( what
+                    <> " drawn with "
+                    <> show (depth + 1)
+                    <> " elements, of the seed "
+                    <> ("0x" <> showHex seed "")
+                    <> ", breaks an invariant; with elements taken out as long as it still does, it has "
+                    <> show (length (inElements small))
+                )
+                small
+                (violations small)
+            )

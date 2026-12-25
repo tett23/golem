@@ -9318,8 +9318,9 @@ W3 も、すべての入力のテストと抜き取りのテストで確かめ�
 - 版面：段の行の数が 3 から 5、段の数が 1 と 2。
 - 要素：段落、注を持つ段落、見出し、注を持つ見出し、改丁の見出し、1 行と C − 1 行と C 行（C は段の行の数）の図版、一行の空き、改ページ、`@need-lines 2` と `@need-lines C − 1`（[golem-layout ADR 0035](golem-layout/adr/0035-a-larger-need-lines-after-a-judged-one-is-judged-again.md)）、1 行と 2 行の行アキ。
 
-プルリクエストの CI は要素 3 個まで、毎晩の `enum.yml` は要素 5 個まで調べる。
-毎晩の `enum.yml` は、さらに、段の行の数が 3 から 8 で、段の行の数以下のすべての図版を含む流れから、要素 6 個の流れを 500 万、種を固定した擬似乱数で抜き取って調べる。
+プルリクエストの CI は要素 3 個まで、毎晩の `enum.yml` は要素 4 個まで調べる。
+毎晩の `enum.yml` は、さらに、段の行の数が 3 から 8 で、段の行の数以下のすべての図版を含む流れから、要素 5 個の流れを、種を固定した擬似乱数で抜き取って調べる。
+抜き取る数は、`page-breaking = "greedy"` で 500 万、`balance-columns = true`（[root ADR 0654](adr/0654-balance-column-heights-before-page-breaks.md)）で 200 万、`page-breaking = "optimal"`（[root ADR 0655](adr/0655-choose-page-breaks-by-dynamic-programming.md)）と `balance-spreads = true`（[root ADR 0656](adr/0656-optimise-page-breaks-per-spread.md)）で 100 万ずつである。
 すべての入力を調べるテストと抜き取りのテストは、入力をプロセッサの数に分けて調べる。
 
 違反があれば、最も小さい入力を表示する。
