@@ -418,7 +418,63 @@ def micelle():
     out.append(r"\node at (1.8,-0.6) {水面};"); out.append(r"\node at (6.3,-0.6) {ミセル};"); out.append(r"\node at (11.1,-0.6) {二重の膜};")
     return out
 
-MACROS = {"HABER": haber, "GRAPHENE": graphene, "PACKING": packing, "ICE": ice, "HYDROPHOBIC": hydrophobic, "MICELLE": micelle, "ENEG": eneg, "ARMS": arms, "ISOMERS": isomers, "LEWISSET": lewisset, "OZONE": ozone, "BENZENE": benzene, "BOXES": boxes, "CORE": core, "BROWN": brown, "CARBON": carbon, "LOBES": lobes, "IONIZATION": ionization, "BLOCKS": blocks}
+
+def coins():
+    out = []
+    for n, x0 in ((4, 0), (20, 4.6), (200, 9.2)):
+        w = 3.8
+        out.append(r"\draw (%.2f,0) -- (%.2f,0);" % (x0, x0 + w))
+        m = math.comb(n, n // 2)
+        step = 1 if n < 100 else 2
+        for k in range(0, n + 1, step):
+            h = 3.2 * math.comb(n, k) / m
+            if h < 0.012: continue
+            x = x0 + 0.25 + (w - 0.5) * k / n
+            out.append(r"\draw[ai,line width=%.1fpt] (%.3f,0) -- (%.3f,%.3f);" % (9 if n == 4 else 3 if n == 20 else 0.7, x, x, h))
+        for f, l in ((0, "0"), (0.5, "0.5"), (1, "1")):
+            x = x0 + 0.25 + (w - 0.5) * f
+            out.append(r"\draw (%.2f,0) -- (%.2f,-0.1);" % (x, x)); out.append(r"\node[below] at (%.2f,-0.1) {%s};" % (x, l))
+    return out
+
+def extent():
+    pts = []
+    rt = 2.479
+    for i in range(0, 101):
+        x = min(max(i / 100, 1e-6), 1 - 1e-6)
+        g = -3 * x + rt * (x * math.log(x) + (1 - x) * math.log(1 - x))
+        pts.append((10 * i / 100, 4.5 + 0.6 * g))
+    return [poly(pts, "ai,very thick")]
+
+def maxwell():
+    out = []
+    for T, st in ((300, "ai,very thick"), (600, "thick")):
+        rt = 8.314e-3 * T
+        pts = [(e / 2, 24 * 2 * math.sqrt(e / math.pi) * rt ** -1.5 * math.exp(-e / rt)) for e in [i * 0.2 for i in range(0, 124)]]
+        if T == 600:
+            tail = [q for q in pts if q[0] >= 7.5]
+            out.append(r"\fill[ink-light] (7.5,0) -- " + " -- ".join("(%.2f,%.3f)" % q for q in tail) + r" -- (%.2f,0) -- cycle;" % tail[-1][0])
+        out.append(poly(pts, st))
+    return out
+
+def branch():
+    out, dots = [], []
+    ys = [[0]]
+    span = [0, 1.5, 0.5, 0.167]
+    pts = [(0.5, 2.3)]
+    dots += pts
+    for lv in range(1, 4):
+        new = []
+        for x, y in pts:
+            for d in (-1, 0, 1):
+                q = (x + 3.4, y + d * span[lv]); new.append(q)
+                out.append(r"\draw[ai] (%.2f,%.3f) -- (%.2f,%.3f);" % (x, y, q[0], q[1]))
+        pts = new; dots += new
+    out += [r"\fill (%.2f,%.3f) circle (%.2f);" % (x, y, 0.14 if x < 10 else 0.06) for x, y in dots]
+    for i, l in enumerate(("1", "3", "9", "27")):
+        out.append(r"\node at (%.2f,-0.6) {%s};" % (0.5 + 3.4 * i, l))
+    return out
+
+MACROS = {"COINS": coins, "EXTENT": extent, "MAXWELL": maxwell, "BRANCH": branch, "HABER": haber, "GRAPHENE": graphene, "PACKING": packing, "ICE": ice, "HYDROPHOBIC": hydrophobic, "MICELLE": micelle, "ENEG": eneg, "ARMS": arms, "ISOMERS": isomers, "LEWISSET": lewisset, "OZONE": ozone, "BENZENE": benzene, "BOXES": boxes, "CORE": core, "BROWN": brown, "CARBON": carbon, "LOBES": lobes, "IONIZATION": ionization, "BLOCKS": blocks}
 
 if __name__ == "__main__":
     for path in sys.argv[1:]:
