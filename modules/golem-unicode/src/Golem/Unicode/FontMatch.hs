@@ -7,10 +7,12 @@ module Golem.Unicode.FontMatch
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Char (ord)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Unicode.FontMatchTable qualified as Table
 import Golem.Unicode.Grapheme (graphemeClusters)
 import Golem.Unicode.Ranges (RangeTable, lookupRange, rangeTable)
@@ -22,7 +24,8 @@ data UnicodeFontMatch
   | Script !Text
   | ScalarRange !Int !Int
   | Emoji
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Parse one condition, with exact spelling for Unicode aliases.
 parseUnicodeFontMatch :: Text -> Maybe UnicodeFontMatch

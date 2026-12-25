@@ -46,6 +46,7 @@ module Golem.Pdf.Import
 where
 
 import Control.Applicative ((<|>))
+import Control.DeepSeq (NFData)
 import Control.Monad (ap, foldM, guard, unless, when)
 import Data.Bifunctor (bimap, first)
 import Data.Bits (shiftL, shiftR, (.&.), (.|.))
@@ -70,6 +71,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
+import GHC.Generics (Generic)
 import Golem.Pdf.Drawing (Drawing)
 import Golem.Pdf.Image (ImageData, flate, inflateUpTo, unfilterPng)
 import Golem.Pdf.Number (showRationalDigits)
@@ -90,7 +92,8 @@ data ColorUse
   | -- | ICCBased: the number of components and the profile
     UseIcc !Integer !ByteString
   | UseLab
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The number of an object of a PDF read, and the key of an object of
 an 'ImportedPage': an 'Int64' on every target, so that the numbers of up
@@ -127,7 +130,8 @@ data ImportedPage = ImportedPage
     -- | Bytes already decoded by this import, carried into optional recoloring (root ADR 0403).
     ipDecodedBytes :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Why a PDF cannot be placed (golem-pdf ADR 0008).
 data ImportError
@@ -159,7 +163,8 @@ data FigureContent
   = RasterFigure !ImageData
   | VectorFigure !ImportedPage
   | SvgFigure !Drawing
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | What a Form XObject is: a page of a PDF figure, or the drawing of an SVG figure (ADR 0009).
 data FormContent

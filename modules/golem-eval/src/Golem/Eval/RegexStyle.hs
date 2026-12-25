@@ -21,6 +21,7 @@ module Golem.Eval.RegexStyle
 where
 
 import Control.Applicative ((<|>))
+import Control.DeepSeq (NFData)
 import Data.Char (GeneralCategory (..), generalCategory)
 import Data.IntMap.Strict (IntMap)
 import Data.IntMap.Strict qualified as IntMap
@@ -32,6 +33,7 @@ import Data.Ord (Down (..))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Doc.IR hiding (joinSpans)
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
 import Golem.Project.Style.Local (LocalValue (..), paraStyleWith)
@@ -462,7 +464,8 @@ data RegexCandidate = RegexCandidate
     rcReason :: !Text,
     rcConflict :: !(Maybe Int)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The matches of the regex styles of a paragraph, all decided first: a
 match of a regex style with a box that is not set in one is a run with a

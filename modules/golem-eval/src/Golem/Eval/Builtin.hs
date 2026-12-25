@@ -35,11 +35,13 @@ module Golem.Eval.Builtin
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.List (nub)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 import Golem.Doc.IR (BreakKind (..), IndexKind (..), NumberStyle (..), locatorLabelName)
 import Golem.Eval.LiteralChecks (NameRule (..))
 import Golem.Parser.SourceSettings (sourceKeys)
@@ -206,7 +208,8 @@ data PaginationArgument
 
 -- | File formats and modes of reading the cells of a table.
 data TableFormat = TableCsv | TableTsv
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data CellReading = CellsText | CellsMarkup
   deriving stock (Eq, Show)

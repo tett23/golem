@@ -33,11 +33,13 @@ module Golem.Numerals.Format
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Bifunctor (bimap, first)
 import Data.List (find)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Numerals.Notation
 
 -- | What a name in braces is, by the table of a format.
@@ -54,7 +56,8 @@ data Piece a
   = PLit !Text
   | PText a
   | PNumber a !(Maybe Notation)
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | How braces themselves are written: by the escapes only, or also as
 @{{@ and @}}@, which are read so that style.toml can report them as the retired forms G03250 and G03252 (ADR 0344).
@@ -191,7 +194,8 @@ data MarkFormat = MarkFormat
     mfNotation :: !Notation,
     mfSuffix :: !Text
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | @*{n}@.
 defaultMarkFormat :: MarkFormat

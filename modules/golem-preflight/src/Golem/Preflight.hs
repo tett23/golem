@@ -16,6 +16,7 @@ module Golem.Preflight
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.ByteString (ByteString)
 import Data.Char (GeneralCategory (..), generalCategory, isControl)
 import Data.List (minimumBy, nub, nubBy, sortOn)
@@ -24,6 +25,7 @@ import Data.Ord (comparing)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Color qualified as Color
 import Golem.Length (Sp)
 import Golem.Length qualified as L
@@ -461,7 +463,8 @@ data OverfullLine = OverfullLine
     olMessage :: !Text,
     olFacts :: ![(Text, Fact)]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The overfull line on a page of the PDF (from 1), by its amount and where.
 overfullLine :: Int -> Sp -> SrcSpan -> OverfullLine

@@ -4,6 +4,7 @@
 module Golem.Typeset.PdfColor (recolorImportedPage, maskCoverage) where
 
 import Control.Applicative ((<|>))
+import Control.DeepSeq (NFData)
 import Control.Monad (foldM, join)
 import Data.Bifunctor (first)
 import Data.Bits (shiftL, shiftR, (.&.))
@@ -19,6 +20,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 import Golem.Color qualified as Color
 import Golem.Pdf qualified as P
 import Golem.Typeset.Ccitt (CcittParams (..), decodeCcitt)
@@ -107,7 +109,8 @@ initialGraphics = Graphics (Gray 0) (Gray 0) GraySpace GraySpace 0 1 1 False Fal
 
 -- A Type 3 font's own direct resources are named by where it was selected.
 data Scope = PageResources | InlineResources !P.ObjNum | IndirectResources !P.ObjNum | FontResources !Scope !Text
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 -- Original objects remain intact: a paint resource may also be a soft mask.
 data Resources = Resources

@@ -52,6 +52,7 @@ module Golem.Assemble
 where
 
 import Control.Applicative ((<|>))
+import Control.DeepSeq (NFData)
 import Control.Monad (forM_, guard, unless, void, when, zipWithM)
 import Control.Monad.State.Strict
 import Data.Bifunctor (first)
@@ -66,6 +67,7 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Assemble.Collation
 import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart)
@@ -125,7 +127,8 @@ data ChannelEntry = ChannelEntry
     ceBody :: ![Inline],
     ceLocations :: ![(FileId, SrcSpan)]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of the @doc@ namespace.
 newtype DocValues = DocValues {dvChapterCount :: Integer}
@@ -138,7 +141,8 @@ data HeadingInfo = HeadingInfo
     hiAnchor :: !Text,
     hiFile :: !FileId
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data LabelTarget = LabelTarget
   { ltSpan :: !SrcSpan,
@@ -149,11 +153,13 @@ data LabelTarget = LabelTarget
     -- | the channel and the number in the book of a note the label is on (root ADR 0422); Nothing for a block
     ltNote :: !(Maybe NoteTarget)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The channels of notes a label can be on (root ADR 0422).
 data NoteChannelKind = FootnoteChannel | SidenoteChannel | EndnoteChannel
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 {- | A note a label is on (root ADR 0422): its channel and its number as the
 assembly numbered it, which the PDF numbers again on its pages when the
@@ -163,7 +169,8 @@ data NoteTarget = NoteTarget
   { ntChannel :: !NoteChannelKind,
     ntNumber :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A citation occurrence in an already numbered S1 note (root ADR 0470).
 data NoteCitationContext
@@ -180,7 +187,8 @@ data NoteCitationContext
         nccOccurrence :: !Int,
         nccDocumentIndex :: !Int
       }
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 data TocEntry = TocEntry
   { teLevel :: !Int,
@@ -191,7 +199,8 @@ data TocEntry = TocEntry
     -- | the span of the heading block, the key of 'bookHeadings' (golem-driver ADR 0009)
     teSpan :: !SrcSpan
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Where an entry of the index points (docs/adr/0265): the page of a
 mark, or the pages from the begin mark of a range to its end mark.
@@ -199,7 +208,8 @@ mark, or the pages from the begin mark of a range to its end mark.
 data IndexLocator
   = AtMark !(FileId, SrcSpan)
   | Between !(FileId, SrcSpan) !(FileId, SrcSpan)
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | An entry of the index (docs/adr/0265): its terms and readings, where
 it points in document order of the first mark of each, and its cross
@@ -212,7 +222,8 @@ data IndexGroup = IndexGroup
     -- | the targets with the looks of their entries (root ADR 0789)
     igSee :: ![(SeeKind, [IndexTerm])]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A term of the index (root ADR 0789): its characters, by which entries
 are told apart, sorted and found by a reference, and the inlines it is set
@@ -222,7 +233,8 @@ data IndexTerm = IndexTerm
   { itText :: !Text,
     itInlines :: ![Inline]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The entries of the index under one heading, in collation order
 (docs/adr/0265). The assembly makes the headings for every book; a book
@@ -232,13 +244,15 @@ data IndexSection = IndexSection
   { isHeading :: !Text,
     isGroups :: ![IndexGroup]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A visible separator's resolved, output-independent appearance (root ADR 0398).
 data SeparatorAppearance
   = SeparatorTextAppearance !Int !Int !Text !Text !(Maybe Text)
   | SeparatorRuleAppearance !Int !Int !Text !(Maybe Integer) !Integer !(Maybe Text) !SeparatorStroke
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data SeparatorStroke
   = StrokeSolid
@@ -247,11 +261,13 @@ data SeparatorStroke
   | StrokeDotted !Integer
   | StrokeJapaneseDots !Integer
   | StrokeWavy
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A declared hanging indent: keep font-relative values until output.
 data BibliographyHangingIndent = BibliographyIndentSp !Integer | BibliographyIndentZw !Rational
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Book = Book
   { bookDocs :: ![Document],
@@ -313,6 +329,8 @@ data Book = Book
     -- | the pictures of TikZ in the lines by their names ('Golem.Doc.Made.pictureKey'), once an output has drawn them (root ADR 0786)
     bookLinePictures :: !(Map Text LinePicture)
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 {- | Everything the outputs set from inlines: the documents, and the markup of
 the works cited (root ADR 0790). What a font or a picture is needed for is
@@ -333,7 +351,8 @@ data LinePicture = LinePicture
     -- | the image turned a quarter clockwise, for the vertical pages of HTML and EPUB
     lpTurned :: !(Maybe Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The book for an output whose lines are horizontal or vertical: its pictures have only the images that go with them.
 withPictureDirection :: Bool -> Book -> Book

@@ -11,17 +11,20 @@ module Golem.Bibliography
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Char (isDigit, ord)
 import Data.Maybe (catMaybes, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Syntax.Text (tshow)
 
 -- | A name of CSL-JSON: family and given, or one literal string.
 data CslName
   = PersonalName {cnFamily :: !(Maybe Text), cnGiven :: !(Maybe Text)}
   | LiteralName !Text
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A date of CSL-JSON: the year, month and day of @date-parts@, or the
 literal string (golem-doc ADR 0005).
@@ -29,7 +32,8 @@ literal string (golem-doc ADR 0005).
 data CslDate
   = DateParts !Integer !(Maybe Int) !(Maybe Int)
   | DateLiteral !Text
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The fields of a CSL-JSON item that the bibliography shows (golem-doc ADR 0005).
 data CslEntry = CslEntry
@@ -47,7 +51,8 @@ data CslEntry = CslEntry
     ceUrl :: !(Maybe Text),
     ceAccessed :: !(Maybe CslDate)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Text, a URL, or a sequence with a named character style. Outputs keep
 the style around its own field and preserve URL handling inside it. A field
@@ -59,7 +64,8 @@ data EntryPart a
   | EntryMarkup !Text ![a]
   | EntryUrl !Text
   | EntryStyled !Text ![EntryPart a]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The parts joined: the text of the entry.
 entryText :: [EntryPart a] -> Text

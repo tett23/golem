@@ -83,6 +83,7 @@ module Golem.Typeset.Flow.Types
 where
 
 import Control.Applicative ((<|>))
+import Control.DeepSeq (NFData (..))
 import Data.ByteString (ByteString)
 import Data.Int (Int64)
 import Data.IntMap.Strict (IntMap)
@@ -95,9 +96,10 @@ import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Assemble
 import Golem.Doc.IR
-import Golem.Geometry (Path)
+import Golem.Geometry (Path, forcePath)
 import Golem.Layout.Aki (Aki (akiOptimum), AkiPos (..), AkiSet, akiBetween, noAki, resolveAkiSet, withAkiRule)
 import Golem.Layout.Code
 import Golem.Layout.Hyphenation.Languages (exceptionPatterns)
@@ -147,7 +149,8 @@ data SetLine = SetLine
     line, for a row of a display formula over several lines (root ADR 0640)
     -} slAcross :: !Sp
   }
-  deriving stock (Show)
+  deriving stock (Show, Generic)
+  deriving anyclass (NFData)
 
 {- | What a code block needs to be drawn (golem-driver ADR 0017): its
 geometry, where its background starts from the line start of the column,
@@ -182,7 +185,8 @@ data CodeInfo = CodeInfo
     ciIndent :: !Sp,
     ciSize :: !Sp
   }
-  deriving stock (Show)
+  deriving stock (Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The caption of a code block as set (golem-driver ADR 0023): its lines, size, pitch, grid lines and index marks.
 data CodeCaption
@@ -210,6 +214,8 @@ data CodeCaption
         ccFootnotes :: [(NoteId, [Line])],
         ccSidenotes :: [(Int, SrcSpan, [PartLine])]
       }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 captionFootnotes :: CodeCaption -> [(NoteId, [Line])]
 captionFootnotes CodeCaption {} = []
@@ -230,7 +236,8 @@ data PartLine = PartLine
     ptIndent :: !Sp,
     ptLine :: !Line
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The rows the lines of a part take: one after the row of its last line, none without a line.
 partRows :: [PartLine] -> Int
@@ -288,6 +295,10 @@ data PlacedFrame = PlacedFrame
   }
   deriving stock (Show)
 
+-- | A rectangle of golem-geometry, which has no deepseq (root ADR 0437), is whole once it is evaluated.
+instance NFData PlacedFrame where
+  rnf (PlacedFrame name at vertical master ls image) = rnf (name, at, vertical, master, image) `seq` foldr (\(rect, line) rest -> rect `seq` rnf line `seq` rest) () ls
+
 {- | The image of a frame as placed on a page (root ADR 0527): its file and
 page, what it draws, the rectangle it is drawn in, fitted to the bounds
 of the frame, and the outline of the frame on the page, which clips it.
@@ -299,6 +310,9 @@ data FrameImage = FrameImage
     fiClip :: !Path
   }
   deriving stock (Show)
+
+instance NFData FrameImage where
+  rnf (FrameImage key content rect clip) = rect `seq` rnf (key, content) `seq` forcePath clip
 
 -- | A figure as placed: the image, its size and its caption lines (golem-driver ADR 0005).
 data PlacedFigure = PlacedFigure
@@ -351,6 +365,8 @@ data PlacedFigure = PlacedFigure
     -- | figure alignment along the lines (root ADR 0641)
     pfImageAlign :: !(Maybe FigureCaptionAlign)
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 {- | A figure on a page of its own (root ADR 0509): what it covers, whether
 it is across a spread, and which half this is (0 on the even page).
@@ -360,7 +376,8 @@ data PageFigure = PageFigure
     pgfSpread :: !Bool,
     pgfHalf :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A part of a figure cut into equal parts across the lines (root ADR
 0509): its index from 0, how many there are, where it starts across the
@@ -374,7 +391,8 @@ data FigurePart = FigurePart
     fprFull :: !Sp,
     fprBase :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A table by its first line (golem-driver ADR 0031): its width, the
 height a of its ink above the baseline and the depth d below it, and the
@@ -399,7 +417,8 @@ data TableGeometry = TableGeometry
     -- | for each body row, the first and the last column of each region the rule after the row leaves out (root ADR 0636)
     tgHiddenAcross :: ![[(Int, Int)]]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The result of the layout, read by the writer and the tests.
 data PdfLayout = PdfLayout
@@ -463,7 +482,8 @@ of a row, the caption of a table or a code block above it), or the image
 of a figure by its unit.
 -}
 data DestAnchor = AnchorLine !Int | AnchorFigure !Int
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Built = Built
   { bFlow :: [FlowAt Sp],
@@ -823,6 +843,16 @@ data Unit = Unit
   -- the units of two rounds of S2 are compared (docs/adr ADR 0251)
   deriving stock (Eq)
 
+{- | Without 'uStyle', which is evaluated no further than to a style: it is
+the style of the document, the same value in every unit, and to walk it
+again for each unit would take longer than the rest of the unit. The
+composition evaluates it once for each document ('Golem.Typeset.Flow.Build',
+root ADR 0801).
+-}
+instance NFData Unit where
+  rnf (Unit kind label inlines sp look style lists marker paraStyleName rules stanza source frames index lang box context document columns boxes part) =
+    style `seq` rnf (kind, label, inlines, sp, look) `seq` rnf (lists, marker, paraStyleName, rules, stanza) `seq` rnf (source, frames, index, lang, box) `seq` rnf (context, document, columns, boxes, part)
+
 {- | The place of a unit in a paragraph with displayed formulas (root ADR
 0783): the paragraph style of the paragraph, which for a formula is not that
 of the unit, and whether the unit is the first and the last of it.
@@ -832,7 +862,8 @@ data ParagraphPlace = ParagraphPlace
     ppFirst :: !Bool,
     ppLast :: !Bool
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The box of a paragraph (docs/adr/0271), resolved in sp: two
 paragraphs one after the other go into one box when theirs are equal.
@@ -851,7 +882,8 @@ data UnitBox = UnitBox
     ubStart :: !Sp,
     ubEnd :: !Sp
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A box of the flow by its id (docs/adr/0271): what it paints, from
 where to where along the line of the column it is, the ids of its first
@@ -865,7 +897,8 @@ data BoxInfo = BoxInfo
     bxLast :: !Int,
     bxStyle :: !Text
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A frame of the structure tree of the PDF around units (docs/adr ADR
 0183): a list, an item, the table of contents and so on. Its number tells
@@ -873,7 +906,8 @@ it from the frames of the same kind next to it, and its language the
 /Lang of its element, of a block with a language (docs/adr ADR 0187).
 -}
 data Frame = Frame !Int !FrameKind !(Maybe Text)
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A frame of no language of its own: its element takes that of the element around it (docs/adr ADR 0187).
 frame :: Int -> FrameKind -> Frame
@@ -904,7 +938,8 @@ data FrameKind
     the span of the note (docs/adr/0263): in the tree after the first
     -}
     FEndNoteMore !SrcSpan
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The place of the text of a unit (docs/adr ADR 0183).
 unitSite :: Int -> [Int]
@@ -968,7 +1003,8 @@ inFirst holds the space before the opening bracket that starts the
 paragraph, in place of that of the aki set (root ADR 0788).
 -}
 data Indent = Indent {inStart :: !Sp, inFirst :: !Sp, inEnd :: !Sp, inAlign :: !ParaAlign, inHoldsOpening :: !Bool}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data UnitKind
   = UPara !Indent
@@ -1012,7 +1048,8 @@ data UnitKind
     UHeldNeedLines !Int !Int !Int
   | -- | the grid lines of each column of the master frame of the pages after it (root ADR 0530)
     UMaster !Int
-  deriving stock (Eq)
+  deriving stock (Eq, Generic)
+  deriving anyclass (NFData)
 
 {- | The look and the indent of a paragraph style (docs/adr ADR 0005, 0006):
 its role, its size, and its kerning, tracking, proportional metrics and
@@ -1159,6 +1196,8 @@ data Composed = Composed
     -- | extra start inset retaining the initial beside a varying exclusion
     cDropCorrections :: [Sp]
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 {- | The environment in which the units of the body are set (docs/adr/0173):
 the input, the page geometry, the fonts, the pages assumed for the marks,
@@ -1365,7 +1404,8 @@ unitLabelLink u = listToMaybe [LinkTo (DestNoteMark (NoteId sp 0)) | Frame _ (FE
 data TableRefusal
   = TooManyCells !Int
   | LayoutRefused ![TableError]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The units composed, by their indices: what the numbering of the lines reads.
 data ComposedUnits = ComposedUnits
@@ -1380,6 +1420,8 @@ data ComposedUnits = ComposedUnits
     cuCodeBlocks :: Map Int SetCode,
     cuBesideControls :: Set.Set Int
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 {- | The flow numbered so far, in document order (golem-driver ADR 0009):
 the next line id, the flow, the set lines, the figures and the heading
@@ -1418,7 +1460,8 @@ data RuledInfo = RuledInfo
     riAfter :: !(Maybe RuleSpec),
     riSpan :: !SrcSpan
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A code block set (golem-driver ADR 0017).
 data SetCode = SetCode
@@ -1437,6 +1480,8 @@ data SetCode = SetCode
     -- | G07030
     cbNotices :: [Diagnostic]
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 {- | Why a figure cannot be placed: G08010 with the reason, G08123 a PDF
 with a feature Golem does not import and G08137 an SVG without a size or

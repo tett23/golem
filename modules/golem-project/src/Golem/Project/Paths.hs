@@ -9,8 +9,10 @@ module Golem.Project.Paths
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Char (toLower)
 import Data.List (intercalate, isInfixOf, isPrefixOf)
+import GHC.Generics (Generic)
 import System.Directory (canonicalizePath, doesFileExist, doesPathExist, makeAbsolute)
 import System.FilePath (makeRelative, splitDirectories, takeDirectory, (</>))
 
@@ -19,7 +21,8 @@ data PathError
   | Url
   | EscapesRoot
   | Missing
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The wording of a path error, shared by every diagnostic about a path.
 pathErrorMessage :: PathError -> String

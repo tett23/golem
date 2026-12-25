@@ -21,6 +21,8 @@ module Golem.Layout.Wrap
   )
 where
 
+import Control.DeepSeq (NFData)
+import GHC.Generics (Generic)
 import Golem.Doc.IR (Wrap (..))
 import Golem.Geometry (FillRule (..))
 import Golem.Geometry.Polygon (RPoint, flattenPathWith, indexPolygons, reachInIndex)
@@ -45,6 +47,9 @@ data Exclusion = Exclusion
     -- | the text-side edge within a band across the lines (root ADR 0464): see 'Exclusion'
     exEdge :: Rational -> Rational -> Maybe Rational
   }
+  deriving stock (Generic)
+  -- 'exEdge' is evaluated no further than to a function: its results are of the bands asked for (root ADR 0801)
+  deriving anyclass (NFData)
 
 instance Show Exclusion where
   showsPrec d ex =

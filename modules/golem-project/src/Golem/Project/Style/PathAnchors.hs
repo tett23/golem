@@ -6,6 +6,7 @@ module Golem.Project.Style.PathAnchors
   )
 where
 
+import Control.DeepSeq (NFData (..))
 import Data.Either (lefts, partitionEithers)
 import Data.Int (Int64)
 import Data.List (mapAccumL)
@@ -26,6 +27,14 @@ import Toml.Semantics (valueAnn)
 -- | A diagnostic about one anchor, with a scope relative to the anchors table.
 data AnchorIssue = AnchorIssue !Text ![Scope] !Text !Text
   deriving stock (Eq, Show)
+
+-- | A scope is of toml-parser, which has no instance for it.
+instance NFData AnchorIssue where
+  rnf (AnchorIssue code scopes message hint) = rnf (code, map place scopes, message, hint)
+    where
+      place = \case
+        ScopeIndex i -> Left i
+        ScopeKey k -> Right k
 
 type Displacement = (Rational, Rational)
 

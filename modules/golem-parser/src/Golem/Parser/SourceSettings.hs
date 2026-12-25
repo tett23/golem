@@ -12,16 +12,20 @@ module Golem.Parser.SourceSettings
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 
 -- | How paragraphs are separated: by a blank line, or by a newline.
 data ParagraphSeparator = BlankLineSeparated | LineSeparated
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 newtype SourceSettings = SourceSettings
   { ssParagraphSeparator :: ParagraphSeparator
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The line style, one paragraph a line (docs/adr/0193).
 defaultSourceSettings :: SourceSettings

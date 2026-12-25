@@ -22,6 +22,7 @@ module Golem.Project.Style.Local
 where
 
 import Control.Applicative ((<|>))
+import Control.DeepSeq (NFData)
 import Data.Char (isAsciiLower, isDigit)
 import Data.Either (isRight)
 import Data.List (nub)
@@ -30,6 +31,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Project.Manifest (maxNaturalInt, messageCode)
 import Golem.Project.Style.Checks
 import Golem.Project.Style.Resolve
@@ -55,7 +57,8 @@ data LocalStyles = LocalStyles
     -- | Complete local declarations that can shadow a project gradient (root ADR 0576).
     lsGradients :: !(Map Text GradientDef)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 noLocalStyles :: LocalStyles
 noLocalStyles = LocalStyles Map.empty Map.empty Map.empty Map.empty Map.empty

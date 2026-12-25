@@ -47,6 +47,7 @@ module Golem.Layout.KnuthPlass
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (mapAccumL, maximumBy, sortOn)
 import Data.Maybe (fromMaybe, listToMaybe)
@@ -55,6 +56,7 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Vector qualified as V
 import Data.Vector.Unboxed qualified as VU
+import GHC.Generics (Generic)
 import Golem.Doc.IR (MathExpr)
 import Golem.Layout.Look (BoxSource, Look)
 import Golem.Length (Sp (..))
@@ -112,7 +114,8 @@ data BoxContent = BoxContent
     -- | Typed payload for math boxes carried from composition to drawing (root ADR 0761).
     bcMath :: !(Maybe MathBox)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Typed payload for math boxes carried from composition to drawing (root ADR 0761).
 data MathBox
@@ -122,7 +125,8 @@ data MathBox
   | MathBoxPiece !Int !MathExpr
   | -- | a picture of TikZ by its name, with its width, height and depth in the size of the type (root ADR 0786)
     MathBoxPicture !Text !Rational !Rational !Rational
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The text of a math box: one object replacement character (root ADR 0761).
 mathBoxMark :: Text
@@ -141,14 +145,16 @@ data MarkBox = MarkBox
     settled; Nothing otherwise
     -} mbNumber :: !(Maybe MarkNumber)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The channel of a note mark numbered per page (docs/adr/0383): the
 notes and the sidenotes count apart. The endnotes are a channel of their
 own, never numbered per page (root ADR 0412).
 -}
 data NoteChannel = ChannelNote | ChannelSidenote | ChannelEndnote
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The number of a mark of a channel (docs/adr/0383): before the pages
 are settled, its place in the book; whether it is the mark in the
@@ -170,7 +176,8 @@ data MarkNumber
         mnBare :: !Bool,
         mnCiteNotation :: !(Maybe Text)
       }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A leaf of the structure tree of the PDF (docs/adr ADR 0183): the place
 of the composition, which the caller names, and the leaf in it, numbered
@@ -180,7 +187,8 @@ data Leaf = Leaf
   { leafSite :: ![Int],
     leafIndex :: !Int
   }
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The leaf of a box of no place.
 noLeaf :: Leaf
@@ -205,7 +213,8 @@ data Hyphen
     amount given, as at a break of the patterns, but the first pass takes it
     -}
     SoftHyphen !Sp
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Whether a break is one found by the patterns.
 isPatternHyphen :: Hyphen -> Bool
@@ -235,7 +244,8 @@ data Item
         -} itemZw :: !Sp
       }
   | Penalty {itemWidth :: !Sp, itemPenalty :: !Int, itemHyphen :: !Hyphen}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A glue of no kind and no size ('OtherGlue').
 glue :: Sp -> Sp -> Sp -> Item
@@ -303,7 +313,8 @@ data GlueKind
     FillGlue
   | OutlinedWordSpaceGlue !Int
   | OutlinedOtherSpaceGlue !Int
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The kinds that can have a named stage in line adjustment.
 adjustableGlueKinds :: [GlueKind]
@@ -342,7 +353,8 @@ used up to its limit before the next.
 data AdjustOrder
   = AdjustUniform
   | AdjustStaged {aoShrink :: [[GlueKind]], aoStretch :: [[GlueKind]]}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A hyphen break, of any kind (of the patterns, written, soft; docs/adr
 ADR 0272): consecutive ones cost 'pDoubleHyphenDemerits'. A break with the
@@ -422,7 +434,8 @@ data Line = Line
     -- | the order its glue shrinks and stretches in, from 'pAdjustOrder' (docs/adr/0278)
     lineAdjustOrder :: !AdjustOrder
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The natural width exceeds the target even when fully shrunk: 'lineOverflow' is positive.
 lineOverfull :: Line -> Bool

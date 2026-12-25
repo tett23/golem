@@ -26,9 +26,11 @@ module Golem.Numerals.Notation
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.List (find)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Numerals (kanji, kanjiDigits)
 
 {- | How a notation writes a number: the systems of CSS Counter Styles
@@ -50,12 +52,17 @@ data Rule
     Function (Integer -> Text)
   | -- | a function with an explicit inclusive lower bound
     FunctionFrom !Integer (Integer -> Text)
+  deriving stock (Generic)
+  -- the functions are evaluated no further than to functions: their results are of the numbers asked for (root ADR 0801)
+  deriving anyclass (NFData)
 
 -- | A row of the table: its name and its rule.
 data Notation = Notation
   { notationName :: !Text,
     notationRule :: Rule
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 -- | Notations are one by their name: the names of the table differ.
 instance Eq Notation where

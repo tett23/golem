@@ -199,6 +199,7 @@ module Golem.Project.Style.Types
 where
 
 import Control.Applicative ((<|>))
+import Control.DeepSeq (NFData (..))
 import Control.Monad (join, unless, void, when, zipWithM)
 import Data.Bifunctor (bimap)
 import Data.Bifunctor qualified as Bifunctor
@@ -215,8 +216,9 @@ import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Bibliography.Style qualified as Bib
-import Golem.Geometry (Point, parsePathDataAndNodes)
+import Golem.Geometry (Point, forcePath, parsePathDataAndNodes)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Numerals.Format (Braces (..), FormatCause (..), FormatError (..), Legacy (..), MarkFormat (..), Piece (..), Slot (..), defaultMarkFormat, parseFormat, parseMarkFormat, unknownSlot)
@@ -244,7 +246,8 @@ import Prelude hiding (fail)
 
 -- | An absolute length in sp, or a length relative to the font size.
 data Dim = Abs !Sp | Zw !Rational
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Parses @"13Q"@, @"20mm"@, @"10.5pt"@, @"22H"@, @"0.125in"@, @"1zw"@
 (1in = 72pt, golem-project ADR 0010). Conversion uses
@@ -293,7 +296,8 @@ dimToSp fontSize (Zw r) = L.zwToSp fontSize r
 
 -- | Process inks, in PDF component order (root ADR 0574).
 data ProcessInk = Cyan | Magenta | Yellow | Black
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 processInks :: [(Text, ProcessInk)]
 processInks = [("c", Cyan), ("m", Magenta), ("y", Yellow), ("k", Black)]
@@ -302,7 +306,8 @@ data Halftone = Halftone
   { htDpi :: !Int,
     htPlates :: !(Map ProcessInk HalftonePlate)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data HalftonePlate = HalftonePlate
   { hpLpi :: !Integer,
@@ -310,7 +315,8 @@ data HalftonePlate = HalftonePlate
     hpAngle :: !Integer,
     hpOrigin :: !(Sp, Sp)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 instance FromValue Halftone where
   fromValue = parseTableFromValue $ do
@@ -358,13 +364,16 @@ data Grid = Grid
     -- | the cell advance without resizing its glyph (root ADR 0380)
     gridCharacterAdvance :: !(Maybe Dim)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data GridAlignment = AlignGrid | AlignFree
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data ParagraphPitch = PitchAuto | PitchDim !Dim
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data ParagraphSpacing = SpacingLines !Int | SpacingDim !Dim
   deriving stock (Eq, Show)
@@ -398,11 +407,13 @@ resolvedParagraphSpacing s d spacing = do
 
 -- | The physical reference edge of the type area (root ADR 0400).
 data GridPosition = GutterPosition !Dim | LeftPosition !Dim | RightPosition !Dim
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Binding exists only in facing-page mode (root ADR 0400).
 data PageLayout = FacingLeft | FacingRight | SinglePage
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 pageBindingRight :: Page -> Bool
 pageBindingRight = (== FacingRight) . pageLayout
@@ -426,7 +437,8 @@ data PageSize
     CustomSize !Sp !Sp
   | -- | the widths of the panels from left to right, and the height (root ADR 0797)
     PanelSize !(NonEmpty Sp) !Sp
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Page = Page
   { pageSizeSpec :: !PageSize,
@@ -440,7 +452,8 @@ data Page = Page
     -- | folds, when it is written; without it the edges between the panels are the folds (root ADR 0797)
     pageFolds :: !(Maybe [FoldItem])
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The lines of the fold marks (root ADR 0797).
 data FoldMarks = FoldMarks
@@ -448,23 +461,28 @@ data FoldMarks = FoldMarks
     fmLength :: !Sp,
     fmWeight :: !Sp
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data FoldLine = SolidFold | DashedFold | NoFold
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | An element of folds (root ADR 0797): every edge between the panels, or
 a fold at a distance from the left edge ('AxisX') or from the top edge
 ('AxisY') of the trimmed page.
 -}
 data FoldItem = FromPanels | FoldAt !Axis !Sp !FoldPages
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Axis = AxisX | AxisY
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data FoldPages = AllPages | OddPages | EvenPages
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The lines of the fold marks of a page: solid, 4mm and 0.25pt where it does not write them.
 foldMarksOf :: Page -> FoldMarks
@@ -511,7 +529,8 @@ data FontRole = FontRole
     frJaVersion :: !(Maybe Text),
     frLatinVersion :: !(Maybe Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Per-file permission and ordered candidates for each embedding target (root ADR 0587).
 data FontEmbedding = FontEmbedding
@@ -520,7 +539,8 @@ data FontEmbedding = FontEmbedding
     feAllowSite :: !(Maybe SrcSpan),
     feFallbackSites :: !(Map Text SrcSpan)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Resolved against the project files only when building an embedded target.
 data FontEmbeddingSelection = FontEmbeddingSelection
@@ -528,7 +548,8 @@ data FontEmbeddingSelection = FontEmbeddingSelection
     -- | (normal role, scoped fallback role, Latin) to the selected role.
     fesScopeRoles :: !(Map (Text, Text, Bool) Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 fontEmbeddingTargets :: [Text]
 fontEmbeddingTargets = ["pdf", "html", "epub"]
@@ -549,11 +570,13 @@ data UnicodeFontRule = UnicodeFontRule
     ufSha256 :: !(Maybe Text),
     ufVersion :: !(Maybe Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The generic families a role can name (docs/adr/0423): Mincho-like, Gothic-like, and monospace.
 data GenericFamily = GenericSerif | GenericSansSerif | GenericMonospace
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of generic-family, as CSS writes them (docs/adr/0423).
 genericFamilyValues :: [(Text, GenericFamily)]
@@ -570,13 +593,15 @@ genericFamilyName = \case
 and then rejected by the checks of style.toml (G03021): it is a v2 item.
 -}
 data Kerning = KernMetrics | KernJapaneseEqualWidth | KernNone | KernOptical
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The glyphs of JLReq's punctuation (docs/adr/0302): full-width, shaped
 with fwid, or those of the font.
 -}
 data PunctuationWidth = PunctuationFullWidth | PunctuationFont
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of punctuation-width in style.toml.
 punctuationWidthValues :: [(Text, PunctuationWidth)]
@@ -584,7 +609,8 @@ punctuationWidthValues = [("full-width", PunctuationFullWidth), ("font", Punctua
 
 -- | The box a regex style sets its matches in (root ADR 0661): along the line, or tate-chu-yoko.
 data CharBox = CharBoxFit | CharBoxTcy
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of box in style.toml.
 charBoxValues :: [(Text, CharBox)]
@@ -638,11 +664,13 @@ data CharStyleDef = CharStyleDef
     csInnerTracking :: !(Maybe Int),
     csBoxWidth :: !(Maybe Rational)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Whether the newlines of a paragraph break its lines.
 data LineBreaks = JoinLines | KeepLines
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | How the lines of a paragraph are aligned (docs/adr/0189): the
 alignments of InDesign. In vertical writing left is the top and right the
@@ -660,7 +688,8 @@ data ParaAlign
   | ParaAwayFromSpine
   | -- | every line, the last among them, spread over the line between its graphemes (root ADR 0491); not a name of InDesign
     ParaDistributed
-  deriving stock (Eq, Show, Enum, Bounded)
+  deriving stock (Eq, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 -- | [paragraph-styles.<name>] (docs/adr ADR 0005).
 data ParaStyleDef = ParaStyleDef
@@ -752,7 +781,8 @@ data ParaStyleDef = ParaStyleDef
     -- | The named exception set for this paragraph (root ADR 0675).
     psKinsokuSet :: !KinsokuChoice
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The space before the opening bracket that starts a paragraph
 (docs/adr/0374, root ADR 0788): the first-line indent as it is, or less
@@ -760,7 +790,8 @@ half a character, 0 at the least, each with the space of the aki set after
 it; or an indent less half a character in place of the two.
 -}
 data OpeningIndent = OpeningNormal | OpeningHalf | OpeningTight
-  deriving stock (Eq, Show, Enum, Bounded)
+  deriving stock (Eq, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of opening-indent, in the order of 'OpeningIndent' (docs/adr/0374, root ADR 0788).
 openingIndentValues :: [Text]
@@ -770,7 +801,8 @@ openingIndentValues = ["normal", "half", "tight"]
 vertical text), after, the start of the lines and their end.
 -}
 data BoxSide = SideBefore | SideAfter | SideStart | SideEnd
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of border-sides, in the order of 'BoxSide' (docs/adr/0271).
 boxSideValues :: [Text]
@@ -805,7 +837,8 @@ next column, the next page, the next odd page, the next even page.
 golem-typeset maps it to the starts of the layout.
 -}
 data ParaStart = StartAnywhere | StartColumn | StartPage | StartRecto | StartVerso
-  deriving stock (Eq, Show, Enum, Bounded)
+  deriving stock (Eq, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of page-break of a paragraph style, in the order of 'ParaStart' (docs/adr/0261).
 paraStartValues :: [Text]
@@ -816,7 +849,8 @@ first, as JLReq 3.8.2 does, or a line that shrinks measured as one that
 stretches.
 -}
 data LineAdjustment = PullInFirst | Balanced
-  deriving stock (Eq, Show, Enum, Bounded)
+  deriving stock (Eq, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of line-adjustment of a paragraph style, in the order of 'LineAdjustment' (docs/adr/0274).
 lineAdjustmentValues :: [Text]
@@ -844,7 +878,8 @@ data CodeStyle = CodeStyle
     cdContinued :: !Text,
     cdColors :: !(Map Text Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 defaultCodeStyle :: CodeStyle
 defaultCodeStyle = CodeStyle "リスト{chapter}-{n}" False Nothing Nothing Nothing Nothing "" "" Map.empty
@@ -894,7 +929,8 @@ data RegexStyleDef = RegexStyleDef
     rdBox :: !(Maybe CharBox),
     rdBoxWidth :: !(Maybe Rational)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A character style with no key written.
 noCharDef :: CharStyleDef
@@ -969,14 +1005,16 @@ data AkiRuleDef = AkiRuleDef
     arOptimum :: !Rational,
     arMaximum :: !Rational
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | [aki-sets.<name>]: the set it is based on and the rules added after the base's.
 data AkiSetDef = AkiSetDef
   { asBasedOn :: !(Maybe Text),
     asRules :: ![AkiRuleDef]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The built-in aki sets, which a user cannot define again.
 builtinAkiSetNames :: [Text]
@@ -1279,7 +1317,8 @@ paraStyle style mname =
         chain@(d : _) -> Just (foldr overPara bodyDefaults chain) {psBasedOn = paraParent name d}
 
 data HeadingBlockAlign = HeadingStart | HeadingCenter | HeadingEnd
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 headingBlockAlignValues :: [(Text, HeadingBlockAlign)]
 headingBlockAlignValues = [("start", HeadingStart), ("center", HeadingCenter), ("end", HeadingEnd)]
@@ -1311,7 +1350,8 @@ data HeadingStyle = HeadingStyle
     hsBorderSides :: !(Maybe [BoxSide]),
     hsBorderRadius :: !(Maybe Dim)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The keys of the box of a heading as a paragraph style of only those
 and the size (root ADR 0720), so that the box of a heading is found as
@@ -1355,11 +1395,13 @@ headingParaStyle style level = do
 
 -- | The physical unit that retains book parts (root ADR 0377 and 0401).
 data KeepParts = KeepColumn | KeepPage | KeepSpread
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Select the book's set, go back to the built-in rules, or select a name.
 data KinsokuChoice = InheritKinsoku | ResetKinsoku | NamedKinsoku !Text
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Additions and removals for the two sides of a line (root ADR 0675).
 data KinsokuSet = KinsokuSet
@@ -1368,7 +1410,8 @@ data KinsokuSet = KinsokuSet
     ksEndAdd :: ![Text],
     ksEndRemove :: ![Text]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 instance FromValue KinsokuSet where
   fromValue = parseTableFromValue (KinsokuSet <$> list "start-add" <*> list "start-remove" <*> list "end-add" <*> list "end-remove")
@@ -1394,7 +1437,8 @@ resolveKinsokuSet style choice = case selected of
 
 -- | How pages are broken in [composition] page-breaking (root ADR 0655).
 data PageBreakingMode = PageBreakOptimal | PageBreakGreedy
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 data Composition = Composition
   { compKinsokuStrict :: !Bool,
@@ -1446,7 +1490,8 @@ data Composition = Composition
     the default is 4
     -} compSpreadMismatchWeight :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The placement of ruby (golem-layout ADR 0009).
 data RubyStyleDef = RubyStyleDef
@@ -1465,7 +1510,8 @@ data RubyStyleDef = RubyStyleDef
     -- | the space between two base characters, in thousandths of their size (root ADR 0507)
     rdBaseTracking :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | JLReq's usual setting.
 defaultRubyStyleDef :: RubyStyleDef
@@ -1482,7 +1528,8 @@ data SidenoteStyle = SidenoteStyle
     snMarkerStyle :: !(Maybe Text),
     snSide :: !Text
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | [index] (docs/adr ADR 0025): the columns of the index and their gap.
 Without columns, the index is set in the columns of the page; without
@@ -1496,7 +1543,8 @@ data IndexStyle = IndexStyle
     -- | section-headings: whether the index has its headings (docs/adr/0265)
     ixSectionHeadings :: !Bool
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Whether the index of a style has its section headings, true without [index] (docs/adr/0265).
 indexSectionHeadings :: Style -> Bool
@@ -1513,7 +1561,8 @@ data ColumnSetStyle = ColumnSetStyle
     -- | where the value of columns starts in style.toml, for G07156 and G07001
     cssColumnsAt :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The columns of a set on the grid (root ADR 0717): the characters of
 a column, its measure and the gap between two columns, all in sp; a set
@@ -1548,7 +1597,8 @@ columnLayout (Sp w) (Sp f) (Sp a) n (Sp g)
 
 -- | The pages that get a hidden folio (golem-driver ADR 0021).
 data HiddenFolioPages = HiddenUnnumbered | HiddenAll
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | [hidden-folio] (golem-driver ADR 0021): the page number in the gutter
 of a PDF with crop marks.
@@ -1565,7 +1615,8 @@ data HiddenFolio = HiddenFolio
     hfCharacterStyle :: !(Maybe Text),
     hfSizeWritten :: !Bool
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Without [hidden-folio]: enabled, on the pages without a folio, 6pt, 1.5mm.
 defaultHiddenFolio :: HiddenFolio
@@ -1627,11 +1678,13 @@ effectiveHiddenFolio style
 
 -- | How a heading is shown in a running head (golem-driver ADR 0014, 0022).
 data HeadForm = HeadShort | HeadNumbered | HeadNumber
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Which heading of a page a running head takes: the first or the last.
 data HeadPick = PickFirst | PickLast
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | What a slot of a running head format refers to (golem-driver ADR 0022).
 data RunningRef
@@ -1643,13 +1696,15 @@ data RunningRef
     RefVar ![Text]
   | -- | a variable of [vars] of manifest.toml, by its path in the tables (docs/adr/0185)
     RefProjectVar ![Text]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A piece of a line of a running head: text, or a slot (True with @?@).
 data RunningPart
   = PartText !Text
   | PartRef !RunningRef !Bool
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | What a running head shows: lines, from the head to the foot of the
 page, or nothing. The vocabulary of golem-driver ADR 0014 is read into
@@ -1658,7 +1713,8 @@ lines (golem-driver ADR 0022).
 data RunningContent
   = RunningLines !(NonEmpty [RunningPart])
   | RunningNone
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The slots of a running head, with whether each has @?@.
 runningRefs :: RunningContent -> [(RunningRef, Bool)]
@@ -1673,7 +1729,8 @@ data RunningHeadDef = RunningHeadDef
     rhEven :: !RunningContent,
     rhCharacterStyle :: !(Maybe Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data MasterDef = MasterDef
   { mdRunningHead :: !(Maybe RunningHeadDef),
@@ -1688,7 +1745,8 @@ data MasterDef = MasterDef
     -- | the frame of its frames the body of its pages goes into, the master frame (root ADR 0530)
     mdBodyFrame :: !(Maybe Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The master pages with what they take over from their parents (root
 ADR 0530): a master page has the running head, the folio and the body
@@ -1741,11 +1799,13 @@ or the fore-edge (towards the spine). The last two mirror the frame on
 the left and right pages.
 -}
 data FrameXFrom = FromLeft | FromInside | FromOutside
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | How the body goes with a text frame (root ADR 0438): over it, or shortened around its bounding rectangle.
 data FrameWrap = FrameWrapNone | FrameWrapAround
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | How the image of a frame is fitted to it (root ADR 0527), as the
 fitting of InDesign: not at all (none, 100%), filling it proportionally,
@@ -1753,7 +1813,8 @@ fitting it proportionally, fitting the content to it, and centring it
 (100%).
 -}
 data FrameFit = FitNone | FitFillProportionally | FitProportionally | FitContent | FitCenter
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The reference point of the fitting of a frame (root ADR 0527).
 data FitAnchor
@@ -1766,7 +1827,8 @@ data FitAnchor
   | AnchorBottomLeft
   | AnchorBottom
   | AnchorBottomRight
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of fit (root ADR 0527).
 frameFitNames :: [(Text, FrameFit)]
@@ -1835,6 +1897,14 @@ data FrameDef = FrameDef
   }
   deriving stock (Eq, Show)
 
+-- | The path is of golem-geometry, which has no deepseq (root ADR 0437).
+instance NFData FrameDef where
+  rnf (FrameDef x y yBaseline width height path xFrom positionAnchor paragraph writingMode wrap text line image alt fit fitAnchor wrapGap) =
+    maybe () forcePath path
+      `seq` rnf (x, y, yBaseline, width, height)
+      `seq` rnf (xFrom, positionAnchor, paragraph, writingMode, wrap, text)
+      `seq` rnf (line, image, alt, fit, fitAnchor, wrapGap)
+
 {- | Where the text of a frame goes on (root ADR 0674): the frame of
 @[frame-links.<name>]@ goes on in the frame @next@, on the same page
 (page-offset 0) or on the next (1). The checks of the style make sure that
@@ -1844,7 +1914,8 @@ data FrameLink = FrameLink
   { flNext :: !Text,
     flPageOffset :: !Integer
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 instance FromValue FrameLink where
   -- next not written is empty, which the checks of the style report (G03390)
@@ -1855,25 +1926,29 @@ data FramePositionAnchor = FramePositionAnchor
   { fpaPath :: !Text,
     fpaPoint :: !Text
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A line style of @[line-styles.<name>]@ (root ADR 0525): the keys of a
 rule spec that draw the line, its weight in sp (0.3pt by default), its
 swatch, and its style with the lengths resolved from the weight.
 -}
 data LineStyleDef = LineStyleDef {lsdWeight :: !Sp, lsdColor :: !(Maybe Text), lsdStyle :: !RuleStyle}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A rule of a table style as written (root ADR 0526): none (@false@),
 the name of a line style of @[line-styles]@, or a line style written as
 a table.
 -}
 data TableRuleDef = TableRuleOff | TableRuleNamed !Text | TableRuleLine !LineStyleDef
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A table style of @[table-styles.<name>]@ (root ADR 0526): the rules it writes, by their keys.
 newtype TableStyleDef = TableStyleDef (Map Text TableRuleDef)
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The keys of the rules of a table style (root ADR 0526), in the order of the ADR.
 tableRuleKeys :: [Text]
@@ -1895,11 +1970,15 @@ data PathDef = PathDef
   }
   deriving stock (Eq, Show)
 
+instance NFData PathDef where
+  rnf (PathDef path xFrom line fill gradient anchors issues) = maybe () forcePath path `seq` rnf (xFrom, line, fill, gradient, anchors, issues)
+
 -- | Named fill geometry and ordered stops, whose colours name swatches (root ADR 0576).
 data GradientDef
   = LinearGradient !(Point, Point) !(NonEmpty (Rational, Text))
   | RadialGradient !Point !Sp !(NonEmpty (Rational, Text))
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 gradientStops :: GradientDef -> NonEmpty (Rational, Text)
 gradientStops = \case
@@ -1918,6 +1997,9 @@ or is not closed ('outlineChecks').
 -}
 newtype OutlineDef = OutlineDef {olPath :: Either Text Path}
   deriving stock (Eq, Show)
+
+instance NFData OutlineDef where
+  rnf (OutlineDef path) = either rnf forcePath path
 
 -- | The path of an outline that can be read and is closed, the only kind a figure wraps along.
 outlinePath :: OutlineDef -> Maybe Path
@@ -1971,7 +2053,8 @@ data ListStyle = ListStyle
     lsGap :: !(Maybe Dim),
     lsMarkerStyle :: !(Maybe Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | No [lists]: the bullet of the output, the numbers and the gap of the writing mode.
 defaultListStyle :: ListStyle
@@ -2090,7 +2173,8 @@ by its text.
 data TitleFormatPart
   = FormatPiece !TitlePiece
   | FormatRef !RunningRef !Bool
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A title format (root ADR 0463): text, the escapes and the slots
 @{number}@, @{title}@, @{separator}@, @{meta.<key>}@, @{set.<name>}@,
@@ -2179,7 +2263,8 @@ data RuleSpec = RuleSpec
     -- | whether a rule at the edge of a column stays in it
     rsKeepInColumn :: !Bool
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | An underline or a strikethrough of a character style (docs/adr/0270):
 the keys of a rule spec that draw the line, with zw (the size of the
@@ -2200,7 +2285,8 @@ data DecorationSpec = DecorationSpec
     -- | the side of a vertical underline (root ADR 0380)
     dsSide :: !Text
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The line of true and of an empty table: 0.05zw, at the face, solid, the colour of the characters.
 defaultDecoration :: DecorationSpec
@@ -2239,7 +2325,8 @@ data RuleStyle
   | -- | gap
     RuleJapaneseDots !Sp
   | RuleWavy
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The values of the key style and the proportions of the styles of
 several lines (golem-driver ADR 0028), in the order of the table of the ADR.
@@ -2365,7 +2452,8 @@ defaultRuleWeight :: Sp
 defaultRuleWeight = L.toSp L.Pt (3 % 10)
 
 newtype Swatch = Swatch (Int, Int, Int, Int)
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A named colorant and its production role (root ADR 0660).
 data PrintPlate = PrintPlate
@@ -2374,7 +2462,8 @@ data PrintPlate = PrintPlate
     plateCmyk :: !(Int, Int, Int, Int),
     plateMaxUm :: !(Maybe Integer)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data PrintPaint = PrintPaint
   { paintTints :: !(Map Text Int),
@@ -2382,7 +2471,8 @@ data PrintPaint = PrintPaint
     paintFill :: !Bool,
     paintMode :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 printPlateRoles :: [Text]
 printPlateRoles = ["spot", "white", "varnish", "op-varnish", "high-uv", "emboss", "pseudo-emboss", "foil", "height"]
@@ -2422,7 +2512,8 @@ data SeparatorDef
   | SeparatorRule !Int !Int !Text !RuleSpec
   | SeparatorText !Int !Int !Text !Text !(Maybe Text)
   | SeparatorFunction !FilePath !Text
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A separator of style.toml (root ADR 0398). Each cause has the code of
 the same cause elsewhere (root ADR 0547): a key the kind cannot take, or
@@ -2628,7 +2719,8 @@ data Style = Style
     -- | [tikz.styles]: project-wide TikZ styles (root ADR 0642)
     stTikzStyles :: !(Map Text Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 defaultComposition :: Composition
 defaultComposition = Composition True InheritKinsoku False defaultRubyStyleDef "sesame" 100 200 (Abs 0) False Nothing 50 10000 Map.empty KeepColumn 0 False True PageBreakOptimal 2 10 True 4
@@ -3829,7 +3921,8 @@ instance FromValue EmphasisV where
 
 -- | Where the notes of the PDF are set (golem-driver ADR 0026).
 data NotesPlacement = PlaceFoot | PlaceChapterEnd
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Notes = Notes (Maybe Text) (Maybe NoteNumbering) (Maybe RuleSpec) (Maybe Dim) (Maybe MarkFormat) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Text) (Maybe Text) NoteStyle NoteStyle
 
@@ -3852,7 +3945,8 @@ data Endnotes = Endnotes
     enBodyStyle :: !(Maybe Text),
     enHeadingStyle :: !(Maybe Text)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The endnotes of a book without [endnotes]: per chapter, marked {n} in note-mark (root ADR 0412).
 defaultEndnotes :: Endnotes
@@ -4004,7 +4098,8 @@ data TheoremStyle = TheoremStyle
     tsNameStyle :: !Text,
     tsQed :: !Bool
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 instance FromValue TheoremStyle where
   fromValue =
@@ -4022,7 +4117,8 @@ instance FromValue TheoremStyle where
 newtype MathStyle = MathStyle
   { msNumber :: Text
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 defaultMathStyle :: MathStyle
 defaultMathStyle = MathStyle "({chapter}.{n})"
@@ -4038,7 +4134,8 @@ instance FromValue MathStyle where
 the table (on its right in vertical text), below after it (on its left).
 -}
 data CaptionPosition = CaptionAbove | CaptionBelow
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | [tables] (docs/adr/0262): the number format, the side of the captions
 and the table style of the tables (root ADR 0526), and the body rows kept
@@ -4557,9 +4654,13 @@ negativeDim = \case
   Abs x -> x < 0
   Zw r -> r < 0
 
-data QuantityKind = LengthKind | AkiKind | CountKind deriving stock (Eq, Show)
+data QuantityKind = LengthKind | AkiKind | CountKind
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
-data QuantityValue = QuantityText Text | QuantityCount Integer deriving stock (Eq, Show)
+data QuantityValue = QuantityText Text | QuantityCount Integer
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of kerning (docs/adr/0020).
 kerningValues :: [(Text, Kerning)]

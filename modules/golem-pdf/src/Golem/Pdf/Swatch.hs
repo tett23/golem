@@ -21,6 +21,7 @@ module Golem.Pdf.Swatch
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
@@ -28,6 +29,7 @@ import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 import Golem.Pdf.Number (showRationalDigits)
 import Golem.Pdf.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -37,14 +39,17 @@ import Text.Printf (printf)
 data Swatch
   = Swatch !Int !Int !Int !Int
   | PrintSwatch !(Int, Int, Int, Int) ![(SpotInk, Int)] !Overprint
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A colorant name and its 16-bit alternate process color.
 data SpotInk = SpotInk !Text !(Int, Int, Int, Int)
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 data Overprint = Overprint !Bool !Bool !Int
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 alternateSwatch :: Swatch -> (Int, Int, Int, Int)
 alternateSwatch (Swatch c m y k) = (c, m, y, k)

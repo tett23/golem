@@ -72,6 +72,7 @@ module Golem.Project.Manifest
   )
 where
 
+import Control.DeepSeq (NFData)
 import Control.Monad (join, unless, zipWithM_)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
@@ -87,6 +88,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Calendar (Day)
+import GHC.Generics (Generic)
 import Golem.Numerals.Notation (Notation, notationName, notationNamed, notations)
 import Golem.Parser.SourceSettings
 import Golem.Project.TomlMessage (pathText, schemaMessage, semanticMessage, syntaxMessage)
@@ -135,7 +137,8 @@ data Manifest = Manifest
     -- | [vars]: the variables of the whole project, read through the namespace vars (docs/adr/0185)
     manifestVars :: !(Map Text ProjectVar)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Metadata = Metadata
   { mdId :: !Text,
@@ -153,7 +156,8 @@ data Metadata = Metadata
     -- | the history of editions and printings, the last the current one (docs/adr ADR 0033)
     mdPrintings :: ![Printing]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The text of the keys of [metadata] a running head can show
 (golem-driver ADR 0022): the keys of @meta@ but creators, an array.
@@ -176,7 +180,8 @@ data Creator = Creator
     crReading :: !(Maybe Text),
     crRole :: !Role
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The roles of creators and contributors, a closed vocabulary (docs/adr ADR 0033).
 data Role
@@ -189,7 +194,8 @@ data Role
   | Typesetter
   | Printer
   | Binder
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 -- | The word of a role that manifest.toml takes.
 roleWord :: Role -> Text
@@ -230,7 +236,8 @@ data Printing = Printing
     prNumber :: !Natural,
     prDate :: !Day
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | path, master page, the [source] keys of the entry in order, the
 section it starts (docs/adr/0260), and the frame its pages take the body
@@ -239,7 +246,8 @@ in (root ADR 0530)
 data ChapterEntry
   = ChapterFile !FilePath !(Maybe Text) ![SourceEdit] !(Maybe PageNumbering) !(Maybe Text)
   | ChapterGroup ![ChapterEntry]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The page-numbering of a chapter entry (docs/adr/0260): the section
 the file starts. Its notation is Nothing without a style and for arabic,
@@ -253,7 +261,8 @@ data PageNumbering = PageNumbering
     pnSpan :: !SrcSpan,
     pnStyleSpan :: !SrcSpan
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Whether two page-numbering are the same, wherever they are written (G03123).
 sameNumbering :: Maybe PageNumbering -> Maybe PageNumbering -> Bool
@@ -283,6 +292,9 @@ data SourceEdit = SourceEdit
     seValue :: !Text,
     seApply :: SourceSettings -> SourceSettings
   }
+  deriving stock (Generic)
+  -- 'seApply' is evaluated no further than to a function: what it makes is in the settings of each file (root ADR 0801)
+  deriving anyclass (NFData)
 
 instance Eq SourceEdit where
   a == b = (seKey a, seValue a) == (seKey b, seValue b)
@@ -291,7 +303,8 @@ instance Show SourceEdit where
   show e = "SourceEdit " <> show (seKey e) <> " " <> show (seValue e)
 
 data TextVariant = TextVertical | TextHorizontal
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 data Targets = Targets
   { tgPdf :: !(Maybe (Maybe Text)), -- enabled, ISBN
@@ -317,14 +330,16 @@ data Targets = Targets
     -- | [targets.epub] fonts (docs/adr/0423)
     tgEpubFonts :: !WebFonts
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | How the PDF for print draws the colour glyphs of emoji (root ADR 0644):
 in their sRGB colours and soft masks (the default), or flattened into
 process colour without transparency.
 -}
 data ColorGlyphs = ColorGlyphsKeep | ColorGlyphsFlatten
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of color-glyphs in [targets.pdf] (root ADR 0644).
 colorGlyphsValues :: [(Text, ColorGlyphs)]
@@ -335,7 +350,8 @@ the generic family of each place, without the font files (the default),
 or the font files embedded with @font-face.
 -}
 data WebFonts = WebFontsGeneric | WebFontsEmbed
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of fonts in [targets.html] and [targets.epub] (docs/adr/0423).
 webFontsValues :: [(Text, WebFonts)]
@@ -351,15 +367,18 @@ embedsFonts t html epub = (html && tgHtmlFonts t == WebFontsEmbed) || (epub && t
 
 -- | The parts and levels of PDF/A a book can declare: pdfa = "2a" (docs/adr ADR 0183).
 data PdfAPart = PdfA2a
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The parts of PDF/UA a book can declare: pdfua = "1" (docs/adr ADR 0183).
 data PdfUaPart = PdfUa1
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The version choice written in a PDF target (root ADR 0686).
 data PdfVersionSetting = Default | SelectPdf20
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The version resolved for a selected output target (root ADR 0686).
 data PdfVersion = Pdf16 | Pdf17 | Pdf20
@@ -374,7 +393,8 @@ pdfVersionFor targets screen = case (screen, tgPdfVersion targets, tgPdfScreenVe
 
 -- | A directory component shared by the manifest and the target selector.
 newtype PdfOutputName = PdfOutputName {pdfOutputNameText :: Text}
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 pdfOutputName :: Text -> Maybe PdfOutputName
 pdfOutputName name = case T.uncons name of
@@ -388,7 +408,8 @@ pdfOutputName name = case T.uncons name of
     reserved = ["con", "prn", "aux", "nul"] <> [prefix <> T.singleton n | prefix <- ["com", "lpt"], n <- ['1' .. '9']]
 
 data PdfBase = PdfBasePrint | PdfBaseScreen
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Omitted overrides inherit. An explicit @none@ is represented by @Just Nothing@.
 data PdfOutput = PdfOutput
@@ -398,7 +419,8 @@ data PdfOutput = PdfOutput
     pdfOutputUa :: !(Maybe (Maybe PdfUaPart)),
     pdfOutputRemoveIntent :: !Bool
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data ResolvedPdfOutput = ResolvedPdfOutput
   { resolvedPdfBase :: !PdfBase,
@@ -510,7 +532,8 @@ data PluginDecl = PluginDecl
     -- | the data the project passes to the plugin: names and project-relative paths (docs/adr/0105)
     pdData :: !(Map Text FilePath)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Where a plugin comes from: an artifact fetched from its URL and fixed
 in plugins.lock (golem-plugin ADR 0002), or a .wasm of the project, fixed
@@ -520,7 +543,8 @@ data PluginSource
   = PluginUrl !Text
   | -- | relative to the root of the project
     PluginPath !FilePath
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A filter of [[filters]]: of a plugin, or a function of a .emet
 (docs/adr/0162), its name, and the files it applies to. The filters apply
@@ -535,7 +559,8 @@ data FilterDecl = FilterDecl
     -- | where the value function of the item starts (root ADR 0609)
     fdFunctionSpan :: !(Maybe SrcSpan)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A book filter of [[book-filters]] (root ADR 0610): the .emet, the name
 of its pub book, and where the values function and filter start. The book
@@ -547,7 +572,8 @@ data BookFilterDecl = BookFilterDecl
     bfFunctionSpan :: !(Maybe SrcSpan),
     bfFilterSpan :: !(Maybe SrcSpan)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A value of [vars] (docs/adr/0185): the TOML values a variable of the
 project takes. A float, a time and a date-time are G03109; a key that is
@@ -561,11 +587,13 @@ data ProjectVar
     VarDate !Day
   | VarArray ![ProjectVar]
   | VarTable !(Map Text ProjectVar)
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Where a filter is: a plugin by its name, or a .emet by its path from the root.
 data FilterSource = FilterPlugin !Text | FilterFunction !FilePath
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Chapter files in manifest order, flattened, with their master pages
 and the [source] keys of their entries.

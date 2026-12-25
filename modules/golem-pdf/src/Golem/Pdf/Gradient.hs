@@ -14,6 +14,7 @@ module Golem.Pdf.Gradient
   )
 where
 
+import Control.DeepSeq (NFData (..))
 import Data.ByteString.Builder qualified as B
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -22,6 +23,7 @@ import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 import Golem.Color qualified as Color
 import Golem.Geometry (FillRule (..))
 import Golem.Pdf.Number (showRationalDigits)
@@ -33,7 +35,8 @@ type Point = (Rational, Rational)
 
 -- | Coordinates in the user space of the path that clips the shading.
 data GradientGeometry = Axial !Point !Point | Concentric !Point !Rational
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Each stop has its offset on [0, 1] and either sRGB or process colour.
 The endpoints are present and offsets strictly increase.
@@ -47,8 +50,16 @@ data GradientColors
     PlateGradient !Overprint ![SpotInk] ![(Rational, (Int, Int, Int, Int), [Rational])]
   deriving stock (Eq, Ord, Show)
 
+instance NFData GradientColors where
+  rnf = \case
+    -- a colour of golem-color, which has no deepseq (root ADR 0474), is whole once it is evaluated
+    RgbGradient stops -> foldr (\(at, color) rest -> rnf at `seq` color `seq` rest) () stops
+    CmykGradient stops -> rnf stops
+    PlateGradient overprint inks stops -> rnf (overprint, inks, stops)
+
 data Gradient = Gradient !GradientGeometry !GradientColors
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The colours of stops in swatches (root ADR 0793): process colours
 without overprint in DeviceCMYK as they were; otherwise on the plates of

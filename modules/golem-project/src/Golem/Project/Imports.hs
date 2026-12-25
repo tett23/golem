@@ -18,6 +18,7 @@ module Golem.Project.Imports
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.ByteString qualified as BS
 import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty, prependList)
@@ -27,6 +28,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 import Golem.Parser.AST
 import Golem.Syntax
 
@@ -36,7 +38,8 @@ data ImportSite = ImportSite
     isForm :: !ImportForm,
     isSpan :: !SrcSpan
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The two forms of @\@import@ (root ADR 0451): @path * as ns@, with the
 namespace and its span, and @path { a, b as c }@, with each item.
@@ -44,7 +47,8 @@ namespace and its span, and @path { a, b as c }@, with each item.
 data ImportForm
   = ImportAll !Text !SrcSpan
   | ImportNames ![ListedName]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | An item of a list of names (root ADR 0458): the original name the
 source gives and its span, and the alias the file uses and its span. An
@@ -56,7 +60,8 @@ data ListedName = ListedName
     lnAlias :: !Text,
     lnAliasSpan :: !SrcSpan
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | An item without an alias.
 listedName :: Text -> SrcSpan -> ListedName
@@ -76,7 +81,8 @@ importNames s = case isForm s of
 
 -- | Edges from each file to the files it imports, in source order.
 newtype ImportGraph = ImportGraph (Map FileId [(FileId, ImportSite)])
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The import commands of a file, including those inside a group of
 consecutive block commands.

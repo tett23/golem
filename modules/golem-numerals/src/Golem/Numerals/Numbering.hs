@@ -13,9 +13,11 @@ module Golem.Numerals.Numbering
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 
 {- | The text between a number and its title, from the language of the book
 (a BCP 47 tag) and the number: an ideographic space when the primary
@@ -48,7 +50,8 @@ data TitlePiece
   | TitleNumber
   | TitleTitle
   | TitleSeparator
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | What @{separator}@ stands for (root ADR 0463): number-title-separator
 when it is written, the separator of the language otherwise; it is there
@@ -82,4 +85,5 @@ or each page of the PDF (docs/adr/0383), which the layout numbers once
 the pages are known: the book numbers them before as it does the book.
 -}
 data NoteNumbering = NumberPerFile | NumberPerChapter | NumberPerBook | NumberPerPage
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)

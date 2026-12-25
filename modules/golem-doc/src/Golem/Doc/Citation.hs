@@ -12,11 +12,13 @@ module Golem.Doc.Citation
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Functor (void)
 import Data.List (mapAccumL, sortOn)
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Doc.IR
 import Golem.Doc.Plain (inlineTextWith)
 import Golem.Syntax.Span (SrcSpan)
@@ -33,7 +35,8 @@ data CitePiece
   | CiteInlines !Text ![Inline] -- text with markup: its characters, and what is set (root ADR 0790)
   | CiteLocator !Text !Text -- the label of a locator and its value: "pp." "5–7"
   | CiteLocatorFormatted !Text !Text !Text !Bool -- label, literal delimiter, value, and whether the label follows (root ADR 0480)
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The pieces of the mark of a citation, from its items with their
 numbers, in the order written:

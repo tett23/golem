@@ -20,9 +20,11 @@ module Golem.Layout.Code
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Layout.Japanese (isExtending)
 import Golem.Length (Sp (..))
 import Golem.Unicode.CharClass (charClass, isLatinClass)
@@ -130,7 +132,8 @@ data CodeGeometry = CodeGeometry
     cgPitch :: !Sp,
     cgPadding :: !Sp
   }
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The geometry of code of size @s@ and padding @pad@ on a grid of size
 @fs@ and pitch @p@: the rows keep the body's ratio of pitch to size, as

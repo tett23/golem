@@ -18,6 +18,7 @@ module Golem.Syntax.Position
   )
 where
 
+import Control.DeepSeq (NFData (..))
 import Data.Array.Unboxed (UArray, bounds, listArray, (!))
 import Data.Bits ((.&.))
 import Data.ByteString (ByteString)
@@ -34,6 +35,10 @@ data LineIndex = LineIndex
   { liBytes :: !ByteString,
     liStarts :: !(UArray Int Int)
   }
+
+-- | Both fields are strict and flat, and the array has no instance of its own.
+instance NFData LineIndex where
+  rnf LineIndex {} = ()
 
 mkLineIndex :: Text -> LineIndex
 mkLineIndex t =

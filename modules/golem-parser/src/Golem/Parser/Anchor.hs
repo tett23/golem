@@ -7,12 +7,14 @@ module Golem.Parser.Anchor
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.List (find)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 import Golem.Parser (parse)
 import Golem.Parser.CST
 import Golem.Parser.Read (checkText)
@@ -29,7 +31,8 @@ data Anchor = Anchor
     anchorStart :: !Int,
     anchorEnd :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Anchor a byte range in the original UTF-8 source, including CRLF.
 A cursor shared by adjacent nodes belongs to the node on the right. At

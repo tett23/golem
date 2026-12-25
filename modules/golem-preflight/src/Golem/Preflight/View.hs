@@ -26,9 +26,11 @@ module Golem.Preflight.View
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.ByteString (ByteString)
 import Data.Map.Strict (Map)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 import Golem.Length (Sp)
 import Golem.Pdf (FigureContent, Folds, PageImage, Paint, Transparency, X4Problem)
 import Golem.Pdf.Rect (Rect (..))
@@ -226,7 +228,8 @@ data GlyphView = GlyphView
 size from the character they are on, so small ones are a cause of their own.
 -}
 data GlyphPart = PartBase | PartRuby | PartKenten | PartWarichu
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A rule Golem draws (table rules); crop marks are not in a view.
 data RuleView = RuleView
@@ -244,7 +247,8 @@ page of its frame; or one drawn again on the other page of the spread,
 which G09012 alone measures.
 -}
 data RuleGutter = RuleInPage | RuleAcrossGutter | RuleAcrossFromPartner
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The kind of a line of a text frame (root ADR 0438), as messages name it.
 frameLineKind :: Text

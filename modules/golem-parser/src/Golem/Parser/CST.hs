@@ -25,11 +25,13 @@ module Golem.Parser.CST
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 import Golem.Syntax.Span
 
 data SyntaxKind
@@ -134,23 +136,27 @@ data SyntaxKind
     NRangeExpr
   | NHardBreak
   | NErrorNode
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 data Token = Token
   { tokKind :: !SyntaxKind,
     tokText :: !Text
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Node = Node
   { nodeKind :: !SyntaxKind,
     nodeWidth :: !Int,
     nodeChildren :: ![Element]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Element = ElemNode !Node | ElemToken !Token
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 utf8Length :: Text -> Int
 utf8Length = BS.length . TE.encodeUtf8

@@ -61,6 +61,7 @@ module Golem.Layout.Japanese
 where
 
 import Control.Applicative ((<|>))
+import Control.DeepSeq (NFData)
 import Data.Char (GeneralCategory (..), generalCategory, isDigit, isLetter, isSpace)
 import Data.Either (lefts, rights)
 import Data.IntMap.Strict qualified as IntMap
@@ -73,6 +74,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Unsafe (lengthWord8)
 import Data.Void (absurd)
+import GHC.Generics (Generic)
 import Golem.Doc.Citation (CitePiece (..), citationCount, citationOffsets, citationPieces, citationText)
 import Golem.Doc.IR
 import Golem.Doc.Made (pictureKey)
@@ -390,7 +392,8 @@ data Anchor
   | AnchorPageRef !Int !Text
   | -- | item index, the mark of the index or an item of a channel (golem-doc ADR 0007)
     AnchorIndex !Int !SrcSpan
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | What a box shows (kept in 'bcTag').
 'KindRuby' is a mono ruby, 'KindGroupRuby' a group ruby (golem-layout ADR 0009).

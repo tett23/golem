@@ -10,7 +10,7 @@ build-type:         Simple
 
 common warnings
   ghc-options: -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
-  default-extensions: DerivingStrategies LambdaCase OverloadedStrings
+  default-extensions: DeriveAnyClass DerivingStrategies LambdaCase OverloadedStrings
 
 library
   import:           warnings
@@ -31,6 +31,7 @@ library
     , containers  >=0.6  && <0.8
     , golem-doc
     , golem-syntax
+    , deepseq     >=1.5  && <1.6
     , text        >=2.0  && <2.2
   default-language: GHC2021
 
