@@ -2485,13 +2485,13 @@ if grep -qF 'MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}' "$RS" && grep -
 if grep -qF 'GOLEM_REQUIRE_CLAUDE: "1"' "$RS"; then ok; else ng "ci.yml: release-scripts runs test.sh with GOLEM_REQUIRE_CLAUDE"; fi
 if grep -q 'ANTHROPIC_API_KEY' "$RS"; then ng "ci.yml: release-scripts has no API key"; else ok; fi
 # scripts-macos runs the six tests of the scripts on macOS with the BSD
-# tools of the system only, when the change needs the build; ci needs it
-# (docs/adr/0079). The tests of the visual regression test run in changes
+# tools of the system only, when the change needs the build and the tests of
+# the scripts (root ADR 0817); ci needs it (docs/adr/0079). The tests of the visual regression test run in changes
 # too (docs/adr/0093, docs/adr/0095)
 SM=$WORK/scripts-macos.yml
 job_lines scripts-macos >"$SM"
 if grep -qx '    runs-on: macos-15' "$SM"; then ok; else ng "ci.yml: scripts-macos runs on macos-15"; fi
-if grep -qx '    needs: changes' "$SM" && grep -qxF "    if: needs.changes.outputs.build == 'true'" "$SM"; then ok; else ng "ci.yml: scripts-macos is skipped as build is"; fi
+if grep -qx '    needs: changes' "$SM" && grep -qxF "    if: needs.changes.outputs.build == 'true' && needs.changes.outputs.scripts == 'true'" "$SM"; then ok; else ng "ci.yml: scripts-macos is skipped as build is, and when no script changed (root ADR 0817)"; fi
 if grep -qx '      PATH: /usr/bin:/bin:/usr/sbin:/sbin' "$SM" && ! grep -Eq 'brew|gnubin|coreutils|gawk|gnu-sed|findutils' "$SM"; then ok; else ng "ci.yml: scripts-macos has the tools of the system only on PATH"; fi
 # the six run at the same time on the cores of the runner, by run-all.sh,
 # in one step
@@ -3224,8 +3224,10 @@ job_of "$CI_YML" changes | awk '
   body && /^          / { print substr($0, 11); next }
   body { exit }
 ' >"$WORK/classify-step"
+# classify_step EVENT BASE HEAD [REF]: the output of the step, build or
+# CLASSIFY_OUTPUT, on the commits of CLASSIFY_REPO
 classify_step() (
-  cd "$WORK/classify" || exit 1
+  cd "${CLASSIFY_REPO:-$WORK/classify}" || exit 1
   event=$1
   base=$(git rev-parse --verify "$2" 2>/dev/null || printf '%s\n' "$2")
   head=$(git rev-parse --verify "$3") || exit 1
@@ -3234,7 +3236,7 @@ classify_step() (
   : >"$output"
   EVENT=$event PR_BASE=$base PR_HEAD=$head BEFORE=$base GITHUB_SHA=$head \
     GITHUB_REF=${4:-refs/heads/main} GITHUB_OUTPUT=$output RUNNER_TEMP=$WORK bash -eo pipefail "$WORK/classify-step" >/dev/null &&
-    cat "$output"
+    grep "^${CLASSIFY_OUTPUT:-build}=" "$output"
 )
 : >"$WORK/in"
 run classify_step pull_request with-code docs-only
@@ -9831,6 +9833,132 @@ if [ "$(r816_if '- id: ghc')" = "matrix.model == 'tables/Table' || matrix.model 
   ng "root ADR 0816 I2: parser-fmt-proofs.yml: the grammar model runs haskell-actions/setup"
 fi
 : >"$WORK/out"; : >"$WORK/err"
+
+# ---------------------------------------------------------------- root ADR 0817
+# scripts-macos is skipped on a pull request that changes no script, no
+# workflow and no tool.
+
+# script_tests NAME EXPECTED PATH...: the paths, NUL-delimited, are the input
+script_tests() {
+  name=$1 expected=$2
+  shift 2
+  : >"$WORK/in"
+  for p in "$@"; do printf '%s\0' "$p" >>"$WORK/in"; done
+  run bash "$HERE/needs-script-tests.sh" --null
+  expect "root ADR 0817 $name" 0 "$expected"
+}
+script_tests "I1: a module alone" false modules/golem-font/src/Golem/Font.hs
+script_tests "I1: a module and a script" true modules/golem-font/src/Golem/Font.hs scripts/ci/test.sh
+script_tests "I1: a script and then a module" true scripts/ci/test.sh modules/golem-font/src/Golem/Font.hs
+script_tests "I1: a workflow" true .github/workflows/ci.yml
+script_tests "I1: a tool" true tools/textlint/package.json
+script_tests "I1: mise.toml" true mise.toml
+script_tests "I1: a path with a newline in scripts/" true "$(printf 'scripts/a\nb.sh')"
+script_tests "I1: a directory that starts with scripts" false scripts-old/a.sh
+script_tests "I1: scripts/ and mise.toml under another directory" false samples/scripts/a.sh samples/mise.toml
+script_tests "I2: the empty input" true
+printf 'modules/a.hs\0modules/b' >"$WORK/in"
+run bash "$HERE/needs-script-tests.sh" --null
+expect "root ADR 0817 I2: an input that ends in a path" 0 true
+: >"$WORK/in"
+run bash "$HERE/needs-script-tests.sh"
+expect "root ADR 0817: without --null" 2
+
+# the step of ci.yml, on commits; the base has the classifiers, but in
+# no-classifier
+r817_repo() (
+  set -e
+  git_repo "$WORK/r817"
+  cd "$WORK/r817"
+  mkdir -p scripts/ci modules
+  cp "$HERE/changed-paths.sh" "$HERE/needs-build.sh" scripts/ci/
+  printf 'a\n' >scripts/a.sh
+  printf 'a\n' >modules/a.hs
+  git add . && git commit -qm no-classifier
+  git tag no-classifier
+  git checkout -qb early
+  printf 'b\n' >modules/a.hs
+  git commit -qam early-module
+  git tag early-module
+  git checkout -q main
+  cp "$HERE/needs-script-tests.sh" scripts/ci/
+  git add . && git commit -qm base
+  git tag base
+  git checkout -qb module
+  printf 'b\n' >modules/a.hs
+  git commit -qam module
+  git tag module
+  git checkout -q main
+  git checkout -qb moved
+  git mv scripts/a.sh modules/a.sh && git commit -qm moved
+  git tag moved
+  git checkout -q main
+  git checkout -qb classifier
+  printf 'printf "false\\n"\n' >scripts/ci/needs-script-tests.sh
+  git commit -qam classifier
+  git tag classifier
+  git checkout -q main
+  git checkout -qb document
+  printf 'a\n' >README.md
+  git add . && git commit -qm document
+  git tag document
+)
+fixture "root ADR 0817 classification repository" r817_repo
+# r817_step EVENT BASE HEAD: the outputs that the step writes
+r817_step() { CLASSIFY_REPO=$WORK/r817 CLASSIFY_OUTPUT=scripts classify_step "$@"; }
+r817_build_step() { CLASSIFY_REPO=$WORK/r817 CLASSIFY_OUTPUT=build classify_step "$@"; }
+: >"$WORK/in"
+run r817_step pull_request base module
+expect "root ADR 0817 I1: a pull request that changes modules/ alone" 0 'scripts=false'
+run r817_step pull_request base moved
+expect "root ADR 0817 I1: a script moved to modules/" 0 'scripts=true'
+run r817_step pull_request base classifier
+expect "root ADR 0817 I1, I3: a pull request that makes the classifier write false alone" 0 'scripts=true'
+run r817_step pull_request base document
+expect "root ADR 0817 I1: a document alone" 0 'scripts=false'
+run r817_step push base module
+expect "root ADR 0817 I2: a push to main that changes modules/ alone" 0 'scripts=true'
+run r817_step push base module refs/heads/topic
+expect "root ADR 0817 I2: a push to another branch" 0 'scripts=true'
+run r817_step workflow_dispatch base module
+expect "root ADR 0817 I2: another event" 0 'scripts=true'
+run r817_step pull_request no-classifier early-module
+expect "root ADR 0817 I2: a base without needs-script-tests.sh" 0 'scripts=true'
+run r817_build_step pull_request no-classifier early-module
+expect "root ADR 0817 I2: a base without needs-script-tests.sh still decides the build" 0 'build=true'
+run r817_step pull_request 1111111111111111111111111111111111111111 module
+expect "root ADR 0817 I2: a base that does not exist" 0 'scripts=true'
+if job_of "$CI_YML" changes | grep -qxF '      scripts: ${{ steps.decide.outputs.scripts }}'; then ok; else ng "root ADR 0817 I2: changes has the output scripts"; fi
+
+# r817_gate SCRIPTS RESULT [CHANGES [BUILD]]: the needs context of a change
+# that builds, with the output scripts and the result of scripts-macos
+r817_gate() {
+  gate --names | jq -Rn --arg scripts "$1" --arg result "$2" --arg changes "${3-success}" --arg build "${4-true}" '
+    [inputs | {key: ., value: {result: "success", outputs: {}}}] | from_entries
+    | .changes = {result: $changes, outputs: {build: $build, scripts: $scripts}}
+    | .["scripts-macos"].result = $result' >"$WORK/r817-needs"
+  cp "$WORK/r817-needs" "$WORK/in"
+  run gate
+}
+r817_gate false skipped
+expect "root ADR 0817 I4: scripts-macos may be skipped when scripts is false" 0
+for r817_scripts in true "" False; do
+  r817_gate "$r817_scripts" skipped
+  if [ "$CODE" = 1 ] && [ "$(cat "$WORK/err")" = 'gate: scripts-macos: skipped' ]; then ok; else ng "root ADR 0817 I4: scripts-macos may not be skipped when scripts is '$r817_scripts'"; fi
+done
+for r817_result in failure cancelled; do
+  r817_gate false "$r817_result"
+  if [ "$CODE" = 1 ] && [ "$(cat "$WORK/err")" = "gate: scripts-macos: $r817_result" ]; then ok; else ng "root ADR 0817 I4: scripts-macos that is $r817_result fails"; fi
+done
+r817_gate false skipped failure
+if [ "$CODE" = 1 ] && grep -qx 'gate: scripts-macos: skipped' "$WORK/err"; then ok; else ng "root ADR 0817 I4: scripts-macos may not be skipped when changes failed"; fi
+r817_gate true skipped success false
+expect "root ADR 0817 I4: scripts-macos may be skipped on a docs-only change" 0
+r817_gate false success
+jq '.build.result = "skipped"' "$WORK/r817-needs" >"$WORK/in"
+run gate
+if [ "$CODE" = 1 ] && [ "$(cat "$WORK/err")" = 'gate: build: skipped' ]; then ok; else ng "root ADR 0817 I4: no other job may be skipped when scripts is false"; fi
+: >"$WORK/in"; : >"$WORK/out"; : >"$WORK/err"
 
 printf '%s tests, %s failures, %s skipped\n' "$COUNT" "$FAILURES" "$SKIPPED"
 [ "$FAILURES" -eq 0 ]

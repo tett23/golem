@@ -48,12 +48,14 @@ env:
   VERAPDF_STORE_PATH: "/nix/store/6bmwf91qar7fx3kcmq402mbh1k7ihwyk-verapdf-1.30.2"
 
 jobs:
-  # Classify the change for the build and test jobs (root ADR 0681).
+  # Classify the change for the build and test jobs (root ADR 0681), and for
+  # the tests of the scripts on macOS (root ADR 0817).
   # A build waits for this classification, but not for the script tests.
   changes:
     runs-on: ubuntu-24.04
     outputs:
       build: ${{ steps.decide.outputs.build }}
+      scripts: ${{ steps.decide.outputs.scripts }}
     steps:
       - name: Record the workflow revision (root ADR 0472)
         run: |
@@ -104,14 +106,17 @@ jobs:
         shell: bash
         run: |
           build=true
+          scripts=true
           tmp=$(mktemp -d "$RUNNER_TEMP/golem-paths.XXXXXX")
           trap 'rm -rf "$tmp"' EXIT
+          # classify SCRIPT BASE HEAD: what SCRIPT writes of the change
           classify() {
-            sh "$paths_script" --null "$EVENT" "$1" "$2" > "$tmp/paths" &&
-              bash "$build_script" --null < "$tmp/paths"
+            sh "$paths_script" --null "$EVENT" "$2" "$3" > "$tmp/paths" &&
+              bash "$1" --null < "$tmp/paths"
           }
           paths_script=scripts/ci/changed-paths.sh
           build_script=scripts/ci/needs-build.sh
+          macos_script=scripts/ci/needs-script-tests.sh
           case "$EVENT:$GITHUB_REF" in
             pull_request:*)
               if [[ "$PR_BASE" =~ ^[0-9a-f]{40}$ ]] &&
@@ -119,15 +124,20 @@ jobs:
                 git show "$PR_BASE:$build_script" > "$tmp/needs-build.sh" 2>/dev/null; then
                 paths_script=$tmp/changed-paths.sh
                 build_script=$tmp/needs-build.sh
-                build=$(classify "$PR_BASE" "$PR_HEAD") || build=true
+                build=$(classify "$build_script" "$PR_BASE" "$PR_HEAD") || build=true
+                # only a pull request skips scripts-macos (root ADR 0817)
+                if git show "$PR_BASE:$macos_script" > "$tmp/needs-script-tests.sh" 2>/dev/null; then
+                  scripts=$(classify "$tmp/needs-script-tests.sh" "$PR_BASE" "$PR_HEAD") || scripts=true
+                fi
               fi
               ;;
             push:refs/heads/*)
-              build=$(classify "$BEFORE" "$GITHUB_SHA") || build=true
+              build=$(classify "$build_script" "$BEFORE" "$GITHUB_SHA") || build=true
               ;;
           esac
           [[ "$build" == false ]] || build=true
-          printf 'build=%s\n' "$build" | tee -a "$GITHUB_OUTPUT"
+          [[ "$scripts" == false ]] || scripts=true
+          printf 'build=%s\nscripts=%s\n' "$build" "$scripts" | tee -a "$GITHUB_OUTPUT"
 
   # Check the action pins on every change. Run the script tests only for a
   # change that needs the build (root ADR 0681).
@@ -1573,10 +1583,11 @@ jobs:
   # grep of the system: the scripts must run with the tools of the machine
   # that runs them, and nothing else checks the BSD ones (docs/adr/0079).
   # jq is in /usr/bin since macOS 15; the claude --help check is skipped
-  # here, release-scripts requires it
+  # here, release-scripts requires it. A pull request that changes no script
+  # skips the job; a push to main does not (root ADR 0817)
   scripts-macos:
     needs: changes
-    if: needs.changes.outputs.build == 'true'
+    if: needs.changes.outputs.build == 'true' && needs.changes.outputs.scripts == 'true'
     timeout-minutes: 15
     runs-on: macos-15
     env:
