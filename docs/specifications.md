@@ -291,8 +291,9 @@ PDF/A と PDF/UA への適合は、CI の `verapdf` ジョブが確かめる。
 `ci` ジョブはこのジョブも待つので、適合しない PDF を組む変更はマージできない。
 
 検証する PDF は、`build` の x86-64 の `outputs` のランナーが組む。
-このランナーは、蟹工船、The Tempest、figures、言語を切り替える `languages`（[ADR 0187](adr/0187-inline-language-switch.md)）の fixture と、構造の要素をすべて含む `conformance` の fixture（横組みと縦組みの二通り）の写しに、出力インテントと `pdfa = "2a"`、`pdfua = "1"` を足して組み（`scripts/ci/conformance-pdfs.sh`）、成果物 `conformance-pdfs` として上げる。
+このランナーは、蟹工船、The Tempest、figures、言語を切り替える `languages`（[ADR 0187](adr/0187-inline-language-switch.md)）の fixture と、構造の要素をすべて含む `conformance` の fixture（横組みと縦組みの二通り）の写しに、検証用の出力インテントと `pdfa = "2a"`、`pdfua = "1"` を足して組み（`scripts/ci/conformance-pdfs.sh`）、成果物 `conformance-pdfs` として上げる。
 出力インテントには、`scripts/ci/testdata/conformance/golem-test-cmyk.icc`（Golem のために作った小さな CMYK のプロファイル）を使う。
+`style.toml` に `intent` がある本では、写しの `intent` をこのプロファイルに替える。
 
 `verapdf` ジョブは、veraPDF を、版を固定した nixpkgs から Nix で取得し、ストアのパスが `ci.yml` の `VERAPDF_STORE_PATH` と違えば検証の前に失敗する。
 `scripts/ci/verapdf.sh` は、まずタグのない PDF（`scripts/ci/testdata/verapdf/untagged.pdf`）が PDF/UA-1 に適合しないことを確かめ、次にすべての PDF を `-f 2a` と `-f ua1` で検証し、どれかが適合しなければ、その PDF と規則の番号を書いて失敗する。
@@ -2549,7 +2550,7 @@ golem-driver のテストに使う Golem プロジェクトは、`examples/drive
 組版の結果を人が見るためのプロジェクトは、`samples/` に置く。
 `samples/` の下で `manifest.toml` を持つディレクトリを、一つの**見本の本**とする（[root ADR 0716](adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md)）。
 見本の本の中に、別の見本の本があってもよい（`samples/monet-catalog/binding-examples/unbound/` など）。
-見本の本を組むのに要るファイルのうち、コミットしていないフォントや図版は、`samples/` の直下のディレクトリにある準備のスクリプト（`prepare.sh` と `prepare-fonts.sh`）が用意する。
+見本の本を組むのに要るファイルのうち、コミットしていないフォント、図版、ICC プロファイルの写しは、`samples/` の直下のディレクトリにある準備のスクリプト（`prepare.sh` と `prepare-fonts.sh`）が用意する。
 
 『蟹工船』（`samples/kanikosen/`）と『テンペスト』（`samples/tempest/`）は、パブリックドメインの作品を一冊まるごと組んだ見本の本であり、golem-driver などのテストの入力も兼ねる。
 テストは、プロジェクトの名前で引く本のうち、この二冊だけを `samples/` から、ほかの本を `examples/driver/` から読む。

@@ -94,3 +94,6 @@ indent = "0zw"
 first-line-indent = "0zw"
 align = "center"
 space-before = 2
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"

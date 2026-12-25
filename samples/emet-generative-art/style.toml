@@ -42,6 +42,9 @@ line-pitch = "12pt"
 space-before = "3mm"
 indent = "3mm"
 
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
 # The original artwork palette converted to whole-percent process inks.
 [color.swatches]
 ink-000000 = { cmyk = [0, 0, 0, 100] }

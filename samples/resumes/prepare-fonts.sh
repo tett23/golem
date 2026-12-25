@@ -8,3 +8,6 @@ HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 ROOT=${1:-$(CDPATH= cd -- "$HERE/../.." && pwd)}
 mkdir -p "$HERE/fonts"
 cp "$ROOT/samples/kanikosen/fonts/NotoSerifJP-Regular.otf" "$ROOT/samples/kanikosen/fonts/LICENSE-NotoSerifJP.txt" "$HERE/fonts/"
+# the output intent, which every sample book takes from samples/icc
+mkdir -p "$HERE/icc"
+cp "$ROOT/samples/icc/"* "$HERE/icc/"

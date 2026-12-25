@@ -30,7 +30,7 @@ SVG の色は sRGB のまま PDF に書かれるので、グラデーション�
 ./build.sh
 ```
 
-`build.sh` は、`fonts/` が無ければ `prepare-fonts.sh` でマニュアルのフォントを取得して写し、`golem build --target pdf --target pdf-screen` を実行する。
+`build.sh` は、`fonts/` か `icc/` が無ければ `prepare-fonts.sh` でマニュアルのフォントと ICC プロファイルを写し、`golem build --target pdf --target pdf-screen` を実行する。
 画面用の PDF は `build/pdf-screen/`、印刷用の PDF は `build/pdf/` に書かれる。
 別の Golem を使う場合は `GOLEM=/path/to/golem ./build.sh` とする。
 フォントはどれも SIL Open Font License 1.1 である。

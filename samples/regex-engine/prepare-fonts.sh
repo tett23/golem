@@ -6,3 +6,6 @@ ROOT=$(CDPATH= cd -- "$HERE/../.." && pwd)
 sh "$ROOT/scripts/manual/fetch-fonts.sh" "$ROOT/manual/fonts"
 mkdir -p "$HERE/fonts"
 cp "$ROOT/manual/fonts/"* "$HERE/fonts/"
+# the output intent, which every sample book takes from samples/icc
+mkdir -p "$HERE/icc"
+cp "$ROOT/samples/icc/"* "$HERE/icc/"

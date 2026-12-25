@@ -138,3 +138,6 @@ char-styles = { container-title = "body" }
 
 [character-styles.body]
 font = "body"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"
