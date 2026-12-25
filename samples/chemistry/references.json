@@ -739,7 +739,6 @@
     "id": "bfr-ptfe",
     "type": "webpage",
     "title": "Selected questions and answers on cookware, ovenware and frying pans with a non-stick coating made of PTFE",
-    "URL": "https://www.bfr.bund.de/",
     "issued": {
       "date-parts": [
         [
@@ -2082,7 +2081,7 @@
     "id": "epa-stewardship",
     "type": "webpage",
     "title": "Fact Sheet: 2010/2015 PFOA Stewardship Program",
-    "URL": "https://www.epa.gov/",
+    "URL": "https://www.epa.gov/assessing-and-managing-chemicals-under-tsca/fact-sheet-20102015-pfoa-stewardship-program",
     "accessed": {
       "date-parts": [
         [
@@ -2575,7 +2574,6 @@
     "id": "gtlaw-pfas",
     "type": "webpage",
     "title": "EU-wide PFAS restrictions move forward under REACH: potential implications for manufacturers and downstream users",
-    "URL": "https://www.gtlaw.com/en/insights",
     "issued": {
       "date-parts": [
         [
@@ -6845,8 +6843,8 @@
   {
     "id": "reach24h-pfas",
     "type": "webpage",
-    "title": "ECHA publishes final committee opinions on PFAS and chromium(VI)",
-    "URL": "https://en.reach24h.com/news/industry-news/",
+    "title": "ECHA Publishes Final Opinions on Proposed EU Restrictions for PFAS and Chromium(VI)",
+    "URL": "https://en.reach24h.com/news/industry-news/food-contact-materials/echa-pfas-chromium-vi-final-opinions",
     "issued": {
       "date-parts": [
         [
@@ -6868,8 +6866,7 @@
       {
         "literal": "REACH24H"
       }
-    ],
-    "note": "題は内容からの仮題。掲載前にページの題を確かめる。"
+    ]
   },
   {
     "id": "redbook2005",
