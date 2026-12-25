@@ -100,3 +100,6 @@ pieces = []
 citation = ["{author}「{title}」", "（『{container-title}』", "第{volume:kanji-digits}巻", "第{issue:kanji-digits}号", "、{year:kanji-digits}年", "）。"]
 [bibliography.styles.court-notes.types.default]
 pieces = []
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"

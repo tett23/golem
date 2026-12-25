@@ -40,6 +40,9 @@ ja-license = "fonts/LICENSE-NotoSansJP.txt"
 latin = "fonts/SourceCodePro-Regular.otf"
 latin-license = "fonts/LICENSE-SourceCodePro.md"
 
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
 # Neon inks, as process colours. pdf-screen writes them as sRGB.
 [color.swatches]
 white = { cmyk = [0, 0, 0, 0] }

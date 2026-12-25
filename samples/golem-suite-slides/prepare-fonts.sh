@@ -12,3 +12,6 @@ for name in NotoSansJP-Regular.otf NotoSansJP-Bold.otf LICENSE-NotoSansJP.txt \
     SourceCodePro-Regular.otf LICENSE-SourceCodePro.md; do
   cp "$ROOT/manual/fonts/$name" "$HERE/fonts/"
 done
+# the output intent, which every sample book takes from samples/icc
+mkdir -p "$HERE/icc"
+cp "$ROOT/samples/icc/"* "$HERE/icc/"

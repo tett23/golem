@@ -3388,6 +3388,8 @@ cp -R "$HERE/../../samples/resumes" "$DR/samples/"
 rm -rf "${DR:?}/samples/resumes/build" "${DR:?}/samples/resumes/fonts"
 : >"$DR/samples/kanikosen/fonts/NotoSerifJP-Regular.otf"
 : >"$DR/samples/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
+mkdir -p "$DR/samples/icc"
+: >"$DR/samples/icc/JapanColor2011Coated.icc"
 : >"$DR/samples/tempest/fonts/SourceSerifVariable-Roman.ttf"
 : >"$DR/modules/golem-font/test/fonts/SourceSansPro-Regular.otf"
 determinism() {

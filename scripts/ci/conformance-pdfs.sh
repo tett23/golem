@@ -53,7 +53,13 @@ declared() {
   if [ -n "${3-}" ]; then cp "$2/$3" "$dir/style.toml"; fi
   if [ -n "${4-}" ]; then cp "$2/$4" "$dir/manifest.toml"; fi
   cp "$PROFILE" "$dir/golem-test-cmyk.icc"
-  printf '\n[color]\nintent = "golem-test-cmyk.icc"\n' >>"$dir/style.toml"
+  # a sample book names its own output intent (samples/README.md)
+  if grep -q '^intent = ' "$dir/style.toml"; then
+    sed 's|^intent = .*|intent = "golem-test-cmyk.icc"|' "$dir/style.toml" >"$WORK/style.toml"
+    cp "$WORK/style.toml" "$dir/style.toml"
+  else
+    printf '\n[color]\nintent = "golem-test-cmyk.icc"\n' >>"$dir/style.toml"
+  fi
   if grep -q '^\[targets\.pdf\]$' "$dir/manifest.toml"; then
     sed '/^\[targets\.pdf\]$/a\
 pdfa = "2a"\

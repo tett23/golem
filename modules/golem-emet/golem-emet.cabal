@@ -27,14 +27,13 @@ library
   hs-source-dirs:   src
   exposed-modules:
     Golem.Emet.Embed
+    Golem.Emet.Embed.Prelude
     Golem.Emet.Gm
     Golem.Emet.Host
     Golem.Emet.IR
     Golem.Emet.Path
     Golem.Emet.Recipes
     Golem.Emet.Wasm
-  other-modules:
-    Golem.Emet.Embed.Prelude
   include-dirs:     cbits
   c-sources:        cbits/golem_emet.c
   extra-libraries:  emet

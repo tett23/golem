@@ -12,8 +12,15 @@
 見本の本を足したり消したりするときは、同じ変更で一覧も直し、リポジトリのルートで `sh scripts/release/sample-books.sh --check samples` を動かして確かめる。
 リリースには、`books.tsv` の本の PDF と README をまとめた `golem-samples-<タグ>.zip` を添える（[仕様書](../docs/specifications.md#見本の本の-zip)）。
 
-リポジトリのルートで `sh samples/prepare.sh` を実行すると、見本の本に必要なフォントと画像を一括して用意できる。
+リポジトリのルートで `sh samples/prepare.sh` を実行すると、見本の本に必要なフォント、ICC プロファイル、画像を一括して用意できる。
 特定の見本だけを用意するときは、`sh samples/prepare.sh samples/<ディレクトリ>` のようにパスを指定する。
+
+見本の本は、出力インテントに Japan Color 2011 Coated を使う。
+ICC プロファイルは [icc/](icc/) に置き、`style.toml` の `intent` は本のディレクトリの `icc/JapanColor2011Coated.icc` を指す。
+本が自分のディレクトリの外にあるファイルを読めないので、準備のスクリプトが、フォントと一緒に `icc/` のファイルを本ごとに写す。
+準備のスクリプトを使わない『蟹工船』、『The Tempest』、『Generative Studies』は、写しをコミットしてある。
+このプロファイルの著作権は X-Rite, Inc. にあり、使う条件は [LICENSE-JapanColor2011Coated.txt](icc/LICENSE-JapanColor2011Coated.txt) に書いてある。
+ただし、『水面の庭』と『緑の版』は、再配布できない Japan Color 2001 Coated を使うので、それぞれの README の手順で用意する。
 
 - [蟹工船](kanikosen/) は、小林多喜二の『蟹工船』を一冊まるごと縦組みで組む。
 - [The Tempest](tempest/) は、シェイクスピアの『テンペスト』を一冊まるごと横組みで組む。
