@@ -20,6 +20,9 @@ library
     Golem.Math.MathML
     Golem.Math.Symbols
     Golem.Math.Syntax
+  other-modules:
+    Golem.Math.Chemistry
+    Golem.Math.Token
   build-depends:
     , base        >=4.20 && <4.21
     , bytestring  >=0.11 && <0.13

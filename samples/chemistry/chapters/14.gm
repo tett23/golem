@@ -62,9 +62,9 @@
 \node[anchor=west] at (2.8,3.6) {亜鉛};
 \node[anchor=east] at (7.4,3.6) {銅};
 \draw[->] (2.7,1.6) -- (3.5,1.6);
-\node[anchor=west] at (3.55,1.6) {$\text{Zn}^{2+}$};
+\node[anchor=west] at (3.55,1.6) {$\ce{Zn^2+}$};
 \draw[->] (6.7,1.6) -- (7.5,1.6);
-\node[anchor=east] at (6.65,1.6) {$\text{Cu}^{2+}$};
+\node[anchor=east] at (6.65,1.6) {$\ce{Cu^2+}$};
 ```
 
 [index reading=ひょうじゅんでんいさ: 標準電極電位]電子を引く強さは、水素を 0 とした[strong: 標準電極電位]で表す。
@@ -106,14 +106,14 @@
 \filldraw[fill=ai-pale,draw=ai,thick] (1.8,1.7) .. controls (3.0,4.6) and (9.4,4.6) .. (10.6,1.7) -- cycle;
 \fill[paper] (5.3,1.72) .. controls (5.6,1.0) and (6.8,1.0) .. (7.1,1.72) -- cycle;
 \draw[very thick,->] (6.2,1.35) -- (6.2,2.5);
-\node[above] at (6.2,2.5) {$\text{Fe}^{2+}$};
+\node[above] at (6.2,2.5) {$\ce{Fe^2+}$};
 \draw[very thick,->] (5.4,0.7) -- (3.0,0.7);
 \draw[very thick,->] (7.0,0.7) -- (9.4,0.7);
 \node at (6.2,0.65) {電子};
 \draw[thick,->] (1.6,3.6) -- (2.7,2.3);
 \draw[thick,->] (10.8,3.6) -- (9.7,2.3);
-\node[above] at (1.4,3.6) {$\text{O}_2$};
-\node[above] at (11.0,3.6) {$\text{O}_2$};
+\node[above] at (1.4,3.6) {$\ce{O2}$};
+\node[above] at (11.0,3.6) {$\ce{O2}$};
 \fill[ink-mid] (3.9,1.7) rectangle (4.9,1.95);
 \fill[ink-mid] (7.5,1.7) rectangle (8.5,1.95);
 ```
@@ -230,7 +230,7 @@
 反対に、アルミニウムの粉と鉄の酸化物を混ぜて火をつけると、アルミニウムが酸素を奪い、融けた鉄が流れ出る。
 
 @style reaction
-2 Al + Fe₂O₃ → Al₂O₃ + 2 Fe
+[math: \ce{2Al + Fe2O3 -> Al2O3 + 2Fe}]
 
 出る熱は 852 kJ になる。
 線路の継ぎ目を溶かしてつなぐのに使われてきた。

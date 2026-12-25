@@ -1,6 +1,6 @@
 # ADR 0802: golem migrate の .emet の書き換えと拒否の案内を、同梱の Emet に通る形にする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

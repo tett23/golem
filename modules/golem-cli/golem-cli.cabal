@@ -9,6 +9,7 @@ category:           Text
 build-type:         Simple
 extra-source-files: grammar/Bibtex.hpeg
                     test/fixtures/halftone-cmyk.jpg
+                    test/fixtures/legacy-emet-library.txt
                     test/specimen-boundary.c
 
 -- With the flag on, golem-cli-test, which runs under the watchdog, is
