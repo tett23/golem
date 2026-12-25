@@ -18,7 +18,7 @@ ADR を書くのは、メンテナーが求めたときだけである。
 | --- | --- | --- |
 | 原稿 | `manual/` | `manual-dev/` |
 | 判型 | A5 の横組み | B5 の横組み |
-| 版面 | 本文 13Q、行送り 22H、一行 32 字、29 行 | 本文 13Q、行送り 22H、一行 40 字、34 行 |
+| 版面 | 本文 13Q、行送り 22H、一行 32 字、31 行 | 本文 13Q、行送り 22H、一行 40 字、37 行 |
 | 文体 | 敬体（です、ます） | 常体（である） |
 | 出力 | PDF と HTML | PDF と HTML |
 | リリースのアセット | `golem-manual-<タグ>.pdf`、`golem-manual-<タグ>-html.tar.gz` | `golem-dev-manual-<タグ>.pdf`、`golem-dev-manual-<タグ>-html.tar.gz` |
