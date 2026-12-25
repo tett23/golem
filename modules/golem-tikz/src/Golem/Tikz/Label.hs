@@ -73,7 +73,7 @@ readLabel size0 styles0 = go (Reading "" [] 0 [] (size0, styles0) [] [])
       | otherwise = (endLiteral r) {rdFace = face}
     -- a style inside itself is one, as a series or a shape of TeX is set and not added
     styled style r = let (size, styles) = rdFace r in (size, if style `elem` styles then styles else styles <> [style])
-    endLiteral r = r {rdText = "", rdRuns = [LabelRun Nothing (fst (rdFace r)) (snd (rdFace r)) (Literal (rdText r)) | not (T.null (rdText r))] <> rdRuns r}
+    endLiteral r = r {rdText = "", rdRuns = [uncurry (LabelRun Nothing) (rdFace r) (Literal (rdText r)) | not (T.null (rdText r))] <> rdRuns r}
     -- the character before a place of the line, whatever its style
     lastOf r = case (T.unsnoc (rdText r), rdRuns r) of
       (Just (_, c), _) -> Just c
