@@ -43,6 +43,7 @@ import TaggedPdfSpec (taggedPdfTests)
 import TateChuYokoSpec (tateChuYokoTests)
 import Test.Tasty
 import Test.Tasty.Runners (NumThreads (..))
+import TikzSpec (tikzTests)
 import VisualSubsetSpec (visualSubsetTests)
 
 -- under the watchdog of golem-test-support: a test that runs for more than
@@ -120,5 +121,6 @@ tests =
       FontInstanceSpec.tests,
       mathPdfTests,
       displayMathPdfTests,
-      inlineTikzTests
+      inlineTikzTests,
+      tikzTests
     ]

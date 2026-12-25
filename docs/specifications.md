@@ -7124,7 +7124,13 @@ prod では PDF を書かず（前のビルドの PDF も消す）、ほかの�
 PDF/X-4 は、フォントに無い字を .notdef のグリフで描くことを許さないためである。
 `intent` の無い `pdf` のターゲットと、`pdf-screen` のターゲットでは、上の重大度のままである。
 
-HTML、EPUB、プレーンテキストのターゲットでは報告しない。
+HTML、EPUB、Markdown のターゲットでは、TikZ の図の中の字だけを報告する（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+図の SVG には Golem が字形の輪郭を描くので、フォントに無い字は、読書環境によらず空の箱になる。
+符号位置とフォントのファイルの組ごとに一つにまとめ、最初の図の位置に出し、事実に `code-point`、`font`、`count` を書く。
+重大度は PDF と同じく dev では警告、prod ではエラーであり、prod ではこれらのターゲットを書かない。
+PDF も同じビルドで組めば、同じ字を PDF の G08100 でも報告する。
+
+図のほかの字は、これらのターゲットとプレーンテキストでは報告しない。
 HTML と EPUB は、フォントを同梱するときもファイルを写すだけで、字を描くのは読書環境だからである（同梱しないときは、書体も読書環境が決める）。
 プレーンテキストはフォントを使わない。
 `golem check` と LSP は組版をしないので、報告しない。
@@ -14779,22 +14785,112 @@ LSP の改名と、G01102 の修正の候補は、値の中の引用符を `\"` 
 座標の中の `($…$)` は `calc` の座標式として扱い、数式にしない。
 ノードやラベルに数式を持つ図を含む本は、ターゲットによらず役割 `math` のフォントを要する。
 
-v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[root ADR 0642](adr/0642-tikz-drawings.md)、[root ADR 0690](adr/0690-draw-tikz-double-lines.md)、[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
+v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[root ADR 0642](adr/0642-tikz-drawings.md)、[root ADR 0690](adr/0690-draw-tikz-double-lines.md)、[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)、[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+図に書いた命令とキーは、図に反映されるか、エラーになるかのどちらかである。
 
 | 対象 | 受け付ける構文 |
 | --- | --- |
 | 文 | `\draw \fill \filldraw \path \clip \node \coordinate \matrix \useasboundingbox \tikzset \tikzstyle`、`scope` 環境、列挙した有限の値に対する `\foreach` |
 | 座標 | 直交座標、極座標、名前とアンカー、相対座標 `+` と `++`、calc の加減算と内分 |
 | パス | 線分、水平と垂直の折れ線、`to edge controls rectangle circle ellipse arc grid plot cycle` |
-| 描画キー | `draw fill color line width dashed dotted opacity draw opacity fill opacity scale rotate xshift yshift bend left bend right in out looseness domain samples double double=<スウォッチ名> double distance=<長さ>`、色名、矢印 `-> <- <->` と `Stealth Latex` |
-| ノードとスタイル | `at anchor above below left right label pin inner sep outer sep minimum size rectangle circle ellipse diamond row sep column sep .style` と定義したスタイル名 |
-| 可換図式 | `tikzcd` の矩形のセル、`&` と `\\`、`\arrow` と `\ar`、`r l u d` の連結、引用符で囲むラベル、`'` による反対側への配置、曲げ、`name=<名前>`、`from=<名前>`、`to=<名前>`、`Rightarrow`、`equal` |
-| グラフ | `axis` 環境、`\addplot coordinates` の点列、`\addplot` の一変数式、`\addlegendentry`、`xmin xmax ymin ymax xlabel ylabel xtick ytick domain samples` |
+| 色と線 | `draw`、`fill`、`color`、`line width`、`ultra thin`、`very thin`、`thin`、`semithick`、`thick`、`very thick`、`ultra thick`、`line cap`、`line join`、`rounded corners`、`sharp corners`、`double`、`double=<スウォッチ名>`、`double distance=<長さ>`、`double equal sign distance`、`preaction`、`clip`、`use as bounding box`、色名 |
+| 線種 | `solid`、`dashed`、`dotted`、`dash dot`、`dash dot dot`、`dashdotted`、`dashdotdotted` と、それぞれに `densely` か `loosely` を付けたもの、`dash pattern`、`dash phase`、`dash` |
+| 不透明度 | `opacity`、`draw opacity`、`fill opacity`、`text opacity`、`transparent`、`semitransparent`、`nearly transparent`、`nearly opaque` |
+| 矢印と飾り | `->`、`<-`、`<->`、`>=<矢じり>`、`Stealth`、`Latex`、`shorten <`、`shorten >`、`shift left`、`decorate`、`decoration`（`zigzag`、`snake`、`brace`、`mirror`、`amplitude`、`segment length`、`aspect`、`raise`） |
+| 変換 | `scale`、`xscale`、`yscale`、`rotate`、`rotate around`、`shift`、`xshift`、`yshift`、`xslant`、`yslant`、`x`、`y` |
+| 曲線とプロット | `bend left`、`bend right`、`in`、`out`、`looseness`、`min distance`、`max distance`、`domain`、`samples`、`samples at`、`variable`、`smooth`、`sharp plot` |
+| 円と格子 | `radius`、`x radius`、`y radius`、`start angle`、`end angle`、`delta angle`、`step`、`xstep`、`ystep` |
+| ノードの形と寸法 | `shape`、`rectangle`、`circle`、`ellipse`、`diamond`、`coordinate`、`regular polygon`、`regular polygon sides`、`inner sep`、`inner xsep`、`inner ysep`、`outer sep`、`minimum size`、`minimum width`、`minimum height` |
+| ノードの位置 | `at`、`anchor`、`above`、`below`、`left`、`right` とその組み合わせ、`of` を付けた相対の位置、`node distance`、`on grid`、`pos`、`midway`、`near start`、`near end`、`very near start`、`very near end`、`at start`、`at end`、`auto`、`swap`、`sloped` |
+| ノードの字 | `text`、`font`、`align`、`text centered` |
+| ノードの名前とラベル | `name`、`label`、`label distance`、`pin`、`pin distance`、`pin edge`、`initial text`、`initial distance`、`initial where` |
+| 行列 | `matrix of nodes`、`matrix of math nodes`、`row sep`、`column sep`、`nodes` |
+| スタイル | `.style` と、定義したスタイル名、`every node`、`every path`、`every label`、`every pin`、`every pin edge`、`every edge`、`every matrix`、`every loop`、`every state` |
+| 輪とオートマトン | `loop`、`loop above`、`loop below`、`loop left`、`loop right`、`state`、`state without output`、`accepting`、`accepting by double`、`initial`、`initial by arrow`、`initial above`、`initial below`、`initial left`、`initial right` |
+| 可換図式 | `tikzcd` の矩形のセル、`&` と `\\`、`\arrow` と `\ar`、`r l u d` の連結、引用符で囲むラベル、`'` による反対側への配置、`name=<名前>`。環境の引数は `row sep`、`column sep`、`sep`、`arrows`、`labels`、`cells` |
+| `tikzcd` の矢印の引数 | `from=<名前>`、`to=<名前>`、`rightarrow`、`leftarrow`、`leftrightarrow`、`Rightarrow`、`Leftarrow`、`Leftrightarrow`、`equal`、`equals`、`hook`、`hook'`、`hookrightarrow`、`hookleftarrow`、`tail`、`rightarrowtail`、`two heads`、`twoheadrightarrow`、`maps to`、`mapsto`、`mapsfrom`、`Mapsto`、`to head`、`no head`、`no tail`、`dash`、`dashed`、`dashrightarrow`、`dashleftarrow`、`phantom`、`crossing over`、`description`、`swap`、`labels`、`bend left`、`bend right`、`in`、`out`、`looseness`、`shift left`、`shift right`、`shorten`、`start anchor`、`end anchor` と、線と色のキー |
+| グラフ | `axis` 環境、`\addplot coordinates` の点列、`\addplot` の一変数式、`\addlegendentry`（引数は受け付けない） |
+| `axis` の引数 | `width`、`height`、`scale only axis`、`xmin`、`xmax`、`ymin`、`ymax`、`axis lines`、`axis x line`、`axis y line`、`xlabel`、`ylabel`、`title`、`xtick`、`ytick`、`xticklabels`、`yticklabels`、`grid`、`xmajorgrids`、`ymajorgrids`、`legend pos`、`legend entries`、`domain`、`samples`、`axis equal`、`axis equal image`、`enlargelimits`、`clip`、`unbounded coords` |
+| `\addplot` の引数 | `mark`、`only marks`、`no marks`、`no markers`、`domain`、`samples`、`samples at`、`variable`、`unbounded coords`、`restrict y to domain`、`forget plot` と、線と色のキー |
 | 式 | 十進数、`x`、括弧、四則、整数べき、`sin cos sqrt exp ln`、`\pgfmathsetmacro` と `\pgfmathparse` |
 
 二重線は、始点と終点が異なる不透明で端が平らな実線の単一線分に適用し、`double` の既定の内側幅は `0.6pt`、`tikzcd` の `Rightarrow` と `equal` の既定間隔は基準の数式サイズの 5 分の 1 とする（[root ADR 0690](adr/0690-draw-tikz-double-lines.md)）。
 `tikzcd` のラベル名には ASCII 英字で始まり ASCII 英数字、ハイフン、アンダースコアから成る名前を使え、`r`、`l`、`u`、`d` の小文字だけを連ねた名前は方向と衝突するため受け付けない（[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
 名前を参照する矢印に相対方向や新しいラベル名を併用したときは G08812、未定義のラベル参照は G08817、重複定義は G08822、不正な名前は G08810 とする。
+
+次のキーは、図を変えないが受け付ける（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+
+| キー | 理由 |
+| --- | --- |
+| `ampersand replacement` | `\&` をいつも区切りとして読む |
+| `compat` | pgfplots の版を選ぶだけで、Golem の図は一通りである |
+| 囲みの図の `baseline` | 囲みの図は行のベースラインに載らない |
+
+次のキーは、書いた所の図に反映できないので、G08812 とする（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+
+| 書いた所 | キー |
+| --- | --- |
+| `\addplot` | `mark size` と、`shift`、`scale`、`rotate` などの変換 |
+| ノード、行列のセル、`\matrix` | `preaction`、`decorate`、`clip`、`use as bounding box` |
+| 行列のセルと `\matrix` | `label`、`pin`、`initial`、`above` や `right=of` などの位置 |
+| `\matrix` | ノードの形、`minimum size`、`minimum width`、`minimum height`、`outer sep`。セルには `nodes={…}` で書く |
+| 行列のセル | `base`、`base west`、`base east` のほかの `anchor` |
+| `scope` とパス | `label`、`pin`、`initial`、`above` や `right=of` などの位置。ノードに書く |
+| パスの途中の `to`、`edge`、`circle`、`ellipse`、`grid`、`plot` の引数 | `shift`、`scale`、`rotate` などの変換。パスか `scope` に書く |
+| `pin edge` | `bend left`、`bend right`、`in`、`out`、`looseness` |
+
+`pin edge` と `arc` の引数に書いた `shift`、`rotate` などの変換は、TikZ と同じく図を変えない。
+PGF のノードのアンカーは、いまの変換の逆変換を掛けた点になる（[PGF のマニュアル](https://github.com/pgf-tikz/pgf/blob/f7bdae8df96bf809cc5f402f7c34b82aa174d83e/doc/generic/pgf/pgfmanual-en-base-nodes.tex#L543-L547)）。
+そのため、ノードからノードへ引く `pin edge` の線は動かない。
+`arc` の引数の変換は、引数を読むあいだだけ続き、弧を描く前に終わる（[tikz.code.tex](https://github.com/pgf-tikz/pgf/blob/f7bdae8df96bf809cc5f402f7c34b82aa174d83e/tex/generic/pgf/frontendlayer/tikz/tikz.code.tex#L3650-L3671)）。
+
+`scope` とパスに書いたノードの形、`inner sep`、`outer sep`、`minimum size`、`align`、`anchor`、`label distance`、`pin distance`、`pin edge` は、中のノードが引き継ぐ。
+`\matrix` に書いた `inner sep` は枠とセルに、`align` はセルに適用する。
+行列のセルは、`|[…]|` の `name=<名前>` か `|(名前)|` で名前を付けられる。
+
+ノード、`label` と `pin` の字、行列のセル、`tikzcd` のセルと矢印のラベル、`axis` の軸の名前と目盛りと凡例の字には、次のキーを適用する（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+スタイル、パス、`scope` から引き継いだキーも同じに適用する。
+
+| キー | 字への適用 |
+| --- | --- |
+| 色名、`color` | 字の色 |
+| `text` | 字だけの色。`color` と色名とのあいだでは、後に書いたほうが勝つ |
+| `opacity`、`fill opacity`、`text opacity` | 字の不透明度。`text opacity` が無ければ、塗りの不透明度 |
+| ノードに書いた `rotate`、`scale` | 枠と字を、アンカーの点を中心に同じだけ回し、拡大する |
+| ノードに書いた `shift`、`xshift`、`yshift` | 枠と字を動かす |
+| `sloped` | 枠と字を、線の傾きだけ回す |
+| `font` | 大きさの命令だけを受け付け、字の大きさを決める。枠の寸法の `em` は変えない |
+| `align` | 複数の行のそろえ方。`left`、`center`、`right` と、同じ意味の `flush left`、`flush center`、`flush right` |
+
+数式も、分数の横線や根号を含めて、字と同じに変わる。
+`scope` やパスに書いた `rotate` と `scale` は、ノードの位置だけを変える。
+`\clip` は字にも適用する。
+回したノードの縁に線をつなぐときは、回す前の縁を使う。
+
+字のあるノードには、ほかの変換（`xscale`、`xslant`、`rotate around` など）を書けない。
+`transform shape`、`text width`、`align` の `justify` と `none`、大きさの命令でない `font` の値、パスの途中の `[…]` も書けない。
+どれも G08812 とする。
+
+`$…$` の外の字は、次のとおり読む。
+
+| 書いたもの | 読み方 |
+| --- | --- |
+| `{…}` | まとまり。波括弧は字にしない |
+| `\%`、`\&`、`\#`、`\_`、`\$`、`\{`、`\}` | その一字 |
+| `\\`、`\\[寸法]` | 改行。寸法があれば、行の間隔をその分だけ足す |
+| `\tiny`、`\scriptsize`、`\footnotesize`、`\small`、`\normalsize`、`\large`、`\Large`、`\LARGE`、`\huge`、`\Huge` | まとまりの終わりまでの字の大きさ。図の基準の大きさに、順に 0.5、0.7、0.8、0.9、1、1.2、1.44、1.728、2.074、2.488 を掛ける |
+| ほかの `\` で始まる命令 | G08811。書いた所ごとに一つ |
+
+改行は `align` が無くても行い、行を中央にそろえる。
+行送りは、`font` を掛けた大きさの 1.2 倍とする。
+波括弧の中の `\\` は G08811 とする。
+行列では、`\&` と `\\` をセルと行の区切りとして読む。
+`~` と `--` は、書いたとおりの字にする。
+原稿の改行は、前後の空白と合わせて一つの空白にする。
+改行の前か後の字が和文の字（漢字、仮名、和文の約物、全角の字）なら、文字を生まない。
+
+`\foreach` の値は、項目と、`/` で区切った各部分の、外側の波括弧を一組だけ外してから代入する。
+変数が一つなら `/` で区切らず、波括弧の中の `/` では区切らない。
 
 TikZ の色は `style.toml` のスウォッチおよび `{cmyk:cyan,c;magenta,m;yellow,y;black,k}` を受け付け、RGB、HTML、HSB の色模型は G08815 のエラーとする。
 TikZ の図の中だけで引ける xcolor 基本 19 色の既定 CMYK スウォッチ（0%〜100%、`style.toml` で上書き可）は次のとおりである。
@@ -14817,8 +14913,8 @@ TikZ の diagnostic コードは、構文エラーに G08810、未対応の命�
 未定義のノードとラベルは G08817、未対応環境は G08818、外部データは G08819 とする。
 三次元プロットは G08820、範囲外 `samples` は G08821、`tikzcd` 重複ラベルは G08822 とする。
 
-PDF ではパスを DeviceCMYK（不透明度 1 未満はページ固有の `ExtGState` の `ca`/`CA` で指定し、透明グループは付けない）、ノードの文字をフォントの文字として書き、図全体を構造要素 `Figure` で囲む（中に `Formula` 要素は置かない）。
-HTML と EPUB では、`golem-typeset` が文字と数式を字形輪郭パスにした SVG を生成し、`images/golem-tikz/<sha256>.svg`（衝突時は `-1` 等を付与、同一内容は共有）として出力する。
+PDF ではパスを DeviceCMYK（不透明度 1 未満はページ固有の `ExtGState` の `ca`/`CA` で指定し、透明グループは付けない）、ノードの文字を、色、不透明度、行列を付けたフォントの文字として書き、図全体を構造要素 `Figure` で囲む（中に `Formula` 要素は置かない）。
+HTML と EPUB では、`golem-typeset` が文字と数式を、PDF と同じ色、不透明度、向きの字形輪郭パスにした SVG を生成し、`images/golem-tikz/<sha256>.svg`（衝突時は `-1` 等を付与、同一内容は共有）として出力する。
 
 行の中の図は、囲みの図と同じ `golem-tikz` で図の IR にし、インラインの数式と同じ一つの箱として行に入れる（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
 箱は描いた形の外接矩形（`\useasboundingbox` があればその矩形）であり、囲みの図が持つ 0.5pt の余白を付けない。

@@ -57,7 +57,7 @@ E(\mathbb{Q}) \cong T \oplus \mathbb{Z}^r, \qquad T = E(\mathbb{Q})_{\mathrm{tor
 ```tikz caption="[math: E_1] の [math: P = (0, 1)] の倍数の高さ [math: h(nP) = \log H(nP)]。破線は [math: 0.4473\,n^2]" alt="横軸 n が 1 から 12、縦軸が高さの散布図で、点が破線の放物線にほぼ沿って増えていく"
 \begin{axis}[xlabel=$n$, ylabel=$\log H(nP)$, xmin=0, xmax=13, ymin=-2, ymax=68, xtick={2,4,6,8,10,12}, ytick={0,20,40,60}, width=8cm, height=6.5cm]
 \addplot[gray, densely dashed, domain=0:12.6, samples=60] {0.4473*x*x};
-\addplot[blue, only marks, mark=*, mark size=1.6pt, draw=none] coordinates {(1,0) (2,1.3863) (3,4.0254) (4,6.6644) (5,10.8143) (6,16.102) (7,21.3897) (8,28.2762) (9,36.2314) (10,44.1867) (11,53.7642) (12,64.4153)};
+\addplot[blue, only marks, mark=*, draw=none] coordinates {(1,0) (2,1.3863) (3,4.0254) (4,6.6644) (5,10.8143) (6,16.102) (7,21.3897) (8,28.2762) (9,36.2314) (10,44.1867) (11,53.7642) (12,64.4153)};
 \end{axis}
 ```
 
