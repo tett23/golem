@@ -13,7 +13,9 @@ module Golem.Math.Chemistry
   )
 where
 
+import Data.Bifunctor (first)
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
+import Data.Maybe (isJust, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Math.Token
@@ -151,7 +153,7 @@ coefficientOf toks = case number toks of
   where
     noFormula = \case
       [] -> True
-      ps@(p : r) -> (operatorOf p /= Nothing && atGap r) || isChar '*' p || isArrow ps
+      ps@(p : r) -> (isJust (operatorOf p) && atGap r) || isChar '*' p || isArrow ps
     isArrow ps = any (`elem` ("<>" :: String)) (charsOf (fst (spanChars (`elem` ("<>-=" :: String)) ps)))
 
 -- | A whole number, a decimal or a fraction.
@@ -173,7 +175,7 @@ segment depth0 toks = do
   case spanChars isAsciiLower rest of
     (letters@(_ : _), after) -> do
       (up, after') <- lowerCharge after
-      if (up /= Nothing || not (null nuclide)) && atGap after'
+      if (isJust up || not (null nuclide)) && atGap after'
         then (\(more, end) -> (nuclide <> (Symbol (textOf letters) Nothing up : more), end)) <$> partsAfter depth0 True after'
         else Left (variable letters)
     _ -> do
@@ -249,7 +251,7 @@ partsAfter depth joined toks = case toks of
         segment depth toks
     | otherwise -> Left (unexpected' p rest)
   where
-    onParts f = fmap (\(ps, r) -> (f ps, r))
+    onParts f = fmap (first f)
     scripted' make depth' r = do
       (sub, up, r') <- scriptsOf r
       (make sub up :) `onParts` partsAfter depth' True r'
@@ -273,7 +275,7 @@ partsAfter depth joined toks = case toks of
           (ds@(_ : _), _) -> midMass p ds
           _ -> unexpected p
       | isLower p = variable (fst (spanChars isAsciiLower toks))
-      | bondOf p /= Nothing = Unreadable "結合の前後には元素記号か括弧が要ります。演算子なら前後に空白を置きます" [p]
+      | isJust (bondOf p) = Unreadable "結合の前後には元素記号か括弧が要ります。演算子なら前後に空白を置きます" [p]
       | otherwise = unexpected p
 
 -- | The subscript and the superscript after a symbol or a closing bracket.
@@ -299,7 +301,7 @@ scriptsOf toks0 = case spanChars isDigit toks0 of
       p : rest
         | Just sign <- signOf p,
           chargeEnds rest ->
-            if up == Nothing then Right (sub, Just sign, rest) else Left (Unreadable "上付きが二つあります" [p])
+            if isNothing up then Right (sub, Just sign, rest) else Left (Unreadable "上付きが二つあります" [p])
       _ -> Right (sub, up, toks)
     chargeEnds = \case
       [] -> True

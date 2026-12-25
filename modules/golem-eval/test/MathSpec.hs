@@ -4,6 +4,7 @@ import Control.Monad (forM_, replicateM)
 import Data.ByteString qualified as BS
 import Data.List (permutations)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -201,7 +202,7 @@ tests =
                 ([], [MathBlock mb]) | [row] <- mathBlockRows mb, [cell] <- mathRowCells row -> Just cell
                 _ -> Nothing
               inline = treeOf (evalBoth ("[math: " <> tex <> "]\n"))
-          assertBool (T.unpack s) (inline /= Nothing)
+          assertBool (T.unpack s) (isJust inline)
           treeOf (evalBoth ("@math\n```\n" <> tex <> "\n```\n")) @?= inline
           treeOf (withDollars ("$" <> tex <> "$\n")) @?= inline
           treeOf (withDollars ("$$" <> tex <> "$$\n")) @?= inline,
