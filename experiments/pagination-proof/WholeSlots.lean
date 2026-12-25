@@ -572,20 +572,28 @@ theorem u_placeStanza (kp : Keep) (st : St) (isStart : Bool) (vs : List (List Li
     U S st (placeStanza env kp st isStart vs) [] := by
   unfold placeStanza; split <;> exact u_placeStanzaGo env _ _ _ _ _
 
-theorem u_placeCode (g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool) (ls : List Line) :
-    U S st (placeCode env g cap0 first cont st isFirst ls) [] := by
+theorem u_noteShort {S : List Nat} (pid first : Nat) (isFirst : Bool) (n k : Nat) (st : St) :
+    U S st (noteShort pid first isFirst n k st) [] := by
+  unfold noteShort; split
+  · exact U.addU _ st
+  · exact U.refl st
+
+theorem u_placeCode (pid g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool) (ls : List Line) :
+    U S st (placeCode env pid g cap0 first cont st isFirst ls) [] := by
   match ls with
   | [] => unfold placeCode; exact U.refl st
   | l0 :: ls' =>
     by_cases h : codeCount env g cap0 first cont st isFirst (l0 :: ls').length = 0
     · unfold placeCode; rw [dif_pos h]
-      exact U.nl (u_nextColumn env st) (u_placeCode g cap0 first cont (nextColumn env st) isFirst (l0 :: ls'))
+      exact U.nl (u_nextColumn env st) (u_placeCode pid g cap0 first cont (nextColumn env st) isFirst (l0 :: ls'))
     · unfold placeCode; rw [dif_neg h]
       simp only
       split
-      · exact U.frame
-      · exact U.fl (U.nl (u_nextColumn env _)
-          (u_placeCode g cap0 first cont _ false ((l0 :: ls').drop (codeCount env g cap0 first cont st isFirst (l0 :: ls').length))))
+      · refine U.nl ?_ (u_noteShort ..)
+        exact U.frame
+      · refine U.nl (U.nl ?_ (u_noteShort ..)) (U.nl (u_nextColumn env _)
+          (u_placeCode pid g cap0 first cont _ false ((l0 :: ls').drop (codeCount env g cap0 first cont st isFirst (l0 :: ls').length))))
+        exact U.frame
 termination_by (ls.length, rank env st)
 decreasing_by
   all_goals simp_wf
@@ -940,7 +948,7 @@ theorem u_place (env : Env) (st : St) (f : Flow) (rest : List Flow) :
         with box := some ⟨i, kb, ka, 0, false⟩ }) body rest) (sourceUnl body) :=
       U.nl (U.nl (u_keep env st _) (U.fl (U.oBox _))) (u_runFlows env _ body rest)
     exact U.nr (U.fr h) (u_drainPendingNotes env _)
-  | code g c first cont ls => simp only [place, flowUnl]; exact u_placeCode env _ _ _ _ _ _ _
+  | code g c first cont ls => simp only [place, flowUnl]; exact u_placeCode env _ _ _ _ _ _ _ _
   | defTerm ls =>
     simp only [place, flowUnl]
     split

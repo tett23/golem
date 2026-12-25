@@ -244,4 +244,5 @@ run free extra (c, capacity, items) = do
       DroppedBlank _ -> "!dropped"
       ShortPart FirstPart i w g -> "!first" <> show i <> ":" <> show w <> ":" <> show g
       ShortPart LastPart i w g -> "!last" <> show i <> ":" <> show w <> ":" <> show g
+      ShortCodePart i -> "!code" <> show i
       other -> "!" <> show other

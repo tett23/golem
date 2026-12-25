@@ -40,7 +40,7 @@ sourceText = concatMap $ \case
   FContinued _ ls -> map lbId ls
   FParagraph _ ls -> map lbId ls
   FStanza _ vs -> map lbId (concat vs)
-  FCode _ _ _ _ rows -> map lbId rows
+  FCode _ _ _ _ _ rows -> map lbId rows
   FDefTerm ls -> map lbId ls
   _ -> []
 

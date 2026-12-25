@@ -390,7 +390,7 @@ stanzaInputs =
 -- continuation rows, after paragraphs and keeps.
 codeInputs :: [(Column, [FlowAt Sp])]
 codeInputs =
-  [ (Column cap 0 cols, [para 0 p | p > 0] <> [FCode g c f k (lines' 600 r)] <> after <> [para 20 1])
+  [ (Column cap 0 cols, [para 0 p | p > 0] <> [FCode g c f (Keep (f + 1) 2 False) k (lines' 600 r)] <> after <> [para 20 1])
   | cap <- [30, 40],
     cols <- [1, 2],
     p <- [0, 1, 3],
@@ -401,7 +401,7 @@ codeInputs =
     r <- [1 .. 5],
     after <- [[], [FKeepNext span0 1]]
   ]
-    <> [ (Column cap 0 1, [para 0 p, ctl, FCode g 0 f False (lines' 600 r), para 20 1])
+    <> [ (Column cap 0 1, [para 0 p, ctl, FCode g 0 f (Keep (f + 1) 2 False) False (lines' 600 r), para 20 1])
        | cap <- [30, 40],
          p <- [1, 2],
          ctl <- [FKeepNext span0 1, FKeepNext span0 3, FBlank span0 1],
@@ -409,8 +409,19 @@ codeInputs =
          f <- [1, 3],
          r <- [2, 4]
        ]
-    <> [(Column 30 0 1, [FBlank span0 b, FCode g 0 1 False (lines' 600 r), para 20 1]) | b <- [1, 2], g <- geometries, r <- [2, 3]]
-    <> [(Column 20 0 1, [para 0 1, FCode (geometries !! 1) 10 1 False (lines' 600 2)])]
+    <> [(Column 30 0 1, [FBlank span0 b, FCode g 0 1 defaultKeep False (lines' 600 r), para 20 1]) | b <- [1, 2], g <- geometries, r <- [2, 3]]
+    <> [(Column 20 0 1, [para 0 1, FCode (geometries !! 1) 10 1 defaultKeep False (lines' 600 2)])]
+    -- in a column that holds only a heading (root ADR 0811)
+    <> [ (Column cap 0 cols, [para 0 p | p > 0] <> [FHeading 1 False 10 [line 400], FCode g c f (Keep (f + 1) 2 False) k (lines' 600 r), para 20 1])
+       | cap <- [30, 40],
+         cols <- [1, 2],
+         p <- [0, 1],
+         g <- geometries,
+         c <- [0, 10],
+         f <- [1, 2],
+         k <- [False, True],
+         r <- [1 .. 6]
+       ]
   where
     geometries = [CodeGeometry 10 10 10 10 0, CodeGeometry 10 10 10 10 5]
 
@@ -622,7 +633,7 @@ genericBoxInputs =
     bodies =
       [ [para 400 2, FFigure 100 15 [] []],
         [FHeading 1 False 10 [line 400], para 410 2],
-        [para 400 1, FCode (CodeGeometry 10 10 10 10 0) 0 1 False (lines' 410 3)],
+        [para 400 1, FCode (CodeGeometry 10 10 10 10 0) 0 1 defaultKeep False (lines' 410 3)],
         [FDefTerm (lines' 400 1), para 410 2],
         [ruled 100 (Just (sides !! 0)) Nothing False defaultKeep (lines' 400 2)],
         [FBoxed 172 5 5 [para 400 2], para 410 1],
@@ -707,7 +718,7 @@ flowToken = \case
     "q:" <> show i <> ":" <> sideToken b <> ":" <> sideToken a <> ":" <> bit j <> ":" <> show (unSp o) <> ":" <> bit recto <> ":" <> show (unSp e) <> ":" <> linesToken ls
   FHeading _ recto e ls -> "h:" <> bit recto <> ":" <> show (unSp e) <> ":" <> linesToken ls
   FDefTerm ls -> "d:" <> linesToken ls
-  FCode g c f k ls -> "x:" <> show (unSp c) <> ":" <> show f <> ":" <> bit k <> ":" <> intercalate "," [show (codeSpan g n) | n <- [0 .. length ls + 1]] <> ":" <> linesToken ls
+  FCode g c f _ k ls -> "x:" <> show (unSp c) <> ":" <> show f <> ":" <> bit k <> ":" <> intercalate "," [show (codeSpan g n) | n <- [0 .. length ls + 1]] <> ":" <> linesToken ls
   FStanza k vs -> "v:" <> keepToken k <> ":" <> intercalate "/" (map linesToken vs)
   FSection _ k -> "S:" <> breakToken k
   FSwitchColumns (ColumnSet c _ _ _) -> "W:" <> show c
@@ -751,6 +762,7 @@ unmetToken = \case
   SplitKept i -> "!split" <> show i
   ShortPart FirstPart i w g -> "!first" <> show i <> ":" <> show w <> ":" <> show g
   ShortPart LastPart i w g -> "!last" <> show i <> ":" <> show w <> ":" <> show g
+  ShortCodePart i -> "!code" <> show i
   TallHeadingExtent i e r -> "!tall" <> show i <> ":" <> show (unSp e) <> ":" <> show (unSp r)
   SplitBookPart _ kind unit -> "!splitpart:" <> (if kind == Data.Text.pack "表の末尾とキャプション" then "table" else "part") <> ":" <> case unit of
     KeepColumn -> "c"

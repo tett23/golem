@@ -12,6 +12,10 @@ module Golem.Layout.Paginate.Decide
     nextFirstLines,
     splitAtBreak,
     firstPart,
+    codeLeast,
+    codeRowsKept,
+    codeFirstRows,
+    shortCodePart,
     grid,
     termNeed,
     needIn,
@@ -98,9 +102,9 @@ nextNeed env = \case
   (FMaster _ : rest) -> nextNeed env rest
   -- blank lines go with what follows, at most a column (docs/adr ADR 0046)
   (FBlank _ n : rest) -> let r = nextNeed env rest in r {needGrid = min capacity (min capacity n + needGrid r)}
-  (FCode g caption first cont ls : _)
+  (FCode g caption first kp cont ls : _)
     | null ls -> mempty
-    | otherwise -> let k = min (length ls) (max 1 first) in Need (caption + codeSpan g (k + (if cont && k < length ls then 1 else 0))) (noteLinesOf (take k ls))
+    | otherwise -> let k = codeFirstRows kp True (codeLeast first True (length ls)) (length ls) in Need (caption + codeSpan g (k + (if cont && k < length ls then 1 else 0))) (noteLinesOf (take k ls))
   -- a heading before the index columns on a page of one column keeps their first line
   (FSwitchColumns _ : rest) | csColumns (envBase env) == 1 -> nextNeed env rest
   (FSwitchColumns _ : _) -> mempty
@@ -267,6 +271,37 @@ firstPart :: Keep -> Bool -> Int -> Int
 firstPart kp isStart n
   | kAll kp = n
   | otherwise = fromMaybe n (find (\k -> splitAtBreak kp isStart n k == k) [min (kFirst kp) n .. n])
+
+{- | The keep of a part of a code block (root ADR 0811): the first part has
+the fewest rows of the first part of a paragraph; a part after it, which
+may start under a frame of wrap around, those of the last part.
+-}
+codePartKeep :: Keep -> Bool -> Keep
+codePartKeep kp isFirst = if isFirst then kp else kp {kFirst = kLast kp}
+
+{- | The fewest rows of a part of a code block of @n@ rows left where no
+break keeps its keep: the rows of the file name and one row of code, or
+one row (golem-driver ADR 0017, golem-driver ADR 0023).
+-}
+codeLeast :: Int -> Bool -> Int -> Int
+codeLeast first isFirst n = if isFirst then min n (max 1 first) else 1
+
+{- | Of @n@ rows of a code block left, of which @k@ fit, how many are
+placed so that both sides of the break keep enough rows, at least @least@;
+0 when none are (root ADR 0811).
+-}
+codeRowsKept :: Keep -> Bool -> Int -> Int -> Int -> Int
+codeRowsKept kp isFirst least n k =
+  let kept = splitAtBreak (codePartKeep kp isFirst) True n k
+   in if kept < least then 0 else kept
+
+-- | The fewest rows that 'codeRowsKept' places of @n@ rows left.
+codeFirstRows :: Keep -> Bool -> Int -> Int -> Int
+codeFirstRows kp isFirst least n = max least (firstPart (codePartKeep kp isFirst) True n)
+
+-- | Whether a part of @k@ of the @n@ rows left breaks the code block with too few rows on a side (root ADR 0811).
+shortCodePart :: Keep -> Bool -> Int -> Int -> Bool
+shortCodePart kp isFirst n k = k < n && (k < kFirst (codePartKeep kp isFirst) || n - k < kLast kp)
 
 -- | The flows a no-break looks past.
 soft :: Flow -> Bool

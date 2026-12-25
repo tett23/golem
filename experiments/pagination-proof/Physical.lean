@@ -144,6 +144,8 @@ inductive Unmet where
   /-- `ShortPart`: the first part (true) or the last, the first line,
       the lines asked for and the lines placed. -/
   | shortPart (firstPart : Bool) (id : Nat) (wanted placed : Nat)
+  /-- `ShortCodePart`, by the first row of the code block. -/
+  | shortCode (id : Nat)
   /-- `TallHeadingExtent`: the first line, the extent and the room left. -/
   | tallHeading (id : Nat) (extent room : Int)
   /-- `SplitBookPart`: of the tail of a table (true) or of a book part. -/
@@ -450,6 +452,19 @@ def splitAtBreak (k : Keep) (isStart : Bool) (total count : Nat) : Nat :=
   else
     let widow := if total - count < k.last then total - k.last else count
     if isStart ∧ 0 < widow ∧ widow < k.first then 0 else widow
+
+theorem splitAtBreak_le (k : Keep) (start : Bool) (total count : Nat) : splitAtBreak k start total count ≤ count := by
+  unfold splitAtBreak
+  split
+  · omega
+  · split
+    · omega
+    · show (if start = true ∧ 0 < (if total - count < k.last then total - k.last else count) ∧
+          (if total - count < k.last then total - k.last else count) < k.first then 0
+          else (if total - count < k.last then total - k.last else count)) ≤ count
+      by_cases h3 : total - count < k.last
+      · rw [if_pos h3]; split <;> omega
+      · rw [if_neg h3]; split <;> omega
 
 /-- `firstPart` of Decide.hs. -/
 def firstPart (k : Keep) (isStart : Bool) (n : Nat) : Nat :=
@@ -3015,20 +3030,53 @@ theorem codeFit_le (ok : Nat → Bool) : ∀ (j n : Nat), codeFit ok j n ≤ n
 def codeFitting (env : Env) (st : St) (caption : Int) (isFirst continued : Bool) (spans : List Nat) (total : Nat) : Nat :=
   codeFit (fun n => decide (codeExtent env caption isFirst continued spans total n + (if empty st then 0 else st.pending) ≤ room env st)) 1 total
 
-/-- `count` of `placeCode`: the rows that fit, or none below the minimum. -/
+/-- `codePartKeep` of Decide.hs, of the keep that golem-typeset gives a code
+    block whose first part has `first` rows at least (`codeKeep` of
+    Flow/Build.hs): two rows of code in each part, in the first with the
+    rows of its file name (root ADR 0811). -/
+def codePartKeep (first : Nat) (isFirst : Bool) : Keep := ⟨if isFirst then first + 1 else 2, 2, false⟩
+
+/-- `codeRowsKept` of Decide.hs: of `n` rows left, of which `k` fit, the rows
+    placed so that both sides of the break keep enough; 0 when none are. -/
+def codeRowsKept (first : Nat) (isFirst : Bool) (least n k : Nat) : Nat :=
+  if splitAtBreak (codePartKeep first isFirst) true n k < least then 0
+  else splitAtBreak (codePartKeep first isFirst) true n k
+
+/-- `shortCodePart` of Decide.hs. -/
+def shortCodePart (first : Nat) (isFirst : Bool) (n k : Nat) : Bool :=
+  decide (k < n ∧ (k < (codePartKeep first isFirst).first ∨ n - k < (codePartKeep first isFirst).last))
+
+/-- `ShortCodePart` of the block recorded after a part of `k` of the `n` rows left. -/
+def noteShort (pid first : Nat) (isFirst : Bool) (n k : Nat) (st : St) : St :=
+  if shortCodePart first isFirst n k then addUnmet (.shortCode pid) st else st
+
+theorem codeRowsKept_le (first : Nat) (isFirst : Bool) (least n k : Nat) :
+    codeRowsKept first isFirst least n k ≤ k := by
+  unfold codeRowsKept
+  split
+  · exact Nat.zero_le _
+  · exact splitAtBreak_le ..
+
+/-- `count` of `placeCode`: the rows that fit and that the keep of the block
+    lets; in a column that is empty or holds only headings and holds no such
+    part, as many as fit, or none below the minimum (root ADR 0811). -/
 def codeCount (env : Env) (st : St) (caption : Int) (first : Nat) (isFirst continued : Bool) (spans : List Nat) (total : Nat) : Nat :=
-  if codeMinimum isFirst first total ≤ codeFitting env st caption isFirst continued spans total
+  if 0 < codeRowsKept first isFirst (codeMinimum isFirst first total) total (codeFitting env st caption isFirst continued spans total)
+  then codeRowsKept first isFirst (codeMinimum isFirst first total) total (codeFitting env st caption isFirst continued spans total)
+  else if (empty st || headingOnly st) = true ∧ codeMinimum isFirst first total ≤ codeFitting env st caption isFirst continued spans total
   then codeFitting env st caption isFirst continued spans total else 0
 
 theorem codeCount_le (env : Env) (st : St) (c : Int) (f : Nat) (i k : Bool) (sp : List Nat) (t : Nat) :
     codeCount env st c f i k sp t ≤ t := by
   unfold codeCount
   split
-  · exact codeFit_le _ _ _
-  · omega
+  · exact Nat.le_trans (codeRowsKept_le ..) (codeFit_le _ _ _)
+  · split
+    · exact codeFit_le _ _ _
+    · omega
 
 set_option linter.unusedVariables false in
-def placeCode (env : Env) (caption : Int) (first : Nat) (continued : Bool) (spans : List Nat)
+def placeCode (env : Env) (pid : Nat) (caption : Int) (first : Nat) (continued : Bool) (spans : List Nat)
     (isFirst : Bool) (st : St) (rows : List Line) : Except Failure St :=
   match rows with
   | [] => .ok st
@@ -3043,9 +3091,10 @@ def placeCode (env : Env) (caption : Int) (first : Nat) (continued : Bool) (span
       else
         let extent := codeExtent env caption isFirst continued spans (rs.length + 1) count
         let grid := codeSpanOf spans (count + if continued ∧ count < rs.length + 1 then 1 else 0)
-        let placed := putSlot (fit env found extent) extent (.code (((r :: rs).take count).map (·.id)) grid)
+        let placed := noteShort pid first isFirst (rs.length + 1) count
+          (putSlot (fit env found extent) extent (.code (((r :: rs).take count).map (·.id)) grid))
         if h2 : count = rs.length + 1 then .ok placed
-        else placeCode env caption first continued spans false (nextColumn env placed) ((r :: rs).drop count)
+        else placeCode env pid caption first continued spans false (nextColumn env placed) ((r :: rs).drop count)
 termination_by rows.length
 decreasing_by
   simp_wf
@@ -4532,7 +4581,7 @@ def placeFlow (inner : Inner) (env : Env) (st : St) : Flow → Except Failure St
     placeHeading env (if recto then parityStart env (fun p => p % 2 == 1) st else st) (headId ls) extent ls
   | .defTerm ls => placeLines env defaultKeep true st ls
   | .stanza k vs => placeStanza env k true st vs
-  | .code caption first continued spans rows => placeCode env caption first continued spans true st rows
+  | .code caption first continued spans rows => placeCode env (headId rows) caption first continued spans true st rows
   | .wrapped i e ls => placeWrapped env st i e ls
   | .table i b header rows caption below =>
     match env.retention with
@@ -5333,11 +5382,17 @@ theorem step_seekFitCode (env : Env) (p : St → Bool) (st : St) (e : Int) (ids 
     Step st (putSlot (fit env (seek env p st) e) e (.code ids g)) ids [] := by
   simpa using (step_seek env p st).trans ((step_fit env _ e).trans (step_putCodeSlot _ e ids g))
 
-theorem step_placeCode (env : Env) (caption : Int) (first : Nat) (continued : Bool) (spans : List Nat)
+theorem step_noteShort {st s : St} {t : List Nat} (pid first : Nat) (isFirst : Bool) (n k : Nat)
+    (h : Step st s t []) : Step st (noteShort pid first isFirst n k s) t [] := by
+  unfold noteShort; split
+  · simpa using h.trans (step_addUnmet s _)
+  · exact h
+
+theorem step_placeCode (env : Env) (pid : Nat) (caption : Int) (first : Nat) (continued : Bool) (spans : List Nat)
     (isFirst : Bool) (st : St) (rows : List Line) (s : St)
-    (h : placeCode env caption first continued spans isFirst st rows = .ok s) : Step st s (lineIds rows) [] := by
+    (h : placeCode env pid caption first continued spans isFirst st rows = .ok s) : Step st s (lineIds rows) [] := by
   have key : ∀ n, ∀ (isFirst : Bool) (st : St) (rows : List Line), rows.length = n →
-      ∀ s, placeCode env caption first continued spans isFirst st rows = .ok s → Step st s (lineIds rows) [] := by
+      ∀ s, placeCode env pid caption first continued spans isFirst st rows = .ok s → Step st s (lineIds rows) [] := by
     intro n
     induction n using Nat.strongInductionOn with
     | _ n ih =>
@@ -5355,12 +5410,12 @@ theorem step_placeCode (env : Env) (caption : Int) (first : Nat) (continued : Bo
           split at h
           · injection h with h; subst h
             rename_i c
-            refine Step.text_eq ?_ (step_seekFitCode env _ st _ _ _)
+            refine Step.text_eq ?_ (step_noteShort _ _ _ _ _ (step_seekFitCode env _ st _ _ _))
             rw [c]; exact congrArg lineIds (take_length' (r :: rs))
           · rename_i c
             have b := ih _ (by rw [← hn]; simp only [List.length_drop, List.length_cons]; exact Nat.sub_lt (Nat.succ_pos _) (Nat.pos_of_ne_zero c0))
               false _ _ rfl s h
-            refine Step.text_eq ?_ (((step_seekFitCode env _ st _ _ _).trans (step_nextColumn env _)).trans b)
+            refine Step.text_eq ?_ (((step_noteShort _ _ _ _ _ (step_seekFitCode env _ st _ _ _)).trans (step_nextColumn env _)).trans b)
             show lineIds _ ++ [] ++ lineIds _ = _
             rw [List.append_nil, ← lineIds_append, List.take_append_drop]
   exact key _ isFirst st rows rfl s h
@@ -8186,19 +8241,6 @@ decreasing_by
   all_goals simp_wf
   all_goals omega
 
-theorem splitAtBreak_le (k : Keep) (start : Bool) (total count : Nat) : splitAtBreak k start total count ≤ count := by
-  unfold splitAtBreak
-  split
-  · omega
-  · split
-    · omega
-    · show (if start = true ∧ 0 < (if total - count < k.last then total - k.last else count) ∧
-          (if total - count < k.last then total - k.last else count) < k.first then 0
-          else (if total - count < k.last then total - k.last else count)) ≤ count
-      by_cases h3 : total - count < k.last
-      · rw [if_pos h3]; split <;> omega
-      · rw [if_neg h3]; split <;> omega
-
 /-- A stanza of which `tryVerses` places fewer verse lines than its first
     part, at a cursor that is not empty, puts none of its lines in that
     column: `stanza` goes on from the next column. -/
@@ -9352,7 +9394,7 @@ theorem step_placeFlow (inner : Inner) (hi : InnerOk inner) (env : Env) (st : St
     simp only [placeFlow, Except.ok.injEq] at h; subst h; simpa [flowText, flowFigs] using step_restoreColumns env st
   | defTerm ls => simpa [flowText, flowFigs] using step_placeLines env _ true st ls s h
   | stanza k vs => simpa [flowText, flowFigs] using step_placeStanza env k true st vs s h
-  | code c f k sp rows => simpa [flowText, flowFigs] using step_placeCode env c f k sp true st rows s h
+  | code c f k sp rows => simpa [flowText, flowFigs] using step_placeCode env _ c f k sp true st rows s h
   | wrapped i e ls => simpa [flowText, flowFigs] using step_placeWrapped env st i e ls s h
   | table i b header rows caption below =>
     simp only [placeFlow] at h

@@ -153,16 +153,20 @@ data FlowAt position
     the span of the paragraph
     -}
     FKeepNext !SrcSpan !Int
-  | {- | a code block: its rows, broken between any two of them; each part
-    takes the grid lines of 'codeSpan' (golem-driver ADR 0017). The first
-    part has the grid lines of the caption above it and at least
-    'fcFirst' rows; with 'fcContinued', each part but the last has a row
-    more for the text that it continues (golem-driver ADR 0023).
+  | {- | a code block: its rows, broken so that each part has the rows
+    'fcKeep' asks for (root ADR 0811), a part after the first at least its
+    'kLast'; each part takes the grid lines of 'codeSpan' (golem-driver ADR
+    0017). The first part has the grid lines of the caption above it; with
+    'fcContinued', each part but the last has a row more for the text that
+    it continues (golem-driver ADR 0023). In a column where no break keeps
+    'fcKeep', the first part has at least 'fcFirst' rows, the rows of the
+    file name and one row of code.
     -}
     FCode
       { fcGeometry :: !CodeGeometry,
         fcCaption :: !position,
         fcFirst :: !Int,
+        fcKeep :: !Keep,
         fcContinued :: !Bool,
         fcRows :: [LineBox]
       }
@@ -356,6 +360,12 @@ data Unmet
     nor in the next (root ADR 0646): the id of the table
     -}
     UnkeptTableRows !Int
+  | {- | a code block broken with fewer rows of code than 'fcKeep' asks for
+    on a side of the break, in a column that holds nothing or only headings
+    (root ADR 0811), once for each such break: the id of the first row of
+    the block
+    -}
+    ShortCodePart !Int
   | {- | a first or last part shorter than its keep, placed in an empty
     column (docs/adr/0261): which part, the id of the first line of the
     paragraph, the lines asked for and the lines placed

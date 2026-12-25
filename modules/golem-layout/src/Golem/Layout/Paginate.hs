@@ -878,7 +878,7 @@ place env st f rest = case f of
           SpotUnplaced -> placeLines env defaultKeep (addUnmet (UnplacedBlock i) kept) False beside
   FBreak k -> st {sBreaks = sBreaks st <> [PendingBreak k]}
   FSection of_ k -> st {sBreaks = sBreaks st <> [PendingStart of_ k]}
-  FCode g caption first cont ls -> placeCode env st (g, caption, first, cont) True ls
+  FCode g caption first kp cont ls -> placeCode env st (g, caption, first, kp, cont) True ls
   FSwitchColumns set -> switchColumns env st set
   -- the set of columns stays up to the next one, and the index goes back to it (root ADR 0717)
   FSetColumns _ set -> (switchColumns env st set) {sOuter = set {csFirstLine = 0}}
@@ -925,12 +925,16 @@ switchColumns env st set =
         then startSet env st1 set (sUsed st1)
         else (nextPage env st1) {sSet = set {csFirstLine = 0}}
 
-{- | A code block: as many rows as their grid lines fit in the column, the
-rest in the next column; at least one row in an empty column (golem-driver ADR 0017).
-The first part has its caption and its first rows; a part before the
-last has a row for the text that it continues (golem-driver ADR 0023).
+-- | How a code block is placed: its geometry, the grid lines of its caption, 'fcFirst', 'fcKeep' and 'fcContinued'.
+type CodeLook = (CodeGeometry, Int, Int, Keep, Bool)
+
+{- | A code block: as many rows as their grid lines fit in the column and
+its keep lets it (root ADR 0811), the rest in the next column; at least one
+row in an empty column (golem-driver ADR 0017). The first part has its
+caption and the rows of its file name; a part before the last has a row for
+the text that it continues (golem-driver ADR 0023).
 -}
-placeCode :: Env -> St -> (CodeGeometry, Int, Int, Bool) -> Bool -> [LineBox] -> St
+placeCode :: Env -> St -> CodeLook -> Bool -> [LineBox] -> St
 placeCode env st0 c isFirst ls = placeCodeFrom env st0 (maybe 0 lbId (listToMaybe ls)) c isFirst ls
 
 {- | 'placeCode' of a code block by the id of its first row: a part ends
@@ -939,52 +943,64 @@ the next part is placed past it in the column (root ADR 0456). An empty
 column that the least part fits without the frames, but past them not,
 leaves the code block out.
 -}
-placeCodeFrom :: Env -> St -> Int -> (CodeGeometry, Int, Int, Bool) -> Bool -> [LineBox] -> St
+placeCodeFrom :: Env -> St -> Int -> CodeLook -> Bool -> [LineBox] -> St
 placeCodeFrom env st ident c isFirst ls = either undefined id (placeCodeFromStep Nothing env st ident c isFirst ls)
 
-placeCodeFromStep :: Maybe Int -> Env -> St -> Int -> (CodeGeometry, Int, Int, Bool) -> Bool -> [LineBox] -> Either (St, Bool, [LineBox]) St
-placeCodeFromStep _ _ st _ _ _ [] = Right st
-placeCodeFromStep targetP env st ident c@(g, cap0, first, cont) isFirst ls =
-  let len = length ls
-      captionRows = if isFirst then cap0 else 0
-      least = if isFirst then min len (max 1 first) else 1
-      spanOf j = captionRows + codeSpan g (j + (if cont && j < len then 1 else 0))
-      areas = avoidHere env st ident
-      -- the areas of the frames that end the room of the column before its end
-      cutsRoom s = [a | (a, b) <- areas, b > sUsed s, a < sUsed s + free env s]
-      room = minimum (free env st : [max 0 (a - sUsed st) | a <- cutsRoom st])
-      k0 = length (takeWhile (\j -> headingNeed env st (spanOf j) (take j ls) <= room) [1 .. len])
-      stepCol s nextFirst nextLs =
-        let s' = nextColumn env s
-         in case targetP of
-              Just tp | sPage s' > tp -> Left (s', nextFirst, nextLs)
-              _ -> placeCodeFromStep targetP env s' ident c nextFirst nextLs
-      put k =
-        let (part, rest) = splitAt k ls
-            n = spanOf k
-            l0 = maybe 0 lbId (listToMaybe part)
-            st1
-              | all (null . lbNotes) part = putSlot st n (SCode l0 k n) (concatMap lbLabels part) (concatMap lbMarks part)
-              | otherwise = (putBlock env st n part) {sSlots = (sUsed st, SCode l0 k n) : sSlots st, sHeadingOnly = False}
-         in -- the next part past the frame in the column, or in the next column
-            if null rest
-              then Right st1
-              else
-                if null (cutsRoom st1)
-                  then stepCol st1 False rest
-                  else placeCodeFromStep targetP env st1 ident c False rest
-   in if k0 >= least
-        then put k0
-        else
-          if null (cutsRoom st)
-            then if isEmpty st then put least else stepCol st isFirst ls
-            else case spotOf env st ident (spanOf least) of
-              SpotAt v
-                | v /= sUsed st -> placeCodeFromStep targetP env st {sUsed = v} ident c isFirst ls
-                -- an empty column that it does not fit even without the frames
-                | otherwise -> put least
-              SpotUnplaced -> Right (addUnmet (UnplacedBlock ident) st)
-              SpotNone -> stepCol st isFirst ls
+placeCodeFromStep :: Maybe Int -> Env -> St -> Int -> CodeLook -> Bool -> [LineBox] -> Either (St, Bool, [LineBox]) St
+placeCodeFromStep targetP env st0 ident (g, cap0, first, kp, cont) = go False st0
+  where
+    stepCol s isFirst ls =
+      let s' = nextColumn env s
+       in case targetP of
+            Just tp | sPage s' > tp -> Left (s', isFirst, ls)
+            _ -> go False s' isFirst ls
+    -- the areas of the frames that end the room of the column before its end
+    cutsRoom s = [a | (a, b) <- avoidHere env s ident, b > sUsed s, a < sUsed s + free env s]
+    -- @unkept@: no place of the column, empty or with only headings, holds a part of the keep of the block,
+    -- so its rows are placed there as many as fit (root ADR 0811)
+    go _ st _ [] = Right st
+    go unkept st isFirst ls
+      | kept > 0 = put kept
+      | not unkept && (isEmpty st || sHeadingOnly st) = case spotOf env st ident (spanOf wanted) of
+          SpotAt v | v /= sUsed st && keptAt (st {sUsed = v}) > 0 -> go False (st {sUsed = v}) isFirst ls
+          _ -> go True st isFirst ls
+      | unkept && fits >= least = put fits
+      | null (cutsRoom st) = if unkept && isEmpty st then put least else stepCol st isFirst ls
+      | otherwise = case spotOf env st ident (spanOf (if unkept then least else wanted)) of
+          SpotAt v
+            | v /= sUsed st -> go unkept (st {sUsed = v}) isFirst ls
+            -- an empty column that it does not fit even without the frames
+            | unkept || wanted == least -> put least
+            | otherwise -> stepCol st isFirst ls
+          SpotUnplaced -> Right (addUnmet (UnplacedBlock ident) st)
+          SpotNone -> stepCol st isFirst ls
+      where
+        len = length ls
+        captionRows = if isFirst then cap0 else 0
+        least = codeLeast first isFirst len
+        wanted = codeFirstRows kp isFirst least len
+        spanOf j = captionRows + codeSpan g (j + (if cont && j < len then 1 else 0))
+        fitsAt s =
+          let room = minimum (free env s : [max 0 (a - sUsed s) | a <- cutsRoom s])
+           in length (takeWhile (\j -> headingNeed env s (spanOf j) (take j ls) <= room) [1 .. len])
+        keptAt = codeRowsKept kp isFirst least len . fitsAt
+        fits = fitsAt st
+        kept = codeRowsKept kp isFirst least len fits
+        put k =
+          let (part, rest) = splitAt k ls
+              n = spanOf k
+              l0 = maybe 0 lbId (listToMaybe part)
+              placed
+                | all (null . lbNotes) part = putSlot st n (SCode l0 k n) (concatMap lbLabels part) (concatMap lbMarks part)
+                | otherwise = (putBlock env st n part) {sSlots = (sUsed st, SCode l0 k n) : sSlots st, sHeadingOnly = False}
+              st1 = if shortCodePart kp isFirst len k then addUnmet (ShortCodePart ident) placed else placed
+           in if null rest
+                then Right st1
+                else
+                  -- the next part past the frame in the column, or in the next column
+                  if null (cutsRoom st1)
+                    then stepCol st1 False rest
+                    else go False st1 False rest
 
 {- | Lines of one paragraph; orphans and widows are moved, by the keep of
 the paragraph (docs/adr/0261). A paragraph of keep-all-lines that its
@@ -1411,7 +1427,7 @@ data ResumeGrid
   = RFlow !Flow
   | RLines !Int !Keep !Bool ![LineBox]
   | RStanza !Int !Keep !Bool ![[LineBox]]
-  | RCode !Int !(CodeGeometry, Int, Int, Bool) !Bool ![LineBox]
+  | RCode !Int !CodeLook !Bool ![LineBox]
   deriving stock (Eq, Show)
 
 data ResumeGridKey

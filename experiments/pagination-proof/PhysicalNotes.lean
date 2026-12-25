@@ -895,11 +895,15 @@ theorem rel_placeWrapped (env : Env) (st : St) (i : Nat) (e : Int) (ls : List Li
 
 /-! ## Code: its rows carry no notes -/
 
-theorem nm_placeCode (env : Env) (caption : Int) (first : Nat) (continued : Bool) (spans : List Nat)
+theorem nm_noteShort (pid first : Nat) (isFirst : Bool) (n k : Nat) (s : St) :
+    NM (noteShort pid first isFirst n k s) = NM s := by
+  unfold noteShort; split <;> rfl
+
+theorem nm_placeCode (env : Env) (pid : Nat) (caption : Int) (first : Nat) (continued : Bool) (spans : List Nat)
     (isFirst : Bool) (st : St) (rows : List Line) (s : St)
-    (h : placeCode env caption first continued spans isFirst st rows = .ok s) : NM s = NM st := by
+    (h : placeCode env pid caption first continued spans isFirst st rows = .ok s) : NM s = NM st := by
   have key : ∀ n, ∀ (isFirst : Bool) (st : St) (rows : List Line), rows.length = n →
-      ∀ s, placeCode env caption first continued spans isFirst st rows = .ok s → NM s = NM st := by
+      ∀ s, placeCode env pid caption first continued spans isFirst st rows = .ok s → NM s = NM st := by
     intro n
     induction n using Nat.strongInductionOn with
     | _ n ih =>
@@ -916,12 +920,14 @@ theorem nm_placeCode (env : Env) (caption : Int) (first : Nat) (continued : Bool
         · rename_i c0
           split at h
           · injection h with h; subst h
+            rw [nm_noteShort]
             show NM (fit env _ _) = NM st
             rw [nm_fit, nm_seek]
           · rename_i c
             have b := ih _ (by rw [← hn]; simp only [List.length_drop, List.length_cons]; exact Nat.sub_lt (Nat.succ_pos _) (Nat.pos_of_ne_zero c0))
               false _ _ rfl s h
             rw [b, nm_nextColumn]
+            rw [nm_noteShort]
             show NM (fit env _ _) = NM st
             rw [nm_fit, nm_seek]
   exact key _ isFirst st rows rfl s h
@@ -1582,7 +1588,7 @@ theorem rel_placeFlow (inner : Inner) (hi : NotesOk inner) (env : Env) (st : St)
   | defTerm ls => exact Rel.congr (by simp [flowNotes]) (rel_placeLines env _ true st ls s h)
   | stanza k vs => exact Rel.congr (by simp [flowNotes]) (rel_placeStanza env k true st vs s h)
   | code c f k sp rows =>
-    exact Rel.congr (by simp [flowNotes]) (Rel.same (nm_placeCode env c f k sp true st rows s h))
+    exact Rel.congr (by simp [flowNotes]) (Rel.same (nm_placeCode env _ c f k sp true st rows s h))
   | wrapped i e ls => exact Rel.congr (by simp [flowNotes]) (rel_placeWrapped env st i e ls s h)
   | table i b header rows caption below =>
     simp only [placeFlow] at h

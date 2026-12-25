@@ -23,7 +23,7 @@ flowSlotIds = \case
   FPageFigure i _ _ -> [i]
   FWrapped i _ _ _ beside -> i : map lbId beside
   FTable _ _ header rows caption _ -> map lbId (header <> concat rows <> caption)
-  FCode _ _ _ _ rows -> map lbId rows
+  FCode _ _ _ _ _ rows -> map lbId rows
   FRuled {frBody = body} -> case body of RuledLines _ ls -> map lbId ls; RuledHeading _ _ ls -> map lbId (take 1 ls)
   FBoxed _ _ _ body -> concatMap flowSlotIds body
   _ -> []'

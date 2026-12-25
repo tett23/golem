@@ -21,7 +21,7 @@ import Control.Concurrent.Async (mapConcurrently)
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, join)
 import Data.ByteString (ByteString)
-import Data.Containers.ListUtils (nubOrdOn)
+import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromRight)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (intercalate, mapAccumL, mapAccumR, sortOn, unsnoc, zip4)
@@ -507,12 +507,19 @@ unmetWarnings pagePitch free held names paraOf styleAt pages =
       UnplaceableFootnote {} -> []
       -- G07171: no break of the table keeps keep-first-rows and keep-last-rows body rows on its sides (root ADR 0646)
       UnkeptTableRows i -> [notice "G07171" sp "表の分け目の両側に keep-first-rows と keep-last-rows の本体の行を置けないため、通常の位置で分けました" | Just (sp, _) <- [paraOf i]]
+      -- once for each code block, below
+      ShortCodePart _ -> []
       SplitKept i -> [notice "G07112" sp ("段落スタイル " <> name <> " の段落が段に入らないので、keep-all-lines を外して分けました") | Just (sp, name) <- [paraOf i]]
       ShortPart part i asked placed ->
         [ notice "G07113" sp ("段の行が足りないので、段落の" <> (if part == FirstPart then "最初" else "最後") <> "の部分を " <> T.pack (show placed) <> " 行にしました（keep-" <> (if part == FirstPart then "first" else "last") <> "-lines = " <> T.pack (show asked) <> "）")
         | Just (sp, _) <- [paraOf i]
         ]
   ]
+    -- G07113 of the code blocks (root ADR 0811)
+    <> [ notice "G07113" sp "段の行が足りないので、コードブロックを 2 行に満たない部分に分けました"
+       | i <- nubOrd [i | p <- pages, ShortCodePart i <- poUnmet p],
+         Just (sp, _) <- [paraOf i]
+       ]
 
 keepName :: KeepParts -> Text
 keepName = \case KeepColumn -> "column"; KeepPage -> "page"; KeepSpread -> "spread"
@@ -1745,6 +1752,13 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
     nextId = nuNext nb
     placed f = nb {nuNext = nextId + 1, nuFlow = nuFlow nb <> [f], nuFigures = Map.insert nextId pf (nuFigures nb), nuErrors = nuErrors nb <> ferrs}
 
+{- | The rows of the parts of a code block (root ADR 0811): two rows of code
+on each side of a break, the first part with the rows of the file name too.
+@firstRows@ are those rows and one row of code.
+-}
+codeKeep :: Int -> Keep
+codeKeep firstRows = Keep (firstRows + 1) 2 False
+
 -- | Numbers the rows of a code block; the label and the index marks of the caption on the first row (golem-driver ADR 0023).
 numberCode :: Sp -> Unit -> SetCode -> Numbered -> Numbered
 numberCode pitch u cb nb =
@@ -1753,7 +1767,7 @@ numberCode pitch u cb nb =
       boxes = [LineBox lid [NoteBody key (length body) | k == 0, (key, body) <- cbNotes cb] (if k == 0 then unitLabel u else []) (if k == 0 then cbMarks cb else []) 0 | (k, lid) <- zip [0 :: Int ..] ids]
       set = Map.fromList [(lid, SetLine l (cbSize cb) (cbIndent cb) (if lid == nextId then cbNotes cb else []) [] Nothing 0) | (lid, l) <- zip ids (cbRows cb)]
       info = cbInfo cb
-   in nb {nuNext = nextId + length ids, nuFlow = nuFlow nb <> [FCode (ciGeometry info) (fromIntegral (ciCaptionSpan info) * pitch) (cbFirstRows cb) (isJust (ciContinued info)) boxes], nuLines = Map.union (nuLines nb) set}
+   in nb {nuNext = nextId + length ids, nuFlow = nuFlow nb <> [FCode (ciGeometry info) (fromIntegral (ciCaptionSpan info) * pitch) (cbFirstRows cb) (codeKeep (cbFirstRows cb)) (isJust (ciContinued info)) boxes], nuLines = Map.union (nuLines nb) set}
 
 {- | Numbers the lines of a unit of text: a paragraph, a heading, the title
 of the notes, a term, an entry; a heading too large for the type area is

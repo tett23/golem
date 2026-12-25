@@ -50,7 +50,7 @@ import System.FilePath ((</>))
 import Prelude hiding (getLine)
 
 flowMagic :: ByteString
-flowMagic = "GOLEM_GALLEY_FLOW_V4"
+flowMagic = "GOLEM_GALLEY_FLOW_V5"
 
 type TableResult = Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 

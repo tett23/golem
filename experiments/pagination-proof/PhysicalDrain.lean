@@ -689,11 +689,17 @@ theorem dr_placeWrapped (env : Env) (st : St) (i : Nat) (e : Int) (ls : List Lin
 
 /-! ## Code: its rows put no notes -/
 
-theorem dk_placeCode (env : Env) (caption : Int) (first : Nat) (continued : Bool) (spans : List Nat)
+theorem dk_noteShort (env : Env) (pid first : Nat) (isFirst : Bool) (n k : Nat) (s : St) :
+    K env s (noteShort pid first isFirst n k s) := by
+  unfold noteShort; split
+  · exact id
+  · exact id
+
+theorem dk_placeCode (env : Env) (pid : Nat) (caption : Int) (first : Nat) (continued : Bool) (spans : List Nat)
     (isFirst : Bool) (st : St) (rows : List Line) (s : St)
-    (h : placeCode env caption first continued spans isFirst st rows = .ok s) : K env st s := by
+    (h : placeCode env pid caption first continued spans isFirst st rows = .ok s) : K env st s := by
   have key : ∀ n, ∀ (isFirst : Bool) (st : St) (rows : List Line), rows.length = n →
-      ∀ s, placeCode env caption first continued spans isFirst st rows = .ok s → K env st s := by
+      ∀ s, placeCode env pid caption first continued spans isFirst st rows = .ok s → K env st s := by
     intro n
     induction n using Nat.strongInductionOn with
     | _ n ih =>
@@ -710,11 +716,12 @@ theorem dk_placeCode (env : Env) (caption : Int) (first : Nat) (continued : Bool
         · rename_i c0
           split at h
           · injection h with h; subst h
-            exact (dk_fit env _ _).trans (dk_seek env _ st)
+            exact (dk_noteShort env _ _ _ _ _ _).trans ((dk_fit env _ _).trans (dk_seek env _ st))
           · rename_i c
             have b := ih _ (by rw [← hn]; simp only [List.length_drop, List.length_cons]; exact Nat.sub_lt (Nat.succ_pos _) (Nat.pos_of_ne_zero c0))
               false _ _ rfl s h
-            exact b.trans ((dk_nextColumn env _).trans ((dk_fit env _ _).trans (dk_seek env _ st)))
+            exact b.trans ((dk_nextColumn env _).trans
+              ((dk_noteShort env _ _ _ _ _ _).trans ((dk_fit env _ _).trans (dk_seek env _ st))))
   exact key _ isFirst st rows rfl s h
 
 /-! ## Tables -/
@@ -1263,7 +1270,7 @@ theorem dr_placeFlow (inner : Inner) (hi : InvOk inner) (env : Env) (st : St) (f
   | defTerm ls => exact R.congr (by simp [flowNotes]) (dr_placeLines env _ true st ls s h)
   | stanza k vs => exact R.congr (by simp [flowNotes]) (dr_placeStanza env k true st vs s h)
   | code c f k sp rows =>
-    exact R.congr (by simp [flowNotes]) (R.same (dk_placeCode env c f k sp true st rows s h))
+    exact R.congr (by simp [flowNotes]) (R.same (dk_placeCode env _ c f k sp true st rows s h))
   | wrapped i e ls => exact R.congr (by simp [flowNotes]) (dr_placeWrapped env st i e ls s h)
   | table i b header rows caption below =>
     simp only [placeFlow] at h

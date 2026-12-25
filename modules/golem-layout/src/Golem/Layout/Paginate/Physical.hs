@@ -1240,8 +1240,9 @@ firstNeed cfg hasNotes wanted = \case
         noted = not (all (null . lbNotes) chosen)
         minimumNotes = if noted then physicalPagePitch cfg + (if hasNotes then 0 else physicalSeparator cfg) else 0
      in if complete <= physicalCapacity cfg then complete else extent + minimumNotes
-  FCode {fcGeometry = geometry, fcCaption = caption, fcFirst = first, fcContinued = continued, fcRows = rows} : _ ->
-    let count = min (length rows) (max first (max 1 wanted))
+  FCode {fcGeometry = geometry, fcCaption = caption, fcFirst = first, fcKeep = keep, fcContinued = continued, fcRows = rows} : _ ->
+    -- the first part its keep asks for (root ADR 0811)
+    let count = max (Decide.codeLeast first True (length rows)) (prefixCount keep True (length rows))
         continuation = if continued && count < length rows then 1 else 0
         extent = caption + fromIntegral (codeSpan geometry (count + continuation)) * physicalPagePitch cfg
         notes = sum [nbLines note | row <- take count rows, note <- lbNotes row]
@@ -1534,7 +1535,7 @@ placeFlow cfg st = \case
           placed <- placeTableAcross cfg unit source s0 ident before header rows caption below
           pure (if maybe True (\k -> keptIn k (rowPartsOf s0 placed rows)) keeps then Just placed else Nothing)
     | otherwise -> keptRows cfg st ident (\keeps s0 -> placeTable keeps cfg s0 ident before header rows caption below)
-  FCode geometry caption first continued rows -> placeCode cfg st geometry caption first continued rows
+  FCode geometry caption first keep continued rows -> placeCode cfg st geometry caption first keep continued rows
   ruled@FRuled {} -> placeRuled cfg st ruled []
   FBoxed ident before after [FParagraph keep lines'] -> placeBoxedParagraph cfg st ident before after keep [(0, line) | line <- lines']
   FBoxed ident before after [FStanza keep verses] -> placeBoxedStanza cfg st ident before after keep verses
@@ -2302,18 +2303,18 @@ placeHeading cfg st firstId extent lines'
   where
     required = headingNeed cfg st extent lines'
 
-placeCode :: PhysicalSettings -> PhysicalState -> CodeGeometry -> Sp -> Int -> Bool -> [LineBox] -> Either PhysicalFailure PhysicalState
-placeCode cfg st0 geometry caption first continued rows0 = do
-  res <- placeCodeStep Nothing True cfg st0 geometry caption first continued rows0
+placeCode :: PhysicalSettings -> PhysicalState -> CodeGeometry -> Sp -> Int -> Keep -> Bool -> [LineBox] -> Either PhysicalFailure PhysicalState
+placeCode cfg st0 geometry caption first keep continued rows0 = do
+  res <- placeCodeStep Nothing (maybe 0 lbId (safeHead rows0)) True cfg st0 geometry caption first keep continued rows0
   case res of
     Right st -> Right st
     Left (st, _, _) -> Right st
 
-placeCodeStep :: Maybe Int -> Bool -> PhysicalSettings -> PhysicalState -> CodeGeometry -> Sp -> Int -> Bool -> [LineBox] -> Either PhysicalFailure (Either (PhysicalState, Bool, [LineBox]) PhysicalState)
-placeCodeStep targetP isFirst0 cfg st0 geometry caption first continued rows0 = go st0 isFirst0 rows0
+-- | 'placeCode' of a code block by the id of its first row, up to the end of a page.
+placeCodeStep :: Maybe Int -> Int -> Bool -> PhysicalSettings -> PhysicalState -> CodeGeometry -> Sp -> Int -> Keep -> Bool -> [LineBox] -> Either PhysicalFailure (Either (PhysicalState, Bool, [LineBox]) PhysicalState)
+placeCodeStep targetP ident isFirst0 cfg st0 geometry caption first keep continued = go False st0 isFirst0
   where
     pitch = physicalPagePitch cfg
-    ident = maybe 0 lbId (safeHead rows0)
     areasOf st = physicalAvoid cfg (psPage st) (psColumn st) (psSet st) ident
     -- the areas of the frames of wrap around that end the room of the column from a position before its end (root ADR 0456)
     cutsRoom st p = [a | (a, b) <- areasOf st, b > p, a < limit cfg st - psNotesUsed st]
@@ -2321,64 +2322,75 @@ placeCodeStep targetP isFirst0 cfg st0 geometry caption first continued rows0 = 
       let next = nextColumn cfg st'
        in case targetP of
             Just tp | psPage next > tp -> Right (Left (next, isFirst', rows'))
-            _ -> go next isFirst' rows'
-    go st isFirst rows = case rows of
+            _ -> go False next isFirst' rows'
+    -- past a frame, as at the top of a column (root ADR 0456)
+    movedTo v st = st {psUsed = v, psPendingSpace = 0, psBlankActive = False, psBlankSpans = []}
+    -- @unkept@: no place of the column, empty or with only headings, holds a part of the keep of the block,
+    -- so its rows are placed there as many as fit (root ADR 0811)
+    go unkept st isFirst rows = case rows of
       [] -> Right (Right st)
       firstRow : _ ->
         let total = length rows
             captionLength = if isFirst then caption else 0
-            minimumRows = if isFirst then min total (max 1 first) else 1
+            minimumRows = Decide.codeLeast first isFirst total
+            wantedRows = Decide.codeFirstRows keep isFirst minimumRows total
             spanOf n = captionLength + fromIntegral (codeSpan geometry (n + if continued && n < total then 1 else 0)) * pitch
             minimumExtent = spanOf minimumRows
-            boundarySpace = if empty st then 0 else psPendingSpace st
-            origin = psUsed st + boundarySpace
-            before = minimum (room cfg st - boundarySpace : [max 0 (a - origin) | a <- cutsRoom st origin])
-            fullNeed n = spanOf n + fromIntegral (sum [nbLines note | row <- take n rows, note <- lbNotes row]) * pitch + (if psNotesUsed st == 0 && not (all (null . lbNotes) (take n rows)) then physicalSeparator cfg else 0)
-            fittingRows = length (takeWhile (\n -> fullNeed n <= before) [1 .. total])
+            originOf s = psUsed s + (if empty s then 0 else psPendingSpace s)
+            origin = originOf st
+            fittingAt s =
+              let boundarySpace = originOf s - psUsed s
+                  before = minimum (room cfg s - boundarySpace : [max 0 (a - originOf s) | a <- cutsRoom s (originOf s)])
+                  fullNeed n = spanOf n + fromIntegral (sum [nbLines note | row <- take n rows, note <- lbNotes row]) * pitch + (if psNotesUsed s == 0 && not (all (null . lbNotes) (take n rows)) then physicalSeparator cfg else 0)
+               in length (takeWhile (\n -> fullNeed n <= before) [1 .. total])
+            keptAt = Decide.codeRowsKept keep isFirst minimumRows total . fittingAt
+            fittingRows = fittingAt st
+            keptRowCount = Decide.codeRowsKept keep isFirst minimumRows total fittingRows
             minimumNeed = headingNeed cfg st minimumExtent (take minimumRows rows)
             count
+              | keptRowCount > 0 = keptRowCount
+              | not unkept = 0
               | fittingRows >= minimumRows = fittingRows
               | empty st && null (cutsRoom st origin) && minimumNeed <= physicalCapacity cfg = minimumRows
               | otherwise = 0
-         in if minimumExtent > physicalCapacity cfg
-              then Left (PhysicalCodeTooTall (lbId firstRow))
-              else
-                if minimumNeed > physicalCapacity cfg
-                  then case [nbId note | row <- take minimumRows rows, note <- lbNotes row] of
-                    note : _ -> Left (PhysicalFootnoteTooTall note)
-                    [] -> Left (PhysicalCodeTooTall (lbId firstRow))
-                  else
-                    if count == 0
-                      then
-                        if null (cutsRoom st origin)
-                          then stepCol st isFirst rows
-                          else case spotIn cfg st ident origin minimumExtent of
-                            -- past the frame, as at the top of a column (root ADR 0456)
-                            SpotAt v | v /= origin -> go st {psUsed = v, psPendingSpace = 0, psBlankActive = False, psBlankSpans = []} isFirst rows
-                            SpotUnplaced -> Right (Right st {psUnmet = psUnmet st <> [UnplacedBlock ident]})
-                            _ -> stepCol st isFirst rows
-                      else do
-                        let (here, later) = splitAt count rows
-                            gridLines = codeSpan geometry (count + if continued && not (null later) then 1 else 0)
-                            extent = spanOf count
-                            ready = fit cfg st (headingNeed cfg st extent here)
-                            slot = SCode (lbId firstRow) count gridLines
-                            notes = concatMap lbNotes here
-                        placed <-
-                          if null notes
-                            then Right (putSlot ready extent slot (concatMap lbLabels here) (concatMap lbMarks here))
-                            else do
-                              let virtual = LineBox (lbId firstRow) notes (concatMap lbLabels here) (concatMap lbMarks here) 0
-                                  settings = cfg {physicalPitches = Map.insert (lbId firstRow) extent (physicalPitches cfg)}
-                              attached <- putLine settings ready virtual
-                              pure attached {psSlots = psSlots ready <> [(psUsed ready, slot)]}
-                        -- the next part past a frame in the column, or in the next column
-                        if null later
-                          then Right (Right placed)
-                          else
-                            if null (cutsRoom placed (psUsed placed))
-                              then stepCol placed False later
-                              else go placed False later
+            placeRows = do
+              let (here, later) = splitAt count rows
+                  gridLines = codeSpan geometry (count + if continued && not (null later) then 1 else 0)
+                  extent = spanOf count
+                  ready = fit cfg st (headingNeed cfg st extent here)
+                  slot = SCode (lbId firstRow) count gridLines
+                  notes = concatMap lbNotes here
+              attached <-
+                if null notes
+                  then Right (putSlot ready extent slot (concatMap lbLabels here) (concatMap lbMarks here))
+                  else do
+                    let virtual = LineBox (lbId firstRow) notes (concatMap lbLabels here) (concatMap lbMarks here) 0
+                        settings = cfg {physicalPitches = Map.insert (lbId firstRow) extent (physicalPitches cfg)}
+                    withNotes <- putLine settings ready virtual
+                    pure withNotes {psSlots = psSlots ready <> [(psUsed ready, slot)]}
+              let placed = if Decide.shortCodePart keep isFirst total count then attached {psUnmet = psUnmet attached <> [ShortCodePart ident]} else attached
+              -- the next part past a frame in the column, or in the next column
+              if null later
+                then Right (Right placed)
+                else
+                  if null (cutsRoom placed (psUsed placed))
+                    then stepCol placed False later
+                    else go False placed False later
+            result
+              | minimumExtent > physicalCapacity cfg = Left (PhysicalCodeTooTall (lbId firstRow))
+              | minimumNeed > physicalCapacity cfg = case [nbId note | row <- take minimumRows rows, note <- lbNotes row] of
+                  note : _ -> Left (PhysicalFootnoteTooTall note)
+                  [] -> Left (PhysicalCodeTooTall (lbId firstRow))
+              | count > 0 = placeRows
+              | not unkept && (empty st || headingOnly st) = case spotIn cfg st ident origin (spanOf wantedRows) of
+                  SpotAt v | v /= origin && keptAt (movedTo v st) > 0 -> go False (movedTo v st) isFirst rows
+                  _ -> go True st isFirst rows
+              | null (cutsRoom st origin) = stepCol st isFirst rows
+              | otherwise = case spotIn cfg st ident origin (if unkept then minimumExtent else spanOf wantedRows) of
+                  SpotAt v | v /= origin -> go unkept (movedTo v st) isFirst rows
+                  SpotUnplaced -> Right (Right st {psUnmet = psUnmet st <> [UnplacedBlock ident]})
+                  _ -> stepCol st isFirst rows
+         in result
 
 {- | Reserve each indivisible table part before accepting its notes. A
 header's note cannot consume the space needed by the first body row.
@@ -2668,7 +2680,7 @@ data ResumeFree
   = RFFlow !(FlowAt Sp)
   | RFLines !Keep !Bool ![LineBox]
   | RFStanza !Keep !Bool ![[LineBox]]
-  | RFCode !CodeGeometry !Sp !Int !Bool !Bool ![LineBox]
+  | RFCode !Int !CodeGeometry !Sp !Int !Keep !Bool !Bool ![LineBox]
   deriving stock (Eq, Show)
 
 data ResumeFreeKey
@@ -2686,7 +2698,7 @@ resumeFreeKey (x : xs) =
         RFFlow _ -> RFKFlow remLen
         RFLines kp isStart ls -> RFKLines remLen kp isStart (length ls)
         RFStanza kp isStart vs -> RFKStanza remLen kp isStart (length vs) (maybe 0 length (listToMaybe vs))
-        RFCode _ _ _ isFirst same ls -> RFKCode remLen isFirst same (length ls)
+        RFCode _ _ _ _ _ isFirst same ls -> RFKCode remLen isFirst same (length ls)
 
 data DPKeyFree = DPKeyFree
   { dpfPage :: !Int,
@@ -2873,10 +2885,10 @@ stepOnePageFree cfg hasMore targetP = go
               case res of
                 Left (st', kp', isStart', vs') -> Right (Left (st', RFStanza kp' isStart' vs' : rest))
                 Right st' -> finishFlow (checkWaits st')
-            RFCode geom capt first cont isFirst ls -> do
-              res <- placeCodeStep (Just targetP) isFirst cfg st geom capt first cont ls
+            RFCode ident geom capt first kp cont isFirst ls -> do
+              res <- placeCodeStep (Just targetP) ident isFirst cfg st geom capt first kp cont ls
               case res of
-                Left (st', isFirst', ls') -> Right (Left (st', RFCode geom capt first cont isFirst' ls' : rest))
+                Left (st', isFirst', ls') -> Right (Left (st', RFCode ident geom capt first kp cont isFirst' ls' : rest))
                 Right st' -> finishFlow (checkWaits st')
             RFFlow f -> case (f, keepAhead flowRest) of
               (FParagraph kp ls, Nothing) -> stepLinesFlow True kp ls

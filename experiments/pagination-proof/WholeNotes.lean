@@ -984,20 +984,28 @@ theorem rel_placeStanza (kp : Keep) (st : St) (isStart : Bool) (vs : List (List 
     Rel st (placeStanza env kp st isStart vs) (vs.join.bind (·.notes)) := by
   unfold placeStanza; split <;> exact rel_placeStanzaGo env hs _ _ _ _ _
 
-theorem rel_placeCode (g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool) (ls : List Line) :
-    Rel st (placeCode env g cap0 first cont st isFirst ls) [] := by
+theorem rel_noteShort (pid first : Nat) (isFirst : Bool) (n k : Nat) (st : St) :
+    Rel st (noteShort pid first isFirst n k st) [] := by
+  unfold noteShort; split
+  · exact Rel.addU _ st
+  · exact Rel.refl st
+
+theorem rel_placeCode (pid g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool) (ls : List Line) :
+    Rel st (placeCode env pid g cap0 first cont st isFirst ls) [] := by
   match ls with
   | [] => unfold placeCode; exact Rel.refl st
   | l0 :: ls' =>
     by_cases h : codeCount env g cap0 first cont st isFirst (l0 :: ls').length = 0
     · unfold placeCode; rw [dif_pos h]
-      exact Rel.nl (rel_nextColumn env hs st) (rel_placeCode g cap0 first cont (nextColumn env st) isFirst (l0 :: ls'))
+      exact Rel.nl (rel_nextColumn env hs st) (rel_placeCode pid g cap0 first cont (nextColumn env st) isFirst (l0 :: ls'))
     · unfold placeCode; rw [dif_neg h]
       simp only
       split
-      · exact Rel.frame rfl rfl rfl rfl
-      · exact Rel.fl (Rel.nl (rel_nextColumn env hs _)
-          (rel_placeCode g cap0 first cont _ false ((l0 :: ls').drop (codeCount env g cap0 first cont st isFirst (l0 :: ls').length))))
+      · refine Rel.nl ?_ (rel_noteShort ..)
+        exact Rel.frame rfl rfl rfl rfl
+      · refine Rel.nl (Rel.nl ?_ (rel_noteShort ..)) (Rel.nl (rel_nextColumn env hs _)
+          (rel_placeCode pid g cap0 first cont _ false ((l0 :: ls').drop (codeCount env g cap0 first cont st isFirst (l0 :: ls').length))))
+        exact Rel.frame rfl rfl rfl rfl
 termination_by (ls.length, rank env st)
 decreasing_by
   all_goals simp_wf
@@ -1326,7 +1334,7 @@ theorem rel_place (env : Env) (hs : 0 ≤ env.separator) (st : St) (f : Flow) (r
         with box := some ⟨i, kb, ka, 0, false⟩ }) body rest) (sourceNotes body) :=
       Rel.nl (Rel.nl (rel_keep env hs st _) (Rel.fl (Rel.oBox _))) (rel_runFlows env hs _ body rest)
     exact Rel.nr (Rel.fr h) (rel_drainPendingNotes env _)
-  | code g c first cont ls => simp only [place, flowNotes]; exact rel_placeCode env hs _ _ _ _ _ _ _
+  | code g c first cont ls => simp only [place, flowNotes]; exact rel_placeCode env hs _ _ _ _ _ _ _ _
   | defTerm ls =>
     simp only [place, flowNotes]
     split

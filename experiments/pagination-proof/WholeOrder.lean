@@ -1338,20 +1338,26 @@ theorem q_placeStanza (kp : Keep) (st : St) (isStart : Bool) (vs : List (List Li
 theorem q_putSlot (st : St) (n : Nat) (s : Slot) : Q env st (putSlot st n s) [] :=
   Q.frame (hused := by show st.used ≤ st.used + _; omega)
 
-theorem q_placeCode (g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool) (ls : List Line) :
-    Q env st (placeCode env g cap0 first cont st isFirst ls) [] := by
+theorem q_noteShort (env : Env) (pid first : Nat) (isFirst : Bool) (n k : Nat) (st : St) :
+    Q env st (noteShort pid first isFirst n k st) [] := by
+  unfold noteShort; split
+  · exact Q.addU env _ st
+  · exact Q.refl env st
+
+theorem q_placeCode (pid g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool) (ls : List Line) :
+    Q env st (placeCode env pid g cap0 first cont st isFirst ls) [] := by
   match ls with
   | [] => unfold placeCode; exact Q.refl env st
   | l0 :: ls' =>
     by_cases h : codeCount env g cap0 first cont st isFirst (l0 :: ls').length = 0
     · unfold placeCode; rw [dif_pos h]
-      exact Q.nl (q_nextColumn env hs st) (q_placeCode g cap0 first cont (nextColumn env st) isFirst (l0 :: ls'))
+      exact Q.nl (q_nextColumn env hs st) (q_placeCode pid g cap0 first cont (nextColumn env st) isFirst (l0 :: ls'))
     · unfold placeCode; rw [dif_neg h]
       simp only
       split
-      · exact q_putSlot env _ _ _
-      · exact Q.nl (q_putSlot env _ _ _) (Q.nl (q_nextColumn env hs _)
-          (q_placeCode g cap0 first cont _ false ((l0 :: ls').drop (codeCount env g cap0 first cont st isFirst (l0 :: ls').length))))
+      · exact Q.nl (q_putSlot env _ _ _) (q_noteShort env ..)
+      · exact Q.nl (Q.nl (q_putSlot env _ _ _) (q_noteShort env ..)) (Q.nl (q_nextColumn env hs _)
+          (q_placeCode pid g cap0 first cont _ false ((l0 :: ls').drop (codeCount env g cap0 first cont st isFirst (l0 :: ls').length))))
 termination_by (ls.length, rank env st)
 decreasing_by
   all_goals simp_wf
@@ -2388,7 +2394,7 @@ theorem q_place (bx : Bool) (env : Env) (hs : Hyp env) (st : St) (f : Flow) (res
     refine ⟨?_, b4.bj, o4, joinAhead_of_none _ b4.join⟩
     have := ((r1.trans r2).trans r3).trans r4
     simpa using this
-  | code g c first cont ls => simp only [place, flowNotes]; exact (q_placeCode env hs _ _ _ _ _ _ _).toS jhf
+  | code g c first cont ls => simp only [place, flowNotes]; exact (q_placeCode env hs _ _ _ _ _ _ _ _).toS jhf
   | defTerm ls =>
     simp only [place, flowNotes]
     refine Q.toS ?_ jhf

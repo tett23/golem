@@ -575,7 +575,7 @@ Haskell の位置は `modules/golem-layout/src/Golem/Layout/` からの相対パ
 | `Paginate.hs:525` `place` の `FBookPart` | `place` の `bookPart`、`runFlows` |
 | `Paginate.hs:601` `place` の `FBoxed` | `place` の `boxed`、`boxEnd` |
 | `Paginate.hs:576` `place` の `FSwitchColumns`、`:582` `FRestoreColumns` | `place` の `switchColumns`、`restoreColumns` |
-| `Paginate.hs:616` `placeCode` | `placeCode`、`codeCount`、`codeSpanOf` |
+| `Paginate.hs:616` `placeCode` | `placeCode`、`codeCount`、`codeSpanOf`、`codePartKeep`、`codeRowsKept`、`shortCodePart`、`noteShort`（[root ADR 0811](../../docs/adr/0811-keep-two-code-rows-at-breaks.md)） |
 | `Paginate.hs:642` `placeLines` | `placeLines`、`placeLinesGo`、`lineCount`、`shortParts` |
 | `Paginate.hs:562` `place` の `FWrapped` | `place` の `wrapped` |
 | `Paginate.hs:682` `placeStanza` | `placeStanza`、`placeStanzaGo`、`versesFitting`、`stanzaK0`、`stanzaK2`、`putVerses`、`shortVerse` |
@@ -1246,7 +1246,7 @@ Haskell の位置は `modules/golem-layout/src/Golem/Layout/` からの相対パ
 | `Paginate/Physical.hs:1940` `breakAt`、`:1956` `parityStart` | `breakAt`、`parityStart` |
 | `Paginate/Physical.hs:320` `headingOnly`、`:873` `keepFollowing`、`:1715` `putHeading`、`:1722` `headingNeed`、`:1731` `placeHeading` | `headingOnly`、`keepFollowing`、`keepFrom`、`keepVirtual`、`keepWanted`、`putHeading`、`headingEnv`、`headingNeed`、`tallAt`、`placeHeading` |
 | `Paginate/Physical.hs:549` `placeStanza`、`:915` `placeStanzaWithNext` | `placeStanza`、`wholeVerses`、`stanzaShort`、`placeStanzaWithNext`、`stanzaBack` |
-| `Paginate/Physical.hs:1741` `placeCode` | `placeCode`、`codeExtent`、`codeMinimum`、`codeFit`、`codeFitting`、`codeCount`、`seek` |
+| `Paginate/Physical.hs:1741` `placeCode` | `placeCode`、`codeExtent`、`codeMinimum`、`codeFit`、`codeFitting`、`codeCount`、`codePartKeep`、`codeRowsKept`、`shortCodePart`、`noteShort`、`seek` |
 | `Paginate/Physical.hs:1771` `tableNeed`、`:1778` `checkTableNotes`、`:1784` `tableReady`、`:1792` `placeTable` | `tableNeed`、`checkTableNotes`、`tableFits`、`tableAt`、`seek`、`tableCheck`、`tableFirstPart`、`placeTableFrom`、`tableCaption`、`placeTable` |
 | `Paginate/Physical.hs:1903` `placeTableLinesReserved`、`:1913` `placeTableRows` | `putReserved`、`putRepeated`、`repeatedOf`、`tableRowsGo`、`tableTail`、`tableText` |
 | `Paginate/Physical.hs:154` `retainPhysicalPart`、`:940` `placeFlow` の `FBookPart`、`Paginate/BookParts.hs:83` `slotIds` | `Flow.bookPart`、`PartUnit`、`retain`、`retainTry`、`settle`、`figureOk`、`partFits`、`minKey`、`lexMin`、`slotIds`、`unitKey`、`emptyUnit`、`nextUnit`、`advanceUnit`、`Env.retention` |
