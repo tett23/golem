@@ -1057,7 +1057,25 @@ golem-lsp のライブラリは、golem-pdf を除くこれらに届かず、gol
 
 golem-emet は関数を書く言語 Emet（`.emet`）の読み込み、型の検査、評価、整形を持ち、数の演算を golem-eval と共有する（[docs/adr/0160](adr/0160-emet-function-language-core.md)、仕様は [golem-emet の仕様書](golem-emet/specifications.md)）。
 また、golem-emet は `tett23/emet` の静的ライブラリを `Golem.Emet.Embed` として包み、`golem` パッケージの prelude（`golem::types`、`golem::inline`、`golem::block`、`golem::layout`、`golem::pdf`、`golem::file`、`golem::setting`、`golem::prelude`）と `allowed_effects` の制限（`GolemSetting` などのホストエフェクトのみを許可）、ならびに `@inline`、`@block`、`@filter`、戻り値型による公開種別判定（`resolveExportKind`）、および名前付き引数と `@default` 既定値解決（`callEntryNamed`）を提供する（[root ADR 0659](adr/0659-embed-tett23-emet.md)、[root ADR 0730](adr/0730-update-emet-pin-and-embed-export-conventions.md)）。
-さらに、`golem migrate` は `.emet` ファイルも対象とし、規則 `emet-tett23-0731` により `pub inline`、`pub block`、`pub filter` の注釈化、既定値の `@defaults` 化、および `Golem.*` import の `golem::*` 化を行い、自動変換できない構文は `G03403` で拒否する（[root ADR 0731](adr/0731-migrate-emet-files-and-deprecate-legacy-diagnostics.md)）。
+さらに、`golem migrate` は `.emet` ファイルも対象とし、規則 `emet-tett23-0731` により、旧記法の `.emet` を同梱の Emet（`tett23/emet`）の記法に書き換える（[root ADR 0731](adr/0731-migrate-emet-files-and-deprecate-legacy-diagnostics.md)、[root ADR 0802](adr/0802-keep-migrated-emet-loadable.md)）。
+文字列、文字リテラル、コメントの中は、書き換えも検査もしない。
+書き換えるのは次のとおりである。
+
+- `pub inline`、`pub block`、`pub filter` を、`@inline`、`@block`、`@filter` の行と `pub` の行にする。引数の既定値は `@defaults(…)` に移す。
+- `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.Pdf`、`Golem.File`、`Golem.Setting` の `import Golem.X` のうち、最初の行を `import golem_host` にし、残りの行を消す。既に `import golem_host` があれば、すべて消す。行末のコメントは残す。
+- `import Golem.X` のあるファイルの、旧ライブラリの公開の型と構築子の修飾名を、今の名前にする。`Inline.Text` は `Text` に、`Layout.Item` は `DrawingItem` に、`Inline.Span` は `InlineSpan` に、`Block.PathFill` は `Fill` に、`Setting.Kanji` は `SettingKanji` に、`Pdf.Fill` は `PdfFill` になる。
+- `import Golem.X` のあるファイルの `Setting.writingMode` と `Setting.verticalNumbers` を、`(setting::writingMode ())` と `(setting::verticalNumbers ())` にする。ほかの小文字で始まる修飾名は変えない。
+
+三項演算子 `? :` は、同梱の Emet でも同じ記法なので変えない。
+次の構文は書き換えず、位置と直し方を示した `G03403` で拒否し、どのファイルも変えない。
+
+- `Varargs`、`pub fn`、`pub book`。
+- `import Golem.X` のあるファイルの、大文字で始まる修飾名のうち、旧ライブラリの公開の型でも構築子でもないもの。
+- 書き換えた後の名前と同じ名前の型か構築子の宣言。
+- `import Golem.X` のあるファイルの `import golem::x`。
+- `as` や括弧の付いた `import Golem.…` と、上の六つのほかのモジュールの `import Golem.…`。
+
+型の違い（`Nat` と `Int`、`IndexMark` の引数など）は直さず、次の `golem build` が Emet の誤りとして示す。
 旧 `Golem.Emet` 固有 diagnostic コード（`E01105`、`E02103`、`E05104`、`E05109`）は `tett23/emet` の `emet/E0xxxx` 体系へ対応づけて通常組版の切り替え後に新規送出を停止し、Haskell 実装撤去時に番号を再利用禁止のまま廃止する（境界コード `G03003`、`G03401`〜`G03403`、`E06130`〜`E06134` は Golem 境界として存続する）。
 さらに、`extensions/recipes.toml` と `extensions/recipes/` にある実用レシピの目録を `Golem.Emet.Recipes` で読み込み、ID の重複、依存の循環、領域外のパス、SHA-256 の不一致を検査した上で重複なく複製する（[root ADR 0669](adr/0669-emet-recipes.md)）。
 golem-emet は golem-doc にも依存し、意味論 IR を `.emet` のデータ型に写す（[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)）。
