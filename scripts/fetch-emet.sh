@@ -20,10 +20,10 @@
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-EMET_COMMIT=db777fda66b65eb119766f52b2ab6ef80008e5c7
-EMET_SHA=908521383b1bfb63009a07d4fac6b023cf9cd600fc8494939462fad4e751dea9
-MIMOID_COMMIT=624c92b920c21b3acbce1a47a64f9b80b14337a7
-MIMOID_SHA=753d1c310fa47b2627a4bcc8c9c05aa628f8ddde51fd1989d0aa1e4a44459313
+EMET_COMMIT=c6a731cce594e5725c4b63f4ef3b4c71f9bfb1b5
+EMET_SHA=4fb8ab7213527eca7727916e565195149dbaca8ac77b92f59a62b911e6f29138
+MIMOID_COMMIT=3707622bede5fc2c7e0ecd68bf9f892e5cc00339
+MIMOID_SHA=74e744130c35f07076076f94f3f84a3fed0e6372a9be3c8d2bef01688a0118cc
 RUST_VERSION=1.100.0
 
 native_target() {
@@ -206,6 +206,10 @@ for subcrate in "$MIMOID"/crates/* "$MIMOID"/languages/*; do
     ln -s "$subcrate" "$TMP/vendor/$(basename "$subcrate")"
   fi
 done
+# mimoid-lang-common reads ../../../tests/support from its src. Through a
+# symbolic link that is the tests of mimoid. Under MSYS ln -s copies the
+# crate, and the path then ends at $TMP/tests.
+ln -s "$MIMOID/tests" "$TMP/tests"
 mkdir -p "$SRC/.cargo"
 cat >"$SRC/.cargo/config.toml" <<EOF_CONFIG
 [source.mimoid-git]

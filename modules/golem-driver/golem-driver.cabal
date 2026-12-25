@@ -118,8 +118,10 @@ common driver-suite
     ghc-options:    -threaded "-with-rtsopts=-N" "-with-rtsopts=-N"
   else
     -- sofel and emet are two Rust archives that both define
-    -- rust_eh_personality; golem.wasm is linked the same way
-    ghc-options:    -optl-Wl,--allow-multiple-definition
+    -- rust_eh_personality; golem.wasm is linked the same way.
+    -- stack-size: the 1 MiB of wasm-ld is too small for the recursion of
+    -- the type checker of emet; 8 MiB is that of a native main thread
+    ghc-options:    -optl-Wl,--allow-multiple-definition,-z,stack-size=8388608
   -- the debug RTS, with the flag alone (root ADR 0523)
   if flag(debug-rts)
     ghc-options:    -debug
@@ -424,7 +426,7 @@ test-suite golem-driver-global-test
     , zip-archive
   default-language: GHC2021
   if arch(wasm32)
-    ghc-options:    -optl-Wl,--allow-multiple-definition
+    ghc-options:    -optl-Wl,--allow-multiple-definition,-z,stack-size=8388608
   -- golem-plugin and golem new only with the plugins, as the library
   -- (docs/adr ADR 0300): without them (cabal.project.wasm, wasm32) the
   -- tests that use them are not built
@@ -450,7 +452,7 @@ test-suite golem-driver-parallel-test
   if !arch(wasm32)
     ghc-options:    -threaded "-with-rtsopts=-N" "-with-rtsopts=-N"
   else
-    ghc-options:    -optl-Wl,--allow-multiple-definition
+    ghc-options:    -optl-Wl,--allow-multiple-definition,-z,stack-size=8388608
   -- the debug RTS, with the flag alone (root ADR 0523)
   if flag(debug-rts)
     ghc-options:    -debug
