@@ -1511,7 +1511,9 @@ PDF を組むときに出るエラーです。
   その文字を持つフォントを [code: style.toml] の [code: \[fonts\]] に書くか、文字を替えてください。
   [code: --profile prod] ではエラーになり、PDF を書きません。
   [code: style.toml] の [code: \[color\]] に [code: intent] を書いた PDF（PDF/X-4）では、[code: --profile dev] でもエラーになり、PDF を書きません。
-  [code: golem build] の PDF と [code: golem preflight] で出ます。HTML、EPUB、プレーンテキストと [code: golem check] では出ません。
+  [code: golem build] の PDF と [code: golem preflight] で出ます。
+  HTML、EPUB、Markdown では、TikZ の図の中の文字にだけ出ます。
+  プレーンテキストと [code: golem check] では出ません。
   [code: golem preflight] では、同じ文字が G09002 でも出ます。
 = [strong: G08103 [code: フォント … に OpenType の機能 … がありません]]（[code: --profile dev] では警告）
   [code: features] で使う機能を、その文字を組むフォントが持っていません。PDF の字形は変わりません。

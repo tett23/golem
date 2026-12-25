@@ -10,6 +10,7 @@ module Golem.Preflight
     pageChecks,
     MissingGlyph (..),
     missingGlyphs,
+    missingInPictures,
     OverfullLine (..),
     overfullLine,
     pagesPhrase,
@@ -196,15 +197,30 @@ data MissingGlyph = MissingGlyph
 -- | The characters of a view drawn as glyph 0, per character and font.
 missingGlyphs :: View -> [MissingGlyph]
 missingGlyphs v =
-  [ MissingGlyph (gvLineSpan g) msg [("code-point", FactText cp), ("font", FactText (gvFont g)), pagesFact ps, ("count", FactInt (toInteger (length gs)))]
-  | ((t, font), ps, gs@(g : _)) <- groups [((gvText gl, gvFont gl), pvIndex p, gl) | p <- vwPages v, gl <- pvGlyphs p, gvGlyph gl == 0],
-    let c = maybe ' ' fst (T.uncons t)
-        cp = codePointText c
-        shown = if isControl c || isMark c then "" else "「" <> T.singleton c <> "」"
-        msg = "フォントにグリフのない文字です: " <> cp <> shown <> "（" <> font <> "、" <> pagesPhrase ps <> "）"
+  [ missingGlyph (gvLineSpan g) t font (pagesPhrase ps) [pagesFact ps] (length gs)
+  | ((t, font), ps, gs@(g : _)) <- groups [((gvText gl, gvFont gl), pvIndex p, gl) | p <- vwPages v, gl <- pvGlyphs p, gvGlyph gl == 0]
   ]
+
+{- | The characters of the pictures of HTML and EPUB drawn as glyph 0, from
+where each is, its text and the file of its font, per character and font
+(root ADR 0804).
+-}
+missingInPictures :: [(SrcSpan, Text, FilePath)] -> [MissingGlyph]
+missingInPictures found =
+  [ missingGlyph place t (T.pack font) "HTML と EPUB の図" [] (length places)
+  | ((t, font), _, places@(place : _)) <- groups [((t, font), 0, place) | (place, t, font) <- found]
+  ]
+
+-- | One character without a glyph: where the first is, its text and font, where it is drawn in words and in facts, and how many there are.
+missingGlyph :: SrcSpan -> Text -> Text -> Text -> [(Text, Fact)] -> Int -> MissingGlyph
+missingGlyph sp t font place facts count =
+  MissingGlyph sp msg ([("code-point", FactText cp), ("font", FactText font)] <> facts <> [("count", FactInt (toInteger count))])
   where
-    isMark c = generalCategory c `elem` [NonSpacingMark, SpacingCombiningMark, EnclosingMark]
+    c = maybe ' ' fst (T.uncons t)
+    cp = codePointText c
+    shown = if isControl c || isMark c then "" else "「" <> T.singleton c <> "」"
+    msg = "フォントにグリフのない文字です: " <> cp <> shown <> "（" <> font <> "、" <> place <> "）"
+    isMark x = generalCategory x `elem` [NonSpacingMark, SpacingCombiningMark, EnclosingMark]
 
 -- | G09002: glyph 0 (.notdef), per character and font.
 glyphMissing :: Rules -> View -> [Diagnostic]

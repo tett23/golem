@@ -207,10 +207,13 @@ bookHasTikz book = or [any hasTikz (docBlocks d) || not (null (documentPictures 
       QuoteBlock held -> any hasTikz held
       _ -> False
 
--- | Compile TikZ figures in a Book to SVG assets for HTML/EPUB (root ADR 0642, 0701).
-tikzWebBook :: FontProvider -> PdfInput -> IO (Either [Diagnostic] Book)
+{- | Compile TikZ figures in a Book to SVG assets for HTML/EPUB (root ADR
+0642, 0701), with the characters drawn as glyph 0: where each is, its text
+and the file of its font (root ADR 0804).
+-}
+tikzWebBook :: FontProvider -> PdfInput -> IO (Either [Diagnostic] (Book, [(SrcSpan, Text, FilePath)]))
 tikzWebBook provider inp
-  | not (bookHasTikz book) = pure (Right book)
+  | not (bookHasTikz book) = pure (Right (book, []))
   | otherwise = case pageGeometry (piStyleFile inp) False (piStyle inp) of
       Left ds -> pure (Left ds)
       Right geom -> do
@@ -220,25 +223,33 @@ tikzWebBook provider inp
           (drawn, tfMap) <- tikzBook fonts (piStyle inp) (pgFontSize geom) book
           let existingUsed = Set.fromList (Map.keys (bookImages book))
               (st', results) = mapAccumL (rewriteDoc fonts (pgFontSize geom) tfMap) (existingUsed, Map.empty) (bookDocs drawn)
-              (docs', svgsList, svgErrsList) = unzip3 results
+              (docs', svgsList, foundList) = unzip3 results
               svgs = Map.unions svgsList
-              svgErrs = concat svgErrsList
+              (svgErrs, missing) = partitionEithers (concat foundList)
               (_, lineSvgs) = mapAccumL (lineImage fonts geom) st' [(key, turned, tf) | (key, tf) <- Map.toList tfMap, not (isTikzSource key), turned <- False : [True | pgVertical geom]]
               (lineErrs, lineImages) = partitionEithers lineSvgs
               paths = Map.fromList [((key, turned), path) | (key, turned, path, _) <- lineImages]
+              lineMissing = concat [missingOf fonts (pgFontSize geom) (pictureSpan key) tf | (key, tf) <- Map.toList tfMap, not (isTikzSource key)]
               withImage key p = p {lpImage = Map.lookup (key, False) paths, lpTurned = Map.lookup (key, True) paths}
           case svgErrs <> lineErrs of
             d : _ -> Left [d]
             [] ->
               Right
-                drawn
-                  { bookDocs = docs',
-                    bookImages = Map.unions [bookImages book, svgs, Map.fromList [(path, bytes) | (_, _, path, bytes) <- lineImages]],
-                    bookLinePictures = Map.mapWithKey withImage (bookLinePictures drawn)
-                  }
+                ( drawn
+                    { bookDocs = docs',
+                      bookImages = Map.unions [bookImages book, svgs, Map.fromList [(path, bytes) | (_, _, path, bytes) <- lineImages]],
+                      bookLinePictures = Map.mapWithKey withImage (bookLinePictures drawn)
+                    },
+                  missing <> lineMissing
+                )
   where
     book = piBook inp
     style = piStyle inp
+    missingOf fonts fontSize at tf =
+      [ (at, t, fst (lfFaceFile fonts (ix `div` 2)))
+      | (P.FontRef ix, 0, t, _) <- snd (tikzFigureMarks fonts style False fontSize (Rect 0 0 (ptToSp (tfWidth tf)) (ptToSp (tfHeight tf))) tf)
+      ]
+    ptToSp pt = Sp (round (pt * 65536))
     -- a picture in a line, also turned as a whole in a vertical book (root ADR 0786); its words are on its element
     lineImage fonts geom st (key, turned, tf) = case tikzFigureSvg fonts style (pgFontSize geom) turned "" tf of
       Left why -> (st, Left (diagnostic "G08810" Error (pictureSpan key) why))
@@ -257,10 +268,10 @@ tikzWebBook provider inp
         | isTikzSource src,
           Just tf <- Map.lookup src tfMap ->
             case tikzFigureSvg fonts style fontSize False (figAlt fig) tf of
-              Left why -> (st, (b, Map.empty, [diagnostic "G08810" Error sp why]))
+              Left why -> (st, (b, Map.empty, [Left (diagnostic "G08810" Error sp why)]))
               Right bytes ->
                 let (path, _, nextSt) = allocSvgPath st bytes
-                 in (nextSt, (Block sp lbl lang (FigureBlock fig {figSource = FigureFile path}), Map.singleton path bytes, []))
+                 in (nextSt, (Block sp lbl lang (FigureBlock fig {figSource = FigureFile path}), Map.singleton path bytes, map Right (missingOf fonts fontSize sp tf)))
       BulletList items ->
         let (st', items') = mapAccumL (\s i -> let (s1, (bs1, m1, e1)) = rewriteBlocks fonts fontSize tfMap s (itemBlocks i) in (s1, (i {itemBlocks = bs1}, m1, e1))) st items
          in (st', (Block sp lbl lang (BulletList [i | (i, _, _) <- items']), Map.unions [m | (_, m, _) <- items'], concat [e | (_, _, e) <- items']))

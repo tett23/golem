@@ -11,7 +11,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
 import Golem.Preflight.View (PageView (..), View (..))
-import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Fact (..), Severity (..), SrcSpan (..))
+import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Fact (..), Profile (..), Severity (..), SrcSpan (..))
 import PdfSpec (fontResources)
 import Support
 import System.Directory (copyFile, createDirectoryIfMissing, doesFileExist, listDirectory)
@@ -272,8 +272,23 @@ tikzTests =
                   c <- "あいうえおわり50%{x}",
                   ("<" <> BC.pack (printf "%04X" (dGlyph d)) <> "> <" <> hex c <> ">") `BS.isInfixOf` BC.map toUpper cmap
                 ]
-          concatMap charOf (drawnGlyphs drawing) @?= "あいうえ50%{x}おわり"
+          concatMap charOf (drawnGlyphs drawing) @?= "あいうえ50%{x}おわり",
+      testGroup
+        "root ADR 0804 I9: a character of a picture without a glyph is one G08100 for HTML and EPUB"
+        [ testCase (show targets) $
+            withTikzBook [] (T.unlines ["# 図", "", "本文の⁻は読書環境が描く。", ""] <> picture "\\node {a⁻⁻ $\\text{b₍}$}; \\node at (1,0) {⁻};" <> "\n行の中の [math alt=\"図\": \\tikz \\node {⁻};] も。\n") $ \dir -> do
+              r <- build (defaultOptions dir) {optTargets = Just targets, optFonts = realProvider}
+              [(diagSeverity d, f, n) | d <- missing r, ("code-point", FactText f) <- diagFacts d, ("count", FactInt n) <- diagFacts d] @?= [(Warning, "U+207B", 4), (Warning, "U+208D", 1)]
+              written <- mapM (doesFileExist . (dir </>)) [out | (t, out) <- [(TargetHtml, "build/html/index.html"), (TargetMarkdown, "build/markdown/ch01.md")], t `elem` targets]
+              assertBool "written in dev" (and written)
+              p <- build (defaultOptions dir) {optTargets = Just targets, optFonts = realProvider, optProfile = Prod}
+              map diagSeverity (missing p) @?= [Error, Error]
+              brWritten p @?= []
+        | targets <- [[TargetHtml], [TargetEpub], [TargetHtml, TargetEpub], [TargetMarkdown]]
+        ]
     ]
+  where
+    missing r = [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08100"]
 
 -- | The page contents without the lines of ActualText, which holds the TeX of a formula.
 drawingLines :: [BS.ByteString] -> [[BS.ByteString]]
