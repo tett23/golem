@@ -1,0 +1,74 @@
+-- Electron clouds of the hydrogen atom, computed from the wave functions.
+-- Each picture is a slice through the nucleus. The slice is cut into cells;
+-- a cell gets dots in proportion to the squared wave function at its centre,
+-- and the dots are scattered inside the cell by a pseudo-random generator.
+import golem::layout::*
+import golem::types::*
+import "./fixed.emet"
+import "./art.emet"
+
+-- cloud orbital half dots: the orbital, the half width of the slice in
+-- Bohr radii, and the number of dots to aim for.
+@block
+pub cloud :: String -> Int -> Int -> Drawing
+cloud orbital half dots =
+  Drawing 200 200 "原子核を通る断面で、電子が見つかる確率の高い所ほど点を密に打った図。" (cloudItems orbital half dots)
+
+cloudItems :: String -> Int -> Int -> List DrawingItem
+cloudItems orbital half dots =
+  scatter dots (cells orbital half) ++ [disc (:"paper") 100 100 2.2, disc (:"ink") 100 100 1.4]
+
+side :: Int
+side = 50
+
+cells :: String -> Int -> List (Int, Int, Int)
+cells orbital half = List.concatMap (row orbital half) (List.range 0 (side - 1))
+
+row :: String -> Int -> Int -> List (Int, Int, Int)
+row orbital half j = List.map (cell orbital half j) (List.range 0 (side - 1))
+
+cell :: String -> Int -> Int -> Int -> (Int, Int, Int)
+cell orbital half j i = (i, j, density orbital (centre half i) (0 - centre half j))
+
+-- The coordinate of the centre of cell i, in Bohr radii.
+centre :: Int -> Int -> Int
+centre half i = div ((2 * i + 1 - side) * half * one) side
+
+density :: String -> Int -> Int -> Int
+density orbital x z = amplitude orbital x z (sqrtF (mul x x + mul z z))
+
+amplitude :: String -> Int -> Int -> Int -> Int
+amplitude orbital x z r = case orbital of {
+  "1s" -> expNeg (2 * r)
+  "2s" -> mul (sq (2 * one - r)) (expNeg r)
+  "2p" -> mul (mul z z) (expNeg r)
+  "3s" -> mul (sq (27 * one - 18 * r + 2 * mul r r)) (expNeg (div (2 * r) 3))
+  "3p" -> mul (mul (mul z z) (sq (6 * one - r))) (expNeg (div (2 * r) 3))
+  "3d" -> mul (sq (2 * mul z z - mul x x)) (expNeg (div (2 * r) 3))
+  "3dxz" -> mul (sq (mul x z)) (expNeg (div (2 * r) 3))
+  _ -> 0
+}
+
+sq :: Int -> Int
+sq a = mul a a
+
+scatter :: Int -> List (Int, Int, Int) -> List DrawingItem
+scatter dots cs = walk dots (List.foldl' addWeight 0 cs) cs 20261225 0
+
+addWeight :: Int -> (Int, Int, Int) -> Int
+addWeight acc (_, _, w) = acc + w
+
+-- Carry the rounding error from cell to cell, so the total comes out right.
+walk :: Int -> Int -> List (Int, Int, Int) -> Int -> Int -> List DrawingItem
+walk _ _ [] _ _ = []
+walk dots total ((i, j, w) : rest) seed carry =
+  spots (div (carry + w * dots) total) i j seed (walk dots total rest (next (seed + i + 97 * j)) (mod (carry + w * dots) total))
+
+spots :: Int -> Int -> Int -> Int -> List DrawingItem -> List DrawingItem
+spots n i j seed rest = case n <= 0 of {
+  True -> rest
+  False -> spot i j (next seed) (next (next seed)) : spots (n - 1) i j (next (next (next seed))) rest
+}
+
+spot :: Int -> Int -> Int -> Int -> DrawingItem
+spot i j a b = speck (:"ai") ((i * 1000 + below 1000 a) * 200 / (1000 * side)) ((j * 1000 + below 1000 b) * 200 / (1000 * side)) 0.5

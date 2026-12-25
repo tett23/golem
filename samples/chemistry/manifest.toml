@@ -1,0 +1,32 @@
+bibliography = ["references.json"]
+
+[[chapters]]
+file = "chapters/01.gm"
+master = "body"
+page-numbering = { style = "arabic", start = 1 }
+
+[[chapters]]
+file = "chapters/99.gm"
+master = "body"
+
+[metadata]
+id = "urn:uuid:5b7f6c1e-2a49-4d0b-8f13-9c6e2d7a4b80"
+title = "安定から考える化学入門"
+title-reading = "あんていからかんがえるかがくにゅうもん"
+language = "ja"
+date = 2026-12-25
+publisher = "Golem samples"
+
+[[metadata.creators]]
+name = "Golem samples"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]
+
+[[filters]]
+function = "functions/formula.emet"
+filter = "formula"
+files = ["chapters/01.gm"]
