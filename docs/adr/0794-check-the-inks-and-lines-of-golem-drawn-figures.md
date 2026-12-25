@@ -1,6 +1,6 @@
 # ADR 0794: 入稿前の検査で、Emet の図版の中の色と線を調べる
 
-Status: accepted
+Status: superseded [{"part":"調べる色と線 の ラベルの色","by":["docs/adr/0808-place-labels-in-emet-drawings.md"],"kind":"supplement"}]
 
 ## 文脈
 

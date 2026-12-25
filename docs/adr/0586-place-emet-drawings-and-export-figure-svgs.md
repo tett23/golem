@@ -1,6 +1,6 @@
 # ADR 0586: Emet の図版を @figure で配置し、図版ごとに SVG に書き出す
 
-Status: accepted
+Status: superseded [{"part":"ラベルを持つ図版の SVG","by":["docs/adr/0808-place-labels-in-emet-drawings.md"],"kind":"supplement"}]
 
 ## 文脈
 
