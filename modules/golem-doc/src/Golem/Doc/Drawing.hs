@@ -23,8 +23,10 @@ module Golem.Doc.Drawing
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 
 type DeclaredDrawing = Drawing Text Text
 
@@ -41,7 +43,8 @@ data Paint = Paint
   { paintProcess :: !ProcessColor,
     paintPrint :: !(Maybe PrintInks)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The plates of a swatch in the order of their names, each with its
 alternate colour and its tint, both from 0 to 65535, and the overprint of
@@ -54,7 +57,8 @@ data PrintInks = PrintInks
     piOverprintFill :: !Bool,
     piOverprintMode :: !Int
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A process colour without overprint.
 processPaint :: ProcessColor -> Paint
@@ -63,7 +67,8 @@ processPaint c = Paint c Nothing
 data Drawing color gradient
   = Drawing !Rational !Rational !Text ![Item color gradient]
   | PdfProgram !Rational !Rational !Text ![PdfOp color gradient]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 drawingSize :: Drawing color gradient -> (Rational, Rational)
 drawingSize = \case
@@ -102,36 +107,43 @@ data PdfOp color gradient
   | PdfStrokeColorSpace !Text
   | PdfStrokeColor !color
   | PdfShading !gradient
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Item color gradient
   = Path !(Maybe (Fill color gradient)) !(Maybe (Stroke color)) ![Segment]
   | Group !Transform ![Item color gradient]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Fill color gradient = SolidFill !color | GradientFill !gradient
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Stroke color = Stroke !color !Rational
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Segment
   = MoveTo !(Rational, Rational)
   | LineTo !(Rational, Rational)
   | CurveTo !(Rational, Rational) !(Rational, Rational) !(Rational, Rational)
   | ClosePath
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Transform
   = Matrix !Rational !Rational !Rational !Rational !Rational !Rational
   | Rotate !Rational !Rational !Rational
   | Translate !Rational !Rational
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Shading
   = Axial !(Rational, Rational) !(Rational, Rational) ![(Rational, Paint)]
   | Concentric !(Rational, Rational) !Rational ![(Rational, Paint)]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The reference to a native drawing placed by an explicit @figure.
 The drawing table also holds drawings produced by standalone block calls.

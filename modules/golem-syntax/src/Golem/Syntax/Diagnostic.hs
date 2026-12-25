@@ -27,12 +27,14 @@ module Golem.Syntax.Diagnostic
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Char (isDigit)
 import Data.List (sortOn)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Syntax.Span
 
 {- | A notice is below a warning (golem-syntax ADR 0002): something the
@@ -42,7 +44,8 @@ author need not know, given with --verbose only. Neither changes the exit
 code, and only notices and infos can be silenced.
 -}
 data Severity = Error | Warning | Notice | Info
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | @G@ followed by five digits (docs/adr 0061). The upper two digits name
 the source (01 syntax, 02 eval, 03 project, 04 document, 05 lint, 06 plugin,
@@ -56,20 +59,23 @@ the exhaustiveness of patterns, 04 the limits of evaluation and cycles; the
 numbers in a stage start at 100.
 -}
 newtype DiagnosticCode = DiagnosticCode Text
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 data Fix = Fix
   { fixTitle :: !Text,
     fixEdits :: ![(SrcSpan, Text)]
   }
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | A value a machine reads from a diagnostic (golem-cli ADR 0006): a page
 number, a measured value, a path, whether --force-print passed the error
 (root ADR 0798).
 -}
 data Fact = FactInt !Integer | FactText !Text | FactInts ![Integer] | FactTexts ![Text] | FactBool !Bool
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 data Diagnostic = Diagnostic
   { diagCode :: !DiagnosticCode,
@@ -81,7 +87,8 @@ data Diagnostic = Diagnostic
     -- | facts for machines (golem-cli ADR 0006); none is not written to JSON
     diagFacts :: ![(Text, Fact)]
   }
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 data Profile = Dev | Prod
   deriving stock (Eq, Ord, Show)

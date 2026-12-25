@@ -30,20 +30,24 @@ module Golem.Parser.AST
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 import Golem.Syntax.Diagnostic (Diagnostic)
 import Golem.Syntax.Span
 import Numeric.Natural (Natural)
 
 data File = File {fileId :: !FileId, fileBlocks :: ![Located Block]}
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Located a = Located {locSpan :: !SrcSpan, locValue :: !a}
-  deriving stock (Eq, Show, Functor)
+  deriving stock (Eq, Show, Functor, Generic)
+  deriving anyclass (NFData)
 
 type Name = Text
 
@@ -67,7 +71,8 @@ data Block
   | -- | the paragraphs of a fence of prose (root ADR 0696)
     ProseFence [Located Block]
   | ErrorBlock
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The first block of an item is the paragraph on the marker line.
 type ListItem = [Located Block]
@@ -76,10 +81,12 @@ data DefGroup = DefGroup
   { dgTerms :: [[Located Inline]],
     dgDefs :: [[Located Block]]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Alignment = AlignDefault | AlignLeft | AlignCenter | AlignRight
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Inline
   = Text Text
@@ -96,14 +103,16 @@ data Inline
   | -- | a picture of TikZ in the text, [math alt="…": …]: its alternate text, the lines of its body and its options (root ADR 0786)
     TikzInline (Maybe Text) [Located Text] (Maybe (Located Text))
   | ErrorInline
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data Argument
   = Positional ArgValue
   | Keyword (Located Name) ArgValue
   | SplatPositional (Located Expr)
   | SplatKeyword (Located Expr)
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data ArgValue
   = Word Text
@@ -118,7 +127,8 @@ data ArgValue
     what is wrong in them. A value without markup stays as it is written.
     -}
     ProseArg ArgValue [Located Inline] [Diagnostic]
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | An argument with the value of a 'ProseArg' as it is written.
 writtenArgument :: Argument -> Argument
@@ -194,7 +204,8 @@ data Expr
   | -- | the closed range a...b, both ends included (docs/adr ADR 0113)
     ERange (Located Expr) (Located Expr)
   | EError
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The span of the name of a keyword argument of a call (root ADR 0618):
 from the start of the keyword argument, as long as the name in UTF-8. The
@@ -204,10 +215,12 @@ keywordNameSpan :: Located (Name, Located Expr) -> SrcSpan
 keywordNameSpan (Located sp (name, _)) = mkSpan (spanFile sp) (spanStart sp) (spanStart sp + BS.length (TE.encodeUtf8 name))
 
 data UnaryOp = Negate
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data BinaryOp = Add | Sub | Mul | Div | Mod | Pow | OpEq | OpNe | OpLt | OpLe | OpGt | OpGe
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Escaped characters as text, joined with the text around them
 (golem-parser ADR 0010). Only the top level of the inlines: the slots of

@@ -95,7 +95,7 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 
 data Command
   = New FilePath Language Bool Bool
-  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath) [FilePath] Bool (Set ForceCode)
+  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath) ([FilePath], [()]) Bool (Set ForceCode)
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
@@ -307,7 +307,7 @@ commands =
     ( commandGroup "コマンド:"
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
-        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> switch (long "no-output" <> help "成果物を書かずに diagnostics だけを出す（--snapshot-stdin と使う）") <*> publicationOpt <*> galleyOpts <*> many (strOption (long "timings" <> metavar "FILE" <> help "ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く")) <*> switch (long "list-targets" <> help "ビルドせずに、--target に書ける固定の名前の一覧を表示する（--format のほかのオプションは使わない）") <*> forcePrintOpt "紙面に影響しないエラーを通し、build/pdf-forced に PDF を書く（G07107、G07120、G08134。複数指定可）") "出力を build/ に書く"
+        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> switch (long "no-output" <> help "成果物を書かずに diagnostics だけを出す（--snapshot-stdin と使う）") <*> publicationOpt <*> galleyOpts <*> ((,) <$> many (strOption (long "timings" <> metavar "FILE" <> help "ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く")) <*> many (flag' () (long "timings-detail" <> help "評価と組版の段ごとの時間と CPU 時間も --timings の JSON に書く（ビルドは遅くなる）"))) <*> switch (long "list-targets" <> help "ビルドせずに、--target に書ける固定の名前の一覧を表示する（--format のほかのオプションは使わない）") <*> forcePrintOpt "紙面に影響しないエラーを通し、build/pdf-forced に PDF を書く（G07107、G07120、G08134。複数指定可）") "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
         <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt <*> forcePrintOpt "build の --force-print と同じエラーを通して検査する") "入稿の前に PDF を検査する"
@@ -538,12 +538,12 @@ run = \case
     | Just why <- snapshotRefusal snapshot noOutput sourceMap approved stage ktav -> refuseOptions ("golem build: " <> why)
     | snapshot, Just _ <- publication -> refuseOptions "golem build: --snapshot-stdin は --publication と使えません"
     | otherwise ->
-        validateTimingsPath timingsArgs >>= \case
+        validateTimings timingsArgs >>= \case
           Left why -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
-          Right timingsPath
-            | snapshot -> buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap noOutput
+          Right timings
+            | snapshot -> buildSnapshot profile timings tgs marks quiet verbose fmt sourceMap noOutput
             | approved /= isJust stage -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
-            | otherwise -> withTimings profile timingsPath $ \obs -> do
+            | otherwise -> withTimings profile timings $ \obs -> do
                 unless (Set.null forced) (discardForcedPrint ".")
                 let (isGalley, shown, file) = galley
                     base =
@@ -1003,6 +1003,13 @@ fact revision. With prod, or with targets other than --target pdf alone,
 it is refused: 2; a snapshot that cannot be read is 1.
 -}
 
+-- | The path of @--timings FILE@ and whether @--timings-detail@ goes with it, checked before the build starts (root ADR 0801).
+validateTimings :: ([FilePath], [()]) -> IO (Either T.Text (Maybe (FilePath, TimingsDetail)))
+validateTimings (paths, details) = case (paths, details) of
+  (_, _ : _ : _) -> pure (Left "--timings-detail は一度だけ指定できます")
+  ([], [_]) -> pure (Left "--timings-detail は --timings FILE と使います")
+  (_, detail) -> fmap (fmap (,if null detail then PhasesOnly else WithStages)) <$> validateTimingsPath paths
+
 -- | Validate the path of @--timings FILE@ before the build starts (root ADR 0683).
 validateTimingsPath :: [FilePath] -> IO (Either T.Text (Maybe FilePath))
 validateTimingsPath = \case
@@ -1029,10 +1036,10 @@ validateTimingsPath = \case
               else pure (Right (Just absPath))
 
 -- | Run a build action with optional timings profiling and publish the report exclusively (root ADR 0683).
-withTimings :: Profile -> Maybe FilePath -> (Maybe TimingsObserver -> IO ExitCode) -> IO ExitCode
+withTimings :: Profile -> Maybe (FilePath, TimingsDetail) -> (Maybe TimingsObserver -> IO ExitCode) -> IO ExitCode
 withTimings _ Nothing k = k Nothing
-withTimings profile (Just outPath) k = do
-  session <- startTimingsSession realTimingsClock
+withTimings profile (Just (outPath, detail)) k = do
+  session <- startTimingsSession detail realTimingsClock
   exitCode <- k (Just (observerOfSession session))
   let resultTag = if exitCode == ExitSuccess then ResultOk else ResultError
       profileName = case profile of Dev -> "dev"; Prod -> "prod"
@@ -1054,14 +1061,14 @@ unsaved files; with --no-output its diagnostics alone (root ADR 0776). A
 book that asks for the check by ktav gets no PDF of a trial, which nothing
 checks.
 -}
-buildSnapshot :: Profile -> Maybe FilePath -> [Target] -> CropMarks -> Bool -> Bool -> Format -> Bool -> Bool -> IO ExitCode
-buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap noOutput
+buildSnapshot :: Profile -> Maybe (FilePath, TimingsDetail) -> [Target] -> CropMarks -> Bool -> Bool -> Format -> Bool -> Bool -> IO ExitCode
+buildSnapshot profile timings tgs marks quiet verbose fmt sourceMap noOutput
   | profile /= Dev = refuse 2 "--snapshot-stdin は --profile prod と使えません"
   | tgs /= [TargetPdf] = refuse 2 "--snapshot-stdin は --target pdf と使います"
   | otherwise =
       BS.getContents >>= \bytes -> case parseSnapshot bytes of
         Left why -> refuse 1 why
-        Right snap -> withTimings profile timingsPath $ \obs -> do
+        Right snap -> withTimings profile timings $ \obs -> do
           let base = buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose
               files = snapshotFiles snap (optFiles base)
               -- what it writes is not of the saved manuscripts, so it is not kept (root ADR 0800)

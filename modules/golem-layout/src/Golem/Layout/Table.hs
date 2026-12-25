@@ -16,8 +16,10 @@ module Golem.Layout.Table
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.List (elemIndex, sortOn)
 import Data.Maybe (catMaybes, isJust, listToMaybe)
+import GHC.Generics (Generic)
 import Golem.Doc.IR (Alignment (..), CellSpan (..), ColumnWidth (..))
 import Golem.Layout.KnuthPlass
 
@@ -68,7 +70,8 @@ data TableError
   | ColumnTooNarrow !Int !Sp !Sp
   | -- | a region of joined cells wider than its columns, none of them auto: the body row of its first cell, from 0, Nothing for the header row (root ADR 0637), and its column, from 0 (G07163, root ADR 0636)
     RegionTooNarrow !(Maybe Int) !Int
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Column widths from the width available and each column's (minimum,
 natural) width (golem-driver ADR 0037): natural widths when they fit;
@@ -146,7 +149,8 @@ data SetCell = SetCell
     -- | the alignment of each line beyond 'scOffset' (justified lines need none)
     scShifts :: ![Sp]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data SetTable = SetTable
   { stWidths :: ![Sp],
@@ -160,7 +164,8 @@ data SetTable = SetTable
     -- | the spans of the cells, the header row first when there is one (root ADR 0636); [] when no cell is joined
     stSpans :: ![[CellSpan]]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | Lays out a table: the line breaking parameters, the measure, the gap
 between columns (one character of the cells), the specified widths of

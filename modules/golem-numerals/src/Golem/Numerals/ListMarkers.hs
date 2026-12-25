@@ -16,11 +16,13 @@ module Golem.Numerals.ListMarkers
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Bifunctor (first)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NE
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Numerals.Format
 import Golem.Numerals.Notation
 
@@ -30,7 +32,8 @@ others a notation of the table (docs/adr/0177).
 data ListNumberStyle
   = NsBook
   | NsNotation !Notation
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A number format: the text before the number, its notation and the text after it.
 data NumberFormat = NumberFormat
@@ -38,7 +41,8 @@ data NumberFormat = NumberFormat
     nfStyle :: !ListNumberStyle,
     nfSuffix :: !Text
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The samples of the notations in braces (golem-driver ADR 0013), read
 until they are retired (G03115, docs/adr/0177).

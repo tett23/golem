@@ -7,10 +7,13 @@ module Golem.Project.Position
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Text (Text)
+import GHC.Generics (Generic)
 
 data Position = PositionNormal | PositionSuperscript | PositionSubscript
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+  deriving stock (Eq, Ord, Show, Enum, Bounded, Generic)
+  deriving anyclass (NFData)
 
 -- | The values of position in style.toml, in the order of 'Position'.
 positionValues :: [(Text, Position)]
