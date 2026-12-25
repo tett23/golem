@@ -7121,7 +7121,7 @@ HTML と EPUB は CFF2 のフォントを事前変換せず、ファイルをそ
 ### フォントにない字
 
 PDF をターゲットに含む `golem build` は、シェイピングの結果のグリフ番号が 0（.notdef）になった字を G08100 で報告する（[docs/adr/0081](adr/0081-missing-glyphs-warn-in-build.md)）。
-対象は、原稿の文字、番号の文字列、柱、ノンブル、目次と索引の文字列、ルビ、圏点、数式の字、TikZ の図の中の字のすべてである。
+対象は、原稿の文字、番号の文字列、柱、ノンブル、目次と索引の文字列、ルビ、圏点、数式の字、TikZ の図の中の字、[Emet の図版のラベル](#図版のラベル) の字のすべてである。
 G08100 は符号位置とフォントのファイルの組ごとに一つにまとめ、その字を含む行のブロックの位置に出す。
 メッセージと事実（`code-point`、`font`、`pdf-pages`、`count`）は、プリフライトの G09002 と同じである。
 
@@ -15426,6 +15426,7 @@ HTML と EPUB は、画像を `images/golem-plugin/<SHA-256>.<拡張子>` に書
 塗りは `Layout.SolidFill (:ink)` でスウォッチ、`Layout.GradientFill (:dusk)` でグラデーションを参照する。
 線は `Layout.Stroke (:ink) 1` のようにスウォッチの `Symbol` と幅を指定する。
 `Layout.Group` は描画項目の列に変換を適用する。
+`Label` は字を置く（「[図版のラベル](#図版のラベル)」）。
 `Layout.Rotate` の角度は時計回りを正とする度数で指定する。
 パスのグラデーションは呼び出し元の原稿の定義を先に引き、次に `style.toml` の定義を引く。
 
@@ -15451,6 +15452,61 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 
 意味論 IR のパスでは、`Block.PathPainted` にパスデータ、単位、横の基準、任意の線のスタイル、`Block.GradientFill` を渡せる。
 `@path` と同じ規則で検査し、未知のグラデーションや開いた部分パスは呼び出し位置の G02326 とする。
+
+#### 図版のラベル
+
+描画項目の `Label` は、図版の中に字を置く（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
+Emet の関数はフォントを読まないので、点とそろえ方を書き、字の幅は Golem が測る。
+
+```haskell
+pub data DrawingItem = Path … | Group … | Label LabelStyle Rat Rat (List LabelPart)
+pub data LabelStyle = LabelStyle { pub font :: Maybe Symbol, pub size :: Rat, pub fill :: Symbol, pub anchor :: LabelAnchor }
+pub data LabelAnchor = AnchorStart | AnchorMiddle | AnchorEnd
+pub data LabelPart = LabelText String | LabelMath String
+```
+
+| 値 | 意味 |
+| --- | --- |
+| `font` | `style.toml` の `[fonts.<役割>]` の役割の名前。`Nothing` は本文の役割 |
+| `size` | 字の大きさ。図版の座標と同じポイント |
+| `fill` | 字と数式の罫の色のスウォッチ |
+| `anchor` | 二つの `Rat` が示す点に、ラベルの左端（`AnchorStart`）、中央（`AnchorMiddle`）、右端（`AnchorEnd`）のどれを合わせるか |
+| 二つの `Rat` | 点の x と、欧文のベースラインの y |
+| `LabelText` | 字 |
+| `LabelMath` | `[math: …]` の中身と同じ書き方の数式 |
+
+部分は、左から順に隙間を空けずに並べる。
+`LabelText` は役割のフォントで横に組み、縦組みの本でも横に組む。
+和文と欧文のフォントの選び方、`unicode-fonts`、役割の OpenType の機能は本文と同じ規則に従い、JLReq の字間、和欧間のアキ、`regex-styles` は当てない。
+`LabelMath` は `style.toml` のマクロで読み、行の中の数式として `size` の大きさで組む。
+ラベルの幅は、`LabelText` の送り幅と `LabelMath` の数式の箱の幅の合計とする。
+`Group` の変換と図版の拡大縮小は、パスと同じく、ラベルの位置と字の形の両方に掛ける。
+部分の列が空のラベルと `LabelText ""` は、何も描かない。
+
+PDF では、ラベルをフォントの文字として書き、パスと合わせて描画項目の順に描く。
+図版はラベルの所で区切り、ラベルの間の項目はそれぞれ Form XObject に、ラベルはページの内容に書く。
+ラベルの無い図版は、一つの Form XObject のままである。
+印刷用 PDF では `fill` のスウォッチの版、濃度、オーバープリントに従い、画面用 PDF では代替色を sRGB で書く。
+ラベルは図版の `Figure` の中身とし、`/Alt` は図版の代替テキストだけとする。
+`LabelMath` の字には、本文の数式と同じく、`mathExprToTex` が作る展開後の TeX 文字列を `ActualText` に付ける。
+
+ラベルの誤りと検査は、次のコードで知らせる。
+位置は、どれも図版の呼び出しである。
+
+| 起きたこと | 知らせ方 |
+| --- | --- |
+| `font` の役割か `fill` のスウォッチが無い、`size` が範囲内の正の値でない、座標が範囲の外にある、`LabelText` に改行などの制御文字がある | E06104 を出し、図版を描かない |
+| 数式の誤り | `[math: …]` と同じコードのエラー（G02802 など）。メッセージに `LabelMath` の原文を添える |
+| 数式があり、`[fonts.math]` が無い | PDF と、プロジェクトを渡した `golem svg` で G08800 |
+| フォントに字形が無い | `golem build` で G08100、`golem preflight` で G09002、プロジェクトを渡した `golem svg` で G08122 |
+| カラーかビットマップの字形しか無い | PDF と、プロジェクトを渡した `golem svg` で G08127 のエラー |
+| ラベルが図版の外に出る | PDF で G08159 の警告 |
+| 字が小さい | `golem preflight` で G09004 |
+
+G08159 は、変換を掛けたラベルの範囲が図版の矩形の外に出たとき、ラベルごとに一つ出す。
+範囲は、`LabelText` では幅と、ベースラインの上 0.88、下 0.12 に `size` を掛けた高さの矩形、`LabelMath` では数式の箱とする。
+比べるときに値を丸めず、メッセージには、はみ出す量をポイントで小数点以下 2 桁に切り上げて書く。
+ラベルは切らずに描く。
 
 ### Emet が返す PDF の描画命令
 
@@ -16219,6 +16275,7 @@ warning[G08157]: 今回の PDF は書き出せませんでした。前に書き�
 本文の組版を必要とするブロックはエラーになる。
 `.emet` を渡すときは `--entry` に、引数なしで `Layout.Drawing` を返す公開ブロック関数の名前を書く。
 `Pdf.Program` を返す関数は G08122 とする（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
+`.gm` か `.emet` を一つ渡すときはフォントを読まないので、[ラベル](#図版のラベル) を持つ図版も G08122 とする（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
 キャンバスには図版の寸法を使う。
 
 SVG は標準出力に書く。
@@ -16228,6 +16285,9 @@ SVG は標準出力に書く。
 
 プロジェクトの `manifest.toml` を渡すと、`@figure` の本体で呼び出した Emet の図を、評価済みの描画項目と固有寸法で書き出す。
 各 SVG には図の代替テキストが入る。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
+[ラベル](#図版のラベル) の字形と数式の罫は、代替色で塗った輪郭のパスにする（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
+フォントは、書き出す図版にラベルがあるときだけ読む。
+字形が無い字は G08122、輪郭を持たない字は G08127 とし、SVG を書かない。
 
 `--figure LABEL` でラベルを一つ選ぶ。
 `--figures --out-dir DIR` では、対象の図版を章と原稿の出現順に書く。
@@ -17141,6 +17201,7 @@ PDF に置けない図版は、プリフライトの検査では扱わない。
 
 Emet の図版の検査は、描画に実際に使う色と線だけを読む。
 色や線幅を設定しただけで描かなければ、数えない。
+[ラベル](#図版のラベル) の `fill` も、字形を持つ字を一つでも描けば、描画に使う色に加える（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
 文字で描いた絵（「[文字で描いた絵](#文字で描いた絵)」）も、Emet の図版として検査する。
 TikZ の図と `@hide` の黒塗りは、ページの内容として描くので、G09008、G09015、G09018 では扱わない。
 その色は、G09021 と G09108 が調べる。
@@ -17166,6 +17227,10 @@ G09018 が調べる紙面での太さは、線幅に、グループの変換と�
 diagnostic は図版ごとに一つ、図版の位置に出し、最も細い線の太さを示す。
 図版の線は、G09012 では調べない。
 
+図版のラベルの字は、紙面での大きさを G09004 で調べる（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
+紙面での大きさは、`size` に G09018 の線の太さと同じ倍率を掛けた値とし、数式では添え字を含む字ごとの大きさを使う。
+大きさの出どころは「図版の字」とし、図版と色の組ごとに一つにまとめる。
+
 `rotate=true` で回した図版とキャプションの行は、回した後のページの上の矩形で検査する（[golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)）。
 回した図版の G09006 と G09007 の実効の解像度は、画素の幅を矩形の高さで、画素の高さを矩形の幅で割った値の小さいほうとする。
 実効解像度 1 ppi の PNG または JPEG の配置に対し、しきい値を 0 または 1 ppi にすれば G09006 は出ず、2 ppi にすれば一つ出る。
@@ -17189,7 +17254,7 @@ diagnostic は図版ごとに一つ、図版の位置に出し、最も細い線
 
 写しの字（`GlyphView`）は、次の四つを持つ（[golem-cli ADR 0008](golem-cli/adr/0008-g0904-by-size-source-and-colour.md)）。
 
-- `gvSizeSource`：文字の大きさを決めた `style.toml` の定義。`size` を書いた定義であり、`based-on` で引き継いだ大きさは引き継ぎ元の定義とする。
+- `gvSizeSource`：文字の大きさを決めた `style.toml` の定義。`size` を書いた定義であり、`based-on` で引き継いだ大きさは引き継ぎ元の定義とする。Emet の図版のラベルでは「図版の字」とする（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
 - `gvPart`：字の種類（親文字、ルビ、圏点）
 - `gvSpan`：原稿の位置。その字を含む原稿のテキストの位置で、テキストを持たない字（見出しの番号、目次の項目、リストの印、柱、ノンブル）はそれを生んだ要素の位置である。
 - `gvLineSpan`：字を描いた行のブロックの位置

@@ -27,7 +27,7 @@ figureSpan at = mkSpan (FileId 0) at (at + 1)
 
 -- | A drawing of 100pt by 100pt that is not of an SVG, placed at a scale along its width and its height.
 placedAt :: Rational -> Rational -> [DrawItem] -> ImageView
-placedAt sx sy items = ImageView rect (SvgFigure (Drawing (100, 100) items [])) (figureSpan 10) "golem-layout:0-0" False rect
+placedAt sx sy items = ImageView rect (SvgFigure (Drawing (100, 100) items [])) (figureSpan 10) "golem-layout:0-0" False rect []
   where
     rect = Rect 0 0 (toSp Pt (100 * sx)) (toSp Pt (100 * sy))
 
@@ -217,7 +217,7 @@ lineTests =
             wide = Rect 0 0 (toSp Pt 200) (toSp Pt 100)
             high = Rect 0 0 (toSp Pt 100) (toSp Pt 200)
             drawing = SvgFigure (Drawing (200, 100) items [])
-            level = ImageView wide drawing (figureSpan 10) "golem-layout:0-0" False wide
+            level = ImageView wide drawing (figureSpan 10) "golem-layout:0-0" False wide []
         lines' [[level]] @?= [thinMessage "0.05mm" "1"]
         lines' [[level {ivRect = high, ivPlaced = high, ivTurned = True}]] @?= lines' [[level]]
         lines' [[figure [DrawGroup (turn 30) Nothing [ruled (mm (15 / 100))]]]] @?= [],

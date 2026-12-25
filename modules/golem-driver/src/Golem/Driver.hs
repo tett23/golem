@@ -34,7 +34,9 @@ module Golem.Driver
     tellOfKeptPdfs,
     standaloneSvg,
     projectFigureSvg,
+    projectFigureSvgWith,
     projectFigureSvgs,
+    projectFigureSvgsWith,
     cleanFinderInfo,
     PreflightOptions (..),
     defaultPreflightOptions,
@@ -147,7 +149,7 @@ import Golem.Parser.Lower (concealedSpans, numberWord)
 import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Object (ObjOf (..))
-import Golem.Preflight (MissingGlyph (..), check, checkBleed, missingGlyphs, missingInPictures, pageChecks)
+import Golem.Preflight (MissingGlyph (..), characterText, check, checkBleed, missingGlyphs, missingInPictures, pageChecks)
 import Golem.Preflight.FontTables (fontTables)
 import Golem.Preflight.Redlines (Entry (..), Finding (..), OpenTicket (..), changedDuring, findings, openTickets, redlineDiagnostics, redlinesDir, ticketTargets)
 import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
@@ -169,12 +171,14 @@ import Golem.Syntax
 import Golem.Text qualified as GT
 import Golem.Typeset
 import Golem.Typeset.Draw (prepareGalleyPdfWithCache)
+import Golem.Typeset.DrawingLabel (drawingParts, missingInLabels, outlinedDrawing, unoutlined)
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FoldMarks (foldMarkDiagnostics)
 import Golem.Typeset.FontProvider (golemFontProvider, pdfFontDiagnostics, webInlineFontAxes, webInlineGlyphs)
-import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText, tikzHasMath)
+import Golem.Typeset.Fonts (bookFontControls, bookFontFallbacks, bookHasUnscopedFontText, loadPdfFonts, tikzHasMath)
 import Golem.Typeset.ForcePrint (ForceCode, forceCodeText, forceCodes, forcedCode, isForced)
 import Golem.Typeset.Galley (GalleyTicket (..))
+import Golem.Typeset.Math (mathTableDiagnostics)
 import Golem.Typeset.Svg (drawingSvg, figureColor, layoutDrawing, recolorFigure, standaloneDrawingSvg, standalonePath, svgDrawing, svgProblemMessages)
 import Golem.Typeset.TextArt (textArtWebBook)
 import Golem.Typeset.Tikz (tikzWebBook)
@@ -234,6 +238,10 @@ standaloneSvg file width height entry styleFile = do
                         Just Drawing.PdfProgram {} <- Map.lookup src (erDrawings result) ->
                           Left (failure infos span' programSvgMessage)
                       | Just src <- figureFileSource (figSource fig),
+                        Just native <- Map.lookup src (erDrawings result),
+                        not (null (Drawing.drawingLabels native)) ->
+                          Left (failure infos span' labelSvgMessage)
+                      | Just src <- figureFileSource (figSource fig),
                         Just native <- Map.lookup src (erDrawings result) ->
                           Right [(Just (figAlt fig), layoutDrawing native)]
                     _ -> Left (failure infos span' "単体 SVG の原稿にはパスと Emet のレイアウト図版を書きます")
@@ -247,6 +255,7 @@ standaloneSvg file width height entry styleFile = do
       _ -> bad "入力ファイルには .gm または .emet を指定します"
     entrySvg = \case
       Drawing.PdfProgram {} -> Left (failure initial at programSvgMessage)
+      native | not (null (Drawing.drawingLabels native)) -> Left (failure initial at labelSvgMessage)
       native -> Right (standaloneDrawingSvg (Drawing.drawingSize native) [(Just (Drawing.drawingAlt native), layoutDrawing native)])
     styles = case styleFile of
       Nothing -> pure (first (`ProjectFailure` initial) (loadStyle (FileId 0) Nothing))
@@ -264,64 +273,119 @@ standaloneSvg file width height entry styleFile = do
 
 -- | Write the drawing of one labeled @figure with its intrinsic canvas (root ADR 0586).
 projectFigureSvg :: FilePath -> Text -> IO (Either ProjectFailure Text)
-projectFigureSvg manifest label =
-  withProjectDrawings manifest $ \failure figures ->
-    case [svg | (_, Just name, svg) <- figures, name == label] of
-      [svg] -> Right svg
+projectFigureSvg = projectFigureSvgWith golemFontProvider
+
+projectFigureSvgWith :: FontProvider -> FilePath -> Text -> IO (Either ProjectFailure Text)
+projectFigureSvgWith provider manifest label =
+  fmap (T.concat . map snd) <$> withProjectDrawings provider manifest choose
+  where
+    choose failure figures = case filter ((== Just label) . pdLabel) figures of
+      [figure] -> Right [((), figure)]
       _ -> Left (failure [] ("ラベルの付いたレイアウト図版がありません: " <> label))
 
 -- | Determine all filenames and report every collision before returning any output.
 projectFigureSvgs :: FilePath -> IO (Either ProjectFailure [(FilePath, Text)])
-projectFigureSvgs manifest =
-  withProjectDrawings manifest $ \failure figures ->
+projectFigureSvgs = projectFigureSvgsWith golemFontProvider
+
+projectFigureSvgsWith :: FontProvider -> FilePath -> IO (Either ProjectFailure [(FilePath, Text)])
+projectFigureSvgsWith provider manifest =
+  withProjectDrawings provider manifest $ \failure figures ->
     let exports = zipWith named [1 :: Int ..] figures
-        counts = Map.fromListWith (+) [(name, 1 :: Int) | (_, name, _) <- exports]
+        counts = Map.fromListWith (+) [(name, 1 :: Int) | (name, _) <- exports]
         conflicts =
-          [ (sp, "図版の SVG の出力名が重なります: " <> T.pack name)
-          | (sp, name, _) <- exports,
+          [ (pdSpan figure, "図版の SVG の出力名が重なります: " <> T.pack name)
+          | (name, figure) <- exports,
             Map.findWithDefault 0 name counts > 1
           ]
-     in if null conflicts
-          then Right [(name, svg) | (_, name, svg) <- exports]
-          else Left (failure conflicts "")
+     in if null conflicts then Right exports else Left (failure conflicts "")
   where
-    named n (sp, label, svg) =
-      (sp, maybe (printf "figure-%04d.svg" n) ((<> ".svg") . T.unpack) label, svg)
+    named n figure = (maybe (printf "figure-%04d.svg" n) ((<> ".svg") . T.unpack) (pdLabel figure), figure)
 
+-- | A @figure of the project drawn by Emet: its place, its label, its reading and its drawing.
+data ProjectDrawing = ProjectDrawing
+  { pdSpan :: !SrcSpan,
+    pdLabel :: !(Maybe Text),
+    pdAlt :: !Text,
+    pdDrawing :: !Drawing.ResolvedDrawing
+  }
+
+-- | The SVGs of the drawings of a project that the function chooses.
 withProjectDrawings ::
+  FontProvider ->
   FilePath ->
   ( ([(SrcSpan, Text)] -> Text -> ProjectFailure) ->
-    [(SrcSpan, Maybe Text, Text)] ->
-    Either ProjectFailure a
+    [ProjectDrawing] ->
+    Either ProjectFailure [(name, ProjectDrawing)]
   ) ->
-  IO (Either ProjectFailure a)
-withProjectDrawings manifest consume
+  IO (Either ProjectFailure [(name, Text)])
+withProjectDrawings provider manifest choose
   | takeFileName manifest /= "manifest.toml" =
       pure (Left (failure (FileId 0) (Map.singleton (FileId 0) (SourceInfo manifest (mkLineIndex ""))) [] "図版の SVG を出力するには manifest.toml を指定します"))
   | otherwise = do
-      evaluated <- evaluateProject Dev (takeDirectory manifest)
-      pure $ do
-        e <- evaluated
-        let project = evProject e
-            sources = withEvaluatedSources e (sourceInfos project)
-            diagnostics = evDiagnostics e
-            failed = failure (projectManifestFile project) sources
-        case evBook e of
-          Just book | not (null (pageHides book)) -> Left (ProjectFailure (map (unsupportedHide "SVG" . fst) (pageHides book)) sources)
-          Just book
-            | all ((/= Error) . diagSeverity) diagnostics,
-              programs@(_ : _) <- programFigures book ->
-                Left (failed [(sp, programSvgMessage) | sp <- programs] "")
-          Just book | all ((/= Error) . diagSeverity) diagnostics -> consume failed (projectDrawings book)
-          _ -> Left (ProjectFailure diagnostics sources)
+      evaluated <- evaluateProject Dev root
+      case evaluated of
+        Left failed -> pure (Left failed)
+        Right e -> do
+          let project = evProject e
+              sources = withEvaluatedSources e (sourceInfos project)
+              diagnostics = evDiagnostics e
+              failed = failure (projectManifestFile project) sources
+          case evBook e of
+            Just book | not (null (pageHides book)) -> pure (Left (ProjectFailure (map (unsupportedHide "SVG" . fst) (pageHides book)) sources))
+            Just book
+              | all ((/= Error) . diagSeverity) diagnostics,
+                programs@(_ : _) <- programFigures book ->
+                  pure (Left (failed [(sp, programSvgMessage) | sp <- programs] ""))
+            Just book
+              | all ((/= Error) . diagSeverity) diagnostics ->
+                  case choose failed (projectDrawings book) of
+                    Left why -> pure (Left why)
+                    Right chosen -> do
+                      hasStyle <- isPresent (diskFiles root) "style.toml"
+                      let fid = if hasStyle then evStyleFile e else projectManifestFile project
+                      first (`ProjectFailure` diagnosticSources hasStyle e) <$> projectSvgs provider (defaultOptions root) e fid book chosen
+            _ -> pure (Left (ProjectFailure diagnostics sources))
   where
+    root = takeDirectory manifest
     failure fid sources sites message =
       let causes = if null sites then [(mkSpan fid 0 0, message)] else sites
        in ProjectFailure [diagnostic "G08122" Error sp why | (sp, why) <- causes] sources
 
+{- | The SVGs of drawings, the type of their labels as outlines (root ADR
+0808). The fonts are read when one of them has a label.
+-}
+projectSvgs :: FontProvider -> BuildOptions -> Evaluated -> FileId -> Book -> [(name, ProjectDrawing)] -> IO (Either [Diagnostic] [(name, Text)])
+projectSvgs provider opts e fid book chosen
+  | null labels = pure (Right (map (svgOf id) chosen))
+  | ds@(_ : _) <- mathFontDiagnosticsWhen fid style hasMath = pure (Left ds)
+  | otherwise = do
+      loaded <- loadPdfFonts provider (pdfInputOf opts e fid book (evBibliography e))
+      pure (loaded >>= outlined)
+  where
+    style = evStyle e
+    labels = concatMap (Drawing.drawingLabels . pdDrawing . snd) chosen
+    hasMath = not (null [() | (_, parts) <- labels, Drawing.LabelMath {} <- parts])
+    svgOf change (name, figure) = (name, standaloneDrawingSvg (Drawing.drawingSize (pdDrawing figure)) [(Just (pdAlt figure), layoutDrawing (change (pdDrawing figure)))])
+    outlined fonts
+      | not (null problems) = Left problems
+      | otherwise = Right (map (svgOf (outlinedDrawing fonts style)) chosen)
+      where
+        problems =
+          [d | hasMath, d <- mathTableDiagnostics fid style fonts]
+            <> concat
+              [ [diagnostic "G08127" Error (pdSpan figure) why | why <- unoutlined fonts parts]
+                  <> [diagnostic "G08122" Error (pdSpan figure) ("図版のラベルに、フォントにグリフのない文字があります: " <> characterText t <> "（" <> T.pack font <> "）") | (t, font) <- missingInLabels fonts parts]
+              | (_, figure) <- chosen,
+                let parts = drawingParts fonts style (pdDrawing figure)
+              ]
+
 -- | The PDF drawing operators of Emet have no SVG form (root ADR 0580).
 programSvgMessage :: Text
 programSvgMessage = "PDF の描画命令の図版は SVG に書き出せません"
+
+-- | One manuscript or one .emet reads no font, which the labels of a drawing need (root ADR 0808).
+labelSvgMessage :: Text
+labelSvgMessage = "ラベルを持つ図版は、フォントを読むために manifest.toml を指定して SVG に書き出します"
 
 -- | The places of the figures of the project drawn by PDF drawing operators.
 programFigures :: Book -> [SrcSpan]
@@ -334,14 +398,14 @@ programFigures book =
     Just Drawing.PdfProgram {} <- [Map.lookup src (bookDrawings book)]
   ]
 
-projectDrawings :: Book -> [(SrcSpan, Maybe Text, Text)]
+projectDrawings :: Book -> [ProjectDrawing]
 projectDrawings book =
-  [ (sp, label, standaloneDrawingSvg (w, h) [(Just (figAlt fig), layoutDrawing native)])
+  [ ProjectDrawing sp label (figAlt fig) native
   | Document _ blocks <- bookDocs book,
     Block sp label _ (FigureBlock fig) <- allFigures blocks,
     Just src <- [figureFileSource (figSource fig)],
     Drawing.isFigureDrawingSource src,
-    Just native@(Drawing.Drawing w h _ _) <- [Map.lookup src (bookDrawings book)]
+    Just native@Drawing.Drawing {} <- [Map.lookup src (bookDrawings book)]
   ]
 
 {- | The targets: the PDF for print, and the PDF for the screen (root ADR

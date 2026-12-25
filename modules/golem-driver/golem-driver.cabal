@@ -179,7 +179,10 @@ test-suite golem-driver-pdf-test
   type:             exitcode-stdio-1.0
   main-is:          PdfMain.hs
   -- forced-print.json of --force-print (root ADR 0798)
-  build-depends:    aeson
+  -- golem-evaluate for the kept results of the evaluation (root ADR 0808)
+  build-depends:
+    , aeson
+    , golem-evaluate
   other-modules:
     CodeFontSpec
     ComplexV1Spec
@@ -187,6 +190,7 @@ test-suite golem-driver-pdf-test
     DoubleDashSpec
     ExpansionSpec
     DisplayMathPdfSpec
+    DrawingLabelsSpec
     InlineTikzSpec
     FigureExternalSpec
     FontInstanceSpec

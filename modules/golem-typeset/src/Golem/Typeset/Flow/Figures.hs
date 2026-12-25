@@ -3,6 +3,7 @@
 -- | Figures, tables, code blocks and the loading of images (root ADR 0497).
 module Golem.Typeset.Flow.Figures
   ( listsOuter,
+    figureBlocks,
     captionEnv,
     tableEnv,
     tableCellSize,

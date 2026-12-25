@@ -63,7 +63,7 @@ follow は、位置 1 と 2 がともに {1, 2, 3}、位置 3 が {4}、位置 4
 [index reading=ぐるしこふ: Glushkov][index reading=べりーとせてぃ: Berry と Sethi]構成は Glushkov に遡り[cite glushkov1961]、Berry と Sethi は同じ機械を正規表現から効率よく作る方法を示した[cite berry1986]。
 図 6.1 に [code: (a\|b)*abb] の位置オートマトンを示す。
 
-@dg.states 6 [= [5]] [= [[0,1],[0,2],[0,3],[1,1],[1,2],[1,3],[2,1],[2,2],[2,3],[3,4],[4,5]]]
+@dg.states 6 [= [5]] [= [[0,1],[0,2],[0,3],[1,1],[1,2],[1,3],[2,1],[2,2],[2,3],[3,4],[4,5]]] [= ["a","b","a","a","b","a","a","b","a","b","b"]]
 
 @style caption
 図 6.1　(a|b)*abb の位置オートマトン。状態は左から q[style sub: 0]〜q[style sub: 5] で、q[style sub: p]（p ≥ 1）は位置 p、q[style sub: 5] が受理状態。どの遷移も、行き先の位置の文字で進む。q[style sub: 1] と q[style sub: 3] へは a、q[style sub: 2]、q[style sub: 4]、q[style sub: 5] へは b。q[style sub: 2] から q[style sub: 1] への遷移は下の弧。

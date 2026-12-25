@@ -9,6 +9,9 @@ module Golem.Typeset.Svg
     drawingSvg,
     standaloneDrawingSvg,
     layoutDrawing,
+    paintSwatch,
+    Matrix6 (..),
+    transformMatrix,
     standalonePath,
     figureColor,
     unsupportedMessage,
@@ -191,7 +194,7 @@ recolorFigure swatch figure@(P.SvgFigure drawing)
       op -> op
 recolorFigure _ figure = figure
 
--- | The resolved layout IR becomes a vector form without a file parser.
+-- | The resolved layout IR becomes a vector form without a file parser, without the labels.
 layoutDrawing :: D.ResolvedDrawing -> P.Drawing
 layoutDrawing (D.PdfProgram w h _ ops) = P.Drawing (w, h) [P.DrawPdfOps (map pdfOp ops)] []
   where
@@ -227,7 +230,9 @@ layoutDrawing (D.PdfProgram w h _ ops) = P.Drawing (w, h) [P.DrawPdfOps (map pdf
 layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) []
   where
     item = \case
-      D.Group t children -> [P.DrawGroup (matrix t) Nothing (concatMap item children)]
+      D.Group t children -> let Matrix6 a b c d e f = transformMatrix t in [P.DrawGroup [a, b, c, d, e, f] Nothing (concatMap item children)]
+      -- the type of a label is not of the form ('Golem.Typeset.DrawingLabel')
+      D.Label {} -> []
       D.Path fill stroke segments ->
         let segs = map segment segments
             line = (\(D.Stroke c width) -> (paintSwatch c, width)) <$> stroke
@@ -244,12 +249,19 @@ layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) 
       D.LineTo p -> P.SegLine p
       D.CurveTo a b c -> P.SegCurve a b c
       D.ClosePath -> P.SegClose
-    matrix = \case
-      D.Matrix a b c d e f -> [a, b, c, d, e, f]
-      D.Translate x y -> [1, 0, 0, 1, x, y]
-      D.Rotate angle x y ->
-        let (c, s) = cosSinDeg angle
-         in [c, s, negate s, c, x - c * x + s * y, y - s * x - c * y]
+
+-- | A matrix [a b c d e f]: a point goes to (ax + cy + e, bx + dy + f).
+data Matrix6 = Matrix6 !Rational !Rational !Rational !Rational !Rational !Rational
+  deriving stock (Eq, Show)
+
+-- | The matrix of a transform of a group.
+transformMatrix :: D.Transform -> Matrix6
+transformMatrix = \case
+  D.Matrix a b c d e f -> Matrix6 a b c d e f
+  D.Translate x y -> Matrix6 1 0 0 1 x y
+  D.Rotate angle x y ->
+    let (c, s) = cosSinDeg angle
+     in Matrix6 c s (negate s) c (x - c * x + s * y) (y - s * x - c * y)
 
 -- | The swatch of the PDF of a resolved swatch of a drawing (root ADR 0792).
 paintSwatch :: D.Paint -> P.Swatch

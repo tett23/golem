@@ -76,7 +76,7 @@ import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadChapterFlowCache, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveChapterFlowCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
-import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, numberMathBox, phantomMathBox)
+import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
@@ -128,10 +128,7 @@ settlePagesOf stages cacheDir printed tikzMap inp0 geom fonts =
       mathErrors
         | not (bookHasMath (piBook inp)) = []
         | ds@(_ : _) <- mathFontDiagnostics (piStyleFile inp) (piStyle inp) (piBook inp) = ds
-        | isJust (lfFontOf fonts 0),
-          isNothing (mathFontOf fonts (bodyRole (piStyle inp))) =
-            [diagnostic "G08801" Error (mkSpan (piStyleFile inp) 0 0) "[fonts.math] のフォントに OpenType MATH テーブルがありません"]
-        | otherwise = []
+        | otherwise = mathTableDiagnostics (piStyleFile inp) (piStyle inp) fonts
    in case mathErrors <> sidenoteDiagnostics geom (piBook inp) <> listNumberDiagnostics (lsNumbers (stLists (piStyle inp))) (pgVertical geom) (piBook inp) <> noteNumberDiagnostics True (piStyle inp) (piBook inp) of
         ds@(_ : _) -> pure (Left ds)
         [] -> do

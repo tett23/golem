@@ -27,6 +27,7 @@ library
                     Golem.Typeset.Ccitt
                     Golem.Typeset.ColourGlyph
                     Golem.Typeset.Draw
+                    Golem.Typeset.DrawingLabel
                     Golem.Typeset.FigureColor
                     Golem.Typeset.Flatten
                     Golem.Typeset.Galley
@@ -44,6 +45,7 @@ library
                     Golem.Typeset.ForcePrint
                     Golem.Typeset.Fonts
                     Golem.Typeset.GlyphRuns
+                    Golem.Typeset.Label
                     Golem.Typeset.Math
                     Golem.Typeset.Memo
                     Golem.Typeset.Overhang
@@ -113,6 +115,7 @@ test-suite golem-typeset-test
     ColourGlyphSpec
     DakutenSpec
     DrawGlyphSpec
+    DrawingLabelSpec
     FigureColorSpec
     FlattenSpec
     HalftoneSpec
