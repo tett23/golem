@@ -990,6 +990,12 @@ theorem rel_noteShort (pid first : Nat) (isFirst : Bool) (n k : Nat) (st : St) :
   · exact Rel.addU _ st
   · exact Rel.refl st
 
+/-- A part of a code block places no footnote line. -/
+theorem rel_codePart (pid first : Nat) (isFirst : Bool) (n k extent : Nat) (ids : List Nat) (st : St) :
+    Rel st (noteShort pid first isFirst n k (putSlot st extent (.code ids))) [] := by
+  have placed : Rel st (putSlot st extent (.code ids)) [] := Rel.frame rfl rfl rfl rfl
+  exact Rel.nl placed (rel_noteShort pid first isFirst n k _)
+
 theorem rel_placeCode (pid g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool) (ls : List Line) :
     Rel st (placeCode env pid g cap0 first cont st isFirst ls) [] := by
   match ls with
@@ -1001,11 +1007,9 @@ theorem rel_placeCode (pid g cap0 first : Nat) (cont : Bool) (st : St) (isFirst 
     · unfold placeCode; rw [dif_neg h]
       simp only
       split
-      · refine Rel.nl ?_ (rel_noteShort ..)
-        exact Rel.frame rfl rfl rfl rfl
-      · refine Rel.nl (Rel.nl ?_ (rel_noteShort ..)) (Rel.nl (rel_nextColumn env hs _)
+      · exact rel_codePart _ _ _ _ _ _ _ _
+      · exact Rel.nl (rel_codePart _ _ _ _ _ _ _ _) (Rel.nl (rel_nextColumn env hs _)
           (rel_placeCode pid g cap0 first cont _ false ((l0 :: ls').drop (codeCount env g cap0 first cont st isFirst (l0 :: ls').length))))
-        exact Rel.frame rfl rfl rfl rfl
 termination_by (ls.length, rank env st)
 decreasing_by
   all_goals simp_wf
