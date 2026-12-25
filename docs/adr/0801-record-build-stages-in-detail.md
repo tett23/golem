@@ -1,6 +1,6 @@
 # ADR 0801: 評価と組版の段ごとの時間を詳しい計測で記録する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
