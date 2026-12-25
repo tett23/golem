@@ -14,6 +14,7 @@ import Golem.Layout.KnuthPlass (Line (..))
 import Golem.Layout.Paginate (ColumnSetAt (..), PageOutAt (..), Slotted (..))
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax
+import Golem.Length (Sp (..))
 import Golem.Typeset (PdfLayout (..), SetLine (..))
 import Support
 import System.IO.Temp (withSystemTempDirectory)
@@ -120,9 +121,24 @@ columnSetsTests =
       testCase "root ADR 0717: a set of two columns in a book with a sidenote column is G07001" $ do
         let st = replaceIn "characters = 12" "characters = 24" sidenoteStyle <> "\n[column-sets.body]\ncolumns = 2\ncolumn-gap = \"1zw\"\n"
         (codes, _) <- buildMini fakeProvider False st (paras 2) []
-        codes @?= [DiagnosticCode "G07001"]
+        codes @?= [DiagnosticCode "G07001"],
+      testGroup "the spaces before the switch (root ADR 0819)" (map switchCase switchSources)
     ]
   where
+    -- the page and the grid line (or a part of it) the first columns of the set start at, those of one, and the diagnostics
+    switchCase (name, st, source, expected) = testCase name $ do
+      pl <- laidWith st source
+      let sets = [p | p <- plPages pl, not (null (poSlots p))]
+          columnsOf p = csColumns (poColumnSet p)
+          before = takeWhile ((== 1) . columnsOf) sets
+          switched = drop (length before) sets
+          startsOf p = (poNumber p, columnsOf p, [toRational (unSp at) / toRational (unSp pitch) | (at, _) <- take 1 (poSlots p)])
+      -- every column of the page of the switch starts at the start of the set
+      assertBool (show (map startsOf sets)) (and [[csFirstLine (poColumnSet p)] == [at | (at, _) <- take 1 (poSlots p)] | p <- switched, poNumber p == poNumber (head' switched)])
+      (nub [startsOf p | p <- switched, poNumber p == poNumber (head' switched)], map diagCode (plNotices pl)) @?= expected
+    head' ps = case ps of
+      p : _ -> p
+      [] -> error "no columns after the switch"
     pitch = 15 * pt
     laid = laidWith style
     laidWith st source = do
@@ -141,9 +157,59 @@ style =
   replaceIn "lines = 30" "lines = 10" (replaceIn "characters = 12" "characters = 30" horizontalStyle)
     <> "\n[column-sets.body]\ncolumns = 2\ncolumn-gap = \"2zw\"\n\n[column-sets.same]\ncolumns = 2\ncolumn-gap = \"2zw\"\n\n[column-sets.three]\ncolumns = 3\ncolumn-gap = \"1zw\"\n"
 
+{- | The rows of the table of root ADR 0819 as manuscripts: the name, the
+style, the source, and the page, the number of columns and the grid line that
+the first set of more columns starts at, with the diagnostics.
+-}
+switchSources :: [(String, BS.ByteString, T.Text, ([(Int, Int, [Rational])], [DiagnosticCode]))]
+switchSources =
+  [ ("root ADR 0819 I1: without a space, both columns start at line 3 as before", style, lines30 3 <> body, at 1 3),
+    ("root ADR 0819 I2: space-after = 1, line 4", spaced, abstract 3 <> body, at 1 4),
+    ("root ADR 0819 I2: the larger of space-after = 1 and space-before = 2, line 5", spaced, abstract 3 <> "@columns body\n\n@style late\n" <> long, at 1 5),
+    ("root ADR 0819 I2: space-between = 1 of the same style, line 4", spaced, "@style same\n" <> lines30 3 <> "@columns body\n\n@style same\n" <> long, at 1 4),
+    ("root ADR 0819 I2, I8: two blank lines before @columns, line 5", style, lines30 3 <> "@blank-line 2\n\n" <> body, at 1 5),
+    ("root ADR 0819 I2, I8: two blank lines after @columns, line 5", style, lines30 3 <> "@columns body\n\n@blank-line 2\n\n" <> long, at 1 5),
+    ("root ADR 0819 I2: eight lines and a space of one leave a line for each column", spaced, abstract 8 <> "@columns body\n\n" <> paras 4, at 1 9),
+    ("root ADR 0819 I3: nine lines and a space of one, the next page", spaced, abstract 9 <> body, at 2 0),
+    ("root ADR 0819 I3, I8: nine lines and a blank line, the next page and G07047", style, lines30 9 <> "@blank-line 1\n\n" <> body, ([(2, 2, [0])], [DiagnosticCode "G07047"])),
+    ("root ADR 0819 I3: ten lines and a space of one, the next page", spaced, abstract 10 <> body, at 2 0),
+    ("root ADR 0819 I3: six lines, a space of one and a heading of four lines, the next page without G07100", spaced, abstract 6 <> "@columns body\n\n## 節\n\n" <> long, at 2 0),
+    ("root ADR 0819 I4, I8: a blank line and @columns at the start of the book, line 0 and G07047", style, "@blank-line 1\n\n" <> body, ([(1, 2, [0])], [DiagnosticCode "G07047"])),
+    ("root ADR 0819 I1: a page break after @columns, the next page", spaced, abstract 3 <> "@columns body\n\n@page-break\n\n" <> long, at 2 0),
+    ("root ADR 0819 I2: two switches, only the first after the space", spaced, abstract 3 <> "@columns body\n\n@columns three\n\n" <> long, ([(1, 3, [4])], [])),
+    ("root ADR 0819 I2, I6: a footnote of one line leaves its room and that of the separator", spaced, noted 6 <> "@columns body\n\n" <> paras 4, at 1 7),
+    ("root ADR 0819 I2, I6: seven lines, a space and a footnote leave no line", spaced, noted 7 <> "@columns body\n\n" <> paras 4, at 2 0),
+    ("root ADR 0819 I6: with @page-lines +2, eight lines and a space leave a line of the type area", spaced, "@page-lines +2\n\n" <> abstract 8 <> "@columns body\n\n" <> paras 4, at 1 9),
+    ("root ADR 0819 I6: with @page-lines +2, nine lines and a space leave none", spaced, "@page-lines +2\n\n" <> abstract 9 <> "@columns body\n\n" <> paras 4, at 2 0),
+    ("root ADR 0819 I2: in vertical writing, line 4", inVertical spaced, abstract 3 <> body, at 1 4),
+    ("root ADR 0819 I2: freely, a space of half the line pitch", freely (spaced <> "\n[paragraph-styles.half]\nspace-after = \"7.5pt\"\n"), "@style half\n" <> lines30 3 <> body, at 1 (7 / 2)),
+    ("root ADR 0819 I2, I8: freely, blank lines before and after @columns", freely style, lines30 3 <> "@blank-line 1\n\n@columns body\n\n@blank-line 1\n\n" <> long, at 1 5),
+    ("root ADR 0819 A1: a title, an abstract of space-after = 1 and a heading after @columns, a line below the abstract", titled, paper, at 1 6),
+    ("root ADR 0819 A1: the same in vertical writing", inVertical titled, paper, at 1 6)
+  ]
+  where
+    at page l = ([(page, 2, [l])], [])
+    body = "@columns body\n\n" <> long
+    -- enough for both columns of a page
+    long = T.concat (replicate 24 "あいうえお。\n\n")
+    lines30 n = T.replicate (30 * n) "あ" <> "\n\n"
+    abstract n = "@style abstract\n" <> lines30 n
+    noted n = "@style abstract\n" <> T.replicate (30 * n - 5) "あ" <> "[note: 注。]\n\n"
+    paper = "# 題\n\n" <> abstract 3 <> "@columns body\n\n## 節\n\n" <> long
+    -- a title of two lines, and a heading of two
+    titled = replaceIn "[headings.2]\nlines = 4" "[headings.1]\nlines = 2\n\n[headings.2]\nlines = 2" spaced
+    freely = replaceIn "[page.grid]" "[page.grid]\nalignment = \"free\""
+    spaced =
+      style
+        <> "\n[paragraph-styles.abstract]\nspace-after = 1\n\n[paragraph-styles.late]\nspace-before = 2\n\n[paragraph-styles.same]\nspace-between = 1\n\n[headings.2]\nlines = 4\n"
+
 -- | 'style' in vertical writing.
 verticalColumns :: BS.ByteString
-verticalColumns = replaceIn "writing-mode = \"horizontal\"" "writing-mode = \"vertical\"" (replaceIn "binding = \"left\"" "binding = \"right\"" style)
+verticalColumns = inVertical style
+
+-- | A style of 'horizontalStyle' in vertical writing.
+inVertical :: BS.ByteString -> BS.ByteString
+inVertical = replaceIn "writing-mode = \"horizontal\"" "writing-mode = \"vertical\"" . replaceIn "binding = \"left\"" "binding = \"right\""
 
 -- | The pages of two PDFs draw the same.
 sameDrawing :: BS.ByteString -> BS.ByteString -> Assertion
