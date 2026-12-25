@@ -15085,7 +15085,7 @@ PDF と `pdf-screen` は図版をベクターのまま描く。
 HTML と EPUB へ組むと、図版を出力できないことを呼び出し位置の G08118 で報告する。
 不正な寸法や描画項目は E06104 とする。
 
-`pub block` の返り値を `Pdf.Program` にすると、型付きの PDF 描画命令列（パス構築 `MoveTo`/`LineTo`/`CurveTo`/`ClosePath`/`Rect`、描画 `Stroke`/`Fill`/`FillEvenOdd`/`FillStroke`/`FillStrokeEvenOdd`/`EndPath`、クリップ `Clip`/`ClipEvenOdd`、状態 `SaveState`/`RestoreState`/`ConcatMatrix`、線属性 `LineWidth`/`LineCap`/`LineJoin`/`MiterLimit`/`Dash`、色 `FillColorSpace`/`FillColor`/`StrokeColorSpace`/`StrokeColor`、シェーディング `Shading`）を返して原稿に置ける（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
+`pub block` の返り値を `Pdf.Program` にすると、型付きの PDF 描画命令列（パス構築 `PdfMoveTo`/`PdfLineTo`/`PdfCurveTo`/`PdfClosePath`/`Rect`、描画 `PdfStroke`/`PdfFill`/`FillEvenOdd`/`FillStroke`/`FillStrokeEvenOdd`/`EndPath`、クリップ `Clip`/`ClipEvenOdd`、状態 `SaveState`/`RestoreState`/`ConcatMatrix`、線属性 `LineWidth`/`LineCap`/`LineJoin`/`MiterLimit`/`Dash`、色 `FillColorSpace`/`FillColor`/`StrokeColorSpace`/`StrokeColor`、シェーディング `Shading`）を返して原稿に置ける（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
 `Clip` と `ClipEvenOdd` はそれぞれ `W n` と `W* n` として書き出す。
 色とグラデーションはスウォッチ名とグラデーション名で参照し、呼び出し元のスタイルと `style.toml` から解決する。
 空の命令列は何も描かず、不正な寸法、不整合な状態やパス、未知のスウォッチやグラデーションは呼び出し位置の E06104 とする。
@@ -15098,7 +15098,8 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 
 `pub block` の返り値を `Pdf.Program` にすると、PDF の描画命令を型付きの値として Emet で並べ、図版として原稿に置ける。 [root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)
 `Pdf.Program` は、図版の幅、高さ、代替テキスト、命令の列を持つ。
-使うファイルは `import Golem.Pdf` で `Golem.Pdf` を取り込む。
+型と命令は `golem::pdf` のモジュールにあり、`import golem_host` か `import golem::pdf::*` と書いたファイルと、`golem::` の import を書かないファイルから修飾なしで使える。
+`Pdf` で始まる六つの命令の名前は、行の余白を埋める `Fill` と、レイアウト IR の図版の `Stroke`、`MoveTo`、`LineTo`、`CurveTo`、`ClosePath` と区別するためのものである（[root ADR 0803](adr/0803-give-pdf-operators-distinct-names.md)）。
 寸法はポイントで表し、座標は図版の左上から右と下を正とする。
 命令は列の順に content stream に書く。
 
@@ -15106,18 +15107,33 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 
 | 命令 | PDF の演算子 | 引数 |
 | --- | --- | --- |
-| `Pdf.MoveTo`、`Pdf.LineTo`、`Pdf.CurveTo`、`Pdf.ClosePath`、`Pdf.Rectangle` | `m`、`l`、`c`、`h`、`re` | 点（`Pdf.Point x y`）、矩形の角と幅と高さ |
-| `Pdf.StrokePath`、`Pdf.FillPath`、`Pdf.FillStrokePath`、`Pdf.EndPath` | `S`、`f` か `f*`、`B` か `B*`、`n` | 塗りの巻き数規則（`Pdf.NonZero`、`Pdf.EvenOdd`） |
-| `Pdf.ClipPath` | `W n` か `W* n` | 塗りと同じ巻き数規則 |
-| `Pdf.Group` | `q`、行列があれば `cm`、子の命令、`Q` | 任意の `Pdf.Matrix`（六要素）と命令の列 |
-| `Pdf.LineWidth`、`Pdf.LineCap`、`Pdf.LineJoin`、`Pdf.MiterLimit`、`Pdf.Dash` | `w`、`J`、`j`、`M`、`d` | 線幅、線端、線の結合、マイター比、破線の長さの列と位相 |
-| `Pdf.FillColor`、`Pdf.StrokeColor` | `cs` と `sc`、`CS` と `SC` | スウォッチの `Symbol` |
-| `Pdf.Shade` | `sh` | `Pdf.Gradient` とグラデーションの `Symbol` |
+| `PdfMoveTo`、`PdfLineTo` | `m`、`l` | 点の x と y |
+| `PdfCurveTo` | `c` | 二つの制御点と終点の x と y（六つの数） |
+| `PdfClosePath` | `h` | なし |
+| `Rect` | `re` | 角の x と y、幅、高さ |
+| `PdfStroke` | `S` | なし |
+| `PdfFill`、`FillEvenOdd` | `f`、`f*` | なし |
+| `FillStroke`、`FillStrokeEvenOdd` | `B`、`B*` | なし |
+| `EndPath` | `n` | なし |
+| `Clip`、`ClipEvenOdd` | `W n`、`W* n` | なし |
+| `SaveState`、`RestoreState` | `q`、`Q` | なし |
+| `ConcatMatrix` | `cm` | 行列の六要素 |
+| `LineWidth`、`LineCap`、`LineJoin`、`MiterLimit` | `w`、`J`、`j`、`M` | 線幅、線端、線の結合、マイター比 |
+| `Dash` | `d` | 破線の長さの列と位相 |
+| `FillColorSpace`、`StrokeColorSpace` | `cs`、`CS` | 色空間の名前の文字列（`GolemSRGB`、`DeviceCMYK`、`DeviceRGB`、`DeviceGray`） |
+| `FillColor`、`StrokeColor` | `cs` と `sc`、`CS` と `SC` | スウォッチの名前の文字列 |
+| `Shading` | `sh` | グラデーションの名前の文字列 |
 
-パスは `Pdf.MoveTo` か `Pdf.Rectangle` で始め、描画の命令か `Pdf.ClipPath` で終える。
-クリップはパスを消費し、後続の描画をそのグループの中に限る。
-パスの構築の途中には、パスの構築、描画、クリップのほかの命令を書けない。
-空でない命令の列は全体を `q` と `Q` で囲むので、図版の後の描画に変換、クリップ、線と色の状態は残らない。
+名前に `EvenOdd` の付く命令は偶奇規則で、付かない塗りとクリップの命令は非ゼロ巻き数規則で塗る範囲を決める。
+特色と加工版のスウォッチの色は、`sc` と `SC` の代わりに `scn` と `SCN` で書く。
+
+`golem::pdf` には、命令を返す関数もある。
+`pdf::moveTo`、`pdf::lineTo`、`pdf::stroke` は、`PdfMoveTo`、`PdfLineTo`、`PdfStroke` を返す。
+`PdfCurveTo`、`PdfClosePath`、`PdfFill` を返す関数は無い。
+
+パスは `PdfMoveTo` か `Rect` で始め、描画の命令、`EndPath`、`Clip`、`ClipEvenOdd` のどれかで終える。
+クリップはパスを消費し、後続の描画を、それを囲む `SaveState` と `RestoreState` の組の中に限る。
+図版は Form XObject として置くので、図版の後の描画に変換、クリップ、線と色の状態は残らない。
 空の命令の列は、図版の寸法と代替テキストを持つ図版を置き、描画の演算子を書かない。
 
 スウォッチとグラデーションの名前は、レイアウト IR の図版と同じ表から引く。
@@ -15128,9 +15144,15 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 
 次の返り値は呼び出し位置の E06104 とし、図版を置かず、演算子を一つも書かない。
 
-- 正でない幅か高さ、範囲の外の座標や値。
-- 正でない線幅、1 より小さいマイター比、負の破線の長さか位相、長さがすべて 0 の破線、逆行列を持たない行列。
-- `Pdf.MoveTo` か `Pdf.Rectangle` で始まらないパス、パスの無い描画かクリップ、描かずに終わるパス、パスの構築の途中の別の命令。
+- 正でない幅か高さ。
+- 負の線幅、1 より小さいマイター比。
+- 0、1、2 のどれでもない線端か線の結合。
+- 負の長さを含む破線、長さがすべて 0 の破線。
+- 始点の無い `PdfLineTo`、`PdfCurveTo`、`PdfClosePath`。
+- パスの無い描画かクリップ。
+- 描画の命令でも、`EndPath` でも、クリップでも終わらないパス。
+- 対応しない `SaveState` と `RestoreState`。
+- 上の表に無い色空間の名前。
 - 呼び出し位置から見えないスウォッチかグラデーションの名前。
 
 図版の配置、改ページ、構造タグ、`@figure` の本体での配置、テキスト出力、HTML と EPUB の G08118 は、レイアウト IR の図版と同じである。
