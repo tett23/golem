@@ -1,5 +1,6 @@
 module Main (main) where
 
+import Data.Bifunctor (bimap)
 import Data.ByteString qualified as BS
 import Data.List (isSuffixOf)
 import Data.Map.Strict qualified as Map
@@ -795,10 +796,10 @@ logarithmicAxes =
               )
         hand <- either (assertFailure . show) (pure . places) . coloured =<< read' "half-lives-by-hand.tikz"
         axis <- either (assertFailure . show) (pure . places) . coloured =<< read' "half-lives.tikz"
-        (length (fst hand), length (snd hand)) @?= (55, 13)
-        (length (fst axis), length (snd axis)) @?= (55, 13)
+        bimap length length hand @?= (55, 13)
+        bimap length length axis @?= (55, 13)
         let origin (_, ts) = (maybe 0 fst (listToMaybe ts), maybe 0 snd (listToMaybe (reverse ts)))
-            from o ps = [(x - fst o, y - snd o) | (x, y) <- ps]
+            from (ox, oy) ps = [(x - ox, y - oy) | (x, y) <- ps]
             off = [sqrtD ((x - x') * (x - x') + (y - y') * (y - y')) * 25.4 / 72.27 | part <- [fst, snd], ((x, y), (x', y')) <- zip (from (origin hand) (part hand)) (from (origin axis) (part axis))]
         assertBool ("mm: " <> show (maximum off)) (maximum off < 0.1),
       testCase "root ADR 0807 A3: the figure of Lindley's paradox on logarithmic axes" $ do
