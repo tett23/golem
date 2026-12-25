@@ -513,11 +513,15 @@ Golem のライブラリには、ほかにブロックの [code: Golem.Block]、
 import golem::layout::*
 
 name :: LabelStyle
-name = LabelStyle { font = Nothing, size = 9, fill = :"ink", anchor = AnchorMiddle }
+name =
+  LabelStyle { font = Nothing, size = 9, fill = :"ink",
+    anchor = AnchorMiddle }
 
 @block
 pub state :: Drawing
-state = drawing 80 40 "状態 q0。開始の状態" [Label name 40 23 [LabelText "開始 ", LabelMath "q_0"]]
+state =
+  drawing 80 40 "状態 q0。開始の状態" [
+    Label name 40 23 [LabelText "開始 ", LabelMath "q_0"]]
 ```
 
 [code: anchor] は、点に字の左端、中央、右端のどれを合わせるかを決めます。
