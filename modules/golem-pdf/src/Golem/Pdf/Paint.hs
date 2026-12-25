@@ -365,14 +365,17 @@ unembeddedFonts (PdfObjects _ objects _) =
 {- | The colorants of the Separation and DeviceN colour spaces of all the
 objects, used or not, each once in the order found (docs/adr ADR 0232):
 not All and None, and not the process colorants Cyan, Magenta, Yellow
-and Black, which are no plate of their own.
+and Black, which are no plate of their own. The family, the colorant and
+the colorants may be references.
 -}
 spotColorants :: PdfObjects -> [Text]
-spotColorants (PdfObjects _ objects trailer) = nubOrdered (concatMap colorants (trailer : objects))
+spotColorants pdf@(PdfObjects _ objects trailer) = nubOrdered (concatMap colorants (trailer : objects))
   where
+    os = objsOf pdf
     colorants = \case
-      OArr (OName "Separation" : OName c : rest) -> spot c <> concatMap colorants rest
-      OArr (OName "DeviceN" : OArr cs : rest) -> concat [spot c | OName c <- cs] <> concatMap colorants rest
+      OArr (family : named : rest)
+        | OName "Separation" <- deref os family, OName c <- deref os named -> spot c <> concatMap colorants rest
+        | OName "DeviceN" <- deref os family, OArr cs <- deref os named -> concat [spot c | OName c <- map (deref os) cs] <> concatMap colorants rest
       OArr xs -> concatMap colorants xs
       ODict kvs -> concatMap (colorants . snd) kvs
       OStream kvs _ -> concatMap (colorants . snd) kvs

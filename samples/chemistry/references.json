@@ -1,0 +1,9283 @@
+[
+  {
+    "id": "abramson2024",
+    "type": "article-journal",
+    "title": "Accurate structure prediction of biomolecular interactions with AlphaFold 3",
+    "author": [
+      {
+        "family": "Abramson",
+        "given": "Josh"
+      },
+      {
+        "family": "Adler",
+        "given": "Jonas"
+      },
+      {
+        "family": "Dunger",
+        "given": "Jack"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "630",
+    "issue": "8016",
+    "page": "493-500",
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "DOI": "10.1038/s41586-024-07487-w",
+    "publisher": "Springer Science and Business Media LLC"
+  },
+  {
+    "id": "ackermann2025",
+    "type": "article",
+    "title": "Decay spectroscopy of heavy and superheavy nuclei",
+    "author": [
+      {
+        "family": "Ackermann",
+        "given": "Dieter"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "publisher": "arXiv",
+    "number": "arXiv:2501.04053",
+    "URL": "https://arxiv.org/abs/2501.04053"
+  },
+  {
+    "id": "alderson2023",
+    "type": "article-journal",
+    "title": "Systematic identification of conditionally folded intrinsically disordered regions by AlphaFold2",
+    "author": [
+      {
+        "family": "Alderson",
+        "given": "T. Reid"
+      },
+      {
+        "family": "Pritišanac",
+        "given": "Iva"
+      },
+      {
+        "family": "Kolarić",
+        "given": "Đesika"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "volume": "120",
+    "issue": "44",
+    "page": "e2304302120",
+    "issued": {
+      "date-parts": [
+        [
+          2023
+        ]
+      ]
+    },
+    "DOI": "10.1073/pnas.2304302120",
+    "publisher": "National Academy of Sciences"
+  },
+  {
+    "id": "alexandrov2019",
+    "type": "article",
+    "title": "Natural superheavy nuclei in astrophysical data",
+    "author": [
+      {
+        "family": "Alexandrov",
+        "given": "A."
+      },
+      {
+        "family": "Alexeev",
+        "given": "V."
+      },
+      {
+        "family": "Bagulya",
+        "given": "A."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    },
+    "publisher": "arXiv",
+    "number": "arXiv:1908.02931",
+    "URL": "https://arxiv.org/abs/1908.02931"
+  },
+  {
+    "id": "allred1961",
+    "type": "article-journal",
+    "title": "Electronegativity values from thermochemical data",
+    "container-title": "Journal of Inorganic and Nuclear Chemistry",
+    "author": [
+      {
+        "family": "Allred",
+        "given": "A.L."
+      }
+    ],
+    "volume": "17",
+    "issue": "3-4",
+    "page": "215-221",
+    "issued": {
+      "date-parts": [
+        [
+          1961
+        ]
+      ]
+    },
+    "DOI": "10.1016/0022-1902(61)80142-5"
+  },
+  {
+    "id": "anfinsen1961",
+    "type": "article-journal",
+    "title": "The kinetics of formation of native ribonuclease during oxidation of the reduced polypeptide chain",
+    "author": [
+      {
+        "family": "Anfinsen",
+        "given": "C. B."
+      },
+      {
+        "family": "Haber",
+        "given": "E."
+      },
+      {
+        "family": "Sela",
+        "given": "M."
+      },
+      {
+        "family": "White",
+        "given": "F. H."
+      }
+    ],
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "volume": "47",
+    "issue": "9",
+    "page": "1309-1314",
+    "issued": {
+      "date-parts": [
+        [
+          1961
+        ]
+      ]
+    },
+    "DOI": "10.1073/pnas.47.9.1309",
+    "publisher": "National Academy of Sciences"
+  },
+  {
+    "id": "anfinsen1972lecture",
+    "type": "speech",
+    "title": "Studies on the Principles that Govern the Folding of Protein Chains",
+    "author": [
+      {
+        "family": "Anfinsen",
+        "given": "Christian B."
+      }
+    ],
+    "genre": "Nobel Lecture",
+    "issued": {
+      "date-parts": [
+        [
+          1972,
+          12,
+          11
+        ]
+      ]
+    },
+    "URL": "https://www.nobelprize.org/uploads/2018/06/anfinsen-lecture.pdf",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    }
+  },
+  {
+    "id": "anfinsen1973",
+    "type": "article-journal",
+    "title": "Principles that Govern the Folding of Protein Chains",
+    "author": [
+      {
+        "family": "Anfinsen",
+        "given": "Christian B."
+      }
+    ],
+    "container-title": "Science",
+    "volume": "181",
+    "issue": "4096",
+    "page": "223-230",
+    "issued": {
+      "date-parts": [
+        [
+          1973
+        ]
+      ]
+    },
+    "DOI": "10.1126/science.181.4096.223",
+    "publisher": "American Association for the Advancement of Science (AAAS)"
+  },
+  {
+    "id": "aps-teflon",
+    "type": "webpage",
+    "title": "This Month in Physics History: April 6, 1938: Discovery of Teflon",
+    "URL": "https://www.aps.org/apsnews/2021/04/physics-history-teflon",
+    "issued": {
+      "date-parts": [
+        [
+          2021,
+          4
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "American Physical Society"
+      }
+    ]
+  },
+  {
+    "id": "arunan2011",
+    "type": "article-journal",
+    "title": "Definition of the hydrogen bond (IUPAC Recommendations 2011)",
+    "author": [
+      {
+        "family": "Arunan",
+        "given": "Elangannan"
+      },
+      {
+        "family": "Desiraju",
+        "given": "Gautam R."
+      },
+      {
+        "family": "Klein",
+        "given": "Roger A."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Pure and Applied Chemistry",
+    "volume": "83",
+    "issue": "8",
+    "page": "1637-1641",
+    "issued": {
+      "date-parts": [
+        [
+          2011
+        ]
+      ]
+    },
+    "DOI": "10.1351/pac-rec-10-01-02",
+    "publisher": "Walter de Gruyter GmbH"
+  },
+  {
+    "id": "ashokkumar2011",
+    "type": "article-journal",
+    "title": "Evaluating non-stick properties of different surface materials for contact frying",
+    "DOI": "10.1016/j.jfoodeng.2011.03.018",
+    "author": [
+      {
+        "family": "Ashokkumar",
+        "given": "Saranya"
+      },
+      {
+        "family": "Adler-Nissen",
+        "given": "Jens"
+      }
+    ],
+    "container-title": "Journal of Food Engineering",
+    "volume": "105",
+    "issue": "3",
+    "page": "537-544",
+    "publisher": "Elsevier BV",
+    "issued": {
+      "date-parts": [
+        [
+          2011
+        ]
+      ]
+    }
+  },
+  {
+    "id": "autumn2000",
+    "type": "article-journal",
+    "title": "Adhesive force of a single gecko foot-hair",
+    "author": [
+      {
+        "family": "Autumn",
+        "given": "Kellar"
+      },
+      {
+        "family": "Liang",
+        "given": "Yiching A."
+      },
+      {
+        "family": "Hsieh",
+        "given": "S. Tonia"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "405",
+    "issue": "6787",
+    "page": "681-685",
+    "issued": {
+      "date-parts": [
+        [
+          2000
+        ]
+      ]
+    },
+    "DOI": "10.1038/35015073",
+    "publisher": "Springer Science and Business Media LLC"
+  },
+  {
+    "id": "autumn2002",
+    "type": "article-journal",
+    "title": "Evidence for van der Waals adhesion in gecko setae",
+    "author": [
+      {
+        "family": "Autumn",
+        "given": "Kellar"
+      },
+      {
+        "family": "Sitti",
+        "given": "Metin"
+      },
+      {
+        "family": "Liang",
+        "given": "Yiching A."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "volume": "99",
+    "issue": "19",
+    "page": "12252-12256",
+    "issued": {
+      "date-parts": [
+        [
+          2002
+        ]
+      ]
+    },
+    "DOI": "10.1073/pnas.192252799",
+    "publisher": "National Academy of Sciences"
+  },
+  {
+    "id": "baldwin2011",
+    "type": "article-journal",
+    "title": "Metastability of Native Proteins and the Phenomenon of Amyloid Formation",
+    "author": [
+      {
+        "family": "Baldwin",
+        "given": "Andrew J."
+      },
+      {
+        "family": "Knowles",
+        "given": "Tuomas P. J."
+      },
+      {
+        "family": "Tartaglia",
+        "given": "Gian Gaetano"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Journal of the American Chemical Society",
+    "volume": "133",
+    "issue": "36",
+    "page": "14160-14163",
+    "issued": {
+      "date-parts": [
+        [
+          2011
+        ]
+      ]
+    },
+    "DOI": "10.1021/ja2017703",
+    "publisher": "American Chemical Society (ACS)"
+  },
+  {
+    "id": "bao2000",
+    "type": "article-journal",
+    "title": "Neutron cross sections for nucleosynthesis studies",
+    "author": [
+      {
+        "family": "Bao",
+        "given": "Z.Y."
+      },
+      {
+        "family": "Beer",
+        "given": "H."
+      },
+      {
+        "family": "Käppeler",
+        "given": "F."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Atomic Data and Nuclear Data Tables",
+    "volume": "76",
+    "issue": "1",
+    "page": "70-154",
+    "issued": {
+      "date-parts": [
+        [
+          2000,
+          9
+        ]
+      ]
+    },
+    "DOI": "10.1006/adnd.2000.0838"
+  },
+  {
+    "id": "barber2011",
+    "type": "article-journal",
+    "title": "Discovery of the elements with atomic numbers greater than or equal to 113 (IUPAC Technical Report)",
+    "author": [
+      {
+        "family": "Barber",
+        "given": "Robert C."
+      },
+      {
+        "family": "Karol",
+        "given": "Paul J."
+      },
+      {
+        "family": "Nakahara",
+        "given": "Hiromichi"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Pure and Applied Chemistry",
+    "volume": "83",
+    "issue": "7",
+    "page": "1485-1498",
+    "issued": {
+      "date-parts": [
+        [
+          2011,
+          6,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1351/pac-rep-10-05-01"
+  },
+  {
+    "id": "bartlett1962",
+    "type": "article-journal",
+    "title": "Xenon hexafluoroplatinate(V) Xe+[PtF6]−",
+    "container-title": "Proceedings of the Chemical Society",
+    "issue": "June",
+    "page": "197-236",
+    "issued": {
+      "date-parts": [
+        [
+          1962
+        ]
+      ]
+    },
+    "DOI": "10.1039/ps9620000197",
+    "author": [
+      {
+        "family": "Bartlett",
+        "given": "N."
+      }
+    ],
+    "note": "DOI は 1962 年 6 月号の全体（197–236 頁）を指す。論文の開始頁は 218 とされるが本文で未確認"
+  },
+  {
+    "id": "basu2026",
+    "type": "article",
+    "title": "Structure-based prediction of kinase signalling across evolution",
+    "author": [
+      {
+        "family": "Basu",
+        "given": "Souradeep"
+      },
+      {
+        "family": "Zielinski",
+        "given": "Michal"
+      },
+      {
+        "family": "Assael",
+        "given": "Yannis"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    },
+    "DOI": "10.64898/2026.12.10.772706",
+    "publisher": "openRxiv"
+  },
+  {
+    "id": "beeman2012",
+    "type": "article-journal",
+    "title": "First Measurement of the Partial Widths of 209Bi Decay to the Ground and to the First Excited States",
+    "author": [
+      {
+        "family": "Beeman",
+        "given": "J. W."
+      },
+      {
+        "family": "Biassoni",
+        "given": "M."
+      },
+      {
+        "family": "Brofferio",
+        "given": "C."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "108",
+    "issue": "6",
+    "page": "062501",
+    "issued": {
+      "date-parts": [
+        [
+          2012,
+          2,
+          9
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevLett.108.062501"
+  },
+  {
+    "id": "bender1999",
+    "type": "article-journal",
+    "title": "Shell structure of superheavy nuclei in self-consistent mean-field models",
+    "author": [
+      {
+        "family": "Bender",
+        "given": "M."
+      },
+      {
+        "family": "Rutz",
+        "given": "K."
+      },
+      {
+        "family": "Reinhard",
+        "given": "P.-G."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "60",
+    "issue": "3",
+    "page": "034304",
+    "issued": {
+      "date-parts": [
+        [
+          1999,
+          8,
+          11
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.60.034304"
+  },
+  {
+    "id": "benzaid2020",
+    "type": "article-journal",
+    "title": "Bethe–Weizsäcker semiempirical mass formula coefficients 2019 update based on AME2016",
+    "author": [
+      {
+        "family": "Benzaid",
+        "given": "Djelloul"
+      },
+      {
+        "family": "Bentridi",
+        "given": "Salaheddine"
+      },
+      {
+        "family": "Kerraci",
+        "given": "Abdelkader"
+      },
+      {
+        "family": "Amrani",
+        "given": "Naima"
+      }
+    ],
+    "container-title": "Nuclear Science and Techniques",
+    "volume": "31",
+    "issue": "1",
+    "page": "9",
+    "issued": {
+      "date-parts": [
+        [
+          2020,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1007/s41365-019-0718-8"
+  },
+  {
+    "id": "berkholz2012",
+    "type": "article-journal",
+    "title": "Nonplanar peptide bonds in proteins are common and conserved but not biased toward active sites",
+    "author": [
+      {
+        "family": "Berkholz",
+        "given": "Donald S."
+      },
+      {
+        "family": "Driggers",
+        "given": "Camden M."
+      },
+      {
+        "family": "Shapovalov",
+        "given": "Maxim V."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "volume": "109",
+    "issue": "2",
+    "page": "449-453",
+    "issued": {
+      "date-parts": [
+        [
+          2012
+        ]
+      ]
+    },
+    "DOI": "10.1073/pnas.1107115108",
+    "publisher": "National Academy of Sciences"
+  },
+  {
+    "id": "bertoni2026",
+    "type": "article-journal",
+    "title": "AlphaFold Protein Structure Database 2025: a redesigned interface and updated structural coverage",
+    "author": [
+      {
+        "family": "Bertoni",
+        "given": "Damian"
+      },
+      {
+        "family": "Tsenkov",
+        "given": "Maxim"
+      },
+      {
+        "family": "Magana",
+        "given": "Paulyna"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nucleic Acids Research",
+    "volume": "54",
+    "issue": "D1",
+    "page": "D358-D362",
+    "issued": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    },
+    "DOI": "10.1093/nar/gkaf1226",
+    "publisher": "Oxford University Press (OUP)"
+  },
+  {
+    "id": "bfr-ptfe",
+    "type": "webpage",
+    "title": "Selected questions and answers on cookware, ovenware and frying pans with a non-stick coating made of PTFE",
+    "issued": {
+      "date-parts": [
+        [
+          2025,
+          7,
+          2
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "German Federal Institute for Risk Assessment (BfR)"
+      }
+    ]
+  },
+  {
+    "id": "blanksby2003",
+    "type": "article-journal",
+    "title": "Bond Dissociation Energies of Organic Molecules",
+    "container-title": "Accounts of Chemical Research",
+    "author": [
+      {
+        "family": "Blanksby",
+        "given": "Stephen J."
+      },
+      {
+        "family": "Ellison",
+        "given": "G. Barney"
+      }
+    ],
+    "volume": "36",
+    "issue": "4",
+    "page": "255-263",
+    "issued": {
+      "date-parts": [
+        [
+          2003
+        ]
+      ]
+    },
+    "DOI": "10.1021/ar020230d"
+  },
+  {
+    "id": "bohr1913",
+    "type": "article-journal",
+    "title": "On the constitution of atoms and molecules",
+    "container-title": "The London, Edinburgh, and Dublin Philosophical Magazine and Journal of Science",
+    "author": [
+      {
+        "family": "Bohr",
+        "given": "N."
+      }
+    ],
+    "volume": "26",
+    "issue": "151",
+    "page": "1-25",
+    "issued": {
+      "date-parts": [
+        [
+          1913
+        ]
+      ]
+    },
+    "DOI": "10.1080/14786441308634955"
+  },
+  {
+    "issue": "5",
+    "DOI": "10.1103/physrev.56.426",
+    "type": "journal-article",
+    "page": "426-450",
+    "title": "The Mechanism of Nuclear Fission",
+    "volume": "56",
+    "container-title": "Physical Review",
+    "issued": {
+      "date-parts": [
+        [
+          1939,
+          9,
+          1
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Bohr",
+        "given": "Niels"
+      },
+      {
+        "family": "Wheeler",
+        "given": "John Archibald"
+      }
+    ],
+    "id": "bohr1939"
+  },
+  {
+    "id": "born1926a",
+    "type": "article-journal",
+    "title": "Zur Quantenmechanik der Stoßvorgänge",
+    "container-title": "Zeitschrift für Physik",
+    "author": [
+      {
+        "family": "Born",
+        "given": "Max"
+      }
+    ],
+    "volume": "37",
+    "issue": "12",
+    "page": "863-867",
+    "issued": {
+      "date-parts": [
+        [
+          1926
+        ]
+      ]
+    },
+    "DOI": "10.1007/bf01397477"
+  },
+  {
+    "id": "born1926b",
+    "type": "article-journal",
+    "title": "Quantenmechanik der Stoßvorgänge",
+    "container-title": "Zeitschrift für Physik",
+    "author": [
+      {
+        "family": "Born",
+        "given": "Max"
+      }
+    ],
+    "volume": "38",
+    "issue": "11-12",
+    "page": "803-827",
+    "issued": {
+      "date-parts": [
+        [
+          1926
+        ]
+      ]
+    },
+    "DOI": "10.1007/bf01397184"
+  },
+  {
+    "id": "brecher2006",
+    "type": "article-journal",
+    "title": "Graphical representation of stereochemical configuration (IUPAC Recommendations 2006)",
+    "container-title": "Pure and Applied Chemistry",
+    "author": [
+      {
+        "family": "Brecher",
+        "given": "Jonathan"
+      }
+    ],
+    "volume": "78",
+    "issue": "10",
+    "page": "1897-1970",
+    "issued": {
+      "date-parts": [
+        [
+          2006
+        ]
+      ]
+    },
+    "DOI": "10.1351/pac200678101897"
+  },
+  {
+    "id": "brecher2008",
+    "type": "article-journal",
+    "title": "Graphical representation standards for chemical structure diagrams (IUPAC Recommendations 2008)",
+    "container-title": "Pure and Applied Chemistry",
+    "author": [
+      {
+        "family": "Brecher",
+        "given": "Jonathan"
+      }
+    ],
+    "volume": "80",
+    "issue": "2",
+    "page": "277-410",
+    "issued": {
+      "date-parts": [
+        [
+          2008
+        ]
+      ]
+    },
+    "DOI": "10.1351/pac200880020277"
+  },
+  {
+    "id": "brill1993",
+    "type": "article-journal",
+    "title": "Kinetics and mechanisms of thermal decomposition of nitroaromatic explosives",
+    "DOI": "10.1021/cr00024a005",
+    "author": [
+      {
+        "family": "Brill",
+        "given": "Thomas B."
+      },
+      {
+        "family": "James",
+        "given": "Kenneth J."
+      }
+    ],
+    "container-title": "Chemical Reviews",
+    "volume": "93",
+    "issue": "8",
+    "page": "2667-2692",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          1993
+        ]
+      ]
+    }
+  },
+  {
+    "id": "brionnet2026",
+    "type": "article-journal",
+    "title": "Study and Identification of Fast Non-Fusion Reaction Products in the Search for New Element Z = 119 in 51V + 248Cm → 299−x119 Fusion-Evaporation Reaction",
+    "author": [
+      {
+        "family": "Brionnet",
+        "given": "Pierre"
+      },
+      {
+        "family": "Bordeau",
+        "given": "Martin Wladislas"
+      },
+      {
+        "family": "Grzywacz",
+        "given": "Robert K."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Journal of the Physical Society of Japan",
+    "volume": "95",
+    "issue": "6",
+    "page": "064201",
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          6,
+          15
+        ]
+      ]
+    },
+    "DOI": "10.7566/jpsj.95.064201"
+  },
+  {
+    "id": "brundle1968",
+    "type": "article-journal",
+    "title": "High resolution molecular photoelectron spectroscopy II. Water and deuterium oxide",
+    "container-title": "Proceedings of the Royal Society of London. Series A. Mathematical and Physical Sciences",
+    "author": [
+      {
+        "family": "Brundle",
+        "given": "C. R."
+      },
+      {
+        "family": "Turner",
+        "given": "David Warren"
+      }
+    ],
+    "volume": "307",
+    "issue": "1488",
+    "page": "27-36",
+    "issued": {
+      "date-parts": [
+        [
+          1968
+        ]
+      ]
+    },
+    "DOI": "10.1098/rspa.1968.0172"
+  },
+  {
+    "issue": "29",
+    "DOI": "10.1002/anie.201302742",
+    "type": "journal-article",
+    "page": "7583-7585",
+    "title": "Evidence for Low‐Temperature Melting of Mercury owing to Relativity",
+    "volume": "52",
+    "container-title": "Angewandte Chemie International Edition",
+    "issued": {
+      "date-parts": [
+        [
+          2013,
+          6,
+          18
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Calvo",
+        "given": "Florent"
+      },
+      {
+        "family": "Pahl",
+        "given": "Elke"
+      },
+      {
+        "family": "Wormit",
+        "given": "Michael"
+      },
+      {
+        "family": "Schwerdtfeger",
+        "given": "Peter"
+      }
+    ],
+    "id": "calvo2013"
+  },
+  {
+    "id": "cccbdb",
+    "type": "webpage",
+    "title": "NIST Computational Chemistry Comparison and Benchmark Database",
+    "author": [
+      {
+        "literal": "National Institute of Standards and Technology"
+      }
+    ],
+    "URL": "https://cccbdb.nist.gov/",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    }
+  },
+  {
+    "id": "chakravarty2024",
+    "type": "article-journal",
+    "title": "AlphaFold predictions of fold-switched conformations are driven by structure memorization",
+    "author": [
+      {
+        "family": "Chakravarty",
+        "given": "Devlina"
+      },
+      {
+        "family": "Schafer",
+        "given": "Joseph W."
+      },
+      {
+        "family": "Chen",
+        "given": "Ethan A."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature Communications",
+    "volume": "15",
+    "issue": "1",
+    "page": "7296",
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "DOI": "10.1038/s41467-024-51801-z",
+    "publisher": "Springer Science and Business Media LLC"
+  },
+  {
+    "id": "chng2012",
+    "type": "article-journal",
+    "title": "Experimental and Theoretical Investigations of Energy Transfer and Hydrogen-Bond Breaking in the Water Dimer",
+    "author": [
+      {
+        "family": "Ch’ng",
+        "given": "Lee C."
+      },
+      {
+        "family": "Samanta",
+        "given": "Amit K."
+      },
+      {
+        "family": "Czakó",
+        "given": "Gábor"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Journal of the American Chemical Society",
+    "volume": "134",
+    "issue": "37",
+    "page": "15430-15435",
+    "issued": {
+      "date-parts": [
+        [
+          2012
+        ]
+      ]
+    },
+    "DOI": "10.1021/ja305500x",
+    "publisher": "American Chemical Society (ACS)"
+  },
+  {
+    "id": "ciaaw-abridged2024",
+    "type": "webpage",
+    "title": "Abridged Standard Atomic Weights",
+    "author": [
+      {
+        "literal": "CIAAW"
+      }
+    ],
+    "URL": "https://ciaaw.org/abridged-atomic-weights.htm",
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    }
+  },
+  {
+    "id": "ciaaw2025",
+    "type": "article-journal",
+    "title": "Standard atomic weights of three technology critical elements revised",
+    "container-title": "Chemistry International",
+    "volume": "47",
+    "issue": "1",
+    "page": "20-20",
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "DOI": "10.1515/ci-2025-0105"
+  },
+  {
+    "id": "claassen1962",
+    "type": "article-journal",
+    "title": "Xenon Tetrafluoride",
+    "container-title": "Journal of the American Chemical Society",
+    "author": [
+      {
+        "family": "Claassen",
+        "given": "Howard H."
+      },
+      {
+        "family": "Selig",
+        "given": "Henry."
+      },
+      {
+        "family": "Malm",
+        "given": "John G."
+      }
+    ],
+    "volume": "84",
+    "issue": "18",
+    "page": "3593-3593",
+    "issued": {
+      "date-parts": [
+        [
+          1962
+        ]
+      ]
+    },
+    "DOI": "10.1021/ja00877a042"
+  },
+  {
+    "id": "clark1962",
+    "type": "article-journal",
+    "title": "Partial disordering and crystal transitions in polytetrafluoroethylene",
+    "DOI": "10.1524/zkri.1962.117.2-3.119",
+    "author": [
+      {
+        "family": "Clark",
+        "given": "E. S."
+      },
+      {
+        "family": "Muus",
+        "given": "L. T."
+      }
+    ],
+    "container-title": "Zeitschrift für Kristallographie",
+    "volume": "117",
+    "issue": "2-3",
+    "page": "119-127",
+    "publisher": "Walter de Gruyter GmbH",
+    "issued": {
+      "date-parts": [
+        [
+          1962
+        ]
+      ]
+    }
+  },
+  {
+    "id": "clauss2014",
+    "type": "article-journal",
+    "title": "Rabbit-ears hybrids, VSEPR sterics, and other orbital anachronisms",
+    "container-title": "Chem. Educ. Res. Pract.",
+    "author": [
+      {
+        "family": "Clauss",
+        "given": "Allen D."
+      },
+      {
+        "family": "Nelsen",
+        "given": "Stephen F."
+      },
+      {
+        "family": "Ayoub",
+        "given": "Mohamed"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "volume": "15",
+    "issue": "4",
+    "page": "417-434",
+    "issued": {
+      "date-parts": [
+        [
+          2014
+        ]
+      ]
+    },
+    "DOI": "10.1039/c4rp00057a"
+  },
+  {
+    "id": "cordero2008",
+    "type": "article-journal",
+    "title": "Covalent radii revisited",
+    "container-title": "Dalton Transactions",
+    "author": [
+      {
+        "family": "Cordero",
+        "given": "Beatriz"
+      },
+      {
+        "family": "Gómez",
+        "given": "Verónica"
+      },
+      {
+        "family": "Platero-Prats",
+        "given": "Ana E."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "issue": "21",
+    "page": "2832",
+    "issued": {
+      "date-parts": [
+        [
+          2008
+        ]
+      ]
+    },
+    "DOI": "10.1039/b801115j"
+  },
+  {
+    "id": "corish2003",
+    "type": "article-journal",
+    "title": "Name and Symbol of the Element with Atomic Number 110 (IUPAC Recommendations 2003)",
+    "author": [
+      {
+        "family": "Corish",
+        "given": "John"
+      },
+      {
+        "family": "Rosenblatt",
+        "given": "G. M."
+      }
+    ],
+    "container-title": "Pure and Applied Chemistry",
+    "volume": "75",
+    "issue": "10",
+    "page": "1613-1615",
+    "issued": {
+      "date-parts": [
+        [
+          2003,
+          1,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1351/pac200375101613"
+  },
+  {
+    "id": "corish2004",
+    "type": "article-journal",
+    "title": "Name and symbol of the element with atomic number 111 (IUPAC Recommendations 2004)",
+    "author": [
+      {
+        "family": "Corish",
+        "given": "John"
+      },
+      {
+        "family": "Rosenblatt",
+        "given": "G. M."
+      }
+    ],
+    "container-title": "Pure and Applied Chemistry",
+    "volume": "76",
+    "issue": "12",
+    "page": "2101-2103",
+    "issued": {
+      "date-parts": [
+        [
+          2004,
+          1,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1351/pac200476122101"
+  },
+  {
+    "id": "csj2017",
+    "type": "report",
+    "title": "原子量表（2017）",
+    "author": [
+      {
+        "literal": "日本化学会 原子量専門委員会"
+      }
+    ],
+    "language": "ja",
+    "URL": "https://www.mhlw.go.jp/content/11130500/001206780.pdf",
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    }
+  },
+  {
+    "id": "cwiok1996",
+    "type": "article-journal",
+    "title": "Shell structure of the superheavy elements",
+    "author": [
+      {
+        "family": "Ćwiok",
+        "given": "S."
+      },
+      {
+        "family": "Dobaczewski",
+        "given": "J."
+      },
+      {
+        "family": "Heenen",
+        "given": "P.-H."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nuclear Physics A",
+    "volume": "611",
+    "issue": "2-3",
+    "page": "211-246",
+    "issued": {
+      "date-parts": [
+        [
+          1996,
+          12
+        ]
+      ]
+    },
+    "DOI": "10.1016/S0375-9474(96)00337-5"
+  },
+  {
+    "id": "dalvi2010",
+    "type": "article-journal",
+    "title": "Molecular origins of fluorocarbon hydrophobicity",
+    "DOI": "10.1073/pnas.0915169107",
+    "author": [
+      {
+        "family": "Dalvi",
+        "given": "Vishwanath H."
+      },
+      {
+        "family": "Rossky",
+        "given": "Peter J."
+      }
+    ],
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "volume": "107",
+    "issue": "31",
+    "page": "13603-13607",
+    "publisher": "National Academy of Sciences",
+    "issued": {
+      "date-parts": [
+        [
+          2010
+        ]
+      ]
+    }
+  },
+  {
+    "id": "davies1972",
+    "type": "article-journal",
+    "title": "Graphitization of diamond at zero pressure and at a high pressure",
+    "DOI": "10.1098/rspa.1972.0086",
+    "author": [
+      {
+        "family": "Davies",
+        "given": "G."
+      },
+      {
+        "family": "Evans",
+        "given": "Trevor"
+      }
+    ],
+    "container-title": "Proceedings of the Royal Society of London. A. Mathematical and Physical Sciences",
+    "volume": "328",
+    "issue": "1574",
+    "page": "413-427",
+    "publisher": "The Royal Society",
+    "issued": {
+      "date-parts": [
+        [
+          1972
+        ]
+      ]
+    }
+  },
+  {
+    "id": "davisson1927",
+    "type": "article-journal",
+    "title": "Diffraction of Electrons by a Crystal of Nickel",
+    "container-title": "Physical Review",
+    "author": [
+      {
+        "family": "Davisson",
+        "given": "C."
+      },
+      {
+        "family": "Germer",
+        "given": "L. H."
+      }
+    ],
+    "volume": "30",
+    "issue": "6",
+    "page": "705-740",
+    "issued": {
+      "date-parts": [
+        [
+          1927
+        ]
+      ]
+    },
+    "DOI": "10.1103/physrev.30.705"
+  },
+  {
+    "id": "davisson1927nature",
+    "type": "article-journal",
+    "title": "The Scattering of Electrons by a Single Crystal of Nickel",
+    "container-title": "Nature",
+    "author": [
+      {
+        "family": "Davisson",
+        "given": "C."
+      },
+      {
+        "family": "Germer",
+        "given": "L. H."
+      }
+    ],
+    "volume": "119",
+    "issue": "2998",
+    "page": "558-560",
+    "issued": {
+      "date-parts": [
+        [
+          1927
+        ]
+      ]
+    },
+    "DOI": "10.1038/119558a0"
+  },
+  {
+    "id": "debroglie1925",
+    "type": "article-journal",
+    "title": "Recherches sur la théorie des Quanta",
+    "container-title": "Annales de Physique",
+    "author": [
+      {
+        "family": "De Broglie",
+        "given": "Louis"
+      }
+    ],
+    "volume": "10",
+    "issue": "3",
+    "page": "22-128",
+    "issued": {
+      "date-parts": [
+        [
+          1925
+        ]
+      ]
+    },
+    "DOI": "10.1051/anphys/192510030022"
+  },
+  {
+    "id": "dellinger2011",
+    "type": "article-journal",
+    "title": "Upper limits for the existence of long-lived isotopes of roentgenium in natural gold",
+    "author": [
+      {
+        "family": "Dellinger",
+        "given": "F."
+      },
+      {
+        "family": "Kutschera",
+        "given": "W."
+      },
+      {
+        "family": "Forstner",
+        "given": "O."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "83",
+    "issue": "1",
+    "page": "015801",
+    "issued": {
+      "date-parts": [
+        [
+          2011,
+          1,
+          28
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.83.015801"
+  },
+  {
+    "id": "demarcillac2003",
+    "type": "article-journal",
+    "title": "Experimental detection of α-particles from the radioactive decay of natural bismuth",
+    "author": [
+      {
+        "family": "de Marcillac",
+        "given": "Pierre"
+      },
+      {
+        "family": "Coron",
+        "given": "Noël"
+      },
+      {
+        "family": "Dambier",
+        "given": "Gérard"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "422",
+    "issue": "6934",
+    "page": "876-878",
+    "issued": {
+      "date-parts": [
+        [
+          2003,
+          4
+        ]
+      ]
+    },
+    "DOI": "10.1038/nature01541"
+  },
+  {
+    "id": "dill1990",
+    "type": "article-journal",
+    "title": "Dominant forces in protein folding",
+    "author": [
+      {
+        "family": "Dill",
+        "given": "Ken A."
+      }
+    ],
+    "container-title": "Biochemistry",
+    "volume": "29",
+    "issue": "31",
+    "page": "7133-7155",
+    "issued": {
+      "date-parts": [
+        [
+          1990
+        ]
+      ]
+    },
+    "DOI": "10.1021/bi00483a001",
+    "publisher": "American Chemical Society (ACS)"
+  },
+  {
+    "id": "dill1997",
+    "type": "article-journal",
+    "title": "From Levinthal to pathways to funnels",
+    "author": [
+      {
+        "family": "Dill",
+        "given": "Ken A."
+      },
+      {
+        "family": "Chan",
+        "given": "Hue Sun"
+      }
+    ],
+    "container-title": "Nature Structural & Molecular Biology",
+    "volume": "4",
+    "issue": "1",
+    "page": "10-19",
+    "issued": {
+      "date-parts": [
+        [
+          1997
+        ]
+      ]
+    },
+    "DOI": "10.1038/nsb0197-10",
+    "publisher": "Springer Science and Business Media LLC"
+  },
+  {
+    "id": "dill2012",
+    "type": "article-journal",
+    "title": "The Protein-Folding Problem, 50 Years On",
+    "author": [
+      {
+        "family": "Dill",
+        "given": "Ken A."
+      },
+      {
+        "family": "MacCallum",
+        "given": "Justin L."
+      }
+    ],
+    "container-title": "Science",
+    "volume": "338",
+    "issue": "6110",
+    "page": "1042-1046",
+    "issued": {
+      "date-parts": [
+        [
+          2012
+        ]
+      ]
+    },
+    "DOI": "10.1126/science.1219021",
+    "publisher": "American Association for the Advancement of Science (AAAS)"
+  },
+  {
+    "id": "dilorenzo2025",
+    "type": "article-journal",
+    "title": "Periodic cooking of eggs",
+    "author": [
+      {
+        "family": "Di Lorenzo",
+        "given": "Emilia"
+      },
+      {
+        "family": "Romano",
+        "given": "Francesca"
+      },
+      {
+        "family": "Ciriaco",
+        "given": "Lidia"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Communications Engineering",
+    "volume": "4",
+    "issue": "1",
+    "page": "5",
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "DOI": "10.1038/s44172-024-00334-w",
+    "publisher": "Springer Science and Business Media LLC"
+  },
+  {
+    "id": "dong2017",
+    "type": "article-journal",
+    "title": "A stable compound of helium and sodium at high pressure",
+    "container-title": "Nature Chemistry",
+    "author": [
+      {
+        "family": "Dong",
+        "given": "Xiao"
+      },
+      {
+        "family": "Oganov",
+        "given": "Artem R."
+      },
+      {
+        "family": "Goncharov",
+        "given": "Alexander F."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "volume": "9",
+    "issue": "5",
+    "page": "440-445",
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "DOI": "10.1038/nchem.2716"
+  },
+  {
+    "id": "dupont-handbook",
+    "type": "report",
+    "title": "Teflon PTFE fluoropolymer resin: Properties Handbook",
+    "URL": "https://cdn.toxicdocs.org/K6/K6RD4NNj8dVar4pb7aORgak4X/K6RD4NNj8dVar4pb7aORgak4X.pdf",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "DuPont"
+      }
+    ]
+  },
+  {
+    "id": "dvorak2006",
+    "type": "article-journal",
+    "title": "Doubly Magic Nucleus 270Hs (Z = 108, N = 162)",
+    "author": [
+      {
+        "family": "Dvorak",
+        "given": "J."
+      },
+      {
+        "family": "Brüchle",
+        "given": "W."
+      },
+      {
+        "family": "Chelnokov",
+        "given": "M."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "97",
+    "issue": "24",
+    "page": "242501",
+    "issued": {
+      "date-parts": [
+        [
+          2006,
+          12,
+          14
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevLett.97.242501"
+  },
+  {
+    "id": "eichler2007",
+    "type": "article-journal",
+    "title": "Chemical characterization of element 112",
+    "author": [
+      {
+        "family": "Eichler",
+        "given": "R."
+      },
+      {
+        "family": "Aksenov",
+        "given": "N. V."
+      },
+      {
+        "family": "Belozerov",
+        "given": "A. V."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "447",
+    "issue": "7140",
+    "page": "72-75",
+    "issued": {
+      "date-parts": [
+        [
+          2007,
+          5
+        ]
+      ]
+    },
+    "DOI": "10.1038/nature05761"
+  },
+  {
+    "id": "eisenberg2003",
+    "type": "article-journal",
+    "title": "The discovery of the α-helix and β-sheet, the principal structural features of proteins",
+    "author": [
+      {
+        "family": "Eisenberg",
+        "given": "David"
+      }
+    ],
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "volume": "100",
+    "issue": "20",
+    "page": "11207-11210",
+    "issued": {
+      "date-parts": [
+        [
+          2003
+        ]
+      ]
+    },
+    "DOI": "10.1073/pnas.2034522100",
+    "publisher": "National Academy of Sciences"
+  },
+  {
+    "id": "elhosry2025",
+    "type": "article-journal",
+    "title": "Maillard Reaction: Mechanism, Influencing Parameters, Advantages, Disadvantages, and Food Industrial Applications: A Review",
+    "author": [
+      {
+        "family": "El Hosry",
+        "given": "Leina"
+      },
+      {
+        "family": "Elias",
+        "given": "Vanessa"
+      },
+      {
+        "family": "Chamoun",
+        "given": "Vanessa"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Foods",
+    "volume": "14",
+    "issue": "11",
+    "page": "1881",
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "DOI": "10.3390/foods14111881",
+    "publisher": "MDPI AG"
+  },
+  {
+    "id": "ellis1968",
+    "type": "article-journal",
+    "title": "Dielectric investigation of the thermal decomposition of sodium azide",
+    "DOI": "10.1039/tf9686401034",
+    "author": [
+      {
+        "family": "Ellis",
+        "given": "P."
+      },
+      {
+        "family": "Hall",
+        "given": "P. G."
+      }
+    ],
+    "container-title": "Transactions of the Faraday Society",
+    "volume": "64",
+    "page": "1034",
+    "publisher": "Royal Society of Chemistry (RSC)",
+    "issued": {
+      "date-parts": [
+        [
+          1968
+        ]
+      ]
+    }
+  },
+  {
+    "id": "ellis2001",
+    "type": "article-journal",
+    "title": "Thermolysis of fluoropolymers as a potential source of halogenated organic acids in the environment",
+    "DOI": "10.1038/35085548",
+    "author": [
+      {
+        "family": "Ellis",
+        "given": "David A."
+      },
+      {
+        "family": "Mabury",
+        "given": "Scott A."
+      },
+      {
+        "family": "Martin",
+        "given": "Jonathan W."
+      },
+      {
+        "family": "Muir",
+        "given": "Derek C. G."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "412",
+    "issue": "6844",
+    "page": "321-324",
+    "publisher": "Springer Science and Business Media LLC",
+    "issued": {
+      "date-parts": [
+        [
+          2001
+        ]
+      ]
+    }
+  },
+  {
+    "id": "embl2026",
+    "type": "webpage",
+    "title": "Millions of protein complexes added to AlphaFold Database shed light on how proteins interact",
+    "author": [
+      {
+        "literal": "EMBL"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          3,
+          16
+        ]
+      ]
+    },
+    "URL": "https://www.embl.org/news/science-technology/first-complexes-alphafold-database/",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    }
+  },
+  {
+    "id": "engh1991",
+    "type": "article-journal",
+    "title": "Accurate bond and angle parameters for X-ray protein structure refinement",
+    "author": [
+      {
+        "family": "Engh",
+        "given": "R. A."
+      },
+      {
+        "family": "Huber",
+        "given": "R."
+      }
+    ],
+    "container-title": "Acta Crystallographica Section A Foundations of Crystallography",
+    "volume": "47",
+    "issue": "4",
+    "page": "392-400",
+    "issued": {
+      "date-parts": [
+        [
+          1991
+        ]
+      ]
+    },
+    "DOI": "10.1107/s0108767391001071",
+    "publisher": "International Union of Crystallography (IUCr)"
+  },
+  {
+    "id": "env-pfas-2025",
+    "type": "webpage",
+    "title": "「水質基準に関する省令の一部を改正する省令」及び「水道法施行規則の一部を改正する省令」の公布等について",
+    "URL": "https://www.env.go.jp/press/press_00075.html",
+    "issued": {
+      "date-parts": [
+        [
+          2025,
+          6,
+          30
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "環境省"
+      }
+    ]
+  },
+  {
+    "id": "epa-stewardship",
+    "type": "webpage",
+    "title": "Fact Sheet: 2010/2015 PFOA Stewardship Program",
+    "URL": "https://www.epa.gov/assessing-and-managing-chemicals-under-tsca/fact-sheet-20102015-pfoa-stewardship-program",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "U.S. Environmental Protection Agency"
+      }
+    ]
+  },
+  {
+    "id": "ertl2008",
+    "type": "article-journal",
+    "title": "Reactions at Surfaces: From Atoms to Complexity (Nobel Lecture)",
+    "DOI": "10.1002/anie.200800480",
+    "author": [
+      {
+        "family": "Ertl",
+        "given": "Gerhard"
+      }
+    ],
+    "container-title": "Angewandte Chemie International Edition",
+    "volume": "47",
+    "issue": "19",
+    "page": "3524-3535",
+    "publisher": "Wiley",
+    "issued": {
+      "date-parts": [
+        [
+          2008
+        ]
+      ]
+    }
+  },
+  {
+    "id": "even2014",
+    "type": "article-journal",
+    "title": "Synthesis and detection of a seaborgium carbonyl complex",
+    "author": [
+      {
+        "family": "Even",
+        "given": "J."
+      },
+      {
+        "family": "Yakushev",
+        "given": "A."
+      },
+      {
+        "family": "Düllmann",
+        "given": "Ch. E."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Science",
+    "volume": "345",
+    "issue": "6203",
+    "page": "1491-1493",
+    "issued": {
+      "date-parts": [
+        [
+          2014,
+          9,
+          19
+        ]
+      ]
+    },
+    "DOI": "10.1126/science.1255720"
+  },
+  {
+    "id": "fedorchenko2021",
+    "type": "article-journal",
+    "title": "On formation of dry spots in heated liquid films",
+    "DOI": "10.1063/5.0035547",
+    "author": [
+      {
+        "family": "Fedorchenko",
+        "given": "A. I."
+      },
+      {
+        "family": "Hruby",
+        "given": "J."
+      }
+    ],
+    "container-title": "Physics of Fluids",
+    "volume": "33",
+    "issue": "2",
+    "publisher": "AIP Publishing",
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    }
+  },
+  {
+    "id": "fiset1972",
+    "type": "article-journal",
+    "title": "Calculation of half-lives for superheavy nuclei",
+    "author": [
+      {
+        "family": "Fiset",
+        "given": "E.O."
+      },
+      {
+        "family": "Nix",
+        "given": "J.R."
+      }
+    ],
+    "container-title": "Nuclear Physics A",
+    "volume": "193",
+    "issue": "2",
+    "page": "647-671",
+    "issued": {
+      "date-parts": [
+        [
+          1972,
+          10
+        ]
+      ]
+    },
+    "DOI": "10.1016/0375-9474(72)90346-6"
+  },
+  {
+    "id": "fox1950",
+    "type": "article-journal",
+    "title": "The spreading of liquids on low energy surfaces. I. polytetrafluoroethylene",
+    "DOI": "10.1016/0095-8522(50)90044-4",
+    "author": [
+      {
+        "family": "Fox",
+        "given": "H.W"
+      },
+      {
+        "family": "Zisman",
+        "given": "W.A"
+      }
+    ],
+    "container-title": "Journal of Colloid Science",
+    "volume": "5",
+    "issue": "6",
+    "page": "514-531",
+    "publisher": "Elsevier BV",
+    "issued": {
+      "date-parts": [
+        [
+          1950
+        ]
+      ]
+    }
+  },
+  {
+    "id": "gates2018",
+    "type": "article-journal",
+    "title": "First Direct Measurements of Superheavy-Element Mass Numbers",
+    "author": [
+      {
+        "family": "Gates",
+        "given": "J. M."
+      },
+      {
+        "family": "Pang",
+        "given": "G. K."
+      },
+      {
+        "family": "Pore",
+        "given": "J. L."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "121",
+    "issue": "22",
+    "page": "222501",
+    "issued": {
+      "date-parts": [
+        [
+          2018,
+          11,
+          28
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevLett.121.222501"
+  },
+  {
+    "id": "gates2024",
+    "type": "article-journal",
+    "title": "Toward the Discovery of New Elements: Production of Livermorium (Z = 116) with 50Ti",
+    "author": [
+      {
+        "family": "Gates",
+        "given": "J. M."
+      },
+      {
+        "family": "Orford",
+        "given": "R."
+      },
+      {
+        "family": "Rudolph",
+        "given": "D."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "133",
+    "issue": "17",
+    "page": "172502",
+    "issued": {
+      "date-parts": [
+        [
+          2024,
+          10,
+          21
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevLett.133.172502"
+  },
+  {
+    "id": "gates2026",
+    "type": "article-journal",
+    "title": "The Quest for Superheavy Nuclei: An Experimental Perspective",
+    "author": [
+      {
+        "family": "Gates",
+        "given": "Jacklyn M."
+      },
+      {
+        "family": "Pore",
+        "given": "Jennifer L."
+      }
+    ],
+    "container-title": "Annual Review of Nuclear and Particle Science",
+    "volume": "76",
+    "issue": "1",
+    "page": "41-67",
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          9,
+          21
+        ]
+      ]
+    },
+    "DOI": "10.1146/annurev-nucl-100324-103404"
+  },
+  {
+    "id": "geigermarsden1909",
+    "type": "article-journal",
+    "title": "On a diffuse reflection of the α-particles",
+    "container-title": "Proceedings of the Royal Society of London. Series A, Containing Papers of a Mathematical and Physical Character",
+    "author": [
+      {
+        "family": "Geiger",
+        "given": "H."
+      },
+      {
+        "family": "Marsden",
+        "given": "Ernest"
+      }
+    ],
+    "volume": "82",
+    "issue": "557",
+    "page": "495-500",
+    "issued": {
+      "date-parts": [
+        [
+          1909
+        ]
+      ]
+    },
+    "DOI": "10.1098/rspa.1909.0054"
+  },
+  {
+    "id": "geigermarsden1913",
+    "type": "article-journal",
+    "title": "The laws of deflexion of α particles through large angles",
+    "container-title": "The London, Edinburgh, and Dublin Philosophical Magazine and Journal of Science",
+    "author": [
+      {
+        "family": "Geiger",
+        "given": "H."
+      },
+      {
+        "family": "Marsden",
+        "given": "E."
+      }
+    ],
+    "volume": "25",
+    "issue": "148",
+    "page": "604-623",
+    "issued": {
+      "date-parts": [
+        [
+          1913
+        ]
+      ]
+    },
+    "DOI": "10.1080/14786440408634197"
+  },
+  {
+    "id": "gillespie1957",
+    "type": "article-journal",
+    "title": "Inorganic stereochemistry",
+    "container-title": "Quarterly Reviews, Chemical Society",
+    "author": [
+      {
+        "family": "Gillespie",
+        "given": "R. J."
+      },
+      {
+        "family": "Nyholm",
+        "given": "R. S."
+      }
+    ],
+    "volume": "11",
+    "issue": "4",
+    "page": "339",
+    "issued": {
+      "date-parts": [
+        [
+          1957
+        ]
+      ]
+    },
+    "DOI": "10.1039/qr9571100339"
+  },
+  {
+    "id": "godbey2025",
+    "type": "article",
+    "title": "Paths to Superheavy Nuclei",
+    "author": [
+      {
+        "family": "Godbey",
+        "given": "K."
+      },
+      {
+        "family": "Nunes",
+        "given": "F. M."
+      },
+      {
+        "family": "Albertsson",
+        "given": "M."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "publisher": "arXiv",
+    "number": "arXiv:2510.21102",
+    "URL": "https://arxiv.org/abs/2510.21102"
+  },
+  {
+    "id": "greenbook2007",
+    "type": "book",
+    "title": "Quantities, Units and Symbols in Physical Chemistry",
+    "edition": "3",
+    "author": [
+      {
+        "literal": "IUPAC"
+      }
+    ],
+    "publisher": "RSC Publishing",
+    "note": "2nd printing 2008; PDF 2012",
+    "URL": "https://iupac.org/wp-content/uploads/2019/05/IUPAC-GB3-2012-2ndPrinting-PDFsearchable.pdf",
+    "issued": {
+      "date-parts": [
+        [
+          2007
+        ]
+      ]
+    }
+  },
+  {
+    "id": "griffith1973",
+    "type": "article-journal",
+    "title": "Exposure of Japanese Quail and Parakeets to the Pyrolysis Products of Fry Pans Coated with Teflon® and Common Cooking Oils",
+    "DOI": "10.1080/0002889738506828",
+    "author": [
+      {
+        "family": "Griffith",
+        "given": "FRANKLIN D."
+      },
+      {
+        "family": "Stephens",
+        "given": "SUSAN S."
+      },
+      {
+        "family": "Tayfun",
+        "given": "FIGEN O."
+      }
+    ],
+    "container-title": "American Industrial Hygiene Association Journal",
+    "volume": "34",
+    "issue": "4",
+    "page": "176-178",
+    "publisher": "Informa UK Limited",
+    "issued": {
+      "date-parts": [
+        [
+          1973
+        ]
+      ]
+    }
+  },
+  {
+    "id": "grisenti2000",
+    "type": "article-journal",
+    "title": "Determination of the Bond Length and Binding Energy of the Helium Dimer by Diffraction from a Transmission Grating",
+    "container-title": "Physical Review Letters",
+    "author": [
+      {
+        "family": "Grisenti",
+        "given": "R. E."
+      },
+      {
+        "family": "Schöllkopf",
+        "given": "W."
+      },
+      {
+        "family": "Toennies",
+        "given": "J. P."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "volume": "85",
+    "issue": "11",
+    "page": "2284-2287",
+    "issued": {
+      "date-parts": [
+        [
+          2000
+        ]
+      ]
+    },
+    "DOI": "10.1103/physrevlett.85.2284"
+  },
+  {
+    "id": "gsi2026-sgco6",
+    "type": "webpage",
+    "title": "Chemical bond of a superheavy element compound probed at GSI/FAIR",
+    "author": [
+      {
+        "literal": "GSI/FAIR"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          10,
+          14
+        ]
+      ]
+    },
+    "URL": "https://www.gsi.de/en/start/news/details/2026/10/14/chemische-bindung-mit-superschwerem-element",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    }
+  },
+  {
+    "id": "gtlaw-pfas",
+    "type": "webpage",
+    "title": "EU-wide PFAS restrictions move forward under REACH: potential implications for manufacturers and downstream users",
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          1
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "Greenberg Traurig LLP"
+      }
+    ]
+  },
+  {
+    "id": "hagiwara2009",
+    "type": "article-journal",
+    "title": "Molecular Simulation of Bovine β-Lactoglobulin Adsorbed onto a Positively Charged Solid Surface",
+    "DOI": "10.1021/la8024149",
+    "author": [
+      {
+        "family": "Hagiwara",
+        "given": "Tomoaki"
+      },
+      {
+        "family": "Sakiyama",
+        "given": "Takaharu"
+      },
+      {
+        "family": "Watanabe",
+        "given": "Hisahiko"
+      }
+    ],
+    "container-title": "Langmuir",
+    "volume": "25",
+    "issue": "1",
+    "page": "226-234",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          2009
+        ]
+      ]
+    }
+  },
+  {
+    "id": "hagiwara2015",
+    "type": "article-journal",
+    "title": "Pretreatment with citric acid or a mixture of nitric acid and citric acid to suppress egg white protein deposit formation on stainless steel surfaces and to ease its removal during cleaning",
+    "DOI": "10.1016/j.foodcont.2014.12.018",
+    "author": [
+      {
+        "family": "Hagiwara",
+        "given": "Tomoaki"
+      },
+      {
+        "family": "Hagihara",
+        "given": "Saki"
+      },
+      {
+        "family": "Handa",
+        "given": "Akihiro"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Food Control",
+    "volume": "53",
+    "page": "35-40",
+    "publisher": "Elsevier BV",
+    "issued": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    }
+  },
+  {
+    "id": "hao2002",
+    "type": "article-journal",
+    "title": "A New UAG-Encoded Residue in the Structure of a Methanogen Methyltransferase",
+    "author": [
+      {
+        "family": "Hao",
+        "given": "Bing"
+      },
+      {
+        "family": "Gong",
+        "given": "Weimin"
+      },
+      {
+        "family": "Ferguson",
+        "given": "Tsuneo K."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Science",
+    "volume": "296",
+    "issue": "5572",
+    "page": "1462-1466",
+    "issued": {
+      "date-parts": [
+        [
+          2002
+        ]
+      ]
+    },
+    "DOI": "10.1126/science.1069556",
+    "publisher": "American Association for the Advancement of Science (AAAS)"
+  },
+  {
+    "id": "harris1951",
+    "type": "article-journal",
+    "title": "Polymer-fume fever",
+    "DOI": "10.1016/s0140-6736(51)93401-0",
+    "author": [
+      {
+        "family": "Harris",
+        "given": "D.Kenwin"
+      }
+    ],
+    "container-title": "The Lancet",
+    "volume": "258",
+    "issue": "6692",
+    "page": "1008-1011",
+    "publisher": "Elsevier BV",
+    "issued": {
+      "date-parts": [
+        [
+          1951
+        ]
+      ]
+    }
+  },
+  {
+    "id": "hasegawa2015",
+    "type": "article-journal",
+    "title": "Understanding of the intrinsic difference between normal- and perfluoro-alkyl compounds toward total understanding of material properties",
+    "DOI": "10.1016/j.cplett.2015.03.046",
+    "author": [
+      {
+        "family": "Hasegawa",
+        "given": "Takeshi"
+      }
+    ],
+    "container-title": "Chemical Physics Letters",
+    "volume": "627",
+    "page": "64-66",
+    "publisher": "Elsevier BV",
+    "issued": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    }
+  },
+  {
+    "id": "hasegawa2016",
+    "type": "article-journal",
+    "title": "パーフルオロアルキル化合物のバルク物性の統一的理解",
+    "URL": "https://www.jstage.jst.go.jp/article/oleoscience/16/3/16_129/_article/-char/ja",
+    "issued": {
+      "date-parts": [
+        [
+          2016
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "長谷川",
+        "given": "健"
+      }
+    ],
+    "container-title": "オレオサイエンス",
+    "volume": "16",
+    "issue": "3",
+    "page": "129-136"
+  },
+  {
+    "id": "haxel1949",
+    "type": "article-journal",
+    "title": "On the \"Magic Numbers\" in Nuclear Structure",
+    "author": [
+      {
+        "family": "Haxel",
+        "given": "Otto"
+      },
+      {
+        "family": "Jensen",
+        "given": "J. Hans D."
+      },
+      {
+        "family": "Suess",
+        "given": "Hans E."
+      }
+    ],
+    "container-title": "Physical Review",
+    "volume": "75",
+    "issue": "11",
+    "page": "1766-1766",
+    "issued": {
+      "date-parts": [
+        [
+          1949,
+          6,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRev.75.1766.2"
+  },
+  {
+    "id": "heisenberg1925",
+    "type": "article-journal",
+    "title": "Über quantentheoretische Umdeutung kinematischer und mechanischer Beziehungen.",
+    "container-title": "Zeitschrift für Physik",
+    "author": [
+      {
+        "family": "Heisenberg",
+        "given": "W."
+      }
+    ],
+    "volume": "33",
+    "issue": "1",
+    "page": "879-893",
+    "issued": {
+      "date-parts": [
+        [
+          1925
+        ]
+      ]
+    },
+    "DOI": "10.1007/bf01328377"
+  },
+  {
+    "id": "hellmann2008",
+    "type": "article-journal",
+    "title": "Ab initiopotential energy curve for the neon atom pair and thermophysical properties of the dilute neon gas. I. Neon–neon interatomic potential and rovibrational spectra",
+    "container-title": "Molecular Physics",
+    "author": [
+      {
+        "family": "Hellmann",
+        "given": "Robert"
+      },
+      {
+        "family": "Bich",
+        "given": "Eckard"
+      },
+      {
+        "family": "Vogel",
+        "given": "Eckhard"
+      }
+    ],
+    "volume": "106",
+    "issue": "1",
+    "page": "133-140",
+    "issued": {
+      "date-parts": [
+        [
+          2008
+        ]
+      ]
+    },
+    "DOI": "10.1080/00268970701843147"
+  },
+  {
+    "id": "henderson2025",
+    "type": "article-journal",
+    "title": "Deformation and Collectivity in Doubly Magic 208Pb",
+    "author": [
+      {
+        "family": "Henderson",
+        "given": "J."
+      },
+      {
+        "family": "Heery",
+        "given": "J."
+      },
+      {
+        "family": "Rocchini",
+        "given": "M."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "134",
+    "issue": "6",
+    "page": "062502",
+    "issued": {
+      "date-parts": [
+        [
+          2025,
+          2,
+          14
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevLett.134.062502"
+  },
+  {
+    "id": "henry2018",
+    "type": "article-journal",
+    "title": "A critical review of the application of polymer of low concern and regulatory criteria to fluoropolymers",
+    "DOI": "10.1002/ieam.4035",
+    "author": [
+      {
+        "family": "Henry",
+        "given": "Barbara J"
+      },
+      {
+        "family": "Carlin",
+        "given": "Joseph P"
+      },
+      {
+        "family": "Hammerschmidt",
+        "given": "Jon A"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Integrated Environmental Assessment and Management",
+    "volume": "14",
+    "issue": "3",
+    "page": "316-334",
+    "publisher": "Oxford University Press (OUP)",
+    "issued": {
+      "date-parts": [
+        [
+          2018
+        ]
+      ]
+    }
+  },
+  {
+    "id": "hessberger2017",
+    "type": "article-journal",
+    "title": "Some critical remarks on a sequence of events interpreted to possibly originate from a decay chain of an element 120 isotope",
+    "author": [
+      {
+        "family": "Heßberger",
+        "given": "F. P."
+      },
+      {
+        "family": "Ackermann",
+        "given": "D."
+      }
+    ],
+    "container-title": "The European Physical Journal A",
+    "volume": "53",
+    "issue": "6",
+    "page": "123",
+    "issued": {
+      "date-parts": [
+        [
+          2017,
+          6
+        ]
+      ]
+    },
+    "DOI": "10.1140/epja/i2017-12307-5"
+  },
+  {
+    "id": "hiberty2015",
+    "type": "article-journal",
+    "title": "Comment on “Rabbit-ears hybrids, VSEPR sterics, and other orbital anachronisms”. A reply to a criticism",
+    "container-title": "Chemistry Education Research and Practice",
+    "author": [
+      {
+        "family": "Hiberty",
+        "given": "Philippe C."
+      },
+      {
+        "family": "Danovich",
+        "given": "David"
+      },
+      {
+        "family": "Shaik",
+        "given": "Sason"
+      }
+    ],
+    "volume": "16",
+    "issue": "3",
+    "page": "689-693",
+    "issued": {
+      "date-parts": [
+        [
+          2015
+        ]
+      ]
+    },
+    "DOI": "10.1039/c4rp00245h"
+  },
+  {
+    "id": "hinke2012",
+    "type": "article-journal",
+    "title": "Superallowed Gamow–Teller decay of the doubly magic nucleus 100Sn",
+    "author": [
+      {
+        "family": "Hinke",
+        "given": "C. B."
+      },
+      {
+        "family": "Böhmer",
+        "given": "M."
+      },
+      {
+        "family": "Boutachkov",
+        "given": "P."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "486",
+    "issue": "7403",
+    "page": "341-345",
+    "issued": {
+      "date-parts": [
+        [
+          2012,
+          6
+        ]
+      ]
+    },
+    "DOI": "10.1038/nature11116"
+  },
+  {
+    "id": "hoffman2009",
+    "type": "article-journal",
+    "title": "Evidence for a doubly magic 24O",
+    "author": [
+      {
+        "family": "Hoffman",
+        "given": "C.R."
+      },
+      {
+        "family": "Baumann",
+        "given": "T."
+      },
+      {
+        "family": "Bazin",
+        "given": "D."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physics Letters B",
+    "volume": "672",
+    "issue": "1",
+    "page": "17-21",
+    "issued": {
+      "date-parts": [
+        [
+          2009,
+          2
+        ]
+      ]
+    },
+    "DOI": "10.1016/j.physletb.2008.12.066"
+  },
+  {
+    "id": "hofmann2000",
+    "type": "article-journal",
+    "title": "The discovery of the heaviest elements",
+    "author": [
+      {
+        "family": "Hofmann",
+        "given": "S."
+      },
+      {
+        "family": "Münzenberg",
+        "given": "G."
+      }
+    ],
+    "container-title": "Reviews of Modern Physics",
+    "volume": "72",
+    "issue": "3",
+    "page": "733-767",
+    "issued": {
+      "date-parts": [
+        [
+          2000,
+          7,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1103/revmodphys.72.733"
+  },
+  {
+    "id": "hofmann2016",
+    "type": "article-journal",
+    "title": "Review of even element super-heavy nuclei and search for element 120",
+    "author": [
+      {
+        "family": "Hofmann",
+        "given": "S."
+      },
+      {
+        "family": "Heinz",
+        "given": "S."
+      },
+      {
+        "family": "Mann",
+        "given": "R."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "The European Physical Journal A",
+    "volume": "52",
+    "issue": "6",
+    "page": "180",
+    "issued": {
+      "date-parts": [
+        [
+          2016,
+          6
+        ]
+      ]
+    },
+    "DOI": "10.1140/epja/i2016-16180-4"
+  },
+  {
+    "id": "hofmann2020",
+    "type": "article-journal",
+    "title": "On the discovery of new elements (IUPAC/IUPAP Report)",
+    "author": [
+      {
+        "family": "Hofmann",
+        "given": "Sigurd"
+      },
+      {
+        "family": "Dmitriev",
+        "given": "Sergey N."
+      },
+      {
+        "family": "Fahlander",
+        "given": "Claes"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Pure and Applied Chemistry",
+    "volume": "92",
+    "issue": "9",
+    "page": "1387-1446",
+    "issued": {
+      "date-parts": [
+        [
+          2020,
+          9,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1515/pac-2020-2926"
+  },
+  {
+    "id": "holsch2019",
+    "type": "article-journal",
+    "title": "Benchmarking Theory with an Improved Measurement of the Ionization and Dissociation Energies of H 2",
+    "container-title": "Physical Review Letters",
+    "author": [
+      {
+        "family": "Hölsch",
+        "given": "Nicolas"
+      },
+      {
+        "family": "Beyer",
+        "given": "Maximilian"
+      },
+      {
+        "family": "Salumbides",
+        "given": "Edcel J."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "volume": "122",
+    "issue": "10",
+    "number": "103002",
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    },
+    "DOI": "10.1103/physrevlett.122.103002"
+  },
+  {
+    "id": "hoppe1962",
+    "type": "article-journal",
+    "title": "Fluorination of Xenon",
+    "container-title": "Angewandte Chemie International Edition in English",
+    "author": [
+      {
+        "family": "Hoppe",
+        "given": "R."
+      },
+      {
+        "family": "Dähne",
+        "given": "W."
+      },
+      {
+        "family": "Mattauch",
+        "given": "H."
+      },
+      {
+        "family": "Rödder",
+        "given": "K."
+      }
+    ],
+    "volume": "1",
+    "issue": "11",
+    "page": "599-599",
+    "issued": {
+      "date-parts": [
+        [
+          1962
+        ]
+      ]
+    },
+    "DOI": "10.1002/anie.196205992"
+  },
+  {
+    "id": "hoy1979",
+    "type": "article-journal",
+    "title": "A precise solution of the rotation bending Schrödinger equation for a triatomic molecule with application to the water molecule",
+    "author": [
+      {
+        "family": "Hoy",
+        "given": "A.R."
+      },
+      {
+        "family": "Bunker",
+        "given": "P.R."
+      }
+    ],
+    "container-title": "Journal of Molecular Spectroscopy",
+    "volume": "74",
+    "issue": "1",
+    "page": "1-8",
+    "issued": {
+      "date-parts": [
+        [
+          1979
+        ]
+      ]
+    },
+    "DOI": "10.1016/0022-2852(79)90019-5",
+    "publisher": "Elsevier BV"
+  },
+  {
+    "id": "huang2021",
+    "type": "article-journal",
+    "title": "The AME 2020 atomic mass evaluation (I). Evaluation of input data, and adjustment procedures",
+    "author": [
+      {
+        "family": "Huang",
+        "given": "W.J."
+      },
+      {
+        "family": "Wang",
+        "given": "Meng"
+      },
+      {
+        "family": "Kondev",
+        "given": "F.G."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Chinese Physics C",
+    "volume": "45",
+    "issue": "3",
+    "page": "030002",
+    "issued": {
+      "date-parts": [
+        [
+          2021,
+          3,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1088/1674-1137/abddb0"
+  },
+  {
+    "id": "huang2026",
+    "type": "article-journal",
+    "title": "Production of 287,288Mc isotopes in the 48Ca + 243Am reaction at China Accelerator Facility for Superheavy Elements",
+    "author": [
+      {
+        "family": "Huang",
+        "given": "X. Y."
+      },
+      {
+        "family": "Zhang",
+        "given": "Z. Y."
+      },
+      {
+        "family": "Wang",
+        "given": "J. G."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Chinese Physics Letters",
+    "volume": "43",
+    "issue": "1",
+    "page": "010101",
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          1,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1088/0256-307X/43/1/010101"
+  },
+  {
+    "id": "huberherzberg1979",
+    "type": "book",
+    "title": "Molecular Spectra and Molecular Structure: IV. Constants of Diatomic Molecules",
+    "author": [
+      {
+        "family": "Huber",
+        "given": "K. P."
+      },
+      {
+        "family": "Herzberg",
+        "given": "G."
+      }
+    ],
+    "DOI": "10.1007/978-1-4757-0961-2",
+    "note": "NIST Chemistry WebBook 経由で読んだ",
+    "issued": {
+      "date-parts": [
+        [
+          1979
+        ]
+      ]
+    }
+  },
+  {
+    "id": "huntington2000",
+    "type": "article-journal",
+    "title": "Structure of a serpin–protease complex shows inhibition by deformation",
+    "author": [
+      {
+        "family": "Huntington",
+        "given": "James A."
+      },
+      {
+        "family": "Read",
+        "given": "Randy J."
+      },
+      {
+        "family": "Carrell",
+        "given": "Robin W."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "407",
+    "issue": "6806",
+    "page": "923-926",
+    "issued": {
+      "date-parts": [
+        [
+          2000
+        ]
+      ]
+    },
+    "DOI": "10.1038/35038119",
+    "publisher": "Springer Science and Business Media LLC"
+  },
+  {
+    "id": "iaea-livechart",
+    "type": "webpage",
+    "title": "LiveChart of Nuclides (Data download API, ENSDF)",
+    "author": [
+      {
+        "literal": "IAEA Nuclear Data Section"
+      }
+    ],
+    "URL": "https://www-nds.iaea.org/relnsd/vcharthtml/VChartHTML.html",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    }
+  },
+  {
+    "id": "iarc-qa135",
+    "type": "report",
+    "title": "IARC Monographs Volume 135: Questions and Answers (PFOA and PFOS)",
+    "URL": "https://www.iarc.who.int/wp-content/uploads/2023/11/QA_Mono135.pdf",
+    "issued": {
+      "date-parts": [
+        [
+          2023
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "International Agency for Research on Cancer"
+      }
+    ]
+  },
+  {
+    "id": "international1997",
+    "type": "article-journal",
+    "title": "Names and symbols of transfermium elements (IUPAC Recommendations 1997)",
+    "author": [
+      {
+        "literal": "International Union of Pure and Applied Chemistry"
+      }
+    ],
+    "container-title": "Pure and Applied Chemistry",
+    "volume": "69",
+    "issue": "12",
+    "page": "2471-2474",
+    "issued": {
+      "date-parts": [
+        [
+          1997,
+          1,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1351/pac199769122471"
+  },
+  {
+    "id": "itatani2004",
+    "type": "article-journal",
+    "title": "Tomographic imaging of molecular orbitals",
+    "container-title": "Nature",
+    "author": [
+      {
+        "family": "Itatani",
+        "given": "J."
+      },
+      {
+        "family": "Levesque",
+        "given": "J."
+      },
+      {
+        "family": "Zeidler",
+        "given": "D."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "volume": "432",
+    "issue": "7019",
+    "page": "867-871",
+    "issued": {
+      "date-parts": [
+        [
+          2004
+        ]
+      ]
+    },
+    "DOI": "10.1038/nature03183"
+  },
+  {
+    "id": "iupac1984",
+    "type": "article-journal",
+    "title": "Nomenclature and symbolism for amino acids and peptides (Recommendations 1983)",
+    "container-title": "Pure and Applied Chemistry",
+    "volume": "56",
+    "issue": "5",
+    "page": "595-624",
+    "issued": {
+      "date-parts": [
+        [
+          1984
+        ]
+      ]
+    },
+    "DOI": "10.1351/pac198456050595",
+    "publisher": "Walter de Gruyter GmbH"
+  },
+  {
+    "id": "jinr2026-pac63",
+    "type": "webpage",
+    "title": "63-я сессия ПКК ЯФ: на пути к 119-му элементу и новому источнику нейтронов",
+    "author": [
+      {
+        "literal": "Joint Institute for Nuclear Research"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          6,
+          25
+        ]
+      ]
+    },
+    "URL": "https://www.jinr.ru/posts/63-ya-sessiya-pkk-yaf-na-puti-k-119-mu-elementu-i-novomu-istochniku-neytronov/",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    }
+  },
+  {
+    "id": "jumper2021",
+    "type": "article-journal",
+    "title": "Highly accurate protein structure prediction with AlphaFold",
+    "author": [
+      {
+        "family": "Jumper",
+        "given": "John"
+      },
+      {
+        "family": "Evans",
+        "given": "Richard"
+      },
+      {
+        "family": "Pritzel",
+        "given": "Alexander"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "596",
+    "issue": "7873",
+    "page": "583-589",
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    },
+    "DOI": "10.1038/s41586-021-03819-2",
+    "publisher": "Springer Science and Business Media LLC"
+  },
+  {
+    "id": "junge2023",
+    "type": "article-journal",
+    "title": "Interfaces with Fluorinated Amphiphiles: Superstructures and Microfluidics",
+    "DOI": "10.1002/anie.202213866",
+    "author": [
+      {
+        "family": "Junge",
+        "given": "Florian"
+      },
+      {
+        "family": "Lee",
+        "given": "Pin‐Wei"
+      },
+      {
+        "family": "Kumar Singh",
+        "given": "Abhishek"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Angewandte Chemie International Edition",
+    "volume": "62",
+    "issue": "12",
+    "publisher": "Wiley",
+    "issued": {
+      "date-parts": [
+        [
+          2023
+        ]
+      ]
+    }
+  },
+  {
+    "id": "kadonis1",
+    "type": "webpage",
+    "title": "KADoNiS v1.0: Karlsruhe Astrophysical Database of Nucleosynthesis in Stars",
+    "author": [
+      {
+        "literal": "KADoNiS"
+      }
+    ],
+    "URL": "https://exp-astro.de/kadonis1.0/",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    }
+  },
+  {
+    "id": "kaleja2022",
+    "type": "article-journal",
+    "title": "Direct high-precision mass spectrometry of superheavy elements with SHIPTRAP",
+    "author": [
+      {
+        "family": "Kaleja",
+        "given": "O."
+      },
+      {
+        "family": "Anđelić",
+        "given": "B."
+      },
+      {
+        "family": "Bezrodnova",
+        "given": "O."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "106",
+    "issue": "5",
+    "page": "054325",
+    "issued": {
+      "date-parts": [
+        [
+          2022,
+          11,
+          29
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.106.054325"
+  },
+  {
+    "id": "kalinkin2001",
+    "type": "article",
+    "title": "On the problem of synthesis of superheavy nuclei. A short historical review on first theoretical predictions and new experimental reality",
+    "author": [
+      {
+        "family": "Kalinkin",
+        "given": "B. N."
+      },
+      {
+        "family": "Gareev",
+        "given": "F. A."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2001
+        ]
+      ]
+    },
+    "publisher": "arXiv",
+    "number": "arXiv:nucl-ex/0105021",
+    "URL": "https://arxiv.org/abs/nucl-ex/0105021"
+  },
+  {
+    "id": "kaminaga2016",
+    "type": "webpage",
+    "title": "「たんぱく質」か？「タンパク質」か？",
+    "author": [
+      {
+        "family": "神永",
+        "given": "曉"
+      }
+    ],
+    "container-title": "日本語、どうでしょう？",
+    "issued": {
+      "date-parts": [
+        [
+          2016,
+          10,
+          31
+        ]
+      ]
+    },
+    "URL": "https://japanknowledge.com/articles/blognihongo/entry.html?entryid=338",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    }
+  },
+  {
+    "id": "kanungo2009",
+    "type": "article-journal",
+    "title": "One-Neutron Removal Measurement Reveals 24O as a New Doubly Magic Nucleus",
+    "author": [
+      {
+        "family": "Kanungo",
+        "given": "R."
+      },
+      {
+        "family": "Nociforo",
+        "given": "C."
+      },
+      {
+        "family": "Prochazka",
+        "given": "A."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "102",
+    "issue": "15",
+    "page": "152501",
+    "issued": {
+      "date-parts": [
+        [
+          2009,
+          4,
+          13
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevLett.102.152501"
+  },
+  {
+    "id": "karol2016a",
+    "type": "article-journal",
+    "title": "Discovery of the elements with atomic numbers Z = 113, 115 and 117 (IUPAC Technical Report)",
+    "author": [
+      {
+        "family": "Karol",
+        "given": "Paul J."
+      },
+      {
+        "family": "Barber",
+        "given": "Robert C."
+      },
+      {
+        "family": "Sherrill",
+        "given": "Bradley M."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Pure and Applied Chemistry",
+    "volume": "88",
+    "issue": "1-2",
+    "page": "139-153",
+    "issued": {
+      "date-parts": [
+        [
+          2016,
+          2,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1515/pac-2015-0502"
+  },
+  {
+    "id": "karol2016b",
+    "type": "article-journal",
+    "title": "Discovery of the element with atomic number Z = 118 completing the 7th row of the periodic table (IUPAC Technical Report)",
+    "author": [
+      {
+        "family": "Karol",
+        "given": "Paul J."
+      },
+      {
+        "family": "Barber",
+        "given": "Robert C."
+      },
+      {
+        "family": "Sherrill",
+        "given": "Bradley M."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Pure and Applied Chemistry",
+    "volume": "88",
+    "issue": "1-2",
+    "page": "155-160",
+    "issued": {
+      "date-parts": [
+        [
+          2016,
+          2,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1515/pac-2015-0501"
+  },
+  {
+    "id": "karpov2012",
+    "type": "article-journal",
+    "title": "Decay properties and stability of heaviest elements",
+    "author": [
+      {
+        "family": "Karpov",
+        "given": "A. V."
+      },
+      {
+        "family": "Zagrebaev",
+        "given": "V. I."
+      },
+      {
+        "family": "Martinez Palenzuela",
+        "given": "Y."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "International Journal of Modern Physics E",
+    "volume": "21",
+    "issue": "02",
+    "page": "1250013",
+    "issued": {
+      "date-parts": [
+        [
+          2012,
+          2
+        ]
+      ]
+    },
+    "DOI": "10.1142/s0218301312500139"
+  },
+  {
+    "id": "kauzmann1959",
+    "type": "chapter",
+    "title": "Some Factors in the Interpretation of Protein Denaturation",
+    "author": [
+      {
+        "family": "Kauzmann",
+        "given": "W."
+      }
+    ],
+    "container-title": "Advances in Protein Chemistry",
+    "page": "1-63",
+    "issued": {
+      "date-parts": [
+        [
+          1959
+        ]
+      ]
+    },
+    "DOI": "10.1016/s0065-3233(08)60608-7",
+    "publisher": "Elsevier"
+  },
+  {
+    "id": "khriachtchev2000",
+    "type": "article-journal",
+    "title": "A stable argon compound",
+    "container-title": "Nature",
+    "author": [
+      {
+        "family": "Khriachtchev",
+        "given": "Leonid"
+      },
+      {
+        "family": "Pettersson",
+        "given": "Mika"
+      },
+      {
+        "family": "Runeberg",
+        "given": "Nino"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "volume": "406",
+    "issue": "6798",
+    "page": "874-876",
+    "issued": {
+      "date-parts": [
+        [
+          2000
+        ]
+      ]
+    },
+    "DOI": "10.1038/35022551"
+  },
+  {
+    "id": "khuyagbaatar2020",
+    "type": "article-journal",
+    "title": "Search for elements 119 and 120",
+    "author": [
+      {
+        "family": "Khuyagbaatar",
+        "given": "J."
+      },
+      {
+        "family": "Yakushev",
+        "given": "A."
+      },
+      {
+        "family": "Düllmann",
+        "given": "Ch. E."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "102",
+    "issue": "6",
+    "page": "064602",
+    "issued": {
+      "date-parts": [
+        [
+          2020,
+          12,
+          2
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.102.064602"
+  },
+  {
+    "id": "khuyagbaatar2025",
+    "type": "article-journal",
+    "title": "Stepping into the Sea of Instability: The New Sub-μs Superheavy Nucleus 252Rf",
+    "author": [
+      {
+        "family": "Khuyagbaatar",
+        "given": "J."
+      },
+      {
+        "family": "Mosat",
+        "given": "P."
+      },
+      {
+        "family": "Ballof",
+        "given": "J."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "134",
+    "issue": "2",
+    "page": "022501",
+    "issued": {
+      "date-parts": [
+        [
+          2025,
+          1,
+          14
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevLett.134.022501"
+  },
+  {
+    "id": "kondev2021",
+    "type": "article-journal",
+    "title": "The NUBASE2020 evaluation of nuclear physics properties",
+    "author": [
+      {
+        "family": "Kondev",
+        "given": "F.G."
+      },
+      {
+        "family": "Wang",
+        "given": "M."
+      },
+      {
+        "family": "Huang",
+        "given": "W.J."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Chinese Physics C",
+    "volume": "45",
+    "issue": "3",
+    "page": "030001",
+    "issued": {
+      "date-parts": [
+        [
+          2021,
+          3,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1088/1674-1137/abddae"
+  },
+  {
+    "id": "kondo2023",
+    "type": "article-journal",
+    "title": "First observation of 28O",
+    "author": [
+      {
+        "family": "Kondo",
+        "given": "Y."
+      },
+      {
+        "family": "Achouri",
+        "given": "N. L."
+      },
+      {
+        "family": "Falou",
+        "given": "H. Al"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "620",
+    "issue": "7976",
+    "page": "965-970",
+    "issued": {
+      "date-parts": [
+        [
+          2023,
+          8,
+          31
+        ]
+      ]
+    },
+    "DOI": "10.1038/s41586-023-06352-6"
+  },
+  {
+    "id": "korschinek2015",
+    "type": "article-journal",
+    "title": "Mass spectrometric searches for superheavy elements in terrestrial matter",
+    "author": [
+      {
+        "family": "Korschinek",
+        "given": "Gunther"
+      },
+      {
+        "family": "Kutschera",
+        "given": "Walter"
+      }
+    ],
+    "container-title": "Nuclear Physics A",
+    "volume": "944",
+    "page": "190-203",
+    "issued": {
+      "date-parts": [
+        [
+          2015,
+          12
+        ]
+      ]
+    },
+    "DOI": "10.1016/j.nuclphysa.2015.06.003"
+  },
+  {
+    "id": "kragh2017",
+    "type": "article",
+    "title": "The search for superheavy elements: Historical and philosophical perspectives",
+    "author": [
+      {
+        "family": "Kragh",
+        "given": "Helge"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "publisher": "arXiv",
+    "number": "arXiv:1708.04064",
+    "URL": "https://arxiv.org/abs/1708.04064"
+  },
+  {
+    "id": "kuhlman2003",
+    "type": "article-journal",
+    "title": "Design of a Novel Globular Protein Fold with Atomic-Level Accuracy",
+    "author": [
+      {
+        "family": "Kuhlman",
+        "given": "Brian"
+      },
+      {
+        "family": "Dantas",
+        "given": "Gautam"
+      },
+      {
+        "family": "Ireton",
+        "given": "Gregory C."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Science",
+    "volume": "302",
+    "issue": "5649",
+    "page": "1364-1368",
+    "issued": {
+      "date-parts": [
+        [
+          2003
+        ]
+      ]
+    },
+    "DOI": "10.1126/science.1089427",
+    "publisher": "American Association for the Advancement of Science (AAAS)"
+  },
+  {
+    "id": "labunskyy2014",
+    "type": "article-journal",
+    "title": "Selenoproteins: Molecular Pathways and Physiological Roles",
+    "author": [
+      {
+        "family": "Labunskyy",
+        "given": "Vyacheslav M."
+      },
+      {
+        "family": "Hatfield",
+        "given": "Dolph L."
+      },
+      {
+        "family": "Gladyshev",
+        "given": "Vadim N."
+      }
+    ],
+    "container-title": "Physiological Reviews",
+    "volume": "94",
+    "issue": "3",
+    "page": "739-777",
+    "issued": {
+      "date-parts": [
+        [
+          2014
+        ]
+      ]
+    },
+    "DOI": "10.1152/physrev.00039.2013",
+    "publisher": "American Physiological Society"
+  },
+  {
+    "id": "lachner2008",
+    "type": "article-journal",
+    "title": "Search for long-lived isomeric states in neutron-deficient thorium isotopes",
+    "author": [
+      {
+        "family": "Lachner",
+        "given": "J."
+      },
+      {
+        "family": "Dillmann",
+        "given": "I."
+      },
+      {
+        "family": "Faestermann",
+        "given": "T."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "78",
+    "issue": "6",
+    "page": "064313",
+    "issued": {
+      "date-parts": [
+        [
+          2008,
+          12,
+          19
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.78.064313"
+  },
+  {
+    "id": "lang2023",
+    "type": "article",
+    "title": "Thermophysical properties of argon gas from improved two-body interaction potential",
+    "author": [
+      {
+        "family": "Lang",
+        "given": "Jakub"
+      },
+      {
+        "family": "Przybytek",
+        "given": "Michał"
+      },
+      {
+        "family": "Lesiuk",
+        "given": "Michał"
+      }
+    ],
+    "publisher": "arXiv",
+    "number": "arXiv:2304.14719",
+    "issued": {
+      "date-parts": [
+        [
+          2023
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2304.14719"
+  },
+  {
+    "id": "langmuir1919jacs",
+    "type": "article-journal",
+    "title": "THE ARRANGEMENT OF ELECTRONS IN ATOMS AND MOLECULES.",
+    "container-title": "Journal of the American Chemical Society",
+    "author": [
+      {
+        "family": "Langmuir",
+        "given": "Irving"
+      }
+    ],
+    "volume": "41",
+    "issue": "6",
+    "page": "868-934",
+    "issued": {
+      "date-parts": [
+        [
+          1919
+        ]
+      ]
+    },
+    "DOI": "10.1021/ja02227a002"
+  },
+  {
+    "id": "langmuir1919pnas",
+    "type": "article-journal",
+    "title": "The Structure of Atoms and the Octet Theory of Valence",
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "author": [
+      {
+        "family": "Langmuir",
+        "given": "Irving"
+      }
+    ],
+    "volume": "5",
+    "issue": "7",
+    "page": "252-259",
+    "issued": {
+      "date-parts": [
+        [
+          1919
+        ]
+      ]
+    },
+    "DOI": "10.1073/pnas.5.7.252"
+  },
+  {
+    "id": "lattman1993",
+    "type": "article-journal",
+    "title": "Protein folding--what's the question?",
+    "author": [
+      {
+        "family": "Lattman",
+        "given": "E E"
+      },
+      {
+        "family": "Rose",
+        "given": "G D"
+      }
+    ],
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "volume": "90",
+    "issue": "2",
+    "page": "439-441",
+    "issued": {
+      "date-parts": [
+        [
+          1993
+        ]
+      ]
+    },
+    "DOI": "10.1073/pnas.90.2.439",
+    "publisher": "National Academy of Sciences"
+  },
+  {
+    "id": "law2006",
+    "type": "article-journal",
+    "title": "An overview of the serpin superfamily",
+    "author": [
+      {
+        "family": "Law",
+        "given": "Ruby HP"
+      },
+      {
+        "family": "Zhang",
+        "given": "Qingwei"
+      },
+      {
+        "family": "McGowan",
+        "given": "Sheena"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Genome Biology",
+    "volume": "7",
+    "issue": "5",
+    "page": "216",
+    "issued": {
+      "date-parts": [
+        [
+          2006
+        ]
+      ]
+    },
+    "DOI": "10.1186/gb-2006-7-5-216",
+    "publisher": "Springer Science and Business Media LLC"
+  },
+  {
+    "id": "lemal2004",
+    "type": "article-journal",
+    "title": "Perspective on Fluorocarbon Chemistry",
+    "DOI": "10.1021/jo0302556",
+    "author": [
+      {
+        "family": "Lemal",
+        "given": "David M."
+      }
+    ],
+    "container-title": "The Journal of Organic Chemistry",
+    "volume": "69",
+    "issue": "1",
+    "page": "1-11",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          2004
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lennardjones1929",
+    "type": "article-journal",
+    "title": "The electronic structure of some diatomic molecules",
+    "container-title": "Transactions of the Faraday Society",
+    "author": [
+      {
+        "family": "Lennard-Jones",
+        "given": "J. E."
+      }
+    ],
+    "volume": "25",
+    "page": "668",
+    "issued": {
+      "date-parts": [
+        [
+          1929
+        ]
+      ]
+    },
+    "DOI": "10.1039/tf9292500668"
+  },
+  {
+    "id": "lesiuk2019",
+    "type": "article-journal",
+    "title": "Ab initio Potential Energy Curve for the Ground State of Beryllium Dimer",
+    "container-title": "Journal of Chemical Theory and Computation",
+    "author": [
+      {
+        "family": "Lesiuk",
+        "given": "Michał"
+      },
+      {
+        "family": "Przybytek",
+        "given": "Michał"
+      },
+      {
+        "family": "Balcerzak",
+        "given": "Justyna G."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "volume": "15",
+    "issue": "4",
+    "page": "2470-2480",
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    },
+    "DOI": "10.1021/acs.jctc.8b00845"
+  },
+  {
+    "id": "levine2020",
+    "type": "article-journal",
+    "title": "Clarifying the quantum mechanical origin of the covalent chemical bond",
+    "container-title": "Nature Communications",
+    "author": [
+      {
+        "family": "Levine",
+        "given": "Daniel S."
+      },
+      {
+        "family": "Head-Gordon",
+        "given": "Martin"
+      }
+    ],
+    "volume": "11",
+    "issue": "1",
+    "number": "4893",
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    },
+    "DOI": "10.1038/s41467-020-18670-8"
+  },
+  {
+    "id": "levinthal1968",
+    "type": "article-journal",
+    "title": "Are there pathways for protein folding?",
+    "author": [
+      {
+        "family": "Levinthal",
+        "given": "Cyrus"
+      }
+    ],
+    "container-title": "Journal de Chimie Physique",
+    "volume": "65",
+    "page": "44-45",
+    "issued": {
+      "date-parts": [
+        [
+          1968
+        ]
+      ]
+    },
+    "DOI": "10.1051/jcp/1968650044",
+    "publisher": "EDP Sciences"
+  },
+  {
+    "id": "levinthal1969",
+    "type": "paper-conference",
+    "title": "How to Fold Graciously",
+    "author": [
+      {
+        "family": "Levinthal",
+        "given": "Cyrus"
+      }
+    ],
+    "container-title": "Mössbauer Spectroscopy in Biological Systems: Proceedings of a Meeting Held at Allerton House, Monticello, Illinois",
+    "page": "22-24",
+    "issued": {
+      "date-parts": [
+        [
+          1969
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lewis1916",
+    "type": "article-journal",
+    "title": "THE ATOM AND THE MOLECULE.",
+    "container-title": "Journal of the American Chemical Society",
+    "author": [
+      {
+        "family": "Lewis",
+        "given": "Gilbert N."
+      }
+    ],
+    "volume": "38",
+    "issue": "4",
+    "page": "762-785",
+    "issued": {
+      "date-parts": [
+        [
+          1916
+        ]
+      ]
+    },
+    "DOI": "10.1021/ja02261a002"
+  },
+  {
+    "id": "li2024egg",
+    "type": "article-journal",
+    "title": "Chicken Egg White Gels: Fabrication, Modification, and Applications in Foods and Oral Nutraceutical Delivery",
+    "author": [
+      {
+        "family": "Li",
+        "given": "Junhua"
+      },
+      {
+        "family": "Wang",
+        "given": "Xuechun"
+      },
+      {
+        "family": "Chang",
+        "given": "Cuihua"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Foods",
+    "volume": "13",
+    "issue": "12",
+    "page": "1834",
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "DOI": "10.3390/foods13121834",
+    "publisher": "MDPI AG"
+  },
+  {
+    "id": "liebhafsky1933",
+    "type": "article-journal",
+    "title": "The Kinetics of the Reduction, in Acid Solution, of Hydrogen Peroxide by Iodide Ion",
+    "DOI": "10.1021/ja01337a010",
+    "author": [
+      {
+        "family": "Liebhafsky",
+        "given": "Herman A."
+      },
+      {
+        "family": "Mohammad",
+        "given": "Ali"
+      }
+    ],
+    "container-title": "Journal of the American Chemical Society",
+    "volume": "55",
+    "issue": "10",
+    "page": "3977-3986",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          1933
+        ]
+      ]
+    }
+  },
+  {
+    "id": "liu2025alphaflex",
+    "type": "article",
+    "title": "AlphaFlex: Ensembles of the human proteome representing disordered regions",
+    "author": [
+      {
+        "family": "Liu",
+        "given": "Zi Hao"
+      },
+      {
+        "family": "Zhang",
+        "given": "Oufan"
+      },
+      {
+        "family": "De Castro",
+        "given": "Stefano"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "DOI": "10.1101/2025.11.24.690279",
+    "publisher": "openRxiv"
+  },
+  {
+    "id": "lohmann2020",
+    "type": "article-journal",
+    "title": "Are Fluoropolymers Really of Low Concern for Human and Environmental Health and Separate from Other PFAS?",
+    "DOI": "10.1021/acs.est.0c03244",
+    "author": [
+      {
+        "family": "Lohmann",
+        "given": "Rainer"
+      },
+      {
+        "family": "Cousins",
+        "given": "Ian T."
+      },
+      {
+        "family": "DeWitt",
+        "given": "Jamie C."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Environmental Science & Technology",
+    "volume": "54",
+    "issue": "20",
+    "page": "12820-12828",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    }
+  },
+  {
+    "id": "loss2012",
+    "type": "article-journal",
+    "title": "Names and symbols of the elements with atomic numbers 114 and 116 (IUPAC Recommendations 2012)",
+    "author": [
+      {
+        "family": "Loss",
+        "given": "Robert D."
+      },
+      {
+        "family": "Corish",
+        "given": "John"
+      }
+    ],
+    "container-title": "Pure and Applied Chemistry",
+    "volume": "84",
+    "issue": "7",
+    "page": "1669-1672",
+    "issued": {
+      "date-parts": [
+        [
+          2012,
+          6,
+          26
+        ]
+      ]
+    },
+    "DOI": "10.1351/PAC-REC-11-12-03"
+  },
+  {
+    "id": "lowe2025",
+    "type": "article-journal",
+    "title": "A Reductive Mechanochemical Approach Enabling Direct Upcycling of Fluoride from Polytetrafluoroethylene (PTFE) into Fine Chemicals",
+    "DOI": "10.1021/jacs.5c14052",
+    "author": [
+      {
+        "family": "Lowe",
+        "given": "Matthew E."
+      },
+      {
+        "family": "Gallant",
+        "given": "Benjamin M."
+      },
+      {
+        "family": "Davison",
+        "given": "Nathan"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Journal of the American Chemical Society",
+    "volume": "147",
+    "issue": "44",
+    "page": "40895-40899",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    }
+  },
+  {
+    "id": "lowe2026",
+    "type": "article-journal",
+    "title": "Recent advances in the degradation of polytetrafluoroethylene (PTFE) at low temperature (≤100 °C)",
+    "DOI": "10.1039/d6sc03192g",
+    "author": [
+      {
+        "family": "Lowe",
+        "given": "Matthew E."
+      },
+      {
+        "family": "Hopkinson",
+        "given": "Matthew N."
+      },
+      {
+        "family": "Kubicki",
+        "given": "Dominik J."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Chemical Science",
+    "volume": "17",
+    "issue": "29",
+    "page": "14108-14119",
+    "publisher": "Royal Society of Chemistry (RSC)",
+    "issued": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    }
+  },
+  {
+    "id": "ludwig2012",
+    "type": "article-journal",
+    "title": "Search for superheavy elements with 292 ⩽ A ⩽ 310 in nature with accelerator mass spectrometry",
+    "author": [
+      {
+        "family": "Ludwig",
+        "given": "P."
+      },
+      {
+        "family": "Faestermann",
+        "given": "T."
+      },
+      {
+        "family": "Korschinek",
+        "given": "G."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "85",
+    "issue": "2",
+    "page": "024315",
+    "issued": {
+      "date-parts": [
+        [
+          2012,
+          2,
+          22
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.85.024315"
+  },
+  {
+    "id": "luo-bde",
+    "type": "chapter",
+    "title": "Bond Dissociation Energies",
+    "container-title": "CRC Handbook of Chemistry and Physics",
+    "author": [
+      {
+        "family": "Luo",
+        "given": "Yu-Ran"
+      }
+    ],
+    "note": "CRC ハンドブック第 9 節の抜き刷り PDF。版と年は未確認。元の本は Luo, Comprehensive Handbook of Chemical Bond Energies, CRC Press, 2007",
+    "URL": "https://wiki.ch.ic.ac.uk/images/5/54/CCbonddiss.pdf"
+  },
+  {
+    "id": "luo2022",
+    "type": "article-journal",
+    "title": "Raman imaging for the identification of Teflon microplastics and nanoplastics released from non-stick cookware",
+    "DOI": "10.1016/j.scitotenv.2022.158293",
+    "author": [
+      {
+        "family": "Luo",
+        "given": "Yunlong"
+      },
+      {
+        "family": "Gibson",
+        "given": "Christopher T."
+      },
+      {
+        "family": "Chuah",
+        "given": "Clarence"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Science of The Total Environment",
+    "volume": "851",
+    "page": "158293",
+    "publisher": "Elsevier BV",
+    "issued": {
+      "date-parts": [
+        [
+          2022
+        ]
+      ]
+    }
+  },
+  {
+    "id": "magnusson1990",
+    "type": "article-journal",
+    "title": "Hypercoordinate molecules of second-row elements: d functions or d orbitals?",
+    "container-title": "Journal of the American Chemical Society",
+    "author": [
+      {
+        "family": "Magnusson",
+        "given": "Eric"
+      }
+    ],
+    "volume": "112",
+    "issue": "22",
+    "page": "7940-7951",
+    "issued": {
+      "date-parts": [
+        [
+          1990
+        ]
+      ]
+    },
+    "DOI": "10.1021/ja00178a014"
+  },
+  {
+    "id": "marinov2010",
+    "type": "article-journal",
+    "title": "Evidence for the possible existence of a long-lived superheavy nucleus with atomic mass number A = 292 and atomic number Z ≅ 122 in natural Th",
+    "author": [
+      {
+        "family": "Marinov",
+        "given": "A."
+      },
+      {
+        "family": "Rodushkin",
+        "given": "I."
+      },
+      {
+        "family": "Kolb",
+        "given": "D."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "International Journal of Modern Physics E",
+    "volume": "19",
+    "issue": "01",
+    "page": "131-140",
+    "issued": {
+      "date-parts": [
+        [
+          2010,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1142/S0218301310014662"
+  },
+  {
+    "id": "martin1998",
+    "type": "article-journal",
+    "title": "Free energies and equilibria of peptide bond hydrolysis and formation",
+    "author": [
+      {
+        "family": "Martin",
+        "given": "R. Bruce"
+      }
+    ],
+    "container-title": "Biopolymers",
+    "volume": "45",
+    "issue": "5",
+    "page": "351-353",
+    "issued": {
+      "date-parts": [
+        [
+          1998
+        ]
+      ]
+    },
+    "DOI": "10.1002/(sici)1097-0282(19980415)45:5<351::aid-bip3>3.0.co;2-k",
+    "publisher": "Wiley"
+  },
+  {
+    "id": "mayer1948",
+    "type": "article-journal",
+    "title": "On Closed Shells in Nuclei",
+    "author": [
+      {
+        "family": "Mayer",
+        "given": "Maria G."
+      }
+    ],
+    "container-title": "Physical Review",
+    "volume": "74",
+    "issue": "3",
+    "page": "235-239",
+    "issued": {
+      "date-parts": [
+        [
+          1948,
+          8,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRev.74.235"
+  },
+  {
+    "id": "mayer1949",
+    "type": "article-journal",
+    "title": "On Closed Shells in Nuclei. II",
+    "author": [
+      {
+        "family": "Mayer",
+        "given": "Maria Goeppert"
+      }
+    ],
+    "container-title": "Physical Review",
+    "volume": "75",
+    "issue": "12",
+    "page": "1969-1970",
+    "issued": {
+      "date-parts": [
+        [
+          1949,
+          6,
+          15
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRev.75.1969"
+  },
+  {
+    "issue": "12",
+    "DOI": "10.1103/physrev.57.1185.2",
+    "type": "journal-article",
+    "page": "1185-1186",
+    "title": "Radioactive Element 93",
+    "volume": "57",
+    "container-title": "Physical Review",
+    "issued": {
+      "date-parts": [
+        [
+          1940,
+          6,
+          15
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "McMillan",
+        "given": "Edwin"
+      },
+      {
+        "family": "Abelson",
+        "given": "Philip Hauge"
+      }
+    ],
+    "id": "mcmillan1940"
+  },
+  {
+    "id": "meerts1977",
+    "type": "article-journal",
+    "title": "Electric and magnetic properties of carbon monoxide by molecular-beam electric-resonance spectroscopy",
+    "container-title": "Chemical Physics",
+    "author": [
+      {
+        "family": "Meerts",
+        "given": "W.L."
+      },
+      {
+        "family": "De Leeuw",
+        "given": "F.H."
+      },
+      {
+        "family": "Dymanus",
+        "given": "A."
+      }
+    ],
+    "volume": "22",
+    "issue": "2",
+    "page": "319-324",
+    "issued": {
+      "date-parts": [
+        [
+          1977
+        ]
+      ]
+    },
+    "DOI": "10.1016/0301-0104(77)87016-x"
+  },
+  {
+    "issue": "3615",
+    "DOI": "10.1038/143239a0",
+    "type": "journal-article",
+    "page": "239-240",
+    "title": "Disintegration of Uranium by Neutrons: a New Type of Nuclear Reaction",
+    "volume": "143",
+    "container-title": "Nature",
+    "issued": {
+      "date-parts": [
+        [
+          1939,
+          2,
+          11
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Meitner",
+        "given": "Lise"
+      },
+      {
+        "family": "Frisch",
+        "given": "O. R."
+      }
+    ],
+    "id": "meitner1939"
+  },
+  {
+    "id": "merritt2009",
+    "type": "article-journal",
+    "title": "Beryllium Dimer—Caught in the Act of Bonding",
+    "container-title": "Science",
+    "author": [
+      {
+        "family": "Merritt",
+        "given": "Jeremy M."
+      },
+      {
+        "family": "Bondybey",
+        "given": "Vladimir E."
+      },
+      {
+        "family": "Heaven",
+        "given": "Michael C."
+      }
+    ],
+    "volume": "324",
+    "issue": "5934",
+    "page": "1548-1551",
+    "issued": {
+      "date-parts": [
+        [
+          2009
+        ]
+      ]
+    },
+    "DOI": "10.1126/science.1174326"
+  },
+  {
+    "id": "mext2018",
+    "type": "book",
+    "title": "高等学校学習指導要領（平成30年告示）解説 理科編 理数編",
+    "author": [
+      {
+        "literal": "文部科学省"
+      }
+    ],
+    "language": "ja",
+    "URL": "https://www.mext.go.jp/kaigisiryo/content/000235672.pdf",
+    "issued": {
+      "date-parts": [
+        [
+          2018
+        ]
+      ]
+    }
+  },
+  {
+    "id": "mohr2025",
+    "type": "article-journal",
+    "title": "CODATA recommended values of the fundamental physical constants: 2022",
+    "container-title": "Reviews of Modern Physics",
+    "author": [
+      {
+        "family": "Mohr",
+        "given": "Peter J."
+      },
+      {
+        "family": "Newell",
+        "given": "David B."
+      },
+      {
+        "family": "Taylor",
+        "given": "Barry N."
+      },
+      {
+        "family": "Tiesinga",
+        "given": "Eite"
+      }
+    ],
+    "volume": "97",
+    "issue": "2",
+    "number": "025002",
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "DOI": "10.1103/revmodphys.97.025002"
+  },
+  {
+    "id": "morita2012",
+    "type": "article-journal",
+    "title": "New Result in the Production and Decay of an Isotope, 278113, of the 113th Element",
+    "author": [
+      {
+        "family": "Morita",
+        "given": "Kosuke"
+      },
+      {
+        "family": "Morimoto",
+        "given": "Kouji"
+      },
+      {
+        "family": "Kaji",
+        "given": "Daiya"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Journal of the Physical Society of Japan",
+    "volume": "81",
+    "issue": "10",
+    "page": "103201",
+    "issued": {
+      "date-parts": [
+        [
+          2012,
+          10,
+          15
+        ]
+      ]
+    },
+    "DOI": "10.1143/JPSJ.81.103201"
+  },
+  {
+    "id": "mosat2025",
+    "type": "article-journal",
+    "title": "Probing the Shell Effects on Fission: The New Superheavy Nucleus 257Sg",
+    "author": [
+      {
+        "family": "Mosat",
+        "given": "P."
+      },
+      {
+        "family": "Khuyagbaatar",
+        "given": "J."
+      },
+      {
+        "family": "Ballof",
+        "given": "J."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "134",
+    "issue": "23",
+    "page": "232501",
+    "issued": {
+      "date-parts": [
+        [
+          2025,
+          6,
+          11
+        ]
+      ]
+    },
+    "DOI": "10.1103/s7hr-y7zq"
+  },
+  {
+    "id": "mosat2026",
+    "type": "article-journal",
+    "title": "Discovery of K-isomeric states in seaborgium isotopes",
+    "author": [
+      {
+        "family": "Mošať",
+        "given": "P."
+      },
+      {
+        "family": "Andel",
+        "given": "B."
+      },
+      {
+        "family": "Khuyagbaatar",
+        "given": "J."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "114",
+    "issue": "3",
+    "page": "034321",
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          9,
+          16
+        ]
+      ]
+    },
+    "DOI": "10.1103/gsw6-37t3"
+  },
+  {
+    "id": "motobayashi1995",
+    "type": "article-journal",
+    "title": "Large deformation of the very neutron-rich nucleus 32Mg from intermediate-energy Coulomb excitation",
+    "author": [
+      {
+        "family": "Motobayashi",
+        "given": "T."
+      },
+      {
+        "family": "Ikeda",
+        "given": "Y."
+      },
+      {
+        "family": "Ieki",
+        "given": "K."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physics Letters B",
+    "volume": "346",
+    "issue": "1-2",
+    "page": "9-14",
+    "issued": {
+      "date-parts": [
+        [
+          1995,
+          3
+        ]
+      ]
+    },
+    "DOI": "10.1016/0370-2693(95)00012-A"
+  },
+  {
+    "id": "muenter1975",
+    "type": "article-journal",
+    "title": "Electric dipole moment of carbon monoxide",
+    "container-title": "Journal of Molecular Spectroscopy",
+    "author": [
+      {
+        "family": "Muenter",
+        "given": "J.S."
+      }
+    ],
+    "volume": "55",
+    "issue": "1-3",
+    "page": "490-491",
+    "issued": {
+      "date-parts": [
+        [
+          1975
+        ]
+      ]
+    },
+    "DOI": "10.1016/0022-2852(75)90287-8"
+  },
+  {
+    "id": "myatt2018",
+    "type": "article-journal",
+    "title": "A new empirical potential energy function for Ar2",
+    "author": [
+      {
+        "family": "Myatt",
+        "given": "Philip T."
+      },
+      {
+        "family": "Dham",
+        "given": "Ashok K."
+      },
+      {
+        "family": "Chandrasekhar",
+        "given": "Pragna"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Molecular Physics",
+    "volume": "116",
+    "issue": "12",
+    "page": "1598-1623",
+    "issued": {
+      "date-parts": [
+        [
+          2018
+        ]
+      ]
+    },
+    "DOI": "10.1080/00268976.2018.1437932",
+    "publisher": "Informa UK Limited"
+  },
+  {
+    "id": "myers1966",
+    "type": "article-journal",
+    "title": "Nuclear masses and deformations",
+    "author": [
+      {
+        "family": "Myers",
+        "given": "William D."
+      },
+      {
+        "family": "Swiatecki",
+        "given": "Wladyslaw J."
+      }
+    ],
+    "container-title": "Nuclear Physics",
+    "volume": "81",
+    "issue": "1",
+    "page": "1-60",
+    "issued": {
+      "date-parts": [
+        [
+          1966,
+          6
+        ]
+      ]
+    },
+    "DOI": "10.1016/0029-5582(66)90639-0"
+  },
+  {
+    "id": "nasa-cr195473",
+    "type": "report",
+    "title": "High temperature kinetic study of the reactions H + O2 = OH + O and O + H2 = OH + H in H2/O2 system by shock tube-laser absorption spectroscopy",
+    "URL": "https://ntrs.nasa.gov/citations/19950021274",
+    "issued": {
+      "date-parts": [
+        [
+          1995,
+          5
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Ryu",
+        "given": "Si-Ok"
+      },
+      {
+        "family": "Hwang",
+        "given": "Soon Muk"
+      },
+      {
+        "family": "DeWitt",
+        "given": "Kenneth J."
+      }
+    ],
+    "number": "NASA-CR-195473"
+  },
+  {
+    "id": "nasa-faq",
+    "type": "webpage",
+    "title": "Frequently Asked Questions",
+    "URL": "https://spinoff.nasa.gov/faq",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "NASA Spinoff"
+      }
+    ]
+  },
+  {
+    "id": "nilsson1969",
+    "type": "article-journal",
+    "title": "On the nuclear structure and stability of heavy and superheavy elements",
+    "author": [
+      {
+        "family": "Nilsson",
+        "given": "Sven Gösta"
+      },
+      {
+        "family": "Tsang",
+        "given": "Chin Fu"
+      },
+      {
+        "family": "Sobiczewski",
+        "given": "Adam"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nuclear Physics A",
+    "volume": "131",
+    "issue": "1",
+    "page": "1-66",
+    "issued": {
+      "date-parts": [
+        [
+          1969,
+          6
+        ]
+      ]
+    },
+    "DOI": "10.1016/0375-9474(69)90809-4"
+  },
+  {
+    "id": "ning2022",
+    "type": "article-journal",
+    "title": "Electron Affinities of Atoms and Structures of Atomic Negative Ions",
+    "container-title": "Journal of Physical and Chemical Reference Data",
+    "author": [
+      {
+        "family": "Ning",
+        "given": "Chuangang"
+      },
+      {
+        "family": "Lu",
+        "given": "Yuzhu"
+      }
+    ],
+    "volume": "51",
+    "issue": "2",
+    "number": "021502",
+    "issued": {
+      "date-parts": [
+        [
+          2022
+        ]
+      ]
+    },
+    "DOI": "10.1063/5.0080243"
+  },
+  {
+    "id": "nishino1999",
+    "type": "article-journal",
+    "title": "The Lowest Surface Free Energy Based on −CF3 Alignment",
+    "DOI": "10.1021/la981727s",
+    "author": [
+      {
+        "family": "Nishino",
+        "given": "Takashi"
+      },
+      {
+        "family": "Meguro",
+        "given": "Masashi"
+      },
+      {
+        "family": "Nakamae",
+        "given": "Katsuhiko"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Langmuir",
+    "volume": "15",
+    "issue": "13",
+    "page": "4321-4323",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          1999
+        ]
+      ]
+    }
+  },
+  {
+    "id": "nist-asd",
+    "type": "dataset",
+    "title": "NIST Atomic Spectra Database",
+    "author": [
+      {
+        "literal": "Kramida, A., Ralchenko, Yu., Reader, J., and NIST ASD Team"
+      }
+    ],
+    "publisher": "National Institute of Standards and Technology",
+    "URL": "https://physics.nist.gov/asd",
+    "note": "版番号は未確認。2026-12-25 閲覧",
+    "issued": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    }
+  },
+  {
+    "id": "nist-ng",
+    "type": "webpage",
+    "title": "Nitroglycerin",
+    "URL": "https://webbook.nist.gov/cgi/cbook.cgi?ID=C55630&Mask=2",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "publisher": "National Institute of Standards and Technology",
+    "container-title": "NIST Chemistry WebBook"
+  },
+  {
+    "id": "nist-webbook",
+    "type": "dataset",
+    "title": "NIST Chemistry WebBook",
+    "author": [
+      {
+        "literal": "NIST"
+      }
+    ],
+    "publisher": "National Institute of Standards and Technology",
+    "URL": "https://webbook.nist.gov/chemistry/",
+    "note": "2026-12-25 閲覧",
+    "issued": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    }
+  },
+  {
+    "id": "nistwebbook",
+    "type": "webpage",
+    "title": "NIST Chemistry WebBook",
+    "author": [
+      {
+        "literal": "National Institute of Standards and Technology"
+      }
+    ],
+    "URL": "https://webbook.nist.gov/chemistry/",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    }
+  },
+  {
+    "id": "niwase2023",
+    "type": "article-journal",
+    "title": "Discovery of New Isotope 241U and Systematic High-Precision Atomic Mass Measurements of Neutron-Rich Pa-Pu Nuclei Produced via Multinucleon Transfer Reactions",
+    "author": [
+      {
+        "family": "Niwase",
+        "given": "T."
+      },
+      {
+        "family": "Watanabe",
+        "given": "Y. X."
+      },
+      {
+        "family": "Hirayama",
+        "given": "Y."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "130",
+    "issue": "13",
+    "page": "132502",
+    "issued": {
+      "date-parts": [
+        [
+          2023,
+          3,
+          31
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevLett.130.132502"
+  },
+  {
+    "id": "nobel2024",
+    "type": "webpage",
+    "title": "Press release: The Nobel Prize in Chemistry 2024",
+    "author": [
+      {
+        "literal": "The Royal Swedish Academy of Sciences"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "URL": "https://www.nobelprize.org/prizes/chemistry/2024/press-release/",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    }
+  },
+  {
+    "id": "oecd2021",
+    "type": "monograph",
+    "title": "Reconciling Terminology of the Universe of Per- and Polyfluoroalkyl Substances",
+    "DOI": "10.1787/e458e796-en",
+    "author": [
+      {
+        "literal": "OECD"
+      }
+    ],
+    "container-title": "OECD Series on Risk Management of Chemicals",
+    "publisher": "OECD",
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    }
+  },
+  {
+    "id": "oganessian1999",
+    "type": "article-journal",
+    "title": "Synthesis of Superheavy Nuclei in the 48Ca + 244Pu Reaction",
+    "author": [
+      {
+        "family": "Oganessian",
+        "given": "Yu. Ts."
+      },
+      {
+        "family": "Utyonkov",
+        "given": "V. K."
+      },
+      {
+        "family": "Lobanov",
+        "given": "Yu. V."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "83",
+    "issue": "16",
+    "page": "3154-3157",
+    "issued": {
+      "date-parts": [
+        [
+          1999,
+          10,
+          18
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevLett.83.3154"
+  },
+  {
+    "id": "oganessian2006",
+    "type": "article-journal",
+    "title": "Synthesis of the isotopes of elements 118 and 116 in the 249Cf and 245Cm + 48Ca fusion reactions",
+    "author": [
+      {
+        "family": "Oganessian",
+        "given": "Yu. Ts."
+      },
+      {
+        "family": "Utyonkov",
+        "given": "V. K."
+      },
+      {
+        "family": "Lobanov",
+        "given": "Yu. V."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "74",
+    "issue": "4",
+    "page": "044602",
+    "issued": {
+      "date-parts": [
+        [
+          2006,
+          10,
+          9
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.74.044602"
+  },
+  {
+    "id": "oganessian2009",
+    "type": "article-journal",
+    "title": "Attempt to produce element 120 in the 244Pu + 58Fe reaction",
+    "author": [
+      {
+        "family": "Oganessian",
+        "given": "Yu. Ts."
+      },
+      {
+        "family": "Utyonkov",
+        "given": "V. K."
+      },
+      {
+        "family": "Lobanov",
+        "given": "Yu. V."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "79",
+    "issue": "2",
+    "page": "024603",
+    "issued": {
+      "date-parts": [
+        [
+          2009,
+          2,
+          5
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.79.024603"
+  },
+  {
+    "id": "oganessian2010",
+    "type": "article-journal",
+    "title": "Synthesis of a New Element with Atomic Number Z = 117",
+    "author": [
+      {
+        "family": "Oganessian",
+        "given": "Yu. Ts."
+      },
+      {
+        "family": "Abdullin",
+        "given": "F. Sh."
+      },
+      {
+        "family": "Bailey",
+        "given": "P. D."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "104",
+    "issue": "14",
+    "page": "142502",
+    "issued": {
+      "date-parts": [
+        [
+          2010,
+          4,
+          9
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevLett.104.142502"
+  },
+  {
+    "id": "oganessian2015a",
+    "type": "article-journal",
+    "title": "Super-heavy element research",
+    "author": [
+      {
+        "family": "Oganessian",
+        "given": "Yu Ts"
+      },
+      {
+        "family": "Utyonkov",
+        "given": "V K"
+      }
+    ],
+    "container-title": "Reports on Progress in Physics",
+    "volume": "78",
+    "issue": "3",
+    "page": "036301",
+    "issued": {
+      "date-parts": [
+        [
+          2015,
+          2,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1088/0034-4885/78/3/036301"
+  },
+  {
+    "id": "oganessian2015b",
+    "type": "article-journal",
+    "title": "Superheavy nuclei from 48Ca-induced reactions",
+    "author": [
+      {
+        "family": "Oganessian",
+        "given": "Yu.Ts."
+      },
+      {
+        "family": "Utyonkov",
+        "given": "V.K."
+      }
+    ],
+    "container-title": "Nuclear Physics A",
+    "volume": "944",
+    "page": "62-98",
+    "issued": {
+      "date-parts": [
+        [
+          2015,
+          12
+        ]
+      ]
+    },
+    "DOI": "10.1016/j.nuclphysa.2015.07.003"
+  },
+  {
+    "id": "oganessian2015c",
+    "type": "article-journal",
+    "title": "A beachhead on the island of stability",
+    "author": [
+      {
+        "family": "Oganessian",
+        "given": "Yuri Ts."
+      },
+      {
+        "family": "Rykaczewski",
+        "given": "Krzysztof P."
+      }
+    ],
+    "container-title": "Physics Today",
+    "volume": "68",
+    "issue": "8",
+    "page": "32-38",
+    "issued": {
+      "date-parts": [
+        [
+          2015,
+          8,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1063/PT.3.2880"
+  },
+  {
+    "id": "oganessian2022a",
+    "type": "article-journal",
+    "title": "First experiment at the Super Heavy Element Factory: High cross section of 288Mc in the 243Am + 48Ca reaction and identification of the new isotope 264Lr",
+    "author": [
+      {
+        "family": "Oganessian",
+        "given": "Yu. Ts."
+      },
+      {
+        "family": "Utyonkov",
+        "given": "V. K."
+      },
+      {
+        "family": "Kovrizhnykh",
+        "given": "N. D."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "106",
+    "issue": "3",
+    "page": "L031301",
+    "issued": {
+      "date-parts": [
+        [
+          2022,
+          9,
+          29
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.106.L031301"
+  },
+  {
+    "id": "oganessian2022b",
+    "type": "article-journal",
+    "title": "Investigation of 48Ca-induced reactions with 242Pu and 238U targets at the JINR Superheavy Element Factory",
+    "author": [
+      {
+        "family": "Oganessian",
+        "given": "Yu. Ts."
+      },
+      {
+        "family": "Utyonkov",
+        "given": "V. K."
+      },
+      {
+        "family": "Ibadullayev",
+        "given": "D."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "106",
+    "issue": "2",
+    "page": "024612",
+    "issued": {
+      "date-parts": [
+        [
+          2022,
+          8,
+          22
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.106.024612"
+  },
+  {
+    "id": "oganessian2023",
+    "type": "article-journal",
+    "title": "New isotope 276Ds and its decay products 272Hs and 268Sg from the 232Th + 48Ca reaction",
+    "author": [
+      {
+        "family": "Oganessian",
+        "given": "Yu. Ts."
+      },
+      {
+        "family": "Utyonkov",
+        "given": "V. K."
+      },
+      {
+        "family": "Shumeiko",
+        "given": "M. V."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "108",
+    "issue": "2",
+    "page": "024611",
+    "issued": {
+      "date-parts": [
+        [
+          2023,
+          8,
+          23
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.108.024611"
+  },
+  {
+    "id": "oganessian2024",
+    "type": "article-journal",
+    "title": "Synthesis and decay properties of isotopes of element 110: 273Ds and 275Ds",
+    "author": [
+      {
+        "family": "Oganessian",
+        "given": "Yu. Ts."
+      },
+      {
+        "family": "Utyonkov",
+        "given": "V. K."
+      },
+      {
+        "family": "Shumeiko",
+        "given": "M. V."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "109",
+    "issue": "5",
+    "page": "054307",
+    "issued": {
+      "date-parts": [
+        [
+          2024,
+          5,
+          6
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.109.054307"
+  },
+  {
+    "id": "oganessian2025",
+    "type": "article-journal",
+    "title": "Investigation of reactions with 50Ti and 54Cr for the synthesis of new elements",
+    "author": [
+      {
+        "family": "Oganessian",
+        "given": "Yu. Ts."
+      },
+      {
+        "family": "Utyonkov",
+        "given": "V. K."
+      },
+      {
+        "family": "Abdullin",
+        "given": "F. Sh."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "112",
+    "issue": "1",
+    "page": "014603",
+    "issued": {
+      "date-parts": [
+        [
+          2025,
+          7,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1103/k2g4-5k7x"
+  },
+  {
+    "id": "ohagan2008",
+    "type": "article-journal",
+    "title": "Understanding organofluorine chemistry. An introduction to the C–F bond",
+    "DOI": "10.1039/b711844a",
+    "author": [
+      {
+        "family": "O'Hagan",
+        "given": "David"
+      }
+    ],
+    "container-title": "Chem. Soc. Rev.",
+    "volume": "37",
+    "issue": "2",
+    "page": "308-319",
+    "publisher": "Royal Society of Chemistry (RSC)",
+    "issued": {
+      "date-parts": [
+        [
+          2008
+        ]
+      ]
+    }
+  },
+  {
+    "id": "ohrstrom2016",
+    "type": "article-journal",
+    "title": "Names and symbols of the elements with atomic numbers 113, 115, 117 and 118 (IUPAC Recommendations 2016)",
+    "author": [
+      {
+        "family": "Öhrström",
+        "given": "Lars"
+      },
+      {
+        "family": "Reedijk",
+        "given": "Jan"
+      }
+    ],
+    "container-title": "Pure and Applied Chemistry",
+    "volume": "88",
+    "issue": "12",
+    "page": "1225-1229",
+    "issued": {
+      "date-parts": [
+        [
+          2016,
+          12,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1515/pac-2016-0501"
+  },
+  {
+    "id": "olney1997",
+    "type": "article-journal",
+    "title": "Absolute scale determination for photoabsorption spectra and the calculation of molecular properties using dipole sum-rules",
+    "author": [
+      {
+        "family": "Olney",
+        "given": "Terry N."
+      },
+      {
+        "family": "Cann",
+        "given": "N.M."
+      },
+      {
+        "family": "Cooper",
+        "given": "Glyn"
+      },
+      {
+        "family": "Brion",
+        "given": "C.E."
+      }
+    ],
+    "container-title": "Chemical Physics",
+    "volume": "223",
+    "issue": "1",
+    "page": "59-98",
+    "issued": {
+      "date-parts": [
+        [
+          1997
+        ]
+      ]
+    },
+    "DOI": "10.1016/s0301-0104(97)00145-6",
+    "publisher": "Elsevier BV"
+  },
+  {
+    "id": "olsen2007",
+    "type": "article-journal",
+    "title": "Half-Life of Serum Elimination of Perfluorooctanesulfonate,Perfluorohexanesulfonate, and Perfluorooctanoate in Retired Fluorochemical Production Workers",
+    "DOI": "10.1289/ehp.10009",
+    "author": [
+      {
+        "family": "Olsen",
+        "given": "Geary W."
+      },
+      {
+        "family": "Burris",
+        "given": "Jean M."
+      },
+      {
+        "family": "Ehresman",
+        "given": "David J."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Environmental Health Perspectives",
+    "volume": "115",
+    "issue": "9",
+    "page": "1298-1305",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          2007
+        ]
+      ]
+    }
+  },
+  {
+    "id": "ozawa2000",
+    "type": "article-journal",
+    "title": "New Magic Number, N = 16, near the Neutron Drip Line",
+    "author": [
+      {
+        "family": "Ozawa",
+        "given": "A."
+      },
+      {
+        "family": "Kobayashi",
+        "given": "T."
+      },
+      {
+        "family": "Suzuki",
+        "given": "T."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "84",
+    "issue": "24",
+    "page": "5493-5495",
+    "issued": {
+      "date-parts": [
+        [
+          2000,
+          6,
+          12
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevLett.84.5493"
+  },
+  {
+    "id": "pace1983",
+    "type": "article-journal",
+    "title": "Protein conformations and their stability",
+    "author": [
+      {
+        "family": "Pace",
+        "given": "C. N."
+      }
+    ],
+    "container-title": "Journal of the American Oil Chemists' Society",
+    "volume": "60",
+    "issue": "5",
+    "page": "970-975",
+    "issued": {
+      "date-parts": [
+        [
+          1983
+        ]
+      ]
+    },
+    "DOI": "10.1007/bf02660210",
+    "publisher": "Wiley"
+  },
+  {
+    "id": "pace2011",
+    "type": "article-journal",
+    "title": "Contribution of Hydrophobic Interactions to Protein Stability",
+    "author": [
+      {
+        "family": "Pace",
+        "given": "C. Nick"
+      },
+      {
+        "family": "Fu",
+        "given": "Hailong"
+      },
+      {
+        "family": "Fryar",
+        "given": "Katrina Lee"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Journal of Molecular Biology",
+    "volume": "408",
+    "issue": "3",
+    "page": "514-528",
+    "issued": {
+      "date-parts": [
+        [
+          2011
+        ]
+      ]
+    },
+    "DOI": "10.1016/j.jmb.2011.02.053",
+    "publisher": "Elsevier BV"
+  },
+  {
+    "id": "pace2014",
+    "type": "article-journal",
+    "title": "Contribution of hydrogen bonds to protein stability",
+    "author": [
+      {
+        "family": "Pace",
+        "given": "C. Nick"
+      },
+      {
+        "family": "Fu",
+        "given": "Hailong"
+      },
+      {
+        "family": "Lee Fryar",
+        "given": "Katrina"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Protein Science",
+    "volume": "23",
+    "issue": "5",
+    "page": "652-661",
+    "issued": {
+      "date-parts": [
+        [
+          2014
+        ]
+      ]
+    },
+    "DOI": "10.1002/pro.2449",
+    "publisher": "Wiley"
+  },
+  {
+    "id": "patkowski2009",
+    "type": "article-journal",
+    "title": "On the Elusive Twelfth Vibrational State of Beryllium Dimer",
+    "container-title": "Science",
+    "author": [
+      {
+        "family": "Patkowski",
+        "given": "Konrad"
+      },
+      {
+        "family": "Špirko",
+        "given": "Vladimír"
+      },
+      {
+        "family": "Szalewicz",
+        "given": "Krzysztof"
+      }
+    ],
+    "volume": "326",
+    "issue": "5958",
+    "page": "1382-1384",
+    "issued": {
+      "date-parts": [
+        [
+          2009
+        ]
+      ]
+    },
+    "DOI": "10.1126/science.1181017"
+  },
+  {
+    "id": "patkowski2010",
+    "type": "article-journal",
+    "title": "Argon pair potential at basis set and excitation limits",
+    "author": [
+      {
+        "family": "Patkowski",
+        "given": "Konrad"
+      },
+      {
+        "family": "Szalewicz",
+        "given": "Krzysztof"
+      }
+    ],
+    "container-title": "The Journal of Chemical Physics",
+    "volume": "133",
+    "issue": "9",
+    "page": "094304",
+    "issued": {
+      "date-parts": [
+        [
+          2010
+        ]
+      ]
+    },
+    "DOI": "10.1063/1.3478513",
+    "publisher": "AIP Publishing"
+  },
+  {
+    "id": "pauli1925",
+    "type": "article-journal",
+    "title": "Über den Zusammenhang des Abschlusses der Elektronengruppen im Atom mit der Komplexstruktur der Spektren",
+    "container-title": "Zeitschrift für Physik",
+    "author": [
+      {
+        "family": "Pauli",
+        "given": "W."
+      }
+    ],
+    "volume": "31",
+    "issue": "1",
+    "page": "765-783",
+    "issued": {
+      "date-parts": [
+        [
+          1925
+        ]
+      ]
+    },
+    "DOI": "10.1007/bf02980631"
+  },
+  {
+    "id": "pauling1931",
+    "type": "article-journal",
+    "title": "THE NATURE OF THE CHEMICAL BOND. APPLICATION OF RESULTS OBTAINED FROM THE QUANTUM MECHANICS AND FROM A THEORY OF PARAMAGNETIC SUSCEPTIBILITY TO THE STRUCTURE OF MOLECULES",
+    "container-title": "Journal of the American Chemical Society",
+    "author": [
+      {
+        "family": "Pauling",
+        "given": "Linus."
+      }
+    ],
+    "volume": "53",
+    "issue": "4",
+    "page": "1367-1400",
+    "issued": {
+      "date-parts": [
+        [
+          1931
+        ]
+      ]
+    },
+    "DOI": "10.1021/ja01355a027"
+  },
+  {
+    "id": "pauling1951helix",
+    "type": "article-journal",
+    "title": "The structure of proteins: Two hydrogen-bonded helical configurations of the polypeptide chain",
+    "author": [
+      {
+        "family": "Pauling",
+        "given": "Linus"
+      },
+      {
+        "family": "Corey",
+        "given": "Robert B."
+      },
+      {
+        "family": "Branson",
+        "given": "H. R."
+      }
+    ],
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "volume": "37",
+    "issue": "4",
+    "page": "205-211",
+    "issued": {
+      "date-parts": [
+        [
+          1951
+        ]
+      ]
+    },
+    "DOI": "10.1073/pnas.37.4.205",
+    "publisher": "National Academy of Sciences"
+  },
+  {
+    "id": "pauling1951sheet",
+    "type": "article-journal",
+    "title": "The Pleated Sheet, A New Layer Configuration of Polypeptide Chains",
+    "author": [
+      {
+        "family": "Pauling",
+        "given": "Linus"
+      },
+      {
+        "family": "Corey",
+        "given": "Robert B."
+      }
+    ],
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "volume": "37",
+    "issue": "5",
+    "page": "251-256",
+    "issued": {
+      "date-parts": [
+        [
+          1951
+        ]
+      ]
+    },
+    "DOI": "10.1073/pnas.37.5.251",
+    "publisher": "National Academy of Sciences"
+  },
+  {
+    "id": "people2026-hiaf",
+    "type": "webpage",
+    "title": "China unveils milestone heavy-ion accelerator to unravel universe's secrets",
+    "author": [
+      {
+        "literal": "People's Daily Online"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          7,
+          22
+        ]
+      ]
+    },
+    "URL": "http://en.people.cn/n3/2026/0722/c90000-20480361.html",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    }
+  },
+  {
+    "issue": "9",
+    "DOI": "10.1063/1.1750105",
+    "type": "journal-article",
+    "page": "712-716",
+    "title": "Some Chemical Properties of Element 43",
+    "volume": "5",
+    "container-title": "The Journal of Chemical Physics",
+    "issued": {
+      "date-parts": [
+        [
+          1937,
+          9,
+          1
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Perrier",
+        "given": "C."
+      },
+      {
+        "family": "Segrè",
+        "given": "E."
+      }
+    ],
+    "id": "perrier1937"
+  },
+  {
+    "id": "pfeil1976",
+    "type": "article-journal",
+    "title": "Thermodynamic investigations of proteins: III. Thermodynamic description of lysozyme",
+    "author": [
+      {
+        "family": "Pfeil",
+        "given": "W."
+      },
+      {
+        "family": "Privalov",
+        "given": "P.L."
+      }
+    ],
+    "container-title": "Biophysical Chemistry",
+    "volume": "4",
+    "issue": "1",
+    "page": "41-50",
+    "issued": {
+      "date-parts": [
+        [
+          1976
+        ]
+      ]
+    },
+    "DOI": "10.1016/0301-4622(76)80005-1",
+    "publisher": "Elsevier BV"
+  },
+  {
+    "id": "pham2017",
+    "type": "article-journal",
+    "title": "Can Orbitals Really Be Observed in Scanning Tunneling Microscopy Experiments?",
+    "container-title": "The Journal of Physical Chemistry A",
+    "author": [
+      {
+        "family": "Pham",
+        "given": "Buu Q."
+      },
+      {
+        "family": "Gordon",
+        "given": "Mark S."
+      }
+    ],
+    "volume": "121",
+    "issue": "26",
+    "page": "4851-4852",
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "DOI": "10.1021/acs.jpca.7b05789"
+  },
+  {
+    "id": "pops-pfas",
+    "type": "webpage",
+    "title": "PFASs listed under the Stockholm Convention: Overview",
+    "URL": "https://chm.pops.int/Implementation/IndustrialPOPs/PFAS/Overview/tabid/5221/Default.aspx",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "Secretariat of the Stockholm Convention"
+      }
+    ]
+  },
+  {
+    "id": "pore2025",
+    "type": "article-journal",
+    "title": "Direct identification of Ac and No molecules with an atom-at-a-time technique",
+    "author": [
+      {
+        "family": "Pore",
+        "given": "Jennifer L."
+      },
+      {
+        "family": "Gates",
+        "given": "Jacklyn M."
+      },
+      {
+        "family": "Dixon",
+        "given": "David A."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "644",
+    "issue": "8076",
+    "page": "376-380",
+    "issued": {
+      "date-parts": [
+        [
+          2025,
+          8,
+          14
+        ]
+      ]
+    },
+    "DOI": "10.1038/s41586-025-09342-y"
+  },
+  {
+    "id": "privalov1990",
+    "type": "article-journal",
+    "title": "Cold Denaturation of Protein",
+    "author": [
+      {
+        "family": "Privalov",
+        "given": "Peter L."
+      }
+    ],
+    "container-title": "Critical Reviews in Biochemistry and Molecular Biology",
+    "volume": "25",
+    "issue": "4",
+    "page": "281-306",
+    "issued": {
+      "date-parts": [
+        [
+          1990
+        ]
+      ]
+    },
+    "DOI": "10.3109/10409239009090612",
+    "publisher": "Informa UK Limited"
+  },
+  {
+    "id": "prusiner1998",
+    "type": "article-journal",
+    "title": "Prions",
+    "author": [
+      {
+        "family": "Prusiner",
+        "given": "Stanley B."
+      }
+    ],
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "volume": "95",
+    "issue": "23",
+    "page": "13363-13383",
+    "issued": {
+      "date-parts": [
+        [
+          1998
+        ]
+      ]
+    },
+    "DOI": "10.1073/pnas.95.23.13363",
+    "publisher": "National Academy of Sciences"
+  },
+  {
+    "id": "purdue-h2",
+    "type": "webpage",
+    "title": "The Chemistry of Hydrogen",
+    "URL": "https://chemed.chem.purdue.edu/genchem/demosheets/10.1.html",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "Purdue University"
+      }
+    ]
+  },
+  {
+    "id": "puts2019",
+    "type": "article-journal",
+    "title": "Polytetrafluoroethylene: Synthesis and Characterization of the Original Extreme Polymer",
+    "DOI": "10.1021/acs.chemrev.8b00458",
+    "author": [
+      {
+        "family": "Puts",
+        "given": "Gerard J."
+      },
+      {
+        "family": "Crouse",
+        "given": "Philip"
+      },
+      {
+        "family": "Ameduri",
+        "given": "Bruno M."
+      }
+    ],
+    "container-title": "Chemical Reviews",
+    "volume": "119",
+    "issue": "3",
+    "page": "1763-1805",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    }
+  },
+  {
+    "issue": "1",
+    "DOI": "10.1146/annurev-physchem-032511-143755",
+    "type": "journal-article",
+    "page": "45-64",
+    "title": "Relativistic Effects in Chemistry: More Common Than You Thought",
+    "volume": "63",
+    "container-title": "Annual Review of Physical Chemistry",
+    "issued": {
+      "date-parts": [
+        [
+          2012,
+          5,
+          5
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Pyykkö",
+        "given": "Pekka"
+      }
+    ],
+    "id": "pyykko2012"
+  },
+  {
+    "id": "radzicka1996",
+    "type": "article-journal",
+    "title": "Rates of Uncatalyzed Peptide Bond Hydrolysis in Neutral Solution and the Transition State Affinities of Proteases",
+    "author": [
+      {
+        "family": "Radzicka",
+        "given": "Anna"
+      },
+      {
+        "family": "Wolfenden",
+        "given": "Richard"
+      }
+    ],
+    "container-title": "Journal of the American Chemical Society",
+    "volume": "118",
+    "issue": "26",
+    "page": "6105-6109",
+    "issued": {
+      "date-parts": [
+        [
+          1996
+        ]
+      ]
+    },
+    "DOI": "10.1021/ja954077c",
+    "publisher": "American Chemical Society (ACS)"
+  },
+  {
+    "id": "reach24h-pfas",
+    "type": "webpage",
+    "title": "ECHA Publishes Final Opinions on Proposed EU Restrictions for PFAS and Chromium(VI)",
+    "URL": "https://en.reach24h.com/news/industry-news/food-contact-materials/echa-pfas-chromium-vi-final-opinions",
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          12
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "REACH24H"
+      }
+    ]
+  },
+  {
+    "id": "redbook2005",
+    "type": "book",
+    "title": "Nomenclature of Inorganic Chemistry: IUPAC Recommendations 2005",
+    "author": [
+      {
+        "literal": "IUPAC"
+      }
+    ],
+    "publisher": "RSC Publishing",
+    "URL": "https://iupac.org/wp-content/uploads/2016/07/Red_Book_2005.pdf",
+    "issued": {
+      "date-parts": [
+        [
+          2005
+        ]
+      ]
+    }
+  },
+  {
+    "id": "reed1990",
+    "type": "article-journal",
+    "title": "Chemical bonding in hypervalent molecules. The dominance of ionic bonding and negative hyperconjugation over d-orbital participation",
+    "container-title": "Journal of the American Chemical Society",
+    "author": [
+      {
+        "family": "Reed",
+        "given": "Alan E."
+      },
+      {
+        "family": "Schleyer",
+        "given": "Paul v. R."
+      }
+    ],
+    "volume": "112",
+    "issue": "4",
+    "page": "1434-1445",
+    "issued": {
+      "date-parts": [
+        [
+          1990
+        ]
+      ]
+    },
+    "DOI": "10.1021/ja00160a022"
+  },
+  {
+    "id": "repp2005",
+    "type": "article-journal",
+    "title": "Molecules on Insulating Films: Scanning-Tunneling Microscopy Imaging of Individual Molecular Orbitals",
+    "container-title": "Physical Review Letters",
+    "author": [
+      {
+        "family": "Repp",
+        "given": "Jascha"
+      },
+      {
+        "family": "Meyer",
+        "given": "Gerhard"
+      },
+      {
+        "family": "Stojković",
+        "given": "Sladjana M."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "volume": "94",
+    "issue": "2",
+    "number": "026803",
+    "issued": {
+      "date-parts": [
+        [
+          2005
+        ]
+      ]
+    },
+    "DOI": "10.1103/physrevlett.94.026803"
+  },
+  {
+    "id": "rochercasterline2011",
+    "type": "article-journal",
+    "title": "Communication: Determination of the bond dissociation energy (D) of the water dimer, (H2O)2, by velocity map imaging",
+    "author": [
+      {
+        "family": "Rocher-Casterline",
+        "given": "Blithe E."
+      },
+      {
+        "family": "Ch'ng",
+        "given": "Lee C."
+      },
+      {
+        "family": "Mollner",
+        "given": "Andrew K."
+      },
+      {
+        "family": "Reisler",
+        "given": "Hanna"
+      }
+    ],
+    "container-title": "The Journal of Chemical Physics",
+    "volume": "134",
+    "issue": "21",
+    "page": "211101",
+    "issued": {
+      "date-parts": [
+        [
+          2011
+        ]
+      ]
+    },
+    "DOI": "10.1063/1.3598339",
+    "publisher": "AIP Publishing"
+  },
+  {
+    "id": "roederer2023",
+    "type": "article-journal",
+    "title": "Element abundance patterns in stars indicate fission of nuclei heavier than uranium",
+    "author": [
+      {
+        "family": "Roederer",
+        "given": "Ian U."
+      },
+      {
+        "family": "Vassh",
+        "given": "Nicole"
+      },
+      {
+        "family": "Holmbeck",
+        "given": "Erika M."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Science",
+    "volume": "382",
+    "issue": "6675",
+    "page": "1177-1180",
+    "issued": {
+      "date-parts": [
+        [
+          2023,
+          12,
+          8
+        ]
+      ]
+    },
+    "DOI": "10.1126/science.adf1341"
+  },
+  {
+    "id": "rsc-activation",
+    "type": "webpage",
+    "title": "Investigating activation energies",
+    "URL": "https://edu.rsc.org/feature/investigating-activation-energies/2020172.article",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "Royal Society of Chemistry"
+      }
+    ]
+  },
+  {
+    "id": "ruedenberg1962",
+    "type": "article-journal",
+    "title": "The Physical Nature of the Chemical Bond",
+    "container-title": "Reviews of Modern Physics",
+    "author": [
+      {
+        "family": "Ruedenberg",
+        "given": "Klaus"
+      }
+    ],
+    "volume": "34",
+    "issue": "2",
+    "page": "326-376",
+    "issued": {
+      "date-parts": [
+        [
+          1962
+        ]
+      ]
+    },
+    "DOI": "10.1103/revmodphys.34.326"
+  },
+  {
+    "id": "ruscic2014",
+    "type": "article-journal",
+    "title": "Active Thermochemical Tables: dissociation energies of several homonuclear first-row diatomics and related thermochemical values",
+    "DOI": "10.1007/s00214-013-1415-z",
+    "author": [
+      {
+        "family": "Ruscic",
+        "given": "Branko"
+      },
+      {
+        "family": "Feller",
+        "given": "David"
+      },
+      {
+        "family": "Peterson",
+        "given": "Kirk A."
+      }
+    ],
+    "container-title": "Theoretical Chemistry Accounts",
+    "volume": "133",
+    "issue": "1",
+    "publisher": "Springer Science and Business Media LLC",
+    "issued": {
+      "date-parts": [
+        [
+          2014
+        ]
+      ]
+    }
+  },
+  {
+    "id": "rutherford1911",
+    "type": "article-journal",
+    "title": "The scattering of α and β particles by matter and the structure of the atom",
+    "container-title": "The London, Edinburgh, and Dublin Philosophical Magazine and Journal of Science",
+    "author": [
+      {
+        "family": "Rutherford",
+        "given": "E."
+      }
+    ],
+    "volume": "21",
+    "issue": "125",
+    "page": "669-688",
+    "issued": {
+      "date-parts": [
+        [
+          1911
+        ]
+      ]
+    },
+    "DOI": "10.1080/14786440508637080"
+  },
+  {
+    "id": "sakiyama1999",
+    "type": "article-journal",
+    "title": "Adsorption characteristics of tryptic fragments of bovine β-lactoglobulin on a stainless steel surface",
+    "DOI": "10.1016/s1389-1723(00)87672-0",
+    "author": [
+      {
+        "family": "Sakiyama",
+        "given": "Takaharu"
+      },
+      {
+        "family": "Tanino",
+        "given": "Kei"
+      },
+      {
+        "family": "Urakawa",
+        "given": "Masako"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Journal of Bioscience and Bioengineering",
+    "volume": "88",
+    "issue": "5",
+    "page": "536-541",
+    "publisher": "Elsevier BV",
+    "issued": {
+      "date-parts": [
+        [
+          1999
+        ]
+      ]
+    }
+  },
+  {
+    "id": "sakiyama2013",
+    "type": "article-journal",
+    "title": "Citric acid pretreatment for suppressing adhesion of major egg allergens to a stainless steel surface",
+    "DOI": "10.1016/j.foodcont.2013.02.002",
+    "author": [
+      {
+        "family": "Sakiyama",
+        "given": "Takaharu"
+      },
+      {
+        "family": "Sato",
+        "given": "Kentaro"
+      },
+      {
+        "family": "Tsuda",
+        "given": "Sanae"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Food Control",
+    "volume": "32",
+    "issue": "2",
+    "page": "702-706",
+    "publisher": "Elsevier BV",
+    "issued": {
+      "date-parts": [
+        [
+          2013
+        ]
+      ]
+    }
+  },
+  {
+    "id": "samarkroth2021",
+    "type": "article-journal",
+    "title": "Spectroscopy along Flerovium Decay Chains: Discovery of 280Ds and an Excited State in 282Cn",
+    "author": [
+      {
+        "family": "Såmark-Roth",
+        "given": "A."
+      },
+      {
+        "family": "Cox",
+        "given": "D. M."
+      },
+      {
+        "family": "Rudolph",
+        "given": "D."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review Letters",
+    "volume": "126",
+    "issue": "3",
+    "page": "032503",
+    "issued": {
+      "date-parts": [
+        [
+          2021,
+          1,
+          22
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevLett.126.032503"
+  },
+  {
+    "id": "scerri2021",
+    "type": "article-journal",
+    "title": "Provisional Report on Discussions on Group 3 of The Periodic Table",
+    "container-title": "Chemistry International",
+    "author": [
+      {
+        "family": "Scerri",
+        "given": "Eric"
+      }
+    ],
+    "volume": "43",
+    "issue": "1",
+    "page": "31-34",
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    },
+    "DOI": "10.1515/ci-2021-0115"
+  },
+  {
+    "id": "schon2016",
+    "type": "article-journal",
+    "title": "Three easy pieces",
+    "author": [
+      {
+        "family": "Schön",
+        "given": "Arne"
+      },
+      {
+        "family": "Freire",
+        "given": "Ernesto"
+      }
+    ],
+    "container-title": "Biochimica et Biophysica Acta (BBA) - General Subjects",
+    "volume": "1860",
+    "issue": "5",
+    "page": "975-980",
+    "issued": {
+      "date-parts": [
+        [
+          2016
+        ]
+      ]
+    },
+    "DOI": "10.1016/j.bbagen.2015.12.003",
+    "publisher": "Elsevier BV"
+  },
+  {
+    "id": "schon2017",
+    "type": "article-journal",
+    "title": "Temperature stability of proteins: Analysis of irreversible denaturation using isothermal calorimetry",
+    "author": [
+      {
+        "family": "Schön",
+        "given": "Arne"
+      },
+      {
+        "family": "Clarkson",
+        "given": "Benjamin R."
+      },
+      {
+        "family": "Jaime",
+        "given": "Maria"
+      },
+      {
+        "family": "Freire",
+        "given": "Ernesto"
+      }
+    ],
+    "container-title": "Proteins: Structure, Function, and Bioinformatics",
+    "volume": "85",
+    "issue": "11",
+    "page": "2009-2016",
+    "issued": {
+      "date-parts": [
+        [
+          2017
+        ]
+      ]
+    },
+    "DOI": "10.1002/prot.25354",
+    "publisher": "Wiley"
+  },
+  {
+    "id": "schrodinger1926",
+    "type": "article-journal",
+    "title": "Quantisierung als Eigenwertproblem",
+    "container-title": "Annalen der Physik",
+    "author": [
+      {
+        "family": "Schrödinger",
+        "given": "E."
+      }
+    ],
+    "volume": "384",
+    "issue": "4",
+    "page": "361-376",
+    "issued": {
+      "date-parts": [
+        [
+          1926
+        ]
+      ]
+    },
+    "DOI": "10.1002/andp.19263840404",
+    "note": "旧巻号では Ann. Phys. (4) 79, 361"
+  },
+  {
+    "id": "schrodinger1926pr",
+    "type": "article-journal",
+    "title": "An Undulatory Theory of the Mechanics of Atoms and Molecules",
+    "container-title": "Physical Review",
+    "author": [
+      {
+        "family": "Schrödinger",
+        "given": "E."
+      }
+    ],
+    "volume": "28",
+    "issue": "6",
+    "page": "1049-1070",
+    "issued": {
+      "date-parts": [
+        [
+          1926
+        ]
+      ]
+    },
+    "DOI": "10.1103/physrev.28.1049"
+  },
+  {
+    "id": "schroeder2006",
+    "type": "article-journal",
+    "title": "The time required for water attack at the phosphorus atom of simple phosphodiesters and of DNA",
+    "DOI": "10.1073/pnas.0510879103",
+    "author": [
+      {
+        "family": "Schroeder",
+        "given": "Gottfried K."
+      },
+      {
+        "family": "Lad",
+        "given": "Chetan"
+      },
+      {
+        "family": "Wyman",
+        "given": "Paul"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "volume": "103",
+    "issue": "11",
+    "page": "4052-4055",
+    "publisher": "National Academy of Sciences",
+    "issued": {
+      "date-parts": [
+        [
+          2006
+        ]
+      ]
+    }
+  },
+  {
+    "id": "schury2021",
+    "type": "article-journal",
+    "title": "First high-precision direct determination of the atomic mass of a superheavy nuclide",
+    "author": [
+      {
+        "family": "Schury",
+        "given": "P."
+      },
+      {
+        "family": "Niwase",
+        "given": "T."
+      },
+      {
+        "family": "Wada",
+        "given": "M."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "104",
+    "issue": "2",
+    "page": "L021304",
+    "issued": {
+      "date-parts": [
+        [
+          2021,
+          8,
+          31
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.104.L021304"
+  },
+  {
+    "id": "schwarz2006",
+    "type": "article-journal",
+    "title": "Measuring Orbitals: Provocation or Reality?",
+    "container-title": "Angewandte Chemie International Edition",
+    "author": [
+      {
+        "family": "Schwarz",
+        "given": "W. H. Eugen"
+      }
+    ],
+    "volume": "45",
+    "issue": "10",
+    "page": "1508-1517",
+    "issued": {
+      "date-parts": [
+        [
+          2006
+        ]
+      ]
+    },
+    "DOI": "10.1002/anie.200501333"
+  },
+  {
+    "id": "shi-plunkett",
+    "type": "webpage",
+    "title": "Roy J. Plunkett",
+    "URL": "https://sciencehistory.org/education/scientific-biographies/roy-j-plunkett/",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "Science History Institute"
+      }
+    ]
+  },
+  {
+    "id": "simenel2026",
+    "type": "article-journal",
+    "title": "The Quest for Superheavy Nuclei: A Theoretical Perspective",
+    "author": [
+      {
+        "family": "Simenel",
+        "given": "C."
+      },
+      {
+        "family": "Guo",
+        "given": "Lu"
+      },
+      {
+        "family": "Sekizawa",
+        "given": "K."
+      }
+    ],
+    "container-title": "Annual Review of Nuclear and Particle Science",
+    "volume": "76",
+    "issue": "1",
+    "page": "219-243",
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          9,
+          21
+        ]
+      ]
+    },
+    "DOI": "10.1146/annurev-nucl-100324-104345"
+  },
+  {
+    "id": "sizer1944",
+    "type": "article-journal",
+    "title": "Temperature activation and inactivation of the crystalline catalase-hydrogen peroxide system",
+    "DOI": "10.1016/s0021-9258(18)71929-7",
+    "author": [
+      {
+        "family": "Sizer",
+        "given": "Irwin W."
+      }
+    ],
+    "container-title": "Journal of Biological Chemistry",
+    "volume": "154",
+    "issue": "2",
+    "page": "461-473",
+    "publisher": "Elsevier BV",
+    "issued": {
+      "date-parts": [
+        [
+          1944
+        ]
+      ]
+    }
+  },
+  {
+    "id": "smits2024",
+    "type": "article-journal",
+    "title": "The quest for superheavy elements and the limit of the periodic table",
+    "author": [
+      {
+        "family": "Smits",
+        "given": "Odile R."
+      },
+      {
+        "family": "Düllmann",
+        "given": "Christoph E."
+      },
+      {
+        "family": "Indelicato",
+        "given": "Paul"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature Reviews Physics",
+    "volume": "6",
+    "issue": "2",
+    "page": "86-98",
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "DOI": "10.1038/s42254-023-00668-y"
+  },
+  {
+    "id": "smolanczuk1997",
+    "type": "article-journal",
+    "title": "Properties of the hypothetical spherical superheavy nuclei",
+    "author": [
+      {
+        "family": "Smolańczuk",
+        "given": "Robert"
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "56",
+    "issue": "2",
+    "page": "812-824",
+    "issued": {
+      "date-parts": [
+        [
+          1997,
+          8,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.56.812"
+  },
+  {
+    "id": "sobiczewski1966",
+    "type": "article-journal",
+    "title": "Closed shells for Z > 82 and N > 126 in a diffuse potential well",
+    "author": [
+      {
+        "family": "Sobiczewski",
+        "given": "A."
+      },
+      {
+        "family": "Gareev",
+        "given": "F.A."
+      },
+      {
+        "family": "Kalinkin",
+        "given": "B.N."
+      }
+    ],
+    "container-title": "Physics Letters",
+    "volume": "22",
+    "issue": "4",
+    "page": "500-502",
+    "issued": {
+      "date-parts": [
+        [
+          1966,
+          9
+        ]
+      ]
+    },
+    "DOI": "10.1016/0031-9163(66)91243-1"
+  },
+  {
+    "id": "sohl1998",
+    "type": "article-journal",
+    "title": "Unfolded conformations of α-lytic protease are more stable than its native state",
+    "author": [
+      {
+        "family": "Sohl",
+        "given": "Julie L."
+      },
+      {
+        "family": "Jaswal",
+        "given": "Sheila S."
+      },
+      {
+        "family": "Agard",
+        "given": "David A."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "395",
+    "issue": "6704",
+    "page": "817-819",
+    "issued": {
+      "date-parts": [
+        [
+          1998
+        ]
+      ]
+    },
+    "DOI": "10.1038/27470",
+    "publisher": "Springer Science and Business Media LLC"
+  },
+  {
+    "id": "spencer1981",
+    "type": "article-journal",
+    "title": "Structure sensitivity in the iron single-crystal catalysed synthesis of ammonia",
+    "DOI": "10.1038/294643a0",
+    "author": [
+      {
+        "family": "Spencer",
+        "given": "N. D."
+      },
+      {
+        "family": "Schoonmaker",
+        "given": "R. C."
+      },
+      {
+        "family": "Somorjai",
+        "given": "G. A."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "294",
+    "issue": "5842",
+    "page": "643-644",
+    "publisher": "Springer Science and Business Media LLC",
+    "issued": {
+      "date-parts": [
+        [
+          1981
+        ]
+      ]
+    }
+  },
+  {
+    "id": "srinivasan2002",
+    "type": "article-journal",
+    "title": "Pyrrolysine Encoded by UAG in Archaea: Charging of a UAG-Decoding Specialized tRNA",
+    "author": [
+      {
+        "family": "Srinivasan",
+        "given": "Gayathri"
+      },
+      {
+        "family": "James",
+        "given": "Carey M."
+      },
+      {
+        "family": "Krzycki",
+        "given": "Joseph A."
+      }
+    ],
+    "container-title": "Science",
+    "volume": "296",
+    "issue": "5572",
+    "page": "1459-1462",
+    "issued": {
+      "date-parts": [
+        [
+          2002
+        ]
+      ]
+    },
+    "DOI": "10.1126/science.1069588",
+    "publisher": "American Association for the Advancement of Science (AAAS)"
+  },
+  {
+    "id": "steppenbeck2013",
+    "type": "article-journal",
+    "title": "Evidence for a new nuclear 'magic number' from the level structure of 54Ca",
+    "author": [
+      {
+        "family": "Steppenbeck",
+        "given": "D."
+      },
+      {
+        "family": "Takeuchi",
+        "given": "S."
+      },
+      {
+        "family": "Aoi",
+        "given": "N."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "502",
+    "issue": "7470",
+    "page": "207-210",
+    "issued": {
+      "date-parts": [
+        [
+          2013,
+          10
+        ]
+      ]
+    },
+    "DOI": "10.1038/nature12522"
+  },
+  {
+    "id": "stodolna2013",
+    "type": "article-journal",
+    "title": "Hydrogen Atoms under Magnification: Direct Observation of the Nodal Structure of Stark States",
+    "container-title": "Physical Review Letters",
+    "author": [
+      {
+        "family": "Stodolna",
+        "given": "A. S."
+      },
+      {
+        "family": "Rouzée",
+        "given": "A."
+      },
+      {
+        "family": "Lépine",
+        "given": "F."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "volume": "110",
+    "issue": "21",
+    "number": "213001",
+    "issued": {
+      "date-parts": [
+        [
+          2013
+        ]
+      ]
+    },
+    "DOI": "10.1103/physrevlett.110.213001"
+  },
+  {
+    "id": "stoughton1973",
+    "type": "article-journal",
+    "title": "A Search for Naturally Occurring Superheavy Elements",
+    "author": [
+      {
+        "family": "Stoughton",
+        "given": "R. W."
+      },
+      {
+        "family": "Halperin",
+        "given": "J."
+      },
+      {
+        "family": "Drury",
+        "given": "J. S."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature Physical Science",
+    "volume": "246",
+    "issue": "150",
+    "page": "26-28",
+    "issued": {
+      "date-parts": [
+        [
+          1973,
+          11,
+          12
+        ]
+      ]
+    },
+    "DOI": "10.1038/physci246026a0"
+  },
+  {
+    "id": "strutinsky1967",
+    "type": "article-journal",
+    "title": "Shell effects in nuclear masses and deformation energies",
+    "author": [
+      {
+        "family": "Strutinsky",
+        "given": "V.M."
+      }
+    ],
+    "container-title": "Nuclear Physics A",
+    "volume": "95",
+    "issue": "2",
+    "page": "420-442",
+    "issued": {
+      "date-parts": [
+        [
+          1967,
+          4
+        ]
+      ]
+    },
+    "DOI": "10.1016/0375-9474(67)90510-6"
+  },
+  {
+    "id": "suzuki2022",
+    "type": "article-journal",
+    "title": "Comparative studies on thermal stability of poultry ovotransferrins",
+    "author": [
+      {
+        "family": "Suzuki",
+        "given": "Ayumi"
+      },
+      {
+        "family": "Kurisaki",
+        "given": "Jun-ichi"
+      },
+      {
+        "family": "Kajino",
+        "given": "Ryoko"
+      },
+      {
+        "family": "Takeshima",
+        "given": "Shinnosuke"
+      }
+    ],
+    "container-title": "Food Science and Technology Research",
+    "volume": "28",
+    "issue": "6",
+    "page": "479-487",
+    "issued": {
+      "date-parts": [
+        [
+          2022
+        ]
+      ]
+    },
+    "DOI": "10.3136/fstr.fstr-d-22-00101",
+    "publisher": "Japanese Society for Food Science and Technology"
+  },
+  {
+    "id": "takahashi2005",
+    "type": "article-journal",
+    "title": "Thermostability of Refolded Ovalbumin and S-Ovalbumin",
+    "author": [
+      {
+        "family": "Takahashi",
+        "given": "Nobuyuki"
+      },
+      {
+        "family": "Onda",
+        "given": "Maki"
+      },
+      {
+        "family": "Hayashi",
+        "given": "Kaori"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Bioscience, Biotechnology, and Biochemistry",
+    "volume": "69",
+    "issue": "5",
+    "page": "922-931",
+    "issued": {
+      "date-parts": [
+        [
+          2005
+        ]
+      ]
+    },
+    "DOI": "10.1271/bbb.69.922",
+    "publisher": "Informa UK Limited"
+  },
+  {
+    "id": "takenaka2020",
+    "type": "article-journal",
+    "title": "Search for proton decay via p → e+π0 and p → μ+π0 with an enlarged fiducial volume in Super-Kamiokande I–IV",
+    "author": [
+      {
+        "family": "Takenaka",
+        "given": "A."
+      },
+      {
+        "family": "Abe",
+        "given": "K."
+      },
+      {
+        "family": "Bronner",
+        "given": "C."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review D",
+    "volume": "102",
+    "issue": "11",
+    "page": "112011",
+    "issued": {
+      "date-parts": [
+        [
+          2020,
+          12,
+          22
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevD.102.112011"
+  },
+  {
+    "id": "tanaka2022",
+    "type": "article-journal",
+    "title": "Probing Optimal Reaction Energy for Synthesis of Element 119 from 51V+248Cm Reaction with Quasielastic Barrier Distribution Measurement",
+    "author": [
+      {
+        "family": "Tanaka",
+        "given": "Masaomi"
+      },
+      {
+        "family": "Brionnet",
+        "given": "Pierre"
+      },
+      {
+        "family": "Du",
+        "given": "Miting"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Journal of the Physical Society of Japan",
+    "volume": "91",
+    "issue": "8",
+    "page": "084201",
+    "issued": {
+      "date-parts": [
+        [
+          2022,
+          8,
+          15
+        ]
+      ]
+    },
+    "DOI": "10.7566/JPSJ.91.084201"
+  },
+  {
+    "id": "taniuchi2019",
+    "type": "article-journal",
+    "title": "78Ni revealed as a doubly magic stronghold against nuclear deformation",
+    "author": [
+      {
+        "family": "Taniuchi",
+        "given": "R."
+      },
+      {
+        "family": "Santamaria",
+        "given": "C."
+      },
+      {
+        "family": "Doornenbal",
+        "given": "P."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "569",
+    "issue": "7754",
+    "page": "53-58",
+    "issued": {
+      "date-parts": [
+        [
+          2019,
+          5,
+          2
+        ]
+      ]
+    },
+    "DOI": "10.1038/s41586-019-1155-x"
+  },
+  {
+    "id": "tatsumi2010",
+    "type": "article-journal",
+    "title": "Name and symbol of the element with atomic number 112 (IUPAC Recommendations 2010)",
+    "author": [
+      {
+        "family": "Tatsumi",
+        "given": "Kazuyuki"
+      },
+      {
+        "family": "Corish",
+        "given": "John"
+      }
+    ],
+    "container-title": "Pure and Applied Chemistry",
+    "volume": "82",
+    "issue": "3",
+    "page": "753-755",
+    "issued": {
+      "date-parts": [
+        [
+          2010,
+          2,
+          24
+        ]
+      ]
+    },
+    "DOI": "10.1351/PAC-REC-09-08-20"
+  },
+  {
+    "id": "tefal-innovations",
+    "type": "webpage",
+    "title": "Our innovations",
+    "URL": "https://www.tefal.com/about-tefal/our-innovations",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "Tefal"
+      }
+    ]
+  },
+  {
+    "id": "terakopian2015",
+    "type": "article-journal",
+    "title": "Searches for superheavy elements in nature: Cosmic-ray nuclei; spontaneous fission",
+    "author": [
+      {
+        "family": "Ter-Akopian",
+        "given": "G.M."
+      },
+      {
+        "family": "Dmitriev",
+        "given": "S.N."
+      }
+    ],
+    "container-title": "Nuclear Physics A",
+    "volume": "944",
+    "page": "177-189",
+    "issued": {
+      "date-parts": [
+        [
+          2015,
+          12
+        ]
+      ]
+    },
+    "DOI": "10.1016/j.nuclphysa.2015.09.004"
+  },
+  {
+    "id": "thibault1975",
+    "type": "article-journal",
+    "title": "Direct measurement of the masses of 11Li and 26–32Na with an on-line mass spectrometer",
+    "author": [
+      {
+        "family": "Thibault",
+        "given": "C."
+      },
+      {
+        "family": "Klapisch",
+        "given": "R."
+      },
+      {
+        "family": "Rigaud",
+        "given": "C."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "12",
+    "issue": "2",
+    "page": "644-657",
+    "issued": {
+      "date-parts": [
+        [
+          1975,
+          8,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.12.644"
+  },
+  {
+    "id": "tr47",
+    "type": "report",
+    "title": "Polyfluoroethylene Pyrolysis Studies",
+    "URL": "https://stacks.cdc.gov/view/cdc/209155/cdc_209155_DS1.pdf",
+    "issued": {
+      "date-parts": [
+        [
+          1967,
+          10
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "publisher": "U.S. Department of Health, Education, and Welfare, Public Health Service",
+    "number": "TR-47",
+    "editor": [
+      {
+        "family": "Scheel",
+        "given": "Lester D."
+      }
+    ]
+  },
+  {
+    "id": "trang2022",
+    "type": "article-journal",
+    "title": "Low-temperature mineralization of perfluorocarboxylic acids",
+    "DOI": "10.1126/science.abm8868",
+    "author": [
+      {
+        "family": "Trang",
+        "given": "Brittany"
+      },
+      {
+        "family": "Li",
+        "given": "Yuli"
+      },
+      {
+        "family": "Xue",
+        "given": "Xiao-Song"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Science",
+    "volume": "377",
+    "issue": "6608",
+    "page": "839-845",
+    "publisher": "American Association for the Advancement of Science (AAAS)",
+    "issued": {
+      "date-parts": [
+        [
+          2022
+        ]
+      ]
+    }
+  },
+  {
+    "id": "tunyasuvunakool2021",
+    "type": "article-journal",
+    "title": "Highly accurate protein structure prediction for the human proteome",
+    "author": [
+      {
+        "family": "Tunyasuvunakool",
+        "given": "Kathryn"
+      },
+      {
+        "family": "Adler",
+        "given": "Jonas"
+      },
+      {
+        "family": "Wu",
+        "given": "Zachary"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "596",
+    "issue": "7873",
+    "page": "590-596",
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    },
+    "DOI": "10.1038/s41586-021-03828-1",
+    "publisher": "Springer Science and Business Media LLC"
+  },
+  {
+    "id": "turi-thermal",
+    "type": "report",
+    "title": "Thermal degradation of fluoropolymers",
+    "URL": "https://www.turi.org/publications/thermal-degradation-of-fluoropolymers-v2-jun-2020",
+    "issued": {
+      "date-parts": [
+        [
+          2020,
+          6
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "Toxics Use Reduction Institute"
+      }
+    ]
+  },
+  {
+    "id": "twi-surface",
+    "type": "webpage",
+    "title": "What are the typical values of surface energy for materials and adhesives?",
+    "URL": "https://www.twi-global.com/technical-knowledge/faqs/faq-what-are-the-typical-values-of-surface-energy-for-materials-and-adhesives",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "literal": "TWI"
+      }
+    ]
+  },
+  {
+    "id": "us2230654",
+    "type": "patent",
+    "title": "Tetrafluoroethylene Polymers",
+    "URL": "https://patents.google.com/patent/US2230654A/en",
+    "issued": {
+      "date-parts": [
+        [
+          1941,
+          2,
+          4
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Plunkett",
+        "given": "Roy J."
+      }
+    ],
+    "number": "US 2,230,654"
+  },
+  {
+    "id": "viola1966",
+    "type": "article-journal",
+    "title": "Nuclear systematics of the heavy elements—II Lifetimes for alpha, beta and spontaneous fission decay",
+    "author": [
+      {
+        "family": "Viola",
+        "given": "V.E."
+      },
+      {
+        "family": "Seaborg",
+        "given": "G.T."
+      }
+    ],
+    "container-title": "Journal of Inorganic and Nuclear Chemistry",
+    "volume": "28",
+    "issue": "3",
+    "page": "741-761",
+    "issued": {
+      "date-parts": [
+        [
+          1966,
+          3
+        ]
+      ]
+    },
+    "DOI": "10.1016/0022-1902(66)80412-8"
+  },
+  {
+    "id": "vz2026-119",
+    "type": "webpage",
+    "title": "Российские ученые запланировали синтез 119-го элемента на 2027 год",
+    "author": [
+      {
+        "literal": "ВЗГЛЯД"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          2
+        ]
+      ]
+    },
+    "URL": "https://vz.ru/news/2026/12/2/1483767.html",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    }
+  },
+  {
+    "id": "wang2021",
+    "type": "article-journal",
+    "title": "The AME 2020 atomic mass evaluation (II). Tables, graphs and references",
+    "author": [
+      {
+        "family": "Wang",
+        "given": "Meng"
+      },
+      {
+        "family": "Huang",
+        "given": "W.J."
+      },
+      {
+        "family": "Kondev",
+        "given": "F.G."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Chinese Physics C",
+    "volume": "45",
+    "issue": "3",
+    "page": "030003",
+    "issued": {
+      "date-parts": [
+        [
+          2021,
+          3,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1088/1674-1137/abddaf"
+  },
+  {
+    "id": "wang2021b",
+    "type": "article-journal",
+    "title": "A New OECD Definition for Per- and Polyfluoroalkyl Substances",
+    "DOI": "10.1021/acs.est.1c06896",
+    "author": [
+      {
+        "family": "Wang",
+        "given": "Zhanyun"
+      },
+      {
+        "family": "Buser",
+        "given": "Andreas M."
+      },
+      {
+        "family": "Cousins",
+        "given": "Ian T."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Environmental Science & Technology",
+    "volume": "55",
+    "issue": "23",
+    "page": "15575-15578",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    }
+  },
+  {
+    "id": "warburton1990",
+    "type": "article-journal",
+    "title": "Mass systematics for A = 29–44 nuclei: The deformed A ~ 32 region",
+    "author": [
+      {
+        "family": "Warburton",
+        "given": "E. K."
+      },
+      {
+        "family": "Becker",
+        "given": "J. A."
+      },
+      {
+        "family": "Brown",
+        "given": "B. A."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "41",
+    "issue": "3",
+    "page": "1147-1166",
+    "issued": {
+      "date-parts": [
+        [
+          1990,
+          3,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.41.1147"
+  },
+  {
+    "id": "ward2004",
+    "type": "article-journal",
+    "title": "Prediction and Functional Analysis of Native Disorder in Proteins from the Three Kingdoms of Life",
+    "author": [
+      {
+        "family": "Ward",
+        "given": "J.J."
+      },
+      {
+        "family": "Sodhi",
+        "given": "J.S."
+      },
+      {
+        "family": "McGuffin",
+        "given": "L.J."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Journal of Molecular Biology",
+    "volume": "337",
+    "issue": "3",
+    "page": "635-645",
+    "issued": {
+      "date-parts": [
+        [
+          2004
+        ]
+      ]
+    },
+    "DOI": "10.1016/j.jmb.2004.02.002",
+    "publisher": "Elsevier BV"
+  },
+  {
+    "id": "waritz1975",
+    "type": "article-journal",
+    "title": "An industrial approach to evaluation of pyrolysis and combustion hazards.",
+    "DOI": "10.1289/ehp.7511197",
+    "author": [
+      {
+        "family": "Waritz",
+        "given": "R S"
+      }
+    ],
+    "container-title": "Environmental Health Perspectives",
+    "volume": "11",
+    "page": "197-202",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          1975
+        ]
+      ]
+    }
+  },
+  {
+    "id": "watson2023",
+    "type": "article-journal",
+    "title": "De novo design of protein structure and function with RFdiffusion",
+    "author": [
+      {
+        "family": "Watson",
+        "given": "Joseph L."
+      },
+      {
+        "family": "Juergens",
+        "given": "David"
+      },
+      {
+        "family": "Bennett",
+        "given": "Nathaniel R."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "620",
+    "issue": "7976",
+    "page": "1089-1100",
+    "issued": {
+      "date-parts": [
+        [
+          2023
+        ]
+      ]
+    },
+    "DOI": "10.1038/s41586-023-06415-8",
+    "publisher": "Springer Science and Business Media LLC"
+  },
+  {
+    "id": "webelements-c",
+    "type": "webpage",
+    "title": "Carbon: thermochemistry",
+    "URL": "https://winter.group.shef.ac.uk/webelements/carbon/thermochemistry.html",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Winter",
+        "given": "Mark"
+      }
+    ],
+    "container-title": "WebElements"
+  },
+  {
+    "id": "webelements-n",
+    "type": "webpage",
+    "title": "Nitrogen: compound properties",
+    "URL": "https://winter.group.shef.ac.uk/webelements/nitrogen/compound_properties.html",
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Winter",
+        "given": "Mark"
+      }
+    ],
+    "container-title": "WebElements"
+  },
+  {
+    "id": "wells1982",
+    "type": "article-journal",
+    "title": "Acute toxicosis of budgerigars (Melopsittacus undulatus) caused by pyrolysis products from heated polytetrafluoroethylene: clinical study",
+    "URL": "https://pubmed.ncbi.nlm.nih.gov/7103205/",
+    "issued": {
+      "date-parts": [
+        [
+          1982
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Wells",
+        "given": "R. E."
+      },
+      {
+        "family": "Slocombe",
+        "given": "R. F."
+      },
+      {
+        "family": "Trapp",
+        "given": "A. L."
+      }
+    ],
+    "container-title": "American Journal of Veterinary Research",
+    "volume": "43",
+    "issue": "7",
+    "page": "1238-1242",
+    "PMID": "7103205"
+  },
+  {
+    "id": "werner1958",
+    "type": "article-journal",
+    "title": "Superheavy Nuclei",
+    "author": [
+      {
+        "family": "Werner",
+        "given": "Frederick G."
+      },
+      {
+        "family": "Wheeler",
+        "given": "John A."
+      }
+    ],
+    "container-title": "Physical Review",
+    "volume": "109",
+    "issue": "1",
+    "page": "126-144",
+    "issued": {
+      "date-parts": [
+        [
+          1958,
+          1,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRev.109.126"
+  },
+  {
+    "id": "wienholtz2013",
+    "type": "article-journal",
+    "title": "Masses of exotic calcium isotopes pin down nuclear forces",
+    "author": [
+      {
+        "family": "Wienholtz",
+        "given": "F."
+      },
+      {
+        "family": "Beck",
+        "given": "D."
+      },
+      {
+        "family": "Blaum",
+        "given": "K."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "498",
+    "issue": "7454",
+    "page": "346-349",
+    "issued": {
+      "date-parts": [
+        [
+          2013,
+          6,
+          20
+        ]
+      ]
+    },
+    "DOI": "10.1038/nature12226"
+  },
+  {
+    "id": "wo9405494",
+    "type": "patent",
+    "title": "Cookware coating system",
+    "URL": "https://patents.google.com/patent/WO1994005494A1/en",
+    "issued": {
+      "date-parts": [
+        [
+          1994,
+          3,
+          17
+        ]
+      ]
+    },
+    "accessed": {
+      "date-parts": [
+        [
+          2026,
+          12,
+          25
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Batzar",
+        "given": "Kenneth"
+      }
+    ],
+    "number": "WO 94/05494 A1"
+  },
+  {
+    "id": "wolfenden2001",
+    "type": "article-journal",
+    "title": "The Depth of Chemical Time and the Power of Enzymes as Catalysts",
+    "author": [
+      {
+        "family": "Wolfenden",
+        "given": "Richard"
+      },
+      {
+        "family": "Snider",
+        "given": "Mark J."
+      }
+    ],
+    "container-title": "Accounts of Chemical Research",
+    "volume": "34",
+    "issue": "12",
+    "page": "938-945",
+    "issued": {
+      "date-parts": [
+        [
+          2001
+        ]
+      ]
+    },
+    "DOI": "10.1021/ar000058i",
+    "publisher": "American Chemical Society (ACS)"
+  },
+  {
+    "id": "wolfenden2008",
+    "type": "article-journal",
+    "title": "Rates of Spontaneous Cleavage of Glucose, Fructose, Sucrose, and Trehalose in Water, and the Catalytic Proficiencies of Invertase and Trehalas",
+    "DOI": "10.1021/ja802206s",
+    "author": [
+      {
+        "family": "Wolfenden",
+        "given": "Richard"
+      },
+      {
+        "family": "Yuan",
+        "given": "Yang"
+      }
+    ],
+    "container-title": "Journal of the American Chemical Society",
+    "volume": "130",
+    "issue": "24",
+    "page": "7548-7549",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          2008
+        ]
+      ]
+    }
+  },
+  {
+    "id": "wuenschel2018",
+    "type": "article-journal",
+    "title": "Experimental survey of the production of α-decaying heavy elements in 238U+232Th reactions at 7.5–6.1 MeV/nucleon",
+    "author": [
+      {
+        "family": "Wuenschel",
+        "given": "S."
+      },
+      {
+        "family": "Hagel",
+        "given": "K."
+      },
+      {
+        "family": "Barbui",
+        "given": "M."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Physical Review C",
+    "volume": "97",
+    "issue": "6",
+    "page": "064602",
+    "issued": {
+      "date-parts": [
+        [
+          2018,
+          6,
+          4
+        ]
+      ]
+    },
+    "DOI": "10.1103/PhysRevC.97.064602"
+  },
+  {
+    "id": "xenon2019",
+    "type": "article-journal",
+    "title": "Observation of two-neutrino double electron capture in 124Xe with XENON1T",
+    "author": [
+      {
+        "literal": "XENON Collaboration*"
+      },
+      {
+        "family": "Aprile",
+        "given": "E."
+      },
+      {
+        "family": "Aalbers",
+        "given": "J."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "568",
+    "issue": "7753",
+    "page": "532-535",
+    "issued": {
+      "date-parts": [
+        [
+          2019,
+          4,
+          25
+        ]
+      ]
+    },
+    "DOI": "10.1038/s41586-019-1124-4"
+  },
+  {
+    "id": "xie2022",
+    "type": "article-journal",
+    "title": "Hydrophobicity of the Pentafluorosulfanyl Group in Side Chains of Polymethacrylates by Evaluation with Surface Free Energy and Neutron Reflectivity",
+    "DOI": "10.1021/acs.langmuir.2c00690",
+    "author": [
+      {
+        "family": "Xie",
+        "given": "Yijun"
+      },
+      {
+        "family": "Iwata",
+        "given": "Jun"
+      },
+      {
+        "family": "Matsumoto",
+        "given": "Takuya"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Langmuir",
+    "volume": "38",
+    "issue": "20",
+    "page": "6472-6480",
+    "publisher": "American Chemical Society (ACS)",
+    "issued": {
+      "date-parts": [
+        [
+          2022
+        ]
+      ]
+    }
+  },
+  {
+    "id": "xie2026",
+    "type": "article-journal",
+    "title": "Multinucleon transfer products in 48Ca, 54Cr+243Am and 54Cr+238U reactions",
+    "author": [
+      {
+        "family": "Xie",
+        "given": "G."
+      },
+      {
+        "family": "Zhang",
+        "given": "Z. Y."
+      },
+      {
+        "family": "Wang",
+        "given": "J. G."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Chinese Physics C",
+    "volume": "50",
+    "issue": "6",
+    "page": "064001",
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          6,
+          1
+        ]
+      ]
+    },
+    "DOI": "10.1088/1674-1137/ae4bab"
+  },
+  {
+    "id": "yakushev2022",
+    "type": "article-journal",
+    "title": "On the adsorption and reactivity of element 114, flerovium",
+    "author": [
+      {
+        "family": "Yakushev",
+        "given": "A."
+      },
+      {
+        "family": "Lens",
+        "given": "L."
+      },
+      {
+        "family": "Düllmann",
+        "given": "Ch. E."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Frontiers in Chemistry",
+    "volume": "10",
+    "page": "976635",
+    "issued": {
+      "date-parts": [
+        [
+          2022,
+          8,
+          25
+        ]
+      ]
+    },
+    "DOI": "10.3389/fchem.2022.976635"
+  },
+  {
+    "id": "yakushev2024",
+    "type": "article-journal",
+    "title": "Manifestation of relativistic effects in the chemical properties of nihonium and moscovium revealed by gas chromatography studies",
+    "author": [
+      {
+        "family": "Yakushev",
+        "given": "A."
+      },
+      {
+        "family": "Khuyagbaatar",
+        "given": "J."
+      },
+      {
+        "family": "Düllmann",
+        "given": "Ch. E."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Frontiers in Chemistry",
+    "volume": "12",
+    "page": "1474820",
+    "issued": {
+      "date-parts": [
+        [
+          2024,
+          9,
+          23
+        ]
+      ]
+    },
+    "DOI": "10.3389/fchem.2024.1474820"
+  },
+  {
+    "id": "yakushev2026",
+    "type": "article-journal",
+    "title": "Observation of relativistic bond weakening in seaborgium hexacarbonyl",
+    "author": [
+      {
+        "family": "Yakushev",
+        "given": "Alexander"
+      },
+      {
+        "family": "Khuyagbaatar",
+        "given": "Jadambaa"
+      },
+      {
+        "family": "Düllmann",
+        "given": "Christoph E."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "658",
+    "issue": "8135",
+    "page": "337-341",
+    "issued": {
+      "date-parts": [
+        [
+          2026,
+          10,
+          8
+        ]
+      ]
+    },
+    "DOI": "10.1038/s41586-026-11105-2"
+  },
+  {
+    "id": "yamasaki2003",
+    "type": "article-journal",
+    "title": "Crystal Structure of S-ovalbumin as a Non-loop-inserted Thermostabilized Serpin Form",
+    "author": [
+      {
+        "family": "Yamasaki",
+        "given": "Masayuki"
+      },
+      {
+        "family": "Takahashi",
+        "given": "Nobuyuki"
+      },
+      {
+        "family": "Hirose",
+        "given": "Masaaki"
+      }
+    ],
+    "container-title": "Journal of Biological Chemistry",
+    "volume": "278",
+    "issue": "37",
+    "page": "35524-35530",
+    "issued": {
+      "date-parts": [
+        [
+          2003
+        ]
+      ]
+    },
+    "DOI": "10.1074/jbc.m305926200",
+    "publisher": "Elsevier BV"
+  },
+  {
+    "id": "yan2018",
+    "type": "article-journal",
+    "title": "The cold denaturation of IscU highlights structure–function dualism in marginally stable proteins",
+    "author": [
+      {
+        "family": "Yan",
+        "given": "Robert"
+      },
+      {
+        "family": "DeLos Rios",
+        "given": "Paolo"
+      },
+      {
+        "family": "Pastore",
+        "given": "Annalisa"
+      },
+      {
+        "family": "Temussi",
+        "given": "Piero Andrea"
+      }
+    ],
+    "container-title": "Communications Chemistry",
+    "volume": "1",
+    "issue": "1",
+    "page": "13",
+    "issued": {
+      "date-parts": [
+        [
+          2018
+        ]
+      ]
+    },
+    "DOI": "10.1038/s42004-018-0015-1",
+    "publisher": "Springer Science and Business Media LLC"
+  },
+  {
+    "id": "yang2025",
+    "type": "article-journal",
+    "title": "Phosphate-enabled mechanochemical PFAS destruction for fluoride reuse",
+    "DOI": "10.1038/s41586-025-08698-5",
+    "author": [
+      {
+        "family": "Yang",
+        "given": "Long"
+      },
+      {
+        "family": "Chen",
+        "given": "Zijun"
+      },
+      {
+        "family": "Goult",
+        "given": "Christopher A."
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "Nature",
+    "volume": "640",
+    "issue": "8057",
+    "page": "100-106",
+    "publisher": "Springer Science and Business Media LLC",
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    }
+  },
+  {
+    "id": "zahm2024",
+    "type": "article-journal",
+    "title": "Carcinogenicity of perfluorooctanoic acid and perfluorooctanesulfonic acid",
+    "DOI": "10.1016/s1470-2045(23)00622-8",
+    "author": [
+      {
+        "family": "Zahm",
+        "given": "Shelia"
+      },
+      {
+        "family": "Bonde",
+        "given": "Jens Peter"
+      },
+      {
+        "family": "Chiu",
+        "given": "Weihsueh A"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "container-title": "The Lancet Oncology",
+    "volume": "25",
+    "issue": "1",
+    "page": "16-17",
+    "publisher": "Elsevier BV",
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    }
+  },
+  {
+    "id": "zeller2016",
+    "type": "article-journal",
+    "title": "Imaging the He 2 quantum halo state using a free electron laser",
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "author": [
+      {
+        "family": "Zeller",
+        "given": "Stefan"
+      },
+      {
+        "family": "Kunitski",
+        "given": "Maksim"
+      },
+      {
+        "family": "Voigtsberger",
+        "given": "Jörg"
+      },
+      {
+        "literal": "et al."
+      }
+    ],
+    "volume": "113",
+    "issue": "51",
+    "page": "14651-14655",
+    "issued": {
+      "date-parts": [
+        [
+          2016
+        ]
+      ]
+    },
+    "DOI": "10.1073/pnas.1610688113"
+  },
+  {
+    "id": "zisman1964",
+    "type": "chapter",
+    "title": "Relation of the Equilibrium Contact Angle to Liquid and Solid Constitution",
+    "DOI": "10.1021/ba-1964-0043.ch001",
+    "author": [
+      {
+        "family": "Zisman",
+        "given": "W. A."
+      }
+    ],
+    "container-title": "Advances in Chemistry",
+    "page": "1-51",
+    "publisher": "AMERICAN CHEMICAL SOCIETY",
+    "issued": {
+      "date-parts": [
+        [
+          1964
+        ]
+      ]
+    }
+  },
+  {
+    "id": "zwanzig1992",
+    "type": "article-journal",
+    "title": "Levinthal's paradox",
+    "author": [
+      {
+        "family": "Zwanzig",
+        "given": "R"
+      },
+      {
+        "family": "Szabo",
+        "given": "A"
+      },
+      {
+        "family": "Bagchi",
+        "given": "B"
+      }
+    ],
+    "container-title": "Proceedings of the National Academy of Sciences",
+    "volume": "89",
+    "issue": "1",
+    "page": "20-22",
+    "issued": {
+      "date-parts": [
+        [
+          1992
+        ]
+      ]
+    },
+    "DOI": "10.1073/pnas.89.1.20",
+    "publisher": "National Academy of Sciences"
+  }
+]

@@ -135,6 +135,7 @@ module Golem.Project.Style.Types
     GradientDef (..),
     gradientRef,
     gradientStops,
+    gradientInkIssue,
     AnchorIssue (..),
     OutlineDef (..),
     outlinePath,
@@ -753,16 +754,17 @@ data ParaStyleDef = ParaStyleDef
   }
   deriving stock (Eq, Show)
 
-{- | The first-line indent of a paragraph that starts with an opening
-bracket (docs/adr/0374): the indent as it is, or less half a character,
-0 at the least.
+{- | The space before the opening bracket that starts a paragraph
+(docs/adr/0374, root ADR 0788): the first-line indent as it is, or less
+half a character, 0 at the least, each with the space of the aki set after
+it; or an indent less half a character in place of the two.
 -}
-data OpeningIndent = OpeningNormal | OpeningHalf
+data OpeningIndent = OpeningNormal | OpeningHalf | OpeningTight
   deriving stock (Eq, Show, Enum, Bounded)
 
--- | The values of opening-indent, in the order of 'OpeningIndent' (docs/adr/0374).
+-- | The values of opening-indent, in the order of 'OpeningIndent' (docs/adr/0374, root ADR 0788).
 openingIndentValues :: [Text]
-openingIndentValues = ["normal", "half"]
+openingIndentValues = ["normal", "half", "tight"]
 
 {- | A side of a box (docs/adr/0271): before (the top, the right in
 vertical text), after, the start of the lines and their end.
@@ -917,7 +919,7 @@ bodyDefaults =
       psProportional = Just False,
       psBaselineShift = Just (Abs 0),
       psPunctuationWidth = Just PunctuationFullWidth,
-      psOpeningIndent = Just OpeningNormal,
+      psOpeningIndent = Just OpeningTight,
       psAlign = Just ParaLeftJustified,
       psSpaceBefore = Just 0,
       psSpaceAfter = Just 0,
@@ -2391,6 +2393,28 @@ data SwatchInput = SwatchInput !(Maybe Swatch) !(Maybe (Map Text Int)) !(Maybe B
 
 swatchInput :: Style -> Text -> Maybe (Swatch, Maybe PrintPaint)
 swatchInput style name = (,Map.lookup name (stPrintPaints style)) <$> Map.lookup name (stSwatches style)
+
+{- | Why the stops of a gradient cannot be painted by one shading on their
+plates (root ADR 0793): it has one overprint for fills, and a DeviceN has
+32 colorants at the most, the four of the process colours among them when a
+stop is in a process colour.
+-}
+gradientInkIssue :: Style -> GradientDef -> Maybe Text
+gradientInkIssue style gradient
+  | any ((/= overprint first') . overprint) rest = Just "停止点のスウォッチの overprint-fill と overprint-mode をそろえます"
+  | colorants > 32 = Just ("停止点の版は 32 までです（" <> T.pack (show colorants) <> "）")
+  | otherwise = Nothing
+  where
+    first' :| rest = snd <$> gradientStops gradient
+    paint name = Map.lookup name (stPrintPaints style)
+    -- the mode matters only with overprint
+    overprint name = case paint name of
+      Just p | paintFill p -> Just (paintMode p)
+      _ -> Nothing
+    plates name = maybe Map.empty paintTints (paint name)
+    names = first' : rest
+    used = Map.unions (map plates names)
+    colorants = if Map.null used then 4 else Map.size used + (if any (Map.null . plates) names then 4 else 0)
 
 -- | A project separator before layout (root ADR 0398).
 data SeparatorDef

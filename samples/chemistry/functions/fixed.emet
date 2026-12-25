@@ -1,0 +1,73 @@
+-- Fixed-point arithmetic for the figures of the chemistry book.
+-- Emet has exact integers and rationals but no floating point, so a real
+-- number x is held as the integer x * one.
+
+pub one :: Int
+one = 1000000
+
+pub mul :: Int -> Int -> Int
+mul a b = div (a * b) one
+
+pub quo :: Int -> Int -> Int
+quo a b = div (a * one) b
+
+pub rat :: Int -> Rat
+rat a = a / one
+
+-- The integer square root of a natural number, by Newton's iteration.
+isqrt :: Int -> Int
+isqrt n = case n <= 0 of { True -> 0; False -> newton n (n + 1) n }
+
+newton :: Int -> Int -> Int -> Int
+newton n prev x = case x >= prev of {
+  True -> prev
+  False -> newton n x (div (x + div n x) 2)
+}
+
+pub sqrtF :: Int -> Int
+sqrtF x = isqrt (x * one)
+
+-- exp (-x) for x >= 0: the Taylor series at x / 32, squared five times.
+pub expNeg :: Int -> Int
+expNeg x = case x > 20 * one of {
+  True -> 0
+  False -> square (square (square (square (square (taylor (div x 32))))))
+}
+
+square :: Int -> Int
+square a = mul a a
+
+taylor :: Int -> Int
+taylor t = one - t + div (mul t t) 2 - div (mul t (mul t t)) 6 + div (mul (mul t t) (mul t t)) 24
+
+pub piF :: Int
+piF = 3141593
+
+-- cos and sin of an angle in whole degrees.
+pub cosDeg :: Int -> Int
+cosDeg d = sinDeg (d + 90)
+
+pub sinDeg :: Int -> Int
+sinDeg d = quarter (mod (mod d 360 + 360) 360)
+
+quarter :: Int -> Int
+quarter d = case d >= 180 of {
+  True -> 0 - quarter (d - 180)
+  False -> case d > 90 of { True -> small (180 - d); False -> small d }
+}
+
+small :: Int -> Int
+small d = sinSeries (div (d * piF) 180)
+
+sinSeries :: Int -> Int
+sinSeries x = x - div (cube x) 6 + div (mul (cube x) (mul x x)) 120 - div (mul (cube x) (mul (mul x x) (mul x x))) 5040 + div (mul (cube x) (cube (mul x x))) 362880
+
+cube :: Int -> Int
+cube a = mul a (mul a a)
+
+-- A linear congruential generator: the next state, and a value below n.
+pub next :: Int -> Int
+next s = mod (s * 1103515245 + 12345) 2147483648
+
+pub below :: Int -> Int -> Int
+below n s = mod (div s 1024) n

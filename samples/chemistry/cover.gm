@@ -1,0 +1,39 @@
+@import functions/clouds.emet * as clouds
+
+@master cover
+
+@blank-line 2
+
+@style cover-note
+Golem samples
+
+@blank-line
+
+@notoc
+@nonumber
+##### [style on-ai: 安定から考える化学入門]
+
+@style cover-note
+電子雲から、安定の島まで
+
+@blank-line 2
+
+@clouds.cover 9000
+
+@page-break recto
+
+@master plain
+
+@blank-line 6
+
+@notoc
+@nonumber
+##### 安定から考える化学入門
+
+@style cover-sub
+電子雲から、安定の島まで
+
+@blank-line 12
+
+@style cover-sub
+Golem samples

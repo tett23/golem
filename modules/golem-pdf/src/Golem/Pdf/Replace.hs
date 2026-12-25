@@ -43,7 +43,7 @@ import Golem.Pdf.Writer (instanceId, serializePdf)
 import Golem.Pdf.X4
 import Golem.Pdf.X4.Check (Location (..), Objects, array, box, decimal, field, fields, nameAt, objectNumber, pdfText, resolve, string)
 import Golem.Pdf.X4.Color (decodeObjectStream)
-import Golem.Pdf.X4.Structure (PdfPage (..), pages)
+import Golem.Pdf.X4.Structure (PdfPage (..), annotationAppearances, pages)
 import Golem.Pdf.X4.Xml qualified as Xml
 import Golem.Syntax.Text (tshow)
 
@@ -130,11 +130,10 @@ replacePages base unordered plates = do
   unless (null refusals) (Left refusals)
   let taken = rights checked
       (objects, trailer, reports) = assemble doc instanceBytes taken
-      total = maybe 0 fst (IntMap.lookupMax objects)
-      out = serializePdf (PdfObjects (docVersion doc) [IntMap.findWithDefault ONull n objects | n <- [1 .. total]] trailer)
+      out = serializePdf (PdfObjects (docVersion doc) (numbered objects) trailer)
       before = verifyPdf base
       after = verifyPdf out
-      worse = filter (\p -> not (x4Unchecked p || known before p)) after
+      worse = beyond sameViolation (filter (not . x4Unchecked) before) (filter (not . x4Unchecked) after)
   unless (null worse) (Left [NewViolations worse])
   pure
     Replaced
@@ -144,7 +143,7 @@ replacePages base unordered plates = do
         rdPages = reports,
         rdStructureRemoved = tagged doc,
         rdSignatureInvalid = signed doc,
-        rdUnchecked = moreUnchecked before after,
+        rdUnchecked = beyond onPage (filter x4Unchecked before) (filter x4Unchecked after),
         rdWarnings = concatMap (warnings doc) taken
       }
   where
@@ -159,30 +158,26 @@ replacePages base unordered plates = do
           Nothing | names@(_ : _) <- spotColorants (wholeDoc doc) -> [PlatesMissing names]
           _ -> []
 
-{- | Whether a violation of the outcome is one of the base. The content of a
-page replaced has new object numbers, so one on a page is compared
-without its object.
+{- | What tells one violation from another. The content of a page replaced
+has new object numbers, so one on a page is taken without its object.
 -}
-known :: [X4Problem] -> X4Problem -> Bool
-known before = \p -> Set.member p exact || (isJust (x4Page p) && Set.member (onPage p) paged)
-  where
-    exact = Set.fromList before
-    paged = Set.fromList (map onPage before)
+sameViolation :: X4Problem -> (Maybe Int, (Maybe Int, Text, Text, Text, Text))
+sameViolation p = (if isJust (x4Page p) then Nothing else x4Object p, onPage p)
 
 -- | A finding by its page and what it says, without its object.
 onPage :: X4Problem -> (Maybe Int, Text, Text, Text, Text)
 onPage p = (x4Page p, x4Rule p, x4Clause p, x4Requirement p, x4Detail p)
 
-{- | What 'verifyPdf' could not check in the second findings beyond the
-first: as many on a page that say the same as there are more of them.
+{- | The second findings beyond the first: as many that are the same as there
+are more of them.
 -}
-moreUnchecked :: [X4Problem] -> [X4Problem] -> [X4Problem]
-moreUnchecked before after = go (Map.fromListWith (+) [(onPage p, 1 :: Int) | p <- before, x4Unchecked p]) (filter x4Unchecked after)
+beyond :: (Ord k) => (X4Problem -> k) -> [X4Problem] -> [X4Problem] -> [X4Problem]
+beyond key before = go (Map.fromListWith (+) [(key p, 1 :: Int) | p <- before])
   where
     go had = \case
       [] -> []
       p : rest
-        | Map.findWithDefault 0 (onPage p) had > 0 -> go (Map.adjust (subtract 1) (onPage p) had) rest
+        | Map.findWithDefault 0 (key p) had > 0 -> go (Map.adjust (subtract 1) (key p) had) rest
         | otherwise -> p : go had rest
 
 -- ------------------------------------------------------------------ reading
@@ -213,9 +208,13 @@ deref doc = either (const Nothing) Just . resolve (docObjects doc)
 look :: Doc -> Text -> Obj -> Maybe Obj
 look doc key o = field key o >>= deref doc
 
--- | The whole PDF as the objects "Golem.Pdf.Paint" reads.
+-- | The whole PDF as the objects "Golem.Pdf.Paint" reads, each in the place of its number.
 wholeDoc :: Doc -> PdfObjects
-wholeDoc doc = PdfObjects (docVersion doc) (IntMap.elems (docObjects doc)) (docTrailer doc)
+wholeDoc doc = PdfObjects (docVersion doc) (numbered (docObjects doc)) (docTrailer doc)
+
+-- | The objects from 1 to the last, null for a number without one.
+numbered :: Objects -> [Obj]
+numbered objects = [IntMap.findWithDefault ONull n objects | n <- [1 .. maybe 0 fst (IntMap.lookupMax objects)]]
 
 pageNumbered :: Doc -> Int -> Maybe PdfPage
 pageNumbered doc n = if n < 1 then Nothing else listToMaybe (drop (n - 1) (docPages doc))
@@ -243,7 +242,7 @@ checkPage doc source spots (Replacement n bytes m) = do
   let boxes = case (,) <$> pageBoxes doc old <*> pageBoxes other new of
         Nothing -> [SourceRefused n "ページのボックスを読めません"]
         Just (a, b) -> [BoxesDiffer n names | names@(_ : _) <- [differing a b]]
-      marks = case (,) <$> hasMarks doc old <*> hasMarks other new of
+      marks = case (,) <$> ((||) <$> hasMarks doc old <*> annotationMarks doc old) <*> hasMarks other new of
         Left why -> [SourceRefused n why]
         Right (a, b) -> [MarksDiffer n a | a /= b]
       (intents, missing) = case (,) <$> intentProfile doc old <*> intentProfile other new of
@@ -300,7 +299,8 @@ first one with a profile.
 intentProfile :: Doc -> PdfPage -> Either Text (Maybe ByteString)
 intentProfile doc p = traverse (fmap sha256 . decodeObjectStream (resolve (docObjects doc))) (listToMaybe (ofPdfX <> others))
   where
-    intents = mapMaybe (deref doc) (fromMaybe [] ((look doc "OutputIntents" (pageDictionary p) <|> look doc "OutputIntents" (docCatalog doc)) >>= array))
+    intents = mapMaybe (deref doc) (fromMaybe [] ((ofPage <|> look doc "OutputIntents" (docCatalog doc)) >>= array))
+    ofPage = if docVersion doc == "2.0" || look doc "Version" (docCatalog doc) == Just (OName "2.0") then look doc "OutputIntents" (pageDictionary p) else Nothing
     ofPdfX = [profile | i <- intents, nameAt (resolve (docObjects doc)) "S" i == Just "GTS_PDFX", Just profile <- [field "DestOutputProfile" i]]
     others = mapMaybe (field "DestOutputProfile") intents
 
@@ -350,17 +350,27 @@ alone doc p = do
 hasMarks :: Doc -> PdfPage -> Either Text Bool
 hasMarks doc p = (\(Alone pdf _) -> any ((== PsSeparation "All") . paSpace) (paintsOf pdf)) <$> alone doc p
 
+{- | Whether an annotation of a page that is printed (PrinterMark, TrapNet)
+paints with the registration colour. The annotations go with the page
+replaced and those of the page put in do not come, so that only the content
+of the latter can have the marks.
+-}
+annotationMarks :: Doc -> PdfPage -> Either Text Bool
+annotationMarks doc p = or <$> traverse (hasMarks doc . appearance) (annotationAppearances (resolve (docObjects doc)) p)
+  where
+    appearance form = p {pageDictionary = ODict [("Contents", form)], pageResources = fromMaybe (pageResources p) (deref doc form >>= field "Resources")}
+
 {- | Whether the content or the resources of a page name RGB: DeviceRGB,
 CalRGB or an ICC profile of three components.
 -}
 usesRgb :: Alone -> Bool
 usesRgb (Alone (PdfObjects _ objects _) contents) = any (any rgb . values) objects || any (any operation . fromMaybe [] . contentOperations) contents
   where
-    numbered = IntMap.fromList (zip [1 ..] objects)
+    own = IntMap.fromList (zip [1 ..] objects)
     rgb = \case
       OName "DeviceRGB" -> True
       OArr (OName "CalRGB" : _) -> True
-      OArr [OName "ICCBased", profile] -> (either (const Nothing) Just (resolve numbered profile) >>= field "N") == Just (OInt 3)
+      OArr [OName "ICCBased", profile] -> (either (const Nothing) Just (resolve own profile) >>= field "N") == Just (OInt 3)
       _ -> False
     operation (op, args) = case op of
       "rg" -> True
@@ -374,8 +384,8 @@ usesRgb (Alone (PdfObjects _ objects _) contents) = any (any rgb . values) objec
 usesTransparency :: Alone -> Bool
 usesTransparency (Alone (PdfObjects _ objects _) _) = any (any transparent . dictionaries) objects
   where
-    numbered = IntMap.fromList (zip [1 ..] objects)
-    get key d = lookup key d >>= either (const Nothing) Just . resolve numbered
+    own = IntMap.fromList (zip [1 ..] objects)
+    get key d = lookup key d >>= either (const Nothing) Just . resolve own
     transparent d =
       maybe False (`notElem` [OName "None", ONull]) (get "SMask" d)
         || or [v < 1 | key <- ["ca", "CA"], Just v <- [get key d >>= decimal]]
@@ -415,15 +425,29 @@ taggedConformance doc = case field "Metadata" (docCatalog doc) of
 tagged :: Doc -> Bool
 tagged = isJust . field "StructTreeRoot" . docCatalog
 
-{- | Whether the document has a digital signature: Perms in the catalog, or
-the first bit of SigFlags in AcroForm.
+{- | Whether the document has a digital signature: Perms in the catalog, the
+first bit of SigFlags in AcroForm, which may be left out, or a signature
+field with a value.
 -}
 signed :: Doc -> Bool
-signed doc = maybe False (/= ONull) (look doc "Perms" (docCatalog doc)) || (look doc "AcroForm" (docCatalog doc) >>= look doc "SigFlags" >>= flag) == Just True
+signed doc = maybe False (/= ONull) (look doc "Perms" (docCatalog doc)) || (form >>= look doc "SigFlags" >>= flag) == Just True || snd (signedIn (form >>= look doc "Fields") Nothing Nothing IntSet.empty)
   where
+    form = look doc "AcroForm" (docCatalog doc)
     flag = \case
       OInt n -> Just (odd n)
       _ -> Nothing
+    -- a field without its type or its value has those of the field it is in
+    signedIn list kind value seen = foldl' (visit kind value) (seen, False) (fromMaybe [] (list >>= array))
+    visit kind value (seen, found) raw
+      | found || maybe False (`IntSet.member` seen) (objectNumber raw) = (seen, found)
+      | otherwise =
+          let o = deref doc raw
+              kind' = (o >>= look doc "FT") <|> kind
+              value' = (o >>= look doc "V") <|> value
+              seen' = maybe seen (`IntSet.insert` seen) (objectNumber raw)
+           in if kind' == Just (OName "Sig") && maybe False (/= ONull) value'
+                then (seen', True)
+                else signedIn (o >>= look doc "Kids") kind' value' seen'
 
 {- | The titles of the bookmarks to each page object, in the order of the
 outline: their Dest or the D of their GoTo action, as an array or a name.
@@ -500,7 +524,7 @@ assemble doc newId taken = (IntMap.restrictKeys complete used, trailer, reports)
       k <- objectNumber raw
       OStream kvs _ <- IntMap.lookup k objects
       bytes <- either (const Nothing) Just (decodeObjectStream (resolve objects) raw)
-      let new = setInstance ("uuid:" <> TE.encodeUtf8 (uuidText newId)) bytes
+      let new = Xml.mapXmlPacket (setInstance ("uuid:" <> TE.encodeUtf8 (uuidText newId))) bytes
       if new == bytes then Nothing else Just (IntMap.insert k (OStream [e | e@(key, _) <- kvs, key `notElem` ["Filter", "DecodeParms", "DL"]] new) objects)
 
 -- | The entries of a page that are about its old content.

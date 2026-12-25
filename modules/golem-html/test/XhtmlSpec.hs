@@ -383,11 +383,11 @@ chapterNoteTests =
 
 -- | A paragraph style that sets nothing but its rules.
 ruled :: Maybe HtmlRule -> Maybe HtmlRule -> HtmlParaStyle
-ruled b a = HtmlParaStyle Nothing False 0 "0" "0" noFeatures b a defaultAlignDecls 0 0 "0em" [] Nothing Nothing Nothing Nothing Nothing
+ruled b a = HtmlParaStyle Nothing False 0 "0" "0" noFeatures b a defaultAlignDecls 0 0 "0em" [] Nothing Nothing HtmlOpeningNormal Nothing Nothing
 
 -- | A paragraph style of the defaults of body (docs/adr/0189).
 plainPara :: HtmlParaStyle
-plainPara = HtmlParaStyle Nothing False 0 "0em" "0em" noFeatures Nothing Nothing defaultAlignDecls 0 0 "0em" [] Nothing Nothing Nothing Nothing Nothing
+plainPara = HtmlParaStyle Nothing False 0 "0em" "0em" noFeatures Nothing Nothing defaultAlignDecls 0 0 "0em" [] Nothing Nothing HtmlOpeningNormal Nothing Nothing
 
 -- | Features that set none of the keys of the spacing of characters.
 noFeatures :: HtmlFeatures
@@ -1446,12 +1446,16 @@ openingTable =
 
 -- | A paragraph style of a first-line indent, with opening-indent = "half" or not (root ADR 0469).
 openingPara :: Bool -> HtmlIndent -> HtmlParaStyle
-openingPara half f =
+openingPara half f = openingWith (if half then HtmlOpeningHalf f else HtmlOpeningNormal) f
+
+-- | A paragraph style of a first-line indent and an opening-indent (root ADR 0788).
+openingWith :: HtmlOpening -> HtmlIndent -> HtmlParaStyle
+openingWith opening f =
   plainPara
     { hpsFirstLineIndent = case f of
         IndentEm r -> T.pack (show (fromRational r :: Double)) <> "em"
         IndentAbs _ -> "10pt",
-      hpsOpeningHalf = if half then Just f else Nothing
+      hpsOpening = opening
     }
 
 -- | The indent and the opening brackets of paragraphs in HTML and EPUB (root ADR 0469).
@@ -1496,9 +1500,29 @@ openingIndentTests =
                let cfg = cfg0 {hcParaStyles = Map.singleton "body" (openingPara True (IndentEm 1))}
                assertBool "no data-opening" (not ("data-opening" `T.isInfixOf` bodyA cfg (bookOf [Block (at 0) Nothing Nothing (BulletList [ListItem Nothing [para 1 [txt "「あ」"]]])])))
            ]
+        <> [ testCase ("root ADR 0788 I6: a first-line indent of " <> name <> " in tight is " <> value) $ do
+               tightRules f @?= ["p[data-opening] { text-indent: " <> T.pack value <> "; }", "p.ps-x[data-opening] { text-indent: " <> T.pack value <> "; }"]
+               T.count "data-opening" (bodyA (tight f) tightBook) @?= 2
+           | (name, f, value) <- [("1em", IndentEm 1, "0"), ("0.25em", IndentEm (1 / 4), "0"), ("2em", IndentEm 2, "1em"), ("10pt", IndentAbs 655360, "max(0em, 10pt - 1em)")]
+           ]
+        <> [ testCase ("root ADR 0788 I7: a first-line indent of " <> name <> " in tight writes no data-opening") $ do
+               tightRules f @?= []
+               filter (T.isInfixOf "data-opening") (map snd (sitePages (renderXhtml (tight f) ft tightBook))) @?= []
+           | (name, f) <- [("0", IndentEm 0), ("0pt", IndentAbs 0), ("-1em", IndentEm (-1)), ("-10pt", IndentAbs (-655360))]
+           ]
+        <> [ testCase "root ADR 0788 I6: a tight style that keeps its lines and one of a file write the rule at the same places as half" $ do
+               let keeps opening = filter (T.isInfixOf "data-opening") (cssLines "" cfg0 {hcParaStyles = Map.singleton "v" (openingWith opening (IndentEm 2)) {hpsKeepLines = True}})
+                   local opening = filter (T.isInfixOf "data-opening") (cssLines "" cfg0 {hcLocalStyles = Map.singleton fidA (HtmlLocalStyles Map.empty (Map.singleton "body" (openingWith opening (IndentEm 2))) Nothing Nothing Map.empty)})
+               keeps (HtmlOpeningTight (IndentEm 2)) @?= map (T.replace "1.5em" "1em") (keeps (HtmlOpeningHalf (IndentEm 2)))
+               local (HtmlOpeningTight (IndentEm 2)) @?= map (T.replace "1.5em" "1em") (local (HtmlOpeningHalf (IndentEm 2)))
+               (length (keeps (HtmlOpeningTight (IndentEm 2))), length (local (HtmlOpeningTight (IndentEm 2)))) @?= (1, 1)
+           ]
     )
   where
     openingRules f = filter (T.isInfixOf "data-opening") (cssLines "" cfg0 {hcParaStyles = Map.fromList [("body", openingPara True f), ("x", openingPara True f)]})
+    tight f = cfg0 {hcParaStyles = Map.fromList [("body", openingWith (HtmlOpeningTight f) f), ("x", openingWith (HtmlOpeningTight f) f)]}
+    tightRules f = filter (T.isInfixOf "data-opening") (cssLines "" (tight f))
+    tightBook = bookOf [para 0 [txt "「あ」"], Block (at 1) Nothing Nothing (Paragraph (Just "x") [txt "「い」"]), para 2 [txt "あ"]]
 
 -- | The fonts of a site, embedded or named by generic families (root ADR 0423).
 genericFontTests :: TestTree

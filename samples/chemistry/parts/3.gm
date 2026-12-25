@@ -1,0 +1,33 @@
+@master part
+@label part-change
+@nonumber
+# 第三部　変わるもの、変わらないもの
+
+@style lead
+低いほうへ行くはずのものが、なぜ行かないのか。
+テフロンは、なぜ焦げつかないのか。
+たんぱく質は、なぜ形を保てるのか。
+
+@blank-line
+
+@style lead
+低さに、速さが加わる。
+台所にあるもので、二つの安定を見分ける。
+
+@blank-line 2
+
+@style part-list
+第[ref-number ch-direction]章　[ref-title ch-direction]
+
+@style part-list
+第[ref-number ch-rate]章　[ref-title ch-rate]
+
+@style part-list
+第[ref-number ch-redox]章　[ref-title ch-redox]
+
+@style part-list
+第[ref-number ch-ptfe]章　[ref-title ch-ptfe]
+
+@style part-list
+第[ref-number ch-protein]章　[ref-title ch-protein]
+

@@ -106,7 +106,7 @@ htmlParaStyles style =
           (keepDecls d)
           (htmlBox style n d)
           (physicalParagraph d)
-          (openingHalf d)
+          (opening d)
           (fitCharacters d)
           ((,cssLength (fromMaybe (Abs 0) (psDropGap d))) <$> if isJust (psFitCharacters d) then Nothing else psDropLines d)
       )
@@ -117,12 +117,15 @@ htmlParaStyles style =
     ]
   where
     bindingRight = maybe False pageBindingRight (stPage style)
-    -- the first-line indent of a style whose opening brackets take half of it off (root ADR 0469)
-    openingHalf d
-      | psOpeningIndent d == Just OpeningHalf = Just $ case fromMaybe (Zw 0) (psFirstLineIndent d) of
+    -- the first-line indent of a paragraph that starts with an opening bracket (root ADR 0469, 0788)
+    opening d = case fromMaybe OpeningNormal (psOpeningIndent d) of
+      OpeningNormal -> HtmlOpeningNormal
+      OpeningHalf -> HtmlOpeningHalf firstIndent
+      OpeningTight -> HtmlOpeningTight firstIndent
+      where
+        firstIndent = case fromMaybe (Zw 0) (psFirstLineIndent d) of
           Zw r -> IndentEm r
           Abs sp -> IndentAbs sp
-      | otherwise = Nothing
     physicalParagraph d
       | maybe False ((== AlignFree) . gridAlignment) (stPage style >>= pageGrid) = do
           pitch <- resolvedParagraphPitch style d

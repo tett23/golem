@@ -67,6 +67,7 @@ module Golem.Typeset.Flow.Types
     FlowEnv (..),
     noteCitationEnv,
     lookEnv,
+    withMath,
     bookNoteSites,
     withDocStyle,
     unitEnv,
@@ -97,7 +98,7 @@ import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Doc.IR
 import Golem.Geometry (Path)
-import Golem.Layout.Aki (AkiSet, resolveAkiSet)
+import Golem.Layout.Aki (Aki (akiOptimum), AkiPos (..), AkiSet, akiBetween, noAki, resolveAkiSet, withAkiRule)
 import Golem.Layout.Code
 import Golem.Layout.Hyphenation.Languages (exceptionPatterns)
 import Golem.Layout.Japanese
@@ -250,7 +251,7 @@ its inlines.
 -}
 partLines :: Style -> PageGeometry -> Text -> Sp -> (Int -> (Int -> Sp) -> [Inline] -> [Line]) -> [[Inline]] -> [PartLine]
 partLines st geom name inner breakPart paras =
-  let (_, Indent s f e _) = paraLook st geom (Just name)
+  let (_, Indent {inStart = s, inFirst = f, inEnd = e}) = paraLook st geom (Just name)
       d = paraStyle st (Just name)
       keeps = (d >>= psLineBreaks) == Just KeepLines
       between = maybe 0 (max 0) (d >>= psSpaceBetween)
@@ -962,9 +963,11 @@ headingName = \case
   _ -> Nothing
 
 {- | The indent of the lines of a paragraph in sp (docs/adr ADR 0006). inFirst may be negative; inStart + inFirst >= 0.
-The end indent and the alignment of the lines (docs/adr/0189).
+The end indent and the alignment of the lines (docs/adr/0189). Whether
+inFirst holds the space before the opening bracket that starts the
+paragraph, in place of that of the aki set (root ADR 0788).
 -}
-data Indent = Indent {inStart :: !Sp, inFirst :: !Sp, inEnd :: !Sp, inAlign :: !ParaAlign}
+data Indent = Indent {inStart :: !Sp, inFirst :: !Sp, inEnd :: !Sp, inAlign :: !ParaAlign, inHoldsOpening :: !Bool}
   deriving stock (Eq, Show)
 
 data UnitKind
@@ -1020,7 +1023,7 @@ paraLook style geom st =
   let d = paraStyle style st
       (role, size) = faceFor style geom (d >>= psFont) (d >>= psSize)
       sp' f = dimToSp size (fromMaybe (Zw 0) (d >>= f))
-   in (withFeatures d (plainLook role size), Indent (sp' psIndent) (sp' psFirstLineIndent) (sp' psEndIndent) (fromMaybe ParaLeftJustified (d >>= psAlign)))
+   in (withFeatures d (plainLook role size), Indent (sp' psIndent) (sp' psFirstLineIndent) (sp' psEndIndent) (fromMaybe ParaLeftJustified (d >>= psAlign)) False)
 
 paragraphSpace :: Style -> Maybe Text -> (ParaStyleDef -> Maybe Int) -> (ParaStyleDef -> Maybe Dim) -> Sp
 paragraphSpace style name countOf dimOf = fromMaybe 0 $ do
@@ -1040,21 +1043,29 @@ figureSpace style written countOf dimOf = fromMaybe 0 $ do
       _ -> SpacingDim <$> parseDim t
 
 {- | The indent of a paragraph that starts with an opening bracket
-(docs/adr/0374): with opening-indent = "half", the first-line indent f less
-half the size h of the paragraph, 0 at the least, and f itself when f is
-already negative (a hanging indent): max (min f 0) (f - h); otherwise the
-indent as it is. The bracket is
+(docs/adr/0374, root ADR 0788). With f the first-line indent, h half the
+size of the paragraph and a the optimum of the space of its aki set between
+the start of the paragraph and the bracket: "half" is max (min f 0) (f - h),
+f itself when f is already negative (a hanging indent), and "tight" with f
+over 0 is max a (f - h) in place of that space, which would shrink with the
+line; otherwise the indent is as it is. The bracket is
 the first character of the inlines, inside styles, links, language spans
 and the bases of ruby, past the elements without a character; its class
 is found in the language of the paragraph.
 -}
-openingIndent :: Maybe OpeningIndent -> Look -> Maybe Text -> Indent -> [Inline] -> Indent
-openingIndent oi face blang ind@(Indent s f e a) is
-  | oi == Just OpeningHalf,
-    Just (spanLang, c) <- firstCharOf Nothing is,
-    lookClass face {lkLang = spanLang <|> lkLang face <|> blang} c == Opening =
-      let Sp size = lkSize face in Indent s (max (min f 0) (f - Sp (size `div` 2))) e a
-  | otherwise = ind
+openingIndent :: Maybe OpeningIndent -> AkiSet -> Look -> Maybe Text -> Indent -> [Inline] -> Indent
+openingIndent oi set face blang ind is = case oi of
+  Just OpeningHalf | opens -> ind {inFirst = max (min f 0) (f - h)}
+  Just OpeningTight | opens, f > 0 -> ind {inFirst = max a (f - h), inHoldsOpening = True}
+  _ -> ind
+  where
+    f = inFirst ind
+    size = lkSize face
+    h = Sp (unSp size `div` 2)
+    a = dimToSp size (Zw (akiOptimum (akiBetween set AkiParagraphStart (AkiChar Opening))))
+    opens = case firstCharOf Nothing is of
+      Just (spanLang, c) -> lookClass face {lkLang = spanLang <|> lkLang face <|> blang} c == Opening
+      Nothing -> False
 
 -- | The first character of inlines, with the language of the span it is in.
 firstCharOf :: Maybe Text -> [InlineF r] -> Maybe (Maybe Text, Char)
@@ -1191,15 +1202,19 @@ lookEnv fe lk =
   let base = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCitePieces = resolvedCitationPieces (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l, ceCiteNoteRefOf = case feMarkReserve fe of Nothing -> \_ _ -> Nothing; Just _ -> pageNumberedCiteNote (piBook (feInput fe))}
    in withUnitMathBoxes fe IntMap.empty base
 
+-- | 'withMath' in the book and the fonts of the flow.
+withUnitMathBoxes :: FlowEnv -> IntMap MathBox -> ComposeEnv -> ComposeEnv
+withUnitMathBoxes fe = withMath (piBook (feInput fe)) (feFonts fe)
+
 {- | The math of a composition: a display slot key of 'uInlines' resolved
 in the math boxes of its unit, any other key laid as inline math (root
 ADR 0761).
 -}
-withUnitMathBoxes :: FlowEnv -> IntMap MathBox -> ComposeEnv -> ComposeEnv
-withUnitMathBoxes fe boxes env =
+withMath :: Book -> LoadedFonts -> IntMap MathBox -> ComposeEnv -> ComposeEnv
+withMath book fonts boxes env =
   let lookupBox src = decodeMathSlot src >>= (`IntMap.lookup` boxes)
    in env
-        { ceMathPieces = \lk' src expr -> case mathFontOf (feFonts fe) (lkFace lk') of
+        { ceMathPieces = \lk' src expr -> case mathFontOf fonts (lkFace lk') of
             Nothing -> []
             Just mf -> case lookupBox src of
               Just mb -> [(mb, bW (inlineMathBoxOf mf mb), (0, 0, 0), 10000)]
@@ -1207,7 +1222,7 @@ withUnitMathBoxes fe boxes env =
           ceMathAlt = \src expr -> case lookupBox src of
             Just mb -> mathBoxAltText mb
             Nothing -> mathExprToTex expr,
-          cePictureSize = linePictureSize (piBook (feInput fe))
+          cePictureSize = linePictureSize book
         }
 
 {- | The page of a label (docs/adr/0260): of the block it is on, or of the
@@ -1286,10 +1301,15 @@ forUnit fe u = maybe fe (\set -> fe {feMeasure = csMeasure set}) (uColumnSet u)
 
 unitEnv :: FlowEnv -> Unit -> ComposeEnv
 unitEnv fe u =
-  let base = (maybe id (noteCitationEnv fe {feDocumentIndex = uDocumentIndex u}) (uNoteCitationContext u) (exceptionsOf (withDocStyle (uStyle u) (lookEnv fe (uLook u))))) {ceAkiSet = akiSetOf (uStyle u) (unitParaStyle u), ceKinsokuSet = kinsokuSetOf (uStyle u) (unitParaStyle u), ceLabelInlines = unitLabelInlines u, ceLabelLink = unitLabelLink u}
+  let base = (maybe id (noteCitationEnv fe {feDocumentIndex = uDocumentIndex u}) (uNoteCitationContext u) (exceptionsOf (withDocStyle (uStyle u) (lookEnv fe (uLook u))))) {ceAkiSet = akiSet, ceKinsokuSet = kinsokuSetOf (uStyle u) (unitParaStyle u), ceLabelInlines = unitLabelInlines u, ceLabelLink = unitLabelLink u}
    in if IntMap.null (uMathBoxes u) then base else withUnitMathBoxes fe (uMathBoxes u) base
   where
     exceptionsOf = if madeByGolem u then id else withFileExceptions fe (spanFile (uSpan u))
+    -- without the space before the bracket that starts a tight paragraph, which is in its indent (root ADR 0788)
+    akiSet
+      | UPara Indent {inHoldsOpening = True} <- uKind u = withAkiRule [AkiParagraphStart] [AkiChar Opening] noAki paraAkiSet
+      | otherwise = paraAkiSet
+    paraAkiSet = akiSetOf (uStyle u) (unitParaStyle u)
     -- the paragraph style of the sets: body for a heading
     unitParaStyle = case uKind u of UHeading {} -> const Nothing; _ -> uParaStyle
 

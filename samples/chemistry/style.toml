@@ -1,0 +1,288 @@
+# 『安定から考える化学入門』の体裁
+#
+# A5 判、横組み、本文 13Q、行送り 22H、一行 34 字、30 行。
+# 墨（K）と藍（C と K の掛け合わせ）の二色。藍は C 版と K 版だけを使うので、二色刷りの本になる。
+# 化学式は Unicode の上付きと下付きの字で書き、量の記号だけを数式の斜体で組む。
+
+[page]
+size = "A5"
+binding = "left"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "13Q"
+characters = 34
+lines = 30
+line-pitch = "22H"
+position = { top = "21mm", gutter = "17mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+# 化学式と指数の上付きと下付きの字は、和文の書体に無いので欧文の書体から取る。
+unicode-fonts = [
+  { match = ["U+2070..U+209C", "U+2212", "U+21CC", "U+00B2..U+00B3", "U+00B9"], font = "fonts/SourceSerif4-Regular.otf" },
+]
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+unicode-fonts = [
+  { match = ["U+2070..U+209C", "U+2212", "U+21CC", "U+00B2..U+00B3", "U+00B9"], font = "fonts/SourceSans3-Bold.otf" },
+]
+
+[fonts.sans]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+
+[fonts.math]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/STIX2Math.otf"
+latin-license = "fonts/LICENSE-STIX.txt"
+
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+ink-mid = { cmyk = [0, 0, 0, 60] }
+ink-light = { cmyk = [0, 0, 0, 30] }
+ink-pale = { cmyk = [0, 0, 0, 10] }
+ai = { cmyk = [100, 0, 0, 45] }
+ai-mid = { cmyk = [60, 0, 0, 15] }
+ai-light = { cmyk = [30, 0, 0, 5] }
+ai-pale = { cmyk = [10, 0, 0, 0] }
+paper = { cmyk = [0, 0, 0, 0] }
+
+# ---- 文字スタイル ----
+
+[character-styles.bold]
+font = "heading"
+
+[character-styles.accent]
+font = "heading"
+color = "ai"
+
+[character-styles.on-ai]
+font = "heading"
+color = "paper"
+
+[character-styles.sup]
+size = "0.7zw"
+baseline-shift = "0.38zw"
+
+[character-styles.sub]
+size = "0.7zw"
+baseline-shift = "-0.12zw"
+
+[character-styles.note-mark]
+size = "0.65zw"
+
+# ---- 段落スタイル ----
+
+[aki-sets.flush-brackets]
+rules = [{ before = "paragraph-start", after = "opening", optimum = "0zw" }]
+
+[paragraph-styles.body]
+first-line-indent = "1zw"
+aki-set = "flush-brackets"
+opening-indent = "half"
+
+[paragraph-styles.flush]
+first-line-indent = "0zw"
+
+[paragraph-styles.caption]
+font = "sans"
+size = "10.5Q"
+
+[paragraph-styles.table]
+font = "sans"
+size = "10.5Q"
+
+[paragraph-styles.footnote]
+first-line-indent = "0zw"
+size = "10.5Q"
+
+# 反応式と短い式：中央に置く
+[paragraph-styles.reaction]
+first-line-indent = "0zw"
+align = "center"
+space-before = 1
+space-after = 1
+
+# コラム：淡い藍の地の囲み
+[paragraph-styles.column-title]
+font = "heading"
+size = "12Q"
+first-line-indent = "0zw"
+background = "ai"
+padding = "0.35zw"
+space-before = 1
+regex-styles = [{ pattern = '.+', style = "on-ai" }]
+keep-with-next = 2
+
+[paragraph-styles.column]
+font = "sans"
+size = "12Q"
+first-line-indent = "1zw"
+background = "ai-pale"
+padding = "0.8zw"
+
+# 章末の「安定の台帳」に添える文
+[paragraph-styles.ledger]
+font = "sans"
+size = "12Q"
+first-line-indent = "0zw"
+
+[paragraph-styles.exercise]
+first-line-indent = "-2zw"
+indent = "2zw"
+regex-styles = [{ pattern = '^問\s*[0-9.]+', style = "accent" }]
+
+[paragraph-styles.answer]
+first-line-indent = "-2zw"
+indent = "2zw"
+size = "12Q"
+regex-styles = [{ pattern = '^問\s*[0-9.]+', style = "accent" }]
+
+[paragraph-styles.lead]
+font = "sans"
+size = "12Q"
+first-line-indent = "0zw"
+indent = "2zw"
+end-indent = "2zw"
+
+[paragraph-styles.cover-sub]
+font = "sans"
+size = "13Q"
+first-line-indent = "0zw"
+
+[paragraph-styles.cover-note]
+font = "sans"
+size = "11Q"
+first-line-indent = "0zw"
+regex-styles = [{ pattern = '.+', style = "on-ai" }]
+
+[paragraph-styles.part-list]
+font = "sans"
+size = "12Q"
+first-line-indent = "0zw"
+indent = "2zw"
+
+[paragraph-styles.glossary]
+first-line-indent = "-1zw"
+indent = "1zw"
+
+[paragraph-styles.colophon]
+font = "sans"
+size = "11Q"
+first-line-indent = "0zw"
+
+# ---- 見出し ----
+
+[headings.1]
+font = "heading"
+size = "2zw"
+number = "第{n}章"
+page-break = "recto"
+lines = 6
+block-align = "end"
+rule-after = { weight = "1.2pt", color = "ai", space-before = "0.6zw", length = "12zw" }
+
+[headings.2]
+font = "heading"
+size = "1.25zw"
+number = "{1}.{n}"
+lines = 3
+rule-after = { weight = "0.3pt", color = "ink-mid", space-before = "0.3zw" }
+
+[headings.3]
+font = "heading"
+size = "1zw"
+number = ""
+
+[headings.4]
+font = "heading"
+size = "1zw"
+number = ""
+
+# 表紙と本扉の書名（番号も目次の項目も持たない）
+[headings.5]
+font = "heading"
+size = "2zw"
+lines = 3
+
+# ---- 図、表、式、注 ----
+
+[figures]
+number = "図{chapter}.{n}"
+align = "center"
+
+[tables]
+number = "表{chapter}.{n}"
+
+[math]
+number = "({chapter}.{n})"
+
+[composition]
+hanging-punctuation = true
+
+[notes.rule]
+length = "8zw"
+space-before = "0.5zw"
+space-after = "0.5zw"
+
+[index]
+columns = 2
+column-gap = "2zw"
+
+# ---- マスターページ ----
+
+[masters.body]
+folio = { position = "bottom-outside", format = "{n}" }
+running-head = { position = "top-outside", even = ["{meta.title}"], odd = ["{heading.1.numbered}"] }
+paths = ["head-rule"]
+
+[paths.head-rule]
+path = "M 17 16 L 127.5 16"
+x-from = "inside"
+line-style = "hair"
+
+[masters.front]
+folio = { position = "bottom-center", format = "{n}" }
+
+[masters.opener]
+folio = { position = "bottom-outside", format = "{n}" }
+running-head = { position = "top-outside", content = "none" }
+
+[masters.plain]
+running-head = { position = "top-outside", content = "none" }
+
+[line-styles.hair]
+weight = "0.3pt"
+color = "ink-mid"
+
+[masters.cover]
+paths = ["cover-fill"]
+running-head = { position = "top-outside", content = "none" }
+
+[paths.cover-fill]
+path = "M -3 -3 L 151 -3 L 151 213 L -3 213 Z"
+fill = "gradient:ai"
+
+[masters.part]
+paths = ["part-band"]
+running-head = { position = "top-outside", content = "none" }
+
+[paths.part-band]
+path = "M -3 -3 L 9 -3 L 9 213 L -3 213 Z"
+fill = "gradient:ai"
+
+# パスの塗りは勾配で指定するので、両端を同じ色にして平らに塗る。
+[gradients.ai]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["148mm", "0mm"]
+stops = [{ at = 0, color = "ai" }, { at = 1, color = "ai" }]

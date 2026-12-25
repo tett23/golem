@@ -23,6 +23,7 @@ module Golem.Driver
     PlannedDocument (..),
     targetName,
     targetOutputDir,
+    outputParents,
     ForceCode,
     forceCodes,
     forceCodeText,
@@ -88,7 +89,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Either (fromLeft, fromRight, isLeft, partitionEithers, rights)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
-import Data.List (groupBy, isPrefixOf, nub, partition, sort)
+import Data.List (groupBy, inits, intercalate, isPrefixOf, nub, partition, sort)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -181,6 +182,7 @@ import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
 import System.FilePath (addTrailingPathSeparator, isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
 import System.FilePath qualified as FilePath
+import System.FilePath.Windows qualified as Windows
 import System.IO.Error (isAlreadyInUseError, isPermissionError)
 import System.IO.Temp (withTempDirectory)
 import Text.Printf (printf)
@@ -1355,7 +1357,9 @@ staticBookDiagnostics selected project style styleSource overrides
             _ -> maybe True (`elem` ["tex", "math"]) lang
       _ -> False
     captionMath (A.Located _ node) = case node of
-      A.BlockCommand (A.Located _ "caption") args _ _ -> or [isMathInline i | A.Located _ (A.Positional (A.CommandArg i)) <- args]
+      A.BlockCommand (A.Located _ name) args _ _
+        -- a caption, and the short title of a heading (root ADR 0791)
+        | name `elem` ["caption", "toc-title"] -> or [isMathInline i | A.Located _ (A.Positional (A.CommandArg i)) <- args]
       _ -> False
     isMathInline (A.Located _ (A.MathInline _)) = True
     isMathInline (A.Located _ (A.TikzInline _ body _)) = tikzHasMath (map A.locValue body)
@@ -1805,18 +1809,21 @@ of each target.
 unsafeOutputDirs :: BuildOptions -> FilePath -> [Target] -> IO [(FilePath, Text, Text)]
 unsafeOutputDirs opts root = unsafeFolders root . map (outputDirOf opts)
 
+{- | The folders on the way to an output folder, from @build@, whichever
+separators its path has: on Windows the name of a named PDF follows a
+backslash (root ADR 0689).
+-}
+outputParents :: FilePath -> [FilePath]
+outputParents = map (intercalate "/") . drop 1 . inits . init . Windows.splitDirectories
+
 -- | 'unsafeOutputDirs' of folders under @build@.
 unsafeFolders :: FilePath -> [FilePath] -> IO [(FilePath, Text, Text)]
-unsafeFolders root folders = do
-  parent <- unsafe "build"
-  case parent of
-    Just problem -> pure [problem]
-    Nothing -> do
-      namedParent <- if any ("build/pdf-outputs/" `isPrefixOf`) folders then unsafe "build/pdf-outputs" else pure Nothing
-      case namedParent of
-        Just problem -> pure [problem]
-        Nothing -> catMaybes <$> mapM unsafe (nub folders)
+unsafeFolders root folders = onTheWay (nub (concatMap outputParents folders))
   where
+    -- the first folder on the way that is unsafe hides what is in it
+    onTheWay = \case
+      [] -> catMaybes <$> mapM unsafe (nub folders)
+      parent : rest -> unsafe parent >>= maybe (onTheWay rest) (\problem -> pure [problem])
     unsafe rel = do
       let p = root </> rel
       link <- fromRight False <$> (try (pathIsSymbolicLink p) :: IO (Either SomeException Bool))

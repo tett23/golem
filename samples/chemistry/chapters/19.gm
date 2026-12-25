@@ -1,0 +1,1031 @@
+@import functions/art.emet * as art
+
+@master opener
+@label ch-edge
+# 周期表の端
+
+@nonumber
+@art.opener 19
+
+@style lead
+周期表は、どこかで終わる。
+終わらせるのは電子ではなく、まんなかの核である。
+
+@page-break
+@master body
+
+## 表の中の穴
+
+教室の壁の周期表には、118 の元素が並んでいる。
+その中で、地球に昔からあって、いまも残っているものはどれだけだろうか。
+
+いちばん長生きの同位体の寿命で、升目を塗り分けてみる。
+
+@label fig-lifetable
+@math
+```tikz width=112mm caption="もっとも長生きの同位体の半減期で塗った周期表。白は崩壊が見えないもの、淡い藍は一億年より長いもの、濃い藍は一日から一億年、灰色は一日より短いもの（NUBASE2020 から作成）" alt="周期表。八十二番の鉛まではほぼ白で、四十三番と六十一番だけが色付き。八十四番から先はほとんどが濃い藍か灰色になる。"
+\filldraw[fill=paper,draw=ink-mid] (0.00,-0.74) rectangle (0.70,0.00);
+\node at (0.35,-0.37) {H};
+\filldraw[fill=paper,draw=ink-mid] (11.90,-0.74) rectangle (12.60,0.00);
+\node at (12.25,-0.37) {He};
+\filldraw[fill=paper,draw=ink-mid] (0.00,-1.48) rectangle (0.70,-0.74);
+\node at (0.35,-1.11) {Li};
+\filldraw[fill=paper,draw=ink-mid] (0.70,-1.48) rectangle (1.40,-0.74);
+\node at (1.05,-1.11) {Be};
+\filldraw[fill=paper,draw=ink-mid] (8.40,-1.48) rectangle (9.10,-0.74);
+\node at (8.75,-1.11) {B};
+\filldraw[fill=paper,draw=ink-mid] (9.10,-1.48) rectangle (9.80,-0.74);
+\node at (9.45,-1.11) {C};
+\filldraw[fill=paper,draw=ink-mid] (9.80,-1.48) rectangle (10.50,-0.74);
+\node at (10.15,-1.11) {N};
+\filldraw[fill=paper,draw=ink-mid] (10.50,-1.48) rectangle (11.20,-0.74);
+\node at (10.85,-1.11) {O};
+\filldraw[fill=paper,draw=ink-mid] (11.20,-1.48) rectangle (11.90,-0.74);
+\node at (11.55,-1.11) {F};
+\filldraw[fill=paper,draw=ink-mid] (11.90,-1.48) rectangle (12.60,-0.74);
+\node at (12.25,-1.11) {Ne};
+\filldraw[fill=paper,draw=ink-mid] (0.00,-2.22) rectangle (0.70,-1.48);
+\node at (0.35,-1.85) {Na};
+\filldraw[fill=paper,draw=ink-mid] (0.70,-2.22) rectangle (1.40,-1.48);
+\node at (1.05,-1.85) {Mg};
+\filldraw[fill=paper,draw=ink-mid] (8.40,-2.22) rectangle (9.10,-1.48);
+\node at (8.75,-1.85) {Al};
+\filldraw[fill=paper,draw=ink-mid] (9.10,-2.22) rectangle (9.80,-1.48);
+\node at (9.45,-1.85) {Si};
+\filldraw[fill=paper,draw=ink-mid] (9.80,-2.22) rectangle (10.50,-1.48);
+\node at (10.15,-1.85) {P};
+\filldraw[fill=paper,draw=ink-mid] (10.50,-2.22) rectangle (11.20,-1.48);
+\node at (10.85,-1.85) {S};
+\filldraw[fill=paper,draw=ink-mid] (11.20,-2.22) rectangle (11.90,-1.48);
+\node at (11.55,-1.85) {Cl};
+\filldraw[fill=paper,draw=ink-mid] (11.90,-2.22) rectangle (12.60,-1.48);
+\node at (12.25,-1.85) {Ar};
+\filldraw[fill=paper,draw=ink-mid] (0.00,-2.96) rectangle (0.70,-2.22);
+\node at (0.35,-2.59) {K};
+\filldraw[fill=paper,draw=ink-mid] (0.70,-2.96) rectangle (1.40,-2.22);
+\node at (1.05,-2.59) {Ca};
+\filldraw[fill=paper,draw=ink-mid] (1.40,-2.96) rectangle (2.10,-2.22);
+\node at (1.75,-2.59) {Sc};
+\filldraw[fill=paper,draw=ink-mid] (2.10,-2.96) rectangle (2.80,-2.22);
+\node at (2.45,-2.59) {Ti};
+\filldraw[fill=paper,draw=ink-mid] (2.80,-2.96) rectangle (3.50,-2.22);
+\node at (3.15,-2.59) {V};
+\filldraw[fill=paper,draw=ink-mid] (3.50,-2.96) rectangle (4.20,-2.22);
+\node at (3.85,-2.59) {Cr};
+\filldraw[fill=paper,draw=ink-mid] (4.20,-2.96) rectangle (4.90,-2.22);
+\node at (4.55,-2.59) {Mn};
+\filldraw[fill=paper,draw=ink-mid] (4.90,-2.96) rectangle (5.60,-2.22);
+\node at (5.25,-2.59) {Fe};
+\filldraw[fill=paper,draw=ink-mid] (5.60,-2.96) rectangle (6.30,-2.22);
+\node at (5.95,-2.59) {Co};
+\filldraw[fill=paper,draw=ink-mid] (6.30,-2.96) rectangle (7.00,-2.22);
+\node at (6.65,-2.59) {Ni};
+\filldraw[fill=paper,draw=ink-mid] (7.00,-2.96) rectangle (7.70,-2.22);
+\node at (7.35,-2.59) {Cu};
+\filldraw[fill=paper,draw=ink-mid] (7.70,-2.96) rectangle (8.40,-2.22);
+\node at (8.05,-2.59) {Zn};
+\filldraw[fill=paper,draw=ink-mid] (8.40,-2.96) rectangle (9.10,-2.22);
+\node at (8.75,-2.59) {Ga};
+\filldraw[fill=paper,draw=ink-mid] (9.10,-2.96) rectangle (9.80,-2.22);
+\node at (9.45,-2.59) {Ge};
+\filldraw[fill=paper,draw=ink-mid] (9.80,-2.96) rectangle (10.50,-2.22);
+\node at (10.15,-2.59) {As};
+\filldraw[fill=paper,draw=ink-mid] (10.50,-2.96) rectangle (11.20,-2.22);
+\node at (10.85,-2.59) {Se};
+\filldraw[fill=paper,draw=ink-mid] (11.20,-2.96) rectangle (11.90,-2.22);
+\node at (11.55,-2.59) {Br};
+\filldraw[fill=paper,draw=ink-mid] (11.90,-2.96) rectangle (12.60,-2.22);
+\node at (12.25,-2.59) {Kr};
+\filldraw[fill=paper,draw=ink-mid] (0.00,-3.70) rectangle (0.70,-2.96);
+\node at (0.35,-3.33) {Rb};
+\filldraw[fill=paper,draw=ink-mid] (0.70,-3.70) rectangle (1.40,-2.96);
+\node at (1.05,-3.33) {Sr};
+\filldraw[fill=paper,draw=ink-mid] (1.40,-3.70) rectangle (2.10,-2.96);
+\node at (1.75,-3.33) {Y};
+\filldraw[fill=paper,draw=ink-mid] (2.10,-3.70) rectangle (2.80,-2.96);
+\node at (2.45,-3.33) {Zr};
+\filldraw[fill=paper,draw=ink-mid] (2.80,-3.70) rectangle (3.50,-2.96);
+\node at (3.15,-3.33) {Nb};
+\filldraw[fill=paper,draw=ink-mid] (3.50,-3.70) rectangle (4.20,-2.96);
+\node at (3.85,-3.33) {Mo};
+\filldraw[fill=ai-mid,draw=ink-mid] (4.20,-3.70) rectangle (4.90,-2.96);
+\node at (4.55,-3.33) {Tc};
+\filldraw[fill=paper,draw=ink-mid] (4.90,-3.70) rectangle (5.60,-2.96);
+\node at (5.25,-3.33) {Ru};
+\filldraw[fill=paper,draw=ink-mid] (5.60,-3.70) rectangle (6.30,-2.96);
+\node at (5.95,-3.33) {Rh};
+\filldraw[fill=paper,draw=ink-mid] (6.30,-3.70) rectangle (7.00,-2.96);
+\node at (6.65,-3.33) {Pd};
+\filldraw[fill=paper,draw=ink-mid] (7.00,-3.70) rectangle (7.70,-2.96);
+\node at (7.35,-3.33) {Ag};
+\filldraw[fill=paper,draw=ink-mid] (7.70,-3.70) rectangle (8.40,-2.96);
+\node at (8.05,-3.33) {Cd};
+\filldraw[fill=paper,draw=ink-mid] (8.40,-3.70) rectangle (9.10,-2.96);
+\node at (8.75,-3.33) {In};
+\filldraw[fill=paper,draw=ink-mid] (9.10,-3.70) rectangle (9.80,-2.96);
+\node at (9.45,-3.33) {Sn};
+\filldraw[fill=paper,draw=ink-mid] (9.80,-3.70) rectangle (10.50,-2.96);
+\node at (10.15,-3.33) {Sb};
+\filldraw[fill=paper,draw=ink-mid] (10.50,-3.70) rectangle (11.20,-2.96);
+\node at (10.85,-3.33) {Te};
+\filldraw[fill=paper,draw=ink-mid] (11.20,-3.70) rectangle (11.90,-2.96);
+\node at (11.55,-3.33) {I};
+\filldraw[fill=paper,draw=ink-mid] (11.90,-3.70) rectangle (12.60,-2.96);
+\node at (12.25,-3.33) {Xe};
+\filldraw[fill=paper,draw=ink-mid] (0.00,-4.44) rectangle (0.70,-3.70);
+\node at (0.35,-4.07) {Cs};
+\filldraw[fill=paper,draw=ink-mid] (0.70,-4.44) rectangle (1.40,-3.70);
+\node at (1.05,-4.07) {Ba};
+\filldraw[fill=paper,draw=ink-mid] (1.40,-6.29) rectangle (2.10,-5.55);
+\node at (1.75,-5.92) {La};
+\filldraw[fill=paper,draw=ink-mid] (2.10,-6.29) rectangle (2.80,-5.55);
+\node at (2.45,-5.92) {Ce};
+\filldraw[fill=paper,draw=ink-mid] (2.80,-6.29) rectangle (3.50,-5.55);
+\node at (3.15,-5.92) {Pr};
+\filldraw[fill=paper,draw=ink-mid] (3.50,-6.29) rectangle (4.20,-5.55);
+\node at (3.85,-5.92) {Nd};
+\filldraw[fill=ai-mid,draw=ink-mid] (4.20,-6.29) rectangle (4.90,-5.55);
+\node at (4.55,-5.92) {Pm};
+\filldraw[fill=paper,draw=ink-mid] (4.90,-6.29) rectangle (5.60,-5.55);
+\node at (5.25,-5.92) {Sm};
+\filldraw[fill=paper,draw=ink-mid] (5.60,-6.29) rectangle (6.30,-5.55);
+\node at (5.95,-5.92) {Eu};
+\filldraw[fill=paper,draw=ink-mid] (6.30,-6.29) rectangle (7.00,-5.55);
+\node at (6.65,-5.92) {Gd};
+\filldraw[fill=paper,draw=ink-mid] (7.00,-6.29) rectangle (7.70,-5.55);
+\node at (7.35,-5.92) {Tb};
+\filldraw[fill=paper,draw=ink-mid] (7.70,-6.29) rectangle (8.40,-5.55);
+\node at (8.05,-5.92) {Dy};
+\filldraw[fill=paper,draw=ink-mid] (8.40,-6.29) rectangle (9.10,-5.55);
+\node at (8.75,-5.92) {Ho};
+\filldraw[fill=paper,draw=ink-mid] (9.10,-6.29) rectangle (9.80,-5.55);
+\node at (9.45,-5.92) {Er};
+\filldraw[fill=paper,draw=ink-mid] (9.80,-6.29) rectangle (10.50,-5.55);
+\node at (10.15,-5.92) {Tm};
+\filldraw[fill=paper,draw=ink-mid] (10.50,-6.29) rectangle (11.20,-5.55);
+\node at (10.85,-5.92) {Yb};
+\filldraw[fill=paper,draw=ink-mid] (1.40,-4.44) rectangle (2.10,-3.70);
+\node at (1.75,-4.07) {Lu};
+\filldraw[fill=paper,draw=ink-mid] (2.10,-4.44) rectangle (2.80,-3.70);
+\node at (2.45,-4.07) {Hf};
+\filldraw[fill=paper,draw=ink-mid] (2.80,-4.44) rectangle (3.50,-3.70);
+\node at (3.15,-4.07) {Ta};
+\filldraw[fill=paper,draw=ink-mid] (3.50,-4.44) rectangle (4.20,-3.70);
+\node at (3.85,-4.07) {W};
+\filldraw[fill=paper,draw=ink-mid] (4.20,-4.44) rectangle (4.90,-3.70);
+\node at (4.55,-4.07) {Re};
+\filldraw[fill=paper,draw=ink-mid] (4.90,-4.44) rectangle (5.60,-3.70);
+\node at (5.25,-4.07) {Os};
+\filldraw[fill=paper,draw=ink-mid] (5.60,-4.44) rectangle (6.30,-3.70);
+\node at (5.95,-4.07) {Ir};
+\filldraw[fill=paper,draw=ink-mid] (6.30,-4.44) rectangle (7.00,-3.70);
+\node at (6.65,-4.07) {Pt};
+\filldraw[fill=paper,draw=ink-mid] (7.00,-4.44) rectangle (7.70,-3.70);
+\node at (7.35,-4.07) {Au};
+\filldraw[fill=paper,draw=ink-mid] (7.70,-4.44) rectangle (8.40,-3.70);
+\node at (8.05,-4.07) {Hg};
+\filldraw[fill=paper,draw=ink-mid] (8.40,-4.44) rectangle (9.10,-3.70);
+\node at (8.75,-4.07) {Tl};
+\filldraw[fill=paper,draw=ink-mid] (9.10,-4.44) rectangle (9.80,-3.70);
+\node at (9.45,-4.07) {Pb};
+\filldraw[fill=ai-pale,draw=ink-mid] (9.80,-4.44) rectangle (10.50,-3.70);
+\node at (10.15,-4.07) {Bi};
+\filldraw[fill=ai-mid,draw=ink-mid] (10.50,-4.44) rectangle (11.20,-3.70);
+\node at (10.85,-4.07) {Po};
+\filldraw[fill=ink-light,draw=ink-mid] (11.20,-4.44) rectangle (11.90,-3.70);
+\node at (11.55,-4.07) {At};
+\filldraw[fill=ai-mid,draw=ink-mid] (11.90,-4.44) rectangle (12.60,-3.70);
+\node at (12.25,-4.07) {Rn};
+\filldraw[fill=ink-light,draw=ink-mid] (0.00,-5.18) rectangle (0.70,-4.44);
+\node at (0.35,-4.81) {Fr};
+\filldraw[fill=ai-mid,draw=ink-mid] (0.70,-5.18) rectangle (1.40,-4.44);
+\node at (1.05,-4.81) {Ra};
+\filldraw[fill=ai-mid,draw=ink-mid] (1.40,-7.03) rectangle (2.10,-6.29);
+\node at (1.75,-6.66) {Ac};
+\filldraw[fill=ai-pale,draw=ink-mid] (2.10,-7.03) rectangle (2.80,-6.29);
+\node at (2.45,-6.66) {Th};
+\filldraw[fill=ai-mid,draw=ink-mid] (2.80,-7.03) rectangle (3.50,-6.29);
+\node at (3.15,-6.66) {Pa};
+\filldraw[fill=ai-pale,draw=ink-mid] (3.50,-7.03) rectangle (4.20,-6.29);
+\node at (3.85,-6.66) {U};
+\filldraw[fill=ai-mid,draw=ink-mid] (4.20,-7.03) rectangle (4.90,-6.29);
+\node at (4.55,-6.66) {Np};
+\filldraw[fill=ai-mid,draw=ink-mid] (4.90,-7.03) rectangle (5.60,-6.29);
+\node at (5.25,-6.66) {Pu};
+\filldraw[fill=ai-mid,draw=ink-mid] (5.60,-7.03) rectangle (6.30,-6.29);
+\node at (5.95,-6.66) {Am};
+\filldraw[fill=ai-mid,draw=ink-mid] (6.30,-7.03) rectangle (7.00,-6.29);
+\node at (6.65,-6.66) {Cm};
+\filldraw[fill=ai-mid,draw=ink-mid] (7.00,-7.03) rectangle (7.70,-6.29);
+\node at (7.35,-6.66) {Bk};
+\filldraw[fill=ai-mid,draw=ink-mid] (7.70,-7.03) rectangle (8.40,-6.29);
+\node at (8.05,-6.66) {Cf};
+\filldraw[fill=ai-mid,draw=ink-mid] (8.40,-7.03) rectangle (9.10,-6.29);
+\node at (8.75,-6.66) {Es};
+\filldraw[fill=ai-mid,draw=ink-mid] (9.10,-7.03) rectangle (9.80,-6.29);
+\node at (9.45,-6.66) {Fm};
+\filldraw[fill=ai-mid,draw=ink-mid] (9.80,-7.03) rectangle (10.50,-6.29);
+\node at (10.15,-6.66) {Md};
+\filldraw[fill=ink-light,draw=ink-mid] (10.50,-7.03) rectangle (11.20,-6.29);
+\node at (10.85,-6.66) {No};
+\filldraw[fill=ink-light,draw=ink-mid] (1.40,-5.18) rectangle (2.10,-4.44);
+\node at (1.75,-4.81) {Lr};
+\filldraw[fill=ink-light,draw=ink-mid] (2.10,-5.18) rectangle (2.80,-4.44);
+\node at (2.45,-4.81) {Rf};
+\filldraw[fill=ai-mid,draw=ink-mid] (2.80,-5.18) rectangle (3.50,-4.44);
+\node at (3.15,-4.81) {Db};
+\filldraw[fill=ink-light,draw=ink-mid] (3.50,-5.18) rectangle (4.20,-4.44);
+\node at (3.85,-4.81) {Sg};
+\filldraw[fill=ink-light,draw=ink-mid] (4.20,-5.18) rectangle (4.90,-4.44);
+\node at (4.55,-4.81) {Bh};
+\filldraw[fill=ink-light,draw=ink-mid] (4.90,-5.18) rectangle (5.60,-4.44);
+\node at (5.25,-4.81) {Hs};
+\filldraw[fill=ink-light,draw=ink-mid] (5.60,-5.18) rectangle (6.30,-4.44);
+\node at (5.95,-4.81) {Mt};
+\filldraw[fill=ink-light,draw=ink-mid] (6.30,-5.18) rectangle (7.00,-4.44);
+\node at (6.65,-4.81) {Ds};
+\filldraw[fill=ink-light,draw=ink-mid] (7.00,-5.18) rectangle (7.70,-4.44);
+\node at (7.35,-4.81) {Rg};
+\filldraw[fill=ink-light,draw=ink-mid] (7.70,-5.18) rectangle (8.40,-4.44);
+\node at (8.05,-4.81) {Cn};
+\filldraw[fill=ink-light,draw=ink-mid] (8.40,-5.18) rectangle (9.10,-4.44);
+\node at (8.75,-4.81) {Nh};
+\filldraw[fill=ink-light,draw=ink-mid] (9.10,-5.18) rectangle (9.80,-4.44);
+\node at (9.45,-4.81) {Fl};
+\filldraw[fill=ink-light,draw=ink-mid] (9.80,-5.18) rectangle (10.50,-4.44);
+\node at (10.15,-4.81) {Mc};
+\filldraw[fill=ink-light,draw=ink-mid] (10.50,-5.18) rectangle (11.20,-4.44);
+\node at (10.85,-4.81) {Lv};
+\filldraw[fill=ink-light,draw=ink-mid] (11.20,-5.18) rectangle (11.90,-4.44);
+\node at (11.55,-4.81) {Ts};
+\filldraw[fill=ink-light,draw=ink-mid] (11.90,-5.18) rectangle (12.60,-4.44);
+\node at (12.25,-4.81) {Og};
+```
+
+鉛までは、ほとんどが白い。
+[index reading=てくねちうむ: テクネチウム][index reading=ぷろめちうむ: プロメチウム]例外が二つある。
+43 番のテクネチウムと、61 番のプロメチウムである。
+
+まわりがみな安定なのに、43 番だけが壊れる理由は、図 [ref-number fig-isobar] の谷にある。
+核子の数が同じ仲間のうち、谷底に残れるのは、ふつう一つか二つしかない。
+42 番のモリブデンと 44 番のルテニウムには、天然の同位体が七つずつある。
+テクネチウムがどの重さを選んでも、隣のどちらかが、もう底に座っている。
+
+奇数番の元素は、陽子が一つ余るぶん、もともと少し高い。
+席を取り合えば負けやすい。
+テクネチウムが見つかったのは 1937 年で、鉱石からではなく、加速器の中で重水素を浴びたモリブデンの板からだった[cite perrier1937]。
+人が作って見つけた、最初の元素である。
+
+84 番より先では、安定なものが一つも無い。
+それでも 90 番のトリウムと 92 番のウランは、地球の年齢に近い寿命を持つので、まだ残っている。
+ラジウムやラドンは、それらが壊れる途中で生まれ、たえず補われている。
+
+## ウランの先へ
+
+92 番で、天然の表はほぼ終わる。
+その先を作る方法は、β崩壊が教えてくれる。
+
+核に中性子を一つ食べさせると、中性子が多すぎる側へずれる。
+β崩壊で中性子が陽子に変わると、番号が一つ上がる。
+1940 年に、McMillan と Abelson がウランに中性子を当て、93 番のネプツニウムを見つけた[cite mcmillan1940]。
+
+@label fig-capture
+@math
+```tikz width=100mm caption="中性子を食べて番号を上げる。右へ一歩、斜め上へ一歩。ウラン 238 からプルトニウム 239 まで" alt="核図表の一部。ウラン二三八から右へ二三九、そこから左上へネプツニウム二三九、さらに左上へプルトニウム二三九へ矢印が進む。"
+\filldraw[fill=ai-pale,draw=ink-mid] (4.20,0.00) rectangle (6.30,1.25);
+\node at (5.25,0.90) {U 238};
+\filldraw[fill=paper,draw=ink-mid] (6.30,0.00) rectangle (8.40,1.25);
+\node at (7.35,0.90) {U 239};
+\filldraw[fill=paper,draw=ink-mid] (4.20,1.25) rectangle (6.30,2.50);
+\node at (5.25,2.15) {Np 239};
+\filldraw[fill=ai-pale,draw=ink-mid] (2.10,2.50) rectangle (4.20,3.75);
+\node at (3.15,3.40) {Pu 239};
+\filldraw[fill=paper,draw=ink-mid] (2.10,1.25) rectangle (4.20,2.50);
+\node at (3.15,2.15) {Np 238};
+\filldraw[fill=paper,draw=ink-mid] (0.00,2.50) rectangle (2.10,3.75);
+\node at (1.05,3.40) {Pu 238};
+\filldraw[fill=paper,draw=ink-mid] (2.10,0.00) rectangle (4.20,1.25);
+\node at (3.15,0.90) {U 237};
+\filldraw[fill=paper,draw=ink-mid] (0.00,0.00) rectangle (2.10,1.25);
+\node at (1.05,0.90) {U 236};
+\filldraw[fill=paper,draw=ink-mid] (0.00,1.25) rectangle (2.10,2.50);
+\node at (1.05,2.15) {Np 237};
+\filldraw[fill=paper,draw=ink-mid] (6.30,1.25) rectangle (8.40,2.50);
+\node at (7.35,2.15) {Np 240};
+\filldraw[fill=paper,draw=ink-mid] (4.20,2.50) rectangle (6.30,3.75);
+\node at (5.25,3.40) {Pu 240};
+\filldraw[fill=paper,draw=ink-mid] (6.30,2.50) rectangle (8.40,3.75);
+\node at (7.35,3.40) {Pu 241};
+\draw[ai,very thick,->] (5.60,0.35) -- (7.00,0.35);
+\draw[ai,very thick,->] (7.05,0.55) -- (5.60,1.60);
+\draw[ai,very thick,->] (4.95,1.80) -- (3.50,2.85);
+\node at (6.30,-0.45) {中性子を一つ食べる};
+\node[anchor=west] at (8.55,1.9) {β崩壊};
+\node[anchor=west] at (8.55,3.1) {β崩壊};
+```
+
+原子炉の中で何年も中性子を浴びせ続ければ、この階段を何段も登れる。
+94 番、95 番と進み、99 番のアインスタイニウムと 100 番のフェルミウムまで届いた。
+
+100 番で、階段が切れる。
+フェルミウム 258 は、生まれて一万分の四秒ほどで二つに割れてしまう。
+次の中性子を食べる時間が無い。
+登る速さより、壊れる速さが上回った。
+
+## 二つに割れる
+
+1938 年の暮れ、Hahn と Strassmann は、ウランに中性子を当てた後の試料に、バリウムを見つけて戸惑った。
+56 番のバリウムは、92 番のそばにあるはずのない、ずっと軽い元素だった。
+Meitner と、甥の Frisch は、ウランの核がしずくのように伸び、くびれて、二つにちぎれたのだと考えた[cite meitner1939]。
+
+@label fig-fission
+@math
+```tikz width=108mm caption="しずくが伸びて割れるまで。上は形、下はエネルギー（模式図）。藍は、殻の隙間のぶんを加えたもの" alt="上に、丸、楕円、くびれた形、二つの丸が左から並ぶ。下の破線は低い山を越えて急に下がる。藍の線は左端で深くくぼみ、山が高くなっている。"
+\filldraw[fill=ai-light,draw=ai] (0.40,5.40) -- (0.43,5.60) -- (0.45,5.69) -- (0.48,5.75) -- (0.51,5.80) -- (0.53,5.84) -- (0.56,5.88) -- (0.59,5.91) -- (0.61,5.94) -- (0.64,5.97) -- (0.67,6.00) -- (0.69,6.02) -- (0.72,6.04) -- (0.75,6.06) -- (0.77,6.08) -- (0.80,6.09) -- (0.83,6.11) -- (0.85,6.12) -- (0.88,6.13) -- (0.91,6.14) -- (0.93,6.15) -- (0.96,6.16) -- (0.99,6.17) -- (1.01,6.18) -- (1.04,6.18) -- (1.07,6.19) -- (1.09,6.19) -- (1.12,6.20) -- (1.15,6.20) -- (1.17,6.20) -- (1.20,6.20) -- (1.23,6.20) -- (1.25,6.20) -- (1.28,6.20) -- (1.31,6.19) -- (1.33,6.19) -- (1.36,6.18) -- (1.39,6.18) -- (1.41,6.17) -- (1.44,6.16) -- (1.47,6.15) -- (1.49,6.14) -- (1.52,6.13) -- (1.55,6.12) -- (1.57,6.11) -- (1.60,6.09) -- (1.63,6.08) -- (1.65,6.06) -- (1.68,6.04) -- (1.71,6.02) -- (1.73,6.00) -- (1.76,5.97) -- (1.79,5.94) -- (1.81,5.91) -- (1.84,5.88) -- (1.87,5.84) -- (1.89,5.80) -- (1.92,5.75) -- (1.95,5.69) -- (1.97,5.60) -- (2.00,5.40) -- (2.00,5.40) -- (1.97,5.20) -- (1.95,5.11) -- (1.92,5.05) -- (1.89,5.00) -- (1.87,4.96) -- (1.84,4.92) -- (1.81,4.89) -- (1.79,4.86) -- (1.76,4.83) -- (1.73,4.80) -- (1.71,4.78) -- (1.68,4.76) -- (1.65,4.74) -- (1.63,4.72) -- (1.60,4.71) -- (1.57,4.69) -- (1.55,4.68) -- (1.52,4.67) -- (1.49,4.66) -- (1.47,4.65) -- (1.44,4.64) -- (1.41,4.63) -- (1.39,4.62) -- (1.36,4.62) -- (1.33,4.61) -- (1.31,4.61) -- (1.28,4.60) -- (1.25,4.60) -- (1.23,4.60) -- (1.20,4.60) -- (1.17,4.60) -- (1.15,4.60) -- (1.12,4.60) -- (1.09,4.61) -- (1.07,4.61) -- (1.04,4.62) -- (1.01,4.62) -- (0.99,4.63) -- (0.96,4.64) -- (0.93,4.65) -- (0.91,4.66) -- (0.88,4.67) -- (0.85,4.68) -- (0.83,4.69) -- (0.80,4.71) -- (0.77,4.72) -- (0.75,4.74) -- (0.72,4.76) -- (0.69,4.78) -- (0.67,4.80) -- (0.64,4.83) -- (0.61,4.86) -- (0.59,4.89) -- (0.56,4.92) -- (0.53,4.96) -- (0.51,5.00) -- (0.48,5.05) -- (0.45,5.11) -- (0.43,5.20) -- (0.40,5.40) -- cycle;
+\filldraw[fill=ai-light,draw=ai] (2.65,5.40) -- (2.69,5.59) -- (2.72,5.67) -- (2.75,5.72) -- (2.79,5.77) -- (2.83,5.81) -- (2.86,5.84) -- (2.90,5.87) -- (2.93,5.90) -- (2.97,5.92) -- (3.00,5.94) -- (3.04,5.96) -- (3.07,5.98) -- (3.11,6.00) -- (3.14,6.01) -- (3.18,6.02) -- (3.21,6.03) -- (3.25,6.04) -- (3.28,6.05) -- (3.32,6.06) -- (3.35,6.07) -- (3.39,6.08) -- (3.42,6.08) -- (3.46,6.09) -- (3.49,6.09) -- (3.53,6.10) -- (3.56,6.10) -- (3.60,6.10) -- (3.63,6.10) -- (3.67,6.10) -- (3.70,6.10) -- (3.74,6.10) -- (3.77,6.10) -- (3.81,6.10) -- (3.84,6.10) -- (3.88,6.10) -- (3.91,6.09) -- (3.95,6.09) -- (3.98,6.08) -- (4.02,6.08) -- (4.05,6.07) -- (4.08,6.06) -- (4.12,6.05) -- (4.16,6.04) -- (4.19,6.03) -- (4.23,6.02) -- (4.26,6.01) -- (4.29,6.00) -- (4.33,5.98) -- (4.37,5.96) -- (4.40,5.94) -- (4.44,5.92) -- (4.47,5.90) -- (4.50,5.87) -- (4.54,5.84) -- (4.58,5.81) -- (4.61,5.77) -- (4.65,5.72) -- (4.68,5.67) -- (4.71,5.59) -- (4.75,5.40) -- (4.75,5.40) -- (4.71,5.21) -- (4.68,5.13) -- (4.65,5.08) -- (4.61,5.03) -- (4.58,4.99) -- (4.54,4.96) -- (4.50,4.93) -- (4.47,4.90) -- (4.44,4.88) -- (4.40,4.86) -- (4.37,4.84) -- (4.33,4.82) -- (4.29,4.80) -- (4.26,4.79) -- (4.23,4.78) -- (4.19,4.77) -- (4.16,4.76) -- (4.12,4.75) -- (4.08,4.74) -- (4.05,4.73) -- (4.02,4.72) -- (3.98,4.72) -- (3.95,4.71) -- (3.91,4.71) -- (3.88,4.70) -- (3.84,4.70) -- (3.81,4.70) -- (3.77,4.70) -- (3.74,4.70) -- (3.70,4.70) -- (3.67,4.70) -- (3.63,4.70) -- (3.60,4.70) -- (3.56,4.70) -- (3.53,4.70) -- (3.49,4.71) -- (3.46,4.71) -- (3.42,4.72) -- (3.39,4.72) -- (3.35,4.73) -- (3.32,4.74) -- (3.28,4.75) -- (3.25,4.76) -- (3.21,4.77) -- (3.18,4.78) -- (3.14,4.79) -- (3.11,4.80) -- (3.07,4.82) -- (3.04,4.84) -- (3.00,4.86) -- (2.97,4.88) -- (2.93,4.90) -- (2.90,4.93) -- (2.86,4.96) -- (2.83,4.99) -- (2.79,5.03) -- (2.75,5.08) -- (2.72,5.13) -- (2.69,5.21) -- (2.65,5.40) -- cycle;
+\filldraw[fill=ai-light,draw=ai] (5.35,5.40) -- (5.39,5.62) -- (5.44,5.70) -- (5.49,5.76) -- (5.53,5.81) -- (5.58,5.84) -- (5.62,5.87) -- (5.67,5.89) -- (5.71,5.90) -- (5.75,5.91) -- (5.80,5.91) -- (5.85,5.91) -- (5.89,5.91) -- (5.94,5.90) -- (5.98,5.89) -- (6.03,5.88) -- (6.07,5.87) -- (6.12,5.85) -- (6.16,5.84) -- (6.21,5.82) -- (6.25,5.81) -- (6.29,5.79) -- (6.34,5.78) -- (6.38,5.77) -- (6.43,5.76) -- (6.48,5.75) -- (6.52,5.74) -- (6.57,5.73) -- (6.61,5.73) -- (6.66,5.72) -- (6.70,5.72) -- (6.75,5.72) -- (6.79,5.73) -- (6.83,5.73) -- (6.88,5.74) -- (6.92,5.75) -- (6.97,5.76) -- (7.02,5.77) -- (7.06,5.78) -- (7.11,5.79) -- (7.15,5.81) -- (7.20,5.82) -- (7.24,5.84) -- (7.29,5.85) -- (7.33,5.87) -- (7.38,5.88) -- (7.42,5.89) -- (7.46,5.90) -- (7.51,5.91) -- (7.55,5.91) -- (7.60,5.91) -- (7.65,5.91) -- (7.69,5.90) -- (7.74,5.89) -- (7.78,5.87) -- (7.83,5.84) -- (7.87,5.81) -- (7.92,5.76) -- (7.96,5.70) -- (8.01,5.62) -- (8.05,5.40) -- (8.05,5.40) -- (8.01,5.18) -- (7.96,5.10) -- (7.92,5.04) -- (7.87,4.99) -- (7.83,4.96) -- (7.78,4.93) -- (7.74,4.91) -- (7.69,4.90) -- (7.65,4.89) -- (7.60,4.89) -- (7.55,4.89) -- (7.51,4.89) -- (7.46,4.90) -- (7.42,4.91) -- (7.38,4.92) -- (7.33,4.93) -- (7.29,4.95) -- (7.24,4.96) -- (7.20,4.98) -- (7.15,4.99) -- (7.11,5.01) -- (7.06,5.02) -- (7.02,5.03) -- (6.97,5.04) -- (6.92,5.05) -- (6.88,5.06) -- (6.83,5.07) -- (6.79,5.07) -- (6.75,5.08) -- (6.70,5.08) -- (6.66,5.08) -- (6.61,5.07) -- (6.57,5.07) -- (6.52,5.06) -- (6.48,5.05) -- (6.43,5.04) -- (6.38,5.03) -- (6.34,5.02) -- (6.29,5.01) -- (6.25,4.99) -- (6.21,4.98) -- (6.16,4.96) -- (6.12,4.95) -- (6.07,4.93) -- (6.03,4.92) -- (5.98,4.91) -- (5.94,4.90) -- (5.89,4.89) -- (5.85,4.89) -- (5.80,4.89) -- (5.75,4.89) -- (5.71,4.90) -- (5.67,4.91) -- (5.62,4.93) -- (5.58,4.96) -- (5.53,4.99) -- (5.49,5.04) -- (5.44,5.10) -- (5.39,5.18) -- (5.35,5.40) -- cycle;
+\filldraw[fill=ai-light,draw=ai] (9.60,5.4) circle (0.62);
+\filldraw[fill=ai-light,draw=ai] (11.40,5.4) circle (0.62);
+\draw[->] (0,0) -- (0,4.0) node[above] {エネルギー};
+\draw[->] (0,0) -- (12.4,0);
+\node[anchor=east] at (12.4,-0.45) {伸び};
+\draw[dashed,thick] (0.30,1.78) -- (0.40,1.77) -- (0.50,1.76) -- (0.60,1.74) -- (0.70,1.73) -- (0.80,1.73) -- (0.90,1.72) -- (1.00,1.72) -- (1.10,1.72) -- (1.20,1.73) -- (1.30,1.73) -- (1.40,1.74) -- (1.50,1.74) -- (1.60,1.75) -- (1.70,1.76) -- (1.80,1.77) -- (1.90,1.79) -- (2.00,1.80) -- (2.10,1.82) -- (2.20,1.83) -- (2.30,1.85) -- (2.40,1.88) -- (2.50,1.90) -- (2.60,1.93) -- (2.70,1.95) -- (2.80,1.98) -- (2.90,2.02) -- (3.00,2.05) -- (3.10,2.09) -- (3.20,2.12) -- (3.30,2.16) -- (3.40,2.20) -- (3.50,2.24) -- (3.60,2.28) -- (3.70,2.32) -- (3.80,2.36) -- (3.90,2.40) -- (4.00,2.44) -- (4.10,2.48) -- (4.20,2.51) -- (4.30,2.54) -- (4.40,2.57) -- (4.50,2.59) -- (4.60,2.61) -- (4.70,2.63) -- (4.80,2.64) -- (4.90,2.65) -- (5.00,2.65) -- (5.10,2.65) -- (5.20,2.64) -- (5.30,2.63) -- (5.40,2.61) -- (5.50,2.58) -- (5.60,2.56) -- (5.70,2.52) -- (5.80,2.49) -- (5.90,2.45) -- (6.00,2.40) -- (6.10,2.36) -- (6.20,2.31) -- (6.30,2.26) -- (6.40,2.21) -- (6.50,2.16) -- (6.60,2.11) -- (6.70,2.06) -- (6.80,2.01) -- (6.90,1.96) -- (7.00,1.91) -- (7.10,1.86) -- (7.20,1.81) -- (7.30,1.77) -- (7.40,1.72) -- (7.50,1.68) -- (7.60,1.64) -- (7.70,1.60) -- (7.80,1.56) -- (7.90,1.52) -- (8.00,1.49) -- (8.10,1.45) -- (8.20,1.42) -- (8.30,1.38) -- (8.40,1.35) -- (8.50,1.32) -- (8.60,1.28) -- (8.70,1.25) -- (8.80,1.22) -- (8.90,1.19) -- (9.00,1.16) -- (9.10,1.13) -- (9.20,1.09) -- (9.30,1.06) -- (9.40,1.03) -- (9.50,1.00) -- (9.60,0.96) -- (9.70,0.93) -- (9.80,0.90) -- (9.90,0.86) -- (10.00,0.83) -- (10.10,0.79) -- (10.20,0.75) -- (10.30,0.72) -- (10.40,0.68) -- (10.50,0.64) -- (10.60,0.60) -- (10.70,0.56) -- (10.80,0.52) -- (10.90,0.48) -- (11.00,0.44) -- (11.10,0.40) -- (11.20,0.35) -- (11.30,0.31) -- (11.40,0.27) -- (11.50,0.22) -- (11.60,0.18) -- (11.70,0.13) -- (11.80,0.08);
+\draw[ai,very thick] (0.30,1.32) -- (0.40,1.20) -- (0.50,1.07) -- (0.60,0.94) -- (0.70,0.82) -- (0.80,0.70) -- (0.90,0.60) -- (1.00,0.53) -- (1.10,0.49) -- (1.20,0.48) -- (1.30,0.50) -- (1.40,0.55) -- (1.50,0.63) -- (1.60,0.73) -- (1.70,0.85) -- (1.80,0.97) -- (1.90,1.11) -- (2.00,1.24) -- (2.10,1.36) -- (2.20,1.48) -- (2.30,1.59) -- (2.40,1.70) -- (2.50,1.79) -- (2.60,1.88) -- (2.70,1.97) -- (2.80,2.05) -- (2.90,2.13) -- (3.00,2.21) -- (3.10,2.28) -- (3.20,2.34) -- (3.30,2.40) -- (3.40,2.45) -- (3.50,2.48) -- (3.60,2.51) -- (3.70,2.53) -- (3.80,2.54) -- (3.90,2.55) -- (4.00,2.56) -- (4.10,2.57) -- (4.20,2.58) -- (4.30,2.59) -- (4.40,2.60) -- (4.50,2.61) -- (4.60,2.63) -- (4.70,2.64) -- (4.80,2.65) -- (4.90,2.65) -- (5.00,2.65) -- (5.10,2.65) -- (5.20,2.64) -- (5.30,2.63) -- (5.40,2.61) -- (5.50,2.58) -- (5.60,2.56) -- (5.70,2.52) -- (5.80,2.49) -- (5.90,2.45) -- (6.00,2.40) -- (6.10,2.36) -- (6.20,2.31) -- (6.30,2.26) -- (6.40,2.21) -- (6.50,2.16) -- (6.60,2.11) -- (6.70,2.06) -- (6.80,2.01) -- (6.90,1.96) -- (7.00,1.91) -- (7.10,1.86) -- (7.20,1.81) -- (7.30,1.77) -- (7.40,1.72) -- (7.50,1.68) -- (7.60,1.64) -- (7.70,1.60) -- (7.80,1.56) -- (7.90,1.52) -- (8.00,1.49) -- (8.10,1.45) -- (8.20,1.42) -- (8.30,1.38) -- (8.40,1.35) -- (8.50,1.32) -- (8.60,1.28) -- (8.70,1.25) -- (8.80,1.22) -- (8.90,1.19) -- (9.00,1.16) -- (9.10,1.13) -- (9.20,1.09) -- (9.30,1.06) -- (9.40,1.03) -- (9.50,1.00) -- (9.60,0.96) -- (9.70,0.93) -- (9.80,0.90) -- (9.90,0.86) -- (10.00,0.83) -- (10.10,0.79) -- (10.20,0.75) -- (10.30,0.72) -- (10.40,0.68) -- (10.50,0.64) -- (10.60,0.60) -- (10.70,0.56) -- (10.80,0.52) -- (10.90,0.48) -- (11.00,0.44) -- (11.10,0.40) -- (11.20,0.35) -- (11.30,0.31) -- (11.40,0.27) -- (11.50,0.22) -- (11.60,0.18) -- (11.70,0.13) -- (11.80,0.08);
+\node[anchor=west] at (6.6,2.7) {しずくだけの山（破線）};
+\node[anchor=west] at (1.9,0.65) {殻の隙間でくぼむ};
+```
+
+伸びると表面が広がるので、核力の側は損をする。
+陽子どうしは遠ざかるので、電気の側は得をする。
+初めは損が勝ち、途中から得が勝つ。
+あいだに山ができる。
+
+山の高さは、二つの勘定の比で決まる。
+陽子の数の二乗に比例して反発が増え、表面はそれほど増えない。
+重い元素ほど山は低くなる。
+Bohr と Wheeler の近似の式[cite bohr1939]に、第[ref-number ch-nucleus]章の係数を入れて計算してみる。
+
+@label fig-barrier
+@math
+```tikz width=100mm caption="液滴模型だけで計算した、割れるときの山の高さ。それぞれの元素のもっとも長生きの同位体について、近似式で求めた" alt="横軸が陽子の数、八十八から百十四。右下がりの曲線が、百四で一を切り、百十四のあたりで零になる。"
+\draw[->] (0.00,0.00) -- (0.00,6.20) node[above] {山の高さ（MeV）};
+\draw[->] (0.00,0.00) -- (12.60,0.00);
+\node[anchor=east] at (12.60,-0.95) {陽子の数};
+\draw (1.80,0.00) -- (1.80,-0.10);
+\node[below] at (1.80,-0.10) {90};
+\draw (4.05,0.00) -- (4.05,-0.10);
+\node[below] at (4.05,-0.10) {95};
+\draw (6.30,0.00) -- (6.30,-0.10);
+\node[below] at (6.30,-0.10) {100};
+\draw (8.55,0.00) -- (8.55,-0.10);
+\node[below] at (8.55,-0.10) {105};
+\draw (10.80,0.00) -- (10.80,-0.10);
+\node[below] at (10.80,-0.10) {110};
+\draw (0.00,1.44) -- (-0.10,1.44);
+\node[anchor=east] at (-0.15,1.44) {2};
+\draw (0.00,2.88) -- (-0.10,2.88);
+\node[anchor=east] at (-0.15,2.88) {4};
+\draw (0.00,4.32) -- (-0.10,4.32);
+\node[anchor=east] at (-0.15,4.32) {6};
+\draw (0.00,5.76) -- (-0.10,5.76);
+\node[anchor=east] at (-0.15,5.76) {8};
+\draw[ai,very thick] (0.90,4.42) -- (1.80,3.76) -- (2.70,3.17) -- (3.60,2.63) -- (4.50,1.82) -- (5.40,1.27) -- (6.30,0.98) -- (7.20,0.52) -- (8.10,0.44) -- (9.00,0.18) -- (9.90,0.04) -- (10.80,0.06) -- (11.70,0.02) -- (12.60,0.00);
+\fill[ai] (0.90,4.42) circle (0.09);
+\fill[ai] (1.80,3.76) circle (0.09);
+\fill[ai] (2.70,3.17) circle (0.09);
+\fill[ai] (3.60,2.63) circle (0.09);
+\fill[ai] (4.50,1.82) circle (0.09);
+\fill[ai] (5.40,1.27) circle (0.09);
+\fill[ai] (6.30,0.98) circle (0.09);
+\fill[ai] (7.20,0.52) circle (0.09);
+\fill[ai] (8.10,0.44) circle (0.09);
+\fill[ai] (9.00,0.18) circle (0.09);
+\fill[ai] (9.90,0.04) circle (0.09);
+\fill[ai] (10.80,0.06) circle (0.09);
+\fill[ai] (11.70,0.02) circle (0.09);
+\fill[ai] (12.60,0.00) circle (0.09);
+\node[anchor=west] at (1.90,4.04) {Th};
+\node[anchor=west] at (2.80,3.45) {U};
+\node[anchor=west] at (6.40,1.26) {Fm};
+\node[anchor=west] at (8.20,0.72) {Rf};
+\node[anchor=west] at (11.80,0.30) {Cn};
+```
+
+式の上では、104 番で 1 MeV を切り、114 番のあたりで消える。
+山が無ければ、核は生まれた瞬間にちぎれる。
+周期表は、110 番を少し過ぎた所で終わるはずだった。
+
+実際には、118 番まで作られている。
+104 番のラザホージウムにも、1 時間近くもつ同位体がある。
+しずくの勘定に入っていないものが、山を支えている。
+
+[index reading=からこうか: 殻効果]第[ref-number ch-magic]章の殻の隙間である。
+席がきりよく埋まった核は、丸いままで式より深い所にいる。
+伸ばして割るには、その深さのぶんだけ、よけいに登らなければならない。
+もっとも重い元素たちは、ほとんど[strong: 殻効果]だけで形を保っている。
+
+## 核と核をぶつける
+
+100 番より先へは、中性子の階段では登れない。
+[index reading=かくゆうごうはんのう: 核融合反応（元素の合成）]二つの核をぶつけて、一つにする。
+
+正の電気を帯びたものどうしなので、近づけるには勢いが要る。
+光の速さの一割ほどまで加速すると、ようやく触れ合う。
+強すぎれば、合わさった核が熱くなって割れる。
+弱すぎれば、触れる前に跳ね返る。
+
+@label fig-fusion
+@math
+```tikz width=112mm caption="重い元素を作る手順。加速したカルシウム 48 を標的に当てる。ほとんどは割れてしまい、まれに中性子を三つか四つ捨てて冷めたものが残る" alt="左から小さい核が大きい核へ飛ぶ。中央で一つに合わさり、上へ分かれて二つに割れる道と、右へ中性子を出して残る道がある。"
+\filldraw[fill=paper,draw=ink] (0.76,1.86) circle (0.17);
+\filldraw[fill=paper,draw=ink] (1.01,2.03) circle (0.17);
+\filldraw[fill=paper,draw=ink] (0.73,2.17) circle (0.17);
+\filldraw[fill=paper,draw=ink] (0.25,1.51) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (1.04,1.73) circle (0.17);
+\filldraw[fill=paper,draw=ink] (1.06,1.42) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (0.53,1.38) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (0.50,1.69) circle (0.17);
+\filldraw[fill=paper,draw=ink] (-0.01,1.34) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (0.48,2.00) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (0.78,1.55) circle (0.17);
+\filldraw[fill=paper,draw=ink] (0.81,1.24) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (0.55,1.07) circle (0.17);
+\filldraw[fill=paper,draw=ink] (0.22,1.82) circle (0.17);
+\filldraw[fill=paper,draw=ink] (0.27,1.20) circle (0.17);
+\draw[ai,very thick,->] (1.6,1.6) -- (2.6,1.6);
+\filldraw[fill=paper,draw=ink] (4.69,2.44) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.65,1.61) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (2.88,1.85) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.10,1.89) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.51,1.34) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.60,2.66) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (3.81,1.35) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.49,1.87) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.83,0.82) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (4.60,0.59) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.54,2.17) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (5.05,0.87) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (3.31,2.12) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (4.89,1.14) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.05,1.06) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.26,1.64) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (5.17,1.67) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.36,1.07) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.07,2.42) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.70,1.92) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (4.23,2.16) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.52,2.70) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.20,1.32) circle (0.17);
+\filldraw[fill=paper,draw=ink] (5.19,1.14) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (4.42,1.38) circle (0.17);
+\filldraw[fill=paper,draw=ink] (5.03,1.40) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.03,1.58) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (3.52,0.81) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (4.12,1.37) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.91,2.68) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.99,0.57) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (4.30,0.58) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (3.18,1.86) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.97,1.10) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.73,1.39) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.46,2.39) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.94,2.15) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (4.56,1.64) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.75,0.86) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.85,2.19) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.38,2.43) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (4.87,1.66) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (4.40,1.91) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (3.77,2.41) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.44,0.85) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.79,1.88) circle (0.17);
+\filldraw[fill=paper,draw=ink] (5.02,1.93) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.68,0.55) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (3.63,2.14) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.27,1.11) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (4.22,2.69) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (3.66,1.09) circle (0.17);
+\filldraw[fill=paper,draw=ink] (4.58,1.12) circle (0.17);
+\filldraw[fill=paper,draw=ink] (3.35,1.60) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (4.13,0.84) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (3.95,1.62) circle (0.17);
+\draw[thick,->] (5.5,1.6) -- (6.2,1.6);
+\filldraw[fill=paper,draw=ink] (7.62,0.50) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.90,0.58) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.58,1.01) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (6.87,1.67) circle (0.17);
+\filldraw[fill=paper,draw=ink] (6.66,1.88) circle (0.17);
+\filldraw[fill=paper,draw=ink] (6.81,0.59) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.41,2.62) circle (0.17);
+\filldraw[fill=paper,draw=ink] (6.99,1.17) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (8.54,1.81) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (8.42,2.32) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.51,0.72) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.97,1.37) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.41,0.73) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.51,2.91) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.96,1.66) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.32,0.44) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.70,0.79) circle (0.17);
+\filldraw[fill=paper,draw=ink] (6.69,1.10) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.16,1.45) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (8.00,2.76) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.67,1.60) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.85,1.88) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.38,1.53) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.70,2.68) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.79,1.08) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (8.88,1.08) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.34,2.03) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (6.54,1.61) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (8.04,1.95) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.08,1.17) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.11,0.35) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (8.68,1.29) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.20,0.96) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.51,2.61) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.53,2.11) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (6.81,2.48) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (8.30,2.83) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.46,1.52) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (8.13,2.24) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.87,1.38) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.02,0.37) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.03,2.27) circle (0.17);
+\filldraw[fill=paper,draw=ink] (6.59,0.81) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.11,2.56) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.28,1.24) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.62,2.40) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.64,2.10) circle (0.17);
+\filldraw[fill=paper,draw=ink] (6.43,2.10) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.33,2.33) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (8.21,0.64) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.49,1.02) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.37,1.23) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.99,0.87) circle (0.17);
+\filldraw[fill=paper,draw=ink] (6.89,0.88) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.25,2.04) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.22,2.54) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (8.25,1.74) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.76,1.59) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (8.73,2.39) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.92,2.47) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.29,0.94) circle (0.17);
+\filldraw[fill=paper,draw=ink] (6.73,2.18) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.75,1.88) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (6.77,1.40) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.11,0.66) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.46,1.81) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.58,1.31) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (7.07,1.46) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.83,2.18) circle (0.17);
+\filldraw[fill=paper,draw=ink] (6.94,1.97) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.16,1.75) circle (0.17);
+\draw[thick,->] (7.9,3.2) -- (8.6,4.3);
+\filldraw[fill=ai-mid,draw=ink] (9.28,5.83) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.70,5.12) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (9.31,5.02) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.32,4.59) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.02,4.64) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.72,4.69) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.89,5.36) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.33,4.21) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.92,4.54) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.89,5.74) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (9.83,4.41) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.58,5.78) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.81,4.83) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.00,5.46) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (9.20,5.31) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.81,5.22) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.41,5.12) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (9.11,4.78) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.52,4.83) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.39,5.55) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.10,5.17) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.13,4.35) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.70,5.50) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.61,4.97) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.09,5.59) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.30,5.41) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.22,4.88) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.64,4.16) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.91,4.93) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (9.00,5.07) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (9.50,5.26) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.42,4.74) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.22,4.49) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.53,4.45) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (12.06,4.87) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.85,5.44) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.76,5.15) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.47,4.41) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.36,5.27) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.66,4.86) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (12.46,5.22) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.86,5.09) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.27,4.16) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.85,5.91) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (12.05,5.68) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.65,5.32) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.86,4.62) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.16,5.15) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.16,4.68) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.96,4.58) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.24,5.79) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.06,5.21) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.87,4.28) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.15,5.49) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.77,4.80) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.37,4.93) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.57,4.22) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (12.26,5.45) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.36,4.45) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.96,4.91) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.06,4.39) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.45,5.55) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.56,5.04) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.17,4.34) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.46,4.74) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.96,5.38) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.26,4.98) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.67,4.51) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.55,5.85) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (12.26,4.64) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.75,5.62) circle (0.17);
+\draw[ai,very thick,->] (9.2,1.6) -- (9.9,1.6);
+\filldraw[fill=paper,draw=ink] (11.57,0.31) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.87,0.35) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.07,1.82) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.39,2.27) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.15,1.70) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.59,0.71) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.81,2.59) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.62,1.12) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (12.27,1.99) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.08,2.23) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.29,0.67) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (12.53,1.24) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.09,0.51) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.93,2.87) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.64,1.50) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.99,0.63) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.38,0.55) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.41,0.95) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.92,1.16) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.70,2.72) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.47,2.15) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.57,2.03) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.32,1.08) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.41,2.67) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.69,0.59) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (12.42,0.95) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.97,1.95) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.34,1.46) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.89,2.06) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.54,1.63) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (12.11,0.91) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.35,1.48) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.14,1.31) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (12.20,2.52) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.95,1.55) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.51,2.55) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (12.01,2.76) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.36,1.87) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.44,1.35) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.25,1.59) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.78,0.47) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.99,2.35) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.71,0.98) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.69,2.31) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.90,2.48) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.15,1.72) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.46,1.76) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.27,1.99) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.11,2.63) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.04,1.43) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.20,0.79) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.18,2.10) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.81,0.88) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.83,1.28) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.73,1.39) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.60,2.44) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.78,2.20) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (12.22,1.19) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.39,2.28) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.29,2.39) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.90,0.75) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.57,2.03) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.85,1.67) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (10.53,1.23) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.50,0.84) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (11.02,1.03) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.76,1.78) circle (0.17);
+\filldraw[fill=paper,draw=ink] (10.45,1.74) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.66,1.92) circle (0.17);
+\filldraw[fill=paper,draw=ink] (9.70,0.30) circle (0.165);
+\filldraw[fill=paper,draw=ink] (10.00,3.00) circle (0.165);
+\filldraw[fill=paper,draw=ink] (9.40,2.70) circle (0.165);
+\node at (0.6,-0.5) {カルシウム 48};
+\node at (4.1,-0.5) {標的};
+\node at (7.7,-0.5) {熱い核};
+\node at (11.4,-0.5) {残った核};
+\node[anchor=east] at (8.0,4.6) {ほとんどは割れる};
+```
+
+標的の選びかたで、二つの流派があった。
+[index reading=つめたいゆうごう: 冷たい融合（元素の合成）]鉛やビスマスを標的にすると、できた核があまり熱くならない。
+鉛 208 が二重魔法核で、もともと深い所にいるからである。
+ドイツの重イオン研究所（GSI）は、この方法で 107 番から 112 番までを作った[cite hofmann2000]。
+日本の理化学研究所は、亜鉛をビスマスに当て、113 番を九年で三つ作った[cite morita2012]。
+
+[index reading=あついゆうごう: 熱い融合]もう一つは、カルシウム 48 を、ウランより重い標的に当てる方法である。
+カルシウム 48 も二重魔法核で、しかも中性子がとても多い。
+ロシアのドゥブナにある合同原子核研究所（JINR）が、アメリカの研究所の作った標的を使い、114 番から 118 番までを開いた[cites: [cite oganessian2006]|[cite oganessian2010]]。
+
+どちらの流派でも、表 [ref-number tbl-magic-used] のように、魔法数の助けを借りている。
+
+@label tbl-magic-used
+@caption 新しい元素を作った組み合わせの例
+| 作ったもの | 飛ばす核 | 標的 | 借りた魔法数 |
+|---|---|---|---|
+| 112 番 | 亜鉛 70 | 鉛 208 | 標的の 82 と 126 |
+| 113 番 | 亜鉛 70 | ビスマス 209 | 標的の 126 |
+| 114 番 | カルシウム 48 | プルトニウム 244 | 飛ばす核の 20 と 28 |
+| 118 番 | カルシウム 48 | カリホルニウム 249 | 飛ばす核の 20 と 28 |
+
+## 三つしか無い元素
+
+作れるといっても、数は知れている。
+
+118 番のオガネソンを見つけた実験では、カルシウムの核を [math: 4.1 \times 10^{19}] 個当て、できたのは三つだった[cite oganessian2006]。
+当たりやすさは[index reading=だんめんせき: 断面積]断面積という量で表し、単位にはバーンを使う。
+1 バーンは [math: 10^{-28}] m² で、大きな核一つの広さにあたる。
+その一兆分の一が、1 ピコバーンになる。
+
+@label fig-cross
+@math
+```tikz width=104mm caption="当たりやすさの比較。一目盛りが十倍。120 番の値は、見つからなかった実験から言える上限" alt="横向きの帯。百十五番が十七ピコバーン、百十四番が十、百十八番が零・五、チタンで作った百十六番が零・四四、百二十番は零・二の所に左向きの矢印。"
+\draw[->] (0,0) -- (10.20,0);
+\draw (0,0) -- (0,4.10);
+\node[anchor=east] at (10.20,-1.0) {ピコバーン};
+\draw (0.00,0) -- (0.00,-0.1);
+\node[below] at (0.00,-0.1) {0.01};
+\draw (2.40,0) -- (2.40,-0.1);
+\node[below] at (2.40,-0.1) {0.1};
+\draw (4.80,0) -- (4.80,-0.1);
+\node[below] at (4.80,-0.1) {1};
+\draw (7.20,0) -- (7.20,-0.1);
+\node[below] at (7.20,-0.1) {10};
+\draw (9.60,0) -- (9.60,-0.1);
+\node[below] at (9.60,-0.1) {100};
+\node[anchor=east] at (-0.15,3.60) {115 番（Ca 48）};
+\fill[ai-mid] (0,3.36) rectangle (7.76,3.84);
+\node[anchor=west] at (7.88,3.60) {17};
+\node[anchor=east] at (-0.15,2.80) {114 番（Ca 48）};
+\fill[ai-mid] (0,2.56) rectangle (7.24,3.04);
+\node[anchor=west] at (7.36,2.80) {10};
+\node[anchor=east] at (-0.15,2.00) {118 番（Ca 48）};
+\fill[ai-mid] (0,1.76) rectangle (4.08,2.24);
+\node[anchor=west] at (4.20,2.00) {0.5};
+\node[anchor=east] at (-0.15,1.20) {116 番（Ti 50）};
+\fill[ai-light] (0,0.96) rectangle (3.94,1.44);
+\node[anchor=west] at (4.06,1.20) {0.44};
+\node[anchor=east] at (-0.15,0.40) {120 番（Ti 50）};
+\draw[thick,->] (3.12,0.40) -- (2.32,0.40);
+\draw[thick] (3.12,0.20) -- (3.12,0.60);
+\node[anchor=west] at (3.24,0.40) {0.2 より小さい};
+```
+
+三つしかできないものを、どうやって見つけるのだろうか。
+見つけるのは、生まれたところではなく、壊れていくところである。
+
+できた核は、検出器の板に突き刺さって止まる。
+しばらくすると、同じ場所から α線が出る。
+少し待つと、また出る。
+決まったエネルギーと時間の並びが、すでに知られた核につながれば、出発点の番号を逆に数えられる。
+
+@label fig-chain
+@math
+```tikz width=106mm caption="オガネソン 294 の崩壊の鎖。三度 α 線を出し、最後は二つに割れる。時間は半減期（NUBASE2020）" alt="右上から左下へ四つの升目が斜めに並ぶ。オガネソン二九四、リバモリウム二九〇、フレロビウム二八六、コペルニシウム二八二。最後に割れる印。"
+\filldraw[fill=ai-pale,draw=ai] (9.60,5.20) rectangle (11.90,6.45);
+\node at (10.75,6.05) {Og 294};
+\node at (10.75,5.58) {0.7 ミリ秒};
+\draw[ai,very thick,->] (9.55,5.50) -- (8.85,4.95);
+\node[anchor=west] at (9.50,4.80) {α、11.9 MeV};
+\filldraw[fill=ai-pale,draw=ai] (6.50,3.65) rectangle (8.80,4.90);
+\node at (7.65,4.50) {Lv 290};
+\node at (7.65,4.03) {9 ミリ秒};
+\draw[ai,very thick,->] (6.45,3.95) -- (5.75,3.40);
+\node[anchor=west] at (6.40,3.25) {α、11.0 MeV};
+\filldraw[fill=ai-pale,draw=ai] (3.40,2.10) rectangle (5.70,3.35);
+\node at (4.55,2.95) {Fl 286};
+\node at (4.55,2.48) {0.13 秒};
+\draw[ai,very thick,->] (3.35,2.40) -- (2.65,1.85);
+\node[anchor=west] at (3.30,1.70) {α、10.4 MeV};
+\filldraw[fill=ink-light,draw=ai] (0.30,0.55) rectangle (2.60,1.80);
+\node at (1.45,1.40) {Cn 282};
+\node at (1.45,0.93) {1.1 ミリ秒};
+\draw[thick,->] (1.2,0.45) -- (0.7,-0.35);
+\draw[thick,->] (1.6,0.45) -- (2.1,-0.35);
+\filldraw[fill=ink-light,draw=ink] (0.5,-0.75) circle (0.32);
+\filldraw[fill=ink-light,draw=ink] (2.3,-0.75) circle (0.36);
+\node[anchor=west] at (3.0,-0.75) {二つに割れる};
+```
+
+最初の核が生まれてから最後に割れるまで、一秒もかからない。
+この一秒足らずを何年も待つ。
+113 番の三つめでは、α崩壊が六回続いて、よく知られた核にきれいにつながった。
+名前を付ける権利は、それで決まった。
+
+## 一個の原子の化学
+
+電子のことを、しばらく忘れていた。
+核が一秒もてば、電子はとっくに席に着いている。
+一個しかない原子にも、化学がある。
+
+[index reading=そうたいろんこうか: 相対論効果]番号が大きくなると、内側の電子はひどく速く動く。
+金の 1s の電子は、光の速さの六割ほどになる。
+光の速さに近づくと、電子は重くなったように振る舞い、雲が縮む。
+内側の s の雲が縮むと、核の電気がよけいに隠され、外側の d の雲はかえって広がる。
+[strong: 相対論効果]と呼ばれる。
+
+教科書の隅の話ではない。
+金が黄色いのは、この効果で d と s の段の間隔が狭まり、青い光を吸うからである。
+計算の上で相対論を切ると、金は銀のような色になる[cite pyykko2012]。
+水銀が室温で液体なのも、計算によれば、同じ効果で融ける温度が百度ほど下がったおかげである[cite calvo2013]。
+車の鉛蓄電池が出す 2 V あまりのうち、1.7 V から 1.8 V は相対論のぶんだという計算もある[cite pyykko2012]。
+
+もっと重い元素では、周期表の縦の並びから予想される性質が崩れるかもしれない。
+それを一個ずつ確かめる。
+
+@label fig-column
+@math
+```tikz width=104mm caption="一個の原子で性質を調べる装置の考えかた。気体に乗せて、だんだん冷たくなる管を通す。よく付く原子は手前で止まり、付きにくい原子は奥まで行く" alt="左が熱く右が冷たい横長の管。手前に多くの点、中ほどに少し、奥にいくつか。"
+\filldraw[fill=ai-pale,draw=ai] (0,0) rectangle (12,1.8);
+\fill[ai] (1.69,0.44) circle (0.075);
+\fill[ai] (1.71,0.44) circle (0.075);
+\fill[ai] (3.06,0.44) circle (0.075);
+\fill[ai] (2.52,1.68) circle (0.075);
+\fill[ai] (2.91,1.36) circle (0.075);
+\fill[ai] (2.84,1.68) circle (0.075);
+\fill[ai] (2.82,1.52) circle (0.075);
+\fill[ai] (2.43,1.68) circle (0.075);
+\fill[ai] (2.94,1.68) circle (0.075);
+\fill[ai] (3.04,0.12) circle (0.075);
+\fill[ai] (2.51,0.12) circle (0.075);
+\fill[ai] (2.80,1.68) circle (0.075);
+\fill[ai] (1.52,1.36) circle (0.075);
+\fill[ai] (2.18,1.52) circle (0.075);
+\fill[ai] (2.23,1.68) circle (0.075);
+\fill[ai] (2.94,1.52) circle (0.075);
+\fill[ai] (2.14,1.36) circle (0.075);
+\fill[ai] (3.17,0.12) circle (0.075);
+\fill[ai] (1.99,1.52) circle (0.075);
+\fill[ai] (3.43,1.52) circle (0.075);
+\fill[ai] (2.34,0.12) circle (0.075);
+\fill[ai] (2.20,0.28) circle (0.075);
+\fill[ai] (2.46,0.28) circle (0.075);
+\fill[ai] (2.31,1.68) circle (0.075);
+\fill[ai] (1.50,0.12) circle (0.075);
+\fill[ai] (2.67,1.68) circle (0.075);
+\fill[ai] (3.69,1.52) circle (0.075);
+\fill[ai] (1.79,0.28) circle (0.075);
+\fill[ai] (2.45,0.28) circle (0.075);
+\fill[ai] (2.12,0.12) circle (0.075);
+\fill[ai] (0.88,1.36) circle (0.075);
+\fill[ai] (3.08,0.12) circle (0.075);
+\fill[ai] (1.67,0.28) circle (0.075);
+\fill[ai] (3.55,0.28) circle (0.075);
+\fill[ai] (2.51,1.36) circle (0.075);
+\fill[ai] (2.62,1.52) circle (0.075);
+\fill[ai] (2.50,0.44) circle (0.075);
+\fill[ai] (2.56,0.12) circle (0.075);
+\fill[ai] (2.46,0.28) circle (0.075);
+\fill[ai] (3.20,0.12) circle (0.075);
+\fill[ai] (3.65,1.52) circle (0.075);
+\fill[ai] (2.86,1.68) circle (0.075);
+\fill[ai] (3.06,0.44) circle (0.075);
+\fill[ai] (3.11,0.28) circle (0.075);
+\fill[ai] (2.90,1.52) circle (0.075);
+\fill[ai] (2.80,1.52) circle (0.075);
+\fill[ai] (7.26,1.36) circle (0.075);
+\fill[ai] (5.94,1.52) circle (0.075);
+\fill[ai] (6.17,1.52) circle (0.075);
+\fill[ai] (5.83,1.68) circle (0.075);
+\fill[ai] (7.39,0.12) circle (0.075);
+\fill[ai] (7.25,0.28) circle (0.075);
+\fill[ai] (6.70,1.36) circle (0.075);
+\fill[ai] (6.07,0.44) circle (0.075);
+\fill[ai] (5.61,0.44) circle (0.075);
+\fill[ai] (7.34,0.12) circle (0.075);
+\fill[ai] (6.44,0.28) circle (0.075);
+\fill[ai] (5.74,0.28) circle (0.075);
+\fill[ai] (6.53,1.52) circle (0.075);
+\fill[ai] (5.34,0.44) circle (0.075);
+\fill[ai] (6.87,0.28) circle (0.075);
+\fill[ai] (5.76,0.28) circle (0.075);
+\fill[ai] (6.20,0.28) circle (0.075);
+\fill[ai] (7.20,1.36) circle (0.075);
+\fill[ai] (5.47,1.68) circle (0.075);
+\fill[ai] (7.76,0.44) circle (0.075);
+\fill[ai] (5.77,1.68) circle (0.075);
+\fill[ai] (6.61,0.12) circle (0.075);
+\fill[ai] (6.61,0.28) circle (0.075);
+\fill[ai] (7.03,0.44) circle (0.075);
+\fill[ai] (6.05,0.44) circle (0.075);
+\fill[ai] (5.76,0.28) circle (0.075);
+\fill[ai] (9.91,0.28) circle (0.075);
+\fill[ai] (11.04,0.12) circle (0.075);
+\fill[ai] (10.51,0.12) circle (0.075);
+\fill[ai] (11.08,1.36) circle (0.075);
+\fill[ai] (10.67,0.12) circle (0.075);
+\fill[ai] (11.21,1.68) circle (0.075);
+\fill[ai] (11.61,1.36) circle (0.075);
+\fill[ai] (11.38,1.52) circle (0.075);
+\fill[ai] (9.59,1.68) circle (0.075);
+\fill[ai] (11.03,1.52) circle (0.075);
+\fill[ai] (10.91,1.52) circle (0.075);
+\fill[ai] (10.20,0.44) circle (0.075);
+\draw[very thick,->] (-1.2,0.9) -- (-0.1,0.9);
+\draw[thick,->] (4.0,0.9) -- (5.2,0.9);
+\draw[thick,->] (7.9,0.9) -- (9.1,0.9);
+\node at (-0.7,1.35) {気体};
+\node at (1.0,-0.45) {熱い};
+\node at (11.0,-0.45) {冷たい};
+\node at (2.4,2.25) {よく付く原子};
+\node at (10.2,2.25) {付きにくい原子};
+```
+
+112 番のコペルニシウムと 114 番のフレロビウムは、金にも弱くしか付かず、金属らしさが薄い。
+フレロビウムの上は、鉛である。
+鉛の下にいるはずの元素が、ラドンよりは付くが水銀よりは付かない、とても気化しやすいものだった[cite yakushev2022]。
+113 番と 115 番も、真上のタリウムやビスマスより付きかたが弱い[cite yakushev2024]。
+
+2026 年 10 月には、106 番のシーボーギウムが作る分子で、結合の強さが初めて測られた。
+一酸化炭素を六つ付けた分子から、一つめを外すのに [math: 188 \pm 9] kJ mol⁻¹ かかる。
+クロム、モリブデン、タングステンと下へ行くほど強くなっていた結合が、シーボーギウムでは、タングステンより 4 kJ mol⁻¹ だけ弱くなった[cite yakushev2026]。
+75 個の原子のうち、分子になって数えられたのは三個だという。
+
+腕の本数と、仲間どうしの類似。
+この本の前半で頼りにした周期表の縦の並びが、端のほうでゆるみ始めている。
+
+## 表に終わりはあるか
+
+[index reading=しゅうきひょうのおわり: 周期表の終わり]電子の側に、終わりはあるのだろうか。
+
+点のように小さな核を考えると、陽子が 137 を超えたところで、1s の電子の方程式が解を失う。
+実際の核には大きさがあるので、この限界は 170 番あまりまで延びる。
+そこを過ぎても原子が無くなるわけではなく、何が起こるかは、まだ議論がある[cite smits2024]。
+
+どちらにしても、いま困っているのは電子ではない。
+120 番の手前で、核のほうが先にもたなくなっている。
+
+元素と呼ぶには、どれだけもてばよいのか。
+国際的な目安は、[math: 10^{-14}] 秒である。
+核のまわりに電子の雲が落ち着くのに、そのくらいかかる。
+それより短い命では、化学が始まる前に終わってしまう。
+
+@style column-title
+名前の付けかた
+
+@style column
+:::
+新しい元素の名は、見つけたと認められた人たちが提案し、国際純正応用化学連合（IUPAC）が決める。
+神話、鉱物、地名、性質、科学者のどれかにちなむ約束がある。
+
+113 番の名の候補は、日本の国名から採られた。
+2016 年に、ニホニウムと決まった。
+同じ日に、115 番はモスクワ州にちなむモスコビウム、117 番はテネシー州にちなむテネシン、118 番は物理学者 Oganessian にちなむオガネソンとなった。
+語尾にも決まりがあり、17 族は -ine、18 族は -on で終える。
+
+生きているあいだに元素の名になった人は、106 番の Seaborg と、118 番の Oganessian の二人だけである。
+:::
+
+@page-break
+
+## 安定の台帳
+
+@label tbl-ledger-19
+@caption 安定の台帳（第 19 章）
+@column-widths 6zw 10zw 8zw 7zw 7zw
+| もの | 比べる相手 | こわれる道 | 道をふさぐもの | もつ時間 |
+|---|---|---|---|---|
+| テクネチウム 98 | 両隣の元素の核より高い | β崩壊 | 変わりにくい形 | 420 万年 |
+| フェルミウム 258 | 割れたものよりずっと高い | 自発核分裂 | 薄い山 | 0.4 ミリ秒 |
+| オガネソン 294 | 割れたものよりずっと高い | α崩壊 | 殻の隙間だけ | 0.7 ミリ秒 |
+| 118 番の電子の雲 | 核から離れた電子より低い | 核の道連れになる | 電子の側には無い | 核のもつ時間 |
+
+最後の行は、これまでに無かった形をしている。
+電子の側では谷底にいるのに、足もとの核が先に消える。
+
+## 問い
+
+@style exercise
+問 19.1　テクネチウムと同じ理由で、61 番のプロメチウムに安定な同位体が無いことを、両隣の元素を調べて説明せよ。
+
+@style exercise
+問 19.2　カルシウム 48 をキュリウム 248 に当て、中性子を三つ捨てた。できた核の番号と質量数を求めよ。
+
+@style exercise
+問 19.3　0.5 ピコバーンの反応で三個できた実験を、断面積が十分の一の反応で繰り返す。同じ個数を得るには、同じ装置で何倍の時間が要るか。最初の実験に一か月かかったとしたら、どうなるか。

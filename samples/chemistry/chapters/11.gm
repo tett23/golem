@@ -1,0 +1,566 @@
+@import functions/art.emet * as art
+
+@master opener
+@label ch-forces
+# 分子どうしの弱い力
+
+@nonumber
+@art.opener 11
+
+@style lead
+分子の中の結合にくらべれば、分子のあいだの力は百分の一ほどしかない。
+その弱い力が無ければ、水は流れず、ヤモリは落ち、たんぱく質は形を持てない。
+
+@page-break
+@master body
+
+## 沸く温度が語ること
+
+水を沸かしても、水は水のままである。
+湯気の中の分子も、H₂O のまま一つひとつ飛んでいる。
+沸騰で切れているのは、分子の中の O–H ではなく、分子と分子のあいだの引き合いである。
+だから、沸く温度を見れば、分子どうしがどれだけ引き合っているかの見当がつく。
+
+@label fig-hydrides
+@math
+```tikz width=102mm caption="水素との化合物の沸点。14 族（破線）は下の段へ行くほど上がる。16 族（実線）では、水だけが大きく外れる" alt="横軸が周期、縦軸が沸点。破線はメタンのマイナス百六十二度からスズの化合物のマイナス五十二度まで上がる。実線は水の百度から硫化水素のマイナス六十度へ落ち、また上がっていく。"
+\draw[->] (0,-4.6) -- (0,3.4) node[above] {沸点（℃）};
+\draw[->] (0,-4.6) -- (12,-4.6) node[below left] {周期};
+\draw[ink-light] (0,0) -- (11.4,0);
+\foreach \y/\l in {-4/-160,-2/-80,0/0,2/80} { \draw (0,\y) -- (-0.1,\y); }
+\node[anchor=east] at (-0.15,-4) {$-160$};
+\node[anchor=east] at (-0.15,-2) {$-80$};
+\node[anchor=east] at (-0.15,0) {$0$};
+\node[anchor=east] at (-0.15,2) {$80$};
+\foreach \x/\l in {1.5/2,4.5/3,7.5/4,10.5/5} { \draw (\x,-4.6) -- (\x,-4.7); \node[below] at (\x,-4.7) {\l}; }
+\draw[thick,dashed] (1.5,-4.04) -- (4.5,-2.8) -- (7.5,-2.2) -- (10.5,-1.3);
+\draw[ai,very thick] (1.5,2.5) -- (4.5,-1.51) -- (7.5,-1.03) -- (10.5,-0.05);
+\foreach \x/\y in {1.5/-4.04,4.5/-2.8,7.5/-2.2,10.5/-1.3} { \filldraw[fill=paper,draw=ink] (\x,\y) circle (0.11); }
+\foreach \x/\y in {1.5/2.5,4.5/-1.51,7.5/-1.03,10.5/-0.05} { \fill[ai] (\x,\y) circle (0.11); }
+\node[anchor=west] at (1.7,2.6) {$\text{H}_2\text{O}$};
+\node[above] at (4.7,-1.45) {$\text{H}_2\text{S}$};
+\node[above] at (7.5,-0.95) {$\text{H}_2\text{Se}$};
+\node[above] at (10.5,0.05) {$\text{H}_2\text{Te}$};
+\node[anchor=west] at (1.7,-4.1) {$\text{CH}_4$};
+\node[below] at (4.6,-2.9) {$\text{SiH}_4$};
+\node[below] at (7.6,-2.3) {$\text{GeH}_4$};
+\node[below] at (10.6,-1.4) {$\text{SnH}_4$};
+```
+
+H₂S から H₂Te までの線を左へ延ばすと、水はおよそ −80 ℃ で沸くはずになる。
+実際には 100 ℃ で沸く。
+180 度の差は、水の分子だけが持っている何かによる。
+その前に、右上がりのほうの傾きから始めよう。
+電気の片寄りを持たないメタンやアルゴンが、そもそもなぜ液体になれるのだろうか。
+
+## 揺れが揺れを誘う
+
+アルゴンの原子は、丸くて、電気を帯びず、片寄りもない。
+引き合う理由が見当たらないのに、−186 ℃ まで冷やすと液体になる。
+
+片寄りが無いのは、平均すれば、という話である。
+電子の雲には、測るたびに位置がばらつくという性質があった。
+ある原子の電子がたまたま左に寄っていれば、右側はわずかに正になる。
+隣の原子の電子は、それに引かれて左へ寄る。
+片寄りどうしの向きがそろい、二つのあいだに引力が残る。
+
+@label fig-dispersion
+@math
+```tikz width=96mm caption="分散力の考えかた。上は平均した姿で、片寄りは無い。下では、二つの雲の片寄りがそろって起き、引力になる" alt="上の段に、中心に核がある丸い雲が二つ。下の段に、核より左へ寄った雲が二つ並び、左右にマイナスとプラスの印がある。"
+\foreach \x in {2.5,7.5} { \filldraw[fill=ai-pale,draw=ai] (\x,3.4) circle (1.1); \fill (\x,3.4) circle (0.1); }
+\foreach \x in {2.5,7.5} { \filldraw[fill=ai-pale,draw=ai] (\x-0.12,0) ellipse (1.35 and 1.05); \fill (\x+0.25,0) circle (0.1); \node at (\x-1.05,0) {$-$}; \node at (\x+0.85,0) {$+$}; }
+\draw[thick,->] (3.95,0) -- (4.55,0);
+\draw[thick,<-] (5.25,0) -- (5.85,0);
+\node[anchor=west] at (9.4,3.4) {平均した姿};
+\node[anchor=west] at (9.4,0) {そろった揺れ};
+```
+
+[index reading=ぶんさんりょく: 分散力]この引力を[strong: 分散力]と呼ぶ。
+[index reading=ふぁんでるわーるすりょく: ファンデルワールス力]分子どうしの弱い引力をまとめて[strong: ファンデルワールス力]と呼ぶこともあり、分散力はその中でどの分子にも働く部分である。
+
+「ある瞬間に左に寄っていれば」という言いかたは、電子がどこかを走っている絵に戻ってしまっている。
+正確には、離れた原子を別々に描いた波より、二つの揺れがそろった波のほうが、全体のエネルギーがわずかに低い、と言うべきものである。
+絵は不正確でも、強さの見当は正しくつけられる。
+雲が大きく、柔らかく形を変えられるほど、分散力は強い。
+
+[index reading=ぶんきょくりつ: 分極率]雲の柔らかさは[strong: 分極率]という量で測る。
+
+@label tbl-noble
+@caption 貴ガスの雲の柔らかさと沸点
+| 元素 | 分極率（10⁻³⁰ m³） | 沸点（K） |
+|---|---:|---:|
+| ヘリウム | 0.21 | 4.2 |
+| ネオン | 0.38 | 27.1 |
+| アルゴン | 1.66 | 87.3 |
+| クリプトン | 2.50 | 119.8 |
+| キセノン | 4.01 | 165.0 |
+
+二つの列は、そろって大きくなる。
+アルゴンの原子二つが作る谷は、深さが 1.2 kJ mol⁻¹、底の間隔が 376 pm である。
+水素分子の谷の四百分の一の深さしかなく、室温の揺れの半分にも届かない。
+一組だけなら、室温ではすぐに離れる。
+
+## 弱い力を五十万本束ねる
+
+分散力は弱いが、足し算ができる。
+触れ合う面が広ければ、いくらでも積み上がる。
+
+ヤモリの片足には、およそ 50 万本の毛が生えている。
+毛の先はさらに数百に分かれ、一つひとつが 0.2 から 0.5 マイクロメートルのへらになっている[cite autumn2000]。
+ここまで細かいと、でこぼこの壁にも面で触れられる。
+水をはじく面にも水になじむ面にも同じように付くので、付く力の主役は、水の表面張力や化学反応ではなく、ファンデルワールス力だと結論されている[cite autumn2002]。
+
+接着の相手を選ばない代わりに、分散力は距離にとても敏感である。
+[math: r] だけ離れた二つの分子のあいだで、引力の谷は [math: 1/r^6] で浅くなる。
+距離が二倍になれば六十四分の一になる。
+磨いた金属の板を二枚重ねても貼り付かないのは、触れているように見えて、山の頂どうしが数えるほどしか接していないからである。
+
+ものが付くとは、どういうことか。
+答えのかなりの部分は、どれだけ近くに、どれだけ広く寄り添えるかにある。
+この見かたは、フライパンの章でそのまま使う。
+
+## 水素をはさんだ引力
+
+水が外れていた理由に戻る。
+O–H の結合では、電子が酸素のほうへ寄っている。
+水素には、内側に電子が残っていない。
+電子を寄せられた水素は、ほとんど裸の陽子に近く、ほかの分子の非共有電子対がすぐそばまで近づける。
+
+[index reading=すいそけつごう: 水素結合]酸素、窒素、ふっ素に付いた水素が、別の分子の非共有電子対と引き合うことを、[strong: 水素結合]と呼ぶ。
+水の分子二つの組を引き離すには、13.2 kJ mol⁻¹ が要る[cite rochercasterline2011]。
+氷の中では、まわりの分子が互いを強め合い、一本あたり 20 kJ mol⁻¹ を少し超える。
+アルゴンの十倍以上で、O–H 結合の二十分の一ほどである。
+
+@label fig-ice
+@math
+```tikz width=78mm caption="氷の中の水分子の並び（平面に開いた模式図）。どの酸素も、二本の短い結合と二本の水素結合（破線）を持ち、大きな隙間ができる" alt="六角形の角に酸素が並び、辺の上に水素が乗っている。辺の片側は実線の短い結合、もう片側は破線の水素結合。六角形の中は空いている。"
+\draw[very thick] (-1.30,-0.75) -- (-1.30,-0.21);
+\draw[ai,dashed,thick] (-1.30,-0.21) -- (-1.30,0.75);
+\filldraw[fill=paper,draw=ink] (-1.30,-0.21) circle (0.15);
+\draw[very thick] (-0.00,-1.50) -- (-0.47,-1.23);
+\draw[ai,dashed,thick] (-0.47,-1.23) -- (-1.30,-0.75);
+\filldraw[fill=paper,draw=ink] (-0.47,-1.23) circle (0.15);
+\draw[very thick] (-1.30,0.75) -- (-0.83,1.02);
+\draw[ai,dashed,thick] (-0.83,1.02) -- (0.00,1.50);
+\filldraw[fill=paper,draw=ink] (-0.83,1.02) circle (0.15);
+\draw[very thick] (1.30,-0.75) -- (0.83,-1.02);
+\draw[ai,dashed,thick] (0.83,-1.02) -- (-0.00,-1.50);
+\filldraw[fill=paper,draw=ink] (0.83,-1.02) circle (0.15);
+\draw[very thick] (0.00,1.50) -- (0.00,2.04);
+\draw[ai,dashed,thick] (0.00,2.04) -- (0.00,3.00);
+\filldraw[fill=paper,draw=ink] (0.00,2.04) circle (0.15);
+\draw[very thick] (1.30,0.75) -- (0.83,1.02);
+\draw[ai,dashed,thick] (0.83,1.02) -- (0.00,1.50);
+\filldraw[fill=paper,draw=ink] (0.83,1.02) circle (0.15);
+\draw[very thick] (0.00,1.50) -- (0.47,1.23);
+\draw[ai,dashed,thick] (0.47,1.23) -- (1.30,0.75);
+\filldraw[fill=paper,draw=ink] (0.47,1.23) circle (0.15);
+\draw[very thick] (0.00,3.00) -- (0.47,3.27);
+\draw[ai,dashed,thick] (0.47,3.27) -- (1.30,3.75);
+\filldraw[fill=paper,draw=ink] (0.47,3.27) circle (0.15);
+\draw[very thick] (1.30,-0.75) -- (1.30,-0.21);
+\draw[ai,dashed,thick] (1.30,-0.21) -- (1.30,0.75);
+\filldraw[fill=paper,draw=ink] (1.30,-0.21) circle (0.15);
+\draw[very thick] (2.60,-1.50) -- (2.13,-1.23);
+\draw[ai,dashed,thick] (2.13,-1.23) -- (1.30,-0.75);
+\filldraw[fill=paper,draw=ink] (2.13,-1.23) circle (0.15);
+\draw[very thick] (2.60,1.50) -- (2.13,1.23);
+\draw[ai,dashed,thick] (2.13,1.23) -- (1.30,0.75);
+\filldraw[fill=paper,draw=ink] (2.13,1.23) circle (0.15);
+\draw[very thick] (2.60,1.50) -- (2.13,1.23);
+\draw[ai,dashed,thick] (2.13,1.23) -- (1.30,0.75);
+\filldraw[fill=paper,draw=ink] (2.13,1.23) circle (0.15);
+\draw[very thick] (1.30,3.75) -- (1.77,3.48);
+\draw[ai,dashed,thick] (1.77,3.48) -- (2.60,3.00);
+\filldraw[fill=paper,draw=ink] (1.77,3.48) circle (0.15);
+\draw[very thick] (3.90,-0.75) -- (3.43,-1.02);
+\draw[ai,dashed,thick] (3.43,-1.02) -- (2.60,-1.50);
+\filldraw[fill=paper,draw=ink] (3.43,-1.02) circle (0.15);
+\draw[very thick] (2.60,3.00) -- (2.60,2.46);
+\draw[ai,dashed,thick] (2.60,2.46) -- (2.60,1.50);
+\filldraw[fill=paper,draw=ink] (2.60,2.46) circle (0.15);
+\draw[very thick] (3.90,0.75) -- (3.43,1.02);
+\draw[ai,dashed,thick] (3.43,1.02) -- (2.60,1.50);
+\filldraw[fill=paper,draw=ink] (3.43,1.02) circle (0.15);
+\draw[very thick] (2.60,1.50) -- (3.07,1.23);
+\draw[ai,dashed,thick] (3.07,1.23) -- (3.90,0.75);
+\filldraw[fill=paper,draw=ink] (3.07,1.23) circle (0.15);
+\draw[very thick] (3.90,3.75) -- (3.43,3.48);
+\draw[ai,dashed,thick] (3.43,3.48) -- (2.60,3.00);
+\filldraw[fill=paper,draw=ink] (3.43,3.48) circle (0.15);
+\draw[very thick] (3.90,-0.75) -- (3.90,-0.21);
+\draw[ai,dashed,thick] (3.90,-0.21) -- (3.90,0.75);
+\filldraw[fill=paper,draw=ink] (3.90,-0.21) circle (0.15);
+\draw[very thick] (5.20,-1.50) -- (4.73,-1.23);
+\draw[ai,dashed,thick] (4.73,-1.23) -- (3.90,-0.75);
+\filldraw[fill=paper,draw=ink] (4.73,-1.23) circle (0.15);
+\draw[very thick] (5.20,1.50) -- (4.73,1.23);
+\draw[ai,dashed,thick] (4.73,1.23) -- (3.90,0.75);
+\filldraw[fill=paper,draw=ink] (4.73,1.23) circle (0.15);
+\draw[very thick] (5.20,1.50) -- (4.73,1.23);
+\draw[ai,dashed,thick] (4.73,1.23) -- (3.90,0.75);
+\filldraw[fill=paper,draw=ink] (4.73,1.23) circle (0.15);
+\draw[very thick] (5.20,3.00) -- (4.73,3.27);
+\draw[ai,dashed,thick] (4.73,3.27) -- (3.90,3.75);
+\filldraw[fill=paper,draw=ink] (4.73,3.27) circle (0.15);
+\draw[very thick] (6.50,-0.75) -- (6.03,-1.02);
+\draw[ai,dashed,thick] (6.03,-1.02) -- (5.20,-1.50);
+\filldraw[fill=paper,draw=ink] (6.03,-1.02) circle (0.15);
+\draw[very thick] (5.20,1.50) -- (5.20,2.04);
+\draw[ai,dashed,thick] (5.20,2.04) -- (5.20,3.00);
+\filldraw[fill=paper,draw=ink] (5.20,2.04) circle (0.15);
+\draw[very thick] (6.50,0.75) -- (6.03,1.02);
+\draw[ai,dashed,thick] (6.03,1.02) -- (5.20,1.50);
+\filldraw[fill=paper,draw=ink] (6.03,1.02) circle (0.15);
+\draw[very thick] (5.20,1.50) -- (5.66,1.23);
+\draw[ai,dashed,thick] (5.66,1.23) -- (6.50,0.75);
+\filldraw[fill=paper,draw=ink] (5.66,1.23) circle (0.15);
+\draw[very thick] (6.50,3.75) -- (6.03,3.48);
+\draw[ai,dashed,thick] (6.03,3.48) -- (5.20,3.00);
+\filldraw[fill=paper,draw=ink] (6.03,3.48) circle (0.15);
+\draw[very thick] (6.50,-0.75) -- (6.50,-0.21);
+\draw[ai,dashed,thick] (6.50,-0.21) -- (6.50,0.75);
+\filldraw[fill=paper,draw=ink] (6.50,-0.21) circle (0.15);
+\draw[very thick] (7.79,1.50) -- (7.33,1.23);
+\draw[ai,dashed,thick] (7.33,1.23) -- (6.50,0.75);
+\filldraw[fill=paper,draw=ink] (7.33,1.23) circle (0.15);
+\draw[very thick] (7.79,3.00) -- (7.33,3.27);
+\draw[ai,dashed,thick] (7.33,3.27) -- (6.50,3.75);
+\filldraw[fill=paper,draw=ink] (7.33,3.27) circle (0.15);
+\draw[very thick] (7.79,1.50) -- (7.79,2.04);
+\draw[ai,dashed,thick] (7.79,2.04) -- (7.79,3.00);
+\filldraw[fill=paper,draw=ink] (7.79,2.04) circle (0.15);
+\filldraw[fill=ai-light,draw=ink] (1.30,0.75) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (0.00,1.50) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (-1.30,0.75) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (-1.30,-0.75) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (-0.00,-1.50) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (1.30,-0.75) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (2.60,3.00) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (1.30,3.75) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (0.00,3.00) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (0.00,1.50) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (2.60,1.50) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (3.90,0.75) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (2.60,1.50) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (2.60,-1.50) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (3.90,-0.75) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (5.20,3.00) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (3.90,3.75) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (5.20,1.50) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (6.50,0.75) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (5.20,1.50) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (5.20,-1.50) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (6.50,-0.75) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (7.79,3.00) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (6.50,3.75) circle (0.27);
+\filldraw[fill=ai-light,draw=ink] (7.79,1.50) circle (0.27);
+```
+
+水分子は、水素を二つ、非共有電子対を二つ持つ。
+差し出す側の手と受け取る側の手が二つずつあり、四方の隣と組める。
+氷では全員が四本の水素結合を持ち、第[ref-number ch-crystal]章のダイヤモンドと同じ四面体のつながりになる。
+四方としか組まないので、詰まりかたは悪い。
+球を詰めれば十二の隣と接するのに、氷では四つしかない。
+
+融けると、骨組みの一部が崩れ、隙間に分子が入り込む。
+だから、水は氷より重い。
+ほとんどの物質では固体が液体に沈むのに、氷は水に浮く。
+湖が底からではなく表面から凍り、魚が冬を越せるのは、水素結合が手の数だけ隙間を空けておくからである。
+
+@label tbl-forces
+@caption 引き離すのに要るエネルギーの見くらべ
+| 組 | kJ mol⁻¹ | 室温の揺れとの比 |
+|---|---:|---:|
+| ヘリウムの原子どうし | 0.00001 | ほぼ 0 |
+| アルゴンの原子どうし（谷の深さ） | 1.2 | 0.5 |
+| 水の分子どうし | 13.2 | 5 |
+| 気体の Na⁺ と水分子 | 約 100 | 40 |
+| 水分子の O–H 結合 | 497 | 200 |
+
+水素結合の一本は、室温の揺れの五倍しかない。
+切れてはまたつながり、相手は一兆分の一秒ほどで替わっていく。
+一本一本がすぐに切れるのに、水は全体としては決してばらばらにならない。
+弱い手でも、いつも誰かとつないでいれば、離れない。
+
+## 油が水を嫌うのではない
+
+油と水が分かれるのを見ると、互いに嫌い合っているように見える。
+油の分子を水の中に入れたときの熱を測ると、意外なことがわかる。
+室温では、熱はほとんど出入りしない。
+油と水の分子は、分散力でふつうに引き合っている。
+
+嫌がっているのは、分子ではない。
+油の分子は水素結合の手を持たないので、まわりを囲んだ水の分子は、油のほうへ手を伸ばしても空振りになる。
+手を余らせないよう、水どうしで組もうとすると、向きの自由が狭まる。
+油が一粒入るたびに、まわりの水が窮屈な並びを強いられる。
+
+@label fig-hydrophobic
+@math
+```tikz width=104mm caption="疎水効果。油の粒（藍）が別々にいると、窮屈な水（灰色）が多い。集まると、触れる面が減って、多くの水が自由になる" alt="左に、離れた二つの大きな丸と、それぞれを囲む小さな丸の輪。右に、くっついた二つの大きな丸と、全体を囲む一つの輪、外側に散らばる白い小さな丸。"
+\filldraw[fill=ai-mid,draw=ink] (1.30,2.60) circle (0.8);
+\filldraw[fill=ink-light,draw=ink] (2.35,2.60) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (2.27,3.00) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (2.04,3.34) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (1.70,3.57) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (1.30,3.65) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (0.90,3.57) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (0.56,3.34) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (0.33,3.00) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (0.25,2.60) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (0.33,2.20) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (0.56,1.86) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (0.90,1.63) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (1.30,1.55) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (1.70,1.63) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (2.04,1.86) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (2.27,2.20) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (3.90,0.90) circle (0.8);
+\filldraw[fill=ink-light,draw=ink] (4.95,0.90) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (4.87,1.30) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (4.64,1.64) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (4.30,1.87) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (3.90,1.95) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (3.50,1.87) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (3.16,1.64) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (2.93,1.30) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (2.85,0.90) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (2.93,0.50) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (3.16,0.16) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (3.50,-0.07) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (3.90,-0.15) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (4.30,-0.07) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (4.64,0.16) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (4.87,0.50) circle (0.17);
+\filldraw[fill=ai-mid,draw=ink] (9.20,1.75) circle (0.8);
+\filldraw[fill=ai-mid,draw=ink] (10.75,1.75) circle (0.8);
+\filldraw[fill=ink-light,draw=ink] (9.78,2.62) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (9.40,2.78) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (9.00,2.78) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (8.62,2.62) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (8.33,2.33) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (8.17,1.95) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (8.17,1.55) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (8.33,1.17) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (8.62,0.88) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (9.00,0.72) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (9.40,0.72) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (9.78,0.88) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (11.78,1.95) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (11.62,2.33) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (11.33,2.62) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (10.95,2.78) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (10.55,2.78) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (10.17,2.62) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (10.17,0.88) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (10.55,0.72) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (10.95,0.72) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (11.33,0.88) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (11.62,1.17) circle (0.17);
+\filldraw[fill=ink-light,draw=ink] (11.78,1.55) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.69,3.57) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.56,1.66) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.49,2.40) circle (0.17);
+\filldraw[fill=paper,draw=ink] (12.26,0.25) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.47,0.67) circle (0.17);
+\filldraw[fill=paper,draw=ink] (8.91,3.47) circle (0.17);
+\filldraw[fill=paper,draw=ink] (11.53,0.44) circle (0.17);
+\filldraw[fill=paper,draw=ink] (7.41,3.29) circle (0.17);
+\draw[very thick,->] (5.6,1.75) -- (6.9,1.75);
+```
+
+[index reading=そすいこうか: 疎水効果]油の粒どうしが集まれば、囲む水の数が減る。
+窮屈だった水が解放され、並びかたの数が増える。
+油が集まるのは、油どうしが強く引き合うからというより、水が自由を取り戻すからである。
+これを[strong: 疎水効果]と呼ぶ。
+
+並びかたの数が、ものごとの向きを決める。
+エネルギーの高い低いだけでは説明できないできごとに、ここで出会ってしまった。
+数えかたは次の部で用意する。
+たんぱく質が水の中で丸くなるときに、この効果がもう一度、いちばん大きな役で現れる。
+
+## 片足ずつの分子
+
+[index reading=かいめんかっせいざい: 界面活性剤]石けんの分子は、片方の端が電気を帯び、もう片方が長い油の鎖でできている。
+水になじむ端と、水を窮屈にさせる端を、一つの分子が持っている。
+このような分子を[strong: 界面活性剤]と呼ぶ。
+
+水に入れると、まず水面に並び、鎖を空気の側へ出す。
+並びきれなくなると、水の中で鎖どうしを内側に向けて丸く集まる。
+[index reading=みせる: ミセル]この集まりを[strong: ミセル]と呼ぶ。
+
+@label fig-micelle
+@math
+```tikz width=104mm caption="界面活性剤の集まりかた。左から、水面に並んだもの、ミセル、二重の膜。丸が水になじむ端、線が油の鎖" alt="左に、水面に頭を下にして並ぶ分子。中央に、頭を外側にした丸い集まり。右に、頭を両側に出して鎖を内側に向けた二層の膜。"
+\fill[ink-pale] (0,0) rectangle (3.6,1.7);
+\draw[ai,thick] (0.20,1.82) -- (0.30,1.98) -- (0.20,2.14) -- (0.30,2.29) -- (0.20,2.45) -- (0.30,2.61) -- (0.20,2.77);
+\filldraw[fill=ai-pale,draw=ink] (0.25,1.70) circle (0.15);
+\draw[ai,thick] (0.59,1.82) -- (0.69,1.98) -- (0.59,2.14) -- (0.69,2.29) -- (0.59,2.45) -- (0.69,2.61) -- (0.59,2.77);
+\filldraw[fill=ai-pale,draw=ink] (0.64,1.70) circle (0.15);
+\draw[ai,thick] (0.98,1.82) -- (1.08,1.98) -- (0.98,2.14) -- (1.08,2.29) -- (0.98,2.45) -- (1.08,2.61) -- (0.98,2.77);
+\filldraw[fill=ai-pale,draw=ink] (1.03,1.70) circle (0.15);
+\draw[ai,thick] (1.37,1.82) -- (1.47,1.98) -- (1.37,2.14) -- (1.47,2.29) -- (1.37,2.45) -- (1.47,2.61) -- (1.37,2.77);
+\filldraw[fill=ai-pale,draw=ink] (1.42,1.70) circle (0.15);
+\draw[ai,thick] (1.76,1.82) -- (1.86,1.98) -- (1.76,2.14) -- (1.86,2.29) -- (1.76,2.45) -- (1.86,2.61) -- (1.76,2.77);
+\filldraw[fill=ai-pale,draw=ink] (1.81,1.70) circle (0.15);
+\draw[ai,thick] (2.15,1.82) -- (2.25,1.98) -- (2.15,2.14) -- (2.25,2.29) -- (2.15,2.45) -- (2.25,2.61) -- (2.15,2.77);
+\filldraw[fill=ai-pale,draw=ink] (2.20,1.70) circle (0.15);
+\draw[ai,thick] (2.54,1.82) -- (2.64,1.98) -- (2.54,2.14) -- (2.64,2.29) -- (2.54,2.45) -- (2.64,2.61) -- (2.54,2.77);
+\filldraw[fill=ai-pale,draw=ink] (2.59,1.70) circle (0.15);
+\draw[ai,thick] (2.93,1.82) -- (3.03,1.98) -- (2.93,2.14) -- (3.03,2.29) -- (2.93,2.45) -- (3.03,2.61) -- (2.93,2.77);
+\filldraw[fill=ai-pale,draw=ink] (2.98,1.70) circle (0.15);
+\draw[ai,thick] (3.32,1.82) -- (3.42,1.98) -- (3.32,2.14) -- (3.42,2.29) -- (3.32,2.45) -- (3.42,2.61) -- (3.32,2.77);
+\filldraw[fill=ai-pale,draw=ink] (3.37,1.70) circle (0.15);
+\draw[ai,thick] (7.58,1.45) -- (7.43,1.55) -- (7.28,1.45) -- (7.13,1.55) -- (6.98,1.45) -- (6.83,1.55) -- (6.68,1.45);
+\filldraw[fill=ai-pale,draw=ink] (7.70,1.50) circle (0.15);
+\draw[ai,thick] (7.52,1.89) -- (7.34,1.93) -- (7.24,1.79) -- (7.06,1.83) -- (6.96,1.69) -- (6.78,1.73) -- (6.67,1.58);
+\filldraw[fill=ai-pale,draw=ink] (7.62,1.98) circle (0.15);
+\draw[ai,thick] (7.31,2.28) -- (7.13,2.26) -- (7.08,2.09) -- (6.90,2.07) -- (6.85,1.90) -- (6.67,1.88) -- (6.62,1.71);
+\filldraw[fill=ai-pale,draw=ink] (7.37,2.40) circle (0.15);
+\draw[ai,thick] (6.98,2.58) -- (6.82,2.50) -- (6.83,2.32) -- (6.67,2.24) -- (6.68,2.06) -- (6.52,1.98) -- (6.53,1.80);
+\filldraw[fill=ai-pale,draw=ink] (7.00,2.71) circle (0.15);
+\draw[ai,thick] (6.57,2.75) -- (6.45,2.62) -- (6.52,2.46) -- (6.39,2.33) -- (6.47,2.16) -- (6.34,2.03) -- (6.42,1.87);
+\filldraw[fill=ai-pale,draw=ink] (6.54,2.88) circle (0.15);
+\draw[ai,thick] (6.13,2.77) -- (6.05,2.60) -- (6.18,2.47) -- (6.11,2.31) -- (6.23,2.18) -- (6.16,2.01) -- (6.28,1.88);
+\filldraw[fill=ai-pale,draw=ink] (6.06,2.88) circle (0.15);
+\draw[ai,thick] (5.70,2.63) -- (5.69,2.45) -- (5.85,2.37) -- (5.84,2.19) -- (6.00,2.11) -- (5.99,1.93) -- (6.15,1.85);
+\filldraw[fill=ai-pale,draw=ink] (5.60,2.71) circle (0.15);
+\draw[ai,thick] (5.35,2.36) -- (5.40,2.19) -- (5.58,2.17) -- (5.63,2.00) -- (5.81,1.98) -- (5.86,1.80) -- (6.04,1.78);
+\filldraw[fill=ai-pale,draw=ink] (5.23,2.40) circle (0.15);
+\draw[ai,thick] (5.11,1.98) -- (5.22,1.84) -- (5.40,1.88) -- (5.50,1.74) -- (5.68,1.78) -- (5.78,1.63) -- (5.96,1.68);
+\filldraw[fill=ai-pale,draw=ink] (4.98,1.98) circle (0.15);
+\draw[ai,thick] (5.02,1.55) -- (5.17,1.45) -- (5.32,1.55) -- (5.47,1.45) -- (5.62,1.55) -- (5.77,1.45) -- (5.92,1.55);
+\filldraw[fill=ai-pale,draw=ink] (4.90,1.50) circle (0.15);
+\draw[ai,thick] (5.08,1.11) -- (5.26,1.07) -- (5.36,1.21) -- (5.54,1.17) -- (5.64,1.31) -- (5.82,1.27) -- (5.93,1.42);
+\filldraw[fill=ai-pale,draw=ink] (4.98,1.02) circle (0.15);
+\draw[ai,thick] (5.29,0.72) -- (5.47,0.74) -- (5.52,0.91) -- (5.70,0.93) -- (5.75,1.10) -- (5.93,1.12) -- (5.98,1.29);
+\filldraw[fill=ai-pale,draw=ink] (5.23,0.60) circle (0.15);
+\draw[ai,thick] (5.62,0.42) -- (5.78,0.50) -- (5.77,0.68) -- (5.93,0.76) -- (5.92,0.94) -- (6.08,1.02) -- (6.07,1.20);
+\filldraw[fill=ai-pale,draw=ink] (5.60,0.29) circle (0.15);
+\draw[ai,thick] (6.03,0.25) -- (6.15,0.38) -- (6.08,0.54) -- (6.21,0.67) -- (6.13,0.84) -- (6.26,0.97) -- (6.18,1.13);
+\filldraw[fill=ai-pale,draw=ink] (6.06,0.12) circle (0.15);
+\draw[ai,thick] (6.47,0.23) -- (6.55,0.40) -- (6.42,0.53) -- (6.49,0.69) -- (6.37,0.82) -- (6.44,0.99) -- (6.32,1.12);
+\filldraw[fill=ai-pale,draw=ink] (6.54,0.12) circle (0.15);
+\draw[ai,thick] (6.90,0.37) -- (6.91,0.55) -- (6.75,0.63) -- (6.76,0.81) -- (6.60,0.89) -- (6.61,1.07) -- (6.45,1.15);
+\filldraw[fill=ai-pale,draw=ink] (7.00,0.29) circle (0.15);
+\draw[ai,thick] (7.25,0.64) -- (7.20,0.81) -- (7.02,0.83) -- (6.97,1.00) -- (6.79,1.02) -- (6.74,1.20) -- (6.56,1.22);
+\filldraw[fill=ai-pale,draw=ink] (7.37,0.60) circle (0.15);
+\draw[ai,thick] (7.49,1.02) -- (7.38,1.16) -- (7.20,1.12) -- (7.10,1.26) -- (6.92,1.22) -- (6.82,1.37) -- (6.64,1.32);
+\filldraw[fill=ai-pale,draw=ink] (7.62,1.02) circle (0.15);
+\draw[ai,thick] (9.45,2.53) -- (9.35,2.38) -- (9.45,2.22) -- (9.35,2.07) -- (9.45,1.92) -- (9.35,1.76) -- (9.45,1.61);
+\filldraw[fill=ai-pale,draw=ink] (9.40,2.65) circle (0.15);
+\draw[ai,thick] (9.35,0.47) -- (9.45,0.62) -- (9.35,0.78) -- (9.45,0.93) -- (9.35,1.08) -- (9.45,1.24) -- (9.35,1.39);
+\filldraw[fill=ai-pale,draw=ink] (9.40,0.35) circle (0.15);
+\draw[ai,thick] (9.83,2.53) -- (9.73,2.38) -- (9.83,2.22) -- (9.73,2.07) -- (9.83,1.92) -- (9.73,1.76) -- (9.83,1.61);
+\filldraw[fill=ai-pale,draw=ink] (9.78,2.65) circle (0.15);
+\draw[ai,thick] (9.73,0.47) -- (9.83,0.62) -- (9.73,0.78) -- (9.83,0.93) -- (9.73,1.08) -- (9.83,1.24) -- (9.73,1.39);
+\filldraw[fill=ai-pale,draw=ink] (9.78,0.35) circle (0.15);
+\draw[ai,thick] (10.21,2.53) -- (10.11,2.38) -- (10.21,2.22) -- (10.11,2.07) -- (10.21,1.92) -- (10.11,1.76) -- (10.21,1.61);
+\filldraw[fill=ai-pale,draw=ink] (10.16,2.65) circle (0.15);
+\draw[ai,thick] (10.11,0.47) -- (10.21,0.62) -- (10.11,0.78) -- (10.21,0.93) -- (10.11,1.08) -- (10.21,1.24) -- (10.11,1.39);
+\filldraw[fill=ai-pale,draw=ink] (10.16,0.35) circle (0.15);
+\draw[ai,thick] (10.59,2.53) -- (10.49,2.38) -- (10.59,2.22) -- (10.49,2.07) -- (10.59,1.92) -- (10.49,1.76) -- (10.59,1.61);
+\filldraw[fill=ai-pale,draw=ink] (10.54,2.65) circle (0.15);
+\draw[ai,thick] (10.49,0.47) -- (10.59,0.62) -- (10.49,0.78) -- (10.59,0.93) -- (10.49,1.08) -- (10.59,1.24) -- (10.49,1.39);
+\filldraw[fill=ai-pale,draw=ink] (10.54,0.35) circle (0.15);
+\draw[ai,thick] (10.97,2.53) -- (10.87,2.38) -- (10.97,2.22) -- (10.87,2.07) -- (10.97,1.92) -- (10.87,1.76) -- (10.97,1.61);
+\filldraw[fill=ai-pale,draw=ink] (10.92,2.65) circle (0.15);
+\draw[ai,thick] (10.87,0.47) -- (10.97,0.62) -- (10.87,0.78) -- (10.97,0.93) -- (10.87,1.08) -- (10.97,1.24) -- (10.87,1.39);
+\filldraw[fill=ai-pale,draw=ink] (10.92,0.35) circle (0.15);
+\draw[ai,thick] (11.35,2.53) -- (11.25,2.38) -- (11.35,2.22) -- (11.25,2.07) -- (11.35,1.92) -- (11.25,1.76) -- (11.35,1.61);
+\filldraw[fill=ai-pale,draw=ink] (11.30,2.65) circle (0.15);
+\draw[ai,thick] (11.25,0.47) -- (11.35,0.62) -- (11.25,0.78) -- (11.35,0.93) -- (11.25,1.08) -- (11.35,1.24) -- (11.25,1.39);
+\filldraw[fill=ai-pale,draw=ink] (11.30,0.35) circle (0.15);
+\draw[ai,thick] (11.73,2.53) -- (11.63,2.38) -- (11.73,2.22) -- (11.63,2.07) -- (11.73,1.92) -- (11.63,1.76) -- (11.73,1.61);
+\filldraw[fill=ai-pale,draw=ink] (11.68,2.65) circle (0.15);
+\draw[ai,thick] (11.63,0.47) -- (11.73,0.62) -- (11.63,0.78) -- (11.73,0.93) -- (11.63,1.08) -- (11.73,1.24) -- (11.63,1.39);
+\filldraw[fill=ai-pale,draw=ink] (11.68,0.35) circle (0.15);
+\draw[ai,thick] (12.11,2.53) -- (12.01,2.38) -- (12.11,2.22) -- (12.01,2.07) -- (12.11,1.92) -- (12.01,1.76) -- (12.11,1.61);
+\filldraw[fill=ai-pale,draw=ink] (12.06,2.65) circle (0.15);
+\draw[ai,thick] (12.01,0.47) -- (12.11,0.62) -- (12.01,0.78) -- (12.11,0.93) -- (12.01,1.08) -- (12.11,1.24) -- (12.01,1.39);
+\filldraw[fill=ai-pale,draw=ink] (12.06,0.35) circle (0.15);
+\draw[ai,thick] (12.49,2.53) -- (12.39,2.38) -- (12.49,2.22) -- (12.39,2.07) -- (12.49,1.92) -- (12.39,1.76) -- (12.49,1.61);
+\filldraw[fill=ai-pale,draw=ink] (12.44,2.65) circle (0.15);
+\draw[ai,thick] (12.39,0.47) -- (12.49,0.62) -- (12.39,0.78) -- (12.49,0.93) -- (12.39,1.08) -- (12.49,1.24) -- (12.39,1.39);
+\filldraw[fill=ai-pale,draw=ink] (12.44,0.35) circle (0.15);
+\draw[ai,thick] (12.87,2.53) -- (12.77,2.38) -- (12.87,2.22) -- (12.77,2.07) -- (12.87,1.92) -- (12.77,1.76) -- (12.87,1.61);
+\filldraw[fill=ai-pale,draw=ink] (12.82,2.65) circle (0.15);
+\draw[ai,thick] (12.77,0.47) -- (12.87,0.62) -- (12.77,0.78) -- (12.87,0.93) -- (12.77,1.08) -- (12.87,1.24) -- (12.77,1.39);
+\filldraw[fill=ai-pale,draw=ink] (12.82,0.35) circle (0.15);
+\node at (1.8,-0.6) {水面};
+\node at (6.3,-0.6) {ミセル};
+\node at (11.1,-0.6) {二重の膜};
+```
+
+油汚れは、ミセルの内側に抱えられて水に運ばれる。
+鎖を二本持つ分子では、丸く集まるより、二層の膜になるほうが収まりがよい。
+細胞を包む膜は、この二層の膜である。
+
+細胞の膜には、共有結合の骨組みが無い。
+分子は膜の中を横に滑っていき、隣は絶えず入れ替わる。
+それでも、膜はいつも膜であり続ける。
+一つの分子が油の部分を水にさらして逃げ出す山が高いからである。
+部品が入れ替わっても形が残るという、これまでの行には無かった種類の「もつ」が出てきた。
+
+## 濡れる、はじく
+
+水滴を机に落とすと、丸く盛り上がるか、平たく広がる。
+水の分子にとって、水のほうが居心地がよいか、机のほうがよいかの綱引きである。
+
+@label fig-contact
+@math
+```tikz width=104mm caption="接触角。左は水になじむ面、右ははじく面。面と水の表面がなす角度を、水の側で測る" alt="左に、平たく広がった水滴と小さな角度。右に、丸く盛り上がった水滴と、九十度より大きい角度。"
+\fill[ink-light] (0,-0.35) rectangle (5.6,0);
+\filldraw[fill=ai-pale,draw=ai,thick] (0.9,0) .. controls (1.8,0.75) and (3.8,0.75) .. (4.7,0) -- cycle;
+\draw (4.7,0) -- (3.3,1.1);
+\draw (3.95,0) arc (180:142:0.75);
+\node at (3.2,0.28) {$\theta$};
+\fill[ink-light] (7.4,-0.35) rectangle (13.0,0);
+\filldraw[fill=ai-pale,draw=ai,thick] (9.3,0) .. controls (8.3,0.8) and (8.8,2.5) .. (10.2,2.5) .. controls (11.6,2.5) and (12.1,0.8) .. (11.1,0) -- cycle;
+\draw (11.1,0) -- (12.1,0.95);
+\draw (10.5,0) arc (180:45:0.6);
+\node at (10.55,0.75) {$\theta$};
+\node at (2.8,-0.85) {なじむ：角度が小さい};
+\node at (10.2,-0.85) {はじく：角度が大きい};
+```
+
+[index reading=せっしょくかく: 接触角]水の縁が面となす角度を[strong: 接触角]と呼ぶ。
+[index reading=ひょうめんえねるぎー: 表面エネルギー]表面にいる分子は、隣が半分しかいないので、中にいる分子より高い所にいる。
+表面を 1 m² 広げるのに要るエネルギーを[strong: 表面エネルギー]と呼び、液体では表面張力と同じ量になる。
+水では 25 ℃ で 1 m² あたり 72 mJ である。
+
+水が面に広がるのは、広げた水の表面で払うぶんを、面と引き合って得るぶんが上回るときである。
+きれいなガラスは水素結合の手を持つので、水はよく広がる。
+ろうの面は分散力しか返してくれないので、水は丸くなる。
+どちらの面も、水を押し返してはいない。
+返してくれる引力が少ないだけである。
+
+表面が返してくれる引力を、とことん減らした材料があったらどうなるだろうか。
+第[ref-number ch-ptfe]章の主役は、その方向の端にいる。
+
+## 安定の台帳
+
+@label tbl-ledger-11
+@caption 安定の台帳（第 11 章）
+@column-widths 6zw 10zw 8zw 7zw 7zw
+| もの | 比べる相手 | こわれる道 | 道をふさぐもの | もつ時間 |
+|---|---|---|---|---|
+| 一本の水素結合 | 離れた分子より 13 kJ 低い | 熱で揺すられる | 谷の浅い底 | 一兆分の一秒の桁 |
+| 氷 | 0 ℃ より下では水より低い | 融ける | 谷の深さ | 冷たければ残る |
+| 細胞の膜 | 散らばった分子より低い | 分子が逃げ出す | 水にさらす損 | 部品を替えながら残る |
+
+「低い」の中身が、一行ごとに違ってきている。
+水素結合では、引力の谷の深さである。
+膜では、水の並びかたの数が主な取り分になる。
+同じ「低い」と書いてよいのは、二つを一つの物差しにそろえる方法があるからで、それが第三部の始まりになる。
+
+## 問い
+
+@style exercise
+問 11.1　エタノールとジメチルエーテルは、同じ C₂H₆O である。エタノールの沸点が 100 度ほど高い理由を述べよ。
+
+@style exercise
+問 11.2　氷の密度を 1 cm³ あたり 0.917 g として、水に浮かんだ氷の何パーセントが水面の上に出るか。
+
+@style exercise
+問 11.3　「石けんは水の表面張力を下げる」ことを、石けんの分子が水面に並ぶことから説明せよ。

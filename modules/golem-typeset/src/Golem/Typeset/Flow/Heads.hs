@@ -2,6 +2,7 @@
 module Golem.Typeset.Flow.Heads
   ( headingPages,
     runningHeadLinesWith,
+    runningHeadInlines,
     bookNumberedTitle,
     numberedParagraphs,
     numberedTitleWith,
@@ -24,7 +25,9 @@ module Golem.Typeset.Flow.Heads
     runningHeadNotices,
     masterLook,
     drawsFolio,
-    masterRuns,
+    MasterLine (..),
+    masterLine,
+    naturalLine,
     hiddenFolios,
     TocGeometry (..),
     tocPage,
@@ -46,17 +49,20 @@ import Control.Applicative ((<|>))
 import Control.Monad (join, mfilter)
 import Data.Bifunctor (bimap)
 import Data.Foldable (toList)
+import Data.IntMap.Strict qualified as IntMap
 import Data.List (groupBy, intercalate, mapAccumL, sortOn, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Void (absurd)
 import Golem.Assemble
 import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.IR
 import Golem.Doc.Url (checkUrl)
+import Golem.Doc.Validate (inlineSpan)
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
@@ -64,7 +70,7 @@ import Golem.Layout.PageLabel
 import Golem.Layout.Paginate
 import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageGeometry (..), Rect (..), Side (..), gutterSide, pgBindingRight, typeAreaFor)
 import Golem.Length (Sp (..))
-import Golem.Numerals.Numbering (TitlePiece, formatSeparator, formatTitle, numberedTitleText, titleSeparator)
+import Golem.Numerals.Numbering (TitlePiece, formatSeparator, formatTitle, titleSeparator)
 import Golem.Project
 import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), HeadForm (..), HeadPick (..), HeadingStyle (..), MasterDef (..), RunningContent (..), RunningPart (..), RunningRef (..), Style (..), dimToSp, frameShape, tocStyleName)
 import Golem.Syntax
@@ -98,51 +104,122 @@ paths (docs/adr/0185), the variables of the page's file, the content, the headin
 and the headings that start on the page. A line with a slot without @?@
 and without a value is left out; a slot with @?@ and without a value is
 empty; a line is trimmed of spaces (U+0020, U+3000) and left out when
-nothing is left. The first argument gives the separator (Golem ADR 0372)
+nothing is left. A title keeps its inlines as 'runningHeadInlines' copies
+them, and what is empty and what is trimmed is told by their text (root
+ADR 0791). The first argument gives the separator (Golem ADR 0372)
 and the title format (root ADR 0463) of the level and the file of each
 heading.
 -}
-runningHeadLinesWith :: (HeadingInfo -> (Maybe Text, Maybe [TitlePiece])) -> Map Text Text -> Map [Text] Text -> Map [Text] Text -> RunningContent -> Map Int (Maybe HeadingInfo) -> [HeadingInfo] -> [Text]
+runningHeadLinesWith :: (HeadingInfo -> (Maybe Text, Maybe [TitlePiece])) -> Map Text Text -> Map [Text] Text -> Map [Text] Text -> RunningContent -> Map Int (Maybe HeadingInfo) -> [HeadingInfo] -> [[Inline]]
 runningHeadLinesWith titleStyle meta projectVars vars content start started = case content of
   RunningNone -> []
   RunningLines ls -> mapMaybe line (toList ls)
   where
-    line parts = do
-      pieces <- traverse piece parts
-      let t = T.dropAround (`elem` [' ', '\x3000']) (T.concat pieces)
-      if T.null t then Nothing else Just t
+    line parts = mfilter shown (trimInlines . concat <$> traverse piece parts)
+    shown = not . T.null . foldMap inlineText
     piece = \case
-      PartText t -> Just t
-      PartRef r optional -> case mfilter (not . T.null) (value r) of
-        Just v -> Just v
-        Nothing -> if optional then Just "" else Nothing
+      PartText t -> Just (text t)
+      PartRef r optional -> mfilter shown (value r) <|> (if optional then Just [] else Nothing)
+    -- a text that is not of the manuscript
+    text t = [Text (mkSpan (FileId 0) 0 0) t]
     value = \case
-      RefMeta k -> Map.lookup k meta
-      RefVar n -> Map.lookup n vars
-      RefProjectVar n -> Map.lookup n projectVars
+      RefMeta k -> text <$> Map.lookup k meta
+      RefVar n -> text <$> Map.lookup n vars
+      RefProjectVar n -> text <$> Map.lookup n projectVars
       RefHeading l form pick ->
         let here = [h | h <- started, hiLevel h == l]
             atEnd = foldl' activeAfter start started
             chosen = case pick of
               PickFirst -> listToMaybe here <|> join (Map.lookup l start)
               PickLast -> listToMaybe (reverse here) <|> join (Map.lookup l atEnd)
-            short h = T.concat (map inlineText (hiTitle h))
+            short h = runningHeadInlines (hiTitle h)
             render h = case form of
               HeadShort -> Just (short h)
               -- the separator of the language of the book (golem-html ADR 0002)
-              HeadNumbered -> Just (maybe (short h) (\n -> uncurry (numberedTitleText (Map.findWithDefault "" "language" meta)) (titleStyle h) n (short h)) (hiNumberText h))
-              HeadNumber -> hiNumberText h
+              HeadNumbered -> Just (formattedTitle (titleStyle h) (Map.findWithDefault "" "language" meta) (mkSpan (hiFile h) 0 0) (hiNumberText h) (short h))
+              HeadNumber -> text <$> hiNumberText h
          in chosen >>= render
+
+{- | The inlines of a heading as its running head takes them (root ADR
+0791). A running head is horizontal, has no room for a reading, and stands
+on many pages: what turns characters upright and the notation of a number
+is the text alone, a ruby is its base, a link and a reference are what
+they hold, and what stands for its own place (a note, an index mark, a
+citation, a page number, an item of a channel, a line break, a comment) is
+left out. Everything else stays, at any depth.
+-}
+runningHeadInlines :: [Inline] -> [Inline]
+runningHeadInlines = concatMap $ \case
+  i@(Upright sp _) -> [Text sp (inlineText i)]
+  i@(Tcy sp _) -> [Text sp (inlineText i)]
+  i@(Number sp _ _) -> [Text sp (inlineText i)]
+  i@(Fill sp) -> [Text sp (inlineText i)]
+  Boxed _ InlineBox {ibKind = BoxTcy} xs -> runningHeadInlines xs
+  Ruby _ _ a -> runningHeadInlines (map (fmap absurd) (raBase a))
+  Link _ _ xs -> runningHeadInlines xs
+  Resolved _ _ _ xs -> runningHeadInlines xs
+  Note {} -> []
+  Sidenote {} -> []
+  Endnote {} -> []
+  IndexMark {} -> []
+  Cite {} -> []
+  Ref {} -> []
+  ChannelItem {} -> []
+  LineBreak {} -> []
+  ProofComment {} -> []
+  i -> [insideInline runningHeadInlines i]
+
+-- | An inline with the inlines it is set around changed; one that holds none as it is.
+insideInline :: ([Inline] -> [Inline]) -> Inline -> Inline
+insideInline f = \case
+  Kenten sp s xs -> Kenten sp s (f xs)
+  Color sp c xs -> Color sp c (f xs)
+  CharStyle sp c xs -> CharStyle sp c (f xs)
+  OpenTypeFeatures sp fs fallback xs -> OpenTypeFeatures sp fs fallback (f xs)
+  FontAxes sp name axes xs -> FontAxes sp name axes (f xs)
+  FontFallback sp roles xs -> FontFallback sp roles (f xs)
+  Outlined sp xs -> Outlined sp (f xs)
+  Lang sp l xs -> Lang sp l (f xs)
+  Distribute sp w xs -> Distribute sp w (f xs)
+  Boxed sp b xs -> Boxed sp b (f xs)
+  i -> i
+
+-- | The inlines of a running head without the spaces (U+0020, U+3000) at both ends of their text, at any depth (root ADR 0791).
+trimInlines :: [Inline] -> [Inline]
+trimInlines = trimmed reverse T.dropWhileEnd . trimmed id T.dropWhile
+  where
+    -- the end to trim is the first of the inlines in the order given
+    trimmed :: ([Inline] -> [Inline]) -> ((Char -> Bool) -> Text -> Text) -> [Inline] -> [Inline]
+    trimmed order dropSpaces = order . go . order
+      where
+        go = \case
+          [] -> []
+          i : rest
+            | T.null t -> i : go rest
+            | T.all isSpace t -> go rest
+            | Text sp _ <- i -> Text sp (dropSpaces isSpace t) : rest
+            | otherwise -> insideInline (trimmed order dropSpaces) i : rest
+            where
+              t = inlineText i
+    isSpace c = c `elem` [' ', '\x3000']
 
 {- | 'numberedTitleWith' with the separator the style of the file of the span
 gives for the level of a heading, or for a caption with no level (Golem
 ADR 0372).
 -}
 bookNumberedTitle :: Book -> Maybe Int -> Text -> SrcSpan -> Maybe Text -> [Inline] -> [Inline]
-bookNumberedTitle book level lang sp num is = case (num, Map.lookup (spanFile sp, level) (bookTitleFormats book)) of
-  -- the format of a numbered title, the inlines of the title at {title} (root ADR 0463)
-  (Just n, Just format) -> formatTitle (\t -> [Text sp t]) [Text sp n] is (formatSeparator lang (Map.lookup (spanFile sp, level) (bookTitleSeparators book))) format
-  _ -> numberPrefix book level lang sp num is <> is
+bookNumberedTitle book level lang sp = formattedTitle (Map.lookup key (bookTitleSeparators book), Map.lookup key (bookTitleFormats book)) lang sp
+  where
+    key = (spanFile sp, level)
+
+{- | A title with its number, by the separator and the title format of its
+file and level: the format, with the inlines of the title at {title} (root
+ADR 0463), or the number, the separator and the title.
+-}
+formattedTitle :: (Maybe Text, Maybe [TitlePiece]) -> Text -> SrcSpan -> Maybe Text -> [Inline] -> [Inline]
+formattedTitle (separator, titleFormat) lang sp num is = case (num, titleFormat) of
+  (Just n, Just format) -> formatTitle (\t -> [Text sp t]) [Text sp n] is (formatSeparator lang separator) format
+  _ -> numberedTitleWith separator lang sp num is is
 
 {- | Paragraphs that join at their ends: text put after paragraphs is put at
 the end of the last, before them at the start of the first.
@@ -379,7 +456,7 @@ masterFrameLines inp geom bodyFrame = fromMaybe (length (pgLineGrid geom)) $ do
 (golem-driver ADR 0014, 0022). None on blank pages, on pages where a
 recto heading starts, and on pages whose master page has no running head.
 -}
-runningHeads :: PdfInput -> PageGeometry -> PdfLayout -> Map Int [Text]
+runningHeads :: PdfInput -> PageGeometry -> PdfLayout -> Map Int [[Inline]]
 runningHeads inp geom layout =
   let pages = [p | (p : _) <- pagesOf (plPages layout)]
       infoOf lid = Map.lookup lid (plHeadingSpans layout) >>= (`Map.lookup` bookHeadings (piBook inp))
@@ -412,8 +489,9 @@ runningHeadNotices inp geom fonts layout =
       [ (t, n)
       | (n, ls) <- Map.toList (runningHeads inp geom layout),
         let look = masterLook (piStyle inp) (pgFontSize geom) (Map.lookup n masters >>= mgHeadStyle),
-        t <- ls,
-        snd (masterRuns inp geom fonts look t) > rectW (typeAreaFor geom n)
+        l <- ls,
+        snd (masterLine inp geom fonts look l) > rectW (typeAreaFor geom n),
+        let t = foldMap inlineText l
       ]
 
 {- | The look of a running head or a folio (docs/adr/0364): the character
@@ -427,10 +505,86 @@ masterLook style grid name =
   let base = plainLook (bodyRole style) grid
    in maybe base (\n -> restyle style base (CharStyle (mkSpan (FileId 0) 0 0) n [])) name
 
+{- | A running head or a folio as it is drawn: text cut into runs, each with
+where it is drawn from the start of the text (root ADR 0651), or, when it
+has more than text, the items of a horizontal line at their natural widths
+and how far before the start of the line of text they start (root ADR
+0791).
+-}
+data MasterLine
+  = MasterText !Text ![(Sp, Text)]
+  | MasterItems ![Item] !Sp
+  deriving stock (Eq, Show)
+
 {- | A running head or a folio set with the aki set of the paragraph style
-body (root ADR 0651): its text cut into runs where the set puts space
-between two characters or a punctuation mark is narrowed, each run with
-where it is drawn from the start of the text, and the width of the whole.
+body, and its width. Text alone is set as root ADR 0651 has it; a language
+span does not change it.
+-}
+masterLine :: PdfInput -> PageGeometry -> LoadedFonts -> Look -> [Inline] -> (MasterLine, Sp)
+masterLine inp geom fonts look is = case T.concat <$> traverse plain is of
+  Just txt ->
+    let (runs, width) = masterRuns fonts look txt (compose [Text (mkSpan (FileId 0) 0 0) txt])
+     in (MasterText txt runs, width)
+  Nothing -> masterItems fonts (compose is)
+  where
+    style = piStyle inp
+    plain = \case
+      Text _ t -> Just t
+      Lang _ _ xs -> T.concat <$> traverse plain xs
+      _ -> Nothing
+    -- from the first box to the last
+    compose = dropWhile (not . isBox) . reverse . dropWhile (not . isBox) . reverse . fst . composeInlines env
+    isBox = \case
+      Box {} -> True
+      _ -> False
+    env =
+      withMath
+        (piBook inp)
+        fonts
+        IntMap.empty
+        (composeEnv (bookLanguage inp) style geom {pgVertical = False} fonts (Assumed Map.empty Map.empty Map.empty Map.empty) look)
+          { ceAkiSet = akiSetOf style (Just "body"),
+            ceVertical = False,
+            -- a style in a heading is of the file of the heading, as in the body
+            ceRestyle = \lk i -> restyle (styleAt i) lk i,
+            ceSizeSourceOf = \src i -> restyleSource (styleAt i) src i
+          }
+    styleAt = docStyle inp . spanFile . inlineSpan
+
+{- | The items of a running head that has more than text (root ADR 0791),
+and its width. The padding of code before and after the text does not move
+it (docs/adr/0410), and a punctuation mark at an end keeps the blank of its
+glyph, as in a text alone (root ADR 0651).
+-}
+masterItems :: LoadedFonts -> [Item] -> (MasterLine, Sp)
+masterItems fonts composed = (MasterItems items before, natural - before - after)
+  where
+    items = lineItems (flattenLine (naturalLine composed))
+    natural = lineTarget (naturalLine items)
+    before = sum [bcPadStart c - fst (blanks w c) | Box w c <- take 1 items]
+    after = sum [bcPadEnd c - snd (blanks w c) | Box w c <- take 1 (reverse items)]
+    -- the blank of the glyph of a punctuation mark before and after its box
+    blanks w c = case T.unpack (bcText c) of
+      [ch]
+        | boxKind c == KindPunctuation ->
+            let pre = punctuationPre fonts False (bcLook c) ch
+             in (pre, lookWidth fonts (bcLook c) (bcText c) - pre - w)
+      _ -> (0, 0)
+
+-- | Items set at their natural widths.
+naturalLine :: [Item] -> Line
+naturalLine items = Line items 0 (sum (map natural items)) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform
+  where
+    natural = \case
+      Box w _ -> w
+      Glue {itemWidth = w} -> w
+      -- a penalty has a width only where a line breaks
+      Penalty {} -> 0
+
+{- | The text of a running head or a folio cut into runs where the aki set
+puts space between two characters or a punctuation mark is narrowed (root
+ADR 0651), each run with where it is drawn from the start of the text, and
+the width of the whole, from the items of the text composed.
 
 The space between two runs is what 'composeInlines' puts between the same
 characters in a line of body, at its optimum, in the size of the look;
@@ -441,8 +595,8 @@ the blank of their glyphs at the ends of the text. A text with no such
 place is one run, drawn and measured as before the ADR; so is a text
 whose boxes cannot be found in it in order.
 -}
-masterRuns :: PdfInput -> PageGeometry -> LoadedFonts -> Look -> Text -> ([(Sp, Text)], Sp)
-masterRuns inp geom fonts look txt = case aligned 0 boxes of
+masterRuns :: LoadedFonts -> Look -> Text -> [Item] -> ([(Sp, Text)], Sp)
+masterRuns fonts look txt items = case aligned 0 boxes of
   Just placed@(_ : _) ->
     let laid = layOut 0 (segments placed)
         left = minimum [o | (o, _, _) <- laid]
@@ -450,25 +604,15 @@ masterRuns inp geom fonts look txt = case aligned 0 boxes of
      in ([(o - left, t) | (o, _, t) <- laid], right - left)
   _ -> ([(0, txt)], lookWidth fonts look txt)
   where
-    style = piStyle inp
-    env =
-      (composeEnv (bookLanguage inp) style geom {pgVertical = False} fonts (Assumed Map.empty Map.empty Map.empty Map.empty) look)
-        { ceAkiSet = akiSetOf style (Just "body"),
-          ceVertical = False
-        }
-    items = fst (composeInlines env [Text (mkSpan (FileId 0) 0 0) txt])
     {- each box with the space before it from the box before, and whether
     the aki set puts any of it, from the first box -}
-    boxes = gaps 0 False (dropWhile (not . isBox) items)
+    boxes = gaps 0 False items
     gaps gap aki = \case
       Box w c : rest -> (gap, aki, w, c) : gaps 0 False rest
       Glue {itemWidth = w, itemKind = k} : rest -> gaps (gap + w) (aki || (k `elem` akiKinds && w /= 0)) rest
       _ : rest -> gaps gap aki rest
       [] -> []
     akiKinds = [MiddleDotGlue, BracketsGlue, CommaGlue, FullStopGlue, JapaneseWesternGlue, BetweenCharactersGlue]
-    isBox = \case
-      Box {} -> True
-      _ -> False
     -- each box with where its characters are in the text, looked for from the offset given
     aligned at = \case
       [] -> Just []
@@ -611,7 +755,7 @@ tocLineErrors :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
 tocLineErrors fe units =
   [ diagnostic "G07117" Error (fromMaybe (uSpan u) (written l)) ("目次の階層 " <> T.pack (show l) <> " の項目の行の長さが、段落スタイル " <> tocStyleName l <> " の一字に足りません。indent、first-line-indent、end-indent を狭めてください")
   | (l, u) <- Map.toList (Map.fromListWith (\_ first' -> first') [(l, u) | (_, u) <- units, UTocEntry l _ _ _ <- [uKind u]]),
-    UTocEntry _ _ (Indent st f e _) r <- [uKind u],
+    UTocEntry _ _ Indent {inStart = st, inFirst = f, inEnd = e} r <- [uKind u],
     feMeasure (forUnit fe u) - max (st + f) st - e - r < lkSize (uLook u)
   ]
   where

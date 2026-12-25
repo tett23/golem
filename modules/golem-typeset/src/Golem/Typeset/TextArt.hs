@@ -63,7 +63,7 @@ textArtDrawing fonts style size t = do
       OutlinePath segs ->
         let (ox, oy) = shOffset g
             at (ex, ey) = ((x + ox + ex) * pt, baseline - (oy + ey) * pt)
-         in pure [D.Path (Just (D.SolidFill (0, 0, 0, 100))) Nothing ss | let ss = segments at segs, not (null ss)]
+         in pure [D.Path (Just (D.SolidFill (D.processPaint (0, 0, 0, 100)))) Nothing ss | let ss = segments at segs, not (null ss)]
       OutlineUnconvertible kind -> Left ((if kind == ColorGlyph then "カラーのグリフ" else "ビットマップのグリフ") <> "は輪郭を持ちません: " <> shText g)
       OutlineReadFailure -> Left ("グリフの輪郭を読み取れません: " <> shText g)
     -- the segments in points; a quadratic curve as the cubic it is

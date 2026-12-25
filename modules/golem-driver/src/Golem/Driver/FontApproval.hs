@@ -41,12 +41,15 @@ data PlannedFont = PlannedFont
 
 {- | Freeze each resolved path and file on its first use. Compare both against
 the source again at each handoff so a retargeted symlink also invalidates it.
-The last result gives the files read, in the order of their paths (root ADR 0800).
+A file asked for its size alone, as one over its limit is, is not read: its
+size is frozen and compared. The last result gives the files read, in the
+order of their paths (root ADR 0800).
 -}
 frozenFiles :: Files -> IO (Files, IO [FilePath], IO [(FilePath, BS.ByteString)])
 frozenFiles source = do
   locations <- newMVar Map.empty
   contents <- newMVar Map.empty
+  sizes <- newMVar Map.empty
   let firstLookup cache load key =
         modifyMVar cache $ \entries -> case Map.lookup key entries of
           Just value -> pure (entries, value)
@@ -55,13 +58,17 @@ frozenFiles source = do
             pure (Map.insert key value entries, value)
       resolve = firstLookup locations (filesResolve source)
       readBytes = firstLookup contents (filesRead source)
+      size path = readMVar contents >>= maybe (firstLookup sizes (filesSize source) path) (pure . toInteger . BS.length) . Map.lookup path
+      differs load (path, previous) = either (const True :: IOException -> Bool) (/= previous) <$> try (load path)
       stale = do
         paths <- Map.toList <$> readMVar locations
         files <- Map.toList <$> readMVar contents
+        measured <- Map.toList <$> readMVar sizes
         moved <- filterM (\(path, previous) -> (/= previous) <$> filesResolve source path) paths
-        changed <- filterM (\(path, previous) -> (either (const True) (/= previous) :: Either IOException BS.ByteString -> Bool) <$> try (filesRead source path)) files
-        pure (nub (map fst moved <> map fst changed))
-  pure (Files resolve readBytes (fmap (toInteger . BS.length) . readBytes), stale, Map.toList <$> readMVar contents)
+        changed <- filterM (differs (filesRead source)) files
+        resized <- filterM (differs (filesSize source)) measured
+        pure (nub (map fst moved <> map fst changed <> map fst resized))
+  pure (Files resolve readBytes size, stale, Map.toList <$> readMVar contents)
 
 readPlannedFile :: Files -> FilePath -> IO (Either Text (FilePath, BS.ByteString))
 readPlannedFile files original = do

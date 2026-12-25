@@ -7,7 +7,7 @@ decoders (Flate with predictors, ASCIIHex, ASCII85) and the page tree.
 A broken cross-reference is not repaired. DeviceRGB becomes the sRGB
 ICCBased colour space; spot colours, layers, fonts not embedded and RGB
 inline images are refused. A page that replaces one of a finished PDF may use
-the spot colours of that PDF (root ADR 0799).
+the spot colours of that PDF, and its DeviceRGB stays (root ADR 0799).
 
 Reading is total and bounded (docs/adr ADR 0035, 0040): nesting,
 references and the revisions are followed to fixed depths, every node of
@@ -119,7 +119,7 @@ data ImportedPage = ImportedPage
     ipResources :: !(ObjOf ObjNum),
     -- | the transparency group of the page
     ipGroup :: !(Maybe (ObjOf ObjNum)),
-    -- | the content, decoded and with DeviceRGB replaced
+    -- | the content, decoded and, for a figure, with DeviceRGB replaced
     ipContent :: !ByteString,
     -- | the objects reached from the resources, in the order they are reached
     ipObjects :: ![(ObjNum, ObjOf ObjNum)],
@@ -1281,12 +1281,24 @@ replaces one of a finished PDF only those that PDF defines alike (root ADR
 -}
 data PageUse = FigureUse | ReplacementUse !SpotDefinitions
 
+{- | What becomes of DeviceRGB: the sRGB colour space in a figure; in a page
+that replaces another it stays, since the DefaultRGB of the resources or the
+output intent says what it is (root ADR 0799).
+-}
+data DeviceRgb = RgbToSrgb | RgbKept
+  deriving stock (Eq)
+
+deviceRgbOf :: PageUse -> DeviceRgb
+deviceRgbOf = \case
+  FigureUse -> RgbToSrgb
+  ReplacementUse _ -> RgbKept
+
 spotDefinitions :: ByteString -> Either ImportError SpotDefinitions
 spotDefinitions bytes = fst <$> runM go (St maxDecodedBytes Map.empty Map.empty Map.empty Set.empty)
   where
     go = do
       (doc, _, active) <- activeObjects bytes
-      let arrays = [xs | (_, o) <- active, VArr xs <- valuesIn o]
+      arrays <- concat <$> traverse (spotArrays doc . snd) active
       separations <- traverse (separation doc) [(n, rest) | VName "Separation" : n : rest <- arrays]
       deviceNs <- traverse (expanded doc . VArr . take 3) [rest | VName "DeviceN" : rest <- arrays]
       pure (SpotDefinitions (nub <$> Map.fromListWith (<>) (concat separations)) (nub deviceNs))
@@ -1294,6 +1306,23 @@ spotDefinitions bytes = fst <$> runM go (St maxDecodedBytes Map.empty Map.empty 
       resolve doc n >>= \case
         VName c | isPlateName c -> (\v -> [(c, [v])]) <$> expanded doc (VArr (take 2 rest))
         _ -> pure []
+
+{- | The Separation and DeviceN colour spaces in a value, not following
+references but that of the family, which is given as its name.
+-}
+spotArrays :: Doc -> V -> M [[V]]
+spotArrays d v = concat <$> traverse spot [xs | VArr xs <- valuesIn v]
+  where
+    spot = \case
+      VName family : rest | isSpotFamily family -> pure [VName family : rest]
+      VRef k : rest ->
+        attempt (fetch d k) >>= \case
+          Right (VName family) | isSpotFamily family -> pure [VName family : rest]
+          _ -> pure []
+      _ -> pure []
+
+isSpotFamily :: ByteString -> Bool
+isSpotFamily s = s == "Separation" || s == "DeviceN"
 
 {- | Whether a colorant is a spot colour: All and None are no plate, and the
 process colorants no plate of their own, as 'Golem.Pdf.Paint.spotColorants'
@@ -1336,7 +1365,7 @@ expanded d v0 = fst <$> go 0 (100000 :: Int) v0
 
 {- | A Separation is taken when the PDF has one of the same colorant with
 the same alternate colour space and tint transform. A DeviceN is taken when
-its spot colorants are all known and it is one of that PDF, or its
+it is one of that PDF, or when its spot colorants are all known and its
 Colorants give a Separation for each of them, which is compared as such.
 -}
 checkSpot :: Doc -> SpotDefinitions -> [V] -> M ()
@@ -1356,9 +1385,9 @@ checkSpot d (SpotDefinitions separations deviceNs) = \case
         VArr ns -> traverse (resolve d) ns
         _ -> badM "色空間"
     let plates = [c | VName c <- colorants, isPlateName c]
-    mapM_ known plates
     v <- expanded d (VArr (names : take 2 rest))
     unless (v `elem` deviceNs) $ do
+      mapM_ known plates
       attributes <- maybe (pure VNull) (resolve d) (listToMaybe (drop 2 rest))
       given <- maybe (pure VNull) (resolve d) (look "Colorants" attributes)
       mapM_ (\c -> maybe (refuse SpotDiffers c) (own c) (look c given)) plates
@@ -1403,8 +1432,12 @@ importM use n bytes = do
   (page, inh) <- pageAt doc n pagesRoot >>= either (liftR . Left . NoSuchPage n) pure
   -- PDF 2.0 can set the output intent on a page (ISO 32000-2, 14.11.5).
   -- Placing the page as a form would discard that intent.
-  when (effectiveVersion == "2.0" && maybe False (/= VNull) (lookup "OutputIntents" page)) $
-    badM "ページ単位の OutputIntents は使えません"
+  -- A page that replaces another has its intent compared instead (root ADR 0799).
+  case use of
+    FigureUse ->
+      when (effectiveVersion == "2.0" && maybe False (/= VNull) (lookup "OutputIntents" page)) $
+        badM "ページ単位の OutputIntents は使えません"
+    ReplacementUse _ -> pure ()
   userUnit <- maybe (pure Nothing) (fmap numberOf . resolve doc) (lookup "UserUnit" page)
   -- a page that replaces another is written with the UserUnit of that page, which is compared (root ADR 0799)
   case use of
@@ -1433,32 +1466,35 @@ importM use n bytes = do
   rewritten <-
     Map.fromList
       <$> traverse
-        (\(k, o) -> case o of VStream dict body -> (k,) <$> (decodedObject doc k dict body >>= liftR . rewriteContent); _ -> badM "内容のストリーム")
+        (\(k, o) -> case o of VStream dict body -> (k,) <$> (decodedObject doc k dict body >>= liftR . rewriteContent rgb); _ -> badM "内容のストリーム")
         [(k, o) | (k, o, Content) <- objs]
   uses <- objectUses doc values
-  -- the content streams decoded, checked and with DeviceRGB replaced; a stream named more than once is written once (docs/adr ADR 0051)
-  shared <- reusedContent doc resources parts
+  -- the content streams decoded, checked and, for a figure, with DeviceRGB replaced; a stream named more than once is written once (docs/adr ADR 0051)
+  -- but in a page that replaces another, where the BBox of a Form would cut what is drawn (root ADR 0799)
+  shared <- case use of
+    FigureUse -> reusedContent doc resources parts
+    ReplacementUse _ -> pure Nothing
   (pageBytes, pageChanged, pageUses, inner) <- case shared of
     Just r -> pure r
     Nothing -> do
       joined <- liftR (joinContent (map snd parts))
-      (b, ch, us) <- liftR (rewriteContent joined)
+      (b, ch, us) <- liftR (rewriteContent rgb joined)
       pure (b, ch, us, [])
   -- the key of an inner Form, -(k * 2^32 + n), holds a stream number k below 2^31 only (docs/adr ADR 0259)
   mapM_ (\(k, _) -> when (k > maxInnerFormStream) (liftR (Left (StreamNumberTooLarge k)))) inner
   let contentNeeds = pageChanged || any (\(_, c, _) -> c) (Map.elems rewritten)
-      objectNeeds = any hasDeviceRgb values
+      objectNeeds = rgb == RgbToSrgb && any hasDeviceRgb values
       withProfile = contentNeeds || objectNeeds
       keys = Set.fromList ([k | (k, _, _) <- objs] <> [0 | withProfile])
       marked = Set.fromList [r | v <- values, (k, VRef r) <- dictsEntries v, k == "Resources"]
-      conv = convert keys contentNeeds
+      conv = convert rgb keys contentNeeds
       raw = Map.fromList [(k, o) | (k, o, _) <- objs]
       addSrgb' = addSrgb (\c -> conv (Map.findWithDefault VNull c raw))
       object (k, o, role) = (k,) $ case (o, role) of
         (VStream dict _, Content) ->
           let (body, _, _) = Map.findWithDefault (pageBytes, False, []) k rewritten
-           in OStream (convDict keys contentNeeds [kv | kv@(key, _) <- dict, key `notElem` ["Filter", "DecodeParms", "DL"]] <> [("Filter", OName "FlateDecode")]) (flate body)
-        (VStream dict body, Plain) -> OStream (convDict keys contentNeeds dict) body
+           in OStream (convDict rgb keys contentNeeds [kv | kv@(key, _) <- dict, key `notElem` ["Filter", "DecodeParms", "DL"]] <> [("Filter", OName "FlateDecode")]) (flate body)
+        (VStream dict body, Plain) -> OStream (convDict rgb keys contentNeeds dict) body
         _
           | contentNeeds && Set.member k marked -> addSrgb' (conv o)
           | otherwise -> conv o
@@ -1503,6 +1539,8 @@ importM use n bytes = do
         ipColors = nub (pageUses <> concat [u | (_, _, u) <- Map.elems rewritten] <> uses),
         ipDecodedBytes = 0
       }
+  where
+    rgb = deviceRgbOf use
 
 -- | @%PDF-1.0@ to @%PDF-1.7@ and @%PDF-2.0@.
 readHeaderVersion :: ByteString -> R ByteString
@@ -1568,8 +1606,8 @@ reusedContent d resources parts
   | otherwise = do
       xobjects <- maybe (pure VNull) (resolve d) (look "XObject" resources)
       let taken = [k | k <- Map.keys repeated, isJust (look (TE.encodeUtf8 (innerName k)) xobjects)]
-          once = Map.fromList [(k, rewriteContentShaped b) | (Just k, b) <- parts]
-          shaped = [maybe (rewriteContentShaped b) (\k -> Map.findWithDefault (rewriteContentShaped b) k once) key | (key, b) <- parts]
+          once = Map.fromList [(k, rewrite b) | (Just k, b) <- parts]
+          shaped = [maybe (rewrite b) (\k -> Map.findWithDefault (rewrite b) k once) key | (key, b) <- parts]
       case sequence shaped of
         Right rs
           | null taken,
@@ -1592,6 +1630,7 @@ reusedContent d resources parts
                       )
         _ -> pure Nothing
   where
+    rewrite = rewriteContentShaped RgbToSrgb
     repeated = Map.filter (>= (2 :: Int)) (Map.fromListWith (+) [(k, 1) | (Just k, _) <- parts])
     nubOrdOn f = go Set.empty
       where
@@ -1685,7 +1724,7 @@ checkObjects use d objs values = do
   mapM_ fontOk (concatMap dictsIn values)
   case use of
     FigureUse -> when (any (any isSpot . valuesIn) values) (liftR (Left SpotColor))
-    ReplacementUse spots -> mapM_ (checkSpot d spots) [xs | v <- values, x@(VArr xs) <- valuesIn v, isSpot x]
+    ReplacementUse spots -> mapM_ (\v -> spotArrays d v >>= mapM_ (checkSpot d spots)) values
   when (any (any layer . dictsIn) values) (liftR (Left OptionalContent))
   where
     filterOk (_, o, role) = case o of
@@ -1707,7 +1746,7 @@ checkObjects use d objs values = do
       VName b -> TE.decodeLatin1 b
       _ -> "名前のないフォント"
     isSpot = \case
-      VArr (VName s : _) -> s == "Separation" || s == "DeviceN"
+      VArr (VName s : _) -> isSpotFamily s
       _ -> False
     layer kv = isJust (lookup "OC" kv) || lookup "Type" kv `elem` [Just (VName "OCG"), Just (VName "OCMD")]
 
@@ -1755,29 +1794,29 @@ nameText = T.pack . concatMap one . BS.unpack
       | otherwise = printf "#%02X" w
 
 {- | A value as an object of the writer: DeviceRGB as the sRGB colour
-space, references to objects not copied as null, and, when the content
+space unless it stays, references to objects not copied as null, and, when the content
 was rewritten, GolemSRGB in every direct Resources.
 -}
-convert :: Set ObjNum -> Bool -> V -> ObjOf ObjNum
-convert keys needs = \case
+convert :: DeviceRgb -> Set ObjNum -> Bool -> V -> ObjOf ObjNum
+convert rgb keys needs = \case
   VNull -> ONull
   VBool b -> OBool b
   VInt i -> OInt i
   VReal t -> OReal (TE.decodeLatin1 t)
   VStr s -> OHex s
-  VName "DeviceRGB" -> srgbSpace
+  VName "DeviceRGB" | rgb == RgbToSrgb -> srgbSpace
   VName n -> OName (nameText n)
-  VArr xs -> OArr (map (convert keys needs) xs)
-  VDict kv -> ODict (convDict keys needs kv)
+  VArr xs -> OArr (map (convert rgb keys needs) xs)
+  VDict kv -> ODict (convDict rgb keys needs kv)
   VRef k -> if Set.member k keys then ORef k else ONull
-  VStream kv body -> OStream (convDict keys needs kv) body
+  VStream kv body -> OStream (convDict rgb keys needs kv) body
 
-convDict :: Set ObjNum -> Bool -> Dict -> [(Text, ObjOf ObjNum)]
-convDict keys needs kv =
+convDict :: DeviceRgb -> Set ObjNum -> Bool -> Dict -> [(Text, ObjOf ObjNum)]
+convDict rgb keys needs kv =
   [ (nameText k, v')
   | (k, v) <- kv,
     k `notElem` ("Length" : skipKeys),
-    let v0 = convert keys needs v
+    let v0 = convert rgb keys needs v
         v' = if needs && k == "Resources" then addSrgb (const ONull) v0 else v0,
     v' /= ONull
   ]
@@ -1799,7 +1838,7 @@ addSrgb deref = \case
 
 {- | A content stream with DeviceRGB replaced (ADR 0008): @r g b rg@ as
 @/GolemSRGB cs r g b sc@, @RG@ as @CS@ and @SC@, @/DeviceRGB cs@ as
-@/GolemSRGB cs@. Also whether it changed and the colour spaces it uses;
+@/GolemSRGB cs@, unless DeviceRGB stays. Also whether it changed and the colour spaces it uses;
 an RGB inline image is refused.
 
 The stream is read once, from the start, writing the output as it goes:
@@ -1807,8 +1846,8 @@ of the operands only the last three are kept, and what is not replaced is
 copied as a slice of the input, so that a stream of many small tokens
 takes memory in proportion to its length (docs/adr ADR 0040).
 -}
-rewriteContent :: ByteString -> R (ByteString, Bool, [ColorUse])
-rewriteContent c = (\(out, changed, uses, _) -> (out, changed, uses)) <$> rewriteContentShaped c
+rewriteContent :: DeviceRgb -> ByteString -> R (ByteString, Bool, [ColorUse])
+rewriteContent rgb c = (\(out, changed, uses, _) -> (out, changed, uses)) <$> rewriteContentShaped rgb c
 
 {- | What a content stream read alone, from a clean state, leaves (docs/adr
 ADR 0051): whether it ends clean (no operand pending, outside a text
@@ -1844,8 +1883,8 @@ qDepth st = (st `shiftR` 5) .&. ((1 `shiftL` 29) - 1)
 mkDepth st = st `shiftR` 34
 
 -- | 'rewriteContent' with the 'Shape' of the stream, read in the same pass.
-rewriteContentShaped :: ByteString -> R (ByteString, Bool, [ColorUse], Shape)
-rewriteContentShaped c = go [] 0 0 0 0 0 0 0 0 0 0 0 0 0 [] []
+rewriteContentShaped :: DeviceRgb -> ByteString -> R (ByteString, Bool, [ColorUse], Shape)
+rewriteContentShaped rgb c = go [] 0 0 0 0 0 0 0 0 0 0 0 0 0 [] []
   where
     len = BS.length c
     at = BU.unsafeIndex c
@@ -1946,11 +1985,13 @@ rewriteContentShaped c = go [] 0 0 0 0 0 0 0 0 0 0 0 0 0 [] []
           True : rest -> go rest j 0 st 0 0 0 0 0 0 0 0 0 (wsEnd j) (slice copied i : out) uses
           _ : rest -> go rest j 0 st 0 0 0 0 0 0 0 0 0 copied out uses
           [] -> next copied out uses
+      | (is i j "rg" || is i j "RG") && rgb == RgbKept = next copied out (addUse UseRgb uses)
       | (is i j "rg" || is i j "RG") && n == 3 && k1 == 1 && k2 == 1 && k3 == 1 =
           let (space, set) = if is i j "rg" then ("cs", "sc") else ("CS", "SC")
               r = "/GolemSRGB " <> space <> " " <> slice s3 e3 <> " " <> slice s2 e2 <> " " <> slice s1 e1 <> " " <> set
            in next j (r : slice copied s3 : out) (addUse UseRgb uses)
       | (is i j "cs" || is i j "CS") && n == 1 && k1 == 2 = case unescapeName (slice (s1 + 1) e1) of
+          "DeviceRGB" | rgb == RgbKept -> next copied out (addUse UseRgb uses)
           "DeviceRGB" -> go mk j 0 st 0 0 0 0 0 0 0 0 0 e1 ("/GolemSRGB" : slice copied s1 : out) (addUse UseRgb uses)
           "DeviceGray" -> next copied out (addUse UseGray uses)
           "DeviceCMYK" -> next copied out (addUse UseCmyk uses)
