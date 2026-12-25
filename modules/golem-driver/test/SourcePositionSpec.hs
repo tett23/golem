@@ -7,12 +7,15 @@ module SourcePositionSpec (sourcePositionTests) where
 
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
+import Data.Functor.Const (Const (..))
+import Data.List (nub)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Doc.IR
+import Golem.Doc.Made (traverseFormulas)
 import Golem.Driver
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
@@ -230,6 +233,17 @@ sourcePositionTests =
                ds <- codeOf "G03002" <$> buildDiagnostics tmp
                at <- inManifest tmp "\"b.gm\""
                map diagSpan ds @?= [at],
+           testCase "root ADR 0700 I2: the headings and the rows of the formulas of a chapter keep places of their own when a filter makes them anew" $ do
+             let chapter = "# 甲\n\n文\n@math\n```math\na = b\n```\n続き\n\n## 甲\n\n@math\n```math\n\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}\n```\n\n@math\n```math\na = b\n```\n\n@math\n```math\na = b\n```\n\n## 甲\n"
+                 rewriting =
+                   "import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = List.map g bs\ng :: Block -> Block\ng b = case b of {\n  Heading l a xs -> Heading l a (xs ++ inline::text \"乙\")\n  Paragraph s xs -> Paragraph s (xs ++ inline::text \"乙\")\n  _ -> b\n}\n"
+                 headings bs = [blockSpan b | b@(Block _ _ _ (Heading {})) <- bs]
+                 rows bs = concat (getConst (traverseFormulas (\m -> Const [map mathRowSpan (mathBlockRows m)]) (Document chapterFile bs)))
+             asWritten <- withBook [("a.gm", chapter)] [] "" (fmap blocksOf . evaluated)
+             made <- withFilter chapter rewriting (fmap blocksOf . evaluated)
+             length (rows asWritten) @?= 5
+             rows made @?= rows asWritten
+             length (nub (headings made)) @?= 3,
            testCase "root ADR 0609 I17: the same project twice gives the same diagnostics, at the same primary and related positions" $
              withFilter "一\n\n二\n" ("import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = " <> badParagraph <> " ++ bs ++ " <> unknownStyle <> "\n") $ \tmp -> do
                a <- buildDiagnostics tmp

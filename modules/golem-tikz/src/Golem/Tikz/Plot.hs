@@ -19,6 +19,7 @@ where
 import Control.Applicative ((<|>))
 import Control.Monad (foldM)
 import Data.Char (isSpace)
+import Data.Foldable (traverse_)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
@@ -46,7 +47,7 @@ data AxisOpts = AxisOpts
     axXLabel, axYLabel, axTitle :: !(Maybe Text),
     axXTick, axYTick :: !(Maybe [Double]),
     axXTickLabels, axYTickLabels :: !(Maybe [Text]),
-    axGrid :: !Bool,
+    axGridX, axGridY :: !Bool,
     axLegendPos :: !Text,
     axLegend :: ![Text],
     axDomain :: !(Text, Text),
@@ -94,19 +95,16 @@ axisSource fs sizeOf o body = do
       xAxisY = if middle then clamp ya yb 0 else ya
       yAxisX = if middle then clamp xa xb 0 else xa
       tickLen = 0.15 * cm
-      tickLabel v = "$" <> fmtNum v <> "$"
+      tickLabel lo hi v = "$" <> fmtNum (hi - lo) v <> "$"
       xLabels = case axXTickLabels ax of
         Just ls -> zip xticks ls
-        Nothing -> [(v, tickLabel v) | v <- xticks, not (middle && abs v < 1e-9 && abs yAxisX < 1e-9)]
+        Nothing -> [(v, tickLabel xa xb v) | v <- xticks, not (middle && abs v < 1e-9 && abs yAxisX < 1e-9)]
       yLabels = case axYTickLabels ax of
         Just ls -> zip yticks ls
-        Nothing -> [(v, tickLabel v) | v <- yticks, not (middle && abs v < 1e-9 && abs xAxisY < 1e-9)]
+        Nothing -> [(v, tickLabel ya yb v) | v <- yticks, not (middle && abs v < 1e-9 && abs xAxisY < 1e-9)]
       gridLines =
-        if axGrid ax
-          then
-            T.concat ["\\draw[gray!30, line width=0.2pt] " <> at v ya <> " -- " <> at v yb <> ";\n" | v <- xticks]
-              <> T.concat ["\\draw[gray!30, line width=0.2pt] " <> at xa v <> " -- " <> at xb v <> ";\n" | v <- yticks]
-          else ""
+        T.concat ["\\draw[gray!30, line width=0.2pt] " <> at v ya <> " -- " <> at v yb <> ";\n" | axGridX ax, v <- xticks]
+          <> T.concat ["\\draw[gray!30, line width=0.2pt] " <> at xa v <> " -- " <> at xb v <> ";\n" | axGridY ax, v <- yticks]
       frame
         | noLines = ""
         | middle || leftLines =
@@ -215,7 +213,7 @@ axisSource fs sizeOf o body = do
                   <> samples
   pure (gridLines <> clipped <> frame <> ticks <> tickLabels <> axisLabels <> othersSrc <> legendSrc)
   where
-    defaults = AxisOpts 240 207 False Nothing Nothing Nothing Nothing "box" Nothing Nothing Nothing Nothing Nothing Nothing Nothing False "north east" [] ("-5", "5") 101 False False True False
+    defaults = AxisOpts 240 207 False Nothing Nothing Nothing Nothing "box" Nothing Nothing Nothing Nothing Nothing Nothing Nothing False False "north east" [] ("-5", "5") 101 False False True False
     orIf a b = a <|> b
     nonEmpty xs f = if null xs then Nothing else Just (f xs)
     clamp lo hi v = max lo (min hi v)
@@ -256,15 +254,15 @@ axisSource fs sizeOf o body = do
        in case k of
             "width" -> (\x -> ax {axW = x}) <$> dimOf v
             "height" -> (\x -> ax {axH = x}) <$> dimOf v
-            "scale only axis" -> pure ax {axScaleOnly = True}
+            "scale only axis" -> (\b -> ax {axScaleOnly = b}) <$> boolOf k v
             "xmin" -> (\x -> ax {axXMin = Just x}) <$> numOf v
             "xmax" -> (\x -> ax {axXMax = Just x}) <$> numOf v
             "ymin" -> (\x -> ax {axYMin = Just x}) <$> numOf v
             "ymax" -> (\x -> ax {axYMax = Just x}) <$> numOf v
-            "axis lines" -> pure ax {axLines = v}
-            "axis lines*" -> pure ax {axLines = v}
-            "axis x line" -> pure ax {axLines = v}
-            "axis y line" -> pure ax {axLines = v}
+            "axis lines" -> (\x -> ax {axLines = x}) <$> oneOf k ["box", "middle", "center", "left", "none"] v
+            "axis lines*" -> (\x -> ax {axLines = x}) <$> oneOf k ["box", "middle", "center", "left", "none"] v
+            "axis x line" -> (\x -> ax {axLines = x}) <$> oneOf k ["box", "middle", "center", "left", "none"] v
+            "axis y line" -> (\x -> ax {axLines = x}) <$> oneOf k ["box", "middle", "center", "left", "none"] v
             "xlabel" -> pure ax {axXLabel = Just (unbrace v)}
             "ylabel" -> pure ax {axYLabel = Just (unbrace v)}
             "title" -> pure ax {axTitle = Just (unbrace v)}
@@ -272,30 +270,38 @@ axisSource fs sizeOf o body = do
             "ytick" -> (\xs -> ax {axYTick = Just xs}) <$> listOf v
             "xticklabels" -> pure ax {axXTickLabels = Just (map T.strip (topSplit ',' (unbrace v)))}
             "yticklabels" -> pure ax {axYTickLabels = Just (map T.strip (topSplit ',' (unbrace v)))}
-            "grid" -> pure ax {axGrid = v /= "none"}
-            "xmajorgrids" -> pure ax {axGrid = True}
-            "ymajorgrids" -> pure ax {axGrid = True}
-            "legend pos" -> pure ax {axLegendPos = v}
+            "grid" -> (\x -> ax {axGridX = x /= "none", axGridY = x /= "none"}) <$> oneOf k ["major", "both", "none"] (if isJust mv then v else "major")
+            "xmajorgrids" -> (\b -> ax {axGridX = b}) <$> boolOf k v
+            "ymajorgrids" -> (\b -> ax {axGridY = b}) <$> boolOf k v
+            "legend pos" -> (\x -> ax {axLegendPos = x}) <$> oneOf k ["north east", "north west", "south west", "south east", "outer north east"] v
             "legend entries" -> pure ax {axLegend = map T.strip (topSplit ',' (unbrace v))}
             "domain" -> case topSplit ':' v of
               [a, b] -> pure ax {axDomain = (a, b)}
               _ -> Left ("pgfplots の domain は a:b と書きます: " <> v)
-            "samples" -> (\x -> ax {axSamples = round x}) <$> numOf v
-            "axis equal" -> pure ax {axEqual = True}
-            "axis equal image" -> pure ax {axEqual = True}
-            "enlargelimits" -> pure ax {axEnlarge = v /= "false"}
-            "clip" -> pure ax {axClip = v /= "false"}
-            "unbounded coords" -> pure ax {axJump = v == "jump"}
+            "samples" -> (\n -> ax {axSamples = n}) <$> samplesOf v
+            "axis equal" -> (\b -> ax {axEqual = b}) <$> boolOf k v
+            "axis equal image" -> (\b -> ax {axEqual = b}) <$> boolOf k v
+            "enlargelimits" -> (\b -> ax {axEnlarge = b}) <$> boolOf k v
+            "clip" -> (\b -> ax {axClip = b}) <$> boolOf k v
+            "unbounded coords" -> (\x -> ax {axJump = x == "jump"}) <$> oneOf k ["jump", "discard"] v
             "compat" -> pure ax
-            "tick align" -> pure ax
-            "minor tick num" -> pure ax
-            "legend style" -> pure ax
-            _ -> Left ("pgfplots のオプションを知りません: " <> k)
+            _ -> Left ("G08812: pgfplots のオプションを知りません: " <> k)
+    oneOf k known v
+      | v `elem` known = pure v
+      | otherwise = Left ("G08812: pgfplots の " <> k <> " の値を知りません: " <> v)
+    boolOf k v = (/= "false") <$> oneOf k ["", "true", "false"] v
+    samplesOf s = do
+      v <- numOf s
+      let k = round v :: Int
+      if fromIntegral k /= v || k < 2 || k > 65535
+        then Left ("G08821" <> ": samples は 2 以上 65535 以下の整数で指定します: " <> s)
+        else pure k
     statements t = filter (not . T.null) (map T.strip (splitStatements t))
     splitStatements t = go' "" (T.unpack t) (0 :: Int)
       where
         go' acc s depth = case s of
           [] -> [T.pack (reverse acc)]
+          '\\' : d : more -> go' (d : '\\' : acc) more depth
           ';' : more | depth == 0 -> T.pack (reverse acc) : go' "" more depth
           c : more | c `elem` ("{[(" :: String) -> go' (c : acc) more (depth + 1)
           c : more | c `elem` ("}])" :: String) -> go' (c : acc) more (depth - 1)
@@ -339,12 +345,7 @@ axisSource fs sizeOf o body = do
               _ -> axDomain ax
             [] -> axDomain ax
           samplesE = case [s | ("samples", Just s) <- style0] of
-            s : _ -> do
-              v <- numOf s
-              let k = round v :: Int
-              if fromIntegral k /= v || k < 2 || k > 65535
-                then Left ("G08821" <> ": samples は 2 以上 65535 以下の整数で指定します: " <> s)
-                else pure k
+            s : _ -> samplesOf s
             [] -> pure (axSamples ax)
           jump = axJump ax || any (\(k, v) -> k == "unbounded coords" && v == Just "jump") style0
           restrictY = case [d | ("restrict y to domain", Just d) <- style0] of
@@ -360,6 +361,7 @@ axisSource fs sizeOf o body = do
           b <- evalNumber Map.empty (snd dom)
           k <- samplesE
           pure [a + (b - a) * fromIntegral i / fromIntegral (k - 1) | i <- [0 .. k - 1]]
+      traverse_ (oneOf "mark" ["none", "*", "o", "square*", "square", "x", "+", "diamond*"] . T.strip) [m | ("mark", Just m) <- style0]
       pts <- dataOf variable xs (T.stripStart rest2)
       missingSemicolon (T.stripStart rest2)
       let restricted = case restrictY of
@@ -443,12 +445,15 @@ axisSource fs sizeOf o body = do
           nrm = raw / mag
           step = (if nrm < 1.5 then 1 else if nrm < 3 then 2 else if nrm < 7 then 5 else 10) * mag
           first = fromIntegral (ceiling (lo / step - 1e-9) :: Integer) * step
-       in takeWhile (<= hi + 1e-9) [first + step * fromIntegral i | i <- [0 :: Int ..]]
-    fmtNum v
-      | abs (v - fromIntegral (round v :: Integer)) < 1e-9 = let i = round v :: Integer in if i < 0 then "-" <> T.pack (show (abs i)) else T.pack (show i)
-      | otherwise =
-          let s = T.pack (show (fromIntegral (round (v * 100) :: Integer) / 100 :: Double))
-           in if "-" `T.isPrefixOf` s then "-" <> T.drop 1 s else s
+       in takeWhile (<= hi + 1e-9 * step) [first + step * fromIntegral i | i <- [0 :: Int ..]]
+    -- a tick to two decimals, and to as many more as tell the ticks of a short axis apart
+    fmtNum :: Double -> Double -> Text
+    fmtNum len v =
+      let places = max 2 (2 - floor (lnD len / lnD 10 + 1e-9)) :: Int
+          scaled = round (abs v * 10 ^^ places) :: Integer
+          (whole, part) = scaled `divMod` (10 ^ places)
+          decimals = T.dropWhileEnd (== '0') (T.justifyRight places '0' (T.pack (show part)))
+       in (if v < 0 && scaled /= 0 then "-" else "") <> T.pack (show whole) <> (if T.null decimals then "" else "." <> decimals)
 
 -- | The keys of a plot that are not TikZ's.
 isPlotOnly :: Text -> Bool
@@ -456,7 +461,6 @@ isPlotOnly k =
   k
     `elem` [ "mark",
              "mark size",
-             "mark options",
              "only marks",
              "no marks",
              "no markers",
@@ -466,7 +470,6 @@ isPlotOnly k =
              "variable",
              "unbounded coords",
              "restrict y to domain",
-             "restrict x to domain",
              "forget plot"
            ]
     || T.all isSpace k

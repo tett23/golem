@@ -43,6 +43,7 @@ exprToXml = \case
     ("mn", [MathAtom t]) -> txt "mn" t
     ("mo", [MathAtom t]) -> txt "mo" t
     ("mi", [MathAtom t]) -> txt "mi" t
+    ("mathrm", [MathAtom t]) -> XEl "mi" [("mathvariant", "normal")] [XText t]
     ("mtext", [MathAtom t]) -> txt "mtext" t
     ("mspace", [MathAtom w]) -> XEl "mspace" [("width", w)] []
     ("merror", [MathAtom t]) -> el "merror" [txt "mtext" t]

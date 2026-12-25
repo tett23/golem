@@ -1474,7 +1474,7 @@ numberTable fe u tbl r nb = case r of
                         ms = concat [x | (_, _, _, _, _, (_, _, x)) <- lineOrder lid]
                   ],
                   Map.fromList [(lid, SetLine emptyLine fs 0 (concat [x | (_, _, _, _, _, (x, _, _)) <- lineOrder lid]) (concat [x | (_, _, _, _, _, (_, x, _)) <- lineOrder lid]) Nothing 0) | lid <- ids],
-                  Map.fromList [(lid, [(if sized then 0 else j, SetLine l ts (scOffset c + sh) [] [] Nothing 0) | (ri, ci, j, l, sh, _) <- cellOrder lid, Just c <- [cellAt ri ci]]) | lid <- ids]
+                  Map.fromList [(lid, [(if sized then 0 else fromIntegral j * cellPitch - fromIntegral (gridOf j) * pitch, SetLine l ts (scOffset c + sh) [] [] Nothing 0) | (ri, ci, j, l, sh, _) <- cellOrder lid, Just c <- [cellAt ri ci]]) | lid <- ids]
                 )
               | (start, h) <- zip starts heights,
                 let ids = [start .. start + h - 1]

@@ -35,7 +35,7 @@ matching open close = go (0 :: Int) []
     go depth acc t = case T.uncons t of
       Nothing -> (T.pack (reverse acc), "")
       Just (c, rest)
-        | c == '\\', Just (d, rest') <- T.uncons rest, d `elem` ("{}[]" :: String) -> go depth (d : c : acc) rest'
+        | c == '\\', Just (d, rest') <- T.uncons rest -> go depth (d : c : acc) rest'
         | c == close && depth == 0 -> (T.pack (reverse acc), rest)
         | c == close -> go (depth - 1) (c : acc) rest
         | c == open -> go (depth + 1) (c : acc) rest
