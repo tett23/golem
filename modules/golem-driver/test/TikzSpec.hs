@@ -7,6 +7,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
+import Golem.Preflight.View (PageView (..), View (..))
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..))
 import Support
 import System.Directory (copyFile, createDirectoryIfMissing, doesFileExist, listDirectory)
@@ -125,6 +126,23 @@ tikzTests =
           _ <- findPdf "build/pdf/" (brWritten r)
           svgs <- filter (".svg" `isSuffixOf`) <$> listDirectory (dir </> "build/html/images/golem-tikz")
           length svgs @?= 1,
+      testCase "root ADR 0794 I6: golem preflight gives a TikZ picture no G09008 and no G09018"
+        $ withTikzBook
+          []
+          ( T.unlines
+              [ "# 図",
+                "",
+                "@math",
+                "```tikz alt=\"線\"",
+                "\\draw[line width=0.1pt] (0,0) -- (1,0);",
+                "```"
+              ]
+          )
+        $ \dir -> do
+          p <- preflight (defaultPreflightOptions dir) {poFonts = realProvider}
+          v <- maybe (assertFailure (show (prDiagnostics p))) pure (prView p)
+          length (concatMap pvImages (vwPages v)) @?= 1
+          [d | d <- prDiagnostics p, diagCode d `elem` map DiagnosticCode ["G09008", "G09018"]] @?= [],
       testCase "root ADR 0642: TikZ diagnostics stop output and report exact codes"
         $ withTikzBook
           []

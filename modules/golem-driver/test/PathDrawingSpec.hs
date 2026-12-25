@@ -22,7 +22,8 @@ import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Figure (..), Fig
 import Golem.Driver
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Pdf (Paint (..), PaintSource (..), PaintSpace (..))
-import Golem.Preflight.View (View (..))
+import Golem.Pdf.Rect (Rect (..))
+import Golem.Preflight.View (ImageView (..), PageView (..), View (..))
 import Golem.Project (Project (..), ProjectFailure (..), SourceFile (..))
 import Golem.Syntax
 import Golem.Syntax.Sha256 (sha256)
@@ -111,6 +112,35 @@ outOfRange = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\" 
 -- | The streams of a PDF that draw an SVG ('Golem.Pdf.Drawing.drawingContent').
 drawingStreams :: BS.ByteString -> IO [BS.ByteString]
 drawingStreams pdf = filter ("/GolemSRGB cs /GolemSRGB CS" `BS.isInfixOf`) <$> inflateAll pdf
+
+{- | The swatches of root ADR 0794 after those of 'plateStyle': rich and
+alike are of one colour, and the inline code is in rich.
+-}
+inkStyle :: BS.ByteString
+inkStyle =
+  plateStyle
+    <> "rich = { cmyk = [100, 100, 100, 100] }\n"
+    <> "alike = { cmyk = [100, 100, 100, 100] }\n"
+    <> "most = { cmyk = [100, 100, 100, 50] }\n"
+    <> "heavy = { cmyk = [100, 100, 100, 51] }\n"
+    <> "dense = { plates = { Dense = 65535 } }\n"
+    <> "[[plate]]\nname = \"Dense\"\nrole = \"spot\"\ncmyk = [65535, 65535, 65535, 65535]\n"
+    <> "[gradients.deep]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"30pt\", \"0pt\"]\nstops = [{ at = 0, color = \"mag\" }, { at = 1, color = \"heavy\" }]\n"
+    <> "[character-styles.code]\ncolor = \"rich\"\n"
+
+-- | The G09008, G09015 and G09018 of golem preflight, by their codes and messages with FIG for the path of a figure.
+reportedCodes :: PreflightResult -> [(Text, Text)]
+reportedCodes p = [(c, foldr (`T.replace` "FIG") (diagMessage d) paths) | d <- prDiagnostics p, let DiagnosticCode c = diagCode d, c `elem` ["G09008", "G09015", "G09018"]]
+  where
+    paths = [ivPath iv | Just v <- [prView p], page <- vwPages v, iv <- pvImages page]
+
+-- | 'reportedCodes' of a chapter with the file f.emet and the swatches of 'inkStyle', under the built-in print.
+preflightOf :: Text -> Text -> IO [(Text, Text)]
+preflightOf source emet = withArt source [("f.emet", TE.encodeUtf8 emet)] "" $ \tmp -> do
+  BS.appendFile (tmp </> "style.toml") inkStyle
+  p <- preflight (defaultPreflightOptions tmp) {poFonts = fakeProvider}
+  assertBool (show (prDiagnostics p)) (isJust (prView p))
+  pure (reportedCodes p)
 
 -- | The PDF of a build of the project and its diagnostics.
 pdfBuild :: FilePath -> IO (Maybe BS.ByteString, [Diagnostic])
@@ -264,6 +294,47 @@ pathDrawingTests =
         plates <- contentsWith "a = { plates = { Leaf = 65535 }, overprint-fill = true }\nb = { plates = { Leaf = 0 } }\n"
         length plates @?= 1
         contentsWith "a = { cmyk = [60, 0, 90, 0] }\nb = { cmyk = [0, 0, 0, 0] }\n" >>= (@?= plates),
+      testCase "root ADR 0794 I1, I2, I3: golem preflight reads the swatches and the lines of the drawings of Emet" $ do
+        let drawingOf items = "import golem::layout::*\nimport golem::types::*\n@block\npub fig :: Drawing\nfig = drawing 90 40 \"fig\" [" <> T.intercalate ", " items <> "]\n"
+            programOf ops = "import golem::pdf::*\n@block\npub fig :: Program\nfig = program 90 40 \"fig\" [" <> T.intercalate ", " ops <> "]\n"
+            sq paint line = "path (" <> paint <> ") (" <> line <> ") [moveTo 0 0, lineTo 30 0, lineTo 0 30, closePath]"
+            solid name = sq ("Just (solidFill :" <> name <> ")") "Nothing"
+            checked body = preflightOf (body <> "@import f.emet * as f\n\n@f.fig\n")
+            tooMuch name total = ("G09015", "色の総インキ量が多すぎます: " <> name <> "（" <> total <> "%、350% 超）")
+            thin = [("G09018", "線が細すぎます: 図版の線 FIG（0.05mm、0.10mm 未満、PDF の 1 ページ目）")]
+        checked "" (drawingOf []) >>= (@?= [])
+        checked "" (programOf []) >>= (@?= [])
+        checked "" (drawingOf [solid "mag", solid "leaf", solid "most"]) >>= (@?= [])
+        -- the first name of the swatches of the colour
+        checked "" (drawingOf [solid "rich", solid "rich"]) >>= (@?= [tooMuch "alike" "400"])
+        checked "" (programOf ["fillColor \"rich\"", "rect 0 0 30 30", "Fill"]) >>= (@?= [tooMuch "alike" "400"])
+        checked "" (programOf ["fillColor \"rich\"", "rect 0 0 30 30", "EndPath"]) >>= (@?= [])
+        -- the text has the colour already, by its other name
+        checked "本文の[code: x]。\n\n" (drawingOf [solid "alike"]) >>= (@?= [tooMuch "rich" "400"])
+        checked "" (drawingOf [sq "Just (gradientFill :deep)" "Nothing"]) >>= (@?= [tooMuch "heavy" "351"])
+        checked "" (drawingOf [solid "dense"]) >>= (@?= [tooMuch "dense" "400"])
+        checked "" (drawingOf [sq "Nothing" "Just (stroke :mag 0.1417)"]) >>= (@?= thin)
+        checked "" (programOf ["strokeColor \"mag\"", "lineWidth 0.1417", "rect 0 0 30 30", "Stroke"]) >>= (@?= thin)
+        checked "" (programOf ["FillColorSpace \"DeviceRGB\"", "rect 0 0 30 30", "Fill"])
+          >>= (@?= [("G09008", "この設定では使えない色空間の図版です: FIG（rgb）。Golem は画像の色を変換しないので、CMYK に変換した画像に替えます")]),
+      testCase "root ADR 0794 I4: a drawing split into two columns has one G09018, of its line on the paper" $
+        withArt ("@import f.emet * as f\n\n" <> T.replicate 144 "あ" <> "\n\n@nonumber\n@figure split=2 width=12zw\n:::\n@f.fig\n\nキャプション。\n:::\n") [("f.emet", "import golem::layout::*\nimport golem::types::*\n@block\npub fig :: Drawing\nfig = drawing 120 360 \"fig\" [path Nothing (Just (stroke :mag 0.1417)) [moveTo 0 0, lineTo 120 360]]\n")] "" $ \tmp -> do
+          BS.writeFile (tmp </> "style.toml") (withBodyFont horizontal2 <> plateStyle)
+          p <- preflight (defaultPreflightOptions tmp) {poFonts = fakeProvider}
+          v <- maybe (assertFailure (show (prDiagnostics p))) pure (prView p)
+          case concatMap pvImages (vwPages v) of
+            [a, b] -> do
+              assertBool (show [(length (pvImages q), map ivRect (pvImages q)) | q <- vwPages v]) (rectX (ivRect a) /= rectX (ivRect b))
+              -- each half as high as the figure whole, which is at its own size
+              map (rectH . ivRect) [a, b] @?= [180 * 65536, 180 * 65536]
+              map (rectH . ivPlaced) [a, b] @?= [360 * 65536, 360 * 65536]
+            other -> assertFailure (show (map ivRect other))
+          map snd (reportedCodes p) @?= ["線が細すぎます: 図版の線 FIG（0.05mm、0.10mm 未満、PDF の 1 ページ目）"],
+      testCase "root ADR 0794 I6: the figures of SVG are rgb as before, and @hide has no G09008" $ do
+        svg <- preflightOf "@import f.emet * as f\n\n@f.fig\n" (TE.decodeUtf8 (figureEmet "fig" ("data:image/svg+xml," <> triangle)))
+        map fst svg @?= ["G09008"]
+        hidden <- preflightOf "@hide height=18mm\n:::\n隠す文。\n:::\n" ""
+        hidden @?= [],
       testCase "root ADR 0579 I5: a zero-height drawing reports E06104 at the call and places no figure" $
         withArt "@import f.emet * as f\n\n@f.fig\n" [("f.emet", "import golem::layout::*\n@block\npub fig :: Drawing\nfig = drawing 50 0 \"alt\" []\n")] "" $ \tmp -> do
           e <- evaluated tmp

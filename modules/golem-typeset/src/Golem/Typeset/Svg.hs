@@ -193,7 +193,7 @@ recolorFigure _ figure = figure
 
 -- | The resolved layout IR becomes a vector form without a file parser.
 layoutDrawing :: D.ResolvedDrawing -> P.Drawing
-layoutDrawing (D.PdfProgram w h _ ops) = P.Drawing (w, h) [P.DrawPdfOps (map pdfOp ops)] [1, 0, 0, 1, 0, 0]
+layoutDrawing (D.PdfProgram w h _ ops) = P.Drawing (w, h) [P.DrawPdfOps (map pdfOp ops)] []
   where
     pdfOp = \case
       D.PdfMove x y -> P.PdfMove (x, y)
@@ -224,7 +224,7 @@ layoutDrawing (D.PdfProgram w h _ ops) = P.Drawing (w, h) [P.DrawPdfOps (map pdf
       D.PdfShading g -> case g of
         D.Axial a b stops -> P.PdfProcessShading (P.Axial a b) (stopColors stops)
         D.Concentric center radius stops -> P.PdfProcessShading (P.Concentric center radius) (stopColors stops)
-layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) [1, 0, 0, 1, 0, 0]
+layoutDrawing (D.Drawing w h _ items) = P.Drawing (w, h) (concatMap item items) []
   where
     item = \case
       D.Group t children -> [P.DrawGroup (matrix t) Nothing (concatMap item children)]

@@ -44,6 +44,7 @@ baseView pdf exps =
     { vwPages = [],
       vwFonts = [],
       vwSwatchesUsed = Map.empty,
+      vwFigureSwatches = Map.empty,
       vwBleed = 0,
       vwIntentProfile = Nothing,
       vwX4 = [],

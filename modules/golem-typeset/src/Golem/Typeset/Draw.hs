@@ -837,12 +837,12 @@ data DrawnFigure = DrawnFigure
     dfFigure :: !PlacedFigure
   }
 
--- | The source and displayed bounds of the original figure placement.
-figureView :: Rect -> PlacedFigure -> V.ImageView
-figureView r pf = V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf))
+-- | The source and displayed bounds of the original figure placement, and the rectangle it is drawn whole in.
+figureView :: Rect -> Rect -> PlacedFigure -> V.ImageView
+figureView whole r pf = V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf)) whole
 
 frameImageView :: (FrameImage, PlacedFrame) -> V.ImageView
-frameImageView (fi, f) = V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) (fst (fiKey fi)) False
+frameImageView (fi, f) = V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) (fst (fiKey fi)) False (fiRect fi)
 
 -- | What one page draws.
 data PageDrawn = PageDrawn
@@ -1199,7 +1199,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                 { V.pvIndex = i,
                   V.pvTrim = Rect 0 0 pw ph,
                   -- the images of the frames are checked as figures, at the rectangles they are drawn in (root ADR 0527)
-                  V.pvImages = map (\f -> figureView (dfClipped f) (dfFigure f)) (pdImages pd) <> map frameImageView (pdFrameImages pd),
+                  V.pvImages = map (\f -> figureView (wholeRect (pgVertical geom) (dfFigure f) (dfPlaced f)) (dfClipped f) (dfFigure f)) (pdImages pd) <> map frameImageView (pdFrameImages pd),
                   V.pvLines = [V.LineView r (lrKind rec) (lrSpan rec) (lrOverfull rec) | (rec, _) <- pdLines pd, Just r <- [lrRect rec]],
                   -- the lines drawn again on the other page of a spread are measured by G09012 alone (root ADR 0492)
                   V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us],
@@ -1210,11 +1210,24 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                 }
             swatchName sw = listToMaybe [n | n <- Map.keys (stSwatches style), pdfSwatch style n == Just sw]
             used' = nubOrd ([c | pd <- drawn, u <- pdUses pd, Just c <- [guColor u]] <> [n | pd <- drawn, sw <- pdBackgrounds pd, Just n <- [swatchName sw]])
+            {- the first swatch of each colour of the drawings of Emet that no
+            swatch of the pages has (root ADR 0794); for G09015 alone, so that
+            G09021 names the swatches of the pages as before -}
+            colorOfName name = P.swatchColor <$> pdfSwatch style name
+            namesByColor = Map.fromListWith (\_ first' -> first') [(color, name) | name <- Map.keys (stSwatches style), Just color <- [colorOfName name]]
+            usedColors = Set.fromList (mapMaybe colorOfName used')
+            figureSwatches =
+              [ name
+              | color <- nubOrd [P.swatchColor sw | pd <- drawn, P.SvgFigure drawing <- map (pfContent . dfFigure) (pdImages pd) <> map (fiContent . fst) (pdFrameImages pd), sw <- P.duPaints (P.drawingUse drawing)],
+                Set.notMember color usedColors,
+                Just name <- [Map.lookup color namesByColor]
+              ]
             view =
               V.View
                 { V.vwPages = zipWith pageView [1 ..] drawn,
                   V.vwFonts = [let (path, form) = lfFaceFile fonts ix in V.FontView (T.pack path) form | ix <- nub [k `div` 2 | P.FontRef k <- Map.keys fontsUsed]],
                   V.vwSwatchesUsed = Map.fromList (mapMaybe swatchOfName used'),
+                  V.vwFigureSwatches = Map.fromList (mapMaybe swatchOfName figureSwatches),
                   V.vwBleed = bleed,
                   V.vwIntentProfile = P.pxProfile <$> intent,
                   V.vwX4 = P.verify objects,
@@ -1293,7 +1306,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
         | otherwise =
             mapMaybe
               printImageNotice
-              ( [ figureView (dfPlaced f) pf
+              ( [ figureView (dfPlaced f) (dfPlaced f) pf
                 | pd <- drawn,
                   f <- pdImages pd,
                   let pf = dfFigure f,
@@ -3585,6 +3598,17 @@ frameLineStart f r sl
   | pfrVertical f = (rectX r + Sp (unSp (rectW r) `div` 2), rectY r + rectH r)
   | otherwise = (rectX r, rectY r + rectH r - zwToSp (slSize sl) baselineRatio)
 
+{- | The rectangle of the whole image of a figure, from the one it is placed
+in: a part of a split figure is placed in its part of the image (root ADR
+0509).
+-}
+wholeRect :: Bool -> PlacedFigure -> Rect -> Rect
+wholeRect vertical pf r@(Rect x y w h) = case pfPart pf of
+  Nothing -> r
+  Just fp
+    | vertical -> Rect (x + w + fprStart fp - fprFull fp) y (fprFull fp) h
+    | otherwise -> Rect x (y + h + fprStart fp - fprFull fp) w (fprFull fp)
+
 {- | The image of a figure: the content of its Figure (docs/adr ADR 0183).
 A part of a split figure draws the whole image cut to its rectangle, the
 image of its first part; a part after the first is an artifact (root ADR
@@ -3601,11 +3625,7 @@ figureMarkWithUses env fid r pf
        in case pfPart pf of
             Nothing -> (P.Tagged leaf marks, toUses marks rawUses)
             Just fp ->
-              let Rect x y w h = r
-                  full
-                    | pgVertical (deGeom env) = Rect (x + w + fprStart fp - fprFull fp) y (fprFull fp) h
-                    | otherwise = Rect x (y + h + fprStart fp - fprFull fp) w (fprFull fp)
-                  (fMarks, fRawUses) = tikzFigureMarks (deFonts env) (piStyle (deInput env)) (deScreen env) (pgFontSize (deGeom env)) full tf
+              let (fMarks, fRawUses) = tikzFigureMarks (deFonts env) (piStyle (deInput env)) (deScreen env) (pgFontSize (deGeom env)) (wholeRect (pgVertical (deGeom env)) pf r) tf
                   cMarks = [P.Clipped r fMarks]
                in if fprIndex fp == 0 then (P.Tagged leaf cMarks, toUses fMarks fRawUses) else (P.Artifact P.Pagination cMarks, [])
   | otherwise = (figureMark env fid r pf, [])
@@ -3615,11 +3635,7 @@ figureMark _ _ r pf | T.null (pfSource pf) = P.Tagged (P.LeafId (figureSite (pfU
 figureMark env fid r pf = case pfPart pf of
   Nothing -> P.Tagged leaf [image fid r]
   Just fp ->
-    let Rect x y w h = r
-        full
-          | pgVertical (deGeom env) = Rect (x + w + fprStart fp - fprFull fp) y (fprFull fp) h
-          | otherwise = Rect x (y + h + fprStart fp - fprFull fp) w (fprFull fp)
-        marks = [P.Clipped r [image (fprBase fp) full]]
+    let marks = [P.Clipped r [image (fprBase fp) (wholeRect (pgVertical (deGeom env)) pf r)]]
      in if fprIndex fp == 0 then P.Tagged leaf marks else P.Artifact P.Pagination marks
   where
     leaf = P.LeafId (figureSite (pfUnit pf) <> [0])

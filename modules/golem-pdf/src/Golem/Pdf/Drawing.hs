@@ -16,6 +16,7 @@ module Golem.Pdf.Drawing
     drawingGradients,
     drawingPlates,
     screenDrawing,
+    drawnFromSvg,
   )
 where
 
@@ -39,10 +40,16 @@ import Golem.Pdf.Swatch
 data Drawing = Drawing
   { drSize :: !(Rational, Rational),
     drItems :: ![DrawItem],
-    -- | the matrix [a b c d e f] of the viewBox of an SVG into its size, applied to the items already (root ADR 0464)
-    drViewBox :: ![Rational]
+    {- | the matrix [a b c d e f] of the viewBox of an SVG into its size, applied
+    to the items already (root ADR 0464); empty for a drawing that is not of
+    an SVG (root ADR 0794)
+    -} drViewBox :: ![Rational]
   }
   deriving stock (Eq, Show)
+
+-- | Whether a drawing is of an SVG, and not one Emet returned or one the page draws itself (root ADR 0794).
+drawnFromSvg :: Drawing -> Bool
+drawnFromSvg = not . null . drViewBox
 
 data DrawItem
   = DrawPath !PathPaint ![PathSeg]

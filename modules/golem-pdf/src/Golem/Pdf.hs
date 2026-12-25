@@ -2,6 +2,7 @@
 module Golem.Pdf
   ( module Golem.Pdf.Writer,
     module Golem.Pdf.Drawing,
+    module Golem.Pdf.DrawingUse,
     module Golem.Pdf.Gradient,
     module Golem.Pdf.Image,
     module Golem.Pdf.Import,
@@ -17,6 +18,7 @@ module Golem.Pdf
 where
 
 import Golem.Pdf.Drawing
+import Golem.Pdf.DrawingUse
 import Golem.Pdf.Gradient
 import Golem.Pdf.Image hiding (flate)
 import Golem.Pdf.Import

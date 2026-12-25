@@ -28,6 +28,7 @@ viewWith paints fonts spots =
     { vwPages = [PageView n (Rect 0 0 (Sp 1000) (Sp 1000)) [] [] [] [] False (Just True) False | n <- [1 .. 3]],
       vwFonts = [],
       vwSwatchesUsed = Map.empty,
+      vwFigureSwatches = Map.empty,
       vwBleed = Sp 1000000,
       vwIntentProfile = Nothing,
       vwX4 = [],
