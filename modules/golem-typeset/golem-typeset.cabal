@@ -57,6 +57,7 @@ library
                     Golem.Typeset.Tcy
                     Golem.Typeset.TextArt
                     Golem.Typeset.Tikz
+                    Golem.Typeset.TikzText
                     Golem.Typeset.TextLayer
                     Golem.Typeset.Timings
                     Golem.Typeset.WrapMark

@@ -118,7 +118,7 @@ settlePagesWithCached stages cacheDir printed inp1 geom fonts =
   -- the pictures drawn with characters are figures of their drawings (root ADR 0602)
   case textArtBook (\n t -> textArtSource n (taMinScale t)) fonts (piStyle inp1) (pgFontSize geom) (piBook inp1) of
     Left ds -> pure (Left ds)
-    Right drawn -> case tikzBook fonts (piStyle inp1) (pgFontSize geom) drawn of
+    Right drawn -> case tikzBook inp1 geom fonts drawn of
       Left ds -> pure (Left ds)
       Right (drawn2, tikzMap) -> settlePagesOf stages cacheDir printed tikzMap inp1 {piBook = drawn2} geom fonts
 
@@ -1239,7 +1239,7 @@ G07146 (root ADR 0491).
 fitCharacterWarnings :: PdfInput -> PageGeometry -> LoadedFonts -> [Diagnostic]
 fitCharacterWarnings inp geom fonts =
   let -- the pictures in the lines, for their widths (root ADR 0786)
-      drawn = either (const Map.empty) (bookLinePictures . fst) (tikzBook fonts (piStyle inp) (pgFontSize geom) (piBook inp))
+      drawn = either (const Map.empty) (bookLinePictures . fst) (tikzBook inp geom fonts (piBook inp))
       fe = flowEnv inp {piBook = (piBook inp) {bookLinePictures = drawn}} geom fonts emptyAssumed
       units = fst (flowUnits fe)
    in fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units

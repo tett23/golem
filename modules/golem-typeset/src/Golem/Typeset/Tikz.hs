@@ -11,6 +11,7 @@ module Golem.Typeset.Tikz
     mathGlyphs,
     tikzFigureMarks,
     tikzFigureSvg,
+    tikzOverfulls,
   )
 where
 
@@ -21,7 +22,7 @@ import Data.Either (partitionEithers)
 import Data.List (mapAccumL, nub)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -31,6 +32,8 @@ import Golem.Color qualified as Color
 import Golem.Doc.IR
 import Golem.Doc.Made (documentPictures, pictureKey)
 import Golem.Font (GlyphOutline (..), OutlineSegment (..))
+import Golem.Layout.KnuthPlass (MathBox (..))
+import Golem.Layout.Look (Look (..))
 import Golem.LayoutSpec (PageGeometry (..), pageGeometry)
 import Golem.Length (Sp (..), Unit (Pt), fromSp, zwToSp)
 import Golem.Length.Decimal (showRationalDigits)
@@ -42,8 +45,10 @@ import Golem.Project.Style.Types (Style (..), Swatch (..))
 import Golem.Syntax (Diagnostic, FileId (..), Severity (Error), SrcSpan (..), diagnostic, mkSpan)
 import Golem.Tikz
 import Golem.Tikz.IR
-import Golem.Typeset.Fonts (FontProvider, LoadedFonts (..), PdfInput (..), Shaped (..), bodyRole, loadPdfFonts)
-import Golem.Typeset.Label (LabelPiece (..), Placed (..), PlacedPart (..), SetPiece (..), placeParts, setPiece)
+import Golem.Typeset.Fonts (FontProvider, LoadedFonts (..), PdfInput (..), Shaped (..), bodyRole, docStyle, loadPdfFonts)
+import Golem.Typeset.Label (LabelPiece (..), Placed (..), PlacedPart (..), SetPiece (..), placePart, setPiece)
+import Golem.Typeset.Math (inlineMathBoxOf, mathFontOf)
+import Golem.Typeset.TikzText
 
 tikzPrefix :: Text
 tikzPrefix = "golem-tikz:"
@@ -59,24 +64,34 @@ tikzColorOf style name = case Map.lookup name (stSwatches style) of
   Just (Swatch (c, m, y, k)) -> Just (CmykColor (c * 100) (m * 100) (y * 100) (k * 100))
   Nothing -> Nothing
 
-tikzEnv :: LoadedFonts -> Style -> Sp -> TikzEnv
-tikzEnv fonts style size =
+-- | The compilation of the pictures of a file, whose character styles and hyphenation their type has (root ADR 0805).
+tikzEnv :: PdfInput -> PageGeometry -> LoadedFonts -> FileId -> TikzEnv
+tikzEnv inp geom fonts fid =
   TikzEnv
     { teColor = tikzColorOf style,
       teNode = measureNode fonts style size,
+      teLines = textLines inp geom fonts fid,
+      teFile = fid,
       teFontSize = realToFrac (fromSp Pt size),
       teStyles = stTikzStyles style
     }
+  where
+    style = docStyle inp fid
+    size = pgFontSize geom
 
 measureNode :: LoadedFonts -> Style -> Sp -> [LabelRun] -> NodeBox
 measureNode fonts style size runs =
-  let boxes = [let (w', h', d') = measurePart part in (scale * w', scale * h', scale * d') | LabelRun scale part <- runs]
+  let boxes = [if styledRun run then styled run else let (w', h', d') = measurePart (lrPart run); scale = lrScale run in (scale * w', scale * h', scale * d') | run <- runs]
       w = sum [bw | (bw, _, _) <- boxes]
       h = maximum (0 : [bh | (_, bh, _) <- boxes])
       d = maximum (0 : [bd | (_, _, bd) <- boxes])
    in NodeBox w h d
   where
     pt = realToFrac (fromSp Pt size) :: Double
+    -- in a character style, as the body sets it (root ADR 0805)
+    styled run = case lrPart run of
+      Literal t | not (T.null t) -> let look = typeLook style (Sp (round (toRational (unSp size) * toRational (lrScale run)))) (lrStyle run); em = realToFrac (fromSp Pt (lkSize look)) in (realToFrac (fromSp Pt (fst (typeGlyphs fonts look t))), 0.75 * em, 0.25 * em)
+      _ -> (0, 0, 0)
     measurePart = \case
       Literal "" -> (0, 0, 0)
       part -> case labelPiece fonts style part of
@@ -84,16 +99,18 @@ measureNode fonts style size runs =
         SetMath _ box -> (realToFrac (ML.bW box) * pt, realToFrac (ML.bH box) * pt, realToFrac (ML.bD box) * pt)
 
 {- | A part of the label of a node in the role of the body, a formula with
-the macros of style.toml; without a font for math it is its source.
+the macros of style.toml; without a font for math it is its source. A piece
+of a formula is made only with that font (root ADR 0805).
 -}
 labelPiece :: LoadedFonts -> Style -> LabelPart -> SetPiece
 labelPiece fonts style = \case
   Literal t -> text t
-  Formula tex ->
-    let (nodes, _) = parseMathWithDiags (fst (parseStyleMacros (stMathMacros style))) tex
-     in fromMaybe (text tex) (setPiece fonts (bodyRole style) (MathPiece (nodesToMathExpr nodes)))
+  Formula tex -> fromMaybe (text tex) (setPiece fonts role (MathPiece (formula tex)))
+  FormulaPiece k tex -> maybe (SetText []) (\mf -> SetMath (ML.mfFace mf) (inlineMathBoxOf mf (MathBoxPiece k (formula tex)))) (mathFontOf fonts role)
   where
-    text = fromMaybe (SetText []) . setPiece fonts (bodyRole style) . TextPiece
+    role = bodyRole style
+    text = fromMaybe (SetText []) . setPiece fonts role . TextPiece
+    formula tex = nodesToMathExpr (fst (parseMathWithDiags (fst (parseStyleMacros (stMathMacros style))) tex))
 
 {- | The glyphs of a formula with their characters: a glyph of the font of
 the formula has a space, and the glyph 0 of a character of \text that the
@@ -111,16 +128,17 @@ mathGlyphs box = mapMaybe glyph (ML.bItems box)
 "golem-tikz:N", and the pictures in the lines (root ADR 0786), whose
 drawings are by their names and whose sizes the book takes.
 -}
-tikzBook :: LoadedFonts -> Style -> Sp -> Book -> Either [Diagnostic] (Book, Map Text TikzFigure)
-tikzBook fonts style size book =
+tikzBook :: PdfInput -> PageGeometry -> LoadedFonts -> Book -> Either [Diagnostic] (Book, Map Text TikzFigure)
+tikzBook inp geom fonts book =
   case concat errors <> lineErrors of
     [] -> Right (book {bookDocs = docs, bookLinePictures = Map.map (linePicture size) lines'}, Map.union lines' (Map.fromList (concat figs)))
     ds -> Left ds
   where
-    env = tikzEnv fonts style size
+    style = piStyle inp
+    size = pgFontSize geom
     macros = fst (parseStyleMacros (stMathMacros style))
-    (lines', lineErrors) = foldl' line (Map.empty, []) (concatMap documentPictures (bookTexts book))
-    line (done, es) (body, opts)
+    (lines', lineErrors) = foldl' line (Map.empty, []) [(tikzEnv inp geom fonts fid, picture) | d@(Document fid _) <- bookTexts book, picture <- documentPictures d]
+    line (done, es) (env, (body, opts))
       | Map.member key done = (done, es)
       | otherwise = case compileInlineTikz env opts body of
           Left tds -> (done, es <> map tikzDiagnostic tds)
@@ -129,11 +147,11 @@ tikzBook fonts style size book =
         key = pictureKey body opts
     tikzDiagnostic d = diagnostic (tdCode d) Error (tdSpan d) (tdMessage d)
     (docs, figs, errors) = unzip3 (snd (mapAccumL doc 1 (bookDocs book)))
-    doc k (Document fid bs) = let (k', (bs', fs, es)) = blocks k bs in (k', (Document fid bs', fs, es))
-    blocks k bs =
-      let (k', rs) = mapAccumL block k bs
+    doc k (Document fid bs) = let (k', (bs', fs, es)) = blocks (tikzEnv inp geom fonts fid) k bs in (k', (Document fid bs', fs, es))
+    blocks env k bs =
+      let (k', rs) = mapAccumL (block env) k bs
        in (k', ([b | (b, _, _) <- rs], concat [f | (_, f, _) <- rs], concat [e | (_, _, e) <- rs]))
-    block k b@(Block sp lbl lang body) = case body of
+    block env k b@(Block sp lbl lang body) = case body of
       FigureBlock fig@Figure {figSource = FigureTikz bodyLines mOpts} ->
         case compileTikz env mOpts bodyLines of
           Left tds ->
@@ -142,20 +160,20 @@ tikzBook fonts style size book =
           Right tf ->
             let src = tikzSource k
              in (k + 1, (Block sp lbl lang (FigureBlock fig {figSource = FigureFile src}), [(src, tf)], formulaErrors macros bodyLines tf))
-      BulletList items -> let (k', (is, f, e)) = listItems k items in (k', (Block sp lbl lang (BulletList is), f, e))
-      OrderedList items -> let (k', (is, f, e)) = listItems k items in (k', (Block sp lbl lang (OrderedList is), f, e))
+      BulletList items -> let (k', (is, f, e)) = listItems env k items in (k', (Block sp lbl lang (BulletList is), f, e))
+      OrderedList items -> let (k', (is, f, e)) = listItems env k items in (k', (Block sp lbl lang (OrderedList is), f, e))
       DefList gs ->
-        let (k', rs) = mapAccumL (\j g -> mapAccumL blocks j (dgDefs g)) k gs
+        let (k', rs) = mapAccumL (\j g -> mapAccumL (blocks env) j (dgDefs g)) k gs
          in (k', (Block sp lbl lang (DefList [g {dgDefs = [x | (x, _, _) <- r]} | (g, r) <- zip gs rs]), concat [f | r <- rs, (_, f, _) <- r], concat [e | r <- rs, (_, _, e) <- r]))
       FrameBlock name held ->
-        let (k', (bs', f, e)) = blocks k held
+        let (k', (bs', f, e)) = blocks env k held
          in (k', (Block sp lbl lang (FrameBlock name bs'), f, e))
       QuoteBlock held ->
-        let (k', (bs', f, e)) = blocks k held
+        let (k', (bs', f, e)) = blocks env k held
          in (k', (Block sp lbl lang (QuoteBlock bs'), f, e))
       _ -> (k, (b, [], []))
-    listItems k items =
-      let (k', rs) = mapAccumL (\j i -> blocks j (itemBlocks i)) k items
+    listItems env k items =
+      let (k', rs) = mapAccumL (\j i -> blocks env j (itemBlocks i)) k items
        in (k', ([i {itemBlocks = x} | (i, (x, _, _)) <- zip items rs], concat [f | (_, f, _) <- rs], concat [e | (_, _, e) <- rs]))
 
 {- | The errors of the formulas in the nodes of a picture (root ADR 0639),
@@ -167,13 +185,17 @@ formulaErrors :: Map Text Macro -> [LocatedText] -> TikzFigure -> [Diagnostic]
 formulaErrors macros body tf =
   nub
     [ mathDiagnostic place found
-    | tex <- nub [t | LabelItem l <- tfItems tf, Formula t <- map lrPart (tlContent l)],
+    | tex <- nub (concat [formulaIn (lrPart run) | LabelItem l <- tfItems tf, run <- tlContent l]),
       let (_, diags) = parseMathWithDiags macros tex,
       not (null diags),
       let (place, exact) = placeOf tex,
       found <- if exact then diags else [d {mdSpan = (0, spanEnd place - spanStart place)} | d <- diags]
     ]
   where
+    formulaIn = \case
+      Formula t -> [t]
+      FormulaPiece _ t -> [t]
+      Literal _ -> []
     placeOf tex = case [at | l <- body, Just at <- [within tex l]] of
       at : _ -> (at, True)
       [] -> (maybe (mkSpan (FileId 0) 0 0) locSpan (listToMaybe body), False)
@@ -220,7 +242,7 @@ tikzWebBook provider inp
         loaded <- loadPdfFonts provider inp
         pure $ do
           fonts <- loaded
-          (drawn, tfMap) <- tikzBook fonts (piStyle inp) (pgFontSize geom) book
+          (drawn, tfMap) <- tikzBook inp geom fonts book
           let existingUsed = Set.fromList (Map.keys (bookImages book))
               (st', results) = mapAccumL (rewriteDoc fonts (pgFontSize geom) tfMap) (existingUsed, Map.empty) (bookDocs drawn)
               (docs', svgsList, foundList) = unzip3 results
@@ -244,14 +266,13 @@ tikzWebBook provider inp
                 )
   where
     book = piBook inp
-    style = piStyle inp
     missingOf fonts fontSize at tf =
       [ (at, t, fst (lfFaceFile fonts (ix `div` 2)))
-      | (P.FontRef ix, 0, t, _) <- snd (tikzFigureMarks fonts style False fontSize (Rect 0 0 (ptToSp (tfWidth tf)) (ptToSp (tfHeight tf))) tf)
+      | (P.FontRef ix, 0, t, _) <- snd (tikzFigureMarks fonts inp False fontSize (Rect 0 0 (ptToSp (tfWidth tf)) (ptToSp (tfHeight tf))) tf)
       ]
     ptToSp pt = Sp (round (pt * 65536))
     -- a picture in a line, also turned as a whole in a vertical book (root ADR 0786); its words are on its element
-    lineImage fonts geom st (key, turned, tf) = case tikzFigureSvg fonts style (pgFontSize geom) turned "" tf of
+    lineImage fonts geom st (key, turned, tf) = case tikzFigureSvg fonts inp (pgFontSize geom) turned "" tf of
       Left why -> (st, Left (diagnostic "G08810" Error (pictureSpan key) why))
       Right bytes -> let (path, _, next) = allocSvgPath st bytes in (next, Right (key, turned, path, bytes))
     pictureSpan key = fromMaybe (mkSpan (piStyleFile inp) 0 0) (listToMaybe [locSpan l | d <- bookTexts book, (body, opts) <- documentPictures d, pictureKey body opts == key, l <- body])
@@ -267,7 +288,7 @@ tikzWebBook provider inp
       FigureBlock fig@Figure {figSource = FigureFile src}
         | isTikzSource src,
           Just tf <- Map.lookup src tfMap ->
-            case tikzFigureSvg fonts style fontSize False (figAlt fig) tf of
+            case tikzFigureSvg fonts inp fontSize False (figAlt fig) tf of
               Left why -> (st, (b, Map.empty, [Left (diagnostic "G08810" Error sp why)]))
               Right bytes ->
                 let (path, _, nextSt) = allocSvgPath st bytes
@@ -308,8 +329,8 @@ hexLower = TE.encodeUtf8 . T.concatMap (\c -> let n = fromEnum c in T.pack [hexD
       | otherwise = toEnum (fromEnum 'a' + i - 10)
 
 -- | Convert a TikzFigure into PDF marks and used glyphs within a target rectangle.
-tikzFigureMarks :: LoadedFonts -> Style -> Bool -> Sp -> Rect -> TikzFigure -> ([P.Mark], [(P.FontRef, Int, Text, Rect)])
-tikzFigureMarks fonts style isScreen size (Rect rx ry rw rh) tf
+tikzFigureMarks :: LoadedFonts -> PdfInput -> Bool -> Sp -> Rect -> TikzFigure -> ([P.Mark], [(P.FontRef, Int, Text, Rect)])
+tikzFigureMarks fonts inp isScreen size (Rect rx ry rw rh) tf
   | tfWidth tf <= 0 || tfHeight tf <= 0 = ([], [])
   | otherwise =
       let sx = toRational (unSp rw) / toRational (tfWidth tf)
@@ -319,6 +340,7 @@ tikzFigureMarks fonts style isScreen size (Rect rx ry rw rh) tf
           ptPt (x, y) = (ptX x, ptY y)
           scaleLen v = Sp (max 0 (round (toRational v * sx)))
           ref ix = P.FontRef (2 * ix)
+          style = docStyle inp (tfFile tf)
           toPdfColor (CmykColor c m y k)
             | isScreen =
                 let (r8, g8, b8) = Color.cmykPercentToRgb8 (div100 c, div100 m, div100 y, div100 k)
@@ -368,18 +390,37 @@ tikzFigureMarks fonts style isScreen size (Rect rx ry rw rh) tf
               let (lx, ly) = tlAt tl
                   ox = ptX lx
                   oy = ptY ly
-                  scaled scale = Sp (round (toRational (unSp size) * (sy / 65536) * toRational scale))
-                  parts = [(scaled scale, zwToSp (scaled scale), labelPiece fonts style part) | LabelRun scale part <- tlContent tl]
-                  (lMarks, lUses) = unzip [(partMarks part, partUses part) | part <- zip parts (placeParts ox [(at, piece) | (_, at, piece) <- parts])]
+                  (_, drawnRuns) = mapAccumL drawRun ox (tlContent tl)
+                  (lMarks, lUses) = unzip drawnRuns
+                  drawRun before run =
+                    let scaledPt = Sp (round (toRational (unSp size) * (sy / 65536) * toRational (lrScale run)))
+                        start = maybe before (\x -> ox + Sp (round (toRational x * sx))) (lrX run)
+                        at = zwToSp scaledPt
+                        placed = placePart start at (labelPiece fonts style (lrPart run))
+                     in case lrPart run of
+                          Literal txt | styledRun run -> styledMarks start (typeLook style scaledPt (lrStyle run)) txt
+                          _ -> (ppEnd placed, (partMarks at placed, partUses scaledPt at placed))
+                  -- as the body sets it, in the colour of its style (root ADR 0805)
+                  styledMarks start look txt =
+                    let (width, gs) = typeGlyphs fonts look txt
+                        colour = lkColor look >>= tikzColorOf style
+                        placed = [(g, start + fst (tgAt g), oy + snd (tgAt g)) | g <- gs]
+                     in ( start + width,
+                          ( [toPdfColor c | Just c <- [colour]]
+                              <> [typeMark (ref (tgFace g)) (lfCode fonts (tgFace g) (tgGlyph g)) g x y | (g, x, y) <- placed]
+                              <> [toPdfColor (tlColor tl) | isJust colour],
+                            [(ref (tgFace g), tgGlyph g, tgText g, Rect x oy (tgSize g) (tgSize g)) | (g, x, _) <- placed]
+                          )
+                        )
                   placeOf at start (gx, gy) = (start + at gx, oy + at gy)
-                  partMarks ((_, at, _), placed) =
+                  partMarks at placed =
                     [ case item of
                         PlacedGlyph start (gx, gy) (dx, dy) s face g _ _ ->
                           let (x, y) = placeOf at start (gx, gy) in P.GlyphRun (ref face) (at s) [(lfCode fonts face g, x + at dx, y + at dy)]
                         PlacedRule start x y w h -> let (left, bottom) = placeOf at start (x, y) in P.Rule (Rect left bottom (at w) (at h))
                     | item <- ppItems placed
                     ]
-                  partUses ((scaledPt, at, _), placed) =
+                  partUses scaledPt at placed =
                     [ let (x, y) = placeOf at start g in (ref face, gid, t, Rect x y (at s) (at s))
                     | PlacedGlyph start g _ s face gid t _ <- ppItems placed
                     ]
@@ -395,17 +436,40 @@ tikzFigureMarks fonts style isScreen size (Rect rx ry rw rh) tf
           rendered = map renderItem (tfItems tf)
        in (concatMap fst rendered, concatMap snd rendered)
 
+-- | The mark of a glyph in a look: what the body draws, with its synthetic bold and slant (root ADR 0805).
+typeMark :: P.FontRef -> Int -> TypeGlyph -> Sp -> Sp -> P.Mark
+typeMark f code g x y
+  | tgStretch g /= 1 = P.TransformedGlyphRun f (tgSize g) (tgStroke g) [((tgStretch g, 0, tgSlant g, 1), code, x, y)]
+  | tgSlant g /= 0 || tgStroke g > 0 = P.StyledGlyphRun (P.RunStyle 1000 False (tgSlant g) (tgStroke g)) f (tgSize g) [(code, x, y)]
+  | otherwise = P.GlyphRun f (tgSize g) [(code, x, y)]
+
+{- | The lines that are too long for the @text width@ of their node, in a
+picture drawn at a width: by how much, and the statement of the node
+(root ADR 0805).
+-}
+tikzOverfulls :: Sp -> TikzFigure -> [(Sp, SrcSpan)]
+tikzOverfulls width tf = [(Sp (max 1 (round (toRational over * toRational (unSp width) / toRational (tfWidth tf)))), at) | tfWidth tf > 0, (at, over) <- tfOverfull tf]
+
 -- | A mark of an upright label turned and scaled about the start of its line.
 turnedMark :: (Double, Double, Double, Double) -> (Sp, Sp) -> P.Mark -> P.Mark
 turnedMark m start mark
   | m == (1, 0, 0, 1) = mark
   | otherwise = case mark of
+      P.StyledGlyphRun (P.RunStyle _ _ slant stroke) f size gs -> transformed f size stroke [((1, 0, slant, 1), g, x, y) | (g, x, y) <- gs]
+      P.TransformedGlyphRun f size stroke gs -> transformed f size stroke gs
       P.GlyphRun f size gs -> P.TransformedGlyphRun f size 0 [((toRational a, toRational b, toRational c, toRational d), g, x', y') | (g, x, y) <- gs, let (x', y') = turn (x, y)]
       P.Rule at | p : ps <- map turn (rectCorners at) -> P.FilledPath P.NonZero (P.Path [P.SubPath p (map P.LineTo ps) True])
       _ -> mark
   where
     (a, b, c, d) = m
     turn = turnedPoint m start
+    -- the width of a stroke is not of the text matrix but of the page
+    transformed f size stroke gs = P.TransformedGlyphRun f size (Sp (round (toRational (unSp stroke) * toRational (scaleOf m)))) [(inner (toRational a, toRational b, toRational c, toRational d) g, code, x', y') | (g, code, x, y) <- gs, let (x', y') = turn (x, y)]
+    inner (a', b', c', d') (e, f, g, h) = (a' * e + c' * f, b' * e + d' * f, a' * g + c' * h, b' * g + d' * h)
+
+-- | How much a matrix scales a length, the same in all directions.
+scaleOf :: (Double, Double, Double, Double) -> Double
+scaleOf (a, b, c, d) = sqrt (abs (a * d - b * c))
 
 turnedPoint :: (Double, Double, Double, Double) -> (Sp, Sp) -> (Sp, Sp) -> (Sp, Sp)
 turnedPoint (a, b, c, d) (x0, y0) (x, y) = (x0 + part a c, y0 + part b d)
@@ -424,8 +488,8 @@ rectCorners :: Rect -> [(Sp, Sp)]
 rectCorners (Rect x y w h) = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
 
 -- | Render a TikzFigure to SVG bytes, outlining text and math glyphs as paths (root ADR 0642), upright or turned a quarter clockwise (root ADR 0786).
-tikzFigureSvg :: LoadedFonts -> Style -> Sp -> Bool -> Text -> TikzFigure -> Either Text ByteString
-tikzFigureSvg fonts style size turned alt tf = do
+tikzFigureSvg :: LoadedFonts -> PdfInput -> Sp -> Bool -> Text -> TikzFigure -> Either Text ByteString
+tikzFigureSvg fonts inp size turned alt tf = do
   itemsSvg <- zipWithM' renderSvgItem [0 :: Int ..] (tfItems tf)
   let drawn = T.concat itemsSvg
       (width, height)
@@ -452,6 +516,7 @@ tikzFigureSvg fonts style size turned alt tf = do
           <> "</svg>"
   pure (TE.encodeUtf8 svg)
   where
+    style = docStyle inp (tfFile tf)
     pt = realToFrac (fromSp Pt size) :: Double
     zipWithM' = zipWithM
     fmtD d = showRationalDigits 6 (toRational d)
@@ -487,7 +552,7 @@ tikzFigureSvg fonts style size turned alt tf = do
                   <> (if op < 1 then " stroke-opacity=\"" <> fmtD op <> "\"" else "")
             pathEl = "<path d=\"" <> T.intercalate " " (map segD (tpShape tp)) <> "\"" <> fillPart <> strokePart <> "/>"
          in Right (clippedBy idx (tpClip tp) pathEl)
-      LabelItem tl -> clippedBy idx (tlClip tl) <$> runPaths (labelInk tl) (fst (tlAt tl)) (tlContent tl)
+      LabelItem tl -> clippedBy idx (tlClip tl) <$> runPaths tl (labelInk tl) (fst (tlAt tl)) (tlContent tl)
     clippedBy idx clip el = case clip of
       [] -> el
       cs ->
@@ -500,15 +565,32 @@ tikzFigureSvg fonts style size turned alt tf = do
           turn (x, y)
             | tlMatrix tl == (1, 0, 0, 1) = (x, y)
             | otherwise = (x0 + a * (x - x0) + c * (y0 - y), y0 - (b * (x - x0) + d * (y0 - y)))
-       in (y0, turn, " fill=\"" <> rgbAttr (tlColor tl) <> "\"" <> (if tlOpacity tl < 1 then " fill-opacity=\"" <> fmtD (tlOpacity tl) <> "\"" else ""))
-    runPaths ink@(ly, _, _) startX runs =
-      T.concat . concat <$> zipWithM (partPaths ink ly) parts (placeParts startX [(\r -> realToFrac r * emPt, piece) | (emPt, piece) <- parts])
+       in (y0, turn, inkOf "fill" tl (tlColor tl))
+    inkOf name tl color = " " <> name <> "=\"" <> rgbAttr color <> "\"" <> (if tlOpacity tl < 1 then " " <> name <> "-opacity=\"" <> fmtD (tlOpacity tl) <> "\"" else "")
+    runPaths _ _ _ [] = Right ""
+    runPaths tl ink@(ly, turn, _) before (run : rest) = do
+      (end, paths) <- case lrPart run of
+        -- as the body sets it, in the colour of its style (root ADR 0805)
+        Literal txt | styledRun run -> do
+          let look = typeLook style (Sp (round (toRational (unSp size) * toRational (lrScale run)))) (lrStyle run)
+              (width, gs) = typeGlyphs fonts look txt
+              color = fromMaybe (tlColor tl) (lkColor look >>= tikzColorOf style)
+              points = realToFrac . fromSp Pt :: Sp -> Double
+              strokeOf g
+                | tgStroke g > 0 = inkOf "stroke" tl color <> " stroke-width=\"" <> fmtD (points (tgStroke g) * scaleOf (tlMatrix tl)) <> "\""
+                | otherwise = ""
+          (,) (start + points width) <$> mapM (\g -> glyphPath (tgStretch g, tgSlant g) (ly, turn, inkOf "fill" tl color <> strokeOf g) (start + points (fst (tgAt g))) (ly - points (snd (tgAt g))) (points (tgSize g)) (0, 0) (tgFace g) (tgGlyph g) (tgText g)) gs
+        part -> do
+          let placed = placePart start (\r -> realToFrac r * emPt) (labelPiece fonts style part)
+          (,) (ppEnd placed) <$> mapM (itemPath ink ly emPt) (ppItems placed)
+      more <- runPaths tl ink end rest
+      pure (T.concat paths <> more)
       where
-        parts = [(scale * pt, labelPiece fonts style part) | LabelRun scale part <- runs]
-    partPaths ink ly (emPt, _) placed = mapM (itemPath ink ly emPt) (ppItems placed)
+        emPt = lrScale run * pt
+        start = maybe before (fst (tlAt tl) +) (lrX run)
     itemPath ink@(_, turn, fill) oy emPt = \case
       PlacedGlyph start (x, y) offset s face g t _ ->
-        glyphPath ink (start + realToFrac x * emPt) (oy - realToFrac y * emPt) (realToFrac s * emPt) offset face g t
+        glyphPath (1, 0) ink (start + realToFrac x * emPt) (oy - realToFrac y * emPt) (realToFrac s * emPt) offset face g t
       PlacedRule start x y w h ->
         let (left, top, width, height) = (start + realToFrac x * emPt, oy - realToFrac (y + h) * emPt, realToFrac w * emPt, realToFrac h * emPt)
             corners = [(left, top), (left + width, top), (left + width, top + height), (left, top + height)]
@@ -516,10 +598,12 @@ tikzFigureSvg fonts style size turned alt tf = do
               if map turn corners == corners
                 then "<rect x=\"" <> fmtD left <> "\" y=\"" <> fmtD top <> "\" width=\"" <> fmtD width <> "\" height=\"" <> fmtD height <> "\"" <> fill <> "/>"
                 else "<path d=\"M " <> T.intercalate " L " [fmtD px <> " " <> fmtD py | (px, py) <- map turn corners] <> " Z\"" <> fill <> "/>"
-    glyphPath (_, turn, fill) x baseline scalePt (ox, oy) face gid txt =
+    -- a glyph drawn out along the line and slanted
+    glyphPath :: (Rational, Rational) -> (Double, (Double, Double) -> (Double, Double), Text) -> Double -> Double -> Double -> (Rational, Rational) -> Int -> Int -> Text -> Either Text Text
+    glyphPath (stretch, slant) (_, turn, fill) x baseline scalePt (ox, oy) face gid txt =
       case lfGlyphOutline fonts face gid of
         OutlinePath segs ->
-          let at (ex, ey) = turn (x + (realToFrac ox + realToFrac ex) * scalePt, baseline - (realToFrac oy + realToFrac ey) * scalePt)
+          let at (ex, ey) = turn (x + (realToFrac ox + realToFrac (if (stretch, slant) == (1, 0) then ex else stretch * ex + slant * ey)) * scalePt, baseline - (realToFrac oy + realToFrac ey) * scalePt)
               ds = outlineSegs at segs
            in if null ds then Right "" else Right ("<path d=\"" <> T.intercalate " " ds <> "\"" <> fill <> "/>")
         OutlineUnconvertible _ -> Left ("グリフの輪郭を取れません: " <> txt)
