@@ -1,6 +1,6 @@
 # ADR 0681: 文書だけの変更で CI のビルドとテストを省く
 
-Status: accepted
+Status: superseded [{"part":"I2 のうち `scripts-macos` の実行の条件と、I3 で省略を認める条件","by":["docs/adr/0817-run-the-macos-script-tests-only-for-script-changes.md"],"kind":"replace"}]
 
 ## 文脈
 

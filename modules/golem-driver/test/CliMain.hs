@@ -23,6 +23,7 @@ import NewPlanSpec (newPlanTests)
 import NumberUnitBuildSpec (numberUnitBuildTests)
 import PathDrawingSpec (pathDrawingTests)
 import PublicationSpec (publicationTests)
+import SamePlaceBooksSpec (samePlaceBooksTests)
 import SecuritySpec
 import SettingSpec (settingTests)
 import SourcePositionSpec (sourcePositionTests)
@@ -57,6 +58,7 @@ tests =
         functionsTests,
         callsTests,
         bookFiltersTests,
+        samePlaceBooksTests,
         sourcePositionTests,
         sugarFiltersTests,
         sugarCallTests,

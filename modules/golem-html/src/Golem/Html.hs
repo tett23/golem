@@ -985,11 +985,10 @@ blockHtml c (Block sp lbl blang body) = case body of
   Heading l _ is ->
     let tag = "h" <> T.pack (show l)
         info = Map.lookup sp (bookHeadings (cBook c))
-        anchor = maybe (headingAnchor lbl sp) hiAnchor info
         headingStyle = Map.lookup l (Map.findWithDefault (hcHeadingStyles (cCfg c)) (spanFile sp) (hcLocalHeadingStyles (cCfg c)))
         cls = [("class", "ps-" <> hhsName h) | Just h <- [headingStyle]]
         heading = maybe c (\h -> withFontStyle Nothing (hhsFeatures h) c) headingStyle
-     in [el tag ([("id", anchor)] <> cls) (titledNodes (hcLanguage (cCfg c)) (cBook c) (spanFile sp) (Just l) True (info >>= hiNumberText) (foldMap inlineText is) (inlines heading is)), nl]
+     in [el tag ([("id", htmlIdAt (cBook c) sp)] <> cls) (titledNodes (hcLanguage (cCfg c)) (cBook c) (spanFile sp) (Just l) True (info >>= hiNumberText) (foldMap inlineText is) (inlines heading is)), nl]
   BulletList items -> [el "ul" (idAttr lbl <> listClass (NE.length . hlBullets)) (nl : concatMap (item inList Nothing) items), nl]
   OrderedList items ->
     let start = case items of
@@ -1460,7 +1459,7 @@ index c sp =
     unplaced = \case
       Text s _ -> s == mkSpan (FileId 0) 0 0
       _ -> False
-    anchor i (fid, loc) = [Element "a" [("href", linkTo c fid (spanAnchor loc))] [textOf (T.pack (show (i :: Int)))]]
+    anchor i (fid, loc) = [Element "a" [("href", linkTo c fid (htmlIdAt (cBook c) loc))] [textOf (T.pack (show (i :: Int)))]]
     link i = \case
       AtMark m -> (i + 1, anchor i m)
       Between a b -> (i + 2, anchor i a <> [textOf "\x2013"] <> anchor (i + 1) b)
@@ -1510,7 +1509,7 @@ channelList c sp name =
                       []
                       ( inlines c (ceBody e)
                           <> ( if locators
-                                 then textOf " " : intercalate [textOf ", "] [[Element "a" [("href", linkTo c fid (channelAnchor name lsp))] [textOf (tshow i)]] | (i, (fid, lsp)) <- zip [1 :: Int ..] (ceLocations e)]
+                                 then textOf " " : intercalate [textOf ", "] [[Element "a" [("href", linkTo c fid (htmlIdAt (cBook c) lsp))] [textOf (tshow i)]] | (i, (fid, lsp)) <- zip [1 :: Int ..] (ceLocations e)]
                                  else []
                              )
                       ),
@@ -1526,16 +1525,9 @@ channelList c sp name =
   where
     locators = maybe False channelLocators (Map.lookup name (bookChannelDecls (cBook c)))
 
--- | The id at an item of a channel: c-<channel>-<file>-<start> (golem-doc ADR 0007).
-channelAnchor :: Text -> SrcSpan -> Text
-channelAnchor name (SrcSpan (FileId f) s _) = "c-" <> name <> "-" <> T.pack (show f) <> "-" <> T.pack (show s)
-
 -- | The empty span of the label of a note, the place its references go (root ADR 0422).
 labelSpan :: Text -> Node
 labelSpan l = el "span" [("id", l)] []
-
-spanAnchor :: SrcSpan -> Text
-spanAnchor (SrcSpan (FileId f) s _) = "i-" <> T.pack (show f) <> "-" <> T.pack (show s)
 
 -- | The nodes of inlines; a run of adjacent rubies is written as one ruby of its segments (root ADR 0511).
 inlines :: Ctx -> [InlineF r] -> [Node]
@@ -1724,10 +1716,10 @@ inlineBody c = \case
   Endnote _ n _ _ ->
     let key = cnKey (cEndnotes c) n
      in [Element "a" [plainAttr "epub:type" "noteref", plainAttr "class" "endnoteref", ("href", linkTo c (cnHome (cEndnotes c)) ("endnote-" <> key)), plainAttr "id" ("endnoteref-" <> key)] [textOf (endnoteText c n)]]
-  IndexMark sp _ -> [el "span" [("id", spanAnchor sp)] []]
+  IndexMark sp _ -> [el "span" [("id", htmlIdAt (cBook c) sp)] []]
   -- an empty span with an id when the channel shows where its items are (golem-doc ADR 0007)
   ChannelItem sp ci
-    | maybe False channelLocators (Map.lookup (ciChannel ci) (bookChannelDecls (cBook c))) -> [el "span" [("id", channelAnchor (ciChannel ci) sp)] []]
+    | maybe False channelLocators (Map.lookup (ciChannel ci) (bookChannelDecls (cBook c))) -> [el "span" [("id", htmlIdAt (cBook c) sp)] []]
     | otherwise -> []
   -- the mark in a span, each number a link to its entry in the file of its bibliography;
   -- no link without one (golem-html ADR 0003, docs/adr/0266)

@@ -318,6 +318,7 @@ pageMapTests =
       Book
         { bookDocs = [Document fid [Block spanA Nothing Nothing (Paragraph Nothing [Text spanA source])]],
           bookHeadings = Map.empty,
+          bookAnchors = Map.empty,
           bookFigures = Map.empty,
           bookListings = Map.empty,
           bookTables = Map.empty,

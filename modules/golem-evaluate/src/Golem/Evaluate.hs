@@ -675,7 +675,7 @@ assembleResults channels handlers program contextOf style styleFid styleText man
           noteStyle = case selectedBibliographyDeclaration style styleFid of
             Right (Just declaration) -> either (const Nothing) Just (Bib.bibliographyForLanguage (mdLanguage (manifestMetadata manifest)) declaration)
             _ -> Nothing
-          (book, s1Diags) = assemble cfg evalDeferred (maybe id prepareBibliographyNotes noteStyle masteredDocs)
+          (book, s1Diags) = assemble cfg evalDeferred (tellApart (maybe id prepareBibliographyNotes noteStyle masteredDocs))
           -- the separators between numbers and titles, by file: a heading's from
           -- its [headings.<l>], a caption's from the paragraph style caption (Golem ADR 0372)
           separators =

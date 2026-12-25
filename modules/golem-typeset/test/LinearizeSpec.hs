@@ -54,6 +54,7 @@ bookWithFormat pieces =
     { bookDocs = [],
       bookSeparators = Map.empty,
       bookHeadings = Map.empty,
+      bookAnchors = Map.empty,
       bookFigures = Map.empty,
       bookListings = Map.empty,
       bookTables = Map.empty,

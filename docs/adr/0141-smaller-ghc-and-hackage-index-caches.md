@@ -1,6 +1,6 @@
 # ADR 0141: GHC と Hackage の索引のキャッシュから、CI が読まないファイルを除く
 
-Status: superseded [{"by":["docs/adr/0152-remove-hackage-index-tar-gz-before-cache.md"],"part":"`01-index.tar.gz` の除き方"}]
+Status: superseded [{"by":["docs/adr/0152-remove-hackage-index-tar-gz-before-cache.md"],"part":"`01-index.tar.gz` の除き方"},{"part":"GHC のキャッシュのキーと中身","by":["docs/adr/0816-skip-the-haskell-setup-when-ghc-is-cached.md"],"kind":"replace"}]
 
 ## 文脈
 

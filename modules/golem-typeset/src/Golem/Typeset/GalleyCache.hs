@@ -22,17 +22,20 @@ import Codec.CBOR.Read (deserialiseFromBytes)
 import Codec.CBOR.Term (decodeTerm, encodeTerm)
 import Codec.CBOR.Write (toStrictByteString)
 import Control.Exception (IOException, try)
+import Control.Monad.State.Strict (evalState, state)
 import Data.Binary (Binary (get, put), Get, Put, getWord8, putWord8)
 import Data.Binary.Get (runGetOrFail)
 import Data.Binary.Put (runPut)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
+import Data.Functor.Const (Const (..))
 import Data.IntMap.Strict qualified as IntMap
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Golem.Doc.Cbor (inlinesTerm, termInlinesE)
 import Golem.Doc.IR (CellSpan (..), Inline, MathExpr (..), RubyOptions (..), RubySize (..))
+import Golem.Doc.Made (traverseInlineSpans)
 import Golem.Layout.Japanese (Anchor (..))
 import Golem.Layout.KnuthPlass (AdjustOrder (..), BoxContent (..), GlueKind (..), Hyphen (..), Item (..), Leaf (..), Line (..), MarkBox (..), MarkNumber (..), MathBox (..), NoteChannel (..))
 import Golem.Layout.Look (AxisSetting (..), BoxSource, Decoration (..), InlineGlyph (..), Kerning (..), LinkDest (..), LinkTarget (..), Look (..), NoteId (..), Synthetic (..))
@@ -41,7 +44,7 @@ import Golem.Layout.Table (SetCell (..), SetTable (..), TableError (..))
 import Golem.Length (Sp)
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Project.Style.Types (RuleStyle (..))
-import Golem.Syntax (SrcSpan)
+import Golem.Syntax (SrcSpan (spanNth))
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Typeset.Flow.Types (Composed (..), PartLine (..), TableRefusal (..), Unit (..), UnitKind (..))
 import Numeric (showHex)
@@ -50,7 +53,7 @@ import System.FilePath ((</>))
 import Prelude hiding (getLine)
 
 flowMagic :: ByteString
-flowMagic = "GOLEM_GALLEY_FLOW_V4"
+flowMagic = "GOLEM_GALLEY_FLOW_V5"
 
 type TableResult = Either TableRefusal (SetTable, [[[([(NoteId, [Line])], [(SrcSpan, [PartLine])], [SrcSpan])]]])
 
@@ -712,15 +715,22 @@ putRubySize = \case RubySizeAbsolute sp -> putWord8 0 >> putSp sp; RubySizeRelat
 getRubySize :: Get RubySize
 getRubySize = getWord8 >>= \case 0 -> RubySizeAbsolute <$> getSp; 1 -> RubySizeRelative <$> getRational; _ -> fail "invalid RubySize"
 
+-- | Inlines in CBOR, which has the ranges alone, then the orders of their spans that are not 0 (root ADR 0810).
 putInlines :: [Inline] -> Put
-putInlines ins = putBytes (toStrictByteString (encodeTerm (inlinesTerm ins)))
+putInlines ins = do
+  putBytes (toStrictByteString (encodeTerm (inlinesTerm ins)))
+  putList (putPair putInt putInt) [(i, spanNth sp) | (i, sp) <- zip [0 ..] (concatMap spans ins), spanNth sp /= 0]
+  where
+    spans = getConst . traverseInlineSpans (\sp -> Const [sp])
 
 getInlines :: Get [Inline]
 getInlines = do
   bs <- getBytes
+  orders <- IntMap.fromList <$> getList (getPair getInt getInt)
+  let ordered sp = state $ \i -> (sp {spanNth = IntMap.findWithDefault 0 i orders}, i + 1)
   case deserialiseFromBytes decodeTerm (BL.fromStrict bs) of
     Right (rest, term) | BL.null rest -> case termInlinesE term of
-      Right ins -> pure ins
+      Right ins -> pure (if IntMap.null orders then ins else evalState (traverse (traverseInlineSpans ordered) ins) 0)
       Left _ -> fail "invalid Inlines term"
     _ -> fail "invalid Inlines CBOR"
 
