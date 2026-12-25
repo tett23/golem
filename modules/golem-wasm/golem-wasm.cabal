@@ -25,14 +25,15 @@ library
 
 -- the reactor module (docs/adr/0199), built for wasm32 only, by
 -- cabal.project.wasm: the exports of the C ABI and hs_init, no main, one
--- thread
+-- thread. The stack is 8 MiB, that of a native main thread: the 1 MiB of
+-- wasm-ld is too small for the recursion of the type checker of emet
 executable golem-wasm
   import:           warnings
   hs-source-dirs:   app
   main-is:          Main.hs
   ghc-options:
     -no-hs-main -optl-mexec-model=reactor
-    "-optl-Wl,--allow-multiple-definition,--export=hs_init,--export=golem_alloc,--export=golem_free,--export=golem_build_pdf,--export=golem_result_len,--export=golem_version"
+    "-optl-Wl,--allow-multiple-definition,-z,stack-size=8388608,--export=hs_init,--export=golem_alloc,--export=golem_free,--export=golem_build_pdf,--export=golem_result_len,--export=golem_version"
   build-depends:
     , base
     , bytestring

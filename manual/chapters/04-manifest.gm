@@ -134,6 +134,19 @@ chapters = [
 [code: $…$] でも書くには、プラグイン [code: dollar-math] を使います（第[ref-number plugins]章）。
 共通の数式マクロは [code: style.toml] の [code: \[math.macros\]] に定義します。
 
+化学式と反応式は、数式の中の [code: \\ce] で書きます。
+数字は下付きに、電荷は上付きになり、元素記号は立体で組まれます。
+
+```golem
+水に [math: \ce{Ba^2+}] を加える。
+[math: \ce{N2 + 3H2 <=> 2NH3}]
+```
+
+[code: +] や [code: ->] の前後には空白を置きます。
+空白の無い [code: -] は、結合か電荷になります。
+[code: NO_x] の [code: x] のような変数は、[code: \\ce] の外に書きます。
+読めない書き方は G02826 のエラーになり、代わりの書き方がメッセージに出ます。
+
 出力ごとの数式の扱いは次のとおりです。
 PDF では数式の組版結果を出し、構造要素と代替テキストには展開後の TeX 文字列を入れます。
 HTML と EPUB では MathML Core として出力し、EPUB のパッケージ文書では数式を含む章にだけ [code: properties="mathml"] を付けます。

@@ -37,14 +37,14 @@
 \draw[ai,very thick] (1.5,2.5) -- (4.5,-1.51) -- (7.5,-1.03) -- (10.5,-0.05);
 \foreach \x/\y in {1.5/-4.04,4.5/-2.8,7.5/-2.2,10.5/-1.3} { \filldraw[fill=paper,draw=ink] (\x,\y) circle (0.11); }
 \foreach \x/\y in {1.5/2.5,4.5/-1.51,7.5/-1.03,10.5/-0.05} { \fill[ai] (\x,\y) circle (0.11); }
-\node[anchor=west] at (1.7,2.6) {$\text{H}_2\text{O}$};
-\node[above] at (4.7,-1.45) {$\text{H}_2\text{S}$};
-\node[above] at (7.5,-0.95) {$\text{H}_2\text{Se}$};
-\node[above] at (10.5,0.05) {$\text{H}_2\text{Te}$};
-\node[anchor=west] at (1.7,-4.1) {$\text{CH}_4$};
-\node[below] at (4.6,-2.9) {$\text{SiH}_4$};
-\node[below] at (7.6,-2.3) {$\text{GeH}_4$};
-\node[below] at (10.6,-1.4) {$\text{SnH}_4$};
+\node[anchor=west] at (1.7,2.6) {$\ce{H2O}$};
+\node[above] at (4.7,-1.45) {$\ce{H2S}$};
+\node[above] at (7.5,-0.95) {$\ce{H2Se}$};
+\node[above] at (10.5,0.05) {$\ce{H2Te}$};
+\node[anchor=west] at (1.7,-4.1) {$\ce{CH4}$};
+\node[below] at (4.6,-2.9) {$\ce{SiH4}$};
+\node[below] at (7.6,-2.3) {$\ce{GeH4}$};
+\node[below] at (10.6,-1.4) {$\ce{SnH4}$};
 ```
 
 H₂S から H₂Te までの線を左へ延ばすと、水はおよそ −80 ℃ で沸くはずになる。

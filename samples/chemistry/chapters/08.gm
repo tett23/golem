@@ -66,10 +66,10 @@
 \fill[ai] (12.21,0.11) circle (0.055);
 \node at (10.75,0.00) {N};
 \node at (11.85,0.00) {N};
-\node at (1.00,-1.8) {$\text{H}_2\text{O}$};
-\node at (4.10,-1.8) {$\text{NH}_3$};
-\node at (7.60,-1.8) {$\text{CO}_2$};
-\node at (11.30,-1.8) {$\text{N}_2$};
+\node at (1.00,-1.8) {$\ce{H2O}$};
+\node at (4.10,-1.8) {$\ce{NH3}$};
+\node at (7.60,-1.8) {$\ce{CO2}$};
+\node at (11.30,-1.8) {$\ce{N2}$};
 ```
 
 [index reading=ひきょうゆうでんしつい: 非共有電子対]結合に使われない組を、[strong: 非共有電子対]と呼ぶ。

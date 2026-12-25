@@ -155,6 +155,7 @@ emetCompileTests =
       testCase "root_adr0733_i1_no_legacy_golem_emet_imports_outside_package" $ do
         let allowed =
               [ "Golem.Emet.Embed",
+                "Golem.Emet.Embed.Prelude",
                 "Golem.Emet.Gm",
                 "Golem.Emet.Host",
                 "Golem.Emet.IR",
