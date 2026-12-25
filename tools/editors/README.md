@@ -284,7 +284,7 @@ GOLEM=<golem> NVIM=third_party/nvim/bin/nvim sh tools/editors/nvim/test.sh --sel
 `fetch-nvim.sh` は、Neovim 0.12.6 を GitHub の neovim/neovim のリリースから `third_party/nvim/` に取り、アーカイブの SHA-256 を照合してから展開する。
 SHA-256 を固定しているのは Linux の x86-64 と macOS の arm64 の二つである。
 `GOLEM` は golem の実行ファイルである。
-CI では `editors-lsp` ジョブが、`build (ubuntu-24.04, outputs)` の golem を待って走らせる。
+CI では `editors-lsp` ジョブが、`build-outputs (ubuntu-24.04, outputs)` が上げた golem で走らせる。
 
 `nvim/test.sh` は、`nvim/tests/` のテストを一つずつ、`nvim --headless --clean -u nvim/init.lua` で走らせる。
 `--clean` なので、走らせる人の設定は読まない。

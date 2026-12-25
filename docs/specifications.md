@@ -290,7 +290,7 @@ PDF/A と PDF/UA への適合は、CI の `verapdf` ジョブが確かめる。
 `verapdf` ジョブは、宣言した本の PDF を veraPDF で PDF/A-2a と PDF/UA-1 として検証する。
 `ci` ジョブはこのジョブも待つので、適合しない PDF を組む変更はマージできない。
 
-検証する PDF は、`build` の x86-64 の `outputs` のランナーが組む。
+検証する PDF は、`build-outputs` の x86-64 の `outputs` のランナーが組む。
 このランナーは、蟹工船、The Tempest、figures、言語を切り替える `languages`（[ADR 0187](adr/0187-inline-language-switch.md)）の fixture と、構造の要素をすべて含む `conformance` の fixture（横組みと縦組みの二通り）の写しに、検証用の出力インテントと `pdfa = "2a"`、`pdfua = "1"` を足して組み（`scripts/ci/conformance-pdfs.sh`）、成果物 `conformance-pdfs` として上げる。
 出力インテントには、`scripts/ci/testdata/conformance/golem-test-cmyk.icc`（Golem のために作った小さな CMYK のプロファイル）を使う。
 `style.toml` に `intent` がある本では、写しの `intent` をこのプロファイルに替える。
@@ -663,7 +663,14 @@ CI は、検査を減らさずに時間を縮める（[ADR 0395](adr/0395-bring-
 新しく足した実行ファイルも、`tests-rest-b` で組む。
 `cabal build all` を組んで `dist-newstyle` を保存するのは、アーキテクチャごとに一つ動くジョブ `cache-dist` で、`ci` はこのジョブを待たない（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I3）。
 ビルドの計画を読む検査は、どのランナーでも `cabal build all` の計画を読み、組んだときの計画と要素の一覧が等しいことを `scripts/ci/same-plan.sh` で確かめる。
-x86-64 の出力は二つのランナーに分け、`outputs` がほかのジョブ（`visual`、`verapdf`、`wasm`、`editors-lsp`）が待つ成果物を、`outputs-checks` がそのほかの手順を受け持つ。
+出力を作るランナーは、`build` と同じ手順を走らせるジョブ `build-outputs` に分ける（[root ADR 0814](adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md)）。
+`build` の行列には、出力を作る脚を置かない。
+`build-outputs` の行列は、x86-64 の `outputs` と `outputs-checks`、aarch64 の `outputs` の三つの脚だけを持ち、ジョブの名前は `build-outputs (<runner>, <part>)` である。
+x86-64 の `outputs` は、ほかのジョブが使う成果物（`golem-linux-x86_64`、`wasm-native-list`、`conformance-pdfs`、`visual-pdfs`）を上げ、`outputs-checks` はそのほかの手順を受け持つ。
+aarch64 の `outputs` は、決定性の検査の出力を上げる。
+同じ実行の成果物を取り寄せるジョブは、それを上げるジョブを `needs` に持ち、GitHub の API に問い合わせて待つ手順を持たない。
+`determinism`、`visual`、`editors-lsp`、`verapdf`、`parser-fmt-manuscripts`、`sample-papers` の `needs` は、`changes` と `build-outputs` である。
+`wasm-compare` の `needs` は `changes`、`build-outputs`、`wasm` で、`wasm` が上げる一覧と `wasm-native-list` を `scripts/wasm/compare.sh --check` で比べる。
 
 golem-driver のテストのスイートは、どちらのアーキテクチャでも二つのランナーに分け、どのスイートもちょうど一つのランナーで走る（[ADR 0416](adr/0416-shorten-the-build-of-the-pull-request-ci.md) の I2）。
 振り分けは `scripts/ci/test-suites.sh` の `driver-a` と `driver-b` が決め、`driver-a` に挙げないスイートは `tests-driver-b` で走る。
@@ -1257,8 +1264,8 @@ CI は、変更が確認済みの文書だけであればビルドとテスト�
 `ci` は `changes` が成功してビルド不要と判定した場合に限り、ビルドとテストのジョブの省略を受け入れる。
 
 CI の `build` ジョブを実行するときは、`scripts/ci/test-suites.sh` が挙げるすべてのテストスイートを走らせる（[ADR 0291](adr/0291-run-the-tests-of-every-package-on-every-change.md)）。
-CI の実行の時間は、`build` のランナーのうち最も遅いもので決まり、そのランナーは多くの実行で `outputs` か `env` である。
-2026-11-10 に数えると、テストのスイートを省いて縮むのは、`tests-rest` が最後に終わったときの二番めのランナーとの差だけで、`main` への push の 15 回では 1 回、プルリクエストの 14 回では 7 回（差の中央値は 21 秒）だった（[記録](ci-timings/2026-11-10-the-build-runners-that-finish-last.md)）。
+2026-11-10 の CI の実行の時間は、`build` のランナーのうち最も遅いもので決まり、そのランナーは多くの実行で `outputs`（今は `build-outputs` の脚）か `env` だった。
+このとき、テストのスイートを省いて縮むのは、`tests-rest` が最後に終わったときの二番めのランナーとの差だけで、`main` への push の 15 回では 1 回、プルリクエストの 14 回では 7 回（差の中央値は 21 秒）だった（[記録](ci-timings/2026-11-10-the-build-runners-that-finish-last.md)）。
 テストは、`build-depends` に現れないほかのパッケージのファイル（フォント、フィクスチャ、`VERSION` など）も相対のパスで読むので、省く規則には、テストが読むファイルの一覧と、その一覧の検査が要る。
 
 CI の `build` ジョブのテストのスイートには、スイートの全体の時間の上限がある（[ADR 0292](adr/0292-limit-the-time-of-each-test-suite-by-the-median-of-main.md)）。
@@ -2642,14 +2649,9 @@ shem は ICC のプロファイルを使わず、拡大した小さい画像を�
 このテストが見つけない変化もある。
 PDF の Producer とインスタンス ID は画像に現れないので、`VERSION` だけを変えても参照は変わらない。
 
-CI では、`build` の x86-64 の `outputs` のランナーが、epubcheck と決定性の検査の出力より先に PDF を組んで成果物 `visual-pdfs` として上げ、`visual` ジョブが x86-64 で描いて比べる（[ADR 0095](adr/0095-visual-job-in-ci.md)、[ADR 0140](adr/0140-ci-split-test-runners-and-visual-pdfs-first.md)）。
-成果物は既定で 30 秒ごとに問い合わせる。
-見つからなければ初回と以降 4 間隔ごとに生成元のジョブを確認する。
-GitHub API が利用上限を返したときは、応答に従って待ってから再試行する（[ADR 0333](adr/0333-wait-for-ci-artifacts-with-fewer-api-requests.md)）。
-待ち終えた成果物は、`visual`、`wasm`、`editors-lsp`、`verapdf` のどれでも `scripts/ci/download-artifact.sh` で取り寄せる。
-この実行の同じ名前の期限切れでない成果物のうち `created_at` がいちばん新しいものを選び、zip の SHA-256 が `digest` と一致したときだけ展開する。
-成果物がない、`digest` がない、取り寄せが 404 か利用上限で失敗した、のどれかなら 5 秒おきに 12 回まで取り直し、いちばん新しいものが二つ以上あるとき、SHA-256 が一致しないとき、ほかの理由で取り寄せに失敗したときは、取り直さずに失敗する（[ADR 0442](adr/0442-download-the-waited-artifacts-with-retries-checked-by-digest.md)、[ADR 0446](adr/0446-pick-the-newest-artifact-of-a-name-across-attempts.md)）。
-集約ジョブの警告検査でも、ジョブ一覧の取得が利用上限に達したら最大 60 分待つ（[Golem ADR 0349](adr/0349-retry-ci-job-list-on-rate-limit.md)）。
+CI では、`build-outputs` の x86-64 の `outputs` のランナーが PDF を組んで成果物 `visual-pdfs` として上げ、`visual` ジョブが x86-64 で描いて比べる（[ADR 0095](adr/0095-visual-job-in-ci.md)、[ADR 0140](adr/0140-ci-split-test-runners-and-visual-pdfs-first.md)）。
+`build-outputs` が失敗すると、`visual` は省かれ、`ci` は失敗する（[root ADR 0814](adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md)）。
+集約ジョブの警告検査は、ジョブ一覧の取得が利用上限に達したら最大 60 分待つ（[Golem ADR 0349](adr/0349-retry-ci-job-list-on-rate-limit.md)）。
 全ページを取得してから各ジョブのログを検査する。
 比べる手順の実時間の上限は 600 秒で、shem が止まらなくなったことだけを見つけるためのものである。
 
@@ -2660,7 +2662,7 @@ GitHub API が利用上限を返したときは、応答に従って待ってか
 ### マニュアルと fixture の出力の検査
 
 CI は、見た目の回帰テストのほかに、組んだ出力の中身を道具で確かめる。
-CI の `build` の x86-64 の `outputs` のランナーは、二冊のマニュアルを組んだ後、それぞれのプロジェクトで `golem preflight --rules ../scripts/ci/manual-preflight.toml` を走らせ、終了コードが 0 であることを確かめる（[ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
+CI の `build-outputs` の x86-64 の `outputs-checks` のランナーは、二冊のマニュアルを組んだ後、それぞれのプロジェクトで `golem preflight --rules ../scripts/ci/manual-preflight.toml` を走らせ、終了コードが 0 であることを確かめる（[ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
 この設定は `based-on = "none"` で、フォントの埋め込み（`font-embedding`、G09019）と特色の色空間（`spot-colors`、G09020）だけをエラーにする。
 
 同じランナーは、`scripts/ci/pdf-fonts.sh` で二冊の PDF の書体を確かめる。
@@ -2686,7 +2688,7 @@ fixture ごとに、置けるか、[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-f
 閾値は、fixture で測った最大の 2.56 の二倍ほどである。
 Illustrator の fixture は今はなく、ファイルがなければテストはその行を飛ばす（fixture を加える予定は [docs/roadmap.md](roadmap.md) の「Adobe の製品で確かめる見た目」）。
 
-x86-64 の `outputs` のランナーは、`sample`、`bibliographies`、`languages` に加えて `epub-forms` の EPUB を epubcheck にかける。
+x86-64 の `outputs-checks` のランナーは、`sample`、`bibliographies`、`languages` に加えて `epub-forms` の EPUB を epubcheck にかける。
 `epub-forms` は、引用と `@bibliography` を別のファイルに置き、`@toc depth=1` で階層 3 までの見出しを持ち、見本のプラグイン `glossary` のチャネルを使う。
 プラグインは `extensions/glossary.wasm` を `plugins.lock` の SHA-256 の名前でキャッシュに置いて読み、URL からは取得しない。
 
