@@ -578,6 +578,12 @@ theorem u_noteShort {S : List Nat} (pid first : Nat) (isFirst : Bool) (n k : Nat
   · exact U.addU _ st
   · exact U.refl st
 
+/-- A part of a code block places no unlisted line. -/
+theorem u_codePart {S : List Nat} (pid first : Nat) (isFirst : Bool) (n k extent : Nat) (ids : List Nat) (st : St) :
+    U S st (noteShort pid first isFirst n k (putSlot st extent (.code ids))) [] := by
+  have placed : U S st (putSlot st extent (.code ids)) [] := U.frame
+  exact U.nl placed (u_noteShort pid first isFirst n k _)
+
 theorem u_placeCode (pid g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool) (ls : List Line) :
     U S st (placeCode env pid g cap0 first cont st isFirst ls) [] := by
   match ls with
@@ -589,11 +595,9 @@ theorem u_placeCode (pid g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : 
     · unfold placeCode; rw [dif_neg h]
       simp only
       split
-      · refine U.nl ?_ (u_noteShort ..)
-        exact U.frame
-      · refine U.nl (U.nl ?_ (u_noteShort ..)) (U.nl (u_nextColumn env _)
+      · exact u_codePart _ _ _ _ _ _ _ _
+      · exact U.nl (u_codePart _ _ _ _ _ _ _ _) (U.nl (u_nextColumn env _)
           (u_placeCode pid g cap0 first cont _ false ((l0 :: ls').drop (codeCount env g cap0 first cont st isFirst (l0 :: ls').length))))
-        exact U.frame
 termination_by (ls.length, rank env st)
 decreasing_by
   all_goals simp_wf

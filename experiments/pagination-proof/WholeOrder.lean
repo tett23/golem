@@ -1344,6 +1344,12 @@ theorem q_noteShort (env : Env) (pid first : Nat) (isFirst : Bool) (n k : Nat) (
   · exact Q.addU env _ st
   · exact Q.refl env st
 
+/-- A part of a code block places no footnote line. -/
+theorem q_codePart (env : Env) (pid first : Nat) (isFirst : Bool) (n k extent : Nat) (ids : List Nat) (st : St) :
+    Q env st (noteShort pid first isFirst n k (putSlot st extent (.code ids))) [] := by
+  have placed : Q env st (putSlot st extent (.code ids)) [] := q_putSlot env st extent _
+  exact Q.nl placed (q_noteShort env pid first isFirst n k _)
+
 theorem q_placeCode (pid g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool) (ls : List Line) :
     Q env st (placeCode env pid g cap0 first cont st isFirst ls) [] := by
   match ls with
@@ -1355,8 +1361,8 @@ theorem q_placeCode (pid g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : 
     · unfold placeCode; rw [dif_neg h]
       simp only
       split
-      · exact Q.nl (q_putSlot env _ _ _) (q_noteShort env ..)
-      · exact Q.nl (Q.nl (q_putSlot env _ _ _) (q_noteShort env ..)) (Q.nl (q_nextColumn env hs _)
+      · exact q_codePart env _ _ _ _ _ _ _ _
+      · exact Q.nl (q_codePart env _ _ _ _ _ _ _ _) (Q.nl (q_nextColumn env hs _)
           (q_placeCode pid g cap0 first cont _ false ((l0 :: ls').drop (codeCount env g cap0 first cont st isFirst (l0 :: ls').length))))
 termination_by (ls.length, rank env st)
 decreasing_by
