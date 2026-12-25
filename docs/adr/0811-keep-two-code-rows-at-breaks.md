@@ -1,6 +1,6 @@
 # ADR 0811: コードブロックを分けるとき、どの部分にもコードの行を二行以上置く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
