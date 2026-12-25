@@ -47,7 +47,7 @@ readFrameMarkups :: ParserOptions -> EvalContext -> Text -> ([Diagnostic], Map T
 readFrameMarkups opts ctx styleText = (concatMap fst (Map.elems frames) <> slotDiagnostics siteAt style (Map.map snd frames), Map.mapMaybe (evaluated . snd) frames)
   where
     style = ctxStyle ctx
-    siteAt path = manifestValueSpan (ctxFile ctx) styleText path
+    siteAt = manifestValueSpan (ctxFile ctx) styleText
     frames = Map.mapWithKey frame (Map.mapMaybe frMarkup (stFrames style))
     -- the pair of the odd and the even pages
     frame name (FrameMarkup odd' even') = case (side "odd", side "even") of

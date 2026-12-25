@@ -516,8 +516,8 @@ runningHeadNotices inp geom fonts layout =
     wide =
       [ (t, n)
       | (n, ls) <- Map.toList (runningHeads inp geom layout),
-        Just (_, _, Just _) <- [Map.lookup n masters >>= mgRunningHead],
         let look = masterLook (piStyle inp) (pgFontSize geom) (Map.lookup n masters >>= mgHeadStyle),
+        Just (_, _, Just _) <- [Map.lookup n masters >>= mgRunningHead],
         l <- ls,
         snd (masterLine inp geom fonts look l) > rectW (typeAreaFor geom n),
         let t = foldMap inlineText l

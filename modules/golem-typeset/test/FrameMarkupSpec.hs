@@ -1,6 +1,7 @@
 -- | The spaces at the ends of the markup of a frame beside a running head without a value (root ADR 0809).
 module FrameMarkupSpec (frameMarkupTests) where
 
+import Control.Monad (replicateM)
 import Data.List (dropWhileEnd)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -47,9 +48,9 @@ data Part = Bare Atom | Styled [Atom]
 markups :: [[Part]]
 markups =
   concat
-    [ map Bare atoms : [map Bare before <> [Styled inside] <> map Bare end | i <- [0 .. length atoms - 1], n <- [1 .. length atoms - i], let (before, rest) = splitAt i atoms, let (inside, end) = splitAt n rest]
+    [ map Bare atoms : [map Bare before <> [Styled inside] <> map Bare end | i <- [0 .. length atoms - 1], let (before, rest) = splitAt i atoms, n <- [1 .. length atoms - i], let (inside, end) = splitAt n rest]
     | len <- [0 .. 4 :: Int],
-      atoms <- sequenceA (replicate len [minBound .. maxBound])
+      atoms <- replicateM len [minBound .. maxBound]
     ]
 
 set :: [Part] -> [[Inline]]

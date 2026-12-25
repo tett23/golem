@@ -193,7 +193,7 @@ frameMarkupTests =
         cached <- mapM (read' (Just (tmp </> "cache"))) markups
         anew <- mapM (read' Nothing) markups
         cached @?= anew
-        assertBool "two markups" (cached !! 0 /= cached !! 1),
+        assertBool "two markups" (take 1 cached /= take 1 (drop 1 cached)),
     testCase "root ADR 0809 I5: pair the slots with position frame" $ do
       let commands = [(f, h) | f <- [False, True], h <- [False, True]]
           positions = [Nothing, Just "top-outside", Just "frame"]
