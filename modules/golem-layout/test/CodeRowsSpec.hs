@@ -170,13 +170,13 @@ codeRowsTests =
       testCase "root ADR 0811 I5: a block whose parts had two rows of code is placed as before" $
         forM_ cases $ \c -> do
           let sameAsBefore :: (Eq pos, Show pos) => String -> [PageOutAt pos] -> [PageOutAt pos] -> Assertion
-              sameAsBefore mode before after = do
-                let sizes = codeRows c before
+              sameAsBefore mode old new = do
+                let sizes = codeRows c old
                 when (length sizes <= 1 || (cRows c > 3 && all (>= 2) sizes)) $
-                  assertEqual (mode <> " " <> show c) [(poNumber p, poSlots p) | p <- before] [(poNumber p, poSlots p) | p <- after]
+                  assertEqual (mode <> " " <> show c) [(poNumber p, poSlots p) | p <- old] [(poNumber p, poSlots p) | p <- new]
           sameAsBefore "grid" (onGrid keepBefore c) (onGrid (keepOf c) c)
           case (freely keepBefore c, freely (keepOf c) c) of
-            (Right before, Right after) -> sameAsBefore "free" before after
+            (Right old, Right new) -> sameAsBefore "free" old new
             _ -> pure (),
       testCase "root ADR 0811 I6: the grid and free placement break at the same rows" $
         forM_ cases $ \c -> case freely (keepOf c) c of
@@ -186,18 +186,18 @@ codeRowsTests =
         forM_ cases $
           \c -> when (isRight (freely keepBefore c)) $ assertBool (show c) (isRight (freely (keepOf c) c)),
       testCase "root ADR 0811 I1: the page breaks chosen for the least empty lines do not leave a row alone" $
-        forM_ [(capacity, used, rows, after, spreads) | capacity <- [5 .. 8], used <- [0 .. capacity + 2], rows <- [2 .. 8], after <- [0, 3, 7], spreads <- [False, True]] $ \(capacity, used, rows, after, spreads) -> do
+        forM_ [(capacity, used, rows, more, spreads) | capacity <- [5 .. 8], used <- [0 .. capacity + 2], rows <- [2 .. 8], more <- [0, 3, 7], spreads <- [False, True]] $ \(capacity, used, rows, more, spreads) -> do
           let c = Case capacity used rows False False False False False
               cfg = PageOptConfig PageBreakOptimal 2 10 spreads 4
               check :: String -> [PageOutAt pos] -> Assertion
               check mode pages = do
                 let sizes = codeRows c pages
-                    what = mode <> " " <> show (c, after, spreads, sizes)
+                    what = mode <> " " <> show (c, more, spreads, sizes)
                 assertEqual what rows (sum sizes)
                 assertEqual ("notices " <> what) [] (shortParts pages)
                 unless (length sizes <= 1) $ assertBool ("I1, I2 " <> what) (rows > 3 && all (>= 2) sizes)
               following :: [FlowAt pos]
-              following = [FParagraph defaultKeep (map line [200 .. 199 + after]) | after > 0]
+              following = [FParagraph defaultKeep (map line [200 .. 199 + more]) | more > 0]
           check "grid" (paginateHardPrefixesOpt cfg True breakingBefore Map.empty noAvoid Set.empty maxBound 1 (ColumnSet 1 0 0 0) capacity (flowsOf 1 (keepOf c) c <> following))
           case paginatePhysicalOpt cfg True (settings capacity) (flowsOf 10 (keepOf c) c <> following) of
             Left failure -> assertFailure (show (c, failure))
