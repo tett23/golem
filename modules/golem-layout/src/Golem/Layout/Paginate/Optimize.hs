@@ -8,6 +8,7 @@ module Golem.Layout.Paginate.Optimize
     pruneLayer,
     pickWinner,
     solveInterval,
+    shortfallsToTry,
     spreadIndex,
     figureDistance,
     accountSpreadMismatch,
@@ -117,6 +118,25 @@ solveInterval maxStates expand initial = go [] maxBound [initial]
           bestPages' = foldl' (\acc n -> min acc (dpPages n)) bestPages newFin
           cont' = pruneLayer maxStates [n | n <- concatMap snd expanded, dpPages n < bestPages']
        in go finRev' bestPages' cont'
+
+{- | The shortfalls to try on the next page after @d = 0@. None when @d = 0@
+ends the interval on that page, for no other choice ranks before it: one that
+ends on the page too has the same cost (the last page counts no empty lines and
+no spread mismatch, and its figures are on the same page) and a larger @d@, and
+one that goes on has more pages.
+-}
+shortfallsToTry ::
+  Int ->
+  -- | the state before the page
+  DPNode key st out ->
+  -- | whether @d = 0@ ends the interval
+  Bool ->
+  -- | the state after the page with @d = 0@
+  DPNode key st out ->
+  [Int]
+shortfallsToTry shortfall before ended after
+  | ended && dpPages after <= dpPages before + 1 = []
+  | otherwise = [1 .. shortfall]
 
 {- | Spread index of a physical page (root ADR 0656): page 1 is 0, pages
 2-3 are 1, pages 4-5 are 2, and so on.

@@ -2835,7 +2835,7 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
           holdsPlaced d = psColumn st0 == 0 && isNothing (psJoin st0) && psUsed st0 <= bodyMaxSp cfg st0 {psPageShortfall = Map.singleton p d}
           restCandidates =
             [ (finD, nodeD)
-            | d <- [1 .. shortfall],
+            | d <- shortfallsToTry shortfall node fin0 node0,
               holdsPlaced d,
               Right (finD, (unmetD, rulesD, leftD), nodeD) <- [runWith d],
               dpPages nodeD > dpPages node,
