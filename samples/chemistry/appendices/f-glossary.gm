@@ -1,0 +1,181 @@
+@master opener
+@label app-glossary
+@nonumber
+# 付録F　用語
+
+@style lead
+途中の章から読む人のために、本文で定義した語を短く言いなおした。
+
+@page-break
+@master body
+
+@nonumber
+## 安定に関わる語
+
+@style glossary
+[strong: 安定]　ひと言では決まらない。何と比べて低いか、どの道でこわれるか、何が道をふさぐか、どれだけもつかを添えて使う（第[ref-number ch-stable]章）。
+
+@style glossary
+[strong: 熱力学的な安定]　比べる相手より、エネルギー（第[ref-number ch-direction]章からはギブズエネルギー）が低いこと。
+
+@style glossary
+[strong: 速度論的な安定]　低くはなくても、変わる道の途中に越えにくい山があり、長くもつこと。
+
+@style glossary
+[strong: 準安定]　いちばん低い所ではないのに、山にはばまれて残っている状態。ダイヤモンドが例になる。
+
+@style glossary
+[strong: 半減期]　たくさんのうちの半分が変わるまでの時間。一つがいつ変わるかは言わない。
+
+@style glossary
+[strong: 基底状態]　取りうる中でもっとも低い状態。それより高いものを励起状態と呼ぶ。
+
+@style glossary
+[strong: 平衡]　行きと戻りがつり合い、割合が変わらなくなった状態（第[ref-number ch-direction]章）。
+
+@nonumber
+## 原子と電子
+
+@style glossary
+[strong: 原子番号]　核の中の陽子の数。元素を決める。
+
+@style glossary
+[strong: 質量数]　陽子と中性子の数の合計。
+
+@style glossary
+[strong: 同位体]　陽子の数が同じで、中性子の数が違う原子。
+
+@style glossary
+[strong: 軌道]　電子の波の形。電子の通り道ではない（第[ref-number ch-cloud]章）。
+
+@style glossary
+[strong: 電子雲]　電子が見つかりやすい所を濃く描いた図、またはその分布。
+
+@style glossary
+[strong: 節]　波の高さが零になり、電子が見つからない所。
+
+@style glossary
+[strong: 主量子数]　段の番号。1、2、3 と数え、大きいほど高く、広い。
+
+@style glossary
+[strong: スピン]　電子や陽子が持つ、向きの二通りある性質。自転にたとえられるが、回っている玉ではない。
+
+@style glossary
+[strong: パウリの排他原理]　同じ状態に、二つの電子は入れない。陽子どうし、中性子どうしにも成り立つ。
+
+@style glossary
+[strong: 閉殻]　段のまとまりが、ちょうど埋まった状態。電子と原子核で、閉じる数は違う（第[ref-number ch-magic]章）。
+
+@style glossary
+[strong: イオン化エネルギー]　電子を一つ引きはがすのに要るエネルギー。
+
+@style glossary
+[strong: 電気陰性度]　結合の中で、電子を引き寄せる強さの目安。
+
+@style glossary
+[strong: 価電子]　結合に関わる、外側の電子。
+
+@nonumber
+## 結合と分子
+
+@style glossary
+[strong: 共有結合]　二つの核のあいだに広がった電子の雲が、両方の核を引きとめる結びつき（第[ref-number ch-bond]章）。
+
+@style glossary
+[strong: 結合性軌道、反結合性軌道]　原子の波を、強め合うように足した低い軌道と、打ち消し合うように足した高い軌道。
+
+@style glossary
+[strong: σ結合、π結合]　二つの核を結ぶ線の上に雲がたまる結合と、線の両脇にたまる結合。
+
+@style glossary
+[strong: 混成軌道]　一つの原子の s と p を混ぜて、それぞれ決まった方向を向く、同じ形の軌道に組みなおしたもの。計算の道具で、原子の中に前からあるわけではない。
+
+@style glossary
+[strong: オクテット則]　外側の電子が八つになるように組むと、ルイス式がうまく書けるという目安。例外は多い（第[ref-number ch-lewis]章）。
+
+@style glossary
+[strong: 形式電荷]　共有した電子を半分ずつ分けたとして数えた電気の量。実際の片寄りとは違う。
+
+@style glossary
+[strong: 共鳴]　一枚のルイス式では描けない分子を、何枚かの式の重ね合わせで表す書きかた。分子が形を行き来するのではない。
+
+@style glossary
+[strong: 非共有電子対]　結合に使われていない、外側の電子の組。
+
+@style glossary
+[strong: 極性]　電子の片寄りのために、分子にプラスの側とマイナスの側ができること。
+
+@style glossary
+[strong: 水素結合]　酸素や窒素に付いた水素が、別の分子の非共有電子対と引き合うこと（第[ref-number ch-forces]章）。
+
+@style glossary
+[strong: 分散力]　電子の雲の揺れが、隣の雲の揺れを誘って生まれる引力。どの分子のあいだにも働く。
+
+@style glossary
+[strong: 疎水効果]　水の中で、油になじむものどうしが集まる現象。油が水を嫌うのではなく、水どうしの都合で起こる。
+
+@style glossary
+[strong: 格子エネルギー]　イオンの結晶を、ばらばらのイオンにするのに要るエネルギー。
+
+@nonumber
+## 反応
+
+@style glossary
+[strong: エンタルピー]　一定の圧力のもとで、出入りした熱を勘定するための量。
+
+@style glossary
+[strong: エントロピー]　粒とエネルギーの分けかたの数を表す量。「乱雑さ」と言われることが多い。
+
+@style glossary
+[strong: ギブズエネルギー]　エンタルピーとエントロピーを一つにまとめ、一定の温度と圧力で変化の向きを決める量。
+
+@style glossary
+[strong: 活性化エネルギー]　反応の途中で越える山の高さの目安。
+
+@style glossary
+[strong: 触媒]　別の低い道を作り、反応の前後で変わらないもの。行き先の割合は変えない。
+
+@style glossary
+[strong: 酸化、還元]　電子を渡すことと、受け取ること。
+
+@style glossary
+[strong: 不動態]　表面にできた薄い膜が、奥の金属をさびから守っている状態。
+
+@style glossary
+[strong: 表面エネルギー]　表面を広げるのに要るエネルギー。液体では表面張力と同じ量になる。
+
+@style glossary
+[strong: 変性]　たんぱく質が、働く形を失うこと。鎖は切れていない。
+
+@nonumber
+## 原子核
+
+@style glossary
+[strong: 核力]　陽子と中性子を結びつける、強くて届く距離の短い力。
+
+@style glossary
+[strong: 結合エネルギー（原子核の）]　核をばらばらの陽子と中性子にするのに要るエネルギー。化学の結合エネルギーとは桁が百万倍ほど違う。
+
+@style glossary
+[strong: 魔法数]　陽子または中性子がその数になると、まわりの核より深く結びつく数。2、8、20、28、50、82、126。
+
+@style glossary
+[strong: 二重魔法核]　陽子も中性子も魔法数の核。壊れないという意味ではない。
+
+@style glossary
+[strong: α崩壊]　ヘリウムの核を一つ出す崩壊。
+
+@style glossary
+[strong: β崩壊]　中性子が陽子に、または陽子が中性子に変わる崩壊。
+
+@style glossary
+[strong: 自発核分裂]　外からつつかれずに、核が二つに割れること。
+
+@style glossary
+[strong: 殻効果]　段の隙間のために、核が液滴の式より深く、または浅くなること。
+
+@style glossary
+[strong: 超重元素]　104 番より先の元素。
+
+@style glossary
+[strong: 安定の島]　超重元素の先に予測されている、まわりより長生きの核の集まり。まだ確かめられていない（第[ref-number ch-island]章）。
