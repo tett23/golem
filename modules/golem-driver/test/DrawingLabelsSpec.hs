@@ -65,7 +65,7 @@ drawingLabelsTests =
                 paints = [l | l <- BS8.lines (fst (BS.breakSubstring "<< /ActualText" c)), any (`BS.isSuffixOf` l) [" scn", " k", " g"]]
             assertBool (BS8.unpack c) (" scn" `BS.isSuffixOf` last paints)
             [l | l <- BS8.lines label', any (`BS.isSuffixOf` l) [" scn", " k", " g", " rg"]] @?= [],
-      testCase "root ADR 0808 I5: pdftotext reads the labels in the order of the items, a formula as its source" $
+      testCase "root ADR 0808 I5: pdftotext reads the labels in the order of the items, a formula as its expanded TeX" $
         withRealDrawing [] [label "ink" "AnchorStart" 5 30 ["LabelText \"Alpha\""], label "ink" "AnchorStart" 50 30 ["LabelText \"Beta \"", "LabelMath \"q_0\""]] $ \tmp -> do
           (written, ds) <- pdfOfWith realProvider tmp
           [d | d <- ds, diagSeverity d == Error] @?= []
@@ -76,7 +76,8 @@ drawingLabelsTests =
             text <- TE.decodeUtf8 <$> BS.readFile (tmp </> "out.txt")
             let (_, fromAlpha) = T.breakOn "Alpha" text
                 (_, fromBeta) = T.breakOn "Beta" fromAlpha
-            assertBool (T.unpack text) ("q_0" `T.isInfixOf` fromBeta),
+            -- the italic q of the formula, as in the ActualText of a formula in the text
+            assertBool (T.unpack text) ("\x1D45E_{0}" `T.isInfixOf` fromBeta),
       testCase "root ADR 0808 I6: a character of a label without a glyph is G08100 once, as in the text" $ do
         inLabel <- withDrawing [label "ink" "AnchorStart" 5 20 ["LabelText \"a\x13000\""]] (fmap snd . pdfOf)
         inText <- withBook "\x13000\n" "" (fmap snd . pdfOf)
