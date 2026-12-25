@@ -24,7 +24,12 @@ if [ "$(sha256 "$HERE/fonts/$name")" != "$sha" ]; then
   rm -f "$HERE/fonts/$name"
   exit 1
 fi
+# the output intent, which every sample book takes from samples/icc
+mkdir -p "$HERE/icc"
+cp "$ROOT/samples/icc/"* "$HERE/icc/"
 for project in cover/jacket cover/case; do
   mkdir -p "$HERE/$project/fonts"
   cp "$HERE/fonts/"* "$HERE/$project/fonts/"
+  mkdir -p "$HERE/$project/icc"
+  cp "$HERE/icc/"* "$HERE/$project/icc/"
 done

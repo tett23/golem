@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prepare the bundled fonts and images for the sample books under samples/.
+# Prepare the bundled fonts, ICC profile and images for the sample books under samples/.
 # Usage: sh samples/prepare.sh [PATH...]
 # Without arguments, runs every samples/*/prepare.sh and
 # samples/*/prepare-fonts.sh once in LC_ALL=C path order.
