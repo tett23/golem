@@ -270,7 +270,7 @@ loadPdfFontsWithChecks provider inp =
 bookFontFallbacks :: Book -> [(Text, SrcSpan, Text)]
 bookFontFallbacks book = blocks (concatMap docBlocks (bookTexts book))
   where
-    blocks = concatMap (concatMap (concatMap inline) . blockInlineListsWithCodeCaptions)
+    blocks = concatMap (concatMap (concatMap inline) . blockFontInlineLists)
     inline :: InlineF r -> [(Text, SrcSpan, Text)]
     inline = \case
       FontFallback _ roles xs -> roles <> concatMap inline xs
@@ -299,7 +299,7 @@ candidate for this target.
 bookHasUnscopedFontText :: Text -> Book -> Bool
 bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookTexts book))
   where
-    blocks covered = any (any (any (inline covered)) . blockInlineListsWithCodeCaptions)
+    blocks covered = any (any (any (inline covered)) . blockFontInlineLists)
     inline :: Bool -> InlineF r -> Bool
     inline covered = \case
       FontFallback _ roles xs -> any (inline (covered || any (\(t, _, _) -> t == target) roles)) xs
@@ -361,7 +361,7 @@ bookFontControls book =
       _ -> ([], [], False)
     children :: [AxisSetting] -> [InlineF r] -> ([[AxisSetting]], [Text], Bool)
     children outer = foldr (append . controls outer) ([], [], False)
-    blocks = children [] . concat . concatMap blockInlineListsWithCodeCaptions
+    blocks = children [] . concat . concatMap blockFontInlineLists
     append (as, rs, gs) (as', rs', gs') = (as <> as', rs <> rs', gs || gs')
 
 {- | What the instance ID is computed from: the bytes of every input, the
@@ -469,7 +469,7 @@ bookHasCode styleOf book = or [any (blockHas (styleOf fid)) bs | Document fid bs
     blockHas st (Block _ _ _ body) = case body of
       CodeBlock {} -> True
       Paragraph _ is -> any (inlineHas st) is
-      Heading _ _ is -> any (inlineHas st) is
+      Heading _ a is -> any (inlineHas st) (fromMaybe [] (haTocTitle a) <> is)
       BulletList items -> any (any (blockHas st) . itemBlocks) items
       OrderedList items -> any (any (blockHas st) . itemBlocks) items
       DefList gs -> or [any (any (inlineHas st)) (dgTerms g) || any (any (blockHas st)) (dgDefs g) | g <- gs]
@@ -609,7 +609,7 @@ bookHasMath book = or [any blockHas bs | Document _ bs <- bookTexts book]
     blockHas (Block _ _ _ body) = case body of
       MathBlock {} -> True
       Paragraph _ is -> any inlineHas is
-      Heading _ _ is -> any inlineHas is
+      Heading _ a is -> any inlineHas (fromMaybe [] (haTocTitle a) <> is)
       BulletList items -> any (any blockHas . itemBlocks) items
       OrderedList items -> any (any blockHas . itemBlocks) items
       DefList gs -> or [any (any inlineHas) (dgTerms g) || any (any blockHas) (dgDefs g) | g <- gs]
@@ -816,18 +816,25 @@ kentenRubyNotices book =
 
 -- | Inline lists used by ordinary layout checks, including figure and table captions.
 blockInlineLists :: Block -> [[Inline]]
-blockInlineLists = blockInlineListsWith (const [])
+blockInlineLists = blockInlineListsWith (const []) (const [])
 
--- | Include code captions when collecting font requests or note sites.
+-- | Include code captions when collecting note sites.
 blockInlineListsWithCodeCaptions :: Block -> [[Inline]]
-blockInlineListsWithCodeCaptions = blockInlineListsWith (maybe [] pure . codeCaption)
+blockInlineListsWithCodeCaptions = blockInlineListsWith (const []) (maybe [] pure . codeCaption)
 
-blockInlineListsWith :: (Code -> [[Inline]]) -> Block -> [[Inline]]
-blockInlineListsWith codeInlines = go
+{- | Include code captions, and the short titles that are in the table of
+contents and the running heads alone (root ADR 0791), when collecting font
+requests.
+-}
+blockFontInlineLists :: Block -> [[Inline]]
+blockFontInlineLists = blockInlineListsWith (maybe [] pure . haTocTitle) (maybe [] pure . codeCaption)
+
+blockInlineListsWith :: (HeadingAttrs -> [[Inline]]) -> (Code -> [[Inline]]) -> Block -> [[Inline]]
+blockInlineListsWith titleInlines codeInlines = go
   where
     go (Block _ _ _ body) = case body of
       Paragraph _ is -> [is]
-      Heading _ _ is -> [is]
+      Heading _ a is -> titleInlines a <> [is]
       BulletList items -> concatMap (concatMap go . itemBlocks) items
       OrderedList items -> concatMap (concatMap go . itemBlocks) items
       DefList gs -> concat [dgTerms g <> concatMap (concatMap go) (dgDefs g) | g <- gs]

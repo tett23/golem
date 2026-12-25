@@ -98,7 +98,7 @@ import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPdfCache
 import Golem.Typeset.Flow.Figures (figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, pdfXPeople, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, layoutLines, pageColumnSet, punctuationInkNotices)
-import Golem.Typeset.Flow.Heads (bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, masterLook, masterRuns, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads)
+import Golem.Typeset.Flow.Heads (MasterLine (..), bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, masterLine, masterLook, naturalLine, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv, unitSite)
 import Golem.Typeset.Flow.Units (isLatin)
@@ -837,12 +837,12 @@ data DrawnFigure = DrawnFigure
     dfFigure :: !PlacedFigure
   }
 
--- | The source and displayed bounds of the original figure placement.
-figureView :: Rect -> PlacedFigure -> V.ImageView
-figureView r pf = V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf))
+-- | The source and displayed bounds of the original figure placement, and the rectangle it is drawn whole in.
+figureView :: Rect -> Rect -> PlacedFigure -> V.ImageView
+figureView whole r pf = V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf)) whole
 
 frameImageView :: (FrameImage, PlacedFrame) -> V.ImageView
-frameImageView (fi, f) = V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) (fst (fiKey fi)) False
+frameImageView (fi, f) = V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) (fst (fiKey fi)) False (fiRect fi)
 
 -- | What one page draws.
 data PageDrawn = PageDrawn
@@ -919,7 +919,7 @@ data DrawEnv = DrawEnv
     deFonts :: LoadedFonts,
     deLayout :: PdfLayout,
     -- | the running head of each page (golem-driver ADR 0014)
-    deHeads :: Map Int [Text],
+    deHeads :: Map Int [[Inline]],
     -- | the column set of the page geometry; the pages of an index may set another (docs/adr ADR 0025)
     deBaseSet :: ColumnSetAt Sp,
     -- | the ToUnicode entries the marks are checked against for ActualText (golem-driver ADR 0030)
@@ -1199,7 +1199,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                 { V.pvIndex = i,
                   V.pvTrim = Rect 0 0 pw ph,
                   -- the images of the frames are checked as figures, at the rectangles they are drawn in (root ADR 0527)
-                  V.pvImages = map (\f -> figureView (dfClipped f) (dfFigure f)) (pdImages pd) <> map frameImageView (pdFrameImages pd),
+                  V.pvImages = map (\f -> figureView (wholeRect (pgVertical geom) (dfFigure f) (dfPlaced f)) (dfClipped f) (dfFigure f)) (pdImages pd) <> map frameImageView (pdFrameImages pd),
                   V.pvLines = [V.LineView r (lrKind rec) (lrSpan rec) (lrOverfull rec) | (rec, _) <- pdLines pd, Just r <- [lrRect rec]],
                   -- the lines drawn again on the other page of a spread are measured by G09012 alone (root ADR 0492)
                   V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us],
@@ -1210,11 +1210,24 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                 }
             swatchName sw = listToMaybe [n | n <- Map.keys (stSwatches style), pdfSwatch style n == Just sw]
             used' = nubOrd ([c | pd <- drawn, u <- pdUses pd, Just c <- [guColor u]] <> [n | pd <- drawn, sw <- pdBackgrounds pd, Just n <- [swatchName sw]])
+            {- the first swatch of each colour of the drawings of Emet that no
+            swatch of the pages has (root ADR 0794); for G09015 alone, so that
+            G09021 names the swatches of the pages as before -}
+            colorOfName name = P.swatchColor <$> pdfSwatch style name
+            namesByColor = Map.fromListWith (\_ first' -> first') [(color, name) | name <- Map.keys (stSwatches style), Just color <- [colorOfName name]]
+            usedColors = Set.fromList (mapMaybe colorOfName used')
+            figureSwatches =
+              [ name
+              | color <- nubOrd [P.swatchColor sw | pd <- drawn, P.SvgFigure drawing <- map (pfContent . dfFigure) (pdImages pd) <> map (fiContent . fst) (pdFrameImages pd), sw <- P.duPaints (P.drawingUse drawing)],
+                Set.notMember color usedColors,
+                Just name <- [Map.lookup color namesByColor]
+              ]
             view =
               V.View
                 { V.vwPages = zipWith pageView [1 ..] drawn,
                   V.vwFonts = [let (path, form) = lfFaceFile fonts ix in V.FontView (T.pack path) form | ix <- nub [k `div` 2 | P.FontRef k <- Map.keys fontsUsed]],
                   V.vwSwatchesUsed = Map.fromList (mapMaybe swatchOfName used'),
+                  V.vwFigureSwatches = Map.fromList (mapMaybe swatchOfName figureSwatches),
                   V.vwBleed = bleed,
                   V.vwIntentProfile = P.pxProfile <$> intent,
                   V.vwX4 = P.verify objects,
@@ -1293,7 +1306,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
         | otherwise =
             mapMaybe
               printImageNotice
-              ( [ figureView (dfPlaced f) pf
+              ( [ figureView (dfPlaced f) (dfPlaced f) pf
                 | pd <- drawn,
                   f <- pdImages pd,
                   let pf = dfFigure f,
@@ -2727,16 +2740,17 @@ rubyTextLeaf (Leaf site k) = Leaf site (k + 1)
 The background, the underline and the strikethrough of its character
 style are drawn as those of a horizontal line of the body of one box of
 its text (docs/adr/0410), in vertical books too: the padding of code
-before and after the text, which does not move the characters.
+before and after the text, which does not move the characters. A running
+head that has more than text is drawn as a horizontal line of the body
+(root ADR 0791).
 -}
-textAt :: DrawEnv -> Text -> LS.PageAnchor -> Maybe Text -> Text -> (LineRec, ([P.Content], [GlyphUse]))
-textAt env kind anchor name txt =
+textAt :: DrawEnv -> Text -> LS.PageAnchor -> Maybe Text -> [Inline] -> (LineRec, ([P.Content], [GlyphUse]))
+textAt env kind anchor name is =
   let style = piStyle (deInput env)
       look = masterLook style (pgFontSize (deGeom env)) name
       size = lkSize look
       source = maybe SourceGrid SourceCharacterStyle (name >>= charSizeSource style)
-      -- the runs of the text set with the aki set of body, and its width (root ADR 0651)
-      (runs, w) = masterRuns (deInput env) (deGeom env) fonts look txt
+      (set, w) = masterLine (deInput env) (deGeom env) fonts look is
       x0 = case anAlign anchor of
         LS.AlignStart -> anX anchor
         LS.AlignCenter -> anX anchor - Sp (unSp w `div` 2)
@@ -2745,18 +2759,35 @@ textAt env kind anchor name txt =
       paint marks = case swatchOf env look of
         Nothing -> marks
         Just sw -> [P.Saved (P.SetColor sw : marks)]
-      pad = lkPadding look
-      box = BoxContent txt False 0 0 (fromEnum KindText) look 0 0 [] pad pad noBoxSource Nothing noLeaf 0 Nothing Nothing Nothing
-      line = SetLine (Line [Box (w + 2 * pad) box | not (T.null txt)] 0 (w + 2 * pad) 0 (0, 0) 0 (0, 0) Nothing AdjustUniform) size 0 [] [] Nothing 0
       horizontal = env {deGeom = (deGeom env) {pgVertical = False}}
-      start = (x0 - pad, anY anchor)
-      (backs, unders, strikes) = decorationMarks horizontal start line
+      -- the line, how far before the text it starts, and what it draws from its start
+      (items, before, drawnFrom) = case set of
+        -- the runs of the text set with the aki set of body (root ADR 0651)
+        MasterText txt runs ->
+          let pad = lkPadding look
+              box = BoxContent txt False 0 0 (fromEnum KindText) look 0 0 [] pad pad noBoxSource Nothing noLeaf 0 Nothing Nothing Nothing
+              textFrom from l =
+                let (backs, unders, strikes) = decorationMarks horizontal from l
+                 in first (\marks -> [P.Artifact P.Pagination (backs <> unders <> paint marks <> strikes)]) $
+                      mconcat [runAtU env (source, V.PartBase, styleSpan, Nothing) look False False 0 (x0 + o, anY anchor) t | (o, t) <- runs]
+           in ([Box (w + 2 * pad) box | not (T.null txt)], pad, textFrom)
+        MasterItems composed lead -> (map (ofStyle source) composed, lead, \from -> first (map ofPage) . drawLineAt horizontal from)
+      line = SetLine (naturalLine items) size 0 [] [] Nothing 0
+      start = (x0 - before, anY anchor)
       record = LineRec kind styleSpan (Just face) Nothing (map fst (codeBackgrounds horizontal start line)) [] [] (decorationRecords horizontal start line) OverflowText Nothing V.RuleInPage False
-      drawn = mconcat [runAtU env (source, V.PartBase, styleSpan, Nothing) look False False 0 (x0 + o, anY anchor) t | (o, t) <- runs]
-   in (record, first (\marks -> [P.Artifact P.Pagination (backs <> unders <> paint marks <> strikes)]) drawn)
+   in (record, drawnFrom start line)
   where
     fonts = deFonts env
     styleSpan = mkSpan (piStyleFile (deInput env)) 0 0
+    {- a box of a line is of the running head of style.toml, not of the
+    heading it is a copy of, and is in no leaf of the structure tree; its
+    size is that of the running head unless a style in it decides it -}
+    ofStyle source = \case
+      Box w c -> Box w c {bcSource = (case fst (bcSource c) of SourceGrid -> source; own -> own, styleSpan), bcAt = -1, bcLeaf = noLeaf}
+      item -> item
+    ofPage = \case
+      P.Artifact _ marks -> P.Artifact P.Pagination marks
+      content -> content
 
 {- one column of a page, against the rectangle of the column (docs/adr
 ADR 0018): its text, its images and its rules -}
@@ -3539,12 +3570,12 @@ galleyPages env pds o =
           runAtU env (SourceGrid, V.PartBase, styleSpan, Nothing) (look size) False False 0 at txt
       GalleyRule r -> ([P.Artifact P.Layout [P.Saved [P.SetColor red, P.Rule r]]], [])
 
-masterMarks :: DrawEnv -> Int -> Bool -> Maybe MasterGeometry -> [Text] -> [(LineRec, ([P.Content], [GlyphUse]))]
+masterMarks :: DrawEnv -> Int -> Bool -> Maybe MasterGeometry -> [[Inline]] -> [(LineRec, ([P.Content], [GlyphUse]))]
 masterMarks env n blank master headLines = case master of
   Nothing -> []
   Just m ->
     let pick a1 a2 = if odd n then a1 else a2
-        folio = [textAt env "ノンブル" (pick a1 a2) (mgFolioStyle m) t | drawsFolio blank master, Just (_, a1, a2) <- [mgFolio m], Right t <- [folioText (deLabels env) m n]]
+        folio = [textAt env "ノンブル" (pick a1 a2) (mgFolioStyle m) [Text (mkSpan (FileId 0) 0 0) t] | drawsFolio blank master, Just (_, a1, a2) <- [mgFolio m], Right t <- [folioText (deLabels env) m n]]
         -- the lines of the running head from the type area out (golem-driver ADR 0022)
         runningHead =
           [ textAt env "柱" a {anY = hy} (mgHeadStyle m) h
@@ -3567,6 +3598,17 @@ frameLineStart f r sl
   | pfrVertical f = (rectX r + Sp (unSp (rectW r) `div` 2), rectY r + rectH r)
   | otherwise = (rectX r, rectY r + rectH r - zwToSp (slSize sl) baselineRatio)
 
+{- | The rectangle of the whole image of a figure, from the one it is placed
+in: a part of a split figure is placed in its part of the image (root ADR
+0509).
+-}
+wholeRect :: Bool -> PlacedFigure -> Rect -> Rect
+wholeRect vertical pf r@(Rect x y w h) = case pfPart pf of
+  Nothing -> r
+  Just fp
+    | vertical -> Rect (x + w + fprStart fp - fprFull fp) y (fprFull fp) h
+    | otherwise -> Rect x (y + h + fprStart fp - fprFull fp) w (fprFull fp)
+
 {- | The image of a figure: the content of its Figure (docs/adr ADR 0183).
 A part of a split figure draws the whole image cut to its rectangle, the
 image of its first part; a part after the first is an artifact (root ADR
@@ -3583,11 +3625,7 @@ figureMarkWithUses env fid r pf
        in case pfPart pf of
             Nothing -> (P.Tagged leaf marks, toUses marks rawUses)
             Just fp ->
-              let Rect x y w h = r
-                  full
-                    | pgVertical (deGeom env) = Rect (x + w + fprStart fp - fprFull fp) y (fprFull fp) h
-                    | otherwise = Rect x (y + h + fprStart fp - fprFull fp) w (fprFull fp)
-                  (fMarks, fRawUses) = tikzFigureMarks (deFonts env) (piStyle (deInput env)) (deScreen env) (pgFontSize (deGeom env)) full tf
+              let (fMarks, fRawUses) = tikzFigureMarks (deFonts env) (piStyle (deInput env)) (deScreen env) (pgFontSize (deGeom env)) (wholeRect (pgVertical (deGeom env)) pf r) tf
                   cMarks = [P.Clipped r fMarks]
                in if fprIndex fp == 0 then (P.Tagged leaf cMarks, toUses fMarks fRawUses) else (P.Artifact P.Pagination cMarks, [])
   | otherwise = (figureMark env fid r pf, [])
@@ -3597,11 +3635,7 @@ figureMark _ _ r pf | T.null (pfSource pf) = P.Tagged (P.LeafId (figureSite (pfU
 figureMark env fid r pf = case pfPart pf of
   Nothing -> P.Tagged leaf [image fid r]
   Just fp ->
-    let Rect x y w h = r
-        full
-          | pgVertical (deGeom env) = Rect (x + w + fprStart fp - fprFull fp) y (fprFull fp) h
-          | otherwise = Rect x (y + h + fprStart fp - fprFull fp) w (fprFull fp)
-        marks = [P.Clipped r [image (fprBase fp) full]]
+    let marks = [P.Clipped r [image (fprBase fp) (wholeRect (pgVertical (deGeom env)) pf r)]]
      in if fprIndex fp == 0 then P.Tagged leaf marks else P.Artifact P.Pagination marks
   where
     leaf = P.LeafId (figureSite (pfUnit pf) <> [0])

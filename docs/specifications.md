@@ -475,7 +475,6 @@ CI が生成した最新のゲラを URL で共有すれば、関係者は常に
 - **DVI 出力**：DVI のフォントモデルは OpenType のグリフの置換と配置（GSUB と GPOS）を表現できず、モダンな組版と両立しない。PDF を直接生成する。
 - **Markdown のインライン記法**：強調などのインライン要素はすべて角括弧のコマンド記法で書く。行指向の軽量記法はブロック層（見出し、リスト、定義リスト）に限って残す。
 - **マクロ**：構文 `[!` と `@!` の予約のみ行い、実装しない。予約された記法を書くと [G01100](diagnostics/01.md#g01100) になる（[ADR 0115](adr/0115-reserved-syntax-code.md)）。導入する場合も hygienic な AST 変換[^hygienic]に限り、テキスト置換型は採らない。
-- **スポットカラー**：プロセスカラーのみ扱う。色は名前で指定し、出力インテント[^intent]（Japan Color 2001 Coated）に束縛して解決する。トンボのレジストレーションの色（Separation の `All`）だけは例外とする（[golem-pdf ADR 0007](golem-pdf/adr/0007-registration-crop-marks.md)）。特色を扱う予定は [docs/roadmap.md](roadmap.md) に書く。
 - **雑誌級のレイアウトエンジン**：レイアウト IR はフレーム間制約（レベル 3）[^frame-levels]まで表現できる型を持つが、今のエンジンは単一フローと除外領域（レベル 1、図版の回り込み）のみ実装する。エンジンは未実装の制約に遭遇したらエラーで停止し、黙って無視しない。
 - **ユーザー定義の lint / fmt ルールと lint の抑制**：ルールは処理系が固定し、個別の箇所で警告を止める手段も持たない。ユーザー拡張を許すと、ルールの妥当性をめぐる合意コストが処理系の外に漏れ出すためである。notice の抑制（`silence-notices` と `--no-notices`）は lint の警告の抑制ではない。lint の規則が出す notice は、誤検知の余地のある規則に限る（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
 - **数式の組版**：行の中の数式は `[math: 式]`、独立した行の数式と TikZ の図は、`@math` を前に置いたコードブロックで書く（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。TikZ の図は `[math alt="…": 図]` で行の中にも置ける（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
@@ -696,13 +695,18 @@ rest のテストの後にも、ビルド済みの計画との要素の一覧を
 直列化の後の 20 回の中央値は 1914.5 秒で、予算を超えている（[記録](ci-timings/2026-12-01-pull-request-ci-after-adr-0481.md)）。
 
 文法の証明は、プルリクエストの CI では動かさず、夜間と手で始めた実行だけで動かす（[root ADR 0484](adr/0484-run-the-grammar-proof-only-at-night.md)）。
-パーサーと整形処理の証明のワークフロー `.github/workflows/parser-fmt-proofs.yml` は、`ci.yml` からの呼出し、毎日一回の `schedule`、手で始める `workflow_dispatch` で動き、`eval/Eval`、`arguments/Arguments`、`tables/Table`、`grammar` のモデルを確かめる（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)）。
+パーサーと整形処理の証明のワークフロー `.github/workflows/parser-fmt-proofs.yml` は、`ci.yml` からの呼出し、毎日一回の `schedule`、手で始める `workflow_dispatch` で動き、`arguments/Arguments`、`tables/Table`、`grammar` のモデルを確かめる（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md)）。
 このうち、15〜55 分かかる文法のモデル `grammar` は、`schedule` と `workflow_dispatch` の実行と、真偽値の入力 `grammar`（既定は偽）を真にして呼んだときだけ確かめる。
-`ci.yml` はこの入力を渡さずに呼ぶので、プルリクエストの CI はほかの三つのモデルだけを確かめる。
+`ci.yml` はこの入力を渡さずに呼ぶので、プルリクエストの CI はほかの二つのモデルだけを確かめる。
 失敗した夜間の実行は、メンテナーへの知らせになる。
 夜間の実行が失敗したら、その日のマージから原因を探し、直すまで文法の入力を変える新しいプルリクエストを出さない。
 文法の証明の入力（`modules/golem-parser/grammar/Golem.hpeg` と `experiments/parser-fmt-proof/grammar/`）を変えるプルリクエストでは、作業者がそのブランチで `workflow_dispatch` を一度動かし、結果をプルリクエストの本文に書く。
-CI は、これを強制しない。
+CI は、`workflow_dispatch` を動かすことと、その結果を本文に書くことを強制しない。
+
+文法の証明のうち、文法と証明のモデルの形が合うかだけは、プルリクエストの CI で確かめる（[root ADR 0795](adr/0795-check-the-grammar-model-shape-on-pull-requests.md)）。
+`ci.yml` の x86-64 の `tests-rest-a` の脚が、`experiments/parser-fmt-proof/grammar/check-deferred.mjs` を動かし、`Golem.hpeg` の規則がモデルの期待する形と合わなければ CI を失敗させる。
+この検査は Lean を使わず、証明の `.lean` を読まない。
+そのため、形が合っていて証明だけが壊れる変更は、`workflow_dispatch` か夜間の実行で分かる。
 
 ページ分割の証明の検査（`experiments/pagination-proof/check.sh`）は、ワークフロー `.github/workflows/pagination-proof.yml` が、毎日一回の `schedule` と、手で始める `workflow_dispatch` で動かす（[root ADR 0485](adr/0485-run-the-pagination-proof-at-night.md)）。
 `ci.yml` はこのワークフローを呼ばないので、プルリクエストの CI では動かない。
@@ -6255,6 +6259,26 @@ l は 1 から 6 の整数であり、ほかの値は G03014 とする（[ADR 01
 
 柱に使う見出しの階層は内容の値で決めるので、見出しの側の `[headings.<階層>]` には `running-head` を書けない（G03019）。
 
+柱は、見出しの短い題のインラインを保って組む（[root ADR 0791](adr/0791-keep-heading-inlines-in-running-heads.md)）。
+ただし、柱は横書きで、ルビの読みを添える場所が無く、同じ題を何ページにも出すので、次のインラインは変えて写す。
+
+| 見出しのインライン | 柱 |
+|---|---|
+| 正立、縦中横、表記を付けた数 | 横書きの普通の字 |
+| ルビ | 親文字だけ |
+| `[fill]` | 空白一つ |
+| リンク、`[ref-number]`、`[ref-title]` | 中の字 |
+| 脚注、傍注、章末注、索引の印、チャネル項目、引用、`[ref-page]`、改行 | 出さない |
+| 数式、`tikz`、強調、圏点、色、文字スタイルなど、ほかのもの | そのまま |
+
+この変換は、ほかのインラインの中にあるものにも、どの深さでも当てる。
+見出しに書いた文字スタイルは、`running-head` の `character-style` の内側に当たる。
+番号つきの柱は、番号と題をつないだ行か `title-format` の行の、題の位置にこのインラインを置く。
+書名などの差し込みの値と書式の文字は、字のまま組む。
+
+高い数式を持つ行も、ベースラインは字だけの行と同じ位置に置き、本文の版面とページは変わらない。
+高い数式が版面や用紙の端に掛かっても、警告は出さない。
+
 `content`、`even`、`odd` には、上の語彙の文字列のほかに、文字列の配列で柱の書式を書ける（[golem-driver ADR 0022](golem-driver/adr/0022-running-head-formats.md)）。
 配列の各要素が柱の一行であり、配列の順に天から地へ重ねる。
 文字列は語彙の名前、配列は書式と、値の型で読み方を分ける。
@@ -6319,6 +6343,9 @@ running-head = { position = "top-outside", content = ["{meta.title}", "{heading.
 3. できた文字列の先頭と末尾の空白（U+0020 と U+3000）を取り除く。
 4. 取り除いた結果が空の文字列なら、その行を描かない。
 
+題に式がある行では、値の有無、3 の空白の範囲、4 の空かどうかを、式を字にした文字列で判定する（[root ADR 0791](adr/0791-keep-heading-inlines-in-running-heads.md)）。
+式を字にすると、数式は TeX の原文、`tikz` は `alt` になる。
+
 すべての行を描かない場合は、柱を描かない。
 3 の手順は、節の題がないときに章の題の後に全角の空白が残らないようにするためである。
 
@@ -6338,7 +6365,7 @@ running-head = { position = "top-outside", content = ["{meta.title}", "{heading.
   - `{` を含む文字列の値（書式は配列で書く）
 - `{set.<名前>}`（`?` なし）が、そのマスターページを使う章のファイルで定義されていない場合は G02067、参照する変数の値が文字列でも数でもない場合は G02068 とする。どちらも S0 の評価の後に章のファイルごとに検査し、位置はそのファイルの先頭とし、`style.toml` の先頭を関連する位置として添える。PDF をターゲットに含むビルドと `golem check`[^check-pdf] だけで検査する。
 - `{vars.<名前>}`（`?` なし）の名前が `[vars]` にない場合は G03111、値が文字列でも数でもない場合（真偽値、配列、表）は G03112 とする（[docs/adr/0185](adr/0185-project-wide-variables.md)）。`manifest.toml` と `style.toml` を読んだところで検査するので、章のファイルを評価せずに決まり、章の数によらず書式の行と名前ごとに一度だけ出す。位置は `style.toml` の書式の行の値とする。`golem check`、`golem build`、LSP のどれでも出る。
-- 描く柱の行の幅が、そのページの版面の幅を超える場合は G07051（警告）とする。柱は折り返さず、余白へ伸ばして組む。同じ行の文字列には一つだけ出す。
+- 描く柱の行の幅が、そのページの版面の幅を超える場合は G07051（警告）とする。柱は折り返さず、余白へ伸ばして組む。行の幅は式を組んだ幅で測り、同じ文字列の行には一つだけ出す。
 - 書式の行の数の最大と行送りから、最も外側の行の字の外枠が仕上がりの判型の外に出る場合は G07052 とする。`style.toml` だけで決まるので `golem check` でも出る。
 
 次のページには柱を描かない。
@@ -16706,15 +16733,44 @@ PDF に置けない図版は、プリフライトの検査では扱わない。
 そのため、`image-unplaceable` の検査（G09005）は廃止し、`preflight.toml` に書くと知らないキー（G09103）になる（[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[Golem ADR 0321](adr/0321-preflight-rule-error-causes.md)）。
 
 図版の検査は、ページの図版の一覧に対して行う。
-一覧には、PNG と JPEG のほか、PDF と SVG の図版も載る。
-図版の形式ごとの扱いは、次の表のとおりである（[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)）。
+一覧には、PNG と JPEG のほか、PDF と SVG の図版と、[Emet の図版](#emet-が返すレイアウト-ir-の図版)（`Layout.Drawing` と `Pdf.Program`）も載る。
+図版の形式ごとの扱いは、次の表のとおりである（[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、[root ADR 0794](adr/0794-check-the-inks-and-lines-of-golem-drawn-figures.md)）。
 
-| 検査 | PDF の図版 | SVG の図版 |
-| --- | --- | --- |
-| G09006、G09007 | 検査しない（PNG と JPEG の図版だけを検査し、PDF の図版の中の画像の解像度は検査しない） | 検査しない |
-| G09008 | 使う色空間のうち許さないものをすべて並べて一つの diagnostic にする。sRGB に置き換えた DeviceRGB は `rgb` とし、ICCBased は成分の数で `gray`、`rgb`、`cmyk` とする | `rgb` とする |
-| G09009 | CMYK の ICCBased のプロファイルが出力インテントと違えば出す | 検査しない |
-| G09011 | その矩形で検査する | その矩形で検査する |
+| 検査 | PDF の図版 | SVG の図版 | Emet の図版 |
+| --- | --- | --- | --- |
+| G09006、G09007 | 検査しない（PNG と JPEG の図版だけを検査し、PDF の図版の中の画像の解像度は検査しない） | 検査しない | 検査しない |
+| G09008 | 使う色空間のうち許さないものをすべて並べて一つの diagnostic にする。sRGB に置き換えた DeviceRGB は `rgb` とし、ICCBased は成分の数で `gray`、`rgb`、`cmyk` とする | `rgb` とする | 描画に使う色の色空間のうち許さないものを、`gray`、`rgb`、`cmyk` の順にすべて並べて一つの diagnostic にする |
+| G09009 | CMYK の ICCBased のプロファイルが出力インテントと違えば出す | 検査しない | 検査しない |
+| G09011 | その矩形で検査する | その矩形で検査する | その矩形で検査する |
+| G09015 | 検査しない | 検査しない | 描画に使うスウォッチを検査する |
+| G09018 | 検査しない | 検査しない | 描く線を、紙面での太さで検査する |
+
+Emet の図版の検査は、描画に実際に使う色と線だけを読む。
+色や線幅を設定しただけで描かなければ、数えない。
+文字で描いた絵（「[文字で描いた絵](#文字で描いた絵)」）も、Emet の図版として検査する。
+TikZ の図と `@hide` の黒塗りは、ページの内容として描くので、G09008、G09015、G09018 では扱わない。
+その色は、G09021 と G09108 が調べる。
+
+Emet の図版の G09008 の色空間は、次のとおり決める。
+
+| 使う色 | 色空間 |
+| --- | --- |
+| `cmyk` のスウォッチ | `cmyk`（墨だけのスウォッチも同じ） |
+| `plates` のスウォッチ | 数えない（特色と加工版は G09020 が受け持つ） |
+| `FillColorSpace` か `StrokeColorSpace` で色空間だけを指定した色 | `DeviceGray` は `gray`、`DeviceCMYK` は `cmyk`、`DeviceRGB` と `GolemSRGB` は `rgb` |
+| 色も色空間も指定しない `Pdf.Program` の描画 | `rgb` |
+
+G09015 は、図版の塗りと線と、グラデーションのすべての停止点のスウォッチを、文字や背景のスウォッチと同じく C、M、Y、K の和で調べる。
+`plates` のスウォッチでは、代替色の和を調べる。
+メッセージには、色（CMYK の値と、版ごとの濃度）が等しいスウォッチのうち、名前の順で最初のものを書く。
+図版の外で使った等しいスウォッチがあれば、その名前で一つだけ出す。
+G09021 のメッセージに書くスウォッチの名前は、図版の外で使ったスウォッチから引く。
+
+G09018 が調べる紙面での太さは、線幅に、グループの変換と図版の配置による縮みを掛けた値である。
+縦と横の倍率が違うときは、線の向きによらず、最も細くなる向きの倍率を掛ける。
+図版を回しても、ページや段で切っても、太さは変わらない。
+diagnostic は図版ごとに一つ、図版の位置に出し、最も細い線の太さを示す。
+図版の線は、G09012 では調べない。
 
 `rotate=true` で回した図版とキャプションの行は、回した後のページの上の矩形で検査する（[golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)）。
 回した図版の G09006 と G09007 の実効の解像度は、画素の幅を矩形の高さで、画素の高さを矩形の幅で割った値の小さいほうとする。
@@ -16791,7 +16847,7 @@ C、M、Y の版に出る色は、次のとおりである。
 - 初めの三つの成分のどれかが 0 でない `DeviceCMYK` と 4 成分の `ICCBased` の色
 - `DeviceGray`、1 成分の `ICCBased`、`Separation All` を除くほかの色空間の色（成分によらない）
 
-Form XObject の中の色（PDF と SVG の図版）と画像は G09008 が受け持つので、G09021 は数えない。
+Form XObject の中の色（PDF、SVG、Emet の図版）と画像は G09008 が受け持つので、G09021 は数えない。
 
 取り込む PDF の図版の特色と、埋め込まないフォントは G08123 で拒む。
 `style.toml` で宣言した版は、`preflight.toml` の `[spot-colors]` の `allowed` に同じ `name` と `role` を書いた場合に限り、G09020 の対象から除く。
@@ -17087,6 +17143,7 @@ RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つデ�
 同じジョブは、`--force-print G08134` で書いた PDF も、同じ `golem` と Shem で確かめる（[root ADR 0798](adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)）。
 `scripts/samples/force-print.sh` は、欧文フォントの unitsPerEm を 1536 にした二ページの本を作り、`--force-print` を付けないと PDF ができず、付けると PDF と `forced-print.json` ができることを確かめる。
 次に、その PDF を `shem separate` が全ページで分版し、警告を一つも出さないことを確かめる。
+`shem separate` は Shem `v0.1.0-rc13` に無いので、この確かめだけは、Shem の main の固定したコミットをジョブの中でビルドして使う。
 
 同じジョブは、書き出せた PDF の控えも、同じ `golem` と Shem で確かめる（[root ADR 0800](adr/0800-keep-the-last-good-pdfs-outside-build.md)）。
 `scripts/samples/kept-pdf.sh` は、特色のある一ページの本を dev で組み、原稿に誤りを入れて prod で組んで、`build/pdf` が無くなり、画面に出た控えの PDF が dev で組んだものと等しいことを確かめる。

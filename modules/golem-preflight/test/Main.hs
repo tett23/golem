@@ -6,6 +6,7 @@ import Data.Either (fromLeft)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
+import DrawnFigureSpec qualified
 import FontMetricsSpec qualified
 import FontSubsetSpec (buildSimplePdf)
 import FontSubsetSpec qualified
@@ -54,6 +55,7 @@ emptyView =
     { vwPages = [emptyPage 1],
       vwFonts = [],
       vwSwatchesUsed = Map.empty,
+      vwFigureSwatches = Map.empty,
       vwBleed = mm 3,
       vwIntentProfile = Just "intent",
       vwX4 = [],
@@ -96,12 +98,13 @@ image :: ColorSpace -> Int -> Int -> Int -> Maybe BS.ByteString -> ImageData
 image cs bits w h icc = ImageData w h bits cs icc "" False False Nothing
 
 placed :: ImageData -> Rect -> ImageView
-placed img r = ImageView r (RasterFigure img) srcSpan "images/photo.jpg" False
+placed img r = ImageView r (RasterFigure img) srcSpan "images/photo.jpg" False r
 
 -- | A page of a PDF figure that uses the colour spaces given, placed well inside the page (golem-pdf ADR 0008).
 vector :: [ColorUse] -> ImageView
-vector cs = ImageView (Rect (mm 20) (mm 20) (inch 4) (inch 3)) (VectorFigure page) srcSpan "images/figure.pdf" False
+vector cs = ImageView rect (VectorFigure page) srcSpan "images/figure.pdf" False rect
   where
+    rect = Rect (mm 20) (mm 20) (inch 4) (inch 3)
     page = ImportedPage "file" 1 (0, 0, 288, 216) 0 (288, 216) (ODict []) Nothing "" [] cs 0
 
 -- | An image of w × h pixels placed at w' × h' inches well inside the page.
@@ -149,6 +152,7 @@ tests =
       RulesSchemaSpec.tests,
       PlatesSpec.tests,
       PageColourSpec.tests,
+      DrawnFigureSpec.tests,
       RedlinesSpec.tests,
       FontTablesSpec.tests,
       FontSubsetSpec.tests,
@@ -456,7 +460,8 @@ checkTests =
     testCase "G09008: a gray ICC profile is allowed where gray is" $
       only "G09008" (check printRules (imagePage [vector [UseIcc 1 "p", UseCmyk]])) @?= [],
     testCase "an SVG figure is rgb for G09008 and not checked by G09006, G09007 and G09009 (golem-pdf ADR 0009)" $ do
-      let iv = ImageView (Rect (mm 20) (mm 20) (inch 100) (inch 100)) (SvgFigure (Drawing (10, 10) [] [1, 0, 0, 1, 0, 0])) srcSpan "images/a.svg" False
+      let rect = Rect (mm 20) (mm 20) (inch 100) (inch 100)
+          iv = ImageView rect (SvgFigure (Drawing (10, 10) [] [1, 0, 0, 1, 0, 0])) srcSpan "images/a.svg" False rect
           r = printRules {ruImageResolutionMax = LevelWarning, ruColorMax = 1}
       map (lookup "color-space" . diagFacts) (only "G09008" (check printRules (imagePage [iv]))) @?= [Just (FactText "rgb")]
       only "G09006" (check printRules (imagePage [iv])) @?= []

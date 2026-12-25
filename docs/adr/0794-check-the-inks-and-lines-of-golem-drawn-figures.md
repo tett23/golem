@@ -1,6 +1,6 @@
 # ADR 0794: 入稿前の検査で、Emet の図版の中の色と線を調べる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

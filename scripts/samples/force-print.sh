@@ -11,7 +11,8 @@
 #   GOLEM=<path of golem> SHEM=<path of shem> force-print.sh
 #
 # GOLEM and SHEM are golem and shem on PATH when they are not set. The
-# nightly samples-nightly.yml gives the golem of main and shem 0.1.0-rc13.
+# nightly samples-nightly.yml gives the golem of main and the shem of a commit
+# of its main, since shem 0.1.0-rc13 has no shem separate.
 set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 [ $# -eq 0 ] || { echo "usage: force-print.sh" >&2; exit 2; }

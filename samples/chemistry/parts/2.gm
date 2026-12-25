@@ -1,0 +1,36 @@
+@master part
+@label part-molecules
+@nonumber
+# 第二部　分子
+
+@style lead
+原子は、なぜ結び付くのか。
+腕の本数は、だれが決めたのか。
+分子の形と、分子どうしの引き合いは、どこから来るのか。
+
+@blank-line
+
+@style lead
+一つの原子で見た電子の雲が、二つの核にまたがる。
+強い結合から弱い引力まで、力の大きさの順に下りていく。
+
+@blank-line 2
+
+@style part-list
+第[ref-number ch-bond]章　[ref-title ch-bond]
+
+@style part-list
+第[ref-number ch-valence]章　[ref-title ch-valence]
+
+@style part-list
+第[ref-number ch-lewis]章　[ref-title ch-lewis]
+
+@style part-list
+第[ref-number ch-shape]章　[ref-title ch-shape]
+
+@style part-list
+第[ref-number ch-crystal]章　[ref-title ch-crystal]
+
+@style part-list
+第[ref-number ch-forces]章　[ref-title ch-forces]
+

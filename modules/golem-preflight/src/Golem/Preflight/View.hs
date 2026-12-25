@@ -44,6 +44,9 @@ data View = View
     vwFonts :: ![FontView],
     -- | the swatches used on the pages (text, rules, backgrounds)
     vwSwatchesUsed :: !(Map Text Cmyk),
+    {- | the swatches used in the drawings of Emet alone, each by the first
+    name of its colour (root ADR 0794); lazy, as golem build does not read it
+    -} vwFigureSwatches :: Map Text Cmyk,
     -- | [page] bleed of style.toml
     vwBleed :: !Sp,
     -- | the ICC profile of [color] intent, when there is one
@@ -180,7 +183,9 @@ data ImageView = ImageView
     ivSpan :: !SrcSpan,
     ivPath :: !Text,
     -- | whether the figure is turned onto its page (golem-driver ADR 0034): its pixel width lies along the height of the rectangle
-    ivTurned :: !Bool
+    ivTurned :: !Bool,
+    -- | the rectangle of the whole figure, not cut by its page or its column (root ADR 0794); lazy
+    ivPlaced :: Rect
   }
   deriving stock (Eq, Show)
 

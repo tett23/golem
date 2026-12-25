@@ -9,6 +9,7 @@ module Golem.Pdf.Swatch
     alternateSwatch,
     swatchInks,
     swatchOverprint,
+    swatchColor,
     knockout,
     processInks,
     isProcessInk,
@@ -60,6 +61,13 @@ swatchOverprint :: Swatch -> Overprint
 swatchOverprint = \case
   Swatch {} -> knockout
   PrintSwatch _ _ overprint -> overprint
+
+{- | What makes two swatches the same colour (root ADR 0794): the process
+colour and the plates it is on, whatever the overprint. A plate at 0 is as
+one the swatch does not have.
+-}
+swatchColor :: Swatch -> ((Int, Int, Int, Int), [(SpotInk, Int)])
+swatchColor sw = (alternateSwatch sw, filter ((/= 0) . snd) (swatchInks sw))
 
 -- | No overprint, the state a page starts with.
 knockout :: Overprint

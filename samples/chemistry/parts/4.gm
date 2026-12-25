@@ -1,0 +1,33 @@
+@master part
+@label part-nuclei
+@nonumber
+# 第四部　原子核
+
+@style lead
+まんなかの核は、なぜ崩れないのか。
+魔法数とは何か。
+周期表の先に、安定の島はあるのか。
+
+@blank-line
+
+@style lead
+縮尺が一万分の一になり、エネルギーは百万倍になる。
+それでも、同じ四つの問いが使える。
+
+@blank-line 2
+
+@style part-list
+第[ref-number ch-nucleus]章　[ref-title ch-nucleus]
+
+@style part-list
+第[ref-number ch-magic]章　[ref-title ch-magic]
+
+@style part-list
+第[ref-number ch-edge]章　[ref-title ch-edge]
+
+@style part-list
+第[ref-number ch-island]章　[ref-title ch-island]
+
+@style part-list
+第[ref-number ch-again]章　[ref-title ch-again]
+

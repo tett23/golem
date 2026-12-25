@@ -1,0 +1,94 @@
+-- Chemical formulas are typed with the Unicode superscript and subscript
+-- characters (H₂O, SO₄²⁻, ⁴⁸Ca). This filter turns every run of them into the
+-- character styles sup and sub, so that the digits come from the font of the
+-- surrounding text. It reaches headings, tables and notes. A filter may not
+-- return a changed figure (E06104), so the captions of figures use the styles
+-- by hand.
+import golem_host
+
+@filter("formula")
+pub formula :: Blocks -> Blocks
+formula bs = List.map block bs
+
+block :: Block -> Block
+block b = case b of {
+  Paragraph st xs -> Paragraph st (inlines xs)
+  KeyedParagraph st ks xs -> KeyedParagraph st ks (inlines xs)
+  Heading lvl attrs xs -> Heading lvl attrs (inlines xs)
+  BulletList items -> BulletList (List.map item items)
+  OrderedList items -> OrderedList (List.map item items)
+  DefList gs -> DefList (List.map entry gs)
+  TableBlock t -> TableBlock (table t)
+  KeyedTableBlock t ks -> KeyedTableBlock (table t) ks
+  FrameBlock name bs -> FrameBlock name (formula bs)
+  QuoteBlock bs -> QuoteBlock (formula bs)
+  _ -> b
+}
+
+item :: ListItem -> ListItem
+item (ListItem n bs) = ListItem n (formula bs)
+
+entry :: DefGroup -> DefGroup
+entry (DefGroup terms defs) = DefGroup (List.map inlines terms) (List.map formula defs)
+
+table :: Table -> Table
+table (Table aligns widths caption nonumber style header rows) =
+  Table aligns widths (title caption) nonumber style (List.map inlines header) (List.map tableRow rows)
+
+tableRow :: List Inlines -> List Inlines
+tableRow cells = List.map inlines cells
+
+title :: Maybe Inlines -> Maybe Inlines
+title Nothing = Nothing
+title (Just xs) = Just (inlines xs)
+
+inlines :: Inlines -> Inlines
+inlines xs = List.concatMap inline xs
+
+inline :: Inline -> Inlines
+inline x = case x of {
+  Text s -> split x (String.chars s)
+  CharStyle name ys -> [CharStyle name (inlines ys)]
+  Color name ys -> [Color name (inlines ys)]
+  Link url ys -> [Link url (inlines ys)]
+  Lang tag ys -> [Lang tag (inlines ys)]
+  Note bs -> [Note (formula bs)]
+  _ -> [x]
+}
+
+-- Keep the original node when it has no raised or lowered character.
+split :: Inline -> List Char -> Inlines
+split x cs = case List.any marked cs of { True -> runs cs []; False -> [x] }
+
+marked :: Char -> Bool
+marked c = isJust (raised c) || isJust (lowered c)
+
+isJust :: Maybe String -> Bool
+isJust m = case m of { Just _ -> True; Nothing -> False }
+
+runs :: List Char -> List Char -> Inlines
+runs [] plain = flush plain
+runs (c : rest) plain = case raised c of {
+  Just s -> flush plain ++ level (:"sup") raised rest s
+  Nothing -> case lowered c of {
+    Just s -> flush plain ++ level (:"sub") lowered rest s
+    Nothing -> runs rest (c : plain)
+  }
+}
+
+flush :: List Char -> Inlines
+flush [] = []
+flush plain = [Text (String.fromChars (List.reverse plain))]
+
+level :: Symbol -> (Char -> Maybe String) -> List Char -> String -> Inlines
+level style read [] acc = [CharStyle style [Text acc]]
+level style read (c : rest) acc = case read c of {
+  Just s -> level style read rest (String.append acc s)
+  Nothing -> CharStyle style [Text acc] : runs (c : rest) []
+}
+
+raised :: Char -> Maybe String
+raised c = List.lookup c (List.zip (String.chars "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ") ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+", "–", "n"])
+
+lowered :: Char -> Maybe String
+lowered c = List.lookup c (List.zip (String.chars "₀₁₂₃₄₅₆₇₈₉₊₋ₙ") ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "+", "–", "n"])

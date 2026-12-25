@@ -1,6 +1,6 @@
 # ADR 0791: 柱に写した見出しの式を保つ
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -1,0 +1,56 @@
+-- Shared drawing helpers, and the art of the chapter openers.
+import golem::layout::*
+import golem::types::*
+import "./fixed.emet"
+
+pub filled :: Symbol -> List Segment -> DrawingItem
+filled swatch path = Path (Just (SolidFill swatch)) Nothing path
+
+pub line :: Symbol -> Rat -> List Segment -> DrawingItem
+line swatch width path = Path Nothing (Just (Stroke swatch width)) path
+
+pub circle :: Rat -> Rat -> Rat -> List Segment
+circle x y r =
+  [MoveTo (x + r) y,
+   CurveTo (x + r) (y + 0.5522847498 * r) (x + 0.5522847498 * r) (y + r) x (y + r),
+   CurveTo (x - 0.5522847498 * r) (y + r) (x - r) (y + 0.5522847498 * r) (x - r) y,
+   CurveTo (x - r) (y - 0.5522847498 * r) (x - 0.5522847498 * r) (y - r) x (y - r),
+   CurveTo (x + 0.5522847498 * r) (y - r) (x + r) (y - 0.5522847498 * r) (x + r) y,
+   ClosePath]
+
+pub disc :: Symbol -> Rat -> Rat -> Rat -> DrawingItem
+disc swatch x y r = filled swatch (circle x y r)
+
+-- A cheap dot: a small square is one path of four segments.
+pub speck :: Symbol -> Rat -> Rat -> Rat -> DrawingItem
+speck swatch x y r = filled swatch [MoveTo (x - r) y, LineTo x (y - r), LineTo (x + r) y, LineTo x (y + r), ClosePath]
+
+-- The opener of chapter n: a standing wave with n whole waves around a circle.
+@block
+pub opener :: Int -> Drawing
+opener n = Drawing 170 170 "円周の上に、章の番号と同じ数の波がちょうど収まった定常波。" (openerItems n)
+
+openerItems :: Int -> List DrawingItem
+openerItems n =
+  [line (:"ink-light") 0.4 (circle 85 85 58),
+  line (:"ai") 1.1 (wave n 1),
+  line (:"ai-light") 0.7 (wave n (0 - 1)),
+  disc (:"ink") 85 85 1.6]
+
+wave :: Int -> Int -> List Segment
+wave n sign = case List.map (point n sign) (List.range 0 359) of {
+  [] -> []
+  p : ps -> start p : List.map to ps ++ [ClosePath]
+}
+
+start :: (Rat, Rat) -> Segment
+start (x, y) = MoveTo x y
+
+to :: (Rat, Rat) -> Segment
+to (x, y) = LineTo x y
+
+point :: Int -> Int -> Int -> (Rat, Rat)
+point n sign d = around d (58 * one + sign * 15 * sinDeg (n * d))
+
+around :: Int -> Int -> (Rat, Rat)
+around d r = (85 + rat (mul r (cosDeg d)), 85 - rat (mul r (sinDeg d)))

@@ -1,0 +1,1159 @@
+@import functions/art.emet * as art
+
+@master opener
+@label ch-magic
+# 魔法数
+
+@nonumber
+@art.opener 18
+
+@style lead
+2、8、20、28、50、82、126。
+はじめのうち、この数を持ち出すと、物理学者には笑われた。
+
+@page-break
+@master body
+
+## 式からこぼれるもの
+
+液滴の勘定は、よくできていた。
+しずくなら、粒を一つ足しても、少し大きなしずくになるだけである。
+ある数だけが特別になる理由は無い。
+
+測った値から式の値を引いてみる。
+
+@label fig-residual
+@math
+```tikz width=108mm caption="測定した結合エネルギーから、液滴模型の値を引いた残り。横軸は中性子の数。上ほど、式より深い。28、50、82、126 で尖る（AME2020 から作成）" alt="点の群れが波打ち、縦の破線を引いた四つの数の所で尖った山になる。"
+\draw[->] (0.00,0.00) -- (0.00,6.00) node[above] {残り（MeV）};
+\draw[->] (0.00,0.00) -- (12.80,0.00);
+\node[anchor=east] at (12.80,-0.95) {中性子の数};
+\draw (1.56,0.00) -- (1.56,-0.10);
+\node[below] at (1.56,-0.10) {20};
+\draw (3.12,0.00) -- (3.12,-0.10);
+\node[below] at (3.12,-0.10) {40};
+\draw (4.68,0.00) -- (4.68,-0.10);
+\node[below] at (4.68,-0.10) {60};
+\draw (6.24,0.00) -- (6.24,-0.10);
+\node[below] at (6.24,-0.10) {80};
+\draw (7.80,0.00) -- (7.80,-0.10);
+\node[below] at (7.80,-0.10) {100};
+\draw (9.36,0.00) -- (9.36,-0.10);
+\node[below] at (9.36,-0.10) {120};
+\draw (10.92,0.00) -- (10.92,-0.10);
+\node[below] at (10.92,-0.10) {140};
+\draw (0.00,0.70) -- (-0.10,0.70);
+\node[anchor=east] at (-0.15,0.70) {$-10$};
+\draw (0.00,1.70) -- (-0.10,1.70);
+\node[anchor=east] at (-0.15,1.70) {$-5$};
+\draw (0.00,2.70) -- (-0.10,2.70);
+\node[anchor=east] at (-0.15,2.70) {$0$};
+\draw (0.00,3.70) -- (-0.10,3.70);
+\node[anchor=east] at (-0.15,3.70) {$5$};
+\draw (0.00,4.70) -- (-0.10,4.70);
+\node[anchor=east] at (-0.15,4.70) {$10$};
+\draw (0.00,5.70) -- (-0.10,5.70);
+\node[anchor=east] at (-0.15,5.70) {$15$};
+\draw[dashed] (2.18,0) -- (2.18,5.4);
+\node[above] at (2.18,5.4) {28};
+\draw[dashed] (3.90,0) -- (3.90,5.4);
+\node[above] at (3.90,5.4) {50};
+\draw[dashed] (6.40,0) -- (6.40,5.4);
+\node[above] at (6.40,5.4) {82};
+\draw[dashed] (9.83,0) -- (9.83,5.4);
+\node[above] at (9.83,5.4) {126};
+\fill[ai] (1.09,1.52) circle (0.04);
+\fill[ai] (1.25,1.86) circle (0.04);
+\fill[ai] (1.40,2.09) circle (0.04);
+\fill[ai] (1.56,2.70) circle (0.04);
+\fill[ai] (1.09,1.53) circle (0.04);
+\fill[ai] (1.25,1.55) circle (0.04);
+\fill[ai] (1.40,1.47) circle (0.04);
+\fill[ai] (1.56,1.73) circle (0.04);
+\fill[ai] (1.72,2.37) circle (0.04);
+\fill[ai] (1.87,2.92) circle (0.04);
+\fill[ai] (1.09,2.33) circle (0.04);
+\fill[ai] (1.25,1.87) circle (0.04);
+\fill[ai] (1.40,1.76) circle (0.04);
+\fill[ai] (1.56,1.71) circle (0.04);
+\fill[ai] (1.72,1.65) circle (0.04);
+\fill[ai] (1.87,2.02) circle (0.04);
+\fill[ai] (2.03,2.55) circle (0.04);
+\fill[ai] (1.09,2.04) circle (0.04);
+\fill[ai] (1.25,2.17) circle (0.04);
+\fill[ai] (1.40,1.77) circle (0.04);
+\fill[ai] (1.56,1.62) circle (0.04);
+\fill[ai] (1.72,1.32) circle (0.04);
+\fill[ai] (1.87,1.62) circle (0.04);
+\fill[ai] (2.03,2.22) circle (0.04);
+\fill[ai] (2.18,2.65) circle (0.04);
+\fill[ai] (1.09,2.09) circle (0.04);
+\fill[ai] (1.25,1.92) circle (0.04);
+\fill[ai] (1.40,2.03) circle (0.04);
+\fill[ai] (1.56,1.62) circle (0.04);
+\fill[ai] (1.72,1.19) circle (0.04);
+\fill[ai] (1.87,1.27) circle (0.04);
+\fill[ai] (2.03,1.72) circle (0.04);
+\fill[ai] (2.18,2.46) circle (0.04);
+\fill[ai] (2.34,2.76) circle (0.04);
+\fill[ai] (1.25,1.92) circle (0.04);
+\fill[ai] (1.40,1.76) circle (0.04);
+\fill[ai] (1.56,2.05) circle (0.04);
+\fill[ai] (1.72,1.38) circle (0.04);
+\fill[ai] (1.87,1.30) circle (0.04);
+\fill[ai] (2.03,1.62) circle (0.04);
+\fill[ai] (2.18,2.38) circle (0.04);
+\fill[ai] (2.34,2.50) circle (0.04);
+\fill[ai] (2.50,2.92) circle (0.04);
+\fill[ai] (2.65,2.97) circle (0.04);
+\fill[ai] (2.81,2.86) circle (0.04);
+\fill[ai] (1.40,1.54) circle (0.04);
+\fill[ai] (1.56,1.58) circle (0.04);
+\fill[ai] (1.72,1.78) circle (0.04);
+\fill[ai] (1.87,1.60) circle (0.04);
+\fill[ai] (2.03,1.66) circle (0.04);
+\fill[ai] (2.18,2.04) circle (0.04);
+\fill[ai] (2.34,1.98) circle (0.04);
+\fill[ai] (2.50,2.03) circle (0.04);
+\fill[ai] (2.65,1.99) circle (0.04);
+\fill[ai] (2.81,1.89) circle (0.04);
+\fill[ai] (2.96,2.07) circle (0.04);
+\fill[ai] (1.56,1.66) circle (0.04);
+\fill[ai] (1.72,1.75) circle (0.04);
+\fill[ai] (1.87,2.12) circle (0.04);
+\fill[ai] (2.03,2.03) circle (0.04);
+\fill[ai] (2.18,2.12) circle (0.04);
+\fill[ai] (2.34,2.05) circle (0.04);
+\fill[ai] (2.50,1.85) circle (0.04);
+\fill[ai] (2.65,1.78) circle (0.04);
+\fill[ai] (2.81,1.76) circle (0.04);
+\fill[ai] (2.96,1.91) circle (0.04);
+\fill[ai] (3.12,2.16) circle (0.04);
+\fill[ai] (1.72,1.93) circle (0.04);
+\fill[ai] (1.87,2.15) circle (0.04);
+\fill[ai] (2.03,2.61) circle (0.04);
+\fill[ai] (2.18,2.54) circle (0.04);
+\fill[ai] (2.34,2.36) circle (0.04);
+\fill[ai] (2.50,2.15) circle (0.04);
+\fill[ai] (2.65,1.96) circle (0.04);
+\fill[ai] (2.81,1.85) circle (0.04);
+\fill[ai] (2.96,1.85) circle (0.04);
+\fill[ai] (3.12,2.01) circle (0.04);
+\fill[ai] (1.87,2.30) circle (0.04);
+\fill[ai] (2.03,2.61) circle (0.04);
+\fill[ai] (2.18,3.21) circle (0.04);
+\fill[ai] (2.34,2.76) circle (0.04);
+\fill[ai] (2.50,2.45) circle (0.04);
+\fill[ai] (2.65,2.26) circle (0.04);
+\fill[ai] (2.81,2.14) circle (0.04);
+\fill[ai] (2.96,2.14) circle (0.04);
+\fill[ai] (3.12,2.23) circle (0.04);
+\fill[ai] (3.28,2.32) circle (0.04);
+\fill[ai] (3.43,2.58) circle (0.04);
+\fill[ai] (2.18,2.82) circle (0.04);
+\fill[ai] (2.34,2.85) circle (0.04);
+\fill[ai] (2.50,2.48) circle (0.04);
+\fill[ai] (2.65,2.20) circle (0.04);
+\fill[ai] (2.81,2.01) circle (0.04);
+\fill[ai] (2.96,1.90) circle (0.04);
+\fill[ai] (3.12,1.88) circle (0.04);
+\fill[ai] (3.28,2.02) circle (0.04);
+\fill[ai] (3.43,2.31) circle (0.04);
+\fill[ai] (3.59,2.69) circle (0.04);
+\fill[ai] (3.74,3.08) circle (0.04);
+\fill[ai] (3.90,3.53) circle (0.04);
+\fill[ai] (4.06,3.53) circle (0.04);
+\fill[ai] (2.50,2.57) circle (0.04);
+\fill[ai] (2.65,2.20) circle (0.04);
+\fill[ai] (2.81,1.95) circle (0.04);
+\fill[ai] (2.96,1.79) circle (0.04);
+\fill[ai] (3.12,1.74) circle (0.04);
+\fill[ai] (3.28,1.83) circle (0.04);
+\fill[ai] (3.43,2.06) circle (0.04);
+\fill[ai] (3.59,2.39) circle (0.04);
+\fill[ai] (3.74,2.82) circle (0.04);
+\fill[ai] (3.90,3.18) circle (0.04);
+\fill[ai] (4.06,3.16) circle (0.04);
+\fill[ai] (4.21,3.08) circle (0.04);
+\fill[ai] (2.65,2.34) circle (0.04);
+\fill[ai] (2.81,2.01) circle (0.04);
+\fill[ai] (2.96,1.80) circle (0.04);
+\fill[ai] (3.12,1.70) circle (0.04);
+\fill[ai] (3.28,1.73) circle (0.04);
+\fill[ai] (3.43,1.88) circle (0.04);
+\fill[ai] (3.59,2.16) circle (0.04);
+\fill[ai] (3.74,2.57) circle (0.04);
+\fill[ai] (3.90,2.98) circle (0.04);
+\fill[ai] (4.06,2.90) circle (0.04);
+\fill[ai] (4.21,2.84) circle (0.04);
+\fill[ai] (4.37,2.73) circle (0.04);
+\fill[ai] (2.81,2.19) circle (0.04);
+\fill[ai] (2.96,1.95) circle (0.04);
+\fill[ai] (3.12,1.81) circle (0.04);
+\fill[ai] (3.28,1.78) circle (0.04);
+\fill[ai] (3.43,1.85) circle (0.04);
+\fill[ai] (3.59,2.06) circle (0.04);
+\fill[ai] (3.74,2.43) circle (0.04);
+\fill[ai] (3.90,2.91) circle (0.04);
+\fill[ai] (4.06,2.78) circle (0.04);
+\fill[ai] (4.21,2.69) circle (0.04);
+\fill[ai] (4.37,2.56) circle (0.04);
+\fill[ai] (4.52,2.41) circle (0.04);
+\fill[ai] (4.68,2.31) circle (0.04);
+\fill[ai] (2.96,2.26) circle (0.04);
+\fill[ai] (3.12,2.08) circle (0.04);
+\fill[ai] (3.28,1.97) circle (0.04);
+\fill[ai] (3.43,1.97) circle (0.04);
+\fill[ai] (3.59,2.12) circle (0.04);
+\fill[ai] (3.74,2.46) circle (0.04);
+\fill[ai] (3.90,3.02) circle (0.04);
+\fill[ai] (4.06,2.80) circle (0.04);
+\fill[ai] (4.21,2.64) circle (0.04);
+\fill[ai] (4.37,2.55) circle (0.04);
+\fill[ai] (4.52,2.32) circle (0.04);
+\fill[ai] (4.68,2.20) circle (0.04);
+\fill[ai] (4.84,2.28) circle (0.04);
+\fill[ai] (4.99,2.35) circle (0.04);
+\fill[ai] (3.28,2.24) circle (0.04);
+\fill[ai] (3.43,2.20) circle (0.04);
+\fill[ai] (3.59,2.29) circle (0.04);
+\fill[ai] (3.74,2.56) circle (0.04);
+\fill[ai] (3.90,3.05) circle (0.04);
+\fill[ai] (4.06,2.76) circle (0.04);
+\fill[ai] (4.21,2.58) circle (0.04);
+\fill[ai] (4.37,2.54) circle (0.04);
+\fill[ai] (4.52,2.28) circle (0.04);
+\fill[ai] (4.68,2.12) circle (0.04);
+\fill[ai] (4.84,2.20) circle (0.04);
+\fill[ai] (4.99,2.28) circle (0.04);
+\fill[ai] (3.43,2.52) circle (0.04);
+\fill[ai] (3.59,2.58) circle (0.04);
+\fill[ai] (3.74,2.78) circle (0.04);
+\fill[ai] (3.90,3.16) circle (0.04);
+\fill[ai] (4.06,2.85) circle (0.04);
+\fill[ai] (4.21,2.59) circle (0.04);
+\fill[ai] (4.37,2.40) circle (0.04);
+\fill[ai] (4.52,2.22) circle (0.04);
+\fill[ai] (4.68,2.15) circle (0.04);
+\fill[ai] (4.84,2.19) circle (0.04);
+\fill[ai] (4.99,2.26) circle (0.04);
+\fill[ai] (5.15,2.30) circle (0.04);
+\fill[ai] (5.30,2.36) circle (0.04);
+\fill[ai] (3.59,2.96) circle (0.04);
+\fill[ai] (3.74,3.13) circle (0.04);
+\fill[ai] (3.90,3.43) circle (0.04);
+\fill[ai] (4.06,3.10) circle (0.04);
+\fill[ai] (4.21,2.81) circle (0.04);
+\fill[ai] (4.37,2.58) circle (0.04);
+\fill[ai] (4.52,2.39) circle (0.04);
+\fill[ai] (4.68,2.29) circle (0.04);
+\fill[ai] (4.84,2.27) circle (0.04);
+\fill[ai] (4.99,2.30) circle (0.04);
+\fill[ai] (5.15,2.36) circle (0.04);
+\fill[ai] (5.30,2.46) circle (0.04);
+\fill[ai] (5.46,2.55) circle (0.04);
+\fill[ai] (5.62,2.69) circle (0.04);
+\fill[ai] (3.59,3.44) circle (0.04);
+\fill[ai] (3.74,3.59) circle (0.04);
+\fill[ai] (3.90,3.85) circle (0.04);
+\fill[ai] (4.06,3.46) circle (0.04);
+\fill[ai] (4.21,3.14) circle (0.04);
+\fill[ai] (4.37,2.87) circle (0.04);
+\fill[ai] (4.52,2.64) circle (0.04);
+\fill[ai] (4.68,2.49) circle (0.04);
+\fill[ai] (4.84,2.40) circle (0.04);
+\fill[ai] (4.99,2.39) circle (0.04);
+\fill[ai] (5.15,2.43) circle (0.04);
+\fill[ai] (5.30,2.53) circle (0.04);
+\fill[ai] (5.46,2.66) circle (0.04);
+\fill[ai] (5.62,2.82) circle (0.04);
+\fill[ai] (5.77,3.03) circle (0.04);
+\fill[ai] (5.93,3.30) circle (0.04);
+\fill[ai] (3.90,4.39) circle (0.04);
+\fill[ai] (4.06,3.90) circle (0.04);
+\fill[ai] (4.21,3.52) circle (0.04);
+\fill[ai] (4.37,3.21) circle (0.04);
+\fill[ai] (4.52,2.96) circle (0.04);
+\fill[ai] (4.68,2.77) circle (0.04);
+\fill[ai] (4.84,2.64) circle (0.04);
+\fill[ai] (4.99,2.57) circle (0.04);
+\fill[ai] (5.15,2.58) circle (0.04);
+\fill[ai] (5.30,2.66) circle (0.04);
+\fill[ai] (5.46,2.81) circle (0.04);
+\fill[ai] (5.62,3.01) circle (0.04);
+\fill[ai] (5.77,3.27) circle (0.04);
+\fill[ai] (5.93,3.60) circle (0.04);
+\fill[ai] (6.08,3.99) circle (0.04);
+\fill[ai] (6.24,4.43) circle (0.04);
+\fill[ai] (6.40,4.80) circle (0.04);
+\fill[ai] (6.55,4.42) circle (0.04);
+\fill[ai] (3.90,5.08) circle (0.04);
+\fill[ai] (4.06,4.45) circle (0.04);
+\fill[ai] (4.21,3.95) circle (0.04);
+\fill[ai] (4.37,3.56) circle (0.04);
+\fill[ai] (4.52,3.27) circle (0.04);
+\fill[ai] (4.68,3.06) circle (0.04);
+\fill[ai] (4.84,2.94) circle (0.04);
+\fill[ai] (4.99,2.88) circle (0.04);
+\fill[ai] (5.15,2.87) circle (0.04);
+\fill[ai] (5.30,2.91) circle (0.04);
+\fill[ai] (5.46,3.04) circle (0.04);
+\fill[ai] (5.62,3.25) circle (0.04);
+\fill[ai] (5.77,3.54) circle (0.04);
+\fill[ai] (5.93,3.92) circle (0.04);
+\fill[ai] (6.08,4.38) circle (0.04);
+\fill[ai] (6.24,4.90) circle (0.04);
+\fill[ai] (6.40,5.51) circle (0.04);
+\fill[ai] (6.55,4.96) circle (0.04);
+\fill[ai] (4.06,4.31) circle (0.04);
+\fill[ai] (4.21,3.82) circle (0.04);
+\fill[ai] (4.37,3.44) circle (0.04);
+\fill[ai] (4.52,3.15) circle (0.04);
+\fill[ai] (4.68,2.92) circle (0.04);
+\fill[ai] (4.84,2.76) circle (0.04);
+\fill[ai] (4.99,2.66) circle (0.04);
+\fill[ai] (5.15,2.62) circle (0.04);
+\fill[ai] (5.30,2.67) circle (0.04);
+\fill[ai] (5.46,2.79) circle (0.04);
+\fill[ai] (5.62,2.97) circle (0.04);
+\fill[ai] (5.77,3.21) circle (0.04);
+\fill[ai] (5.93,3.53) circle (0.04);
+\fill[ai] (6.08,3.91) circle (0.04);
+\fill[ai] (6.24,4.37) circle (0.04);
+\fill[ai] (6.40,4.89) circle (0.04);
+\fill[ai] (6.55,4.48) circle (0.04);
+\fill[ai] (6.71,4.09) circle (0.04);
+\fill[ai] (6.86,3.73) circle (0.04);
+\fill[ai] (4.21,3.75) circle (0.04);
+\fill[ai] (4.37,3.37) circle (0.04);
+\fill[ai] (4.52,3.06) circle (0.04);
+\fill[ai] (4.68,2.84) circle (0.04);
+\fill[ai] (4.84,2.68) circle (0.04);
+\fill[ai] (4.99,2.59) circle (0.04);
+\fill[ai] (5.15,2.57) circle (0.04);
+\fill[ai] (5.30,2.60) circle (0.04);
+\fill[ai] (5.46,2.69) circle (0.04);
+\fill[ai] (5.62,2.82) circle (0.04);
+\fill[ai] (5.77,3.01) circle (0.04);
+\fill[ai] (5.93,3.26) circle (0.04);
+\fill[ai] (6.08,3.57) circle (0.04);
+\fill[ai] (6.24,3.95) circle (0.04);
+\fill[ai] (6.40,4.39) circle (0.04);
+\fill[ai] (6.55,4.04) circle (0.04);
+\fill[ai] (6.71,3.75) circle (0.04);
+\fill[ai] (6.86,3.45) circle (0.04);
+\fill[ai] (7.02,3.17) circle (0.04);
+\fill[ai] (7.18,2.92) circle (0.04);
+\fill[ai] (4.52,3.08) circle (0.04);
+\fill[ai] (4.99,2.62) circle (0.04);
+\fill[ai] (5.15,2.61) circle (0.04);
+\fill[ai] (5.30,2.59) circle (0.04);
+\fill[ai] (5.46,2.63) circle (0.04);
+\fill[ai] (5.62,2.72) circle (0.04);
+\fill[ai] (5.77,2.85) circle (0.04);
+\fill[ai] (5.93,3.04) circle (0.04);
+\fill[ai] (6.08,3.30) circle (0.04);
+\fill[ai] (6.24,3.62) circle (0.04);
+\fill[ai] (6.40,4.01) circle (0.04);
+\fill[ai] (6.55,3.69) circle (0.04);
+\fill[ai] (6.71,3.44) circle (0.04);
+\fill[ai] (6.86,3.23) circle (0.04);
+\fill[ai] (7.02,2.99) circle (0.04);
+\fill[ai] (7.18,2.82) circle (0.04);
+\fill[ai] (7.33,2.71) circle (0.04);
+\fill[ai] (5.30,2.67) circle (0.04);
+\fill[ai] (5.46,2.64) circle (0.04);
+\fill[ai] (5.62,2.67) circle (0.04);
+\fill[ai] (5.77,2.75) circle (0.04);
+\fill[ai] (5.93,2.89) circle (0.04);
+\fill[ai] (6.08,3.10) circle (0.04);
+\fill[ai] (6.24,3.38) circle (0.04);
+\fill[ai] (6.40,3.72) circle (0.04);
+\fill[ai] (6.55,3.43) circle (0.04);
+\fill[ai] (6.71,3.20) circle (0.04);
+\fill[ai] (6.86,2.98) circle (0.04);
+\fill[ai] (7.02,2.83) circle (0.04);
+\fill[ai] (7.18,2.77) circle (0.04);
+\fill[ai] (5.46,2.76) circle (0.04);
+\fill[ai] (5.62,2.69) circle (0.04);
+\fill[ai] (5.77,2.72) circle (0.04);
+\fill[ai] (5.93,2.82) circle (0.04);
+\fill[ai] (6.08,2.99) circle (0.04);
+\fill[ai] (6.24,3.23) circle (0.04);
+\fill[ai] (6.40,3.55) circle (0.04);
+\fill[ai] (6.55,3.26) circle (0.04);
+\fill[ai] (6.71,3.03) circle (0.04);
+\fill[ai] (6.86,2.82) circle (0.04);
+\fill[ai] (7.02,2.72) circle (0.04);
+\fill[ai] (7.18,2.82) circle (0.04);
+\fill[ai] (7.33,2.85) circle (0.04);
+\fill[ai] (7.49,2.86) circle (0.04);
+\fill[ai] (7.64,2.81) circle (0.04);
+\fill[ai] (7.80,2.74) circle (0.04);
+\fill[ai] (5.77,2.75) circle (0.04);
+\fill[ai] (5.93,2.81) circle (0.04);
+\fill[ai] (6.08,2.93) circle (0.04);
+\fill[ai] (6.24,3.16) circle (0.04);
+\fill[ai] (6.40,3.47) circle (0.04);
+\fill[ai] (6.55,3.18) circle (0.04);
+\fill[ai] (6.71,2.92) circle (0.04);
+\fill[ai] (6.86,2.70) circle (0.04);
+\fill[ai] (7.02,2.65) circle (0.04);
+\fill[ai] (7.18,2.75) circle (0.04);
+\fill[ai] (7.33,2.84) circle (0.04);
+\fill[ai] (7.49,2.87) circle (0.04);
+\fill[ai] (7.64,2.86) circle (0.04);
+\fill[ai] (7.80,2.81) circle (0.04);
+\fill[ai] (7.96,2.78) circle (0.04);
+\fill[ai] (5.93,2.84) circle (0.04);
+\fill[ai] (6.08,2.93) circle (0.04);
+\fill[ai] (6.24,3.16) circle (0.04);
+\fill[ai] (6.40,3.48) circle (0.04);
+\fill[ai] (6.55,3.16) circle (0.04);
+\fill[ai] (6.71,2.88) circle (0.04);
+\fill[ai] (6.86,2.66) circle (0.04);
+\fill[ai] (7.02,2.62) circle (0.04);
+\fill[ai] (7.18,2.71) circle (0.04);
+\fill[ai] (7.33,2.81) circle (0.04);
+\fill[ai] (7.49,2.88) circle (0.04);
+\fill[ai] (7.64,2.91) circle (0.04);
+\fill[ai] (7.80,2.90) circle (0.04);
+\fill[ai] (7.96,2.86) circle (0.04);
+\fill[ai] (6.08,3.01) circle (0.04);
+\fill[ai] (6.24,3.20) circle (0.04);
+\fill[ai] (6.40,3.46) circle (0.04);
+\fill[ai] (6.55,3.14) circle (0.04);
+\fill[ai] (6.71,2.87) circle (0.04);
+\fill[ai] (6.86,2.67) circle (0.04);
+\fill[ai] (7.02,2.62) circle (0.04);
+\fill[ai] (7.18,2.68) circle (0.04);
+\fill[ai] (7.33,2.77) circle (0.04);
+\fill[ai] (7.49,2.86) circle (0.04);
+\fill[ai] (7.64,2.95) circle (0.04);
+\fill[ai] (7.80,2.95) circle (0.04);
+\fill[ai] (7.96,2.96) circle (0.04);
+\fill[ai] (6.08,3.13) circle (0.04);
+\fill[ai] (6.24,3.30) circle (0.04);
+\fill[ai] (6.40,3.51) circle (0.04);
+\fill[ai] (6.55,3.18) circle (0.04);
+\fill[ai] (6.71,2.93) circle (0.04);
+\fill[ai] (6.86,2.75) circle (0.04);
+\fill[ai] (7.02,2.65) circle (0.04);
+\fill[ai] (7.18,2.65) circle (0.04);
+\fill[ai] (7.33,2.71) circle (0.04);
+\fill[ai] (7.49,2.79) circle (0.04);
+\fill[ai] (7.64,2.90) circle (0.04);
+\fill[ai] (7.80,2.96) circle (0.04);
+\fill[ai] (7.96,2.98) circle (0.04);
+\fill[ai] (8.11,2.98) circle (0.04);
+\fill[ai] (6.40,3.68) circle (0.04);
+\fill[ai] (6.55,3.30) circle (0.04);
+\fill[ai] (6.71,3.05) circle (0.04);
+\fill[ai] (6.86,2.86) circle (0.04);
+\fill[ai] (7.02,2.73) circle (0.04);
+\fill[ai] (7.18,2.67) circle (0.04);
+\fill[ai] (7.33,2.68) circle (0.04);
+\fill[ai] (7.49,2.73) circle (0.04);
+\fill[ai] (7.64,2.81) circle (0.04);
+\fill[ai] (7.80,2.88) circle (0.04);
+\fill[ai] (7.96,2.96) circle (0.04);
+\fill[ai] (8.11,3.01) circle (0.04);
+\fill[ai] (8.27,2.96) circle (0.04);
+\fill[ai] (8.42,2.97) circle (0.04);
+\fill[ai] (6.55,3.52) circle (0.04);
+\fill[ai] (6.71,3.21) circle (0.04);
+\fill[ai] (6.86,3.00) circle (0.04);
+\fill[ai] (7.02,2.85) circle (0.04);
+\fill[ai] (7.18,2.75) circle (0.04);
+\fill[ai] (7.33,2.71) circle (0.04);
+\fill[ai] (7.49,2.71) circle (0.04);
+\fill[ai] (7.64,2.75) circle (0.04);
+\fill[ai] (7.80,2.80) circle (0.04);
+\fill[ai] (7.96,2.84) circle (0.04);
+\fill[ai] (8.11,2.89) circle (0.04);
+\fill[ai] (8.27,2.90) circle (0.04);
+\fill[ai] (8.42,2.93) circle (0.04);
+\fill[ai] (8.58,2.88) circle (0.04);
+\fill[ai] (8.74,2.79) circle (0.04);
+\fill[ai] (8.89,2.71) circle (0.04);
+\fill[ai] (6.71,3.46) circle (0.04);
+\fill[ai] (6.86,3.17) circle (0.04);
+\fill[ai] (7.02,2.99) circle (0.04);
+\fill[ai] (7.18,2.86) circle (0.04);
+\fill[ai] (7.33,2.78) circle (0.04);
+\fill[ai] (7.49,2.74) circle (0.04);
+\fill[ai] (7.64,2.74) circle (0.04);
+\fill[ai] (7.80,2.76) circle (0.04);
+\fill[ai] (7.96,2.79) circle (0.04);
+\fill[ai] (8.11,2.83) circle (0.04);
+\fill[ai] (8.27,2.90) circle (0.04);
+\fill[ai] (8.42,2.98) circle (0.04);
+\fill[ai] (8.58,2.97) circle (0.04);
+\fill[ai] (8.74,2.94) circle (0.04);
+\fill[ai] (8.89,2.91) circle (0.04);
+\fill[ai] (9.05,2.91) circle (0.04);
+\fill[ai] (6.86,3.41) circle (0.04);
+\fill[ai] (7.02,3.15) circle (0.04);
+\fill[ai] (7.18,2.98) circle (0.04);
+\fill[ai] (7.33,2.85) circle (0.04);
+\fill[ai] (7.49,2.77) circle (0.04);
+\fill[ai] (7.64,2.75) circle (0.04);
+\fill[ai] (7.80,2.75) circle (0.04);
+\fill[ai] (7.96,2.76) circle (0.04);
+\fill[ai] (8.11,2.80) circle (0.04);
+\fill[ai] (8.27,2.87) circle (0.04);
+\fill[ai] (8.42,2.95) circle (0.04);
+\fill[ai] (8.58,2.99) circle (0.04);
+\fill[ai] (8.74,3.03) circle (0.04);
+\fill[ai] (8.89,3.09) circle (0.04);
+\fill[ai] (9.05,3.18) circle (0.04);
+\fill[ai] (9.20,3.27) circle (0.04);
+\fill[ai] (9.36,3.33) circle (0.04);
+\fill[ai] (7.02,3.37) circle (0.04);
+\fill[ai] (7.18,3.12) circle (0.04);
+\fill[ai] (7.33,2.94) circle (0.04);
+\fill[ai] (7.49,2.82) circle (0.04);
+\fill[ai] (7.64,2.75) circle (0.04);
+\fill[ai] (7.80,2.72) circle (0.04);
+\fill[ai] (7.96,2.72) circle (0.04);
+\fill[ai] (8.11,2.74) circle (0.04);
+\fill[ai] (8.27,2.78) circle (0.04);
+\fill[ai] (8.42,2.84) circle (0.04);
+\fill[ai] (8.58,2.92) circle (0.04);
+\fill[ai] (8.74,3.03) circle (0.04);
+\fill[ai] (8.89,3.17) circle (0.04);
+\fill[ai] (9.05,3.33) circle (0.04);
+\fill[ai] (9.20,3.50) circle (0.04);
+\fill[ai] (9.36,3.65) circle (0.04);
+\fill[ai] (9.52,3.80) circle (0.04);
+\fill[ai] (9.67,3.95) circle (0.04);
+\fill[ai] (7.18,3.32) circle (0.04);
+\fill[ai] (7.33,3.08) circle (0.04);
+\fill[ai] (7.49,2.93) circle (0.04);
+\fill[ai] (7.64,2.82) circle (0.04);
+\fill[ai] (7.80,2.75) circle (0.04);
+\fill[ai] (7.96,2.73) circle (0.04);
+\fill[ai] (8.11,2.74) circle (0.04);
+\fill[ai] (8.27,2.78) circle (0.04);
+\fill[ai] (8.42,2.86) circle (0.04);
+\fill[ai] (8.58,2.98) circle (0.04);
+\fill[ai] (8.74,3.13) circle (0.04);
+\fill[ai] (8.89,3.31) circle (0.04);
+\fill[ai] (9.05,3.51) circle (0.04);
+\fill[ai] (9.20,3.74) circle (0.04);
+\fill[ai] (9.36,3.96) circle (0.04);
+\fill[ai] (9.52,4.16) circle (0.04);
+\fill[ai] (9.67,4.37) circle (0.04);
+\fill[ai] (9.83,4.47) circle (0.04);
+\fill[ai] (9.98,3.89) circle (0.04);
+\fill[ai] (7.49,3.04) circle (0.04);
+\fill[ai] (7.64,2.91) circle (0.04);
+\fill[ai] (7.80,2.83) circle (0.04);
+\fill[ai] (7.96,2.77) circle (0.04);
+\fill[ai] (8.11,2.74) circle (0.04);
+\fill[ai] (8.27,2.77) circle (0.04);
+\fill[ai] (8.42,2.84) circle (0.04);
+\fill[ai] (8.58,2.95) circle (0.04);
+\fill[ai] (8.74,3.10) circle (0.04);
+\fill[ai] (8.89,3.29) circle (0.04);
+\fill[ai] (9.05,3.51) circle (0.04);
+\fill[ai] (9.20,3.76) circle (0.04);
+\fill[ai] (9.36,4.02) circle (0.04);
+\fill[ai] (9.52,4.30) circle (0.04);
+\fill[ai] (9.67,4.60) circle (0.04);
+\fill[ai] (9.83,4.86) circle (0.04);
+\fill[ai] (9.98,4.23) circle (0.04);
+\fill[ai] (10.14,3.68) circle (0.04);
+\fill[ai] (10.30,3.19) circle (0.04);
+\fill[ai] (7.96,2.65) circle (0.04);
+\fill[ai] (8.11,2.62) circle (0.04);
+\fill[ai] (8.27,2.63) circle (0.04);
+\fill[ai] (8.42,2.67) circle (0.04);
+\fill[ai] (8.58,2.75) circle (0.04);
+\fill[ai] (8.74,2.87) circle (0.04);
+\fill[ai] (8.89,3.03) circle (0.04);
+\fill[ai] (9.05,3.22) circle (0.04);
+\fill[ai] (9.20,3.44) circle (0.04);
+\fill[ai] (9.36,3.66) circle (0.04);
+\fill[ai] (9.52,3.89) circle (0.04);
+\fill[ai] (9.67,4.12) circle (0.04);
+\fill[ai] (9.83,4.31) circle (0.04);
+\fill[ai] (9.98,3.79) circle (0.04);
+\fill[ai] (10.14,3.32) circle (0.04);
+\fill[ai] (10.30,2.88) circle (0.04);
+\fill[ai] (10.45,2.48) circle (0.04);
+\fill[ai] (10.61,2.11) circle (0.04);
+\fill[ai] (10.76,1.76) circle (0.04);
+\fill[ai] (8.42,2.58) circle (0.04);
+\fill[ai] (8.58,2.62) circle (0.04);
+\fill[ai] (8.74,2.70) circle (0.04);
+\fill[ai] (8.89,2.82) circle (0.04);
+\fill[ai] (9.05,2.98) circle (0.04);
+\fill[ai] (9.20,3.15) circle (0.04);
+\fill[ai] (9.36,3.34) circle (0.04);
+\fill[ai] (9.52,3.52) circle (0.04);
+\fill[ai] (9.67,3.71) circle (0.04);
+\fill[ai] (9.83,3.83) circle (0.04);
+\fill[ai] (9.98,3.39) circle (0.04);
+\fill[ai] (10.14,3.01) circle (0.04);
+\fill[ai] (10.30,2.65) circle (0.04);
+\fill[ai] (10.45,2.32) circle (0.04);
+\fill[ai] (10.61,2.00) circle (0.04);
+\fill[ai] (10.76,1.73) circle (0.04);
+\fill[ai] (10.92,1.50) circle (0.04);
+\fill[ai] (11.08,1.33) circle (0.04);
+\fill[ai] (8.89,2.65) circle (0.04);
+\fill[ai] (9.05,2.77) circle (0.04);
+\fill[ai] (9.20,2.91) circle (0.04);
+\fill[ai] (9.36,3.05) circle (0.04);
+\fill[ai] (9.52,3.21) circle (0.04);
+\fill[ai] (9.67,3.35) circle (0.04);
+\fill[ai] (9.83,3.43) circle (0.04);
+\fill[ai] (9.98,3.04) circle (0.04);
+\fill[ai] (10.14,2.73) circle (0.04);
+\fill[ai] (10.30,2.47) circle (0.04);
+\fill[ai] (10.45,2.23) circle (0.04);
+\fill[ai] (10.61,2.00) circle (0.04);
+\fill[ai] (10.76,1.81) circle (0.04);
+\fill[ai] (10.92,1.62) circle (0.04);
+\fill[ai] (11.08,1.47) circle (0.04);
+\fill[ai] (11.23,1.33) circle (0.04);
+\fill[ai] (11.39,1.19) circle (0.04);
+\fill[ai] (9.20,2.71) circle (0.04);
+\fill[ai] (9.36,2.83) circle (0.04);
+\fill[ai] (9.52,2.93) circle (0.04);
+\fill[ai] (9.67,3.05) circle (0.04);
+\fill[ai] (9.83,3.09) circle (0.04);
+\fill[ai] (9.98,2.75) circle (0.04);
+\fill[ai] (10.14,2.47) circle (0.04);
+\fill[ai] (10.30,2.27) circle (0.04);
+\fill[ai] (10.45,2.11) circle (0.04);
+\fill[ai] (10.61,1.98) circle (0.04);
+\fill[ai] (10.76,1.87) circle (0.04);
+\fill[ai] (10.92,1.76) circle (0.04);
+\fill[ai] (11.08,1.65) circle (0.04);
+\fill[ai] (11.23,1.51) circle (0.04);
+\fill[ai] (11.39,1.37) circle (0.04);
+\fill[ai] (9.67,2.81) circle (0.04);
+\fill[ai] (9.83,2.82) circle (0.04);
+\fill[ai] (10.14,2.26) circle (0.04);
+\fill[ai] (10.30,2.10) circle (0.04);
+\fill[ai] (10.45,2.01) circle (0.04);
+\fill[ai] (10.61,1.98) circle (0.04);
+\fill[ai] (10.76,1.94) circle (0.04);
+\fill[ai] (10.92,1.89) circle (0.04);
+\fill[ai] (11.08,1.82) circle (0.04);
+\fill[ai] (11.23,1.70) circle (0.04);
+\fill[ai] (11.39,1.56) circle (0.04);
+\fill[ai] (11.54,1.40) circle (0.04);
+\fill[ai] (10.45,1.97) circle (0.04);
+\fill[ai] (10.61,1.98) circle (0.04);
+\fill[ai] (10.76,1.98) circle (0.04);
+\fill[ai] (10.92,1.96) circle (0.04);
+\fill[ai] (11.08,1.93) circle (0.04);
+\fill[ai] (11.23,1.86) circle (0.04);
+\fill[ai] (11.39,1.74) circle (0.04);
+\fill[ai] (11.54,1.59) circle (0.04);
+\fill[ai] (11.70,1.43) circle (0.04);
+\fill[ai] (11.86,1.26) circle (0.04);
+\fill[ai] (10.76,2.03) circle (0.04);
+\fill[ai] (10.92,2.03) circle (0.04);
+\fill[ai] (11.08,2.03) circle (0.04);
+\fill[ai] (11.23,2.00) circle (0.04);
+\fill[ai] (11.39,1.90) circle (0.04);
+\fill[ai] (11.54,1.78) circle (0.04);
+\fill[ai] (11.70,1.65) circle (0.04);
+\fill[ai] (11.86,1.49) circle (0.04);
+\fill[ai] (12.01,1.25) circle (0.04);
+\fill[ai] (11.08,2.06) circle (0.04);
+\fill[ai] (11.23,2.05) circle (0.04);
+\fill[ai] (11.39,1.99) circle (0.04);
+\fill[ai] (11.54,1.93) circle (0.04);
+\fill[ai] (11.70,1.85) circle (0.04);
+\fill[ai] (11.86,1.71) circle (0.04);
+\fill[ai] (12.01,1.46) circle (0.04);
+\fill[ai] (12.17,1.22) circle (0.04);
+\fill[ai] (11.39,2.01) circle (0.04);
+\fill[ai] (11.54,1.97) circle (0.04);
+\fill[ai] (11.70,1.94) circle (0.04);
+\fill[ai] (11.86,1.88) circle (0.04);
+\fill[ai] (12.01,1.65) circle (0.04);
+\fill[ai] (12.17,1.40) circle (0.04);
+\fill[ai] (11.70,1.96) circle (0.04);
+\fill[ai] (11.86,1.93) circle (0.04);
+\fill[ai] (12.01,1.75) circle (0.04);
+\fill[ai] (11.86,1.98) circle (0.04);
+\fill[ai] (12.01,1.85) circle (0.04);
+\fill[ai] (12.01,1.93) circle (0.04);
+\fill[ai] (12.17,1.80) circle (0.04);
+\fill[ai] (12.17,1.85) circle (0.04);
+\fill[ai] (12.32,1.71) circle (0.04);
+\fill[ai] (12.48,1.58) circle (0.04);
+```
+
+尖ったところがある。
+28、50、82、126。
+しずくには無いはずの、好みの数である。
+
+自然にある物質にも、同じ数の跡が残っている。
+陽子が 50 個のすずには、崩壊の見えていない同位体が十種もあり、すべての元素で一番多い。
+中性子が 82 個の核では、六つの元素に崩壊の見えないものが並ぶ。
+鉛 208 は陽子が 82、中性子が 126 で、両方とも好みの数になっている。
+
+[index reading=まほうすう: 魔法数]こうした数を[strong: 魔法数]と呼ぶ。
+軽いほうの 2、8、20 を合わせて、七つが知られている。
+
+## 引きはがしにくさの崖
+
+電子の殻に気づいたときと、同じやりかたが使える。
+第[ref-number ch-shell]章では、電子を一つ剥がすエネルギーを並べると、貴ガスのすぐ後ろに崖があった。
+中性子を引きはがすエネルギーを並べてみる。
+
+@label fig-s2n
+@math
+```tikz width=106mm caption="中性子を二つ引きはがすのに要るエネルギー。カルシウム、すず、鉛の同位体。魔法数を越えたとたんに落ちる（AME2020 から作成）" alt="三本の右下がりの線。カルシウムは中性子二十と二十八の後、すずは八十二の後、鉛は百二十六の後で急に下がる。"
+\draw[->] (0.00,0.00) -- (0.00,6.60) node[above] {二つはがすエネルギー（MeV）};
+\draw[->] (0.00,0.00) -- (12.30,0.00);
+\node[anchor=east] at (12.30,-0.95) {中性子の数};
+\draw (1.36,0.00) -- (1.36,-0.10);
+\node[below] at (1.36,-0.10) {20};
+\draw (2.04,0.00) -- (2.04,-0.10);
+\node[below] at (2.04,-0.10) {28};
+\draw (3.91,0.00) -- (3.91,-0.10);
+\node[below] at (3.91,-0.10) {50};
+\draw (6.63,0.00) -- (6.63,-0.10);
+\node[below] at (6.63,-0.10) {82};
+\draw (10.37,0.00) -- (10.37,-0.10);
+\node[below] at (10.37,-0.10) {126};
+\draw (0.00,1.55) -- (-0.10,1.55);
+\node[anchor=east] at (-0.15,1.55) {10};
+\draw (0.00,3.10) -- (-0.10,3.10);
+\node[anchor=east] at (-0.15,3.10) {20};
+\draw (0.00,4.65) -- (-0.10,4.65);
+\node[anchor=east] at (-0.15,4.65) {30};
+\draw (0.00,6.20) -- (-0.10,6.20);
+\node[anchor=east] at (-0.15,6.20) {40};
+\draw[dashed] (1.36,0) -- (1.36,5.90);
+\draw[dashed] (2.04,0) -- (2.04,5.90);
+\draw[dashed] (6.63,0) -- (6.63,3.90);
+\draw[dashed] (10.37,0) -- (10.37,3.90);
+\draw[ai,thick] (1.19,4.92) -- (1.36,4.48) -- (1.53,3.08) -- (1.70,2.95) -- (1.87,2.76) -- (2.04,2.67) -- (2.21,1.78) -- (2.38,1.68) -- (2.55,1.09) -- (2.72,0.70);
+\fill[ai] (1.19,4.92) circle (0.06);
+\fill[ai] (1.36,4.48) circle (0.06);
+\fill[ai] (1.53,3.08) circle (0.06);
+\fill[ai] (1.70,2.95) circle (0.06);
+\fill[ai] (1.87,2.76) circle (0.06);
+\fill[ai] (2.04,2.67) circle (0.06);
+\fill[ai] (2.21,1.78) circle (0.06);
+\fill[ai] (2.38,1.68) circle (0.06);
+\fill[ai] (2.55,1.09) circle (0.06);
+\fill[ai] (2.72,0.70) circle (0.06);
+\node[anchor=west] at (2.29,3.42) {カルシウム};
+\draw[ai,thick] (4.08,3.71) -- (4.25,3.54) -- (4.42,3.39) -- (4.59,3.23) -- (4.76,3.09) -- (4.93,2.94) -- (5.10,2.80) -- (5.27,2.65) -- (5.44,2.52) -- (5.61,2.42) -- (5.78,2.32) -- (5.95,2.24) -- (6.12,2.16) -- (6.29,2.09) -- (6.46,2.00) -- (6.63,1.95) -- (6.80,0.93);
+\fill[ai] (4.08,3.71) circle (0.06);
+\fill[ai] (4.25,3.54) circle (0.06);
+\fill[ai] (4.42,3.39) circle (0.06);
+\fill[ai] (4.59,3.23) circle (0.06);
+\fill[ai] (4.76,3.09) circle (0.06);
+\fill[ai] (4.93,2.94) circle (0.06);
+\fill[ai] (5.10,2.80) circle (0.06);
+\fill[ai] (5.27,2.65) circle (0.06);
+\fill[ai] (5.44,2.52) circle (0.06);
+\fill[ai] (5.61,2.42) circle (0.06);
+\fill[ai] (5.78,2.32) circle (0.06);
+\fill[ai] (5.95,2.24) circle (0.06);
+\fill[ai] (6.12,2.16) circle (0.06);
+\fill[ai] (6.29,2.09) circle (0.06);
+\fill[ai] (6.46,2.00) circle (0.06);
+\fill[ai] (6.63,1.95) circle (0.06);
+\fill[ai] (6.80,0.93) circle (0.06);
+\node[anchor=west] at (5.69,3.27) {すず};
+\draw[ai,thick] (7.99,3.36) -- (8.16,3.26) -- (8.33,3.16) -- (8.50,3.06) -- (8.67,2.99) -- (8.84,2.91) -- (9.01,2.83) -- (9.18,2.76) -- (9.35,2.68) -- (9.52,2.61) -- (9.69,2.53) -- (9.86,2.45) -- (10.03,2.37) -- (10.20,2.30) -- (10.37,2.19) -- (10.54,1.41) -- (10.71,1.39) -- (10.88,1.36);
+\fill[ai] (7.99,3.36) circle (0.06);
+\fill[ai] (8.16,3.26) circle (0.06);
+\fill[ai] (8.33,3.16) circle (0.06);
+\fill[ai] (8.50,3.06) circle (0.06);
+\fill[ai] (8.67,2.99) circle (0.06);
+\fill[ai] (8.84,2.91) circle (0.06);
+\fill[ai] (9.01,2.83) circle (0.06);
+\fill[ai] (9.18,2.76) circle (0.06);
+\fill[ai] (9.35,2.68) circle (0.06);
+\fill[ai] (9.52,2.61) circle (0.06);
+\fill[ai] (9.69,2.53) circle (0.06);
+\fill[ai] (9.86,2.45) circle (0.06);
+\fill[ai] (10.03,2.37) circle (0.06);
+\fill[ai] (10.20,2.30) circle (0.06);
+\fill[ai] (10.37,2.19) circle (0.06);
+\fill[ai] (10.54,1.41) circle (0.06);
+\fill[ai] (10.71,1.39) circle (0.06);
+\fill[ai] (10.88,1.36) circle (0.06);
+\node[anchor=west] at (9.77,3.36) {鉛};
+```
+
+二つずつはがすのは、中性子が対を作る効果を消すためである。
+一つずつ測ると、偶数か奇数かで大きくぎざぎざになる。
+
+崖は、確かに魔法数のすぐ後ろにある。
+すずでは、82 個めまでは 12.6 MeV で引き止められ、その次の二つは 6.0 MeV で離れていく。
+
+閉じた核は、揺すっても動きにくい。
+核を一段だけ高い状態に上げるのに要るエネルギーを、鉛の同位体で比べる。
+
+@label fig-twoplus
+@math
+```tikz width=100mm caption="最初の 2[style sup: ＋] の状態へ上げるのに要るエネルギー（MeV）。藍が魔法数の核。値は ENSDF による" alt="三組の棒グラフ。カルシウム、すず、鉛のそれぞれで、魔法数の同位体だけが飛び抜けて高い。"
+\draw (0,0) -- (12.4,0);
+\fill[ink-light] (0.20,0) rectangle (0.90,1.16);
+\node[below] at (0.55,-0.05) {44};
+\node[above] at (0.55,1.16) {1.2};
+\fill[ink-light] (1.15,0) rectangle (1.85,1.35);
+\node[below] at (1.50,-0.05) {46};
+\node[above] at (1.50,1.35) {1.3};
+\fill[ai-mid] (2.10,0) rectangle (2.80,3.83);
+\node[below] at (2.45,-0.05) {48};
+\node[above] at (2.45,3.83) {3.8};
+\fill[ink-light] (3.05,0) rectangle (3.75,1.03);
+\node[below] at (3.40,-0.05) {50};
+\node[above] at (3.40,1.03) {1.0};
+\node at (2.00,-1.0) {カルシウム};
+\fill[ink-light] (4.50,0) rectangle (5.20,1.17);
+\node[below] at (4.85,-0.05) {120};
+\node[above] at (4.85,1.17) {1.2};
+\fill[ink-light] (5.45,0) rectangle (6.15,1.22);
+\node[below] at (5.80,-0.05) {130};
+\node[above] at (5.80,1.22) {1.2};
+\fill[ai-mid] (6.40,0) rectangle (7.10,4.04);
+\node[below] at (6.75,-0.05) {132};
+\node[above] at (6.75,4.04) {4.0};
+\fill[ink-light] (7.35,0) rectangle (8.05,0.73);
+\node[below] at (7.70,-0.05) {134};
+\node[above] at (7.70,0.73) {0.7};
+\node at (6.30,-1.0) {すず};
+\fill[ink-light] (8.80,0) rectangle (9.50,0.90);
+\node[below] at (9.15,-0.05) {204};
+\node[above] at (9.15,0.90) {0.9};
+\fill[ink-light] (9.75,0) rectangle (10.45,0.80);
+\node[below] at (10.10,-0.05) {206};
+\node[above] at (10.10,0.80) {0.8};
+\fill[ai-mid] (10.70,0) rectangle (11.40,4.09);
+\node[below] at (11.05,-0.05) {208};
+\node[above] at (11.05,4.09) {4.1};
+\fill[ink-light] (11.65,0) rectangle (12.35,0.80);
+\node[below] at (12.00,-0.05) {210};
+\node[above] at (12.00,0.80) {0.8};
+\node at (10.60,-1.0) {鉛};
+```
+
+外から中性子を当てても、魔法数の核はなかなか受け取らない。
+鉛 208 が中性子をつかまえる見込みは、金の千六百分の一ほどしかない[cite kadonis1]。
+引きはがしにくく、揺すりにくく、足しにくい。
+貴ガスの原子を思わせる性質が、核の中にもある。
+
+## 電子の数とは合わない
+
+それなら、理由も同じだろうか。
+
+@label tbl-two-magics
+@caption 閉じる数を並べる
+| | |
+|---|---|
+| 電子（貴ガス） | 2、10、18、36、54、86 |
+| 原子核の魔法数 | 2、8、20、28、50、82、126 |
+
+最初の 2 しか合わない。
+電子の数え上げを、そのまま核に持ち込むわけにはいかない。
+
+核の中には、電子にとっての原子核にあたる、まんなかの重しが無い。
+粒どうしが引き合って、自分たちの入れ物を自分たちで作っている。
+その入れ物の中を、粒が互いにぶつからずに回っていると考えるのは、乱暴に思える。
+米粒のような所に、二百もの粒が詰まっているのだから。
+
+ぶつからずにいられるのは、第[ref-number ch-shell]章の排他原理のためである。
+陽子も中性子も、同じ状態に二つは入れない。
+ぶつかって行き先を変えようにも、低い状態はすべて埋まっていて、行く先が無い。
+満席なので、だれも席を替われない。
+
+そこで、丸い入れ物の中の波を、電子のときと同じように数えてみる。
+底がお椀のように丸い入れ物では、閉じる数は 2、8、20 まで出てくる。
+その先は 40、70、112 と続いてしまい、測った 28、50、82、126 が出ない。
+
+## 回る向きが効く
+
+1949 年、Maria Goeppert Mayer と、Haxel、Jensen、Suess が、独立に同じ答えに着いた[cites: [cite mayer1949]|[cite haxel1949]]。
+
+[index reading=すぴんきどうそうごさよう: スピン軌道相互作用]粒には、軌道をまわる向きと、自転にたとえられるスピンの向きがある。
+二つがそろっているか、逆を向いているかで、高さが変わるとしたのである。
+[strong: スピン軌道相互作用]と呼ばれる。
+同じ効果は電子にもあるが、軽い原子ではごくわずかしかない。
+核の中では、階段の段差と同じくらい大きく、しかも、そろっているほうが低くなる。
+
+@label fig-shellmodel
+@math
+```tikz width=112mm caption="丸い入れ物の中の段（左）と、回る向きの効果を入れた段（右）。藍は、そろったために下の群れへ落ちた段。右端が、そこまでに入る粒の数（段の高さは模式的）" alt="左の列に六つの段の群れ。右の列で、それぞれが細かく分かれ、いくつかが下の群れへ落ちている。群れのあいだの隙間に、二、八、二十、二十八、五十、八十二、百二十六と書いてある。"
+\draw[very thick] (1.2,0.00) -- (3.6,0.00);
+\node[anchor=east] at (1.05,0.00) {2 席};
+\draw[very thick] (1.2,1.35) -- (3.6,1.35);
+\node[anchor=east] at (1.05,1.35) {6 席};
+\draw[very thick] (1.2,2.70) -- (3.6,2.70);
+\node[anchor=east] at (1.05,2.70) {12 席};
+\draw[very thick] (1.2,4.20) -- (3.6,4.20);
+\node[anchor=east] at (1.05,4.20) {20 席};
+\draw[very thick] (1.2,5.75) -- (3.6,5.75);
+\node[anchor=east] at (1.05,5.75) {30 席};
+\draw[very thick] (1.2,7.40) -- (3.6,7.40);
+\node[anchor=east] at (1.05,7.40) {42 席};
+\draw[very thick,dashed] (1.2,9.1) -- (3.6,9.1);
+\draw[ink-light] (3.6,0.00) -- (5.6,0.00);
+\draw[very thick] (5.6,0.00) -- (8.4,0.00);
+\node[anchor=west] at (8.50,0.00) {2};
+\draw[ink-light] (3.6,1.35) -- (5.6,1.15);
+\draw[very thick] (5.6,1.15) -- (8.4,1.15);
+\node[anchor=west] at (8.50,1.15) {4};
+\draw[ink-light] (3.6,1.35) -- (5.6,1.50);
+\draw[very thick] (5.6,1.50) -- (8.4,1.50);
+\node[anchor=west] at (8.50,1.50) {2};
+\draw[ink-light] (3.6,2.70) -- (5.6,2.40);
+\draw[very thick] (5.6,2.40) -- (8.4,2.40);
+\node[anchor=west] at (8.50,2.40) {6};
+\draw[ink-light] (3.6,2.70) -- (5.6,2.65);
+\draw[very thick] (5.6,2.65) -- (8.4,2.65);
+\node[anchor=west] at (8.50,2.65) {2};
+\draw[ink-light] (3.6,2.70) -- (5.6,2.90);
+\draw[very thick] (5.6,2.90) -- (8.4,2.90);
+\node[anchor=west] at (8.50,2.90) {4};
+\draw[ai,thick] (3.6,4.20) -- (5.6,3.55);
+\draw[ai,very thick] (5.6,3.55) -- (8.4,3.55);
+\node[anchor=west] at (8.50,3.55) {8};
+\draw[ink-light] (3.6,4.20) -- (5.6,4.15);
+\draw[very thick] (5.6,4.15) -- (8.4,4.15);
+\node[anchor=west] at (8.50,4.15) {4};
+\draw[ink-light] (3.6,4.20) -- (5.6,4.40);
+\draw[very thick] (5.6,4.40) -- (8.4,4.40);
+\node[anchor=west] at (8.50,4.40) {6};
+\draw[ink-light] (3.6,4.20) -- (5.6,4.65);
+\draw[very thick] (5.6,4.65) -- (8.4,4.65);
+\node[anchor=west] at (8.50,4.65) {2};
+\draw[ai,thick] (3.6,5.75) -- (5.6,4.90);
+\draw[ai,very thick] (5.6,4.90) -- (8.4,4.90);
+\node[anchor=west] at (8.50,4.90) {10};
+\draw[ink-light] (3.6,5.75) -- (5.6,5.65);
+\draw[very thick] (5.6,5.65) -- (8.4,5.65);
+\node[anchor=west] at (8.50,5.65) {8};
+\draw[ink-light] (3.6,5.75) -- (5.6,5.90);
+\draw[very thick] (5.6,5.90) -- (8.4,5.90);
+\node[anchor=west] at (8.50,5.90) {6};
+\draw[ink-light] (3.6,5.75) -- (5.6,6.15);
+\draw[very thick] (5.6,6.15) -- (8.4,6.15);
+\node[anchor=west] at (8.50,6.15) {4};
+\draw[ink-light] (3.6,5.75) -- (5.6,6.35);
+\draw[very thick] (5.6,6.35) -- (8.4,6.35);
+\node[anchor=west] at (8.50,6.35) {2};
+\draw[ai,thick] (3.6,7.40) -- (5.6,6.60);
+\draw[ai,very thick] (5.6,6.60) -- (8.4,6.60);
+\node[anchor=west] at (8.50,6.60) {12};
+\draw[ink-light] (3.6,7.40) -- (5.6,7.35);
+\draw[very thick] (5.6,7.35) -- (8.4,7.35);
+\node[anchor=west] at (8.50,7.35) {10};
+\draw[ink-light] (3.6,7.40) -- (5.6,7.58);
+\draw[very thick] (5.6,7.58) -- (8.4,7.58);
+\node[anchor=west] at (8.50,7.58) {8};
+\draw[ink-light] (3.6,7.40) -- (5.6,7.81);
+\draw[very thick] (5.6,7.81) -- (8.4,7.81);
+\node[anchor=west] at (8.50,7.81) {6};
+\draw[ink-light] (3.6,7.40) -- (5.6,8.00);
+\draw[very thick] (5.6,8.00) -- (8.4,8.00);
+\node[anchor=west] at (8.50,8.00) {4};
+\draw[ink-light] (3.6,7.40) -- (5.6,8.18);
+\draw[very thick] (5.6,8.18) -- (8.4,8.18);
+\node[anchor=west] at (8.50,8.18) {2};
+\draw[ai,thick] (3.6,9.10) -- (5.6,8.42);
+\draw[ai,very thick] (5.6,8.42) -- (8.4,8.42);
+\node[anchor=west] at (8.50,8.42) {14};
+\filldraw[fill=ai-pale,draw=ai] (10.9,0.60) circle (0.36);
+\node at (10.9,0.60) {2};
+\draw[dotted,thick] (9.4,0.60) -- (10.5,0.60);
+\filldraw[fill=ai-pale,draw=ai] (10.9,1.95) circle (0.36);
+\node at (10.9,1.95) {8};
+\draw[dotted,thick] (9.4,1.95) -- (10.5,1.95);
+\filldraw[fill=ai-pale,draw=ai] (10.9,3.22) circle (0.36);
+\node at (10.9,3.22) {20};
+\draw[dotted,thick] (9.4,3.22) -- (10.5,3.22);
+\filldraw[fill=ai-pale,draw=ai] (10.9,3.85) circle (0.36);
+\node at (10.9,3.85) {28};
+\draw[dotted,thick] (9.4,3.85) -- (10.5,3.85);
+\filldraw[fill=ai-pale,draw=ai] (10.9,5.27) circle (0.36);
+\node at (10.9,5.27) {50};
+\draw[dotted,thick] (9.4,5.27) -- (10.5,5.27);
+\filldraw[fill=ai-pale,draw=ai] (10.9,6.97) circle (0.36);
+\node at (10.9,6.97) {82};
+\draw[dotted,thick] (9.4,6.97) -- (10.5,6.97);
+\filldraw[fill=ai-pale,draw=ai] (10.9,8.85) circle (0.36);
+\node at (10.9,8.85) {126};
+\draw[dotted,thick] (9.4,8.85) -- (10.5,8.85);
+\node at (2.4,-0.7) {丸い入れ物};
+\node at (7.0,-0.7) {回る向きも入れる};
+\node at (10.9,-0.7) {閉じる数};
+```
+
+回りかたの激しい段ほど、二つに大きく分かれる。
+いちばん激しい段の、そろったほうが、一つ下の群れまで落ちてくる。
+落ちてきた段の席を足して数えると、28、50、82、126 が出る。
+
+たとえば四つめの群れには 20 席あり、そのうち 8 席の段だけが離れて落ちる。
+20 に 8 を足して 28。
+次の群れからは 10 席の段が落ちてきて、残りの 12 席と合わせ、28 に 22 を足して 50 になる。
+並んだ数が、残らず説明された。
+
+Mayer は、Fermi から「スピン軌道結合の兆しは無いか」と聞かれて、その場で気づいたと伝えられている。
+1963 年に、Mayer と Jensen は、Wigner とともにノーベル物理学賞を受けた。
+
+## 似ているところ、似ていないところ
+
+@label tbl-shell-compare
+@caption 電子の殻と、原子核の殻
+@column-widths 10zw 14zw 14zw
+| | 電子 | 陽子と中性子 |
+|---|---|---|
+| 入れ物 | 中心の核の電気 | 自分たちで作る |
+| 働く力 | 電気の引力と反発 | 核力（と陽子の反発） |
+| 回る向きの効果 | 軽い原子では小さい | 段の順番を変えるほど大きい |
+| 閉じる数 | 一組（電子だけ） | 陽子と中性子で別々に数える |
+| 段差 | 数 eV から数十 eV | 数 MeV |
+| 閉じると | 相手と結びにくい | 引きはがしにくい |
+
+共通しているのは、二つのことである。
+同じ状態に入れる数に限りがあること。
+段の高さに、広い隙間と狭い隙間があること。
+この二つがそろえば、力の種類が何であっても、閉じた数は特別になる。
+
+「魔法数だから安定」という言いかたにも、欄の区別が要る。
+陽子 28、中性子 28 のニッケル 56 は、両方が魔法数でも、6 日で半分が β崩壊する。
+[index reading=にじゅうまほうかく: 二重魔法核]陽子も中性子も魔法数の核を[strong: 二重魔法核]と呼ぶが、β崩壊の帯から外れていれば壊れる。
+閉じていることは、近くの核と比べて深いということで、どこへも行けないということではない。
+
+@label fig-doubly
+@math
+```tikz width=108mm caption="魔法数の線と、二重魔法核の代表。黒い点が崩壊の見えていないもの、藍の点が壊れるもの。灰色の帯は、見つかっている核種の範囲" alt="核図表の輪郭の上に、縦横の魔法数の線が引かれ、交点に点が打たれている。"
+\fill[ink-pale] (0.071,0.000) rectangle (0.142,0.071) (0.000,0.071) rectangle (0.497,0.142) (0.071,0.142) rectangle (0.639,0.213) (0.071,0.213) rectangle (0.781,0.284) (0.142,0.284) rectangle (0.923,0.355) (0.142,0.355) rectangle (1.207,0.426) (0.142,0.426) rectangle (1.065,0.497) (1.136,0.426) rectangle (1.207,0.497) (0.213,0.497) rectangle (1.207,0.568) (0.213,0.568) rectangle (1.349,0.639) (0.355,0.639) rectangle (1.491,0.710) (1.562,0.639) rectangle (1.633,0.710) (0.355,0.710) rectangle (1.633,0.781) (1.704,0.710) rectangle (1.775,0.781) (0.426,0.781) rectangle (1.775,0.852) (1.846,0.781) rectangle (1.917,0.852) (1.988,0.781) rectangle (2.059,0.852) (0.497,0.852) rectangle (1.917,0.923) (1.988,0.852) rectangle (2.059,0.923) (0.639,0.923) rectangle (2.201,0.994) (0.568,0.994) rectangle (2.201,1.065) (0.781,1.065) rectangle (2.343,1.136) (0.781,1.136) rectangle (2.414,1.207) (0.781,1.207) rectangle (2.556,1.278) (0.781,1.278) rectangle (2.627,1.349) (0.852,1.349) rectangle (0.923,1.420) (1.136,1.349) rectangle (2.911,1.420) (1.065,1.420) rectangle (2.911,1.491) (1.278,1.491) rectangle (2.982,1.562) (1.207,1.562) rectangle (3.053,1.633) (1.420,1.633) rectangle (3.195,1.704) (1.278,1.704) rectangle (3.337,1.775) (1.491,1.775) rectangle (3.479,1.846) (1.349,1.846) rectangle (3.621,1.917) (1.633,1.917) rectangle (3.692,1.988) (1.420,1.988) rectangle (3.905,2.059) (1.846,2.059) rectangle (3.905,2.130) (1.704,2.130) rectangle (3.976,2.201) (2.059,2.201) rectangle (4.047,2.272) (1.917,2.272) rectangle (4.189,2.343) (2.201,2.343) rectangle (4.260,2.414) (2.059,2.414) rectangle (4.402,2.485) (2.343,2.485) rectangle (4.544,2.556) (2.201,2.556) rectangle (4.686,2.627) (2.485,2.627) rectangle (4.828,2.698) (2.485,2.698) rectangle (4.970,2.769) (2.627,2.769) rectangle (5.041,2.840) (2.627,2.840) rectangle (5.254,2.911) (2.911,2.911) rectangle (5.396,2.982) (2.769,2.982) rectangle (5.538,3.053) (3.053,3.053) rectangle (5.680,3.124) (2.911,3.124) rectangle (5.822,3.195) (3.195,3.195) rectangle (5.964,3.266) (3.124,3.266) rectangle (6.106,3.337) (3.195,3.337) rectangle (6.106,3.408) (3.266,3.408) rectangle (6.177,3.479) (3.337,3.479) rectangle (6.319,3.550) (3.479,3.550) rectangle (6.461,3.621) (3.692,3.621) rectangle (6.532,3.692) (3.692,3.692) rectangle (6.674,3.763) (3.905,3.763) rectangle (6.745,3.834) (3.834,3.834) rectangle (6.887,3.905) (4.047,3.905) rectangle (6.958,3.976) (4.118,3.976) rectangle (7.029,4.047) (4.260,4.047) rectangle (4.331,4.118) (4.473,4.047) rectangle (7.171,4.118) (4.473,4.118) rectangle (7.171,4.189) (4.402,4.189) rectangle (4.473,4.260) (4.615,4.189) rectangle (7.313,4.260) (4.615,4.260) rectangle (7.384,4.331) (4.757,4.331) rectangle (7.455,4.402) (4.757,4.402) rectangle (7.597,4.473) (4.757,4.473) rectangle (4.899,4.544) (5.041,4.473) rectangle (7.597,4.544) (5.041,4.544) rectangle (7.739,4.615) (4.970,4.615) rectangle (5.041,4.686) (5.183,4.615) rectangle (7.810,4.686) (5.183,4.686) rectangle (7.881,4.757) (5.183,4.757) rectangle (7.952,4.828) (5.325,4.828) rectangle (8.023,4.899) (5.325,4.899) rectangle (8.023,4.970) (5.609,4.970) rectangle (8.236,5.041) (5.609,5.041) rectangle (8.378,5.112) (5.751,5.112) rectangle (8.449,5.183) (5.822,5.183) rectangle (8.662,5.254) (5.893,5.254) rectangle (8.804,5.325) (5.964,5.325) rectangle (8.875,5.396) (6.035,5.396) rectangle (9.088,5.467) (6.319,5.467) rectangle (9.159,5.538) (6.177,5.538) rectangle (9.301,5.609) (6.461,5.609) rectangle (9.372,5.680) (6.390,5.680) rectangle (9.727,5.751) (6.745,5.751) rectangle (9.727,5.822) (6.816,5.822) rectangle (9.869,5.893) (7.171,5.893) rectangle (10.082,5.964) (7.242,5.964) rectangle (10.224,6.035) (7.526,6.035) rectangle (10.295,6.106) (7.597,6.106) rectangle (10.366,6.177) (7.810,6.177) rectangle (10.437,6.248) (8.023,6.248) rectangle (10.437,6.319) (8.236,6.319) rectangle (10.508,6.390) (8.378,6.390) rectangle (8.449,6.461) (8.520,6.390) rectangle (10.579,6.461) (8.520,6.461) rectangle (10.579,6.532) (8.733,6.532) rectangle (9.088,6.603) (9.159,6.532) rectangle (10.579,6.603) (10.650,6.532) rectangle (10.721,6.603) (8.946,6.603) rectangle (9.088,6.674) (9.159,6.603) rectangle (10.792,6.674) (9.514,6.674) rectangle (10.934,6.745) (9.088,6.745) rectangle (9.159,6.816) (9.514,6.745) rectangle (9.656,6.816) (9.727,6.745) rectangle (10.863,6.816) (9.727,6.816) rectangle (11.076,6.887) (9.656,6.887) rectangle (9.798,6.958) (9.869,6.887) rectangle (9.940,6.958) (10.011,6.887) rectangle (11.147,6.958) (9.869,6.958) rectangle (11.289,7.029) (10.011,7.029) rectangle (11.289,7.100) (10.011,7.100) rectangle (11.360,7.171) (10.153,7.171) rectangle (11.360,7.242) (10.366,7.242) rectangle (11.289,7.313) (11.360,7.242) rectangle (11.431,7.313) (10.579,7.313) rectangle (11.360,7.384) (11.573,7.313) rectangle (11.644,7.384) (10.579,7.384) rectangle (11.360,7.455) (11.431,7.384) rectangle (11.502,7.455) (11.573,7.384) rectangle (11.644,7.455) (10.650,7.455) rectangle (11.289,7.526) (11.431,7.455) rectangle (11.644,7.526) (11.715,7.455) rectangle (11.786,7.526) (10.792,7.526) rectangle (11.502,7.597) (11.573,7.526) rectangle (11.644,7.597) (11.715,7.526) rectangle (11.786,7.597) (10.863,7.597) rectangle (11.076,7.668) (11.147,7.597) rectangle (11.431,7.668) (11.573,7.597) rectangle (11.786,7.668) (11.857,7.597) rectangle (11.928,7.668) (12.141,7.597) rectangle (12.212,7.668) (11.005,7.668) rectangle (11.644,7.739) (11.715,7.668) rectangle (11.786,7.739) (11.857,7.668) rectangle (11.928,7.739) (11.999,7.668) rectangle (12.141,7.739) (11.147,7.739) rectangle (11.218,7.810) (11.289,7.739) rectangle (11.360,7.810) (11.431,7.739) rectangle (11.502,7.810) (11.715,7.739) rectangle (12.070,7.810) (12.283,7.739) rectangle (12.354,7.810) (11.147,7.810) rectangle (11.218,7.881) (11.289,7.810) rectangle (11.502,7.881) (11.573,7.810) rectangle (11.644,7.881) (11.857,7.810) rectangle (11.928,7.881) (11.999,7.810) rectangle (12.283,7.881) (11.431,7.881) rectangle (11.502,7.952) (11.573,7.881) rectangle (11.644,7.952) (11.857,7.881) rectangle (12.212,7.952) (12.425,7.881) rectangle (12.496,7.952) (11.715,7.952) rectangle (11.786,8.023) (11.999,7.952) rectangle (12.425,8.023) (11.715,8.023) rectangle (11.786,8.094) (11.999,8.023) rectangle (12.354,8.094) (12.567,8.023) rectangle (12.638,8.094) (12.070,8.094) rectangle (12.567,8.165) (12.212,8.165) rectangle (12.496,8.236) (12.354,8.236) rectangle (12.638,8.307) (12.496,8.307) rectangle (12.638,8.378) (12.425,8.378) rectangle (12.638,8.449);
+\draw[->] (0.00,0.00) -- (0.00,8.90) node[above] {陽子の数};
+\draw[->] (0.00,0.00) -- (13.00,0.00);
+\node[anchor=east] at (13.00,-0.95) {中性子の数};
+\draw (1.42,0.00) -- (1.42,-0.10);
+\node[below] at (1.42,-0.10) {20};
+\draw (3.55,0.00) -- (3.55,-0.10);
+\node[below] at (3.55,-0.10) {50};
+\draw (5.82,0.00) -- (5.82,-0.10);
+\node[below] at (5.82,-0.10) {82};
+\draw (8.95,0.00) -- (8.95,-0.10);
+\node[below] at (8.95,-0.10) {126};
+\draw (0.00,1.42) -- (-0.10,1.42);
+\node[anchor=east] at (-0.15,1.42) {20};
+\draw (0.00,1.99) -- (-0.10,1.99);
+\node[anchor=east] at (-0.15,1.99) {28};
+\draw (0.00,3.55) -- (-0.10,3.55);
+\node[anchor=east] at (-0.15,3.55) {50};
+\draw (0.00,5.82) -- (-0.10,5.82);
+\node[anchor=east] at (-0.15,5.82) {82};
+\draw[ink-mid] (0.60,0) -- (0.60,8.2);
+\draw[ink-mid] (1.46,0) -- (1.46,8.2);
+\draw[ink-mid] (2.02,0) -- (2.02,8.2);
+\draw[ink-mid] (3.59,0) -- (3.59,8.2);
+\draw[ink-mid] (5.86,0) -- (5.86,8.2);
+\draw[ink-mid] (8.98,0) -- (8.98,8.2);
+\draw[ink-mid] (0,0.60) -- (12.6,0.60);
+\draw[ink-mid] (0,1.46) -- (12.6,1.46);
+\draw[ink-mid] (0,2.02) -- (12.6,2.02);
+\draw[ink-mid] (0,3.59) -- (12.6,3.59);
+\draw[ink-mid] (0,5.86) -- (12.6,5.86);
+\filldraw[fill=ink,draw=ink] (0.18,0.18) circle (0.13);
+\filldraw[fill=ink,draw=ink] (0.60,0.60) circle (0.13);
+\node[anchor=east] at (0.47,0.97) {O 16};
+\filldraw[fill=ai-mid,draw=ink] (1.46,0.60) circle (0.13);
+\node[anchor=west] at (1.62,0.27) {O 28};
+\filldraw[fill=ink,draw=ink] (1.46,1.46) circle (0.13);
+\node[anchor=east] at (1.32,1.82) {Ca 40};
+\filldraw[fill=ai-mid,draw=ink] (2.02,1.46) circle (0.13);
+\node[anchor=west] at (2.19,1.12) {Ca 48};
+\filldraw[fill=ai-mid,draw=ink] (2.02,2.02) circle (0.13);
+\node[anchor=east] at (1.89,2.39) {Ni 56};
+\filldraw[fill=ai-mid,draw=ink] (3.59,2.02) circle (0.13);
+\node[anchor=west] at (3.75,1.69) {Ni 78};
+\filldraw[fill=ai-mid,draw=ink] (3.59,3.59) circle (0.13);
+\node[anchor=east] at (3.45,3.95) {Sn 100};
+\filldraw[fill=ai-mid,draw=ink] (5.86,3.59) circle (0.13);
+\node[anchor=west] at (6.02,3.25) {Sn 132};
+\filldraw[fill=ink,draw=ink] (8.98,5.86) circle (0.13);
+\node[anchor=west] at (9.15,5.52) {Pb 208};
+```
+
+## 魔法が解ける
+
+魔法数は、長いあいだ動かない定数だと思われていた。
+帯から遠く離れた核を作れるようになると、様子が変わった。
+
+1975 年に、中性子の多いナトリウムの核の重さが測られた[cite thibault1975]。
+中性子 20 のところに崖があるはずなのに、見つからなかった。
+マグネシウム 32 は、中性子が 20 なのに、わずか 0.9 MeV で揺り動かせる。
+形も、丸くなく、大きく伸びている[cite motobayashi1995]。
+魔法が解けていた。
+
+代わりに、別の数が現れることもある。
+酸素 24 は中性子が 16 で、閉じた核のように振る舞う[cites: [cite ozawa2000]|[cite hoffman2009]]。
+カルシウムでは、中性子 32 と 34 に小さな隙間が見つかっている[cites: [cite wienholtz2013]|[cite steppenbeck2013]]。
+
+酸素 28 は、陽子が 8、中性子が 20 で、昔ながらの数では二重魔法核になるはずだった。
+2023 年に初めて作られ、つかまえられもせず、すぐに酸素 24 と四つの中性子に壊れた[cite kondo2023]。
+一方で、陽子 28、中性子 50 のニッケル 78 は、2019 年の測定で閉じた核らしいと確かめられている[cite taniuchi2019]。
+
+段の高さは、入れ物の形で決まる。
+入れ物は、中にいる粒が作っている。
+陽子と中性子の割合が変われば入れ物が変わり、隙間の場所も変わる。
+電子の殻が、第[ref-number ch-shell]章で順番を入れ替えていたのと、同じ筋書きである。
+
+二重魔法核の代表の鉛 208 も、ただの硬い球ではないらしい。
+2025 年に、揺り動かした後の状態が葉巻のように伸びていることが報告され、いまの三つの理論のどれも、その大きさを再現できなかった[cite henderson2025]。
+
+ならば、鉛の先はどうなっているのだろう。
+126 の次の魔法数は、どこにあるのか。
+
+@style column-title
+「魔法」と言いだしたのはだれか
+
+@style column
+:::
+「魔法数」という名は、褒め言葉ではなかったと伝えられている。
+
+液滴模型がよく当たっていたころ、特定の数にこだわるのは数占いのように見えた。
+理論家の Wigner が、Mayer の示した数を半ばからかって「魔法」と呼んだ、という話が広まっている。
+のちに同じ年の賞を分け合うことになる。
+
+Mayer は、長いあいだ給料の出ない職で研究を続けた人でもあった。
+夫と同じ大学で働くことを、当時の規則が許さなかったからである。
+正式な教授になったのは、殻模型の論文から十年あまりたった 1960 年だった。
+:::
+
+## 安定の台帳
+
+@label tbl-ledger-18
+@caption 安定の台帳（第 18 章）
+@column-widths 6zw 10zw 8zw 7zw 7zw
+| もの | 比べる相手 | こわれる道 | 道をふさぐもの | もつ時間 |
+|---|---|---|---|---|
+| 鉛 208 の核 | 隣の核種より深い | α崩壊、分裂 | 電気の山と殻の隙間 | 見えたことが無い |
+| ニッケル 56 の核 | 鉄 56 より高い | β崩壊 | 変わる手間 | 6 日 |
+| すず 132 の核 | 帯の核より高い | β崩壊 | ほとんど無い | 40 秒 |
+| 酸素 28 の核 | 酸素 24 と中性子より高い | こぼれる | ふさがれない | 現れてすぐ |
+
+四つとも、昔からの数え方では二重魔法核である。
+もつ時間は、限りの見えないものから、測ることも難しいものまで開いた。
+
+## 問い
+
+@style exercise
+問 18.1　陽子が 20 のカルシウムには、中性子が 20 と 28 の、どちらも二重魔法の同位体がある。中性子が 28 のほうは、陽子に対して中性子がずいぶん多いのに自然に見つかる。図 [ref-number fig-s2n] を使って説明せよ。
+
+@style exercise
+問 18.2　電子のイオン化エネルギーの図 [ref-number fig-ionization] と、中性子を引きはがすエネルギーの図 [ref-number fig-s2n] を比べ、似ている点と違う点を一つずつ挙げよ。
+
+@style exercise
+問 18.3　図 [ref-number fig-shellmodel] で、五つめの群れから 12 席の段が落ちてくる。50 から先を数えて、82 になることを確かめよ。
