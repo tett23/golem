@@ -1,6 +1,6 @@
 # ADR 0809: マスターページのフレームの中に、ノンブルと柱をインラインで並べる
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
