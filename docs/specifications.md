@@ -14950,14 +14950,39 @@ v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[
 | 輪とオートマトン | `loop`、`loop above`、`loop below`、`loop left`、`loop right`、`state`、`state without output`、`accepting`、`accepting by double`、`initial`、`initial by arrow`、`initial above`、`initial below`、`initial left`、`initial right` |
 | 可換図式 | `tikzcd` の矩形のセル、`&` と `\\`、`\arrow` と `\ar`、`r l u d` の連結、引用符で囲むラベル、`'` による反対側への配置、`name=<名前>`。環境の引数は `row sep`、`column sep`、`sep`、`arrows`、`labels`、`cells` |
 | `tikzcd` の矢印の引数 | `from=<名前>`、`to=<名前>`、`rightarrow`、`leftarrow`、`leftrightarrow`、`Rightarrow`、`Leftarrow`、`Leftrightarrow`、`equal`、`equals`、`hook`、`hook'`、`hookrightarrow`、`hookleftarrow`、`tail`、`rightarrowtail`、`two heads`、`twoheadrightarrow`、`maps to`、`mapsto`、`mapsfrom`、`Mapsto`、`to head`、`no head`、`no tail`、`dash`、`dashed`、`dashrightarrow`、`dashleftarrow`、`phantom`、`crossing over`、`description`、`swap`、`labels`、`bend left`、`bend right`、`in`、`out`、`looseness`、`shift left`、`shift right`、`shorten`、`start anchor`、`end anchor` と、線と色のキー |
-| グラフ | `axis` 環境、`\addplot coordinates` の点列、`\addplot` の一変数式、`\addlegendentry`（引数は受け付けない） |
-| `axis` の引数 | `width`、`height`、`scale only axis`、`xmin`、`xmax`、`ymin`、`ymax`、`axis lines`、`axis x line`、`axis y line`、`xlabel`、`ylabel`、`title`、`xtick`、`ytick`、`xticklabels`、`yticklabels`、`grid`、`xmajorgrids`、`ymajorgrids`、`legend pos`、`legend entries`、`domain`、`samples`、`axis equal`、`axis equal image`、`enlargelimits`、`clip`、`unbounded coords` |
+| グラフ | `axis`、`semilogxaxis`、`semilogyaxis`、`loglogaxis` の環境、`\addplot coordinates` の点列、`\addplot` の一変数式、`\addlegendentry`（引数は受け付けない） |
+| `axis` の引数 | `width`、`height`、`scale only axis`、`xmin`、`xmax`、`ymin`、`ymax`、`axis lines`、`axis x line`、`axis y line`、`xlabel`、`ylabel`、`title`、`xtick`、`ytick`、`xticklabels`、`yticklabels`、`grid`、`xmajorgrids`、`ymajorgrids`、`legend pos`、`legend entries`、`domain`、`samples`、`axis equal`、`axis equal image`、`enlargelimits`、`clip`、`unbounded coords`、`xmode`、`ymode` |
 | `\addplot` の引数 | `mark`、`only marks`、`no marks`、`no markers`、`domain`、`samples`、`samples at`、`variable`、`unbounded coords`、`restrict y to domain`、`forget plot` と、線と色のキー |
 | 式 | 十進数、`x`、括弧、四則、整数べき、`sin cos sqrt exp ln`、`\pgfmathsetmacro` と `\pgfmathparse` |
 
 二重線は、始点と終点が異なる不透明で端が平らな実線の単一線分に適用し、`double` の既定の内側幅は `0.6pt`、`tikzcd` の `Rightarrow` と `equal` の既定間隔は基準の数式サイズの 5 分の 1 とする（[root ADR 0690](adr/0690-draw-tikz-double-lines.md)）。
 `tikzcd` のラベル名には ASCII 英字で始まり ASCII 英数字、ハイフン、アンダースコアから成る名前を使え、`r`、`l`、`u`、`d` の小文字だけを連ねた名前は方向と衝突するため受け付けない（[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
 名前を参照する矢印に相対方向や新しいラベル名を併用したときは G08812、未定義のラベル参照は G08817、重複定義は G08822、不正な名前は G08810 とする。
+
+`xmode` と `ymode` は、軸の目盛りを等間隔（`normal` と `linear`）か、10 を底とする対数（`log`）にする（[root ADR 0807](adr/0807-plot-axes-on-logarithmic-scales.md)）。
+`semilogxaxis`、`semilogyaxis`、`loglogaxis` は、それぞれ `xmode=log`、`ymode=log`、その両方を引数の先頭に書いた `axis` と同じである。
+対数目盛りの向きでは、範囲、目盛り、標本、点の値を、対数ではなく元の値で書く。
+
+対数目盛りの向きの範囲と目盛りは、次のとおりに決める。
+
+- 範囲を書かなければ点の最小と最大を端とし、端が等しければ下を十分の一に、上を十倍にする。点が無ければ 1 から 10 とする。
+- `enlargelimits` は、両端とも書いていない向きを、対数をとった長さの一割ずつ両側に広げる。
+- `axis lines=middle` の線は、対数目盛りの向きでは下の端を通る。
+- `domain=a:b` の標本は、a と b のあいだに等しい比で取る。x が対数目盛りの軸の式には、`domain` か `samples at` が要る。
+- 目盛りを書かなければ、範囲に入る 10 の整数乗を、6 個以下になる間隔で置く。二つ未満なら 1、2、5 の 10 の整数乗倍、それも二つ未満なら 1 から 9 の 10 の整数乗倍とし、それでも二つ未満なら G08816 とする。
+- 目盛りの字は、10 の整数乗を `$10^{k}$`、ほかを `$m\cdot 10^{k}$` と組み、値を丸めない。
+- 自動の目盛りが 10 倍ごとに並ぶときだけ、あいだの 2 倍から 9 倍に、字の無い長さ 0.1 cm の目盛りを引く。
+
+対数目盛りの向きの 0 以下の値と、下の端が上の端より大きい範囲は、G08816 とする。
+0 以下の点だけは、`unbounded coords=discard` で除くか、`unbounded coords=jump` でそこで線を切れる。
+
+対数目盛りの向きのある軸の中では、`\addplot` のほかの文の座標も元の値で書き、点と点のあいだの線は曲げずに引く。
+相対座標、極座標、calc、単位の無い半径、`grid`、`plot`、`arc` は、長さの意味が決まらないので G08812 とする。
+次のものも、同じ理由で G08812 とする。
+
+- 対数目盛りの向きの、単位の付いた座標
+- `axis equal` と `axis equal image`
+- パス、座標、`scope` に書いた変換と、ノードに書いた単位の無い `shift`。ただし、`xshift`、`yshift`、単位の付いた `shift` は書ける
 
 次のキーは、図を変えないが受け付ける（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
 
