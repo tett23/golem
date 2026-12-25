@@ -874,7 +874,7 @@
 満席なので、だれも席を替われない。
 
 そこで、丸い入れ物の中の波を、電子のときと同じように数えてみる。
-底が平らに近い入れ物では、閉じる数は 2、8、20 まで出てくる。
+底がお椀のように丸い入れ物では、閉じる数は 2、8、20 まで出てくる。
 その先は 40、70、112 と続いてしまい、測った 28、50、82、126 が出ない。
 
 ## 回る向きが効く
@@ -1072,7 +1072,7 @@ Mayer は、Fermi から「スピン軌道結合の兆しは無いか」と聞�
 \node[anchor=west] at (1.62,0.27) {O 28};
 \filldraw[fill=ink,draw=ink] (1.46,1.46) circle (0.13);
 \node[anchor=east] at (1.32,1.82) {Ca 40};
-\filldraw[fill=ink,draw=ink] (2.02,1.46) circle (0.13);
+\filldraw[fill=ai-mid,draw=ink] (2.02,1.46) circle (0.13);
 \node[anchor=west] at (2.19,1.12) {Ca 48};
 \filldraw[fill=ai-mid,draw=ink] (2.02,2.02) circle (0.13);
 \node[anchor=east] at (1.89,2.39) {Ni 56};
