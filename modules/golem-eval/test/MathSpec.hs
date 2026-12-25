@@ -192,6 +192,25 @@ tests =
                     other -> assertFailure ("expected 2 cells, got: " <> show other)
                   other -> assertFailure ("expected 1 row, got: " <> show other)
               other -> assertFailure ("unexpected blocks: " <> show other),
+      testCase "root ADR 0806 I4: a chemical formula is the same in a line, in a fence and between dollar signs" $
+        forM_ ["H2O", "SO4^2-", "^{227}_{90}Th", "C6H5-CHO", "CuSO4*5H2O", "N2 + 3H2 <=> 2NH3", "A ->[+ H2O] B"] $ \s -> do
+          let tex = "\\ce{" <> s <> "}"
+              withDollars = evalBothWith (ParserOptions (Set.fromList [DollarInline, DollarDisplay]))
+              treeOf result = case result of
+                ([], [Paragraph Nothing [MathInline _ _ tree]]) -> Just tree
+                ([], [MathBlock mb]) | [row] <- mathBlockRows mb, [cell] <- mathRowCells row -> Just cell
+                _ -> Nothing
+              inline = treeOf (evalBoth ("[math: " <> tex <> "]\n"))
+          assertBool (T.unpack s) (inline /= Nothing)
+          treeOf (evalBoth ("@math\n```\n" <> tex <> "\n```\n")) @?= inline
+          treeOf (withDollars ("$" <> tex <> "$\n")) @?= inline
+          treeOf (withDollars ("$$" <> tex <> "$$\n")) @?= inline,
+      testCase "root ADR 0806: G02826 is where the formula cannot be read, and a macro named \\ce comes first (I5)" $ do
+        let whole = "@math\n```\n\\begin{align} a &= \\ce{H2O} \\\\ b &= \\ce{A+B} \\end{align}\n```\n\n式 [math: x + \\ce{NO_x}]\n"
+            res = evalWith (FileId 1) whole
+            at (SrcSpan _ s e) = TE.decodeUtf8 (BS.take (e - s) (BS.drop s (TE.encodeUtf8 whole)))
+        [(diagCode d, at (diagSpan d)) | d <- erDiagnostics res] @?= [(DiagnosticCode "G02826", "+"), (DiagnosticCode "G02826", "x")]
+        fst (evalBoth "[math: \\newcommand{\\ce}[1]{\\mathrm{#1}} \\ce{H_x}] と [math: \\ce{H_x}]\n") @?= [],
       testCase "root ADR 0703 I4: discard macros from a failed formula" $ do
         let src = "[math: \\newcommand{\\ok}{x} \\ok] と [math: \\newcommand{\\bad}{y} \\unknowncmd] と [math: \\ok + \\bad]\n"
             res1 = evalWith (FileId 1) src
