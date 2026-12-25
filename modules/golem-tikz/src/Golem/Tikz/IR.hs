@@ -81,7 +81,8 @@ data LabelRun = LabelRun
   { lrScale :: !Double,
     lrPart :: !LabelPart
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | One line of the text of a node.
 data TikzLabel = TikzLabel
