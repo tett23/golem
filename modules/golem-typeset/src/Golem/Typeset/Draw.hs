@@ -2856,7 +2856,7 @@ drawColumn env p =
                Just tp <- [Map.lookup lid (plTocPages layout)],
                (l, start) <- tocTail lid tp
              ]
-          <> [orAgain lid (entry env "表の行" (spanOfLine env lid) ta (tableLineAt env slot j cell) cell) | (slot, SLine lid) <- poSlots p, (j, cell) <- Map.findWithDefault [] lid (plTableLines layout)]
+          <> [orAgain lid (entry env "表の行" (spanOfLine env lid) ta (tableLineAt env slot from cell) cell) | (slot, SLine lid) <- poSlots p, (from, cell) <- Map.findWithDefault [] lid (plTableLines layout)]
           -- the caption of a table, from its first grid line (docs/adr/0262)
           <> [ anchoredAt lid (entry env "キャプションの行" (spanOfLine env lid) ta (codeCaptionTop env slot (ccPitch cc) (ccSize cc) (ptRow pl')) (SetLine (ptLine pl') (ccSize cc) (ptIndent pl') [] [] Nothing 0))
              | (slot, SLine lid) <- poSlots p,
@@ -3436,14 +3436,13 @@ codeCaptionTop env slot pitch cs j =
   where
     vertical = pgVertical (deGeom env)
 
-{- the j-th line of a row of a table from grid line slot (docs/adr/0262):
-a line at the size of the grid on its grid line, a line of another size
-from the top of the first grid line of its row, a pitch of its size on
-for each line before it, as the lines of a caption -}
-tableLineAt :: DrawEnv -> Sp -> Int -> SetLine -> Sp
-tableLineAt env slot j sl
+{- a line of a cell of a table on grid line slot (docs/adr/0262): a line at
+the size of the grid on its grid line, a line of another size so far from
+the top of its grid line, as the lines of a caption -}
+tableLineAt :: DrawEnv -> Sp -> Sp -> SetLine -> Sp
+tableLineAt env slot from sl
   | slSize sl == fs = gridLine geom 0 + blockStart env slot
-  | otherwise = codeCaptionTop env slot (Sp (round (toRational (unSp (pgLinePitch geom)) * toRational (unSp (slSize sl)) / toRational (unSp fs)))) (slSize sl) j
+  | otherwise = codeCaptionTop env slot from (slSize sl) 1
   where
     geom = deGeom env
     fs = pgFontSize geom
