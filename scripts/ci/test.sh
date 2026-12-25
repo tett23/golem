@@ -9562,7 +9562,7 @@ r815_i2() {
   r815_code=0
   for r815_job in $(ci_jobs "$1"); do
     r814_steps "$1" "$r815_job" >"$R815/steps"
-    r815_fetch=$(grep -nE 'scripts/fetch-(sofel|emet)\.sh( |$)' "$R815/steps" | grep -v -e '--wasm' | head -1 | cut -d: -f1)
+    r815_fetch=$(grep -nE 'scripts/fetch-(sofel|emet)\.sh( |$)' "$R815/steps" | grep -v -e '--wasm' | sed -n '1s/:.*//p')
     [ -n "$r815_fetch" ] || continue
     echo "$r815_job" >>"$R815/users"
     case "$r815_job" in native-deps | emet) continue ;; esac
@@ -9570,7 +9570,7 @@ r815_i2() {
       *" native-deps "*) ;;
       *) echo "$r815_job builds emet or sofel without needing native-deps" >&2; r815_code=1 ;;
     esac
-    r815_unpack=$(grep -n 'scripts/ci/native-deps\.sh unpack' "$R815/steps" | head -1 | cut -d: -f1)
+    r815_unpack=$(grep -n 'scripts/ci/native-deps\.sh unpack' "$R815/steps" | sed -n '1s/:.*//p')
     [ -n "$r815_unpack" ] && [ "$r815_unpack" -lt "$r815_fetch" ] || { echo "$r815_job runs a fetch before native-deps.sh unpack" >&2; r815_code=1; }
   done
   return "$r815_code"
@@ -9620,7 +9620,8 @@ r815_i4() {
 $R815_SAVE" ] || { echo "the cache of native-deps" >&2; return 1; }
   for r815_job in $(ci_jobs "$1"); do
     [ "$r815_job" != native-deps ] || continue
-    if r814_steps "$1" "$r815_job" | grep -q 'downloads-native-'; then echo "$r815_job uses the cache of native-deps" >&2; return 1; fi
+    r814_steps "$1" "$r815_job" >"$R815/steps"
+    if grep -q 'downloads-native-' "$R815/steps"; then echo "$r815_job uses the cache of native-deps" >&2; return 1; fi
   done
 }
 run r815_i4 "$CI_YML"
