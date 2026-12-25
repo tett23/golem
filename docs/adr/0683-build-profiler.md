@@ -1,6 +1,6 @@
 # ADR 0683: golem build の処理時間と GC 統計を成果物から分けて記録する
 
-Status: accepted
+Status: superseded [{"part":"CLI の呼び出しとヘルプ、型とデータ構造、計測のための追加の評価","by":["docs/adr/0801-record-build-stages-in-detail.md"],"kind":"supplement"}]
 
 ## 文脈
 
