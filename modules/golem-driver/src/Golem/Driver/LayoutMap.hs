@@ -7,8 +7,7 @@ newline at the end; the lengths are integers, the coordinates of the PDF
 times 65536.
 -}
 module Golem.Driver.LayoutMap
-  ( layoutMapJson,
-    layoutMapJsonWith,
+  ( layoutMapJsonWith,
   )
 where
 
@@ -33,17 +32,14 @@ import Golem.Syntax (FileId, LineCol (..), SrcSpan (..), jsonString, mkLineIndex
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Unicode.Grapheme (graphemeClusters)
 
-{- | The map of a PDF: its bytes, the inputs as logical names and their
+{- | The map of a PDF: its mode (@final@, or @galley@ for the galley, root
+ADR 0662), its bytes, the inputs as logical names and their
 contents, the manuscripts by their files with their names and texts, and
 the frames of its pages with their runs. The runs are numbered from 0 in
 the order of the pages and in the reading order of each page; the lines
 with a run of the body are numbered from 0 in the order of their first
 such runs.
 -}
-layoutMapJson :: ByteString -> [(Text, ByteString)] -> Map FileId (Text, Text) -> [PageFrame] -> ByteString
-layoutMapJson = layoutMapJsonWith "final"
-
--- | 'layoutMapJson' of a mode: @final@, or @galley@ for the galley (root ADR 0662).
 layoutMapJsonWith :: Text -> ByteString -> [(Text, ByteString)] -> Map FileId (Text, Text) -> [PageFrame] -> ByteString
 layoutMapJsonWith mode pdf inputs manuscripts frames =
   BL.toStrict . B.toLazyByteString $

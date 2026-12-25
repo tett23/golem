@@ -30,6 +30,7 @@ import HeadingBoxesSpec (headingBoxesTests)
 import HeadingLevelsSpec (headingLevelsTests)
 import KeepBookPartsSpec qualified
 import KeepOptionsSpec (keepOptionsTests)
+import LayoutMapJsonSpec (layoutMapJsonTests)
 import LineAdjustmentSpec (lineAdjustmentTests)
 import MasterPagesSpec (masterPagesTests)
 import NestedFiguresSpec qualified
@@ -126,6 +127,7 @@ tests =
       pageStartsTests,
       crlfTests,
       pageMapTests,
+      testGroup "the bytes of the source map (root ADR 0663)" layoutMapJsonTests,
       testGroup "paragraph separator (docs/adr ADR 0013)" separatorTests,
       testGroup "hard line breaks (docs/adr ADR 0016)" hardBreakTests,
       testGroup "aki sets and [aki] (docs/adr ADR 0019)" akiTests,
