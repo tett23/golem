@@ -54,14 +54,21 @@ readLabel size0 = go (Reading "" [] 0 [] size0 [] [])
           | Just size <- lookup name labelSizes -> go (sized size r) after
           | otherwise -> go r {rdUnread = ("\\" <> name) : rdUnread r} after
       Just (c, rest)
-        -- a line break of the source makes no character, with the spaces around it, as in a paragraph
-        | (spaces, after) <- T.span isSpace t, T.any (== '\n') spaces -> go r after
+        -- a line break of the source is a space with the spaces around it, as in TeX, and nothing beside a Japanese character
+        | (spaces, after) <- T.span isSpace t,
+          T.any (== '\n') spaces ->
+            let beside = maybe False (isWide . snd) (T.unsnoc (rdText r)) || maybe False (isWide . fst) (T.uncons after)
+             in go (if beside then r else r {rdText = T.snoc (rdText r) ' '}) after
         | otherwise -> go r {rdText = T.snoc (rdText r) c} rest
     sized size r
       | size == rdSize r = r
       | otherwise = (endLiteral r) {rdSize = size}
     endLiteral r = r {rdText = "", rdRuns = [LabelRun (rdSize r) (Literal (rdText r)) | not (T.null (rdText r))] <> rdRuns r}
     endLine gap r = let r' = endLiteral r in r' {rdRuns = [], rdLines = (rdGap r, reverse (rdRuns r')) : rdLines r, rdGap = gap}
+
+-- | The characters of Japanese, which no space separates: kanji, kana and their punctuation, and the full-width forms.
+isWide :: Char -> Bool
+isWide c = any (\(from, to) -> from <= c && c <= to) [('\x2E80', '\x9FFF'), ('\xF900', '\xFAFF'), ('\xFE30', '\xFE4F'), ('\xFF00', '\xFFEF'), ('\x1B000', '\x1B16F'), ('\x20000', '\x3FFFF')]
 
 data Reading = Reading
   { rdText :: !Text,

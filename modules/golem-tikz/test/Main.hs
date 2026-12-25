@@ -412,14 +412,16 @@ main =
           mapM_
             (\k -> compile ("\\begin{scope}[" <> k <> "]\\node[label=above:L, pin=below:P] {A};\\end{scope}") @?= compile ("\\node[" <> k <> ", label=above:L, pin=below:P] {A};"))
             ["label distance=5mm", "pin distance=2cm", "pin edge={red}"],
-        testCase "root ADR 0804: a line break of the source in the type of a node makes no character, as in a paragraph" $ do
+        testCase "root ADR 0804: a line break of the source in the type of a node is a space, and nothing beside a Japanese character" $ do
           labels "\\node {\28201\n\24230};" @?= [[Literal "\28201\24230"]]
-          labels "\\node {A\nB};" @?= [[Literal "AB"]]
-          labels "\\node {A  \n   B};" @?= [[Literal "AB"]]
+          labels "\\node {\28201A\n\24230};" @?= [[Literal "\28201A\24230"]]
+          labels "\\node {$x$\nB};" @?= [[Formula "x", Literal " B"]]
+          labels "\\node {A\nB};" @?= [[Literal "A B"]]
+          labels "\\node {A  \n   B};" @?= [[Literal "A B"]]
           labels "\\node {A % note\n   B};" @?= [[Literal "A B"]]
           labels "\\node {A\\\\\n  B};" @?= [[Literal "A"], [Literal "B"]]
-          labels "\\matrix[matrix of nodes] {A\nB & C \\\\};" @?= [[Literal "AB"], [Literal "C"]]
-          labels "\\node[label={above:L\nM}] {A};" @?= [[Literal "A"], [Literal "LM"]],
+          labels "\\matrix[matrix of nodes] {A\nB & C \\\\};" @?= [[Literal "A B"], [Literal "C"]]
+          labels "\\node[label={above:L\nM}] {A};" @?= [[Literal "A"], [Literal "L M"]],
         testCase "root ADR 0804 I4: the colour and the opacity that reach a node are those of its type" $ do
           let inks src = either (map (\d -> (tdCode d, 0))) (\fig -> [(name (tlColor l), tlOpacity l) | LabelItem l <- tfItems fig]) (compile src)
               name c = Map.findWithDefault "?" (ccMagenta c, ccCyan c, ccBlack c) (Map.fromList [((10000, 0, 0), "red"), ((10000, 10000, 0), "blue"), ((0, 0, 10000), "black")])
