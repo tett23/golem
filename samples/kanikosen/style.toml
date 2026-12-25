@@ -17,3 +17,6 @@ folio = { position = "bottom-outside", format = "{n}" }
 [fonts.body]
 # Noto Serif CJK JP 2.003 (Subset OTF), SIL Open Font License 1.1
 ja = "fonts/NotoSerifJP-Regular.otf"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"

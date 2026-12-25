@@ -1,6 +1,6 @@
 # ADR 0008: G09004 を、文字の大きさを決めた定義と色の組ごとに、原稿の文字の位置で報告する
 
-Status: accepted
+Status: superseded [{"part":"大きさの出どころ の 図版の字","by":["docs/adr/0808-place-labels-in-emet-drawings.md"],"kind":"supplement"}]
 
 ## 文脈
 

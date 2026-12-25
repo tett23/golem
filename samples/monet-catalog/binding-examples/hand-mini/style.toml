@@ -17,3 +17,6 @@ enabled = false
 [fonts.body]
 ja = "NotoSerifJP-Regular.otf"
 ja-license = "LICENSE-NotoSerifJP.txt"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"

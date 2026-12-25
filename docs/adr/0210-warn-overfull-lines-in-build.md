@@ -1,6 +1,6 @@
 # ADR 0210: 行長からはみ出す行を golem build の警告にする
 
-Status: superseded [{"by":["docs/golem-layout/adr/0034-line-breaks-between-japanese-characters-in-inline-code.md"],"note":"で全文に戻した","part":"付録 E の六つの項目のメッセージの略"}]
+Status: superseded [{"by":["docs/golem-layout/adr/0034-line-breaks-between-japanese-characters-in-inline-code.md"],"note":"で全文に戻した","part":"付録 E の六つの項目のメッセージの略"},{"part":"報告する行（text width のある TikZ のノードの行）","by":["docs/adr/0805-set-tikz-text-with-paragraph-machinery.md"],"kind":"supplement"}]
 
 ## 文脈
 

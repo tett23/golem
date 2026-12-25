@@ -1,6 +1,6 @@
 # ADR 0731: golem migrate への .emet 移行規則追加と旧 Golem.Emet diagnostic コードの対応と廃止計画
 
-Status: accepted
+Status: superseded [{"part":"実装すること 1 の三項演算子、import、拒む構文と、I1 と A2 の確かめ方","by":["docs/adr/0802-keep-migrated-emet-loadable.md"]}]
 
 ## 文脈
 

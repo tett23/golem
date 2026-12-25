@@ -1,6 +1,6 @@
 # ADR 0579: Emet のパスとレイアウト IR の図版からグラデーションを描く
 
-Status: superseded [{"part":"レイアウト IR の図版","by":["docs/adr/0616-import-the-golem-library-of-emet-explicitly.md"],"kind":"supplement"}]
+Status: superseded [{"part":"レイアウト IR の図版","by":["docs/adr/0616-import-the-golem-library-of-emet-explicitly.md"],"kind":"supplement"},{"part":"レイアウト IR の図版の描画項目","by":["docs/adr/0808-place-labels-in-emet-drawings.md"],"kind":"supplement"}]
 
 ## 文脈
 

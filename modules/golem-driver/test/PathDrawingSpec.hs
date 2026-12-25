@@ -18,7 +18,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import Golem.Assemble (Book (..))
-import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Figure (..), FigureSource (..), pluginImagePrefix)
+import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Figure (..), FigureSource (..), InlineF (Fill), pluginImagePrefix)
 import Golem.Driver
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Pdf (Paint (..), PaintSource (..), PaintSpace (..))
@@ -240,7 +240,7 @@ pathDrawingTests =
               emet
                 [ "import golem::pdf::*",
                   "@block\npub prog :: Program",
-                  "prog = program 90 40 \"prog\" [" <> T.intercalate ", " (concat [["fillColor \"" <> n <> "\"", "rect 0 0 30 30", "Fill"] | n <- names] <> ["shading \"fade\""]) <> "]"
+                  "prog = program 90 40 \"prog\" [" <> T.intercalate ", " (concat [["fillColor \"" <> n <> "\"", "rect 0 0 30 30", "PdfFill"] | n <- names] <> ["shading \"fade\""]) <> "]"
                 ]
         withArt "@import f.emet * as f\n@import g.emet * as g\n\n@f.fig\n\n@g.prog\n\n@path d=\"M 20 20 L 80 20 L 80 50 Z\" fill=\"gradient:fade\"\n" [("f.emet", drawingFile), ("g.emet", programFile)] "" $ \tmp -> do
           BS.appendFile (tmp </> "style.toml") plateStyle
@@ -307,15 +307,15 @@ pathDrawingTests =
         checked "" (drawingOf [solid "mag", solid "leaf", solid "most"]) >>= (@?= [])
         -- the first name of the swatches of the colour
         checked "" (drawingOf [solid "rich", solid "rich"]) >>= (@?= [tooMuch "alike" "400"])
-        checked "" (programOf ["fillColor \"rich\"", "rect 0 0 30 30", "Fill"]) >>= (@?= [tooMuch "alike" "400"])
+        checked "" (programOf ["fillColor \"rich\"", "rect 0 0 30 30", "PdfFill"]) >>= (@?= [tooMuch "alike" "400"])
         checked "" (programOf ["fillColor \"rich\"", "rect 0 0 30 30", "EndPath"]) >>= (@?= [])
         -- the text has the colour already, by its other name
         checked "本文の[code: x]。\n\n" (drawingOf [solid "alike"]) >>= (@?= [tooMuch "rich" "400"])
         checked "" (drawingOf [sq "Just (gradientFill :deep)" "Nothing"]) >>= (@?= [tooMuch "heavy" "351"])
         checked "" (drawingOf [solid "dense"]) >>= (@?= [tooMuch "dense" "400"])
         checked "" (drawingOf [sq "Nothing" "Just (stroke :mag 0.1417)"]) >>= (@?= thin)
-        checked "" (programOf ["strokeColor \"mag\"", "lineWidth 0.1417", "rect 0 0 30 30", "Stroke"]) >>= (@?= thin)
-        checked "" (programOf ["FillColorSpace \"DeviceRGB\"", "rect 0 0 30 30", "Fill"])
+        checked "" (programOf ["strokeColor \"mag\"", "lineWidth 0.1417", "rect 0 0 30 30", "PdfStroke"]) >>= (@?= thin)
+        checked "" (programOf ["FillColorSpace \"DeviceRGB\"", "rect 0 0 30 30", "PdfFill"])
           >>= (@?= [("G09008", "この設定では使えない色空間の図版です: FIG（rgb）。Golem は画像の色を変換しないので、CMYK に変換した画像に替えます")]),
       testCase "root ADR 0794 I4: a drawing split into two columns has one G09018, of its line on the paper" $
         withArt ("@import f.emet * as f\n\n" <> T.replicate 144 "あ" <> "\n\n@nonumber\n@figure split=2 width=12zw\n:::\n@f.fig\n\nキャプション。\n:::\n") [("f.emet", "import golem::layout::*\nimport golem::types::*\n@block\npub fig :: Drawing\nfig = drawing 120 360 \"fig\" [path Nothing (Just (stroke :mag 0.1417)) [moveTo 0 0, lineTo 120 360]]\n")] "" $ \tmp -> do
@@ -411,6 +411,55 @@ pathDrawingTests =
             assertEqual label ["E06104"] (codesIn e)
             assertEqual label [23] (map (spanStart . diagSpan) (filter isError (evDiagnostics e)))
             assertEqual label [] (figuresOf e "a.gm"),
+      testCase "root ADR 0803 I3: each constructor of Operator draws the same operators under golem_host and golem::pdf" $ do
+        let header = "1 0 0 -1 0 50 cm\n/GolemSRGB cs /GolemSRGB CS\n"
+            programs =
+              [ (["PdfMoveTo 1 2", "EndPath"], "1 2 m\nn\n"),
+                (["PdfMoveTo 1 2", "PdfLineTo 3 4", "PdfStroke"], "1 2 m\n3 4 l\nS\n"),
+                (["PdfMoveTo 1 2", "PdfCurveTo 3 4 5 6 7 8", "PdfClosePath", "PdfFill"], "1 2 m\n3 4 5 6 7 8 c\nh\nf\n"),
+                (["Rect 0 0 5 5", "PdfStroke"], "0 0 5 5 re\nS\n"),
+                (["Rect 0 0 5 5", "FillEvenOdd"], "0 0 5 5 re\nf*\n"),
+                (["Rect 0 0 5 5", "FillStroke"], "0 0 5 5 re\nB\n"),
+                (["Rect 0 0 5 5", "FillStrokeEvenOdd"], "0 0 5 5 re\nB*\n"),
+                (["SaveState", "Rect 0 0 5 5", "Clip", "RestoreState"], "q\n0 0 5 5 re\nW n\nQ\n"),
+                (["Rect 0 0 5 5", "ClipEvenOdd"], "0 0 5 5 re\nW* n\n"),
+                (["ConcatMatrix 1 0 0 1 2 3"], "1 0 0 1 2 3 cm\n"),
+                (["LineWidth 2", "LineCap 1", "LineJoin 2", "MiterLimit 4", "Dash [2, 1] 0"], "2 w\n1 J\n2 j\n4 M\n[2 1] 0 d\n"),
+                (["FillColorSpace \"DeviceGray\"", "StrokeColorSpace \"DeviceCMYK\""], "/DeviceGray cs\n/DeviceCMYK CS\n"),
+                (["FillColor \"mag\"", "StrokeColor \"mag\""], "/DeviceCMYK cs 0 0.5 0 0 sc\n/DeviceCMYK CS 0 0.5 0 0 SC\n"),
+                (["Shading \"wash\""], "/Sh1 sh\n"),
+                ([], "")
+              ]
+            names = ["p" <> T.pack (show i) | i <- [1 .. length programs]]
+            source = "@import f.emet * as f\n\n" <> T.concat ["@f." <> name <> "\n\n" | name <- names]
+            emetOf header' = T.unlines (header' : ["@block\npub " <> name <> " :: Program\n" <> name <> " = Program 50 50 \"" <> name <> "\" [" <> T.intercalate ", " ops <> "]" | (name, (ops, _)) <- zip names programs])
+        forM_ ["import golem_host", "import golem::pdf::*"] $ \line ->
+          withArt source [("f.emet", TE.encodeUtf8 (emetOf line))] "" $ \tmp -> do
+            BS.appendFile (tmp </> "style.toml") "\n[gradients.wash]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"30pt\", \"0pt\"]\nstops = [{ at = 0, color = \"mag\" }, { at = 1, color = \"cya\" }]\n[color.swatches]\nmag = { cmyk = [0, 50, 0, 0] }\ncya = { cmyk = [50, 0, 0, 0] }\n"
+            (mbPdf, diags) <- pdfBuild tmp
+            assertEqual (T.unpack line) [] (filter isError diags)
+            pdf <- maybe (assertFailure "no pdf") pure mbPdf
+            contents <- drawingStreams pdf
+            assertEqual (T.unpack line) [header <> ops | (_, ops) <- programs] contents,
+      testCase "root ADR 0803 A2: Fill in Inlines, and MoveTo and Stroke in a drawing, load under golem_host" $ do
+        let emet =
+              TE.encodeUtf8 $
+                T.unlines
+                  [ "import golem_host",
+                    "@inline\npub gap :: Inlines",
+                    "gap = [Fill]",
+                    "@block\npub fig :: Drawing",
+                    "fig = Drawing 50 50 \"fig\" [Path Nothing (Just (Stroke :mag 1)) [MoveTo 0 0, LineTo 5 5, ClosePath]]"
+                  ]
+        withArt "@import f.emet * as f\n\nあ[f.gap]い\n\n@f.fig\n" [("f.emet", emet)] "" $ \tmp -> do
+          BS.appendFile (tmp </> "style.toml") "\n[color.swatches]\nmag = { cmyk = [0, 50, 0, 0] }\n"
+          e <- evaluated tmp
+          codesIn e @?= []
+          [() | r <- Map.elems (evResults e), Block _ _ _ (Paragraph _ inlines) <- docBlocks (erDocument r), Fill _ <- inlines] @?= [()]
+          (mbPdf, diags) <- pdfBuild tmp
+          filter isError diags @?= []
+          contents <- maybe (assertFailure "no pdf") drawingStreams mbPdf
+          assertBool (show contents) (any ("0 0 m\n5 5 l\nh\nS\n" `BS.isInfixOf`) contents),
       testCase "root ADR 0579 I2: an Emet path uses the call-site gradient in both PDF targets" $ do
         let source =
               "@style-def gradient dusk kind=radial center=\"20pt,20pt\" radius=15pt stops=\"0:paper, 1:ink\"\n"
