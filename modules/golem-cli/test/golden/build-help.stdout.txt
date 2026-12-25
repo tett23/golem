@@ -4,8 +4,8 @@
                     [--check-font-licenses] [--ktav PATH] [--ktav-state-dir DIR]
                     [--source-map] [--snapshot-stdin] [--no-output]
                     [--publication FILE] [--galley] [--show-redlines]
-                    [--galley-redlines FILE] [--timings FILE] [--list-targets]
-                    [--force-print CODE]
+                    [--galley-redlines FILE] [--timings FILE] [--timings-detail]
+                    [--list-targets] [--force-print CODE]
 
   出力を build/ に書く
 
@@ -33,6 +33,7 @@
   --show-redlines          ゲラの欄外に未解決の赤字を載せる
   --galley-redlines FILE   指定した JSON の赤字だけをゲラに載せる
   --timings FILE           ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く
+  --timings-detail         評価と組版の段ごとの時間と CPU 時間も --timings の JSON に書く（ビルドは遅くなる）
   --list-targets           ビルドせずに、--target に書ける固定の名前の一覧を表示する（--format
                            のほかのオプションは使わない）
   --force-print CODE       紙面に影響しないエラーを通し、build/pdf-forced に PDF

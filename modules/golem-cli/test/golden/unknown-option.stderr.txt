@@ -6,7 +6,7 @@
                     [--check-font-licenses] [--ktav PATH] [--ktav-state-dir DIR]
                     [--source-map] [--snapshot-stdin] [--no-output]
                     [--publication FILE] [--galley] [--show-redlines]
-                    [--galley-redlines FILE] [--timings FILE] [--list-targets]
-                    [--force-print CODE]
+                    [--galley-redlines FILE] [--timings FILE] [--timings-detail]
+                    [--list-targets] [--force-print CODE]
 
   出力を build/ に書く

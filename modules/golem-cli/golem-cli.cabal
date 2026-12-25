@@ -135,6 +135,7 @@ test-suite golem-cli-test
                     CffRandomSpec
                     CommandsSpec
                     CoverSpec
+                    DetailedTimingsSpec
                     DisplayMathSpec
                     EmetCompileSpec
                     Golem.Cli.Cover.Config

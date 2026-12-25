@@ -79,7 +79,7 @@ import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, SomeException, mask_, onException, try)
 import Control.Exception qualified as Exception
-import Control.Monad (forM, forM_, guard, join, mfilter, unless, when, (<=<))
+import Control.Monad (forM, forM_, guard, join, mfilter, unless, void, when, (<=<))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Encoding qualified as Json
 import Data.Bifunctor (first)
@@ -134,6 +134,7 @@ import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), callsBui
 import Golem.Eval.Settings (fileHeader)
 import Golem.Evaluate
 import Golem.Evaluate.Lint (checkNotices)
+import Golem.Evaluate.Stages (EvaluateStage (..), StageObserver (..))
 import Golem.Html
 import Golem.Length (Sp (..))
 import Golem.Length qualified as GL
@@ -869,11 +870,25 @@ its view (golem preflight, golem-cli ADR 0006).
 buildCore :: Maybe FontApproval -> Bool -> BuildOptions -> IO (BuildResult, Maybe InMemoryPdf, Maybe (SrcSpan, Sp), Maybe [Target])
 buildCore approval inMemory opts = observeSpan (optTimings opts) PhaseBuild [] (buildCoreIn approval inMemory opts)
 
+-- | The stages of the evaluation in the phases of the report (root ADR 0801).
+stageObserver :: Maybe TimingsObserver -> Maybe StageObserver
+stageObserver obs
+  | measuresStages obs = Just (StageObserver (\stage -> observeForced obs (phaseOf stage) []))
+  | otherwise = Nothing
+  where
+    phaseOf = \case
+      StageLoad -> PhaseEvaluateLoad
+      StageExtensions -> PhaseEvaluateExtensions
+      StageAssets -> PhaseEvaluateAssets
+      StageStatic -> PhaseEvaluateStatic
+      StageS0 -> PhaseEvaluateS0
+      StageS1 -> PhaseEvaluateS1
+
 -- | 'buildCore' in the span of the build that the caller measures.
 buildCoreIn :: Maybe FontApproval -> Bool -> BuildOptions -> IO (BuildResult, Maybe InMemoryPdf, Maybe (SrcSpan, Sp), Maybe [Target])
 buildCoreIn approval inMemory opts0 = do
   let obs = optTimings opts0
-  ev <- observeSpan obs PhaseEvaluate [] $ evaluateProjectWithBookChecks (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
+  ev <- observeSpan obs PhaseEvaluate [] $ evaluateProjectWithBookChecks (stageObserver obs) (Just (staticBookDiagnostics (optTargets opts0))) (optFiles opts0) Map.empty (optProfile opts0) (optRoot opts0)
   case ev of
     Left f -> do
       let report = finishWith Set.empty Set.empty
@@ -2423,6 +2438,9 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
       keepPrevious = any hiddenSource (Map.elems (projectSources project)) || not (null (pageHides book))
       hiddenSource = hasConcealmentSyntax . sfText
       obs = optTimings opts
+      -- with the stages measured, a PDF is made whole in memory before it is written (root ADR 0801)
+      serialize pdfTargets bytes = when (measuresStages obs) (observeStage obs PhasePdfSerialize pdfTargets (void (Exception.evaluate bytes)))
+      writePrepared prepared path = if measuresStages obs then BS.writeFile path (pdfBytes prepared) else writePdfToFile prepared path
   r <- preparePdfOutputsTimed (optForcePrint opts) obs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
@@ -2457,15 +2475,19 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                     writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) sourceStarts)
                     -- the source map of the same layout, before the PDF (root ADR 0663)
                     let bytes = pdfBytes output
-                    sourceMap <- sourceMapArtifact opts e bytes view
-                    forM_ sourceMap $ \(file, json) -> BS.writeFile (dir </> file) json
+                        mapStage = if optSourceMap opts then observeStage obs PhasePdfSourceMap [TTargetPdf] else id
+                    serialize [TTargetPdf] bytes
+                    sourceMap <- mapStage $ do
+                      made <- sourceMapArtifact opts e bytes view
+                      forM_ made $ \(file, json) -> BS.writeFile (dir </> file) json
+                      pure made
                     -- what --force-print passed, before the PDF too, so that no PDF is without it (root ADR 0798)
                     let forced = not (Set.null (optForcePrint opts))
                         recordOut = dir </> "forced-print.json"
                     when forced $
                       BL.writeFile recordOut (forcedRecord (diagnosticSources (diagFid == evStyleFile e) e) (optForcePrint opts) bytes (filter isForced notices))
                     if null plates
-                      then writePdfToFile output out
+                      then writePrepared output out
                       else do
                         BL.writeFile platesOut (printPlatesJson bytes plates)
                         BS.writeFile out bytes
@@ -2476,7 +2498,8 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                 Just prepared | screen -> observeSpan (optTimings opts) PhasePdfWrite [TTargetPdfScreen] $ do
                   cleanDir screenDir
                   createDirectoryIfMissing True screenDir
-                  writePdfToFile prepared screenOut
+                  serialize [TTargetPdfScreen] (pdfBytes prepared)
+                  writePrepared prepared screenOut
                   pure [screenOut]
                 _ -> pure []
               pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice <> [d | printed, d <- foldWarnings opts e diagFid view], Nothing)

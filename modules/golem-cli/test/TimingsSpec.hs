@@ -2,7 +2,16 @@
 optional GHC RTS GC statistics written to a new JSON file outside the project
 without altering build outputs, diagnostics or exit codes.
 -}
-module TimingsSpec (timingsTests) where
+module TimingsSpec
+  ( timingsTests,
+    collectPhases,
+    golemIn,
+    isLeft,
+    treeBytes,
+    withTwoProjects,
+    writeProject,
+  )
+where
 
 import Control.Exception (SomeException, try)
 import Control.Monad (forM_)
@@ -26,6 +35,7 @@ import Golem.Driver
     RtsStatsSnapshot (..),
     Target (..),
     TimingsClock (..),
+    TimingsDetail (..),
     TimingsPhase (..),
     TimingsReport (..),
     TimingsResult (..),
@@ -111,7 +121,7 @@ timingsTests =
       testCase "root ADR 0683 I3: shared PDF layout" $
         withProject "本文の文字 Golem。\n" $ \root -> do
           -- single PDF
-          s1 <- startTimingsSession (TimingsClock (pure 10) (pure Nothing))
+          s1 <- startTimingsSession PhasesOnly (stoppedClock {tcNowNs = pure 10})
           r1 <- build (defaultOptions root) {optTargets = Just [TargetPdf], optTimings = Just (observerOfSession s1)}
           assertBool "pdf ok" (not (hasErrors (brDiagnostics r1)))
           rep1 <- either (assertFailure . T.unpack) pure =<< finishTimingsSession s1 "0.0.0" "dev" ResultOk
@@ -124,13 +134,13 @@ timingsTests =
           assertBool "no approval" (all ((/= PhaseApproval) . fst) phases1)
           assertBool "no pdf.keep: the library keeps no PDF unless asked to" (all ((/= PhasePdfKeep) . fst) phases1)
           -- root ADR 0800: the copy of the PDF is timed, and is asked for by golem build
-          s0 <- startTimingsSession (TimingsClock (pure 10) (pure Nothing))
+          s0 <- startTimingsSession PhasesOnly (stoppedClock {tcNowNs = pure 10})
           r0 <- build (defaultOptions root) {optTargets = Just [TargetPdf], optTimings = Just (observerOfSession s0), optKeptPdfs = KeepPdfs}
           assertBool "kept ok" (not (hasErrors (brDiagnostics r0)))
           rep0 <- either (assertFailure . T.unpack) pure =<< finishTimingsSession s0 "0.0.0" "dev" ResultOk
           filter ((== PhasePdfKeep) . fst) (collectPhases (trRoot rep0)) @?= [(PhasePdfKeep, [TTargetPdf])]
           -- both PDFs: shared layout and shared embed
-          s2 <- startTimingsSession (TimingsClock (pure 10) (pure Nothing))
+          s2 <- startTimingsSession PhasesOnly (stoppedClock {tcNowNs = pure 10})
           r2 <- build (defaultOptions root) {optTargets = Just [TargetPdf, TargetPdfScreen], optTimings = Just (observerOfSession s2)}
           assertBool "both pdfs ok" (not (hasErrors (brDiagnostics r2)))
           rep2 <- either (assertFailure . T.unpack) pure =<< finishTimingsSession s2 "0.0.0" "dev" ResultOk
@@ -141,13 +151,13 @@ timingsTests =
           assertBool "print write" ((PhasePdfWrite, [TTargetPdf]) `elem` phases2)
           assertBool "screen write" ((PhasePdfWrite, [TTargetPdfScreen]) `elem` phases2)
           -- html only: no pdf phases
-          s3 <- startTimingsSession (TimingsClock (pure 10) (pure Nothing))
+          s3 <- startTimingsSession PhasesOnly (stoppedClock {tcNowNs = pure 10})
           r3 <- build (defaultOptions root) {optTargets = Just [TargetHtml], optTimings = Just (observerOfSession s3)}
           assertBool "html ok" (not (hasErrors (brDiagnostics r3)))
           rep3 <- either (assertFailure . T.unpack) pure =<< finishTimingsSession s3 "0.0.0" "dev" ResultOk
           assertBool "no pdf phases in html" (all ((`notElem` [PhasePdfPrepare, PhasePdfLayout, PhasePdfWrite]) . fst) (collectPhases (trRoot rep3)))
           -- sequential vs parallel composition keeps single pdf.layout
-          s4 <- startTimingsSession (TimingsClock (pure 10) (pure Nothing))
+          s4 <- startTimingsSession PhasesOnly (stoppedClock {tcNowNs = pure 10})
           r4 <- build (defaultOptions root) {optTargets = Just [TargetPdf], optParallel = False, optTimings = Just (observerOfSession s4)}
           assertBool "seq ok" (not (hasErrors (brDiagnostics r4)))
           rep4 <- either (assertFailure . T.unpack) pure =<< finishTimingsSession s4 "0.0.0" "dev" ResultOk
@@ -163,7 +173,7 @@ timingsTests =
                 { trGolemVersion = "1.2.3",
                   trProfile = "prod",
                   trResult = ResultOk,
-                  trRoot = TimingsSpan PhaseBuild [] 10 10 [],
+                  trRoot = TimingsSpan PhaseBuild [] 10 10 Nothing [],
                   trRts = computeRtsDelta snap0 snap1
                 }
             expectedZero =
@@ -197,7 +207,7 @@ timingsTests =
               assertBool (show args <> " code=" <> show code <> " err=" <> err) (code == ExitFailure 2 && out == "" && err /= "")
           BS.readFile existing >>= (@?= "KEEP")
           -- interrupted build does not publish a report
-          s <- startTimingsSession (TimingsClock (pure 10) (pure Nothing))
+          s <- startTimingsSession PhasesOnly (stoppedClock {tcNowNs = pure 10})
           (_ :: Either SomeException ()) <- try (withTimingsSpan s PhaseBuild [] (fail "interrupted"))
           res <- finishTimingsSession s "0.0.0" "dev" ResultError
           assertBool "interrupted session fails" (isLeft res),
@@ -243,13 +253,17 @@ timingsTests =
           assertBool "normal build ok" (not (hasErrors (brDiagnostics r)))
     ]
 
+-- | A clock that stands still, and measures nothing of the stages (root ADR 0801).
+stoppedClock :: TimingsClock
+stoppedClock = TimingsClock {tcNowNs = pure 0, tcRts = pure Nothing, tcCpuNs = pure 0, tcForce = \_ _ -> pure ()}
+
 runFakeClock :: [Word64] -> Maybe RtsStatsSnapshot -> (TimingsSession -> IO ()) -> IO (Either Text TimingsReport)
 runFakeClock ticks rts act = do
   ref <- newIORef ticks
   let nextTick = atomicModifyIORef' ref $ \case
         (t : ts) -> (ts, t)
         [] -> ([], 0)
-  session <- startTimingsSession (TimingsClock nextTick (pure rts))
+  session <- startTimingsSession PhasesOnly stoppedClock {tcNowNs = nextTick, tcRts = pure rts}
   act session
   finishTimingsSession session "0.0.0" "dev" ResultOk
 

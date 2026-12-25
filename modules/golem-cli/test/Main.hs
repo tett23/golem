@@ -27,6 +27,7 @@ import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
+import DetailedTimingsSpec (detailedTimingsTests)
 import DisplayMathSpec (displayMathTests)
 import EmetCompileSpec (emetCompileTests)
 import FmtRubySpec (fmtRubyTests)
@@ -321,6 +322,7 @@ tests =
       specimenTests,
       suiteLockCliTests,
       timingsTests,
+      detailedTimingsTests,
       testCase "root ADR 0565 A1: golem check lists the two missing positions in declaration order" $ do
         let files =
               [ ("manifest.toml", crManifest ["a.gm"]),

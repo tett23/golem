@@ -2,7 +2,6 @@
 module Golem.Typeset.Flow.Build
   ( layoutPdf,
     layoutPdfCached,
-    layoutPrintPdf,
     layoutPrintPdfCached,
     Settled (..),
     settlePages,
@@ -18,6 +17,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Concurrent.Async (mapConcurrently)
+import Control.DeepSeq (rnf)
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, join)
 import Data.ByteString (ByteString)
@@ -82,6 +82,7 @@ import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
 import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Tikz (isTikzSource, tikzBook)
+import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
@@ -91,16 +92,12 @@ layoutPdf :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] 
 layoutPdf inp geom fonts = (>>= numberPages) <$> settlePages inp geom fonts
 
 -- | Like 'layoutPdf', reusing chapter-level line breaking and pagination from @cacheDir@ (root ADR 0662).
-layoutPdfCached :: Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPdfCached cacheDir inp geom fonts = (>>= numberPages) <$> settlePagesWithCached cacheDir False inp geom fonts
+layoutPdfCached :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
+layoutPdfCached stages cacheDir inp geom fonts = (>>= numberPages) <$> settlePagesWithCached stages cacheDir False inp geom fonts
 
--- | The print layout guards the original screen input before decoding PNG.
-layoutPrintPdf :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPrintPdf = layoutPrintPdfCached Nothing
-
--- | Like 'layoutPrintPdf', reusing chapter-level line breaking and pagination from @cacheDir@ (root ADR 0662).
-layoutPrintPdfCached :: Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
-layoutPrintPdfCached cacheDir inp geom fonts = (>>= numberPagesWith True) <$> settlePagesWithCached cacheDir True inp geom fonts
+-- | 'layoutPdfCached' for the PDF for print, whose layout guards the original screen input before decoding PNG.
+layoutPrintPdfCached :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] PdfLayout)
+layoutPrintPdfCached stages cacheDir inp geom fonts = (>>= numberPagesWith True) <$> settlePagesWithCached stages cacheDir True inp geom fonts
 
 {- | A layout whose pages are settled, before its notes are numbered per
 page (docs/adr/0383): the input of the layout, with the code styles in it
@@ -114,22 +111,19 @@ out until the page references settle (S2), the compositions of the units
 that did not change reused between the rounds (docs/adr ADR 0251).
 -}
 settlePages :: PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePages = settlePagesWith False
+settlePages = settlePagesWithCached (stagesFor Nothing []) Nothing False
 
-settlePagesWith :: Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePagesWith = settlePagesWithCached Nothing
-
-settlePagesWithCached :: Maybe FilePath -> Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePagesWithCached cacheDir printed inp1 geom fonts =
+settlePagesWithCached :: StageRunner -> Maybe FilePath -> Bool -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
+settlePagesWithCached stages cacheDir printed inp1 geom fonts =
   -- the pictures drawn with characters are figures of their drawings (root ADR 0602)
   case textArtBook (\n t -> textArtSource n (taMinScale t)) fonts (piStyle inp1) (pgFontSize geom) (piBook inp1) of
     Left ds -> pure (Left ds)
     Right drawn -> case tikzBook fonts (piStyle inp1) (pgFontSize geom) drawn of
       Left ds -> pure (Left ds)
-      Right (drawn2, tikzMap) -> settlePagesOf cacheDir printed tikzMap inp1 {piBook = drawn2} geom fonts
+      Right (drawn2, tikzMap) -> settlePagesOf stages cacheDir printed tikzMap inp1 {piBook = drawn2} geom fonts
 
-settlePagesOf :: Maybe FilePath -> Bool -> Map Text TikzFigure -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
-settlePagesOf cacheDir printed tikzMap inp0 geom fonts =
+settlePagesOf :: StageRunner -> Maybe FilePath -> Bool -> Map Text TikzFigure -> PdfInput -> PageGeometry -> LoadedFonts -> IO (Either [Diagnostic] Settled)
+settlePagesOf stages cacheDir printed tikzMap inp0 geom fonts =
   let inp = codeInput inp0
       mathErrors
         | not (bookHasMath (piBook inp)) = []
@@ -154,11 +148,11 @@ settlePagesOf cacheDir printed tikzMap inp0 geom fonts =
                   -- the resolutions of the images of the frames, which give their sizes at 100% (root ADR 0527)
                   resolutions <- loadResolutions loadedInput
                   let tikzContents = Map.fromList [((s, 1), P.SvgFigure (P.Drawing (toRational (tfWidth tf), toRational (tfHeight tf)) [] [])) | (s, tf) <- Map.toList tikzMap, isTikzSource s]
-                  layoutFigures cacheDir inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
+                  layoutFigures stages cacheDir inp geom fonts resolutions (Map.map P.sha256 sources) tikzMap (Map.union tikzContents (Map.mapMaybe (either (const Nothing) Just) loaded))
 
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
-layoutFigures :: Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
-layoutFigures cacheDir inp geom fonts resolutions digests tikzMap figures = do
+layoutFigures :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
+layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures = do
   -- S2: compose with assumed page numbers until they settle
   -- the names of the marks for G07021: the terms of the index, the bodies of the entries of channels (golem-doc ADR 0007)
   let terms =
@@ -171,9 +165,10 @@ layoutFigures cacheDir inp geom fonts resolutions digests tikzMap figures = do
   let capacity = length (pgLineGrid geom)
       globalKey = P.sha256 (mconcat (piInputs inp) <> TE.encodeUtf8 (T.pack (show (pgPageSize geom, pgFontSize geom, pgLinePitch geom, pgLineGrid geom, pgVertical geom, Map.keys figures))))
       -- the round before, whose compositions of the units that did not change are reused (docs/adr ADR 0251)
-      round' prev assumed = do
-        built <- buildFlowCached cacheDir globalKey inp geom fonts figures prev assumed
-        pagesResult <- paginateBuiltCached cacheDir inp geom capacity built
+      -- its stages end with their results whole, so what is left of a round is its errors (root ADR 0801)
+      round' prev assumed = runStage stages PhaseLayoutRound (either rnf (const ())) $ do
+        built <- buildFlowCached stages cacheDir globalKey inp geom fonts figures prev assumed
+        pagesResult <- runStage stages PhaseLayoutPaginate rnf (paginateBuiltCached cacheDir inp geom capacity built)
         pure $
           if not (null (bErrors built))
             then Left (bErrors built <> bCaptionWarnings built)
@@ -1964,10 +1959,53 @@ unit at its place in that round and with no reference to a page is not
 composed again: its composition is that of the round before, which the
 same unit gives again, since only the references to pages and the units
 made from the pages of the index read the pages assumed.
+
+The lines are numbered in the stage of the flow, and so are the lines set
+beside wrapped figures on a page of free alignment, which is laid out while
+its lines are numbered ('causalFreeFlow', root ADR 0801).
 -}
-buildFlowCached :: Maybe FilePath -> ByteString -> PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> Maybe Built -> Assumed -> IO Built
-buildFlowCached cacheDir globalKey inp geom fonts images prev assumed = do
+buildFlowCached :: StageRunner -> Maybe FilePath -> ByteString -> PdfInput -> PageGeometry -> LoadedFonts -> Map (Text, Int) P.FigureContent -> Maybe Built -> Assumed -> IO Built
+buildFlowCached stages cacheDir globalKey inp geom fonts images prev assumed = do
   let fe = flowEnv inp geom fonts assumed
+  (units, widths, jobs, composed) <- runStage stages PhaseLayoutCompose forceUnits (composeUnits cacheDir globalKey fe images prev)
+  let built = numberComposedFlow inp geom fe units widths composed
+  runStage stages PhaseLayoutFlow (forceNumbered (null jobs)) . pure $
+    if freeAlignment inp && not (null jobs)
+      then case causalFreeFlow inp geom fe units widths jobs built of
+        Left err -> built {bFreePages = Just (Left err)}
+        Right final -> final
+      else built
+  where
+    -- the styles once for each document, as the units leave them out
+    forceUnits (units, widths, jobs, composed) = rnf (units, widths, jobs, composed) `seq` rnf (Map.fromList [(uDocumentIndex u, uStyle u) | (_, u) <- units])
+
+-- | Whether the pages are not on a grid.
+freeAlignment :: PdfInput -> Bool
+freeAlignment inp = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)
+
+{- | Evaluates the flow of a round (root ADR 0801), but for the environment,
+which holds functions, the fonts and the input, and for the units, their
+widths and their composition, which the stage before it evaluated. The
+composition is evaluated here when paragraphs beside a figure were composed
+again while the pages of free alignment were laid out.
+-}
+forceNumbered :: Bool -> Built -> ()
+forceNumbered composedBefore built =
+  rnf (bFlow built, bLines built, bFigures built, bHeadings built, bErrors built)
+    `seq` rnf (bTableLines built, bTables built, bHeadingSpans built, bTocLines built, bLineFiles built)
+    `seq` rnf (bCodes built, bNotices built, bLineSpans built, bRules built, bSeparatorLines built)
+    `seq` rnf (bHeadingNames built, bTableCaptions built, bBoxes built, bHeadingBoxes built, bDestAnchors built)
+    `seq` rnf (bCaptionWarnings built, bLinePitches built, bBoxPadding built, bWrappedBefore built, bFreePages built)
+    `seq` rnf (bUnitFirsts built, bRetainedFlow built)
+    `seq` (if composedBefore then () else rnf (bComposed built))
+
+{- | The units of a round with the widths of their list markers, the figures
+wrapped, and the units composed: a unit at a time, in parallel.
+-}
+composeUnits :: Maybe FilePath -> ByteString -> FlowEnv -> Map (Text, Int) P.FigureContent -> Maybe Built -> IO ([(Int, Unit)], Map Int Sp, [Int], ComposedUnits)
+composeUnits cacheDir globalKey fe images prev = do
+  let inp = feInput fe
+      assumed = feAssumed fe
       (units, widths) = flowUnits fe
       unitAt = Map.fromList units
       -- the units the round before composed the same way: none if the number of the units or the widths of the list markers differ (docs/adr ADR 0256)
@@ -2068,8 +2106,7 @@ buildFlowCached cacheDir globalKey inp geom fonts images prev assumed = do
             Set.fromList
               [k | (i, _) <- jobs, let paras = besideParagraphs unitAt besides i, lastPara <- maybe [] pure (listToMaybe (reverse paras)), k <- [i + 1 .. lastPara - 1], Just u <- [Map.lookup k unitAt], isJust (besideControlFlow u)]
       composed = ComposedUnits unitAt besides figures singles tables (codeBlocksOf fe units) ownedControls
-      built = numberComposedFlow inp geom fe units widths composed
-      free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)
+      free = freeAlignment inp
   forM_ cacheDir $ \dir ->
     if free && not (null jobs)
       then pure ()
@@ -2079,12 +2116,7 @@ buildFlowCached cacheDir globalKey inp geom fonts images prev assumed = do
             cBesides = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId besides]]
             cTables = [(rel, v) | (absId, rel) <- Map.toList relOf, Just v <- [Map.lookup absId tables]]
          in saveChapterFlowCache dir key (ChapterFlowCache cSingles cBesides cTables)
-  pure $
-    if free && not (null jobs)
-      then case causalFreeFlow inp geom fe units widths (map fst jobs) built of
-        Left err -> built {bFreePages = Just (Left err)}
-        Right final -> final
-      else built
+  pure (units, widths, map fst jobs, composed)
 
 numberComposedFlow :: PdfInput -> PageGeometry -> FlowEnv -> [(Int, Unit)] -> Map Int Sp -> ComposedUnits -> Built
 numberComposedFlow inp geom fe units widths composed =

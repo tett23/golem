@@ -29,6 +29,7 @@ where
 
 import Control.Applicative ((<|>))
 import Control.Concurrent.MVar (modifyMVar, newMVar)
+import Control.DeepSeq (NFData (..))
 import Control.Exception (IOException, try)
 import Control.Monad (forM, join)
 import Data.Bifunctor (first)
@@ -52,6 +53,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Calendar (toGregorian)
 import GHC.Conc (pseq)
+import GHC.Generics (Generic)
 import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), tocWithinDepth)
 import Golem.Assemble.Plain (inlineText)
 import Golem.Doc.IR
@@ -94,7 +96,7 @@ import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks, headingBoxAcross)
 import Golem.Typeset.ColourGlyph (ColourDrawing (..), ColourIssue (..), ColourKind (..), Placement (..), drawColourGlyph, subpaths)
 import Golem.Typeset.Flatten (GroundIssue (..), flattenContents)
-import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPdfCached, layoutPrintPdf, layoutPrintPdfCached)
+import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPdfCached, layoutPrintPdfCached)
 import Golem.Typeset.Flow.Figures (figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, pdfXPeople, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, layoutLines, pageColumnSet, punctuationInkNotices)
@@ -115,7 +117,7 @@ import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextForCluster, toUnicodeOf)
 import Golem.Typeset.Tikz (mathGlyphs, tikzFigureMarks)
-import Golem.Typeset.Timings (TimingsObserver, TimingsPhase (..), TimingsTarget (..), observeSpan)
+import Golem.Typeset.Timings (StageRunner (..), TimingsObserver, TimingsPhase (..), TimingsTarget (..), observeSpan, stagesFor)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.FontMatch (isEmojiCluster)
 import Golem.Unicode.Grapheme (graphemeClusters, isTieBar)
@@ -211,11 +213,12 @@ preparePdfComposition obs wantPrint wantScreen provider input = do
   let pdfTargets = [TTargetPdf | wantPrint] <> [TTargetPdfScreen | wantScreen]
   fonts <- memoPdfAction (observeSpan obs PhasePdfFonts pdfTargets (loadPdfFontsWithChecks provider inp))
   layout <- memoPdfActionWith $ \(geom, loaded) -> observeSpan obs PhasePdfLayout pdfTargets $ do
-    laid <- (if wantPrint then layoutPrintPdf else layoutPdf) inp geom loaded
+    let stages = stagesFor obs pdfTargets
+    laid <- (if wantPrint then layoutPrintPdfCached else layoutPdfCached) stages Nothing inp geom loaded
     case laid of
       Left ds
         | wantPrint && wantScreen && any ((== DiagnosticCode "G07154") . diagCode) ds ->
-            (,ds) <$> layoutPdf inp geom loaded
+            (,ds) <$> layoutPdfCached stages Nothing inp geom loaded
       _ -> pure (laid, [])
   pure $
     PdfComposition fonts $ \printed geom loaded -> do
@@ -365,7 +368,7 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
               case li of
                 Left ds -> pure (Left ds)
                 Right intent -> do
-                  laid <- maybe (observeSpan obs PhasePdfLayout pdfTargets ((if printed then layoutPrintPdfCached cacheDir else layoutPdfCached cacheDir) inp geom fonts)) (\c -> compositionLayout c printed geom fonts) shared
+                  laid <- maybe (observeSpan obs PhasePdfLayout pdfTargets ((if printed then layoutPrintPdfCached else layoutPdfCached) (stagesFor obs pdfTargets) cacheDir inp geom fonts)) (\c -> compositionLayout c printed geom fonts) shared
                   -- the errors of the glyphs and axes stop the PDF; G08138, a warning, goes with the notices (root ADR 0632)
                   let inlineChecks layout = maybe [] (\checkFonts -> inlineErrors (pgVertical geom) fonts checkFonts layout) validate
                   -- a kenten shape the font has no glyph for stops the PDF (G08009, golem-driver ADR 0019)
@@ -383,9 +386,11 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
                         Right (halftones, moireNotices) -> do
                           -- the figures of the PDF for the screen in the colours of HTML (root ADR 0445)
                           screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
-                          let (used, roles, printStops, overfull, missingFeatures, colourImages, finish, firstUses) = writeDocumentViewWith galley printed version printVersion (PrintPdf halftones) inp geom fonts layout intent
-                              screenView = [writeDocumentView False version screenVersion (ScreenPdf ua screenFigures) inp geom fonts layout Nothing | Just ua <- [screen]]
-                              (stops, passed) = force (nub ((if printed then printStops else []) <> concat [st | (_, _, st, _, _, _, _, _) <- screenView]))
+                          let primaryTargets = [TTargetPdf | printed] <> [TTargetPdfScreen | not printed && isJust screen]
+                          primaryView <- drawView obs primaryTargets (writeDocumentViewWith galley printed version printVersion (PrintPdf halftones) inp geom fonts layout intent)
+                          screenView <- sequenceA [drawView obs [TTargetPdfScreen] (writeDocumentView False version screenVersion (ScreenPdf ua screenFigures) inp geom fonts layout Nothing) | Just ua <- [screen]]
+                          let (used, roles, printStops, overfull, missingFeatures, colourImages, finish, firstUses, _) = primaryView
+                              (stops, passed) = force (nub ((if printed then printStops else []) <> concat [st | (_, _, st, _, _, _, _, _, _) <- screenView]))
                           {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
                           G07107, content drawn but not in the structure tree, stops every PDF (docs/adr ADR 0216),
                           and so does G07120, a link or a bookmark whose destination is not drawn (docs/adr/0267) -}
@@ -394,10 +399,9 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
                             else do
                               -- the fonts are subset and embedded here, at the writing edge (docs/adr ADR 0034)
                               let embedWith = Map.traverseWithKey (\(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) gts)
-                                  primaryTargets = [TTargetPdf | printed] <> [TTargetPdfScreen | not printed && isJust screen]
                               embedded <- observeSpan obs PhasePdfEmbed primaryTargets (embedWith used)
                               -- the PDF for the screen embeds the glyphs it draws: those of the PDF for print, unless that draws hidden folios (root ADR 0431)
-                              screenEmbedded <- forM screenView $ \(u, rs, _, _, _, ci, f, _) -> do
+                              screenEmbedded <- forM screenView $ \(u, rs, _, _, _, ci, f, _, _) -> do
                                 screenFonts <- if u == used then pure embedded else observeSpan obs PhasePdfEmbed [TTargetPdfScreen] (embedWith u)
                                 pure (screenFonts, rs, ci, f)
                               -- G08134: a width or a vertical metric of the PDF/X-4 that is not a terminating decimal (golem-pdf ADR 0019)
@@ -509,7 +513,8 @@ renderNamedPdfOutputs obs composition version input = traverse render
       case drawn of
         Left ds -> pure (Left ds)
         Right (variant, notices) -> do
-          let (used, roles, stops, overfull, missingFeatures, colourImages, finish, firstUses) = writeDocumentView (printed setting) version (resolvedPdfVersion setting) variant outputInput geom fonts layout intent
+          view0 <- drawView obs [t] (writeDocumentView (printed setting) version (resolvedPdfVersion setting) variant outputInput geom fonts layout intent)
+          let (used, roles, stops, overfull, missingFeatures, colourImages, finish, firstUses, _) = view0
           if not (null stops)
             then pure (Left stops)
             else do
@@ -687,7 +692,8 @@ overfullWarnings os =
 does not break (docs/adr ADR 0272), a unit (root ADR 0602), or other text.
 -}
 data OverflowAt = OverflowText | OverflowNoBreak | OverflowUnit
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | The order of headings a PDF/UA output requires (root ADR 0183).
 The document itself is level 0 before the first heading.
@@ -747,7 +753,8 @@ data OutlineStatus
     ColouredGlyph !ColourKind !(Maybe (SrcSpan, NonOutlineGlyph)) !(Maybe (Char, Int))
   | -- | a colour glyph drawn by its outline, and why (root ADR 0596)
     ColourFallback !ColourIssue !(Maybe (SrcSpan, NonOutlineGlyph))
-  deriving stock (Eq, Ord)
+  deriving stock (Eq, Ord, Generic)
+  deriving anyclass (NFData)
 
 -- | Whether a glyph is drawn as marks of its own rather than text of its font (root ADR 0588, root ADR 0596).
 drawnAsMarks :: OutlineStatus -> Bool
@@ -795,6 +802,11 @@ data GlyphUse = GlyphUse
     guJoined :: !Bool
   }
 
+-- | A rectangle of golem-geometry, which has no deepseq (root ADR 0437), is whole once it is evaluated.
+instance NFData GlyphUse where
+  rnf (GlyphUse font glyph text face size color part sizeSource glyphPart at cluster leaf look outline box origins cont) =
+    box `seq` rnf (font, glyph, text, face, size, color) `seq` rnf (part, sizeSource, glyphPart, at, cluster) `seq` rnf (leaf, look, outline, origins, cont)
+
 {- | A line drawn, for the view of golem preflight (golem-cli ADR 0006): what
 it is, its block, its face, and how far it sticks out of its measure and
 where (docs/adr ADR 0210).
@@ -830,12 +842,24 @@ data LineRec = LineRec
     lrCopy :: !Bool
   }
 
+instance NFData LineRec where
+  rnf (LineRec kind at rect overfull backgrounds links pictures decorations noBreak anchor gutter copy) =
+    maybe () (`seq` ()) rect
+      `seq` rnf (kind, at, overfull, backgrounds)
+      `seq` rnf [(target, leaf, sp, box `seq` ()) | (target, leaf, sp, box) <- links]
+      `seq` rnf [(leaf, box `seq` ()) | (leaf, box) <- pictures]
+      `seq` rnf [(name, box `seq` (), thin, swatch) | (name, box, thin, swatch) <- decorations]
+      `seq` rnf (noBreak, anchor, gutter, copy)
+
 -- | The clipped bounds and actual image rectangle of a drawn figure.
 data DrawnFigure = DrawnFigure
   { dfClipped :: !Rect,
     dfPlaced :: !Rect,
     dfFigure :: !PlacedFigure
   }
+
+instance NFData DrawnFigure where
+  rnf (DrawnFigure clipped placed figure) = clipped `seq` placed `seq` rnf figure
 
 -- | The source and displayed bounds of the original figure placement, and the rectangle it is drawn whole in.
 figureView :: Rect -> Rect -> PlacedFigure -> V.ImageView
@@ -864,6 +888,14 @@ data PageDrawn = PageDrawn
     -- | the glyphs of the pictures of TikZ in blocks, also in 'pdUses'
     pdFigureUses :: [GlyphUse]
   }
+
+instance NFData PageDrawn where
+  rnf (PageDrawn content uses ls images rules blank number backgrounds links frameImages columns figureUses) =
+    rnf (content, uses, ls, images)
+      `seq` rnf [(name, box `seq` (), thin, gutter) | (name, box, thin, gutter) <- rules]
+      `seq` rnf (blank, number, backgrounds, frameImages)
+      `seq` rnf [(target, leaf, sp, box `seq` ()) | (target, leaf, sp, box) <- links]
+      `seq` rnf (columns, figureUses)
 
 -- | Collects glyph uses, ToUnicode/embedded glyph entries, and first-use spans per page (root ADR 0726).
 collectGlyphMaps ::
@@ -956,17 +988,34 @@ data DrawEnv = DrawEnv
     -} deFlatten :: !Bool
   }
 
+{- | What the drawing of a document gives: the glyphs used in each font and
+their text, the roles of each font, the errors that stop the PDF, the lines
+past their measure, the notices, the roles of the fonts drawn as images,
+the PDF and its view from the fonts embedded, the first use of each glyph,
+and the pages drawn.
+-}
+type DrawnView = (Map P.FontRef [(Int, Text)], Map P.FontRef (Set.Set Text), [Diagnostic], [(OverfullLine, OverflowAt)], [Diagnostic], Map P.FontRef (Set.Set Text), Map P.FontRef P.Font -> (PreparedPdf, V.View), Map (P.FontRef, Int) SrcSpan, [PageDrawn])
+
+{- | Draws a document in a stage of its own (root ADR 0801). Everything drawn
+is evaluated but the function that writes the PDF, whose time is that of the
+serialization.
+-}
+drawView :: Maybe TimingsObserver -> [TimingsTarget] -> DrawnView -> IO DrawnView
+drawView obs targets = runStage (stagesFor obs targets) PhasePdfDraw forceDrawn . pure
+  where
+    forceDrawn (used, roles, stops, overfull, missingFeatures, colourImages, _, firstUses, pages) = rnf (used, roles, stops, overfull, missingFeatures) `seq` rnf (colourImages, firstUses, pages)
+
 {- | The PDF and its view for golem preflight (golem-cli ADR 0006), from the
 values drawn; the view costs nothing until it is used. The fonts are
 embedded in IO between the two halves (docs/adr ADR 0034): the glyphs
 used in each font and their text, then the PDF and its view from the
 embedded fonts.
 -}
-writeDocumentView :: Bool -> Text -> PdfVersion -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], Map P.FontRef (Set.Set Text), [Diagnostic], [(OverfullLine, OverflowAt)], [Diagnostic], Map P.FontRef (Set.Set Text), Map P.FontRef P.Font -> (PreparedPdf, V.View), Map (P.FontRef, Int) SrcSpan)
+writeDocumentView :: Bool -> Text -> PdfVersion -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> DrawnView
 writeDocumentView = writeDocumentViewWith Nothing
 
 -- | 'writeDocumentView' with what the galley draws over the pages (root ADR 0662).
-writeDocumentViewWith :: Maybe GalleyOverlay -> Bool -> Text -> PdfVersion -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> (Map P.FontRef [(Int, Text)], Map P.FontRef (Set.Set Text), [Diagnostic], [(OverfullLine, OverflowAt)], [Diagnostic], Map P.FontRef (Set.Set Text), Map P.FontRef P.Font -> (PreparedPdf, V.View), Map (P.FontRef, Int) SrcSpan)
+writeDocumentViewWith :: Maybe GalleyOverlay -> Bool -> Text -> PdfVersion -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> DrawnView
 writeDocumentViewWith galley printed version outputVersion variant inp0 geom fonts layout0 intent =
   let -- the PDF for the screen has no crop marks and its figures are those of 'loadScreenFigures' (root ADR 0431, root ADR 0445)
       (inp, layout, screen) = case variant of
@@ -1345,7 +1394,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
         ]
       glyphKind ColorGlyph = "カラーグリフ"
       glyphKind BitmapGlyph = "ビットマップグリフ"
-   in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors <> groundErrors <> galleyStops, overfull, outlineWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices <> textPresentationNotices, colourImages, finish, firstUses)
+   in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors <> groundErrors <> galleyStops, overfull, outlineWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices <> textPresentationNotices, colourImages, finish, firstUses, drawn)
 
 {- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
 PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
