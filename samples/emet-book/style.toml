@@ -1,6 +1,6 @@
 # 『Emet プログラミング入門』の体裁
 #
-# 判型は 182 × 232 mm（B5 変形）、本文 13Q、行送り 22H、38 字 × 32 行。
+# 判型は 182 × 232 mm（B5 変形）、本文 13Q、行送り 22H、38 字 × 34 行。
 # 色は墨と、濃淡のグレー（CMYK の K 単独）で持つ。
 
 [page]
@@ -12,7 +12,7 @@ bleed = "3mm"
 [page.grid]
 font-size = "13Q"
 characters = 38
-lines = 32
+lines = 34
 line-pitch = "22H"
 position = { top = "26mm", gutter = "20mm" }
 
@@ -184,7 +184,7 @@ font = "heading"
 size = "17Q"
 number = "{1}.{n}"
 lines = 3
-rule-before = { weight = "0.4pt", color = "indigo" }
+rule-before = { weight = "0.4pt", color = "indigo", space-before = "0.8zw", space-after = "0zw" }
 
 [headings.3]
 font = "heading"
@@ -214,11 +214,27 @@ space-after = "0.5zw"
 columns = 2
 column-gap = "2zw"
 
+# 柱とノンブルの段落：小口の側に寄せる
+[paragraph-styles.header]
+first-line-indent = "0zw"
+align = "away-from-spine"
+
+# 柱とノンブルを並べるフレーム：版面のすぐ上に、版面と同じ幅で置く
+[frames.header]
+x = "20mm"
+y = "17.2mm"
+width = "123.5mm"
+height = "5mm"
+x-from = "inside"
+paragraph-style = "header"
+markup = { even = "[folio][aki 1zw][running-head]", odd = "[running-head][aki 1zw][folio]" }
+
 [masters.body]
-folio = { position = "bottom-outside", format = "{n}" }
+frames = ["header"]
+folio = { position = "frame", format = "{n}" }
 
 [masters.body.running-head]
-position = "top-outside"
+position = "frame"
 content = "heading.1.short"
 
 # 表紙の後の扉（本扉）の書名と副題。番号を振らない見出しとして組む。
@@ -291,7 +307,9 @@ paths = ["tab-4"]
 
 # 前付けと後付けには爪を付けない。目次と扉には柱を置かない。
 [masters.plain]
-folio = { position = "bottom-outside", format = "{n}" }
+frames = ["header"]
+folio = { position = "frame", format = "{n}" }
+running-head = { position = "frame", content = "none" }
 
 # 付録Bの解答の見出し行（見出しには相互参照を書けないので段落で組む）
 [paragraph-styles.answer-head]

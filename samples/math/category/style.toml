@@ -6,7 +6,7 @@ writing-mode = "horizontal"
 [page.grid]
 font-size = "9.5pt"
 characters = 34
-lines = 29
+lines = 30
 line-pitch = "16.5pt"
 position = { top = "20mm", gutter = "18mm" }
 
@@ -85,9 +85,25 @@ align = "center"
 [figures]
 align = "center"
 
+# 柱とノンブルの段落：小口の側に寄せる
+[paragraph-styles.header]
+first-line-indent = "0zw"
+align = "away-from-spine"
+
+# 柱とノンブルを並べるフレーム：版面のすぐ上に、版面と同じ幅で置く
+[frames.header]
+x = "18mm"
+y = "11.6mm"
+width = "113.95mm"
+height = "5mm"
+x-from = "inside"
+paragraph-style = "header"
+markup = { even = "[folio][aki 1zw][running-head]", odd = "[running-head][aki 1zw][folio]" }
+
 [masters.body]
-running-head = { position = "top-outside", content = ["{heading.1.number?}　{heading.1.short}"] }
-folio = { position = "bottom-outside", format = "{n}" }
+frames = ["header"]
+running-head = { position = "frame", content = ["{heading.1.number?}　{heading.1.short}"] }
+folio = { position = "frame", format = "{n}" }
 
 [color]
 intent = "icc/JapanColor2011Coated.icc"
