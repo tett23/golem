@@ -1,9 +1,30 @@
 bibliography = ["references.json"]
 
 [[chapters]]
-file = "chapters/01.gm"
+file = "cover.gm"
+master = "cover"
+
+[[chapters]]
+file = "front/preface.gm"
+master = "front"
+page-numbering = { style = "lower-roman", start = 1 }
+
+[[chapters]]
+file = "front/conventions.gm"
+master = "front"
+
+[[chapters]]
+file = "front/toc.gm"
+master = "front"
+
+[[chapters]]
+file = "parts/1.gm"
 master = "body"
 page-numbering = { style = "arabic", start = 1 }
+
+[[chapters]]
+file = "chapters/01.gm"
+master = "body"
 
 [[chapters]]
 file = "chapters/02.gm"
@@ -19,6 +40,10 @@ master = "body"
 
 [[chapters]]
 file = "chapters/05.gm"
+master = "body"
+
+[[chapters]]
+file = "parts/2.gm"
 master = "body"
 
 [[chapters]]
@@ -46,6 +71,10 @@ file = "chapters/11.gm"
 master = "body"
 
 [[chapters]]
+file = "parts/3.gm"
+master = "body"
+
+[[chapters]]
 file = "chapters/12.gm"
 master = "body"
 
@@ -63,6 +92,10 @@ master = "body"
 
 [[chapters]]
 file = "chapters/16.gm"
+master = "body"
+
+[[chapters]]
+file = "parts/4.gm"
 master = "body"
 
 [[chapters]]
@@ -85,6 +118,38 @@ master = "body"
 file = "chapters/21.gm"
 master = "body"
 
+[[chapters]]
+file = "appendices/a-elements.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/b-orbitals.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/c-chart.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/d-constants.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/e-history.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/f-glossary.gm"
+master = "body"
+
+[[chapters]]
+file = "appendices/g-answers.gm"
+master = "body"
+
+[[chapters]]
+file = "back.gm"
+master = "body"
+
 [metadata]
 id = "urn:uuid:5b7f6c1e-2a49-4d0b-8f13-9c6e2d7a4b80"
 title = "安定から考える化学入門"
@@ -97,6 +162,11 @@ publisher = "Golem samples"
 name = "Golem samples"
 role = "author"
 
+[[metadata.printings]]
+date = 2026-12-25
+edition = 1
+printing = 1
+
 [source]
 paragraph-separator = "blank-line"
 
@@ -105,4 +175,34 @@ paragraph-separator = "blank-line"
 [[filters]]
 function = "functions/formula.emet"
 filter = "formula"
-files = ["chapters/01.gm", "chapters/02.gm", "chapters/03.gm", "chapters/04.gm", "chapters/05.gm", "chapters/06.gm", "chapters/07.gm", "chapters/08.gm", "chapters/09.gm", "chapters/10.gm", "chapters/11.gm", "chapters/12.gm", "chapters/13.gm", "chapters/14.gm", "chapters/15.gm", "chapters/16.gm", "chapters/17.gm", "chapters/18.gm", "chapters/19.gm", "chapters/20.gm", "chapters/21.gm"]
+files = [
+  "chapters/01.gm",
+  "chapters/02.gm",
+  "chapters/03.gm",
+  "chapters/04.gm",
+  "chapters/05.gm",
+  "chapters/06.gm",
+  "chapters/07.gm",
+  "chapters/08.gm",
+  "chapters/09.gm",
+  "chapters/10.gm",
+  "chapters/11.gm",
+  "chapters/12.gm",
+  "chapters/13.gm",
+  "chapters/14.gm",
+  "chapters/15.gm",
+  "chapters/16.gm",
+  "chapters/17.gm",
+  "chapters/18.gm",
+  "chapters/19.gm",
+  "chapters/20.gm",
+  "chapters/21.gm",
+  "appendices/a-elements.gm",
+  "appendices/b-orbitals.gm",
+  "appendices/c-chart.gm",
+  "appendices/d-constants.gm",
+  "appendices/e-history.gm",
+  "appendices/f-glossary.gm",
+  "appendices/g-answers.gm",
+  "front/conventions.gm",
+]

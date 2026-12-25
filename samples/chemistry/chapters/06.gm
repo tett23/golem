@@ -25,7 +25,8 @@
 @label fig-morse
 @math
 ```tikz width=102mm caption="二つの水素原子を近づけたときのエネルギー。底の距離が結合の長さ、底の深さが結合の強さになる" alt="横軸は核の間隔。左は急な壁、七十四ピコメートルに底があり、右へ向かってゼロに近づく曲線。"
-\draw[->] (0,0) -- (12.8,0) node[below left] {核の間隔（pm）};
+\draw[->] (0,0) -- (12.8,0);
+\node[anchor=east] at (12.8,-0.9) {核の間隔（pm）};
 \draw[->] (0,-5.6) -- (0,2.6) node[above] {エネルギー（eV）};
 \draw[ai,very thick,domain=0.42:4.2,samples=160] plot ({3*\x},{4.75*(exp(-2*1.94*(\x-0.741))-2*exp(-1.94*(\x-0.741)))});
 \draw[dashed] (0,-4.75) -- (3.6,-4.75);

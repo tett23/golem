@@ -1,0 +1,33 @@
+@master part
+@label part-atoms
+@nonumber
+# 第一部　原子
+
+@style lead
+安定とは何か。
+原子は何でできているのか。
+電子は、どこに、どのように居るのか。
+
+@blank-line
+
+@style lead
+この部では、一つの原子だけを見る。
+電子の雲と、その段の高さから、周期表の並びが出てくるところまでを追う。
+
+@blank-line 2
+
+@style part-list
+第[ref-number ch-stable]章　[ref-title ch-stable]
+
+@style part-list
+第[ref-number ch-atoms]章　[ref-title ch-atoms]
+
+@style part-list
+第[ref-number ch-orbit]章　[ref-title ch-orbit]
+
+@style part-list
+第[ref-number ch-cloud]章　[ref-title ch-cloud]
+
+@style part-list
+第[ref-number ch-shell]章　[ref-title ch-shell]
+

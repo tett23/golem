@@ -159,6 +159,22 @@ font = "sans"
 size = "13Q"
 first-line-indent = "0zw"
 
+[paragraph-styles.cover-note]
+font = "sans"
+size = "11Q"
+first-line-indent = "0zw"
+regex-styles = [{ pattern = '.+', style = "on-ai" }]
+
+[paragraph-styles.part-list]
+font = "sans"
+size = "12Q"
+first-line-indent = "0zw"
+indent = "2zw"
+
+[paragraph-styles.glossary]
+first-line-indent = "-1zw"
+indent = "1zw"
+
 [paragraph-styles.colophon]
 font = "sans"
 size = "11Q"
@@ -247,3 +263,26 @@ running-head = { position = "top-outside", content = "none" }
 [line-styles.hair]
 weight = "0.3pt"
 color = "ink-mid"
+
+[masters.cover]
+paths = ["cover-fill"]
+running-head = { position = "top-outside", content = "none" }
+
+[paths.cover-fill]
+path = "M -3 -3 L 151 -3 L 151 213 L -3 213 Z"
+fill = "gradient:ai"
+
+[masters.part]
+paths = ["part-band"]
+running-head = { position = "top-outside", content = "none" }
+
+[paths.part-band]
+path = "M -3 -3 L 9 -3 L 9 213 L -3 213 Z"
+fill = "gradient:ai"
+
+# パスの塗りは勾配で指定するので、両端を同じ色にして平らに塗る。
+[gradients.ai]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["148mm", "0mm"]
+stops = [{ at = 0, color = "ai" }, { at = 1, color = "ai" }]

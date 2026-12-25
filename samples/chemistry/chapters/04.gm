@@ -205,11 +205,11 @@ s は一通り、p は三通り、d は五通り、f は七通りである。
 \draw[->] (0,0) -- (0,5.6) node[above] {見つかりやすさ};
 \draw[ai,very thick,domain=0:11.5,samples=160] plot ({1.1*\x},{16*0.125*\x*\x*(2-\x)*(2-\x)*exp(-\x)});
 \draw[ink,dashed,thick,domain=0:11.5,samples=120] plot ({1.1*\x},{16*0.041667*\x*\x*\x*\x*exp(-\x)});
-\node[anchor=west] at (1.9,4.6) {1s};
+\node[anchor=west] at (0.95,5.0) {1s};
 \node[anchor=west] at (7.0,3.0) {2s};
 \node[anchor=west] at (3.0,2.9) {2p};
-\draw[->] (2.2,1.5) -- (0.95,0.8);
-\node[anchor=west] at (2.15,1.6) {幕の内側の山};
+\draw[->] (8.2,4.55) -- (1.1,0.85);
+\node[anchor=west] at (8.2,4.7) {2s の、幕の内側の山};
 ```
 
 [index reading=かんにゅう: 貫入]このため、2s のほうが 2p より低くなる。

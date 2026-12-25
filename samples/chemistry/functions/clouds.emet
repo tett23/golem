@@ -117,6 +117,11 @@ amplitude orbital x z r = case orbital of {
   "3p" -> mul (mul (mul z z) (sq (6 * one - r))) (expNeg (div (2 * r) 3))
   "3d" -> mul (sq (2 * mul z z - mul x x)) (expNeg (div (2 * r) 3))
   "3dxz" -> mul (sq (mul x z)) (expNeg (div (2 * r) 3))
+  -- Divided by 100 before squaring, so the products stay within 64 bits.
+  "4s" -> mul (sq (div (192 * one - 144 * r + 24 * mul r r - mul r (mul r r)) 100)) (expNeg (div r 2))
+  "4p" -> mul (sq (div (mul z (80 * one - 20 * r + mul r r)) 100)) (expNeg (div r 2))
+  "4d" -> mul (sq (div (mul (2 * mul z z - mul x x) (12 * one - r)) 100)) (expNeg (div r 2))
+  "4f" -> mul (sq (div (mul z (2 * mul z z - 3 * mul x x)) 100)) (expNeg (div r 2))
   _ -> 0
 }
 
@@ -143,3 +148,15 @@ spots n i j seed rest = case n <= 0 of {
 
 spot :: Int -> Int -> Int -> Int -> DrawingItem
 spot i j a b = speck (:"ai") ((i * 1000 + below 1000 a) * 200 / (1000 * side)) ((j * 1000 + below 1000 b) * 200 / (1000 * side)) 0.5
+
+-- The art of the cover: the 4d cloud in one ink on a solid ground.
+@block
+pub cover :: Int -> Drawing
+cover dots =
+  Drawing 200 200 "4d の電子雲の断面。上下の塊と、腰のまわりの輪が、点の濃さで描かれている。" (List.map (tint (:"paper")) (scatter dots (cells "4d" 40)))
+
+tint :: Symbol -> DrawingItem -> DrawingItem
+tint swatch item = case item of {
+  Path (Just (SolidFill _)) s segs -> Path (Just (SolidFill swatch)) s segs
+  _ -> item
+}

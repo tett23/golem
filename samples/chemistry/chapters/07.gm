@@ -207,7 +207,8 @@
 @label fig-rotation
 @math
 ```tikz width=106mm caption="軸のまわりに半回転させるときの山の高さ。エタン（破線）とエテン（実線）を同じ縦の目盛りで描いた" alt="横軸は回した角度。実線は九十度で高い山になり、破線は底に張り付くような低い三つの山。"
-\draw[->] (0,0) -- (12.8,0) node[below left] {回した角度（度）};
+\draw[->] (0,0) -- (12.8,0);
+\node[anchor=east] at (12.8,-1.0) {回した角度（度）};
 \draw[->] (0,0) -- (0,5.6) node[above] {$\text{kJ mol}^{-1}$};
 \draw[ai,very thick,domain=0:12,samples=120] plot (\x,{2.35-2.35*cos(30*\x)});
 \draw[dashed,thick,domain=0:12,samples=160] plot (\x,{0.105-0.105*cos(45*\x)});
