@@ -42,6 +42,7 @@ arrows.meta at their default sizes, without their line joins.
 -}
 module Golem.Tikz
   ( NodeBox (..),
+    TextLine (..),
     TikzEnv (..),
     compileTikz,
     compileInlineTikz,
@@ -54,7 +55,7 @@ import Control.Monad (foldM, unless, when)
 import Data.Char (isAlpha, isAsciiLower, isAsciiUpper, isSpace)
 import Data.Either (fromRight)
 import Data.Foldable (traverse_)
-import Data.List (mapAccumL, nubBy, partition, (\\))
+import Data.List (mapAccumL, nub, nubBy, partition, (\\))
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe, maybeToList)
@@ -82,11 +83,24 @@ data NodeBox = NodeBox
   }
   deriving stock (Eq, Show)
 
+-- | A line of the type of a node of @text width@ (root ADR 0805): the width of what is in it, its height and depth, and its parts.
+data TextLine = TextLine
+  { txWidth :: !Double,
+    txHeight :: !Double,
+    txDepth :: !Double,
+    txRuns :: ![LabelRun]
+  }
+  deriving stock (Eq, Show)
+
 data TikzEnv = TikzEnv
   { -- | a swatch of Golem by its name
     teColor :: Text -> Maybe CmykColor,
     -- | the content of a node set in Golem's fonts
     teNode :: [LabelRun] -> NodeBox,
+    -- | the content of a node broken into lines of a width as a paragraph of the body, in the alignment of @align@ (root ADR 0805)
+    teLines :: Double -> Text -> [LabelRun] -> [TextLine],
+    -- | the file of the picture, whose character styles its type has (root ADR 0805)
+    teFile :: !FileId,
     -- | the size of the type, in points, for em
     teFontSize :: !Double,
     -- | project-wide styles from style.toml [tikz.styles]
@@ -188,6 +202,9 @@ data Opts = Opts
     oMinW :: !Double,
     oMinH :: !Double,
     oFontScale :: !Double,
+    -- | the character styles of @font=@, the outermost first
+    oFontStyle :: ![Text],
+    oTextWidth :: !(Maybe Double),
     oLabels :: ![Text],
     -- | labels joined to the node by a line, their distance and the options of the line
     oPins :: ![Text],
@@ -268,13 +285,15 @@ opts0 env =
       oMinW = 0,
       oMinH = 0,
       oFontScale = 1,
+      oFontStyle = [],
+      oTextWidth = Nothing,
       oLabels = [],
       oPins = [],
       oPinDist = 3 * 0.43 * teFontSize env,
       oPinEdge = [],
       oNodeDist = (cm, cm),
       oOnGrid = False,
-      oAlign = "center",
+      oAlign = "",
       oLabelDist = 0,
       oMatrixOf = Nothing,
       oRowSep = 0,
@@ -289,6 +308,8 @@ nodeBase env o =
     { oColor = oColor o,
       oTextColor = oTextColor o,
       oFontScale = oFontScale o,
+      oFontStyle = oFontStyle o,
+      oTextWidth = oTextWidth o,
       oNodeDist = oNodeDist o,
       oOnGrid = oOnGrid o,
       oAuto = oAuto o,
@@ -557,9 +578,13 @@ applyKV env o (k, mv) = case k of
   "minimum height" -> (\x -> o {oMinH = x}) <$> dim v
   "font" -> fontKey v
   "align"
-    | v `elem` ["left", "center", "right", "flush left", "flush center", "flush right"] -> pure o {oAlign = v}
-    | otherwise -> Left ("G08812: TikZ の align は left、center、right のどれかで書きます: " <> v)
-  "text width" -> unread "字は折り返さないので、\\\\ で行を分ける"
+    | v `elem` ["left", "center", "right", "flush left", "flush center", "flush right", "justify"] -> pure o {oAlign = v}
+    | otherwise -> Left ("G08812: TikZ の align は left、center、right、justify のどれかで書きます: " <> v)
+  "text width"
+    | Just "" <- unbrace <$> mv -> pure o {oTextWidth = Nothing}
+    | otherwise -> do
+        w <- dim v
+        if w > 0 then pure o {oTextWidth = Just w} else Left ("G08816: TikZ の text width は正の長さで書きます: " <> v)
   "text centered" -> pure o {oAlign = "center"}
   "label" -> pure o {oLabels = oLabels o <> [unbrace v]}
   "pin" -> pure o {oPins = oPins o <> [unbrace v]}
@@ -612,9 +637,11 @@ applyKV env o (k, mv) = case k of
       "regular polygon" -> pure o {oShape = case oShape o of ShPolygon n -> ShPolygon n; _ -> ShPolygon 5}
       _ -> Left ("TikZ のノードの形を知りません: " <> s)
     fontKey t = case T.splitOn "\\" (T.filter (not . isSpace) (unbrace t)) of
-      [""] -> pure o {oFontScale = 1}
-      "" : names | Just sizes <- traverse (`lookup` labelSizes) names -> pure o {oFontScale = foldl' (\_ s -> s) 1 sizes}
-      _ -> Left ("G08812: TikZ の font には、\\small のような字の大きさの命令だけを書きます: " <> t)
+      [""] -> pure o {oFontScale = 1, oFontStyle = []}
+      "" : names
+        | all (\n -> isJust (lookup n labelSizes) || isJust (lookup n labelStyles)) names ->
+            pure o {oFontScale = foldl' (\_ s -> s) 1 (mapMaybe (`lookup` labelSizes) names), oFontStyle = nub (mapMaybe (`lookup` labelStyles) names)}
+      _ -> Left ("G08812: TikZ の font には、\\small のような字の大きさの命令と、\\bfseries、\\itshape だけを書きます: " <> t)
     placeKey dir = case mv of
       Nothing -> pure o {oPlace = Just (dir, Nothing, Nothing), oAnchor = Nothing}
       Just val -> case T.breakOn "of " val of
@@ -691,7 +718,11 @@ data St = St
     -- | the labels of the statement that have commands that are not read, the last first: what is written, and the commands
     stUnread :: ![(Text, [Text])],
     -- | the labels of styles with such commands that already have their errors
-    stStyleLabels :: ![Text]
+    stStyleLabels :: ![Text],
+    -- | by how much the lines of the nodes of the statement are longer than their @text width@, the last first
+    stOverfull :: ![Double],
+    -- | those of the statements before it, the last first
+    stOverfullAt :: ![(SrcSpan, Double)]
   }
 
 -- | A picture that stands as a figure: its box has a margin, and its baseline is not read.
@@ -712,7 +743,7 @@ compileAs inline env mOpts bodyLines =
         [] -> maybe (SrcSpan (FileId 0) 0 0) locSpan mOpts
       envStyles = Map.map (`StyleDef` Nothing) (teStyles env)
       ctx0 = Ctx idM (cm, 0) (0, cm) [] (Map.union envStyles builtinStyles) Nothing
-      st0 = St Map.empty [] ctx0 Nothing [] []
+      st0 = St Map.empty [] ctx0 Nothing [] [] [] []
       bodyTrimmed = T.strip src1
       -- the line of the source that the last n characters of the body start on
       placeOf n = lineAt (T.length (T.stripEnd src1) - n) kept
@@ -722,7 +753,7 @@ compileAs inline env mOpts bodyLines =
           | n < T.length l || null more -> sp
           | otherwise -> lineAt (n - T.length l) more
    in if T.null bodyTrimmed && T.null (T.strip optTxt)
-        then Right (TikzFigure 0 0 0 [])
+        then Right (TikzFigure 0 0 0 [] [] (teFile env))
         else
           let isCd = "\\begin{tikzcd}" `T.isPrefixOf` bodyTrimmed
               bodyResult =
@@ -755,7 +786,7 @@ compileAs inline env mOpts bodyLines =
                                 | otherwise = baselineAt env stFinal box written
                            in case baseline of
                                 Left why -> Left [toDiag (maybe defaultSpan locSpan mOpts) why]
-                                Right y -> Right (TikzFigure (maxX - minX) (maxY - minY) (y - minY) items)
+                                Right y -> Right (TikzFigure (maxX - minX) (maxY - minY) (y - minY) items (reverse (stOverfullAt stFinal)) (teFile env))
 
 -- | The value of the last @baseline@ of the options of a picture, 'Nothing' inside for one without a value.
 pictureBaseline :: Map Text StyleDef -> Text -> Maybe (Maybe Text)
@@ -925,7 +956,7 @@ runRecover env place st t0 = case T.stripStart t0 of
         let (own, r1) = bracket (T.stripStart rest)
             (body, r2) = environment name r1
             o = modes <> own
-         in case axisSource (teFontSize env) (\txt -> let (nb, _) = nodeText env "center" 1 (readLabel 1 txt) in (nbWidth nb, nbHeight nb + nbDepth nb)) o body of
+         in case axisSource (teFontSize env) (\txt -> let nb = nodeBox (nodeText env (opts0 env) (readLabel 1 [] txt)) in (nbWidth nb, nbHeight nb + nbDepth nb)) o body of
               Left why ->
                 let (e2, st2) = runRecover env place st r2
                  in (toDiag sp why : e2, st2)
@@ -969,7 +1000,7 @@ runRecover env place st t0 = case T.stripStart t0 of
         let (s, rest) = statement t
             failed why =
               let (e2, st2) = runRecover env place st rest
-               in (toDiag sp why : map (unreadCommand sp) (concatMap (ltUnread . readLabel 1) (writtenLabels (T.strip s))) <> e2, st2)
+               in (toDiag sp why : map (unreadCommand sp) (concatMap (ltUnread . readLabel 1 []) (writtenLabels (T.strip s))) <> e2, st2)
          in if isClip (T.strip s)
               then case clipCommand env st (T.strip s) of
                 Left why -> failed why
@@ -1014,11 +1045,11 @@ runRecover env place st t0 = case T.stripStart t0 of
       where
         more [] es = es
         more got es = got <> [d | d <- es \\ got, tdCode d == "G08811"]
-    -- the errors of the labels of a statement; a label of a style has them once, however many nodes have the style
+    -- the errors of the labels of a statement, whose lines that are too long get its place; a label of a style has them once, however many nodes have the style
     unreadLabels sp s drawn =
       let (own, styled) = partition ((`T.isInfixOf` s) . fst) (reverse (stUnread drawn))
           new = nubBy (\a b -> fst a == fst b) [l | l <- styled, fst l `notElem` stStyleLabels drawn]
-       in (map (unreadCommand sp) (concatMap snd (own <> new)), drawn {stUnread = [], stStyleLabels = map fst new <> stStyleLabels drawn})
+       in (map (unreadCommand sp) (concatMap snd (own <> new)), drawn {stUnread = [], stStyleLabels = map fst new <> stStyleLabels drawn, stOverfull = [], stOverfullAt = map (sp,) (stOverfull drawn) <> stOverfullAt drawn})
     isDef k = any (`T.isSuffixOf` k) ["/.style", "/.append style", "/.default"]
     dropSemicolon x = let y = T.stripStart x in fromMaybe y (T.stripPrefix ";" y)
     prefixAny ps x = case [(p, rest) | p <- ps, Just rest <- [T.stripPrefix p x]] of
@@ -1820,8 +1851,8 @@ placeNode env st frame base spec cur piece = do
       label
         | nsCoordinate spec = LabelText [] []
         | isMath = formulaLabel (oFontScale o) (nsText spec)
-        | otherwise = readLabel (oFontScale o) (nsText spec)
-      (nb, runs) = nodeText env (oAlign o) (oFontScale o) label
+        | otherwise = readLabel (oFontScale o) (oFontStyle o) (nsText spec)
+      NodeText nb runs over = nodeText env o label
   unless (isBlankLabel label) (traverse_ (labelTransform "字のあるノード" ["shift", "xshift", "yshift", "rotate", "scale"] . fst) kvs)
   let shapeOf = if nsCoordinate spec then ShCoordinate else oShape o
       geom0 = nodeGeometry fs o shapeOf nb
@@ -1867,7 +1898,7 @@ placeNode env st frame base spec cur piece = do
       placed = moveGeom c geom0
       g = moveGeom c (scaleGeom own geom0)
       named = maybe id (`Map.insert` g) (nodeName kvs spec)
-      st1 = noteUnread (nsText spec) label st {stNodes = named (stNodes st)}
+      st1 = noteUnread (nsText spec) label st {stNodes = named (stNodes st), stOverfull = reverse over <> stOverfull st}
       ownM = about c own
       shape = [d | shapeOf /= ShCoordinate, d <- nodePaths o ownM (shrink (outerSep o) placed)]
       textBL = (fst c - nbWidth nb / 2, ngBase placed)
@@ -2008,29 +2039,53 @@ textColor o = fromMaybe (oColor o) (oTextColor o)
 textOpacity :: Opts -> Double
 textOpacity o = fromMaybe (oFillA o) (oTextA o)
 
-{- | The box of the text of a node and its lines that have type, from the
-start of the first line on its baseline. The lines are 1.2 times the size
-of @font=@ apart.
+-- | The text of a node: its box, its lines that have type, from the start of the first line on its baseline, and by how much lines are longer than its @text width@.
+data NodeText = NodeText
+  { nodeBox :: !NodeBox,
+    _nodeLines :: ![(P, [LabelRun])],
+    _nodeOverfull :: ![Double]
+  }
+
+{- | The text of a node set by its @align@, @font=@ and @text width@. The
+lines are 1.2 times the size of @font=@ apart. With @text width@ (root ADR
+0805) the box is as wide as that, whatever is in it, and a line of the
+source is a paragraph broken in it; a line that is too long starts where
+the box does.
 -}
-nodeText :: TikzEnv -> Text -> Double -> LabelText -> (NodeBox, [(P, [LabelRun])])
-nodeText env align size label = case ltLines label of
-  [] -> (NodeBox 0 0 0, [])
-  [(_, runs)] -> (boxOf runs, [((0, 0), runs) | not (null (trimLine runs))])
-  rows ->
-    let boxes = map (boxOf . snd) rows
-        downs = drop 1 (scanl (\y (gap, _) -> y + 1.2 * size * teFontSize env + gap) (negate (1.2 * size * teFontSize env)) rows)
-        width = maximum (map nbWidth boxes)
-        start b = case T.words align of
-          ws | "left" `elem` ws -> 0
-          ws | "right" `elem` ws -> width - nbWidth b
-          _ -> (width - nbWidth b) / 2
-     in ( NodeBox width (maximum (zipWith (\b y -> nbHeight b - y) boxes downs)) (maximum (zipWith (\b y -> nbDepth b + y) boxes downs)),
-          [((start b, negate y), line) | (b, y, (_, runs)) <- zip3 boxes downs rows, let line = trimLine runs, not (null line)]
-        )
+nodeText :: TikzEnv -> Opts -> LabelText -> NodeText
+nodeText env o label = case (oTextWidth o, ltLines label) of
+  (_, []) -> NodeText (NodeBox 0 0 0) [] []
+  (Nothing, [(_, runs)]) -> let line = lineOf runs in NodeText (boxOf line) [((0, 0), runs) | not (null (txRuns line))] []
+  (Nothing, rows) ->
+    let set = [(gap, lineOf runs) | (gap, runs) <- rows]
+     in stacked (maximum (map (txWidth . snd) set)) set
+  (Just w, rows) -> stacked w [row | (gap, runs) <- rows, row <- zip (gap : repeat 0) (broken w (trimLine runs))]
   where
-    boxOf runs = case trimLine runs of
-      [] -> NodeBox 0 0 0
-      line -> teNode env line
+    lineOf runs = case trimLine runs of
+      [] -> blank
+      line -> let NodeBox w h d = teNode env line in TextLine w h d line
+    blank = TextLine 0 0 0 []
+    broken w = \case
+      [] -> [blank]
+      line -> teLines env w (if T.null (oAlign o) then "left" else oAlign o) line
+    boxOf line = NodeBox (txWidth line) (txHeight line) (txDepth line)
+    pitch = 1.2 * oFontScale o * teFontSize env
+    stacked width rows =
+      let ls = map snd rows
+          downs = drop 1 (scanl (\y (gap, _) -> y + pitch + gap) (negate pitch) rows)
+          align
+            | T.null (oAlign o) && isJust (oTextWidth o) = ["left"]
+            | otherwise = T.words (oAlign o)
+          start line
+            -- without text width, each line of justify is the last of its paragraph
+            | "left" `elem` align || "justify" `elem` align = 0
+            | "right" `elem` align = max 0 (width - txWidth line)
+            | otherwise = max 0 ((width - txWidth line) / 2)
+       in NodeText
+            (NodeBox width (maximum (zipWith (\l y -> txHeight l - y) ls downs)) (maximum (zipWith (\l y -> txDepth l + y) ls downs)))
+            [((start l, negate y), txRuns l) | (l, y) <- zip ls downs, not (null (txRuns l))]
+            -- half an sp and more, the least that a rounding of the width does not make
+            [over | l <- ls, let over = txWidth l - width, over > 1e-5]
 
 -- | The linear part of a matrix.
 linearOf :: M -> M
@@ -2138,14 +2193,14 @@ matrixCmd env st rest0 = do
                     unless
                       (fromMaybe "base" (oAnchor co) `elem` ["base", "base west", "base east"])
                       (Left ("G08812: 行列のセルに anchor=" <> fromMaybe "" (oAnchor co) <> " は使えません。base、base west、base east のどれかで書く"))
-                    let text = if isMath then formulaLabel (oFontScale co) content else readLabel (oFontScale co) (T.strip content)
-                        (nb, runs) = nodeText env (oAlign co) (oFontScale co) text
+                    let text = if isMath then formulaLabel (oFontScale co) content else readLabel (oFontScale co) (oFontStyle co) (T.strip content)
+                        NodeText nb runs over = nodeText env co text
                         g0 = nodeGeometry fs co (oShape co) nb
                         -- the cells of a column line up at their anchors, and a cell without one stands on its baseline
                         anchor = fromMaybe (0, ngBase g0) (anchorPoint (fs * 0.43) g0 (fromMaybe "base" (oAnchor co)))
                         g = moveGeom (placedAt (oM co) (0, snd anchor) anchor) g0
                     unless (null runs) (traverse_ (labelTransform "字のあるセル" ["shift", "xshift", "yshift", "rotate", "scale"] . fst) ckvs)
-                    pure (Just (Cell i j (nodeName ckvs spec) co nb runs g (ngBase g0) (T.strip content, text)))
+                    pure (Just (Cell i j (nodeName ckvs spec) co nb runs g (ngBase g0) (T.strip content, text) over))
             )
             (zip [1 :: Int ..] row)
       )
@@ -2196,7 +2251,7 @@ matrixCmd env st rest0 = do
               <> [DText (mulM (turnOf cell g) (translateM start)) (clBox cell) (if isMath then "math" else "node") (textColor co) (textOpacity co) (clRuns cell) | not (null (clRuns cell))]
       frameG = (moveGeom shift mgeom0 {ngC = centre}) {ngL = (maxX - minX) / 2 + padX, ngR = (maxX - minX) / 2 + padX, ngT = (maxY - minY) / 2 + padY, ngB = (maxY - minY) / 2 + padY}
       drawn = nodePaths o idM frameG <> concatMap drawCell placed
-  let noted = foldl' (\s cell -> uncurry noteUnread (clText cell) s) st flat
+  let noted = foldl' (\s cell -> uncurry noteUnread (clText cell) s {stOverfull = reverse (clOverfull cell) <> stOverfull s}) st flat
       st' = noted {stNodes = Map.union nodes (stNodes st), stDrawn = reverse drawn <> stDrawn st}
   if T.null (T.strip after) then pure st' else Left ("TikZ の \\matrix の後を読めません: " <> T.take 20 after)
   where
@@ -2205,7 +2260,7 @@ matrixCmd env st rest0 = do
     -- the turn and the scaling of a cell, about its centre
     turnOf cell g = about (ngC g) (oM (clOpts cell))
 
--- | A cell of a matrix: its row and column, its box, its lines, its geometry before it is turned with its anchor over the origin, where its baseline is, and its label as written and as read.
+-- | A cell of a matrix: its row and column, its box, its lines, its geometry before it is turned with its anchor over the origin, where its baseline is, its label as written and as read, and by how much its lines are too long.
 data Cell = Cell
   { clRow :: !Int,
     clCol :: !Int,
@@ -2215,7 +2270,8 @@ data Cell = Cell
     clRuns :: ![(P, [LabelRun])],
     clGeom :: !NodeGeom,
     clBase :: !Double,
-    clText :: !(Text, LabelText)
+    clText :: !(Text, LabelText),
+    clOverfull :: ![Double]
   }
 
 -- | A cell: its options and its name between bars, if it has them, and its content.
