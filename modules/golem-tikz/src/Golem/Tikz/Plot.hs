@@ -363,6 +363,7 @@ axisSource fs sizeOf o body = do
           b <- evalNumber Map.empty (snd dom)
           k <- samplesE
           pure [a + (b - a) * fromIntegral i / fromIntegral (k - 1) | i <- [0 .. k - 1]]
+      traverse_ (Left . ("G08812: \\addplot に " <>) . (<> " は使えません")) [k | (k, _) <- style0, k `elem` plotUndrawn]
       traverse_ (oneOf "mark" ["none", "*", "o", "square*", "square", "x", "+", "diamond*"] . T.strip) [m | ("mark", Just m) <- style0]
       pts <- dataOf variable xs (T.stripStart rest2)
       missingSemicolon (T.stripStart rest2)
@@ -457,12 +458,15 @@ axisSource fs sizeOf o body = do
           decimals = T.dropWhileEnd (== '0') (T.justifyRight places '0' (T.pack (show part)))
        in (if v < 0 && scaled /= 0 then "-" else "") <> T.pack (show whole) <> (if T.null decimals then "" else "." <> decimals)
 
+-- | The keys that change nothing of a plot, whose points and marks have their places from the axis.
+plotUndrawn :: [Text]
+plotUndrawn = ["mark size", "shift", "xshift", "yshift", "scale", "xscale", "yscale", "xslant", "yslant", "rotate", "rotate around", "x", "y"]
+
 -- | The keys of a plot that are not TikZ's.
 isPlotOnly :: Text -> Bool
 isPlotOnly k =
   k
     `elem` [ "mark",
-             "mark size",
              "only marks",
              "no marks",
              "no markers",

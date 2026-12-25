@@ -14785,7 +14785,19 @@ v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[
 | `compat` | pgfplots の版を選ぶだけで、Golem の図は一通りである |
 | 囲みの図の `baseline` | 囲みの図は行のベースラインに載らない |
 
-`\addplot` の `mark size` も受け付けるが、印の大きさは変わらない。
+次のキーは、書いた所の図に反映できないので、G08812 とする（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
+
+| 書いた所 | キー |
+| --- | --- |
+| `\addplot` | `mark size` と、`shift`、`scale`、`rotate` などの変換 |
+| ノード、行列のセル、`\matrix` | `preaction`、`decorate`、`clip`、`use as bounding box` |
+| 行列のセルと `\matrix` | `label`、`pin`、`initial`、`above` や `right=of` などの位置 |
+| `\matrix` | ノードの形、`minimum size`、`minimum width`、`minimum height`、`outer sep`。セルには `nodes={…}` で書く |
+| `pin edge` | `bend left`、`bend right`、`in`、`out`、`looseness` |
+
+`scope` とパスに書いたノードの形、`inner sep`、`outer sep`、`minimum size`、`align`、`anchor` は、中のノードが引き継ぐ。
+`\matrix` に書いた `inner sep` は枠とセルに、`align` はセルに適用する。
+行列のセルは、`|[…]|` の `name=<名前>` か `|(名前)|` で名前を付けられる。
 
 ノード、`label` と `pin` の字、行列のセル、`tikzcd` のセルと矢印のラベル、`axis` の軸の名前と目盛りと凡例の字には、次のキーを適用する（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
 スタイル、パス、`scope` から引き継いだキーも同じに適用する。
@@ -14825,6 +14837,7 @@ v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[
 波括弧の中の `\\` は G08811 とする。
 行列では、`\&` と `\\` をセルと行の区切りとして読む。
 `~` と `--` は、書いたとおりの字にする。
+原稿の改行は、前後の空白と合わせて一つの空白にする。
 
 `\foreach` の値は、項目と、`/` で区切った各部分の、外側の波括弧を一組だけ外してから代入する。
 変数が一つなら `/` で区切らず、波括弧の中の `/` では区切らない。

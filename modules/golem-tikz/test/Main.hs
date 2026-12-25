@@ -357,6 +357,41 @@ main =
           mapM_ (\k -> differs ("\\node[" <> k <> "] {A\\\\Bbbb};") "\\node {A\\\\Bbbb};") ["align=left", "align=right", "align=flush left", "align=flush right"]
           differs "\\draw (0,0) -- node[sloped, above] {A} (1,1);" "\\draw (0,0) -- node[above] {A} (1,1);"
           compile "\\node[align=left] {A\\\\Bbbb};" @?= compile "\\node[align=flush left] {A\\\\Bbbb};",
+        testCase "root ADR 0804 I1: no key of a plot, a node, a cell or a matrix is read and dropped" $ do
+          let one src = (src, codes src) @?= (src, ["G08812"])
+              differs with without = assertBool (T.unpack with) (either (const False) (const True) (compile with) && compile with /= compile without)
+          one "\\begin{axis}\\addplot[only marks, mark size=1pt] {x};\\end{axis}"
+          mapM_ (\k -> one ("\\begin{axis}\\addplot[" <> k <> "] {x};\\end{axis}")) ["shift={(1,1)}", "xshift=1cm", "scale=2", "rotate=30"]
+          mapM_
+            (\k -> one ("\\matrix[matrix of nodes] {|[" <> k <> "]| A & B \\\\};"))
+            ["label=above:L", "pin=above:P", "initial", "above=1cm", "left", "preaction={draw}", "clip", "decorate"]
+          one "\\matrix[matrix of nodes, nodes={label=above:L}] {A & A \\\\};"
+          mapM_
+            (\k -> one ("\\node (a) {}; \\matrix[matrix of nodes, " <> k <> "] {A & B \\\\};"))
+            ["label=above:L", "pin=above:P", "initial", "right=of a", "circle", "minimum size=2cm", "outer sep=3pt"]
+          mapM_ (\k -> one ("\\node[draw, " <> k <> "] {A};")) ["preaction={draw=red}", "clip", "decorate, decoration=zigzag", "use as bounding box"]
+          one "\\node[pin=above:P, pin edge={bend left}] {A};"
+          mapM_ (\k -> differs ("\\node[draw, " <> k <> "] {A};") "\\node[draw] {A};") ["rounded corners", "line join=round", "line cap=round"]
+          mapM_
+            (\k -> differs ("\\matrix[matrix of nodes] {|[draw, " <> k <> "]| A & B \\\\};") "\\matrix[matrix of nodes] {|[draw]| A & B \\\\};")
+            ["dashed", "double", "rounded corners", "circle"]
+          mapM_
+            (\k -> differs ("\\matrix[matrix of nodes, draw, " <> k <> "] {A & B \\\\};") "\\matrix[matrix of nodes, draw] {A & B \\\\};")
+            ["dashed", "double", "rounded corners", "inner ysep=9pt"]
+          let joined src = compile ("\\matrix[matrix of nodes] (m) " <> src)
+          joined "{|[name=a]| A & B \\\\}; \\draw (a) -- (3,0);" @?= joined "{A & B \\\\}; \\draw (m-1-1) -- (3,0);"
+          joined "{|(a) [red]| A & B \\\\}; \\draw (a) -- (3,0);" @?= joined "{|[red]| A & B \\\\}; \\draw (m-1-1) -- (3,0);",
+        testCase "root ADR 0804 I1: the shape, the room and the lines of a node come from the scope around it" $
+          mapM_
+            (\k -> compile ("\\begin{scope}[" <> k <> "]\\node[draw] {A\\\\Bbb};\\end{scope}") @?= compile ("\\node[draw, " <> k <> "] {A\\\\Bbb};"))
+            ["align=left", "circle", "inner sep=9pt", "outer sep=9pt", "minimum size=3cm", "anchor=west"],
+        testCase "root ADR 0804: a line break of the source in the type of a node is a space" $ do
+          labels "\\node {A\nB};" @?= [[Literal "A B"]]
+          labels "\\node {A  \n   B};" @?= [[Literal "A B"]]
+          labels "\\node {A % note\n   B};" @?= [[Literal "A B"]]
+          labels "\\node {A\\\\\n  B};" @?= [[Literal "A"], [Literal "B"]]
+          labels "\\matrix[matrix of nodes] {A\nB & C \\\\};" @?= [[Literal "A B"], [Literal "C"]]
+          labels "\\node[label={above:L\nM}] {A};" @?= [[Literal "A"], [Literal "L M"]],
         testCase "root ADR 0804 I4: the colour and the opacity that reach a node are those of its type" $ do
           let inks src = either (map (\d -> (tdCode d, 0))) (\fig -> [(name (tlColor l), tlOpacity l) | LabelItem l <- tfItems fig]) (compile src)
               name c = Map.findWithDefault "?" (ccMagenta c, ccCyan c, ccBlack c) (Map.fromList [((10000, 0, 0), "red"), ((10000, 10000, 0), "blue"), ((0, 0, 10000), "black")])

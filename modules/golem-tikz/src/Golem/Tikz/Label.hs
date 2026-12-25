@@ -13,7 +13,7 @@ module Golem.Tikz.Label
   )
 where
 
-import Data.Char (isAsciiLower, isAsciiUpper)
+import Data.Char (isAsciiLower, isAsciiUpper, isSpace)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -53,7 +53,10 @@ readLabel size0 = go (Reading "" [] 0 [] size0 [] [])
           | name `elem` map T.singleton "%&#_${}" -> go r {rdText = rdText r <> name} after
           | Just size <- lookup name labelSizes -> go (sized size r) after
           | otherwise -> go r {rdUnread = ("\\" <> name) : rdUnread r} after
-      Just (c, rest) -> go r {rdText = T.snoc (rdText r) c} rest
+      Just (c, rest)
+        -- a line break of the source is a space, with the spaces around it
+        | (spaces, after) <- T.span isSpace t, T.any (== '\n') spaces -> go r {rdText = T.snoc (rdText r) ' '} after
+        | otherwise -> go r {rdText = T.snoc (rdText r) c} rest
     sized size r
       | size == rdSize r = r
       | otherwise = (endLiteral r) {rdSize = size}

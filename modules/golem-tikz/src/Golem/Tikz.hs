@@ -57,7 +57,7 @@ import Data.Foldable (traverse_)
 import Data.List (mapAccumL, nubBy, partition, (\\))
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe, maybeToList)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR (LocatedText (..))
@@ -297,7 +297,16 @@ nodeBase env o =
       oFillA = oFillA o,
       oDrawA = oDrawA o,
       oTextA = oTextA o,
-      oTipDefault = oTipDefault o
+      oTipDefault = oTipDefault o,
+      oAlign = oAlign o,
+      oShape = oShape o,
+      oAsym = oAsym o,
+      oInnerX = oInnerX o,
+      oInnerY = oInnerY o,
+      oOuter = oOuter o,
+      oMinW = oMinW o,
+      oMinH = oMinH o,
+      oAnchor = oAnchor o
     }
 
 -- | The keys that change the coordinate system, which a scope folds into its matrix.
@@ -1016,7 +1025,7 @@ unreadCommand sp name = TikzDiagnostic "G08811" sp ("TikZ のノードの字で�
 -- | The labels that a statement writes, for one that is not drawn because of another error.
 writtenLabels :: Text -> [Text]
 writtenLabels s0 = case T.stripPrefix "\\matrix" s0 of
-  Just rest | Right (spec, _) <- nodeSpec rest -> if ("matrix of math nodes", Nothing) `elem` nsOpts spec then [] else concatMap (map (snd . cellParts . T.strip)) (matrixCells (nsText spec))
+  Just rest | Right (spec, _) <- nodeSpec rest -> if ("matrix of math nodes", Nothing) `elem` nsOpts spec then [] else concatMap (map (\c -> either (const c) nsText (cellSpec c))) (matrixCells (nsText spec))
   _ -> go (T.dropWhile (== '\\') s0)
   where
     go t = case T.uncons t of
@@ -1767,6 +1776,7 @@ placeNode env st frame base spec cur piece = do
   let ctx = stCtx st
   (kvs, _) <- expandKVs (cStyles ctx) ([("every node", Nothing) | not (nsCoordinate spec)] <> [("coordinate", Nothing) | nsCoordinate spec] <> nsOpts spec)
   o <- foldM (applyKV env) base kvs
+  traverse_ (undrawnKey "ノード" pathOnly . fst) kvs
   atP <- traverse (fmap fst . coordAt env st frame) (nsAt spec)
   let fs = teFontSize env
       isMath = oMatrixOf o == Just True
@@ -1818,30 +1828,8 @@ placeNode env st frame base spec cur piece = do
       g = moveGeom c (scaleGeom own geom0)
       named = maybe id (`Map.insert` g) (nodeName kvs spec)
       st1 = noteUnread (nsText spec) label st {stNodes = named (stNodes st)}
-      strokeC = case oDraw o of
-        CNone -> Nothing
-        CCur -> Just (oColor o)
-        CCol col -> Just col
-      fillC = case oFill o of
-        CNone -> Nothing
-        CCur -> Just (oColor o)
-        CCol col -> Just col
-      shapeG = shrink (outerSep o) placed
       ownM = about c own
-      shapePath = map (mapSeg (appM ownM)) (shapeSegs shapeG)
-      nodeDash = (maybe [] (map (fromMaybe (oWidth o))) (oDash o), oDashPhase o)
-      -- a double border: the line as wide as both and the gap, the gap drawn over it in its colour
-      strokeW = maybe (oWidth o) (const (2 * oWidth o + oDoubleDist o)) (oDouble o)
-      -- a node neither drawn nor filled still makes its background path, which counts in the picture's bounding box (pgf's \\pgfnode)
-      shape =
-        [ DPath (Paint fillC strokeC strokeW nodeDash (oFillA o) (oDrawA o) Nothing Nothing) shapePath
-        | shapeOf /= ShCoordinate
-        ]
-          <> [ DPath (Paint Nothing (Just dc) (oDoubleDist o) ([], 0) 1 (oDrawA o) Nothing Nothing) shapePath
-             | isJust strokeC,
-               shapeOf /= ShCoordinate,
-               Just dc <- [oDouble o]
-             ]
+      shape = [d | shapeOf /= ShCoordinate, d <- nodePaths o ownM (shrink (outerSep o) placed)]
       textBL = (fst c - nbWidth nb / 2, ngBase placed)
       textM = mulM ownM (translateM textBL)
       text = [DText textM nb (if isMath then "math" else "node") (textColor o) (textOpacity o) runs | not (null runs)]
@@ -1871,6 +1859,7 @@ placeNode env st frame base spec cur piece = do
       (angle, _, _) <- labelSpec spec0
       (kvs, _) <- expandKVs (cStyles (stCtx s)) ([("draw", Nothing), ("every pin edge", Nothing)] <> oPinEdge o)
       eo <- foldM (applyKV env) (opts0 env) kvs
+      traverse_ (undrawnKey "pin edge " ["bend left", "bend right", "in", "out", "looseness"] . fst) kvs
       let from = borderAngle g angle
       line <- paintPath env eo [SMove from, SLine (add from (scaleP (oPinDist o) (dirOf angle)))]
       besides "every pin" (oPinDist o) g (s, acc <> line) spec0
@@ -1918,6 +1907,43 @@ placeNode env st frame base spec cur piece = do
       "below left" -> (-1, -1)
       "below right" -> (1, -1)
       _ -> (0, 0)
+
+{- | The background path of a node, under its transformation. A node
+neither drawn nor filled still makes it, which counts in the picture's
+bounding box (pgf's \\pgfnode). A double border is the line as wide as
+both and the gap, and the gap drawn over it in its colour.
+-}
+nodePaths :: Opts -> M -> NodeGeom -> [Drawn]
+nodePaths o m geom =
+  DPath (Paint (inkOf (oFill o)) stroke strokeW dash (oFillA o) (oDrawA o) (oCap o) (oJoin o)) path
+    : [DPath (Paint Nothing (Just gap) (oDoubleDist o) ([], 0) 1 (oDrawA o) Nothing Nothing) path | isJust stroke, Just gap <- [oDouble o]]
+  where
+    path = map (mapSeg (appM m)) (maybe id roundCorners (oRounded o) (shapeSegs geom))
+    stroke = inkOf (oDraw o)
+    dash = (maybe [] (map (fromMaybe (oWidth o))) (oDash o), oDashPhase o)
+    strokeW = maybe (oWidth o) (const (2 * oWidth o + oDoubleDist o)) (oDouble o)
+    inkOf = \case
+      CNone -> Nothing
+      CCur -> Just (oColor o)
+      CCol c -> Just c
+
+-- | The keys of the shape and the size of a node, which a matrix does not take: they are those of its cells, in @nodes=@.
+nodeSize :: [Text]
+nodeSize = ["shape", "circle", "ellipse", "diamond", "coordinate", "regular polygon", "regular polygon sides", "asymmetrical rectangle", "minimum size", "minimum width", "minimum height", "outer sep"]
+
+-- | The error of a key that would change nothing of what it is written on.
+undrawnKey :: Text -> [Text] -> Text -> Either Text ()
+undrawnKey what keys k
+  | k `elem` keys = Left ("G08812: " <> what <> "に " <> k <> " は使えません")
+  | otherwise = pure ()
+
+-- | The keys of a path that the border of a node does not take.
+pathOnly :: [Text]
+pathOnly = ["preaction", "decorate", "clip", "use as bounding box"]
+
+-- | The keys that put a node, or something beside it, in a place, which a matrix and its cells do not take.
+beside :: [Text]
+beside = ["label", "pin", "initial by arrow", "initial text", "initial distance", "initial where", "above", "below", "left", "right", "above left", "above right", "below left", "below right"]
 
 -- | The error of a transformation that is not among those that a node takes.
 labelTransform :: Text -> [Text] -> Text -> Either Text ()
@@ -2047,23 +2073,27 @@ matrixCmd env st rest0 = do
   (kvs, styles) <- expandKVs (cStyles ctx) (cKVs ctx <> [("every matrix", Nothing)] <> nsOpts spec0)
   o <- foldM (applyKV env) (opts0 env) kvs
   traverse_ (labelTransform "\\matrix " ["shift", "xshift", "yshift"] . fst) kvs
+  (own, _) <- expandKVs (cStyles ctx) (("every matrix", Nothing) : nsOpts spec0)
+  traverse_ (undrawnKey "\\matrix " (pathOnly <> beside <> nodeSize) . fst) own
   isMath <- maybe (Left "TikZ の \\matrix は matrix of nodes か matrix of math nodes で書きます") pure (oMatrixOf o)
   let frame = frameOf st (opts0 env)
       name = fromMaybe "matrix" (nodeName kvs spec0)
       rows = matrixCells (nsText spec0)
       fs = teFontSize env
-      cellBase = nodeBase env o
+      cellBase = (nodeBase env o) {oAnchor = Nothing}
   cells <-
     traverse
       ( \(i, row) ->
           traverse
             ( \(j, cell) -> do
-                let (cellOpts, content) = cellParts (T.strip cell)
-                if T.null (T.strip content) && T.null cellOpts
+                spec <- cellSpec cell
+                let content = nsText spec
+                if T.null (T.strip content) && null (nsOpts spec) && isNothing (nsName spec)
                   then pure Nothing
                   else do
-                    (ckvs, _) <- expandKVs styles ([("every node", Nothing)] <> oNodes o <> parseKVs cellOpts)
+                    (ckvs, _) <- expandKVs styles ([("every node", Nothing)] <> oNodes o <> nsOpts spec)
                     co <- foldM (applyKV env) cellBase ckvs
+                    traverse_ (undrawnKey "行列のセル" (pathOnly <> beside) . fst) ckvs
                     let text = if isMath then formulaLabel (oFontScale co) content else readLabel (oFontScale co) (T.strip content)
                         (nb, runs) = nodeText env (oAlign co) (oFontScale co) text
                         g0 = nodeGeometry fs co (oShape co) nb
@@ -2071,7 +2101,7 @@ matrixCmd env st rest0 = do
                         anchor = fromMaybe (0, ngBase g0) (anchorPoint (fs * 0.43) g0 (fromMaybe "base" (oAnchor co)))
                         g = moveGeom (placedAt (oM co) (0, snd anchor) anchor) g0
                     unless (null runs) (traverse_ (labelTransform "字のあるセル" ["shift", "xshift", "yshift", "rotate", "scale"] . fst) ckvs)
-                    pure (Just (Cell i j co nb runs g (ngBase g0) (T.strip content, text)))
+                    pure (Just (Cell i j (nodeName ckvs spec) co nb runs g (ngBase g0) (T.strip content, text)))
             )
             (zip [1 :: Int ..] row)
       )
@@ -2097,28 +2127,30 @@ matrixCmd env st rest0 = do
   let p = fromMaybe (0, 0) at
       -- the matrix's anchor (centre unless it says) at its point
       mgeom0 = NodeGeom centre ((maxX - minX) / 2) ((maxX - minX) / 2) ((maxY - minY) / 2) ((maxY - minY) / 2) ShRect 0
-      padA = fromMaybe 0 (oInnerX o)
-      anchorOff = fromMaybe centre (anchorPoint (fs * 0.43) mgeom0 {ngL = ngL mgeom0 + padA, ngR = ngR mgeom0 + padA, ngT = ngT mgeom0 + padA, ngB = ngB mgeom0 + padA} (fromMaybe "center" (oAnchor o)))
+      padX = fromMaybe 0 (oInnerX o)
+      padY = fromMaybe 0 (oInnerY o)
+      anchorOff = fromMaybe centre (anchorPoint (fs * 0.43) mgeom0 {ngL = ngL mgeom0 + padX, ngR = ngR mgeom0 + padX, ngT = ngT mgeom0 + padY, ngB = ngB mgeom0 + padY} (fromMaybe "center" (oAnchor o)))
       shift = add (sub p anchorOff) (let M _ _ _ _ e f = oM o in (e, f))
       placed =
         [ (cell, moveGeom (add shift (xs !! (clCol cell - 1), ys !! (clRow cell - 1))) (g {ngC = sub (ngC g) (0, clBase cell), ngBase = ngBase g - clBase cell}))
         | cell <- flat,
           let g = clGeom cell
         ]
-      nodes = Map.fromList ([(name <> "-" <> tshow (clRow cell) <> "-" <> tshow (clCol cell), moveGeom (ngC g) (scaleGeom (oM (clOpts cell)) g {ngC = (0, 0), ngBase = ngBase g - snd (ngC g)})) | (cell, g) <- placed] <> [(name, moveGeom shift mgeom0 {ngC = centre})])
+      nodes =
+        Map.fromList
+          ( (name, moveGeom shift mgeom0 {ngC = centre})
+              : [ (n, moveGeom (ngC g) (scaleGeom (oM (clOpts cell)) g {ngC = (0, 0), ngBase = ngBase g - snd (ngC g)}))
+                | (cell, g) <- placed,
+                  n <- (name <> "-" <> tshow (clRow cell) <> "-" <> tshow (clCol cell)) : maybeToList (clName cell)
+                ]
+          )
       drawCell (cell, g) =
         let co = clOpts cell
-            strokeC = case oDraw co of CNone -> Nothing; CCur -> Just (oColor co); CCol c -> Just c
-            fillC = case oFill co of CNone -> Nothing; CCur -> Just (oColor co); CCol c -> Just c
             start = (fst (ngC g) - nbWidth (clBox cell) / 2, ngBase g)
-         in [DPath (Paint fillC strokeC (oWidth co) ([], 0) (oFillA co) (oDrawA co) Nothing Nothing) (map (mapSeg (appM (turnOf cell g))) (shapeSegs (shrink (outerSep co) g)))]
+         in nodePaths co (turnOf cell g) (shrink (outerSep co) g)
               <> [DText (mulM (turnOf cell g) (translateM start)) (clBox cell) (if isMath then "math" else "node") (textColor co) (textOpacity co) (clRuns cell) | not (null (clRuns cell))]
-      pad = fromMaybe 0 (oInnerX o)
-      frameG = (moveGeom shift mgeom0 {ngC = centre}) {ngL = (maxX - minX) / 2 + pad, ngR = (maxX - minX) / 2 + pad, ngT = (maxY - minY) / 2 + pad, ngB = (maxY - minY) / 2 + pad}
-      frameStroke = case oDraw o of CNone -> Nothing; CCur -> Just (oColor o); CCol c -> Just c
-      frameFill = case oFill o of CNone -> Nothing; CCur -> Just (oColor o); CCol c -> Just c
-      frameDrawn = [DPath (Paint frameFill frameStroke (oWidth o) ([], 0) (oFillA o) (oDrawA o) Nothing Nothing) (shapeSegs frameG)]
-      drawn = frameDrawn <> concatMap drawCell placed
+      frameG = (moveGeom shift mgeom0 {ngC = centre}) {ngL = (maxX - minX) / 2 + padX, ngR = (maxX - minX) / 2 + padX, ngT = (maxY - minY) / 2 + padY, ngB = (maxY - minY) / 2 + padY}
+      drawn = nodePaths o idM frameG <> concatMap drawCell placed
   let noted = foldl' (\s cell -> uncurry noteUnread (clText cell) s) st flat
       st' = noted {stNodes = Map.union nodes (stNodes st), stDrawn = reverse drawn <> stDrawn st}
   if T.null (T.strip after) then pure st' else Left ("TikZ の \\matrix の後を読めません: " <> T.take 20 after)
@@ -2132,6 +2164,7 @@ matrixCmd env st rest0 = do
 data Cell = Cell
   { clRow :: !Int,
     clCol :: !Int,
+    clName :: !(Maybe Text),
     clOpts :: !Opts,
     clBox :: !NodeBox,
     clRuns :: ![(P, [LabelRun])],
@@ -2140,11 +2173,14 @@ data Cell = Cell
     clText :: !(Text, LabelText)
   }
 
--- | The options and the content of a cell.
-cellParts :: Text -> (Text, Text)
-cellParts c = case T.stripPrefix "|" c of
-  Just rest -> let (o, more) = T.breakOn "|" rest in (fst (bracket (T.strip o)), T.drop 1 more)
-  Nothing -> ("", c)
+-- | A cell: its options and its name between bars, if it has them, and its content.
+cellSpec :: Text -> Either Text NodeSpec
+cellSpec c = case T.breakOn "|" <$> T.stripPrefix "|" (T.strip c) of
+  Just (o, more) -> do
+    (spec, _) <- nodeSpec (o <> "{}")
+    traverse_ (const (Left "G08812: 行列のセルに at は使えません")) (nsAt spec)
+    pure spec {nsText = T.drop 1 more}
+  Nothing -> pure (NodeSpec [] Nothing Nothing (T.strip c) False False)
 
 -- | The rows of the cells of a matrix, those of no cell left out.
 matrixCells :: Text -> [[Text]]
