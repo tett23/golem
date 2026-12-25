@@ -230,7 +230,7 @@ def run (input : String) : List String :=
   | _ => []
 
 def finish (env : Env) (st : St) : List PageOut :=
-  match (close env (drainCarry env st)).done.reverse with
+  match (close env (drainAll env st)).done.reverse with
   | [] => [⟨1, 0, false, [], [], env.capacity, []⟩]
   | pages => pages
 

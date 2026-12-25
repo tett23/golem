@@ -370,20 +370,167 @@ def placeTurned (env : Env) (st : St) : St := placeTurnedGo env st st.deferred
 def opened (env : Env) (toPage : Bool) (st : St) : St :=
   if toPage || decide (st.columns ≤ st.column + 1) then placeTurned env (fresh env toPage st) else fresh env toPage st
 
-def nextColumn (env : Env) (st : St) : St := carryInto env (placeDeferred env (opened env false st))
-def nextPage (env : Env) (st : St) : St := carryInto env (placeDeferred env (opened env true st))
+/-- `keepBlank`: a blank line still goes before the next block when figures
+    sent on take the top of the new column (golem-layout ADR 0026). -/
+def keepBlank (st next : St) : St :=
+  { next with
+    pending := if st.blankActive ∧ next.slots.isEmpty = false then st.pending else next.pending
+    blankActive := if st.blankActive ∧ next.slots.isEmpty = false then true else next.blankActive }
+
+def nextColumn (env : Env) (st : St) : St :=
+  keepBlank st (carryInto env (placeDeferred env (opened env false st)))
+def nextPage (env : Env) (st : St) : St :=
+  keepBlank st (carryInto env (placeDeferred env (opened env true st)))
 
 def dropAtTop (st : St) : St :=
   { st with pending := 0, blankActive := false, blankSpans := 0,
             unmet := st.unmet ++ List.replicate st.blankSpans .droppedBlank }
 
-def fit (env : Env) (st : St) (amount : Int) : St :=
+/-- `reported` of `fit`, for the blank lines that are no longer to be placed. -/
+def reportBlank (st : St) : St :=
+  { st with unmet := st.unmet ++ if st.blankActive then [] else List.replicate st.blankSpans .droppedBlank }
+
+/-- What waits, and whether a blank line is to be placed: each column that a
+    blank line goes on to takes a figure that waited. -/
+def blankMeasure (st : St) : Nat := 2 * st.deferred.length + if st.blankActive then 1 else 0
+
+theorem placeDeferredGo_shorter (env : Env) (ds : List Waiting) (st : St) :
+    (placeDeferredGo env st ds).deferred.length ≤ ds.length ∧
+      ((placeDeferredGo env st ds).slots ≠ st.slots → (placeDeferredGo env st ds).deferred.length < ds.length) := by
+  induction ds generalizing st with
+  | nil => simp [placeDeferredGo]
+  | cons d ds ih =>
+    cases d with
+    | figure i e =>
+      simp only [placeDeferredGo]; split
+      · have h := (ih (putSlot st e (.figure i))).1
+        exact ⟨by simp only [List.length_cons]; omega, fun _ => by simp only [List.length_cons]; omega⟩
+      · exact ⟨Nat.le_refl _, fun h => absurd rfl h⟩
+    | turned i => simp [placeDeferredGo]
+
+theorem placeTurnedGo_shorter (env : Env) (ds : List Waiting) (st : St) :
+    (placeTurnedGo env st ds).deferred.length ≤ ds.length ∧ (placeTurnedGo env st ds).slots = st.slots := by
+  induction ds generalizing st with
+  | nil => simp [placeTurnedGo]
+  | cons d ds ih =>
+    cases d with
+    | figure i e => simp [placeTurnedGo]
+    | turned i =>
+      simp only [placeTurnedGo]
+      exact ⟨Nat.le_succ_of_le (ih _).1, (ih _).2⟩
+
+theorem opened_shorter (env : Env) (tp : Bool) (st : St) :
+    (opened env tp st).deferred.length ≤ st.deferred.length ∧ (opened env tp st).slots = [] := by
+  have f : (fresh env tp st).deferred = st.deferred := by simp only [fresh, close]; split <;> rfl
+  have g : (fresh env tp st).slots = [] := by simp only [fresh]
+  unfold opened; split
+  · unfold placeTurned
+    have t := placeTurnedGo_shorter env (fresh env tp st).deferred (fresh env tp st)
+    rw [f] at t; rw [f]
+    exact ⟨t.1, t.2.trans g⟩
+  · rw [f]; exact ⟨Nat.le_refl _, g⟩
+
+theorem carryInto_waiting (env : Env) (st : St) :
+    (carryInto env st).deferred = st.deferred ∧ (carryInto env st).slots = st.slots ∧
+      (carryInto env st).blankActive = st.blankActive := by
+  unfold carryInto; split <;> exact ⟨rfl, rfl, rfl⟩
+
+theorem placeDeferredGo_blank (env : Env) (ds : List Waiting) (st : St) :
+    (placeDeferredGo env st ds).blankActive = st.blankActive := by
+  induction ds generalizing st with
+  | nil => rfl
+  | cons d ds ih =>
+    cases d with
+    | figure i e =>
+      simp only [placeDeferredGo]; split
+      · exact ih _
+      · rfl
+    | turned i => rfl
+
+theorem opened_blank (env : Env) (tp : Bool) (st : St) : (opened env tp st).blankActive = false := by
+  have t : ∀ (ds : List Waiting) (s : St), (placeTurnedGo env s ds).blankActive = s.blankActive := by
+    intro ds; induction ds with
+    | nil => intro s; rfl
+    | cons d ds ih =>
+      intro s
+      cases d with
+      | figure i e => rfl
+      | turned i => simp only [placeTurnedGo]; rw [ih]
+  have f : (fresh env tp st).blankActive = false := by simp only [fresh]
+  unfold opened; split
+  · unfold placeTurned; rw [t]; exact f
+  · exact f
+
+theorem nextColumn_blankMeasure (env : Env) (st : St) (h : st.blankActive = true) :
+    blankMeasure (nextColumn env st) < blankMeasure st := by
+  have o := opened_shorter env false st
+  have p := placeDeferredGo_shorter env (opened env false st).deferred (opened env false st)
+  have c := carryInto_waiting env (placeDeferredGo env (opened env false st) (opened env false st).deferred)
+  have b := (c.2.2.trans (placeDeferredGo_blank env _ _)).trans (opened_blank env false st)
+  unfold nextColumn placeDeferred
+  generalize carryInto env (placeDeferredGo env (opened env false st) (opened env false st).deferred) = C at *
+  rw [← c.1, ← c.2.1, o.2] at p
+  have hs : blankMeasure st = 2 * st.deferred.length + 1 := by simp [blankMeasure, h]
+  rw [hs]
+  simp only [blankMeasure, keepBlank, h, b, true_and]
+  cases e : C.slots with
+  | nil => simp [List.isEmpty]; omega
+  | cons x xs =>
+    have := p.2 (by rw [e]; intro z; cases z)
+    simp [List.isEmpty]; omega
+
+set_option linter.unusedVariables false in
+/-- The next columns while a blank line is to be placed and the column has
+    less room than `need` asks for: the loops of `fit` and of `blankFits`. -/
+def blankOn (env : Env) (need : St → Int) (st : St) : St :=
+  if h : st.blankActive = true ∧ empty st = false ∧ room env st < need st then blankOn env need (nextColumn env st) else st
+termination_by blankMeasure st
+decreasing_by exact nextColumn_blankMeasure env st h.1
+
+theorem blankOn_eq (env : Env) (need : St → Int) (st : St) :
+    blankOn env need st = if st.blankActive = true ∧ empty st = false ∧ room env st < need st then
+      blankOn env need (nextColumn env st) else st := by
+  rw [blankOn]; split <;> rfl
+
+theorem blankOn_stay (env : Env) (need : St → Int) (st : St) (h : empty st = false → need st ≤ room env st) :
+    blankOn env need st = st := by
+  rw [blankOn_eq]; split
+  · rename_i c; have := h c.2.1; omega
+  · rfl
+
+set_option linter.unusedVariables false in
+/-- What holds of a state and passes to its next column holds where the blank line stops. -/
+theorem blankOn_ind {P : St → Prop} (env : Env) (need : St → Int)
+    (next : ∀ s, P s → empty s = false → P (nextColumn env s)) (st : St) (h : P st) : P (blankOn env need st) := by
+  rw [blankOn_eq]
+  split
+  · rename_i c
+    have dec := nextColumn_blankMeasure env st c.1
+    exact blankOn_ind env need next (nextColumn env st) (next st h c.2.1)
+  · exact h
+termination_by blankMeasure st
+
+/-- The blank line stays in the column, or goes on by at least one. -/
+theorem blankOn_cases {P : St → Prop} (env : Env) (need : St → Int) (st : St)
+    (first : empty st = false → P (nextColumn env st))
+    (next : ∀ s, P s → empty s = false → P (nextColumn env s)) :
+    blankOn env need st = st ∨ P (blankOn env need st) := by
+  rw [blankOn_eq]
+  split
+  · rename_i c; exact Or.inr (blankOn_ind env need next _ (first c.2.1))
+  · exact Or.inl rfl
+
+/-- `fit` in the column where a blank line is placed, or without one. -/
+def fitHere (env : Env) (st : St) (amount : Int) : St :=
   if empty st ∧ amount ≤ room env st then dropAtTop st
   else if empty st ∧ st.adjust < 0 then dropAtTop (nextColumn env st)
   else if amount + st.pending ≤ room env st then
-    { st with used := st.used + st.pending, pending := 0, blankActive := false, blankSpans := 0 }
+    { reportBlank st with used := st.used + st.pending, pending := 0, blankActive := false, blankSpans := 0 }
   else if empty st then dropAtTop st
   else dropAtTop (nextColumn env st)
+
+def fit (env : Env) (st : St) (amount : Int) : St :=
+  fitHere env (blankOn env (fun s => amount + s.pending) st) amount
 
 def noteLines (l : Line) : Nat := l.notes.foldr (fun n a => n.lines + a) 0
 
@@ -1060,11 +1207,75 @@ def ruledAfter (env : Env) (r : Ruled) (lastLine : Line) (later : List Flow) (si
 
 def joinedRank (r : Ruled) : Nat := if r.joined then 1 else 0
 
-theorem I4_fit_moved (env : Env) (st : St) (a : Int)
-    (h : ¬((fit env st a).page = st.page ∧ (fit env st a).column = st.column)) :
-    rank (fit env st a) < rank st := by
+theorem fit_eq_here (env : Env) (st : St) (a : Int) (h : empty st = false → a + st.pending ≤ room env st) :
+    fit env st a = fitHere env st a := by
+  unfold fit; rw [blankOn_stay env _ st h]
+
+/-- No space is pending in a new column that nothing waiting takes. -/
+theorem nextColumn_pending (env : Env) (st : St) (h : empty (nextColumn env st) = true) :
+    (nextColumn env st).pending = 0 := by
+  have t : ∀ (ds : List Waiting) (s : St), (placeTurnedGo env s ds).pending = s.pending := by
+    intro ds; induction ds with
+    | nil => intro s; rfl
+    | cons d ds ih =>
+      intro s
+      cases d with
+      | figure i e => rfl
+      | turned i => simp only [placeTurnedGo]; rw [ih]
+  have g : ∀ (ds : List Waiting) (s : St), (placeDeferredGo env s ds).pending = s.pending := by
+    intro ds; induction ds with
+    | nil => intro s; rfl
+    | cons d ds ih =>
+      intro s
+      cases d with
+      | figure i e => simp only [placeDeferredGo]; split <;> (try rw [ih]) <;> rfl
+      | turned i => rfl
+  have f : (fresh env false st).pending = 0 := by simp only [fresh]
+  have o : (opened env false st).pending = 0 := by
+    unfold opened; split
+    · unfold placeTurned; rw [t]; exact f
+    · exact f
+  have c : ∀ s : St, (carryInto env s).pending = s.pending := by
+    intro s; unfold carryInto; split <;> rfl
+  unfold nextColumn at h ⊢
+  have z : (carryInto env (placeDeferred env (opened env false st))).pending = 0 := by
+    rw [c, placeDeferred, g, o]
+  generalize carryInto env (placeDeferred env (opened env false st)) = C at *
+  have e : C.slots.isEmpty = true := by
+    simp only [empty, keepBlank, Bool.and_eq_true] at h; exact h.1.1
+  simp only [keepBlank, e, z]; split <;> simp_all
+
+theorem fitHere_rank (env : Env) (st : St) (a : Int) (h : empty st = true → st.pending = 0) :
+    rank (fitHere env st a) ≤ rank st := by
   have d : ∀ s : St, rank (dropAtTop s) = rank s := fun s => rfl
-  unfold fit at h ⊢
+  unfold fitHere
+  by_cases c1 : empty st = true ∧ a ≤ room env st
+  · rw [if_pos c1, d]; exact Nat.le_refl _
+  rw [if_neg c1]
+  by_cases c2 : empty st = true ∧ st.adjust < 0
+  · rw [if_pos c2, d]; exact Nat.le_of_lt (I4_nextColumn_rank env st (Or.inr c2.2))
+  rw [if_neg c2]
+  by_cases c3 : a + st.pending ≤ room env st
+  · rw [if_pos c3]
+    have ne : empty st = false := by
+      cases e : empty st with
+      | false => rfl
+      | true => have := h e; exact absurd ⟨e, by omega⟩ c1
+    simp only [rank, ne]
+    show _ + _ + (if _ then 0 else 1) ≤ _
+    split
+    · exact Nat.add_le_add_left (by decide) _
+    · exact Nat.le_refl _
+  rw [if_neg c3]
+  by_cases c4 : empty st = true
+  · rw [if_pos c4, d]; exact Nat.le_refl _
+  rw [if_neg c4, d]; exact Nat.le_of_lt (I4_nextColumn_rank env st (Or.inl (by simpa using c4)))
+
+theorem I4_fitHere_moved (env : Env) (st : St) (a : Int)
+    (h : ¬((fitHere env st a).page = st.page ∧ (fitHere env st a).column = st.column)) :
+    rank (fitHere env st a) < rank st := by
+  have d : ∀ s : St, rank (dropAtTop s) = rank s := fun s => rfl
+  unfold fitHere at h ⊢
   by_cases c1 : empty st = true ∧ a ≤ room env st
   · rw [if_pos c1] at h; exact absurd ⟨rfl, rfl⟩ h
   rw [if_neg c1] at h ⊢
@@ -1077,6 +1288,18 @@ theorem I4_fit_moved (env : Env) (st : St) (a : Int)
   by_cases c4 : empty st = true
   · rw [if_pos c4] at h; exact absurd ⟨rfl, rfl⟩ h
   rw [if_neg c4]; rw [d]; exact I4_nextColumn_rank env st (Or.inl (by simpa using c4))
+
+theorem I4_fit_moved (env : Env) (st : St) (a : Int)
+    (h : ¬((fit env st a).page = st.page ∧ (fit env st a).column = st.column)) :
+    rank (fit env st a) < rank st := by
+  have m := blankOn_cases (P := fun s => rank s < rank st ∧ (empty s = true → s.pending = 0)) env
+    (fun s => a + s.pending) st
+    (fun e => ⟨I4_nextColumn_rank env st (Or.inl e), nextColumn_pending env st⟩)
+    (fun s p e => ⟨Nat.lt_trans (I4_nextColumn_rank env s (Or.inl e)) p.1, nextColumn_pending env s⟩)
+  unfold fit at h ⊢
+  rcases m with e | p
+  · rw [e] at h ⊢; exact I4_fitHere_moved env st a h
+  · exact Nat.lt_of_le_of_lt (fitHere_rank env _ a p.2) p.1
 
 /-- The extra length before a ruled block (`beforeExtra`). -/
 def ruledBeforeExtra (env : Env) (st : St) (r : Ruled) (first : Line) : Int :=
@@ -1555,6 +1778,13 @@ theorem fresh_inPage (env : Env) (st : St) (h : ¬st.columns ≤ st.column + 1) 
     (fresh env false st).column = st.column + 1 := by
   simp [fresh, h]
 
+theorem keepBlank_page (st n : St) : (keepBlank st n).page = n.page := rfl
+theorem keepBlank_column (st n : St) : (keepBlank st n).column = n.column := rfl
+theorem keepBlank_done (st n : St) : (keepBlank st n).done = n.done := rfl
+theorem keepBlank_deferred (st n : St) : (keepBlank st n).deferred = n.deferred := rfl
+theorem keepBlank_waiting (st n : St) : waiting (keepBlank st n) = waiting n := rfl
+theorem keepBlank_columnsLeft (st n : St) : columnsLeft (keepBlank st n) = columnsLeft n := rfl
+
 /-- `I4_drain_rank` with what it needs of `drainOk` only. -/
 theorem drain_rank_core (env : Env) (st : St)
     (h : ((st.carry.isEmpty && st.deferred.isEmpty) = false ∨ ¬st.columns ≤ st.column + 1) ∧ figureOk env st = true ∧
@@ -1567,7 +1797,7 @@ theorem drain_rank_core (env : Env) (st : St)
     have h1 : (st.carry.isEmpty && st.deferred.isEmpty) = false := h.1.resolve_right (fun n => n pe)
     have op : opened env false st = placeTurned env (fresh env false st) := by simp [opened, pe]
     unfold nextColumn placeDeferred
-    rw [op]
+    rw [keepBlank_waiting, op]
     unfold placeTurned
     obtain ⟨u0, a0, n0, _⟩ := fresh_pageEnd env st pe
     obtain ⟨_, _, _, _, f5, f6, _⟩ := fresh_fields env false st
@@ -1614,7 +1844,7 @@ theorem drain_rank_core (env : Env) (st : St)
   · have op : opened env false st = fresh env false st := by simp [opened, pe]
     have cl : columnsLeft (nextColumn env st) < columnsLeft st := by
       unfold nextColumn placeDeferred
-      rw [op]
+      rw [keepBlank_columnsLeft, op]
       have fc := fresh_inPage env st pe
       obtain ⟨_, _, _, _, _, _, f7⟩ := fresh_fields env false st
       obtain ⟨_, p2, p3, _⟩ := placeDeferredGo_fields env (fresh env false st) (fresh env false st).deferred
@@ -1622,6 +1852,8 @@ theorem drain_rank_core (env : Env) (st : St)
       simp only [columnsLeft, c2, c3, p2, p3, fc, f7]
       omega
     unfold nextColumn at cl ⊢
+    rw [keepBlank_columnsLeft] at cl ⊢
+    rw [keepBlank_waiting]
     by_cases w : waiting (carryInto env (placeDeferred env (opened env false st))) < waiting st
     · exact Prod.Lex.left _ _ w
     · have : waiting (carryInto env (placeDeferred env (opened env false st))) = waiting st := by omega
@@ -4160,7 +4392,9 @@ theorem tableAt_fields (env : Env) (b : Int) (ls : List Line) (s : St) (h : tabl
     (tableAt env b ls s).column = s.column ∧ (tableAt env b ls s).columns = s.columns ∧
     (tableAt env b ls s).page = s.page := by
   unfold tableFits at h
-  unfold tableAt fit
+  unfold tableAt
+  rw [fit_eq_here env s _ (fun e => by simp only [e, decide_eq_true_eq] at h ⊢; simp at h ⊢; omega)]
+  unfold fitHere
   cases e : empty s
   · simp only [e, if_false, decide_eq_true_eq, false_and] at h ⊢
     rw [if_pos (by omega)]
@@ -4319,6 +4553,7 @@ theorem nextColumn_moves (env : Env) (st : St) :
     exact ⟨by rw [c1, p1], by simp only [columnsLeft, c2, c3, p2, p3]⟩
   unfold nextColumn placeDeferred
   obtain ⟨k1, k2⟩ := keep (opened env false st)
+  simp only [keepBlank_columnsLeft, keepBlank_page]
   rw [k1, k2]
   by_cases pe : st.columns ≤ st.column + 1
   · left
@@ -4556,7 +4791,8 @@ def placeFlow (inner : Inner) (env : Env) (st : St) : Flow → Except Failure St
     if env.capacity < e then .error (.figureTooTall i)
     else if st.deferred ≠ [] then .ok { st with deferred := st.deferred ++ [.figure i e] }
     else if room env st < e + st.pending ∧ empty st = false then
-      .ok { st with deferred := st.deferred ++ [.figure i e], pending := 0, blankActive := false }
+      -- `withoutSpace`: a blank line is left to the next block that does not wait
+      .ok { st with deferred := st.deferred ++ [.figure i e], pending := if st.blankActive then st.pending else 0 }
     else .ok (putSlot (fit env st e) e (.figure i))
   | .brk k => .ok (breakAt env k st)
   | .needLines n =>
@@ -4596,14 +4832,23 @@ def occupies : Flow → Bool
   | .boxed _ _ _ _ => true
   | _ => false
 
-/-- The state a flow starts from in `placeNext`: the next column when a
-    blank before it leaves too little room, and without a rule waiting to
+/-- `mayWait`: a figure that waits when it does not fit, without a new
+    column before it (golem-layout ADR 0026). -/
+def mayWait : Flow → Bool
+  | .figure _ _ => true
+  | _ => false
+
+/-- `boundaryNeed` of `blankFits`: the blank line and the first of the flows, at most a column. -/
+def boundaryNeed (env : Env) (flows : List Flow) (st : St) : Int :=
+  min env.capacity (st.pending + env.firstNeed (decide (0 < st.notesUsed)) 1 flows)
+
+/-- The state a flow starts from in `placeNext`: the next columns until a
+    blank before it leaves enough room (`blankFits`), and without a rule waiting to
     be shared unless the flow is a ruled block or a master, which
     `placeNext` of Physical.hs places on the state as it is. -/
 def beforeOf (env : Env) (st : St) (flow : Flow) (rest : List Flow) : St :=
-  let boundaryNeed := min env.capacity (st.pending + env.firstNeed (decide (0 < st.notesUsed)) 1 (flow :: rest))
   let afterBlank :=
-    if st.blankActive ∧ occupies flow ∧ empty st = false ∧ room env st < boundaryNeed then nextColumn env st else st
+    if occupies flow ∧ mayWait flow = false then blankOn env (boundaryNeed env (flow :: rest)) st else st
   match flow with
   | .ruled _ | .master _ => afterBlank
   | _ => { afterBlank with join := none }
@@ -4660,6 +4905,15 @@ def checkNotes (env : Env) (flows : List Flow) : Option Failure :=
   | n :: _ => if env.capacity < env.separator + env.pagePitch then some (.footnoteTooTall n.id) else none
   | [] => none
 
+/-- `drainAll`: the end of the flows. Only figures can follow the blank
+    lines left, so the blank lines are dropped in the next column. -/
+def drainAll (env : Env) (st : St) : St :=
+  let cleared := { st with pending := 0, blankActive := false, blankSpans := 0 }
+  let dropped := fun (s : St) => { s with unmet := s.unmet ++ List.replicate st.blankSpans .droppedBlank }
+  if st.blankSpans = 0 then drainCarry env st
+  else if st.deferred.isEmpty then drainCarry env (dropped cleared)
+  else drainCarry env (dropped (nextColumn env cleared))
+
 /-- `paginatePhysical` of Physical.hs. -/
 def paginate (env : Env) (flows : List Flow) : Except Failure (List PageOut) :=
   match checkNotes env flows with
@@ -4668,8 +4922,8 @@ def paginate (env : Env) (flows : List Flow) : Except Failure (List PageOut) :=
     match placeAll (level (flowsDepth flows)) env (initial env) flows with
     | .error e => .error e
     | .ok final =>
-      if (drainCarry env final).deferred.isEmpty ∧ (drainCarry env final).carry.isEmpty then
-        match (close env (drainCarry env final)).done.reverse with
+      if (drainAll env final).deferred.isEmpty ∧ (drainAll env final).carry.isEmpty then
+        match (close env (drainAll env final)).done.reverse with
         | [] => .ok [⟨1, 0, false, [], [], env.capacity, []⟩]
         | pages => .ok pages
       else .error (.noProgress 0)
@@ -4921,19 +5175,31 @@ theorem step_carryInto (env : Env) (st : St) : Step st (carryInto env st) [] [] 
   · exact Step.refl st
   · exact ⟨by simp [text], by simp [figs]⟩
 
+theorem step_keepBlank (st next : St) : Step next (keepBlank st next) [] [] := Step.same rfl rfl rfl
+
 theorem step_nextColumn (env : Env) (st : St) : Step st (nextColumn env st) [] [] := by
-  have := ((step_opened env false st).trans (step_placeDeferred env _)).trans (step_carryInto env _)
+  have := (((step_opened env false st).trans (step_placeDeferred env _)).trans (step_carryInto env _)).trans (step_keepBlank st _)
   simpa using this
 
 theorem step_nextPage (env : Env) (st : St) : Step st (nextPage env st) [] [] := by
-  have := ((step_opened env true st).trans (step_placeDeferred env _)).trans (step_carryInto env _)
+  have := (((step_opened env true st).trans (step_placeDeferred env _)).trans (step_carryInto env _)).trans (step_keepBlank st _)
   simpa using this
 
 
 theorem step_dropAtTop (st : St) : Step st (dropAtTop st) [] [] := Step.same rfl rfl rfl
 
+theorem step_blankOn (env : Env) (need : St → Int) (st : St) : Step st (blankOn env need st) [] [] :=
+  blankOn_ind (P := fun s => Step st s [] []) env need
+    (fun s h _ => by simpa using h.trans (step_nextColumn env s)) st (Step.refl st)
+
 theorem step_fit (env : Env) (st : St) (a : Int) : Step st (fit env st a) [] [] := by
   unfold fit
+  have b := step_blankOn env (fun s => a + s.pending) st
+  generalize blankOn env (fun s => a + s.pending) st = B at *
+  suffices h : Step B (fitHere env B a) [] [] by simpa using b.trans h
+  clear b
+  generalize B = st
+  unfold fitHere
   repeat' split
   all_goals first
     | exact step_dropAtTop st
@@ -4946,7 +5212,7 @@ theorem nextColumn_deferred (env : Env) (st : St) (h : st.deferred = []) : (next
   generalize opened env false st = O at *
   obtain ⟨_, _, _, d⟩ := pdg_step env O O.deferred
   obtain ⟨_, _, _, _, _, _, _, c8, _⟩ := carryInto_fields env (placeDeferredGo env O O.deferred)
-  rw [c8]
+  rw [keepBlank_deferred, c8]
   cases e : (placeDeferredGo env O O.deferred).deferred with
   | nil => rfl
   | cons x _ =>
@@ -4955,6 +5221,10 @@ theorem nextColumn_deferred (env : Env) (st : St) (h : st.deferred = []) : (next
 
 theorem fit_deferred (env : Env) (st : St) (a : Int) (h : st.deferred = []) : (fit env st a).deferred = [] := by
   unfold fit
+  have h := blankOn_ind (P := fun s => s.deferred = []) env (fun s => a + s.pending)
+    (fun s h _ => nextColumn_deferred env s h) st h
+  generalize blankOn env (fun s => a + s.pending) st = st at *
+  unfold fitHere
   repeat' split
   all_goals first
     | exact h
@@ -6713,14 +6983,33 @@ theorem carryInto_setW (env : Env) (st : St) (w : List Wait) : carryInto env (se
 theorem placeDeferred_setW (env : Env) (st : St) (w : List Wait) : placeDeferred env (setW st w) = setW (placeDeferred env st) w := by
   unfold placeDeferred; rw [setW_deferred, placeDeferredGo_setW]
 
+theorem keepBlank_setW (st n : St) (w : List Wait) : keepBlank (setW st w) (setW n w) = setW (keepBlank st n) w := rfl
+
 theorem nextColumn_setW (env : Env) (st : St) (w : List Wait) : nextColumn env (setW st w) = setW (nextColumn env st) w := by
-  unfold nextColumn; rw [opened_setW, placeDeferred_setW, carryInto_setW]
+  unfold nextColumn; rw [opened_setW, placeDeferred_setW, carryInto_setW, keepBlank_setW]
 
 theorem dropAtTop_setW (st : St) (w : List Wait) : dropAtTop (setW st w) = setW (dropAtTop st) w := rfl
 
+theorem reportBlank_setW (st : St) (w : List Wait) : reportBlank (setW st w) = setW (reportBlank st) w := rfl
+
+set_option linter.unusedVariables false in
+theorem blankOn_setW (env : Env) (need : St → Int) (w : List Wait) (hn : ∀ s, need (setW s w) = need s) (st : St) :
+    blankOn env need (setW st w) = setW (blankOn env need st) w := by
+  rw [blankOn_eq env need (setW st w), blankOn_eq env need st]
+  simp only [setW_blankActive, empty_setW, room_setW, hn, nextColumn_setW]
+  split
+  · rename_i c
+    have dec := nextColumn_blankMeasure env st c.1
+    exact blankOn_setW env need w hn (nextColumn env st)
+  · rfl
+termination_by blankMeasure st
+
 theorem fit_setW (env : Env) (st : St) (a : Int) (w : List Wait) : fit env (setW st w) a = setW (fit env st a) w := by
   unfold fit
-  simp only [empty_setW, room_setW, setW_adjust, setW_pending, nextColumn_setW, dropAtTop_setW, setW_ite]
+  rw [blankOn_setW env (fun s => a + s.pending) w (fun s => rfl)]
+  generalize blankOn env (fun s => a + s.pending) st = st
+  unfold fitHere
+  simp only [reportBlank_setW, empty_setW, room_setW, setW_adjust, setW_pending, nextColumn_setW, dropAtTop_setW, setW_ite]
   rfl
 
 theorem addUnmet_setW (u : Unmet) (st : St) (w : List Wait) : addUnmet u (setW st w) = setW (addUnmet u st) w := rfl
@@ -6958,10 +7247,17 @@ theorem adv_carryInto (env : Env) (st : St) : Adv st (carryInto env st) := by
   · exact Adv.same rfl rfl rfl
 
 theorem adv_nextColumn (env : Env) (st : St) : Adv st (nextColumn env st) :=
-  ((adv_opened env false st).trans (adv_placeDeferredGo env _ _)).trans (adv_carryInto env _)
+  (((adv_opened env false st).trans (adv_placeDeferredGo env _ _)).trans (adv_carryInto env _)).trans
+    (Adv.same rfl rfl rfl : Adv _ (keepBlank st _))
+
+theorem adv_blankOn (env : Env) (need : St → Int) (st : St) : Adv st (blankOn env need st) :=
+  blankOn_ind (P := fun s => Adv st s) env need (fun s h _ => h.trans (adv_nextColumn env s)) st (Adv.refl st)
 
 theorem adv_fit (env : Env) (st : St) (a : Int) : Adv st (fit env st a) := by
   unfold fit
+  refine (adv_blankOn env (fun s => a + s.pending) st).trans ?_
+  generalize blankOn env (fun s => a + s.pending) st = st
+  unfold fitHere
   repeat' split
   all_goals first
     | exact Adv.same rfl rfl rfl
@@ -7769,7 +8065,8 @@ theorem fresh_lt (env : Env) (tp : Bool) (st : St) : PLt (pos st) (pos (fresh en
   rw [fresh_pos]; simp only [pos, PLt]; split <;> simp
 
 theorem nextColumn_lt (env : Env) (st : St) : PLt (pos st) (pos (nextColumn env st)) := by
-  have a : Adv (opened env false st) (nextColumn env st) := (adv_placeDeferredGo env _ _).trans (adv_carryInto env _)
+  have a : Adv (opened env false st) (nextColumn env st) :=
+    ((adv_placeDeferredGo env _ _).trans (adv_carryInto env _)).trans (Adv.same rfl rfl rfl : Adv _ (keepBlank st _))
   have b : PLt (pos st) (pos (opened env false st)) := by
     unfold opened placeTurned
     split
@@ -7809,7 +8106,7 @@ theorem nextColumn_done (env : Env) (st : St) :
     ∀ o ∈ (nextColumn env st).done, o ∈ st.done ∨ (opos o = pos st ∧ o.slots = st.slots) ∨ PLt (pos st) (opos o) := by
   intro o ho
   have a : (nextColumn env st).done = (opened env false st).done := by
-    unfold nextColumn placeDeferred; rw [carryInto_done, placeDeferredGo_done]
+    unfold nextColumn placeDeferred; rw [keepBlank_done, carryInto_done, placeDeferredGo_done]
   rw [a] at ho
   unfold opened placeTurned at ho
   split at ho
@@ -7880,7 +8177,8 @@ theorem fit_same_column (env : Env) (st : St) (a : Int)
     (h2 : empty st = true → st.adjust < 0 → a ≤ room env st)
     (h5 : empty st = false → a + st.pending ≤ room env st) :
     (fit env st a).page = st.page ∧ (fit env st a).column = st.column := by
-  unfold fit
+  rw [fit_eq_here env st a h5]
+  unfold fitHere
   by_cases c1 : empty st = true ∧ a ≤ room env st
   · rw [if_pos c1]; exact ⟨rfl, rfl⟩
   rw [if_neg c1]
@@ -8058,11 +8356,10 @@ theorem adv_placeWithNext (inner : Inner) (env : Env) (k : Keep) (start : Bool) 
 theorem adv_beforeOf (env : Env) (st : St) (flow : Flow) (rest : List Flow) : Adv st (beforeOf env st flow rest) := by
   unfold beforeOf
   dsimp only
-  have a : Adv st (if st.blankActive = true ∧ occupies flow = true ∧ empty st = false ∧
-      room env st < min env.capacity (st.pending + env.firstNeed (decide (0 < st.notesUsed)) 1 (flow :: rest))
-      then nextColumn env st else st) := by
+  have a : Adv st (if occupies flow = true ∧ mayWait flow = false then
+      blankOn env (boundaryNeed env (flow :: rest)) st else st) := by
     split
-    · exact adv_nextColumn env st
+    · exact adv_blankOn env _ st
     · exact Adv.refl st
   split
   · exact a
@@ -9457,13 +9754,33 @@ theorem step_placeFlow (inner : Inner) (hi : InnerOk inner) (env : Env) (st : St
             (step_putFigureSlot _ e i (fit_deferred env st e d0))
 
 
+theorem step_drainAll (env : Env) (st : St) : Step st (drainAll env st) [] [] := by
+  have pre : ∀ {a b c : St}, b.done = a.done → b.slots = a.slots → b.deferred = a.deferred →
+      Step b c [] [] → Step a c [] [] := by
+    intro a b c h1 h2 h3 h
+    simpa using (Step.same h1 h2 h3 : Step a b [] []).trans h
+  unfold drainAll
+  dsimp only
+  split
+  · exact step_drainCarry env st
+  · split
+    · refine pre ?_ ?_ ?_ (step_drainCarry env _) <;> rfl
+    · have a := step_nextColumn env { st with pending := 0, blankActive := false, blankSpans := 0 }
+      have b : Step st (nextColumn env { st with pending := 0, blankActive := false, blankSpans := 0 }) [] [] :=
+        pre rfl rfl rfl a
+      have c : Step (nextColumn env { st with pending := 0, blankActive := false, blankSpans := 0 })
+          (drainCarry env { nextColumn env { st with pending := 0, blankActive := false, blankSpans := 0 } with
+            unmet := (nextColumn env { st with pending := 0, blankActive := false, blankSpans := 0 }).unmet ++
+              List.replicate st.blankSpans .droppedBlank }) [] [] :=
+        pre rfl rfl rfl (step_drainCarry env _)
+      simpa using b.trans c
+
 theorem step_beforeOf (env : Env) (st : St) (flow : Flow) (rest : List Flow) :
     Step st (beforeOf env st flow rest) [] [] := by
-  have a : Step st (if st.blankActive ∧ occupies flow ∧ empty st = false ∧
-      room env st < min env.capacity (st.pending + env.firstNeed (decide (0 < st.notesUsed)) 1 (flow :: rest))
-      then nextColumn env st else st) [] [] := by
+  have a : Step st (if occupies flow ∧ mayWait flow = false then
+      blankOn env (boundaryNeed env (flow :: rest)) st else st) [] [] := by
     split
-    · exact step_nextColumn env st
+    · exact step_blankOn env _ st
     · exact Step.refl st
   unfold beforeOf
   dsimp only
@@ -9597,12 +9914,12 @@ theorem paginate_step (env : Env) (flows : List Flow) (pages : List PageOut)
     · rename_i final e
       split at h
       · rename_i clean
-        have a := (step_placeAll _ (level_ok _) env _ flows final e).trans (step_drainCarry env final)
-        have d : (drainCarry env final).deferred = [] := by
-          cases c : (drainCarry env final).deferred with
+        have a := (step_placeAll _ (level_ok _) env _ flows final e).trans (step_drainAll env final)
+        have d : (drainAll env final).deferred = [] := by
+          cases c : (drainAll env final).deferred with
           | nil => rfl
           | cons _ _ => have c1 := clean.1; rw [c] at c1; cases c1
-        have c := close_pages env (drainCarry env final)
+        have c := close_pages env (drainAll env final)
         have t : text (initial env) = [] := rfl
         have f0 : figs (initial env) = [] := rfl
         obtain ⟨a1, a2⟩ := a
@@ -9869,6 +10186,7 @@ theorem nextColumn_elsewhere (env : Env) (st : St) :
     exact ⟨by rw [c1, p1], by rw [c2, p2]⟩
   unfold nextColumn placeDeferred
   obtain ⟨k1, k2⟩ := keep (opened env false st)
+  simp only [keepBlank_page, keepBlank_column]
   rw [k1, k2]
   by_cases pe : st.columns ≤ st.column + 1
   · left
@@ -9881,12 +10199,33 @@ theorem nextColumn_elsewhere (env : Env) (st : St) :
     have op : opened env false st = fresh env false st := by simp [opened, pe]
     rw [op, fresh_inPage env st pe]; omega
 
+/-- `fit` that keeps the column takes the blank line no further. -/
+theorem fit_stays (env : Env) (st : St) (a : Int)
+    (h : (fit env st a).page = st.page ∧ (fit env st a).column = st.column) : fit env st a = fitHere env st a := by
+  rcases blankOn_cases (P := fun s => PLt (pos st) (pos s)) env (fun s => a + s.pending) st
+    (fun _ => nextColumn_lt env st) (fun s l _ => l.le_trans (adv_nextColumn env s).1) with e | l
+  · unfold fit; rw [e]
+  · exfalso
+    have b : PLe (pos (blankOn env (fun s => a + s.pending) st)) (pos (fit env st a)) := by
+      unfold fit
+      generalize blankOn env (fun s => a + s.pending) st = B
+      unfold fitHere
+      repeat' split
+      all_goals first
+        | exact PLe.refl _
+        | exact (adv_nextColumn env B).1
+    have c := l.le_trans b
+    simp only [PLt, pos, h.1, h.2] at c
+    omega
+
 /-- `fit` keeps the column only where the amount fits its room, or where
     the column is empty and its room shorter than the amount. -/
 theorem fit_here_room (env : Env) (st : St) (a : Int)
     (h : (fit env st a).page = st.page ∧ (fit env st a).column = st.column) :
     a ≤ room env (fit env st a) ∨ (empty st = true ∧ room env st < a) := by
-  unfold fit at h ⊢
+  have here := fit_stays env st a h
+  rw [here] at h ⊢
+  unfold fitHere at h ⊢
   by_cases c1 : empty st = true ∧ a ≤ room env st
   · rw [if_pos c1]; left; simp only [dropAtTop, room, limit] at c1 ⊢; omega
   · rw [if_neg c1] at h ⊢
@@ -9894,7 +10233,7 @@ theorem fit_here_room (env : Env) (st : St) (a : Int)
     · right; exact ⟨c2.1, Int.not_le.mp (fun x => c1 ⟨c2.1, x⟩)⟩
     · rw [if_neg c2] at h ⊢
       by_cases c3 : a + st.pending ≤ room env st
-      · rw [if_pos c3]; left; simp only [room, limit] at c3 ⊢; omega
+      · rw [if_pos c3]; left; simp only [room, limit, reportBlank] at c3 ⊢; omega
       · rw [if_neg c3] at h ⊢
         by_cases c4 : empty st = true
         · right; exact ⟨c4, Int.not_le.mp (fun x => c1 ⟨c4, x⟩)⟩
@@ -9908,7 +10247,9 @@ theorem fit_here_room (env : Env) (st : St) (a : Int)
 theorem fit_here_notes (env : Env) (st : St) (a : Int)
     (h : (fit env st a).page = st.page ∧ (fit env st a).column = st.column) :
     (fit env st a).notesUsed = st.notesUsed := by
-  unfold fit at h ⊢
+  have here := fit_stays env st a h
+  rw [here] at h ⊢
+  unfold fitHere at h ⊢
   by_cases c1 : empty st = true ∧ a ≤ room env st
   · rw [if_pos c1]; rfl
   · rw [if_neg c1] at h ⊢
@@ -9920,7 +10261,7 @@ theorem fit_here_notes (env : Env) (st : St) (a : Int)
       · exact e h.2
     · rw [if_neg c2] at h ⊢
       by_cases c3 : a + st.pending ≤ room env st
-      · rw [if_pos c3]
+      · rw [if_pos c3]; rfl
       · rw [if_neg c3] at h ⊢
         by_cases c4 : empty st = true
         · rw [if_pos c4]; rfl
@@ -10309,7 +10650,9 @@ theorem ruleGapExtra_nonneg (gap : Int) (side : RuleSide) (overhang : Int) : 0 �
 theorem fit_here_used (env : Env) (st : St) (a : Int)
     (h : (fit env st a).page = st.page ∧ (fit env st a).column = st.column) (hp : st.pending = 0) :
     (fit env st a).used = st.used := by
-  unfold fit at h ⊢
+  have here := fit_stays env st a h
+  rw [here] at h ⊢
+  unfold fitHere at h ⊢
   by_cases c1 : empty st = true ∧ a ≤ room env st
   · rw [if_pos c1]; rfl
   · rw [if_neg c1] at h ⊢
@@ -11016,7 +11359,7 @@ def trialWrapRestLine (env : Env) (region : Region) (limit : Option Nat) (k : Ke
     the next column is not that of the exclusion. -/
 theorem trialWrapRest_putLine (env : Env) (hp : 0 < env.pagePitch) (region : Region) (limit : Option Nat) (k : Keep)
     (start : Bool) (st : St) (rows : List Line) (fid : Nat)
-    (hne : 0 < wrapEnd region st → empty st = false) (hnext : wrapEnd region (nextColumn env st) = 0) :
+    (hne : 0 < wrapEnd region st → empty st = false) (hnext : ∀ s, PLt (pos st) (pos s) → wrapEnd region s = 0) :
     trialWrapRest env region limit k start st rows fid = trialWrapRestLine env region limit k start st rows fid := by
   have main : ∀ n, (0 < wrapEnd region st → n ≤ fittingHere env region st rows) →
       putHereLines env region (fit env st (sumPitch env (rows.take n))) (rows.take n)
@@ -11025,26 +11368,38 @@ theorem trialWrapRest_putLine (env : Env) (hp : 0 < env.pagePitch) (region : Reg
     have out : ∀ X : St, X.page = st.page → X.column = st.column → ¬0 < wrapEnd region st →
         putHereLines env region X (rows.take n) = putLines false env X (rows.take n) := fun X p c h =>
       putHereLines_outside env region X _ (by rw [wrapEnd_congr region X st p c]; exact h)
-    have away : ∀ X : St, X.page = (nextColumn env st).page → X.column = (nextColumn env st).column →
-        putHereLines env region X (rows.take n) = putLines false env X (rows.take n) := fun X p c =>
-      putHereLines_outside env region X _ (by rw [wrapEnd_congr region X _ p c, hnext]; decide)
+    have away : ∀ X : St, PLt (pos st) (pos X) →
+        putHereLines env region X (rows.take n) = putLines false env X (rows.take n) := fun X l =>
+      putHereLines_outside env region X _ (by rw [hnext X l]; decide)
     unfold fit
+    rcases blankOn_cases (P := fun s => PLt (pos st) (pos s)) env (fun s => sumPitch env (rows.take n) + s.pending) st
+      (fun _ => nextColumn_lt env st) (fun s l _ => l.le_trans (adv_nextColumn env s).1) with e | l
+    case inr =>
+      refine away _ (l.le_trans ?_)
+      generalize blankOn env (fun s => sumPitch env (rows.take n) + s.pending) st = B
+      unfold fitHere
+      repeat' split
+      all_goals first
+        | exact PLe.refl _
+        | exact (adv_nextColumn env B).1
+    rw [e]
+    unfold fitHere
     split
     · rename_i c
       exact out _ rfl rfl (fun w => by have := hne w; rw [this] at c; simp at c)
     · split
-      · exact away _ rfl rfl
+      · exact away _ (nextColumn_lt env st)
       · split
         · by_cases w : 0 < wrapEnd region st
           · have ne := hne w
             have f := hn w
             have wz : wrapEnd region st ≠ 0 := by omega
             simp only [fittingHere, wz, if_false, ne] at f
-            generalize hR : ({ st with used := st.used + st.pending, pending := 0, blankActive := false, blankSpans := 0 } : St) = R
-            have rp : R.page = st.page := by rw [← hR]
-            have rc : R.column = st.column := by rw [← hR]
+            generalize hR : ({ reportBlank st with used := st.used + st.pending, pending := 0, blankActive := false, blankSpans := 0 } : St) = R
+            have rp : R.page = st.page := by rw [← hR]; rfl
+            have rc : R.column = st.column := by rw [← hR]; rfl
             have ru : R.used = st.used + st.pending := by rw [← hR]
-            have rn : R.notesUsed = st.notesUsed := by rw [← hR]
+            have rn : R.notesUsed = st.notesUsed := by rw [← hR]; rfl
             have rl : PhysicalPagination.limit env R = PhysicalPagination.limit env st := by rw [← hR]; rfl
             apply putHereLines_fitting env hp region R _ (by rw [wrapEnd_congr region R st rp rc]; exact w)
             rw [wrapEnd_congr region R st rp rc, fittingWrapGo_congr env R st rl, ru, rn]
@@ -11053,7 +11408,7 @@ theorem trialWrapRest_putLine (env : Env) (hp : 0 < env.pagePitch) (region : Reg
         · split
           · rename_i c
             exact out _ rfl rfl (fun w => by have := hne w; rw [this] at c; simp at c)
-          · exact away _ rfl rfl
+          · exact away _ (nextColumn_lt env st)
   unfold trialWrapRest trialWrapRestLine
   dsimp only
   split

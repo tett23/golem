@@ -7,7 +7,7 @@ first line to its last.  The statement is made note by note (`filt`): the
 lines of different notes may come in another order than the manuscript's
 (README.md).  No note is dropped: a note that fits in no column is the
 error `footnoteTooTall`, and `paginate` fails with `noProgress` when notes
-are still carried on after the last column (`drainCarry`).
+are still carried on after the last column (`drainAll`).
 -/
 import Physical
 
@@ -306,8 +306,14 @@ theorem nm_drainCarried (env : Env) (st : St) : NM (drainCarried env st) = NM st
     rw [splitCarried_lines]
 theorem nm_nextPage (env : Env) (st : St) : NM (nextPage env st) = NM st := nm_open env true st
 
+theorem nm_blankOn (env : Env) (need : St → Int) (st : St) : NM (blankOn env need st) = NM st :=
+  blankOn_ind (P := fun s => NM s = NM st) env need (fun s h _ => (nm_nextColumn env s).trans h) st rfl
+
 theorem nm_fit (env : Env) (st : St) (a : Int) : NM (fit env st a) = NM st := by
   unfold fit
+  refine Eq.trans ?_ (nm_blankOn env (fun s => a + s.pending) st)
+  generalize blankOn env (fun s => a + s.pending) st = st
+  unfold fitHere
   repeat' split
   all_goals first
     | rfl
@@ -325,6 +331,16 @@ termination_by (waiting st, columnsLeft st)
 decreasing_by
   all_goals simp_wf
   all_goals assumption
+
+theorem nm_drainAll (env : Env) (st : St) : NM (drainAll env st) = NM st := by
+  unfold drainAll
+  dsimp only
+  split
+  · exact nm_drainCarry env st
+  · split
+    · rw [nm_drainCarry]; rfl
+    · rw [nm_drainCarry]
+      exact (nm_nextColumn env { st with pending := 0, blankActive := false, blankSpans := 0 }).trans rfl
 
 set_option linter.unusedVariables false in
 theorem nm_seek (env : Env) (p : St → Bool) (st : St) : NM (seek env p st) = NM st := by
@@ -1652,11 +1668,10 @@ theorem rel_placeFlow (inner : Inner) (hi : NotesOk inner) (env : Env) (st : St)
 
 theorem nm_beforeOf (env : Env) (st : St) (flow : Flow) (rest : List Flow) :
     NM (beforeOf env st flow rest) = NM st := by
-  have a : NM (if st.blankActive ∧ occupies flow ∧ empty st = false ∧
-      room env st < min env.capacity (st.pending + env.firstNeed (decide (0 < st.notesUsed)) 1 (flow :: rest))
-      then nextColumn env st else st) = NM st := by
+  have a : NM (if occupies flow ∧ mayWait flow = false then
+      blankOn env (boundaryNeed env (flow :: rest)) st else st) = NM st := by
     split
-    · exact nm_nextColumn env st
+    · exact nm_blankOn env _ st
     · rfl
   unfold beforeOf
   dsimp only
@@ -1783,13 +1798,13 @@ theorem paginate_notes (env : Env) (flows : List Flow) (pages : List PageOut)
         have n0 : NM (initial env) = [] := rfl
         have R' : ∀ i, filt i (NM final) = filt i (exN (sourceNotes flows)) := fun i => by
           rw [R i, n0, List.nil_append]
-        have cy : (drainCarry env final).carry = [] := by
-          cases c : (drainCarry env final).carry with
+        have cy : (drainAll env final).carry = [] := by
+          cases c : (drainAll env final).carry with
           | nil => rfl
           | cons _ _ => have c2 := clean.2; rw [c] at c2; cases c2
-        obtain ⟨c1, _⟩ := close_nm env (drainCarry env final)
-        have key : ex (pagesNotes (close env (drainCarry env final)).done.reverse) = NM final := by
-          rw [c1, ← nm_drainCarry env final]; simp [NM, cy]
+        obtain ⟨c1, _⟩ := close_nm env (drainAll env final)
+        have key : ex (pagesNotes (close env (drainAll env final)).done.reverse) = NM final := by
+          rw [c1, ← nm_drainAll env final]; simp [NM, cy]
         intro i
         split at h
         · rename_i rr

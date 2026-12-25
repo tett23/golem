@@ -116,11 +116,8 @@ tikzcdSource fs src = do
             "labels" -> Right (rs, cs, ae, le <> [v], ce)
             "cells" -> Right (rs, cs, ae, le, ce <> [maybe v unbrace (T.stripPrefix "nodes=" (T.strip v))])
             "ampersand replacement" -> Right acc
-            "cramped" -> Right acc
             "baseline" -> Right acc
-            "math mode" -> Right acc
-            "background color" -> Right acc
-            _ -> Left ("tikzcd のオプションを知りません: " <> T.strip k)
+            _ -> Left ("G08812: tikzcd のオプションを知りません: " <> T.strip k)
     -- a cell's text and its arrows
     cellOf :: Int -> Int -> Text -> (Text, Either Text [Arrow])
     cellOf i j c =

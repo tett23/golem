@@ -19,6 +19,7 @@ where
 
 import Codec.Compression.Zlib qualified as Z
 import Codec.Compression.Zlib.Internal qualified as ZI
+import Control.DeepSeq (NFData)
 import Data.Bits (shiftL, shiftR, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -26,6 +27,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Int (Int64)
 import Data.List (sortOn)
 import Data.Word (Word8)
+import GHC.Generics (Generic)
 
 data ColorSpace
   = CsGray
@@ -33,14 +35,16 @@ data ColorSpace
   | CsCmyk
   | -- | palette entries (RGB triples) and bits per index
     CsIndexed !ByteString
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A soft mask: DeviceGray samples, one per pixel (golem-pdf ADR 0014).
 data Alpha = Alpha
   { alphaBits :: !Int,
     alphaSamples :: !ByteString
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 data ImageData = ImageData
   { imgWidth :: !Int,
@@ -56,7 +60,8 @@ data ImageData = ImageData
     -- | the soft mask of PNG: the alpha channel (colour types 4 and 6) or tRNS (golem-pdf ADR 0014)
     imgAlpha :: !(Maybe Alpha)
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 readImage :: ByteString -> Either String ImageData
 readImage b

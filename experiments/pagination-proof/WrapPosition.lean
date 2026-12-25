@@ -18,19 +18,23 @@ theorem RegionPast.advance {region : Region} {st next : St}
   | none => trivial
   | some r => exact h.trans advance
 
-theorem root_adr0352_i3_wrap_next_column_past_region (env : Env) (region : Region) (st : St)
-    (past : RegionPast region st) : wrapEnd region (nextColumn env st) = 0 := by
+theorem root_adr0352_i3_wrap_later_column_past_region (region : Region) (st next : St)
+    (past : RegionPast region st) (after : PLt (pos st) (pos next)) : wrapEnd region next = 0 := by
   cases region with
   | none => rfl
   | some r =>
     obtain ⟨p, c, extent⟩ := r
-    have later := past.lt_trans (nextColumn_lt env st)
+    have later := past.lt_trans after
     simp only [RegionPast, pos, PLe, PLt] at past later
     simp only [wrapEnd]
     split
     · rename_i same
       omega
     · rfl
+
+theorem root_adr0352_i3_wrap_next_column_past_region (env : Env) (region : Region) (st : St)
+    (past : RegionPast region st) : wrapEnd region (nextColumn env st) = 0 :=
+  root_adr0352_i3_wrap_later_column_past_region region st _ past (nextColumn_lt env st)
 
 theorem root_adr0352_i3_begin_wrap_region_past (env : Env) (st placed : St)
     (ident : Nat) (extent : Int) (region : Region)
@@ -89,7 +93,7 @@ theorem root_adr0352_i3_trial_wrap_rest_put_line (env : Env) (pitch : 0 < env.pa
     trialWrapRest env region limit keep start st rows fid =
       trialWrapRestLine env region limit keep start st rows fid :=
   trialWrapRest_putLine env pitch region limit keep start st rows fid nonempty
-    (root_adr0352_i3_wrap_next_column_past_region env region st past)
+    (fun s after => root_adr0352_i3_wrap_later_column_past_region region st s past after)
 
 /-- Both premises of trialWrapRest_putLine follow at beginWrap's result. -/
 theorem root_adr0352_i3_initial_trial_wrap_rest_put_line (env : Env) (pitch : 0 < env.pagePitch)
