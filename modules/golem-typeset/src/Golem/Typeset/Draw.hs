@@ -114,7 +114,7 @@ import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathF
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextForCluster, toUnicodeOf)
-import Golem.Typeset.Tikz (tikzFigureMarks)
+import Golem.Typeset.Tikz (mathGlyphs, tikzFigureMarks)
 import Golem.Typeset.Timings (TimingsObserver, TimingsPhase (..), TimingsTarget (..), observeSpan)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.FontMatch (isEmojiCluster)
@@ -860,7 +860,9 @@ data PageDrawn = PageDrawn
     -- | the images of the frames of the page, each with its frame (root ADR 0527)
     pdFrameImages :: [(FrameImage, PlacedFrame)],
     -- | the column of each line of 'pdLines', from 1; nothing for a line outside the columns (root ADR 0663)
-    pdLineColumns :: [Maybe Int]
+    pdLineColumns :: [Maybe Int],
+    -- | the glyphs of the pictures of TikZ in blocks, also in 'pdUses'
+    pdFigureUses :: [GlyphUse]
   }
 
 -- | Collects glyph uses, ToUnicode/embedded glyph entries, and first-use spans per page (root ADR 0726).
@@ -1202,7 +1204,8 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                   V.pvImages = map (\f -> figureView (wholeRect (pgVertical geom) (dfFigure f) (dfPlaced f)) (dfClipped f) (dfFigure f)) (pdImages pd) <> map frameImageView (pdFrameImages pd),
                   V.pvLines = [V.LineView r (lrKind rec) (lrSpan rec) (lrOverfull rec) | (rec, _) <- pdLines pd, Just r <- [lrRect rec]],
                   -- the lines drawn again on the other page of a spread are measured by G09012 alone (root ADR 0492)
-                  V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us],
+                  -- of a picture, only the characters without a glyph (docs/adr/0081): the sizes of its text are those of its drawing
+                  V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us] <> [glyphView (guSpan u) u | u <- pdFigureUses pd, guGlyph u == 0],
                   V.pvRules = [V.RuleView k t r g | (k, r, t, g) <- pdRules pd],
                   V.pvBlank = pdBlank pd,
                   V.pvGutterLeft = (== SideLeft) <$> LS.gutterSideFor layoutMode (pdNumber pd),
@@ -1504,10 +1507,11 @@ mathMarks fonts size (ox, oy) box =
       mark = \case
         ML.IGlyph x y s face g -> Just (P.GlyphRun (ref face False) (at s) [(lfCode fonts face g, ox + at x, oy + at y)])
         ML.IRule x y w h -> Just (P.Rule (Rect (ox + at x) (oy + at y) (at w) (at h)))
+        ML.INotdef x y s face _ -> Just (P.GlyphRun (ref face False) (at s) [(lfCode fonts face 0, ox + at x, oy + at y)])
         ML.IMissing _ -> Nothing
       uses =
-        [ (ref face False, g, " ", ClusterWhole, RegularGlyph, Rect (ox + at x) (oy + at y) (at s) (at s))
-        | ML.IGlyph x y s face g <- ML.bItems box
+        [ (ref face False, g, t, ClusterWhole, RegularGlyph, Rect (ox + at x) (oy + at y) (at s) (at s))
+        | (x, y, s, face, g, t) <- mathGlyphs box
         ]
    in (mapMaybe mark (ML.bItems box), uses)
 
@@ -2856,7 +2860,7 @@ drawColumn env p =
                Just tp <- [Map.lookup lid (plTocPages layout)],
                (l, start) <- tocTail lid tp
              ]
-          <> [orAgain lid (entry env "表の行" (spanOfLine env lid) ta (tableLineAt env slot j cell) cell) | (slot, SLine lid) <- poSlots p, (j, cell) <- Map.findWithDefault [] lid (plTableLines layout)]
+          <> [orAgain lid (entry env "表の行" (spanOfLine env lid) ta (tableLineAt env slot from cell) cell) | (slot, SLine lid) <- poSlots p, (from, cell) <- Map.findWithDefault [] lid (plTableLines layout)]
           -- the caption of a table, from its first grid line (docs/adr/0262)
           <> [ anchoredAt lid (entry env "キャプションの行" (spanOfLine env lid) ta (codeCaptionTop env slot (ccPitch cc) (ccSize cc) (ptRow pl')) (SetLine (ptLine pl') (ccSize cc) (ptIndent pl') [] [] Nothing 0))
              | (slot, SLine lid) <- poSlots p,
@@ -3072,7 +3076,7 @@ the other page of its spread that cross the gutter, clipped to @clip@
 running head and folio -}
 drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe (Text, MasterGeometry) -> Maybe Text -> PageDrawn
 drawPage env clip ps named bodyFrame = case ps of
-  [] -> PageDrawn [] [] [] [] [] True 0 [] [] [] []
+  [] -> PageDrawn [] [] [] [] [] True 0 [] [] [] [] []
   (p : _) ->
     let n = poNumber p
         -- the body of a page with a master frame is in the frame (root ADR 0530)
@@ -3215,6 +3219,7 @@ drawPage env clip ps named bodyFrame = case ps of
                 <> concat [fst r | (_, _, r, _) <- columns]
                 <> concatMap fst hiddenParts,
             pdUses = concatMap (snd . snd) allParts <> concatMap snd hiddenParts <> figUsesAll,
+            pdFigureUses = figUsesAll,
             pdLines = [(rec, snd part) | (rec, part) <- allParts],
             pdLineColumns = concat [Just (poColumn p' + 1) <$ t | (p', (t, _, _, _)) <- zip ps columns] <> (Nothing <$ (sidenoteParts <> masterParts <> frameParts)),
             pdImages = images,
@@ -3436,14 +3441,13 @@ codeCaptionTop env slot pitch cs j =
   where
     vertical = pgVertical (deGeom env)
 
-{- the j-th line of a row of a table from grid line slot (docs/adr/0262):
-a line at the size of the grid on its grid line, a line of another size
-from the top of the first grid line of its row, a pitch of its size on
-for each line before it, as the lines of a caption -}
-tableLineAt :: DrawEnv -> Sp -> Int -> SetLine -> Sp
-tableLineAt env slot j sl
+{- a line of a cell of a table on grid line slot (docs/adr/0262): a line at
+the size of the grid on its grid line, a line of another size so far from
+the top of its grid line, as the lines of a caption -}
+tableLineAt :: DrawEnv -> Sp -> Sp -> SetLine -> Sp
+tableLineAt env slot from sl
   | slSize sl == fs = gridLine geom 0 + blockStart env slot
-  | otherwise = codeCaptionTop env slot (Sp (round (toRational (unSp (pgLinePitch geom)) * toRational (unSp (slSize sl)) / toRational (unSp fs)))) (slSize sl) j
+  | otherwise = codeCaptionTop env slot from (slSize sl) 1
   where
     geom = deGeom env
     fs = pgFontSize geom
@@ -3538,7 +3542,7 @@ and G07169 for each redline with no glyph of the body to tie it to.
 galleyPages :: DrawEnv -> [PageDrawn] -> GalleyOverlay -> ([PageDrawn], [Diagnostic])
 galleyPages env pds o =
   ( zipWith (\pd ms -> let (cs, us) = drawMarks ms in pd {pdContent = pdContent pd <> cs, pdUses = pdUses pd <> us}) pds (gdPages result)
-      <> [ PageDrawn cs us [] [] [] False n [] [] [] []
+      <> [ PageDrawn cs us [] [] [] False n [] [] [] [] []
          | (n, ms) <- zip [length pds + 1 ..] (gdMore result),
            let (cs, us) = drawMarks ms
          ],
@@ -3757,6 +3761,7 @@ concealPages (pw, ph) identities requests pages = do
               page
                 { pdContent = content <> [P.Artifact P.Layout [hideRule r] | (_, r) <- toList rs],
                   pdUses = filter safeUse (pdUses page),
+                  pdFigureUses = filter safeUse (pdFigureUses page),
                   pdLines = [(rec, filter safeUse uses) | (rec, uses) <- pdLines page],
                   pdLinks = links,
                   pdImages = filter (visible . dfClipped) (pdImages page),

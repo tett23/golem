@@ -45,7 +45,7 @@ evalExpr vars src = do
   (v@(val, _), rest) <- cond toks
   case rest of
     []
-      | isNaN val || isInfinite val -> Left ("TikZ の計算結果が範囲外です: " <> src)
+      | isNaN val || isInfinite val -> Left ("G08816: TikZ の計算結果が範囲外です: " <> src)
       | otherwise -> pure v
     _ -> Left ("TikZ の式を読めません: " <> src)
   where

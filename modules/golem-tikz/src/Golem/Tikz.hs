@@ -53,6 +53,7 @@ import Control.Applicative ((<|>))
 import Control.Monad (foldM)
 import Data.Char (isAlpha, isSpace)
 import Data.Either (fromRight)
+import Data.Foldable (traverse_)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -62,7 +63,7 @@ import Golem.Doc.IR (LocatedText (..))
 import Golem.Syntax.Span (FileId (..), SrcSpan (..))
 import Golem.Tikz.Arrows
 import Golem.Tikz.Cd (tikzcdBaseline, tikzcdSource)
-import Golem.Tikz.Color (mixColor, resolveColor)
+import Golem.Tikz.Color (resolveColor)
 import Golem.Tikz.Expr hiding (cosD, sinD)
 import Golem.Tikz.Geometry
 import Golem.Tikz.IR
@@ -110,31 +111,6 @@ data Drawn
   | -- | a node's content: the matrix from its box, its size, its role, and its raw text
     DText !M !NodeBox !Text !Text
   | DClip ![Seg] ![Drawn]
-  | -- | a path shaded (clipped to it): the shading in the canvas
-    DShade ![Seg] !ShadeAt
-
--- | A shading placed in the canvas: axial between two points, or radial from a centre to a radius; its stops from 0 to 1.
-data ShadeAt
-  = AxialAt !P !P ![(Double, Color)]
-  | RadialAt !P !Double ![(Double, Color)]
-
-{- | TikZ's shadings: axis (bottom to top colour, turned by the shading
-angle; left and right colours turn it by 90), radial (inner to outer) and
-ball.
--}
-data Shade = Shade
-  { shKind :: !Text,
-    shTop :: !Color,
-    shBottom :: !Color,
-    shMiddle :: !(Maybe Color),
-    shAngle :: !Double,
-    shInner :: !Color,
-    shOuter :: !Color,
-    shBall :: !Color
-  }
-
-shade0 :: Shade
-shade0 = Shade "axis" (CmykColor 0 0 0 0) (CmykColor 0 0 0 5000) Nothing 0 (CmykColor 0 0 0 5000) (CmykColor 0 0 0 0) (CmykColor 10000 10000 0 0)
 
 -- ------------------------------------------------------------------ options
 
@@ -187,7 +163,6 @@ data Opts = Opts
     oDecorate :: !Bool,
     oDecoration :: ![KV],
     oClip :: !Bool,
-    oShade :: !(Maybe Shade),
     oCap :: !(Maybe LineCapStyle),
     oJoin :: !(Maybe LineJoinStyle),
     oM :: !M,
@@ -212,6 +187,10 @@ data Opts = Opts
     oFontScale :: !Double,
     oNodeRotate :: !Double,
     oLabels :: ![Text],
+    -- | labels joined to the node by a line, their distance and the options of the line
+    oPins :: ![Text],
+    oPinDist :: !Double,
+    oPinEdge :: ![KV],
     oNodeDist :: !(Double, Double),
     oOnGrid :: !Bool,
     oAlign :: !Text,
@@ -267,7 +246,6 @@ opts0 env =
       oDecorate = False,
       oDecoration = [],
       oClip = False,
-      oShade = Nothing,
       oCap = Nothing,
       oJoin = Nothing,
       oM = idM,
@@ -291,6 +269,9 @@ opts0 env =
       oFontScale = 1,
       oNodeRotate = 0,
       oLabels = [],
+      oPins = [],
+      oPinDist = 3 * 0.43 * teFontSize env,
+      oPinEdge = [],
       oNodeDist = (cm, cm),
       oOnGrid = False,
       oAlign = "center",
@@ -301,8 +282,6 @@ opts0 env =
       oColSep = 0,
       oNodes = []
     }
-  where
-    _ = env
 
 -- | The options a node takes from its path and scope.
 nodeBase :: TikzEnv -> Opts -> Opts
@@ -384,6 +363,8 @@ builtinStyles =
       ("every node", StyleDef "" Nothing),
       ("every path", StyleDef "" Nothing),
       ("every label", StyleDef "" Nothing),
+      ("every pin", StyleDef "" Nothing),
+      ("every pin edge", StyleDef "help lines" Nothing),
       ("every edge", StyleDef "draw" Nothing),
       ("every matrix", StyleDef "" Nothing),
       -- topaths: a loop goes back to its start
@@ -470,7 +451,6 @@ applyKV env o (k, mv) = case k of
   "variable" -> pure o {oVariable = fromMaybe v (T.stripPrefix "\\" v)}
   "smooth" -> pure o {oSmooth = True}
   "sharp plot" -> pure o {oSmooth = False}
-  "tension" -> pure o
   "radius" -> pure o {oRadius = Just v, oXRadius = Just v, oYRadius = Just v}
   "x radius" -> pure o {oXRadius = Just v}
   "y radius" -> pure o {oYRadius = Just v}
@@ -494,7 +474,6 @@ applyKV env o (k, mv) = case k of
   "initial where" -> case lookup v whereAngles of
     Just a -> pure o {oInitial = Just ((\(_, t, d) -> (a, t, d)) (initialOf o))}
     Nothing -> Left ("TikZ の initial where を知りません: " <> v)
-  "relative" -> pure o
   "shorten <" -> (\x -> o {oShortenS = x}) <$> dim v
   "shorten >" -> (\x -> o {oShortenE = x}) <$> dim v
   "shift left" -> (\x -> o {oShiftLeft = x}) <$> dim v
@@ -503,17 +482,6 @@ applyKV env o (k, mv) = case k of
   "decorate" -> pure o {oDecorate = True}
   "decoration" -> pure o {oDecoration = parseKVs (unbrace v)}
   "clip" -> pure o {oClip = True}
-  "shade" -> pure o {oShade = Just sh}
-  "shading" -> if v `elem` ["axis", "radial", "ball"] then pure o {oShade = Just sh {shKind = v}} else Left ("TikZ の shading を知りません: " <> v)
-  "shading angle" -> (\a -> o {oShade = Just sh {shAngle = a}}) <$> num v
-  "top color" -> (\c -> o {oShade = Just sh {shKind = "axis", shTop = c, shAngle = 0}}) <$> color v
-  "bottom color" -> (\c -> o {oShade = Just sh {shKind = "axis", shBottom = c, shAngle = 0}}) <$> color v
-  "left color" -> (\c -> o {oShade = Just sh {shKind = "axis", shTop = c, shAngle = 90}}) <$> color v
-  "right color" -> (\c -> o {oShade = Just sh {shKind = "axis", shBottom = c, shAngle = 90}}) <$> color v
-  "middle color" -> (\c -> o {oShade = Just sh {shMiddle = Just c}}) <$> color v
-  "inner color" -> (\c -> o {oShade = Just sh {shKind = "radial", shInner = c}}) <$> color v
-  "outer color" -> (\c -> o {oShade = Just sh {shKind = "radial", shOuter = c}}) <$> color v
-  "ball color" -> (\c -> o {oShade = Just sh {shKind = "ball", shBall = c}}) <$> color v
   "use as bounding box" -> pure o {oUseBB = True}
   "line cap" ->
     (\c -> o {oCap = Just c}) <$> case v of
@@ -563,7 +531,6 @@ applyKV env o (k, mv) = case k of
   "swap" -> pure o {oSwap = not (oSwap o)}
   "'" -> pure o {oSwap = not (oSwap o)}
   "sloped" -> pure o {oSloped = True}
-  "allow upside down" -> pure o
   "shape" -> shapeKey v
   "inner sep" -> (\x -> o {oInnerX = Just x, oInnerY = Just x}) <$> dim v
   "inner xsep" -> (\x -> o {oInnerX = Just x}) <$> dim v
@@ -577,6 +544,9 @@ applyKV env o (k, mv) = case k of
   "text width" -> pure o
   "text centered" -> pure o {oAlign = "center"}
   "label" -> pure o {oLabels = oLabels o <> [unbrace v]}
+  "pin" -> pure o {oPins = oPins o <> [unbrace v]}
+  "pin distance" -> (\x -> o {oPinDist = x}) <$> dim v
+  "pin edge" -> pure o {oPinEdge = oPinEdge o <> parseKVs (unbrace v)}
   "label distance" -> (\x -> o {oLabelDist = x}) <$> dim v
   "node distance" -> case T.splitOn " and " v of
     [a, b] -> (\x y -> o {oNodeDist = (y, x)}) <$> dim a <*> dim b
@@ -584,7 +554,6 @@ applyKV env o (k, mv) = case k of
   "on grid" -> pure o {oOnGrid = v /= "false"}
   "name" -> pure o
   "regular polygon sides" -> (\n -> o {oShape = ShPolygon (round n)}) <$> num v
-  "aspect" -> pure o
   "baseline" -> pure o
   "every node/.style" -> pure o
   -- matrices
@@ -603,7 +572,6 @@ applyKV env o (k, mv) = case k of
   where
     v = fromMaybe "" mv
     hasV = isJust mv
-    sh = fromMaybe shade0 (oShade o)
     initialOf x = fromMaybe (180, "start", 3 * 0.43 * teFontSize env) (oInitial x)
     whereAngles = [("left", 180), ("right", 0), ("above", 90), ("below", 270)]
     color = colorOf env
@@ -719,8 +687,8 @@ compileInlineTikz = compileAs True
 
 compileAs :: Bool -> TikzEnv -> Maybe LocatedText -> [LocatedText] -> Either [TikzDiagnostic] TikzFigure
 compileAs inline env mOpts bodyLines =
-  let rawSrc = T.intercalate "\n" (map locText bodyLines)
-      src1 = stripComments rawSrc
+  let kept = stripComments [(sp, l) | LocatedText sp src <- bodyLines, l <- T.splitOn "\n" src]
+      src1 = T.concat (map snd kept)
       optTxt = maybe "" locText mOpts
       defaultSpan = case bodyLines of
         (LocatedText sp _ : _) -> sp
@@ -729,6 +697,13 @@ compileAs inline env mOpts bodyLines =
       ctx0 = Ctx idM (cm, 0) (0, cm) [] (Map.union envStyles builtinStyles)
       st0 = St Map.empty [] ctx0 Nothing
       bodyTrimmed = T.strip src1
+      -- the line of the source that the last n characters of the body start on
+      placeOf n = lineAt (T.length (T.stripEnd src1) - n) kept
+      lineAt n = \case
+        [] -> defaultSpan
+        (sp, l) : more
+          | n < T.length l || null more -> sp
+          | otherwise -> lineAt (n - T.length l) more
    in if T.null bodyTrimmed && T.null (T.strip optTxt)
         then Right (TikzFigure 0 0 0 [])
         else
@@ -743,7 +718,7 @@ compileAs inline env mOpts bodyLines =
                   let (optErrs, st1) = case scopeIn env st0 optTxt of
                         Left why -> ([toDiag (maybe defaultSpan locSpan mOpts) why], st0)
                         Right s -> ([], s)
-                      (runErrs, stFinal) = runRecover env defaultSpan st1 body
+                      (runErrs, stFinal) = runRecover env (if isCd then const defaultSpan else placeOf) st1 body
                       allErrs = optErrs <> runErrs
                    in if not (null allErrs)
                         then Left allErrs
@@ -825,14 +800,14 @@ parseLabelParts False t = go False "" t
     emit True s = [Formula s]
     emit False s = [Literal s]
 
-stripComments :: Text -> Text
-stripComments = T.concat . joinLines . T.lines
+-- | The lines without their comments, each with its span: a comment takes the end of its line and the indent of the next one with it.
+stripComments :: [(SrcSpan, Text)] -> [(SrcSpan, Text)]
+stripComments = \case
+  [] -> []
+  (sp, l) : more -> case cut "" l of
+    (kept, True) -> (sp, kept) : stripComments (mapHead (fmap T.stripStart) more)
+    (kept, False) -> (sp, if null more then kept else kept <> "\n") : stripComments more
   where
-    joinLines = \case
-      [] -> []
-      l : more -> case cut "" l of
-        (kept, True) -> kept : joinLines (mapHead T.stripStart more)
-        (kept, False) -> kept : (if null more then [] else "\n" : joinLines more)
     mapHead f = \case
       x : xs -> f x : xs
       [] -> []
@@ -847,7 +822,6 @@ drawnPoints = \case
   DPath pa segs -> padded (maybe 0 (const (paWidth pa / 2)) (paStroke pa)) (concatMap segPoints segs)
   DDoubleLine _ _ width gap start end -> padded ((2 * width + gap) / 2) [start, end]
   DText m nb _ _ -> map (appM m) [(0, nbHeight nb), (nbWidth nb, nbHeight nb), (0, negate (nbDepth nb)), (nbWidth nb, negate (nbDepth nb))]
-  DShade segs _ -> concatMap segPoints segs
   DClip segs inner ->
     let cps = concatMap segPoints segs
         ips = concatMap drawnPoints inner
@@ -896,7 +870,6 @@ toFigureItems out clipSegs = \case
   DClip segs inner ->
     let clipSegs' = clipSegs <> map convSeg segs
      in concatMap (toFigureItems out clipSegs') inner
-  DShade _ _ -> []
   where
     convSeg = \case
       SMove p -> Move (out p)
@@ -916,8 +889,12 @@ scopeIn env st o = do
       ctx' = ctx {cM = m, cX = fromMaybe (cX ctx) (oX opts), cY = fromMaybe (cY ctx) (oY opts), cKVs = cKVs ctx <> filter (not . isTransformKey . fst) kvs, cStyles = styles}
   pure st {stCtx = ctx'}
 
-runRecover :: TikzEnv -> SrcSpan -> St -> Text -> ([TikzDiagnostic], St)
-runRecover env sp st t0 = case T.stripStart t0 of
+{- | The statements run one after another, an error of one not stopping the
+next. The place is that of the statement which starts so many characters
+before the end of the text.
+-}
+runRecover :: TikzEnv -> (Int -> SrcSpan) -> St -> Text -> ([TikzDiagnostic], St)
+runRecover env place st t0 = case T.stripStart t0 of
   t
     | T.null t -> ([], st)
     | Just rest <- T.stripPrefix "\\foreach" t ->
@@ -926,38 +903,39 @@ runRecover env sp st t0 = case T.stripStart t0 of
           Right (vars, fopts, list, body, r3) ->
             case expandList list >>= \values -> foreachBindings (map T.strip (T.splitOn "/" vars)) fopts values of
               Left why ->
-                let (errs', st') = runRecover env sp st r3
+                let (errs', st') = runRecover env place st r3
                  in (toDiag sp why : errs', st')
+              -- what is written once is one error: that of the first pass that has one
               Right binds ->
-                let (e1, st1) = foldl (\(es, s) b -> let (e, s') = runRecover env sp s (substAll b body) in (es <> e, s')) ([], st) binds
-                    (e2, st2) = runRecover env sp st1 r3
+                let (e1, st1) = foldl' (\(es, s) b -> let (e, s') = runRecover env (const sp) s (substAll b body) in (if null es then e else es, s')) ([], st) binds
+                    (e2, st2) = runRecover env place st1 r3
                  in (e1 <> e2, st2)
     | Just rest <- T.stripPrefix "\\begin{scope}" t ->
         let (o, r1) = bracket (T.stripStart rest)
             (body, r2) = environment "scope" r1
          in case scopeIn env st o of
               Left why ->
-                let (e2, st2) = runRecover env sp st r2
+                let (e2, st2) = runRecover env place st r2
                  in (toDiag sp why : e2, st2)
               Right inner ->
-                let (e1, st1) = runRecover env sp inner body
-                    (e2, st2) = runRecover env sp st1 {stCtx = stCtx st} r2
+                let (e1, st1) = runRecover env (\n -> place (n + T.length r1 - T.length body)) inner body
+                    (e2, st2) = runRecover env place st1 {stCtx = stCtx st} r2
                  in (e1 <> e2, st2)
     | Just rest <- T.stripPrefix "\\begin{axis}" t ->
         let (o, r1) = bracket (T.stripStart rest)
             (body, r2) = environment "axis" r1
          in case axisSource (teFontSize env) (\txt -> let nb = teNode env txt in (nbWidth nb, nbHeight nb + nbDepth nb)) o body of
               Left why ->
-                let (e2, st2) = runRecover env sp st r2
+                let (e2, st2) = runRecover env place st r2
                  in (toDiag sp why : e2, st2)
               Right src ->
-                let (e1, st1) = runRecover env sp st src
-                    (e2, st2) = runRecover env sp st1 {stCtx = stCtx st} r2
+                let (e1, st1) = runRecover env (const sp) st src
+                    (e2, st2) = runRecover env place st1 {stCtx = stCtx st} r2
                  in (e1 <> e2, st2)
     | Just rest <- T.stripPrefix "\\begin{" t ->
         let (envName, r1) = T.breakOn "}" rest
             (_, r2) = environment envName (T.drop 1 r1)
-            (e2, st2) = runRecover env sp st r2
+            (e2, st2) = runRecover env place st r2
          in (TikzDiagnostic "G08818" sp ("未対応の TikZ 環境です: " <> envName) [] : e2, st2)
     | Just rest <- T.stripPrefix "\\tikzset" t ->
         case braced (T.stripStart rest) of
@@ -965,9 +943,9 @@ runRecover env sp st t0 = case T.stripStart t0 of
           Right (inside, r1) ->
             case expandKVs (cStyles (stCtx st)) (filter (isDef . fst) (parseKVs inside)) of
               Left why ->
-                let (e2, st2) = runRecover env sp st (dropSemicolon r1)
+                let (e2, st2) = runRecover env place st (dropSemicolon r1)
                  in (toDiag sp why : e2, st2)
-              Right (_, styles) -> runRecover env sp st {stCtx = (stCtx st) {cStyles = styles}} (dropSemicolon r1)
+              Right (_, styles) -> runRecover env place st {stCtx = (stCtx st) {cStyles = styles}} (dropSemicolon r1)
     | Just rest <- T.stripPrefix "\\tikzstyle" t ->
         case braced (T.stripStart rest) of
           Left why -> ([toDiag sp why], st)
@@ -976,37 +954,38 @@ runRecover env sp st t0 = case T.stripStart t0 of
                 (o, r3) = bracket r2
              in case expandKVs (cStyles (stCtx st)) [(normKey name <> "/.style", Just ("{" <> o <> "}"))] of
                   Left why ->
-                    let (e2, st2) = runRecover env sp st (dropSemicolon r3)
+                    let (e2, st2) = runRecover env place st (dropSemicolon r3)
                      in (toDiag sp why : e2, st2)
-                  Right (_, styles) -> runRecover env sp st {stCtx = (stCtx st) {cStyles = styles}} (dropSemicolon r3)
+                  Right (_, styles) -> runRecover env place st {stCtx = (stCtx st) {cStyles = styles}} (dropSemicolon r3)
     | Just _ <- T.stripPrefix "\\usetikzlibrary" t ->
         let (_, rest) = statement t
-            (e2, st2) = runRecover env sp st rest
+            (e2, st2) = runRecover env place st rest
          in (TikzDiagnostic "G08811" sp "\\usetikzlibrary は使えません" [] : e2, st2)
-    | Just rest <- prefixAny ["\\usepgfplotslibrary", "\\pgfplotsset"] t ->
-        case braced (T.stripStart rest) of
-          Left why -> ([toDiag sp why], st)
-          Right (_, r1) -> runRecover env sp st (dropSemicolon r1)
+    | Just (name, rest) <- prefixAny ["\\usepgfplotslibrary", "\\pgfplotsset"] t ->
+        let (e2, st2) = runRecover env place st (either (const "") (dropSemicolon . snd) (braced (T.stripStart rest)))
+         in (TikzDiagnostic "G08811" sp (name <> " は使えません") [] : e2, st2)
     | otherwise ->
         let (s, rest) = statement t
          in if isClip (T.strip s)
               then case clipCommand env st (T.strip s) of
                 Left why ->
-                  let (e2, st2) = runRecover env sp st rest
+                  let (e2, st2) = runRecover env place st rest
                    in (toDiag sp why : e2, st2)
                 Right (st1, segs) ->
-                  let (e2, st2) = runRecover env sp st1 {stDrawn = []} rest
+                  let (e2, st2) = runRecover env place st1 {stDrawn = []} rest
                    in (e2, st2 {stDrawn = DClip segs (reverse (stDrawn st2)) : stDrawn st1})
               else case command env st (T.strip s) of
                 Left why ->
-                  let (e2, st2) = runRecover env sp st rest
+                  let (e2, st2) = runRecover env place st rest
                    in (toDiag sp why : e2, st2)
-                Right st' -> runRecover env sp st' rest
+                Right st' -> runRecover env place st' rest
+    where
+      sp = place (T.length t)
   where
     isDef k = any (`T.isSuffixOf` k) ["/.style", "/.append style", "/.default"]
     dropSemicolon x = let y = T.stripStart x in fromMaybe y (T.stripPrefix ";" y)
-    prefixAny ps x = case [rest | p <- ps, Just rest <- [T.stripPrefix p x]] of
-      rest : _ -> Just rest
+    prefixAny ps x = case [(p, rest) | p <- ps, Just rest <- [T.stripPrefix p x]] of
+      found : _ -> Just found
       [] -> Nothing
     isClip s = "\\clip" `T.isPrefixOf` s || (any (`T.isPrefixOf` s) ["\\path", "\\draw", "\\fill", "\\filldraw"] && hasClipOpt s)
     hasClipOpt s =
@@ -1100,7 +1079,7 @@ statement = go (0 :: Int) []
       Nothing -> (T.pack (reverse acc), "")
       Just (c, rest)
         | c == ';' && depth == 0 -> (T.pack (reverse acc), rest)
-        | c == '\\', Just (d, rest') <- T.uncons rest, d `elem` ("{};" :: String) -> go depth (d : c : acc) rest'
+        | c == '\\', Just (d, rest') <- T.uncons rest -> go depth (d : c : acc) rest'
         | c `elem` ("{[(" :: String) -> go (depth + 1) (c : acc) rest
         | c `elem` ("}])" :: String) -> go (depth - 1) (c : acc) rest
         | otherwise -> go depth (c : acc) rest
@@ -1191,6 +1170,8 @@ clipCommand env st t = do
 -- | The drawn things of a path: its decoration, its rounded corners, its double line and its tips.
 paintPath :: TikzEnv -> Opts -> [Seg] -> Either Text [Drawn]
 paintPath env opts segs0 = do
+  segs1 <- if oDecorate opts then decorate (oDecoration opts) segs0 else pure segs0
+  pre <- maybe (pure (const [])) preaction (oPre opts)
   let strokeC = case oDraw opts of
         CNone -> Nothing
         CCur -> Just (oColor opts)
@@ -1199,7 +1180,6 @@ paintPath env opts segs0 = do
         CNone -> Nothing
         CCur -> Just (oColor opts)
         CCol c -> Just c
-      segs1 = if oDecorate opts then decorate env (oDecoration opts) segs0 else segs0
       segs2 = maybe segs1 (`roundCorners` segs1) (oRounded opts)
       lw = oWidth opts
       inner = maybe 0 (const (oDoubleDist opts)) (oDouble opts)
@@ -1208,13 +1188,7 @@ paintPath env opts segs0 = do
         _ -> (segs2, [])
       dash = (maybe [] (map (fromMaybe lw)) (oDash opts), oDashPhase opts)
       base w col dsh = Paint Nothing (Just col) w dsh (oFillA opts) (oDrawA opts) (oCap opts) (oJoin opts)
-      pre = case oPre opts of
-        Just kvs -> case foldM (applyKV env) (opts0 env) kvs of
-          Right po | CCol c <- oDraw po -> [DPath (base (oWidth po) c ([], 0)) lineSegs]
-          _ -> []
-        Nothing -> []
       fillPath = [DPath (Paint (Just c) Nothing lw ([], 0) (oFillA opts) 1 Nothing Nothing) segs2 | Just c <- [fillC]]
-      shaded = [DShade segs2 (shadeAt s (concatMap segPoints segs2)) | Just s <- [oShade opts]]
       strokesE = case strokeC of
         Nothing -> Right []
         Just c -> case oDouble opts of
@@ -1231,8 +1205,15 @@ paintPath env opts segs0 = do
                 Right [DDoubleLine c dc lw inner start end]
             | otherwise -> Left ("G08812" <> ": 曲線や複数線分の二重線は範囲外です")
   strokes <- strokesE
-  pure (if hasDrawn segs2 then pre <> fillPath <> shaded <> strokes <> tipDrawn else [])
+  pure (if hasDrawn segs2 then pre (\w c -> DPath (base w c ([], 0)) lineSegs) <> fillPath <> strokes <> tipDrawn else [])
   where
+    -- the line drawn under the path: only one that is drawn is read
+    preaction kvs = do
+      po <- foldM (applyKV env) (opts0 env) kvs
+      case oDraw po of
+        CCol c -> pure (\line -> [line (oWidth po) c])
+        CCur -> pure (\line -> [line (oWidth po) (oColor po)])
+        CNone -> Left ("G08812" <> ": preaction は draw を持つものだけを読みます")
     hasDrawn = any (\case SLine _ -> True; SCurve {} -> True; SClose -> True; _ -> False)
     tips c lw inner segs =
       let (starts, ends) = oTips opts
@@ -1303,40 +1284,29 @@ paintPath env opts segs0 = do
             q : _ -> q
             [] -> fallback
 
--- | A shading over the bounding box of the points of its path.
-shadeAt :: Shade -> [P] -> ShadeAt
-shadeAt s pts =
-  let (x0, x1, y0, y1) = case pts of
-        [] -> (0, 0, 0, 0)
-        _ -> (minimum (map fst pts), maximum (map fst pts), minimum (map snd pts), maximum (map snd pts))
-      c = ((x0 + x1) / 2, (y0 + y1) / 2)
-      w = x1 - x0
-      h = y1 - y0
-   in case shKind s of
-        "radial" -> RadialAt c (sqrtD (w * w + h * h) / 2) [(0, shInner s), (1, shOuter s)]
-        "ball" ->
-          let hc = add c (-(0.2 * w), 0.2 * h)
-           in RadialAt hc (sqrtD (w * w + h * h) * 0.7) [(0, white), (0.45, shBall s), (1, mixColor (shBall s) (1 / 2) black)]
-        _ ->
-          let (dx, dy) = (negate (sinD (shAngle s)), cosD (shAngle s))
-              half = abs dx * w / 2 + abs dy * h / 2
-           in AxialAt (sub c (scaleP half (dx, dy))) (add c (scaleP half (dx, dy))) ([(0, shBottom s)] <> maybe [] (\m -> [(0.5, m)]) (shMiddle s) <> [(1, shTop s)])
-
 -- | A path decorated: brace, zigzag or snake (each along the straight line from the first to the last point).
-decorate :: TikzEnv -> [KV] -> [Seg] -> [Seg]
-decorate _ kvs segs = case (pointsOf segs, name) of
-  (p0 : more@(_ : _), Just "brace") -> brace p0 (last more)
-  (ps@(_ : _ : _), Just n) | n `elem` ["zigzag", "snake"] -> wave (n == "snake") ps
-  _ -> segs
+decorate :: [KV] -> [Seg] -> Either Text [Seg]
+decorate kvs segs = do
+  traverse_ known kvs
+  name <- case [k | (k, Nothing) <- kvs, k `elem` names] <> [n | ("name", Just n) <- kvs] of
+    k : _ -> pure k
+    [] -> Left ("G08812" <> ": decoration の種類がありません（brace、zigzag、snake を読みます）")
+  amp <- val "amplitude" 2.5
+  aspect <- val "aspect" 0.5
+  raise <- val "raise" 0
+  segLen <- val "segment length" 10
+  pure $ case pointsOf segs of
+    p0 : more@(_ : _) | name == "brace" -> brace amp aspect raise p0 (last more)
+    ps@(_ : _ : _) -> wave amp segLen (name == "snake") ps
+    _ -> segs
   where
-    name = case [k | (k, Nothing) <- kvs, k `elem` ["brace", "zigzag", "snake"]] of
-      k : _ -> Just k
-      [] -> Nothing
-    val k d = fromMaybe d (lookup k [(a, b) | (a, Just b) <- kvs] >>= \t -> either (const Nothing) (Just . fst) (evalExpr Map.empty t))
-    amp = val "amplitude" 2.5
-    aspect = val "aspect" 0.5
-    raise = val "raise" 0
-    segLen = val "segment length" 10
+    names = ["brace", "zigzag", "snake"]
+    known = \case
+      (k, Nothing) | k `elem` "mirror" : names -> pure ()
+      ("name", Just n) | n `elem` names -> pure ()
+      (k, Just _) | k `elem` ["amplitude", "aspect", "raise", "segment length"] -> pure ()
+      (k, v) -> Left ("G08812" <> ": decoration を知りません: " <> k <> maybe "" ("=" <>) v)
+    val k d = maybe (pure d) (fmap fst . evalExpr Map.empty) (lookup k [(a, b) | (a, Just b) <- kvs])
     mirror = any ((== "mirror") . fst) kvs
     pointsOf = map snd . filter (\(_, s) -> isPt s) . map (\s -> (s, endOf s))
       where
@@ -1346,7 +1316,7 @@ decorate _ kvs segs = case (pointsOf segs, name) of
       SLine p -> p
       SCurve _ _ p -> p
       SClose -> (0, 0)
-    brace p0 p1 =
+    brace amp aspect raise p0 p1 =
       let u = norm (sub p1 p0)
           n0 = (negate (snd u), fst u)
           n = if mirror then scaleP (-1) n0 else n0
@@ -1362,7 +1332,7 @@ decorate _ kvs segs = case (pointsOf segs, name) of
             SLine (f (l - a, 0.5 * a)),
             SCurve (f (l - 0.5 * a, 0.5 * a)) (f (l - 0.15 * a, 0.3 * a)) (f (l, 0))
           ]
-    wave smoothW = \case
+    wave amp segLen smoothW = \case
       [] -> []
       ps@(p0 : _) ->
         let p1 = foldl (\_ q -> q) p0 ps
@@ -1433,6 +1403,10 @@ buildPath env st0 opts src = do
             (c, rest) <- coordText t
             (p, g) <- coordAt env st frame c
             go st (moveTo ps p g) rest
+        | Just rest <- T.stripPrefix "--" t,
+          Just r1 <- T.stripPrefix "plot" (T.stripStart rest),
+          startsOp r1 ->
+            plotOp True st ps r1
         | Just rest <- T.stripPrefix "--" t -> lineOp st ps KLine opts rest
         | Just rest <- T.stripPrefix "-|" t -> lineOp st ps KHV opts rest
         | Just rest <- T.stripPrefix "|-" t -> lineOp st ps KVH opts rest
@@ -1509,21 +1483,7 @@ buildPath env st0 opts src = do
                 syl = stepY / uy * uy
                 segs = concat [map (mapSeg (appM fm)) [SMove (x, min y0 y1), SLine (x, max y0 y1)] | x <- between x0 x1 sxl] <> concat [map (mapSeg (appM fm)) [SMove (min x0 x1, y), SLine (max x0 x1, y)] | y <- between y0 y1 syl]
             go st ps {psSegs = reverse segs <> psSegs ps, psCur = Just p1, psCurNode = Nothing} rest'
-        | Just rest <- T.stripPrefix "plot" t -> do
-            let (o, r1) = bracket (T.stripStart rest)
-            popts <- subOpts st o
-            (runs, rest') <- plotPoints st popts (T.stripStart r1)
-            let segsOf pts = case pts of
-                  [] -> []
-                  p : more
-                    | oSmooth popts || oSmooth opts -> smoothSegs (p : more)
-                    | otherwise -> SMove p : map SLine more
-                -- the first run continues the path (--plot) or moves to its start
-                segs = concatMap segsOf runs
-                lastPt = case filter (not . null) runs of
-                  [] -> psCur ps
-                  rs -> Just (last (last rs))
-            go st ps {psSegs = reverse segs <> psSegs ps, psCur = lastPt, psCurNode = Nothing, psStart = psStart ps `orElse` (case runs of (p : _) : _ -> Just p; _ -> Nothing)} rest'
+        | Just rest <- T.stripPrefix "plot" t -> plotOp False st ps rest
         | Just rest <- T.stripPrefix "node" t -> do
             (spec, rest') <- nodeSpec rest
             (st', drawn, ps') <- placeOnPath st ps spec
@@ -1533,6 +1493,22 @@ buildPath env st0 opts src = do
             (st', drawn, ps') <- placeOnPath st ps spec
             go st' ps' {psAfter = reverse drawn <> psAfter ps'} rest'
         | otherwise -> Left ("TikZ のパスを読めません: " <> T.take 30 t)
+    -- a plot starts a new piece at its first point, or after -- goes on from the current one
+    plotOp joined st ps rest = do
+      let (o, r1) = bracket (T.stripStart rest)
+      popts <- subOpts st o
+      (runs, rest') <- plotPoints st popts (T.stripStart r1)
+      let segsOf pts = case pts of
+            [] -> []
+            p : more
+              | oSmooth popts || oSmooth opts -> smoothSegs (p : more)
+              | otherwise -> SMove p : map SLine more
+          firstPt = listToMaybe (concat runs)
+          (ps1, segs) = case (concatMap segsOf runs, psCur ps) of
+            (SMove p : more, Just p0) | joined -> (fixStart ps p0 (maybe p0 (`borderToward` p) (psCurNode ps)), SLine p : more)
+            (all', _) -> (ps, all')
+          lastPt = listToMaybe (reverse (concat runs)) `orElse` psCur ps
+      go st ps1 {psSegs = reverse segs <> psSegs ps1, psCur = lastPt, psCurNode = Nothing, psStart = psStart ps `orElse` firstPt} rest'
     fst' (a, _) = a
     snd' (_, b) = b
     orElse a b = a <|> b
@@ -1837,7 +1813,8 @@ placeNode env st frame base spec cur piece = do
       textBL = (fst c - nbWidth nb / 2, ngBase g)
       textM = mulM rotM (translateM textBL)
       text = [DText textM nb (if oMatrixOf o == Just True then "math" else "node") (nsText spec) | not (nsCoordinate spec), not (T.null (T.strip (nsText spec)))]
-  (st2, labels) <- foldM (label o g) (st1, []) (oLabels o)
+  (stL, labels) <- foldM (label "every label" (oLabelDist o) o g) (st1, []) (oLabels o)
+  (st2, pins) <- foldM (pin o g) (stL, []) (oPins o)
   (st3, initial) <- case oInitial o of
     Nothing -> pure (st2, [])
     Just (angle, txt, d) -> do
@@ -1848,28 +1825,37 @@ placeNode env st frame base spec cur piece = do
       let tspec = NodeSpec [("anchor", Just (compassAnchor (angle + 180)))] Nothing Nothing txt False False
       (s', d') <- placeNode env st2 (Frame idM (cm, 0) (0, cm)) (nodeBase env o) tspec (Just tailAt) Nothing
       pure (s', arrow <> d')
-  pure (st3, shape <> text <> labels <> initial)
+  pure (st3, shape <> text <> labels <> pins <> initial)
   where
     dimOf x = (\(v, u) -> if u then v else v * cm) <$> evalExpr Map.empty (unbrace x)
-    label o g (s, acc) spec0 = do
+    label style far o g (s, acc) spec0 = do
+      (angle, lo, txt) <- labelSpec spec0
+      let at = add (borderAngle g angle) (scaleP far (dirOf angle))
+          lspec = NodeSpec ([(style, Nothing), ("anchor", Just (compassAnchor (angle + 180)))] <> lo) Nothing Nothing txt False False
+      (s', d) <- placeNode env s (Frame idM (cm, 0) (0, cm)) (nodeBase env o) lspec (Just at) Nothing
+      pure (s', acc <> d)
+    -- a label at the distance of a pin, and the line from the node to it
+    pin o g (s, acc) spec0 = do
+      (angle, _, _) <- labelSpec spec0
+      (kvs, _) <- expandKVs (cStyles (stCtx s)) ([("draw", Nothing), ("every pin edge", Nothing)] <> oPinEdge o)
+      eo <- foldM (applyKV env) (opts0 env) kvs
+      let from = borderAngle g angle
+      line <- paintPath env eo [SMove from, SLine (add from (scaleP (oPinDist o) (dirOf angle)))]
+      label "every pin" (oPinDist o) o g (s, acc <> line) spec0
+    labelSpec spec0 = do
       let (lo, rest) = bracket (T.strip spec0)
           (posT, txt) = case topBreak ':' rest of
             Just (a, b) -> (T.strip a, T.strip b)
             Nothing -> ("above", T.strip rest)
-          angle = case posT of
-            "above" -> 90
-            "below" -> 270
-            "left" -> 180
-            "right" -> 0
-            "above left" -> 135
-            "above right" -> 45
-            "below left" -> 225
-            "below right" -> 315
-            n -> fromRight 90 (evalNumber Map.empty n)
-          at = add (borderAngle g angle) (scaleP (oLabelDist o) (dirOf angle))
-          lspec = NodeSpec ([("every label", Nothing), ("anchor", Just (compassAnchor (angle + 180)))] <> parseKVs lo) Nothing Nothing (unbrace txt) False False
-      (s', d) <- placeNode env s (Frame idM (cm, 0) (0, cm)) (nodeBase env o) lspec (Just at) Nothing
-      pure (s', acc <> d)
+      angle <- case lookup posT labelAngles of
+        Just a -> pure a
+        Nothing -> either (const (Left ("G08812" <> ": label と pin の位置を読めません: " <> posT))) pure (evalNumber Map.empty posT)
+      pure (angle, parseKVs lo, unbrace txt)
+    labelAngles =
+      [ (name, 45 * fromIntegral k)
+      | (k, ns) <- zip [0 :: Int ..] [["right", "east"], ["above right", "north east"], ["above", "north"], ["above left", "north west"], ["left", "west"], ["below left", "south west"], ["below", "south"], ["below right", "south east"]],
+        name <- ns
+      ]
     oppositeOf = \case
       "above" -> "south"
       "below" -> "north"

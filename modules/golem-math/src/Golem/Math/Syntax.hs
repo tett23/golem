@@ -12,11 +12,13 @@ module Golem.Math.Syntax
     Display (..),
     DisplayRow (..),
     parseMathWithDiags,
+    mathDiagnostic,
     parseDisplayWithDiags,
     newCommandsWithSpan,
     validateNewCommands,
     parseStyleMacros,
     nodesToMathExpr,
+    restyle,
     nodeToMathExpr,
     mathExprToNodes,
     mathExprToTex,
@@ -35,7 +37,8 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR (MathExpr (..))
 import Golem.Math.Symbols
-import Golem.Syntax.Span (SrcSpan)
+import Golem.Syntax.Diagnostic (Diagnostic (..), Severity (Error), diagnostic)
+import Golem.Syntax.Span (SrcSpan (..), mkSpan)
 import Text.Read (readMaybe)
 
 data Style = SDisplay | SText | SScript | SScriptScript
@@ -117,6 +120,32 @@ mathDiagCode = \case
 
 mkMathDiag :: MathError -> (Int, Int) -> Maybe SrcSpan -> MathDiag
 mkMathDiag e = MathDiag (mathDiagCode e) e
+
+-- | Convert a golem-math diagnostic to a Golem diagnostic with span and macro definition info (root ADR 0703).
+mathDiagnostic :: SrcSpan -> MathDiag -> Diagnostic
+mathDiagnostic baseSp (MathDiag _ errKind (s, e) defSpan) =
+  let fid = spanFile baseSp
+      dSp = mkSpan fid (spanStart baseSp + s) (spanStart baseSp + e)
+      (code, msg) = mathErrorCodeMsg errKind
+      rel = [(dsp, "マクロの定義位置") | Just dsp <- [defSpan]]
+   in (diagnostic code Error dSp msg) {diagRelated = rel}
+  where
+    mathErrorCodeMsg = \case
+      UnknownCommand cmd -> ("G02802", "未知の数式命令です: \\" <> cmd)
+      Unsupported cmd -> ("G02803", "対象外の数式命令です: \\" <> cmd)
+      MissingArgument ctxName -> ("G02804", "数式命令の引数が足りません: " <> ctxName)
+      UnbalancedBraces -> ("G02805", "数式の波括弧が対応していません")
+      UnmatchedLeft -> ("G02807", "対応する \\right がありません")
+      UnmatchedRight -> ("G02808", "対応する \\left がありません")
+      BadDelimiter d -> ("G02809", "不正な数式の区切り文字です: " <> d)
+      UnknownEnvironment name -> ("G02810", "未知の数式環境です: " <> name)
+      MismatchedEnd a b -> ("G02811", "数式環境の終端が一致しません: " <> a <> " と " <> b)
+      AlignmentOutside -> ("G02812", "列区切り & の位置が不正です")
+      RowBreakOutside -> ("G02813", "行区切り \\\\ の位置が不正です")
+      MacroTooDeep -> ("G02814", "数式マクロの展開が深さの上限 64 を超えました")
+      MacroDefinitionError cmd -> ("G02815", "原稿の数式マクロ定義が不正です: " <> cmd)
+      InlineAlignmentEnvironment name -> ("G02817", "インライン数式では揃え環境を使えません: " <> name)
+      MacroGeneratedDisplayStructure sym -> ("G02818", "マクロの展開結果がディスプレイ数式の行や列の構造を作っています: " <> sym)
 
 -- | A macro: its number of arguments, its body as written, and optional definition span.
 data Macro = Macro
@@ -1044,6 +1073,32 @@ dimension t0 =
       '-' : '.' : more -> "-0." <> more
       n -> n
 
+{- | The nodes in an alphabet, down to the letters: a letter with an alphabet
+of its own keeps it.
+-}
+restyle :: Variant -> Node -> Node
+restyle v = \case
+  -- PROTOTYPE: a hyphen in a sans-serif or monospace name (a rule name such as T-App) is a hyphen, not a minus
+  NChar VNormal '\x2212' Bin | v `elem` [VSans, VMono] -> NChar v '-' Ord
+  NChar VNormal c cls -> NChar v c cls
+  NGroup ns -> NGroup (go ns)
+  NClass cls ns -> NClass cls (go ns)
+  NScripts b sup sub -> NScripts (restyle v b) (go <$> sup) (go <$> sub)
+  NFrac kind st a b -> NFrac kind st (go a) (go b)
+  NSqrt i b -> NSqrt (go <$> i) (go b)
+  NLeftRight l b r -> NLeftRight l (go b) r
+  NAccent c stretch b -> NAccent c stretch (go b)
+  NOverline b -> NOverline (go b)
+  NUnderline b -> NUnderline (go b)
+  NMatrix kind rows -> NMatrix kind (map (map go) rows)
+  NPhantom w h b -> NPhantom w h (go b)
+  NOver cls b up lo -> NOver cls (go b) (go <$> up) (go <$> lo)
+  NXArrow c lo up -> NXArrow c (go <$> lo) (go up)
+  NWideArrow c over b -> NWideArrow c over (go b)
+  n -> n
+  where
+    go = map (restyle v)
+
 -- | Convert a list of parsed math AST nodes into the semantic IR 'MathExpr'.
 nodesToMathExpr :: [Node] -> MathExpr
 nodesToMathExpr = \case
@@ -1058,6 +1113,8 @@ nodeToMathExpr = \case
      in case cls of
           Ord
             | isDigit c -> MathOp "mn" [MathAtom (T.singleton sc)]
+            -- a letter that an atom would set in italics
+            | styleChar VNormal sc /= sc -> MathOp "mathrm" [MathAtom (T.singleton sc)]
             | otherwise -> MathAtom (T.singleton sc)
           _ -> MathOp "mo" [MathAtom (T.singleton sc)]
   NGroup ns -> nodesToMathExpr ns
@@ -1097,9 +1154,6 @@ nodeToMathExpr = \case
   NRowGap _ -> MathSeq []
   NError t -> MathOp "merror" [MathAtom ("\\" <> t)]
   where
-    restyle v = \case
-      NChar VNormal c cls -> NChar v c cls
-      n -> n
     matrixKindName = \case
       MPlain -> "matrix"
       MParen -> "pmatrix"
@@ -1129,6 +1183,8 @@ mathExprToNode = \case
     NMatrix (parseMatrixKind envNm) (map (map mathExprToNodes) rows)
   MathOp tag args -> case (tag, args) of
     ("mn", [MathAtom t]) -> textToNode Ord t
+    ("mathrm", [MathAtom t]) | [c] <- T.unpack t -> NChar VUpright c Ord
+    ("mathrm", [MathAtom t]) -> NGroup [NChar VUpright c Ord | c <- T.unpack t]
     ("mo", [MathAtom t]) -> textToNode (maybe Ord (charClass . fst) (T.uncons t)) t
     ("frac", [a, b]) -> NFrac FracRule Nothing (mathExprToNodes a) (mathExprToNodes b)
     ("dfrac", [a, b]) -> NFrac FracRule (Just SDisplay) (mathExprToNodes a) (mathExprToNodes b)
@@ -1178,7 +1234,7 @@ mathExprToNode = \case
 mathExprToTex :: MathExpr -> Text
 mathExprToTex = \case
   MathAtom t -> t
-  MathSeq xs -> T.intercalate " " (filter (not . T.null) (map mathExprToTex xs))
+  MathSeq xs -> T.intercalate " " (filter (not . T.null) (map mathExprToTex (words' xs)))
   MathScript b sup sub ->
     mathExprToTex b
       <> maybe "" (\s -> "^{" <> mathExprToTex s <> "}") sup
@@ -1194,6 +1250,7 @@ mathExprToTex = \case
   MathOp tag args -> case (tag, args) of
     ("mn", [MathAtom t]) -> t
     ("mo", [MathAtom t]) -> t
+    ("mathrm", [MathAtom t]) -> "\\mathrm{" <> t <> "}"
     ("frac", [a, b]) -> "\\frac{" <> mathExprToTex a <> "}{" <> mathExprToTex b <> "}"
     ("dfrac", [a, b]) -> "\\dfrac{" <> mathExprToTex a <> "}{" <> mathExprToTex b <> "}"
     ("tfrac", [a, b]) -> "\\tfrac{" <> mathExprToTex a <> "}{" <> mathExprToTex b <> "}"
@@ -1214,3 +1271,11 @@ mathExprToTex = \case
     ("mphantom", [b]) -> "\\phantom{" <> mathExprToTex b <> "}"
     ("merror", [MathAtom t]) -> t
     _ -> T.intercalate " " (map mathExprToTex args)
+  where
+    -- the upright letters side by side are one word, whose scripts are those of its last letter
+    words' = \case
+      MathOp "mathrm" [MathAtom a] : MathOp "mathrm" [MathAtom b] : more -> words' (upright (a <> b) : more)
+      MathOp "mathrm" [MathAtom a] : MathScript (MathOp "mathrm" [MathAtom b]) sup sub : more -> MathScript (upright (a <> b)) sup sub : words' more
+      x : more -> x : words' more
+      [] -> []
+    upright t = MathOp "mathrm" [MathAtom t]

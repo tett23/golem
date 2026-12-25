@@ -56,7 +56,7 @@ testMathFont =
       mfAssembly = \_ _ -> ([], 0),
       mfMinOverlap = const (1 % 10),
       mfKern = \_ _ _ -> 0,
-      mfText = \t -> [(1, ord c, 1 % 2, (0, 0, 1 % 2, 7 % 10)) | c <- T.unpack t]
+      mfText = \t -> [(1, ord c, T.singleton c, 1 % 2, (0, 0, 1 % 2, 7 % 10)) | c <- T.unpack t]
     }
 
 main :: IO ()
@@ -78,6 +78,23 @@ main =
                in mathExprToNodes (nodesToMathExpr nodes) @?= nodes
           | src <- ["1-2", "1\\iff 2", "1\\propto 2", "1:2", "1\\mapsto 2", "\\{1\\}", "\\bigcup_{1}^{2}3", "\\bigcap_{1}3", "\\sum_{1}3", "\\int_{1}^{2}3", "\\lim_{1}3", "\\limsup_{1}3", "\\sin 3"]
           ],
+        testGroup
+          "root ADR 0639: an alphabet goes down to the letters and outlives the semantic IR"
+          $ let through src = mathExprToNodes (nodesToMathExpr (fst (parseMath' Map.empty src)))
+                up c = NChar VUpright c Ord
+                plain c = NChar VNormal c Ord
+             in [ testCase "\\mathrm" $ through "\\mathrm{H_2O}" @?= [NScripts (up 'H') Nothing (Just [plain '2']), up 'O'],
+                  testCase "\\mathbf" $ through "\\mathbf{A_x}" @?= [NScripts (plain '\x1D400') Nothing (Just [plain '\x1D431'])],
+                  testCase "in a fraction" $ through "\\mathrm{\\frac{A}{B}}" @?= [NFrac FracRule Nothing [up 'A'] [up 'B']],
+                  testCase "an alphabet inside another" $ through "\\mathrm{A\\mathbf{B}}" @?= [up 'A', plain '\x1D401'],
+                  testCase "a letter without one stays in italics" $ through "A" @?= [plain '\x1D434'],
+                  testCase "in TeX, the letters of a name are one word" $
+                    mathExprToTex (nodesToMathExpr (fst (parseMath' Map.empty "\\mathrm{id}_1 + 2\\mathrm{GL} = 3")))
+                      @?= "\\mathrm{id}_{1} + 2 \\mathrm{GL} = 3",
+                  testCase "in MathML" $
+                    mathExprToMathML False "" (nodesToMathExpr (fst (parseMath' Map.empty "\\mathrm{A}")))
+                      @?= XEl "math" [("xmlns", "http://www.w3.org/1998/Math/MathML"), ("display", "inline"), ("alttext", "")] [XEl "mi" [("mathvariant", "normal")] [XText "A"]]
+                ],
         testCase "unknown commands are each reported" $
           snd (parseMath' Map.empty "\\foo + \\bar x + \\color{red}") @?= [UnknownCommand "foo", Unsupported "color"],
         testCase "left right" $

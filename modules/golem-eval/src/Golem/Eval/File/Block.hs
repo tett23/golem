@@ -764,7 +764,7 @@ mathFence ctx sp lang args0 ls = case lang of
     macros <- gets stFileMathMacros
     let localMacros = MS.newCommandsWithSpan bodySpan src
         (MS.Display dRows, diags) = MS.parseDisplayWithDiags macros src
-        ds = map (evalMathDiag bodySpan) diags
+        ds = map (MS.mathDiagnostic bodySpan) diags
     mapM_ report ds
     when (null ds) $ modify' (\st -> st {stFileMathMacros = Map.union localMacros (stFileMathMacros st)})
     let irRows =

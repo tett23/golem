@@ -412,11 +412,11 @@ data PdfLayout = PdfLayout
     -- | sidenotes by page number (golem-driver ADR 0006)
     plSidenotes :: !(Map Int [PlacedSidenote]),
     {- | the cell lines on each grid line of a table, shifted to their
-    columns (golem-driver ADR 0008), each with its place among the lines of
-    its row: 0 for a cell at the size of the grid, whose lines are on grid
-    lines of their own; the lines of cells of another size are on the first
-    grid line of their row, a pitch of their size apart (docs/adr/0262)
-    -} plTableLines :: !(Map Int [(Int, SetLine)]),
+    columns (golem-driver ADR 0008), each with how far from the top of its
+    grid line it starts: 0 for a cell at the size of the grid, whose lines
+    are on grid lines of their own; the lines of cells of another size are a
+    pitch of their size apart from the top of their row (docs/adr/0262)
+    -} plTableLines :: !(Map Int [(Sp, SetLine)]),
     -- | the width of each table and its grid lines (golem-driver ADR 0031)
     plTables :: !(Map Int TableGeometry),
     -- | the leader and page number of each table of contents entry, by its last line (golem-driver ADR 0009)
@@ -473,7 +473,7 @@ data Built = Built
     bHeadings :: Map Int HeadingBlock,
     -- | errors found while building (G07022, G07023, G07024, G07041, G07042)
     bErrors :: [Diagnostic],
-    bTableLines :: Map Int [(Int, SetLine)],
+    bTableLines :: Map Int [(Sp, SetLine)],
     bTables :: Map Int TableGeometry,
     -- | the span of each heading block by its first line (golem-driver ADR 0009)
     bHeadingSpans :: Map Int SrcSpan,
@@ -1393,7 +1393,7 @@ data Numbered = Numbered
     nuFigures :: Map Int PlacedFigure,
     nuHeadings :: Map Int HeadingBlock,
     nuErrors :: [Diagnostic],
-    nuTableLines :: Map Int [(Int, SetLine)],
+    nuTableLines :: Map Int [(Sp, SetLine)],
     nuTables :: Map Int TableGeometry,
     nuHeadingSpans :: Map Int SrcSpan,
     -- | the heading, the end of the title and the unit of each table of contents entry, by its last line
