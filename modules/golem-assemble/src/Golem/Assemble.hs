@@ -295,9 +295,7 @@ data Book = Book
     bookBibliographyEntries :: !(Map (Maybe ListAt, Text) [EntryPart Inline]),
     -- | The markup of the works cited, set in the entries and the marks and written in no document (root ADR 0790).
     bookBibliographyMarkup :: ![Document],
-    {- | The markup of the frames of master pages, by the name of the frame
-    (root ADR 0809). The PDF alone sets it, so 'bookTexts' leaves it out.
-    -}
+    -- | The markup of the frames of master pages, by the name of the frame (root ADR 0809); only the PDF sets it, so 'bookTexts' leaves it out.
     bookFrameMarkup :: !(Map Text FrameMarkupInlines),
     -- | Resolved labels, including empty labels, for declared list styles.
     bookBibliographyLabels :: !(Map (Maybe ListAt, Text) Text),
