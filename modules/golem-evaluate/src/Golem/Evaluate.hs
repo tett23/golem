@@ -40,6 +40,7 @@ module Golem.Evaluate
 where
 
 import Control.Applicative ((<|>))
+import Control.DeepSeq (rnf)
 import Control.Exception (SomeException, try)
 import Control.Monad (forM, void)
 import Data.Bifunctor (first)
@@ -88,6 +89,7 @@ import Golem.Evaluate.Cache (evalCacheKey, loadEvalCache, saveEvalCache)
 import Golem.Evaluate.Functions (LoadedFunctions (..), RequiredFiles (..), loadFunctions, loadRequiredFiles, requiredFileSet, requirementHandlers)
 import Golem.Evaluate.Plugins (DescribedPlugins (..), FunctionFilter, HostContext (..), LoadedPlugins (..), defaultCacheDir, describePlugins, loadPlugins)
 import Golem.Evaluate.ProjectVars (projectVarDiagnostics, projectVarTexts)
+import Golem.Evaluate.Stages (EvaluateStage (..), StageObserver, observeStage)
 import Golem.Evaluate.TitleFormats (localTitleFormatDiagnostics, resolveTitleFormats, titleFormatSetDiagnostics, titleFormatStyleDiagnostics, titleFormatsOf)
 import Golem.Evaluate.Verse (numberVerseDocument)
 import Golem.Length (Sp (..))
@@ -244,36 +246,29 @@ replaces file contents (unsaved edits in the LSP).
 -}
 evaluateProjectWith :: Files -> Map FilePath Text -> Profile -> FilePath -> IO (Either ProjectFailure Evaluated)
 evaluateProjectWith files overlay profile root =
-  fmap (fmap fst) (evaluateProjectWithBookChecks Nothing files overlay profile root)
+  fmap (fmap fst) (evaluateProjectWithBookChecks Nothing Nothing files overlay profile root)
 
 -- | Like 'evaluateProjectWith', with an optional chapter evaluation cache directory.
 evaluateProjectWithCache :: Maybe FilePath -> Files -> Map FilePath Text -> Profile -> FilePath -> IO (Either ProjectFailure Evaluated)
 evaluateProjectWithCache cacheDir files overlay profile root =
-  fmap (fmap fst) (evaluateProjectWithBookChecksCached cacheDir Nothing files overlay profile root)
+  fmap (fmap fst) (evaluateProjectInternal Nothing cacheDir Nothing files overlay profile root)
 
 {- | Run target-specific book checks before evaluating any of its manuscripts.
 The caller owns the disposition of each target and combines the diagnostics.
+The observer is told of the stages (root ADR 0801).
 -}
 evaluateProjectWithBookChecks ::
+  Maybe StageObserver ->
   Maybe (Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]) ->
   Files ->
   Map FilePath Text ->
   Profile ->
   FilePath ->
   IO (Either ProjectFailure (Evaluated, [Diagnostic]))
-evaluateProjectWithBookChecks = evaluateProjectWithBookChecksCached Nothing
-
-evaluateProjectWithBookChecksCached ::
-  Maybe FilePath ->
-  Maybe (Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]) ->
-  Files ->
-  Map FilePath Text ->
-  Profile ->
-  FilePath ->
-  IO (Either ProjectFailure (Evaluated, [Diagnostic]))
-evaluateProjectWithBookChecksCached = evaluateProjectInternal
+evaluateProjectWithBookChecks stages = evaluateProjectInternal stages Nothing
 
 evaluateProjectInternal ::
+  Maybe StageObserver ->
   Maybe FilePath ->
   Maybe (Project -> Style -> FileId -> Map FileId Overrides -> [Diagnostic]) ->
   Files ->
@@ -281,57 +276,72 @@ evaluateProjectInternal ::
   Profile ->
   FilePath ->
   IO (Either ProjectFailure (Evaluated, [Diagnostic]))
-evaluateProjectInternal evalCacheDir bookChecks files overlay profile root = do
+evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile root = do
   cacheDir <- defaultCacheDir
   lockText <- readMaybeText files "plugins.lock"
   -- the plugins are read before the sources, whose syntax they declare; after an error the sources have none of it (root ADR 0785)
   let syntaxOf mfid mtext manifest = do
         described <- describePlugins root cacheDir mfid mtext (fromMaybe "" lockText) manifest
         pure (fromRight noDelimiters (dpSyntax described), described)
-  lp <- loadProjectWithImportDeclaration syntaxOf declareBundledImport files overlay root
+      -- not the plugins as described: they hold the functions of their modules
+      forceLoaded = either rnf (\(project, _, styleBytes, styleText, styled) -> rnf (project, styleBytes, styleText, styled))
+  lp <- observeStage stages StageLoad forceLoaded $ do
+    loaded <- loadProjectWithImportDeclaration syntaxOf declareBundledImport files overlay root
+    case loaded of
+      Left f -> pure (Left f)
+      Right (project, describedPlugins) -> do
+        styleBytes <- readMaybeBytes files "style.toml"
+        -- style.toml passes the reading stage too (golem-parser ADR 0009)
+        let styleRead = traverse (readTomlFile (styleFileId project) "style.toml") styleBytes
+        pure (Right (project, describedPlugins, styleBytes, fromRight Nothing styleRead, first rfDiagnostics styleRead >>= loadStyle (styleFileId project)))
   case lp of
     Left f -> pure (Left f)
-    Right (project, describedPlugins) -> do
-      styleBytes <- readMaybeBytes files "style.toml"
+    Right (project, describedPlugins, styleBytes, styleText, styled) -> do
       let -- G03023: the default style, when there is no style.toml (golem-syntax ADR 0002)
           defaultStyleNotice = [notice "G03023" (mkSpan (projectManifestFile project) 0 0) "style.toml がないので、既定の体裁で組みます" | isNothing styleBytes]
           -- G03120: no paragraph-separator in [source], read in the line style (docs/adr/0193)
           defaultSeparatorNotice = [notice "G03120" (mkSpan (projectManifestFile project) 0 0) "段落の区切り方を書いていないので、改行の様式（paragraph-separator = \"line\"）で読みます" | not (manifestParagraphSeparatorWritten (projectManifest project))]
           manifest0 = projectManifest project
           styleFid = styleFileId project
-      -- style.toml passes the reading stage too (golem-parser ADR 0009)
-      let styleRead = traverse (readTomlFile styleFid "style.toml") styleBytes
-          styleText = fromRight Nothing styleRead
           -- G03100: a zero indent of table (golem-driver ADR 0043, docs/adr/0367)
           styleNoticeDiags = maybe [] (styleNotices styleFid) styleText
           synDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
-      case first rfDiagnostics styleRead >>= loadStyle styleFid of
+      case styled of
         -- style.toml is where its errors point (golem-project ADR 0006)
         Left ds -> pure (Left (ProjectFailure ds (Map.insert styleFid (maybe (SourceInfo "style.toml" (mkLineIndex "")) (readInfo "style.toml") styleBytes) (sourceInfos project))))
         Right style -> do
           {- the plugins are loaded with or without a syntax error: loading
           reads the manifest, plugins.lock and the cache, not the sources
           (docs/adr ADR 0031) -}
-          -- the files functions may read, whether or not a chapter calls a function (docs/adr/0161)
-          required <- loadRequiredFiles files overlay (projectManifestFile project) (projectManifestText project) manifest0
-          -- the functions of the .emet of @import and [[filters]] (docs/adr/0162)
-          (filterRootDiags, emetRoots) <- functionRoots files project style
-          let handlers = requirementHandlers (bookSettings style) required
-          (fnDiags, fnSources, fnProg, table, functionFilter, filterNameDiags, readsSettings) <- do
+          let {- the diagnostics, the texts and the sources: not the program, which is held
+              by the runtime of Emet, nor the functions, the filter and the hook of the
+              plugins, which are functions -}
+              forceExtensions (required, (filterRootDiags, emetRoots), _, (fnDiags, fnSources, _, _, _, filterNameDiags, readsSettings), LoadedPlugins hookE checkWarnings pluginSources) =
+                rnf (rqDiagnostics required, rqTexts required, filterRootDiags, emetRoots)
+                  `seq` rnf (fnDiags, fnSources, filterNameDiags, readsSettings)
+                  `seq` rnf (either rnf (`seq` ()) hookE, checkWarnings, pluginSources)
+          (required, (filterRootDiags, _), handlers, (fnDiags, fnSources, fnProg, table, _, filterNameDiags, readsSettings), LoadedPlugins hookE checkWarnings pluginSources) <- observeStage stages StageExtensions forceExtensions $ do
+            -- the files functions may read, whether or not a chapter calls a function (docs/adr/0161)
+            required <- loadRequiredFiles files overlay (projectManifestFile project) (projectManifestText project) manifest0
+            -- the functions of the .emet of @import and [[filters]] (docs/adr/0162)
+            roots@(_, emetRoots) <- functionRoots files project style
+            let handlers = requirementHandlers (bookSettings style) required
             functions <-
               if null emetRoots
                 then pure (LoadedFunctions [] Map.empty Nothing)
                 else loadFunctions files overlay (functionsFileBase project) manifest0 emetRoots
-            pure
-              ( lfDiagnostics functions,
-                lfSources functions,
-                lfProgram functions,
-                functionTableOf handlers project emetRoots functions,
-                functionFilterOf handlers project (lfProgram functions),
-                unknownFilters project (lfProgram functions),
-                or [True | Just p <- [lfProgram functions], (ReqSetting _, _) <- embedProgramRequirements p]
-              )
-          LoadedPlugins hookE checkWarnings pluginSources <- loadPlugins describedPlugins root overlay (projectManifestFile project) (projectManifestText project) (lockFileId project) (dataFileBase project) (hostContext style) functionFilter manifest0
+            let functionFilter = functionFilterOf handlers project (lfProgram functions)
+                ofFunctions =
+                  ( lfDiagnostics functions,
+                    lfSources functions,
+                    lfProgram functions,
+                    functionTableOf handlers project emetRoots functions,
+                    functionFilter,
+                    unknownFilters project (lfProgram functions),
+                    or [True | Just p <- [lfProgram functions], (ReqSetting _, _) <- embedProgramRequirements p]
+                  )
+            plugins <- loadPlugins describedPlugins root overlay (projectManifestFile project) (projectManifestText project) (lockFileId project) (dataFileBase project) (hostContext style) functionFilter manifest0
+            pure (required, roots, handlers, ofFunctions, plugins)
           -- after the plugins failed, a name one might have given is G02282 (root ADR 0461)
           let declaredSyntax = either (const Nothing) Just (dpSyntax describedPlugins)
               (pluginErrors, hook) = either (,noPlugins {phFailed = True}) ([],) hookE
@@ -362,8 +372,6 @@ evaluateProjectInternal evalCacheDir bookChecks files overlay profile root = do
               !intentFile = projectManifestFile project
               !intentText = projectManifestText project
               intentDiags = pdfaIntentDiagnostics intentFile intentText manifest0 style
-          -- G02033, G02060 and G02074 of the images of the frames of style.toml (root ADR 0527)
-          frameImageDiags <- frameImageDiagnostics files styleFid (fromMaybe "" styleText) style
           let styleSource = if isJust styleBytes then styleFid else projectManifestFile project
               overrides = Map.map (fileOverrides table hook . sfAst) (projectSources project)
               -- the markup of the bibliography is read as that of an empty source, which is not a file of the project (root ADR 0790)
@@ -380,14 +388,25 @@ evaluateProjectInternal evalCacheDir bookChecks files overlay profile root = do
               bookDiagnostics checks = case bookChecks of
                 Nothing -> []
                 Just verifyBook -> length (concatMap fst (Map.elems checks)) `seq` verifyBook project style styleSource overrides
+              readAssets = observeStage stages StageAssets (\(frameImageDiags, LoadedAssets assets sources diags tables, bibliography) -> rnf (frameImageDiags, (assets, sources, diags, tables), bibliography)) $ do
+                -- G02033, G02060 and G02074 of the images of the frames of style.toml (root ADR 0527)
+                frameImageDiags <- frameImageDiagnostics files styleFid (fromMaybe "" styleText) style
+                loaded <- loadAssets files overlay table hook project
+                -- G03026 and G03003 of the bibliography, for every target (golem-doc ADR 0004)
+                bibliography <- loadBibliographyRecords files project (bibliographyContext (laAssets loaded))
+                pure (frameImageDiags, loaded, bibliography)
+              {- the findings of the checks, and not what they prepare: the evaluation of
+              each file, which is a function (root ADR 0801) -}
+              checkStatically assets citeKeys =
+                observeStage stages StageStatic (\(checks, staticBook) -> rnf (map fst (Map.elems checks), staticBook, runningVarDiags, pitchDiags)) $
+                  let checks = checksFor assets citeKeys
+                   in pure (checks, bookDiagnostics checks)
           if hasErrors synDiags
             then do
-              loaded <- loadAssets files overlay table hook project
+              (frameImageDiags, loaded, (bibDiags, citeKeys, records)) <- readAssets
               let assets = laAssets loaded
-              (bibDiags, citeKeys, records) <- loadBibliographyRecords files project (bibliographyContext assets)
-              let checks = checksFor assets citeKeys
-                  staticDiags = concatMap fst (Map.elems checks)
-                  staticBook = bookDiagnostics checks
+              (checks, staticBook) <- checkStatically assets citeKeys
+              let staticDiags = concatMap fst (Map.elems checks)
                   projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> staticDiags
               length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText declaredSyntax Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (\_ _ -> (Nothing, [])) (\current -> reeval profile current style assets citeKeys hook table) pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck (defaultEntries records), staticBook))
             else do
@@ -400,14 +419,11 @@ evaluateProjectInternal evalCacheDir bookChecks files overlay profile root = do
                     ]
                       -- G03319 to G03323 of the body-frame of the chapters, once for each chapter (root ADR 0530)
                       <> manifestBodyFrameDiagnostics (projectManifestFile project) style (projectChapterSites project)
-              loaded <- loadAssets files overlay table hook project
+              (frameImageDiags, loaded, (bibDiags, citeKeys, records)) <- readAssets
               let assets = laAssets loaded
-              -- G03026 and G03003 of the bibliography, for every target (golem-doc ADR 0004)
-              (bibDiags, citeKeys, records) <- loadBibliographyRecords files project (bibliographyContext assets)
               emetBytes <- forM (Map.elems fnSources) (\si -> (siPath si,) <$> readMaybeBytes files (siPath si))
-              let checks = checksFor assets citeKeys
-                  staticBook = bookDiagnostics checks
-                  projectKey =
+              (checks, staticBook) <- checkStatically assets citeKeys
+              let projectKey =
                     sha256 . TE.encodeUtf8 . T.pack . show $
                       ( show profile,
                         projectManifestText project,
@@ -419,7 +435,7 @@ evaluateProjectInternal evalCacheDir bookChecks files overlay profile root = do
                         Set.toAscList citeKeys,
                         Map.toAscList records
                       )
-              results <- length staticBook `seq` evalAllCached evalCacheDir projectKey project (Map.map snd checks)
+              results <- observeStage stages StageS0 rnf (length staticBook `seq` evalAllCached evalCacheDir projectKey project (Map.map snd checks))
               let s0Diags = concatMap erDiagnostics (Map.elems results)
                   -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
                   syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
@@ -435,8 +451,9 @@ evaluateProjectInternal evalCacheDir bookChecks files overlay profile root = do
                      in case assembled of
                           Nothing -> (Nothing, diagnostics)
                           Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved, diagnostics <> extra)
-                  (book, s1Diags) = reassemble project results
                   again current = reeval profile current style assets citeKeys hook table
+              assembledBook <- observeStage stages StageS1 rnf (pure (reassemble project results))
+              let (book, s1Diags) = assembledBook
               length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText declaredSyntax results book (projectDiags <> s0Diags <> s1Diags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags s1Diags reassemble again pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck (defaultEntries records), staticBook))
   where
     defaultEntries = Map.map (\record -> formatEntry (recordMarkup record) (recordEntry record))

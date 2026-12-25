@@ -28,12 +28,14 @@ module Golem.Eval.Value
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Ratio (numerator)
 import Data.Text (Text)
 import Data.Text qualified as T
+import GHC.Generics (Generic)
 import Golem.Doc.IR (Block, BreakKind (..), Figure, FigureCaptionAlign (..), FigureCaptionPosition (..), IndexKind (..), NumberStyle (..))
 import Golem.Eval.Builtin (TableFormat (..))
 import Golem.Parser.AST (Expr (..), Located (..))
@@ -52,7 +54,8 @@ data ArgType
   | ArgList !ArgType
   | ArgAdt !Text ![ArgType]
   | ArgTypeVar !Int
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A type as .emet writes it, for the messages.
 argTypeText :: ArgType -> Text
@@ -90,7 +93,8 @@ data Value
   | -- | the closed range of two integers, both included; the first is not after the last (docs/adr ADR 0113)
     VRange !Integer !Integer
   | VContent !Content
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Built-in values retain the expected type and constructor (root ADR 0583).
 data BuiltinChoice
@@ -104,7 +108,8 @@ data BuiltinChoice
   | TableFormatChoice !TableFormat
   | FigureCaptionPositionChoice !FigureCaptionPosition
   | FigureCaptionAlignChoice !FigureCaptionAlign
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 builtinChoiceName :: BuiltinChoice -> Text
 builtinChoiceName = \case
@@ -151,7 +156,8 @@ nullaryChoices =
   ]
 
 newtype FontTag = FontTag Text
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 fontTagText :: FontTag -> Text
 fontTagText (FontTag text) = text
@@ -165,7 +171,8 @@ data OpenTypeFeature
   = FeatureEnable !FontTag
   | FeatureDisable !FontTag
   | FeatureSelect !FontTag !Int
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 legacyFeature :: Text -> Maybe OpenTypeFeature
 legacyFeature spelling = do
@@ -193,7 +200,8 @@ data KentenShape
   | OpenDoubleCircle
   | Triangle
   | OpenTriangle
-  deriving stock (Bounded, Enum, Eq, Show)
+  deriving stock (Bounded, Enum, Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 kentenChoices :: [KentenShape]
 kentenChoices = [minBound .. maxBound]
@@ -224,7 +232,8 @@ blocks keep their source spans and language in the semantic IR.
 data Content
   = ContentParagraphs !(NonEmpty Block)
   | ContentFigure !Figure
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 {- | An argument of a call of a plugin's command, as golem-doc.cddl's
 @argument@: a positional value, or a keyword and its value (docs/adr/0110).

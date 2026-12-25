@@ -18,6 +18,7 @@ module Golem.Project
   )
 where
 
+import Control.DeepSeq (NFData)
 import Control.Monad (foldM)
 import Data.Bifunctor (bimap, first)
 import Data.Char (toLower)
@@ -30,6 +31,7 @@ import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 import Golem.Parser (ParserOptions, noDelimiters, parseAstWith, parseWith)
 import Golem.Parser.AST (File (..))
 import Golem.Parser.CST (Node)
@@ -50,6 +52,8 @@ data SourceFile = SourceFile
     sfImports :: ![ImportSite],
     sfSyntaxDiagnostics :: ![Diagnostic]
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 data Project = Project
   { projectRoot :: !FilePath,
@@ -67,6 +71,8 @@ data Project = Project
     -- | the syntax of every source file (root ADR 0785)
     projectSyntax :: !ParserOptions
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 {- | The body-frame of each chapter file that names one in the manifest
 (root ADR 0530), by its file; of the last entry of a file written twice,
@@ -96,6 +102,8 @@ data ProjectFailure = ProjectFailure
   { pfDiagnostics :: ![Diagnostic],
     pfSources :: !(Map FileId SourceInfo)
   }
+  deriving stock (Generic)
+  deriving anyclass (NFData)
 
 {- | A failure of the reading stage as a failure of the project: its
 diagnostics, and the file that failed where they point (golem-parser ADR

@@ -26,6 +26,7 @@ module Golem.Bibliography.Csl
   )
 where
 
+import Control.DeepSeq (NFData)
 import Data.Aeson qualified as J
 import Data.Aeson.Key qualified as JK
 import Data.Aeson.KeyMap qualified as KM
@@ -38,6 +39,7 @@ import Data.Maybe (isJust, mapMaybe, maybeToList)
 import Data.Scientific (FPFormat (..), Scientific, base10Exponent, coefficient, formatScientific, normalize, toBoundedInteger)
 import Data.Text qualified as T
 import Data.Vector qualified as V
+import GHC.Generics (Generic)
 import Golem.Bibliography (CslDate (..), CslEntry (..), CslName (..))
 import Golem.Syntax.Chars (firstUnwritable)
 
@@ -59,7 +61,8 @@ of its field, is of inlines @a@ of the caller (root ADR 0790); a decoded
 record has none until the caller reads what is written.
 -}
 data CslRecord a = CslRecord !CslEntry !J.Object !(Map T.Text [a])
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A personal or literal name with its explicit bibliography sort key.
 data CslPerson = CslPerson !CslName !(Maybe T.Text)

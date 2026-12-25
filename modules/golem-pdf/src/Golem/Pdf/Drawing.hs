@@ -20,6 +20,7 @@ module Golem.Pdf.Drawing
   )
 where
 
+import Control.DeepSeq (NFData (..))
 import Data.ByteString (ByteString)
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
@@ -29,6 +30,7 @@ import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Ratio ((%))
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
+import GHC.Generics (Generic)
 import Golem.Color (Rgb8)
 import Golem.Color qualified as Color
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..))
@@ -45,7 +47,8 @@ data Drawing = Drawing
     an SVG (root ADR 0794)
     -} drViewBox :: ![Rational]
   }
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | Whether a drawing is of an SVG, and not one Emet returned or one the page draws itself (root ADR 0794).
 drawnFromSvg :: Drawing -> Bool
@@ -61,6 +64,19 @@ data DrawItem
     DrawGroup ![Rational] !(Maybe (Rational, Rational, Rational, Rational)) ![DrawItem]
   | DrawPdfOps ![PdfOp]
   deriving stock (Eq, Show)
+
+-- | The colours of golem-color, which has no deepseq (root ADR 0474), are whole once they are evaluated.
+instance NFData DrawItem where
+  rnf = \case
+    DrawPath paint segments -> rnf (paint, segments)
+    DrawGradient rule geometry stops segments -> rule `seq` rnf (geometry, segments) `seq` rnfStops stops
+    DrawProcessPath fill stroke segments -> rnf (fill, stroke, segments)
+    DrawProcessGradient geometry colors segments -> rnf (geometry, colors, segments)
+    DrawGroup matrix clip items -> rnf (matrix, clip, items)
+    DrawPdfOps ops -> rnf ops
+
+rnfStops :: [(Rational, Rgb8)] -> ()
+rnfStops = foldr (\(at, color) rest -> rnf at `seq` color `seq` rest) ()
 
 data PdfOp
   = PdfMove !(Rational, Rational)
@@ -96,6 +112,39 @@ data PdfOp
     PdfOverprint !Overprint
   deriving stock (Eq, Show)
 
+instance NFData PdfOp where
+  rnf = \case
+    PdfMove p -> rnf p
+    PdfLine p -> rnf p
+    PdfCurve p q r -> rnf (p, q, r)
+    PdfClose -> ()
+    PdfRect x y w h -> rnf (x, y, w, h)
+    PdfStroke -> ()
+    PdfFill -> ()
+    PdfFillEvenOdd -> ()
+    PdfFillStroke -> ()
+    PdfFillStrokeEvenOdd -> ()
+    PdfEndPath -> ()
+    PdfClip -> ()
+    PdfClipEvenOdd -> ()
+    PdfSaveState -> ()
+    PdfRestoreState -> ()
+    PdfConcatMatrix matrix -> rnf matrix
+    PdfLineWidth width -> rnf width
+    PdfLineCap cap -> rnf cap
+    PdfLineJoin join -> rnf join
+    PdfMiterLimit limit -> rnf limit
+    PdfDash dash phase -> rnf (dash, phase)
+    PdfFillColorSpace space -> rnf space
+    PdfFillProcessColor swatch -> rnf swatch
+    PdfFillRgbColor color -> color `seq` ()
+    PdfStrokeColorSpace space -> rnf space
+    PdfStrokeProcessColor swatch -> rnf swatch
+    PdfStrokeRgbColor color -> color `seq` ()
+    PdfProcessShading geometry colors -> rnf (geometry, colors)
+    PdfRgbShading geometry stops -> rnf geometry `seq` rnfStops stops
+    PdfOverprint overprint -> rnf overprint
+
 data PathPaint = PathPaint
   { -- | sRGB from 0 to 255
     ppFill :: !(Maybe Rgb8),
@@ -103,6 +152,9 @@ data PathPaint = PathPaint
     ppStroke :: !(Maybe PathStroke)
   }
   deriving stock (Eq, Show)
+
+instance NFData PathPaint where
+  rnf (PathPaint fill rule stroke) = maybe () (`seq` ()) fill `seq` rule `seq` rnf stroke
 
 data PathStroke = PathStroke
   { psColor :: !Rgb8,
@@ -118,12 +170,16 @@ data PathStroke = PathStroke
   }
   deriving stock (Eq, Show)
 
+instance NFData PathStroke where
+  rnf (PathStroke color width cap join limit dash offset) = color `seq` cap `seq` join `seq` rnf (width, limit, dash, offset)
+
 data PathSeg
   = SegMove !(Rational, Rational)
   | SegLine !(Rational, Rational)
   | SegCurve !(Rational, Rational) !(Rational, Rational) !(Rational, Rational)
   | SegClose
-  deriving stock (Eq, Show)
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | A number rounded to 1/65536.
 fixed :: Rational -> B.Builder

@@ -10,7 +10,7 @@ build-type:         Simple
 
 common warnings
   ghc-options: -Wall -Wcompat -Wincomplete-record-updates -Wincomplete-uni-patterns -Wredundant-constraints -Werror=incomplete-patterns -Werror
-  default-extensions: DerivingStrategies LambdaCase OverloadedStrings
+  default-extensions: DeriveAnyClass DerivingStrategies LambdaCase OverloadedStrings
 
 -- depends on no golem package (docs/adr ADR 0114)
 library
@@ -20,8 +20,9 @@ library
     Golem.Length
     Golem.Length.Decimal
   build-depends:
-    , base  >=4.20 && <4.21
-    , text  >=2.0  && <2.2
+    , base     >=4.20 && <4.21
+    , deepseq  >=1.5  && <1.6
+    , text     >=2.0  && <2.2
   default-language: GHC2021
 
 test-suite golem-length-test

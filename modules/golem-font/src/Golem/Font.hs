@@ -78,6 +78,7 @@ module Golem.Font
   )
 where
 
+import Control.DeepSeq (NFData)
 import Control.Exception (bracket)
 import Data.Array.Unboxed (UArray, assocs, bounds, inRange, listArray, (!))
 import Data.ByteString (ByteString)
@@ -97,6 +98,7 @@ import Foreign
 import Foreign.C.ConstPtr (ConstPtr (..))
 import Foreign.C.String (CString, peekCString, withCString)
 import Foreign.C.Types
+import GHC.Generics (Generic)
 import Golem.Font.Cff (BareCffMetadata (..), bareCffMetadata)
 import System.IO.Unsafe (unsafePerformIO)
 
@@ -524,7 +526,8 @@ data GlyphOutline
   deriving stock (Eq, Show)
 
 data NonOutlineGlyph = ColorGlyph | BitmapGlyph
-  deriving stock (Eq, Ord, Show)
+  deriving stock (Eq, Ord, Show, Generic)
+  deriving anyclass (NFData)
 
 -- | The contours of this glyph at the loaded face's current coordinates.
 glyphOutline :: Font -> Int -> GlyphOutline

@@ -15,6 +15,7 @@ module Golem.Geometry
     segmentEnd,
     SubPath (..),
     Path (..),
+    forcePath,
     FillRule (..),
     LineCap (..),
     LineJoin (..),
@@ -56,6 +57,19 @@ data SubPath = SubPath {subStart :: !Point, subSegments :: ![Segment], subClosed
 -- | A path: its subpaths in order.
 newtype Path = Path {pathSubPaths :: [SubPath]}
   deriving stock (Eq, Show)
+
+{- | Evaluates a whole path: a function here and not an instance, as this
+package has no deepseq (root ADR 0437, root ADR 0801). The rectangles, the
+strokes and the rules of this module are whole once they are evaluated.
+-}
+forcePath :: Path -> ()
+forcePath = foldr (seq . subPath) () . pathSubPaths
+  where
+    subPath (SubPath start segments _) = point start `seq` foldr (seq . segment) () segments
+    segment = \case
+      LineTo p -> point p
+      CurveTo p q r -> point p `seq` point q `seq` point r
+    point (x, y) = x `seq` y `seq` ()
 
 {- | Which points a filled path covers (ISO 32000-1 8.5.3.3): those of a
 winding number not 0 (nonzero, the default) or of an odd one (even-odd).
