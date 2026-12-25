@@ -1,0 +1,425 @@
+# 『緑の版』の体裁
+#
+# 判型は 182 × 257 mm（B5）、本文 12Q、行送り 20H、48 字 × 42 行。
+# 左右の余白を等しくし、どのページでも図の位置をそろえる。
+
+[page]
+size = { width = "182mm", height = "257mm" }
+binding = "left"
+writing-mode = "horizontal"
+bleed = "3mm"
+
+[page.grid]
+font-size = "12Q"
+characters = 48
+lines = 42
+line-pitch = "20H"
+alignment = "free"
+position = { top = "22mm", gutter = "19mm" }
+
+[fonts.body]
+ja = "fonts/NotoSerifJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSerifJP.txt"
+latin = "fonts/SourceSerif4-Regular.otf"
+latin-license = "fonts/LICENSE-SourceSerif4.md"
+
+[fonts.heading]
+ja = "fonts/NotoSansJP-Bold.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[fonts.sans]
+ja = "fonts/NotoSansJP-Regular.otf"
+ja-license = "fonts/LICENSE-NotoSansJP.txt"
+latin = "fonts/SourceSans3-Bold.otf"
+latin-license = "fonts/LICENSE-SourceSans3.md"
+
+[color]
+intent = "icc/JapanColor2001Coated.icc"
+
+# ---- 版 ----
+#
+# 名前と代替色はこの見本のために決めたもので、実在の色見本の色ではない。
+# 代替色と濃度は、0 から 65535 までの整数で書く（65535 が 100%）。
+
+# 若葉（明るい緑）
+[[plate]]
+name = "Golem Wakaba"
+role = "spot"
+cmyk = [36044, 0, 55705, 0]
+
+# 深緑
+[[plate]]
+name = "Golem Fukamidori"
+role = "spot"
+cmyk = [55705, 22937, 58982, 29491]
+
+# 黄緑
+[[plate]]
+name = "Golem Kimidori"
+role = "spot"
+cmyk = [22937, 0, 62258, 0]
+
+# 青緑
+[[plate]]
+name = "Golem Aomidori"
+role = "spot"
+cmyk = [55705, 6554, 32768, 6554]
+
+# 薄緑
+[[plate]]
+name = "Golem Usumidori"
+role = "spot"
+cmyk = [19660, 0, 19660, 0]
+
+# 松葉
+[[plate]]
+name = "Golem Matsuba"
+role = "spot"
+cmyk = [39321, 16384, 55705, 19660]
+
+# 常磐（空白と漢字を含む名前）
+[[plate]]
+name = "常磐 緑"
+role = "spot"
+cmyk = [58982, 19660, 49151, 13107]
+
+# 若葉と同じ代替色で、名前の大文字と小文字だけが違う版
+[[plate]]
+name = "golem wakaba"
+role = "spot"
+cmyk = [36044, 0, 55705, 0]
+
+# ---- スウォッチ ----
+
+[color.swatches]
+sumi = { cmyk = [0, 0, 0, 100] }
+gray = { cmyk = [0, 0, 0, 55] }
+paper = { cmyk = [0, 0, 0, 0] }
+
+# 墨と白のオーバープリント
+sumi-op = { cmyk = [0, 0, 0, 100], overprint-stroke = true, overprint-fill = true, overprint-mode = 1 }
+paper-op0 = { cmyk = [0, 0, 0, 0], overprint-stroke = true, overprint-fill = true, overprint-mode = 0 }
+paper-op1 = { cmyk = [0, 0, 0, 0], overprint-stroke = true, overprint-fill = true, overprint-mode = 1 }
+
+# プロセスカラー
+c-60 = { cmyk = [60, 0, 0, 0] }
+m-60 = { cmyk = [0, 60, 0, 0] }
+y-60 = { cmyk = [0, 0, 60, 0] }
+k-60 = { cmyk = [0, 0, 0, 60] }
+cy-50 = { cmyk = [50, 0, 50, 0] }
+m-60-op0 = { cmyk = [0, 60, 0, 0], overprint-stroke = true, overprint-fill = true, overprint-mode = 0 }
+m-60-op1 = { cmyk = [0, 60, 0, 0], overprint-stroke = true, overprint-fill = true, overprint-mode = 1 }
+y-40-op1 = { cmyk = [0, 0, 40, 0], overprint-stroke = true, overprint-fill = true, overprint-mode = 1 }
+total-240 = { cmyk = [60, 60, 60, 60] }
+total-300 = { cmyk = [75, 75, 75, 75] }
+total-320 = { cmyk = [80, 80, 80, 80] }
+total-340 = { cmyk = [85, 85, 85, 85] }
+total-360 = { cmyk = [90, 90, 90, 90] }
+total-400 = { cmyk = [100, 100, 100, 100] }
+
+# 版ごとの濃度の段と、100% のオーバープリント（op）
+wakaba-100 = { plates = { "Golem Wakaba" = 65535 } }
+wakaba-90 = { plates = { "Golem Wakaba" = 58982 } }
+wakaba-80 = { plates = { "Golem Wakaba" = 52428 } }
+wakaba-70 = { plates = { "Golem Wakaba" = 45874 } }
+wakaba-60 = { plates = { "Golem Wakaba" = 39321 } }
+wakaba-50 = { plates = { "Golem Wakaba" = 32768 } }
+wakaba-40 = { plates = { "Golem Wakaba" = 26214 } }
+wakaba-30 = { plates = { "Golem Wakaba" = 19660 } }
+wakaba-20 = { plates = { "Golem Wakaba" = 13107 } }
+wakaba-10 = { plates = { "Golem Wakaba" = 6554 } }
+wakaba-5 = { plates = { "Golem Wakaba" = 3277 } }
+wakaba-op = { plates = { "Golem Wakaba" = 65535 }, overprint-stroke = true, overprint-fill = true }
+fukamidori-100 = { plates = { "Golem Fukamidori" = 65535 } }
+fukamidori-90 = { plates = { "Golem Fukamidori" = 58982 } }
+fukamidori-80 = { plates = { "Golem Fukamidori" = 52428 } }
+fukamidori-70 = { plates = { "Golem Fukamidori" = 45874 } }
+fukamidori-60 = { plates = { "Golem Fukamidori" = 39321 } }
+fukamidori-50 = { plates = { "Golem Fukamidori" = 32768 } }
+fukamidori-40 = { plates = { "Golem Fukamidori" = 26214 } }
+fukamidori-30 = { plates = { "Golem Fukamidori" = 19660 } }
+fukamidori-20 = { plates = { "Golem Fukamidori" = 13107 } }
+fukamidori-10 = { plates = { "Golem Fukamidori" = 6554 } }
+fukamidori-5 = { plates = { "Golem Fukamidori" = 3277 } }
+fukamidori-op = { plates = { "Golem Fukamidori" = 65535 }, overprint-stroke = true, overprint-fill = true }
+kimidori-100 = { plates = { "Golem Kimidori" = 65535 } }
+kimidori-90 = { plates = { "Golem Kimidori" = 58982 } }
+kimidori-80 = { plates = { "Golem Kimidori" = 52428 } }
+kimidori-70 = { plates = { "Golem Kimidori" = 45874 } }
+kimidori-60 = { plates = { "Golem Kimidori" = 39321 } }
+kimidori-50 = { plates = { "Golem Kimidori" = 32768 } }
+kimidori-40 = { plates = { "Golem Kimidori" = 26214 } }
+kimidori-30 = { plates = { "Golem Kimidori" = 19660 } }
+kimidori-20 = { plates = { "Golem Kimidori" = 13107 } }
+kimidori-10 = { plates = { "Golem Kimidori" = 6554 } }
+kimidori-5 = { plates = { "Golem Kimidori" = 3277 } }
+kimidori-op = { plates = { "Golem Kimidori" = 65535 }, overprint-stroke = true, overprint-fill = true }
+aomidori-100 = { plates = { "Golem Aomidori" = 65535 } }
+aomidori-90 = { plates = { "Golem Aomidori" = 58982 } }
+aomidori-80 = { plates = { "Golem Aomidori" = 52428 } }
+aomidori-70 = { plates = { "Golem Aomidori" = 45874 } }
+aomidori-60 = { plates = { "Golem Aomidori" = 39321 } }
+aomidori-50 = { plates = { "Golem Aomidori" = 32768 } }
+aomidori-40 = { plates = { "Golem Aomidori" = 26214 } }
+aomidori-30 = { plates = { "Golem Aomidori" = 19660 } }
+aomidori-20 = { plates = { "Golem Aomidori" = 13107 } }
+aomidori-10 = { plates = { "Golem Aomidori" = 6554 } }
+aomidori-5 = { plates = { "Golem Aomidori" = 3277 } }
+aomidori-op = { plates = { "Golem Aomidori" = 65535 }, overprint-stroke = true, overprint-fill = true }
+usumidori-100 = { plates = { "Golem Usumidori" = 65535 } }
+usumidori-90 = { plates = { "Golem Usumidori" = 58982 } }
+usumidori-80 = { plates = { "Golem Usumidori" = 52428 } }
+usumidori-70 = { plates = { "Golem Usumidori" = 45874 } }
+usumidori-60 = { plates = { "Golem Usumidori" = 39321 } }
+usumidori-50 = { plates = { "Golem Usumidori" = 32768 } }
+usumidori-40 = { plates = { "Golem Usumidori" = 26214 } }
+usumidori-30 = { plates = { "Golem Usumidori" = 19660 } }
+usumidori-20 = { plates = { "Golem Usumidori" = 13107 } }
+usumidori-10 = { plates = { "Golem Usumidori" = 6554 } }
+usumidori-5 = { plates = { "Golem Usumidori" = 3277 } }
+usumidori-op = { plates = { "Golem Usumidori" = 65535 }, overprint-stroke = true, overprint-fill = true }
+matsuba-100 = { plates = { "Golem Matsuba" = 65535 } }
+matsuba-90 = { plates = { "Golem Matsuba" = 58982 } }
+matsuba-80 = { plates = { "Golem Matsuba" = 52428 } }
+matsuba-70 = { plates = { "Golem Matsuba" = 45874 } }
+matsuba-60 = { plates = { "Golem Matsuba" = 39321 } }
+matsuba-50 = { plates = { "Golem Matsuba" = 32768 } }
+matsuba-40 = { plates = { "Golem Matsuba" = 26214 } }
+matsuba-30 = { plates = { "Golem Matsuba" = 19660 } }
+matsuba-20 = { plates = { "Golem Matsuba" = 13107 } }
+matsuba-10 = { plates = { "Golem Matsuba" = 6554 } }
+matsuba-5 = { plates = { "Golem Matsuba" = 3277 } }
+matsuba-op = { plates = { "Golem Matsuba" = 65535 }, overprint-stroke = true, overprint-fill = true }
+tokiwa-100 = { plates = { "常磐 緑" = 65535 } }
+tokiwa-90 = { plates = { "常磐 緑" = 58982 } }
+tokiwa-80 = { plates = { "常磐 緑" = 52428 } }
+tokiwa-70 = { plates = { "常磐 緑" = 45874 } }
+tokiwa-60 = { plates = { "常磐 緑" = 39321 } }
+tokiwa-50 = { plates = { "常磐 緑" = 32768 } }
+tokiwa-40 = { plates = { "常磐 緑" = 26214 } }
+tokiwa-30 = { plates = { "常磐 緑" = 19660 } }
+tokiwa-20 = { plates = { "常磐 緑" = 13107 } }
+tokiwa-10 = { plates = { "常磐 緑" = 6554 } }
+tokiwa-5 = { plates = { "常磐 緑" = 3277 } }
+tokiwa-op = { plates = { "常磐 緑" = 65535 }, overprint-stroke = true, overprint-fill = true }
+twin-100 = { plates = { "golem wakaba" = 65535 } }
+twin-90 = { plates = { "golem wakaba" = 58982 } }
+twin-80 = { plates = { "golem wakaba" = 52428 } }
+twin-70 = { plates = { "golem wakaba" = 45874 } }
+twin-60 = { plates = { "golem wakaba" = 39321 } }
+twin-50 = { plates = { "golem wakaba" = 32768 } }
+twin-40 = { plates = { "golem wakaba" = 26214 } }
+twin-30 = { plates = { "golem wakaba" = 19660 } }
+twin-20 = { plates = { "golem wakaba" = 13107 } }
+twin-10 = { plates = { "golem wakaba" = 6554 } }
+twin-5 = { plates = { "golem wakaba" = 3277 } }
+twin-op = { plates = { "golem wakaba" = 65535 }, overprint-stroke = true, overprint-fill = true }
+matsuba-half-op = { plates = { "Golem Matsuba" = 32768 }, overprint-stroke = true, overprint-fill = true }
+
+# 若葉と深緑の掛け合わせ（mix-<若葉>-<深緑>）
+mix-100-100 = { plates = { "Golem Wakaba" = 65535, "Golem Fukamidori" = 65535 } }
+mix-100-75 = { plates = { "Golem Wakaba" = 65535, "Golem Fukamidori" = 49151 } }
+mix-100-50 = { plates = { "Golem Wakaba" = 65535, "Golem Fukamidori" = 32768 } }
+mix-100-25 = { plates = { "Golem Wakaba" = 65535, "Golem Fukamidori" = 16384 } }
+mix-100-0 = { plates = { "Golem Wakaba" = 65535, "Golem Fukamidori" = 0 } }
+mix-75-100 = { plates = { "Golem Wakaba" = 49151, "Golem Fukamidori" = 65535 } }
+mix-75-75 = { plates = { "Golem Wakaba" = 49151, "Golem Fukamidori" = 49151 } }
+mix-75-50 = { plates = { "Golem Wakaba" = 49151, "Golem Fukamidori" = 32768 } }
+mix-75-25 = { plates = { "Golem Wakaba" = 49151, "Golem Fukamidori" = 16384 } }
+mix-75-0 = { plates = { "Golem Wakaba" = 49151, "Golem Fukamidori" = 0 } }
+mix-50-100 = { plates = { "Golem Wakaba" = 32768, "Golem Fukamidori" = 65535 } }
+mix-50-75 = { plates = { "Golem Wakaba" = 32768, "Golem Fukamidori" = 49151 } }
+mix-50-50 = { plates = { "Golem Wakaba" = 32768, "Golem Fukamidori" = 32768 } }
+mix-50-25 = { plates = { "Golem Wakaba" = 32768, "Golem Fukamidori" = 16384 } }
+mix-50-0 = { plates = { "Golem Wakaba" = 32768, "Golem Fukamidori" = 0 } }
+mix-25-100 = { plates = { "Golem Wakaba" = 16384, "Golem Fukamidori" = 65535 } }
+mix-25-75 = { plates = { "Golem Wakaba" = 16384, "Golem Fukamidori" = 49151 } }
+mix-25-50 = { plates = { "Golem Wakaba" = 16384, "Golem Fukamidori" = 32768 } }
+mix-25-25 = { plates = { "Golem Wakaba" = 16384, "Golem Fukamidori" = 16384 } }
+mix-25-0 = { plates = { "Golem Wakaba" = 16384, "Golem Fukamidori" = 0 } }
+mix-0-100 = { plates = { "Golem Wakaba" = 0, "Golem Fukamidori" = 65535 } }
+mix-0-75 = { plates = { "Golem Wakaba" = 0, "Golem Fukamidori" = 49151 } }
+mix-0-50 = { plates = { "Golem Wakaba" = 0, "Golem Fukamidori" = 32768 } }
+mix-0-25 = { plates = { "Golem Wakaba" = 0, "Golem Fukamidori" = 16384 } }
+
+# ---- グラデーション ----
+
+[gradients.ramp-wakaba]
+kind = "linear"
+from = ["0pt", "0pt"]
+to = ["408pt", "0pt"]
+stops = [{ at = 0, color = "wakaba-100" }, { at = 1, color = "wakaba-5" }]
+
+[gradients.ramp-two]
+kind = "linear"
+from = ["0pt", "0pt"]
+to = ["408pt", "0pt"]
+stops = [{ at = 0, color = "kimidori-100" }, { at = 1, color = "aomidori-100" }]
+
+[gradients.ramp-disc]
+kind = "radial"
+center = ["84pt", "246pt"]
+radius = "74pt"
+stops = [{ at = 0, color = "fukamidori-5" }, { at = 1, color = "fukamidori-100" }]
+
+[gradients.ramp-ring]
+kind = "radial"
+center = ["324pt", "246pt"]
+radius = "74pt"
+stops = [{ at = 0, color = "wakaba-100" }, { at = 0.5, color = "matsuba-100" }, { at = 1, color = "usumidori-100" }]
+
+# ---- 文字スタイル ----
+
+[character-styles.bold]
+font = "heading"
+
+[character-styles.sans]
+font = "sans"
+
+[character-styles.wakaba]
+font = "heading"
+color = "wakaba-100"
+
+[character-styles.fukamidori]
+font = "heading"
+color = "fukamidori-100"
+
+[character-styles.kimidori]
+font = "heading"
+color = "kimidori-100"
+
+[character-styles.aomidori]
+font = "heading"
+color = "aomidori-100"
+
+[character-styles.usumidori]
+font = "heading"
+color = "usumidori-100"
+
+[character-styles.matsuba]
+font = "heading"
+color = "matsuba-100"
+
+[character-styles.tokiwa]
+font = "heading"
+color = "tokiwa-100"
+
+[character-styles.twin]
+font = "heading"
+color = "twin-100"
+
+[character-styles.sumi-knock]
+font = "heading"
+color = "sumi"
+
+[character-styles.sumi-over]
+font = "heading"
+color = "sumi-op"
+
+[character-styles.white]
+font = "heading"
+color = "paper"
+
+[character-styles.two]
+font = "sans"
+color = "mix-50-50"
+
+[character-styles.fine-7]
+font = "sans"
+size = "7Q"
+color = "fukamidori-100"
+
+[character-styles.two-7]
+font = "sans"
+size = "7Q"
+color = "mix-50-50"
+
+[character-styles.fine-8]
+font = "sans"
+size = "8Q"
+color = "fukamidori-100"
+
+[character-styles.two-8]
+font = "sans"
+size = "8Q"
+color = "mix-50-50"
+
+[character-styles.fine-10]
+font = "sans"
+size = "10Q"
+color = "fukamidori-100"
+
+[character-styles.two-10]
+font = "sans"
+size = "10Q"
+color = "mix-50-50"
+
+[character-styles.fine-12]
+font = "sans"
+size = "12Q"
+color = "fukamidori-100"
+
+[character-styles.two-12]
+font = "sans"
+size = "12Q"
+color = "mix-50-50"
+
+[character-styles.fine-16]
+font = "sans"
+size = "16Q"
+color = "fukamidori-100"
+
+[character-styles.two-16]
+font = "sans"
+size = "16Q"
+color = "mix-50-50"
+
+# ---- 段落スタイル ----
+
+[paragraph-styles.body]
+first-line-indent = "1zw"
+
+[paragraph-styles.flat]
+first-line-indent = "0zw"
+
+[paragraph-styles.table]
+font = "sans"
+size = "10.5Q"
+
+[paragraph-styles.on-green]
+font = "heading"
+first-line-indent = "0zw"
+background = "wakaba-100"
+padding = "0.5zw"
+
+[headings.1]
+font = "heading"
+size = "18Q"
+number = "{n}"
+number-title-separator = "　"
+lines = 2
+page-break = "any"
+block-align = "start"
+
+# 表紙の題と副題
+[headings.5]
+font = "heading"
+size = "56Q"
+lines = 5
+block-align = "start"
+
+[headings.6]
+font = "sans"
+size = "15Q"
+lines = 2
+block-align = "start"
+
+[toc]
+leader = "dots"
+
+[masters.body]
+folio = { position = "bottom-outside", format = "{n}" }
+
+[masters.plain]
