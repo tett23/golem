@@ -283,6 +283,7 @@ test-suite golem-driver-page-test
     FigurePageSpec
     SplitFigureVerticalSpec
     ReuseSpec
+    RunningHeadMarkupSpec
     SeparatorSpec
     ShapePathsSpec
     SinglePageSpec

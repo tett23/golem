@@ -67,6 +67,7 @@ module Golem.Typeset.Flow.Types
     FlowEnv (..),
     noteCitationEnv,
     lookEnv,
+    withMath,
     bookNoteSites,
     withDocStyle,
     unitEnv,
@@ -1201,15 +1202,19 @@ lookEnv fe lk =
   let base = (composeEnv (bookLanguage (feInput fe)) (piStyle (feInput fe)) (feGeom fe) (feFonts fe) (feAssumed fe) lk) {ceCiteNumber = citeNumber (piBook (feInput fe)), ceCitePieces = resolvedCitationPieces (piBook (feInput fe)), ceCiteLink = citeLink (piBook (feInput fe)), ceSourceAt = feSourceAt fe, ceMarkReserve = feMarkReserve fe, cePageOf = labelPageOf (piBook (feInput fe)) (feAssumed fe), ceNoteRefOf = \l -> feMarkReserve fe >> pageNumberedNote (piBook (feInput fe)) l, ceCiteNoteRefOf = case feMarkReserve fe of Nothing -> \_ _ -> Nothing; Just _ -> pageNumberedCiteNote (piBook (feInput fe))}
    in withUnitMathBoxes fe IntMap.empty base
 
+-- | 'withMath' in the book and the fonts of the flow.
+withUnitMathBoxes :: FlowEnv -> IntMap MathBox -> ComposeEnv -> ComposeEnv
+withUnitMathBoxes fe = withMath (piBook (feInput fe)) (feFonts fe)
+
 {- | The math of a composition: a display slot key of 'uInlines' resolved
 in the math boxes of its unit, any other key laid as inline math (root
 ADR 0761).
 -}
-withUnitMathBoxes :: FlowEnv -> IntMap MathBox -> ComposeEnv -> ComposeEnv
-withUnitMathBoxes fe boxes env =
+withMath :: Book -> LoadedFonts -> IntMap MathBox -> ComposeEnv -> ComposeEnv
+withMath book fonts boxes env =
   let lookupBox src = decodeMathSlot src >>= (`IntMap.lookup` boxes)
    in env
-        { ceMathPieces = \lk' src expr -> case mathFontOf (feFonts fe) (lkFace lk') of
+        { ceMathPieces = \lk' src expr -> case mathFontOf fonts (lkFace lk') of
             Nothing -> []
             Just mf -> case lookupBox src of
               Just mb -> [(mb, bW (inlineMathBoxOf mf mb), (0, 0, 0), 10000)]
@@ -1217,7 +1222,7 @@ withUnitMathBoxes fe boxes env =
           ceMathAlt = \src expr -> case lookupBox src of
             Just mb -> mathBoxAltText mb
             Nothing -> mathExprToTex expr,
-          cePictureSize = linePictureSize (piBook (feInput fe))
+          cePictureSize = linePictureSize book
         }
 
 {- | The page of a label (docs/adr/0260): of the block it is on, or of the
