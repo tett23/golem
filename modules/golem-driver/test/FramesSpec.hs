@@ -1,5 +1,5 @@
 -- | The text frames of the pages (root ADR 0438).
-module FramesSpec (framesTests, frameDef, layoutCodes, overflowCodes, ptSp, spPt) where
+module FramesSpec (framesTests, bodyLines, frameDef, layoutCodes, overflowCodes, ptSp, spPt) where
 
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS

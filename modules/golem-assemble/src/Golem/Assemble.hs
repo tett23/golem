@@ -31,6 +31,7 @@ module Golem.Assemble
     bibliographyAt,
     bibliographyEntriesFor,
     bookTexts,
+    withFrameMarkup,
     bibliographyLabelFor,
     citationPiecesFor,
     resolvedCitationPieces,
@@ -69,6 +70,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import GHC.Generics (Generic)
 import Golem.Assemble.Collation
+import Golem.Assemble.FrameMarkup (FrameMarkupInlines (..), MarkupInlines (..))
 import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart)
 import Golem.Doc.Citation (CitePiece, citationPieces)
@@ -76,6 +78,7 @@ import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
 import Golem.Doc.Made (withoutPlaces)
 import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems)
+import Golem.Doc.Validate (inlineSpan)
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
 import Golem.Numerals.Numbering (NoteNumbering (..), TitlePiece)
@@ -292,6 +295,10 @@ data Book = Book
     bookBibliographyEntries :: !(Map (Maybe ListAt, Text) [EntryPart Inline]),
     -- | The markup of the works cited, set in the entries and the marks and written in no document (root ADR 0790).
     bookBibliographyMarkup :: ![Document],
+    {- | The markup of the frames of master pages, by the name of the frame
+    (root ADR 0809). The PDF alone sets it, so 'bookTexts' leaves it out.
+    -}
+    bookFrameMarkup :: !(Map Text FrameMarkupInlines),
     -- | Resolved labels, including empty labels, for declared list styles.
     bookBibliographyLabels :: !(Map (Maybe ListAt, Text) Text),
     -- | Declared hanging indent; Nothing retains legacy output.
@@ -338,6 +345,13 @@ looked for here.
 -}
 bookTexts :: Book -> [Document]
 bookTexts book = bookDocs book <> bookBibliographyMarkup book
+
+{- | The book of a PDF, whose 'bookTexts' have the markup of the frames of
+master pages too (root ADR 0809): its fonts are looked for as those of the
+markup of the bibliography. The other outputs have no master pages.
+-}
+withFrameMarkup :: Book -> Book
+withFrameMarkup book = book {bookBibliographyMarkup = bookBibliographyMarkup book <> [Document (spanFile sp) [Block sp Nothing Nothing (Paragraph Nothing is)] | FrameMarkupInlines o e <- Map.elems (bookFrameMarkup book), is@(i : _) <- map miInlines [o, e], let sp = inlineSpan i]}
 
 {- | A picture of TikZ in a line (root ADR 0786): its width, and its height
 and depth from the baseline, in the size of the type of the body, and the
@@ -747,6 +761,7 @@ assemble cfg evalDeferred docs0 =
             bookBibliographies = bibliographies,
             bookBibliographyEntries = Map.empty,
             bookBibliographyMarkup = [],
+            bookFrameMarkup = Map.empty,
             bookBibliographyLabels = Map.empty,
             bookBibliographyHangingIndent = Nothing,
             bookCitationPieces = Map.empty,

@@ -3,6 +3,8 @@ module Golem.Typeset.Flow.Heads
   ( headingPages,
     runningHeadLinesWith,
     runningHeadInlines,
+    insideInline,
+    inlinesInside,
     bookNumberedTitle,
     numberedParagraphs,
     numberedTitleWith,
@@ -22,9 +24,13 @@ module Golem.Typeset.Flow.Heads
     usesMasterFrames,
     masterFrameLines,
     runningHeads,
+    runningHeadsIn,
     runningHeadNotices,
     masterLook,
     drawsFolio,
+    pagesWithFolio,
+    coveredByFigure,
+    folioInlines,
     MasterLine (..),
     masterLine,
     naturalLine,
@@ -54,10 +60,13 @@ import Data.List (groupBy, intercalate, mapAccumL, sortOn, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Void (absurd)
 import Golem.Assemble
+import Golem.Assemble.FrameMarkup (FrameSlot (..), hasSlot, markupOn)
 import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.IR
@@ -70,6 +79,7 @@ import Golem.Layout.PageLabel
 import Golem.Layout.Paginate
 import Golem.LayoutSpec (HiddenFolioGeometry (..), MasterGeometry (..), PageGeometry (..), Rect (..), Side (..), gutterSide, pgBindingRight, typeAreaFor)
 import Golem.Length (Sp (..))
+import Golem.Numerals.Format (Unwritable, formatNumberIn, formatNumberWith)
 import Golem.Numerals.Numbering (TitlePiece, formatSeparator, formatTitle, titleSeparator)
 import Golem.Project
 import Golem.Project.Style.Types (FrameDef (..), FrameShape (..), HeadForm (..), HeadPick (..), HeadingStyle (..), MasterDef (..), RunningContent (..), RunningPart (..), RunningRef (..), Style (..), dimToSp, frameShape, tocStyleName)
@@ -108,10 +118,11 @@ nothing is left. A title keeps its inlines as 'runningHeadInlines' copies
 them, and what is empty and what is trimmed is told by their text (root
 ADR 0791). The first argument gives the separator (Golem ADR 0372)
 and the title format (root ADR 0463) of the level and the file of each
-heading.
+heading. Before it is whether the lines are vertical, as in a vertical frame
+(root ADR 0809).
 -}
-runningHeadLinesWith :: (HeadingInfo -> (Maybe Text, Maybe [TitlePiece])) -> Map Text Text -> Map [Text] Text -> Map [Text] Text -> RunningContent -> Map Int (Maybe HeadingInfo) -> [HeadingInfo] -> [[Inline]]
-runningHeadLinesWith titleStyle meta projectVars vars content start started = case content of
+runningHeadLinesWith :: Bool -> (HeadingInfo -> (Maybe Text, Maybe [TitlePiece])) -> Map Text Text -> Map [Text] Text -> Map [Text] Text -> RunningContent -> Map Int (Maybe HeadingInfo) -> [HeadingInfo] -> [[Inline]]
+runningHeadLinesWith vertical titleStyle meta projectVars vars content start started = case content of
   RunningNone -> []
   RunningLines ls -> mapMaybe line (toList ls)
   where
@@ -132,7 +143,7 @@ runningHeadLinesWith titleStyle meta projectVars vars content start started = ca
             chosen = case pick of
               PickFirst -> listToMaybe here <|> join (Map.lookup l start)
               PickLast -> listToMaybe (reverse here) <|> join (Map.lookup l atEnd)
-            short h = runningHeadInlines (hiTitle h)
+            short h = runningHeadInlines vertical (hiTitle h)
             render h = case form of
               HeadShort -> Just (short h)
               -- the separator of the language of the book (golem-html ADR 0002)
@@ -146,18 +157,20 @@ on many pages: what turns characters upright and the notation of a number
 is the text alone, a ruby is its base, a link and a reference are what
 they hold, and what stands for its own place (a note, an index mark, a
 citation, a page number, an item of a channel, a line break, a comment) is
-left out. Everything else stays, at any depth.
+left out. Everything else stays, at any depth. A vertical running head,
+which the markup of a frame has (root ADR 0809), keeps what turns characters
+upright and the notation of a number.
 -}
-runningHeadInlines :: [Inline] -> [Inline]
-runningHeadInlines = concatMap $ \case
-  i@(Upright sp _) -> [Text sp (inlineText i)]
-  i@(Tcy sp _) -> [Text sp (inlineText i)]
-  i@(Number sp _ _) -> [Text sp (inlineText i)]
+runningHeadInlines :: Bool -> [Inline] -> [Inline]
+runningHeadInlines vertical = concatMap $ \case
+  i@(Upright sp _) | not vertical -> [Text sp (inlineText i)]
+  i@(Tcy sp _) | not vertical -> [Text sp (inlineText i)]
+  i@(Number sp _ _) | not vertical -> [Text sp (inlineText i)]
   i@(Fill sp) -> [Text sp (inlineText i)]
-  Boxed _ InlineBox {ibKind = BoxTcy} xs -> runningHeadInlines xs
-  Ruby _ _ a -> runningHeadInlines (map (fmap absurd) (raBase a))
-  Link _ _ xs -> runningHeadInlines xs
-  Resolved _ _ _ xs -> runningHeadInlines xs
+  Boxed _ InlineBox {ibKind = BoxTcy} xs | not vertical -> copied xs
+  Ruby _ _ a -> copied (map (fmap absurd) (raBase a))
+  Link _ _ xs -> copied xs
+  Resolved _ _ _ xs -> copied xs
   Note {} -> []
   Sidenote {} -> []
   Endnote {} -> []
@@ -167,22 +180,32 @@ runningHeadInlines = concatMap $ \case
   ChannelItem {} -> []
   LineBreak {} -> []
   ProofComment {} -> []
-  i -> [insideInline runningHeadInlines i]
+  i -> [insideInline copied i]
+  where
+    copied = runningHeadInlines vertical
 
 -- | An inline with the inlines it is set around changed; one that holds none as it is.
 insideInline :: ([Inline] -> [Inline]) -> Inline -> Inline
-insideInline f = \case
-  Kenten sp s xs -> Kenten sp s (f xs)
-  Color sp c xs -> Color sp c (f xs)
-  CharStyle sp c xs -> CharStyle sp c (f xs)
-  OpenTypeFeatures sp fs fallback xs -> OpenTypeFeatures sp fs fallback (f xs)
-  FontAxes sp name axes xs -> FontAxes sp name axes (f xs)
-  FontFallback sp roles xs -> FontFallback sp roles (f xs)
-  Outlined sp xs -> Outlined sp (f xs)
-  Lang sp l xs -> Lang sp l (f xs)
-  Distribute sp w xs -> Distribute sp w (f xs)
-  Boxed sp b xs -> Boxed sp b (f xs)
-  i -> i
+insideInline f i = maybe i (\(xs, around) -> around (f xs)) (setAround i)
+
+-- | The inlines an inline is set around; none for one that holds none.
+inlinesInside :: Inline -> Maybe [Inline]
+inlinesInside = fmap fst . setAround
+
+-- | The inlines an inline is set around, and the inline around others.
+setAround :: Inline -> Maybe ([Inline], [Inline] -> Inline)
+setAround = \case
+  Kenten sp s xs -> Just (xs, Kenten sp s)
+  Color sp c xs -> Just (xs, Color sp c)
+  CharStyle sp c xs -> Just (xs, CharStyle sp c)
+  OpenTypeFeatures sp fs fallback xs -> Just (xs, OpenTypeFeatures sp fs fallback)
+  FontAxes sp name axes xs -> Just (xs, FontAxes sp name axes)
+  FontFallback sp roles xs -> Just (xs, FontFallback sp roles)
+  Outlined sp xs -> Just (xs, Outlined sp)
+  Lang sp l xs -> Just (xs, Lang sp l)
+  Distribute sp w xs -> Just (xs, Distribute sp w)
+  Boxed sp b xs -> Just (xs, Boxed sp b)
+  _ -> Nothing
 
 -- | The inlines of a running head without the spaces (U+0020, U+3000) at both ends of their text, at any depth (root ADR 0791).
 trimInlines :: [Inline] -> [Inline]
@@ -457,7 +480,11 @@ masterFrameLines inp geom bodyFrame = fromMaybe (length (pgLineGrid geom)) $ do
 recto heading starts, and on pages whose master page has no running head.
 -}
 runningHeads :: PdfInput -> PageGeometry -> PdfLayout -> Map Int [[Inline]]
-runningHeads inp geom layout =
+runningHeads = runningHeadsIn False
+
+-- | 'runningHeads' of horizontal lines, or of vertical ones as in a vertical frame (root ADR 0809).
+runningHeadsIn :: Bool -> PdfInput -> PageGeometry -> PdfLayout -> Map Int [[Inline]]
+runningHeadsIn vertical inp geom layout =
   let pages = [p | (p : _) <- pagesOf (plPages layout)]
       infoOf lid = Map.lookup lid (plHeadingSpans layout) >>= (`Map.lookup` bookHeadings (piBook inp))
       started = headingsOnPages infoOf (plPages layout)
@@ -470,13 +497,14 @@ runningHeads inp geom layout =
         | poBlank p || any recto (startedOn p) = []
         | otherwise = case m >>= mgRunningHead of
             Nothing -> []
-            Just (co, ce, _, _) ->
-              runningHeadLinesWith (\h -> let key = (hiFile h, Just (hiLevel h)) in (Map.lookup key (bookTitleSeparators (piBook inp)), Map.lookup key (bookTitleFormats (piBook inp)))) meta projectVars (Map.findWithDefault Map.empty fid (piRunningVars inp)) (if odd (poNumber p) then co else ce) st (startedOn p)
+            Just (co, ce, _) ->
+              runningHeadLinesWith vertical (\h -> let key = (hiFile h, Just (hiLevel h)) in (Map.lookup key (bookTitleSeparators (piBook inp)), Map.lookup key (bookTitleFormats (piBook inp)))) meta projectVars (Map.findWithDefault Map.empty fid (piRunningVars inp)) (if odd (poNumber p) then co else ce) st (startedOn p)
    in Map.fromList [(poNumber p, one p st m fid) | (p, st, m, fid) <- zip4 pages starts (pageMasters inp geom layout) (pageFiles inp layout)]
 
 {- | G07051 (golem-driver ADR 0022): a line of a running head wider than the
 type area of its page, once for each text, at the top of style.toml. The
-line is drawn as it is, out into the margin.
+line is drawn as it is, out into the margin. A running head in the markup of
+a frame breaks at the end of the frame (root ADR 0809).
 -}
 runningHeadNotices :: PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> [Diagnostic]
 runningHeadNotices inp geom fonts layout =
@@ -488,6 +516,7 @@ runningHeadNotices inp geom fonts layout =
     wide =
       [ (t, n)
       | (n, ls) <- Map.toList (runningHeads inp geom layout),
+        Just (_, _, Just _) <- [Map.lookup n masters >>= mgRunningHead],
         let look = masterLook (piStyle inp) (pgFontSize geom) (Map.lookup n masters >>= mgHeadStyle),
         l <- ls,
         snd (masterLine inp geom fonts look l) > rectW (typeAreaFor geom n),
@@ -645,17 +674,53 @@ masterRuns fonts look txt items = case aligned 0 boxes of
             advance = if punct first then w else lookWidth fonts look t
          in (at - pre, lookWidth fonts look t, t) : layOut (at + advance) rest
 
-{- | Whether a page gets its folio (golem-driver ADR 0021): not a blank
-page, and its master page has a folio. 'masterMarks' and 'hiddenFolios'
-share it.
+{- | Whether a page gets its folio beside the type area (golem-driver ADR
+0021): not a blank page, and its master page has a folio that is not left to
+the markup of its frames (root ADR 0809).
 -}
 drawsFolio :: Bool -> Maybe MasterGeometry -> Bool
-drawsFolio blank master = not blank && isJust (master >>= mgFolio)
+drawsFolio blank master = not blank && isJust (master >>= mgFolio >>= snd)
+
+{- | The pages with a folio: beside the type area ('drawsFolio'), or in the
+markup of a frame of the master page on the side of the page, where the
+frames are drawn (root ADR 0809).
+-}
+pagesWithFolio :: PdfInput -> PageGeometry -> PdfLayout -> Set Int
+pagesWithFolio inp geom layout =
+  Set.fromList
+    [ n
+    | (ps@(p : _), Just (name, m)) <- zip (pagesOf (plPages layout)) (pageMasterNames inp geom layout),
+      let n = poNumber p,
+      drawsFolio (poBlank p) (Just m) || (inMarkup name m n && not (poBlank p) && not (coveredByFigure layout ps))
+    ]
+  where
+    inMarkup name m n = case mgFolio m of
+      Just (_, Nothing) -> or [hasSlot SlotFolio (markupOn n markup) | Just md <- [Map.lookup name (stMasters (piStyle inp))], f <- mdFrames md, Just markup <- [Map.lookup f (bookFrameMarkup (piBook inp))]]
+      _ -> False
+
+-- | Whether a figure covers a page, given by its columns: it has no running head, folio or frames of its master page (root ADR 0509).
+coveredByFigure :: PdfLayout -> [PageOutAt Sp] -> Bool
+coveredByFigure layout ps = or [isJust (pfPageFigure pf) | p <- ps, (_, SPageFigure fid) <- poSlots p, Just pf <- [Map.lookup fid (plFigures layout)]]
+
+{- | The folio of a page of a master page with a folio (docs/adr/0213,
+docs/adr/0260): its format filled with the number of the page label, @{n}@
+without a notation in the notation of the section of the page. In vertical
+lines a number of neither is one of the notation of [numbers], as in the
+table of contents (root ADR 0809).
+-}
+folioInlines :: Bool -> SrcSpan -> Map Int PageLabel -> MasterGeometry -> Int -> Either Unwritable [Inline]
+folioInlines vertical sp labels m n = case mgFolio m of
+  Nothing -> Right []
+  Just (fmt, _) ->
+    let l = Map.findWithDefault (plainLabel n) n labels
+     in if vertical
+          then formatNumberWith (\t -> [Text sp t]) (\k -> [Number sp (fromInteger k) Nothing]) (plNotation l) fmt [plNumber l] Nothing
+          else (\t -> [Text sp t]) <$> formatNumberIn (plNotation l) fmt [plNumber l] Nothing
 
 {- | The hidden folios of each page by its number (golem-driver ADR 0021):
 each digit of the page number and the centre of its advance box, in the
 trimmed page. Only with crop marks and when enabled; on the pages without
-a folio, or on every page. The digits run from top to bottom one size
+a folio ('pagesWithFolio'), or on every page. The digits run from top to bottom one size
 apart, on the line @gutter@ from the trim line of the gutter, and the
 column is centred on the height of the page.
 -}
@@ -664,12 +729,13 @@ hiddenFolios inp geom layout = case (piMarks inp, pgHiddenFolio geom) of
   (Just _, Just hg) ->
     Map.fromList
       [ (n, column hg n)
-      | (p : _, m) <- zip (pagesOf (plPages layout)) (pageMasters inp geom layout),
+      | (p : _) <- pagesOf (plPages layout),
         let n = poNumber p,
-        hgAll hg || not (drawsFolio (poBlank p) m)
+        hgAll hg || Set.notMember n numbered
       ]
   _ -> Map.empty
   where
+    numbered = pagesWithFolio inp geom layout
     (pw, ph) = pgPageSize geom
     column hg n =
       let size = hgSize hg

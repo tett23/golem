@@ -956,7 +956,9 @@ buildCoreIn approval inMemory opts0 = do
       -- the files of style.toml, for the targets that use them (golem-project ADR 0004)
       missing <- missingStyleFiles (optFiles opts) (evStyle e)
       -- without code in the book, the role code is not used (golem-driver ADR 0017)
-      let fileStyle = maybe id (\b -> codeStyles (bookHasCode (docStyles e) b) (stFonts (evStyle e))) (evBook e) (evStyle e)
+      let -- what the fonts are looked for in: with a PDF, the markup of the frames too (root ADR 0809)
+          textBook = (if pdfAny then withFrameMarkup else id) <$> evBook e
+          fileStyle = maybe id (\b -> codeStyles (bookHasCode (docStyles e) b) (stFonts (evStyle e))) textBook (evStyle e)
           locals = Map.elems (localStylesOf e)
           present = (`Map.notMember` missing)
           presentFonts fr =
@@ -966,15 +968,15 @@ buildCoreIn approval inMemory opts0 = do
                 frIpa = mfilter present (frIpa fr),
                 frUnicodeFonts = filter (present . ufFont) (frUnicodeFonts fr)
               }
-      let requiredRoles = usedRoles fileStyle locals <> maybe [] ((\(_, roles, _) -> roles) . bookFontControls) (evBook e)
+      let requiredRoles = usedRoles fileStyle locals <> maybe [] ((\(_, roles, _) -> roles) . bookFontControls) textBook
       plans <-
         fontEmbeddingPlans
           (optFiles opts)
           diagFid
           (evStyle e)
           requiredRoles
-          (maybe [] bookFontFallbacks (evBook e))
-          (\target -> maybe True (bookHasUnscopedFontText target) (evBook e))
+          (maybe [] bookFontFallbacks textBook)
+          (\target -> maybe True (bookHasUnscopedFontText target) textBook)
           (nub (mapMaybe (targetEmbedding declared . baseFor) targets))
       let styleFor = fst . planFor
           fontErrorsFor = snd . planFor
@@ -1075,9 +1077,9 @@ buildCoreIn approval inMemory opts0 = do
                 any (\t -> isPdfTarget t && null (fontErrorsFor t)) targets,
                 not (hasErrors (finish evDiags)),
                 null marksDiags,
-                let checkFit = any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || bookHasInline isDistribute book
+                let checkFit = any (any (isJust . psFitCharacters) . Map.elems) (stParaStyles (evStyle e) : map lsParaStyles locals) || bookHasInline isDistribute (withFrameMarkup book)
                     -- the nested kagi brackets of "short" too: G08138 (root ADR 0632)
-                    checkFonts = bookHasInline isInlineFontControl book || compNestedKagiShort (stComposition (styleFor TargetPdf)),
+                    checkFonts = bookHasInline isInlineFontControl (withFrameMarkup book) || compNestedKagiShort (stComposition (styleFor TargetPdf)),
                 checkHide || checkFit || checkFonts -> do
                   let input = pdfInputOf opts e {evStyle = styleFor TargetPdf} diagFid book (evBibliography e)
                   fitDiags <- if checkFit then fitCharacterDiagnostics (optFonts opts) input else pure []
@@ -2447,7 +2449,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
   r <- preparePdfOutputsTimed (optForcePrint opts) obs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
-  let fontNotice = codeFontNotice diagFid style book <> kentenRubyNotices book
+  let fontNotice = codeFontNotice diagFid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)
   case r of
     Left ds -> do
       -- with a figure colour, a figure Golem cannot read stops the PDF as a failed conversion did
@@ -2729,7 +2731,7 @@ prepareNamedPdfs composition opts e fid book bib group@((_, firstSetting) : _) =
           identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))
        in (setting, input {piProject = namedProject, piStyle = effectiveStyle, piInputs = piInputs input <> [identity]})
     prepared (name, setting) output =
-      PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style book <> kentenRubyNotices book) (pdfSidenoteIndents groupOpts e fid) [d | Right ((_, _, view, _), _) <- [output], d <- foldWarnings groupOpts e fid view]
+      PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)) (pdfSidenoteIndents groupOpts e fid) [d | Right ((_, _, view, _), _) <- [output], d <- foldWarnings groupOpts e fid view]
 
 -- | What the making of a named PDF reports: the errors that stopped it, or its notices and the characters without a glyph.
 namedPdfReports :: PreparedNamedPdf -> [Diagnostic]
@@ -2889,7 +2891,7 @@ pdfInputOf opts e diagFid book bib =
       legacyText = if Map.null (manifestPdfOutputs (projectManifest project)) then manifestText else manifestForPdfId manifestText
       -- style.toml without [galley], which the final layout does not read (root ADR 0662)
       inputs = legacyText : styleWithoutPlateOrder (evStyle e) (withoutGalley (evStyleText e)) : publicSources <> [optionsInput opts]
-   in PdfInput (optFiles opts) project (evStyle e) book (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e)
+   in PdfInput (optFiles opts) project (evStyle e) (withFrameMarkup book) (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e)
 
 -- | Evaluate and compose the body, without serializing or writing a PDF.
 manuscriptLines :: BuildOptions -> IO (Either (Map FileId SourceInfo, [Diagnostic]) ([Text], Integer))

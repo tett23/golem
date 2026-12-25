@@ -34,7 +34,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Geometry (Path, Rect (..))
 import Golem.Length (Sp (..))
-import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), FrameXFrom (..), Grid (..), GridPosition (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), LineStyleDef (..), MasterDef (..), Page (..), PageLayout (..), ParaStyleDef (..), PathDef (..), RuleSpec (..), RunningContent (..), RunningHeadDef (..), SidenoteStyle (..), Style (..), baselineRatio, charStyle, dimToSp, effectiveHiddenFolio, pageBindingRight, pageTrimSize, paraStyle, styleColumnCount, styleVertical)
+import Golem.Project.Style.Types (CharStyleDef (..), Dim (..), FrameXFrom (..), Grid (..), GridPosition (..), HeadingStyle (..), HiddenFolio (..), HiddenFolioPages (..), LineStyleDef (..), MasterDef (..), MasterPlace (..), Page (..), PageLayout (..), ParaStyleDef (..), PathDef (..), RuleSpec (..), RunningContent (..), RunningHeadDef (..), SidenoteStyle (..), Style (..), baselineRatio, charStyle, dimToSp, effectiveHiddenFolio, pageBindingRight, pageTrimSize, paraStyle, styleColumnCount, styleVertical)
 import Golem.Syntax
 
 data Side = SideLeft | SideRight
@@ -48,10 +48,10 @@ data PageAnchor = PageAnchor {anX :: !Sp, anY :: !Sp, anAlign :: !Align}
   deriving stock (Eq, Show)
 
 data MasterGeometry = MasterGeometry
-  { -- | the contents of odd and even pages and their anchors (golem-driver ADR 0014)
-    mgRunningHead :: !(Maybe (RunningContent, RunningContent, PageAnchor, PageAnchor)),
-    -- | number format and the anchors on odd and even pages
-    mgFolio :: !(Maybe (Text, PageAnchor, PageAnchor)),
+  { -- | the contents of odd and even pages and their anchors (golem-driver ADR 0014); no anchors for a head the markup of a frame puts (root ADR 0809)
+    mgRunningHead :: !(Maybe (RunningContent, RunningContent, Maybe (PageAnchor, PageAnchor))),
+    -- | number format and the anchors on odd and even pages; no anchors for a folio the markup of a frame puts (root ADR 0809)
+    mgFolio :: !(Maybe (Text, Maybe (PageAnchor, PageAnchor))),
     -- | the character style of the running head, the same on odd and even pages (docs/adr/0364)
     mgHeadStyle :: !(Maybe Text),
     -- | the character style of the folio (docs/adr/0364)
@@ -324,7 +324,7 @@ rest below) out of the trimmed page, for the most lines a format has.
 -}
 runningHeadFits :: Style -> FileId -> Sp -> Sp -> Sp -> Map Text MasterGeometry -> Either [Diagnostic] ()
 runningHeadFits style fid ph fs pitch masters =
-  if any outside [(a, n, char) | MasterGeometry (Just (co, ce, a1, a2)) _ char _ <- Map.elems masters, (c, a) <- [(co, a1), (ce, a2)], let n = linesOf c, n > 0]
+  if any outside [(a, n, char) | MasterGeometry (Just (co, ce, Just (a1, a2))) _ char _ <- Map.elems masters, (c, a) <- [(co, a1), (ce, a2)], let n = linesOf c, n > 0]
     then Left [diagnostic "G07052" Error (mkSpan fid 0 0) "柱の行がページからはみ出しています。行の数を減らすか、天（または地）の余白を広げてください"]
     else Right ()
   where
@@ -370,14 +370,18 @@ hiddenFolioGeometry fid marks style pw bindingRight areas = case effectiveHidden
 
 {- | Positions such as @top-outside@: vertically the middle of the head or
 foot margin; horizontally the outer (fore-edge), inner (gutter) edge or
-the centre of the type area.
+the centre of the type area. What the markup of a frame puts has none (root
+ADR 0809).
 -}
 masterGeometry :: Sp -> Bool -> Rect -> Rect -> MasterDef -> MasterGeometry
 masterGeometry ph bindingRight oddArea evenArea md =
   MasterGeometry (head' <$> mdRunningHead md) (place <$> mdFolio md) (mdRunningHead md >>= rhCharacterStyle) (mdFolioCharacterStyle md)
   where
-    head' rh = (rhOdd rh, rhEven rh, anchor (rhPosition rh) 1 oddArea, anchor (rhPosition rh) 2 evenArea)
-    place (pos, content) = (content, anchor pos 1 oddArea, anchor pos 2 evenArea)
+    head' rh = (rhOdd rh, rhEven rh, anchors (rhPosition rh))
+    place (pos, content) = (content, anchors pos)
+    anchors = \case
+      PlaceInFrame -> Nothing
+      PlaceAt pos -> Just (anchor pos 1 oddArea, anchor pos 2 evenArea)
     anchor pos p (Rect x y w h) =
       let (vert, horiz) = T.breakOn "-" pos
           ay = if vert == "top" then Sp (unSp (y + h + ph) `div` 2) else Sp (unSp y `div` 2)

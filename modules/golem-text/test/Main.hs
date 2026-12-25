@@ -52,6 +52,7 @@ renderBlocks bib cites listings bodies =
             bookBibliographies = [(Just (fid, mkSpan fid 0 1), cites)],
             bookBibliographyEntries = Map.empty,
             bookBibliographyMarkup = [],
+            bookFrameMarkup = Map.empty,
             bookBibliographyLabels = Map.empty,
             bookBibliographyHangingIndent = Nothing,
             bookCitationPieces = Map.empty,

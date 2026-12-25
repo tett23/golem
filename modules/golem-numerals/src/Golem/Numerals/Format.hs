@@ -21,6 +21,7 @@ module Golem.Numerals.Format
     renderMarkFormat,
     formatNumber,
     formatNumberIn,
+    formatNumberWith,
     formatRefNumber,
     formatTagNumber,
     Unwritable (..),
@@ -285,9 +286,16 @@ its section (docs/adr/0260). A number that notation cannot write is the
 'Left' of its slot as written, without a notation, such as @n@.
 -}
 formatNumberIn :: Maybe Notation -> Text -> [Integer] -> Maybe Integer -> Either Unwritable Text
-formatNumberIn implicit fmt levels chapter = case parseHeadingNumberFormatText fmt of
-  Left _ -> Right fmt
-  Right ps -> formatPieces implicit levels chapter ps
+formatNumberIn = formatNumberWith id (T.pack . show)
+
+{- | 'formatNumberIn' in pieces: the first function takes each text, and the
+second each number of a slot without a notation when none is given (root ADR
+0809).
+-}
+formatNumberWith :: (Monoid m) => (Text -> m) -> (Integer -> m) -> Maybe Notation -> Text -> [Integer] -> Maybe Integer -> Either Unwritable m
+formatNumberWith text plain implicit fmt levels chapter = case parseHeadingNumberFormatText fmt of
+  Left _ -> Right (text fmt)
+  Right ps -> piecesWith text plain implicit levels chapter ps
 
 {- | 'formatNumber' for @[ref-number]@ (root ADR 0641): strips any literal
 pieces before the first slot and after the last slot.
@@ -321,13 +329,17 @@ formatTagNumber fmt tag = case parseHeadingNumberFormatText fmt of
       _ -> False
 
 formatPieces :: Maybe Notation -> [Integer] -> Maybe Integer -> [Piece NumberSlotName] -> Either Unwritable Text
-formatPieces implicit levels chapter ps = T.concat <$> traverse fill ps
+formatPieces = piecesWith id (T.pack . show)
+
+-- | 'formatPieces' for 'formatNumberWith'.
+piecesWith :: (Monoid m) => (Text -> m) -> (Integer -> m) -> Maybe Notation -> [Integer] -> Maybe Integer -> [Piece NumberSlotName] -> Either Unwritable m
+piecesWith text plain implicit levels chapter ps = mconcat <$> traverse fill ps
   where
     own = if null levels then 0 else last levels
     fill = \case
-      PLit t -> Right t
-      PText _ -> Right ""
-      PNumber s n -> maybe (Right "") (written s n) (value s)
+      PLit t -> Right (text t)
+      PText _ -> Right mempty
+      PNumber s n -> maybe (Right mempty) (written s n) (value s)
     value = \case
       SlotOwn -> Just own
       SlotLevel i -> case drop i levels of
@@ -335,9 +347,9 @@ formatPieces implicit levels chapter ps = T.concat <$> traverse fill ps
         [] -> Nothing
       SlotChapter -> chapter
     written s n k = case (n, implicit) of
-      (Nothing, Nothing) -> Right (T.pack (show k))
-      (Nothing, Just x) -> maybe (Left (Unwritable (slotText s) k)) Right (writeNumber x k)
-      (Just x, _) -> maybe (Left (Unwritable (slotText s <> ":" <> notationName x) k)) Right (writeNumber x k)
+      (Nothing, Nothing) -> Right (plain k)
+      (Nothing, Just x) -> maybe (Left (Unwritable (slotText s) k)) (Right . text) (writeNumber x k)
+      (Just x, _) -> maybe (Left (Unwritable (slotText s <> ":" <> notationName x) k)) (Right . text) (writeNumber x k)
     slotText = \case
       SlotOwn -> "n"
       SlotLevel i -> T.pack (show (i + 1))

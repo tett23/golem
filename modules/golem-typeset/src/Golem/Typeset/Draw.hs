@@ -74,7 +74,7 @@ import Golem.Length
     zwToSp,
   )
 import Golem.Math.Layout qualified as ML
-import Golem.Numerals.Format (Unwritable (..), formatNumberIn)
+import Golem.Numerals.Format (Unwritable (..))
 import Golem.Numerals.Notation (notationName, writeNumber)
 import Golem.Pdf qualified as P
 import Golem.Preflight (OverfullLine (..), overfullLine, printImageNotice)
@@ -100,7 +100,7 @@ import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPdfCache
 import Golem.Typeset.Flow.Figures (figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, pdfXPeople, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, layoutLines, pageColumnSet, punctuationInkNotices)
-import Golem.Typeset.Flow.Heads (MasterLine (..), bookNumberedTitle, drawsFolio, hiddenFolios, layoutLabels, masterLine, masterLook, naturalLine, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, runningHeadNotices, runningHeads)
+import Golem.Typeset.Flow.Heads (MasterLine (..), bookNumberedTitle, coveredByFigure, drawsFolio, folioInlines, hiddenFolios, layoutLabels, masterLine, masterLook, naturalLine, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, pagesWithFolio, runningHeadNotices, runningHeads)
 import Golem.Typeset.Flow.Notes (gridLine, sidenoteMetrics)
 import Golem.Typeset.Flow.Types (BoxInfo (..), CodeCaption (..), CodeInfo (..), DestAnchor (..), FigurePart (..), FrameImage (..), PageFigure (..), PartLine (..), PdfLayout (..), PlacedFigure (..), PlacedFrame (..), PlacedSidenote (..), RuledInfo (..), SetLine (..), TableGeometry (..), TocPage (..), Unit (..), UnitKind (..), figureSite, rubyStyleOf, unitEnv, unitSite)
 import Golem.Typeset.Flow.Units (isLatin)
@@ -605,16 +605,9 @@ pdfPageLabels inp layout
         | otherwise -> P.PageLabelRange (plIndex l - 1) st "" (plNumber l) : go (Just st) ls
       Nothing -> P.PageLabelRange (plIndex l - 1) Nothing (pageLabelText l) 1 : go Nothing ls
 
-{- | The folio of a page of a master page with a folio (docs/adr/0213,
-docs/adr/0260): its format filled with the number of the page label,
-{n} without a notation in the notation of the section of the page.
--}
+-- | The text of the folio of a page ('folioInlines').
 folioText :: Map Int PageLabel -> MasterGeometry -> Int -> Either Unwritable Text
-folioText labels m n = case mgFolio m of
-  Nothing -> Right ""
-  Just (fmt, _, _) ->
-    let l = Map.findWithDefault (plainLabel n) n labels
-     in formatNumberIn (plNotation l) fmt [plNumber l] Nothing
+folioText labels m n = foldMap inlineText <$> folioInlines False (mkSpan (FileId 0) 0 0) labels m n
 
 {- | G07106 (docs/adr/0213): for each master page, the first page that
 draws its folio and whose number the format of the folio cannot write, at
@@ -632,11 +625,12 @@ folioErrors inp geom layout =
     failing =
       [ (name, fmt, u)
       | (p : _, Just (name, m)) <- zip (pagesOf (plPages layout)) (pageMasterNames inp geom layout),
-        drawsFolio (poBlank p) (Just m),
-        Just (fmt, _, _) <- [mgFolio m],
+        poNumber p `Set.member` numbered,
+        Just (fmt, _) <- [mgFolio m],
         Left u <- [folioText labels m (poNumber p)],
         ":" `T.isInfixOf` uwSlot u
       ]
+    numbered = pagesWithFolio inp geom layout
     labels = layoutLabels inp layout
     valueSpan name = fromMaybe (mkSpan (piStyleFile inp) 0 0) (manifestValueSpan (piStyleFile inp) (piStyleText inp) ["masters", name, "folio", "format"])
 
@@ -3132,7 +3126,7 @@ drawPage env clip ps named bodyFrame = case ps of
         bodyEnv = maybe env (\r -> env {deGeom = bodyAreaGeometry (deGeom env) n r}) (bodyFrame >>= masterFrameRect inp (deGeom env) n)
         columns = map (drawColumn bodyEnv) ps
         -- a page of a figure that covers it has no running head, folio or frames of its master page (root ADR 0509)
-        coveredPage = or [isJust (pfPageFigure pf) | p' <- ps, (_, SPageFigure fid) <- poSlots p', Just pf <- [Map.lookup fid (plFigures layout)]]
+        coveredPage = coveredByFigure layout ps
         master = snd <$> named
         masterParts = if coveredPage then [] else masterMarks env n (poBlank p) master (Map.findWithDefault [] n (deHeads env))
         {- the paths of the master page, in the order of its paths (root ADR
@@ -3628,12 +3622,12 @@ masterMarks env n blank master headLines = case master of
   Nothing -> []
   Just m ->
     let pick a1 a2 = if odd n then a1 else a2
-        folio = [textAt env "ノンブル" (pick a1 a2) (mgFolioStyle m) [Text (mkSpan (FileId 0) 0 0) t] | drawsFolio blank master, Just (_, a1, a2) <- [mgFolio m], Right t <- [folioText (deLabels env) m n]]
+        folio = [textAt env "ノンブル" (pick a1 a2) (mgFolioStyle m) [Text (mkSpan (FileId 0) 0 0) t] | drawsFolio blank master, Just (_, Just (a1, a2)) <- [mgFolio m], Right t <- [folioText (deLabels env) m n]]
         -- the lines of the running head from the type area out (golem-driver ADR 0022)
         runningHead =
           [ textAt env "柱" a {anY = hy} (mgHeadStyle m) h
           | not blank,
-            Just (_, _, a1, a2) <- [mgRunningHead m],
+            Just (_, _, Just (a1, a2)) <- [mgRunningHead m],
             let a = pick a1 a2,
             (h, hy) <- zip headLines (runningHeadBaselines ph (pgLinePitch geom) a (length headLines))
           ]
