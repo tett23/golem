@@ -340,7 +340,7 @@ afterPageFigure st = case sDone st of
   [] -> False
 
 -- | Whether the flow is a heading at a recto.
-startsRecto :: Flow -> Bool
+startsRecto :: FlowAt pos -> Bool
 startsRecto = \case
   FBookPart _ _ _ _ body -> maybe False startsRecto (listToMaybe body)
   FHeading {fhRecto = True} -> True

@@ -2788,7 +2788,7 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
                 (origins', figCost) = foldl' accountPage (psDeferredOrigins st1, 0) newPages
                 origins'' = if finished then foldl' dropUnplaced origins' (psUnmet st1) else origins'
                 empties = psColumnEmpties st1
-                maxP = maximum (0 : map poNumber newPages)
+                maxP = lastFilledPage newPages
                 emptyCost =
                   if finished
                     then sum [e * e | (pg, e) <- empties, pg /= maxP]
@@ -2798,7 +2798,8 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
                 pitch = unSp (physicalPagePitch cfg)
                 pageBodies = [(pg, max 0 (fromInteger (unSp (Map.findWithDefault 0 pg bodyMap) `div` pitch))) | pg <- pageNums]
                 (leftSpread', spreadCost) = accountSpreadMismatch optCfg finished maxP leftSpread0 pageBodies
-                pageCountAdded = length pageNums
+                -- a blank page after the last page of the interval is none of its pages
+                pageCountAdded = length (if finished then filter (<= maxP) pageNums else pageNums)
                 stClean = st1 {psPageShortfall = Map.empty, psDeferredOrigins = origins'', psColumnEmpties = [], psColumnBodyHeight = []}
                 node' =
                   DPNode
@@ -2859,7 +2860,8 @@ stepOnePageFree cfg hasMore targetP = go
       | otherwise = Right (Right (close cfg (drainAll cfg st)))
     go st (item : rest) =
       let flowRest = [f | RFFlow f <- rest]
-          finishFlow st' = if psPage st' > targetP then Right (Left (st', rest)) else go st' rest
+          -- the flow that ends the interval closes its last page
+          finishFlow st' = if psPage st' > targetP && not (hasMore && null rest) then Right (Left (st', rest)) else go st' rest
        in case item of
             RFLines kp isStart ls -> do
               res <- placeLinesStep (Just targetP) cfg kp isStart st ls
@@ -2883,7 +2885,7 @@ stepOnePageFree cfg hasMore targetP = go
                 st' <- placeNext cfg st f flowRest
                 -- sent on whole, it is placed again from the start of its page, within the d of that page
                 let start = until ((> targetP) . psPage) (nextColumn cfg) (flushPendingRule cfg st)
-                if psPage st' > targetP && placeNext cfg start f flowRest == Right st'
+                if psPage st' > targetP && not (hasMore && null rest) && placeNext cfg start f flowRest == Right st'
                   then Right (Left (start, item : rest))
                   else finishFlow st'
               where

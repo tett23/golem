@@ -1527,7 +1527,7 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                 (origins', figCost) = foldl' accountPage (sDeferredOrigins st1, 0) newPages
                 origins'' = if finished then foldl' dropUnplaced origins' (sUnmet st1) else origins'
                 empties = sColumnEmpties st1
-                maxP = maximum (0 : map poNumber newPages)
+                maxP = lastFilledPage newPages
                 emptyCost =
                   if finished
                     then sum [e * e | (pg, e) <- empties, pg /= maxP]
@@ -1536,7 +1536,8 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                 bodyMap = Map.fromListWith (+) (sColumnBodyLines st1)
                 pageBodies = [(pg, Map.findWithDefault 0 pg bodyMap) | pg <- pageNums]
                 (leftSpread', spreadCost) = accountSpreadMismatch optCfg finished maxP leftSpread0 pageBodies
-                pageCountAdded = length pageNums
+                -- a blank page after the last page of the interval is none of its pages
+                pageCountAdded = length (if finished then filter (<= maxP) pageNums else pageNums)
                 stClean = st1 {sPageShortfall = Map.empty, sDeferredOrigins = origins'', sColumnEmpties = [], sColumnBodyLines = []}
                 node' =
                   DPNode
