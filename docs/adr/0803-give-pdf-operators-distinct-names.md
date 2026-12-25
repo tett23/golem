@@ -1,6 +1,6 @@
 # ADR 0803: PDF の描画命令の構築子に、ほかと重ならない名前を付ける
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
