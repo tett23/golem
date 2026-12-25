@@ -60,6 +60,9 @@ module Golem.Typeset.Fonts
     syntheticStrokeJa,
     syntheticStrokeLatin,
     syntheticStroke,
+    syntheticOf,
+    lookTracking,
+    trackingAfter,
     headingFace,
     headingLines,
     headingDefaults,
@@ -73,6 +76,7 @@ where
 import Control.Applicative ((<|>))
 import Data.ByteString (ByteString)
 import Data.Char (isAlphaNum, isAscii, isSpace)
+import Data.IntSet qualified as IntSet
 import Data.List (find, groupBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -1125,6 +1129,27 @@ syntheticStrokeLatin = 1 / 60
 -- | The stroke of a size, rounded down to whole sp.
 syntheticStroke :: Rational -> Sp -> Sp
 syntheticStroke r size = Sp (floor (toRational (unSp size) * r))
+
+-- | The synthetic bold and slant of a side of a look, Latin or Japanese.
+syntheticOf :: Look -> Bool -> Synthetic
+syntheticOf look latin = if latin then lkLatinSynthetic look else lkSynthetic look
+
+{- | The tracking of a look after a cluster of @ characters, for each of
+its characters, as the boxes count it (docs/adr/0020).
+-}
+lookTracking :: Look -> Int -> Sp
+lookTracking look n = Sp (round (fromIntegral n * unSp (fromIntegral (lkTracking look) * lkSize look) % 1000))
+
+{- | The gap after each glyph of a shaped run and its cluster's end index,
+sharing a single 'IntSet' of cluster starts (docs/adr/0020, root ADR 0762).
+-}
+trackingAfter :: (Int -> Sp) -> Int -> [Shaped] -> [(Sp, Int)]
+trackingAfter gapOf len shaped =
+  let starts = map shCluster shaped
+      clusterStarts = IntSet.fromList starts
+      nextCluster c = fromMaybe len (IntSet.lookupGT c clusterStarts)
+      nexts = drop 1 starts <> [len]
+   in zipWith (\c next -> let n = nextCluster c in (if c /= next then gapOf (n - c) else 0, n)) starts nexts
 
 {- | The role and size of the headings of a level (golem-driver ADR 0003):
 the size of the book's language by default (golem-driver ADR 0032).

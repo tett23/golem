@@ -10,6 +10,7 @@ module Golem.Typeset.Label
     Placed (..),
     PlacedPart (..),
     placeParts,
+    placePart,
     outlineSegments,
   )
 where
@@ -68,14 +69,17 @@ data PlacedPart n = PlacedPart
 
 -- | The parts of a label one after another from a start, each with its lengths from em.
 placeParts :: (Num n) => n -> [(Rational -> n, SetPiece)] -> [PlacedPart n]
-placeParts = (snd .) . mapAccumL (\x part -> let placed = place x part in (ppEnd placed, placed))
+placeParts = (snd .) . mapAccumL (\x (at, piece) -> let placed = placePart x at piece in (ppEnd placed, placed))
+
+-- | A part of a label from a start, with its lengths from em.
+placePart :: (Num n) => n -> (Rational -> n) -> SetPiece -> PlacedPart n
+placePart x at = \case
+  SetText shaped ->
+    let (end, glyphs) = mapAccumL (\here g -> (here + at (shAdvance g), PlacedGlyph here (0, 0) (shOffset g) 1 (shFace g) (shGlyph g) (shText g) (shPart g))) x shaped
+     in PlacedPart x end glyphs []
+  SetMath face box -> PlacedPart x (x + at (ML.bW box)) (mapMaybe item (ML.bItems box)) [(face, c) | c <- ML.missingChars box]
   where
-    place x (at, piece) = case piece of
-      SetText shaped ->
-        let (end, glyphs) = mapAccumL (\here g -> (here + at (shAdvance g), PlacedGlyph here (0, 0) (shOffset g) 1 (shFace g) (shGlyph g) (shText g) (shPart g))) x shaped
-         in PlacedPart x end glyphs []
-      SetMath face box -> PlacedPart x (x + at (ML.bW box)) (mapMaybe (item x) (ML.bItems box)) [(face, c) | c <- ML.missingChars box]
-    item x = \case
+    item = \case
       ML.IGlyph gx gy s face g -> Just (PlacedGlyph x (gx, gy) (0, 0) s face g " " ClusterWhole)
       ML.INotdef gx gy s face t -> Just (PlacedGlyph x (gx, gy) (0, 0) s face 0 t ClusterWhole)
       ML.IRule rx ry w h -> Just (PlacedRule x rx ry w h)

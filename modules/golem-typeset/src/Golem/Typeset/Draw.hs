@@ -46,7 +46,7 @@ import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
-import Data.Ratio (denominator, (%))
+import Data.Ratio (denominator)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -120,7 +120,7 @@ import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Svg (paintSwatch)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextForCluster, toUnicodeOf)
-import Golem.Typeset.Tikz (mathGlyphs, tikzFigureMarks)
+import Golem.Typeset.Tikz (mathGlyphs, tikzFigureMarks, tikzOverfulls)
 import Golem.Typeset.Timings (StageRunner (..), TimingsObserver, TimingsPhase (..), TimingsTarget (..), observeSpan, stagesFor)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.FontMatch (isEmojiCluster)
@@ -814,6 +814,8 @@ data LineRec = LineRec
     lrSpan :: !SrcSpan,
     lrRect :: !(Maybe Rect),
     lrOverfull :: !(Maybe (Sp, SrcSpan)),
+    -- | the lines too long for their @text width@ in the pictures of TikZ on the line (root ADR 0805)
+    lrPictureOverfulls :: ![(Sp, SrcSpan)],
     -- | the swatches of the backgrounds of inline code on the line (golem-driver ADR 0029)
     lrBackgrounds :: ![P.Swatch],
     {- | the rectangles of the links on the line, on the page, in the order of
@@ -841,9 +843,9 @@ data LineRec = LineRec
   }
 
 instance NFData LineRec where
-  rnf (LineRec kind at rect overfull backgrounds links pictures decorations noBreak anchor gutter copy) =
+  rnf (LineRec kind at rect overfull pictureOver backgrounds links pictures decorations noBreak anchor gutter copy) =
     maybe () (`seq` ()) rect
-      `seq` rnf (kind, at, overfull, backgrounds)
+      `seq` rnf (kind, at, overfull, pictureOver, backgrounds)
       `seq` rnf [(target, leaf, sp, box `seq` ()) | (target, leaf, sp, box) <- links]
       `seq` rnf [(leaf, box `seq` ()) | (leaf, box) <- pictures]
       `seq` rnf [(name, box `seq` (), thin, swatch) | (name, box, thin, swatch) <- decorations]
@@ -1368,7 +1370,20 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
         Just _ -> privateUseErrors [(guText u, guSpan u) | pd <- drawn, u <- pdUses pd]
         Nothing -> []
       -- the lines past their measure on each page they are drawn on (G07105 and G09013, docs/adr ADR 0210)
-      overfull = [(overfullLine i amount sp, lrOverfullNoBreak rec) | (i, pd) <- zip [1 ..] drawn, (rec, _) <- pdLines pd, Just (amount, sp) <- [lrOverfull rec]]
+      overfull = [(overfullLine i amount sp, lrOverfullNoBreak rec) | (i, pd) <- zip [1 ..] drawn, (rec, _) <- pdLines pd, Just (amount, sp) <- [lrOverfull rec]] <> pictureOverfull
+      -- the lines too long for the text width of a node of a picture of TikZ (root ADR 0805)
+      pictureOverfull =
+        [ (overfullLine i amount sp, OverflowText)
+        | (i, pd) <- zip [1 ..] drawn,
+          (amount, sp) <-
+            concat [lrPictureOverfulls rec | (rec, _) <- pdLines pd]
+              <> concat
+                [ tikzOverfulls (rectW (dfPlaced f)) tf
+                | f <- pdImages pd,
+                  maybe True ((== 0) . fprIndex) (pfPart (dfFigure f)),
+                  Just tf <- [Map.lookup (pfSource (dfFigure f)) (plTikz layout)]
+                ]
+        ]
       imageNotices
         | not printed = []
         | otherwise =
@@ -1540,7 +1555,7 @@ inlineMathAt env look vertical (ox, oy) mb = case (mb, mathFontOf fonts (lkFace 
   (Just picture@(MathBoxPicture key _ _ _), _)
     | Just tf <- Map.lookup key (deTikz env) ->
         let r = pictureRect vertical look (ox, oy) picture
-            draw at = tikzFigureMarks fonts (piStyle (deInput env)) (deScreen env) (pgFontSize (deGeom env)) at tf
+            draw at = tikzFigureMarks fonts (deInput env) (deScreen env) (pgFontSize (deGeom env)) at tf
             -- a rectangle of the picture before the turn, on the page
             turned (Rect x y w h) = Rect (rectX r + y) (rectY r + rectH r - x - w) h w
             whole turn (f, g, t, at) = (f, g, t, ClusterWhole, RegularGlyph, turn at)
@@ -1587,19 +1602,9 @@ mathMarks fonts size (ox, oy) box =
 toSp :: Sp -> Rational -> Sp
 toSp = zwToSp
 
--- the synthetic bold and slant of a run
-syntheticOf :: Look -> Bool -> Synthetic
-syntheticOf look latin = if latin then lkLatinSynthetic look else lkSynthetic look
-
 -- glyph marks of a text in a look starting at a point, and the glyphs used
 runAt :: DrawEnv -> Look -> Bool -> Bool -> Int -> (Sp, Sp) -> Text -> ([P.Mark], [RunGlyph])
 runAt env look v rotated scale = runAtSqueezed env look v rotated scale 1000 (lookTracking look)
-
-{- | The tracking of a look after a cluster of @ characters, for each of
-its characters, as the boxes count it (docs/adr/0020).
--}
-lookTracking :: Look -> Int -> Sp
-lookTracking look n = Sp (round (fromIntegral n * unSp (fromIntegral (lkTracking look) * lkSize look) % 1000))
 
 {- | Whether each glyph of a shaped text ends its cluster: the space after a
 cluster goes after its last glyph (docs/adr/0020).
@@ -1618,17 +1623,6 @@ forceTextEntries =
   Map.foldlWithKey'
     (\acc r m -> acc `seq` r `seq` Map.foldlWithKey' (\a g t -> a `seq` g `seq` t `seq` ()) () m)
     ()
-
-{- | The gap after each glyph of a shaped run and its cluster's end index,
-sharing a single 'IntSet' of cluster starts (docs/adr/0020, root ADR 0762).
--}
-trackingAfter :: (Int -> Sp) -> Int -> [Shaped] -> [(Sp, Int)]
-trackingAfter gapOf len shaped =
-  let starts = map shCluster shaped
-      clusterStarts = IntSet.fromList starts
-      nextCluster c = fromMaybe len (IntSet.lookupGT c clusterStarts)
-      nexts = drop 1 starts <> [len]
-   in zipWith (\c next -> let n = nextCluster c in (if c /= next then gapOf (n - c) else 0, n)) starts nexts
 
 {- | 'runAt' with the glyphs placed along the line at a scale in permille of
 their advances (golem-driver ADR 0045), and  n@ after each cluster
@@ -2244,7 +2238,7 @@ entry :: DrawEnv -> Text -> SrcSpan -> Rect -> Sp -> SetLine -> (LineRec, ([P.Co
 entry env kind sp ta cross = entryAt env kind sp (lineStart env ta cross)
 
 entryAt :: DrawEnv -> Text -> SrcSpan -> (Sp, Sp) -> SetLine -> (LineRec, ([P.Content], [GlyphUse]))
-entryAt env kind sp start sl = (LineRec kind sp (lineFace env start sl) (overfullOf sp sl) (map fst (codeBackgrounds env start sl)) (linkRects env start sl) (pictureRects env start sl) (decorationRecords env start sl) (overfullInRange sl) Nothing V.RuleInPage False, drawLineAt env start sl)
+entryAt env kind sp start sl = (LineRec kind sp (lineFace env start sl) (overfullOf sp sl) (pictureOverfulls env sl) (map fst (codeBackgrounds env start sl)) (linkRects env start sl) (pictureRects env start sl) (decorationRecords env start sl) (overfullInRange sl) Nothing V.RuleInPage False, drawLineAt env start sl)
 
 -- | The underlines and strikethroughs of a line as golem preflight sees them (docs/adr/0270).
 decorationRecords :: DrawEnv -> (Sp, Sp) -> SetLine -> [(Text, Rect, Sp, Maybe P.Swatch)]
@@ -2487,6 +2481,16 @@ lineFace env (x0, y0) sl =
             )
   where
     vertical = pgVertical (deGeom env)
+
+-- | The lines too long for the @text width@ of their node in the pictures of TikZ on a line (root ADR 0805).
+pictureOverfulls :: DrawEnv -> SetLine -> [(Sp, SrcSpan)]
+pictureOverfulls env sl =
+  [ over
+  | Box w c <- lineItems (slLine sl),
+    Just (MathBoxPicture key _ _ _) <- [bcMath c],
+    Just tf <- [Map.lookup key (deTikz env)],
+    over <- tikzOverfulls w tf
+  ]
 
 {- how far a line sticks out of its measure, 'lineOverflow', and where
 (docs/adr ADR 0210): the first character of the first box whose end is
@@ -2847,7 +2851,7 @@ textAt env kind anchor name is =
         MasterItems composed lead -> (map (ofStyle source) composed, lead, \from -> first (map ofPage) . drawLineAt horizontal from)
       line = SetLine (naturalLine items) size 0 [] [] Nothing 0
       start = (x0 - before, anY anchor)
-      record = LineRec kind styleSpan (Just face) Nothing (map fst (codeBackgrounds horizontal start line)) [] [] (decorationRecords horizontal start line) OverflowText Nothing V.RuleInPage False
+      record = LineRec kind styleSpan (Just face) Nothing [] (map fst (codeBackgrounds horizontal start line)) [] [] (decorationRecords horizontal start line) OverflowText Nothing V.RuleInPage False
    in (record, drawnFrom start line)
   where
     fonts = deFonts env
@@ -3228,7 +3232,7 @@ drawPage env clip ps named bodyFrame = case ps of
         partnerFrames =
           [ ( [],
               partnerBorder m dx f,
-              [ (rec {lrOverfull = Nothing, lrLinks = [], lrOverfullNoBreak = OverflowText, lrAnchor = Nothing}, part)
+              [ (rec {lrOverfull = Nothing, lrPictureOverfulls = [], lrLinks = [], lrOverfullNoBreak = OverflowText, lrAnchor = Nothing}, part)
               | (r, sl) <- pfrLines f,
                 acrossGutter m (frameEntry f 0 r sl),
                 let moved@(movedRec, _) = frameEntry f dx r sl,
@@ -3698,11 +3702,11 @@ figureMarkWithUses env fid r pf
           look = masterLook (piStyle (deInput env)) (pgFontSize (deGeom env)) Nothing
           toRun (fref, gid, txt, box) = (fref, gid, txt, ClusterWhole, RegularGlyph, box)
           toUses ms raw = inLeaf (Just leaf) (snd (usesOf (SourceGrid, V.PartBase, pfSpan pf, Nothing) look (ms, map toRun raw)))
-          (marks, rawUses) = tikzFigureMarks (deFonts env) (piStyle (deInput env)) (deScreen env) (pgFontSize (deGeom env)) r tf
+          (marks, rawUses) = tikzFigureMarks (deFonts env) (deInput env) (deScreen env) (pgFontSize (deGeom env)) r tf
        in case pfPart pf of
             Nothing -> (P.Tagged leaf marks, toUses marks rawUses)
             Just fp ->
-              let (fMarks, fRawUses) = tikzFigureMarks (deFonts env) (piStyle (deInput env)) (deScreen env) (pgFontSize (deGeom env)) (wholeRect (pgVertical (deGeom env)) pf r) tf
+              let (fMarks, fRawUses) = tikzFigureMarks (deFonts env) (deInput env) (deScreen env) (pgFontSize (deGeom env)) (wholeRect (pgVertical (deGeom env)) pf r) tf
                   cMarks = [P.Clipped r fMarks]
                in if fprIndex fp == 0 then (P.Tagged leaf cMarks, toUses fMarks fRawUses) else (P.Artifact P.Pagination cMarks, [])
   | Just draw <- labelledMarks env (pfSource pf) (pfSpan pf) =

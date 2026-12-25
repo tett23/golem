@@ -118,7 +118,7 @@ settlePagesWithCached stages cacheDir printed inp1 geom fonts =
   -- the pictures drawn with characters are figures of their drawings (root ADR 0602)
   case textArtBook (\n t -> textArtSource n (taMinScale t)) fonts (piStyle inp1) (pgFontSize geom) (piBook inp1) of
     Left ds -> pure (Left ds)
-    Right drawn -> case tikzBook fonts (piStyle inp1) (pgFontSize geom) drawn of
+    Right drawn -> case tikzBook inp1 geom fonts drawn of
       Left ds -> pure (Left ds)
       Right (drawn2, tikzMap) -> settlePagesOf stages cacheDir printed tikzMap inp1 {piBook = drawn2} geom fonts
 
@@ -1191,7 +1191,8 @@ on the same page when the set before it has one column. The index of
 [index] columns as many as those of its set is set in that set, its
 entries paragraphs of its measure; otherwise in its own columns, after
 which the set before it goes on. A unit of a set other than that of the
-page carries it.
+page carries it. The spaces between the block before a switch from a set of
+one column and the block after it go before the switch (root ADR 0819).
 -}
 withColumnSets :: Style -> PageGeometry -> [Unit] -> [Unit]
 withColumnSets style geom = go page
@@ -1205,7 +1206,10 @@ withColumnSets style geom = go page
     go _ [] = []
     go cur (u : us) = case uKind u of
       UPageControl (ColumnSwitch name) -> case namedColumnSet style geom name of
-        Just set | not (same cur set) -> u {uKind = USetColumns (csColumns cur == 1) set} : go set us
+        Just set
+          | not (same cur set) ->
+              let (spaces, rest) = if csColumns cur == 1 then beforeSwitch set us else ([], us)
+               in map (tagged cur) spaces <> (u {uKind = USetColumns (csColumns cur == 1) set} : go set rest)
         _ -> go cur us
       UColumns (Just set)
         | csColumns set == csColumns cur ->
@@ -1218,6 +1222,21 @@ withColumnSets style geom = go page
             let (entries, rest) = break endOfIndex us
              in u : entries <> take 1 rest <> go cur (drop 1 rest)
       _ -> tagged cur u : go cur us
+    {- the spaces between a switch from a set of one column and the block
+    after it, which go before the switch, and the other units (root ADR
+    0819); none past a break of the page, nor without a block -}
+    beforeSwitch set us = fromMaybe ([], us) (spacesUpTo set [] [] us)
+    spacesUpTo _ _ _ [] = Nothing
+    spacesUpTo set spaces others allUnits@(u : us) = case uKind u of
+      UGap _ -> spacesUpTo set (u : spaces) others us
+      UBlank _ -> spacesUpTo set (u : spaces) others us
+      UPageControl (ColumnSwitch name) -> spacesUpTo (fromMaybe set (namedColumnSet style geom name)) spaces (u : others) us
+      UPageControl _ -> spacesUpTo set spaces (u : others) us
+      UHeldNeedLines {} -> spacesUpTo set spaces (u : others) us
+      UMaster _ -> spacesUpTo set spaces (u : others) us
+      -- a break of the column is one of the page in a set of one column
+      UBreak BreakColumn | csColumns set > 1 -> spacesUpTo set spaces (u : others) us
+      _ -> Just (reverse spaces, reverse others <> allUnits)
 
 {- | The box of the keys of a box of a paragraph style (docs/adr/0271)
 or a heading (root ADR 0720) at a size, from the indent to the end indent:
@@ -1239,7 +1258,7 @@ G07146 (root ADR 0491).
 fitCharacterWarnings :: PdfInput -> PageGeometry -> LoadedFonts -> [Diagnostic]
 fitCharacterWarnings inp geom fonts =
   let -- the pictures in the lines, for their widths (root ADR 0786)
-      drawn = either (const Map.empty) (bookLinePictures . fst) (tikzBook fonts (piStyle inp) (pgFontSize geom) (piBook inp))
+      drawn = either (const Map.empty) (bookLinePictures . fst) (tikzBook inp geom fonts (piBook inp))
       fe = flowEnv inp {piBook = (piBook inp) {bookLinePictures = drawn}} geom fonts emptyAssumed
       units = fst (flowUnits fe)
    in fitWarnings fe units <> fillDistributeWarnings fe units <> mathLayoutDiagnostics fe units

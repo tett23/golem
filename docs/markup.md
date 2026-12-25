@@ -469,13 +469,15 @@ A \ar[r, bend left=30, "F", ""{name=U, below}]
 ##### ノードの字
 
 ノードの字では、`$…$` が数式になり、`{…}` はまとまりを作るだけで字にならない（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
-使える命令は次のものだけで、`\textbf` や `\textcolor` のようなほかの命令は G08811 のエラーになる。
+使える命令は次のものだけで、`\textsf` や `\textcolor` のようなほかの命令は G08811 のエラーになる。
 
 | 書き方 | 働き |
 | --- | --- |
 | `\%`、`\&`、`\#`、`\_`、`\$`、`\{`、`\}` | その一字 |
 | `\\`、`\\[2pt]` | 改行。寸法を付けると、行の間隔がその分だけ広がる |
 | `\tiny`、`\scriptsize`、`\footnotesize`、`\small`、`\normalsize`、`\large`、`\Large`、`\LARGE`、`\huge`、`\Huge` | まとまりの終わりまでの字の大きさ |
+| `\textbf{…}`、`\textit{…}` | 波括弧の中を太字、斜体にする |
+| `\bfseries`、`\itshape` | まとまりの終わりまでを太字、斜体にする |
 
 字の見た目は、ノードの引数で決める。
 
@@ -487,13 +489,31 @@ A \ar[r, bend left=30, "F", ""{name=U, below}]
 | `rotate`、`scale` | 枠と字を、アンカーの点を中心に回し、拡大する |
 | `shift`、`xshift`、`yshift` | 枠と字を動かす |
 | `sloped` | 線の上のノードを、線の傾きに合わせて回す |
-| `font=<大きさの命令>` | 字の大きさ。`font=\small` のように書く |
-| `align=left`、`align=center`、`align=right`、`text centered` | 複数の行のそろえ方。既定は中央 |
+| `font=<命令>` | 字の大きさ、太字、斜体。`font=\small` や `font=\bfseries\small` のように書く |
+| `align=left`、`align=center`、`align=right`、`text centered` | 複数の行のそろえ方。既定は中央で、`text width` があれば左 |
+| `text width=<寸法>` | 字を折り返す幅。枠の中の幅は、いつもこの寸法になる |
+| `align=justify` | `text width` で折り返した行を、最後の行のほかは両端にそろえる |
 
 たとえば `\node[draw, red, rotate=90] {上\\{\small 下}};` は、赤い枠と二行の字を 90 度回す。
-字は折り返さないので、長い字は `\\` で行を分ける。
+太字と斜体は、本文の `[bold: …]` と `[italic: …]` と同じ文字スタイルで組む（[root ADR 0805](adr/0805-set-tikz-text-with-paragraph-machinery.md)）。
+`style.toml` の `[character-styles.bold]` に書いた書体、大きさ、色は、図の字にも適用する。
+数式の字は、`\textbf` の中でも変わらない。
+
+長い字は、`text width` で折り返すか、`\\` で行を分ける。
+
+````
+@math
+```tikz alt="説明の文を折り返した枠"
+\node[draw, text width=4cm] {\textbf{半減期} (half-life)：原子核の数が半分になるまでの時間 $T_{1/2}$};
+```
+````
+
+折り返しは本文の段落と同じで、禁則、欧文のハイフネーション、和文と欧文のアキが付く。
+`\\` を書いた所では、必ず行が分かれる。
+`text width` に収まらない語は、分けずにはみ出させ、PDF では G07105 の警告が出る。
+`text width` の無いノードは折り返さず、和文と欧文のアキも付けない。
 原稿の改行は、欧文の語のあいだでは一つの空白になり、和文の字の隣では文字を生まない。
-`text width`、`transform shape`、書体を変える `font` の値と、パスの途中の `[…]` は G08812 のエラーになる。
+`transform shape`、`\sffamily` のような `font` の値と、パスの途中の `[…]` は G08812 のエラーになる。
 `scope` に書いた `rotate` と `scale` は、ノードの位置だけを変え、字は変えない。
 `\foreach` の値にコンマか `/` を含めるときは、`{(0,0)}` のように波括弧で囲む。
 

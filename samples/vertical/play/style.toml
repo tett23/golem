@@ -7,7 +7,7 @@ writing-mode = "vertical"
 
 [page.grid]
 font-size = "9pt"
-characters = 40
+characters = 48
 lines = 17
 line-pitch = "16pt"
 columns = 1
@@ -82,9 +82,27 @@ first-line-indent = "-4zw"
 [character-styles.speaker]
 font = "heading"
 
+# 柱とノンブルの段落
+[paragraph-styles.header]
+first-line-indent = "0zw"
+align = "left"
+
+# 柱とノンブルを並べる横組みのフレーム：版面のすぐ上に、版面と同じ幅で置く。
+# 右綴じの偶数ページは右に来るので、[fill] で小口の側の右の端に寄せる
+[frames.header]
+x = "22mm"
+y = "15.3mm"
+width = "93.49mm"
+height = "5mm"
+x-from = "inside"
+writing-mode = "horizontal"
+paragraph-style = "header"
+markup = { even = "[fill][running-head][aki 1zw][folio]", odd = "[folio][aki 1zw][running-head]" }
+
 [masters.body]
-running-head = { position = "top-outside", even = "title", odd = "heading.2.short" }
-folio = { position = "bottom-outside", format = "{n}" }
+frames = ["header"]
+running-head = { position = "frame", even = "title", odd = "heading.2.short" }
+folio = { position = "frame", format = "{n}" }
 
 [masters.plain]
 

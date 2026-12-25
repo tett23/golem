@@ -55,6 +55,7 @@ import GHC.Generics (Generic)
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Code (CodeGeometry, codeSpan)
 import Golem.Layout.FreeGeometry (boxExtras, faceOffset, ruleAfterEdge, ruleAfterGap, ruleAfterOutside, ruleBeforeEdge, ruleBeforeGap, rulesSharedGap)
+import Golem.Layout.Paginate.BeforeSwitch
 import Golem.Layout.Paginate.BookParts (slotIds)
 import Golem.Layout.Paginate.Decide qualified as Decide
 import Golem.Layout.Paginate.Optimize
@@ -1114,8 +1115,17 @@ placeNext cfg0 st0 flow rest = do
       let ready = if recto then parityStart cfg odd before else keepFollowing cfg True before extent lines' rest
        in placeHeading cfg ready (maybe 0 lbId (safeHead lines')) extent lines'
     (ruled@FRuled {}, _) -> placeRuledKeeping cfg before ruled rest
+    -- the spaces before a switch from a set of one column add up, held until it (root ADR 0819)
+    (FSpace n, _) | held -> Right before {psPendingSpace = psPendingSpace before + max 0 n}
+    (FBlank span' n, _) | held -> Right before {psPendingSpace = psPendingSpace before + fromIntegral n * physicalPagePitch cfg, psBlankActive = True, psBlankSpans = psBlankSpans before <> [span' | n > 0]}
+    -- they go with the switch to the column that a need-lines sends it to
+    (FNeedLines {}, _) | held -> (\s -> s {psPendingSpace = psPendingSpace before, psBlankActive = psBlankActive before}) <$> placeFlow cfg before flow
+    _ | Just set <- switchedSet flow -> placeFlow cfg (spaceBeforeSwitch cfg before set rest) flow
     _ -> placeFlow cfg before flow
-  pure (if occupies flow then checkWaits placed else placed)
+  -- the space before a figure that waits is not between it and the switch
+  pure (if occupies flow then checkWaits (if held then withoutSpace placed else placed) else placed)
+  where
+    held = csColumns (psSet st0) == 1 && switchAhead rest
 
 -- | A figure that waits when it does not fit, without a new column before it (golem-layout ADR 0026).
 mayWait :: FlowAt Sp -> Bool
@@ -1392,6 +1402,38 @@ switchPhysicalColumns cfg st set =
               closed = close cfg settled
            in Right closed {psSet = set {csFirstLine = first}, psColumn = 0, psReserved = psNotesUsed settled, psAdjustment = adjustment, psSetAdjustment = adjustment, psUsed = first, psSlots = [], psNotes = [], psLabels = [], psMarks = [], psTables = [], psBoxes = [], psRules = [], psJoin = Nothing, psPendingSpace = 0, psBlankActive = False, psBlankSpans = []}
         else let fresh = nextPage cfg settled in Right fresh {psSet = set {csFirstLine = 0}}
+
+{- | The spaces before a switch in free alignment, as 'Golem.Layout.Paginate'
+does on the grid (root ADR 0819): from a set of one column, taken when they
+and the first part of the block after the switch fit the columns of the set,
+else dropped, the set starting on the next page. At the top of a column, and
+where a page break is before the block, they are dropped, and the set starts
+there.
+-}
+spaceBeforeSwitch :: PhysicalSettings -> PhysicalState -> ColumnSetAt Sp -> [FlowAt Sp] -> PhysicalState
+spaceBeforeSwitch cfg0 st0 set rest
+  | total == 0 && null (psBlankSpans st0) = st0
+  | atTop && (columns == 1 || psColumn st == 0) = dropped st
+  | columns /= 1 = st0
+  | breakAfterSwitch (csColumns set) rest = dropped st
+  | fits = st {psUsed = psUsed st + total}
+  | otherwise = dropped (nextPage cfg st)
+  where
+    columns = csColumns (psSet st0)
+    total = psPendingSpace st0
+    st = drainCarry cfg0 st0 {psPendingSpace = 0, psBlankActive = False, psBlankSpans = []}
+    cfg = cfg0 {physicalCapacity = psCapacity st}
+    atTop = psUsed st == csFirstLine (psSet st)
+    dropped s = s {psUnmet = psUnmet s <> map DroppedBlank (psBlankSpans st0)}
+    -- the room of the set, without the height the columns are balanced to, which holds the body only (root ADR 0654)
+    after = st {psUsed = psUsed st + total, psAdjustment = min (psNotesUsed st) (psAdjustment st), psBalanceHeight = Nothing}
+    fits = case firstBlockAfter rest of
+      OneLine -> physicalPagePitch cfg <= room cfg after
+      -- a term with the first part of its definition
+      FirstPartOf (term@(FDefTerm lines') : more) ->
+        firstNeed cfg (psNotesUsed after > 0) 1 [term] <= room cfg after
+          && (let kept = keepFollowing cfg False after (sum (map (pitchOf cfg) lines')) lines' more in (psPage kept, psColumn kept) == (psPage after, psColumn after))
+      FirstPartOf flows -> room cfg after > 0 && fitsFollowing cfg after 1 flows
 
 {- | The extent of a column of the master frame of the pages after an
 'FMaster' of k lines (root ADR 0530), (k - 1) × P + F: of the page it is
