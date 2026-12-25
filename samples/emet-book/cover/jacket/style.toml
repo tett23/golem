@@ -32,6 +32,9 @@ ja-license = "fonts/LICENSE-NotoSerifJP.txt"
 latin = "fonts/SourceSerif4-Regular.otf"
 latin-license = "fonts/LICENSE-SourceSerif4.md"
 
+[color]
+intent = "icc/JapanColor2011Coated.icc"
+
 [color.swatches]
 night = { cmyk = [100, 90, 20, 45] }
 deep = { cmyk = [95, 60, 30, 20] }

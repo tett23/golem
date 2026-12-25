@@ -1,0 +1,279 @@
+-- 分版の試験の図。どの図も 408 × 330 pt で、版面の幅に等しい。
+import golem::layout::*
+import golem::types::*
+import "./shape.emet"
+
+figure :: String -> List DrawingItem -> Drawing
+figure alt items = Drawing 408 330 alt items
+
+-- 1. 版の時計。番号 n の版だけが、n の向きの葉を持つ。
+@block
+pub clock :: String -> Drawing
+clock alt = figure alt (List.concatMap petal (List.range 1 8) ++ [fill (:sumi) (circle 204 165 5)])
+
+petal :: Int -> List DrawingItem
+petal n =
+  [turn (r (45 * (n - 1))) 204 165
+     (fill (tint (base n) 100) (leaf 204 150 74 118) : veins (:paper) 1.2 204 150 74 118)] ++
+  centred 11 (labelX n) (labelY n) n
+
+labelX :: Int -> Rat
+labelX n
+  | n == 1 || n == 5 = 204
+  | n == 2 || n == 4 = 308
+  | n == 3 = 352
+  | n == 6 || n == 8 = 100
+  | otherwise = 56
+
+labelY :: Int -> Rat
+labelY n
+  | n == 1 = 14
+  | n == 2 || n == 8 = 56
+  | n == 3 || n == 7 = 160
+  | n == 4 || n == 6 = 264
+  | otherwise = 306
+
+-- 2. 名前だけが違う版。左の葉は半分ずつ、中の葉は帯ごと、右の葉は輪郭と中身で版を替える。
+@block
+pub twins :: String -> Drawing
+twins alt = figure alt twinsItems
+
+twinsItems :: List DrawingItem
+twinsItems =
+  [fill (:"wakaba-100") (leftHalf 72 290 120 250), fill (:"twin-100") (rightHalf 72 290 120 250)] ++
+  List.map band (List.range 0 9) ++
+  [fill (:"twin-100") (leaf 336 290 120 250), fill (:"wakaba-100") (leaf 336 262 84 190)] ++
+  centred 11 72 305 1 ++ centred 11 204 305 2 ++ centred 11 336 305 3
+
+band :: Int -> DrawingItem
+band n = fill (n % 2 == 0 ? (:"wakaba-100") : (:"twin-100")) (rect 154 (40 + 25 * r n) 100 25)
+
+-- 3. 濃度の段。行が版、列が濃度。
+@block
+pub steps :: String -> Drawing
+steps alt = figure alt (List.concatMap stepHead (List.range 0 10) ++ List.concatMap stepRow (List.range 1 8))
+
+percentAt :: Int -> Int
+percentAt 10 = 5
+percentAt n = 100 - 10 * n
+
+stepHead :: Int -> List DrawingItem
+stepHead n = centred 8 (38 + 34 * r n + 17) 8 (percentAt n)
+
+stepRow :: Int -> List DrawingItem
+stepRow row = centred 11 14 (30 + 37 * r (row - 1) + 12) row ++ List.map (stepCell row) (List.range 0 10)
+
+stepCell :: Int -> Int -> DrawingItem
+stepCell row n = fill (tint (base row) (percentAt n)) (rect (38 + 34 * r n) (30 + 37 * r (row - 1)) 34 33)
+
+-- 4. グラデーション。帯の下に、同じ濃度の段を並べて比べる。
+@block
+pub ramps :: String -> Drawing
+ramps alt = figure alt rampsItems
+
+rampsItems :: List DrawingItem
+rampsItems =
+  [shade (:"ramp-wakaba") (rect 0 16 408 44)] ++ List.map (rampStep "wakaba" 64) (List.range 0 10) ++
+  [shade (:"ramp-two") (rect 0 112 408 44), shade (:"ramp-disc") (circle 84 246 74), shade (:"ramp-ring") (circle 324 246 74)] ++
+  centred 11 204 0 1 ++ centred 11 204 96 2 ++ centred 11 176 240 3 ++ centred 11 232 240 4
+
+shade :: Symbol -> List Segment -> DrawingItem
+shade gradient segs = Path (Just (GradientFill gradient)) Nothing segs
+
+rampStep :: String -> Rat -> Int -> DrawingItem
+rampStep name top n = fill (tint name (percentAt n)) (rect (408 / 11 * r n) top (408 / 11) 20)
+
+-- 5. 二つの特色の掛け合わせ。横が若葉、縦が深緑。
+@block
+pub mixtures :: String -> Drawing
+mixtures alt = figure alt mixturesItems
+
+mixturesItems :: List DrawingItem
+mixturesItems =
+  List.concatMap mixHead (List.range 0 4) ++ List.concatMap mixRow (List.range 0 4)
+
+quarter :: Int -> Int
+quarter n = 100 - 25 * n
+
+mixHead :: Int -> List DrawingItem
+mixHead n = centred 9 (84 + 60 * r n + 28) 6 (quarter n) ++ centred 9 62 (24 + 60 * r n + 24) (quarter n)
+
+mixRow :: Int -> List DrawingItem
+mixRow row = List.concatMap (mixCell row) (List.range 0 4)
+
+mixCell :: Int -> Int -> List DrawingItem
+mixCell row col
+  | row == 4 && col == 4 = [draw (:sumi) 0.4 (rect 324.2 264.2 55.6 55.6)]
+  | otherwise = [fill (Symbol.fromString ("mix-" ++ String.fromInt (quarter col) ++ "-" ++ String.fromInt (quarter row))) (rect (84 + 60 * r col) (24 + 60 * r row) 56 56)]
+
+-- 6. 抜き合わせとオーバープリント。描く順は、上、左下、右下。
+@block
+pub knockout :: String -> Drawing
+knockout alt =
+  figure alt (trio 100 "-100" ++ trio 308 "-op" ++ centred 11 100 252 1 ++ centred 11 308 252 2)
+
+trio :: Rat -> String -> List DrawingItem
+trio x suffix =
+  [fill (ink ("kimidori" ++ suffix)) (circle x 104 60),
+   fill (ink ("aomidori" ++ suffix)) (circle (x - 34) 164 60),
+   fill (ink ("matsuba" ++ suffix)) (circle (x + 34) 164 60)]
+
+-- 7. 線と塗りで別々に決めるオーバープリント。地は青緑 50%。
+@block("stroke-fill")
+pub strokeFill :: String -> Drawing
+strokeFill alt = figure alt strokeFillItems
+
+strokeFillItems :: List DrawingItem
+strokeFillItems =
+  fill (:"aomidori-50") (rect 0 60 408 180) :
+  tile 1 "kimidori-100" "fukamidori-100" ++
+  tile 2 "kimidori-op" "fukamidori-100" ++
+  tile 3 "kimidori-100" "fukamidori-op" ++
+  tile 4 "kimidori-op" "fukamidori-op"
+
+tile :: Int -> String -> String -> List DrawingItem
+tile n inside outline = outlined (51 + 102 * r (n - 1)) n (ink inside) (ink outline)
+
+outlined :: Rat -> Int -> Symbol -> Symbol -> List DrawingItem
+outlined x n inside outline =
+  Path (Just (SolidFill inside)) (Just (Stroke outline 14)) (leaf x 280 88 260) : centred 11 x 306 n
+
+-- 8. プロセスカラーの帯に特色の帯を渡す。
+@block
+pub crossing :: String -> Drawing
+crossing alt = figure alt crossingItems
+
+crossingItems :: List DrawingItem
+crossingItems =
+  [fill (:"c-60") (rect 34 20 64 280), fill (:"m-60") (rect 128 20 64 280), fill (:"y-60") (rect 222 20 64 280), fill (:"k-60") (rect 316 20 64 280),
+  fill (:"wakaba-100") (rect 20 50 374 48), fill (:"wakaba-op") (rect 20 136 374 48), fill (:"matsuba-half-op") (rect 20 222 374 48)] ++
+  centred 11 7 68 1 ++ centred 11 7 154 2 ++ centred 11 7 240 3
+
+-- 9. オーバープリントモード。上の地は薄緑、下の地はシアン 50% とイエロー 50%。
+@block
+pub modes :: String -> Drawing
+modes alt = figure alt modesItems
+
+modesItems :: List DrawingItem
+modesItems =
+  [fill (:"usumidori-100") (rect 0 20 408 135), fill (:"cy-50") (rect 0 155 408 135),
+  fill (:"m-60") (circle 68 155 54), fill (:"m-60-op0") (circle 204 155 54), fill (:"m-60-op1") (circle 340 155 54)] ++
+  centred 11 68 306 1 ++ centred 11 204 306 2 ++ centred 11 340 306 3
+
+-- 10. 墨のせと白抜き。地は若葉、下半分にはイエロー 40% を重ねる。
+@block("black-white")
+pub blackWhite :: String -> Drawing
+blackWhite alt = figure alt blackWhiteItems
+
+blackWhiteItems :: List DrawingItem
+blackWhiteItems =
+  [fill (:"wakaba-100") (rect 0 20 408 270), fill (:"y-40-op1") (rect 0 155 408 135)] ++
+  List.concatMap overLeaf (List.range 1 5)
+
+overLeaf :: Int -> List DrawingItem
+overLeaf n = fill (overInk n) (leaf (overX n) 272 66 234) : centred 11 (overX n) 306 n
+
+overX :: Int -> Rat
+overX n = 40.8 + 81.6 * r (n - 1)
+
+overInk :: Int -> Symbol
+overInk 1 = (:sumi)
+overInk 2 = (:"sumi-op")
+overInk 3 = (:paper)
+overInk 4 = (:"paper-op0")
+overInk _ = (:"paper-op1")
+
+-- 11. 細い線。左が一版、中が二版の掛け合わせ、右がべた地の白抜き。幅は 0.05 mm から 1 mm。
+@block
+pub hairlines :: String -> Drawing
+hairlines alt = figure alt hairlinesItems
+
+hairlinesItems :: List DrawingItem
+hairlinesItems =
+  fill (:"fukamidori-100") (rect 284 8 124 314) :
+  List.concatMap (hairline (:"fukamidori-100") 30) (List.range 0 7) ++
+  List.concatMap (hairline (:"mix-50-50") 157) (List.range 0 7) ++
+  List.concatMap (hairline (:paper) 284) (List.range 0 7) ++
+  List.concatMap widthLabel (List.range 0 7)
+
+-- 線の幅。単位は 0.01 mm。
+widthAt :: Int -> Int
+widthAt 0 = 5
+widthAt 1 = 10
+widthAt 2 = 15
+widthAt 3 = 20
+widthAt 4 = 30
+widthAt 5 = 50
+widthAt 6 = 70
+widthAt _ = 100
+
+hairline :: Symbol -> Rat -> Int -> List DrawingItem
+hairline swatch x n = hairlineRow swatch (r (widthAt n) * 0.0283464567) x (12 + 38 * r n)
+
+hairlineRow :: Symbol -> Rat -> Rat -> Rat -> List DrawingItem
+hairlineRow swatch w x y =
+  [draw swatch w (segment (x + 8) (y + 18) (x + 62) (y + 18)),
+   draw swatch w (segment (x + 74) (y + 30) (x + 92) (y + 6)),
+   draw swatch w (circle (x + 106) (y + 18) 8)]
+
+widthLabel :: Int -> List DrawingItem
+widthLabel n = number 7 2 (12 + 38 * r n + 14.5) (widthAt n)
+
+-- 12. すべての版を重ね刷りした一枝。
+@block
+pub branch :: String -> Drawing
+branch alt = figure alt (spray 408 330)
+
+spray :: Rat -> Rat -> List DrawingItem
+spray w h =
+  draw (:"matsuba-op") 3 [MoveTo (0.06 * w) (0.93 * h), CurveTo (0.32 * w) (0.72 * h) (0.55 * w) (0.62 * h) (0.84 * w) (0.16 * h)] :
+    List.concatMap (sprig w h) (List.range 0 11)
+
+sprig :: Rat -> Rat -> Int -> List DrawingItem
+sprig w h n = sprigAt w h n (0.10 + 0.075 * r n)
+
+sprigAt :: Rat -> Rat -> Int -> Rat -> List DrawingItem
+sprigAt w h n t = sprigLeaf n (onCurve (0.06 * w) (0.32 * w) (0.55 * w) (0.84 * w) t (1 - t)) (onCurve (0.93 * h) (0.72 * h) (0.62 * h) (0.16 * h) t (1 - t)) h
+
+sprigLeaf :: Int -> Rat -> Rat -> Rat -> List DrawingItem
+sprigLeaf n x y h =
+  [turn (sprigAngle n) x y [fill (ink (base (n % 8 + 1) ++ "-op")) (leaf x y (0.17 * h) ((0.46 - 0.018 * r n) * h))]]
+
+sprigAngle :: Int -> Rat
+sprigAngle n = n % 2 == 0 ? (2 * r n - 6) : (104 - 3 * r n)
+
+onCurve :: Rat -> Rat -> Rat -> Rat -> Rat -> Rat -> Rat
+onCurve a b c d t u = u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d
+
+-- 13. インキの総量。上の段は四色の合計、下の段は特色を重ねた合計。
+@block
+pub totals :: String -> Drawing
+totals alt = figure alt totalsItems
+
+totalsItems :: List DrawingItem
+totalsItems =
+  List.concatMap processCell (List.range 0 5) ++
+  [fill (:"total-300") (rect 0 186 130 100), fill (:"wakaba-op") (rect 0 186 130 100)] ++
+  List.map (\n -> fill (ink (base n ++ "-op")) (rect 139 186 130 100)) (List.range 1 4) ++
+  [fill (:"total-340") (rect 278 186 130 100)] ++
+  List.map (\n -> fill (ink (base n ++ "-op")) (rect 278 186 130 100)) (List.range 1 8) ++
+  centred 11 65 302 1 ++ centred 11 204 302 2 ++ centred 11 343 302 3
+
+totalAt :: Int -> Int
+totalAt 0 = 240
+totalAt 1 = 300
+totalAt 2 = 320
+totalAt 3 = 340
+totalAt 4 = 360
+totalAt _ = 400
+
+processCell :: Int -> List DrawingItem
+processCell n = fill (tint "total" (totalAt n)) (rect (68.8 * r n) 20 64 110) : centred 9 (68.8 * r n + 32) 140 (totalAt n)
+
+-- 表紙。枝を重ね、下に八つの版の札を並べる。
+@block
+pub cover :: String -> Drawing
+cover alt = Drawing 408 470 alt (spray 384 420 ++ List.map card (List.range 1 8))
+
+card :: Int -> DrawingItem
+card n = fill (tint (base n) 100) (rect (51 * r (n - 1)) 448 51 22)

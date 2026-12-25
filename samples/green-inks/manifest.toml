@@ -1,0 +1,28 @@
+[[chapters]]
+file = "cover.gm"
+master = "plain"
+
+[[chapters]]
+file = "front.gm"
+master = "body"
+
+[[chapters]]
+file = "tests.gm"
+master = "body"
+
+[[chapters]]
+file = "back.gm"
+master = "body"
+
+[metadata]
+id = "urn:uuid:5d3a4f0e-7c1b-4f58-9a57-6e1f0c2b8d41"
+title = "緑の版"
+title-reading = "みどりのはん"
+language = "ja"
+publisher = "Golem samples"
+date = 2026-12-24
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]

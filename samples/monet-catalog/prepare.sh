@@ -10,6 +10,8 @@ cp "$body/NotoSerifJP-Regular.otf" "$body/LICENSE-NotoSerifJP.txt" fonts/
 cp "$latin/SourceSerif4-Regular.otf" "$latin/LICENSE-SourceSerif4.md" fonts/
 for project in unbound hand-mini; do
     cp "$body/NotoSerifJP-Regular.otf" "$body/LICENSE-NotoSerifJP.txt" "binding-examples/$project/"
+    mkdir -p "binding-examples/$project/icc"
+    cp "$samples/icc/"* "binding-examples/$project/icc/"
 done
 
 if [ -n "${ICC_PROFILE:-}" ]; then

@@ -693,3 +693,6 @@ line-style = "rule"
 [paths.p2-mhlw-motive-outer]
 path = "M 15 187 L 195 187 L 195 237 L 15 237 Z"
 line-style = "outer"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"

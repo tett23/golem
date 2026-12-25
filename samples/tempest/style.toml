@@ -17,3 +17,6 @@ folio = { position = "bottom-outside", format = "{n}" }
 [fonts.body]
 # Source Serif (variable, default instance), SIL Open Font License 1.1
 latin = "fonts/SourceSerifVariable-Roman.ttf"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"

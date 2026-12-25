@@ -20,6 +20,7 @@ cd samples/chemistry && golem build --target pdf
 ```
 
 フォントは、マニュアルと同じものを `scripts/manual/fetch-fonts.sh` で取得する。
+数式の STIX Two Math は、`samples/math/fonts/` から写す。
 
 ## 図とデータ
 

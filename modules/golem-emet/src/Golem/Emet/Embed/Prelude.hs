@@ -440,7 +440,7 @@ pdfSource :: Text
 pdfSource =
   T.unlines
     [ "pub data Program = Program Rat Rat String (List Operator)",
-      "pub data Operator = MoveTo Rat Rat | LineTo Rat Rat | CurveTo Rat Rat Rat Rat Rat Rat | ClosePath | Rect Rat Rat Rat Rat | Stroke | Fill | FillEvenOdd | FillStroke | FillStrokeEvenOdd | EndPath | Clip | ClipEvenOdd | SaveState | RestoreState | ConcatMatrix Rat Rat Rat Rat Rat Rat | LineWidth Rat | LineCap Int | LineJoin Int | MiterLimit Rat | Dash (List Rat) Rat | FillColorSpace String | FillColor String | StrokeColorSpace String | StrokeColor String | Shading String",
+      "pub data Operator = PdfMoveTo Rat Rat | PdfLineTo Rat Rat | PdfCurveTo Rat Rat Rat Rat Rat Rat | PdfClosePath | Rect Rat Rat Rat Rat | PdfStroke | PdfFill | FillEvenOdd | FillStroke | FillStrokeEvenOdd | EndPath | Clip | ClipEvenOdd | SaveState | RestoreState | ConcatMatrix Rat Rat Rat Rat Rat Rat | LineWidth Rat | LineCap Int | LineJoin Int | MiterLimit Rat | Dash (List Rat) Rat | FillColorSpace String | FillColor String | StrokeColorSpace String | StrokeColor String | Shading String",
       "",
       "pub program :: Rat -> Rat -> String -> List Operator -> Program",
       "program w h bg ops = Program w h bg ops",
@@ -469,11 +469,11 @@ pdfSource =
       "pub dash :: List Rat -> Rat -> Operator",
       "dash xs o = Dash xs o",
       "pub moveTo :: Rat -> Rat -> Operator",
-      "moveTo x y = MoveTo x y",
+      "moveTo x y = PdfMoveTo x y",
       "pub lineTo :: Rat -> Rat -> Operator",
-      "lineTo x y = LineTo x y",
+      "lineTo x y = PdfLineTo x y",
       "pub stroke :: Operator",
-      "stroke = Stroke"
+      "stroke = PdfStroke"
     ]
 
 fileSource :: Text

@@ -1,6 +1,6 @@
 # ADR 0081: フォントにない字を、golem build の dev では warning、prod ではエラーにする
 
-Status: superseded [{"part":"実装すること の 重大度と出力","by":["docs/golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md"],"kind":"supplement"}]
+Status: superseded [{"part":"実装すること の 重大度と出力","by":["docs/golem-pdf/adr/0019-meet-the-pdf-x-4-readings-of-0017-in-golem-output.md"],"kind":"supplement"},{"part":"報告するターゲット（HTML と EPUB の TikZ の図）","by":["docs/adr/0804-draw-or-reject-what-tikz-nodes-say.md"],"kind":"supplement"}]
 
 ## 文脈
 

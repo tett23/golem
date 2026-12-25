@@ -18,8 +18,10 @@ kanikosen :: IO (Map.Map FilePath BS.ByteString)
 kanikosen = do
   let root = "../../samples/kanikosen"
       one p = (p,) <$> BS.readFile (root </> p)
-  fonts <- map ("fonts/" <>) <$> listDirectory (root </> "fonts")
-  Map.fromList <$> mapM one (["manifest.toml", "style.toml", "kanikosen.gm"] <> fonts)
+      inside d = map ((d <> "/") <>) <$> listDirectory (root </> d)
+  fonts <- inside "fonts"
+  intent <- inside "icc"
+  Map.fromList <$> mapM one (["manifest.toml", "style.toml", "kanikosen.gm"] <> fonts <> intent)
 
 inMemoryWritesTests :: TestTree
 inMemoryWritesTests =

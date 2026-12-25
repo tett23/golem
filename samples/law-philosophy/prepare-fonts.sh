@@ -27,7 +27,12 @@ fetch() {
 }
 fetch ShipporiMincho-ExtraBold.ttf bdb787644b4b347e9a7efdd576f0d16ee4528cc9b5c86d23e06fa1a14ae0444c "$SHIPPORI/ShipporiMincho-ExtraBold.ttf"
 fetch LICENSE-ShipporiMincho.txt 41fba056279be5f45ff9a99e44b7b53897b42732f5806d8e666e0ab49ac6bd38 "$SHIPPORI/OFL.txt"
+# the output intent, which every sample book takes from samples/icc
+mkdir -p "$HERE/icc"
+cp "$ROOT/samples/icc/"* "$HERE/icc/"
 for project in cover/jacket cover/case; do
   mkdir -p "$HERE/$project/fonts"
   cp "$HERE/fonts/"* "$HERE/$project/fonts/"
+  mkdir -p "$HERE/$project/icc"
+  cp "$HERE/icc/"* "$HERE/$project/icc/"
 done

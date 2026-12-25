@@ -1,5 +1,6 @@
 path	reason
 emet-book/cover	『Emet プログラミング入門』の表紙とカバーであり、単独で読む本ではない。
 emet-book/examples	『Emet プログラミング入門』の本文が引く例であり、組むためのものでないプロジェクトを含む。
+green-inks	再配布できない ICC プロファイル JapanColor2001Coated.icc が無いと組めない。
 law-philosophy/cover	『刑法175条から考える法哲学入門』の表紙とカバーであり、単独で読む本ではない。
 monet-catalog	再配布できない ICC プロファイル JapanColor2001Coated.icc が無いと組めない。

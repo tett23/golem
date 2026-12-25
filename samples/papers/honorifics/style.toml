@@ -66,3 +66,6 @@ folio = { position = "bottom-outside", format = "{n}" }
 
 [bibliography]
 style = "unified-linguistics"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"

@@ -126,3 +126,6 @@ pieces = ["{author} ({year}). ", "{title}. ", "{container-title}", ", {volume}",
 
 [character-styles.body]
 font = "body"
+
+[color]
+intent = "icc/JapanColor2011Coated.icc"
