@@ -1,6 +1,6 @@
 # ADR 0813: PDF の描画命令列の行列、破線の位相、パスの途中の命令を検査する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
