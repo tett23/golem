@@ -15,6 +15,8 @@ def opener(title, label, lead):
 
 def config(s):
     s = re.sub(r"\([^)]*\)", "", s).strip()
+    core, shells = re.match(r"(\[\w+\])?\s*(.*)", s).groups()
+    s = (core or "") + " ".join(sorted(shells.split(), key=lambda t: (int(t[0]), "spdf".index(t[1]))))
     s = re.sub(r"\[(\w+)\]\s*", r"\\[\1\\] ", s)
     return re.sub(r"(\d[spdf])(\d+)", lambda m: m[1] + m[2].translate(SUP), s)
 
@@ -47,7 +49,7 @@ def element_table():
     cuts = [0, 21, 47, 73, 98, 118]
     for i, j in zip(cuts, cuts[1:]):
         if i: out += "@page-break\n\n"
-        out += "@column-widths 3zw 3zw 7.5zw 5zw 9zw 4zw 3zw\n| 番号 | 記号 | 名前 | 原子量 | 電子配置 | eV | 陰性度 |\n|---:|---|---|---:|---|---:|---:|\n" + "\n".join(rows[i:j]) + "\n\n"
+        out += "@column-widths 2.5zw 2.5zw 8.5zw 5zw 9.8zw 3.2zw 3zw\n| 番号 | 記号 | 名前 | 原子量 | 電子配置 | eV | 陰性度 |\n|---:|---|---|---:|---|---:|---:|\n" + "\n".join(rows[i:j]) + "\n\n"
     return out
 
 ORB = [("1s", 1, 0, 6), ("2s", 2, 0, 14), ("2p", 2, 1, 14), ("3s", 3, 0, 26), ("3p", 3, 1, 26), ("3d", 3, 2, 26), ("3dxz", 3, 2, 26), ("4s", 4, 0, 42), ("4p", 4, 1, 42), ("4d", 4, 2, 42), ("4f", 4, 3, 42)]
@@ -112,7 +114,7 @@ def chart_atlas():
     out += "升目の数は質量数、左の記号は元素である。\n濃い藍は崩壊の見えていないもの、中くらいの藍は半減期が百万年より長いもの、淡い藍は一日より長いもの、白は一秒より長いもの、灰色はそれより短いものを示す。\n破線は、中性子の魔法数の右端に引いた。\n値は NUBASE2020 による。\n\n"
     for i, (t, a) in enumerate([("水素から硫黄まで", (1, 16, 0, 13)), ("炭素からニッケルまで", (6, 28, 14, 27)), ("塩素からジルコニウムまで", (17, 40, 28, 41)), ("ラザホージウムからダームスタチウムまで", (104, 112, 149, 162)), ("ハッシウムからオガネソンまで", (104, 118, 163, 176))]):
         if i in (1, 2, 3): out += "@page-break\n\n"
-        out += "@nonumber\n## %s\n\n@nonumber\n@math\n```tikz width=112mm alt=\"%sの核図表。升目に質量数が書いてある。\"\n%s\n```\n\n" % (t, t, "\n".join(zoom(*a)))
+        out += "@nonumber\n## %s\n\n@nonumber\n@math\n```tikz width=%dmm alt=\"%sの核図表。升目に質量数が書いてある。\"\n%s\n```\n\n" % (t, 92 if "塩素" in t else 112, t, "\n".join(zoom(*a)))
     return out
 
 MODE = {"beta-": "β崩壊", "beta+/EC": "β崩壊、電子捕獲", "alpha": "α崩壊", "SF": "自発核分裂", "stable": "", "2beta-": "二重のβ崩壊"}

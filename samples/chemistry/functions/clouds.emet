@@ -111,19 +111,24 @@ density orbital x z = amplitude orbital x z (sqrtF (mul x x + mul z z))
 amplitude :: String -> Int -> Int -> Int -> Int
 amplitude orbital x z r = case orbital of {
   "1s" -> expNeg (2 * r)
-  "2s" -> mul (sq (2 * one - r)) (expNeg r)
-  "2p" -> mul (mul z z) (expNeg r)
-  "3s" -> mul (sq (27 * one - 18 * r + 2 * mul r r)) (expNeg (div (2 * r) 3))
-  "3p" -> mul (mul (mul z z) (sq (6 * one - r))) (expNeg (div (2 * r) 3))
-  "3d" -> mul (sq (2 * mul z z - mul x x)) (expNeg (div (2 * r) 3))
-  "3dxz" -> mul (sq (mul x z)) (expNeg (div (2 * r) 3))
+  "2s" -> fade (div r 2) (sq (2 * one - r))
+  "2p" -> fade (div r 2) (mul z z)
+  "3s" -> fade (div r 3) (sq (27 * one - 18 * r + 2 * mul r r))
+  "3p" -> fade (div r 3) (mul (mul z z) (sq (6 * one - r)))
+  "3d" -> fade (div r 3) (sq (2 * mul z z - mul x x))
+  "3dxz" -> fade (div r 3) (sq (mul x z))
   -- Divided by 100 before squaring, so the products stay within 64 bits.
-  "4s" -> mul (sq (div (192 * one - 144 * r + 24 * mul r r - mul r (mul r r)) 100)) (expNeg (div r 2))
-  "4p" -> mul (sq (div (mul z (80 * one - 20 * r + mul r r)) 100)) (expNeg (div r 2))
-  "4d" -> mul (sq (div (mul (2 * mul z z - mul x x) (12 * one - r)) 100)) (expNeg (div r 2))
-  "4f" -> mul (sq (div (mul z (2 * mul z z - 3 * mul x x)) 100)) (expNeg (div r 2))
+  "4s" -> fade (div r 4) (sq (div (192 * one - 144 * r + 24 * mul r r - mul r (mul r r)) 100))
+  "4p" -> fade (div r 4) (sq (div (mul z (80 * one - 20 * r + mul r r)) 100))
+  "4d" -> fade (div r 4) (sq (div (mul (2 * mul z z - mul x x) (12 * one - r)) 100))
+  "4f" -> fade (div r 4) (sq (div (mul z (2 * mul z z - 3 * mul x x)) 100))
   _ -> 0
 }
+
+-- Times exp (-2 a), in two steps: far from the nucleus the whole exponential
+-- is below the last digit of the fixed point.
+fade :: Int -> Int -> Int
+fade a v = mul (mul v (expNeg a)) (expNeg a)
 
 sq :: Int -> Int
 sq a = mul a a
