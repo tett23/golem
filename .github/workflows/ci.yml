@@ -232,20 +232,15 @@ jobs:
     needs: [changes, native-deps]
     if: needs.changes.outputs.build == 'true'
     timeout-minutes: 30
-    # On x86-64 eight runners build the same commit: five run the tests
-    # (the suites of golem-driver in two, tests-driver-a and
-    # tests-driver-b, and the rest in three, tests-rest-a, tests-rest-b and tests-rest-c,
-    # by scripts/ci/test-suites.sh), outputs makes the artifacts that
-    # visual, verapdf, wasm and editors-lsp wait for (golem, the PDFs of
-    # the visual regression test, the native list of the comparison with
-    # golem.wasm and the PDFs of veraPDF), outputs-checks the other outputs
-    # (epubcheck, the determinism check, the two manuals), and env runs the
-    # environment check. On aarch64 five runners run the tests, split in
-    # the same way, and one makes the outputs. The work is bound by the
-    # four cores of a runner, and the runners end at about the same time.
-    # None of them saves dist-newstyle: cache-dist does, outside the needs
-    # of ci (docs/adr/0045, docs/adr/0097, docs/adr/0140, docs/adr/0155,
-    # docs/adr/0395, root ADR 0416, root ADR 0457)
+    # On each architecture seven runners run the tests of the same commit:
+    # the suites of golem-driver in three (tests-driver-a to c) and the rest
+    # in four (tests-rest-a to d), by scripts/ci/test-suites.sh. On x86-64
+    # env runs the environment check. The runners that make the outputs are
+    # the job build-outputs (root ADR 0814). The work is bound by the four
+    # cores of a runner, and the runners end at about the same time. None
+    # of them saves dist-newstyle: cache-dist does, outside the needs of ci
+    # (docs/adr/0045, docs/adr/0097, docs/adr/0140, docs/adr/0155,
+    # docs/adr/0395, root ADR 0416, root ADR 0457, root ADR 0749)
     #
     # build is what the runner builds (scripts/ci/build-targets.sh): the
     # suites it runs on the runners of the tests (and peg-hs on
@@ -313,22 +308,6 @@ jobs:
             suites: rest-d
             build: rest-d
           - runner: ubuntu-24.04
-            part: outputs
-            tests: false
-            outputs: false
-            artifacts: true
-            env: false
-            suites: none
-            build: golem
-          - runner: ubuntu-24.04
-            part: outputs-checks
-            tests: false
-            outputs: true
-            artifacts: false
-            env: false
-            suites: none
-            build: golem
-          - runner: ubuntu-24.04
             part: env
             tests: false
             outputs: false
@@ -392,17 +371,10 @@ jobs:
             env: false
             suites: rest-d
             build: rest-d
-          - runner: ubuntu-24.04-arm
-            part: outputs
-            tests: false
-            outputs: true
-            artifacts: false
-            env: false
-            suites: none
-            build: golem
     name: build (${{ matrix.runner }}, ${{ matrix.part }})
     runs-on: ${{ matrix.runner }}
-    steps:
+    # build-outputs runs the same steps: the matrix chooses those of a runner
+    steps: &build-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -622,9 +594,8 @@ jobs:
       - name: golem is linked with the wasmtime of fetch-wasmtime.sh (docs/adr/0156)
         if: matrix.build == 'golem'
         run: sh scripts/check-wasmtime-linked.sh "$(cabal list-bin -v0 golem)"
-      # golem for the job editors-lsp, which waits for it as visual waits
-      # for visual-pdfs (docs/adr/0099, docs/adr/0231). It comes first of
-      # the outputs, so that editors-lsp starts while this runner goes on
+      # golem for the jobs editors-lsp, parser-fmt-manuscripts and
+      # sample-papers (docs/adr/0231)
       - name: Copy golem for the job editors-lsp (docs/adr/0231)
         if: matrix.artifacts
         run: mkdir golem-linux-x86_64 && cp "$(cabal list-bin -v0 golem)" golem-linux-x86_64/golem
@@ -751,9 +722,8 @@ jobs:
             manual-dev/fonts
           key: manual-fonts-${{ hashFiles('scripts/manual/fetch-fonts.sh') }}
       # the PDFs, the diagnostics and the exit codes of the inputs of the
-      # comparison with golem.wasm, which the job wasm waits for and
-      # compares with its own list (docs/adr/0199). Uploaded before visual-pdfs
-      # so wasm does not wait for the visual PDFs (root ADR 0749).
+      # comparison with golem.wasm, which the job wasm-compare compares with
+      # the list of the job wasm (docs/adr/0199, root ADR 0814)
       - name: The native list of the comparison with golem.wasm (docs/adr/0199)
         if: matrix.artifacts
         run: sh scripts/wasm/compare.sh --native "$(cabal list-bin -v0 golem)" > wasm-native-list.txt
@@ -764,8 +734,7 @@ jobs:
           name: wasm-native-list
           path: wasm-native-list.txt
       # the books that the job verapdf checks against PDF/A-2a and PDF/UA-1
-      # (docs/adr/0183). Uploaded before visual-pdfs so verapdf does not wait
-      # for the visual PDFs (root ADR 0749).
+      # (docs/adr/0183)
       - name: The PDFs that declare PDF/A-2a and PDF/UA-1 (docs/adr/0183)
         if: matrix.artifacts
         run: GOLEM="$(cabal list-bin -v0 golem)" sh scripts/ci/conformance-pdfs.sh conformance-pdfs
@@ -782,8 +751,8 @@ jobs:
           name: conformance-pdfs
           path: conformance-pdfs
       # the 17 PDFs of the visual regression test; the visual job renders
-      # and compares them (docs/adr/0094, docs/adr/0095). Build after the
-      # shorter artifacts so wasm and verapdf start earlier (root ADR 0749).
+      # and compares them (docs/adr/0094, docs/adr/0095). Built after the
+      # shorter artifacts (root ADR 0749)
       - name: The PDFs of the visual regression test (docs/adr/0095)
         if: matrix.artifacts
         run: GOLEM="$(cabal list-bin -v0 golem)" sh scripts/visual/build.sh visual-pdfs
@@ -955,6 +924,49 @@ jobs:
           path: |
             manual-dev/build/pdf
             manual-dev/build/html
+
+  # The runners that make the outputs, apart from those of build, so that
+  # the jobs that use their artifacts need them and not the tests (root ADR
+  # 0814). On x86-64 outputs makes the artifacts of the other jobs (golem,
+  # the PDFs of the visual regression test, the native list of the comparison
+  # with golem.wasm and the PDFs of veraPDF), and outputs-checks the other
+  # outputs (epubcheck, the determinism check, the two manuals); on aarch64
+  # outputs makes those of the determinism check (docs/adr/0395)
+  build-outputs:
+    needs: [changes, native-deps]
+    if: needs.changes.outputs.build == 'true'
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            part: outputs
+            tests: false
+            outputs: false
+            artifacts: true
+            env: false
+            suites: none
+            build: golem
+          - runner: ubuntu-24.04
+            part: outputs-checks
+            tests: false
+            outputs: true
+            artifacts: false
+            env: false
+            suites: none
+            build: golem
+          - runner: ubuntu-24.04-arm
+            part: outputs
+            tests: false
+            outputs: true
+            artifacts: false
+            env: false
+            suites: none
+            build: golem
+    name: build-outputs (${{ matrix.runner }}, ${{ matrix.part }})
+    runs-on: ${{ matrix.runner }}
+    steps: *build-steps
 
   # The build of everything, and the save of dist-newstyle that the runners
   # of build restore, on one runner of each architecture. It is not in the
@@ -1132,10 +1144,9 @@ jobs:
 
   # The PDF as a wasm reactor module (docs/adr/0199, docs/adr/0202):
   # golem-wasm built with the wasm GHC of ghc-wasm-meta (the 9.10 flavour,
-  # scripts/fetch-ghc-wasm.sh), checked under the node:wasi of Node LTS,
-  # and its PDFs and diagnostics compared with those of the native golem of
-  # the x86-64 runner of the outputs, which uploads its list as
-  # wasm-native-list. The toolchain, the cabal store and the index of the
+  # scripts/fetch-ghc-wasm.sh), checked under the node:wasi of Node LTS. It
+  # lists its PDFs and diagnostics, which wasm-compare compares with those of
+  # the native golem (root ADR 0814). The toolchain, the cabal store and the index of the
   # wasm build are one cache; the native alex and happy, which toml-parser
   # needs on the PATH, another; dist-wasm a third, by commit
   wasm:
@@ -1143,10 +1154,6 @@ jobs:
     if: needs.changes.outputs.build == 'true'
     timeout-minutes: 75
     runs-on: ubuntu-24.04
-    # actions: read for the zip of wasm-native-list (docs/adr/0442)
-    permissions:
-      contents: read
-      actions: read
     env:
       HOSTTOOLS: ${{ github.workspace }}/third_party/hosttools
       # the templates of the native alex and happy, which they read from
@@ -1313,22 +1320,6 @@ jobs:
           path: |
             golem.wasm
             wasm-list.txt
-      - name: Wait for the native list of the outputs runner
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          WAIT_FOR_JOB: "1"
-        run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" 'build (ubuntu-24.04, outputs)' wasm-native-list
-      # the newest wasm-native-list of the run, checked by its digest and
-      # tried again until it can be downloaded (docs/adr/0442, docs/adr/0446)
-      - name: Download wasm-native-list (docs/adr/0442)
-        timeout-minutes: 5
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: sh scripts/ci/download-artifact.sh "$GITHUB_RUN_ID" wasm-native-list .
-      - name: The PDFs and the diagnostics of golem.wasm are those of golem (docs/adr/0199, docs/adr/0238 I2)
-        run: sh scripts/wasm/compare.sh --check wasm-native-list.txt wasm-list.txt
       # why the toolchain cache missed: the toolchain or the project
       # differs from main (the base of a pull request, the commit before a
       # push), or neither and the cache was evicted, a notice annotation
@@ -1348,8 +1339,33 @@ jobs:
             echo "wasm-cache: the commit of main to compare with cannot be fetched; why the cache missed is not known"
           fi
 
+  # The list of golem.wasm is that of the native golem, from the x86-64
+  # runner of the outputs (docs/adr/0199, root ADR 0814)
+  wasm-compare:
+    needs: [changes, build-outputs, wasm]
+    if: needs.changes.outputs.build == 'true'
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download wasm-native-list
+        timeout-minutes: 5
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wasm-native-list
+      - name: Download golem-wasm
+        timeout-minutes: 5
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: golem-wasm
+          path: golem-wasm
+      - name: The PDFs and the diagnostics of golem.wasm are those of golem (docs/adr/0199, docs/adr/0238 I2)
+        run: sh scripts/wasm/compare.sh --check wasm-native-list.txt golem-wasm/wasm-list.txt
+
   determinism:
-    needs: build
+    needs: [changes, build-outputs]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1373,18 +1389,15 @@ jobs:
   # It compares with the committed references, not between architectures,
   # so it is a job of its own beside determinism
   #
-  # It needs only changes: it starts with build, and waits for the artifact
-  # visual-pdfs of the outputs runner instead of the whole build matrix
-  # (docs/adr/0099). The waiting has a limit of 60 minutes, for a build
-  # without a cache
+  # It needs build-outputs, whose x86-64 outputs uploads visual-pdfs, and
+  # not the tests of build (root ADR 0814)
   visual:
-    needs: [changes]
+    needs: [changes, build-outputs]
     if: needs.changes.outputs.build == 'true'
-    timeout-minutes: 75
+    timeout-minutes: 40
     runs-on: ubuntu-24.04
     # actions: read for the artifact visual-pdfs of an earlier run, in the
-    # report of a failure, and for the zip of visual-pdfs of this run
-    # (docs/adr/0035, docs/adr/0096, docs/adr/0442)
+    # report of a failure (docs/adr/0035, docs/adr/0096)
     permissions:
       contents: read
       actions: read
@@ -1416,20 +1429,12 @@ jobs:
         with:
           path: third_party/downloads
           key: ${{ steps.downloads.outputs.cache-primary-key }}
-      # visual-pdfs of this run, once the outputs runner has uploaded it; a
-      # failed outputs runner fails this step (docs/adr/0099)
-      - name: Wait for the PDFs of the visual regression test (docs/adr/0099)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          WAIT_FOR_JOB: "1"
-        run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" 'build (ubuntu-24.04, outputs)'
-      - name: Download visual-pdfs (docs/adr/0442)
+      - name: Download visual-pdfs
         timeout-minutes: 5
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: sh scripts/ci/download-artifact.sh "$GITHUB_RUN_ID" visual-pdfs visual-pdfs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: visual-pdfs
+          path: visual-pdfs
       # the limit only finds a shem that does not stop; the budget is 2
       # minutes, and a run over it does not fail (docs/adr/0095). --lists
       # keeps the references of these PDFs for the report (docs/adr/0096)
@@ -1666,18 +1671,13 @@ jobs:
 
   # golem lsp and the editor grammars in a headless Neovim (docs/adr/0231):
   # the tests of tools/editors/nvim/test.sh and its self-test, with Neovim
-  # pinned by tools/editors/fetch-nvim.sh. It needs only changes, and waits
-  # for the artifact golem-linux-x86_64 of the outputs runner instead of
-  # the whole build matrix, as visual does (docs/adr/0099)
+  # pinned by tools/editors/fetch-nvim.sh and golem from build-outputs
+  # (root ADR 0814)
   editors-lsp:
-    needs: [changes]
+    needs: [changes, build-outputs]
     if: needs.changes.outputs.build == 'true'
-    timeout-minutes: 75
+    timeout-minutes: 40
     runs-on: ubuntu-24.04
-    # actions: read for the zip of golem-linux-x86_64 (docs/adr/0442)
-    permissions:
-      contents: read
-      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1701,18 +1701,12 @@ jobs:
         with:
           path: third_party/downloads
           key: ${{ steps.downloads.outputs.cache-primary-key }}
-      - name: Wait for golem of the outputs runner (docs/adr/0231)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          WAIT_FOR_JOB: "1"
-        run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" 'build (ubuntu-24.04, outputs)' golem-linux-x86_64
-      - name: Download golem-linux-x86_64 (docs/adr/0442)
+      - name: Download golem-linux-x86_64
         timeout-minutes: 5
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: sh scripts/ci/download-artifact.sh "$GITHUB_RUN_ID" golem-linux-x86_64 golem-linux-x86_64
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: golem-linux-x86_64
+          path: golem-linux-x86_64
       # an artifact keeps no mode of its files
       - run: chmod +x golem-linux-x86_64/golem
       - name: golem lsp in a headless Neovim (docs/adr/0231)
@@ -1726,19 +1720,13 @@ jobs:
   # veraPDF checks the PDFs of conformance-pdfs against PDF/A-2a and
   # PDF/UA-1 (docs/adr/0183). veraPDF comes from nixpkgs at a fixed commit,
   # from the signed cache of cache.nixos.org, and must be the store path of
-  # VERAPDF_STORE_PATH; the Nix store is not cached. As visual, it waits
-  # for its artifact of the outputs runner, not for the whole of build, and
-  # installs Nix and veraPDF while it waits, so that it is off the critical
-  # path of CI (docs/adr/0244)
+  # VERAPDF_STORE_PATH; the Nix store is not cached. As visual, it needs
+  # build-outputs and not the tests of build (docs/adr/0244, root ADR 0814)
   verapdf:
-    needs: [changes]
+    needs: [changes, build-outputs]
     if: needs.changes.outputs.build == 'true'
-    timeout-minutes: 75
+    timeout-minutes: 20
     runs-on: ubuntu-24.04
-    # actions: read for the zip of conformance-pdfs (docs/adr/0442)
-    permissions:
-      contents: read
-      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1755,19 +1743,12 @@ jobs:
             echo "veraPDF is $out, not $VERAPDF_STORE_PATH" >&2
             exit 1
           fi
-      # fails when the outputs runner ended without conformance-pdfs
-      - name: Wait for conformance-pdfs of the outputs runner (docs/adr/0244)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          WAIT_FOR_JOB: "1"
-        run: timeout -k 10 3600 sh scripts/visual/wait-pdfs.sh "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" 'build (ubuntu-24.04, outputs)' conformance-pdfs
-      - name: Download conformance-pdfs (docs/adr/0442)
+      - name: Download conformance-pdfs
         timeout-minutes: 5
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: sh scripts/ci/download-artifact.sh "$GITHUB_RUN_ID" conformance-pdfs conformance-pdfs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: conformance-pdfs
+          path: conformance-pdfs
       - name: The PDFs pass PDF/A-2a and PDF/UA-1
         run: sh scripts/ci/verapdf.sh "$VERAPDF_STORE_PATH/bin/verapdf" conformance-pdfs
 
@@ -1826,7 +1807,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   parser-fmt-manuscripts:
-    needs: [changes, build]
+    needs: [changes, build-outputs]
     if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-24.04
     strategy:
@@ -1868,11 +1849,11 @@ jobs:
     if: needs.changes.outputs.build == 'true'
     uses: ./.github/workflows/parser-fmt-proofs.yml
 
-  # The three sample papers of root ADR 0470, built by the CLI of the
-  # build job with the fonts of the manuals; any diagnostic fails
+  # The three sample papers of root ADR 0470, built by the CLI of
+  # build-outputs with the fonts of the manuals; any diagnostic fails
   # (root ADR 0470 A2, root ADR 0475 A2)
   sample-papers:
-    needs: [changes, build]
+    needs: [changes, build-outputs]
     if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -1940,7 +1921,7 @@ jobs:
   # the logs of the other jobs of the run are read for warnings, which
   # needs actions: read (docs/adr/0245)
   ci:
-    needs: [changes, scripts-linux, build, native-deps, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, manuscript-conversion-proof, emet]
+    needs: [changes, scripts-linux, build, build-outputs, native-deps, determinism, visual, release-scripts, scripts-macos, format, plugins, editors, editors-lsp, verapdf, wasm, wasm-compare, parser-fmt-proofs, parser-fmt-manuscripts, sample-papers, line-breaking-proof, manuscript-conversion-proof, emet]
     if: always()
     runs-on: ubuntu-24.04
     permissions:
