@@ -1,26 +1,60 @@
 -- State diagrams for the regex engine book.
 --
--- states n accepting edges draws n states on a row, left to right, as q0 … q(n-1).
+-- states n accepting edges letters draws n states on a row, left to right, as q0 … q(n-1).
 -- accepting lists the accepting states, drawn with a double ring.
 -- edges lists the transitions as [from, to] pairs:
 --   to == from + 1 is a straight arrow, to == from is a loop above the state,
 --   to > from + 1 is an arc above the row, and to < from is an arc below it.
--- The drawing carries no labels: the caption names the states and the letters.
+-- letters lists what each transition reads, in the order of edges.
 import golem_host
 
 @block
-pub states :: Int -> List Int -> List (List Int) -> Drawing
-states n accepting edges =
-  Drawing (600 * scale) (220 * scale) "A state diagram." [Group (Matrix scale 0 0 scale 0 0) (picture n accepting edges)]
+pub states :: Int -> List Int -> List (List Int) -> List String -> Drawing
+states n accepting edges letters =
+  Drawing (600 * scale) (220 * scale) "A state diagram." [Group (Matrix scale 0 0 scale 0 0) (picture n accepting edges letters)]
 
 scale :: Rat
 scale = 313 / 600
 
-picture :: Int -> List Int -> List (List Int) -> List DrawingItem
-picture n accepting edges =
+picture :: Int -> List Int -> List (List Int) -> List String -> List DrawingItem
+picture n accepting edges letters =
   [stroke 2 [layout::moveTo 4 110, layout::lineTo (x n 0 - 28) 110], arrow (x n 0 - 26) 110 1 0]
   ++ List.concat (List.map (node n accepting) (List.range 0 (n - 1)))
   ++ List.concat (List.map (edge n) edges)
+  ++ List.concat (List.map (name n) (List.range 0 (n - 1)))
+  ++ List.zipWith (letter n) edges letters
+
+text :: LabelAnchor -> Rat -> Rat -> Rat -> String -> DrawingItem
+text anchor size tx ty t =
+  Label (LabelStyle { font = Nothing, size = size, fill = Symbol.fromString "ink", anchor = anchor }) tx ty [LabelText t]
+
+-- The name of a state, in the middle of its circle: q and its number, set lower and smaller.
+name :: Int -> Int -> List DrawingItem
+name n i =
+  [text AnchorEnd 19 (x n i + 2) 115 "q",
+  text AnchorStart 12 (x n i + 2) 119 (String.fromInt i)]
+
+-- What a transition reads, beside its line.
+letter :: Int -> List Int -> String -> DrawingItem
+letter n pair t = letterFrom n (total (List.take 1 pair)) (total (List.drop 1 pair)) t
+
+letterFrom :: Int -> Int -> Int -> String -> DrawingItem
+letterFrom n i j t = case j == i + 1 of {
+  True -> text AnchorMiddle 18 (middle n i j) 103 t
+  False -> case j == i of {
+    True -> text AnchorMiddle 18 (x n i) 47 t
+    False -> case j > i of {
+      True -> text AnchorMiddle 18 (middle n i j) (32 - 4.5 * (j - i)) t
+      False -> case i == j + 1 of {
+        True -> text AnchorMiddle 18 (middle n i j) 160 t
+        False -> text AnchorMiddle 18 (x n j + 8) 163 t
+      }
+    }
+  }
+}
+
+middle :: Int -> Int -> Int -> Rat
+middle n i j = (x n i + x n j) / 2
 
 x :: Int -> Int -> Rat
 x n i = case n <= 1 of { True -> 300 / 1; False -> 70 + 500 * i / (n - 1) }

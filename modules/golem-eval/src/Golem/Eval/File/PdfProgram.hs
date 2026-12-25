@@ -23,7 +23,7 @@ resolvePdfProgram ::
   Rational ->
   Text ->
   [D.PdfOp Text Text] ->
-  Either Text D.ResolvedDrawing
+  Either Text (D.Drawing D.Paint D.Shading math)
 resolvePdfProgram resolveSwatch resolveGradient width height alt ops = do
   when (width <= 0 || height <= 0) $
     Left "描画の幅と高さは正の数にします"

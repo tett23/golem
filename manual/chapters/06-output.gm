@@ -748,6 +748,8 @@ golem svg art.emet --entry tide \
 ## 原稿の図版を個別の SVG にする
 
 [code: @figure] の本体で呼び出した Emet の図を取り出すには、[code: manifest.toml] を渡します。
+図版に置いた字（[code: Label]）は、SVG では輪郭の図形になります。
+字を置いた図版は、[code: manifest.toml] を渡したときだけ書き出せます。
 一枚だけを書き出すときは、[code: --figure] に [code: @label] で付けたラベルを書きます。
 すべてを書き出すときは、[code: --figures] と [code: --out-dir] を使います。
 

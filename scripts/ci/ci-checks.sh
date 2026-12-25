@@ -12,8 +12,9 @@
 #   needs   JOB              each job that ci needs
 #   step    RUNNER  STEP     each step of build after the step "id: build"
 #                            (cabal build), with each runner (matrix.runner)
-#                            of a row of the matrix whose values meet its
-#                            if on a pull request; STEP is the lines of the
+#                            of a row of the matrix of build or of
+#                            build-outputs, which has the same steps (root
+#                            ADR 0814), whose values meet its if on a pull request; STEP is the lines of the
 #                            step but its if and its comments, less six
 #                            spaces of indentation, joined by \n
 #   suites  RUNNER  TARGET   each target of cabal test, with each runner
@@ -125,10 +126,12 @@ awk '
     T[ns] = index(step, "cabal test $(sh scripts/ci/test-suites.sh \"$SUITES\")") > 0 || index(step, "cabal test --jobs=\"$JOBS\" $(sh scripts/ci/test-suites.sh \"$SUITES\")") > 0
   }
   /^  [a-z][a-z-]*:$/ { if (job == "build") flush(); job = substr($1, 1, length($1) - 1); next }
-  job == "build" && /^        include:$/ { inc = 1; next }
-  job == "build" && inc && /^          - runner: / { nr++; M[nr, "runner"] = $3; next }
-  job == "build" && inc && /^            [a-z][a-z-]*: / { k = $1; sub(/:$/, "", k); v = $0; sub(/^ *[a-z-]+: */, "", v); M[nr, k] = v; next }
-  job == "build" && inc && !/^          / { inc = 0 }
+  # build-outputs runs the steps of build (root ADR 0814 I2) on its own rows
+  { rows = job == "build" || job == "build-outputs" }
+  rows && /^        include:$/ { inc = 1; next }
+  rows && inc && /^          - runner: / { nr++; M[nr, "runner"] = $3; next }
+  rows && inc && /^            [a-z][a-z-]*: / { k = $1; sub(/:$/, "", k); v = $0; sub(/^ *[a-z-]+: */, "", v); M[nr, k] = v; next }
+  rows && inc && !/^          / { inc = 0 }
   job == "build" && /^      - / { flush(); instep = 1; cond = ""; step = substr($0, 7); next }
   job == "build" && instep && /^ *#/ { next }
   job == "build" && instep && /^        if: / { cond = substr($0, 13); next }

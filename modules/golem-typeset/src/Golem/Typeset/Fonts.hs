@@ -84,6 +84,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble
 import Golem.Bibliography (EntryPart (..))
+import Golem.Doc.Drawing (LabelPart (..), LabelStyle (lsFont), drawingLabels)
 import Golem.Doc.IR
 import Golem.Font (GlyphBitmap, GlyphOutline, GlyphPaint)
 import Golem.Font qualified as F
@@ -328,8 +329,8 @@ bookHasUnscopedFontText target book = blocks False (concatMap docBlocks (bookTex
 -- | Font requests that require loading a face or validating a glyph.
 bookFontControls :: Book -> ([[AxisSetting]], [Text], Bool)
 bookFontControls book =
-  -- the roles of the pictures drawn with characters, code when none is named (root ADR 0602)
-  append (blocks [b | Document _ bs <- bookTexts book, b <- bs]) ([], [fromMaybe "code" (taFont t) | t <- bookTextArts book], False)
+  -- the roles of the pictures drawn with characters, code when none is named (root ADR 0602), and of the labels of drawings (root ADR 0808)
+  append (blocks [b | Document _ bs <- bookTexts book, b <- bs]) ([], [fromMaybe "code" (taFont t) | t <- bookTextArts book] <> concatMap (mapMaybe (lsFont . fst) . drawingLabels) (bookDrawings book), False)
   where
     controls :: [AxisSetting] -> InlineF r -> ([[AxisSetting]], [Text], Bool)
     controls outer i = case i of
@@ -602,10 +603,13 @@ or code, or the body role without [fonts.code].
 textArtRole :: Style -> TextArt -> Text
 textArtRole style t = fromMaybe (if Map.member "code" (stFonts style) then "code" else bodyRole style) (taFont t)
 
--- | Whether a book contains inline or display math (root ADR 0640).
+-- | Whether a book contains inline or display math (root ADR 0640), or a formula in a label of a drawing (root ADR 0808).
 bookHasMath :: Book -> Bool
-bookHasMath book = or [any blockHas bs | Document _ bs <- bookTexts book]
+bookHasMath book = or [any blockHas bs | Document _ bs <- bookTexts book] || any (any (any isFormula . snd) . drawingLabels) (bookDrawings book)
   where
+    isFormula = \case
+      LabelMath {} -> True
+      LabelText _ -> False
     blockHas (Block _ _ _ body) = case body of
       MathBlock {} -> True
       Paragraph _ is -> any inlineHas is
