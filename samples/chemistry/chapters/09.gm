@@ -28,7 +28,7 @@
 
 @label fig-vsepr
 @math
-```tikz width=108mm caption="電子の組の数と、組の向き。左から二、三、四、五、六。破線の丸は奥、太い線は手前を表す" alt="五つの図。直線、平面の三角、四面体、三角両錐、八面体の向きに棒が伸び、先に丸が付いている。"
+```tikz width=108mm caption="電子の組の数と、組の向き。左から二、三、四、五、六。薄い丸は奥、太い線は手前を表す" alt="五つの図。直線、平面の三角、四面体、三角両錐、八面体の向きに棒が伸び、先に丸が付いている。"
 \draw[ai,very thick] (0,0) -- (2.0,0);
 \filldraw[fill=ink-light,draw=ink] (1.0,0) circle (0.25);
 \foreach \x in {0,2.0} { \filldraw[fill=paper,draw=ink] (\x,0) circle (0.2); }
