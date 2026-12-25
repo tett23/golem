@@ -1,6 +1,6 @@
 # ADR 0804: TikZ の字の指定を、図に描くかエラーにする
 
-Status: accepted-pending
+Status: superseded-pending [{"part":"エラーにするもののうち、\\textbf、\\textit、\\bfseries、\\itshape、text width、align=justify","by":["docs/adr/0805-set-tikz-text-with-paragraph-machinery.md"],"kind":"replace"},{"part":"型の LabelRun","by":["docs/adr/0805-set-tikz-text-with-paragraph-machinery.md"],"kind":"supplement"}]
 
 ## 文脈
 
