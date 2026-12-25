@@ -173,6 +173,7 @@ def core():
 def mol(atoms, bonds, lone=(), dx=0, dy=0, gap=0.34):
     """atoms: name -> (x, y, text); bonds: (a, b, order); lone: (atom, angle)."""
     out = []
+    if isinstance(atoms, list): atoms = {i: (x, y, s) for i, (s, x, y) in enumerate(atoms)}
     for a, b, k in bonds:
         (x1, y1, _), (x2, y2, _) = atoms[a], atoms[b]
         L = math.hypot(x2 - x1, y2 - y1); ux, uy = (x2 - x1) / L, (y2 - y1) / L
@@ -474,7 +475,195 @@ def branch():
         out.append(r"\node at (%.2f,-0.6) {%s};" % (0.5 + 3.4 * i, l))
     return out
 
-MACROS = {"COINS": coins, "EXTENT": extent, "MAXWELL": maxwell, "BRANCH": branch, "HABER": haber, "GRAPHENE": graphene, "PACKING": packing, "ICE": ice, "HYDROPHOBIC": hydrophobic, "MICELLE": micelle, "ENEG": eneg, "ARMS": arms, "ISOMERS": isomers, "LEWISSET": lewisset, "OZONE": ozone, "BENZENE": benzene, "BOXES": boxes, "CORE": core, "BROWN": brown, "CARBON": carbon, "LOBES": lobes, "IONIZATION": ionization, "BLOCKS": blocks}
+
+def monomer():
+    F = "F"
+    a = [("C", 1.0, 0), ("C", 2.3, 0), (F, 0.3, 1.0), (F, 0.3, -1.0), (F, 3.0, 1.0), (F, 3.0, -1.0)]
+    out = mol(a, [(0, 1, 2), (0, 2, 1), (0, 3, 1), (1, 4, 1), (1, 5, 1)], [], 0, 0)
+    out.append(r"\draw[very thick,->] (4.0,0) -- (5.4,0);")
+    at, bo = [], []
+    for i in range(6):
+        x = 6.7 + 1.05 * i
+        at += [("C", x, 0), (F, x, 1.05), (F, x, -1.05)]
+        bo += [(3*i, 3*i+1, 1), (3*i, 3*i+2, 1)]
+        if i: bo.append((3*i-3, 3*i, 1))
+    out += mol(at, bo, [], 0, 0)
+    out += [r"\draw[dashed,thick] (5.9,0) -- (6.4,0);", r"\draw[dashed,thick] (12.25,0) -- (12.8,0);"]
+    return out
+
+def sheath():
+    out = []
+    n = 16
+    for i in range(n):
+        x, y = 0.5 + 0.78*i, 3.6 + 0.2*(-1)**i
+        if i: out.append(r"\draw[very thick] (%.2f,%.2f) -- (%.2f,%.2f);" % (x-0.78, 3.6 - 0.2*(-1)**i, x, y))
+    for i in range(n):
+        x, y = 0.5 + 0.78*i, 3.6 + 0.2*(-1)**i
+        s = (-1)**i
+        for d in (-0.13, 0.13):
+            out.append(r"\filldraw[fill=paper,draw=ink] (%.2f,%.2f) circle (0.2);" % (x + d, y + 0.42*s))
+        out.append(r"\filldraw[fill=ink-light,draw=ink] (%.2f,%.2f) circle (0.17);" % (x, y))
+    items = []
+    for i in range(n):
+        x = 0.5 + 0.78*i
+        for b in (90 + 55, 90 - 55):
+            t = math.radians(b + 180*(i % 2) + 13.85*i)
+            items.append((math.sin(t+0)*0 + math.cos(t), x, 0.9 + 0.55*math.sin(t)))
+    for i in range(n): items.append((0, 0.5 + 0.78*i, None))
+    for z, x, y in sorted(items, key=lambda q: q[0]):
+        if y is None: out.append(r"\filldraw[fill=ink-light,draw=ink] (%.2f,0.9) circle (0.17);" % x)
+        else: out.append(r"\filldraw[fill=%s,draw=ink] (%.2f,%.2f) circle (0.4);" % ("ai-light" if z > 0 else "ai-mid", x, y))
+    return out
+
+def coating():
+    rnd = random.Random(11)
+    out = []
+    W = 9.4
+    out.append(r"\fill[ink-pale] (0,0.6) rectangle (%.1f,2.1);" % W)
+    prof = [(0, 1.0)]
+    x = 0
+    while x < W:
+        x = min(W, x + rnd.uniform(0.25, 0.5)); prof.append((x, rnd.uniform(0.7, 1.35)))
+    out.append(r"\fill[ai-pale] (0,2.1) rectangle (%.1f,4.9);" % W)
+    def dots(y0, y1, n, frac, r=0.12):
+        pts = []
+        tries = 0
+        while len(pts) < n and tries < 20000:
+            tries += 1
+            q = (rnd.uniform(r, W - r), rnd.uniform(y0 + r, y1 - r))
+            if all(math.hypot(q[0]-u, q[1]-v) > 2*r for u, v in pts): pts.append(q)
+        for q in pts:
+            out.append(r"\fill[%s] (%.2f,%.2f) circle (%.2f);" % ("ai-mid" if rnd.random() < frac else "ink-mid", q[0], q[1], r))
+    dots(1.0, 2.1, 78, 0.55); dots(2.1, 3.4, 105, 0.85); dots(3.4, 4.9, 125, 1.0)
+    out.append(r"\filldraw[fill=ink-light,draw=ink] (0,-0.4) -- " + " -- ".join("(%.2f,%.2f)" % q for q in prof) + r" -- (%.1f,-0.4) -- cycle;" % W)
+    out += [r"\draw (0,2.1) -- (%.1f,2.1);" % W, r"\draw (0,3.4) -- (%.1f,3.4);" % W, r"\draw (0,4.9) -- (%.1f,4.9);" % W]
+    for y, l in ((4.15, "上塗り"), (2.75, "中塗り"), (1.6, "下塗り"), (0.1, "アルミニウム")):
+        out.append(r"\node[anchor=west] at (%.1f,%.2f) {%s};" % (W + 0.2, y, l))
+    return out
+
+def pfoa():
+    out = []
+    def chain(x0, y0, n, sp=0.9):
+        for i in range(n):
+            x, y = x0 + sp*i, y0 + 0.16*(-1)**i
+            if i: out.append(r"\draw[very thick] (%.2f,%.2f) -- (%.2f,%.2f);" % (x-sp, y0 - 0.16*(-1)**i, x, y))
+        for i in range(n):
+            x, y = x0 + sp*i, y0 + 0.16*(-1)**i
+            for s in (1, -1):
+                out.append(r"\draw (%.2f,%.2f) -- (%.2f,%.2f);" % (x, y, x, y0 + 0.85*s))
+                out.append(r"\filldraw[fill=ai-light,draw=ink] (%.2f,%.2f) circle (0.24);" % (x, y0 + 0.85*s))
+            out.append(r"\filldraw[fill=ink-light,draw=ink] (%.2f,%.2f) circle (0.16);" % (x, y))
+    chain(2.2, 3.4, 7)
+    out.append(r"\filldraw[fill=ai-light,draw=ink] (1.4,3.4) circle (0.24);"); out.append(r"\draw (1.64,3.4) -- (2.04,3.5);")
+    out.append(r"\draw[very thick] (7.75,3.5) -- (8.6,3.4);")
+    out.append(r"\filldraw[fill=ink-mid,draw=ink] (9.0,3.4) circle (0.42);")
+    chain(0.9, 0.4, 13)
+    out += [r"\draw[dashed,thick] (0.1,0.4) -- (0.75,0.5);", r"\draw[dashed,thick] (11.85,0.5) -- (12.6,0.4);"]
+    return out
+
+def peptide():
+    a = [("N",0,0),("H",-0.75,0.7),("H",-0.75,-0.7),("C",1.1,0),("R",1.1,1.1),("H",1.1,-1.1),("C",2.2,0),("O",2.2,1.1),("O",3.2,-0.5),("H",4.0,0)]
+    b = [(0,1,1),(0,2,1),(0,3,1),(3,4,1),(3,5,1),(3,6,1),(6,7,2),(6,8,1),(8,9,1)]
+    out = mol(a, b, [], 0.4, 3.4)
+    out += mol(a, b, [], 7.0, 3.4)
+    out.append(r"\node at (5.5,3.4) {$+$};")
+    out.append(r"\draw[very thick,->] (5.6,1.7) -- (5.6,0.7);")
+    c = [("N",0,0),("H",-0.75,0.7),("H",-0.75,-0.7),("C",1.1,0),("R",1.1,1.1),("H",1.1,-1.1),("C",2.2,0),("O",2.2,1.1),("N",3.4,0),("H",3.4,-1.1),("C",4.5,0),("R",4.5,1.1),("H",4.5,-1.1),("C",5.6,0),("O",5.6,1.1),("O",6.6,-0.5),("H",7.4,0)]
+    d = [(0,1,1),(0,2,1),(0,3,1),(3,4,1),(3,5,1),(3,6,1),(6,7,2),(8,9,1),(8,10,1),(10,11,1),(10,12,1),(10,13,1),(13,14,2),(13,15,1),(15,16,1)]
+    out += mol(c, d, [], 0.9, -1.0)
+    out.append(r"\draw[ai,line width=2.6pt] (3.4,-1.0) -- (4.0,-1.0);")
+    out.append(r"\node at (9.2,-1.0) {$+$};")
+    out += mol([("O",0,0.2),("H",-0.75,-0.4),("H",0.75,-0.4)], [(0,1,1),(0,2,1)], [], 10.8, -1.0)
+    return out
+
+def helix():
+    out = []
+    # projected helix, axis vertical: 3.6 residues per turn, 1.5 A rise
+    R, s = 1.05, 0.52
+    N = 19
+    def P(i): 
+        t = math.radians(100*i); return (2.2 + R*math.cos(t), 0.3 + 0.29*i, math.sin(t))
+    segs = []
+    for k in range((N-1)*8):
+        a, b = P(k/8), P((k+1)/8); segs.append(((a[2]+b[2])/2, a, b))
+    for z, a, b in sorted(segs, key=lambda q: q[0]):
+        out.append(r"\draw[%s,line width=%.1fpt] (%.2f,%.2f) -- (%.2f,%.2f);" % ("ai" if z > 0 else "ai-light", 2.4 if z > 0 else 1.4, a[0], a[1], b[0], b[1]))
+    for i in range(N-4):
+        a, b = P(i), P(i+4)
+        if a[2] > -0.35: out.append(r"\draw[dashed] (%.2f,%.2f) -- (%.2f,%.2f);" % (a[0], a[1], b[0], b[1]))
+    for i in range(N):
+        a = P(i)
+        out.append(r"\filldraw[fill=%s,draw=ink] (%.2f,%.2f) circle (%.2f);" % ("paper" if a[2] > 0 else "ink-pale", a[0], a[1], 0.15 if a[2] > 0 else 0.11))
+    for c in range(3):
+        x0 = 6.2 + 1.75*c
+        pts = [(x0 + 0.24*(-1)**k, 0.3 + 0.52*k) for k in range(11)]
+        out.append(poly(pts, "ai,line width=2pt"))
+        if c < 2:
+            for k in range(0, 11, 1):
+                if k % 2 == 0: out.append(r"\draw[dashed] (%.2f,%.2f) -- (%.2f,%.2f);" % (x0 + 0.24, 0.3 + 0.52*k, x0 + 1.75 - 0.24 + (0.48 if True else 0), 0.3 + 0.52*k))
+        out += [r"\filldraw[fill=paper,draw=ink] (%.2f,%.2f) circle (0.13);" % q for q in pts]
+    return out
+
+HP = "HPPHPPHHPPHPPH"
+def _fold(seq):
+    n = len(seq); best = [0, []]; count = [0]
+    D = [(1,0),(0,1),(-1,0),(0,-1)]
+    pos = {(0,0): 0, (1,0): 1}; path = [(0,0),(1,0)]
+    def rec(i, sc, turned):
+        if i == n:
+            count[0] += 1
+            if sc > best[0]: best[0], best[1] = sc, [list(path)]
+            elif sc == best[0]: best[1].append(list(path))
+            return
+        x, y = path[-1]
+        for dx, dy in D:
+            if not turned and dy == -1: continue
+            q = (x+dx, y+dy)
+            if q in pos: continue
+            add = 0
+            if seq[i] == "H":
+                for ex, ey in D:
+                    j = pos.get((q[0]+ex, q[1]+ey))
+                    if j is not None and j < i-1 and seq[j] == "H": add += 1
+            pos[q] = i; path.append(q)
+            rec(i+1, sc+add, turned or dy != 0)
+            path.pop(); del pos[q]
+    rec(2, 0, False)
+    return best[0], best[1], count[0]
+
+def lattice():
+    score, folds, count = _fold(HP)
+    out = []
+    def show(path, ox, oy, u):
+        P = [(ox + u*x, oy + u*y) for x, y in path]
+        idx = {q: i for i, q in enumerate(path)}
+        for i, (x, y) in enumerate(path):
+            for dx, dy in ((1,0),(0,1)):
+                j = idx.get((x+dx, y+dy))
+                if j is not None and abs(i-j) > 1 and HP[i] == HP[j] == "H":
+                    out.append(r"\draw[ai,dashed,thick] (%.2f,%.2f) -- (%.2f,%.2f);" % (P[i] + P[j]))
+        out.append(poly(P, "line width=2pt"))
+        for i, q in enumerate(P):
+            out.append(r"\filldraw[fill=%s,draw=ink] (%.2f,%.2f) circle (0.25);" % ("ai-mid" if HP[i] == "H" else "paper", q[0], q[1]))
+    line = [(0,0),(1,0),(1,1),(2,1),(3,1),(3,0),(4,0),(5,0),(5,1),(6,1),(6,2),(7,2),(8,2),(8,3)]
+    show(line, 0.3, 0.6, 0.85)
+    f = folds[0]
+    mx, my = min(x for x, y in f), min(y for x, y in f)
+    show([(x-mx, y-my) for x, y in f], 9.3, 0.4, 0.85)
+    out.append(r"\draw[very thick,->] (7.6,1.0) -- (8.7,1.0);")
+    print("lattice", HP, score, len(folds), count)
+    return out
+
+def stability():
+    H, Tm, Cp = 419.0, 328.15, 5.86
+    def g(c):
+        T = c + 273.15
+        return H*(1 - T/Tm) - Cp*((Tm - T) + T*math.log(T/Tm))
+    X = lambda c: 5.0 + c/15
+    out = [poly([(X(c), g(c)/10) for c in range(-68, 1)], "ai,thick,dashed"), poly([(X(c), g(c)/10) for c in range(0, 69)], "ai,very thick")]
+    return out
+
+MACROS = {"MONOMER": monomer, "SHEATH": sheath, "COATING": coating, "PFOA": pfoa, "PEPTIDE": peptide, "HELIX": helix, "LATTICE": lattice, "STABILITY": stability, "COINS": coins, "EXTENT": extent, "MAXWELL": maxwell, "BRANCH": branch, "HABER": haber, "GRAPHENE": graphene, "PACKING": packing, "ICE": ice, "HYDROPHOBIC": hydrophobic, "MICELLE": micelle, "ENEG": eneg, "ARMS": arms, "ISOMERS": isomers, "LEWISSET": lewisset, "OZONE": ozone, "BENZENE": benzene, "BOXES": boxes, "CORE": core, "BROWN": brown, "CARBON": carbon, "LOBES": lobes, "IONIZATION": ionization, "BLOCKS": blocks}
 
 if __name__ == "__main__":
     for path in sys.argv[1:]:

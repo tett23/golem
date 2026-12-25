@@ -58,6 +58,14 @@ file = "chapters/14.gm"
 master = "body"
 
 [[chapters]]
+file = "chapters/15.gm"
+master = "body"
+
+[[chapters]]
+file = "chapters/16.gm"
+master = "body"
+
+[[chapters]]
 file = "chapters/99.gm"
 master = "body"
 
@@ -81,4 +89,4 @@ paragraph-separator = "blank-line"
 [[filters]]
 function = "functions/formula.emet"
 filter = "formula"
-files = ["chapters/01.gm", "chapters/02.gm", "chapters/03.gm", "chapters/04.gm", "chapters/05.gm", "chapters/06.gm", "chapters/07.gm", "chapters/08.gm", "chapters/09.gm", "chapters/10.gm", "chapters/11.gm", "chapters/12.gm", "chapters/13.gm", "chapters/14.gm"]
+files = ["chapters/01.gm", "chapters/02.gm", "chapters/03.gm", "chapters/04.gm", "chapters/05.gm", "chapters/06.gm", "chapters/07.gm", "chapters/08.gm", "chapters/09.gm", "chapters/10.gm", "chapters/11.gm", "chapters/12.gm", "chapters/13.gm", "chapters/14.gm", "chapters/15.gm", "chapters/16.gm"]
