@@ -1,6 +1,6 @@
 # ADR 0812: CFF のサブルーチンを番号で直に引く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
