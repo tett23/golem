@@ -1,6 +1,6 @@
 # ADR 0750: 列挙予算計測の安定化、キャッシュ容量点検、test-skips の対象見直し、および PR CI 予算判断基準を定める
 
-Status: accepted
+Status: superseded [{"part":"3 と I4 の対象のジョブ","by":["docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md"],"kind":"supplement","note":"`build-outputs` を含める"}]
 
 ## 文脈
 

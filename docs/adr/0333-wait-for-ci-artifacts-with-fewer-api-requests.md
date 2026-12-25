@@ -1,6 +1,6 @@
 # ADR 0333: CI の成果物を待つ問い合わせを減らし、利用上限の応答を待って再試行する
 
-Status: accepted
+Status: superseded [{"part":"成果物の待ち方の全体（利用上限の読み方は `github-api-read.sh` に残る）","by":["docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md"],"kind":"replace"}]
 
 ## 文脈
 
