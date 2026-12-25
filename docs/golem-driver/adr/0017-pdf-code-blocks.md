@@ -1,6 +1,6 @@
 # ADR 0017: コードの書体とコードブロックの組み方
 
-Status: superseded [{"by":["docs/golem-driver/adr/0029-inline-code-background.md"],"part":"本文の中のコードの背景"},{"by":["docs/golem-doc/adr/0005-bibliography-fields.md"],"part":"コードの改行の規則を文字スタイル `url` にも当てること"},{"by":["docs/golem-driver/adr/0043-caption-sidenote-do-not-inherit-indent.md"],"part":"キャプションと傍注が引き継ぐキー"},{"by":["docs/golem-layout/adr/0031-line-breaks-after-low-lines-in-identifiers.md"],"part":"本文の中のコードの `_` の連なりの後の改行"},{"by":["docs/golem-layout/adr/0034-line-breaks-between-japanese-characters-in-inline-code.md"],"part":"本文の中のコードの和文の字の前後の改行と改行の印"},{"by":["docs/golem-layout/adr/0045-break-inline-code-after-hyphens-and-full-stops-to-avoid-loose-lines.md"],"part":"本文の中のコードの `-` と `.` の連なりの後の改行"}]
+Status: superseded [{"by":["docs/golem-driver/adr/0029-inline-code-background.md"],"part":"本文の中のコードの背景"},{"by":["docs/golem-doc/adr/0005-bibliography-fields.md"],"part":"コードの改行の規則を文字スタイル `url` にも当てること"},{"by":["docs/golem-driver/adr/0043-caption-sidenote-do-not-inherit-indent.md"],"part":"キャプションと傍注が引き継ぐキー"},{"by":["docs/golem-layout/adr/0031-line-breaks-after-low-lines-in-identifiers.md"],"part":"本文の中のコードの `_` の連なりの後の改行"},{"by":["docs/golem-layout/adr/0034-line-breaks-between-japanese-characters-in-inline-code.md"],"part":"本文の中のコードの和文の字の前後の改行と改行の印"},{"by":["docs/golem-layout/adr/0045-break-inline-code-after-hyphens-and-full-stops-to-avoid-loose-lines.md"],"part":"本文の中のコードの `-` と `.` の連なりの後の改行"},{"part":"改ページ（分けた部分に置くコードの行の下限）","by":["docs/adr/0811-keep-two-code-rows-at-breaks.md"]}]
 
 ## 文脈
 
