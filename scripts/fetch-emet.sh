@@ -206,6 +206,10 @@ for subcrate in "$MIMOID"/crates/* "$MIMOID"/languages/*; do
     ln -s "$subcrate" "$TMP/vendor/$(basename "$subcrate")"
   fi
 done
+# mimoid-lang-common reads ../../../tests/support from its src. Through a
+# symbolic link that is the tests of mimoid. Under MSYS ln -s copies the
+# crate, and the path then ends at $TMP/tests.
+ln -s "$MIMOID/tests" "$TMP/tests"
 mkdir -p "$SRC/.cargo"
 cat >"$SRC/.cargo/config.toml" <<EOF_CONFIG
 [source.mimoid-git]
