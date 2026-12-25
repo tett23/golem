@@ -12,9 +12,9 @@ import Golem.Driver
 import Golem.Eval.File.Context (EvalResult (..))
 import Golem.Layout.KnuthPlass (Line (..))
 import Golem.Layout.Paginate (ColumnSetAt (..), PageOutAt (..), Slotted (..))
+import Golem.Length (Sp (..))
 import Golem.Project (ProjectFailure (..))
 import Golem.Syntax
-import Golem.Length (Sp (..))
 import Golem.Typeset (PdfLayout (..), SetLine (..))
 import Support
 import System.IO.Temp (withSystemTempDirectory)
