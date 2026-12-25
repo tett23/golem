@@ -9284,7 +9284,7 @@ r814_steps() {
   if [ -n "$r814_alias" ]; then
     awk -v a="    steps: &$r814_alias" '$0 == a { on = 1; next } on && /^ ? ? ? ?[^ #]/ { exit } on && !/^ *(#|$)/' "$1"
   else
-    job_of "$1" "$2" | awk '/^    steps:/ { on = 1; next } on && /^    [^ #]/ { exit } on && !/^ *(#|$)/'
+    job_of "$1" "$2" | awk '/^    steps:/ { on = 1; next } on && /^    [^ #]/ { on = 0 } on && !/^ *(#|$)/'
   fi
 }
 # r814_i1 WORKFLOW: build-outputs has the three runners of the outputs
@@ -9312,8 +9312,10 @@ r814_i2() {
 # which is taken for true; any other fails, so that nothing is guessed. A
 # pattern of a download is written as it is, and an expression that is not
 # of the row as *
+# (the first awk reads to the end: the awk of macOS 15 writes an error when its
+# reader has gone)
 r814_uses() {
-  { job_of "$1" "$2" | awk '/^    steps:/ { exit } { print }'; echo "    steps:"; r814_steps "$1" "$2"; } | awk '
+  { job_of "$1" "$2" | awk '/^    steps:/ { on = 1 } !on'; echo "    steps:"; r814_steps "$1" "$2"; } | awk '
     function flush(   r, i, n, t, w, k, v, met, a) {
       if (kind == "") return
       if (name == "") { print "an artifact without a name" >"/dev/stderr"; exit 3 }
