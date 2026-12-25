@@ -1,6 +1,6 @@
 # ADR 0749: emet と arm 版 sofel のビルドを共有し、CI の build 脚と outputs 成果物を再編成する
 
-Status: accepted
+Status: superseded [{"part":"「3. `outputs` 成果物の先出し」と I4 の、待機先の名前","by":["docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md"],"kind":"replace"},{"part":"「実装すること」の 1 の、共有する sofel を arm 版に限ることと、成果物を使う側を `build` の各脚に限ること","by":["docs/adr/0815-share-emet-and-sofel-with-every-job-that-builds-golem.md"],"kind":"replace"}]
 
 ## 文脈
 

@@ -13753,7 +13753,7 @@ S1 は、一覧ごとに、キーが同じ項目を一つのエントリにま�
 | 媒体 | 一覧の位置 | 項目の位置 |
 | --- | --- | --- |
 | PDF | エントリを一つの段落として `style` の段落スタイルで組む。`locators` が真なら、本文の後に全角の空白と、索引と同じ書き方のページ番号の列を付ける | 何も組まない |
-| HTML と EPUB | `<section class="channel" data-channel="<名前>">` の中の `<ul>` に、エントリを `<li>` として並べる。`locators` が真なら、本文の後に出現の位置へのリンク（`1`、`2`、…）を付ける | `locators` が真なら `<span id="c-<名前>-<ファイル>-<位置>"></span>` |
+| HTML と EPUB | `<section class="channel" data-channel="<名前>">` の中の `<ul>` に、エントリを `<li>` として並べる。`locators` が真なら、本文の後に出現の位置へのリンク（`1`、`2`、…）を付ける | `locators` が真なら `<span id="c-<名前>-<ファイル>-<位置>"></span>`。一つの文書で同じ名前になる二つめからは末尾に `-2`、`-3` を付ける（[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)） |
 | プレーンテキスト | エントリの本文を一行ずつ書く | 何も書かない |
 
 エントリのない一覧は、PDF とプレーンテキストでは何も出さず、HTML と EPUB では空の `<ul>` を持つ `<section>` を出す。
@@ -14082,7 +14082,7 @@ firstWord _ = []
 
 IR のうち、データ型の欄に出さないものと、関数が返した値の検査は次のとおりである。
 
-- ソースの位置、ブロックのラベルと言語（[docs/adr/0187](adr/0187-inline-language-switch.md)）、注の番号、コードの行の原稿の範囲（[docs/adr/0218](adr/0218-page-starts-inside-code-blocks.md)）はデータ型の欄に出さない。関数が作ったコードの行は、原稿の範囲を持たない。受け取ったまま返したノードは元の値を保ち、関数が作ったブロックは言語を持たず外のブロックの言語を受け継ぐ。関数が作ったノードは、コマンドと式では呼び出しの位置を持ち、フィルタでは下の「フィルタが作ったノードの位置」の規則で位置を決める。関数が作った注の番号は S1 が付け直す。
+- ソースの位置、同じ範囲のノードの中での順番（[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)）、ブロックのラベルと言語（[docs/adr/0187](adr/0187-inline-language-switch.md)）、注の番号、コードの行の原稿の範囲（[docs/adr/0218](adr/0218-page-starts-inside-code-blocks.md)）はデータ型の欄に出さない。関数が作ったコードの行は、原稿の範囲を持たない。受け取ったまま返したノードは元の値を保ち、関数が作ったブロックは言語を持たず外のブロックの言語を受け継ぐ。関数が作ったノードは、コマンドと式では呼び出しの位置を持ち、フィルタでは下の「フィルタが作ったノードの位置」の規則で位置を決める。関数が作った注の番号は S1 が付け直す。
 - 遅延した値（`Inline.Deferred`）は中身の読めない値で、関数はそれを返すか動かすことしかできない。
 - 意味論 IR の不変条件（ルビの中のルビなど）は型で防がず、返した時点で `Golem.Doc.Validate` で検査し、違反は E06104 とする。通常の公開ブロック関数の出力は、プラグインのブロックコマンドと同じく `validateCommandBlocks` で検査する。結果の最上位の `Separator` だけは文書の最上位として検査し、ほかは最上位でないブロックとして扱う。見出し、一覧の出力、改ページ、改ページの制御、行アキを作れば E06104 とする。区切りの定義として呼ぶ引数のない公開ブロック関数に限り、結果の最上位の行アキを許す。入れ子の行アキと、深さによらず区切りは E06104 で拒否する。公開ブロック関数は、`Blocks` の最上位に、`web` を持たず `source` が `data:image/svg+xml,` で始まる図版を返せる（[root ADR 0439](adr/0439-benchmark-path-drawing.md)。扱いは「[Emet のブロックコマンドが返す SVG の図版](#emet-のブロックコマンドが返す-svg-の図版)」）。それ以外の図版（プロジェクトのファイルを指すもの、ほかの形式の `data:` のもの、`web` を持つもの、箇条書きと定義リストの中のもの、区切りの定義が返すもの）と、フィルタが作った図版は E06104 とする。Emet の関数（ブロックコマンドでないもの）は図版を作れない。
 - 関数が返した段落スタイル（G02047）、文字スタイル（G02018）、スウォッチ（G02017）、圏点の形（G02039）、書誌のキー（G02021）は、組み込みのコマンドと同じく検査する。形のない圏点（`Kenten Nothing`）は `style.toml` の既定の形になる。
@@ -14155,6 +14155,16 @@ Emet の評価器は、コンストラクタを当てて作った `Inline` と `
 次のフィルタがそのノードを作り直さずに返したときは構成の位置を保ち、読み戻すときに 1 から 3 の規則をもう一度当てる。
 作り直したときは、構成の位置は次のフィルタのものになる。
 次のフィルタがプラグインのときは、ホストは借りた位置を持つノードを、ファイルの先頭の範囲で渡す。
+
+同じ範囲を借りたノードも、それぞれの番号、目次の項目、ページを持つ（[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)）。
+文書の組み立て（S1）の前に、本の全体を文書の順にたどり、見出し、一覧の出力、図版、コード、表、定理の段落、ディスプレイの数式とその行、索引の印、チャンネルの項目、引用、注に、範囲ごとの順番を 0 から振る。
+順番は、ノードの種類が違っても、`chapters` に同じファイルを二度並べても、続けて数える。
+一回の呼び出しが返した複数のブロックも、同じ範囲を持つので、この順番で区別する。
+順番は組み立てと組版の中でノードを区別するためだけに使い、diagnostic、ソースマップ、プラグイン、Emet のプログラムには渡さない。
+
+HTML と EPUB で、ラベルのない見出しの `id` は `h-<ファイル>-<始まり>`、索引の印の `id` は `i-<ファイル>-<始まり>` である。
+一つの文書で同じ名前になる `id` は、二つめから末尾に `-2`、`-3` と付ける。
+チャンネルの項目の `id` も同じに扱う。
 
 ##### 隠れた欄を受け継ぐ `inherit`
 
@@ -14899,7 +14909,7 @@ HTML、EPUB、プレーンテキストのみを出力する場合はこれらの
 ディスプレイ数式の行は、`MathInline` の原文の欄にスロット番号（`"\0m\0"` と 10 進の番号）だけを置き、その `MathBox` を行のユニットの `uMathBoxes` に持つ。
 行の中の TikZ の図も一つの `MathBox`（`MathBoxPicture`）であり、図のキー、幅、高さ、深さを持つ（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
 図のキーは中身と引数の文字列から作り、原稿での順番を使わない。
-行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V3` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)、[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
+行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V5` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)、[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)、[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)）。
 
 各出力での数式の書き方は次のとおりである（[root ADR 0643](adr/0643-math-in-pdf-html-epub-and-text-outputs.md)）。
 PDF と pdf-screen では、インライン数式とディスプレイ数式の行ごとに構造要素 `Formula` を置き、`/Alt` と `ActualText` に `golem-math` の `mathExprToTex` が作る展開後の TeX 文字列を入れ、数式番号は `Formula` の外の文字として書き、しおりには `$` を除いた書き手の原文を入れる。
@@ -14960,14 +14970,39 @@ v1.0.0 が受理する TikZ 構文の範囲は次の表のとおりである（[
 | 輪とオートマトン | `loop`、`loop above`、`loop below`、`loop left`、`loop right`、`state`、`state without output`、`accepting`、`accepting by double`、`initial`、`initial by arrow`、`initial above`、`initial below`、`initial left`、`initial right` |
 | 可換図式 | `tikzcd` の矩形のセル、`&` と `\\`、`\arrow` と `\ar`、`r l u d` の連結、引用符で囲むラベル、`'` による反対側への配置、`name=<名前>`。環境の引数は `row sep`、`column sep`、`sep`、`arrows`、`labels`、`cells` |
 | `tikzcd` の矢印の引数 | `from=<名前>`、`to=<名前>`、`rightarrow`、`leftarrow`、`leftrightarrow`、`Rightarrow`、`Leftarrow`、`Leftrightarrow`、`equal`、`equals`、`hook`、`hook'`、`hookrightarrow`、`hookleftarrow`、`tail`、`rightarrowtail`、`two heads`、`twoheadrightarrow`、`maps to`、`mapsto`、`mapsfrom`、`Mapsto`、`to head`、`no head`、`no tail`、`dash`、`dashed`、`dashrightarrow`、`dashleftarrow`、`phantom`、`crossing over`、`description`、`swap`、`labels`、`bend left`、`bend right`、`in`、`out`、`looseness`、`shift left`、`shift right`、`shorten`、`start anchor`、`end anchor` と、線と色のキー |
-| グラフ | `axis` 環境、`\addplot coordinates` の点列、`\addplot` の一変数式、`\addlegendentry`（引数は受け付けない） |
-| `axis` の引数 | `width`、`height`、`scale only axis`、`xmin`、`xmax`、`ymin`、`ymax`、`axis lines`、`axis x line`、`axis y line`、`xlabel`、`ylabel`、`title`、`xtick`、`ytick`、`xticklabels`、`yticklabels`、`grid`、`xmajorgrids`、`ymajorgrids`、`legend pos`、`legend entries`、`domain`、`samples`、`axis equal`、`axis equal image`、`enlargelimits`、`clip`、`unbounded coords` |
+| グラフ | `axis`、`semilogxaxis`、`semilogyaxis`、`loglogaxis` の環境、`\addplot coordinates` の点列、`\addplot` の一変数式、`\addlegendentry`（引数は受け付けない） |
+| `axis` の引数 | `width`、`height`、`scale only axis`、`xmin`、`xmax`、`ymin`、`ymax`、`axis lines`、`axis x line`、`axis y line`、`xlabel`、`ylabel`、`title`、`xtick`、`ytick`、`xticklabels`、`yticklabels`、`grid`、`xmajorgrids`、`ymajorgrids`、`legend pos`、`legend entries`、`domain`、`samples`、`axis equal`、`axis equal image`、`enlargelimits`、`clip`、`unbounded coords`、`xmode`、`ymode` |
 | `\addplot` の引数 | `mark`、`only marks`、`no marks`、`no markers`、`domain`、`samples`、`samples at`、`variable`、`unbounded coords`、`restrict y to domain`、`forget plot` と、線と色のキー |
 | 式 | 十進数、`x`、括弧、四則、整数べき、`sin cos sqrt exp ln`、`\pgfmathsetmacro` と `\pgfmathparse` |
 
 二重線は、始点と終点が異なる不透明で端が平らな実線の単一線分に適用し、`double` の既定の内側幅は `0.6pt`、`tikzcd` の `Rightarrow` と `equal` の既定間隔は基準の数式サイズの 5 分の 1 とする（[root ADR 0690](adr/0690-draw-tikz-double-lines.md)）。
 `tikzcd` のラベル名には ASCII 英字で始まり ASCII 英数字、ハイフン、アンダースコアから成る名前を使え、`r`、`l`、`u`、`d` の小文字だけを連ねた名前は方向と衝突するため受け付けない（[root ADR 0692](adr/0692-connect-tikz-cd-arrows-to-named-labels.md)）。
 名前を参照する矢印に相対方向や新しいラベル名を併用したときは G08812、未定義のラベル参照は G08817、重複定義は G08822、不正な名前は G08810 とする。
+
+`xmode` と `ymode` は、軸の目盛りを等間隔（`normal` と `linear`）か、10 を底とする対数（`log`）にする（[root ADR 0807](adr/0807-plot-axes-on-logarithmic-scales.md)）。
+`semilogxaxis`、`semilogyaxis`、`loglogaxis` は、それぞれ `xmode=log`、`ymode=log`、その両方を引数の先頭に書いた `axis` と同じである。
+対数目盛りの向きでは、範囲、目盛り、標本、点の値を、対数ではなく元の値で書く。
+
+対数目盛りの向きの範囲と目盛りは、次のとおりに決める。
+
+- 範囲を書かなければ点の最小と最大を端とし、端が等しければ下を十分の一に、上を十倍にする。点が無ければ 1 から 10 とする。
+- `enlargelimits` は、両端とも書いていない向きを、対数をとった長さの一割ずつ両側に広げる。
+- `axis lines=middle` の線は、対数目盛りの向きでは下の端を通る。
+- `domain=a:b` の標本は、a と b のあいだに等しい比で取る。x が対数目盛りの軸の式には、`domain` か `samples at` が要る。
+- 目盛りを書かなければ、範囲に入る 10 の整数乗を、6 個以下になる間隔で置く。二つ未満なら 1、2、5 の 10 の整数乗倍、それも二つ未満なら 1 から 9 の 10 の整数乗倍とし、それでも二つ未満なら G08816 とする。
+- 目盛りの字は、10 の整数乗を `$10^{k}$`、ほかを `$m\cdot 10^{k}$` と組み、値を丸めない。
+- 自動の目盛りが 10 倍ごとに並ぶときだけ、あいだの 2 倍から 9 倍に、字の無い長さ 0.1 cm の目盛りを引く。
+
+対数目盛りの向きの 0 以下の値と、下の端が上の端より大きい範囲は、G08816 とする。
+0 以下の点だけは、`unbounded coords=discard` で除くか、`unbounded coords=jump` でそこで線を切れる。
+
+対数目盛りの向きのある軸の中では、`\addplot` のほかの文の座標も元の値で書き、点と点のあいだの線は曲げずに引く。
+相対座標、極座標、calc、単位の無い半径、`grid`、`plot`、`arc` は、長さの意味が決まらないので G08812 とする。
+次のものも、同じ理由で G08812 とする。
+
+- 対数目盛りの向きの、単位の付いた座標
+- `axis equal` と `axis equal image`
+- パス、座標、`scope` に書いた変換と、ノードに書いた単位の無い `shift`。ただし、`xshift`、`yshift`、単位の付いた `shift` は書ける
 
 次のキーは、図を変えないが受け付ける（[root ADR 0804](adr/0804-draw-or-reject-what-tikz-nodes-say.md)）。
 

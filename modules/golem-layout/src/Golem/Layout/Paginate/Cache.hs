@@ -315,10 +315,11 @@ getSp :: Get Sp
 getSp = Sp <$> getInteger
 
 putSrcSpan :: SrcSpan -> Put
-putSrcSpan (MkSrcSpan (FileId f) s e m orig sn) = do
+putSrcSpan (MkSrcSpan (FileId f) s e nth m orig sn) = do
   putInt f
   putInt s
   putInt e
+  putInt nth
   putMade m
   putMaybe (putList putSegment) orig
   putMaybe putSourceNode sn
@@ -327,6 +328,7 @@ getSrcSpan :: Get SrcSpan
 getSrcSpan =
   MkSrcSpan . FileId
     <$> getInt
+    <*> getInt
     <*> getInt
     <*> getInt
     <*> getMade

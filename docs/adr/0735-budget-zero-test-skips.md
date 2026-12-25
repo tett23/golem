@@ -1,6 +1,6 @@
 # ADR 0735: テストのスキップを 0 件の予算にする
 
-Status: superseded [{"part":"test-skips.sh の対象実行選択","by":["docs/adr/0750-stabilize-enum-budget-and-audit-cache-growth.md"],"kind":"supplement","note":"failure または cancelled の対象ジョブを含む実行を除外し、除外した run ID を stderr に出す"}]
+Status: superseded [{"part":"test-skips.sh の対象実行選択","by":["docs/adr/0750-stabilize-enum-budget-and-audit-cache-growth.md"],"kind":"supplement","note":"failure または cancelled の対象ジョブを含む実行を除外し、除外した run ID を stderr に出す"},{"part":"skip を数えるジョブ","by":["docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md"],"kind":"supplement","note":"`build-outputs` を含める"}]
 
 ## 文脈
 

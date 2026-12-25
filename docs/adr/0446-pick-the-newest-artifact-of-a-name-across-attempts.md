@@ -1,6 +1,6 @@
 # ADR 0446: 同じ名前の成果物が試行をまたいで残るときは、いちばん新しいものを取り寄せる
 
-Status: accepted
+Status: superseded [{"part":"`download-artifact.sh` の全体と権限","by":["docs/adr/0814-run-the-jobs-that-make-outputs-apart-from-the-tests.md"],"kind":"replace"}]
 
 ## 文脈
 

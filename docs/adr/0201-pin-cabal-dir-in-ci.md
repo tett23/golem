@@ -1,6 +1,6 @@
 # ADR 0201: CI の cabal に `CABAL_DIR` を与え、`~/.cabal` の配置に固定する
 
-Status: accepted
+Status: superseded [{"part":"cabal の設定の作り方と確かめる手順の条件","by":["docs/adr/0816-skip-the-haskell-setup-when-ghc-is-cached.md"],"kind":"supplement","note":"setup を飛ばしたときの形を足す"}]
 
 ## 文脈
 

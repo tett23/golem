@@ -2,7 +2,7 @@
 
 module Golem.Syntax.Span
   ( FileId (..),
-    SrcSpan (MkSrcSpan, SrcSpan, spanFile, spanStart, spanEnd, spanMade, spanOrigins, spanSourceNode),
+    SrcSpan (MkSrcSpan, SrcSpan, spanFile, spanStart, spanEnd, spanNth, spanMade, spanOrigins, spanSourceNode),
     Made (..),
     madeBy,
     plainSpan,
@@ -49,7 +49,10 @@ newtype FileId = FileId Int
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData)
 
-{- | A half-open byte range in the UTF-8 encoding of a file.
+{- | A half-open byte range in the UTF-8 encoding of a file, with the order of a
+node among the nodes at that range ('spanNth', root ADR 0810), 0 but where the
+assembly told several apart. The order takes part in equality and order, and no
+output has it.
 
 Three things ride with a span outside its range (root ADR 0609, root ADR 0663),
 and none takes part in equality, order or 'Show', so the comparison of the IR
@@ -78,6 +81,8 @@ data SrcSpan = MkSrcSpan
   { spanFile :: !FileId,
     spanStart :: !Int,
     spanEnd :: !Int,
+    -- | the order among the nodes at one range, from 0 (root ADR 0810)
+    spanNth :: !Int,
     spanMade :: !Made,
     spanOrigins :: !(Maybe [Segment]),
     spanSourceNode :: !(Maybe SourceNode)
@@ -87,19 +92,19 @@ data SrcSpan = MkSrcSpan
 
 -- | A span of the range alone.
 pattern SrcSpan :: FileId -> Int -> Int -> SrcSpan
-pattern SrcSpan f s e <- MkSrcSpan f s e _ _ _
+pattern SrcSpan f s e <- MkSrcSpan f s e _ _ _ _
   where
-    SrcSpan f s e = MkSrcSpan f s e Unmade Nothing Nothing
+    SrcSpan f s e = MkSrcSpan f s e 0 Unmade Nothing Nothing
 
 {-# COMPLETE SrcSpan #-}
 
 instance Eq SrcSpan where
-  a == b = (spanFile a, spanStart a, spanEnd a) == (spanFile b, spanStart b, spanEnd b)
+  a == b = (spanFile a, spanStart a, spanEnd a, spanNth a) == (spanFile b, spanStart b, spanEnd b, spanNth b)
 
 instance Ord SrcSpan where
-  compare a b = compare (spanFile a, spanStart a, spanEnd a) (spanFile b, spanStart b, spanEnd b)
+  compare a b = compare (spanFile a, spanStart a, spanEnd a, spanNth a) (spanFile b, spanStart b, spanEnd b, spanNth b)
 
--- | As the derived instance of the record of the range alone.
+-- | As the derived instance of the record of the range alone, with the order when it is not 0.
 instance Show SrcSpan where
   showsPrec d sp =
     showParen (d >= 11) $
@@ -109,6 +114,7 @@ instance Show SrcSpan where
         . shows (spanStart sp)
         . showString ", spanEnd = "
         . shows (spanEnd sp)
+        . (if spanNth sp == 0 then id else showString ", spanNth = " . shows (spanNth sp))
         . showString "}"
 
 {- | Where the range of a node a filter made comes from (root ADR 0609):

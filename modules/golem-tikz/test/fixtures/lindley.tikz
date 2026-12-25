@@ -1,0 +1,11 @@
+\begin{semilogxaxis}[xlabel=$\tau$, xmin=0.01, xmax=100, ymin=-1, ymax=2, width=6.4cm, height=5.4cm, ytick={-1,0,1,2}]
+\node[anchor=south west, inner sep=1pt] at (0.01,2) {$\log_{10} B_{01}$};
+\draw[gray, dashed] (0.01,0) -- (100,0);
+\addplot[blue, thick, domain=0.01:100, samples=120] {(0.5*ln(1+50*x^2) - 2.42*50*x^2/(1+50*x^2))/ln(10)};
+\end{semilogxaxis}
+\begin{scope}[xshift=6.3cm]
+\begin{semilogxaxis}[xlabel=$n$, xmin=1, xmax=1e5, ymin=-1, ymax=2, width=6.4cm, height=5.4cm, ytick={-1,0,1,2}]
+\draw[gray, dashed] (1,0) -- (1e5,0);
+\addplot[red, thick, domain=1:1e5, samples=120] {(0.5*ln(1+x) - 2.42*x/(1+x))/ln(10)};
+\end{semilogxaxis}
+\end{scope}

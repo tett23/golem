@@ -971,7 +971,7 @@ figureSite i = [i, 7]
 
 -- | The place of the body of a footnote, by its key: the same wherever its mark is.
 noteSite :: NoteId -> [Int]
-noteSite (NoteId sp k) = [-8, fileNumber (spanFile sp), spanStart sp, spanEnd sp, k]
+noteSite (NoteId sp k) = [-8, fileNumber (spanFile sp), spanStart sp, spanEnd sp, spanNth sp, k]
 
 -- | The place of a paragraph after the first of the body of a footnote (docs/adr/0263).
 noteParagraphSite :: NoteId -> Int -> [Int]
@@ -979,7 +979,7 @@ noteParagraphSite k j = noteSite k <> [-1, j]
 
 -- | The place of the body of a sidenote, by its span and its number.
 sidenoteSite :: SrcSpan -> Int -> [Int]
-sidenoteSite sp n = [-9, fileNumber (spanFile sp), spanStart sp, spanEnd sp, n]
+sidenoteSite sp n = [-9, fileNumber (spanFile sp), spanStart sp, spanEnd sp, spanNth sp, n]
 
 fileNumber :: FileId -> Int
 fileNumber (FileId f) = f

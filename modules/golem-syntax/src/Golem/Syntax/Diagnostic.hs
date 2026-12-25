@@ -22,12 +22,14 @@ module Golem.Syntax.Diagnostic
     adjustForProfile,
     sortDiagnostics,
     finishDiagnostics,
+    plainRanges,
     profileDependentCodes,
     preflightCodes,
   )
 where
 
 import Control.DeepSeq (NFData)
+import Data.Bifunctor (first)
 import Data.Char (isDigit)
 import Data.List (sortOn)
 import Data.Set (Set)
@@ -251,6 +253,19 @@ adjustForProfile prof d
       d {diagSeverity = if prof == Prod then Error else diagSeverity d}
   | otherwise = d
 
+{- | The diagnostic with every range at the order 0 (root ADR 0810): the order
+tells the nodes of a book apart, and nothing outside has it.
+-}
+plainRanges :: Diagnostic -> Diagnostic
+plainRanges d =
+  d
+    { diagSpan = plain (diagSpan d),
+      diagRelated = map (first plain) (diagRelated d),
+      diagFixes = [f {fixEdits = map (first plain) (fixEdits f)} | f <- diagFixes d]
+    }
+  where
+    plain sp = sp {spanNth = 0}
+
 {- | The single place where a command finishes its list of diagnostics
 (docs/adr 0104): the profile, then the notices silenced by silence-notices
 or by --no-notices ('Nothing'), then the infos of silence-info, then every
@@ -264,7 +279,7 @@ finishDiagnostics prof silenced silencedInfo verbose =
     . (if verbose then id else dropInfo)
     . silenceInfo silencedInfo
     . silenceNotices silenced
-    . map (adjustForProfile prof . settleDiagnostic)
+    . map (plainRanges . adjustForProfile prof . settleDiagnostic)
 
 {- | Deterministic order: errors and warnings first, notices after them
 (golem-syntax ADR 0002), infos last (docs/adr 0104); within each, the code,
