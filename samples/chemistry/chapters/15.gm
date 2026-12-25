@@ -279,7 +279,7 @@ PTFE が熱で壊れるときは、骨組みが切れて、端からテトラフ
 \node[anchor=east] at (3.2,3.6) {ナイロン};
 \node[anchor=east] at (3.2,2.6) {ポリエチレン};
 \node[anchor=east] at (3.2,1.6) {PTFE};
-\node[anchor=east] at (3.2,0.6) {$\text{CF}_3$ の膜};
+\node[anchor=east] at (3.2,0.6) {$\ce{CF3}$ の膜};
 \node[anchor=west] at (11.75,3.6) {41};
 \node[anchor=west] at (9.95,2.6) {32};
 \node[anchor=west] at (7.3,1.6) {19};

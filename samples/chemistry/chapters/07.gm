@@ -30,7 +30,7 @@
 \draw[thick] (1.04,-0.40) -- (1.36,-0.40);
 \node at (0.70,-0.40) {H};
 \node at (1.70,-0.40) {H};
-\node at (1.20,-2.0) {$\text{H}_2$};
+\node at (1.20,-2.0) {$\ce{H2}$};
 \draw[ai,very thick] (4.60,3) -- (5.28,2.49);
 \draw[ai,very thick] (4.60,3) -- (3.92,2.49);
 \filldraw[fill=ai-pale,draw=ink] (4.60,3) circle (0.4);
@@ -41,7 +41,7 @@
 \node at (4.60,-0.40) {O};
 \node at (5.40,-1.00) {H};
 \node at (3.80,-1.00) {H};
-\node at (4.60,-2.0) {$\text{H}_2\text{O}$};
+\node at (4.60,-2.0) {$\ce{H2O}$};
 \draw[ai,very thick] (8.00,3) -- (8.00,2.15);
 \draw[ai,very thick] (8.00,3) -- (8.74,3.42);
 \draw[ai,very thick] (8.00,3) -- (7.26,3.42);
@@ -55,7 +55,7 @@
 \node at (8.00,-1.40) {H};
 \node at (8.87,0.10) {H};
 \node at (7.13,0.10) {H};
-\node at (8.00,-2.0) {$\text{NH}_3$};
+\node at (8.00,-2.0) {$\ce{NH3}$};
 \draw[ai,very thick] (11.40,3) -- (12.25,3.00);
 \draw[ai,very thick] (11.40,3) -- (11.40,3.85);
 \draw[ai,very thick] (11.40,3) -- (10.55,3.00);
@@ -72,7 +72,7 @@
 \node at (11.40,0.60) {H};
 \node at (10.40,-0.40) {H};
 \node at (11.40,-1.40) {H};
-\node at (11.40,-2.0) {$\text{CH}_4$};
+\node at (11.40,-2.0) {$\ce{CH4}$};
 ```
 
 この四つの数を守って線をつなぎ、余った腕が無いようにすると、実在する分子がよく描ける。
