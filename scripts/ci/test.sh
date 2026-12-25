@@ -9447,6 +9447,32 @@ if job_of "$CI_YML" wasm-compare | grep -qF 'sh scripts/wasm/compare.sh --check 
   ng "root ADR 0814: wasm-compare, not wasm, compares the lists of golem.wasm and of golem"
 fi
 
+# I5: three runs, newest first: 4003 with a build-outputs that failed, 4002
+# with one that was cancelled, and 4001, whose jobs all succeeded
+mkdir -p "$R814/bin" "$R814/logs"
+cat >"$R814/bin/gh" <<'FAKE'
+#!/bin/sh
+jobs() {
+  printf '{"jobs":[{"id":%s1,"name":"build (ubuntu-24.04, tests-rest-b)","conclusion":"success"},{"id":%s2,"name":"build-outputs (ubuntu-24.04, outputs)","conclusion":"%s"},{"id":%s3,"name":"scripts-linux","conclusion":"success"},{"id":%s4,"name":"scripts-macos","conclusion":"success"}]}\n' "$1" "$1" "$2" "$1" "$1"
+}
+case "$*" in
+  *"run list"*) printf '%s\n' 4003 4002 4001 ;;
+  *"actions/runs/4003/jobs"*) jobs 4003 failure ;;
+  *"actions/runs/4002/jobs"*) jobs 4002 cancelled ;;
+  *"actions/runs/4001/jobs"*) jobs 4001 success ;;
+  *"actions/jobs/"*"/logs"*) cat "$R814_LOGS/$(printf '%s\n' "$*" | sed -n 's#.*actions/jobs/\([0-9]*\)/logs.*#\1#p')" ;;
+  *) echo "fake gh: unexpected: $*" >&2; exit 1 ;;
+esac
+FAKE
+chmod +x "$R814/bin/gh"
+for r814_id in 40011 40012 40013 40014; do : >"$R814/logs/$r814_id"; done
+run env PATH="$R814/bin:$PATH" R814_LOGS="$R814/logs" GH_REPO=tett23/golem sh "$HERE/test-skips.sh"
+expect "root ADR 0814 I5: a run whose build-outputs alone failed or was cancelled is not counted" 0 0
+if grep -q 4003 "$WORK/err" && grep -q 4002 "$WORK/err"; then ok; else ng "root ADR 0814 I5: the runs left out are written"; fi
+printf '2026-12-26T00:00:00Z 1 tests skipped: no qpdf\n' >"$R814/logs/40012"
+run env PATH="$R814/bin:$PATH" R814_LOGS="$R814/logs" GH_REPO=tett23/golem sh "$HERE/test-skips.sh"
+expect "root ADR 0814 I5: the skips in the log of build-outputs are counted" 0 1
+
 # I6: r814_gate BUILD [JOB=RESULT]...: the needs of ci with those results,
 # and success for the other jobs
 r814_gate() {
