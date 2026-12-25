@@ -580,11 +580,13 @@ staticChecksOf ctx file one =
               | otherwise -> unknownName staticCtx shown (diagnostic code Error sp (namespaceMessage space namespace member functions))
       | otherwise = do
           exists <- gets (Map.member (space, name) . stListedFns)
-          unless exists (unknownName staticCtx shown (diagnostic code Error sp (bareMessage <> shown)))
+          unless exists (unknownName staticCtx shown (diagnostic code Error sp (bareMessage <> shown <> markupOnly)))
       where
         (code, shown, bareMessage) = case space of
           BlockSpace -> ("G02009", "@" <> name, "未知のブロックコマンドです: ")
           _ -> ("G02022", name, "未知のコマンドです: ")
+        -- the commands of the markup of a frame of style.toml (root ADR 0809)
+        markupOnly = if code == "G02022" && name `elem` ["folio", "running-head"] then "。[" <> name <> "] は、マスターページのフレームの markup で使う命令です" else ""
     known BlockSpace name = name `elem` builtinBlockCommands || Map.member name (phBlocks (ctxPlugins ctx))
     known _ name = isJust (parseBuiltin name) || maybe False (`Map.member` phCommands (ctxPlugins ctx)) (pluginCommandName name)
     hasMember BlockSpace name = Map.member name . fnBlock

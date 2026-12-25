@@ -114,6 +114,7 @@ module Golem.Project.Style.Types
     RunningContent (..),
     runningRefs,
     RunningHeadDef (..),
+    MasterPlace (..),
     MasterDef (..),
     resolveMasters,
     basedOnCycles,
@@ -125,6 +126,7 @@ module Golem.Project.Style.Types
     frameFitNames,
     fitAnchorNames,
     FrameDef (..),
+    FrameMarkup (..),
     FrameLink (..),
     FramePositionAnchor (..),
     LineStyleDef (..),
@@ -1728,9 +1730,19 @@ runningRefs = \case
   RunningLines ls -> [(r, q) | l <- toList ls, PartRef r q <- l]
   RunningNone -> []
 
+{- | Where a master page has its running head or its folio (root ADR 0809):
+at a position such as @top-outside@, or where the markup of one of its
+frames has the command.
+-}
+data MasterPlace
+  = PlaceAt !Text
+  | PlaceInFrame
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
 -- | The running head of a master page: its position and the contents of odd and even pages.
 data RunningHeadDef = RunningHeadDef
-  { rhPosition :: !Text,
+  { rhPosition :: !MasterPlace,
     rhOdd :: !RunningContent,
     rhEven :: !RunningContent,
     rhCharacterStyle :: !(Maybe Text)
@@ -1740,7 +1752,7 @@ data RunningHeadDef = RunningHeadDef
 
 data MasterDef = MasterDef
   { mdRunningHead :: !(Maybe RunningHeadDef),
-    mdFolio :: !(Maybe (Text, Text)), -- position, format
+    mdFolio :: !(Maybe (MasterPlace, Text)), -- position, format
     mdFolioCharacterStyle :: !(Maybe Text),
     -- | the text frames the master page puts on its pages, in the order written (root ADR 0438)
     mdFrames :: ![Text],
@@ -1890,6 +1902,8 @@ data FrameDef = FrameDef
     frWrap :: !FrameWrap,
     -- | the text of a frame a master page puts (no expression)
     frText :: !(Maybe Text),
+    -- | the markup of a frame a master page puts (root ADR 0809)
+    frMarkup :: !(Maybe FrameMarkup),
     -- | the line style of [line-styles] of its border (root ADR 0525)
     frLineStyle :: !(Maybe Text),
     -- | the image file of a frame a master page puts, and its alternative text (root ADR 0527)
@@ -1905,11 +1919,23 @@ data FrameDef = FrameDef
 
 -- | The path is of golem-geometry, which has no deepseq (root ADR 0437).
 instance NFData FrameDef where
-  rnf (FrameDef x y yBaseline width height path xFrom positionAnchor paragraph writingMode wrap text line image alt fit fitAnchor wrapGap) =
+  rnf (FrameDef x y yBaseline width height path xFrom positionAnchor paragraph writingMode wrap text markup line image alt fit fitAnchor wrapGap) =
     maybe () forcePath path
       `seq` rnf (x, y, yBaseline, width, height)
       `seq` rnf (xFrom, positionAnchor, paragraph, writingMode, wrap, text)
-      `seq` rnf (line, image, alt, fit, fitAnchor, wrapGap)
+      `seq` rnf (markup, line, image, alt, fit, fitAnchor, wrapGap)
+
+-- | The markup of a frame on odd and on even pages, as written (root ADR 0809).
+data FrameMarkup = FrameMarkup {fmOdd :: !Text, fmEven :: !Text}
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
+-- | One string for both pages, or a table of even and odd.
+instance FromValue FrameMarkup where
+  fromValue v = case v of
+    Text' _ t -> pure (FrameMarkup t t)
+    Table' _ _ -> parseTableFromValue (flip FrameMarkup <$> reqKey "even" <*> reqKey "odd") v
+    _ -> failAtCause (valueAnn v) WrongType "markup には文字列か、even と odd の両方を持つ表を書きます"
 
 {- | Where the text of a frame goes on (root ADR 0674): the frame of
 @[frame-links.<name>]@ goes on in the frame @next@, on the same page
@@ -3647,26 +3673,27 @@ instance FromValue SidenoteStyle where
     markerStyle <- optKey "marker-style"
     pure (SidenoteStyle w g (fromMaybe "number" m) markerStyle (fromMaybe "outside" side))
 
--- | The positions of a running head and a folio (golem-driver ADR 0014).
+-- | The positions of a running head and a folio (golem-driver ADR 0014), and @frame@ (root ADR 0809).
 masterPositions :: [Text]
-masterPositions = [v <> "-" <> h | v <- ["top", "bottom"], h <- ["outside", "inside", "center", "left", "right"]]
+masterPositions = [v <> "-" <> h | v <- ["top", "bottom"], h <- ["outside", "inside", "center", "left", "right"]] <> ["frame"]
 
 {- | A position of a master page; an unknown one is an error at its value,
 which makes it G03018 (golem-driver ADR 0016).
 -}
-newtype MasterPosition = MasterPosition Text
+newtype MasterPosition = MasterPosition MasterPlace
 
 instance FromValue MasterPosition where
   fromValue v = case v of
     Text' l p
-      | p `elem` masterPositions -> pure (MasterPosition p)
+      | p == "frame" -> pure (MasterPosition PlaceInFrame)
+      | p `elem` masterPositions -> pure (MasterPosition (PlaceAt p))
       | otherwise -> failAt l ("未知の位置です: " <> T.unpack p)
     _ -> failAt (valueAnn v) "top-outside のような位置を書きます"
 
-reqPosition :: ParseTable l Text
+reqPosition :: ParseTable l MasterPlace
 reqPosition = (\(MasterPosition p) -> p) <$> reqKey "position"
 
-data PosContent = PosContent Text Text (Maybe Text)
+data PosContent = PosContent MasterPlace Text (Maybe Text)
 
 instance FromValue PosContent where
   fromValue = parseTableFromValue $ do
@@ -3781,6 +3808,7 @@ instance FromValue FrameDef where
       Text' _ "around" -> pure FrameWrapAround
       v -> failWord v "wrap は none か around です"
     text <- optKey "text"
+    markup <- optKey "markup"
     lineStyle' <- optKey "line-style"
     image <- optKey "image"
     alt <- optKey "alt"
@@ -3791,7 +3819,7 @@ instance FromValue FrameDef where
       Text' _ t | Just v <- lookup t fitAnchorNames -> pure v
       v -> failWord v "fit-anchor は top-left、top、top-right、left、center、right、bottom-left、bottom、bottom-right のどれかです"
     gap <- dimKey "wrap-gap"
-    pure (FrameDef x y baseline w h path (fromMaybe FromLeft xFrom) position para wm (fromMaybe FrameWrapNone wrap) text lineStyle' image alt (fromMaybe FitNone fit) (fromMaybe AnchorCenter anchor) (fromMaybe (Zw 1) gap))
+    pure (FrameDef x y baseline w h path (fromMaybe FromLeft xFrom) position para wm (fromMaybe FrameWrapNone wrap) text markup lineStyle' image alt (fromMaybe FitNone fit) (fromMaybe AnchorCenter anchor) (fromMaybe (Zw 1) gap))
     where
       written k = case tableValue of
         Table' _ (MkTable entries) -> Map.member k entries

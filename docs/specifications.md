@@ -2598,7 +2598,7 @@ golem-driver のテストに使う Golem プロジェクトは、`examples/drive
 コミットをまたいで PDF の見た目が変わったことは、見た目の回帰テストが見つける（[ADR 0094](adr/0094-visual-regression-page-hashes-at-72-dpi.md)）。
 このテストは Golem 自身の開発のためのもので、利用者のためのページ画像の差分（「Golem が強いるワークフロー」の節）とは別である。
 
-入力は 26 の PDF であり、次のものからなる。
+入力は 28 の PDF であり、次のものからなる。
 
 - `sample`（`scripts/determinism.sh` と同じ B6 の縦組み）
 - `figures`
@@ -2611,6 +2611,7 @@ golem-driver のテストに使う Golem プロジェクトは、`examples/drive
 - 目で見て確かめる見た目の見本の二冊 `specimens-horizontal` と `specimens-vertical`
 - `specimens-vertical` の `[page]` に `bleed = "3mm"` を足して `--marks japanese` で組み、すべてのページに隠しノンブルを入れたもの（[ADR 0233](adr/0233-add-the-specimens-of-the-visual-checks-to-the-visual-regression-test.md)）
 - テキストフレームの見本 `specimens-frames`（マスターページが置く飾りの文と回り込むフレーム、`@frame` の引用、円と星形の閉じたパスのフレーム。[root ADR 0437](adr/0437-paths-and-the-box-model.md) の A1 と [root ADR 0438](adr/0438-place-text-frames-anywhere-on-a-page.md) の A1）
+- ノンブルと柱を一つのフレームに並べる見本の二冊 `specimens-frame-markup-horizontal` と `specimens-frame-markup-vertical`（左綴じの横組みと、横組みのフレームを置く右綴じの縦組み。[root ADR 0809](adr/0809-place-folios-and-running-heads-in-master-frames.md) の A1 から A3）
 - パブリックドメインの十冊
 - 二つのマニュアル
 
@@ -3969,7 +3970,9 @@ G03029 は、`style.toml` をスキーマのとおりに読めた後の検査で
 隠しノンブルを入れるページは `pages` で決まる。
 `pages = "unnumbered"` では、ノンブルを描かないページに入れる。
 ノンブルを描かないページとは、白ページ、マスターページがないページ（マスターページを一つも定義しない本のすべてのページ）、マスターページが `folio` を持たないページである。
-ノンブルを描くかどうかは一つの関数（`drawsFolio`）で決め、ノンブルの描画と隠しノンブルの両方がそれを使う。
+`folio` の `position` が `"frame"` のときは、全面の図版が覆うページと、その面の `markup` に `[folio]` が無いページも、ノンブルを描かないページである（[root ADR 0809](adr/0809-place-folios-and-running-heads-in-master-frames.md)）。
+ノンブルを描くページは一つの関数（`pagesWithFolio`）で決め、隠しノンブルと、ノンブルの書式の検査（G07106）がそれを使う。
+版面を基準に置くノンブルの描画は、その中の `drawsFolio` を使う。
 `pages = "all"` では、すべてのページに入れる。
 
 隠しノンブルの数字は、ページの通し番号を算用数字（ASCII の `0` から `9`）で書いたものである。
@@ -6227,6 +6230,11 @@ g は、前のまとまりの最後の行の字面の終わりから、後のま
 上下のアンカーは、天または地の余白の中央である。
 左右固定モードでは `inside` と `outside` を含む位置を G03018 とし、未使用のマスターも検査する。
 ほかの値は、`style.toml` を読むときに、その `position` の値の位置で G03018 とする（[golem-driver ADR 0016](golem-driver/adr/0016-output-and-layout-diagnostic-codes.md)）。
+
+`folio` と `running-head` の `position` には、`"frame"` も書ける（[root ADR 0809](adr/0809-place-folios-and-running-heads-in-master-frames.md)）。
+`"frame"` の柱とノンブルは、マスターページが置くフレームの `markup` の `[folio]` と `[running-head]` の位置にだけ出す（「[ノンブルと柱を置くフレーム](#ノンブルと柱を置くフレーム)」の節）。
+ノンブルと柱を並べるときや、ページの決まった位置に置くときに使う。
+内容、書式、`character-style` は、どの `position` でも同じ書き方で書く。
 
 柱の内容は、`content` に両方のページの値を一つ書くか、`even`（偶数ページ）と `odd`（奇数ページ）の両方に書く。
 柱の偶数と奇数はページの通し番号で決め、ノンブルのラベルの値を使わない。
@@ -10544,6 +10552,7 @@ HTML と EPUB はリフローなので、パスの形を使わない。
 画像を置くフレームは、履歴書の写真の欄のように、ページの決まった位置の枠に画像を置くのに使う。
 フレームは、「パスとボックスモデル」の節の閉じたパスのボックスであり、その内側に中身を置く。
 フレームの中身は、文字（段落の列）か画像のどちらか一方である。
+マスターページが置くフレームには、そのページのノンブルと柱も並べて置ける（[root ADR 0809](adr/0809-place-folios-and-running-heads-in-master-frames.md)）。
 この節では、文字を中身にするフレームをテキストフレームと呼ぶ。
 フレームの形と位置は `style.toml` にだけ書き、原稿にはフレームの名前と、その中身か内容の変数を書く（「幾何の隔離」）。
 
@@ -10595,10 +10604,12 @@ HTML と EPUB はリフローなので、パスの形を使わない。
 原稿の `@frame` が `y-baseline` のフレームに図版を置く場合は、その `@frame` に [G03340](diagnostics/03.md#g03340) を出す。
 `y` と `y-baseline` を併記したフレームは、矩形を決められないので置かない。
 
-フレームは、段落スタイル（`paragraph-style`、既定は `body`）、書字の方向（`writing-mode`、既定は `[page]` の値）、本文の流れとの関係（`wrap` と `wrap-gap`）、マスターページが置くときの中身（`text` か `image`）、枠の線のスタイル（`line-style`）、画像の合わせ方（`fit` と `fit-anchor`）を持つ。
-`text` は、式を含まない文字列である。
+フレームは、段落スタイル（`paragraph-style`、既定は `body`）、書字の方向（`writing-mode`、既定は `[page]` の値）、本文の流れとの関係（`wrap` と `wrap-gap`）、マスターページが置くときの中身（`text`、`markup`、`image` のどれか一つ）、枠の線のスタイル（`line-style`）、画像の合わせ方（`fit` と `fit-anchor`）を持つ。
+`text` は、記法を読まずに字のまま組む文字列である。
+`markup` は、原稿のインラインの記法で書く中身であり、ノンブルと柱を置ける（「[ノンブルと柱を置くフレーム](#ノンブルと柱を置くフレーム)」の節）。
 `image` は、画像のファイルのパス（プロジェクトのルートからの相対パス）であり、`alt` はその代替テキストである。
 `text` と `image` の両方を持つフレームは G03315 とする。
+`markup` を `text` か `image` と一緒に持つフレームは、`markup` の値の位置で G03436 とする。
 `image` のファイルが無ければ G02033、パスが使えなければ G02060、形式が図版の形式（PDF、PNG、JPEG、SVG）でなければ G02074 を、`image` の値の位置に出す。
 `alt` は書かなくてよい。
 マスターページが置く画像は、HTML と EPUB に書かないからである。
@@ -10757,7 +10768,7 @@ diagnostics は `--no-output` の無いときと同じで、書く先の状態�
 - そのマスターページの `frames`（引き継いだものを含む）に挙げたフレームである。挙げていなければ、`style.toml` では `body-frame` の値の位置に G03318 とし、マニフェストでは、`@master` で切り替えていないページのマスターページの `frames` と照らして、章の項目ごとにマニフェストの先頭に G03319 とする。
 - 矩形のフレームである（違えば G03320）。
 - 行長の向きの長さ（横組みでは幅、縦組みでは高さ）が、版面の行長の向きの長さ（段組みでは、段の幅と段間の和）と 0.01 mm（1858 sp）未満の差で等しい（差が 1858 sp 以上なら G03321、[root ADR 0714](adr/0714-compare-master-frame-measures-to-a-hundredth-of-a-millimetre.md)）。等しいとみなした場合も、組版には版面の行長を使う。
-- `text` も `image` も持たない（持てば G03322、[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)）。マスターフレームには本文だけを流し、枠の線だけを描く。
+- `text` も `markup` も `image` も持たない（持てば G03322、[root ADR 0527](adr/0527-images-as-the-content-of-frames.md)、[root ADR 0809](adr/0809-place-folios-and-running-heads-in-master-frames.md)）。マスターフレームには本文だけを流し、枠の線だけを描く。
 - 行の進む向きの長さが、`[page.grid]` の文字の大きさ以上である（短ければ G03323）。
 
 G03320 から G03323 は、`style.toml` の `body-frame` ではその値の位置に、マニフェストの `body-frame` では章の項目ごとにマニフェストの先頭に出す。
@@ -10828,6 +10839,125 @@ HTML と EPUB は、`@frame` の画像を `<aside class="frame frame-<名前>">`
 マスターページが置くフレームの画像は、文字と同じく書かない。
 プレーンテキストは、`@frame` の画像の `alt` を、本文の図版と同じく書く。
 
+### ノンブルと柱を置くフレーム
+
+マスターページが置くフレームの中身は、`[frames.<名前>]` の `markup` に、原稿のインラインの記法で書ける（[root ADR 0809](adr/0809-place-folios-and-running-heads-in-master-frames.md)）。
+`markup` では、`[folio]` がそのページのノンブルに、`[running-head]` がそのページの柱になる。
+そのため、ノンブルと柱を一字の空きを挟んで並べるような組み方を、一つのフレームで書ける。
+
+```toml
+[masters.body]
+frames = ["header"]
+folio = { position = "frame", format = "{n}", character-style = "folio" }
+running-head = { position = "frame", even = "title", odd = "heading.1.numbered" }
+
+[frames.header]
+x = "17mm"
+y = "10mm"
+width = "98mm"
+height = "5mm"
+x-from = "outside"
+paragraph-style = "header" # align = "away-from-spine"
+markup = { even = "[folio][aki 1zw][running-head]", odd = "[running-head][aki 1zw][folio]" }
+```
+
+`markup` の値は、両方のページに使う文字列一つか、`even`（偶数ページ）と `odd`（奇数ページ）の両方を持つ表である。
+表に片方だけを書けば G03166、文字列でも表でもない値は G03142 とする。
+偶数と奇数は、柱と同じくページの通し番号で決め、左右固定モードでも同じである。
+上の例は左綴じの本のもので、右綴じの本では偶数ページが右に来るので、`even` と `odd` の並びを逆に書く。
+縦組みの本では、ノンブルと柱を横に並べるフレームに `writing-mode = "horizontal"` を書く。
+縦組みの本の段落スタイルには `align = "away-from-spine"` を書けない（G03118）ので、右のページの側は、`[fill][running-head][aki 1zw][folio]` のように `[fill]` で行の終わりに寄せる。
+フレームの行の長さは、段落スタイルの文字の大きさの八倍以上が要る（「閉じたパスの内側に文字を置く」の節）ので、ノンブルだけのフレームも広めに取り、段落スタイルの `align` で寄せる。
+
+#### `markup` に書けるもの
+
+文字列一つを、段落一つとして読む。
+空の文字列は、段落の無い中身である。
+書けるものは、字、原稿と同じエスケープ、`[folio]` と `[running-head]`、次の表の「書ける」のコマンドである。
+
+| 種類 | コマンド | `markup` |
+|---|---|---|
+| 字の見た目 | `style`、`strong`、`bold`、`italic`、`code`、`color`、`kenten`、`lang`、`outline`、`ot-features`、`font-axes`、`font-fallback` | 書ける。中に `[folio]` と `[running-head]` も書ける |
+| 字の組み方 | `ruby`、`warichu`、`upright`、`tcy`、`number-text`、`dakuten`、`ivs`、`cid`、`q`、`shy`、`distribute` | 書ける。中に `[folio]` と `[running-head]` は書けない |
+| 空き | `aki`、`fill`、`kern` | 書ける |
+| 参照と注 | `ref-number`、`ref-title`、`ref-page`、`cite`、`cites`、`index`、`note`、`sidenote`、`endnote`、`link` | 書けない |
+| ほか | `math`、`hide`、`br`、`join-left`、`join-up` | 書けない |
+
+書けないものは、`markup` の値の位置で G02356 とする。
+式、ラベル、段落の区切り、強制改行、プラグインと `.emet` のコマンド、チャネル項目も G02356 である。
+マスターページのフレームは多くのページに繰り返し出るので、文書の中の一か所を表すものは意味を持たない。
+変数の値は、柱の書式の差し込みで出す。
+記法の誤りと未知のコマンドは、原稿と同じコードを `markup` の値の位置に出す。
+`markup` の diagnostic は、マスターページが使わないフレームでも出す。
+
+`[folio]` と `[running-head]` は、引数も本体も取らない。
+この二つは `markup` だけのコマンドで、原稿に書けば、同じ名前のコマンドの定義が無い限り G02022 になる。
+
+`@frame` で置いたフレームと、`[frame-links]` の続きのフレームでは、`text` と同じく `markup` を使わない。
+HTML、EPUB、プレーンテキストはマスターページのフレームを出さないので、`markup` はこの三つの出力を変えない。
+
+#### `position = "frame"` との組
+
+`[folio]` と `[running-head]` は、マスターページの `folio` と `running-head` の `position = "frame"` と必ず組で書く。
+柱とノンブルが二重に出ることと、どこにも出ないことを防ぐためである。
+
+| 組の崩れかた | コード | 位置 |
+|---|---|---|
+| `frames` のどれかの `markup` に命令があるのに、対応する `folio` か `running-head` が無いか、その `position` が `"frame"` でない | G03437 | `markup` の値。`position` があれば関連する位置に添える |
+| `position` が `"frame"` なのに、`frames` のどの `markup` にも対応する命令が無い | G03438 | `position` の値 |
+
+検査は、`based-on` で引き継いだ後のマスターページごとに、命令一つにつき一件とする。
+命令は、`even` と `odd` のどちらかにあれば、あるとみなす。
+親のマスターページで同じ命令に同じコードを出していれば、子では出さない。
+`markup` に誤りのあるフレームが `frames` にあれば、そのマスターページの G03438 は出さない。
+柱だけを消す子のマスターページは、`running-head = { position = "frame", content = "none" }` と書く。
+
+#### 命令が出すもの
+
+`[folio]` は、そのページのマスターページの `folio` の `format` で書いた、ページラベルの番号を出す。
+`[running-head]` は、そのページのマスターページの `running-head` が、そのページに出す柱を出す。
+柱の書式が二行以上なら、行のあいだで改行する。
+命令を文字スタイルなどで囲んでいれば、囲みを行ごとに分けて当てる。
+
+縦組みのフレームでは、次の二つだけが横組みと違う。
+
+- 表記を決めていない番号は、目次のページ番号と同じく `[numbers]` の `vertical` の表記で書く。
+- 見出しの正立、縦中横、数は、横書きの字に直さず、見出しのまま写す。
+
+字の見た目は、フレームの段落スタイル、`markup` で命令を囲む文字スタイル、`folio` か `running-head` の `character-style` の順に、外から内へ当てる。
+字と字の空きには、フレームの段落スタイルの `aki-set` を使う。
+行を折り返す位置は、フレームの行の長さで決める。
+フレームに収まらなければ、ほかの中身と同じく G07139 とする。
+柱が版面の幅や判型を越えることの検査（G07051、G07052）は、`position = "frame"` の柱に当てない。
+
+ノンブルと柱の値は、ページの分け方が決まった後に入れる。
+そのため、`markup` の中身は、本文の行とページの数を変えない。
+`[frame-links]` の続きのために本文の最後のページの後に足したページでも、マスターページの `markup` のフレームを置く。
+見開きの隣のページにも描く行には、フレームを置いたページの値を出す。
+
+#### 値の無いページ
+
+白ページでは、`[folio]` か `[running-head]` を含む `markup` の段落を組まない。
+命令を含まない `markup` は、`text` と同じく白ページにも出す。
+全面の図版が覆うページには、`text` のフレームと同じく `markup` のフレームも置かない。
+
+白ページのほかで値が無くなるのは、柱だけである。
+「柱とノンブル」の節の規則で柱を描かないページでは、柱の値が無い。
+値の無い `[running-head]` は字を出さず、段落の端にある隣の空きも、次の規則で除く。
+
+1. 文字スタイルなどの囲みを開き、中身を左から順に並べる。`[aki …]`、空白（U+0020 と U+3000）、値の無い命令を「空き」と呼ぶ。
+2. 並びの先頭から続く空きの中に、値の無い命令が一つでもあれば、その空きをすべて除く。一つも無ければ、何も除かない。
+3. 並びの末尾から続く空きにも、同じことをする。
+4. 中身の無くなった囲みを除く。
+
+残るものがなければ、段落を組まない。
+並びの途中にある値の無い命令は字を出さず、両側の空きは残る。
+`[fill]` と `[kern …]` は、この規則では空きに数えない。
+`[running-head][fill][folio]` の柱が無いときに、ノンブルを行の終わりに保つためである。
+
+たとえば `[folio][aki 1zw][running-head]` は、章の始まりのページではノンブルだけになる。
+柱を囲む括弧のように、柱と一緒に消えるべき飾りは、`markup` ではなく柱の書式に書く。
+
 ### フレームに文字を組む
 
 フレームの中身は、フレームの段落スタイルと書字の方向で、「閉じたパスの内側に文字を置く」の規則で組む。
@@ -10846,7 +10976,8 @@ HTML と EPUB は、`@frame` の画像を `<aside class="frame frame-<名前>">`
 ドロップキャップの段落は、`align` を使わず、`left-justified` と同じく組んで、次の段落の規則でそろえる。
 
 フレームの段落スタイルが `drop-lines = n` を持てば、フレームの中の段落にも、本文と同じ規則でドロップキャップを組む（「ドロップキャップ」の節、[root ADR 0510](adr/0510-drop-caps-in-text-frames.md)）。
-`@frame` の本体の段落にも、マスターページが置くフレームの `text` の段落にも当てる。
+`@frame` の本体の段落にも、マスターページが置くフレームの `text` と `markup` の段落にも当てる。
+`markup` では、ノンブルと柱の値を入れた後の段落の先頭で、ドロップキャップを組むかを決める。
 本文と同じく、テキストでないインラインで始まる段落と空の段落には組まない（「ドロップキャップ」の節）。
 テキストでないインラインで始まる `@frame` の本体の段落には、本文と同じく段落ごとに一つ G07143 を出す。
 
@@ -15297,7 +15428,8 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 `pub block` の返り値を `Pdf.Program` にすると、型付きの PDF 描画命令列（パス構築 `PdfMoveTo`/`PdfLineTo`/`PdfCurveTo`/`PdfClosePath`/`Rect`、描画 `PdfStroke`/`PdfFill`/`FillEvenOdd`/`FillStroke`/`FillStrokeEvenOdd`/`EndPath`、クリップ `Clip`/`ClipEvenOdd`、状態 `SaveState`/`RestoreState`/`ConcatMatrix`、線属性 `LineWidth`/`LineCap`/`LineJoin`/`MiterLimit`/`Dash`、色 `FillColorSpace`/`FillColor`/`StrokeColorSpace`/`StrokeColor`、シェーディング `Shading`）を返して原稿に置ける（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
 `Clip` と `ClipEvenOdd` はそれぞれ `W n` と `W* n` として書き出す。
 色とグラデーションはスウォッチ名とグラデーション名で参照し、呼び出し元のスタイルと `style.toml` から解決する。
-空の命令列は何も描かず、不正な寸法、不整合な状態やパス、未知のスウォッチやグラデーションは呼び出し位置の E06104 とする。
+空の命令列は何も描かず、不正な寸法、不整合な状態やパス、逆行列を持たない行列、パスの途中のほかの命令、未知のスウォッチやグラデーションは呼び出し位置の E06104 とする（[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。
+負の破線の位相は、0 以上の位相に直して書く（[Emet が返す PDF の描画命令](#emet-が返す-pdf-の描画命令)）。
 組版と出力の扱い（PDF と `pdf-screen` でのベクター出力、テキストの代替テキスト、HTML と EPUB での G08118）は `Layout.Drawing` と同じである。
 
 意味論 IR のパスでは、`Block.PathPainted` にパスデータ、単位、横の基準、任意の線のスタイル、`Block.GradientFill` を渡せる。
@@ -15341,9 +15473,17 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 `PdfCurveTo`、`PdfClosePath`、`PdfFill` を返す関数は無い。
 
 パスは `PdfMoveTo` か `Rect` で始め、描画の命令、`EndPath`、`Clip`、`ClipEvenOdd` のどれかで終える。
+この始めから終わりまでの間を、パスの途中と呼ぶ。
+パスの途中に置ける命令は、`PdfMoveTo`、`PdfLineTo`、`PdfCurveTo`、`PdfClosePath`、`Rect` と、パスを終える命令だけである。
 クリップはパスを消費し、後続の描画を、それを囲む `SaveState` と `RestoreState` の組の中に限る。
 図版は Form XObject として置くので、図版の後の描画に変換、クリップ、線と色の状態は残らない。
 空の命令の列は、図版の寸法と代替テキストを持つ図版を置き、描画の演算子を書かない。
+
+`Dash` の負の位相は、0 以上に直して書く（[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。
+直した位相は、破線の長さの和の 2 倍を、0 以上になる最小の回数だけ足した値である。
+たとえば `Dash [6, 3] (0 - 2)` は `[6 3] 16 d` と書く。
+長さの列が空なら、負の位相は 0 と書く。
+0 以上の位相は変えない。
 
 スウォッチとグラデーションの名前は、レイアウト IR の図版と同じ表から引く。
 グラデーションは呼び出し元の原稿の定義を先に引き、次に `style.toml` の定義を引く。
@@ -15352,6 +15492,8 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 シェーディングの座標は、その時点の変換を受ける。
 
 次の返り値は呼び出し位置の E06104 とし、図版を置かず、演算子を一つも書かない。
+一つの図版に誤りがいくつあっても、E06104 は一つだけ出し、理由は命令の列の先頭に最も近い誤りのものとする。
+一つの命令に誤りが二つあるときは、パスの途中であることを、値の誤りより先に出す。
 
 - 正でない幅か高さ。
 - 負の線幅、1 より小さいマイター比。
@@ -15360,6 +15502,8 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 - 始点の無い `PdfLineTo`、`PdfCurveTo`、`PdfClosePath`。
 - パスの無い描画かクリップ。
 - 描画の命令でも、`EndPath` でも、クリップでも終わらないパス。
+- パスの途中にある、状態、行列、線、破線、色空間、色、シェーディングの命令（[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。
+- `ad = bc` の行列 `ConcatMatrix a b c d e f`（逆行列を持たない行列。[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。値は、PDF に書くときの丸めの前の数で比べる。
 - 対応しない `SaveState` と `RestoreState`。
 - 上の表に無い色空間の名前。
 - 呼び出し位置から見えないスウォッチかグラデーションの名前。

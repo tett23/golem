@@ -21,6 +21,7 @@ import FitCharactersSpec (fitCharactersTests)
 import FoldMarksSpec (foldMarksTests)
 import FrameAlignSpec (frameAlignTests)
 import FrameLinksSpec (frameLinkTests)
+import FrameMarkupSpec (frameMarkupTests)
 import FramesSpec (framesTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import Golem.TestSupport.Skipped (defaultMainReportingSkips)
@@ -86,6 +87,7 @@ tests =
       SinglePageSpec.tests,
       testGroup "panels, folds and fold marks (root ADR 0797)" foldMarksTests,
       pageLabelsTests,
+      testGroup "the markup of frames (root ADR 0809)" frameMarkupTests,
       keepOptionsTests,
       lineAdjustmentTests,
       adjustOrderTests,

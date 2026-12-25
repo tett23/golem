@@ -203,6 +203,7 @@ Golem のマスターページに置けるのは、柱とノンブルと、[code
 ページへの当て方も違います。
 マスターページは章のファイルごとに [code: manifest.toml] の [code: master] で選び、ページごとには選びません。
 章の始まりのページと白ページには、柱を出しません。
+ノンブルと柱をテキストフレームの中に並べるには、フレームの [code: markup] に [code: \[folio\]] と [code: \[running-head\]] を書きます（「[ref-title folio-frames]」、[ref-page folio-frames] ページ）。
 
 @nonumber
 ## プロジェクトの fonts/ と Document Fonts フォルダ

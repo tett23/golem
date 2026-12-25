@@ -34,6 +34,7 @@ library
                     Golem.Typeset.Halftone
                     Golem.Typeset.Flow.Build
                     Golem.Typeset.Flow.Figures
+                    Golem.Typeset.Flow.FrameMarkup
                     Golem.Typeset.Flow.Geometry
                     Golem.Typeset.Flow.Heads
                     Golem.Typeset.Flow.Types
@@ -129,6 +130,7 @@ test-suite golem-typeset-test
     FitCharactersSpec
     DropCapsSpec
     FrameAlignSpec
+    FrameMarkupSpec
     PathMarksSpec
     RuleShapeSpec
     PdfColorCcittSpec

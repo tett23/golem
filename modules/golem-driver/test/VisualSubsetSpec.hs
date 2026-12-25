@@ -170,6 +170,8 @@ prepareInput name tmp = case name of
   "specimens-horizontal" -> fixtureWith "specimens/horizontal"
   "specimens-vertical" -> fixtureWith "specimens/vertical"
   "specimens-frames" -> fixtureWith "specimens/frames"
+  "specimens-frame-markup-horizontal" -> fixtureWith "specimens/frame-markup/horizontal"
+  "specimens-frame-markup-vertical" -> fixtureWith "specimens/frame-markup/vertical"
   "specimens-vertical-marks-japanese" -> do
     fixtureWith "specimens/vertical"
     withBleed

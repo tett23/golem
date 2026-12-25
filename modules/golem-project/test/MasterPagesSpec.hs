@@ -6,7 +6,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Project.Style.Checks (parseStyle)
-import Golem.Project.Style.Types (MasterDef (..), Style (..))
+import Golem.Project.Style.Types (MasterDef (..), MasterPlace (..), Style (..))
 import Golem.Syntax
 import Support (offsetOf)
 import Test.Tasty
@@ -65,7 +65,7 @@ tests =
         fmap mdFrames b @?= Just ["x"]
         fmap mdBodyFrame b @?= Just (Just "x")
         fmap mdRunningHead c @?= fmap mdRunningHead a
-        fmap mdFolio c @?= Just (Just ("bottom-center", "- {n} -"))
+        fmap mdFolio c @?= Just (Just (PlaceAt "bottom-center", "- {n} -"))
         fmap mdBodyFrame c @?= Just (Just "y"),
       testCase "root ADR 0530 I5: two master pages based on each other are G03317 twice, one at each based-on" $ do
         let src = horizontal "[masters.a]\nbased-on = \"b\"\n[masters.b]\nbased-on = \"a\"\n"

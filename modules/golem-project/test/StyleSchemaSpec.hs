@@ -104,6 +104,7 @@ required here k = case here of
       "content" -> []
       _ -> [("content", Text "title")]
   ["masters", _, "folio"] -> [("position", Text "bottom-center")]
+  ["frames", _, "markup"] -> [("even", Text "x") | k /= "even"] <> [("odd", Text "x") | k /= "odd"]
   ["frames", _, "position-anchor"] -> [("path", Text "guide"), ("point", Text "start")]
   ["paths", _, "anchors", _] -> [("at", List [Integer 1, Integer 1])]
   ["plate", "[]"] ->
