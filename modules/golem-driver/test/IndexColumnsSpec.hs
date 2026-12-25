@@ -60,8 +60,8 @@ indexColumnsTests =
                 Right (_, pl) -> nub [(poNumber p, csFirstLine (poColumnSet p)) | p <- plPages pl, csColumns (poColumnSet p) == 2] @?= [(1, Sp (2 * 15 * 65536))]
                 Left errs -> assertFailure (show errs)
           | free <- [False, True],
-            source <- ["@style quote\n本文" <> threeMarks <> "。\n\n@index\n", "本文" <> threeMarks <> "。\n\n@blank-line 1\n\n@index\n"],
-            let st = (if free then replaceIn "[page.grid]" "[page.grid]\nalignment = \"free\"" else id) horizontalStyle <> "\n[index]\ncolumns = 2\n\n[paragraph-styles.quote]\nspace-after = 1\n"
+            let st = (if free then replaceIn "[page.grid]" "[page.grid]\nalignment = \"free\"" else id) horizontalStyle <> "\n[index]\ncolumns = 2\n\n[paragraph-styles.quote]\nspace-after = 1\n",
+            source <- ["@style quote\n本文" <> threeMarks <> "。\n\n@index\n", "本文" <> threeMarks <> "。\n\n@blank-line 1\n\n@index\n"]
           ],
       testCase "root ADR 0819 I1: a heading right before @index leaves no line" $ do
         result <- layoutMiniWith miniManifest (withBodyFont (horizontalStyle <> "\n[headings.2]\nlines = 2\n\n[index]\ncolumns = 2\n")) ("本文" <> threeMarks <> "。\n\n## 索引\n\n@index\n") fakeFontFiles
