@@ -40,6 +40,8 @@ image :: (FilePath, BS.ByteString)
 image = ("images/tall.svg", TE.encodeUtf8 "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"300\"><rect width=\"100\" height=\"300\" fill=\"none\"/></svg>")
 
 -- | FigureSpec.hs's pageStyle "horizontal" "left" 12 capacity 1 20 20, with the caption in the font.
+-- The caption is at the start of its lines, broken by breakParagraph as Pagination.lean's captionCompared
+-- is; the default centres it, and breaks it without the stretch of its glue (root ADR 0645).
 style :: Int -> BS.ByteString
 style capacity =
   figStyle
@@ -52,7 +54,7 @@ style capacity =
             ]
         )
     )
-    <> "\n[fonts.body]\nlatin = \"fonts/latin.otf\"\n\n[fonts.caption]\nlatin = \"fonts/latin.otf\"\n\n[paragraph-styles.caption]\nfont = \"caption\"\n"
+    <> "caption-align = \"start\"\n\n[fonts.body]\nlatin = \"fonts/latin.otf\"\n\n[fonts.caption]\nlatin = \"fonts/latin.otf\"\n\n[paragraph-styles.caption]\nfont = \"caption\"\n"
 
 -- | The figure and the caption of k Ms; its number makes it "F1　" and the Ms.
 source :: Int -> T.Text
