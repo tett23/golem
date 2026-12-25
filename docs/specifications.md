@@ -1273,6 +1273,11 @@ CI は、変更が確認済みの文書だけであればビルドとテスト�
 `scripts-linux` は Node の準備とスクリプトのテストを省き、`editors` はジョブを省く。
 `ci` は `changes` が成功してビルド不要と判定した場合に限り、ビルドとテストのジョブの省略を受け入れる。
 
+`scripts/`、`.github/`、`tools/` の下のファイルと `mise.toml` のどれも変えないプルリクエストでは、`scripts-macos` を省く（[root ADR 0817](adr/0817-run-the-macos-script-tests-only-for-script-changes.md)）。
+`changes` が、ベース側の `scripts/ci/needs-script-tests.sh` で判定し、出力 `scripts` に `true` か `false` を書く。
+プルリクエスト以外のイベント、ベース側に判定器が無いとき、差分が空か取得できないときは `true` である。
+`ci` は、`changes` が成功して `scripts` が `false` のときも、`scripts-macos` の省略だけを受け入れる。
+
 CI の `build` ジョブを実行するときは、`scripts/ci/test-suites.sh` が挙げるすべてのテストスイートを走らせる（[ADR 0291](adr/0291-run-the-tests-of-every-package-on-every-change.md)）。
 2026-11-10 の CI の実行の時間は、`build` のランナーのうち最も遅いもので決まり、そのランナーは多くの実行で `outputs`（今は `build-outputs` の脚）か `env` だった。
 このとき、テストのスイートを省いて縮むのは、`tests-rest` が最後に終わったときの二番めのランナーとの差だけで、`main` への push の 15 回では 1 回、プルリクエストの 14 回では 7 回（差の中央値は 21 秒）だった（[記録](ci-timings/2026-11-10-the-build-runners-that-finish-last.md)）。
