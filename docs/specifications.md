@@ -9601,6 +9601,47 @@ GHC の RTS 統計が有効なときは `rts` に `allocatedBytes`、`gcs`、`ma
 ビルド結果と diagnostic を確定した後に同じ親ディレクトリの一時ファイルへ書き、既存の宛先を置換しない操作で公開する。
 計測や書き出しに失敗したときは、標準エラー出力に理由を一行書き、元の終了コードが 0 のときだけ 1 に変える。
 
+#### 段の内訳
+
+`--timings FILE` に `--timings-detail` を添えると、評価と組版の段の内訳と CPU 時間も `FILE` に書く（[root ADR 0801](adr/0801-record-build-stages-in-detail.md)）。
+成果物、diagnostic、終了コードは、このオプションの有無で変わらない。
+`--timings` のない `--timings-detail` と、二度以上の `--timings-detail` は、ビルド前に終了コード 2 で拒む。
+
+`schema` は `"golem.build.timings.v2"` になり、どの区間も `selfNs` の後に `cpuNs` と `selfCpuNs` を持つ。
+`cpuNs` は、区間の間にプロセス全体が使った CPU 時間で、並列のワーカーと GC の分を含む。
+`selfCpuNs` は、`cpuNs` から直下の子の `cpuNs` の和を引いた値である。
+CPU 時間が逆行したときと、子の和が親を超えたときは、計測の失敗とする。
+
+上の区間に、次の区間が加わる。
+
+| 区間 | 親 | 測る処理 |
+| --- | --- | --- |
+| `evaluate.load` | `evaluate` | 原稿と設定の読み込みと、構文解析 |
+| `evaluate.extensions` | `evaluate` | Emet の関数の読み込みと、プラグインの読み込み |
+| `evaluate.assets` | `evaluate` | 画像や表などの素材と、文献の読み込み |
+| `evaluate.static` | `evaluate` | S0 の前に行う静的な検査 |
+| `evaluate.s0` | `evaluate` | 全ファイルの S0 |
+| `evaluate.s1` | `evaluate` | 本のフィルタと S1 |
+| `layout.round` | `pdf.layout` | S2 の一周。周ごとに一つ |
+| `layout.compose` | `layout.round` | 単位の組み立て（文字の組み立てと行分割） |
+| `layout.flow` | `layout.round` | 組み立てた単位を本文の流れに並べる処理 |
+| `layout.paginate` | `layout.round` | ページ割り付け |
+| `pdf.draw` | `pdf.prepare` | 割り付けたページの描画 |
+| `pdf.serialize` | `pdf.write` | PDF のバイト列の作成 |
+| `pdf.sourceMap` | `pdf.write` | `layout-map.json` の作成と書きだし。`--source-map` を付けたときだけ |
+| `measure.walk` | 対象の区間と同じ | 直前の兄弟の区間の結果を、もう一度最後までたどる処理 |
+
+行わなかった段の区間は書かない。
+版面が `alignment = "free"` の本で図版に本文を回り込ませると、流れに並べながらページに割り付けるので、その割り付けは `layout.flow` に入る。
+[名前付き PDF](#名前付き-pdf) は `pdf.write` の区間を持たないので、`pdf.serialize` と `pdf.sourceMap` もない。
+どの区間にも入らない処理は、親の `selfNs` と `selfCpuNs` に残る。
+
+`pdf.serialize` と `pdf.sourceMap` を除く段は、結果を最後まで評価してから終わり、その直後に `measure.walk` を置く。
+段の値から `measure.walk` の値を引くと、結果をたどる費用を除いた時間を見積もれる。
+関数など、最後まで評価しない値は、実装のコメントに理由とともに書く。
+この評価のため、`--timings-detail` を付けたビルドは、付けないビルドより遅い。
+`--timings` だけのビルドは、計測のための評価をせず、CPU 時間も読まない。
+
 ### ゲラ
 
 `golem build --galley` は、本組とは別の割り付けで組んだゲラの PDF と、その対応表の `layout-map.json` を `build/galley` に書く（[root ADR 0662](adr/0662-galley-output.md)）。
@@ -15491,7 +15532,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | コマンド | 内容 |
 |---|---|
 | `golem new <dir> [--language ja\|en] [--no-fonts] [--screen]` | プロジェクトを作る。マニフェストの `id` はここで一度だけ生成する。`<dir>` は、ないパスか、プロジェクトのないディレクトリである（空でなくてよい。[ADR 0273](adr/0273-golem-new-in-a-directory-without-a-project.md)）。「[golem new](#golem-new)」の節を参照 |
-| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin [--no-output]] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE] [--force-print CODE]...` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--snapshot-stdin` は、まだ保存していない原稿と設定を標準入力から読んで PDF を試し組みし、`--no-output` を足すと成果物を書かずに diagnostics だけを返す（[root ADR 0776](adr/0776-try-a-snapshot-without-writing-output.md)）。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)）。`--force-print CODE` は、紙面に影響しない三つのエラーのうち名指ししたものを通し、PDF を `build/pdf-forced` に書く（[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)、[root ADR 0798](adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)） |
+| `golem build [--target ...] [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json] [--source-map] [--snapshot-stdin [--no-output]] [--galley [--show-redlines [--galley-redlines FILE]]] [--timings FILE [--timings-detail]] [--force-print CODE]...` | ビルドする。`--target` の値は `html`、`epub`、`text`、`markdown`、`pdf`、`pdf-screen`、`pdf:<名前>` で、何度でも書ける。`--target` を省くと `pdf-screen` を除く四つのターゲットをすべて生成し、マニフェストに `[targets.markdown]` があれば Markdown も生成する（[root ADR 0606](adr/0606-markdown-output-target.md)）（[golem-cli ADR 0002](golem-cli/adr/0002-build-all-targets-by-default.md)、[root ADR 0431](adr/0431-plain-pdf-1-7-target.md)）。プロファイルの既定は dev。`--snapshot-stdin` は、まだ保存していない原稿と設定を標準入力から読んで PDF を試し組みし、`--no-output` を足すと成果物を書かずに diagnostics だけを返す（[root ADR 0776](adr/0776-try-a-snapshot-without-writing-output.md)）。`--galley` はゲラだけを `build/galley` に書く（[ゲラ](#ゲラ)、[root ADR 0662](adr/0662-galley-output.md)）。`--timings FILE` はビルドの処理時間と GC 統計をプロジェクト外の新規 JSON ファイルに書く（[ビルドの計測](#ビルドの計測)、[root ADR 0683](adr/0683-build-profiler.md)）。`--force-print CODE` は、紙面に影響しない三つのエラーのうち名指ししたものを通し、PDF を `build/pdf-forced` に書く（[紙面に影響しないエラーを通すビルド](#紙面に影響しないエラーを通すビルド)、[root ADR 0798](adr/0798-write-pdfs-stopped-only-by-golems-own-checks.md)） |
 | `golem build --list-targets [--format human\|json]` | ビルドせずに、`--target` に書ける固定の名前の一覧を標準出力に書く（[root ADR 0774](adr/0774-list-build-targets-as-json.md)）。「[ターゲットの一覧](#ターゲットの一覧)」の節を参照 |
 | `golem check [--profile dev\|prod] [--marks japanese\|western\|none] [--no-notices] [-v\|--verbose] [--format human\|json]` | 出力を作らず、構文、評価、文書構造（S1）までを検査する。四つのターゲットが使う `style.toml` のファイルの存在も検査する（[golem-project ADR 0004](golem-project/adr/0004-font-file-check-per-target.md)）。「[golem check](#golem-check)」の節を参照 |
 | `golem preflight [--target pdf:<名前>] [--rules <ファイル>] [--marks japanese\|western\|none] [--format human\|json] [--force-print CODE]...` | PDF を prod で組み、ファイルに書かずに、入稿の前の検査（プリフライト）を行う（[golem-cli ADR 0006](golem-cli/adr/0006-preflight.md)）。「[golem preflight](#golem-preflight)」の節を参照 |
