@@ -50,10 +50,11 @@ module Golem.Tikz
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (foldM)
-import Data.Char (isAlpha, isSpace)
+import Control.Monad (foldM, unless)
+import Data.Char (isAlpha, isAsciiLower, isAsciiUpper, isSpace)
 import Data.Either (fromRight)
 import Data.Foldable (traverse_)
+import Data.List (mapAccumL, nubBy, partition, (\\))
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
@@ -67,6 +68,7 @@ import Golem.Tikz.Color (resolveColor)
 import Golem.Tikz.Expr hiding (cosD, sinD)
 import Golem.Tikz.Geometry
 import Golem.Tikz.IR
+import Golem.Tikz.Label
 import Golem.Tikz.Math (atan2D, piD, sqrtD)
 import Golem.Tikz.Plot (axisSource)
 import Golem.Tikz.Text
@@ -83,8 +85,8 @@ data NodeBox = NodeBox
 data TikzEnv = TikzEnv
   { -- | a swatch of Golem by its name
     teColor :: Text -> Maybe CmykColor,
-    -- | the content of a node set in Golem's fonts, @$...$@ as math
-    teNode :: Text -> NodeBox,
+    -- | the content of a node set in Golem's fonts
+    teNode :: [LabelPart] -> NodeBox,
     -- | the size of the type, in points, for em
     teFontSize :: !Double,
     -- | project-wide styles from style.toml [tikz.styles]
@@ -108,8 +110,8 @@ data Drawn
   = DPath !Paint ![Seg]
   | -- | A straight double line: rail and gap colours and widths, and its endpoints.
     DDoubleLine !Color !Color !Double !Double !P !P
-  | -- | a node's content: the matrix from its box, its size, its role, and its raw text
-    DText !M !NodeBox !Text !Text
+  | -- | a node's content: the matrix from its box, its size, its role, and its parts
+    DText !M !NodeBox !Text ![LabelPart]
   | DClip ![Seg] ![Drawn]
 
 -- ------------------------------------------------------------------ options
@@ -516,7 +518,7 @@ applyKV env o (k, mv) = case k of
     Nothing -> Left ("TikZ の rotate around は {角:(x,y)} と書きます: " <> v)
   "x" -> (\p -> o {oX = Just p}) <$> unitVec True (unbrace v)
   "y" -> (\p -> o {oY = Just p}) <$> unitVec False (unbrace v)
-  "transform shape" -> pure o
+  "transform shape" -> unread "枠と字の変形は、ノードの rotate と scale に書く"
   -- nodes
   "anchor" -> pure o {oAnchor = Just v, oPlace = Nothing}
   "pos" -> (\x -> o {oPos = Just x}) <$> num v
@@ -540,8 +542,10 @@ applyKV env o (k, mv) = case k of
   "minimum width" -> (\x -> o {oMinW = x}) <$> dim v
   "minimum height" -> (\x -> o {oMinH = x}) <$> dim v
   "font" -> fontKey v
-  "align" -> pure o {oAlign = v}
-  "text width" -> pure o
+  "align"
+    | v `elem` ["left", "center", "right", "flush left", "flush center", "flush right"] -> pure o {oAlign = v}
+    | otherwise -> Left ("G08812: TikZ の align は left、center、right のどれかで書きます: " <> v)
+  "text width" -> unread "字は折り返さないので、\\\\ で行を分ける"
   "text centered" -> pure o {oAlign = "center"}
   "label" -> pure o {oLabels = oLabels o <> [unbrace v]}
   "pin" -> pure o {oPins = oPins o <> [unbrace v]}
@@ -555,7 +559,6 @@ applyKV env o (k, mv) = case k of
   "name" -> pure o
   "regular polygon sides" -> (\n -> o {oShape = ShPolygon (round n)}) <$> num v
   "baseline" -> pure o
-  "every node/.style" -> pure o
   -- matrices
   "matrix of nodes" -> pure o {oMatrixOf = Just False}
   "matrix of math nodes" -> pure o {oMatrixOf = Just True}
@@ -572,6 +575,7 @@ applyKV env o (k, mv) = case k of
   where
     v = fromMaybe "" mv
     hasV = isJust mv
+    unread fix = Left ("G08812: TikZ の " <> k <> " は使えません。" <> fix)
     initialOf x = fromMaybe (180, "start", 3 * 0.43 * teFontSize env) (oInitial x)
     whereAngles = [("left", 180), ("right", 0), ("above", 90), ("below", 270)]
     color = colorOf env
@@ -593,17 +597,10 @@ applyKV env o (k, mv) = case k of
       "coordinate" -> pure o {oShape = ShCoordinate}
       "regular polygon" -> pure o {oShape = case oShape o of ShPolygon n -> ShPolygon n; _ -> ShPolygon 5}
       _ -> Left ("TikZ のノードの形を知りません: " <> s)
-    fontKey t =
-      let ws = filter (not . T.null) (T.splitOn "\\" (T.filter (`notElem` ("{}" :: String)) t))
-          fontSize :: Text -> Maybe Double
-          fontSize w = lookup (T.strip w) [("tiny", 0.5), ("scriptsize", 0.7), ("footnotesize", 0.8), ("small", 0.9), ("normalsize", 1), ("large", 1.2), ("Large", 1.44), ("LARGE", 1.728), ("huge", 2.074), ("Huge", 2.488)]
-          known w = isJust (fontSize w) || T.strip w `elem` ["everymath", "the", "scriptstyle"]
-       in if T.null (T.strip t)
-            then pure o {oFontScale = 1}
-            else
-              if all known ws
-                then pure o {oFontScale = foldl (\_ s -> s) 1 (mapMaybe fontSize ws)}
-                else Left ("TikZ の font を知りません（字の大きさの命令だけを読みます）: " <> t)
+    fontKey t = case T.splitOn "\\" (T.filter (not . isSpace) (unbrace t)) of
+      [""] -> pure o {oFontScale = 1}
+      "" : names | Just sizes <- traverse (`lookup` labelSizes) names -> pure o {oFontScale = foldl' (\_ s -> s) 1 sizes}
+      _ -> Left ("G08812: TikZ の font には、\\small のような字の大きさの命令だけを書きます: " <> t)
     placeKey dir = case mv of
       Nothing -> pure o {oPlace = Just (dir, Nothing, Nothing), oAnchor = Nothing}
       Just val -> case T.breakOn "of " val of
@@ -674,7 +671,11 @@ data St = St
   { stNodes :: !(Map Text NodeGeom),
     stDrawn :: ![Drawn],
     stCtx :: !Ctx,
-    stBBox :: !(Maybe [P])
+    stBBox :: !(Maybe [P]),
+    -- | the labels of the statement that have commands that are not read, the last first: what is written, and the commands
+    stUnread :: ![(Text, [Text])],
+    -- | the labels of styles with such commands that already have their errors
+    stStyleLabels :: ![Text]
   }
 
 -- | A picture that stands as a figure: its box has a margin, and its baseline is not read.
@@ -695,7 +696,7 @@ compileAs inline env mOpts bodyLines =
         [] -> maybe (SrcSpan (FileId 0) 0 0) locSpan mOpts
       envStyles = Map.map (`StyleDef` Nothing) (teStyles env)
       ctx0 = Ctx idM (cm, 0) (0, cm) [] (Map.union envStyles builtinStyles)
-      st0 = St Map.empty [] ctx0 Nothing
+      st0 = St Map.empty [] ctx0 Nothing [] []
       bodyTrimmed = T.strip src1
       -- the line of the source that the last n characters of the body start on
       placeOf n = lineAt (T.length (T.stripEnd src1) - n) kept
@@ -781,25 +782,6 @@ toDiag sp raw = case T.breakOn ": " raw of
         TikzDiagnostic c sp (T.drop 2 rest) []
   _ -> TikzDiagnostic "G08810" sp raw []
 
-parseLabelParts :: Bool -> Text -> [LabelPart]
-parseLabelParts True t =
-  let stripped = T.strip t
-   in [Formula stripped | not (T.null stripped)]
-parseLabelParts False t = go False "" t
-  where
-    go inMath acc remTxt = case T.uncons remTxt of
-      Nothing -> emit inMath acc
-      Just ('\\', rest)
-        | Just ('$', rest') <- T.uncons rest,
-          not inMath ->
-            go False (T.snoc acc '$') rest'
-      Just ('$', rest) ->
-        emit inMath acc <> go (not inMath) "" rest
-      Just (c, rest) -> go inMath (T.snoc acc c) rest
-    emit _ "" = []
-    emit True s = [Formula s]
-    emit False s = [Literal s]
-
 -- | The lines without their comments, each with its span: a comment takes the end of its line and the indent of the next one with it.
 stripComments :: [(SrcSpan, Text)] -> [(SrcSpan, Text)]
 stripComments = \case
@@ -865,8 +847,8 @@ toFigureItems out clipSegs = \case
         halfGap = gap / 2
         outside = halfGap + width
      in [band gapColor (-halfGap) halfGap, band ink (-outside) (-halfGap), band ink halfGap outside]
-  DText (M _ _ _ _ e f) _ role txt ->
-    [LabelItem (TikzLabel (out (e, f)) role (parseLabelParts (role == "math") txt))]
+  DText (M _ _ _ _ e f) _ role parts ->
+    [LabelItem (TikzLabel (out (e, f)) role parts)]
   DClip segs inner ->
     let clipSegs' = clipSegs <> map convSeg segs
      in concatMap (toFigureItems out clipSegs') inner
@@ -905,9 +887,9 @@ runRecover env place st t0 = case T.stripStart t0 of
               Left why ->
                 let (errs', st') = runRecover env place st r3
                  in (toDiag sp why : errs', st')
-              -- what is written once is one error: that of the first pass that has one
               Right binds ->
-                let (e1, st1) = foldl' (\(es, s) b -> let (e, s') = runRecover env (const sp) s (substAll b body) in (if null es then e else es, s')) ([], st) binds
+                let (st1, passes) = mapAccumL (\s b -> let (e, s') = runRecover env (const sp) s (substAll b body) in (s', passErrors sp (map T.strip (T.splitOn "/" vars)) body s b e)) st binds
+                    e1 = onceEach sp passes
                     (e2, st2) = runRecover env place st1 r3
                  in (e1 <> e2, st2)
     | Just rest <- T.stripPrefix "\\begin{scope}" t ->
@@ -924,7 +906,7 @@ runRecover env place st t0 = case T.stripStart t0 of
     | Just rest <- T.stripPrefix "\\begin{axis}" t ->
         let (o, r1) = bracket (T.stripStart rest)
             (body, r2) = environment "axis" r1
-         in case axisSource (teFontSize env) (\txt -> let nb = teNode env txt in (nbWidth nb, nbHeight nb + nbDepth nb)) o body of
+         in case axisSource (teFontSize env) (\txt -> let nb = nodeText env (ltParts (readLabel txt)) in (nbWidth nb, nbHeight nb + nbDepth nb)) o body of
               Left why ->
                 let (e2, st2) = runRecover env place st r2
                  in (toDiag sp why : e2, st2)
@@ -966,22 +948,42 @@ runRecover env place st t0 = case T.stripStart t0 of
          in (TikzDiagnostic "G08811" sp (name <> " は使えません") [] : e2, st2)
     | otherwise ->
         let (s, rest) = statement t
+            failed why =
+              let (e2, st2) = runRecover env place st rest
+               in (toDiag sp why : map (unreadCommand sp) (concatMap (ltUnread . readLabel) (writtenLabels (T.strip s))) <> e2, st2)
          in if isClip (T.strip s)
               then case clipCommand env st (T.strip s) of
-                Left why ->
-                  let (e2, st2) = runRecover env place st rest
-                   in (toDiag sp why : e2, st2)
-                Right (st1, segs) ->
-                  let (e2, st2) = runRecover env place st1 {stDrawn = []} rest
-                   in (e2, st2 {stDrawn = DClip segs (reverse (stDrawn st2)) : stDrawn st1})
+                Left why -> failed why
+                Right (st0, segs) ->
+                  let (e1, st1) = unreadLabels sp s st0
+                      (e2, st2) = runRecover env place st1 {stDrawn = []} rest
+                   in (e1 <> e2, st2 {stDrawn = DClip segs (reverse (stDrawn st2)) : stDrawn st1})
               else case command env st (T.strip s) of
-                Left why ->
-                  let (e2, st2) = runRecover env place st rest
-                   in (toDiag sp why : e2, st2)
-                Right st' -> runRecover env place st' rest
+                Left why -> failed why
+                Right st0 ->
+                  let (e1, st1) = unreadLabels sp s st0
+                      (e2, st2) = runRecover env place st1 rest
+                   in (e1 <> e2, st2)
     where
       sp = place (T.length t)
   where
+    -- the errors of a pass of a loop, those of the commands in the values of its variables apart: the ones that the pass without these commands does not have
+    passErrors sp names body s b e
+      | null e || null inValues = (e, [])
+      | otherwise = (own, [c | c <- inValues, tdMessage (unreadCommand sp c) `elem` map tdMessage (e \\ own)])
+      where
+        inValues = concat [fst (labelCommands v) | (n, v) <- b, n `elem` names]
+        (own, _) = runRecover env (const sp) s (substAll [(n, snd (labelCommands v)) | (n, v) <- b] body)
+    -- what is written once is one error: those of the first pass that has some, and the commands that only later ones have
+    onceEach sp passes = foldl' more [] (map fst passes) <> map (unreadCommand sp) (concatMap snd passes)
+      where
+        more [] es = es
+        more got es = got <> [d | d <- es \\ got, tdCode d == "G08811"]
+    -- the errors of the labels of a statement; a label of a style has them once, however many nodes have the style
+    unreadLabels sp s drawn =
+      let (own, styled) = partition ((`T.isInfixOf` s) . fst) (reverse (stUnread drawn))
+          new = nubBy (\a b -> fst a == fst b) [l | l <- styled, fst l `notElem` stStyleLabels drawn]
+       in (map (unreadCommand sp) (concatMap snd (own <> new)), drawn {stUnread = [], stStyleLabels = map fst new <> stStyleLabels drawn})
     isDef k = any (`T.isSuffixOf` k) ["/.style", "/.append style", "/.default"]
     dropSemicolon x = let y = T.stripStart x in fromMaybe y (T.stripPrefix ";" y)
     prefixAny ps x = case [(p, rest) | p <- ps, Just rest <- [T.stripPrefix p x]] of
@@ -1002,6 +1004,35 @@ runRecover env place st t0 = case T.stripStart t0 of
         Just ('{', _) -> braced (T.stripStart r2)
         _ -> let (s, after) = statement (T.stripStart r2) in pure (s <> ";", after)
       pure (T.strip vars, fopts, list, body, r3)
+
+-- | The error of a command that a label does not have.
+unreadCommand :: SrcSpan -> Text -> TikzDiagnostic
+unreadCommand sp name = TikzDiagnostic "G08811" sp ("TikZ のノードの字で使えない命令です: " <> name <> fix) []
+  where
+    fix
+      | name `elem` ["\\textcolor", "\\color"] = "。ノードを分けて色を付ける"
+      | otherwise = ""
+
+-- | The labels that a statement writes, for one that is not drawn because of another error.
+writtenLabels :: Text -> [Text]
+writtenLabels s0 = case T.stripPrefix "\\matrix" s0 of
+  Just rest | Right (spec, _) <- nodeSpec rest -> if ("matrix of math nodes", Nothing) `elem` nsOpts spec then [] else concatMap (map (snd . cellParts . T.strip)) (matrixCells (nsText spec))
+  _ -> go (T.dropWhile (== '\\') s0)
+  where
+    go t = case T.uncons t of
+      Nothing -> []
+      Just (c, rest)
+        | isAlpha c,
+          (word, after) <- T.span isAlpha t ->
+            if word == "node" then either (const (go after)) (\(spec, more) -> nsText spec : mapMaybe labelOf (nsOpts spec) <> go more) (nodeSpec after) else go after
+        | c == '[' -> go (snd (bracket t))
+        | c == '(' -> go (either (const rest) snd (coordText t))
+        | c == '{' -> go (either (const rest) snd (braced t))
+        | otherwise -> go rest
+    labelOf (k, v)
+      | k `elem` ["label", "pin"] = labelWords <$> v
+      | otherwise = Nothing
+    labelWords v = let rest = snd (bracket (unbrace v)) in unbrace (maybe rest snd (topBreak ':' rest))
 
 -- | The options of \\foreach: count, evaluate and remember.
 data ForeachOpt
@@ -1043,7 +1074,7 @@ foreachBindings names fopts values = sequence (snd (mapAccumLE step [] (zip [0 :
       [] -> (acc, [])
       x : more -> let (acc', y) = f acc x; (acc'', ys) = mapAccumLE f acc' more in (acc'', y : ys)
     step prev (i, v) =
-      let base = zip names (map T.strip (T.splitOn "/" v))
+      let base = zip names (map unbrace (if length names > 1 then braceSplit '/' v else [v]))
           counts = [(c, T.pack (show (from + i))) | FCount c from <- fopts]
           remembered = [(t, fromMaybe ini (lookup src prev)) | FRemember src t ini <- fopts]
           evaluated = foldM (\bs (src, t, ex) -> (\x -> bs <> [(t, showNum x)]) <$> evalNumber Map.empty (substAll bs (if src == t && ex == src then src else ex))) (base <> counts <> remembered) [(src, t, ex) | FEvaluate src t ex <- fopts]
@@ -1105,18 +1136,16 @@ expandList t =
 substAll :: [(Text, Text)] -> Text -> Text
 substAll vs t = foldl' (\acc (n, v) -> subst n v acc) t vs
 
--- | Each @\\name@ not followed by a letter replaced by the value.
+-- | Each command @name@ replaced by the value; the second backslash of a line break starts none.
 subst :: Text -> Text -> Text -> Text
 subst name value = go
   where
-    go t = case T.breakOn name t of
+    go t = case T.breakOn "\\" t of
       (a, b)
         | T.null b -> a
-        | otherwise ->
-            let after = T.drop (T.length name) b
-             in case T.uncons after of
-                  Just (c, _) | isAlpha c -> a <> name <> go after
-                  _ -> a <> value <> go after
+        | Just after <- T.stripPrefix name b, not (startsLetter after) -> a <> value <> go after
+        | otherwise -> a <> T.take 2 b <> go (T.drop 2 b)
+    startsLetter = maybe False (\(c, _) -> isAsciiLower c || isAsciiUpper c) . T.uncons
 
 command :: TikzEnv -> St -> Text -> Either Text St
 command env st t
@@ -1388,7 +1417,7 @@ buildPath env st0 opts src = do
     go st ps t0 = case T.stripStart t0 of
       t
         | T.null t -> pure (st, ps)
-        | Just ('[', _) <- T.uncons t -> let (_, rest) = bracket t in go st ps rest
+        | Just ('[', _) <- T.uncons t -> Left ("G08812: TikZ のパスの途中の [" <> fst (bracket t) <> "] は使えません。命令の直後の [...] に書く")
         | Just rest <- T.stripPrefix "++" t -> do
             (c, rest') <- coordText (T.stripStart rest)
             d <- vecOf env frame c
@@ -1740,8 +1769,11 @@ placeNode env st frame base spec cur piece = do
   o <- foldM (applyKV env) base kvs
   atP <- traverse (fmap fst . coordAt env st frame) (nsAt spec)
   let fs = teFontSize env
-      nb = scaleBox (oFontScale o) (nodeText env o (nsText spec))
-      shapeOf = if nsCoordinate spec then ShCoordinate else oShape o
+      isMath = oMatrixOf o == Just True
+      label = if nsCoordinate spec then LabelText [] [] else if isMath then formulaLabel (nsText spec) else readLabel (nsText spec)
+      nb = scaleBox (oFontScale o) (nodeText env (ltParts label))
+  unless (isBlankLabel (ltParts label)) (traverse_ (labelTransform "字のあるノード" ["shift", "xshift", "yshift", "rotate", "scale"] . fst) kvs)
+  let shapeOf = if nsCoordinate spec then ShCoordinate else oShape o
       geom0 = nodeGeometry fs o shapeOf nb
       onPiece = case (piece, oPos o, nsMid spec) of
         (Just pc, Just t, _) -> Just (pc, t)
@@ -1784,8 +1816,8 @@ placeNode env st frame base spec cur piece = do
   let off = if oSloped o then off0 else let (ax, ay) = off0 in (ax * cosD rot - ay * sinD rot, ax * sinD rot + ay * cosD rot)
       c = add (sub p off) (oNodeShift o)
       g = moveGeom c geom0
-      named = maybe id (`Map.insert` g) (nsName spec)
-      st1 = st {stNodes = named (stNodes st)}
+      named = maybe id (`Map.insert` g) (nodeName kvs spec)
+      st1 = noteUnread (nsText spec) label st {stNodes = named (stNodes st)}
       strokeC = case oDraw o of
         CNone -> Nothing
         CCur -> Just (oColor o)
@@ -1812,8 +1844,8 @@ placeNode env st frame base spec cur piece = do
              ]
       textBL = (fst c - nbWidth nb / 2, ngBase g)
       textM = mulM rotM (translateM textBL)
-      text = [DText textM nb (if oMatrixOf o == Just True then "math" else "node") (nsText spec) | not (nsCoordinate spec), not (T.null (T.strip (nsText spec)))]
-  (stL, labels) <- foldM (label "every label" (oLabelDist o) o g) (st1, []) (oLabels o)
+      text = [DText textM nb (if isMath then "math" else "node") (ltParts label) | not (isBlankLabel (ltParts label))]
+  (stL, labels) <- foldM (besides "every label" (oLabelDist o) o g) (st1, []) (oLabels o)
   (st2, pins) <- foldM (pin o g) (stL, []) (oPins o)
   (st3, initial) <- case oInitial o of
     Nothing -> pure (st2, [])
@@ -1828,7 +1860,7 @@ placeNode env st frame base spec cur piece = do
   pure (st3, shape <> text <> labels <> pins <> initial)
   where
     dimOf x = (\(v, u) -> if u then v else v * cm) <$> evalExpr Map.empty (unbrace x)
-    label style far o g (s, acc) spec0 = do
+    besides style far o g (s, acc) spec0 = do
       (angle, lo, txt) <- labelSpec spec0
       let at = add (borderAngle g angle) (scaleP far (dirOf angle))
           lspec = NodeSpec ([(style, Nothing), ("anchor", Just (compassAnchor (angle + 180)))] <> lo) Nothing Nothing txt False False
@@ -1841,7 +1873,7 @@ placeNode env st frame base spec cur piece = do
       eo <- foldM (applyKV env) (opts0 env) kvs
       let from = borderAngle g angle
       line <- paintPath env eo [SMove from, SLine (add from (scaleP (oPinDist o) (dirOf angle)))]
-      label "every pin" (oPinDist o) o g (s, acc <> line) spec0
+      besides "every pin" (oPinDist o) o g (s, acc <> line) spec0
     labelSpec spec0 = do
       let (lo, rest) = bracket (T.strip spec0)
           (posT, txt) = case topBreak ':' rest of
@@ -1887,28 +1919,27 @@ placeNode env st frame base spec cur piece = do
       "below right" -> (1, -1)
       _ -> (0, 0)
 
--- | The text of a node: lines split at @\\\\@, aligned.
-nodeText :: TikzEnv -> Opts -> Text -> NodeBox
-nodeText env _ t =
-  case map T.strip (splitLines t) of
-    [] -> NodeBox 0 0 0
-    [one] -> teNode env one
-    b0 : bs ->
-      let boxes = map (teNode env) (b0 : bs)
-          skip = 1.2 * teFontSize env
-          w = maximum (map nbWidth boxes)
-          h0 = case boxes of (b : _) -> nbHeight b; [] -> 0
-          dLast = foldl (\_ b -> nbDepth b) 0 boxes
-       in NodeBox w h0 (dLast + fromIntegral (length boxes - 1) * skip)
-  where
-    splitLines x = go' "" (T.unpack x) (0 :: Int)
-      where
-        go' acc s depth = case s of
-          [] -> [T.pack (reverse acc)]
-          '\\' : '\\' : more | depth == 0 -> T.pack (reverse acc) : go' "" more depth
-          '{' : more -> go' ('{' : acc) more (depth + 1)
-          '}' : more -> go' ('}' : acc) more (depth - 1)
-          c : more -> go' (c : acc) more depth
+-- | The error of a transformation that is not among those that a node takes.
+labelTransform :: Text -> [Text] -> Text -> Either Text ()
+labelTransform what taken k
+  | isTransformKey k && k `notElem` taken = Left ("G08812: " <> what <> "に " <> k <> " は使えません。" <> T.intercalate "、" taken <> " のどれかで書く")
+  | otherwise = pure ()
+
+-- | The name of a node: in parentheses, or its last @name=@.
+nodeName :: [KV] -> NodeSpec -> Maybe Text
+nodeName kvs spec = nsName spec <|> listToMaybe [unbrace n | ("name", Just n) <- reverse kvs]
+
+-- | The label of a node with the commands that are not read, kept for the errors of its statement.
+noteUnread :: Text -> LabelText -> St -> St
+noteUnread written label st
+  | null (ltUnread label) = st
+  | otherwise = st {stUnread = (written, ltUnread label) : stUnread st}
+
+-- | The box of the text of a node.
+nodeText :: TikzEnv -> [LabelPart] -> NodeBox
+nodeText env parts = case trimLabel parts of
+  [] -> NodeBox 0 0 0
+  shown -> teNode env shown
 
 scaleBox :: Double -> NodeBox -> NodeBox
 scaleBox s nb
@@ -1975,11 +2006,11 @@ matrixCmd env st rest0 = do
   let ctx = stCtx st
   (kvs, styles) <- expandKVs (cStyles ctx) (cKVs ctx <> [("every matrix", Nothing)] <> nsOpts spec0)
   o <- foldM (applyKV env) (opts0 env) kvs
+  traverse_ (labelTransform "\\matrix " ["shift", "xshift", "yshift"] . fst) kvs
   isMath <- maybe (Left "TikZ の \\matrix は matrix of nodes か matrix of math nodes で書きます") pure (oMatrixOf o)
   let frame = frameOf st (opts0 env)
-      name = fromMaybe "matrix" (nsName spec0)
-      body = T.replace "\\&" "&" (nsText spec0)
-      rows = filter (not . all (T.null . T.strip)) (map (topSplit '&') (splitRows body))
+      name = fromMaybe "matrix" (nodeName kvs spec0)
+      rows = matrixCells (nsText spec0)
       fs = teFontSize env
       cellBase = nodeBase env o
   cells <-
@@ -1993,16 +2024,13 @@ matrixCmd env st rest0 = do
                   else do
                     (ckvs, _) <- expandKVs styles ([("every node", Nothing)] <> oNodes o <> parseKVs cellOpts)
                     co <- foldM (applyKV env) cellBase ckvs
-                    let txt
-                          | T.null (T.strip content) = ""
-                          | isMath = "$" <> T.strip content <> "$"
-                          | otherwise = T.strip content
-                        nb = scaleBox (oFontScale co) (nodeText env co txt)
+                    let text = if isMath then formulaLabel content else readLabel (T.strip content)
+                        nb = scaleBox (oFontScale co) (nodeText env (ltParts text))
                         g0 = nodeGeometry fs co (oShape co) nb
                         -- the cells of a column line up at their anchors (centres unless they say)
                         ax = maybe 0 (\q -> fst q - fst (ngC g0)) (anchorPoint (fs * 0.43) g0 (fromMaybe "center" (oAnchor co)))
                         g = g0 {ngC = (negate ax, snd (ngC g0))}
-                    pure (Just ((i, j), co, nb, g, T.strip content))
+                    pure (Just ((i, j), co, nb, g, (T.strip content, text)))
             )
             (zip [1 :: Int ..] row)
       )
@@ -2037,21 +2065,30 @@ matrixCmd env st rest0 = do
         let strokeC = case oDraw co of CNone -> Nothing; CCur -> Just (oColor co); CCol c -> Just c
             fillC = case oFill co of CNone -> Nothing; CCur -> Just (oColor co); CCol c -> Just c
          in [DPath (Paint fillC strokeC (oWidth co) ([], 0) (oFillA co) (oDrawA co) Nothing Nothing) (shapeSegs (shrink (outerSep co) g))]
-              <> [DText (translateM (fst (ngC g) - nbWidth nb / 2, ngBase g)) nb (if isMath then "math" else "node") ctxt | not (T.null ctxt)]
+              <> [DText (translateM (fst (ngC g) - nbWidth nb / 2, ngBase g)) nb (if isMath then "math" else "node") (ltParts text) | (_, text) <- [ctxt], not (isBlankLabel (ltParts text))]
       pad = fromMaybe 0 (oInnerX o)
       frameG = (moveGeom shift mgeom0 {ngC = centre}) {ngL = (maxX - minX) / 2 + pad, ngR = (maxX - minX) / 2 + pad, ngT = (maxY - minY) / 2 + pad, ngB = (maxY - minY) / 2 + pad}
       frameStroke = case oDraw o of CNone -> Nothing; CCur -> Just (oColor o); CCol c -> Just c
       frameFill = case oFill o of CNone -> Nothing; CCur -> Just (oColor o); CCol c -> Just c
       frameDrawn = [DPath (Paint frameFill frameStroke (oWidth o) ([], 0) 1 1 Nothing Nothing) (shapeSegs frameG)]
       drawn = frameDrawn <> concatMap drawCell placed
-  let st' = st {stNodes = Map.union nodes (stNodes st), stDrawn = reverse drawn <> stDrawn st}
+  let noted = foldl' (\s (_, _, _, _, (written, text)) -> noteUnread written text s) st flat
+      st' = noted {stNodes = Map.union nodes (stNodes st), stDrawn = reverse drawn <> stDrawn st}
   if T.null (T.strip after) then pure st' else Left ("TikZ の \\matrix の後を読めません: " <> T.take 20 after)
   where
     tshow :: Int -> Text
     tshow = T.pack . show
-    cellParts c = case T.stripPrefix "|" c of
-      Just rest -> let (o, more) = T.breakOn "|" rest in (fst (bracket (T.strip o)), T.drop 1 more)
-      Nothing -> ("", c)
+
+-- | The options and the content of a cell.
+cellParts :: Text -> (Text, Text)
+cellParts c = case T.stripPrefix "|" c of
+  Just rest -> let (o, more) = T.breakOn "|" rest in (fst (bracket (T.strip o)), T.drop 1 more)
+  Nothing -> ("", c)
+
+-- | The rows of the cells of a matrix, those of no cell left out.
+matrixCells :: Text -> [[Text]]
+matrixCells = filter (not . all (T.null . T.strip)) . map (topSplit '&' . T.replace "\\&" "&") . splitRows
+  where
     splitRows b = go' "" (T.unpack b) (0 :: Int)
       where
         go' acc s depth = case s of

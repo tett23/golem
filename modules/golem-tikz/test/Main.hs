@@ -19,10 +19,14 @@ env :: TikzEnv
 env =
   TikzEnv
     { teColor = const Nothing,
-      teNode = \t -> NodeBox (fromIntegral (T.length t) * 5) 7 2,
+      teNode = \parts -> NodeBox (5 * fromIntegral (sum (map widthOf parts))) 7 2,
       teFontSize = 10,
       teStyles = Map.empty
     }
+  where
+    widthOf = \case
+      Literal t -> T.length t
+      Formula t -> T.length t + 2
 
 loc :: Text -> [LocatedText]
 loc src = go 0 (T.splitOn "\n" src)
@@ -290,9 +294,58 @@ main =
           lines' ", grid=major" - lines' "" @?= 5
           lines' ", grid=none" - lines' "" @?= 0,
         testCase "root ADR 0642: a line break before a closing brace ends no node" $ do
-          case compile "\\node {a\\\\}; \\node at (2,0) {b};" of
-            Right fig -> length [() | LabelItem _ <- tfItems fig] @?= 2
-            Left ds -> assertFailure ("unexpected diagnostics: " <> show ds),
+          codes "\\node {a\\\\}; \\node at (2,0) {b};" @?= ["G08811"],
+        testCase "root ADR 0804 I1: a key that is not drawn is an error" $ do
+          let one src = (src, codes src) @?= (src, ["G08812"])
+          mapM_ one ["\\node[" <> k <> "] {A};" | k <- ["text width=2cm", "transform shape", "align=justify", "align=none", "font=\\bfseries", "font=Large", "font=\\small\\itshape", "xscale=2", "yscale=2", "xslant=1", "yslant=1", "rotate around={30:(0,0)}", "x=2cm"]]
+          mapM_ one ["\\begin{tikzcd}[" <> k <> "] A \\ar[r] & B \\end{tikzcd}" | k <- ["cramped", "math mode=false", "background color=red", "nosuchkey"]]
+          mapM_
+            one
+            [ "\\draw (0,0) [red] -- (1,0);",
+              "\\draw[thick] [red] (0,0) -- (1,0);",
+              "\\matrix[matrix of nodes, rotate=90] {A & B \\\\};",
+              "\\begin{axis}\\addplot[only marks, badkey] {x};\\end{axis}",
+              "\\begin{axis}\\addplot {x};\\addlegendentry[red]{A}\\end{axis}"
+            ]
+          codes "\\node[xscale=2, draw] {}; \\draw ([yshift=1mm]0,0) -- (1,0);" @?= []
+          messages "\\node[text width=2cm] {A};" @?= ["TikZ の text width は使えません。字は折り返さないので、\\\\ で行を分ける"],
+        testCase "root ADR 0804 I1: name= names a node as the parentheses do" $ do
+          codes "\\node[name=a] {A}; \\draw (a) -- (2,0);" @?= []
+          compile "\\node[draw, name=a] {A}; \\draw (a.east) -- (2,0);" @?= compile "\\node[draw] (a) {A}; \\draw (a.east) -- (2,0);"
+          compile "\\matrix[matrix of nodes, name=m] {A \\\\}; \\draw (m-1-1) -- (2,0);" @?= compile "\\matrix[matrix of nodes] (m) {A \\\\}; \\draw (m-1-1) -- (2,0);",
+        testCase "root ADR 0804 I2: one G08811 for each place of a command that is not read" $ do
+          let n count' src = (src, codes src) @?= (src, replicate count' "G08811")
+          n 1 "\\node {\\textbf{A}};"
+          n 2 "\\node {\\textbf{A}\\textbf{B}};"
+          n 0 "\\node {$\\mathbf{A}$};"
+          n 1 "\\node {$\\mathbf{A}$ \\sffamily A};"
+          n 2 "\\draw (0,0) -- node {\\textbf{A}} (1,0) node {\\textit{B}};"
+          n 1 "\\node[label=above:{\\textbf{x}}] {A};"
+          n 1 "\\matrix[matrix of nodes] {\\textbf{A} & B \\\\};"
+          n 1 "\\begin{axis}[xlabel=\\textbf{x}, xticklabels={a,b}, xtick={0,1}]\\addplot {x};\\end{axis}"
+          -- a style is one place, however many nodes have it
+          n 1 "\\tikzset{s/.style={label=above:{\\textbf{x}}}} \\node[s] {A}; \\node[s] {B};"
+          -- so is what a loop writes, and each of its values
+          n 1 "\\foreach \\x in {1,2,3} { \\node at (\\x,0) {\\textbf{A}}; }"
+          n 2 "\\foreach \\l in {\\textbf{A},\\textbf{B}} { \\node {\\l}; }"
+          n 2 "\\foreach \\l in {a,\\textbf{B}} { \\node {\\l\\foo{}}; }"
+          n 1 "\\foreach \\l in {\\textbf{B},a} { \\node {\\l}; \\node {\\l}; }"
+          n 0 "\\foreach \\l in {\\alpha,\\beta} { \\node {$\\l$}; }"
+          -- another error of the statement hides none
+          codes "\\node[bad] {\\textbf{A}\\textbf{B}};" @?= ["G08812", "G08811", "G08811"]
+          messages "\\node {\\textcolor{red}{A}};" @?= ["TikZ のノードの字で使えない命令です: \\textcolor。ノードを分けて色を付ける"],
+        testCase "root ADR 0804 I3: braces group and an escape is its character" $ do
+          labels "\\node {50\\%}; \\node {\\{x\\}}; \\node {{a}{b}}; \\node {\\&\\#\\_\\$};" @?= [[Literal "50%"], [Literal "{x}"], [Literal "ab"], [Literal "&#_$"]]
+          labels "\\node {a $x_{1}$ {b $y$}};" @?= [[Literal "a ", Formula "x_{1}", Literal " b ", Formula "y"]]
+          labels "\\node {}; \\node {{}}; \\node { };" @?= []
+          labels "\\node {~ -- };" @?= [[Literal "~ -- "]]
+          labels "\\begin{axis}[legend entries={R\\&D}]\\addplot {x};\\end{axis}" `has` [Literal "R&D"],
+        testCase "root ADR 0804 I3: a value of a loop loses one pair of braces" $ do
+          labels "\\foreach \\l in {{34},b} { \\node {\\l}; }" @?= [[Literal "34"], [Literal "b"]]
+          labels "\\foreach \\x/\\l in {1/{34},2/{a/b},3/{{c}}} { \\node at (\\x,0) {\\l}; }" @?= [[Literal "34"], [Literal "a/b"], [Literal "c"]]
+          labels "\\foreach \\l in {a/b} { \\node {\\l}; }" @?= [[Literal "a/b"]]
+          labels "\\foreach \\l in {1} { \\node {\\l回}; }" @?= [[Literal "1回"]]
+          compile "\\foreach \\p in {{(0,0)},{(1,1)}} { \\fill \\p circle (1pt); }" @?= compile "\\fill (0,0) circle (1pt); \\fill (1,1) circle (1pt);",
         testCase "root ADR 0642: an error is on the line of its statement" $ do
           let at src = either (map (\d -> (tdCode d, line src (tdSpan d)))) (const []) (compile src)
               line src (SrcSpan _ from _) = 1 + T.count "\n" (T.take from src)
@@ -323,6 +376,9 @@ main =
             Left ds -> assertFailure ("unexpected diagnostics: " <> show ds)
       ]
   where
+    messages = either (map tdMessage) (const []) . compile
+    labels src = either (map ((: []) . Literal . tdCode)) (\fig -> [tlContent l | LabelItem l <- tfItems fig]) (compile src)
+    has found one = assertBool (show found) (one `elem` found)
     count f = length [() | PathItem _ <- tfItems f]
     ticks o = case compile ("\\begin{axis}[" <> o <> "]\\end{axis}") of
       Right fig -> [t | LabelItem l <- tfItems fig, Formula t <- tlContent l]

@@ -23,6 +23,7 @@ library
     Golem.Tikz.Expr
     Golem.Tikz.Geometry
     Golem.Tikz.IR
+    Golem.Tikz.Label
     Golem.Tikz.Math
     Golem.Tikz.Plot
     Golem.Tikz.Text

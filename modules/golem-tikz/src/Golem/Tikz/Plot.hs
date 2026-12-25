@@ -17,7 +17,7 @@ module Golem.Tikz.Plot
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (foldM)
+import Control.Monad (foldM, unless)
 import Data.Char (isSpace)
 import Data.Foldable (traverse_)
 import Data.Map.Strict qualified as Map
@@ -157,7 +157,7 @@ axisSource fs sizeOf o body = do
       plotSrc pl =
         let styleT = T.intercalate ", " (map kvText (plStyle pl))
             runSrc run = "plot coordinates {" <> T.unwords [at x y | (x, y) <- run] <> "}"
-            line = if null (plRuns pl) || plOnlyMarks pl then "" else "\\draw[" <> styleT <> "] " <> T.unwords (map runSrc (filter (not . null) (plRuns pl))) <> ";\n"
+            line = if null (plRuns pl) || plOnlyMarks pl then "\\path[" <> styleT <> "];\n" else "\\draw[" <> styleT <> "] " <> T.unwords (map runSrc (filter (not . null) (plRuns pl))) <> ";\n"
             marks = case plMarks pl of
               Nothing -> ""
               Just m -> T.concat [markAt m (plColor pl) (px x) (py y) | (x, y) <- concat (plRuns pl), x >= xa - 1e-9, x <= xb + 1e-9, y >= ya - 1e-9, y <= yb + 1e-9]
@@ -193,7 +193,7 @@ axisSource fs sizeOf o body = do
                   "outer north east" -> ("north west", bw + 6, bh)
                   _ -> ("north east", 0.97 * bw, 0.97 * bh)
                 rows = [(i, e) | (i, e) <- zip [1 :: Int ..] legend, i <= length legendPlots]
-                cells = T.concat ["|[minimum width=0.6cm, minimum height=0.8em, inner sep=0pt]| & " <> e <> " \\\\ " | (_, e) <- rows]
+                cells = T.concat ["|[minimum width=0.6cm, minimum height=0.8em, inner sep=0pt]| & {" <> e <> "} \\\\ " | (_, e) <- rows]
                 samples =
                   T.concat
                     [ ( if plOnlyMarks pl
@@ -314,7 +314,9 @@ axisSource fs sizeOf o body = do
           pure (pl : plots, legend, others)
       -- \\addlegendentry and \\legend are macros: they end at their argument, a ; after them is not needed
       | Just rest <- T.stripPrefix "\\addlegendentry" s = do
-          (e, after) <- braced (T.stripStart (snd (bracket (T.stripStart rest))))
+          let (o', named) = bracket (T.stripStart rest)
+          unless (T.null (T.strip o')) (Left ("G08812: pgfplots の \\addlegendentry のオプションは使えません: " <> o'))
+          (e, after) <- braced (T.stripStart named)
           foldM (statementOf ax) (plots, legend <> [e], others) (statements after)
       | Just rest <- T.stripPrefix "\\legend" s = do
           (e, after) <- braced (T.stripStart rest)

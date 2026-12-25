@@ -68,16 +68,13 @@ tikzEnv fonts style size =
       teStyles = stTikzStyles style
     }
 
-measureNode :: LoadedFonts -> Style -> Sp -> Text -> NodeBox
-measureNode fonts style size raw
-  | T.null raw = NodeBox 0 0 0
-  | otherwise =
-      let parts = splitMathParts raw
-          boxes = map measurePart parts
-          w = sum [bw | (bw, _, _) <- boxes]
-          h = maximum (0 : [bh | (_, bh, _) <- boxes])
-          d = maximum (0 : [bd | (_, _, bd) <- boxes])
-       in NodeBox w h d
+measureNode :: LoadedFonts -> Style -> Sp -> [LabelPart] -> NodeBox
+measureNode fonts style size parts =
+  let boxes = map measurePart parts
+      w = sum [bw | (bw, _, _) <- boxes]
+      h = maximum (0 : [bh | (_, bh, _) <- boxes])
+      d = maximum (0 : [bd | (_, _, bd) <- boxes])
+   in NodeBox w h d
   where
     pt = realToFrac (fromSp Pt size) :: Double
     macros = fst (parseStyleMacros (stMathMacros style))
@@ -109,22 +106,6 @@ mathGlyphs box = mapMaybe glyph (ML.bItems box)
       ML.IGlyph x y s face g -> Just (x, y, s, face, g, " ")
       ML.INotdef x y s face t -> Just (x, y, s, face, 0, t)
       _ -> Nothing
-
-splitMathParts :: Text -> [LabelPart]
-splitMathParts = go False []
-  where
-    go inMath acc t = case T.uncons t of
-      Nothing ->
-        let s = T.pack (reverse acc)
-         in [if inMath then Formula s else Literal s | not (T.null s)]
-      Just ('\\', rest)
-        | Just ('$', rest') <- T.uncons rest ->
-            go inMath ('$' : acc) rest'
-      Just ('$', rest) ->
-        let s = T.pack (reverse acc)
-            part = [if inMath then Formula s else Literal s | not (T.null s)]
-         in part <> go (not inMath) [] rest
-      Just (c, rest) -> go inMath (c : acc) rest
 
 {- | Compile all FigureTikz in a Book, replacing them with FigureFile
 "golem-tikz:N", and the pictures in the lines (root ADR 0786), whose
