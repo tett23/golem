@@ -1,5 +1,6 @@
 import CstRender
 import VarPathCanonical
+variable [PegModel.ParseEnv]
 namespace VarPathRender
 open CstWrapper VarPathLexical CstRender
 set_option autoImplicit false

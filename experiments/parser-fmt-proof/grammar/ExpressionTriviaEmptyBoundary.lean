@@ -1,4 +1,5 @@
 import ExpressionTriviaEmpty
+attribute [local instance] PegModel.undeclaredEnv
 example (input : List Char) (extra : Nat)
     (clean : ∀ c rest, input = c::rest → LineBoundaryTotal.whitespace c = false ∧ c ≠ '%') :
     PegModel.recognizeEnv Generated.pegGrammar [] (input.length+21+extra) (.ref "ES" []) input =

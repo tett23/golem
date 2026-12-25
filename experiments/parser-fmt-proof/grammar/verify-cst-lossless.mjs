@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {varCases,varRejected,varModelProgram} from './var-path-cases.mjs';
+import { parseNative } from './native.mjs';
 
 function checker({work,lean,growthEnv}){
   return (name,{output=false,reject=false,pattern=/unsolved goals|type mismatch|tactic .* failed/,directory=work,isolated=false}={})=>{
@@ -17,12 +18,14 @@ function checker({work,lean,growthEnv}){
 }
 function stage(here,directory,names){mkdirSync(directory,{recursive:true});for(const name of names)copyFileSync(join(here,name+'.lean'),join(directory,name+'.lean'));}
 const suffixRuntime=`import PegModel
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   match PegModel.recognizeEnv (default : PegModel.Grammar) [] 1 (.lit "a" "'a'") "ab".toList with
   | .ok (some rest) => unless rest == ['b'] do throw (IO.userError "different literal suffix")
   | _ => throw (IO.userError "missing literal suffix")
 `;
 const renderRuntime=`import CstRenderModel
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 #eval show IO Unit from do
   let fields := [Element.node "VarExpr" [.token "ExprIdent" "cinder".toList,.token "Dot" ['.'],.token "ExprIdent" "value7".toList]]
@@ -30,6 +33,7 @@ open CstWrapper
 `;
 const esRuntime=`import ExpressionTriviaTraceModel
 import CstRender
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   match ExpressionTriviaTrace.capture 128 "%%a%%%%b%%]".toList with
   | .ok (some (rest,fields)) =>
@@ -84,6 +88,7 @@ function cstFixtureProgram(){
 import VarPathTraceModel
 import ExpressionTriviaTraceModel
 import CstRender
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 private def leaves : List Element → Except String (List (String × String))
   | [] => .ok []
@@ -135,7 +140,7 @@ export function verifyCstPath({here,work,lean,growthEnv,original}){
     const source=original.replace('%syntax\n','%syntax\n%entry CstLosslessProbe\n%token CstLosslessRest\n')+
       `\nCstLosslessProbe :: ()\nCstLosslessProbe <- ${rule} CstLosslessRest !. { () }\nCstLosslessRest :: ()\nCstLosslessRest <- .* { () }\n`;
     writeFileSync(grammar,source);writeFileSync(input,text);
-    const result=spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','CstLosslessProbe','--format','cst',grammar,input],
+    const result=parseNative(['parse','--entry','CstLosslessProbe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'cst-lossless-native-cache')}});
     assert.equal(result.error,undefined);assert.equal(result.signal,null);assert.equal(result.status,0,result.stdout+result.stderr);
     return [...result.stdout.matchAll(/^\s+(ExprIdent|Dot|Ws|Comment|ProofComment)@\d+\.\.\d+ (.+)$/gm)].map(match=>[match[1],JSON.parse(match[2])]);

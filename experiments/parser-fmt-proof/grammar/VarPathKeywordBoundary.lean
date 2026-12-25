@@ -1,4 +1,5 @@
 import VarPathKeyword
+attribute [local instance] PegModel.undeclaredEnv
 namespace VarPathKeywordBoundary
 open VarPathKeyword
 set_option autoImplicit false

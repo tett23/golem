@@ -1,5 +1,6 @@
 import CommandBoolProjectionTotal
 import BoolRepetitionTotal
+variable [PegModel.ParseEnv]
 namespace CommandCollectionTotal
 open PegModel OptionalBoolTotal BoolRepetitionTotal
 

@@ -1,4 +1,5 @@
 import CommandCollectionTotal
+variable [PegModel.ParseEnv]
 namespace GenericBoolPayloadTotal
 open PegModel OptionalBoolTotal BoolRepetitionTotal
 abbrev Read := Params → Nat → Expr → List Char → ParseResult

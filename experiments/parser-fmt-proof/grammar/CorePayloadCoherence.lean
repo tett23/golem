@@ -1,5 +1,6 @@
 import CoreWalkerCoherence
 import GenericBoolPayloadTotal
+variable [PegModel.ParseEnv]
 namespace CorePayloadCoherence
 open PegModel OptionalBoolTotal
 

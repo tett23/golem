@@ -57,8 +57,12 @@ parseBibliographyPiece names source = do
             then Right (NumberSlot (FieldSlot name optional))
             else Left (unknownSlot ("未知の差し込みです: {" <> written <> "}"))
 
--- | Literal punctuation, or a formatted value retaining its field identity.
-data BibliographyFragment = BibliographyLiteral !Text | BibliographyField !Text !Text
+{- | Literal punctuation, or a formatted value retaining its field identity,
+with the markup set in its place (root ADR 0790).
+-}
+data BibliographyFragment a
+  = BibliographyLiteral !Text
+  | BibliographyField !Text !Text !(Maybe [a])
   deriving stock (Eq, Show)
 
 {- | Apply per-field character styles without styling adjacent punctuation.
@@ -68,24 +72,29 @@ whole value. Within one piece and outside URL values, text that starts with
 and other fields (root ADR 0626). It ends before white space, kanji, kana,
 full-width punctuation, a URL value or the end of the piece; final @.@,
 @,@, @;@ and @:@ stay outside. A URL part takes no field style; the text
-around it keeps the parts of its fragments.
+around it keeps the parts of its fragments. A field with markup is one part:
+a URL that touches its characters is not a part (root ADR 0790).
 -}
-bibliographyEntryParts :: Map Text Text -> [[BibliographyFragment]] -> [EntryPart]
+bibliographyEntryParts :: Map Text Text -> [[BibliographyFragment a]] -> [EntryPart a]
 bibliographyEntryParts styles = concatMap (concatMap run . runs)
   where
     runs fragments = case break isUrlField fragments of
       (texts, []) -> [Left texts]
       (texts, url : rest) -> Left texts : Right url : runs rest
     isUrlField = \case
-      BibliographyField "URL" _ -> True
+      BibliographyField "URL" _ _ -> True
       _ -> False
     run = \case
       Right fragment -> [fragmentPart fragment (fragmentText fragment)]
-      Left fragments -> case pieceUrlSpans (T.concat (map fragmentText fragments)) of
+      Left fragments -> case filter (not . touchesMarkup fragments) (pieceUrlSpans (T.concat (map fragmentText fragments))) of
         [] -> [fragmentPart fragment (fragmentText fragment) | fragment <- fragments]
         spans -> withUrls spans fragments
+    boundsOf = scanl (+) 0 . map (T.length . fragmentText)
+    touchesMarkup fragments (start, end) =
+      let bounds = boundsOf fragments
+       in or [from < end && start < to | (BibliographyField _ _ (Just _), from, to) <- zip3 fragments bounds (drop 1 bounds)]
     withUrls spans fragments =
-      let bounds = scanl (+) 0 (map (T.length . fragmentText) fragments)
+      let bounds = boundsOf fragments
           located = zip3 fragments bounds (drop 1 bounds)
           whole = T.concat (map fragmentText fragments)
           cuts = nubOrd (sort (concat [[a, b] | (a, b) <- spans] <> bounds))
@@ -97,16 +106,16 @@ bibliographyEntryParts styles = concatMap (concatMap run . runs)
        in concatMap segment [(a, b) | (a, b) <- zip cuts (drop 1 cuts), a < b]
     fragmentPart fragment text = case fragment of
       BibliographyLiteral _ -> EntryText text
-      BibliographyField name _ ->
-        let part = if name == "URL" then EntryUrl text else EntryText text
+      BibliographyField name _ markup ->
+        let part = if name == "URL" then EntryUrl text else maybe (EntryText text) (EntryMarkup text) markup
          in maybe part (\style -> EntryStyled style [part]) (Map.lookup name styles)
     slice a b = T.take (b - a) . T.drop a
     nubOrd = map NE.head . NE.group
 
-fragmentText :: BibliographyFragment -> Text
+fragmentText :: BibliographyFragment a -> Text
 fragmentText = \case
   BibliographyLiteral text -> text
-  BibliographyField _ text -> text
+  BibliographyField _ text _ -> text
 
 {- | The URLs of one run of a piece as character offsets (start, end):
 from @http://@ or @https://@ in any case to the character before white
@@ -154,10 +163,12 @@ for example a month label from its numeric month (root ADR 0470).
 
 Keep a selected field's literal value and explicit notation for a later
 numbering pass. Other fields use the existing formatting and range checks.
-Missing fields and conditional pieces are resolved before deferral.
+Missing fields and conditional pieces are resolved before deferral. The
+markup of a field goes with its value as written, not with a number that a
+notation writes in its place (root ADR 0790).
 -}
-renderBibliographyFragmentsDeferring :: (Text -> Bool) -> (Text -> Maybe Notation -> Maybe Text) -> [BibliographyPiece] -> Either Text [[(BibliographyFragment, Maybe Notation)]]
-renderBibliographyFragmentsDeferring defer value = traverse render
+renderBibliographyFragmentsDeferring :: (Text -> Bool) -> (Text -> Maybe Notation -> Maybe Text) -> (Text -> Maybe [a]) -> [BibliographyPiece] -> Either Text [[(BibliographyFragment a, Maybe Notation)]]
+renderBibliographyFragmentsDeferring defer value markup = traverse render
   where
     present name notation = value name notation >>= \t -> if T.null t then Nothing else Just t
     render (BibliographyPiece pieces)
@@ -179,7 +190,7 @@ renderBibliographyFragmentsDeferring defer value = traverse render
         Just t | defer name -> Right (field name t notation)
         Just t -> case (notation, integer t) of
           (Just n, Just k) -> case writeNumber n k of
-            Just result -> Right (field name result notation)
+            Just result -> Right [(BibliographyField name result Nothing, notation) | not (T.null result)]
             Nothing -> Left ("差し込み {" <> name <> "} の数を " <> notationName n <> " で表せません: " <> t)
           _ -> Right (field name t notation)
     integer t = case TR.signed TR.decimal t of
@@ -187,7 +198,7 @@ renderBibliographyFragmentsDeferring defer value = traverse render
       _ -> Nothing
 
     literal t = [BibliographyLiteral t | not (T.null t)]
-    field name t notation = [(BibliographyField name t, notation) | not (T.null t)]
+    field name t notation = [(BibliographyField name t (markup name), notation) | not (T.null t)]
 
 -- | Referenced fields before conditional pieces are omitted.
 bibliographyPieceFields :: BibliographyPiece -> [Text]
@@ -211,10 +222,10 @@ starts with one (root ADR 0487), one name per place, in fragment order.
 Omitted pieces are already gone, so the literal is the one written next.
 Field pairs, literal pairs and a literal before a field are not looked at.
 -}
-bibliographyDoubledPeriods :: [BibliographyFragment] -> [Text]
+bibliographyDoubledPeriods :: [BibliographyFragment a] -> [Text]
 bibliographyDoubledPeriods fragments =
   [ name
-  | (BibliographyField name value, BibliographyLiteral next) <- zip fragments (drop 1 fragments),
+  | (BibliographyField name value _, BibliographyLiteral next) <- zip fragments (drop 1 fragments),
     "." `T.isSuffixOf` value,
     "." `T.isPrefixOf` next
   ]

@@ -11,19 +11,20 @@ export const expectedPosargWord = raw => ({cst:[[{name:'Word',text:raw}]],
 export function posargWordModelProgram() {
   return `import Lean
 import PosArgWord
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 #eval do
   let values : List String := [${posargWordCases.map(JSON.stringify).join(',')}]
   for value in values do
     let input := (value++" ]\\n").toList
-    let got := PosArgTrace.read Generated.pegGrammar (input.length+14) input
+    let got := PosArgTrace.read Generated.pegGrammar 0 (input.length+14) input
     let .ok (some (rest,[Element.node "Argument" [Element.token "Word" raw]])) := got
       | throw (IO.userError s!"missing space-delimited word capture {repr got}")
     unless rest == " ]\\n".toList && raw == value.toList do
       throw (IO.userError "wrong space-delimited word capture")
     let .ok (some (_, [.positional (.word text)])) := ArgumentTrace.lower got
       | throw (IO.userError "missing space-delimited word AST")
-    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] (input.length+14) (.ref "PosArg" ["False"]) input
+    let recognized := PegModel.recognizeEnv Generated.pegGrammar [] (input.length+14) (.ref "PosArg" ["False","0"]) input
     unless (match recognized with | .ok (some suffix) => suffix == rest | _ => false) do
       throw (IO.userError "space-delimited word recognition mismatch")
     IO.println (Lean.Json.compress (Lean.Json.mkObj [

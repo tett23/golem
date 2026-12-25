@@ -1,7 +1,8 @@
 import KeywordTrace
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   let input := "key=\"a\\\"b\"@tail".toList
-  let got := KeywordTrace.keyword Generated.pegGrammar 512 input
+  let got := KeywordTrace.keyword Generated.pegGrammar 0 512 input
   match got with
   | .ok (some (rest,[CstWrapper.Element.node "KeywordArgument"
       [CstWrapper.Element.token "Word" name,CstWrapper.Element.token "Eq" equals,

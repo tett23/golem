@@ -60,7 +60,7 @@ isLatin :: Look -> Char -> Bool
 isLatin look = isLatinClass . lookClass look
 
 noIndent :: Indent
-noIndent = Indent 0 0 0 ParaLeftJustified
+noIndent = Indent 0 0 0 ParaLeftJustified False
 
 {- | How golem-layout breaks and sets the lines of a unit (docs/adr/0189): a
 paragraph by the align of its style, those towards and away from the
@@ -173,10 +173,10 @@ unitEndIndent = \case
 -- | How far line k of a unit of the kind starts from the line start, at the font size of the grid.
 unitLineIndent :: Sp -> UnitKind -> Int -> Sp
 unitLineIndent _ = \case
-  UPara (Indent s f _ _) -> \k -> if k == (0 :: Int) then s + f else s
-  UTerm (Indent s _ _ _) -> const s
+  UPara Indent {inStart = s, inFirst = f} -> \k -> if k == (0 :: Int) then s + f else s
+  UTerm ind -> const (inStart ind)
   -- an entry of the table of contents by its style (docs/adr/0264)
-  UTocEntry _ _ (Indent s f _ _) _ -> \k -> if k == (0 :: Int) then s + f else s
+  UTocEntry _ _ Indent {inStart = s, inFirst = f} _ -> \k -> if k == (0 :: Int) then s + f else s
   _ -> const 0
 
 {- | The marker of a list item: its boxes and an empty box up to Mi, before
@@ -479,7 +479,7 @@ anchorAt at = \case
   AnchorNote i n s b -> AnchorNote (at i) n s b
   AnchorSidenote i n s b -> AnchorSidenote (at i) n s b
   AnchorPageRef i t -> AnchorPageRef (at i) t
-  AnchorIndex i s e -> AnchorIndex (at i) s e
+  AnchorIndex i s -> AnchorIndex (at i) s
 
 {- | G07144 (root ADR 0466): a paragraph of fit-characters that is not
 fitted, for its line breaks or for its graphemes wider than its width,

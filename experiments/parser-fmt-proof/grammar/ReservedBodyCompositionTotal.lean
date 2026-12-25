@@ -1,5 +1,6 @@
 import RuleRepetition
 import UnboundSequenceTotal
+variable [PegModel.ParseEnv]
 namespace ReservedBodyCompositionTotal
 open PegModel
 

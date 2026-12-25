@@ -1,5 +1,6 @@
 import StructuralCoherence
 import CorePayloadCoherence
+variable [PegModel.ParseEnv]
 namespace CachedPayloadCoherence
 open PegModel
 

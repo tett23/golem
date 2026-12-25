@@ -33,7 +33,7 @@ import Golem.Project.Feature (Feature (..), FeatureSite (..))
 import Golem.Project.Style.Checks (captionZeroIndentMessage, exceptionWordErrors)
 import Golem.Project.Style.Local (LocalStyles (..), LocalValue (..), StyleKind (..), checkLocalRegexStyles, checkLocalStyles, localGradientDef, localRegexStyleDef, localStyleDefWithValues, noLocalStyles, withLocalStyles)
 import Golem.Project.Style.Read (validStyleName)
-import Golem.Project.Style.Types (CharStyleDef (..), GradientDef, ParaAlign (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), akiCauseCodes, captionZeroIndentKeys, gradientStops, singlePage)
+import Golem.Project.Style.Types (CharStyleDef (..), GradientDef, ParaAlign (..), ParaStyleDef (..), RegexStyleDef (..), Style (..), akiCauseCodes, captionZeroIndentKeys, gradientInkIssue, gradientStops, singlePage)
 import Golem.Syntax
 import Golem.Syntax.LanguageTag (isLanguageTag)
 
@@ -347,9 +347,10 @@ fileStyles style header =
                           Left ms -> (defs <> [GradientDeclaration name Nothing], ds <> [styleDefValueDiagnostic "@style-def gradient" code (keySpan key sp kvs) m | (code, key, m) <- ms])
                           Right d ->
                             let missing = [n | (_, n) <- toList (gradientStops d), Map.notMember n (stSwatches style)]
-                             in if null missing
+                                issue = [err "G03435" (keySpan "stops" sp kvs) (message <> ": " <> name) | null missing, Just message <- [gradientInkIssue style d]]
+                             in if null missing && null issue
                                   then (defs <> [GradientDeclaration name (Just d)], ds)
-                                  else (defs <> [GradientDeclaration name Nothing], ds <> [err "G03013" (keySpan "stops" sp kvs) ("停止点のスウォッチがありません: " <> n) | n <- nub missing])
+                                  else (defs <> [GradientDeclaration name Nothing], ds <> issue <> [err "G03013" (keySpan "stops" sp kvs) ("停止点のスウォッチがありません: " <> n) | n <- nub missing])
                     OrdinaryKind k
                       | not (null [() | Def _ k' n _ <- defs, k' == k, n == name]) -> (defs, ds <> [err "G02053" sp ("同じ名前のスタイルを二度定義しています: " <> name)])
                       | otherwise -> case localStyleDefWithValues style k [(key, v) | (key, _, v) <- kvs] of

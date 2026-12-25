@@ -13,6 +13,7 @@ export function varModelProgram(){
   const entries=varCases.map(({text,names,suffix})=>`(${JSON.stringify(text)},[${names.map(JSON.stringify).join(',')}],${JSON.stringify(suffix)})`).join(',');
   return `import VarPathTraceModel
 import KeywordTrace
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   let entries : List (String × List String × String) := [${entries}]
   for (text,names,suffix) in entries do

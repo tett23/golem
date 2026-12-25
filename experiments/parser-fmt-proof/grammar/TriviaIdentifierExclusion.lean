@@ -1,5 +1,6 @@
 import ExprIdentConvertedNames
 import ExpressionTriviaTraceModel
+variable [PegModel.ParseEnv]
 namespace TriviaIdentifierExclusion
 open PegModel CstWrapper KeywordTrace ExpressionTriviaTrace
 set_option autoImplicit false

@@ -28,6 +28,9 @@ GOLEM_EMET_LICENSES=1 sh scripts/fetch-emet.sh
 # fetch-wasmtime.sh writes
 mkdir -p dist
 printf '\n-- written by scripts/release/build-macos.sh\npackage golem-cli\n  ghc-options: -optl-Wl,-map,%s/dist/golem.map\n' "$ROOT" >>cabal.project.local
+# the commit in kept.json (root ADR 0800), as package.sh takes it
+GOLEM_COMMIT=${COMMIT:-$(git rev-parse HEAD)}
+export GOLEM_COMMIT
 cabal build exe:golem
 BINARY=$(cabal list-bin -v0 golem)
 

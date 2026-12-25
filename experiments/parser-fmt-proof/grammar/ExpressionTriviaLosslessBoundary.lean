@@ -1,4 +1,5 @@
 import ExpressionTriviaLossless
+attribute [local instance] PegModel.undeclaredEnv
 namespace ExpressionTriviaLosslessBoundary
 
 theorem root_adr0351_i1_es (fuel : Nat) (input rest : List Char) (fields : List CstWrapper.Element)

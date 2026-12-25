@@ -1,4 +1,5 @@
 import CstWrapper
+variable [PegModel.ParseEnv]
 set_option autoImplicit false
 namespace EqCaptureShape
 open PegModel CstWrapper

@@ -1,6 +1,7 @@
 import OptionalBoolTotal
 import ChoicePayloadTotal
 import UnboundSequenceTotal
+variable [PegModel.ParseEnv]
 namespace PayloadSequenceTotal
 open PegModel OptionalBoolTotal
 

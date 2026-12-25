@@ -1,5 +1,6 @@
 import VarPathRecognitionLowering
 import VarPathLexicalInvariant
+variable [PegModel.ParseEnv]
 namespace VarPathRawLexicalLowering
 open PegModel CstWrapper
 set_option autoImplicit false

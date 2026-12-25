@@ -3,6 +3,7 @@ import {copyFileSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {argumentCases,expectedArgument,argumentModelProgram} from './argument-cases.mjs';
+import { parseNative } from './native.mjs';
 
 export function verifyPosArg({here,work,lean,growthEnv,original,model,generator}) {
   const compile=(name,output=false,reject=false,pattern=/type mismatch|unsolved goals|tactic 'change' failed/,directory=work)=>{
@@ -24,7 +25,7 @@ export function verifyPosArg({here,work,lean,growthEnv,original,model,generator}
   }
   const fixtures=argumentModelProgram().replace('import ArgumentTrace','import PosArgQuoted')
     .replaceAll('ArgumentTrace.read Generated.pegGrammar','PosArgTrace.read Generated.pegGrammar')
-    .replace('(.ref "Argument" ["False"])','(.ref "PosArg" ["False"])');
+    .replace('(.ref "Argument" ["False","0"])','(.ref "PosArg" ["False","0"])');
   writeFileSync(join(work,'PosArgFixtures.lean'),fixtures);
   const rows=compile('PosArgFixtures').trim().split(String.fromCharCode(10)).map(JSON.parse);
   assert.equal(rows.length,argumentCases.length);
@@ -62,10 +63,10 @@ export function verifyPosArg({here,work,lean,growthEnv,original,model,generator}
   copyFileSync(join(work,'PegModel.olean'),join(controls,'PegModel.olean'));
   copyFileSync(join(here,'PosArgMetadata.lean'),join(controls,'PosArgMetadata.lean'));
   const grammar=join(work,'PosArg-native.hpeg');const input=join(work,'PosArg-native.gm');
-  const entry=text=>text.replace('%syntax\n','%syntax\n%entry PosArgProbe\n')+'\nPosArgProbe :: ()\nPosArgProbe <- PosArg(False) .* { () }\n';
+  const entry=text=>text.replace('%syntax\n','%syntax\n%entry PosArgProbe\n')+'\nPosArgProbe :: ()\nPosArgProbe <- PosArg(False, 0) .* { () }\n';
   const native=text=>{
     writeFileSync(input,text);
-    return spawnSync(process.env.PEG_HS??'peg-hs',['parse','--entry','PosArgProbe','--format','cst',grammar,input],
+    return parseNative(['parse','--entry','PosArgProbe','--format','cst',grammar,input],
       {encoding:'utf8',env:{...process.env,XDG_CACHE_HOME:join(work,'posarg-native-cache')}});
   };
   writeFileSync(grammar,entry(original));
@@ -79,7 +80,7 @@ export function verifyPosArg({here,work,lean,growthEnv,original,model,generator}
     ['PositiveComment',text=>text.replace("Sp !'%%' !(Word Eq) !'**['","Sp &'%%' !(Word Eq) !'**['")
       .replace("Sp !'%%' !(Word Eq) !Splat","Sp &'%%' !(Word Eq) !Splat")],
     ['NodeInsteadOfInline',text=>text.replace('%inline PosArg\n','')],
-    ['MissingArgumentNode',text=>text.replace("Sp !'%%' !(Word Eq) !Splat Argument(False)", "Sp !'%%' !(Word Eq) !Splat ArgValue(False)")],
+    ['MissingArgumentNode',text=>text.replace("Sp !'%%' !(Word Eq) !Splat Argument(False, ind)", "Sp !'%%' !(Word Eq) !Splat ArgValue(False, ind)")],
   ];
   for(const [name,mutate] of sourceMutants) {
     const changed=mutate(original);assert.notEqual(changed,original,name);

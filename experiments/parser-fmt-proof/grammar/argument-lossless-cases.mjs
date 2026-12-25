@@ -1,6 +1,7 @@
 export const argumentLosslessCases=['"x"]','cinder]','""]','"星"]𠮷','"a\\"b"]','%%=word]','[=1 + 2]]','[note cinder]]'];
 export function argumentLosslessProgram(){return `import Lean
 import ArgumentLossless
+attribute [local instance] PegModel.undeclaredEnv
 open Lean
 mutual
   def tokenRow : CstWrapper.Element → List (String × String)
@@ -14,8 +15,8 @@ private def fixtures : List String := [${argumentLosslessCases.map(JSON.stringif
 #eval show IO Unit from do
   for text in fixtures do
     for rule in ["Argument","ArgValue"] do
-      let result := if rule == "Argument" then ArgumentTrace.read Generated.pegGrammar 512 text.toList
-                    else KeywordTrace.value Generated.pegGrammar 512 text.toList
+      let result := if rule == "Argument" then ArgumentTrace.read Generated.pegGrammar 0 512 text.toList
+                    else KeywordTrace.value Generated.pegGrammar 0 512 text.toList
       let data := match result with
         | .error reason => [("error",toJson reason)]
         | .ok none => [("miss",toJson true)]

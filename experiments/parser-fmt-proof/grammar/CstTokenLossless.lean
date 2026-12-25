@@ -1,5 +1,6 @@
 import CstRender
 import SuffixSafety
+variable [PegModel.ParseEnv]
 namespace CstTokenLossless
 open PegModel CstWrapper
 set_option autoImplicit false

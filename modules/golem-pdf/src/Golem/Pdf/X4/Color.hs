@@ -156,7 +156,7 @@ decodeObjectStream get raw = do
   case obj of
     OStream dict bytes -> do
       parms <- traverse (\(k, v) -> (k,) <$> direct 0 v) [(k, v) | (k, v) <- dict, k `elem` ["Filter", "DecodeParms"]]
-      fst <$> either (Left . importErrorText) Right (decodeImportedStream maxDecodedBytes (map (fmap (fmapRef fromIntegral)) parms) bytes)
+      fst <$> either (Left . importErrorText) Right (decodeImportedStream maxDecodedBytes (map (fmap (fmap fromIntegral)) parms) bytes)
     _ -> Left "ストリームではありません"
   where
     direct depth v
@@ -166,18 +166,6 @@ decodeObjectStream get raw = do
             OArr xs -> OArr <$> traverse (direct (depth + 1)) xs
             ODict kv -> ODict <$> traverse (\(k, x) -> (k,) <$> direct (depth + 1) x) kv
             x -> Right x
-    fmapRef f = \case
-      ODict kv -> ODict (map (fmap (fmapRef f)) kv)
-      OArr xs -> OArr (map (fmapRef f) xs)
-      OStream kv bytes -> OStream (map (fmap (fmapRef f)) kv) bytes
-      ORef ref -> ORef (f ref)
-      OName n -> OName n
-      OInt n -> OInt n
-      OReal n -> OReal n
-      OStr n -> OStr n
-      OHex n -> OHex n
-      OBool n -> OBool n
-      ONull -> ONull
 
 readProfile :: Bool -> Resolver -> Obj -> Either (Bool, Text) Profile
 readProfile output get raw = do

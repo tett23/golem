@@ -1,4 +1,5 @@
 import EqCaptureShape
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 example (fuel : Nat) (input rest : List Char) (children fields : List Element)
     (hit : project Generated.pegGrammar "Eq" fuel input children = .ok (some (rest,fields))) :

@@ -278,8 +278,9 @@ pub enum Inline {
     Sidenote { span: Span, number: u64, label: Option<String>, body: Vec<Block> },
     /// 26 (root ADR 0412): an endnote; the body is paragraphs without a paragraph style; a label as a note
     Endnote { span: Span, number: u64, label: Option<String>, body: Vec<Block> },
-    /// 14: the kind is a point, an end of a range or a reference (docs/adr/0265)
-    IndexMark { span: Span, terms: Vec<String>, readings: Vec<String>, kind: IndexKind },
+    /// 14: the kind is a point, an end of a range or a reference (docs/adr/0265); a term has the inlines of the text,
+    /// without a note, an index mark, a citation, a reference, a channel item or a line break (root ADR 0789)
+    IndexMark { span: Span, terms: Vec<Vec<Inline>>, readings: Vec<String>, kind: IndexKind },
     /// 25 (docs/adr/0266): one item or more, their keys distinct; 15 is retired
     Cite { span: Span, items: Vec<CiteItem> },
     /// 16
@@ -667,7 +668,7 @@ pub fn inline_value(x: &Inline) -> Value {
             14,
             span,
             vec![
-                Value::Array(terms.iter().map(|s| text(s)).collect()),
+                Value::Array(terms.iter().map(|t| inlines_value(t)).collect()),
                 Value::Array(readings.iter().map(|s| text(s)).collect()),
                 index_kind_value(kind),
             ],
@@ -1169,7 +1170,7 @@ pub fn inline_of(v: &Value) -> R<Inline> {
         (26, [n, body, l]) => Inline::Endnote { span, number: u64_of(n)?, label: Some(text_of(l)?), body: blocks_of(body)? },
         (14, [ts, rs, k]) => Inline::IndexMark {
             span,
-            terms: arr(ts)?.iter().map(text_of).collect::<R<_>>()?,
+            terms: arr(ts)?.iter().map(inlines_of).collect::<R<_>>()?,
             readings: arr(rs)?.iter().map(text_of).collect::<R<_>>()?,
             kind: index_kind_of(k)?,
         },
@@ -1684,9 +1685,12 @@ mod tests {
     /// the bytes of an index mark are those of the host: [14, span, terms, readings, kind] (docs/adr/0265)
     #[test]
     fn index_mark_bytes() {
-        let x = Inline::IndexMark { span: sp(0, 1), terms: vec!["a".into()], readings: vec!["b".into()], kind: IndexKind::Point };
+        let a = || vec![Inline::Text { span: sp(0, 1), text: "a".into(), origins: None }];
+        let x = Inline::IndexMark { span: sp(0, 1), terms: vec![a()], readings: vec!["b".into()], kind: IndexKind::Point };
         let bytes = encode(&inline_value(&x));
-        let expected: Vec<u8> = vec![0x85, 0x0e, 0x83, 0x01, 0x00, 0x01, 0x81, 0x61, b'a', 0x81, 0x61, b'b', 0x81, 0x00];
+        let term = [0x81, 0x83, 0x00, 0x83, 0x01, 0x00, 0x01, 0x61, b'a'];
+        let expected: Vec<u8> =
+            [&[0x85, 0x0e, 0x83, 0x01, 0x00, 0x01, 0x81][..], &term[..], &[0x81, 0x61, b'b', 0x81, 0x00][..]].concat();
         assert_eq!(bytes, expected);
         assert_eq!(inline_of(&decode(&bytes).unwrap()).unwrap(), x);
         for kind in [
@@ -1696,8 +1700,21 @@ mod tests {
             IndexKind::See(SeeKind::Only, vec!["c".into(), "d".into()]),
             IndexKind::See(SeeKind::Also, vec!["c".into()]),
         ] {
-            let y = Inline::IndexMark { span: sp(0, 1), terms: vec!["a".into()], readings: vec!["b".into()], kind };
+            let y = Inline::IndexMark { span: sp(0, 1), terms: vec![a()], readings: vec!["b".into()], kind };
             assert_eq!(inline_of(&decode(&encode(&inline_value(&y))).unwrap()).unwrap(), y);
+        }
+    }
+
+    /// root ADR 0789 I7: round-trip marked-up terms
+    #[test]
+    fn index_mark_terms_with_markup() {
+        let s = sp(0, 1);
+        let upright = Inline::Upright { span: s, text: "SM".into() };
+        let strong = Inline::CharStyle { span: s, style: "strong".into(), body: vec![upright.clone()] };
+        for terms in [vec![vec![upright.clone()]], vec![vec![upright.clone(), strong.clone()], vec![strong]]] {
+            let readings = terms.iter().map(|_| "え".to_string()).collect();
+            let x = Inline::IndexMark { span: s, terms, readings, kind: IndexKind::Point };
+            assert_eq!(inline_of(&decode(&encode(&inline_value(&x))).unwrap()).unwrap(), x);
         }
     }
 

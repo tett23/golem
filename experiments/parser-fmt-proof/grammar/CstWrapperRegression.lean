@@ -1,4 +1,5 @@
 import CstWrapper
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 #eval show IO Unit from do
   let input := "\"a\\\"b\"@tail".toList

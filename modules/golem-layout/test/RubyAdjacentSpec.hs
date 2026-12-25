@@ -49,7 +49,7 @@ rubyAdjacentTests =
           [ rubyBoxes IR.RubyAdjacentJukugo is @?= rubyBoxes IR.RubyAdjacentSeparate is
           | is <-
               [ [ruby "東" "とう", IR.Text sp " ", ruby "京" "きょう"],
-                [ruby "東" "とう", IR.IndexMark sp (IR.IndexEntry ["東"] ["とう"] IR.IndexPoint), ruby "京" "きょう"],
+                [ruby "東" "とう", IR.IndexMark sp (IR.IndexEntry [[IR.Text sp "東"]] ["とう"] IR.IndexPoint), ruby "京" "きょう"],
                 [IR.CharStyle sp "bold" [ruby "東" "とう"], ruby "京" "きょう"],
                 [ruby "東" "とう", IR.Kenten sp Nothing [ruby "京" "きょう"]],
                 [rubyWith IR.defaultRubyOptions {IR.roSize = Just (IR.RubySizeRelative 0.5)} Nothing "東" "とう", ruby "京" "きょう"],

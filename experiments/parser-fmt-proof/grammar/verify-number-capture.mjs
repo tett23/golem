@@ -46,7 +46,7 @@ export function verifyNumberCapture({here,work,lean,growthEnv}) {
   const chars=text=>JSON.stringify(text)+'.toList';
   const project=c=>`CstWrapper.project Generated.pegGrammar "Number" 100 ${chars(c.input)} ${c.children}`;
   const raw=c=>`PegModel.recognizeEnv Generated.pegGrammar [] 100 (.ref "Number" []) ${chars(c.input)}`;
-  const runtime='import CstWrapper\n#eval show IO Unit from do\n'+cases.map(c=>`  do
+  const runtime='import CstWrapper\nattribute [local instance] PegModel.undeclaredEnv\n#eval show IO Unit from do\n'+cases.map(c=>`  do
     let input := ${chars(c.input)}
     let expectedRest := ${chars(c.rest)}
     let .ok (some rawRest) := ${raw(c)}
@@ -59,7 +59,7 @@ export function verifyNumberCapture({here,work,lean,growthEnv}) {
       throw (IO.userError "Number capture changed original spelling")
 `).join('');
   put(baseline,'Runtime',runtime);compile(baseline,'Runtime');
-  const originalClosed='import CstWrapper\n'+cases.map(c=>`example : ${project(c)} = .ok (some (${chars(c.rest)},[.token "Number" ${chars(c.chars)}])) := by rfl\n`).join('');
+  const originalClosed='import CstWrapper\nattribute [local instance] PegModel.undeclaredEnv\n'+cases.map(c=>`example : ${project(c)} = .ok (some (${chars(c.rest)},[.token "Number" ${chars(c.chars)}])) := by rfl\n`).join('');
   put(baseline,'OriginalControls',originalClosed);compile(baseline,'OriginalControls');
   const fullWrapper=sources.get('CstWrapper');
   const cutoff=fullWrapper.indexOf('theorem I1_generated_word_token ');
@@ -92,7 +92,7 @@ export function verifyNumberCapture({here,work,lean,growthEnv}) {
   assert.equal(readFileSync(join(dir,'NumberCaptureShape.lean'),'utf8'),proof);
   compile(dir,'NumberCaptureShape',{reject:/type mismatch|unsolved goals|tactic .* failed/,firstErrorRange:[shapeLine,dependentLine]});
   put(dir,'Runtime',runtime);compile(dir,'Runtime',{reject:/Number capture changed original spelling/});
-  const closed='import CstWrapper\n'+cases.map(c=>`example : ${raw(c)} = .ok (some ${chars(c.rest)}) := by rfl
+  const closed='import CstWrapper\nattribute [local instance] PegModel.undeclaredEnv\n'+cases.map(c=>`example : ${raw(c)} = .ok (some ${chars(c.rest)}) := by rfl
 example : ${project(c)} = .ok (some (${chars(c.rest)},[.token "Number" (${chars(c.chars)}.drop 1)])) := by rfl
 example : ${chars(c.chars)}.drop 1 ≠ ${chars(c.chars)} := by decide
 `).join('');

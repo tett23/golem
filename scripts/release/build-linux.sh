@@ -72,7 +72,8 @@ sh scripts/fetch-emet.sh
 mkdir -p dist
 printf '\n-- written by scripts/release/build-linux.sh\npackage golem-cli\n  ghc-options: -optl-Wl,-Map=%s/dist/golem.map\n' "$ROOT" >>cabal.project.local
 cabal update
-cabal build exe:golem --enable-executable-static
+# the commit in kept.json (root ADR 0800); a build of a release has one
+GOLEM_COMMIT=${COMMIT:?} cabal build exe:golem --enable-executable-static
 BINARY=$(cabal list-bin -v0 golem)
 
 # the license documents of the Alpine packages linked into golem; an

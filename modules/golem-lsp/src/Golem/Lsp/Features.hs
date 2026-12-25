@@ -340,6 +340,7 @@ occurrencesWith overrides sourceBytes file@(File _ bs) = concatMap block bs
       ExprArg e -> expr e
       CommandArg i -> inline i
       CaptionArg is -> concatMap inline is
+      ProseArg _ is _ -> concatMap inline is
       _ -> []
     symbolReference ns (Located sp (ESymbol name))
       | BS.take 1 (BS.drop (spanStart sp) sourceBytes) == ":" =
@@ -696,20 +697,33 @@ projectSettingSites ws = styleNames <> manifestNames <> layoutNames <> concatMap
       ]
     atName f site key def = ProjectSite key (Location f (nameStart site) (nameEnd site)) def (Just (nameQuote site)) False False
 
--- | The string literals of the caption= of the tikz fences after @math.
+{- | The string literals that are text of the source: caption= of the tikz
+fences after @math, and the values of the index marks (root ADR 0789).
+-}
 captionValues :: File -> [SrcSpan]
 captionValues (File _ blocks) = concatMap block blocks
   where
     block (Located _ b) = case b of
+      Paragraph is -> inlines is
+      Heading _ is -> inlines is
+      Table _ headers rows -> concatMap inlines (headers <> concat rows)
       BulletList items -> concatMap (concatMap block) items
       OrderedList items -> concatMap (concatMap block) items
-      DefList groups -> concatMap (concatMap (concatMap block) . dgDefs) groups
-      BlockCommand _ _ _ body -> concatMap block body
+      DefList groups -> concat [concatMap inlines terms <> concatMap (concatMap block) defs | DefGroup terms defs <- groups]
+      BlockCommand _ args prose body -> concatMap argument args <> maybe [] (inlines . locValue) prose <> concatMap block body
       Attributed _ (Just (Located _ (CodeBlock _ args _))) -> [sp | Located sp (Keyword _ (CaptionArg _)) <- args]
       Attributed attrs body -> concatMap block (attrs <> maybe [] pure body)
       Fenced _ body -> concatMap block body
       Quoted body -> concatMap block body
       ProseFence body -> concatMap block body
+      _ -> []
+    inlines = concatMap $ \(Located _ i) -> case i of
+      Command _ args slots -> concatMap argument args <> concatMap inlines slots
+      _ -> []
+    argument (Located sp a) = case a of
+      Positional (CommandArg i) -> inlines [i]
+      Keyword _ (CommandArg i) -> inlines [i]
+      Keyword _ (ProseArg (StringLit _) _ _) -> [sp]
       _ -> []
 
 projectSourceSites :: Source -> [ProjectSite]
@@ -2221,6 +2235,7 @@ argumentAt source off (File _ blocks) = listToMaybe (concatMap blockArgs blocks)
       ExprArg e -> exprArgs e
       CommandArg i -> inlineArgs i
       CaptionArg is -> concatMap inlineArgs is
+      ProseArg _ is _ -> concatMap inlineArgs is
       _ -> []
     -- the keyword arguments of the calls of an expression, the inner first
     exprArgs (Located sp _) | off < spanStart sp || spanEnd sp < off = []

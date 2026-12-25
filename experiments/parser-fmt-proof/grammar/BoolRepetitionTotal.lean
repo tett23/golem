@@ -1,5 +1,6 @@
 import PlusComposition
 import OptionalBoolTotal
+variable [PegModel.ParseEnv]
 namespace BoolRepetitionTotal
 open PegModel OptionalBoolTotal
 abbrev ValuesResult := Except String (Option (List Char × List Bool))

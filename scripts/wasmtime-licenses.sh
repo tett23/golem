@@ -34,12 +34,12 @@
 #   8. c-objects.tsv: the C and assembly members of each libwasmtime.a; the
 #      component column is filled by hand and kept from the previous output
 set -eu
-VERSION=50.0.1
-# the commit of the tag v50.0.1 (git ls-remote, 2026-11-10)
-COMMIT=c307ec81de02852d815e9849f7c89d955c03c30d
-RUSTC_VERSION=1.99.0
+VERSION=48.0.12
+# the commit of the tag v48.0.12 (git ls-remote, 2026-12-24)
+COMMIT=41bebab129cd4beef397c702738ac0685c6b63d1
+RUSTC_VERSION=1.97.0
 # the SHA-256 of compiler-rt/LICENSE.TXT of llvm-project at the version
-# of LLVM of rustc $RUSTC_VERSION (llvmorg-23.1.1, the blob
+# of LLVM of rustc $RUSTC_VERSION (llvmorg-22.1.6, the blob
 # 5a79a1b9d5cb0af9a779751f07033e44ca3b14d8 of the tag, as of llvmorg-22.1.8
 # for rustc 1.98.0); recorded at the
 # first full run (2026-10-13)
@@ -68,9 +68,9 @@ fi
 sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 archive_sha() {
   case "$1" in
-    aarch64-macos) echo a49327ca596fae51cd92e230265132112bb7896c5a24e4d58cd05b56612e26bb ;;
-    x86_64-musl) echo 579216d5979f3b2f0714c039e097de13f0e6af62bbaa96588a0de1b7de9c20cb ;;
-    aarch64-musl) echo 3f9f1875a83a3764987e34138db364d149d75b573c3e725559b779ba781f0e2f ;;
+    aarch64-macos) echo 68d78134443917d4b57c32c5c899f48a78d0c0916c82f12e448ee52ada45876d ;;
+    x86_64-musl) echo e5582b14fa50da122321c42cb3d51c6d2d321ccd49e04aa184fa70de51d129d1 ;;
+    aarch64-musl) echo cd028a58b77486ee628033aa02be77965f7e91b3105eb089db22afcefa3938d8 ;;
   esac
 }
 triple() {
@@ -92,7 +92,7 @@ LINKS_TOP='rayon-core wasmtime-c-api-impl'
 # to the registry (the license chosen is in NOTE)
 NOFILE_TABLE='fxprof-processed-profile-0.8.1	anyhow-1.0.103/LICENSE-APACHE	MIT OR Apache-2.0: Apache-2.0; the text from anyhow 1.0.103
 souper-ir-2.1.0	anyhow-1.0.103/LICENSE-APACHE	MIT OR Apache-2.0: Apache-2.0; the text from anyhow 1.0.103
-wast-35.0.2	wast-258.0.3/LICENSE-Apache-2.0_WITH_LLVM-exception	the text from wast 258.0.3 of the same project (wasm-tools)
+wast-35.0.2	wast-254.0.2/LICENSE-Apache-2.0_WITH_LLVM-exception	the text from wast 254.0.2 of the same project (wasm-tools)
 ittapi-0.4.0	ittapi-sys-0.4.0/LICENSES/BSD-3-Clause.txt ittapi-sys-0.4.0/LICENSES/GPL-2.0-only.txt	the texts from ittapi-sys 0.4.0 of the same project (intel/ittapi)'
 
 NEW=$WORK/out

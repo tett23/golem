@@ -5,17 +5,20 @@ text join their text, the HTML links each number to its entry.
 module Golem.Doc.Citation
   ( CitePiece (..),
     citationPieces,
+    affixPieces,
     citationText,
     citationOffsets,
     citationCount,
   )
 where
 
+import Data.Functor (void)
 import Data.List (mapAccumL, sortOn)
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
+import Golem.Doc.Plain (inlineTextWith)
 import Golem.Syntax.Span (SrcSpan)
 
 {- | A piece of a mark: a number and the key it stands for, text, or the
@@ -27,6 +30,7 @@ data CitePiece
   | CiteReference !Text !Text -- a key and its explicitly formatted number
   | CiteNoteNumber !SrcSpan !Int !(Maybe Text) !(Maybe Text) -- first-note identity, S1 number, notation and preformatted value (root ADR 0470)
   | CiteText !Text -- text: brackets, separators, an unnumbered key
+  | CiteInlines !Text ![Inline] -- text with markup: its characters, and what is set (root ADR 0790)
   | CiteLocator !Text !Text -- the label of a locator and its value: "pp." "5–7"
   | CiteLocatorFormatted !Text !Text !Text !Bool -- label, literal delimiter, value, and whether the label follows (root ADR 0480)
   deriving stock (Eq, Show)
@@ -46,8 +50,8 @@ the PDF sets it so, the HTML and the plain text leave the mark out. Literal
 prefixes and suffixes stay with their item (root ADR 0385). A visible
 affix prevents a run from hiding individual numbers; empty affixes do not.
 -}
-citationPieces :: [(CiteItem r, Maybe Int)] -> [CitePiece]
-citationPieces items =
+citationPieces :: (Rational -> Text) -> [(CiteItem r, Maybe Int)] -> [CitePiece]
+citationPieces number items =
   [CiteText "["] <> body <> [CiteText "]"]
   where
     body
@@ -58,13 +62,12 @@ citationPieces items =
           let numbered = sortOn snd [(citKey i, n) | (i, Just n) <- items]
               unnumbered = [[CiteText (citKey i)] | (i, Nothing) <- items]
            in joinWith ", " (map runPieces (runs numbered) <> unnumbered)
-    hasAffix item = not (all T.null [text | Text _ text <- citPrefix item <> citSuffix item])
-    affix inlines = [CiteText text | Text _ text <- inlines, not (T.null text)]
+    hasAffix item = not (null (affixPieces number (citPrefix item) <> affixPieces number (citSuffix item)))
     located (i, n) =
-      affix (citPrefix i)
+      affixPieces number (citPrefix i)
         <> [maybe (CiteText (citKey i)) (CiteNumber (citKey i)) n]
         <> maybe [] (\l -> [CiteText ", ", locatorPiece l]) (citLocator i)
-        <> affix (citSuffix i)
+        <> affixPieces number (citSuffix i)
     runPieces = \case
       [(k, n)] -> [CiteNumber k n]
       run@((k, n) : _ : _ : _) | (k', n') <- last run -> [CiteNumber k n, CiteText "\x2013", CiteNumber k' n']
@@ -73,6 +76,16 @@ citationPieces items =
       [] -> []
       [x] -> x
       x : rest -> x <> [CiteText sep] <> joinWith sep rest
+
+-- | The pieces of a prefix or a suffix: its text, or its inlines when it has markup (root ADR 0790). The text of a number is given, as to 'inlineTextWith'.
+affixPieces :: (Rational -> Text) -> [InlineF r] -> [CitePiece]
+affixPieces number inlines = case traverse plain inlines of
+  Just texts -> [CiteText text | let text = T.concat texts, not (T.null text)]
+  Nothing -> [CiteInlines (foldMap (inlineTextWith number) inlines) (map void inlines)]
+  where
+    plain = \case
+      Text _ text -> Just text
+      _ -> Nothing
 
 -- | The runs of consecutive numbers of a list of ascending numbers.
 runs :: [(Text, Int)] -> [[(Text, Int)]]
@@ -106,6 +119,7 @@ citationText = T.concat . map piece
       CiteReference _ t -> t
       CiteNoteNumber _ n _ value -> fromMaybe (T.pack (show n)) value
       CiteText t -> t
+      CiteInlines t _ -> t
       CiteLocator l v -> l <> " " <> v
       CiteLocatorFormatted label delimiter value after -> if after then value <> delimiter <> label else label <> delimiter <> value
 

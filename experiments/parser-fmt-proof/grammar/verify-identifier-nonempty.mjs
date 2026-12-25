@@ -31,8 +31,8 @@ export function verifyIdentifierNonempty({here,work,lean,growthEnv}) {
   const wrapper=range(source('CstWrapper'),'namespace CstWrapper','theorem I1_generated_word_token');
   assert.deepEqual([...wrapper.text.matchAll(/^(?:inductive|def|theorem|axiom|opaque) (\w+)/gm)].map(m=>m[1]),
     ['Element','consumed','wrap','project','consumed_append','wrap_token','wrap_inline','wrap_node']);
-  const testPrefix='import PegModel\nnamespace PegModelTest\n',testSuffix='end PegModelTest\n';
-  const wrapperPrefix='import Generated\nimport PegModelTest\n',wrapperSuffix='end CstWrapper\n';
+  const testPrefix='import PegModel\nvariable [PegModel.ParseEnv]\nnamespace PegModelTest\n',testSuffix='end PegModelTest\n';
+  const wrapperPrefix='import Generated\nimport PegModelTest\nvariable [PegModel.ParseEnv]\n',wrapperSuffix='end CstWrapper\n';
   const generated=readFileSync(join(work,'Generated.lean'),'utf8');
   const lines=generated.split('\n'),positions=lines.flatMap((line,index)=>line.includes('name := "ExprIdent"')?[index]:[]);
   assert.equal(positions.length,1);const index=positions[0];
@@ -41,6 +41,7 @@ export function verifyIdentifierNonempty({here,work,lean,growthEnv}) {
   assert.equal(generated.split('\n').filter((line,index)=>line!==lines[index]).length,1);
   const mutated=lines.join('\n');
   const runtime=`import ExprIdentTrace
+attribute [local instance] PegModel.undeclaredEnv
 #eval show IO Unit from do
   match ExprIdentTrace.capture 30 [']'] with
   | .ok (some (_,fields)) =>
@@ -50,10 +51,12 @@ export function verifyIdentifierNonempty({here,work,lean,growthEnv}) {
   | _ => pure ()
 `;
   const baseline=`import ExprIdentTrace
+attribute [local instance] PegModel.undeclaredEnv
 example : PegModel.recognizeEnv Generated.pegGrammar [] 30 (.ref "ExprIdent" []) [']'] = .ok none := by rfl
 example : ExprIdentTrace.capture 30 [']'] = .ok none := by rfl
 `;
   const counter=`import ExprIdentTrace
+attribute [local instance] PegModel.undeclaredEnv
 example : Generated.pegGrammar.tokens.contains "ExprIdent" = true := by decide
 example : Generated.pegGrammar.inline.contains "ExprIdent" = false := by decide
 example : PegModel.recognizeEnv Generated.pegGrammar [] 30 (.ref "ExprIdent" []) [']'] = .ok (some [']']) := by rfl

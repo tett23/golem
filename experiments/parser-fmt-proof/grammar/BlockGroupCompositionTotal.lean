@@ -1,6 +1,7 @@
 import CachedPayloadCoherence
 import LastBoolGuardTotal
 import UnboundSequenceTotal
+variable [PegModel.ParseEnv]
 namespace BlockGroupCompositionTotal
 open PegModel
 

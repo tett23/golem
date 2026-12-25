@@ -1,6 +1,6 @@
 #!/bin/sh
 # Downloads the wasmtime C API for this platform into third_party/wasmtime
-# and checks its SHA-256 (golem-plugin ADR 0001: wasmtime 50.0.1).
+# and checks its SHA-256 (golem-plugin ADR 0001: wasmtime 48.0.12).
 # On musl (Alpine), for which the glibc archives cannot be linked, it uses
 # the musl archives of the same release (docs/adr/0004).
 #
@@ -20,17 +20,17 @@ case ${1:-} in
   "") ;;
   *) echo "usage: fetch-wasmtime.sh [--expected]" >&2; exit 2 ;;
 esac
-VERSION=50.0.1
+VERSION=48.0.12
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 is_musl() {
   [ -f /etc/alpine-release ] || { ldd --version 2>&1 || true; } | grep -q musl
 }
 case "$(uname -s)-$(uname -m)" in
-  Darwin-arm64) ARCH=aarch64-macos; SHA=a49327ca596fae51cd92e230265132112bb7896c5a24e4d58cd05b56612e26bb ;;
+  Darwin-arm64) ARCH=aarch64-macos; SHA=68d78134443917d4b57c32c5c899f48a78d0c0916c82f12e448ee52ada45876d ;;
   Linux-x86_64)
-    if is_musl; then ARCH=x86_64-musl; SHA=579216d5979f3b2f0714c039e097de13f0e6af62bbaa96588a0de1b7de9c20cb; else ARCH=x86_64-linux; SHA=e2c0c26e1aef52f82f0b9918ad6f34cc30f4b557aee3e261cb127a9462be8f4d; fi ;;
+    if is_musl; then ARCH=x86_64-musl; SHA=e5582b14fa50da122321c42cb3d51c6d2d321ccd49e04aa184fa70de51d129d1; else ARCH=x86_64-linux; SHA=90dc896b79480ac4725cad43cb2a3b9173eaf7501e3bdae919dc1c285723455c; fi ;;
   Linux-aarch64)
-    if is_musl; then ARCH=aarch64-musl; SHA=3f9f1875a83a3764987e34138db364d149d75b573c3e725559b779ba781f0e2f; else ARCH=aarch64-linux; SHA=1a36140a016a9cc098f02a37bb0cc7be6451032861ba70049127928d2f31ef84; fi ;;
+    if is_musl; then ARCH=aarch64-musl; SHA=cd028a58b77486ee628033aa02be77965f7e91b3105eb089db22afcefa3938d8; else ARCH=aarch64-linux; SHA=2c2407ed739838156898a7b07f66ff79785a50ecf05340e942b3ea5f29057423; fi ;;
   *) echo "unsupported platform: $(uname -s)-$(uname -m)" >&2; exit 1 ;;
 esac
 NAME=wasmtime-v$VERSION-$ARCH-c-api

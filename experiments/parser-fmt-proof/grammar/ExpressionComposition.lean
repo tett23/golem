@@ -1,5 +1,6 @@
 import RuleRepetition
 import ThrowingPrefixTotal
+variable [PegModel.ParseEnv]
 
 namespace ExpressionComposition
 

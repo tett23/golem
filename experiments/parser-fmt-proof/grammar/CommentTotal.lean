@@ -1,4 +1,5 @@
 import LineBoundaryTotal
+variable [PegModel.ParseEnv]
 
 namespace CommentTotal
 

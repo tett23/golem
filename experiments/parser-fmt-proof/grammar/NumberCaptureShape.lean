@@ -1,6 +1,7 @@
 import CstWrapper
 import SuffixSafety
 import LexicalTotal
+variable [PegModel.ParseEnv]
 namespace NumberCaptureShape
 open PegModel CstWrapper
 set_option autoImplicit false

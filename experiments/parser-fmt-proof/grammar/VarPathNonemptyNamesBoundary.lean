@@ -1,4 +1,5 @@
 import VarPathNonemptyNames
+attribute [local instance] PegModel.undeclaredEnv
 #check VarPathNonemptyNames.I1_capture_head
 #check VarPathNonemptyNames.I1_names_nonempty
 example (fuel : Nat) (input rest : List Char) (fields : List CstWrapper.Element)

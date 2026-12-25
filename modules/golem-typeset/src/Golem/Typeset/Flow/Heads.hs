@@ -53,6 +53,7 @@ import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.IR
 import Golem.Doc.Url (checkUrl)
@@ -610,7 +611,7 @@ tocLineErrors :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
 tocLineErrors fe units =
   [ diagnostic "G07117" Error (fromMaybe (uSpan u) (written l)) ("目次の階層 " <> T.pack (show l) <> " の項目の行の長さが、段落スタイル " <> tocStyleName l <> " の一字に足りません。indent、first-line-indent、end-indent を狭めてください")
   | (l, u) <- Map.toList (Map.fromListWith (\_ first' -> first') [(l, u) | (_, u) <- units, UTocEntry l _ _ _ <- [uKind u]]),
-    UTocEntry _ _ (Indent st f e _) r <- [uKind u],
+    UTocEntry _ _ Indent {inStart = st, inFirst = f, inEnd = e} r <- [uKind u],
     feMeasure (forUnit fe u) - max (st + f) st - e - r < lkSize (uLook u)
   ]
   where
@@ -662,8 +663,8 @@ indexLines vertical headings pageOf = go Nothing
       let (prevMain', entries) = mapAccumL entryLines prevMain (isGroups s)
        in [IndexHeadingLine [CharStyle sp0 "strong" [txt (isHeading s)]] | headings] <> concat entries <> go prevMain' ss
     entryLines prevMain g = case (igTerms g, igReadings g) of
-      ([t], [r]) -> (Just (t, r), [IndexEntryLine (entry [] t g)])
-      ([t, sub], [r, _]) -> (Just (t, r), [IndexEntryLine [txt t] | prevMain /= Just (t, r)] <> [IndexEntryLine (entry [txt "　"] sub g)])
+      ([t], [r]) -> (Just (itText t, r), [IndexEntryLine (entry [] t g)])
+      ([t, sub], [r, _]) -> (Just (itText t, r), [IndexEntryLine (itInlines t) | prevMain /= Just (itText t, r)] <> [IndexEntryLine (entry [txt "　"] sub g)])
       _ -> (prevMain, [])
     entry prefix term g =
       let runs = indexPageRuns (mapMaybe ends (igLocators g))
@@ -679,9 +680,9 @@ indexLines vertical headings pageOf = go Nothing
             | plIndex a == plIndex b = linked (firstOn a False) a
             | otherwise = linked (firstOn a False) a <> [txt (if vertical then "〜" else "\x2013")] <> linked (firstOn b True <|> firstOn b False) b
        in prefix
-            <> [txt term]
+            <> itInlines term
             <> (if null runs then [] else txt "　" : intercalate [txt (if vertical then "、" else ", ")] (map run runs))
-            <> [txt refs | not (T.null refs)]
+            <> refs
     markEnds = \case
       AtMark (_, m) -> [(m, False)]
       Between (_, a) (_, b) -> [(a, False), (b, True)]
@@ -721,7 +722,7 @@ begin, and the two ends in two sections.
 indexRangeDiagnostics :: Book -> (SrcSpan -> Maybe PageLabel) -> [Diagnostic]
 indexRangeDiagnostics book pageOf =
   concat
-    [ range (T.intercalate "/" (igTerms g)) a b
+    [ range (T.intercalate "/" (map itText (igTerms g))) a b
     | (_, sections) <- bookIndexes book,
       g <- concatMap isGroups sections,
       Between (_, a) (_, b) <- igLocators g
@@ -755,7 +756,7 @@ channelLines vertical pageOf locators = map line
 number, such as @[n] @) and the entry, or the key when it has none; a URL is in the character style url (golem-doc ADR 0005),
 and a link when it passes the checks of [link] (docs/adr ADR 0182).
 -}
-bibliographyLinesWithLabels :: (Text -> Int -> Text) -> Map Text [EntryPart] -> [(Text, Int)] -> [[Inline]]
+bibliographyLinesWithLabels :: (Text -> Int -> Text) -> Map Text [EntryPart Inline] -> [(Text, Int)] -> [[Inline]]
 bibliographyLinesWithLabels labelFor bib cites =
   -- the number its own inline: the label of the entry (docs/adr ADR 0183)
   [ [Text sp0 label | let { label = labelFor k n }, not (T.null label)] <> merged (fromMaybe [EntryText k] (Map.lookup k bib))
@@ -766,6 +767,7 @@ bibliographyLinesWithLabels labelFor bib cites =
     merged = \case
       EntryText a : EntryText b : rest -> merged (EntryText (a <> b) : rest)
       EntryText a : rest -> Text sp0 a : merged rest
+      EntryMarkup _ is : rest -> is <> merged rest
       EntryStyled name parts : rest -> CharStyle sp0 name (merged parts) : merged rest
       EntryUrl u : rest
         | Nothing <- checkUrl u -> Link sp0 u [CharStyle sp0 "url" [Text sp0 u]] : merged rest

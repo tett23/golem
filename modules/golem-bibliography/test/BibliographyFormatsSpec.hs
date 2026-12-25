@@ -17,12 +17,12 @@ tests =
     [ testCase "root ADR 0470 I5: deferred fragment metadata keeps each slot notation while other values are formatted" $ do
         parsed <- either (assertFailure . T.unpack) pure (parseBibliographyPiece ["first-note", "edition"] "({first-note:kanji})/{first-note:circled}/{first-note}/{edition:ordinal-en}")
         let values key _ = lookup key [("first-note", "60"), ("edition", "2")]
-        fmap (map (second (fmap notationName)) . concat) (renderBibliographyFragmentsDeferring (== "first-note") values [parsed])
-          @?= Right [(BibliographyLiteral "(", Nothing), (BibliographyField "first-note" "60", Just "kanji"), (BibliographyLiteral ")/", Nothing), (BibliographyField "first-note" "60", Just "circled"), (BibliographyLiteral "/", Nothing), (BibliographyField "first-note" "60", Nothing), (BibliographyLiteral "/", Nothing), (BibliographyField "edition" "2nd", Just "ordinal-en")],
+        fmap (map (second (fmap notationName)) . concat) (renderBibliographyFragmentsDeferring (== "first-note") values noMarkup [parsed])
+          @?= Right [(BibliographyLiteral "(", Nothing), (BibliographyField "first-note" "60" Nothing, Just "kanji"), (BibliographyLiteral ")/", Nothing), (BibliographyField "first-note" "60" Nothing, Just "circled"), (BibliographyLiteral "/", Nothing), (BibliographyField "first-note" "60" Nothing, Nothing), (BibliographyLiteral "/", Nothing), (BibliographyField "edition" "2nd" Nothing, Just "ordinal-en")],
       testCase "root ADR 0470 I5: deferred fragment omission still uses required, optional and absence contexts" $ do
         parsed <- either (assertFailure . T.unpack) pure (traverse (parseBibliographyPiece ["first-note", "title"]) ["{title}{first-note:circled}", "({first-note?:kanji})", "{!first-note}missing"])
-        let output given = concat <$> renderBibliographyFragmentsDeferring (== "first-note") (\key _ -> if key == "first-note" then given else Nothing) parsed
-        fmap (map fst) (output (Just "60")) @?= Right [BibliographyLiteral "(", BibliographyField "first-note" "60", BibliographyLiteral ")"]
+        let output given = concat <$> renderBibliographyFragmentsDeferring (== "first-note") (\key _ -> if key == "first-note" then given else Nothing) noMarkup parsed
+        fmap (map fst) (output (Just "60")) @?= Right [BibliographyLiteral "(", BibliographyField "first-note" "60" Nothing, BibliographyLiteral ")"]
         fmap (map fst) (output Nothing) @?= Right [BibliographyLiteral "(", BibliographyLiteral ")", BibliographyLiteral "missing"],
       testCase "root ADR 0480 I5, root ADR 0495 I3: DOI and URL absence conditions cover all presence combinations" $
         mapM_
@@ -43,7 +43,7 @@ tests =
       testCase "root ADR 0480 I5, root ADR 0495 I3: guards produce no field fragments and preserve literal escapes" $ do
         parsed <- either (assertFailure . T.unpack) pure (parseBibliographyPiece ["DOI", "URL"] "{!DOI}\\{{URL}\\}")
         plain (\name _ -> if name == "URL" then Just "literal {!DOI}" else Nothing) [parsed]
-          @?= Right [BibliographyLiteral "{", BibliographyField "URL" "literal {!DOI}", BibliographyLiteral "}"]
+          @?= Right [BibliographyLiteral "{", BibliographyField "URL" "literal {!DOI}" Nothing, BibliographyLiteral "}"]
         bibliographyPieceFields parsed @?= ["DOI", "URL"],
       testCase "root ADR 0480 I5, root ADR 0495 I3: every guard uses the plain field availability context" $
         contextual (\case Nothing -> Just "Oct."; Just _ -> Nothing) ["{!month}missing"] @?= Right [],
@@ -61,7 +61,7 @@ tests =
         render ["edition"] [("edition", value)] ["{edition:ordinal-en}"] @?= Right (value <> "rd"),
       testCase "root ADR 0480 I6, root ADR 0495 I3: ordinal formatting retains its field identity and punctuation" $
         fragments [("volume", "2")] ["({volume:ordinal-en})"]
-          @?= Right [BibliographyLiteral "(", BibliographyField "volume" "2nd", BibliographyLiteral ")"],
+          @?= Right [BibliographyLiteral "(", BibliographyField "volume" "2nd" Nothing, BibliographyLiteral ")"],
       testCase "root ADR 0480 I6, root ADR 0495 I3: zero and negative integers are range errors" $
         mapM_ (\value -> assertBool (T.unpack value) (isLeft (render ["edition"] [("edition", value)] ["{edition:ordinal-en}"]))) ["0", "+0", "000", "-0", "-1", "-12"],
       testCase "root ADR 0480 I6, root ADR 0495 I3: non-integers and already formatted strings retain their spelling" $
@@ -75,33 +75,39 @@ tests =
         render ["edition"] [("edition", "2")] ["{edition:kanji}"] @?= Right "二",
       testCase "root ADR 0470 I8, root ADR 0495 I3: a month label and numeric month use their own contexts" $
         contextual (Just . maybe "Oct." (const "10")) ["{month}", "/", "{month:kanji}"]
-          @?= Right [BibliographyField "month" "Oct.", BibliographyLiteral "/", BibliographyField "month" "十"],
+          @?= Right [BibliographyField "month" "Oct." Nothing, BibliographyLiteral "/", BibliographyField "month" "十" Nothing],
       testCase "root ADR 0470 I3, root ADR 0495 I3: required presence is checked in the requested notation context" $
         contextual (\case Nothing -> Nothing; Just _ -> Just "10") ["({month})", "{month:kanji}"]
-          @?= Right [BibliographyField "month" "十"],
+          @?= Right [BibliographyField "month" "十" Nothing],
       testCase "root ADR 0470 I3, root ADR 0495 I3: a missing numeric context suppresses its whole required piece" $
         contextual (\case Nothing -> Just "Oct."; Just _ -> Nothing) ["{month} {month:kanji}"] @?= Right [],
       testCase "root ADR 0470 I3, root ADR 0495 I3: an optional missing numeric context keeps literal punctuation" $
         contextual (\case Nothing -> Just "Oct."; Just _ -> Nothing) ["{month}({month?:kanji})"]
-          @?= Right [BibliographyField "month" "Oct.", BibliographyLiteral "(", BibliographyLiteral ")"],
+          @?= Right [BibliographyField "month" "Oct." Nothing, BibliographyLiteral "(", BibliographyLiteral ")"],
       testCase "root ADR 0470 I8, root ADR 0495 I3: contextual numeric values retain notation range errors" $
         assertBool "Roman 4000 is not hidden by the plain month label" (isLeft (contextual (Just . maybe "Oct." (const "4000")) ["{month:upper-roman}"])),
       testCase "root ADR 0470 I2: character styles affect fields and preserve URL parts" $
-        bibliographyEntryParts (Map.fromList [("title", "italic"), ("URL", "strong")]) [[BibliographyField "title" "Title", BibliographyLiteral ". ", BibliographyField "URL" "https://example.org"]]
+        entryParts (Map.fromList [("title", "italic"), ("URL", "strong")]) [[BibliographyField "title" "Title" Nothing, BibliographyLiteral ". ", BibliographyField "URL" "https://example.org" Nothing]]
           @?= [EntryStyled "italic" [EntryText "Title"], EntryText ". ", EntryStyled "strong" [EntryUrl "https://example.org"]],
       testCase "root ADR 0470 I2: an unstyled field retains ordinary text" $
-        bibliographyEntryParts Map.empty [[BibliographyField "title" "Title", BibliographyField "URL" "https://example.org"]] @?= [EntryText "Title", EntryUrl "https://example.org"],
+        entryParts Map.empty [[BibliographyField "title" "Title" Nothing, BibliographyField "URL" "https://example.org" Nothing]] @?= [EntryText "Title", EntryUrl "https://example.org"],
+      testCase "root ADR 0790: markup goes with the value as written, and a field with markup is one part" $ do
+        parsed <- either (assertFailure . T.unpack) pure (traverse (parseBibliographyPiece ["title", "volume"]) ["{title}", " {volume}", " {volume:upper-roman}"])
+        pieces <- either (assertFailure . T.unpack) (pure . map (map fst)) (renderBibliographyFragmentsDeferring (const False) (\key _ -> lookup key [("title", "見 http://e.org/a"), ("volume", "2")]) (`lookup` [("title", [1 :: Int]), ("volume", [2])]) parsed)
+        concat pieces @?= [BibliographyField "title" "見 http://e.org/a" (Just [1]), BibliographyLiteral " ", BibliographyField "volume" "2" (Just [2]), BibliographyLiteral " ", BibliographyField "volume" "II" Nothing]
+        bibliographyEntryParts (Map.singleton "title" "strong") pieces
+          @?= [EntryStyled "strong" [EntryMarkup "見 http://e.org/a" [1]], EntryText " ", EntryMarkup "2" [2], EntryText " ", EntryText "II"],
       testCase "root ADR 0470 I8, root ADR 0495 I3: fragment rendering preserves notation errors" $
         assertBool "Roman 4000 must report the same error" (isLeft (fragments [("volume", "4000")] ["{volume:upper-roman}"])),
       testCase "root ADR 0470 I3, root ADR 0495 I3: fragment values remain literal text" $
-        fragments [("title", "{URL}")] ["{title}"] @?= Right [BibliographyField "title" "{URL}"],
+        fragments [("title", "{URL}")] ["{title}"] @?= Right [BibliographyField "title" "{URL}" Nothing],
       testCase "root ADR 0470 I3, root ADR 0495 I3: fragments retain fields separately from punctuation" $
         fragments [("title", "題"), ("URL", "https://example.org")] ["{title}. ", "{URL}"]
-          @?= Right [BibliographyField "title" "題", BibliographyLiteral ". ", BibliographyField "URL" "https://example.org"],
+          @?= Right [BibliographyField "title" "題" Nothing, BibliographyLiteral ". ", BibliographyField "URL" "https://example.org" Nothing],
       testCase "root ADR 0470 I3, root ADR 0495 I3: omitted fragment pieces retain no punctuation" $
-        fragments [("title", "題")] ["{title}", " ({volume})"] @?= Right [BibliographyField "title" "題"],
+        fragments [("title", "題")] ["{title}", " ({volume})"] @?= Right [BibliographyField "title" "題" Nothing],
       testCase "root ADR 0470 I8, root ADR 0495 I3: numeric fragments keep their original field name" $
-        fragments [("volume", "12")] ["第{volume:kanji}巻"] @?= Right [BibliographyLiteral "第", BibliographyField "volume" "十二", BibliographyLiteral "巻"],
+        fragments [("volume", "12")] ["第{volume:kanji}巻"] @?= Right [BibliographyLiteral "第", BibliographyField "volume" "十二" Nothing, BibliographyLiteral "巻"],
       testCase "root ADR 0470 I3, root ADR 0495 I3: optional absent fragment fields do not produce empty nodes" $
         fragments [] ["a{title?}b"] @?= Right [BibliographyLiteral "a", BibliographyLiteral "b"],
       testCase "root ADR 0470 I3, root ADR 0495 I3: empty fragments have no output nodes" $
@@ -163,14 +169,20 @@ render names values pieces = do
   T.concat . map text <$> plain (\key _ -> lookup key values) parsed
   where
     text (BibliographyLiteral t) = t
-    text (BibliographyField _ t) = t
+    text (BibliographyField _ t _) = t
 
-fragments :: [(Text, Text)] -> [Text] -> Either Text [BibliographyFragment]
+fragments :: [(Text, Text)] -> [Text] -> Either Text [BibliographyFragment ()]
 fragments values source = traverse (parseBibliographyPiece ["title", "URL", "volume"]) source >>= plain (\key _ -> lookup key values)
 
-contextual :: (Maybe Notation -> Maybe Text) -> [Text] -> Either Text [BibliographyFragment]
+contextual :: (Maybe Notation -> Maybe Text) -> [Text] -> Either Text [BibliographyFragment ()]
 contextual value source = traverse (parseBibliographyPiece ["month"]) source >>= plain (\_ notation -> value notation)
 
+entryParts :: Map.Map Text Text -> [[BibliographyFragment ()]] -> [EntryPart ()]
+entryParts = bibliographyEntryParts
+
+noMarkup :: Text -> Maybe [()]
+noMarkup = const Nothing
+
 -- | The product renderer with no deferred field (root ADR 0495 I3).
-plain :: (Text -> Maybe Notation -> Maybe Text) -> [BibliographyPiece] -> Either Text [BibliographyFragment]
-plain value = fmap (concatMap (map fst)) . renderBibliographyFragmentsDeferring (const False) value
+plain :: (Text -> Maybe Notation -> Maybe Text) -> [BibliographyPiece] -> Either Text [BibliographyFragment ()]
+plain value = fmap (concatMap (map fst)) . renderBibliographyFragmentsDeferring (const False) value noMarkup

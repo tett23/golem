@@ -1,4 +1,5 @@
 import VarPathLossless
+attribute [local instance] PegModel.undeclaredEnv
 namespace VarPathLosslessBoundary
 
 theorem root_adr0351_i1_actual (fuel : Nat) (input rest : List Char) (fields : List CstWrapper.Element)

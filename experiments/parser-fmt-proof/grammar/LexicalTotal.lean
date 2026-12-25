@@ -1,5 +1,6 @@
 import LineBoundaryTotal
 import RuleRepetition
+variable [PegModel.ParseEnv]
 
 namespace LexicalTotal
 

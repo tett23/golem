@@ -2,6 +2,7 @@ module Main (main) where
 
 import Bibliography0626Spec qualified
 import BibliographyExamplesSpec qualified
+import BibliographyMarkupSpec (bibliographyMarkupTests)
 import BookLanguageSpec (bookLanguageTests)
 import BuildSpec
 import BundledGoldenSpec (bundledGoldenTests)
@@ -21,6 +22,7 @@ import Golem.TestSupport.Watchdog (watchTests)
 import HtmlSyntaxBuildSpec (htmlSyntaxBuildTests)
 import InMemorySpec (inMemoryTests)
 import IndexColumnsSpec (indexColumnsTests)
+import IndexMarkupOutputsSpec (indexMarkupOutputTests)
 import IndexRangeSpec (indexRangeTests)
 import InsideLinksSpec (insideLinksTests)
 import ManualEmetSpec (manualEmetTests)
@@ -59,6 +61,8 @@ tests skips =
   testGroup
     "golem-driver (ADR 0001)"
     ( [ testGroup "extended Japanese composition (root ADR 0380)" extendedJapaneseOutputTests,
+        testGroup "the markup in the terms of the index (root ADR 0789)" indexMarkupOutputTests,
+        testGroup "the markup of the bibliography and the citations (root ADR 0790)" bibliographyMarkupTests,
         htmlSyntaxBuildTests,
         indexRangeTests,
         indexColumnsTests,

@@ -1,5 +1,6 @@
 import ArgumentLoweringCorrespondence
 import PosArgTrace
+variable [PegModel.ParseEnv]
 set_option autoImplicit false
 namespace PosArgLoweringCorrespondence
 open PegModel CstWrapper KeywordTrace
@@ -74,27 +75,23 @@ private theorem single_ref (env : Params) (fuel : Nat) (read : ReaderEnv) (name 
     | none => simp [raw] at hit
     | some pair => cases pair; simpa [raw,PosArgTrace.sequenceEnv] using hit
 
-private theorem child_success (fuel : Nat) (input rest : List Char) (fields : List Element)
-    (hit : PosArgTrace.read Generated.pegGrammar fuel input = .ok (some (rest,fields))) :
-    ArgumentTrace.read Generated.pegGrammar (fuel-2) input = .ok (some (rest,fields)) := by
+private theorem child_success (ind fuel : Nat) (input rest : List Char) (fields : List Element)
+    (hit : PosArgTrace.read Generated.pegGrammar ind fuel input = .ok (some (rest,fields))) :
+    ArgumentTrace.read Generated.pegGrammar ind (fuel-2) input = .ok (some (rest,fields)) := by
   unfold PosArgTrace.read at hit
   split at hit
   · simp at hit
   · rw [PosArgTrace.posarg_found] at hit
     have htpl : (PosArgTrace.layout PosArgTrace.sourceRule).templateParams = [] := by rfl
-    have hpar : (PosArgTrace.layout PosArgTrace.sourceRule).params = ["allowSymbol"] := by rfl
+    have hpar : (PosArgTrace.layout PosArgTrace.sourceRule).params = ["allowSymbol","ind"] := by rfl
     have halts : (PosArgTrace.layout PosArgTrace.sourceRule).alts.map (·.items) = PosArgTrace.branches := by rfl
-    have hmap : List.mapM (integer []) ["False"] = some [0] := by rfl
+    have hmap : List.mapM (integer [("ind", ind)]) ["False","ind"] = some [0, ind] := by rfl
     dsimp only at hit
     rw [htpl, hpar, halts, hmap] at hit
     dsimp only [List.isEmpty, ite_true, List.length, beq_self_eq_true, List.zip, List.zipWith] at hit
     let reader : ReaderEnv := fun childEnv name childArgs source =>
       if name == "Argument" then
-        match childArgs.mapM (integer childEnv) with
-        | none => .error "opaque guarded trace argument"
-        | some childVals =>
-          ArgumentTrace.read Generated.pegGrammar (fuel-2) source
-            (childVals.map (fun v => if v == 0 then "False" else "True"))
+        ArgumentTrace.readEnv Generated.pegGrammar childEnv (fuel-2) childArgs source
       else if name == "Sp" then
         match recognizeEnv Generated.pegGrammar childEnv (fuel-2) (.ref "Sp" childArgs) source with
         | .error reason => .error reason
@@ -102,12 +99,12 @@ private theorem child_success (fuel : Nat) (input rest : List Char) (fields : Li
         | .ok (some r) =>
           if r == source then .ok (some (r, []))
           else .error "unmodeled non-token capture"
-      else leaf Generated.pegGrammar (fuel-2) name childArgs source
-    have hsp : ∀ r f, reader [("allowSymbol", 0)] "Sp" [] input = .ok (some (r, f)) → r = input ∧ f = [] := by
+      else leaf Generated.pegGrammar childEnv (fuel-2) name childArgs source
+    have hsp : ∀ r f, reader [("allowSymbol", 0), ("ind", ind)] "Sp" [] input = .ok (some (r, f)) → r = input ∧ f = [] := by
       intro r f h
       dsimp [reader] at h
       rw [if_neg (by decide), if_pos (by decide)] at h
-      cases hrec : recognizeEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel-2) (.ref "Sp" []) input with
+      cases hrec : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (fuel-2) (.ref "Sp" []) input with
       | error _ => simp [hrec] at h
       | ok v => cases v with
         | none => simp [hrec] at h
@@ -118,9 +115,9 @@ private theorem child_success (fuel : Nat) (input rest : List Char) (fields : Li
             exact ⟨heq ▸ h.1.symm, h.2.symm⟩
           · simp [heq] at h
     change finish Generated.pegGrammar "PosArg" input
-      (PosArgTrace.choicesEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel-2) reader PosArgTrace.branches input) = _ at hit
+      (PosArgTrace.choicesEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (fuel-2) reader PosArgTrace.branches input) = _ at hit
     simp only [finish,Except.map,Option.map,CstWrapper.wrap,PosArgTrace.posarg_inline,ite_true] at hit
-    cases result : PosArgTrace.choicesEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel-2) reader PosArgTrace.branches input with
+    cases result : PosArgTrace.choicesEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (fuel-2) reader PosArgTrace.branches input with
     | error reason => simp [result] at hit
     | ok answer => cases answer with
       | none => simp [result] at hit
@@ -128,20 +125,20 @@ private theorem child_success (fuel : Nat) (input rest : List Char) (fields : Li
         have parts : pair.fst = rest ∧ pair.snd = fields := by simpa [result] using hit
         have eq : pair = (rest,fields) := Prod.ext parts.1 parts.2
         subst pair
-        have hpred : predicate [("allowSymbol", 0)] " allowSymbol " = some false := by rfl
-        have hbranch0 : PosArgTrace.sequenceEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel-2) reader
-            [.semanticPred true " allowSymbol ", .ref "Ws" [], .andPred (.ref "SymbolLit" []), .ref "Argument" ["True"]] input =
+        have hpred : predicate [("allowSymbol", 0), ("ind", ind)] " allowSymbol " = some false := by rfl
+        have hbranch0 : PosArgTrace.sequenceEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (fuel-2) reader
+            [.semanticPred true " allowSymbol ", .ref "Ws" [], .andPred (.ref "SymbolLit" []), .ref "Argument" ["True","ind"]] input =
             .ok none := by
           simp [PosArgTrace.sequenceEnv, PosArgTrace.expressionEnv, hpred]
-        change (match PosArgTrace.sequenceEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel-2) reader
-            [.semanticPred true " allowSymbol ", .ref "Ws" [], .andPred (.ref "SymbolLit" []), .ref "Argument" ["True"]] input with
-          | .ok none => PosArgTrace.choicesEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel-2) reader
+        change (match PosArgTrace.sequenceEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (fuel-2) reader
+            [.semanticPred true " allowSymbol ", .ref "Ws" [], .andPred (.ref "SymbolLit" []), .ref "Argument" ["True","ind"]] input with
+          | .ok none => PosArgTrace.choicesEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (fuel-2) reader
             [[.ref "Sp" [],PosArgTrace.noComment,PosArgTrace.noKeyword,PosArgTrace.noDoubleSplat,.ref "SplatArgument" []],
-             [.ref "Sp" [],PosArgTrace.noComment,PosArgTrace.noKeyword,PosArgTrace.noSplat,.ref "Argument" ["False"]]] input
+             [.ref "Sp" [],PosArgTrace.noComment,PosArgTrace.noKeyword,PosArgTrace.noSplat,.ref "Argument" ["False","ind"]]] input
           | other => other) = _ at result
         rw [hbranch0] at result
         dsimp only at result
-        cases first : PosArgTrace.sequenceEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel-2) reader
+        cases first : PosArgTrace.sequenceEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (fuel-2) reader
           [.ref "Sp" [],PosArgTrace.noComment,PosArgTrace.noKeyword,PosArgTrace.noDoubleSplat,.ref "SplatArgument" []] input with
         | error reason => unfold PosArgTrace.choicesEnv at result; simp [first] at result
         | ok answer => cases answer with
@@ -150,8 +147,8 @@ private theorem child_success (fuel : Nat) (input rest : List Char) (fields : Li
             rw [first] at result
             dsimp only at result
             unfold PosArgTrace.choicesEnv at result
-            cases second : PosArgTrace.sequenceEnv Generated.pegGrammar [("allowSymbol", 0)] (fuel-2) reader
-              [.ref "Sp" [],PosArgTrace.noComment,PosArgTrace.noKeyword,PosArgTrace.noSplat,.ref "Argument" ["False"]] input with
+            cases second : PosArgTrace.sequenceEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (fuel-2) reader
+              [.ref "Sp" [],PosArgTrace.noComment,PosArgTrace.noKeyword,PosArgTrace.noSplat,.ref "Argument" ["False","ind"]] input with
             | error reason => simp [second] at result
             | ok answer => cases answer with
               | none => simp [second, PosArgTrace.choicesEnv] at result
@@ -162,30 +159,29 @@ private theorem child_success (fuel : Nat) (input rest : List Char) (fields : Li
                 have harg := single_ref _ _ _ _ _ _ _ _ last
                 dsimp [reader] at harg
                 rw [if_pos (by decide)] at harg
-                have hmap2 : List.mapM (integer [("allowSymbol", 0)]) ["False"] = some [0] := by rfl
-                rw [hmap2] at harg
+                rw [ArgumentTrace.readEnv_values _ _ [("ind", ind)] _ _ _ (by rfl)] at harg
                 exact harg
           | some pair =>
             have last := strip_guard _ _ _ _ _ _ _ _ (strip_guard _ _ _ _ _ _ _ _ (strip_guard _ _ _ _ _ _ _ _ (strip_sp _ _ _ _ _ _ _ hsp first)))
             have leafHit := single_ref _ _ _ _ _ _ _ _ last
-            change leaf Generated.pegGrammar (fuel-2) "SplatArgument" [] input = _ at leafHit
+            change leaf Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (fuel-2) "SplatArgument" [] input = _ at leafHit
             unfold leaf at leafHit
-            cases raw : recognizeEnv Generated.pegGrammar [] (fuel-2) (.ref "SplatArgument" []) input with
+            cases raw : recognizeEnv Generated.pegGrammar [("allowSymbol", 0), ("ind", ind)] (fuel-2) (.ref "SplatArgument" []) input with
             | error reason => simp [raw] at leafHit
             | ok value => cases value <;> simp [raw,show Generated.pegGrammar.tokens.contains "SplatArgument" = false from by decide] at leafHit
 
-theorem I1_capture_lower (fuel : Nat) (input rest : List Char) (fields : List Element)
-    (hit : PosArgTrace.read Generated.pegGrammar fuel input = .ok (some (rest,fields))) :
-    ArgumentTrace.read Generated.pegGrammar (fuel-2) input = .ok (some (rest,fields)) ∧
+theorem I1_capture_lower (ind fuel : Nat) (input rest : List Char) (fields : List Element)
+    (hit : PosArgTrace.read Generated.pegGrammar ind fuel input = .ok (some (rest,fields))) :
+    ArgumentTrace.read Generated.pegGrammar ind (fuel-2) input = .ok (some (rest,fields)) ∧
     ((∃ chars, fields = [.node "Argument" [.token "Word" chars]] ∧
-      ArgumentTrace.lower (PosArgTrace.read Generated.pegGrammar fuel input) =
+      ArgumentTrace.lower (PosArgTrace.read Generated.pegGrammar ind fuel input) =
         .ok (some (rest,[ArgumentTrace.Argument.positional (.word chars)]))) ∨
     (∃ chars, fields = [.node "Argument" [.token "StringLit" chars]] ∧
-      ArgumentTrace.lower (PosArgTrace.read Generated.pegGrammar fuel input) =
+      ArgumentTrace.lower (PosArgTrace.read Generated.pegGrammar ind fuel input) =
         .ok (some (rest,[ArgumentTrace.Argument.positional (.string (KeywordLowering.unquote chars))])))) := by
-  have child := child_success fuel input rest fields hit
+  have child := child_success ind fuel input rest fields hit
   refine ⟨child,?_⟩
-  have exactValue := ArgumentLoweringCorrespondence.I1_capture_lower (fuel-2) input rest fields child
+  have exactValue := ArgumentLoweringCorrespondence.I1_capture_lower ind (fuel-2) input rest fields child
   rw [child] at exactValue
   rw [hit]
   exact exactValue

@@ -412,5 +412,46 @@ HTML と EPUB では、URL をリンクにします。
 
 ほかのキー（[code: DOI] や [code: ISBN] など）は、書いてあってもかまいませんが、今は一覧に出しません。
 文献管理のソフトウェアが書き出したファイルを、そのまま置けるようにするためです。
+
+題や誌名に書いた [code: \[] と [code: \]] は、コマンドではなく、そのままの文字として組みます。
+縦組みの題の欧字を一字ずつ立てたり、題に数式を入れたりするときは、文献に [code: custom] を足し、その中の [code: golem] に、題と同じ名前の [code: title] でコマンドを書きます。
+
+```
+{
+  "id": "konishi2021",
+  "type": "article-journal",
+  "title": "SMをめぐる試論",
+  "custom": {
+    "golem": { "title": "[upright: SM]をめぐる試論" }
+  }
+}
+```
+
+コマンドを書けるのは、題、誌名、叢書の名前、発行者、[code: genre]、[code: medium]、[code: note] のような言葉のキーだけです。
+名前、日付、頁、URL、[code: DOI] には書けません。
+JSON の文字列の中では、[code: \\] を二つ重ねて書きます。
+一覧の並び順には、[code: custom] の外の題を使います。
+文献のデータを更新して題が変わり、[code: custom] の題と文字が違ってくると、警告（G03433）が出て、[code: custom] の外の題がそのまま組まれます。
+
+文献管理のソフトウェアの書き出しでファイルを上書きするなら、コマンドだけを別のファイルに書きます。
+そのファイルの文献には、[code: id] と [code: custom] だけを書きます。
+
+```
+[
+  {
+    "id": "konishi2021",
+    "custom": {
+      "golem": { "title": "[upright: SM]をめぐる試論" }
+    }
+  }
+]
+```
+
+[code: manifest.toml] では、文献のデータのファイルの後に並べます。
+
+```
+bibliography = ["references.json", "references.golem.json"]
+```
+
 CSL-JSON のファイルも、文字コードは UTF-8 で保存します。
 制御文字を含むファイルは、引用しない文献にあってもエラー（G03108）です。

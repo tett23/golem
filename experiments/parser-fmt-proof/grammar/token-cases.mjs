@@ -9,6 +9,7 @@ export function tokenModelProgram() {
     '(' + JSON.stringify(key) + ',' + JSON.stringify(kind) + ',' + JSON.stringify(raw) + ')').join(',') + ']').join(',\n');
   return `import Lean
 import TokenLowering
+attribute [local instance] PegModel.undeclaredEnv
 open CstWrapper
 #eval do
   let fixtures : List (List (String × String × String)) := [${fixtures}]
@@ -24,7 +25,7 @@ open CstWrapper
       let .ok (some (rest,value)) := project Generated.pegGrammar kind 512 afterEq children
         | throw (IO.userError "missing value")
       unless rest == "]\\n".toList do throw (IO.userError "wrong suffix")
-      let recognized := PegModel.recognizeEnv Generated.pegGrammar [] 512 (.ref "KeywordArgument" []) input
+      let recognized := PegModel.recognizeEnv Generated.pegGrammar [] 512 (.ref "KeywordArgument" ["0"]) input
       unless (match recognized with | .ok (some remaining) => remaining == rest | _ => false) do
         throw (IO.userError "actual keyword recognition mismatch")
       let fields := name ++ eq ++ wrap Generated.pegGrammar "ArgValue" afterEq rest value

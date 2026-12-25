@@ -1,6 +1,7 @@
 import ExpressionIdentTotal
 import ExprIdentTrace
 import KeywordTrace
+variable [PegModel.ParseEnv]
 namespace ExprIdentCapture
 set_option autoImplicit false
 private theorem token : Generated.pegGrammar.tokens.contains "ExprIdent" = true := by decide

@@ -1,4 +1,5 @@
 import DefinitionCompositionTotal
+variable [PegModel.ParseEnv]
 
 namespace BodyDispatchTotal
 open PegModel
@@ -12,14 +13,14 @@ private def sourceRule (name : String) : Rule :=
 
 private def commandRule (line : Nat) (action : Option String) : Rule :=
   { name := "CommandBody", line := line, params := ["ind"], templateParams := [], resultType := "()",
-    alts := [{ line := line, items := [DefinitionCompositionTotal.bodyGuard, .ref "Blocks" ["col ind + 2"]], action := action, constructor := none }] }
+    alts := [{ line := line, items := [DefinitionCompositionTotal.bodyGuard, .ref "Blocks" ["deeper ind"]], action := action, constructor := none }] }
 
 theorem command_ref (grammar : Grammar) (ind fuel : Nat) (input : List Char)
     (line : Nat) (action : Option String)
     (found : grammar.rules.find? (fun rule => rule.name == "CommandBody") = some (commandRule line action)) :
     recognizeEnv grammar [("ind", ind)] (fuel + 1) (.ref "CommandBody" ["ind"]) input =
       recognizeEnv grammar [("ind", ind)] fuel
-        (.choice [[DefinitionCompositionTotal.bodyGuard, .ref "Blocks" ["col ind + 2"]]]) input := by
+        (.choice [[DefinitionCompositionTotal.bodyGuard, .ref "Blocks" ["deeper ind"]]]) input := by
   conv => lhs; unfold recognizeEnv; dsimp only; rw [found]
 
 theorem generated_command_body (ind fuel : Nat) (input : List Char) :
@@ -28,30 +29,30 @@ theorem generated_command_body (ind fuel : Nat) (input : List Char) :
       next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1)
         DefinitionCompositionTotal.bodyGuard input) (fun rest =>
         recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1)
-          (.ref "Blocks" ["col ind + 2"]) rest) := by
+          (.ref "Blocks" ["deeper ind"]) rest) := by
   let rule := sourceRule "CommandBody"
   rw [command_ref _ _ _ _ rule.line (rule.alts.head?.bind (·.action)) (by rfl)]
   change runChoices (fun xs => runSequence
     (fun scope item rest => recognizeEnv Generated.pegGrammar scope (fuel + 1) item rest)
     _ [("ind", ind)] xs input)
-    [[DefinitionCompositionTotal.bodyGuard, .ref "Blocks" ["col ind + 2"]]] = _
+    [[DefinitionCompositionTotal.bodyGuard, .ref "Blocks" ["deeper ind"]]] = _
   unfold DefinitionCompositionTotal.bodyGuard
   cases guard : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1)
-      (.andPred (.choice [[.ref "Ind" ["col ind + 2"],
-        .notPred (.charClass [(32, 32), (9, 9)] "[ \\t]"),
+      (.andPred (.choice [[.ref "Ind" ["deeper ind"],
+        .notPred (.ref "Deeper" ["ind"]),
         .notPred (.ref "BlankLine" []), .any]])) input with
   | error reason => simp [runChoices, foldChoice, runSequence, next, guard]; rfl
   | ok value => cases value with
     | none => simp [runChoices, foldChoice, runSequence, next, guard]; rfl
     | some rest =>
       cases body : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1)
-          (.ref "Blocks" ["col ind + 2"]) rest with
+          (.ref "Blocks" ["deeper ind"]) rest with
       | error reason => simp [runChoices, foldChoice, runSequence, next, guard, body]; rfl
       | ok value => cases value <;> simp [runChoices, foldChoice, runSequence, next, guard, body] <;> rfl
 
 def groupGuard : Expr :=
   .andPred (.choice [[.ref "Ind" ["ind"], .notPred (.ref "BlockCommandStart" []),
-    .notPred (.ref "DivLine" []), .notPred (.charClass [(32,32),(9,9)] "[ \\t]"), .notPred (.ref "BlankLine" [])]])
+    .notPred (.ref "DivLine" []), .notPred (.ref "Deeper" ["ind"]), .notPred (.ref "BlankLine" [])]])
 
 private def groupRule (line otherLine : Nat) (action : Option String) : Rule :=
   { name := "GroupBody", line := line, params := ["ind"], templateParams := [], resultType := "()",
@@ -90,7 +91,7 @@ theorem generated_group_body (ind fuel : Nat) (input : List Char) :
     | none =>
       cases guard : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1)
         (.andPred (.choice [[.ref "Ind" ["ind"], .notPred (.ref "BlockCommandStart" []),
-          .notPred (.ref "DivLine" []), .notPred (.charClass [(32,32),(9,9)] "[ \\t]"), .notPred (.ref "BlankLine" [])]])) input with
+          .notPred (.ref "DivLine" []), .notPred (.ref "Deeper" ["ind"]), .notPred (.ref "BlankLine" [])]])) input with
       | error reason => simp [runChoices, foldChoice, runSequence, next, fenced, guard]; rfl
       | ok value => cases value with
         | none => simp [runChoices, foldChoice, runSequence, next, fenced, guard]; rfl

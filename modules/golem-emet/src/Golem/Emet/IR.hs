@@ -210,7 +210,7 @@ withRuby = \case
   Note s n lbl bs -> Note s n lbl bs
   Sidenote s n lbl bs -> Sidenote s n lbl bs
   Endnote s n lbl bs -> Endnote s n lbl bs
-  IndexMark s e -> IndexMark s e
+  IndexMark s e -> IndexMark s (absurd <$> e)
   Cite s is -> Cite s (map (fmap absurd) is)
   ProofComment s t -> ProofComment s t
   LineBreak s -> LineBreak s
@@ -284,7 +284,7 @@ encodeInline = \case
   Sidenote sp n lbl bs -> encodeNote "Sidenote" Nothing sp n lbl bs
   Endnote sp n lbl bs -> encodeNote "Endnote" (Just PendingEndnote) sp n lbl bs
   -- the kind of a mark (docs/adr/0265)
-  IndexMark sp (IndexEntry ts rs k) -> at sp "IndexMark" [RList (map str ts), RList (map str rs), indexKind k]
+  IndexMark sp (IndexEntry ts rs k) -> listE encodeInlines ts >>= \terms -> at sp "IndexMark" [terms, RList (map str rs), indexKind k]
   -- the items of a citation (docs/adr/0266)
   Cite sp is -> listE citeItemE is >>= \items -> at sp "Cite" [items]
   ProofComment sp t -> at sp "ProofComment" [str t]
@@ -701,7 +701,7 @@ inlineD cx = \case
     "Sidenote" -> withNumber Nothing Sidenote
     "Endnote" -> withNumber (Just PendingEndnote) Endnote
     "IndexMark" -> one 3 $ \s -> \case
-      [ts, rs, k] -> (\a b k' -> IndexMark s (IndexEntry a b k')) <$> listD strD ts <*> listD strD rs <*> indexKindD k
+      [ts, rs, k] -> (\a b k' -> IndexMark s (IndexEntry a b k')) <$> listD (inlinesD cx) ts <*> listD strD rs <*> indexKindD k
       _ -> arity
     "Cite" -> one1 $ \s items -> Cite s <$> listD citeItemD items
     "ProofComment" -> one1 $ \s t -> ProofComment s <$> strD t

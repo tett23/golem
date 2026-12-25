@@ -22,7 +22,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Parser.AST (ArgValue (..), Argument (..), Block (..), DefGroup (..), File (..), Inline (..), Located (..), captionInlines)
+import Golem.Parser.AST (ArgValue (..), Argument (..), Block (..), DefGroup (..), File (..), Inline (..), Located (..), Name, captionInlines)
 import Golem.Parser.CST
 import Golem.Parser.Convert (convert)
 import Golem.Parser.Generated qualified as G
@@ -42,7 +42,7 @@ parse = parseWith noDelimiters
 parseWith :: ParserOptions -> FileId -> Text -> (Node, [Diagnostic])
 parseWith = parseIn FileText
 
-{- | What a source is: a file, or the string literal of a caption= read
+{- | What a source is: a file, or the string literal of an argument read
 again, in which the quotes of a string literal are written \" (root ADR 0787).
 -}
 data Place = FileText | CaptionValue
@@ -205,24 +205,29 @@ parseAst = parseAstWith noDelimiters
 parseAstWith :: ParserOptions -> FileId -> Text -> (File, Node, [Diagnostic])
 parseAstWith opts fid src =
   let (cst, ds) = parseWith opts fid src
-      (ast, captionDs) = readCaptions opts fid src (lower fid cst)
-   in (ast, cst, ds <> captionDs)
+      (ast, valueDs) = readValues opts fid src (lower fid cst)
+   in (ast, cst, ds <> valueDs)
 
-{- | caption= of the tikz fences after @math, read as the text of @caption
-(root ADR 0782, root ADR 0784).
+{- | The values of arguments that are text of the source, read as the text of
+@caption is: caption= of the tikz fences after @math (root ADR 0782, root ADR
+0784), sub=, see= and see-sub= of [index] (root ADR 0789), and prefix= and
+suffix= of [cite] (root ADR 0790).
 -}
-readCaptions :: ParserOptions -> FileId -> Text -> File -> (File, [Diagnostic])
-readCaptions opts fid src (File f bs) = File f <$$> blocks bs
+readValues :: ParserOptions -> FileId -> Text -> File -> (File, [Diagnostic])
+readValues opts fid src (File f bs) = File f <$$> blocks bs
   where
     g <$$> (x, ds) = (g x, ds)
 
     blocks = each block
     block (Located sp b) =
       Located sp <$$> case b of
+        Paragraph is -> (Paragraph (terms is), [])
+        Heading level is -> (Heading level (terms is), [])
+        Table al header rows -> (Table al (map terms header) (map (map terms) rows), [])
         BulletList items -> BulletList <$$> each blocks items
         OrderedList items -> OrderedList <$$> each blocks items
-        DefList gs -> DefList <$$> each (\(DefGroup ts ds) -> DefGroup ts <$$> each blocks ds) gs
-        BlockCommand name args prose body -> BlockCommand name args prose <$$> blocks body
+        DefList gs -> DefList <$$> each (\(DefGroup ts ds) -> DefGroup (map terms ts) <$$> each blocks ds) gs
+        BlockCommand name args prose body -> BlockCommand name (map (termArgument FileText) args) (fmap terms <$> prose) <$$> blocks body
         Attributed attrs (Just (Located tsp (CodeBlock (Just "tikz") args ls)))
           | or [True | Located _ (BlockCommand (Located _ "math") _ _ _) <- attrs] ->
               (\args' -> Attributed attrs (Just (Located tsp (CodeBlock (Just "tikz") args' ls)))) <$$> each captionArgument args
@@ -235,45 +240,91 @@ readCaptions opts fid src (File f bs) = File f <$$> blocks bs
         ProseFence body -> ProseFence <$$> blocks body
         _ -> (b, [])
 
+    bytes = TE.encodeUtf8 src
+
     each step xs =
       let pairs = map step xs
        in (map fst pairs, concatMap snd pairs)
 
-    bytes = TE.encodeUtf8 src
-    written sp = TE.decodeUtf8Lenient (BS.take (spanEnd sp - spanStart sp) (BS.drop (spanStart sp) bytes))
-
     captionArgument :: Located Argument -> (Located Argument, [Diagnostic])
     captionArgument x@(Located sp arg) = case arg of
-      Keyword key@(Located ksp "caption") value ->
-        let keyword (v, ds) = (Located sp (Keyword key v), ds)
-            from = spanEnd ksp + 1
-         in case value of
-              Word _ -> keyword (captionText sp from (spanEnd sp))
-              StringLit _ -> keyword (captionText sp (from + 1) (spanEnd sp - 1))
-              _ -> (x, [])
+      Keyword key@(Located _ "caption") value
+        | Just (from, to) <- valueRange FileText sp key value ->
+            let (args, ds) = writtenProse opts fid bytes sp from to
+             in (Located sp (Keyword key (CaptionArg (map (termInline CaptionValue) (maybe [Located (mkSpan fid from to) ErrorInline] captionInlines args)))), ds)
       _ -> (x, [])
 
-    {- The bytes from from to to as the line of a @caption. The line stands at
-    its place in the file, after a paragraph as long as the text before
-    it, so that every span is that of the file. The fence and the key are
-    longer than the start of the line.
-    -}
-    captionText :: SrcSpan -> Int -> Int -> (ArgValue, [Diagnostic])
-    captionText sp from to =
-      let value = written (mkSpan fid from to)
-          start = "\n\n@caption "
-          line = T.replicate (from - utf8Length start) "a" <> start <> escapedNewlines value
-          (cst, ds) = parseIn CaptionValue opts fid line
-          site = listToMaybe [s | Segment _ _ r <- concat (spanOrigins sp), Just s <- [spanSourceNode r]]
-          File _ captionBlocks = lowerWithin written site fid cst
-          commands = \case
-            Located _ (Attributed attrs _) -> attrs
-            b -> [b]
-          text = case [args | b <- captionBlocks, Located _ (BlockCommand (Located _ "caption") args _ _) <- commands b] of
-            args : _ | not (null args && not (null ds)) -> map (fmap plainQuotes) (captionInlines args)
-            -- nothing could be read after a syntax error
-            _ -> [Located (mkSpan fid from to) ErrorInline]
-       in (CaptionArg text, ds)
+    -- the values of the index marks and the citations among inlines
+    terms :: [Located Inline] -> [Located Inline]
+    terms
+      | any (\(name, _) -> ("[" <> name) `T.isInfixOf` src) proseKeys = map (termInline FileText)
+      | otherwise = id
+    termInline place (Located sp i) = Located sp $ case i of
+      Command name args slots ->
+        let args' = map (termArgument place) args
+         in Command name (maybe args' (\keys -> map (termValue place keys) args') (lookup (locValue name) proseKeys)) (map (map (termInline place)) slots)
+      _ -> i
+    termArgument place (Located sp arg) = Located sp $ case arg of
+      Positional (CommandArg i) -> Positional (CommandArg (termInline place i))
+      Keyword key (CommandArg i) -> Keyword key (CommandArg (termInline place i))
+      _ -> arg
+    termValue place keys x@(Located sp arg) = case arg of
+      Keyword key@(Located _ name) value
+        | name `elem` keys,
+          Just (from, to) <- valueRange place sp key value,
+          hasMarkup place value (written bytes (mkSpan fid from to)) ->
+            let (args, ds) = writtenProse opts fid bytes sp from to
+             in Located sp (Keyword key (ProseArg value (maybe [] (proseInlines bytes from to) args) ds))
+      _ -> x
+
+    -- a word or a string literal with a character of the syntax. The escapes
+    -- in a string literal of a caption= are written twice, and stay characters.
+    hasMarkup place value text = case value of
+      Word _ -> not ("%%" `T.isInfixOf` text) && dollar
+      _ -> not (place == CaptionValue && T.any (== '\\') text) && (T.any (`elem` ['[', ']', '\\']) text || "%%" `T.isInfixOf` text || dollar)
+      where
+        dollar = opts /= noDelimiters && T.any (== '$') text
+
+-- | The keywords of the built-in inline commands whose values are text of the source.
+proseKeys :: [(Text, [Text])]
+proseKeys = [("index", ["sub", "see", "see-sub"]), ("cite", ["prefix", "suffix"])]
+
+-- | The bytes of a word or of the inside of a string literal, after the key of its argument.
+valueRange :: Place -> SrcSpan -> Located Name -> ArgValue -> Maybe (Int, Int)
+valueRange place sp (Located ksp _) = \case
+  Word _ -> Just (from, spanEnd sp)
+  StringLit _ -> Just (from + quote, spanEnd sp - quote)
+  _ -> Nothing
+  where
+    from = spanEnd ksp + 1
+    quote = T.length (quoteIn place)
+
+-- | The text of the source in a span.
+written :: BS.ByteString -> SrcSpan -> Text
+written bytes sp = TE.decodeUtf8Lenient (BS.take (spanEnd sp - spanStart sp) (BS.drop (spanStart sp) bytes))
+
+{- | The bytes from from to to of a source, the value of an argument, read as
+the line of a @caption (root ADR 0782): its parts as the arguments of a
+@caption, or Nothing when nothing could be read after a syntax error. The
+line stands at its place in the file, after a paragraph as long as the text
+before it, so that every span is that of the file. The text before a value is
+longer than the start of the line.
+-}
+writtenProse :: ParserOptions -> FileId -> BS.ByteString -> SrcSpan -> Int -> Int -> (Maybe [Located Argument], [Diagnostic])
+writtenProse opts fid bytes sp from to =
+  let start = "\n\n@caption "
+      line = T.replicate (from - utf8Length start) "a" <> start <> escapedNewlines (written bytes (mkSpan fid from to))
+      (cst, ds) = parseIn CaptionValue opts fid line
+      site = listToMaybe [s | Segment _ _ r <- concat (spanOrigins sp), Just s <- [spanSourceNode r]]
+      File _ captionBlocks = lowerWithin (written bytes) site fid cst
+      commands = \case
+        Located _ (Attributed attrs _) -> attrs
+        b -> [b]
+   in case [args | b <- captionBlocks, Located _ (BlockCommand (Located _ "caption") args _ _) <- commands b] of
+        args : _ | not (null args && not (null ds)) -> (Just (map (fmap argumentQuotes) args), ds)
+        _ -> (Nothing, ds)
+  where
+    utf8Length = BS.length . TE.encodeUtf8
 
     -- a backslash and a newline of a string literal are spaces of the same
     -- length; an argument in quotes takes its text from the file
@@ -296,7 +347,24 @@ readCaptions opts fid src (File f bs) = File f <$$> blocks bs
       c : rest -> c : quotes rest
       [] -> []
 
-    utf8Length = BS.length . TE.encodeUtf8
+{- | The parts of 'writtenProse' as inlines with the spaces of the value, those
+at its ends too: 'captionInlines' puts one space for a run of them and none at
+the ends, as a line of its own has none.
+-}
+proseInlines :: BS.ByteString -> Int -> Int -> [Located Argument] -> [Located Inline]
+proseInlines bytes from to args = go from args
+  where
+    go at = \case
+      [] -> spaces at to
+      a@(Located sp _) : rest -> spaces at (spanStart sp) <> captionInlines [a] <> go (spanEnd sp) rest
+    spaces a b
+      | a >= b = []
+      | T.any (`notElem` [' ', '\t']) gap = [text " "]
+      | otherwise = [text gap]
+      where
+        range = mkSpan (maybe (FileId 0) (spanFile . locSpan) (listToMaybe args)) a b
+        gap = T.replace "\\\n" " " (T.replace "\\\r\n" " " (written bytes range))
+        text = Located range . Text
 
 {- | The checks of the formulas in the text (root ADR 0784): one that does
 not close, is empty, has a picture of TikZ beside something else or without

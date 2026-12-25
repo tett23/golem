@@ -27,6 +27,7 @@ import CstRender
 import Arguments
 import Eval
 import Table
+variable [PegModel.ParseEnv]
 
 namespace FullRoundTrip
 

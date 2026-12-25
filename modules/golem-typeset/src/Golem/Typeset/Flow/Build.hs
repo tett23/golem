@@ -35,6 +35,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble
 import Golem.Assemble.ListMarkers (listNumberDiagnostics)
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (citationCount)
 import Golem.Doc.IR
@@ -162,7 +163,7 @@ layoutFigures cacheDir inp geom fonts resolutions digests tikzMap figures = do
   -- the names of the marks for G07021: the terms of the index, the bodies of the entries of channels (golem-doc ADR 0007)
   let terms =
         Map.fromList
-          ( [(sp, T.intercalate " / " (igTerms g)) | g <- indexGroups (bookDocs (piBook inp)), l <- igLocators g, (_, sp) <- locatorMarks l]
+          ( [(sp, T.intercalate " / " (map itText (igTerms g))) | g <- indexGroups (bookDocs (piBook inp)), l <- igLocators g, (_, sp) <- locatorMarks l]
               <> [(sp, T.concat (map inlineText (ceBody e))) | (_, _, es) <- bookChannels (piBook inp), e <- es, (_, sp) <- ceLocations e]
               -- the labels of the notes, whose pages are those of their marks (root ADR 0422)
               <> Map.toList (noteLabelSpans (piBook inp))
@@ -597,7 +598,7 @@ withoutFrames = concatMap $ \b -> case blockBody b of
   DefList gs -> [b {blockBody = DefList [g {dgDefs = map withoutFrames (dgDefs g)} | g <- gs]}]
   _ -> [b]
 
-unitsOf :: Text -> Book -> PageGeometry -> Maybe ColumnSet -> (FileId -> Style) -> (SrcSpan -> Maybe PageLabel) -> Map Text [EntryPart] -> Map Int (Maybe Integer) -> Maybe (FileId -> Maybe Text -> Int) -> [Unit]
+unitsOf :: Text -> Book -> PageGeometry -> Maybe ColumnSet -> (FileId -> Style) -> (SrcSpan -> Maybe PageLabel) -> Map Text [EntryPart Inline] -> Map Int (Maybe Integer) -> Maybe (FileId -> Maybe Text -> Int) -> [Unit]
 unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = concat (snd (mapAccumL chapter 0 indexedChapters))
   where
     fs = pgFontSize geom
@@ -868,7 +869,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
                 stanzaOf k = if keeps && edgeRules st True True == (Nothing, Nothing) then Just k else Nothing
                 -- each part starts as a paragraph, with the indent of an opening bracket (docs/adr/0374)
                 indentOf
-                  | i == 0 = openingIndent (paraStyle style st >>= psOpeningIndent) face blang ind0
+                  | i == 0 = openingIndent (paraStyle style st >>= psOpeningIndent) (akiSetOf style st) face blang ind0
                   | otherwise = const ind0 {inFirst = 0}
              in [(unit (UPara (if null ctx then indentOf part else noIndent)) (if k == 0 then l else Nothing) part face (paraSizeSource style st)) {uParaStyle = st, uStanza = stanzaOf k} | (k, part) <- zip [0 :: Int ..] parts]
           joinLabels a b = case (a, b) of
@@ -1144,27 +1145,27 @@ flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u)
   where
     -- Split off the initial grapheme without losing its inline wrappers.
     withDrop u = case (uKind u, unitDropLines u, splitInitialText (uInlines u)) of
-      (UPara (Indent start _ end align), Just _, Just (capText, rest)) -> u {uKind = UPara (Indent start 0 end align), uInlines = capText <> rest}
+      (UPara ind, Just _, Just (capText, rest)) -> u {uKind = UPara ind {inFirst = 0, inHoldsOpening = False}, uInlines = capText <> rest}
       _ -> u
     {- a paragraph fitted to its fit-characters is one line, ragged, put by
     its align (root ADR 0466); one that is not fitted keeps its align -}
     withFit u = case uKind u of
-      UPara (Indent s f e a) | isJust (unitFitted fe u) -> u {uKind = UPara (Indent s f e (fitAlign a))}
+      UPara ind | isJust (unitFitted fe u) -> u {uKind = UPara ind {inAlign = fitAlign (inAlign ind)}}
       _ -> u
     {- the box of a paragraph at the top of the document (docs/adr/0271): its
     lines the padding inside the box, which is from the indent to the end indent -}
     withBox u = case (uKind u, paraStyle (uStyle u) owner) of
-      (UPara (Indent s0 f e0 a), Just d)
+      (UPara ind, Just d)
         | topParagraph u,
           owner /= Just "code",
           hasBox d ->
             let -- a formula is inside the box of its paragraph, from the indent to the end indent of the text (root ADR 0783)
                 (s, e, size) = case uPart u of
-                  Just _ | (face, Indent start _ end _) <- paraLook (uStyle u) geom owner -> (start, end, lkSize face)
-                  Nothing -> (s0, e0, lkSize (uLook u))
+                  Just _ | (face, whole) <- paraLook (uStyle u) geom owner -> (inStart whole, inEnd whole, lkSize face)
+                  Nothing -> (inStart ind, inEnd ind, lkSize (uLook u))
                 ub = unitBoxOf size d s e
                 (s', e') = boxLineRange s e (ubPadding ub)
-             in u {uKind = UPara (Indent s' f e' a), uBox = Just ub}
+             in u {uKind = UPara ind {inStart = s', inEnd = e'}, uBox = Just ub}
       _ -> u
       where
         owner = ownerStyle u
@@ -1186,8 +1187,8 @@ flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u)
     withListIndent u
       | null (uLists u) = u
       | otherwise = case uKind u of
-          UPara _ -> u {uKind = UPara (Indent (listsOuter widths u) (if isJust (uMarker u) then negate (listInner widths u) else 0) 0 ParaLeftJustified)}
-          UTerm _ -> u {uKind = UTerm (Indent (listsOuter widths u) 0 0 ParaLeftJustified)}
+          UPara _ -> u {uKind = UPara (Indent (listsOuter widths u) (if isJust (uMarker u) then negate (listInner widths u) else 0) 0 ParaLeftJustified False)}
+          UTerm _ -> u {uKind = UTerm (Indent (listsOuter widths u) 0 0 ParaLeftJustified False)}
           UCode _ code -> u {uKind = UCode (listsOuter widths u) code}
           _ -> u
 

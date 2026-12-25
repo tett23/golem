@@ -1,6 +1,7 @@
 import VarPathRecognitionLowering
 import VarPathNonemptyNames
 import VarPathAllNonempty
+variable [PegModel.ParseEnv]
 namespace VarPathNonemptyLowering
 open PegModel CstWrapper
 set_option autoImplicit false

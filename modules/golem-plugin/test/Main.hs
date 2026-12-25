@@ -24,7 +24,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
 import DataSpec (dataTests, describeTests)
-import FuelSpec (fuelTests)
+import FuelSpec (fuelTests, fuelTimeTests)
 import Golem.Doc.Cbor (documentTerm, inlinesTerm)
 import Golem.Doc.IR
 import Golem.Eval.Value (PluginArg (..), Value (..))
@@ -64,7 +64,7 @@ import Text.Printf (printf)
 SKIP without it (root ADR 0495).
 -}
 main :: IO ()
-main = defaultMainReportingSkips (const (testGroup "golem-plugin" [abiVersionTests, needsWat2wasm tests, lockTests, httpsTests, rootCertTests, responseTests, needsWat2wasm concurrencyTests, numberTests, needsWat2wasm dataTests, needsWat2wasm describeTests, needsWat2wasm checkDataTests, needsWat2wasm contextTests, needsWat2wasm blockTests, needsWat2wasm fuelTests, needsWat2wasm quoteFilterTests, needsWat2wasm manualTests]))
+main = defaultMainReportingSkips (const (dependentTestGroup "golem-plugin" AllFinish [testGroup "beside each other" [abiVersionTests, needsWat2wasm tests, lockTests, httpsTests, rootCertTests, responseTests, needsWat2wasm concurrencyTests, numberTests, needsWat2wasm dataTests, needsWat2wasm describeTests, needsWat2wasm checkDataTests, needsWat2wasm contextTests, needsWat2wasm blockTests, needsWat2wasm fuelTests, needsWat2wasm quoteFilterTests, needsWat2wasm manualTests], needsWat2wasm fuelTimeTests]))
 
 {- | The three places of the ABI version (root ADR 0738 I1): the IR, the
 host, and the literal of the document rule of the CDDL of golem-doc.

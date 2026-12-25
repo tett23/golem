@@ -1,9 +1,10 @@
 import InertCaptureSequenceTotal
+variable [PegModel.ParseEnv]
 namespace CommandRecognitionTotal
 open PegModel
 def setItems : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .ref "SetIdent" [], .ref "Ws" [], .ref "SetName" [], .ref "Sp" [], .ref "Eq" [], .ref "ExprBody" [], .choice [[.ref "Nl" []], [.notPred (.any)]]]
-def lineTextItems : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .andPred (.ref "LineTextName" []), .ref "Ident" [], .opt (.ref "LineText" []), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred (.any)]], .bind (some "b") (.opt (.ref "CommandBody" ["ind"]))]
-def callItems : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .bind (some "symbols") (.ref "BlockSymbolCommand" []), .ref "Ident" [], .ref "Arguments" ["symbols"], .opt (.choice [[.ref "Sp" [], .ref "Colon" [], .ref "BlockProse" ["ind"]]]), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred (.any)]], .bind (some "b") (.opt (.ref "CommandBody" ["ind"]))]
+def lineTextItems : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .andPred (.ref "LineTextName" []), .ref "Ident" [], .opt (.ref "LineText" ["delimiters ind"]), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred (.any)]], .bind (some "b") (.opt (.ref "CommandBody" ["ind"]))]
+def callItems : List Expr := [.ref "Ind" ["ind"], .ref "At" [], .bind (some "symbols") (.ref "BlockSymbolCommand" []), .ref "Ident" [], .ref "Arguments" ["symbols", "delimiters ind"], .opt (.choice [[.ref "Sp" [], .ref "Colon" [], .ref "BlockProse" ["ind"]]]), .ref "Sp" [], .choice [[.ref "Nl" []], [.notPred (.any)]], .bind (some "b") (.opt (.ref "CommandBody" ["ind"]))]
 private def sourceRule : Rule :=
   (Generated.pegGrammar.rules.find? (fun rule => rule.name == "BlockCommand")).getD default
 private def layout (line firstLine secondLine thirdLine : Nat) : Rule :=

@@ -79,7 +79,7 @@ typesSource =
       "  | Note Blocks",
       "  | Sidenote Blocks",
       "  | Endnote Blocks",
-      "  | IndexMark (List String) (List String) IndexKind",
+      "  | IndexMark (List (List Inline)) (List String) IndexKind",
       "  | Cite (List CiteItem)",
       "  | ProofComment String",
       "  | LineBreak",

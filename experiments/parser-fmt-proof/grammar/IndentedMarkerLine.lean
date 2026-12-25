@@ -1,5 +1,6 @@
 import IndentTotal
 import LineBoundaryTotal
+variable [PegModel.ParseEnv]
 
 namespace IndentedMarkerLine
 

@@ -1,5 +1,6 @@
 import PlusComposition
 import UnboundSequenceTotal
+variable [PegModel.ParseEnv]
 
 namespace BlockComposition
 open PegModel PegModelTest
@@ -33,11 +34,11 @@ theorem I1_I2_generated_paragraph (ind fuel : Nat) (input : List Char) :
   recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 3) (.ref "Paragraph" ["ind"]) input =
     next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Ind" ["ind"]) input) (fun rest0 =>
     next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.notPred (.charClass [(32,32),(9,9)] "[ \\t]")) rest0) (fun rest1 =>
-    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.notPred (.ref "BlockStart" [])) rest1) (fun rest2 =>
+    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.notPred (.ref "BlockStart" ["ind"])) rest1) (fun rest2 =>
     next (PlusComposition.scanPlus (fun n => recognizeEnv Generated.pegGrammar [("ind", ind)] n ((.ref "Inline" ["ind"]))) fuel rest2) (fun rest3 =>
     recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.choice [[.ref "Nl" []], [.notPred .any]]) rest3)))) := by
-  change recognizeEnv _ [("ind", ind)] (fuel + 2) (.choice [[.ref "Ind" ["ind"], .notPred (.charClass [(32,32),(9,9)] "[ \\t]"), .notPred (.ref "BlockStart" []), .plus (.ref "Inline" ["ind"]), .choice [[.ref "Nl" []], [.notPred .any]]]]) input = _
-  change runChoices (fun xs => runSequence (fun sc item rest => recognizeEnv Generated.pegGrammar sc (fuel + 1) item rest) _ [("ind", ind)] xs input) [[.ref "Ind" ["ind"], .notPred (.charClass [(32,32),(9,9)] "[ \\t]"), .notPred (.ref "BlockStart" []), .plus (.ref "Inline" ["ind"]), .choice [[.ref "Nl" []], [.notPred .any]]]] = _
+  change recognizeEnv _ [("ind", ind)] (fuel + 2) (.choice [[.ref "Ind" ["ind"], .notPred (.charClass [(32,32),(9,9)] "[ \\t]"), .notPred (.ref "BlockStart" ["ind"]), .plus (.ref "Inline" ["ind"]), .choice [[.ref "Nl" []], [.notPred .any]]]]) input = _
+  change runChoices (fun xs => runSequence (fun sc item rest => recognizeEnv Generated.pegGrammar sc (fuel + 1) item rest) _ [("ind", ind)] xs input) [[.ref "Ind" ["ind"], .notPred (.charClass [(32,32),(9,9)] "[ \\t]"), .notPred (.ref "BlockStart" ["ind"]), .plus (.ref "Inline" ["ind"]), .choice [[.ref "Nl" []], [.notPred .any]]]] = _
   have rep3 := PlusComposition.plus Generated.pegGrammar [("ind", ind)] ((.ref "Inline" ["ind"])) fuel
   cases read0 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Ind" ["ind"]) input with
   | error reason => simp [runChoices, foldChoice, runSequence, next, rep3, read0]; rfl
@@ -49,7 +50,7 @@ theorem I1_I2_generated_paragraph (ind fuel : Nat) (input : List Char) :
       | ok value => cases value with
         | none => simp [runChoices, foldChoice, runSequence, next, rep3, read0, read1]; rfl
         | some rest1 =>
-          cases read2 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.notPred (.ref "BlockStart" [])) rest1 with
+          cases read2 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.notPred (.ref "BlockStart" ["ind"])) rest1 with
           | error reason => simp [runChoices, foldChoice, runSequence, next, rep3, read0, read1, read2]; rfl
           | ok value => cases value with
             | none => simp [runChoices, foldChoice, runSequence, next, rep3, read0, read1, read2]; rfl
@@ -73,11 +74,11 @@ theorem I1_I2_generated_term (ind fuel : Nat) (input : List Char) :
     next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Ind" ["ind"]) input) (fun rest0 =>
     next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "TermMark" []) rest0) (fun rest1 =>
     next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Ws" []) rest1) (fun rest2 =>
-    next (PlusComposition.scanPlus (fun n => recognizeEnv Generated.pegGrammar [("ind", ind)] n ((.ref "HeadInline" ["col ind + 2"]))) fuel rest2) (fun rest3 =>
+    next (PlusComposition.scanPlus (fun n => recognizeEnv Generated.pegGrammar [("ind", ind)] n ((.ref "HeadInline" ["deeper ind"]))) fuel rest2) (fun rest3 =>
     recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.choice [[.ref "Nl" []], [.notPred .any]]) rest3)))) := by
-  change recognizeEnv _ [("ind", ind)] (fuel + 2) (.choice [[.ref "Ind" ["ind"], .ref "TermMark" [], .ref "Ws" [], .plus (.ref "HeadInline" ["col ind + 2"]), .choice [[.ref "Nl" []], [.notPred .any]]]]) input = _
-  change runChoices (fun xs => runSequence (fun sc item rest => recognizeEnv Generated.pegGrammar sc (fuel + 1) item rest) _ [("ind", ind)] xs input) [[.ref "Ind" ["ind"], .ref "TermMark" [], .ref "Ws" [], .plus (.ref "HeadInline" ["col ind + 2"]), .choice [[.ref "Nl" []], [.notPred .any]]]] = _
-  have rep3 := PlusComposition.plus Generated.pegGrammar [("ind", ind)] ((.ref "HeadInline" ["col ind + 2"])) fuel
+  change recognizeEnv _ [("ind", ind)] (fuel + 2) (.choice [[.ref "Ind" ["ind"], .ref "TermMark" [], .ref "Ws" [], .plus (.ref "HeadInline" ["deeper ind"]), .choice [[.ref "Nl" []], [.notPred .any]]]]) input = _
+  change runChoices (fun xs => runSequence (fun sc item rest => recognizeEnv Generated.pegGrammar sc (fuel + 1) item rest) _ [("ind", ind)] xs input) [[.ref "Ind" ["ind"], .ref "TermMark" [], .ref "Ws" [], .plus (.ref "HeadInline" ["deeper ind"]), .choice [[.ref "Nl" []], [.notPred .any]]]] = _
+  have rep3 := PlusComposition.plus Generated.pegGrammar [("ind", ind)] ((.ref "HeadInline" ["deeper ind"])) fuel
   cases read0 : recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Ind" ["ind"]) input with
   | error reason => simp [runChoices, foldChoice, runSequence, next, rep3, read0]; rfl
   | ok value => cases value with
@@ -93,7 +94,7 @@ theorem I1_I2_generated_term (ind fuel : Nat) (input : List Char) :
           | ok value => cases value with
             | none => simp [runChoices, foldChoice, runSequence, next, rep3, read0, read1, read2]; rfl
             | some rest2 =>
-              cases read3 : PlusComposition.scanPlus (fun n => recognizeEnv Generated.pegGrammar [("ind", ind)] n ((.ref "HeadInline" ["col ind + 2"]))) fuel rest2 with
+              cases read3 : PlusComposition.scanPlus (fun n => recognizeEnv Generated.pegGrammar [("ind", ind)] n ((.ref "HeadInline" ["deeper ind"]))) fuel rest2 with
               | error reason => simp [runChoices, foldChoice, runSequence, next, rep3, read0, read1, read2, read3]; rfl
               | ok value => cases value with
                 | none => simp [runChoices, foldChoice, runSequence, next, rep3, read0, read1, read2, read3]; rfl
@@ -113,13 +114,13 @@ theorem I1_I2_generated_code (ind fuel : Nat) (input : List Char) :
     next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Fence" []) rest0) (fun rest1 =>
     next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.notPred (.choice [[.ref "ProseLang" [], .ref "Sp" [], .ref "Nl" []]])) rest1) (fun rest2 =>
     next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.opt (.ref "Lang" [])) rest2) (fun rest3 =>
-    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Arguments" ["False"]) rest3) (fun rest4 =>
+    next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Arguments" ["False", "delimiters ind"]) rest3) (fun rest4 =>
     next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Sp" []) rest4) (fun rest5 =>
     next (recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.ref "Nl" []) rest5) (fun rest6 =>
     next (RuleRepetition.scan (fun n => recognizeEnv Generated.pegGrammar [("ind", ind)] n ((.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]]))) (fuel + 1) rest6) (fun rest7 =>
     recognizeEnv Generated.pegGrammar [("ind", ind)] (fuel + 1) (.label (.choice [[.ref "CodeClose" ["ind"]]]) "code_close") rest7)))))))) := by
-  change recognizeEnv _ [("ind", ind)] (fuel + 2) (.choice [[.ref "Ind" ["ind"], .ref "Fence" [], .notPred (.choice [[.ref "ProseLang" [], .ref "Sp" [], .ref "Nl" []]]), .opt (.ref "Lang" []), .ref "Arguments" ["False"], .ref "Sp" [], .ref "Nl" [], .star (.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]]), .label (.choice [[.ref "CodeClose" ["ind"]]]) "code_close"]]) input = _
-  change runChoices (fun xs => runSequence (fun sc item rest => recognizeEnv Generated.pegGrammar sc (fuel + 1) item rest) _ [("ind", ind)] xs input) [[.ref "Ind" ["ind"], .ref "Fence" [], .notPred (.choice [[.ref "ProseLang" [], .ref "Sp" [], .ref "Nl" []]]), .opt (.ref "Lang" []), .ref "Arguments" ["False"], .ref "Sp" [], .ref "Nl" [], .star (.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]]), .label (.choice [[.ref "CodeClose" ["ind"]]]) "code_close"]] = _
+  change recognizeEnv _ [("ind", ind)] (fuel + 2) (.choice [[.ref "Ind" ["ind"], .ref "Fence" [], .notPred (.choice [[.ref "ProseLang" [], .ref "Sp" [], .ref "Nl" []]]), .opt (.ref "Lang" []), .ref "Arguments" ["False", "delimiters ind"], .ref "Sp" [], .ref "Nl" [], .star (.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]]), .label (.choice [[.ref "CodeClose" ["ind"]]]) "code_close"]]) input = _
+  change runChoices (fun xs => runSequence (fun sc item rest => recognizeEnv Generated.pegGrammar sc (fuel + 1) item rest) _ [("ind", ind)] xs input) [[.ref "Ind" ["ind"], .ref "Fence" [], .notPred (.choice [[.ref "ProseLang" [], .ref "Sp" [], .ref "Nl" []]]), .opt (.ref "Lang" []), .ref "Arguments" ["False", "delimiters ind"], .ref "Sp" [], .ref "Nl" [], .star (.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]]), .label (.choice [[.ref "CodeClose" ["ind"]]]) "code_close"]] = _
   have rep7 := RuleRepetition.star Generated.pegGrammar [("ind", ind)] ((.choice [[.notPred (.ref "CodeClose" ["ind"]), .ref "CodeLine" []]])) (fuel + 1)
   simp only [runChoices,foldChoice,List.foldlM,bind_pure]
   rw [UnboundSequenceTotal.sequence _ _ _ _ _ (by simp)]

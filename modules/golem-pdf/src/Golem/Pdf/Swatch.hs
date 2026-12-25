@@ -1,0 +1,120 @@
+{- | The colours the PDF paints with, process or of plates (root ADR 0660),
+and what names them in the resources: the pages and the drawings of the
+Form XObjects name a colour space and a graphics state alike (root ADR 0792).
+-}
+module Golem.Pdf.Swatch
+  ( Swatch (..),
+    SpotInk (..),
+    Overprint (..),
+    alternateSwatch,
+    swatchInks,
+    swatchOverprint,
+    knockout,
+    processInks,
+    isProcessInk,
+    colorantName,
+    spotSpaceName,
+    overprintName,
+    componentRatio,
+    PlateUses (..),
+  )
+where
+
+import Data.ByteString qualified as BS
+import Data.ByteString.Builder qualified as B
+import Data.ByteString.Lazy qualified as BL
+import Data.Ratio ((%))
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Golem.Pdf.Number (showRationalDigits)
+import Golem.Pdf.Sha256 (sha256)
+import Golem.Syntax.Text (tshow)
+import Text.Printf (printf)
+
+-- | Process colour in percent.
+data Swatch
+  = Swatch !Int !Int !Int !Int
+  | PrintSwatch !(Int, Int, Int, Int) ![(SpotInk, Int)] !Overprint
+  deriving stock (Eq, Show)
+
+-- | A colorant name and its 16-bit alternate process color.
+data SpotInk = SpotInk !Text !(Int, Int, Int, Int)
+  deriving stock (Eq, Ord, Show)
+
+data Overprint = Overprint !Bool !Bool !Int
+  deriving stock (Eq, Ord, Show)
+
+alternateSwatch :: Swatch -> (Int, Int, Int, Int)
+alternateSwatch (Swatch c m y k) = (c, m, y, k)
+alternateSwatch (PrintSwatch cmyk _ _) = cmyk
+
+-- | The plates of a swatch with their tints; none for a process colour.
+swatchInks :: Swatch -> [(SpotInk, Int)]
+swatchInks = \case
+  Swatch {} -> []
+  PrintSwatch _ inks _ -> inks
+
+-- | The graphics state a swatch paints with.
+swatchOverprint :: Swatch -> Overprint
+swatchOverprint = \case
+  Swatch {} -> knockout
+  PrintSwatch _ _ overprint -> overprint
+
+-- | No overprint, the state a page starts with.
+knockout :: Overprint
+knockout = Overprint False False 0
+
+{- | The process colorants as inks of a DeviceN that has plates too (root
+ADR 0793), in the order of DeviceCMYK. No plate has these names: style.toml
+reserves them (root ADR 0660).
+-}
+processInks :: [SpotInk]
+processInks =
+  [ SpotInk "Cyan" (65535, 0, 0, 0),
+    SpotInk "Magenta" (0, 65535, 0, 0),
+    SpotInk "Yellow" (0, 0, 65535, 0),
+    SpotInk "Black" (0, 0, 0, 65535)
+  ]
+
+isProcessInk :: SpotInk -> Bool
+isProcessInk = (`elem` processInks)
+
+-- | The original colorant names are written with uppercase PDF name escapes.
+colorantName :: Text -> Text
+colorantName = T.pack . concatMap escape . BS.unpack . TE.encodeUtf8
+  where
+    escape b
+      | b >= 33 && b <= 126 && toEnum (fromIntegral b) `notElem` ("()<>[]{}/%#" :: String) = [toEnum (fromIntegral b)]
+      | otherwise = printf "#%02X" b
+
+spotSpaceName :: [SpotInk] -> Text
+spotSpaceName inks =
+  "Plate" <> TE.decodeUtf8 (BL.toStrict (B.toLazyByteString (B.byteStringHex digest)))
+  where
+    digest = sha256 (BS.intercalate "\0" [TE.encodeUtf8 name | SpotInk name _ <- inks])
+
+overprintName :: Overprint -> Text
+overprintName (Overprint stroke fill mode) =
+  "PlateOP" <> (if stroke then "1" else "0") <> (if fill then "1" else "0") <> tshow mode
+
+componentRatio :: Int -> Text
+componentRatio value = showRationalDigits 8 (toInteger value % 65535)
+
+{- | What the resources need: the plates declared, the plates of each
+colour space the content names, the graphics states, and the plates of each
+colour space written in a shading (root ADR 0793).
+-}
+data PlateUses = PlateUses
+  { puDeclared :: ![SpotInk],
+    puSpaces :: ![[SpotInk]],
+    puStates :: ![Overprint],
+    puShadings :: ![[SpotInk]]
+  }
+  deriving stock (Eq, Show)
+
+instance Semigroup PlateUses where
+  PlateUses a b c d <> PlateUses a' b' c' d' = PlateUses (a <> a') (b <> b') (c <> c') (d <> d')
+
+instance Monoid PlateUses where
+  mempty = PlateUses [] [] [] []

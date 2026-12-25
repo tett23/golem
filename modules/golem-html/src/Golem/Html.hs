@@ -15,6 +15,7 @@ module Golem.Html
     HtmlHeadingStyle (..),
     HtmlPhysicalParagraph (..),
     HtmlIndent (..),
+    HtmlOpening (..),
     HtmlBox (..),
     defaultAlignDecls,
     HtmlRule (..),
@@ -47,6 +48,7 @@ where
 import Control.Applicative ((<|>))
 import Data.Char (isAsciiUpper, isDigit)
 import Data.Either (fromRight)
+import Data.Function (on)
 import Data.List (find, groupBy, intercalate, mapAccumL, nub, sortOn, zip4)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NE
@@ -61,6 +63,7 @@ import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Assemble.BibliographyNoteContext (citationCount, citationOffsets)
 import Golem.Assemble.ListMarkers (ListSite (..), listSites)
+import Golem.Assemble.Plain (inlineText)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Color qualified as Color
 import Golem.Doc.Citation (CitePiece (..))
@@ -171,7 +174,7 @@ data HtmlConfig = HtmlConfig
     hcFigureTitleStyle :: !(Maybe Text),
     -- | whether the index has its section headings, [index] section-headings (docs/adr/0265)
     hcIndexSectionHeadings :: !Bool,
-    hcBibliography :: !(Map Text [EntryPart]), -- key -> formatted entry (golem-doc ADR 0005)
+    hcBibliography :: !(Map Text [EntryPart Inline]), -- key -> formatted entry (golem-doc ADR 0005)
     hcDev :: !Bool,
     -- | [composition.ruby] as CSS ruby-align values (golem-layout ADR 0009)
     hcRubyMonoAlign :: !Text,
@@ -380,15 +383,18 @@ data HtmlParaStyle = HtmlParaStyle
     hpsBox :: !(Maybe HtmlBox),
     -- | Resolved absolute lengths in free placement (root ADR 0397).
     hpsPhysical :: !(Maybe HtmlPhysicalParagraph),
-    {- | the first-line indent of a style with opening-indent = "half", Nothing
-    for any other (root ADR 0469)
-    -} hpsOpeningHalf :: !(Maybe HtmlIndent),
+    -- | opening-indent, with the first-line indent it is taken from (root ADR 0469, 0788)
+    hpsOpening :: !HtmlOpening,
     -- | fit-characters, none with drop-lines too (root ADR 0466)
     hpsFitCharacters :: !(Maybe Int),
     -- | the lines and the CSS gap of a drop cap (root ADR 0465)
     hpsDropCap :: !(Maybe (Int, Text))
   }
   deriving stock (Eq)
+
+-- | The opening-indent of a paragraph style, with its first-line indent (root ADR 0469, 0788).
+data HtmlOpening = HtmlOpeningNormal | HtmlOpeningHalf !HtmlIndent | HtmlOpeningTight !HtmlIndent
+  deriving stock (Eq, Show)
 
 -- | A first-line indent as style.toml gives it: in em, or absolute in sp (root ADR 0469).
 data HtmlIndent = IndentEm !Rational | IndentAbs !L.Sp
@@ -933,15 +939,24 @@ firstCharOf lang = \case
           _ -> Nothing
 
 {- | The text-indent of the first line of a paragraph that starts with an
-opening bracket (root ADR 0469): max(min(f, 0), f - 0.5em) of the
-first-line indent f, computed for em, written with max() of CSS for an
-absolute length.
+opening bracket, computed for em, written with max() of CSS for an absolute
+length; Nothing for a style that leaves such a paragraph as the others. Of
+the first-line indent f, "half" is max(min(f, 0), f - 0.5em) (root ADR
+0469), and "tight" with f over 0 is max(0, f - 1em), the blank half of the
+glyph of the bracket being the space before it (root ADR 0788).
 -}
-openingTextIndent :: HtmlIndent -> Text
-openingTextIndent = \case
-  IndentEm r -> let v = max (min r 0) (r - 1 / 2) in if v == 0 then "0" else L.emText v <> "em"
-  IndentAbs 0 -> "0"
-  IndentAbs sp -> let f = L.ptText sp <> "pt" in "max(min(" <> f <> ", 0em), " <> f <> " - 0.5em)"
+openingTextIndent :: HtmlParaStyle -> Maybe Text
+openingTextIndent ps = case hpsOpening ps of
+  HtmlOpeningNormal -> Nothing
+  HtmlOpeningHalf (IndentEm r) -> Just (em (max (min r 0) (r - 1 / 2)))
+  HtmlOpeningHalf (IndentAbs 0) -> Just "0"
+  HtmlOpeningHalf (IndentAbs sp) -> Just ("max(min(" <> pt sp <> ", 0em), " <> pt sp <> " - 0.5em)")
+  HtmlOpeningTight (IndentEm r) | r > 0 -> Just (em (max 0 (r - 1)))
+  HtmlOpeningTight (IndentAbs sp) | sp > 0 -> Just ("max(0em, " <> pt sp <> " - 1em)")
+  HtmlOpeningTight _ -> Nothing
+  where
+    em v = if v == 0 then "0" else L.emText v <> "em"
+    pt sp = L.ptText sp <> "pt"
 
 {- | The selector of the paragraphs of a style that start with an opening
 bracket (root ADR 0469): the selector of the style with data-opening; the
@@ -960,8 +975,8 @@ blockHtml c (Block sp lbl blang body) = case body of
         content
           | keepsLines c st = paragraphNodes (\xs -> intercalate [el "br" [] [], nl] [[el "span" [("class", "line")] (inlines paragraph l)] | l <- splitAtLineBreaks xs]) is
           | otherwise = paragraphNodes (inlines paragraph) is
-        -- a paragraph of a style with opening-indent = "half" that starts with an opening bracket, outside lists, which have no indent (root ADR 0469)
-        opening = [("data-opening", "") | cListDepth c == 0, isJust (paraStyleOf c st >>= hpsOpeningHalf), opensWithBracket blang is]
+        -- a paragraph that starts with an opening bracket, of a style with a rule for it, outside lists, which have no indent (root ADR 0469, 0788)
+        opening = [("data-opening", "") | cListDepth c == 0, isJust (paraStyleOf c st >>= openingTextIndent), opensWithBracket blang is]
         dropStyle = paraStyleOf c st >>= hpsDropCap
         namedDrop styles = Map.lookup (maybe "body" styleRefName st) styles >>= hpsDropCap
         hasDropRule = isJust dropStyle || isJust (namedDrop (cParaStyles c)) || isJust (namedDrop (hcParaStyles (cCfg c)))
@@ -1131,6 +1146,7 @@ blockHtml c (Block sp lbl blang body) = case body of
     -- a URL of http or https is a link; another URL is not (golem-doc ADR 0005)
     entryPart = \case
       EntryText t -> [textOf t]
+      EntryMarkup _ is -> inlines c is
       EntryStyled name parts -> [el "span" [("class", "cs-" <> name)] (concatMap entryPart parts)]
       EntryUrl u
         | any (`T.isPrefixOf` T.toLower u) ["http:", "https:"] -> [el "a" [("class", "cs-url"), ("href", u)] [textOf u]]
@@ -1432,12 +1448,18 @@ index c sp =
       [ el
           "li"
           []
-          ( [textOf (T.intercalate " / " (igTerms g))]
+          ( intercalate [textOf " / "] (map (shown . itInlines) (igTerms g))
               <> (if null (igLocators g) then [] else textOf " " : intercalate [textOf ", "] (snd (mapAccumL link 1 (igLocators g))))
-              <> [textOf (indexReferences (not (null (igLocators g))) (igSee g))]
+              <> shown (indexReferences (not (null (igLocators g))) (igSee g))
           ),
         nl
       ]
+    {- a term with markup as in the text (root ADR 0789), without the page
+    breaks of the text it was written in; what has no place is a text as it is -}
+    shown is = concat [if all unplaced run then map (textOf . inlineText) run else inlines c {cPageBreaks = Map.empty} run | run <- groupBy ((==) `on` unplaced) is]
+    unplaced = \case
+      Text s _ -> s == mkSpan (FileId 0) 0 0
+      _ -> False
     anchor i (fid, loc) = [Element "a" [("href", linkTo c fid (spanAnchor loc))] [textOf (T.pack (show (i :: Int)))]]
     link i = \case
       AtMark m -> (i + 1, anchor i m)
@@ -1714,6 +1736,7 @@ inlineBody c = \case
       let at = fst =<< Map.lookup (spanFile sp, sp) (bookCiteMarks (cBook c))
           piece = \case
             CiteText t -> [textOf t]
+            CiteInlines _ xs -> inlines c xs
             CiteNoteNumber _ n _ value -> [textOf (fromMaybe (tshow n) value)]
             -- U+00A0: the browser does not break between the label of a page and its value (docs/adr/0277)
             CiteLocator l v -> [textOf (l <> "\xA0" <> v)]
@@ -2280,7 +2303,7 @@ hasDisplayMath b = case blockBody b of
 -- | Only books using the new inline forms receive their CSS (root ADR 0380).
 extendedInlineCss :: Book -> [Text]
 extendedInlineCss book
-  | any (any hasBlock . docBlocks) (bookDocs book) || or [any hasInline (ceBody e) | (_, _, entries) <- bookChannels book, e <- entries] =
+  | any (any hasBlock . docBlocks) (bookTexts book) || or [any hasInline (ceBody e) | (_, _, entries) <- bookChannels book, e <- entries] =
       [ ".upright { text-orientation: upright; }",
         ".warichu { display: inline-flex; flex-direction: column; font-size: 0.5em; line-height: 1; vertical-align: middle; white-space: nowrap; }",
         ".warichu-line { display: block; }",
@@ -2319,6 +2342,9 @@ extendedInlineCss book
       Note _ _ _ blocks -> any hasBlock blocks
       Sidenote _ _ _ blocks -> any hasBlock blocks
       ChannelItem _ c -> any hasInline (ciBody c)
+      Cite _ items -> any hasInline (citeInlines items)
+      -- the terms the index shows (root ADR 0789)
+      IndexMark _ e -> any (any hasInline) (ieTerms e)
       _ -> False
 
 {- | The style sheet; the documents of the book in order number the rules
@@ -2376,7 +2402,7 @@ css cfg book =
                 QuoteBlock bs -> any hasMathBlock bs
                 FrameBlock _ bs -> any hasMathBlock bs
                 _ -> False
-              inParagraph = any (any hasDisplayMath . docBlocks) (bookDocs book),
+              inParagraph = any (any hasDisplayMath . docBlocks) (bookTexts book),
           inParagraph || any (any hasMathBlock . docBlocks) (bookDocs book)
         ]
       -- strong is always written (docs/adr ADR 0005)
@@ -2511,7 +2537,7 @@ css cfg book =
               ),
             rule (pre <> "p.ps-" <> key <> " + p.ps-" <> key) ["margin-block-start: " <> (if spaceBetween ps > 0 then spaceText ps (spaceBetween ps) else if spaceBefore ps > 0 || spaceAfter ps > 0 then "0" else marginOf ps)]
           ]
-            <> [rule (openingSelector (pre <> "p.ps-" <> key) ps) ["text-indent: " <> openingTextIndent f] | Just f <- [hpsOpeningHalf ps]]
+            <> [rule (openingSelector (pre <> "p.ps-" <> key) ps) ["text-indent: " <> f] | Just f <- [openingTextIndent ps]]
             <> dropRules (pre <> "p.ps-" <> key) ps
             <> ruleRules (pre <> "p.ps-" <> key) (hpsRuleBefore ps) (hpsRuleAfter ps)
             <> [rule (pre <> "div.box-" <> key) (hbDecls hb) | Just hb <- [hpsBox ps]]
@@ -2715,7 +2741,7 @@ css cfg book =
                | indentRule name ps
                ]
             -- the first line of a paragraph that starts with an opening bracket (root ADR 0469)
-            <> [openingSelector sel ps <> " { text-indent: " <> openingTextIndent f <> "; }" | Just f <- [hpsOpeningHalf ps]]
+            <> [openingSelector sel ps <> " { text-indent: " <> f <> "; }" | Just f <- [openingTextIndent ps]]
             <> [rule sel (hpsAlign ps) | alignRule name ps]
             -- the width of so many characters, the characters spread over it (root ADR 0466)
             <> [rule sel (fitDecls n) | Just n <- [hpsFitCharacters ps]]
@@ -2862,7 +2888,7 @@ css cfg book =
                   rule (paraSel name <> " + " <> paraOf name) ["margin-block-start: " <> (if spaceBetween ps > 0 then spaceText ps (spaceBetween ps) else if spaced ps then "0" else margin ps)]
                 ]
                   -- the first line of a paragraph that starts with an opening bracket (root ADR 0469)
-                  <> [rule (openingSelector (paraSel name) ps) ["text-indent: " <> openingTextIndent f] | Just f <- [hpsOpeningHalf ps]]
+                  <> [rule (openingSelector (paraSel name) ps) ["text-indent: " <> f] | Just f <- [openingTextIndent ps]]
                   -- fit-characters (root ADR 0466)
                   <> [rule (paraSel name) (fitDecls k) | Just k <- [hpsFitCharacters ps]]
                   <> dropRules (paraSel name) ps
