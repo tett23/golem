@@ -135,7 +135,7 @@ def nuclide_table():
         out += "@column-widths 9zw 3zw 4zw 5zw 7zw 8zw\n| 核種 | 陽子 | 中性子 | MeV | 半減期 | 崩壊の道 |\n|---|---:|---:|---:|---|---|\n" + "\n".join(rows[i:j]) + "\n\n"
     return out
 
-w = lambda f, s: open("appendices/" + f, "w", encoding="utf-8").write(s)
+w = lambda f, s: open("appendices/" + f, "w", encoding="utf-8").write(s.rstrip("\n") + "\n")
 w("a-elements.gm", element_table())
 w("b-orbitals.gm", "@import functions/clouds.emet * as clouds\n\n" + orbital_atlas())
 w("c-chart.gm", chart_atlas() + nuclide_table())
