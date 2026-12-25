@@ -2825,7 +2825,7 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
       (fin0, unmet0, node0) <- runWith 0
       let restCandidates =
             [ (finD, nodeD)
-            | d <- [1 .. shortfall],
+            | d <- shortfallsToTry shortfall node fin0 node0,
               Right (finD, unmetD, nodeD) <- [runWith d],
               dpPages nodeD > dpPages node,
               all (`elem` unmet0) unmetD

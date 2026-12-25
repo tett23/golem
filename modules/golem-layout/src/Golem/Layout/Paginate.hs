@@ -1567,7 +1567,7 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
           candidates =
             (fin0, node0)
               : [ (finD, nodeD)
-                | d <- [1 .. shortfall],
+                | d <- shortfallsToTry shortfall node fin0 node0,
                   let (finD, unmetD, nodeD) = runWith d,
                   dpPages nodeD > dpPages node,
                   all (`elem` unmet0) unmetD

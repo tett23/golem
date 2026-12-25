@@ -10,7 +10,7 @@ import Data.Set qualified as Set
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Decide qualified as Decide
-import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer)
+import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer, shortfallsToTry)
 import Golem.Layout.Paginate.Physical
 import Golem.Layout.Paginate.Physical qualified as Physical
 import Golem.Layout.Paginate.State qualified as State
@@ -424,6 +424,12 @@ pageBreakingOptTests =
             poMarks po @?= [spA, spB, spC, spC]
             poUnmet po @?= [TallHeading 4 6 0, UnmetNoBreak spA]
           other -> assertFailure ("expected single PageOut: " <> show other),
+      testCase "root ADR 0655: no shortfall is tried on a page where d = 0 ends the interval" $ do
+        let node :: Int -> DPNode () () ()
+            node pages = DPNode () () pages 0 [] [] True []
+        shortfallsToTry 2 (node 3) True (node 4) @?= []
+        shortfallsToTry 2 (node 3) True (node 5) @?= [1, 2]
+        shortfallsToTry 2 (node 3) False (node 4) @?= [1, 2],
       testCase "root ADR 0741 I3: pruneLayer keeps minimum dpRank and preserves tie-breaking order" $ do
         let mkNode :: Int -> String -> Int -> Int -> [Int] -> Bool -> DPNode Int String ()
             mkNode k st pgs cost dRev greedy = DPNode k st pgs cost dRev [] greedy []
