@@ -83,10 +83,10 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
     -- the place before the grapheme cluster of the first character of a run, when that is known
     startOf r = do
       sp <- srFirst (nRun r)
-      (name, _) <- Map.lookup (spanFile sp) manuscripts
+      name <- Map.lookup (spanFile sp) names
       b <- IntSet.lookupLE (spanStart sp) =<< Map.lookup (spanFile sp) boundaries
       pure (name, position (spanFile sp) b)
-    start (name, p) = object [("file", text name), ("position", p)]
+    start (name, p) = object [("file", B.byteString name), ("position", p)]
     run (Numbered i n lineId r) =
       object
         [ ("column", maybe nullValue B.intDec (srColumn r)),
@@ -95,13 +95,15 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
           ("page", B.intDec n),
           ("rect", rect (srRect r)),
           ("role", text (roleName (srRole r))),
-          ("sources", array [object [("end", position (spanFile sp) (spanEnd sp)), ("file", text name), ("start", position (spanFile sp) (spanStart sp))] | sp <- srSources r, Just (name, _) <- [Map.lookup (spanFile sp) manuscripts]])
+          ("sources", array [object [("end", position (spanFile sp) (spanEnd sp)), ("file", B.byteString name), ("start", position (spanFile sp) (spanStart sp))] | sp <- srSources r, Just name <- [Map.lookup (spanFile sp) names]])
         ]
     roleName = \case
       RoleBody -> "body"
       RoleRuby -> "ruby"
       RoleCopy -> "copy"
       RoleGenerated -> "generated"
+    -- the names of the manuscripts as JSON, encoded once: every run has them
+    names = Map.map (TE.encodeUtf8 . jsonString . fst) manuscripts
     indexes = Map.map (mkLineIndex . snd) manuscripts
     -- the byte offsets of the starts of the grapheme clusters of each manuscript
     boundaries = Map.map (\(_, t) -> IntSet.fromList (scanl (+) 0 (map (BS.length . TE.encodeUtf8) (graphemeClusters t)))) manuscripts
@@ -113,7 +115,8 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
     sps = array . map (B.integerDec . unSp)
     text = B.byteString . TE.encodeUtf8 . jsonString
     hex bs = B.char7 '"' <> B.byteStringHex bs <> B.char7 '"'
-    object fs = B.char7 '{' <> mconcat (intersperse (B.char7 ',') [text k <> B.char7 ':' <> v | (k, v) <- fs]) <> B.char7 '}'
+    -- the keys are written as they are: ASCII without a character that JSON escapes
+    object fs = B.char7 '{' <> mconcat (intersperse (B.char7 ',') [B.char7 '"' <> B.byteString k <> B.string7 "\":" <> v | (k, v) <- fs]) <> B.char7 '}'
     array vs = B.char7 '[' <> mconcat (intersperse (B.char7 ',') vs) <> B.char7 ']'
 
 -- | A run with its id, its page and its line id.
