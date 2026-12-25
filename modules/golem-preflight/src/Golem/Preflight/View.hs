@@ -32,7 +32,7 @@ import Data.Map.Strict (Map)
 import Data.Text (Text)
 import GHC.Generics (Generic)
 import Golem.Length (Sp)
-import Golem.Pdf (FigureContent, Folds, PageImage, Paint, Transparency, X4Problem)
+import Golem.Pdf (FigureContent, Folds, PageImage, Paint, Swatch, Transparency, X4Problem)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Project.Style.Resolve (SizeSource (..))
 import Golem.Syntax (SrcSpan)
@@ -187,7 +187,9 @@ data ImageView = ImageView
     -- | whether the figure is turned onto its page (golem-driver ADR 0034): its pixel width lies along the height of the rectangle
     ivTurned :: !Bool,
     -- | the rectangle of the whole figure, not cut by its page or its column (root ADR 0794); lazy
-    ivPlaced :: Rect
+    ivPlaced :: Rect,
+    -- | the swatches of the labels of a drawing of Emet, which the page draws (root ADR 0808); lazy
+    ivLabelPaints :: [Swatch]
   }
   deriving stock (Eq, Show)
 

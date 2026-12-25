@@ -1112,7 +1112,21 @@ decodeDrawing = \case
     item = \case
       RCon "Path" [f, s, ps] -> D.Path <$> maybeD fill f <*> maybeD stroke s <*> listD segment ps
       RCon "Group" [t, items] -> D.Group <$> transform t <*> listD item items
+      -- a label (root ADR 0808)
+      RCon "Label" [st, x, y, ps] -> D.Label <$> labelStyle st <*> point x y <*> listD labelPart ps
       _ -> bad "図版の描画項目が不正です"
+    labelStyle = \case
+      RCon "LabelStyle" [font, size, fill', at] -> D.LabelStyle <$> maybeD symbolD font <*> ratD size <*> symbolD fill' <*> anchor at
+      _ -> bad "図版のラベルのスタイルが不正です"
+    anchor = \case
+      RCon "AnchorStart" [] -> pure D.AnchorStart
+      RCon "AnchorMiddle" [] -> pure D.AnchorMiddle
+      RCon "AnchorEnd" [] -> pure D.AnchorEnd
+      _ -> bad "図版のラベルのそろえ方が不正です"
+    labelPart = \case
+      RCon "LabelText" [t] -> D.LabelText <$> strD t
+      RCon "LabelMath" [t] -> (`D.LabelMath` ()) <$> strD t
+      _ -> bad "図版のラベルの部分が不正です"
     fill = \case
       RCon "SolidFill" [n] -> D.SolidFill <$> symbolD n
       RCon "GradientFill" [n] -> D.GradientFill <$> symbolD n

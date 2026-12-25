@@ -6,6 +6,7 @@ import CcittSpec (ccittTests)
 import ColourGlyphSpec (colourGlyphTests)
 import DakutenSpec (dakutenTests)
 import DrawGlyphSpec (drawGlyphTests)
+import DrawingLabelSpec (drawingLabelTests)
 import DropCapsSpec (dropCapsTests)
 import FigureCaptionSpec (figureCaptionTests)
 import FigureColorSpec (figureColorTests)
@@ -58,6 +59,7 @@ tests =
   testGroup
     "golem-typeset"
     [ bibliographyTests,
+      drawingLabelTests,
       pdfDctTests,
       testGroup "the CCITTFaxDecode filter (root ADR 0425)" ccittTests,
       figureColorTests,
