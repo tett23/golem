@@ -15408,7 +15408,8 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 `pub block` の返り値を `Pdf.Program` にすると、型付きの PDF 描画命令列（パス構築 `PdfMoveTo`/`PdfLineTo`/`PdfCurveTo`/`PdfClosePath`/`Rect`、描画 `PdfStroke`/`PdfFill`/`FillEvenOdd`/`FillStroke`/`FillStrokeEvenOdd`/`EndPath`、クリップ `Clip`/`ClipEvenOdd`、状態 `SaveState`/`RestoreState`/`ConcatMatrix`、線属性 `LineWidth`/`LineCap`/`LineJoin`/`MiterLimit`/`Dash`、色 `FillColorSpace`/`FillColor`/`StrokeColorSpace`/`StrokeColor`、シェーディング `Shading`）を返して原稿に置ける（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
 `Clip` と `ClipEvenOdd` はそれぞれ `W n` と `W* n` として書き出す。
 色とグラデーションはスウォッチ名とグラデーション名で参照し、呼び出し元のスタイルと `style.toml` から解決する。
-空の命令列は何も描かず、不正な寸法、不整合な状態やパス、未知のスウォッチやグラデーションは呼び出し位置の E06104 とする。
+空の命令列は何も描かず、不正な寸法、不整合な状態やパス、逆行列を持たない行列、パスの途中のほかの命令、未知のスウォッチやグラデーションは呼び出し位置の E06104 とする（[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。
+負の破線の位相は、0 以上の位相に直して書く（[Emet が返す PDF の描画命令](#emet-が返す-pdf-の描画命令)）。
 組版と出力の扱い（PDF と `pdf-screen` でのベクター出力、テキストの代替テキスト、HTML と EPUB での G08118）は `Layout.Drawing` と同じである。
 
 意味論 IR のパスでは、`Block.PathPainted` にパスデータ、単位、横の基準、任意の線のスタイル、`Block.GradientFill` を渡せる。
@@ -15452,9 +15453,17 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 `PdfCurveTo`、`PdfClosePath`、`PdfFill` を返す関数は無い。
 
 パスは `PdfMoveTo` か `Rect` で始め、描画の命令、`EndPath`、`Clip`、`ClipEvenOdd` のどれかで終える。
+この始めから終わりまでの間を、パスの途中と呼ぶ。
+パスの途中に置ける命令は、`PdfMoveTo`、`PdfLineTo`、`PdfCurveTo`、`PdfClosePath`、`Rect` と、パスを終える命令だけである。
 クリップはパスを消費し、後続の描画を、それを囲む `SaveState` と `RestoreState` の組の中に限る。
 図版は Form XObject として置くので、図版の後の描画に変換、クリップ、線と色の状態は残らない。
 空の命令の列は、図版の寸法と代替テキストを持つ図版を置き、描画の演算子を書かない。
+
+`Dash` の負の位相は、0 以上に直して書く（[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。
+直した位相は、破線の長さの和の 2 倍を、0 以上になる最小の回数だけ足した値である。
+たとえば `Dash [6, 3] (0 - 2)` は `[6 3] 16 d` と書く。
+長さの列が空なら、負の位相は 0 と書く。
+0 以上の位相は変えない。
 
 スウォッチとグラデーションの名前は、レイアウト IR の図版と同じ表から引く。
 グラデーションは呼び出し元の原稿の定義を先に引き、次に `style.toml` の定義を引く。
@@ -15463,6 +15472,8 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 シェーディングの座標は、その時点の変換を受ける。
 
 次の返り値は呼び出し位置の E06104 とし、図版を置かず、演算子を一つも書かない。
+一つの図版に誤りがいくつあっても、E06104 は一つだけ出し、理由は命令の列の先頭に最も近い誤りのものとする。
+一つの命令に誤りが二つあるときは、パスの途中であることを、値の誤りより先に出す。
 
 - 正でない幅か高さ。
 - 負の線幅、1 より小さいマイター比。
@@ -15471,6 +15482,8 @@ HTML と EPUB へ組むと、図版を出力できないことを呼び出し位
 - 始点の無い `PdfLineTo`、`PdfCurveTo`、`PdfClosePath`。
 - パスの無い描画かクリップ。
 - 描画の命令でも、`EndPath` でも、クリップでも終わらないパス。
+- パスの途中にある、状態、行列、線、破線、色空間、色、シェーディングの命令（[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。
+- `ad = bc` の行列 `ConcatMatrix a b c d e f`（逆行列を持たない行列。[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。値は、PDF に書くときの丸めの前の数で比べる。
 - 対応しない `SaveState` と `RestoreState`。
 - 上の表に無い色空間の名前。
 - 呼び出し位置から見えないスウォッチかグラデーションの名前。
