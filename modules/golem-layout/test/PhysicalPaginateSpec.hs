@@ -566,6 +566,22 @@ physicalPaginateTests =
       testCase "root ADR 0397 I5: a blank line dropped at the column top is reported" $
         fmap (concatMap poUnmet) (paginatePhysical settings [FBlank span0 1, FParagraph defaultKeep [line 0]])
           @?= Right [DroppedBlank span0],
+      testCase "golem-layout ADR 0025: a blank line goes below a figure sent on" $
+        let pages = paginatePhysical settings {physicalCapacity = 64, physicalMaxCapacity = 64} [FParagraph defaultKeep [line 0, line 1, line 2], FFigure 10 20 [] [], FBlank span0 1, FParagraph defaultKeep [line 3]]
+         in (slots pages, fmap (concatMap poUnmet) pages)
+              @?= (Right [[(0, SLine 0), (16, SLine 1), (32, SLine 2)], [(0, SFigure 10), (36, SLine 3)]], Right []),
+      testCase "golem-layout ADR 0026: a figure that waits leaves the blank line to the next block" $
+        let pages = paginatePhysical settings {physicalCapacity = 64, physicalMaxCapacity = 64} [FParagraph defaultKeep [line 0], FBlank span0 1, FFigure 10 40 [] [], FParagraph defaultKeep [line 1]]
+         in (slots pages, fmap (concatMap poUnmet) pages)
+              @?= (Right [[(0, SLine 0), (32, SLine 1)], [(0, SFigure 10)]], Right []),
+      testCase "golem-layout ADR 0025: a blank line goes on to the column where it fits below the figures" $
+        let pages = paginatePhysical settings {physicalCapacity = 64, physicalMaxCapacity = 64} [FParagraph defaultKeep [line 0, line 1, line 2], FFigure 10 40 [] [], FBlank span0 1, FParagraph defaultKeep [line 3]]
+         in (slots pages, fmap (concatMap poUnmet) pages)
+              @?= (Right [[(0, SLine 0), (16, SLine 1), (32, SLine 2)], [(0, SFigure 10)], [(0, SLine 3)]], Right [DroppedBlank span0]),
+      testCase "golem-layout ADR 0026: a blank line with only waiting figures after it is dropped and reported" $
+        let pages = paginatePhysical settings {physicalCapacity = 64, physicalMaxCapacity = 64} [FParagraph defaultKeep [line 0, line 1, line 2], FBlank span0 1, FFigure 10 40 [] []]
+         in (slots pages, fmap (map poUnmet) pages)
+              @?= (Right [[(0, SLine 0), (16, SLine 1), (32, SLine 2)], [(0, SFigure 10)]], Right [[], [DroppedBlank span0]]),
       testCase "root ADR 0397 I8: index columns keep their physical start on a one-column page" $
         let set = ColumnSet 2 0 0 0
          in fmap (map (\page -> (poNumber page, csFirstLine (poColumnSet page), poSlots page))) (paginatePhysical settings [FParagraph defaultKeep [line 0], FSwitchColumns set, FParagraph defaultKeep [line 1]])

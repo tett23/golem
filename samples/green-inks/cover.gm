@@ -1,0 +1,11 @@
+@import functions/figures.emet * as fig
+
+@nonumber
+@notoc
+##### 緑の版
+
+@nonumber
+@notoc
+###### 特色の分版を確かめる見本
+
+@fig.cover "八つの緑の葉を一枝に重ねた図と、版ごとの色の札"
