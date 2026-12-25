@@ -75,6 +75,7 @@ import Data.Text (Text)
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Code (CodeGeometry, codeSpan)
 import Golem.Layout.PageLabel
+import Golem.Layout.Paginate.BeforeSwitch
 import Golem.Layout.Paginate.BookParts (flattenBookParts, flowSlotIds, placeBookPart)
 import Golem.Layout.Paginate.Cache (PaginateCheckpoint, placeAllWithCache)
 import Golem.Layout.Paginate.Decide
@@ -377,7 +378,7 @@ samePagesAfter env target a@(Placed m _ _) b@(Placed n _ _) = onward (catchUp a)
        in ( takeWhile ((> target) . pageGroupKey) (sDone st),
             if null flows
               then Nothing
-              else Just ((sPage st, sColumn st, sUsed st, sNoteLines st), sBlank st, sNeed st, sDeferred st, sPendingNotes st, sBreaks st, sUnmet st)
+              else Just ((sPage st, sColumn st, sUsed st, sNoteLines st), sBlank st, sBeforeSwitch st, sNeed st, sDeferred st, sPendingNotes st, sBreaks st, sUnmet st)
           )
 
 tryBalanceGrid :: Env -> (Int, Int) -> [PageOut] -> Placed -> St -> [Flow] -> Int -> Maybe [PageOut]
@@ -490,7 +491,10 @@ step env st f rest = case f of
   -- the space between paragraphs is not the flow a no-break waits for;
   -- need-lines is judged before it, the space not counted (golem-layout ADR 0027)
   -- nor the spaces before it, written after the block before (golem-layout ADR 0043)
-  FSpace n -> placeSpace env (needBeforeSpaces env (applyBreaks env st)) n
+  FSpace n
+    -- the spaces before a switch from a set of one column are held until it (root ADR 0819)
+    | csColumns (sSet st) == 1 && switchAhead rest -> let st1 = needBeforeSpaces env (applyBreaks env st) in st1 {sBeforeSwitch = sBeforeSwitch st1 + max 0 n}
+    | otherwise -> placeSpace env (needBeforeSpaces env (applyBreaks env st)) n
   _ ->
     let -- the breaks first: going on to the next page places the figures waiting, and this one may not wait;
         -- the figures waiting go before a heading, the rest of the column left empty (root ADR 0652)
@@ -499,7 +503,10 @@ step env st f rest = case f of
         -- a figure that waits takes neither the need-lines nor the blank lines before it (golem-layout ADR 0026)
         st1
           | waiting = checkNoBreak (place env stB f rest)
-          | otherwise = checkNoBreak (placeFlow env (placeBlank env (needBefore env stB (f : rest)) f rest) f rest)
+          | otherwise = checkNoBreak (placeFlow env (spaceBefore (needBefore env stB (f : rest))) f rest)
+        spaceBefore s = case switchedSet f of
+          Just set | csColumns (sSet s) == 1 && (sBeforeSwitch s > 0 || any ((> 0) . snd) (sBlank s)) -> spaceBeforeSwitch env s set rest
+          _ -> placeBlank env s f rest
         deferred = case f of
           FFigure i _ _ _ -> any (\case FFigure j _ _ _ -> i == j; _ -> False) (sDeferred st1)
           FSplitFigure {} -> f `elem` sDeferred st1
@@ -608,22 +615,6 @@ isHeadingFlow = \case
   FRuled {frBody = RuledHeading {}} -> True
   _ -> False
 
--- | The flows that place nothing of their own: the breaks, the controls of page breaks, the blank lines and the spaces.
-waitsFor :: Flow -> Bool
-waitsFor = \case
-  FBookPart _ _ _ _ body -> all waitsFor body
-  FBreak _ -> True
-  FSection {} -> True
-  FNoBreak _ -> True
-  FNoBreakLines {} -> True
-  FKeepNext {} -> True
-  FNeedLines _ _ -> True
-  FAdjustLines _ _ -> True
-  FMaster _ -> True
-  FBlank _ _ -> True
-  FSpace _ -> True
-  _ -> False
-
 {- | The blank lines go in the column of the first part of what follows;
 at the top of a column they are dropped and recorded, never cut
 (docs/adr ADR 0046). A heading at a recto starts its page first. The
@@ -646,6 +637,33 @@ placeBlank env st0 f rest = case sBlank st0 of
      in if sUsed st2 == top st2
           then foldl' (\s' (sp, _) -> addUnmet (DroppedBlank sp) s') st2 {sBlank = []} blanks
           else st2 {sUsed = sUsed st2 + total, sBlank = []}
+
+{- | The spaces between the block before a switch from a set of one column
+and the block after it (root ADR 0819), placed before the switch: across
+the page, when they and the first part of the block after them fit the
+columns of the set; else dropped, the set starting on the next page. At the
+top of a column, and where a page break is before the block, they are
+dropped, and the set starts there. The figures sent on and the continued
+notes go before the switch, as before one without spaces.
+-}
+spaceBeforeSwitch :: Env -> St -> ColumnSet -> [Flow] -> St
+spaceBeforeSwitch env st0 set rest
+  | breakAfterSwitch (csColumns set) rest || sUsed st == top st = dropped st
+  | needed <= free here started = st {sUsed = sUsed st + total}
+  | otherwise = dropped (nextPage env st)
+  where
+    st = flushDeferred env st0 {sBlank = [], sBeforeSwitch = 0}
+    here = env {envCapacity = sCapacity st}
+    capacity = envCapacity here
+    total = foldl' (\a n -> min capacity (a + max 0 (min capacity n))) 0 (sBeforeSwitch st0 : map snd (sBlank st0))
+    dropped s = foldl' (\s' (sp, _) -> addUnmet (DroppedBlank sp) s') s (sBlank st0)
+    -- without the height the columns are balanced to, which holds the body only (root ADR 0654)
+    started = startSet here st {sBalanceHeight = Nothing} set (sUsed st + total)
+    needed = max 1 $ case firstBlockAfter rest of
+      OneLine -> 1
+      -- a term with the first part of its definition
+      FirstPartOf (FDefTerm ls : more) -> needIn here started (termNeed ls) (nextNeed here more)
+      FirstPartOf flows -> needIn here started mempty (nextNeed here flows)
 
 {- | A need-lines beyond the grid lines of the column is unmet and goes to
 the next column; any other goes on until its lines are free or the
@@ -799,6 +817,8 @@ applyBreakKind env st = \case
 
 breakPage :: Env -> St -> St
 breakPage env st
+  -- a set of columns started below lines of the page is empty, its page is not (root ADR 0819)
+  | top st > 0 = nextPage env st
   -- the page is closed even when empty; an empty page is blank
   | isEmpty st && sColumn st == 0 && not (afterPageFigure st) = blankPage env st
   -- the page after a turned figure is already a new page (golem-driver ADR 0039)
@@ -1452,6 +1472,7 @@ data DPKeyGrid = DPKeyGrid
     dpgAdjust :: !Int,
     dpgNoBreak :: ![(Unmet, Int, Int, Int, (Int, Bool))],
     dpgBlank :: ![(SrcSpan, Int)],
+    dpgBeforeSwitch :: !Int,
     dpgSeen :: !Bool,
     dpgLastDeferred :: !Bool,
     dpgHeadingOnly :: !Bool,
@@ -1487,6 +1508,7 @@ dpKeyGrid balSpreads leftSpread st remItems =
       dpgAdjust = sAdjust st,
       dpgNoBreak = sNoBreak st,
       dpgBlank = sBlank st,
+      dpgBeforeSwitch = sBeforeSwitch st,
       dpgSeen = sSeen st,
       dpgLastDeferred = sLastDeferred st,
       dpgHeadingOnly = sHeadingOnly st,
