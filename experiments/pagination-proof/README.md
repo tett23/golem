@@ -2123,6 +2123,7 @@ sh experiments/pagination-proof/check-alloy-diff.sh 97
 前提は三つある。控えのキーは段落を指す。控えを探すのを止める単位は段落でない。自由な配置では、図版の横の段落を控えに保存しない。
 二つ目と三つ目の前提は、`check-side-payload-shape.sh` が本体の行と照合する。
 控えの値が新しい整形の結果と一致することは証明していない。
+根拠と残件は [ディスクの控えから読む段落の依存関係](../../docs/research/0352-beside-disk-dependencies.md) にまとめた。
 
 `DerivedJobs.lean` は、現在の単位の添字を順に走査し、選ばれた図版だけから job を作る。
 この生成から所有者の順序と図版の条件を導き、前の payload cache の帰納へ渡す。
