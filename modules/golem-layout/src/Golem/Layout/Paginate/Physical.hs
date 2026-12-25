@@ -353,7 +353,7 @@ beginPhysicalWrapAfter cfg (PhysicalCursor initialState) prefix ident extent lab
 
 finishPhysicalCursor :: PhysicalSettings -> PhysicalCursor -> [PageOutAt Sp]
 finishPhysicalCursor cfg (PhysicalCursor st) =
-  let closed = close cfg (drainCarry cfg st)
+  let closed = close cfg (drainAll cfg st)
    in case reverse (psDone closed) of
         [] -> [PageOut 1 0 False [] [] [] [] [] (physicalColumns cfg) [] (physicalCapacity cfg) [] [] []]
         pages -> decorateSections (psSections closed) pages
@@ -443,13 +443,22 @@ nextColumn cfg st =
             psRules = [],
             psJoin = Nothing
           }
-   in carryInto cfg (placeDeferred cfg (if pageEnd then placeTurned cfg fresh else fresh))
+   in keepBlank st (carryInto cfg (placeDeferred cfg (if pageEnd then placeTurned cfg fresh else fresh)))
 
 nextPage :: PhysicalSettings -> PhysicalState -> PhysicalState
 nextPage cfg st =
   let s = close cfg st
       set = (psSet st) {csFirstLine = 0}
-   in carryInto cfg (placeDeferred cfg (placeTurned cfg s {psPage = psPage st + 1, psColumn = 0, psSet = set, psUsed = 0, psNotesUsed = 0, psReserved = 0, psSetAdjustment = 0, psSlots = [], psNotes = [], psLabels = [], psMarks = [], psAdjustment = 0, psPendingSpace = 0, psBlankActive = False, psTables = [], psBoxes = [], psRules = [], psJoin = Nothing, psCapacity = fromMaybe (psCapacity st) (psNextCapacity st), psNextCapacity = Nothing}))
+   in keepBlank st (carryInto cfg (placeDeferred cfg (placeTurned cfg s {psPage = psPage st + 1, psColumn = 0, psSet = set, psUsed = 0, psNotesUsed = 0, psReserved = 0, psSetAdjustment = 0, psSlots = [], psNotes = [], psLabels = [], psMarks = [], psAdjustment = 0, psPendingSpace = 0, psBlankActive = False, psTables = [], psBoxes = [], psRules = [], psJoin = Nothing, psCapacity = fromMaybe (psCapacity st) (psNextCapacity st), psNextCapacity = Nothing})))
+
+{- | A blank line still goes before the next block when figures sent on take the
+top of the new column, for the block is then not at the top. Notes continued
+alone leave the block at the top (golem-layout ADR 0025, root ADR 0211).
+-}
+keepBlank :: PhysicalState -> PhysicalState -> PhysicalState
+keepBlank st next
+  | psBlankActive st && not (null (psSlots next)) = next {psPendingSpace = psPendingSpace st, psBlankActive = True}
+  | otherwise = next
 
 -- | A turned figure waits for the next page, and the figures after it with it (golem-driver ADR 0034).
 placeDeferred :: PhysicalSettings -> PhysicalState -> PhysicalState
@@ -580,11 +589,13 @@ fit :: PhysicalSettings -> PhysicalState -> Sp -> PhysicalState
 fit cfg st amount
   | empty st && amount <= room cfg st = dropAtTop st
   | empty st && psAdjustment st < 0 = dropAtTop (nextColumn cfg st)
-  | amount + psPendingSpace st <= room cfg st = st {psUsed = psUsed st + psPendingSpace st, psPendingSpace = 0, psBlankActive = False, psBlankSpans = []}
+  | amount + psPendingSpace st <= room cfg st = (if psBlankActive st then st else reported st) {psUsed = psUsed st + psPendingSpace st, psPendingSpace = 0, psBlankActive = False, psBlankSpans = []}
   | empty st = dropAtTop st
+  | psBlankActive st = fit cfg (nextColumn cfg st) amount
   | otherwise = dropAtTop (nextColumn cfg st)
   where
-    dropAtTop current = current {psPendingSpace = 0, psBlankActive = False, psBlankSpans = [], psUnmet = psUnmet current <> map DroppedBlank (psBlankSpans current)}
+    dropAtTop current = (reported current) {psPendingSpace = 0, psBlankActive = False, psBlankSpans = []}
+    reported current = current {psUnmet = psUnmet current <> map DroppedBlank (psBlankSpans current)}
 
 putSlot :: PhysicalState -> Sp -> Slotted -> [Data.Text.Text] -> [Golem.Syntax.SrcSpan] -> PhysicalState
 putSlot st extent slot labels marks =
@@ -872,7 +883,7 @@ paginatePhysicalBalancedWith shortfalls balance cfg flows
       checkPhysicalNotes cfg flows
       let initSt = (initial cfg) {psPageShortfall = shortfalls}
       (final0, checkpoints, closedByBreak) <- placeAllTracked cfg Map.empty Set.empty initSt flows
-      let closed = close cfg (drainCarry cfg final0)
+      let closed = close cfg (drainAll cfg final0)
           rawPages = case reverse (psDone closed) of
             [] -> [PageOut 1 0 False [] [] [] [] [] (physicalColumns cfg) [] (physicalCapacity cfg) [] [] []]
             pages -> pages
@@ -956,7 +967,7 @@ placeAllUntilSp :: PhysicalSettings -> (Int, Sp) -> PhysicalState -> [FlowAt Sp]
 placeAllUntilSp cfg target@(targetP, targetFl) st flows
   | psPage st > targetP || (psPage st == targetP && csFirstLine (psSet st) > targetFl) = Right (close cfg st)
   | otherwise = case flows of
-      [] -> Right (close cfg (drainCarry cfg st))
+      [] -> Right (close cfg (drainAll cfg st))
       (flow : rest) -> do
         next <- placeNext cfg st flow rest
         placeAllUntilSp cfg target next rest
@@ -1052,6 +1063,18 @@ drainCarry cfg st
   | null (psCarry st) && null (psDeferred st) = st
   | otherwise = drainCarry cfg (nextColumn cfg st)
 
+{- | The end of the flows. Only figures can follow the blank lines left, and they
+start the next column, so the blank lines are dropped there (golem-layout ADR 0026).
+-}
+drainAll :: PhysicalSettings -> PhysicalState -> PhysicalState
+drainAll cfg st
+  | null (psBlankSpans st) = drainCarry cfg st
+  | null (psDeferred st) = drainCarry cfg (dropped cleared)
+  | otherwise = drainCarry cfg (dropped (nextColumn cfg cleared))
+  where
+    cleared = st {psPendingSpace = 0, psBlankActive = False, psBlankSpans = []}
+    dropped s = s {psUnmet = psUnmet s <> map DroppedBlank (psBlankSpans st)}
+
 placeAll :: PhysicalSettings -> PhysicalState -> [FlowAt Sp] -> Either PhysicalFailure PhysicalState
 placeAll _ st [] = Right st
 placeAll cfg st (flow : rest) = do
@@ -1066,8 +1089,7 @@ placeNext cfg0 st0 flow rest = do
   let cfg = cfg0 {physicalCapacity = psCapacity st0}
       -- the figures waiting go before a heading, the rest of the column left empty (root ADR 0652)
       st = if headingFlow flow then flushWaiting cfg st0 else st0
-  let boundaryNeed = min (physicalCapacity cfg) (psPendingSpace st + firstNeed cfg (psNotesUsed st > 0) 1 (flow : rest))
-      afterBlank = if psBlankActive st && occupies flow && not (empty st) && boundaryNeed > room cfg st then nextColumn cfg st else st
+  let afterBlank = if occupies flow && not (mayWait flow) then blankFits cfg (flow : rest) st else st
       before = case flow of
         FRuled {} -> afterBlank
         _ -> afterBlank {psJoin = Nothing}
@@ -1091,6 +1113,21 @@ placeNext cfg0 st0 flow rest = do
     (ruled@FRuled {}, _) -> placeRuledKeeping cfg before ruled rest
     _ -> placeFlow cfg before flow
   pure (if occupies flow then checkWaits placed else placed)
+
+-- | A figure that waits when it does not fit, without a new column before it (golem-layout ADR 0026).
+mayWait :: FlowAt Sp -> Bool
+mayWait = \case
+  FFigure {} -> True
+  FSplitFigure {} -> True
+  _ -> False
+
+-- | The next columns until the blank line and the first of the flows fit, or the blank line is dropped at a top.
+blankFits :: PhysicalSettings -> [FlowAt Sp] -> PhysicalState -> PhysicalState
+blankFits cfg flows st
+  | psBlankActive st && not (empty st) && need > room cfg st = blankFits cfg flows (nextColumn cfg st)
+  | otherwise = st
+  where
+    need = min (physicalCapacity cfg) (psPendingSpace st + firstNeed cfg (psNotesUsed st > 0) 1 flows)
 
 -- | A heading of any level, with rules or without (root ADR 0652).
 headingFlow :: FlowAt Sp -> Bool
@@ -1393,11 +1430,11 @@ placeFlow cfg st = \case
     (_, waiting@(WaitingFigure ident extent _ _ : _))
       | not (null (psDeferred st)) -> Right (deferWaiting st (WaitingSplit waiting))
       | extent + psPendingSpace st > room cfg st && not (empty st) ->
-          Right (deferWaiting st {psPendingSpace = 0, psBlankActive = False} (WaitingSplit waiting))
+          Right (deferWaiting (withoutSpace st) (WaitingSplit waiting))
       | otherwise ->
           let ready = fit cfg st extent
            in Right $ case spotIn cfg ready ident (psUsed ready) extent of
-                SpotNone -> deferWaiting ready {psPendingSpace = 0, psBlankActive = False} (WaitingSplit waiting)
+                SpotNone -> deferWaiting (if psBlankActive st && not (empty st) then st else withoutSpace ready) (WaitingSplit waiting)
                 _ -> placeParts cfg (empty ready) ready waiting
     _ -> Right st
   FFigure ident extent labels marks
@@ -1405,14 +1442,14 @@ placeFlow cfg st = \case
     | not (null (psDeferred st)) ->
         Right (deferWaiting st (WaitingFigure ident extent labels marks))
     | extent + psPendingSpace st > room cfg st && not (empty st) ->
-        Right (deferWaiting st {psPendingSpace = 0, psBlankActive = False} (WaitingFigure ident extent labels marks))
+        Right (deferWaiting (withoutSpace st) (WaitingFigure ident extent labels marks))
     | otherwise ->
         let ready = fit cfg st extent
          in Right $ case spotIn cfg ready ident (psUsed ready) extent of
               SpotAt v -> putSlot ready {psUsed = v} extent (SFigure ident) labels marks
               -- left out of an empty column by the frames of wrap around (root ADR 0456)
               SpotUnplaced -> ready {psUnmet = psUnmet ready <> [UnplacedBlock ident]}
-              SpotNone -> deferWaiting ready {psPendingSpace = 0, psBlankActive = False} (WaitingFigure ident extent labels marks)
+              SpotNone -> deferWaiting (if psBlankActive st && not (empty st) then st else withoutSpace ready) (WaitingFigure ident extent labels marks)
   flow@(FWrapped ident extent labels marks beside) -> do
     let beforeLine line = Map.findWithDefault 0 (lbId line) (physicalWrappedBefore cfg)
         ready = fit cfg st extent
@@ -2614,6 +2651,12 @@ parityStart cfg accept st =
             then next {psDone = PageOut (psPage next) 0 True [] [] [] [] [] (psSet next) [] (limit cfg next) [] [] [] : psDone next, psPage = psPage next + 1}
             else nextPage cfg next
 
+-- | A waiting figure takes the spaces of styles before it, and leaves a blank line to the next block that does not wait (golem-layout ADR 0026).
+withoutSpace :: PhysicalState -> PhysicalState
+withoutSpace st
+  | psBlankActive st = st
+  | otherwise = st {psPendingSpace = 0}
+
 deferWaiting :: PhysicalState -> Waiting -> PhysicalState
 deferWaiting st w =
   let origins = case waitingIds w of
@@ -2813,7 +2856,7 @@ stepOnePageFree cfg hasMore targetP = go
   where
     go st []
       | hasMore = Right (Right st)
-      | otherwise = Right (Right (close cfg (drainCarry cfg st)))
+      | otherwise = Right (Right (close cfg (drainAll cfg st)))
     go st (item : rest) =
       let flowRest = [f | RFFlow f <- rest]
           finishFlow st' = if psPage st' > targetP then Right (Left (st', rest)) else go st' rest
@@ -2846,9 +2889,7 @@ stepOnePageFree cfg hasMore targetP = go
               where
                 stepLinesFlow isStart kp ls =
                   let cfg' = cfg {physicalCapacity = psCapacity st}
-                      boundaryNeed = min (physicalCapacity cfg') (psPendingSpace st + firstNeed cfg' (psNotesUsed st > 0) 1 (f : flowRest))
-                      afterBlank = if psBlankActive st && not (empty st) && boundaryNeed > room cfg' st then nextColumn cfg' st else st
-                      before = afterBlank {psJoin = Nothing}
+                      before = (blankFits cfg' (f : flowRest) st) {psJoin = Nothing}
                    in if psPage before > targetP
                         then Right (Left (before, item : rest))
                         else do

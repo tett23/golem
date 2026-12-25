@@ -56,7 +56,7 @@ testMathFont =
       mfAssembly = \_ _ -> ([], 0),
       mfMinOverlap = const (1 % 10),
       mfKern = \_ _ _ -> 0,
-      mfText = \t -> [(1, ord c, 1 % 2, (0, 0, 1 % 2, 7 % 10)) | c <- T.unpack t]
+      mfText = \t -> [(1, ord c, T.singleton c, 1 % 2, (0, 0, 1 % 2, 7 % 10)) | c <- T.unpack t]
     }
 
 roundtripExpr :: MathExpr -> Either String MathExpr

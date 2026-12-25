@@ -26,18 +26,19 @@ import Control.Monad.State.Strict (evalState, get, put, runState)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Either (partitionEithers)
+import Data.Functor.Const (Const (..))
 import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.Int (Int64)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, listToMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
-import Golem.Doc.Made (settleMade)
+import Golem.Doc.Made (settleMade, traverseFormulas)
 import Golem.Doc.Validate (inlineSpan, pathErrors, validateCommandBlocks, validateDocument, validateInlines)
 import Golem.Emet.Embed hiding (EmbedArg (..), EmbedExport (..))
 import Golem.Emet.Embed qualified as Embed
@@ -138,8 +139,28 @@ allBlocks = concatMap (\b -> b : allBlocks (inner b))
 
 -- | Restore original span/label/lang on blocks passed through Emet unchanged (since $in is stripped for pattern matching).
 restoreBlocks :: [Block] -> [Block] -> [Block]
-restoreBlocks inputs outputs = evalState (traverse restoreOne outputs) inputs
+restoreBlocks inputs outputs = restoreRows (evalState (traverse restoreOne outputs) inputs)
   where
+    -- the rows of a formula in a paragraph or a block that was made anew, from those of the formula as written that came in
+    restoreRows bs = docBlocks (evalState (traverseFormulas restoreRow (Document (FileId 0) bs)) (formulasOf inputs))
+    formulasOf = getConst . traverseFormulas (\m -> Const [m]) . Document (FileId 0)
+    restoreRow m = do
+      left <- get
+      let rows = map mathRowSpan . mathBlockRows
+          taking same = [(orig, pre <> post) | (pre, orig : post) <- [break same left]]
+      case taking ((== rows m) . rows) <> taking ((== stripRows m) . stripRows) of
+        (orig, rest) : _ -> orig <$ put rest
+        [] -> pure m
+    -- a filter that gives as many headings of a level as came in gives them in their order
+    sameHeadings lv = count inputs == count outputs
+      where
+        count bs = length [() | Block _ _ _ (Heading l _ _) <- bs, l == lv]
+    isLevel lv = \case
+      Block _ _ _ (Heading l _ _) -> l == lv
+      _ -> False
+    headingSpan orig = case blockBody orig of
+      Heading _ _ (x : _) -> inlineSpan x
+      _ -> blockSpan orig
     restoreOne b@(Block _ _ _ body) = do
       remInputs <- get
       case break (\orig -> stripBlockMeta orig == stripBlockMeta b) remInputs of
@@ -150,11 +171,7 @@ restoreBlocks inputs outputs = evalState (traverse restoreOne outputs) inputs
           (pre, orig : post) -> do
             put (pre <> post)
             case (body, blockBody orig) of
-              (Heading {}, _) ->
-                let sp = case blockBody orig of
-                      Heading _ _ (x : _) -> inlineSpan x
-                      _ -> blockSpan orig
-                 in pure b {blockSpan = sp}
+              (Heading {}, _) -> pure b {blockSpan = headingSpan orig}
               (TableBlock tbl, TableBlock origTbl) ->
                 pure
                   b
@@ -167,6 +184,12 @@ restoreBlocks inputs outputs = evalState (traverse restoreOne outputs) inputs
           _ -> case break (\orig -> stripBlockMeta orig == stripBlockMeta b) inputs of
             (_, orig : _) -> pure orig
             _ -> case body of
+              Heading lv _ _
+                | isJust (madeBy (blockSpan b)),
+                  sameHeadings lv,
+                  (pre, orig : post) <- break (isLevel lv) remInputs -> do
+                    put (pre <> post)
+                    pure b {blockSpan = headingSpan orig}
               BulletList items -> do
                 items' <- traverse restoreItem items
                 pure b {blockBody = BulletList items'}
@@ -260,7 +283,10 @@ restoreBlocks inputs outputs = evalState (traverse restoreOne outputs) inputs
             }
       FrameBlock n bs -> FrameBlock n (map stripBlockMeta bs)
       QuoteBlock bs -> QuoteBlock (map stripBlockMeta bs)
+      TheoremBlock st hd is -> TheoremBlock st hd (map stripInlineMeta is)
+      MathBlock m -> MathBlock (stripRows m)
       other -> other
+    stripRows m = m {mathBlockRows = [r {mathRowSpan = zeroSp} | r <- mathBlockRows m]}
     stripInlineMeta :: InlineF r -> InlineF r
     stripInlineMeta = \case
       Text _ t -> Text zeroSp t
@@ -295,7 +321,7 @@ restoreBlocks inputs outputs = evalState (traverse restoreOne outputs) inputs
       HideInline _ a -> HideInline zeroSp a
       Boxed _ bx is -> Boxed zeroSp bx (map stripInlineMeta is)
       MathInline _ t m -> MathInline zeroSp t m
-      DisplayMath _ l m -> DisplayMath zeroSp l m {mathBlockRows = [r {mathRowSpan = zeroSp} | r <- mathBlockRows m]}
+      DisplayMath _ l m -> DisplayMath zeroSp l (stripRows m)
       TikzInline _ alt body opts -> TikzInline zeroSp alt [l {locSpan = zeroSp} | l <- body] ((\l -> l {locSpan = zeroSp}) <$> opts)
       ChannelItem _ c -> ChannelItem zeroSp c
       Link _ u is -> Link zeroSp u (map stripInlineMeta is)

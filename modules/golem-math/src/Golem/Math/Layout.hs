@@ -49,8 +49,8 @@ data MathFont = MathFont
     {- | the cut-in kern of a glyph at a corner (0 top right, 1 top left,
     2 bottom right, 3 bottom left) at a height above its baseline, em
     -} mfKern :: Int -> Int -> Rational -> Rational,
-    -- | \text: face, glyph, advance and ink box of each glyph, em
-    mfText :: Text -> [(Int, Int, Rational, (Rational, Rational, Rational, Rational))]
+    -- | \text: face, glyph, characters, advance and ink box of each glyph, em
+    mfText :: Text -> [(Int, Int, Text, Rational, (Rational, Rational, Rational, Rational))]
   }
 
 data Item
@@ -60,6 +60,8 @@ data Item
     IRule !Rational !Rational !Rational !Rational
   | -- | a character the font does not have
     IMissing !Char
+  | -- | x, y, scale, face and characters of \text that the font of the text does not have: its glyph 0 is drawn
+    INotdef !Rational !Rational !Rational !Int !Text
   deriving stock (Eq, Show)
 
 data Box = Box
@@ -85,6 +87,7 @@ moved :: Rational -> Rational -> [Item] -> [Item]
 moved dx dy = map $ \case
   IGlyph x y s f g -> IGlyph (x + dx) (y + dy) s f g
   IRule x y w h -> IRule (x + dx) (y + dy) w h
+  INotdef x y s f t -> INotdef (x + dx) (y + dy) s f t
   i -> i
 
 data Env = Env {eFont :: MathFont, eStyle :: Style, eCramped :: Bool}
@@ -353,16 +356,6 @@ atom e = \case
      in (Ord, emptyBox {bW = if w then bW b else 0, bH = if v then bH b else 0, bD = if v then bD b else 0})
   NError _ -> (Ord, textBox e "?")
 
-restyle :: Variant -> Node -> Node
-restyle v = \case
-  -- PROTOTYPE: a hyphen in a sans-serif or monospace name (a rule name such as T-App) is a hyphen, not a minus
-  NChar VNormal '\x2212' Bin | v `elem` [VSans, VMono] -> NChar v '-' Ord
-  NChar VNormal c cls -> NChar v c cls
-  NGroup ns -> NGroup (map (restyle v) ns)
-  NClass cls ns -> NClass cls (map (restyle v) ns)
-  NScripts b sup sub -> NScripts (restyle v b) (map (restyle v) <$> sup) (map (restyle v) <$> sub)
-  n -> n
-
 glyphBox :: Env -> Rational -> Int -> Box
 glyphBox e s g =
   let f = eFont e
@@ -378,7 +371,7 @@ textBox :: Env -> Text -> Box
 textBox e t =
   let s = scaleOf e
       gs = mfText (eFont e) t
-      step (x, items, h, d) (face, g, adv, (_, y0, _, y1)) = (x + adv * s, IGlyph x 0 s face g : items, max h (y1 * s), max d (negate y0 * s))
+      step (x, items, h, d) (face, g, chars, adv, (_, y0, _, y1)) = (x + adv * s, (if g == 0 then INotdef x 0 s face chars else IGlyph x 0 s face g) : items, max h (y1 * s), max d (negate y0 * s))
       (w, its, hh, dd) = foldl step (0, [], 0, 0) gs
    in emptyBox {bW = w, bH = hh, bD = dd, bItems = reverse its}
 

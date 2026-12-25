@@ -46,7 +46,7 @@ mkUse ref glyph txt part atSpan =
     }
 
 mkPage :: [GlyphUse] -> PageDrawn
-mkPage uses = PageDrawn [] uses [] [] [] False 0 [] [] [] []
+mkPage uses = PageDrawn [] uses [] [] [] False 0 [] [] [] [] []
 
 -- | Reference implementation matching the pre-ADR-0726 logic.
 refCollectGlyphMaps ::

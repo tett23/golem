@@ -141,6 +141,15 @@ tableCaptionsTests =
       approx (a - sue) 7.5
       -- the text after the table on the grid: the header, the row of two grid lines, the spaces before and after
       approx (mae - ato) (15 * 6),
+    testCase "I9: every line of a long cell at half the size is a pitch of its size after the one before, inside its row" $ do
+      let style = horizontalStyle <> "\n[paragraph-styles.table]\nsize = \"0.5zw\"\n"
+          source = "前。\n\n| 項 |\n|---|\n| " <> T.replicate 24 "あ" <> T.replicate 24 "い" <> T.replicate 24 "う" <> T.replicate 24 "え" <> "末 |\n| 次 |\n\n後。\n"
+      c <- content style source
+      lines' <- mapM (baselineOf c) "あいうえ末"
+      sequence_ [approx (x - y) 7.5 | (x, y) <- zip lines' (drop 1 lines')]
+      [a, next] <- mapM (baselineOf c) "あ次"
+      -- five lines of 7.5pt take three grid lines
+      approx (a - next) (15 * 3),
     testCase "root ADR 0573 I2: table @style selects the table name and keeps the default cell size" $ do
       let style = horizontalStyle <> "\n[paragraph-styles.small]\nsize = \"0.5zw\"\n"
           source = "@style small\n@column-widths 2zw auto\n| 項 | 値 |\n|---|---|\n| 幅 | 10 |\n"
