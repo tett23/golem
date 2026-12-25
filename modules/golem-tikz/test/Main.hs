@@ -3,6 +3,7 @@ module Main (main) where
 import Data.ByteString qualified as BS
 import Data.List (isSuffixOf)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -61,7 +62,11 @@ tikzFences ls = case dropWhile (not . T.isPrefixOf "```tikz") ls of
 
 -- | Whether the drawings of a figure are those of a picture in a line, moved by its margin.
 sameItems :: [TikzItem] -> [TikzItem] -> Bool
-sameItems xs ys = length xs == length ys && and (zipWith same xs ys)
+sameItems = sameItemsMoved 0.5
+
+-- | Whether the drawings are the same but for a move to the right and down.
+sameItemsMoved :: Double -> [TikzItem] -> [TikzItem] -> Bool
+sameItemsMoved by xs ys = length xs == length ys && and (zipWith same xs ys)
   where
     same (PathItem a) (PathItem b) = a {tpShape = [], tpClip = []} == b {tpShape = [], tpClip = []} && segments (tpShape a) (tpShape b) && segments (tpClip a) (tpClip b)
     same (LabelItem a) (LabelItem b) = tlRole a == tlRole b && tlContent a == tlContent b && tlMatrix a == tlMatrix b && tlColor a == tlColor b && moved (tlAt a) (tlAt b) && segments (tlClip a) (tlClip b)
@@ -72,14 +77,15 @@ sameItems xs ys = length xs == length ys && and (zipWith same xs ys)
     segment (Curve p q r) (Curve s t u) = moved p s && moved q t && moved r u
     segment Close Close = True
     segment _ _ = False
-    moved (x, y) (x', y') = abs (x + 0.5 - x') < 1e-6 && abs (y + 0.5 - y') < 1e-6
+    moved (x, y) (x', y') = abs (x + by - x') < 1e-6 && abs (y + by - y') < 1e-6
 
 main :: IO ()
 main =
   defaultMain $
     testGroup
       "root ADR 0642 golem-tikz"
-      [ testCase "root ADR 0642 I1: empty tikz fence gives zero-sized figure with no errors" $ do
+      [ logarithmicAxes,
+        testCase "root ADR 0642 I1: empty tikz fence gives zero-sized figure with no errors" $ do
           case compile "" of
             Right fig -> do
               tfWidth fig @?= 0
@@ -587,3 +593,229 @@ main =
     ticks o = case compile ("\\begin{axis}[" <> o <> "]\\end{axis}") of
       Right fig -> [t | LabelItem l <- tfItems fig, Formula t <- map lrPart (tlContent l)]
       Left ds -> map tdCode ds
+
+-- | root ADR 0807: the axes on logarithmic scales.
+logarithmicAxes :: TestTree
+logarithmicAxes =
+  testGroup
+    "root ADR 0807 axes on logarithmic scales"
+    [ testCase "root ADR 0807 I1: xmode and ymode without log change nothing" $ do
+        let body = "]\\addplot[domain=0:4, unbounded coords=jump] {x^2-3};\\draw (1,1) -- ++(1,1);\\end{axis}"
+        figure ("\\begin{axis}[xmode=normal, ymode=linear" <> body) >>= (@?=) (compile ("\\begin{axis}[" <> body)) . Right
+        codes "\\begin{axis}[xmode=ln]\\end{axis}" @?= ["G08812"]
+        codes "\\begin{axis}[ymode=]\\end{axis}" @?= ["G08812"]
+        -- the later of two is the one
+        compile "\\begin{axis}[xmode=log, xmode=linear]\\addplot {x};\\end{axis}" @?= compile "\\begin{axis}\\addplot {x};\\end{axis}",
+      testCase "root ADR 0807 I2: the three environments are axis with the modes" $
+        sequence_
+          [ do
+              one <- figure ("\\begin{" <> name <> "}[" <> o <> "]" <> body <> "\\end{" <> name <> "}")
+              Right one @?= compile ("\\begin{axis}[" <> modes <> o <> "]" <> body <> "\\end{axis}")
+          | (name, modes) <- [("semilogxaxis", "xmode=log,"), ("semilogyaxis", "ymode=log,"), ("loglogaxis", "xmode=log,ymode=log,")],
+            (o, body) <-
+              [ ("", ""),
+                ("xmin=1, xmax=1e3, grid", "\\addplot[domain=1:1000] {x};\\node at (10,10) {A};"),
+                ("axis lines=middle, enlargelimits", "\\addplot+ coordinates {(1,2) (30,400)};\\legend{A}"),
+                ("ymode=linear, xmode=linear", "\\addplot coordinates {(1,2) (30,400)};")
+              ]
+          ],
+      testCase "root ADR 0807 I3: values and their places are those of the logarithms on an even axis" $ do
+        let frame = "xtick={1,10,1000}, ytick={0.01,1,100}, xticklabels={a,b,c}, yticklabels={d,e,f}, "
+            even' = "xtick={0,1,3}, ytick={-2,0,2}, xticklabels={a,b,c}, yticklabels={d,e,f}, "
+            limits = "xmin=1, xmax=1000, ymin=0.01, ymax=100, "
+            evenLimits = "xmin=0, xmax=3, ymin=-2, ymax=2, "
+            same o body o' body' = do
+              a <- figure ("\\begin{loglogaxis}[" <> frame <> o <> "]" <> body <> "\\end{loglogaxis}")
+              b <- figure ("\\begin{axis}[" <> even' <> o' <> "]" <> body' <> "\\end{axis}")
+              assertBool (T.unpack body <> "\n" <> show a <> "\n" <> show b) (sameItemsMoved 0 (tfItems a) (tfItems b))
+        -- the range of the points, and one that is made wider
+        same "" "\\addplot[mark=*] coordinates {(1,0.01) (10,100) (1000,1)};" "" "\\addplot[mark=*] coordinates {(0,-2) (1,2) (3,0)};"
+        same "enlargelimits" "\\addplot coordinates {(1,0.01) (1000,100)};" "enlargelimits" "\\addplot coordinates {(0,-2) (3,2)};"
+        same "enlargelimits, ymin=0.01, ymax=100" "\\addplot coordinates {(1,0.01) (1000,100)};" "enlargelimits, ymin=-2, ymax=2" "\\addplot coordinates {(0,-2) (3,2)};"
+        -- the middle axes and the grid go along the lower ends
+        same (limits <> "axis lines=box, grid") "" (evenLimits <> "axis lines=box, grid") ""
+        same (limits <> "axis lines=left") "" (evenLimits <> "axis lines=left") ""
+        -- the samples of a function
+        same limits "\\addplot[domain=1:100, samples=3, mark=*] {x};" evenLimits "\\addplot[mark=*] coordinates {(0,0) (1,1) (2,2)};"
+        same (limits <> "domain=100:1, samples=3") "\\addplot {x};" evenLimits "\\addplot coordinates {(2,2) (1,1) (0,0)};"
+        same limits "\\addplot[samples at={1,10}] {1/x};" evenLimits "\\addplot coordinates {(0,0) (1,-1)};"
+        same limits "\\addplot[domain=1:100, samples=3, restrict y to domain=1:10] {x};" evenLimits "\\addplot coordinates {(0,0) (1,1)};"
+        -- the other statements
+        mapM_
+          (\(body, body') -> same limits body evenLimits body')
+          [ ("\\node at (10,100) {A};", "\\node at (1,2) {A};"),
+            ("\\node[right=2mm, rotate=90] at (axis cs:10,1) {A};", "\\node[right=2mm, rotate=90] at (axis cs:1,0) {A};"),
+            ("\\draw (10,1) -- (100,10) -| (1000,1) |- (10,0.1);", "\\draw (1,0) -- (2,1) -| (3,0) |- (1,-1);"),
+            ("\\draw (10,1) rectangle (100,10);", "\\draw (1,0) rectangle (2,1);"),
+            ("\\draw (1,1) .. controls (10,1) and (10,10) .. (100,10);", "\\draw (0,0) .. controls (1,0) and (1,1) .. (2,1);"),
+            ("\\draw (10,1) circle (2pt) (10,10) ellipse (2pt and 3pt);", "\\draw (1,0) circle (2pt) (1,1) ellipse (2pt and 3pt);"),
+            ("\\draw (10,1) circle[radius=2pt];", "\\draw (1,0) circle[radius=2pt];"),
+            ("\\draw[xshift=3pt, yshift=1mm] (10,1) -- ([xshift=2pt]100,1);", "\\draw[xshift=3pt, yshift=1mm] (1,0) -- ([xshift=2pt]2,0);"),
+            ("\\begin{scope}[yshift=2pt, red]\\draw (10,1) -- (100,1);\\end{scope}", "\\begin{scope}[yshift=2pt, red]\\draw (1,0) -- (2,0);\\end{scope}"),
+            ("\\node[draw] (a) at (10,1) {A}; \\coordinate (b) at (100,1); \\draw (a.north) -- (b) to[bend left] (a);", "\\node[draw] (a) at (1,0) {A}; \\coordinate (b) at (2,0); \\draw (a.north) -- (b) to[bend left] (a);"),
+            ("\\foreach \\x in {1,10,100} { \\fill (\\x,\\x/100) circle (1pt); }", "\\foreach \\x in {0,1,2} { \\fill (\\x,\\x-2) circle (1pt); }"),
+            ("\\clip (1,1) rectangle (10,10); \\draw (1,1) -- (100,100);", "\\clip (0,0) rectangle (1,1); \\draw (0,0) -- (2,2);")
+          ]
+        -- an even direction beside the other keeps its lengths
+        a <- figure "\\begin{semilogxaxis}[xmin=1, xmax=100, ymin=0, ymax=2, xtick={1,10,100}, xticklabels={a,b,c}]\\draw (10,1cm) -- (100,1.5);\\end{semilogxaxis}"
+        b <- figure "\\begin{axis}[xmin=0, xmax=2, ymin=0, ymax=2, xtick={0,1,2}, xticklabels={a,b,c}]\\draw (1,1cm) -- (2,1.5);\\end{axis}"
+        assertBool "an even y" (sameItemsMoved 0 (tfItems a) (tfItems b)),
+      testCase "root ADR 0807 I3: the middle axes go along the lower end of a logarithmic direction" $ do
+        let limits lo hi = "axis lines=middle, xmin=" <> lo <> ", xmax=" <> hi <> ", ymin=" <> lo <> ", ymax=" <> hi <> ", xticklabels={a,b}, yticklabels={c,d}, "
+        a <- figure ("\\begin{loglogaxis}[" <> limits "1" "100" <> "xtick={1,10}, ytick={1,10}]\\end{loglogaxis}")
+        b <- figure ("\\begin{axis}[" <> limits "0" "2" <> "xtick={0,1}, ytick={0,1}]\\end{axis}")
+        assertBool (show a <> "\n" <> show b) (sameItemsMoved 0 (tfItems a) (tfItems b)),
+      testCase "root ADR 0807 I4: a value of 0 or less is an error" $ do
+        let one src = (src, codes src) @?= (src, ["G08816"])
+            onY o body = "\\begin{semilogyaxis}[" <> o <> "]" <> body <> "\\end{semilogyaxis}"
+            onX o body = "\\begin{semilogxaxis}[" <> o <> "]" <> body <> "\\end{semilogxaxis}"
+        mapM_
+          one
+          [ onY "ymin=0" "",
+            onY "ymax=-1" "",
+            onY "ytick={0,1}" "",
+            onX "xmin=0" "",
+            onX "xtick={-1,1}" "",
+            onY "" "\\addplot coordinates {(1,0)};",
+            onY "" "\\addplot coordinates {(1,0) (2,-1)};",
+            onY "unbounded coords=jump" "\\addplot[domain=1:2, samples at={0,1}, restrict y to domain=0:1] {1};",
+            onX "" "\\addplot {x};",
+            onX "" "\\addplot ({x},{x});",
+            onX "domain=0:1" "\\addplot {x};",
+            onX "" "\\addplot[domain=-1:1] {x};",
+            onX "unbounded coords=discard" "\\addplot[samples at={0,1}] {x};",
+            onY "" "\\node at (1,0) {A};",
+            onY "" "\\draw (0,1) -- (1,-3);",
+            onX "" "\\draw (0,1) -- (1,3);",
+            -- a range that has no length on the axis, or no end
+            onY "ymin=10, ymax=1" "",
+            onY "" "\\addplot coordinates {(1,1e308)};"
+          ]
+        messages (onY "" "\\addplot coordinates {(1,0)};") @?= ["対数目盛りの軸に 0 以下の値は置けません: 0"]
+        messages (onX "" "\\addplot {x};") @?= ["対数目盛りの軸に 0 以下の値は置けません: -5。domain を正の値で書いてください"]
+        -- the points of coordinates need no domain, and the even direction takes any value
+        codes (onX "" "\\addplot coordinates {(1,0) (2,-1)};") @?= []
+        codes (onY "" "\\addplot[domain=-1:1] {exp(x)};") @?= [],
+      testCase "root ADR 0807 I4: unbounded coords leaves out a point of 0 or less, or breaks the line there" $ do
+        let axis o body = figure ("\\begin{semilogyaxis}[xmin=0, xmax=3, ymin=1, ymax=100" <> o <> "]" <> body <> "\\end{semilogyaxis}")
+        without <- axis "" "\\addplot[mark=*] coordinates {(0,1) (2,10) (3,100)};"
+        axis ", unbounded coords=discard" "\\addplot[mark=*] coordinates {(0,1) (1,0) (2,10) (3,100)};" >>= (@?= without)
+        axis "" "\\addplot[mark=*, unbounded coords=discard] coordinates {(0,1) (1,-2) (2,10) (3,100)};" >>= (@?= without)
+        broken <- axis "" "\\addplot[unbounded coords=jump] coordinates {(0,1) (1,0) (2,10) (3,100)};"
+        joined <- axis "" "\\addplot coordinates {(0,1) (2,10) (3,100)};"
+        moves broken - moves joined @?= 1
+        -- what a plot writes goes before what its axis writes
+        axis ", unbounded coords=jump" "\\addplot[unbounded coords=discard] coordinates {(0,1) (1,0) (2,10) (3,100)};" >>= (@?= joined),
+      testCase "root ADR 0807 I5: the ticks of the ranges of the table" $ do
+        let onY o body = ticksOf ("\\begin{semilogyaxis}[xtick=\\empty, " <> o <> "]" <> body <> "\\end{semilogyaxis}")
+            powers = Right . map (\k -> "10^{" <> T.pack (show (k :: Int)) <> "}")
+        onY "ymin=1e-5, ymax=1e20" "" @?= powers [-5, 0, 5, 10, 15, 20]
+        onY "ymin=1, ymax=1e5" "" @?= powers [0 .. 5]
+        onY "ymin=1, ymax=1e6" "" @?= powers [0, 2, 4, 6]
+        onY "" "\\addplot coordinates {(1,1)};" @?= powers [-1, 0, 1]
+        onY "ymin=2, ymax=30" "" @?= Right ["2\\cdot 10^{0}", "5\\cdot 10^{0}", "10^{1}", "2\\cdot 10^{1}"]
+        onY "ymin=0.03, ymax=0.06" "" @?= Right ["3\\cdot 10^{-2}", "4\\cdot 10^{-2}", "5\\cdot 10^{-2}", "6\\cdot 10^{-2}"]
+        onY "ymin=2.1, ymax=2.2" "" @?= Left ["G08816"]
+        codes "\\begin{semilogyaxis}[ymin=2.1, ymax=2.2, ytick={2.15}]\\end{semilogyaxis}" @?= []
+        ticksOf "\\begin{loglogaxis}\\end{loglogaxis}" @?= powers [0, 1, 0, 1],
+      testCase "root ADR 0807 I5: small ticks between the powers of ten that are next to each other" $ do
+        let paths o = (\f -> [tpShape p | PathItem p <- tfItems f]) <$> figure ("\\begin{semilogyaxis}[xtick=\\empty, axis lines=left, " <> o <> "]\\end{semilogyaxis}")
+            extra o listed = do
+              own <- paths o
+              written <- paths (o <> ", ytick={" <> listed <> "}")
+              pure (length own - length written, length [() | [Move (x, y), Line (x', y')] <- own, abs (y - y') < 1e-9, abs (abs (x - x') - 0.1 * 72.27 / 2.54) < 1e-6])
+        extra "ymin=1, ymax=1e5" "1,10,100,1000,1e4,1e5" >>= (@?= (40, 40))
+        -- those of the powers at the ends that are cut
+        extra "ymin=5, ymax=300" "10,100" >>= (@?= (5 + 8 + 2, 5 + 8 + 2))
+        extra "ymin=1e-5, ymax=1e20" "1e-5,1,1e5,1e10,1e15,1e20" >>= (@?= (0, 0))
+        extra "ymin=2, ymax=30" "2,5,10,20" >>= (@?= (0, 0)),
+      testCase "root ADR 0807 I5 I6: the ticks of a range are in it, 2 to 9 of them, and written as they are" $
+        sequence_
+          [ case ticksOf ("\\begin{semilogyaxis}[xtick=\\empty, ymin=" <> shown a <> ", ymax=" <> shown b <> "]\\end{semilogyaxis}") of
+              Right ls -> do
+                let vs = map valueOf ls
+                assertBool (show (a, b, ls)) (length ls >= 2 && length ls <= 9 && all (\v -> v >= a * (1 - 1e-9) && v <= b * (1 + 1e-9)) vs)
+              -- a quarter of ten from a power of ten has that power alone
+              Left cs -> (j, i `mod` 4, cs) @?= (i + 1, 0, ["G08816"])
+          | i <- [-40 .. 39 :: Int],
+            j <- [i + 1 .. 40],
+            let (a, b) = (quarter i, quarter j)
+          ],
+      testCase "root ADR 0807 I6: a tick is written by its value, not rounded" $ do
+        let values = ["0.003", "1500", "7", "1e-5", "1.23456789", "2.5e19", "1e22", "0.1"]
+        case ticksOf ("\\begin{semilogyaxis}[xtick=\\empty, ymin=1e-6, ymax=1e23, ytick={" <> T.intercalate "," values <> "}]\\end{semilogyaxis}") of
+          Right ls -> map valueOf ls @?= map (read . T.unpack) values
+          Left cs -> assertFailure (show cs)
+        ticksOf "\\begin{semilogyaxis}[xtick=\\empty, ytick={1,10}, yticklabels={$a$,$b$}]\\end{semilogyaxis}" @?= Right ["a", "b"],
+      testCase "root ADR 0807: the keys and the ways of writing that a logarithmic axis does not take" $ do
+        let one src = (src, codes src) @?= (src, ["G08812"])
+            inside body = "\\begin{semilogyaxis}[ymin=1, ymax=100, xmin=0, xmax=2]" <> body <> "\\end{semilogyaxis}"
+        mapM_ one ["\\begin{semilogyaxis}[" <> k <> "]\\end{semilogyaxis}" | k <- ["axis equal", "axis equal image", "log basis y=2", "minor ytick={2}", "extra y ticks={2}", "axis equal, ymode=log"]]
+        codes "\\begin{semilogyaxis}[axis equal=false]\\end{semilogyaxis}" @?= []
+        mapM_
+          (one . inside)
+          [ "\\draw (0,1) -- +(1,1);",
+            "\\draw (0,1) -- ++(1pt,1pt);",
+            "\\draw ++(1,1) -- (0,1);",
+            "\\draw +(1,1) -- (0,1);",
+            "\\draw (0,1) .. controls +(1,1) .. (1,1);",
+            "\\draw (30:1) -- (0,1);",
+            "\\draw ($(0,1)!0.5!(1,10)$) -- (0,1);",
+            "\\draw (0,1) circle (1);",
+            "\\draw (0,1) ellipse (1pt and 1);",
+            "\\draw (0,1) circle[radius=1];",
+            "\\draw (0,1) grid (1,10);",
+            "\\draw plot coordinates {(0,1) (1,10)};",
+            "\\draw (0,1) -- plot coordinates {(0,1) (1,10)};",
+            "\\draw (0,1) arc (0:90:1pt);",
+            "\\draw (0,2pt) -- (0,1);",
+            "\\draw[scale=2] (0,1) -- (1,1);",
+            "\\draw[y=2pt] (0,1) -- (1,1);",
+            "\\draw[rotate=30] (0,1) -- (1,1);",
+            "\\draw[shift={(1,1)}] (0,1) -- (1,1);",
+            "\\draw ([scale=2]0,1) -- (1,1);",
+            "\\begin{scope}[scale=2]\\end{scope}"
+          ]
+        codes (inside "\\draw[shift={(1pt,2pt)}] (0,1) -- (1,1);\\node[rotate=30, scale=2] at (0,1) {A};") @?= []
+        -- after the axis, and in the figure around it, all is as before
+        codes (inside "" <> "\\draw (0,0) -- ++(1,1) arc (0:90:1);") @?= [],
+      testCase "root ADR 0807 A2: the half-lives drawn by hand and on a logarithmic axis are within 0.1 mm" $ do
+        let read' f = TE.decodeUtf8 <$> BS.readFile ("test/fixtures/" <> f)
+            coloured = compileTikz env {teColor = const (Just (CmykColor 0 0 0 10000))} Nothing . loc
+            -- the centres of the marks, and the feet of the ticks of 0.1 cm and 0.15 cm
+            places fig =
+              ( [ (sum xs / fromIntegral (length xs), sum ys / fromIntegral (length ys))
+                | PathItem p <- tfItems fig,
+                  isJust (tpFill p),
+                  let ends = [q | Curve _ _ q <- tpShape p],
+                  length ends >= 4,
+                  let (xs, ys) = unzip ends
+                ],
+                [q | PathItem p <- tfItems fig, [Move q@(x, y), Line (x', y')] <- [tpShape p], abs (x - x') + abs (y - y') < 5]
+              )
+        hand <- either (assertFailure . show) (pure . places) . coloured =<< read' "half-lives-by-hand.tikz"
+        axis <- either (assertFailure . show) (pure . places) . coloured =<< read' "half-lives.tikz"
+        (length (fst hand), length (snd hand)) @?= (55, 13)
+        (length (fst axis), length (snd axis)) @?= (55, 13)
+        let origin (_, ts) = (maybe 0 fst (listToMaybe ts), maybe 0 snd (listToMaybe (reverse ts)))
+            from o ps = [(x - fst o, y - snd o) | (x, y) <- ps]
+            off = [sqrtD ((x - x') * (x - x') + (y - y') * (y - y')) * 25.4 / 72.27 | part <- [fst, snd], ((x, y), (x', y')) <- zip (from (origin hand) (part hand)) (from (origin axis) (part axis))]
+        assertBool ("mm: " <> show (maximum off)) (maximum off < 0.1),
+      testCase "root ADR 0807 A3: the figure of Lindley's paradox on logarithmic axes" $ do
+        src <- TE.decodeUtf8 <$> BS.readFile "test/fixtures/lindley.tikz"
+        codes src @?= []
+    ]
+  where
+    figure src = either (\ds -> assertFailure (T.unpack src <> ": " <> show ds)) pure (compile src)
+    messages = either (map tdMessage) (const []) . compile
+    ticksOf src = either (Left . map tdCode) (\fig -> Right [t | LabelItem l <- tfItems fig, Formula t <- map lrPart (tlContent l)]) (compile src)
+    moves fig = length [() | PathItem p <- tfItems fig, Move _ <- tpShape p]
+    shown v = T.pack (show (v :: Double))
+    quarter :: Int -> Double
+    quarter i = if i `mod` 4 == 0 then read ("1e" <> show (i `div` 4)) else expD (fromIntegral i / 4 * lnD 10)
+    -- the number that a label of a tick writes
+    valueOf :: Text -> Double
+    valueOf t = case T.splitOn "\\cdot " t of
+      [m, p] -> read (T.unpack (m <> "e" <> power p))
+      _ -> read (T.unpack ("1e" <> power t))
+    power p = T.dropEnd 1 (T.drop 4 p)

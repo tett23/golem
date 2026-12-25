@@ -50,7 +50,7 @@ module Golem.Tikz
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (foldM, unless)
+import Control.Monad (foldM, unless, when)
 import Data.Char (isAlpha, isAsciiLower, isAsciiUpper, isSpace)
 import Data.Either (fromRight)
 import Data.Foldable (traverse_)
@@ -70,7 +70,7 @@ import Golem.Tikz.Geometry
 import Golem.Tikz.IR
 import Golem.Tikz.Label
 import Golem.Tikz.Math (atan2D, piD, sqrtD)
-import Golem.Tikz.Plot (axisSource)
+import Golem.Tikz.Plot (AxisPiece (..), Direction (..), axisSource, notPositive)
 import Golem.Tikz.Text
 
 type Color = CmykColor
@@ -678,7 +678,9 @@ data Ctx = Ctx
     cX :: !P,
     cY :: !P,
     cKVs :: ![KV],
-    cStyles :: !(Map Text StyleDef)
+    cStyles :: !(Map Text StyleDef),
+    -- | in an axis with a logarithmic scale: for x and for y, the place of a value on the scale, or nothing for an even one
+    cAxis :: !(Maybe (Maybe (Double -> Double), Maybe (Double -> Double)))
   }
 
 data St = St
@@ -709,7 +711,7 @@ compileAs inline env mOpts bodyLines =
         (LocatedText sp _ : _) -> sp
         [] -> maybe (SrcSpan (FileId 0) 0 0) locSpan mOpts
       envStyles = Map.map (`StyleDef` Nothing) (teStyles env)
-      ctx0 = Ctx idM (cm, 0) (0, cm) [] (Map.union envStyles builtinStyles)
+      ctx0 = Ctx idM (cm, 0) (0, cm) [] (Map.union envStyles builtinStyles) Nothing
       st0 = St Map.empty [] ctx0 Nothing [] []
       bodyTrimmed = T.strip src1
       -- the line of the source that the last n characters of the body start on
@@ -882,6 +884,7 @@ scopeIn env st o = do
   (kvs, styles) <- expandKVs (cStyles ctx) (parseKVs o)
   opts <- foldM (applyKV env) (opts0 env) kvs
   traverse_ (undrawnKey "scope " beside . fst) kvs
+  traverse_ (logTransform st) kvs
   let m = mulM (cM ctx) (oM opts)
       ctx' = ctx {cM = m, cX = fromMaybe (cX ctx) (oX opts), cY = fromMaybe (cY ctx) (oY opts), cKVs = cKVs ctx <> filter (not . isTransformKey . fst) kvs, cStyles = styles}
   pure st {stCtx = ctx'}
@@ -918,17 +921,18 @@ runRecover env place st t0 = case T.stripStart t0 of
                 let (e1, st1) = runRecover env (\n -> place (n + T.length r1 - T.length body)) inner body
                     (e2, st2) = runRecover env place st1 {stCtx = stCtx st} r2
                  in (e1 <> e2, st2)
-    | Just rest <- T.stripPrefix "\\begin{axis}" t ->
-        let (o, r1) = bracket (T.stripStart rest)
-            (body, r2) = environment "axis" r1
+    | (name, modes, rest) : _ <- [(n, m, r) | (n, m) <- axisNames, Just r <- [T.stripPrefix ("\\begin{" <> n <> "}") t]] ->
+        let (own, r1) = bracket (T.stripStart rest)
+            (body, r2) = environment name r1
+            o = modes <> own
          in case axisSource (teFontSize env) (\txt -> let (nb, _) = nodeText env "center" 1 (readLabel 1 txt) in (nbWidth nb, nbHeight nb + nbDepth nb)) o body of
               Left why ->
                 let (e2, st2) = runRecover env place st r2
                  in (toDiag sp why : e2, st2)
-              Right src ->
-                let (e1, st1) = runRecover env (const sp) st src
-                    (e2, st2) = runRecover env place st1 {stCtx = stCtx st} r2
-                 in (e1 <> e2, st2)
+              Right pieces ->
+                let (st1, e1) = mapAccumL (axisPiece sp) st pieces
+                    (e2, st2) = runRecover env place st1 r2
+                 in (concat e1 <> e2, st2)
     | Just rest <- T.stripPrefix "\\begin{" t ->
         let (envName, r1) = T.breakOn "}" rest
             (_, r2) = environment envName (T.drop 1 r1)
@@ -982,6 +986,22 @@ runRecover env place st t0 = case T.stripStart t0 of
     where
       sp = place (T.length t)
   where
+    -- the environments of an axis, and the options that each writes first
+    axisNames = [("axis", ""), ("semilogxaxis", "xmode=log,"), ("semilogyaxis", "ymode=log,"), ("loglogaxis", "xmode=log,ymode=log,")]
+    -- a part of an axis, in the coordinates of the picture or in those of the axis, which end with it
+    axisPiece sp s piece =
+      let ctx = stCtx s
+          (inner, src) = case piece of
+            OnCanvas t -> (ctx, t)
+            InAxis dx dy t ->
+              let (ux, x0, fx) = axisUnits dx
+                  (uy, y0, fy) = axisUnits dy
+               in (ctx {cM = mulM (cM ctx) (translateM (x0, y0)), cX = (ux, 0), cY = (0, uy), cAxis = Just (fx, fy)}, t)
+          (es, s') = runRecover env (const sp) s {stCtx = inner} src
+       in (s' {stCtx = ctx}, es)
+    axisUnits = \case
+      Even unit origin -> (unit, origin, Nothing)
+      Logarithmic f -> (1, 0, Just f)
     -- the errors of a pass of a loop, those of the commands in the values of its variables apart: the ones that the pass without these commands does not have
     passErrors sp names body s b e
       | null e || null inValues = (e, [])
@@ -1195,6 +1215,7 @@ pathOpts env st own = do
   (kvs, styles) <- expandKVs (cStyles ctx) (cKVs ctx <> [("every path", Nothing)] <> own)
   o <- foldM (applyKV env) (opts0 env) kvs
   traverse_ (undrawnKey "パス" beside . fst) kvs
+  traverse_ (logTransform st) kvs
   pure (o, styles)
 
 clipCommand :: TikzEnv -> St -> Text -> Either Text (St, [Seg])
@@ -1437,13 +1458,13 @@ buildPath env st0 opts src = do
         | Just ('[', _) <- T.uncons t -> Left ("G08812: TikZ のパスの途中の [" <> fst (bracket t) <> "] は使えません。命令の直後の [...] に書く")
         | Just rest <- T.stripPrefix "++" t -> do
             (c, rest') <- coordText (T.stripStart rest)
-            d <- vecOf env frame c
+            d <- vecOf st frame c
             let p = add (fromMaybe (0, 0) (psCur ps)) d
             go st (moveTo ps p Nothing) rest'
         | Just rest <- T.stripPrefix "+" t,
           Just ('(', _) <- T.uncons (T.stripStart rest) -> do
             (c, rest') <- coordText (T.stripStart rest)
-            d <- vecOf env frame c
+            d <- vecOf st frame c
             go st (moveTo ps (add (fromMaybe (0, 0) (psCur ps)) d) Nothing) rest'
         | Just ('(', _) <- T.uncons t -> do
             (c, rest) <- coordText t
@@ -1505,6 +1526,7 @@ buildPath env st0 opts src = do
             let c = fromMaybe (0, 0) (psCur ps)
             go st ps {psSegs = reverse (ellipseSegs c (linM fm) rx ry) <> psSegs ps} rest'
         | Just rest <- T.stripPrefix "arc" t -> do
+            logRefused st " arc "
             ((a, b, rx, ry), rest') <- arcOf st (T.stripStart rest)
             let p0 = fromMaybe (0, 0) (psCur ps)
                 c = sub p0 (linM fm (rx * cosD a, ry * sinD a))
@@ -1512,6 +1534,7 @@ buildPath env st0 opts src = do
                 end = add c (linM fm (rx * cosD b, ry * sinD b))
             go st ps {psSegs = reverse segs <> psSegs ps, psCur = Just end, psCurNode = Nothing, psPiece = Just (p0, segs)} rest'
         | Just rest <- T.stripPrefix "grid" t -> do
+            logRefused st " grid "
             let (o, r1) = bracket (T.stripStart rest)
             gopts <- subOpts "grid " st o
             ((p1, _), rest') <- target st ps (T.stripStart r1)
@@ -1541,6 +1564,7 @@ buildPath env st0 opts src = do
         | otherwise -> Left ("TikZ のパスを読めません: " <> T.take 30 t)
     -- a plot starts a new piece at its first point, or after -- goes on from the current one
     plotOp joined st ps rest = do
+      logRefused st " plot "
       let (o, r1) = bracket (T.stripStart rest)
       popts <- subOpts "plot " st o
       (runs, rest') <- plotPoints st popts (T.stripStart r1)
@@ -1578,12 +1602,12 @@ buildPath env st0 opts src = do
     target st ps t = case T.stripPrefix "++" t of
       Just x -> do
         (c, rest) <- coordText (T.stripStart x)
-        d <- vecOf env frame c
+        d <- vecOf st frame c
         pure ((add (fromMaybe (0, 0) (psCur ps)) d, Nothing), rest)
       Nothing -> case T.stripPrefix "+" t of
         Just x | Just ('(', _) <- T.uncons (T.stripStart x) -> do
           (c, rest) <- coordText (T.stripStart x)
-          d <- vecOf env frame c
+          d <- vecOf st frame c
           pure ((add (fromMaybe (0, 0) (psCur ps)) d, Nothing), rest)
         _ -> do
           (c, rest) <- coordText t
@@ -1679,6 +1703,7 @@ buildPath env st0 opts src = do
       _ -> Left "TikZ の circle、ellipse に radius がありません"
     radius x = do
       (v, u) <- evalExpr Map.empty x
+      unless u (logRefused st0 "単位の無い半径")
       let Frame _ xv _ = frame
       pure (if u then v else v * sqrtD (fst xv * fst xv + snd xv * snd xv))
     arcOf st t = case T.uncons t of
@@ -1788,6 +1813,7 @@ placeNode env st frame base spec cur piece = do
   (kvs, _) <- expandKVs (cStyles ctx) ([("every node", Nothing) | not (nsCoordinate spec)] <> [("coordinate", Nothing) | nsCoordinate spec] <> nsOpts spec)
   o <- foldM (applyKV env) base kvs
   traverse_ (undrawnKey "ノード" pathOnly . fst) kvs
+  traverse_ (logTransform st) [kv | kv@("shift", _) <- kvs]
   atP <- traverse (fmap fst . coordAt env st frame) (nsAt spec)
   let fs = teFontSize env
       isMath = oMatrixOf o == Just True
@@ -2141,6 +2167,7 @@ matrixCmd env st rest0 = do
       maxY = rowT 1
       minY = last ys - rowB (length rows)
       centre = ((minX + maxX) / 2, (minY + maxY) / 2)
+  traverse_ (logTransform st) [kv | kv@("shift", _) <- kvs]
   at <- traverse (fmap fst . coordAt env st frame) (nsAt spec0)
   let p = fromMaybe (0, 0) at
       -- the matrix's anchor (centre unless it says) at its point
@@ -2230,11 +2257,12 @@ coordAtVars env st frame@(Frame fm _ _) vars ct0 =
   let ct = T.strip ct0
    in case () of
         _
-          | Just inner <- T.stripPrefix "$" ct >>= T.stripSuffix "$" -> (,Nothing) <$> calc env st frame vars inner
+          | Just inner <- T.stripPrefix "$" ct >>= T.stripSuffix "$" -> logRefused st " calc の座標" >> (,Nothing) <$> calc env st frame vars inner
           | Just ('[', _) <- T.uncons ct -> do
               let (o, rest) = bracket ct
               (kvs, _) <- expandKVs (cStyles (stCtx st)) (parseKVs o)
               co <- foldM (applyKV env) (opts0 env) kvs
+              traverse_ (logTransform st) kvs
               (p, _) <- coordAtVars env st frame vars rest
               let M _ _ _ _ e f = oM co
                   lin = linM (oM co) (0, 0)
@@ -2260,7 +2288,7 @@ coordAtVars env st frame@(Frame fm _ _) vars ct0 =
                 Just p -> pure (p, Nothing)
                 Nothing -> Left ("TikZ のアンカーを知りません: " <> a)
           | otherwise -> do
-              v <- vecVars vars frame ct
+              v <- maybe (vecVars vars frame ct) (axisVec vars frame ct) (cAxis (stCtx st))
               let M _ _ _ _ e f = fm
               pure (add (e, f) v, Nothing)
   where
@@ -2268,9 +2296,38 @@ coordAtVars env st frame@(Frame fm _ _) vars ct0 =
       (a, b) | not (T.null b), not (T.null (T.strip a)) -> Just (T.strip a, T.strip (T.drop 2 b))
       _ -> Nothing
 
--- | A vector of a coordinate in the frame (its linear part only).
-vecOf :: TikzEnv -> Frame -> Text -> Either Text P
-vecOf _ = vecVars Map.empty
+-- | The vector of a relative coordinate in the frame (its linear part only).
+vecOf :: St -> Frame -> Text -> Either Text P
+vecOf st frame c = logRefused st "相対座標（+ と ++）" >> vecVars Map.empty frame c
+
+-- | What has no meaning on a logarithmic scale, where a length is not a difference of values.
+logRefused :: St -> Text -> Either Text ()
+logRefused st what = when (isJust (cAxis (stCtx st))) (Left ("G08812: 対数目盛りの軸の中では" <> what <> "は使えません"))
+
+-- | A key that changes the coordinate system by a number and not by a length has no meaning on a logarithmic scale either.
+logTransform :: St -> KV -> Either Text ()
+logTransform st (k, v)
+  | k == "shift" = unless (maybe False ofLengths v) (logRefused st "単位の無い shift")
+  | k `elem` ["xshift", "yshift"] = pure ()
+  | otherwise = when (isTransformKey k) (logRefused st (" " <> k <> " "))
+  where
+    ofLengths t = all (either (const False) snd . evalExpr Map.empty) (topSplit ',' (T.dropAround (`elem` ("{() }" :: String)) t))
+
+-- | A coordinate of an axis with a logarithmic scale, given the places of its values.
+axisVec :: Map Text Double -> Frame -> Text -> (Maybe (Double -> Double), Maybe (Double -> Double)) -> Either Text P
+axisVec vars frame@(Frame fm xv yv) ct (fx, fy)
+  | [_, _] <- topSplit ':' ct = Left ("G08812: 対数目盛りの軸の中では極座標は使えません: (" <> ct <> ")")
+  | [x, y] <- topSplit ',' ct = do
+      a <- maybe (vecVars vars frame (x <> ",0")) (scaled xv x) fx
+      b <- maybe (vecVars vars frame ("0," <> y)) (scaled yv y) fy
+      pure (add a b)
+  | otherwise = vecVars vars frame ct
+  where
+    scaled unit t place = do
+      (v, u) <- evalExpr vars t
+      when u (Left ("G08812: 対数目盛りの向きの座標には、単位の無い値を書きます: (" <> ct <> ")"))
+      when (v <= 0) (Left (notPositive v))
+      pure (linM fm (scaleP (place v) unit))
 
 vecVars :: Map Text Double -> Frame -> Text -> Either Text P
 vecVars vars (Frame fm xv yv) ct

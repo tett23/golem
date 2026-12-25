@@ -5,6 +5,8 @@ TikZ statements: @\\begin{axis}[...]@ with its box or middle axes, ticks
 parametric pairs and coordinates, marks, the default cycle list for
 @\\addplot+@, @\\addlegendentry@, @\\legend@ and @legend entries@ with
 @legend pos@, and other TikZ statements drawn in the axis's coordinates.
+A direction with @xmode=log@ or @ymode=log@ has a logarithmic scale (root
+ADR 0807): its values are written as they are, and placed by their logarithms.
 
 Sizes (PROTOTYPE, from pgfplots' defaults where known): width 240pt and
 height 207pt for the whole axis with its labels, the axis box 45pt and
@@ -13,20 +15,24 @@ unless @enlargelimits@ asks.
 -}
 module Golem.Tikz.Plot
   ( axisSource,
+    AxisPiece (..),
+    Direction (..),
+    notPositive,
   )
 where
 
 import Control.Applicative ((<|>))
-import Control.Monad (foldM, unless)
+import Control.Monad (foldM, unless, when)
 import Data.Char (isSpace)
 import Data.Foldable (traverse_)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (catMaybes, fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Tikz.Expr
-import Golem.Tikz.Math (lnD)
+import Golem.Tikz.Math (expD, lnD)
 import Golem.Tikz.Text
+import Numeric (floatToDigits)
 
 data Plot = Plot
   { plStyle :: ![(Text, Maybe Text)],
@@ -37,6 +43,27 @@ data Plot = Plot
     -- | only marks: the marks without the line
     plOnlyMarks :: !Bool
   }
+
+-- | A part of an axis, in the order they are drawn: TikZ statements, and the coordinates they are written in.
+data AxisPiece
+  = -- | in the coordinates of the picture around the axis
+    OnCanvas !Text
+  | -- | in the values of the axis: of x and of y
+    InAxis !Direction !Direction !Text
+
+-- | How a direction of an axis places a value, in points from its lower left corner.
+data Direction
+  = -- | the length of 1, and the place of 0
+    Even !Double !Double
+  | -- | the place of a value above 0
+    Logarithmic !(Double -> Double)
+
+data Scale = Linear | Log10
+  deriving stock (Eq)
+
+-- | What becomes of a point that has no place; one that is 0 or less on a logarithmic scale is an error when it is not written.
+data Unbounded = Discard | Jump | Unwritten
+  deriving stock (Eq)
 
 data AxisOpts = AxisOpts
   { axW :: !Double,
@@ -50,20 +77,30 @@ data AxisOpts = AxisOpts
     axGridX, axGridY :: !Bool,
     axLegendPos :: !Text,
     axLegend :: ![Text],
-    axDomain :: !(Text, Text),
+    axDomain :: !(Maybe (Text, Text)),
     axSamples :: !Int,
     axEqual :: !Bool,
     axEnlarge :: !Bool,
     axClip :: !Bool,
-    axJump :: !Bool
+    axUnbounded :: !Unbounded,
+    axXScale, axYScale :: !Scale
   }
+
+-- | The error of a value of 0 or less on a logarithmic scale.
+notPositive :: Double -> Text
+notPositive v = "G08816: 対数目盛りの軸に 0 以下の値は置けません: " <> if abs v < 1e-6 && v /= 0 then T.pack (show v) else showNum v
 
 {- | The TikZ statements of an axis: its options and its body, given the
 size of the type and the width of a node's text as set.
 -}
-axisSource :: Double -> (Text -> (Double, Double)) -> Text -> Text -> Either Text Text
+axisSource :: Double -> (Text -> (Double, Double)) -> Text -> Text -> Either Text [AxisPiece]
 axisSource fs sizeOf o body = do
   ax <- foldM axisKey defaults (kvs o)
+  let xLog = axXScale ax == Log10
+      yLog = axYScale ax == Log10
+  when ((xLog || yLog) && axEqual ax) (Left "G08812: 対数目盛りの軸では pgfplots の axis equal は使えません")
+  when xLog (traverse_ positive (catMaybes [axXMin ax, axXMax ax] <> concat (axXTick ax)))
+  when yLog (traverse_ positive (catMaybes [axYMin ax, axYMax ax] <> concat (axYTick ax)))
   (plots, legend0, others) <- foldM (statementOf ax) ([], [], []) (statements body)
   let legend = if null legend0 then axLegend ax else legend0
       allPts = concat (concatMap plRuns plots)
@@ -74,9 +111,15 @@ axisSource fs sizeOf o body = do
       (x0, x1) = span' (fromMaybe (minimum (0 : dataX)) (axXMin ax `orIf` nonEmpty dataX minimum)) (fromMaybe (maximum (1 : dataX)) (axXMax ax `orIf` nonEmpty dataX maximum))
       (y0, y1) = span' (fromMaybe (minimum (0 : dataY)) (axYMin ax `orIf` nonEmpty dataY minimum)) (fromMaybe (maximum (1 : dataY)) (axYMax ax `orIf` nonEmpty dataY maximum))
       enl lo hi isSet = if axEnlarge ax && not isSet then (lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo)) else (lo, hi)
-      (xa, xb) = enl x0 x1 (isJust (axXMin ax))
-      (ya, yb) = enl y0 y1 (isJust (axYMin ax))
-      bw0 = if axScaleOnly ax then axW ax else axW ax - 45
+  (xa, xb) <- if xLog then logRange (axEnlarge ax) (axXMin ax) (axXMax ax) dataX else pure (enl x0 x1 (isJust (axXMin ax)))
+  (ya, yb) <- if yLog then logRange (axEnlarge ax) (axYMin ax) (axYMax ax) dataY else pure (enl y0 y1 (isJust (axYMin ax)))
+  (xticks, xSmall) <- case axXTick ax of
+    Just vs -> pure (vs, [])
+    Nothing -> if xLog then logTicks "xtick" xa xb else pure (autoTicks xa xb, [])
+  (yticks, ySmall) <- case axYTick ax of
+    Just vs -> pure (vs, [])
+    Nothing -> if yLog then logTicks "ytick" ya yb else pure (autoTicks ya yb, [])
+  let bw0 = if axScaleOnly ax then axW ax else axW ax - 45
       bh0 = if axScaleOnly ax then axH ax else axH ax - 35
       (bw, bh) =
         if axEqual ax
@@ -84,27 +127,27 @@ axisSource fs sizeOf o body = do
           else (bw0, bh0)
       sx = bw / (xb - xa)
       sy = bh / (yb - ya)
-      px x = (x - xa) * sx
-      py y = (y - ya) * sy
+      px x = if xLog then logPlace xa xb bw x else (x - xa) * sx
+      py y = if yLog then logPlace ya yb bh y else (y - ya) * sy
       at x y = "(@" <> num (px x) <> "," <> num (py y) <> ")"
-      xticks = fromMaybe (autoTicks xa xb) (axXTick ax)
-      yticks = fromMaybe (autoTicks ya yb) (axYTick ax)
+      -- a tick that is written out of the range of a logarithmic scale is not drawn, as its label is not
+      xDrawn = if xLog then filter (within True xa xb) xticks else xticks
+      yDrawn = if yLog then filter (within True ya yb) yticks else yticks
       middle = axLines ax == "middle" || axLines ax == "center"
       leftLines = axLines ax == "left"
       noLines = axLines ax == "none"
-      xAxisY = if middle then clamp ya yb 0 else ya
-      yAxisX = if middle then clamp xa xb 0 else xa
-      tickLen = 0.15 * cm
-      tickLabel lo hi v = "$" <> fmtNum (hi - lo) v <> "$"
+      xAxisY = if middle && not yLog then clamp ya yb 0 else ya
+      yAxisX = if middle && not xLog then clamp xa xb 0 else xa
+      tickLabel isLog lo hi v = "$" <> (if isLog then fmtPower v else fmtNum (hi - lo) v) <> "$"
       xLabels = case axXTickLabels ax of
         Just ls -> zip xticks ls
-        Nothing -> [(v, tickLabel xa xb v) | v <- xticks, not (middle && abs v < 1e-9 && abs yAxisX < 1e-9)]
+        Nothing -> [(v, tickLabel xLog xa xb v) | v <- xticks, xLog || not (middle && abs v < 1e-9 && abs yAxisX < 1e-9)]
       yLabels = case axYTickLabels ax of
         Just ls -> zip yticks ls
-        Nothing -> [(v, tickLabel ya yb v) | v <- yticks, not (middle && abs v < 1e-9 && abs xAxisY < 1e-9)]
+        Nothing -> [(v, tickLabel yLog ya yb v) | v <- yticks, yLog || not (middle && abs v < 1e-9 && abs xAxisY < 1e-9)]
       gridLines =
-        T.concat ["\\draw[gray!30, line width=0.2pt] " <> at v ya <> " -- " <> at v yb <> ";\n" | axGridX ax, v <- xticks]
-          <> T.concat ["\\draw[gray!30, line width=0.2pt] " <> at xa v <> " -- " <> at xb v <> ";\n" | axGridY ax, v <- yticks]
+        T.concat ["\\draw[gray!30, line width=0.2pt] " <> at v ya <> " -- " <> at v yb <> ";\n" | axGridX ax, v <- xDrawn]
+          <> T.concat ["\\draw[gray!30, line width=0.2pt] " <> at xa v <> " -- " <> at xb v <> ";\n" | axGridY ax, v <- yDrawn]
       frame
         | noLines = ""
         | middle || leftLines =
@@ -119,19 +162,20 @@ axisSource fs sizeOf o body = do
               <> at' (px yAxisX) (py yb + 6)
               <> ";\n"
         | otherwise = "\\draw[line width=0.4pt] " <> at xa ya <> " rectangle " <> at xb yb <> ";\n"
-      ticks
+      ticks = ticksOf (0.15 * cm) xDrawn yDrawn <> ticksOf (0.1 * cm) xSmall ySmall
+      ticksOf tickLen xs ys
         | noLines = ""
         | middle =
-            T.concat ["\\draw[line width=0.4pt] " <> at' (px v) (py xAxisY - tickLen / 2) <> " -- " <> at' (px v) (py xAxisY + tickLen / 2) <> ";\n" | v <- xticks]
-              <> T.concat ["\\draw[line width=0.4pt] " <> at' (px yAxisX - tickLen / 2) (py v) <> " -- " <> at' (px yAxisX + tickLen / 2) (py v) <> ";\n" | v <- yticks]
+            T.concat ["\\draw[line width=0.4pt] " <> at' (px v) (py xAxisY - tickLen / 2) <> " -- " <> at' (px v) (py xAxisY + tickLen / 2) <> ";\n" | v <- xs]
+              <> T.concat ["\\draw[line width=0.4pt] " <> at' (px yAxisX - tickLen / 2) (py v) <> " -- " <> at' (px yAxisX + tickLen / 2) (py v) <> ";\n" | v <- ys]
         | otherwise =
-            T.concat ["\\draw[line width=0.4pt] " <> at' (px v) 0 <> " -- " <> at' (px v) tickLen <> ";\n" | v <- xticks]
-              <> T.concat ["\\draw[line width=0.4pt] " <> at' 0 (py v) <> " -- " <> at' tickLen (py v) <> ";\n" | v <- yticks]
+            T.concat ["\\draw[line width=0.4pt] " <> at' (px v) 0 <> " -- " <> at' (px v) tickLen <> ";\n" | v <- xs]
+              <> T.concat ["\\draw[line width=0.4pt] " <> at' 0 (py v) <> " -- " <> at' tickLen (py v) <> ";\n" | v <- ys]
               <> ( if leftLines
                      then ""
                      else
-                       T.concat ["\\draw[line width=0.4pt] " <> at' (px v) bh <> " -- " <> at' (px v) (bh - tickLen) <> ";\n" | v <- xticks]
-                         <> T.concat ["\\draw[line width=0.4pt] " <> at' bw (py v) <> " -- " <> at' (bw - tickLen) (py v) <> ";\n" | v <- yticks]
+                       T.concat ["\\draw[line width=0.4pt] " <> at' (px v) bh <> " -- " <> at' (px v) (bh - tickLen) <> ";\n" | v <- xs]
+                         <> T.concat ["\\draw[line width=0.4pt] " <> at' bw (py v) <> " -- " <> at' (bw - tickLen) (py v) <> ";\n" | v <- ys]
                  )
       -- pgfplots' tick labels: TikZ nodes at the tick on the axis line, anchored north (x) and east (y), with
       -- TikZ's default inner sep (0.3333em) and outer sep (half of the 0.4pt line); no shift
@@ -139,8 +183,8 @@ axisSource fs sizeOf o body = do
       labelXAt = if middle then px yAxisX else 0
       outerSep = 0.2
       innerSep = fs / 3
-      shownX = [(v, l) | (v, l) <- xLabels, v >= xa - 1e-9, v <= xb + 1e-9]
-      shownY = [(v, l) | (v, l) <- yLabels, v >= ya - 1e-9, v <= yb + 1e-9]
+      shownX = [(v, l) | (v, l) <- xLabels, within xLog xa xb v]
+      shownY = [(v, l) | (v, l) <- yLabels, within yLog ya yb v]
       tickLabels =
         T.concat ["\\node[anchor=north, outer sep=" <> num outerSep <> "pt] at " <> at' (px v) labelYAt <> " {" <> l <> "};\n" | (v, l) <- shownX]
           <> T.concat ["\\node[anchor=east, outer sep=" <> num outerSep <> "pt] at " <> at' labelXAt (py v) <> " {" <> l <> "};\n" | (v, l) <- shownY]
@@ -160,13 +204,14 @@ axisSource fs sizeOf o body = do
             line = if null (plRuns pl) || plOnlyMarks pl then "\\path[" <> styleT <> "];\n" else "\\draw[" <> styleT <> "] " <> T.unwords (map runSrc (filter (not . null) (plRuns pl))) <> ";\n"
             marks = case plMarks pl of
               Nothing -> ""
-              Just m -> T.concat [markAt m (plColor pl) (px x) (py y) | (x, y) <- concat (plRuns pl), x >= xa - 1e-9, x <= xb + 1e-9, y >= ya - 1e-9, y <= yb + 1e-9]
+              Just m -> T.concat [markAt m (plColor pl) (px x) (py y) | (x, y) <- concat (plRuns pl), within xLog xa xb x, within yLog ya yb y]
          in line <> marks
       plotsSrc = T.concat (map plotSrc (reverse plots))
       clipped =
         if axClip ax
           then "\\begin{scope}\\clip " <> at xa ya <> " rectangle " <> at xb yb <> ";\n" <> plotsSrc <> "\\end{scope}\n"
           else plotsSrc
+      othersText = T.concat [s <> ";\n" | s <- reverse others]
       othersSrc =
         if null others
           then ""
@@ -180,7 +225,7 @@ axisSource fs sizeOf o body = do
               <> "pt,"
               <> num (negate (ya * sy))
               <> "pt)}]\n"
-              <> T.concat [s <> ";\n" | s <- reverse others]
+              <> othersText
               <> "\\end{scope}\n"
       legendPlots = reverse (filter (not . plForget) plots)
       legendSrc
@@ -211,9 +256,30 @@ axisSource fs sizeOf o body = do
                   <> cells
                   <> "};\n"
                   <> samples
-  pure (gridLines <> clipped <> frame <> ticks <> tickLabels <> axisLabels <> othersSrc <> legendSrc)
+      drawnFirst = gridLines <> clipped <> frame <> ticks <> tickLabels <> axisLabels
+      direction isLog place s lo = if isLog then Logarithmic place else Even s (negate (lo * s))
+  pure $
+    if xLog || yLog
+      then [OnCanvas drawnFirst, InAxis (direction xLog px sx xa) (direction yLog py sy ya) othersText, OnCanvas legendSrc]
+      else [OnCanvas (drawnFirst <> othersSrc <> legendSrc)]
   where
-    defaults = AxisOpts 240 207 False Nothing Nothing Nothing Nothing "box" Nothing Nothing Nothing Nothing Nothing Nothing Nothing False False "north east" [] ("-5", "5") 101 False False True False
+    defaults = AxisOpts 240 207 False Nothing Nothing Nothing Nothing "box" Nothing Nothing Nothing Nothing Nothing Nothing Nothing False False "north east" [] Nothing 101 False False True Unwritten Linear Linear
+    positive v = unless (v > 0) (Left (notPositive v))
+    within isLog lo hi v
+      | isLog = v >= lo * (1 - 1e-9) && v <= hi * (1 + 1e-9)
+      | otherwise = v >= lo - 1e-9 && v <= hi + 1e-9
+    logPlace lo hi len v = (lnD v - lnD lo) / (lnD hi - lnD lo) * len
+    -- the ends of a logarithmic scale: those that are written, else those of the points
+    logRange enlarge written0 written1 vs
+      | lo > hi = Left ("G08816: 対数目盛りの軸の下の端が上の端より大きい値です: " <> T.pack (show lo) <> " と " <> T.pack (show hi))
+      | low <= 0 || isInfinite high = Left "G08816: 対数目盛りの軸の範囲が、扱える数の範囲を超えます"
+      | otherwise = Right (low, high)
+      where
+        lo = fromMaybe 1 (written0 `orIf` nonEmpty vs minimum)
+        hi = fromMaybe 10 (written1 `orIf` nonEmpty vs maximum)
+        (a, b) = if hi <= lo * (1 + 1e-9) then (lo / 10, hi * 10) else (lo, hi)
+        wider = expD (0.1 * (lnD b - lnD a))
+        (low, high) = if enlarge && not (isJust written0 || isJust written1) then (a / wider, b * wider) else (a, b)
     orIf a b = a <|> b
     nonEmpty xs f = if null xs then Nothing else Just (f xs)
     clamp lo hi v = max lo (min hi v)
@@ -276,19 +342,23 @@ axisSource fs sizeOf o body = do
             "legend pos" -> (\x -> ax {axLegendPos = x}) <$> oneOf k ["north east", "north west", "south west", "south east", "outer north east"] v
             "legend entries" -> pure ax {axLegend = map T.strip (topSplit ',' (unbrace v))}
             "domain" -> case topSplit ':' v of
-              [a, b] -> pure ax {axDomain = (a, b)}
+              [a, b] -> pure ax {axDomain = Just (a, b)}
               _ -> Left ("pgfplots の domain は a:b と書きます: " <> v)
             "samples" -> (\n -> ax {axSamples = n}) <$> samplesOf v
             "axis equal" -> (\b -> ax {axEqual = b}) <$> boolOf k v
             "axis equal image" -> (\b -> ax {axEqual = b}) <$> boolOf k v
             "enlargelimits" -> (\b -> ax {axEnlarge = b}) <$> boolOf k v
             "clip" -> (\b -> ax {axClip = b}) <$> boolOf k v
-            "unbounded coords" -> (\x -> ax {axJump = x == "jump"}) <$> oneOf k ["jump", "discard"] v
+            "unbounded coords" -> (\x -> ax {axUnbounded = x}) <$> unboundedOf v
+            "xmode" -> (\x -> ax {axXScale = x}) <$> scaleOf k v
+            "ymode" -> (\x -> ax {axYScale = x}) <$> scaleOf k v
             "compat" -> pure ax
             _ -> Left ("G08812: pgfplots のオプションを知りません: " <> k)
     oneOf k known v
       | v `elem` known = pure v
       | otherwise = Left ("G08812: pgfplots の " <> k <> " の値を知りません: " <> v)
+    unboundedOf v = (\x -> if x == "jump" then Jump else Discard) <$> oneOf "unbounded coords" ["jump", "discard"] v
+    scaleOf k v = (\x -> if x == "log" then Log10 else Linear) <$> oneOf k ["normal", "linear", "log"] v
     boolOf k v = (/= "false") <$> oneOf k ["", "true", "false"] v
     samplesOf s = do
       v <- numOf s
@@ -343,13 +413,15 @@ axisSource fs sizeOf o body = do
             [] -> "x"
           dom = case [d | ("domain", Just d) <- style0] of
             d : _ -> case topSplit ':' d of
-              [a, b] -> (a, b)
+              [a, b] -> Just (a, b)
               _ -> axDomain ax
             [] -> axDomain ax
+          xLog = axXScale ax == Log10
+          yLog = axYScale ax == Log10
           samplesE = case [s | ("samples", Just s) <- style0] of
             s : _ -> samplesOf s
             [] -> pure (axSamples ax)
-          jump = axJump ax || any (\(k, v) -> k == "unbounded coords" && v == Just "jump") style0
+          jump = axUnbounded ax == Jump || any (\(k, v) -> k == "unbounded coords" && v == Just "jump") style0
           restrictY = case [d | ("restrict y to domain", Just d) <- style0] of
             d : _ -> case topSplit ':' d of
               [a, b] -> either (const Nothing) Just ((,) <$> evalNumber Map.empty a <*> evalNumber Map.empty b)
@@ -357,21 +429,46 @@ axisSource fs sizeOf o body = do
             [] -> Nothing
           lineStyle = [("draw", Nothing), ("line width", Just "0.4pt")] <> filter (not . isPlotOnly . fst) style0
       xs <- case [s | ("samples at", Just s) <- style0] of
-        s : _ -> listOf s
-        [] -> do
-          a <- evalNumber Map.empty (fst dom)
-          b <- evalNumber Map.empty (snd dom)
-          k <- samplesE
-          pure [a + (b - a) * fromIntegral i / fromIntegral (k - 1) | i <- [0 .. k - 1]]
+        s : _ -> do
+          vs <- listOf s
+          when xLog (traverse_ positive vs)
+          pure vs
+        []
+          | xLog,
+            Nothing <- dom -> do
+              _ <- samplesE
+              if "coordinates" `T.isPrefixOf` T.stripStart rest2
+                then pure []
+                else Left (notPositive (-5) <> "。domain を正の値で書いてください")
+          | otherwise -> do
+              let (from, to) = fromMaybe ("-5", "5") dom
+              a <- evalNumber Map.empty from
+              b <- evalNumber Map.empty to
+              k <- samplesE
+              when xLog (traverse_ positive [a, b])
+              let at i
+                    | not xLog = a + (b - a) * fromIntegral i / fromIntegral (k - 1)
+                    | i == 0 = a
+                    | i == k - 1 = b
+                    | otherwise = expD (lnD a + (lnD b - lnD a) * fromIntegral i / fromIntegral (k - 1))
+              pure (map at [0 .. k - 1])
       traverse_ (Left . ("G08812: \\addplot に " <>) . (<> " は使えません")) [k | (k, _) <- style0, k `elem` plotUndrawn]
       traverse_ (oneOf "mark" ["none", "*", "o", "square*", "square", "x", "+", "diamond*"] . T.strip) [m | ("mark", Just m) <- style0]
-      pts <- dataOf variable xs (T.stripStart rest2)
+      pts0 <- dataOf variable xs (T.stripStart rest2)
       missingSemicolon (T.stripStart rest2)
-      let restricted = case restrictY of
+      when yLog (traverse_ (\(lo, hi) -> traverse_ positive [lo, hi]) restrictY)
+      unbounded <- case reverse [v | (k, v) <- style0, k == "unbounded coords"] of
+        v : _ | xLog || yLog -> unboundedOf (fromMaybe "" v)
+        _ -> pure (axUnbounded ax)
+      let placeless (x, y) = [v | (True, v) <- [(xLog, x), (yLog, y)], v <= 0]
+      when (unbounded == Unwritten) (traverse_ (Left . notPositive) (concatMap placeless pts0))
+      let pts = if xLog || yLog then [if null (placeless p) then p else (0 / 0, 0 / 0) | p <- pts0] else pts0
+          breaks = if xLog || yLog then unbounded == Jump else jump
+          restricted = case restrictY of
             Just (lo, hi) -> [(x, if y < lo || y > hi then 0 / 0 else y) | (x, y) <- pts]
             Nothing -> pts
           bad (x, y) = isNaN x || isNaN y || isInfinite x || isInfinite y
-          runs = if jump then splitRuns bad restricted else [filter (not . bad) restricted]
+          runs = if breaks then splitRuns bad restricted else [filter (not . bad) restricted]
       pure (Plot lineStyle runs (if noMarks then Nothing else markOf) colorOf' (any ((== "forget plot") . fst) style0) onlyMarks)
     splitRuns bad ps = filter (not . null) (go' ps)
       where
@@ -449,6 +546,33 @@ axisSource fs sizeOf o body = do
           step = (if nrm < 1.5 then 1 else if nrm < 3 then 2 else if nrm < 7 then 5 else 10) * mag
           first = fromIntegral (ceiling (lo / step - 1e-9) :: Integer) * step
        in takeWhile (<= hi + 1e-9 * step) [first + step * fromIntegral i | i <- [0 :: Int ..]]
+    -- the ticks of a logarithmic scale, and the small ones between them: powers of ten, or, in a range with one of
+    -- them or none, 1, 2 and 5 times powers of ten, or 1 to 9 times
+    logTicks key lo hi = case filter (inside 1) exponents of
+      ks@(_ : _ : _) ->
+        let gap = case [g | g <- gaps, length (filter ((== 0) . (`mod` g)) ks) <= 6] of
+              g : _ -> g
+              [] -> 1
+         in Right (map (multiple 1) (filter ((== 0) . (`mod` gap)) ks), if gap == 1 then among [2 .. 9] else [])
+      _
+        | vs@(_ : _ : _) <- among [1, 2, 5] -> Right (vs, [])
+        | vs@(_ : _ : _) <- among [1 .. 9] -> Right (vs, [])
+        | otherwise -> Left ("G08816: 対数目盛りの軸の範囲が狭く、目盛りを決められません。" <> key <> " に目盛りの値を書いてください")
+      where
+        exponents = [floor (lnD lo / lnD 10) - 1 .. ceiling (lnD hi / lnD 10) + 1] :: [Integer]
+        gaps = [d * 10 ^ n | n <- [0 :: Integer ..], d <- [1, 2, 3, 5]]
+        multiple :: Integer -> Integer -> Double
+        multiple m k = fromRational (fromIntegral m * 10 ^^ k)
+        inside m k = within True lo hi (multiple m k)
+        among ms = [multiple m k | k <- exponents, m <- ms, inside m k]
+    -- a tick of a logarithmic scale by all of its digits, as a multiple of a power of ten
+    fmtPower :: Double -> Text
+    fmtPower v = case floatToDigits 10 v of
+      ([1], e) -> power e
+      (ds, e) -> case T.splitAt 1 (T.concat (map (T.pack . show) ds)) of
+        (whole, part) -> whole <> (if T.null part then "" else "." <> part) <> "\\cdot " <> power e
+      where
+        power e = "10^{" <> T.pack (show (e - 1)) <> "}"
     -- a tick to two decimals, and to as many more as tell the ticks of a short axis apart
     fmtNum :: Double -> Double -> Text
     fmtNum len v =

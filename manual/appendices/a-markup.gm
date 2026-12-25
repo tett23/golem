@@ -330,6 +330,8 @@
 = [strong: [code: @math]]
   次の [code: ```] の囲みを、独立した行の数式か、TikZ の図として読みます。
   囲みの言語は、数式では省くか [code: tex]、図では [code: tikz] にします。引数はありません。
+  図のグラフは、[code: axis] の代わりに [code: semilogxaxis]、[code: semilogyaxis]、[code: loglogaxis] を使うか、[code: axis] に [code: xmode=log] と [code: ymode=log] を書くと、軸が対数目盛りになります。
+  対数目盛りの軸に 0 以下の値を書くとエラー（G08816）になり、0 以下の点は [code: unbounded coords=discard] で除けます。
   空行なしで文に続けた数式は、同じ段落に入ります。
 = [strong: [code: @nonumber]]
   見出し、図版、キャプションを付けたコードブロックと表に番号を振りません。

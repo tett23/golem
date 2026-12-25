@@ -447,7 +447,7 @@ Emet が返す `Layout.Drawing` か `Pdf.Program` を置くときは、`@figure`
 `style.toml` の `[tikz.styles]` にプロジェクト共通のスタイルを定義できる。
 小さい図は、囲みを使わずに行の中にも置ける（「行の中の図」の項）。
 
-```golem
+````
 @label fig-cd
 @math
 ```tikz alt="可換図式" caption="自然変換の例"
@@ -458,7 +458,7 @@ A \ar[r, bend left=30, "F", ""{name=U, below}]
 \ar[Rightarrow, from=U, to=D, "\alpha"]
 \end{tikzcd}
 ```
-```
+````
 
 直線への二重線には `double`、`double=<スウォッチ名>`、`double distance=<長さ>`（既定 `0.6pt`）、および `tikzcd` での `Rightarrow`、`equal`（既定間隔は基準数式サイズの 1/5）を使える（[root ADR 0690](adr/0690-draw-tikz-double-lines.md)）。
 曲線、破線、不透明度 1 未満、または平らでない線端との併用は G08812、0 以下の寸法や一致端点は G08816、未定義スウォッチは G08814 となる。
@@ -497,7 +497,24 @@ A \ar[r, bend left=30, "F", ""{name=U, below}]
 `scope` に書いた `rotate` と `scale` は、ノードの位置だけを変え、字は変えない。
 `\foreach` の値にコンマか `/` を含めるときは、`{(0,0)}` のように波括弧で囲む。
 
-受け付けるキーのすべては、[仕様書](specifications.md)の TikZ の構文の範囲の表にある。
+グラフの軸を対数目盛りにするには、`axis` の代わりに `semilogxaxis`（横だけ）、`semilogyaxis`（縦だけ）、`loglogaxis`（両方）を使う（[root ADR 0807](adr/0807-plot-axes-on-logarithmic-scales.md)）。
+`axis` の引数に `xmode=log` か `ymode=log` を書いても同じになる。
+
+````
+@math
+```tikz alt="エネルギーが大きいほど半減期が短くなる、右下がりの三つの点"
+\begin{semilogyaxis}[xlabel={エネルギー（MeV）}, ylabel={半減期（秒）}, ymin=1e-5, ymax=1e20]
+\addplot[mark=*] coordinates {(4.4,3e17) (5.9,2e11) (7.7,1.6e-4)};
+\end{semilogyaxis}
+```
+````
+
+値は対数を取らず、元の値で書く。
+0 以下の値は G08816 のエラーになる。
+0 以下の点を除くには `unbounded coords=discard` を、そこで線を切るには `unbounded coords=jump` を書く。
+横を対数目盛りにした軸で式を描くときは、`domain=1:100` のように正の範囲を書く。
+
+受け付けるキーのすべては、[仕様書](specifications.md) の TikZ の構文の範囲の表にある。
 
 ##### 行の中の図
 
