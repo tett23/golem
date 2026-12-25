@@ -106,7 +106,7 @@ i1Cases :: [(Text, [(FilePath, Text)], [(FilePath, Text)], Text)]
 i1Cases =
   [ ("E04100", [("a.gm", "本文。\n")], [("f.emet", "@filter\npub f :: Blocks -> Blocks\nf bs = spin bs\nspin :: Blocks -> Blocks\nspin bs = spin bs\n")], filterItem),
     ("E04101", [("a.gm", "本文。\n")], [("f.emet", "import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = case deep 20000 == 0 of { True -> bs; False -> bs }\ndeep :: Int -> Int\ndeep 0 = 0\ndeep n = 1 + deep (n - 1)\n")], filterItem),
-    ("E04102", [("a.gm", "本文。\n")], [("f.emet", "import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = case a == 0 of { True -> bs; False -> bs }\n  where {\n    a :: Nat\n    a = a + 1\n  }\n")], filterItem),
+    ("E04102", [("a.gm", "本文。\n")], [("f.emet", "import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = case a == 0 of { True -> bs; False -> bs }\n  where {\n    a :: Nat\n    a = case 1 == 1 of { True -> a + 1; False -> 0 }\n  }\n")], filterItem),
     ("G02355", [("a.gm", "本文。\n")], [("f.emet", "import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = case bs of {\n  [Paragraph s [t]] -> [Paragraph s [inline::at (inline::spanOf t 0 99) t]]\n  _ -> bs\n}\n")], filterItem),
     ("E06104", [("a.gm", "本文。\n")], [("f.emet", "import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = " <> badParagraph <> " ++ bs\n")], filterItem),
     ("G02017", [("a.gm", "本文。\n")], [("f.emet", "import golem_host\n@filter\npub f :: Blocks -> Blocks\nf bs = bs ++ block::paragraph (inline::color (Symbol.fromString \"nocolor\") (inline::text \"x\"))\n")], filterItem),

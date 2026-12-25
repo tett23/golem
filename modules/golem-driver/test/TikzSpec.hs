@@ -173,6 +173,20 @@ tikzTests =
           let at (SrcSpan _ s e) = TE.decodeUtf8 (BS.take (e - s) (BS.drop s source))
           [(diagCode d, at (diagSpan d)) | d <- brDiagnostics r, diagSeverity d == Error]
             @?= [(DiagnosticCode "G02802", "\\node {$x$ $\\nosuch$};"), (DiagnosticCode "G02802", "\\nosuch"), (DiagnosticCode "G02802", "\\nosuch"), (DiagnosticCode "G02803", "\\color")],
+      testCase "root ADR 0806 I4: \\ce in a node is the formula it is elsewhere, and what it cannot read is G02826 there" $ do
+        let page node para = withTikzBook [] (T.unlines ["# 化学式", "", "@math", "```tikz alt=\"化学式\"", "\\node {$" <> node <> "$};", "```", "", para]) $ \dir -> do
+              r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
+              source <- BS.readFile (dir </> "ch01.gm")
+              let at (SrcSpan _ s e) = TE.decodeUtf8 (BS.take (e - s) (BS.drop s source))
+                  errors = [(diagCode d, at (diagSpan d)) | d <- brDiagnostics r, diagSeverity d == Error]
+              contents <- if null errors then findPdf "build/pdf/" (brWritten r) >>= BS.readFile >>= pageContents else pure []
+              pure (errors, contents)
+        written <- page "\\ce{H2O}" "[math: \\ce{H2O}]"
+        byHand <- page "\\mathrm{H}_2\\mathrm{O}" "[math: \\mathrm{H}_2\\mathrm{O}]"
+        fst written @?= []
+        length (snd written) @?= 1
+        assertBool "the pages have the same glyphs at the same places" (drawing (snd written) == drawing (snd byHand))
+        page "\\ce{NO_x}" "本文" >>= \r -> fst r @?= [(DiagnosticCode "G02826", "x")],
       testCase "docs/adr/0081: a character of a picture without a glyph is G08100 with that character"
         $ withTikzBook
           []
@@ -181,6 +195,10 @@ tikzTests =
           r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
           [f | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08100", ("code-point", FactText f) <- diagFacts d] @?= ["U+207B", "U+208D", "U+208E"]
     ]
+
+-- | The page contents without the lines of ActualText, which holds the TeX of a formula.
+drawing :: [BS.ByteString] -> [[BS.ByteString]]
+drawing = map (filter (not . BS.isInfixOf "ActualText") . BS.split 10)
 
 findPdf :: Text -> [FilePath] -> IO FilePath
 findPdf sub ws = case [p | p <- ws, sub `T.isInfixOf` T.pack p, ".pdf" `T.isSuffixOf` T.pack p] of

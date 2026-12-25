@@ -36,7 +36,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR (MathExpr (..))
+import Golem.Math.Chemistry
 import Golem.Math.Symbols
+import Golem.Math.Token
 import Golem.Syntax.Diagnostic (Diagnostic (..), Severity (Error), diagnostic)
 import Golem.Syntax.Span (SrcSpan (..), mkSpan)
 import Text.Read (readMaybe)
@@ -66,6 +68,8 @@ data Node
     NOpName !Text !Bool !(Maybe Bool)
   | NVariant !Variant [Node]
   | NText !Text
+  | -- | upright letters that are one atom, as an element symbol is (root ADR 0806)
+    NWord !Text
   | -- | a space in mu
     NSpace !Rational
   | NStyle !Style
@@ -102,6 +106,8 @@ data MathError
   | BadDelimiter !Text
   | -- | G02818: a macro expanded to a display row/column/numbering/environment delimiter (root ADR 0702)
     MacroGeneratedDisplayStructure !Text
+  | -- | G02826: why @\\ce@ cannot be read, and the place of the first characters that cannot be (root ADR 0806)
+    UnreadableFormula !Text !Place
   deriving stock (Eq, Ord, Show)
 
 -- | A math diagnostic with a diagnostic code, UTF-8 byte span relative to the formula source, and optional macro definition span.
@@ -115,11 +121,15 @@ data MathDiag = MathDiag
 
 mathDiagCode :: MathError -> Text
 mathDiagCode = \case
+  UnreadableFormula _ _ -> "G02826"
   MacroGeneratedDisplayStructure _ -> "G02818"
   _ -> ""
 
 mkMathDiag :: MathError -> (Int, Int) -> Maybe SrcSpan -> MathDiag
-mkMathDiag e = MathDiag (mathDiagCode e) e
+mkMathDiag e sp def = case e of
+  -- it knows its place more closely than the formula or the cell
+  UnreadableFormula _ (Place own ownDef) -> MathDiag (mathDiagCode e) e own ownDef
+  _ -> MathDiag (mathDiagCode e) e sp def
 
 -- | Convert a golem-math diagnostic to a Golem diagnostic with span and macro definition info (root ADR 0703).
 mathDiagnostic :: SrcSpan -> MathDiag -> Diagnostic
@@ -145,6 +155,7 @@ mathDiagnostic baseSp (MathDiag _ errKind (s, e) defSpan) =
       MacroTooDeep -> ("G02814", "数式マクロの展開が深さの上限 64 を超えました")
       MacroDefinitionError cmd -> ("G02815", "原稿の数式マクロ定義が不正です: " <> cmd)
       InlineAlignmentEnvironment name -> ("G02817", "インライン数式では揃え環境を使えません: " <> name)
+      UnreadableFormula reason _ -> ("G02826", "化学式を読めません: " <> reason)
       MacroGeneratedDisplayStructure sym -> ("G02818", "マクロの展開結果がディスプレイ数式の行や列の構造を作っています: " <> sym)
 
 -- | A macro: its number of arguments, its body as written, and optional definition span.
@@ -153,18 +164,6 @@ data Macro = Macro
     macroBody :: !Text,
     macroDefSpan :: !(Maybe SrcSpan)
   }
-  deriving stock (Eq, Show)
-
-data Tok
-  = TCs !Text
-  | TChar !Char
-  | TBegin
-  | TEnd
-  | TSup
-  | TSub
-  | TAmp
-  | TParam !Int
-  | TSpace
   deriving stock (Eq, Show)
 
 data SpannedTok = SpannedTok
@@ -312,22 +311,21 @@ trimSpannedSp = reverse . skipSpannedSp . reverse . skipSpannedSp
 
 -- | The tokens up to the matching end of a group, and those after it.
 balanced :: Int -> [Tok] -> ([Tok], [Tok])
-balanced depth = \case
-  TEnd : r | depth == 0 -> ([], r)
-  t : r ->
-    let depth' = case t of TBegin -> depth + 1; TEnd -> depth - 1; _ -> depth
-        (a, b) = balanced depth' r
-     in (t : a, b)
-  [] -> ([], [])
+balanced = balancedOn id
 
 balancedSpanned :: Int -> [SpannedTok] -> ([SpannedTok], [SpannedTok])
-balancedSpanned depth = \case
-  SpannedTok TEnd _ _ : r | depth == 0 -> ([], r)
-  t : r ->
-    let depth' = case stTok t of TBegin -> depth + 1; TEnd -> depth - 1; _ -> depth
-        (a, b) = balancedSpanned depth' r
-     in (t : a, b)
-  [] -> ([], [])
+balancedSpanned = balancedOn stTok
+
+balancedOn :: (a -> Tok) -> Int -> [a] -> ([a], [a])
+balancedOn tokOf = go
+  where
+    go depth = \case
+      t : r | tokOf t == TEnd, depth == 0 -> ([], r)
+      t : r ->
+        let depth' = case tokOf t of TBegin -> depth + 1; TEnd -> depth - 1; _ -> depth
+            (a, b) = go depth' r
+         in (t : a, b)
+      [] -> ([], [])
 
 untok :: [Tok] -> Text
 untok = T.concat . map one
@@ -343,86 +341,109 @@ untok = T.concat . map one
       TAmp -> "&"
       TParam n -> "#" <> T.pack (show n)
       TSpace -> " "
+      TFormula _ ps -> "\\ce {" <> untok (map plTok ps) <> "}"
     isAsciiLetter c = isAsciiLower c || isAsciiUpper c
 
 -- | Expand the macros, to a depth of 64.
-expand :: Map Text Macro -> [Tok] -> ([Tok], [MathError])
-expand ms = go (0 :: Int)
+expand :: Map Text Macro -> [SpannedTok] -> ([Tok], [MathError])
+expand ms sts = let (ps, es) = go (0 :: Int) (map placed sts) in (gatherFormulas ps, es)
   where
     go depth = \case
       [] -> ([], [])
-      TCs n : rest
-        | Just (Macro k body _) <- Map.lookup n ms ->
+      Placed (TCs n) at : rest
+        | Just m <- Map.lookup n ms ->
             if depth > 64
               then ([], [MacroTooDeep])
               else
-                let (args, rest') = takeArgs k (skipSp rest)
-                    body' = concatMap (subst args) (tokenize body)
-                 in go (depth + 1) (body' <> rest')
-      t : rest -> let (ts, es) = go depth rest in (t : ts, es)
-    subst args = \case
-      TParam i | i >= 1, i <= length args -> args !! (i - 1)
-      t -> [t]
-    takeArgs 0 r = ([], r)
-    takeArgs k r = case skipSp r of
-      TBegin : r' -> let (a, after) = balanced 0 r'; (as, final) = takeArgs (k - 1 :: Int) after in (a : as, final)
-      t : r' -> let (as, final) = takeArgs (k - 1) r' in ([t] : as, final)
-      [] -> ([], [])
+                let (body, rest', _) = callMacro m at rest
+                 in go (depth + 1) (body <> rest')
+      p : rest -> let (ps, es) = go depth rest in (p : ps, es)
+
+placed :: SpannedTok -> Placed
+placed (SpannedTok t s e) = Placed t (Place (s, e) Nothing)
+
+{- | The body of a macro with its arguments, the tokens after the call, and the
+end of the call. The tokens of the body are at the call; an argument keeps
+the places of its own.
+-}
+callMacro :: Macro -> Place -> [Placed] -> ([Placed], [Placed], Int)
+callMacro (Macro k body defSpan) at rest0 =
+  let (args, rest, callEnd) = takeArgs k (snd (placeSpan at)) (skipPlacedSp rest0)
+      -- a macro called by the body of another is at the outermost call
+      bodyAt = case placeDef at of
+        Just _ -> at
+        Nothing -> Place (fst (placeSpan at), max (snd (placeSpan at)) callEnd) defSpan
+      subst = \case
+        TParam i | i >= 1, i <= length args -> args !! (i - 1)
+        t -> [Placed t bodyAt]
+   in (concatMap subst (tokenize body), rest, callEnd)
+  where
+    takeArgs :: Int -> Int -> [Placed] -> ([[Placed]], [Placed], Int)
+    takeArgs 0 end r = ([], r, end)
+    takeArgs n end r = case skipPlacedSp r of
+      Placed TBegin _ : r' ->
+        let (a, after) = balancedOn plTok 0 r'
+            (as, final, end') = takeArgs (n - 1) (if null a then end else endOf (last a) + 1) after
+         in (a : as, final, end')
+      p : r' -> let (as, final, end') = takeArgs (n - 1) (endOf p) r' in ([p] : as, final, end')
+      [] -> ([], [], end)
+    endOf = snd . placeSpan . plPlace
+
+skipPlacedSp :: [Placed] -> [Placed]
+skipPlacedSp = dropWhile ((== TSpace) . plTok)
+
+{- | Drop the places, except in the argument of @\\ce@, which becomes one token.
+A @\\ce@ without an argument, or whose brace is not closed, is left for 'command'.
+-}
+gatherFormulas :: [Placed] -> [Tok]
+gatherFormulas = \case
+  Placed (TCs "ce") at : rest | Just (inside, end, after) <- group rest -> TFormula at {placeSpan = (fst (placeSpan at), max (snd (placeSpan at)) end)} inside : gatherFormulas after
+  p : rest -> plTok p : gatherFormulas rest
+  [] -> []
+  where
+    group toks = case skipPlacedSp toks of
+      Placed TBegin _ : r -> close (0 :: Int) [] r
+      p : r | plTok p `notElem` [TEnd, TAmp, TCs "\\", TCs "right", TCs "end"] -> Just ([p], snd (placeSpan (plPlace p)), r)
+      _ -> Nothing
+    close depth acc = \case
+      [] -> Nothing
+      p : r -> case plTok p of
+        TEnd | depth == 0 -> Just (reverse acc, snd (placeSpan (plPlace p)), r)
+        TEnd -> close (depth - 1) (p : acc) r
+        TBegin -> close (depth + 1) (p : acc) r
+        _ -> close depth (p : acc) r
 
 -- | Expand macros in a cell while tracking call sites for G02818.
 expandTracked :: Map Text Macro -> [SpannedTok] -> ([Tok], [MathDiag])
-expandTracked ms = goTop
+expandTracked ms sts = let (ps, ds) = goTop (map placed sts) in (gatherFormulas ps, ds)
   where
     goTop = \case
       [] -> ([], [])
-      SpannedTok (TCs n) callStart callEnd0 : rest
-        | Just (Macro k body defSpan) <- Map.lookup n ms ->
-            let (args, rest', callEnd) = takeSpannedArgs k callEnd0 (skipSpannedSp rest)
-                bodyToks = concatMap (subst args) (tokenize body)
-                (expandedBody, es) = expandBody (0 :: Int) bodyToks
+      Placed (TCs n) at : rest
+        | Just m <- Map.lookup n ms ->
+            let (body, rest', callEnd) = callMacro m at rest
+                (callStart, _) = placeSpan at
+                defSpan = macroDefSpan m
+                (expandedBody, es) = expandBody (0 :: Int) body
                 diags0 = [mkMathDiag e (callStart, callEnd) defSpan | e <- es]
-                (badToks, diags1) = checkDisplayStructure callStart callEnd defSpan expandedBody
+                (badToks, diags1) = checkDisplayStructure callStart callEnd defSpan (map plTok expandedBody)
                 (restToks, restDiags) = goTop rest'
                 safeExpanded = if null badToks then expandedBody else []
              in (safeExpanded <> restToks, diags0 <> diags1 <> restDiags)
-      st : rest ->
-        let (ts, ds) = goTop rest
-         in (stTok st : ts, ds)
+      p : rest ->
+        let (ps, ds) = goTop rest
+         in (p : ps, ds)
 
     expandBody depth = \case
       [] -> ([], [])
-      TCs n : rest
-        | Just (Macro k body _) <- Map.lookup n ms ->
+      Placed (TCs n) at : rest
+        | Just m <- Map.lookup n ms ->
             if depth > 64
               then ([], [MacroTooDeep])
               else
-                let (args, rest') = takeArgsTok k (skipSp rest)
-                    body' = concatMap (subst args) (tokenize body)
-                 in expandBody (depth + 1) (body' <> rest')
-      t : rest -> let (ts, es) = expandBody depth rest in (t : ts, es)
-
-    subst args = \case
-      TParam i | i >= 1, i <= length args -> args !! (i - 1)
-      t -> [t]
-
-    takeArgsTok 0 r = ([], r)
-    takeArgsTok k r = case skipSp r of
-      TBegin : r' -> let (a, after) = balanced 0 r'; (as, final) = takeArgsTok (k - 1 :: Int) after in (a : as, final)
-      t : r' -> let (as, final) = takeArgsTok (k - 1) r' in ([t] : as, final)
-      [] -> ([], [])
-
-    takeSpannedArgs :: Int -> Int -> [SpannedTok] -> ([[Tok]], [SpannedTok], Int)
-    takeSpannedArgs 0 endPos r = ([], r, endPos)
-    takeSpannedArgs k endPos r = case skipSpannedSp r of
-      SpannedTok TBegin _ _ : r' ->
-        let (a, after) = balancedSpanned 0 r'
-            lastEnd = if null a then endPos else stEnd (last a) + 1
-            (as, final, finalEnd) = takeSpannedArgs (k - 1 :: Int) lastEnd after
-         in (map stTok a : as, final, finalEnd)
-      t : r' ->
-        let (as, final, finalEnd) = takeSpannedArgs (k - 1) (stEnd t) r'
-         in ([stTok t] : as, final, finalEnd)
-      [] -> ([], [], endPos)
+                let (body, rest', _) = callMacro m at rest
+                 in expandBody (depth + 1) (body <> rest')
+      p : rest -> let (ps, es) = expandBody depth rest in (p : ps, es)
 
     checkDisplayStructure :: Int -> Int -> Maybe SrcSpan -> [Tok] -> ([Text], [MathDiag])
     checkDisplayStructure callStart callEnd defSpan = goCheck (0 :: Int)
@@ -467,7 +488,7 @@ isOuterDisplayEnv name =
 parseMathWithDiags :: Map Text Macro -> Text -> ([Node], [MathDiag])
 parseMathWithDiags ms src =
   let (local, sts, esCmd) = newCommandsSpannedDiags (tokenizeSpanned (T.map (\c -> if c == '\x1e' then ' ' else c) src))
-      (expanded, es) = expand (Map.union local ms) (map stTok sts)
+      (expanded, es) = expand (Map.union local ms) sts
       (nodes, rest, es') = parseList expanded
       extra = [UnbalancedBraces | not (null rest)]
       fullSpan = (0, utf8Len src)
@@ -705,18 +726,23 @@ proofTree = go [] Nothing Nothing
   where
     go stack left right toks = case skipSp toks of
       TCs c : r
-        | c `elem` ["AxiomC", "Axiom"] -> let (a, r') = rawArgument r in go (textMath a : stack) left right r'
+        | c `elem` ["AxiomC", "Axiom"] -> text r $ \a -> go (a : stack) left right
         | Just n <- lookup c [("UnaryInfC", 1), ("UnaryInf", 1), ("BinaryInfC", 2), ("BinaryInf", 2), ("TrinaryInfC", 3), ("TrinaryInf", 3), ("QuaternaryInfC", 4)] ->
-            let (a, r') = rawArgument r
-                (ps, stack') = splitAt n stack
-             in go (NInfer left (map pure (reverse ps)) [textMath a] right : stack') Nothing Nothing r'
-        | c == "RightLabel" -> let (a, r') = rawArgument r in go stack left (Just [textMath a]) r'
-        | c == "LeftLabel" -> let (a, r') = rawArgument r in go stack (Just [textMath a]) right r'
+            text r $ \a ->
+              let (ps, stack') = splitAt n stack
+               in go (NInfer left (map pure (reverse ps)) [a] right : stack') Nothing Nothing
+        | c == "RightLabel" -> text r $ \a -> go stack left (Just [a])
+        | c == "LeftLabel" -> text r $ \a -> go stack (Just [a]) right
         | otherwise -> go stack left right r
       _ : r -> go stack left right r
       [] -> case stack of
         n : _ -> (n, [])
         [] -> (NGroup [], [MissingArgument "prooftree"])
+    text r next =
+      let (raw, r') = rawArgument r
+          (a, es) = textMath raw
+          (n, es') = next a r'
+       in (n, es <> es')
 
 envName :: [Tok] -> (Text, [Tok])
 envName toks = case skipSp toks of
@@ -824,11 +850,17 @@ classOfNodes = \case
   [NBigOp {}] -> Op
   _ -> Ord
 
-textMath :: [Tok] -> Node
+{- | Text with formulas between dollar signs. Of the errors in the formulas only
+those of @\\ce@ are reported (root ADR 0806).
+-}
+textMath :: [Tok] -> (Node, [MathError])
 textMath toks = case splitTop (== TChar '$') toks of
-  [t] -> NText (plain t)
-  parts -> NGroup [if odd i then NGroup (let (ns, _, _) = parseList p in ns) else NText (plain p) | (i, p) <- zip [0 :: Int ..] parts, not (null p)]
+  [t] -> (NText (plain t), [])
+  pieces ->
+    let (nodes, errs) = unzip [if odd i then formulaIn p else (NText (plain p), []) | (i, p) <- zip [0 :: Int ..] pieces, not (null p)]
+     in (NGroup nodes, concat errs)
   where
+    formulaIn p = let (ns, _, es) = parseList p in (NGroup ns, [e | e@(UnreadableFormula _ _) <- es])
     plain = T.replace "\x2010" "-" . untok
 
 modWord :: Node
@@ -871,9 +903,53 @@ parseAtom toks = case toks of
     | Just (BigOp ch lim) <- bigOperatorChar c -> (NBigOp ch lim Nothing, rest, [])
     | otherwise -> (NChar VNormal c (charClass c), rest, [])
   TCs name : rest -> command name rest
+  TFormula at inside : rest -> case readReaction inside of
+    Right terms -> (NGroup (reactionNodes terms), rest, [])
+    Left (Unreadable reason ps) -> (NError "ce", rest, [UnreadableFormula reason (placeOf at ps)])
   TEnd : rest -> (NGroup [], rest, [UnbalancedBraces])
   t : rest -> (NGroup [], rest, [Unsupported (T.pack (show t))])
   [] -> (NGroup [], [], [MissingArgument "atom"])
+
+-- | The place of the tokens, or that of the whole @\\ce@ when there are none.
+placeOf :: Place -> [Placed] -> Place
+placeOf whole = \case
+  [] -> whole
+  ps@(p : _) -> (plPlace p) {placeSpan = (fst (placeSpan (plPlace p)), maximum (map (snd . placeSpan . plPlace) ps))}
+
+-- | The nodes of a chemical formula or a reaction (root ADR 0806).
+reactionNodes :: Reaction -> [Node]
+reactionNodes = concatMap term
+  where
+    term = \case
+      Operator op -> [case op of Plus -> NChar VNormal '+' Bin; Minus -> NChar VNormal '\x2212' Bin; Equals -> NChar VNormal '=' Rel]
+      Arrow kind Nothing Nothing -> [NChar VNormal (arrowChar kind) Rel]
+      Arrow kind above below -> [NXArrow (arrowChar kind) (reactionNodes <$> below) (maybe [] reactionNodes above)]
+      Formula coefficient ps -> coefficientNodes coefficient <> partNodes ps
+    arrowChar = \case ToRight -> '→'; ToLeft -> '←'; Both -> '↔'; Equilibrium -> '⇌'
+    coefficientNodes = maybe [] (\t -> textNodes t <> [NSpace 3])
+    partNodes = \case
+      Nuclide mass atomic : more -> NScripts (NGroup []) (textNodes <$> mass) (textNodes <$> atomic) : partNodes more
+      Symbol t sub up : more -> withScripts (word t) sub up : partNodes more
+      Bracket c sub up : more -> withScripts (ordinary c) sub up : partNodes more
+      Bond kind : more -> ordinary (case kind of Single -> '\x2212'; Double -> '='; Triple -> '≡') : partNodes more
+      Dot coefficient : more -> NChar VNormal '⋅' Bin : coefficientNodes coefficient <> partNodes more
+      [] -> []
+    -- the superscript goes after the subscript, not above it
+    withScripts base sub up =
+      let lowered = maybe base (NScripts base Nothing . Just . textNodes) sub
+       in maybe lowered (\u -> NScripts lowered (Just (textNodes u)) Nothing) up
+    word t = case T.unpack t of
+      [c] -> NChar VUpright c Ord
+      _ -> NWord t
+    textNodes = map group . T.groupBy (\a b -> isAsciiUpper a && isAsciiUpper b)
+    group t = case T.unpack t of
+      [c]
+        | c == '-' -> ordinary '\x2212'
+        | c == '+' -> ordinary c
+        | not (isAsciiUpper c) -> NChar VNormal c Ord
+      _ -> word t
+    -- a charge or a bond, without the space of an operator; or a bracket, which MathML would stretch over the scripts
+    ordinary c = NChar VUpright c Ord
 
 command :: Text -> [Tok] -> (Node, [Tok], [MathError])
 command name rest
@@ -976,6 +1052,10 @@ command name rest
       "scriptstyle" -> (NStyle SScript, rest, [])
       "scriptscriptstyle" -> (NStyle SScriptScript, rest, [])
       "begin" -> environment rest
+      -- the argument is missing or not closed: a complete one is a 'TFormula'
+      "ce" -> case skipSp rest of
+        TBegin : _ -> (NError "ce", [], [UnbalancedBraces])
+        _ -> (NError "ce", rest, [MissingArgument "ce"])
       "not" -> let (n, r, es) = parseAtom rest in (NGroup [n, NSpace (-9), NChar VUpright '/' Rel], r, es)
       _
         | Just (k, cls) <- lookup name bigs -> let (d, r, es) = delim rest in (NBig k cls d, r, es)
@@ -987,7 +1067,7 @@ command name rest
       let (a, r1, es1) = argument rest
           (b, r2, es2) = argument r1
        in (f a b, r2, es1 <> es2 <> [MissingArgument name | null (skipSp r1) && null b])
-    textArg = let (raw, r) = rawArgument rest in (textMath raw, r, [])
+    textArg = let (raw, r) = rawArgument rest; (n, es) = textMath raw in (n, r, es)
     xarrow c =
       let (below, r1, es1) = optional rest
           (above, r2, es2) = argument r1
@@ -1004,7 +1084,8 @@ command name rest
           (concl, r3) = rawArgument r2
           (ps, es1) = unzip [parsed t | t <- splitRows prem, not (all (== TSpace) t)]
           (c, es2) = parsed concl
-       in (NInfer (fmap (pure . textMath) nm) ps c Nothing, r3, concat es1 <> es2)
+          (label, es3) = maybe (Nothing, []) (\raw -> let (n, es) = textMath raw in (Just [n], es)) nm
+       in (NInfer label ps c Nothing, r3, es3 <> concat es1 <> es2)
     optionName toks = case break (== TChar '=') toks of
       (_, TChar '=' : v) -> v
       _ -> toks
@@ -1014,7 +1095,7 @@ command name rest
         let (raw, r') = rawArgument r
          in (NOpName (untok raw) (name == "operatorname*") Nothing, r', [])
     bigs = [(n <> s, (k, c)) | (n, k) <- [("big", 1), ("Big", 2), ("bigg", 3), ("Bigg", 4)], (s, c) <- [("", Ord), ("l", Open), ("r", Close), ("m", Rel)]]
-    unsupported = ["def", "let", "catcode", "expandafter", "color", "textcolor", "hbox", "vbox", "raisebox", "ce", "setmathfont", "AxiomC"]
+    unsupported = ["def", "let", "catcode", "expandafter", "color", "textcolor", "hbox", "vbox", "raisebox", "setmathfont", "AxiomC"]
 
 delim :: [Tok] -> (Maybe Char, [Tok], [MathError])
 delim toks = case skipSp toks of
@@ -1115,6 +1196,8 @@ nodeToMathExpr = \case
             | isDigit c -> MathOp "mn" [MathAtom (T.singleton sc)]
             -- a letter that an atom would set in italics
             | styleChar VNormal sc /= sc -> MathOp "mathrm" [MathAtom (T.singleton sc)]
+            -- a sign that is not an operator, as a charge or a bond is, or a bracket that does not stretch
+            | v == VUpright, charClass c `elem` [Bin, Rel, Open, Close] -> MathOp "mi" [MathAtom (T.singleton sc)]
             | otherwise -> MathAtom (T.singleton sc)
           _ -> MathOp "mo" [MathAtom (T.singleton sc)]
   NGroup ns -> nodesToMathExpr ns
@@ -1139,6 +1222,7 @@ nodeToMathExpr = \case
   NOpName t _ _ -> MathOp "op" [MathAtom t]
   NVariant v ns -> nodesToMathExpr (map (restyle v) ns)
   NText t -> MathOp "mtext" [MathAtom t]
+  NWord t -> MathOp "mathrm" [MathAtom t]
   NSpace mu -> MathOp "mspace" [MathAtom (T.pack (show (fromRational (mu / 18) :: Double)) <> "em")]
   NStyle _ -> MathSeq []
   NAccent c _ b -> MathOp "mover-accent" [nodesToMathExpr b, MathAtom (T.singleton c)]
@@ -1184,7 +1268,8 @@ mathExprToNode = \case
   MathOp tag args -> case (tag, args) of
     ("mn", [MathAtom t]) -> textToNode Ord t
     ("mathrm", [MathAtom t]) | [c] <- T.unpack t -> NChar VUpright c Ord
-    ("mathrm", [MathAtom t]) -> NGroup [NChar VUpright c Ord | c <- T.unpack t]
+    ("mathrm", [MathAtom t]) -> NWord t
+    ("mi", [MathAtom t]) | [c] <- T.unpack t, charClass c `elem` [Bin, Rel, Open, Close] -> NChar VUpright c Ord
     ("mo", [MathAtom t]) -> textToNode (maybe Ord (charClass . fst) (T.uncons t)) t
     ("frac", [a, b]) -> NFrac FracRule Nothing (mathExprToNodes a) (mathExprToNodes b)
     ("dfrac", [a, b]) -> NFrac FracRule (Just SDisplay) (mathExprToNodes a) (mathExprToNodes b)

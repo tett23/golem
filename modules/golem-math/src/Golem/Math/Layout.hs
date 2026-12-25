@@ -327,6 +327,7 @@ atom :: Env -> Node -> (AtomClass, Box)
 atom e = \case
   NChar v c cls -> (cls, charBox e (styleChar v c))
   NGroup ns -> (Ord, (layoutList e Nothing ns) {bChar = False})
+  NWord t -> atom e (NGroup [NChar VUpright c Ord | c <- T.unpack t])
   NClass cls ns -> (cls, (layoutList e Nothing ns) {bChar = False})
   NOver cls base up lo -> (cls, limits e ((layoutList e Nothing base) {bChar = False}) up lo)
   NXArrow c below above -> (Rel, xArrow e c below above)

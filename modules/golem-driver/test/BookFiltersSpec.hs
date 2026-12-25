@@ -97,7 +97,7 @@ filters =
       "pub cycle :: List Blocks -> List Blocks",
       "cycle bs = case a == 0 of { True -> bs; False -> bs }",
       "  where {",
-      "    a = a + 1",
+      "    a = case 1 == 1 of { True -> a + 1; False -> 0 }",
       "  }",
       "@filter(\"file\")",
       "pub file :: Blocks -> Blocks",

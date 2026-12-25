@@ -192,7 +192,7 @@ def arms():
     out = []
     data = [("H", 1, "水素"), ("O", 2, "酸素"), ("N", 3, "窒素"), ("C", 4, "炭素")]
     angs = {1: [0], 2: [-37, -143], 3: [-90, 30, 150], 4: [0, 90, 180, 270]}
-    names = [r"$\text{H}_2$", r"$\text{H}_2\text{O}$", r"$\text{NH}_3$", r"$\text{CH}_4$"]
+    names = [r"$\ce{H2}$", r"$\ce{H2O}$", r"$\ce{NH3}$", r"$\ce{CH4}$"]
     for i, (s, k, ja) in enumerate(data):
         cx = 1.2 + 3.4 * i
         for a in angs[k]:
@@ -227,7 +227,7 @@ def lewisset():
     out += mol(c, [("c", "1", 2), ("c", "2", 2)], [("1", 130), ("1", 230), ("2", 50), ("2", 310)], 7.6, 0)
     m = {"a": (-.55, 0, "N"), "b": (.55, 0, "N")}
     out += mol(m, [("a", "b", 3)], [("a", 180), ("b", 0)], 11.3, 0)
-    for x, t in ((1.0, r"$\text{H}_2\text{O}$"), (4.1, r"$\text{NH}_3$"), (7.6, r"$\text{CO}_2$"), (11.3, r"$\text{N}_2$")):
+    for x, t in ((1.0, r"$\ce{H2O}$"), (4.1, r"$\ce{NH3}$"), (7.6, r"$\ce{CO2}$"), (11.3, r"$\ce{N2}$")):
         out.append(r"\node at (%.2f,-1.8) {%s};" % (x, t))
     return out
 
