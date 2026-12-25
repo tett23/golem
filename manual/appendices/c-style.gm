@@ -789,7 +789,7 @@ HTML と EPUB には適用されません。
 | キー | 既定 | 意味 |
 |:---|:---|:---|
 | [code: enabled] | 見開きモードは [code: true]、左右固定モードは [code: false] | トンボを付けた PDF に隠しノンブルを入れるかどうかです。中綴じの本では [code: false] にします。左右固定モードで [code: true] を書くとエラーになります。 |
-| [code: pages] | [code: "unnumbered"] | 入れるページです。[code: "unnumbered"] はノンブルを組まないページ（白ページ、マスターページのないページ、[code: folio] のないマスターページのページ）、[code: "all"] はすべてのページです。 |
+| [code: pages] | [code: "unnumbered"] | 入れるページです。[code: "unnumbered"] はノンブルを組まないページ（白ページ、マスターページのないページ、[code: folio] のないマスターページのページ、フレームに置くノンブルが出ないページ）、[code: "all"] はすべてのページです。 |
 | [code: size] | 文字スタイルのサイズ。なければ [code: "6pt"] | 数字の大きさです。直接指定すると文字スタイルのサイズより優先します。 |
 | [code: gutter] | [code: "1.5mm"] | ノドの仕上がりの線から、数字の列の中心までの距離です。 |
 | [code: character-style] | なし | 隠しノンブルの書体と色に使う文字スタイルの名前です。 |
@@ -948,7 +948,8 @@ PDF でだけ形と位置を使います。
 | [code: paragraph-style] | 中の文字を組む段落スタイルです。書かなければ [code: body] です。 |
 | [code: writing-mode] | [code: "horizontal"] か [code: "vertical"] です。書かなければ [code: \[page\]] と同じです。 |
 | [code: wrap] | [code: "none"]（書かないとき）なら本文と重なり、[code: "around"] なら本文の行を短くしてフレームを避け、表、コードブロック、図版はフレームを越えた位置から置きます。[code: "around"] はマスターページに置くフレームだけで使えます。 |
-| [code: text] | マスターページに置くときにフレームに組む文字です。[code: image] と一緒には書けません（G03315）。 |
+| [code: text] | マスターページに置くときにフレームに組む文字です。記法は読まず、字のまま組みます。[code: image] と一緒には書けません（G03315）。 |
+| [code: markup] | マスターページに置くときにフレームに組む中身です。原稿のインラインの記法で書き、[code: \[folio\]] でノンブルを、[code: \[running-head\]] で柱を置けます（「[ref-title folio-frames]」、[ref-page folio-frames] ページ）。左右のページで変えるときは、[code: { even = "…", odd = "…" }] と書きます。[code: text] か [code: image] と一緒には書けません（G03436）。 |
 | [code: image] | マスターページに置くときにフレームに置く画像のファイルです。PDF、PNG、JPEG、SVG のどれかで、プロジェクトのルートからのパスで書きます。 |
 | [code: alt] | [code: image] の代替テキストです。書かなくてもかまいません。 |
 | [code: fit] | 画像をフレームに合わせる方法です。[code: "none"]（書かないとき）、[code: "fill-proportionally"]、[code: "fit-proportionally"]、[code: "fit-content"]、[code: "center"] のどれかです（第5章「フレームに画像を置く」）。 |
@@ -1009,11 +1010,12 @@ PDF でだけ有効です。
 | [code: frames] | そのマスターページのすべてのページに置くテキストフレームの名前の配列です。[code: \["ornament"\]] のように書きます。名前は [code: \[frames.名前\]] にあるものです。 |
 | [code: paths] | そのマスターページのすべてのページに引く線の名前の配列です。名前は [code: \[paths.名前\]] にあるものです。 |
 | [code: based-on] | 親のマスターページの名前です。書かなかった [code: running-head]、[code: folio]、[code: body-frame] を親から引き継ぎ、[code: frames] と [code: paths] は親のものの後に自分のものを続けます。名前が [code: \[masters\]] に無ければ G03316、たどって自分に戻れば G03317 になります。 |
-| [code: body-frame] | 本文を版面の代わりに流し込むフレーム（マスターフレーム）の名前です。[code: frames] に挙げた矩形のフレームで、行長の向きの長さが版面の行長と同じものでなければなりません。各段の行数は、行の進む向きの長さに、版面の行送りで入る行の数になります。[code: frames] に無ければ G03318、矩形でなければ G03320、行長が違えば G03321、[code: text] があれば G03322、文字の大きさより短ければ G03323 になります。 |
+| [code: body-frame] | 本文を版面の代わりに流し込むフレーム（マスターフレーム）の名前です。[code: frames] に挙げた矩形のフレームで、行長の向きの長さが版面の行長と同じものでなければなりません。各段の行数は、行の進む向きの長さに、版面の行送りで入る行の数になります。[code: frames] に無ければ G03318、矩形でなければ G03320、行長が違えば G03321、[code: text]、[code: markup]、[code: image] のどれかがあれば G03322、文字の大きさより短ければ G03323 になります。 |
 | [code: character-style] | [code: running-head] と [code: folio] の中に書くキーです。柱、ノンブルの文字に当てる文字スタイルの名前を、[code: { position = "bottom-outside", format = "{n}", character-style = "folio" }] のように書きます。この例の [code: folio] は、[code: \[character-styles.folio\]] に定義した文字スタイルです。書かなければ、本文の書体と版面の文字の大きさで組みます。柱とノンブルには別々の文字スタイルを指定でき、左右のページの柱には同じ文字スタイルを当てます。 |
 
 位置には、[code: top-] または [code: bottom-] に [code: outside]、[code: inside]、[code: center]、[code: left]、[code: right] を続けた値を書きます。
 左右固定モードでは [code: inside] と [code: outside] を使えません。
+[code: "frame"] と書くと、[code: frames] に挙げたフレームの [code: markup] の [code: \[running-head\]] と [code: \[folio\]] の位置に出します（「[ref-title folio-frames]」、[ref-page folio-frames] ページ）。
 [code: top] は天、[code: bottom] は地、[code: outside] は小口の側、[code: inside] はノドの側、[code: center] は版面の左右の中央です。
 [code: left] と [code: right] は版面の物理的な左端と右端に、それぞれ左揃えと右揃えで置きます。
 
