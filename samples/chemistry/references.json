@@ -1451,6 +1451,35 @@
     "DOI": "10.1080/14786441308634955"
   },
   {
+    "issue": "5",
+    "DOI": "10.1103/physrev.56.426",
+    "type": "journal-article",
+    "page": "426-450",
+    "title": "The Mechanism of Nuclear Fission",
+    "volume": "56",
+    "container-title": "Physical Review",
+    "issued": {
+      "date-parts": [
+        [
+          1939,
+          9,
+          1
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Bohr",
+        "given": "Niels"
+      },
+      {
+        "family": "Wheeler",
+        "given": "John Archibald"
+      }
+    ],
+    "id": "bohr1939"
+  },
+  {
     "id": "born1926a",
     "type": "article-journal",
     "title": "Zur Quantenmechanik der Stoßvorgänge",
@@ -1667,6 +1696,43 @@
       ]
     },
     "DOI": "10.1098/rspa.1968.0172"
+  },
+  {
+    "issue": "29",
+    "DOI": "10.1002/anie.201302742",
+    "type": "journal-article",
+    "page": "7583-7585",
+    "title": "Evidence for Low‐Temperature Melting of Mercury owing to Relativity",
+    "volume": "52",
+    "container-title": "Angewandte Chemie International Edition",
+    "issued": {
+      "date-parts": [
+        [
+          2013,
+          6,
+          18
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Calvo",
+        "given": "Florent"
+      },
+      {
+        "family": "Pahl",
+        "given": "Elke"
+      },
+      {
+        "family": "Wormit",
+        "given": "Michael"
+      },
+      {
+        "family": "Schwerdtfeger",
+        "given": "Peter"
+      }
+    ],
+    "id": "calvo2013"
   },
   {
     "id": "cccbdb",
@@ -8669,6 +8735,35 @@
     "URL": "https://doi.org/10.1103/PhysRev.75.1969"
   },
   {
+    "issue": "12",
+    "DOI": "10.1103/physrev.57.1185.2",
+    "type": "journal-article",
+    "page": "1185-1186",
+    "title": "Radioactive Element 93",
+    "volume": "57",
+    "container-title": "Physical Review",
+    "issued": {
+      "date-parts": [
+        [
+          1940,
+          6,
+          15
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "McMillan",
+        "given": "Edwin"
+      },
+      {
+        "family": "Abelson",
+        "given": "Philip Hauge"
+      }
+    ],
+    "id": "mcmillan1940"
+  },
+  {
     "id": "meerts1977",
     "type": "article-journal",
     "title": "Electric and magnetic properties of carbon monoxide by molecular-beam electric-resonance spectroscopy",
@@ -8698,6 +8793,35 @@
       ]
     },
     "DOI": "10.1016/0301-0104(77)87016-x"
+  },
+  {
+    "issue": "3615",
+    "DOI": "10.1038/143239a0",
+    "type": "journal-article",
+    "page": "239-240",
+    "title": "Disintegration of Uranium by Neutrons: a New Type of Nuclear Reaction",
+    "volume": "143",
+    "container-title": "Nature",
+    "issued": {
+      "date-parts": [
+        [
+          1939,
+          2,
+          11
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Meitner",
+        "given": "Lise"
+      },
+      {
+        "family": "Frisch",
+        "given": "O. R."
+      }
+    ],
+    "id": "meitner1939"
   },
   {
     "id": "merritt2009",
@@ -11660,6 +11784,35 @@
     }
   },
   {
+    "issue": "9",
+    "DOI": "10.1063/1.1750105",
+    "type": "journal-article",
+    "page": "712-716",
+    "title": "Some Chemical Properties of Element 43",
+    "volume": "5",
+    "container-title": "The Journal of Chemical Physics",
+    "issued": {
+      "date-parts": [
+        [
+          1937,
+          9,
+          1
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Perrier",
+        "given": "C."
+      },
+      {
+        "family": "Segrè",
+        "given": "E."
+      }
+    ],
+    "id": "perrier1937"
+  },
+  {
     "id": "pfeil1976",
     "type": "article-journal",
     "title": "Thermodynamic investigations of proteins: III. Thermodynamic description of lysozyme",
@@ -11900,6 +12053,31 @@
       ]
     },
     "URL": "https://doi.org/10.1021/acs.chemrev.8b00458"
+  },
+  {
+    "issue": "1",
+    "DOI": "10.1146/annurev-physchem-032511-143755",
+    "type": "journal-article",
+    "page": "45-64",
+    "title": "Relativistic Effects in Chemistry: More Common Than You Thought",
+    "volume": "63",
+    "container-title": "Annual Review of Physical Chemistry",
+    "issued": {
+      "date-parts": [
+        [
+          2012,
+          5,
+          5
+        ]
+      ]
+    },
+    "author": [
+      {
+        "family": "Pyykkö",
+        "given": "Pekka"
+      }
+    ],
+    "id": "pyykko2012"
   },
   {
     "id": "radzicka1996",

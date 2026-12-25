@@ -867,7 +867,240 @@ def doubly():
         if l: out.append(r"\node[anchor=%s] at (%.2f,%.2f) {%s};" % (("east", c*n - .1, c*z + .4, l) if (z, n) in ((20,20),(28,28),(8,8),(50,50)) else ("west", c*n + .2, c*z - .3, l)))
     return out
 
-MACROS = {"BINDING": binding, "CHART": chart, "ISOBAR": isobar, "TUNNEL": tunnel, "GEIGER": geiger, "DECAY": decay, "RESIDUAL": residual, "STWON": stwon, "TWOPLUS": twoplus, "SHELLMODEL": shellmodel, "DOUBLY": doubly, "MONOMER": monomer, "SHEATH": sheath, "COATING": coating, "PFOA": pfoa, "PEPTIDE": peptide, "HELIX": helix, "LATTICE": lattice, "STABILITY": stability, "COINS": coins, "EXTENT": extent, "MAXWELL": maxwell, "BRANCH": branch, "HABER": haber, "GRAPHENE": graphene, "PACKING": packing, "ICE": ice, "HYDROPHOBIC": hydrophobic, "MICELLE": micelle, "ENEG": eneg, "ARMS": arms, "ISOMERS": isomers, "LEWISSET": lewisset, "OZONE": ozone, "BENZENE": benzene, "BOXES": boxes, "CORE": core, "BROWN": brown, "CARBON": carbon, "LOBES": lobes, "IONIZATION": ionization, "BLOCKS": blocks}
+
+def longest():
+    best = {}
+    for (z, n), r in nuclides().items():
+        if r["obs"]: best[z] = max(best.get(z, (-1, 0)), (seconds(r["hl"]), n))
+    return best
+
+YEAR = 3.1557e7
+
+def lifetable():
+    best = longest(); out = []
+    w, h = 0.70, 0.74
+    for r in elements():
+        z = int(r[0]); per, col = ptable_pos(z); t = best[z][0]
+        c = "paper" if t == math.inf else "ai-pale" if t >= 1e8*YEAR else "ai-mid" if t >= 86400 else "ink-light"
+        x, y = w*(col - 1), -h*per
+        out.append(r"\filldraw[fill=%s,draw=ink-mid] (%.2f,%.2f) rectangle (%.2f,%.2f);" % (c, x, y, x + w, y + h))
+        out.append(r"\node at (%.2f,%.2f) {%s};" % (x + w/2, y + h/2, r[1]))
+    return out
+
+def capture():
+    c = 2.1; out = []
+    cells = {(92, 146): ("U 238", "ai-pale"), (92, 147): ("U 239", "paper"), (93, 146): ("Np 239", "paper"), (94, 145): ("Pu 239", "ai-pale"), (93, 145): ("Np 238", "paper"), (94, 144): ("Pu 238", "paper"), (92, 145): ("U 237", "paper"), (92, 144): ("U 236", "paper"), (93, 144): ("Np 237", "paper"), (93, 147): ("Np 240", "paper"), (94, 146): ("Pu 240", "paper"), (94, 147): ("Pu 241", "paper")}
+    f = lambda z, n: (c*(n - 144), 1.25*(z - 92))
+    for (z, n), (l, col) in cells.items():
+        x, y = f(z, n)
+        out += [r"\filldraw[fill=%s,draw=ink-mid] (%.2f,%.2f) rectangle (%.2f,%.2f);" % (col, x, y, x + c, y + 1.25), r"\node at (%.2f,%.2f) {%s};" % (x + c/2, y + .9, l)]
+    def arrow(a, b):
+        (x0, y0), (x1, y1) = f(*a), f(*b)
+        return r"\draw[ai,very thick,->] (%.2f,%.2f) -- (%.2f,%.2f);" % (x0 + c/2 + (.35 if y0 == y1 else -.3), y0 + (.35 if y0 == y1 else .55), x1 + c/2 - (.35 if y0 == y1 else -.35), y1 + .35)
+    out += [arrow((92, 146), (92, 147)), arrow((92, 147), (93, 146)), arrow((93, 146), (94, 145))]
+    out += [r"\node at (%.2f,-0.45) {中性子を一つ食べる};" % (c*3), r"\node[anchor=west] at (%.2f,1.9) {β崩壊};" % (c*4 + .15), r"\node[anchor=west] at (%.2f,3.1) {β崩壊};" % (c*4 + .15)]
+    return out
+
+def fission():
+    out = []
+    def shape(cx, half, neck, a, col="ai-light"):
+        # two lobes joined by a neck: r(x) for |x| <= half
+        up = []
+        for i in range(-30, 31):
+            u = i/30.0
+            r = a*math.sqrt(max(0, 1 - u**2)) * (1 - neck*(1 - u*u)**2)
+            up.append((cx + half*u, 5.4 + r))
+        lo = [(x, 10.8 - y) for x, y in reversed(up)]
+        return r"\filldraw[fill=%s,draw=ai] " % col + " -- ".join("(%.2f,%.2f)" % p for p in up + lo) + " -- cycle;"
+    out += [shape(1.2, .8, 0, .8), shape(3.7, 1.05, .05, .74), shape(6.7, 1.35, .62, .85)]
+    out += [r"\filldraw[fill=ai-light,draw=ai] (%.2f,5.4) circle (0.62);" % x for x in (9.6, 11.4)]
+    base = lambda x: 1.7 + 0.95*math.exp(-((x - 5.0)/2.0)**2) - 0.035*max(0, x - 5.0)**2.0*1.0 - (0.0 if x > 1.2 else 0) + 0.10*(1.2 - x)**2*(x < 1.2)
+    shell = lambda x: base(x) - 1.25*math.exp(-((x - 1.2)/0.9)**2) + 0.25*math.exp(-((x - 3.4)/0.7)**2)
+    xs = [0.3 + 0.1*i for i in range(0, 119)]
+    P = lambda f: [(x, f(x)) for x in xs if f(x) > 0.05]
+    out += [r"\draw[->] (0,0) -- (0,4.0) node[above] {エネルギー};", r"\draw[->] (0,0) -- (12.4,0);", r"\node[anchor=east] at (12.4,-0.45) {伸び};"]
+    out += [poly(P(base), "dashed,thick"), poly(P(shell), "ai,very thick")]
+    out += [r"\node[anchor=west] at (6.6,2.7) {しずくだけの山（破線）};", r"\node[anchor=west] at (1.9,0.65) {殻の隙間でくぼむ};"]
+    return out
+
+def barrier():
+    best = longest()
+    X = lambda z: 0.45*(z - 86); Y = lambda e: 0.72*e
+    pts = []
+    for z in range(88, 117, 2):
+        a = z + best[z][1]
+        es = 15.0580*a**(2/3); x = 0.6615*z*z/a**(1/3)/(2*es)
+        pts.append((z, 98/135*max(0, 1 - x)**3*es))
+    out = frame(0, 12.6, 0, 6.2, [(z, z) for z in (90, 95, 100, 105, 110)], [(e, e) for e in (2, 4, 6, 8)], X, Y, "陽子の数", "山の高さ（MeV）")
+    pts = [p for p in pts if Y(p[1]) < 6 and p[0] <= 114]
+    print([(z, round(e, 2)) for z, e in pts], file=sys.stderr)
+    out.append(poly([(X(z), Y(e)) for z, e in pts], "ai,very thick"))
+    out += [r"\fill[ai] (%.2f,%.2f) circle (0.09);" % (X(z), Y(e)) for z, e in pts]
+    names = {90: "Th", 92: "U", 100: "Fm", 104: "Rf", 112: "Cn"}
+    out += [r"\node[anchor=west] at (%.2f,%.2f) {%s};" % (X(z) + .1, Y(e) + .28, names[z]) for z, e in pts if z in names]
+    return out
+
+def fusion():
+    out = cluster(6, 9, 0.6, 1.6, 5, .5) + [r"\draw[ai,very thick,->] (1.6,1.6) -- (2.6,1.6);"] + cluster(22, 34, 4.1, 1.6, 6, .5)
+    out += [r"\draw[thick,->] (5.5,1.6) -- (6.2,1.6);"] + cluster(28, 43, 7.7, 1.6, 7, .5)
+    out += [r"\draw[thick,->] (7.9,3.2) -- (8.6,4.3);"] + cluster(13, 21, 9.6, 5.0, 8, .5) + cluster(15, 22, 11.6, 5.0, 9, .5)
+    out += [r"\draw[ai,very thick,->] (9.2,1.6) -- (9.9,1.6);"] + cluster(28, 41, 11.4, 1.6, 7, .5)
+    for x, y in ((9.7, 0.3), (10.0, 3.0), (9.4, 2.7)): out.append(r"\filldraw[fill=paper,draw=ink] (%.2f,%.2f) circle (0.165);" % (x, y))
+    out += [r"\node at (0.6,-0.5) {カルシウム 48};", r"\node at (4.1,-0.5) {標的};", r"\node at (7.7,-0.5) {熱い核};", r"\node at (11.4,-0.5) {残った核};", r"\node[anchor=east] at (8.0,4.6) {ほとんどは割れる};"]
+    return out
+
+def logbars(rows, X, ticks, unit, x1, gap=.8):
+    out = []
+    H = gap*len(rows)
+    out += [r"\draw[->] (0,0) -- (%.2f,0);" % x1, r"\draw (0,0) -- (0,%.2f);" % (H + .1), r"\node[anchor=east] at (%.2f,-1.0) {%s};" % (x1, unit)]
+    for v, l in ticks: out += [r"\draw (%.2f,0) -- (%.2f,-0.1);" % (X(v), X(v)), r"\node[below] at (%.2f,-0.1) {%s};" % (X(v), l)]
+    for i, (name, v, lab, kind) in enumerate(rows):
+        y = H - gap*(i + .5)
+        out.append(r"\node[anchor=east] at (-0.15,%.2f) {%s};" % (y, name))
+        if kind == "limit": out += [r"\draw[thick,->] (%.2f,%.2f) -- (%.2f,%.2f);" % (X(v), y, X(v) - .8, y), r"\draw[thick] (%.2f,%.2f) -- (%.2f,%.2f);" % (X(v), y - .2, X(v), y + .2)]
+        else: out.append(r"\fill[%s] (0,%.2f) rectangle (%.2f,%.2f);" % (kind, y - .24, X(v), y + .24))
+        out.append(r"\node[anchor=west] at (%.2f,%.2f) {%s};" % (X(v) + .12, y, lab))
+    return out
+
+def cross():
+    X = lambda v: 2.4*(math.log10(v) + 2)
+    return logbars([("115 番（Ca 48）", 17.1, "17", "ai-mid"), ("114 番（Ca 48）", 10.4, "10", "ai-mid"), ("118 番（Ca 48）", .5, "0.5", "ai-mid"), ("116 番（Ti 50）", .44, "0.44", "ai-light"), ("120 番（Ti 50）", .2, "0.2 より小さい", "limit")], X, [(.01, "0.01"), (.1, "0.1"), (1, "1"), (10, "10"), (100, "100")], "ピコバーン", 10.2)
+
+def limits():
+    X = lambda v: 2.7*math.log10(v)
+    rows = [("Pu 244 と Fe 58（120 番）", 400, "400", "limit"), ("Cf 249 と Ti 50（120 番）", 200, "200", "limit"), ("U 238 と Ni 64（120 番）", 90, "90", "limit"), ("Bk 249 と Ti 50（119 番）", 65, "65", "limit")]
+    return [r"\fill[ink-pale] (0,0) rectangle (%.2f,3.2);" % X(50)] + logbars(rows, X, [(1, "1"), (10, "10"), (100, "100"), (1000, "1000")], "フェムトバーン", 8.9)
+
+def chain():
+    out = []
+    rows = [("Og 294", "0.7 ミリ秒", "11.9 MeV"), ("Lv 290", "9 ミリ秒", "11.0 MeV"), ("Fl 286", "0.13 秒", "10.4 MeV"), ("Cn 282", "1.1 ミリ秒", "")]
+    for i, (n, t, q) in enumerate(rows):
+        x, y = 9.6 - 3.1*i, 5.2 - 1.55*i
+        out += [r"\filldraw[fill=%s,draw=ai] (%.2f,%.2f) rectangle (%.2f,%.2f);" % ("ai-pale" if i < 3 else "ink-light", x, y, x + 2.3, y + 1.25), r"\node at (%.2f,%.2f) {%s};" % (x + 1.15, y + .85, n), r"\node at (%.2f,%.2f) {%s};" % (x + 1.15, y + .38, t)]
+        if q: out += [r"\draw[ai,very thick,->] (%.2f,%.2f) -- (%.2f,%.2f);" % (x - .05, y + .3, x - .75, y - .25), r"\node[anchor=west] at (%.2f,%.2f) {α、%s};" % (x - .1, y - .4, q)]
+    x, y = 0.3, 0.55
+    out += [r"\draw[thick,->] (1.2,0.45) -- (0.7,-0.35);", r"\draw[thick,->] (1.6,0.45) -- (2.1,-0.35);", r"\filldraw[fill=ink-light,draw=ink] (0.5,-0.75) circle (0.32);", r"\filldraw[fill=ink-light,draw=ink] (2.3,-0.75) circle (0.36);", r"\node[anchor=west] at (3.0,-0.75) {二つに割れる};"]
+    return out
+
+def column():
+    rnd = random.Random(5); out = [r"\filldraw[fill=ai-pale,draw=ai] (0,0) rectangle (12,1.8);"]
+    for mean, sd, n in ((2.4, .6, 46), (6.4, .7, 26), (10.2, .7, 12)):
+        for _ in range(n):
+            x = min(11.7, max(.3, rnd.gauss(mean, sd))); top = rnd.random() < .5
+            y = (1.68 - .16*rnd.randrange(3)) if top else (.12 + .16*rnd.randrange(3))
+            out.append(r"\fill[ai] (%.2f,%.2f) circle (0.075);" % (x, y))
+    out += [r"\draw[very thick,->] (-1.2,0.9) -- (-0.1,0.9);", r"\draw[thick,->] (4.0,0.9) -- (5.2,0.9);", r"\draw[thick,->] (7.9,0.9) -- (9.1,0.9);", r"\node at (-0.7,1.35) {気体};", r"\node at (1.0,-0.45) {熱い};", r"\node at (11.0,-0.45) {冷たい};", r"\node at (2.4,2.25) {よく付く原子};", r"\node at (10.2,2.25) {付きにくい原子};"]
+    return out
+
+def sea():
+    out = []
+    def blob(cx, cy, a, b, rot, k, opts, seed):
+        rnd = random.Random(seed); ph = [rnd.uniform(0, 6.28) for _ in range(4)]
+        pts = []
+        for i in range(73):
+            t = 2*math.pi*i/72
+            r = 1 + sum(.05/(j + 1)*math.sin((j + 2)*t + ph[j]) for j in range(4))
+            x, y = k*a*r*math.cos(t), k*b*r*math.sin(t)
+            pts.append((cx + x*math.cos(rot) - y*math.sin(rot), cy + x*math.sin(rot) + y*math.cos(rot)))
+        return poly(pts, opts, True).replace(r"\draw", r"\filldraw", 1)
+    rot = math.radians(33)
+    out.append(r"\fill[ai-pale] (0,0) rectangle (12.6,7.4);")
+    for k, col in ((1.0, "ai-light"), (.76, "paper"), (.5, "ink-pale"), (.24, "ink-light")):
+        out.append(blob(3.5, 2.6, 3.5, .95, rot, k, "fill=%s,draw=ai" % col, 3))
+    for k, col in ((1.0, "ai-light"), (.6, "paper")): out.append(blob(7.7, 4.75, 1.15, .55, rot, k, "fill=%s,draw=ai" % col, 8))
+    for k, col in ((1.0, "ai-light"), (.62, "paper")): out.append(blob(11.0, 5.95, .95, .7, 0.2, k, "fill=%s,draw=ai,dashed" % col, 5))
+    out += [r"\node at (3.2,2.5) {安定な核};", r"\filldraw[fill=ink,draw=ink] (6.0,4.2) circle (0.08);", r"\node[anchor=east] at (5.9,4.55) {鉛 208};", r"\node at (8.4,3.75) {トリウム、ウラン};", r"\node at (10.9,4.75) {予想される島};", r"\node at (9.4,1.2) {中性子がこぼれる海};", r"\node at (2.4,6.2) {陽子がこぼれる海};", r"\draw[->] (0,-0.25) -- (12.6,-0.25);", r"\node[anchor=east] at (12.6,-0.65) {中性子の数};", r"\draw[->] (-0.25,0) -- (-0.25,7.4) node[above] {陽子の数};"]
+    return out
+
+def cnlife():
+    N = nuclides()
+    X = lambda n: 1.15*(n - 164); Y = lambda t: 1.0*(t + 4)
+    out = frame(0, 11.6, 0, 6.2, [(n, n) for n in range(165, 174)], [(t, l) for t, l in ((-3, "1 ミリ秒"), (-2, "10 ミリ秒"), (-1, "0.1 秒"), (0, "1 秒"), (1, "10 秒"))], X, Y, "中性子の数", "半減期")
+    raw = {l.split("\t")[1]: l.split("\t")[3] for l in open("data/nuclides.tsv") if l.startswith("112\t")}
+    pts = []
+    for n in range(165, 174):
+        r = N.get((112, n))
+        if r and r["obs"] and re.fullmatch(r"[0-9.e+-]+", r["hl"]): pts.append((n, math.log10(float(r["hl"]))))
+    print("Cn", pts, file=sys.stderr)
+    out.append(poly([(X(n), Y(t)) for n, t in pts if n % 2], "ai,thick"))
+    out += [r"\filldraw[fill=%s,draw=ai] (%.2f,%.2f) circle (0.13);" % ("ai" if n % 2 else "paper", X(n), Y(t)) for n, t in pts]
+    return out
+
+def superheavy():
+    a, b = 0.30, 0.235
+    X = lambda n: a*(n - 146); Y = lambda z: b*(z - 99)
+    out = frame(0, 12.6, 0, 7.2, [(n + .5, n) for n in (150, 160, 170, 177, 184)], [(z + .5, z) for z in (100, 104, 108, 112, 118, 120, 126)], X, Y, "中性子の数", "陽子の数")
+    for (z, n), r in sorted(nuclides().items()):
+        if not (z >= 100 and n >= 146 and r["obs"]) or z + n > 294: continue
+        t = seconds(r["hl"])
+        c = "paper" if t < 1e-3 else "ai-pale" if t < 1 else "ai-light" if t < 60 else "ai-mid" if t < 3600 else "ai"
+        out.append(r"\filldraw[fill=%s,draw=ink-mid] (%.2f,%.3f) rectangle (%.2f,%.3f);" % (c, X(n), Y(z), X(n + 1), Y(z + 1)))
+    out.append(r"\draw[dashed,thick] (%.2f,0) -- (%.2f,7.0);" % (X(184.5), X(184.5)))
+    for z, n in ((114, 184), (120, 172), (126, 184)): out.append(r"\draw[very thick,ink] (%.2f,%.2f) circle (0.24);" % (X(n + .5), Y(z + .5)))
+    return out
+
+def predict():
+    X = lambda s: 1.05*(math.log10(s) + 1)/3*1.9
+    X = lambda s: 0.62*(math.log10(s) + 1)
+    out = [r"\draw[->] (0,0) -- (12.2,0);", r"\node[anchor=east] at (12.2,-1.0) {時間};"]
+    for s, l in ((1, "1 秒"), (3600, "1 時間"), (YEAR, "1 年"), (1000*YEAR, "千年"), (1e6*YEAR, "百万年"), (1e9*YEAR, "十億年")): out += [r"\draw (%.2f,0) -- (%.2f,-0.1);" % (X(s), X(s)), r"\node[below] at (%.2f,-0.1) {%s};" % (X(s), l)]
+    rows = [("1972 年の計算（Ds 294）", 10**9.4*YEAR, 0), ("2012 年の計算（Cn 291、293）", 100*YEAR, 0), ("測定（Db 268）", 16*3600, 1), ("測定（Cn 285）", 30, 1)]
+    for i, (l, s, m) in enumerate(rows):
+        y = 3.5 - .85*i
+        out += [r"\fill[%s] (0,%.2f) rectangle (%.2f,%.2f);" % ("ai-mid" if m else "ai-pale", y - .2, X(s), y + .2), r"\node[anchor=%s] at (%.2f,%.2f) {%s};" % (("east", X(s) - .1, y, l) if X(s) > 6 else ("west", X(s) + .1, y, l))]
+    return out
+
+def reach():
+    a, b = 0.55, 0.40
+    X = lambda n: a*(n - 166); Y = lambda z: b*(z - 105)
+    out = frame(0, 12.4, 0, 6.6, [(n, n) for n in (168, 172, 176, 180, 184)], [(z, z) for z in (106, 108, 110, 112, 114, 116, 118, 120)], X, Y, "中性子の数", "陽子の数")
+    out.append(r"\draw[dashed,thick] (%.2f,0) -- (%.2f,6.2);" % (X(184), X(184)))
+    line = []
+    for A in range(250, 330, 2):
+        z = 4*21.6091/(8*21.6091/A + 2*.6615/A**(1/3))
+        if 105 <= z and X(A - z) > 0.05 and X(A - z) < 12.2: line.append((X(A - z), Y(z)))
+    out.append(poly(line, "ink-mid,very thick"))
+    ca = [(92, 146), (93, 144), (94, 150), (95, 148), (96, 152), (97, 152), (98, 151)]
+    for z, n in ca: out.append(r"\filldraw[fill=ai-mid,draw=ai] (%.2f,%.2f) circle (0.16);" % (X(n + 28 - 3), Y(z + 20)))
+    for z, n in ((22 + 97, 28 + 152), (22 + 98, 28 + 151), (23 + 96, 28 + 152 + .0), (24 + 95, 30 + 148)): out.append(r"\filldraw[fill=paper,draw=ink] (%.2f,%.2f) circle (0.16);" % (X(n - 3), Y(z)))
+    out += [r"\draw[very thick,ink] (%.2f,%.2f) circle (0.3);" % (X(184), Y(114)), r"\node[anchor=west] at (%.2f,%.2f) {島の候補};" % (X(184) + .4, Y(114) + .5), r"\node[anchor=west] at (%.2f,%.2f) {谷底};" % (line[0][0] + .3, line[0][1] + .1)]
+    print("line", line[:2], line[-1], file=sys.stderr)
+    return out
+
+def isomer():
+    out = [r"\draw[->] (0,0) -- (0,5.6) node[above] {エネルギー};", r"\draw[->] (0,0) -- (11.4,0);", r"\node[anchor=east] at (11.4,-0.45) {伸び};"]
+    g = [(0.6 + .1*i, 1.0 + 1.5*math.exp(-((.1*i - 3.2)/.9)**2) + .5*(max(0, 1 - .1*i))**2 - .05*max(0, .1*i - 4.2)**2) for i in range(0, 86)]
+    e = [(0.6 + .1*i, 2.5 + 2.0*math.exp(-((.1*i - 3.9)/1.7)**2) + .5*(max(0, 1 - .1*i))**2 - .05*max(0, .1*i - 4.6)**2) for i in range(0, 86)]
+    out += [poly([p for p in g if p[1] > .05], "very thick"), poly([p for p in e if p[1] > .05], "ai,very thick")]
+    out += [r"\filldraw[fill=paper,draw=ink] (1.6,1.18) circle (0.17);", r"\filldraw[fill=ai-mid,draw=ai] (1.6,2.88) circle (0.17);", r"\node[anchor=west] at (0.2,0.5) {60 ナノ秒};", r"\node[anchor=east] at (3.4,3.9) {13 マイクロ秒};", r"\node[anchor=west] at (7.0,4.1) {励起した状態};", r"\node[anchor=west] at (4.9,0.55) {基底状態};"]
+    return out
+
+def times():
+    # vertical logarithmic axis, 10^-13 s to 10^42 s
+    Y = lambda s: 0.30*(math.log10(s) + 13)
+    d, y = 86400, YEAR
+    items = [(1e-12, "水の中の一本の水素結合", 0), (2.1e-11, "アンモニアの傘が裏返る", 0), (1.6e-9, "2p にいる電子", 0), (6e-8, "ラザホージウム 252 の基底状態", 1), (1.3e-5, "励起したラザホージウム 252", 1), (7e-4, "オガネソン 294", 1), (.12, "2s にいる電子", 0), (30, "コペルニシウム 285", 1), (610, "自由な中性子", 1), (57600, "ドブニウム 268", 1), (53*d, "ベリリウム 7", 1), (30*y, "セシウム 137", 1), (440*y, "水の中のショ糖", 0), (5700*y, "炭素 14", 1), (4.2e6*y, "テクネチウム 98", 1), (4.5e9*y, "ウラン 238", 1), (1e9*y, "地表のダイヤモンド", 2), (2e19*y, "ビスマス 209", 1), (2.25e24*y, "テルル 128", 1), (2.4e34*y, "陽子", 3)]
+    items.sort()
+    out = [r"\draw[->] (0,-0.2) -- (0,16.9);"]
+    for s, l in ((1e-12, "一兆分の一秒"), (1e-9, "十億分の一秒"), (1e-6, "百万分の一秒"), (1e-3, "千分の一秒"), (1, "1 秒"), (3600, "1 時間"), (y, "1 年"), (1e3*y, "千年"), (1e6*y, "百万年"), (1.38e10*y, "宇宙の年齢"), (1e18*y, "$10^{18}$ 年"), (1e24*y, "$10^{24}$ 年"), (1e30*y, "$10^{30}$ 年")): out += [r"\draw (-0.12,%.2f) -- (0,%.2f);" % (Y(s), Y(s)), r"\node[anchor=east] at (-0.2,%.2f) {%s};" % (Y(s), l)]
+    last = -9
+    for s, l, k in items:
+        yy = Y(s); ly = max(yy, last + .52); last = ly
+        out += [r"\draw[ink-mid] (0.14,%.2f) -- (1.5,%.2f);" % (yy, ly), r"\filldraw[fill=%s,draw=ai] (0,%.2f) circle (0.13);" % ("ai-mid" if k % 2 else "paper", yy), r"\node[anchor=west] at (1.6,%.2f) {%s};" % (ly, l)]
+        if k >= 2: out.append(r"\draw[ai,thick,->] (0.0,%.2f) -- (0.0,%.2f);" % (yy + .13, yy + .6))
+    return out
+
+def four():
+    f = lambda x: 1.0 + 1.9*math.exp(-((x - 5.2)/1.3)**2) + .9/(1 + math.exp((x - 5.6)*1.6)) + .28*max(0, 1.4 - x)**2 + .28*max(0, x - 10.2)**2 - .55*math.exp(-((x - 2.0)/1.1)**2) - .4*math.exp(-((x - 9.4)/1.2)**2)
+    pts = [(.2 + .1*i, f(.2 + .1*i)) for i in range(0, 119)]
+    a, b = min(pts[:35], key=lambda p: p[1]), min(pts[70:], key=lambda p: p[1])
+    top = max(pts[30:75], key=lambda p: p[1])
+    out = [poly(pts, "ai,very thick"), r"\filldraw[fill=ai-mid,draw=ai] (%.2f,%.2f) circle (0.24);" % (a[0], a[1] + .26)]
+    out += [r"\draw[dashed] (%.2f,%.2f) -- (%.2f,%.2f);" % (a[0], a[1], b[0] + 1.6, a[1]), r"\draw[thick,<->] (%.2f,%.2f) -- (%.2f,%.2f);" % (b[0], b[1] + .08, b[0], a[1]), r"\node[anchor=west] at (%.2f,%.2f) {一　低さ};" % (b[0] + .15, (a[1] + b[1])/2 + .12)]
+    out += [r"\draw[thick,->] (%.2f,%.2f) .. controls (%.2f,%.2f) and (%.2f,%.2f) .. (%.2f,%.2f);" % (a[0] + .5, a[1] + .7, a[0] + 1.6, top[1] + 1.2, b[0] - 2.0, top[1] + 1.2, b[0] - .4, a[1] + .6), r"\node at (%.2f,%.2f) {二　道};" % (7.4, top[1] + .75), r"\node at (%.2f,%.2f) {三　ふさぐもの};" % (top[0], a[1] - .5), r"\node at (%.2f,%.2f) {四　もつ時間};" % (a[0], a[1] + 1.15)]
+    return out
+
+MACROS = {"LIFETABLE": lifetable, "CAPTURE": capture, "FISSION": fission, "BARRIER": barrier, "FUSION": fusion, "CROSS": cross, "CHAIN": chain, "COLUMN": column, "SEA": sea, "CNLIFE": cnlife, "SUPERHEAVY": superheavy, "PREDICT": predict, "REACH": reach, "LIMITS": limits, "ISOMER": isomer, "TIMES": times, "FOUR": four, "BINDING": binding, "CHART": chart, "ISOBAR": isobar, "TUNNEL": tunnel, "GEIGER": geiger, "DECAY": decay, "RESIDUAL": residual, "STWON": stwon, "TWOPLUS": twoplus, "SHELLMODEL": shellmodel, "DOUBLY": doubly, "MONOMER": monomer, "SHEATH": sheath, "COATING": coating, "PFOA": pfoa, "PEPTIDE": peptide, "HELIX": helix, "LATTICE": lattice, "STABILITY": stability, "COINS": coins, "EXTENT": extent, "MAXWELL": maxwell, "BRANCH": branch, "HABER": haber, "GRAPHENE": graphene, "PACKING": packing, "ICE": ice, "HYDROPHOBIC": hydrophobic, "MICELLE": micelle, "ENEG": eneg, "ARMS": arms, "ISOMERS": isomers, "LEWISSET": lewisset, "OZONE": ozone, "BENZENE": benzene, "BOXES": boxes, "CORE": core, "BROWN": brown, "CARBON": carbon, "LOBES": lobes, "IONIZATION": ionization, "BLOCKS": blocks}
 
 if __name__ == "__main__":
     for path in sys.argv[1:]:
