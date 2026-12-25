@@ -1,6 +1,6 @@
 # ADR 0819: 段組みの切り替えの前に、ブロックの間の空きを取る
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
