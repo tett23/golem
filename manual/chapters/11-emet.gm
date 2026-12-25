@@ -506,6 +506,31 @@ Golem のライブラリには、ほかにブロックの [code: Golem.Block]、
 画面用 PDF では、スウォッチの代替色を使います。
 この図版は PDF と [code: pdf-screen] に出力できます。
 
+図版の中に字を置くには、描画項目に [code: Label] を書きます。
+字のスタイル、点の x と y、字の並びを順に渡します。
+
+```haskell
+import golem::layout::*
+
+name :: LabelStyle
+name = LabelStyle { font = Nothing, size = 9, fill = :"ink", anchor = AnchorMiddle }
+
+@block
+pub state :: Drawing
+state = drawing 80 40 "状態 q0。開始の状態" [Label name 40 23 [LabelText "開始 ", LabelMath "q_0"]]
+```
+
+[code: anchor] は、点に字の左端、中央、右端のどれを合わせるかを決めます。
+字の幅は Golem が測るので、フォントを替えても、中央に置いた字は中央のままです。
+点の y は、欧文のベースラインの位置です。
+[code: font] には [code: \[fonts\]] の役割の名前を [code: Just (:"sans")] のように書き、[code: Nothing] なら本文のフォントを使います。
+[code: LabelMath] には、[code: \[math: …\]] の中身と同じ書き方で数式を書きます。
+字は図版と一緒に拡大、縮小されるので、書いた大きさのまま出すには、[code: @figure] の [code: width] に図版の幅を書きます。
+
+PDF では、ラベルの字を検索したり、コピーしたりできます。
+しかし、読み上げソフトが読むのは図版の代替テキストなので、ラベルが伝える内容は、代替テキストにも書きます。
+ラベルが図版の外に出ると、警告（G08159）が出ます。
+
 キャプションや図番号を付けるには、[code: @figure] の本体の先頭で図を返すコマンドを呼び、その後にキャプションの段落を書きます。
 [code: @label] を付けると相互参照できます。
 

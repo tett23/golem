@@ -56,6 +56,7 @@ import GHC.Conc (pseq)
 import GHC.Generics (Generic)
 import Golem.Assemble (Book (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), tocWithinDepth)
 import Golem.Assemble.Plain (inlineText)
+import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR
 import Golem.Font (GlyphOutline (..), NonOutlineGlyph (..), OutlineSegment (..))
 import Golem.Geometry qualified as G
@@ -95,9 +96,10 @@ import Golem.Syntax.Span (verbatimOrigins)
 import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks, headingBoxAcross)
 import Golem.Typeset.ColourGlyph (ColourDrawing (..), ColourIssue (..), ColourKind (..), Placement (..), drawColourGlyph, subpaths)
+import Golem.Typeset.DrawingLabel (DrawingPart (..), LabelGlyph (..), Matrix6, SetLabel (..), drawingParts, labelMarks, labelOverflows, labelPaints, unoutlined)
 import Golem.Typeset.Flatten (GroundIssue (..), flattenContents)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPdfCached, layoutPrintPdfCached)
-import Golem.Typeset.Flow.Figures (figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, pdfXPeople, turnedFrame)
+import Golem.Typeset.Flow.Figures (figureBlocks, figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, pdfXPeople, turnedFrame)
 import Golem.Typeset.Flow.Frames (bodyAreaGeometry, frameShapeOf, layoutPaths, masterFrameRect)
 import Golem.Typeset.Flow.Geometry (checkedGeometry, columnSetRects, dashInkNotices, kentenGlyphDiagnostics, kernAdvanceDiagnostics, layoutLines, pageColumnSet, punctuationInkNotices)
 import Golem.Typeset.Flow.Heads (MasterLine (..), bookNumberedTitle, coveredByFigure, drawsFolio, folioInlines, hiddenFolios, layoutLabels, masterLine, masterLook, naturalLine, pageBodyFrames, pageMasterNames, pageStarts, pagesOf, pagesWithFolio, runningHeadNotices, runningHeads)
@@ -109,11 +111,13 @@ import Golem.Typeset.Fonts
 import Golem.Typeset.ForcePrint (ForceCode, splitForced)
 import Golem.Typeset.Galley (GalleyDrawn (..), GalleyLine (..), GalleyMark (..), GalleyOverlay (..), GalleyTicket (..), galleyMarks)
 import Golem.Typeset.GlyphRuns (glyphRuns)
+import Golem.Typeset.Label (Placed (..))
 import Golem.Typeset.Math (inlineMathBoxOf, mathBoxSourceText, mathFontOf)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
 import Golem.Typeset.Positioned qualified as Positioned
 import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathFillMarks, pdfSwatch, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
+import Golem.Typeset.Svg (paintSwatch)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextForCluster, toUnicodeOf)
 import Golem.Typeset.Tikz (mathGlyphs, tikzFigureMarks)
@@ -856,11 +860,11 @@ instance NFData DrawnFigure where
   rnf (DrawnFigure clipped placed figure) = clipped `seq` placed `seq` rnf figure
 
 -- | The source and displayed bounds of the original figure placement, and the rectangle it is drawn whole in.
-figureView :: Rect -> Rect -> PlacedFigure -> V.ImageView
-figureView whole r pf = V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf)) whole
+figureView :: (Text -> [P.Swatch]) -> Rect -> Rect -> PlacedFigure -> V.ImageView
+figureView paintsOf whole r pf = V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf)) whole (paintsOf (pfSource pf))
 
-frameImageView :: (FrameImage, PlacedFrame) -> V.ImageView
-frameImageView (fi, f) = V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) (fst (fiKey fi)) False (fiRect fi)
+frameImageView :: (Text -> [P.Swatch]) -> (FrameImage, PlacedFrame) -> V.ImageView
+frameImageView paintsOf (fi, f) = let source = fst (fiKey fi) in V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) source False (fiRect fi) (paintsOf source)
 
 -- | What one page draws.
 data PageDrawn = PageDrawn
@@ -961,6 +965,8 @@ data DrawEnv = DrawEnv
     deHidden :: Map Int [(Char, (Sp, Sp))],
     -- | the Form XObject of each file and page of the PDF figures (golem-pdf ADR 0008)
     deFormRefs :: Map (Text, Int) P.FormRef,
+    -- | the drawings with labels by their sources: their sizes and their parts, what is between the labels as forms (root ADR 0808)
+    deDrawings :: Map Text ((Rational, Rational), [Either P.FormRef (Matrix6, SetLabel)]),
     -- | the page and column where each line of the flow is first drawn (docs/adr ADR 0183)
     deFirstPlace :: Map Int (Int, Int),
     -- | the label of each page (docs/adr/0260)
@@ -1045,6 +1051,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
             deTableInks = Map.mapWithKey (tableInk env) (plTables layout),
             deHidden = hiddenFolios inp geom layout,
             deFormRefs = formRefs,
+            deDrawings = Map.map (fmap (map snd)) labelForms,
             deFirstPlace = Map.fromListWith (\_ old -> old) [(lid, (poNumber p, poColumn p)) | p <- plPages layout, (_, SLine lid) <- poSlots p],
             deLabels = layoutLabels inp layout,
             dePageCount = length (pagesOf (plPages layout)),
@@ -1095,7 +1102,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
       -- the bleed box of a page, which the lines of text frames across the gutter are clipped to (root ADR 0492)
       clip = Rect (negate bleed) (negate bleed) (pw + 2 * bleed) (ph + 2 * bleed)
       -- one Form XObject per source digest and page (root ADR 0531)
-      formSources = [((pfSource pf, pfPage pf), fc) | pf <- Map.elems (plFigures layout), not (T.null (pfSource pf)), Map.notMember (pfSource pf) (plTikz layout), Just fc <- [formOf (pfContent pf)]] <> [(fiKey i, fc) | i <- frameImages, Just fc <- [formOf (fiContent i)]]
+      formSources = [((pfSource pf, pfPage pf), fc) | pf <- Map.elems (plFigures layout), not (T.null (pfSource pf)), Map.notMember (pfSource pf) (plTikz layout), Map.notMember (pfSource pf) labelled, Just fc <- [formOf (pfContent pf)]] <> [(fiKey i, fc) | i <- frameImages, Map.notMember (fst (fiKey i)) labelled, Just fc <- [formOf (fiContent i)]]
       formIdentity k@(source, page) = maybe (Left k) (Right . (,page)) (Map.lookup source (plFigureDigests layout))
       formKeys = nubOrdOn (formIdentity . fst) formSources
       -- the images of the frames in the order of the pages (root ADR 0527)
@@ -1105,6 +1112,19 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
       frameRasterImages = nubOrdOn fst [(fiKey i, img) | i <- frameImages, P.RasterFigure img <- [fiContent i]]
       frameImageBase = 1 + maximum (0 : Map.keys (plFigures layout))
       frameRasters = [(k, P.ImageRef n) | ((k, _), n) <- zip frameRasterImages [frameImageBase ..]]
+      {- the drawings with labels, cut at them (root ADR 0808): what is
+      between them, forms numbered after the others -}
+      labelled =
+        Map.fromList
+          [ (source, (D.drawingSize drawing, drawingParts fonts (piStyle inp) drawing))
+          | source <- nubOrd (map pfSource (Map.elems (plFigures layout)) <> map (fst . fiKey) frameImages),
+            Just drawing <- [Map.lookup source (bookDrawings (piBook inp))],
+            not (null (D.drawingLabels drawing))
+          ]
+      labelForms = snd (Map.mapAccum (\n (size, parts) -> (,) size <$> mapAccumL number n parts) (length formKeys + 1) labelled)
+      number n = \case
+        PartItems drawing -> (n + 1, (Just (if screen then P.screenDrawing drawing else drawing), Left (P.FormRef n)))
+        PartLabel m label -> (n, (Nothing, Right (m, label)))
       formOf = \case
         P.VectorFigure ip -> Just (P.ImportedForm ip)
         P.SvgFigure d -> Just (P.DrawnForm d)
@@ -1199,7 +1219,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                 { P.docPages = pdfPages,
                   P.docFonts = fontsUsed,
                   P.docImages = Map.fromList [(imageRef, Map.findWithDefault img i halftones) | (imageRef@(P.ImageRef i), _, img) <- rasterFigures],
-                  P.docForms = Map.fromList [(P.FormRef n, ip) | ((_, ip), n) <- zip formKeys [1 ..]],
+                  P.docForms = Map.fromList ([(P.FormRef n, ip) | ((_, ip), n) <- zip formKeys [1 ..]] <> [(formRef, P.DrawnForm drawing) | (_, parts) <- Map.elems labelForms, (Just drawing, Left formRef) <- parts]),
                   P.docTitle = mdTitle md,
                   P.docDate = (y, mo, d),
                   P.docId = P.documentId (mdId md),
@@ -1239,16 +1259,18 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
                   V.gvLineSpan = sp
                 }
             layoutMode = pgLayout geom
+            -- the colours of the labels of a drawing (root ADR 0808)
+            paintsOf source = foldMap (labelPaints . snd) (Map.lookup source labelled)
             pageView i pd =
               V.PageView
                 { V.pvIndex = i,
                   V.pvTrim = Rect 0 0 pw ph,
                   -- the images of the frames are checked as figures, at the rectangles they are drawn in (root ADR 0527)
-                  V.pvImages = map (\f -> figureView (wholeRect (pgVertical geom) (dfFigure f) (dfPlaced f)) (dfClipped f) (dfFigure f)) (pdImages pd) <> map frameImageView (pdFrameImages pd),
+                  V.pvImages = map (\f -> figureView paintsOf (wholeRect (pgVertical geom) (dfFigure f) (dfPlaced f)) (dfClipped f) (dfFigure f)) (pdImages pd) <> map (frameImageView paintsOf) (pdFrameImages pd),
                   V.pvLines = [V.LineView r (lrKind rec) (lrSpan rec) (lrOverfull rec) | (rec, _) <- pdLines pd, Just r <- [lrRect rec]],
                   -- the lines drawn again on the other page of a spread are measured by G09012 alone (root ADR 0492)
-                  -- of a picture, only the characters without a glyph (docs/adr/0081): the sizes of its text are those of its drawing
-                  V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us] <> [glyphView (guSpan u) u | u <- pdFigureUses pd, guGlyph u == 0],
+                  -- of a picture of TikZ, only the characters without a glyph (docs/adr/0081): the sizes of its text are those of its drawing; of a drawing of Emet, all of its labels (root ADR 0808)
+                  V.pvGlyphs = [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us] <> [glyphView (guSpan u) u | u <- pdFigureUses pd, guGlyph u == 0 || guSizeSource u == SourceFigure],
                   V.pvRules = [V.RuleView k t r g | (k, r, t, g) <- pdRules pd],
                   V.pvBlank = pdBlank pd,
                   V.pvGutterLeft = (== SideLeft) <$> LS.gutterSideFor layoutMode (pdNumber pd),
@@ -1352,13 +1374,13 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
         | otherwise =
             mapMaybe
               printImageNotice
-              ( [ figureView (dfPlaced f) (dfPlaced f) pf
+              ( [ figureView (const []) (dfPlaced f) (dfPlaced f) pf
                 | pd <- drawn,
                   f <- pdImages pd,
                   let pf = dfFigure f,
                   maybe True ((== 0) . pgfHalf) (pfPageFigure pf)
                 ]
-                  <> [frameImageView f | pd <- drawn, f <- pdFrameImages pd]
+                  <> [frameImageView (const []) f | pd <- drawn, f <- pdFrameImages pd]
               )
       -- the leaves drawn that the structure tree has not, after every page is drawn (G07107, docs/adr ADR 0216)
       orphans =
@@ -1367,6 +1389,10 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
           (Map.fromList [(i, uSpan u) | (i, u) <- plUnits layout])
           (P.orphanLeaves structure [l | p <- pdfPages, l <- P.contentLeaves (P.pageContent p)])
       outlineProblems = Set.fromList [guOutlineStatus u | pd <- drawn, u <- pdUses pd]
+      -- the labels of the drawings, once for each figure (root ADR 0808): a glyph without an outline, and what is out of its drawing
+      drawnLabels = [(sp, size, parts) | (sp, fig) <- figureBlocks (piBook inp), Just source <- [figureFileSource (figSource fig)], Just (size, parts) <- [Map.lookup source labelled]]
+      labelErrors = [diagnostic "G08127" Error sp why | (sp, _, parts) <- drawnLabels, why <- unoutlined fonts parts]
+      labelWarnings = [diagnostic "G08159" Warning sp ("図版のラベルが図版の外に出ています: 「" <> label <> "」（" <> by <> "）") | (sp, size, parts) <- drawnLabels, (label, by) <- labelOverflows size parts]
       outlineErrors = [diagnostic "G08127" Error sp "グリフの輪郭を読み取れません" | FailedOutline sp <- Set.toAscList outlineProblems]
       outlineWarnings =
         nub
@@ -1388,7 +1414,7 @@ writeDocumentViewWith galley printed version outputVersion variant inp0 geom fon
         ]
       glyphKind ColorGlyph = "カラーグリフ"
       glyphKind BitmapGlyph = "ビットマップグリフ"
-   in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> colourErrors <> groundErrors <> galleyStops, overfull, outlineWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices <> textPresentationNotices, colourImages, finish, firstUses, drawn)
+   in (used, roles, hideErrors <> titleStops <> privateUse <> orphans <> destErrors <> outlineErrors <> labelErrors <> colourErrors <> groundErrors <> galleyStops, overfull, outlineWarnings <> labelWarnings <> colourWarnings <> bitmapWarnings <> featureWarnings inp fonts (zip [1 ..] (map pdUses drawn)) <> imageNotices <> textPresentationNotices, colourImages, finish, firstUses, drawn)
 
 {- | What one PDF of a layout is (root ADR 0431): the PDF for print, or the
 PDF for the screen with the PDF/UA of [targets.pdf-screen] and the figures
@@ -3014,22 +3040,23 @@ drawColumn env p =
               q (Sp v) = fromInteger v :: Rational
               (iw, ih) = pageFigureSize (pfContent pf)
               (imageR, clipR) = pageFigureRects (q pw, q ph) (q bleed) (pgfExtent pgf) (pgfSpread pgf) isLeft (iw, ih)
-              image = case pfContent pf of
-                P.RasterFigure _ -> P.Image (P.ImageRef (if pgfHalf pgf == 0 then fid else fid - 1)) (r imageR)
-                _ -> P.Form (Map.findWithDefault (P.FormRef 0) (pfSource pf, pfPage pf) (deFormRefs env)) (r imageR)
+              (image, imageUses) = case (pfContent pf, labelledMarks env (pfSource pf) (pfSpan pf)) of
+                (P.RasterFigure _, _) -> ([P.Image (P.ImageRef (if pgfHalf pgf == 0 then fid else fid - 1)) (r imageR)], [])
+                (_, Just draw) -> draw (r imageR)
+                _ -> ([P.Form (Map.findWithDefault (P.FormRef 0) (pfSource pf, pfPage pf) (deFormRefs env)) (r imageR)], [])
               leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
-              marks = [P.Clipped (r clipR) [image]]
+              marks = [P.Clipped (r clipR) image]
               mark = if pgfHalf pgf == 0 then P.Tagged leaf marks else P.Artifact P.Pagination marks
               captions = [entry env "キャプションの行" (pfSpan pf) pageTa (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (ptIndent pl') [] [] Nothing 0) | pl' <- pfCaption pf]
            in -- the caption over the image: drawn after it (root ADR 0509)
-              (mark : concat [cs | (_, (cs, _)) <- captions], DrawnFigure (r clipR) (r imageR) pf, [(rec, ([], uses)) | (rec, (_, uses)) <- captions])
+              (mark : concat [cs | (_, (cs, _)) <- captions], DrawnFigure (r clipR) (r imageR) pf, [(rec, ([], uses)) | (rec, (_, uses)) <- captions], if pgfHalf pgf == 0 then inLeaf (Just leaf) imageUses else [])
         | (_, SPageFigure fid) <- poSlots p,
           Just pf <- [Map.lookup fid (plFigures layout)],
           Just pgf <- [pfPageFigure pf]
         ]
       figResults = [figureMarkWithUses env fid r pf | (fid, r, pf) <- figures]
       figMarks = map fst figResults
-      figUses = concatMap snd figResults <> concat [u | (_, _, _, u) <- turnedOut]
+      figUses = concatMap snd figResults <> concat [u | (_, _, _, u) <- turnedOut] <> concat [u | (_, _, _, u) <- pageOut]
       -- one note's lines are in one line of the flow (golem-driver ADR 0018)
       noteLines = concat [[(nid, l) | l <- take cnt (drop from (Map.findWithDefault [] nid (deNoteBodies env)))] | (nid, from, cnt) <- poFootnotes p]
       -- the foot of the column, of its lines with @page-lines (docs/adr ADR 0030)
@@ -3087,8 +3114,8 @@ drawColumn env p =
                let (r, t) = noteRule env ta rule (poLines p - fromIntegral (length noteLines) * pgLinePitch geom)
                    sw = ruleSwatch env rule
              ]
-   in ( lineParts <> noteParts <> concat [cs | (_, _, cs, _) <- turnedOut] <> concat [cs | (_, _, cs) <- pageOut],
-        (figMarks <> [m | (m, _, _, _) <- turnedOut] <> concat [ms | (ms, _, _) <- pageOut], [DrawnFigure r r pf | (_, r, pf) <- figures] <> [i | (_, i, _, _) <- turnedOut] <> [i | (_, i, _) <- pageOut], figUses),
+   in ( lineParts <> noteParts <> concat [cs | (_, _, cs, _) <- turnedOut] <> concat [cs | (_, _, cs, _) <- pageOut],
+        (figMarks <> [m | (m, _, _, _) <- turnedOut] <> concat [ms | (ms, _, _, _) <- pageOut], [DrawnFigure r r pf | (_, r, pf) <- figures] <> [i | (_, i, _, _) <- turnedOut] <> [i | (_, i, _, _) <- pageOut], figUses),
         -- rules and the backgrounds of code are artifacts of layout (docs/adr ADR 0183)
         ([P.Artifact P.Layout (concat [ms | (_, _, _, ms, _) <- rules]) | not (null rules)], [(k, r, t) | (k, r, t, _, _) <- rules]),
         ([P.Artifact P.Layout (map snd backgrounds) | not (null backgrounds)], map fst backgrounds <> [sw | (_, _, _, _, Just sw) <- rules])
@@ -3225,10 +3252,13 @@ drawPage env clip ps named bodyFrame = case ps of
         {- the image of each frame that holds one, clipped to the outline of the
         frame, as an artifact of the pages, before the borders (root ADR 0527) -}
         frameImagesOn = [(i, f) | not coveredPage, f <- Map.findWithDefault [] n (plFrames layout), Just i <- [pfrImage f]]
-        frameImageMarksOf f = [P.Artifact P.Pagination [P.ClippedPath (fiClip i) [mark]] | Just i <- [pfrImage f], Just mark <- [frameImageMark i]]
-        frameImageMark i = case fiContent i of
-          P.RasterFigure _ -> (`P.Image` fiRect i) <$> Map.lookup (fiKey i) (deFrameImageRefs env)
-          _ -> (`P.Form` fiRect i) <$> Map.lookup (fiKey i) (deFormRefs env)
+        frameImageMarksOf f = [P.Artifact P.Pagination [P.ClippedPath (fiClip i) marks] | Just i <- [pfrImage f], Just marks <- [fst <$> frameImageMark f i]]
+        frameImageMark f i = case (fiContent i, labelledMarks env (fst (fiKey i)) (pfrSpan f)) of
+          (P.RasterFigure _, _) -> (\image -> ([P.Image image (fiRect i)], [])) <$> Map.lookup (fiKey i) (deFrameImageRefs env)
+          (_, Just draw) -> Just (draw (fiRect i))
+          _ -> (\form -> ([P.Form form (fiRect i)], [])) <$> Map.lookup (fiKey i) (deFormRefs env)
+        -- the labels of the drawings in the frames (root ADR 0808)
+        frameUses = concat [uses | (i, f) <- frameImagesOn, Just (_, uses) <- [frameImageMark f i]]
         -- the (deHidden env) folio, after everything else of the page (golem-driver ADR 0021)
         hiddenParts = hiddenMarks env n
         -- sidenotes in the sidenote column of the page (golem-driver ADR 0006)
@@ -3245,7 +3275,7 @@ drawPage env clip ps named bodyFrame = case ps of
         allParts = columnParts <> sidenoteParts <> masterParts <> frameParts
         afterFrames = columnParts <> sidenoteParts <> masterParts
         images = concat [snd3 f | (_, f, _, _) <- columns]
-        figUsesAll = concat [thd3 f | (_, f, _, _) <- columns]
+        figUsesAll = concat [thd3 f | (_, f, _, _) <- columns] <> frameUses
         fst3 (a, _, _) = a
         snd3 (_, b, _) = b
         thd3 (_, _, c) = c
@@ -3675,7 +3705,43 @@ figureMarkWithUses env fid r pf
               let (fMarks, fRawUses) = tikzFigureMarks (deFonts env) (piStyle (deInput env)) (deScreen env) (pgFontSize (deGeom env)) (wholeRect (pgVertical (deGeom env)) pf r) tf
                   cMarks = [P.Clipped r fMarks]
                in if fprIndex fp == 0 then (P.Tagged leaf cMarks, toUses fMarks fRawUses) else (P.Artifact P.Pagination cMarks, [])
+  | Just draw <- labelledMarks env (pfSource pf) (pfSpan pf) =
+      let leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
+       in case pfPart pf of
+            Nothing -> let (marks, uses) = draw r in (P.Tagged leaf marks, inLeaf (Just leaf) uses)
+            Just fp ->
+              let (marks, uses) = draw (wholeRect (pgVertical (deGeom env)) pf r)
+               in if fprIndex fp == 0 then (P.Tagged leaf [P.Clipped r marks], inLeaf (Just leaf) uses) else (P.Artifact P.Pagination [P.Clipped r marks], [])
   | otherwise = (figureMark env fid r pf, [])
+
+{- | The marks and the glyphs of a drawing with labels on a rectangle (root
+ADR 0808): its forms and the type of its labels, in the order of its
+items. Nothing for a figure without labels.
+-}
+labelledMarks :: DrawEnv -> Text -> SrcSpan -> Maybe (Rect -> ([P.Mark], [GlyphUse]))
+labelledMarks env source sp = do
+  (size, parts) <- Map.lookup source (deDrawings env)
+  pure $ \r ->
+    let one = \case
+          Left formRef -> ([P.Form formRef r], [])
+          Right (m, label) ->
+            let (marks, glyphs) = labelMarks fonts (`ref` False) readBack size r m label
+                look = plainLook (sbRole label) (sizeSp label)
+                color = listToMaybe [n | n <- Map.keys (stSwatches style), pdfSwatch style n == Just (paintSwatch (sbPaint label))]
+                runs = [(ref (lgFace g) False, lgGlyph g, lgText g, lgCluster g, RegularGlyph, lgBox g) | g <- glyphs]
+                (_, uses) = usesOf (SourceFigure, V.PartBase, sp, Nothing) look (marks, runs)
+                -- a label is hidden with its figure, and its type covers what is under it, wherever the label is
+                covered = foldr (unionRect . lgBox) r glyphs
+                keys = [(f, g, t) | (f, g, t, _, _, _) <- runs]
+             in ( if deConcealment env then [P.ConcealableGlyphs (Just covered) keys marks] else marks,
+                  [u {guSize = lgSize g, guColor = if lgGlyph g == 0 then Nothing else color} | (g, u) <- zip glyphs uses]
+                )
+     in foldMap one parts
+  where
+    fonts = deFonts env
+    style = piStyle (deInput env)
+    sizeSp label = Sp (round (sbSize label * 65536))
+    readBack glyphs = T.concat [Map.findWithDefault "" (pgGlyph g) (Map.findWithDefault Map.empty (ref (pgFace g) False) (deTextEntries env)) | g <- glyphs]
 
 figureMark :: DrawEnv -> Int -> Rect -> PlacedFigure -> P.Content
 figureMark _ _ r pf | T.null (pfSource pf) = P.Tagged (P.LeafId (figureSite (pfUnit pf) <> [0])) [hideRule r]

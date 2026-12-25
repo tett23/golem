@@ -73,6 +73,8 @@ data SizeSource
     SourceGrid
   | -- | @[hidden-folio]@ @size@
     SourceHiddenFolio
+  | -- | a label of a drawing of Emet, which has its size (root ADR 0808)
+    SourceFigure
   deriving stock (Eq, Ord, Show, Generic)
   deriving anyclass (NFData)
 
@@ -112,6 +114,7 @@ sizeSourcePath = \case
   SourceNoteMark -> "notes.mark-size"
   SourceGrid -> "page.grid.font-size"
   SourceHiddenFolio -> "hidden-folio.size"
+  SourceFigure -> "figure"
 
 -- | A size source as messages name it: @段落スタイル a の size@.
 sizeSourceText :: SizeSource -> Text
@@ -122,6 +125,7 @@ sizeSourceText = \case
   SourceNoteMark -> "[notes] の mark-size"
   SourceGrid -> "[page.grid] の font-size"
   SourceHiddenFolio -> "[hidden-folio] の size"
+  SourceFigure -> "図版の字"
 
 {- | The rules before and after the paragraphs of a style, resolved
 through based-on (golem-driver ADR 0027).

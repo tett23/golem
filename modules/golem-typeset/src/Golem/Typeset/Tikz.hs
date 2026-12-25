@@ -35,15 +35,15 @@ import Golem.LayoutSpec (PageGeometry (..), pageGeometry)
 import Golem.Length (Sp (..), Unit (Pt), fromSp, zwToSp)
 import Golem.Length.Decimal (showRationalDigits)
 import Golem.Math.Layout qualified as ML
-import Golem.Math.Syntax (Macro, MathDiag (..), mathDiagnostic, mathExprToNodes, nodesToMathExpr, parseMathWithDiags, parseStyleMacros)
+import Golem.Math.Syntax (Macro, MathDiag (..), mathDiagnostic, nodesToMathExpr, parseMathWithDiags, parseStyleMacros)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Project.Style.Types (Style (..), Swatch (..))
 import Golem.Syntax (Diagnostic, FileId (..), Severity (Error), SrcSpan (..), diagnostic, mkSpan)
 import Golem.Tikz
 import Golem.Tikz.IR
-import Golem.Typeset.Fonts (FontProvider, LoadedFonts (..), PdfInput (..), Shaped (..), Shaping (..), bodyRole, loadPdfFonts)
-import Golem.Typeset.Math (mathFontOf)
+import Golem.Typeset.Fonts (FontProvider, LoadedFonts (..), PdfInput (..), Shaped (..), bodyRole, loadPdfFonts)
+import Golem.Typeset.Label (LabelPiece (..), Placed (..), PlacedPart (..), SetPiece (..), placeParts, setPiece)
 
 tikzPrefix :: Text
 tikzPrefix = "golem-tikz:"
@@ -77,23 +77,23 @@ measureNode fonts style size runs =
    in NodeBox w h d
   where
     pt = realToFrac (fromSp Pt size) :: Double
-    macros = fst (parseStyleMacros (stMathMacros style))
-    shaping = Shaping (bodyRole style) False [] False
     measurePart = \case
       Literal "" -> (0, 0, 0)
-      Literal s ->
-        let gs = lfShape fonts shaping s
-            w = sum (map (realToFrac . shAdvance) gs) * pt
-         in (w, 0.75 * pt, 0.25 * pt)
-      Formula tex -> case mathFontOf fonts (bodyRole style) of
-        Nothing ->
-          let gs = lfShape fonts shaping tex
-              w = sum (map (realToFrac . shAdvance) gs) * pt
-           in (w, 0.75 * pt, 0.25 * pt)
-        Just mf ->
-          let (nodes, _) = parseMathWithDiags macros tex
-              box = ML.layoutInline mf (mathExprToNodes (nodesToMathExpr nodes))
-           in (realToFrac (ML.bW box) * pt, realToFrac (ML.bH box) * pt, realToFrac (ML.bD box) * pt)
+      part -> case labelPiece fonts style part of
+        SetText gs -> (sum (map (realToFrac . shAdvance) gs) * pt, 0.75 * pt, 0.25 * pt)
+        SetMath _ box -> (realToFrac (ML.bW box) * pt, realToFrac (ML.bH box) * pt, realToFrac (ML.bD box) * pt)
+
+{- | A part of the label of a node in the role of the body, a formula with
+the macros of style.toml; without a font for math it is its source.
+-}
+labelPiece :: LoadedFonts -> Style -> LabelPart -> SetPiece
+labelPiece fonts style = \case
+  Literal t -> text t
+  Formula tex ->
+    let (nodes, _) = parseMathWithDiags (fst (parseStyleMacros (stMathMacros style))) tex
+     in fromMaybe (text tex) (setPiece fonts (bodyRole style) (MathPiece (nodesToMathExpr nodes)))
+  where
+    text = fromMaybe (SetText []) . setPiece fonts (bodyRole style) . TextPiece
 
 {- | The glyphs of a formula with their characters: a glyph of the font of
 the formula has a space, and the glyph 0 of a character of \text that the
@@ -319,8 +319,6 @@ tikzFigureMarks fonts style isScreen size (Rect rx ry rw rh) tf
           ptPt (x, y) = (ptX x, ptY y)
           scaleLen v = Sp (max 0 (round (toRational v * sx)))
           ref ix = P.FontRef (2 * ix)
-          macros = fst (parseStyleMacros (stMathMacros style))
-          shaping = Shaping (bodyRole style) False [] False
           toPdfColor (CmykColor c m y k)
             | isScreen =
                 let (r8, g8, b8) = Color.cmykPercentToRgb8 (div100 c, div100 m, div100 y, div100 k)
@@ -370,56 +368,30 @@ tikzFigureMarks fonts style isScreen size (Rect rx ry rw rh) tf
               let (lx, ly) = tlAt tl
                   ox = ptX lx
                   oy = ptY ly
-                  stepLabel (curX, accM, accU) (LabelRun scale part) =
-                    let (nextX, marks, uses) = partMarks curX (Sp (round (toRational (unSp size) * (sy / 65536) * toRational scale))) part
-                     in (nextX, accM <> marks, accU <> uses)
-                  partMarks curX scaledPt = \case
-                    Literal txt ->
-                      let gs = lfShape fonts shaping txt
-                          placed = scanl (\x g -> x + zwToSp scaledPt (shAdvance g)) curX gs
-                          nextX = foldl (\_ x -> x) curX placed
-                          marks =
-                            [ P.GlyphRun
-                                (ref (shFace g))
-                                scaledPt
-                                [(lfCode fonts (shFace g) (shGlyph g), x + zwToSp scaledPt (fst (shOffset g)), oy + zwToSp scaledPt (snd (shOffset g)))]
-                            | (g, x) <- zip gs placed
-                            ]
-                          uses =
-                            [ (ref (shFace g), shGlyph g, shText g, Rect x oy scaledPt scaledPt)
-                            | (g, x) <- zip gs placed
-                            ]
-                       in (nextX, marks, uses)
-                    Formula tex -> case mathFontOf fonts (bodyRole style) of
-                      Nothing -> partMarks curX scaledPt (Literal tex)
-                      Just mf ->
-                        let (nodes, _) = parseMathWithDiags macros tex
-                            box = ML.layoutInline mf (mathExprToNodes (nodesToMathExpr nodes))
-                            at = zwToSp scaledPt
-                            mMarks =
-                              mapMaybe
-                                ( \case
-                                    ML.IGlyph x y s face g -> Just (P.GlyphRun (ref face) (at s) [(lfCode fonts face g, curX + at x, oy + at y)])
-                                    ML.IRule x y w h -> Just (P.Rule (Rect (curX + at x) (oy + at y) (at w) (at h)))
-                                    ML.INotdef x y s face _ -> Just (P.GlyphRun (ref face) (at s) [(lfCode fonts face 0, curX + at x, oy + at y)])
-                                    ML.IMissing _ -> Nothing
-                                )
-                                (ML.bItems box)
-                            mUses =
-                              [ (ref face, g, t, Rect (curX + at x) (oy + at y) (at s) (at s))
-                              | (x, y, s, face, g, t) <- mathGlyphs box
-                              ]
-                                <> [(ref (ML.mfFace mf), 0, T.singleton c, Rect curX oy scaledPt scaledPt) | c <- ML.missingChars box]
-                         in (curX + at (ML.bW box), mMarks, mUses)
-                  (_, lMarks, lUses) = foldl stepLabel (ox, [], []) (tlContent tl)
+                  scaled scale = Sp (round (toRational (unSp size) * (sy / 65536) * toRational scale))
+                  parts = [(scaled scale, zwToSp (scaled scale), labelPiece fonts style part) | LabelRun scale part <- tlContent tl]
+                  (lMarks, lUses) = unzip [(partMarks part, partUses part) | part <- zip parts (placeParts ox [(at, piece) | (_, at, piece) <- parts])]
+                  placeOf at start (gx, gy) = (start + at gx, oy + at gy)
+                  partMarks ((_, at, _), placed) =
+                    [ case item of
+                        PlacedGlyph start (gx, gy) (dx, dy) s face g _ _ ->
+                          let (x, y) = placeOf at start (gx, gy) in P.GlyphRun (ref face) (at s) [(lfCode fonts face g, x + at dx, y + at dy)]
+                        PlacedRule start x y w h -> let (left, bottom) = placeOf at start (x, y) in P.Rule (Rect left bottom (at w) (at h))
+                    | item <- ppItems placed
+                    ]
+                  partUses ((scaledPt, at, _), placed) =
+                    [ let (x, y) = placeOf at start g in (ref face, gid, t, Rect x y (at s) (at s))
+                    | PlacedGlyph start g _ s face gid t _ <- ppItems placed
+                    ]
+                      <> [(ref face, 0, T.singleton c, Rect (ppStart placed) oy scaledPt scaledPt) | (face, c) <- ppMissing placed]
                   inked =
                     [P.SetOpacity (toRational (tlOpacity tl)) | tlOpacity tl < 1]
                       <> [toPdfColor (tlColor tl)]
-                      <> map (turnedMark (tlMatrix tl) (ox, oy)) lMarks
+                      <> map (turnedMark (tlMatrix tl) (ox, oy)) (concat lMarks)
                   marks' = case tlClip tl of
                     [] -> inked
                     cs -> [P.ClippedPath (toPdfPath cs) inked]
-               in ([P.Saved marks'], [(f, g, t, turnedBounds (tlMatrix tl) (ox, oy) at) | (f, g, t, at) <- lUses])
+               in ([P.Saved marks'], [(f, g, t, turnedBounds (tlMatrix tl) (ox, oy) at) | (f, g, t, at) <- concat lUses])
           rendered = map renderItem (tfItems tf)
        in (concatMap fst rendered, concatMap snd rendered)
 
@@ -481,8 +453,6 @@ tikzFigureSvg fonts style size turned alt tf = do
   pure (TE.encodeUtf8 svg)
   where
     pt = realToFrac (fromSp Pt size) :: Double
-    macros = fst (parseStyleMacros (stMathMacros style))
-    shaping = Shaping (bodyRole style) False [] False
     zipWithM' = zipWithM
     fmtD d = showRationalDigits 6 (toRational d)
     rgbAttr (CmykColor c m y k) =
@@ -531,37 +501,21 @@ tikzFigureSvg fonts style size turned alt tf = do
             | tlMatrix tl == (1, 0, 0, 1) = (x, y)
             | otherwise = (x0 + a * (x - x0) + c * (y0 - y), y0 - (b * (x - x0) + d * (y0 - y)))
        in (y0, turn, " fill=\"" <> rgbAttr (tlColor tl) <> "\"" <> (if tlOpacity tl < 1 then " fill-opacity=\"" <> fmtD (tlOpacity tl) <> "\"" else ""))
-    runPaths _ _ [] = Right ""
-    runPaths ink@(ly, _, _) curX (LabelRun scale part : rest) = case part of
-      Literal txt -> do
-        let gs = lfShape fonts shaping txt
-            starts = scanl (+) curX (map (\g -> realToFrac (shAdvance g) * emPt) gs)
-        paths <- mapM (\(g, x) -> glyphPath ink x ly emPt (shOffset g) (shFace g) (shGlyph g) (shText g)) (zip gs starts)
-        more <- runPaths ink (foldl (\_ x -> x) curX starts) rest
-        pure (T.concat paths <> more)
-      Formula tex -> case mathFontOf fonts (bodyRole style) of
-        Nothing -> runPaths ink curX (LabelRun scale (Literal tex) : rest)
-        Just mf -> do
-          let (nodes, _) = parseMathWithDiags macros tex
-              box = ML.layoutInline mf (mathExprToNodes (nodesToMathExpr nodes))
-          paths <- mapM (boxItemPath ink curX ly emPt) (ML.bItems box)
-          more <- runPaths ink (curX + realToFrac (ML.bW box) * emPt) rest
-          pure (T.concat paths <> more)
+    runPaths ink@(ly, _, _) startX runs =
+      T.concat . concat <$> zipWithM (partPaths ink ly) parts (placeParts startX [(\r -> realToFrac r * emPt, piece) | (emPt, piece) <- parts])
       where
-        emPt = scale * pt
-    boxItemPath ink@(_, turn, fill) ox oy emPt = \case
-      ML.IGlyph x y s face g ->
-        glyphPath ink (ox + realToFrac x * emPt) (oy - realToFrac y * emPt) (realToFrac s * emPt) (0 :: Double, 0 :: Double) face g ""
-      ML.IRule x y w h ->
-        let (left, top, width, height) = (ox + realToFrac x * emPt, oy - realToFrac (y + h) * emPt, realToFrac w * emPt, realToFrac h * emPt)
+        parts = [(scale * pt, labelPiece fonts style part) | LabelRun scale part <- runs]
+    partPaths ink ly (emPt, _) placed = mapM (itemPath ink ly emPt) (ppItems placed)
+    itemPath ink@(_, turn, fill) oy emPt = \case
+      PlacedGlyph start (x, y) offset s face g t _ ->
+        glyphPath ink (start + realToFrac x * emPt) (oy - realToFrac y * emPt) (realToFrac s * emPt) offset face g t
+      PlacedRule start x y w h ->
+        let (left, top, width, height) = (start + realToFrac x * emPt, oy - realToFrac (y + h) * emPt, realToFrac w * emPt, realToFrac h * emPt)
             corners = [(left, top), (left + width, top), (left + width, top + height), (left, top + height)]
          in Right $
               if map turn corners == corners
                 then "<rect x=\"" <> fmtD left <> "\" y=\"" <> fmtD top <> "\" width=\"" <> fmtD width <> "\" height=\"" <> fmtD height <> "\"" <> fill <> "/>"
                 else "<path d=\"M " <> T.intercalate " L " [fmtD px <> " " <> fmtD py | (px, py) <- map turn corners] <> " Z\"" <> fill <> "/>"
-      ML.INotdef x y s face t ->
-        glyphPath ink (ox + realToFrac x * emPt) (oy - realToFrac y * emPt) (realToFrac s * emPt) (0 :: Double, 0 :: Double) face 0 t
-      ML.IMissing _ -> Right ""
     glyphPath (_, turn, fill) x baseline scalePt (ox, oy) face gid txt =
       case lfGlyphOutline fonts face gid of
         OutlinePath segs ->

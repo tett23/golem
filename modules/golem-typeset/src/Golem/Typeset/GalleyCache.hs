@@ -508,6 +508,7 @@ putSizeSource = \case
   SourceNoteMark -> putWord8 3
   SourceGrid -> putWord8 4
   SourceHiddenFolio -> putWord8 5
+  SourceFigure -> putWord8 6
 
 getSizeSource :: Get SizeSource
 getSizeSource =
@@ -518,6 +519,7 @@ getSizeSource =
     3 -> pure SourceNoteMark
     4 -> pure SourceGrid
     5 -> pure SourceHiddenFolio
+    6 -> pure SourceFigure
     _ -> fail "invalid SizeSource"
 
 putLook :: Look -> Put
