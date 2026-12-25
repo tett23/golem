@@ -1,6 +1,6 @@
 # ADR 0806: 数式の中で化学式を `\ce{…}` で書く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -171,13 +171,13 @@ k = A \, e^{-E_\text{a}/RT} \tag{13.1} \label{eq-arrhenius}
 水素の原子が一つあると、次のことが起こる。
 
 @style reaction
-H + O₂ → OH + O
+[math: \ce{H + O2 -> OH + O}]
 
 @style reaction
-O + H₂ → OH + H
+[math: \ce{O + H2 -> OH + H}]
 
 @style reaction
-OH + H₂ → H₂O + H
+[math: \ce{OH + H2 -> H2O + H}]
 
 一行めで、運び手が一つから二つになる。
 全部を進めて数えると、水素の原子一つが使われ、三つが返ってくる。

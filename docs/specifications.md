@@ -1057,7 +1057,25 @@ golem-lsp のライブラリは、golem-pdf を除くこれらに届かず、gol
 
 golem-emet は関数を書く言語 Emet（`.emet`）の読み込み、型の検査、評価、整形を持ち、数の演算を golem-eval と共有する（[docs/adr/0160](adr/0160-emet-function-language-core.md)、仕様は [golem-emet の仕様書](golem-emet/specifications.md)）。
 また、golem-emet は `tett23/emet` の静的ライブラリを `Golem.Emet.Embed` として包み、`golem` パッケージの prelude（`golem::types`、`golem::inline`、`golem::block`、`golem::layout`、`golem::pdf`、`golem::file`、`golem::setting`、`golem::prelude`）と `allowed_effects` の制限（`GolemSetting` などのホストエフェクトのみを許可）、ならびに `@inline`、`@block`、`@filter`、戻り値型による公開種別判定（`resolveExportKind`）、および名前付き引数と `@default` 既定値解決（`callEntryNamed`）を提供する（[root ADR 0659](adr/0659-embed-tett23-emet.md)、[root ADR 0730](adr/0730-update-emet-pin-and-embed-export-conventions.md)）。
-さらに、`golem migrate` は `.emet` ファイルも対象とし、規則 `emet-tett23-0731` により `pub inline`、`pub block`、`pub filter` の注釈化、既定値の `@defaults` 化、および `Golem.*` import の `golem::*` 化を行い、自動変換できない構文は `G03403` で拒否する（[root ADR 0731](adr/0731-migrate-emet-files-and-deprecate-legacy-diagnostics.md)）。
+さらに、`golem migrate` は `.emet` ファイルも対象とし、規則 `emet-tett23-0731` により、旧記法の `.emet` を同梱の Emet（`tett23/emet`）の記法に書き換える（[root ADR 0731](adr/0731-migrate-emet-files-and-deprecate-legacy-diagnostics.md)、[root ADR 0802](adr/0802-keep-migrated-emet-loadable.md)）。
+文字列、文字リテラル、コメントの中は、書き換えも検査もしない。
+書き換えるのは次のとおりである。
+
+- `pub inline`、`pub block`、`pub filter` を、`@inline`、`@block`、`@filter` の行と `pub` の行にする。引数の既定値は `@defaults(…)` に移す。
+- `Golem.Inline`、`Golem.Block`、`Golem.Layout`、`Golem.Pdf`、`Golem.File`、`Golem.Setting` の `import Golem.X` のうち、最初の行を `import golem_host` にし、残りの行を消す。既に `import golem_host` があれば、すべて消す。行末のコメントは残す。
+- `import Golem.X` のあるファイルの、旧ライブラリの公開の型と構築子の修飾名を、今の名前にする。`Inline.Text` は `Text` に、`Layout.Item` は `DrawingItem` に、`Inline.Span` は `InlineSpan` に、`Block.PathFill` は `Fill` に、`Setting.Kanji` は `SettingKanji` に、`Pdf.Fill` は `PdfFill` になる。
+- `import Golem.X` のあるファイルの `Setting.writingMode` と `Setting.verticalNumbers` を、`(setting::writingMode ())` と `(setting::verticalNumbers ())` にする。ほかの小文字で始まる修飾名は変えない。
+
+三項演算子 `? :` は、同梱の Emet でも同じ記法なので変えない。
+次の構文は書き換えず、位置と直し方を示した `G03403` で拒否し、どのファイルも変えない。
+
+- `Varargs`、`pub fn`、`pub book`。
+- `import Golem.X` のあるファイルの、大文字で始まる修飾名のうち、旧ライブラリの公開の型でも構築子でもないもの。
+- 書き換えた後の名前と同じ名前の型か構築子の宣言。
+- `import Golem.X` のあるファイルの `import golem::x`。
+- `as` や括弧の付いた `import Golem.…` と、上の六つのほかのモジュールの `import Golem.…`。
+
+型の違い（`Nat` と `Int`、`IndexMark` の引数など）は直さず、次の `golem build` が Emet の誤りとして示す。
 旧 `Golem.Emet` 固有 diagnostic コード（`E01105`、`E02103`、`E05104`、`E05109`）は `tett23/emet` の `emet/E0xxxx` 体系へ対応づけて通常組版の切り替え後に新規送出を停止し、Haskell 実装撤去時に番号を再利用禁止のまま廃止する（境界コード `G03003`、`G03401`〜`G03403`、`E06130`〜`E06134` は Golem 境界として存続する）。
 さらに、`extensions/recipes.toml` と `extensions/recipes/` にある実用レシピの目録を `Golem.Emet.Recipes` で読み込み、ID の重複、依存の循環、領域外のパス、SHA-256 の不一致を検査した上で重複なく複製する（[root ADR 0669](adr/0669-emet-recipes.md)）。
 golem-emet は golem-doc にも依存し、意味論 IR を `.emet` のデータ型に写す（[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)）。
@@ -14610,6 +14628,39 @@ AST では、`$` の数式は `[math: …]` と同じ `MathInline`、`$$` の数
 `golem fmt` は、`$` と `$$` で書いた数式の字を変えず、`[math: …]` や `@math` に書き換えない。
 言語サーバーは、囲まれた原文を `[math: …]` の原文と同じ種類の字句として色分けし、式の中では補完を出さない。
 
+##### `\ce` の化学式
+
+数式の中の `\ce{…}` は、化学式か反応式である（[root ADR 0806](adr/0806-write-chemical-formulas-with-ce-in-math.md)）。
+書き方と受け付けない記法は、[原稿の記法](markup.md) の「化学式」の節に書いた。
+マクロを展開した後に読むので、書き手が `\ce` を定義していれば、そのマクロになる。
+`\text{…}` の中では、`$…$` で囲んだ所だけで読む。
+
+中身は、波括弧と角括弧の外の空白で語に分け、左から読む。
+空白の数は結果を変えない。
+
+- 演算子の `+`、`-`、`=` は、一字の語であり、化学式と化学式のあいだに置く。矢印の角括弧の中では、先頭にも置ける。
+- 矢印の `->`、`<-`、`<->`、`<=>` は、一つの語である。`<=>` のほかは、空白を挟まずに `[上]` か `[上][下]` を続けられる。中身の空の角括弧はエラーにする。
+- ほかの語は化学式であり、先頭の数を係数とする。係数の後の空白は、あっても無くてもよい。
+- 化学式が、演算子も矢印も挟まずに続くとエラーにする。
+- 係数だけの語の後に、化学式が無ければエラーにする。
+
+展開した木は、`\ce` を使わない数式と同じ節点だけで作る。
+
+- 英字は、大文字から次の大文字の前までを、立体の一つの原子にする。
+- 係数の後に 3/18 em を空ける。
+- 一つの字に下付きと上付きが付くときは、上付きを下付きの後ろに置く。前に付く質量数と原子番号は、縦に重ねる。
+- 電荷の符号と結合の線には、演算子の前後の空きを入れない。中黒は二項演算子とする。
+- 括弧は、中身の高さに合わせて伸ばさない。
+- 矢印は関係演算子とする。上か下に字のある矢印は、`\xrightarrow` などと同じ節点にする。
+
+読めない中身は [G02826](diagnostics/02.md#g02826) とする。
+一つの `\ce` に出す G02826 は一つであり、位置は最初に読めなかった字の並びである。
+中身が空なら、`\ce{…}` の全体を位置にする。
+マクロが作った `\ce` では、位置はマクロの呼び出しであり、関連情報にマクロの定義の位置を入れる。
+マクロの引数に書いた字が読めないときは、位置は引数のその字である。
+読めない `\ce` はエラーの原子に置き換え、数式の残りを読み続ける。
+引数の無い `\ce` は G02804、波括弧の閉じない `\ce` は G02805 とする。
+
 ##### `@math` の囲み
 
 `@math` は、次のコードブロックに付く属性である（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
@@ -14621,7 +14672,7 @@ AST では、`$` の数式は `[math: …]` と同じ `MathInline`、`$$` の数
 全ファイル共通の数式マクロは `style.toml` の `[math.macros]` に書き、原稿内の `\newcommand`、`\renewcommand`、`\DeclareMathOperator` は同一ファイルの後続の数式に適用する。
 マクロ定義は式の読み取りと展開が成功した後に同じファイルの後続の式から見えるようにし、失敗した式で書いた定義は破棄する。
 展開深さの上限は 64 とする。
-構文と評価のエラーには G02800〜G02818 と G02822〜G02824 を割り当て、G02800 は区切りを宣言したプロジェクトだけに出す。
+構文と評価のエラーには G02800〜G02818、G02822〜G02824、G02826 を割り当て、G02800 は区切りを宣言したプロジェクトだけに出す。
 ディスプレイ数式の行と整列列はマクロ展開前の原稿トークンから外側の `\\` と `&` で確定し、行の `span` は外側の環境と行区切りを除いた UTF-8 バイト範囲、行の `source` はそこから `\tag`、`\label`、`\notag`、`\nonumber`、`\qedhere` を除いた原文とする（[root ADR 0702](adr/0702-preserve-display-math-rows-and-columns.md)）。
 各列はマクロ展開して構文木にし、空の列も `MathSeq []` として順序を保つ。
 マクロが外側の行区切り、列区切り、採番命令、ディスプレイ環境の開始または終了を新たに作った場合は、その呼び出し位置を指す G02818 を出す。

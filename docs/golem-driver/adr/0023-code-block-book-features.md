@@ -1,6 +1,6 @@
 # ADR 0023: 技術書のためのコードブロックの機能
 
-Status: superseded [{"by":["docs/golem-driver/adr/0042-listing-caption-number-separator.md"],"part":"（リスト番号とキャプションのあいだの区切り）"},{"by":["docs/adr/0113-closed-range-literal.md"],"part":"`lines` と `highlight` の範囲の書き方（`N...M`）と、`highlight` の値の形の誤りと逆順の範囲を G02069 から外したの"}]
+Status: superseded [{"by":["docs/golem-driver/adr/0042-listing-caption-number-separator.md"],"part":"（リスト番号とキャプションのあいだの区切り）"},{"by":["docs/adr/0113-closed-range-literal.md"],"part":"`lines` と `highlight` の範囲の書き方（`N...M`）と、`highlight` の値の形の誤りと逆順の範囲を G02069 から外したの"},{"part":"キャプション（同じページに収めるコードの行の下限）","by":["docs/adr/0811-keep-two-code-rows-at-breaks.md"]},{"part":"続きの表示（文言と共に収めるコードの行の下限）","by":["docs/adr/0811-keep-two-code-rows-at-breaks.md"]}]
 
 ## 文脈
 
