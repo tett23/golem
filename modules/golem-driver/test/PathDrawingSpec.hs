@@ -169,6 +169,46 @@ codesIn e = [c | d <- evDiagnostics e, let DiagnosticCode c = diagCode d, c /= "
 figuresOf :: Evaluated -> FilePath -> [Figure]
 figuresOf e path = [f | (fid, sf) <- Map.toList (projectSources (evProject e)), sfPath sf == path, Just r <- [Map.lookup fid (evResults e)], Block _ _ _ (FigureBlock f) <- docBlocks (erDocument r)]
 
+{- | The .emet of Pdf.Program block commands of these operator lists, p1, p2
+and on, and the calls of them all.
+-}
+programsEmet :: [[Text]] -> (Text, Text)
+programsEmet programs =
+  ( "@import f.emet * as f\n\n" <> T.concat ["@f." <> name <> "\n\n" | (name, _) <- named],
+    T.unlines ("import golem::pdf::*" : ["@block\npub " <> name <> " :: Program\n" <> name <> " = Program 50 50 \"" <> name <> "\" [" <> T.intercalate ", " ops <> "]" | (name, ops) <- named])
+  )
+  where
+    named = [("p" <> T.pack (show i), ops) | (i, ops) <- zip [1 :: Int ..] programs]
+
+-- | A project of 'programsEmet' with the swatch mag and the gradient wash.
+withPrograms :: [[Text]] -> (FilePath -> IO a) -> IO a
+withPrograms programs k = withArt source [("f.emet", TE.encodeUtf8 emet)] "" $ \tmp -> do
+  BS.appendFile (tmp </> "style.toml") "\n[gradients.wash]\nkind = \"linear\"\nfrom = [\"0pt\", \"0pt\"]\nto = [\"30pt\", \"0pt\"]\nstops = [{ at = 0, color = \"mag\" }, { at = 1, color = \"mag\" }]\n[color.swatches]\nmag = { cmyk = [0, 50, 0, 0] }\n"
+  k tmp
+  where
+    (source, emet) = programsEmet programs
+
+-- | Operator lists with one E06104 each, of this reason and at the call, and no figure (root ADR 0813).
+rejectsPrograms :: [([Text], Text)] -> Assertion
+rejectsPrograms cases = forM_ cases $ \(ops, reason) -> withPrograms [ops] $ \tmp -> do
+  e <- evaluated tmp
+  let label = show ops
+  assertEqual label [("E06104", reason, 23)] [(c, diagMessage d, spanStart (diagSpan d)) | d <- filter isError (evDiagnostics e), let DiagnosticCode c = diagCode d]
+  assertEqual label [] (figuresOf e "a.gm")
+
+-- | Operator lists that the PDF for print draws as these operators (root ADR 0813).
+drawsPrograms :: [([Text], BS.ByteString)] -> Assertion
+drawsPrograms cases = withPrograms (map fst cases) $ \tmp -> do
+  (mbPdf, diags) <- pdfBuild tmp
+  [diagMessage d | d <- diags, isError d] @?= []
+  contents <- maybe (assertFailure "no pdf") drawingStreams mbPdf
+  contents @?= ["1 0 0 -1 0 50 cm\n/GolemSRGB cs /GolemSRGB CS\n" <> ops | (_, ops) <- cases]
+
+-- | The reasons of root ADR 0813.
+singularMatrix, insidePath :: Text
+singularMatrix = "PDF の cm の行列は逆行列を持つものにします"
+insidePath = "をパスの途中に置けません"
+
 -- | The benchmark book of scripts/bench/path-drawing with fake fonts, this seed and this many shapes a page.
 withBench :: Int -> Int -> (FilePath -> IO a) -> IO a
 withBench seed count k = withSystemTempDirectory "golem-bench" $ \tmp -> do
@@ -441,6 +481,90 @@ pathDrawingTests =
             pdf <- maybe (assertFailure "no pdf") pure mbPdf
             contents <- drawingStreams pdf
             assertEqual (T.unpack line) [header <> ops | (_, ops) <- programs] contents,
+      testCase "root ADR 0813 I1: a ConcatMatrix without an inverse is E06104 at the call and places no figure" $
+        rejectsPrograms
+          [ (["ConcatMatrix 0 0 0 0 0 0"], singularMatrix),
+            (["ConcatMatrix 1 2 2 4 0 0"], singularMatrix),
+            (["ConcatMatrix 1 0 0 0 0 20"], singularMatrix),
+            (["SaveState", "ConcatMatrix 1 2 2 4 0 0", "RestoreState"], singularMatrix)
+          ],
+      testCase "root ADR 0813 I2: each of the 13 operators that a path may not hold is E06104 at the call and places no figure" $
+        rejectsPrograms
+          [ (["Rect 0 0 5 5", op, "PdfStroke"], "PDF の " <> name <> " " <> insidePath)
+          | (op, name) <-
+              [ ("SaveState", "q"),
+                ("RestoreState", "Q"),
+                ("ConcatMatrix 1 0 0 1 2 3", "cm"),
+                ("LineWidth 1", "w"),
+                ("LineCap 1", "J"),
+                ("LineJoin 1", "j"),
+                ("MiterLimit 4", "M"),
+                ("Dash [2, 1] 0", "d"),
+                ("FillColorSpace \"DeviceGray\"", "cs"),
+                ("StrokeColorSpace \"DeviceGray\"", "CS"),
+                ("FillColor \"mag\"", "sc"),
+                ("StrokeColor \"mag\"", "SC"),
+                ("Shading \"wash\"", "sh")
+              ]
+          ],
+      testCase "root ADR 0813 I2: the path of PdfMoveTo and the path that EndPath or a clip ends hold no other operator" $
+        rejectsPrograms
+          [ (["PdfMoveTo 0 0", "FillColor \"mag\"", "PdfLineTo 5 5", "PdfFill"], "PDF の sc " <> insidePath),
+            (["Rect 0 0 5 5", "LineWidth 1", "EndPath"], "PDF の w " <> insidePath),
+            (["Rect 0 0 5 5", "LineWidth 1", "Clip"], "PDF の w " <> insidePath),
+            (["Rect 0 0 5 5", "LineWidth 1", "ClipEvenOdd"], "PDF の w " <> insidePath),
+            (["PdfMoveTo 0 0", "PdfLineTo 5 5", "PdfClosePath", "LineWidth 1", "PdfStroke"], "PDF の w " <> insidePath)
+          ],
+      testCase "root ADR 0813 I3: a negative phase of Dash is raised by twice the sum of the lengths until it is not negative" $
+        drawsPrograms
+          [ (["Dash [6, 3] (0 - 2)"], "[6 3] 16 d\n"),
+            (["Dash [6, 3] (0 - 18)"], "[6 3] 0 d\n"),
+            (["Dash [6, 3] (0 - 19)"], "[6 3] 17 d\n"),
+            (["Dash [6] (0 - 2)"], "[6] 10 d\n"),
+            (["Dash [] (0 - 2)"], "[] 0 d\n"),
+            (["Dash [6, 3] 20"], "[6 3] 20 d\n"),
+            (["Dash [6, 3] (0 - 1800000000000000001)"], "[6 3] 17 d\n")
+          ],
+      testCase "root ADR 0813 I4: the operator lists without the two errors and a negative phase draw as before" $
+        drawsPrograms
+          [ ([], ""),
+            (["ConcatMatrix 1 2 2 5 0 0"], "1 2 2 5 0 0 cm\n"),
+            (["ConcatMatrix (0 - 1) 0 0 1 0 0"], "-1 0 0 1 0 0 cm\n"),
+            (["LineWidth 1", "Rect 0 0 5 5", "PdfStroke", "LineWidth 2"], "1 w\n0 0 5 5 re\nS\n2 w\n"),
+            (["SaveState", "Rect 0 0 5 5", "Clip", "Shading \"wash\"", "RestoreState"], "q\n0 0 5 5 re\nW n\n/Sh1 sh\nQ\n"),
+            (["Rect 0 0 5 5", "PdfMoveTo 1 1", "PdfLineTo 2 2", "PdfFill"], "0 0 5 5 re\n1 1 m\n2 2 l\nf\n")
+          ],
+      testCase "root ADR 0813 I5: an operator list with many errors has one E06104, of the first error, and the path before the value" $
+        rejectsPrograms
+          [ (["Rect 0 0 5 5", "LineWidth (0 - 1)", "ConcatMatrix 0 0 0 0 0 0", "PdfStroke"], "PDF の w " <> insidePath),
+            (["Rect 0 0 5 5", "ConcatMatrix 0 0 0 0 0 0", "PdfStroke"], "PDF の cm " <> insidePath),
+            (["Rect 0 0 5 5", "FillColor \"no-such\"", "PdfStroke"], "PDF の sc " <> insidePath),
+            (["ConcatMatrix 0 0 0 0 0 0", "Rect 0 0 5 5", "LineWidth 1", "PdfStroke"], singularMatrix),
+            (["LineWidth (0 - 1)", "ConcatMatrix 0 0 0 0 0 0"], "PDF の線幅 w は 0 以上にします")
+          ],
+      testCase "root ADR 0813 A2: the seven operator lists of the ADR write no PDF and have one E06104 at the call"
+        $ forM_
+          [ ["ConcatMatrix 0 0 0 0 0 0", "Rect 5 5 40 30", "FillStroke"],
+            ["ConcatMatrix 1 2 2 4 0 0", "Rect 5 5 40 30", "FillStroke"],
+            ["Rect 5 5 40 30", "SaveState", "FillStroke", "RestoreState"],
+            ["Rect 5 5 40 30", "ConcatMatrix 0.5 0 0 0.5 0 0", "FillStroke"],
+            ["Rect 5 5 40 30", "LineWidth 4", "FillStroke"],
+            ["Rect 5 5 40 30", "FillColor \"mag\"", "FillStroke"],
+            ["Rect 5 5 40 30", "Shading \"wash\"", "FillStroke"]
+          ]
+        $ \ops -> withPrograms [ops] $ \tmp ->
+          forM_ [TargetPdf, TargetPdfScreen] $ \target -> do
+            r <- build (defaultOptions tmp) {optFonts = fakeProvider, optTargets = Just [target]}
+            assertEqual (show ops) [("E06104", 23)] [(c, spanStart (diagSpan d)) | d <- filter isError (brDiagnostics r), let DiagnosticCode c = diagCode d]
+            assertEqual (show ops) [] (filter (".pdf" `isSuffixOf`) (brWritten r)),
+      testCase "root ADR 0813 A3: a negative phase is written as one that is not negative in both PDF targets" $
+        withPrograms [["LineWidth 2", "Dash [6, 3] (0 - 2)", "Rect 5 5 40 30", "FillStroke"]] $ \tmp ->
+          forM_ [TargetPdf, TargetPdfScreen] $ \target -> do
+            r <- build (defaultOptions tmp) {optFonts = fakeProvider, optTargets = Just [target]}
+            [diagMessage d | d <- brDiagnostics r, isError d] @?= []
+            pdfs <- traverse BS.readFile (filter (".pdf" `isSuffixOf`) (brWritten r))
+            contents <- concat <$> traverse inflateAll pdfs
+            assertEqual (show target) 1 (length (filter ("2 w\n[6 3] 16 d\n5 5 40 30 re\nB\n" `BS.isInfixOf`) contents)),
       testCase "root ADR 0803 A2: Fill in Inlines, and MoveTo and Stroke in a drawing, load under golem_host" $ do
         let emet =
               TE.encodeUtf8 $

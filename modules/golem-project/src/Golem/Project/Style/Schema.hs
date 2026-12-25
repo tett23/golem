@@ -216,6 +216,8 @@ styleSchema =
           -- the gap around a frame of wrap around (root ADR 0625)
           ("wrap-gap", dim),
           ("text", str),
+          -- one string for both pages, or one for each (root ADR 0809)
+          ("markup", NEither [str, NTable [("even", str), ("odd", str)]]),
           ("line-style", ref LineStyles),
           -- the image of a frame a master page puts, and how it is fitted (root ADR 0527)
           ("image", str),

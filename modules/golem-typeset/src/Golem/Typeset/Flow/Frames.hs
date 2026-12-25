@@ -23,7 +23,7 @@ import Control.Applicative ((<|>))
 import Control.Monad (join)
 import Data.Bifunctor (first, second)
 import Data.Containers.ListUtils (nubOrdOn)
-import Data.Either (lefts)
+import Data.Either (fromRight, lefts)
 import Data.List (mapAccumL, sortOn, zip4)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -33,7 +33,9 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
+import Golem.Assemble.FrameMarkup (FrameSlot (..), MarkupInlines (..), markupOn)
 import Golem.Doc.IR
+import Golem.Doc.Validate (inlineSpan)
 import Golem.Geometry (Path (..), Segment (..), SubPath (..), rectPath)
 import Golem.Geometry.Polygon (flattenPath)
 import Golem.Layout.BoxModel (BoxOverflow (..), BoxParagraph (..), LineSlot (..), Writing (..), alignedOffsets, flowInBoxAsFar, textBox)
@@ -41,9 +43,10 @@ import Golem.Layout.FreeGeometry (faceOffset)
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
+import Golem.Layout.PageLabel (PageLabel)
 import Golem.Layout.Paginate
 import Golem.Layout.Wrap (Exclusion (..), lineTake)
-import Golem.LayoutSpec (PageGeometry (..), Rect (..), Shape (..), ShapeContent (..), Side (..), baselineRatio, gutterSideFor, pathShape, pgBindingRight, spreadPartner)
+import Golem.LayoutSpec (MasterGeometry (..), PageGeometry (..), Rect (..), Shape (..), ShapeContent (..), Side (..), baselineRatio, gutterSideFor, pathShape, pgBindingRight, spreadPartner)
 import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Pdf qualified as P
@@ -51,6 +54,7 @@ import Golem.Project
 import Golem.Project.Style.Resolve (paraSizeSource)
 import Golem.Project.Style.Types (FrameDef (..), FrameLink (..), FramePositionAnchor (..), FrameShape (..), FrameWrap (..), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), MasterDef (..), Page (..), ParaAlign (..), ParaStyleDef (..), PathDef (..), Style (..), dimToSp, frameBaselineTop, frameShape, paraStyle, resolvedParagraphPitch)
 import Golem.Syntax
+import Golem.Typeset.Flow.FrameMarkup (fillMarkup)
 import Golem.Typeset.Flow.Geometry
 import Golem.Typeset.Flow.Heads
 import Golem.Typeset.Flow.Types
@@ -70,8 +74,11 @@ data FrameAsk = FrameAsk
     faContent :: !FrameContent
   }
 
--- | What a frame holds (root ADR 0527): paragraphs, or an image by its file and page.
-data FrameContent = FrameText ![[Inline]] | FrameImageOf !(Text, Int)
+{- | What a frame holds: paragraphs, or an image by its file and page (root
+ADR 0527); or the paragraphs of the markup of a master page with the values
+of the page (root ADR 0809).
+-}
+data FrameContent = FrameText ![[Inline]] | FrameImageOf !(Text, Int) | FrameMarkedUp ![[Inline]]
 
 {- | The text frames of the settled pages (root ADR 0438), by page number,
 and their errors. A master page puts its frames on each of its pages,
@@ -92,6 +99,11 @@ fit stay. A line beside a drop cap no longer than 0 is G07150 (root ADR
 0510), and the frame is left empty; those of a master page are reported
 once for each frame. The result is the errors, the warnings and the
 frames by page.
+
+The markup of a frame has the folio and the running head of its page (root ADR
+0809). A markup with either sets nothing on a blank page. The pages that the
+links add after the last ('continuationPages') have the markup of their master
+page too, as they have a folio beside the type area.
 -}
 layoutFrames :: Sp -> PdfInput -> PageGeometry -> Map (Text, Int) (P.FigureContent, (Rational, Rational)) -> PdfLayout -> ([Diagnostic], [Diagnostic], Map Int [PlacedFrame])
 layoutFrames origin inp geom images layout =
@@ -101,17 +113,25 @@ layoutFrames origin inp geom images layout =
       numbers = map poNumber firsts
       lastPage = maximum (0 : numbers)
       tableSpan name = fromMaybe (mkSpan (piStyleFile inp) 0 0) (manifestValueSpan (piStyleFile inp) (piStyleText inp) ["frames", name])
-      -- the image of a frame of style.toml, or its text (root ADR 0527)
-      masterContent name sp = case Map.lookup name defs >>= frImage of
+      markups = bookFrameMarkup (piBook inp)
+      -- the image of a frame of style.toml, its markup (root ADR 0809) or its text (root ADR 0527)
+      masterContent values p m name sp = case Map.lookup name defs >>= frImage of
         Just path -> FrameImageOf (path, 1)
+        Nothing | Just markup <- Map.lookup name markups -> FrameMarkedUp (pageMarkup values p m name sp (markupOn (poNumber p) markup))
         Nothing -> FrameText [[Text sp t] | Just f <- [Map.lookup name defs], Just t <- [frText f], not (T.null t)]
-      masterAsks =
-        [ (n, FrameAsk name sp True style (masterContent name sp))
-        | (n, Just (m, _)) <- zip numbers (pageMasterNames inp geom layout),
-          Just md <- [Map.lookup m (stMasters style)],
+      pageMarkup values p m name sp markup
+        | poBlank p && not (Map.null (miSlots markup)) = []
+        | otherwise = fillMarkup sp (slotValue values (maybe (pgVertical geom) (frameVertical geom) (Map.lookup name defs)) p m sp) markup
+      asksOn pagesLayout =
+        [ (poNumber p, FrameAsk name sp True style (masterContent values p m name sp))
+        | (p : _, Just (master, m)) <- zip (pagesOf (plPages pagesLayout)) (pageMasterNames inp geom pagesLayout),
+          Just md <- [Map.lookup master (stMasters style)],
           name <- mdFrames md,
           let sp = tableSpan name
         ]
+        where
+          values = pageValues inp geom pagesLayout
+      masterAsks = asksOn layout
       blocks = [(fid, sp, name, bs) | Document fid docBlocks <- bookDocs (piBook inp), Block sp _ _ (FrameBlock name bs) <- frameBlocksIn docBlocks]
       pageOf = placedPage inp layout
       -- a @frame of a figure holds its image (root ADR 0527)
@@ -142,7 +162,10 @@ layoutFrames origin inp geom images layout =
             (dups, kept) = go [] as
          in (dups, [(n, a, placeFrame geom (plFlowEnv layout) images lastPage n a) | a <- kept])
       results = [onPage n as | (n, as) <- Map.toList asked]
-      placedAll = concatMap snd results
+      linkedPages = plPages layout <> continuationPages (plPages layout) (framesByPage (concatMap snd results))
+      -- the markup on the pages the links add (root ADR 0809)
+      addedAsks = [(n, a) | not (Map.null markups), length linkedPages > length (plPages layout), (n, a@FrameAsk {faContent = FrameMarkedUp _}) <- asksOn layout {plPages = linkedPages}, n > lastPage]
+      placedAll = [(n, a, placeFrame geom (plFlowEnv layout) images lastPage n a) | (n, a) <- addedAsks] <> concatMap snd results
       misfitOf a = \case
         BoxOverflow -> diagnostic "G07139" Error (faSpan a) ("フレームの中身がフレームの形に収まりません: " <> faName a)
         BoxNoRoom -> diagnostic "G07150" Error (faSpan a) ("フレームのドロップキャップの脇の行の長さが 0 以下になります: " <> faName a)
@@ -156,7 +179,8 @@ layoutFrames origin inp geom images layout =
           let w = overflowWarning origin a o
         ]
           <> [overflowWarning origin a o | (_, a, o) <- over, not (faMaster a)]
-      byPage = Map.fromListWith (flip (<>)) [(m, [pf]) | (_, _, Right (pfs, _)) <- placedAll, (m, pf) <- pfs]
+      framesByPage placed = Map.fromListWith (flip (<>)) [(m, [pf]) | (_, _, Right (pfs, _)) <- placed, (m, pf) <- pfs]
+      byPage = framesByPage placedAll
       -- a next frame of a link on a page that has its name already
       linkDups =
         [ diagnostic "G07140" Error (pfrSpan pf) ("一つのページに同じ名前のフレームが二つ置かれます: " <> pfrName pf)
@@ -168,6 +192,34 @@ layoutFrames origin inp geom images layout =
         warnings,
         byPage
       )
+
+{- | What the pages give the slots of the markup of frames (root ADR 0809):
+their labels, and their running heads in horizontal and in vertical lines.
+-}
+data PageValues = PageValues
+  { pvLabels :: Map Int PageLabel,
+    pvHeads :: Map Int [[Inline]],
+    pvVerticalHeads :: Map Int [[Inline]]
+  }
+
+pageValues :: PdfInput -> PageGeometry -> PdfLayout -> PageValues
+pageValues inp geom layout = PageValues (layoutLabels inp layout) (runningHeadsIn False inp geom layout) (runningHeadsIn True inp geom layout)
+
+{- | The lines of the value of a slot on a page of a master page, each in the
+character style of the folio or the running head; the first argument after
+the values is whether the frame is vertical. A number its format cannot write
+is G07106 or G07110 of the page.
+-}
+slotValue :: PageValues -> Bool -> PageOutAt Sp -> MasterGeometry -> SrcSpan -> FrameSlot -> [[Inline]]
+slotValue values vertical p m sp = \case
+  SlotFolio -> [inStyle (mgFolioStyle m) (fromRight [] (folioInlines vertical sp (pvLabels values) m (poNumber p)))]
+  SlotRunningHead -> map (inStyle (mgHeadStyle m)) (Map.findWithDefault [] (poNumber p) (if vertical then pvVerticalHeads values else pvHeads values))
+  where
+    inStyle name is = maybe is (\n -> [CharStyle sp n is]) name
+
+-- | Whether the lines of a frame are vertical: its writing-mode, or that of the book.
+frameVertical :: PageGeometry -> FrameDef -> Bool
+frameVertical geom f = maybe (pgVertical geom) (== "vertical") (frWritingMode f)
 
 {- | The page a block that takes no room in the flow is put on (root ADR
 0438, root ADR 0525): the page of the last line of the nearest block
@@ -321,18 +373,31 @@ placeFrame geom fe images lastPage n a = case Map.lookup (faName a) (stFrames (f
     let st = faStyle a
         para = frParagraphStyle f
         (role, size) = paraFace st geom (fromMaybe "body" para)
-        vertical = maybe (pgVertical geom) (== "vertical") (frWritingMode f)
+        vertical = frameVertical geom f
         pitch = fromMaybe (pgLinePitch geom) (paraStyle st para >>= resolvedParagraphPitch st)
         -- the composition of a book of the frame's writing mode: its advances, word advances and pair kerning shaped in it too (root ADR 0490)
-        env = (withDocStyle st (lookEnv fe {feGeom = (feGeom fe) {pgVertical = vertical}} (styleLook st para role size))) {ceAkiSet = akiSetOf st para, ceKinsokuSet = kinsokuSetOf st para, ceSizeSource = paraSizeSource st para}
+        env = ownStyles (withDocStyle st (lookEnv fe {feGeom = (feGeom fe) {pgVertical = vertical}} (styleLook st para role size))) {ceAkiSet = akiSetOf st para, ceKinsokuSet = kinsokuSetOf st para, ceSizeSource = paraSizeSource st para}
+        -- a style in a heading is of the file of the heading, as in the running head beside the type area (root ADR 0809)
+        ownStyles e
+          | markedUp = e {ceRestyle = \lk i -> restyle (styleAt i) lk i, ceSizeSourceOf = \src i -> restyleSource (styleAt i) src i}
+          | otherwise = e
+        styleAt = docStyle (feInput fe) . spanFile . inlineSpan
+        markedUp = case faContent a of
+          FrameMarkedUp _ -> True
+          _ -> False
+        {- a box of a markup is of style.toml, not of the heading it is a copy
+        of, and is in no leaf of the structure tree -}
+        ofStyle = \case
+          Box w c | markedUp -> Box w c {bcSource = (fst (bcSource c), faSpan a), bcAt = -1, bcLeaf = noLeaf}
+          item -> item
         params = adjustedParams st para (feParams fe)
         -- the drop cap of the paragraph style, and its indent (root ADR 0510)
         dropLines = paraStyle st para >>= \d -> if isJust (psFitCharacters d) then Nothing else psDropLines d
         Indent {inStart = indent, inAlign = align} = snd (paraLook st geom (Just (fromMaybe "body" para)))
         -- a paragraph of a drop cap left-justified, any other by the align of the paragraph style (root ADR 0624)
         paragraph is = case dropLines >>= \lines' -> (lines',) <$> initialItems (feFonts fe) vertical pitch env st para (faSpan a) lines' is of
-          Just (lines', (cut, items, _)) -> BoxParagraph items (\k -> indent + (if k < lines' then cut else 0)) lines' lines' (breakAlignedIn env (paraLayoutAlign ParaLeftJustified))
-          Nothing -> BoxParagraph (fst (composeInlines env is)) (const 0) 0 0 (breakAlignedIn env (paraLayoutAlign align))
+          Just (lines', (cut, items, _)) -> BoxParagraph (map ofStyle items) (\k -> indent + (if k < lines' then cut else 0)) lines' lines' (breakAlignedIn env (paraLayoutAlign ParaLeftJustified))
+          Nothing -> BoxParagraph (map ofStyle (fst (composeInlines env is))) (const 0) 0 0 (breakAlignedIn env (paraLayoutAlign align))
         paragraphs = map paragraph (textOf (faContent a))
         -- the frames of the thread, each a box of the writing mode of this frame on its page (root ADR 0674)
         thread = [(n + off, name, def, sh) | (name, off) <- frameThread st (faMaster a) (faName a), Just def <- [Map.lookup name (stFrames st)], Just sh <- [frameShape def]]
@@ -812,4 +877,5 @@ nearerEnd vertical paper ta
 textOf :: FrameContent -> [[Inline]]
 textOf = \case
   FrameText ps -> ps
+  FrameMarkedUp ps -> ps
   FrameImageOf _ -> []

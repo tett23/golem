@@ -14,6 +14,7 @@ import FitFigureSpec (fitFigureTests)
 import FlattenSpec (flattenTests)
 import FontMetricsSpec (fontMetricsTests)
 import FrameAlignSpec (frameAlignTests)
+import FrameMarkupSpec (frameMarkupTests)
 import GalleySpec (galleyTests)
 import GlyphRunsSpec (glyphRunsTests)
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
@@ -100,5 +101,6 @@ tests =
       galleyTests,
       runAtSqueezedTests,
       testGroup "the inlines of a heading in the running heads (root ADR 0791)" runningHeadTests,
+      testGroup "the markup of the frames of master pages (root ADR 0809)" frameMarkupTests,
       mathTests
     ]

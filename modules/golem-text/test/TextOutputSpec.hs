@@ -47,6 +47,7 @@ bookOf bs =
       bookBibliographies = [],
       bookBibliographyEntries = Map.empty,
       bookBibliographyMarkup = [],
+      bookFrameMarkup = Map.empty,
       bookBibliographyLabels = Map.empty,
       bookBibliographyHangingIndent = Nothing,
       bookCitationPieces = Map.empty,

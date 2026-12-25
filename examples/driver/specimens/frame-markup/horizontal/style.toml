@@ -1,0 +1,57 @@
+# ノンブルと柱を一つのフレームに並べる見本の横組みの本（root ADR 0809 A1、A3）
+[page]
+size = "A5"
+binding = "left"
+writing-mode = "horizontal"
+
+[page.grid]
+font-size = "12Q"
+characters = 32
+lines = 30
+line-pitch = "19H"
+position = { top = "24mm", gutter = "17mm" }
+
+# 本文の数字と英字も明朝の書体で組む
+[fonts.body]
+ja = "fonts/ja.otf"
+latin = "fonts/ja.otf"
+
+# ノンブルは、柱と違うサンセリフの書体で組む
+[fonts.heading]
+ja = "fonts/ja.otf"
+latin = "fonts/latin.otf"
+
+[headings.1]
+page-break = "recto"
+size = "1.5zw"
+number = "第{n}章"
+
+[paragraph-styles.body]
+first-line-indent = "1zw"
+
+# 小口の側に寄せる
+[paragraph-styles.header]
+size = "10Q"
+align = "away-from-spine"
+
+[character-styles.folio]
+font = "heading"
+size = "14Q"
+
+[character-styles.head]
+size = "9Q"
+
+# 偶数ページは左に来るので、ノンブルを左に書く
+[frames.header]
+x = "17mm"
+y = "10mm"
+width = "98mm"
+height = "5mm"
+x-from = "outside"
+paragraph-style = "header"
+markup = { even = "[folio][aki 1zw][running-head]", odd = "[running-head][aki 1zw][folio]" }
+
+[masters.body]
+frames = ["header"]
+folio = { position = "frame", format = "{n}", character-style = "folio" }
+running-head = { position = "frame", even = "title", odd = "heading.1.numbered", character-style = "head" }

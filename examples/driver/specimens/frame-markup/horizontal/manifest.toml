@@ -1,0 +1,22 @@
+# ノンブルと柱を一つのフレームに並べる見本の横組みの本（root ADR 0809 A1、A3）。見た目の回帰のテストが組む。
+# フォントはコミットしない。組む前に fonts/ja.otf と fonts/latin.otf を写す（../../../README.md）。
+chapters = [
+  { file = "chapters/01-header.gm", master = "body" },
+  { file = "chapters/02-blank.gm", master = "body" },
+]
+
+[metadata]
+id = "urn:uuid:00000000-0000-4000-8000-000000000809"
+title = "ノンブルと柱の見本"
+language = "ja"
+date = 2026-12-25
+publisher = "Golem プロジェクト"
+
+[[metadata.creators]]
+name = "Golem プロジェクト"
+role = "author"
+
+[source]
+paragraph-separator = "blank-line"
+
+[targets.pdf]

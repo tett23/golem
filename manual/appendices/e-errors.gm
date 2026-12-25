@@ -1036,12 +1036,20 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   名前を [code: default] か [code: \[table-styles\]] にある名前に直すか、[code: \[table-styles.名前\]] を足してください。
 = [strong: G03315 [code: フレーム … は text と image の両方を持っています。…]]
   [code: \[frames.名前\]] の中身は、文字（[code: text]）か画像（[code: image]）のどちらか一方です。
+= [strong: G03436 [code: フレーム … は markup と … の両方を持っています。…]]
+  [code: \[frames.名前\]] の中身は、[code: text]、[code: markup]、[code: image] のどれか一つです。
+= [strong: G02356 [code: フレーム … の markup: … は書けません]]
+  [code: \[frames.名前\]] の [code: markup] に、式、参照、注、改行、二つ以上の段落、プラグインのコマンドなど、書けないものがあります。
+  書名や変数は、[code: running-head] の書式の差し込みで書き、[code: markup] では [code: \[running-head\]] で出してください。
+= [strong: G03437]、[strong: G03438] フレームに置くノンブルと柱の誤り
+  [code: markup] の [code: \[folio\]] と [code: \[running-head\]] は、マスターページの [code: folio] と [code: running-head] の [code: position = "frame"] と組で書きます。
+  命令があるのに [code: position] が [code: "frame"] でなければ G03437、[code: position] が [code: "frame"] なのに命令がどのフレームにも無ければ G03438 です。
 = [strong: G03316]、[strong: G03317] マスターページの親の誤り
   [code: based-on] には [code: \[masters\]] にあるマスターページの名前を書きます（G03316）。
   [code: based-on] をたどって自分に戻らないようにしてください（G03317）。輪のマスターページごとに出ます。
 = [strong: G03318]〜[strong: G03323] マスターフレームの誤り
   [code: body-frame] のフレームは、そのマスターページの [code: frames] に挙げます（G03318）。マニフェストの [code: body-frame] は、そのファイルのマスターページの [code: frames] に挙げます（G03319）。
-  マスターフレームは矩形で（G03320）、行長の向きの長さを版面の行長と同じにし（G03321）、[code: text] も [code: image] も書かず（G03322）、行の進む向きの長さを文字の大きさ以上にします（G03323）。
+  マスターフレームは矩形で（G03320）、行長の向きの長さを版面の行長と同じにし（G03321）、[code: text] も [code: markup] も [code: image] も書かず（G03322）、行の進む向きの長さを文字の大きさ以上にします（G03323）。
 = [strong: G03338 [code: box-width は 0 より大きい数です…]]
   正規表現スタイルの箱の幅 [code: box-width] に、0 より大きい数を書いてください。
   箱のない組に [code: box-width] が適用されるときは、組か文字スタイルに [code: box = "fit"] か [code: box = "tcy"] を書くか、[code: box-width] を消します。

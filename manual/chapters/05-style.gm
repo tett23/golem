@@ -1119,6 +1119,7 @@ HTML と EPUB では、背景と枠と角の丸みを、[code: h1] から [code:
 字と字のあいだの空き（和文と欧文のあいだの空きなど）は、段落スタイル [code: body] のアキ量のセット（「[ref-title aki-sets]」、[ref-page aki-sets] ページ）のとおりに入れます。
 そのため、本文で「第 1 章」と組む章の番号は、柱でも同じ空きで組みます。
 このマニュアルのように、柱を天の小口側に、ノンブルを地の小口側に置くのが普通です。
+ノンブルと柱を隣どうしに並べたいときや、ページの決まった位置に置きたいときは、[code: position] に [code: "frame"] と書き、テキストフレームの中に置きます（「[ref-title folio-frames]」、[ref-page folio-frames] ページ）。
 
 柱の内容には、次の値を書けます。
 [code: <階層>] は見出しの階層の数です。
@@ -1401,6 +1402,67 @@ x-from = "outside"
 製本でのどに食い込む部分は読みにくくなるので、のどに大事な字を置かないでください。
 
 HTML と EPUB では、[code: @frame] の段落をその位置の囲みとして書き、マスターページのフレームの文字は書きません。
+
+@label folio-frames
+## ノンブルと柱をフレームに並べる
+
+マスターページに置くフレームには、そのページのノンブルと柱を置けます。
+ノンブルと柱を一字空けて並べたり、天の余白の決まった高さに置いたりできます。
+InDesign で、親ページのテキストフレームに「現在のページ番号」と柱の変数を入れることに当たります。
+
+フレームの中身は、[code: text] の代わりに [code: markup] に書きます。
+[code: markup] では原稿のインラインの記法を使え、[code: \[folio\]] がノンブルに、[code: \[running-head\]] が柱になります。
+
+```toml
+[masters.body]
+frames = ["header"]
+
+[masters.body.folio]
+position = "frame"
+format = "{n}"
+character-style = "folio"
+
+[masters.body.running-head]
+position = "frame"
+even = "title"
+odd = "heading.1.numbered"
+
+[frames.header]
+x = "17mm"
+y = "10mm"
+width = "98mm"
+height = "5mm"
+x-from = "outside"
+paragraph-style = "header"
+
+[frames.header.markup]
+even = "[folio][aki 1zw][running-head]"
+odd = "[running-head][aki 1zw][folio]"
+
+[paragraph-styles.header]
+align = "away-from-spine"
+
+[character-styles.folio]
+size = "14Q"
+```
+
+この例を左綴じの本に書くと、左のページにはノンブル、柱の順に、右のページには柱、ノンブルの順に並び、どちらもノンブルが小口の端に来ます。
+何を出すかは今までどおり [code: running-head] と [code: folio] に書き、[code: position] には [code: "frame"] と書きます。
+[code: position = "frame"] だけを書いて命令をどのフレームにも書かなければ G03438、命令だけを書けば G03437 のエラーになります。
+
+[code: markup] には、左右のページに同じ中身を置く文字列一つか、[code: even]（偶数ページ）と [code: odd]（奇数ページ）の両方を書きます。
+文字スタイルや空きのコマンドも使え、[code: "\[style small: \[running-head\]\]"] のように命令を囲めます。
+式、参照、注、改行のように、くり返し出るフレームでは意味を持たないものは書けません（G02356）。
+
+柱の出ないページでは、柱の隣の空きも一緒に消えます。
+この例では、章の始まりのページのノンブルは、ほかのページと同じ小口の端に来ます。
+白ページには、[code: \[folio\]] か [code: \[running-head\]] のある [code: markup] を組みません。
+
+縦組みの本では、フレームに [code: writing-mode = "horizontal"] を書くと、ノンブルと柱を横に並べられます。
+右綴じの本では偶数ページが右に来るので、[code: even] と [code: odd] の並びを逆に書きます。
+縦組みの本の段落スタイルには [code: align = "away-from-spine"] を書けないので、右のページでは [code: "\[fill\]\[running-head\]\[aki 1zw\]\[folio\]"] のように、[code: \[fill\]] で右の端に寄せます。
+
+HTML と EPUB には、マスターページのフレームもノンブルも柱も書きません。
 
 ## フレームに画像を置く
 

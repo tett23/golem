@@ -25,6 +25,7 @@ library
     Golem.Assemble.BibliographyRecords
     Golem.Assemble.BibliographySort
     Golem.Assemble.Collation
+    Golem.Assemble.FrameMarkup
     Golem.Assemble.ListMarkers
     Golem.Assemble.Plain
   build-depends:

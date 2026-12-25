@@ -86,6 +86,7 @@ import Golem.Eval.Value
 import Golem.Evaluate.BibliographyMarkup (LoadedBibliography (..), joinBibliography, markupDocuments, readBibliographyMarkup)
 import Golem.Evaluate.Bundled (declareBundledImport, withBundledCommands)
 import Golem.Evaluate.Cache (evalCacheKey, loadEvalCache, saveEvalCache)
+import Golem.Evaluate.FrameMarkup (readFrameMarkups)
 import Golem.Evaluate.Functions (LoadedFunctions (..), RequiredFiles (..), loadFunctions, loadRequiredFiles, requiredFileSet, requirementHandlers)
 import Golem.Evaluate.Plugins (DescribedPlugins (..), FunctionFilter, HostContext (..), LoadedPlugins (..), defaultCacheDir, describePlugins, loadPlugins)
 import Golem.Evaluate.ProjectVars (projectVarDiagnostics, projectVarTexts)
@@ -377,6 +378,9 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
               -- the markup of the bibliography is read as that of an empty source, which is not a file of the project (root ADR 0790)
               bibliographyContext assets citeKeys =
                 projectEvalContext profile project style assets citeKeys hook table (projectManifestFile project) "manifest.toml"
+              -- the markup of the frames of master pages, read as that of an empty source too (root ADR 0809)
+              (markupDiags, frameMarkups) =
+                readFrameMarkups (projectSyntax project) (projectEvalContext profile project style Map.empty Set.empty hook table styleFid "style.toml") (fromMaybe "" styleText)
               checksFor assets citeKeys =
                 Map.mapMaybeWithKey
                   ( \fid sf ->
@@ -407,7 +411,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
               let assets = laAssets loaded
               (checks, staticBook) <- checkStatically assets citeKeys
               let staticDiags = concatMap fst (Map.elems checks)
-                  projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> staticDiags
+                  projectDiags = pluginDiags <> laDiagnostics loaded <> bibDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> markupDiags <> staticDiags
               length staticBook `seq` pure (Right (Evaluated project style styleFid (fromMaybe "" styleText) lockText declaredSyntax Map.empty Nothing (synDiags <> projectDiags) (laSources loaded <> pluginSources <> fnSources) (laTableFiles loaded <> pluginDataFiles manifest0 <> requiredFileSet manifest0 <> contextFiles <> functionFiles) projectDiags [] (\_ _ -> (Nothing, [])) (\current -> reeval profile current style assets citeKeys hook table) pluginCommands fnProg fnSources pdfByFile intentDiags pdfCheck (defaultEntries records), staticBook))
             else do
               let manifest = manifest0
@@ -439,7 +443,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
               let s0Diags = concatMap erDiagnostics (Map.elems results)
                   -- the syntax diagnostics short of errors: the info G01031 (root ADR 0459)
                   syntaxInfos = concatMap sfSyntaxDiagnostics (Map.elems (projectSources project))
-                  projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
+                  projectDiags = defaultStyleNotice <> defaultSeparatorNotice <> styleNoticeDiags <> syntaxInfos <> masterDiags <> runningVarDiags <> pitchDiags <> frameImageDiags <> markupDiags <> pluginDiags <> laDiagnostics loaded <> bibDiags
                   -- the context of each file, in which the outputs of the book filters are checked (root ADR 0610)
                   contextOf current values fid = do
                     sf <- Map.lookup fid (projectSources current)
@@ -450,7 +454,7 @@ evaluateProjectInternal stages evalCacheDir bookChecks files overlay profile roo
                     let (assembled, diagnostics) = assembleResults (phChannels hook) handlers fnProg (contextOf current values) style styleFid (fromMaybe "" styleText) manifest current projectDiags values
                      in case assembled of
                           Nothing -> (Nothing, diagnostics)
-                          Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved, diagnostics <> extra)
+                          Just b -> let (resolved, extra) = resolveBibliographyRecords style styleFid manifest records b in (Just resolved {bookFrameMarkup = frameMarkups}, diagnostics <> extra)
                   again current = reeval profile current style assets citeKeys hook table
               assembledBook <- observeStage stages StageS1 rnf (pure (reassemble project results))
               let (book, s1Diags) = assembledBook
