@@ -45,20 +45,20 @@ runningHeadTests =
         short [i] @?= [[Text at t]],
     testProperty "root ADR 0791 I3: drop anchors from running heads" . property $ do
       title <- forAll genTitle
-      let copied = runningHeadInlines title
+      let copied = runningHeadInlines False title
       Hedgehog.assert (not (any placedInline copied))
       Hedgehog.assert (not (any linkOrRuby copied)),
     testCase "root ADR 0791 I3: drop anchors from running heads, at the top and inside every inline that holds others" $
       forM_ dropped $ \i -> do
-        runningHeadInlines [Text at "題", i] @?= [Text at "題"]
+        runningHeadInlines False [Text at "題", i] @?= [Text at "題"]
         forM_ containers $ \around ->
-          runningHeadInlines [around [Text at "題", i]] @?= runningHeadInlines [around [Text at "題"]],
+          runningHeadInlines False [around [Text at "題", i]] @?= runningHeadInlines False [around [Text at "題"]],
     testProperty "root ADR 0791 I5: format numbered running heads" . property $ do
       title <- forAll genTitle
       number <- forAll (Gen.element ["1", "第1章", "Chapter 1: "])
       separator <- forAll (Gen.element [Nothing, Just "", Just "：", Just " "])
       titleFormat <- forAll (Gen.maybe (Gen.list (Range.linear 1 5) (Gen.element [TitleText "（", TitleNumber, TitleTitle, TitleSeparator])))
-      let copied = runningHeadInlines title
+      let copied = runningHeadInlines False title
           numbered = linesOf (separator, titleFormat) ((PartText "|" : PartRef (RefHeading 1 HeadNumbered PickFirst) False : [PartText "|"]) :| []) [heading 1 (Just number) title]
           expected = case titleFormat of
             Just pieces -> formatTitle (\t -> [Text at t]) [Text at number] copied (formatSeparator "ja" separator) pieces
@@ -70,7 +70,7 @@ runningHeadTests =
   ]
   where
     short title = linesOf (Nothing, Nothing) ([PartRef (RefHeading 1 HeadShort PickFirst) False] :| []) [heading 1 Nothing title]
-    linesOf titleStyle content = runningHeadLinesWith (const titleStyle) (Map.fromList [("language", "ja")]) Map.empty Map.empty (RunningLines content) Map.empty
+    linesOf titleStyle content = runningHeadLinesWith False (const titleStyle) (Map.fromList [("language", "ja")]) Map.empty Map.empty (RunningLines content) Map.empty
     heading l number title = HeadingInfo l ([1] <$ number) number title "anchor" (FileId 0)
     -- the text of a running head before the ADR: that of its inlines without the spaces at the ends
     textBefore = T.dropAround (`elem` [' ', '\x3000']) . T.concat . map text

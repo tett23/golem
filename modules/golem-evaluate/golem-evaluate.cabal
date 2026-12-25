@@ -43,6 +43,7 @@ library
                     Golem.Evaluate.Verse
   other-modules:    Golem.Evaluate.BibliographyMarkup
                     Golem.Evaluate.Cache
+                    Golem.Evaluate.FrameMarkup
                     Golem.Evaluate.ProjectVars
   build-depends:
     , base          >=4.20 && <4.21

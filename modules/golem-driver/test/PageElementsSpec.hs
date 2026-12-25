@@ -574,7 +574,7 @@ runningHeadTests =
     yama = info 1 2 "第二章" "山"
     meta = Map.fromList [("title", "書名"), ("language", "ja")]
     lines'' = linesWith meta Map.empty Map.empty
-    linesWith m projectVars vars content start = map (foldMap inlineText) . runningHeadLinesWith (const (Nothing, Nothing)) m projectVars vars content start
+    linesWith m projectVars vars content start = map (foldMap inlineText) . runningHeadLinesWith False (const (Nothing, Nothing)) m projectVars vars content start
     heading l f p = RunningLines ([PartRef (RefHeading l f p) False] :| [])
     -- a format, read as style.toml reads it
     fmt ls = case traverse (fmap concat . traverse parseRunningFormat) ls of

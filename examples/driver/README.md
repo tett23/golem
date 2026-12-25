@@ -184,6 +184,17 @@ figure and a wrapped figure at the frame of `wrap = "around"`
 [root ADR 0456](../../docs/adr/0456-keep-every-block-off-around-frames.md) A1).
 Its pages are checked by eye by the maintainer.
 
+`specimens/frame-markup/horizontal/` and `vertical/` are two one-column
+books of the folio and the running head side by side in one frame of the
+master page (the inputs `specimens-frame-markup-horizontal` and
+`specimens-frame-markup-vertical`,
+[root ADR 0809](../../docs/adr/0809-place-folios-and-running-heads-in-master-frames.md)
+A1 to A3): a horizontal book bound on the left, and a vertical book bound
+on the right with a horizontal frame. The folio is at the fore-edge of
+both pages of a spread, in another size and typeface than the running
+head. A page that starts a chapter has the folio alone, and the blank
+page before the second chapter has neither.
+
 `specimens/outlines/` is a one-column book of figures wrapped along
 their outlines ([root ADR 0464](../../docs/adr/0464-wrap-text-along-figure-outlines.md) A1):
 an SVG circle at the start of the lines and an SVG star at their end,
