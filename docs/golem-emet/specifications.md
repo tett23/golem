@@ -8,7 +8,8 @@ golem-driver、golem-evaluate、golem-cli、および golem-lsp が golem-emet �
 
 旧 Haskell 製 Emet インタプリタ（18 モジュール）およびその固有 diagnostic コードは [root ADR 0734](../adr/0734-remove-legacy-haskell-emet-interpreter.md) により撤去され、以下の組み込みアダプタ層のみで構成される。
 
-- `Golem.Emet.Embed`（および内部モジュール `Golem.Emet.Embed.Prelude`、`cbits/golem_emet.{h,c}`）：`libemet.a` の FFI バインディング、Golem プレリュード注入、評価および IDE クエリ入口。
+- `Golem.Emet.Embed`（および `cbits/golem_emet.{h,c}`）：`libemet.a` の FFI バインディング、Golem プレリュード注入、評価および IDE クエリ入口。
+- `Golem.Emet.Embed.Prelude`：`golem::types`、`golem::inline`、`golem::block`、`golem::layout`、`golem::pdf`、`golem::file`、`golem::setting` の Emet のソース。`golem_host` が修飾なしで見せる構築子どうし、型どうしの名前は、モジュールの間で重ねない（[root ADR 0803](../adr/0803-give-pdf-operators-distinct-names.md)）。
 - `Golem.Emet.Path`：`import` と要求 `file` のパスの字面の正規化。
 - `Golem.Emet.Prim`、`Golem.Emet.Host`：プリミティブ値およびホスト側コールバック型（`Handlers`、`BookSettings`、`EmbedValue`）。
 - `Golem.Emet.IR`：意味論 IR と、Golem のライブラリのモジュール `Inline` と `Block` のデータ型の値のあいだの変換（[ADR 0162](../adr/0162-calling-emet-functions-from-gm.md)）。

@@ -2,7 +2,8 @@ module EmbedSpec (embedTests) where
 
 import Codec.CBOR.Term (Term (..))
 import Control.Exception (bracket)
-import Control.Monad (forM_, when)
+import Control.Monad (filterM, forM_, when)
+import Data.List (nub, sort)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -11,6 +12,7 @@ import Data.Text.IO qualified as TIO
 import Golem.Doc.Cbor (blocksTerm)
 import Golem.Doc.IR qualified as D
 import Golem.Emet.Embed
+import Golem.Emet.Embed.Prelude (golemPreludeFiles)
 import Golem.Emet.IR (decodeBlocksValue, decodeInlinesValue, emptyCarried)
 import Golem.Syntax.Span (FileId (..), SrcSpan, mkSpan)
 import System.Directory (doesFileExist, listDirectory)
@@ -478,9 +480,57 @@ embedTests =
               (all (\h -> eiihLine h < lastLineIdx || (eiihLine h == lastLineIdx && eiihCharacter h <= lastLineLen)) hints)
         -- Empty file yields no hints (prelude only).
         emptyRes <- ideInlayHints (Map.singleton "src/main.emet" "") "src/main.emet" 0 0 999 999
-        emptyRes @?= Right []
+        emptyRes @?= Right [],
+      testCase "root ADR 0803 I1: no two modules of the prelude declare a type or a constructor of the same name" $ do
+        let declared = [(name, path) | (path, src) <- Map.toList golemPreludeFiles, ".emet" `T.isSuffixOf` path, name <- declaredNames src]
+            clashes = [(name, paths) | name <- nub (map fst declared), let paths = nub [path | (name', path) <- declared, name' == name], length paths > 1]
+        -- the names are read at all, of types and of constructors in one line and in several
+        forM_ [Left "Inline", Left "Inlines", Left "Segment", Left "Operator", Right "Text", Right "Fill", Right "MoveTo", Right "TheoremHead", Right "Rect"] $ \name ->
+          assertBool (show name) (name `elem` map fst declared)
+        sort clashes @?= [],
+      testCase "root ADR 0803 I2: under golem_host each old and each new name is a constructor of one type" $ do
+        let valueOf expr typ = "import golem_host\n\npub value :: " <> typ <> "\nvalue = " <> expr <> "\n"
+            loads expr typ =
+              loadEntry "src/main.emet" (Map.singleton "src/main.emet" (valueOf expr typ)) >>= \case
+                Right entry -> True <$ closeEntry entry
+                Left (EmbedLoadFailed _) -> pure False
+                Left err -> assertFailure ("unexpected error: " <> show err)
+            owners = ["Inline", "Stroke", "Segment", "Operator"]
+        forM_
+          [ ("Fill", "Inline"),
+            ("Stroke :key 1", "Stroke"),
+            ("MoveTo 0 0", "Segment"),
+            ("LineTo 5 5", "Segment"),
+            ("CurveTo 0 0 1 1 2 2", "Segment"),
+            ("ClosePath", "Segment"),
+            ("PdfFill", "Operator"),
+            ("PdfStroke", "Operator"),
+            ("PdfMoveTo 0 0", "Operator"),
+            ("PdfLineTo 5 5", "Operator"),
+            ("PdfCurveTo 0 0 1 1 2 2", "Operator"),
+            ("PdfClosePath", "Operator")
+          ]
+          $ \(expr, owner) -> do
+            found <- filterM (loads expr) owners
+            assertEqual (T.unpack expr) [owner] found
     ]
   where
+    -- the names of the types (Left) and of the constructors (Right) of a module of the prelude
+    declaredNames :: Text -> [Either Text Text]
+    declaredNames src = concatMap names (declarations (T.lines src))
+      where
+        names decl
+          | Just rest <- T.stripPrefix "pub type " decl = [Left name | name : _ <- [T.words rest]]
+          | Just rest <- T.stripPrefix "pub data " decl =
+              let (lhs, rhs) = T.breakOn "=" rest
+               in [Left name | name : _ <- [T.words lhs]] <> [Right name | name : _ <- map T.words (T.splitOn "|" (T.drop 1 rhs))]
+          | otherwise = []
+    -- each line at column 0 with the indented lines after it
+    declarations :: [Text] -> [Text]
+    declarations = \case
+      [] -> []
+      line : rest -> let (more, rest') = span (" " `T.isPrefixOf`) rest in T.unwords (line : more) : declarations rest'
+
     zeroSpan :: SrcSpan
     zeroSpan = mkSpan (FileId 0) 0 0
 
