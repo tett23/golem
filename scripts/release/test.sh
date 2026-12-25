@@ -983,18 +983,18 @@ cp "$HERE/../check-wasmtime-linked.sh" "$FW/root/scripts/"
 CW=$WORK/cw
 mkdir -p "$CW"
 check_linked() { sh "$FW/root/scripts/check-wasmtime-linked.sh" "$@"; }
-printf 'abc\0version: 50.0.1\0xyz\n' >"$CW/one"
+printf 'abc\0version: 48.0.12\0xyz\n' >"$CW/one"
 run check_linked "$CW/one"
 expect "check-wasmtime-linked: one line of the version of fetch-wasmtime.sh" 0
 printf 'abc\0xyz\n' >"$CW/none"
 run check_linked "$CW/none"
 expect "check-wasmtime-linked: no line of a version" 1
-if grep -q '50.0.1' "$WORK/err"; then ok; else ng "check-wasmtime-linked: the expected version is shown"; fi
+if grep -q '48.0.12' "$WORK/err"; then ok; else ng "check-wasmtime-linked: the expected version is shown"; fi
 printf 'abc\0version: 49.0.2\0xyz\n' >"$CW/old"
 run check_linked "$CW/old"
 expect "check-wasmtime-linked: the line of another version" 1
 if grep -q 'version: 49.0.2' "$WORK/err"; then ok; else ng "check-wasmtime-linked: the line found is shown"; fi
-printf 'abc\0version: 50.0.1\0version: 1.2.3\0xyz\n' >"$CW/two"
+printf 'abc\0version: 48.0.12\0version: 1.2.3\0xyz\n' >"$CW/two"
 run check_linked "$CW/two"
 expect "check-wasmtime-linked: two lines of versions" 1
 
@@ -1885,7 +1885,7 @@ fake "$BM/root/scripts/release" fetch-gmp.sh "echo \"fetch-gmp \$*\" >>\"$BM/cal
 fake "$BM/root/scripts/release" package.sh "echo \"package \$1 \$2 \$3 \$4 \$GMP_VERSION \${GMP_SOURCE##*/} \${LINK_MAP##*/}\" >>\"$BM/calls\""
 fake "$BM/bin" cabal "
 case \$1 in
-  build) echo \"cabal \$*\" >>\"$BM/calls\" ;;
+  build) echo \"cabal \$* \$GOLEM_COMMIT\" >>\"$BM/calls\" ;;
   list-bin) echo /bin/golem ;;
 esac"
 fake "$BM/bin" nm 'echo "0000 T __RNvCs_wasmtime"'
@@ -1893,13 +1893,14 @@ fake "$BM/bin" strings 'exit 0'
 fake "$BM/bin" ar 'exit 0'
 fake "$BM/bin" sw_vers 'echo 15.0'
 fake "$BM/bin" cc 'echo clang'
-build_macos() { rm -f "$BM/calls"; PATH=$BM/bin:$PATH sh "$BM/root/scripts/release/build-macos.sh" "$@"; }
+# the fake root is no git repository, so COMMIT is given as release.yml gives it (root ADR 0800)
+build_macos() { rm -f "$BM/calls"; PATH=$BM/bin:$PATH COMMIT=0123456789abcdef0123456789abcdef01234567 sh "$BM/root/scripts/release/build-macos.sh" "$@"; }
 run build_macos v1.2.3 macos-arm64
 expect "build-macos: the steps run" 0
 if [ "$(cat "$BM/calls" 2>/dev/null)" = "fetch-wasmtime
 fetch-sofel 1
 fetch-emet 1
-cabal build exe:golem
+cabal build exe:golem 0123456789abcdef0123456789abcdef01234567
 gmp-version
 fetch-gmp 6.3.0 dist
 package v1.2.3 macos-arm64 /bin/golem dist 6.3.0 gmp-6.3.0.tar.xz golem.map" ]; then ok; else

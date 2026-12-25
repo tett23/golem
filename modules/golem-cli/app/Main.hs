@@ -19,6 +19,8 @@ import Data.List (dropWhileEnd, intercalate, isPrefixOf, isSuffixOf, sortOn, str
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Ord (Down (..))
+import Data.Set (Set)
+import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
@@ -26,12 +28,15 @@ import Data.UUID qualified as UUID
 import Data.UUID.V4 qualified as UUID
 import Golem.Cli.BibtexImport qualified as BibtexImport
 import Golem.Cli.BuildCommand (BuildMode (..), buildOptions, jsonResult, runBuild)
+import Golem.Cli.Commit (golemCommit)
 import Golem.Cli.Cover (CoverOutput (..), coverCommand)
 import Golem.Cli.FontLicense (FontLicenseOptions (..), buildWithKtav, fontCheckConfigured)
+import Golem.Cli.ForcePrint (forceBuildRefusal, forcePreflightRefusal, forcePrintOpt, forcedSummary)
 import Golem.Cli.Help (aiHelpFooterDoc, runHelp, runNoArgs)
 import Golem.Cli.ListTargets (listTargets)
 import Golem.Cli.Migrate (listRules, migrateCommand)
 import Golem.Cli.NewFile (writeNew)
+import Golem.Cli.PdfReplace (ReplaceOptions, replaceCommand, replaceOptions)
 import Golem.Cli.Snapshot (Snapshot (..), parseSnapshot, readSnapshotFile, snapshotFiles)
 import Golem.Cli.SuiteLock (SuiteLockCmd, runSuiteLock, suiteLockOptions)
 import Golem.Cli.Syntax (syntaxOfPaths)
@@ -90,11 +95,11 @@ data InspectAs = AsCst | AsAst | AsIr | AsCbor
 
 data Command
   = New FilePath Language Bool Bool
-  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath) [FilePath] Bool
+  | Build [Target] Profile CropMarks Bool Bool Format Bool (Maybe FilePath) FontLicenseOptions Bool Bool Bool (Maybe FilePath) (Bool, Bool, Maybe FilePath) [FilePath] Bool (Set ForceCode)
   | Specimen Bool
   | Check Profile CropMarks Bool Bool Format
   | Stats Integer Integer
-  | Preflight (Maybe FilePath) (Maybe PdfOutputName) CropMarks Format (Maybe FilePath)
+  | Preflight (Maybe FilePath) (Maybe PdfOutputName) CropMarks Format (Maybe FilePath) (Set ForceCode)
   | PluginFetch
   | PluginLock
   | Inspect FilePath InspectAs
@@ -115,6 +120,7 @@ data Command
   | Aleph AlephCommand
   | Help [T.Text] Bool Bool
   | ValidatePdfX4 ValidateOptions
+  | PdfReplace ReplaceOptions
 
 main :: IO ()
 main = do
@@ -301,10 +307,10 @@ commands =
     ( commandGroup "コマンド:"
         <> metavar "COMMAND"
         <> cmd "new" (New <$> strArgument (metavar "DIR") <*> languageOpt <*> switch (long "no-fonts" <> help "フォントを取得しない") <*> switch (long "screen" <> help "画面向けのプリフライト設定を作る")) "プロジェクトを作る"
-        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> switch (long "no-output" <> help "成果物を書かずに diagnostics だけを出す（--snapshot-stdin と使う）") <*> publicationOpt <*> galleyOpts <*> many (strOption (long "timings" <> metavar "FILE" <> help "ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く")) <*> switch (long "list-targets" <> help "ビルドせずに、--target に書ける固定の名前の一覧を表示する（--format のほかのオプションは使わない）")) "出力を build/ に書く"
+        <> cmd "build" (Build <$> many targetOpt <*> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt <*> switch (long "font-approval" <> help "フォント計画への外部からの許可を待つ") <*> optional (strOption (long "staging-dir" <> metavar "DIR" <> help "フォントの許可を受けた成果物の作業先")) <*> ktavBuildOptions <*> switch (long "source-map" <> help "PDF の隣に layout-map.json を出力する") <*> switch (long "snapshot-stdin" <> help "標準入力の revision と files を使って dev で試し組みする") <*> switch (long "no-output" <> help "成果物を書かずに diagnostics だけを出す（--snapshot-stdin と使う）") <*> publicationOpt <*> galleyOpts <*> many (strOption (long "timings" <> metavar "FILE" <> help "ビルドの処理時間と取得できた GC 統計をプロジェクト外の新規 JSON ファイルに書く")) <*> switch (long "list-targets" <> help "ビルドせずに、--target に書ける固定の名前の一覧を表示する（--format のほかのオプションは使わない）") <*> forcePrintOpt "紙面に影響しないエラーを通し、build/pdf-forced に PDF を書く（G07107、G07120、G08134。複数指定可）") "出力を build/ に書く"
         <> cmd "specimen" (Specimen <$> switch (long "capabilities" <> help "見本の対応と契約版を表示する")) "隔離した経路でフォント見本を組む"
         <> cmd "check" (Check <$> profileOpt <*> marksOpt <*> noNoticesOpt <*> verboseOpt <*> formatOpt) "出力を書かずに検査する"
-        <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt) "入稿の前に PDF を検査する"
+        <> cmd "preflight" (Preflight <$> optional (strOption (long "rules" <> metavar "FILE" <> help "プリフライトの設定のファイル（既定は preflight.toml）")) <*> optional preflightTargetOpt <*> marksOpt <*> formatOpt <*> publicationOpt <*> forcePrintOpt "build の --force-print と同じエラーを通して検査する") "入稿の前に PDF を検査する"
         <> cmd
           "plugin"
           ( subparser
@@ -331,6 +337,15 @@ commands =
           )
           "外部の原稿と書誌を取り込む"
         <> cmd "cover" coverOptions "本体表紙またはカバーを作る"
+        <> cmd
+          "pdf"
+          ( subparser
+              ( commandGroup "コマンド:"
+                  <> metavar "COMMAND"
+                  <> cmd "replace" (PdfReplace <$> replaceOptions) "完成した PDF のページを、組版せずに差し替える"
+              )
+          )
+          "完成した PDF を扱う"
         <> cmd
           "emet"
           ( subparser
@@ -514,9 +529,12 @@ run = \case
   EmetCompile entryFile outputFile -> emetCompileRun entryFile outputFile
   EmetRepl -> Repl.run
   New dir lang noFonts screen -> newProject dir lang noFonts screen
-  Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot noOutput publication galley timingsArgs listing
+  Build tgs profile marks quiet verbose fmt approved stage ktav sourceMap snapshot noOutput publication galley timingsArgs listing forced
     | listing -> listTargets (case fmt of Json -> True; Human -> False)
     | Just why <- galleyRefusal tgs sourceMap snapshot galley -> TIO.hPutStrLn stderr ("golem build: " <> why) >> pure (ExitFailure 2)
+    | (isGalley, _, _) <- galley,
+      Just why <- forceBuildRefusal forced tgs [("--galley", isGalley), ("--font-approval", approved), ("--check-font-licenses", checkFonts ktav), ("--snapshot-stdin", snapshot)] ->
+        refuseOptions ("golem build: " <> why)
     | Just why <- snapshotRefusal snapshot noOutput sourceMap approved stage ktav -> refuseOptions ("golem build: " <> why)
     | snapshot, Just _ <- publication -> refuseOptions "golem build: --snapshot-stdin は --publication と使えません"
     | otherwise ->
@@ -525,26 +543,36 @@ run = \case
           Right timingsPath
             | snapshot -> buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap noOutput
             | approved /= isJust stage -> hPutStrLn stderr "--font-approval と --staging-dir は一緒に指定してください" >> pure (ExitFailure 2)
-            | otherwise -> withTimings profile timingsPath $ \obs ->
-                withPublication fmt publication $ \inputs -> do
-                  let (isGalley, shown, file) = galley
-                      base = buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose
-                      options =
-                        base
-                          { optFiles = publicationFiles inputs (optFiles base),
-                            optGalley = if isGalley then Just (GalleyRequest shown file) else Nothing,
-                            optTimings = obs
-                          }
+            | otherwise -> withTimings profile timingsPath $ \obs -> do
+                unless (Set.null forced) (discardForcedPrint ".")
+                let (isGalley, shown, file) = galley
+                    base =
+                      (buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose)
+                        { optGalley = if isGalley then Just (GalleyRequest shown file) else Nothing,
+                          optTimings = obs,
+                          optForcePrint = forced,
+                          optGolemCommit = golemCommit
+                        }
+                withPublication fmt publication (tellOfKeptPdfs base) $ \inputs -> do
+                  let options = base {optFiles = publicationFiles inputs (optFiles base)}
                   -- ktav checks the fonts of every build that no caller approves, the galley too (root ADR 0777)
-                  checked <- if approved then pure False else if checkFonts ktav then pure True else fontCheckConfigured (diskFiles ".")
+                  -- and golem-driver refuses --force-print in a book that asks for that check (root ADR 0798)
+                  checked <- if approved || not (Set.null forced) then pure False else if checkFonts ktav then pure True else fontCheckConfigured (diskFiles ".")
                   case stage of
-                    Just dir -> runApprovedBuild dir fmt options
-                    Nothing -> report fmt =<< (if checked then buildWithKtav ktav options else build options)
+                    Just dir -> runApprovedBuild dir fmt options {optKeptPdfs = TellKeptPdfs}
+                    Nothing -> do
+                      r <- if checked then buildWithKtav ktav options else build options
+                      code <- report fmt r
+                      case fmt of
+                        Human | not (Set.null forced) -> TIO.hPutStr stderr (forcedSummary r)
+                        _ -> pure ()
+                      pure code
   Specimen capabilities -> Specimen.run capabilities
   Check profile marks quiet verbose fmt -> report fmt =<< runBuild "." CheckOnly profile marks quiet verbose
-  Preflight rules target marks fmt publication
+  Preflight rules target marks fmt publication forced
+    | Just why <- forcePreflightRefusal forced target -> refuseOptions ("golem preflight: " <> why)
     | Just _ <- rules, Just _ <- publication -> refuseOptions "golem preflight: --rules は --publication と使えません"
-    | otherwise -> withPublication fmt publication $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) (publicationFiles inputs) target marks fmt
+    | otherwise -> withPublication fmt publication pure $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) (publicationFiles inputs) target marks fmt forced
   PluginFetch -> pluginFetch
   PluginLock -> pluginLock
   Stats charsPerLine rows -> do
@@ -572,6 +600,7 @@ run = \case
   Aleph sub -> runAleph putHuman sub
   Help subcommands humanFlag aiFlag -> runHelp localize cli subcommands humanFlag aiFlag
   ValidatePdfX4 opts -> validatePdfX4 opts
+  PdfReplace opts -> replaceCommand opts
 
 -- | One versioned exchange before any output is written (root ADR 0591).
 runApprovedBuild :: FilePath -> Format -> BuildOptions -> IO ExitCode
@@ -808,14 +837,15 @@ publicationOpt = optional (strOption (long "publication" <> metavar "FILE" <> he
 
 {- | The inputs of a publication file, or the project's own without one
 (root ADR 0664). A publication that does not resolve, or whose inputs
-differ from publication.lock.json, is reported and nothing is built.
+differ from publication.lock.json, is reported and nothing is built; the
+third argument adds to that report.
 -}
-withPublication :: Format -> Maybe FilePath -> (PublicationInputs -> IO ExitCode) -> IO ExitCode
-withPublication fmt publication k = case publication of
+withPublication :: Format -> Maybe FilePath -> (BuildResult -> IO BuildResult) -> (PublicationInputs -> IO ExitCode) -> IO ExitCode
+withPublication fmt publication refused k = case publication of
   Nothing -> k (PublicationInputs id Nothing)
   Just file ->
     loadPublication "." file >>= \case
-      Left (ds, sources) -> report fmt (BuildResult ds sources [])
+      Left (ds, sources) -> report fmt =<< refused (BuildResult ds sources [])
       Right inputs -> k inputs
 
 refuseOptions :: T.Text -> IO ExitCode
@@ -824,9 +854,9 @@ refuseOptions why = TIO.hPutStrLn stderr why >> pure (ExitFailure 2)
 {- | golem preflight (golem-cli ADR 0006): the diagnostics, and in the human
 format a summary as the last line when the PDF was made.
 -}
-preflightRun :: Maybe FilePath -> (Files -> Files) -> Maybe PdfOutputName -> CropMarks -> Format -> IO ExitCode
-preflightRun rules files target marks fmt = do
-  r <- preflight (defaultPreflightOptions ".") {poRules = rules, poTarget = target, poMarks = marks, poFiles = files}
+preflightRun :: Maybe FilePath -> (Files -> Files) -> Maybe PdfOutputName -> CropMarks -> Format -> Set ForceCode -> IO ExitCode
+preflightRun rules files target marks fmt forced = do
+  r <- preflight (defaultPreflightOptions ".") {poRules = rules, poTarget = target, poMarks = marks, poFiles = files, poForcePrint = forced}
   let targetLabel = ("対象: pdf:" <>) . pdfOutputNameText <$> target
       formatSummary = case target of
         Nothing -> "PDF/X-4 の適合の判定ではないので、入稿の前に商用のプリフライトでも確かめます。"
@@ -1034,12 +1064,13 @@ buildSnapshot profile timingsPath tgs marks quiet verbose fmt sourceMap noOutput
         Right snap -> withTimings profile timingsPath $ \obs -> do
           let base = buildOptions "." (WriteTargets tgs sourceMap) profile marks quiet verbose
               files = snapshotFiles snap (optFiles base)
-              options = base {optFiles = files, optTimings = obs}
+              -- what it writes is not of the saved manuscripts, so it is not kept (root ADR 0800)
+              options = base {optFiles = files, optTimings = obs, optKeptPdfs = TellKeptPdfs, optGolemCommit = golemCommit}
           -- the manifest of the disk or the unsaved one
           checked <- if noOutput then pure False else (||) <$> fontCheckConfigured (optFiles base) <*> fontCheckConfigured files
           r <-
             if checked
-              then uncheckedTrial snap
+              then uncheckedTrial snap >>= tellOfKeptPdfs options
               else (if noOutput then buildWithoutOutput else build) options
           let revision d = d {diagFacts = diagFacts d <> [("revision", FactInt (toInteger (snapRevision snap)))]}
           report fmt r {brDiagnostics = map revision (brDiagnostics r)}

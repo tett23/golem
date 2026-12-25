@@ -13,7 +13,7 @@ import Golem.Bibliography (entryText)
 import Golem.Bibliography.Csl (CslRecord, decodeCslRecords)
 import Golem.Bibliography.Formats (BibliographyFragment (..), bibliographyDoubledPeriods)
 import Golem.Bibliography.Style
-import Golem.Doc.IR (CiteItem (..))
+import Golem.Doc.IR (CiteItem (..), Inline)
 import Golem.Syntax.Span (FileId (..), mkSpan)
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -30,7 +30,7 @@ tests =
         forM_ [0 .. 4] $ \size -> forM_ (replicateM size alphabet) $ \fragments ->
           length (bibliographyDoubledPeriods fragments) @?= boundaries fragments,
       testCase "root ADR 0487 I1: each reported name is the field before the boundary, in order" $
-        bibliographyDoubledPeriods [BibliographyField "author" "J.", BibliographyLiteral ". ", BibliographyField "title" "T.", BibliographyLiteral ".", BibliographyField "year" "2020."]
+        bibliographyDoubledPeriods [BibliographyField "author" "J." Nothing, BibliographyLiteral ". ", BibliographyField "title" "T." Nothing, BibliographyLiteral ".", BibliographyField "year" "2020." Nothing]
           @?= ["author", "title"],
       testCase "root ADR 0487 I1: the rows of the table through a declared entry" $
         forM_ entryRows $ \(label, declaration, json, expected) -> do
@@ -48,14 +48,14 @@ tests =
         bibliographyCitationMarkDoubledPeriods [item BibliographyInitialCitation, item BibliographyInitialCitation] @?= Right [("a", "title"), ("a", "title")]
     ]
 
-alphabet :: [BibliographyFragment]
+alphabet :: [BibliographyFragment ()]
 alphabet =
-  [ BibliographyField "f" "x.",
-    BibliographyField "f" ".",
-    BibliographyField "f" "x..",
-    BibliographyField "f" "x",
-    BibliographyField "f" "x．",
-    BibliographyField "f" "x…",
+  [ BibliographyField "f" "x." Nothing,
+    BibliographyField "f" "." Nothing,
+    BibliographyField "f" "x.." Nothing,
+    BibliographyField "f" "x" Nothing,
+    BibliographyField "f" "x．" Nothing,
+    BibliographyField "f" "x…" Nothing,
     BibliographyLiteral ". ",
     BibliographyLiteral ".",
     BibliographyLiteral " (",
@@ -63,9 +63,9 @@ alphabet =
   ]
 
 -- | The oracle: walk the list and look at each field and the fragment after it.
-boundaries :: [BibliographyFragment] -> Int
+boundaries :: [BibliographyFragment ()] -> Int
 boundaries = \case
-  BibliographyField _ value : rest@(BibliographyLiteral next : _) -> (if lastIsPeriod value && firstIsPeriod next then 1 else 0) + boundaries rest
+  BibliographyField _ value _ : rest@(BibliographyLiteral next : _) -> (if lastIsPeriod value && firstIsPeriod next then 1 else 0) + boundaries rest
   _ : rest -> boundaries rest
   [] -> 0
   where
@@ -116,7 +116,7 @@ author given = "{\"id\":\"a\",\"title\":\"T\",\"issued\":{\"date-parts\":[[2020]
 title :: Text -> Text
 title value = "{\"id\":\"a\",\"title\":\"" <> value <> "\"}"
 
-one :: Text -> IO CslRecord
+one :: Text -> IO (CslRecord Inline)
 one json = case decodeCslRecords (BL.fromStrict (TE.encodeUtf8 ("[" <> json <> "]"))) of
   Right [record] -> pure record
   other -> assertFailure (show (fmap length other)) >> fail "one record"

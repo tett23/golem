@@ -50,7 +50,7 @@ application/epub+zip
 </nav>
 </body>
 </html>
-== OEBPS/style.css (deflate, time 315532800, 3986 bytes)
+== OEBPS/style.css (deflate, time 315532800, 4022 bytes)
 body { font-family: serif; }
 body.vertical { writing-mode: vertical-rl; -epub-writing-mode: vertical-rl; }
 pre, code { font-family: monospace; }
@@ -84,6 +84,7 @@ ruby.mono rt { ruby-align: center; }
 @media (min-width: 60em) { .sidenote { float: right; clear: right; width: 14em; margin-right: -16em; } }
 figcaption .para, caption .para { display: block; }
 p { padding-inline-start: 0; text-indent: 1em; }
+p[data-opening] { text-indent: 0; }
 p.ps-box { padding-inline-start: 0; text-indent: 0; }
 p.ps-caption { padding-inline-start: 0; text-indent: 0; }
 p.ps-quote { padding-inline-start: 2em; text-indent: 0; }

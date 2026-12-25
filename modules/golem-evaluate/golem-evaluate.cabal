@@ -40,7 +40,8 @@ library
                     Golem.Evaluate.Plugins
                     Golem.Evaluate.TitleFormats
                     Golem.Evaluate.Verse
-  other-modules:    Golem.Evaluate.Cache
+  other-modules:    Golem.Evaluate.BibliographyMarkup
+                    Golem.Evaluate.Cache
                     Golem.Evaluate.ProjectVars
   build-depends:
     , base          >=4.20 && <4.21

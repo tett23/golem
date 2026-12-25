@@ -7,5 +7,6 @@
                     [--source-map] [--snapshot-stdin] [--no-output]
                     [--publication FILE] [--galley] [--show-redlines]
                     [--galley-redlines FILE] [--timings FILE] [--list-targets]
+                    [--force-print CODE]
 
   出力を build/ に書く

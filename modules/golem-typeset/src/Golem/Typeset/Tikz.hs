@@ -24,7 +24,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Assemble (Book (..), LinePicture (..))
+import Golem.Assemble (Book (..), LinePicture (..), bookTexts)
 import Golem.Color qualified as Color
 import Golem.Doc.IR
 import Golem.Doc.Made (documentPictures, pictureKey)
@@ -123,7 +123,7 @@ tikzBook fonts style size book =
     ds -> Left ds
   where
     env = tikzEnv fonts style size
-    (lines', lineErrors) = foldl' line (Map.empty, []) (concatMap documentPictures (bookDocs book))
+    (lines', lineErrors) = foldl' line (Map.empty, []) (concatMap documentPictures (bookTexts book))
     line (done, es) (body, opts)
       | Map.member key done = (done, es)
       | otherwise = case compileInlineTikz env opts body of
@@ -174,7 +174,7 @@ linePicture size tf = LinePicture (part width) (part (height - depth)) (part dep
     part n = fromInteger n / fromIntegral (unSp size)
 
 bookHasTikz :: Book -> Bool
-bookHasTikz book = or [any hasTikz (docBlocks d) || not (null (documentPictures d)) | d <- bookDocs book]
+bookHasTikz book = or [any hasTikz (docBlocks d) || not (null (documentPictures d)) | d <- bookTexts book]
   where
     hasTikz (Block _ _ _ body) = case body of
       FigureBlock Figure {figSource = FigureTikz {}} -> True
@@ -221,7 +221,7 @@ tikzWebBook provider inp
     lineImage fonts geom st (key, turned, tf) = case tikzFigureSvg fonts style (pgFontSize geom) turned "" tf of
       Left why -> (st, Left (diagnostic "G08810" Error (pictureSpan key) why))
       Right bytes -> let (path, _, next) = allocSvgPath st bytes in (next, Right (key, turned, path, bytes))
-    pictureSpan key = fromMaybe (mkSpan (piStyleFile inp) 0 0) (listToMaybe [locSpan l | d <- bookDocs book, (body, opts) <- documentPictures d, pictureKey body opts == key, l <- body])
+    pictureSpan key = fromMaybe (mkSpan (piStyleFile inp) 0 0) (listToMaybe [locSpan l | d <- bookTexts book, (body, opts) <- documentPictures d, pictureKey body opts == key, l <- body])
     rewriteDoc fonts fontSize tfMap st (Document fid bs) =
       let (st', (bs', svgs, errs)) = rewriteBlocks fonts fontSize tfMap st bs
        in (st', (Document fid bs', svgs, errs))

@@ -5,6 +5,8 @@ import Data.List (sort)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
+import Golem.Doc.Plain (inlineTextWith)
+import Golem.Eval.Number (renderIRNumber)
 import Support
 import Test.Tasty
 import Test.Tasty.HUnit
@@ -22,8 +24,8 @@ rubiesOf src = [(baseText (raBase a), raReading a, raOtherReading a, roReadingKe
     baseText = T.concat . map (\case Text _ t -> t; _ -> "")
 
 -- | The index marks of a source.
-indexOf :: Text -> [IndexEntry]
-indexOf src = [e | IndexMark _ e <- fst (evaluated src)]
+indexOf :: Text -> [([Text], [Text], IndexKind)]
+indexOf src = [(map (foldMap (inlineTextWith renderIRNumber)) ts, rs, k) | IndexMark _ (IndexEntry ts rs k) <- fst (evaluated src)]
 
 codes :: Text -> [Text]
 codes = sort . snd . evaluated
@@ -76,9 +78,9 @@ tests =
       testCase "root ADR 0511 I7: a / splits neither a ruby nor an index" $ do
         rubiesOf "[ruby えー: a/b]\n" @?= [("a/b", "えー", Nothing, [])]
         rubiesOf "[ruby \"か/な\": 字]\n" @?= [("字", "か/な", Nothing, [])]
-        indexOf "[index reading=くみはん sub=和文組版 sub-reading=わぶんくみはん: 組版]\n" @?= [IndexEntry ["組版", "和文組版"] ["くみはん", "わぶんくみはん"] IndexPoint]
-        indexOf "[index reading=わぶんくみはん see=組版 see-sub=和文組版: 和文組版]\n" @?= [IndexEntry ["和文組版"] ["わぶんくみはん"] (IndexSee SeeAuto ["組版", "和文組版"])]
-        indexOf "[index reading=えー: a\\/b]\n" @?= [IndexEntry ["a/b"] ["えー"] IndexPoint]
+        indexOf "[index reading=くみはん sub=和文組版 sub-reading=わぶんくみはん: 組版]\n" @?= [(["組版", "和文組版"], ["くみはん", "わぶんくみはん"], IndexPoint)]
+        indexOf "[index reading=わぶんくみはん see=組版 see-sub=和文組版: 和文組版]\n" @?= [(["和文組版"], ["わぶんくみはん"], IndexSee SeeAuto ["組版", "和文組版"])]
+        indexOf "[index reading=えー: a\\/b]\n" @?= [(["a/b"], ["えー"], IndexPoint)]
         codes "[index reading=えー: a\\/b]\n" @?= [],
       testCase "root ADR 0511 I7: sub and sub-reading go together, and see-sub with see" $ do
         codes "[index reading=くみはん sub=和文組版: 組版]\n" @?= ["G02042"]
@@ -88,10 +90,11 @@ tests =
       testCase "root ADR 0544 I1, I3: index slashes are literal in terms, readings and references" $ do
         let bare = "[index reading=a/b sub=sub sub-reading=c/d see=e/f see-sub=g/h: x/y]\n"
             escaped = "[index reading=\"a\\/b\" sub=sub sub-reading=\"c\\/d\" see=\"e\\/f\" see-sub=\"g\\/h\": x\\/y]\n"
-            expected = [IndexEntry ["x/y", "sub"] ["a/b", "c/d"] (IndexSee SeeAuto ["e/f", "g/h"])]
+            expected = [(["x/y", "sub"], ["a/b", "c/d"], IndexSee SeeAuto ["e/f", "g/h"])]
         indexOf bare @?= expected
         indexOf escaped @?= expected
         codes bare @?= []
         codes escaped @?= []
-        codes "[index reading=a: [bold: x/y]]\n" @?= ["G02041"]
+        -- a term has markup (root ADR 0789)
+        indexOf "[index reading=a: [bold: x/y]]\n" @?= [(["x/y"], ["a"], IndexPoint)]
     ]

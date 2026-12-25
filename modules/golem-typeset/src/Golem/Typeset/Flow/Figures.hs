@@ -234,7 +234,7 @@ placeFigure fe u fig content =
         | isJust pageFigure = captionAt typeMeasure
         | captionPos == FigCaptionSide = captionAt sideMeasure
         | otherwise = captionAt (if isJust (figWrap fig) then alongSp else lineLen)
-      captionMarks = [sp | AnchorIndex _ sp _ <- captionAnchors]
+      captionMarks = [sp | AnchorIndex _ sp <- captionAnchors]
       -- the rows of the caption, those of space-between included (docs/adr/0367)
       n = partRows caption
       (cp, span') = captionSpanOf n
@@ -671,7 +671,7 @@ captionLinesOf fe u lead number = \case
         lineOf = lineIndexOfItems [] (map ptLine ls)
         sidenotes = [(ptRow row, sp, body) | (i, sp, body) <- unitSidenotes fe u 0 captionAnchors, Just row <- [listToMaybe (drop (lineOf i) ls)]]
         spanRows = if null ls then 0 else hbSpan cb
-        marks = [sp | AnchorIndex _ sp _ <- captionAnchors]
+        marks = [sp | AnchorIndex _ sp <- captionAnchors]
      in if not (null sidenotes)
           then CodeCaptionSidenotes ls cs (hbPitch cb) spanRows marks notes sidenotes
           else if null notes then CodeCaption ls cs (hbPitch cb) spanRows marks else CodeCaptionNotes ls cs (hbPitch cb) spanRows marks notes

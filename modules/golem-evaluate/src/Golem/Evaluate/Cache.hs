@@ -30,7 +30,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.Cbor (encodeDocument, termDocumentE)
-import Golem.Doc.Drawing (Drawing (..), Fill (..), PdfOp (..), ProcessColor, ResolvedDrawing, Shading (..), Stroke (..), Transform (..))
+import Golem.Doc.Drawing (Drawing (..), Fill (..), Paint (..), PdfOp (..), PrintInks (..), ProcessColor, ResolvedDrawing, Shading (..), Stroke (..), Transform (..))
 import Golem.Doc.Drawing qualified as Draw
 import Golem.Doc.IR (Block (..), BlockBody (..), BreakKind (..), Document (..), FigureCaptionAlign (..), FigureCaptionPosition (..), IndexKind (..), NumberStyle (..))
 import Golem.Doc.Made (documentNodeSpans, traverseSpans)
@@ -82,7 +82,7 @@ import System.FilePath ((</>))
 import Toml.Schema.Matcher (Scope (..))
 
 evalMagic :: ByteString
-evalMagic = "GOLEM_GALLEY_EVAL_V1"
+evalMagic = "GOLEM_GALLEY_EVAL_V5"
 
 hexKey :: ByteString -> FilePath
 hexKey = concatMap (\w -> let s = showHex w "" in if length s == 1 then '0' : s else s) . BS.unpack
@@ -533,6 +533,7 @@ putDiagnostic d = do
       FactText t -> putWord8 1 >> putText t
       FactInts is -> putWord8 2 >> putList put is
       FactTexts ts -> putWord8 3 >> putList putText ts
+      FactBool b -> putWord8 4 >> put b
 
 getDiagnostic :: Get Diagnostic
 getDiagnostic =
@@ -551,6 +552,7 @@ getDiagnostic =
         1 -> FactText <$> getText
         2 -> FactInts <$> getList get
         3 -> FactTexts <$> getList getText
+        4 -> FactBool <$> get
         _ -> fail "bad Fact"
 
 putSourceSettings :: SourceSettings -> Put
@@ -856,7 +858,7 @@ putParaStyleDef p = do
   putMaybe putPunctuationWidth (psPunctuationWidth p)
   putMaybe putText (psNextStyle p)
   putMaybe putText (psInitialStyle p)
-  putMaybe (\o -> putWord8 $ case o of OpeningNormal -> 0; OpeningHalf -> 1) (psOpeningIndent p)
+  putMaybe (\o -> putWord8 $ case o of OpeningNormal -> 0; OpeningHalf -> 1; OpeningTight -> 2) (psOpeningIndent p)
   putMaybe putText (psNumberTitleSeparator p)
   putMaybe put (psLineNumberInterval p)
   putMaybe (putList putTitleFormatPart) (psTitleFormat p)
@@ -914,7 +916,7 @@ getParaStyleDef =
     <*> getMaybe getPunctuationWidth
     <*> getMaybe getText
     <*> getMaybe getText
-    <*> getMaybe (getWord8 >>= \case 0 -> pure OpeningNormal; 1 -> pure OpeningHalf; _ -> fail "bad OpeningIndent")
+    <*> getMaybe (getWord8 >>= \case 0 -> pure OpeningNormal; 1 -> pure OpeningHalf; 2 -> pure OpeningTight; _ -> fail "bad OpeningIndent")
     <*> getMaybe getText
     <*> getMaybe get
     <*> getMaybe (getList getTitleFormatPart)
@@ -965,6 +967,18 @@ putProcessColor (c, m, y, k) = put c >> put m >> put y >> put k
 getProcessColor :: Get ProcessColor
 getProcessColor = (,,,) <$> get <*> get <*> get <*> get
 
+putPaint :: Paint -> Put
+putPaint (Paint c ink) = putProcessColor c >> putMaybe putInks ink
+  where
+    putInks (PrintInks plates stroke fill mode) = putList putPlate plates >> put stroke >> put fill >> put mode
+    putPlate (name, alternate, tint) = putText name >> putProcessColor alternate >> put tint
+
+getPaint :: Get Paint
+getPaint = Paint <$> getProcessColor <*> getMaybe getInks
+  where
+    getInks = PrintInks <$> getList getPlate <*> get <*> get <*> get
+    getPlate = (,,) <$> getText <*> getProcessColor <*> get
+
 putRatPoint :: (Rational, Rational) -> Put
 putRatPoint = putPair putRational putRational
 
@@ -973,14 +987,14 @@ getRatPoint = getPair getRational getRational
 
 putShading :: Shading -> Put
 putShading = \case
-  Axial a b stops -> putWord8 0 >> putRatPoint a >> putRatPoint b >> putList (putPair putRational putProcessColor) stops
-  Concentric c r stops -> putWord8 1 >> putRatPoint c >> putRational r >> putList (putPair putRational putProcessColor) stops
+  Axial a b stops -> putWord8 0 >> putRatPoint a >> putRatPoint b >> putList (putPair putRational putPaint) stops
+  Concentric c r stops -> putWord8 1 >> putRatPoint c >> putRational r >> putList (putPair putRational putPaint) stops
 
 getShading :: Get Shading
 getShading =
   getWord8 >>= \case
-    0 -> Axial <$> getRatPoint <*> getRatPoint <*> getList (getPair getRational getProcessColor)
-    1 -> Concentric <$> getRatPoint <*> getRational <*> getList (getPair getRational getProcessColor)
+    0 -> Axial <$> getRatPoint <*> getRatPoint <*> getList (getPair getRational getPaint)
+    1 -> Concentric <$> getRatPoint <*> getRational <*> getList (getPair getRational getPaint)
     _ -> fail "bad Shading"
 
 putResolvedDrawing :: ResolvedDrawing -> Put
@@ -992,9 +1006,9 @@ putResolvedDrawing = \case
       Draw.Path fill stroke segs -> putWord8 0 >> putMaybe putFill fill >> putMaybe putStroke stroke >> putList putSeg segs
       Draw.Group tr items -> putWord8 1 >> putTransform tr >> putList putItem items
     putFill = \case
-      SolidFill c -> putWord8 0 >> putProcessColor c
+      SolidFill c -> putWord8 0 >> putPaint c
       GradientFill g -> putWord8 1 >> putShading g
-    putStroke (Stroke c w) = putProcessColor c >> putRational w
+    putStroke (Stroke c w) = putPaint c >> putRational w
     putSeg = \case
       Draw.MoveTo p -> putWord8 0 >> putRatPoint p
       Draw.LineTo p -> putWord8 1 >> putRatPoint p
@@ -1027,9 +1041,9 @@ putResolvedDrawing = \case
       PdfMiterLimit m -> putWord8 19 >> putRational m
       PdfDash ds p -> putWord8 20 >> putList putRational ds >> putRational p
       PdfFillColorSpace t -> putWord8 21 >> putText t
-      PdfFillColor c -> putWord8 22 >> putProcessColor c
+      PdfFillColor c -> putWord8 22 >> putPaint c
       PdfStrokeColorSpace t -> putWord8 23 >> putText t
-      PdfStrokeColor c -> putWord8 24 >> putProcessColor c
+      PdfStrokeColor c -> putWord8 24 >> putPaint c
       PdfShading s -> putWord8 25 >> putShading s
 
 getResolvedDrawing :: Get ResolvedDrawing
@@ -1046,10 +1060,10 @@ getResolvedDrawing =
         _ -> fail "bad Item"
     getFill =
       getWord8 >>= \case
-        0 -> SolidFill <$> getProcessColor
+        0 -> SolidFill <$> getPaint
         1 -> GradientFill <$> getShading
         _ -> fail "bad Fill"
-    getStroke = Stroke <$> getProcessColor <*> getRational
+    getStroke = Stroke <$> getPaint <*> getRational
     getSeg =
       getWord8 >>= \case
         0 -> Draw.MoveTo <$> getRatPoint
@@ -1087,9 +1101,9 @@ getResolvedDrawing =
         19 -> PdfMiterLimit <$> getRational
         20 -> PdfDash <$> getList getRational <*> getRational
         21 -> PdfFillColorSpace <$> getText
-        22 -> PdfFillColor <$> getProcessColor
+        22 -> PdfFillColor <$> getPaint
         23 -> PdfStrokeColorSpace <$> getText
-        24 -> PdfStrokeColor <$> getProcessColor
+        24 -> PdfStrokeColor <$> getPaint
         25 -> PdfShading <$> getShading
         _ -> fail "bad PdfOp"
 

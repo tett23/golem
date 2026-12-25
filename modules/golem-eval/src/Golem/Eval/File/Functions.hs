@@ -110,6 +110,7 @@ nameUses ctx is bs =
       Endnote _ _ _ nb -> concat (noteParagraphs nb)
       Cite _ items -> citeInlines items
       ChannelItem _ c -> ciBody c
+      IndexMark _ e -> concat (ieTerms e)
       Link _ _ xs -> xs
       Lang _ _ xs -> xs
       Resolved _ _ _ xs -> xs
@@ -158,6 +159,7 @@ fillKenten ctx = \case
   Resolved s k l xs -> Resolved s k l (map (fillKenten ctx) xs)
   Distribute s w xs -> Distribute s w (map (fillKenten ctx) xs)
   Boxed s w xs -> Boxed s w (map (fillKenten ctx) xs)
+  IndexMark s e -> IndexMark s e {ieTerms = map (map (fillKenten ctx)) (ieTerms e)}
   i -> i
 
 -- | 'fillKenten' in the inlines of blocks.

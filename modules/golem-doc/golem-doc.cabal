@@ -24,6 +24,7 @@ library
     Golem.Doc.IR
     Golem.Doc.Made
     Golem.Doc.Paragraph
+    Golem.Doc.Plain
     Golem.Doc.Url
     Golem.Doc.Validate
   build-depends:

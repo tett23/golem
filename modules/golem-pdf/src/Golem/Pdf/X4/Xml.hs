@@ -9,6 +9,7 @@ module Golem.Pdf.X4.Xml
     Document (..),
     Instruction (..),
     parseXmlPacket,
+    mapXmlPacket,
     xmlNs,
   )
 where
@@ -19,7 +20,7 @@ import Data.ByteString qualified as BS
 import Data.Char (chr, isDigit, isHexDigit)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -75,6 +76,19 @@ parseXmlPacket bytes = do
   (encoding, decoded) <- decodePacket bytes
   unless (T.all xmlChar decoded) (Left "XML に使えない文字があります")
   parseDocument encoding (T.replace "\r" "\n" (T.replace "\r\n" "\n" decoded))
+
+{- | A packet changed as UTF-8 and written in the encoding it has, with its
+byte order mark (root ADR 0799). One that cannot be decoded is changed as it is.
+-}
+mapXmlPacket :: (ByteString -> ByteString) -> ByteString -> ByteString
+mapXmlPacket change bytes = case decodePacket bytes of
+  Right (names, decoded)
+    | Just encode <- listToMaybe (mapMaybe (`lookup` encoders) names) ->
+        let mark = BS.take (BS.length bytes - BS.length (encode decoded)) bytes
+         in mark <> encode (TE.decodeUtf8Lenient (change (TE.encodeUtf8 decoded)))
+  _ -> change bytes
+  where
+    encoders = [("utf-16le", TE.encodeUtf16LE), ("utf-16be", TE.encodeUtf16BE), ("utf-32le", TE.encodeUtf32LE), ("utf-32be", TE.encodeUtf32BE)]
 
 utf8 :: ByteString -> Either Text Text
 utf8 bytes = either (const (Left "UTF-8 として読めません")) Right (TE.decodeUtf8' (fromMaybe bytes (BS.stripPrefix "\xef\xbb\xbf" bytes)))

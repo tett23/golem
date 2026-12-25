@@ -40,6 +40,7 @@ library
                     Golem.Typeset.Flow.Units
                     Golem.Typeset.FoldMarks
                     Golem.Typeset.FontProvider
+                    Golem.Typeset.ForcePrint
                     Golem.Typeset.Fonts
                     Golem.Typeset.GlyphRuns
                     Golem.Typeset.Math
@@ -172,6 +173,7 @@ test-suite golem-typeset-test
     , golem-typeset
     , golem-test-support
     , golem-svg
+    , golem-unicode
     , bytestring
     , hedgehog       >=1.4 && <1.6
     , tasty          >=1.4 && <1.6

@@ -43,25 +43,38 @@ tests =
     "the kinds of an index mark (docs/adr/0265)"
     [ testCase "I8: every kind and every kind of reference survives the CBOR round trip" $
         forM_ kinds $ \k -> forM_ [(["語"], ["ご"]), (["語", "副"], ["ご", "ふく"])] $ \(ts, rs) -> do
-          let d = docOf [IndexMark sp (IndexEntry ts rs k)]
+          let d = docOf [IndexMark sp (IndexEntry [[Text sp t] | t <- ts] rs k)]
           decodeDocument (encodeDocument d) @?= Right d,
       testCase "I8: the kind is the fifth field of tag 14" $ do
         let spT = TList [TInt 0, TInt 0, TInt 1]
+            -- the inlines of each term (root ADR 0789)
+            termT = TList [TList [TList [TInt 0, spT, TString "a"]]]
             inl t = decodeInlines (toStrictByteString (encodeTerm (TList [t])))
-            mark k = TList [TInt 14, spT, TList [TString "a"], TList [TString "あ"], k]
-        inl (mark (TList [TInt 0])) @?= Right [IndexMark sp (IndexEntry ["a"] ["あ"] IndexPoint)]
-        inl (mark (TList [TInt 1])) @?= Right [IndexMark sp (IndexEntry ["a"] ["あ"] IndexRangeBegin)]
-        inl (mark (TList [TInt 2])) @?= Right [IndexMark sp (IndexEntry ["a"] ["あ"] IndexRangeEnd)]
-        inl (mark (TList [TInt 3, TInt 2, TList [TString "b", TString "c"]])) @?= Right [IndexMark sp (IndexEntry ["a"] ["あ"] (IndexSee SeeAlso ["b", "c"]))]
-        assertBool "no kind" (isLeft (inl (TList [TInt 14, spT, TList [TString "a"], TList [TString "あ"]])))
+            mark k = TList [TInt 14, spT, termT, TList [TString "あ"], k]
+        inl (mark (TList [TInt 0])) @?= Right [IndexMark sp (IndexEntry [[Text sp "a"]] ["あ"] IndexPoint)]
+        inl (mark (TList [TInt 1])) @?= Right [IndexMark sp (IndexEntry [[Text sp "a"]] ["あ"] IndexRangeBegin)]
+        inl (mark (TList [TInt 2])) @?= Right [IndexMark sp (IndexEntry [[Text sp "a"]] ["あ"] IndexRangeEnd)]
+        inl (mark (TList [TInt 3, TInt 2, TList [TString "b", TString "c"]])) @?= Right [IndexMark sp (IndexEntry [[Text sp "a"]] ["あ"] (IndexSee SeeAlso ["b", "c"]))]
+        assertBool "no kind" (isLeft (inl (TList [TInt 14, spT, termT, TList [TString "あ"]])))
         assertBool "kind 4" (isLeft (inl (mark (TList [TInt 4]))))
         assertBool "see kind 3" (isLeft (inl (mark (TList [TInt 3, TInt 3, TList [TString "b"]])))),
       testCase "I8: the checks of the output of a plugin reject a target of no level, three levels or an empty level" $ do
-        let errs k = map snd (validateDocument size [] (docOf [IndexMark sp (IndexEntry ["a"] ["あ"] k)]))
+        let errs k = map snd (validateDocument size [] (docOf [IndexMark sp (IndexEntry [[Text sp "a"]] ["あ"] k)]))
         forM_ kinds $ \k -> errs k @?= []
         errs (IndexSee SeeAuto []) @?= ["索引の参照先の段の数が不正です"]
         errs (IndexSee SeeOnly ["a", "b", "c"]) @?= ["索引の参照先の段の数が不正です"]
         errs (IndexSee SeeAlso ["a", ""]) @?= ["索引の参照先の段の数が不正です"],
+      testCase "root ADR 0789 I7: round-trip marked-up terms" $
+        forM_ markedTerms $ \ts -> do
+          let d = docOf [IndexMark sp (IndexEntry ts (map (const "え") ts) IndexPoint)]
+          decodeDocument (encodeDocument d) @?= Right d
+          validateDocument size [] d @?= [],
+      testCase "root ADR 0789 I5: the checks of the output of a plugin reject anchors in terms" $
+        forM_ anchors $ \a -> forM_ [[a], [CharStyle sp "strong" [Text sp "語", a]], [Link sp "https://example.com/" [CharStyle sp "bold" [a]]]] $ \term ->
+          forM_ [[term], [[Text sp "語"], term]] $ \ts ->
+            assertBool (show ts) $
+              "索引の語には、注、索引の印、引用、相互参照、改行を書けません"
+                `elem` map snd (validateDocument size [] (docOf [IndexMark sp (IndexEntry ts (map (const "え") ts) IndexPoint)])),
       needsTool "cddl" cddlValidator $ \cddl ->
         testCase "I8: the cddl CLI takes every kind and rejects a target of three levels" $ do
           exe <- cddl
@@ -70,12 +83,25 @@ tests =
                 BS.writeFile path bs
                 (code, _, _) <- readProcessWithExitCode exe ["--ci", "validate", "--cddl", "schema/golem-doc.cddl", "--cbor", path] ""
                 pure code
-          forM_ kinds $ \k -> validate (encodeDocument (docOf [IndexMark sp (IndexEntry ["a"] ["あ"] k)])) >>= (@?= ExitSuccess)
-          code <- validate (encodeDocument (docOf [IndexMark sp (IndexEntry ["a"] ["あ"] (IndexSee SeeAuto ["a", "b", "c"]))]))
+          forM_ kinds $ \k -> validate (encodeDocument (docOf [IndexMark sp (IndexEntry [[Text sp "a"]] ["あ"] k)])) >>= (@?= ExitSuccess)
+          code <- validate (encodeDocument (docOf [IndexMark sp (IndexEntry [[Text sp "a"]] ["あ"] (IndexSee SeeAuto ["a", "b", "c"]))]))
+          -- root ADR 0789 I7
+          forM_ markedTerms $ \ts -> validate (encodeDocument (docOf [IndexMark sp (IndexEntry ts (map (const "え") ts) IndexPoint)])) >>= (@?= ExitSuccess)
           assertBool "three levels" (code /= ExitSuccess)
     ]
   where
     isLeft = either (const True) (const False)
+    upright = Upright sp "SM"
+    ruby = Ruby sp () (RubyAnnotation [Text sp "組"] "くみ" Nothing defaultRubyOptions)
+    markedTerms = [[[upright]], [[Text sp "店の", CharStyle sp "strong" [upright]]], [[MathInline sp "x" (MathSeq [])], [ruby, upright]]]
+    anchors =
+      [ Note sp 1 Nothing [],
+        Sidenote sp 1 Nothing [],
+        Endnote sp 1 Nothing [],
+        IndexMark sp (IndexEntry [[Text sp "a"]] ["a"] IndexPoint),
+        Ref sp RefNumber "a",
+        LineBreak sp
+      ]
 
 cddlValidator :: IO (Maybe FilePath)
 cddlValidator = do

@@ -1317,6 +1317,11 @@ gradientChecks s =
          (i, (_, name)) <- zip [0 ..] (toList (gradientStops gradient)),
          Map.notMember name (stSwatches s)
        ]
+    <> [ ("G03435", n, styleKeys ["gradients", n, "stops"], message <> ": " <> n)
+       | (n, gradient) <- Map.toAscList (stGradients s),
+         all (\(_, name) -> Map.member name (stSwatches s)) (gradientStops gradient),
+         Just message <- [gradientInkIssue s gradient]
+       ]
     <> [ (code, n, styleKeys ["paths", n, "fill"], message)
        | (n, p) <- Map.toAscList (stPaths s),
          Just name <- [pdFillName p],

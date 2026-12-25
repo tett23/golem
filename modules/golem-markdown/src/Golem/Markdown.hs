@@ -17,8 +17,8 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Assemble
 import Golem.Assemble.BibliographyNoteContext (citationCount, citationOffsets)
-import Golem.Bibliography (EntryPart, entryText)
-import Golem.Doc.Citation (citationText)
+import Golem.Bibliography (EntryPart (..))
+import Golem.Doc.Citation (CitePiece (..), citationText)
 import Golem.Doc.IR
 import Golem.Doc.Made (pictureKey)
 import Golem.Doc.Paragraph (ParagraphPart (..), paragraphParts)
@@ -37,7 +37,7 @@ data MarkdownConfig = MarkdownConfig
   { mcLanguage :: Text,
     mcDev :: Bool,
     mcTableCaptionBelow :: Bool,
-    mcBibliography :: Map Text [EntryPart],
+    mcBibliography :: Map Text [EntryPart Inline],
     mcImagePath :: Text -> FilePath
   }
 
@@ -184,7 +184,9 @@ block c (Block sp _ _ body) = case body of
   ChannelOutput IndexOutput -> ""
   ChannelOutput (CustomOutput _ _) -> T.intercalate "\n" ["- " <> edgeSpaces (inlines c {cBreak = " "} (ceBody e)) | e <- channelAt (cBook c) sp]
   ChannelOutput BibliographyOutput ->
-    T.intercalate "\n" ["- " <> edgeSpaces (esc c (bibliographyLabelFor (cBook c) (Just (spanFile sp, sp)) k n <> maybe k entryText (Map.lookup k (bibliographyEntriesFor (cBook c) (Just (spanFile sp, sp)) (mcBibliography (cCfg c)))))) | (k, n) <- bibliographyAt (cBook c) sp]
+    let entries = bibliographyEntriesFor (cBook c) (Just (spanFile sp, sp)) (mcBibliography (cCfg c))
+        label k n = esc c (bibliographyLabelFor (cBook c) (Just (spanFile sp, sp)) k n)
+     in T.intercalate "\n" ["- " <> edgeSpaces (label k n <> maybe (esc c k) (T.concat . map entryPart) (Map.lookup k entries)) | (k, n) <- bibliographyAt (cBook c) sp]
   ForcedBreak _ -> ""
   PageControl _ -> ""
   BlankLines _ -> ""
@@ -204,6 +206,11 @@ block c (Block sp _ _ body) = case body of
   TheoremBlock _ _ xs -> paragraph c xs
   where
     item marker it = listItem marker (itemBody it)
+    entryPart = \case
+      EntryText t -> esc c t
+      EntryMarkup _ is -> inlines c {cBreak = " "} is
+      EntryUrl t -> esc c t
+      EntryStyled _ parts -> T.concat (map entryPart parts)
     itemBody (ListItem _ bs) = joinItem [(b, t) | b <- bs, let t = block c b, not (T.null t)]
     strong t = if T.null t then "" else "**" <> t <> "**"
     align = \case
@@ -412,7 +419,7 @@ inline c = \case
   ChannelItem {} -> ""
   -- the mark of the default style; nothing when a number is not known (docs/adr/0266)
   Cite sp is -> case traverse (\i -> (,) i . Just <$> citeNumber (cBook c) sp (citKey i)) is of
-    Just ns -> esc c (citationText (citationPiecesInNoteFor (cBook c) (cNoteCitationContext c) sp ns))
+    Just ns -> T.concat [case piece of CiteInlines _ xs -> inlines c xs; _ -> esc c (citationText [piece]) | piece <- citationPiecesInNoteFor (cBook c) (cNoteCitationContext c) sp ns]
     Nothing -> ""
   ProofComment _ t -> if mcDev (cCfg c) then esc c ("【校正：" <> t <> "】") else ""
   LineBreak _ -> if cMode c == Raw then " " else cBreak c

@@ -110,7 +110,7 @@ unwritableText = concatMap blockDiags . docBlocks
       Note _ _ _ bs -> concatMap inlines (noteParagraphs bs)
       Sidenote _ _ _ bs -> concatMap inlines (noteParagraphs bs)
       Endnote _ _ _ bs -> concatMap inlines (noteParagraphs bs)
-      IndexMark sp e -> concatMap (at sp) (ieTerms e <> ieReadings e <> case ieKind e of IndexSee _ ts -> ts; _ -> [])
+      IndexMark sp e -> concatMap inlines (ieTerms e) <> concatMap (at sp) (ieReadings e <> case ieKind e of IndexSee _ ts -> ts; _ -> [])
       ProofComment sp t -> at sp t
       Number {} -> []
       Ref {} -> []
@@ -137,7 +137,8 @@ unwritableText = concatMap blockDiags . docBlocks
 
 -- A text run crosses a change of character style, but never a composition
 -- object. Its Unicode boundaries are calculated with every command removed.
-data KernPart = KernText !Text | KernSite !SrcSpan | FontBoundary !SrcSpan | KernBarrier [Diagnostic]
+-- A text set elsewhere has its own errors, and does not part the text around it.
+data KernPart = KernText !Text | KernSite !SrcSpan | FontBoundary !SrcSpan | KernBarrier [Diagnostic] | KernAside [Diagnostic]
 
 {- | Report invalid manual pair boundaries in the evaluated document
 (root ADR 0551). A filter can also supply a Kern.
@@ -179,7 +180,8 @@ kernDiagnostics = concatMap blockChecks . docBlocks
       Kenten _ _ xs -> concatMap parts xs
       Link _ _ xs -> concatMap parts xs
       Lang _ _ xs -> concatMap parts xs
-      IndexMark {} -> []
+      -- a term is set in the index, and the text around the mark goes on (root ADR 0789)
+      IndexMark _ e -> [KernAside (concatMap inlines (ieTerms e))]
       ProofComment {} -> []
       Ruby _ _ r ->
         let children = concatMap parts (raBase r)
@@ -208,6 +210,7 @@ kernDiagnostics = concatMap blockChecks . docBlocks
         mark offset (KernSite sp) = (offset, [(offset, sp)])
         mark offset (KernBarrier _) = (offset, [])
         mark offset (FontBoundary _) = (offset, [])
+        mark offset (KernAside _) = (offset, [])
         clusters = graphemeClusters text
         offsets = scanl (\offset t -> offset + T.length t) 0 clusters
         valid = IntSet.fromList [offset | (left, offset, right) <- zip3 clusters (drop 1 offsets) (drop 1 clusters), all textCluster [left, right]]
@@ -226,11 +229,14 @@ checkTextRuns :: ([KernPart] -> [Diagnostic]) -> [KernPart] -> [Diagnostic]
 checkTextRuns checkRun = go
   where
     go [] = []
-    go xs =
-      let (textRun, rest) = break isBarrier xs
-       in checkRun textRun <> case rest of
-            KernBarrier ds : ys -> ds <> go ys
-            _ -> []
+    go xs = case break isBarrier xs of
+      (textRun, rest) -> checkRun textRun <> after textRun rest
+    -- the errors of the texts set elsewhere in a run, and what comes after it
+    after (KernAside ds : ps) rest = ds <> after ps rest
+    after (_ : ps) rest = after ps rest
+    after [] rest = case rest of
+      KernBarrier ds : ys -> ds <> go ys
+      _ -> []
     isBarrier (KernBarrier _) = True
     isBarrier _ = False
 
@@ -333,6 +339,7 @@ normalizeArg (A.Located sp a) = A.Located sp $ case a of
     argV = \case
       A.CommandArg x -> A.CommandArg (nestedInline x)
       A.CaptionArg xs -> A.CaptionArg (map nestedInline xs)
+      A.ProseArg v xs ds -> A.ProseArg v (map nestedInline xs) ds
       v -> v
 
 {- | Every inline sequence of a block with its newlines dropped, except the

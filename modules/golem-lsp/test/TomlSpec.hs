@@ -98,6 +98,7 @@ tomlTests =
               includingNamed "root ADR 0400 A4: complete physical and central master positions" "style.toml" "[masters.default.folio]\nposition = ▮" ["\"top-left\"", "\"top-right\"", "\"bottom-left\"", "\"bottom-right\"", "\"top-center\"", "\"bottom-center\""] []
             ],
           exactly "style.toml" "[page]\nbinding = \"▮" ["right", "left"],
+          exactlyNamed "root ADR 0788: complete the values of opening-indent" "style.toml" "[paragraph-styles.body]\nopening-indent = ▮" ["\"normal\"", "\"half\"", "\"tight\""],
           -- the parent of a master page and its master frame (root ADR 0530)
           exactlyNamed "root ADR 0530: based-on of a master page completes the other master pages" "style.toml" "[masters.a]\n[masters.b]\nbased-on = ▮" ["\"a\""],
           exactlyNamed "root ADR 0530: body-frame of a master page completes the frames" "style.toml" "[frames.x]\n[frames.y]\n[masters.a]\nbody-frame = \"▮" ["x", "y"],

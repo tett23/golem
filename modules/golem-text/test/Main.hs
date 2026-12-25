@@ -31,11 +31,11 @@ lists :: TextLists
 lists = TextLists ("・" :| []) Nothing Nothing
 
 -- | One file, a.gm, whose only block is @bibliography, citing @cites@.
-renderBibliography :: Map Text [EntryPart] -> [(Text, Int)] -> [(FilePath, Text)]
+renderBibliography :: Map Text [EntryPart Inline] -> [(Text, Int)] -> [(FilePath, Text)]
 renderBibliography bib cites = renderBlocks bib cites Map.empty [ChannelOutput BibliographyOutput]
 
 -- | One file, a.gm, of blocks at offsets 0, 1, ... with the listing numbers by offset.
-renderBlocks :: Map Text [EntryPart] -> [(Text, Int)] -> Map Int Text -> [BlockBody] -> [(FilePath, Text)]
+renderBlocks :: Map Text [EntryPart Inline] -> [(Text, Int)] -> Map Int Text -> [BlockBody] -> [(FilePath, Text)]
 renderBlocks bib cites listings bodies =
   let (fid, ft) = registerFile "a.gm" emptyFileTable
       book =
@@ -51,6 +51,7 @@ renderBlocks bib cites listings bodies =
             -- the bibliography is the block at offset 0 (golem-doc ADR 0008)
             bookBibliographies = [(Just (fid, mkSpan fid 0 1), cites)],
             bookBibliographyEntries = Map.empty,
+            bookBibliographyMarkup = [],
             bookBibliographyLabels = Map.empty,
             bookBibliographyHangingIndent = Nothing,
             bookCitationPieces = Map.empty,

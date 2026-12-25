@@ -66,14 +66,14 @@ tests =
         bibliographyEntryParts styles plainPieces === concatMap (map before) plainPieces,
       testProperty "root ADR 0626 I1: each URL outside URL values is one URL part that ends by the rules" $ property $ do
         pieces <- forAll genPieces
-        let fieldUrls = [t | BibliographyField "URL" t <- concat pieces]
+        let fieldUrls = [t | BibliographyField "URL" t _ <- concat pieces]
             pieceUrls = [u | EntryUrl u <- concatMap flatten (bibliographyEntryParts styles pieces), u `notElem` fieldUrls]
             expected = concatMap (concatMap schemeRuns . runsOf) pieces
         map T.toLower pieceUrls === map T.toLower (filter (`notElem` fieldUrls) expected)
         mapM_ (\u -> assert (not (T.any isSpace u) && T.last u `notElem` (".,;:" :: String))) pieceUrls,
       testProperty "root ADR 0626 I4: every URL value is exactly one URL part" $ property $ do
         pieces <- forAll genPieces
-        let values = [t | BibliographyField "URL" t <- concat pieces]
+        let values = [t | BibliographyField "URL" t _ <- concat pieces]
             urlParts = [u | EntryUrl u <- concatMap flatten (bibliographyEntryParts styles pieces)]
         assert (all (`elem` urlParts) values)
     ]
@@ -83,39 +83,39 @@ tests =
     styles = Map.fromList [("title", "italic"), ("URL", "strong")]
 
 -- | The entry parts of pieces written in a style, with the given values.
-parts :: Map Text Text -> [(Text, Text)] -> [Text] -> Either Text [EntryPart]
+parts :: Map Text Text -> [(Text, Text)] -> [Text] -> Either Text [EntryPart ()]
 parts styles values sources = do
   parsed <- traverse (parseBibliographyPiece ["DOI", "URL", "title"]) sources
-  pieces <- renderBibliographyFragmentsDeferring (const False) (\key _ -> lookup key values) parsed
+  pieces <- renderBibliographyFragmentsDeferring (const False) (\key _ -> lookup key values) (const Nothing) parsed
   pure (bibliographyEntryParts styles (map (map fst) pieces))
 
-fragmentText :: BibliographyFragment -> Text
+fragmentText :: BibliographyFragment () -> Text
 fragmentText = \case
   BibliographyLiteral t -> t
-  BibliographyField _ t -> t
+  BibliographyField _ t _ -> t
 
 -- | The mapping before root ADR 0626, an oracle for I3.
-before :: BibliographyFragment -> EntryPart
+before :: BibliographyFragment () -> EntryPart ()
 before = \case
   BibliographyLiteral t -> EntryText t
-  BibliographyField name t ->
+  BibliographyField name t _ ->
     let part = if name == "URL" then EntryUrl t else EntryText t
      in if name `elem` ["title", "URL"] then EntryStyled (if name == "title" then "italic" else "strong") [part] else part
 
-flatten :: EntryPart -> [EntryPart]
+flatten :: EntryPart () -> [EntryPart ()]
 flatten = \case
   EntryStyled _ ps -> concatMap flatten ps
   p -> [p]
 
 -- | The texts of a piece between URL values.
-runsOf :: [BibliographyFragment] -> [Text]
+runsOf :: [BibliographyFragment ()] -> [Text]
 runsOf = map T.concat . splitOnUrl
   where
     splitOnUrl fs = case break isUrl fs of
       (run, []) -> [map fragmentText run]
       (run, _ : rest) -> map fragmentText run : splitOnUrl rest
     isUrl = \case
-      BibliographyField "URL" _ -> True
+      BibliographyField "URL" _ _ -> True
       _ -> False
 
 hasScheme :: Text -> Bool
@@ -133,14 +133,14 @@ schemeRuns t
     startsScheme s = any (`T.isPrefixOf` T.map toLower (T.take 8 s)) ["http://", "https://"]
     stops c = isSpace c || c `elem` ("和かカ。、）（" :: String)
 
-genPieces :: Gen [[BibliographyFragment]]
+genPieces :: Gen [[BibliographyFragment ()]]
 genPieces = Gen.list (Range.linear 0 4) (Gen.list (Range.linear 0 5) genFragment)
 
-genFragment :: Gen BibliographyFragment
+genFragment :: Gen (BibliographyFragment ())
 genFragment =
   Gen.choice
     [ BibliographyLiteral <$> genText,
-      BibliographyField <$> Gen.element ["title", "DOI", "URL"] <*> genText
+      BibliographyField <$> Gen.element ["title", "DOI", "URL"] <*> genText <*> pure Nothing
     ]
 
 genText :: Gen Text

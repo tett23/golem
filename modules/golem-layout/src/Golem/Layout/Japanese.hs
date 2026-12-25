@@ -388,8 +388,8 @@ data Anchor
   = AnchorNote !Int !Int !SrcSpan [[Inline]] -- item index, note number, span, the paragraphs of the body (docs/adr/0263)
   | AnchorSidenote !Int !Int !SrcSpan [[Inline]] -- item index, sidenote number, span, the paragraphs of the body
   | AnchorPageRef !Int !Text
-  | -- | item index, the mark, the entry; an item of a channel has an empty entry (golem-doc ADR 0007)
-    AnchorIndex !Int !SrcSpan IndexEntry
+  | -- | item index, the mark of the index or an item of a channel (golem-doc ADR 0007)
+    AnchorIndex !Int !SrcSpan
   deriving stock (Eq, Show)
 
 {- | What a box shows (kept in 'bcTag').
@@ -491,6 +491,20 @@ citationEnvironments env xs = case ceCitePiecesAt env of
 citationLookup :: ComposeEnv -> SrcSpan -> [CiteItem ()] -> Maybe [CitePiece]
 citationLookup env sp items =
   (ceCitePiecesAt env >>= (\lookupAt -> lookupAt (ceCiteOrdinal env) sp items)) <|> ceCitePieces env sp items
+
+-- | The pieces of the mark of a citation: the prepared ones, or those of the default style.
+citeMark :: ComposeEnv -> SrcSpan -> [CiteItem ()] -> [CitePiece]
+citeMark env sp is = fromMaybe (citationPieces renderIRNumber [(i, ceCiteNumber env sp (citKey i)) | i <- is]) (citationLookup env sp is)
+
+-- | Whether a piece of a mark has markup (root ADR 0790).
+isCiteInlines :: CitePiece -> Bool
+isCiteInlines = \case
+  CiteInlines {} -> True
+  _ -> False
+
+-- | The pieces of a mark, each in the environment of its place among their texts.
+citePieceEnvs :: ComposeEnv -> SrcSpan -> [CitePiece] -> [(ComposeEnv, CitePiece)]
+citePieceEnvs env sp pieces = [(env {ceTextEdges = e}, piece) | (e, piece) <- zip (textEdges env [Text sp (citationText [piece]) | piece <- pieces]) pieces]
 
 piecesAll :: ComposeEnv -> [Inline] -> [(Sourced, Piece)]
 piecesAll env xs = concatMap one (rubyRuns (ceRubyAdjacent env) snd (citationEnvironments env xs))
@@ -943,7 +957,7 @@ edgeOf fromEnd env inl = case inl of
   Resolved _ _ _ xs -> inner env xs
   Kenten _ sh xs -> inner env {ceLook = lk {lkKenten = Just (fromMaybe KentenSesame (sh >>= kentenShapeFromName))}} xs
   -- a citation mark: the characters of its text, read as text (docs/adr ADR 0298)
-  Cite sp is -> textEdge (citationText (fromMaybe (citationPieces [(i, ceCiteNumber env sp (citKey i)) | i <- is]) (citationLookup env sp is)))
+  Cite sp is -> textEdge (citationText (citeMark env sp is))
   IndexMark {} -> Nothing
   Kern {} -> Nothing
   ChannelItem {} -> Nothing
@@ -1051,16 +1065,21 @@ walk env st@(LeafState next cur seen) run inl = case inl of
      in linkedElement link xs (\st' -> walkAll (refNumberEnv kind (withLink link env)) st' xs)
   -- a citation: the number of each work a link to its entry, when it has one (docs/adr/0267)
   Cite sp is
-    | isNothing (lkLink lk),
-      any isJust [ceCiteLink env sp (citKey i) | i <- is] ->
-        let pieces = fromMaybe (citationPieces [(i, ceCiteNumber env sp (citKey i)) | i <- is]) (citationLookup env sp is)
-            reference = \case
+    | pieces <- citeMark env sp is,
+      isNothing (lkLink lk) && any isJust [ceCiteLink env sp (citKey i) | i <- is] || any isCiteInlines pieces ->
+        let reference = \case
+              _ | isJust (lkLink lk) -> Nothing
               CiteNumber key n -> Just (key, T.pack (show n))
               CiteReference key text -> Just (key, text)
               _ -> Nothing
             go s = \case
               [] -> (s, [], [])
-              piece : rest
+              -- the markup of a prefix, a suffix or a field (root ADR 0790)
+              (inner, CiteInlines _ xs) : rest ->
+                let (s', ns, ps) = walkAll inner s xs
+                    (s'', ns', ps') = go s' rest
+                 in (s'', ns <> ns', ps <> ps')
+              (_, piece) : rest
                 | Just (key, text) <- reference piece,
                   Just t <- ceCiteLink env sp key ->
                     let LeafState m c sn = s
@@ -1068,10 +1087,10 @@ walk env st@(LeafState next cur seen) run inl = case inl of
                         here = [(m, src, p) | (src, p) <- at sp (textPiecesFor env lk {lkLink = Just t} text)]
                         (s'', ns, ps) = go s' rest
                      in (s'', NodeLink t [Text sp text] [NodeLeaf m] : after : ns, here <> ps)
-              piece : rest ->
+              (_, piece) : rest ->
                 let (s', ns, ps) = go s rest
                  in (s', ns, [(leafOf s, src, p) | (src, p) <- at sp (citeTextPieces env lk [piece])] <> ps)
-         in element RoleReference (`go` pieces)
+         in element RoleReference (`go` citePieceEnvs env sp pieces)
   Cite {} -> element RoleReference (\st' -> (st', [], [(leafOf st', src, p) | (src, p) <- piecesOf env inl]))
   HideInline {} -> element RoleHide (\s -> (s, [], [(leafOf s, src, p) | (src, p) <- piecesOf env inl]))
   -- a unit with a reading is an element of its reading (root ADR 0602)
@@ -1388,11 +1407,15 @@ piecesOf env inl = case inl of
                 lk' = ceRestyle env lk styled
              in [(((ceSizeSourceOf env (ceSizeSource env) styled, sp), const (spanStart sp), const sp), PBox lk' "※" KindText (lkSize lk'))]
         MarkerNone -> []
-  IndexMark sp e -> at sp [PAnchor (\i -> AnchorIndex i sp e)]
+  IndexMark sp _ -> at sp [PAnchor (`AnchorIndex` sp)]
   -- nothing shows; its page is followed like that of an index mark (golem-doc ADR 0007)
-  ChannelItem sp _ -> at sp [PAnchor (\i -> AnchorIndex i sp (IndexEntry [] [] IndexPoint))]
+  ChannelItem sp _ -> at sp [PAnchor (`AnchorIndex` sp)]
   -- the mark of the default style; a key whose number is not known as itself (docs/adr/0266)
-  Cite sp is -> at sp (citeTextPieces env lk (fromMaybe (citationPieces [(i, ceCiteNumber env sp (citKey i)) | i <- is]) (citationLookup env sp is)))
+  Cite sp is ->
+    let pieces = citeMark env sp is
+     in if any isCiteInlines pieces
+          then concat [case piece of CiteInlines _ xs -> piecesAll inner xs; _ -> at sp (citeTextPieces env lk [piece]) | (inner, piece) <- citePieceEnvs env sp pieces]
+          else at sp (citeTextPieces env lk pieces)
   ProofComment {} -> []
   -- the lines of a keep style are split before they are composed (docs/adr
   -- ADR 0005); what reaches here is a hard break (docs/adr ADR 0016)
@@ -1434,7 +1457,7 @@ piecesOf env inl = case inl of
     markPiece num parts = PMark lk (ceNoteMarkLook env lk) parts 0 0 num
     {- a labelled note is followed like an index mark, by its span: the page
     of its mark is the page of its label (root ADR 0422) -}
-    labelled sp lbl = [(((ceSizeSource env, sp), const (spanStart sp), const sp), PAnchor (\i -> AnchorIndex i sp (IndexEntry [] [] IndexPoint))) | isJust lbl]
+    labelled sp lbl = [(((ceSizeSource env, sp), const (spanStart sp), const sp), PAnchor (`AnchorIndex` sp)) | isJust lbl]
     -- the number of a mark when notes are numbered per page (docs/adr/0383)
     numbered ch n = MarkNumber ch n True False <$ ceMarkReserve env
     markSource = ceNoteMarkSource env (ceSizeSource env)
@@ -2149,7 +2172,7 @@ withRuby = \case
   Note s n lbl bs -> Note s n lbl bs
   Sidenote s n lbl bs -> Sidenote s n lbl bs
   Endnote s n lbl bs -> Endnote s n lbl bs
-  IndexMark s e -> IndexMark s e
+  IndexMark s e -> IndexMark s (absurd <$> e)
   Cite s is -> Cite s (map (fmap absurd) is)
   ProofComment s t -> ProofComment s t
   LineBreak s -> LineBreak s

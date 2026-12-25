@@ -5,6 +5,9 @@ module Golem.Pdf.Gradient
     GradientColors (..),
     gradientNames,
     gradientResources,
+    gradientPlates,
+    gradientOverprint,
+    swatchGradient,
     screenGradient,
     shadeClipped,
   )
@@ -13,12 +16,16 @@ where
 import Data.ByteString.Builder qualified as B
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
+import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Text.Encoding qualified as TE
 import Golem.Color qualified as Color
 import Golem.Geometry (FillRule (..))
 import Golem.Pdf.Number (showRationalDigits)
 import Golem.Pdf.Object (ObjOf (..))
+import Golem.Pdf.Swatch
 import Golem.Syntax.Text (tshow)
 
 type Point = (Rational, Rational)
@@ -33,31 +40,72 @@ The endpoints are present and offsets strictly increase.
 data GradientColors
   = RgbGradient ![(Rational, Color.Rgb8)]
   | CmykGradient ![(Rational, (Int, Int, Int, Int))]
+  | {- | the overprint, the colorants, and each stop with its process colour
+    for the screen and its tints from 0 to 1 (root ADR 0793)
+    -}
+    PlateGradient !Overprint ![SpotInk] ![(Rational, (Int, Int, Int, Int), [Rational])]
   deriving stock (Eq, Ord, Show)
 
 data Gradient = Gradient !GradientGeometry !GradientColors
   deriving stock (Eq, Ord, Show)
 
+{- | The colours of stops in swatches (root ADR 0793): process colours
+without overprint in DeviceCMYK as they were; otherwise on the plates of
+all the stops, a plate a stop does not have at 0. A stop in a process
+colour brings the four process colorants, so that no stop falls back to
+its alternate colour. A shading is a fill, so the overprint of strokes is
+left out. The overprint is that of the first stop: a definition with stops
+that differ is refused (G03435).
+-}
+swatchGradient :: [(Rational, Swatch)] -> GradientColors
+swatchGradient stops
+  | all (process . snd) stops, overprint == knockout = CmykGradient [(at, alternateSwatch sw) | (at, sw) <- stops]
+  | otherwise = PlateGradient overprint inks [(at, alternateSwatch sw, map (tint sw) inks) | (at, sw) <- stops]
+  where
+    overprint = case map (swatchOverprint . snd) stops of
+      Overprint _ True mode : _ -> Overprint False True mode
+      _ -> knockout
+    process = null . swatchInks
+    inks = [ink | any (process . snd) stops, ink <- processInks] <> Set.toAscList (Set.fromList (concatMap (map fst . swatchInks . snd) stops))
+    tint sw ink
+      | process sw = let (c, m, y, k) = alternateSwatch sw in maybe 0 Color.percentRatio (lookup ink (zip processInks [c, m, y, k]))
+      | otherwise = maybe 0 (\t -> toInteger t % 65535) (lookup ink (swatchInks sw))
+
+-- | The graphics state a gradient of plates paints with.
+gradientOverprint :: GradientColors -> Maybe Overprint
+gradientOverprint = \case
+  PlateGradient overprint _ _ -> Just overprint
+  _ -> Nothing
+
+-- | The colour space and the graphics state a gradient of plates needs; process colorants alone are DeviceCMYK.
+gradientPlates :: Gradient -> PlateUses
+gradientPlates (Gradient _ colors) = case colors of
+  PlateGradient overprint inks _ -> PlateUses [] [] [overprint] [inks | not (all isProcessInk inks)]
+  _ -> mempty
+
 -- | One resource for each distinct shading in a page or form.
 gradientNames :: [Gradient] -> Map Gradient Int
 gradientNames gradients = Map.fromDistinctAscList (zip (Set.toAscList (Set.fromList gradients)) [1 ..])
 
-gradientResources :: ObjOf ref -> Map Gradient Int -> [(Text, ObjOf ref)]
-gradientResources srgb names =
-  [("Shading", ODict [("Sh" <> tshow n, shading srgb g) | (g, n) <- Map.toList names]) | not (Map.null names)]
+gradientResources :: ObjOf ref -> [([SpotInk], ObjOf ref)] -> Map Gradient Int -> [(Text, ObjOf ref)]
+gradientResources srgb spaces names =
+  [("Shading", ODict [("Sh" <> tshow n, shading srgb spaces g) | (g, n) <- Map.toList names]) | not (Map.null names)]
 
 screenGradient :: Gradient -> Gradient
-screenGradient (Gradient geometry (CmykGradient stops)) =
-  Gradient geometry (RgbGradient [(at, let (r, g, b) = Color.cmykPercentToRgb8 c in Color.rgb8Clamped r g b) | (at, c) <- stops])
-screenGradient gradient = gradient
+screenGradient gradient@(Gradient geometry colors) = case colors of
+  CmykGradient stops -> process stops
+  PlateGradient _ _ stops -> process [(at, c) | (at, c, _) <- stops]
+  RgbGradient _ -> gradient
+  where
+    process stops = Gradient geometry (RgbGradient [(at, let (r, g, b) = Color.cmykPercentToRgb8 c in Color.rgb8Clamped r g b) | (at, c) <- stops])
 
 -- | Paint the shading inside the path without letting the clip escape.
-shadeClipped :: FillRule -> (B.Builder -> B.Builder) -> Int -> B.Builder
-shadeClipped rule path name =
-  "q\n" <> path (case rule of NonZero -> "W n"; EvenOdd -> "W* n") <> "/Sh" <> B.intDec name <> " sh\nQ\n"
+shadeClipped :: FillRule -> (B.Builder -> B.Builder) -> Gradient -> Int -> B.Builder
+shadeClipped rule path (Gradient _ colors) name =
+  "q\n" <> foldMap (\overprint -> "/" <> B.byteString (TE.encodeUtf8 (overprintName overprint)) <> " gs\n") (gradientOverprint colors) <> path (case rule of NonZero -> "W n"; EvenOdd -> "W* n") <> "/Sh" <> B.intDec name <> " sh\nQ\n"
 
-shading :: ObjOf ref -> Gradient -> ObjOf ref
-shading srgb (Gradient geometry colors) =
+shading :: ObjOf ref -> [([SpotInk], ObjOf ref)] -> Gradient -> ObjOf ref
+shading srgb spaces (Gradient geometry colors) =
   ODict
     [ ("ShadingType", OInt kind),
       ("ColorSpace", colorSpace),
@@ -76,6 +124,8 @@ shading srgb (Gradient geometry colors) =
         )
       CmykGradient ss ->
         (OName "DeviceCMYK", [(at, map Color.percentRatio [c, m, y, k]) | (at, (c, m, y, k)) <- ss])
+      -- the space is written in the shading: its dictionary cannot name one of the resources
+      PlateGradient _ inks ss -> (fromMaybe (OName "DeviceCMYK") (lookup inks spaces), [(at, tints) | (at, _, tints) <- ss])
 
 interpolation :: [(Rational, [Rational])] -> ObjOf ref
 interpolation stops =

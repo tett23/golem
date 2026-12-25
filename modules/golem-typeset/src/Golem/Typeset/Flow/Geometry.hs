@@ -57,7 +57,7 @@ end indent, does not. A negative first-line indent only widens the first
 line.
 -}
 leavesNoCharacter :: Sp -> Indent -> Sp -> Bool
-leavesNoCharacter w (Indent s f e _) z = w >= z && w - s - max 0 f - e < z
+leavesNoCharacter w Indent {inStart = s, inFirst = f, inEnd = e} z = w >= z && w - s - max 0 f - e < z
 
 {- | G07128 (docs/adr/0389): the indents of the paragraph style sidenote
 leave no character on a line of the sidenote column, in style.toml or in
@@ -222,7 +222,7 @@ indentDiagnostics fid style locals geom =
       name `notElem` ["caption", "sidenote", "code", "display-math"],
       -- the entries of the table of contents are checked by G07117, with the reserve of the page number (docs/adr/0264)
       not ("toc-" `T.isPrefixOf` name),
-      let (lk, Indent s f e _) = paraLook st geom (Just name),
+      let (lk, Indent {inStart = s, inFirst = f, inEnd = e}) = paraLook st geom (Just name),
       let size = lkSize lk,
       -- the padding on both sides of a box counts (docs/adr/0271)
       let pad = case paraStyle st (Just name) of

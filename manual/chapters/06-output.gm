@@ -21,6 +21,7 @@ $ golem build --target pdf
 PDF は [code: build/pdf/] のフォルダに書かれます。
 入稿用の [code: --profile prod] でエラーが出て PDF を書けなかったときは、前の [code: build/pdf/] とページ情報も片付けます。
 [code: --profile dev] では、前の結果と比べられるように残します。
+片付けても、前に書き出せた PDF の控えは残っています（「[ref-title kept-pdf]」、[ref-page kept-pdf] ページ）。
 ファイルの名前は、[code: manifest.toml] の [code: id] から作ります。
 エディタに組版結果と原稿の対応を渡したいときは、[code: --source-map] を付けます。
 PDF の隣に [code: layout-map.json] を書き、各ページの仕上がりの寸法と段の位置、描いた文字ごとの原稿の位置、各段と各ページの本文が始まる原稿の位置を記録します。
@@ -242,6 +243,43 @@ golem cover jacket.json --output build/jacket
 外面のグロス PP やマット PP を指定した場合は、PDF と一緒に書き出す [code: finishing.json] に記録されます。
 絵柄を指定しない場合は、断裁線と折り線の位置を確認するためのテンプレートが出ます。
 
+@label pdf-replace
+## 完成した PDF のページの差し替え
+
+締め切りの直前に、一ページだけが崩れていると気付くことがあります。
+[code: golem pdf replace][index reading=ごーれむぴーでぃーえふりぷれーす: golem pdf replace] は、完成した PDF のページを、別の PDF のページに差し替えます。
+原稿も設定も読まずに PDF だけを扱うので、本を組み直せないときにも使えます。
+
+正しく組めたページの PDF を [code: fix.pdf] に用意し、本の 37 ページめを差し替えます。
+
+```sh
+golem pdf replace book.pdf \
+  --page 37=fix.pdf:1 --output out.pdf
+```
+
+[code: 37] は、ノンブルではなく、PDF の何ページめかを 1 から数えた番号です。
+[code: :1] は [code: fix.pdf] の 1 ページめを表し、省いても 1 ページめになります。
+何ページも差し替えるときは、[code: --page] を並べます。
+[code: --output] には、まだ無いファイルの名前を書きます。
+元の PDF は変わりません。
+
+差し替えるページは、元の PDF と同じ判型、塗り足し、[code: --marks]、出力インテントで作ってください。
+どれかが違うと、位置や色の合わないページが混ざらないように、エラーを出して何も書き出しません。
+
+特色や加工版を使う本では、PDF と一緒に書き出された [code: plates.json] も渡します。
+新しい PDF に合わせた [code: plates.json] が [code: out.pdf] の隣にできるので、元の [code: plates.json] とは別のディレクトリに出力します。
+
+```sh
+mkdir submit
+golem pdf replace book.pdf --page 37=fix.pdf \
+  --plates plates.json --output submit/out.pdf
+```
+
+終わると、差し替えたページ、消したリンクなどの数、差し替えたページを指すしおりの題が表示されます。
+同じ内容は [code: out.pdf.replaced.json] にも残ります。
+ノンブル、柱、前後のページとの文のつながりは検査されないので、目で確かめてください。
+読み上げに使う構造の情報は本の全体から外れるので、差し替えた PDF は入稿だけに使い、電子版として配らないでください。
+
 @label preflight
 ## 入稿の前の検査
 
@@ -384,6 +422,49 @@ $ golem preflight --rules ../printer.toml
 同じ本を別の印刷所に出すときは、[code: --rules] だけを替えれば済みます。
 設定のファイルに誤りがあると、原因に応じて G09001、G09100〜G09106 のエラーになり、PDF を組まずに終わります。
 設定に [code: name] を書くと、要約の行の「設定」にその名前が出ます。
+
+@label kept-pdf
+### 前に書き出せた PDF を使う
+
+[code: golem build] は、入稿用の PDF を書き出せるたびに、その控えを [code: .golem/kept-pdf/] に残します。
+残すのは、[code: --profile prod] の新しいものから三つと、[code: --profile dev] の最も新しいもの一つです。
+次のビルドがエラーで PDF を書けないと、控えの場所と、その後に変わったファイルの名前を画面に出します。
+
+控えは、今の原稿の PDF ではありません。
+締め切りの直前に控えを入稿するときは、全ページを見て、その後の直しが入っていなくてよいことを確かめてください。
+控えには、後から隠した文が残っていることもあります。
+要らなくなったら、[code: .golem/kept-pdf] のフォルダを消してかまいません。
+
+@label force-print
+## Golem の誤りで PDF が出ないとき
+
+原稿も設定も正しいのに、Golem が自分の誤りを見つけて PDF を書かないことが、まれにあります。
+G07107 と G07120 のメッセージには「Golem の誤りです」と書かれていて、原稿を直しても消えません。
+Golem の修正を待てない締め切りの直前には、[code: --force-print][index reading=ふぉーすぷりんと: --force-print] に出たコードを書くと、そのエラーだけを通して入稿用の PDF を書けます。
+
+```sh
+golem build --target pdf --profile prod \
+  --marks japanese --force-print G07120
+```
+
+通せるのは、しおりやリンクなど、紙に刷られない部分の誤りを示す G07107 と G07120 と、フォントの寸法の端数を示す G08134 の三つだけです。
+フォントにない字のように、刷り上がりが変わるエラーは通せません。
+ほかのエラーが一つでも残っていれば、PDF は書かれません。
+
+PDF は、いつもの [code: build/pdf/] ではなく、[code: build/pdf-forced/] に書かれます。
+通したエラーは画面に「強制出力」と表示され、PDF の隣の [code: forced-print.json] にも残ります。
+
+入稿の前に、次の二つを確かめてください。
+
+- 同じ [code: --marks] と [code: --force-print] を付けて [code: golem preflight] を実行し、G09002 と G09019 が出ないこと。ほかのエラーが残るときは、その一覧を印刷所に伝え、受け付けてもらえるかを聞きます。
+- 要約に表示される [code: shem separate] のコマンドを実行し、警告が出ずに終わること。Shem は、PDF を印刷の版に分ける別のソフトウェアです。
+
+ルビの親文字の中に [code: \[endnote\]] を書いたときの G07107 と G07120 は、通さないでください。
+このときは注の印が紙面から欠けています。
+注をルビの前か後に移せば、エラーは出なくなります。
+
+通した PDF では、しおり、リンク、読み上げの順が欠けたり乱れたりします。
+入稿だけに使い、電子版として配らないでください。
 
 @label pdf-screen
 ## 画面で読む PDF

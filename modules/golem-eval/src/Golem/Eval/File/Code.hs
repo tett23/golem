@@ -87,6 +87,7 @@ codeArgs ctx _ extra = foldl (\m a -> m >>= \acc -> step acc a) (pure (CodeArgs 
           Left d -> report d >> pure Nothing
       A.CommandArg _ -> pure (Just Nothing)
       A.CaptionArg _ -> pure (Just Nothing)
+      A.ProseArg {} -> pure (Just Nothing)
     bool = \case
       "true" -> Just True
       "false" -> Just False

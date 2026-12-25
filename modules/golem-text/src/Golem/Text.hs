@@ -56,7 +56,7 @@ data Ctx = Ctx
     -- | the markers of [lists] (golem-driver ADR 0013)
     cLists :: TextLists,
     -- | the formatted entries of the bibliography by key (golem-doc ADR 0004, 0005)
-    cBibliography :: Map Text [EntryPart],
+    cBibliography :: Map Text [EntryPart Inline],
     -- | the depth of the list around (0 outside lists)
     cDepth :: Int,
     -- | whether the captions of tables are after them, [tables] caption-position (docs/adr/0262)
@@ -84,7 +84,7 @@ line break (Nothing is body; docs/adr ADR 0006, 0014, 0049). The notes of a chap
 after a title (golem-driver ADR 0026). @captionBelow@ puts the captions of
 tables after them (docs/adr/0262).
 -}
-renderText :: Text -> Text -> Bool -> (FileId -> Maybe Text -> (Int, Int)) -> TextLists -> Bool -> Map Text [EntryPart] -> RubyAdjacent -> TextVariant -> FileTable -> Book -> [(FilePath, Text)]
+renderText :: Text -> Text -> Bool -> (FileId -> Maybe Text -> (Int, Int)) -> TextLists -> Bool -> Map Text [EntryPart Inline] -> RubyAdjacent -> TextVariant -> FileTable -> Book -> [(FilePath, Text)]
 renderText lang numberDefault dev firstLine lists captionBelow bib adjacent variant ft book =
   [ (replaceExtension (fromMaybe "unknown" (lookupPath fid ft)) "txt", file (ctxOf docIndex fid) d (if isLast then chapter else []))
   | chapter <- indexedChapters,

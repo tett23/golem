@@ -16,7 +16,7 @@ import Golem.Bibliography.Formats
 import Golem.Bibliography.Names qualified as Names
 import Golem.Bibliography.Style
 import Golem.Doc.Citation (CitePiece (..))
-import Golem.Doc.IR (Locator (..), LocatorLabel (..), LocatorValue (..), locatorLabelName)
+import Golem.Doc.IR (Inline, Locator (..), LocatorLabel (..), LocatorValue (..), locatorLabelName)
 import Golem.Numerals.Notation (Notation, notationName, writeNumber)
 import Golem.Syntax.Span (SrcSpan)
 
@@ -47,22 +47,22 @@ nameProblem = \case
       Names.RetentionOverMaximum -> "G03144"
 
 -- | Labels use the same record fields and number notation as entry pieces.
-formatBibliographyLabelWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either BibliographyProblem Text
+formatBibliographyLabelWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRecord a -> Either BibliographyProblem Text
 formatBibliographyLabelWithSuffix suffix style number record = do
   fragments <- recordFragments suffix False Nothing style number Nothing record (maybe [] pure (bsLabel style))
-  pure (foldMap (\case BibliographyField _ value -> value; BibliographyLiteral value -> value) (concat fragments))
+  pure (foldMap (\case BibliographyField _ value _ -> value; BibliographyLiteral value -> value) (concat fragments))
 
 -- | The scope supplies the disambiguation suffix; number notation precedes it.
-formatBibliographyRecordWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either BibliographyProblem [EntryPart]
+formatBibliographyRecordWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRecord a -> Either BibliographyProblem [EntryPart a]
 formatBibliographyRecordWithSuffix suffix style number record = do
   (entry, fragments) <- recordEntryFragments suffix style number record
   pure (bibliographyEntryParts (btCharStyles entry) fragments)
 
 -- | The fields of a list entry whose period meets the next literal's (root ADR 0487).
-bibliographyRecordDoubledPeriodsWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either BibliographyProblem [Text]
+bibliographyRecordDoubledPeriodsWithSuffix :: Text -> BibliographyStyle d -> Int -> CslRecord a -> Either BibliographyProblem [Text]
 bibliographyRecordDoubledPeriodsWithSuffix suffix style number record = bibliographyDoubledPeriods . concat . snd <$> recordEntryFragments suffix style number record
 
-recordEntryFragments :: Text -> BibliographyStyle d -> Int -> CslRecord -> Either BibliographyProblem (BibliographyType, [[BibliographyFragment]])
+recordEntryFragments :: Text -> BibliographyStyle d -> Int -> CslRecord a -> Either BibliographyProblem (BibliographyType, [[BibliographyFragment a]])
 recordEntryFragments suffix style number record = do
   entry <- maybe (Left (missingItem "文献種別の書式がありません")) Right (bibliographyTypeFor (fromMaybe "" (ceType (recordEntry record))) style)
   sources <- maybe (Left (missingItem "文献種別の pieces がありません")) Right (btPieces entry)
@@ -83,18 +83,18 @@ data BibliographyCitationForm
   | DeferredSubsequentCitationForm !(SrcSpan, Int)
   deriving stock (Eq, Show)
 
-formatBibliographyCitationFormWithSuffix :: BibliographyCitationForm -> Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either BibliographyProblem [CitePiece]
+formatBibliographyCitationFormWithSuffix :: BibliographyCitationForm -> Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord Inline -> Either BibliographyProblem [CitePiece]
 formatBibliographyCitationFormWithSuffix form suffix style number location record = do
   let (target, _, _, _) = citationTemplates form style
   fragments <- citationFragments form suffix style number location record
   pure
     [ case fragment of
-        BibliographyField "first-note" _
+        BibliographyField "first-note" _ _
           | Just (targetSpan, n) <- target ->
               CiteNoteNumber targetSpan n (notationName <$> notation) (maybe (Just (T.pack (show n))) (\selectedNotation -> writeNumber selectedNotation (toInteger n)) notation)
-        BibliographyField "number" value | value == T.pack (show number) -> CiteNumber (ceId (recordEntry record)) number
-        BibliographyField "number" value -> CiteReference (ceId (recordEntry record)) value
-        BibliographyField "locator" value
+        BibliographyField "number" value _ | value == T.pack (show number) -> CiteNumber (ceId (recordEntry record)) number
+        BibliographyField "number" value _ -> CiteReference (ceId (recordEntry record)) value
+        BibliographyField "locator" value _
           | Just label <- citationLocatorLabel style location,
             Just at <- location ->
               let kind = locatorLabelName (locLabel at)
@@ -104,13 +104,13 @@ formatBibliographyCitationFormWithSuffix form suffix style number location recor
                in if not explicit
                     then if T.null label then CiteText value else CiteLocator label value
                     else CiteLocatorFormatted label delimiter value (position == "after")
-        BibliographyField _ value -> CiteText value
+        BibliographyField _ value markup -> maybe (CiteText value) (CiteInlines value) markup
         BibliographyLiteral value -> CiteText value
     | (fragment, notation) <- fragments
     ]
 
 -- | The fields of a citation whose period meets the next literal's (root ADR 0487).
-bibliographyCitationDoubledPeriodsWithSuffix :: BibliographyCitationForm -> Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either BibliographyProblem [Text]
+bibliographyCitationDoubledPeriodsWithSuffix :: BibliographyCitationForm -> Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord a -> Either BibliographyProblem [Text]
 bibliographyCitationDoubledPeriodsWithSuffix form suffix style number location record =
   bibliographyDoubledPeriods . map fst <$> citationFragments form suffix style number location record
 
@@ -125,7 +125,7 @@ citationTemplates form style = case form of
     note = bsCitationMode style == Just "note"
     subsequent declaration = bsSubsequent declaration <|> bsCitation declaration
 
-citationFragments :: BibliographyCitationForm -> Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> Either BibliographyProblem [(BibliographyFragment, Maybe Notation)]
+citationFragments :: BibliographyCitationForm -> Text -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord a -> Either BibliographyProblem [(BibliographyFragment a, Maybe Notation)]
 citationFragments form suffix style number location record = do
   let (target, typeTemplate, globalTemplate, firstNote) = citationTemplates form style
       selected = do
@@ -135,11 +135,11 @@ citationFragments form suffix style number location record = do
   sources <- maybe (Left (missingItem "citation がありません")) Right (selected <|> globalTemplate style)
   concat <$> recordFragmentsDeferring (\name -> name == "first-note" && isJust target) suffix (bsCitationMode style `elem` [Just "numeric", Just "author-year"]) firstNote style number location record sources
 
-recordFragments :: Text -> Bool -> Maybe Integer -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> [Text] -> Either BibliographyProblem [[BibliographyFragment]]
+recordFragments :: Text -> Bool -> Maybe Integer -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord a -> [Text] -> Either BibliographyProblem [[BibliographyFragment a]]
 recordFragments suffix shortAuthor firstNote style number location record sources =
   map (map fst) <$> recordFragmentsDeferring (const False) suffix shortAuthor firstNote style number location record sources
 
-recordFragmentsDeferring :: (Text -> Bool) -> Text -> Bool -> Maybe Integer -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord -> [Text] -> Either BibliographyProblem [[(BibliographyFragment, Maybe Notation)]]
+recordFragmentsDeferring :: (Text -> Bool) -> Text -> Bool -> Maybe Integer -> BibliographyStyle d -> Int -> Maybe Locator -> CslRecord a -> [Text] -> Either BibliographyProblem [[(BibliographyFragment a, Maybe Notation)]]
 recordFragmentsDeferring defer suffix shortAuthor firstNote style number location record sources = do
   pieces <- traverse (first ("G03304",) . parseBibliographyPiece bibliographyFields) sources
   let fields = concatMap bibliographyPieceFields pieces
@@ -162,8 +162,8 @@ recordFragmentsDeferring defer suffix shortAuthor firstNote style number locatio
       raw key
         | Set.member key ordinalFields = recordNumberText key record <|> recordText key record
         | otherwise = recordText key record
-  fragments <- first ("G03171",) (renderBibliographyFragmentsDeferring defer value pieces)
-  pure [[(case fragment of BibliographyField "year" text -> BibliographyField "year" (text <> suffix); _ -> fragment, notation) | (fragment, notation) <- piece] | piece <- fragments]
+  fragments <- first ("G03171",) (renderBibliographyFragmentsDeferring defer value (recordMarkup record) pieces)
+  pure [[(case fragment of BibliographyField "year" text markup -> BibliographyField "year" (text <> suffix) markup; _ -> fragment, notation) | (fragment, notation) <- piece] | piece <- fragments]
   where
     people key = [case name of PersonalName family given -> Names.PersonalName family given; LiteralName literal -> Names.LiteralName literal | CslPerson name _ <- recordNames key record]
     names fields key

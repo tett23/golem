@@ -14,6 +14,9 @@ module Golem.Doc.Drawing
     DeclaredDrawing,
     ResolvedDrawing,
     ProcessColor,
+    Paint (..),
+    PrintInks (..),
+    processPaint,
     Shading (..),
     figureDrawingSource,
     isFigureDrawingSource,
@@ -25,9 +28,37 @@ import Data.Text qualified as T
 
 type DeclaredDrawing = Drawing Text Text
 
-type ResolvedDrawing = Drawing ProcessColor Shading
+type ResolvedDrawing = Drawing Paint Shading
 
 type ProcessColor = (Int, Int, Int, Int)
+
+{- | A swatch resolved: its process colour in percent, the alternate colour
+of a swatch of plates, and what the PDF for print paints with instead
+(root ADR 0792). The PDF for the screen, HTML and EPUB use the process
+colour alone.
+-}
+data Paint = Paint
+  { paintProcess :: !ProcessColor,
+    paintPrint :: !(Maybe PrintInks)
+  }
+  deriving stock (Eq, Show)
+
+{- | The plates of a swatch in the order of their names, each with its
+alternate colour and its tint, both from 0 to 65535, and the overprint of
+strokes and fills and its mode. A process colour with overprint has no
+plates.
+-}
+data PrintInks = PrintInks
+  { piPlates :: ![(Text, ProcessColor, Int)],
+    piOverprintStroke :: !Bool,
+    piOverprintFill :: !Bool,
+    piOverprintMode :: !Int
+  }
+  deriving stock (Eq, Show)
+
+-- | A process colour without overprint.
+processPaint :: ProcessColor -> Paint
+processPaint c = Paint c Nothing
 
 data Drawing color gradient
   = Drawing !Rational !Rational !Text ![Item color gradient]
@@ -98,8 +129,8 @@ data Transform
   deriving stock (Eq, Show)
 
 data Shading
-  = Axial !(Rational, Rational) !(Rational, Rational) ![(Rational, ProcessColor)]
-  | Concentric !(Rational, Rational) !Rational ![(Rational, ProcessColor)]
+  = Axial !(Rational, Rational) !(Rational, Rational) ![(Rational, Paint)]
+  | Concentric !(Rational, Rational) !Rational ![(Rational, Paint)]
   deriving stock (Eq, Show)
 
 {- | The reference to a native drawing placed by an explicit @figure.

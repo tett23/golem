@@ -36,6 +36,7 @@ import ImportSpec qualified
 import Numeric (readHex)
 import PaintSpec qualified
 import RegistrationReader (PtRect (..), checkRegistration, pdfRegistration)
+import ReplaceSpec qualified
 import SecuritySpec qualified
 import StructureReader (pdfStructureText)
 import System.Directory (findExecutable)
@@ -1260,6 +1261,7 @@ tests tinyJpeg =
       FormMatrixSpec.tests,
       HorizontalScalingSpec.tests,
       PaintSpec.tests,
+      ReplaceSpec.tests,
       testGroup "exact widths and vertical metrics (golem-pdf ADR 0019)" (metricTests tinyJpeg),
       testGroup
         "CIDSystemInfo (ADR 0006)"
