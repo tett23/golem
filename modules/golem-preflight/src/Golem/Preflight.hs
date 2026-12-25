@@ -27,7 +27,7 @@ import Data.Text qualified as T
 import Golem.Color qualified as Color
 import Golem.Length (Sp)
 import Golem.Length qualified as L
-import Golem.Pdf (ColorSpace (..), ColorUse (..), FigureContent (..), ImageData (..), ImportedPage (..), PageImage (..), Paint (..), PaintSource (..), PaintSpace (..), Transparency (..), TransparencyKind (..), X4Problem (..), reasonText, x4Clause, x4Ledger, x4Object, x4Page, x4Reason, x4Rule, x4Unchecked)
+import Golem.Pdf (ColorSpace (..), ColorUse (..), Drawing (..), DrawingUse (..), FigureContent (..), ImageData (..), ImportedPage (..), PageImage (..), Paint (..), PaintSource (..), PaintSpace (..), Transparency (..), TransparencyKind (..), X4Problem (..), drawingUse, drawnFromSvg, reasonText, thinnestLine, x4Clause, x4Ledger, x4Object, x4Page, x4Reason, x4Rule, x4Unchecked)
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight.FontMetrics (fontMetrics)
 import Golem.Preflight.FontSubset (fontSubset)
@@ -342,7 +342,10 @@ colorUseName = \case
   UseIcc _ _ -> "icc"
   UseLab -> "lab"
 
--- | G09008: an image in a colour space the rules do not allow; for a PDF figure, all of them in one.
+{- | G09008: an image in a colour space the rules do not allow; for a PDF
+figure and a drawing of Emet (root ADR 0794), all of them in one. TikZ and
+@hide have no items here: the page draws them, and G09021 and G09108 read it.
+-}
 imageColorSpace :: Rules -> View -> [Diagnostic]
 imageColorSpace r v =
   concat
@@ -356,8 +359,10 @@ imageColorSpace r v =
     spacesOf iv = case ivContent iv of
       RasterFigure img -> [colorSpaceName (imgColor img)]
       VectorFigure page -> nub (map colorUseName (ipColors page))
-      -- an SVG figure is sRGB (golem-pdf ADR 0009)
-      SvgFigure _ -> ["rgb"]
+      SvgFigure drawing
+        -- an SVG figure is sRGB (golem-pdf ADR 0009)
+        | drawnFromSvg drawing -> ["rgb"]
+        | otherwise -> let used = duSpaces (drawingUse drawing) in [colorUseName c | c <- [UseGray, UseRgb, UseCmyk], c `elem` used]
 
 -- | G09009: a CMYK image with a profile other than the output intent's.
 imageIcc :: Rules -> View -> [Diagnostic]
@@ -521,15 +526,17 @@ pdfXLocation p =
         <> [pagesPhrase [n] | Just n <- [x4Page p]]
         <> ["オブジェクト " <> tshow n | Just n <- [x4Object p]]
 
--- | G09015: the total ink of a swatch used.
+-- | G09015: the total ink of a swatch used, on the pages or in a drawing of Emet (root ADR 0794).
 inkCoverage :: Rules -> View -> [Diagnostic]
-inkCoverage r v =
-  concat
-    [ at (ruInkCoverage r) "G09015" (vwStyleSpan v) ("色の総インキ量が多すぎます: " <> name <> "（" <> tshow total <> "%、" <> tshow (ruInkMax r) <> "% 超）") [("total", FactInt (toInteger total))]
-    | (name, (c, m, y, k)) <- Map.toList (vwSwatchesUsed v),
-      let total = c + m + y + k,
-      toInteger total > toInteger (ruInkMax r)
-    ]
+inkCoverage r v
+  | ruInkCoverage r == LevelOff = []
+  | otherwise =
+      concat
+        [ at (ruInkCoverage r) "G09015" (vwStyleSpan v) ("色の総インキ量が多すぎます: " <> name <> "（" <> tshow total <> "%、" <> tshow (ruInkMax r) <> "% 超）") [("total", FactInt (toInteger total))]
+        | (name, (c, m, y, k)) <- Map.toList (Map.union (vwSwatchesUsed v) (vwFigureSwatches v)),
+          let total = c + m + y + k,
+          toInteger total > toInteger (ruInkMax r)
+        ]
 
 -- | G09016: the pages are not a multiple of multiple-of.
 pageCount :: Rules -> View -> [Diagnostic]
@@ -550,14 +557,36 @@ blankPages r v = case [pvIndex p | p <- vwPages v, pvBlank p] of
   ps -> at (ruBlankPages r) "G09017" (vwManifestSpan v) ("空白のページです（" <> pagesPhrase ps <> "）") [pagesFact ps]
 
 {- | G09018: rules thinner than min, per kind; not the decorations drawn
-again on the other page of a spread (root ADR 0492).
+again on the other page of a spread (root ADR 0492). Then the drawings of
+Emet with a line thinner than min on the paper, one per figure with its
+thinnest line (root ADR 0794); one command can return more than one, so
+the path tells them apart.
 -}
 strokeWeight :: Rules -> View -> [Diagnostic]
-strokeWeight r v =
-  concat
-    [ at (ruStrokeWeight r) "G09018" (vwStyleSpan v) ("線が細すぎます: " <> kind <> "（" <> mmText w <> "、" <> mmText (ruStrokeMin r) <> " 未満、" <> pagesPhrase ps <> "）") [pagesFact ps]
-    | (kind, ps, w : _) <- groups [(rvKind ru, pvIndex p, rvWeight ru) | p <- vwPages v, ru <- pvRules p, rvGutter ru /= RuleAcrossFromPartner, rvWeight ru < ruStrokeMin r]
-    ]
+strokeWeight r v
+  | ruStrokeWeight r == LevelOff = []
+  | otherwise =
+      concat
+        ( [ thin (vwStyleSpan v) kind w ps
+          | (kind, ps, w : _) <- groups [(rvKind ru, pvIndex p, rvWeight ru) | p <- vwPages v, ru <- pvRules p, rvGutter ru /= RuleAcrossFromPartner, rvWeight ru < ruStrokeMin r]
+          ]
+            <> [ thin sp ("図版の線 " <> path) (minimum ws) ps
+               | ((sp, path), ps, ws@(_ : _)) <- groups [((ivSpan iv, ivPath iv), n, w) | (n, iv) <- images v, Just w <- [figureLine iv], w < ruStrokeMin r]
+               ]
+        )
+  where
+    thin sp what w ps = at (ruStrokeWeight r) "G09018" sp ("線が細すぎます: " <> what <> "（" <> mmText w <> "、" <> mmText (ruStrokeMin r) <> " 未満、" <> pagesPhrase ps <> "）") [pagesFact ps]
+
+-- | The thinnest line of a drawing of Emet as it is on the paper, whole and before it is turned (root ADR 0794).
+figureLine :: ImageView -> Maybe Sp
+figureLine iv = case ivContent iv of
+  SvgFigure drawing
+    | not (drawnFromSvg drawing) ->
+        let (width, height) = drSize drawing
+            Rect _ _ rw rh = ivPlaced iv
+            (w, h) = if ivTurned iv then (rh, rw) else (rw, rh)
+         in thinnestLine (fromInteger (L.unSp w) / width, fromInteger (L.unSp h) / height) (drawingUse drawing)
+  _ -> Nothing
 
 -- | Each once, in the order of the first.
 nubOrdered :: (Eq a) => [a] -> [a]

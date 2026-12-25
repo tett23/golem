@@ -475,7 +475,6 @@ CI が生成した最新のゲラを URL で共有すれば、関係者は常に
 - **DVI 出力**：DVI のフォントモデルは OpenType のグリフの置換と配置（GSUB と GPOS）を表現できず、モダンな組版と両立しない。PDF を直接生成する。
 - **Markdown のインライン記法**：強調などのインライン要素はすべて角括弧のコマンド記法で書く。行指向の軽量記法はブロック層（見出し、リスト、定義リスト）に限って残す。
 - **マクロ**：構文 `[!` と `@!` の予約のみ行い、実装しない。予約された記法を書くと [G01100](diagnostics/01.md#g01100) になる（[ADR 0115](adr/0115-reserved-syntax-code.md)）。導入する場合も hygienic な AST 変換[^hygienic]に限り、テキスト置換型は採らない。
-- **スポットカラー**：プロセスカラーのみ扱う。色は名前で指定し、出力インテント[^intent]（Japan Color 2001 Coated）に束縛して解決する。トンボのレジストレーションの色（Separation の `All`）だけは例外とする（[golem-pdf ADR 0007](golem-pdf/adr/0007-registration-crop-marks.md)）。特色を扱う予定は [docs/roadmap.md](roadmap.md) に書く。
 - **雑誌級のレイアウトエンジン**：レイアウト IR はフレーム間制約（レベル 3）[^frame-levels]まで表現できる型を持つが、今のエンジンは単一フローと除外領域（レベル 1、図版の回り込み）のみ実装する。エンジンは未実装の制約に遭遇したらエラーで停止し、黙って無視しない。
 - **ユーザー定義の lint / fmt ルールと lint の抑制**：ルールは処理系が固定し、個別の箇所で警告を止める手段も持たない。ユーザー拡張を許すと、ルールの妥当性をめぐる合意コストが処理系の外に漏れ出すためである。notice の抑制（`silence-notices` と `--no-notices`）は lint の警告の抑制ではない。lint の規則が出す notice は、誤検知の余地のある規則に限る（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)、[root ADR 0647](adr/0647-report-paragraphs-starting-with-a-number-and-a-period.md)）。
 - **数式の組版**：行の中の数式は `[math: 式]`、独立した行の数式と TikZ の図は、`@math` を前に置いたコードブロックで書く（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。TikZ の図は `[math alt="…": 図]` で行の中にも置ける（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
@@ -16734,15 +16733,44 @@ PDF に置けない図版は、プリフライトの検査では扱わない。
 そのため、`image-unplaceable` の検査（G09005）は廃止し、`preflight.toml` に書くと知らないキー（G09103）になる（[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[Golem ADR 0321](adr/0321-preflight-rule-error-causes.md)）。
 
 図版の検査は、ページの図版の一覧に対して行う。
-一覧には、PNG と JPEG のほか、PDF と SVG の図版も載る。
-図版の形式ごとの扱いは、次の表のとおりである（[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)）。
+一覧には、PNG と JPEG のほか、PDF と SVG の図版と、[Emet の図版](#emet-が返すレイアウト-ir-の図版)（`Layout.Drawing` と `Pdf.Program`）も載る。
+図版の形式ごとの扱いは、次の表のとおりである（[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、[root ADR 0794](adr/0794-check-the-inks-and-lines-of-golem-drawn-figures.md)）。
 
-| 検査 | PDF の図版 | SVG の図版 |
-| --- | --- | --- |
-| G09006、G09007 | 検査しない（PNG と JPEG の図版だけを検査し、PDF の図版の中の画像の解像度は検査しない） | 検査しない |
-| G09008 | 使う色空間のうち許さないものをすべて並べて一つの diagnostic にする。sRGB に置き換えた DeviceRGB は `rgb` とし、ICCBased は成分の数で `gray`、`rgb`、`cmyk` とする | `rgb` とする |
-| G09009 | CMYK の ICCBased のプロファイルが出力インテントと違えば出す | 検査しない |
-| G09011 | その矩形で検査する | その矩形で検査する |
+| 検査 | PDF の図版 | SVG の図版 | Emet の図版 |
+| --- | --- | --- | --- |
+| G09006、G09007 | 検査しない（PNG と JPEG の図版だけを検査し、PDF の図版の中の画像の解像度は検査しない） | 検査しない | 検査しない |
+| G09008 | 使う色空間のうち許さないものをすべて並べて一つの diagnostic にする。sRGB に置き換えた DeviceRGB は `rgb` とし、ICCBased は成分の数で `gray`、`rgb`、`cmyk` とする | `rgb` とする | 描画に使う色の色空間のうち許さないものを、`gray`、`rgb`、`cmyk` の順にすべて並べて一つの diagnostic にする |
+| G09009 | CMYK の ICCBased のプロファイルが出力インテントと違えば出す | 検査しない | 検査しない |
+| G09011 | その矩形で検査する | その矩形で検査する | その矩形で検査する |
+| G09015 | 検査しない | 検査しない | 描画に使うスウォッチを検査する |
+| G09018 | 検査しない | 検査しない | 描く線を、紙面での太さで検査する |
+
+Emet の図版の検査は、描画に実際に使う色と線だけを読む。
+色や線幅を設定しただけで描かなければ、数えない。
+文字で描いた絵（「[文字で描いた絵](#文字で描いた絵)」）も、Emet の図版として検査する。
+TikZ の図と `@hide` の黒塗りは、ページの内容として描くので、G09008、G09015、G09018 では扱わない。
+その色は、G09021 と G09108 が調べる。
+
+Emet の図版の G09008 の色空間は、次のとおり決める。
+
+| 使う色 | 色空間 |
+| --- | --- |
+| `cmyk` のスウォッチ | `cmyk`（墨だけのスウォッチも同じ） |
+| `plates` のスウォッチ | 数えない（特色と加工版は G09020 が受け持つ） |
+| `FillColorSpace` か `StrokeColorSpace` で色空間だけを指定した色 | `DeviceGray` は `gray`、`DeviceCMYK` は `cmyk`、`DeviceRGB` と `GolemSRGB` は `rgb` |
+| 色も色空間も指定しない `Pdf.Program` の描画 | `rgb` |
+
+G09015 は、図版の塗りと線と、グラデーションのすべての停止点のスウォッチを、文字や背景のスウォッチと同じく C、M、Y、K の和で調べる。
+`plates` のスウォッチでは、代替色の和を調べる。
+メッセージには、色（CMYK の値と、版ごとの濃度）が等しいスウォッチのうち、名前の順で最初のものを書く。
+図版の外で使った等しいスウォッチがあれば、その名前で一つだけ出す。
+G09021 のメッセージに書くスウォッチの名前は、図版の外で使ったスウォッチから引く。
+
+G09018 が調べる紙面での太さは、線幅に、グループの変換と図版の配置による縮みを掛けた値である。
+縦と横の倍率が違うときは、線の向きによらず、最も細くなる向きの倍率を掛ける。
+図版を回しても、ページや段で切っても、太さは変わらない。
+diagnostic は図版ごとに一つ、図版の位置に出し、最も細い線の太さを示す。
+図版の線は、G09012 では調べない。
 
 `rotate=true` で回した図版とキャプションの行は、回した後のページの上の矩形で検査する（[golem-driver ADR 0034](golem-driver/adr/0034-fit-figures-to-column.md)）。
 回した図版の G09006 と G09007 の実効の解像度は、画素の幅を矩形の高さで、画素の高さを矩形の幅で割った値の小さいほうとする。
@@ -16819,7 +16847,7 @@ C、M、Y の版に出る色は、次のとおりである。
 - 初めの三つの成分のどれかが 0 でない `DeviceCMYK` と 4 成分の `ICCBased` の色
 - `DeviceGray`、1 成分の `ICCBased`、`Separation All` を除くほかの色空間の色（成分によらない）
 
-Form XObject の中の色（PDF と SVG の図版）と画像は G09008 が受け持つので、G09021 は数えない。
+Form XObject の中の色（PDF、SVG、Emet の図版）と画像は G09008 が受け持つので、G09021 は数えない。
 
 取り込む PDF の図版の特色と、埋め込まないフォントは G08123 で拒む。
 `style.toml` で宣言した版は、`preflight.toml` の `[spot-colors]` の `allowed` に同じ `name` と `role` を書いた場合に限り、G09020 の対象から除く。

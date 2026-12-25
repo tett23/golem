@@ -171,7 +171,7 @@ tests =
             let rectangle = Rect 65536 6553600 655360 655360
                 source = mkSpan (FileId 0) 0 1
                 image = P.RasterFigure (P.ImageData 100 100 8 P.CsCmyk Nothing "" False False Nothing)
-                hazard p = p {V.pvLines = [V.LineView rectangle "本文の行" source Nothing], V.pvImages = [V.ImageView rectangle image source "image.jpg" False]}
+                hazard p = p {V.pvLines = [V.LineView rectangle "本文の行" source Nothing], V.pvImages = [V.ImageView rectangle image source "image.jpg" False rectangle]}
                 ds = filter ((`elem` [DiagnosticCode "G09011", DiagnosticCode "G09012"]) . diagCode) (V.check printRules view {V.vwPages = map hazard (V.vwPages view)})
             length ds @?= 2
             assertBool (show ds) (all (("左" `T.isInfixOf`) . diagMessage) ds)

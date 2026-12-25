@@ -8,6 +8,7 @@ module Golem.Pdf.Gradient
     gradientPlates,
     gradientOverprint,
     swatchGradient,
+    gradientSwatches,
     screenGradient,
     shadeClipped,
   )
@@ -70,6 +71,16 @@ swatchGradient stops
     tint sw ink
       | process sw = let (c, m, y, k) = alternateSwatch sw in maybe 0 Color.percentRatio (lookup ink (zip processInks [c, m, y, k]))
       | otherwise = maybe 0 (\t -> toInteger t % 65535) (lookup ink (swatchInks sw))
+
+{- | The swatches of the stops, from the colours 'swatchGradient' gives, for
+'swatchColor': the overprint is that of the gradient. None for sRGB.
+-}
+gradientSwatches :: GradientColors -> [Swatch]
+gradientSwatches = \case
+  RgbGradient _ -> []
+  CmykGradient stops -> [Swatch c m y k | (_, (c, m, y, k)) <- stops]
+  PlateGradient overprint inks stops ->
+    [PrintSwatch cmyk [(ink, round (tint * 65535)) | (ink, tint) <- zip inks tints, not (isProcessInk ink)] overprint | (_, cmyk, tints) <- stops]
 
 -- | The graphics state a gradient of plates paints with.
 gradientOverprint :: GradientColors -> Maybe Overprint
