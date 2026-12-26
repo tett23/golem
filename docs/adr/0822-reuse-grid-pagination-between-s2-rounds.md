@@ -1,6 +1,6 @@
 # ADR 0822: S2 の二周目から前の周の格子のページ割り付けを再利用する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -1,6 +1,6 @@
 # ADR 0823: ページを描画したらグリフごとの記録を要約して解放する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
