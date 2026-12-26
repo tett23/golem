@@ -134,8 +134,8 @@ measure() (
   if [ "$os" = Linux ]; then
     rm -rf build .golem "$XDG_CACHE_HOME"
     profile="$work/cachegrind.out"
-    if ! instructions=$(cachegrind_count "$profile" "$logs/cachegrind.log" "$binary" "$@" \
-      2>"$logs/cachegrind-stderr.log" >"$logs/cachegrind-stdout.jsonl"); then
+    if ! instructions=$(cachegrind_count "$profile" "$logs/cachegrind.log" "$logs/cachegrind-stdout.jsonl" \
+      "$binary" "$@" 2>"$logs/cachegrind-stderr.log"); then
       cat "$logs/cachegrind-stderr.log" >&2
       fail "$book $variant sample $sample: Cachegrind instruction measurement failed"
     fi
