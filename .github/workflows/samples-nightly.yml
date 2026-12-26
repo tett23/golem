@@ -50,6 +50,13 @@ jobs:
             cp build/pdf/*.pdf "$RUNNER_TEMP/chemistry-pdfs/$side.pdf"
             cp build/pdf/pages.json "$RUNNER_TEMP/chemistry-pdfs/$side-pages.json"
           done
+      - name: Verify that a concealed figure stays concealed
+        run: |
+          cd samples/chemistry
+          printf '\n@hide page=106 x=0mm y=0mm width=148mm height=210mm\n' >> chapters/10.gm
+          rm -rf build .golem
+          "$RUNNER_TEMP/head/golem" build --target pdf --profile prod --marks japanese --source-map +RTS -N1 -RTS
+          cp build/pdf/*.pdf "$RUNNER_TEMP/chemistry-pdfs/concealed.pdf"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: chemistry-pdf-extraction
