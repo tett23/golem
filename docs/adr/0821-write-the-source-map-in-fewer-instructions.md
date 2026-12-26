@@ -1,6 +1,6 @@
 # ADR 0821: 対応表を書く処理の計算量を減らし、SHA-256 を箱なしの値で計算する
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
