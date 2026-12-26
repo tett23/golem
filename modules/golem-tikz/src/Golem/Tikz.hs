@@ -79,15 +79,17 @@ type Color = CmykColor
 data NodeBox = NodeBox
   { nbWidth :: !Double,
     nbHeight :: !Double,
-    nbDepth :: !Double
+    nbDepth :: !Double,
+    nbTop :: !Double
   }
   deriving stock (Eq, Show)
 
--- | A line of the type of a node of @text width@ (root ADR 0805): the width of what is in it, its height and depth, and its parts.
+-- | A line of the type of a node of @text width@ (root ADR 0805): the width of what is in it, its height, depth, spacing top, and its parts.
 data TextLine = TextLine
   { txWidth :: !Double,
     txHeight :: !Double,
     txDepth :: !Double,
+    txTop :: !Double,
     txRuns :: ![LabelRun]
   }
   deriving stock (Eq, Show)
@@ -2047,14 +2049,15 @@ data NodeText = NodeText
   }
 
 {- | The text of a node set by its @align@, @font=@ and @text width@. The
-lines are 1.2 times the size of @font=@ apart. With @text width@ (root ADR
+lines use a base pitch of 1.2 times the size of @font=@, widened for
+the adjacent line metrics (root ADR 0820). With @text width@ (root ADR
 0805) the box is as wide as that, whatever is in it, and a line of the
 source is a paragraph broken in it; a line that is too long starts where
 the box does.
 -}
 nodeText :: TikzEnv -> Opts -> LabelText -> NodeText
 nodeText env o label = case (oTextWidth o, ltLines label) of
-  (_, []) -> NodeText (NodeBox 0 0 0) [] []
+  (_, []) -> NodeText (NodeBox 0 0 0 0) [] []
   (Nothing, [(_, runs)]) -> let line = lineOf runs in NodeText (boxOf line) [((0, 0), runs) | not (null (txRuns line))] []
   (Nothing, rows) ->
     let set = [(gap, lineOf runs) | (gap, runs) <- rows]
@@ -2063,16 +2066,25 @@ nodeText env o label = case (oTextWidth o, ltLines label) of
   where
     lineOf runs = case trimLine runs of
       [] -> blank
-      line -> let NodeBox w h d = teNode env line in TextLine w h d line
-    blank = TextLine 0 0 0 []
+      line -> let NodeBox w h d top = teNode env line in TextLine w h d top line
+    blank = TextLine 0 0 0 0 []
     broken w = \case
       [] -> [blank]
       line -> teLines env w (if T.null (oAlign o) then "left" else oAlign o) line
-    boxOf line = NodeBox (txWidth line) (txHeight line) (txDepth line)
+    boxOf line = NodeBox (txWidth line) (txHeight line) (txDepth line) (txTop line)
+    em = oFontScale o * teFontSize env
     pitch = 1.2 * oFontScale o * teFontSize env
+    separation upper lower
+      | required - pitch > 1e-5 = required
+      | otherwise = pitch
+      where
+        required = txDepth upper + txTop lower + 0.07 * em
     stacked width rows =
       let ls = map snd rows
-          downs = drop 1 (scanl (\y (gap, _) -> y + pitch + gap) (negate pitch) rows)
+          downs = case rows of
+            [] -> []
+            (firstGap, _) : rest ->
+              scanl (\y (upper, (gap, lower)) -> y + separation upper lower + gap) firstGap (zip ls rest)
           align
             | T.null (oAlign o) && isJust (oTextWidth o) = ["left"]
             | otherwise = T.words (oAlign o)
@@ -2082,7 +2094,12 @@ nodeText env o label = case (oTextWidth o, ltLines label) of
             | "right" `elem` align = max 0 (width - txWidth line)
             | otherwise = max 0 ((width - txWidth line) / 2)
        in NodeText
-            (NodeBox width (maximum (zipWith (\l y -> txHeight l - y) ls downs)) (maximum (zipWith (\l y -> txDepth l + y) ls downs)))
+            ( NodeBox
+                width
+                (maximum (zipWith (\l y -> txHeight l - y) ls downs))
+                (maximum (zipWith (\l y -> txDepth l + y) ls downs))
+                (maximum (zipWith (\l y -> txTop l - y) ls downs))
+            )
             [((start l, negate y), txRuns l) | (l, y) <- zip ls downs, not (null (txRuns l))]
             -- half an sp and more, the least that a rounding of the width does not make
             [over | l <- ls, let over = txWidth l - width, over > 1e-5]

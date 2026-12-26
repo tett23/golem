@@ -81,22 +81,37 @@ tikzEnv inp geom fonts fid =
 
 measureNode :: LoadedFonts -> Style -> Sp -> [LabelRun] -> NodeBox
 measureNode fonts style size runs =
-  let boxes = [if styledRun run then styled run else let (w', h', d') = measurePart (lrPart run); scale = lrScale run in (scale * w', scale * h', scale * d') | run <- runs]
-      w = sum [bw | (bw, _, _) <- boxes]
-      h = maximum (0 : [bh | (_, bh, _) <- boxes])
-      d = maximum (0 : [bd | (_, _, bd) <- boxes])
-   in NodeBox w h d
+  let boxes = map measureRun runs
+      w = sum (map nbWidth boxes)
+      h = maximum (0 : map nbHeight boxes)
+      d = maximum (0 : map nbDepth boxes)
+      top = maximum (0 : map nbTop boxes)
+   in NodeBox w h d top
   where
     pt = realToFrac (fromSp Pt size) :: Double
+    measureRun run
+      | styledRun run = styled run
+      | otherwise =
+          let NodeBox w h d top = measurePart (lrPart run)
+              scale = lrScale run
+           in NodeBox (scale * w) (scale * h) (scale * d) (scale * top)
+    textBox width em = NodeBox width (0.75 * em) (0.25 * em) (0.88 * em)
+    emptyBox = NodeBox 0 0 0 0
     -- in a character style, as the body sets it (root ADR 0805)
     styled run = case lrPart run of
-      Literal t | not (T.null t) -> let look = typeLook style (Sp (round (toRational (unSp size) * toRational (lrScale run)))) (lrStyle run); em = realToFrac (fromSp Pt (lkSize look)) in (realToFrac (fromSp Pt (fst (typeGlyphs fonts look t))), 0.75 * em, 0.25 * em)
-      _ -> (0, 0, 0)
+      Literal t
+        | not (T.null t) ->
+            let look = typeLook style (Sp (round (toRational (unSp size) * toRational (lrScale run)))) (lrStyle run)
+                em = realToFrac (fromSp Pt (lkSize look))
+             in textBox (realToFrac (fromSp Pt (fst (typeGlyphs fonts look t)))) em
+      _ -> emptyBox
     measurePart = \case
-      Literal "" -> (0, 0, 0)
+      Literal "" -> emptyBox
       part -> case labelPiece fonts style part of
-        SetText gs -> (sum (map (realToFrac . shAdvance) gs) * pt, 0.75 * pt, 0.25 * pt)
-        SetMath _ box -> (realToFrac (ML.bW box) * pt, realToFrac (ML.bH box) * pt, realToFrac (ML.bD box) * pt)
+        SetText gs -> textBox (sum (map (realToFrac . shAdvance) gs) * pt) pt
+        SetMath _ box ->
+          let h = realToFrac (ML.bH box) * pt
+           in NodeBox (realToFrac (ML.bW box) * pt) h (realToFrac (ML.bD box) * pt) h
 
 {- | A part of the label of a node in the role of the body, a formula with
 the macros of style.toml; without a font for math it is its source. A piece
