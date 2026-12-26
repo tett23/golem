@@ -1699,7 +1699,7 @@ inlineMathAt env look vertical (ox, oy) mb = case (mb, mathFontOf fonts (lkFace 
           | vertical = Rect (baselineX - d) (oy - w) (h + d) w
           | otherwise = Rect baselineX (oy + shift - d) w (h + d)
         direction = if vertical then P.OutlineVertical else P.OutlineHorizontal
-     in (if T.null alt then placed else [P.OutlineCluster direction boxRect alt placed], uses <> missingUses)
+     in (if T.null alt then placed else [P.PdfKitFormula direction boxRect alt placed], uses <> missingUses)
   _ -> ([], [])
   where
     fonts = deFonts env
@@ -4069,6 +4069,7 @@ concealMarks rs@((firstRequest, _) :| _) position marks = do
       P.ConcealableGlyphs Nothing _ _ -> unknown
       P.OutlineCluster _ r _ _ -> bounded r m
       P.PdfKitCarrier _ r _ -> bounded r m
+      P.PdfKitFormula _ r _ _ -> bounded r m
       -- the glyph box of an emoji to flatten covers its drawing (root ADR 0644)
       P.ColourGlyphBox r _ _ -> bounded r m
       P.Rule r -> bounded r m

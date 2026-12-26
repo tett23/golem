@@ -265,6 +265,10 @@ data Mark
     labels, while PDFKit reads the carrier glyph (root ADR 0828).
     -}
     PdfKitCarrier !OutlineDirection !Rect !Text
+  | {- | A formula whose invisible text must restore the text rendering
+    mode before its visible glyphs (root ADR 0828).
+    -}
+    PdfKitFormula !OutlineDirection !Rect !Text ![Mark]
   | {- | the drawing of an emoji colour glyph in its glyph box (the advance by
     the height of the virtual body) and the keys of its glyphs, before the
     PDF for print with @color-glyphs = "flatten"@ composites it onto the
@@ -306,6 +310,7 @@ instance NFData Mark where
     ConcealableGlyphs rect glyphs marks -> maybe () (`seq` ()) rect `seq` rnf (glyphs, marks)
     OutlineCluster direction rect text marks -> rect `seq` rnf (direction, text, marks)
     PdfKitCarrier direction rect text -> rect `seq` rnf (direction, text)
+    PdfKitFormula direction rect text marks -> rect `seq` rnf (direction, text, marks)
     ColourGlyphBox rect glyphs marks -> rect `seq` rnf (glyphs, marks)
     Turned turn rect marks -> rect `seq` rnf (turn, marks)
 
@@ -627,6 +632,21 @@ outlineSpans = go
           b = min y y'
        in Rect l b (max (x + w) (x' + w') - l) (max (y + h) (y' + h') - b)
 
+{- | Keep each ToUnicode bfchar destination below Poppler's 128-byte limit.
+Count UTF-16 code units so that a supplementary character stays whole.
+-}
+carrierChunks :: Text -> [Text]
+carrierChunks = go 0 [] [] . T.unpack
+  where
+    go :: Int -> [Char] -> [Text] -> [Char] -> [Text]
+    go _ [] chunks [] = reverse chunks
+    go _ current chunks [] = reverse (T.pack (reverse current) : chunks)
+    go units current chunks chars@(c : rest)
+      | units + charUnits c > 60 = go 0 [] (T.pack (reverse current) : chunks) chars
+      | otherwise = go (units + charUnits c) (c : current) chunks rest
+    charUnits :: Char -> Int
+    charUnits c = if fromEnum c > 0xffff then 2 else 1
+
 -- | The operators of a mark, with the carrier of 'pageStreamWithCarrier'.
 markWithCarrier :: Map FontRef Int -> Map ImageRef Int -> Map FormRef (Int, (Rational, Rational)) -> Map Gradient Int -> Map Text (Int, Int) -> Mark -> B.Builder
 markWithCarrier fontNames imageNames forms shadingNames carrier = mark
@@ -721,8 +741,9 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
       -- a /Span with the replacement text written in the stream, no tag structure (golem-driver ADR 0030)
       ConcealableGlyphs _ _ ms -> mconcat (map mark ms)
       ColourGlyphBox _ _ ms -> mconcat (map mark ms)
-      OutlineCluster dir rect t ms -> outlineCarrier t dir rect t ms
-      PdfKitCarrier dir rect t -> outlineCarrier "" dir rect t []
+      OutlineCluster dir rect t ms -> outlineCarrier False t dir rect t ms
+      PdfKitCarrier dir rect t -> outlineCarrier True "" dir rect t []
+      PdfKitFormula dir rect t ms -> outlineCarrier True t dir rect t ms
       ActualText t ms -> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl <> mconcat (map mark (outlineSpans ms)) <> "EMC" <> nl
       Translated x y ms -> "q 1 0 0 1 " <> num x <> sp <> num y <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       -- the frame's (u, v) goes to (x + v, y + h - u), or to (x + w - v, y + u)
@@ -735,47 +756,66 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
               Just (n', (fw, fh)) -> (n', factor fw w, factor fh h, exactPosition x, exactPosition y)
               Nothing -> (0, num w, num h, num x, num y)
          in "q " <> sx <> " 0 0 " <> sy <> sp <> tx <> sp <> ty <> " cm /Fm" <> B.intDec n <> " Do Q" <> nl
-    outlineCarrier replacement dir (Rect x y w h) t ms =
-      case Map.lookup t carrier of
-        Nothing -> mconcat (map mark (outlineSpans ms))
-        Just (f, code) ->
+    outlineCarrier isolate replacement dir (Rect x y w h) t ms =
+      case traverse (`Map.lookup` carrier) (carrierChunks t) of
+        Nothing -> noCarrier
+        Just [] -> mconcat (map mark (outlineSpans ms))
+        Just codes ->
           -- Readers use the active text state at EMC to locate ActualText.
           let (matrix, originY, along, across) = case dir of
                 OutlineHorizontal -> ("1 0 0 1 ", y, w, h)
                 OutlineVertical -> ("0 -1 1 0 ", y + h, h, w)
               size = max 1 across
-              scale = 200 * unSp along % unSp size
-              drawText =
+              count = length codes
+              drawRun f glyphs px py spanAlong =
                 "BT /Outline"
                   <> B.intDec f
                   <> sp
                   <> num size
                   <> " Tf "
-                  <> ratio scale
+                  <> ratio (200 * unSp spanAlong % (unSp size * fromIntegral (length glyphs)))
                   <> " Tz 3 Tr"
                   <> nl
                   <> matrix
-                  <> num x
+                  <> num px
                   <> sp
-                  <> num originY
+                  <> num py
                   <> " Tm <"
-                  <> hex4 (fromIntegral code)
+                  <> mconcat [hex4 (fromIntegral code) | (_, code) <- glyphs]
                   <> "> Tj"
                   <> nl
                   <> "ET"
                   <> nl
+              drawText = case codes of
+                (f, _) : _
+                  | all ((== f) . fst) codes -> drawRun f codes x originY along
+                _ ->
+                  let segment = Sp (unSp along `div` fromIntegral count)
+                      at :: Int -> Sp
+                      at i = Sp (unSp along * fromIntegral i `div` fromIntegral count)
+                      drawOne :: Int -> (Int, Int) -> B.Builder
+                      drawOne i (f, code) = case dir of
+                        OutlineHorizontal -> drawRun f [(f, code)] (x + at i) originY segment
+                        OutlineVertical -> drawRun f [(f, code)] x (originY - at i) segment
+                   in mconcat (zipWith drawOne [0 ..] codes)
            in "q"
                 <> nl
                 <> "/Span << /ActualText "
                 <> serialize (pdfTextString replacement)
                 <> " >> BDC"
                 <> nl
+                <> (if isolate then "q" <> nl else mempty)
                 <> drawText
+                <> (if isolate then "Q" <> nl else mempty)
                 <> mconcat (map mark (outlineSpans ms))
                 <> "EMC"
                 <> nl
                 <> "Q"
                 <> nl
+      where
+        noCarrier
+          | isolate && not (T.null replacement) = mark (ActualText replacement ms)
+          | otherwise = mconcat (map mark (outlineSpans ms))
     factor size = B.byteString . TE.encodeUtf8 . placementFactor size . fromSp Pt
     exactPosition = B.byteString . TE.encodeUtf8 . showRationalDigits 16 . fromSp Pt
     point (x, y) = num x <> sp <> num y
@@ -1016,6 +1056,7 @@ markImages = \case
   ColourGlyphBox _ _ ms -> concatMap markImages ms
   ActualText _ ms -> concatMap markImages ms
   OutlineCluster _ _ _ ms -> concatMap markImages ms
+  PdfKitFormula _ _ _ ms -> concatMap markImages ms
   Translated _ _ ms -> concatMap markImages ms
   Turned _ _ ms -> concatMap markImages ms
   _ -> []
@@ -1213,8 +1254,9 @@ documentObjectsForVersion version people strategy imageDigests input =
       Moved _ cs -> concatMap contentOutlineTexts cs
     markOutlineTexts = concatMap outlineTexts . outlineSpans
     outlineTexts = \case
-      OutlineCluster _ _ t _ -> [t | not (T.null t)]
-      PdfKitCarrier _ _ t -> [t | not (T.null t)]
+      OutlineCluster _ _ t _ -> carrierChunks t
+      PdfKitCarrier _ _ t -> carrierChunks t
+      PdfKitFormula _ _ t ms -> carrierChunks t <> markOutlineTexts ms
       Saved ms -> markOutlineTexts ms
       Clipped _ ms -> markOutlineTexts ms
       ClippedPath _ ms -> markOutlineTexts ms
@@ -1236,6 +1278,7 @@ documentObjectsForVersion version people strategy imageDigests input =
       ColourGlyphBox _ _ ms -> concatMap fontsOf ms
       ActualText _ ms -> concatMap fontsOf ms
       OutlineCluster _ _ _ ms -> concatMap fontsOf ms
+      PdfKitFormula _ _ _ ms -> concatMap fontsOf ms
       Translated _ _ ms -> concatMap fontsOf ms
       Turned _ _ ms -> concatMap fontsOf ms
       _ -> []
@@ -1248,6 +1291,7 @@ documentObjectsForVersion version people strategy imageDigests input =
       ColourGlyphBox _ _ ms -> concatMap formsOf ms
       ActualText _ ms -> concatMap formsOf ms
       OutlineCluster _ _ _ ms -> concatMap formsOf ms
+      PdfKitFormula _ _ _ ms -> concatMap formsOf ms
       Translated _ _ ms -> concatMap formsOf ms
       Turned _ _ ms -> concatMap formsOf ms
       _ -> []
@@ -1599,6 +1643,7 @@ usesRgb = \case
   ColourGlyphBox _ _ ms -> any usesRgb ms
   ActualText _ ms -> any usesRgb ms
   OutlineCluster _ _ _ ms -> any usesRgb ms
+  PdfKitFormula _ _ _ ms -> any usesRgb ms
   Translated _ _ ms -> any usesRgb ms
   Turned _ _ ms -> any usesRgb ms
   _ -> False
@@ -1613,6 +1658,7 @@ markGradients = \case
   ColourGlyphBox _ _ ms -> concatMap markGradients ms
   ActualText _ ms -> concatMap markGradients ms
   OutlineCluster _ _ _ ms -> concatMap markGradients ms
+  PdfKitFormula _ _ _ ms -> concatMap markGradients ms
   Translated _ _ ms -> concatMap markGradients ms
   Turned _ _ ms -> concatMap markGradients ms
   _ -> []
@@ -1665,6 +1711,7 @@ alignVerticalGlyphs fonts = content
       ColourGlyphBox r uses ms -> ColourGlyphBox r uses (map mark ms)
       ActualText t ms -> ActualText t (map mark ms)
       OutlineCluster d r t ms -> OutlineCluster d r t (map mark ms)
+      PdfKitFormula d r t ms -> PdfKitFormula d r t (map mark ms)
       Translated x y ms -> Translated x y (map mark ms)
       Turned t r ms -> Turned t r (map mark ms)
       other -> other
@@ -1686,6 +1733,7 @@ screenContent = \case
       ColourGlyphBox r uses ms -> ColourGlyphBox r uses (map screenMark ms)
       ActualText t ms -> ActualText t (map screenMark ms)
       OutlineCluster d r t ms -> OutlineCluster d r t (map screenMark ms)
+      PdfKitFormula d r t ms -> PdfKitFormula d r t (map screenMark ms)
       Translated x y ms -> Translated x y (map screenMark ms)
       Turned t r ms -> Turned t r (map screenMark ms)
       other -> other
@@ -1709,6 +1757,7 @@ markOpacities = \case
   ColourGlyphBox _ _ ms -> concatMap markOpacities ms
   ActualText _ ms -> concatMap markOpacities ms
   OutlineCluster _ _ _ ms -> concatMap markOpacities ms
+  PdfKitFormula _ _ _ ms -> concatMap markOpacities ms
   Translated _ _ ms -> concatMap markOpacities ms
   Turned _ _ ms -> concatMap markOpacities ms
   _ -> []
@@ -1754,6 +1803,7 @@ plateUses = \case
   Clipped _ ms -> children ms
   ClippedPath _ ms -> children ms
   ActualText _ ms -> children ms
+  PdfKitFormula _ _ _ ms -> children ms
   Translated _ _ ms -> children ms
   Turned _ _ ms -> children ms
   _ -> mempty
@@ -1802,6 +1852,7 @@ usesRegistration = \case
   ColourGlyphBox _ _ ms -> any usesRegistration ms
   ActualText _ ms -> any usesRegistration ms
   OutlineCluster _ _ _ ms -> any usesRegistration ms
+  PdfKitFormula _ _ _ ms -> any usesRegistration ms
   Translated _ _ ms -> any usesRegistration ms
   Turned _ _ ms -> any usesRegistration ms
   _ -> False
