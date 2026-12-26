@@ -406,7 +406,15 @@ figureOf :: FilePath -> IO BS.ByteString
 figureOf dir = do
   content <- BS.concat <$> (pdfOf dir >>= pageContents)
   let figure = snd (BS.breakSubstring "/Figure << " content)
-  pure (BS.drop 1 (BC.dropWhile (/= '\n') (fst (BS.breakSubstring "EMC\n" figure))))
+      body = BC.lines (BS.drop 1 (BC.dropWhile (/= '\n') figure))
+      inside _ [] = []
+      inside depth (line : rest) =
+        let wordsOnLine = BC.words line
+            opened = length (filter (`elem` ["BDC", "BMC"]) wordsOnLine)
+            closed = length (filter (== "EMC") wordsOnLine)
+            next = depth + opened - closed
+         in if next <= 0 then [] else line : inside next rest
+  pure (BC.unlines (inside (1 :: Int) body))
 
 -- | What the PDF of a book draws in its paragraphs, whose heading and folio are not among them.
 paragraphOf :: FilePath -> IO BS.ByteString
