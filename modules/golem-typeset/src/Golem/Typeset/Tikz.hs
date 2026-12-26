@@ -130,19 +130,17 @@ several consecutive pieces carrying the same source and is read once.
 -}
 tikzFigureLabelTexts :: PdfInput -> TikzFigure -> [Text]
 tikzFigureLabelTexts inp tf =
-  [ T.concat (go Nothing (map lrPart (tlContent label)))
+  [ T.concat (map (textOf . lrPart) (tlContent label))
   | LabelItem label <- tfItems tf
   ]
   where
     macros = fst (parseStyleMacros (stMathMacros (docStyle inp (tfFile tf))))
     expanded source = mathExprToTex (nodesToMathExpr (fst (parseMathWithDiags macros source)))
-    go _ [] = []
-    go previous (part : rest) = case part of
-      Literal t -> t : go Nothing rest
-      Formula t -> expanded t : go Nothing rest
-      FormulaPiece _ t
-        | previous == Just t -> go previous rest
-        | otherwise -> expanded t : go (Just t) rest
+    textOf = \case
+      Literal t -> t
+      Formula t -> expanded t
+      FormulaPiece 0 t -> expanded t
+      FormulaPiece _ _ -> ""
 
 {- | Compile all FigureTikz in a Book, replacing them with FigureFile
 "golem-tikz:N", and the pictures in the lines (root ADR 0786), whose
