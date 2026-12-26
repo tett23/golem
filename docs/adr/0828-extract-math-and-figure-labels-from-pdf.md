@@ -1,6 +1,6 @@
 # ADR 0828: 数式と図のラベルを PDF から読み出せるようにする
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
