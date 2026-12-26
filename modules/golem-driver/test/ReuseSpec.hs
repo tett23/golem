@@ -25,7 +25,9 @@ import Golem.LayoutSpec (pageGeometry)
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (diskFiles)
 import Golem.Syntax
-import Golem.Typeset (PdfInput (..), fixpointWith, layoutPdf)
+import Golem.Typeset (PdfInput (..), PdfLayout (..), SetLine (..), fixpointWith, layoutPdf)
+import Golem.Typeset.Flow.Build (layoutPdfCached)
+import Golem.Typeset.Timings (stagesFor)
 import Support
 import System.IO.Temp (withSystemTempDirectory)
 import System.IO.Unsafe (unsafePerformIO)
@@ -110,7 +112,17 @@ indexTermOnce = "ix\n"
 
 reuseTests :: [TestTree]
 reuseTests =
-  [ testCase "I2 I3 I4 root ADR 0495 I3: the second round composes only the index and the paragraph that refers to a page" $ do
+  [ testCase "root ADR 0822 I4 I5: late references and index agree with disk-cached pagination" $
+      let source = bodyParagraphs <> "@page-break\n\nrx [ref-page last]\n\n@label last\nmk[index reading=いんでっくす: ix]\n\n@index\n"
+       in withInput horizontalStyle source [] $ \inp -> do
+            geom <- either (assertFailure . show) pure (pageGeometry (FileId 0) False (piStyle inp))
+            layout <- layoutPdf inp geom fakeFonts >>= either (assertFailure . show) pure
+            withSystemTempDirectory "golem-pagination-cache" $ \cache -> do
+              original <- layoutPdfCached (stagesFor Nothing []) (Just cache) inp geom fakeFonts >>= either (assertFailure . show) pure
+              plPages layout @?= plPages original
+              fmap slLine (plLines layout) @?= fmap slLine (plLines original)
+              plNotices layout @?= plNotices original,
+    testCase "I2 I3 I4 root ADR 0495 I3: the second round composes only the index and the paragraph that refers to a page" $ do
       counts <- countsFor horizontalStyle (bodyParagraphs <> "mk[index reading=いんでっくす: ix]\n\nrx [ref-page last]\n\n@label last\nlw\n\n@index\n") []
       once <- countsFor horizontalStyle (bodyParagraphs <> "mk\n\nrx\n\nlw\n") []
       indexed <- countsFor horizontalStyle indexTermOnce []
