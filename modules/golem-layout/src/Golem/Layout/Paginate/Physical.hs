@@ -2840,8 +2840,10 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
                 pageBodies = [(pg, max 0 (fromInteger (unSp (Map.findWithDefault 0 pg bodyMap) `div` pitch))) | pg <- pageNums]
                 (leftSpread', closedCost, pendingCost) =
                   accountClosedPageCosts optCfg finished maxP (dpPendingCost node) leftSpread0 empties pageBodies
-                -- a blank page after the last page of the interval is none of its pages
-                pageCountAdded = length (if finished then filter (<= maxP) pageNums else pageNums)
+                -- One step can close the first column of the next page.
+                -- The rest of that page must not add to the count again.
+                lastClosed = maybe 0 poNumber (listToMaybe prevHead)
+                pageCountAdded = length (filter (\pg -> pg > lastClosed && (not finished || pg <= maxP)) pageNums)
                 stClean = st1 {psPageShortfall = Map.empty, psDeferredOrigins = origins'', psColumnEmpties = [], psColumnBodyHeight = []}
                 node' =
                   DPNode

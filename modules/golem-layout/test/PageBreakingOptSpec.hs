@@ -586,6 +586,11 @@ pageBreakingOptTests =
                 | p <- optGrid cfg 2 6 (enumFlows ([EFigure 4, EPara 4, EFigure 5] <> ending))
                 ]
           layout [ESpace, ENeedLines] @?= layout [ENeedLines, ESpace],
+      testCase "root ADR 0655 I1: closing the columns of a deferred figure's page in different steps counts the page once" $
+        forM_ [[ESpace, ENeedLines], [ENeedLines, ESpace]] $ \controls -> do
+          let flows = enumFlows ([ENotedPara 4, EFigure 2] <> controls <> [EFigure 2])
+              layout cfg = [(poNumber p, poColumn p, poSlots p, poUnmet p) | p <- optGrid cfg 2 3 flows]
+          layout defaultPageOptConfig @?= layout greedyPageOptConfig,
       testCase "root ADR 0655 I7: a state of as many pages as the best finished goes on while its cost is lower" $ do
         let node :: String -> Int -> Int -> [Int] -> DPNode String String ()
             node k pages cost ds = DPNode k k pages cost (0, 0) ds [] (all (== 0) ds) []

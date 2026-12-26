@@ -1555,8 +1555,10 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                 pageBodies = [(pg, Map.findWithDefault 0 pg bodyMap) | pg <- pageNums]
                 (leftSpread', closedCost, pendingCost) =
                   accountClosedPageCosts optCfg finished maxP (dpPendingCost node) leftSpread0 empties pageBodies
-                -- a blank page after the last page of the interval is none of its pages
-                pageCountAdded = length (if finished then filter (<= maxP) pageNums else pageNums)
+                -- One step can close the first column of the next page.
+                -- The rest of that page must not add to the count again.
+                lastClosed = maybe 0 poNumber (listToMaybe prevHead)
+                pageCountAdded = length (filter (\pg -> pg > lastClosed && (not finished || pg <= maxP)) pageNums)
                 stClean = st1 {sPageShortfall = Map.empty, sDeferredOrigins = origins'', sColumnEmpties = [], sColumnBodyLines = []}
                 node' =
                   DPNode
