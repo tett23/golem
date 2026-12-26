@@ -21,8 +21,8 @@ permissions: {}
 jobs:
   compare:
     if: github.ref == 'refs/heads/main'
-    runs-on: macos-26
-    timeout-minutes: 90
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
     permissions:
       contents: read
     outputs:
@@ -35,7 +35,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Validate commits and probe the instruction counter
+      - name: Validate comparison commits
         env:
           BASE_SHA: ${{ inputs.base }}
           HEAD_SHA: ${{ inputs.head }}
@@ -48,28 +48,22 @@ jobs:
           git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"
           mkdir "$RUNNER_TEMP/typesetting-results"
           printf 'base: %s\nhead: %s\n' "$BASE_SHA" "$HEAD_SHA" > "$RUNNER_TEMP/typesetting-results/commits.txt"
-          /usr/bin/time -l /usr/bin/awk 'BEGIN { for (i = 0; i < 100000; i++) x += i; print x }' \
-            > /dev/null 2> "$RUNNER_TEMP/typesetting-results/probe.log"
-          cat "$RUNNER_TEMP/typesetting-results/probe.log"
-          if ! grep -Eq '^[[:space:]]*[1-9][0-9]*[[:space:]]+instructions retired' "$RUNNER_TEMP/typesetting-results/probe.log"; then
-            echo "::error::The runner cannot measure retired instructions"
-            exit 1
-          fi
+      - name: Install comparison tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends llvm time valgrind
+      - name: Probe instruction counting
+        run: sh scripts/bench/typesetting/probe.sh "$RUNNER_TEMP/typesetting-results/probe"
       - name: Set the Cabal directory
         run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
       - uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
         with:
           ghc-version: "9.10.3"
           cabal-version: "3.18.2.0"
-      - name: Install llvm-objcopy
-        run: |
-          brew install llvm
-          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
       - name: Build both versions with the same embedded commit
         env:
           BASE_SHA: ${{ inputs.base }}
           HEAD_SHA: ${{ inputs.head }}
-          MACOSX_DEPLOYMENT_TARGET: "14.0"
         run: |
           export GOLEM_COMMIT="$BASE_SHA"
           for version in base head; do
@@ -90,6 +84,7 @@ jobs:
       - name: Compare source-mapped print outputs
         env:
           BASE_SHA: ${{ inputs.base }}
+          GOLEM_BENCH_FIXTURE_COMMIT: ${{ inputs.head }}
         run: |
           sh scripts/bench/typesetting/measure.sh "$RUNNER_TEMP/base-golem" "$RUNNER_TEMP/head-golem" \
             "$BASE_SHA" "$RUNNER_TEMP/typesetting-results"

@@ -1,6 +1,6 @@
 # ADR 0824: 組版の比較ベンチマークを CI で実行し、条件を満たさなければ issue に記録する
 
-Status: accepted
+Status: superseded [{"part":"比較の実行のランナーと命令数の測定方法","by":["docs/adr/0827-count-typesetting-instructions-with-cachegrind.md"],"kind":"supplement"}]
 
 ## 文脈
 
