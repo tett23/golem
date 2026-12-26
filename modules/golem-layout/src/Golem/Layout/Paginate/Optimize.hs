@@ -8,11 +8,15 @@ module Golem.Layout.Paginate.Optimize
     dpRank,
     pruneLayer,
     pickWinner,
+    DPRank,
+    noRank,
+    leastRank,
+    mayRankBefore,
     solveInterval,
     shortfallsToTry,
     spreadIndex,
     figureDistance,
-    accountSpreadMismatch,
+    accountClosedPageCosts,
     losesRule,
   )
 where
@@ -30,6 +34,8 @@ data DPNode key st out = DPNode
     dpState :: !st,
     dpPages :: !Int,
     dpCost :: !Int,
+    -- | last filled page and its empty lines and spread mismatch cost
+    dpPendingCost :: !(Int, Int),
     -- | shortfall choices for each page in reverse order
     dpDRev :: ![Int],
     -- | (page, d) pairs in reverse order
@@ -39,8 +45,11 @@ data DPNode key st out = DPNode
     dpOutRev :: ![out]
   }
 
+-- | Pages, cost, and d from the first page.
+type DPRank = (Int, Int, [Int])
+
 -- | Comparison key: fewer pages, lower cost, then smaller d from the first page.
-dpRank :: DPNode key st out -> (Int, Int, [Int])
+dpRank :: DPNode key st out -> DPRank
 dpRank n = (dpPages n, dpCost n, reverse (dpDRev n))
 
 {- | Split a flow list into intervals at the flows that always close the
@@ -76,8 +85,9 @@ them, whose empty lines cost nothing (root ADR 0655).
 lastFilledPage :: [PageOutAt pos] -> Int
 lastFilledPage pages = maximum (0 : [poNumber p | p <- pages, not (poBlank p)])
 
-{- | Merge nodes with equal DP keys, keeping the best by 'dpRank', then
-cap to @maxStates@ while always preserving the all-greedy (@d = 0@) path,
+{- | Merge nodes with equal DP keys, keeping the best by 'dpRank'. The
+cost held against the last page must also match. Cap to @maxStates@
+while always preserving the all-greedy (@d = 0@) path,
 or the better node of the same state that stands for it (I1).
 -}
 pruneLayer :: (Ord key) => Int -> [DPNode key st out] -> [DPNode key st out]
@@ -87,7 +97,7 @@ pruneLayer maxStates nodes =
         | otherwise = (oldIdx, oldRank, oldNode {dpIsGreedy = greedy})
         where
           greedy = dpIsGreedy newNode || dpIsGreedy oldNode
-      mergedMap = Map.fromListWith pick [(dpKey n, (idx, dpRank n, n)) | (idx, n) <- zip [0 :: Int ..] nodes]
+      mergedMap = Map.fromListWith pick [((dpKey n, dpPendingCost n), (idx, dpRank n, n)) | (idx, n) <- zip [0 :: Int ..] nodes]
       sorted = [n | (_, _, n) <- sortOn (\(idx, r, _) -> (r, Down idx)) (Map.elems mergedMap)]
    in if length sorted <= maxStates
         then sorted
@@ -102,6 +112,24 @@ pruneLayer maxStates nodes =
 -- | Pick the winning node from finished states.
 pickWinner :: [DPNode key st out] -> DPNode key st out
 pickWinner = minimumBy (comparing dpRank)
+
+-- | The rank before any state is finished: every state ranks before it.
+noRank :: DPRank
+noRank = (maxBound, maxBound, [])
+
+-- | The least rank of the one given and those of the nodes finished.
+leastRank :: DPRank -> [DPNode key st out] -> DPRank
+leastRank = foldl' (\acc n -> min acc (dpRank n))
+
+{- | Whether a state that goes on may still finish before the least rank of
+those finished. The cost held for the last page is not included in the rank.
+No page takes from the pages, the cost or the d of a state, so
+one that ranks after it stays after it. One of the same pages may finish with no
+page more: a need-lines at the end of the interval goes on from its last page,
+and the page gone on to is left blank and is none of its pages.
+-}
+mayRankBefore :: DPRank -> DPNode key st out -> Bool
+mayRankBefore best n = dpRank n < best
 
 {- | Whether a ruled block loses a rule by closing the page early (G07046,
 golem-driver ADR 0027, root ADR 0655 I8): a rule drawn at d = 0 is not
@@ -124,22 +152,23 @@ solveInterval ::
   (DPNode key st out -> ([DPNode key st out], [DPNode key st out])) ->
   DPNode key st out ->
   DPNode key st out
-solveInterval maxStates expand initial = go [] maxBound [initial]
+solveInterval maxStates expand initial = go [] noRank [initial]
   where
     go finRev _ [] = pickWinner (reverse finRev)
-    go finRev bestPages active =
+    go finRev best active =
       let expanded = map expand active
           newFin = concatMap fst expanded
           finRev' = foldl' (flip (:)) finRev newFin
-          bestPages' = foldl' (\acc n -> min acc (dpPages n)) bestPages newFin
-          cont' = pruneLayer maxStates [n | n <- concatMap snd expanded, dpPages n < bestPages']
-       in go finRev' bestPages' cont'
+          best' = leastRank best newFin
+          cont' = pruneLayer maxStates [n | n <- concatMap snd expanded, mayRankBefore best' n]
+       in go finRev' best' cont'
 
 {- | The shortfalls to try on the next page after @d = 0@. None when @d = 0@
 ends the interval on that page, for no other choice ranks before it: one that
 ends on the page too has the same cost (the last page counts no empty lines and
 no spread mismatch, and its figures are on the same page) and a larger @d@, and
-one that goes on has more pages.
+one that goes on has more pages, or the same pages when the page after is left
+blank, at no lower cost.
 -}
 shortfallsToTry ::
   Int ->
@@ -168,24 +197,46 @@ figureDistance balanceSpreads origP placedP
   | balanceSpreads = max 0 (spreadIndex placedP - spreadIndex origP)
   | otherwise = max 0 (placedP - origP)
 
+{- | Charge the empty lines and spread mismatch of closed pages only once
+another filled page follows them (root ADRs 0655 and 0656). A step can close
+the last filled page before a later step finishes the interval, for example
+when a need-lines leaves only trailing space to process.
+-}
+accountClosedPageCosts ::
+  PageOptConfig ->
+  Bool ->
+  Int ->
+  (Int, Int) ->
+  Maybe (Int, Int) ->
+  [(Int, Int)] ->
+  [(Int, Int)] ->
+  (Maybe (Int, Int), Int, (Int, Int))
+accountClosedPageCosts optCfg finished lastFilled (prevPage, pending) prevLeft empties pageBodies =
+  let (beforeLast, fromLast) = span ((< lastFilled) . fst) pageBodies
+      (leftBefore, earlierSpreadCost) = accountSpreadMismatch optCfg prevLeft beforeLast
+      (leftAfter, lastSpreadCost) = accountSpreadMismatch optCfg leftBefore fromLast
+      earlierEmptyCost = sum [e * e | (pg, e) <- empties, pg < lastFilled]
+      lastEmptyCost = sum [e * e | (pg, e) <- empties, pg >= lastFilled]
+      settled = if lastFilled > prevPage then pending else 0
+      unsettled = pending - settled
+      newPending = if finished then (0, 0) else (max prevPage lastFilled, unsettled + lastEmptyCost + lastSpreadCost)
+   in (leftAfter, settled + earlierEmptyCost + earlierSpreadCost, newPending)
+
 {- | Account for spread left-right line-count mismatch across newly closed
 pages in ascending page-number order, returning the updated carried left-page
 line count and added cost (root ADR 0656).
 -}
 accountSpreadMismatch ::
   PageOptConfig ->
-  Bool ->
-  Int ->
   Maybe (Int, Int) ->
   [(Int, Int)] ->
   (Maybe (Int, Int), Int)
-accountSpreadMismatch optCfg finished maxP prevLeft pageBodies
+accountSpreadMismatch optCfg prevLeft pageBodies
   | not (pocBalanceSpreads optCfg) = (Nothing, 0)
   | otherwise = foldl' step (prevLeft, 0) pageBodies
   where
     w = pocSpreadWeight optCfg
     step (leftSt, acc) (pg, linesCnt)
-      | finished && pg == maxP = (Nothing, acc)
       | even pg = (Just (pg, linesCnt), acc)
       | Just (lp, lLines) <- leftSt, lp == pg - 1 = let d = lLines - linesCnt in (Nothing, acc + w * d * d)
       | otherwise = (Nothing, acc)

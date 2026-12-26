@@ -156,14 +156,19 @@ jobs:
           if-no-files-found: error
       # pagination: every input of the shortened enumeration of up to
       # GOLEM_ENUM_DEPTH elements, and inputs of one element more drawn from
-      # the enumeration of docs/adr/0204; the pull requests check up to the
-      # depth of PaginateInvariantsSpec.prDepth and draw none
+      # the enumeration of docs/adr/0204, for each of the four ways to
+      # break pages (root ADR 0654, 0655, 0656); the pull requests check up
+      # to the depth of PaginateInvariantsSpec.prDepth and draw none. The
+      # depth went down from 5 as section 4 of docs/adr/0208 says (#1698)
       - name: The pagination invariants on every small input (docs/adr/0204, docs/adr/0208)
         if: ${{ !cancelled() && steps.needed.outputs.run == 'true' && !inputs.timings }}
         shell: sh scripts/ci/enum-budget.sh step {0}
         env:
-          GOLEM_ENUM_DEPTH: "5"
+          GOLEM_ENUM_DEPTH: "4"
           GOLEM_ENUM_PAGINATION_SAMPLES: "5000000"
+          GOLEM_ENUM_PAGINATION_BALANCED_SAMPLES: "2000000"
+          GOLEM_ENUM_PAGINATION_OPTIMAL_SAMPLES: "1000000"
+          GOLEM_ENUM_PAGINATION_SPREADS_SAMPLES: "1000000"
         run: cabal test golem-layout-test --test-option=-p --test-option='/pagination invariants/&&/every input/&&!/keep options/'
       # the keep options of paragraph styles (docs/adr/0261), an area of
       # their own: every input of up to GOLEM_ENUM_KEEP_DEPTH elements, and

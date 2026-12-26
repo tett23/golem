@@ -241,7 +241,7 @@ golem-layout のテストの「every input」が落ちたら、表示された�
 
 | 範囲 | テスト | 上限 | 抜き取りの数 |
 |---|---|---|---|
-| 改ページ | `cabal test golem-layout-test --test-option=-p --test-option='/pagination invariants/&&/every input/&&!/keep options/'` | `GOLEM_ENUM_DEPTH`（プルリクエストは 3、毎晩は 5） | `GOLEM_ENUM_PAGINATION_SAMPLES`（プルリクエストは 0、毎晩は 500 万） |
+| 改ページ | `cabal test golem-layout-test --test-option=-p --test-option='/pagination invariants/&&/every input/&&!/keep options/'` | `GOLEM_ENUM_DEPTH`（プルリクエストは 3、毎晩は 4） | `GOLEM_ENUM_PAGINATION_SAMPLES`（毎晩は 500 万）、`GOLEM_ENUM_PAGINATION_BALANCED_SAMPLES`（毎晩は 200 万）、`GOLEM_ENUM_PAGINATION_OPTIMAL_SAMPLES` と `GOLEM_ENUM_PAGINATION_SPREADS_SAMPLES`（毎晩は 100 万ずつ）。プルリクエストはどれも 0 |
 | 段落の分け方 | `cabal test golem-layout-test --test-option=-p --test-option='/pagination invariants/&&/keep options/&&/every input/'` | `GOLEM_ENUM_KEEP_DEPTH`（プルリクエストは 3、毎晩は 4） | `GOLEM_ENUM_KEEP_SAMPLES`（プルリクエストは 0、毎晩は 500 万） |
 | 行分割 | `cabal test golem-layout-test --test-option=-p --test-option='/line breaking invariants on/'` | `GOLEM_ENUM_LINES_DEPTH`（プルリクエストは 2、毎晩は 3。2 までは 4 字までの行、3 からは 5 字までの行） | `GOLEM_ENUM_LINES_SAMPLES`（プルリクエストは 0、毎晩は 500 万） |
 
