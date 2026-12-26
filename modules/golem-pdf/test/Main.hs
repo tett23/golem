@@ -552,6 +552,13 @@ marksTests tinyJpeg =
           let cs = contentStream (Map.fromList [(FontRef 7, 1)]) Map.empty [ActualText "\233" [GlyphRun (FontRef 7) (10 * 65536) [(3, 0, 0)]]]
           -- hexadecimal digits are case-insensitive in PDF; the writer writes them in lower case
           assertBool (show cs) ("/SPAN << /ACTUALTEXT <FEFF00E9> >> BDC\n" `BS.isPrefixOf` BC.map toUpper cs),
+        testCase "root ADR 0828 I2: a PDFKit carrier has empty ActualText and a text glyph" $ do
+          let rect = Rect (50 * 65536) (150 * 65536) (100 * 65536) (12 * 65536)
+              carrier = Map.fromList [("Alpha Beta", (1, 1))]
+              cs = BL.toStrict (B.toLazyByteString (markWithCarrier Map.empty Map.empty Map.empty Map.empty carrier (PdfKitCarrier OutlineHorizontal rect "Alpha Beta")))
+          assertBool (show cs) ("/Span << /ActualText () >> BDC\n" `BS.isInfixOf` cs)
+          assertBool (show cs) ("/Outline1 12 Tf" `BS.isInfixOf` cs)
+          assertBool (show cs) (" 3 Tr\n" `BS.isInfixOf` cs),
         testCase "a page with ActualText passes the PDF/X-4 checks, its font a resource" $ do
           let doc = (documentWith tinyJpeg [page [ActualText "ffi" [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]]) {docPdfX = Just (PdfX "fake-japan-color-profile" "JC200103" [] [] Nothing)}
           filter ((== "6.5.1") . x4Clause) (verify (documentObjects doc)) @?= []
