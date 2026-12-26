@@ -3206,11 +3206,14 @@ drawColumn env p =
       figResults = [(slot, figureMarkWithUses env fid r pf) | (slot, fid, r, pf) <- figures]
       figMarks = [mark | (_, (mark, _)) <- figResults]
       figUses = concat [uses | (_, (_, uses)) <- figResults] <> concat [u | (_, _, _, u) <- turnedOut] <> concat [u | (_, _, _, u) <- pageOut]
-      -- On a page with a figure, follow the layout slots in the content
+      hasSpokenLabels (_, (P.Moved _ [_, P.Tagged _ [P.PdfKitCarrier {}]], _)) = True
+      hasSpokenLabels _ = False
+      hasLabelledFigure = any hasSpokenLabels figResults
+      -- Where a block figure has spoken labels, follow the layout slots in the content
       -- stream so a reader that ignores StructTreeRoot reaches the Figure
       -- before its caption and the later body (root ADR 0828).
       lineContent =
-        if null figures
+        if not hasLabelledFigure
           then concatMap (fst . snd) lineParts
           else
             let linesAt = Map.fromListWith (flip (<>)) [(slot, cs) | (slot, (_, (cs, _))) <- linePartsAt]
@@ -3278,7 +3281,7 @@ drawColumn env p =
         -- rules and the backgrounds of code are artifacts of layout (docs/adr ADR 0183)
         ([P.Artifact P.Layout (concat [ms | (_, _, _, ms, _) <- rules]) | not (null rules)], [(k, r, t) | (k, r, t, _, _) <- rules]),
         ([P.Artifact P.Layout (map snd backgrounds) | not (null backgrounds)], map fst backgrounds <> [sw | (_, _, _, _, Just sw) <- rules]),
-        if null figures
+        if not hasLabelledFigure
           then Nothing
           else
             Just
