@@ -98,7 +98,7 @@ import Golem.Syntax.Span (verbatimOrigins)
 import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks, headingBoxAcross)
 import Golem.Typeset.ColourGlyph (ColourDrawing (..), ColourIssue (..), ColourKind (..), Placement (..), drawColourGlyph, subpaths)
-import Golem.Typeset.DrawingLabel (DrawingPart (..), LabelGlyph (..), Matrix6, SetLabel (..), drawingParts, labelMarks, labelOverflows, labelPaints, unoutlined)
+import Golem.Typeset.DrawingLabel (DrawingPart (..), LabelGlyph (..), Matrix6, PartText (..), SetLabel (..), drawingParts, labelMarks, labelOverflows, labelPaints, unoutlined)
 import Golem.Typeset.Flatten (GroundIssue (..), flattenContents)
 import Golem.Typeset.Flow.Build (fitCharacterWarnings, layoutPdf, layoutPdfCached, layoutPrintPdfCached)
 import Golem.Typeset.Flow.Figures (figureBlocks, figureRectAt, halftonePlacements, imageRect, loadIntent, loadScreenFigures, pageFigureRects, pageFigureSize, pdfXPeople, turnedFrame)
@@ -122,7 +122,7 @@ import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Svg (paintSwatch)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextForCluster, toUnicodeOf)
-import Golem.Typeset.Tikz (mathGlyphs, tikzFigureMarks, tikzOverfulls)
+import Golem.Typeset.Tikz (mathGlyphs, tikzFigureLabelTexts, tikzFigureMarks, tikzOverfulls)
 import Golem.Typeset.Timings (StageRunner (..), TimingsObserver, TimingsPhase (..), TimingsTarget (..), observeSpan, stagesFor)
 import Golem.Typeset.WrapMark (wrapMarkFills, wrapMarkPolygons, wrapMarkSwatch)
 import Golem.Unicode.FontMatch (isEmojiCluster)
@@ -1695,7 +1695,11 @@ inlineMathAt env look vertical (ox, oy) mb = case (mb, mathFontOf fonts (lkFace 
           | vertical = [P.Turned P.TurnedRight (Rect (baselineX - d) (oy - w) (h + d) w) marks]
           | otherwise = marks
         alt = mathBoxSourceText mathPayload
-     in (if T.null alt then placed else [P.ActualText alt placed], uses <> missingUses)
+        boxRect
+          | vertical = Rect (baselineX - d) (oy - w) (h + d) w
+          | otherwise = Rect baselineX (oy + shift - d) w (h + d)
+        direction = if vertical then P.OutlineVertical else P.OutlineHorizontal
+     in (if T.null alt then placed else [P.PdfKitFormula direction boxRect alt placed], uses <> missingUses)
   _ -> ([], [])
   where
     fonts = deFonts env
@@ -2900,6 +2904,15 @@ drawLineAt env (x0, y0) sl =
       parts = [r | (j, p) <- zip [0 :: Int ..] placed, let r = boxRun (j, p), not (null (snd (snd r))) || hasShapeMark j (fst p)]
       -- each piece of a box with its leaf and swatch, in order
       pieces = [(lf, col, ms) | (col, (ps, _)) <- parts, (lf, ms) <- ps, not (null ms)]
+      pictureCarriers =
+        Map.fromList
+          [ (lf, carrier)
+          | (Box _ c, off) <- placed,
+            Just picture@(MathBoxPicture key _ _ _) <- [bcMath c],
+            Just lf <- [leafOf (bcLeaf c)],
+            Just tf <- [Map.lookup key (deTikz env)],
+            Just carrier <- [figureLabelCarrier (pictureRect vertical (bcLook c) (origin off) picture) (tikzFigureLabelTexts (deInput env) tf)]
+          ]
       -- boxes of the same swatch in a row share one saved colour, inside the content of their leaf
       coloured grp = case grp of
         ((_, Just name, _) : _)
@@ -2907,11 +2920,12 @@ drawLineAt env (x0, y0) sl =
         _ -> concat [ms | (_, _, ms) <- grp]
       contentOf grp@((lf, _, _) : _) =
         let ms = concatMap coloured (groupBy (\(_, a, _) (_, b, _) -> a == b) grp)
-         in maybe (P.Artifact P.Layout ms) (`P.Tagged` ms) lf
-      contentOf [] = P.Artifact P.Layout []
+            content = maybe (P.Artifact P.Layout ms) (`P.Tagged` ms) lf
+         in maybe [content] (\carrier -> [content, carrier]) (lf >>= (`Map.lookup` pictureCarriers))
+      contentOf [] = [P.Artifact P.Layout []]
       (backMarks, underMarks, strikeMarks) = decorationMarks env (x0, y0) sl
       layer ms = [P.Artifact P.Layout ms | not (null ms)]
-   in (layer backMarks <> layer underMarks <> map contentOf (groupBy (\(a, _, _) (b, _, _) -> a == b) pieces) <> layer strikeMarks, concatMap (snd . snd) parts)
+   in (layer backMarks <> layer underMarks <> concatMap contentOf (groupBy (\(a, _, _) (b, _, _) -> a == b) pieces) <> layer strikeMarks, concatMap (snd . snd) parts)
   where
     fonts = deFonts env
     vertical = pgVertical (deGeom env)
@@ -3814,24 +3828,39 @@ figureMarkWithUses :: DrawEnv -> Int -> Rect -> PlacedFigure -> (P.Content, [Gly
 figureMarkWithUses env fid r pf
   | Just tf <- Map.lookup (pfSource pf) (deTikz env) =
       let leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
+          carrier = figureLabelCarrier r (tikzFigureLabelTexts (deInput env) tf)
           look = masterLook (piStyle (deInput env)) (pgFontSize (deGeom env)) Nothing
           toRun (fref, gid, txt, box) = (fref, gid, txt, ClusterWhole, RegularGlyph, box)
           toUses ms raw = inLeaf (Just leaf) (snd (usesOf (SourceGrid, V.PartBase, pfSpan pf, Nothing) look (ms, map toRun raw)))
           (marks, rawUses) = tikzFigureMarks (deFonts env) (deInput env) (deScreen env) (pgFontSize (deGeom env)) r tf
        in case pfPart pf of
-            Nothing -> (P.Tagged leaf marks, toUses marks rawUses)
+            Nothing -> (withFigureCarrier (P.Tagged leaf marks) carrier, toUses marks rawUses)
             Just fp ->
               let (fMarks, fRawUses) = tikzFigureMarks (deFonts env) (deInput env) (deScreen env) (pgFontSize (deGeom env)) (wholeRect (pgVertical (deGeom env)) pf r) tf
                   cMarks = [P.Clipped r fMarks]
-               in if fprIndex fp == 0 then (P.Tagged leaf cMarks, toUses fMarks fRawUses) else (P.Artifact P.Pagination cMarks, [])
+               in if fprIndex fp == 0 then (withFigureCarrier (P.Tagged leaf cMarks) carrier, toUses fMarks fRawUses) else (P.Artifact P.Pagination cMarks, [])
   | Just draw <- labelledMarks env (pfSource pf) (pfSpan pf) =
       let leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
+          (_, parts) = deDrawings env Map.! pfSource pf
+          labels = [T.concat [ltText part | (part, _) <- sbParts label] | Right (_, label) <- parts]
+          carrier = figureLabelCarrier r labels
        in case pfPart pf of
-            Nothing -> let (marks, uses) = draw r in (P.Tagged leaf marks, inLeaf (Just leaf) uses)
+            Nothing -> let (marks, uses) = draw r in (withFigureCarrier (P.Tagged leaf marks) carrier, inLeaf (Just leaf) uses)
             Just fp ->
               let (marks, uses) = draw (wholeRect (pgVertical (deGeom env)) pf r)
-               in if fprIndex fp == 0 then (P.Tagged leaf [P.Clipped r marks], inLeaf (Just leaf) uses) else (P.Artifact P.Pagination [P.Clipped r marks], [])
+               in if fprIndex fp == 0 then (withFigureCarrier (P.Tagged leaf [P.Clipped r marks]) carrier, inLeaf (Just leaf) uses) else (P.Artifact P.Pagination [P.Clipped r marks], [])
   | otherwise = (figureMark env fid r pf, [])
+
+-- PDFKit skips text within Figure, while Poppler reads its visible labels.
+-- The artifact gives PDFKit one copy without adding a second logical reading.
+figureLabelCarrier :: Rect -> [Text] -> Maybe P.Content
+figureLabelCarrier rect labels = case filter (not . T.null) labels of
+  [] -> Nothing
+  texts -> Just (P.Artifact P.Layout [P.PdfKitCarrier P.OutlineHorizontal rect (T.intercalate " " texts)])
+
+withFigureCarrier :: P.Content -> Maybe P.Content -> P.Content
+withFigureCarrier content Nothing = content
+withFigureCarrier content (Just carrier) = P.Moved (P.MoveBy 0 0) [content, carrier]
 
 {- | The marks and the glyphs of a drawing with labels on a rectangle (root
 ADR 0808): its forms and the type of its labels, in the order of its
@@ -4039,6 +4068,8 @@ concealMarks rs@((firstRequest, _) :| _) position marks = do
       P.ConcealableGlyphs (Just r) _ _ -> bounded r m
       P.ConcealableGlyphs Nothing _ _ -> unknown
       P.OutlineCluster _ r _ _ -> bounded r m
+      P.PdfKitCarrier _ r _ -> bounded r m
+      P.PdfKitFormula _ r _ _ -> bounded r m
       -- the glyph box of an emoji to flatten covers its drawing (root ADR 0644)
       P.ColourGlyphBox r _ _ -> bounded r m
       P.Rule r -> bounded r m

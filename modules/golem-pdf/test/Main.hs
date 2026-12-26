@@ -552,6 +552,34 @@ marksTests tinyJpeg =
           let cs = contentStream (Map.fromList [(FontRef 7, 1)]) Map.empty [ActualText "\233" [GlyphRun (FontRef 7) (10 * 65536) [(3, 0, 0)]]]
           -- hexadecimal digits are case-insensitive in PDF; the writer writes them in lower case
           assertBool (show cs) ("/SPAN << /ACTUALTEXT <FEFF00E9> >> BDC\n" `BS.isPrefixOf` BC.map toUpper cs),
+        testCase "root ADR 0828 I2: a PDFKit carrier has empty ActualText and a text glyph" $ do
+          let rect = Rect (50 * 65536) (150 * 65536) (100 * 65536) (12 * 65536)
+              carrier = Map.fromList [("Alpha Beta", (1, 1))]
+              cs = BL.toStrict (B.toLazyByteString (markWithCarrier Map.empty Map.empty Map.empty Map.empty carrier (PdfKitCarrier OutlineHorizontal rect "Alpha Beta")))
+          assertBool (show cs) ("/Span << /ActualText () >> BDC\n" `BS.isInfixOf` cs)
+          assertBool (show cs) ("/Outline1 12 Tf" `BS.isInfixOf` cs)
+          assertBool (show cs) (" 3 Tr\n" `BS.isInfixOf` cs),
+        testCase "root ADR 0828 I4: a formula restores 3 Tr before painting its glyphs" $ do
+          let rect = Rect 0 0 (100 * 65536) (12 * 65536)
+              carrier = Map.fromList [("x", (1, 1))]
+              visible = GlyphRun (FontRef 7) (10 * 65536) [(3, 0, 0)]
+              cs = BL.toStrict (B.toLazyByteString (markWithCarrier (Map.singleton (FontRef 7) 1) Map.empty Map.empty Map.empty carrier (PdfKitFormula OutlineHorizontal rect "x" [visible])))
+          assertBool (show cs) (" 3 Tr\n" `BS.isInfixOf` cs)
+          assertBool (show cs) ("ET\nQ\nBT /F1 10 Tf" `BS.isInfixOf` cs),
+        testCase "root ADR 0828 I4: a short existing OutlineCluster keeps its stream" $ do
+          let rect = Rect 0 0 (6 * 65536) (12 * 65536)
+              visible = Rule (Rect 0 0 65536 65536)
+              cs = BL.toStrict (B.toLazyByteString (markWithCarrier Map.empty Map.empty Map.empty Map.empty (Map.singleton "x" (1, 1)) (OutlineCluster OutlineHorizontal rect "x" [visible])))
+          cs @?= "q\n/Span << /ActualText (x) >> BDC\nBT /Outline1 12 Tf 100 Tz 3 Tr\n1 0 0 1 0 0 Tm <0001> Tj\nET\n0 0 1 1 re f\nEMC\nQ\n",
+        testCase "root ADR 0828 I2: long carrier text uses short ToUnicode entries" $ do
+          let rect = Rect 0 0 (100 * 65536) (12 * 65536)
+              labelText = T.replicate 100 "あ" <> "🧪" <> T.replicate 100 "い"
+              doc = documentWith tinyJpeg [page [PdfKitCarrier OutlineHorizontal rect labelText]]
+              PdfObjects _ objects _ = documentObjects doc
+              cmaps = [plain | OStream _ body <- objects, BS.take 1 body == "\x78", let plain = BL.toStrict (Z.decompress (BL.fromStrict body)), "begincmap" `BS.isInfixOf` plain]
+              destinations = [value | cmap <- cmaps, line <- BC.lines cmap, [_, value] <- [BC.words line], "<" `BS.isPrefixOf` value]
+          length cmaps @?= 1
+          assertBool (show (map BS.length destinations)) (length destinations > 1 && all ((<= 242) . BS.length) destinations),
         testCase "a page with ActualText passes the PDF/X-4 checks, its font a resource" $ do
           let doc = (documentWith tinyJpeg [page [ActualText "ffi" [GlyphRun (FontRef 7) (10 * 65536) [(1, 0, 0)]]]]) {docPdfX = Just (PdfX "fake-japan-color-profile" "JC200103" [] [] Nothing)}
           filter ((== "6.5.1") . x4Clause) (verify (documentObjects doc)) @?= []

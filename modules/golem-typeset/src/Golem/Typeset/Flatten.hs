@@ -154,6 +154,7 @@ paintsOf st = \case
   P.ConcealableGlyphs (Just r) _ _ -> [(Filled [rectPoly t r], CoveringPaint)]
   P.ConcealableGlyphs Nothing _ _ -> [(Anywhere, CoveringPaint)]
   P.OutlineCluster _ r _ _ -> [(Filled [rectPoly t r], CoveringPaint)]
+  P.PdfKitFormula _ r _ _ -> [(Filled [rectPoly t r], CoveringPaint)]
   -- a glyph run that carries no extent may be anywhere
   P.GlyphRun {} -> [(Anywhere, CoveringPaint)]
   P.ScaledGlyphRun {} -> [(Anywhere, CoveringPaint)]
@@ -268,6 +269,7 @@ flattenMarks ground = map one
       P.Turned t r ms -> P.Turned t r (map one ms)
       P.ActualText t ms -> P.ActualText t (map one ms)
       P.OutlineCluster d r t ms -> P.OutlineCluster d r t (map one ms)
+      P.PdfKitFormula d r t ms -> P.PdfKitFormula d r t (map one ms)
       P.ConcealableGlyphs r keys ms -> P.ConcealableGlyphs r keys (map one ms)
       P.ColourGlyphBox r keys ms -> P.ColourGlyphBox r keys (map one ms)
       m -> m
