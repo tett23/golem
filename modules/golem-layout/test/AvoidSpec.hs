@@ -30,7 +30,7 @@ para i k = FParagraph defaultKeep (map line [i .. i + k - 1])
 
 -- | A code block of rows of one grid line each, from id i.
 codeOf :: Int -> Int -> Flow
-codeOf i k = FCode (CodeGeometry 10 10 10 10 0) 0 1 False (map line [i .. i + k - 1])
+codeOf i k = FCode (CodeGeometry 10 10 10 10 0) 0 1 defaultKeep False (map line [i .. i + k - 1])
 
 -- | One column of 160 sp, a line of 16 sp, the blocks kept off the areas on page 1.
 free :: [(Sp, Sp)] -> PhysicalSettings

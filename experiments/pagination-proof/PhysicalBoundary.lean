@@ -56,7 +56,11 @@ partial def firstNeed (pagePitch separator capacity : Int) (hasNotes : Bool) (wa
     extent + noteNeed pagePitch separator hasNotes ls +
       firstNeed pagePitch separator capacity (hasNotes || ls.any (fun l => !l.notes.isEmpty)) 1 rest
   | .code caption first continued spans rows :: _ =>
-    let count := min rows.length (max first (max 1 wanted))
+    let total := rows.length
+    let keep := codePartKeep first true
+    let lowest := max (firstPart keep true total) (min total (max 1 wanted))
+    let count := max (codeMinimum true first total)
+      (((List.range (total + 1)).filter (fun n => lowest ≤ n ∧ splitAtBreak keep true total n = n)).headD total)
     caption + (codeSpanOf spans (count + if continued ∧ count < rows.length then 1 else 0) : Int) * pagePitch
   | .defTerm ls :: _ => sumInt (ls.map (fun l => pitchOf l.id)) + noteNeed pagePitch separator hasNotes ls
   | _ => 0
@@ -196,6 +200,7 @@ def unmetToken : Unmet → String
   | .splitKept i => s!"!split{i}"
   | .shortPart true i w g => s!"!first{i}:{w}:{g}"
   | .shortPart false i w g => s!"!last{i}:{w}:{g}"
+  | .shortCode i => s!"!code{i}"
   | .tallHeading i e r => s!"!tall{i}:{e}:{r}"
   | .splitPart t u => s!"!splitpart:{if t then "table" else "part"}:{unitToken u}"
 

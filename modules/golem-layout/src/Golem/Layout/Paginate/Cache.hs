@@ -65,7 +65,7 @@ import Golem.Project.Style.Types (KeepParts (..), PageBreakingMode (PageBreakGre
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Syntax.Span (AnchorStep (..), FileId (..), Made (..), Segment (..), SourceNode (..), SrcSpan (..))
 
--- | The version goes up also when other page breaks are chosen (V3): the pages kept are used for unchanged sections as they are.
+-- | The version goes up also when other page breaks are chosen (V3, V4): the pages kept are used for unchanged sections as they are.
 cacheMagic :: ByteString
 cacheMagic = "GOLEM_GALLEY_PAGINATE_V4"
 
@@ -515,6 +515,7 @@ putUnmetRel baseId = \case
   UnplacedBlock i -> putWord8 11 >> putInt (i - baseId)
   UnkeptTableRows i -> putWord8 12 >> putInt (i - baseId)
   ShortPart p i a b -> putWord8 13 >> putPart p >> putInt (i - baseId) >> putInt a >> putInt b
+  ShortCodePart i -> putWord8 14 >> putInt (i - baseId)
 
 getUnmet :: Get Unmet
 getUnmet =
@@ -533,6 +534,7 @@ getUnmet =
     11 -> UnplacedBlock <$> getInt
     12 -> UnkeptTableRows <$> getInt
     13 -> ShortPart <$> getPart <*> getInt <*> getInt <*> getInt
+    14 -> ShortCodePart <$> getInt
     _ -> fail "invalid Unmet"
 
 putPending :: Pending -> Put
@@ -596,7 +598,7 @@ putFlowRelWith pa baseId = \case
   FBreak bk -> putWord8 13 >> putBreakKind bk
   FSection so bk -> putWord8 14 >> putStartOf so >> putBreakKind bk
   FKeepNext sp n -> putWord8 15 >> putSrcSpan sp >> putInt n
-  FCode cg c f ct rs -> putWord8 16 >> putCodeGeometry cg >> pa c >> putInt f >> putBool ct >> putList (putLineBoxRel baseId) rs
+  FCode cg c f k ct rs -> putWord8 16 >> putCodeGeometry cg >> pa c >> putInt f >> putKeep k >> putBool ct >> putList (putLineBoxRel baseId) rs
   FRuled i b a j g no body -> putWord8 17 >> putInt (i - baseId) >> putMaybe putRuleSide b >> putMaybe putRuleSide a >> putBool j >> putRuleGrid g >> putSp no >> putRuledBodyRelWith pa baseId body
   FBoxed i b a body -> putWord8 18 >> putInt (i - baseId) >> pa b >> pa a >> putList (putFlowRelWith pa baseId) body
   FSwitchColumns cs -> putWord8 19 >> putColumnSetWith pa cs
