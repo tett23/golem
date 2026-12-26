@@ -36,6 +36,8 @@ jobs:
           [[ "$HEAD_RUN" =~ ^[0-9]+$ ]]
           [[ "$HEAD_COMMIT" =~ ^[a-f0-9]{40}$ ]]
           test "$(gh run view "$HEAD_RUN" --json headSha --jq .headSha)" = "$HEAD_COMMIT"
+          git fetch --depth=1 origin "$HEAD_COMMIT"
+          git restore --source="$HEAD_COMMIT" -- samples/chemistry
           gh run download 51929326075 -n golem-linux-x86_64 -D "$RUNNER_TEMP/base"
           gh run download "$HEAD_RUN" -n golem-linux-x86_64 -D "$RUNNER_TEMP/head"
           chmod +x "$RUNNER_TEMP/"{base,head}/golem
