@@ -69,6 +69,7 @@ fi
 case "$4" in --cachegrind-out-file=/*) ;; *) exit 2 ;; esac
 case "$5" in --log-file=/*) ;; *) exit 2 ;; esac
 [ "$6" = /usr/bin/true ]
+printf '%s\n' '{"output":"from Golem"}'
 printf '%s\n' "$CACHEGRIND_TEST_PROFILE" >"${4#*=}"
 exit "${CACHEGRIND_TEST_STATUS:-0}"
 MOCK
@@ -104,3 +105,10 @@ summary: 9'
 reject_profile 'events: Ir
 events: Ir
 summary: 9'
+
+# The benchmark captures Ir while saving the measured program's stdout.
+. "$here/cachegrind.sh"
+measured=$(PATH="$work/bin:$PATH" CACHEGRIND_TEST_PROFILE="$valid" \
+  cachegrind_count "$work/profile.out" "$work/cachegrind.log" "$work/golem.jsonl" /usr/bin/true)
+[ "$measured" = 1234567890123 ]
+printf '%s\n' '{"output":"from Golem"}' | cmp - "$work/golem.jsonl"

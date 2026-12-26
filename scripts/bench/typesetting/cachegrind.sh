@@ -1,10 +1,10 @@
 # Sourced by measure.sh and probe.sh. The caller provides absolute log paths.
 
 cachegrind_count() (
-  output=$1 log=$2
-  shift 2
+  output=$1 log=$2 program_stdout=$3
+  shift 3
   if ! valgrind --tool=cachegrind --cache-sim=no --branch-sim=no \
-    --cachegrind-out-file="$output" --log-file="$log" "$@"; then
+    --cachegrind-out-file="$output" --log-file="$log" "$@" >"$program_stdout"; then
     printf 'Cachegrind execution failed: %s\n' "$log" >&2
     exit 1
   fi

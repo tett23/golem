@@ -14,5 +14,5 @@ trap 'rm -rf "$work"' 0
 trap 'exit 1' HUP INT TERM
 
 valgrind --version >"$logs/valgrind-version.txt"
-instructions=$(cachegrind_count "$work/cachegrind.out" "$logs/cachegrind.log" /usr/bin/true)
+instructions=$(cachegrind_count "$work/cachegrind.out" "$logs/cachegrind.log" /dev/null /usr/bin/true)
 printf 'Ir\t%s\n' "$instructions" >"$logs/instructions.tsv"
