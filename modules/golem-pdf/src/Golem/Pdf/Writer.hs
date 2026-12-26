@@ -1371,6 +1371,7 @@ structureObjects base pageObj root pageLeaves annots =
                     <> [("Pg", ORef (pageObj p)) | Just p <- [pg]]
                     <> [("Lang", pdfTextString t) | Just t <- [seLang e]]
                     <> [("Alt", pdfTextString t) | Just t <- [seAlt e]]
+                    <> [("ActualText", pdfTextString t) | Just t <- [seActualText e]]
                     <> [("ID", OStr (TE.encodeUtf8 t)) | Just t <- [seId e]]
                     <> [("A", a) | [a] <- [attrs]]
                     <> [("A", OArr attrs) | length attrs > 1]

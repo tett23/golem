@@ -116,7 +116,8 @@ mathPdfTests =
           streams <- pageContents pdfRaw
           let joined = BS.concat streams
           assertBool ("ActualText has expanded \\frac{1}{2} in " <> show joined) ("/ActualText (\\frac{1}{2})" `BS.isInfixOf` joined || "/ActualText (\\\\frac{1}{2})" `BS.isInfixOf` joined)
-          assertBool "Alt has expanded \\frac{1}{2}" ("/Alt (\\frac{1}{2})" `BS.isInfixOf` pdfRaw || "/Alt (\\\\frac{1}{2})" `BS.isInfixOf` pdfRaw)
+          assertBool "Formula ActualText has expanded \\frac{1}{2}" ("/ActualText (\\frac{1}{2})" `BS.isInfixOf` pdfRaw || "/ActualText (\\\\frac{1}{2})" `BS.isInfixOf` pdfRaw)
+          assertBool "Formula Alt would read expanded \\frac{1}{2}" (not ("/Alt (\\frac{1}{2})" `BS.isInfixOf` pdfRaw || "/Alt (\\\\frac{1}{2})" `BS.isInfixOf` pdfRaw))
           txtFiles <- listDirectory (dir </> "build/text/horizontal")
           case txtFiles of
             [f] -> do

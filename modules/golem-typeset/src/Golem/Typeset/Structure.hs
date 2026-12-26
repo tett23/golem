@@ -48,8 +48,8 @@ the Figure of each figure by its unit (its BBox, from the drawing),
 @tocNumber the page number of each entry of the table of contents by its
 unit, as set (docs/adr/0267).
 -}
-structureTree :: FlowEnv -> [(Int, Unit)] -> (Int -> [P.Attribute]) -> (P.LeafId -> [P.Attribute]) -> (Int -> T.Text) -> (P.StructElem, Map P.AnnotId T.Text)
-structureTree fe units figureAttrs pictureAttrs tocNumber =
+structureTree :: FlowEnv -> [(Int, Unit)] -> (Int -> [P.Attribute]) -> (P.LeafId -> [P.Attribute]) -> (Int -> T.Text) -> (Int -> [T.Text]) -> (P.StructElem, Map P.AnnotId T.Text)
+structureTree fe units figureAttrs pictureAttrs tocNumber figureLabels =
   let body = [(uFrames u, n) | (i, u) <- units, not (isEndNote u), n <- unitNodes i u]
       kids = concatMap nodeKids (build body)
       root = (P.structElem P.SDocument kids) {P.seAttrs = [P.Attribute "Layout" [("WritingMode", P.OName "TbRl")] | pgVertical geom]}
@@ -79,7 +79,7 @@ structureTree fe units figureAttrs pictureAttrs tocNumber =
       -- a unit with a reading: a Span with it as its /Alt (root ADR 0602)
       NodeElem (RoleAlt alt) ns -> P.KidElem ((P.structElem P.SSpan [toKid (site, m) | m <- ns]) {P.seAlt = Just alt})
       NodeElem RoleStrikethrough ns -> P.KidElem (decorated "LineThrough" [toKid (site, m) | m <- ns])
-      NodeElem (RoleFormula alt) ns -> P.KidElem ((P.structElem P.SFormula [toKid (site, m) | m <- ns]) {P.seAlt = Just alt})
+      NodeElem (RoleFormula alt) ns -> P.KidElem ((P.structElem P.SFormula [toKid (site, m) | m <- ns]) {P.seActualText = Just alt})
       -- a picture in the line: a Figure with its box (root ADR 0786)
       NodeElem (RolePicture alt) ns -> P.KidElem ((P.structElem P.SFigure [toKid (site, m) | m <- ns]) {P.seAlt = Just alt, P.seAttrs = concat [pictureAttrs (P.LeafId (site <> [k])) | NodeLeaf k <- ns]})
       NodeElem role ns -> P.KidElem (P.structElem (roleType role) [toKid (site, m) | m <- ns])
@@ -201,11 +201,13 @@ structureTree fe units figureAttrs pictureAttrs tocNumber =
           file = [P.KidElem (P.structElem P.SP [P.KidElem (P.structElem P.SCode [P.KidLeaf (P.LeafId (codeFileSite i <> [0]))])]) | isJust (codeFile code)]
           linesOf = [P.KidElem (P.structElem P.SP [P.KidElem (P.structElem P.SCode [P.KidLeaf (P.LeafId (codeRowSite i j <> [0]))])]) | j <- [0 .. max 1 (length (codeLines code)) - 1]]
        in P.structElem P.SDiv (caption <> file <> linesOf)
-    -- a figure: the Figure with its alternate text, then its caption (golem-driver ADR 0005, 0010)
+    -- a figure: its alternate text, label Span, then caption (root ADR 0828)
     figureElem i u fig =
       let captionInlines = bookNumberedTitle book Nothing lang (uSpan u) (Map.lookup (uSpan u) (bookFigures book)) (concat [is | Block _ _ _ (Paragraph _ is) <- figCaption fig])
           figure = (P.structElem P.SFigure [P.KidLeaf (P.LeafId (figureSite i <> [0]))]) {P.seAlt = Just (figAlt fig), P.seAttrs = figureAttrs i}
-       in P.structElem P.SDiv (P.KidElem figure : [P.KidElem (P.structElem P.SCaption (content (captionEnv fe u) (captionSite i) captionInlines)) | not (null captionInlines)])
+          labels = T.intercalate " " (filter (not . T.null) (figureLabels i))
+          labelSpan = [P.KidElem ((P.structElem P.SSpan [P.KidLeaf (P.LeafId (figureSite i <> [1]))]) {P.seActualText = Just labels}) | not (T.null labels)]
+       in P.structElem P.SDiv (P.KidElem figure : labelSpan <> [P.KidElem (P.structElem P.SCaption (content (captionEnv fe u) (captionSite i) captionInlines)) | not (null captionInlines)])
     -- the units in their frames, the frames made elements
     build = \case
       [] -> []

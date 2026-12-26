@@ -1242,7 +1242,18 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       actionOf = \case
         LinkUri u -> Just (P.UriAction u)
         LinkTo d -> P.GoTo <$> Map.lookup d dests
-      (originalStructure, originalLinkContents) = structureTree (plFlowEnv layout) (plUnits layout) figureAttrs pictureAttrs (\i -> Map.findWithDefault "" i (plTocNumbers layout))
+      figureLabelsByUnit =
+        Map.fromList
+          [ (i, labelsOf source)
+          | (i, u) <- plUnits layout,
+            UFigure fig <- [uKind u],
+            Just source <- [figureFileSource (figSource fig)]
+          ]
+      labelsOf source
+        | Just tf <- Map.lookup source (plTikz layout) = tikzFigureLabelTexts inp tf
+        | Just (_, parts) <- Map.lookup source labelForms = [T.concat [ltText part | (part, _) <- sbParts label] | (_, Right (_, label)) <- parts]
+        | otherwise = []
+      (originalStructure, originalLinkContents) = structureTree (plFlowEnv layout) (plUnits layout) figureAttrs pictureAttrs (\i -> Map.findWithDefault "" i (plTocNumbers layout)) (\i -> Map.findWithDefault [] i figureLabelsByUnit)
       linkOfLeaf = linksOfLeaves originalStructure
       affectedAnnotations = Set.fromList [aid | leaf <- Set.toList affectedLeaves, Just aid <- [Map.lookup leaf linkOfLeaf]]
       safeAnnotation aid = Set.notMember aid affectedAnnotations
@@ -3024,7 +3035,7 @@ linePosition env lid position sl
   where
     geom = deGeom env
 
-drawColumn :: DrawEnv -> PageOutAt Sp -> ([(LineRec, ([P.Content], [GlyphUse]))], ([P.Content], [DrawnFigure], [GlyphUse]), ([P.Content], [(Text, Rect, Sp)]), ([P.Content], [P.Swatch]))
+drawColumn :: DrawEnv -> PageOutAt Sp -> ([(LineRec, ([P.Content], [GlyphUse]))], ([P.Content], [DrawnFigure], [GlyphUse]), ([P.Content], [(Text, Rect, Sp)]), ([P.Content], [P.Swatch]), Maybe [P.Content])
 drawColumn env p =
   let n = poNumber p
       -- the columns of the page, or of the index (docs/adr ADR 0025)
@@ -3052,42 +3063,42 @@ drawColumn env p =
                 ([], (t, lf, sp, r) : _) -> [(t, lf, sp, foldl' unionRect r tailRects)]
                 ([], []) -> []
            in (rec {lrLinks = links}, x)
-      lineParts =
-        [withTocLink slot lid (orAgain lid (entry env (if Map.member lid (plTocPages layout) then "目次の行" else "本文の行") (spanOfLine env lid) ta (linePosition env lid slot sl) sl)) | (slot, SLine lid) <- poSlots p, Just sl <- [Map.lookup lid (plLines layout)]]
+      linePartsAt =
+        [(slot, withTocLink slot lid (orAgain lid (entry env (if Map.member lid (plTocPages layout) then "目次の行" else "本文の行") (spanOfLine env lid) ta (linePosition env lid slot sl) sl))) | (slot, SLine lid) <- poSlots p, Just sl <- [Map.lookup lid (plLines layout)]]
           {- the leader and page number of a table of contents entry (golem-driver
           ADR 0009): the page number in the leaf of the end of the entry, the
           leader an artifact (docs/adr ADR 0183); their link is that of the line (docs/adr/0267) -}
-          <> [ withoutLinks (entry env "目次の行" (spanOfLine env lid) ta (gridAt slot) (SetLine l (pgFontSize geom) start [] [] Nothing 0))
+          <> [ (slot, withoutLinks (entry env "目次の行" (spanOfLine env lid) ta (gridAt slot) (SetLine l (pgFontSize geom) start [] [] Nothing 0)))
              | (slot, SLine lid) <- poSlots p,
                Just tp <- [Map.lookup lid (plTocPages layout)],
                (l, start) <- tocTail lid tp
              ]
-          <> [orAgain lid (entry env "表の行" (spanOfLine env lid) ta (tableLineAt env slot from cell) cell) | (slot, SLine lid) <- poSlots p, (from, cell) <- Map.findWithDefault [] lid (plTableLines layout)]
+          <> [(slot, orAgain lid (entry env "表の行" (spanOfLine env lid) ta (tableLineAt env slot from cell) cell)) | (slot, SLine lid) <- poSlots p, (from, cell) <- Map.findWithDefault [] lid (plTableLines layout)]
           -- the caption of a table, from its first grid line (docs/adr/0262)
-          <> [ anchoredAt lid (entry env "キャプションの行" (spanOfLine env lid) ta (codeCaptionTop env slot (ccPitch cc) (ccSize cc) (ptRow pl')) (SetLine (ptLine pl') (ccSize cc) (ptIndent pl') [] [] Nothing 0))
+          <> [ (slot, anchoredAt lid (entry env "キャプションの行" (spanOfLine env lid) ta (codeCaptionTop env slot (ccPitch cc) (ccSize cc) (ptRow pl')) (SetLine (ptLine pl') (ccSize cc) (ptIndent pl') [] [] Nothing 0)))
              | (slot, SLine lid) <- poSlots p,
                Just cc <- [Map.lookup lid (plTableCaptions layout)],
                pl' <- ccLines cc
              ]
-          <> [ anchoredAt (lid + j) (entry env "見出しの行" (spanOfLine env lid) ta (headingLineAt env slot hb j sl) sl)
+          <> [ (slot, anchoredAt (lid + j) (entry env "見出しの行" (spanOfLine env lid) ta (headingLineAt env slot hb j sl) sl))
              | (slot, SHeading lid m) <- poSlots p,
                Just hb <- [Map.lookup lid (plHeadings layout)],
                (j, Just sl) <- [(j, Map.lookup (lid + j) (plLines layout)) | j <- [0 .. m - 1]]
              ]
-          <> [ entry env "キャプションの行" (pfSpan pf) ta (captionLineAt env slot pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (captionIndent env ta pf + ptIndent pl') [] [] Nothing 0)
+          <> [ (slot, entry env "キャプションの行" (pfSpan pf) ta (captionLineAt env slot pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (captionIndent env ta pf + ptIndent pl') [] [] Nothing 0))
              | (slot, fid) <- placedFigures p,
                Just pf <- [Map.lookup fid (plFigures layout)],
                pl' <- pfCaption pf
              ]
           -- the rows of code blocks (golem-driver ADR 0017)
-          <> [ anchoredAt (lid + j) (entry env "コードの行" (spanOfLine env lid) ta (codeRowAt env codeSlot (ciGeometry ci) k' j sl) sl)
+          <> [ (slot, anchoredAt (lid + j) (entry env "コードの行" (spanOfLine env lid) ta (codeRowAt env codeSlot (ciGeometry ci) k' j sl) sl))
              | (slot, SCode lid k _) <- poSlots p,
                Just ci <- [Map.lookup lid (plCodes layout)],
                let (_, codeSlot, k', _) = codePartOf (pgLinePitch geom) slot lid k ci,
                (j, Just sl) <- [(j, Map.lookup (lid + j) (plLines layout)) | j <- [0 .. k - 1]]
              ]
           -- the text at the end of a part that continues (an artifact, docs/adr ADR 0183), and the caption above the first part (golem-driver ADR 0023)
-          <> [ asArtifact P.Pagination (entry env "コードの行" (spanOfLine env lid) ta (codeRowAt env codeSlot (ciGeometry ci) k' k sl) sl)
+          <> [ (slot, asArtifact P.Pagination (entry env "コードの行" (spanOfLine env lid) ta (codeRowAt env codeSlot (ciGeometry ci) k' k sl) sl))
              | (slot, SCode lid k _) <- poSlots p,
                Just ci <- [Map.lookup lid (plCodes layout)],
                let (_, codeSlot, k', cont) = codePartOf (pgLinePitch geom) slot lid k ci,
@@ -3095,12 +3106,13 @@ drawColumn env p =
                Just l <- [ciContinued ci],
                let sl = SetLine l (ciSize ci) (ciIndent ci) [] [] Nothing 0
              ]
-          <> [ anchoredAt lid (entry env "キャプションの行" (spanOfLine env lid) ta (codeCaptionLineAt env slot ci (ptRow pl')) (SetLine (ptLine pl') (ciCaptionSize ci) (ciStart ci + ptIndent pl') [] [] Nothing 0))
+          <> [ (slot, anchoredAt lid (entry env "キャプションの行" (spanOfLine env lid) ta (codeCaptionLineAt env slot ci (ptRow pl')) (SetLine (ptLine pl') (ciCaptionSize ci) (ciStart ci + ptIndent pl') [] [] Nothing 0)))
              | (slot, SCode lid _ _) <- poSlots p,
                Just ci <- [Map.lookup lid (plCodes layout)],
                lid == ciFirst ci,
                pl' <- ciCaption ci
              ]
+      lineParts = map snd linePartsAt
       -- the backgrounds, the bands and the borders of code blocks, drawn before everything (golem-driver ADR 0017, 0023)
       backgrounds =
         concat
@@ -3143,7 +3155,7 @@ drawColumn env p =
                   rect = boxAreaAt vertical ta (blockStart env slot + start) across 0 0
                   (painted, border) = boxMarks vertical rect paint True True
             ]
-      figures = [(fid, figureRectAt geom n ta (figureStart env slot pf) pf, pf) | (slot, fid) <- placedFigures p, Just pf <- [Map.lookup fid (plFigures layout)]]
+      figures = [(slot, fid, figureRectAt geom n ta (figureStart env slot pf) pf, pf) | (slot, fid) <- placedFigures p, Just pf <- [Map.lookup fid (plFigures layout)]]
       {- a figure turned onto the page (golem-driver ADR 0034): its image
       and caption in its frame, turned into the type area; the view
       sees them where they land -}
@@ -3180,16 +3192,30 @@ drawColumn env p =
               leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
               marks = [P.Clipped (r clipR) image]
               mark = if pgfHalf pgf == 0 then P.Tagged leaf marks else P.Artifact P.Pagination marks
+              labels = case Map.lookup (pfSource pf) (deDrawings env) of
+                Just (_, parts) -> [T.concat [ltText part | (part, _) <- sbParts label] | Right (_, label) <- parts]
+                Nothing -> []
+              labelledMark = if pgfHalf pgf == 0 then withFigureCarrier mark (figureSpokenLabels (pfUnit pf) (r clipR) labels) else mark
               captions = [entry env "キャプションの行" (pfSpan pf) pageTa (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (ptIndent pl') [] [] Nothing 0) | pl' <- pfCaption pf]
            in -- the caption over the image: drawn after it (root ADR 0509)
-              (mark : concat [cs | (_, (cs, _)) <- captions], DrawnFigure (r clipR) (r imageR) pf, [(rec, ([], uses)) | (rec, (_, uses)) <- captions], if pgfHalf pgf == 0 then inLeaf (Just leaf) imageUses else [])
+              (labelledMark : concat [cs | (_, (cs, _)) <- captions], DrawnFigure (r clipR) (r imageR) pf, [(rec, ([], uses)) | (rec, (_, uses)) <- captions], if pgfHalf pgf == 0 then inLeaf (Just leaf) imageUses else [])
         | (_, SPageFigure fid) <- poSlots p,
           Just pf <- [Map.lookup fid (plFigures layout)],
           Just pgf <- [pfPageFigure pf]
         ]
-      figResults = [figureMarkWithUses env fid r pf | (fid, r, pf) <- figures]
-      figMarks = map fst figResults
-      figUses = concatMap snd figResults <> concat [u | (_, _, _, u) <- turnedOut] <> concat [u | (_, _, _, u) <- pageOut]
+      figResults = [(slot, figureMarkWithUses env fid r pf) | (slot, fid, r, pf) <- figures]
+      figMarks = [mark | (_, (mark, _)) <- figResults]
+      figUses = concat [uses | (_, (_, uses)) <- figResults] <> concat [u | (_, _, _, u) <- turnedOut] <> concat [u | (_, _, _, u) <- pageOut]
+      -- On a page with a figure, follow the layout slots in the content
+      -- stream so a reader that ignores StructTreeRoot reaches the Figure
+      -- before its caption and the later body (root ADR 0828).
+      lineContent =
+        if null figures
+          then concatMap (fst . snd) lineParts
+          else
+            let linesAt = Map.fromListWith (flip (<>)) [(slot, cs) | (slot, (_, (cs, _))) <- linePartsAt]
+                figuresAt = Map.fromListWith (flip (<>)) [(slot, [mark]) | (slot, (mark, _)) <- figResults]
+             in concat [Map.findWithDefault [] slot figuresAt <> Map.findWithDefault [] slot linesAt | slot <- nub (map fst (poSlots p))]
       -- one note's lines are in one line of the flow (golem-driver ADR 0018)
       noteLines = concat [[(nid, l) | l <- take cnt (drop from (Map.findWithDefault [] nid (deNoteBodies env)))] | (nid, from, cnt) <- poFootnotes p]
       -- the foot of the column, of its lines with @page-lines (docs/adr ADR 0030)
@@ -3248,10 +3274,21 @@ drawColumn env p =
                    sw = ruleSwatch env rule
              ]
    in ( lineParts <> noteParts <> concat [cs | (_, _, cs, _) <- turnedOut] <> concat [cs | (_, _, cs, _) <- pageOut],
-        (figMarks <> [m | (m, _, _, _) <- turnedOut] <> concat [ms | (ms, _, _, _) <- pageOut], [DrawnFigure r r pf | (_, r, pf) <- figures] <> [i | (_, i, _, _) <- turnedOut] <> [i | (_, i, _, _) <- pageOut], figUses),
+        (figMarks <> [m | (m, _, _, _) <- turnedOut] <> concat [ms | (ms, _, _, _) <- pageOut], [DrawnFigure r r pf | (_, _, r, pf) <- figures] <> [i | (_, i, _, _) <- turnedOut] <> [i | (_, i, _, _) <- pageOut], figUses),
         -- rules and the backgrounds of code are artifacts of layout (docs/adr ADR 0183)
         ([P.Artifact P.Layout (concat [ms | (_, _, _, ms, _) <- rules]) | not (null rules)], [(k, r, t) | (k, r, t, _, _) <- rules]),
-        ([P.Artifact P.Layout (map snd backgrounds) | not (null backgrounds)], map fst backgrounds <> [sw | (_, _, _, _, Just sw) <- rules])
+        ([P.Artifact P.Layout (map snd backgrounds) | not (null backgrounds)], map fst backgrounds <> [sw | (_, _, _, _, Just sw) <- rules]),
+        if null figures
+          then Nothing
+          else
+            Just
+              ( lineContent
+                  <> concatMap (fst . snd) noteParts
+                  <> concat [cs | (_, _, cs, _) <- turnedOut]
+                  <> concat [cs | (_, _, cs, _) <- pageOut]
+                  <> [m | (m, _, _, _) <- turnedOut]
+                  <> concat [ms | (ms, _, _, _) <- pageOut]
+              )
       )
   where
     geom = deGeom env
@@ -3404,37 +3441,39 @@ drawPage env clip ps named bodyFrame = case ps of
           ]
         -- the lines of the text frames, as the running head, artifacts (root ADR 0438)
         frameParts = concat [ls | (_, _, ls) <- frames]
-        columnParts = concat [t | (t, _, _, _) <- columns]
+        columnParts = concat [t | (t, _, _, _, _) <- columns]
         allParts = columnParts <> sidenoteParts <> masterParts <> frameParts
-        afterFrames = columnParts <> sidenoteParts <> masterParts
-        images = concat [snd3 f | (_, f, _, _) <- columns]
-        figUsesAll = concat [thd3 f | (_, f, _, _) <- columns] <> frameUses
+        bodyContent
+          | all (isNothing . fifth) columns = concatMap (fst . snd) (columnParts <> sidenoteParts <> masterParts) <> concat [fst3 f | (_, f, _, _, _) <- columns]
+          | otherwise = concat [fromMaybe (concatMap (fst . snd) lines' <> fst3 figures') ordered | (lines', figures', _, _, ordered) <- columns] <> concatMap (fst . snd) (sidenoteParts <> masterParts)
+        fifth (_, _, _, _, item) = item
+        images = concat [snd3 f | (_, f, _, _, _) <- columns]
+        figUsesAll = concat [thd3 f | (_, f, _, _, _) <- columns] <> frameUses
         fst3 (a, _, _) = a
         snd3 (_, b, _) = b
         thd3 (_, _, c) = c
-        rules = concat [snd r | (_, _, r, _) <- columns]
-        backs = concat [fst b | (_, _, _, b) <- columns]
+        rules = concat [snd r | (_, _, r, _, _) <- columns]
+        backs = concat [fst b | (_, _, _, b, _) <- columns]
      in PageDrawn
           { -- the paths, the frames, the body, the figures and the rules, the hidden folio (root ADR 0533)
             pdContent =
               pathContent
                 <> concatMap frameContent frames
                 <> backs
-                <> concatMap (fst . snd) afterFrames
-                <> concat [fst3 f | (_, f, _, _) <- columns]
-                <> concat [fst r | (_, _, r, _) <- columns]
+                <> bodyContent
+                <> concat [fst r | (_, _, r, _, _) <- columns]
                 <> concatMap fst hiddenParts,
             pdUses = concatMap (snd . snd) allParts <> concatMap snd hiddenParts <> figUsesAll,
             pdFigureUses = figUsesAll,
             pdLines = [(rec, snd part) | (rec, part) <- allParts],
-            pdLineColumns = concat [Just (poColumn p' + 1) <$ t | (p', (t, _, _, _)) <- zip ps columns] <> (Nothing <$ (sidenoteParts <> masterParts <> frameParts)),
+            pdLineColumns = concat [Just (poColumn p' + 1) <$ t | (p', (t, _, _, _, _)) <- zip ps columns] <> (Nothing <$ (sidenoteParts <> masterParts <> frameParts)),
             pdImages = images,
             -- the underlines and strikethroughs as rules for golem preflight (docs/adr/0270)
             pdRules = [(k, r, t, V.RuleInPage) | (k, r, t) <- rules] <> [(k, r, t, lrGutter rec) | (rec, _) <- allParts, (k, r, t, _) <- lrDecorations rec] <> [("パス", sdBounds d, sdThinnest d, V.RuleInPage) | (_, _, Just d) <- pathsDrawn] <> [(bdKind b, bdBounds b, bdThinnest b, bdGutter b) | b <- borders],
             -- nothing but the master page (golem-cli ADR 0006)
             pdBlank = null columnParts && null sidenoteParts && null images && null rules && null backs,
             pdNumber = n,
-            pdBackgrounds = concat [snd b | (_, _, _, b) <- columns] <> concat [lrBackgrounds rec | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec] <> pathSwatches <> [sw | b <- borders, Just sw <- [bdSwatch b]],
+            pdBackgrounds = concat [snd b | (_, _, _, b, _) <- columns] <> concat [lrBackgrounds rec | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec] <> pathSwatches <> [sw | b <- borders, Just sw <- [bdSwatch b]],
             pdLinks = concat [lrLinks rec | (rec, _) <- allParts],
             pdFrameImages = frameImagesOn
           }
@@ -3828,7 +3867,7 @@ figureMarkWithUses :: DrawEnv -> Int -> Rect -> PlacedFigure -> (P.Content, [Gly
 figureMarkWithUses env fid r pf
   | Just tf <- Map.lookup (pfSource pf) (deTikz env) =
       let leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
-          carrier = figureLabelCarrier r (tikzFigureLabelTexts (deInput env) tf)
+          carrier = figureSpokenLabels (pfUnit pf) r (tikzFigureLabelTexts (deInput env) tf)
           look = masterLook (piStyle (deInput env)) (pgFontSize (deGeom env)) Nothing
           toRun (fref, gid, txt, box) = (fref, gid, txt, ClusterWhole, RegularGlyph, box)
           toUses ms raw = inLeaf (Just leaf) (snd (usesOf (SourceGrid, V.PartBase, pfSpan pf, Nothing) look (ms, map toRun raw)))
@@ -3843,7 +3882,7 @@ figureMarkWithUses env fid r pf
       let leaf = P.LeafId (figureSite (pfUnit pf) <> [0])
           (_, parts) = deDrawings env Map.! pfSource pf
           labels = [T.concat [ltText part | (part, _) <- sbParts label] | Right (_, label) <- parts]
-          carrier = figureLabelCarrier r labels
+          carrier = figureSpokenLabels (pfUnit pf) r labels
        in case pfPart pf of
             Nothing -> let (marks, uses) = draw r in (withFigureCarrier (P.Tagged leaf marks) carrier, inLeaf (Just leaf) uses)
             Just fp ->
@@ -3857,6 +3896,14 @@ figureLabelCarrier :: Rect -> [Text] -> Maybe P.Content
 figureLabelCarrier rect labels = case filter (not . T.null) labels of
   [] -> Nothing
   texts -> Just (P.Artifact P.Layout [P.PdfKitCarrier P.OutlineHorizontal rect (T.intercalate " " texts)])
+
+{- | A sibling Span follows the Figure in the structure tree, so its labels
+are read after the Figure Alt and before the caption (root ADR 0828).
+-}
+figureSpokenLabels :: Int -> Rect -> [Text] -> Maybe P.Content
+figureSpokenLabels unit rect labels = case filter (not . T.null) labels of
+  [] -> Nothing
+  texts -> Just (P.Tagged (P.LeafId (figureSite unit <> [1])) [P.PdfKitCarrier P.OutlineHorizontal rect (T.intercalate " " texts)])
 
 withFigureCarrier :: P.Content -> Maybe P.Content -> P.Content
 withFigureCarrier content Nothing = content
