@@ -1,6 +1,6 @@
 # ADR 0706: 定期の CI の失敗と予算の違反を issue に記録し、CI で確かめる受けいれ条件を待たずに採択する
 
-Status: accepted
+Status: superseded [{"part":"不変条件 I4 の書き込みジョブの集合","by":["docs/adr/0824-run-typesetting-comparison-benchmarks-in-ci.md"],"kind":"supplement"}]
 
 ## 文脈
 

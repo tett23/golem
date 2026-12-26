@@ -1,7 +1,8 @@
 #!/bin/sh
 # Tests of the report of the scheduled CI and of the budget workflow
 # (root ADR 0706, I1-I4): the workflows .github/workflows/ci-failure.yml and
-# .github/workflows/budget.yml, read with yq (mikefarah's) as JSON for jq.
+# .github/workflows/budget.yml, and the comparison report (root ADR 0824),
+# read with yq (mikefarah's) as JSON for jq.
 #
 #   test-ci-failure-workflow.sh [DIR]
 #
@@ -81,11 +82,12 @@ CHECKOUT='select((.uses // "") | startswith("actions/checkout@"))'
 # i3 DIR: the job of ci-failure.yml and the jobs measure and report of
 # budget.yml check out tett23/dotfiles once, at a commit of 40 hexadecimal
 # digits, with persist-credentials false; the job of ci-failure.yml and the
-# job report of budget.yml check out nothing else, and run no cabal
+# report jobs also check out nothing else and run no cabal
 i3() {
   yq -o=json '.' "$1/ci-failure.yml" >"$WORK/cf.json" 2>"$WORK/why" || return 1
   yq -o=json '.' "$1/budget.yml" >"$WORK/budget.json" 2>"$WORK/why" || return 1
-  for spec in cf.json:report:only budget.json:measure:also budget.json:report:only; do
+  yq -o=json '.' "$1/typesetting-comparison.yml" >"$WORK/typesetting.json" 2>"$WORK/why" || return 1
+  for spec in cf.json:report:only budget.json:measure:also budget.json:report:only typesetting.json:report:only; do
     file=${spec%%:*} rest=${spec#*:}
     job=${rest%%:*} only=${rest#*:}
     jq -e --arg job "$job" --arg only "$only" "
@@ -104,23 +106,32 @@ i3() {
   done
 }
 
-# i4 DIR: the jobs with issues: write are the job report of ci-failure.yml
-# and that of budget.yml; the job measure of budget.yml has contents: read
-# alone, and no GH_TOKEN nor github.token in its env and its run
+# i4 DIR: only the three report jobs may write issues. The measure and
+# compare jobs get contents: read and do not receive a token in env or run.
 i4() {
   all "$1" >"$WORK/all.json" || return 1
   jq -e '
+    def has_token($wf; $job):
+      ([$wf.env // {}, $job.env // {}, ($job.steps // [] | .[] | .env // {})] | map(tojson)
+       + [$job.steps // [] | .[] | .run // ""])
+      | any(.[]; test("GH_TOKEN|github\\.token"));
     ([.[] | .file as $file | .wf as $wf | ($wf.jobs // {}) | to_entries[]
       | select((.value.permissions // $wf.permissions // {}) | type == "object" and .issues == "write")
       | "\($file)/\(.key)"] | sort) as $writers
-    | if $writers != ["budget.yml/report", "ci-failure.yml/report"] then error("issues: write in \($writers)") else . end
+    | if $writers != ["budget.yml/report", "ci-failure.yml/report", "typesetting-comparison.yml/report"]
+      then error("issues: write in \($writers)") else . end
     | ([.[] | select(.file == "budget.yml") | .wf][0]) as $b
     | if $b == null or ($b.jobs.measure // null) == null then error("no job measure in budget.yml") else . end
     | $b.jobs.measure as $m
     | if $m.permissions != {contents: "read"} then error("measure has \($m.permissions)") else . end
-    | ([$b.env // {}, $m.env // {}, ($m.steps // [] | .[] | .env // {})] | map(tojson)
-       + [$m.steps // [] | .[] | .run // ""]) as $texts
-    | if [$texts[] | test("GH_TOKEN|github\\.token")] | any then error("measure has a token") else true end
+    | if has_token($b; $m) then error("measure has a token") else . end
+    | ([.[] | select(.file == "typesetting-comparison.yml") | .wf][0]) as $t
+    | if ($t.on | keys) != ["workflow_dispatch"] or $t.jobs.report.needs != "compare"
+      then error("typesetting comparison triggers or job dependency") else . end
+    | if $t.permissions != {} or $t.jobs.compare.permissions != {contents: "read"} or
+         $t.jobs.report.permissions != {contents: "read", issues: "write"}
+      then error("typesetting comparison job permissions") else . end
+    | if has_token($t; $t.jobs.compare) then error("compare has a token") else true end
   ' "$WORK/all.json" >/dev/null 2>"$WORK/why"
 }
 
@@ -137,14 +148,14 @@ breaks() {
 check "root ADR 0706 I1: ci-failure.yml watches every workflow with on.schedule, and only those" i1 "$DIR"
 check "root ADR 0706 I2: the one job of ci-failure.yml has the permissions and the if of the ADR" i2 "$DIR"
 check "root ADR 0706 I3: dotfiles is checked out once at a commit of 40 hexadecimal digits, without credentials" i3 "$DIR"
-check "root ADR 0706 I4: only the two jobs report have issues: write, and measure has no token" i4 "$DIR"
+check "root ADR 0706 I4: only the three report jobs have issues: write, and measure and compare have no token" i4 "$DIR"
 
 # copy NAME: a copy of DIR in $WORK/NAME, dotfiles pinned by a commit
 copy() {
   rm -rf "${WORK:?}/$1"
   mkdir -p "$WORK/$1"
   cp "$DIR"/*.yml "$WORK/$1/"
-  for f in ci-failure.yml budget.yml; do
+  for f in ci-failure.yml budget.yml typesetting-comparison.yml; do
     [ -f "$WORK/$1/$f" ] || continue
     yq -i '(.jobs[].steps[] | select(.with.repository == "tett23/dotfiles") | .with.ref) = "0123456789abcdef0123456789abcdef01234567"' "$WORK/$1/$f"
   done
@@ -176,7 +187,7 @@ D=$(copy two-jobs)
 yq -i '.jobs.other = .jobs.report' "$D/ci-failure.yml"
 breaks "root ADR 0706 I2: a second job in ci-failure.yml fails" i2 "$D"
 
-for job in ci-failure.yml:report budget.yml:measure budget.yml:report; do
+for job in ci-failure.yml:report budget.yml:measure budget.yml:report typesetting-comparison.yml:report; do
   f=${job%%:*} j=${job#*:}
   D=$(copy "master-$j-$f")
   yq -i "(.jobs.$j.steps[] | select(.with.repository == \"tett23/dotfiles\") | .with.ref) = \"master\"" "$D/$f"
@@ -204,6 +215,12 @@ breaks "root ADR 0706 I4: actions: read on the job measure fails" i4 "$D"
 D=$(copy issues-write-elsewhere)
 yq -i '.jobs.collect.permissions.issues = "write"' "$D/budget.yml"
 breaks "root ADR 0706 I4: issues: write on the job collect fails" i4 "$D"
+D=$(copy token-in-compare)
+yq -i '.jobs.compare.env.GH_TOKEN = "${{ github.token }}"' "$D/typesetting-comparison.yml"
+breaks "root ADR 0824 I3: the comparison job has no token" i4 "$D"
+D=$(copy write-in-compare)
+yq -i '.jobs.compare.permissions.issues = "write"' "$D/typesetting-comparison.yml"
+breaks "root ADR 0824 I3: the comparison job has no issues permission" i4 "$D"
 D=$(copy workflow-issues-write)
 yq -i '.permissions = {"issues": "write"}' "$D/race.yml"
 breaks "root ADR 0706 I4: issues: write on a whole scheduled workflow fails" i4 "$D"
