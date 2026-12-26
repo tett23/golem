@@ -260,6 +260,11 @@ data Mark
     ConcealableGlyphs !(Maybe Rect) ![(FontRef, Int, Text)] [Mark]
   | -- | Outlined cluster, with selection bounds and logical text (root ADR 0588).
     OutlineCluster !OutlineDirection !Rect !Text ![Mark]
+  | {- | Invisible extraction text outside the structure tree. Its empty
+    ActualText hides it from readers that already extract visible Figure
+    labels, while PDFKit reads the carrier glyph (root ADR 0828).
+    -}
+    PdfKitCarrier !OutlineDirection !Rect !Text
   | {- | the drawing of an emoji colour glyph in its glyph box (the advance by
     the height of the virtual body) and the keys of its glyphs, before the
     PDF for print with @color-glyphs = "flatten"@ composites it onto the
@@ -300,6 +305,7 @@ instance NFData Mark where
     ActualText text marks -> rnf (text, marks)
     ConcealableGlyphs rect glyphs marks -> maybe () (`seq` ()) rect `seq` rnf (glyphs, marks)
     OutlineCluster direction rect text marks -> rect `seq` rnf (direction, text, marks)
+    PdfKitCarrier direction rect text -> rect `seq` rnf (direction, text)
     ColourGlyphBox rect glyphs marks -> rect `seq` rnf (glyphs, marks)
     Turned turn rect marks -> rect `seq` rnf (turn, marks)
 
@@ -715,8 +721,22 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
       -- a /Span with the replacement text written in the stream, no tag structure (golem-driver ADR 0030)
       ConcealableGlyphs _ _ ms -> mconcat (map mark ms)
       ColourGlyphBox _ _ ms -> mconcat (map mark ms)
-      OutlineCluster dir (Rect x y w h) t ms ->
-        case Map.lookup t carrier of
+      OutlineCluster dir rect t ms -> outlineCarrier t dir rect t ms
+      PdfKitCarrier dir rect t -> outlineCarrier "" dir rect t []
+      ActualText t ms -> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl <> mconcat (map mark (outlineSpans ms)) <> "EMC" <> nl
+      Translated x y ms -> "q 1 0 0 1 " <> num x <> sp <> num y <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
+      -- the frame's (u, v) goes to (x + v, y + h - u), or to (x + w - v, y + u)
+      Turned TurnedRight (Rect x y _ h) ms -> "q 0 -1 1 0 " <> num x <> sp <> num (y + h) <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
+      Turned TurnedLeft (Rect x y w _) ms -> "q 0 1 -1 0 " <> num (x + w) <> sp <> num y <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
+      -- each edge rounded once (ADR 0007)
+      RegistrationRules rs -> "q" <> nl <> "/Reg cs 1 scn" <> nl <> mconcat (map edgeRule rs) <> "Q" <> nl
+      Form f (Rect x y w h) ->
+        let (n, sx, sy, tx, ty) = case Map.lookup f forms of
+              Just (n', (fw, fh)) -> (n', factor fw w, factor fh h, exactPosition x, exactPosition y)
+              Nothing -> (0, num w, num h, num x, num y)
+         in "q " <> sx <> " 0 0 " <> sy <> sp <> tx <> sp <> ty <> " cm /Fm" <> B.intDec n <> " Do Q" <> nl
+    outlineCarrier replacement dir (Rect x y w h) t ms =
+      case Map.lookup t carrier of
           Nothing -> mconcat (map mark (outlineSpans ms))
           Just (f, code) ->
             -- Readers use the active text state at EMC to locate ActualText.
@@ -747,7 +767,7 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
              in "q"
                   <> nl
                   <> "/Span << /ActualText "
-                  <> serialize (pdfTextString t)
+                  <> serialize (pdfTextString replacement)
                   <> " >> BDC"
                   <> nl
                   <> drawText
@@ -756,18 +776,6 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
                   <> nl
                   <> "Q"
                   <> nl
-      ActualText t ms -> "/Span << /ActualText " <> serialize (pdfTextString t) <> " >> BDC" <> nl <> mconcat (map mark (outlineSpans ms)) <> "EMC" <> nl
-      Translated x y ms -> "q 1 0 0 1 " <> num x <> sp <> num y <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
-      -- the frame's (u, v) goes to (x + v, y + h - u), or to (x + w - v, y + u)
-      Turned TurnedRight (Rect x y _ h) ms -> "q 0 -1 1 0 " <> num x <> sp <> num (y + h) <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
-      Turned TurnedLeft (Rect x y w _) ms -> "q 0 1 -1 0 " <> num (x + w) <> sp <> num y <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
-      -- each edge rounded once, its width the difference of the rounded edges (ADR 0007)
-      RegistrationRules rs -> "q" <> nl <> "/Reg cs 1 scn" <> nl <> mconcat (map edgeRule rs) <> "Q" <> nl
-      Form f (Rect x y w h) ->
-        let (n, sx, sy, tx, ty) = case Map.lookup f forms of
-              Just (n', (fw, fh)) -> (n', factor fw w, factor fh h, exactPosition x, exactPosition y)
-              Nothing -> (0, num w, num h, num x, num y)
-         in "q " <> sx <> " 0 0 " <> sy <> sp <> tx <> sp <> ty <> " cm /Fm" <> B.intDec n <> " Do Q" <> nl
     factor size = B.byteString . TE.encodeUtf8 . placementFactor size . fromSp Pt
     exactPosition = B.byteString . TE.encodeUtf8 . showRationalDigits 16 . fromSp Pt
     point (x, y) = num x <> sp <> num y
@@ -1206,6 +1214,7 @@ documentObjectsForVersion version people strategy imageDigests input =
     markOutlineTexts = concatMap outlineTexts . outlineSpans
     outlineTexts = \case
       OutlineCluster _ _ t _ -> [t | not (T.null t)]
+      PdfKitCarrier _ _ t -> [t | not (T.null t)]
       Saved ms -> markOutlineTexts ms
       Clipped _ ms -> markOutlineTexts ms
       ClippedPath _ ms -> markOutlineTexts ms
