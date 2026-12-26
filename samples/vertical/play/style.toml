@@ -2,6 +2,7 @@
 # 折り返した行を台詞の頭にそろえる。ト書きは台詞より深く下げる。
 [page]
 size = "A5"
+bleed = "3mm"
 binding = "right"
 writing-mode = "vertical"
 

@@ -1,6 +1,7 @@
 # Fonts are the same pinned assets used for the manuals in CI.
 [page]
 size = "A4"
+bleed = "3mm"
 binding = "right"
 writing-mode = "vertical"
 

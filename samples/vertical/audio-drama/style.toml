@@ -2,6 +2,7 @@
 # 台詞と同じ頭の位置に枠の語で示す。聞こえる位置は台詞の頭に小さく添える。
 [page]
 size = "B6"
+bleed = "3mm"
 binding = "right"
 writing-mode = "vertical"
 

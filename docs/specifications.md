@@ -2611,9 +2611,8 @@ golem-driver のテストに使う Golem プロジェクトは、`examples/drive
 - `figures`
 - 機能を組み合わせた二冊の `complex-vertical` と `complex-horizontal`（[ADR 0175](adr/0175-complex-typesetting-fixture.md)）
 - v1.0.0 向けの複雑な組版 fixture の二冊 `complex-vertical-multicol` と `complex-mixed-direction`（[root ADR 0747](adr/0747-complex-typesetting-fixtures-for-v1.md)）
-- 『蟹工船』
-- `[page]` に `bleed = "3mm"` を足して `--marks japanese` で組んだ『蟹工船』
-- 『テンペスト』
+- 塗り足しを省いた見た目の回帰テスト用の『蟹工船』と『テンペスト』
+- 原稿に設定した 3mm の塗り足しを使い、`--marks japanese` で組んだ『蟹工船』（[root ADR 0826](adr/0826-add-bleed-for-japanese-marks-in-sample-books.md)）
 - 和文と欧文の両方で使う引用符やダッシュを言語を切り替える範囲の内と外に置いた `languages`（[ADR 0187](adr/0187-inline-language-switch.md)）
 - 目で見て確かめる見た目の見本の二冊 `specimens-horizontal` と `specimens-vertical`
 - `specimens-vertical` の `[page]` に `bleed = "3mm"` を足して `--marks japanese` で組み、すべてのページに隠しノンブルを入れたもの（[ADR 0233](adr/0233-add-the-specimens-of-the-visual-checks-to-the-visual-regression-test.md)）
@@ -17628,6 +17627,7 @@ wasm の GHC の RTS と boot のパッケージ、Hackage のパッケージ、
 
 リリースには、見本の本（「[組版の見本](#組版の見本)」の節）の PDF と README をまとめた `golem-samples-<タグ>.zip` を添える（[root ADR 0716](adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md)）。
 zip には原稿、フォント、図版を入れず、golem が組んだ PDF だけを入れる。
+公開する本は `[page]` に `bleed = "3mm"` を指定し、日本式のトンボ付きの印刷用 PDF を組めるようにする（[root ADR 0826](adr/0826-add-bleed-for-japanese-marks-in-sample-books.md)）。
 README は、本ごとに、そのタグの GitHub の原稿のディレクトリ `https://github.com/tett23/golem/tree/<タグ>/samples/<path>` へリンクする。
 
 zip を作るのは、`scripts/release/sample-books.sh` である。
