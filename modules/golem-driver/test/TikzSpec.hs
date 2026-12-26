@@ -339,6 +339,25 @@ tikzTests =
         case drawn of
           [plain, keyed] -> keyed @?= plain
           _ -> assertFailure "two pictures",
+      testCase "root ADR 0820 I1 I3 I6: tall math separates neighboring baselines in PDF and SVG" $
+        mapM_
+          ( \(options, formula, widens) ->
+              withTikzBook [] ("# 図\n\n" <> picture ("\\node" <> options <> " {漢 $" <> formula <> "$\\\\漢\\\\漢};")) $ \dir -> do
+                pdf <- drawnGlyphs <$> figureOf dir
+                svg <- svgOf dir
+                let svgMoves = [read (T.unpack y) :: Double | part <- drop 1 (T.splitOn "<path d=\"M " svg), _ : y : _ <- [T.words part]]
+                case (pdf, reverse pdf, svgMoves, reverse svgMoves) of
+                  (first : _, lastLine : middle : _, syFirst : _, syLast : syMiddle : _) -> do
+                    let pdfTall = abs (number (dY first) - number (dY middle))
+                        pdfPlain = abs (number (dY middle) - number (dY lastLine))
+                        svgTall = syMiddle - syFirst
+                        svgPlain = syLast - syMiddle
+                    assertBool "ordinary gaps are positive" (pdfPlain > 0 && svgPlain > 0)
+                    assertBool (show (formula, pdfTall, pdfPlain)) (if widens then pdfTall > pdfPlain else abs (pdfTall - pdfPlain) < 1e-4)
+                    assertBool (show (pdfTall, pdfPlain, svgTall, svgPlain)) (abs (pdfTall / pdfPlain - svgTall / svgPlain) < 1e-4)
+                  _ -> assertFailure "expected three lines of glyphs"
+          )
+          [(options, formula, widens) | options <- ["", "[text width=70pt]"], (formula, widens) <- [("\\frac{1}{2}", True), ("\\sum_{i=1}^{n} a_i", True), ("x_1^2", False)]],
       testCase "root ADR 0805 I2: a word longer than text width is one G07105 of the PDF" $
         withTikzBook [] ("# 図\n\n" <> picture "\\node[text width=1cm] {WWWWWWWWWW あ};") $ \dir -> do
           r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetHtml], optFonts = realProvider}
