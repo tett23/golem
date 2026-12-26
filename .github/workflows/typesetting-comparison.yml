@@ -1,0 +1,152 @@
+name: Typesetting comparison
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Full SHA before the implementation
+        required: true
+        type: string
+      head:
+        description: Full SHA with the implementation
+        required: true
+        type: string
+
+concurrency:
+  group: typesetting-comparison
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    outputs:
+      adr_0822_a1: ${{ steps.check.outputs.adr_0822_a1 }}
+      adr_0822_a2: ${{ steps.check.outputs.adr_0822_a2 }}
+      adr_0823_a1: ${{ steps.check.outputs.adr_0823_a1 }}
+      adr_0823_a2: ${{ steps.check.outputs.adr_0823_a2 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate commits and probe the instruction counter
+        env:
+          BASE_SHA: ${{ inputs.base }}
+          HEAD_SHA: ${{ inputs.head }}
+        run: |
+          for sha in "$BASE_SHA" "$HEAD_SHA"; do
+            [[ "$sha" =~ ^[a-f0-9]{40}$ ]]
+            git merge-base --is-ancestor "$sha" "$GITHUB_SHA"
+          done
+          test "$BASE_SHA" != "$HEAD_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" "$HEAD_SHA"
+          mkdir "$RUNNER_TEMP/typesetting-results"
+          printf 'base: %s\nhead: %s\n' "$BASE_SHA" "$HEAD_SHA" > "$RUNNER_TEMP/typesetting-results/commits.txt"
+          /usr/bin/time -l /usr/bin/awk 'BEGIN { for (i = 0; i < 100000; i++) x += i; print x }' \
+            > /dev/null 2> "$RUNNER_TEMP/typesetting-results/probe.log"
+          cat "$RUNNER_TEMP/typesetting-results/probe.log"
+          if ! grep -Eq '^[[:space:]]*[1-9][0-9]*[[:space:]]+instructions retired' "$RUNNER_TEMP/typesetting-results/probe.log"; then
+            echo "::error::The runner cannot measure retired instructions"
+            exit 1
+          fi
+      - name: Set the Cabal directory
+        run: echo "CABAL_DIR=$HOME/.cabal" >> "$GITHUB_ENV"
+      - uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2.13.1
+        with:
+          ghc-version: "9.10.3"
+          cabal-version: "3.18.2.0"
+      - name: Install llvm-objcopy
+        run: |
+          brew install llvm
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+      - name: Build both versions with the same embedded commit
+        env:
+          BASE_SHA: ${{ inputs.base }}
+          HEAD_SHA: ${{ inputs.head }}
+          MACOSX_DEPLOYMENT_TARGET: "14.0"
+        run: |
+          export GOLEM_COMMIT="$BASE_SHA"
+          for version in base head; do
+            sha=$BASE_SHA
+            if [ "$version" = head ]; then sha=$HEAD_SHA; fi
+            tree="$RUNNER_TEMP/typesetting-$version"
+            git worktree add --detach "$tree" "$sha"
+            (
+              cd "$tree"
+              sh scripts/fetch-wasmtime.sh
+              sh scripts/fetch-sofel.sh
+              sh scripts/fetch-emet.sh
+              cabal build exe:golem
+              cp "$(cabal list-bin -v0 exe:golem)" "$RUNNER_TEMP/$version-golem"
+            )
+            git worktree remove --force "$tree"
+          done
+      - name: Compare source-mapped print outputs
+        env:
+          BASE_SHA: ${{ inputs.base }}
+        run: |
+          sh scripts/bench/typesetting/measure.sh "$RUNNER_TEMP/base-golem" "$RUNNER_TEMP/head-golem" \
+            "$BASE_SHA" "$RUNNER_TEMP/typesetting-results"
+      - id: check
+        name: Check output equality and median thresholds
+        run: |
+          dir="$RUNNER_TEMP/typesetting-results"
+          sh scripts/bench/typesetting/check.sh "$dir/metrics.tsv" "$dir/mismatches.txt" > "$dir/medians.txt"
+          cat "$dir/medians.txt"
+          grep '^adr_' "$dir/medians.txt" >> "$GITHUB_OUTPUT"
+          ! grep -q '=false$' "$dir/medians.txt"
+      - name: Upload measurements and logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: typesetting-comparison
+          path: ${{ runner.temp }}/typesetting-results/
+          if-no-files-found: ignore
+
+  report:
+    needs: compare
+    if: ${{ !cancelled() && needs.compare.result == 'failure' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tett23/dotfiles
+          ref: 2bc52d88df74860db527b4cfb72a0356d15704e6
+          path: .ci-tools
+          persist-credentials: false
+      - name: Report failed checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ADR_0822_A1: ${{ needs.compare.outputs.adr_0822_a1 }}
+          ADR_0822_A2: ${{ needs.compare.outputs.adr_0822_a2 }}
+          ADR_0823_A1: ${{ needs.compare.outputs.adr_0823_a1 }}
+          ADR_0823_A2: ${{ needs.compare.outputs.adr_0823_a2 }}
+        run: |
+          result_file="$RUNNER_TEMP/failure.txt"
+          report_check() {
+            if [ "$1" = false ]; then
+              printf '%s\n' "$3" > "$result_file"
+              sh .ci-tools/bin/report-ci-failure bench "$2" "$result_file"
+            fi
+          }
+          if [ -z "$ADR_0822_A1" ] || [ -z "$ADR_0822_A2" ] || [ -z "$ADR_0823_A1" ] || [ -z "$ADR_0823_A2" ] ||
+             { [ "$ADR_0822_A1" = true ] && [ "$ADR_0822_A2" = true ] && [ "$ADR_0823_A1" = true ] && [ "$ADR_0823_A2" = true ]; }; then
+            printf '%s\n' '比較ジョブが判定を返せませんでした。実行ログと取得できた計測記録を確認してください。' > "$result_file"
+            sh .ci-tools/bin/report-ci-failure scheduled 'typesetting-comparison.yml/compare' "$result_file"
+            exit
+          fi
+          report_check "$ADR_0822_A1" 'root ADR 0822 A1' 'PDF、対応表、ページ一覧または diagnostics が異なります。'
+          report_check "$ADR_0822_A2" 'root ADR 0822 A2' '命令数の中央値が受けいれ条件を満たしません。'
+          report_check "$ADR_0823_A1" 'root ADR 0823 A1' 'PDF、対応表、ページ一覧または diagnostics が異なります。'
+          report_check "$ADR_0823_A2" 'root ADR 0823 A2' '最大 RSS または命令数の中央値が受けいれ条件を満たしません。'
