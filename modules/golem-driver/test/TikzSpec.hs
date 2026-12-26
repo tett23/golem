@@ -4,7 +4,7 @@ module TikzSpec (tikzTests) where
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.Char (toUpper)
-import Data.List (isSuffixOf)
+import Data.List (groupBy, isSuffixOf)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -285,14 +285,111 @@ tikzTests =
               map diagSeverity (missing p) @?= [Error, Error]
               brWritten p @?= []
         | targets <- [[TargetHtml], [TargetEpub], [TargetHtml, TargetEpub], [TargetMarkdown]]
-        ]
+        ],
+      testCase "root ADR 0805 I3: a node of text width breaks where a paragraph of the body does" $
+        mapM_
+          ( \(body, label) -> do
+              paragraph <- withTikzBook plainBody ("# 図\n\n" <> body <> "\n") paragraphOf
+              node <- withTikzBook plainBody ("# 図\n\n" <> picture ("\\node[text width=184.25201416pt] {" <> label <> "};")) figureOf
+              let broken = rowsOf paragraph
+              assertBool (T.unpack body) (length broken > 1)
+              rowsOf node @?= broken
+          )
+          [ (t, t)
+          | t <-
+              [ "吾輩は猫である。名前はまだ無い。どこで生れたかとんと見当がつかぬ。何でも薄暗いじめじめした所でニャーニャー泣いていた事だけは記憶している。",
+                "行末に始めの括弧が来ないように、ここで改行の位置を（かっこ）で確かめ、句点が行頭に来ないことを見る場所。",
+                "The incomprehensibility of international standardization characteristically frustrates everyone.",
+                "日本語と English を混ぜた文で、typesetting の hyphenation と「約物」、（括弧）、2026年の数字を確かめる。"
+              ]
+          ]
+          >> do
+            let (body, label) = ("これは長い式の前の文で [math: a+b+c+d+e+f=g+h+i+j+k] と続き、最後に文が残る。", "これは長い式の前の文で $a+b+c+d+e+f=g+h+i+j+k$ と続き、最後に文が残る。")
+            paragraph <- withTikzBook plainBody ("# 図\n\n" <> body <> "\n") paragraphOf
+            node <- withTikzBook plainBody ("# 図\n\n" <> picture ("\\node[text width=184.25201416pt] {" <> label <> "};")) figureOf
+            rowsOf node @?= rowsOf paragraph,
+      testCase "root ADR 0805 I5: bold and italic of a node are those of the body" $
+        mapM_
+          ( \(command, name) -> do
+              body <- withTikzBook [] ("# 図\n\n[" <> name <> ": 太字 bold] end\n") paragraphOf
+              node <- withTikzBook [] ("# 図\n\n" <> picture ("\\node {" <> command <> "{太字 bold}};")) figureOf
+              let styled content = [d | d <- drawnGlyphs content, dGlyph d /= 1]
+                  strokes content = [w / size | (size, w) <- zip (map (number . dSize) (styled content)) (map number (strokesOf content))]
+                  slants content = map (take 4 . dMatrix) (styled content)
+                  glyphs = take 6
+              glyphs (map dGlyph (styled node)) @?= glyphs (map dGlyph (styled body))
+              glyphs (slants node) @?= glyphs (slants body)
+              assertBool (show (strokes node, strokes body)) (and (zipWith (\a b -> abs (a - b) < 1e-3) (strokes node) (strokes body)))
+              length (strokesOf node) > 0 @?= command == "\\textbf"
+          )
+          [("\\textbf", "bold"), ("\\textit", "italic")],
+      testCase "root ADR 0805 I5: the font, the size and the colour of a character style are in a node, and not in its formula" $
+        withTikzBook ["[character-styles.bold]", "size = \"0.5zw\"", "color = \"red\"", "", "[color.swatches]", "red = { cmyk = [0, 100, 100, 0] }"] ("# 図\n\n" <> picture "\\node[blue] {あ\\textbf{い$x$}う};") $ \dir -> do
+          drawing <- figureOf dir
+          let sizes = map (number . dSize) (drawnGlyphs drawing)
+          case sizes of
+            [a, i, x, u] -> do
+              assertBool (show sizes) (abs (a / i - 2) < 1e-3)
+              (x, u) @?= (a, a)
+            _ -> assertFailure (show sizes)
+          length (occurrences "0 1 1 0 k" drawing) @?= 1
+          length (occurrences "1 1 0 0 k" drawing) @?= 2,
+      testCase "root ADR 0805 I6: a picture with text width={} is drawn as one without it" $ do
+        drawn <- mapM (\src -> withTikzBook [] ("# 図\n\n" <> picture src) figureOf) ["\\node[draw] {Aあ $\\frac{x}{2}$};", "\\node[draw, text width={}] {Aあ $\\frac{x}{2}$};"]
+        case drawn of
+          [plain, keyed] -> keyed @?= plain
+          _ -> assertFailure "two pictures",
+      testCase "root ADR 0805 I2: a word longer than text width is one G07105 of the PDF" $
+        withTikzBook [] ("# 図\n\n" <> picture "\\node[text width=1cm] {WWWWWWWWWW あ};") $ \dir -> do
+          r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetHtml], optFonts = realProvider}
+          [diagSeverity d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G07105"] @?= [Warning]
+          drawing <- figureOf dir
+          length (rowsOf drawing) @?= 2,
+      testCase "root ADR 0805 I2: so is one in a picture in a line" $
+        withTikzBook [] "# 図\n\n行の中の [math alt=\"図\": \\tikz \\node[text width=5mm] {WWWWWWWWWW};] も。\n" $ \dir -> do
+          r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
+          [diagSeverity d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G07105"] @?= [Warning],
+      testCase "root ADR 0805: a turned node keeps its bold, whose stroke grows with its scale" $ do
+        let strokeIn o = withTikzBook [] ("# 図\n\n" <> picture ("\\useasboundingbox (0,0) rectangle (3,3); \\node[" <> o <> "] at (1.5,1.5) {\\textbf{\\textit{A}}};")) $ \dir -> do
+              drawing <- figureOf dir
+              svg <- svgOf dir
+              assertBool "a stroke in SVG" ("stroke-width=" `T.isInfixOf` svg)
+              pure (map number (strokesOf drawing), map (map number . take 4 . dMatrix) (drawnGlyphs drawing))
+        upright <- strokeIn "draw=none"
+        doubled <- strokeIn "rotate=90, scale=2"
+        case (upright, doubled) of
+          (([w], [m]), ([w2], [m2])) -> do
+            assertBool (show (w, w2)) (abs (w2 / w - 2) < 1e-2)
+            m @?= [1, 0, 0.2, 1]
+            m2 @?= [0, 2, -2, 0.4]
+          other -> assertFailure (show other)
     ]
   where
+    plainBody = ["[paragraph-styles.body]", "align = \"left\"", "first-line-indent = \"0\""]
+    number = read . BC.unpack . leading :: BS.ByteString -> Double
+    leading t
+      | "." `BS.isPrefixOf` t = "0" <> t
+      | otherwise = t
+    strokesOf content = concat [replicate (length gs) w | (_, Just w, gs) <- strokeRuns content]
     missing r = [d | d <- brDiagnostics r, diagCode d == DiagnosticCode "G08100"]
 
 -- | The page contents without the lines of ActualText, which holds the TeX of a formula.
 drawingLines :: [BS.ByteString] -> [[BS.ByteString]]
 drawingLines = map (filter (not . BS.isInfixOf "ActualText") . BS.split 10)
+
+{- | The glyphs of the lines of a drawing, from the top: those at one height
+from left to right, without the spaces, which the body does not draw, and
+without the sizes, as a picture is drawn as wide as its page.
+-}
+rowsOf :: BS.ByteString -> [[Int]]
+rowsOf content = [[dGlyph d | d <- row, dGlyph d /= 1] | row <- groupBy (\a b -> dY a == dY b) (drawnGlyphs content)]
+
+-- | What is after each occurrence of a text, the first part before it.
+splitOnBytes :: BS.ByteString -> BS.ByteString -> [BS.ByteString]
+splitOnBytes at content = case BS.breakSubstring at content of
+  (before, rest)
+    | BS.null rest -> [before]
+    | otherwise -> before : splitOnBytes at (BS.drop (BS.length at) rest)
 
 -- | A chapter part with one picture.
 picture :: Text -> Text
@@ -310,6 +407,10 @@ figureOf dir = do
   content <- BS.concat <$> (pdfOf dir >>= pageContents)
   let figure = snd (BS.breakSubstring "/Figure << " content)
   pure (BS.drop 1 (BC.dropWhile (/= '\n') (fst (BS.breakSubstring "EMC\n" figure))))
+
+-- | What the PDF of a book draws in its paragraphs, whose heading and folio are not among them.
+paragraphOf :: FilePath -> IO BS.ByteString
+paragraphOf dir = fst . BS.breakSubstring "/H1" . BS.concat . drop 1 . splitOnBytes "/P <<" . BS.concat <$> (pdfOf dir >>= pageContents)
 
 -- | The one SVG image of the pictures of a book in HTML.
 svgOf :: FilePath -> IO Text

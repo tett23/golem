@@ -1,6 +1,6 @@
 # 『安定から考える化学入門』の体裁
 #
-# A5 判、横組み、本文 13Q、行送り 22H、一行 34 字、30 行。
+# A5 判、横組み、本文 13Q、行送り 22H、一行 34 字、32 行。
 # 墨（K）と藍（C と K の掛け合わせ）の二色。藍は C 版と K 版だけを使うので、二色刷りの本になる。
 # 本文の化学式は Unicode の上付きと下付きの字で書き、反応式と図の中の化学式は \ce で組む。量の記号だけが数式の斜体になる。
 
@@ -12,7 +12,7 @@ writing-mode = "horizontal"
 [page.grid]
 font-size = "13Q"
 characters = 34
-lines = 30
+lines = 32
 line-pitch = "22H"
 position = { top = "21mm", gutter = "17mm" }
 
@@ -199,7 +199,7 @@ font = "heading"
 size = "1.25zw"
 number = "{1}.{n}"
 lines = 3
-rule-after = { weight = "0.3pt", color = "ink-mid", space-before = "0.3zw" }
+rule-after = { weight = "0.3pt", color = "ink-mid", space-before = "0.8zw", space-after = "0.8zw" }
 
 [headings.3]
 font = "heading"
@@ -243,9 +243,25 @@ column-gap = "2zw"
 
 # ---- マスターページ ----
 
+# 柱とノンブルの段落：小口の側に寄せる
+[paragraph-styles.header]
+first-line-indent = "0zw"
+align = "away-from-spine"
+
+# 柱とノンブルを並べるフレーム：天の細罫のすぐ上に、版面と同じ幅で置く
+[frames.header]
+x = "17mm"
+y = "11.2mm"
+width = "110.5mm"
+height = "4.5mm"
+x-from = "inside"
+paragraph-style = "header"
+markup = { even = "[folio][aki 1zw][running-head]", odd = "[running-head][aki 1zw][folio]" }
+
 [masters.body]
-folio = { position = "bottom-outside", format = "{n}" }
-running-head = { position = "top-outside", even = ["{meta.title}"], odd = ["{heading.1.numbered}"] }
+frames = ["header"]
+folio = { position = "frame", format = "{n}" }
+running-head = { position = "frame", even = ["{meta.title}"], odd = ["{heading.1.numbered}"] }
 paths = ["head-rule"]
 
 [paths.head-rule]
@@ -254,11 +270,14 @@ x-from = "inside"
 line-style = "hair"
 
 [masters.front]
-folio = { position = "bottom-center", format = "{n}" }
+frames = ["header"]
+folio = { position = "frame", format = "{n}" }
+running-head = { position = "frame", content = "none" }
 
 [masters.opener]
-folio = { position = "bottom-outside", format = "{n}" }
-running-head = { position = "top-outside", content = "none" }
+frames = ["header"]
+folio = { position = "frame", format = "{n}" }
+running-head = { position = "frame", content = "none" }
 
 [masters.plain]
 running-head = { position = "top-outside", content = "none" }

@@ -1,6 +1,6 @@
 # 『刑法175条から考える法哲学入門』の体裁
 #
-# 四六判、縦組み、右綴じ。本文 13Q、行送り 21H、一行 42 字、17 行。
+# 四六判、縦組み、右綴じ。本文 13Q、行送り 21H、一行 45 字、17 行。
 # 本文もカバーも表紙も、墨一色で組む。
 
 [page]
@@ -11,7 +11,7 @@ bleed = "3mm"
 
 [page.grid]
 font-size = "13Q"
-characters = 42
+characters = 45
 lines = 17
 line-pitch = "21H"
 columns = 1
@@ -291,15 +291,35 @@ pieces = ["{author}", "『{title}』", "（{year:kanji-digits}年）"]
 columns = 2
 column-gap = "2zw"
 
+# 柱とノンブルの段落
+[paragraph-styles.header]
+first-line-indent = "0zw"
+align = "left"
+
+# 柱とノンブルを並べる横組みのフレーム：版面のすぐ上に、版面と同じ幅で置く。
+# 右綴じの偶数ページは右に来るので、[fill] で小口の側の右の端に寄せる
+[frames.header]
+x = "20mm"
+y = "15.2mm"
+width = "87.25mm"
+height = "5mm"
+x-from = "inside"
+writing-mode = "horizontal"
+paragraph-style = "header"
+markup = { even = "[fill][running-head][aki 1zw][folio]", odd = "[folio][aki 1zw][running-head]" }
+
 [masters.body]
-running-head = { position = "top-outside", even = ["{meta.title}"], odd = ["{heading.1.numbered}"], character-style = "head" }
-folio = { position = "bottom-outside", format = "{n:arabic}", character-style = "folio" }
+frames = ["header"]
+running-head = { position = "frame", even = ["{meta.title}"], odd = ["{heading.1.numbered}"], character-style = "head" }
+folio = { position = "frame", format = "{n:arabic}", character-style = "folio" }
 
 # 部の扉：柱もノンブルも置かない。
 [masters.door]
 
 [masters.plain]
-folio = { position = "bottom-outside", format = "{n}", character-style = "folio" }
+frames = ["header"]
+folio = { position = "frame", format = "{n}", character-style = "folio" }
+running-head = { position = "frame", content = "none" }
 
 [masters.blank]
 

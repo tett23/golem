@@ -32,6 +32,7 @@ import Hedgehog.Range qualified as Range
 import PaginateEnum (Element (..), Input (..), controlSpan, enumFlows, noteOf, paginateInput, sectionFlow)
 import PaginateFixtures (breakingBefore, keptLookAhead, lookAhead, noAvoid, paginate, paginateIn, paginateWithin)
 import PaginateInvariants (Breach (..), Invariant (..), breaches, p11WaitingBeforeSpace, p9SpaceMoved, w3WaitingAlike, waitingFigures)
+import SwitchSpaces
 import System.Environment (lookupEnv)
 import System.Timeout (timeout)
 import Test.Tasty
@@ -108,6 +109,7 @@ paginateTests =
       testGroup "manual control of page breaks (docs/adr ADR 0030)" pageControlTests,
       testGroup "the index columns after page-lines (root ADR 0025, root ADR 0030)" indexAfterAdjustTests,
       testGroup "the index columns on a page of adjusted lines (root ADR 0441)" indexOnAdjustedPageTests,
+      testGroup "the spaces before a switch of the columns (root ADR 0819)" switchSpaceTests,
       testGroup "blank lines (docs/adr ADR 0046)" blankLineTests,
       testGroup "paragraphs and headings with rules (golem-driver ADR 0027)" ruledTests,
       testGroup "the rule after of a block the next block does not join stays in the column (golem-driver ADR 0027, root ADR 0352 I3)" joinedRuleTests,
@@ -2455,6 +2457,49 @@ indexOnAdjustedPageTests =
     noteRows p =
       let k = sum [n | (_, _, n) <- poFootnotes p]
        in if k == 0 then [] else [poLines p - k - 1 .. poLines p - 1]
+
+-- | The spaces before a switch from a set of one column (root ADR 0819).
+switchSpaceTests :: [TestTree]
+switchSpaceTests =
+  [ testCase "root ADR 0819 I2, I3, I4, I6, I8, I9: whatever the lines before, the note, the space and the block after, the columns start after the space or on the next page" $
+      forM_ (switchCases [0 .. 3]) $ \c -> do
+        let pages = paginate 1 10 (switchFlows round c)
+            (page, at, dropped) = expectedStart c
+        assertEqual (show c) (Just (Started page [round at] [round at] dropped)) (started pages)
+        -- I6: no line of the set at or past the note and the end of the type area
+        assertBool (show c) (and [l < switchNoteStart c | p <- pages, poNumber p == 1, csColumns (poColumnSet p) == 2, (l, _) <- poSlots p])
+        -- I3: no heading taller than the rest of its column when the space moves it on
+        when (scSpace c > 0 && scBefore c > 0) $ assertEqual (show c) [] [() | p <- pages, TallHeading {} <- poUnmet p],
+    testCase "root ADR 0819 I5: from a set of two columns, the block after the switch starts the next page whatever the space" $
+      forM_ [(n, s, f) | n <- [1 .. 20], s <- [0 .. 3], f <- [FSpace s, FBlank mk s]] $ \(n, s, f) -> do
+        let pages = paginate 2 10 [FParagraph defaultKeep (lines' 0 n), f, FSetColumns False (ColumnSet 1 0 0 0), FParagraph defaultKeep (lines' 100 2)]
+        assertEqual (show (n, s, f)) [(2, 0)] [(poNumber p, l) | p <- pages, (l, SLine 100) <- poSlots p],
+    testCase "root ADR 0819 I2: the spaces before a switch add up, and only the first of two switches takes them" $ do
+      let three = ColumnSet 3 0 0 0
+          pages = paginate 1 10 ([FParagraph defaultKeep (lines' 0 3), FSpace 1, FBlank mk 2, FSetColumns True (ColumnSet 2 0 0 0), FSetColumns False three] <> [FParagraph defaultKeep (lines' (100 + i) 1) | i <- [0 .. 11]])
+      nub [(poNumber p, csColumns (poColumnSet p), csFirstLine (poColumnSet p)) | p <- pages] @?= [(1, 1, 0), (1, 3, 6)],
+    testCase "root ADR 0819 I1, I8: with a page break before the block after the switch, the space is none, and the block is at the top of the next page" $
+      forM_ [0, 2] $ \n -> do
+        let pages = paginate 1 10 ([FParagraph defaultKeep (lines' 0 3)] <> [FBlank mk n | n > 0] <> [FSetColumns True (ColumnSet 2 0 0 0), FBreak BreakPage, FParagraph defaultKeep (lines' 100 2)])
+        [(poNumber p, l) | p <- pages, (l, SLine 100) <- poSlots p] @?= [(2, 0)]
+        [poNumber p | p <- pages, poBlank p] @?= []
+        [sp | p <- pages, DroppedBlank sp <- poUnmet p] @?= [mk | n > 0],
+    testCase "root ADR 0819 I2, I3: a figure counts whole, one of a page of its own as a line, and a term with the first line of its definition" $ do
+      let at before flows = [(poNumber p, csFirstLine (poColumnSet p)) | p <- paginate 1 10 ([FParagraph defaultKeep (lines' 0 before), FSpace 1, FSetColumns True (ColumnSet 2 0 0 0)] <> flows), csColumns (poColumnSet p) == 2]
+          figure = [FFigure 100 5 [] [], FParagraph defaultKeep (lines' 200 1)]
+          pageFigure = [FPageFigure 100 [] [], FParagraph defaultKeep (lines' 200 1)]
+          definition = [FDefTerm (lines' 100 1), FParagraph defaultKeep (lines' 200 1)]
+      take 1 (at 8 definition) @?= [(2, 0)]
+      take 1 (at 7 definition) @?= [(1, 8)]
+      take 1 (at 4 figure) @?= [(1, 5)]
+      take 1 (at 5 figure) @?= [(2, 0)]
+      -- the figure goes on to a page of its own, and the text after it takes the line left
+      take 1 (at 8 pageFigure) @?= [(1, 9)]
+      take 1 (at 9 pageFigure) @?= [(2, 0)],
+    testCase "root ADR 0819 I2: the space after a figure sent on is taken after it, on its page" $ do
+      let pages = paginate 1 10 [FParagraph defaultKeep (lines' 0 8), FSpace 1, FFigure 50 4 [] [], FSpace 1, FSetColumns True (ColumnSet 2 0 0 0), FParagraph defaultKeep (lines' 100 2)]
+      [(poNumber p, l) | p <- pages, (l, SLine 100) <- poSlots p] @?= [(2, 5)]
+  ]
 
 {- | On the grid, a wrapped figure fits the column when the larger of its
 lines and its side lines, the lines of the notes of its side lines and
