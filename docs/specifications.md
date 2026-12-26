@@ -17635,7 +17635,7 @@ zip を作るのは、`scripts/release/sample-books.sh` である。
 
 1. `<samples のディレクトリ>` の二つの一覧と、その下で `manifest.toml` を持つディレクトリの集まりを比べる。`books.tsv` に行がなく、`manifest.toml` を持つディレクトリもなければ、添える本がないと標準エラーに書き、終了コード 1 で終わる。食い違いがあれば、そのパスを標準エラーに書き、終了コード 1 で終わる。
 2. `<samples のディレクトリ>` の直下のディレクトリにある準備のスクリプト（`*/prepare.sh` と `*/prepare-fonts.sh`）を、パスの順にすべて動かす。一つでも失敗すれば、終了コード 1 で終わる。
-3. `books.tsv` の行の順に、見本の本ごとに、そのディレクトリで `<golem> build --target pdf` を動かす。
+3. `books.tsv` の行の順に、見本の本ごとに、そのディレクトリで `<golem> build --target pdf --profile prod` を動かす（[root ADR 0825](adr/0825-build-release-sample-pdfs-with-prod-profile.md)）。
 4. 終了コードが 0 でない本と、`build/pdf/` の PDF がちょうど一つでない本を、組めない本として標準エラーに書く。`--keep-going` を渡さないときは、最初の組めない本で zip を作らずに終了コード 1 で終わる。
 5. 各本の PDF を、zip の `golem-samples-<タグ>/<名前>.pdf` に入れる。`<名前>` は、`path` の `/` を `-` に替えたものである（`math/category` は `math-category.pdf`）。
 6. zip の `golem-samples-<タグ>/README.md` を `books.tsv` から作る。README は、`books.tsv` の行の順に、本ごとに、題、PDF のファイルの名前、内容、確かめられること、原稿へのリンクを書く。
