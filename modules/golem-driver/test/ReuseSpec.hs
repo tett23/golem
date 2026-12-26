@@ -27,7 +27,6 @@ import Golem.Project.Files (diskFiles)
 import Golem.Syntax
 import Golem.Typeset (PdfInput (..), PdfLayout (..), SetLine (..), fixpointWith, layoutPdf)
 import Golem.Typeset.Flow.Build (layoutPdfCached)
-import Golem.Typeset.Timings (stagesFor)
 import Support
 import System.IO.Temp (withSystemTempDirectory)
 import System.IO.Unsafe (unsafePerformIO)
