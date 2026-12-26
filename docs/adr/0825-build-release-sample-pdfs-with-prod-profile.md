@@ -1,6 +1,6 @@
 # ADR 0825: 配布するサンプルの PDF を本番プロファイルで組む
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
