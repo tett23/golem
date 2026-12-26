@@ -10,7 +10,7 @@ import Data.Set qualified as Set
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Decide qualified as Decide
-import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer, shortfallsToTry, splitIntervals)
+import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer, shortfallsToTry, solveInterval, splitIntervals)
 import Golem.Layout.Paginate.Physical
 import Golem.Layout.Paginate.Physical qualified as Physical
 import Golem.Layout.Paginate.State qualified as State
@@ -18,6 +18,7 @@ import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp (..))
 import Golem.Project.Style.Types (KeepParts (..), PageBreakingMode (..))
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
+import PaginateEnum (Element (..), enumFlows)
 import PaginateFixtures (breakingBefore, noAvoid)
 import PaginateInvariants (breaches)
 import Test.Tasty
@@ -571,6 +572,23 @@ pageBreakingOptTests =
             nodes = [mkNode 0 90 True, mkNode 0 80 False, mkNode 1 10 False, mkNode 2 20 False, mkNode 3 30 False]
         [(dpKey n, dpCost n) | n <- pruneLayer 2 nodes] @?= [(1, 10), (0, 80)]
         [(dpKey n, dpCost n) | n <- pruneLayer 2 (reverse nodes)] @?= [(1, 10), (0, 80)],
+      -- issue 1698, the seed 0x655 of 5 elements: the need-lines goes on from page 2, the last of either choice; the one
+      -- that sends the figure on closed its page 2 a step earlier, and the other was dropped as it had 2 pages too
+      testCase "root ADR 0655 I2/I7, P9 of golem-layout ADR 0047: a need-lines at the end of the interval, before the space or after it, does not leave the figure sent on at a higher cost" $
+        forM_ [[ESpace, ENeedLinesMore 5], [ENeedLinesMore 5, ESpace]] $ \ending ->
+          forM_ [defaultPageOptConfig, greedyPageOptConfig] $ \cfg ->
+            [(poNumber p, map snd (poSlots p)) | p <- optGrid cfg 1 6 (enumFlows ([EPara 2, EFigure 3, ENotedPara 2] <> ending))]
+              @?= [(1, [SLine 0, SLine 1, SFigure 1000]), (2, [SLine 2, SLine 3])],
+      testCase "root ADR 0655 I7: a state of as many pages as the best finished goes on while its cost is lower" $ do
+        let node :: String -> Int -> Int -> [Int] -> DPNode String String ()
+            node k pages cost ds = DPNode k k pages cost ds [] (all (== 0) ds) []
+            expand n = case dpState n of
+              "start" -> ([], [node "low" 1 1 [0], node "high" 2 19 [2]])
+              "low" -> ([], [node "blank" 2 5 [0, 0]])
+              "blank" -> ([node "end" 2 5 [0, 0, 0]], [])
+              _ -> ([node "end" 2 19 [0, 2]], [])
+            winner = solveInterval 64 expand (node "start" 0 0 [])
+        (dpPages winner, dpCost winner, dpDRev winner) @?= (2, 5, [0, 0, 0]),
       testCase "root ADR 0655: no shortfall is tried on a page where d = 0 ends the interval" $ do
         let node :: Int -> DPNode () () ()
             node pages = DPNode () () pages 0 [] [] True []

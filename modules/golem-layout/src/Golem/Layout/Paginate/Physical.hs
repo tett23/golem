@@ -2800,19 +2800,19 @@ solveFreeInterval ::
 solveFreeInterval cfg optCfg hasMore initSt ivFlows =
   let initItems = map RFFlow ivFlows
       initNode = DPNode (dpKeyFree balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 [] [] True []
-   in go [] maxBound [initNode]
+   in go [] noRank [initNode]
   where
     shortfall = pocShortfall optCfg
     figWeight = pocFigureWeight optCfg
     balSpreads = pocBalanceSpreads optCfg
     go finRev _ [] = Right (pickWinner (reverse finRev))
-    go finRev bestPages active = do
+    go finRev best active = do
       expanded <- mapM expand active
       let newFin = concatMap fst expanded
           finRev' = foldl' (flip (:)) finRev newFin
-          bestPages' = foldl' (\acc n -> min acc (dpPages n)) bestPages newFin
-          cont' = pruneLayer 64 [n | n <- concatMap snd expanded, dpPages n < bestPages']
-      go finRev' bestPages' cont'
+          best' = leastRank best newFin
+          cont' = pruneLayer 64 [n | n <- concatMap snd expanded, mayRankBefore best' n]
+      go finRev' best' cont'
     expand node = do
       let (st0, rem0, leftSpread0) = dpState node
           p = psPage st0

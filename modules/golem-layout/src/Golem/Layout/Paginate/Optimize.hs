@@ -8,6 +8,10 @@ module Golem.Layout.Paginate.Optimize
     dpRank,
     pruneLayer,
     pickWinner,
+    DPRank,
+    noRank,
+    leastRank,
+    mayRankBefore,
     solveInterval,
     shortfallsToTry,
     spreadIndex,
@@ -39,8 +43,11 @@ data DPNode key st out = DPNode
     dpOutRev :: ![out]
   }
 
+-- | Pages, cost, and d from the first page.
+type DPRank = (Int, Int, [Int])
+
 -- | Comparison key: fewer pages, lower cost, then smaller d from the first page.
-dpRank :: DPNode key st out -> (Int, Int, [Int])
+dpRank :: DPNode key st out -> DPRank
 dpRank n = (dpPages n, dpCost n, reverse (dpDRev n))
 
 {- | Split a flow list into intervals at the flows that always close the
@@ -103,6 +110,23 @@ pruneLayer maxStates nodes =
 pickWinner :: [DPNode key st out] -> DPNode key st out
 pickWinner = minimumBy (comparing dpRank)
 
+-- | The rank before any state is finished: every state ranks before it.
+noRank :: DPRank
+noRank = (maxBound, maxBound, [])
+
+-- | The least rank of the one given and those of the nodes finished.
+leastRank :: DPRank -> [DPNode key st out] -> DPRank
+leastRank = foldl' (\acc n -> min acc (dpRank n))
+
+{- | Whether a state that goes on may still finish before the least rank of
+those finished. No page takes from the pages, the cost or the d of a state, so
+one that ranks after it stays after it. One of the same pages may finish with no
+page more: a need-lines at the end of the interval goes on from its last page,
+and the page gone on to is left blank and is none of its pages.
+-}
+mayRankBefore :: DPRank -> DPNode key st out -> Bool
+mayRankBefore best n = dpRank n < best
+
 {- | Whether a ruled block loses a rule by closing the page early (G07046,
 golem-driver ADR 0027, root ADR 0655 I8): a rule drawn at d = 0 is not
 drawn, and its block is not among the flows left. The notice is made from
@@ -124,22 +148,23 @@ solveInterval ::
   (DPNode key st out -> ([DPNode key st out], [DPNode key st out])) ->
   DPNode key st out ->
   DPNode key st out
-solveInterval maxStates expand initial = go [] maxBound [initial]
+solveInterval maxStates expand initial = go [] noRank [initial]
   where
     go finRev _ [] = pickWinner (reverse finRev)
-    go finRev bestPages active =
+    go finRev best active =
       let expanded = map expand active
           newFin = concatMap fst expanded
           finRev' = foldl' (flip (:)) finRev newFin
-          bestPages' = foldl' (\acc n -> min acc (dpPages n)) bestPages newFin
-          cont' = pruneLayer maxStates [n | n <- concatMap snd expanded, dpPages n < bestPages']
-       in go finRev' bestPages' cont'
+          best' = leastRank best newFin
+          cont' = pruneLayer maxStates [n | n <- concatMap snd expanded, mayRankBefore best' n]
+       in go finRev' best' cont'
 
 {- | The shortfalls to try on the next page after @d = 0@. None when @d = 0@
 ends the interval on that page, for no other choice ranks before it: one that
 ends on the page too has the same cost (the last page counts no empty lines and
 no spread mismatch, and its figures are on the same page) and a larger @d@, and
-one that goes on has more pages.
+one that goes on has more pages, or the same pages when the page after is left
+blank, at no lower cost.
 -}
 shortfallsToTry ::
   Int ->
