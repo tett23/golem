@@ -170,7 +170,7 @@ import Golem.Svg.Active (activeContent)
 import Golem.Syntax
 import Golem.Text qualified as GT
 import Golem.Typeset
-import Golem.Typeset.Draw (prepareGalleyPdfWithCache)
+import Golem.Typeset.Draw (prepareGalleyPdfWithCache, preparePdfOutputsWithSourceMapTimed, renderNamedPdfOutputsWithSourceMap)
 import Golem.Typeset.DrawingLabel (drawingParts, missingInLabels, outlinedDrawing, unoutlined)
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FoldMarks (foldMarkDiagnostics)
@@ -2002,7 +2002,7 @@ writeTargetsChecked approval inMemory opts e diagFid book missing styleFor targe
         then pure ([([], blockers, Nothing)], [])
         else do
           -- every PDF is set before the one plan of all the targets, and none is written before its approval (root ADR 0775)
-          prepared <- concat <$> traverse (prepareNamedPdfs composition opts e diagFid book bib) (namedPdfGroups opts named)
+          prepared <- concat <$> traverse (prepareNamedPdfs composition inMemory opts e diagFid book bib) (namedPdfGroups opts named)
           let withheld = map withheldNamedPdf prepared
               namedFonts = [(TargetNamedPdf (npName p), f) | p <- prepared, Right (_, fonts) <- [npOutput p], f <- fonts]
               selected = targets <> map (TargetNamedPdf . fst) named
@@ -2504,13 +2504,12 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
       screenUa = if screen then Just (join (tgPdfScreen declared)) else Nothing
       versions = (if printed then pdfVersionFor declared False else Pdf16, if screen then pdfVersionFor declared True else Pdf17)
       declarationErrors = [d | printed, d <- evPdfaIntentDiagnostics e]
-      keepPrevious = any hiddenSource (Map.elems (projectSources project)) || not (null (pageHides book))
-      hiddenSource = hasConcealmentSyntax . sfText
+      keepPrevious = hasPdfConcealment project book
       obs = optTimings opts
       -- with the stages measured, a PDF is made whole in memory before it is written (root ADR 0801)
       serialize pdfTargets bytes = when (measuresStages obs) (observeStage obs PhasePdfSerialize pdfTargets (void (Exception.evaluate bytes)))
       writePrepared prepared path = if measuresStages obs then BS.writeFile path (pdfBytes prepared) else writePdfToFile prepared path
-  r <- preparePdfOutputsTimed (optForcePrint opts) obs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
+  r <- preparePdfOutputsWithSourceMapTimed (printed && not inMemory && optSourceMap opts && not keepPrevious) (optForcePrint opts) obs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)
@@ -2768,7 +2767,7 @@ data PreparedNamedPdf = PreparedNamedPdf
 -- | Write the named PDFs, a group of the same crop marks at a time.
 writeNamedPdfTargets :: FilePath -> (CropMarks -> PdfComposition) -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart Inline] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO [([FilePath], [Diagnostic], Maybe InMemoryPdf)]
 writeNamedPdfTargets root composition inMemory opts e fid book bib requests =
-  concat <$> traverse (mapM (publishNamedPdf root inMemory) <=< prepareNamedPdfs composition opts e fid book bib) (namedPdfGroups opts requests)
+  concat <$> traverse (mapM (publishNamedPdf root inMemory) <=< prepareNamedPdfs composition inMemory opts e fid book bib) (namedPdfGroups opts requests)
 
 -- | The named PDFs grouped by their crop marks: those of the PDF for the screen have none.
 namedPdfGroups :: BuildOptions -> [(PdfOutputName, ResolvedPdfOutput)] -> [[(PdfOutputName, ResolvedPdfOutput)]]
@@ -2777,10 +2776,10 @@ namedPdfGroups opts requests
   | otherwise = let (printRequests, screenRequests) = partition ((== PdfBasePrint) . resolvedPdfBase . snd) requests in [printRequests, screenRequests]
 
 -- | Adapt the shared composition to the resolved declaration and identity of each PDF of a group.
-prepareNamedPdfs :: (CropMarks -> PdfComposition) -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart Inline] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO [PreparedNamedPdf]
-prepareNamedPdfs _ _ _ _ _ _ [] = pure []
-prepareNamedPdfs composition opts e fid book bib group@((_, firstSetting) : _) =
-  zipWith prepared group <$> renderNamedPdfOutputs (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
+prepareNamedPdfs :: (CropMarks -> PdfComposition) -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart Inline] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO [PreparedNamedPdf]
+prepareNamedPdfs _ _ _ _ _ _ _ [] = pure []
+prepareNamedPdfs composition inMemory opts e fid book bib group@((_, firstSetting) : _) =
+  zipWith prepared group <$> renderNamedPdfOutputsWithSourceMap (not inMemory && optSourceMap opts && not (hasPdfConcealment project book)) (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
   where
     project = evProject e
     style = evStyle e
@@ -3012,6 +3011,10 @@ textIndents style st = case paraStyle style st of
     let firstLine = max 0 (truncate (a + b))
      in (firstLine, if lb == Just KeepLines then firstLine else max 0 (truncate a))
   _ -> (0, 0)
+
+-- | Whether the PDF needs to preserve its existing draw or publication path for concealed source.
+hasPdfConcealment :: Project -> Book -> Bool
+hasPdfConcealment project book = any (hasConcealmentSyntax . sfText) (projectSources project) || not (null (pageHides book))
 
 pageHides :: Book -> [(SrcSpan, (Int, Sp, Sp, Sp, Sp))]
 pageHides = concatMap (pageHideCommands . docBlocks) . bookDocs

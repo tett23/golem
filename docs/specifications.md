@@ -9603,6 +9603,8 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 `--source-map` を付けないビルドと比べて、PDF と `pages.json` のバイト列は変わらない。
 `layout-map.json` は PDF と同じ組版結果から作り、PDF と同じときに書くので、エラーで PDF を書かないときは書かない。
 画面用の PDF（`pdf-screen` と、`base` が画面用の名前付き PDF）には書かない。
+対応表を出す印刷用 PDF では、ページを描くたびに後続処理に必要なグリフの情報を求め、詳しい描画記録への参照を外す。
+描画を隠す指定を含む本、カラーグリフを平坦化する本とゲラでは、既存の描画経路を使う（[root ADR 0823](adr/0823-release-per-page-glyph-records-after-compaction.md)）。
 フォントを確かめてから書くビルドも、`--source-map` に従って同じ `layout-map.json` を書く（[root ADR 0773](adr/0773-write-the-source-map-in-font-checked-builds.md)）。
 `--font-approval --staging-dir DIR` のビルドは作業先の印刷用 PDF の隣に書き、ktav で確かめるビルドはプロジェクトの `build/` の印刷用 PDF の隣に書く。
 どちらのビルドも、フォントの確認を通らずに PDF を書かないときは、`layout-map.json` も書かない。
