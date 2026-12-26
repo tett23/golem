@@ -73,12 +73,19 @@ pdfOf vertical mathFont src = do
 operators :: BS.ByteString -> IO [(BS.ByteString, [Double])]
 operators pdf = concatMap ops . take 1 . filter (" Tf" `BS.isInfixOf`) <$> inflateAll pdf
   where
-    ops = go [] . BC.words
-    go _ [] = []
-    go args (w : ws) = case number w of
-      Just x -> go (x : args) ws
-      Nothing | "/" `BS.isPrefixOf` w || "<" `BS.isPrefixOf` w -> go args ws
-      Nothing -> (w, reverse args) : go [] ws
+    ops = go [] False [] . BC.words
+    go _ _ _ [] = []
+    go args hidden saved (w : ws) = case number w of
+      Just x -> go (x : args) hidden saved ws
+      Nothing | "/" `BS.isPrefixOf` w || "<" `BS.isPrefixOf` w -> go args hidden saved ws
+      Nothing ->
+        let (hidden', saved') = case (w, args, saved) of
+              ("q", _, _) -> (hidden, hidden : saved)
+              ("Q", _, was : rest) -> (was, rest)
+              ("Tr", [mode], _) -> (mode == 3, saved)
+              _ -> (hidden, saved)
+            visible = not (w == "Tm" && hidden)
+         in [(w, reverse args) | visible] <> go [] hidden' saved' ws
     number w = case reads (T.unpack (padded (TE.decodeUtf8Lenient w))) of
       [(x, "")] -> Just x
       _ -> Nothing

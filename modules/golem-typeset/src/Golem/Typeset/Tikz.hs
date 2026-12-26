@@ -9,6 +9,7 @@ module Golem.Typeset.Tikz
     tikzBook,
     tikzWebBook,
     mathGlyphs,
+    tikzFigureLabelTexts,
     tikzFigureMarks,
     tikzFigureSvg,
     tikzOverfulls,
@@ -38,7 +39,7 @@ import Golem.LayoutSpec (PageGeometry (..), pageGeometry)
 import Golem.Length (Sp (..), Unit (Pt), fromSp, zwToSp)
 import Golem.Length.Decimal (showRationalDigits)
 import Golem.Math.Layout qualified as ML
-import Golem.Math.Syntax (Macro, MathDiag (..), mathDiagnostic, nodesToMathExpr, parseMathWithDiags, parseStyleMacros)
+import Golem.Math.Syntax (Macro, MathDiag (..), mathDiagnostic, mathExprToTex, nodesToMathExpr, parseMathWithDiags, parseStyleMacros)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Project.Style.Types (Style (..), Swatch (..))
@@ -123,6 +124,23 @@ mathGlyphs box = mapMaybe glyph (ML.bItems box)
       ML.IGlyph x y s face g -> Just (x, y, s, face, g, " ")
       ML.INotdef x y s face t -> Just (x, y, s, face, 0, t)
       _ -> Nothing
+
+{- | The labels in the order their items were written. A broken formula has
+several consecutive pieces carrying the same source and is read once.
+-}
+tikzFigureLabelTexts :: PdfInput -> TikzFigure -> [Text]
+tikzFigureLabelTexts inp tf =
+  [ T.concat (map (textOf . lrPart) (tlContent label))
+  | LabelItem label <- tfItems tf
+  ]
+  where
+    macros = fst (parseStyleMacros (stMathMacros (docStyle inp (tfFile tf))))
+    expanded source = mathExprToTex (nodesToMathExpr (fst (parseMathWithDiags macros source)))
+    textOf = \case
+      Literal t -> t
+      Formula t -> expanded t
+      FormulaPiece 0 t -> expanded t
+      FormulaPiece _ _ -> ""
 
 {- | Compile all FigureTikz in a Book, replacing them with FigureFile
 "golem-tikz:N", and the pictures in the lines (root ADR 0786), whose

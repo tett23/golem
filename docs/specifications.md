@@ -14950,7 +14950,8 @@ HTML、EPUB、プレーンテキストのみを出力する場合はこれらの
 行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V5` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)、[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)、[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)）。
 
 各出力での数式の書き方は次のとおりである（[root ADR 0643](adr/0643-math-in-pdf-html-epub-and-text-outputs.md)）。
-PDF と pdf-screen では、インライン数式とディスプレイ数式の行ごとに構造要素 `Formula` を置き、`/Alt` と `ActualText` に `golem-math` の `mathExprToTex` が作る展開後の TeX 文字列を入れ、数式番号は `Formula` の外の文字として書き、しおりには `$` を除いた書き手の原文を入れる。
+PDF と pdf-screen では、インライン数式とディスプレイ数式の行ごとに構造要素 `Formula` を置き、構造要素と字形の `ActualText` に `golem-math` の `mathExprToTex` が作る展開後の TeX 文字列を入れ、数式番号は `Formula` の外の文字として書き、しおりには `$` を除いた書き手の原文を入れる。
+PDF のテキスト抽出では、式ごとに展開後の TeX を本文の読み順で一度だけ得られる（[root ADR 0828](adr/0828-extract-math-and-figure-labels-from-pdf.md)）。
 HTML と EPUB では、インライン数式を `display="inline"` の MathML Core `math` 要素に、ディスプレイ数式を `div.equation` の CSS グリッド（行を `div.equation-row`、`&` で区切った各列を `display="block"` の `math` 要素、番号を `math` の外の `span.equation-number`）に出し、`alttext` に展開後の TeX 文字列を入れる。
 見出しの中の数式は本文の見出しで MathML を出し、EPUB の nav 文書、HTML の目次、`title` 要素には `$` を除いた書き手の原文を書き、EPUB のパッケージ文書では数式を含む内容文書の項目にだけ `properties="mathml"` を付ける。
 プレーンテキストでは、インライン数式を見出しを含めて `$原文$` の形で出し、ディスプレイ数式は行ごとに原文を出し、番号があれば空白を挟んで続ける。
@@ -15574,6 +15575,9 @@ pub data LabelPart = LabelText String | LabelMath String
 ラベルの幅は、`LabelText` の送り幅と `LabelMath` の数式の箱の幅の合計とする。
 `Group` の変換と図版の拡大縮小は、パスと同じく、ラベルの位置と字の形の両方に掛ける。
 部分の列が空のラベルと `LabelText ""` は、何も描かない。
+PDF のテキスト抽出では、Emet と TikZ の図のラベルを、定義された順に一度ずつ得られる。
+図全体の代替テキストは図の構造に置き、ブロック図のラベルは図の直後に `Span` の `ActualText` として置く。
+キャプションがあればラベルの後に置き、図の代替テキストにはラベルと同じ情報を重ねて書かない（[root ADR 0828](adr/0828-extract-math-and-figure-labels-from-pdf.md)）。
 
 PDF では、ラベルをフォントの文字として書き、パスと合わせて描画項目の順に描く。
 図版はラベルの所で区切り、ラベルの間の項目はそれぞれ Form XObject に、ラベルはページの内容に書く。
