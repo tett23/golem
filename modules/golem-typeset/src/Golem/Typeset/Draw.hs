@@ -3284,8 +3284,6 @@ drawColumn env p =
             Just
               ( lineContent
                   <> concatMap (fst . snd) noteParts
-                  <> concat [cs | (_, _, cs, _) <- turnedOut]
-                  <> concat [cs | (_, _, cs, _) <- pageOut]
                   <> [m | (m, _, _, _) <- turnedOut]
                   <> concat [ms | (ms, _, _, _) <- pageOut]
               )
