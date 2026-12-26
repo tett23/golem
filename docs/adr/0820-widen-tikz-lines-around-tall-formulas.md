@@ -1,6 +1,6 @@
 # ADR 0820: TikZ のノードの行送りを、背の高い行の所だけ広げる
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
