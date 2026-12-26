@@ -304,7 +304,11 @@ partial def firstNeed (separator capacity : Int) (hasNotes : Bool) (wanted : Nat
     extent + noteNeed separator hasNotes ls + firstNeed separator capacity (hasNotes || ls.any (fun l => !l.notes.isEmpty)) 1 rest
   | .defTerm ls :: _ => (ls.length : Int) * pitch + noteNeed separator hasNotes ls
   | .code caption first continued spans rows :: _ =>
-    let count := min rows.length (max first (max 1 wanted))
+    let total := rows.length
+    let keep := PhysicalPagination.codePartKeep first true
+    let lowest := max (PhysicalPagination.firstPart keep true total) (min total (max 1 wanted))
+    let count := max (PhysicalPagination.codeMinimum true first total)
+      (((List.range (total + 1)).filter (fun n => lowest ≤ n ∧ PhysicalPagination.splitAtBreak keep true total n = n)).headD total)
     caption + (PhysicalPagination.codeSpanOf spans (count + if continued ∧ count < rows.length then 1 else 0) : Int) * pitch
   | _ => 0
 where
@@ -362,6 +366,7 @@ def freeUnmet : PhysicalPagination.Unmet → String
   | .droppedBlank => "!dropped"
   | .shortPart true i w g => s!"!first{i}:{w}:{g}"
   | .shortPart false i w g => s!"!last{i}:{w}:{g}"
+  | .shortCode i => s!"!code{i}"
   | _ => "!other"
 
 def freePageText (p : PhysicalPagination.PageOut) : String :=

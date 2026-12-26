@@ -125,6 +125,7 @@ test-suite golem-layout-test
                     CodeJapaneseSpec
                     ColumnWidthInvariantsSpec
                     CodePaddingSpec
+                    CodeRowsSpec
                     CodeSpaceSpec
                     CodeStopSpec
                     CombiningSpec
