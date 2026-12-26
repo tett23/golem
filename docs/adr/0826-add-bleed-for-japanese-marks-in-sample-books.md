@@ -1,6 +1,6 @@
 # ADR 0826: 配布するサンプルに日本式トンボ用の塗り足しを設ける
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
