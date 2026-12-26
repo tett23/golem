@@ -51,6 +51,8 @@ module Golem.Layout.Paginate
     paginateHardPrefixesBalanced,
     paginateHardPrefixesOpt,
     paginateHardPrefixesOptCached,
+    GridRoundCache,
+    paginateGridRound,
     AvoidAt,
     clearFrom,
     Spot (..),
@@ -223,12 +225,66 @@ paginateHardPrefixesOpt optCfg balance breaking hard avoid held maxLines separat
           intervals = splitIntervals base flows
           goIntervals stAcc sfAcc [] = (stAcc, sfAcc)
           goIntervals stAcc sfAcc ((ivFlows, hasMore) : moreIvs) =
-            let winner = solveGridInterval env optCfg hasMore stAcc ivFlows
-                sfAcc' = foldl' (\m (p, d) -> if d > 0 then Map.insert p d m else m) sfAcc (dpShortfallsRev winner)
-                (stAcc', _, _) = dpState winner
+            let (stAcc', sfAcc') = solveGridIntervalFrom env optCfg stAcc sfAcc (ivFlows, hasMore)
              in goIntervals stAcc' sfAcc' moreIvs
           (_, shortfalls) = goIntervals (initialState env) Map.empty intervals
        in paginateHardPrefixesBalancedWith shortfalls balance breaking hard avoid held maxLines separatorLines base capacity flows
+
+{- | In-memory pagination of one S2 round on a grid without wrap-around
+frames. The key holds every non-flow input; the avoid function is empty.
+-}
+data GridRoundKey = GridRoundKey !PageOptConfig !Bool !PageBreaking !(Map Int (Int, SrcSpan)) !(Set SrcSpan) !Int !Int !ColumnSet !Int
+  deriving stock (Eq)
+
+data GridRoundCache = GridRoundCache !GridRoundKey ![Flow] [PageOut] [GridInterval]
+
+data GridInterval = GridInterval !([Flow], Bool) !St !(Map Int Int)
+
+{- | Reuse the whole pagination on an exact match. Otherwise reuse the
+prefix of equal DP intervals, each with the same incoming state because
+all earlier intervals matched. The final placement still runs over the
+whole flow in that case.
+-}
+paginateGridRound :: Maybe GridRoundCache -> PageOptConfig -> Bool -> PageBreaking -> Map Int (Int, SrcSpan) -> Set SrcSpan -> Int -> Int -> ColumnSet -> Int -> [Flow] -> ([PageOut], GridRoundCache)
+paginateGridRound old optCfg balance breaking hard held maxLines separatorLines base capacity flows =
+  case old of
+    Just memo@(GridRoundCache oldKey oldFlows pages _)
+      | oldKey == key && oldFlows == flows -> (pages, memo)
+    _ ->
+      let oldCheckpoints = case old of
+            Just (GridRoundCache oldKey _ _ cps) | oldKey == key -> cps
+            _ -> []
+          prefix = takeCommon intervals oldCheckpoints
+          (start, shortfalls) = case listToMaybe (reverse prefix) of
+            Just (GridInterval _ st sf) -> (st, sf)
+            Nothing -> (initialState env, Map.empty)
+          fresh = drop 1 (scanl solve (GridInterval ([], False) start shortfalls) (drop (length prefix) intervals))
+          checkpoints = prefix <> fresh
+          finalShortfalls = case listToMaybe (reverse fresh) of
+            Just (GridInterval _ _ sf) -> sf
+            Nothing -> shortfalls
+          pages = paginateHardPrefixesBalancedWith finalShortfalls balance breaking hard avoid held maxLines separatorLines base capacity flows
+       in (pages, GridRoundCache key flows pages checkpoints)
+  where
+    key = GridRoundKey optCfg balance breaking hard held maxLines separatorLines base capacity
+    avoid _ _ _ _ = []
+    env = Env maxLines (max 1 (min separatorLines (capacity - 2))) base KeepColumn Nothing capacity held avoid hard breaking
+    intervals
+      | pocMode optCfg == PageBreakGreedy || pocShortfall optCfg <= 0 = []
+      | otherwise = splitIntervals base flows
+    takeCommon (input : inputs) (checkpoint@(GridInterval previous _ _) : rest)
+      | input == previous = checkpoint : takeCommon inputs rest
+    takeCommon _ _ = []
+    solve (GridInterval _ st sf) input =
+      let (st', sf') = solveGridIntervalFrom env optCfg st sf input
+       in GridInterval input st' sf'
+
+solveGridIntervalFrom :: Env -> PageOptConfig -> St -> Map Int Int -> ([Flow], Bool) -> (St, Map Int Int)
+solveGridIntervalFrom env optCfg st sf (ivFlows, hasMore) =
+  let winner = solveGridInterval env optCfg hasMore st ivFlows
+      sf' = foldl' (\m (p, d) -> if d > 0 then Map.insert p d m else m) sf (dpShortfallsRev winner)
+      (st', _, _) = dpState winner
+   in (st', sf')
 
 pageGroupKey :: PageOutAt pos -> (Int, pos)
 pageGroupKey p = (poNumber p, csFirstLine (poColumnSet p))

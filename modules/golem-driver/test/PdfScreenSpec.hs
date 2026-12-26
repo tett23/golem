@@ -237,6 +237,15 @@ namedPdfTests =
         oErrors batch @?= []
         oPdf batch @?= oPdf legacy
         Map.lookup (outputPath "exchange") (oFiles batch) @?= Map.lookup (outputPath "exchange") (oFiles single),
+      testCase "root ADR 0823 I1 and I4: source maps for named print PDFs preserve both print and screen bytes" $ do
+        let withSourceMap sourceMap = buildOut definitions horizontalStyle source [] (\o -> o {optTargets = Just [named "press", named "reader"], optSourceMap = sourceMap})
+            sourceMapPath = takeDirectory (outputPath "press") </> "layout-map.json"
+        mapped <- withSourceMap True
+        bare <- withSourceMap False
+        oErrors mapped @?= []
+        oErrors mapped @?= oErrors bare
+        Map.keys (Map.difference (oFiles mapped) (oFiles bare)) @?= [sourceMapPath]
+        Map.delete sourceMapPath (oFiles mapped) @?= oFiles bare,
       testCase "root_adr0689_i3_profiles: check the emitted XMP, intent, and preflight bytes" $
         withSystemTempDirectory "golem-named-formats" $ \tmp -> do
           let conforming =
