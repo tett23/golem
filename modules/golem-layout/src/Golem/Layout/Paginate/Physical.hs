@@ -2811,20 +2811,20 @@ solveFreeInterval ::
   Either PhysicalFailure (DPNode DPKeyFree (PhysicalState, [ResumeFree], Maybe (Int, Int)) (PageOutAt Sp))
 solveFreeInterval cfg optCfg hasMore initSt ivFlows =
   let initItems = map RFFlow ivFlows
-      initNode = DPNode (dpKeyFree balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 [] [] True []
-   in go [] maxBound [initNode]
+      initNode = DPNode (dpKeyFree balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 (0, 0) [] [] True []
+   in go [] noRank [initNode]
   where
     shortfall = pocShortfall optCfg
     figWeight = pocFigureWeight optCfg
     balSpreads = pocBalanceSpreads optCfg
     go finRev _ [] = Right (pickWinner (reverse finRev))
-    go finRev bestPages active = do
+    go finRev best active = do
       expanded <- mapM expand active
       let newFin = concatMap fst expanded
           finRev' = foldl' (flip (:)) finRev newFin
-          bestPages' = foldl' (\acc n -> min acc (dpPages n)) bestPages newFin
-          cont' = pruneLayer 64 [n | n <- concatMap snd expanded, dpPages n < bestPages']
-      go finRev' bestPages' cont'
+          best' = leastRank best newFin
+          cont' = pruneLayer 64 [n | n <- concatMap snd expanded, mayRankBefore best' n]
+      go finRev' best' cont'
     expand node = do
       let (st0, rem0, leftSpread0) = dpState node
           p = psPage st0
@@ -2846,24 +2846,24 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
                 origins'' = if finished then foldl' dropUnplaced origins' (psUnmet st1) else origins'
                 empties = psColumnEmpties st1
                 maxP = lastFilledPage newPages
-                emptyCost =
-                  if finished
-                    then sum [e * e | (pg, e) <- empties, pg /= maxP]
-                    else sum [e * e | (_, e) <- empties]
                 pageNums = IS.toAscList (IS.fromList [poNumber c | c <- newPages])
                 bodyMap = Map.fromListWith (+) (psColumnBodyHeight st1)
                 pitch = unSp (physicalPagePitch cfg)
                 pageBodies = [(pg, max 0 (fromInteger (unSp (Map.findWithDefault 0 pg bodyMap) `div` pitch))) | pg <- pageNums]
-                (leftSpread', spreadCost) = accountSpreadMismatch optCfg finished maxP leftSpread0 pageBodies
-                -- a blank page after the last page of the interval is none of its pages
-                pageCountAdded = length (if finished then filter (<= maxP) pageNums else pageNums)
+                (leftSpread', closedCost, pendingCost) =
+                  accountClosedPageCosts optCfg finished maxP (dpPendingCost node) leftSpread0 empties pageBodies
+                -- One step can close the first column of the next page.
+                -- The rest of that page must not add to the count again.
+                lastClosed = maybe 0 poNumber (listToMaybe prevHead)
+                pageCountAdded = length (filter (\pg -> pg > lastClosed && (not finished || pg <= maxP)) pageNums)
                 stClean = st1 {psPageShortfall = Map.empty, psDeferredOrigins = origins'', psColumnEmpties = [], psColumnBodyHeight = []}
                 node' =
                   DPNode
                     { dpKey = dpKeyFree balSpreads leftSpread' stClean rem1,
                       dpState = (stClean, rem1, leftSpread'),
                       dpPages = dpPages node + pageCountAdded,
-                      dpCost = dpCost node + emptyCost + figCost + spreadCost,
+                      dpCost = dpCost node + figCost + closedCost,
+                      dpPendingCost = pendingCost,
                       dpDRev = d : dpDRev node,
                       dpShortfallsRev = (p, d) : dpShortfallsRev node,
                       dpIsGreedy = dpIsGreedy node && d == 0,

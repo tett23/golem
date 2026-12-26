@@ -10,7 +10,7 @@ import Data.Set qualified as Set
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Decide qualified as Decide
-import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer, shortfallsToTry, splitIntervals)
+import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer, shortfallsToTry, solveInterval, splitIntervals)
 import Golem.Layout.Paginate.Physical
 import Golem.Layout.Paginate.Physical qualified as Physical
 import Golem.Layout.Paginate.State qualified as State
@@ -18,6 +18,7 @@ import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp (..))
 import Golem.Project.Style.Types (KeepParts (..), PageBreakingMode (..))
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
+import PaginateEnum (Element (..), enumFlows)
 import PaginateFixtures (breakingBefore, noAvoid)
 import PaginateInvariants (breaches)
 import Test.Tasty
@@ -567,19 +568,48 @@ pageBreakingOptTests =
       -- root ADR 0655: the state that went on by d = 0 alone is always left, also when an equal state of a lower cost
       -- stands for it, so that the interval has no more pages than the greedy one
       testCase "root ADR 0655 I1: the state equal to the greedy one is left past the cap" $ do
-        let mkNode k cost greedy = DPNode k () 1 cost [if greedy then 0 else 1] [] greedy [] :: DPNode Int () ()
+        let mkNode k cost greedy = DPNode k () 1 cost (0, 0) [if greedy then 0 else 1] [] greedy [] :: DPNode Int () ()
             nodes = [mkNode 0 90 True, mkNode 0 80 False, mkNode 1 10 False, mkNode 2 20 False, mkNode 3 30 False]
         [(dpKey n, dpCost n) | n <- pruneLayer 2 nodes] @?= [(1, 10), (0, 80)]
         [(dpKey n, dpCost n) | n <- pruneLayer 2 (reverse nodes)] @?= [(1, 10), (0, 80)],
+      -- issue 1698, the seed 0x655 of 5 elements: the need-lines goes on from page 2, the last of either choice; the one
+      -- that sends the figure on closed its page 2 a step earlier, and the other was dropped as it had 2 pages too
+      testCase "root ADR 0655 I2/I7, P9 of golem-layout ADR 0047: a need-lines at the end of the interval, before the space or after it, does not leave the figure sent on at a higher cost" $
+        forM_ [[ESpace, ENeedLinesMore 5], [ENeedLinesMore 5, ESpace]] $ \ending ->
+          forM_ [defaultPageOptConfig, greedyPageOptConfig] $ \cfg ->
+            [(poNumber p, map snd (poSlots p)) | p <- optGrid cfg 1 6 (enumFlows ([EPara 2, EFigure 3, ENotedPara 2] <> ending))]
+              @?= [(1, [SLine 0, SLine 1, SFigure 1000]), (2, [SLine 2, SLine 3])],
+      testCase "root ADR 0655 A4, P9 of golem-layout ADR 0047: trailing space and need-lines commute with a deferred figure" $ do
+        forM_ [defaultPageOptConfig, spreadOptConfig] $ \cfg -> do
+          let layout ending =
+                [ (poNumber p, poColumn p, poSlots p, poUnmet p)
+                | p <- optGrid cfg 2 6 (enumFlows ([EFigure 4, EPara 4, EFigure 5] <> ending))
+                ]
+          layout [ESpace, ENeedLines] @?= layout [ENeedLines, ESpace],
+      testCase "root ADR 0655 I1: closing the columns of a deferred figure's page in different steps counts the page once" $
+        forM_ [[ESpace, ENeedLines], [ENeedLines, ESpace]] $ \controls -> do
+          let flows = enumFlows ([ENotedPara 4, EFigure 2] <> controls <> [EFigure 2])
+              layout cfg = [(poNumber p, poColumn p, poSlots p, poUnmet p) | p <- optGrid cfg 2 3 flows]
+          layout defaultPageOptConfig @?= layout greedyPageOptConfig,
+      testCase "root ADR 0655 I7: a state of as many pages as the best finished goes on while its cost is lower" $ do
+        let node :: String -> Int -> Int -> [Int] -> DPNode String String ()
+            node k pages cost ds = DPNode k k pages cost (0, 0) ds [] (all (== 0) ds) []
+            expand n = case dpState n of
+              "start" -> ([], [node "low" 1 1 [0], node "high" 2 19 [2]])
+              "low" -> ([], [node "blank" 2 5 [0, 0]])
+              "blank" -> ([node "end" 2 5 [0, 0, 0]], [])
+              _ -> ([node "end" 2 19 [0, 2]], [])
+            winner = solveInterval 64 expand (node "start" 0 0 [])
+        (dpPages winner, dpCost winner, dpDRev winner) @?= (2, 5, [0, 0, 0]),
       testCase "root ADR 0655: no shortfall is tried on a page where d = 0 ends the interval" $ do
         let node :: Int -> DPNode () () ()
-            node pages = DPNode () () pages 0 [] [] True []
+            node pages = DPNode () () pages 0 (0, 0) [] [] True []
         shortfallsToTry 2 (node 3) True (node 4) @?= []
         shortfallsToTry 2 (node 3) True (node 5) @?= [1, 2]
         shortfallsToTry 2 (node 3) False (node 4) @?= [1, 2],
       testCase "root ADR 0741 I3: pruneLayer keeps minimum dpRank and preserves tie-breaking order" $ do
         let mkNode :: Int -> String -> Int -> Int -> [Int] -> Bool -> DPNode Int String ()
-            mkNode k st pgs cost dRev greedy = DPNode k st pgs cost dRev [] greedy []
+            mkNode k st pgs cost dRev greedy = DPNode k st pgs cost (0, 0) dRev [] greedy []
             -- Same key 1: nodes with different ranks (dpDRev is reversed by dpRank) and ties on best rank (first seen "tie-first" must win).
             nodes =
               [ mkNode 2 "other" 2 10 [0] False,

@@ -1541,7 +1541,7 @@ dpKeyGrid balSpreads leftSpread st remItems =
 solveGridInterval :: Env -> PageOptConfig -> Bool -> St -> [Flow] -> DPNode DPKeyGrid (St, [ResumeGrid], Maybe (Int, Int)) PageOut
 solveGridInterval env optCfg hasMore initSt ivFlows =
   let initItems = map RFlow ivFlows
-      initNode = DPNode (dpKeyGrid balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 [] [] True []
+      initNode = DPNode (dpKeyGrid balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 (0, 0) [] [] True []
    in solveInterval 64 expand initNode
   where
     shortfall = pocShortfall optCfg
@@ -1566,23 +1566,23 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                 origins'' = if finished then foldl' dropUnplaced origins' (sUnmet st1) else origins'
                 empties = sColumnEmpties st1
                 maxP = lastFilledPage newPages
-                emptyCost =
-                  if finished
-                    then sum [e * e | (pg, e) <- empties, pg /= maxP]
-                    else sum [e * e | (_, e) <- empties]
                 pageNums = IntSet.toAscList (IntSet.fromList [poNumber c | c <- newPages])
                 bodyMap = Map.fromListWith (+) (sColumnBodyLines st1)
                 pageBodies = [(pg, Map.findWithDefault 0 pg bodyMap) | pg <- pageNums]
-                (leftSpread', spreadCost) = accountSpreadMismatch optCfg finished maxP leftSpread0 pageBodies
-                -- a blank page after the last page of the interval is none of its pages
-                pageCountAdded = length (if finished then filter (<= maxP) pageNums else pageNums)
+                (leftSpread', closedCost, pendingCost) =
+                  accountClosedPageCosts optCfg finished maxP (dpPendingCost node) leftSpread0 empties pageBodies
+                -- One step can close the first column of the next page.
+                -- The rest of that page must not add to the count again.
+                lastClosed = maybe 0 poNumber (listToMaybe prevHead)
+                pageCountAdded = length (filter (\pg -> pg > lastClosed && (not finished || pg <= maxP)) pageNums)
                 stClean = st1 {sPageShortfall = Map.empty, sDeferredOrigins = origins'', sColumnEmpties = [], sColumnBodyLines = []}
                 node' =
                   DPNode
                     { dpKey = dpKeyGrid balSpreads leftSpread' stClean rem1,
                       dpState = (stClean, rem1, leftSpread'),
                       dpPages = dpPages node + pageCountAdded,
-                      dpCost = dpCost node + emptyCost + figCost + spreadCost,
+                      dpCost = dpCost node + figCost + closedCost,
+                      dpPendingCost = pendingCost,
                       dpDRev = d : dpDRev node,
                       dpShortfallsRev = (p, d) : dpShortfallsRev node,
                       dpIsGreedy = dpIsGreedy node && d == 0,

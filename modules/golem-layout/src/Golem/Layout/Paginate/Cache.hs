@@ -67,7 +67,7 @@ import Golem.Syntax.Span (AnchorStep (..), FileId (..), Made (..), Segment (..),
 
 -- | The version goes up also when other page breaks are chosen (V3, V4): the pages kept are used for unchanged sections as they are.
 cacheMagic :: ByteString
-cacheMagic = "GOLEM_GALLEY_PAGINATE_V5"
+cacheMagic = "GOLEM_GALLEY_PAGINATE_V6"
 
 data PaginateCheckpoint = PaginateCheckpoint
   { pcSection :: !Int,
@@ -773,7 +773,7 @@ data PhysicalCheckpoint = PhysicalCheckpoint
   }
 
 physicalMagic :: ByteString
-physicalMagic = "GOLEM_GALLEY_PAG_FREE_V4"
+physicalMagic = "GOLEM_GALLEY_PAG_FREE_V5"
 
 encodePhysicalCache :: [PhysicalCheckpoint] -> ByteString
 encodePhysicalCache cps = BL.toStrict (runPut (putBytes physicalMagic >> putList putPhysicalCheckpoint cps))
