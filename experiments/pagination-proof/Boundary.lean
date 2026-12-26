@@ -107,7 +107,7 @@ partial def nextNeed (held : Nat → Bool) (capacity columns : Nat) : List Flow 
     | .code g caption first cont ls =>
       if ls.isEmpty then grid 0
       else
-        let k := min ls.length (max 1 first)
+        let k := max (min ls.length (max 1 first)) (firstPart (codePartKeep first true) true ls.length)
         grid (caption + codeLines g (k + (if cont && k < ls.length then 1 else 0)))
     | .switchColumns _ => if columns = 1 then nextNeed held capacity columns rest else grid 0
     | .restoreColumns => grid 0
@@ -480,6 +480,7 @@ def unmetText : Unmet → String
   | .splitKept i => s!"!split{i}"
   | .shortFirst i w g => s!"!first{i}:{w}:{g}"
   | .shortLast i w g => s!"!last{i}:{w}:{g}"
+  | .shortCode i => s!"!code{i}"
   | .unplaceableFootnote i n => s!"!unplaceable{i}:{n}"
   | .adjust n limit =>
     s!"!adjust{n}:" ++ (match limit with | .noRoom => "AdjustNoRoom" | .linesPlaced => "AdjustLinesPlaced" | .oneLine => "AdjustOneLine")

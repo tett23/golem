@@ -160,8 +160,8 @@ c22384a9f4b4ef2a96865787a42feb077dba09ac2d71654cf279484e160d575f  complex-mixed-
 d975bc8de7e307188cd70d3c11dd99ecf527e2b2bbd48871694e13f8fcb19d56  complex-mixed-direction/build/html/images/layout-flow.svg
 532ed2a32ce633c5d821388e0652f6ea08fe740a5255c4126562399b66662973  complex-mixed-direction/build/html/index.html
 4d9a3389612b35e2e20d868442856e04d93119b87712169ccbdd4c3f14d5c8cb  complex-mixed-direction/build/html/style.css
-68969a4c5204d328abb50d36a211ad03355ca447736aed4ea4dc74a357e3f62f  complex-mixed-direction/build/pdf/pages.json
-cc20119cf06303b028fce5e19c09ceb6334feea1b54e681feaf1d1bbdd9ab68d  complex-mixed-direction/build/pdf/urn-uuid-00000000-0000-4000-8000-000000000748.pdf
+5e69f4a4531f16a6bc41704b79b6c8c3fa37c1e1e0f81eae93312c73173de19d  complex-mixed-direction/build/pdf/pages.json
+3a465f46f557c08d3cc083232b181873b107eccb0e0f45d83e17fbb0040910a5  complex-mixed-direction/build/pdf/urn-uuid-00000000-0000-4000-8000-000000000748.pdf
 9204e35756b19240d6c46c15d6824b2227c763df1a72ae6283397d8ce225f77a  complex-mixed-direction/build/text/horizontal/back.txt
 3ec3c0c8766895058a1b23e6b975b44267ffeadd5dc88196d4a1da5cf6d10bd5  complex-mixed-direction/build/text/horizontal/chapters/01.txt
 0efdced2ed1e3339babb2fb4514dcce7e49f162021f2c6aa39671e962c3e677b  complex-mixed-direction/build/text/horizontal/chapters/02.txt
