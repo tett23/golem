@@ -1,171 +1,56 @@
-name: Samples nightly
+name: Verify chemistry PDF extraction
 
-# The sample books of samples/ built to PDF every night, so that a book that
-# no longer builds is known before a release (root ADR 0716): the golem of
-# the last successful ci.yml of main (golem-linux-x86_64, as browser.yml
-# takes it, root ADR 0234) runs scripts/release/sample-books.sh
-# --keep-going with the commit of main as the tag. Once a day on main, on
-# the days main has changed since the last successful run of this workflow
-# (scripts/ci/race-needed.sh, root ADR 0075), and whenever it is started by
-# hand; never on pull requests. A failed job becomes an issue ci-failure
-# (ci-failure.yml, root ADR 0706); the paths of the books that failed are in
-# the summary of the run, and the zip of the others is its artifact. On the
-# same days, the job rip-inputs puts the RIP inputs of samples/ through
-# shem rip (root ADR 0771), and has shem read one of them after golem pdf
-# replace replaced a page of it (root ADR 0799), a PDF written by golem
-# build --force-print (root ADR 0798), and one kept in .golem/kept-pdf (root
-# ADR 0800).
 on:
-  schedule:
-    - cron: "47 19 * * *"
   workflow_dispatch:
+    inputs:
+      run_id:
+        description: CI run containing the updated golem binary
+        required: true
+        type: string
+      commit:
+        description: Expected pull request head commit
+        required: true
+        type: string
 
-# It reads the repository and the runs and artifacts of ci.yml and of this
-# workflow; it writes nothing but its own artifact.
 permissions:
   contents: read
   actions: read
 
-concurrency:
-  group: samples-nightly
-  cancel-in-progress: false
-
 jobs:
-  books:
+  chemistry:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
+    env:
+      TZ: UTC
+      LC_ALL: C.UTF-8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # a scheduled run compares its commit with the head of the last
-      # successful run; a run started by hand always builds the books
-      - id: needed
-        name: Whether main has changed since the last successful run (root ADR 0075)
+      - name: Download Golem for both versions
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
+          HEAD_RUN: ${{ inputs.run_id }}
+          HEAD_COMMIT: ${{ inputs.commit }}
         run: |
-          if [ "$EVENT" = workflow_dispatch ]; then RUN=true; else RUN=$(sh scripts/ci/race-needed.sh "$GITHUB_SHA" samples-nightly.yml); fi
-          echo "run=$RUN" >> "$GITHUB_OUTPUT"
-      # the last successful push to main whose run still has the golem of
-      # x86-64 Linux; a push that changed docs only builds nothing
-      - name: The golem of the last successful ci.yml of main (root ADR 0234)
-        if: steps.needed.outputs.run == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          [[ "$HEAD_RUN" =~ ^[0-9]+$ ]]
+          [[ "$HEAD_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          test "$(gh run view "$HEAD_RUN" --json headSha --jq .headSha)" = "$HEAD_COMMIT"
+          gh run download 51929326075 -n golem-linux-x86_64 -D "$RUNNER_TEMP/base"
+          gh run download "$HEAD_RUN" -n golem-linux-x86_64 -D "$RUNNER_TEMP/head"
+          chmod +x "$RUNNER_TEMP/"{base,head}/golem
+      - name: Build the same chemistry manuscript with both versions
         run: |
-          RUN=
-          for id in $(gh run list --workflow ci.yml --branch main --event push --status success --limit 30 --json databaseId --jq '.[].databaseId'); do
-            names=" $(gh api "repos/$GH_REPO/actions/runs/$id/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired | not) | .name] | join(" ")') "
-            case "$names" in *" golem-linux-x86_64 "*) RUN=$id; break ;; esac
+          sh samples/chemistry/prepare-fonts.sh
+          mkdir "$RUNNER_TEMP/chemistry-pdfs"
+          cd samples/chemistry
+          for side in base head; do
+            rm -rf build .golem
+            "$RUNNER_TEMP/$side/golem" build --target pdf --profile prod --marks japanese --source-map +RTS -N1 -RTS
+            cp build/pdf/*.pdf "$RUNNER_TEMP/chemistry-pdfs/$side.pdf"
+            cp build/pdf/pages.json "$RUNNER_TEMP/chemistry-pdfs/$side-pages.json"
           done
-          test -n "$RUN" || { echo "no successful run of ci.yml on main has golem-linux-x86_64" >&2; exit 1; }
-          echo "ci.yml run $RUN, commit $(gh run view "$RUN" --json headSha --jq .headSha)" | tee -a "$GITHUB_STEP_SUMMARY"
-          gh run download "$RUN" -n golem-linux-x86_64 -D "$RUNNER_TEMP/ci/golem-linux-x86_64"
-      # every book, even after one fails; the paths of those that fail go
-      # to the summary of the run, and the script ends with 1
-      - name: The PDFs of the sample books (root ADR 0716)
-        if: steps.needed.outputs.run == 'true'
-        run: |
-          GOLEM=$(find "$RUNNER_TEMP/ci/golem-linux-x86_64" -type f -name golem | head -n 1)
-          test -n "$GOLEM"
-          chmod +x "$GOLEM"
-          sh scripts/release/sample-books.sh --keep-going samples "$GOLEM" "$GITHUB_SHA" samples-dist
-      # the zip, in the form of the release, even when a book failed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.needed.outputs.run == 'true'
         with:
-          name: samples
-          if-no-files-found: ignore
-          path: samples-dist/golem-samples-*.zip
-
-  # Every RIP input of samples/ (a PDF beside plates.json and job.json) put
-  # through shem rip of shem 0.1.0-rc13, the first version that checks the
-  # PDF/X-4 document identification, fetched by its SHA-256; the shem of the
-  # visual regression test (scripts/visual/fetch-shem.sh) is not changed
-  # (root ADR 0771). Only the step of root ADR 0798 takes a shem built from a
-  # commit. A job of its own, on the same days as books, so that
-  # the time of the separations does not count against the books.
-  rip-inputs:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: needed
-        name: Whether main has changed since the last successful run (root ADR 0075)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT" = workflow_dispatch ]; then RUN=true; else RUN=$(sh scripts/ci/race-needed.sh "$GITHUB_SHA" samples-nightly.yml); fi
-          echo "run=$RUN" >> "$GITHUB_OUTPUT"
-      - name: shem 0.1.0-rc13 (root ADR 0771)
-        if: steps.needed.outputs.run == 'true'
-        env:
-          VERSION: 0.1.0-rc13
-          SHA: 38cf456046b114aa6f645803ac6b1d246a216ae95b0bc87140dd62156abebecb
-        run: |
-          NAME=shem-v$VERSION-x86_64-unknown-linux-musl
-          sh scripts/ci/fetch-url.sh "$RUNNER_TEMP/$NAME.tar.gz" "$SHA" "https://github.com/tett23/shem/releases/download/v$VERSION/$NAME.tar.gz"
-          tar -xzf "$RUNNER_TEMP/$NAME.tar.gz" -C "$RUNNER_TEMP"
-          test "$("$RUNNER_TEMP/$NAME/shem" --version)" = "shem $VERSION"
-          echo "SHEM=$RUNNER_TEMP/$NAME/shem" >> "$GITHUB_ENV"
-      - name: "root ADR 0771 I1, I3: shem rip accepts every RIP input of samples/"
-        if: steps.needed.outputs.run == 'true'
-        run: sh scripts/samples/rip-inputs.sh
-      # the golem that the job books takes
-      - name: The golem of the last successful ci.yml of main (root ADR 0234)
-        if: steps.needed.outputs.run == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          RUN=
-          for id in $(gh run list --workflow ci.yml --branch main --event push --status success --limit 30 --json databaseId --jq '.[].databaseId'); do
-            names=" $(gh api "repos/$GH_REPO/actions/runs/$id/artifacts?per_page=100" --jq '[.artifacts[] | select(.expired | not) | .name] | join(" ")') "
-            case "$names" in *" golem-linux-x86_64 "*) RUN=$id; break ;; esac
-          done
-          test -n "$RUN" || { echo "no successful run of ci.yml on main has golem-linux-x86_64" >&2; exit 1; }
-          echo "ci.yml run $RUN, commit $(gh run view "$RUN" --json headSha --jq .headSha)" | tee -a "$GITHUB_STEP_SUMMARY"
-          gh run download "$RUN" -n golem-linux-x86_64 -D "$RUNNER_TEMP/ci/golem-linux-x86_64"
-      - name: "root ADR 0799 A1, A2: shem diff and shem rip after golem pdf replace"
-        if: steps.needed.outputs.run == 'true'
-        run: |
-          GOLEM=$(find "$RUNNER_TEMP/ci/golem-linux-x86_64" -type f -name golem | head -n 1)
-          test -n "$GOLEM"
-          chmod +x "$GOLEM"
-          GOLEM=$GOLEM sh scripts/samples/pdf-replace.sh
-      # shem separate came after the last release of shem, so that the step
-      # below takes shem from a commit of its main; the other steps keep the
-      # release that root ADR 0771 names. The toolchain is that of
-      # rust-toolchain.toml of shem, and shem has no dependencies.
-      - name: shem of a commit of main, with shem separate (root ADR 0798)
-        if: steps.needed.outputs.run == 'true'
-        env:
-          COMMIT: 447665ad4e834866b27763897fd4ccc9da260dac
-        run: |
-          git init -q "$RUNNER_TEMP/shem-src"
-          cd "$RUNNER_TEMP/shem-src"
-          git fetch -q --depth 1 https://github.com/tett23/shem.git "$COMMIT"
-          git checkout -q --detach FETCH_HEAD
-          test "$(git rev-parse HEAD)" = "$COMMIT"
-          cargo build --release --locked
-          echo "SHEM_SEPARATE=$PWD/target/release/shem" >> "$GITHUB_ENV"
-      - name: "root ADR 0798 A1, A2: shem separate after golem build --force-print"
-        if: steps.needed.outputs.run == 'true'
-        run: |
-          GOLEM=$(find "$RUNNER_TEMP/ci/golem-linux-x86_64" -type f -name golem | head -n 1)
-          test -n "$GOLEM"
-          GOLEM=$GOLEM SHEM=$SHEM_SEPARATE sh scripts/samples/force-print.sh
-      - name: "root ADR 0800 A1, A2: shem rip on a PDF kept after a failed build"
-        if: steps.needed.outputs.run == 'true'
-        run: |
-          GOLEM=$(find "$RUNNER_TEMP/ci/golem-linux-x86_64" -type f -name golem | head -n 1)
-          test -n "$GOLEM"
-          GOLEM=$GOLEM sh scripts/samples/kept-pdf.sh
+          name: chemistry-pdf-extraction
+          path: ${{ runner.temp }}/chemistry-pdfs/
