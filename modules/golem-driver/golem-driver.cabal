@@ -47,6 +47,7 @@ library
                     Golem.Driver.Galley
                     Golem.Driver.Html
                     Golem.Driver.KeptPdf
+                    Golem.Driver.LayoutMap
                     Golem.Driver.PageMap
                     Golem.Driver.Publication
                     Golem.Driver.RegexMatches
@@ -55,7 +56,6 @@ library
                     Golem.Driver.Version.Embedded
   other-modules:    Golem.Driver.FontApproval
                     Golem.Driver.FontEmbedding
-                    Golem.Driver.LayoutMap
                     Golem.Driver.PageMap.Alignment
   build-depends:
     , aeson         >=2.2 && <2.3
@@ -267,6 +267,7 @@ test-suite golem-driver-page-test
     KeepBookPartsSpec
     TableRowsSpec
     KeepOptionsSpec
+    LayoutMapJsonSpec
     LineAdjustmentSpec
     LinkSpec
     MasterPagesSpec
