@@ -1,6 +1,6 @@
 # ADR 0824: 組版の比較ベンチマークを CI で実行し、条件を満たさなければ issue に記録する
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 
