@@ -767,13 +767,13 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
                 OutlineVertical -> ("0 -1 1 0 ", y + h, h, w)
               size = max 1 across
               count = length codes
-              drawRun f glyphs px py spanAlong =
+              drawRun f carrierGlyphs px py spanAlong =
                 "BT /Outline"
                   <> B.intDec f
                   <> sp
                   <> num size
                   <> " Tf "
-                  <> ratio (200 * unSp spanAlong % (unSp size * fromIntegral (length glyphs)))
+                  <> ratio (200 * unSp spanAlong % (unSp size * fromIntegral (length carrierGlyphs)))
                   <> " Tz 3 Tr"
                   <> nl
                   <> matrix
@@ -781,7 +781,7 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
                   <> sp
                   <> num py
                   <> " Tm <"
-                  <> mconcat [hex4 (fromIntegral code) | (_, code) <- glyphs]
+                  <> mconcat [hex4 (fromIntegral code) | (_, code) <- carrierGlyphs]
                   <> "> Tj"
                   <> nl
                   <> "ET"
@@ -790,13 +790,13 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
                 (f, _) : _
                   | all ((== f) . fst) codes -> drawRun f codes x originY along
                 _ ->
-                  let segment = Sp (unSp along `div` fromIntegral count)
+                  let chunkAdvance = Sp (unSp along `div` fromIntegral count)
                       at :: Int -> Sp
                       at i = Sp (unSp along * fromIntegral i `div` fromIntegral count)
                       drawOne :: Int -> (Int, Int) -> B.Builder
                       drawOne i (f, code) = case dir of
-                        OutlineHorizontal -> drawRun f [(f, code)] (x + at i) originY segment
-                        OutlineVertical -> drawRun f [(f, code)] x (originY - at i) segment
+                        OutlineHorizontal -> drawRun f [(f, code)] (x + at i) originY chunkAdvance
+                        OutlineVertical -> drawRun f [(f, code)] x (originY - at i) chunkAdvance
                    in mconcat (zipWith drawOne [0 ..] codes)
            in "q"
                 <> nl
