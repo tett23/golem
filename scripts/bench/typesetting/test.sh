@@ -53,3 +53,54 @@ if sh "$here/check.sh" "$work/incomplete.tsv" "$work/mismatches.txt" > "$work/re
   exit 1
 fi
 test ! -s "$work/result"
+
+# A probe must reject any profile other than one positive Ir count.
+mkdir "$work/bin"
+cat >"$work/bin/valgrind" <<'MOCK'
+#!/bin/sh
+set -eu
+if [ "$1" = --version ]; then
+  echo 'valgrind-test'
+  exit 0
+fi
+[ "$1" = --tool=cachegrind ]
+[ "$2" = --cache-sim=no ]
+[ "$3" = --branch-sim=no ]
+case "$4" in --cachegrind-out-file=/*) ;; *) exit 2 ;; esac
+case "$5" in --log-file=/*) ;; *) exit 2 ;; esac
+[ "$6" = /usr/bin/true ]
+printf '%s\n' "$CACHEGRIND_TEST_PROFILE" >"${4#*=}"
+exit "${CACHEGRIND_TEST_STATUS:-0}"
+MOCK
+chmod +x "$work/bin/valgrind"
+
+probe() {
+  PATH="$work/bin:$PATH" CACHEGRIND_TEST_PROFILE="$1" CACHEGRIND_TEST_STATUS="${2:-0}" \
+    sh "$here/probe.sh" "$work/probe"
+}
+
+valid='events: Ir
+summary: 1234567890123'
+probe "$valid"
+printf 'Ir\t1234567890123\n' | cmp - "$work/probe/instructions.tsv"
+grep -Fxq valgrind-test "$work/probe/valgrind-version.txt"
+
+reject_profile() {
+  if probe "$@" >"$work/result" 2>&1; then
+    echo "invalid Cachegrind measurement passed the probe" >&2
+    exit 1
+  fi
+}
+reject_profile "$valid" 1
+reject_profile 'events: Ir'
+reject_profile 'summary: 9'
+reject_profile 'events: Ir
+summary: 0'
+reject_profile 'events: Ir Dr
+summary: 9 7'
+reject_profile 'events: Ir
+summary: 9
+summary: 9'
+reject_profile 'events: Ir
+events: Ir
+summary: 9'

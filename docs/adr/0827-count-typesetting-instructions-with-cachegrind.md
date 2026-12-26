@@ -1,6 +1,6 @@
 # ADR 0827: 組版の比較 CI で Cachegrind の命令数を採る
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
