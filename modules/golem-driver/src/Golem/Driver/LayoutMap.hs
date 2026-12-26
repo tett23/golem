@@ -7,8 +7,7 @@ newline at the end; the lengths are integers, the coordinates of the PDF
 times 65536.
 -}
 module Golem.Driver.LayoutMap
-  ( layoutMapJson,
-    layoutMapJsonWith,
+  ( layoutMapJsonWith,
   )
 where
 
@@ -19,7 +18,7 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Containers.ListUtils (nubOrd)
 import Data.IntSet qualified as IntSet
-import Data.List (intersperse, sortOn)
+import Data.List (intersperse, mapAccumL, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
@@ -33,17 +32,14 @@ import Golem.Syntax (FileId, LineCol (..), SrcSpan (..), jsonString, mkLineIndex
 import Golem.Syntax.Sha256 (sha256)
 import Golem.Unicode.Grapheme (graphemeClusters)
 
-{- | The map of a PDF: its bytes, the inputs as logical names and their
+{- | The map of a PDF: its mode (@final@, or @galley@ for the galley, root
+ADR 0662), its bytes, the inputs as logical names and their
 contents, the manuscripts by their files with their names and texts, and
 the frames of its pages with their runs. The runs are numbered from 0 in
 the order of the pages and in the reading order of each page; the lines
 with a run of the body are numbered from 0 in the order of their first
 such runs.
 -}
-layoutMapJson :: ByteString -> [(Text, ByteString)] -> Map FileId (Text, Text) -> [PageFrame] -> ByteString
-layoutMapJson = layoutMapJsonWith "final"
-
--- | 'layoutMapJson' of a mode: @final@, or @galley@ for the galley (root ADR 0662).
 layoutMapJsonWith :: Text -> ByteString -> [(Text, ByteString)] -> Map FileId (Text, Text) -> [PageFrame] -> ByteString
 layoutMapJsonWith mode pdf inputs manuscripts frames =
   BL.toStrict . B.toLazyByteString $
@@ -56,11 +52,14 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
         ("version", B.intDec 1)
       ]
   where
-    -- the runs of each page, each with its id and page
+    -- the runs, each with its page
     flat = [(n, r) | (n, f) <- zip [1 :: Int ..] frames, r <- pfRuns f]
     lineIds = Map.fromList (zip (nubOrd [(n, srLine r) | (n, r) <- flat, srRole r == RoleBody]) [0 :: Int ..])
-    runsOfPage = Map.fromAscListWith (flip (<>)) [(n, [Numbered i n (if srRole r == RoleBody then Map.lookup (n, srLine r) lineIds else Nothing) r]) | (i, (n, r)) <- zip [0 :: Int ..] flat]
-    numbered = [(f, Map.findWithDefault [] n runsOfPage) | (n, f) <- zip [1 ..] frames]
+    -- each page with its runs, numbered on from those of the pages before it
+    numbered = snd (mapAccumL numberPage 0 (zip [1 ..] frames))
+    numberPage first (n, f) =
+      let number i r = Numbered i n (if srRole r == RoleBody then Map.lookup (n, srLine r) lineIds else Nothing) r
+       in (first + length (pfRuns f), (f, zipWith number [first ..] (pfRuns f)))
     page (f, rs) =
       let firsts = [firstRun c rs | c <- [1 .. length (pfColumns f)]]
           starts = map (>>= startOf) firsts
@@ -84,10 +83,10 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
     -- the place before the grapheme cluster of the first character of a run, when that is known
     startOf r = do
       sp <- srFirst (nRun r)
-      (name, _) <- Map.lookup (spanFile sp) manuscripts
+      name <- Map.lookup (spanFile sp) names
       b <- IntSet.lookupLE (spanStart sp) =<< Map.lookup (spanFile sp) boundaries
       pure (name, position (spanFile sp) b)
-    start (name, p) = object [("file", text name), ("position", p)]
+    start (name, p) = object [("file", B.byteString name), ("position", p)]
     run (Numbered i n lineId r) =
       object
         [ ("column", maybe nullValue B.intDec (srColumn r)),
@@ -96,13 +95,15 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
           ("page", B.intDec n),
           ("rect", rect (srRect r)),
           ("role", text (roleName (srRole r))),
-          ("sources", array [object [("end", position (spanFile sp) (spanEnd sp)), ("file", text name), ("start", position (spanFile sp) (spanStart sp))] | sp <- srSources r, Just (name, _) <- [Map.lookup (spanFile sp) manuscripts]])
+          ("sources", array [object [("end", position (spanFile sp) (spanEnd sp)), ("file", B.byteString name), ("start", position (spanFile sp) (spanStart sp))] | sp <- srSources r, Just name <- [Map.lookup (spanFile sp) names]])
         ]
     roleName = \case
       RoleBody -> "body"
       RoleRuby -> "ruby"
       RoleCopy -> "copy"
       RoleGenerated -> "generated"
+    -- the names of the manuscripts as JSON, encoded once: every run has them
+    names = Map.map (TE.encodeUtf8 . jsonString . fst) manuscripts
     indexes = Map.map (mkLineIndex . snd) manuscripts
     -- the byte offsets of the starts of the grapheme clusters of each manuscript
     boundaries = Map.map (\(_, t) -> IntSet.fromList (scanl (+) 0 (map (BS.length . TE.encodeUtf8) (graphemeClusters t)))) manuscripts
@@ -114,7 +115,8 @@ layoutMapJsonWith mode pdf inputs manuscripts frames =
     sps = array . map (B.integerDec . unSp)
     text = B.byteString . TE.encodeUtf8 . jsonString
     hex bs = B.char7 '"' <> B.byteStringHex bs <> B.char7 '"'
-    object fs = B.char7 '{' <> mconcat (intersperse (B.char7 ',') [text k <> B.char7 ':' <> v | (k, v) <- fs]) <> B.char7 '}'
+    -- the keys are written as they are: ASCII without a character that JSON escapes
+    object fs = B.char7 '{' <> mconcat (intersperse (B.char7 ',') [B.char7 '"' <> B.byteString k <> B.string7 "\":" <> v | (k, v) <- fs]) <> B.char7 '}'
     array vs = B.char7 '[' <> mconcat (intersperse (B.char7 ',') vs) <> B.char7 ']'
 
 -- | A run with its id, its page and its line id.
