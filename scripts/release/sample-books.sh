@@ -21,7 +21,7 @@
 # directory; and no path is in both (root ADR 0781). A book with a row is
 # built even under an excluded directory. --check checks the two lists
 # alone: it runs nothing and writes no zip. Without it, the script runs every SAMPLES/*/prepare.sh and SAMPLES/*/prepare-fonts.sh in
-# the order of their paths, then `GOLEM build --target pdf` in each book,
+# the order of their paths, then `GOLEM build --target pdf --profile prod` in each book,
 # in the order of books.tsv. A book fails when golem ends with a code that
 # is not 0 or when its build/pdf/ has not exactly one PDF. Without
 # --keep-going, the first book that fails stops the script with no zip.
@@ -186,7 +186,7 @@ mkdir -p "$STAGE"
 while IFS= read -r p; do
   printf 'sample-books: building %s\n' "$p" >&2
   code=0
-  (cd "$SAMPLES/$p" && "$GOLEM" build --target pdf) </dev/null >&2 || code=$?
+  (cd "$SAMPLES/$p" && "$GOLEM" build --target pdf --profile prod) </dev/null >&2 || code=$?
   reason=
   if [ "$code" -ne 0 ]; then
     reason="golem build ended with $code"

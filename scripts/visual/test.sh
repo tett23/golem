@@ -635,7 +635,8 @@ printf '[page]\nsize = "B6"\n' >"$BR/scripts/determinism/pdf-style.toml"
 for p in kanikosen tempest; do mkdir -p "$SX/$p"; : >"$SX/$p/manifest.toml"; done
 for p in sample figures complex-vertical complex-horizontal complex-vertical-multicol complex-mixed-direction languages specimens/horizontal specimens/vertical specimens/frames specimens/frame-markup/horizontal specimens/frame-markup/vertical; do mkdir -p "$FX/$p"; : >"$FX/$p/manifest.toml"; done
 printf '[page]\nsize = "A5"\n\n[page.grid]\nlines = 22\n' >"$FX/specimens/vertical/style.toml"
-printf '[page]\nsize = "B6"\n\n[page.grid]\nlines = 16\n' >"$SX/kanikosen/style.toml"
+printf '[page]\nsize = "B6"\nbleed = "3mm"\n\n[page.grid]\nlines = 16\n' >"$SX/kanikosen/style.toml"
+printf '[page]\nsize = "mass-market"\nbleed = "3mm"\n' >"$SX/tempest/style.toml"
 mkdir -p "$SX/kanikosen/fonts" "$SX/tempest/fonts" "$FX/sample/build"
 : >"$SX/kanikosen/fonts/NotoSerifJP-Regular.otf"
 : >"$SX/kanikosen/fonts/LICENSE-NotoSerifJP.txt"
@@ -679,6 +680,7 @@ for i in complex-vertical complex-horizontal complex-vertical-multicol complex-m
 done
 if grep -qx 'kanikosen-marks-japanese build --target pdf --marks japanese' "$BR/golem.log" && grep -qx 'kanikosen-marks-japanese bleed' "$BR/golem.log"; then ok; else ng "build: the crop marks are built with --marks japanese and a bleed of 3mm"; fi
 if grep -qx 'kanikosen build --target pdf' "$BR/golem.log" && ! grep -qx 'kanikosen bleed' "$BR/golem.log"; then ok; else ng "build: kanikosen itself has no marks and no bleed"; fi
+if grep -qx 'tempest build --target pdf' "$BR/golem.log" && ! grep -qx 'tempest bleed' "$BR/golem.log"; then ok; else ng "build: the Tempest reference has no marks and no bleed"; fi
 if [ "$(grep -c '^kanikosen-marks-japanese build\|^kanikosen build' "$BR/golem.log")" = 2 ] && ! grep -q 'western' "$BR/golem.log"; then ok; else ng "build: no western crop marks"; fi
 # the specimens (docs/adr/0233): both built with the fonts copied in, which
 # the repository does not have; the vertical one also with Japanese crop

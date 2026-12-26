@@ -1,5 +1,6 @@
 [page]
 size = "B6"
+bleed = "3mm"
 binding = "right"
 writing-mode = "vertical"
 

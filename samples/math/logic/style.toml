@@ -1,5 +1,6 @@
 [page]
 size = "A5"
+bleed = "3mm"
 binding = "left"
 writing-mode = "horizontal"
 
