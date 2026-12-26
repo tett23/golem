@@ -2799,7 +2799,7 @@ solveFreeInterval ::
   Either PhysicalFailure (DPNode DPKeyFree (PhysicalState, [ResumeFree], Maybe (Int, Int)) (PageOutAt Sp))
 solveFreeInterval cfg optCfg hasMore initSt ivFlows =
   let initItems = map RFFlow ivFlows
-      initNode = DPNode (dpKeyFree balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 [] [] True []
+      initNode = DPNode (dpKeyFree balSpreads Nothing initSt initItems) (initSt, initItems, Nothing) 0 0 (0, 0) [] [] True []
    in go [] noRank [initNode]
   where
     shortfall = pocShortfall optCfg
@@ -2834,15 +2834,12 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
                 origins'' = if finished then foldl' dropUnplaced origins' (psUnmet st1) else origins'
                 empties = psColumnEmpties st1
                 maxP = lastFilledPage newPages
-                emptyCost =
-                  if finished
-                    then sum [e * e | (pg, e) <- empties, pg /= maxP]
-                    else sum [e * e | (_, e) <- empties]
                 pageNums = IS.toAscList (IS.fromList [poNumber c | c <- newPages])
                 bodyMap = Map.fromListWith (+) (psColumnBodyHeight st1)
                 pitch = unSp (physicalPagePitch cfg)
                 pageBodies = [(pg, max 0 (fromInteger (unSp (Map.findWithDefault 0 pg bodyMap) `div` pitch))) | pg <- pageNums]
-                (leftSpread', spreadCost) = accountSpreadMismatch optCfg finished maxP leftSpread0 pageBodies
+                (leftSpread', closedCost, pendingCost) =
+                  accountClosedPageCosts optCfg finished maxP (dpPendingCost node) leftSpread0 empties pageBodies
                 -- a blank page after the last page of the interval is none of its pages
                 pageCountAdded = length (if finished then filter (<= maxP) pageNums else pageNums)
                 stClean = st1 {psPageShortfall = Map.empty, psDeferredOrigins = origins'', psColumnEmpties = [], psColumnBodyHeight = []}
@@ -2851,7 +2848,8 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
                     { dpKey = dpKeyFree balSpreads leftSpread' stClean rem1,
                       dpState = (stClean, rem1, leftSpread'),
                       dpPages = dpPages node + pageCountAdded,
-                      dpCost = dpCost node + emptyCost + figCost + spreadCost,
+                      dpCost = dpCost node + figCost + closedCost,
+                      dpPendingCost = pendingCost,
                       dpDRev = d : dpDRev node,
                       dpShortfallsRev = (p, d) : dpShortfallsRev node,
                       dpIsGreedy = dpIsGreedy node && d == 0,
