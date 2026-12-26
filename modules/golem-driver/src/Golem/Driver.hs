@@ -2779,8 +2779,11 @@ namedPdfGroups opts requests
 prepareNamedPdfs :: (CropMarks -> PdfComposition) -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart Inline] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO [PreparedNamedPdf]
 prepareNamedPdfs _ _ _ _ _ _ _ [] = pure []
 prepareNamedPdfs composition inMemory opts e fid book bib group@((_, firstSetting) : _) =
-  zipWith prepared group <$> renderNamedPdfOutputsWithSourceMap (not inMemory && optSourceMap opts && not (hasPdfConcealment project book)) (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
+  zipWith prepared group <$> renderGroup (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
   where
+    renderGroup
+      | not inMemory && optSourceMap opts && not (hasPdfConcealment project book) = renderNamedPdfOutputsWithSourceMap True
+      | otherwise = renderNamedPdfOutputs
     project = evProject e
     style = evStyle e
     groupOpts = if resolvedPdfBase firstSetting == PdfBaseScreen then opts {optMarks = NoMarks} else opts
