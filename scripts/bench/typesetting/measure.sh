@@ -130,3 +130,5 @@ for sample in 1 2 3; do
     done
   done
 done
+
+sh "$root/scripts/bench/typesetting/boundary.sh" "$base" "$head" "$work" "$result"
