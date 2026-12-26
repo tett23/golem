@@ -51,7 +51,10 @@ fixedLines width _ = map (lineOf 0) . go 0 [] . concatMap unitsOf
       Literal t -> 5 * lrScale run * fromIntegral (T.length t)
       Formula t -> 5 * lrScale run * (fromIntegral (T.length t) + 2)
       FormulaPiece _ t -> 5 * lrScale run * (fromIntegral (T.length t) + 2)
-    lineOf x line = TextLine (sum (map widthOf line)) 7 2 8.8 (zipWith (\at run -> run {lrX = Just at}) (scanl (+) x (map widthOf line)) line)
+    lineOf x line =
+      let scale = maximum (map lrScale line)
+          runs = zipWith (\at run -> run {lrX = Just at}) (scanl (+) x (map widthOf line)) line
+       in TextLine (sum (map widthOf line)) (7 * scale) (2 * scale) (8.8 * scale) runs
 
 loc :: Text -> [LocatedText]
 loc src = go 0 (T.splitOn "\n" src)
@@ -579,7 +582,7 @@ main =
           near' "\\node {A\\\\[2pt]B};" [14]
           near' "\\node {A\\\\ [-2pt] B};" [10]
           near' "\\node[font=\\small] {A\\\\B};" [10.8]
-          near' "\\node {\\Large A\\\\B};" [12.38]
+          near' "\\node {\\Large A\\\\B};" [16.252]
           near' "\\node {A\\\\\\\\B};" [24]
           near' "\\node {A\\\\{\\Large B}\\\\C\\\\D};" [15.372, 12.38, 12]
           near' "\\node {A\\\\[4pt]{\\Large B}};" [19.372]
