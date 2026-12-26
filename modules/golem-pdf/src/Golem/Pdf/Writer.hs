@@ -728,7 +728,7 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
       -- the frame's (u, v) goes to (x + v, y + h - u), or to (x + w - v, y + u)
       Turned TurnedRight (Rect x y _ h) ms -> "q 0 -1 1 0 " <> num x <> sp <> num (y + h) <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       Turned TurnedLeft (Rect x y w _) ms -> "q 0 1 -1 0 " <> num (x + w) <> sp <> num y <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
-      -- each edge rounded once (ADR 0007)
+      -- each edge rounded once, its width the difference of the rounded edges (ADR 0007)
       RegistrationRules rs -> "q" <> nl <> "/Reg cs 1 scn" <> nl <> mconcat (map edgeRule rs) <> "Q" <> nl
       Form f (Rect x y w h) ->
         let (n, sx, sy, tx, ty) = case Map.lookup f forms of
@@ -737,45 +737,45 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
          in "q " <> sx <> " 0 0 " <> sy <> sp <> tx <> sp <> ty <> " cm /Fm" <> B.intDec n <> " Do Q" <> nl
     outlineCarrier replacement dir (Rect x y w h) t ms =
       case Map.lookup t carrier of
-          Nothing -> mconcat (map mark (outlineSpans ms))
-          Just (f, code) ->
-            -- Readers use the active text state at EMC to locate ActualText.
-            let (matrix, originY, along, across) = case dir of
-                  OutlineHorizontal -> ("1 0 0 1 ", y, w, h)
-                  OutlineVertical -> ("0 -1 1 0 ", y + h, h, w)
-                size = max 1 across
-                scale = 200 * unSp along % unSp size
-                drawText =
-                  "BT /Outline"
-                    <> B.intDec f
-                    <> sp
-                    <> num size
-                    <> " Tf "
-                    <> ratio scale
-                    <> " Tz 3 Tr"
-                    <> nl
-                    <> matrix
-                    <> num x
-                    <> sp
-                    <> num originY
-                    <> " Tm <"
-                    <> hex4 (fromIntegral code)
-                    <> "> Tj"
-                    <> nl
-                    <> "ET"
-                    <> nl
-             in "q"
+        Nothing -> mconcat (map mark (outlineSpans ms))
+        Just (f, code) ->
+          -- Readers use the active text state at EMC to locate ActualText.
+          let (matrix, originY, along, across) = case dir of
+                OutlineHorizontal -> ("1 0 0 1 ", y, w, h)
+                OutlineVertical -> ("0 -1 1 0 ", y + h, h, w)
+              size = max 1 across
+              scale = 200 * unSp along % unSp size
+              drawText =
+                "BT /Outline"
+                  <> B.intDec f
+                  <> sp
+                  <> num size
+                  <> " Tf "
+                  <> ratio scale
+                  <> " Tz 3 Tr"
                   <> nl
-                  <> "/Span << /ActualText "
-                  <> serialize (pdfTextString replacement)
-                  <> " >> BDC"
+                  <> matrix
+                  <> num x
+                  <> sp
+                  <> num originY
+                  <> " Tm <"
+                  <> hex4 (fromIntegral code)
+                  <> "> Tj"
                   <> nl
-                  <> drawText
-                  <> mconcat (map mark (outlineSpans ms))
-                  <> "EMC"
+                  <> "ET"
                   <> nl
-                  <> "Q"
-                  <> nl
+           in "q"
+                <> nl
+                <> "/Span << /ActualText "
+                <> serialize (pdfTextString replacement)
+                <> " >> BDC"
+                <> nl
+                <> drawText
+                <> mconcat (map mark (outlineSpans ms))
+                <> "EMC"
+                <> nl
+                <> "Q"
+                <> nl
     factor size = B.byteString . TE.encodeUtf8 . placementFactor size . fromSp Pt
     exactPosition = B.byteString . TE.encodeUtf8 . showRationalDigits 16 . fromSp Pt
     point (x, y) = num x <> sp <> num y

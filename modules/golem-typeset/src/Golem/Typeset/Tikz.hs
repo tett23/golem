@@ -125,8 +125,9 @@ mathGlyphs box = mapMaybe glyph (ML.bItems box)
       ML.INotdef x y s face t -> Just (x, y, s, face, 0, t)
       _ -> Nothing
 
--- | The labels in the order their items were written. A broken formula has
--- several consecutive pieces carrying the same source and is read once.
+{- | The labels in the order their items were written. A broken formula has
+several consecutive pieces carrying the same source and is read once.
+-}
 tikzFigureLabelTexts :: PdfInput -> TikzFigure -> [Text]
 tikzFigureLabelTexts inp tf =
   [ T.concat (go Nothing (map lrPart (tlContent label)))
