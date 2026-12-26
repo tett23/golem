@@ -158,6 +158,7 @@ data PhysicalState = PhysicalState
     -- | (page, body height) for each non-blank column closed (root ADR 0656)
     psColumnBodyHeight :: ![(Int, Sp)]
   }
+  deriving stock (Eq)
 
 {- | The rule after of a ruled block that waits to share its area with
 the rule before of the next block (golem-driver ADR 0027, root ADR
@@ -2823,12 +2824,16 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
             let (finished, st1, rem1) = case res of
                   Left (s', r') -> (False, s', r')
                   Right s' -> (True, s', [])
-                newPages = reverse (take (length (psDone st1) - prevCount) (psDone st1))
-                unmets = concatMap poUnmet newPages <> [u | finished, u <- psUnmet st1]
+                pagesOf st = reverse (take (length (psDone st) - prevCount) (psDone st))
+                newPages = pagesOf st1
+                -- a control waiting on the page closed is met on it or not at all: 'checkWaits' records it there
+                -- only with the next page, and it is a diagnostic of this one
+                judged = if finished then st1 else checkWaits st1
+                unmets = concatMap poUnmet (pagesOf judged) <> psUnmet judged
                 (origins', figCost) = foldl' accountPage (psDeferredOrigins st1, 0) newPages
                 origins'' = if finished then foldl' dropUnplaced origins' (psUnmet st1) else origins'
                 empties = psColumnEmpties st1
-                maxP = maximum (0 : map poNumber newPages)
+                maxP = lastFilledPage newPages
                 emptyCost =
                   if finished
                     then sum [e * e | (pg, e) <- empties, pg /= maxP]
@@ -2838,7 +2843,8 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
                 pitch = unSp (physicalPagePitch cfg)
                 pageBodies = [(pg, max 0 (fromInteger (unSp (Map.findWithDefault 0 pg bodyMap) `div` pitch))) | pg <- pageNums]
                 (leftSpread', spreadCost) = accountSpreadMismatch optCfg finished maxP leftSpread0 pageBodies
-                pageCountAdded = length pageNums
+                -- a blank page after the last page of the interval is none of its pages
+                pageCountAdded = length (if finished then filter (<= maxP) pageNums else pageNums)
                 stClean = st1 {psPageShortfall = Map.empty, psDeferredOrigins = origins'', psColumnEmpties = [], psColumnBodyHeight = []}
                 node' =
                   DPNode
@@ -2851,7 +2857,9 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
                       dpIsGreedy = dpIsGreedy node && d == 0,
                       dpOutRev = reverse newPages <> dpOutRev node
                     }
-            pure (finished, unmets, node')
+                -- the rules drawn, that waiting to be drawn too
+                drawn = concatMap poRules newPages <> psRules st1 <> [PlacedRule (pendingId j) False 0 | Just j <- [psJoin st1]]
+            pure (finished, (unmets, drawn, [f | RFFlow f <- rem1]), node')
           accountPage (origMap, accCost) c =
             let (m1, c1) = foldl' (accountSlot (poNumber c)) (origMap, accCost) (poSlots c)
                 m2 = foldl' dropUnplaced m1 (poUnmet c)
@@ -2867,13 +2875,18 @@ solveFreeInterval cfg optCfg hasMore initSt ivFlows =
             Nothing -> (m, acc)
           dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
           dropUnplaced m _ = m
-      (fin0, unmet0, node0) <- runWith 0
-      let restCandidates =
+      (fin0, (unmet0, rules0, _), node0) <- runWith 0
+      let -- a block begun on the page before and ended on this one is placed before the d of this one is chosen;
+          -- the layout places it within d, so it has to fit there
+          holdsPlaced d = psColumn st0 == 0 && isNothing (psJoin st0) && psUsed st0 <= bodyMaxSp cfg st0 {psPageShortfall = Map.singleton p d}
+          restCandidates =
             [ (finD, nodeD)
             | d <- shortfallsToTry shortfall node fin0 node0,
-              Right (finD, unmetD, nodeD) <- [runWith d],
+              holdsPlaced d,
+              Right (finD, (unmetD, rulesD, leftD), nodeD) <- [runWith d],
               dpPages nodeD > dpPages node,
-              all (`elem` unmet0) unmetD
+              all (`elem` unmet0) unmetD,
+              not (losesRule rules0 rulesD leftD)
             ]
           allCandidates = (fin0, node0) : restCandidates
       pure ([n | (True, n) <- allCandidates], [n | (False, n) <- allCandidates])
@@ -2892,7 +2905,8 @@ stepOnePageFree cfg hasMore targetP = go
       | otherwise = Right (Right (close cfg (drainAll cfg st)))
     go st (item : rest) =
       let flowRest = [f | RFFlow f <- rest]
-          finishFlow st' = if psPage st' > targetP then Right (Left (st', rest)) else go st' rest
+          -- the flow that ends the interval closes its last page
+          finishFlow st' = if psPage st' > targetP && not (hasMore && null rest) then Right (Left (st', rest)) else go st' rest
        in case item of
             RFLines kp isStart ls -> do
               res <- placeLinesStep (Just targetP) cfg kp isStart st ls
@@ -2914,7 +2928,11 @@ stepOnePageFree cfg hasMore targetP = go
               (FContinued kp ls, Nothing) -> stepLinesFlow False kp ls
               _ -> do
                 st' <- placeNext cfg st f flowRest
-                finishFlow st'
+                -- sent on whole, it is placed again from the start of its page, within the d of that page
+                let start = until ((> targetP) . psPage) (nextColumn cfg) (flushPendingRule cfg st)
+                if psPage st' > targetP && not (hasMore && null rest) && placeNext cfg start f flowRest == Right st'
+                  then Right (Left (start, item : rest))
+                  else finishFlow st'
               where
                 stepLinesFlow isStart kp ls =
                   let cfg' = cfg {physicalCapacity = psCapacity st}

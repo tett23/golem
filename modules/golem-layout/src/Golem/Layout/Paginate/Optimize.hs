@@ -4,6 +4,7 @@ delimited by forced page breaks (root ADR 0655).
 module Golem.Layout.Paginate.Optimize
   ( DPNode (..),
     splitIntervals,
+    lastFilledPage,
     dpRank,
     pruneLayer,
     pickWinner,
@@ -12,6 +13,7 @@ module Golem.Layout.Paginate.Optimize
     spreadIndex,
     figureDistance,
     accountSpreadMismatch,
+    losesRule,
   )
 where
 
@@ -19,7 +21,8 @@ import Data.List (minimumBy, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Ord (Down (..), comparing)
 import Golem.Doc.IR (BreakKind (..))
-import Golem.Layout.Paginate.Types (ColumnSetAt (..), FlowAt (..), PageOptConfig (..))
+import Golem.Layout.Paginate.Decide (startsRecto)
+import Golem.Layout.Paginate.Types (ColumnSetAt (..), FlowAt (..), PageOptConfig (..), PageOutAt (..), PlacedRule (..))
 
 -- | A state in the dynamic programming search for one interval.
 data DPNode key st out = DPNode
@@ -31,6 +34,7 @@ data DPNode key st out = DPNode
     dpDRev :: ![Int],
     -- | (page, d) pairs in reverse order
     dpShortfallsRev :: ![(Int, Int)],
+    -- | in the state that went on by d = 0 alone from the start of the interval
     dpIsGreedy :: !Bool,
     dpOutRev :: ![out]
   }
@@ -39,10 +43,14 @@ data DPNode key st out = DPNode
 dpRank :: DPNode key st out -> (Int, Int, [Int])
 dpRank n = (dpPages n, dpCost n, reverse (dpDRev n))
 
-{- | Split a flow list into intervals at forced page breaks (BreakPage,
-BreakRecto, BreakVerso, or BreakColumn in 1-column mode). Each pair
-holds the interval's flows (including the terminating FBreak) and whether
-more intervals follow.
+{- | Split a flow list into intervals at the flows that always close the
+page: the breaks, the starts of sections and the starts of paragraphs of a
+style with page-break, of BreakPage, BreakRecto, BreakVerso, or
+BreakColumn in 1-column mode. Each pair holds the interval's flows
+(including the flow that closes its last page) and whether more intervals
+follow. A heading at a recto closes the page before it is placed: the
+interval before it ends with a break of the same kind, and the heading,
+which that break leaves nothing to close, starts the next one.
 -}
 splitIntervals :: ColumnSetAt pos -> [FlowAt pos] -> [([FlowAt pos], Bool)]
 splitIntervals baseSet = go (csColumns baseSet) (csColumns baseSet) []
@@ -52,20 +60,33 @@ splitIntervals baseSet = go (csColumns baseSet) (csColumns baseSet) []
       FSwitchColumns set -> go (csColumns set) outer (f : acc) rest
       FSetColumns _ set -> go (csColumns set) (csColumns set) (f : acc) rest
       FRestoreColumns -> go outer outer (f : acc) rest
-      FBreak k
-        | k /= BreakColumn || cur == 1 ->
-            let hasMore = not (null rest)
-             in (reverse (f : acc), hasMore) : if hasMore then go cur outer [] rest else []
+      FBreak k | closes k -> end
+      FSection _ k | closes k -> end
+      _ | startsRecto f && not (null acc) -> (reverse (FBreak BreakRecto : acc), True) : go cur outer [f] rest
       _ -> go cur outer (f : acc) rest
+      where
+        closes k = k /= BreakColumn || cur == 1
+        hasMore = not (null rest)
+        end = (reverse (f : acc), hasMore) : if hasMore then go cur outer [] rest else []
+
+{- | The last of the pages that is not a blank one before a page of a given
+parity, 0 when there is none: the last page of an interval that ends with
+them, whose empty lines cost nothing (root ADR 0655).
+-}
+lastFilledPage :: [PageOutAt pos] -> Int
+lastFilledPage pages = maximum (0 : [poNumber p | p <- pages, not (poBlank p)])
 
 {- | Merge nodes with equal DP keys, keeping the best by 'dpRank', then
-cap to @maxStates@ while always preserving the all-greedy (@d = 0@) path.
+cap to @maxStates@ while always preserving the all-greedy (@d = 0@) path,
+or the better node of the same state that stands for it (I1).
 -}
 pruneLayer :: (Ord key) => Int -> [DPNode key st out] -> [DPNode key st out]
 pruneLayer maxStates nodes =
   let pick (_, newRank, newNode) (oldIdx, oldRank, oldNode)
-        | newRank < oldRank = (oldIdx, newRank, newNode)
-        | otherwise = (oldIdx, oldRank, oldNode)
+        | newRank < oldRank = (oldIdx, newRank, newNode {dpIsGreedy = greedy})
+        | otherwise = (oldIdx, oldRank, oldNode {dpIsGreedy = greedy})
+        where
+          greedy = dpIsGreedy newNode || dpIsGreedy oldNode
       mergedMap = Map.fromListWith pick [(dpKey n, (idx, dpRank n, n)) | (idx, n) <- zip [0 :: Int ..] nodes]
       sorted = [n | (_, _, n) <- sortOn (\(idx, r, _) -> (r, Down idx)) (Map.elems mergedMap)]
    in if length sorted <= maxStates
@@ -81,6 +102,20 @@ pruneLayer maxStates nodes =
 -- | Pick the winning node from finished states.
 pickWinner :: [DPNode key st out] -> DPNode key st out
 pickWinner = minimumBy (comparing dpRank)
+
+{- | Whether a ruled block loses a rule by closing the page early (G07046,
+golem-driver ADR 0027, root ADR 0655 I8): a rule drawn at d = 0 is not
+drawn, and its block is not among the flows left. The notice is made from
+the pages after the search, so the search compares the rules itself.
+-}
+losesRule :: [PlacedRule] -> [PlacedRule] -> [FlowAt pos] -> Bool
+losesRule atFull drawn left = any (\r -> key r `notElem` map key drawn && prId r `notElem` concatMap ruled left) atFull
+  where
+    key r = (prId r, prBefore r)
+    ruled = \case
+      FRuled {frId = i} -> [i]
+      FBookPart _ _ _ _ body -> concatMap ruled body
+      _ -> []
 
 -- | Run breadth-first DP per page until all states finish the interval.
 solveInterval ::

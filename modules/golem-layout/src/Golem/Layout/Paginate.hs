@@ -67,7 +67,7 @@ import Data.IntSet qualified as IntSet
 import Data.List (groupBy)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Ratio ((%))
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -1543,11 +1543,13 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                   Left (s', r') -> (False, s', r')
                   Right s' -> (True, s', [])
                 newPages = reverse (take (length (sDone st1) - prevCount) (sDone st1))
-                unmets = concatMap poUnmet newPages <> [u | finished, u <- reverse (sUnmet st1)]
+                -- the controls waiting on the page closed are met on it or not at all: one parted there from the
+                -- flow after it is recorded only with the next page, and is a diagnostic of this one
+                unmets = concatMap poUnmet newPages <> sUnmet (if finished then st1 else checkNoBreak st1)
                 (origins', figCost) = foldl' accountPage (sDeferredOrigins st1, 0) newPages
                 origins'' = if finished then foldl' dropUnplaced origins' (sUnmet st1) else origins'
                 empties = sColumnEmpties st1
-                maxP = maximum (0 : map poNumber newPages)
+                maxP = lastFilledPage newPages
                 emptyCost =
                   if finished
                     then sum [e * e | (pg, e) <- empties, pg /= maxP]
@@ -1556,7 +1558,8 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                 bodyMap = Map.fromListWith (+) (sColumnBodyLines st1)
                 pageBodies = [(pg, Map.findWithDefault 0 pg bodyMap) | pg <- pageNums]
                 (leftSpread', spreadCost) = accountSpreadMismatch optCfg finished maxP leftSpread0 pageBodies
-                pageCountAdded = length pageNums
+                -- a blank page after the last page of the interval is none of its pages
+                pageCountAdded = length (if finished then filter (<= maxP) pageNums else pageNums)
                 stClean = st1 {sPageShortfall = Map.empty, sDeferredOrigins = origins'', sColumnEmpties = [], sColumnBodyLines = []}
                 node' =
                   DPNode
@@ -1569,7 +1572,9 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
                       dpIsGreedy = dpIsGreedy node && d == 0,
                       dpOutRev = reverse newPages <> dpOutRev node
                     }
-             in (finished, unmets, node')
+                -- the rules drawn, that waiting to be drawn too
+                drawn = concatMap poRules newPages <> sRules st1 <> [PlacedRule i False 0 | Just (i, _, _, _) <- [sJoin st1]]
+             in (finished, (unmets, drawn, [f | RFlow f <- rem1]), node')
           accountPage (origMap, accCost) c =
             let (m1, c1) = foldl' (accountSlot (poNumber c)) (origMap, accCost) (poSlots c)
                 m2 = foldl' dropUnplaced m1 (poUnmet c)
@@ -1585,14 +1590,19 @@ solveGridInterval env optCfg hasMore initSt ivFlows =
             Nothing -> (m, acc)
           dropUnplaced m (UnplacedBlock fid) = Map.delete fid m
           dropUnplaced m _ = m
-          (fin0, unmet0, node0) = runWith 0
+          -- a block begun on the page before and ended on this one is placed before the d of this one is chosen;
+          -- the layout places it within d, so it has to fit there
+          holdsPlaced d = sColumn st0 == 0 && isNothing (sJoin st0) && sUsed st0 <= bodyMax env st0 {sPageShortfall = Map.singleton p d}
+          (fin0, (unmet0, rules0, _), node0) = runWith 0
           candidates =
             (fin0, node0)
               : [ (finD, nodeD)
                 | d <- shortfallsToTry shortfall node fin0 node0,
-                  let (finD, unmetD, nodeD) = runWith d,
+                  holdsPlaced d,
+                  let (finD, (unmetD, rulesD, leftD), nodeD) = runWith d,
                   dpPages nodeD > dpPages node,
-                  all (`elem` unmet0) unmetD
+                  all (`elem` unmet0) unmetD,
+                  not (losesRule rules0 rulesD leftD)
                 ]
           fins = [n | (True, n) <- candidates]
           conts = [n | (False, n) <- candidates]
@@ -1639,27 +1649,22 @@ stepOnePageGrid env hasMore targetP = go
                  in Left (stChecked, RCode ident c isFirst' ls' : rest)
               Right st' -> finishFlow st'
             RFlow f -> case f of
-              FParagraph kp ls ->
-                let stB = applyBreaks env' st
-                 in if sPage stB > targetP
-                      then Left (stB, item : rest)
-                      else
-                        let stPre = placeBlank env' (needBefore env' stB (f : flowRest)) f flowRest
-                         in if sPage stPre > targetP
-                              then Left (stPre, item : rest)
-                              else case ls of
-                                [] -> finishFlow stPre
-                                (l0 : _) ->
-                                  let stKeep = keep env' stPre (\s -> needIn env' s (Need (firstPart kp True (length ls)) 0) (nextNeed env' flowRest))
-                                   in if sPage stKeep > targetP
-                                        then Left (stKeep, item : rest)
-                                        else case placeLinesFrom (Just targetP) env' (lbId l0) kp stKeep True ls of
-                                          Left (st', kp', isStart', ls') ->
-                                            let stChecked = if isStart' then st' else checkNoBreak st'
-                                             in Left (stChecked, RLines (lbId l0) kp' isStart' ls' : rest)
-                                          Right st' -> finishFlow st'
+              -- as 'step' places it; one kept with what follows it is placed whole ('placeFlow')
+              FParagraph kp ls@(l0 : _)
+                | Nothing <- keptNeed env' flowRest ->
+                    let stB = applyBreaks env' st
+                     in if sPage stB > targetP
+                          then Left (stB, item : rest)
+                          else
+                            let stPre = placeBlank env' (needBefore env' stB (f : flowRest)) f flowRest
+                             in if sPage stPre > targetP
+                                  then Left (stPre, item : rest)
+                                  else go stPre (RLines (lbId l0) kp True ls : rest)
               _ ->
                 let st' = step env' st f flowRest
+                    -- sent on whole, it is placed again from the start of its page, within the d of that page
+                    start = until ((> targetP) . sPage) (nextColumn env') (flushJoin env' st)
+                    again = step env {envCapacity = sCapacity start} start f flowRest
                  in if sPage st' > targetP
-                      then Left (st', rest)
+                      then Left (if again == st' then (start, item : rest) else (st', rest))
                       else go st' rest

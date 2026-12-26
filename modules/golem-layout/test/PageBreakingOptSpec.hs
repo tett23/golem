@@ -10,13 +10,14 @@ import Data.Set qualified as Set
 import Golem.Doc.IR (BreakKind (..))
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Decide qualified as Decide
-import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer, shortfallsToTry)
+import Golem.Layout.Paginate.Optimize (DPNode (..), pruneLayer, shortfallsToTry, splitIntervals)
 import Golem.Layout.Paginate.Physical
 import Golem.Layout.Paginate.Physical qualified as Physical
 import Golem.Layout.Paginate.State qualified as State
+import Golem.Layout.RuleArea (RuleGrid (..), RuleSide (..))
 import Golem.Length (Sp (..))
 import Golem.Project.Style.Types (KeepParts (..), PageBreakingMode (..))
-import Golem.Syntax (FileId (..), mkSpan)
+import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
 import PaginateFixtures (breakingBefore, noAvoid)
 import PaginateInvariants (breaches)
 import Test.Tasty
@@ -33,6 +34,27 @@ para base n = FParagraph defaultKeep (linesN base n)
 
 optGrid :: PageOptConfig -> Int -> Int -> [Flow] -> [PageOut]
 optGrid cfg cols = paginateHardPrefixesOpt cfg True breakingBefore Map.empty noAvoid Set.empty maxBound 1 (ColumnSet cols 0 0 0)
+
+-- | 'optGrid' of one column, each 'keepSpan' the keep-with-next of a separator (root ADR 0398 I7).
+optGridHeld :: PageOptConfig -> Int -> [Flow] -> [PageOut]
+optGridHeld cfg = paginateHardPrefixesOpt cfg True breakingBefore Map.empty noAvoid (Set.fromList (map keepSpan [0 .. 9])) maxBound 1 (ColumnSet 1 0 0 0)
+
+keepSpan :: Int -> SrcSpan
+keepSpan i = mkSpan (FileId 1) i (i + 1)
+
+heldSpan :: SrcSpan
+heldSpan = keepSpan 0
+
+-- | The one line of a separator.
+separator :: Int -> FlowAt pos
+separator i = FParagraph (Keep 1 1 False) [line i]
+
+{- | A separator with @gap@ grid lines before and after it, held with the
+flow after it, and the need-lines before it (holdSeparatorNeeds of
+golem-typeset).
+-}
+separated :: Int -> Int -> [Flow]
+separated gap i = [FNeedLines (mkSpan (FileId 2) 0 1) (gap + 2), FSpace gap, separator i, FKeepNext heldSpan 1, FSpace gap]
 
 defaultPageOptConfig :: PageOptConfig
 defaultPageOptConfig = PageOptConfig PageBreakOptimal 2 10 False 4
@@ -126,6 +148,52 @@ freeIntervalCost figWeight (Sp pitch) figOrigins pages =
             let d = max 0 (poNumber c - orig)
           ]
    in emptyCost + figCost
+
+-- | The pages of the first chapter: those with a block of an id under 500.
+firstChapter :: [PageOutAt pos] -> [(Int, [(pos, Slotted)])]
+firstChapter pages = [(poNumber p, poSlots p) | p <- pages, any ((< 500) . slotId . snd) (poSlots p)]
+
+slotId :: Slotted -> Int
+slotId = \case
+  SLine i -> i
+  SFigure i -> i
+  SWrapped i -> i
+  SHeading i _ -> i
+  SCode i _ _ -> i
+  SPageFigure i -> i
+
+-- | The starts of a chapter and of a paragraph of a style with page-break, the breaks, and the headings at a recto, that close the page of one column.
+closings :: (Num pos) => [(String, FlowAt pos)]
+closings =
+  ("heading at a recto", FHeading 1 True 1 (linesN 600 1))
+    : [ (name <> " " <> show k, f k)
+      | (name, f) <- [("section", FSection (OfSection 2)), ("paragraph", FSection (OfParagraph (keepSpan 1))), ("break", FBreak)],
+        k <- [BreakPage, BreakRecto, BreakVerso, BreakColumn]
+      ]
+
+-- | Chapters whose last page is short on 16 lines a page.
+shortChapters :: (Num pos) => [(String, [FlowAt pos])]
+shortChapters =
+  [ ("118 lines", [FSection (OfSection 1) BreakRecto, para 0 118]),
+    ("39 lines", [para 0 39]),
+    ("a heading after 25 lines", [para 0 25, FHeading 1 False 3 (linesN 100 1), para 200 14])
+  ]
+
+-- | 'shortChapters' in free placement, a line 16 sp.
+freeChapters :: [(String, [FlowAt Sp])]
+freeChapters = [(what, map free fs) | (what, fs) <- shortChapters]
+  where
+    free = \case
+      FHeading l r _ ls -> FHeading l r 48 ls
+      f -> f
+
+-- | Chapters that end with a figure or the rest of a note sent on to the next page.
+waitingChapters :: [(String, [Flow])]
+waitingChapters =
+  [ ("a figure", [para 0 30, FFigure 300 8 [] []]),
+    ("two figures", [para 0 30, FFigure 300 9 [] [], FFigure 301 9 [] []]),
+    ("a note", [para 0 29, FParagraph defaultKeep [LineBox 40 [NoteBody (NoteId (keepSpan 3) 1) 12] [] [] 0]])
+  ]
 
 pageBreakingOptTests :: TestTree
 pageBreakingOptTests =
@@ -286,6 +354,78 @@ pageBreakingOptTests =
           (op1 : _, gp1 : _) ->
             assertBool "I4 (free): page 1 shortfall <= 2" (length (poSlots gp1) - length (poSlots op1) <= 2)
           _ -> assertFailure "expected non-empty pages",
+      testCase "root ADR 0655 I1/I8, 0656 I1: a separator held with the paragraph after it takes no more pages, and is not parted from it" $ do
+        -- [P1 S P1 P1 P2] and [P1 P1 S P1 P2] of experiments/pagination-proof/SeparatorBoundary.hs, in pages of three lines
+        let books =
+              [ [para 0 1] <> separated 1 1 <> [para 2 1, para 3 1, para 4 2],
+                [para 0 1, para 1 1] <> separated 1 2 <> [para 3 1, para 4 2]
+              ]
+        forM_ books $ \flows -> do
+          pageCount (optGridHeld greedyPageOptConfig 3 flows) @?= 3
+          forM_ [defaultPageOptConfig, spreadOptConfig] $ \cfg -> do
+            let pages = optGridHeld cfg 3 flows
+            pageCount pages @?= 3
+            concatMap poUnmet pages @?= [],
+      testCase "root ADR 0655 I1: a paragraph is not kept with the figure after it" $ do
+        let flows = separated 1 0 <> [para 1 4, FFigure 9 2 [] []]
+        pageCount (optGridHeld defaultPageOptConfig 4 flows) @?= pageCount (optGridHeld greedyPageOptConfig 4 flows),
+      testCase "root ADR 0655 I8: a page is not closed early when that parts a separator from the paragraph after it" $ do
+        -- the hold is found broken only when the paragraph is placed, on the page after the one closed early
+        let flows = separated 1 0 <> [para 1 1, FFigure 9 2 [] []]
+            free = [separator 0, FKeepNext (keepSpan 1) 1, separator 1, FKeepNext heldSpan 1, para 2 1, FFigure 9 32 [] []]
+        forM_ [defaultPageOptConfig, spreadOptConfig] $ \cfg -> do
+          concatMap poUnmet (optGridHeld cfg 3 flows) @?= []
+          concatMap poUnmet (optFree cfg (freeCfg 1 64) free) @?= [],
+      testCase "root ADR 0655 I8: a page is not closed early when that leaves out the rules of a block" $ do
+        -- [R S] of experiments/pagination-proof/SeparatorBoundary.hs: the block takes a whole page of three lines
+        -- and two after another, the first sent on from the page before, as in [P1 T P1 R R]
+        let ruled joined i = FRuled i (Just (RuleSide 5 10 1 True Nothing)) (Just (RuleSide 10 5 1 True Nothing)) joined (RuleGrid 15 10) 0 (RuledLines defaultKeep [line i])
+            rulesOf pages = [(poNumber p, prId r, prBefore r) | p <- pages, r <- poRules p]
+        forM_ [defaultPageOptConfig, spreadOptConfig] $ \cfg ->
+          forM_ [[ruled False 9], [para 0 1, FBreak BreakPage, ruled False 9], [para 0 3, ruled False 9], [para 0 3, para 3 2, ruled False 9, ruled True 10]] $ \before -> do
+            let flows = before <> [separator 20]
+            rulesOf (optGridHeld cfg 3 flows) @?= rulesOf (optGridHeld greedyPageOptConfig 3 flows),
+      testCase "root ADR 0655 I1/I8, 0656 I1: every small input of paragraphs, separators, headings and figures takes no more pages than greedy, and parts no more separators" $ do
+        let blocks :: (Num pos) => pos -> Int -> [[FlowAt pos]]
+            blocks pitch i =
+              [[para (10 * i) n] | n <- [1, 2, 4]]
+                <> [[FSpace (gap * pitch), separator (10 * i), FKeepNext (keepSpan i) 1, FSpace (gap * pitch)] | gap <- [0, 1]]
+                <> [[FHeading (10 * i) False (2 * pitch) (linesN (10 * i) 1)], [FFigure (10 * i) (2 * pitch) [] []]]
+            books pitch = [concat fs | n <- [1 .. 3], fs <- mapM (blocks pitch) [1 .. n]]
+            parted ps = length [() | p <- ps, UnmetKeepNext _ <- poUnmet p]
+            worse opt greedy flows = pageCount (opt flows) > pageCount (greedy flows) || parted (opt flows) > parted (greedy flows)
+        forM_ [defaultPageOptConfig, spreadOptConfig] $ \cfg -> do
+          take 1 [(c, flows) | c <- [3, 4], flows <- books 1, worse (optGridHeld cfg c) (optGridHeld greedyPageOptConfig c) flows] @?= []
+          take 1 [(c, flows) | c <- [48, 64], flows <- books 16, worse (optFree cfg (freeCfg 1 c)) (greedyFree (freeCfg 1 c)) flows] @?= [],
+      -- root ADR 0655: the start of a chapter closes the page, so the chapter before it ends an interval, and the lines
+      -- its last page leaves empty cost nothing: the pages of the chapter are those it has as a book of its own
+      testCase "root ADR 0655 I7, 0656 I3: a chapter before a flow that closes the page has the pages it has alone, on the grid" $
+        forM_ [(cfg, c, k) | cfg <- [defaultPageOptConfig, spreadOptConfig], c <- shortChapters, k <- closings] $ \(cfg, (what, chapter), (kind, close)) ->
+          assertEqual (what <> ", " <> kind) (firstChapter (optGrid cfg 1 16 chapter)) (firstChapter (optGrid cfg 1 16 (chapter <> [close, para 500 40]))),
+      testCase "root ADR 0655 I7, 0656 I3: a chapter before a flow that closes the page has the pages it has alone, in free placement" $
+        forM_ [(cfg, c, k) | cfg <- [defaultPageOptConfig, spreadOptConfig], c <- freeChapters, k <- closings] $ \(cfg, (what, chapter), (kind, close)) ->
+          assertEqual (what <> ", " <> kind) (firstChapter (optFree cfg (freeCfg 1 256) chapter)) (firstChapter (optFree cfg (freeCfg 1 256) (chapter <> [close, para 500 40]))),
+      testCase "root ADR 0655 I1, I7: a figure and a note that wait at the start of a chapter are placed before it, as greedy places them" $
+        forM_ [(cfg, c, k) | cfg <- [defaultPageOptConfig, spreadOptConfig], c <- waitingChapters, k <- [BreakPage, BreakRecto, BreakVerso]] $ \(cfg, (what, chapter), k) -> do
+          let flows = chapter <> [FSection (OfSection 2) k, para 500 40]
+              pages = optGrid cfg 1 16 flows
+              starts ps = [n | (n, slots) <- [(poNumber p, map (slotId . snd) (poSlots p)) | p <- ps], 500 `elem` slots]
+          assertEqual (what <> ", " <> show k) (firstChapter (optGrid cfg 1 16 chapter)) (firstChapter pages)
+          assertEqual (what <> ", " <> show k <> ": the start") (starts (greedyGrid 1 16 flows)) (starts pages)
+          assertEqual (what <> ", " <> show k <> ": the notes") (concatMap poFootnotes (optGrid cfg 1 16 chapter)) (concatMap poFootnotes pages)
+          assertBool (what <> ", " <> show k <> ": I1") (pageCount pages <= pageCount (greedyGrid 1 16 flows)),
+      testCase "root ADR 0655: only a flow that closes the page ends an interval" $ do
+        let sizes cols flows = [(length fs, more) | (fs, more) <- splitIntervals (ColumnSet cols 0 0 0) (flows :: [Flow])]
+            two = ColumnSet 2 0 0 0
+        forM_ (drop 1 closings) $ \(kind, close) -> assertEqual kind [(2, True), (1, False)] (sizes 1 [para 0 1, close, para 500 1])
+        -- a heading at a recto starts the next interval, after a break of the same kind
+        sizes 1 [para 0 1, FHeading 1 True 1 (linesN 100 1), para 500 1] @?= [(2, True), (2, False)]
+        sizes 1 [FHeading 1 True 1 (linesN 100 1), para 500 1] @?= [(2, False)]
+        sizes 1 [para 0 1, FHeading 1 False 1 (linesN 100 1), para 500 1] @?= [(3, False)]
+        sizes 2 [para 0 1, FSection (OfSection 2) BreakColumn, para 500 1] @?= [(3, False)]
+        sizes 2 [para 0 1, FSection (OfSection 2) BreakPage, para 500 1] @?= [(2, True), (1, False)]
+        sizes 1 [para 0 1, FSwitchColumns two, FSection (OfSection 2) BreakColumn, para 500 1] @?= [(4, False)]
+        sizes 1 [para 0 1, FSection (OfSection 2) BreakPage] @?= [(2, False)],
       testCase "root ADR 0655 I4: single-page shortfall never exceeds page-shortfall" $ do
         let flows = [para 1 16, FHeading 1 False 3 (linesN 100 1), para 200 10]
             gPages = greedyGrid 1 10 flows
@@ -424,6 +564,13 @@ pageBreakingOptTests =
             poMarks po @?= [spA, spB, spC, spC]
             poUnmet po @?= [TallHeading 4 6 0, UnmetNoBreak spA]
           other -> assertFailure ("expected single PageOut: " <> show other),
+      -- root ADR 0655: the state that went on by d = 0 alone is always left, also when an equal state of a lower cost
+      -- stands for it, so that the interval has no more pages than the greedy one
+      testCase "root ADR 0655 I1: the state equal to the greedy one is left past the cap" $ do
+        let mkNode k cost greedy = DPNode k () 1 cost [if greedy then 0 else 1] [] greedy [] :: DPNode Int () ()
+            nodes = [mkNode 0 90 True, mkNode 0 80 False, mkNode 1 10 False, mkNode 2 20 False, mkNode 3 30 False]
+        [(dpKey n, dpCost n) | n <- pruneLayer 2 nodes] @?= [(1, 10), (0, 80)]
+        [(dpKey n, dpCost n) | n <- pruneLayer 2 (reverse nodes)] @?= [(1, 10), (0, 80)],
       testCase "root ADR 0655: no shortfall is tried on a page where d = 0 ends the interval" $ do
         let node :: Int -> DPNode () () ()
             node pages = DPNode () () pages 0 [] [] True []

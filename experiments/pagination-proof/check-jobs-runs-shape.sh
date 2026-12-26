@@ -1,7 +1,9 @@
 #!/bin/sh
 # Root ADR 0352: the lines of causalFreeFlow's runJob and paragraphs, of
 # beginPhysicalWrapAfter and stepPhysicalPrefix that JobsRuns copies are
-# each once in the sources, and besideControlFlow is the one it reads.
+# each once in the sources, and besideControlFlow is the one it reads. A
+# switch of the columns (ColumnSwitch, root ADR 0717) gives no flows there,
+# as any unit that is not a control.
 set -eu
 root=$(CDPATH='' cd -- "$(dirname "$0")/../.." && pwd)
 flow=$root/modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs
@@ -41,6 +43,7 @@ expected=$(cat <<'EOF'
 besideControlFlow u = case uKind u of
   UGap n -> Just [FSpace n]
   UBreak kind -> Just [FBreak kind]
+  UPageControl (ColumnSwitch _) -> Nothing
   UPageControl control ->
     Just
       [ case control of

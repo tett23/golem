@@ -12,7 +12,7 @@ import Golem.Layout.Paginate.Physical
 import Golem.Length (Sp (..))
 
 settings :: Int -> PhysicalSettings
-settings capacity = PhysicalSettings 10 10 (Sp (fromIntegral (capacity * 10))) (Sp (fromIntegral (capacity * 10 + 20))) 4 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty
+settings capacity = PhysicalSettings 10 10 (Sp (fromIntegral (capacity * 10))) (Sp (fromIntegral (capacity * 10 + 20))) 4 (ColumnSet 1 0 0 0) Map.empty Map.empty Map.empty Map.empty Map.empty Nothing Set.empty noAvoid Map.empty (PageBreaking 1 1)
 
 -- | No frame of wrap around in any column, as the removed noAvoid of
 -- golem-layout was (root ADR 0495).

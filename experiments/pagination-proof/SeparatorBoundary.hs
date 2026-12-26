@@ -80,12 +80,15 @@ linesOf = \case
 combos :: [((Int, Int), (Int, Int))]
 combos = [((0, 0), (1, 2)), ((1, 1), (2, 0))]
 
+-- | The page breaking is "greedy", as Whole.lean is the model of that
+-- method only: root ADR 0655 made "optimal" the default and left the pages
+-- of "greedy" as they were (I5).
 style :: Int -> ((Int, Int), (Int, Int)) -> BS.ByteString
 style capacity ((db, da), (sb, sa)) =
   replaceIn "lines = 30" (T.pack ("lines = " <> show capacity)) horizontalStyle
     <> TE.encodeUtf8
       ( T.pack
-          ( "\n[separators.default]\nkind = \"text\"\ntext = \"*\"\nspace-before = " <> show db <> "\nspace-after = " <> show da
+          ( "\n[composition]\npage-breaking = \"greedy\"\n\n[separators.default]\nkind = \"text\"\ntext = \"*\"\nspace-before = " <> show db <> "\nspace-after = " <> show da
               <> "\n[separators.scene]\nkind = \"text\"\ntext = \"**\"\nspace-before = " <> show sb <> "\nspace-after = " <> show sa
               <> "\n[separators.gap]\nkind = \"blank\"\nlines = 1\n"
           )

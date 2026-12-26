@@ -830,6 +830,12 @@ PR #1133 は、後続ブロックの最初の部分をそのブロック自身�
 格子モードの `Paginate.hs` も `FMaster` で段の行数を変えるが（`masterLines`）、`Whole.lean` は `FMaster` を写さない。
 照合の入力のフローと原稿は、`FMaster` も `@master` も含まない。
 
+行アキ（`FBlank`）は、次の段の先頭に送った図版があれば、その図版の後まで保つ（`keepBlank`）。
+図版が段に収まらずに待つときは、前の行アキを図版に使わず、待たない次のブロックに残す（[golem-layout ADR 0026](../../docs/golem-layout/adr/0026-need-lines-and-blank-lines-pass-over-waiting-figures.md)）。
+次のブロックが行アキとともに収まる段まで進む処理は、`Paginate/Physical.hs` の `fit` と `blankFits` の再帰を `blankOn` に写した。
+この再帰は、進むたびに待つ図版が減るか行アキを保つのをやめるので止まる（`nextColumn_blankMeasure`）。
+フローの終わりに残った行アキは、待つ図版を置く次の段で捨てる（`drainAll`）。
+
 見出しは一つのスロット（`SHeading`）に置き、`I5_paginate_text` では見出しの最初の行の id を一つだけ数える。
 脚注は、行ごとの脚注の分割（`splitNotes`）、次の段への繰り越し（`carryInto` と `splitCarried`）、区切りの長さを含めて写した。
 罫線つきのブロックは、前のブロックと罫線の領域を共有する配置（`psJoin`）、共有をやめて次の段へ送る配置（`placeRuledKeeping` と `flushPendingRule`）を含めて写した。
@@ -2116,6 +2122,14 @@ sh experiments/pagination-proof/check-alloy-diff.sh 97
 `PayloadRounds.hs` は、実フォントの六つの変更で観測した行数と offset を渡し、cache の再利用と新規生成を通した列を照合する。
 前の payload が新たな整形結果と一致する条件や、実装の IO とモデルとの一般的な対応は証明していない。
 根拠と残件は [payload cache の帰納の依存関係](../../docs/research/0352-payload-rounds-dependencies.md) にまとめた。
+
+`BesideDisk.lean` は、図版の横の段落をディスクの控えから読む経路（`reusedBesideDisk`、[root ADR 0662](../../docs/adr/0662-galley-output.md)）を足す。
+控えから読む組は、「控えを読む」という状態で動かした `composePayloads` の出力と等しい。
+そのため、前の round、控え、新しい整形の三つから選ぶ round も `PayloadRounds.lean` の round になり、キーの型、重複のなさ、読み戻しの定理をそのまま使える。
+前提は三つある。控えのキーは段落を指す。控えを探すのを止める単位は段落でない。自由な配置では、図版の横の段落を控えに保存しない。
+二つ目と三つ目の前提は、`check-side-payload-shape.sh` が本体の行と照合する。
+控えの値が新しい整形の結果と一致することは証明していない。
+根拠と残件は [ディスクの控えから読む段落の依存関係](../../docs/research/0352-beside-disk-dependencies.md) にまとめた。
 
 `DerivedJobs.lean` は、現在の単位の添字を順に走査し、選ばれた図版だけから job を作る。
 この生成から所有者の順序と図版の条件を導き、前の payload cache の帰納へ渡す。
