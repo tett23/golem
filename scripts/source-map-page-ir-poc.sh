@@ -22,6 +22,8 @@ else
     stack_method=gdb
 fi
 echo "CPU stack collection: $stack_method" >> "$lab/environment.txt"
+printf '\npackage golem-cli\n  ghc-options: -rtsopts\n' >> cabal.project.local
+echo 'CLI measurement link flag: -rtsopts' >> "$lab/environment.txt"
 echo 'Building the baseline'
 git restore --source="$BASE" -- modules
 cabal build -j2 exe:golem > "$lab/build-base.log" 2>&1
