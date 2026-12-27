@@ -126,7 +126,7 @@ import Golem.Driver.FontEmbedding (fontEmbeddingPlans)
 import Golem.Driver.Galley (GalleyRequest (..), galleyBook, galleyDir, galleyOverlay, galleyStyle, parseSnapshot, redlineLabel, snapshotTickets)
 import Golem.Driver.Html
 import Golem.Driver.KeptPdf (BuildNow (..), GolemBuild (..), KeptPdfs (..), KeptSource (..), keepPdf, keptFacts, keptMessage, readShownKept)
-import Golem.Driver.LayoutMap (layoutMapBuilder)
+import Golem.Driver.LayoutMap (layoutMapBuilder, writePageLayoutMap)
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
 import Golem.Driver.Svg (activeDiagnostic)
 import Golem.Driver.Version (golemVersion)
@@ -2534,6 +2534,9 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
           case confirmed of
             Left refused -> pure ([], notices <> fontNotice <> glyphs <> refused, Nothing)
             Right () -> do
+              let printingFolds = [d | printed, d <- foldWarnings opts e diagFid view]
+              when (printed && optSourceMap opts) $
+                void (Exception.evaluate (length glyphs + length printingFolds))
               printedFiles <-
                 if printed
                   then observeSpan (optTimings opts) PhasePdfWrite [TTargetPdf] $ do
@@ -2550,8 +2553,9 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                       if optSourceMap opts
                         then do
                           let path = dir </> "layout-map.json"
-                          builder <- layoutMapBuilderOf "final" [] opts e bytes view
-                          withBinaryFile path WriteMode (\handle -> B.hPutBuilder handle builder)
+                          (inputs, texts) <- layoutMapInputs [] opts e (vwFonts view)
+                          withBinaryFile path WriteMode $ \handle ->
+                            writePageLayoutMap dir handle "final" bytes inputs texts (vwFrames view)
                           pure [path]
                         else pure []
                     -- what --force-print passed, before the PDF too, so that no PDF is without it (root ADR 0798)
@@ -2575,7 +2579,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                   writePrepared prepared screenOut
                   pure [screenOut]
                 _ -> pure []
-              pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice <> [d | printed, d <- foldWarnings opts e diagFid view], Nothing)
+              pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice <> printingFolds, Nothing)
       where
         -- G08100: the characters drawn as glyph 0, from the characters of the view (docs/adr 0081);
         -- an error in every profile when the PDF is a PDF/X-4 (golem-pdf ADR 0019)
@@ -2601,6 +2605,11 @@ layoutMapOf mode more opts e pdf view =
 
 layoutMapBuilderOf :: Text -> [(Text, BS.ByteString)] -> BuildOptions -> Evaluated -> BS.ByteString -> View -> IO B.Builder
 layoutMapBuilderOf mode more opts e pdf view = do
+  (inputs, texts) <- layoutMapInputs more opts e (vwFonts view)
+  pure (layoutMapBuilder mode pdf inputs texts (vwFrames view))
+
+layoutMapInputs :: [(Text, BS.ByteString)] -> BuildOptions -> Evaluated -> [FontView] -> IO ([(Text, BS.ByteString)], Map FileId (Text, Text))
+layoutMapInputs more opts e fontViews = do
   root <- canonicalizePath (optRoot opts)
   let project = evProject e
       orNothing :: IO a -> IO (Maybe a)
@@ -2614,12 +2623,12 @@ layoutMapBuilderOf mode more opts e pdf view = do
         named ("font:" <> slashed (fontName path)) <$> orNothing (BS.readFile path)
   manuscripts <- traverse (\sf -> named ("manuscript:" <> slashed (sfPath sf)) <$> orNothing (filesRead (optFiles opts) (sfPath sf))) (Map.elems (projectSources project))
   settings <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["manifest.toml", "style.toml"]
-  fonts <- traverse fontInput (vwFonts view)
+  fonts <- traverse fontInput fontViews
   lock <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["plugins.lock" | not (Map.null (PM.manifestPlugins (projectManifest project)))]
   extensions <- traverse (\(name, path) -> named ("extension:" <> name) <$> orNothing (filesRead (optFiles opts) path)) [(name, path) | (name, d) <- Map.toList (PM.manifestPlugins (projectManifest project)), PM.PluginPath path <- [PM.pdSource d]]
   let inputs = catMaybes (manuscripts <> settings <> lock <> extensions <> fonts) <> more <> [("typesetter:golem", TE.encodeUtf8 golemVersion)]
       texts = Map.map (\sf -> (slashed (sfPath sf), sfText sf)) (projectSources project)
-  pure (layoutMapBuilder mode pdf inputs texts (vwFrames view))
+  pure (inputs, texts)
 
 {- | golem build --galley (root ADR 0662): the book set again in the format
 of [galley] over the bundled galley/style.toml, apart from the final
