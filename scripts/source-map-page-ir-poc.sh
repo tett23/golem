@@ -41,6 +41,12 @@ cabal build -j2 exe:golem > "$lab/build-base.log" 2>&1
 exe=$(cabal list-bin exe:golem)
 cp "$exe" "$RUNNER_TEMP/golem-base"
 check_heap_measurement "$RUNNER_TEMP/golem-base"
+echo 'Building the page-local IR'
+git restore --source=HEAD -- modules
+enable_heap_measurement
+cabal build -j2 exe:golem > "$lab/build-poc.log" 2>&1
+cp "$exe" "$RUNNER_TEMP/golem-poc"
+check_heap_measurement "$RUNNER_TEMP/golem-poc"
 run_book() (
     mode=$1 book=$2 run=$3
     case "$book" in
@@ -58,11 +64,11 @@ run_book() (
         instructions)
             cachegrind_count "$log.cachegrind" "$log.cachegrind.log" "$log.out" "$binary" "$@" +RTS -N1 -s -RTS > "$log.Ir" 2> "$log.err" ;;
         heap)
-            "$binary" "$@" +RTS -N1 -hT -i0.05 "-po$log" -RTS > "$log.out" 2> "$log.err"
+            "$binary" "$@" +RTS -N1 -hT -i0.5 "-po$log" -RTS > "$log.out" 2> "$log.err"
             test -s "$log.hp" ;;
         stacks)
             if [ "$stack_method" = perf ]; then
-                sudo "$POC_PERF" record -q -o "$RUNNER_TEMP/$mode.perf.data" -e cpu-clock:u -F 49 --call-graph dwarf,4096 -m 512 -- \
+                sudo "$POC_PERF" record -q -o "$RUNNER_TEMP/$mode.perf.data" -e cpu-clock:u -F 29 --call-graph dwarf,4096 -m 512 -- \
                     sudo -u "$(id -un)" env "XDG_CACHE_HOME=$XDG_CACHE_HOME" "TZ=$TZ" "LC_ALL=$LC_ALL" "$binary" "$@" +RTS -N1 -s -RTS > "$log.out" 2> "$log.err"
                 sudo "$POC_PERF" script -i "$RUNNER_TEMP/$mode.perf.data" > "$log.stacks"
                 sudo "$POC_PERF" report -i "$RUNNER_TEMP/$mode.perf.data" --stdio --no-children > "$log.stack-report"
@@ -102,12 +108,6 @@ for book in manual chemistry; do run_book base "$book" detail; done
 run_book base manual stacks
 run_book base manual heap
 run_book base manual instructions
-echo 'Building the page-local IR'
-git restore --source=HEAD -- modules
-enable_heap_measurement
-cabal build -j2 exe:golem > "$lab/build-poc.log" 2>&1
-cp "$exe" "$RUNNER_TEMP/golem-poc"
-check_heap_measurement "$RUNNER_TEMP/golem-poc"
 run_book poc manual stacks
 run_book poc manual heap
 run_book poc manual instructions
