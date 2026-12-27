@@ -8,6 +8,7 @@ times 65536.
 -}
 module Golem.Driver.LayoutMap
   ( layoutMapJsonWith,
+    layoutMapBuilder,
   )
 where
 
@@ -42,15 +43,19 @@ such runs.
 -}
 layoutMapJsonWith :: Text -> ByteString -> [(Text, ByteString)] -> Map FileId (Text, Text) -> [PageFrame] -> ByteString
 layoutMapJsonWith mode pdf inputs manuscripts frames =
-  BL.toStrict . B.toLazyByteString $
-    object
-      [ ("inputs", array [object [("name", text name), ("sha256", hex (sha256 content))] | (name, content) <- sortOn (TE.encodeUtf8 . fst) inputs]),
-        ("mode", text mode),
-        ("pages", array (map page numbered)),
-        ("pdfSha256", hex (sha256 pdf)),
-        ("runs", array [run r | (_, rs) <- numbered, r <- rs]),
-        ("version", B.intDec 1)
-      ]
+  BL.toStrict (B.toLazyByteString (layoutMapBuilder mode pdf inputs manuscripts frames))
+
+-- | The same encoding, emitted in bounded chunks by the print writer.
+layoutMapBuilder :: Text -> ByteString -> [(Text, ByteString)] -> Map FileId (Text, Text) -> [PageFrame] -> B.Builder
+layoutMapBuilder mode pdf inputs manuscripts frames =
+  object
+    [ ("inputs", array [object [("name", text name), ("sha256", hex (sha256 content))] | (name, content) <- sortOn (TE.encodeUtf8 . fst) inputs]),
+      ("mode", text mode),
+      ("pages", array (map page numbered)),
+      ("pdfSha256", hex (sha256 pdf)),
+      ("runs", array [run r | (_, rs) <- numbered, r <- rs]),
+      ("version", B.intDec 1)
+    ]
   where
     -- the runs, each with its page
     flat = [(n, r) | (n, f) <- zip [1 :: Int ..] frames, r <- pfRuns f]

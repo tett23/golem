@@ -1,0 +1,60 @@
+name: Measure source map page serialization
+on:
+  push:
+    branches: [poc/source-map-page-serialization]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  profile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BASE: 4a65cadcac7b0a4ea8a3b498d38f86030d78683a
+      TZ: UTC
+      LC_ALL: C.UTF-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: setup
+        uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426
+        with:
+          ghc-version: '9.10.3'
+          cabal-version: '3.18.2.0'
+          cabal-update: false
+      - id: hackage
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.cabal/packages/hackage.haskell.org
+          key: hackage-index-no-gz-cabal-3.18.2.0-${{ hashFiles('cabal.project.freeze') }}
+      - if: steps.hackage.outputs.cache-hit != 'true'
+        run: cabal update
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ steps.setup.outputs.cabal-store }}
+          key: cabal-store-${{ runner.os }}-${{ runner.arch }}-ghc-9.10.3-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: dist-newstyle
+          key: dist-${{ runner.os }}-${{ runner.arch }}-ghc-9.10.3-${{ hashFiles('cabal.project', 'cabal.project.freeze') }}-${{ hashFiles('scripts/fetch-wasmtime.sh', 'scripts/fetch-sofel.sh', 'scripts/fetch-emet.sh') }}-pr-1883-
+      - name: Native dependencies and sample fonts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51991998237 --name native-deps-ubuntu-24.04 --dir "$RUNNER_TEMP/native"
+          sh scripts/ci/native-deps.sh unpack "$RUNNER_TEMP/native"
+          scripts/fetch-wasmtime.sh
+          scripts/fetch-sofel.sh
+          scripts/fetch-emet.sh
+          sh scripts/manual/fetch-fonts.sh
+          GOLEM_MANUAL_COMMIT="$BASE" sh scripts/manual/build-info.sh manual
+          sh samples/chemistry/prepare-fonts.sh
+      - name: Build and profile both versions on one runner
+        run: sh scripts/source-map-poc.sh
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: source-map-page-profiles
+          path: ${{ runner.temp }}/source-map-page-profiles

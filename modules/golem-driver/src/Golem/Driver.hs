@@ -126,7 +126,7 @@ import Golem.Driver.FontEmbedding (fontEmbeddingPlans)
 import Golem.Driver.Galley (GalleyRequest (..), galleyBook, galleyDir, galleyOverlay, galleyStyle, parseSnapshot, redlineLabel, snapshotTickets)
 import Golem.Driver.Html
 import Golem.Driver.KeptPdf (BuildNow (..), GolemBuild (..), KeptPdfs (..), KeptSource (..), keepPdf, keptFacts, keptMessage, readShownKept)
-import Golem.Driver.LayoutMap (layoutMapJsonWith)
+import Golem.Driver.LayoutMap (layoutMapBuilder)
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
 import Golem.Driver.Svg (activeDiagnostic)
 import Golem.Driver.Version (golemVersion)
@@ -188,6 +188,7 @@ import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMis
 import System.FilePath (addTrailingPathSeparator, isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
 import System.FilePath qualified as FilePath
 import System.FilePath.Windows qualified as Windows
+import System.IO (IOMode (WriteMode), withBinaryFile)
 import System.IO.Error (isAlreadyInUseError, isPermissionError)
 import System.IO.Temp (withTempDirectory)
 import Text.Printf (printf)
@@ -2546,9 +2547,13 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                         mapStage = if optSourceMap opts then observeStage obs PhasePdfSourceMap [TTargetPdf] else id
                     serialize [TTargetPdf] bytes
                     sourceMap <- mapStage $ do
-                      made <- sourceMapArtifact opts e bytes view
-                      forM_ made $ \(file, json) -> BS.writeFile (dir </> file) json
-                      pure made
+                      if optSourceMap opts
+                        then do
+                          let path = dir </> "layout-map.json"
+                          builder <- layoutMapBuilderOf "final" [] opts e bytes view
+                          withBinaryFile path WriteMode (\handle -> B.hPutBuilder handle builder)
+                          pure [path]
+                        else pure []
                     -- what --force-print passed, before the PDF too, so that no PDF is without it (root ADR 0798)
                     let forced = not (Set.null (optForcePrint opts))
                         recordOut = dir </> "forced-print.json"
@@ -2559,7 +2564,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                       else do
                         BL.writeFile platesOut (printPlatesJson bytes plates)
                         BS.writeFile out bytes
-                    pure ([out, pagesOut] <> [platesOut | not (null plates)] <> [dir </> file | (file, _) <- sourceMap] <> [recordOut | forced])
+                    pure ([out, pagesOut] <> [platesOut | not (null plates)] <> sourceMap <> [recordOut | forced])
                   else pure []
               -- the PDF for the screen alone, without pages.json (root ADR 0431)
               screenFiles <- case screenOutput of
@@ -2591,7 +2596,11 @@ sourceMapArtifact opts e pdf view
 
 -- | The bytes of layout-map.json of a mode, with more inputs (root ADR 0662, root ADR 0663).
 layoutMapOf :: Text -> [(Text, BS.ByteString)] -> BuildOptions -> Evaluated -> BS.ByteString -> View -> IO BS.ByteString
-layoutMapOf mode more opts e pdf view = do
+layoutMapOf mode more opts e pdf view =
+  BL.toStrict . B.toLazyByteString <$> layoutMapBuilderOf mode more opts e pdf view
+
+layoutMapBuilderOf :: Text -> [(Text, BS.ByteString)] -> BuildOptions -> Evaluated -> BS.ByteString -> View -> IO B.Builder
+layoutMapBuilderOf mode more opts e pdf view = do
   root <- canonicalizePath (optRoot opts)
   let project = evProject e
       orNothing :: IO a -> IO (Maybe a)
@@ -2610,7 +2619,7 @@ layoutMapOf mode more opts e pdf view = do
   extensions <- traverse (\(name, path) -> named ("extension:" <> name) <$> orNothing (filesRead (optFiles opts) path)) [(name, path) | (name, d) <- Map.toList (PM.manifestPlugins (projectManifest project)), PM.PluginPath path <- [PM.pdSource d]]
   let inputs = catMaybes (manuscripts <> settings <> lock <> extensions <> fonts) <> more <> [("typesetter:golem", TE.encodeUtf8 golemVersion)]
       texts = Map.map (\sf -> (slashed (sfPath sf), sfText sf)) (projectSources project)
-  pure (layoutMapJsonWith mode pdf inputs texts (vwFrames view))
+  pure (layoutMapBuilder mode pdf inputs texts (vwFrames view))
 
 {- | golem build --galley (root ADR 0662): the book set again in the format
 of [galley] over the bundled galley/style.toml, apart from the final
