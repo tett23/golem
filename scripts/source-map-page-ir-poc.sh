@@ -22,13 +22,25 @@ else
     stack_method=gdb
 fi
 echo "CPU stack collection: $stack_method" >> "$lab/environment.txt"
-printf '\npackage golem-cli\n  ghc-options: -rtsopts\n' >> cabal.project.local
-echo 'CLI measurement link flag: -rtsopts' >> "$lab/environment.txt"
+echo 'CLI measurement startup: RtsOptsAll' >> "$lab/environment.txt"
+enable_heap_measurement() {
+    startup=modules/golem-cli/cbits/startup.c
+    grep -Fx '    config.rts_opts_enabled = RtsOptsSafeOnly;' "$startup"
+    sed 's/config.rts_opts_enabled = RtsOptsSafeOnly;/config.rts_opts_enabled = RtsOptsAll;/' "$startup" > "$RUNNER_TEMP/startup.c"
+    cp "$RUNNER_TEMP/startup.c" "$startup"
+}
+check_heap_measurement() {
+    "$1" --version +RTS -N1 -hT "-po$lab/heap-probe" -RTS
+    test -s "$lab/heap-probe.hp"
+    rm "$lab/heap-probe.hp"
+}
 echo 'Building the baseline'
 git restore --source="$BASE" -- modules
+enable_heap_measurement
 cabal build -j2 exe:golem > "$lab/build-base.log" 2>&1
 exe=$(cabal list-bin exe:golem)
 cp "$exe" "$RUNNER_TEMP/golem-base"
+check_heap_measurement "$RUNNER_TEMP/golem-base"
 run_book() (
     mode=$1 book=$2 run=$3
     case "$book" in
@@ -92,8 +104,10 @@ run_book base manual heap
 run_book base manual instructions
 echo 'Building the page-local IR'
 git restore --source=HEAD -- modules
+enable_heap_measurement
 cabal build -j2 exe:golem > "$lab/build-poc.log" 2>&1
 cp "$exe" "$RUNNER_TEMP/golem-poc"
+check_heap_measurement "$RUNNER_TEMP/golem-poc"
 run_book poc manual stacks
 run_book poc manual heap
 run_book poc manual instructions
