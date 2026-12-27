@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 3
+          fetch-depth: 16
           persist-credentials: false
       - id: setup
         uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426
@@ -55,10 +55,15 @@ jobs:
       - name: Install instruction and CPU stack profilers
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends valgrind linux-tools-generic gdb
-          perf_bin=$(find /usr/lib/linux-tools -type f -name perf | head -1)
-          test -x "$perf_bin"
-          echo "POC_PERF=$perf_bin" >> "$GITHUB_ENV"
+          sudo env NEEDRESTART_MODE=l apt-get install -y --no-install-recommends valgrind linux-tools-generic gdb
+          perf_bin=$(find -L /usr/lib/linux-tools -type f -name perf -print -quit)
+          if [ -z "$perf_bin" ]; then
+            perf_bin=$(find /usr/lib -type f -path '/usr/lib/linux-tools-*/perf' -print -quit)
+          fi
+          if [ -n "$perf_bin" ]; then
+            "$perf_bin" version
+            echo "POC_PERF=$perf_bin" >> "$GITHUB_ENV"
+          fi
       - name: Build and profile both versions on one runner
         run: sh scripts/source-map-page-ir-poc.sh
       - if: always()

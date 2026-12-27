@@ -14,8 +14,9 @@ export XDG_CACHE_HOME="$RUNNER_TEMP/source-map-cache"
 } > "$lab/environment.txt"
 . "$root/scripts/bench/typesetting/cachegrind.sh"
 valgrind --version >> "$lab/environment.txt"
-"$POC_PERF" version >> "$lab/environment.txt"
-if sudo "$POC_PERF" record -o "$RUNNER_TEMP/perf-probe.data" -e cpu-clock:u -- /bin/sh -c 'i=0; while [ "$i" -lt 100000 ]; do i=$((i+1)); done' > "$lab/perf-probe.log" 2>&1; then
+gdb --version | head -1 >> "$lab/environment.txt"
+if [ -n "${POC_PERF:-}" ]; then "$POC_PERF" version >> "$lab/environment.txt"; fi
+if [ -n "${POC_PERF:-}" ] && sudo "$POC_PERF" record -o "$RUNNER_TEMP/perf-probe.data" -e cpu-clock:u -- /bin/sh -c 'i=0; while [ "$i" -lt 100000 ]; do i=$((i+1)); done' > "$lab/perf-probe.log" 2>&1; then
     stack_method=perf
 else
     stack_method=gdb
