@@ -42,6 +42,9 @@ run_book() (
     case "$run" in
         instructions)
             cachegrind_count "$log.cachegrind" "$log.cachegrind.log" "$log.out" "$binary" "$@" +RTS -N1 -s -RTS > "$log.Ir" 2> "$log.err" ;;
+        heap)
+            "$binary" "$@" +RTS -N1 -hT -i0.05 "-po$log" -RTS > "$log.out" 2> "$log.err"
+            test -s "$log.hp" ;;
         stacks)
             if [ "$stack_method" = perf ]; then
                 sudo "$POC_PERF" record -q -o "$RUNNER_TEMP/$mode.perf.data" -e cpu-clock:u -F 49 --call-graph dwarf,4096 -m 512 -- \
@@ -82,12 +85,14 @@ run_book() (
 )
 for book in manual chemistry; do run_book base "$book" detail; done
 run_book base manual stacks
+run_book base manual heap
 run_book base manual instructions
 echo 'Building the page-local IR'
 git restore --source=HEAD -- modules
 cabal build -j2 exe:golem > "$lab/build-poc.log" 2>&1
 cp "$exe" "$RUNNER_TEMP/golem-poc"
 run_book poc manual stacks
+run_book poc manual heap
 run_book poc manual instructions
 for book in manual chemistry; do
     run_book poc "$book" detail
