@@ -1249,6 +1249,8 @@ for f in LICENSE THIRD_PARTY_NOTICES.md rust/COPYRIGHT-library.html rust/license
 done
 echo wasmtime >"$L/root/third_party/wasmtime/LICENSE"
 for l in en-us en-gb fr de-1996 es it pt nl; do echo hyph >"$L/root/modules/golem-layout/data/hyphenation/LICENSE-hyph-$l.txt"; done
+mkdir -p "$L/root/modules/golem-driver/data/icc"
+echo profile >"$L/root/modules/golem-driver/data/icc/LICENSE-JapanColor2011Coated.txt"
 echo peg >"$L/root/dist-newstyle/src/peg-hs-0123/packages/peg-runtime/LICENSE"
 echo base >"$L/ghcdoc/base-4.20.2.0/LICENSE"
 echo ghc >"$L/ghcdoc/ghc-9.10.3/LICENSE"
@@ -1366,6 +1368,12 @@ for f in emet/LICENSE emet/Unicode-LICENSE.txt emet/rust/COPYRIGHT-library.html 
 done
 if every_directory_listed; then ok; else ng "root ADR 0781 I2: the README of licenses lists every directory"; fi
 if grep -q '^  emet/ ' "$L/out/README" && grep -q '^  mimoid/ ' "$L/out/README"; then ok; else ng "root ADR 0781 I2: the README of licenses has emet/ and mimoid/"; fi
+if grep -qx profile "$L/out/japan-color-2011-coated/LICENSE-JapanColor2011Coated.txt" 2>/dev/null && grep -q '^  japan-color-2011-coated/ ' "$L/out/README"; then ok; else ng "root ADR 0829 A4: licenses writes the license document of the ICC profile, and its README has it"; fi
+mv "$L/root/modules/golem-driver/data/icc" "$L/icc-away"
+run licenses
+if [ "$CODE" -ne 0 ] && grep -q LICENSE-JapanColor2011Coated.txt "$WORK/err"; then ok; else ng "root ADR 0829 A4: licenses fails without the license document of the ICC profile, and names it (exit code $CODE)"; fi
+mv "$L/icc-away" "$L/root/modules/golem-driver/data/icc"
+run licenses
 emet_doc_missing licenses licenses
 for d in golem-cli-0.1.0 golem-driver-0.1.0 happy-2.2 testonly-1.0 setuponly-1.0; do
   if [ -e "$L/out/haskell/$d" ]; then ng "licenses: $d is skipped"; else ok; fi
@@ -1561,7 +1569,7 @@ for f in emet/LICENSE emet/Unicode-LICENSE.txt emet/rust/COPYRIGHT-library.html 
 done
 if every_directory_listed; then ok; else ng "root ADR 0781 I2: the README of licenses --wasm lists every directory"; fi
 if grep -q '^  emet/ ' "$L/out/README" && grep -q '^  mimoid/ ' "$L/out/README"; then ok; else ng "root ADR 0781 I2: the README of licenses --wasm has emet/ and mimoid/"; fi
-for d in golem-wasm-0.1.0 golem-driver-0.1.0 happy-2.2 rts-1.0.2 wasmtime musl compiler-rt; do
+for d in golem-wasm-0.1.0 golem-driver-0.1.0 happy-2.2 rts-1.0.2 wasmtime musl compiler-rt japan-color-2011-coated; do
   if [ -e "$L/out/haskell/$d" ] || [ -e "$L/out/$d" ]; then ng "licenses --wasm: no $d"; else ok; fi
 done
 if [ -e "$L/out/wasi-sdk/README.md" ] || [ -e "$L/out/wasi-sdk/VERSION" ]; then ng "licenses --wasm: only the licenses of licenses/wasi-sdk/"; else ok; fi
@@ -2123,6 +2131,8 @@ case $1 in
     if [ -f fonts/OFL.txt ]; then exec "$FAKE_APPROVAL_GOLEM" "$@"; fi
     shift
     json=
+    # without --target, the four targets, as golem build
+    case " $* " in *" --target "*) ;; *) for t in html epub text pdf; do mkdir -p "build/$t" && echo out >"build/$t/out"; done ;; esac
     while [ $# -gt 0 ]; do
       case $1 in
         --target) mkdir -p "build/$2" && echo out >"build/$2/out"; shift 2 ;;
@@ -2132,6 +2142,9 @@ case $1 in
     done
     # as golem build --format json: the list of diagnostics, on stderr
     if [ -n "${FAKE_BUILD_ERR-}" ]; then printf "%s\n" "$FAKE_BUILD_ERR" >&2; elif [ -n "$json" ]; then echo "[]" >&2; fi ;;
+  preflight)
+    printf "%s: %s\n" "$(basename "$PWD")" "$*" >>"${FAKE_PREFLIGHTS:-/dev/null}"
+    printf "%s\n" "${FAKE_PREFLIGHT_ERR-[]}" >&2 ;;
   specimen)
     if [ "${2-}" = --capabilities ]; then
       if [ -n "${FAKE_SPECIMEN_CAPABILITIES-}" ]; then printf "%s\n" "$FAKE_SPECIMEN_CAPABILITIES"; else printf "%s\n" "{\"version\":1,\"available\":true}"; fi
@@ -2166,6 +2179,16 @@ if [ "$(uname -s)" = Darwin ]; then
   run env FAKE_SPECIMEN_CAPABILITIES='{"version":1,"available":false}' sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" 1.2.3
   expect "smoke: root ADR 0688 rejects an unavailable specimen sandbox on macOS" 1
 fi
+# with fonts, the projects for print pass the preflight with Japanese marks
+# (root ADR 0829); the fake golem fetches nothing
+: >"$WORK/preflights"
+run env FAKE_PREFLIGHTS="$WORK/preflights" sh "$HERE/smoke.sh" "$SM/$SMOKE_NAME.tar.gz" 1.2.3
+expect "root ADR 0829 A1, A2: smoke: the projects with fonts build for print and pass the preflight" 0
+if [ "$(cat "$WORK/preflights")" = "book: preflight --format json --marks japanese
+book-en-fonts: preflight --format json --marks japanese" ]; then ok; else ng "root ADR 0829 A2: smoke: the preflight of both projects with Japanese marks"; fi
+run env FAKE_PREFLIGHT_ERR='[{"code":"G09014","severity":"error"}]' sh "$HERE/smoke.sh" "$SM/$SMOKE_NAME.tar.gz" 1.2.3
+expect "root ADR 0829 A2: smoke: a preflight that writes a diagnostic" 1
+if grep -q G09014 "$WORK/err"; then ok; else ng "root ADR 0829 A2: smoke: the diagnostic of the preflight is shown"; fi
 run env FAKE_APPROVAL=old sh "$HERE/smoke.sh" --offline "$SM/$SMOKE_NAME.tar.gz" 1.2.3
 expect "root ADR 0593 I1: smoke fails for a golem without --font-approval" 1
 run smoke 1.2.4
