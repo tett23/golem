@@ -1165,7 +1165,10 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
          in irNote "page" (irPage pd products) $ forceGlyphProducts products `pseq` rnf (page {pdContent = []}) `pseq` (page, products)
       rolesOf pd = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | u <- pdUses pd, not (drawnAsMarks (guOutlineStatus u))]
       colourImagesOf pd = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | u <- pdUses pd, ColouredGlyph ImageColour _ _ <- [guOutlineStatus u]]
-      glyphViews pd =
+      glyphViews pd
+        | irNoViews = filter ((== 0) . V.gvGlyph) (glyphViewsAll pd)
+        | otherwise = glyphViewsAll pd
+      glyphViewsAll pd =
         [glyphView (lrSpan rec) u | (rec, us) <- pdLines pd, lrGutter rec /= V.RuleAcrossFromPartner, u <- us]
           <> [glyphView (guSpan u) u | u <- pdFigureUses pd, guGlyph u == 0 || guSizeSource u == SourceFigure]
       -- each glyph whose ground is not one colour at the span of its use, in the order drawn (G08140 to G08142)

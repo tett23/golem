@@ -213,7 +213,7 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
                     Right _ -> if null errors then Right (built, pages) else Left (errors <> bCaptionWarnings built)
       labels = labelSpans (piBook inp)
       labelSpan l = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) l labels
-  result <- fixpointFrom initial (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+  result <- fixpointFrom (irSettled inp geom fonts) initial (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
   case (irAssumed, result) of
     (Just path, Right (built, _)) -> BL.writeFile path (B.runPut (irPutAssumed (feAssumed (bFlowEnv built))))
     _ -> pure ()
@@ -612,10 +612,10 @@ shortened off the frames of wrap around of the master pages the round
 before ended with, and the rounds go on until they settle too.
 -}
 fixpointWith :: Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointWith = fixpointFrom emptyAssumed
+fixpointWith = fixpointFrom (\_ _ -> False) emptyAssumed
 
-fixpointFrom :: Assumed -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointFrom initial sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing initial
+fixpointFrom :: (b -> Assumed -> Bool) -> Assumed -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
+fixpointFrom settled initial sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing initial
   where
     -- each round is given the value of the round just before it, and of no other (docs/adr ADR 0251)
     go i prev assumed = do
@@ -625,7 +625,7 @@ fixpointFrom initial sections labelSpan termOf cutsOf mastersOf layoutWith = go 
         Right (built, pages) ->
           -- the labels of the pages: a first page of a section that moves moves them too (docs/adr/0260)
           let actual = Assumed (labelPages sections pages) (markPages sections pages) (cutsOf built pages) (mastersOf built pages)
-           in if actual == assumed
+           in if actual == assumed || settled built actual
                 then pure (Right (built, pages))
                 else
                   if i >= maxIterations
@@ -3063,3 +3063,15 @@ irUnsnoc :: Seq.Seq a -> Maybe (Seq.Seq a, a)
 irUnsnoc s = case Seq.viewr s of
   Seq.EmptyR -> Nothing
   a Seq.:> x -> Just (a, x)
+
+-- | Whether a round with the pages laid out would compose the same units: no unit reads a label that moved.
+irSettled :: PdfInput -> PageGeometry -> LoadedFonts -> Built -> Assumed -> Bool
+irSettled inp geom fonts built actual =
+  irSkip
+    && asCuts actual == asCuts assumed
+    && asMasters actual == asMasters assumed
+    && all (\l -> Map.lookup l (asLabels actual) == Map.lookup l (asLabels assumed)) (concatMap (irUnitRefs . snd) units)
+    && (asMarks actual == asMarks assumed || (not (any (refersToPage . snd) units) && fst (flowUnits (flowEnv inp geom fonts actual)) == units))
+  where
+    assumed = feAssumed (bFlowEnv built)
+    units = bUnits built

@@ -1,7 +1,7 @@
 {-# OPTIONS_GHC -w #-}
 
 -- | Counters of the intermediate values, for a measurement on this branch only: written to $GOLEM_IR_COUNTS.
-module Golem.Typeset.IrCounts (irEnabled, irLog, irNote, irTally, irAssumed) where
+module Golem.Typeset.IrCounts (irEnabled, irLog, irNote, irTally, irAssumed, irNoViews, irSkip) where
 
 import Control.Concurrent.MVar (MVar, newMVar, withMVar)
 import Data.Char (isAlphaNum, isUpper)
@@ -56,3 +56,9 @@ irTally = Map.toList . go Map.empty . show
 {-# NOINLINE irAssumed #-}
 irAssumed :: Maybe FilePath
 irAssumed = unsafePerformIO (lookupEnv "GOLEM_IR_ASSUMED")
+
+irNoViews, irSkip :: Bool
+irNoViews = unsafePerformIO (maybe False (const True) <$> lookupEnv "GOLEM_IR_NOVIEWS")
+irSkip = unsafePerformIO (maybe False (const True) <$> lookupEnv "GOLEM_IR_SKIP")
+{-# NOINLINE irNoViews #-}
+{-# NOINLINE irSkip #-}

@@ -642,6 +642,10 @@ outlineSpans = go
 {- | Keep each ToUnicode bfchar destination below Poppler's 128-byte limit.
 Count UTF-16 code units so that a supplementary character stays whole.
 -}
+irTj :: Bool
+irTj = unsafePerformIO (maybe False (const True) <$> lookupEnv "GOLEM_IR_TJ")
+{-# NOINLINE irTj #-}
+
 irMerge :: Bool
 irMerge = unsafePerformIO (maybe False (const True) <$> lookupEnv "GOLEM_IR_MERGE")
 {-# NOINLINE irMerge #-}
@@ -666,9 +670,22 @@ markWithCarrier fontNames imageNames forms shadingNames carrier = mark
     nl = B.char7 '\n'
     fontName' f = "/F" <> B.intDec (Map.findWithDefault 0 f fontNames)
     -- glyph codes are CIDs, at most 0xFFFF (docs/adr ADR 0254)
+    glyphsOf size gs
+      | irTj = tjs (toInteger (numerator (toRational (unSp size)))) gs
+      | otherwise = glyphs gs
+    -- the glyphs of one baseline in one TJ; the advances are taken as 1000, so only the cost is measured
+    tjs _ [] = mempty
+    tjs s ((g, x, y) : rest) =
+      let across = case rest of (_, _, y') : _ | y' == y -> True; _ -> False
+          on (_, x', y') = if across then y' == y else x' == x
+          (same, more) = span on rest
+          steps = zipWith (\(_, x1, y1) (g', x2, y2) -> (g', 1000 - (if across then unSp (x2 - x1) else unSp (y1 - y2)) * 1000 `div` max 1 s)) ((g, x, y) : same) same
+          one (g', 0) = hex4 (fromIntegral g')
+          one (g', d) = "> " <> B.integerDec d <> " <" <> hex4 (fromIntegral g')
+       in "1 0 0 1 " <> num x <> sp <> num y <> " Tm [<" <> hex4 (fromIntegral g) <> mconcat (map one steps) <> ">] TJ" <> nl <> tjs s more
     glyphs gs = mconcat ["1 0 0 1 " <> num x <> sp <> num y <> " Tm <" <> hex4 (fromIntegral g) <> "> Tj" <> nl | (g, x, y) <- gs]
     mark = \case
-      GlyphRun f size gs -> "BT " <> fontName' f <> sp <> num size <> " Tf" <> nl <> glyphs gs <> "ET" <> nl
+      GlyphRun f size gs -> "BT " <> fontName' f <> sp <> num size <> " Tf" <> nl <> glyphsOf size gs <> "ET" <> nl
       -- inside q and Q, so that the scaling does not outlive the run (golem-pdf ADR 0015)
       ScaledGlyphRun f size scale gs ->
         "q BT " <> fontName' f <> sp <> num size <> " Tf " <> ratio (toInteger scale % 10) <> " Tz" <> nl <> glyphs gs <> "ET Q" <> nl
