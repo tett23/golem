@@ -4,6 +4,7 @@ module Golem.Typeset.Flow.Frames
     continuationPages,
     layoutPaths,
     aroundCuts,
+    hasAroundFrames,
     assumedMasters,
     avoidAcross,
     avoidLines,

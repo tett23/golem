@@ -2200,7 +2200,7 @@ if grep -q 'warning: something' "$WORK/err"; then ok; else ng "smoke: the line o
 
 SB=$WORK/sample-books
 TAB=$(printf '\t')
-fake "$SB/bin" golem '[ "$*" = "build --target pdf" ] || { echo "fake golem: $*" >&2; exit 3; }
+fake "$SB/bin" golem '[ "$*" = "build --target pdf --profile prod" ] || { echo "fake golem: $*" >&2; exit 3; }
 b=$(cat behaviour)
 mkdir -p build/pdf build/cache
 printf "intermediate\n" >build/cache/state.bin

@@ -196,11 +196,42 @@ waitingChapters =
     ("a note", [para 0 29, FParagraph defaultKeep [LineBox 40 [NoteBody (NoteId (keepSpan 3) 1) 12] [] [] 0]])
   ]
 
+gridRoundTests :: TestTree
+gridRoundTests =
+  testGroup
+    "root ADR 0822"
+    [ testCase "I1 I2: empty, first and identical rounds match original pagination" $ do
+        let (empty, _) = run Nothing spreadOptConfig Map.empty []
+            (full, previous) = run Nothing spreadOptConfig Map.empty first
+            (identical, _) = run (Just previous) spreadOptConfig Map.empty first
+        empty @?= original spreadOptConfig Map.empty []
+        full @?= original spreadOptConfig Map.empty first
+        identical @?= full,
+      testCase "I1 I3: early and late changes, including a final interval gaining a successor" $ do
+        let (_, previous) = run Nothing spreadOptConfig Map.empty first
+            (_, previousFinal) = run Nothing spreadOptConfig Map.empty prefix
+        forM_ [prefix <> [para 92 48], para 1 34 : drop 1 first] $ \current ->
+          fst (run (Just previous) spreadOptConfig Map.empty current) @?= original spreadOptConfig Map.empty current
+        fst (run (Just previousFinal) spreadOptConfig Map.empty first) @?= original spreadOptConfig Map.empty first,
+      testCase "I1 I3: changes in optimization and hard prefixes invalidate checkpoints" $ do
+        let (_, previous) = run Nothing spreadOptConfig Map.empty first
+            hard = Map.singleton 92 (3, mkSpan (FileId 0) 0 1)
+        fst (run (Just previous) greedyPageOptConfig Map.empty first) @?= original greedyPageOptConfig Map.empty first
+        fst (run (Just previous) spreadOptConfig hard first) @?= original spreadOptConfig hard first
+    ]
+  where
+    prefix = [para 1 35, FBreak BreakPage, para 36 56, FBreak BreakRecto]
+    first = prefix <> [para 92 47]
+    base = ColumnSet 1 0 0 0
+    run previous cfg hard = paginateGridRound previous cfg True breakingBefore hard Set.empty 24 1 base 24
+    original cfg hard = paginateHardPrefixesOpt cfg True breakingBefore hard noAvoid Set.empty 24 1 base 24
+
 pageBreakingOptTests :: TestTree
 pageBreakingOptTests =
   testGroup
     "root ADR 0655"
-    [ testCase "root ADR 0655 I5: empty book, greedy mode, and page-shortfall = 0 match baseline" $ do
+    [ gridRoundTests,
+      testCase "root ADR 0655 I5: empty book, greedy mode, and page-shortfall = 0 match baseline" $ do
         optGrid defaultPageOptConfig 1 10 [] @?= greedyGrid 1 10 []
         let flows = [para 1 8, FHeading 1 False 2 (linesN 100 1), para 200 8]
         optGrid greedyPageOptConfig 1 10 flows @?= greedyGrid 1 10 flows

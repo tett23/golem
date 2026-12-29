@@ -162,11 +162,9 @@ prepareInput name tmp = case name of
   "sample" -> do
     fixtureWith "sample"
     copyFile "../../scripts/determinism/pdf-style.toml" (tmp </> "style.toml")
-  "kanikosen" -> copyTree (fix "kanikosen") tmp
-  "kanikosen-marks-japanese" -> do
-    copyTree (fix "kanikosen") tmp
-    withBleed
-  "tempest" -> copyTree (fix "tempest") tmp
+  "kanikosen" -> trimOnly "kanikosen"
+  "kanikosen-marks-japanese" -> copyTree (fix "kanikosen") tmp
+  "tempest" -> trimOnly "tempest"
   "specimens-horizontal" -> fixtureWith "specimens/horizontal"
   "specimens-vertical" -> fixtureWith "specimens/vertical"
   "specimens-frames" -> fixtureWith "specimens/frames"
@@ -192,6 +190,12 @@ prepareInput name tmp = case name of
       createDirectoryIfMissing True (tmp </> "fonts")
       copyFile "../../samples/kanikosen/fonts/NotoSerifJP-Regular.otf" (tmp </> "fonts/ja.otf")
       copyFile "../golem-font/test/fonts/SourceSansPro-Regular.otf" (tmp </> "fonts/latin.otf")
+    -- The no-bleed references use a copy of the sample, as in build.sh.
+    trimOnly d = do
+      copyTree (fix d) tmp
+      let path = tmp </> "style.toml"
+      style <- BS.readFile path
+      BS.writeFile path (replaceIn "\nbleed = \"3mm\"\n" "\n" style)
     -- bleed = "3mm" after [page], as the awk of build.sh writes it
     withBleed = do
       style <- TIO.readFile (tmp </> "style.toml")

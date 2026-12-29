@@ -1,6 +1,6 @@
 # ADR 0643: 数式の PDF、HTML、EPUB、テキストへの出し方
 
-Status: superseded [{"part":"段落の中のディスプレイの数式の要素","by":["docs/adr/0783-keep-a-paragraph-through-display-math.md"],"kind":"supplement"},{"part":"各出力の形","by":["docs/adr/0786-place-tikz-pictures-in-lines.md"],"kind":"supplement"}]
+Status: superseded [{"part":"段落の中のディスプレイの数式の要素","by":["docs/adr/0783-keep-a-paragraph-through-display-math.md"],"kind":"supplement"},{"part":"各出力の形","by":["docs/adr/0786-place-tikz-pictures-in-lines.md"],"kind":"supplement"},{"part":"PDF の Formula 構造要素の代替テキスト","by":["docs/adr/0828-extract-math-and-figure-labels-from-pdf.md"],"kind":"supplement"}]
 
 ## 文脈
 

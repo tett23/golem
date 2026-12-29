@@ -70,6 +70,17 @@ tikzTests =
           -- Figure structure without Formula for TikZ math nodes
           length (occurrences "/S /Figure" pdfRaw) @?= 2
           length (occurrences "/S /Formula" pdfRaw) @?= 0,
+      testCase "root ADR 0828 A3: figure and labels precede the caption and following body in PDF content" $
+        withTikzBook [] (T.unlines ["# 第一章", "", "図の前。", "", "@math", "```tikz alt=\"説明\" caption=\"キャプション\"", "\\node at (0,0) {EnergyLabel};", "```", "", "図の後。"]) $ \dir -> do
+          pdf <- pdfOf dir
+          streams <- pageContents pdf
+          let roles = [role | stream <- streams, line <- BC.lines stream, [role, "<<", "/MCID", _, ">>", "BDC"] <- [BC.words line], role `elem` ["/H1", "/P", "/Figure", "/Caption"]]
+              (beforeFigure, fromFigure) = break (== "/Figure") roles
+              afterFigure = drop 1 fromFigure
+              (beforeCaption, fromCaption) = break (== "/Caption") afterFigure
+          assertBool (show roles) ("/H1" `elem` beforeFigure && "/P" `elem` beforeFigure)
+          assertBool (show roles) (not (null fromCaption) && "/P" `notElem` beforeCaption && "/P" `elem` drop 1 fromCaption)
+          assertBool "the figure label has a replacement text in the structure" ("/ActualText (EnergyLabel)" `BS.isInfixOf` pdf),
       testCase "root ADR 0642 I6, ADR 0701 I4: HTML SVG output deduplicates identical figures and outlines glyphs"
         $ withTikzBook
           []
@@ -425,7 +436,15 @@ figureOf :: FilePath -> IO BS.ByteString
 figureOf dir = do
   content <- BS.concat <$> (pdfOf dir >>= pageContents)
   let figure = snd (BS.breakSubstring "/Figure << " content)
-  pure (BS.drop 1 (BC.dropWhile (/= '\n') (fst (BS.breakSubstring "EMC\n" figure))))
+      body = BC.lines (BS.drop 1 (BC.dropWhile (/= '\n') figure))
+      inside _ [] = []
+      inside depth (line : rest) =
+        let wordsOnLine = BC.words line
+            opened = length (filter (`elem` ["BDC", "BMC"]) wordsOnLine)
+            closed = length (filter (== "EMC") wordsOnLine)
+            next = depth + opened - closed
+         in if next <= 0 then [] else line : inside next rest
+  pure (BC.unlines (inside (1 :: Int) body))
 
 -- | What the PDF of a book draws in its paragraphs, whose heading and folio are not among them.
 paragraphOf :: FilePath -> IO BS.ByteString

@@ -23,6 +23,7 @@ import Control.Monad (forM, forM_, join)
 import Data.ByteString (ByteString)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromRight)
+import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (intercalate, mapAccumL, mapAccumR, sortOn, unsnoc, zip4)
 import Data.Map.Strict (Map)
@@ -150,6 +151,10 @@ settlePagesOf stages cacheDir printed tikzMap inp0 geom fonts =
 -- | 'settlePages' with the figures and the resolutions of the images of the frames read.
 layoutFigures :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> LoadedFonts -> Map Text (Rational, Rational) -> Map Text ByteString -> Map Text TikzFigure -> Map (Text, Int) P.FigureContent -> IO (Either [Diagnostic] Settled)
 layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures = do
+  roundCache <-
+    if isNothing cacheDir && not (freeAlignment inp || hasAroundFrames inp geom)
+      then Just <$> newIORef Nothing
+      else pure Nothing
   -- S2: compose with assumed page numbers until they settle
   -- the names of the marks for G07021: the terms of the index, the bodies of the entries of channels (golem-doc ADR 0007)
   let terms =
@@ -165,7 +170,10 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
       -- its stages end with their results whole, so what is left of a round is its errors (root ADR 0801)
       round' prev assumed = runStage stages PhaseLayoutRound (either rnf (const ())) $ do
         built <- buildFlowCached stages cacheDir globalKey inp geom fonts figures prev assumed
-        pagesResult <- runStage stages PhaseLayoutPaginate rnf (paginateBuiltCached cacheDir inp geom capacity built)
+        pagesResult <- runStage stages PhaseLayoutPaginate rnf $
+          case roundCache of
+            Just ref -> paginateGridRoundBuilt ref inp geom capacity built
+            Nothing -> paginateBuiltCached cacheDir inp geom capacity built
         pure $
           if not (null (bErrors built))
             then Left (bErrors built <> bCaptionWarnings built)
@@ -299,19 +307,16 @@ separatorSpans built = Set.fromList [uSpan u | (_, u) <- bUnits built, USeparato
 paginateBuilt :: PdfInput -> PageGeometry -> Int -> Built -> Either [Diagnostic] [PageOutAt Sp]
 paginateBuilt inp geom capacity built
   | free = either (Left . pure . physicalError) Right (fromMaybe (paginatePhysicalOpt optCfg balance settings (bRetainedFlow built)) (bFreePages built))
-  | otherwise = Right (map normalize (paginateHardPrefixesOpt optCfg balance (pageBreaking (piStyle inp)) (hardPrefixes built) (avoidLines inp geom built) (separatorSpans built) (adjustLimit geom) (pgNoteSeparator geom) (pageColumnSet (piStyle inp) geom) capacity (map (fmap gridUnits) (bRetainedFlow built))))
+  | otherwise = Right (map (normalizeGridPage pitch) (paginateHardPrefixesOpt optCfg balance (pageBreaking (piStyle inp)) (hardPrefixes built) (avoidLines inp geom built) (separatorSpans built) (adjustLimit geom) (pgNoteSeparator geom) (pageColumnSet (piStyle inp) geom) capacity (map (fmap gridUnits) (bRetainedFlow built))))
   where
     comp = stComposition (piStyle inp)
     balance = compBalanceColumns comp
-    optCfg = PageOptConfig (compPageBreaking comp) (compPageShortfall comp) (compFigureDistanceWeight comp) (compBalanceSpreads comp) (compSpreadMismatchWeight comp)
+    optCfg = pageOptConfig comp
     pitch = pgLinePitch geom
     face = pgFontSize geom
     height = fromIntegral (max 0 (capacity - 1)) * pitch + face
     free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)
     gridUnits n = fromInteger (unSp n `div` unSp pitch)
-    normalize page =
-      let scaled = fmap (\n -> fromIntegral n * pitch) page
-       in scaled {poBoxes = [b {bsLast = bsLast b + pitch} | b <- poBoxes scaled]}
     settings = physicalSettings inp geom capacity built
     atLine ident = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) ident (bLineSpans built)
     physicalError failure = case failure of
@@ -326,6 +331,40 @@ paginateBuilt inp geom capacity built
       PhysicalCodeTooTall ident -> diagnostic "G07162" Error (atLine ident) "コードの最小部分が段に収まりません"
       PhysicalBoxTooTall ident -> diagnostic "G07121" Error (atLine ident) "囲みの一行と padding が段に収まりません"
       PhysicalFigureTooTall ident -> diagnostic (if height < pitch then "G07131" else "G07038") Error (atLine ident) "図版の一行分の領域が段に収まりません"
+
+-- | Reuse the preceding S2 round on grids without wrap-around frames (root ADR 0822).
+paginateGridRoundBuilt :: IORef (Maybe GridRoundCache) -> PdfInput -> PageGeometry -> Int -> Built -> IO (Either [Diagnostic] [PageOutAt Sp])
+paginateGridRoundBuilt ref inp geom capacity built = do
+  previous <- readIORef ref
+  let (pages, next) =
+        paginateGridRound
+          previous
+          optCfg
+          (compBalanceColumns comp)
+          (pageBreaking (piStyle inp))
+          (hardPrefixes built)
+          (separatorSpans built)
+          (adjustLimit geom)
+          (pgNoteSeparator geom)
+          (pageColumnSet (piStyle inp) geom)
+          capacity
+          (map (fmap gridUnits) (bRetainedFlow built))
+  writeIORef ref (Just next)
+  pure (Right (map (normalizeGridPage pitch) pages))
+  where
+    comp = stComposition (piStyle inp)
+    optCfg = pageOptConfig comp
+    pitch = pgLinePitch geom
+    gridUnits n = fromInteger (unSp n `div` unSp pitch)
+
+normalizeGridPage :: Sp -> PageOut -> PageOutAt Sp
+normalizeGridPage pitch page =
+  let scaled = fmap (\n -> fromIntegral n * pitch) page
+   in scaled {poBoxes = [b {bsLast = bsLast b + pitch} | b <- poBoxes scaled]}
+
+pageOptConfig :: Composition -> PageOptConfig
+pageOptConfig comp =
+  PageOptConfig (compPageBreaking comp) (compPageShortfall comp) (compFigureDistanceWeight comp) (compBalanceSpreads comp) (compSpreadMismatchWeight comp)
 
 paginateBuiltCached :: Maybe FilePath -> PdfInput -> PageGeometry -> Int -> Built -> IO (Either [Diagnostic] [PageOutAt Sp])
 paginateBuiltCached Nothing inp geom capacity built = pure (paginateBuilt inp geom capacity built)

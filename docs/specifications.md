@@ -2611,9 +2611,8 @@ golem-driver のテストに使う Golem プロジェクトは、`examples/drive
 - `figures`
 - 機能を組み合わせた二冊の `complex-vertical` と `complex-horizontal`（[ADR 0175](adr/0175-complex-typesetting-fixture.md)）
 - v1.0.0 向けの複雑な組版 fixture の二冊 `complex-vertical-multicol` と `complex-mixed-direction`（[root ADR 0747](adr/0747-complex-typesetting-fixtures-for-v1.md)）
-- 『蟹工船』
-- `[page]` に `bleed = "3mm"` を足して `--marks japanese` で組んだ『蟹工船』
-- 『テンペスト』
+- 塗り足しを省いた見た目の回帰テスト用の『蟹工船』と『テンペスト』
+- 原稿に設定した 3mm の塗り足しを使い、`--marks japanese` で組んだ『蟹工船』（[root ADR 0826](adr/0826-add-bleed-for-japanese-marks-in-sample-books.md)）
 - 和文と欧文の両方で使う引用符やダッシュを言語を切り替える範囲の内と外に置いた `languages`（[ADR 0187](adr/0187-inline-language-switch.md)）
 - 目で見て確かめる見た目の見本の二冊 `specimens-horizontal` と `specimens-vertical`
 - `specimens-vertical` の `[page]` に `bleed = "3mm"` を足して `--marks japanese` で組み、すべてのページに隠しノンブルを入れたもの（[ADR 0233](adr/0233-add-the-specimens-of-the-visual-checks-to-the-visual-regression-test.md)）
@@ -9603,6 +9602,8 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 `--source-map` を付けないビルドと比べて、PDF と `pages.json` のバイト列は変わらない。
 `layout-map.json` は PDF と同じ組版結果から作り、PDF と同じときに書くので、エラーで PDF を書かないときは書かない。
 画面用の PDF（`pdf-screen` と、`base` が画面用の名前付き PDF）には書かない。
+対応表を出す印刷用 PDF では、ページを描くたびに後続処理に必要なグリフの情報を求め、詳しい描画記録への参照を外す。
+描画を隠す指定を含む本、カラーグリフを平坦化する本とゲラでは、既存の描画経路を使う（[root ADR 0823](adr/0823-release-per-page-glyph-records-after-compaction.md)）。
 フォントを確かめてから書くビルドも、`--source-map` に従って同じ `layout-map.json` を書く（[root ADR 0773](adr/0773-write-the-source-map-in-font-checked-builds.md)）。
 `--font-approval --staging-dir DIR` のビルドは作業先の印刷用 PDF の隣に書き、ktav で確かめるビルドはプロジェクトの `build/` の印刷用 PDF の隣に書く。
 どちらのビルドも、フォントの確認を通らずに PDF を書かないときは、`layout-map.json` も書かない。
@@ -13296,6 +13297,7 @@ PDF の索引は、一つの項目を一つの段落として、本文と同じ�
 - 印のページは、印を含む行が置かれたページとする。ページの下の脚注と傍注の本文の中の印は、その注の印を含む本文の行のページ、章末の注（`placement = "chapter-end"`）の本文の中の印は、注の一覧のその注の行のページ、図版のキャプションの中の印は図版を置いたページとする。
 - 印のページは、ページ番号への参照と同じくレイアウトを繰り返して収束させ、上限の回数までに収束しなければ G07021 とする。G07021 は、ページの変わり続けたラベルと索引の語を並べ、最初のものの位置（ラベルを付けたブロックか索引の印）を指す（[golem-driver ADR 0016](golem-driver/adr/0016-output-and-layout-diagnostic-codes.md)）。
 - 繰り返しの二周め以降は、前の周と同じ位置にあって値の等しい単位のうち、`[ref-page]` を含まないものを組み直さず、前の周の組版を使う（[ADR 0251](adr/0251-reuse-the-compositions-of-unchanged-units-between-fixpoint-rounds.md)）。`[ref-page]` を含む単位と、索引の行のように前の周と値の異なる単位は毎周組み直す。単位の数か、リストの印の幅が前の周と異なる周は、すべての単位を組み直す（[ADR 0256](adr/0256-record-what-the-implementations-of-adr-0251-and-0252-decided.md)）。保持するのは直前の一周の組版だけである。使い回した組版は組み直した組版と同じなので、PDF のバイト列と diagnostics は変わらない。
+- 格子の本組では、設定と本文の流れが前の周と等しければ、前の周のページ割り付けを使う。流れの一部が変わったときは、先頭から続けて一致した改ページ探索の区間を再利用し、残りの区間を探索して現在の本文を配置する。自由配置、回り込み枠、ゲラのディスクキャッシュを使うときは、元の経路で割り付ける。どの経路でも、現在の周の組版データを描画と diagnostics に使う（[root ADR 0822](adr/0822-reuse-grid-pagination-between-s2-rounds.md)）。
 
 `style.toml` の `[index]` の `columns` が版面の段数と異なる場合、PDF は `@index` の位置で段数を切り替える（[docs/adr/0025](adr/0025-index-columns.md)）。
 `@columns` で段組みを切り替えた本では、版面の段数の代わりに `@index` の位置の今の段組みの段数と比べ、次の規則の「版面」を今の段組みと読み替える（[root ADR 0717](adr/0717-switch-the-column-layout-in-the-manuscript.md)、「原稿の途中の段組みの切り替え」の節）。
@@ -14948,7 +14950,8 @@ HTML、EPUB、プレーンテキストのみを出力する場合はこれらの
 行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V5` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)、[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)、[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)）。
 
 各出力での数式の書き方は次のとおりである（[root ADR 0643](adr/0643-math-in-pdf-html-epub-and-text-outputs.md)）。
-PDF と pdf-screen では、インライン数式とディスプレイ数式の行ごとに構造要素 `Formula` を置き、`/Alt` と `ActualText` に `golem-math` の `mathExprToTex` が作る展開後の TeX 文字列を入れ、数式番号は `Formula` の外の文字として書き、しおりには `$` を除いた書き手の原文を入れる。
+PDF と pdf-screen では、インライン数式とディスプレイ数式の行ごとに構造要素 `Formula` を置き、構造要素と字形の `ActualText` に `golem-math` の `mathExprToTex` が作る展開後の TeX 文字列を入れ、数式番号は `Formula` の外の文字として書き、しおりには `$` を除いた書き手の原文を入れる。
+PDF のテキスト抽出では、式ごとに展開後の TeX を本文の読み順で一度だけ得られる（[root ADR 0828](adr/0828-extract-math-and-figure-labels-from-pdf.md)）。
 HTML と EPUB では、インライン数式を `display="inline"` の MathML Core `math` 要素に、ディスプレイ数式を `div.equation` の CSS グリッド（行を `div.equation-row`、`&` で区切った各列を `display="block"` の `math` 要素、番号を `math` の外の `span.equation-number`）に出し、`alttext` に展開後の TeX 文字列を入れる。
 見出しの中の数式は本文の見出しで MathML を出し、EPUB の nav 文書、HTML の目次、`title` 要素には `$` を除いた書き手の原文を書き、EPUB のパッケージ文書では数式を含む内容文書の項目にだけ `properties="mathml"` を付ける。
 プレーンテキストでは、インライン数式を見出しを含めて `$原文$` の形で出し、ディスプレイ数式は行ごとに原文を出し、番号があれば空白を挟んで続ける。
@@ -15581,6 +15584,9 @@ pub data LabelPart = LabelText String | LabelMath String
 ラベルの幅は、`LabelText` の送り幅と `LabelMath` の数式の箱の幅の合計とする。
 `Group` の変換と図版の拡大縮小は、パスと同じく、ラベルの位置と字の形の両方に掛ける。
 部分の列が空のラベルと `LabelText ""` は、何も描かない。
+PDF のテキスト抽出では、Emet と TikZ の図のラベルを、定義された順に一度ずつ得られる。
+図全体の代替テキストは図の構造に置き、ブロック図のラベルは図の直後に `Span` の `ActualText` として置く。
+キャプションがあればラベルの後に置き、図の代替テキストにはラベルと同じ情報を重ねて書かない（[root ADR 0828](adr/0828-extract-math-and-figure-labels-from-pdf.md)）。
 
 PDF では、ラベルをフォントの文字として書き、パスと合わせて描画項目の順に描く。
 図版はラベルの所で区切り、ラベルの間の項目はそれぞれ Form XObject に、ラベルはページの内容に書く。
@@ -17637,6 +17643,7 @@ wasm の GHC の RTS と boot のパッケージ、Hackage のパッケージ、
 
 リリースには、見本の本（「[組版の見本](#組版の見本)」の節）の PDF と README をまとめた `golem-samples-<タグ>.zip` を添える（[root ADR 0716](adr/0716-move-kanikosen-and-tempest-to-samples-and-release-sample-books.md)）。
 zip には原稿、フォント、図版を入れず、golem が組んだ PDF だけを入れる。
+公開する本は `[page]` に `bleed = "3mm"` を指定し、日本式のトンボ付きの印刷用 PDF を組めるようにする（[root ADR 0826](adr/0826-add-bleed-for-japanese-marks-in-sample-books.md)）。
 README は、本ごとに、そのタグの GitHub の原稿のディレクトリ `https://github.com/tett23/golem/tree/<タグ>/samples/<path>` へリンクする。
 
 zip を作るのは、`scripts/release/sample-books.sh` である。
@@ -17644,7 +17651,7 @@ zip を作るのは、`scripts/release/sample-books.sh` である。
 
 1. `<samples のディレクトリ>` の二つの一覧と、その下で `manifest.toml` を持つディレクトリの集まりを比べる。`books.tsv` に行がなく、`manifest.toml` を持つディレクトリもなければ、添える本がないと標準エラーに書き、終了コード 1 で終わる。食い違いがあれば、そのパスを標準エラーに書き、終了コード 1 で終わる。
 2. `<samples のディレクトリ>` の直下のディレクトリにある準備のスクリプト（`*/prepare.sh` と `*/prepare-fonts.sh`）を、パスの順にすべて動かす。一つでも失敗すれば、終了コード 1 で終わる。
-3. `books.tsv` の行の順に、見本の本ごとに、そのディレクトリで `<golem> build --target pdf` を動かす。
+3. `books.tsv` の行の順に、見本の本ごとに、そのディレクトリで `<golem> build --target pdf --profile prod` を動かす（[root ADR 0825](adr/0825-build-release-sample-pdfs-with-prod-profile.md)）。
 4. 終了コードが 0 でない本と、`build/pdf/` の PDF がちょうど一つでない本を、組めない本として標準エラーに書く。`--keep-going` を渡さないときは、最初の組めない本で zip を作らずに終了コード 1 で終わる。
 5. 各本の PDF を、zip の `golem-samples-<タグ>/<名前>.pdf` に入れる。`<名前>` は、`path` の `/` を `-` に替えたものである（`math/category` は `math-category.pdf`）。
 6. zip の `golem-samples-<タグ>/README.md` を `books.tsv` から作る。README は、`books.tsv` の行の順に、本ごとに、題、PDF のファイルの名前、内容、確かめられること、原稿へのリンクを書く。
