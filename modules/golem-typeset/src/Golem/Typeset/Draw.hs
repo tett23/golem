@@ -30,6 +30,7 @@ module Golem.Typeset.Draw
 where
 
 import Control.Applicative ((<|>))
+import Control.Concurrent.Async (Concurrently (..))
 import Control.Concurrent.MVar (modifyMVar, newMVar)
 import Control.DeepSeq (NFData (..))
 import Control.Exception (IOException, try)
@@ -408,7 +409,7 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
                             then pure (Left (stops <> passed))
                             else do
                               -- the fonts are subset and embedded here, at the writing edge (docs/adr ADR 0034)
-                              let embedWith = Map.traverseWithKey (\(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) gts)
+                              let embedWith = embedFonts (piParallel inp) fonts
                               embedded <- observeSpan obs PhasePdfEmbed primaryTargets (embedWith used)
                               -- the PDF for the screen embeds the glyphs it draws: those of the PDF for print, unless that draws hidden folios (root ADR 0431)
                               screenEmbedded <- forM screenView $ \(u, rs, _, _, _, ci, f, _, _) -> do
@@ -532,7 +533,7 @@ renderNamedPdfOutputsWithSourceMap sourceMap obs composition version input = tra
           if not (null stops)
             then pure (Left stops)
             else do
-              embedded <- observeSpan obs PhasePdfEmbed [t] (Map.traverseWithKey (\(P.FontRef k) gts -> lfEmbed fonts (k `div` 2) (odd k) gts) used)
+              embedded <- observeSpan obs PhasePdfEmbed [t] (embedFonts (piParallel outputInput) fonts used)
               let fontsOf = Map.mapMaybe (either (const Nothing) (Just . fst))
                   -- G08134 for a PDF/X-4 (golem-pdf ADR 0019), as in the unnamed PDF
                   inexact = if printed setting && isJust intent then inexactMetrics fonts firstUses (fontsOf embedded) else []
@@ -548,6 +549,14 @@ renderNamedPdfOutputsWithSourceMap sourceMap obs composition version input = tra
                           <> punctuationInkNotices (pgVertical geom) fonts layout
                       uses = pdfFontUses fonts (not (printed setting)) roles embedded colourImages
                    in pure (Right ((pdfBytes prepared, layoutNotices <> overfullWarnings overfull <> missingFeatures <> notices <> inlineNotices, view, pageStarts layout), uses))
+
+-- | The subset of every font, each on a thread of its own when the build is parallel.
+embedFonts :: Bool -> LoadedFonts -> Map P.FontRef [(Int, Text)] -> IO (Map P.FontRef (Either [Diagnostic] (P.Font, Bool)))
+embedFonts parallel fonts used
+  | parallel = runConcurrently (Map.traverseWithKey (\font gts -> Concurrently (one font gts)) used)
+  | otherwise = Map.traverseWithKey one used
+  where
+    one (P.FontRef k) = lfEmbed fonts (k `div` 2) (odd k)
 
 {- | The section of each page (docs/adr/0260), by its number: the last
 section whose first page is the page or one before it. The pages before
