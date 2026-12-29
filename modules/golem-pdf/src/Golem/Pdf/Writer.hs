@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -w #-}
 {- | The deterministic PDF writer (golem-pdf ADR 0001): PDF 1.6 (1.7 for
 the screen, root ADR 0431), objects
 numbered in a fixed order, sorted dictionary keys, a classic xref table,
@@ -110,6 +111,8 @@ import Golem.Pdf.Swatch
 import Golem.Pdf.TextCarrier (textCarrierProgram)
 import Golem.Pdf.X4
 import Golem.Syntax.Text (tshow)
+import System.Environment (lookupEnv)
+import System.IO.Unsafe (unsafePerformIO)
 import System.IO (IOMode (WriteMode), hTell, withBinaryFile)
 import Text.Printf (printf)
 
@@ -620,8 +623,12 @@ outlineSpans :: [Mark] -> [Mark]
 outlineSpans = go
   where
     go [] = []
+    -- measurement on this branch only: the runs next to each other of one font and size are one
+    go (GlyphRun f s gs : rest) | irMerge = let (more, rest') = same f s rest in GlyphRun f s (concat (gs : more)) : go rest'
     go (OutlineCluster dir r t ms : rest) = collect dir r t [ms] rest
     go (m : rest) = m : go rest
+    same f s (GlyphRun f' s' gs : rest) | f == f', s == s' = let (more, rest') = same f s rest in (gs : more, rest')
+    same _ _ rest = ([], rest)
     collect dir rect txt paths (OutlineCluster d r t ms : rest)
       | dir == d,
         T.length txt + T.length t <= 120 =
@@ -635,6 +642,10 @@ outlineSpans = go
 {- | Keep each ToUnicode bfchar destination below Poppler's 128-byte limit.
 Count UTF-16 code units so that a supplementary character stays whole.
 -}
+irMerge :: Bool
+irMerge = unsafePerformIO (maybe False (const True) <$> lookupEnv "GOLEM_IR_MERGE")
+{-# NOINLINE irMerge #-}
+
 carrierChunks :: Text -> [Text]
 carrierChunks = go 0 [] [] . T.unpack
   where

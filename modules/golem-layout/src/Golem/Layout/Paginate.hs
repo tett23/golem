@@ -52,6 +52,7 @@ module Golem.Layout.Paginate
     paginateHardPrefixesOpt,
     paginateHardPrefixesOptCached,
     GridRoundCache,
+    irGridStats,
     paginateGridRound,
     AvoidAt,
     clearFrom,
@@ -285,6 +286,23 @@ solveGridIntervalFrom env optCfg st sf (ivFlows, hasMore) =
       sf' = foldl' (\m (p, d) -> if d > 0 then Map.insert p d m else m) sf (dpShortfallsRev winner)
       (st', _, _) = dpState winner
    in (st', sf')
+
+-- | Measurement on this branch only: what a round reused.
+irGridStats :: Maybe GridRoundCache -> GridRoundCache -> [(String, Int)]
+irGridStats old (GridRoundCache key flows _ cps) =
+  [("intervals", length cps), ("interval flows", sum (map size cps)), ("flows", length flows)] <> case old of
+    Nothing -> []
+    Just (GridRoundCache key0 flows0 _ cps0) ->
+      let common = length (takeWhile id (zipWith (\(GridInterval a _ _) (GridInterval b _ _) -> a == b) cps0 cps))
+       in [ ("whole reused", fromEnum (key0 == key && flows0 == flows)),
+            ("key equal", fromEnum (key0 == key)),
+            ("prefix intervals reused", if key0 == key then common else 0),
+            ("prefix flows reused", if key0 == key then sum (map size (take common cps)) else 0),
+            ("intervals equal at place", length (filter id (zipWith (\(GridInterval a _ _) (GridInterval b _ _) -> a == b) cps0 cps))),
+            ("flows before first change", length (takeWhile id (zipWith (==) flows0 flows)))
+          ]
+  where
+    size (GridInterval (fs, _) _ _) = length fs
 
 pageGroupKey :: PageOutAt pos -> (Int, pos)
 pageGroupKey p = (poNumber p, csFirstLine (poColumnSet p))

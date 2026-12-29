@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -w #-}
 -- | The drawing of the PDF: the pages as drawn and the PDF written (golem-driver ADR 0002).
 module Golem.Typeset.Draw
   ( renderPdfOutputsWithDiagnostics,
@@ -114,6 +115,7 @@ import Golem.Typeset.ForcePrint (ForceCode, splitForced)
 import Golem.Typeset.Galley (GalleyDrawn (..), GalleyLine (..), GalleyMark (..), GalleyOverlay (..), GalleyTicket (..), galleyMarks)
 import Golem.Typeset.GlyphRuns (glyphRuns)
 import Golem.Typeset.Label (Placed (..))
+import Golem.Typeset.IrCounts
 import Golem.Typeset.Math (inlineMathBoxOf, mathBoxSourceText, mathFontOf)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
 import Golem.Typeset.Positioned qualified as Positioned
@@ -1058,7 +1060,10 @@ is evaluated but the function that writes the PDF, whose time is that of the
 serialization.
 -}
 drawView :: Maybe TimingsObserver -> [TimingsTarget] -> DrawnView -> IO DrawnView
-drawView obs targets view = runStage (stagesFor obs targets) PhasePdfDraw forceDrawn (pure view)
+drawView obs targets view = do
+  done@(_, _, _, _, _, _, _, _, irPages) <- runStage (stagesFor obs targets) PhasePdfDraw forceDrawn (pure view)
+  if irEnabled then mapM_ (\pd -> irLog "page" [("content " <> k, n) | (k, n) <- irTally (pdContent pd)]) irPages else pure ()
+  pure done
   where
     forceDrawn (used, roles, stops, overfull, missingFeatures, colourImages, _, firstUses, pages) = rnf (used, roles, stops, overfull, missingFeatures) `seq` rnf (colourImages, firstUses, pages)
 
@@ -1157,7 +1162,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                 (sourceRuns manuscripts pd)
                 (glyphViews pd)
             page = pd {pdUses = [], pdLines = [(rec, []) | (rec, _) <- pdLines pd], pdFigureUses = []}
-         in forceGlyphProducts products `pseq` rnf (page {pdContent = []}) `pseq` (page, products)
+         in irNote "page" (irPage pd products) $ forceGlyphProducts products `pseq` rnf (page {pdContent = []}) `pseq` (page, products)
       rolesOf pd = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | u <- pdUses pd, not (drawnAsMarks (guOutlineStatus u))]
       colourImagesOf pd = Map.fromListWith Set.union [(guRef u, Set.singleton (roleOf u)) | u <- pdUses pd, ColouredGlyph ImageColour _ _ <- [guOutlineStatus u]]
       glyphViews pd =
@@ -4220,3 +4225,32 @@ concealStructure leaves annots = prune
     kid (P.KidElem e) = [P.KidElem found | let found = prune e, not (null (P.seKids found))]
     kid (P.KidLeaf l) = [P.KidLeaf l | Set.member l leaves]
     kid (P.KidAnnot a) = [P.KidAnnot a | Set.member a annots]
+
+-- Measurement on this branch only.
+irPage :: PageDrawn -> GlyphProducts -> [(String, Int)]
+irPage pd products =
+  [ ("pdUses", length us),
+    ("pdLines", length (pdLines pd)),
+    ("pdLines uses", sum (map (length . snd) (pdLines pd))),
+    ("pdFigureUses", length (pdFigureUses pd)),
+    ("gpRuns", length (gpRuns products)),
+    ("gpViews", length (gpViews products)),
+    ("gpViews glyph 0", length (filter ((== 0) . V.gvGlyph) (gpViews products))),
+    ("glyphs distinct by font", sum (map length (Map.elems (fst (gpFontData products))))),
+    ("same font size colour look leaf as previous", length (filter id (zipWith same us (drop 1 us)))),
+    ("same span as previous", length (filter id (zipWith (\a b -> guSpan a == guSpan b) us (drop 1 us))))
+  ]
+    <> Map.toList (Map.fromListWith (+) [("origin\t" <> T.unpack (lrKind rec) <> "\t" <> show (guGlyphPart u) <> "\t" <> origin u, 1) | (rec, uses) <- pdLines pd, u <- uses])
+    <> Map.toList (Map.fromListWith (+) [("figure origin\t" <> origin u, 1) | u <- pdFigureUses pd])
+    <> [("images", length (pdImages pd)), ("rules", length (pdRules pd)), ("backgrounds", length (pdBackgrounds pd))]
+  where
+    us = pdUses pd
+    origin u = case guOrigins u of
+      Nothing -> "unknown"
+      Just os
+        | any (maybe False (const True)) os -> "source"
+        | T.null (guText u) -> "none empty"
+        | T.all (`elem` ("-\8208\173" :: String)) (guText u) -> "none hyphen"
+        | T.all (`elem` ['0' .. '9']) (guText u) -> "none digit"
+        | otherwise -> "none other"
+    same a b = (guRef a, guSize a, guColor a, guLeaf a, guSizeSource a) == (guRef b, guSize b, guColor b, guLeaf b, guSizeSource b) && guLook a == guLook b

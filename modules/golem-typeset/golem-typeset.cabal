@@ -45,6 +45,7 @@ library
                     Golem.Typeset.ForcePrint
                     Golem.Typeset.Fonts
                     Golem.Typeset.GlyphRuns
+                    Golem.Typeset.IrCounts
                     Golem.Typeset.Label
                     Golem.Typeset.Math
                     Golem.Typeset.Memo

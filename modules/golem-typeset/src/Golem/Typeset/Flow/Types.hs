@@ -93,6 +93,7 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Ratio ((%))
+import Data.Sequence qualified as Seq
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -1430,7 +1431,7 @@ tables, and the headings and the table of contents entries by their lines.
 -}
 data Numbered = Numbered
   { nuNext :: Int,
-    nuFlow :: [FlowAt Sp],
+    nuFlow :: Seq.Seq (FlowAt Sp),
     nuLines :: Map Int SetLine,
     nuFigures :: Map Int PlacedFigure,
     nuHeadings :: Map Int HeadingBlock,

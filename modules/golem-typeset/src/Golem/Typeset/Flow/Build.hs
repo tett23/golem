@@ -1,3 +1,5 @@
+{-# OPTIONS_GHC -w #-}
+
 -- | The entry of the flow: the units of the book, the numbering of their lines, pagination and the parts of the book (golem-driver ADR 0002, root ADR 0497).
 module Golem.Typeset.Flow.Build
   ( layoutPdf,
@@ -20,7 +22,11 @@ import Control.Concurrent.Async (mapConcurrently)
 import Control.DeepSeq (rnf)
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, join)
+import Data.Binary qualified as B
+import Data.Binary.Get qualified as B
+import Data.Binary.Put qualified as B
 import Data.ByteString (ByteString)
+import Data.ByteString.Lazy qualified as BL
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
 import Data.Either (fromRight)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
@@ -30,6 +36,7 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Ratio ((%))
+import Data.Sequence qualified as Seq
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -60,6 +67,7 @@ import Golem.Length (Sp (..))
 import Golem.Length qualified as L
 import Golem.Math.Layout (bW)
 import Golem.Numerals.ListMarkers
+import Golem.Numerals.Notation (Notation (..), notationNamed)
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf qualified as P
 import Golem.Project
@@ -77,12 +85,14 @@ import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
 import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadChapterFlowCache, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveChapterFlowCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
+import Golem.Typeset.IrCounts
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
 import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Tikz (isTikzSource, tikzBook)
+import System.Directory (doesFileExist)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
 
 {- | Composition, line breaking and pagination, with page references
@@ -155,6 +165,12 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
     if isNothing cacheDir && not (freeAlignment inp || hasAroundFrames inp geom)
       then Just <$> newIORef Nothing
       else pure Nothing
+  irLast <- newIORef Nothing
+  initial <- case irAssumed of
+    Just path -> doesFileExist path >>= \there -> if there then B.runGet irGetAssumed . BL.fromStrict . BL.toStrict <$> BL.readFile path else pure emptyAssumed
+    Nothing -> pure emptyAssumed
+  irLog "layout" [("start", 1)]
+  irLog "book" (if irEnabled then irTally (bookDocs (piBook inp)) else [])
   -- S2: compose with assumed page numbers until they settle
   -- the names of the marks for G07021: the terms of the index, the bodies of the entries of channels (golem-doc ADR 0007)
   let terms =
@@ -174,6 +190,9 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
           case roundCache of
             Just ref -> paginateGridRoundBuilt ref inp geom capacity built
             Nothing -> paginateBuiltCached cacheDir inp geom capacity built
+        irBefore <- readIORef irLast
+        irRound inp geom fonts irBefore built (fromRight [] pagesResult)
+        if irEnabled then writeIORef irLast (Just (built, fromRight [] pagesResult)) else pure ()
         pure $
           if not (null (bErrors built))
             then Left (bErrors built <> bCaptionWarnings built)
@@ -194,7 +213,10 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
                     Right _ -> if null errors then Right (built, pages) else Left (errors <> bCaptionWarnings built)
       labels = labelSpans (piBook inp)
       labelSpan l = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) l labels
-  result <- fixpointWith (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+  result <- fixpointFrom initial (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+  case (irAssumed, result) of
+    (Just path, Right (built, _)) -> BL.writeFile path (B.runPut (irPutAssumed (feAssumed (bFlowEnv built))))
+    _ -> pure ()
   pure $ case result of
     Left ds -> Left ds
     -- the ranges of the index on the settled pages stop the PDF (docs/adr/0265)
@@ -350,6 +372,7 @@ paginateGridRoundBuilt ref inp geom capacity built = do
           capacity
           (map (fmap gridUnits) (bRetainedFlow built))
   writeIORef ref (Just next)
+  if irEnabled then irLog "round.grid" (irGridStats previous next) else pure ()
   pure (Right (map (normalizeGridPage pitch) pages))
   where
     comp = stComposition (piStyle inp)
@@ -589,7 +612,10 @@ shortened off the frames of wrap around of the master pages the round
 before ended with, and the rounds go on until they settle too.
 -}
 fixpointWith :: Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointWith sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing emptyAssumed
+fixpointWith = fixpointFrom emptyAssumed
+
+fixpointFrom :: Assumed -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
+fixpointFrom initial sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing initial
   where
     -- each round is given the value of the round just before it, and of no other (docs/adr ADR 0251)
     go i prev assumed = do
@@ -1548,14 +1574,14 @@ numberTable fe u tbl r nb = case r of
             {- a grid line of space before and after a table; none
             after a heading, one between two tables (golem-driver ADR 0031) -}
             spaceBefore :: Int
-            spaceBefore = case reverse (nuFlow nb) of
+            spaceBefore = case foldr (:) [] (Seq.reverse (nuFlow nb)) of
               (FHeading {} : _) -> 0
               (FRuled {frBody = RuledHeading {}} : _) -> 0
               (FSpace _ : FTable {} : _) -> 0
               _ -> 1
          in nb
               { nuNext = nextId + capN + sum heights,
-                nuFlow = nuFlow nb <> [FTable rowsStart (fromIntegral spaceBefore * pitch) headerBoxes rowBoxes captionBoxes below, FSpace pitch],
+                nuFlow = nuFlow nb +> [FTable rowsStart (fromIntegral spaceBefore * pitch) headerBoxes rowBoxes captionBoxes below, FSpace pitch],
                 nuLines = Map.unions (nuLines nb : Map.fromList [(lid, SetLine emptyLine fs 0 (if lid == nextId then captionFootnotes cap else []) [] Nothing 0) | lid <- capIds] : [m | (_, m, _) <- rowsOut]),
                 nuTableLines = Map.unions (nuTableLines nb : [m | (_, _, m) <- rowsOut]),
                 nuTables = Map.insert rowsStart (TableGeometry (stWidth t) 0 0 (sum heights) rules (zip (map (+ shift) (scanl (\p w -> p + w + ts) 0 (stWidths t))) (stWidths t)) ts rowEnds hiddenDowns hiddenAcross) (nuTables nb),
@@ -1683,11 +1709,11 @@ numberOther fe cu nb (i, u)
   | otherwise = case uKind u of
       UHide width height -> numberHide fe u width height nb
       UFigure _ -> maybe nb (\placed -> numberFigure fe cu i u placed nb) (Map.lookup i (cuFigures cu))
-      UGap n -> nb {nuFlow = nuFlow nb <> [FSpace n]}
+      UGap n -> nb {nuFlow = nuFlow nb +> [FSpace n]}
       UCode {} -> maybe nb (\cb -> numberCode (pgLinePitch (feGeom fe)) u cb nb) (Map.lookup i (cuCodeBlocks cu))
-      UBreak k -> nb {nuFlow = nuFlow nb <> [FBreak k]}
+      UBreak k -> nb {nuFlow = nuFlow nb +> [FBreak k]}
       -- Facing pages align start parity; single pages start normally (root ADR 0400).
-      USection k start -> nb {nuFlow = nuFlow nb <> [FSection (OfSection k) (if pgLayout (feGeom fe) == SinglePage then BreakPage else maybe BreakPage (\s -> if odd s then BreakRecto else BreakVerso) start)]}
+      USection k start -> nb {nuFlow = nuFlow nb +> [FSection (OfSection k) (if pgLayout (feGeom fe) == SinglePage then BreakPage else maybe BreakPage (\s -> if odd s then BreakRecto else BreakVerso) start)]}
       UPageControl c ->
         let control = case c of
               NoBreak -> [FNoBreak (uSpan u)]
@@ -1696,13 +1722,13 @@ numberOther fe cu nb (i, u)
               AdjustLines k -> [FAdjustLines (uSpan u) k]
               -- made USetColumns by flowUnits, or nothing (root ADR 0717)
               ColumnSwitch _ -> []
-         in nb {nuFlow = nuFlow nb <> control}
-      UColumns set -> nb {nuFlow = nuFlow nb <> [maybe FRestoreColumns (FSwitchColumns . fmap (\n -> fromIntegral n * pgLinePitch (feGeom fe))) set]}
-      USetColumns same set -> nb {nuFlow = nuFlow nb <> [FSetColumns same (fmap (\n -> fromIntegral n * pgLinePitch (feGeom fe)) set)]}
-      UBlank k -> nb {nuFlow = nuFlow nb <> [FBlank (uSpan u) (fromIntegral k)]}
-      UKeepNext k -> nb {nuFlow = nuFlow nb <> [FKeepNext (uSpan u) k]}
+         in nb {nuFlow = nuFlow nb +> control}
+      UColumns set -> nb {nuFlow = nuFlow nb +> [maybe FRestoreColumns (FSwitchColumns . fmap (\n -> fromIntegral n * pgLinePitch (feGeom fe))) set]}
+      USetColumns same set -> nb {nuFlow = nuFlow nb +> [FSetColumns same (fmap (\n -> fromIntegral n * pgLinePitch (feGeom fe)) set)]}
+      UBlank k -> nb {nuFlow = nuFlow nb +> [FBlank (uSpan u) (fromIntegral k)]}
+      UKeepNext k -> nb {nuFlow = nuFlow nb +> [FKeepNext (uSpan u) k]}
       UHeldNeedLines {} -> nb
-      UMaster k -> nb {nuFlow = nuFlow nb <> [FMaster k]}
+      UMaster k -> nb {nuFlow = nuFlow nb +> [FMaster k]}
       _ -> numberText fe (partsAround cu i u) u (cuSingles cu Map.! i) nb
 
 numberHide :: FlowEnv -> Unit -> Maybe AkiAmount -> AkiAmount -> Numbered -> Numbered
@@ -1721,7 +1747,7 @@ numberHide fe u width height nb =
       placed = PlacedFigure content w h Nothing rows [] 0 0 0 Nothing 0 "" 1 (uSpan u) measure Nothing (uIndex u) FigCaptionBelow 0 0 0 rows 0 1 Nothing Nothing Nothing
    in nb
         { nuNext = ident + 1,
-          nuFlow = nuFlow nb <> [FFigure ident h [] []],
+          nuFlow = nuFlow nb +> [FFigure ident h [] []],
           nuFigures = Map.insert ident placed (nuFigures nb),
           nuErrors = nuErrors nb <> [diagnostic "G07165" Error (uSpan u) "黒塗りの幅は段の幅以内の正の寸法で指定します" | w <= 0 || w > measure || h <= 0]
         }
@@ -1773,7 +1799,7 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
             extent = if free then pfExclusionLength pf else fromIntegral (exLines ex) * pagePitch
          in nb
               { nuNext = nextId',
-                nuFlow = nuFlow nb <> [FWrapped nextId extent (unitLabel u) fmarks beside] <> [FContinued (maybe defaultKeep (\(j, _, _) -> keepOf (unitAt Map.! j)) (listToMaybe (reverse paras))) continued | not (null continued)],
+                nuFlow = nuFlow nb +> [FWrapped nextId extent (unitLabel u) fmarks beside] <> [FContinued (maybe defaultKeep (\(j, _, _) -> keepOf (unitAt Map.! j)) (listToMaybe (reverse paras))) continued | not (null continued)],
                 nuLines = Map.union (nuLines nb) sets,
                 nuFigures = Map.insert nextId pf (nuFigures nb),
                 nuErrors = nuErrors nb <> tooNarrow,
@@ -1784,7 +1810,7 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
     | Just pgf <- pfPageFigure pf,
       pgfSpread pgf ->
         let half k = pf {pfPageFigure = Just pgf {pgfHalf = k}, pfCaption = if (k == 0) == (pfCaptionAt pf == FigCaptionAbove) then pfCaption pf else []}
-         in nb {nuNext = nextId + 2, nuFlow = nuFlow nb <> [FSpreadFigure nextId (unitLabel u) fmarks], nuFigures = Map.insert (nextId + 1) (half 1) (Map.insert nextId (half 0) (nuFigures nb)), nuErrors = nuErrors nb <> ferrs}
+         in nb {nuNext = nextId + 2, nuFlow = nuFlow nb +> [FSpreadFigure nextId (unitLabel u) fmarks], nuFigures = Map.insert (nextId + 1) (half 1) (Map.insert nextId (half 0) (nuFigures nb)), nuErrors = nuErrors nb <> ferrs}
   -- a figure that covers a page takes a page of its own, as a turned figure (root ADR 0509)
   _ | isJust (pfPageFigure pf) -> placed (FPageFigure nextId (unitLabel u) fmarks)
   -- a turned figure takes a page of its own (golem-driver ADR 0034)
@@ -1796,11 +1822,11 @@ numberFigure fe cu i u (pf, ferrs, _, fmarks) nb = case pfExclusion pf of
     | pfSplit pf > 1 ->
         let parts = zip [nextId ..] [p {pfPart = (\fp -> fp {fprBase = nextId}) <$> pfPart p} | p <- figureParts (pgLinePitch (feGeom fe)) pf]
             flows = [FFigure j (fromIntegral (pfLines p) * pgLinePitch (feGeom fe)) (if j == nextId then unitLabel u else []) (if null (pfCaption p) then [] else fmarks) | (j, p) <- parts]
-         in nb {nuNext = nextId + length parts, nuFlow = nuFlow nb <> [FSplitFigure flows], nuFigures = foldr (uncurry Map.insert) (nuFigures nb) parts, nuErrors = nuErrors nb <> ferrs}
+         in nb {nuNext = nextId + length parts, nuFlow = nuFlow nb +> [FSplitFigure flows], nuFigures = foldr (uncurry Map.insert) (nuFigures nb) parts, nuErrors = nuErrors nb <> ferrs}
   _ -> placed (FFigure nextId (fromIntegral (pfLines pf) * pgLinePitch (feGeom fe)) (unitLabel u) fmarks)
   where
     nextId = nuNext nb
-    placed f = nb {nuNext = nextId + 1, nuFlow = nuFlow nb <> [f], nuFigures = Map.insert nextId pf (nuFigures nb), nuErrors = nuErrors nb <> ferrs}
+    placed f = nb {nuNext = nextId + 1, nuFlow = nuFlow nb +> [f], nuFigures = Map.insert nextId pf (nuFigures nb), nuErrors = nuErrors nb <> ferrs}
 
 {- | The rows of the parts of a code block (root ADR 0811): two rows of code
 on each side of a break, the first part with the rows of the file name too.
@@ -1817,7 +1843,7 @@ numberCode pitch u cb nb =
       boxes = [LineBox lid [NoteBody key (length body) | k == 0, (key, body) <- cbNotes cb] (if k == 0 then unitLabel u else []) (if k == 0 then cbMarks cb else []) 0 | (k, lid) <- zip [0 :: Int ..] ids]
       set = Map.fromList [(lid, SetLine l (cbSize cb) (cbIndent cb) (if lid == nextId then cbNotes cb else []) [] Nothing 0) | (lid, l) <- zip ids (cbRows cb)]
       info = cbInfo cb
-   in nb {nuNext = nextId + length ids, nuFlow = nuFlow nb <> [FCode (ciGeometry info) (fromIntegral (ciCaptionSpan info) * pitch) (cbFirstRows cb) (codeKeep (cbFirstRows cb)) (isJust (ciContinued info)) boxes], nuLines = Map.union (nuLines nb) set}
+   in nb {nuNext = nextId + length ids, nuFlow = nuFlow nb +> [FCode (ciGeometry info) (fromIntegral (ciCaptionSpan info) * pitch) (cbFirstRows cb) (codeKeep (cbFirstRows cb)) (isJust (ciContinued info)) boxes], nuLines = Map.union (nuLines nb) set}
 
 {- | Numbers the lines of a unit of text: a paragraph, a heading, the title
 of the notes, a term, an entry; a heading too large for the type area is
@@ -1929,13 +1955,13 @@ numberText fe (firstOfBlock, lastOfBlock) u c nb =
         Nothing -> fs'
       lastLine = maybe nextId (lbId . snd) (unsnoc boxes)
       -- a verse line after the first joins the stanza of the lines before it (docs/adr/0180)
-      flow' = case (uStanza u, unsnoc (nuFlow nb)) of
-        (Just i, Just (earlier, FStanza k' vs)) | i > 0 -> earlier <> [FStanza k' (vs <> [boxes])] <> after
+      flow' = case (uStanza u, irUnsnoc (nuFlow nb)) of
+        (Just i, Just (earlier, FStanza k' vs)) | i > 0 -> earlier +> [FStanza k' (vs <> [boxes])] <> after
         -- in a box (docs/adr/0271)
-        (Just i, Just (earlier, FBoxed bid kb ka [FStanza k' vs])) | i > 0 -> earlier <> [FBoxed bid kb ka [FStanza k' (vs <> [boxes])]] <> after
-        (Just _, _) -> nuFlow nb <> before <> boxed [FStanza kp [boxes]] <> after
-        _ -> nuFlow nb <> before <> boxed flowOf <> after
-      boxes' = case (uBox u, uStanza u, unsnoc (nuFlow nb)) of
+        (Just i, Just (earlier, FBoxed bid kb ka [FStanza k' vs])) | i > 0 -> earlier +> [FBoxed bid kb ka [FStanza k' (vs <> [boxes])]] <> after
+        (Just _, _) -> nuFlow nb +> before <> boxed [FStanza kp [boxes]] <> after
+        _ -> nuFlow nb +> before <> boxed flowOf <> after
+      boxes' = case (uBox u, uStanza u, irUnsnoc (nuFlow nb)) of
         (Just _, Just i, Just (_, FBoxed {fbId = bid})) | i > 0 -> Map.adjust (\(bi, ub) -> (bi {bxLast = lastLine}, ub)) bid (nuBoxes nb)
         (Just ub, _, _) -> Map.insert nextId (boxInfoOf (uStyle u) (fromMaybe "body" (ownerStyle u)) ub nextId lastLine, ub) (nuBoxes nb)
         _ -> nuBoxes nb
@@ -2232,7 +2258,7 @@ numberComposedFlow inp geom fe units widths composed =
             let ls = maybe [] cLines (Map.lookup i (cuSingles composed)),
             USeparator appearance <- [uKind u]
           ]
-      start = Numbered 0 [] Map.empty Map.empty Map.empty (deepListErrors fe widths units <> codeErrors <> internalSpacingErrors <> tocLineErrors fe units <> boxErrors fe units <> separatorErrors) Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty
+      start = Numbered 0 Seq.empty Map.empty Map.empty Map.empty (deepListErrors fe widths units <> codeErrors <> internalSpacingErrors <> tocLineErrors fe units <> boxErrors fe units <> separatorErrors) Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty Map.empty
       (numbered, baseSpans, baseFirsts) = foldl stepFiles (start, Map.empty, Map.empty) units
       free = maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)
       besideFirsts =
@@ -2246,7 +2272,7 @@ numberComposedFlow inp geom fe units widths composed =
               ]
       unitFirsts = Map.union (Map.fromList besideFirsts) baseFirsts
       lineSpans = Map.union (Map.fromList [(ident, uSpan (unitAt Map.! i)) | (i, ident) <- besideFirsts]) baseSpans
-      flow = nuFlow numbered
+      flow = foldr (:) [] (nuFlow numbered)
       -- the code blocks of the flow are those of the units, in order
       codeInfos = Map.fromList [(lbId b, (cbInfo cb) {ciFirst = lbId b0}) | (bs@(b0 : _), cb) <- zip [fcRows f | f@FCode {} <- flow] (Map.elems codeBlocks), b <- bs]
       codeNotices = concatMap cbNotices (Map.elems codeBlocks)
@@ -2847,3 +2873,193 @@ marginAcross geom before =
         | pgVertical geom = if before then pw - x - w else x
         | otherwise = if before then ph - y - h else y
    in min (side (pgTypeArea geom)) (side (pgTypeAreaEven geom))
+
+-- Measurement on this branch only.
+
+-- | The labels of the page references in inlines, at any depth.
+irRefs :: [InlineF r] -> [Text]
+irRefs = concatMap $ \case
+  Ref _ RefPage l -> [l]
+  Resolved _ _ _ is -> irRefs is
+  Distribute _ _ is -> irRefs is
+  Boxed _ _ is -> irRefs is
+  Ruby _ _ a -> irRefs (raBase a)
+  Kenten _ _ is -> irRefs is
+  Color _ _ is -> irRefs is
+  CharStyle _ _ is -> irRefs is
+  OpenTypeFeatures _ _ _ is -> irRefs is
+  FontAxes _ _ _ is -> irRefs is
+  FontFallback _ _ is -> irRefs is
+  Outlined _ is -> irRefs is
+  Note _ _ _ nb -> irRefs (concat (noteParagraphs nb))
+  Sidenote _ _ _ nb -> irRefs (concat (noteParagraphs nb))
+  Endnote _ _ _ nb -> irRefs (concat (noteParagraphs nb))
+  Link _ _ is -> irRefs is
+  Lang _ _ is -> irRefs is
+  ChannelItem _ ci -> irRefs (ciBody ci)
+  _ -> []
+
+irUnitRefs :: Unit -> [Text]
+irUnitRefs u =
+  irRefs (uInlines u) <> maybe [] irRefs (uMarker u) <> case uKind u of
+    UTable t -> concatMap irRefs (fromMaybe [] (tableCaption t) : tableHeader t <> concat (tableRows t))
+    UFigure fig -> concatMap (concatMap irRefs . blockInlineLists) (figCaption fig)
+    _ -> []
+
+irRound :: PdfInput -> PageGeometry -> LoadedFonts -> Maybe (Built, [PageOutAt Sp]) -> Built -> [PageOutAt Sp] -> IO ()
+irRound inp geom fonts before built pages
+  | not irEnabled = pure ()
+  | otherwise = do
+      irLog "round" base
+      irLog "round.unitkinds" (Map.toList (Map.fromListWith (+) [(kindName (uKind u), 1) | (_, u) <- bUnits built]))
+      irLog "round.made" (Map.toList (Map.fromListWith (+) ([(kindName (uKind u) <> (if madeByGolem u then " made" else " source"), 1) | (_, u) <- bUnits built] <> [("marker", 1) | (_, u) <- bUnits built, isJust (uMarker u)])))
+      irLog "round.flow" (irTally (map (fmap (const ())) (bFlow built)))
+      irLog "round.slots" (irTally (map (map snd . poSlots) pages))
+      irLog "round.next" next
+      maybe (pure ()) (irLog "round.vsprev" . versus) before
+      irLog "round.end" [("end", 1)]
+  where
+    kindName = \case
+      UHeading {} -> "UHeading"
+      UPara {} -> "UPara"
+      UTable {} -> "UTable"
+      UFigure {} -> "UFigure"
+      UCode {} -> "UCode"
+      UTocEntry {} -> "UTocEntry"
+      _ -> "other"
+    comp = bComposed built
+    singlesOf c = Map.union (cuSingles c) (Map.map fst (cuBesides c))
+    ofBuilt f = [f l | l <- map slLine (Map.elems (bLines built))]
+    num p = length . filter p
+    isBox = \case Box {} -> True; _ -> False
+    isGlue = \case Glue {} -> True; _ -> False
+    cits = concatMap cItems (Map.elems (singlesOf comp))
+    lits = concat (ofBuilt lineItems)
+    assumed = feAssumed (bFlowEnv built)
+    secs = bookSections inp
+    actual = Assumed (labelPages secs pages) (markPages secs pages) Map.empty Map.empty
+    changed f a b = [k | k <- Map.keys (Map.union (f a) (f b)), Map.lookup k (f a) /= Map.lookup k (f b)]
+    refsOf = concatMap (irUnitRefs . snd) (bUnits built)
+    refSet = Set.fromList refsOf
+    refUnits = [i | (i, u) <- bUnits built, refersToPage u]
+    pagesOf' = Map.fromListWith (flip (<>)) [(poNumber p, [p]) | p <- pages]
+    base =
+      [ ("units", length (bUnits built)),
+        ("unit inlines (top)", sum [length (uInlines u) | (_, u) <- bUnits built]),
+        ("units with ref-page", length refUnits),
+        ("ref-page inlines", length refsOf),
+        ("labels referenced", Set.size refSet),
+        ("composed units", Map.size (singlesOf comp)),
+        ("composed tables", Map.size (cuTables comp)),
+        ("composed code blocks", Map.size (cuCodeBlocks comp)),
+        ("composed lines", sum [length (cLines c) | c <- Map.elems (singlesOf comp)]),
+        ("cItems", length cits),
+        ("cItems Box", num isBox cits),
+        ("cItems Glue", num isGlue cits),
+        ("cItems Penalty", num (\i -> not (isBox i) && not (isGlue i)) cits),
+        ("cItems Glue zero", num (\case Glue {itemWidth = 0, itemStretch = 0, itemShrink = 0} -> True; _ -> False) cits),
+        ("SetLine", Map.size (bLines built)),
+        ("SetLine table", sum (map length (Map.elems (bTableLines built)))),
+        ("SetLine note lines", sum [length ls | sl <- Map.elems (bLines built), (_, ls) <- slNotes sl]),
+        ("line items", length lits),
+        ("line items Box", num isBox lits),
+        ("line items Glue", num isGlue lits),
+        ("line items Penalty", num (\i -> not (isBox i) && not (isGlue i)) lits),
+        ("table line items", length (concat [lineItems (slLine sl) | ls <- Map.elems (bTableLines built), (_, sl) <- ls])),
+        ("box chars", sum [T.length (bcText c) | Box _ c <- lits]),
+        ("FlowAt", length (bFlow built)),
+        ("LineBox", length (concatMap flowSlotIds (bFlow built))),
+        ("PageOut", length pages),
+        ("pages", Map.size pagesOf'),
+        ("slots", sum (map (length . poSlots) pages)),
+        ("labels", Map.size (asLabels actual)),
+        ("marks", Map.size (asMarks actual))
+      ]
+    next =
+      let (us', w') = flowUnits (flowEnv inp geom fonts actual)
+          us = bUnits built
+          chLabels = Set.fromList (changed asLabels assumed actual)
+          diff = [i | ((i, a), (_, b)) <- zip us us', a /= b]
+          refChanged = [i | (i, u) <- us', any (`Set.member` chLabels) (irUnitRefs u)]
+       in [ ("changed labels", Set.size chLabels),
+            ("changed labels referenced", Set.size (Set.intersection chLabels refSet)),
+            ("changed marks", length (changed asMarks assumed actual)),
+            ("cuts", Map.size (asCuts assumed)),
+            ("next units count", length us'),
+            ("next widths equal", fromEnum (w' == bWidths built)),
+            ("next units differ", length diff),
+            ("next units with changed ref", length refChanged),
+            ("next first differing unit", maybe (-1) id (listToMaybe diff)),
+            ("next first changed ref unit", maybe (-1) id (listToMaybe refChanged))
+          ]
+    linesOfSlot b = \case
+      SLine i -> at [i]
+      SHeading i n -> at [i .. i + n - 1]
+      SCode i n _ -> at [i .. i + n - 1]
+      _ -> []
+      where
+        at is = [slLine sl | i <- is, Just sl <- [Map.lookup i (bLines b)]] <> [slLine sl | i <- is, (_, sl) <- fromMaybe [] (Map.lookup i (bTableLines b))]
+    shape s = case s of
+      SLine _ -> ("l", 0, 0)
+      SHeading _ n -> ("h", n, 0)
+      SCode _ n m -> ("c", n, m)
+      SFigure _ -> ("f", 0, 0)
+      SWrapped _ -> ("w", 0, 0)
+      _ -> ("p" :: String, 0, 0)
+    structureOf ps = [(poColumn p, poBlank p, [(pos, shape s) | (pos, s) <- poSlots p], [(a, n) | (_, a, n) <- poFootnotes p], poLines p) | p <- ps]
+    contentOf b ps = [concatMap (linesOfSlot b . snd) (poSlots p) | p <- ps]
+    versus (b0, ps0) =
+      let us0 = bUnits b0
+          us = bUnits built
+          sameUnits = length us0 == length us && bWidths b0 == bWidths built
+          unchanged = if sameUnits then Set.fromList [i | ((i, u), (_, u')) <- zip us us0, u == u', not (refersToPage u)] else Set.empty
+          s0 = singlesOf (bComposed b0)
+          s1 = singlesOf comp
+          recomposed = [i | i <- Map.keys s1, Set.notMember i unchanged]
+          sameLines i = fmap cLines (Map.lookup i s0) == fmap cLines (Map.lookup i s1)
+          sameCount i = fmap (length . cLines) (Map.lookup i s0) == fmap (length . cLines) (Map.lookup i s1)
+          p0 = Map.fromListWith (flip (<>)) [(poNumber p, [p]) | p <- ps0]
+          keys = Map.keys (Map.union p0 pagesOf')
+          sameStructure k = fmap structureOf (Map.lookup k p0) == fmap structureOf (Map.lookup k pagesOf')
+          sameContent k = fmap (contentOf b0) (Map.lookup k p0) == fmap (contentOf built) (Map.lookup k pagesOf')
+          diffS = filter (not . sameStructure) keys
+          diffC = filter (not . sameContent) keys
+       in [ ("reusable (same count and widths)", fromEnum sameUnits),
+            ("units not refersToPage and equal", Set.size unchanged),
+            ("text units recomposed", length recomposed),
+            ("tables recomposed", length [() | i <- Map.keys (cuTables comp), Set.notMember i unchanged]),
+            ("recomposed with equal lines", length (filter sameLines recomposed)),
+            ("recomposed with equal line count", length (filter sameCount recomposed)),
+            ("composed lines recomposed", sum [length (cLines (s1 Map.! i)) | i <- recomposed]),
+            ("pages", length keys),
+            ("pages with other structure", length diffS),
+            ("pages with other lines", length diffC),
+            ("first page with other lines", fromMaybe 0 (listToMaybe diffC)),
+            ("PageOut equal", length (filter id (zipWith (==) ps0 pages))),
+            ("flow equal", length (filter id (zipWith (==) (bFlow b0) (bFlow built))))
+          ]
+
+irPutAssumed :: Assumed -> B.Put
+irPutAssumed (Assumed ls ms _ _) = do
+  B.put [(T.unpack k, label v) | (k, v) <- Map.toList ls]
+  B.put [((let FileId f = spanFile s in f, spanStart s, spanEnd s, spanNth s), label v) | (s, v) <- Map.toList ms]
+  where
+    label (PageLabel i n nt f) = (i, n, T.unpack . notationName <$> nt, f)
+
+irGetAssumed :: B.Get Assumed
+irGetAssumed = do
+  ls <- B.get
+  ms <- B.get
+  pure (Assumed (Map.fromList [(T.pack k, label v) | (k, v) <- ls]) (Map.fromList [((mkSpan (FileId f) s e) {spanNth = n}, label v) | ((f, s, e, n), v) <- ms]) Map.empty Map.empty)
+  where
+    label (i, n, nt, f) = PageLabel i n (nt >>= notationNamed . T.pack) f
+
+infixl 5 +>
+
+(+>) :: Seq.Seq a -> [a] -> Seq.Seq a
+s +> xs = foldl (Seq.|>) s xs
+
+irUnsnoc :: Seq.Seq a -> Maybe (Seq.Seq a, a)
+irUnsnoc s = case Seq.viewr s of
+  Seq.EmptyR -> Nothing
+  a Seq.:> x -> Just (a, x)
