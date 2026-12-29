@@ -5,13 +5,13 @@ size = "B5"
 binding = "left"
 writing-mode = "horizontal"
 
-# 本文 13Q、行送り 22H、一行 40 字、34 行（ADR 0024 の出発点のまま）。
-# 版面は幅 130mm、高さ 184.75mm になり、B5（182mm × 257mm）の
+# 本文 13Q、行送り 22H、一行 40 字、37 行。
+# 版面は幅 130mm、高さ 201.25mm になり、B5（182mm × 257mm）の
 # 天に 28mm、ノドに 24mm を取る。
 [page.grid]
 font-size = "13Q"
 characters = 40
-lines = 34
+lines = 37
 line-pitch = "22H"
 position = { top = "28mm", gutter = "24mm" }
 
@@ -93,11 +93,27 @@ column-gap = "2zw"
 code = { cmyk = [90, 50, 0, 20] }
 code-bg = { cmyk = [0, 0, 0, 8] }
 
+# 柱とノンブルの段落：小口の側に寄せる
+[paragraph-styles.header]
+first-line-indent = "0zw"
+align = "away-from-spine"
+
+# 柱とノンブルを並べるフレーム：版面のすぐ上に、版面と同じ幅で置く
+[frames.header]
+x = "24mm"
+y = "19.2mm"
+width = "130mm"
+height = "5mm"
+x-from = "inside"
+paragraph-style = "header"
+markup = { even = "[folio][aki 1zw][running-head]", odd = "[running-head][aki 1zw][folio]" }
+
 [masters.body]
-folio = { position = "bottom-outside", format = "{n}" }
+frames = ["header"]
+folio = { position = "frame", format = "{n}" }
 
 [masters.body.running-head]
-position = "top-outside"
+position = "frame"
 content = "heading.1.short"
 
 # 注の印を本文の 0.65 倍の大きさで組む（golem-driver ADR 0025、docs/adr/0177、docs/manual-policy.md）。

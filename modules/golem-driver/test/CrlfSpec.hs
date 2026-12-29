@@ -124,14 +124,15 @@ crlfTests =
           starts
         -- the page after @page-break starts at the text after its CRLF
         assertBool (show starts) (any (\(l, c) -> (T.lines (T.replace "\r\n" "\n" src) !! l, c) == ("改ページの後の本文。", 0)) starts),
-      testCase "root_adr0685_a1_project: with --source-map the PDF and pages.json do not change, and each pageStart is the original bytes after CRLF" $
+      testCase "root ADR 0685 A1, root ADR 0823 I1 and I3: --source-map preserves PDF, pages and diagnostics across CRLF" $
         withSystemTempDirectory "golem-crlf-map" $ \tmp -> do
           let src = mixed source
               bytes = TE.encodeUtf8 src
               run sourceMap = do
                 r <- build (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider, optSourceMap = sourceMap}
                 assertEqual "no errors" [] [diagMessage d | d <- brDiagnostics r, isError d]
-                traverse BS.readFile (filter (".pdf" `isSuffixOf`) (brWritten r) <> [tmp </> "build/pdf/pages.json"])
+                files <- traverse BS.readFile (filter (".pdf" `isSuffixOf`) (brWritten r) <> [tmp </> "build/pdf/pages.json"])
+                pure (files, brDiagnostics r)
           writeProject tmp miniManifest horizontalPages src (fakeFontFiles <> [("values.gm", TE.encodeUtf8 (mixed values))])
           withMap <- run True
           json <- TE.decodeUtf8 <$> BS.readFile (tmp </> "build/pdf/layout-map.json")

@@ -261,7 +261,7 @@ notice には、ほかの二つと違う性質が三つある。
 | G07100 | [code: @page-lines] で減らした段の残りより高い見出し |
 | G07101 | 線のないダッシュの字形で、二倍ダッシュの線をつながずに描いた |
 | G07112 | 空の段にも入らないので [code: keep-first-lines] と [code: keep-last-lines] で分けた [code: keep-all-lines] の段落 |
-| G07113 | 空の段で [code: keep-first-lines] か [code: keep-last-lines] より短くした段落の部分 |
+| G07113 | 空の段で [code: keep-first-lines] か [code: keep-last-lines] より短くした段落の部分と、空の段で二行に満たない部分に分けたコードブロック |
 | G07123 | 前後が語の字でないので分割の候補にしなかったソフトハイフン |
 | G07124 | 改行しない文字の中か隣にあるので分割の候補にしなかったソフトハイフン |
 | G07126 | 同じ行の隣の字にかかる約物の字面 |

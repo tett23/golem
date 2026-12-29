@@ -19,7 +19,7 @@ where
 import Control.DeepSeq (NFData)
 import Data.Text (Text)
 import GHC.Generics (Generic)
-import Golem.Syntax.Span (SrcSpan)
+import Golem.Syntax.Span (FileId, SrcSpan)
 
 type Point = (Double, Double)
 
@@ -73,12 +73,21 @@ data TikzPath = TikzPath
 data LabelPart
   = Literal !Text
   | Formula !Text
+  | -- | a piece of a formula, from 0, between the places where a line can break in it (root ADR 0805)
+    FormulaPiece !Int !Text
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
 
--- | A part of a label and its size, as a multiple of the size of the type of the figure (root ADR 0804).
+-- | A part of a label (root ADR 0804, 0805).
 data LabelRun = LabelRun
-  { lrScale :: !Double,
+  { {- | where it starts from the start of the line, in a line that the line
+    breaking of the body made; 'Nothing' for a part right after the one
+    before it, whose type is set as one string, without the spacing of a line
+    -} lrX :: !(Maybe Double),
+    -- | its size, as a multiple of the size of the type of the figure
+    lrScale :: !Double,
+    -- | the names of its character styles, the outermost first
+    lrStyle :: ![Text],
     lrPart :: !LabelPart
   }
   deriving stock (Eq, Show, Generic)
@@ -112,7 +121,11 @@ data TikzFigure = TikzFigure
     tfHeight :: !Double,
     -- | from the bottom of the box up to the baseline of the line it stands in, 0 in a figure of its own (root ADR 0786)
     tfBaseline :: !Double,
-    tfItems :: ![TikzItem]
+    tfItems :: ![TikzItem],
+    -- | the lines of nodes of @text width@ that are longer than it: the statement of each, and by how much (root ADR 0805)
+    tfOverfull :: ![(SrcSpan, Double)],
+    -- | the file whose character styles its type has
+    tfFile :: !FileId
   }
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)

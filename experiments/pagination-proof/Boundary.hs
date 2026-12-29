@@ -77,7 +77,7 @@ flowOf = \case
   Table base sp h rows c below ->
     let rowLines = zipWith lines' (scanl (+) (base + h) rows) rows
      in FTable base sp (lines' base h) rowLines (lines' (base + h + sum rows) c) below
-  Code g c f cont base n -> FCode (geometry g) c f cont (lines' base n)
+  Code g c f cont base n -> FCode (geometry g) c f (Keep (f + 1) 2 False) cont (lines' base n)
   Ruled i b a j body base ->
     FRuled i (sideOf i <$ guard b) (sideOf i <$ guard a) j ruleGrid 0 $ case body of
       Left n -> RuledLines defaultKeep (lines' base n)
@@ -351,6 +351,7 @@ unmet = \case
   SplitKept i -> "!split" <> show i
   ShortPart FirstPart i w g -> "!first" <> show i <> ":" <> show w <> ":" <> show g
   ShortPart LastPart i w g -> "!last" <> show i <> ":" <> show w <> ":" <> show g
+  ShortCodePart i -> "!code" <> show i
   UnplaceableFootnote (NoteId _ i) n -> "!unplaceable" <> show i <> ":" <> show n
   UnmetAdjust _ n limit -> "!adjust" <> show n <> ":" <> show limit
   other -> "!" <> show other

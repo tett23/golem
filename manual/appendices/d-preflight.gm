@@ -102,7 +102,7 @@ allowed = ["gray"]
 | キー | print の既定 | 意味 |
 |:---|:---|:---|
 | [code: severity] | [code: "warning"] | 重さです。 |
-| [code: min-size] | [code: "5pt"] | これより小さい文字を報告します。 |
+| [code: min-size] | [code: "5pt"] | これより小さい文字を報告します。図版に置いた字（[code: Label]）は、図版を拡大、縮小した後の大きさで調べます。 |
 | [code: multi-ink-only] | [code: true] | 真なら、二つ以上の版を使う色の文字だけを対象にします。 |
 
 @nonumber
@@ -146,6 +146,7 @@ color = { error-below = 150, warning-below = 300 }
 PDF の図版では、中で使う色空間のうち許さないものを、まとめて一つの診断にします。
 PDF の図版の中の色の情報を持たない RGB の色と、SVG の図版は、[code: "rgb"] として扱います。
 関数が返す図版（[code: Layout.Drawing] と [code: Pdf.Program]）では、描くのに使った色空間を調べます。
+図版に置いた字（[code: Label]）の色も、これに含めます。
 特色と加工版のスウォッチは数えず、[code: cmyk] のスウォッチは墨だけでも [code: "cmyk"] とします。
 [code: allowed] には、許す色空間を [code: "cmyk"]、[code: "gray"]、[code: "rgb"] から選んで並べます。
 

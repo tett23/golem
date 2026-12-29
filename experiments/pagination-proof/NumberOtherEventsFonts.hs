@@ -35,7 +35,7 @@ shape = \case
   FParagraph _ rows -> SPara (map lbId rows)
   FStanza _ verses -> SStanza (map (map lbId) verses)
   FBoxed {fbBody = body} -> SBoxed (map shape body)
-  FCode _ _ _ _ rows -> SCode (map lbId rows)
+  FCode _ _ _ _ _ rows -> SCode (map lbId rows)
   FFigure ident _ _ _ -> SFigure ident
   FPageFigure ident _ _ -> SPageFigure ident
   FSpace _ -> SFree "space"
@@ -88,7 +88,7 @@ flatten = concatMap $ \case
   FParagraph _ rows -> map lbId rows
   FStanza _ verses -> map lbId (concat verses)
   FBoxed {fbBody = body} -> flatten body
-  FCode _ _ _ _ rows -> map lbId rows
+  FCode _ _ _ _ _ rows -> map lbId rows
   _ -> []
 
 main :: IO ()

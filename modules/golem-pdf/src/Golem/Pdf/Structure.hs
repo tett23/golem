@@ -122,6 +122,7 @@ data StructElem = StructElem
     seType :: !StructType,
     seLang :: !(Maybe Text),
     seAlt :: !(Maybe Text),
+    seActualText :: !(Maybe Text),
     seId :: !(Maybe Text),
     seAttrs :: ![Attribute],
     seKids :: ![StructKid]
@@ -133,4 +134,4 @@ data StructKid = KidElem !StructElem | KidLeaf !LeafId | KidAnnot !AnnotId
 
 -- | An element of a type with its kids, and nothing else.
 structElem :: StructType -> [StructKid] -> StructElem
-structElem t = StructElem t Nothing Nothing Nothing []
+structElem t = StructElem t Nothing Nothing Nothing Nothing []

@@ -1,7 +1,7 @@
 {- | PDF math layout tests (root ADR 0640): inline and display math with a
 real OpenType MATH font, vertical text rotation, and G08800/G08801/I8 target gating.
 -}
-module MathPdfSpec (mathPdfTests) where
+module MathPdfSpec (mathPdfTests, withCustomMathBook) where
 
 import Codec.Archive.Zip qualified as Zip
 import Control.Monad (forM_)
@@ -15,8 +15,10 @@ import Golem.Driver
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), Severity (..))
 import Support
 import System.Directory (copyFile, createDirectoryIfMissing, listDirectory)
+import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
+import System.Process (readProcessWithExitCode)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -24,7 +26,20 @@ mathPdfTests :: TestTree
 mathPdfTests =
   testGroup
     "math layout in PDF (root ADR 0640)"
-    [ testCase "root ADR 0640 I2: PDF build with [fonts.math] lays out inline and display math with Formula structure elements" $
+    [ testCase "root ADR 0828 I1: pdftotext reads an inline formula once between its text" $
+        withCustomMathBook ["[math.macros]", "R = \"\\\\frac{1}{2}\""] [("ch01.gm", "# 第一章\n\n前[math: \\R]後。\n")] $ \dir -> do
+          r <- build (defaultOptions dir) {optTargets = Just [TargetPdf, TargetPdfScreen], optFonts = realProvider}
+          [d | d <- brDiagnostics r, diagSeverity d == Error] @?= []
+          tool <- pdftotextTool
+          forM_ tool $ \pdftotext -> forM_ [p | p <- brWritten r, ".pdf" `T.isSuffixOf` T.pack p] $ \path -> do
+            (exit, out, err) <- readProcessWithExitCode pdftotext ["-enc", "UTF-8", path, dir </> "extracted.txt"] ""
+            assertEqual (out <> err) ExitSuccess exit
+            extracted <- TE.decodeUtf8 <$> BS.readFile (dir </> "extracted.txt")
+            let (_, afterBefore) = T.breakOn "前" extracted
+                (_, afterFormula) = T.breakOn "\\frac{1}{2}" afterBefore
+            assertBool (T.unpack extracted) ("後" `T.isInfixOf` afterFormula)
+            T.count "\\frac{1}{2}" extracted @?= 1,
+      testCase "root ADR 0640 I2: PDF build with [fonts.math] lays out inline and display math with Formula structure elements" $
         withMathBook True True False $ \dir -> do
           r <- build (defaultOptions dir) {optTargets = Just [TargetPdf], optFonts = realProvider}
           let errs = [d | d <- brDiagnostics r, diagSeverity d == Error]
@@ -101,7 +116,8 @@ mathPdfTests =
           streams <- pageContents pdfRaw
           let joined = BS.concat streams
           assertBool ("ActualText has expanded \\frac{1}{2} in " <> show joined) ("/ActualText (\\frac{1}{2})" `BS.isInfixOf` joined || "/ActualText (\\\\frac{1}{2})" `BS.isInfixOf` joined)
-          assertBool "Alt has expanded \\frac{1}{2}" ("/Alt (\\frac{1}{2})" `BS.isInfixOf` pdfRaw || "/Alt (\\\\frac{1}{2})" `BS.isInfixOf` pdfRaw)
+          assertBool "Formula ActualText has expanded \\frac{1}{2}" ("/ActualText (\\frac{1}{2})" `BS.isInfixOf` pdfRaw || "/ActualText (\\\\frac{1}{2})" `BS.isInfixOf` pdfRaw)
+          assertBool "Formula Alt would read expanded \\frac{1}{2}" (not ("/Alt (\\frac{1}{2})" `BS.isInfixOf` pdfRaw || "/Alt (\\\\frac{1}{2})" `BS.isInfixOf` pdfRaw))
           txtFiles <- listDirectory (dir </> "build/text/horizontal")
           case txtFiles of
             [f] -> do

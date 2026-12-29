@@ -15,6 +15,7 @@ import Golem.Length (Sp (..))
 import Golem.Project.Style.Types (KeepParts (..))
 import Golem.Syntax (FileId (..), SrcSpan, mkSpan)
 import PaginateFixtures (breakingBefore, noAvoid, paginate, paginateIn)
+import SwitchSpaces
 import Test.Tasty hiding (after)
 import Test.Tasty.HUnit
 
@@ -301,18 +302,18 @@ physicalPaginateTests =
         let geometry = codeGeometry 10 16 10 0
             cfg = settings {physicalCapacity = 64, physicalMaxCapacity = 64, physicalSeparator = 16}
         forM_ [1, 3] $ \count -> do
-          pages <- either (assertFailure . show) pure (paginatePhysical cfg [FCode geometry 16 1 False [(line 0) {lbNotes = [NoteBody (NoteId span0 0) count]}]])
+          pages <- either (assertFailure . show) pure (paginatePhysical cfg [FCode geometry 16 1 defaultKeep False [(line 0) {lbNotes = [NoteBody (NoteId span0 0) count]}]])
           sum [n | page <- pages, (_, _, n) <- poFootnotes page] @?= count
           [(ident, first, n) | page <- take 1 pages, (ident, first, n) <- poFootnotes page] @?= [(NoteId span0 0, 0, 1)]
           [slot | page <- pages, (_, slot) <- poSlots page] @?= [SCode 0 1 1],
       testCase "root ADR 0482 I4: an empty column too short for code caption first row separator and one note line fails" $ do
         let geometry = codeGeometry 10 16 10 0
             cfg = settings {physicalCapacity = 48, physicalMaxCapacity = 48, physicalSeparator = 16}
-        paginatePhysical cfg [FCode geometry 16 1 False [noteLine 0]] @?= Left (PhysicalFootnoteTooTall (NoteId span0 0)),
+        paginatePhysical cfg [FCode geometry 16 1 defaultKeep False [noteLine 0]] @?= Left (PhysicalFootnoteTooTall (NoteId span0 0)),
       testCase "root ADR 0397 I8: a code block splits by rows" $
         let geometry = codeGeometry 10 16 10 0
-         in slots (paginatePhysical settings [FCode geometry 0 1 False [line 0, line 1, line 2]])
-              @?= Right [[(0, SCode 0 2 2)], [(0, SCode 2 1 1)]],
+         in slots (paginatePhysical settings [FCode geometry 0 1 defaultKeep False [line 0, line 1, line 2, line 3]])
+              @?= Right [[(0, SCode 0 2 2)], [(0, SCode 2 2 2)]],
       testCase "root ADR 0397 I8: no-break keeps the preceding paragraph with the next" $
         slots (paginatePhysical settings [FParagraph defaultKeep [line 0], FParagraph defaultKeep [line 1], FNoBreak span0, FParagraph defaultKeep [line 2]])
           @?= Right [[(0, SLine 0)], [(0, SLine 1), (16, SLine 2)]],
@@ -412,7 +413,7 @@ physicalPaginateTests =
           @?= Right [[(0, SLine 99)], [(0, SLine 0), (16, SLine 1), (32, SLine 2)]],
       testCase "root ADR 0397 I8: keep-with-next reserves code caption and minimum initial rows" $
         let geometry = codeGeometry 10 16 10 0
-         in slots (paginatePhysical settings {physicalCapacity = 64, physicalMaxCapacity = 64} [FParagraph (Keep 1 1 False) [line 99], FParagraph (Keep 1 1 False) [line 0], FKeepNext span0 1, FCode geometry 16 2 False [line 1, line 2]])
+         in slots (paginatePhysical settings {physicalCapacity = 64, physicalMaxCapacity = 64} [FParagraph (Keep 1 1 False) [line 99], FParagraph (Keep 1 1 False) [line 0], FKeepNext span0 1, FCode geometry 16 2 (Keep 3 2 False) False [line 1, line 2]])
               @?= Right [[(0, SLine 99)], [(0, SLine 0), (16, SCode 1 2 2)]],
       testCase "root ADR 0397 I8 I9: table header notes reserve the first body row" $ do
         let result = paginatePhysical settings {physicalCapacity = 64, physicalMaxCapacity = 64, physicalSeparator = 10} [FTable 10 0 [longNoteLine 0] [[line 1]] [] False]
@@ -552,7 +553,7 @@ physicalPaginateTests =
           @?= Left (PhysicalTableCaptionTooTall 10),
       testCase "root ADR 0397 I8, I13: a code block minimum part must fit" $
         let geometry = codeGeometry 10 16 10 16
-         in paginatePhysical settings [FCode geometry 0 1 False [line 0]]
+         in paginatePhysical settings [FCode geometry 0 1 defaultKeep False [line 0]]
               @?= Left (PhysicalCodeTooTall 0),
       testCase "root ADR 0397 I8: a section column start in an empty column stays there" $
         fmap (map poNumber) (paginatePhysical settings [FSection (OfParagraph span0) BreakColumn, FParagraph defaultKeep [line 0]])
@@ -621,7 +622,7 @@ physicalPaginateTests =
           @?= Right [[(0, SWrapped 10)], [(0, SLine 0)]],
       testCase "root ADR 0397 I8: code starts after a physical boundary space" $
         let geometry = codeGeometry 10 16 10 0
-         in slots (paginatePhysical settings {physicalCapacity = 70, physicalMaxCapacity = 70} [FParagraph defaultKeep [line 0], FSpace 3, FCode geometry 0 1 False [line 1]])
+         in slots (paginatePhysical settings {physicalCapacity = 70, physicalMaxCapacity = 70} [FParagraph defaultKeep [line 0], FSpace 3, FCode geometry 0 1 defaultKeep False [line 1]])
               @?= Right [[(0, SLine 0), (19, SCode 1 1 1)]],
       testCase "root ADR 0397 I13: every table row must fit with its repeated header" $
         paginatePhysical settings [FTable 10 0 [line 0] [[line 1], [line 2, line 3, line 4]] [] False]
@@ -634,7 +635,7 @@ physicalPaginateTests =
           @?= Right [(2, [(0, SLine 0), (16, SLine 1)])],
       testCase "root ADR 0397 I13: a code minimum skips an empty shortened column" $
         let geometry = codeGeometry 10 16 10 0
-         in fmap (map (\page -> (poNumber page, poSlots page))) (paginatePhysical settings [FAdjustLines span0 (-1), FCode geometry 0 2 False [line 0, line 1]])
+         in fmap (map (\page -> (poNumber page, poSlots page))) (paginatePhysical settings [FAdjustLines span0 (-1), FCode geometry 0 2 (Keep 3 2 False) False [line 0, line 1]])
               @?= Right [(2, [(0, SCode 0 2 2)])],
       testCase "root ADR 0397 I9: keep-with-next counts the next line and its note" $
         slots (paginatePhysical settings {physicalCapacity = 70, physicalMaxCapacity = 70, physicalSeparator = 10} [FParagraph defaultKeep [line 0], FParagraph defaultKeep [line 1], FKeepNext span0 1, FParagraph defaultKeep [noteLine 2]])
@@ -792,6 +793,7 @@ physicalPaginateTests =
       <> continuedLineLessBoxTests
       <> indexColumnNotesTests
       <> indexOnAdjustedPageTests
+      <> switchSpaceTests
       <> joinedRuleTests
       <> outsideRuleTests
 
@@ -970,8 +972,8 @@ continuedLineLessBoxTests =
         <> [FParagraph defaultKeep (map line [30 .. 30 + more - 1]) | more > 0]
     -- a code row, two code rows, a wrapped figure without side lines, or a text line
     lastOf = \case
-      0 -> FCode geometry 0 1 False [line 10]
-      1 -> FCode geometry 0 1 False [line 10, line 11]
+      0 -> FCode geometry 0 1 defaultKeep False [line 10]
+      1 -> FCode geometry 0 1 defaultKeep False [line 10, line 11]
       2 -> FWrapped 1 10 [] [] []
       _ -> FParagraph defaultKeep [line 10]
 
@@ -1042,6 +1044,62 @@ indexOnAdjustedPageTests =
     tens a b = [fromIntegral (10 * i) | i <- [a .. b]]
     -- the starts of the entries on a page, column by column
     indexAt page pages = [at | p <- pages, poNumber p == page, (at, SLine i) <- poSlots p, i >= 100]
+
+-- | The spaces before a switch from a set of one column in free alignment (root ADR 0819).
+switchSpaceTests :: [TestTree]
+switchSpaceTests =
+  [ testCase "root ADR 0819 I2, I3, I4, I6, I8, I9: freely, whatever the lines before, the note, the space and the block after, the columns start after the space or on the next page" $
+      forM_ (switchCases [0, 1 / 2, 1, 5 / 4, 2, 3]) $ \c -> do
+        pages <- either (assertFailure . show) pure (paginatePhysical cfg (switchFlows across c))
+        let (page, at, blanks) = expectedStart c
+        assertEqual (show c) (Just (Started page [across at] [across at] blanks)) (started pages)
+        assertBool (show c) (and [l + 10 <= 10 * fromIntegral (switchNoteStart c) | p <- pages, poNumber p == 1, csColumns (poColumnSet p) == 2, (l, SLine _) <- poSlots p])
+        when (scSpace c > 0 && scBefore c > 0) $ assertEqual (show c) [] [() | p <- pages, TallHeadingExtent {} <- poUnmet p],
+    testCase "root ADR 0819 I7: with whole lines, the columns start at the same line on the grid and freely" $
+      forM_ (switchCases [0 .. 3]) $ \c -> do
+        pages <- either (assertFailure . show) pure (paginatePhysical cfg (switchFlows across c))
+        let onGrid = map (fmap (\l -> 10 * fromIntegral l)) (paginate 1 10 (switchFlows round c))
+        assertEqual (show c) (started onGrid) (started pages),
+    testCase "root ADR 0819 I7: freely as on the grid, the spaces add up, a figure counts whole, one of a page of its own as a line, a term with its definition, and a break drops the space" $
+      forM_ [(before, flows) | before <- [0 .. 9], flows <- following] $ \(before, flows) -> do
+        let input :: (Num a) => (Int -> a) -> [FlowAt a]
+            input size = [FParagraph defaultKeep (map line [0 .. before - 1]) | before > 0] <> flowsAt size flows
+        free <- either (assertFailure . show) pure (paginatePhysical cfg (input (fromIntegral . (* 10))))
+        let lineOf pages = [(poNumber p, at) | p <- pages, (at, SLine 200) <- poSlots p]
+            onGrid = map (fmap (\l -> 10 * fromIntegral l)) (paginate 1 10 (input id))
+        assertEqual (show (before, flows)) (lineOf onGrid, dropped onGrid) (lineOf free, dropped free),
+    testCase "root ADR 0819 I5: freely, from a set of two columns, the block after the switch starts the next page whatever the space" $
+      forM_ [(n, s, f) | n <- [1 .. 20], s <- [0 .. 3], f <- [FSpace (fromIntegral s * 10), FBlank span0 s]] $ \(n, s, f) -> do
+        pages <- either (assertFailure . show) pure (paginatePhysical cfg {physicalColumns = two} [FParagraph defaultKeep (map line [0 .. n - 1]), f, FSetColumns False (ColumnSet 1 0 0 0), FParagraph defaultKeep [line 100, line 101]])
+        assertEqual (show (n, s, f)) [(2, 0)] [(poNumber p, l) | p <- pages, (l, SLine 100) <- poSlots p]
+  ]
+  where
+    cfg = settings {physicalPagePitch = 10, physicalFontSize = 10, physicalCapacity = 100, physicalMaxCapacity = 200, physicalSeparator = 10}
+    two :: (Num a) => ColumnSetAt a
+    two = ColumnSet 2 0 0 0
+    across :: Rational -> Sp
+    across n = Sp (round (10 * n))
+    dropped pages = length [() | p <- pages, DroppedBlank _ <- poUnmet p]
+    following = [minBound .. maxBound :: Following]
+    flowsAt :: (Num a) => (Int -> a) -> Following -> [FlowAt a]
+    flowsAt size = \case
+      SpaceAndBlank -> [FSpace (size 1), FBlank span0 1, FSetColumns True two, text]
+      WaitingFigure' -> [FSpace (size 1), FFigure 50 (size 4) [] [], FSpace (size 1), FSetColumns True two, text]
+      FigureAfter -> [FSpace (size 1), FSetColumns True two, FFigure 50 (size 5) [] [], text]
+      PageFigureAfter -> [FSpace (size 1), FSetColumns True two, FPageFigure 50 [] [], text]
+      TermAfter -> [FBlank span0 1, FSetColumns True two, FDefTerm [line 60], text]
+      TableAfter -> [FSpace (size 1), FSetColumns True two, FTable 60 (size 1) [line 60] [[line 61]] [] False, text]
+      PageBreakAfter -> [FBlank span0 1, FSetColumns True two, FBreak BreakPage, text]
+      ColumnBreakAfter -> [FBlank span0 1, FSetColumns True two, FBreak BreakColumn, text]
+      TwoSwitches -> [FBlank span0 1, FSetColumns True two, FSetColumns False (ColumnSet 3 0 0 0), text]
+      NeedBefore -> [FNeedLines span0 3, FBlank span0 1, FSetColumns True two, text]
+      NeedAfter -> [FSpace (size 1), FSetColumns True two, FNeedLines span0 3, text]
+    text :: FlowAt a
+    text = FParagraph defaultKeep [line 200]
+
+-- | What is around the switch, beside the block before it.
+data Following = SpaceAndBlank | WaitingFigure' | FigureAfter | PageFigureAfter | TermAfter | TableAfter | PageBreakAfter | ColumnBreakAfter | TwoSwitches | NeedBefore | NeedAfter
+  deriving stock (Show, Enum, Bounded)
 
 {- | The rules of a column of the free placement that are not in it: a rule
 of keep-in-column = true starts at or after the start of the column and its
