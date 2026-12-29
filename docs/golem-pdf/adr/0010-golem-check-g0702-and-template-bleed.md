@@ -1,6 +1,6 @@
 # ADR 0010: `golem check` の G07002 の条件と、雛形の塗り足し
 
-Status: accepted
+Status: superseded [{"part":"雛形のプリフライトに G09014 が残ること","by":["docs/adr/0829-give-print-projects-an-output-intent.md"]}]
 
 ## 文脈
 
