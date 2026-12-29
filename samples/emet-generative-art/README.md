@@ -31,10 +31,20 @@ Emet のブロック関数は、図版の寸法と描画項目に原稿の代替
 画面用は `golem build --target pdf-screen` で `build/pdf-screen/` に書く。
 最初の 10 点の命令は `functions/gallery.emet`、グラデーションの 10 点は `functions/gradients.emet`、21 点目以降は `functions/series.emet` にある。
 21 点目以降の描画規則は `functions/studies.emet` と `functions/experiments.emet` に書く。
-原稿では `@gallery.meridian "Thin black curves on white paper."` や `@series.silver-thread-01 "Fine black curves crossing in a warped loom."` のように、命令に代替テキストを渡す。
+原稿では `@gallery.meridian [= vars.seed] "Thin black curves on white paper."` や `@series.silver-thread-01 [= vars.seed] "Fine black curves crossing in a warped loom."` のように、命令にシード値と代替テキストを渡す。
 グラデーションと色は `style.toml` で定義する。
 別の Golem を使う場合は `GOLEM=/path/to/golem ./build.sh` とする。
-Tidal Archive のモデル番号と図柄を変えるには、`.gm` の `tidalModel` を変更する。
+
+### シード値
+
+100 点の図柄は、`manifest.toml` の `[vars]` の `seed` で決まる。
+既定は 571 で、同じシード値からは同じ冊子ができる。
+別の図柄にするには、`seed` を 0 から 999982 までの別の整数に書き換えて組み直す。
+図版ごとの線の本数や線幅など、キャプションに書いた値はシード値で変わらない。
+ただし、Tidal Archive のキャプションの MODEL には、シード値がそのまま入る。
+
+原稿は `[= vars.seed]` で読んだシード値を各命令に渡す。
+`functions/noise.emet` は、シード値、図版の番号、要素の番号から擬似乱数を作る。
 
 ### 全100点
 
