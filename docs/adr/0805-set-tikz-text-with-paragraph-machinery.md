@@ -1,6 +1,6 @@
 # ADR 0805: TikZ の字を、本文の文字スタイルと行分割で組む
 
-Status: accepted
+Status: superseded [{"part":"「折り返し」の行送り","by":["docs/adr/0820-widen-tikz-lines-around-tall-formulas.md"],"kind":"replace"}]
 
 ## 文脈
 

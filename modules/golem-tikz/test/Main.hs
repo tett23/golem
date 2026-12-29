@@ -22,7 +22,7 @@ env :: TikzEnv
 env =
   TikzEnv
     { teColor = const Nothing,
-      teNode = \runs -> NodeBox (sum [5 * lrScale r * widthOf (lrPart r) | r <- runs]) (7 * maximum (map lrScale runs)) (2 * maximum (map lrScale runs)),
+      teNode = \runs -> NodeBox (sum [5 * lrScale r * widthOf (lrPart r) | r <- runs]) (7 * maximum (map lrScale runs)) (2 * maximum (map lrScale runs)) (8.8 * maximum (map lrScale runs)),
       teLines = fixedLines,
       teFile = FileId 0,
       teFontSize = 10,
@@ -51,7 +51,10 @@ fixedLines width _ = map (lineOf 0) . go 0 [] . concatMap unitsOf
       Literal t -> 5 * lrScale run * fromIntegral (T.length t)
       Formula t -> 5 * lrScale run * (fromIntegral (T.length t) + 2)
       FormulaPiece _ t -> 5 * lrScale run * (fromIntegral (T.length t) + 2)
-    lineOf x line = TextLine (sum (map widthOf line)) 7 2 (zipWith (\at run -> run {lrX = Just at}) (scanl (+) x (map widthOf line)) line)
+    lineOf x line =
+      let scale = maximum (map lrScale line)
+          runs = zipWith (\at run -> run {lrX = Just at}) (scanl (+) x (map widthOf line)) line
+       in TextLine (sum (map widthOf line)) (7 * scale) (2 * scale) (8.8 * scale) runs
 
 loc :: Text -> [LocatedText]
 loc src = go 0 (T.splitOn "\n" src)
@@ -570,7 +573,7 @@ main =
               close (a, b) (c, d) = assertBool (show ((a, b), (c, d))) (abs (a - c) < 1e-6 && abs (b - d) < 1e-6)
           close (south "inner sep=0pt, outer sep=0pt, anchor=south, rotate=90") (south "inner sep=0pt, outer sep=0pt, anchor=south")
           close (south "inner sep=0pt, outer sep=0pt, anchor=south, scale=3") (south "inner sep=0pt, outer sep=0pt, anchor=south"),
-        testCase "root ADR 0804 I6: line breaks make lines 1.2 times the size of font= apart" $ do
+        testCase "root ADR 0820 I1 I2: ordinary line breaks keep the default pitch" $ do
           let starts src = either (error . show) (\fig -> [snd (tlAt l) | LabelItem l <- tfItems fig]) (compile src)
               gaps src = let ys = starts src in zipWith (-) (drop 1 ys) ys
               near' src want = assertBool (T.unpack src <> show (gaps src)) (length (gaps src) == length want && and (zipWith (\a b -> abs (a - b) < 1e-6) (gaps src) want))
@@ -579,8 +582,11 @@ main =
           near' "\\node {A\\\\[2pt]B};" [14]
           near' "\\node {A\\\\ [-2pt] B};" [10]
           near' "\\node[font=\\small] {A\\\\B};" [10.8]
-          near' "\\node {\\Large A\\\\B};" [12]
+          near' "\\node {\\Large A\\\\B};" [16.252]
           near' "\\node {A\\\\\\\\B};" [24]
+          near' "\\node {A\\\\{\\Large B}\\\\C\\\\D};" [15.372, 12.38, 12]
+          near' "\\node {A\\\\[4pt]{\\Large B}};" [19.372]
+          near' "\\node {A\\\\[-20pt]{\\Large B}};" [-4.628]
           -- an empty last line has its room and no label
           let height src = either (error . show) tfHeight (compile src)
           assertBool "the room" (abs (height "\\node {A\\\\};" - height "\\node {A};" - 10) < 1e-6)
@@ -592,6 +598,24 @@ main =
           from "\\node[align=right] {A\\\\Bcdef};" @?= [20, 0]
           codes "\\node {{A\\\\B}};" @?= ["G08811"]
           codes "\\node {A\\\\[2]B};" @?= ["G08811"],
+        testCase "root ADR 0820 I1 I3 I5: wrapped rows use their own spacing tops" $ do
+          let node = "\\node[text width=40pt] {a};"
+              rows upperDepth lowerTop _ _ _ =
+                [TextLine 5 7 upperDepth 8.8 [run], TextLine 5 7 2.5 lowerTop [run], TextLine 5 7 2.5 8.8 [run]]
+              run = LabelRun {lrX = Nothing, lrScale = 1, lrStyle = [], lrPart = Literal "a"}
+              gaps upperDepth lowerTop =
+                case compileTikz (env {teLines = rows upperDepth lowerTop}) Nothing (loc node) of
+                  Right fig ->
+                    let ys = [snd (tlAt label) | LabelItem label <- tfItems fig]
+                     in zipWith (-) (drop 1 ys) ys
+                  Left ds -> error (show ds)
+              near' top expected = case gaps 2.5 top of
+                [firstGap, secondGap] ->
+                  assertBool (show (firstGap, secondGap)) (abs (firstGap - expected) < 1e-6 && abs (secondGap - 12) < 1e-6)
+                other -> assertFailure (show other)
+          near' 8.8 12
+          near' 8.800005 12
+          near' 8.9 12.1,
         testCase "root ADR 0804 I3: a command of the size holds to the end of its group" $ do
           let sizes src = either (error . show) (\fig -> [[(lrScale r, lrPart r) | r <- tlContent l] | LabelItem l <- tfItems fig]) (compile src)
           sizes "\\node {{\\Large A}B};" @?= [[(1.44, Literal "A"), (1, Literal "B")]]
@@ -671,7 +695,7 @@ main =
     labels src = either (map ((: []) . Literal . tdCode)) (\fig -> [map lrPart (tlContent l) | LabelItem l <- tfItems fig]) (compile src)
     -- the corners of the box of a line, from the start of its baseline: below, below its end, above its end, above
     labelBox l =
-      let (NodeBox w h d, (a, b, c, e), (x0, y0)) = (teNode env (tlContent l), tlMatrix l, tlAt l)
+      let (NodeBox w h d _, (a, b, c, e), (x0, y0)) = (teNode env (tlContent l), tlMatrix l, tlAt l)
        in [(x0 + a * x + c * y, y0 - (b * x + e * y)) | (x, y) <- [(0, -d), (w, -d), (w, h), (0, h)]]
     -- whether a point is in a convex quadrilateral
     inside corners (x, y) =

@@ -158,16 +158,22 @@ textLines inp pageGeom fonts fid width align runs = map lineOf (brLines (A.break
     lineOf l =
       TextLine
         { txWidth = points (lineTarget l + lineOverflow l - (if ragged then A.lineSlack l else 0)),
-          txHeight = maximum (0 : [h | (h, _, _) <- parts]),
-          txDepth = maximum (0 : [d | (_, d, _) <- parts]),
-          txRuns = [run | (_, _, run) <- parts]
+          txHeight = maximum (0 : [h | (h, _, _, _) <- parts]),
+          txDepth = maximum (0 : [d | (_, d, _, _) <- parts]),
+          txTop = maximum (0 : [top | (_, _, top, _) <- parts]),
+          txRuns = [run | (_, _, _, run) <- parts]
         }
       where
         placed = placeLine l
         lastIx = length placed - 1
         parts = concat (zipWith part [0 ..] placed)
         before i = listToMaybe [(run, bcLook c) | (Box _ c, _) <- reverse (take i placed), Just run <- [runOf c]]
-        typed look x run t = (points (zwToSp (lkSize look) (3 / 4)), points (zwToSp (lkSize look) (1 / 4)), run {lrX = Just (points x), lrStyle = styleOf run, lrPart = Literal t})
+        typed look x run t =
+          ( points (zwToSp (lkSize look) (3 / 4)),
+            points (zwToSp (lkSize look) (1 / 4)),
+            0.88 * points (lkSize look),
+            run {lrX = Just (points x), lrStyle = styleOf run, lrPart = Literal t}
+          )
         styleOf run = case lrPart run of
           Literal _ -> lrStyle run
           _ -> []
@@ -178,7 +184,8 @@ textLines inp pageGeom fonts fid width align runs = map lineOf (brLines (A.break
               Just mf <- mathFont ->
                 let box = inlineMathBoxOf mf mb
                     em = zwToSp (lkSize (bcLook c))
-                 in [(points (em (ML.bH box)), points (em (ML.bD box)), run {lrX = Just (points off), lrStyle = [], lrPart = FormulaPiece k (partText (lrPart run))})]
+                    h = points (em (ML.bH box))
+                 in [(h, points (em (ML.bD box)), h, run {lrX = Just (points off), lrStyle = [], lrPart = FormulaPiece k (partText (lrPart run))})]
             | Just run <- runOf c,
               not (T.null (bcText c)) ->
                 let pre = case T.unpack (bcText c) of
