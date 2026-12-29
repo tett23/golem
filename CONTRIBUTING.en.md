@@ -259,7 +259,7 @@ When raising ghcup, change the ghcup version, the commit of the bootstrap script
 Format Haskell code with fourmolu 0.21.0.0 and resolve every hlint 3.10 hint.
 The `format` job in CI checks both.
 The generated parser (`modules/golem-parser/src/Golem/Parser/Generated.hs`) and the grammar without its labels (`modules/golem-parser/test/StrippedGrammar.hs`) are excluded.
-So are the two modules of golem-driver and golem-evaluate that `scripts/gen-embedded.sh` generates (`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` and `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`).
+So are the three modules of golem-driver and golem-evaluate that `scripts/gen-embedded.sh` generates (`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs`, `modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs` and `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`).
 The modules of the hyphenation patterns of golem-layout, which the same script generates (`modules/golem-layout/src/Golem/Layout/Hyphenation/<Language>/Embedded.hs`), are excluded too.
 
 After changing the grammar (`modules/golem-parser/grammar/Golem.hpeg`), regenerate the parser with `scripts/gen-parser.sh` and commit the generated files.
@@ -286,6 +286,10 @@ golem-driver embeds the document through this generated module ([docs/adr/0203](
 If you forget to regenerate it, the tests of golem-driver and the `build` job of CI fail.
 
 When you change the hyphenation patterns (`.pat.txt` and `.hyp.txt` in `modules/golem-layout/data/hyphenation/`), also run `sh scripts/gen-embedded.sh` in the same change and commit the regenerated `modules/golem-layout/src/Golem/Layout/Hyphenation/<Language>/Embedded.hs` ([root ADR 0779](./docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md)).
+
+When you change the ICC profile of the template of `golem new` (`modules/golem-driver/data/icc/`), also change the SHA-256 in the comment of `modules/golem-driver/cbits/japan_color_2011_coated.c`.
+Otherwise cabal does not compile the C source again, and the old profile stays in the executable.
+When you change its license document, run `sh scripts/gen-embedded.sh` and commit the regenerated `modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs` ([root ADR 0829](./docs/adr/0829-give-print-projects-an-output-intent.md)).
 If you forget, the tests of golem-layout and the `build` job of CI fail.
 
 There are two manuals, the user manual `manual/` and the developer manual `manual-dev/`; both are written as Golem projects and typeset with Golem ([docs/adr/0024](./docs/adr/0024-manual-audiences-and-policy.md)).

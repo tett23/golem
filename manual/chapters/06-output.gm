@@ -102,11 +102,17 @@ ICC プロファイルは、ある機器や印刷の条件で、色の値がど�
 
 ```toml
 [color]
-intent = "icc/JapanColor2001Coated.icc"
+intent = "icc/JapanColor2011Coated.icc"
 ```
 
-ICC プロファイルのファイルは Golem に含まれていません。
-印刷所から指定されたものを入手し、フォントと同じくプロジェクトの中に置きます。
+[code: golem new] で作ったプロジェクトには、この二行と、Japan Color 2011 Coated のファイルがはじめから入っています。
+このプロファイルは、コート紙のオフセット印刷向けです。
+上質紙や新聞用紙に刷るときや、印刷所の指定があるときは、書き換えてください。
+英語の雛形にも同じプロファイルが入っているので、日本の外の印刷所に入稿するときも、印刷所の条件を確かめてください。
+雛形の値が刷る条件に合っているかどうかは、Golem には判定できません。
+
+ほかの条件の ICC プロファイルは、Golem に含まれていません。
+印刷所から指定されたものを入手し、[code: icc/] のフォルダに置いて、[code: intent] のパスを書き換えます。
 ファイルがないと、PDF を組むときにエラー（G08006）になり、PDF を書きません。
 プロジェクトの外を指すパスを書くと、どの出力でもエラー（G03279）になります。
 
@@ -215,7 +221,7 @@ enabled = false
 
 入稿用の PDF を作る手順をまとめると、次のようになります。
 
-+ [code: style.toml] の [code: \[page\]] の [code: bleed] を印刷所の指定に合わせ、[code: \[color\]] に [code: intent] を書く。
++ [code: style.toml] の [code: \[page\]] の [code: bleed] と、[code: \[color\]] の [code: intent] を、印刷所の指定に合わせる。
 + [code: golem preflight --marks japanese] で検査する（次の節）。
 + [code: --marks japanese] と [code: --profile prod] を付けて PDF を組む（[code: --profile prod] は「[ref-title profiles]」、[ref-page profiles] ページ）。
 + 組んだ PDF を商用のプリフライトで検査する。
@@ -297,37 +303,28 @@ InDesign のプリフライトに当たり、Golem では [code: golem preflight
 
 ### 雛形のプロジェクトを検査する
 
-[code: golem new] で作ったプロジェクトに、[code: golem preflight] を実行してみます。
-
-```sh
-$ golem preflight
-```
-
-雛形のままでは、次のエラーが一つ出ます。
-位置は [code: style.toml] の先頭です。
-
-- G09014：[code: PDF/X-4 の要件を満たしていません: 出力インテントがありません（style.toml の \[color\] に intent を書きます）]
-
-最後の行には、[code: プリフライト（設定: preflight.toml、基にした設定: print）: エラー 1、警告 0。] で始まる要約が出ます。
-
-G09014 は出力インテントがないことを示します。
-前の節で説明した入稿の手順の一つ目のうち、[code: intent] を書くことをまだしていないためです。
-雛形に [code: intent] が書かれていないのは、出力インテントの ICC プロファイルが印刷所ごとに違うからです。
-塗り足しは雛形に書いてあるので、塗り足しの幅の検査（G09010）は通ります。
-そのかわり、雛形で組んだ PDF は、トンボを付けなくても仕上がりの外側に塗り足しの分だけ大きくなります。
-画面で読むための PDF が要るときは、[code: bleed] の行を消します。
-
-雛形には塗り足しがあるので、最初の実行から [code: --marks japanese] を付けても、日本式のトンボのエラー（G07002）は出ません。
-[code: style.toml] の [code: \[color\]] に [code: intent] を書いてから、入稿する PDF と同じトンボを付けて検査し直します。
+[code: golem new] で作ったプロジェクトに、入稿する PDF と同じトンボを付けて、[code: golem preflight] を実行してみます。
 
 ```sh
 $ golem preflight --marks japanese
 ```
 
-今度はエラーも警告も出ず、要約の行だけが [code: エラー 0、警告 0] と出ます。
+雛形のままで、エラーも警告も出ません。
+最後の行には、[code: プリフライト（設定: preflight.toml、基にした設定: print）: エラー 0、警告 0。] で始まる要約が出ます。
 エラーがなければ、終了コードは 0 です。
 警告だけのときも 0 になります。
 CI で警告も止めたいときは、下で説明する設定で、その検査の重大度を [code: error] にします。
+
+雛形が検査を通るのは、塗り足しと出力インテントがはじめから書いてあるからです。
+[code: bleed] を消すと塗り足しの幅のエラー（G09010）が、[code: intent] を消すと次のエラーが出ます。
+
+- G09014：[code: PDF/X-4 の要件を満たしていません: 出力インテントがありません（style.toml の \[color\] に intent を書きます）]
+
+[strong: 検査を通っても、出力インテントが刷る条件に合っているとは限りません。]
+雛形の値はコート紙向けなので、入稿の前に「[ref-title pdf-x4]」（[ref-page pdf-x4] ページ）のとおり確かめてください。
+
+塗り足しがあるので、雛形で組んだ PDF は、トンボを付けなくても仕上がりの外側に塗り足しの分だけ大きくなります。
+画面で読むための PDF が要るときは、[code: bleed] の行を消します。
 
 フォントにない字をプリフライトでどう扱うかは、[code: glyph-missing] の重大度で決まります。
 たとえば [code: warning] にすると、ほかにエラーがなければ終了コードは 0 です。

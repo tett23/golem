@@ -331,7 +331,7 @@ ghcup を上げるときは、`scripts/release/build-linux.sh` の ghcup のバ�
 Haskell のコードは fourmolu 0.21.0.0 で整形し、hlint 3.10 の指摘をなくす。
 どちらも CI の `format` ジョブで検査する。
 生成したパーサー（`modules/golem-parser/src/Golem/Parser/Generated.hs`）、ラベルを外した文法（`modules/golem-parser/test/StrippedGrammar.hs`）、`%nomemo-repeat` の行を外した文法（`modules/golem-parser/test/MemoAllGrammar.hs`）は対象外である。
-`scripts/gen-embedded.sh` が生成する golem-driver と golem-evaluate の二つのモジュール（`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs` と `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）も対象外である。
+`scripts/gen-embedded.sh` が生成する golem-driver と golem-evaluate の三つのモジュール（`modules/golem-driver/src/Golem/Driver/Version/Embedded.hs`、`modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs`、 `modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs`）も対象外である。
 同じスクリプトが生成する golem-layout の分綴のパターンのモジュール（`modules/golem-layout/src/Golem/Layout/Hyphenation/<言語>/Embedded.hs`）も対象外である。
 
 文法（`modules/golem-parser/grammar/Golem.hpeg`）を変えたら、`scripts/gen-parser.sh` で生成し直して、生成物もコミットする。
@@ -359,6 +359,10 @@ golem-driver は、この生成したモジュールで文書を埋め込む（[
 生成し直すのを忘れると、golem-driver のテストと CI の `build` ジョブが失敗する。
 
 分綴のパターン（`modules/golem-layout/data/hyphenation/` の `.pat.txt` と `.hyp.txt`）を変えたときも、同じ変更で `sh scripts/gen-embedded.sh` を走らせ、生成し直した `modules/golem-layout/src/Golem/Layout/Hyphenation/<言語>/Embedded.hs` をコミットする（[root ADR 0779](./docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md)）。
+
+`golem new` の雛形の ICC プロファイル（`modules/golem-driver/data/icc/`）を変えたら、`modules/golem-driver/cbits/japan_color_2011_coated.c` の注釈の SHA-256 も書き換える。
+書き換えないと、cabal が C のソースを組み直さず、古いプロファイルが実行ファイルに残る。
+許諾の文書を変えたら、`sh scripts/gen-embedded.sh` を走らせ、生成し直した `modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs` もコミットする（[root ADR 0829](./docs/adr/0829-give-print-projects-an-output-intent.md)）。
 忘れると、golem-layout のテストと CI の `build` ジョブが失敗する。
 
 マニュアルは、使い手のマニュアル `manual/` と開発者のマニュアル `manual-dev/` の二つで、どちらも Golem のプロジェクトとして書き、Golem で組む（[docs/adr/0024](./docs/adr/0024-manual-audiences-and-policy.md)）。
