@@ -1,6 +1,6 @@
 # ADR 0829: 印刷用の雛形に出力インテントを入れ、作った直後に入稿の検査まで通す
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
