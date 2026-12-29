@@ -2086,6 +2086,75 @@ expect "pdf-fonts.sh: no PDF is a usage error" 2
 run sh "$HERE/pdf-fonts.sh" "$WORK/no-such.pdf"
 if command -v qpdf >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then expect "pdf-fonts.sh: a missing PDF exits with 2" 2; else expect "pdf-fonts.sh: without qpdf or jq it exits with 2" 2; fi
 
+# ---------------------------------------------------------------- new-print-project.sh
+# (root ADR 0829 A1, A2): a fake golem that writes its arguments to calls;
+# FAKE_FAIL is the command and the marks at which it does what FAKE_HOW says
+
+NP=$WORK/new-print
+mkdir -p "$NP/fonts"
+for f in Ja.otf LICENSE-Ja.txt En.otf LICENSE-En.md; do echo "$f" >"$NP/fonts/$f"; done
+cat >"$NP/golem" <<'EOF'
+#!/bin/sh
+printf '%s %s\n' "$(basename "$PWD")" "$*" >>"$FAKE_CALLS"
+bad=
+marks=
+command=$1
+case " $* " in *" --marks japanese "*) marks=japanese ;; *" --marks western "*) marks=western ;; *" --marks none "*) marks=none ;; esac
+if [ "${FAKE_FAIL-}" = "$command $marks" ]; then bad=${FAKE_HOW-}; fi
+case $command in
+  new)
+    for a in "$@"; do last=$a; done
+    mkdir -p "$last"
+    echo "place these files" >&2
+    if [ "$bad" = no-fonts ]; then exit 0; fi
+    case $last in
+      ja) printf '  ja/fonts/%s (https://example.com/%s)\n' Ja.otf Ja.otf LICENSE-Ja.txt LICENSE-Ja.txt >&2 ;;
+      en) printf '  en/fonts/%s (https://example.com/%s)\n' En.otf En.otf LICENSE-En.md LICENSE-En.md >&2 ;;
+    esac ;;
+  build | preflight)
+    # both files of the font are in place
+    [ "$(ls fonts | wc -l | tr -d ' ')" = 2 ] || exit 9
+    if [ "$command" = build ] && [ "$bad" != no-pdf ]; then mkdir -p build/pdf && echo pdf >build/pdf/a.pdf; fi
+    if [ "$bad" = diagnostic ]; then echo '[{"code":"G09014"}]' >&2; else echo "[]" >&2; fi ;;
+esac
+if [ "$bad" = exit ]; then exit 1; fi
+exit 0
+EOF
+chmod +x "$NP/golem"
+FAKE_CALLS=$NP/calls
+export FAKE_CALLS
+new_print() { : >"$FAKE_CALLS"; sh "$HERE/new-print-project.sh" "$NP/golem" "$NP/fonts"; }
+run new_print
+expect "root ADR 0829 A1, A2: new-print-project: both languages with each value of --marks" 0
+for l in ja en; do
+  for m in japanese western none; do
+    if grep -qxF "$l build --profile prod --marks $m --format json" "$FAKE_CALLS"; then ok; else ng "root ADR 0829 A1: new-print-project: the build of $l with --marks $m"; fi
+    if grep -qxF "$l preflight --marks $m --format json" "$FAKE_CALLS"; then ok; else ng "root ADR 0829 A2: new-print-project: the preflight of $l with --marks $m"; fi
+  done
+done
+# new_print_fails COMMAND-AND-MARKS HOW NAME
+new_print_fails() {
+  FAKE_FAIL=$1 FAKE_HOW=$2
+  export FAKE_FAIL FAKE_HOW
+  run new_print
+  expect "root ADR 0829 A1, A2: new-print-project: $3" 1
+  unset FAKE_FAIL FAKE_HOW
+}
+new_print_fails "build none" exit "a build that fails"
+new_print_fails "build western" diagnostic "a build that writes a diagnostic"
+new_print_fails "build japanese" no-pdf "a build without a PDF"
+new_print_fails "preflight none" exit "a preflight that fails"
+new_print_fails "preflight japanese" diagnostic "a preflight that writes a diagnostic"
+if grep -q G09014 "$WORK/err"; then ok; else ng "root ADR 0829 A2: new-print-project: the diagnostic is shown"; fi
+new_print_fails "new " exit "a golem new that fails"
+new_print_fails "new " no-fonts "a golem new that names no font to place"
+mv "$NP/fonts/En.otf" "$NP/En.otf"
+run new_print
+expect "root ADR 0829 A1, A2: new-print-project: a font that is not there" 1
+run sh "$HERE/new-print-project.sh" "$NP/golem"
+expect "new-print-project: one argument is a usage error" 2
+unset FAKE_CALLS
+
 # ---------------------------------------------------------------- pdf-text.sh
 # (docs/adr/0233): the text of a PDF by pdftotext, and the strings it has
 # and lacks
@@ -2217,12 +2286,12 @@ job_lines() { awk -v j="  $1:" '$0 == j { on = 1; next } on && /^  [a-z]/ { on =
 EMBEDDED_STEP="name: Generated modules match VERSION and docs/diagnostics/"
 if step_if "$EMBEDDED_STEP" "if: matrix.tests && matrix.suites == 'rest-a'" &&
   step_has "$EMBEDDED_STEP" "sh scripts/gen-embedded.sh" &&
-  step_has "$EMBEDDED_STEP" "git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs" &&
+  step_has "$EMBEDDED_STEP" "git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs" &&
   [ "$(awk '/^      - name: / { print }' "$CI_YML" | grep -A1 -F "name: Generated parser matches the grammar" | sed -n 2p)" = "      - $EMBEDDED_STEP" ]; then ok; else
   ng "ci.yml: the step after the generated parser runs gen-embedded.sh and checks that the generated modules of golem-driver have no diff (docs/adr/0203)"
 fi
 # the format job leaves the generated modules to the script, like the parser
-for f in modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs; do
+for f in modules/golem-driver/src/Golem/Driver/Version/Embedded.hs modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs; do
   if job_lines format | grep -qF -- "!$f" && job_lines format | grep -qF -- "--ignore-glob=\"$f\""; then ok; else
     ng "ci.yml: fourmolu and hlint skip $f (docs/adr/0203)"
   fi
@@ -2272,6 +2341,8 @@ mkdir -p "$HY/scripts" "$HY/docs/diagnostics" "$HY/$HY_DATA" "$HY/modules/golem-
 cp "$HERE/../gen-embedded.sh" "$HY/scripts/gen-embedded.sh"
 printf '0.1.0\n' >"$HY/VERSION"
 printf '# a\n' >"$HY/docs/diagnostics/01.md"
+mkdir -p "$HY/modules/golem-driver/data/icc"
+printf 'a\n' >"$HY/modules/golem-driver/data/icc/LICENSE-JapanColor2011Coated.txt"
 for style in ieee vancouver sist02 unified-linguistics apa chicago-notes-bibliography chicago-author-date; do
   printf 'a\n' >"$HY/modules/golem-project/data/bibliography/$style.toml"
 done
@@ -2336,7 +2407,7 @@ fi
 # any temporary file left there
 hy_sums() { find "$HY/modules" -name '*.hs*' -exec cksum {} + | sort; }
 hy_sums >"$HY/before"
-if [ "$(wc -l <"$HY/before" | tr -d ' ')" = 17 ]; then ok; else ng "root ADR 0779: the generator writes seventeen modules"; fi
+if [ "$(wc -l <"$HY/before" | tr -d ' ')" = 18 ]; then ok; else ng "root ADR 0779: the generator writes eighteen modules"; fi
 # hy_refuses NAME MESSAGE: the generation fails with MESSAGE and writes no
 # module, though VERSION and the French patterns have changed
 hy_refuses() {
@@ -4830,6 +4901,42 @@ expect "legacy-eh: no argument is a usage error" 2
 run sh "$HERE/../wasm/legacy-eh.sh" a.wasm b.wasm
 expect "legacy-eh: two arguments are a usage error" 2
 
+# ---------------------------------------------------------------- wasm/lacks-profile.sh
+# (root ADR 0829 A5): a module with the header of a profile inside, one
+# without its last byte, and files that cannot be compared
+
+if command -v node >/dev/null 2>&1; then LP_AVAIL=1; else LP_AVAIL=0; fi
+case "$(script_scope_action linux-tool "$LP_AVAIL")" in
+run)
+  LP=$WORK/lacks-profile
+  mkdir -p "$LP"
+  # the 128 bytes of a header
+  awk 'BEGIN { for (i = 0; i < 128; i++) printf "%c", 65 + i % 26 }' >"$LP/header"
+  { cat "$LP/header"; printf 'the tags'; } >"$LP/a.icc"
+  { printf '\000asm\001\000\000\000abc'; cat "$LP/a.icc"; printf 'def'; } >"$LP/has.wasm"
+  { printf '\000asm\001\000\000\000abc'; head -c 127 "$LP/header"; printf 'defghijk'; } >"$LP/lacks.wasm"
+  run sh "$HERE/../wasm/lacks-profile.sh" "$LP/lacks.wasm" "$LP/a.icc"
+  expect "root ADR 0829 A5: lacks-profile: a module without the header passes" 0
+  run sh "$HERE/../wasm/lacks-profile.sh" "$LP/has.wasm" "$LP/a.icc"
+  expect "root ADR 0829 A5: lacks-profile: a module with the header fails" 1
+  if grep -qF "has the ICC profile $LP/a.icc" "$WORK/err"; then ok; else ng "root ADR 0829 A5: lacks-profile: the profile is named"; fi
+  head -c 127 "$LP/header" >"$LP/short.icc"
+  run sh "$HERE/../wasm/lacks-profile.sh" "$LP/lacks.wasm" "$LP/short.icc"
+  expect "root ADR 0829 A5: lacks-profile: a profile shorter than a header is another error" 2
+  run sh "$HERE/../wasm/lacks-profile.sh" "$LP/nonexistent.wasm" "$LP/a.icc"
+  expect "root ADR 0829 A5: lacks-profile: a file that cannot be read is another error" 2
+  ;;
+skip)
+  skip 5 "lacks-profile: no node"
+  ;;
+fail)
+  ng "lacks-profile: no node"
+  ;;
+omit) ;;
+esac
+run sh "$HERE/../wasm/lacks-profile.sh" a.wasm
+expect "root ADR 0829 A5: lacks-profile: one argument is a usage error" 2
+
 # ---------------------------------------------------------------- fetch-wasm-packages.sh
 # (docs/adr/0202 section 2)
 
@@ -6570,6 +6677,8 @@ CC=$HERE/testdata/ci-checks
     sed 's|git diff --exit-code modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded\.hs|& modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/Sist02.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/UnifiedLinguistics.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/APA.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoNotesBibliography.hs modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate.hs|' |
     # root ADR 0779 adds the hyphenation patterns of golem-layout to it.
     sed 's|modules/golem-project/src/Golem/Project/Bibliography/Builtin/ChicagoAuthorDate\.hs|& modules/golem-layout/src/Golem/Layout/Hyphenation/De1996/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/EnGb/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/EnUs/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Es/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Fr/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/It/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Nl/Embedded.hs modules/golem-layout/src/Golem/Layout/Hyphenation/Pt/Embedded.hs|' |
+    # Root ADR 0829 adds the license document of the output profile.
+    sed 's|modules/golem-driver/src/Golem/Driver/Version/Embedded\.hs|& modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs|' |
     # Root ADR 0682 adds the BibTeX parser to the same generated-file check.
     sed 's|git diff --exit-code modules/golem-parser/src/Golem/Parser/Generated\.hs modules/golem-parser/test/StrippedGrammar\.hs|& modules/golem-cli/app/Golem/Cli/Bibtex/Generated.hs modules/golem-markdown/src/Golem/Markdown/Generated.hs modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs|' |
     # golem-parser ADR 0015 adds the grammar without its %nomemo-repeat lines.
@@ -6599,7 +6708,8 @@ run sh "$HERE/ci-checks.sh" "$CI_YML"
 # Root ADR 0642 adds the TikZ compiler suite.
 # Root ADR 0702 adds the math parser suite.
 # Root ADR 0795 adds the check of the shape of the grammar model and its Node.
-grep -vF -e 'same-plan.sh' -e '(root ADR 0795)' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
+# Root ADR 0829 adds the check of a new project for print.
+grep -vF -e 'same-plan.sh' -e '(root ADR 0795)' -e '(root ADR 0829)' -e 'cabal sdist all' -e 'color-deps.sh' -e 'golem-color:test:golem-color-test' -e 'golem-markdown:test:golem-markdown-test' -e 'golem-math:test:golem-math-test' -e 'golem-tikz:test:golem-tikz-test' -e 'bg.sh wait wabt' -e 'driver-watchdog.sh' -e 'golem-test-support:test:golem-test-support-debug-rts-test' -e 'golem-evaluate:test:golem-evaluate-test' -e 'Check the written print PDFs' -e 'Test shaping with Japanese locales' -e 'Japanese locales for tests-rest-b' "$WORK/out" |
   sed -e 's|The rest test suites of the runner (root ADR 0481)|The test suites of the runner (docs/adr/0140)|' \
       -e 's#\\n    JOBS: \${{ matrix\.suites == '\''driver-b'\'' && '\''2'\'' || '\''1'\'' }}##' \
       -e 's#cabal test --jobs="\$JOBS" #cabal test #' \
