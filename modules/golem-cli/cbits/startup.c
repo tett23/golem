@@ -31,12 +31,42 @@ static const char *first_argument(int argc, char *argv[])
     return "";
 }
 
+#if defined(__APPLE__)
+#include <dlfcn.h>
+#include <pthread.h>
+#include <pthread/qos.h>
+#include <stdlib.h>
+
+/* PoC: every thread of the runtime runs in the QoS class of GOLEM_POC_QOS. */
+static qos_class_t poc_qos(void)
+{
+    const char *q = getenv("GOLEM_POC_QOS");
+    if (!q) return QOS_CLASS_UNSPECIFIED;
+    return q[0] == 'i' ? QOS_CLASS_USER_INTERACTIVE : QOS_CLASS_USER_INITIATED;
+}
+
+int pthread_create(pthread_t *restrict t, const pthread_attr_t *restrict a, void *(*f)(void *), void *restrict x)
+{
+    static int (*real)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *);
+    if (!real) real = (int (*)(pthread_t *, const pthread_attr_t *, void *(*)(void *), void *))dlsym(RTLD_NEXT, "pthread_create");
+    qos_class_t q = poc_qos();
+    if (q == QOS_CLASS_UNSPECIFIED) return real(t, a, f, x);
+    pthread_attr_t mine;
+    if (a) mine = *a; else pthread_attr_init(&mine);
+    pthread_attr_set_qos_class_np(&mine, q, 0);
+    return real(t, &mine, f, x);
+}
+#endif
+
 int main(int argc, char *argv[])
 {
     const char *command = first_argument(argc, argv);
+#if defined(__APPLE__)
+    if (poc_qos() != QOS_CLASS_UNSPECIFIED) pthread_set_qos_class_self_np(poc_qos(), 0);
+#endif
     RtsConfig config = defaultRtsConfig;
     config.rts_hs_main = true;
-    config.rts_opts_enabled = RtsOptsSafeOnly;
+    config.rts_opts_enabled = RtsOptsAll;
     config.rts_opts = "-N -A64m";
     if (strcmp(command, "lsp") == 0 || strcmp(command, "check") == 0 ||
         strcmp(command, "--version") == 0) {

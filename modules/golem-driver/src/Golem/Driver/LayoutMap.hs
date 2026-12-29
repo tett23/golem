@@ -24,6 +24,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
+import GHC.Conc (par)
 import Golem.Length (Sp (..))
 import Golem.Pdf.Marks (Folds (..))
 import Golem.Pdf.Rect (Rect (..))
@@ -42,16 +43,29 @@ such runs.
 -}
 layoutMapJsonWith :: Text -> ByteString -> [(Text, ByteString)] -> Map FileId (Text, Text) -> [PageFrame] -> ByteString
 layoutMapJsonWith mode pdf inputs manuscripts frames =
-  BL.toStrict . B.toLazyByteString $
-    object
-      [ ("inputs", array [object [("name", text name), ("sha256", hex (sha256 content))] | (name, content) <- sortOn (TE.encodeUtf8 . fst) inputs]),
-        ("mode", text mode),
-        ("pages", array (map page numbered)),
-        ("pdfSha256", hex (sha256 pdf)),
-        ("runs", array [run r | (_, rs) <- numbered, r <- rs]),
-        ("version", B.intDec 1)
-      ]
+  -- the parts that need no PDF first, then its hash: each a spark
+  foldr par () (map snd hashed) `seq`
+    foldr par () runParts `seq`
+      foldr par () pageParts `seq`
+        BL.toStrict . B.toLazyByteString $
+          object
+            [ ("inputs", array [object [("name", text name), ("sha256", hex h)] | (name, h) <- hashed]),
+              ("mode", text mode),
+              ("pages", array (map B.byteString (filter (not . BS.null) pageParts))),
+              ("pdfSha256", hex (sha256 pdf)),
+              ("runs", array (map B.byteString (filter (not . BS.null) runParts))),
+              ("version", B.intDec 1)
+            ]
   where
+    hashed = [(name, sha256 content) | (name, content) <- sortOn (TE.encodeUtf8 . fst) inputs]
+    -- the elements of the arrays of a few pages at a time, joined by commas
+    parts = chunksOf 8 numbered
+    joined = BL.toStrict . B.toLazyByteString . mconcat . intersperse (B.char7 ',')
+    runParts = [joined [run r | (_, rs) <- ps, r <- rs] | ps <- parts]
+    pageParts = [joined (map page ps) | ps <- parts]
+    chunksOf n xs = case splitAt n xs of
+      ([], _) -> []
+      (a, b) -> a : chunksOf n b
     -- the runs, each with its page
     flat = [(n, r) | (n, f) <- zip [1 :: Int ..] frames, r <- pfRuns f]
     lineIds = Map.fromList (zip (nubOrd [(n, srLine r) | (n, r) <- flat, srRole r == RoleBody]) [0 :: Int ..])

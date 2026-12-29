@@ -2554,10 +2554,10 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                         recordOut = dir </> "forced-print.json"
                     when forced $
                       BL.writeFile recordOut (forcedRecord (diagnosticSources (diagFid == evStyleFile e) e) (optForcePrint opts) bytes (filter isForced notices))
-                    if null plates
+                    if null plates && not (optSourceMap opts)
                       then writePrepared output out
                       else do
-                        BL.writeFile platesOut (printPlatesJson bytes plates)
+                        unless (null plates) (BL.writeFile platesOut (printPlatesJson bytes plates))
                         BS.writeFile out bytes
                     pure ([out, pagesOut] <> [platesOut | not (null plates)] <> [dir </> file | (file, _) <- sourceMap] <> [recordOut | forced])
                   else pure []
