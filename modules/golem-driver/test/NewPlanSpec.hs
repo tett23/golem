@@ -1,7 +1,9 @@
 {- | golem new in a directory without a project (docs/adr/0273): the
 invariants I1 to I8, checked on every small table of entries for
 'planProject' and on the rows of the boundary table on the file system for
-'createProject'.
+'createProject'. The output profile of the template and its license document,
+with their directory icc (root ADR 0829), are checked with an enumeration and
+rows of their own.
 -}
 module NewPlanSpec (newPlanTests) where
 
@@ -35,7 +37,10 @@ import Test.Tasty.HUnit
 
 -- ------------------------------------------------------------------ the inputs of planProject
 
--- | The paths of the template whose entries the enumeration varies.
+{- | The paths of the template whose entries the enumeration varies. Those of
+'profilePaths' have an enumeration of their own: together the tables would be
+tens of times as many (root ADR 0829).
+-}
 templatePaths :: [FilePath]
 templatePaths =
   [ "manifest.toml",
@@ -48,6 +53,14 @@ templatePaths =
     "fonts/NotoSerifJP-Regular.otf",
     "fonts/LICENSE-NotoSerifJP.txt"
   ]
+
+-- | The output profile of the template and its license document (root ADR 0829).
+profileFiles :: [FilePath]
+profileFiles = ["icc/JapanColor2011Coated.icc", "icc/LICENSE-JapanColor2011Coated.txt"]
+
+-- | The files of 'profileFiles' and the directory on the way to them.
+profilePaths :: [FilePath]
+profilePaths = "icc" : profileFiles
 
 -- | The fonts of the Japanese template, with the hash of the fake bytes the fake fetcher gives.
 fonts :: [FontSource]
@@ -93,18 +106,32 @@ each value is made once.
 inputs :: Tiers Input
 inputs = mapT (\((t, es), nf) -> Input t es nf) ((tables \/ empties) >< bools)
   where
-    holding = filterT holds targets
-    holds = \case
-      Argument e -> holdsEntries e
-      BelowNonDirectory -> False
+    holding = filterT targetHolds targets
     -- below a target that holds nothing, there is nothing
-    empties = mapT (,[(p, NoEntry) | p <- templatePaths]) (filterT (not . holds) targets)
+    empties = mapT (,[(p, NoEntry) | p <- templatePaths]) (filterT (not . targetHolds) targets)
     tables = mapT (\(t, ((m, s), (cs, (pf, (g, fs))))) -> (t, [("manifest.toml", m), ("style.toml", s)] <> cs <> [("preflight.toml", pf), (".gitignore", g)] <> fs)) (holding >< (entryKinds >< entryKinds) >< (chapters >< entryKinds >< entryKinds >< fontsGroup))
     chapters = group "chapters" ["chapters/01.gm"]
     fontsGroup = group "fonts" ["fonts/NotoSerifJP-Regular.otf", "fonts/LICENSE-NotoSerifJP.txt"]
-    -- the parent, then the children only when it holds entries
-    group parent children =
-      Tiers [[(parent, k) : zip children ks | k <- kinds, ks <- if holdsEntries k then mapM (const kinds) children else [map (const NoEntry) children]]]
+
+{- | Every target, every kind of icc and of the two files below it, and with
+and without fonts (root ADR 0829); the other paths have no entry.
+-}
+profileInputs :: Tiers Input
+profileInputs = mapT (\((t, es), nf) -> Input t es nf) ((tables \/ empties) >< bools)
+  where
+    tables = filterT targetHolds targets >< group "icc" profileFiles
+    empties = mapT (,[(p, NoEntry) | p <- profilePaths]) (filterT (not . targetHolds) targets)
+
+-- | Whether other entries can be below the target.
+targetHolds :: Argument -> Bool
+targetHolds = \case
+  Argument e -> holdsEntries e
+  BelowNonDirectory -> False
+
+-- | The kinds of a parent, with those of its children only when it holds entries.
+group :: FilePath -> [FilePath] -> Tiers [(FilePath, Entry)]
+group parent children =
+  Tiers [[(parent, k) : zip children ks | k <- kinds, ks <- if holdsEntries k then mapM (const kinds) children else [map (const NoEntry) children]]]
 
 plan :: Input -> Either [Conflict] Plan
 plan i = planProject (writesFor (inNoFonts i)) (inTarget i) (inEntries i)
@@ -154,8 +181,12 @@ i8 i =
   ]
 
 checked :: String -> (Input -> [Violation]) -> Assertion
-checked rule check = case checkAllPar 0 inputs check of
-  Passed n -> assertBool (rule <> ": the values checked: " <> show n) (n > 100000)
+checked = checkedOn inputs (> 100000)
+
+-- | Checks a rule on every input, and that the number of the inputs is one expected.
+checkedOn :: Tiers Input -> (Int -> Bool) -> String -> (Input -> [Violation]) -> Assertion
+checkedOn values enough rule check = case checkAllPar 0 values check of
+  Passed n -> assertBool (rule <> ": the values checked: " <> show n) (enough n)
   Failed t x vs -> assertFailure (rule <> ": the value of tier " <> show t <> ": " <> show x <> "\n" <> unlines (map show vs))
 
 -- | The rule before docs/adr/0273: a directory with anything in it is an error.
@@ -164,9 +195,25 @@ oldRule i hasOthers
   | hasOthers || any ((/= NoEntry) . snd) (inEntries i) = Left [PathTaken "."]
   | otherwise = expected i
 
+{- | An error exactly when the table asks for one, and otherwise a plan that
+writes both files of the profile, over no entry (root ADR 0829).
+-}
+profileRule :: Input -> [Violation]
+profileRule i =
+  i3 i False r
+    <> i5 i r
+    <> i6 i
+    <> [Violation "root ADR 0829 I1" (show p) | Right p <- [r], any (`notElem` planWrites p) profileFiles]
+    <> [Violation "root ADR 0829 I5" (show p) | any ((/= NoEntry) . entryOf i) profileFiles || entryOf i "icc" `notElem` [NoEntry, Directory], Right p <- [r]]
+  where
+    r = plan i
+
 planTests :: [TestTree]
 planTests =
-  [ testCase "I3: an error only for a target that is not a directory, a project, or a taken path" $ checked "I3" (\i -> i3 i True (plan i)),
+  [ -- 2 targets that hold entries, each with 3 kinds of icc that hold none and 2 with 5 x 5 below; 4 targets that hold none
+    testCase "root ADR 0829 I1, I5: for every kind of icc and of its two files, both files are written or there is an error" $
+      checkedOn profileInputs (== 2 * (2 * (3 + 2 * 25) + 4)) "root ADR 0829" profileRule,
+    testCase "I3: an error only for a target that is not a directory, a project, or a taken path" $ checked "I3" (\i -> i3 i True (plan i)),
     testCase "I5: G03133 alone, G03131 for each project file, G03132 for each taken path in order, G03134 on success" $ checked "I5" (\i -> i5 i (plan i)),
     testCase "I6: the result is a function of the kinds of the entries" $ checked "I6" i6,
     testCase "I8: --no-fonts does not look at fonts" $ checked "I8" i8,
@@ -301,8 +348,45 @@ boundaryRows =
     (row "the argument below a file" (\t -> BS.writeFile (t </> "afile") "x") (Fails [NotADirectory])) {rArg = "afile/book", rAt = "afile/book"}
   ]
 
+-- | The rows of the table of root ADR 0829 that 'boundaryRows' does not have, with the invariants of that ADR.
+profileRows :: [(String, Row)]
+profileRows =
+  [ ("I1", row "an empty icc" (\t -> inBook [] t >> createDirectory (t </> "book/icc")) (Succeeds False)),
+    ("I1, I4", (row "no target, --no-fonts" (const (pure ())) (Succeeds False)) {rNoFonts = True}),
+    ("I5", row "icc a file" (inBook [("icc", "x")]) (Fails [PathTaken "icc"])),
+    ("I5", (row "icc a file, --no-fonts" (inBook [("icc", "x")]) (Fails [PathTaken "icc"])) {rNoFonts = True}),
+    ("I5", row "icc a link that leads nowhere" (\t -> inBook [] t >> createFileLink "nowhere" (t </> "book/icc")) (Fails [PathTaken "icc"])),
+    ("I5", row "icc a link to a file" (\t -> inBook [("afile", "x")] t >> createFileLink "afile" (t </> "book/icc")) (Fails [PathTaken "icc"])),
+    ("I5", row "icc a link to a directory" (\t -> createDirectory (t </> "elsewhere") >> inBook [] t >> createDirectoryLink "../elsewhere" (t </> "book/icc")) (Fails [PathTaken "icc"])),
+    ("I5", row "the profile" (inBook [("icc/JapanColor2011Coated.icc", "mine")]) (Fails [PathTaken "icc/JapanColor2011Coated.icc"])),
+    ("I5", row "the license document of the profile" (inBook [("icc/LICENSE-JapanColor2011Coated.txt", "mine")]) (Fails [PathTaken "icc/LICENSE-JapanColor2011Coated.txt"])),
+    ("I5", row "manifest.toml, and an empty icc" (\t -> inBook [("manifest.toml", "x")] t >> createDirectory (t </> "book/icc")) (Fails [ProjectExists "manifest.toml"])),
+    ("I5", row "the argument a file" (\t -> BS.writeFile (t </> "book") "x") (Fails [NotADirectory])),
+    ("I5", (row "no target, and the fetch fails" (const (pure ())) FetchFails) {rFetchFails = True})
+  ]
+
+{- | I4 of root ADR 0829: with and without fonts, the two files are those of
+the template, and only the fonts are fetched.
+-}
+profileFetches :: TestTree
+profileFetches = testCase "root ADR 0829 I4: with and without fonts, the same profile and license document, and nothing is fetched for them" $
+  forM_ [(lang, noFonts) | lang <- [Japanese, English], noFonts <- [False, True]] $ \(lang, noFonts) -> withSystemTempDirectory "golem-new" $ \tmp -> do
+    fetched <- newIORef []
+    let files = templateFilesFor False lang uuid0
+        sources = [s {fsSha256 = hashHex fontBytes} | s <- templateFonts lang]
+        fetch url = atomicModifyIORef' fetched (\us -> (us <> [url], ())) >> pure (Right fontBytes)
+    r <- createProject (tmp </> "book") files (if noFonts then Nothing else Just (fetch, sources))
+    assertBool (show r) (not (isLeft r))
+    readIORef fetched >>= (@?= (if noFonts then [] else map fsUrl sources))
+    forM_ profileFiles $ \p -> do
+      b <- BS.readFile (tmp </> "book" </> p)
+      assertBool (show lang <> ": " <> p) (Just b == lookup p files)
+
 checkRow :: Row -> TestTree
-checkRow r = testCase ("I1, I2, I4, I5: " <> rName r) $ runIn (rSetup r) (rArg r) (rNoFonts r) (rFetchFails r) $ \tmp o -> do
+checkRow = checkRowAs "I1, I2, I4, I5"
+
+checkRowAs :: String -> Row -> TestTree
+checkRowAs rules r = testCase (rules <> ": " <> rName r) $ runIn (rSetup r) (rArg r) (rNoFonts r) (rFetchFails r) $ \tmp o -> do
   i1 o
   case rExpect r of
     Fails cs -> do
@@ -329,6 +413,8 @@ i7 name fs = testCase ("I7: other entries change nothing: " <> name) $ do
 fileSystemTests :: [TestTree]
 fileSystemTests =
   map checkRow boundaryRows
+    <> [checkRowAs ("root ADR 0829 " <> rules) r | (rules, r) <- profileRows]
+    <> [profileFetches]
     <> [ i7 "an empty directory" [],
          i7 ".gitignore" [(".gitignore", "x")],
          i7 "chapters/01.gm" [("chapters/01.gm", "x")],
@@ -343,6 +429,6 @@ screenTests =
   [ testCase "Golem ADR 0327 S2: Japanese and English screen templates omit bleed" $
       forM_ [Japanese, English] $ \language -> do
         let files = templateFilesFor True language uuid0
-        assertBool (show language) (maybe False (not . T.isInfixOf "bleed =") (lookup "style.toml" files))
+        assertBool (show language) (maybe False (not . BS.isInfixOf "bleed =") (lookup "style.toml" files))
         lookup "preflight.toml" files @?= Just "based-on = \"screen\"\n"
   ]

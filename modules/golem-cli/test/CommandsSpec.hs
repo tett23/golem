@@ -1427,18 +1427,24 @@ newTests :: TestTree
 newTests =
   testGroup
     "golem new (golem-cli ADR 0003)"
-    [ testCase "--no-fonts writes the five files of the template and exits with 0" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+    [ testCase "root ADR 0829 I1, I4: --no-fonts writes the files of the template, with the output profile and its license document, and exits with 0" $ withSystemTempDirectory "golem-new" $ \tmp -> do
         (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
         assertEqual err ExitSuccess code
         files <- filesUnder (tmp </> "book")
-        files @?= [".gitignore", "chapters/01.gm", "manifest.toml", "preflight.toml", "style.toml"],
+        files @?= [".gitignore", "chapters/01.gm", "icc/JapanColor2011Coated.icc", "icc/LICENSE-JapanColor2011Coated.txt", "manifest.toml", "preflight.toml", "style.toml"],
+      testCase "root ADR 0829: the help of golem new says that the default is for print" $ withSystemTempDirectory "golem-new" $ \tmp -> do
+        (code, out, _) <- golemAt tmp ["new", "--help"]
+        code @?= ExitSuccess
+        assertBool out ("画面で読む本の雛形を作る（既定は印刷用で、塗り足しと出力インテントを設定する）" `isInfixOf` concatMap (dropWhile (== ' ')) (lines out)),
       testCase "Golem ADR 0327 S2: new --screen writes screen rules and no bleed" $ withSystemTempDirectory "golem-new" $ \tmp -> do
         (code, _, err) <- golemAt tmp ["new", "book", "--no-fonts", "--screen"]
         assertEqual err ExitSuccess code
         rules <- readUtf8 (tmp </> "book/preflight.toml")
         style <- readUtf8 (tmp </> "book/style.toml")
         rules @?= "based-on = \"screen\"\n"
-        assertBool style (not ("bleed =" `isInfixOf` style)),
+        assertBool style (not ("bleed =" `isInfixOf` style))
+        files <- filesUnder (tmp </> "book")
+        files @?= [".gitignore", "chapters/01.gm", "manifest.toml", "preflight.toml", "style.toml"],
       testCase "--no-fonts names the Japanese font and its licence to place, with their URLs" $ withSystemTempDirectory "golem-new" $ \tmp -> do
         (_, _, err) <- golemAt tmp ["new", "book", "--no-fonts"]
         lines (slashes err)
@@ -1526,7 +1532,7 @@ newTests =
         (code, _, _) <- golemAt tmp ["new", "book", "--no-fonts"]
         code @?= ExitSuccess
         files <- filesUnder (tmp </> "book")
-        files @?= [".gitignore", "chapters/01.gm", "manifest.toml", "notes.txt", "preflight.toml", "style.toml"]
+        files @?= [".gitignore", "chapters/01.gm", "icc/JapanColor2011Coated.icc", "icc/LICENSE-JapanColor2011Coated.txt", "manifest.toml", "notes.txt", "preflight.toml", "style.toml"]
         readUtf8 (tmp </> "book/notes.txt") >>= (@?= "mine"),
       testCase "I5: G03131 for each project file, nothing else" $ withSystemTempDirectory "golem-new" $ \tmp -> do
         writeFiles tmp [("book/manifest.toml", "x"), ("book/style.toml", "x"), ("book/preflight.toml", "x")]
@@ -1943,16 +1949,16 @@ preflightTests =
         code @?= ExitFailure 1
         assertBool err ("error[G08002]" `isInfixOf` err)
         assertBool err (not ("プリフライト（" `isInfixOf` err)),
-      testCase "the summary of a new project names its preflight.toml, based on print, and counts the errors" $ withSystemTempDirectory "golem-preflight" $ \tmp -> do
+      testCase "root ADR 0829 A2: a new project passes, and the summary names its preflight.toml, based on print" $ withSystemTempDirectory "golem-preflight" $ \tmp -> do
         _ <- golemAt tmp ["new", "book", "--language", "en", "--no-fonts"]
         font <- BL.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
         createDirectoryIfMissing True (tmp </> "book/fonts")
         BL.writeFile (tmp </> "book/fonts/SourceSerif4-Regular.otf") font
         (code, _, err) <- golemAt (tmp </> "book") ["preflight"]
-        -- the template has a bleed (golem-pdf ADR 0010), and no output intent (G09014)
-        code @?= ExitFailure 1
-        assertBool err ("G09014" `isInfixOf` err)
+        -- the template has a bleed (golem-pdf ADR 0010) and an output intent (root ADR 0829)
+        assertEqual err ExitSuccess code
+        assertBool err (not ("G09014" `isInfixOf` err))
         assertBool err (not ("G09010" `isInfixOf` err))
         let summary = last (lines err)
-        assertBool summary ("プリフライト（設定: preflight.toml、基にした設定: print）: エラー 1、警告 0。" `isPrefixOf` summary)
+        assertBool summary ("プリフライト（設定: preflight.toml、基にした設定: print）: エラー 0、警告 0。" `isPrefixOf` summary)
     ]
