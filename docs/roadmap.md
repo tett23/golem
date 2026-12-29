@@ -122,6 +122,7 @@ v1.0.0 の後、v2 より前の minor のバージョンで扱う事項である
 - **効果**：InDesign の効果パネルにあたる、不透明度、描画モード、ドロップシャドウ、光彩、ベベルとエンボス、サテン、ぼかし（基本、方向性、グラデーション）を、線、フレーム、図版、文字に当てられるようにする。PDF/X-4 の透明の扱いと、ラスタライズせずに書ける効果の範囲を、着手するときに ADR で決める。
 - **OpenType の SVG のカラーグリフ**：OpenType の SVG のカラーグリフを PDF に描く。描き方は、着手するときに ADR で決める。今の SVG のグリフはカラーで描けるグリフに入らないので、U+FE0E のクラスタでも G08139 を出さない（[root ADR 0638](adr/0638-honour-text-presentation-in-colour-emoji-and-check-composite-fonts.md)）。SVG を描くようにするときは、U+FE0E のクラスタの SVG のグリフを G08139 の対象にするかも合わせて決める。
 - **カラーグリフのアウトライン化**：`[outline: …]` の中のカラーグリフとビットマップグリフのペイントや画像を、パスに変換する。変換できる範囲は、着手するときに ADR で決める。今は元の表示で残し、G08128 を出す（[root ADR 0598](adr/0598-warn-and-preserve-non-outline-glyphs.md)）。
+- **RGB 入稿**：RGB の画像と色を CMYK に変換せず、ICC プロファイルを付けたまま印刷所へ渡す入稿を、設定で選べるようにする。今も RGB の画像は変換せずに PDF に書く（[root ADR 0408](adr/0408-preserve-rgb-and-distinguish-explicit-figure-recoloring.md)、[root ADR 0474](adr/0474-centralize-color-conversions-with-a-fixed-approximation.md)）。しかし、`golem preflight` の `print` の設定は CMYK の入稿を前提にし、RGB の図版（G09008）と RGB の塗りと線（G09108）に警告を出す。特色でないスウォッチの色も、印刷用の PDF では DeviceCMYK で書く。RGB 入稿用のプリフライトの基準、スウォッチを RGB で指定できるようにするか、出力インテントの扱いを、RGB 入稿を受け付ける印刷所の条件を調べたうえで、着手するときに ADR で決める。
 
 - **EPUB 3（3.0 互換）の出力**：EPUB 3.0 を指定する配信先のために、[golem-epub ADR 0001](golem-epub/adr/0001-epub-packaging.md) の EPUB 3.3 と出力先の規格を選び分けられるようにする。[root ADR 0684](adr/0684-publication-output-formats.md) が v1.x に加えると決めた。
   パッケージ文書の `version="3.0"` だけでは両者を区別できないため、メタデータ、目次、本文とスタイルで使える機能を版ごとに定める。
