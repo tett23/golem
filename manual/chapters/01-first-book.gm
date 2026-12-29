@@ -191,6 +191,7 @@ $ golem new mybook
 - [code: style.toml]：紙面の体裁（判型、版面、書体）。第[ref-number style]章で説明します。
 - [code: chapters/01.gm]：最初の章の原稿
 - [code: preflight.toml]：入稿の前の検査の設定。第[ref-number output]章で使います。
+- [code: icc/]：印刷の色の条件を記したファイル（Japan Color 2011 Coated の ICC プロファイル）と、その許諾の文書。第[ref-number output]章で説明します。
 - [code: fonts/]：本文のフォント（Noto Serif JP）のファイルと、そのライセンスの文書
 - [code: .gitignore]：バージョン管理のツールに、組んだ結果を記録しないように伝える設定（第[ref-number git-ci]章で使います）
 
@@ -200,7 +201,7 @@ $ golem new mybook
 
 作られるのは、A6 判の縦組みの本です。
 英語の本を作るときは、[code: --language en] のオプションを付けます。
-画面で読む本を作るときは、[code: --screen] を付けると塗り足しを省き、[code: preflight.toml] に [code: based-on = "screen"] を書きます。
+画面で読む本を作るときは、[code: --screen] を付けると塗り足しと [code: icc/] を省き、[code: preflight.toml] に [code: based-on = "screen"] を書きます。
 
 ```sh
 $ golem new --language en mybook
@@ -400,14 +401,12 @@ $ golem build
 $ golem preflight
 ```
 
-雛形のままでは、次のエラーが一つ出ます。
+エラーも警告も出ず、最後に [code: エラー 0、警告 0] で終わる要約の行が出れば、検査を通っています。
+検査に要る塗り足しと、印刷の色の条件（出力インテント）は、[code: golem new] が作った [code: style.toml] にはじめから書いてあるからです。
 
-- G09014：PDF/X-4 の要件のうち、出力インテントがないこと
-
-印刷所ごとに違う値を、まだ [code: style.toml] に書いていないためです。
-原稿の誤りではありません。
-塗り足しは、雛形の [code: style.toml] にはじめから書いてあります。
-出力インテントを書いて、検査を通すまでの手順は、第[ref-number output]章の「[ref-title preflight]」（[ref-page preflight] ページ）で説明します。
+色の条件は、コート紙のオフセット印刷向けになっています。
+上質紙や新聞用紙に刷るときや、印刷所の指定があるときは、入稿の前に書き換えます。
+書き換え方は第[ref-number output]章の「[ref-title pdf-x4]」（[ref-page pdf-x4] ページ）で、検査の結果の読み方は同じ章の「[ref-title preflight]」（[ref-page preflight] ページ）で説明します。
 
 ここまでで、一冊の本を組み、入稿の前の検査にかけるまでを一通り試しました。
 本文の続きを書き足していけば、『高野聖』の全体も同じ手順で組めます。
