@@ -157,6 +157,11 @@ for tag in de-1996 en-gb en-us es fr it nl pt; do
   printf '.a1b\n' >"$GE/modules/golem-layout/data/hyphenation/hyph-$tag.pat.txt"
   printf 'ta-ble\n' >"$GE/modules/golem-layout/data/hyphenation/hyph-$tag.hyp.txt"
 done
+# the license document of the output profile of golem new (root ADR 0829)
+NMOD=$GE/modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs
+NSRC=$GE/modules/golem-driver/data/icc/LICENSE-JapanColor2011Coated.txt
+mkdir -p "$(dirname "$NSRC")"
+printf 'the "profile"\n' >"$NSRC"
 cp "$HERE/gen-embedded.sh" "$GE/scripts/gen-embedded.sh"
 gen_em() { sh "$GE/scripts/gen-embedded.sh" "$@"; }
 printf '0.1.0-rc9\n' >"$GE/VERSION"
@@ -239,6 +244,7 @@ run gen_em
 expect "gen-embedded: the modules" 0
 if [ -f "$PMOD" ] && grep -qF "citation-mode = 'numeric'" "$PMOD"; then ok; else ng "root ADR 0470: embed the bundled IEEE declaration"; fi
 same_as "$GE/expected-version" "$VMOD" "gen-embedded: the module of VERSION is the one expected"
+if grep -qF 'module Golem.Driver.New.Embedded' "$NMOD" && grep -qF 'the \"profile\"' "$NMOD"; then ok; else ng "root ADR 0829 I1: gen-embedded: the module of the license document of the output profile"; fi
 same_as "$GE/expected-explain" "$EMOD" "root ADR 0434 I4: gen-embedded: the module of docs/diagnostics/, in golem-evaluate, is the one expected"
 cp "$VMOD" "$GE/before-version"
 cp "$EMOD" "$GE/before-explain"

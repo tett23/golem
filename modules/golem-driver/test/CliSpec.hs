@@ -57,7 +57,19 @@ import Test.Tasty.HUnit
 #ifdef GOLEM_PLUGINS
 -- | A file of the template; one that is not in it fails the test (docs/adr/0064).
 templateText :: Language -> FilePath -> IO T.Text
-templateText lang file = maybe (assertFailure ("the template has no " <> file)) pure (lookup file (templateFilesFor False lang uuid0))
+templateText lang file = TE.decodeUtf8 <$> templateBytes lang file
+
+-- | The bytes of a file of the template for print.
+templateBytes :: Language -> FilePath -> IO BS.ByteString
+templateBytes lang file = maybe (assertFailure ("the template has no " <> file)) pure (lookup file (templateFilesFor False lang uuid0))
+
+-- | Every file of the template for the screen: a line with its path, then its bytes.
+screenTemplate :: Language -> BL.ByteString
+screenTemplate lang = BL.fromStrict (mconcat ["==> " <> TE.encodeUtf8 (T.pack p) <> "\n" <> b | (p, b) <- templateFilesFor True lang uuid0])
+
+-- | The two files of the output intent in the template for print (root ADR 0829).
+profileFiles :: [FilePath]
+profileFiles = ["icc/JapanColor2011Coated.icc", "icc/LICENSE-JapanColor2011Coated.txt"]
 
 -- | The page size, vertical writing and right binding the template's style.toml lays out.
 templatePage :: Language -> IO (Either [Diagnostic] ((Sp, Sp), Bool, Bool))
@@ -66,7 +78,7 @@ templatePage lang = do
   pure ((\g -> (pgPageSize g, pgVertical g, pgBindingRight g)) <$> (parseStyle (FileId 0) style >>= pageGeometry (FileId 0) False))
 
 templateFile :: Language -> FilePath -> IO BL.ByteString
-templateFile lang file = BL.fromStrict . TE.encodeUtf8 <$> templateText lang file
+templateFile lang file = BL.fromStrict <$> templateBytes lang file
 
 fakeFont :: BS.ByteString -> FontSource
 fakeFont bytes = FontSource "fonts/a.otf" "https://example.com/a.otf" (hashHex bytes)
@@ -82,7 +94,29 @@ newProjectTests =
       | (lang, tag) <- [(Japanese, "ja"), (English, "en")],
         (name, file) <- [("manifest.toml", "manifest.toml"), ("style.toml", "style.toml"), ("01.gm", "chapters/01.gm"), ("preflight.toml", "preflight.toml")]
       ]
-        <> [ -- A6 is 105 x 148 mm, at 72/25.4 pt per mm and 65536 sp per pt (rounded);
+        -- the golden is what the version before root ADR 0829 wrote
+        <> [ goldenVsString ("root ADR 0829 I3: new-screen-" <> tag <> ": the template for the screen is that before the ADR") ("test/golden/new-screen-" <> tag <> ".txt") (pure (screenTemplate lang))
+           | (lang, tag) <- [(Japanese, "ja"), (English, "en")]
+           ]
+        <> [ testCase "root ADR 0829 I1: the template for print has the profile and its license document, byte for byte those of data/icc" $
+               forM_ [(lang, file) | lang <- [Japanese, English], file <- profileFiles] $ \(lang, file) -> do
+                 written <- templateBytes lang file
+                 canonical <- BS.readFile ("data" </> file)
+                 -- not (@?=), which would print two megabytes. An object of cbits
+                 -- that was not compiled again has the profile before a change:
+                 -- write the new SHA-256 in the comment of its source
+                 assertBool (show lang <> ": " <> file <> ": " <> T.unpack (hashHex written) <> ", not " <> T.unpack (hashHex canonical)) (written == canonical),
+             testCase "root ADR 0829 I2: the intent of the template for print is the profile that the template writes" $
+               forM_ [Japanese, English] $ \lang -> do
+                 style <- parseStyle (FileId 0) <$> templateText lang "style.toml"
+                 let profiles = [p | (p, _) <- templateFilesFor False lang uuid0, ".icc" `isSuffixOf` p]
+                 (show lang, fmap (maybe [] pure . stIntent) style) @?= (show lang, Right profiles),
+             testCase "root ADR 0829 A3: the files of samples/icc are those of data/icc" $
+               forM_ profileFiles $ \file -> do
+                 sample <- BS.readFile ("../../samples" </> file)
+                 canonical <- BS.readFile ("data" </> file)
+                 assertBool file (sample == canonical),
+             -- A6 is 105 x 148 mm, at 72/25.4 pt per mm and 65536 sp per pt (rounded);
              -- mass-market is 4.25 x 6.875 in, 306 x 495 pt
              testCase "the Japanese template lays out a vertical A6 page bound on the right" $
                templatePage Japanese >>= (@?= Right ((19505991, 27494158), True, True)),
@@ -475,16 +509,16 @@ nativeResolutionTests =
 templatePreflightTests :: [TestTree]
 #ifdef GOLEM_PLUGINS
 templatePreflightTests =
-  [ testCase ("the template reports a missing intent or an invalid profile and has a bleed (golem-pdf ADR 0010, root ADR 0495 I3) (" <> tag <> ")") $ withSystemTempDirectory "golem-new" $ \tmp -> do
+  [ testCase ("root ADR 0829 I2: the template has a valid output intent and a bleed, and an invalid profile in its place is reported (" <> tag <> ")") $ withSystemTempDirectory "golem-new" $ \tmp -> do
            let dir = tmp </> "book"
            createProject dir (templateFilesFor False lang uuid0) Nothing >>= assertBool "written" . isRight
            writeFiles dir [(fsPath f, "fake") | f <- templateFonts lang]
            p <- preflightIn dir
            -- the fonts are the bytes "fake", whose tables G09112 and G09113 cannot read (root ADR 0676)
-           nub (sort (errorCodes (prDiagnostics p))) @?= [DiagnosticCode "G09014", DiagnosticCode "G09112", DiagnosticCode "G09113"]
-           [diagMessage d | d <- prDiagnostics p, diagCode d == DiagnosticCode "G09014"] @?= ["PDF/X-4 の要件を満たしていません: 出力インテントがありません（style.toml の [color] に intent を書きます）"]
+           nub (sort (errorCodes (prDiagnostics p))) @?= [DiagnosticCode "G09112", DiagnosticCode "G09113"]
+           [diagMessage d | d <- prDiagnostics p, diagCode d == DiagnosticCode "G09014"] @?= []
            style <- TIO.readFile (dir </> "style.toml")
-           TIO.writeFile (dir </> "style.toml") (style <> "\n[color]\nintent = \"profiles/test.icc\"\n")
+           TIO.writeFile (dir </> "style.toml") (T.replace "icc/JapanColor2011Coated.icc" "profiles/test.icc" style)
            createDirectoryIfMissing True (dir </> "profiles")
            BS.writeFile (dir </> "profiles/test.icc") "fake profile"
            q <- preflightIn dir

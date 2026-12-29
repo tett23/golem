@@ -3,10 +3,12 @@
 # (docs/adr/0203), in place of Template Haskell, which the build for wasm
 # cannot run in a package that depends on golem-font (root ADR 0434).
 # The same generator embeds bundled declarations in golem-project
-# (root ADR 0470), and the hyphenation patterns in golem-layout
-# (root ADR 0779):
+# (root ADR 0470), the hyphenation patterns in golem-layout
+# (root ADR 0779), and the license document of the output profile of golem new
+# (root ADR 0829):
 #
 #   modules/golem-driver/src/Golem/Driver/Version/Embedded.hs       VERSION
+#   modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs   modules/golem-driver/data/icc/LICENSE-JapanColor2011Coated.txt
 #   modules/golem-evaluate/src/Golem/Evaluate/Explain/Embedded.hs   docs/diagnostics/*.md
 #   modules/golem-project/src/Golem/Project/Bibliography/Builtin/IEEE.hs  modules/golem-project/data/bibliography/ieee.toml
 #   modules/golem-project/src/Golem/Project/Bibliography/Builtin/Vancouver.hs  modules/golem-project/data/bibliography/vancouver.toml
@@ -35,6 +37,7 @@ if [ "$#" -ne 0 ]; then
 fi
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DSRC=$ROOT/modules/golem-driver/src/Golem/Driver
+NSRC=$ROOT/modules/golem-driver/src-plugins/Golem/Driver/New
 ESRC=$ROOT/modules/golem-evaluate/src/Golem/Evaluate
 PSRC=$ROOT/modules/golem-project/src/Golem/Project/Bibliography/Builtin
 LSRC=$ROOT/modules/golem-layout/src/Golem/Layout/Hyphenation
@@ -200,6 +203,7 @@ gen_hyphenations() {
 }
 
 VOUT=$DSRC/Version/Embedded.hs
+NOUT=$NSRC/Embedded.hs
 EOUT=$ESRC/Explain/Embedded.hs
 POUT=$PSRC/IEEE.hs
 PVOUT=$PSRC/Vancouver.hs
@@ -208,8 +212,9 @@ PUOUT=$PSRC/UnifiedLinguistics.hs
 PAOUT=$PSRC/APA.hs
 PCNOUT=$PSRC/ChicagoNotesBibliography.hs
 PCAOUT=$PSRC/ChicagoAuthorDate.hs
-mkdir -p "$DSRC/Version" "$ESRC/Explain" "$PSRC"
+mkdir -p "$DSRC/Version" "$NSRC" "$ESRC/Explain" "$PSRC"
 if gen VERSION Golem.Driver.Version.Embedded versionText Golem.Driver.Version "$VOUT" &&
+  gen modules/golem-driver/data/icc/LICENSE-JapanColor2011Coated.txt Golem.Driver.New.Embedded profileLicenseText Golem.Driver.New "$NOUT" &&
   gen_dir docs/diagnostics Golem.Evaluate.Explain.Embedded documentTexts Golem.Evaluate.Explain "$EOUT" &&
   gen modules/golem-project/data/bibliography/ieee.toml Golem.Project.Bibliography.Builtin.IEEE sourceText Golem.Project.Bibliography.Builtin "$POUT" &&
   gen modules/golem-project/data/bibliography/vancouver.toml Golem.Project.Bibliography.Builtin.Vancouver sourceText Golem.Project.Bibliography.Builtin "$PVOUT" &&
@@ -220,6 +225,7 @@ if gen VERSION Golem.Driver.Version.Embedded versionText Golem.Driver.Version "$
   gen modules/golem-project/data/bibliography/chicago-author-date.toml Golem.Project.Bibliography.Builtin.ChicagoAuthorDate sourceText Golem.Project.Bibliography.Builtin "$PCAOUT" &&
   gen_hyphenations; then
   mv "$VOUT.tmp" "$VOUT"
+  mv "$NOUT.tmp" "$NOUT"
   mv "$EOUT.tmp" "$EOUT"
   mv "$POUT.tmp" "$POUT"
   mv "$PVOUT.tmp" "$PVOUT"
@@ -232,7 +238,7 @@ if gen VERSION Golem.Driver.Version.Embedded versionText Golem.Driver.Version "$
     mv "$LSRC/$language/Embedded.hs.tmp" "$LSRC/$language/Embedded.hs"
   done
 else
-  rm -f "$VOUT.tmp" "$EOUT.tmp" "$POUT.tmp" "$PVOUT.tmp" "$PSOUT.tmp" "$PUOUT.tmp" "$PAOUT.tmp" "$PCNOUT.tmp" "$PCAOUT.tmp"
+  rm -f "$VOUT.tmp" "$NOUT.tmp" "$EOUT.tmp" "$POUT.tmp" "$PVOUT.tmp" "$PSOUT.tmp" "$PUOUT.tmp" "$PAOUT.tmp" "$PCNOUT.tmp" "$PCAOUT.tmp"
   hyphenations | while read -r language _; do rm -f "$LSRC/$language/Embedded.hs.tmp"; done
   exit 1
 fi

@@ -22,3 +22,8 @@ ja-license = "fonts/LICENSE-NotoSerifJP.txt"
 
 [headings.1]
 number = "第{n:kanji}章"
+
+# 印刷の色の条件（出力インテント）です。コート紙のオフセット印刷向けの Japan Color 2011 Coated です。
+# 上質紙や新聞用紙に刷るときや、印刷所の指定があるときは、その ICC プロファイルを icc/ に置き、次の行を書き換えます。
+[color]
+intent = "icc/JapanColor2011Coated.icc"
