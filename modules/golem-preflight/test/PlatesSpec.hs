@@ -7,6 +7,7 @@ module PlatesSpec (tests, viewWith) where
 import Control.Monad (replicateM)
 import Data.List (nub, sort)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Golem.Length (Sp (..))
 import Golem.Pdf (Paint (..), PaintSource (..), PaintSpace (..), X4Problem (..))
@@ -41,6 +42,7 @@ viewWith paints fonts spots =
       vwPageImages = [],
       vwTransparencies = [],
       vwSpotRoles = Map.empty,
+      vwPaintedPlates = Set.empty,
       vwFrames = [],
       vwFontExpectations = []
     }
@@ -121,7 +123,13 @@ g09020Tests :: TestTree
 g09020Tests =
   testGroup
     "G09020"
-    [ testCase "I4: no colorant, no G09020" $
+    [ testCase "root ADR 0837 I5: G09117 is one per declared plate that no page paints, an error in print and basic and off in screen and none" $ do
+        let view = (viewWith [] [] []) {vwSpotRoles = Map.fromList [("Gold", "foil"), ("Silver", "spot"), ("White", "white")], vwPaintedPlates = Set.fromList ["Silver", "All"]}
+            screen = maybe noneRules id (lookup "screen" builtinRules)
+            expected = [("G09117", Error, styleSpan, "どのページも塗らない版があります: " <> name, [("colorant", FactText name)]) | name <- ["Gold", "White"]]
+        [map described (only "G09117" (check rules view)) | rules <- [printRules, basicRules, screen, noneRules]] @?= [expected, expected, [], []]
+        only "G09117" (check printRules view {vwSpotRoles = Map.empty}) @?= [],
+      testCase "I4: no colorant, no G09020" $
         only "G09020" (check allOn (viewWith [fill 1 (PsSeparation "All") ["1"]] [] [])) @?= [],
       testCase "I4: PANTONE 185 C, one G09020" $
         map described (only "G09020" (check allOn (viewWith [] [] ["PANTONE 185 C"])))

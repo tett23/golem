@@ -99,7 +99,9 @@ data Rules = Rules
     ruPageRgbPaint :: !Level,
     ruTransparency :: !Level,
     -- | G09115 and G09116: the redlines of .golem/redlines/ (root ADR 0678)
-    ruRedlines :: !Level
+    ruRedlines :: !Level,
+    -- | G09117 (root ADR 0837)
+    ruUnusedPlates :: !Level
   }
   deriving stock (Eq, Show)
 
@@ -158,7 +160,8 @@ printRules =
       ruPageImageColorSpace = LevelWarning,
       ruPageRgbPaint = LevelWarning,
       ruTransparency = LevelOff,
-      ruRedlines = LevelError
+      ruRedlines = LevelError,
+      ruUnusedPlates = LevelError
     }
 
 {- | basic: InDesign's [Basic], of the checks the build does not already
@@ -190,7 +193,7 @@ basicRules =
 
 -- | screen: basic checks without the PDF/X-4 requirement.
 screenRules :: Rules
-screenRules = basicRules {ruBasedOn = "screen", ruPdfX = LevelOff}
+screenRules = basicRules {ruBasedOn = "screen", ruPdfX = LevelOff, ruUnusedPlates = LevelOff}
 
 -- | none: every check off, to write rules from nothing.
 noneRules :: Rules
@@ -202,6 +205,7 @@ noneRules =
       ruPdfX = LevelOff,
       ruFontEmbedding = LevelOff,
       ruRedlines = LevelOff,
+      ruUnusedPlates = LevelOff,
       ruFontTables = LevelOff,
       ruFontSubset = LevelOff,
       ruFontMetrics = LevelOff
@@ -293,7 +297,8 @@ instance FromValue RulesFile where
     r26 <- check "font-tables" r25 $ \r -> levelKey r ruFontTables (\x -> r {ruFontTables = x})
     r27 <- check "font-subset" r26 $ \r -> levelKey r ruFontSubset (\x -> r {ruFontSubset = x})
     r28 <- check "font-metrics" r27 $ \r -> levelKey r ruFontMetrics (\x -> r {ruFontMetrics = x})
-    pure (RulesFile r28)
+    r29 <- check "unused-plates" r28 $ \r -> levelKey r ruUnusedPlates (\x -> r {ruUnusedPlates = x})
+    pure (RulesFile r29)
     where
       -- the table of one check, when written
       check name r p = fromMaybe r <$> optKeyOf name (parseTableFromValue (p r))
@@ -368,7 +373,8 @@ rulesSchema =
       ("redlines", check []),
       ("font-tables", check []),
       ("font-subset", check []),
-      ("font-metrics", check [])
+      ("font-metrics", check []),
+      ("unused-plates", check [])
     ]
   where
     check kvs = NTable (("severity", NValue (LEnum (map fst levelValues))) : kvs)
