@@ -66,8 +66,10 @@ import Golem.Numerals.ListMarkers
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Pdf qualified as P
 import Golem.Project
+import Golem.Project.Files (Files (..))
+import Golem.Project.Paths (normalizeRelative)
 import Golem.Project.Style.Resolve (paraRules, paraSizeSource)
-import Golem.Project.Style.Types (CaptionPosition (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), HeadingBlockAlign (..), HeadingStyle (..), KeepParts (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), PageLayout (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), RuleSpec (..), RuleStyle (..), Style (..), baselineRatio, borderStyleAt, dimToSp, endnoteStyle, hasBox, headingBoxDef, headingParaName, headingParaStyle, indexSectionHeadings, noteStyleFor, paraStyle, resolvedParagraphPitch, tocStyleName)
+import Golem.Project.Style.Types (FontRole (..), UnicodeFontRule (..), CaptionPosition (..), Composition (..), Dim (..), Grid (..), GridAlignment (..), HeadingBlockAlign (..), HeadingStyle (..), KeepParts (..), LineBreaks (..), ListStyle (..), NotesPlacement (..), Page (..), PageLayout (..), ParaAlign (..), ParaStart (..), ParaStyleDef (..), ParagraphPitch (..), RuleSpec (..), RuleStyle (..), Style (..), baselineRatio, borderStyleAt, dimToSp, endnoteStyle, hasBox, headingBoxDef, headingParaName, headingParaStyle, indexSectionHeadings, noteStyleFor, paraStyle, resolvedParagraphPitch, tocStyleName)
 import Golem.Syntax
 import Golem.Tikz.IR (TikzFigure (..))
 import Golem.Typeset.Box (BoxPaint (..), boxLineRange, boxLinesAround, groupBoxes, headingBoxAcross, headingBoxInArea)
@@ -92,7 +94,8 @@ import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Tikz (isTikzSource, tikzBook)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
 import System.CPUTime (getCPUTime)
-import System.Environment (lookupEnv)
+import System.Directory (getFileSize, getModificationTime)
+import System.Environment (getExecutablePath, lookupEnv)
 
 {- | Composition, line breaking and pagination, with page references
 resolved (S2): the pages settled ('settlePages'), then the notes numbered
@@ -162,6 +165,15 @@ layoutFigures :: StageRunner -> Maybe FilePath -> PdfInput -> PageGeometry -> Lo
 layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures = do
   -- PoC: the composed units kept between the builds of a PDF, in the directory of GOLEM_POC_FLOW_CACHE
   pocFlowDir <- lookupEnv "GOLEM_POC_FLOW_CACHE"
+  -- what is of no value of the flow: the bytes of the fonts and those of this golem
+  identity <- case pocFlowDir <|> cacheDir of
+    Nothing -> pure BS.empty
+    Just _ -> do
+      let fontFiles = nubOrd [f | role <- Map.elems (stFonts (piStyle inp)), Just f <- [frJa role, frLatin role] <> map (Just . ufFont) (frUnicodeFonts role)]
+      -- its size and time: hashing its 360 MB takes longer than what is kept saves
+      program <- getExecutablePath >>= \exe -> (,) <$> getFileSize exe <*> getModificationTime exe
+      fontBytes <- mapM (\f -> filesRead (piFiles inp) (fromRight f (normalizeRelative f))) fontFiles
+      pure (BS.concat (TE.encodeUtf8 (T.pack (show program)) : [hash128 b | b <- fontBytes]))
   roundCache <-
     if isNothing cacheDir && not (freeAlignment inp || hasAroundFrames inp geom)
       then Just <$> newIORef Nothing
@@ -176,7 +188,7 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
               <> Map.toList (noteLabelSpans (piBook inp))
           )
   let capacity = length (pgLineGrid geom)
-      globalKey = P.sha256 (mconcat (if isJust pocFlowDir then take 2 (piInputs inp) <> take 1 (reverse (piInputs inp)) else piInputs inp) <> TE.encodeUtf8 (T.pack (show (pgPageSize geom, pgFontSize geom, pgLinePitch geom, pgLineGrid geom, pgVertical geom, Map.keys figures))))
+      globalKey = identity
       -- the round before, whose compositions of the units that did not change are reused (docs/adr ADR 0251)
       -- its stages end with their results whole, so what is left of a round is its errors (root ADR 0801)
       round' prev assumed = runStage stages PhaseLayoutRound (either rnf (const ())) (const []) $ do
@@ -2149,7 +2161,7 @@ composeUnits cacheDir globalKey fe images prev = do
       free = freeAlignment inp
       sources = Map.map (TE.encodeUtf8 . sfText) (projectSources (piProject inp))
       sourceOf sp = maybe BS.empty (BS.take (spanEnd sp - spanStart sp) . BS.drop (spanStart sp)) (Map.lookup (spanFile sp) sources)
-      roundKey = hash128 (roundInput fe)
+      roundKey = hash128 (globalKey <> roundInput fe)
       docStyles = Map.fromList [(uDocumentIndex u, uStyle u) | (_, u) <- units]
       docKeys = Map.fromList [(k, hash128 (roundKey <> styleRest st)) | (k, st) <- Map.toList docStyles]
       definitions st = (LM.map (hash128 . TE.encodeUtf8 . T.pack . show) (stCharStyles st), LM.map (hash128 . TE.encodeUtf8 . T.pack . show) (stParaStyles st))
