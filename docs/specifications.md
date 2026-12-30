@@ -2681,7 +2681,7 @@ CI では、`build-outputs` の x86-64 の `outputs` のランナーが PDF を�
 
 CI は、見た目の回帰テストのほかに、組んだ出力の中身を道具で確かめる。
 CI の `build-outputs` の x86-64 の `outputs-checks` のランナーは、二冊のマニュアルを組んだ後、それぞれのプロジェクトで `golem preflight --rules ../scripts/ci/manual-preflight.toml` を走らせ、終了コードが 0 であることを確かめる（[ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
-この設定は `based-on = "none"` で、フォントの埋め込み（`font-embedding`、G09019）と特色の色空間（`spot-colors`、G09020）だけをエラーにする。
+この設定は `based-on = "none"` で、フォントの埋め込み（`font-embedding`、G09019）、特色の色空間（`spot-colors`、G09020）、透明（`transparency`、G09109、[golem-pdf ADR 0025](golem-pdf/adr/0025-omit-the-soft-mask-of-opaque-images.md)）だけをエラーにする。
 
 同じランナーは、`scripts/ci/new-print-project.sh` で、`golem new` の印刷用の雛形が編集なしで組めることを確かめる（[ADR 0829](adr/0829-give-print-projects-an-output-intent.md)）。
 日本語と英語の雛形を `--no-fonts` で作り、マニュアルのために取得したフォントを写す。
@@ -7586,7 +7586,7 @@ PNG は、フィルタの前の画素のデータが 512 MiB 以下で、ICC プ
 
 PDF では、PNG の透過を SMask で表す（[golem-pdf ADR 0014](golem-pdf/adr/0014-png-trns-transparency.md)）。
 SMask にするのは、アルファのチャンネル（色の種類 4 と 6）と、tRNS のチャンク（パレットのアルファと、グレーと RGB の透明の色）の両方である。
-tRNS があれば、透明の画素がなくても SMask を書く。
+SMask を書くのは、不透明でない画素が一つでもあるときだけで、全画素が不透明な PNG には書かない（[golem-pdf ADR 0025](golem-pdf/adr/0025-omit-the-soft-mask-of-opaque-images.md)）。
 色のキーのマスク（`/Mask`）は書かない。
 アルファの面の作り方は [golem-pdf の仕様書](golem-pdf/specifications.md) に書く。
 

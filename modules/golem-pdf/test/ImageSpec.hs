@@ -230,9 +230,8 @@ trnsTests =
       testCase "grey, 16 bits: the samples are compared in 16 bits" $
         alphaOf (png [ihdr 2 1 16 0 0, trns [0, 1], idat [0, 0, 1, 0, 0]])
           @?= Right (Just (Alpha 8 (BS.pack [0, 255]))),
-      testCase "a tRNS that matches no pixel still gives a soft mask" $
-        alphaOf (png [ihdr 2 1 8 2 0, trns [0, 1, 0, 2, 0, 3], idat [0, 255, 0, 0, 0, 255, 0]])
-          @?= Right (Just (Alpha 8 (BS.pack [255, 255]))),
+      testCase "golem-pdf ADR 0025 I1: a tRNS that matches no pixel gives no soft mask" $
+        alphaOf (png [ihdr 2 1 8 2 0, trns [0, 1, 0, 2, 0, 3], idat [0, 255, 0, 0, 0, 255, 0]]) @?= Right Nothing,
       testCase "colour types 4 and 6 with tRNS are refused" $ do
         alphaOf (png [ihdr 1 1 8 4 0, trns [0, 0], idat [0, 1, 2]]) @?= Left "アルファのある PNG に tRNS があります"
         alphaOf (png [ihdr 1 1 8 6 0, trns [0, 0, 0, 0, 0, 0], idat [0, 1, 2, 3, 4]]) @?= Left "アルファのある PNG に tRNS があります",
@@ -266,6 +265,70 @@ trnsTests =
         img <- readOk (png [ihdr 2 1 8 2 0, trns [0, 0, 0, 255, 0, 0], idat [0, 255, 0, 0, 0, 255, 0]])
         assertBool "no /Mask" (not ("/Mask " `BS.isInfixOf` withImage img))
     ]
+
+{- | The rows of the table of golem-pdf ADR 0025: an image whose alpha
+samples are all the maximum has no soft mask, one smaller sample keeps it.
+-}
+opaqueTests :: TestTree
+opaqueTests =
+  testGroup
+    "a soft mask is written only when a pixel is not opaque (golem-pdf ADR 0025)"
+    [ testCase "golem-pdf ADR 0025 I1: one pixel of alpha 255 has no soft mask" $
+        opaque [ihdr 1 1 8 6 0, idat [0, 1, 2, 3, 255]],
+      testCase "golem-pdf ADR 0025 I1: a grey pixel of alpha 255 has no soft mask" $
+        opaque [ihdr 1 1 8 4 0, idat [0, 1, 255]],
+      testCase "golem-pdf ADR 0025 I2: one pixel of alpha 254 keeps the soft mask" $
+        masked (Alpha 8 (BS.pack [254])) [ihdr 1 1 8 6 0, idat [0, 1, 2, 3, 254]],
+      testCase "golem-pdf ADR 0025 I2: alpha 254 in the last pixel alone keeps the soft mask" $
+        masked (Alpha 8 (BS.pack [255, 255, 255, 254])) [ihdr 2 2 8 6 0, idat [0, 1, 2, 3, 255, 4, 5, 6, 255, 0, 7, 8, 9, 255, 10, 11, 12, 254]],
+      testCase "golem-pdf ADR 0025 I1: 16 bits, alpha 65535 alone has no soft mask" $ do
+        opaque [ihdr 2 1 16 6 0, idat [0, 0, 1, 0, 2, 0, 3, 255, 255, 0, 4, 0, 5, 0, 6, 255, 255]]
+        opaque [ihdr 1 1 16 4 0, idat [0, 0, 1, 255, 255]],
+      testCase "golem-pdf ADR 0025 I2: 16 bits, alpha 65280 keeps the soft mask" $
+        masked (Alpha 16 (BS.pack [255, 0])) [ihdr 1 1 16 6 0, idat [0, 0, 1, 0, 2, 0, 3, 255, 0]],
+      testCase "golem-pdf ADR 0025 I2: 16 bits, alpha 255 (only the low byte is 255) keeps the soft mask" $
+        masked (Alpha 16 (BS.pack [0, 255])) [ihdr 1 1 16 4 0, idat [0, 0, 1, 0, 255]],
+      testCase "golem-pdf ADR 0025 I1: a palette whose tRNS bytes are all 255 has no soft mask" $
+        opaque [ihdr 2 1 8 3 0, palette, trns [255, 255], idat [0, 0, 1]],
+      testCase "golem-pdf ADR 0025 I1: a palette whose transparent index no pixel uses has no soft mask" $
+        opaque [ihdr 2 1 8 3 0, palette, trns [0], idat [0, 1, 1]],
+      testCase "golem-pdf ADR 0025 I2: neither alpha nor tRNS is as before" $
+        opaque [ihdr 2 1 8 3 0, palette, idat [0, 0, 1]],
+      testCase "golem-pdf ADR 0025 I3: opaque RGBA is written as the RGB of its colour samples, 8 and 16 bits" $ do
+        samePdf [ihdr 2 1 8 6 0, idat [0, 1, 2, 3, 255, 4, 5, 6, 255]] [ihdr 2 1 8 2 0, idat [0, 1, 2, 3, 4, 5, 6]]
+        samePdf [ihdr 1 1 16 6 0, idat [0, 1, 2, 3, 4, 5, 6, 255, 255]] [ihdr 1 1 16 2 0, idat [0, 1, 2, 3, 4, 5, 6]],
+      testCase "golem-pdf ADR 0025 I3: opaque grey with alpha is written as the grey of its samples, 8 and 16 bits" $ do
+        samePdf [ihdr 2 1 8 4 0, idat [0, 1, 255, 2, 255]] [ihdr 2 1 8 0 0, idat [0, 1, 2]]
+        samePdf [ihdr 1 1 16 4 0, idat [0, 1, 2, 255, 255]] [ihdr 1 1 16 0 0, idat [0, 1, 2]]
+    ]
+  where
+    palette = chunk "PLTE" (BS.pack [1 .. 6])
+    images = countOf "/Subtype /Image"
+    opaque chunks = do
+      img <- readOk (png chunks)
+      imgAlpha img @?= Nothing
+      let pdf = withImage img
+      assertBool "no /SMask" (not ("/SMask" `BS.isInfixOf` pdf))
+      images pdf @?= 1
+    masked alpha chunks = do
+      img <- readOk (png chunks)
+      imgAlpha img @?= Just alpha
+      let pdf = withImage img
+      pdf `contains` "/SMask 6 0 R"
+      images pdf @?= 2
+      streamOf 6 pdf @?= alphaSamples alpha
+    samePdf a b = do
+      x <- readOk (png a)
+      y <- readOk (png b)
+      x @?= y
+      withImage x @?= withImage y
+
+-- | How many times a needle occurs.
+countOf :: ByteString -> ByteString -> Int
+countOf needle hay = case BS.breakSubstring needle hay of
+  (_, rest)
+    | BS.null rest -> 0
+    | otherwise -> 1 + countOf needle (BS.drop (BS.length needle) rest)
 
 jpegTests :: TestTree
 jpegTests =
@@ -331,7 +394,7 @@ scaledRunTests =
     ]
 
 tests :: TestTree
-tests = testGroup "images and scaled runs (golem-pdf ADR 0001)" [filterTests, pngTests, trnsTests, jpegTests, rejectionTests, hostileTests, intWidthTests, scaledRunTests, resolutionTests]
+tests = testGroup "images and scaled runs (golem-pdf ADR 0001)" [filterTests, pngTests, trnsTests, opaqueTests, jpegTests, rejectionTests, hostileTests, intWidthTests, scaledRunTests, resolutionTests]
 
 -- ------------------------------------------------------------------ resolutions
 

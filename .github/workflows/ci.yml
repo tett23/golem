@@ -880,9 +880,9 @@ jobs:
           name: determinism-${{ matrix.runner }}
           path: determinism-${{ matrix.runner }}.txt
       # the PDFs of the two manuals embed their fonts and have no spot
-      # colour space, by golem preflight with the rules of CI; they use no
-      # typeface but the fonts of their fonts/, by the BaseFonts the PDF
-      # names (docs/adr/0232)
+      # colour space and nothing transparent (golem-pdf ADR 0025), by golem
+      # preflight with the rules of CI; they use no typeface but the fonts
+      # of their fonts/, by the BaseFonts the PDF names (docs/adr/0232)
       - name: The preflight of the manuals (docs/adr/0232)
         if: matrix.runner == 'ubuntu-24.04' && matrix.outputs
         run: |
