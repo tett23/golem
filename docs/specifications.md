@@ -6783,7 +6783,7 @@ RGB に保存した白黒図版の明示的な置換も、元の見た目に近�
 - PDF の図版の DeviceCMYK は、変換せずにそのまま書くので、本の出力インテントの値として印刷される。
 - SVG の図版の色も sRGB のまま、sRGB のプロファイルの ICCBased で書き、CMYK に変換しない（[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)）。
 
-`[figures].color` を指定した図版は、対応する単色か白黒の濃淡をスウォッチの CMYK で直接描く（[root ADR 0403](adr/0403-include-grayscale-tones-in-single-color-figures.md)）。
+`[figures].color` を指定した図版は、対応する単色か白黒の濃淡を、スウォッチの CMYK か版で直接描く（[root ADR 0403](adr/0403-include-grayscale-tones-in-single-color-figures.md)、[root ADR 0837](adr/0837-paint-figures-on-their-plates.md)）。
 
 ### 特色と加工版
 
@@ -6796,7 +6796,8 @@ RGB に保存した白黒図版の明示的な置換も、元の見た目に近�
 スウォッチの `plates` は、宣言した版名をキーとして 0 から 65535 の整数で濃度を指定する。
 特色と加工版の色材は、文字、罫線、背景、パスの線と、[Emet の図版](#emet-が返すレイアウト-ir-の図版)（`Layout.Drawing` と `Pdf.Program`）の塗りと線に使える。 [root ADR 0792](adr/0792-paint-emet-drawings-on-their-plates.md)
 [パスのグラデーション塗り](#パスのグラデーション塗り) と Emet の図版のグラデーションも、停止点のスウォッチの版で描く。 [root ADR 0793](adr/0793-shade-gradients-on-their-plates.md)
-図版の単色化では、スウォッチの代替色を使う。
+[TikZ の図](#tikz-の色と版) の塗り、線、文字と、[`[figures]` の `color` で単色にする図版](#単色図版の色) も、印刷用 PDF ではスウォッチの版で塗る。 [root ADR 0837](adr/0837-paint-figures-on-their-plates.md)
+版の濃度だけで表せない塗りは G08160 のエラーとし、PDF を書かない。
 一つの版は `Separation`、複数の版は版名の UTF-8 のバイト順で並べた `DeviceN` で書く。
 代替色は濃度で重み付けした各色の合計を成分ごとに 1 以下に収めた DeviceCMYK とする。
 加工版を使うスウォッチには `overprint-stroke` と `overprint-fill` を明示する。
@@ -6828,6 +6829,9 @@ Emet の図版では、塗りは塗りのスウォッチの `overprint-fill` に
 `cmyk` だけのグラデーションは、オーバープリントしても、下のシアン、マゼンタ、イエロー、ブラックの版を抜き、下の特色の版だけを残す。
 PDF の規格では、`overprint-mode = 1` の働きがシェーディングには適用されないので、値が 0 の版にも 0 を描く。
 `overprint-mode = 1` の墨の文字が下の 4 色を残すのとは、結果が違う。
+
+宣言した版を、印刷用 PDF のどのページも 0 でない濃度で塗らないとき、`golem build` は版ごとに G08162 の警告を出す。 [root ADR 0837](adr/0837-paint-figures-on-their-plates.md)
+`golem preflight` は同じ版を `unused-plates`（G09117）で検査する。
 
 画面用 PDF では特色と加工版を代替色で描き、版を宣言した場合は G07168 で知らせる。
 
@@ -8059,6 +8063,12 @@ Golem が描く TikZ の図と文字で描いた絵は対象にせず、どの�
 この指定は柱とノンブルの文字スタイル、罫線の色とは独立している。
 HTML と EPUB はスウォッチの CMYK を RGB に換算し、色を変えた JPEG は PNG として書く。
 PDF は指定スウォッチの CMYK を直接使い、SVG を RGB の近似へ変換してから CMYK に戻すことはしない。
+指定スウォッチが版を持つとき、印刷用 PDF は図版をその版で塗り、オーバープリントもスウォッチの指定に従う（[root ADR 0837](adr/0837-paint-figures-on-their-plates.md)）。
+黒をスウォッチの濃度、白を濃度 0 とし、その間は CMYK と同じ割合で写す。
+画像の色空間も、版が一つなら `Separation`、複数なら `DeviceN` にする。
+単色にする図版が、透明（soft mask、1 未満の不透明度、`Normal` でない描画モード、不透明でない画素）か、PDF の Tiling Pattern か Type3 の字形で塗るときは、G08160 のエラーとし、PDF を書かない。
+多色などで元の色のまま置いた図版は、`@figure` ごとに G08161 の警告で示す。
+画面用 PDF、HTML、EPUB は代替色で描き、このエラーと警告を出さない。
 元のファイルは変更しない。
 読める画像の色を安全なサイズで変換できない場合は G08113 を出し、影響する出力を削除する。
 読めない画像、インターレースの PNG、読めない SVG は、PDF、HTML、EPUB のどれでも色の指定によらず G08010 とし、大きさのない SVG は G08137、扱わない要素を持つ SVG は G08011 とする（[root ADR 0547](adr/0547-split-audited-diagnostics-by-cause-before-v1.md)）。
@@ -15526,12 +15536,33 @@ TikZ の図の中だけで引ける xcolor 基本 19 色の既定 CMYK スウォ
 | `white` | 0 | 0 | 0 | 0 | `violet` | 50 | 100 | 0 | 0 |
 | `darkgray` | 0 | 0 | 0 | 75 | | | | | |
 
+##### TikZ の色と版
+
+版を持つスウォッチの色は、印刷用 PDF では版の濃度で塗り、画面用 PDF、HTML、EPUB では代替色で描く（[root ADR 0837](adr/0837-paint-figures-on-their-plates.md)）。
+混色は、版ごとに次のとおり計算する。
+
+| 式 | 結果 |
+| --- | --- |
+| `gold` | スウォッチの濃度 |
+| `gold!50` | どの版の濃度にも 50% を掛ける |
+| `gold!50!white` | `gold!50` と同じ。CMYK がすべて 0 の色は紙の白とみなす |
+| `gold!50!silver` | 両方の版を、それぞれの割合の濃度で持つ |
+| `gold!50!black` | G08160 のエラー。割合が 0 や 100 でも同じである |
+
+濃度は有理数で計算し、0 から 65535 の整数へ一度だけ丸める。
+オーバープリントの指定が違う版の色どうしの混色と、版を持つ色で 1 未満の不透明度も、G08160 のエラーとする。
+塗りはスウォッチの `overprint-fill` に、線は `overprint-stroke` に従う。
+`cmyk` のスウォッチも、名前だけで使うときは、その指定に従う。
+`cmyk` のスウォッチだけの混色は、オーバープリントしない。
+
+##### TikZ の diagnostic コード
+
 TikZ の diagnostic コードは、構文エラーに G08810、未対応の命令とライブラリに G08811、未対応キーおよび組み合わせに G08812 を割り当てる。
 未定義スタイルは G08813、未定義色は G08814、未対応色模型は G08815、計算と範囲外寸法は G08816 とする。
 未定義のノードとラベルは G08817、未対応環境は G08818、外部データは G08819 とする。
 三次元プロットは G08820、範囲外 `samples` は G08821、`tikzcd` 重複ラベルは G08822 とする。
 
-PDF ではパスを DeviceCMYK（不透明度 1 未満はページ固有の `ExtGState` の `ca`/`CA` で指定し、透明グループは付けない）、ノードの文字を、色、不透明度、行列を付けたフォントの文字として書き、図全体を構造要素 `Figure` で囲む（中に `Formula` 要素は置かない）。
+PDF では、版を持たない色のパスを DeviceCMYK（不透明度 1 未満はページ固有の `ExtGState` の `ca`/`CA` で指定し、透明グループは付けない）、ノードの文字を、色、不透明度、行列を付けたフォントの文字として書き、図全体を構造要素 `Figure` で囲む（中に `Formula` 要素は置かない）。
 HTML と EPUB では、`golem-typeset` が文字と数式を、PDF と同じ色、不透明度、向きの字形輪郭パスにした SVG を生成し、`images/golem-tikz/<sha256>.svg`（衝突時は `-1` 等を付与、同一内容は共有）として出力する。
 
 行の中の図は、囲みの図と同じ `golem-tikz` で図の IR にし、インラインの数式と同じ一つの箱として行に入れる（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
@@ -17536,7 +17567,7 @@ CI が設定エラーをすべて止めるには終了コード 1 を使い、�
 
 - `basic`：InDesign の `[基本]` にあたり、ビルドを止めない項目だけを検査する。
 - `print`：しきい値は、日本の印刷所の入稿の案内でよく見る値から選んだもので、特定の規格の値ではない。
-- `screen`：`basic` の検査から PDF/X-4 の検査を外し、画面向けの本に使う（[ADR 0327](adr/0327-screen-preflight-and-template.md)）。
+- `screen`：`basic` の検査から PDF/X-4 と塗られない版の検査を外し、画面向けの本に使う（[ADR 0327](adr/0327-screen-preflight-and-template.md)）。
 - `none`：すべての検査を `off` にした設定で、一から設定を書くときの基にする。
 
 `basic` と `print` の検査と重大度は、次の表のとおりである。
@@ -17569,6 +17600,7 @@ CI が設定エラーをすべて止めるには終了コード 1 を使い、�
 | `page-rgb-paint`（ページの RGB の塗りと線） | G09108 | off | warning |
 | `transparency`（透明） | G09109 | off | off |
 | `redlines`（未解決の赤字と反映を確認できない提案） | G09115、G09116 | warning | error |
+| `unused-plates`（どのページも塗らない版） | G09117 | error | error |
 
 #### フォントの表の検査
 
@@ -17695,6 +17727,8 @@ Emet の図版の G09008 の色空間は、次のとおり決める。
 | `plates` のスウォッチ | 数えない（特色と加工版は G09020 が受け持つ） |
 | `FillColorSpace` か `StrokeColorSpace` で色空間だけを指定した色 | `DeviceGray` は `gray`、`DeviceCMYK` は `cmyk`、`DeviceRGB` と `GolemSRGB` は `rgb` |
 | 色も色空間も指定しない `Pdf.Program` の描画 | `rgb` |
+
+`[figures]` の `color` の版で塗った画像も、同じく数えない（[root ADR 0837](adr/0837-paint-figures-on-their-plates.md)）。
 
 G09015 は、図版の塗りと線と、グラデーションのすべての停止点のスウォッチを、文字や背景のスウォッチと同じく C、M、Y、K の和で調べる。
 `plates` のスウォッチでは、代替色の和を調べる。
