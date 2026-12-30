@@ -25,6 +25,7 @@ import Data.Foldable (toList)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Doc.Drawing (PrintInks (..))
+import Golem.Doc.Unconverted (unconvertedGround, unconvertedInk)
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Point, Segment (..), Stroke (..), SubPath (..))
 import Golem.Geometry.Along
 import Golem.LayoutSpec (Rect (..), Shape (..), ShapeContent (..))
@@ -162,9 +163,18 @@ printInks style name = do
     then Nothing
     else Just (PrintInks [(n, plateCmyk plate, tint) | (n, tint) <- Map.toAscList tints, Just plate <- [Map.lookup n (stPlates style)]] stroke fill mode)
 
--- | A swatch of the ink and graphics state used by PDF marks.
+{- | A swatch of the ink and graphics state used by PDF marks. The two of
+the tag of what an import could not convert are those of Golem, whatever
+the style has (root ADR 0834).
+-}
 pdfSwatch :: Style -> Text -> Maybe P.Swatch
-pdfSwatch style name = do
+pdfSwatch style name
+  | name == unconvertedGround = Just (P.Swatch 0 0 0 100)
+  | name == unconvertedInk = Just (P.Swatch 0 0 0 0)
+  | otherwise = styleSwatch style name
+
+styleSwatch :: Style -> Text -> Maybe P.Swatch
+styleSwatch style name = do
   (Swatch cmyk@(c, m, y, k), paint) <- swatchInput style name
   pure $ case paint of
     Nothing -> P.Swatch c m y k
