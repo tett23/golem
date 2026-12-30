@@ -30,7 +30,7 @@ of Golem, then @frame. Written out here, apart from the implementation.
 -}
 fixedBlock :: [Text]
 fixedBlock =
-  ["import", "set", "channel", "manifest", "style-def", "hyphenation-exceptions", "label", "toc-title", "number", "nonumber", "notoc", "caption", "column-widths", "frame", "hide", "math"]
+  ["import", "set", "channel", "manifest", "style-def", "hyphenation-exceptions", "label", "toc-title", "number", "nonumber", "notoc", "caption", "column-widths", "frame", "hide", "math", "unconverted"]
 
 {- | functions/all.emet: an inline command and a block command of each
 built-in name, and extra. Each takes any strings; the inline one puts
@@ -187,7 +187,7 @@ tests =
           fixedBlock,
       testCase "root ADR 0471 I4: G02270 is for the fixed names alone, of every built-in block and inline name" $ do
         [n | n <- builtinBlockCommands, "G02270" `elem` codes blockOnly (listed n "")] @?= filter (`elem` fixedBlock) builtinBlockCommands
-        [n | n <- builtinInlineCommands, "G02270" `elem` codes inlineOnly (listed n "")] @?= ["hide", "math"],
+        [n | n <- builtinInlineCommands, "G02270" `elem` codes inlineOnly (listed n "")] @?= ["hide", "math", "unconverted"],
       testCase "root ADR 0784: { math } is G02270 once for each form, and [math: …] and @math are the built-in ones" $ do
         sites inlineOnly (listed "math" "") @?= [g02270 "math"]
         sites blockOnly (listed "math" "") @?= [g02270 "math"]
@@ -212,7 +212,7 @@ tests =
               (n, callsBuiltin ov BlockSpace n (at n src), callsBuiltin ov BlockSpace n later) @?= (n, True, n `elem` fixedBlock)
           )
           builtinBlockCommands
-        mapM_ (\n -> (n, callsBuiltin (overridesOf inlineOnly (listed n "")) InlineSpace n 1000) @?= (n, n `elem` ["hide", "math"])) builtinInlineCommands
+        mapM_ (\n -> (n, callsBuiltin (overridesOf inlineOnly (listed n "")) InlineSpace n 1000) @?= (n, n `elem` ["hide", "math", "unconverted"])) builtinInlineCommands
         -- a .emet that could not be loaded overrides every space; a plugin every file
         callsBuiltin (overridesOf ctxAll {ctxFunctions = (ctxFunctions ctxAll) {ftUnloaded = True}} (listed "note" "")) InlineSpace "note" 1000 @?= False
         callsBuiltin (overridesOf baseCtx {ctxPlugins = overriding} "") BlockSpace "note" 0 @?= False
