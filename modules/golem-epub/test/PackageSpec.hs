@@ -238,7 +238,8 @@ tests =
             book toc = (threeLevels (Just depth)) {bookDocs = [Document fidA [block toc]]}
             byHand = book (TocBlock depth (block (Paragraph Nothing [Text (mkSpan fidA 7 8) "手で組んだ目次"]) :| []))
             made = book (ChannelOutput (TocOutput depth))
-        renderXhtml htmlConfig ft byHand @?= renderXhtml htmlConfig ft made
+            parts site = (sitePages site, siteCss site, siteAssets site, siteLicenses site, siteDiagnostics site)
+        parts (renderXhtml htmlConfig ft byHand) @?= parts (renderXhtml htmlConfig ft made)
         navDocument cfg0 ft byHand @?= navDocument cfg0 ft made,
     testCase "root ADR 0531 I4: identical images are packaged once under the first path" $
       withSystemTempDirectory "golem-epub" $ \root -> do

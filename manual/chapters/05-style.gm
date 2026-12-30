@@ -1767,10 +1767,10 @@ PDF では、[code: @toc] の位置に本体をそのまま組み、項目を自
 @toc depth=2
 :::
 @style contents-chapter
-[style :chapter-number: 1]　[ref-title clouds][style :leader: [fill]][ref-page clouds]
+[style :num: 1]　[ref-title c1][style :dots: [fill]][ref-page c1]
 
 @style contents-sections
-[ref-title high]（[ref-page high]）／[ref-title low]（[ref-page low]）
+[ref-title s1]（[ref-page s1]）／[ref-title s2]（[ref-page s2]）
 :::
 ```
 
@@ -1787,11 +1787,13 @@ space-before = 1
 [paragraph-styles.contents-sections]
 first-line-indent = "0zw"
 
-[character-styles.chapter-number]
+[character-styles.num]
 size = "2.4zw"
 
-[character-styles.leader]
-underline = { style = "dotted", weight = "0.4pt", offset = "-0.3zw" }
+[character-styles.dots.underline]
+style = "dotted"
+weight = "0.4pt"
+offset = "-0.3zw"
 ```
 
 目次に載るはずの見出しが本体から抜けていると、その見出しの位置に警告（G04018）が出ます。

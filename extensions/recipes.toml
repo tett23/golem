@@ -64,7 +64,7 @@ requires = []
 license = "MIT"
 permissions = []
 [recipes.files]
-"number-sugar.emet" = "d4cbf713d4b7746ecf6abdf26d81ae701ce2b78a7ba6cce362c8c2fe49eaea96"
+"number-sugar.emet" = "cf09a02ae30e87f0d98e94d36fcdc86cc166c1cc9b870bdd92bb1cd2c507cc29"
 
 [[recipes]]
 id = "numbers"

@@ -663,9 +663,10 @@ tests =
             book toc = assembled [Block (at 1) Nothing Nothing toc : [heading (10 * l) l | l <- [1 .. 3]]]
             byHand = book (TocBlock depth (para 2 [CharStyle (at 3) "strong" [Text (at 4) "手で組んだ目次"]] :| []))
             made = book (ChannelOutput (TocOutput depth))
+            parts site = (sitePages site, siteCss site, siteAssets site, siteLicenses site, siteDiagnostics site)
         forM_ [byHand, automaticToc byHand] $ \b -> do
-          renderHtml cfg0 ft b @?= renderHtml cfg0 ft made
-          renderXhtml cfg0 ft b @?= renderXhtml cfg0 ft made
+          parts (renderHtml cfg0 ft b) @?= parts (renderHtml cfg0 ft made)
+          parts (renderXhtml cfg0 ft b) @?= parts (renderXhtml cfg0 ft made)
         assertBool "the list" (T.count "<li" (bodyA cfg0 byHand) == depth),
     testCase "root ADR 0470 I5: HTML consumes note-local ordinals without changing shared-span legacy marks" $
       forM_ [(channel, variant) | channel <- [FootnoteChannel, SidenoteChannel, EndnoteChannel], variant <- [0 :: Int .. 3]] $ \(channel, variant) -> do

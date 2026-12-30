@@ -40,7 +40,7 @@
 @set inline_hide = "[hide width=: 本文]"
 @set inline_dakuten = "[dakuten: 本文]"
 @set inline_math = "[math: 本文]"
-@set block_toc = "@toc depth="
+@set block_toc = "@toc depth=（本体）"
 @set block_index = "@index"
 @set block_bibliography = "@bibliography"
 @set block_printings = "@printings"

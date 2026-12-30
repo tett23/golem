@@ -542,7 +542,7 @@ outlineTests =
             mapM (\p -> (drop (length tmp) p,) <$> BS.readFile p) (brWritten r)
       made <- written ""
       assertBool (show (map fst made)) (length made >= 4)
-      byHand <- written ":::\n[ref-title a]、[ref-title b]\n\n@nonumber\n@figure images/a.svg alt=\"図\"\n:::\n"
+      byHand <- written ":::\n@nonumber\n@figure images/a.svg alt=\"図\"\n\n[ref-title a]、[ref-title b]\n:::\n"
       byHand @?= made,
     testCase "I5 I6 I7 without @toc: every heading but those of @notoc, nested by level, closed" $ do
       let src = "# 一\n## 二\n#### 四\n@notoc\n## 外\n# 五\n### 六\n## 七\n本文。\n"
