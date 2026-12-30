@@ -365,6 +365,7 @@ thickness-mm = 0.1
 | `method` | `"perfect"`（無線綴じ）、`"saddle"`（中綴じ）、`"case"`（上製） | 未指定 |
 | `body-paper` | 本文用紙の表 | 未指定 |
 | `inserts` | 別紙の表の配列（[別紙](#別紙)） | 別紙なし |
+| `edges` | 小口の加工の表（[小口の加工](#小口の加工)） | 加工なし |
 
 `body-paper` には、`name` と重さが必須で、`thickness-mm` は任意である。
 重さは、`grammage-gsm` か、`ream = { kg = 70.5, width-mm = 788, height-mm = 1091, sheets = 1000 }` のどちらか一方で書く。
@@ -430,6 +431,36 @@ TrimBox は、ページの Rotate と UserUnit を当てた寸法で比べる。
 `artwork` の PDF は、`production.json` の隣に `insert-1.pdf` のような名前で、バイト列を変えずに写す。
 番号は、印刷しない別紙を飛ばし、綴じる順に 1 から数える。
 
+#### 小口の加工
+
+小口、天、地の断面に色を染めるか箔を押すときは、`[production.edges]` に加工を書く（[root ADR 0845](adr/0845-order-edge-dyeing-and-gilding.md)）。
+
+```toml
+[production.edges]
+finish = "foil"
+sides = ["head"]
+color = "金"
+```
+
+| キー | 値 |
+| --- | --- |
+| `finish` | `"dye"`（染め）か `"foil"`（箔） |
+| `sides` | `"fore"`（小口）、`"head"`（天）、`"tail"`（地）から一つ以上。重複は不可 |
+| `color` | 印刷所の色の名前か番号。空は不可 |
+
+三つのキーはすべて必須で、`sides` のすべての辺に同じ加工と色を使う。
+空の `sides`、重複した辺、空の `color` は G03351 とする。
+`color` は解釈せず、書いた文字列のまま `production.json` に書く。
+版も絵も作らず、本文の PDF のバイト列は変わらない。
+
+加工する辺の仕上がりの線を越えて続く図版か塗りがあれば、G08168（notice）を辺ごとに一つ出し、当たるページをすべて並べる。
+塗りは、段落と見出しの囲みの背景、コードの背景と行の帯、グラデーションで塗ったパスである。
+フレームの画像は、フレームの形で切り抜いた後の範囲で調べる。
+曲線は、制御点ではなく、描いた線の届く所までを調べる。
+線ちょうどで終わるものと、のどの側に続くものは数えず、文字と罫線は調べない。
+単ページの本では綴じる側が決まらないので、左右のどちらの線を越えるものも小口に数える。
+G08168 は、印刷用 PDF を組む `golem build` と `golem preflight` で出す。
+
 #### production.json
 
 `production.json` は、次のキーをこの順にすべて持つ一行の JSON で、改行で終わる。
@@ -449,11 +480,22 @@ TrimBox は、ページの Rotate と UserUnit を当てた寸法で比べる。
 | `bodyPaper` | 本文用紙。形は `finishing.json` の用紙と同じで、紙厚が無ければ `thicknessMm` を省く。未指定なら `null` |
 | `blockThicknessMm` | 束幅。本文の葉数と紙厚の積に、別紙ごとの `leaves` と紙厚の積を足す。表紙と補正を含まない。本文か別紙の紙厚が一つでも無ければ `null` |
 | `die` | `null` |
-| `edges` | 空の配列 |
+| `edges` | 小口の加工の配列。加工が無ければ空の配列 |
 | `inserts` | 別紙の配列。別紙が無ければ空の配列 |
 
 `trim` は小数点以下 4 桁の mm に、`trimBox` は PDF のページボックスと同じ小数点以下 4 桁の pt に丸める。
-`signature`、`thread`、`die`、`edges` は、まだ書き方の無い条件である。
+`signature`、`thread`、`die` は、まだ書き方の無い条件である。
+
+`edges` は、加工する辺ごとに一つのオブジェクトを、`manifest.toml` に書いた順によらず、`fore`、`head`、`tail` の順に並べる。
+それぞれのオブジェクトは、次のキーをこの順にすべて持つ。
+
+| キー | 値 |
+| --- | --- |
+| `side` | `"fore"`、`"head"`、`"tail"` |
+| `finish` | `"dye"`、`"foil"` |
+| `color` | 書いた文字列 |
+| `pdf`、`pdfSha256`、`widthMm`、`heightMm`、`bleedMm` | `null` |
+| `template` | `false` |
 
 `inserts` は、綴じる順に並べる。
 順は、`front`、番号の昇順の `after-page`、`back` で、同じ位置では `manifest.toml` の順とする。
@@ -497,6 +539,15 @@ SHA-256: 0123…
   5. 遊び紙 1 枚（色上質、黒、印刷なし）
 本文のページ数に、別紙は含まない。
 印刷する別紙があるので、総ページ数に数えるかを印刷所に確かめる。
+```
+
+小口の加工のある本では、束幅の行の後に、加工、辺、色を書く。
+仕上がりが小さくなる例の行は、箔のときだけ書く。
+
+```text
+小口の加工: 箔、天、金
+断面を整えるために、仕上がりが 1〜2 mm 小さくなる例がある。仕上がりの寸法を印刷所に確かめる。
+表紙の PP と一緒に注文できるかは、加工と印刷所によって違う。印刷所の条件と照らす。
 ```
 
 ### 画面で読む PDF
@@ -18349,6 +18400,10 @@ PDF のページボックスには用紙、断裁、塗り足しを記録する�
 - `method` が `"saddle"` である。
 
 `--plan` も同じ検査をしてから寸法を出す。
+
+`production.json` に [小口の加工](#小口の加工) があれば、加工とカバーの `finish` を並べた一行を標準エラーに書く（[root ADR 0845](adr/0845-order-edge-dyeing-and-gilding.md)）。
+染めと箔では、表紙の PP を受けるかどうかが印刷所によって逆になるので、どの組み合わせも止めない。
+この一行は知らせであり、PDF、`finishing.json`、終了コードを変えない。
 
 このカバーの `finishing.json` は版 2 で、版 1 のキーに `binding` と `die`（`null`）を加える。
 `spine` は、`widthMm`、`mode`（`"production"`）、`productionPdfSha256`、`blockThicknessMm`、`adjustmentMm` を持つ。

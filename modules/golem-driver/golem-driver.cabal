@@ -354,6 +354,7 @@ test-suite golem-driver-output-test
     ColumnSetsSpec
     IndexColumnsSpec
     IndexRangeSpec
+    EdgesSpec
     InsertsSpec
     InsideLinksSpec
     ManualEmetSpec

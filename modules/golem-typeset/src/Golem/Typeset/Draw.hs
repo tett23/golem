@@ -129,7 +129,7 @@ import Golem.Typeset.PageSummary
 import Golem.Typeset.PdfColor (repaintPlates)
 import Golem.Typeset.PlainRun (DrawnUse (..), PlainBox, PlainLine (..), glyphUses, phoneticCharacter, plainBox, plainReplacements, plainRows)
 import Golem.Typeset.Positioned qualified as Positioned
-import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathFillMarks, pdfSwatch, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
+import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathExtent, pathFillMarks, pdfSwatch, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
 import Golem.Typeset.Structure (linksOfLeaves, structureTree)
 import Golem.Typeset.Svg (paintSwatch)
 import Golem.Typeset.Tcy (TcyFit (..), squeezed, tcyFit, trackedAdvances)
@@ -801,7 +801,7 @@ data LineRec = LineRec
     -- | the lines too long for their @text width@ in the pictures of TikZ on the line (root ADR 0805)
     lrPictureOverfulls :: ![(Sp, SrcSpan)],
     -- | the swatches of the backgrounds of inline code on the line (golem-driver ADR 0029)
-    lrBackgrounds :: ![P.Swatch],
+    lrBackgrounds :: ![(P.Swatch, Rect)],
     {- | the rectangles of the links on the line, on the page, in the order of
     the line (docs/adr ADR 0182), each with the leaf of its first box (docs/adr
     ADR 0183) and the place of its first box in the source (docs/adr/0267)
@@ -829,7 +829,7 @@ data LineRec = LineRec
 instance NFData LineRec where
   rnf (LineRec kind at rect overfull pictureOver backgrounds links pictures decorations noBreak anchor gutter copy) =
     maybe () (`seq` ()) rect
-      `seq` rnf (kind, at, overfull, pictureOver, backgrounds)
+      `seq` rnf (kind, at, overfull, pictureOver, [(sw, box `seq` ()) | (sw, box) <- backgrounds])
       `seq` rnf [(target, leaf, sp, box `seq` ()) | (target, leaf, sp, box) <- links]
       `seq` rnf [(leaf, box `seq` ()) | (leaf, box) <- pictures]
       `seq` rnf [(name, box `seq` (), thin, swatch) | (name, box, thin, swatch) <- decorations]
@@ -847,10 +847,15 @@ instance NFData DrawnFigure where
 
 -- | The source and displayed bounds of the original figure placement, and the rectangle it is drawn whole in.
 figureView :: (Text -> [P.Swatch]) -> Rect -> Rect -> PlacedFigure -> V.ImageView
-figureView paintsOf whole r pf = V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf)) whole (paintsOf (pfSource pf))
+figureView paintsOf whole r pf = V.ImageView r (pfContent pf) (pfSpan pf) (pfSource pf) (isJust (pfTurn pf)) whole (paintsOf (pfSource pf)) r
 
 frameImageView :: (Text -> [P.Swatch]) -> (FrameImage, PlacedFrame) -> V.ImageView
-frameImageView paintsOf (fi, f) = let source = fst (fiKey fi) in V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) source False (fiRect fi) (paintsOf source)
+frameImageView paintsOf (fi, f) = let source = fst (fiKey fi) in V.ImageView (fiRect fi) (fiContent fi) (pfrSpan f) source False (fiRect fi) (paintsOf source) (maybe (fiRect fi) (cut (fiRect fi)) (pathExtent (fiClip fi)))
+  where
+    -- the part of the image inside its frame
+    cut (Rect x y w h) (Rect u v a b) =
+      let (left, bottom) = (max x u, max y v)
+       in Rect left bottom (max 0 (min (x + w) (u + a) - left)) (max 0 (min (y + h) (v + b) - bottom))
 
 -- | What one page draws.
 data PageDrawn = PageDrawn
@@ -863,6 +868,8 @@ data PageDrawn = PageDrawn
     pdBlank :: Bool,
     pdNumber :: Int,
     pdBackgrounds :: [P.Swatch],
+    -- | the rectangle round each fill (root ADR 0845)
+    pdFills :: [Rect],
     -- | the links of the page, in the order drawn (docs/adr ADR 0182)
     pdLinks :: [(LinkTarget, Maybe Leaf, SrcSpan, Rect)],
     -- | the images of the frames of the page, each with its frame (root ADR 0527)
@@ -874,8 +881,9 @@ data PageDrawn = PageDrawn
   }
 
 instance NFData PageDrawn where
-  rnf (PageDrawn content uses ls images rules blank number backgrounds links frameImages columns figureUses) =
-    rnf (content, uses, ls, images)
+  rnf (PageDrawn content uses ls images rules blank number backgrounds fills links frameImages columns figureUses) =
+    foldr seq () fills
+      `seq` rnf (content, uses, ls, images)
       `seq` rnf [(name, box `seq` (), thin, gutter, swatch) | (name, box, thin, gutter, swatch) <- rules]
       `seq` rnf (blank, number, backgrounds, frameImages)
       `seq` rnf [(target, leaf, sp, box `seq` ()) | (target, leaf, sp, box) <- links]
@@ -1392,7 +1400,8 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                   V.pvRules = [V.RuleView k t r g (maybe [] platesIn sw) | (k, r, t, g, sw) <- pdRules pd],
                   V.pvBlank = pdBlank pd,
                   V.pvGutterLeft = (== SideLeft) <$> LS.gutterSideFor layoutMode (pdNumber pd),
-                  V.pvSpreadPartner = isJust (LS.spreadPartner layoutMode (length drawn) (pdNumber pd))
+                  V.pvSpreadPartner = isJust (LS.spreadPartner layoutMode (length drawn) (pdNumber pd)),
+                  V.pvFills = pdFills pd
                 }
             platesIn sw = [name | (P.SpotInk name _, tint) <- P.swatchInks sw, tint /= 0]
             -- the ink of a glyph by its font resource and its code (root ADR 0838)
@@ -2355,7 +2364,7 @@ entry :: DrawEnv -> Text -> SrcSpan -> Rect -> Sp -> SetLine -> (LineRec, ([P.Co
 entry env kind sp ta cross = entryAt env kind sp (lineStart env ta cross)
 
 entryAt :: DrawEnv -> Text -> SrcSpan -> (Sp, Sp) -> SetLine -> (LineRec, ([P.Content], [DrawnUse]))
-entryAt env kind sp start sl = (LineRec kind sp (lineFace env start sl) (overfullOf sp sl) (pictureOverfulls env sl) (map fst (codeBackgrounds env start sl)) (linkRects env start sl) (pictureRects env start sl) (decorationRecords env start sl) (overfullInRange sl) Nothing V.RuleInPage False, drawLineAt env start sl)
+entryAt env kind sp start sl = (LineRec kind sp (lineFace env start sl) (overfullOf sp sl) (pictureOverfulls env sl) (codeBackgrounds env start sl) (linkRects env start sl) (pictureRects env start sl) (decorationRecords env start sl) (overfullInRange sl) Nothing V.RuleInPage False, drawLineAt env start sl)
 
 {- | The placed items of a line that has a box of the kind asked for, and
 none of any other line: most lines have no link, picture, decoration or
@@ -3036,7 +3045,7 @@ textAt env kind anchor name is =
         MasterItems composed lead -> (map (ofStyle source) composed, lead, \from -> first (map ofPage) . drawLineAt horizontal from)
       line = SetLine (naturalLine items) size 0 [] [] Nothing 0
       start = (x0 - before, anY anchor)
-      record = LineRec kind styleSpan (Just face) Nothing [] (map fst (codeBackgrounds horizontal start line)) [] [] (decorationRecords horizontal start line) OverflowText Nothing V.RuleInPage False
+      record = LineRec kind styleSpan (Just face) Nothing [] (codeBackgrounds horizontal start line) [] [] (decorationRecords horizontal start line) OverflowText Nothing V.RuleInPage False
    in (record, drawnFrom start line)
   where
     fonts = deFonts env
@@ -3080,7 +3089,7 @@ linePosition env lid position sl
   where
     geom = deGeom env
 
-drawColumn :: DrawEnv -> PageOutAt Sp -> ([(LineRec, ([P.Content], [DrawnUse]))], ([P.Content], [DrawnFigure], [GlyphUse]), ([P.Content], [(Text, Rect, Sp, Maybe P.Swatch)]), ([P.Content], [P.Swatch]), Maybe [P.Content])
+drawColumn :: DrawEnv -> PageOutAt Sp -> ([(LineRec, ([P.Content], [DrawnUse]))], ([P.Content], [DrawnFigure], [GlyphUse]), ([P.Content], [(Text, Rect, Sp, Maybe P.Swatch)]), ([P.Content], [P.Swatch], [Rect]), Maybe [P.Content])
 drawColumn env p =
   let n = poNumber p
       -- the columns of the page, or of the index (docs/adr ADR 0025)
@@ -3159,16 +3168,19 @@ drawColumn env p =
              ]
       lineParts = map snd linePartsAt
       -- the backgrounds, the bands and the borders of code blocks, drawn before everything (golem-driver ADR 0017, 0023)
+      filledIn box marks = [(sw, m, Just box) | (sw, m) <- marks]
+      bare marks = [(sw, m, Nothing) | (sw, m) <- marks]
       backgrounds =
         concat
-          [ painted
-              <> [ (sw, P.Saved [P.SetColor sw, P.Rule (codeBand env ta codeSlot (ciGeometry ci) k' (from - here) (to - from) (ciStart ci))])
+          [ filledIn rect painted
+              <> [ (sw, P.Saved [P.SetColor sw, P.Rule band], Just band)
                  | (r0, m, sw) <- ciBands ci,
                    let from = max r0 here
                        to = min (r0 + m) (here + k),
-                   to > from
+                   to > from,
+                   let band = codeBand env ta codeSlot (ciGeometry ci) k' (from - here) (to - from) (ciStart ci)
                  ]
-              <> border
+              <> bare border
           | (slot, SCode lid k spanLines) <- poSlots p,
             Just ci <- [Map.lookup lid (plCodes layout)],
             let (isFirst, codeSlot, k', _) = codePartOf (pgLinePitch geom) slot lid k ci
@@ -3180,7 +3192,7 @@ drawColumn env p =
           ]
           -- the backgrounds and the borders of the parts of boxes (docs/adr/0271)
           <> concat
-            [ painted <> border
+            [ filledIn rect painted <> bare border
             | seg <- poBoxes p,
               Just bi <- [Map.lookup (bsBox seg) (plBoxes layout)],
               let ids = [lid | (g, SLine lid) <- poSlots p, g >= bsFirst seg, g <= bsLast seg]
@@ -3191,7 +3203,7 @@ drawColumn env p =
           line the whole measure of the column, across the lines the face of
           the heading widened by the padding -}
           <> concat
-            [ painted <> border
+            [ filledIn rect painted <> bare border
             | (slot, SHeading lid m) <- poSlots p,
               Just (paint, pad) <- [Map.lookup lid (plHeadingBoxes layout)],
               Just hb <- [Map.lookup lid (plHeadings layout)],
@@ -3209,7 +3221,7 @@ drawColumn env p =
               (paper, area) = turnedFrame geom t pageTa pf
               imageR = imageRect geom paper area 0 pf
               captions = [entry env "キャプションの行" (pfSpan pf) area (captionLineAt env 0 pf (ptRow pl')) (SetLine (ptLine pl') (pfCaptionSize pf) (pfCaptionStart pf + ptIndent pl') [] [] Nothing 0) | pl' <- pfCaption pf]
-              onPage (rec, (_, uses)) = (rec {lrRect = P.turnRect t pageTa <$> lrRect rec, lrLinks = [(lt, lf, sp, P.turnRect t pageTa r) | (lt, lf, sp, r) <- lrLinks rec], lrPictures = [(lf, P.turnRect t pageTa r) | (lf, r) <- lrPictures rec]}, ([], uses))
+              onPage (rec, (_, uses)) = (rec {lrRect = P.turnRect t pageTa <$> lrRect rec, lrBackgrounds = [(sw, P.turnRect t pageTa r) | (sw, r) <- lrBackgrounds rec], lrLinks = [(lt, lf, sp, P.turnRect t pageTa r) | (lt, lf, sp, r) <- lrLinks rec], lrPictures = [(lf, P.turnRect t pageTa r) | (lf, r) <- lrPictures rec]}, ([], uses))
               (figM, figU) = figureMarkWithUses env fid imageR pf
            in (P.Moved (P.MoveTurn t pageTa) (figM : concatMap (fst . snd) captions), DrawnFigure (P.turnRect t pageTa imageR) (P.turnRect t pageTa imageR) pf, map onPage captions, figU)
         | (_, SPageFigure fid) <- poSlots p,
@@ -3325,7 +3337,7 @@ drawColumn env p =
         (figMarks <> [m | (m, _, _, _) <- turnedOut] <> concat [ms | (ms, _, _, _) <- pageOut], [DrawnFigure r r pf | (_, _, r, pf) <- figures] <> [i | (_, i, _, _) <- turnedOut] <> [i | (_, i, _, _) <- pageOut], figUses),
         -- rules and the backgrounds of code are artifacts of layout (docs/adr ADR 0183)
         ([P.Artifact P.Layout (concat [ms | (_, _, _, ms, _) <- rules]) | not (null rules)], [(k, r, t, sw) | (k, r, t, _, sw) <- rules]),
-        ([P.Artifact P.Layout (map snd backgrounds) | not (null backgrounds)], map fst backgrounds <> [sw | (_, _, _, _, Just sw) <- rules]),
+        ([P.Artifact P.Layout [m | (_, m, _) <- backgrounds] | not (null backgrounds)], [sw | (sw, _, _) <- backgrounds] <> [sw | (_, _, _, _, Just sw) <- rules], [box | (_, _, Just box) <- backgrounds]),
         if not hasLabelledFigure
           then Nothing
           else
@@ -3362,7 +3374,7 @@ the other page of its spread that cross the gutter, clipped to @clip@
 running head and folio -}
 drawPage :: DrawEnv -> Rect -> [PageOutAt Sp] -> Maybe (Text, MasterGeometry) -> Maybe Text -> PageDrawn
 drawPage env clip ps named bodyFrame = case ps of
-  [] -> PageDrawn [] [] [] [] [] True 0 [] [] [] [] []
+  [] -> PageDrawn [] [] [] [] [] True 0 [] [] [] [] [] []
   (p : _) ->
     let n = poNumber p
         -- the body of a page with a master frame is in the frame (root ADR 0530)
@@ -3499,7 +3511,7 @@ drawPage env clip ps named bodyFrame = case ps of
         snd3 (_, b, _) = b
         thd3 (_, _, c) = c
         rules = concat [snd r | (_, _, r, _, _) <- columns]
-        backs = concat [fst b | (_, _, _, b, _) <- columns]
+        backs = concat [fst3 b | (_, _, _, b, _) <- columns]
      in PageDrawn
           { -- the paths, the frames, the body, the figures and the rules, the hidden folio (root ADR 0533)
             pdContent =
@@ -3519,7 +3531,8 @@ drawPage env clip ps named bodyFrame = case ps of
             -- nothing but the master page (golem-cli ADR 0006)
             pdBlank = null columnParts && null sidenoteParts && null images && null rules && null backs,
             pdNumber = n,
-            pdBackgrounds = concat [snd b | (_, _, _, b, _) <- columns] <> concat [lrBackgrounds rec | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec] <> pathSwatches <> [sw | b <- borders, Just sw <- [bdSwatch b]],
+            pdBackgrounds = concat [snd3 b | (_, _, _, b, _) <- columns] <> concat [map fst (lrBackgrounds rec) | (rec, _) <- allParts] <> [sw | (rec, _) <- allParts, (_, _, _, Just sw) <- lrDecorations rec] <> pathSwatches <> [sw | b <- borders, Just sw <- [bdSwatch b]],
+            pdFills = concat [thd3 b | (_, _, _, b, _) <- columns] <> [box | (rec, _) <- allParts, (_, box) <- lrBackgrounds rec] <> [box | (_, fill, _) <- pathsDrawn, P.GradientPath _ path _ <- fill, Just box <- [pathExtent path]],
             pdLinks = concat [lrLinks rec | (rec, _) <- allParts],
             pdFrameImages = frameImagesOn
           }
@@ -3833,7 +3846,7 @@ and G07169 for each redline with no glyph of the body to tie it to.
 galleyPages :: DrawEnv -> [PageDrawn] -> GalleyOverlay -> ([PageDrawn], [Diagnostic])
 galleyPages env pds o =
   ( zipWith (\pd ms -> let (cs, us) = drawMarks ms in pd {pdContent = pdContent pd <> cs, pdUses = pdUses pd <> map OneUse us}) pds (gdPages result)
-      <> [ PageDrawn cs (map OneUse us) [] [] [] False n [] [] [] [] []
+      <> [ PageDrawn cs (map OneUse us) [] [] [] False n [] [] [] [] [] []
          | (n, ms) <- zip [length pds + 1 ..] (gdMore result),
            let (cs, us) = drawMarks ms
          ],
@@ -4082,6 +4095,7 @@ concealPages (pw, ph) identities requests pages = do
                   pdUses = safeUses (pdUses page),
                   pdFigureUses = filter safeUse (pdFigureUses page),
                   pdLines = [(rec, safeUses uses) | (rec, uses) <- pdLines page],
+                  pdFills = filter visible (pdFills page) <> [r | (_, r) <- toList rs],
                   pdLinks = links,
                   pdImages = filter (visible . dfClipped) (pdImages page),
                   pdFrameImages = filter (visible . fiRect . fst) (pdFrameImages page)

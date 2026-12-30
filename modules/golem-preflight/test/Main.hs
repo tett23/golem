@@ -20,6 +20,7 @@ import Golem.Pdf.Rect (Rect (..))
 import Golem.Preflight
 import Golem.Preflight.Rules
 import Golem.Preflight.View
+import Golem.Project.Production (EdgeSide (..))
 import Golem.Syntax
 import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import PageColourSpec qualified
@@ -50,7 +51,7 @@ manifestSpan = mkSpan (FileId 8) 0 0
 srcSpan = mkSpan (FileId 0) 10 20
 
 emptyPage :: Int -> PageView
-emptyPage n = PageView n trim [] [] [] [] False (Just (odd n)) False
+emptyPage n = PageView n trim [] [] [] [] False (Just (odd n)) False []
 
 emptyView :: View
 emptyView =
@@ -104,11 +105,11 @@ image :: ColorSpace -> Int -> Int -> Int -> Maybe BS.ByteString -> ImageData
 image cs bits w h icc = ImageData w h bits cs icc "" False False Nothing
 
 placed :: ImageData -> Rect -> ImageView
-placed img r = ImageView r (RasterFigure img) srcSpan "images/photo.jpg" False r []
+placed img r = ImageView r (RasterFigure img) srcSpan "images/photo.jpg" False r [] r
 
 -- | A page of a PDF figure that uses the colour spaces given, placed well inside the page (golem-pdf ADR 0008).
 vector :: [ColorUse] -> ImageView
-vector cs = ImageView rect (VectorFigure page) srcSpan "images/figure.pdf" False rect []
+vector cs = ImageView rect (VectorFigure page) srcSpan "images/figure.pdf" False rect [] rect
   where
     rect = Rect (mm 20) (mm 20) (inch 4) (inch 3)
     page = ImportedPage "file" 1 (0, 0, 288, 216) 0 (288, 216) (ODict []) Nothing "" [] cs 0 Nothing
@@ -451,9 +452,34 @@ checkTests =
     testCase "root ADR 0808: the ink of the labels counts with that of the paths of the drawing" $ do
       let rect = Rect 0 0 (Sp 655360) (Sp 655360)
           iv = ImageView rect (SvgFigure (Drawing (10, 10) [] [])) srcSpan "golem-layout:0-0" False rect
-          colours labels = length (only "G09008" (check noneRules {ruImageColorSpace = LevelError, ruColorSpacesAllowed = []} (withPages [(emptyPage 1) {pvImages = [iv labels]}])))
+          colours labels = length (only "G09008" (check noneRules {ruImageColorSpace = LevelError, ruColorSpacesAllowed = []} (withPages [(emptyPage 1) {pvImages = [iv labels rect]}])))
       colours [] @?= 0
       colours [Swatch 0 0 0 100] @?= 1,
+    testCase "root ADR 0845 I4: a side has the pages whose figure or fill goes on over its line" $ do
+      let Rect left bottom w h = trim
+          (right, top) = (left + w, bottom + h)
+          one = Sp 1
+          tall = Rect left bottom
+          -- a rectangle from inside the page to 1 sp out of each side, and one that ends at its line
+          over = [Rect (right - 9) (bottom + 9) 10 9, Rect (left - one) (bottom + 9) 10 9, Rect (left + 9) (top - 9) 9 10, Rect (left + 9) (bottom - one) 9 10]
+          upTo = [tall w h, Rect (right - 9) (bottom + 9) 9 9, Rect left (bottom + 9) 9 9, Rect (left + 9) (top - 9) 9 9]
+          -- all of it out of the page, and one that only its corner would touch
+          out = [Rect right (bottom + 9) 9 9, Rect (left - 9) (bottom + 9) 9 9, Rect (left + 9) top 9 9, Rect right (top - 9) 9 18]
+          sides = [Fore, Head, Tail]
+          view gutter pages = emptyView {vwPages = [(emptyPage n) {pvGutterLeft = gutter n, pvFills = fills, pvImages = figures} | (n, (fills, figures)) <- zip [1 ..] pages]}
+          facing = Just . odd
+          drawn r' = (vector []) {ivRect = tall (w + w) (h + h), ivDrawn = r'}
+          found gutter pages = [(side, ps) | (side, ps) <- colouredEdges sides (view gutter pages)]
+      -- pages 1 and 5 have the gutter on the left, 2 and 6 on the right
+      found facing [([r'], []) | r' <- over] @?= [(Fore, [1, 2]), (Head, [3]), (Tail, [4])]
+      found facing (([], []) : [([r'], []) | r' <- over]) @?= [(Head, [4]), (Tail, [5])]
+      found facing [([], [drawn r']) | r' <- over] @?= [(Fore, [1, 2]), (Head, [3]), (Tail, [4])]
+      found facing [([r'], [drawn r']) | r' <- upTo <> out] @?= []
+      -- the fore edge of a single page is not known: either side may be it
+      found (const Nothing) [([r'], []) | r' <- over] @?= [(Fore, [1, 2]), (Head, [3]), (Tail, [4])]
+      -- the sides asked for alone, in their order
+      map fst (colouredEdges [Tail, Fore] (view facing [(over, [])])) @?= [Tail, Fore]
+      colouredEdges [Head] (view facing [([r'], []) | r' <- take 2 over]) @?= [],
     testCase "G09004: at the character first in the source, not on the first page (golem-cli ADR 0008)" $ do
       let src = SourceParagraphStyle "a"
           ds = only "G09004" (check printRules (withPages [(emptyPage 1) {pvGlyphs = [smallAt src PartBase 50]}, (emptyPage 2) {pvGlyphs = [smallAt src PartBase 10]}]))
@@ -490,7 +516,7 @@ checkTests =
       only "G09008" (check printRules (imagePage [vector [UseIcc 1 "p", UseCmyk]])) @?= [],
     testCase "an SVG figure is rgb for G09008 and not checked by G09006, G09007 and G09009 (golem-pdf ADR 0009)" $ do
       let rect = Rect (mm 20) (mm 20) (inch 100) (inch 100)
-          iv = ImageView rect (SvgFigure (Drawing (10, 10) [] [1, 0, 0, 1, 0, 0])) srcSpan "images/a.svg" False rect []
+          iv = ImageView rect (SvgFigure (Drawing (10, 10) [] [1, 0, 0, 1, 0, 0])) srcSpan "images/a.svg" False rect [] rect
           r = printRules {ruImageResolutionMax = LevelWarning, ruColorMax = 1}
       map (lookup "color-space" . diagFacts) (only "G09008" (check printRules (imagePage [iv]))) @?= [Just (FactText "rgb")]
       only "G09006" (check printRules (imagePage [iv])) @?= []

@@ -81,7 +81,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit, isSpace)
 import Data.Int (Int32)
-import Data.List (isPrefixOf, sortOn)
+import Data.List (inits, isPrefixOf, sortOn)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -98,7 +98,7 @@ import Golem.Numerals.Notation (Notation, notationName, notationNamed, notations
 import Golem.Parser.SourceSettings
 import Golem.Project.Paper (Paper (..), PaperWeight (..), decimalLimits, exactDecimal)
 import Golem.Project.Paths (normalizeRelative, pathErrorMessage)
-import Golem.Project.Production (Insert (..), InsertKind (..), InsertPosition (..), Method (..), Production (..), insertKindWords, methodWords)
+import Golem.Project.Production (Edges (..), Insert (..), InsertKind (..), InsertPosition (..), Method (..), Production (..), edgeFinishWords, edgeSideWords, insertKindWords, methodWords)
 import Golem.Project.TomlMessage (pathText, schemaMessage, semanticMessage, syntaxMessage)
 import Golem.Project.TomlSchema (Node, unknownKeys)
 import Golem.Syntax
@@ -698,7 +698,7 @@ instance FromValue Manifest where
 
 -- | [production] (root ADR 0842). The decimals are read again as they are written by 'exactProduction'.
 productionTable :: Value' l -> Matcher l Production
-productionTable = parseTableFromValue (Production <$> optKeyOf "method" method <*> optKeyOf "body-paper" (paper "body-paper") <*> (fromMaybe [] <$> optKeyOf "inserts" inserts))
+productionTable = parseTableFromValue (Production <$> optKeyOf "method" method <*> optKeyOf "body-paper" (paper "body-paper") <*> (fromMaybe [] <$> optKeyOf "inserts" inserts) <*> optKeyOf "edges" edges)
   where
     method = \case
       Text' _ v | Just m <- lookup v methodWords -> pure m
@@ -735,6 +735,28 @@ productionTable = parseTableFromValue (Production <$> optKeyOf "method" method <
           | Left e <- normalizeRelative (T.unpack v) -> failAtCode l "G03346" ("artwork のパスが使えません（" <> pathErrorMessage e <> "）: " <> T.unpack v)
         v -> T.unpack <$> fromValue v
       pure (Insert kind position (fromMaybe 1 leaves) stock color artwork)
+    -- the cut edges that are finished (root ADR 0845)
+    edges = parseTableFromValue $ do
+      finish <- reqKeyOf "finish" $ \case
+        Text' _ v | Just f <- lookup v edgeFinishWords -> pure f
+        Text' l v -> failAtCode l "G03137" (T.unpack ("finish に書けるのは " <> T.intercalate "、" ["\"" <> w <> "\"" | (w, _) <- edgeFinishWords] <> " のどれかです: " <> v))
+        v -> typeError "string" v
+      sides <- reqKeyOf "sides" $ \case
+        List' l xs -> do
+          written <- zipWithM (\i x -> inIndex i (edgeSide x)) [0 ..] xs
+          case [valueAnn x | (x, side, before) <- zip3 xs written (inits written), side `elem` before] of
+            again : _ -> failAtCode again "G03351" "sides には、同じ辺を一度だけ書きます"
+            [] -> pure ()
+          maybe (failAtCode l "G03351" "sides には、加工する辺を一つ以上書きます。小口を加工しなければ、[production.edges] を消します") pure (NonEmpty.nonEmpty written)
+        v -> typeError "array" v
+      color <- reqKeyOf "color" $ \case
+        Text' l v | T.null (T.strip v) -> failAtCode l "G03351" "color には、印刷所の色の名前か番号を書きます"
+        v -> fromValue v
+      pure (Edges (finish color) sides)
+    edgeSide = \case
+      Text' _ v | Just s <- lookup v edgeSideWords -> pure s
+      Text' l v -> failAtCode l "G03137" (T.unpack ("sides に書けるのは " <> T.intercalate "、" ["\"" <> w <> "\"" | (w, _) <- edgeSideWords] <> " だけです: " <> v))
+      v -> typeError "string" v
     paper label v = flip parseTableFromValue v $ do
       name <- reqKeyOf "name" $ \case
         Text' l n | T.null (T.strip n) -> failAtCode l "G03345" (label <> " の name には用紙の名前を書きます")
@@ -1233,6 +1255,8 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
   (["targets", "text", "variants"], True) -> map fst textVariantNames
   (["font-licenses", "check"], False) -> ["ktav"]
   (["production", "method"], False) -> map fst methodWords
+  (["production", "edges", "finish"], False) -> map fst edgeFinishWords
+  (["production", "edges", "sides"], True) -> map fst edgeSideWords
   (["production", "inserts", "kind"], False) -> map fst insertKindWords
   (["pdf-outputs", _, "from"], False) -> ["pdf", "pdf-screen"]
   (["pdf-outputs", _, "pdf-version"], False) -> ["default", "2.0"]

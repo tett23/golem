@@ -294,6 +294,28 @@ PDF は [code: production.json] の隣に [code: insert-1.pdf] のような名�
 厚さを書いた別紙は束幅に足され、[code: production.txt] には綴じる順の表が付きます。
 刷った別紙を総ページ数に数えるかは印刷所によって違うので、注文の前に確かめてください。
 
+### 小口の染めと箔
+
+本の断面に色を染めるか箔を押すときは、[code: \[production.edges\]] を足します。
+天に金の箔を押す天金は、次のように書きます。
+
+```toml
+[production.edges]
+finish = "foil"
+sides = ["head"]
+color = "金"
+```
+
+[code: finish] は、[code: "dye"] が染め、[code: "foil"] が箔です。
+[code: sides] には、[code: "fore"]（小口）、[code: "head"]（天）、[code: "tail"]（地）から、加工する辺を並べます。
+[code: color] には、印刷所の色の名前か番号をそのまま書きます。
+
+加工の内容は [code: production.json] と [code: production.txt] に載り、本文の PDF は変わりません。
+加工する辺まで続く断ち切りの絵や塗りがあると、断面にその色が出るので、ページの番号をお知らせ G08168 で示します。
+
+染めと箔では、表紙の PP を頼めるかどうかが印刷所によって違います。
+カバーの背幅を [code: production.json] から求めると、[code: golem cover] が小口の加工と PP の指定を並べて表示するので、印刷所の条件と照らしてください。
+
 ## 本体表紙とブックカバー
 
 本体表紙や、袖が付いた取り外し式のブックカバーは、[code: golem cover] で一枚の PDF にできます。

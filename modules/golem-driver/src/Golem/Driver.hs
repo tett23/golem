@@ -98,6 +98,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (fromLeft, fromRight, isLeft, partitionEithers, rights)
+import Data.Foldable (toList)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.IntMap.Strict qualified as IntMap
 import Data.List (groupBy, inits, intercalate, isPrefixOf, nub, partition, sort)
@@ -166,7 +167,7 @@ import Golem.Pdf qualified as P
 import Golem.Pdf.Object (ObjOf (..))
 import Golem.Pdf.Rect (Rect (..))
 import Golem.Pdf.Replace (pageTrimSizes)
-import Golem.Preflight (MissingGlyph (..), characterText, check, checkBleed, missingGlyphs, missingInPictures, pageChecks)
+import Golem.Preflight (MissingGlyph (..), characterText, check, checkBleed, colouredEdges, missingGlyphs, missingInPictures, pageChecks, pagesFact)
 import Golem.Preflight.FontTables (fontTables)
 import Golem.Preflight.PageRuns (runCount)
 import Golem.Preflight.Redlines (Entry (..), Finding (..), OpenTicket (..), changedDuring, findings, openTickets, redlineDiagnostics, redlinesDir, ticketTargets)
@@ -178,7 +179,7 @@ import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
 import Golem.Project.Galley (bundledGalleyText, galleyArea, resolveGalley, withoutGalley)
 import Golem.Project.Manifest qualified as PM
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Production (Binding (..), BoundInsert (..), Insert (..), InsertPosition (..), Production (..), boundOrder, instructionsJson, instructionsOf, instructionsText)
+import Golem.Project.Production (Binding (..), BoundInsert (..), EdgeSide (..), Edges (..), Insert (..), InsertPosition (..), Production (..), boundOrder, instructionsJson, instructionsOf, instructionsText)
 import Golem.Project.Publication (EditionName)
 import Golem.Project.Style.Checks (parseStyle, styleSpanAt, styleWithoutPlateOrder)
 import Golem.Project.Style.Fonts (FontFile (..), FontPin (..), fontFiles, fontFilesWithLicenses, fontHashDiagnostics, fontLicenseKeyDiagnostics, fontPinFacts, loadStyle, roleFontPins)
@@ -2707,8 +2708,8 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)
-  (insertFaults, sheets) <- case r of
-    Right ((_, _, view, _, _), _) | printed -> readInserts opts e name view
+  (productionReports, sheets) <- case r of
+    Right ((_, _, view, _, _), _) | printed -> readProduction opts e name view
     _ -> pure ([], [])
   case r of
     Left ds -> do
@@ -2719,16 +2720,16 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
       pure ([], ds <> fontNotice, Nothing)
     Right ((output, notices, view, starts, screenOutput), fonts)
       -- golem preflight keeps the PDF in memory (golem-cli ADR 0006)
-      | inMemory -> pure ([], notices <> fontNotice <> glyphs <> insertFaults, Just (pdfBytes output, view, Nothing))
+      | inMemory -> pure ([], notices <> fontNotice <> glyphs <> productionReports, Just (pdfBytes output, view, Nothing))
       -- G08100, G08103, G07127 and G07128 are errors in prod and stop the PDF; the PDF of an earlier build goes too (docs/adr 0081, docs/adr/0268, docs/adr/0389)
       -- G07128 is reported by buildCore, and only stops the PDF here
-      | hasErrors (map (adjustForProfile (optProfile opts)) (glyphs <> notices <> insertFaults <> pdfSidenoteIndents opts e diagFid)) -> do
+      | hasErrors (map (adjustForProfile (optProfile opts)) (glyphs <> notices <> productionReports <> pdfSidenoteIndents opts e diagFid)) -> do
           when (isNothing approve && not keepPrevious) (mapM_ cleanDir dirs)
-          pure ([], notices <> fontNotice <> glyphs <> insertFaults, Nothing)
+          pure ([], notices <> fontNotice <> glyphs <> productionReports, Nothing)
       | otherwise -> do
           confirmed <- maybe (pure (Right ())) (\confirm -> confirm fonts) approve
           case confirmed of
-            Left refused -> pure ([], notices <> fontNotice <> glyphs <> refused, Nothing)
+            Left refused -> pure ([], notices <> fontNotice <> glyphs <> productionReports <> refused, Nothing)
             Right () -> do
               printedFiles <-
                 if printed && separate
@@ -2788,7 +2789,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                   writePrepared prepared screenOut
                   pure [screenOut]
                 _ -> pure []
-              pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> screenPlateNotice <> [d | printed, d <- foldWarnings opts e diagFid view <> plateWarnings diagFid view], Nothing)
+              pure (printedFiles <> screenFiles, notices <> fontNotice <> glyphs <> productionReports <> screenPlateNotice <> [d | printed, d <- foldWarnings opts e diagFid view <> plateWarnings diagFid view], Nothing)
       where
         -- G08100: the characters drawn as glyph 0, from the characters of the view (docs/adr 0081);
         -- an error in every profile when the PDF is a PDF/X-4 (golem-pdf ADR 0019)
@@ -2797,6 +2798,41 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
 
 -- | An insert as it is bound, with the name and the bytes of the PDF printed on it.
 type Sheet = (Insert, Maybe (FilePath, BS.ByteString))
+
+{- | What a PDF for print of the book by its name says of [production], and its
+inserts: the faults of 'readInserts' and the notices of 'edgeNotices'.
+-}
+readProduction :: BuildOptions -> Evaluated -> FilePath -> View -> IO ([Diagnostic], [Sheet])
+readProduction opts e book view = first (<> edgeNotices e view) <$> readInserts opts e book view
+
+{- | G08168 for each side of [production.edges] whose colour is not its finish
+alone: a figure or a fill goes on over its trim line on these pages (root
+ADR 0845).
+-}
+edgeNotices :: Evaluated -> View -> [Diagnostic]
+edgeNotices e view =
+  [ (diagnostic "G08168" Notice (PM.manifestValueAt (projectManifestFile project) (projectManifestText project) [PM.ValueKey "production", PM.ValueKey "edges", PM.ValueKey "sides", PM.ValueIndex index]) (name side <> "の仕上がりの線を越える図版か塗りがあり、加工する断面にその色が出ます（PDF の " <> runs pages <> " ページ目）"))
+      { diagFacts = [pagesFact pages]
+      }
+  | Just edges <- [manifestProduction (projectManifest project) >>= prodEdges],
+    let written = zip (toList (edgeSides edges)) [0 ..],
+    (side, pages) <- colouredEdges (sort (map fst written)) view,
+    Just index <- [lookup side written]
+  ]
+  where
+    project = evProject e
+    name = \case
+      Fore -> "小口"
+      Head -> "天"
+      Tail -> "地"
+    -- every page, those in a row from the first to the last
+    runs = T.intercalate "、" . map run . foldr step []
+    step page = \case
+      (from, to) : rest | from == page + 1 -> (page, to) : rest
+      rest -> (page, page) : rest
+    run (from, to)
+      | from == to = T.show from
+      | otherwise = T.show from <> "〜" <> T.show to
 
 {- | The inserts of [production] in the order they are bound, with their
 PDFs, and what stops the PDF of the book by its name: G08165 for a place
@@ -3092,7 +3128,7 @@ data PreparedNamedPdf = PreparedNamedPdf
     -- | G07173 of its folds (root ADR 0797) and G08162 of its plates (root ADR 0837), reported when it is written
     npFoldWarnings :: [Diagnostic],
     -- | what is wrong with the inserts of [production], which stops the PDF (root ADR 0847)
-    npInsertFaults :: [Diagnostic],
+    npProductionReports :: [Diagnostic],
     npSheets :: [Sheet]
   }
 
@@ -3130,7 +3166,7 @@ prepareNamedPdfs composition inMemory opts e fid book bib group@((_, firstSettin
        in (setting, input {piProject = namedProject, piStyle = effectiveStyle, piInputs = piInputs input <> [identity]})
     prepared (name, setting) output = do
       (faults, sheets) <- case output of
-        Right ((_, _, view, _), _) | resolvedPdfBase setting == PdfBasePrint -> readInserts opts e (pdfFileName (mdId (manifestMetadata manifest))) view
+        Right ((_, _, view, _), _) | resolvedPdfBase setting == PdfBasePrint -> readProduction opts e (pdfFileName (mdId (manifestMetadata manifest))) view
         _ -> pure ([], [])
       pure $ PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)) (pdfSidenoteIndents groupOpts e fid) [d | Right ((_, _, view, _), _) <- [output], d <- foldWarnings groupOpts e fid view <> (if resolvedPdfBase setting == PdfBasePrint then plateWarnings fid view else [])] faults sheets
 
@@ -3138,7 +3174,7 @@ prepareNamedPdfs composition inMemory opts e fid book bib group@((_, firstSettin
 namedPdfReports :: PreparedNamedPdf -> [Diagnostic]
 namedPdfReports p = case npOutput p of
   Left ds -> ds
-  Right ((_, notices, view, _), _) -> notices <> [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view] <> npInsertFaults p
+  Right ((_, notices, view, _), _) -> notices <> [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view] <> npProductionReports p
 
 -- | 'namedPdfReports' with what else stops the PDF where it is an error in the profile.
 namedPdfFindings :: PreparedNamedPdf -> [Diagnostic]

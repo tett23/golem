@@ -65,6 +65,7 @@ test-suite golem-preflight-test
     , golem-geometry
     , golem-length
     , golem-pdf
+    , golem-project
     , golem-preflight
     , golem-syntax
     , golem-test-support

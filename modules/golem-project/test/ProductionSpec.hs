@@ -2,12 +2,13 @@
 module ProductionSpec (tests) where
 
 import Data.ByteString qualified as BS
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Project.Manifest
 import Golem.Project.Paper (Paper (..), PaperWeight (..))
-import Golem.Project.Production (Insert (..), InsertKind (..), InsertPosition (..), Production (..))
+import Golem.Project.Production (EdgeFinish (..), EdgeSide (..), Edges (..), Insert (..), InsertKind (..), InsertPosition (..), Production (..))
 import Golem.Syntax (Diagnostic (..), DiagnosticCode (..), FileId (..), SrcSpan (..))
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit
@@ -17,6 +18,10 @@ manifest = "chapters = [\"a.gm\"]\n[metadata]\nid = \"b\"\ntitle = \"T\"\nlangua
 
 paper :: Text -> Text
 paper body = "[production.body-paper]\n" <> body
+
+-- | [production.edges] with its three keys.
+edges :: T.Text -> T.Text -> T.Text -> T.Text
+edges finish sides color = "[production.edges]\nfinish = " <> finish <> "\nsides = " <> sides <> "\ncolor = " <> color <> "\n"
 
 tests :: TestTree
 tests =
@@ -138,6 +143,36 @@ tests =
         -- the paper is compared as it is written, which 0.1000000000001 cannot be
         saddle [a front, thick back] @?= ["G03345"]
         codesOf (a "\"front\"") @?= [],
+      testCase "root ADR 0845 I2, I3: the sides are read in the order written, and the colour as it is" $ do
+        let read' body = either (const Nothing) (Just . (>>= prodEdges) . manifestProduction) (parseManifest (FileId 0) (manifest <> body))
+        read' "[production]\n" @?= Just Nothing
+        read' (edges "\"foil\"" "[\"head\"]" "\"金\"") @?= Just (Just (Edges (Foil "金") (Head :| [])))
+        read' (edges "\"dye\"" "[\"tail\", \"fore\", \"head\"]" "\" No.3 ＃＆ \"") @?= Just (Just (Edges (Dye " No.3 ＃＆ ") (Tail :| [Fore, Head])))
+        manifestChoiceValues ["production", "edges", "finish"] False @?= ["dye", "foil"]
+        manifestChoiceValues ["production", "edges", "sides"] True @?= ["fore", "head", "tail"],
+      testCase "root ADR 0845 I2: edges that are not ones are refused at the value" $ do
+        let cases =
+              [ ("G03351", edges "\"foil\"" "[]" "\"金\"", "[]"),
+                ("G03351", edges "\"foil\"" "[\"head\", \"head\"]" "\"金\"", "\"head\"]"),
+                ("G03351", edges "\"foil\"" "[\"tail\", \"head\", \"fore\", \"tail\"]" "\"金\"", "\"tail\"]"),
+                ("G03351", edges "\"foil\"" "[\"head\"]" "\"\"", "\"\""),
+                ("G03351", edges "\"foil\"" "[\"head\"]" "\"　 \"", "\"　 \""),
+                ("G03137", edges "\"print\"" "[\"head\"]" "\"金\"", "\"print\""),
+                ("G03137", edges "\"foil\"" "[\"head\", \"spine\"]" "\"金\"", "\"spine\"]"),
+                ("G03137", edges "\"foil\"" "\"head\"" "\"金\"", "\"head\"")
+              ]
+        [ case parseManifest (FileId 0) (manifest <> body) of
+            Left [d] -> (diagCode d, T.isPrefixOf site (at (manifest <> body) (spanStart (diagSpan d))))
+            other -> (DiagnosticCode (T.pack (show (either length (const 0) other))), False)
+          | (_, body, site) <- cases
+          ]
+          @?= [(DiagnosticCode code, True) | (code, _, _) <- cases]
+        -- each of the three keys must be there
+        map
+          (\key -> codesOf ("[production.edges]\n" <> T.unlines [line | line <- ["finish = \"foil\"", "sides = [\"head\"]", "color = \"金\""], not (key `T.isPrefixOf` line)]))
+          ["finish", "sides", "color"]
+          @?= replicate 3 ["G03135"]
+        codesOf (edges "\"foil\"" "[\"head\"]" "\"金\"" <> "artwork = \"a.pdf\"\n") @?= ["G03136"],
       testCase "root ADR 0847 I1: the PDF knows nothing of the sheets" $
         manifestWithoutProduction (manifest <> "\n[production]\nmethod = \"case\"\n" <> insert "flyleaf" "\"front\"" "" <> "# 扉\n" <> insert "title" "{ after-page = 2 }" "") @?= manifest
     ]

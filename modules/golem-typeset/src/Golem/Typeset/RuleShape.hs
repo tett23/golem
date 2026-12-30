@@ -12,6 +12,7 @@ module Golem.Typeset.RuleShape
     ShapeDrawn (..),
     shapeMarks,
     pathFillMarks,
+    pathExtent,
     pdfSwatch,
     printInks,
     ruleShape,
@@ -22,12 +23,14 @@ where
 
 import Data.Bifunctor (bimap, first, second)
 import Data.Foldable (toList)
+import Data.List (mapAccumL)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Golem.Doc.Drawing (PrintInks (..))
 import Golem.Doc.Unconverted (unconvertedGround, unconvertedInk)
 import Golem.Geometry (FillRule (..), LineCap (..), LineJoin (..), Path (..), Point, Segment (..), Stroke (..), SubPath (..))
 import Golem.Geometry.Along
+import Golem.Geometry.Polygon (flatPieces)
 import Golem.LayoutSpec (Rect (..), Shape (..), ShapeContent (..))
 import Golem.Length
   ( Sp (..),
@@ -300,6 +303,24 @@ pathFillMarks (pw, ph) mirrored style shape gradient =
       LinearGradient (start, end) _ -> P.Axial (point start) (point end)
       RadialGradient center radius _ -> P.Concentric (point center) (pt radius)
     stop (at, name) = (at,) <$> pdfSwatch style name
+
+{- | The rectangle round a path: a curve reaches as far as it goes and not
+as far as its control points, to a quarter of a sp (root ADR 0845).
+-}
+pathExtent :: Path -> Maybe Rect
+pathExtent (Path subs) = case concatMap points subs of
+  [] -> Nothing
+  ps ->
+    let (xs, ys) = unzip ps
+        (left, bottom) = (whole (minimum xs), whole (minimum ys))
+     in Just (Rect left bottom (whole (maximum xs) - left) (whole (maximum ys) - bottom))
+  where
+    whole = Sp . round
+    exact (Sp x, Sp y) = (toRational x, toRational y)
+    points (SubPath start segs _) = exact start : concat (snd (mapAccumL segment (exact start) segs))
+    segment from = \case
+      LineTo p -> (exact p, [exact p])
+      CurveTo a b p -> (exact p, [end | (_, _, _, end) <- flatPieces (from, exact a, exact b, exact p)])
 
 -- | The points of a path, its control points too.
 pathPoints :: Path -> [Point]

@@ -240,4 +240,4 @@ tests =
         <> [(Just [("P varnish", v), (other, s)], s /= 0) | v <- [0, 1], other <- ["P spot", "P white", "Cyan"], s <- [0, 1]]
     plateSwatch name = PrintSwatch (0, 0, 0, 0) [(SpotInk name (0, 0, 0, 0), 65535)] (Overprint True True 0)
     -- a drawing of 100 units placed at 1 sp a unit, with one line
-    figure w sw = ImageView (Rect 0 0 100 100) (SvgFigure (Drawing (100, 100) [DrawProcessPath Nothing (Just (sw, fromInteger w)) [SegMove (0, 0), SegLine (50, 0)]] [])) (mkSpan (FileId 0) 3 4) "図" False (Rect 0 0 100 100) []
+    figure w sw = ImageView (Rect 0 0 100 100) (SvgFigure (Drawing (100, 100) [DrawProcessPath Nothing (Just (sw, fromInteger w)) [SegMove (0, 0), SegLine (50, 0)]] [])) (mkSpan (FileId 0) 3 4) "図" False (Rect 0 0 100 100) [] (Rect 0 0 100 100)
