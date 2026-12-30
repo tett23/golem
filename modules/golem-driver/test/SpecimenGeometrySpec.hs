@@ -163,7 +163,7 @@ layoutAndFontsOf dir = do
           Left ds -> assertFailure (show ds)
           Right fonts -> do
             let (vars, _) = runningVars e
-                inp = PdfInput (diskFiles dir) (evProject e) (evStyle e) book False [] (evBibliography e) Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) vars (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e)
+                inp = PdfInput (diskFiles dir) (evProject e) (evStyle e) book False [] (evBibliography e) Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) vars (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e) Nothing
             layoutPdf inp geom fonts >>= either (assertFailure . show) (\pl -> pure (geom, pl, fonts))
       (_, Left ds) -> assertFailure (show ds)
       (Nothing, _) -> assertFailure "no book"

@@ -71,6 +71,14 @@ module Golem.Driver
     builtinKeepStyles,
     cssFontSize,
     targetsOf,
+    printInput,
+    pdfVersionFor,
+    unapprovedFonts,
+    layoutInputs,
+    layoutMapFrom,
+    sourceMapUse,
+    platformRetryDelays,
+    renameWithRetry,
     module Golem.Typeset.Timings,
     retryDelays,
     renameDirectoryWithRetry,
@@ -129,6 +137,7 @@ import Golem.Driver.Html
 import Golem.Driver.KeptPdf (BuildNow (..), GolemBuild (..), KeptPdfs (..), KeptSource (..), keepPdf, keptFacts, keptMessage, readShownKept)
 import Golem.Driver.LayoutMap (layoutMapJsonWith)
 import Golem.Driver.PageMap (PageMapError (..), decodePageMap, resolvePageMapWithAst)
+import Golem.Driver.PageValues (pageValuesJson)
 import Golem.Driver.Svg (activeDiagnostic)
 import Golem.Driver.Version (golemVersion)
 import Golem.Epub
@@ -171,7 +180,8 @@ import Golem.Svg.Active (activeContent)
 import Golem.Syntax
 import Golem.Text qualified as GT
 import Golem.Typeset
-import Golem.Typeset.Draw (prepareGalleyPdfWithCache, preparePdfOutputsWithSourceMapTimed, renderNamedPdfOutputsWithSourceMap)
+import Golem.Typeset.BookPages (BookPages)
+import Golem.Typeset.Draw (SourceMapUse (..), prepareGalleyPdfWithCache, preparePdfOutputsWithSourceMapTimed, renderNamedPdfOutputsWithSourceMap)
 import Golem.Typeset.DrawingLabel (drawingParts, missingInLabels, outlinedDrawing, unoutlined)
 import Golem.Typeset.FigureColor (safeRecolorRasterBytes)
 import Golem.Typeset.FoldMarks (foldMarkDiagnostics)
@@ -948,6 +958,40 @@ stageObserver obs
       StageStatic -> PhaseEvaluateStatic
       StageS0 -> PhaseEvaluateS0
       StageS1 -> PhaseEvaluateS1
+
+{- | What the PDF for print of an evaluated book is set from (root ADR
+0830), or the errors that stop it: those of the evaluation and those of the
+layout that golem build finds before it lays the book out. What a
+submission alone needs is not checked.
+-}
+printInput :: BuildOptions -> Evaluated -> IO (Either [Diagnostic] PdfInput)
+printInput opts e = do
+  hasStyle <- isPresent (optFiles opts) "style.toml"
+  let project = evProject e
+      diagFid = if hasStyle then evStyleFile e else projectManifestFile project
+      locals = Map.elems (localStylesOf e)
+      errorsOf = filter isError . map (adjustForProfile (optProfile opts))
+      evaluated =
+        errorsOf $
+          evDiagnostics e
+            <> snd (runningVars e)
+            <> maybe [] (chapterNoteDiagnostics (evStyle e) [TargetPdf] (diagnosticSources hasStyle e)) (evBook e)
+            <> maybe [] (pageNumberingDiagnostics (evStyle e) [TargetPdf]) (evBook e)
+  case evBook e of
+    Just book | null evaluated -> do
+      let textBook = withFrameMarkup book
+          fileStyle = codeStyles (bookHasCode (docStyles e) textBook) (stFonts (evStyle e)) (evStyle e)
+          requiredRoles = usedRoles fileStyle locals <> (\(_, roles, _) -> roles) (bookFontControls textBook)
+      plans <- fontEmbeddingPlans (optFiles opts) diagFid (evStyle e) requiredRoles (bookFontFallbacks textBook) (`bookHasUnscopedFontText` textBook) ["pdf"]
+      let (style, denied) = fromMaybe (evStyle e, []) (Map.lookup "pdf" plans)
+          stops =
+            errorsOf $
+              denied
+                <> styleLayoutDiagnostics diagFid (isJust (markStyle (optMarks opts))) (evStyle e) locals
+                <> listNumberDiagnostics (lsNumbers (stLists (evStyle e))) (maybe False pageVertical (stPage (evStyle e))) book
+                <> noteNumberDiagnostics True (evStyle e) book
+      pure (if null stops then Right (pdfInputOf opts e {evStyle = style} diagFid book (evBibliography e)) else Left stops)
+    _ -> pure (Left evaluated)
 
 -- | 'buildCore' in the span of the build that the caller measures.
 buildCoreIn :: Maybe FontApproval -> Bool -> BuildOptions -> IO (BuildResult, Maybe InMemoryPdf, Maybe (SrcSpan, Sp), Maybe [Target])
@@ -2034,7 +2078,7 @@ confirmFontPlan :: FontApproval -> Files -> (Target -> Style) -> Targets -> [(Ta
 confirmFontPlan handshake files styleFor declared sites at targets pdfFonts
   -- the plan has no use for a font drawn as images of colour glyphs: G08132 (root ADR 0596)
   | (target, f) : _ <- filter (pfuColourImages . snd) pdfFonts =
-      let refusal = diagnostic "G08132" Error at ("フォント検査付きビルドの計画は、カラーグリフを画像として描くフォントを表せません: " <> T.pack (pfuPath f))
+      let refusal = diagnostic "G08132" Error at (colourImageRefusal f)
        in pure . Left $ case target of
             TargetNamedPdf name -> [forNamedPdf name refusal]
             _ -> [refusal]
@@ -2048,6 +2092,17 @@ confirmFontPlan handshake files styleFor declared sites at targets pdfFonts
               ds <- changeDiagnostics at <$> changedInputs handshake
               if null ds then Right <$> prepareApprovalStage handshake else pure (Left ds)
             else pure (Left [fontApprovalError at "フォントの出力計画が許可されませんでした"])
+
+{- | The fonts of a PDF for print that are not among those approved, by
+their SHA-256 and their faces, for the caller to ask for (root ADR 0830).
+-}
+unapprovedFonts :: Files -> Style -> Targets -> Set.Set (Text, Int) -> [PdfFontUse] -> IO (Either Text [PlannedFont])
+unapprovedFonts files style declared approved uses
+  | f : _ <- filter pfuColourImages uses = pure (Left (colourImageRefusal f))
+  | otherwise = fmap (filter (\f -> Set.notMember (pfSha256 f, pfFace f) approved)) <$> fontPlan files (const style) declared [] (map unnamedFontUse uses)
+
+colourImageRefusal :: PdfFontUse -> Text
+colourImageRefusal f = "フォント検査付きビルドの計画は、カラーグリフを画像として描くフォントを表せません: " <> T.pack (pfuPath f)
 
 -- | A font of the PDF for print or of the PDF for the screen, with its target.
 unnamedFontUse :: PdfFontUse -> (Target, PdfFontUse)
@@ -2510,7 +2565,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
       -- with the stages measured, a PDF is made whole in memory before it is written (root ADR 0801)
       serialize pdfTargets prepared = when (measuresStages obs) (observeStage obs PhasePdfSerialize pdfTargets (pdfCounts prepared) (void (Exception.evaluate (pdfBytes prepared))))
       writePrepared prepared path = if measuresStages obs then BS.writeFile path (pdfBytes prepared) else writePdfToFile prepared path
-  r <- preparePdfOutputsWithSourceMapTimed (printed && not inMemory && optSourceMap opts && not keepPrevious) (optForcePrint opts) obs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
+  r <- preparePdfOutputsWithSourceMapTimed (if printed && not inMemory && optSourceMap opts then sourceMapUse project book else NoSourceMap) (optForcePrint opts) obs shared printed screenUa versions declarationErrors golemVersion (optFonts opts) (pdfInputOf opts e diagFid book bib)
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)
@@ -2548,7 +2603,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                         mapStage = if optSourceMap opts then observeStage obs PhasePdfSourceMap [TTargetPdf] [IrCount "sourceRun" runs runs 0] else id
                     serialize [TTargetPdf] output
                     sourceMap <- mapStage $ do
-                      made <- sourceMapArtifact opts e bytes view
+                      made <- sourceMapArtifact opts e bytes view (pdfBookPages output)
                       forM_ made $ \(file, json) -> BS.writeFile (dir </> file) json
                       pure made
                     -- what --force-print passed, before the PDF too, so that no PDF is without it (root ADR 0798)
@@ -2584,35 +2639,54 @@ ADR 0663), with the inputs of the build: the manuscripts and the settings
 by their paths in the project, plugins.lock when there is one, the
 extensions of the project by their names, the fonts embedded, and the
 version of Golem; and the places in the manuscripts of the clusters
-drawn.
+drawn. With the pages of the book, page-values.json of the same inputs too
+(root ADR 0830).
 -}
-sourceMapArtifact :: BuildOptions -> Evaluated -> BS.ByteString -> View -> IO [(FilePath, BS.ByteString)]
-sourceMapArtifact opts e pdf view
+sourceMapArtifact :: BuildOptions -> Evaluated -> BS.ByteString -> View -> Maybe BookPages -> IO [(FilePath, BS.ByteString)]
+sourceMapArtifact opts e pdf view pages
   | not (optSourceMap opts) = pure []
-  | otherwise = pure . ("layout-map.json",) <$> layoutMapOf "final" [] opts e pdf view
+  | otherwise = do
+      inputs <- layoutInputs opts e (map (T.unpack . fvPath) (vwFonts view))
+      let paths = Map.map (slashedPath . sfPath) (projectSources (evProject e))
+      pure $
+        ("layout-map.json", layoutMapFrom "final" e pdf view inputs)
+          : [("page-values.json", pageValuesJson inputs paths book known) | Just known <- [pages], Just book <- [evBook e]]
 
 -- | The bytes of layout-map.json of a mode, with more inputs (root ADR 0662, root ADR 0663).
 layoutMapOf :: Text -> [(Text, BS.ByteString)] -> BuildOptions -> Evaluated -> BS.ByteString -> View -> IO BS.ByteString
 layoutMapOf mode more opts e pdf view = do
+  inputs <- layoutInputs opts e (map (T.unpack . fvPath) (vwFonts view))
+  pure (layoutMapFrom mode e pdf view (inputs <> more))
+
+-- | The bytes of layout-map.json of a mode with the inputs given.
+layoutMapFrom :: Text -> Evaluated -> BS.ByteString -> View -> [(Text, BS.ByteString)] -> BS.ByteString
+layoutMapFrom mode e pdf view inputs = layoutMapJsonWith mode pdf inputs texts (vwFrames view)
+  where
+    texts = Map.map (\sf -> (slashedPath (sfPath sf), sfText sf)) (projectSources (evProject e))
+
+-- | A path with the separators of a manuscript's name.
+slashedPath :: FilePath -> Text
+slashedPath = T.intercalate "/" . map T.pack . splitDirectories
+
+-- | The inputs of a layout by their logical names, with the fonts of the paths given (root ADR 0663).
+layoutInputs :: BuildOptions -> Evaluated -> [FilePath] -> IO [(Text, BS.ByteString)]
+layoutInputs opts e fontPaths = do
   root <- canonicalizePath (optRoot opts)
   let project = evProject e
       orNothing :: IO a -> IO (Maybe a)
       orNothing act = either (\(_ :: IOException) -> Nothing) Just <$> try act
-      slashed = T.intercalate "/" . map T.pack . splitDirectories
       fontName path = let rel = makeRelative root path in if isRelative rel then rel else takeFileName path
       named name = fmap (name,)
       fontInput f = do
-        let given = root </> T.unpack (fvPath f)
+        let given = root </> f
         path <- fromMaybe given <$> orNothing (canonicalizePath given)
-        named ("font:" <> slashed (fontName path)) <$> orNothing (BS.readFile path)
-  manuscripts <- traverse (\sf -> named ("manuscript:" <> slashed (sfPath sf)) <$> orNothing (filesRead (optFiles opts) (sfPath sf))) (Map.elems (projectSources project))
+        named ("font:" <> slashedPath (fontName path)) <$> orNothing (BS.readFile path)
+  manuscripts <- traverse (\sf -> named ("manuscript:" <> slashedPath (sfPath sf)) <$> orNothing (filesRead (optFiles opts) (sfPath sf))) (Map.elems (projectSources project))
   settings <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["manifest.toml", "style.toml"]
-  fonts <- traverse fontInput (vwFonts view)
+  fonts <- traverse fontInput fontPaths
   lock <- traverse (\f -> named ("settings:" <> T.pack f) <$> orNothing (filesRead (optFiles opts) f)) ["plugins.lock" | not (Map.null (PM.manifestPlugins (projectManifest project)))]
   extensions <- traverse (\(name, path) -> named ("extension:" <> name) <$> orNothing (filesRead (optFiles opts) path)) [(name, path) | (name, d) <- Map.toList (PM.manifestPlugins (projectManifest project)), PM.PluginPath path <- [PM.pdSource d]]
-  let inputs = catMaybes (manuscripts <> settings <> lock <> extensions <> fonts) <> more <> [("typesetter:golem", TE.encodeUtf8 golemVersion)]
-      texts = Map.map (\sf -> (slashed (sfPath sf), sfText sf)) (projectSources project)
-  pure (layoutMapJsonWith mode pdf inputs texts (vwFrames view))
+  pure (catMaybes (manuscripts <> settings <> lock <> extensions <> fonts) <> [("typesetter:golem", TE.encodeUtf8 golemVersion)])
 
 {- | golem build --galley (root ADR 0662): the book set again in the format
 of [galley] over the bundled galley/style.toml, apart from the final
@@ -2784,7 +2858,7 @@ prepareNamedPdfs composition inMemory opts e fid book bib group@((_, firstSettin
   zipWith prepared group <$> renderGroup (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
   where
     renderGroup
-      | not inMemory && optSourceMap opts && not (hasPdfConcealment project book) = renderNamedPdfOutputsWithSourceMap True
+      | not inMemory && optSourceMap opts && not (hasPdfConcealment project book) = renderNamedPdfOutputsWithSourceMap SourceMapReleasing
       | otherwise = renderNamedPdfOutputs
     project = evProject e
     style = evStyle e
@@ -2840,7 +2914,7 @@ publishNamedPdf root inMemory p = fmap (namedPdfResult p) $ case npOutput p of
               [ ("pages.json", TE.encodeUtf8 (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) starts))
               | resolvedPdfBase setting == PdfBasePrint
               ]
-        sourceMap <- if resolvedPdfBase setting == PdfBasePrint then sourceMapArtifact opts e bytes view else pure []
+        sourceMap <- if resolvedPdfBase setting == PdfBasePrint then sourceMapArtifact opts e bytes view Nothing else pure []
         outcome <- try (publishPdfDirectory dir ((filename, bytes) : pages <> sourceMap)) :: IO (Either IOException [FilePath])
         pure $ case outcome of
           Left err -> ([], diagnostic "G08143" Error (namedPdfSite project name "from") ("PDF を書き出せません: " <> T.pack (show err)) : ds, Nothing)
@@ -2862,10 +2936,14 @@ retryDelays = [100, 200, 400, 800]
 given millisecond delays.
 -}
 renameDirectoryWithRetry :: [Int] -> FilePath -> FilePath -> IO ()
-renameDirectoryWithRetry delays from to = go delays
+renameDirectoryWithRetry delays = renameWithRetry delays renameDirectory
+
+-- | A rename, retried as 'renameDirectoryWithRetry' does.
+renameWithRetry :: [Int] -> (FilePath -> FilePath -> IO ()) -> FilePath -> FilePath -> IO ()
+renameWithRetry delays rename from to = go delays
   where
     go ds =
-      try (renameDirectory from to) >>= \case
+      try (rename from to) >>= \case
         Right () -> pure ()
         Left err
           | isPermissionError err || isAlreadyInUseError err,
@@ -2959,7 +3037,7 @@ pdfInputOf opts e diagFid book bib =
       legacyText = if Map.null (manifestPdfOutputs (projectManifest project)) then manifestText else manifestForPdfId manifestText
       -- style.toml without [galley], which the final layout does not read (root ADR 0662)
       inputs = legacyText : styleWithoutPlateOrder (evStyle e) (withoutGalley (evStyleText e)) : publicSources <> [optionsInput opts]
-   in PdfInput (optFiles opts) project (evStyle e) (withFrameMarkup book) (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e)
+   in PdfInput (optFiles opts) project (evStyle e) (withFrameMarkup book) (optParallel opts) (map TE.encodeUtf8 inputs) bib (markStyle (optMarks opts)) (localStylesOf e) (Map.fromList [(fid, m) | (fid, Just m) <- projectChapters project]) diagFid (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest project))) (evStyleText e) (manuscriptPaths e) Nothing
 
 -- | Evaluate and compose the body, without serializing or writing a PDF.
 manuscriptLines :: BuildOptions -> IO (Either (Map FileId SourceInfo, [Diagnostic]) ([Text], Integer))
@@ -3020,6 +3098,10 @@ textIndents style st = case paraStyle style st of
 -- | Whether the PDF needs to preserve its existing draw or publication path for concealed source.
 hasPdfConcealment :: Project -> Book -> Bool
 hasPdfConcealment project book = any (hasConcealmentSyntax . sfText) (projectSources project) || not (null (pageHides book))
+
+-- | How the source map of a book is made: with concealed source, without releasing the glyph records (root ADR 0823).
+sourceMapUse :: Project -> Book -> SourceMapUse
+sourceMapUse project book = if hasPdfConcealment project book then SourceMapKeeping else SourceMapReleasing
 
 pageHides :: Book -> [(SrcSpan, (Int, Sp, Sp, Sp, Sp))]
 pageHides = concatMap (pageHideCommands . docBlocks) . bookDocs
