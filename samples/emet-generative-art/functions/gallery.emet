@@ -2,6 +2,7 @@ import golem::layout::*
 import golem::types::*
 import "./shape.emet"
 import "./tide.emet"
+import "./noise.emet"
 
 @block("tidal-archive")
 pub tidalArchive :: Int -> String -> Drawing
@@ -9,55 +10,54 @@ tidalArchive seed alt =
   plate alt (tidal seed)
 
 @block
-pub meridian :: String -> Drawing
-meridian alt =
-  plate alt (background (:"ink-ffffff") : List.map meridianLine (List.range 0 72))
+pub meridian :: Int -> String -> Drawing
+meridian seed alt =
+  plate alt (background (:"ink-ffffff") : List.map (meridianLine (knob seed 2 1 (0 - 50) 60) (knob seed 2 2 (0 - 40) 45) (knob seed 2 3 (0 - 70) 45) (knob seed 2 4 (0 - 90) 50)) (List.range 0 72))
 
 @block
-pub equinox :: String -> Drawing
-equinox alt =
-  plate alt ([background (:"ink-2d192e")] ++ orbits ++ List.map (needle edition) (List.range 0 95) ++ eclipse)
+pub equinox :: Int -> String -> Drawing
+equinox seed alt =
+  plate alt ([background (:"ink-2d192e")] ++ orbits ++ List.map (needle seed) (List.range 0 95) ++ eclipse)
 
 @block("dune-memory")
-pub duneMemory :: String -> Drawing
-duneMemory alt =
-  plate alt ([background (:"ink-f2dec0")] ++ duneSun ++ List.map (dune edition) (List.range 0 12))
+pub duneMemory :: Int -> String -> Drawing
+duneMemory seed alt =
+  plate alt ([background (:"ink-f2dec0")] ++ duneSun ++ List.map (dune seed) (List.range 0 12))
 
 @block("intertidal-cells")
-pub intertidalCells :: String -> Drawing
-intertidalCells alt =
-  plate alt (background (:"ink-e7a5a4") : List.map (cell edition) (List.range 0 47))
+pub intertidalCells :: Int -> String -> Drawing
+intertidalCells seed alt =
+  plate alt (background (:"ink-e7a5a4") : List.map (cell seed) (List.range 0 47))
 
 @block("red-shift")
-pub redShift :: String -> Drawing
-redShift alt =
-  plate alt ([background (:"ink-a52435")] ++ List.map (shift edition) (List.range 0 47) ++ shiftCore)
+pub redShift :: Int -> String -> Drawing
+redShift seed alt =
+  plate alt ([background (:"ink-a52435")] ++ List.map (shift seed) (List.range 0 47) ++ shiftCore)
 
 @block("petal-relay")
-pub petalRelay :: String -> Drawing
-petalRelay alt =
-  plate alt ([background (:"ink-0b253a")] ++ List.map petal (List.range 0 23) ++ relay)
+pub petalRelay :: Int -> String -> Drawing
+petalRelay seed alt =
+  plate alt ([background (:"ink-0b253a")] ++ List.map (petal (knob seed 7 1 1 6) (knob seed 7 2 (0 - 45) 45) (knob seed 7 3 (0 - 45) 35)) (List.range 0 23) ++ relay)
 
 @block("night-transit")
-pub nightTransit :: String -> Drawing
-nightTransit alt =
-  plate alt ([background (:"ink-14243e")] ++ List.map (cityBlock edition) (List.range 0 139) ++ trainRoutes)
+pub nightTransit :: Int -> String -> Drawing
+nightTransit seed alt =
+  plate alt ([background (:"ink-14243e")] ++ List.map (cityBlock seed) (List.range 0 139) ++ trainRoutes)
 
 @block("ledger-of-rain")
-pub ledgerOfRain :: String -> Drawing
-ledgerOfRain alt =
-  plate alt (background (:"ink-e1e9da") : List.map (rain edition) (List.range 0 150))
+pub ledgerOfRain :: Int -> String -> Drawing
+ledgerOfRain seed alt =
+  plate alt (background (:"ink-e1e9da") : List.map (rain seed) (List.range 0 150))
 
 @block("offset-quarry")
-pub offsetQuarry :: String -> Drawing
-offsetQuarry alt =
-  plate alt (background (:"ink-e4d2ab") : List.map (quarry edition) (List.range 0 47))
+pub offsetQuarry :: Int -> String -> Drawing
+offsetQuarry seed alt =
+  plate alt (background (:"ink-e4d2ab") : List.map (quarry seed) (List.range 0 47))
 
-edition :: Int
-edition = 571
-
-noise :: Int -> Int -> Int -> Int
-noise seed index channel = (((seed % 997) + 59 * index + 131 * channel) * (459 + 17 * index + 43 * channel) + 719) % 997
+-- The last term tells seeds a multiple of 997 apart from each other.
+roll :: Int -> Int -> Int -> Int
+roll seed index channel =
+  (((seed % 997) + 59 * index + 131 * channel) * (459 + 17 * index + 43 * channel) + 719 + div seed 997 * (index * index + 7 * channel + 1)) % 997
 
 choose :: Int -> List Symbol -> Symbol
 choose index colors = case String.toNat (String.fromInt index) of {
@@ -75,11 +75,11 @@ colorAt n colors = case List.at n colors of {
 }
 
 -- 02: a fine-line, black-only survey of a bent surface on white paper.
-meridianLine :: Int -> DrawingItem
-meridianLine n =
+meridianLine :: Int -> Int -> Int -> Int -> Int -> DrawingItem
+meridianLine crest east south trough n =
   line (:"ink-000000") 0.64 [m 59 (116 + 6 * n),
-     c (130 + n) (54 + 3 * n) (224 - n) (109 + 2 * n) (303 + div n 4) (215 + 3 * n),
-     c (382 + n) (315 + 4 * n) (434 - div n 2) (527 - 3 * n) 541 (561 - 6 * n)]
+     c (130 + n) (54 + crest + 3 * n) (224 + east - n) (109 + south + 2 * n) (303 + east + div n 4) (215 + south + 3 * n),
+     c (382 + east + n) (315 + south + 4 * n) (434 - div n 2) (527 + trough - 3 * n) 541 (561 - 6 * n)]
 
 -- 03: rays of uneven length leave a ring around a solid eclipsed core.
 orbits :: List DrawingItem
@@ -90,7 +90,7 @@ orbits =
 needle :: Int -> Int -> DrawingItem
 needle seed n =
   turn (div (n * 360) 96) 300 345 [
-    line (choose n [(:"ink-f2c674"), (:"ink-e4898b"), (:"ink-9d799d"), (:"ink-d56770")]) 2.1 [m 300 (155 + noise seed n 2 % 56), l 300 (95 + noise seed n 3 % 50)]]
+    line (choose n [(:"ink-f2c674"), (:"ink-e4898b"), (:"ink-9d799d"), (:"ink-d56770")]) 2.1 [m 300 (155 + roll seed n 2 % 56), l 300 (95 + roll seed n 3 % 50)]]
 
 eclipse :: List DrawingItem
 eclipse =
@@ -107,14 +107,14 @@ duneSun =
 dune :: Int -> Int -> DrawingItem
 dune seed n =
   filled (choose n [(:"ink-7b4c53"), (:"ink-ad6163"), (:"ink-d57f64"), (:"ink-e39b72"), (:"ink-f0ba82"), (:"ink-d8a786")]) [m 0 (282 + n * 29),
-     c 130 (223 + n * 27 + noise seed n 2 % 41) 188 (393 + n * 19 + noise seed n 3 % 30) 300 (332 + n * 25),
-     c 423 (276 + n * 29) 513 (228 + n * 29 + noise seed n 4 % 48) 600 (327 + n * 26),
+     c 130 (223 + n * 27 + roll seed n 2 % 41) 188 (393 + n * 19 + roll seed n 3 % 30) 300 (332 + n * 25),
+     c 423 (276 + n * 29) 513 (228 + n * 29 + roll seed n 4 % 48) 600 (327 + n * 26),
      l 600 690, l 0 690, ClosePath]
 
 -- 05: seeded quarter-turn tiles form different connections edge to edge.
 cell :: Int -> Int -> DrawingItem
 cell seed n =
-  move (54 + 82 * (n % 6)) (17 + 82 * div n 6) [turn (90 * (noise seed n 2 % 4)) 41 41 (tile (noise seed n 3))]
+  move (54 + 82 * (n % 6)) (17 + 82 * div n 6) [turn (90 * (roll seed n 2 % 4)) 41 41 (tile (roll seed n 3))]
 
 tile :: Int -> List DrawingItem
 tile sample =
@@ -126,8 +126,8 @@ tile sample =
 shift :: Int -> Int -> DrawingItem
 shift seed n =
   line (choose n [(:"ink-f2a178"), (:"ink-e57e63"), (:"ink-f8d19b"), (:"ink-cd5661")]) (n % 8 == 0 ? 2.3 : 1) [m (15 + n * 12) 78,
-     c (44 + n * 11) (220 + noise seed n 2 % 31) (556 - n * 10) (265 + n % 19) (489 - n * 8) 345,
-     c (426 - n * 6) (437 - n % 21) (87 + n * 11) (381 + noise seed n 4 % 44) (34 + n * 11) 612]
+     c (44 + n * 11) (220 + roll seed n 2 % 31) (556 - n * 10) (265 + n % 19) (489 - n * 8) 345,
+     c (426 - n * 6) (437 - n % 21) (87 + n * 11) (381 + roll seed n 4 % 44) (34 + n * 11) 612]
 
 shiftCore :: List DrawingItem
 shiftCore =
@@ -135,11 +135,12 @@ shiftCore =
    disc (:"ink-a52435") 304 346 45, disc (:"ink-eba775") 304 346 7]
 
 -- 07: narrow lobes meet at an off-center hub.
-petal :: Int -> DrawingItem
-petal n =
+petal :: Int -> Int -> Int -> Int -> DrawingItem
+petal cycle twist narrow n =
   turn (n * 15) 299 345 [
     line (choose n [(:"ink-76bbcc"), (:"ink-a6d9bb"), (:"ink-30759c"), (:"ink-4d9eab")]) 1.25 [
-      m 299 345, c 239 273 218 (91 + n % 6 * 8) 321 86, c 372 116 363 273 299 345, ClosePath]]
+      m 299 345, c (239 + narrow) 273 (218 + narrow + twist) (91 + n % cycle * 8) (321 + twist) 86,
+      c (372 - narrow + twist) 116 (363 - narrow) 273 299 345, ClosePath]]
 
 relay :: List DrawingItem
 relay =
@@ -149,8 +150,8 @@ relay =
 -- 08: city blocks give way to thick transit routes and hollow transfer markers.
 cityBlock :: Int -> Int -> DrawingItem
 cityBlock seed n =
-  (box (choose (noise seed n 1) [(:"ink-293c59"), (:"ink-304861"), (:"ink-263752"), (:"ink-3c5369")])
-    (35 + n % 10 * 54) (38 + div n 10 * 44) (27 + noise seed n 2 % 17) (18 + noise seed n 3 % 14))
+  (box (choose (roll seed n 1) [(:"ink-293c59"), (:"ink-304861"), (:"ink-263752"), (:"ink-3c5369")])
+    (35 + n % 10 * 54) (38 + div n 10 * 44) (27 + roll seed n 2 % 17) (18 + roll seed n 3 % 14))
 
 trainRoutes :: List DrawingItem
 trainRoutes =
@@ -166,15 +167,15 @@ stop x y = [disc (:"ink-eff2d7") x y 8, disc (:"ink-14243e") x y 4]
 -- 09: the atmosphere counts the fall of each drop as a long measure or a dot.
 rain :: Int -> Int -> DrawingItem
 rain seed n =
-  move (30 + noise seed n 2 % 540) (39 + noise seed n 3 % 580) [
+  move (30 + roll seed n 2 % 540) (39 + roll seed n 3 % 580) [
     turn 22 0 0 [
-      line (choose n [(:"ink-3b6d69"), (:"ink-71977f"), (:"ink-a2a881"), (:"ink-b59a72")]) 1.1 [m 0 0, l 0 (6 + noise seed n 4 % 52)],
+      line (choose n [(:"ink-3b6d69"), (:"ink-71977f"), (:"ink-a2a881"), (:"ink-b59a72")]) 1.1 [m 0 0, l 0 (6 + roll seed n 4 % 52)],
        disc (:"ink-6a8980") 0 0 1]]
 
 -- 10: a gridded quarry field drawn in three planes, with height from the seed.
 quarry :: Int -> Int -> DrawingItem
 quarry seed n =
-  move (67 + n % 6 * 89) (110 + div n 6 * 72) (stone (13 + noise seed n 3 % 46) (noise seed n 1))
+  move (67 + n % 6 * 89) (110 + div n 6 * 72) (stone (13 + roll seed n 3 % 46) (roll seed n 1))
 
 stone :: Int -> Int -> List DrawingItem
 stone h paint =

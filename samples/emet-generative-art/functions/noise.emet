@@ -1,0 +1,28 @@
+-- Pseudo-random numbers for the plates. The same seed always gives the same
+-- numbers, and two seeds from 0 to 999982 never share the whole sequence.
+
+-- 999983 is a prime for which cubing permutes the residues. Cubing twice
+-- breaks up the straight lines that a sum of products would leave in a plate.
+noise :: Int -> Int -> Int -> Int
+noise seed index channel = stir (stir (seed * 7919 + index * 104729 + channel * 611953 + 12345))
+
+stir :: Int -> Int
+stir x = (cube (x % 999983) + 271) % 999983
+
+cube :: Int -> Int
+cube x = x * x % 999983 * x
+
+between :: Int -> Int -> Int -> Int -> Int -> Int
+between seed index channel low high = low + noise seed index channel % (high - low + 1)
+
+-- One number from low to high for a whole plate.
+pub knob :: Int -> Int -> Int -> Int -> Int -> Int
+knob seed plateNumber channel low high = between seed 0 (10 * plateNumber + channel) low high
+
+-- One number from low to high for the item n of a plate.
+pub mark :: Int -> Int -> Int -> Int -> Int -> Int -> Int
+mark seed plateNumber channel n low high = between seed (n + 1) (10 * plateNumber + channel) low high
+
+-- 1 or -1, the turning direction of a plate.
+pub sense :: Int -> Int -> Int -> Int
+sense seed plateNumber channel = 2 * knob seed plateNumber channel 0 1 - 1

@@ -12,9 +12,10 @@ tidal seed =
     ++ List.map (contour seed) (List.range 0 35)
     ++ List.map (signal seed) (List.range 0 18)
 
+-- The last term tells seeds a multiple of 997 apart from each other.
 sample :: Int -> Int -> Int -> Int
 sample seed index channel =
-  (((seed % 997) + index * 59 + channel * 131) * ((index + 31) * 17 + channel * 43) + 719) % 997
+  (((seed % 997) + index * 59 + channel * 131) * ((index + 31) * 17 + channel * 43) + 719 + div seed 997 * (index * index + 7 * channel + 1)) % 997
 
 surveyGrid :: List DrawingItem
 surveyGrid =
