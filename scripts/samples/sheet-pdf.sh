@@ -3,9 +3,8 @@
 # whole book (root ADR 0830). It builds a copy of the book with
 # golem build --source-map, asks one golem lsp for each sheet with
 # golem/sheetPdf, and compares the pages drawn by shem render with the same
-# pages of the book, pixel by pixel. The pages are the same but for the
-# leaders of a table of contents (I1), whose sheets are left out by naming
-# the others. Not in the CI: the books take minutes.
+# pages of the book, pixel by pixel. The pages may differ in the leaders of
+# a table of contents (I1); its sheet is left out by naming the others. Not in the CI: the books take minutes.
 #
 #   GOLEM=<path of golem> SHEM=<path of shem> sheet-pdf.sh BOOK [SHEET...]
 #   GOLEM=<path of golem> sheet-pdf.sh --measure N BOOK SHEET
@@ -104,12 +103,10 @@ sub sheet {
     die "$sheet: " . $json->encode($answer->{error}) . "\n" if $answer->{error};
     my $result = $answer->{result};
     return $result if $result->{kind} eq 'built';
-    # each font is asked for once
-    for my $font (@{ $result->{fonts} }) {
-      my $key = "$font->{sha256} $font->{face}";
-      die "$sheet: asked twice for a font\n" if $approved{$key};
-      $approved{$key} = { sha256 => $font->{sha256}, face => $font->{face} };
-    }
+    # a font is asked for in one response only, once for each of its roles
+    my @fonts = @{ $result->{fonts} };
+    die "$sheet: asked twice for a font\n" if grep { $approved{"$_->{sha256} $_->{face}"} } @fonts;
+    $approved{"$_->{sha256} $_->{face}"} = { sha256 => $_->{sha256}, face => $_->{face} } for @fonts;
   }
 }
 if ($rounds) {
@@ -151,6 +148,13 @@ render() { "$SHEM" render --dpi "${DPI:-60}" --format ppm "$1" "$2" >"$WORK/rend
 perl "$WORK/client.pl" "$GOLEM" "$WORK" "$VALUES" 0 "$@" >"$WORK/answers.tsv" 2>"$WORK/lsp.log" || { tail -n 20 "$WORK/lsp.log" >&2; exit 1; }
 WHOLE=$(find "$(dirname "$VALUES")" -name '*.pdf' | head -n 1)
 render "$WHOLE" "$WORK/whole"
+whole() { sed -n "${1}p" "$WORK/whole.txt"; }
+# whether a page of the book is of one colour: the PDF of a sheet leaves out
+# the blank pages in it (I9)
+blank() {
+  image_of_page=$(whole "$1")
+  [ -n "$image_of_page" ] && perl -0777 -ne 's/\AP6\s+\d+\s+\d+\s+\d+\s//; exit($_ ne substr($_, 0, 3) x (length($_) / 3))' "$image_of_page"
+}
 find "$WORK/whole" -name '*.ppm' | sort >"$WORK/whole.txt"
 status=0
 tab=$(printf '\t')
@@ -158,11 +162,15 @@ while IFS="$tab" read -r n first numbers position seconds sheet; do
   render "$WORK/sheets/$n/sheet.pdf" "$WORK/pages"
   find "$WORK/pages" -name '*.ppm' | sort >"$WORK/pages.txt"
   count=0
+  page=$first
   different=
   while read -r image; do
-    page=$((first + count))
     count=$((count + 1))
-    cmp -s "$image" "$(sed -n "${page}p" "$WORK/whole.txt")" || different="$different $page"
+    while ! cmp -s "$image" "$(whole "$page")"; do
+      blank "$page" || { different="$different $page"; break; }
+      page=$((page + 1))
+    done
+    page=$((page + 1))
   done <"$WORK/pages.txt"
   rm -rf "$WORK/pages"
   if [ "$count" -gt 0 ] && [ -z "$different" ]; then
