@@ -210,6 +210,14 @@ latexImportTests fuzzing =
         stopsAt "ファイルの数" (importWith (texFiles [("a.tex", "甲\\input{a}\n")]) "\\input{a}\n"),
       testCase "root ADR 0835 I2: an expansion that grows stops at the limit of the text" $
         stopsAt "合計" (importText ("\\newcommand{\\x}{" <> T.replicate 100000 "字" <> "}\n" <> T.replicate 60 "\\x\n")),
+      testCase "root ADR 0835 I2: the text at the beginning and at the end of an environment both count for the limit of the text" $ do
+        let long = T.replicate 100000 "字"
+            using begin end n = importText ("\\newenvironment{e}{" <> begin <> "}{" <> end <> "}\n" <> T.replicate n "\\begin{e}甲\\end{e}\n")
+        -- 300,000 bytes for each text: 60 of them are over 16 MiB, and 30 are not
+        stopsAt "合計" (using "" long 60)
+        stopsAt "合計" (using long "" 60)
+        stopsAt "合計" (using long long 30)
+        codes (using "" long 1) @?= [],
       testCase "root ADR 0835 I2: a file over 4 MiB stops" $ do
         stopsAt "大きさ" (importWith (Map.fromList [("a.tex", LatexFileTooLarge)]) "\\input{a}\n")
         stopsAt "大きさ" (importText (T.replicate (4 * 1024 * 1024 + 1) "a")),

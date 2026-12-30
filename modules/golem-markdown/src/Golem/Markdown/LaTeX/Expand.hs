@@ -38,7 +38,7 @@ where
 
 import Control.Monad (forM_, unless, when, (<=<))
 import Control.Monad.Except (ExceptT, runExceptT, throwError)
-import Control.Monad.State.Strict (StateT, execStateT, get, gets, lift, modify')
+import Control.Monad.State.Strict (StateT, execStateT, get, gets, lift, modify', put)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isControl, isSpace)
@@ -608,6 +608,7 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
         Just (ending, frame) <- IntMap.lookup (lengthWord8 t) (cEnds ctx),
         Just (_, after) <- readEnvironmentName rest = do
           take' ctx t after Expanded
+          grow ctx t after ending
           insert ctx {cFrame = frame} ending
           walk ctx at after
       -- what follows the document environment is no text to TeX
@@ -765,9 +766,17 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
           stop why = throwError (eManuscript s, StopAtLimit why file range)
       when (cDepth ctx >= deepest) (stop ("展開の深さの上限 " <> tshow deepest))
       when (eExpansions s >= mostExpansions) (stop ("展開の回数の上限 " <> tshow mostExpansions))
-      when (msSize (eManuscript s) + lengthWord8 text > largestText) (stop textLimit)
-      modify' $ \e -> e {eExpansions = eExpansions e + 1, eManuscript = (eManuscript e) {msSize = msSize (eManuscript e) + lengthWord8 text}}
+      grow ctx t end text
+      modify' $ \e -> e {eExpansions = eExpansions e + 1}
       insert ctx {cFrame = frame} text
+
+    -- count a text that is put in for the limit of the whole text
+    grow ctx t end text = do
+      s <- get
+      let Origin file range = position ctx t end s
+          size = msSize (eManuscript s) + lengthWord8 text
+      when (size > largestText) (throwError (eManuscript s, StopAtLimit textLimit file range))
+      put s {eManuscript = (eManuscript s) {msSize = size}}
 
     insert ctx text = do
       body <- newBody
