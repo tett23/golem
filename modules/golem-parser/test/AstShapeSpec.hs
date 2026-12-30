@@ -42,7 +42,7 @@ block = \case
   OrderedList items -> OrderedList (map (map (unspan block)) items)
   DefList gs -> DefList [DefGroup (map inlines ts) (map (map (unspan block)) ds) | DefGroup ts ds <- gs]
   Table al h rows -> Table al (map inlines h) (map (map inlines) rows)
-  CodeBlock lang args ls -> CodeBlock lang (map (unspan argument) args) (map (unspan id) ls)
+  CodeBlock lang args ls -> CodeBlock (unspan id <$> lang) (map (unspan argument) args) (map (unspan id) ls)
   SetVar n e -> SetVar (unspan id n) (unspan expr e)
   BlockCommand n args prose body -> BlockCommand (unspan id n) (map (unspan argument) args) (fmap (unspan (map (unspan inline))) prose) (map (unspan block) body)
   Attributed as b -> Attributed (map (unspan block) as) (fmap (unspan block) b)
@@ -173,14 +173,14 @@ tests =
       testCase "a table without alignment marks" $
         shapeOf "| a | b |\n|---|---|\n| 1 | 2 |\n" [Table [AlignDefault, AlignDefault] [[txt "a"], [txt "b"]] [[[txt "1"], [txt "2"]]]],
       testCase "code blocks keep their content raw" $
-        shapeOf "```haskell\nmain = putStrLn \"[%%\\\"\n```\n" [CodeBlock (Just "haskell") [] [l "main = putStrLn \"[%%\\\""]],
+        shapeOf "```haskell\nmain = putStrLn \"[%%\\\"\n```\n" [CodeBlock (Just (l "haskell")) [] [l "main = putStrLn \"[%%\\\""]],
       testCase "an empty code block has no lines" $
         shapeOf "```\n```\n" [CodeBlock Nothing [] []],
       testCase "code blocks take keyword arguments after the language" $
         shapeOf
           "```haskell numbers=10 file=\"src/Main.hs\" highlight=12,14-15 callouts=true\nmain = pure ()\n```\n"
           [ CodeBlock
-              (Just "haskell")
+              (Just (l "haskell"))
               [ l (Keyword (l "numbers") (Word "10")),
                 l (Keyword (l "file") (StringLit "src/Main.hs")),
                 l (Keyword (l "highlight") (Word "12,14-15")),

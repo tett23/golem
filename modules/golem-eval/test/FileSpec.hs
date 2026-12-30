@@ -2155,7 +2155,7 @@ codeTests =
         codeFile l @?= Just "x.hs",
       testCase "a code block without arguments is as before" $ do
         c <- oneCode "```hs\na\n  b\n```\n"
-        c {codeLines = [l {clSpan = Nothing} | l <- codeLines c]} @?= Code (Just "hs") Nothing Nothing Nothing False [CodeLine "a" (Just 1) Nothing False [] Nothing, CodeLine "  b" (Just 2) Nothing False [] Nothing] False,
+        c {codeLangSpan = Nothing, codeLines = [l {clSpan = Nothing} | l <- codeLines c]} @?= Code (Just "hs") Nothing Nothing Nothing Nothing False [CodeLine "a" (Just 1) Nothing False [] Nothing, CodeLine "  b" (Just 2) Nothing False [] Nothing] False,
       testCase "the span of a line of code is its text in the source, after the diff mark (docs/adr/0218)" $ do
         let spansOf src = do
               c <- oneCode src

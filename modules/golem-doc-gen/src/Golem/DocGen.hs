@@ -312,7 +312,7 @@ genTable = do
 genCode :: Gen Code
 genCode = do
   cap <- Gen.maybe (Gen.list (Range.linear 0 2) genInline)
-  Code
+  (`Code` Nothing)
     <$> Gen.maybe genText
     <*> Gen.maybe Gen.bool
     <*> Gen.maybe genText

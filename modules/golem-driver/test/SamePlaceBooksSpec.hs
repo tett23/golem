@@ -97,7 +97,7 @@ functions =
       "table :: String -> Block",
       "table s = TableBlock (Table [AlignLeft] [ColumnAuto] (Just (inline::text s)) False Nothing [inline::text \"列\"] [[inline::text \"値\"]])",
       "code :: String -> Block",
-      "code s = CodeBlock (Code Nothing Nothing Nothing (Just (inline::text s)) False [CodeLine \"x\" Nothing Nothing False []] False)",
+      "code s = CodeBlock (Code Nothing Nothing Nothing Nothing (Just (inline::text s)) False [CodeLine \"x\" Nothing Nothing False []] False)",
       "formula :: String -> Block",
       "formula s = MathBlock s \"\" [MathRow s [MathAtom s] True Nothing Nothing]",
       "theorem :: String -> Block",

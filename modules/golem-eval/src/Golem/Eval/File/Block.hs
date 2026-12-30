@@ -710,7 +710,7 @@ evalBlockRaw ctx lb@(A.Located sp b) = case b of
       Nothing -> pure []
       Just args -> do
         ca <- codeArgs ctx sp [] args
-        c <- codeOf sp ca Nothing lang True [(lsp, t) | A.Located lsp t <- ls]
+        c <- codeOf sp ca Nothing ((\(A.Located lsp l) -> (lsp, l)) <$> lang) True [(lsp, t) | A.Located lsp t <- ls]
         pure [block sp (CodeBlock c)]
   A.SetVar name e -> defineVariable ctx sp name $ do
     noteRefs e
@@ -752,8 +752,8 @@ evalBlockRaw ctx lb@(A.Located sp b) = case b of
 read, a displayed formula without one, with tex or with math, and a figure
 with tikz. Another language is G02824, and the fence stays code.
 -}
-mathFence :: EvalContext -> SrcSpan -> Maybe Text -> [A.Located A.Argument] -> [A.Located Text] -> M [Block]
-mathFence ctx sp lang args0 ls = case lang of
+mathFence :: EvalContext -> SrcSpan -> Maybe (A.Located Text) -> [A.Located A.Argument] -> [A.Located Text] -> M [Block]
+mathFence ctx sp lang args0 ls = case A.locValue <$> lang of
   Just "tikz" -> prepareArgs args0 >>= maybe (pure []) (\args -> tikzFigureBlock ctx sp args ls)
   Just other | other `notElem` ["tex", "math"] -> do
     err "G02824" sp "@math の囲みの言語は tex、math、tikz のどれかにするか、省きます"

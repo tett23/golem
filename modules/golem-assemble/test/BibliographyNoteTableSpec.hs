@@ -72,7 +72,7 @@ tests =
               body = case site of
                 1 -> TableBlock ((plainTable [AlignLeft] [] [[[mark]]]) {tableNoNumber = True})
                 2 -> TableBlock ((plainTable [AlignLeft] [] [[[Text sp "cell"]]]) {tableCaption = Just [mark], tableNoNumber = True})
-                3 -> CodeBlock (Code Nothing Nothing Nothing (Just [mark]) True [] False)
+                3 -> CodeBlock (Code Nothing Nothing Nothing Nothing (Just [mark]) True [] False)
                 4 -> Paragraph Nothing [Ruby sp () (RubyAnnotation [mark] "a" Nothing defaultRubyOptions)]
                 5 -> TableBlock ((plainTable [AlignLeft] [[mark]] []) {tableNoNumber = True})
                 _ -> Paragraph Nothing [mark]

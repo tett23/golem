@@ -1494,9 +1494,9 @@ staticBookDiagnostics selected project style styleSource overrides
     -- the fence after @math (root ADR 0784)
     mathFence attributes (A.Located _ node) = case node of
       A.CodeBlock lang args _
-        | or [True | A.Located _ (A.BlockCommand (A.Located _ "math") _ _ _) <- attributes] -> case lang of
+        | or [True | A.Located _ (A.BlockCommand (A.Located _ "math") _ _ _) <- attributes] -> case A.locValue <$> lang of
             Just "tikz" -> or [any isMathInline is | A.Located _ (A.Keyword _ (A.CaptionArg is)) <- args]
-            _ -> maybe True (`elem` ["tex", "math"]) lang
+            _ -> maybe True ((`elem` ["tex", "math"]) . A.locValue) lang
       _ -> False
     captionMath (A.Located _ node) = case node of
       A.BlockCommand (A.Located _ name) args _ _

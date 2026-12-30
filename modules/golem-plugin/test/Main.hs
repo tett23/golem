@@ -175,7 +175,7 @@ is tested with the same one (docs/adr ADR 0235).
 codeBlockDoc :: Document
 codeBlockDoc = Document (FileId 1) [Block callSpan (Just "l") Nothing (CodeBlock code)]
   where
-    code = Code (Just "haskell") (Just True) (Just "a.hs") (Just [Text callSpan "c"]) True [CodeLine "a" (Just 1) (Just DiffAdded) True [1] Nothing, CodeLine "b" Nothing (Just DiffRemoved) False [] Nothing] False
+    code = Code (Just "haskell") Nothing (Just True) (Just "a.hs") (Just [Text callSpan "c"]) True [CodeLine "a" (Just 1) (Just DiffAdded) True [1] Nothing, CodeLine "b" Nothing (Just DiffRemoved) False [] Nothing] False
 
 -- | A response whose output is the given inlines.
 responseWith :: Term -> ByteString

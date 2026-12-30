@@ -35,7 +35,7 @@ block s = \case
   NoNumber -> table (Just [Text (sp s) "表題"]) True
   Plain -> table Nothing False
   Fig -> Block (sp s) Nothing Nothing (FigureBlock (Figure (FigureFile "a.png") Nothing "alt" Nothing Nothing [] Nothing False False Nothing noPlacement))
-  Listing -> Block (sp s) Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing (Just [Text (sp s) "例"]) False [] False))
+  Listing -> Block (sp s) Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing (Just [Text (sp s) "例"]) False [] False))
   where
     table cap nn = Block (sp s) Nothing Nothing (TableBlock (plainTable [AlignDefault] [[Text (sp s) "a"]] []) {tableCaption = cap, tableNoNumber = nn})
 

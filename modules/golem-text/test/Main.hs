@@ -124,7 +124,7 @@ tests =
               body = case site of
                 1 -> TableBlock (plainTable [AlignLeft] [] [[[call]]])
                 2 -> TableBlock ((plainTable [AlignLeft] [] [[[Text (sp 0) "cell"]]]) {tableCaption = Just [call], tableNoNumber = True})
-                3 -> CodeBlock (Code Nothing Nothing Nothing (Just [call]) True [] False)
+                3 -> CodeBlock (Code Nothing Nothing Nothing Nothing (Just [call]) True [] False)
                 4 -> Paragraph Nothing [Ruby (sp 0) () (RubyAnnotation [call] "じ" Nothing defaultRubyOptions)]
                 _ -> Paragraph Nothing [call]
               document = Document (FileId 0) [Block (sp 0) Nothing Nothing body]
@@ -200,7 +200,7 @@ tests =
             render "en" "{n}" [heading 0 noHeadingAttrs "A", figure 5 "Cap"] @?= ["1 A", "", "［図1-1 Cap］"]
             render "ja" "{n}" [heading 0 noHeadingAttrs "A", figure 5 "キャプション"] @?= ["1\x3000\&A", "", "［図1-1\x3000キャプション］"],
           testCase "the caption of a code block (golem-driver ADR 0042)" $ do
-            let listing s cap = Block (sp s) Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing (Just [Text (sp s) cap]) False [CodeLine "x" Nothing Nothing False [] Nothing] False))
+            let listing s cap = Block (sp s) Nothing Nothing (CodeBlock (Code Nothing Nothing Nothing Nothing (Just [Text (sp s) cap]) False [CodeLine "x" Nothing Nothing False [] Nothing] False))
             render "en" "{n}" [heading 0 noHeadingAttrs "A", listing 5 "設定の読み込み"] @?= ["1 A", "", "リスト1-1 設定の読み込み", "x"]
             render "ja" "{n}" [heading 0 noHeadingAttrs "A", listing 5 "設定の読み込み"] @?= ["1\x3000\&A", "", "リスト1-1\x3000設定の読み込み", "x"]
         ],
@@ -209,6 +209,7 @@ tests =
             code =
               Code
                 { codeLang = Just "haskell",
+                  codeLangSpan = Nothing,
                   codeNumbers = Just True,
                   codeFile = Just "src/Main.hs",
                   codeCaption = Just [Text sp0 "設定の読み込み"],
@@ -224,7 +225,7 @@ tests =
         renderBlocks Map.empty [] (Map.fromList [(0, "リスト1-1")]) [CodeBlock code]
           @?= [("a.txt", "リスト1-1　設定の読み込み\nsrc/Main.hs\n main = do\n-  old\n+  new ① ②\n \n")],
       testCase "a code block with none of them is its text (golem-driver ADR 0023)" $
-        renderBlocks Map.empty [] Map.empty [CodeBlock (Code Nothing Nothing Nothing Nothing False [CodeLine "a <1>" (Just 1) Nothing False [] Nothing, CodeLine "b" (Just 2) Nothing False [] Nothing] False)]
+        renderBlocks Map.empty [] Map.empty [CodeBlock (Code Nothing Nothing Nothing Nothing Nothing False [CodeLine "a <1>" (Just 1) Nothing False [] Nothing, CodeLine "b" (Just 2) Nothing False [] Nothing] False)]
           @?= [("a.txt", "a <1>\nb\n")],
       testCase "root ADR 0438 I6: the paragraphs of @frame are paragraphs at the place of the command" $ do
         let p s t = Block (sp s) Nothing Nothing (Paragraph Nothing [Text (sp s) t])

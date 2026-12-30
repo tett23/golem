@@ -250,9 +250,9 @@ readValues opts fid src (File f bs) = File f <$$> blocks bs
         OrderedList items -> OrderedList <$$> each blocks items
         DefList gs -> DefList <$$> each (\(DefGroup ts ds) -> DefGroup (map terms ts) <$$> each blocks ds) gs
         BlockCommand name args prose body -> BlockCommand name (map (termArgument FileText) args) (fmap terms <$> prose) <$$> blocks body
-        Attributed attrs (Just (Located tsp (CodeBlock (Just "tikz") args ls)))
+        Attributed attrs (Just (Located tsp (CodeBlock (Just lang@(Located _ "tikz")) args ls)))
           | or [True | Located _ (BlockCommand (Located _ "math") _ _ _) <- attrs] ->
-              (\args' -> Attributed attrs (Just (Located tsp (CodeBlock (Just "tikz") args' ls)))) <$$> each captionArgument args
+              (\args' -> Attributed attrs (Just (Located tsp (CodeBlock (Just lang) args' ls)))) <$$> each captionArgument args
         Attributed attrs body ->
           let (attrs', ds1) = blocks attrs
               (body', ds2) = maybe (Nothing, []) ((Just <$$>) . block) body

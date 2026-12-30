@@ -480,7 +480,7 @@ takes a body are those of its output, and stay with it.
 formulaAttributes :: [A.Located A.Block] -> A.Located A.Block -> Maybe ([A.Located A.Block], [A.Located A.Block])
 formulaAttributes commands = \case
   A.Located _ (A.CodeBlock lang _ _)
-    | maybe True (`elem` ["tex", "math"]) lang,
+    | maybe True ((`elem` ["tex", "math"]) . A.locValue) lang,
       any ((== Just "math") . nameOf) commands ->
         let (row, before) = span ((`elem` map Just (["style", "lang"] <> formulaCommands)) . nameOf) (reverse commands)
             (own, wrappers) = partition ((`elem` map Just formulaCommands) . nameOf) (reverse row)

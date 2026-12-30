@@ -30,7 +30,7 @@ tests =
               note n = constructor (at n) 0 (Just (label n)) (noteBody (at n) [Text (at n) "body"])
               block n = Block (at n) Nothing Nothing
               table = (plainTable [AlignDefault] [[note 5]] [[[note 6]]]) {tableCaption = Just [note 4]}
-              code = Code Nothing Nothing Nothing (Just [note 7]) False [] False
+              code = Code Nothing Nothing Nothing Nothing (Just [note 7]) False [] False
               docs = [Document (FileId 0) [block 0 (Paragraph Nothing [note 0, note 1, Kenten (at 2) Nothing [note 2], Ruby (at 3) () (RubyAnnotation [note 3] "" Nothing defaultRubyOptions)]), block 4 (TableBlock table), block 7 (CodeBlock code)]]
               (book, diagnostics) = assemble config noEval docs
           diagnostics @?= []

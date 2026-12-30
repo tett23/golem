@@ -205,7 +205,7 @@ columnWidthT = \case
   ColumnPercent q -> TList [int (3 :: Int), rationalTerm q]
 
 codeT :: Code -> Term
-codeT (Code lang nums file cap diff ls nn) =
+codeT (Code lang _ nums file cap diff ls nn) =
   TList [opt text lang, opt TBool nums, opt text file, opt inlinesTerm cap, TBool diff, list lineT ls, TBool nn]
   where
     lineT (CodeLine t n d h cs lsp) = TList [text t, opt int n, opt (int . fromEnum) d, TBool h, list int cs, opt spanT lsp]
@@ -685,7 +685,7 @@ termColumnWidth t =
 termCode :: Term -> D Code
 termCode t =
   asList t >>= \case
-    [l, n, f, c, d, ls, nn] -> Code <$> asOpt asText l <*> asOpt asBool n <*> asOpt asText f <*> asOpt termInlinesE c <*> asBool d <*> (asList ls >>= traverse termLine) <*> asBool nn
+    [l, n, f, c, d, ls, nn] -> (`Code` Nothing) <$> asOpt asText l <*> asOpt asBool n <*> asOpt asText f <*> asOpt termInlinesE c <*> asBool d <*> (asList ls >>= traverse termLine) <*> asBool nn
     _ -> bad "コードブロック"
   where
     termLine x =
