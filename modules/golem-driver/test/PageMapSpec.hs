@@ -336,6 +336,7 @@ pageMapTests =
           bookCiteMarks = Map.empty,
           bookLabels = Map.empty,
           bookReferenced = Set.empty,
+          bookUnnamedPages = [],
           bookChapterOf = [],
           bookChannels = [],
           bookChannelDecls = Map.empty,

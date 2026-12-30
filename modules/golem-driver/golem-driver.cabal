@@ -293,6 +293,7 @@ test-suite golem-driver-page-test
     PageLabelsSpec
     PageMapSpec
     PageNoteNumbersSpec
+    PageReferenceTitlesSpec
     PageStartsSpec
     ParagraphPitchSpec
     ParagraphRuleSpec

@@ -43,6 +43,7 @@ import PageElementsSpec
 import PageLabelsSpec (pageLabelsTests)
 import PageMapSpec (pageMapTests)
 import PageNoteNumbersSpec (pageNoteNumbersTests)
+import PageReferenceTitlesSpec (pageReferenceTitlesTests)
 import PageStartsSpec (pageStartsTests)
 import ParagraphPitchSpec (paragraphPitchTests)
 import ParagraphRuleSpec
@@ -126,6 +127,7 @@ tests =
       testGroup "the gap around the frames of wrap around (root ADR 0625)" aroundGapTests,
       testGroup "notes of more than one paragraph (docs/adr/0263)" notesTests,
       testGroup "notes in titles copied to other places (root ADR 0857)" titleNotesTests,
+      testGroup "page references in outputs without pages (root ADR 0858)" pageReferenceTitlesTests,
       pageStartsTests,
       crlfTests,
       pageMapTests,

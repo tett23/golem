@@ -1144,6 +1144,7 @@ buildCoreIn approval inMemory opts0 = do
               <> (if pdfAny then snd (runningVars e) else [])
               <> maybe [] (chapterNoteDiagnostics (evStyle e) targets infos) (evBook e)
               <> maybe [] (pageNumberingDiagnostics (evStyle e) targets) (evBook e)
+              <> maybe [] (unnamedPageDiagnostics targets) (evBook e)
       unless (optCheckOnly opts || inMemory || isJust approval) $
         forM_ [t | (t, ds) <- perTarget, any embeddingFailure ds] $ \t ->
           unless (any isConcealedSource (Map.elems infos)) $ do
@@ -1420,6 +1421,16 @@ pageNumberingDiagnostics style targets book
 
 pageNumberingAt :: SrcSpan -> Diagnostic
 pageNumberingAt sp = diagnostic "G03259" Warning sp "[notes] の numbering = \"page\" は、ページを持たない出力（HTML、EPUB、プレーンテキスト）では使えないので、注に本の通し番号を振ります"
+
+{- | G04108 (root ADR 0858): a [ref-page] that writes nothing in a target
+without pages (HTML, EPUB, plain text), once for each reference.
+-}
+unnamedPageDiagnostics :: [Target] -> Book -> [Diagnostic]
+unnamedPageDiagnostics targets book =
+  [ diagnostic "G04108" Warning sp ("ページを持たない出力（HTML、EPUB、プレーンテキスト）で、ページの参照に書く題も番号もありません: " <> label)
+  | any (`elem` targets) [TargetHtml, TargetEpub, TargetText],
+    (sp, label) <- bookUnnamedPages book
+  ]
 
 {- | Checks that can be proved from the manuscript and the selected targets.
 Filters can change these observations, so a book with a filter or a book

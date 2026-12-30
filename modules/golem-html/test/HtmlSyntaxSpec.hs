@@ -14,7 +14,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
-import Golem.Assemble (AssembleConfig (..), Book (..), LabelTarget (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
+import Golem.Assemble (AssembleConfig (..), Book (..), LabelTarget (..), PageReference (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
 import Golem.Html
@@ -126,6 +126,7 @@ bookOfDocs docs =
       bookCiteMarks = Map.empty,
       bookLabels = Map.empty,
       bookReferenced = Set.empty,
+      bookUnnamedPages = [],
       bookChapterOf = [],
       bookChannels = [],
       bookChannelDecls = Map.empty,
@@ -186,7 +187,7 @@ samples =
     sample "aki" $ bookOf [para 0 [txt "前", Aki (at 1) (AkiZw 0.5), txt "後"]],
     sample "cross-chapter" $
       (bookOfDocs [Document fidA [para 0 [Ref (at 1) RefTitle "second", txt "を見よ。"]], Document fidB [Block (atB 0) (Just "second") Nothing (Heading 1 noHeadingAttrs [txt "次の章"])]])
-        { bookLabels = Map.fromList [("second", LabelTarget (atB 0) Nothing [txt "次の章"] "second" fidB Nothing)],
+        { bookLabels = Map.fromList [("second", LabelTarget (atB 0) Nothing [txt "次の章"] "second" fidB Nothing (Just (PageByTitle [txt "次の章"])))],
           bookToc = [TocEntry 1 Nothing [txt "次の章"] "second" fidB (atB 0)]
         }
   ]

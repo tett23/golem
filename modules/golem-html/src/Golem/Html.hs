@@ -1701,10 +1701,13 @@ inlineBody c = \case
         StyleKanjiDigits -> fontText c (pure . textOf) (kanjiDigits (numerator q))
         StyleTcy -> tcyNodes c (TcyNumber q)
   Ref _ _ l -> case Map.lookup l (bookLabels (cBook c)) of
-    -- a note has no title: its number, as [ref-number] gives it (root ADR 0422)
-    Just t@LabelTarget {ltNote = Just _} -> [Element "a" [("href", linkTo c (ltFile t) (ltAnchor t))] (inlines c {cPageBreaks = Map.empty} (maybe [] pure (ltNumber t)))]
-    Just t -> [Element "a" [("href", linkTo c (ltFile t) (ltAnchor t))] (inlines c {cPageBreaks = Map.empty} (ltTitle t))]
-    Nothing -> []
+    -- a title or a number, as the assembly tells it; nothing for a block with neither and no heading before it (root ADR 0858)
+    Just t@LabelTarget {ltPage = Just written} ->
+      let is = case written of
+            PageByTitle title -> title
+            PageByNumber n -> [n]
+       in [Element "a" [("href", linkTo c (ltFile t) (ltAnchor t))] (inlines c {cPageBreaks = Map.empty} is)]
+    _ -> []
   Deferred {} -> []
   -- a labelled note: an empty span with its label as the id before the mark, where its references go (root ADR 0422)
   Note sp n (Just l) b -> labelSpan l : inline c (Note sp n Nothing b)

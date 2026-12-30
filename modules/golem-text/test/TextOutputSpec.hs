@@ -4,12 +4,13 @@ ruby, numbers and the block forms.
 -}
 module TextOutputSpec (textOutputTests) where
 
+import Control.Monad (forM_)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble (AssembleConfig (..), Book (..), ChannelEntry (..), HeadingInfo (..), LabelTarget (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
+import Golem.Assemble (AssembleConfig (..), Book (..), ChannelEntry (..), HeadingInfo (..), LabelTarget (..), PageReference (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble)
 import Golem.Doc.IR
 import Golem.Numerals.Numbering (NoteNumbering (..))
 import Golem.Syntax.Span
@@ -57,6 +58,7 @@ bookOf bs =
       bookCiteMarks = Map.empty,
       bookLabels = Map.empty,
       bookReferenced = Set.empty,
+      bookUnnamedPages = [],
       bookChapterOf = [],
       bookChannels = [],
       bookChannelDecls = Map.empty,
@@ -144,7 +146,7 @@ tests =
     testCase "a page reference is the title of the target in corner brackets" $
       let book =
             (bookOf [para 0 [txt "詳しくは", Ref (at 1) RefPage "intro", txt "を見よ。"]])
-              { bookLabels = Map.fromList [("intro", LabelTarget (at 9) Nothing [txt "はじめに"] "intro" fid Nothing)]
+              { bookLabels = Map.fromList [("intro", LabelTarget (at 9) Nothing [txt "はじめに"] "intro" fid Nothing (Just (PageByTitle [txt "はじめに"])))]
               }
        in only (horizontal book) @?= "詳しくは「はじめに」を見よ。\n",
     testCase "the list of a channel of a plugin: the body of each entry on a line; the item shows nothing (golem-doc ADR 0007)" $
@@ -205,6 +207,26 @@ tests =
        in do
             [T.count t text | t <- ["傍注の本文。", "脚注の本文。", "後注の本文。"]] @?= [1, 1, 1]
             assertBool (T.unpack text) ("題と「題」。\n" `T.isInfixOf` text),
+    testCase "root ADR 0858 I1, I2, I3: a page reference writes the title of its target, its number or the title before it" $ do
+      -- what the reference points at, and what is written: a title, a number or nothing
+      let cases =
+            [ ("a heading", [[heading 1 "x" noHeadingAttrs [txt "題"]]], Just (True, "題")),
+              ("a heading with a short title", [[heading 1 "x" noHeadingAttrs {haTocTitle = Just [txt "短い題"]} [txt "長い題"]]], Just (True, "短い題")),
+              ("a heading without a title", [[heading 1 "x" noHeadingAttrs []]], Just (False, "1")),
+              ("a numbered formula", [[Block (at 1) Nothing Nothing (MathBlock (MathBlockBody "x" "equation" [MathRow (at 2) "x" [MathAtom "x"] True (Just "A") (Just "x")]))]], Just (False, "A")),
+              ("a paragraph after a heading", [[heading 1 "h" noHeadingAttrs [txt "節"], target]], Just (True, "節")),
+              ("a paragraph after a heading without a title", [[heading 1 "h" noHeadingAttrs [txt "節"], heading 3 "g" noHeadingAttrs [], target]], Just (True, "節")),
+              ("a paragraph after a heading of the file before", [[heading 1 "h" noHeadingAttrs [txt "前の章"]], [target]], Just (True, "前の章")),
+              ("a paragraph of a book without a heading", [[target]], Nothing)
+            ]
+          target = Block (at 20) (Just "x") Nothing (Paragraph Nothing [txt "段落"])
+          heading n name attrs = Block (at n) (Just name) Nothing . Heading 1 attrs
+      forM_ cases $ \(name, files, expected) -> do
+        let docs = zipWith Document [fid, fidB] ((para 30 [txt "前", Ref (at 31) RefPage "x", txt "後"] : concat (take 1 files)) : drop 1 files)
+            config = AssembleConfig Map.empty "" Map.empty NumberPerFile [] "" "" Map.empty 40 NumberPerChapter Map.empty "({chapter}.{n})"
+            text = only (horizontal (fst (assemble config (\_ _ _ -> Right "") docs)))
+            written (titled, t) = if titled then "「" <> t <> "」" else t
+        assertEqual name ("前" <> maybe "" written expected <> "後") (T.takeWhile (/= '\n') text),
     testCase "golem-text ADR 0001: the body of a sidenote follows the heading, item, term, caption, theorem or note its mark is in" $ do
       let side i n t = Sidenote (at i) n Nothing (noteBody (at i) [txt t])
           out body = only (horizontal (bookOf [Block (at 0) Nothing Nothing body]))

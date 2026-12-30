@@ -47,7 +47,7 @@ test-suite golem-assemble-test
   type:             exitcode-stdio-1.0
   hs-source-dirs:   test
   main-is:          Main.hs
-  other-modules:    WriterNotesSpec Bibliography0487Spec BibliographyStyleFixture BibliographyCitationsSpec BibliographyNotesSpec BibliographyNoteContextSpec BibliographyNoteTableSpec BibliographyRangesSpec Bibliography0475Spec BibliographySortSpec BibliographyStyleSpec AssembleSpec IndexMarkupSpec IndexSpec ListMarkersSpec SamePlaceSpec TableNumberSpec TitleCopiesSpec
+  other-modules:    WriterNotesSpec Bibliography0487Spec BibliographyStyleFixture BibliographyCitationsSpec BibliographyNotesSpec BibliographyNoteContextSpec BibliographyNoteTableSpec BibliographyRangesSpec Bibliography0475Spec BibliographySortSpec BibliographyStyleSpec AssembleSpec IndexMarkupSpec IndexSpec ListMarkersSpec PageReferencesSpec SamePlaceSpec TableNumberSpec TitleCopiesSpec
   build-depends:
     , base
     , bytestring
