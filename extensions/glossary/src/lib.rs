@@ -136,6 +136,14 @@ pub fn plain(xs: &[Inline]) -> String {
             Inline::Text { text, .. } | Inline::Warichu { text, .. } | Inline::Upright { text, .. } => text.clone(),
             Inline::Ruby { ruby, .. } => plain(&ruby.base),
             Inline::Kenten { body, .. } | Inline::Color { body, .. } | Inline::CharStyle { body, .. } | Inline::Link { body, .. } | Inline::Lang { body, .. } => plain(body),
+            Inline::OpenTypeFeatures { body, .. }
+            | Inline::FontAxes { body, .. }
+            | Inline::FontFallback { body, .. }
+            | Inline::Outlined { body, .. }
+            | Inline::Boxed { body, .. }
+            | Inline::Distribute { body, .. } => plain(body),
+            Inline::Unit { text, .. } | Inline::QuoteMark { text, .. } | Inline::DirectCid { fallback: text, .. } => text.clone(),
+            Inline::VariationGlyph { base, .. } => base.to_string(),
             _ => String::new(),
         })
         .collect()
@@ -239,6 +247,15 @@ mod tests {
 
     fn item(key: &str, reading: &str, body: Vec<Inline>) -> Inline {
         Inline::ChannelItem { span: SPAN, channel: "glossary".into(), key: Some(key.into()), reading: Some(reading.into()), body }
+    }
+
+    #[test]
+    fn the_word_inside_the_scopes_of_the_fonts() {
+        const S: Span = Span { file: 0, start: 0, end: 1 };
+        let t = |s: &str| Inline::Text { span: S, text: s.into(), origins: None };
+        let glyph = Inline::VariationGlyph { span: S, base: '葛', selector: '\u{e0100}', fallback: None };
+        let kern = Inline::Kern { span: S, amount: 1.into() };
+        assert_eq!(plain(&[Inline::Outlined { span: S, body: vec![glyph, kern, t("城")] }]), "葛城");
     }
 
     #[test]

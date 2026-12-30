@@ -246,6 +246,41 @@ pub struct TheoremHead {
     pub qed: bool,
 }
 
+/// The kind of the box of a regex style (root ADR 0661).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BoxKind {
+    Fit,
+    Tcy,
+}
+
+/// How a unit is spaced from its neighbours (root ADR 0602).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnitClass {
+    Ideograph,
+    Western,
+}
+
+/// How a unit is set in vertical lines (root ADR 0602).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnitVertical {
+    Sideways,
+    Upright,
+}
+
+/// The size of a hidden inline (root ADR 0589).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HideSize {
+    Zw(Rational),
+    Sp(Sp),
+}
+
+/// The side of a quotation mark (root ADR 0631).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QuoteSide {
+    Opening,
+    Closing,
+}
+
 /// An inline of the IR, with its tag in the CDDL.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Inline {
@@ -295,14 +330,36 @@ pub enum Inline {
     Link { span: Span, uri: String, body: Vec<Inline> },
     /// 21: a language span, the tag as written (docs/adr ADR 0187)
     Lang { span: Span, lang: String, body: Vec<Inline> },
-    /// 32: one source scalar and its requested variation selector (root ADR 0582)
-    VariationGlyph { span: Span, base: char, selector: char },
+    /// 29: a space that fills the line (root ADR 0491)
+    Fill { span: Span },
+    /// 30: a phrase spread over a width, zw as numerator and denominator, or sp; exactly one (root ADR 0491)
+    Distribute { span: Span, zw: Option<(u64, u64)>, sp: Option<Sp>, body: Vec<Inline> },
+    /// 31: a manual kern in zw (root ADR 0551)
+    Kern { span: Span, amount: Rational },
+    /// 32: one source scalar, its requested variation selector and the text of the Web without the glyph, if any (root ADR 0582)
+    VariationGlyph { span: Span, base: char, selector: char, fallback: Option<String> },
     /// 33: the selected CID, font role and collection, with their source spans
     DirectCid { span: Span, cid: (Span, u64), role: (Span, String), collection: (Span, String), fallback: String },
-    /// 34: OpenType feature overrides for a scope
-    OpenTypeFeatures { span: Span, features: Vec<(Span, String)>, body: Vec<Inline> },
+    /// 34: OpenType feature overrides for a scope, and the text of the Web without them, if any
+    OpenTypeFeatures { span: Span, features: Vec<(Span, String)>, body: Vec<Inline>, fallback: Option<String> },
     /// 35: a variable font instance and axis overrides for a scope
     FontAxes { span: Span, instance: Option<(Span, String)>, axes: Vec<(Span, String, Rational)>, body: Vec<Inline> },
+    /// 36: the box of a regex style, its kind, its width in em and its inner tracking (root ADR 0661)
+    Boxed { span: Span, kind: BoxKind, width: Rational, tracking: Option<i64>, body: Vec<Inline> },
+    /// 38: the fallback fonts of a scope, each an output target and a font role with its source span (root ADR 0587)
+    FontFallback { span: Span, roles: Vec<(String, (Span, String))>, body: Vec<Inline> },
+    /// 39: a scope whose glyphs are outlines in the PDF (root ADR 0588)
+    Outlined { span: Span, body: Vec<Inline> },
+    /// 40: a string set as one unit (root ADR 0602)
+    Unit { span: Span, font: Option<String>, class: UnitClass, vertical: UnitVertical, alt: Option<String>, text: String },
+    /// 48: a blank of a size in the place of hidden text (root ADR 0589)
+    Hide { span: Span, size: HideSize },
+    /// 49: a quotation mark placed by `[q]` (root ADR 0631)
+    QuoteMark { span: Span, side: QuoteSide, text: String },
+    /// 50: a table cell joined to the cell on its left, the only inline of the cell (root ADR 0636)
+    JoinLeft { span: Span },
+    /// 51: a table cell joined to the cell above it, the only inline of the cell (root ADR 0636)
+    JoinUp { span: Span },
     /// 37: an inline math expression (root ADR 0700, root ADR 0723)
     MathInline { span: Span, source: String, expr: MathExpr },
     /// 52: a displayed formula inside a paragraph, only at the top of
@@ -403,6 +460,17 @@ impl Inline {
             | Inline::DirectCid { span, .. }
             | Inline::OpenTypeFeatures { span, .. }
             | Inline::FontAxes { span, .. }
+            | Inline::Fill { span }
+            | Inline::Distribute { span, .. }
+            | Inline::Kern { span, .. }
+            | Inline::Boxed { span, .. }
+            | Inline::FontFallback { span, .. }
+            | Inline::Outlined { span, .. }
+            | Inline::Unit { span, .. }
+            | Inline::Hide { span, .. }
+            | Inline::QuoteMark { span, .. }
+            | Inline::JoinLeft { span }
+            | Inline::JoinUp { span }
             | Inline::MathInline { span, .. }
             | Inline::DisplayMath { span, .. }
             | Inline::TikzInline { span, .. } => *span,
@@ -689,28 +757,66 @@ pub fn inline_value(x: &Inline) -> Value {
         }
         Inline::Link { span, uri, body } => t(20, span, vec![text(uri), inlines_value(body)]),
         Inline::Lang { span, lang, body } => t(21, span, vec![text(lang), inlines_value(body)]),
-        Inline::VariationGlyph { span, base, selector } => t(
-            32, span, vec![Value::Text(base.to_string()), Value::Text(selector.to_string())],
+        Inline::Fill { span } => t(29, span, vec![]),
+        Inline::Distribute { span, zw, sp, body } => {
+            let zw = zw.map_or(Value::Null, |(n, d)| Value::Array(vec![int(n), int(d)]));
+            t(30, span, vec![zw, sp.map_or(Value::Null, |s| int(s.0)), inlines_value(body)])
+        }
+        Inline::Kern { span, amount } => t(31, span, vec![rational_value(*amount)]),
+        Inline::VariationGlyph { span, base, selector, fallback } => t(
+            32,
+            span,
+            [text(&base.to_string()), text(&selector.to_string())].into_iter().chain(fallback.as_deref().map(text)).collect(),
         ),
         Inline::DirectCid { span, cid, role, collection, fallback } => t(
             33,
             span,
             vec![located_value(cid.0, int(cid.1)), located_value(role.0, text(&role.1)), located_value(collection.0, text(&collection.1)), text(fallback)],
         ),
-        Inline::OpenTypeFeatures { span, features, body } => t(
+        Inline::OpenTypeFeatures { span, features, body, fallback } => t(
             34,
             span,
-            vec![Value::Array(features.iter().map(|(at, feature)| located_value(*at, text(feature))).collect()), inlines_value(body)],
+            [Value::Array(features.iter().map(|(at, feature)| located_value(*at, text(feature))).collect()), inlines_value(body)]
+                .into_iter()
+                .chain(fallback.as_deref().map(text))
+                .collect(),
         ),
         Inline::FontAxes { span, instance, axes, body } => {
             let instance = instance.as_ref().map_or(Value::Null, |(at, name)| located_value(*at, text(name)));
             let axes = Value::Array(axes.iter().map(|(at, tag, value)| Value::Array(vec![span_value(*at), text(tag), rational_value(*value)])).collect());
             t(35, span, vec![instance, axes, inlines_value(body)])
         }
+        Inline::Boxed { span, kind, width, tracking, body } => {
+            t(36, span, vec![int(*kind as u8), rational_value(*width), tracking.map_or(Value::Null, int), inlines_value(body)])
+        }
+        Inline::FontFallback { span, roles, body } => t(
+            38,
+            span,
+            vec![
+                Value::Array(roles.iter().map(|(target, (at, role))| Value::Array(vec![text(target), located_value(*at, text(role))])).collect()),
+                inlines_value(body),
+            ],
+        ),
+        Inline::Outlined { span, body } => t(39, span, vec![inlines_value(body)]),
+        Inline::Unit { span, font, class, vertical, alt, text: s } => {
+            t(40, span, vec![opt_text(font), int(*class as u8), int(*vertical as u8), opt_text(alt), text(s)])
+        }
+        Inline::Hide { span, size } => t(48, span, vec![hide_size_value(size)]),
+        Inline::QuoteMark { span, side, text: s } => t(49, span, vec![int(*side as u8), text(s)]),
+        Inline::JoinLeft { span } => t(50, span, vec![]),
+        Inline::JoinUp { span } => t(51, span, vec![]),
         Inline::MathInline { span, source, expr } => t(37, span, vec![text(source), math_expr_value(expr)]),
         Inline::DisplayMath { span, label, source, environment, rows } => t(52, span, vec![opt_text(label), math_block_value(source, environment, rows)]),
         Inline::TikzInline { span, alt, body, options } => t(53, span, vec![text(alt), tikz_source_value(body, options)]),
     }
+}
+
+/// `hide-size = [0, rational] / [1, uint64]`
+fn hide_size_value(size: &HideSize) -> Value {
+    Value::Array(match size {
+        HideSize::Zw(q) => vec![int(0u8), rational_value(*q)],
+        HideSize::Sp(sp) => vec![int(1u8), int(sp.0)],
+    })
 }
 
 /// `math-block-body = [37, source, environment, [+ math-row]]`
@@ -1117,6 +1223,32 @@ fn scalar_of(value: &Value) -> R<char> {
     }
 }
 
+/// The numerator and the denominator of an amount in zw.
+fn ratio_of(v: &Value) -> R<(u64, u64)> {
+    match arr(v)? {
+        [n, d] => Ok((u64_of(n)?, u64_of(d)?)),
+        _ => Err(DecodeError::Shape("inline")),
+    }
+}
+
+/// A text at the end of a node, written only when there is one.
+fn trailing_text_of(fields: &[Value]) -> R<Option<String>> {
+    match fields {
+        [] => Ok(None),
+        [t] => Ok(Some(text_of(t)?)),
+        _ => Err(DecodeError::Shape("inline")),
+    }
+}
+
+/// One of two cases, 0 or 1.
+fn flag_of(v: &Value) -> R<bool> {
+    match u64_of(v)? {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => Err(DecodeError::Shape("inline")),
+    }
+}
+
 pub fn inline_of(v: &Value) -> R<Inline> {
     let xs = arr(v)?;
     let (tag, span) = match xs {
@@ -1177,14 +1309,10 @@ pub fn inline_of(v: &Value) -> R<Inline> {
         (25, [items]) => Inline::Cite { span, items: arr(items)?.iter().map(cite_item_of).collect::<R<_>>()? },
         (16, [s]) => Inline::ProofComment { span, text: text_of(s)? },
         (17, []) => Inline::LineBreak { span },
-        (18, [zw, sp]) => Inline::Aki {
-            span,
-            zw: opt(zw, |z| match arr(z)? {
-                [n, d] => Ok((u64_of(n)?, u64_of(d)?)),
-                _ => Err(bad()),
-            })?,
-            sp: opt(sp, |s| u64_of(s).map(Sp))?,
-        },
+        (18, [zw, sp]) => Inline::Aki { span, zw: opt(zw, ratio_of)?, sp: opt(sp, |s| u64_of(s).map(Sp))? },
+        (29, []) => Inline::Fill { span },
+        (30, [zw, sp, body]) => Inline::Distribute { span, zw: opt(zw, ratio_of)?, sp: opt(sp, |s| u64_of(s).map(Sp))?, body: inlines_of(body)? },
+        (31, [q]) => Inline::Kern { span, amount: rational_of(q)? },
         (19, [c, k, r, body]) => Inline::ChannelItem {
             span,
             channel: text_of(c)?,
@@ -1194,7 +1322,12 @@ pub fn inline_of(v: &Value) -> R<Inline> {
         },
         (20, [u, body]) => Inline::Link { span, uri: text_of(u)?, body: inlines_of(body)? },
         (21, [l, body]) => Inline::Lang { span, lang: text_of(l)?, body: inlines_of(body)? },
-        (32, [base, selector]) => Inline::VariationGlyph { span, base: scalar_of(base)?, selector: scalar_of(selector)? },
+        (32, [base, selector, fallback @ ..]) => Inline::VariationGlyph {
+            span,
+            base: scalar_of(base)?,
+            selector: scalar_of(selector)?,
+            fallback: trailing_text_of(fallback)?,
+        },
         (33, [cid, role, collection, fallback]) => Inline::DirectCid {
             span,
             cid: located_of(cid, u64_of)?,
@@ -1202,10 +1335,11 @@ pub fn inline_of(v: &Value) -> R<Inline> {
             collection: located_of(collection, text_of)?,
             fallback: text_of(fallback)?,
         },
-        (34, [features, body]) => Inline::OpenTypeFeatures {
+        (34, [features, body, fallback @ ..]) => Inline::OpenTypeFeatures {
             span,
             features: arr(features)?.iter().map(|feature| located_of(feature, text_of)).collect::<R<_>>()?,
             body: inlines_of(body)?,
+            fallback: trailing_text_of(fallback)?,
         },
         (35, [instance, axes, body]) => Inline::FontAxes {
             span,
@@ -1216,6 +1350,45 @@ pub fn inline_of(v: &Value) -> R<Inline> {
             }).collect::<R<_>>()?,
             body: inlines_of(body)?,
         },
+        (36, [kind, width, tracking, body]) => Inline::Boxed {
+            span,
+            kind: if flag_of(kind)? { BoxKind::Tcy } else { BoxKind::Fit },
+            width: rational_of(width)?,
+            tracking: opt(tracking, i64_of)?,
+            body: inlines_of(body)?,
+        },
+        (38, [roles, body]) => Inline::FontFallback {
+            span,
+            roles: arr(roles)?.iter().map(|role| match arr(role)? {
+                [target, role] => Ok((text_of(target)?, located_of(role, text_of)?)),
+                _ => Err(DecodeError::Shape("fallback font")),
+            }).collect::<R<_>>()?,
+            body: inlines_of(body)?,
+        },
+        (39, [body]) => Inline::Outlined { span, body: inlines_of(body)? },
+        (40, [font, class, vertical, alt, s]) => Inline::Unit {
+            span,
+            font: opt(font, text_of)?,
+            class: if flag_of(class)? { UnitClass::Western } else { UnitClass::Ideograph },
+            vertical: if flag_of(vertical)? { UnitVertical::Upright } else { UnitVertical::Sideways },
+            alt: opt(alt, text_of)?,
+            text: text_of(s)?,
+        },
+        (48, [size]) => Inline::Hide {
+            span,
+            size: match arr(size)? {
+                [tag, q] if *tag == int(0u8) => HideSize::Zw(rational_of(q)?),
+                [tag, s] if *tag == int(1u8) => HideSize::Sp(Sp(u64_of(s)?)),
+                _ => return Err(DecodeError::Shape("hide-size")),
+            },
+        },
+        (49, [side, s]) => Inline::QuoteMark {
+            span,
+            side: if flag_of(side)? { QuoteSide::Closing } else { QuoteSide::Opening },
+            text: text_of(s)?,
+        },
+        (50, []) => Inline::JoinLeft { span },
+        (51, []) => Inline::JoinUp { span },
         (37, [source, expr]) => Inline::MathInline {
             span,
             source: text_of(source)?,
@@ -1445,6 +1618,43 @@ mod tests {
         let old_number = Value::Array(vec![int(9u8), span_value(sp(0, 1)), rational_value(1.into()), int(2u8)]);
         assert!(inline_of(&old_literal).is_err());
         assert!(inline_of(&old_number).is_err());
+    }
+
+    /// The inlines of golem-doc.cddl that a request can hold: a filter gives
+    /// back the ones it does not know as they came.
+    #[test]
+    fn the_inlines_of_the_schema_roundtrip() {
+        let body = Value::Array(vec![Value::Array(vec![int(0u8), span_value(sp(1, 2)), text("字")])]);
+        let ratio = || rational_value(Rational::new(1, 3).expect("a rational"));
+        let role = || located_value(sp(0, 1), text("mincho"));
+        let zw = || Value::Array(vec![int(5u8), int(2u8)]);
+        for fields in [
+            vec![int(29u8)],
+            vec![int(30u8), zw(), Value::Null, body.clone()],
+            vec![int(30u8), Value::Null, int(65536u32), body.clone()],
+            vec![int(31u8), rational_value(Rational::new(-1, 10).expect("a rational"))],
+            vec![int(32u8), text("葛"), text("\u{e0100}")],
+            vec![int(32u8), text("葛"), text("\u{e0100}"), text("葛")],
+            vec![int(34u8), Value::Array(vec![role()]), body.clone()],
+            vec![int(34u8), Value::Array(vec![role()]), body.clone(), text("代わり")],
+            vec![int(36u8), int(0u8), ratio(), Value::Null, body.clone()],
+            vec![int(36u8), int(1u8), ratio(), int(-20i64), body.clone()],
+            vec![int(38u8), Value::Array(vec![Value::Array(vec![text("pdf"), role()])]), body.clone()],
+            vec![int(39u8), body.clone()],
+            vec![int(40u8), Value::Null, int(0u8), int(1u8), Value::Null, text("(^_^)")],
+            vec![int(40u8), text("kao"), int(1u8), int(0u8), text("笑顔"), text("(^_^)")],
+            vec![int(48u8), Value::Array(vec![int(0u8), ratio()])],
+            vec![int(48u8), Value::Array(vec![int(1u8), int(65536u32)])],
+            vec![int(49u8), int(0u8), text("「")],
+            vec![int(49u8), int(1u8), text("」")],
+            vec![int(50u8)],
+            vec![int(51u8)],
+        ] {
+            let (tag, rest) = fields.split_first().expect("a tag");
+            let wire = Value::Array([tag.clone(), span_value(sp(0, 1))].into_iter().chain(rest.iter().cloned()).collect());
+            let inline = inline_of(&wire).unwrap_or_else(|e| panic!("{wire:?}: {e:?}"));
+            assert_eq!(inline_value(&inline), wire);
+        }
     }
 
     #[test]
@@ -1917,7 +2127,7 @@ mod tests {
                 body: BlockBody::Paragraph {
                     style: None,
                     inlines: vec![
-                        Inline::VariationGlyph { span: sp(0, 2), base: '葛', selector: '\u{e0100}' },
+                        Inline::VariationGlyph { span: sp(0, 2), base: '葛', selector: '\u{e0100}', fallback: None },
                         Inline::FontAxes {
                             span: sp(2, 12),
                             instance: Some((sp(3, 7), "Bold".into())),

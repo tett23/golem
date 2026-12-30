@@ -535,6 +535,16 @@ noteInlines outer = concatMap $ \case
   Boxed _ _ xs -> noteInlines outer xs
   _ -> []
 
+-- | The notes of 'blockNotes' or 'noteInlines', each with those in its body after it, as the numbers count them.
+withInnerNotes :: [(Maybe Text, Inline)] -> [(Maybe Text, Inline)]
+withInnerNotes = concatMap $ \(l, note) -> (l, note) : withInnerNotes (concatMap (blockNotes l) (bodyOf note))
+  where
+    bodyOf = \case
+      Note _ _ _ body -> body
+      Sidenote _ _ _ body -> body
+      Endnote _ _ _ body -> body
+      _ -> []
+
 -- | Sidenotes under inline wrappers, without crossing a note body or a link.
 inlineSidenotes :: [Inline] -> [(Maybe Text, SrcSpan, Int, [Block])]
 inlineSidenotes is = [(language, sp, n, body) | (language, Sidenote sp n _ body) <- noteInlines Nothing is]
@@ -544,11 +554,11 @@ inlineSidenotes is = [(language, sp, n, body) | (language, Sidenote sp n _ body)
 the place of its mark, if that has one (docs/adr ADR 0187).
 -}
 documentNotes :: Document -> [(SrcSpan, Int, [[Inline]])]
-documentNotes (Document _ bs) = [(sp, n, [inLang sp (pl <|> l) is | Block _ _ pl (Paragraph _ is) <- body]) | (l, Note sp n _ body) <- concatMap (blockNotes Nothing) bs]
+documentNotes (Document _ bs) = [(sp, n, [inLang sp (pl <|> l) is | Block _ _ pl (Paragraph _ is) <- body]) | (l, Note sp n _ body) <- withInnerNotes (concatMap (blockNotes Nothing) bs)]
 
 -- | The endnotes of a document in order, as 'documentNotes' gives the notes (root ADR 0412).
 documentEndnotes :: Document -> [(SrcSpan, Int, [[Inline]])]
-documentEndnotes (Document _ bs) = [(sp, n, [inLang sp (pl <|> l) is | Block _ _ pl (Paragraph _ is) <- body]) | (l, Endnote sp n _ body) <- concatMap (blockNotes Nothing) bs]
+documentEndnotes (Document _ bs) = [(sp, n, [inLang sp (pl <|> l) is | Block _ _ pl (Paragraph _ is) <- body]) | (l, Endnote sp n _ body) <- withInnerNotes (concatMap (blockNotes Nothing) bs)]
 
 {- | The paragraphs of the body of a note with their inlines changed in
 an applicative (docs/adr/0263); the other blocks as they are.
@@ -1051,12 +1061,12 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
         t <-
           [(name, target sp num title name fid Nothing) | let (num, title) = describe sp body, Just name <- [l]]
             <> concat
-              [ -- the label of a formula in a paragraph has no number and no title, as that of a formula of its own (root ADR 0783)
-              [(name, target dsp Nothing [] name fid Nothing) | Just name <- [lbl]]
+              [ -- the label of a formula in a paragraph is as that of a formula of its own (root ADR 0783)
+              [(name, target dsp (onlyNumber m) [] name fid Nothing) | Just name <- [lbl]]
                 <> [(name, target (mathRowSpan r) (mathRowRef r) [] name fid Nothing) | r <- mathBlockRows m, Just name <- [mathRowLabel r]]
               | (dsp, lbl, m) <- displayedFormulas whole
               ]
-            <> [(name, target nsp (Just (Number nsp (fromIntegral n) Nothing)) [] name fid (Just (NoteTarget ch n))) | (nsp, ch, n, name) <- mapMaybe noteLabel [note | (_, note) <- noteInlines Nothing (bodyInlineRoots body)]]
+            <> [(name, target nsp (Just (Number nsp (fromIntegral n) Nothing)) [] name fid (Just (NoteTarget ch n))) | (nsp, ch, n, name) <- mapMaybe noteLabel [note | (_, note) <- withInnerNotes (noteInlines Nothing (bodyInlineRoots body))]]
       ]
     -- each block with the title of the last heading before it that has one, in the order of the book (root ADR 0858)
     placed = snd (mapAccumL place [] [(fid, b) | Document fid bs <- docs, b <- allBlocks bs])
@@ -1066,6 +1076,10 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
     isHeading b = case blockBody b of
       Heading {} -> True
       _ -> False
+    -- the number of a formula is that of its one row with a number (root ADR 0641); of two rows none is that of the whole
+    onlyNumber m = case mapMaybe mathRowRef (mathBlockRows m) of
+      [n] -> Just n
+      _ -> Nothing
     mathRowRef r = case mathRowTag r of
       Just t | not ("\x1d" `T.isPrefixOf` t) -> Just (Text (mathRowSpan r) t)
       _
@@ -1100,6 +1114,8 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
       TableBlock t -> case Map.lookup sp (nsTables ns) of
         Just chn -> (refText sp (acTableFormat cfg) chn, titleCopy (fromMaybe [] (tableCaption t)))
         Nothing -> (Nothing, titleCopy (fromMaybe [] (tableCaption t)))
+      -- a formula has no title
+      MathBlock m -> (onlyNumber m, [])
       -- a paragraph that goes on with a theorem has neither (root ADR 0783)
       TheoremBlock _ hd _
         | Just title <- thTitle hd ->
@@ -1589,6 +1605,7 @@ bodyInlines body = concatMap flatten (bodyInlineRoots body)
 bodyInlineRoots :: BlockBody -> [Inline]
 bodyInlineRoots body = case body of
   Paragraph _ is -> is
+  TheoremBlock _ _ is -> is
   Heading _ _ is -> is
   DefList gs -> concat (concatMap dgTerms gs)
   TableBlock t -> fromMaybe [] (tableCaption t) <> concat (tableHeader t) <> concat (concat (tableRows t))

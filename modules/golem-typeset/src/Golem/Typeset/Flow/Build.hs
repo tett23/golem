@@ -993,7 +993,7 @@ unitsOf lang book geom indexSet styleOf pageOf bib sections masterLinesOf = conc
             -- always in the paragraph style code (golem-driver ADR 0017)
             CodeBlock code -> (n, [unit (UCode 0 code) lbl [] (codeLook style geom) (paraSizeSource style (Just "code"))])
             FigureBlock fig -> (n, [plainUnit (UFigure fig) lbl []])
-            HideBlock w h -> (n, [plainUnit (UHide w h) Nothing []])
+            HideBlock w h -> (n, [plainUnit (UHide w h) lbl []])
             HidePage {} -> (n, [])
             -- a picture drawn with characters is a figure before the units are made (root ADR 0602)
             TextArtBlock _ -> (n, [])
@@ -1736,7 +1736,7 @@ numberHide fe u width height nb =
       placed = PlacedFigure content w h Nothing rows [] 0 0 0 Nothing 0 "" 1 (uSpan u) measure Nothing (uIndex u) FigCaptionBelow 0 0 0 rows 0 1 Nothing Nothing Nothing
    in nb
         { nuNext = ident + 1,
-          nuFlow = nuFlow nb <> [FFigure ident h [] []],
+          nuFlow = nuFlow nb <> [FFigure ident h (unitLabel u) []],
           nuFigures = Map.insert ident placed (nuFigures nb),
           nuErrors = nuErrors nb <> [diagnostic "G07165" Error (uSpan u) "黒塗りの幅は段の幅以内の正の寸法で指定します" | w <= 0 || w > measure || h <= 0]
         }

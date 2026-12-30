@@ -56,14 +56,6 @@ PDF ではページの番号、HTML と EPUB では見出しへのリンクに�
 ファイルに無い語を書くと、エラーになります。
 用語集を置く [code: @channel glossary] が無いと、語は本文に出るだけで、組んだときに知らせません。
 
-今の Golem には、[code: \[term\]] の本文に次の命令があると、エラーで止まる不具合があります。
-
-- [code: \[kern\]]、[code: \[fill\]]、[code: \[distribute\]]
-- [code: \[join-left\]]、[code: \[join-up\]]
-- [code: \[ivs\]]、[code: \[font-fallback\]]
-- [code: \[outline\]]、[code: \[hide\]]
-- [code: \[kaomoji\]]
-
 例：二つの語を用語集に載せます。
 
 ```golem

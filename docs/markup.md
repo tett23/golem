@@ -2235,6 +2235,7 @@ HTML と EPUB とプレーンテキストには、U+00AD をそのまま書く�
 存在しないラベルを参照するとコンパイルエラーとなる。
 番号を持たない要素（`@nonumber` の見出しや段落など）を `[ref-number ...]` で参照した場合と、題を持たない要素（段落や表など）を `[ref-title ...]` で参照した場合も、コンパイルエラーとなる（[golem-doc ADR 0003](golem-doc/adr/0003-document-diagnostic-codes.md)）。
 番号を持つのは `@nonumber` のない見出し、`@nonumber` のない図版、`@nonumber` のない、キャプションを付けたコードブロックであり、題を持つのは見出し、図版、キャプションを付けたコードブロックである。
+番号の付く行がちょうど一つの数式は、`@math` に付けたラベルでも番号を参照できる（[root ADR 0641](adr/0641-theorems-and-number-formats.md)）。
 キャプションのないコードブロックは番号も題も持たない（[golem-driver ADR 0023](golem-driver/adr/0023-code-block-book-features.md)）。
 注には、注のコマンドの `label` でラベルを付ける。
 ラベルを付けた注は番号を持ち、題を持たない（「注のラベルと参照」の節）。

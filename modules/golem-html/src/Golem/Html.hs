@@ -1131,8 +1131,8 @@ blockHtml c (Block sp lbl blang body) = case body of
   TextArtBlock t ->
     [el "pre" [("role", "img"), ("aria-label", fromMaybe "" (taAlt t)), ("style", "white-space:pre")] [textOf (T.intercalate "\n" (taLines t))], nl]
   HideBlock w h ->
-    [el "div" [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)] [], nl]
-  MathBlock m -> [displayedMathHtml "div" m, nl]
+    [el "div" (idAttr lbl <> [("role", "img"), ("aria-label", "黒塗り"), ("style", "background:black;inline-size:" <> maybe "100%" akiLength w <> ";block-size:" <> akiLength h)]) [], nl]
+  MathBlock m -> [displayedMathHtml "div" lbl m, nl]
   -- a paragraph that goes on with a theorem has no head, and a head before a formula is a line of its own (root ADR 0783)
   TheoremBlock st (TheoremHead title qed) xs ->
     let nameStyle = Map.findWithDefault "theorem-name" (styleRefName st) (bookTheoremNameStyles (cBook c))
@@ -1141,7 +1141,7 @@ blockHtml c (Block sp lbl blang body) = case body of
           DisplayMath {} : _ -> []
           _ -> [textOf "\x3000"]
         qedEl = [el "span" [("class", "theorem-qed")] [textOf "□"] | qed]
-     in [el "p" [("class", "para-" <> styleRefName st)] (maybe [] (\t -> headEl t : spaced) title <> paragraphNodes (inlines c) xs <> qedEl), nl] <> sidenotes c blang xs
+     in [el "p" (idAttr lbl <> [("class", "para-" <> styleRefName st)]) (maybe [] (\t -> headEl t : spaced) title <> paragraphNodes (inlines c) xs <> qedEl), nl] <> sidenotes c blang xs
   where
     separatorStyle align before after = "text-align:" <> align <> ";margin-block-start:" <> tshow before <> "lh;margin-block-end:" <> tshow after <> "lh"
     -- a URL of http or https is a link; another URL is not (golem-doc ADR 0005)
@@ -1165,19 +1165,20 @@ paragraphNodes text = concatMap part . paragraphParts
   where
     part = \case
       TextPart xs -> text xs
-      MathPart _ _ m -> [displayedMathHtml "span" m]
+      MathPart _ label m -> [displayedMathHtml "span" label m]
 
 {- | A displayed formula as a grid of its rows (root ADR 0643): the elements
 are div for a formula that is a block, and span for one inside a paragraph
-(root ADR 0783).
+(root ADR 0783). The formula and each row have the id of their label
+(golem-html ADR 0001).
 -}
-displayedMathHtml :: Text -> MathBlockBody -> Node
-displayedMathHtml tag m = case mathBlockRows m of
-  [] -> el tag [("class", "equation")] [textOf (mathBlockSource m)]
+displayedMathHtml :: Text -> Maybe Text -> MathBlockBody -> Node
+displayedMathHtml tag label m = case mathBlockRows m of
+  [] -> el tag (idAttr label <> [("class", "equation")]) [textOf (mathBlockSource m)]
   rows ->
     let maxCols = maximum (1 : map (length . mathRowCells) rows)
         gridStyle = "grid-template-columns: 1fr repeat(" <> tshow maxCols <> ", auto) 1fr"
-     in el tag [("class", "equation"), ("style", gridStyle)] (concatMap mathRowHtml rows)
+     in el tag (idAttr label <> [("class", "equation"), ("style", gridStyle)]) (concatMap mathRowHtml rows)
   where
     mathRowHtml r =
       let cells = [xmlToHtmlNode (MathML.mathExprToMathML True (mathExprToTex cell) cell) | cell <- mathRowCells r]
@@ -1193,7 +1194,7 @@ displayedMathHtml tag m = case mathBlockRows m of
               Nothing ->
                 let tagTxt = if "\x1d" `T.isPrefixOf` t then T.drop 1 t else "(" <> t <> ")"
                  in ([], [el "span" [("class", "equation-number")] [textOf tagTxt]])
-       in [el tag [("class", "equation-row")] (cells <> qedEl <> tagEl)]
+       in [el tag (idAttr (mathRowLabel r) <> [("class", "equation-row")]) (cells <> qedEl <> tagEl)]
 
 -- | An SVG keeps the rule's physical dash, gap and wave parameters in both writing modes.
 separatorRuleSvg :: Ctx -> SrcSpan -> Text -> Maybe Integer -> Integer -> Maybe Text -> SeparatorStroke -> Node
@@ -1785,7 +1786,7 @@ inlineBody c = \case
   Boxed _ b xs -> [el "span" [("class", "box"), ("data-box", if ibKind b == BoxTcy then "tcy" else "fit")] (inlines c xs)]
   MathInline _ _ expr -> [xmlToHtmlNode (MathML.mathExprToMathML False (mathExprToTex expr) expr)]
   -- written by the paragraph it is in (root ADR 0783)
-  DisplayMath _ _ m -> [displayedMathHtml "span" m]
+  DisplayMath _ label m -> [displayedMathHtml "span" label m]
   -- a picture of TikZ, an image in the line; its words where only words go (root ADR 0786)
   TikzInline _ alt body opts
     | not (cPictureWords c),
