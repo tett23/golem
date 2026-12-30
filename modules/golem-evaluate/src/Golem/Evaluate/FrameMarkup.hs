@@ -25,7 +25,7 @@ import Golem.Doc.Made (traverseSpans)
 import Golem.Eval.Builtin (BuiltinInline (..), parseBuiltin, pluginCommandName)
 import Golem.Eval.File.Block (evalFile)
 import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), PluginCommand (..), PluginHook (..), noPlugins)
-import Golem.Parser (ParserOptions, parseAstWith)
+import Golem.Parser (ParserOptions, parseMarkupWith)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Read (checkText)
 import Golem.Project (manifestValueSpan)
@@ -76,7 +76,7 @@ readMarkup opts ctx name site source
         | [Paragraph Nothing inlines] <- map blockBody (docBlocks (erDocument result)) -> (told (syntax <> found), ReadMarkup site slots (Just (MarkupInlines (placed inlines) (slotSpans is))))
       _ -> failed [refusal site "段落一つのほかのもの"]
   where
-    (file@(A.File _ blocks), _, parsed) = parseAstWith opts (ctxFile ctx) source
+    (file@(A.File _ blocks), _, parsed) = parseMarkupWith opts (ctxFile ctx) source
     syntax = checkText (ctxFile ctx) source <> parsed
     hook = ctxPlugins ctx
     result = evalFile ctx {ctxPlugins = slotHook (phFailed hook), ctxStyle = plainStyle (ctxStyle ctx)} file

@@ -86,7 +86,7 @@
   段落スタイル [code: code] で組みます（付録C）。
   PDF では、行頭と行の途中の空白をそのまま残し、タブは空白二つ分ごとの位置まで進めます。
   行長に収まらない行は折り返し、お知らせ（G07030）を出します。
-  言語の名前の後に、キーワード引数 [code: numbers]（行番号）、[code: file]（ファイル名）、[code: highlight]（強調する行）、[code: diff]（差分）、[code: callouts]（注釈の印）を書けます（第[ref-number markup]章「[ref-title code-book]」）。
+  言語の名前の後に、キーワード引数 [code: numbers]（行番号）、[code: file]（ファイル名）、[code: highlight]（強調する行）、[code: diff]（差分）、[code: callouts]（注釈の印）、[code: conflict-example]（Git の衝突の跡の例）を書けます（第[ref-number markup]章「[ref-title code-book]」）。
   言語の名前を書かずに、[code: ``` numbers=true] のようにキーワード引数だけを書いてもかまいません。
   ほかの語や表にないキーを書くと、エラー（G02069）になります。
 = [strong: [code: > 本文]]

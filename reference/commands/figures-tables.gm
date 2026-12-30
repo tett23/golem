@@ -158,6 +158,7 @@ B6,128,182
 | [code: highlight=] | [code: 3] や [code: "2, 5...7"] のような行の番号 | 目立たせない | 目立たせる行です |
 | [code: diff=] | [code: true] か [code: false] | [code: false] | 行の初めの [code: +] と [code: -] を、足した行と消した行の印として読みます |
 | [code: callouts=] | [code: true] か [code: false] | [code: false] | 行の終わりの [code: <1>] のような印を、丸で囲んだ数字にします |
+| [code: conflict-example=] | [code: true] か [code: false] | [code: false] | コードの中に残った Git の衝突の印を、見せるための例とみなし、G01105 を出しません |
 
 ファイルの中身を、コードブロックとして載せます。
 [code: lines] で、載せる行を選べます。

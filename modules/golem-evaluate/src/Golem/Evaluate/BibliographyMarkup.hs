@@ -23,7 +23,7 @@ import Golem.Doc.Made (withPlace)
 import Golem.Doc.Plain (deferredInline, placedInline, unlikeText)
 import Golem.Eval.File.Block (evalFile)
 import Golem.Eval.File.Context (EvalContext (..), EvalResult (..), PluginHook (..), noPlugins)
-import Golem.Parser (ParserOptions, parseAstWith)
+import Golem.Parser (ParserOptions, parseMarkupWith)
 import Golem.Parser.AST qualified as A
 import Golem.Parser.Read (checkText)
 import Golem.Project.Style.Types (ParaStyleDef (..), Style (..))
@@ -99,7 +99,7 @@ readBibliographyMarkup opts ctx site source
         | otherwise -> Right (syntax <> evaluated, withPlace site inlines)
       _ -> bad "参考文献の式は一つの段落の文で書きます"
   where
-    (file@(A.File _ blocks), _, parsed) = parseAstWith opts (ctxFile ctx) source
+    (file@(A.File _ blocks), _, parsed) = parseMarkupWith opts (ctxFile ctx) source
     syntax = checkText (ctxFile ctx) source <> parsed
     result = evalFile ctx {ctxPlugins = (ctxPlugins ctx) {phApplyFilters = phApplyFilters noPlugins}, ctxStyle = plainStyle (ctxStyle ctx)} file
     evaluated = erDiagnostics result

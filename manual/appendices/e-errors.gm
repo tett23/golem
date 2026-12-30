@@ -16,7 +16,7 @@
 
 ほとんどはエラーで、一つでもあれば出力を書きません。
 警告になるものは、項目の中にそう書いています。
-G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] では警告、[code: --profile prod] ではエラーです。
+G01105、G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] では警告、[code: --profile prod] ではエラーです。
 ただし、G08100 は、[code: style.toml] の [code: \[color\]] に [code: intent] を書いた PDF（PDF/X-4）では、[code: --profile dev] でもエラーです。
 [code: golem preflight] だけが出す G09 で始まる診断の重さは、プリフライトの設定で決まります。
 お知らせと情報は、最後の二つの節にまとめています。
@@ -106,6 +106,13 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
 = [strong: G01103 [code: 範囲の区切りの .. は予約された記法です。両端を含む範囲は ... で区切ります]]
   範囲の区切りの [code: ..] は、将来のために取ってある書き方です。
   両端を含む範囲は、[code: 1...3] のように [code: ...] で書いてください。
+= [strong: G01104 [code: Git の衝突の跡が残っています。…]]
+  二人の変更を Git で合わせたときに、Git が書いた印の行（[code: <<<<<<<]、[code: =======]、[code: >>>>>>>]）が、原稿か表のファイルに残っています。
+  残す文を決めて、ほかの文と印の行を消してください。
+= [strong: G01105 [code: コードの中に Git の衝突の跡があります。…]]
+  コードブロックか、[code: @listing] で読み込むファイルに、同じ印の行があります。
+  消し忘れなら、印の行を消してください。
+  例として見せるなら、コードブロックか [code: @listing] に [code: conflict-example=true] を書いてください。
 = [strong: G01018 [code: コメントが段落の中で閉じていません]]
   [code: \%%] で始めたコメントを、同じ段落の中で [code: \%%] で閉じてください。
   本文に [code: \%%] を書くときは [code: \\\%%] とします。
@@ -602,11 +609,11 @@ G03010、G05004、G07127、G07128、G08100、G08103 は、[code: --profile dev] 
   コードは [code: ```] で囲むか [code: @listing] で載せ、本文の中のコードは [code: \[code: ...\]] で書いてください。
 = [strong: G02069 [code: コードブロックに書けないキーです: …]] など
   コードブロックの開始の行か [code: @listing] に、書けないキーか、言語の名前のほかの位置引数を書いています。
-  書けるキーは [code: numbers]、[code: file]、[code: highlight]、[code: diff]、[code: callouts] で、[code: @listing] では [code: lang] も書けます。
+  書けるキーは [code: numbers]、[code: file]、[code: highlight]、[code: diff]、[code: callouts]、[code: conflict-example] で、[code: @listing] では [code: lang] も書けます。
   キーの綴りを直すか、書けないキーと位置引数を消してください。
 = [strong: G02166 [code: … の値が正しくありません: …]]
   コードブロックの [code: numbers]、[code: diff]、[code: callouts] などのキーの値を読めません。
-  [code: numbers] には [code: true]、[code: false]、最初の行の番号を、[code: diff] と [code: callouts] には [code: true] か [code: false] を書いてください。
+  [code: numbers] には [code: true]、[code: false]、最初の行の番号を、[code: diff]、[code: callouts]、[code: conflict-example] には [code: true] か [code: false] を書いてください。
 = [strong: G02167 [code: highlight の行 … はこのコードにありません]]
   [code: highlight] の番号の行が、コードにありません。
   コードの行番号（[code: numbers] か [code: lines] の最初の行から数えます）で書いてください。

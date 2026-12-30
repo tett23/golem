@@ -2124,12 +2124,12 @@ codeTests =
           (_, ds) -> ds @?= [],
       testCase "the wrong arguments are G02069, a wrong value G02166 (root ADR 0547)" $ do
         msgs "```haskell foo\na\n```\n" @?= [("G02069", "コードブロックの開始の行には、言語の名前とキーワード引数だけを書けます")]
-        msgs "``` unknown=1\na\n```\n" @?= [("G02069", "コードブロックに書けないキーです: unknown。numbers、file、highlight、diff、callouts（@listing では lang も）を書けます")]
+        msgs "``` unknown=1\na\n```\n" @?= [("G02069", "コードブロックに書けないキーです: unknown。numbers、file、highlight、diff、callouts、conflict-example（@listing では lang も）を書けます")]
         -- a negative number is G02103 (docs/adr ADR 0102), a range is no first line
         msgs "``` numbers=1-2\na\n```\n" @?= [("G02166", "numbers の値が正しくありません: 1-2")]
         msgs "``` numbers=abc\na\n```\n" @?= [("G02166", "numbers の値が正しくありません: abc")]
         msgs "``` diff=yes\na\n```\n" @?= [("G02166", "diff の値が正しくありません: yes")]
-        msgs "@listing x.hs unknown=1\n" @?= [("G02069", "コードブロックに書けないキーです: unknown。numbers、file、highlight、diff、callouts（@listing では lang も）を書けます")],
+        msgs "@listing x.hs unknown=1\n" @?= [("G02069", "コードブロックに書けないキーです: unknown。numbers、file、highlight、diff、callouts、conflict-example（@listing では lang も）を書けます")],
       testCase "lang= of @listing is the language; on the fence it is G02069" $ do
         c <- oneCode "@listing x.hs lines=1...1 lang=haskell\n"
         codeLang c @?= Just "haskell"

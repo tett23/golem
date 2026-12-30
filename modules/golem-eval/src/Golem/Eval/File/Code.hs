@@ -34,7 +34,9 @@ data CodeArgs = CodeArgs
     caDiff :: !Bool,
     caCallouts :: !Bool,
     -- | lang=, of @listing only
-    caLang :: !(Maybe Text)
+    caLang :: !(Maybe Text),
+    -- | whether a conflict of Git in the code is an example (root ADR 0853)
+    caConflictExample :: !Bool
   }
 
 -- | The numeric options can be checked before the lines of the code are known.
@@ -47,14 +49,14 @@ checkWrittenCodeNumbers ctx sp args = do
 
 -- | The keys a code block takes; @listing takes lang too.
 codeKeys :: [Text]
-codeKeys = ["numbers", "file", "highlight", "diff", "callouts"]
+codeKeys = ["numbers", "file", "highlight", "diff", "callouts", "conflict-example"]
 
 {- | The arguments of a code block (golem-driver ADR 0023): keyword
 arguments of 'codeKeys' and @extra@. Another key and a positional
 argument are G02069, a wrong value of a key G02166 (root ADR 0547).
 -}
 codeArgs :: EvalContext -> SrcSpan -> [Text] -> [A.Located A.Argument] -> M CodeArgs
-codeArgs ctx _ extra = foldl (\m a -> m >>= \acc -> step acc a) (pure (CodeArgs Nothing Nothing Nothing False False Nothing))
+codeArgs ctx _ extra = foldl (\m a -> m >>= \acc -> step acc a) (pure (CodeArgs Nothing Nothing Nothing False False Nothing False))
   where
     step acc (A.Located asp a) = case a of
       A.Keyword (A.Located _ k) v
@@ -63,6 +65,10 @@ codeArgs ctx _ extra = foldl (\m a -> m >>= \acc -> step acc a) (pure (CodeArgs 
         | k == "highlight" ->
             maybe acc (\(_, rs) -> acc {caHighlight = Just (asp, [(toInteger x, toInteger y) | LineRange x y <- rs])})
               <$> lineRanges ctx "コードブロックの highlight" asp v
+        -- as the parser reads it: the word that is written, not an expression (root ADR 0853)
+        | k == "conflict-example" -> case nameArg v >>= bool of
+            Just b -> pure acc {caConflictExample = b}
+            Nothing -> err "G02166" asp (k <> " の値が正しくありません: " <> fromMaybe "" (nameArg v)) >> pure acc
         | k `elem` codeKeys <> extra ->
             scalar asp v >>= \case
               -- the diagnostic of the expression is the one of its cause: no G02166 besides (the audit of 2026-11-04, F-14)
@@ -70,7 +76,7 @@ codeArgs ctx _ extra = foldl (\m a -> m >>= \acc -> step acc a) (pure (CodeArgs 
               Just t -> case t >>= reading k of
                 Just f -> pure (f acc)
                 Nothing -> err "G02166" asp (k <> " の値が正しくありません: " <> fromMaybe "" t) >> pure acc
-        | otherwise -> err "G02069" asp ("コードブロックに書けないキーです: " <> k <> "。numbers、file、highlight、diff、callouts（@listing では lang も）を書けます") >> pure acc
+        | otherwise -> err "G02069" asp ("コードブロックに書けないキーです: " <> k <> "。numbers、file、highlight、diff、callouts、conflict-example（@listing では lang も）を書けます") >> pure acc
       _ -> err "G02069" asp "コードブロックの開始の行には、言語の名前とキーワード引数だけを書けます" >> pure acc
     {- the text of a value: Just Nothing for a value that is no text, and
     Nothing for an expression whose diagnostic is reported (G02113 for a
