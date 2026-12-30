@@ -3,12 +3,18 @@ module EmbedSpec (embedTests) where
 import Codec.CBOR.Term (Term (..))
 import Control.Exception (bracket)
 import Control.Monad (filterM, forM_, when)
+import Data.ByteString qualified as BS
+import Data.ByteString.Unsafe qualified as BU
+import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (nub, sort)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.IO qualified as TIO
+import Foreign.Marshal.Alloc (alloca, free)
+import Foreign.Ptr (castPtr, nullPtr)
+import Foreign.Storable (peek)
 import Golem.Doc.Cbor (blocksTerm)
 import Golem.Doc.IR qualified as D
 import Golem.Emet.Embed
@@ -17,6 +23,8 @@ import Golem.Emet.IR (decodeBlocksValue, decodeInlinesValue, emptyCarried)
 import Golem.Syntax.Span (FileId (..), SrcSpan, mkSpan)
 import System.Directory (doesFileExist, listDirectory)
 import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
+import System.IO.Unsafe (unsafePerformIO)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -512,9 +520,99 @@ embedTests =
           ]
           $ \(expr, owner) -> do
             found <- filterM (loads expr) owners
-            assertEqual (T.unpack expr) [owner] found
+            assertEqual (T.unpack expr) [owner] found,
+      testCase "root ADR 0860 I2, I3: a root without a public function has no exports and no notices" $
+        withEntry "src/main.emet" (Map.singleton "src/main.emet" "f :: Int -> Int\nf n = n\n") $ \entry -> do
+          entryExports entry @?= []
+          notices entry @?= [],
+      testCase "root ADR 0860 I2, I3: the exports of a root without where" $ do
+        let src =
+              T.unlines
+                [ "@inline(\"em-note\")",
+                  "pub makeNote :: String -> List Inline",
+                  "makeNote s = inline::text s",
+                  "",
+                  "pub add :: Int -> Int -> Int",
+                  "add a b = a + b"
+                ]
+        withEntry "src/main.emet" (Map.singleton "src/main.emet" src) $ \entry -> do
+          [(exName e, exArity e, exVisibility e, map eaName (exAnnotations e), length (exParams e), exDeclarationLine e) | e <- entryExports entry]
+            @?= [("makeNote", 1, "pub", ["inline"], 1, 1), ("add", 2, "pub", [], 2, 5)]
+          notices entry @?= [],
+      testCase "root ADR 0860 I3: an unused where binding of the root is at its place in the file" $
+        withEntry "src/main.emet" (Map.singleton "src/main.emet" unusedWhere) $ \entry -> do
+          map exName (entryExports entry) @?= ["f"]
+          notices entry @?= [("emet/E02109", "src/main.emet", 4, 5)],
+      testCase "root ADR 0860 I3: an unused where binding of an imported file is at its place in that file"
+        $ withEntry
+          "src/main.emet"
+          ( Map.fromList
+              [ ("src/main.emet", "import \"./helper.emet\"\n\npub g :: Int -> Int\ng n = f n\n"),
+                ("src/helper.emet", unusedWhere)
+              ]
+          )
+        $ \entry -> do
+          map exName (entryExports entry) @?= ["g"]
+          notices entry @?= [("emet/E02109", "src/helper.emet", 4, 5)],
+      testCase "root ADR 0860 I1, I3: a root with an error of types has only the diagnostics of the load" $ do
+        res <- loadEntry "src/main.emet" (Map.singleton "src/main.emet" ("pub bad :: Int\nbad = \"text\"\n\n" <> unusedWhere))
+        case res of
+          Left (EmbedLoadFailed diags) -> do
+            assertBool "an error" (any ((== "Error") . edSeverity) diags)
+            [(edFile d, edLine d, edColumn d) | d <- diags, edCode d == "emet/E02109"] @?= [("src/main.emet", 7, 5)]
+          Left err -> assertFailure ("unexpected error: " <> show err)
+          Right entry -> closeEntry entry >> assertFailure "expected loadEntry to fail",
+      testCase "root ADR 0860 A4: a source without a kept tree is parsed by the grammar of the pinned emet" $
+        -- Main gives the suite an empty cache, so nothing keeps the tree of this source
+        withEntry "src/main.emet" (Map.singleton "src/main.emet" "pub onlyHere0860 :: Int\nonlyHere0860 = 860\n") $ \entry ->
+          map exName (entryExports entry) @?= ["onlyHere0860"],
+      testCase "root ADR 0860 I4: the kept trees need no interpreter" $
+        withSystemTempDirectory "golem-emet-cst" $ \dir -> do
+          let kept = [("a = 1\n", (0, "tree a")), ("b = \n", (1, "tree b"))]
+          forM_ kept $ uncurry (writeDiskCst dir)
+          memory <- newIORef Map.empty
+          -- once from the disk and once from the memory
+          forM_ (kept <> kept) $ \(src, tree) ->
+            callParser (error "the interpreter is made") (Just dir) memory src >>= (@?= tree),
+      testCase "root ADR 0860 I4: two sources without a kept tree make the interpreter once" $ do
+        made <- newIORef (0 :: Int)
+        memory <- newIORef Map.empty
+        let interpreter = unsafePerformIO (modifyIORef' made (+ 1) >> pure Nothing)
+            {-# NOINLINE interpreter #-}
+        forM_ ["a = 1\n", "b = 1\n"] $ \src ->
+          callParser interpreter Nothing memory src >>= (@?= (2, ""))
+        readIORef made >>= (@?= 1),
+      testCase "root ADR 0860 I5: without an interpreter a source without a kept tree fails with the status 2" $
+        parseSource Nothing "a = 1\n" @?= (2, ""),
+      testCase "root ADR 0860 I5: without an interpreter a kept tree is given and a failure is not kept on the disk" $
+        withSystemTempDirectory "golem-emet-cst" $ \dir -> do
+          writeDiskCst dir "a = 1\n" (0, "tree a")
+          memory <- newIORef Map.empty
+          callParser Nothing (Just dir) memory "a = 1\n" >>= (@?= (0, "tree a"))
+          callParser Nothing (Just dir) memory "b = 1\n" >>= (@?= (2, ""))
+          files <- listDirectory dir
+          length files @?= 1
     ]
   where
+    -- the status and the tree that emet receives from the callback
+    callParser interpreter dir memory src =
+      BU.unsafeUseAsCStringLen src $ \(ptr, len) ->
+        alloca $ \outPtr -> alloca $ \outLen -> do
+          status <- inProcessParser interpreter dir memory (castPtr ptr) (fromIntegral len) outPtr outLen
+          buf <- peek outPtr
+          size <- peek outLen
+          tree <- if buf == nullPtr then pure "" else BS.packCStringLen (castPtr buf, fromIntegral size)
+          free buf
+          pure (fromIntegral status :: Int, tree)
+
+    -- the binding on the line 4 is not used
+    unusedWhere :: Text
+    unusedWhere = "pub f :: Int -> Int\nf n = n\n  where {\n    unused = 1\n  }\n"
+
+    -- without the errors, which Golem.Emet.Gm does not show for a loaded root
+    notices :: EmbedEntry -> [(Text, Text, Int, Int)]
+    notices entry = [(edCode d, edFile d, edLine d, edColumn d) | d <- entryDiagnostics entry, edSeverity d /= "Error"]
+
     -- the names of the types (Left) and of the constructors (Right) of a module of the prelude
     declaredNames :: Text -> [Either Text Text]
     declaredNames src = concatMap names (declarations (T.lines src))

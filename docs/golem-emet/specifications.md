@@ -17,6 +17,20 @@ golem-driver、golem-evaluate、golem-cli、および golem-lsp が golem-emet �
 - `Golem.Emet.Recipes`：`tett23/emet` のレシピ解決。
 - `Golem.Emet.Wasm`：`.emet` から Wasm プラグインへのコンパイル（[root ADR 0557](../adr/0557-compile-emet-to-wasm-plugins.md)）。
 
+## 関数のファイルの読み込み
+
+`.gm` が直接取り込む `.emet` のファイルごとに、`loadEntry` が emet の読み込みを一度だけ呼ぶ（[root ADR 0860](../adr/0860-read-each-emet-program-once.md)）。
+公開関数の一覧と、使われていない `where` の束縛の diagnostic（E02109）は、読み込んだプログラムから `emet_program_exports_cbor` で受け取る。
+E02109 は使い手のファイルの分だけを出し、位置を元のファイルに合わせる。
+
+emet は、`.emet` のソースの構文解析を、golem が登録するコールバックに頼む。
+コールバックは、構文木をメモリー、ディスク（`$XDG_CACHE_HOME/golem/emet-cst-v1/`）の順に探す。
+どちらにも無いソースが来たときに初めて、emet の文法を解析して peg-hs の interpreter を作り、プロセスが終わるまで使い回す。
+
+emet の文法から interpreter を作れないとき、キャッシュに構文木の無いソースは E01014 になる。
+このとき、外部の `peg-hs` は動かさず、失敗をディスクに残さない。
+外部の `peg-hs` を探すのは、文法を UTF-8 として読めないときと、コールバックを登録できないときだけである。
+
 ## 文法と改行
 
 文法の規則の全体と読み方は、[grammar.md](grammar.md) にある。
