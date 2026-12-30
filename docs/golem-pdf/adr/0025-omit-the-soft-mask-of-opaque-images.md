@@ -1,6 +1,6 @@
 # ADR 0025: 全画素が不透明な PNG の soft mask を書かない
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

@@ -2681,7 +2681,7 @@ CI では、`build-outputs` の x86-64 の `outputs` のランナーが PDF を�
 
 CI は、見た目の回帰テストのほかに、組んだ出力の中身を道具で確かめる。
 CI の `build-outputs` の x86-64 の `outputs-checks` のランナーは、二冊のマニュアルを組んだ後、それぞれのプロジェクトで `golem preflight --rules ../scripts/ci/manual-preflight.toml` を走らせ、終了コードが 0 であることを確かめる（[ADR 0232](adr/0232-check-inks-fonts-figures-links-and-epubs-structurally-in-ci.md)）。
-この設定は `based-on = "none"` で、フォントの埋め込み（`font-embedding`、G09019）と特色の色空間（`spot-colors`、G09020）だけをエラーにする。
+この設定は `based-on = "none"` で、フォントの埋め込み（`font-embedding`、G09019）、特色の色空間（`spot-colors`、G09020）、透明（`transparency`、G09109、[golem-pdf ADR 0025](golem-pdf/adr/0025-omit-the-soft-mask-of-opaque-images.md)）だけをエラーにする。
 
 同じランナーは、`scripts/ci/new-print-project.sh` で、`golem new` の印刷用の雛形が編集なしで組めることを確かめる（[ADR 0829](adr/0829-give-print-projects-an-output-intent.md)）。
 日本語と英語の雛形を `--no-fonts` で作り、マニュアルのために取得したフォントを写す。
@@ -7586,7 +7586,7 @@ PNG は、フィルタの前の画素のデータが 512 MiB 以下で、ICC プ
 
 PDF では、PNG の透過を SMask で表す（[golem-pdf ADR 0014](golem-pdf/adr/0014-png-trns-transparency.md)）。
 SMask にするのは、アルファのチャンネル（色の種類 4 と 6）と、tRNS のチャンク（パレットのアルファと、グレーと RGB の透明の色）の両方である。
-tRNS があれば、透明の画素がなくても SMask を書く。
+SMask を書くのは、不透明でない画素が一つでもあるときだけで、全画素が不透明な PNG には書かない（[golem-pdf ADR 0025](golem-pdf/adr/0025-omit-the-soft-mask-of-opaque-images.md)）。
 色のキーのマスク（`/Mask`）は書かない。
 アルファの面の作り方は [golem-pdf の仕様書](golem-pdf/specifications.md) に書く。
 
@@ -18273,16 +18273,26 @@ HTML の tar は `build/html` をそのまま固めたものである。
 マニュアルと違い、出力は HTML だけである。
 マニュアルとの分担は、[マニュアルの方針](manual-policy.md) に書く。
 
-今は、組みこみ命令（「組み込みのコマンド」と同じもの）と、付属のプラグイン（`extensions/` の直下の `.wasm` と `.emet`）の項目がある。
-項目は、見出し、書き方、引数の表、説明、例、関係する項目からなる。
+今は、Aleph の使いかた、組みこみ命令（「組み込みのコマンド」と同じもの）、付属のプラグイン（`extensions/` の直下の `.wasm` と `.emet`）の項目がある。
+
+命令とプラグインの項目は、見出し、書き方、引数の表、説明、例、関係する項目からなる。
 名前や値の引数が無い命令には、引数の表を書かない。
 
-- **top.gm**：書き方と関数の型の見かた、目的からすべての項目を引く一覧、プラグインの名前の一覧。
+Aleph の使いかたは、画面の一つの作業を 1 ページとし、本を作り始めてから書き出すまでの順に並べる。
+ページは、見出し、確かめた Aleph の版、できること、手順、結果、うまくいかないとき、関係する項目からなる。
+二つ以上の作業があるページは、「手順」の代わりに、作業の名前を見出しにする。
+どのページにも同じ名前で出る見出し（「手順」「結果」「うまくいかないとき」）は、`@notoc` で目次から外す。
+
+- **top.gm**：Aleph でする作業から引く一覧、書き方と関数の型の見かた、目的からすべての項目を引く一覧、プラグインの名前の一覧。
+- **usage/**：Aleph の使いかた。一つの作業で一つのファイルにする。
+- **common/values.gm**：確かめた Aleph の版の変数 `aleph_version`。使いかたの各ページが `@import` で取り込み、初めに出す。Aleph の画面が変わっても検査では気づかないので、版を上げるときに、使いかたの全ページを見直す。
 - **commands/**：組みこみ命令の項目。仲間の命令で一つのファイルにする。
 - **plugins/**：付属のプラグイン。一つのプラグインで一つのファイルにし、初めに本に入れる方法を、続けて提供する名前ごとの項目を書く。`extensions/recipes/` は含めない。
 - **examples/**：コードブロックを含む例。原稿のコードブロックは入れ子にできないので、`@listing` で項目に取り込む。
 - **generated/**：実装から書き出した生成ファイル。
 
+Aleph の使いかたのページの見出しには、`usage-<作業>` のラベルを付ける。
+作業の名前は、ファイルの名前と同じにする。
 組みこみ命令の項目の見出しには、`inline-ruby` や `block-page-break` のように、種類と命令の名前をつなげたラベルを付ける。
 プラグインのページの見出しには `plugin-<ファイル>`、項目の見出しには `plugin-<種類>-<ファイル>-<名前>` のラベルを付ける。
 種類は `inline`、`block`、`filter`、`channel`、`function`、`type` のどれかである。

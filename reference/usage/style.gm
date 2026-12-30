@@ -1,0 +1,60 @@
+@import common/values.gm * as values
+
+@label usage-style
+# 本の体裁を変える
+
+確かめた Aleph の版：[= values.aleph_version]
+
+本の大きさ、文字の大きさ、行の数、フォントなどを変えます。
+体裁は、本の [code: style.toml] に書いてあります。
+
+@notoc
+## 手順
+
++ サイドバーで、本の [code: style.toml] を開きます。[code: style] の横に小さく [code: toml] と出ているものです。
++ 変えたい値を書き換えます。
++ [code: ⌘S] を押して保存します。
++ プレビューの「ページ」で、紙面を確かめます。
+
+新しい本の [code: style.toml] には、次の値が書いてあります。
+
+| 書いてある所 | 値の例 | 決めること |
+|---|---|---|
+| [code: \[page\]] の [code: size] | [code: "A6"]、[code: "四六判"] | 本の大きさ |
+| [code: \[page\]] の [code: writing-mode] | [code: "vertical"]、[code: "horizontal"] | 縦書きか横書きか |
+| [code: \[page\]] の [code: binding] | [code: "right"]、[code: "left"] | 右綴じか左綴じか |
+| [code: \[page.grid\]] の [code: font-size] | [code: "12.5Q"] | 本文の文字の大きさ |
+| [code: \[page.grid\]] の [code: characters] | [code: 38] | 一行の字数 |
+| [code: \[page.grid\]] の [code: lines] | [code: 16] | 一ページの行数 |
+| [code: \[page.grid\]] の [code: line-pitch] | [code: "20H"] | 行の中心から次の行の中心までの長さ |
+| [code: \[fonts.body\]] の [code: ja] | [code: "fonts/NotoSerifJP-Regular.otf"] | 本文のフォント |
+| [code: \[headings.1\]] の [code: number] | [code: "第{n:kanji}章"] | 章の番号の形 |
+
+文字の値は [code: "] で囲み、数だけの値は囲みません。
+Q と H は、日本の組版で使う長さの単位で、どちらも 0.25 mm です。
+
+@notoc
+## 結果
+
+本のすべてのページの体裁が変わります。
+一か所だけを変えるときは、原稿に命令を書きます。
+
+@notoc
+## うまくいかないとき
+
+= 文字がページからはみ出す
+  本を小さくしたときや、文字を大きくしたときは、一行の字数と一ページの行数を減らします。
+= 変えたらエラーになった
+  [code: ⌘Z] で前の値に戻して保存します。
+  何がいけないかは、「問題」の一覧でわかります。
+= フォントを変えたら、無いと出る
+  [code: style.toml] に書いた名前のファイルを、本の [code: fonts] フォルダか、共有ライブラリの [code: fonts] フォルダに入れます。
+
+関係する項目：
+
+- [ref-title block-style]
+- [ref-title block-style-def]
+- [ref-title inline-style]
+- [ref-title block-master]
+- [ref-title usage-fonts]
+- [ref-title usage-preview]

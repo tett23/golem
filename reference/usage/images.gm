@@ -1,0 +1,53 @@
+@import common/values.gm * as values
+
+@label usage-images
+# 図版を入れる
+
+確かめた Aleph の版：[= values.aleph_version]
+
+写真や図を、原稿の中に入れます。
+使えるのは、PNG、JPEG、SVG、PDF のファイルです。
+
+@notoc
+## 手順
+
++ 図版を入れる章の原稿を開きます。
++ Finder から図版のファイルを引き出し、原稿の入れたい所に落とします。
++ 差しこまれた「キャプション」の行を、図版の説明に書き換えます。
++ [code: alt=] の値を、図版が見えない人に伝える説明に書き換えます。
++ [code: ⌘S] を押して保存します。
+
+コピーした画像は、原稿で [code: ⌘V] を押して貼りつけても入ります。
+
+@notoc
+## 結果
+
+図版のファイルが、本の [code: images] フォルダに写ります。
+原稿には、次のような命令が入ります。
+
+```golem
+@figure images/station.jpg alt="station"
+  キャプション
+```
+
+元のファイルを消しても、本の図版は残ります。
+元のファイルを直したときは、本の図版は変わりません。
+直したファイルを、本の [code: images] フォルダに入れなおします。
+
+@notoc
+## うまくいかないとき
+
+= 図版が出ない
+  [code: @figure] の後に書いてある名前と、[code: images] フォルダのファイルの名前が同じかを確かめます。
+= 図版の大きさを変えたい
+  [ref-title block-figure] の項目を見て、幅を書き足します。
+= 貼りつけても何も入らない
+  本の中の原稿を開いているかを確かめます。
+  本に属さない [code: .gm] の原稿には、画像を貼りつけられません。
+
+関係する項目：
+
+- [ref-title block-figure]
+- [ref-title block-caption]
+- [ref-title block-label]
+- [ref-title inline-ref-number]

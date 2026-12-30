@@ -5,6 +5,7 @@ ADR 0039).
 -}
 module FigureSpec (pdfFigureTests, svgFigureTests, fitFigureTests, figureWidthTests, turnedFigureTests, activeContentTests, zeroExtentFigureTests) where
 
+import Codec.Archive.Zip (eRelativePath, fromEntry, toArchive, zEntries)
 import Codec.Compression.Zlib qualified as Z
 import Control.Monad (forM_)
 import Data.Bits (shiftR)
@@ -73,6 +74,10 @@ trnsPng ctype extra row =
 -- | A palette PNG of red and blue whose red is transparent by tRNS.
 trnsPalettePng :: BS.ByteString
 trnsPalettePng = trnsPng 3 [("PLTE", BS.pack [255, 0, 0, 0, 0, 255]), ("tRNS", BS.pack [0])] [0, 1]
+
+-- | An RGBA PNG of two pixels whose second has the given alpha.
+rgbaPng :: Word8 -> BS.ByteString
+rgbaPng a = trnsPng 6 [] [255, 0, 0, 255, 0, 0, 255, a]
 
 -- | An RGBA PNG with a tRNS chunk, which the PNG specification forbids.
 rgbaTrnsPng :: BS.ByteString
@@ -314,7 +319,25 @@ pdfFigureTests =
       r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml], optFonts = fakeProvider}
       map diagCode (filter isError (brDiagnostics r)) @?= []
       copied <- mapM BS.readFile (filter (".png" `isSuffixOf`) (brWritten r))
-      copied @?= [rgbaTrnsPng]
+      copied @?= [rgbaTrnsPng],
+    testCase "golem-pdf ADR 0025 I4: HTML and EPUB copy an RGBA PNG byte for byte, opaque or not" $
+      forM_ [255, 128] $ \a -> withSystemTempDirectory "golem-figure" $ \tmp -> do
+        writeProject tmp (miniManifest <> "\n[targets.html]\n\n[targets.epub]\n") (figStyle horizontalStyle) "@figure images/t.png alt=\"t\"\n" [("images/t.png", rgbaPng a)]
+        r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml, TargetEpub], optFonts = fakeProvider}
+        map diagCode (filter isError (brDiagnostics r)) @?= []
+        html <- mapM BS.readFile (filter (".png" `isSuffixOf`) (brWritten r))
+        html @?= [rgbaPng a]
+        epubs <- mapM BS.readFile (filter (".epub" `isSuffixOf`) (brWritten r))
+        [BL.toStrict (fromEntry e) | epub <- epubs, e <- zEntries (toArchive (BL.fromStrict epub)), ".png" `isSuffixOf` eRelativePath e] @?= [rgbaPng a],
+    testCase "golem-pdf ADR 0025 A2: with transparency as an error, golem preflight gives G09109 for a PNG only when a pixel is not opaque" $ do
+      let codes image = withSystemTempDirectory "golem-figure" $ \tmp -> do
+            writeProject tmp miniManifest (figStyle pdfStyle) "@figure images/t.png alt=\"t\"\n" [("images/t.png", image)]
+            BS.writeFile (tmp </> "preflight.toml") "based-on = \"none\"\n\n[transparency]\nseverity = \"error\"\n"
+            p <- preflight (defaultPreflightOptions tmp) {poFonts = fakeProvider}
+            assertBool (show (prDiagnostics p)) (isJust (prView p))
+            pure [(diagCode d, diagSeverity d) | d <- prDiagnostics p, diagCode d == DiagnosticCode "G09109"]
+      codes (rgbaPng 255) >>= (@?= [])
+      codes (rgbaPng 128) >>= (@?= [(DiagnosticCode "G09109", Error)])
   ]
 
 -- | An SVG of 200 by 100 with a red square (golem-pdf ADR 0009).

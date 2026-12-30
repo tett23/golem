@@ -5,6 +5,57 @@
 file = "top.gm"
 
 [[chapters]]
+file = "usage/workspace.gm"
+
+[[chapters]]
+file = "usage/fonts.gm"
+
+[[chapters]]
+file = "usage/new-book.gm"
+
+[[chapters]]
+file = "usage/write.gm"
+
+[[chapters]]
+file = "usage/chapters.gm"
+
+[[chapters]]
+file = "usage/format.gm"
+
+[[chapters]]
+file = "usage/images.gm"
+
+[[chapters]]
+file = "usage/toc.gm"
+
+[[chapters]]
+file = "usage/plugins.gm"
+
+[[chapters]]
+file = "usage/preview.gm"
+
+[[chapters]]
+file = "usage/problems.gm"
+
+[[chapters]]
+file = "usage/style.gm"
+
+[[chapters]]
+file = "usage/search.gm"
+
+[[chapters]]
+file = "usage/preflight.gm"
+
+[[chapters]]
+file = "usage/export.gm"
+
+[[chapters]]
+file = "usage/trash.gm"
+
+[[chapters]]
+file = "usage/backup.gm"
+
+[[chapters]]
 file = "commands/text-styles.gm"
 
 [[chapters]]

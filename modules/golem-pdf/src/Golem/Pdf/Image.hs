@@ -20,6 +20,7 @@ where
 import Codec.Compression.Zlib qualified as Z
 import Codec.Compression.Zlib.Internal qualified as ZI
 import Control.DeepSeq (NFData)
+import Control.Monad (mfilter)
 import Data.Bits (shiftL, shiftR, (.&.), (.|.))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -57,7 +58,7 @@ data ImageData = ImageData
     imgDct :: !Bool,
     -- | Adobe CMYK JPEGs store inverted values
     imgInvertedCmyk :: !Bool,
-    -- | the soft mask of PNG: the alpha channel (colour types 4 and 6) or tRNS (golem-pdf ADR 0014)
+    -- | the soft mask of PNG: the alpha channel (colour types 4 and 6) or tRNS (golem-pdf ADR 0014), none when every pixel is opaque (golem-pdf ADR 0025)
     imgAlpha :: !(Maybe Alpha)
   }
   deriving stock (Eq, Show, Generic)
@@ -220,8 +221,10 @@ readPng b = do
                     colorBytes = (channels - 1) * sampleBytes
                     split i = (BS.take colorBytes (BS.drop i pixels), BS.take sampleBytes (BS.drop (i + colorBytes) pixels))
                     parts = [split i | i <- [0, px .. BS.length pixels - px]]
-                 in (BS.concat (map fst parts), Just (Alpha depth (BS.concat (map snd parts))))
-            | otherwise = (pixels, trnsAlpha w h depth channels rowBytes pixels <$> trns)
+                    -- in place, up to the first sample below the maximum (golem-pdf ADR 0025)
+                    opaqueFrom i = i >= BS.length pixels || (BS.all (== 255) (snd (split i)) && opaqueFrom (i + px))
+                 in (BS.concat (map fst parts), if opaqueFrom 0 then Nothing else Just (Alpha depth (BS.concat (map snd parts))))
+            | otherwise = (pixels, mfilter (not . BS.all (== 255) . alphaSamples) (trnsAlpha w h depth channels rowBytes pixels <$> trns))
       Right (ImageData w h depth cs icc color False False alpha)
 
 pngHeader :: [(ByteString, ByteString)] -> Either String ByteString

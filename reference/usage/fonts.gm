@@ -1,0 +1,66 @@
+@import common/values.gm * as values
+
+@label usage-fonts
+# フォントを用意する
+
+確かめた Aleph の版：[= values.aleph_version]
+
+本で使うフォントを、共有ライブラリに置きます。
+共有ライブラリは、フォントやプラグインなど、どの本でも使うファイルをまとめて置くフォルダです。
+一度置けば、Aleph が、本を作るときに必要なフォントを本へ写します。
+
+PDF を作るには、本に書いてあるフォントのファイルがすべて要ります。
+新しい本には、Noto Serif JP という明朝体が書いてあります。
+初めての本を作る前に、このフォントを置いておきます。
+
+@notoc
+## 手順
+
+共有ライブラリを作ります。
+
++ [code: ⌘,] を押して設定を開き、「共有ライブラリ」を選びます。
++ 「共有ライブラリのフォルダ」の「作る」を押し、置く場所を選びます。[code: Aleph Library] というフォルダができます。
+
+フォントを置きます。
+
++ [link "https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/SubsetOTF/JP/NotoSerifJP-Regular.otf": NotoSerifJP-Regular.otf] をダウンロードします。
++ [link "https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/LICENSE": ライセンスの文書] を開きます。文章がブラウザに出たら、[code: ⌘S] を押し、文字だけのファイルとして保存します。
++ 保存したファイルの名前を、Finder で [code: LICENSE-NotoSerifJP.txt] に変えます。
++ Finder で、二つのファイルを [code: Aleph Library] の中の [code: fonts] フォルダに入れます。
+
+ほかのフォントも、同じ [code: fonts] フォルダに直接入れます。
+フォントのファイルの名前は、変えないでおきます。
+Aleph は、本の [code: style.toml] に書いた名前と同じ名前のファイルを探すからです。
+
+@notoc
+## 結果
+
+本を作ったときと、本の原稿を初めて開いたときに、足りないフォントが本の [code: fonts] フォルダに写ります。
+写すと、「共有ライブラリからフォントをコピーしました」と、ファイルの名前が出ます。
+
+すでに開いている本へ写すときは、次のようにします。
+
++ 本の原稿を開きます。
++ ツールバーの右の「右サイドバー」のボタンを押します。
++ 右サイドバーの上の「このプロジェクトの共有ライブラリ」を選びます。
++ 「不足フォントをコピー」を押します。足りないフォントがあるときだけ出るボタンです。
+
+@notoc
+## うまくいかないとき
+
+= 「style.toml のフォントのうち、プロジェクトにも共有ライブラリにも無いものがあります」と出る
+  出ている名前のフォントを、共有ライブラリの [code: fonts] フォルダに置きます。
+  手もとにあるフォントを使うときは、[code: style.toml] のフォントの名前を書き換えます。
+= 「ライブラリ」で足したフォントが、本に写らない
+  今の Aleph には、「ライブラリ」で足したり取り込んだりしたフォントを、見つけられない不具合があります。
+  フォントのファイルを、共有ライブラリの [code: fonts] フォルダに直接入れます。
+= フォントを売り物の本に使ってよいかわからない
+  フォントの規約を読みます。
+  本を書き出すときにも、Aleph が規約の確認を求めることがあります。
+
+関係する項目：
+
+- [ref-title usage-new-book]
+- [ref-title usage-style]
+- [ref-title usage-export]
+- [ref-title inline-font-fallback]
