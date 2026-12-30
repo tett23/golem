@@ -19,7 +19,7 @@ module Golem.Markdown.Convert
   )
 where
 
-import Control.Monad (forM_, when)
+import Control.Monad (forM_, unless, when)
 import Control.Monad.State.Strict (State, evalState, execState, get, gets, modify, put, runState)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -247,7 +247,7 @@ writeGm inputName rawLanguage inputBytes unwritten blocks =
       where
         go = \case
           text : number : rest -> do
-            when (not (T.null text)) (emitText text)
+            unless (T.null text) (emitText text)
             mapM_ emitUnwritten (Map.lookup (read (T.unpack number)) unwritten)
             go rest
           [text] | not (T.null text) -> emitText text
@@ -542,7 +542,7 @@ parseLatexBlocks figureAlts bytes input = case TexGen.parse input of
       lost :: Text -> Bool
       lost lbl = not (lbl `Set.member` labels) && any defines sources
         where
-          defines t = any (not . ("ref" `T.isSuffixOf`)) (drop 1 (reverse (T.splitOn ("{" <> lbl <> "}") t)))
+          defines t = not (all ("ref" `T.isSuffixOf`) (drop 1 (reverse (T.splitOn ("{" <> lbl <> "}") t))))
 
       labels :: Set Text
       labels = Set.fromList [lbl | TexLabel _ lbl <- everyNode]
