@@ -197,9 +197,10 @@ data SheetPlace = SheetPlace
   deriving stock (Eq, Show)
 
 {- | The place of a sheet by the pages of the last layout of the whole book
-(root ADR 0830): with the documents before it from the last that starts at
-the top of a page, and with those after it that start on its last page, when
-all of them have at most 30 pages. Otherwise it starts at the top of its
+(root ADR 0830): with the documents before it from the last that a break puts
+at the top of a page, and with those after it up to the next one, since the
+page breaks between are chosen together, when all of them have at most 30
+pages. Otherwise it starts at the top of its
 page alone, and its place is not known.
 -}
 sheetPlace :: BookPages -> [FileId] -> Int -> SheetPlace
@@ -210,9 +211,8 @@ sheetPlace pages documents at = case recorded =<< lookup at (zip [0 ..] document
     | otherwise -> SheetPlace (Set.singleton at) (spFirst sheet) False
     where
       group = reverse (back (at - 1) (spStartsPage sheet)) <> [at] <> following (at + 1)
-      lastPage s = plIndex (spFirst s) + spPages s - 1
       following i = case recordAt i of
-        Just s | not (spStartsPage s), plIndex (spFirst s) == lastPage sheet -> i : following (i + 1)
+        Just s | not (spStartsPage s) -> i : following (i + 1)
         Nothing | i < length documents, not (null (following (i + 1))) -> i : following (i + 1)
         _ -> []
   where

@@ -48,24 +48,25 @@ sheetPdfTests =
             drawn <- pagesOf (outDir root </> "layout-map.json")
             let (first, count) = recorded sheet values
             assertEqual sheet (Just (J.Number (fromIntegral first))) (at ["firstPage", "physical"] r)
-            -- the table of contents may differ in its leaders
-            unless (sheet == "toc.gm") $
-              assertEqual sheet [p | p@(_, runs) <- take count (drop (first - 1) whole), any (ofSheet sheet) runs] drawn
-            assertBool sheet (not (null drawn) && all (\(_, runs) -> any (ofSheet sheet) runs) drawn),
+            assertBool sheet (not (null drawn))
+            -- the table of contents may differ in its leaders, and its text is of the other sheets
+            unless (sheet == "toc.gm") $ do
+              samePages sheet [p | p@(_, runs) <- take count (drop (first - 1) whole), any (ofSheet sheet) runs] drawn
+              assertBool sheet (all (\(_, runs) -> any (ofSheet sheet) runs) drawn),
       testCase "root ADR 0830 I1: the one sheet of a book is the whole book" $
         withBook [("a.gm", "# 本文\n\n" <> linesOf 25)] $ \root -> do
           whole <- buildWhole root
           inServer root $ \client -> do
             r <- ask client root "a.gm" (Just (valuesPath root)) >>= built
             (textAt ["pageNumbers"] r, textAt ["position"] r) @?= (Just "current", Just "current")
-            pagesOf (outDir root </> "layout-map.json") >>= (@?= whole),
+            pagesOf (outDir root </> "layout-map.json") >>= samePages "a.gm" whole,
       testCase "root ADR 0830 I1: the last sheet, which starts on an even page, has no blank page before it" $
         withBook [("a.gm", linesOf 5), ("b.gm", "@page-break verso\n\n" <> linesOf 15)] $ \root -> do
           whole <- buildWhole root
           inServer root $ \client -> do
             r <- ask client root "b.gm" (Just (valuesPath root)) >>= built
             at ["firstPage"] r @?= Just (J.object ["physical" J..= (2 :: Int), "shown" J..= ("2" :: Text)])
-            pagesOf (outDir root </> "layout-map.json") >>= (@?= drop 1 whole),
+            pagesOf (outDir root </> "layout-map.json") >>= samePages "b.gm" (drop 1 whole),
       testCase "root ADR 0830 I2: without the values of the whole book the page numbers are none, and the sheet is drawn" $
         withBook severalSheets $ \root -> inServer root $ \client -> do
           r <- ask client root "b.gm" Nothing >>= built
@@ -129,9 +130,9 @@ sheetPdfTests =
           inServer root $ \client -> do
             files <- tree root
             _ <- ask client root "c.gm" (Just (valuesPath root)) >>= built
-            after <- tree root
-            Map.filterWithKey (\p _ -> not (outDir root `isPrefixOf` p)) after @?= files
-            sort [drop (length (outDir root) + 1) p | p <- Map.keys after, outDir root `isPrefixOf` p] @?= ["layout-map.json", "sheet.pdf"],
+            later <- tree root
+            Map.filterWithKey (\p _ -> not (outDir root `isPrefixOf` p)) later @?= files
+            sort [drop (length (outDir root) + 1) p | p <- Map.keys later, outDir root `isPrefixOf` p] @?= ["layout-map.json", "sheet.pdf"],
       testCase "root ADR 0830 I4, I5: a request stops the one before it in the project, and it alone writes" $
         withBook severalSheets $ \root -> inServer root $ \client -> do
           approved <- approvedFonts root
@@ -151,7 +152,7 @@ sheetPdfTests =
           inServer root $ \client -> do
             r <- ask client root "b.gm" (Just (valuesPath root)) >>= built
             (textAt ["pageNumbers"] r, textAt ["position"] r) @?= (Just "current", Just "current")
-            pagesOf (outDir root </> "layout-map.json") >>= (@?= drop 28 whole)
+            pagesOf (outDir root </> "layout-map.json") >>= samePages "b.gm" (drop 28 whole)
             open client root "b.gm"
             change client root "b.gm" (linesOf 9)
             grown <- ask client root "b.gm" (Just (valuesPath root)) >>= built
@@ -244,6 +245,14 @@ pagesOf path = do
     [ (without ["firstRunByColumn"] page, [without ["id", "lineId", "page"] r | r <- items "runs", at ["page"] r == Just (J.toJSON n)])
     | (n, page) <- zip [1 :: Int ..] (items "pages")
     ]
+
+-- | The same pages: a failure shows what of the first page that differs is on one side only.
+samePages :: String -> [(J.Value, [J.Value])] -> [(J.Value, [J.Value])] -> Assertion
+samePages what expected got = do
+  forM_ (zip3 [1 :: Int ..] expected got) $ \(n, (page, runs), (page', runs')) -> do
+    assertEqual (what <> ", page " <> show n) page page'
+    assertEqual (what <> ", runs of page " <> show n) (filter (`notElem` runs') runs) (filter (`notElem` runs) runs')
+  assertEqual what expected got
 
 -- | Whether a run has a place in a sheet.
 ofSheet :: FilePath -> J.Value -> Bool

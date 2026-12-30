@@ -11,6 +11,7 @@ module Golem.Typeset.Flow.Build
     flowUnits,
     fitCharacterWarnings,
     buildFlowCached,
+    paraStartAndKeep,
   )
 where
 
