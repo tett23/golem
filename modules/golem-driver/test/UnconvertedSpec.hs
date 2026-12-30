@@ -69,7 +69,8 @@ unconvertedTests =
         names <- sort . filter (".body.tex" `isSuffixOf`) <$> listDirectory examples
         length names @?= 19
         forM_ names $ \name -> do
-          source <- BS.readFile (examples </> name)
+          -- a table with a caption takes its number from its chapter (root ADR 0835)
+          source <- (TE.encodeUtf8 "\\chapter{章}\n" <>) <$> BS.readFile (examples </> name)
           let (converted, _, _) = importManuscript Latex [] (T.pack name) (FileId 0) source
               gm = maybe "" TE.decodeUtf8 converted
           (_, pl) <- layoutOk horizontalStyle gm fakeFontFiles

@@ -17231,7 +17231,7 @@ LaTeX の変換の範囲は、公開された研究室の雛形で 3 件以上�
 | `\chapter`、`\section`、`\subsection`、`\subsubsection` | 見出し。`\chapter` があればそれを階層 1 とし、なければ `\section` を階層 1 とする。星印があれば `@nonumber` と `@notoc` を付ける |
 | `\label`、`\ref` | 見出し、図、表、番号の付く式、定理の前の `@label` と、`[ref-number …]` |
 | `\cite`、`\bibliography` | `[cite …]`、`@bibliography`。省ける引数のある `\cite` は印にする |
-| `figure`、`\includegraphics`、`\caption` | `@figure` とキャプション。画像一つ、キャプション、ラベルのほかがあれば、環境ごと印にする |
+| `figure`、`\includegraphics`、`\caption` | `@figure` とキャプション。画像一つ、キャプション、ラベルのほかがあれば、環境ごと印にする。省ける引数のある `\caption` は、キャプションの位置の印にする |
 | `table`、`tabular`、`\caption` | 表と `@caption`。`tabular` 一つ、キャプション、ラベルのほかがあれば、環境ごと印にする |
 | `itemize`、`enumerate`、`description`、`verbatim` | リストとコードブロック |
 | `center`、`flushright` | 段落だけなら `@style body` の `align`。ほかの内容があれば、寄せを落として警告する |
@@ -17241,7 +17241,7 @@ LaTeX の変換の範囲は、公開された研究室の雛形で 3 件以上�
 | `\tableofcontents`、`\newpage`、`\clearpage` | `@toc`、`@page-break`。続く改ページは一つにする |
 | `\input`、`\include` | 指すファイルの中身を、その位置に続ける |
 | `\newtheorem` で宣言した環境 | 宣言した名前の `@style` の段落。題があるか、段落スタイルに使えない名前なら、環境ごと印にする |
-| `equation`、`align` などの数式、`$…$`、`\[…\]`、`tikzpicture`、`tikzcd`、`axis` | 数式と図 |
+| `equation`、`align` などの数式、`$…$`、`\[…\]`、`tikzpicture`、`tikzcd`、`axis` | 数式と図。中身のない `$ $` は印にする |
 
 次の命令は、写さずに警告に書く。
 
