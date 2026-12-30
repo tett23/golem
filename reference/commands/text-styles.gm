@@ -60,9 +60,12 @@ based-on = "italic"
 部品の[bold: 名前]と[bold: 値段]を書き出す。
 
 例：太字を、[code: gothic] という役割のフォントで組みます。
-[code: gothic] は、[code: style.toml] の [code: \[fonts.gothic\]] で決めておきます。
+役割の意味は、「[ref-title terms]」に書いています。
 
 ```toml
+[fonts.gothic]
+ja = "fonts/Gothic.otf"
+
 [character-styles.bold]
 font = "gothic"
 ```
@@ -130,7 +133,7 @@ PDF では、欧文の語にも打ちません。
 | [code: open-triangle] | △ | 白三角 |
 
 PDF では、選んだ形の字が本文のフォントに無いと、エラーになります。
-PDF では、圏点の中にルビを入れると、ルビの親文字には圏点を打ちません。
+PDF では、圏点の中にルビを入れると、親文字でなく、読みの字に圏点を打ちます。
 
 例：形を選ばない圏点と、形を選んだ圏点です。
 
@@ -201,7 +204,8 @@ accent = { cmyk = [0, 80, 100, 0] }
 
 フォントは、[code: style.toml] の [code: \[fonts.code\]] で決めます。
 PDF では、欧文の語をハイフンで分けません。
-行を改めるのは、空白と [code: /] の後だけです。
+行を改めるのは、おもに空白と [code: /] の後です。
+語の中の [code: _]、[code: -]、[code: .] の後や、和文の字の前後で改めることもあります。
 
 本文の中の [code: \[]、[code: \]]、[code: \|] は、前に [code: \\] を付けて書きます。
 何行もあるコードには、コードブロックか [code: @listing] を使います。
@@ -215,6 +219,13 @@ PDF では、欧文の語をハイフンで分けません。
 組んだ結果：
 
 [code: style.toml] を開き、[code: a\[0\]] の値を確かめる。
+
+コード用のフォントは、次のように決めます。
+
+```toml
+[fonts.code]
+latin = "fonts/SourceCodePro-Regular.otf"
+```
 
 関係する項目：
 

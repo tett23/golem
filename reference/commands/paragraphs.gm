@@ -28,7 +28,7 @@
 | [code: space-after=] | 0 以上の行数 | スタイルの値 | 段落の後の空きです |
 | [code: align=] | [code: left]、[code: center]、[code: right] など。下の表から選ぶ | スタイルの値 | 行のそろえ方です |
 | [code: indent=] | [code: 2zw] のような寸法 | スタイルの値 | すべての行の初めの字下げです |
-| [code: first-line-indent=] | [code: 1zw] や [code: -1zw] のような寸法 | スタイルの値 | 最初の行に加える字下げです。負の値なら、二行めからが下がります |
+| [code: first-line-indent=] | [code: 1zw] や [code: -1zw] のような寸法 | スタイルの値 | 最初の行だけに、[code: indent] に加える字下げです |
 | [code: end-indent=] | 0 以上の寸法 | スタイルの値 | すべての行の終わりの字下げです |
 | [code: aki-set=] | アキ量のセットの名前 | スタイルの値 | 字のあいだの空きの決まりです |
 | [code: kinsoku-set=] | 禁則の集合の名前か [code: none] | スタイルの値 | 行の初めと終わりに置かない字の決まりです |
@@ -99,6 +99,11 @@
 [code: space-between]、[code: space-before]、[code: space-after] に寸法を書けるのは、行の格子にそろえない本だけです。
 行の格子にそろえない本とは、[code: style.toml] の [code: \[page.grid\]] に [code: alignment = "free"] を書いた本です。
 
+二行めからを一字下げるときは、[code: indent=1zw first-line-indent=-1zw] と書きます。
+二つの和が負になると、最初の行が版面の外に出るので、エラーになります。
+
+フォントの役割、アキ量のセット、禁則の集合、スウォッチの意味は、「[ref-title terms]」に書いています。
+
 背景、枠、ページの分け方の決まりは、リストの項目や表のセルの中の段落には当たりません。
 図版やコードブロックだけを本体にすると、エラーになります。
 
@@ -148,9 +153,13 @@
 作業の前に、電源を切ってください。
 ```
 
-[code: style.toml] に、色とスタイルを書きます。
+[code: style.toml] に、フォント、色、スタイルを書きます。
+[code: gothic] は、[code: \[fonts.gothic\]] で作るフォントの役割の名前です。
 
 ```toml
+[fonts.gothic]
+ja = "fonts/Gothic.otf"
+
 [color.swatches]
 pale = { cmyk = [0, 0, 0, 10] }
 
@@ -193,7 +202,7 @@ padding = "0.5zw"
 | [code: name] | 英小文字で始まり、英小文字、数字、[code: -] だけの名前 | 省けません | スタイルの名前です |
 | [code: based-on=] | 同じ種類のスタイルの名前 | 段落は [code: body]。文字は親なし | 文字、段落：値を引き継ぐ親のスタイルです |
 | [code: font=] | フォントの役割の名前 | 親の値。無ければ外側のフォント | 文字、段落：字のフォントです |
-| [code: size=] | [code: 11Q] や [code: 0.9zw] のような寸法 | 親の値。無ければ外側の大きさ | 文字、段落：字の大きさです。[code: 1zw] は、文字では外側の字、段落では版面の字の大きさです |
+| [code: size=] | [code: 11Q] や [code: 0.9zw] のような寸法 | 親の値。無ければ外側の大きさ | 文字、段落：字の大きさです。[code: 1zw] は、文字では外側の字、段落では版面の字の大きさです。段落では、版面の字より大きくできません |
 | [code: color=] | スウォッチの名前 | 親の値。無ければ外側の色 | 文字：字の色です |
 | [code: synthetic-bold=] | [code: true] か [code: false] | 親の値。無ければ太らせない | 文字：字の線を太らせます |
 | [code: synthetic-italic=] | [code: true] か [code: false] | 親の値。無ければ傾けない | 文字：字を傾けます |
@@ -223,7 +232,7 @@ padding = "0.5zw"
 | [code: space-after=] | 0 以上の行数 | 親の値。[code: body] は 0 | 段落：段落の後の空きです |
 | [code: align=] | [code: left-justified]、[code: left]、[code: center]、[code: right]、[code: center-justified]、[code: right-justified]、[code: fully-justified]、[code: towards-spine]、[code: away-from-spine]、[code: distributed] | 親の値。[code: body] は [code: left-justified] | 段落：行のそろえ方です |
 | [code: indent=] | [code: 2zw] のような寸法 | 親の値。[code: body] は 0 | 段落：すべての行の初めの字下げです |
-| [code: first-line-indent=] | [code: 1zw] や [code: -1zw] のような寸法 | 親の値。[code: body] は 0 | 段落：最初の行に加える字下げです |
+| [code: first-line-indent=] | [code: 1zw] や [code: -1zw] のような寸法 | 親の値。[code: body] は 0 | 段落：最初の行だけに、[code: indent] に加える字下げです |
 | [code: end-indent=] | 0 以上の寸法 | 親の値。[code: body] は 0 | 段落：すべての行の終わりの字下げです |
 | [code: aki-set=] | アキ量のセットの名前 | 親の値。無ければ本の設定 | 段落：字のあいだの空きの決まりです |
 | [code: kinsoku-set=] | 禁則の集合の名前か [code: none] | 親の値。無ければ本の設定 | 段落：行の初めと終わりに置かない字の決まりです |
@@ -257,17 +266,18 @@ padding = "0.5zw"
 | [code: stops=] | [code: "0:peach,1:indigo"] のように、位置とスウォッチの名前を [code: :] で結び、[code: ,] で区切ったもの | グラデーションでは省けません | グラデーション：色の変わり目です。位置は、0 で始め、1 で終えます |
 
 そのファイルの中だけで使うスタイルを定義します。
-ファイルの初めに書きます。
+ファイルの初めに、[code: @import] や [code: @set] より前に書きます。
 
 一つのスタイルは、一行で書きます。
 同じ種類の同じ名前を二度書くと、エラーになります。
 [code: style.toml] にある名前を書くと、書いた引数だけを、そのファイルの中で上書きします。
-見出しや段落の後に書くと、エラーになります。
+見出し、段落、[code: @import]、[code: @set] の後に書くと、エラーになります。
 
 正規表現の中の [code: \\] は、[code: \\\\] と書きます。
 同じ段落スタイルに、正規表現の決まりを何行でも足せます。
 
 空きの種類の名前は、[code: @style] の項目に書いています。
+フォントの役割、アキ量のセット、禁則の集合、スウォッチの意味は、「[ref-title terms]」に書いています。
 
 例：手紙の段落スタイルと、差出人の文字スタイルを作ります。
 
@@ -306,11 +316,11 @@ padding = "0.5zw"
 | [code: paragraph-separator=] | [code: line] か [code: blank-line] | 省けません | 段落の区切り方です。[code: line] は一行を一つの段落に、[code: blank-line] は空行までを一つの段落にします |
 
 [code: manifest.toml] の [code: \[source\]] の設定を、そのファイルの中だけで上書きします。
-ファイルの初めに書きます。
+ファイルの初めに、[code: @import] や [code: @set] より前に書きます。
 
 書けるのは、段落の区切り方だけです。
 書名や著者のように、本の全体で一つの値は書けません。
-見出しや段落の後に書くと、エラーになります。
+見出し、段落、[code: @import]、[code: @set] の後に書くと、エラーになります。
 
 例：このファイルだけ、一行を一つの段落にします。
 

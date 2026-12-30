@@ -20,6 +20,9 @@
 PDF では、[code: style.toml] に数式用のフォントの設定が要ります。
 HTML と EPUB では、MathML という数式の形式で出ます。
 
+式の代わりに [code: \\tikz] を書くと、行の中に小さい図を置けます。
+図には、[code: \[math alt="説明": …\]] のように、内容を説明する [code: alt] を必ず書きます。
+
 例：文章の中に、式と化学式を置きます。
 
 ```golem
@@ -41,10 +44,16 @@ HTML と EPUB では、MathML という数式の形式で出ます。
 latin = "fonts/STIX2Math.otf"
 ```
 
+例：行の中に、小さい図を置きます。
+
+```golem
+地図の [math alt="黒い丸": \tikz \fill (0,0) circle (2pt);] は、駅の位置です。
+```
+
 関係する項目：
 
 - [ref-title block-math]
-- [ref-title inline-code]
+- [ref-title block-figure]
 
 @label block-math
 ## [code: @math] 独立した行の数式
@@ -57,6 +66,7 @@ latin = "fonts/STIX2Math.otf"
 言語は、何も書かないか、[code: tex]、[code: math]、[code: tikz] のどれかにします。
 ほかの言語を書くと、エラーになります。
 PDF では、[code: style.toml] に数式用のフォントの設定が要ります。
+数式の無い TikZ の図には要りません。
 
 数式には、「(1.1)」のように、章の番号を使った番号が付きます。
 番号のある章の中に置きます。
@@ -68,6 +78,13 @@ TikZ の図では、コードブロックの初めの行に、図の内容を説
 例：式に名前を付け、本文から番号で指します。
 
 @listing examples/math-number.gm lang=golem
+
+数式用のフォントは、次のように決めます。
+
+```toml
+[fonts.math]
+latin = "fonts/STIX2Math.otf"
+```
 
 例：TikZ で図を描きます。
 

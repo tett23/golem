@@ -163,10 +163,14 @@ HTML の目次のページと、EPUB を読むソフトが開く目次にも、�
 # 到着
 ```
 
-例：[code: style.toml] で、目次の章の題を太字のフォントで組みます。
+例：[code: style.toml] で、目次の章の題をゴシック体で組みます。
 [code: toc-1] は、一階層めの題の段落スタイルです。
+[code: gothic] は、[code: \[fonts.gothic\]] で作るフォントの役割の名前です。
 
 ```toml
+[fonts.gothic]
+ja = "fonts/Gothic.otf"
+
 [paragraph-styles.toc-1]
 font = "gothic"
 ```
@@ -184,7 +188,7 @@ font = "gothic"
 
 [code: manifest.toml] に書いた発行の日付と版と刷を、一項目を一段落にして並べます。
 
-日付の書き方は、[code: style.toml] の [code: \[printings\]] の [code: format] で変えられます。
+日付、版、刷の並べ方は、[code: style.toml] の [code: \[printings\]] の [code: format] で変えられます。
 日本語でない本では、[code: format] を必ず書きます。
 [code: manifest.toml] に発行の履歴が無いと、エラーになります。
 

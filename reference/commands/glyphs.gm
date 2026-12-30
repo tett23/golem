@@ -17,7 +17,7 @@
 
 一字に Unicode の異体字セレクタを付けて、異体字を選びます。
 
-PDF では、本文のフォントにその異体字が入っていることが要ります。
+PDF では、本文のフォントにその異体字が無いと、エラーになります。
 PDF の中で検索やコピーをすると、もとの字になります。
 
 HTML と EPUB にフォントを埋め込まない本では、読む人のフォントに異体字があるか確かめられません。
@@ -130,7 +130,8 @@ features = ["smcp"]
 両方を書くと、[code: instance] で選んだ値の上に [code: axes] を重ねます。
 
 使えるのは、可変フォントで組んだ文章だけです。
-フォントに無い軸や、範囲の外の値を書くと、PDF ではエラーになります。
+和文と欧文のどちらかのフォントが可変フォントでなければ、可変フォントで組む文字だけを本文に書きます。
+フォントに無い [code: instance] や軸と、範囲の外の値を書くと、PDF ではエラーになります。
 [code: instance] は、フォントを埋め込まない HTML と EPUB では使えず、エラーになります。
 
 例：本文の一語の太さを 650 にします。
@@ -165,6 +166,7 @@ latin = "fonts/Variable.ttf"
 | [code: 本文] | 文章 | 省けません | 代わりのフォントを決める文章です |
 
 フォントのファイルを出力に埋め込めないときに、代わりに使うフォントの役割を、出力の種類ごとに決めます。
+フォントの役割の意味は、「[ref-title terms]」に書いています。
 
 [code: pdf]、[code: html]、[code: epub] の、少なくとも一つを書きます。
 役割の名前には、必ず [code: :] を付けます。
@@ -172,23 +174,39 @@ latin = "fonts/Variable.ttf"
 使えるフォントが無ければ、エラーになります。
 フォントを埋め込まない HTML と EPUB では、何も変わりません。
 
-例：HTML と EPUB では、[code: web] という役割のフォントを使います。
+命令の外の文章にも、代わりのフォントが要ります。
+本の全体の代わりは、[code: style.toml] で本文のフォントの [code: fallback] に決めます。
+
+例：HTML と EPUB で、本文は [code: web]、題の一行は [code: web-title] という役割のフォントで組みます。
 
 ```golem
-[font-fallback html=:web epub=:web: この本の本文です。]
+[font-fallback html=:web-title epub=:web-title: 木の椅子]
+
+この本では、木の椅子の作り方を説明します。
 ```
 
-[code: style.toml] で、本文のフォントは PDF だけに、[code: web] のフォントは HTML と EPUB に埋め込めることを書きます。
+[code: style.toml] に、それぞれのフォントを埋め込める出力と、本文の代わりのフォントを書きます。
 
 ```toml
 [fonts.body]
 ja = "fonts/Print.otf"
 ja-license = "fonts/LICENSE-Print.txt"
-ja-embedding = { allow = ["pdf"] }
+
+[fonts.body.ja-embedding]
+allow = ["pdf"]
+
+[fonts.body.ja-embedding.fallback]
+html = ["web"]
+epub = ["web"]
 
 [fonts.web]
 ja = "fonts/Web.otf"
 ja-license = "fonts/LICENSE-Web.txt"
+ja-embedding = { allow = ["html", "epub"] }
+
+[fonts.web-title]
+ja = "fonts/WebTitle.otf"
+ja-license = "fonts/LICENSE-WebTitle.txt"
 ja-embedding = { allow = ["html", "epub"] }
 ```
 

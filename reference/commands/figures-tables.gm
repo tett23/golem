@@ -26,7 +26,7 @@
 | [code: caption-align=] | [code: start]、[code: center]、[code: end] | [code: style.toml] の設定。無ければ [code: center]。横に置くときは [code: start] | キャプションの行のそろえ方です |
 | [code: caption-gap=] | [code: 2mm] のような 0 以上の寸法 | [code: style.toml] の設定。無ければ 0 | 画像とキャプションのあいだの空きです |
 | [code: halftone=] | [code: style.toml] の [code: \[halftones\]] の名前 | 網点にしない | 印刷用の PDF で、写真を網点に変えます |
-| [code: align=] | [code: start]、[code: center]、[code: end] | [code: style.toml] の設定。無ければ [code: start] | 行の長さより狭い画像を、どこに寄せるかです |
+| [code: align=] | [code: start]、[code: center]、[code: end] | [code: style.toml] の設定。無ければ、紙の端に近い側 | 行の長さより狭い画像を、どこに寄せるかです |
 | [code: space-before=] | 0 以上の行数か寸法 | [code: style.toml] の設定。無ければ 0 | 図版の前の空きです |
 | [code: space-after=] | 0 以上の行数か寸法 | [code: style.toml] の設定。無ければ 0 | 図版の後の空きです |
 | （本体） | 段落 | キャプションを付けない | キャプションです |
@@ -45,14 +45,25 @@
 [code: extent] か [code: spread] を書くと、[code: width] は書けません。
 画像の幅が行の長さより大きいと、行の長さまで縮みます。
 
-[code: halftone] を使えるのは、グレースケールの PNG か JPEG と、CMYK の JPEG です。
+[code: align] を書かなければ、画像は段の二つの端のうち、紙の端に近いほうに寄ります。
+[code: wrap] を書いた図版と、キャプションを横に置く図版には、[code: align] は効きません。
+
+[code: extent] か [code: spread] を書いたページには、柱とノンブルが出ません。
+キャプションは、画像に重なります。
+[code: caption-position=side] とは一緒に書けません。
+
+[code: halftone] を使えるのは、透明な部分の無いグレースケールの PNG か JPEG と、CMYK の JPEG です。
+[code: rotate]、[code: split]、[code: spread]、[code: extent] とは一緒に使えません。
+
+Emet の関数は、[code: .emet] のファイルに書く小さなプログラムです。
+[code: @import] で原稿に取り込みます。
 
 例：画像を行の長さの半分で中央に置き、本文から番号で指します。
 
 ```golem
 # 工房
 
-[ref-number lathe]は、使いはじめる前の旋盤です。
+図[ref-number lathe]は、使いはじめる前の旋盤です。
 
 @label lathe
 @figure images/photo.png alt="窓際に置かれた木工用の旋盤" width=50% align=center
@@ -142,9 +153,9 @@ B6,128,182
 | [code: path] | ファイルの場所 | 省けません | 載せるファイルです。場所は、本のフォルダから書きます |
 | [code: lang=] | [code: haskell] のような言語の名前 | 色を分けない | コードの色分けに使う言語です |
 | [code: lines=] | [code: 3]、[code: 10...20]、[code: "1, 5...7"] のような行の番号 | すべての行 | 載せる行です |
-| [code: numbers=] | [code: true]、[code: false]、または最初の番号 | [code: style.toml] の設定 | 行の番号を付けるかです。数を書くと、その数から始めます |
+| [code: numbers=] | [code: true]、[code: false]、または最初の番号 | [code: style.toml] の設定。無ければ付けない | 行の番号を付けるかです。数を書くと、その数から始めます |
 | [code: file=] | 文字列 | 出さない | コードの上に出すファイルの名前です |
-| [code: highlight=] | [code: 3] や [code: "2, 5...7"] のような行の番号 | 目立たせない | 目立たせる行です。出力に出る行の番号で書きます |
+| [code: highlight=] | [code: 3] や [code: "2, 5...7"] のような行の番号 | 目立たせない | 目立たせる行です |
 | [code: diff=] | [code: true] か [code: false] | [code: false] | 行の初めの [code: +] と [code: -] を、足した行と消した行の印として読みます |
 | [code: callouts=] | [code: true] か [code: false] | [code: false] | 行の終わりの [code: <1>] のような印を、丸で囲んだ数字にします |
 
@@ -154,6 +165,10 @@ B6,128,182
 ファイルを直すと、本のコードも変わります。
 載せる行を番号で選んでいるときは、行がずれていないかを確かめます。
 
+[code: highlight] の行は、ファイルの中の行の番号で書きます。
+[code: numbers] に最初の番号を書いたときは、その番号から数えます。
+[code: diff=true] のコードでは、変わらない行を空白で始めます。
+
 例：ファイルの二行めから四行めを、番号とキャプションを付けて載せます。
 
 ```golem
@@ -161,6 +176,13 @@ B6,128,182
 
 @caption 名前を出すプログラム
 @listing src/Main.hs lang=haskell lines=2...4 numbers=true file="src/Main.hs"
+```
+
+コード用のフォントを、[code: style.toml] で決めます。
+
+```toml
+[fonts.code]
+latin = "fonts/SourceCodePro-Regular.otf"
 ```
 
 関係する項目：
@@ -193,7 +215,7 @@ B6,128,182
 ```golem
 # 道具
 
-道具は[ref-number tools]のとおりです。
+道具は表[ref-number tools]のとおりです。
 
 @label tools
 @caption 使う道具
@@ -225,7 +247,7 @@ B6,128,182
 二つ以上を書くときは、列の数だけ書きます。
 [code: auto] は、中身に合わせて幅を決めます。
 [code: 1zw] は、表の一字の大きさです。
-割合は、行の長さに対するものです。
+割合は、行の長さから列のあいだの空きを引いた幅に対するものです。
 
 例：一列めを六字の幅にし、二列めは中身に合わせます。
 
