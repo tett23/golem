@@ -99,12 +99,17 @@ definition c channel sp n label ps =
   let paras = [paragraph context xs | (context, xs) <- noteContexts c channel sp n ps]
    in "[^" <> label <> "]: " <> indentRest 4 (joinBlocks paras)
 
--- | The sidenotes of a document in order, as 'documentNotes' gives the notes.
+{- | The sidenotes of a document in the order of the text, each followed by
+those in its own body, then those in the bodies of the notes and of the
+endnotes.
+-}
 documentSidenotes :: Document -> [(SrcSpan, Int, [[Inline]])]
-documentSidenotes (Document _ bs) =
-  [(sp, n, [is' | Block _ _ _ (Paragraph _ is') <- body]) | is <- concatMap blockInlines bs, (_, sp, n, body) <- inlineSidenotes is]
+documentSidenotes d@(Document _ bs) =
+  concatMap within (concatMap blockInlines bs) <> concat [concatMap within ps | (_, _, ps) <- documentNotes d <> documentEndnotes d]
+  where
+    within is = concat [(sp, n, noteParagraphs body) : concatMap within (noteParagraphs body) | (_, sp, n, body) <- inlineSidenotes is]
 
--- | The inlines of a block, through lists, definition lists, tables, captions and frames.
+-- | The inlines of a block, through lists, definition lists, tables, captions, frames, quotes and theorems.
 blockInlines :: Block -> [[Inline]]
 blockInlines (Block _ _ _ body) = case body of
   Paragraph _ is -> [is]
@@ -116,6 +121,8 @@ blockInlines (Block _ _ _ body) = case body of
   CodeBlock code -> maybe [] pure (codeCaption code)
   FigureBlock f -> concatMap blockInlines (figCaption f)
   FrameBlock _ bs -> concatMap blockInlines bs
+  QuoteBlock bs -> concatMap blockInlines bs
+  TheoremBlock _ _ is -> [is]
   _ -> []
 
 joinBlocks :: [Text] -> Text

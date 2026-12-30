@@ -861,6 +861,47 @@ tests =
     testCase "a sidenote is a numbered mark and an aside after the paragraph" $
       bodyA cfg0 (bookOf [para 0 [txt "本文", Sidenote (at 1) 1 Nothing (noteBody (at 1) [txt "補足。"]), txt "。"]])
         @?= "<p>本文<sup class=\"sidenote-ref\">1</sup>。</p>\n<aside class=\"sidenote\"><span class=\"number\">1</span>補足。</aside>\n",
+    testGroup "golem-html ADR 0001: the body of a sidenote is written once, after the element its mark is in" $
+      let side i n t = Sidenote (at i) n Nothing (noteBody (at i) [txt t])
+          mark n = "<sup class=\"sidenote-ref\">" <> n <> "</sup>"
+          beside n t = "<aside class=\"sidenote\"><span class=\"number\">" <> n <> "</span>" <> t <> "</aside>\n"
+          noteMark = "<a epub:type=\"noteref\" class=\"noteref\" href=\"#note-1\" id=\"noteref-1\">1</a>"
+          out bodies = bodyA cfg0 (bookOf [Block (at i) Nothing Nothing b | (i, b) <- zip [0, 10 ..] bodies])
+       in [ testCase "a heading" $ do
+              let html = out [Heading 1 noHeadingAttrs [txt "題", side 1 1 "補足。"]]
+              assertBool (T.unpack html) (("題" <> mark "1" <> "</h1>\n" <> beside "1" "補足。") `T.isSuffixOf` html),
+            testCase "an item of one paragraph, an item in an item, and an item of two paragraphs" $
+              out [BulletList [ListItem Nothing [para 1 [txt "甲", side 2 1 "一。"]], ListItem Nothing [para 3 [txt "乙"], Block (at 4) Nothing Nothing (OrderedList [ListItem Nothing [para 5 [txt "丙", side 6 2 "二。"]]])], ListItem Nothing [para 7 [txt "丁", side 8 3 "三。"], para 9 [txt "戊"]]]]
+                @?= T.concat
+                  [ "<ul>\n<li>甲" <> mark "1" <> "\n" <> beside "1" "一。" <> "</li>\n",
+                    "<li>\n<p>乙</p>\n<ol>\n<li>丙" <> mark "2" <> "\n" <> beside "2" "二。" <> "</li>\n</ol>\n</li>\n",
+                    "<li>\n<p>丁" <> mark "3" <> "</p>\n" <> beside "3" "三。" <> "<p>戊</p>\n</li>\n</ul>\n"
+                  ],
+            testCase "the terms of a definition list: at the start of the first definition, for HTML has no aside in dl or dt" $ do
+              out [DefList [DefGroup [[txt "甲", side 1 1 "一。"], [txt "乙", side 2 2 "二。"]] [[para 3 [txt "説明", side 4 3 "三。"]], [para 5 [txt "別"]]]]]
+                @?= T.concat ["<dl>\n<dt>甲" <> mark "1" <> "</dt>\n<dt>乙" <> mark "2" <> "</dt>\n<dd>\n", beside "1" "一。", beside "2" "二。", "<p>説明" <> mark "3" <> "</p>\n", beside "3" "三。", "</dd>\n<dd>\n<p>別</p>\n</dd>\n</dl>\n"]
+              out [DefList [DefGroup [[txt "甲", side 1 1 "一。"]] []]] @?= "<dl>\n<dt>甲" <> mark "1" <> "</dt>\n<dd>\n" <> beside "1" "一。" <> "</dd>\n</dl>\n",
+            testCase "the caption of a figure: after the figure, as those of tables and code blocks" $
+              bodyA cfg0 (captionedFigure [para 3 [txt "一", side 4 1 "甲。"], (para 5 [txt "b", side 6 2 "c."]) {blockLang = Just "en"}] Nothing)
+                @?= T.concat
+                  [ "<figure>\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption><span class=\"para\">一" <> mark "1" <> "</span><span class=\"para\" lang=\"en\" xml:lang=\"en\">b" <> mark "2" <> "</span></figcaption>\n</figure>\n",
+                    beside "1" "甲。",
+                    "<aside class=\"sidenote\" lang=\"en\" xml:lang=\"en\"><span class=\"number\">2</span>c.</aside>\n"
+                  ],
+            testCase "a theorem" $
+              out [TheoremBlock (StyleRef "theorem" mempty) (TheoremHead Nothing False) [txt "命題", side 1 1 "補足。"]]
+                @?= "<p class=\"para-theorem\">命題" <> mark "1" <> "</p>\n" <> beside "1" "補足。",
+            testCase "the body of a note: after its paragraph in the list of the notes" $
+              out [Paragraph Nothing [txt "本文", Note (at 1) 1 Nothing (noteBody (at 1) [txt "注", side 2 1 "補足。"])]]
+                @?= T.concat ["<p>本文" <> noteMark <> "</p>\n", "<section class=\"notes\">\n<h2>注</h2>\n<aside epub:type=\"footnote\" id=\"note-1\"><p><a href=\"#noteref-1\">1</a> 注" <> mark "1" <> "</p>\n", beside "1" "補足。", "</aside>\n</section>\n"],
+            testCase "the body of a sidenote: after it" $
+              out [Paragraph Nothing [txt "本文", Sidenote (at 1) 1 Nothing (noteBody (at 1) [txt "外", side 2 2 "内。"])]]
+                @?= "<p>本文" <> mark "1" <> "</p>\n" <> beside "1" ("外" <> mark "2") <> beside "2" "内。",
+            testCase "the table of contents has the mark of a heading and not the body" $ do
+              let title = [txt "題", side 1 1 "補足。"]
+                  html = bodyA cfg0 ((bookOf [Block (at 0) Nothing Nothing (ChannelOutput (TocOutput 1)), Block (at 9) Nothing Nothing (Heading 1 noHeadingAttrs title)]) {bookToc = [TocEntry 1 Nothing title "h" fidA (at 9)]})
+              (T.count (mark "1") html, T.count "補足。" html) @?= (2, 1)
+          ],
     testCase "sidenotes are smaller than the text when no size is given (golem-driver ADR 0011)" $
       cssLines ".sidenote" cfg0 @?= [".sidenote { font-size: 0.85em; }"],
     testCase "I5: a note of two paragraphs is a p for each, the link back at the start of the first (docs/adr/0263)" $

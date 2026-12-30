@@ -988,7 +988,7 @@ blockHtml c (Block sp lbl blang body) = case body of
         headingStyle = Map.lookup l (Map.findWithDefault (hcHeadingStyles (cCfg c)) (spanFile sp) (hcLocalHeadingStyles (cCfg c)))
         cls = [("class", "ps-" <> hhsName h) | Just h <- [headingStyle]]
         heading = maybe c (\h -> withFontStyle Nothing (hhsFeatures h) c) headingStyle
-     in [el tag ([("id", htmlIdAt (cBook c) sp)] <> cls) (titledNodes (hcLanguage (cCfg c)) (cBook c) (spanFile sp) (Just l) True (info >>= hiNumberText) (foldMap inlineText is) (inlines heading is)), nl]
+     in [el tag ([("id", htmlIdAt (cBook c) sp)] <> cls) (titledNodes (hcLanguage (cCfg c)) (cBook c) (spanFile sp) (Just l) True (info >>= hiNumberText) (foldMap inlineText is) (inlines heading is)), nl] <> sidenotes c blang is
   BulletList items -> [el "ul" (idAttr lbl <> listClass (NE.length . hlBullets)) (nl : concatMap (item inList Nothing) items), nl]
   OrderedList items ->
     let start = case items of
@@ -1001,8 +1001,10 @@ blockHtml c (Block sp lbl blang body) = case body of
         (idAttr lbl)
         ( nl
             : concat
-              [ concat [[el "dt" [] (inlines c t), nl] | t <- ts] <> concat [[el "dd" [] (nl : concatMap (block c {cDropAllowed = False}) d), nl] | d <- ds]
-              | DefGroup ts ds <- gs
+              [ concat [[el "dt" [] (inlines c t), nl] | t <- ts] <> concat [[el "dd" [] (nl : before <> concatMap (block c {cDropAllowed = False}) d), nl] | (before, d) <- zip (termNotes : repeat []) (if null ds && not (null termNotes) then [[]] else ds)]
+              | DefGroup ts ds <- gs,
+                -- HTML has no aside in dl or dt: the sidenotes of the terms start the first dd after them
+                let termNotes = concatMap (sidenotes c blang) ts
               ]
         ),
       nl
@@ -1085,7 +1087,7 @@ blockHtml c (Block sp lbl blang body) = case body of
           Just FigCaptionCenter -> [("style", "text-align:center")]
           Just FigCaptionEnd -> [("style", "text-align:end")]
           _ -> []
-     in [el "figure" (idAttr lbl <> figureStyle) (nl : inner), nl]
+     in [el "figure" (idAttr lbl <> figureStyle) (nl : inner), nl] <> concat [sidenotes c (pl <|> blang) is | Block _ _ pl (Paragraph _ is) <- figCaption f]
   ChannelOutput (TocOutput d) -> toc c (Just d)
   ChannelOutput IndexOutput -> index c sp
   ChannelOutput (CustomOutput name _) -> channelList c sp name
@@ -1139,7 +1141,7 @@ blockHtml c (Block sp lbl blang body) = case body of
           DisplayMath {} : _ -> []
           _ -> [textOf "\x3000"]
         qedEl = [el "span" [("class", "theorem-qed")] [textOf "□"] | qed]
-     in [el "p" [("class", "para-" <> styleRefName st)] (maybe [] (\t -> headEl t : spaced) title <> paragraphNodes (inlines c) xs <> qedEl), nl]
+     in [el "p" [("class", "para-" <> styleRefName st)] (maybe [] (\t -> headEl t : spaced) title <> paragraphNodes (inlines c) xs <> qedEl), nl] <> sidenotes c blang xs
   where
     separatorStyle align before after = "text-align:" <> align <> ";margin-block-start:" <> tshow before <> "lh;margin-block-end:" <> tshow after <> "lh"
     -- a URL of http or https is a link; another URL is not (golem-doc ADR 0005)
@@ -1357,7 +1359,7 @@ item :: Ctx -> Maybe Integer -> ListItem -> [Node]
 item c value (ListItem _ bs) =
   [ el "li" (maybe [] (\n -> [("value", T.pack (show n))]) value) $ case bs of
       -- a paragraph of a language of its own keeps its element (docs/adr ADR 0187)
-      [Block _ _ Nothing (Paragraph Nothing is)] | not (keepsLines c Nothing) -> inlines (withParaFont c (paraStyleOf c Nothing)) is
+      [Block _ _ Nothing (Paragraph Nothing is)] | not (keepsLines c Nothing) -> inlines (withParaFont c (paraStyleOf c Nothing)) is <> inside (sidenotes c Nothing is)
       _ -> nl : concatMap (block c) bs,
     nl
   ]
@@ -2035,9 +2037,21 @@ its number in the notation of [notes] mark-format, without the text around it.
 noteText :: Ctx -> Int -> Text
 noteText c n = fromMaybe (tshow n) (writeNumber (hcNoteNotation (cCfg c)) (toInteger n))
 
--- | The sidenotes of a paragraph after it, in the language of the paragraph (docs/adr ADR 0187).
+{- | The sidenotes of a paragraph after it, in the language of the paragraph
+(docs/adr ADR 0187), each followed by those in its own body.
+-}
 sidenotes :: Ctx -> Maybe Text -> [Inline] -> [Node]
-sidenotes c lang is = concat [[el "aside" ([("class", "sidenote")] <> maybe [] langPairs (at <|> lang)) (el "span" [("class", "number")] [textOf (tshow n)] : concat [inlines context xs | (context, xs) <- noteContexts c SidenoteChannel sp n (noteParagraphs body)]), nl] | (at, sp, n, body) <- inlineSidenotes is]
+sidenotes c lang is =
+  concat
+    [ [el "aside" ([("class", "sidenote")] <> maybe [] langPairs (at <|> lang)) (el "span" [("class", "number")] [textOf (tshow n)] : concat [inlines context xs | (context, xs) <- bodies]), nl]
+        <> concat [sidenotes context (at <|> lang) xs | (context, xs) <- bodies]
+    | (at, sp, n, body) <- inlineSidenotes is,
+      let bodies = noteContexts c SidenoteChannel sp n (noteParagraphs body)
+    ]
+
+-- | The sidenotes at the end of an element whose text is on the line of its tag: from the next line, nothing without any.
+inside :: [Node] -> [Node]
+inside ns = if null ns then [] else nl : ns
 
 -- | The text of the links of an endnote, in the notation of [endnotes] mark-format (root ADR 0412).
 endnoteText :: Ctx -> Int -> Text
@@ -2070,7 +2084,7 @@ noteList c channel cls title kind idPrefix backPrefix mark ns =
             [ [ Element
                   "aside"
                   [plainAttr "epub:type" kind, plainAttr "id" (idPrefix <> key n)]
-                  [el "p" [("data-no-drop", "") | any (isJust . hpsDropCap) (Map.elems (cParaStyles c))] ((if i == (0 :: Int) then [Element "a" [("href", linkTo c f (backPrefix <> key n))] [textOf (mark c n)], textOf " "] else []) <> inlines context is) | (i, (context, is)) <- zip [0 ..] (noteContexts (c {cDocumentIndex = docIndex}) channel sp n ps)],
+                  (concat [el "p" [("data-no-drop", "") | any (isJust . hpsDropCap) (Map.elems (cParaStyles c))] ((if i == (0 :: Int) then [Element "a" [("href", linkTo c f (backPrefix <> key n))] [textOf (mark c n)], textOf " "] else []) <> inlines context is) : inside (sidenotes context Nothing is) | (i, (context, is)) <- zip [0 ..] (noteContexts (c {cDocumentIndex = docIndex}) channel sp n ps)]),
                 nl
               ]
             | (docIndex, f, key, sp, n, ps) <- ns
