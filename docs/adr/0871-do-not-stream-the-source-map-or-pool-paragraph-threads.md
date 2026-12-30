@@ -1,6 +1,6 @@
 # ADR 0871: 対応表の位置の数え方と書き出し、段落のスレッド、フォントの圧縮を変えない
 
-Status: proposed
+Status: rejected
 
 ## 文脈
 

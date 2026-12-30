@@ -1,6 +1,6 @@
 # ADR 0870: 行の配置の走査、文字の種類の表、行分割の命令の結合を採らない
 
-Status: proposed
+Status: rejected
 
 ## 文脈
 
