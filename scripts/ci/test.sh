@@ -9513,6 +9513,12 @@ run gate
 expect "root ADR 0814 I6: build-outputs and wasm-compare may be skipped on a docs-only change" 0
 : >"$WORK/in"
 
+if sh "$HERE/../bench/typesetting/test.sh"; then
+  ok
+else
+  ng "root ADR 0824 I1 and I2: comparison thresholds and measurement validation"
+fi
+
 : >"$WORK/out"; : >"$WORK/err"
 
 # ---------------------------------------------------------------- root ADR 0815

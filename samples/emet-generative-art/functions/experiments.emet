@@ -1,333 +1,387 @@
 import golem::layout::*
 import "./shape.emet"
+import "./noise.emet"
+
+-- knob and mark take the page number of the plate, so that no two plates
+-- share their numbers.
 
 -- A finished line width is measured after plate's 516 / 635 scale.
 fine :: Int -> List Segment -> DrawingItem
 fine n = line (:"ink-000000") (n * 635 / 516000)
 
-pub moireFences :: List DrawingItem
-moireFences = List.map fence (List.range 0 109)
+pub moireFences :: Int -> List DrawingItem
+moireFences seed = List.map (fence seed (knob seed 26 1 75 180) (knob seed 26 2 0 1 == 0)) (List.range 0 109)
 
-fence :: Int -> DrawingItem
-fence n = fine 6 [m (70 + 4 * n) 109, l (n % 2 == 0 ? 70 + 4 * n : 105 + 3 * n) 574]
+fence :: Int -> Int -> Bool -> Int -> DrawingItem
+fence seed start upright n = fine 6 [m (70 + 4 * n) (upright ? 109 : 574), l (n % 2 == 0 ? 70 + 4 * n : start + 3 * n) (upright ? 574 - mark seed 26 3 n 0 20 : 109 + mark seed 26 3 n 0 20)]
 
-pub caustic :: List DrawingItem
-caustic = List.map causticRay (List.range 0 90)
+pub caustic :: Int -> List DrawingItem
+caustic seed = List.map (causticRay (knob seed 27 1 390 500) (knob seed 27 2 330 480)) (List.range 0 90)
 
-causticRay :: Int -> DrawingItem
-causticRay n = turn (4 * n) 300 345 [fine 7 [m 300 122, l 300 568, m 300 122, l 470 460]]
+causticRay :: Int -> Int -> Int -> DrawingItem
+causticRay x y n = turn (4 * n) 300 345 [fine 7 [m 300 122, l 300 568, m 300 122, l x y]]
 
-pub switchbacks :: List DrawingItem
-switchbacks = List.map terrace (List.range 0 42)
+pub switchbacks :: Int -> List DrawingItem
+switchbacks seed = List.map (terrace (knob seed 28 1 90 200) (knob seed 28 2 250 390) (knob seed 28 3 10 50) (knob seed 28 4 10 70)) (List.range 0 42)
 
-terrace :: Int -> DrawingItem
-terrace n = fine 8 [m 62 (119 + 10 * n), l (112 + 3 * n) (119 + 10 * n),
-  l (112 + 3 * n) (94 + 10 * n), l (300 + 3 * n) (94 + 10 * n),
-  l (300 + 3 * n) (160 + 10 * n), l 538 (160 + 10 * n)]
+terrace :: Int -> Int -> Int -> Int -> Int -> DrawingItem
+terrace near far rise fall n = fine 8 [m 62 (119 + 10 * n), l (near + 3 * n) (119 + 10 * n),
+  l (near + 3 * n) (119 - rise + 10 * n), l (far + 3 * n) (119 - rise + 10 * n),
+  l (far + 3 * n) (119 + fall + 10 * n), l 538 (119 + fall + 10 * n)]
 
-pub parabolaNet :: List DrawingItem
-parabolaNet = List.map tangent (List.range 0 89)
+pub parabolaNet :: Int -> List DrawingItem
+parabolaNet seed = List.map (tangent (knob seed 29 1 500 600) (knob seed 29 2 16 60)) (List.range 0 89)
 
-tangent :: Int -> DrawingItem
-tangent n = fine 9 [m 64 (551 - 5 * n), l 536 (112 + 5 * n - div (n * n) 16)]
+tangent :: Int -> Int -> Int -> DrawingItem
+tangent start flat n = fine 9 [m 64 (start - 5 * n), l 536 (112 + 5 * n - div (n * n) flat)]
 
-pub splitShell :: List DrawingItem
-splitShell = List.map shellArc (List.range 0 73)
+pub splitShell :: Int -> List DrawingItem
+splitShell seed = List.map (shellPair (knob seed 30 1 235 290) (knob seed 30 2 370 470) (knob seed 30 3 400 540) (knob seed 30 4 500 600)) (List.range 0 73)
 
-shellArc :: Int -> DrawingItem
-shellArc n = fine 10 [m (78 + 3 * n) 116, c (88 + 5 * n) 496 (88 + 4 * n) 565 (289 + div n 4) 433,
-  m (522 - 3 * n) 116, c (512 - 5 * n) 496 (512 - 4 * n) 565 (309 - div n 4) 433]
+shellPair :: Int -> Int -> Int -> Int -> Int -> DrawingItem
+shellPair tipX tipY low lower n = fine 10 (shellArc 0 1 tipX tipY low lower n ++ shellArc 600 (0 - 1) tipX tipY low lower n)
 
-pub riverBranches :: List DrawingItem
-riverBranches = List.map tributary (List.range 0 14)
+shellArc :: Int -> Int -> Int -> Int -> Int -> Int -> Int -> List Segment
+shellArc origin way tipX tipY low lower n = [m (origin + way * (78 + 3 * n)) 116,
+  c (origin + way * (88 + 5 * n)) low (origin + way * (88 + 4 * n)) lower (origin + way * (tipX + div n 8)) tipY]
 
-tributary :: Int -> DrawingItem
-tributary n = line (n % 2 == 0 ? (:"ink-397062") : (:"ink-28869a")) (2 + n / 4) [m (95 + 30 * n) 100, c (62 + 29 * n) 254 (275 - 3 * n) 220 (271 + 4 * n) 393,
-   c (278 + n) 478 (344 - 2 * n) 504 (288 + 3 * n) 593]
+pub riverBranches :: Int -> List DrawingItem
+riverBranches seed = List.map (tributary seed (knob seed 36 1 (0 - 70) 90) (knob seed 36 2 (0 - 90) 110)) (List.range 0 14)
 
-pub rainShadows :: List DrawingItem
-rainShadows = List.map shadowDrop (List.range 0 67)
+tributary :: Int -> Int -> Int -> Int -> DrawingItem
+tributary seed drift mouth n = line (n % 2 == 0 ? (:"ink-397062") : (:"ink-28869a")) (2 + n / 4) [m (95 + 30 * n + mark seed 36 3 n (0 - 11) 11) (92 + mark seed 36 4 n 0 48),
+   c (62 + 29 * n) 254 (275 + drift - 3 * n) 220 (271 + drift + 4 * n) 393,
+   c (278 + drift + n) 478 (344 + mouth - 2 * n) 504 (288 + mouth + 3 * n) 593]
 
-shadowDrop :: Int -> DrawingItem
-shadowDrop n = move (86 + n % 10 * 47) (105 + div n 10 * 71) [filled (:"ink-397062") [m 1 0, l 11 24, l 1 37, l (0 - 9) 24, ClosePath],
-   line (:"ink-146075") 1.5 [m 2 36, l (19 + n % 10) 45, l (27 + n % 8) 54]]
+pub rainShadows :: Int -> List DrawingItem
+rainShadows seed = List.map (shadowDrop seed) (List.range 0 67)
 
-pub iceFractures :: List DrawingItem
-iceFractures = List.map fracture (List.range 0 49)
+shadowDrop :: Int -> Int -> DrawingItem
+shadowDrop seed n = move (86 + n % 10 * 47 + mark seed 37 1 n (0 - 10) 10) (105 + div n 10 * 71 + mark seed 37 2 n (0 - 15) 15) [
+   filled (:"ink-397062") [m 1 0, l 11 24, l 1 37, l (0 - 9) 24, ClosePath],
+   line (:"ink-146075") 1.5 [m 2 36, l (14 + mark seed 37 3 n 0 14) 45, l (24 + mark seed 37 4 n 0 14) 56]]
 
-fracture :: Int -> DrawingItem
-fracture n = move (64 + n % 7 * 66) (83 + div n 7 * 74) [line (:"ink-397062") 1.5 [m 0 6, l 25 28, l (47 + n % 9) 0, m 25 28, l 32 59, l 65 68,
-    m 32 59, l 1 66]]
+pub iceFractures :: Int -> List DrawingItem
+iceFractures seed = List.map (fracture seed) (List.range 0 49)
 
-pub deltaBanks :: List DrawingItem
-deltaBanks = List.map bank (List.range 0 39)
+fracture :: Int -> Int -> DrawingItem
+fracture seed n = move (64 + n % 7 * 66) (83 + div n 7 * 74) [
+  fissure (25 + mark seed 38 1 n (0 - 10) 10) (28 + mark seed 38 2 n (0 - 9) 9)
+    (32 + mark seed 38 3 n (0 - 11) 11) (55 + mark seed 38 4 n (0 - 8) 10) (47 + mark seed 38 5 n (0 - 9) 14)]
 
-bank :: Int -> DrawingItem
-bank n = filled (n % 2 == 0 ? (:"ink-397062") : (:"ink-76bbcc")) [m 54 (151 + 9 * n), l (142 + 6 * n) (130 + 9 * n),
-   l (554 - 11 * n) (539 - 8 * n), l (540 - 11 * n) (541 - 8 * n), ClosePath]
+fissure :: Int -> Int -> Int -> Int -> Int -> DrawingItem
+fissure x y x1 y1 top = line (:"ink-397062") 1.5 [m 0 6, l x y, l top 0, m x y, l x1 y1, l 65 68, m x1 y1, l 1 66]
 
-pub tidalWindows :: List DrawingItem
-tidalWindows = List.map windowWave (List.range 0 79)
+pub deltaBanks :: Int -> List DrawingItem
+deltaBanks seed = List.map (bank (knob seed 39 1 110 230) (knob seed 39 2 95 190) (knob seed 39 3 470 560) (knob seed 39 4 480 620)) (List.range 0 39)
 
-windowWave :: Int -> DrawingItem
-windowWave n = move (78 + n % 4 * 115) (106 + div (n % 16) 4 * 126) [line (:"ink-397062") 1.5 [m 0 (19 + div n 16 * 12), q (0, 19 + div n 16 * 12)
-    (35, 7 + n % 7 * 6) (89, 19 + div n 16 * 12)]]
+bank :: Int -> Int -> Int -> Int -> Int -> DrawingItem
+bank shoulderX shoulderY tipX tipY n = filled (n % 2 == 0 ? (:"ink-397062") : (:"ink-76bbcc")) [m 54 (151 + 9 * n), l (shoulderX + 6 * n) (shoulderY + 9 * n),
+   l (tipX - 11 * n) (tipY - 8 * n), l (tipX - 14 - 11 * n) (tipY + 2 - 8 * n), ClosePath]
 
-pub transitChord :: List DrawingItem
-transitChord = List.map orbitChord (List.range 0 99)
+pub tidalWindows :: Int -> List DrawingItem
+tidalWindows seed = List.map (windowWave seed) (List.range 0 79)
 
-orbitChord :: Int -> DrawingItem
-orbitChord n = turn (div (n * 360) 100) 300 345 [line (n % 5 == 0 ? (:"ink-e6be83") : (:"ink-76bbcc")) 0.8 [m 300 112, l (440 + n % 17 * 2) (505 - n % 19 * 5)]]
+windowWave :: Int -> Int -> DrawingItem
+windowWave seed n = move (78 + n % 4 * 115) (106 + div (n % 16) 4 * 126) [wave (19 + div n 16 * 12) (mark seed 40 1 n 14 75) (mark seed 40 2 n 0 58)]
 
-pub eclipseSteps :: List DrawingItem
-eclipseSteps = List.map eclipseStep (List.range 0 11)
+wave :: Int -> Int -> Int -> DrawingItem
+wave shore x y = line (:"ink-397062") 1.5 [m 0 shore, q (0, shore) (x, y) (89, shore)]
 
-eclipseStep :: Int -> DrawingItem
-eclipseStep n = move (122 + n % 3 * 164) (126 + div n 3 * 145) [disc (:"ink-e6be83") 0 0 52, disc (:"ink-212e45") (6 + 4 * n) (0 - 3 * n) 52]
+pub transitChord :: Int -> List DrawingItem
+transitChord seed = List.map (orbitChord seed (knob seed 46 1 385 480) (knob seed 46 2 400 530)) (List.range 0 99)
 
-pub lunarDial :: List DrawingItem
-lunarDial = ring (:"ink-e6be83") 1.3 300 345 244 : List.map dialTick (List.range 0 59)
+orbitChord :: Int -> Int -> Int -> Int -> DrawingItem
+orbitChord seed x y n = turn (div (n * 360) 100) 300 345 [line (mark seed 46 3 n 0 4 == 0 ? (:"ink-e6be83") : (:"ink-76bbcc")) 0.8 [m 300 112, l (x + mark seed 46 4 n 0 32) (y - mark seed 46 5 n 0 90)]]
 
-dialTick :: Int -> DrawingItem
-dialTick n = turn (6 * n) 300 345 [box (n % 5 == 0 ? (:"ink-e6be83") : (:"ink-76bbcc")) 298 120 4 (n % 5 == 0 ? 64 : 32),
-   disc (:"ink-9d799d") 300 (221 + n % 7 * 12) ((2 + n % 5) / 1)]
+-- The moving disc never comes from above, where it would cover a finished stage.
+pub eclipseSteps :: Int -> List DrawingItem
+eclipseSteps seed = List.map (eclipseStep (knob seed 47 1 0 240) (knob seed 47 2 2 9)) (List.range 0 11)
 
-pub driftLattice :: List DrawingItem
-driftLattice = List.map bentCell (List.range 0 74)
+eclipseStep :: Int -> Int -> Int -> DrawingItem
+eclipseStep angle first n = move (122 + n % 3 * 164) (126 + div n 3 * 145) [disc (:"ink-e6be83") 0 0 52, turn angle 0 0 [disc (:"ink-212e45") (first + 4 * n) (0 - 3 * n) 52]]
 
-bentCell :: Int -> DrawingItem
-bentCell n = move (65 + n % 9 * (49 + div n 9)) (89 + div n 9 * 62) [disc (:"ink-9d799d") 0 0 ((5 + n % 7) / 1), line (:"ink-e6be83") 2 [m 0 0, l (n % 8 * 3) 40]]
+pub lunarDial :: Int -> List DrawingItem
+lunarDial seed = ring (:"ink-e6be83") 1.3 300 345 244 : List.map (dialTick seed) (List.range 0 59)
 
-pub brokenOrbit :: List DrawingItem
-brokenOrbit = List.map orbitArc (List.range 0 49)
+dialTick :: Int -> Int -> DrawingItem
+dialTick seed n = turn (6 * n) 300 345 [box (n % 5 == 0 ? (:"ink-e6be83") : (:"ink-76bbcc")) 298 120 4 (n % 5 == 0 ? 64 : 32),
+   disc (:"ink-9d799d") 300 (mark seed 48 1 n 205 305) (mark seed 48 2 n 2 6 / 1)]
 
-orbitArc :: Int -> DrawingItem
-orbitArc n = turn (n % 5 * 72 + div n 5 * 3) 300 345 [line (:"ink-9d799d") (1 + n % 5 / 2) [m 300 (133 + div n 5 * 13),
+pub driftLattice :: Int -> List DrawingItem
+driftLattice seed = List.map (bentCell seed) (List.range 0 74)
+
+bentCell :: Int -> Int -> DrawingItem
+bentCell seed n = move (65 + n % 9 * (49 + div n 9)) (89 + div n 9 * 62) [disc (:"ink-9d799d") 0 0 (mark seed 49 1 n 4 11 / 1),
+   line (:"ink-e6be83") 2 [m 0 0, l (mark seed 49 2 (div n 9) (0 - 24) 24 + mark seed 49 3 n (0 - 5) 5) 40]]
+
+pub brokenOrbit :: Int -> List DrawingItem
+brokenOrbit seed = List.map (orbitArc seed (knob seed 50 1 0 71) (sense seed 50 2 * knob seed 50 3 2 7)) (List.range 0 49)
+
+orbitArc :: Int -> Int -> Int -> Int -> DrawingItem
+orbitArc seed start twist n = turn (start + n % 5 * 72 + div n 5 * twist) 300 345 [line (:"ink-9d799d") (1 + mark seed 50 4 (n % 5) 0 5 / 2) [m 300 (133 + div n 5 * 13),
    q (300, 133 + div n 5 * 13) (416 - div n 5 * 9, 137 + div n 5 * 14)
      (476 - div n 5 * 13, 251 + div n 5 * 5)]]
 
-pub paperStair :: List DrawingItem
-paperStair = List.map paperStep (List.range 0 15)
+pub paperStair :: Int -> List DrawingItem
+paperStair seed = List.map (paperStep seed (knob seed 60 1 19 25) (knob seed 60 2 20 28) (knob seed 60 3 90 134)) (List.range 0 15)
 
-paperStep :: Int -> DrawingItem
-paperStep n = move (47 + n * 25) (548 - n * 28) [box (:"ink-8b624b") 0 39 136 22, box (:"ink-d8a786") 0 0 136 39,
-   filled (:"ink-cf6240") [m 136 0, l 157 15, l 157 63, l 136 61, ClosePath]]
+paperStep :: Int -> Int -> Int -> Int -> Int -> DrawingItem
+paperStep seed run rise width n = move (47 + n * run) (548 - n * rise) [paperBlock (width + mark seed 60 4 n 0 20)]
 
-pub creaseMap :: List DrawingItem
-creaseMap = List.map ridgeFan (List.range 0 23)
+paperBlock :: Int -> DrawingItem
+paperBlock width = move 0 0 [box (:"ink-8b624b") 0 39 width 22, box (:"ink-d8a786") 0 0 width 39,
+   filled (:"ink-cf6240") [m width 0, l (width + 21) 15, l (width + 21) 63, l width 61, ClosePath]]
 
-ridgeFan :: Int -> DrawingItem
-ridgeFan n = move (n % 2 * 244) (div n 2 * 42) [filled (n % 3 == 0 ? (:"ink-cf6240") : (:"ink-d8a786")) [m 68 108, l (149 + n % 7 * 12) 141, l 268 94, l 190 137, ClosePath]]
+pub creaseMap :: Int -> List DrawingItem
+creaseMap seed = List.map (ridgeFan seed) (List.range 0 23)
 
-pub fanHinges :: List DrawingItem
-fanHinges = List.map leafFan (List.range 0 47)
+ridgeFan :: Int -> Int -> DrawingItem
+ridgeFan seed n = move (n % 2 * 244) (div n 2 * 42) [filled (mark seed 57 1 n 0 2 == 0 ? (:"ink-cf6240") : (:"ink-d8a786")) [m 68 108,
+   l (mark seed 57 2 n 120 225) (mark seed 57 3 n 128 146), l 268 94, l (mark seed 57 4 n 165 215) (mark seed 57 3 n 124 142), ClosePath]]
 
-leafFan :: Int -> DrawingItem
-leafFan n = move (112 + n % 4 * 126) (126 + div n 16 * 180) [turn (10 + div (n % 16) 4 * 56) 0 0 [filled (n % 2 == 0 ? (:"ink-cf6240") : (:"ink-d8a786")) [m 0 0, l 54 7, l 67 31, l 26 22, ClosePath]]]
+pub fanHinges :: Int -> List DrawingItem
+fanHinges seed = List.map (leafFan seed) (List.range 0 47)
 
-pub linkedRibbons :: List DrawingItem
-linkedRibbons = List.map ribbonLink (List.range 0 20)
+leafFan :: Int -> Int -> DrawingItem
+leafFan seed n = move (112 + n % 4 * 126) (126 + div n 16 * 180) [turn (mark seed 59 1 (n % 4 + 4 * div n 16) 0 359 + div (n % 16) 4 * mark seed 59 2 (n % 4 + 4 * div n 16) 32 62) 0 0 [
+   filled (n % 2 == 0 ? (:"ink-cf6240") : (:"ink-d8a786")) [m 0 0, l 54 7, l 67 31, l 26 22, ClosePath]]]
 
-ribbonLink :: Int -> DrawingItem
-ribbonLink n = move (115 + n % 4 * 114) (92 + div n 4 * 91) [line (n % 2 == 0 ? (:"ink-76bbcc") : (:"ink-cf6240")) 10 [m 0 0, l 35 0, l 35 60, l 75 60, m 15 17, l 58 17, l 58 78, l 87 78]]
+-- Each cell keeps, mirrors, or overturns the same pair of ribbons.
+pub linkedRibbons :: Int -> List DrawingItem
+linkedRibbons seed = List.map (ribbonLink seed) (List.range 0 20)
 
-pub biasLadder :: List DrawingItem
-biasLadder = List.map ladderStep (List.range 0 28)
+ribbonLink :: Int -> Int -> DrawingItem
+ribbonLink seed n = move (115 + n % 4 * 114) (92 + div n 4 * 91) [ribbonPair (mark seed 66 1 n 0 1) (mark seed 66 2 n 0 1) (mark seed 66 3 n 0 1 == 0 ? (:"ink-76bbcc") : (:"ink-cf6240"))]
 
-ladderStep :: Int -> DrawingItem
-ladderStep n = line (n % 2 == 0 ? (:"ink-76bbcc") : (:"ink-cf6240")) 3 [m (135 + div n 5 * 11) (106 + n * 16), l (467 - div n 4 * 13) (157 + n * 16),
-   m (135 + div n 5 * 11) (106 + n * 16), l (133 + div n 4 * 11) (122 + n * 16)]
+ribbonPair :: Int -> Int -> Symbol -> DrawingItem
+ribbonPair across down ink = Group (Matrix ((1 - 2 * across) / 1) 0 0 ((1 - 2 * down) / 1) ((87 * across) / 1) ((78 * down) / 1)) [
+  line ink 10 [m 0 0, l 35 0, l 35 60, l 75 60, m 15 17, l 58 17, l 58 78, l 87 78]]
 
-pub knotLedger :: List DrawingItem
-knotLedger = List.map ledgerKnot (List.range 0 47)
+pub biasLadder :: Int -> List DrawingItem
+biasLadder seed = List.map (ladderStep seed (knob seed 68 1 430 505) (knob seed 68 2 8 90) (knob seed 68 3 7 14)) (List.range 0 28)
 
-ledgerKnot :: Int -> DrawingItem
-ledgerKnot n = move (76 + n % 6 * 82) (107 + div n 6 * 69) [line (n % 2 == 0 ? (:"ink-cf6240") : (:"ink-76bbcc")) 3 [m 0 19, c 16 (0 - 26) 51 65 63 19, c 51 (0 - 26) 16 65 0 19, ClosePath]]
+ladderStep :: Int -> Int -> Int -> Int -> Int -> DrawingItem
+ladderStep seed far tilt lean n = line (n % 2 == 0 ? (:"ink-76bbcc") : (:"ink-cf6240")) 3 [m (135 + div n 5 * lean) (106 + n * 16), l (far - div n 4 * 13 + mark seed 68 4 n (0 - 14) 14) (106 + tilt + n * 16),
+   m (135 + div n 5 * lean) (106 + n * 16), l (133 + div n 4 * lean) (122 + n * 16)]
 
-pub spacedPickets :: List DrawingItem
-spacedPickets = List.map picket (List.range 0 109)
+pub knotLedger :: Int -> List DrawingItem
+knotLedger seed = List.map (ledgerKnot seed) (List.range 0 47)
 
-picket :: Int -> DrawingItem
-picket n = move (89 + n % 13 * 34) (86 + div n 13 * 64) [box (n % 4 == 0 ? (:"ink-cf6240") : (:"ink-76bbcc")) 0 0 (3 + n % 5) (40 - n % 8 * 4)]
+ledgerKnot :: Int -> Int -> DrawingItem
+ledgerKnot seed n = move (76 + n % 6 * 82) (107 + div n 6 * 69) [knotLoop (n % 2 == 0 ? (:"ink-cf6240") : (:"ink-76bbcc")) (mark seed 69 1 n (0 - 16) 40) (mark seed 69 2 n (0 - 16) 40) (mark seed 69 3 n 6 30)]
 
-pub seedSpiral :: List DrawingItem
-seedSpiral = List.map spiralSeed (List.range 0 127)
+knotLoop :: Symbol -> Int -> Int -> Int -> DrawingItem
+knotLoop ink left right lean = line ink 3 [m 0 19, c lean (0 - 6 - left) (67 - lean) (45 + right) 63 19, c (67 - lean) (0 - 6 - right) lean (45 + left) 0 19, ClosePath]
 
-spiralSeed :: Int -> DrawingItem
-spiralSeed n = turn (n * 19) 300 345 [disc (:"ink-e6be83") 300 (332 - div (n * 15) 10) ((2 + div n 23) / 1)]
+pub spacedPickets :: Int -> List DrawingItem
+spacedPickets seed = List.map (picket seed) (List.range 0 109)
 
-pub pairedSpores :: List DrawingItem
-pairedSpores = List.map sporePair (List.range 0 65)
+picket :: Int -> Int -> DrawingItem
+picket seed n = move (89 + n % 13 * 34) (86 + div n 13 * 64) [box (mark seed 70 1 n 0 3 == 0 ? (:"ink-cf6240") : (:"ink-76bbcc")) 0 0 (mark seed 70 2 n 3 9) (mark seed 70 3 n 10 46)]
 
-sporePair :: Int -> DrawingItem
-sporePair n = move (77 + n % 8 * 63 + n % 4 * 3) (89 + div n 8 * 64) [line (:"ink-e6be83") 1.5 [m 0 0, l (17 + n % 7 * 3) (20 + n % 19)],
-   disc (:"ink-cf6240") 0 0 5, disc (:"ink-e6be83") (17 + n % 7 * 3) (20 + n % 19) 4]
+pub seedSpiral :: Int -> List DrawingItem
+seedSpiral seed = List.map (spiralSeed seed (sense seed 76 1 * knob seed 76 2 11 34)) (List.range 0 127)
 
-pub seedComb :: List DrawingItem
-seedComb = List.map combDot (List.range 0 125)
+spiralSeed :: Int -> Int -> Int -> DrawingItem
+spiralSeed seed step n = turn (n * step) 300 345 [disc (:"ink-e6be83") 300 (332 - div (n * 15) 10) ((2 + div n 23 + mark seed 76 3 n (0 - 1) 2) / 1)]
 
-combDot :: Int -> DrawingItem
-combDot n = disc (:"ink-e6be83") (70 + n % 14 * 35) (104 + div n 14 * 60 + n % 14 * 3) ((2 + (n % 14 + div n 14) % 5) / 1)
+pub pairedSpores :: Int -> List DrawingItem
+pairedSpores seed = List.map (sporePair seed) (List.range 0 65)
 
-pub seedRings :: List DrawingItem
-seedRings = List.map ringSeed (List.range 0 143)
+sporePair :: Int -> Int -> DrawingItem
+sporePair seed n = move (77 + n % 8 * 63 + n % 4 * 3) (89 + div n 8 * 64) [spores ((2 * mark seed 77 1 n 0 1 - 1) * mark seed 77 2 n 8 32) (mark seed 77 3 n 12 42) (mark seed 77 4 n 4 7)]
 
-ringSeed :: Int -> DrawingItem
-ringSeed n = turn (n % 18 * 20 + div n 18 * 6) 300 345 [disc (n % 3 == 0 ? (:"ink-cf6240") : (:"ink-e6be83")) 300 (310 - div n 18 * 23) ((3 + n % 5) / 1)]
+spores :: Int -> Int -> Int -> DrawingItem
+spores x y r = move 0 0 [line (:"ink-e6be83") 1.5 [m 0 0, l x y], disc (:"ink-cf6240") 0 0 (r / 1), disc (:"ink-e6be83") x y 4]
 
-pub seedDust :: List DrawingItem
-seedDust = List.map dustDot (List.range 0 159)
+pub seedComb :: Int -> List DrawingItem
+seedComb seed = List.map (combDot seed (sense seed 78 1 * knob seed 78 2 1 5) (knob seed 78 3 1 4) (knob seed 78 4 1 4)) (List.range 0 125)
 
-dustDot :: Int -> DrawingItem
-dustDot n = disc (:"ink-e6be83") (65 + n % 20 * 26 + n % 3 * 4) (314 + (n % 20 - 10) * (n % 20 - 10) * 2 + (div n 20 - 4) * (n % 9 + 5)) ((1 + n % 4) / 1)
+combDot :: Int -> Int -> Int -> Int -> Int -> DrawingItem
+combDot seed slope a b n = disc (:"ink-e6be83") (58 + n % 14 * 35 + mark seed 78 5 (div n 14) 0 24) (104 + div n 14 * 60 + (n % 14 - 7) * slope + 21) ((2 + (a * (n % 14) + b * div n 14) % 5) / 1)
 
-pub dominoWalls :: List DrawingItem
-dominoWalls = List.map domino (List.range 0 51)
+pub seedRings :: Int -> List DrawingItem
+seedRings seed = List.map (ringSeed seed (sense seed 79 1 * knob seed 79 2 1 17)) (List.range 0 143)
 
-domino :: Int -> DrawingItem
-domino n = move (90 + n % 6 * 72 + div n 6 % 2 * 23) (94 + div n 6 * 61) [box (:"ink-4d3a86") 0 0 62 34, box (:"ink-cf6240") (9 + n % 4 * 3) 6 5 22]
+ringSeed :: Int -> Int -> Int -> DrawingItem
+ringSeed seed phase n = turn (n % 18 * 20 + div n 18 * phase) 300 345 [disc (mark seed 79 3 n 0 2 == 0 ? (:"ink-cf6240") : (:"ink-e6be83")) 300 (310 - div n 18 * 23) (mark seed 79 4 n 3 8 / 1)]
 
-pub isometricPavers :: List DrawingItem
-isometricPavers = List.map paver (List.range 0 88)
+pub seedDust :: Int -> List DrawingItem
+seedDust seed = List.map (dustDot seed (sense seed 80 1) (knob seed 80 2 1 3)) (List.range 0 159)
 
-paver :: Int -> DrawingItem
-paver n = move (75 + n % 9 * 54 + div n 9 % 2 * 26) (96 + div n 9 * 49) [filled (:"ink-4d3a86") [m 0 23, l 25 0, l 50 23, l 25 48, ClosePath],
-   filled (:"ink-cf6240") [m 0 23, l 25 22, l 25 48, ClosePath]]
+dustDot :: Int -> Int -> Int -> Int -> DrawingItem
+dustDot seed way bend n = disc (:"ink-e6be83") (57 + n % 20 * 25 + mark seed 80 3 n 0 20) (345 + way * (dustHeight bend (n % 20) + mark seed 80 4 n (0 - 34) 34)) (mark seed 80 5 n 1 5 / 1)
 
-pub radialKeystones :: List DrawingItem
-radialKeystones = List.map keystone (List.range 0 51)
+dustHeight :: Int -> Int -> Int
+dustHeight bend column = (column - 10) * (column - 10) * bend - 50 * bend
 
-keystone :: Int -> DrawingItem
-keystone n = turn (n % 13 * 27 + div n 13 * 13) 300 345 [move 300 (126 + div n 13 * 44) [filled (n % 2 == 0 ? (:"ink-cf6240") : (:"ink-4d3a86")) [m (0 - 22) 0, l 22 0, l 11 39, l (0 - 11) 39, ClosePath]]]
+pub dominoWalls :: Int -> List DrawingItem
+dominoWalls seed = List.map (domino seed) (List.range 0 51)
 
-pub stacks :: List DrawingItem
-stacks = List.map stackTile (List.range 0 90)
+domino :: Int -> Int -> DrawingItem
+domino seed n = move (78 + n % 6 * 72 + mark seed 86 1 (div n 6) 0 36) (94 + div n 6 * 61) [box (:"ink-4d3a86") 0 0 62 34, box (:"ink-cf6240") (mark seed 86 2 n 6 51) 6 5 22]
 
-stackTile :: Int -> DrawingItem
-stackTile n = box (n % 2 == 0 ? (:"ink-cf6240") : (:"ink-4d3a86")) (65 + n % 7 * 68) (90 + div n 7 * 42 + (n % 7 - 3) * (n % 7 - 3) * 6) (20 + n % 7 * 5) 33
+-- The lit plane is one of the four faces that meet at the center of a paver.
+pub isometricPavers :: Int -> List DrawingItem
+isometricPavers seed = List.map (paver seed) (List.range 0 88)
 
-pub tiledMirror :: List DrawingItem
-tiledMirror = List.map mirrorTile (List.range 0 97)
+paver :: Int -> Int -> DrawingItem
+paver seed n = move (75 + n % 9 * 54 + div n 9 % 2 * 26) (96 + div n 9 * 49) [filled (:"ink-4d3a86") [m 0 23, l 25 0, l 50 23, l 25 48, ClosePath],
+   filled (:"ink-cf6240") [m (50 * mark seed 87 1 n 0 1) 23, l 25 23, l 25 (48 * mark seed 87 2 n 0 1), ClosePath]]
 
-mirrorTile :: Int -> DrawingItem
-mirrorTile n = move (66 + n % 7 * 67) (88 + div n 7 * 38) [filled (n % 2 == 0 ? (:"ink-cf6240") : (:"ink-4d3a86")) [m 0 0, l 48 0, l (n % 2 == 0 ? 48 : 0) 31, ClosePath]]
+pub radialKeystones :: Int -> List DrawingItem
+radialKeystones seed = List.map (keystone seed) (List.range 0 51)
 
-pub wildIris :: List DrawingItem
-wildIris = List.map irisFlag (List.range 0 11)
+keystone :: Int -> Int -> DrawingItem
+keystone seed n = turn (div (n % 13 * 360) 13 + mark seed 88 1 (div n 13) 0 27) 300 345 [move 300 (126 + div n 13 * 44) [filled (mark seed 88 2 n 0 1 == 0 ? (:"ink-cf6240") : (:"ink-4d3a86")) [m (0 - 22) 0, l 22 0, l 11 39, l (0 - 11) 39, ClosePath]]]
 
-irisFlag :: Int -> DrawingItem
-irisFlag n = turn (n % 6 * 60) 300 345 [filled (n < 6 ? (:"ink-7db8e0") : (:"ink-f2c674")) [m 300 345, c 252 (188 + n * 8) 239 (161 + n * 6) 283 (118 + n * 7),
-   l 323 (161 + n * 6), c 307 (196 + n * 9) 340 325 300 345, ClosePath]]
+pub stacks :: Int -> List DrawingItem
+stacks seed = List.concatMap (stackTile seed) (List.range 0 90)
 
-pub stemFork :: List DrawingItem
-stemFork = List.map fork (List.range 0 27)
+stackTile :: Int -> Int -> List DrawingItem
+stackTile seed n
+  | div n 7 < mark seed 89 1 (n % 7) 0 6 = []
+  | otherwise = [box ((n % 7 + div n 7) % 2 == 0 ? (:"ink-cf6240") : (:"ink-4d3a86")) (62 + n % 7 * 68) (88 + div n 7 * 42) (mark seed 89 2 (n % 7) 20 58) 33]
 
-fork :: Int -> DrawingItem
-fork n = line (n % 2 == 0 ? (:"ink-f2c674") : (:"ink-7db8e0")) 2.5 [m 290 594, q (290, 594) (288, 500) (290, 553 - n * 12),
-   q (290, 553 - n * 12) (275, 556 - n * 14) (n % 2 == 0 ? 99 + n * 4 : 507 - n * 4, 435 - n * 10)]
+pub tiledMirror :: Int -> List DrawingItem
+tiledMirror seed = List.map (mirrorTile seed) (List.range 0 97)
 
-pub rosetteChain :: List DrawingItem
-rosetteChain = List.map linkPetal (List.range 0 56)
+mirrorTile :: Int -> Int -> DrawingItem
+mirrorTile seed n = move (66 + n % 7 * 67) (88 + div n 7 * 38) [filled (mark seed 90 1 n 0 1 == 0 ? (:"ink-cf6240") : (:"ink-4d3a86")) [m 0 0, l 48 0, l (48 * mark seed 90 2 n 0 1) 31, ClosePath]]
 
-linkPetal :: Int -> DrawingItem
-linkPetal n = move (78 + (div n 8) * 62) (n % 16 < 8 ? 252 : 411) [turn (n % 8 * 45) 0 0 [line (:"ink-7db8e0") 2 [m 0 0, q (0, 0) (34, 0 - 31) (0, 0 - 48), q (0, 0 - 48) (0 - 34, 0 - 31) (0, 0)]]]
+pub wildIris :: Int -> List DrawingItem
+wildIris seed = List.map (irisFlag seed (knob seed 96 1 0 40) (knob seed 96 2 0 59)) (List.range 0 11)
 
-pub plume :: List DrawingItem
-plume = List.map plumeBarb (List.range 0 60)
+irisFlag :: Int -> Int -> Int -> Int -> DrawingItem
+irisFlag seed start gap n = turn (start + n % 6 * 60 + (n < 6 ? 0 : gap)) 300 345 [irisPetal (n < 6 ? (:"ink-7db8e0") : (:"ink-f2c674")) (n < 6 ? mark seed 96 3 n 0 35 : mark seed 96 3 n 42 88) (mark seed 96 4 n 0 30)]
 
-plumeBarb :: Int -> DrawingItem
-plumeBarb n = line (n % 3 == 0 ? (:"ink-f2c674") : (:"ink-7db8e0")) 2.2 [m (243 + n) (565 - n * 6), c (273 + 2 * n) (521 - n * 6) (306 + 3 * n) (565 - n * 7)
-    (n % 2 == 0 ? 145 + n : 447 - n) (504 - n * 6)]
+irisPetal :: Symbol -> Int -> Int -> DrawingItem
+irisPetal ink short bow = filled ink [m 300 345, c (262 - bow) (188 + short) 239 (161 + short) 283 (110 + short),
+   l 323 (155 + short), c 307 (196 + short) (330 + bow) 325 300 345, ClosePath]
 
-pub canopy :: List DrawingItem
-canopy = List.map canopyTwig (List.range 0 31)
+pub stemFork :: Int -> List DrawingItem
+stemFork seed = List.map (fork seed (knob seed 97 1 (0 - 70) 45)) (List.range 0 27)
 
-canopyTwig :: Int -> DrawingItem
-canopyTwig n = move ((n % 4) * 116) ((div n 8) * 83) [line (:"ink-7db8e0") 2 [m 64 218, l 110 80, m 105 95, l 148 63],
-   filled (:"ink-f2c674") [m 105 95, q (105, 95) (55, 67) (53, 41), q (53, 41) (92, 42) (105, 95), ClosePath]]
+fork :: Int -> Int -> Int -> DrawingItem
+fork seed lift n = line (n % 2 == 0 ? (:"ink-f2c674") : (:"ink-7db8e0")) 2.5 [m 290 594, q (290, 594) (288, 500) (290, 553 - n * 12),
+   q (290, 553 - n * 12) (n % 2 == 0 ? 250 : 330, 540 + lift - n * 12) (n % 2 == 0 ? 99 + n * 4 + mark seed 97 2 n (0 - 14) 24 : 501 - n * 4 + mark seed 97 2 n (0 - 24) 14, 435 - n * 10 + mark seed 97 3 n (0 - 7) 7)]
 
-pub flowerCrossSection :: List DrawingItem
-flowerCrossSection = List.map crossSection (List.range 0 33)
+pub rosetteChain :: Int -> List DrawingItem
+rosetteChain seed = List.map (linkPetal seed) (List.range 0 56)
 
-crossSection :: Int -> DrawingItem
-crossSection n = line (:"ink-7db8e0") 1.8 [m (95 + n * 12) 287,
-  q (95 + n * 12, 287) (103 + n * 12, 150 + n % 5 * 10) (151 + n * 9, 112 + n % 7 * 9),
-  m (95 + n * 12) 313, c (103 + n * 12) 490 (262 + n * 4) 576 (270 + n * 2) 592]
+linkPetal :: Int -> Int -> DrawingItem
+linkPetal seed n = move (78 + div n 8 * 62) ((n % 16 < 8 ? 252 : 411) + mark seed 98 1 (div n 8) (0 - 30) 30) [turn (n % 8 * 45 + mark seed 98 2 (div n 8) 0 44) 0 0 [rosettePetal (mark seed 98 3 (div n 8) 16 48) (mark seed 98 4 (div n 8) 34 60)]]
 
-pub leafVeins :: List DrawingItem
-leafVeins = line (:"ink-f2c674") 2 [m 91 545, q (91, 545) (283, 226) (508, 132)] :
-  List.map leafVein (List.range 0 39)
+rosettePetal :: Int -> Int -> DrawingItem
+rosettePetal wide long = line (:"ink-7db8e0") 2 [m 0 0, q (0, 0) (wide, 0 - 31) (0, 0 - long), q (0, 0 - long) (0 - wide, 0 - 31) (0, 0)]
 
-leafVein :: Int -> DrawingItem
-leafVein n = line (:"ink-7db8e0") 1.7 [m (106 + n * 9) (524 - n * 9),
-  q (106 + n * 9, 524 - n * 9) (157 + n * 8, 389 - n * 6) (129 + n * 9, 341 - n * 6),
-  m (106 + n * 9) (524 - n * 9), l (196 + n * 9) (559 - n * 8)]
+pub plume :: Int -> List DrawingItem
+plume seed = List.map (plumeBarb seed (knob seed 99 1 (0 - 70) 50) (knob seed 99 2 (0 - 60) 60)) (List.range 0 60)
 
-pub floatingSepals :: List DrawingItem
-floatingSepals = List.map sepal (List.range 0 40)
+plumeBarb :: Int -> Int -> Int -> Int -> DrawingItem
+plumeBarb seed lift sweep n = line (mark seed 99 3 n 0 2 == 0 ? (:"ink-f2c674") : (:"ink-7db8e0")) 2.2 [m (243 + n) (565 - n * 6), c (273 + 2 * n) (521 + lift - n * 6) (306 + sweep + 3 * n) (565 - n * 7)
+    (n % 2 == 0 ? 145 + n + mark seed 99 4 n (0 - 30) 30 : 447 - n + mark seed 99 4 n (0 - 30) 30) (504 - n * 6)]
 
-sepal :: Int -> DrawingItem
-sepal n = move (76 + n % 7 * 66) (94 + div n 7 * 86) [filled (n % 3 == 0 ? (:"ink-f2c674") : (:"ink-7db8e0")) [m 0 34, q (0, 34) (26 + n % 15, 0) (62, 14), l 44 38,
-     q (44, 38) (20, 19 + n % 16) (0, 34), ClosePath]]
+pub canopy :: Int -> List DrawingItem
+canopy seed = List.map (canopyTwig seed) (List.range 0 31)
 
-pub heliotropeFold :: List DrawingItem
-heliotropeFold = List.map petalFacet (List.range 0 42)
+canopyTwig :: Int -> Int -> DrawingItem
+canopyTwig seed n = move (n % 4 * 116 + mark seed 100 1 n (0 - 16) 16) (div n 8 * 83 + mark seed 100 2 n (0 - 14) 30) [line (:"ink-7db8e0") 2 [m 64 218, l 110 80, m 105 95, l (mark seed 100 3 n 132 164) (mark seed 100 4 n 48 84)],
+   canopyLeaf (mark seed 100 5 n 34 78) (mark seed 100 6 n 30 62)]
 
-petalFacet :: Int -> DrawingItem
-petalFacet n = move (89 + n % 7 * 57) (123 + div n 7 * 78) [turn (div n 7 * 31 + n % 7 * 15) 23 23 [shade (:"heliotrope") [m 0 40, c 5 7 18 (0 - 18) 47 0, l 52 38, l 34 58, ClosePath],
-   line (:"ink-fff3a0") 0.65 [m 0 40, l 29 27, l 47 0, m 29 27, l 34 58]]]
+canopyLeaf :: Int -> Int -> DrawingItem
+canopyLeaf x y = filled (:"ink-f2c674") [m 105 95, q (105, 95) (x + 2, y + 26) (x, y), q (x, y) (x + 39, y + 1) (105, 95), ClosePath]
 
-pub acceleratingArcs :: List DrawingItem
-acceleratingArcs = List.map momentumArc (List.range 0 42)
+pub flowerCrossSection :: Int -> List DrawingItem
+flowerCrossSection seed = List.map (crossSection seed (knob seed 92 1 150 390)) (List.range 0 33)
 
-momentumArc :: Int -> DrawingItem
-momentumArc n = shade (:"glissade") [m (68 + n * 9) (151 + n % 7 * 8),
-  q (68 + n * 9, 151 + n % 7 * 8) (126 + n * 9, 355 - n * 2) (133 + n * 9, 487 - n * 3),
+crossSection :: Int -> Int -> Int -> DrawingItem
+crossSection seed root n = line (:"ink-7db8e0") 1.8 [m (95 + n * 12) 287,
+  q (95 + n * 12, 287) (103 + n * 12, mark seed 92 2 n 120 200) (151 + n * 9 + mark seed 92 3 n (0 - 16) 16, mark seed 92 4 n 90 180),
+  m (95 + n * 12) 313, c (103 + n * 12) 490 (root + n * 4) 576 (root + 8 + n * 2) 592]
+
+pub leafVeins :: Int -> List DrawingItem
+leafVeins seed = line (:"ink-f2c674") 2 [m 91 545, q (91, 545) (283, 226) (508, 132)] :
+  List.map (leafVein seed (knob seed 93 1 (0 - 45) 35) (knob seed 93 2 (0 - 70) 40)) (List.range 0 39)
+
+leafVein :: Int -> Int -> Int -> Int -> DrawingItem
+leafVein seed bend reach n = line (:"ink-7db8e0") 1.7 [m (106 + n * 9) (524 - n * 9),
+  q (106 + n * 9, 524 - n * 9) (157 + bend + n * 8, 389 - n * 6) (129 + bend + n * 9 + mark seed 93 3 n (0 - 8) 8, 341 + reach - n * 6 + mark seed 93 4 n 0 34),
+  m (106 + n * 9) (524 - n * 9), l (152 + n * 9 + mark seed 93 5 n 0 60) (541 - n * 8 + div (mark seed 93 5 n 0 60) 3)]
+
+pub floatingSepals :: Int -> List DrawingItem
+floatingSepals seed = List.map (sepal seed) (List.range 0 40)
+
+sepal :: Int -> Int -> DrawingItem
+sepal seed n = move (76 + n % 7 * 66) (94 + div n 7 * 86) [turn (mark seed 95 1 n (0 - 50) 50) 31 19 [filled (mark seed 95 2 n 0 2 == 0 ? (:"ink-f2c674") : (:"ink-7db8e0")) [m 0 34, q (0, 34) (mark seed 95 3 n 14 42, 0) (62, 14), l 44 38,
+     q (44, 38) (20, mark seed 95 4 n 14 34) (0, 34), ClosePath]]]
+
+pub heliotropeFold :: Int -> List DrawingItem
+heliotropeFold seed = List.map (petalFacet seed) (List.range 0 42)
+
+petalFacet :: Int -> Int -> DrawingItem
+petalFacet seed n = move (89 + n % 7 * 57) (123 + div n 7 * 78) [turn (mark seed 16 1 n 0 359) 23 23 [facet (mark seed 16 2 n (0 - 26) (0 - 8)) (mark seed 16 3 n 46 60) (mark seed 16 4 n 24 44) (mark seed 16 5 n 20 36)]]
+
+facet :: Int -> Int -> Int -> Int -> DrawingItem
+facet crown side foot crease = move 0 0 [shade (:"heliotrope") [m 0 40, c 5 7 18 crown 47 0, l side 38, l foot 58, ClosePath],
+   line (:"ink-fff3a0") 0.65 [m 0 40, l crease 27, l 47 0, m crease 27, l foot 58]]
+
+pub acceleratingArcs :: Int -> List DrawingItem
+acceleratingArcs seed = List.map (momentumArc (knob seed 18 1 5 14) (knob seed 18 2 4 9) (knob seed 18 3 0 105)) (List.range 0 42)
+
+momentumArc :: Int -> Int -> Int -> Int -> DrawingItem
+momentumArc period step bend n = shade (:"glissade") [m (68 + n * 9) (151 + n % period * step),
+  q (68 + n * 9, 151 + n % period * step) (68 + bend + n * 9, 355 - n * 2) (133 + n * 9, 487 - n * 3),
   l (131 + n * 9) (516 - n * 3),
-  q (131 + n * 9, 516 - n * 3) (113 + n * 9, 355 - n * 2) (68 + n * 9, 151 + n % 7 * 8), ClosePath]
+  q (131 + n * 9, 516 - n * 3) (55 + bend + n * 9, 355 - n * 2) (68 + n * 9, 151 + n % period * step), ClosePath]
 
 -- Crossfeed joins four sensors across the plate with two families of cables.
-pub orbitalCrossfeed :: List DrawingItem
-orbitalCrossfeed = List.map crossfeed (List.range 0 35) ++
+pub orbitalCrossfeed :: Int -> List DrawingItem
+orbitalCrossfeed seed = List.map (crossfeed seed (knob seed 43 1 (0 - 60) 90) (knob seed 43 2 (0 - 110) 60)) (List.range 0 35) ++
   [disc (:"ink-e6be83") 110 145 16, disc (:"ink-e6be83") 490 145 16,
    disc (:"ink-9d799d") 110 545 16, disc (:"ink-9d799d") 490 545 16]
 
-crossfeed :: Int -> DrawingItem
-crossfeed n = Group (Matrix (n % 2 == 0 ? 1 : 0 - 1) 0 0 1 (n % 2 == 0 ? 0 : 600) 0) [
+crossfeed :: Int -> Int -> Int -> Int -> DrawingItem
+crossfeed seed slack pull n = Group (Matrix (n % 2 == 0 ? 1 : 0 - 1) 0 0 1 (n % 2 == 0 ? 0 : 600) 0) [
    line (n % 2 == 0 ? (:"ink-9d799d") : (:"ink-76bbcc")) 1.4 [m (107 + n % 5 * 2) (145 + n % 4 * 2),
-     c (126 + 4 * n) (474 - 8 * n) (403 + n * 2) (138 + n * 8) 490 545]]
+     c (126 + slack + 4 * n) (474 - 8 * n + mark seed 43 3 n (0 - 25) 25) (403 + pull + n * 2) (138 + n * 8 + mark seed 43 4 n (0 - 25) 25) 490 545]]
 
 -- The seed's seam separates upward shoots from a comb of roots.
-pub germination :: List DrawingItem
-germination = [disc (:"ink-f2c674") 300 375 64, box (:"ink-0b253a") 234 371 132 6] ++ List.map germinate (List.range 0 27)
+pub germination :: Int -> List DrawingItem
+germination seed = [disc (:"ink-f2c674") 300 375 64, box (:"ink-0b253a") 234 371 132 6] ++ List.map (germinate seed (knob seed 91 1 (0 - 60) 60) (knob seed 91 2 (0 - 60) 60)) (List.range 0 27)
 
-germinate :: Int -> DrawingItem
-germinate n = line (n < 14 ? (:"ink-f2c674") : (:"ink-7db8e0")) 2 [m (250 + n % 14 * 7) (n < 14 ? 397 : 352),
-   c (230 + n % 14 * 11) (n < 14 ? 458 : 246) (186 + n % 14 * 18) (n < 14 ? 511 : 164)
-     (151 + n % 14 * 23) (n < 14 ? 550 + n % 5 * 5 : 117 + n % 5 * 8)]
+germinate :: Int -> Int -> Int -> Int -> DrawingItem
+germinate seed rootLean shootLean n = line (n < 14 ? (:"ink-f2c674") : (:"ink-7db8e0")) 2 [m (250 + n % 14 * 7) (n < 14 ? 397 : 352),
+   c (230 + n % 14 * 11) (n < 14 ? 458 : 246) (186 + n % 14 * 18 + (n < 14 ? rootLean : shootLean)) (n < 14 ? 511 : 164)
+     (151 + n % 14 * 23 + (n < 14 ? rootLean : shootLean) + mark seed 91 3 n (0 - 12) 12) (n < 14 ? mark seed 91 4 n 530 610 : mark seed 91 4 n 75 160)]
 
-pub hingeCascade :: List DrawingItem
-hingeCascade = List.map cascadeTile (List.range 0 34)
+pub hingeCascade :: Int -> List DrawingItem
+hingeCascade seed = List.map (cascadeTile seed (knob seed 82 1 10 13) (knob seed 82 2 3 5) (sense seed 82 3 * knob seed 82 4 4 20)) (List.range 0 34)
 
-cascadeTile :: Int -> DrawingItem
-cascadeTile n = move (65 + n * 12) (84 + div (n * n) 3) [turn (n * 9) 0 0 [
+cascadeTile :: Int -> Int -> Int -> Int -> Int -> DrawingItem
+cascadeTile seed run fall spin n = move (65 + n * run) (84 + div (n * n * fall) 12) [turn (n * spin + mark seed 82 5 n (0 - 8) 8) 0 0 [
   box (:"ink-76bbcc") (0 - 32) (0 - 13) 32 26,
   box (:"ink-e6be83") 0 (0 - 13) 29 26,
   ring (:"ink-212e45") 1.2 0 0 5]]
 
-pub hingedAperture :: List DrawingItem
-hingedAperture = List.map apertureSlab (List.range 0 95)
+pub hingedAperture :: Int -> List DrawingItem
+hingedAperture seed = List.map (apertureSlab seed (knob seed 85 1 12 40) (knob seed 85 2 0 7)) (List.range 0 95)
 
-apertureSlab :: Int -> DrawingItem
-apertureSlab n = move (79 + n % 12 * 39) (98 + div n 12 * 65) [
-  turn (n % 12 < 6 ? 25 + div n 12 * 6 : 0 - 25 - div n 12 * 6) 0 0 [
+apertureSlab :: Int -> Int -> Int -> Int -> DrawingItem
+apertureSlab seed lean gain n = move (79 + n % 12 * 39) (98 + div n 12 * 65) [
+  turn ((n % 12 < 6 ? 1 : 0 - 1) * (lean + div n 12 * gain + mark seed 85 3 n 0 12)) 0 0 [
     filled (n % 12 < 6 ? (:"ink-e6be83") : (:"ink-76bbcc")) [m (0 - 12) (0 - 20), l 12 (0 - 20), l 21 23, l (0 - 21) 23, ClosePath]]]
 
-pub particleFront :: List DrawingItem
-particleFront = List.map frontPoint (List.range 0 155)
+-- The front crosses the middle of the plate, and its slope comes from the seed.
+pub particleFront :: Int -> List DrawingItem
+particleFront seed = List.map (frontPoint seed (knob seed 73 1 1 4) (knob seed 73 2 1 4)) (List.range 0 155)
 
-frontPoint :: Int -> DrawingItem
-frontPoint n = move (76 + n % 13 * 37) (101 + div n 13 * 42) [
-  turn (17 * n) 0 0 [n % 13 + div n 13 < 13
-    ? ring (:"ink-397062") 1.2 0 0 ((3 + n % 7) / 1)
-    : box (n % 3 == 0 ? (:"ink-cf6240") : (:"ink-397062")) (0 - 3) (0 - 3) (5 + n % 6) (5 + n % 6)]]
+frontPoint :: Int -> Int -> Int -> Int -> DrawingItem
+frontPoint seed a b n = move (76 + n % 13 * 37) (101 + div n 13 * 42) [
+  turn (mark seed 73 3 n 0 89) 0 0 [2 * (a * (n % 13) + b * div n 13 + mark seed 73 4 n (0 - 2) 2) < 12 * a + 11 * b
+    ? ring (:"ink-397062") 1.2 0 0 (mark seed 73 5 n 3 10 / 1)
+    : frontSquare (mark seed 73 6 n 0 2 == 0 ? (:"ink-cf6240") : (:"ink-397062")) (mark seed 73 5 n 5 13)]]
+
+frontSquare :: Symbol -> Int -> DrawingItem
+frontSquare ink size = box ink (0 - div size 2) (0 - div size 2) size size

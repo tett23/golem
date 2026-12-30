@@ -1670,17 +1670,18 @@ codeTests =
       plain <- miniPdf fakeProvider True horizontalStyle "```\na\n```\n" [] >>= pageContents
       map filledRects plain @?= [[]],
     testCase "a page break between rows: the rows that fit, the rest on the next page, a background each" $ do
-      (_, pl) <- layoutOk fiveLines "一。\n\n二。\n\n三。\n\n```\na\nb\nc\nd\ne\n```\n" []
-      codeSlots pl @?= [[(3, SCode 3 1 2)], [(0, SCode 4 4 5)]]
-      pdf <- miniPdf fakeProvider True (fiveLines <> codeBg) "一。\n\n二。\n\n三。\n\n```\na\nb\nc\nd\ne\n```\n" []
+      (_, pl) <- layoutOk fiveLines "一。\n\n二。\n\n```\na\nb\nc\nd\ne\nf\n```\n" []
+      -- n rows and their padding take n + 1 lines: two rows in the three lines left, four in the next five
+      codeSlots pl @?= [[(2, SCode 2 2 3)], [(0, SCode 4 4 5)]]
+      pdf <- miniPdf fakeProvider True (fiveLines <> codeBg) "一。\n\n二。\n\n```\na\nb\nc\nd\ne\nf\n```\n" []
       contents <- pageContents pdf
       map (length . filledRects) contents @?= [1, 1],
     testCase "a code block of the source whose first row and padding do not fit starts on the next page" $ do
       (_, pl) <- layoutOk fiveLines "一。\n\n二。\n\n三。\n\n四。\n\n```\na\n```\n" []
       codeSlots pl @?= [[], [(0, SCode 4 1 2)]],
     testCase "columns: the rows break at the end of a column as at a page" $ do
-      (_, pl) <- layoutOk (replaceIn "lines = 30" "lines = 5" horizontal2) "一。\n\n二。\n\n三。\n\n```\na\nb\nc\n```\n" []
-      [(poColumn p, [x | x@(_, SCode {}) <- poSlots p]) | p <- gridPages pl] @?= [(0, [(3, SCode 3 1 2)]), (1, [(0, SCode 4 2 3)])],
+      (_, pl) <- layoutOk (replaceIn "lines = 30" "lines = 5" horizontal2) "一。\n\n二。\n\n```\na\nb\nc\nd\n```\n" []
+      [(poColumn p, [x | x@(_, SCode {}) <- poSlots p]) | p <- gridPages pl] @?= [(0, [(2, SCode 2 2 3)]), (1, [(0, SCode 4 2 3)])],
     testCase "in a list: the background and the text start at the text of the item" $ do
       (geom, pl) <- layoutOk (horizontalStyle <> codeBg) "- 項目\n\n  ```\n  x\n  ```\n" []
       -- the bullet • and its gap take two characters (golem-driver ADR 0044)
@@ -1944,8 +1945,9 @@ codeTests =
       codeSlots plain @?= [[(0, SCode 0 2 3)]]
       codeSlots named @?= [[(0, SCode 0 3 4)]]
       take 1 (codeRows named) @?= [[(pad, "a.hs")]]
-      (_, split) <- layoutOk fiveLines "一。\n\n二。\n\n``` file=a.hs\na\nb\nc\nd\ne\n```\n" []
-      codeSlots split @?= [[(2, SCode 2 2 3)], [(0, SCode 4 4 5)]]
+      (_, split) <- layoutOk fiveLines "一。\n\n``` file=a.hs\na\nb\nc\nd\ne\n```\n" []
+      -- the four lines left hold the name, two rows and the padding; the three rows after take four
+      codeSlots split @?= [[(1, SCode 1 3 4)], [(0, SCode 4 3 4)]]
       map (map snd) (codeRows split) @?= [["a.hs"], ["a"], ["b"], ["c"], ["d"], ["e"]],
     testCase "caption: above the block, in the caption size, outside the background" $ do
       let style = horizontalStyle <> codeBg <> "\n[code]\nnumber = \"L{n}\"\n\n[paragraph-styles.caption]\nsize = \"8pt\"\n"
@@ -2017,11 +2019,12 @@ codeTests =
       codeRows pl @?= [[(pad, "abcdefghijklmnopqrst"), (pad + 100 * pt, "↩")], [(pad + 10 * pt, "uvwxyzabcd")]],
     testCase "continued: the text at the end of the parts before the last, one row less in them" $ do
       let style = fiveLines <> TE.encodeUtf8 "\n[code]\ncontinued = \"（続く）\"\n"
-          src = "一。\n\n二。\n\n```\na\nb\nc\nd\ne\n```\n"
+          src = "一。\n\n```\na\nb\nc\nd\ne\n```\n"
       (_, plain) <- layoutOk fiveLines src []
-      codeSlots plain @?= [[(2, SCode 2 2 3)], [(0, SCode 4 3 4)]]
+      -- the four lines left hold three rows and the padding, or two rows, the text and the padding
+      codeSlots plain @?= [[(1, SCode 1 3 4)], [(0, SCode 4 2 3)]]
       (_, cont) <- layoutOk style src []
-      codeSlots cont @?= [[(2, SCode 2 1 3)], [(0, SCode 3 4 5)]]
+      codeSlots cont @?= [[(1, SCode 1 2 4)], [(0, SCode 3 3 4)]]
       case Map.elems (plCodes cont) of
         (ci : _) -> fmap (\l -> T.concat [bcText c | Box _ c <- lineItems l]) (ciContinued ci) @?= Just "（続く）"
         [] -> assertFailure "no code",

@@ -5,6 +5,7 @@ import ComplexV1Spec (complexV1Tests)
 import DecorationsSpec (decorationsTests)
 import DisplayMathPdfSpec (displayMathPdfTests)
 import DoubleDashSpec (doubleDashTests)
+import DrawingLabelsSpec (drawingLabelsTests)
 import ExpansionSpec (expansionTests)
 import FigureExternalSpec (figureExternalTests)
 import FontInstanceSpec qualified
@@ -121,6 +122,7 @@ tests =
       FontInstanceSpec.tests,
       mathPdfTests,
       displayMathPdfTests,
+      drawingLabelsTests,
       inlineTikzTests,
       tikzTests
     ]

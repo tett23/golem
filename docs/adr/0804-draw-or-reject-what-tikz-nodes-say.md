@@ -1,6 +1,6 @@
 # ADR 0804: TikZ の字の指定を、図に描くかエラーにする
 
-Status: superseded [{"part":"エラーにするもののうち、\\textbf、\\textit、\\bfseries、\\itshape、text width、align=justify","by":["docs/adr/0805-set-tikz-text-with-paragraph-machinery.md"],"kind":"replace"},{"part":"型の LabelRun","by":["docs/adr/0805-set-tikz-text-with-paragraph-machinery.md"],"kind":"supplement"}]
+Status: superseded [{"part":"エラーにするもののうち、\\textbf、\\textit、\\bfseries、\\itshape、text width、align=justify","by":["docs/adr/0805-set-tikz-text-with-paragraph-machinery.md"],"kind":"replace"},{"part":"型の LabelRun","by":["docs/adr/0805-set-tikz-text-with-paragraph-machinery.md"],"kind":"supplement"},{"part":"「ノードの字の書き方」の行送りと、不変条件の I6 の間隔","by":["docs/adr/0820-widen-tikz-lines-around-tall-formulas.md"],"kind":"replace"}]
 
 ## 文脈
 

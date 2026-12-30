@@ -9,7 +9,7 @@ data Piece = Rule | Code | Columns | Restore | NeedRows | Blank | Adjust | KeepT
 flow :: Int -> Piece -> (Flow,[Int])
 flow i x = let n = i*10; l = LineBox n [] [] [] 0; at = mkSpan (FileId 0) i (i+1) in case x of
   Rule -> (FRuled n (Just (RuleSide 0 0 1 False Nothing)) Nothing False (RuleGrid 10 8) 0 (RuledLines defaultKeep [l]), [n])
-  Code -> (FCode (codeGeometry 8 10 8 0) 0 1 False [l], [n])
+  Code -> (FCode (codeGeometry 8 10 8 0) 0 1 defaultKeep False [l], [n])
   Columns -> (FSwitchColumns (ColumnSet 2 0 0 0),[])
   Restore -> (FRestoreColumns,[])
   NeedRows -> (FNeedLines at 2,[])

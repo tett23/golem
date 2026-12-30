@@ -166,6 +166,8 @@ inductive Unmet where
   | splitKept (id : Nat)
   | shortFirst (id want got : Nat)
   | shortLast (id want got : Nat)
+  /-- `ShortCodePart`, by the first row of the code block. -/
+  | shortCode (id : Nat)
   | noBreak
   /-- `UnmetKeepNext`, by the id of the span of its keep-with-next. -/
   | keepNext (sp : Nat)
@@ -1643,12 +1645,36 @@ def headingNeed (env : Env) (st : St) (n : Nat) (ls : List Line) : Int :=
 def codeSpanOf (env : Env) (g cap0 : Nat) (cont isFirst : Bool) (len j : Nat) : Nat :=
   (if isFirst then cap0 else 0) + env.codeSpan g (j + (if cont ∧ j < len then 1 else 0))
 
-/-- `k` of `placeCode`: the rows placed in the column. -/
+/-- `codePartKeep` of Decide.hs, of the keep that golem-typeset gives a code
+    block whose first part has `first` rows at least (`codeKeep` of
+    Flow/Build.hs): two rows of code in each part, in the first with the
+    rows of its file name (root ADR 0811). -/
+def codePartKeep (first : Nat) (isFirst : Bool) : Keep := ⟨if isFirst then first + 1 else 2, 2, false⟩
+
+/-- `codeRowsKept` of Decide.hs: of `n` rows left, of which `k` fit, the rows
+    placed so that both sides of the break keep enough; 0 when none are. -/
+def codeRowsKept (first : Nat) (isFirst : Bool) (least n k : Nat) : Nat :=
+  if splitAtBreak (codePartKeep first isFirst) true n k < least then 0
+  else splitAtBreak (codePartKeep first isFirst) true n k
+
+/-- `shortCodePart` of Decide.hs. -/
+def shortCodePart (first : Nat) (isFirst : Bool) (n k : Nat) : Bool :=
+  decide (k < n ∧ (k < (codePartKeep first isFirst).first ∨ n - k < (codePartKeep first isFirst).last))
+
+/-- `ShortCodePart` of the block recorded after a part of `k` of the `n` rows left. -/
+def noteShort (pid first : Nat) (isFirst : Bool) (n k : Nat) (st : St) : St :=
+  if shortCodePart first isFirst n k then addUnmet (.shortCode pid) st else st
+
+/-- `placeCode`: the rows placed in the column: those that fit and that the
+    keep of the block lets; in a column that is empty or holds only headings
+    and holds no such part, as many as fit (root ADR 0811). -/
 def codeCount (env : Env) (g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool) (len : Nat) : Nat :=
   let least := if isFirst then min len (max 1 first) else 1
   let k0 := ((List.range len).takeWhile
     (fun j => decide ((codeSpanOf env g cap0 cont isFirst len (j + 1) : Int) ≤ free env st))).length
-  if least ≤ k0 then k0 else if isEmpty st then least else 0
+  if 0 < codeRowsKept first isFirst least len k0 then codeRowsKept first isFirst least len k0
+  else if isEmpty st then (if least ≤ k0 then k0 else least)
+  else if st.headingOnly = true ∧ least ≤ k0 then k0 else 0
 
 /-- A code block of rows goes on to the next column without a row only
     from a column with something in it. -/
@@ -1665,23 +1691,23 @@ theorem codeCount_zero (env : Env) (g cap0 first : Nat) (cont : Bool) (st : St) 
   split at h
   · omega
   · split at h
-    · omega
+    · split at h <;> omega
     · rename_i e; cases c : isEmpty st
       · rfl
       · exact absurd c e
 
 set_option linter.unusedVariables false in
-def placeCode (env : Env) (g cap0 first : Nat) (cont : Bool) : St → Bool → List Line → St
+def placeCode (env : Env) (pid g cap0 first : Nat) (cont : Bool) : St → Bool → List Line → St
   | st, _, [] => st
   | st, isFirst, l0 :: ls' =>
     if h : codeCount env g cap0 first cont st isFirst (l0 :: ls').length = 0 then
-      placeCode env g cap0 first cont (nextColumn env st) isFirst (l0 :: ls')
+      placeCode env pid g cap0 first cont (nextColumn env st) isFirst (l0 :: ls')
     else
       let k := codeCount env g cap0 first cont st isFirst (l0 :: ls').length
-      let st1 := putSlot st (codeSpanOf env g cap0 cont isFirst (l0 :: ls').length k)
-        (.code (((l0 :: ls').take k).map (·.id)))
+      let st1 := noteShort pid first isFirst (l0 :: ls').length k
+        (putSlot st (codeSpanOf env g cap0 cont isFirst (l0 :: ls').length k) (.code (((l0 :: ls').take k).map (·.id))))
       if (l0 :: ls').drop k = [] then st1
-      else placeCode env g cap0 first cont (nextColumn env st1) false ((l0 :: ls').drop k)
+      else placeCode env pid g cap0 first cont (nextColumn env st1) false ((l0 :: ls').drop k)
 termination_by st _ ls => (ls.length, rank env st)
 decreasing_by
   all_goals simp_wf
@@ -2267,7 +2293,7 @@ def place (env : Env) (st : St) (f : Flow) (rest : List Flow) : St :=
     let st1 := keep env st (fun s => (kb : Int) + ka + needIn env s noNeed (env.nextNeed body))
     let inBox := runFlows env (openBox { st1 with box := some ⟨i, kb, ka, 0, false⟩ }) body rest
     drainPendingNotes env { inBox with box := none, used := max inBox.used (boxEnd inBox) }
-  | .code g cap0 first cont ls => placeCode env g cap0 first cont st true ls
+  | .code g cap0 first cont ls => placeCode env ((ls.map (·.id)).headD 0) g cap0 first cont st true ls
   | .defTerm ls =>
     if env.keepColumn then
       placeLines env defaultKeep
@@ -2808,26 +2834,32 @@ theorem text_putSlot_code (st : St) (n : Nat) (rows : List Nat) :
     text (putSlot st n (.code rows)) = text st ++ rows.map Slot.codeRow := by
   simp [text, putSlot, textSlots_append, textSlots]
 
-theorem text_placeCode (env : Env) (g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool)
+theorem text_noteShort (pid first : Nat) (isFirst : Bool) (n k : Nat) (st : St) :
+    text (noteShort pid first isFirst n k st) = text st := by
+  unfold noteShort; split
+  · exact text_addUnmet ..
+  · rfl
+
+theorem text_placeCode (env : Env) (pid g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool)
     (ls : List Line) :
-    text (placeCode env g cap0 first cont st isFirst ls) = text st ++ ls.map (fun l => .codeRow l.id) := by
+    text (placeCode env pid g cap0 first cont st isFirst ls) = text st ++ ls.map (fun l => .codeRow l.id) := by
   match ls with
   | [] => unfold placeCode; simp
   | l0 :: ls' =>
     by_cases h : codeCount env g cap0 first cont st isFirst (l0 :: ls').length = 0
-    · unfold placeCode; rw [dif_pos h, text_placeCode env g cap0 first cont (nextColumn env st), text_nextColumn]
+    · unfold placeCode; rw [dif_pos h, text_placeCode env pid g cap0 first cont (nextColumn env st), text_nextColumn]
     · unfold placeCode; rw [dif_neg h]
       simp only
       generalize codeCount env g cap0 first cont st isFirst (l0 :: ls').length = k
       split
       · rename_i e
-        rw [text_putSlot_code, List.map_map]
+        rw [text_noteShort, text_putSlot_code, List.map_map]
         congr 2
         have := List.take_append_drop k (l0 :: ls')
         rw [e, List.append_nil] at this
         exact this
-      · rw [text_placeCode env g cap0 first cont _ false ((l0 :: ls').drop k), text_nextColumn,
-          text_putSlot_code, List.map_map, List.append_assoc]
+      · rw [text_placeCode env pid g cap0 first cont _ false ((l0 :: ls').drop k), text_nextColumn,
+          text_noteShort, text_putSlot_code, List.map_map, List.append_assoc]
         congr 1
         rw [show (Slot.codeRow ∘ fun x : Line => x.id) = (fun l => Slot.codeRow l.id) from rfl,
           ← List.map_append, List.take_append_drop]
@@ -4178,26 +4210,34 @@ theorem putSlot_code_figs (st : St) (n : Nat) (rows : List Nat) (h : Inv st) :
   exact inv_addUsed h ⟨h.weak.first, h.weak.deferred⟩ n (Int.ofNat_nonneg n) rfl (Int.le_refl _)
     (Or.inl (by simp [putSlot, figSlots_append, figSlots]))
 
-theorem placeCode_figs (env : Env) (g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool)
+theorem noteShort_figs (pid first : Nat) (isFirst : Bool) (n k : Nat) (st s : St)
+    (h : figs s = figs st ∧ Inv s) :
+    figs (noteShort pid first isFirst n k s) = figs st ∧ Inv (noteShort pid first isFirst n k s) := by
+  unfold noteShort; split
+  · exact ⟨h.1, ⟨⟨h.2.weak.first, h.2.weak.deferred⟩, h.2.used, h.2.fig, h.2.join⟩⟩
+  · exact h
+
+theorem placeCode_figs (env : Env) (pid g cap0 first : Nat) (cont : Bool) (st : St) (isFirst : Bool)
     (h : Inv st) (ls : List Line) :
-    figs (placeCode env g cap0 first cont st isFirst ls) = figs st ∧
-      Inv (placeCode env g cap0 first cont st isFirst ls) := by
+    figs (placeCode env pid g cap0 first cont st isFirst ls) = figs st ∧
+      Inv (placeCode env pid g cap0 first cont st isFirst ls) := by
   match ls with
   | [] => unfold placeCode; exact ⟨rfl, h⟩
   | l0 :: ls' =>
     by_cases c : codeCount env g cap0 first cont st isFirst (l0 :: ls').length = 0
     · unfold placeCode; rw [dif_pos c]
-      have := placeCode_figs env g cap0 first cont (nextColumn env st) isFirst
+      have := placeCode_figs env pid g cap0 first cont (nextColumn env st) isFirst
         (inv_nextColumn env st h) (l0 :: ls')
       rw [figs_nextColumn] at this; exact this
     · unfold placeCode; rw [dif_neg c]
       simp only
       generalize codeCount env g cap0 first cont st isFirst (l0 :: ls').length = k
-      have p := putSlot_code_figs st (codeSpanOf env g cap0 cont isFirst (l0 :: ls').length k)
-        (((l0 :: ls').take k).map (·.id)) h
+      have p := noteShort_figs pid first isFirst (l0 :: ls').length k st _
+        (putSlot_code_figs st (codeSpanOf env g cap0 cont isFirst (l0 :: ls').length k)
+          (((l0 :: ls').take k).map (·.id)) h)
       split
       · exact p
-      · have := placeCode_figs env g cap0 first cont _ false (inv_nextColumn env _ p.2) ((l0 :: ls').drop k)
+      · have := placeCode_figs env pid g cap0 first cont _ false (inv_nextColumn env _ p.2) ((l0 :: ls').drop k)
         rw [figs_nextColumn, p.1] at this; exact this
 termination_by (ls.length, rank env st)
 decreasing_by
@@ -5720,7 +5760,7 @@ theorem place_figs (env : Env) (hc : 1 ≤ env.capacity) (hs : 0 ≤ env.separat
   | code g c first cont ls =>
     have h := hI (fun _ _ _ _ _ e => Flow.noConfusion e) (fun _ _ _ _ e => Flow.noConfusion e)
     refine up _ ?_
-    simp only [place, flowFigs, List.append_nil]; exact placeCode_figs env g c first cont st true h ls
+    simp only [place, flowFigs, List.append_nil]; exact placeCode_figs env _ g c first cont st true h ls
   | defTerm ls =>
     have h := hI (fun _ _ _ _ _ e => Flow.noConfusion e) (fun _ _ _ _ e => Flow.noConfusion e)
     refine up _ ?_

@@ -33,7 +33,7 @@ M が文字列 [italic: w] を[index reading=じゅり: 受理]受理すると�
 
 具体例として、第[ref-number ch-languages]章で何度も使った [code: (a\|b)*abb] を受理する DFA を図 3.1 に、その遷移を表 [ref-number tbl-automata-dfa] に示す。
 
-@dg.states 4 [= [3]] [= [[0,1],[0,0],[1,1],[1,2],[2,1],[2,3],[3,1],[3,0]]]
+@dg.states 4 [= [3]] [= [[0,1],[0,0],[1,1],[1,2],[2,1],[2,3],[3,1],[3,0]]] [= ["a","b","a","b","a","b","a","b"]]
 
 @style caption
 図 3.1　(a|b)*abb を受理する DFA。状態は左から q[style sub: 0]〜q[style sub: 3] で、q[style sub: 3] が受理状態。右向きの直線の矢印は左から順に a、b、b。q[style sub: 0] の上のループは b、q[style sub: 1] の上のループは a。下の弧は、q[style sub: 2] と q[style sub: 3] から q[style sub: 1] へ向かうものが a、q[style sub: 3] から q[style sub: 0] へ向かうものが b。
@@ -73,7 +73,7 @@ q[style sub: 3] から a で q[style sub: 1] に戻すような細工は、正�
 q[style sub: 0] で a を読んだとき、q[style sub: 0] にとどまる道と q[style sub: 1] に進む道の二つがある。
 この a が末尾の abb の a なのかどうかを、機械は読んだ時点では知りようがない。
 
-@dg.states 4 [= [3]] [= [[0,0],[0,1],[1,2],[2,3]]]
+@dg.states 4 [= [3]] [= [[0,0],[0,1],[1,2],[2,3]]] [= ["a, b","a","b","b"]]
 
 @style caption
 図 3.2　(a|b)*abb を受理する NFA。状態は左から q[style sub: 0]〜q[style sub: 3] で、q[style sub: 3] が受理状態。q[style sub: 0] の上のループは a と b の両方、右向きの矢印は左から順に a、b、b。q[style sub: 1] で a を読むときのように、行き先のない遷移もある。
@@ -204,7 +204,7 @@ McNaughton と Yamada は、正規表現と状態の図を互いに変換する�
 手で計算するときは、同じ考えを「状態を一つずつ消し、消した状態を通る道を辺の正規表現に書き込む」形で行うほうが楽である。
 図 3.3 の DFA は a を偶数個含む文字列を受理する。
 
-@dg.states 2 [= [0]] [= [[0,0],[0,1],[1,1],[1,0]]]
+@dg.states 2 [= [0]] [= [[0,0],[0,1],[1,1],[1,0]]] [= ["b","a","b","a"]]
 
 @style caption
 図 3.3　a を偶数個含む文字列を受理する DFA。状態は左から q[style sub: 0]、q[style sub: 1] で、q[style sub: 0] が開始状態かつ受理状態。上のループはどちらも b、右向きの矢印と下の弧はどちらも a。

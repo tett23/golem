@@ -1352,7 +1352,7 @@ def output (m : Ms) (lines : Nat) : List String :=
   | .error (.figureTooTall _) => ["  error G07038"]
   | .error _ => ["  error failure"]
   | .ok final =>
-    match (close e (drainCarry e final)).done.reverse with
+    match (close e (drainAll e final)).done.reverse with
     | [] => ["  1 0 -"]
     | pages => pages.map pageText
 
@@ -1505,7 +1505,7 @@ def outputWith (o : Nat → Nat → List Line) (m : Ms) (lines : Nat) : List Str
   | .error (.figureTooTall _) => ["  error G07038"]
   | .error _ => ["  error failure"]
   | .ok final =>
-    match (close e (drainCarry e final)).done.reverse with
+    match (close e (drainAll e final)).done.reverse with
     | [] => ["  1 0 -"]
     | pages => pages.map pageText
 

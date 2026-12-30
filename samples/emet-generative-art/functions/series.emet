@@ -5,321 +5,321 @@ import "./experiments.emet"
 import "./shape.emet"
 
 @block("silver-thread-01")
-pub silverThread01 :: String -> Drawing
-silverThread01 alt = silverThread 1 alt
+pub silverThread01 :: Int -> String -> Drawing
+silverThread01 seed alt = silverThread seed 1 alt
 
 @block("silver-thread-02")
-pub silverThread02 :: String -> Drawing
-silverThread02 alt = silverThread 2 alt
+pub silverThread02 :: Int -> String -> Drawing
+silverThread02 seed alt = silverThread seed 2 alt
 
 @block("silver-thread-03")
-pub silverThread03 :: String -> Drawing
-silverThread03 alt = silverThread 3 alt
+pub silverThread03 :: Int -> String -> Drawing
+silverThread03 seed alt = silverThread seed 3 alt
 
 @block("silver-thread-04")
-pub silverThread04 :: String -> Drawing
-silverThread04 alt = silverThread 4 alt
+pub silverThread04 :: Int -> String -> Drawing
+silverThread04 seed alt = silverThread seed 4 alt
 
 @block("silver-thread-05")
-pub silverThread05 :: String -> Drawing
-silverThread05 alt = silverThread 5 alt
+pub silverThread05 :: Int -> String -> Drawing
+silverThread05 seed alt = silverThread seed 5 alt
 
 @block("silver-thread-06")
-pub silverThread06 :: String -> Drawing
-silverThread06 alt = plate alt (background (:"ink-ffffff") : moireFences)
+pub silverThread06 :: Int -> String -> Drawing
+silverThread06 seed alt = plate alt (background (:"ink-ffffff") : moireFences seed)
 
 @block("silver-thread-07")
-pub silverThread07 :: String -> Drawing
-silverThread07 alt = plate alt (background (:"ink-ffffff") : caustic)
+pub silverThread07 :: Int -> String -> Drawing
+silverThread07 seed alt = plate alt (background (:"ink-ffffff") : caustic seed)
 
 @block("silver-thread-08")
-pub silverThread08 :: String -> Drawing
-silverThread08 alt = plate alt (background (:"ink-ffffff") : switchbacks)
+pub silverThread08 :: Int -> String -> Drawing
+silverThread08 seed alt = plate alt (background (:"ink-ffffff") : switchbacks seed)
 
 @block("silver-thread-09")
-pub silverThread09 :: String -> Drawing
-silverThread09 alt = plate alt (background (:"ink-ffffff") : parabolaNet)
+pub silverThread09 :: Int -> String -> Drawing
+silverThread09 seed alt = plate alt (background (:"ink-ffffff") : parabolaNet seed)
 
 @block("silver-thread-10")
-pub silverThread10 :: String -> Drawing
-silverThread10 alt = plate alt (background (:"ink-ffffff") : splitShell)
+pub silverThread10 :: Int -> String -> Drawing
+silverThread10 seed alt = plate alt (background (:"ink-ffffff") : splitShell seed)
 
 @block("tidal-echo-01")
-pub tidalEcho01 :: String -> Drawing
-tidalEcho01 alt = tidalEcho 1 alt
+pub tidalEcho01 :: Int -> String -> Drawing
+tidalEcho01 seed alt = tidalEcho seed 1 alt
 
 @block("tidal-echo-02")
-pub tidalEcho02 :: String -> Drawing
-tidalEcho02 alt = tidalEcho 2 alt
+pub tidalEcho02 :: Int -> String -> Drawing
+tidalEcho02 seed alt = tidalEcho seed 2 alt
 
 @block("tidal-echo-03")
-pub tidalEcho03 :: String -> Drawing
-tidalEcho03 alt = tidalEcho 3 alt
+pub tidalEcho03 :: Int -> String -> Drawing
+tidalEcho03 seed alt = tidalEcho seed 3 alt
 
 @block("tidal-echo-04")
-pub tidalEcho04 :: String -> Drawing
-tidalEcho04 alt = tidalEcho 4 alt
+pub tidalEcho04 :: Int -> String -> Drawing
+tidalEcho04 seed alt = tidalEcho seed 4 alt
 
 @block("tidal-echo-05")
-pub tidalEcho05 :: String -> Drawing
-tidalEcho05 alt = tidalEcho 5 alt
+pub tidalEcho05 :: Int -> String -> Drawing
+tidalEcho05 seed alt = tidalEcho seed 5 alt
 
 @block("tidal-echo-06")
-pub tidalEcho06 :: String -> Drawing
-tidalEcho06 alt = plate alt (background (:"ink-e1e9da") : riverBranches)
+pub tidalEcho06 :: Int -> String -> Drawing
+tidalEcho06 seed alt = plate alt (background (:"ink-e1e9da") : riverBranches seed)
 
 @block("tidal-echo-07")
-pub tidalEcho07 :: String -> Drawing
-tidalEcho07 alt = plate alt (background (:"ink-e1e9da") : rainShadows)
+pub tidalEcho07 :: Int -> String -> Drawing
+tidalEcho07 seed alt = plate alt (background (:"ink-e1e9da") : rainShadows seed)
 
 @block("tidal-echo-08")
-pub tidalEcho08 :: String -> Drawing
-tidalEcho08 alt = plate alt (background (:"ink-e1e9da") : iceFractures)
+pub tidalEcho08 :: Int -> String -> Drawing
+tidalEcho08 seed alt = plate alt (background (:"ink-e1e9da") : iceFractures seed)
 
 @block("tidal-echo-09")
-pub tidalEcho09 :: String -> Drawing
-tidalEcho09 alt = plate alt (background (:"ink-e1e9da") : deltaBanks)
+pub tidalEcho09 :: Int -> String -> Drawing
+tidalEcho09 seed alt = plate alt (background (:"ink-e1e9da") : deltaBanks seed)
 
 @block("tidal-echo-10")
-pub tidalEcho10 :: String -> Drawing
-tidalEcho10 alt = plate alt (background (:"ink-e1e9da") : tidalWindows)
+pub tidalEcho10 :: Int -> String -> Drawing
+tidalEcho10 seed alt = plate alt (background (:"ink-e1e9da") : tidalWindows seed)
 
 @block("orbital-drift-01")
-pub orbitalDrift01 :: String -> Drawing
-orbitalDrift01 alt = orbitalDrift 1 alt
+pub orbitalDrift01 :: Int -> String -> Drawing
+orbitalDrift01 seed alt = orbitalDrift seed 1 alt
 
 @block("orbital-drift-02")
-pub orbitalDrift02 :: String -> Drawing
-orbitalDrift02 alt = orbitalDrift 2 alt
+pub orbitalDrift02 :: Int -> String -> Drawing
+orbitalDrift02 seed alt = orbitalDrift seed 2 alt
 
 @block("orbital-drift-03")
-pub orbitalDrift03 :: String -> Drawing
-orbitalDrift03 alt = plate alt (background (:"ink-171326") : orbitalCrossfeed)
+pub orbitalDrift03 :: Int -> String -> Drawing
+orbitalDrift03 seed alt = plate alt (background (:"ink-171326") : orbitalCrossfeed seed)
 
 @block("orbital-drift-04")
-pub orbitalDrift04 :: String -> Drawing
-orbitalDrift04 alt = orbitalDrift 4 alt
+pub orbitalDrift04 :: Int -> String -> Drawing
+orbitalDrift04 seed alt = orbitalDrift seed 4 alt
 
 @block("orbital-drift-05")
-pub orbitalDrift05 :: String -> Drawing
-orbitalDrift05 alt = orbitalDrift 5 alt
+pub orbitalDrift05 :: Int -> String -> Drawing
+orbitalDrift05 seed alt = orbitalDrift seed 5 alt
 
 @block("orbital-drift-06")
-pub orbitalDrift06 :: String -> Drawing
-orbitalDrift06 alt = plate alt (background (:"ink-212e45") : transitChord)
+pub orbitalDrift06 :: Int -> String -> Drawing
+orbitalDrift06 seed alt = plate alt (background (:"ink-212e45") : transitChord seed)
 
 @block("orbital-drift-07")
-pub orbitalDrift07 :: String -> Drawing
-orbitalDrift07 alt = plate alt (background (:"ink-212e45") : eclipseSteps)
+pub orbitalDrift07 :: Int -> String -> Drawing
+orbitalDrift07 seed alt = plate alt (background (:"ink-212e45") : eclipseSteps seed)
 
 @block("orbital-drift-08")
-pub orbitalDrift08 :: String -> Drawing
-orbitalDrift08 alt = plate alt (background (:"ink-212e45") : lunarDial)
+pub orbitalDrift08 :: Int -> String -> Drawing
+orbitalDrift08 seed alt = plate alt (background (:"ink-212e45") : lunarDial seed)
 
 @block("orbital-drift-09")
-pub orbitalDrift09 :: String -> Drawing
-orbitalDrift09 alt = plate alt (background (:"ink-212e45") : driftLattice)
+pub orbitalDrift09 :: Int -> String -> Drawing
+orbitalDrift09 seed alt = plate alt (background (:"ink-212e45") : driftLattice seed)
 
 @block("orbital-drift-10")
-pub orbitalDrift10 :: String -> Drawing
-orbitalDrift10 alt = plate alt (background (:"ink-212e45") : brokenOrbit)
+pub orbitalDrift10 :: Int -> String -> Drawing
+orbitalDrift10 seed alt = plate alt (background (:"ink-212e45") : brokenOrbit seed)
 
 @block("folded-light-01")
-pub foldedLight01 :: String -> Drawing
-foldedLight01 alt = foldedLight 1 alt
+pub foldedLight01 :: Int -> String -> Drawing
+foldedLight01 seed alt = foldedLight seed 1 alt
 
 @block("folded-light-02")
-pub foldedLight02 :: String -> Drawing
-foldedLight02 alt = foldedLight 2 alt
+pub foldedLight02 :: Int -> String -> Drawing
+foldedLight02 seed alt = foldedLight seed 2 alt
 
 @block("folded-light-03")
-pub foldedLight03 :: String -> Drawing
-foldedLight03 alt = foldedLight 3 alt
+pub foldedLight03 :: Int -> String -> Drawing
+foldedLight03 seed alt = foldedLight seed 3 alt
 
 @block("folded-light-04")
-pub foldedLight04 :: String -> Drawing
-foldedLight04 alt = foldedLight 4 alt
+pub foldedLight04 :: Int -> String -> Drawing
+foldedLight04 seed alt = foldedLight seed 4 alt
 
 @block("folded-light-05")
-pub foldedLight05 :: String -> Drawing
-foldedLight05 alt = foldedLight 5 alt
+pub foldedLight05 :: Int -> String -> Drawing
+foldedLight05 seed alt = foldedLight seed 5 alt
 
 @block("folded-light-06")
-pub foldedLight06 :: String -> Drawing
-foldedLight06 alt = foldedLight 6 alt
+pub foldedLight06 :: Int -> String -> Drawing
+foldedLight06 seed alt = foldedLight seed 6 alt
 
 @block("folded-light-07")
-pub foldedLight07 :: String -> Drawing
-foldedLight07 alt = plate alt (background (:"ink-f7e4ca") : creaseMap)
+pub foldedLight07 :: Int -> String -> Drawing
+foldedLight07 seed alt = plate alt (background (:"ink-f7e4ca") : creaseMap seed)
 
 @block("folded-light-08")
-pub foldedLight08 :: String -> Drawing
-foldedLight08 alt = foldedLight 8 alt
+pub foldedLight08 :: Int -> String -> Drawing
+foldedLight08 seed alt = foldedLight seed 8 alt
 
 @block("folded-light-09")
-pub foldedLight09 :: String -> Drawing
-foldedLight09 alt = plate alt (background (:"ink-f7e4ca") : fanHinges)
+pub foldedLight09 :: Int -> String -> Drawing
+foldedLight09 seed alt = plate alt (background (:"ink-f7e4ca") : fanHinges seed)
 
 @block("folded-light-10")
-pub foldedLight10 :: String -> Drawing
-foldedLight10 alt = plate alt (background (:"ink-f7e4ca") : paperStair)
+pub foldedLight10 :: Int -> String -> Drawing
+foldedLight10 seed alt = plate alt (background (:"ink-f7e4ca") : paperStair seed)
 
 @block("woven-crossing-01")
-pub wovenCrossing01 :: String -> Drawing
-wovenCrossing01 alt = wovenCrossing 1 alt
+pub wovenCrossing01 :: Int -> String -> Drawing
+wovenCrossing01 seed alt = wovenCrossing seed 1 alt
 
 @block("woven-crossing-02")
-pub wovenCrossing02 :: String -> Drawing
-wovenCrossing02 alt = wovenCrossing 2 alt
+pub wovenCrossing02 :: Int -> String -> Drawing
+wovenCrossing02 seed alt = wovenCrossing seed 2 alt
 
 @block("woven-crossing-03")
-pub wovenCrossing03 :: String -> Drawing
-wovenCrossing03 alt = wovenCrossing 3 alt
+pub wovenCrossing03 :: Int -> String -> Drawing
+wovenCrossing03 seed alt = wovenCrossing seed 3 alt
 
 @block("woven-crossing-04")
-pub wovenCrossing04 :: String -> Drawing
-wovenCrossing04 alt = wovenCrossing 4 alt
+pub wovenCrossing04 :: Int -> String -> Drawing
+wovenCrossing04 seed alt = wovenCrossing seed 4 alt
 
 @block("woven-crossing-05")
-pub wovenCrossing05 :: String -> Drawing
-wovenCrossing05 alt = wovenCrossing 5 alt
+pub wovenCrossing05 :: Int -> String -> Drawing
+wovenCrossing05 seed alt = wovenCrossing seed 5 alt
 
 @block("woven-crossing-06")
-pub wovenCrossing06 :: String -> Drawing
-wovenCrossing06 alt = plate alt (background (:"ink-212e45") : linkedRibbons)
+pub wovenCrossing06 :: Int -> String -> Drawing
+wovenCrossing06 seed alt = plate alt (background (:"ink-212e45") : linkedRibbons seed)
 
 @block("woven-crossing-07")
-pub wovenCrossing07 :: String -> Drawing
-wovenCrossing07 alt = wovenCrossing 7 alt
+pub wovenCrossing07 :: Int -> String -> Drawing
+wovenCrossing07 seed alt = wovenCrossing seed 7 alt
 
 @block("woven-crossing-08")
-pub wovenCrossing08 :: String -> Drawing
-wovenCrossing08 alt = plate alt (background (:"ink-212e45") : biasLadder)
+pub wovenCrossing08 :: Int -> String -> Drawing
+wovenCrossing08 seed alt = plate alt (background (:"ink-212e45") : biasLadder seed)
 
 @block("woven-crossing-09")
-pub wovenCrossing09 :: String -> Drawing
-wovenCrossing09 alt = plate alt (background (:"ink-212e45") : knotLedger)
+pub wovenCrossing09 :: Int -> String -> Drawing
+wovenCrossing09 seed alt = plate alt (background (:"ink-212e45") : knotLedger seed)
 
 @block("woven-crossing-10")
-pub wovenCrossing10 :: String -> Drawing
-wovenCrossing10 alt = plate alt (background (:"ink-212e45") : spacedPickets)
+pub wovenCrossing10 :: Int -> String -> Drawing
+wovenCrossing10 seed alt = plate alt (background (:"ink-212e45") : spacedPickets seed)
 
 @block("seed-rain-01")
-pub seedRain01 :: String -> Drawing
-seedRain01 alt = seedRain 1 alt
+pub seedRain01 :: Int -> String -> Drawing
+seedRain01 seed alt = seedRain seed 1 alt
 
 @block("seed-rain-02")
-pub seedRain02 :: String -> Drawing
-seedRain02 alt = seedRain 2 alt
+pub seedRain02 :: Int -> String -> Drawing
+seedRain02 seed alt = seedRain seed 2 alt
 
 @block("seed-rain-03")
-pub seedRain03 :: String -> Drawing
-seedRain03 alt = plate alt (background (:"ink-e1e9da") : particleFront)
+pub seedRain03 :: Int -> String -> Drawing
+seedRain03 seed alt = plate alt (background (:"ink-e1e9da") : particleFront seed)
 
 @block("seed-rain-04")
-pub seedRain04 :: String -> Drawing
-seedRain04 alt = seedRain 4 alt
+pub seedRain04 :: Int -> String -> Drawing
+seedRain04 seed alt = seedRain seed 4 alt
 
 @block("seed-rain-05")
-pub seedRain05 :: String -> Drawing
-seedRain05 alt = seedRain 5 alt
+pub seedRain05 :: Int -> String -> Drawing
+seedRain05 seed alt = seedRain seed 5 alt
 
 @block("seed-rain-06")
-pub seedRain06 :: String -> Drawing
-seedRain06 alt = plate alt (background (:"ink-0b253a") : seedSpiral)
+pub seedRain06 :: Int -> String -> Drawing
+seedRain06 seed alt = plate alt (background (:"ink-0b253a") : seedSpiral seed)
 
 @block("seed-rain-07")
-pub seedRain07 :: String -> Drawing
-seedRain07 alt = plate alt (background (:"ink-0b253a") : pairedSpores)
+pub seedRain07 :: Int -> String -> Drawing
+seedRain07 seed alt = plate alt (background (:"ink-0b253a") : pairedSpores seed)
 
 @block("seed-rain-08")
-pub seedRain08 :: String -> Drawing
-seedRain08 alt = plate alt (background (:"ink-0b253a") : seedComb)
+pub seedRain08 :: Int -> String -> Drawing
+seedRain08 seed alt = plate alt (background (:"ink-0b253a") : seedComb seed)
 
 @block("seed-rain-09")
-pub seedRain09 :: String -> Drawing
-seedRain09 alt = plate alt (background (:"ink-0b253a") : seedRings)
+pub seedRain09 :: Int -> String -> Drawing
+seedRain09 seed alt = plate alt (background (:"ink-0b253a") : seedRings seed)
 
 @block("seed-rain-10")
-pub seedRain10 :: String -> Drawing
-seedRain10 alt = plate alt (background (:"ink-0b253a") : seedDust)
+pub seedRain10 :: Int -> String -> Drawing
+seedRain10 seed alt = plate alt (background (:"ink-0b253a") : seedDust seed)
 
 @block("hinged-tiles-01")
-pub hingedTiles01 :: String -> Drawing
-hingedTiles01 alt = hingedTiles 1 alt
+pub hingedTiles01 :: Int -> String -> Drawing
+hingedTiles01 seed alt = hingedTiles seed 1 alt
 
 @block("hinged-tiles-02")
-pub hingedTiles02 :: String -> Drawing
-hingedTiles02 alt = plate alt (background (:"ink-212e45") : hingeCascade)
+pub hingedTiles02 :: Int -> String -> Drawing
+hingedTiles02 seed alt = plate alt (background (:"ink-212e45") : hingeCascade seed)
 
 @block("hinged-tiles-03")
-pub hingedTiles03 :: String -> Drawing
-hingedTiles03 alt = hingedTiles 3 alt
+pub hingedTiles03 :: Int -> String -> Drawing
+hingedTiles03 seed alt = hingedTiles seed 3 alt
 
 @block("hinged-tiles-04")
-pub hingedTiles04 :: String -> Drawing
-hingedTiles04 alt = hingedTiles 4 alt
+pub hingedTiles04 :: Int -> String -> Drawing
+hingedTiles04 seed alt = hingedTiles seed 4 alt
 
 @block("hinged-tiles-05")
-pub hingedTiles05 :: String -> Drawing
-hingedTiles05 alt = plate alt (background (:"ink-212e45") : hingedAperture)
+pub hingedTiles05 :: Int -> String -> Drawing
+hingedTiles05 seed alt = plate alt (background (:"ink-212e45") : hingedAperture seed)
 
 @block("hinged-tiles-06")
-pub hingedTiles06 :: String -> Drawing
-hingedTiles06 alt = plate alt (background (:"ink-f5eadc") : dominoWalls)
+pub hingedTiles06 :: Int -> String -> Drawing
+hingedTiles06 seed alt = plate alt (background (:"ink-f5eadc") : dominoWalls seed)
 
 @block("hinged-tiles-07")
-pub hingedTiles07 :: String -> Drawing
-hingedTiles07 alt = plate alt (background (:"ink-f5eadc") : isometricPavers)
+pub hingedTiles07 :: Int -> String -> Drawing
+hingedTiles07 seed alt = plate alt (background (:"ink-f5eadc") : isometricPavers seed)
 
 @block("hinged-tiles-08")
-pub hingedTiles08 :: String -> Drawing
-hingedTiles08 alt = plate alt (background (:"ink-f5eadc") : radialKeystones)
+pub hingedTiles08 :: Int -> String -> Drawing
+hingedTiles08 seed alt = plate alt (background (:"ink-f5eadc") : radialKeystones seed)
 
 @block("hinged-tiles-09")
-pub hingedTiles09 :: String -> Drawing
-hingedTiles09 alt = plate alt (background (:"ink-f5eadc") : stacks)
+pub hingedTiles09 :: Int -> String -> Drawing
+hingedTiles09 seed alt = plate alt (background (:"ink-f5eadc") : stacks seed)
 
 @block("hinged-tiles-10")
-pub hingedTiles10 :: String -> Drawing
-hingedTiles10 alt = plate alt (background (:"ink-f5eadc") : tiledMirror)
+pub hingedTiles10 :: Int -> String -> Drawing
+hingedTiles10 seed alt = plate alt (background (:"ink-f5eadc") : tiledMirror seed)
 
 @block("petal-compass-01")
-pub petalCompass01 :: String -> Drawing
-petalCompass01 alt = plate alt (background (:"ink-0b253a") : germination)
+pub petalCompass01 :: Int -> String -> Drawing
+petalCompass01 seed alt = plate alt (background (:"ink-0b253a") : germination seed)
 
 @block("petal-compass-02")
-pub petalCompass02 :: String -> Drawing
-petalCompass02 alt = plate alt (background (:"ink-0b253a") : flowerCrossSection)
+pub petalCompass02 :: Int -> String -> Drawing
+petalCompass02 seed alt = plate alt (background (:"ink-0b253a") : flowerCrossSection seed)
 
 @block("petal-compass-03")
-pub petalCompass03 :: String -> Drawing
-petalCompass03 alt = plate alt (background (:"ink-0b253a") : leafVeins)
+pub petalCompass03 :: Int -> String -> Drawing
+petalCompass03 seed alt = plate alt (background (:"ink-0b253a") : leafVeins seed)
 
 @block("petal-compass-04")
-pub petalCompass04 :: String -> Drawing
-petalCompass04 alt = petalCompass 4 alt
+pub petalCompass04 :: Int -> String -> Drawing
+petalCompass04 seed alt = petalCompass seed 4 alt
 
 @block("petal-compass-05")
-pub petalCompass05 :: String -> Drawing
-petalCompass05 alt = plate alt (background (:"ink-0b253a") : floatingSepals)
+pub petalCompass05 :: Int -> String -> Drawing
+petalCompass05 seed alt = plate alt (background (:"ink-0b253a") : floatingSepals seed)
 
 @block("petal-compass-06")
-pub petalCompass06 :: String -> Drawing
-petalCompass06 alt = plate alt (background (:"ink-171326") : wildIris)
+pub petalCompass06 :: Int -> String -> Drawing
+petalCompass06 seed alt = plate alt (background (:"ink-171326") : wildIris seed)
 
 @block("petal-compass-07")
-pub petalCompass07 :: String -> Drawing
-petalCompass07 alt = plate alt (background (:"ink-171326") : stemFork)
+pub petalCompass07 :: Int -> String -> Drawing
+petalCompass07 seed alt = plate alt (background (:"ink-171326") : stemFork seed)
 
 @block("petal-compass-08")
-pub petalCompass08 :: String -> Drawing
-petalCompass08 alt = plate alt (background (:"ink-171326") : rosetteChain)
+pub petalCompass08 :: Int -> String -> Drawing
+petalCompass08 seed alt = plate alt (background (:"ink-171326") : rosetteChain seed)
 
 @block("petal-compass-09")
-pub petalCompass09 :: String -> Drawing
-petalCompass09 alt = plate alt (background (:"ink-171326") : plume)
+pub petalCompass09 :: Int -> String -> Drawing
+petalCompass09 seed alt = plate alt (background (:"ink-171326") : plume seed)
 
 @block("petal-compass-10")
-pub petalCompass10 :: String -> Drawing
-petalCompass10 alt = plate alt (background (:"ink-171326") : canopy)
+pub petalCompass10 :: Int -> String -> Drawing
+petalCompass10 seed alt = plate alt (background (:"ink-171326") : canopy seed)

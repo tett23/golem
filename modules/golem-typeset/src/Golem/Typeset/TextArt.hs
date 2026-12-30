@@ -25,12 +25,13 @@ import Data.Text.Read qualified as TR
 import Golem.Assemble (Book (..))
 import Golem.Doc.Drawing qualified as D
 import Golem.Doc.IR
-import Golem.Font (GlyphOutline (..), NonOutlineGlyph (..), OutlineSegment (..))
+import Golem.Font (GlyphOutline (..), NonOutlineGlyph (..))
 import Golem.LayoutSpec (PageGeometry (..), baselineRatio, pageGeometry)
 import Golem.Length (Sp, Unit (Pt), fromSp)
 import Golem.Project.Style.Types (Style)
 import Golem.Syntax
 import Golem.Typeset.Fonts (FontProvider, LoadedFonts (..), PdfInput (..), Shaped (..), Shaping (..), bookTextArts, loadPdfFonts, textArtRole)
+import Golem.Typeset.Label (outlineSegments)
 import Golem.Typeset.Svg (layoutDrawing, standaloneDrawingSvg)
 
 {- | The features a picture is shaped without: kerning, ligatures and the
@@ -63,23 +64,9 @@ textArtDrawing fonts style size t = do
       OutlinePath segs ->
         let (ox, oy) = shOffset g
             at (ex, ey) = ((x + ox + ex) * pt, baseline - (oy + ey) * pt)
-         in pure [D.Path (Just (D.SolidFill (D.processPaint (0, 0, 0, 100)))) Nothing ss | let ss = segments at segs, not (null ss)]
+         in pure [D.Path (Just (D.SolidFill (D.processPaint (0, 0, 0, 100)))) Nothing ss | let ss = outlineSegments at segs, not (null ss)]
       OutlineUnconvertible kind -> Left ((if kind == ColorGlyph then "カラーのグリフ" else "ビットマップのグリフ") <> "は輪郭を持ちません: " <> shText g)
       OutlineReadFailure -> Left ("グリフの輪郭を読み取れません: " <> shText g)
-    -- the segments in points; a quadratic curve as the cubic it is
-    segments at = go (0, 0)
-      where
-        go _ [] = []
-        go cur (s : rest) = case s of
-          OutlineMove p -> D.MoveTo (at p) : go p rest
-          OutlineLine p -> D.LineTo (at p) : go p rest
-          OutlineQuad c p ->
-            let c1 = mix cur c
-                c2 = mix p c
-             in D.CurveTo (at c1) (at c2) (at p) : go p rest
-          OutlineCubic a b p -> D.CurveTo (at a) (at b) (at p) : go p rest
-          OutlineClose -> D.ClosePath : go cur rest
-        mix (ax, ay) (cx, cy) = (ax + 2 / 3 * (cx - ax), ay + 2 / 3 * (cy - ay))
 
 {- | The source of the figure of the n-th picture of a book, with its least
 scale, by which the layout knows the figure and its scale.

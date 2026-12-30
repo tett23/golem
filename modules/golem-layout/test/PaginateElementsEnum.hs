@@ -22,7 +22,7 @@ flow index piece =
       at = mkSpan (FileId 0) index (index + 1)
    in case piece of
         Rule -> (FRuled identifier (Just (RuleSide 0 0 1 False Nothing)) Nothing False (RuleGrid 10 8) 0 (RuledLines defaultKeep [line]), [identifier])
-        Code -> (FCode (codeGeometry 8 10 8 0) 0 1 False [line], [identifier])
+        Code -> (FCode (codeGeometry 8 10 8 0) 0 1 defaultKeep False [line], [identifier])
         Columns -> (FSwitchColumns (ColumnSet 2 0 0 0), [])
         Restore -> (FRestoreColumns, [])
         NeedRows -> (FNeedLines at 2, [])

@@ -1028,7 +1028,10 @@ evaluateDrawingEntry root path style entry = do
           | Just DrawingBlockFunction {bfCallDrawing = call} <- Map.lookup path (embedFunctionNamespaces (drawingHandlers style) program) >>= Map.lookup entry . fnBlock ->
               case fst (call Nothing [] Nothing [] at) of
                 Left ds -> Left (ProjectFailure ds infos)
-                Right declared -> either bad Right (resolveDrawing style declared)
+                Right declared -> case resolveDrawing style at declared of
+                  -- a value the drawing cannot have is of the SVG here, as before; a formula has its own code (root ADR 0808)
+                  Left ds -> Left (ProjectFailure [if diagCode d == DiagnosticCode "E06104" then diagnostic "G08122" Error at (diagMessage d) else d | d <- ds] (infos <> fallback))
+                  Right drawing -> Right drawing
           | otherwise -> bad ("公開ブロック関数は Layout.Drawing を返す必要があります: " <> entry)
 
 {- | The handlers of golem svg: no file, and the settings of the style it
