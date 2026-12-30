@@ -907,6 +907,7 @@ flowchart TD
     lsp --> preflight
     markdown --> assemble
     markdown --> bibliography
+    markdown --> project
     pdf --> geometry
     svg --> geometry
     wasm --> driver
@@ -939,6 +940,7 @@ PDF 経路のモジュールだけが、レイアウト IR、シェイピング[
 - golem-font は長さを持たず、位置と寸法をフォントの単位で返すので、golem-length に依存しない。
 - golem-markdown は、Markdown の出力（[root ADR 0606](adr/0606-markdown-output-target.md)）と取り込み（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)）を持つ。
   取り込みは、ソフトな改行を空白にするかを文字クラスで決めるので、golem-unicode に依存する。
+  定理の段落スタイルの名前が組み込みの段落スタイルと重ならないように、golem-project にも依存する（[root ADR 0855](adr/0855-add-theorem-styles-on-latex-import.md)）。
   golem-cli は取り込みのコマンドだけを持ち、解析と変換は golem-markdown にある。
 - golem-unicode は base、containers、text だけに依存し、golem のどのパッケージにも依存しない（[docs/adr/0411](adr/0411-segment-graphemes-and-words-in-haskell.md)）。
   UAX #29 の拡張書記素クラスタの分割（`Golem.Unicode.Grapheme`）と語の境界（`Golem.Unicode.Word`）、一般カテゴリが L か N かの判定（`Golem.Unicode.Category`）、JLReq の文字クラス（`Golem.Unicode.CharClass`）を持つ。
@@ -16610,7 +16612,7 @@ Golem の操作は、すべて `golem` という一つの実行ファイルの�
 | `golem plugin lock` | `plugins.lock` を更新する |
 | `golem import aozora INPUT --output OUTPUT` | 青空文庫のテキストを UTF-8 の Golem 原稿に変換する（[root ADR 0541](adr/0541-import-aozora-manuscripts-explicitly.md)） |
 | `golem import markdown INPUT --output OUTPUT [--dialect gfm\|zenn] [--figure-alt FILE]` | Markdown（GFM または Zenn）を UTF-8 の Golem 原稿に変換する。`-` は標準入力と標準出力（[root ADR 0607](adr/0607-import-markdown-as-golem-source.md)、[root ADR 0666](adr/0666-manuscript-conversion.md)） |
-| `golem import latex INPUT --output OUTPUT [--figure-alt FILE]` | LaTeX を UTF-8 の Golem 原稿に変換する（[root ADR 0666](adr/0666-manuscript-conversion.md)） |
+| `golem import latex INPUT --output OUTPUT [--figure-alt FILE] [--snapshot-stdin --format json [--project DIR]]` | LaTeX を UTF-8 の Golem 原稿に変換し、足りない定理の設定を `style.toml` に足す（[root ADR 0666](adr/0666-manuscript-conversion.md)、[root ADR 0855](adr/0855-add-theorem-styles-on-latex-import.md)） |
 | `golem import tikz INPUT --output OUTPUT [--figure-alt FILE]` | 単体の TikZ を UTF-8 の Golem 原稿に変換する（[root ADR 0666](adr/0666-manuscript-conversion.md)） |
 | `golem import bibtex INPUT --output OUTPUT` | UTF-8 の BibTeX 書誌を新規の CSL-JSON ファイルに変換する（[root ADR 0682](adr/0682-bibtex-to-csl-json.md)） |
 | `golem inspect <file> [--as cst\|ast\|ir\|cbor]` | CST、AST、意味論 IR を人が読む木の形で、または意味論 IR の CBOR を表示する（[golem-cli ADR 0007](golem-cli/adr/0007-inspect-output.md)）。「[golem inspect](#golem-inspect)」の節を参照 |
@@ -17240,7 +17242,7 @@ LaTeX の変換の範囲は、公開された研究室の雛形で 3 件以上�
 | `\ruby{漢字}{かんじ}` | `[ruby かんじ: 漢字]` |
 | `\tableofcontents`、`\newpage`、`\clearpage` | `@toc`、`@page-break`。続く改ページは一つにする |
 | `\input`、`\include` | 指すファイルの中身を、その位置に続ける |
-| `\newtheorem` で宣言した環境 | 宣言した名前の `@style` の段落。題があるか、段落スタイルに使えない名前なら、環境ごと印にする |
+| `\newtheorem` で宣言した環境 | 最初の段落を、宣言した名前の `@style` の段落にし、続きは本文にする。題があるか、段落でも数式でもないもので始まるか、頭書きの付かないリストと注の中なら、環境ごと印にする（[定理の設定](#latex-の定理の設定)） |
 | `equation`、`align` などの数式、`$…$`、`\[…\]`、`tikzpicture`、`tikzcd`、`axis` | 数式と図。`align`、`gather`、`multline` は、星印のあるものも、環境ごと数式の中に書く。番号の付かない `\[…\]`、`$$…$$`、`equation*` は `equation*` で書く。`multline` は、番号の付く行のほかに `\notag` を足す。Golem の数式で読めない式と、中身のない `$ $` は印にする |
 
 式が読めるかの検査は、`style.toml` の `[math.macros]` の定義を使わない。
@@ -17250,10 +17252,87 @@ LaTeX の変換の範囲は、公開された研究室の雛形で 3 件以上�
 - `\centering`、`\noindent`、`\bibliographystyle`、`\pagestyle`、`\thispagestyle`、`\pagenumbering` は落とす（G10103）。
 - `\title`、`\author`、`\date` は、値を取り出す（G10104）。
 - `\documentclass` と `\usepackage` は、名前を書く（G10105）。
-- `\newtheorem` は、`style.toml` に足すスタイルの名前を書く（G10107）。
+- `\newtheorem` は、使わなかった宣言と、宣言のとおりに写せないことを書く（G10107）。足した段落スタイルか、足すべき段落スタイルは G10109 に書く。
 
 ラベルの名前は、英大文字を小文字に、使えない字の続きを一つの `-` に変え、空なら `label` とし、同じ名前には `-2`、`-3` と番号を付ける。
 変えた名前は警告（G10106）に書く。
+
+#### LaTeX の定理の設定
+
+`golem import latex` は、`\newtheorem` で宣言され、本文に現れる環境のために、`style.toml` に無い設定を足す（[root ADR 0855](adr/0855-add-theorem-styles-on-latex-import.md)）。
+題があるために未変換の印になる環境も含む。
+
+| 段落スタイル | `[theorems]` の設定 | すること |
+| --- | --- | --- |
+| ない | ない | `[paragraph-styles.<名前>]` と `[theorems.<名前>]` を足す |
+| ない | ある | `[paragraph-styles.<名前>]` だけを足す |
+| ある | ある | 何もしない |
+| ある | ない | 足さず、頭書きが付かないことを警告する（G10109） |
+
+`[theorems.<名前>]` には、頭書きの語の `name` と、番号の設定を書く。
+
+| 宣言 | 番号の設定 | 警告（G10107） |
+| --- | --- | --- |
+| `\newtheorem*{rem}{注}` | `numbered = false` | なし |
+| `\newtheorem{thm}{定理}[chapter]` など、階層 1 に写る見出しを指すもの | 自分の `counter` | なし |
+| `\newtheorem{lem}[thm]{補題}` | `thm` と同じ `counter` と `number` | なし |
+| `\newtheorem{thm}{定理}` | 自分の `counter` | 通しの番号が、章ごとの番号になる |
+| ほかの見出しやカウンターを指すもの | 自分の `counter` | 指した単位では数え直さない |
+
+番号を共有する環境のどれかの設定がすでにあれば、宣言の順で最初のものの `counter` と `number` を使う。
+なければ、おおもとの環境の段落スタイルの名前を `counter` にし、ほかの設定が使っている名前なら `-2`、`-3` と番号を付ける。
+`number` は、既定の `{chapter}.{n}` と違うときだけ書く。
+
+段落スタイルの名前は、環境の名前から次の順に作る。
+
+1. 英大文字を小文字にする。
+2. ASCII の使えない字の続きを、一つの `-` に替える。
+3. ASCII でない字は、`u` と 16 進の符号位置に替え、`-` で区切る。`定理` は `u5b9a-u7406` になる。
+4. 英小文字で始まらなければ、頭に `t-` を付ける。
+5. 組み込みの段落スタイルか、ほかの環境の名前と重なれば、`-2`、`-3` と番号を付ける。変えずに使える名前を先に決める。
+
+名前が変わったときは、警告（G10107）に対応を書く。
+頭書きの語に命令や数式が残るか、語が空なら、環境の元の名前を語にして警告する（G10107）。
+語の中のマクロは展開しない。
+同じ名前の宣言が重なれば、最初のものを使って警告する（G10107）。
+名前が空の宣言は使わない。
+
+本のルートは、OUTPUT のあるフォルダの、シンボリックリンクを解いたパスから上へたどり、最初に `manifest.toml` のあるフォルダである。
+次のすべてを満たすときだけ、`.gm` を書いた後に、ルートの直下の `style.toml` の末尾に足す。
+ファイルが無ければ作る。
+
+- OUTPUT が `-` ではなく、本のルートがある。
+- `style.toml` が無いか、シンボリックリンクでない、書き込める通常のファイルで、TOML として読める。
+- 足した全文を読み直した値が、今の値に、足す設定だけを加えた値と等しい。
+
+前からあるバイト列は変えない。
+一時ファイルに書いて置き換え、読んだ後に `style.toml` が変わっていれば書かない。
+足せなければ、理由と足すべき TOML を標準エラー出力に書き、`.gm` を書けていれば終了コードは 0 である。
+
+##### エディタへの答え
+
+`--snapshot-stdin` を付けると、ファイルを書かずに、`.gm` と足す設定を一行の JSON で標準出力に書く。
+`--output -` と `--format json` が要る。
+
+- 標準入力は、`golem kinsoku` と同じ `{"revision":…,"files":{…}}` の JSON である。パスは `--project` の DIR からの相対で、DIR がなければ INPUT のフォルダからの相対で書く。
+- 表にあるファイルは表の中身を、ないファイルはディスクを読む。
+- `--project DIR` は本のルートである。DIR に `manifest.toml` がなければ、親のフォルダはたどらず、設定を足せないものとして答える。
+
+```json
+{"schema":1,"gm":"…","style":{"status":"append","toml":"\n[paragraph-styles.thm]\n…","added":[{"environment":"thm","style":"thm","example":"定理 1.1","numbered":true,"shares":null}]}}
+```
+
+| `status` | 意味 | ほかのキー |
+| --- | --- | --- |
+| `none` | 足す設定がない | なし |
+| `append` | `toml` を、今の `style.toml` の中身の直後にそのままつなげばよい | `toml`、`added` |
+| `blocked` | DIR がないか、`style.toml` に足せない | `reason`、`toml`、`added` |
+
+`example` は章と番号を 1 とした頭書き、`shares` は番号を共有するおおもとの環境の頭書きの語である。
+diagnostics は標準エラー出力に書くが、答えと重なる、足した段落スタイルと足すべき段落スタイルの警告は出さない。
+
+`--project` か `--format json` を `--snapshot-stdin` なしで使うこと、INPUT の `-`、標準入力の表にある DIR の外のパスは、使い方の誤り（終了コード 2）である。
+標準入力を読めないときと、変換のエラーでは、答えを書かずに終了コード 1 とする。
 
 #### LaTeX の定義とファイル
 
@@ -17307,6 +17386,7 @@ INPUT が `-` なら標準入力から読み、OUTPUT が `-` なら標準出力
 出力先のファイルが既にあれば、`golem import aozora` と同じくエラーにして終了コード 1 とし、そのファイルを変えない。
 変換は、警告を出しても最後まで行う。
 diagnostics は、出力を書く前に、ほかのコマンドと同じく人が読む形で標準エラー出力に書く。
+定理の設定の警告は、`style.toml` を書いた後に書く。
 エラーがあれば、出力を書かずに終了コード 1 とする。
 入力が UTF-8 でなければ、G10001 のエラーとする。
 
