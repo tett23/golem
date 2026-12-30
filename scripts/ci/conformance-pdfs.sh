@@ -29,7 +29,7 @@ FIX=$ROOT/examples/driver
 SAMPLES=$ROOT/samples
 PROFILE=$HERE/testdata/conformance/golem-test-cmyk.icc
 list() {
-  printf '%s\n' kanikosen tempest figures conformance-horizontal conformance-vertical languages math
+  printf '%s\n' kanikosen tempest figures conformance-horizontal conformance-vertical languages math toc
 }
 case "${1-}" in
   --list) list; exit 0 ;;
@@ -135,6 +135,10 @@ fonts "$WORK/languages"
 declared math "$HERE/testdata/math-conformance"
 fonts "$WORK/math"
 cp "$SAMPLES/math/fonts/STIX2Math.otf" "$WORK/math/fonts/math.otf"
+# the tables of contents set by hand (root ADR 0850)
+declared toc "$HERE/testdata/toc-conformance"
+fonts "$WORK/toc"
+cp "$SAMPLES/math/fonts/STIX2Math.otf" "$WORK/toc/fonts/math.otf"
 for name in $(list); do pdf "$name" >"$WORK/log-$name" 2>&1 || { cat "$WORK/log-$name" >&2; exit 1; }; done
 screen conformance-horizontal "$FIX/conformance"
 screen conformance-vertical "$FIX/conformance" style-vertical.toml manifest-vertical.toml
