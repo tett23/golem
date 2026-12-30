@@ -1,7 +1,7 @@
 {- | The blocks that cannot be shortened, the headings and the paragraphs
 beside wrapped figures around the frames of wrap around (root ADR 0456).
 -}
-module AroundBlocksSpec (aroundBlocksTests) where
+module AroundBlocksSpec (aroundBlocksTests, aroundAt) where
 
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS

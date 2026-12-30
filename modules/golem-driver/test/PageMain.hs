@@ -53,6 +53,7 @@ import ParagraphWrapPitchSpec (paragraphWrapPitchTests)
 import ReuseSpec
 import RunningHeadMarkupSpec (runningHeadMarkupTests)
 import SeparatorSpec (visibleSeparatorTests)
+import SettledRoundsSpec (settledRoundsTests)
 import ShapePathsSpec (shapePathsTests)
 import SinglePageSpec qualified
 import SoftHyphenSpec (softHyphenTests)
@@ -171,5 +172,6 @@ tests =
       testGroup "the alignment, spaces and end indent of paragraph styles (docs/adr/0189)" alignSpaceTests,
       testGroup "the named arguments of @style in the PDF (root ADR 0467)" styleArgumentsPdfTests,
       testGroup "the spaces of paragraph styles redefined in files (docs/adr/0217)" fileSpacesTests,
-      testGroup "the compositions reused between the rounds of page references (docs/adr ADR 0251)" reuseTests
+      testGroup "the compositions reused between the rounds of page references (docs/adr ADR 0251)" reuseTests,
+      testGroup "the end of the rounds of page references (root ADR 0867)" settledRoundsTests
     ]

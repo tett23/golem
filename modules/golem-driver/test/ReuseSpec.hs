@@ -12,7 +12,7 @@ composed again in the second round, twice it.
 I1, the PDF the same as without the reuse, is not compared directly; I2 to
 I4 and the goldens of the fixtures laid out in several rounds hold it.
 -}
-module ReuseSpec (reuseTests) where
+module ReuseSpec (reuseTests, pagesWith, withInput) where
 
 import Data.ByteString qualified as BS
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
@@ -169,6 +169,6 @@ reuseTests =
             modifyIORef' calls (+ 1)
             n <- readIORef calls
             pure (Right (n, pagesWith (if odd n then [["a"], []] else [[], ["a"]])))
-      _ <- fixpointWith emptyAssumed (const id) Map.empty (const (mkSpan (FileId 0) 0 0)) (const "") (\_ _ -> Map.empty) (\_ _ -> Map.empty) flipping
+      _ <- fixpointWith (\_ _ _ -> Nothing) emptyAssumed (const id) Map.empty (const (mkSpan (FileId 0) 0 0)) (const "") (\_ _ -> Map.empty) (\_ _ -> Map.empty) flipping
       readIORef seen >>= (@?= [Nothing, Just 1, Just 2, Just 3, Just 4]) . reverse
   ]
