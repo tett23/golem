@@ -2,6 +2,7 @@ module Main (main) where
 
 import Control.Monad (forM_, replicateM, unless)
 import Data.ByteString qualified as BS
+import Data.Char (isAsciiLower, isDigit)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -12,6 +13,7 @@ import Golem.Doc.IR
 import Golem.Markdown
 import Golem.Markdown.Convert (ByteSpan (..), ConversionWarning (..), Dialect (..), MarkdownDialect (..), importManuscript)
 import Golem.Markdown.Import (convertMarkdown, importMarkdown)
+import Golem.Markdown.Inline (normalizeLabel)
 import Golem.Markdown.Parse (parseLinkDestinations, parseMarkdown)
 import Golem.Markdown.Tree (DestinationSpan (..))
 import Golem.Markdown.Tree qualified as P
@@ -245,6 +247,49 @@ boundaries =
     ("ruby with rp", "<ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby>\n", "[ruby かんじ: 漢字]\n", [])
   ]
 
+{- | The inputs of the boundary table of root ADR 0854: the Markdown, the
+Golem source, and the codes of the diagnostics.
+-}
+noteBoundaries :: [(String, Text, Text, [Text])]
+noteBoundaries =
+  [ ("no footnote", "a\n", "a\n", []),
+    ("one footnote [^1]", "a[^1]\n\n[^1]: n\n", "a[note fn-1]\n\n@note fn-1\n  n\n", []),
+    ("the definitions of [^2] and [^1] in this order", "a[^1] b[^2]\n\n[^2]: n\n\n[^1]: m\n", "a[note fn-1] b[note fn-2]\n\n@note fn-2\n  n\n\n@note fn-1\n  m\n", []),
+    ("[^Note] and [^note]", "a[^Note] b[^note]\n\n[^note]: n\n", "a[note fn-note] b\n\n@note fn-note\n  n\n", ["G10010"]),
+    ("a label that is not ASCII", "a[^注]\n\n[^注]: n\n", "a[note fnx-e6b3a8]\n\n@note fnx-e6b3a8\n  n\n", []),
+    ("a label that looks like the bytes of another", "a[^注] b[^x-e6b3a8]\n\n[^注]: n\n\n[^x-e6b3a8]: m\n", "a[note fnx-e6b3a8] b[note fn-x-e6b3a8]\n\n@note fnx-e6b3a8\n  n\n\n@note fn-x-e6b3a8\n  m\n", []),
+    ("[^a.b] and [^a-b]", "a[^a.b] b[^a-b]\n\n[^a.b]: n\n\n[^a-b]: m\n", "a[note fnx-612e62] b[note fn-a-b]\n\n@note fnx-612e62\n  n\n\n@note fn-a-b\n  m\n", []),
+    ("a byte below 16", "a[^\x01]\n\n[^\x01]: n\n", "a[note fnx-01]\n\n@note fnx-01\n  n\n", [])
+  ]
+
+{- | Labels of footnotes that are different after normalization: letters,
+digits, signs, and labels that look like the names made from others.
+-}
+genLabels :: Gen [Text]
+genLabels = Map.elems . Map.fromList . map (\l -> (normalizeLabel l, l)) <$> Gen.list (Range.constant 1 6) text
+  where
+    text =
+      Gen.frequency
+        [ (4, T.pack <$> Gen.list (Range.linear 1 4) (Gen.element ("ab12-_" :: String))),
+          (4, T.pack <$> Gen.list (Range.linear 1 4) (Gen.element ("abAB1-_.:#注脚éß" :: String))),
+          (1, Gen.element ["x-e6b3a8", "fnx-e6b3a8", "e6b3a8", "注", "x-2e", ".", "fn-1", "1"])
+        ]
+
+-- | Markdown with a paragraph for each reference and a definition for each label.
+withNotes :: [Text] -> [Text] -> Text
+withNotes refs defs = T.intercalate "\n\n" (["本文[^" <> l <> "]。" | l <- refs] <> ["[^" <> l <> "]: 注" | l <- defs]) <> "\n"
+
+-- | The names of the footnotes of a source, in the order of their definitions.
+noteNames :: Text -> [Text]
+noteNames src = [name | l <- T.lines src, Just name <- [T.stripPrefix "@note " l]]
+
+-- | The source with each footnote named by the number of its definition.
+numberedNotes :: Text -> Text
+numberedNotes src = foldl number src (zip [1 :: Int ..] (noteNames src))
+  where
+    number t (k, name) =
+      T.replace ("@note " <> name <> "\n") ("@note #" <> T.pack (show k) <> "\n") (T.replace ("[note " <> name <> "]") ("[note #" <> T.pack (show k) <> "]") t)
+
 -- | Elements that are changed or dropped, with the codes they give.
 changed :: [(String, Text, [Text])]
 changed =
@@ -436,6 +481,42 @@ tests commonMark gfm =
       testCase "root ADR 0607 I3: an image alone in a quote or a note is its alternative text" $ do
         convert "> ![a](b.png)\n" @?= ("@style quote\na\n", ["G10003"])
         fst (convert "a[^1]\n\n[^1]: ![x](y.png)\n") @?= "a[note fn-1]\n\n@note fn-1\n  x\n",
+      testGroup
+        "root ADR 0854 I1, I2, I3, I4: the names of footnotes, in GFM and in Zenn"
+        [ testCase name $ do
+            convert md @?= (out, codes)
+            zenn md @?= out
+        | (name, md, out, codes) <- noteBoundaries
+        ],
+      testCase "root ADR 0854 I3: a footnote added at the front leaves the lines of the others as they are" $
+        fst (convert (withNotes ["new", "1", "注"] ["new", "1", "注"]))
+          @?= "本文[note fn-new]。\n\n本文[note fn-1]。\n\n本文[note fnx-e6b3a8]。\n\n@note fn-new\n  注\n\n@note fn-1\n  注\n\n@note fnx-e6b3a8\n  注\n",
+      testProperty "root ADR 0854 I1, I2: different labels have different names of the characters of @note" $ property $ do
+        labels <- forAll genLabels
+        let names = noteNames (fst (convert (withNotes labels labels)))
+        annotateShow names
+        cover 20 "a label with other characters" (any ("fnx-" `T.isPrefixOf`) names)
+        cover 20 "a label of the characters of @note" (any ("fn-" `T.isPrefixOf`) names)
+        length names === length labels
+        Set.size (Set.fromList names) === length labels
+        Hedgehog.assert (all (T.all (\c -> isAsciiLower c || isDigit c || c `elem` ("-_" :: String))) names),
+      testProperty "root ADR 0854 I3: the name of a footnote does not change with the other footnotes and their order" $ property $ do
+        labels <- forAll genLabels
+        others <- forAll (Gen.shuffle =<< Gen.subsequence labels)
+        let names ls = Map.fromList (zip ls (noteNames (fst (convert (withNotes ls ls)))))
+        cover 20 "some of several footnotes" (length others > 1)
+        names others === Map.restrictKeys (names labels) (Set.fromList others),
+      testProperty "root ADR 0854 I4: but for the names, the source and the diagnostics are those of footnotes labelled by their numbers" $ property $ do
+        labels <- forAll genLabels
+        counts <- forAll (mapM (const (Gen.int (Range.constant 0 2))) labels)
+        let used = [l | (l, n) <- zip labels counts, n > 0]
+            numbers = Map.fromList (zip used [1 :: Int ..] <> zip [l | (l, 0) <- zip labels counts] [100 ..])
+            digits l = T.pack (show (numbers Map.! l))
+            refs = concat (zipWith (flip replicate) labels counts)
+            (out, codes) = convert (withNotes refs labels)
+            (out', codes') = convert (withNotes (map digits refs) (map digits labels))
+        noteNames out' === ["fn-" <> digits l | l <- used]
+        (numberedNotes out, codes) === (numberedNotes out', codes'),
       testCase "root ADR 0607 I5: a diagnostic points at the Markdown line of its element" $ do
         let (_, ds) = convertMarkdown (FileId 0) "a\n\n~~b~~\n"
         map (spanStart . diagSpan) ds @?= [3],
@@ -489,17 +570,17 @@ tests commonMark gfm =
             (mZenn, _, _) = importManuscript (Markdown Zenn) [] (FileId 0) inp
         fmap decodeUtf8 mGfm @?= Just ":::message hello :::\n\n$x+1$\n"
         fmap decodeUtf8 mZenn @?= Just "注: hello\n\n[math: x+1]\n",
-      testCase "root_adr0666_a1_zenn_footnotes: a footnote is numbered through the document, whatever stands between its reference and its definition" $ do
+      testCase "root_adr0666_a1_zenn_footnotes: a footnote is read through the document, whatever stands between its reference and its definition" $ do
         let md = "一[^b]と二[^a]。\n\n[^a]: 甲\n\n:::message\n三[^c]。\n:::\n\n$$\nx\n$$\n\n[^b]: 乙と$y$\n[^c]: 丙\n"
             (out, _, ds) = importManuscript (Markdown Zenn) [] (FileId 0) (encodeUtf8 md)
         ds @?= []
         fmap decodeUtf8 out
-          @?= Just "一[note fn-2]と二[note fn-1]。\n\n注: 三[note fn-3]。\n\n@math\n```tex\nx\n```\n\n@note fn-1\n  甲\n\n@note fn-2\n  乙と[math: y]\n\n@note fn-3\n  丙\n",
+          @?= Just "一[note fn-b]と二[note fn-a]。\n\n注: 三[note fn-c]。\n\n@math\n```tex\nx\n```\n\n@note fn-a\n  甲\n\n@note fn-b\n  乙と[math: y]\n\n@note fn-c\n  丙\n",
       testCase "root_adr0666_a1_zenn_note_warnings: a second reference and a definition without a reference are warned about where they stand" $ do
         let md = "$$\nx\n$$\n\n一[^a]と二[^a]。\n\n:::message\n三\n:::\n\n[^a]: 甲\n[^b]: 乙\n"
             (out, _, ds) = importManuscript (Markdown Zenn) [] (FileId 0) (encodeUtf8 md)
             offset needle = BS.length (encodeUtf8 (fst (T.breakOn needle md)))
-        fmap decodeUtf8 out @?= Just "@math\n```tex\nx\n```\n\n一[note fn-1]と二。\n\n注: 三\n\n@note fn-1\n  甲\n"
+        fmap decodeUtf8 out @?= Just "@math\n```tex\nx\n```\n\n一[note fn-a]と二。\n\n注: 三\n\n@note fn-a\n  甲\n"
         ds
           @?= [ diagnostic "G10010" Warning (mkSpan (FileId 0) (offset "[^a]。") (offset "[^a]。")) "同じ脚注の二つめ以降の参照を落としました",
                 diagnostic "G10009" Warning (mkSpan (FileId 0) (offset "[^b]: ") (offset "[^b]: ")) "どこからも参照されない脚注の定義を落としました"
