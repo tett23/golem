@@ -58,6 +58,7 @@ library
                     Golem.Driver.RegexMatches
                     Golem.Driver.SheetPdf
                     Golem.Driver.Svg
+                    Golem.Driver.Unconverted
                     Golem.Driver.Version
                     Golem.Driver.Version.Embedded
   other-modules:    Golem.Driver.FontApproval
@@ -250,7 +251,7 @@ test-suite golem-driver-page-test
   type:             exitcode-stdio-1.0
   main-is:          PageMain.hs
   -- the modules of golem-evaluate that the tests import (root ADR 0434)
-  build-depends:    golem-evaluate
+  build-depends:    golem-evaluate, golem-markdown
   other-modules:
     AdjustOrderSpec
     AlignSpaceSpec
@@ -312,6 +313,7 @@ test-suite golem-driver-page-test
     StylesSpec
     TitleFormatSpec
     Support
+    UnconvertedSpec
     VerseLineNumbersSpec
 
 -- The tests of the outputs: HTML, EPUB and plain text, the goldens of the

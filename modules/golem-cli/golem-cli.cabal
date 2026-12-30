@@ -163,6 +163,7 @@ test-suite golem-cli-test
                     SpecimenSpec
                     SuiteLockCliSpec
                     TimingsSpec
+                    UnconvertedSpec
                     ValidateSpec
   -- -N: one capability per processor from the start, so that the count
   -- never changes while the suite runs (scripts/ci/rts-capabilities.sh)
