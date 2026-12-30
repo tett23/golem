@@ -33,6 +33,7 @@
 
 語の一字ずつに圏点を打ちます。
 句読点、括弧、空白には打ちません。
+PDF では、欧文の語にも打ちません。
 
 @label inline-color
 ## [code: \[color\]] 文字の色
@@ -54,7 +55,9 @@
 
 書き方：[code: [= sig.inline_style]]
 
-[code: style.toml] の [code: \[character-styles\]] で定義した文字スタイルを、語に付けます。
+名前を付けた文字スタイルを、語に付けます。
+文字スタイルは、[code: style.toml] の [code: \[character-styles\]] で定義します。
+[code: no-break] のように、初めから使えるものもあります。
 
 @label inline-outline
 ## [code: \[outline\]] 文字のアウトライン化

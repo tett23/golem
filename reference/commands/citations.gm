@@ -18,7 +18,7 @@
 書き方：[code: [= sig.inline_cites]]
 
 頁などの指定が違う文献の引用を、一つの印にまとめます。
-それぞれの本文に、[ref-title inline-cite]を一つずつ書きます。
+それぞれの本文に、[code: \[cite\]] を一つずつ書きます。
 
 @label block-bibliography
 ## [code: @bibliography] 参考文献の一覧

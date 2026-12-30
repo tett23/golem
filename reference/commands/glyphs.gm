@@ -18,6 +18,7 @@
 
 PDF で使う字形を、フォントの中の番号（CID）で選びます。
 HTML、EPUB、プレーンテキストには、[code: :] の後の文字が出ます。
+[code: font] と [code: collection] は省けません。
 
 @label inline-ot-features
 ## [code: \[ot-features\]] OpenType の機能
