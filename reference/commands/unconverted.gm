@@ -1,0 +1,24 @@
+@import generated/commands.gm * as sig
+
+# 未変換の印
+
+[code: golem import] が、変換できなかった箇所に書く命令です。
+新しく書くための命令ではありません。
+印が残っている原稿は、入稿用の [code: --profile prod] では組めません。
+
+@label inline-unconverted
+## [code: \[unconverted\]] 文の中の印
+
+書き方：[code: [= sig.inline_unconverted]]
+
+[code: text] は元の原稿の一部で、[code: source] は元のファイルでの位置です。
+Golem の書き方に直すか、内容が要らなければ消します。
+書きかけの出力では、印の位置に「未変換：」で始まる黒い札が入ります。
+
+@label block-unconverted
+## [code: @unconverted] ブロックの印
+
+書き方：[code: [= sig.block_unconverted]]
+
+すぐ次のコードブロックが、元の原稿の一部です。
+直すときは、コードブロックごと書き換えます。

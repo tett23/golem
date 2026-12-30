@@ -104,6 +104,9 @@ file = "commands/page-layout.gm"
 file = "commands/hide.gm"
 
 [[chapters]]
+file = "commands/unconverted.gm"
+
+[[chapters]]
 file = "commands/variables.gm"
 
 [[chapters]]
