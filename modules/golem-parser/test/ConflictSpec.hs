@@ -145,9 +145,10 @@ tests =
         (fence "```prose" conflict, ["G01104"]),
         ("@math\n" <> fence "```tikz" conflict, ["G01104"]),
         ("@caption 図\n@math\n" <> fence "```tikz conflict-example=true" conflict, ["G01104"]),
-        -- a formula is as one between $$, and not code
-        ("@math\n" <> fence "```" conflict, ["G01104"]),
-        -- @math of another language stays code (G02824), and tikz without it is code
+        -- only the tikz fence of @math is a drawing; the other fences after it, and tikz without it, are code blocks
+        ("@math\n" <> fence "```" conflict, ["G01105"]),
+        ("@math\n" <> fence "```tex" conflict, ["G01105"]),
+        ("@math\n" <> fence "```math" conflict, ["G01105"]),
         ("@math\n" <> fence "```python" conflict, ["G01105"]),
         (fence "```tikz" conflict, ["G01105"]),
         -- the other diagnostics of the syntax are left with G01105 only

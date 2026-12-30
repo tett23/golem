@@ -57,19 +57,17 @@ data CodeBody = CodeBody
     cbExample :: !Bool
   }
 
-{- | The code blocks that are set as code: not a formula nor a drawing after
-a @math, whose lines are the commands that draw it, as those between $$ are.
+{- | The code blocks but the drawings, a tikz fence after a @math, whose lines
+are the commands that draw it.
 -}
 codeBodies :: Node -> [CodeBody]
 codeBodies = walk False 0
   where
     walk afterMath start n
-      | nodeKind n == NCodeBlock = [b | not (afterMath && language n `elem` drawn), Just b <- [codeBody start n]]
+      | nodeKind n == NCodeBlock = [b | not (afterMath && language n == Just "tikz"), Just b <- [codeBody start n]]
       | otherwise =
           let math = nodeKind n == NAttributed && mathRow n
            in concat [walk math offset c | ChildNode offset _ c <- indexedChildrenAt start n]
-    -- the languages that @math reads (root ADR 0784)
-    drawn = [Nothing, Just "tex", Just "math", Just "tikz"]
     language n = listToMaybe [t | ElemToken (Token KWord t) <- nodeChildren n]
 
 {- | Whether @math is among the commands that take the block after them: those
