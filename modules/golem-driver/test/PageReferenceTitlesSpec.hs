@@ -22,8 +22,9 @@ targets =
     ("list", "@label list\n- 項目\n", "小見出し", True),
     ("table", "@label table\n| 甲 |\n|---|\n| 乙 |\n", "小見出し", True),
     ("code", "@label code\n```\nx\n```\n", "小見出し", True),
-    -- a label on @math has no number, as [ref-number] tells (G04005); that of a row has
-    ("math", "@label math\n@math\n```math\nx = 1\n```\n", "小見出し", True),
+    -- the number of a formula is that of its one numbered row (root ADR 0641); one without has none, as [ref-number] tells (G04005)
+    ("math", "@label math\n@math\n```math\nx = 1\n```\n", "1.1", False),
+    ("plain", "@label plain\n@math\n```math\n\\begin{equation}\nz = 1 \\notag\n\\end{equation}\n```\n", "小見出し", True),
     ("row", "@math\n```math\n\\begin{equation}\ny = 1 \\label{row}\n\\end{equation}\n```\n", "1.2", False),
     ("bare", "@label bare\n## \n", "1.2", False),
     ("after", "@label after\n後の段落。\n", "小見出し", True)
@@ -51,6 +52,13 @@ pageReferenceTitlesTests =
         [name | (name, _, t, titled) <- targets, T.count ("参照" <> name <> "は" <> (if titled then "「" <> t <> "」" else t) <> "。") text /= 1] @?= []
         T.count "\"></a>" html @?= 0
         T.count "「」" text @?= 0,
+    testCase "a hidden block has its label: the links to it work in the PDF (root ADR 0267) and in HTML" $
+      withSystemTempDirectory "golem-page-references" $ \dir -> do
+        (ds, files) <- buildIn dir [TargetPdf, TargetHtml] miniManifest baseStyle [("a.gm", "# 章\n\n@label x\n@hide height=15mm\n秘密\n\n前[ref-page x]後\n")]
+        map diagCode ds @?= []
+        let html = fileText files "build/html/a.html"
+        T.count "<div id=\"x\" role=\"img\" aria-label=\"黒塗り\"" html @?= 1
+        T.count "前<a href=\"#x\">章</a>後" html @?= 1,
     testCase "root ADR 0858 I4, I5: a reference with nothing to write is told once in each build with an output without pages and in golem check, and not in one of the PDF or Markdown alone" $ do
       let source = "@label x\n段落。\n\n前[ref-page x]後[ref-page x]。\n"
           files = [("manifest.toml", miniManifest), ("style.toml", withBodyFont baseStyle), ("a.gm", TE.encodeUtf8 source)] <> bodyFontFiles baseStyle

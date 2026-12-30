@@ -56,7 +56,7 @@ files = ["chapters/01.gm"]
 
 - 図版のキャプション。
 - [code: >] で始まる引用。
-- コード、圏点、縦中横、割注、[code: \[ot-features\]]、[code: \[font-axes\]]、[code: \[upright\]] の中。
+- コード、圏点、縦中横、割注、[code: \[ot-features\]]、[code: \[font-axes\]]、[code: \[upright\]]、[code: \[distribute\]]、[code: \[outline\]]、[code: \[font-fallback\]]、[code: \[ivs\]] の中。
 
 原稿に自分で書いたルビは、そのまま残ります。
 
@@ -64,15 +64,6 @@ files = ["chapters/01.gm"]
 
 今の Golem には、[code: files] に書いたファイルが本に無くても、組んだときに知らせない不具合があります。
 ルビが付かないときは、まず [code: files] を確かめます。
-
-今の Golem には、[code: files] に書いた原稿に次の命令が一つでもあると、エラーで止まる不具合があります。
-そのときは、その命令を使う原稿を [code: files] から外します。
-
-- [code: \[kern\]]、[code: \[fill\]]、[code: \[distribute\]]
-- [code: \[join-left\]]、[code: \[join-up\]]
-- [code: \[ivs\]]、[code: \[font-fallback\]]
-- [code: \[outline\]]、[code: \[hide\]]
-- [code: \[kaomoji\]]
 
 読みの辞書は、このプラグインに付いていません。
 使えるのは、Lindera 6.2.0 というソフトウェアで作った、読みの欄がある辞書だけです。

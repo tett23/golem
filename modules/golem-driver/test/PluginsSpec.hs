@@ -806,6 +806,31 @@ autoTcyTests =
     testCase "the data config chooses the counts of digits and the marks" $
       autoTcy verticalStyle "data = { config = \"tcy.conf\" }\n" "12と123と!!!\n" $ \r ->
         r @?= (["12と", "#123", "と", "[tcy: !!!]"], []),
+    testCase "root ADR 0582, root ADR 0602: a manuscript with the kerns, the units and the font scopes passes through the filter as it is" $ do
+      kaomoji <- BS.readFile (".." </> ".." </> "extensions" </> "kaomoji.emet")
+      let source =
+            T.unlines
+              [ "@import kaomoji.emet { kaomoji }",
+                "",
+                "あ[kern 0.1zw]い[fill]う[distribute 5zw: 二字][distribute 3mm: 二字]え[ivs \"U+E0100\": 葛][ivs \"U+E0100\" fallback=\"葛\": 葛]",
+                "",
+                "お[hide: 秘密]か[outline: 輪郭]き[kaomoji: (^_^)]く[q: 引用]け[font-fallback pdf=:body: 字]",
+                "",
+                "| a | b |",
+                "|---|---|",
+                "| 1 | [join-left] |",
+                "| [join-up] | [join-left] |"
+              ]
+          read' extra = withSample horizontalStyle "auto-tcy" "" extra source [("kaomoji.emet", kaomoji)] $ \tmp -> do
+            e <- evaluateProject Dev tmp >>= either (assertFailure . show . pfDiagnostics) pure
+            pure (map diagCode (evDiagnostics e), [map (withoutRuleRow . blockBody) (docBlocks (erDocument r)) | r <- Map.elems (evResults e)])
+          -- the host does not send this one to a plugin (root ADR 0637)
+          withoutRuleRow = \case
+            TableBlock t -> TableBlock t {tableRuleRow = False}
+            b -> b
+      plain <- read' ""
+      fst plain @?= []
+      read' filters >>= (@?= plain),
     -- docs/adr/0162
     testCase "the filters of .emet and of plugins apply in the order of [[filters]]" $ do
       let emet =

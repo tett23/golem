@@ -38,7 +38,7 @@ files = ["chapters/01.gm"]
 
 次の場所は変えず、組んだときに知らせません。
 
-- コード、ルビの親文字、圏点、割注、[code: \[upright\]] の中。
+- コード、ルビの親文字、圏点、割注、[code: \[upright\]]、[code: \[distribute\]] の中。
 - 図版のキャプション。
 - [code: >] で始まる引用。
 
@@ -51,15 +51,6 @@ files = ["chapters/01.gm"]
 
 今の Golem には、[code: files] に書いたファイルが本に無くても、組んだときに知らせない不具合があります。
 縦中横にならないときは、まず [code: files] を確かめます。
-
-今の Golem には、[code: files] に書いた原稿に次の命令が一つでもあると、エラーで止まる不具合があります。
-そのときは、その命令を使う原稿を [code: files] から外します。
-
-- [code: \[kern\]]、[code: \[fill\]]、[code: \[distribute\]]
-- [code: \[join-left\]]、[code: \[join-up\]]
-- [code: \[ivs\]]、[code: \[font-fallback\]]
-- [code: \[outline\]]、[code: \[hide\]]
-- [code: \[kaomoji\]]
 
 当てる桁数と記号は、ファイルに書いて変えられます。
 ファイルは、[code: data] に [code: [= ext.auto_tcy_data_config]] という名前で渡します。

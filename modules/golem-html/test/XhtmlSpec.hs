@@ -1938,6 +1938,22 @@ inlineFontTests =
           assertBool (T.unpack headed) (("証明</span>" <> grid) `T.isInfixOf` headed)
           continued <- one [theorem Nothing [txt "続き"]]
           assertBool (T.unpack continued) ("<p class=\"para-proof\">続き</p>" `T.isInfixOf` continued),
+      testCase "golem-html ADR 0001: a displayed formula, its rows and a theorem have the ids of their labels" $ do
+        let row = MathRow (at 1) "x" [MathAtom "x"] True Nothing (Just "row")
+            m = MathBlockBody "x" "" [row]
+        forM_ [renderHtml, renderXhtml] $ \render -> do
+          let one bs = case map (bodyOf . snd) (sitePages (render cfg0 ft (bookOf bs))) of
+                [out] -> pure out
+                _ -> assertFailure "expected 1 page" >> pure ""
+              has part out = assertBool (T.unpack out) (part `T.isInfixOf` out)
+          block <- one [Block (at 0) (Just "f") Nothing (MathBlock m)]
+          has "<div id=\"f\" class=\"equation\"" block
+          has "<div id=\"row\" class=\"equation-row\"" block
+          inside <- one [para 0 [txt "前", DisplayMath (at 1) (Just "f") m]]
+          has "<span id=\"f\" class=\"equation\"" inside
+          has "<span id=\"row\" class=\"equation-row\"" inside
+          theorem <- one [Block (at 5) (Just "t") Nothing (TheoremBlock (StyleRef "claim" mempty) (TheoremHead Nothing False) [txt "主張"])]
+          has "<p id=\"t\" class=\"para-claim\">主張" theorem,
       testCase "root ADR 0783 I14: a book without a displayed formula in a paragraph has no rule for one" $ do
         let row = MathRow (at 1) "x" [MathAtom "x"] False Nothing Nothing
             m = MathBlockBody "x" "" [row]

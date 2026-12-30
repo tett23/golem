@@ -825,6 +825,50 @@ unwritableTests =
         result apart @?= result together
         let reference kind bs = map diagCode (fst (theoremBook (bs <> [Block (sp 1 95) Nothing Nothing (Paragraph Nothing [Ref (sp 1 95) kind "f"])])))
         [reference k together | k <- [RefNumber, RefTitle, RefPage]] @?= [reference k apart | k <- [RefNumber, RefTitle, RefPage]],
+      testCase "root ADR 0641: ref-number of the label of a displayed formula is the number of its one numbered row" $ do
+        let rows ns = [(row (10 * a) True) {mathRowNumbered = n} | (a, n) <- zip [1 ..] ns]
+            refer = Block (sp 1 95) Nothing Nothing (Paragraph Nothing [Ref (sp 1 95) RefNumber "f"])
+            result bs = let (ds, bs') = theoremBook (bs <> [refer]) in (map diagCode ds, [t | Block _ _ _ b <- bs', Resolved _ _ _ [Text _ t] <- inlinesOf b])
+            both ns expected = do
+              result [blockFormula 2 (Just "f") (rows ns)] @?= expected
+              result [Block (sp 1 1) Nothing Nothing (Paragraph Nothing [text 1, formula 2 (Just "f") (rows ns)])] @?= expected
+            none = ([DiagnosticCode "G04005"], [])
+        both [True] ([], ["1.1"])
+        both [False, True] ([], ["1.1"])
+        both [False] none
+        both [True, True] none
+        result [blockFormula 2 (Just "f") [(row 10 True) {mathRowTag = Just "A"}]] @?= ([], ["A"]),
+      testCase "a note in the body of another is in the list after it, and has its label" $ do
+        let note at n l is = Note (sp 1 at) n l (noteBody (sp 1 at) is)
+            endnote at n is = Endnote (sp 1 at) n Nothing (noteBody (sp 1 at) is)
+            book is =
+              let refer = Block (sp 1 90) Nothing Nothing (Paragraph Nothing [Ref (sp 1 90) RefNumber "in"])
+                  (b, ds) = assemble cfg noEval [Document (FileId 1) [para 1 1 is, refer]]
+               in (map diagCode ds, map spans (concatMap documentNotes (bookDocs b)), map spans (concatMap documentEndnotes (bookDocs b)), [n | Document _ bs <- bookDocs b, Block _ _ _ (Paragraph _ [Resolved _ _ _ [Number _ n _]]) <- bs])
+            spans (at, n, _) = (spanStart at, n)
+        book [note 10 1 Nothing [Text (sp 1 11) "外", note 12 1 (Just "in") [Text (sp 1 13) "中"]], note 20 1 Nothing [Text (sp 1 21) "次"]]
+          @?= ([], [(10, 1), (12, 2), (20, 3)], [], [2])
+        book [endnote 10 1 [note 12 1 (Just "in") [endnote 14 1 [Text (sp 1 15) "中"]]], endnote 20 1 [Text (sp 1 21) "次"]]
+          @?= ([], [(12, 1)], [(10, 1), (14, 2), (20, 3)], [1])
+        book [Sidenote (sp 1 10) 1 Nothing (noteBody (sp 1 10) [note 12 1 (Just "in") [Text (sp 1 13) "中"]])]
+          @?= ([], [(12, 1)], [], [1]),
+      testCase "the notes, the index marks and the citations of a theorem paragraph are found as those of a paragraph" $ do
+        let is =
+              [ Note (sp 1 10) 1 (Just "n") (noteBody (sp 1 10) [Text (sp 1 11) "注"]),
+                IndexMark (sp 1 12) (IndexEntry [[Text (sp 1 12) "組"]] ["くみ"] IndexPoint),
+                Cite (sp 1 13) [citeItem "a"]
+              ]
+            asTheorem = TheoremBlock (StyleRef "claim" Map.empty) (TheoremHead (Just (TheoremTitle "定理" Nothing)) False) is
+            result body =
+              let refer = Block (sp 1 50) Nothing Nothing (Paragraph Nothing [Ref (sp 1 50) RefNumber "n"])
+                  out at o = Block (sp 1 at) Nothing Nothing (ChannelOutput o)
+                  (book, ds) = assemble theoremConfig noEval [Document (FileId 1) [heading 1 0 1 noHeadingAttrs Nothing "一", Block (sp 1 9) Nothing Nothing body, refer, out 60 IndexOutput, out 70 BibliographyOutput]]
+               in ( map diagCode ds,
+                    map (map itText . igTerms) (concatMap (concatMap isGroups . snd) (bookIndexes book)),
+                    map (map fst . snd) (bookBibliographies book)
+                  )
+        result (Paragraph Nothing is) @?= ([], [["組"]], [["a"]])
+        result asTheorem @?= result (Paragraph Nothing is),
       testCase "root ADR 0641 I4: ref-number strips surrounding literals and supports theorem and math tag" $ do
         let thms =
               Map.fromList

@@ -1,6 +1,6 @@
 # ADR 0858: 題の無いブロックへの `[ref-page]` に、番号か前の見出しの題を書く
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

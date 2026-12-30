@@ -2784,6 +2784,8 @@ S0 はソースファイルごとに独立して評価し、S1 は各ファイ�
 章を参照するときは、題名ではなくラベルで指す。
 
 番号を持つのは `@nonumber` のない見出し、`@nonumber` のない図版、`@nonumber` のない、キャプションのあるコードブロックであり（[docs/adr/0200](adr/0200-figures-and-listings-without-numbers.md)）、題を持つのは見出し、図版（代替テキスト）、キャプションのあるコードブロック（キャプション）である。
+番号の付く行がちょうど一つのディスプレイの数式も番号を持ち、`@math` に付けたラベルへの `[ref-number ...]` は、その行の番号になる（[root ADR 0641](adr/0641-theorems-and-number-formats.md)）。
+番号の付く行が無いか二つ以上ある数式に付けたラベルは、番号を持たない要素を指すものとする。
 注だけの見出しのように、写すと何も残らない題は、題を持たないものとする（「写した題から除くもの」の節）。
 番号を持たない要素を `[ref-number ...]` で参照した場合と、題を持たない要素を `[ref-title ...]` で参照した場合は、コンパイルエラーとする（[golem-doc ADR 0003](golem-doc/adr/0003-document-diagnostic-codes.md)）。
 題名を識別子にすると、題を直すたびに参照が壊れるためである。
@@ -13226,7 +13228,8 @@ PDF では、ページ下（脚注）か章末（章末注）かを `[notes]` �
 
 章末の注の「章」は、注の番号を振る範囲の章と同じく、マニフェストの章である（`chapters` の配列の一つの項目。入れ子の配列は全体で一つの章）。
 マニフェストの章に属さないファイルは、それぞれが一つの章になる。
-章末の注の一覧には、章の中のすべての注（本文、見出し、図版のキャプション、表のセル、定義リスト、リストの項目の中の注）を、文書の中の出現の順に並べる。
+章末の注の一覧には、章の中のすべての注（本文、見出し、図版のキャプション、表のセル、定義リスト、リストの項目、ほかの注の本文の中の注）を、文書の中の出現の順に並べる。
+注の本文の中の注は、その注のすぐ後に並べる。
 注のない章には一覧を置かない。
 一覧の前には見出しを置き、その文言は、マニフェストの `language` の主の副タグが `ja` なら「注」、そうでなければ（空の言語を含む）「Notes」とする（[ADR 0308](adr/0308-tell-a-japanese-book-by-the-primary-subtag-of-its-language.md)）。
 文言を変える設定はない。
@@ -15048,6 +15051,7 @@ Emet では `TikzInline String (List LocatedText) (Maybe LocatedText)` で表し
 置ける所は `math-inline` と同じで、ルビの親文字のほかの、インラインの列を置けるすべての所である。
 
 Haskell の `Golem.Doc.IR`（`MathInline`、`DisplayMath`、`TikzInline`、`MathBlock`、`TheoremBlock`）、Emet の `Inline` と `Block`、Rust プラグイン SDK（`Inline::MathInline`、`Inline::DisplayMath`、`Inline::TikzInline`、`BlockBody::MathBlock`、`BlockBody::Theorem`）が同じ構造を型付きで読み書きする。
+SDK の `Inline` は、文書の組み立てだけが作る `Resolved` のほかの、インラインのすべての要素を型付きで読み書きする。
 次の二つの記法は、どのプロジェクトでも、マニフェストの無いファイルでも同じに読む（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
 行の中の数式は `[math: 式]`、独立した行の数式と TikZ の図は `@math` を前に置いたコードブロックである。
 `$` は、区切りを宣言したプラグインの無いプロジェクトでは、どの場所でも字である。
@@ -18453,6 +18457,7 @@ PDF 経路は、最重量の工程（フォントのサブセット化と PDF/X-
 直すときは、仕様とコードのどちらに合わせるかを決め、必要なら ADR を作成する。
 
 - **PDF のルビの親文字内の注**：注の印や本文が欠ける。`[endnote]` では、[G07107](diagnostics/07.md#g07107) と [G07120](diagnostics/07.md#g07120) で PDF の生成を中止する場合もある。この二つのエラーを `--force-print` で通した PDF では、本文にあるはずの注の印が欠けたままになるので、入稿してはならない。ルビ内の注の配置は [root ADR 0482](adr/0482-fix-note-loss-as-a-default-output-compatibility-exception.md) の対象外であり、未決として残す。注をルビの前後に書けば、既存の注の配置を使える。
+- **PDF のページの下の注と傍注の本文の中の脚注**：本文の印は組むが、注の本文を置く場所を仕様と ADR が定めていないので置かず、行先が無いので [G07120](diagnostics/07.md#g07120) で PDF の生成を中止する。`[notes]` の `placement = "chapter-end"` の本の脚注の中の脚注と、HTML、EPUB、プレーンテキスト、Markdown では、一覧に並ぶ。
 - **HTML で本文の段落の前の空きが、すべての段落に当たる**：`style.toml` の本文（`[paragraph-styles.body]`）の `space-before` は、HTML の `style.css` で `p` の規則として書かれる（[`Html.hs`](https://github.com/tett23/golem/blob/16045dd620f382484894d4fa817f4731e52972e0/modules/golem-html/src/Golem/Html.hs#L1183-L1192)）。`p` はどの段落スタイルの段落にも当たるので、`space-before = 0` を書いた段落スタイルの段落にも、本文の前の空きが付く。PDF では付かない（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md) の実装で見つかった）。
 - **HTML で本文の段落のあいだの空きが、どのスタイルの段落の後にも当たる**：本文の `space-between` と、前後の空きを 0 に戻す規則は、`p + p` として書かれる（[`Html.hs`](https://github.com/tett23/golem/blob/16045dd620f382484894d4fa817f4731e52972e0/modules/golem-html/src/Golem/Html.hs#L1153-L1166)）。この規則は、本文の段落どうしだけでなく、どの段落スタイルの段落の後の段落にも当たる（[docs/adr/0217](adr/0217-html-spaces-of-paragraph-styles-redefined-in-files.md) の実装で見つかった）。
 - **異なる原因を一つにまとめた diagnostic のコードが残っている**：設計原則の「一つのコードに一つの原因」に反し、異なる原因を一つのコードで報告する箇所が 62 件ある。[Golem ADR 0356](adr/0356-diagnostic-cause-audit.md) の [監査の記録](audits/2026-11-17-diagnostic-cause-audit.md) が、コードごとの条件、再現の入力、旧コードを期待する試験、分け方の提案を挙げている。

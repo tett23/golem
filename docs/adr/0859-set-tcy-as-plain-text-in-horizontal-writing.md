@@ -1,6 +1,6 @@
 # ADR 0859: 横組みの `[tcy]` を普通の本文として組む
 
-Status: accepted-pending
+Status: accepted
 
 ## 文脈
 

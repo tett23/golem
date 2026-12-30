@@ -56,14 +56,6 @@ data = { sales = "data/sales.tsv" }
 命令のすぐ次の行に文章を書くと、キャプションになります。
 本文を続けるときは、空行を挟みます。
 
-今の Golem には、キャプションに次の命令があると、エラーで止まる不具合があります。
-
-- [code: \[kern\]]、[code: \[fill\]]、[code: \[distribute\]]
-- [code: \[join-left\]]、[code: \[join-up\]]
-- [code: \[ivs\]]、[code: \[font-fallback\]]
-- [code: \[outline\]]、[code: \[hide\]]
-- [code: \[kaomoji\]]
-
 例：月ごとの売上のグラフを置き、本文から指します。
 
 ```golem
