@@ -45,7 +45,7 @@ shem は pLaTeX 系の PDF を画像にできたが、試した 9 個の PDF の
 
 Golem は、コミット [`e59f307ab`](https://github.com/tett23/golem/tree/e59f307ab) の仕様書、ADR、文法を読んだ。
 実行には、手元の golem 0.1.0-rc4（2026-12-25 のビルド）と shem 0.1.0-rc13 を使った。
-`e59f307ab` までの間に golem-markdown に入った変更は、root ADR 0810 に関わる 2 件だけである（`git log` で確かめた）。
+`e59f307ab` までの間に golem-markdown に入った変更は、root [ADR 0810](../adr/0810-tell-nodes-at-the-same-place-apart.md) に関わる 2 件だけである（`git log` で確かめた）。
 
 雛形は GitHub の検索で探し、大学と系統が重ならないように選んだ。
 修士論文か博士論文に使うものが 12 件、卒業論文用が 2 件である。
@@ -69,7 +69,7 @@ Golem は、コミット [`e59f307ab`](https://github.com/tett23/golem/tree/e59f
 | `golem import bibtex` | 8 種の項目を CSL-JSON に変換 | `.bst`、`@string`、マクロ、`crossref`、8 種のほかの項目（エラーで止まる） |
 
 根拠は [仕様書](../specifications.md) の「golem import markdown/latex/tikz」と「golem import bibtex」の節、[root ADR 0666](../adr/0666-manuscript-conversion.md) とそれを補う [root ADR 0784](../adr/0784-write-math-with-explicit-commands.md)、[root ADR 0682](../adr/0682-bibtex-to-csl-json.md)、[文法](../../modules/golem-markdown/grammar/LaTeX.hpeg) である。
-root ADR 0666 は、TeX を実行しないことと、変換前の組版結果との一致を保証しないことを決めている。
+root [ADR 0666](../adr/0666-manuscript-conversion.md) は、TeX を実行しないことと、変換前の組版結果との一致を保証しないことを決めている。
 
 ### 組版の側の受け皿
 
@@ -244,12 +244,14 @@ G10102 の [説明](../diagnostics/10.md#g10102) は、体裁に関わる設定�
 
 小さな入力で変換から組版まで通し、誤りが利用者に伝わるかを確かめた。
 「変換の警告」は `golem import latex`、「組版」は `golem build --target text` の結果である。
-「印字される」は、テキスト出力に出ることを指す。PDF では確かめていない。
+「印字される」は、テキスト出力に出ることを指す。
+PDF では確かめていない。
 
 | 入力 | 結果 | 変換の警告 | 組版 |
 | --- | --- | --- | --- |
 | `\chapter{序論}`、`\cite{a}`、`\labnote{要確認}` | 「chapter{序論}」のように逆斜線だけが消えて印字される | あり | **終了コード 0** |
 | プリアンブルの `\documentclass{jsarticle}` | 「documentclass{jsarticle}」と印字される | あり | **終了コード 0** |
+| `\section{方法\foo{甲}}`、`\emph{強調\foo{乙}}` | `\foo` が引数ごと消える | **なし** | **終了コード 0** |
 | `\section*{謝辞}` | 番号の付く見出しになる | **なし** | **終了コード 0** |
 | 欧文の引用符の綴り、`---`、`~` | 綴りのまま印字される | **なし** | **終了コード 0** |
 | `tabular` の縦罫と `p{3cm}` の列幅 | 落ちる | **なし** | **終了コード 0** |
@@ -264,7 +266,7 @@ G10102 の [説明](../diagnostics/10.md#g10102) は、体裁に関わる設定�
 ただし `align` と `\label` は、Golem が受け付ける書き方があるのに変換が壊しており、変換の不具合とみられる。
 原文の `align` を環境ごと `@math` の囲みに入れると、式番号も含めて組めた。
 
-root ADR 0666 は、原文が Golem の命令と読まれうることを理由に、変換からビルドへ自動で進まないと決めている。
+root [ADR 0666](../adr/0666-manuscript-conversion.md) は、原文が Golem の命令と読まれうることを理由に、変換からビルドへ自動で進まないと決めている。
 この決まりは人が警告を読むことに頼っており、締切の直前には働きにくい。
 
 ## 変換が難しいマクロ
@@ -502,7 +504,7 @@ TeX を入れずに LaTeX の原稿をそのまま組めることを Golem の�
 未変換の箇所が一つでも残る原稿は、組版でエラーにするのがよい（私見、確信度は高い）。
 今は未変換の原文が Golem の地の文として読まれ、逆斜線が消えて印字される。
 未変換の原文を専用の印で囲み、組版がその印をエラーにすれば、紙面には出ない。
-この変更は、未変換の原文をそのまま `.gm` に書くと決めた root ADR 0666 と、原文を先行する項目の直後に入力のまま一度置くとする root ADR 0679 の不変条件 I2 に触れるので、新しい ADR が要る。
+この変更は、未変換の原文をそのまま `.gm` に書くと決めた root [ADR 0666](../adr/0666-manuscript-conversion.md) と、原文を先行する項目の直後に入力のまま一度置くとする root [ADR 0679](../adr/0679-verify-manuscript-conversion.md) の不変条件 I2 に触れるので、新しい ADR が要る。
 書きかけの原稿の様子を見られないと困るなら、プレビューでは印を目立つ枠で示し、提出用の PDF だけを止める案もある。
 
 ### LaTeX の PDF との比較
