@@ -37,7 +37,7 @@ import Data.Text qualified as T
 import Data.Vector qualified as V
 import Golem.Assemble (Book (..))
 import Golem.Doc.IR (Block (..), BlockBody (..), Document (..), Figure (..), InlineF (..), ListItem (..), figureFileSource)
-import Golem.Driver.Edition
+import Golem.Evaluate.Edition
   ( buildDirOf,
   )
 import Golem.Length (Unit (..), toSp)

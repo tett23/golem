@@ -2,7 +2,7 @@
 another book of the same manuscripts, with folders of its own, and is told
 where it and the book of manifest.toml part.
 -}
-module Golem.Driver.Edition
+module Golem.Evaluate.Edition
   ( Edition (..),
     RootManifest (..),
     buildDirOf,

@@ -6,7 +6,7 @@ reference, a lock or a file does not agree. golem check, golem lint, the
 trial builds and golem lsp resolve it too, without the fixed inputs (root
 ADR 0848).
 -}
-module Golem.Driver.Publication
+module Golem.Evaluate.Publication
   ( PublicationInputs (..),
     ownInputs,
     PublicationFailure (..),
@@ -28,8 +28,7 @@ import Data.Maybe (fromMaybe, isJust, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Driver.Edition (Edition (..), RootManifest (..))
-import Golem.Driver.Version (golemVersion)
+import Golem.Evaluate.Edition (Edition (..), RootManifest (..))
 import Golem.Parser.Read (ReadFailure (..), readTomlFile)
 import Golem.Project.Files (Files (..))
 import Golem.Project.Manifest (parseManifest, positionSpan, readTomlTable)
@@ -68,7 +67,10 @@ data PublicationFailure = PublicationFailure
   }
 
 -- | Whether the inputs are compared with the file that fixes them, which is written when it is not there.
-data LockUse = FixInputs | WithoutLock
+data LockUse
+  = -- | the version of Golem that the lock names
+    FixInputs !Text
+  | WithoutLock
   deriving stock (Eq)
 
 -- | The name of the suite lock, next to the publication file or at the root.
@@ -131,15 +133,15 @@ loadPublication lockUse files root file = do
                             <> ["preflight.toml" | hasPreflight, isNothing (Map.lookup KeyPreflight res)]
                         lockName = lockFileNameOf file edition
                         lockPath = takeDirectory file </> lockName
-                    if lockUse == WithoutLock
-                      then pure (Right ready)
-                      else do
+                    case lockUse of
+                      WithoutLock -> pure (Right ready)
+                      FixInputs version -> do
                         contents <- Map.fromList <$> traverse (\p -> (,) p <$> readProject p) (nub (initial <> resolvedFilesOf r))
                         suiteRes <- loadSuiteDigest (takeDirectory file) root
                         case suiteRes of
                           Left msg -> refuse [whole "G03422" msg]
                           Right suiteSha -> do
-                            let lock = renderLock pub r (LockInput contents (Map.fromList [("golem", golemVersion)]) suiteSha)
+                            let lock = renderLock pub r (LockInput contents (Map.fromList [("golem", version)]) suiteSha)
                             old <- try (BS.readFile lockPath) :: IO (Either IOException ByteString)
                             case old of
                               Right bytes

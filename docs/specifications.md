@@ -1065,6 +1065,7 @@ IEEE、NLM、SIST の論文の 3 例と、Mouton の Heller の章の 1 例を�
 プロジェクトの評価は golem-evaluate が、書き出しは golem-driver が持つ（[root ADR 0434](adr/0434-split-evaluation-from-golem-driver.md)）。
 golem-evaluate は、評価の結果の型 `Evaluated` と、評価の関数（`evaluateProject`、`evaluateProjectWith`、`evaluateLoose`）と、評価の結果の補助（`docStyles`、`localStylesOf`、`runningVars`、`assetRefs`、`metadataValues` など）を `Golem.Evaluate` に持つ。
 プラグイン、関数、柱の変数、詩の行番号、lint、diagnostic の説明は、`Golem.Evaluate.Plugins`、`Golem.Evaluate.Functions`、`Golem.Evaluate.ProjectVars`、`Golem.Evaluate.Verse`、`Golem.Evaluate.Lint`、`Golem.Evaluate.Explain` にある。
+出版プロファイルの解決と [エディション](#エディション) の型は、golem-lsp も使うので、`Golem.Evaluate.Publication` と `Golem.Evaluate.Edition` に置く。
 golem-driver は golem-evaluate に依存し、評価した本から PDF、HTML、EPUB、プレーンテキスト、page-map を書き出し、プリフライトを組み立てる。
 `Golem.Driver` は、golem-evaluate の評価の関数と型と補助を export し直すので、golem-cli と golem-wasm は `Golem.Driver` からそのまま使える。
 移した下位のモジュールは、`Golem.Evaluate.*` の名前でだけ見える。

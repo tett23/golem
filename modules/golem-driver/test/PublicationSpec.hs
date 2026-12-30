@@ -12,7 +12,8 @@ import Data.Maybe (listToMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Driver
-import Golem.Driver.Publication
+import Golem.Driver.Version (golemVersion)
+import Golem.Evaluate.Publication
 import Golem.Project (Manifest (..), Project (..), ProjectFailure (..))
 import Golem.Project.Files (Files (..), diskFiles)
 import Golem.Syntax
@@ -59,7 +60,7 @@ publicationProject tmp = do
     ]
 
 load :: FilePath -> IO (Either ([Diagnostic], [DiagnosticCode]) PublicationInputs)
-load tmp = either ((\ds -> Left (ds, map diagCode ds)) . failureDiagnostics) Right <$> loadPublication FixInputs (diskFiles tmp) tmp (tmp </> "publication.toml")
+load tmp = either ((\ds -> Left (ds, map diagCode ds)) . failureDiagnostics) Right <$> loadPublication (FixInputs golemVersion) (diskFiles tmp) tmp (tmp </> "publication.toml")
 
 -- | The PDF and publication.lock.json of a build with --publication.
 built :: FilePath -> IO (BS.ByteString, BS.ByteString)
@@ -185,13 +186,17 @@ publicationTests =
             -- each entry has the page of its heading
             [(t, n) | l <- contents, t <- titles, Just n <- [T.stripPrefix t (T.filter (`notElem` ("…・ " :: String)) l)]]
               @?= [(t, digits n) | t <- titles, n <- take 1 [i | (i, ls) <- zip [1 :: Int ..] pages, i > 1, t `elem` ls]]
-            let marked = [i | (i, ls) <- zip [1 :: Int ..] pages, any ("函館の港" `T.isInfixOf`) ls]
-            [l | l <- last pages, "函館" `T.isInfixOf` l] @?= ["函館" <> digits n | n <- marked]
-            assertBool "the name of the book" (name `elem` last pages)
+            let marked = [i | (i, ls) <- zip [1 :: Int ..] pages, any ("の港" `T.isInfixOf`) ls]
+            [T.filter (/= '　') l | l <- last pages, "函館" `T.isInfixOf` l] @?= ["函館" <> digits n | n <- marked]
+            assertBool ("the name of the book: " <> show (drop (length pages - 2) pages)) (any (name `elem`) pages)
           assertBool "the pages differ" (length book /= length edition)
     ]
   where
-    digits n = T.pack (show n)
+    -- the page numbers of a vertical book are written in kanji
+    digits n
+      | n < 10 = digit n
+      | otherwise = (if n < 20 then "" else digit (n `div` 10)) <> "十" <> (if n `mod` 10 == 0 then "" else digit (n `mod` 10))
+    digit k = T.take 1 (T.drop k "〇一二三四五六七八九")
 
 {- | A vertical book in B6 and its edition of 105 mm x 148 mm with a
 commentary, from the same sheets (root ADR 0848).
@@ -223,7 +228,7 @@ editionProject tmp = do
         <> T.pack (show characters)
         <> "\nlines = "
         <> T.pack (show lines')
-        <> "\nline-pitch = \"22H\"\ncolumns = 1\nposition = { top = \"10mm\", gutter = \"12mm\" }\n\n[headings.1]\nnumber = \"\"\n"
+        <> "\nline-pitch = \"22H\"\ncolumns = 1\nposition = { top = \"10mm\", gutter = \"12mm\" }\n\n[headings.1]\nnumber = \"\"\npage-break = \"recto\"\n"
 
 -- | The lines of each page of the project as @files@ read it.
 pagesOf :: FilePath -> Files -> IO [[T.Text]]

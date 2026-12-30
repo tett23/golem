@@ -132,7 +132,6 @@ import Golem.Doc.Count (IrCount (..))
 import Golem.Doc.Drawing qualified as Drawing
 import Golem.Doc.FigureWidth (FigureWidth (..))
 import Golem.Doc.IR
-import Golem.Driver.Edition (Edition (..), adjustmentCode, buildDirOf, chapterPaths, decodeEdition, editionFile, editionNotices, encodeEdition)
 import Golem.Driver.FontApproval
 import Golem.Driver.FontEmbedding (fontEmbeddingPlans)
 import Golem.Driver.Galley (GalleyRequest (..), galleyBook, galleyDir, galleyOverlay, galleyStyle, parseSnapshot, redlineLabel, snapshotTickets)
@@ -149,6 +148,7 @@ import Golem.Eval.File.Block (collapseBlankLines)
 import Golem.Eval.File.Context (EvalResult (..), Overrides, Space (..), callsBuiltin, noOverrides, usageOverrides)
 import Golem.Eval.Settings (fileHeader)
 import Golem.Evaluate
+import Golem.Evaluate.Edition (Edition (..), adjustmentCode, buildDirOf, chapterPaths, decodeEdition, editionFile, editionNotices, encodeEdition)
 import Golem.Evaluate.Lint (checkNotices)
 import Golem.Evaluate.Stages (EvaluateStage (..), StageObserver (..))
 import Golem.Html

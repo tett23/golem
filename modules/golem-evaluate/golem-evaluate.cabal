@@ -31,6 +31,7 @@ library
   import:           warnings
   hs-source-dirs:   src
   exposed-modules:  Golem.Evaluate
+                    Golem.Evaluate.Edition
                     Golem.Evaluate.Explain
                     Golem.Evaluate.Explain.Catalog
                     Golem.Evaluate.Explain.Embedded
@@ -38,6 +39,7 @@ library
                     Golem.Evaluate.Functions
                     Golem.Evaluate.Lint
                     Golem.Evaluate.Plugins
+                    Golem.Evaluate.Publication
                     Golem.Evaluate.Stages
                     Golem.Evaluate.TitleFormats
                     Golem.Evaluate.Verse
@@ -47,6 +49,7 @@ library
                     Golem.Evaluate.FrameMarkup
                     Golem.Evaluate.ProjectVars
   build-depends:
+    , aeson         >=2.2 && <2.3
     , base          >=4.20 && <4.21
     , binary        >=0.8  && <0.9
     , bytestring    >=0.11 && <0.13

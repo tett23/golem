@@ -43,7 +43,6 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Driver.Publication (LockUse (..), PublicationFailure (..), PublicationInputs (..), loadPublication, ownInputs)
 import Golem.Emet.Embed (EmbedDiagnostic (..), EmbedError (..), ideLint, isUserVirtualFile, relocateDiagnostic)
 import Golem.Emet.Gm (EmbedProgram (..), embedDiagToGolem)
 import Golem.Eval.File.Context (EvalResult (..), Usage (..), noOverrides)
@@ -51,6 +50,7 @@ import Golem.Eval.Settings (isSettingCommand)
 import Golem.Eval.Value (Value)
 import Golem.Evaluate (Evaluated (..), assetRefs, builtinKeepStyles, evRecheckPdfSourceFor, evReevaluate, evaluateLooseWith, evaluateProjectWith, keepStyles, manifestSyntax, pdfStaticDiagnostics)
 import Golem.Evaluate.Lint (lintEvaluated)
+import Golem.Evaluate.Publication (LockUse (..), PublicationFailure (..), PublicationInputs (..), loadPublication, ownInputs)
 import Golem.Lint
 import Golem.Lsp.FileRename qualified as Rename
 import Golem.Parser (ParserOptions, noDelimiters, parseAstWith)

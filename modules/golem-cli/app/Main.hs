@@ -44,19 +44,19 @@ import Golem.Cli.Syntax (syntaxOfPaths)
 import Golem.Cli.Validate (ValidateFormat (..), ValidateOptions (..), validatePdfX4)
 import Golem.Doc.Cbor (encodeDocument)
 import Golem.Driver
-import Golem.Driver.Edition (Edition (..))
 import Golem.Driver.Galley (GalleyRequest (..))
 import Golem.Driver.New
-import Golem.Driver.Publication (LockUse (..), PublicationFailure (..), PublicationInputs (..), loadPublication, ownInputs)
 import Golem.Driver.SheetPdf (PagesAre (..), SheetOutcome (..), SheetRequest (..), buildSheetPdf)
 import Golem.Driver.Unconverted (draftSummary)
 import Golem.Driver.Version (golemVersion)
 import Golem.Emet.Embed (EmbedDiagnostic (..), EmbedExplain (..), EmbedExplainError (..), explainEmetCode)
 import Golem.Emet.Wasm (compileEmetToWasm)
 import Golem.Eval.File.Context (EvalResult (..))
+import Golem.Evaluate.Edition (Edition (..))
 import Golem.Evaluate.Explain (Explanation (..), Status (..), catalog, explainHint)
 import Golem.Evaluate.Functions (formatFunctionFileIO)
 import Golem.Evaluate.Lint (lintProject)
+import Golem.Evaluate.Publication (LockUse (..), PublicationFailure (..), PublicationInputs (..), loadPublication, ownInputs)
 import Golem.Fixtures.Aozora (AozoraMode (..))
 import Golem.Fmt (FormatResult (..), formatTable, preprocess)
 import Golem.Fmt qualified as Fmt
@@ -565,7 +565,7 @@ run = \case
                     unresolved failed r = case failureEdition failed of
                       Nothing -> pure r
                       Just edition -> discardForced edition >> tellOfKeptPdfs base {optEdition = edition} r
-                withPublication fmt FixInputs (optFiles base) publication unresolved $ \inputs -> do
+                withPublication fmt (FixInputs golemVersion) (optFiles base) publication unresolved $ \inputs -> do
                   let options = ofPublication inputs base
                   discardForced (optEdition options)
                   -- ktav checks the fonts of every build that no caller approves, the galley too (root ADR 0777)
@@ -588,7 +588,7 @@ run = \case
   Preflight rules target marks fmt publication forced
     | Just why <- forcePreflightRefusal forced target -> refuseOptions ("golem preflight: " <> why)
     | Just _ <- rules, Just _ <- publication -> refuseOptions "golem preflight: --rules は --publication と使えません"
-    | otherwise -> withPublication fmt FixInputs (diskFiles ".") publication (const pure) $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) inputs target marks fmt forced
+    | otherwise -> withPublication fmt (FixInputs golemVersion) (diskFiles ".") publication (const pure) $ \inputs -> preflightRun (publicationPreflight inputs <|> rules) inputs target marks fmt forced
   PluginFetch -> pluginFetch
   PluginLock -> pluginLock
   Stats charsPerLine rows -> do
