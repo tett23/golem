@@ -1,0 +1,73 @@
+@import generated/functions.gm * as fn
+
+@label module-file
+# ファイルを読む関数（file）
+
+本のフォルダにあるファイルを、文字列として読むモジュールです。
+表計算ソフトから書き出したデータを、表や図にするときに使います。
+
+使うファイルの初めに、次のように書きます。
+関数は、名前の前に [code: file::] を付けて呼びます。
+
+```emet
+import golem_host
+```
+
+関数のファイルの作り方と、原稿からの呼び方は、「[ref-title functions-start]」に書いています。
+
+@label function-file-read
+## [code: file::read] ファイルを読む
+
+型：[code: [= fn.file_read]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: "data/sizes.tsv"] のような文字列 | 読むファイルの、本のフォルダから見た場所です |
+
+ファイルの中身を、一つの文字列にして返します。
+行に分けるときは、[code: String.lines] を使います。
+
+読むファイルは、すべて [code: manifest.toml] の [code: \[functions.requires\]] に書きます。
+書いたファイルが無いと、エラーになります。
+
+書いていないファイルの場所を [code: file::read "data/sizes.tsv"] のように文字列で直に書くと、足す行を知らせるエラーになります。
+
+今の Golem には、場所を引数で受け取ったり、[code: ++] でつないだりすると、書いていないファイルを知らせずに空の文字列を返す不具合があります。
+表が空になったときは、[code: file] の並びを確かめます。
+
+使う関数の型には、返す型の前に [code: <GolemFile>] と書きます。
+
+例：タブで区切ったファイルから、表を作ります。
+一行めが、見出しの行になります。
+
+```emet
+import golem_host
+
+@block
+pub sizes :: <GolemFile> Blocks
+sizes = tableOf (List.map cells (String.lines (file::read "data/sizes.tsv")))
+
+cells :: String -> List Inlines
+cells line = List.map inline::text (String.split "\t" line)
+
+tableOf :: List (List Inlines) -> Blocks
+tableOf [] = []
+tableOf (header : rows) = block::table header rows
+```
+
+```toml
+[functions.requires]
+file = ["data/sizes.tsv"]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.sizes
+```
+
+関係する項目：
+
+- [ref-title function-block-table]
+- [ref-title functions-language]
+- [ref-title plugin-tsv-table]

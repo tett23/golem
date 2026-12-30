@@ -1,0 +1,1900 @@
+@import generated/functions.gm * as fn
+
+@label module-types
+# 文章と段落の型（types）
+
+文章の一部と、段落や表などのブロックを表す型を集めたモジュールです。
+「[ref-title module-inline]」と「[ref-title module-block]」の関数で作れないものを、自分で組み立てるときに使います。
+フィルタの関数で、受け取った原稿の中身を調べるときにも使います。
+
+取り込みの行は要りません。
+型と値の名前は、前に何も付けずに書きます。
+
+関数のファイルの作り方と、原稿からの呼び方は、「[ref-title functions-start]」に書いています。
+例の設定は、[code: \[\[filters\]\]] で始まるものを [code: manifest.toml] に、ほかを [code: style.toml] に書きます。
+
+@label types-start
+## 型の行の読み方と、値の作り方
+
+[code: data] の行は、[code: =] の後に、値の作り方を並べています。
+[code: \|] は「または」の意味です。
+[code: \|] で区切った一つずつは、名前の後に、渡す値の型を順に並べています。
+
+たとえば [code: data ListItem = ListItem (Maybe Nat) (List Block)] は、[code: ListItem] の後に、番号とブロックの並びを渡すという意味です。
+番号を決めないときは [code: ListItem Nothing 中身]、3 にするときは [code: ListItem (Just 3) 中身] と書きます。
+
+[code: { }] の中に欄の名前が並ぶ型も、名前を書かずに、値だけを順に並べて作ります。
+今の Golem には、このモジュールの型を、欄の名前を書いて作れない不具合があります。
+
+値の中身を取り出すときは、作るときと同じ形を、関数の引数か [code: case] に書きます。
+使わない欄は [code: _] にします。
+
+フィルタの関数でブロックを作り直すときは、[code: block::inherit] で元のラベルを引き継ぎます。
+引き継がないと、ラベルが消えます。
+
+例：太字の文章を、色の付いた文章に替えます。
+
+```emet
+@filter
+pub recolor :: Blocks -> Blocks
+recolor blocks = List.map paint blocks
+
+paint :: Block -> Block
+paint b = case b of {
+  Paragraph style xs -> block::inherit b (Paragraph style (List.map bold xs))
+  _ -> b
+}
+
+bold :: Inline -> Inline
+bold x = case x of {
+  CharStyle name xs -> name == (:strong) ? Color (:ai) xs : x
+  _ -> x
+}
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "recolor"
+files = ["chapters/01.gm"]
+```
+
+```toml
+[color.swatches]
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+```golem
+ここが[strong: 大事]です。
+```
+
+@notoc
+## 文章の一部を作る型
+
+- [ref-title type-types-inline]
+- [ref-title type-types-inlines]
+- [ref-title type-types-ruby-annotation]
+- [ref-title type-types-kenten-shape]
+- [ref-title type-types-tcy-content]
+- [ref-title type-types-number-style]
+- [ref-title type-types-aki-amount]
+- [ref-title type-types-ref-kind]
+- [ref-title type-types-cite-item]
+- [ref-title type-types-locator]
+- [ref-title type-types-locator-value]
+- [ref-title type-types-index-kind]
+- [ref-title type-types-see-kind]
+- [ref-title type-types-quote-side]
+- [ref-title type-types-font-axis]
+- [ref-title type-types-font-fallback-role]
+- [ref-title type-types-unit-class]
+- [ref-title type-types-unit-vertical]
+
+@notoc
+## 段落、表、図版を作る型
+
+- [ref-title type-types-block]
+- [ref-title type-types-blocks]
+- [ref-title type-types-style-key]
+- [ref-title type-types-style-value]
+- [ref-title type-types-heading-attrs]
+- [ref-title type-types-list-item]
+- [ref-title type-types-def-group]
+- [ref-title type-types-table]
+- [ref-title type-types-alignment]
+- [ref-title type-types-column-width]
+- [ref-title type-types-code]
+- [ref-title type-types-code-line]
+- [ref-title type-types-diff-mark]
+- [ref-title type-types-figure]
+- [ref-title type-types-figure-source]
+- [ref-title type-types-wrap]
+- [ref-title type-types-theorem-head]
+- [ref-title type-types-path-ref]
+- [ref-title type-types-fill]
+- [ref-title type-types-break-kind]
+- [ref-title type-types-page-control]
+- [ref-title type-types-channel]
+
+@notoc
+## 数式と、フィルタで受け取る値の型
+
+- [ref-title type-types-math-expr]
+- [ref-title type-types-math-row]
+- [ref-title type-types-arg]
+- [ref-title type-types-inline-span]
+- [ref-title type-types-deferred]
+- [ref-title type-types-located-text]
+- [ref-title type-types-span]
+
+@label type-types-inline
+## [code: Inline] 文章の一部の一つ
+
+型：[code: [= fn.types_Inline]]
+
+文字、ルビ、注など、文章の中に置くものの一つです。
+[code: Inlines] は、これを並べたものです。
+
+「渡す値」は、名前の後に書く順に並べています。
+
+文字と飾りです。
+
+| 値 | 渡す値 | はたらき |
+|---|---|---|
+| [code: Text] | 文字列 | 文字です。[code: inline::text] で作れます |
+| [code: Ruby] | [code: RubyAnnotation] | ルビです |
+| [code: Kenten] | [code: Maybe KentenShape]、文章 | 圏点です。[code: Nothing] は本の設定の形です |
+| [code: Color] | スウォッチの名前、文章 | 色です |
+| [code: CharStyle] | 文字スタイルの名前、文章 | 文字スタイルです |
+| [code: Outlined] | 文章 | 袋文字です |
+| [code: Link] | URL、文章 | リンクです |
+| [code: Lang] | [code: "en"] のような言語、文章 | 言語です |
+| [code: QuoteMark] | [code: QuoteSide]、文字列 | 引用符です |
+
+縦組みと、数です。
+
+| 値 | 渡す値 | はたらき |
+|---|---|---|
+| [code: Tcy] | [code: TcyContent] | 縦中横です |
+| [code: Upright] | 文字列 | 立てて組む欧文です |
+| [code: Warichu] | 文字列 | 割注です |
+| [code: Number] | 数、[code: Maybe NumberStyle] | 縦組みで漢数字にする数です |
+
+注と、本の中や文献を指すものです。
+
+| 値 | 渡す値 | はたらき |
+|---|---|---|
+| [code: Note] | ブロック | 脚注です |
+| [code: Endnote] | ブロック | 後注です |
+| [code: Sidenote] | ブロック | 傍注です。[code: style.toml] に [code: \[sidenotes\]] が要ります |
+| [code: Ref] | [code: RefKind]、ラベル | 番号、題、ページの参照です |
+| [code: Cite] | [code: CiteItem] の並び | 文献の引用です |
+| [code: IndexMark] | 語の並び、読みの並び、[code: IndexKind] | 索引の印です |
+| [code: ChannelItem] | 一覧の名前、[code: Maybe] のキー、[code: Maybe] の読み、文章 | 用語集などの一覧に集める項目です |
+
+空きと、行です。
+
+| 値 | 渡す値 | はたらき |
+|---|---|---|
+| [code: Aki] | [code: AkiAmount] | 空きです |
+| [code: Kern] | 数 | 二字のあいだに入れる量です。1 が一字分で、負の数なら詰めます |
+| [code: Fill] | ありません | 行の余りを埋める空きです |
+| [code: Distribute] | [code: AkiAmount]、文章 | 幅の中に割り付ける文章です |
+| [code: LineBreak] | ありません | 改行です |
+| [code: HideInline] | [code: AkiAmount] | 黒い矩形です。幅を渡します |
+| [code: JoinLeft]、[code: JoinUp] | ありません | 表のセルを、左か上とつなぐ印です。セルにこれ一つだけを置きます |
+
+字形とフォントです。
+
+| 値 | 渡す値 | はたらき |
+|---|---|---|
+| [code: VariationGlyph] | 一字、異体字セレクタの文字 | 異体字です |
+| [code: DirectCid] | 番号、フォントの役割、集合の名前、文字 | CID で選ぶ字形です |
+| [code: OpenTypeFeatures] | [code: \["ss01"\]] のような並び、文章 | フォントの機能です |
+| [code: FontAxes] | [code: Maybe] の名前付きの形、[code: FontAxis] の並び、文章 | 太さなどを変えられるフォントの値です |
+| [code: FontFallback] | [code: FontFallbackRole] の並び、文章 | 代わりのフォントです |
+| [code: Unit] | [code: Maybe] のフォントの役割、[code: UnitClass]、[code: UnitVertical]、[code: Maybe] の読み、文字列 | 途中で行を分けない、一まとまりの文字です |
+
+数式、図、校正の覚え書きです。
+どれも、原稿に書いたものを受け取るほうが多く、自分で作ることはまれです。
+
+| 値 | 渡す値 | はたらき |
+|---|---|---|
+| [code: MathInline] | 元の書き方、[code: MathExpr] | 文章の中の数式です |
+| [code: DisplayMath] | [code: Maybe] のラベル、元の書き方、環境、[code: MathRow] の並び | 段落の途中に、行を改めて置く数式です。[code: Paragraph] の文章に直に入れます。文章の中で呼ぶ関数が返すと、エラーになります |
+| [code: TikzInline] | 説明、[code: LocatedText] の並び、[code: Maybe LocatedText] | 文章の中の TikZ の図です |
+| [code: ProofComment] | 文字列 | 校正の覚え書きです |
+| [code: Deferred] | [code: Deferred] | 組む前には中身のわからないものです |
+
+残りの [code: InlineAt]、[code: InlineInherit]、[code: HostDiag]、[code: HostCall] は、[code: inline::at] などの関数が中で使う値です。
+自分では書きません。
+
+スタイル、スウォッチ、ラベルなどの名前が無いと、エラーになります。
+
+例：後注と、リンクを作ります。
+
+```emet
+pub source :: String -> String -> Inlines
+source title url = [
+  Text title,
+  Endnote (block::paragraph [Text "ウェブの資料は、", Link url [Text title], Text "です。"])]
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.source 潮見表 "https://example.com/"]を使います。
+```
+
+関係する項目：
+
+- [ref-title module-inline]
+- [ref-title type-types-inlines]
+- [ref-title function-inline-plain]
+
+@label type-types-inlines
+## [code: Inlines] 文章
+
+型：[code: [= fn.types_Inlines]]
+
+[code: Inline] を並べた、文章の一部です。
+型に [code: Inlines] と書いても、[code: List Inline] と書いても、同じです。
+
+並びなので、[code: ++] でつなぎ、[code: List.map] で一つずつ書き換えられます。
+何も組まない文章は、[code: \[\]] です。
+
+例：二つの文章を、「と」でつなぎます。
+
+```emet
+pub pair :: String -> String -> Inlines
+pair a b = inline::text a ++ [Text "と"] ++ inline::kenten (inline::text b)
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.pair 月 太陽]
+```
+
+関係する項目：
+
+- [ref-title type-types-inline]
+- [ref-title functions-kinds]
+
+@label type-types-ruby-annotation
+## [code: RubyAnnotation] ルビの中身
+
+型：[code: [= fn.types_RubyAnnotation]]
+
+| 順 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文章 | 読みを振る文字です。中に別のルビは置けません |
+| 二つめ | 文字列 | 読みです |
+| 三つめ | [code: Maybe String] | 反対の側に付ける読みです。要らなければ [code: Nothing] です |
+
+[code: Ruby] に渡します。
+[code: inline::ruby] と順が違い、読みを振る文字を先に書きます。
+
+例：両側に読みを付けます。
+
+```emet
+@inline("both-ruby")
+pub bothRuby :: String -> String -> Inlines -> Inlines
+bothRuby right left xs = [Ruby (RubyAnnotation xs right (Just left))]
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.both-ruby とけい クロック: 時計]
+```
+
+関係する項目：
+
+- [ref-title function-inline-ruby]
+- [ref-title inline-ruby]
+
+@label type-types-kenten-shape
+## [code: KentenShape] 圏点の形
+
+型：[code: [= fn.types_KentenShape]]
+
+| 値 | 形 |
+|---|---|
+| [code: Sesame]、[code: OpenSesame] | ゴマ、白いゴマ |
+| [code: Dot]、[code: OpenDot] | 小さい丸、白い小さい丸 |
+| [code: Circle]、[code: OpenCircle] | 丸、白い丸 |
+| [code: DoubleCircle]、[code: OpenDoubleCircle] | 二重丸、白い二重丸 |
+| [code: Triangle]、[code: OpenTriangle] | 三角、白い三角 |
+
+[code: Kenten] の一つめに、[code: Just Circle] のように渡します。
+
+例：白い丸の圏点を付けます。
+
+```emet
+pub circled :: Inlines -> Inlines
+circled xs = [Kenten (Just OpenCircle) xs]
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.circled: 要点]
+```
+
+関係する項目：
+
+- [ref-title function-inline-kenten]
+- [ref-title inline-kenten]
+
+@label type-types-tcy-content
+## [code: TcyContent] 縦中横の中身
+
+型：[code: [= fn.types_TcyContent]]
+
+| 値 | はたらき |
+|---|---|
+| [code: TcyLiteral] | 文字列を、縦中横にします |
+| [code: TcyNumber] | 数を、縦中横にします |
+
+[code: Tcy] に渡します。
+文字列のときは、[code: inline::tcy] のほうが短く書けます。
+
+例：日を縦中横にします。
+
+```emet
+pub day :: Nat -> Inlines
+day n = [Tcy (TcyNumber n), Text "日"]
+```
+
+```golem
+@import functions/my.emet * as my
+
+十二月[my.day 30]
+```
+
+関係する項目：
+
+- [ref-title function-inline-tcy]
+- [ref-title type-types-number-style]
+
+@label type-types-number-style
+## [code: NumberStyle] 数の書き方
+
+型：[code: [= fn.types_NumberStyle]]
+
+| 値 | 縦組みでの形 |
+|---|---|
+| [code: Kanji] | 千二百三十四 |
+| [code: KanjiDigits] | 一二三四 |
+| [code: TateChuYoko] | 縦中横です。[code: Number] には渡せません |
+
+[code: Number] の二つめに、[code: Just Kanji] のように渡します。
+[code: Nothing] を渡すと、本の設定の書き方になります。
+横組みでは、どれも「1234」になります。
+
+[code: Number] に [code: TateChuYoko] を渡すと、エラーになります。
+数を縦中横にするときは、[code: Tcy (TcyNumber 数)] と書きます。
+
+例：縦組みの本で、「一二三四」と組みます。
+
+```emet
+pub digits :: Nat -> Inlines
+digits n = [Number n (Just KanjiDigits)]
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.digits 1234]
+```
+
+```toml
+[page]
+writing-mode = "vertical"
+```
+
+関係する項目：
+
+- [ref-title inline-number-text]
+- [ref-title type-types-tcy-content]
+- [ref-title function-setting-vertical-numbers]
+
+@label type-types-aki-amount
+## [code: AkiAmount] 空きの長さ
+
+型：[code: [= fn.types_AkiAmount]]
+
+| 値 | 長さ |
+|---|---|
+| [code: Zw] | 字の数です。[code: Zw 1] は一字分です |
+| [code: Sp] | 細かい単位の長さです。[code: 65536] が 1pt です |
+
+空き、割り付ける幅、黒塗りの大きさに使います。
+
+次の長さは、エラーになります。
+
+- 0 より小さい空き。
+- 0 以下の、割り付ける幅と、黒塗りの幅と高さ。
+- [code: HidePage] に渡す [code: Zw]。ページの位置で隠すときは、[code: Sp] だけを使えます。
+
+例：役の後を二字分空け、氏名を五字分の幅に割り付けます。
+
+```emet
+pub role :: String -> String -> Inlines
+role job name = [Text job, Aki (Zw 2), Distribute (Zw 5) (inline::text name)]
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.role 装丁 森葉子]
+```
+
+関係する項目：
+
+- [ref-title inline-aki]
+- [ref-title inline-distribute]
+- [ref-title type-types-column-width]
+
+@label type-types-ref-kind
+## [code: RefKind] 参照の種類
+
+型：[code: [= fn.types_RefKind]]
+
+| 値 | 出るもの |
+|---|---|
+| [code: RefNumber] | 見出しや図版の番号です |
+| [code: RefTitle] | 見出しの題です |
+| [code: RefPage] | ページ番号です |
+
+[code: Ref] の一つめに渡します。
+二つめには、[code: @label] で付けた名前を書きます。
+
+例：章の番号と題を、続けて出します。
+
+```emet
+pub chapter :: String -> Inlines
+chapter name = [Text "第", Ref RefNumber name, Text "章「", Ref RefTitle name, Text "」"]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@label paper
+# 紙を選ぶ
+
+[my.chapter paper]を読みます。
+```
+
+関係する項目：
+
+- [ref-title block-label]
+- [ref-title inline-ref-number]
+
+@label type-types-cite-item
+## [code: CiteItem] 引用する文献
+
+型：[code: [= fn.types_CiteItem]]
+
+| 順 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文字列 | 書誌データの [code: id] です |
+| 二つめ | [code: Maybe Locator] | 文献の中の位置です |
+| 三つめ | 文章 | 文献の前に置く語です |
+| 四つめ | 文章 | 文献の後に置く語です |
+
+[code: Cite] に、並べて渡します。
+[code: CiteYearItem] は、著者と年で引用するスタイルで、年だけを出します。
+書誌データに無い [code: id] を書くと、エラーになります。
+
+例：いつも引く本を、ページだけで引用します。
+
+```emet
+pub chair :: Nat -> Inlines
+chair page = [Cite [CiteItem "asakawa2020" (Just (Locator "page" (LocNumber page))) [] []]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+座面は少し後ろへ傾けます[my.chair 5]。
+```
+
+書誌データの用意のしかたは、「[ref-title inline-cite]」に書いています。
+
+関係する項目：
+
+- [ref-title inline-cite]
+- [ref-title type-types-locator]
+
+@label type-types-locator
+## [code: Locator] 文献の中の位置
+
+型：[code: [= fn.types_Locator]]
+
+| 順 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: "page"] や [code: "chapter"] のような文字列 | 位置の種類です |
+| 二つめ | [code: LocatorValue] | 位置の値です |
+
+[code: CiteItem] の二つめに渡します。
+使える種類は、[code: \[cite\]] の引数と同じです。
+
+例は、「[ref-title type-types-cite-item]」にあります。
+
+関係する項目：
+
+- [ref-title type-types-locator-value]
+- [ref-title inline-cite]
+
+@label type-types-locator-value
+## [code: LocatorValue] 位置の値
+
+型：[code: [= fn.types_LocatorValue]]
+
+| 値 | はたらき |
+|---|---|
+| [code: LocNumber] | 一つの数です |
+| [code: LocRange] | 初めの数と、終わりの数です |
+| [code: LocText] | [code: "xii"] のような文字列です |
+
+[code: Locator] の二つめに渡します。
+
+例：ページの範囲で引用します。
+
+```emet
+pub chairs :: Nat -> Nat -> Inlines
+chairs from to = [Cite [CiteItem "asakawa2020" (Just (Locator "page" (LocRange from to))) [] []]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+脚の付け方は三つあります[my.chairs 5 7]。
+```
+
+関係する項目：
+
+- [ref-title type-types-locator]
+- [ref-title type-types-cite-item]
+
+@label type-types-index-kind
+## [code: IndexKind] 索引の印の種類
+
+型：[code: [= fn.types_IndexKind]]
+
+| 値 | はたらき |
+|---|---|
+| [code: IndexPoint] | その位置だけを載せます |
+| [code: IndexRangeBegin] | 続く範囲の初めです |
+| [code: IndexRangeEnd] | 続く範囲の終わりです |
+| [code: IndexSee] | ページの代わりに、ほかの項目を示します。[code: SeeKind] と、示す項目の語の並びを渡します |
+
+[code: IndexMark] の三つめに渡します。
+語と読みの並びは、項目だけなら一つ、副項目があれば二つにします。
+
+例：索引に載せる語を、本文にも出します。
+
+```emet
+@inline("indexed")
+pub indexed :: String -> Inlines -> Inlines
+indexed reading xs = [IndexMark [xs] [reading] IndexPoint] ++ xs
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.indexed くみはん: 組版]は、字を並べて版を作ることです。
+
+@index
+```
+
+関係する項目：
+
+- [ref-title inline-index]
+- [ref-title type-types-see-kind]
+
+@label type-types-see-kind
+## [code: SeeKind] ほかの項目の示し方
+
+型：[code: [= fn.types_SeeKind]]
+
+| 値 | はたらき |
+|---|---|
+| [code: SeeAuto] | その語にページがあるかどうかで、書き方を選びます |
+| [code: SeeOnly] | ページを載せず、ほかの項目だけを示します |
+| [code: SeeAlso] | ページと一緒に、ほかの項目も示します |
+
+[code: IndexSee] の一つめに渡します。
+
+例：「文字組み」から「組版」を示します。
+
+```emet
+@block
+pub synonyms :: Blocks
+synonyms = block::paragraph [
+  IndexMark [[Text "文字組み"]] ["もじぐみ"] (IndexSee SeeAuto ["組版"]),
+  Text "文字組みともいいます。"]
+```
+
+```golem
+@import functions/my.emet * as my
+
+[index reading=くみはん: 組版]組版の説明です。
+
+@my.synonyms
+
+@index
+```
+
+関係する項目：
+
+- [ref-title type-types-index-kind]
+- [ref-title inline-index]
+
+@label type-types-quote-side
+## [code: QuoteSide] 引用符の向き
+
+型：[code: [= fn.types_QuoteSide]]
+
+| 値 | はたらき |
+|---|---|
+| [code: QuoteOpening] | 開きの引用符です |
+| [code: QuoteClosing] | 閉じの引用符です |
+
+[code: QuoteMark] の一つめに渡します。
+引用符の前後の空きが、向きに合わせて決まります。
+
+例：文章を、引用符で囲みます。
+
+```emet
+pub quoted :: Inlines -> Inlines
+quoted xs = [QuoteMark QuoteOpening "“"] ++ xs ++ [QuoteMark QuoteClosing "”"]
+```
+
+```golem
+@import functions/my.emet * as my
+
+題は[my.quoted: Tide]です。
+```
+
+関係する項目：
+
+- [ref-title inline-q]
+
+@label type-types-font-axis
+## [code: FontAxis] フォントの軸の値
+
+型：[code: [= fn.types_FontAxis]]
+
+| 順 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: "wght"] のような四字の文字列 | 軸の名前です |
+| 二つめ | 数 | 軸の値です |
+
+[code: FontAxes] の二つめに、並べて渡します。
+その軸の無いフォントで使うと、PDF にするときにエラーになります。
+
+例：太さの軸の値を 700 にします。
+
+```emet
+pub heavy :: Inlines -> Inlines
+heavy xs = [FontAxes Nothing [FontAxis "wght" 700] xs]
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.heavy: 太い字]
+```
+
+関係する項目：
+
+- [ref-title inline-font-axes]
+
+@label type-types-font-fallback-role
+## [code: FontFallbackRole] 代わりのフォントの役割
+
+型：[code: [= fn.types_FontFallbackRole]]
+
+| 順 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: "pdf"]、[code: "html"]、[code: "epub"] のどれか | 出力の種類です |
+| 二つめ | [code: (:web)] のようなフォントの役割 | 代わりに使うフォントです |
+
+[code: FontFallback] の一つめに、並べて渡します。
+フォントを埋め込まない HTML と EPUB では、何も変わりません。
+
+例：HTML と EPUB で、題字の代わりのフォントを決めます。
+
+```emet
+@inline("web-title")
+pub webTitle :: Inlines -> Inlines
+webTitle xs = [FontFallback [FontFallbackRole "html" (:web), FontFallbackRole "epub" (:web)] xs]
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.web-title: 木の椅子]
+```
+
+```toml
+[fonts.web]
+ja = "fonts/Web.otf"
+```
+
+関係する項目：
+
+- [ref-title inline-font-fallback]
+- [ref-title terms]
+
+@label type-types-unit-class
+## [code: UnitClass] まとまりの、行の中での扱い
+
+型：[code: [= fn.types_UnitClass]]
+
+| 値 | 扱い |
+|---|---|
+| [code: UnitIdeograph] | 漢字の一字と同じに扱います |
+| [code: UnitWestern] | 欧文の一語と同じに扱います |
+
+[code: Unit] の二つめに渡します。
+前後の空きと、行を分けられる所が、扱いに合わせて決まります。
+
+例：顔文字を一まとまりにし、読み上げる言葉を付けます。
+
+```emet
+pub smile :: Inlines
+smile = [Unit Nothing UnitIdeograph UnitSideways (Just "笑顔") "(^_^)"]
+```
+
+```golem
+@import functions/my.emet * as my
+
+ありがとう[my.smile]
+```
+
+関係する項目：
+
+- [ref-title type-types-unit-vertical]
+- [ref-title plugin-kaomoji]
+
+@label type-types-unit-vertical
+## [code: UnitVertical] まとまりの、縦組みでの向き
+
+型：[code: [= fn.types_UnitVertical]]
+
+| 値 | 向き |
+|---|---|
+| [code: UnitSideways] | 横に組んだものを、右へ 90 度回します |
+| [code: UnitUpright] | 漢字は立て、欧文は回すというように、字ごとに決めます |
+
+[code: Unit] の三つめに渡します。
+横組みでは、どちらも横に組みます。
+
+例は、「[ref-title type-types-unit-class]」にあります。
+
+関係する項目：
+
+- [ref-title type-types-unit-class]
+
+@label type-types-block
+## [code: Block] ブロックの一つ
+
+型：[code: [= fn.types_Block]]
+
+段落、表、図版など、行を改めて置くものの一つです。
+[code: Blocks] は、これを並べたものです。
+
+「渡す値」は、名前の後に書く順に並べています。
+
+段落、並び、表です。
+
+| 値 | 渡す値 | はたらき |
+|---|---|---|
+| [code: Paragraph] | [code: Maybe] の段落スタイル、文章 | 段落です |
+| [code: KeyedParagraph] | 段落スタイル、[code: StyleKey] の並び、文章 | スタイルの一部を変えた段落です |
+| [code: BulletList]、[code: OrderedList] | [code: ListItem] の並び | 箇条書きと、番号付きの箇条書きです |
+| [code: DefList] | [code: DefGroup] の並び | 語と説明です |
+| [code: TableBlock] | [code: Table] | 表です |
+| [code: KeyedTableBlock] | [code: Table]、[code: StyleKey] の並び | セルの段落スタイルの一部を変えた表です |
+| [code: QuoteBlock] | ブロック | 引用です |
+| [code: CodeBlock] | [code: Code] | コードです |
+| [code: FigureBlock] | [code: Figure] | 図版です |
+| [code: Separator] | 区切りの名前 | 区切りです。引用や箇条書きなど、ほかのブロックの中には入れられません |
+| [code: TextArtBlock] | 行の並び、[code: Maybe] のフォントの役割、[code: Maybe] の読み、縮める倍率の下限 | 文字で描いた絵です |
+
+数式と定理です。
+
+| 値 | 渡す値 | はたらき |
+|---|---|---|
+| [code: MathBlock] | 元の書き方、環境、[code: MathRow] の並び | 行を改めて置く数式です |
+| [code: TheoremBlock] | 段落スタイルの名前の文字列、[code: TheoremHead]、文章 | 定理です |
+| [code: KeyedTheoremBlock] | 段落スタイルの名前の文字列、[code: StyleKey] の並び、[code: TheoremHead]、文章 | スタイルの一部を変えた定理です |
+
+ページに関わるものです。
+
+| 値 | 渡す値 | はたらき |
+|---|---|---|
+| [code: FrameBlock] | フレームの名前、ブロック | フレームに置くものです |
+| [code: MasterBlock] | マスターページの名前 | マスターページを選びます |
+| [code: PathBlock] | [code: PathRef] | 線と図形です |
+| [code: HideBlock] | [code: Maybe] の幅、高さ | 黒い矩形です |
+| [code: HidePage] | ページ、横の位置、縦の位置、幅、高さ | ページの一部を隠します。長さは [code: Sp] で渡します。PDF だけで使えます |
+
+次のものは、[code: @my.名前] で呼ぶ関数からは返せません。
+返すと、エラーになります。
+フィルタの関数では使えます。
+
+| 値 | 渡す値 | はたらき |
+|---|---|---|
+| [code: Heading] | 段の数、[code: HeadingAttrs]、文章 | 見出しです |
+| [code: ForcedBreak] | [code: BreakKind] | 改ページと改段です |
+| [code: PageControl] | [code: PageControl] | 改ページの位置と段組みを決めます |
+| [code: BlankLines] | 行の数 | 空行です |
+| [code: ChannelOutput] | [code: Channel] | 目次などの一覧です |
+
+残りの [code: BlockInherit] は、[code: block::inherit] が中で使う値です。
+自分では書きません。
+
+スタイル、フレーム、マスターページなどの名前が無いと、エラーになります。
+
+例：本体を、引用と、出典の段落にします。
+
+```emet
+pub excerpt :: String -> Blocks -> Blocks
+excerpt title body = [QuoteBlock body, Paragraph Nothing [Text ("『" ++ title ++ "』から")]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.excerpt 草枕
+:::
+智に働けば角が立つ。
+:::
+```
+
+関係する項目：
+
+- [ref-title module-block]
+- [ref-title type-types-blocks]
+- [ref-title functions-filter]
+
+@label type-types-blocks
+## [code: Blocks] ブロックの並び
+
+型：[code: [= fn.types_Blocks]]
+
+[code: Block] を並べたものです。
+原稿の本体は、この型で受け取ります。
+
+並びなので、[code: ++] でつなぎ、[code: List.map] で一つずつ書き換えられます。
+何も置かないときは、[code: \[\]] です。
+
+例：本体の前後に、区切りを置きます。
+
+```emet
+pub between :: Blocks -> Blocks
+between body = [Separator (:star)] ++ body ++ [Separator (:star)]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.between
+:::
+その夜は、眠れなかった。
+:::
+```
+
+```toml
+[separators.star]
+kind = "text"
+text = "＊"
+```
+
+関係する項目：
+
+- [ref-title type-types-block]
+- [ref-title functions-kinds]
+
+@label type-types-style-key
+## [code: StyleKey] スタイルの一部の変更
+
+型：[code: [= fn.types_StyleKey]]
+
+| 順 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: "align"] や [code: "indent"] のような文字列 | 変える項目の名前です |
+| 二つめ | [code: StyleValue] | 新しい値です |
+
+[code: KeyedParagraph] などに、並べて渡します。
+原稿の [code: @style lead align=right] と同じことができます。
+
+例：決まった段落スタイルで、行の終わりにそろえます。
+
+```emet
+@block("signed")
+pub signed :: String -> Blocks
+signed name = [KeyedParagraph (:lead) [StyleKey "align" (StyleWord "right"), StyleKey "indent" (StyleString "0zw")] [Text name]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.signed 浅川透
+```
+
+```toml
+[paragraph-styles.lead]
+indent = "2zw"
+```
+
+関係する項目：
+
+- [ref-title block-style]
+- [ref-title type-types-style-value]
+
+@label type-types-style-value
+## [code: StyleValue] 変更する値
+
+型：[code: [= fn.types_StyleValue]]
+
+| 値 | はたらき |
+|---|---|
+| [code: StyleWord] | [code: align=right] の [code: right] のように、そのまま書く語です |
+| [code: StyleString] | [code: "1zw"] のように、[code: "] で囲んで書く文字列です |
+
+[code: StyleKey] の二つめに渡します。
+
+例は、「[ref-title type-types-style-key]」にあります。
+
+関係する項目：
+
+- [ref-title type-types-style-key]
+
+@label type-types-heading-attrs
+## [code: HeadingAttrs] 見出しの設定
+
+型：[code: [= fn.types_HeadingAttrs]]
+
+| 欄 | 値 | はたらき |
+|---|---|---|
+| [code: tocTitle] | [code: Maybe Inlines] | 目次に載せる題です。[code: Nothing] は、見出しと同じです |
+| [code: number] | [code: Maybe Nat] | 決めた番号です。[code: Nothing] は、順に数えます |
+| [code: nonumber] | [code: True] か [code: False] | 番号を振らないかです |
+| [code: notoc] | [code: True] か [code: False] | 目次に載せないかです |
+
+[code: Heading] の二つめに渡します。
+見出しは、フィルタの関数だけで作れます。
+
+例：二段めの見出しから、番号を除きます。
+
+```emet
+@filter
+pub plainSections :: Blocks -> Blocks
+plainSections blocks = List.map section blocks
+
+section :: Block -> Block
+section b = case b of {
+  Heading 2 (HeadingAttrs toc _ _ notoc) xs -> block::inherit b (Heading 2 (HeadingAttrs toc Nothing True notoc) xs)
+  _ -> b
+}
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "plainSections"
+files = ["chapters/01.gm"]
+```
+
+```golem
+# 紙
+
+## 紙の目
+```
+
+関係する項目：
+
+- [ref-title type-types-block]
+- [ref-title function-block-inherit]
+- [ref-title block-nonumber]
+
+@label type-types-list-item
+## [code: ListItem] 箇条書きの項目
+
+型：[code: [= fn.types_ListItem]]
+
+| 順 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: Maybe Nat] | 番号です。[code: Nothing] は、順に数えます |
+| 二つめ | ブロック | 項目の中身です |
+
+[code: BulletList] と [code: OrderedList] に、並べて渡します。
+[code: BulletList] では、番号を書いても使われません。
+
+例：番号を、渡した数から始めます。
+
+```emet
+@block("steps-from")
+@varargs
+pub stepsFrom :: Nat -> List String -> Blocks
+stepsFrom _ [] = []
+stepsFrom n (first : rest) = [OrderedList ([ListItem (Just n) (line first)] ++ List.map next rest)]
+
+next :: String -> ListItem
+next s = ListItem Nothing (line s)
+
+line :: String -> Blocks
+line s = block::paragraph (inline::text s)
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.steps-from 3 火を止める 十分待つ
+```
+
+関係する項目：
+
+- [ref-title function-block-bullets]
+- [ref-title function-block-numbered]
+- [ref-title block-number]
+
+@label type-types-def-group
+## [code: DefGroup] 語と説明の組
+
+型：[code: [= fn.types_DefGroup]]
+
+| 順 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文章の並び | 語です。二つ以上並べられます |
+| 二つめ | ブロックの並びの並び | 説明です。二つ以上並べられます |
+
+[code: DefList] に、並べて渡します。
+
+例は、「[ref-title function-block-group]」にあります。
+
+関係する項目：
+
+- [ref-title function-block-group]
+- [ref-title function-block-definitions]
+
+@label type-types-table
+## [code: Table] 表
+
+型：[code: [= fn.types_Table]]
+
+| 欄 | 値 | はたらき |
+|---|---|---|
+| [code: aligns] | [code: Alignment] の並び | 列ごとのそろえ方です |
+| [code: widths] | [code: ColumnWidth] の並び | 列ごとの幅です。[code: \[\]] なら自動で決めます |
+| [code: caption] | [code: Maybe Inlines] | キャプションです |
+| [code: nonumber] | [code: True] か [code: False] | 番号を振らないかです |
+| [code: style] | [code: Maybe] の段落スタイル | セルの段落スタイルです |
+| [code: header] | 文章の並び | 見出しの行のセルです |
+| [code: rows] | 文章の並びの並び | 本体の行です |
+
+[code: TableBlock] に渡します。
+並び、幅、見出しの行、本体の行は、列の数をそろえます。
+キャプションの無い表には、もともと番号が付きません。
+キャプションが無いのに [code: nonumber] を [code: True] にすると、エラーになります。
+
+例：右にそろえた列と、キャプションのある表を作ります。
+
+```emet
+@block
+pub prices :: Blocks
+prices = [TableBlock (Table
+  [AlignLeft, AlignRight] [ColumnZw 8, ColumnZw 5]
+  (Just [Text "判型ごとの価格"]) True Nothing
+  [[Text "判型"], [Text "価格"]]
+  [[[Text "文庫判"], [Text "800円"]], [[Text "四六判"], [Text "1,800円"]]])]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.prices
+```
+
+関係する項目：
+
+- [ref-title function-block-table]
+- [ref-title type-types-alignment]
+- [ref-title type-types-column-width]
+- [ref-title block-table]
+
+@label type-types-alignment
+## [code: Alignment] 列のそろえ方
+
+型：[code: [= fn.types_Alignment]]
+
+| 値 | はたらき |
+|---|---|
+| [code: AlignDefault] | 決めません |
+| [code: AlignLeft] | 行の初めにそろえます |
+| [code: AlignCenter] | 中央にそろえます |
+| [code: AlignRight] | 行の終わりにそろえます |
+
+[code: Table] の一つめに、列の順に並べて渡します。
+
+例は、「[ref-title type-types-table]」にあります。
+
+関係する項目：
+
+- [ref-title type-types-table]
+
+@label type-types-column-width
+## [code: ColumnWidth] 列の幅
+
+型：[code: [= fn.types_ColumnWidth]]
+
+| 値 | 幅 |
+|---|---|
+| [code: ColumnAuto] | 中身に合わせます |
+| [code: ColumnZw] | 字の数です。[code: ColumnZw 8] は八字分です |
+| [code: ColumnAbs] | 細かい単位の長さです。[code: 65536] が 1pt です |
+| [code: ColumnPercent] | 行の長さから、列のあいだの空きを引いた幅に対する割合です。[code: ColumnPercent 40] は四割です |
+
+[code: Table] の二つめに、列の順に並べて渡します。
+
+例は、「[ref-title type-types-table]」にあります。
+
+関係する項目：
+
+- [ref-title type-types-table]
+- [ref-title block-column-widths]
+
+@label type-types-code
+## [code: Code] コード
+
+型：[code: [= fn.types_Code]]
+
+| 欄 | 値 | はたらき |
+|---|---|---|
+| [code: lang] | [code: Maybe String] | [code: "toml"] のような言語の名前です |
+| [code: numbers] | [code: Maybe Bool] | 行の番号を出すかです。[code: Nothing] は、本の設定に合わせます |
+| [code: file] | [code: Maybe String] | 添えるファイルの名前です |
+| [code: caption] | [code: Maybe Inlines] | キャプションです |
+| [code: diff] | [code: True] か [code: False] | 変更の前後を示すコードかです |
+| [code: lines] | [code: CodeLine] の並び | 行です |
+| [code: nonumber] | [code: True] か [code: False] | キャプションの番号を振らないかです |
+
+[code: CodeBlock] に渡します。
+キャプションの無いコードには、もともと番号が付きません。
+キャプションが無いのに [code: nonumber] を [code: True] にすると、エラーになります。
+
+例：文字列を、行ごとに分けてコードにします。
+
+```emet
+@block
+pub setting :: String -> Blocks
+setting name = [CodeBlock (Code (Just "toml") Nothing (Just "style.toml") Nothing False (List.map line (String.lines (sample name))) False)]
+
+sample :: String -> String
+sample name = "[paragraph-styles." ++ name ++ "]\nindent = \"2zw\"\n"
+
+line :: String -> CodeLine
+line s = CodeLine s Nothing Nothing False []
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.setting lead
+```
+
+関係する項目：
+
+- [ref-title type-types-code-line]
+- [ref-title block-listing]
+
+@label type-types-code-line
+## [code: CodeLine] コードの行
+
+型：[code: [= fn.types_CodeLine]]
+
+| 欄 | 値 | はたらき |
+|---|---|---|
+| [code: text] | 文字列 | 行の中身です |
+| [code: number] | [code: Maybe Nat] | 決めた行の番号です。[code: Nothing] は、順に数えます |
+| [code: mark] | [code: Maybe DiffMark] | 足したか、消したかの印です |
+| [code: highlight] | [code: True] か [code: False] | 行を目立たせるかです |
+| [code: callouts] | 数の並び | 行に付ける、丸で囲んだ番号です |
+
+[code: Code] の [code: lines] に、並べて渡します。
+[code: Code] の [code: diff] が [code: True] なら、すべての行に [code: mark] の印が要ります。
+[code: False] なら、すべての行で [code: Nothing] にします。
+合わないと、エラーになります。
+
+例は、「[ref-title type-types-code]」と「[ref-title type-types-diff-mark]」にあります。
+
+関係する項目：
+
+- [ref-title type-types-code]
+- [ref-title type-types-diff-mark]
+
+@label type-types-diff-mark
+## [code: DiffMark] 変更の印
+
+型：[code: [= fn.types_DiffMark]]
+
+| 値 | はたらき |
+|---|---|
+| [code: Added] | 足した行です |
+| [code: Removed] | 消した行です |
+| [code: Unchanged] | 変えていない行です |
+
+[code: CodeLine] の [code: mark] に、[code: Just Added] のように渡します。
+[code: Code] の [code: diff] も、[code: True] にします。
+
+例：変える前と、変えた後の行を並べます。
+
+```emet
+@block
+pub change :: String -> String -> Blocks
+change before after = [CodeBlock (Code Nothing Nothing Nothing Nothing True [
+  CodeLine before Nothing (Just Removed) False [],
+  CodeLine after Nothing (Just Added) False []] False)]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.change "indent = 1" "indent = 2"
+```
+
+関係する項目：
+
+- [ref-title type-types-code-line]
+- [ref-title type-types-code]
+
+@label type-types-figure
+## [code: Figure] 図版
+
+型：[code: [= fn.types_Figure]]
+
+| 欄 | 値 | はたらき |
+|---|---|---|
+| [code: source] | [code: FigureSource] | 画像です |
+| [code: web] | [code: Maybe String] | HTML と EPUB で代わりに使う画像です |
+| [code: alt] | 文字列 | 画像の代わりに読み上げる説明です |
+| [code: wrap] | [code: Maybe Wrap] | 本文を回り込ませる側です |
+| [code: width] | [code: Maybe String] | [code: "50mm"] のような幅です |
+| [code: caption] | ブロック | キャプションです |
+| [code: page] | [code: Maybe Nat] | PDF の画像の、使うページです |
+| [code: rotate] | [code: True] か [code: False] | 回して一ページに置くかです |
+| [code: nonumber] | [code: True] か [code: False] | 番号を振らないかです |
+
+[code: FigureBlock] に渡します。
+
+[code: @my.名前] で呼ぶ関数は、画像のファイルを置けません。
+作れるのは、中身を文字列で書いた SVG の図版だけです。
+その図版の [code: web] は、必ず [code: Nothing] にします。
+箇条書きや引用など、ほかのブロックの中には入れられません。
+
+フィルタの関数は、図版を作れず、受け取った図版を変えることもできません。
+変えた図版を返すと、エラーになります。
+
+線や塗りで図を描くときは、「[ref-title module-layout]」を使います。
+
+例：図版の後に、図版の説明を段落で置きます。
+
+```emet
+@filter
+pub describe :: Blocks -> Blocks
+describe blocks = List.concatMap addText blocks
+
+addText :: Block -> Blocks
+addText b = case b of {
+  FigureBlock (Figure _ _ alt _ _ _ _ _ _) -> [b, Paragraph Nothing [Text ("図の説明：" ++ alt)]]
+  _ -> [b]
+}
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "describe"
+files = ["chapters/01.gm"]
+```
+
+```golem
+@nonumber
+@figure images/chair.png alt="木の椅子"
+  浅川の椅子
+```
+
+関係する項目：
+
+- [ref-title type-types-figure-source]
+- [ref-title type-types-wrap]
+- [ref-title block-figure]
+
+@label type-types-figure-source
+## [code: FigureSource] 図版の元
+
+型：[code: [= fn.types_FigureSource]]
+
+| 値 | はたらき |
+|---|---|
+| [code: FigureFile] | 画像のファイルの場所です |
+| [code: FigureTikz] | 原稿に書いた TikZ の図です。フィルタの関数で受け取ります |
+
+[code: Figure] の一つめに渡します。
+
+SVG を文字列で書くときは、[code: FigureFile] に、[code: data:image/svg+xml,] で始まる文字列を渡します。
+この図版は、PDF にも HTML にも出ます。
+
+例：渡した長さの帯を、SVG で描きます。
+
+```emet
+@block
+pub ribbon :: Nat -> Blocks
+ribbon n = [FigureBlock (Figure (FigureFile (svg (String.fromNat n))) Nothing "帯" Nothing Nothing [] Nothing False True)]
+
+svg :: String -> String
+svg w = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='" ++ w ++ "' height='10'><rect width='" ++ w ++ "' height='10'/></svg>"
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.ribbon 80
+```
+
+関係する項目：
+
+- [ref-title type-types-figure]
+- [ref-title module-layout]
+
+@label type-types-wrap
+## [code: Wrap] 回り込みの側
+
+型：[code: [= fn.types_Wrap]]
+
+| 値 | 図版を置く側 |
+|---|---|
+| [code: WrapStart] | 行の初めの側です |
+| [code: WrapEnd] | 行の終わりの側です |
+
+[code: Figure] の [code: wrap] に、[code: Just WrapEnd] のように渡します。
+[code: Nothing] なら、本文を回り込ませません。
+本文が回り込むのは、PDF だけです。
+
+例：幅 30mm の図版を、行の終わりの側に置きます。
+
+```emet
+@block
+pub aside :: Blocks
+aside = [FigureBlock (Figure (FigureFile square) Nothing "黒い四角" (Just WrapEnd) (Just "30mm") [] Nothing False True)]
+
+square :: String
+square = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><rect width='10' height='10'/></svg>"
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.aside
+
+本文は、図版の横に回り込みます。
+```
+
+関係する項目：
+
+- [ref-title type-types-figure]
+- [ref-title block-figure]
+
+@label type-types-theorem-head
+## [code: TheoremHead] 定理の頭書き
+
+型：[code: [= fn.types_TheoremHead]]
+
+| 欄 | 値 | はたらき |
+|---|---|---|
+| [code: name] | 文字列 | 「定理」のような名前です |
+| [code: number] | [code: Maybe String] | 番号です。書いても使われないので、[code: Nothing] にします |
+| [code: qed] | [code: True] か [code: False] | 証明の終わりの印（□）を付けるかです |
+
+[code: TheoremBlock] の二つめに渡します。
+番号は、段落スタイルを [code: style.toml] の [code: \[theorems.名前\]] にも書くと、章ごとに自動で付きます。
+
+例：「定理 1.1」と番号の付いた定理を置きます。
+
+```emet
+pub theorem :: Inlines -> Blocks
+theorem xs = [TheoremBlock "theorem" (TheoremHead "定理" Nothing False) xs]
+```
+
+```golem
+@import functions/my.emet * as my
+
+# 直線
+
+@my.theorem: 二つの直線は、多くても一点で交わる。
+```
+
+```toml
+[paragraph-styles.theorem]
+indent = "0zw"
+
+[theorems.theorem]
+name = "定理"
+```
+
+関係する項目：
+
+- [ref-title type-types-block]
+- [ref-title block-math]
+
+@label type-types-path-ref
+## [code: PathRef] 線と図形
+
+型：[code: [= fn.types_PathRef]]
+
+| 値 | 渡す値 | はたらき |
+|---|---|---|
+| [code: PathDeclared] | 形、単位、横の基準、[code: Maybe] の線のスタイル | 線を引きます |
+| [code: PathPainted] | 形、単位、横の基準、[code: Maybe] の線のスタイル、[code: Fill] | 中も塗ります |
+| [code: PathNumber] | 数 | 原稿に書いた [code: @path] です。受け取ったものを、そのまま返します |
+
+[code: PathBlock] に渡します。
+形、単位、横の基準は、[code: @path] の [code: d]、[code: unit]、[code: x-from] と同じ書き方をします。
+
+例：ページの上の、渡した高さに線を引きます。
+
+```emet
+@block("rule-at")
+pub ruleAt :: Nat -> Blocks
+ruleAt y = [PathBlock (PathDeclared ("M 20 " ++ String.fromNat y ++ " L 120 " ++ String.fromNat y) "mm" "left" (Just (:guide)))]
+```
+
+```golem
+@import functions/my.emet * as my
+
+工房は、朝の九時に開きます。
+
+@my.rule-at 40
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 80] }
+
+[line-styles.guide]
+weight = "0.3pt"
+style = "dotted"
+color = "ink"
+```
+
+関係する項目：
+
+- [ref-title block-path]
+- [ref-title type-types-fill]
+
+@label type-types-fill
+## [code: Fill] 塗り
+
+型：[code: [= fn.types_Fill]]
+
+| 値 | はたらき |
+|---|---|
+| [code: SolidFill] | 一色で塗ります。スウォッチの名前を渡します |
+| [code: GradientFill] | グラデーションで塗ります。グラデーションの名前を渡します |
+
+[code: layout] の図と、[code: PathPainted] で使います。
+[code: PathPainted] では、[code: GradientFill] だけを使えます。
+図では、[code: layout::solidFill] と [code: layout::gradientFill] で作れます。
+
+文章の中の空きを作る [code: Fill] は、[code: Inline] の値で、これとは別のものです。
+
+例：ページの上の四角を、グラデーションで塗ります。
+
+```emet
+@block
+pub sky :: Blocks
+sky = [PathBlock (PathPainted "M 20 60 L 60 60 L 60 80 L 20 80 Z" "mm" "left" Nothing (GradientFill (:dusk)))]
+```
+
+```golem
+@import functions/my.emet * as my
+
+工房は、朝の九時に開きます。
+
+@my.sky
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+ai = { cmyk = [90, 60, 0, 20] }
+
+[gradients.dusk]
+kind = "linear"
+from = ["20mm", "60mm"]
+to = ["60mm", "60mm"]
+stops = [{ at = 0, color = "ai" }, { at = 1, color = "ink" }]
+```
+
+関係する項目：
+
+- [ref-title function-layout-solid-fill]
+- [ref-title function-layout-gradient-fill]
+- [ref-title type-types-path-ref]
+
+@label type-types-break-kind
+## [code: BreakKind] 改ページの種類
+
+型：[code: [= fn.types_BreakKind]]
+
+| 値 | 次に始まる所 |
+|---|---|
+| [code: BreakPage] | 次のページです |
+| [code: BreakRecto] | 次の奇数ページです |
+| [code: BreakVerso] | 次の偶数ページです |
+| [code: BreakColumn] | 次の段です |
+
+[code: ForcedBreak] に渡します。
+改ページは、フィルタの関数だけで作れます。
+
+例：二段めの見出しの前で、いつもページを改めます。
+
+```emet
+@filter
+pub openers :: Blocks -> Blocks
+openers blocks = List.concatMap opener blocks
+
+opener :: Block -> Blocks
+opener b = case b of {
+  Heading 2 _ _ -> [ForcedBreak BreakPage, b]
+  _ -> [b]
+}
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "openers"
+files = ["chapters/01.gm"]
+```
+
+```golem
+# 紙
+
+紙の話です。
+
+## 紙の目
+
+紙には向きがあります。
+```
+
+関係する項目：
+
+- [ref-title block-page-break]
+- [ref-title block-column-break]
+
+@label type-types-page-control
+## [code: PageControl] ページの分け方の調整
+
+型：[code: [= fn.types_PageControl]]
+
+| 値 | 渡す値 | はたらき | 同じことをする命令 |
+|---|---|---|---|
+| [code: NoBreak] | ありません | 前後のブロックを、同じページに置きます | [ref-title block-no-page-break] |
+| [code: NoBreakLines] | 行の数 | 続く行までを、同じページに置きます | [ref-title block-no-page-break] |
+| [code: NeedLines] | 行の数 | 残りがその行数より少なければ、ページを改めます | [ref-title block-need-lines] |
+| [code: AdjustLines] | 整数 | その段の行数を増やすか、減らします | [ref-title block-page-lines] |
+| [code: ColumnSwitch] | [code: Maybe] の段組みの名前 | 段組みを切り替えます | [ref-title block-columns] |
+
+ブロックの値の [code: PageControl] に渡します。
+型と値が同じ名前なので、[code: PageControl NoBreak] のように書きます。
+フィルタの関数だけで作れます。
+
+例：二段めの見出しの前に、五行の余りを求めます。
+
+```emet
+@filter
+pub roomy :: Blocks -> Blocks
+roomy blocks = List.concatMap room blocks
+
+room :: Block -> Blocks
+room b = case b of {
+  Heading 2 _ _ -> [PageControl (NeedLines 5), b]
+  _ -> [b]
+}
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "roomy"
+files = ["chapters/01.gm"]
+```
+
+```golem
+# 紙
+
+## 紙の目
+
+紙には向きがあります。
+```
+
+関係する項目：
+
+- [ref-title type-types-break-kind]
+- [ref-title type-types-block]
+
+@label type-types-channel
+## [code: Channel] 一覧の種類
+
+型：[code: [= fn.types_Channel]]
+
+| 値 | 出すもの |
+|---|---|
+| [code: TocOutput] | 目次です。載せる見出しの段の数を渡します |
+| [code: IndexOutput] | 索引です |
+| [code: BibliographyOutput] | 参考文献の一覧です |
+| [code: CustomOutput] | 用語集などの一覧です。一覧の名前と、[code: Maybe] の言語を渡します |
+
+[code: ChannelOutput] に渡します。
+一覧は、フィルタの関数だけで作れます。
+
+例：原稿の初めに、一段めの見出しだけの目次を置きます。
+
+```emet
+@filter("with-toc")
+pub withToc :: Blocks -> Blocks
+withToc blocks = [ChannelOutput (TocOutput 1)] ++ blocks
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "with-toc"
+files = ["chapters/01.gm"]
+```
+
+```golem
+# 紙
+
+# インキ
+```
+
+関係する項目：
+
+- [ref-title block-toc]
+- [ref-title block-channel]
+
+@label type-types-math-expr
+## [code: MathExpr] 数式の中身
+
+型：[code: [= fn.types_MathExpr]]
+
+| 値 | 渡す値 | はたらき |
+|---|---|---|
+| [code: MathAtom] | 文字列 | 一つの字や数です |
+| [code: MathSeq] | 並び | 横に並べたものです |
+| [code: MathOp] | 種類の名前、並び | 分数や根号などです |
+| [code: MathScript] | 元のもの、[code: Maybe] の上の添え字、[code: Maybe] の下の添え字 | 添え字です |
+| [code: MathMatrix] | 種類の名前、行の並び | 行列です |
+
+[code: MathInline] などから受け取る、数式を読み取った結果です。
+フィルタの関数で、数式の中の字を調べるときに使います。
+
+[code: MathOp] の種類の名前は、Golem の新しい版で変わることがあります。
+
+例：[code: x] の右上に、渡した数を付けた数式を作ります。
+
+```emet
+pub power :: Nat -> Inlines
+power n = [MathInline ("x^" ++ String.fromNat n) (MathScript (MathAtom "x") (Just (MathAtom (String.fromNat n))) Nothing)]
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.power 3]
+```
+
+関係する項目：
+
+- [ref-title inline-math]
+- [ref-title type-types-math-row]
+
+@label type-types-math-row
+## [code: MathRow] 数式の行
+
+型：[code: [= fn.types_MathRow]]
+
+| 欄 | 値 | はたらき |
+|---|---|---|
+| [code: source] | 文字列 | 行の、元の書き方です |
+| [code: cells] | [code: MathExpr] の並び | 位置をそろえる所で分けた中身です |
+| [code: numbered] | [code: True] か [code: False] | 番号を振るかです |
+| [code: tag] | [code: Maybe String] | 決めた番号です |
+| [code: label] | [code: Maybe String] | ラベルです |
+
+[code: MathBlock] と [code: DisplayMath] に、並べて渡します。
+
+例：原稿にある数式から、番号を除きます。
+
+```emet
+@filter
+pub unnumbered :: Blocks -> Blocks
+unnumbered blocks = List.map plainMath blocks
+
+plainMath :: Block -> Block
+plainMath b = case b of {
+  MathBlock source env rows -> block::inherit b (MathBlock source env (List.map plainRow rows))
+  _ -> b
+}
+
+plainRow :: MathRow -> MathRow
+plainRow r = case r of {
+  MathRow source cells _ _ label -> MathRow source cells False Nothing label
+}
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "unnumbered"
+files = ["chapters/01.gm"]
+```
+
+@listing examples/functions-math-row.gm lang=golem
+
+関係する項目：
+
+- [ref-title block-math]
+- [ref-title type-types-math-expr]
+
+@label type-types-arg
+## [code: Arg] 命令に渡す引数
+
+型：[code: [= fn.types_Arg]]
+
+| 値 | 原稿での書き方 |
+|---|---|
+| [code: Word "2026"] | [code: 2026] |
+| [code: Keyword "style" "kanji"] | [code: style=kanji] |
+
+[code: inline::call] の三つめに、並べて渡します。
+
+例は、「[ref-title function-inline-call]」にあります。
+
+関係する項目：
+
+- [ref-title function-inline-call]
+
+@label type-types-inline-span
+## [code: InlineSpan] 原稿の場所
+
+型：[code: [= fn.types_InlineSpan]]
+
+原稿のどこに書いてあるかを示す値です。
+[code: inline::spanOf] か [code: block::spanOf] で得て、[code: inline::at] などに、そのまま渡します。
+中身は、Golem が決めます。
+
+場所がわからないものには、[code: SpanOpaque] を渡せます。
+
+例は、「[ref-title function-inline-span-of]」にあります。
+
+関係する項目：
+
+- [ref-title function-inline-span-of]
+- [ref-title function-block-span-of]
+- [ref-title function-inline-at]
+
+@label type-types-deferred
+## [code: Deferred] まだ中身のわからないもの
+
+型：[code: [= fn.types_Deferred]]
+
+原稿の [code: \[= …\]] のうち、組んだ後に決まるものなど、フィルタが受け取るときには中身のわからないものです。
+中を調べることも、自分で作ることもできません。
+受け取ったら、そのまま返します。
+
+例：ほかの文字だけを書き換え、わからないものは残します。
+
+```emet
+@filter
+pub fullwidth :: Blocks -> Blocks
+fullwidth blocks = List.map change blocks
+
+change :: Block -> Block
+change b = case b of {
+  Paragraph style xs -> block::inherit b (Paragraph style (List.map bang xs))
+  _ -> b
+}
+
+bang :: Inline -> Inline
+bang x = case x of {
+  Text s -> inline::inherit x (Text (String.replace "!" "！" s))
+  Deferred d -> Deferred d
+  _ -> x
+}
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "fullwidth"
+files = ["chapters/01.gm"]
+```
+
+```golem
+すごい!
+```
+
+関係する項目：
+
+- [ref-title type-types-inline]
+- [ref-title functions-filter]
+
+@label type-types-located-text
+## [code: LocatedText] 場所の付いた文字列
+
+型：[code: [= fn.types_LocatedText]]
+
+| 欄 | 値 | はたらき |
+|---|---|---|
+| [code: span] | [code: Span] | 原稿の場所です |
+| [code: text] | 文字列 | その場所に書いてある文字です |
+
+TikZ の図の中身を、原稿の場所と一緒に持ちます。
+フィルタの関数で受け取り、自分では作りません。
+
+例：TikZ の図版の後に、図の元の書き方をコードで置きます。
+
+```emet
+@filter("show-source")
+pub showSource :: Blocks -> Blocks
+showSource blocks = List.concatMap addSource blocks
+
+addSource :: Block -> Blocks
+addSource b = case b of {
+  FigureBlock (Figure (FigureTikz body _) _ _ _ _ _ _ _ _) ->
+    [b, CodeBlock (Code (Just "tex") Nothing Nothing Nothing False (List.map line body) False)]
+  _ -> [b]
+}
+
+line :: LocatedText -> CodeLine
+line t = case t of { LocatedText _ s -> CodeLine s Nothing Nothing False [] }
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "show-source"
+files = ["chapters/01.gm"]
+```
+
+@listing examples/math-tikz.gm lang=golem
+
+関係する項目：
+
+- [ref-title type-types-figure-source]
+- [ref-title type-types-span]
+
+@label type-types-span
+## [code: Span] 場所の範囲
+
+型：[code: [= fn.types_Span]]
+
+[code: LocatedText] が持つ、原稿の中の範囲です。
+順に、ファイルの番号、範囲の初め、範囲の終わりを表します。
+自分で作る値ではないので、受け取ったものを、そのまま返します。
+
+例は、「[ref-title type-types-located-text]」にあります。
+
+関係する項目：
+
+- [ref-title type-types-located-text]
+- [ref-title type-types-inline-span]

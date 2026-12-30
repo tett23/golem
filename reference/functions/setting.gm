@@ -1,0 +1,138 @@
+@import generated/functions.gm * as fn
+
+@label module-setting
+# 本の設定を読む関数（setting）
+
+本の組み方の設定を読むモジュールです。
+縦組みの本と横組みの本で、同じ関数の結果を変えるときに使います。
+
+使うファイルの初めに、次のように書きます。
+関数は、名前の前に [code: setting::] を付けて呼びます。
+
+```emet
+import golem_host
+```
+
+関数のファイルの作り方と、原稿からの呼び方は、「[ref-title functions-start]」に書いています。
+
+型の [code: Unit] は、[code: ()] という一つの値だけを持つ型です。
+渡すものが無いことを示します。
+文章の一部を作る [code: Unit] とは、別のものです。
+
+@label function-setting-writing-mode
+## [code: setting::writingMode] 組み方向
+
+型：[code: [= fn.setting_writingMode]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: ()] | いつも同じものを書きます |
+
+本が縦組みか横組みかを返します。
+値は、[code: style.toml] の [code: \[page\]] にある [code: writing-mode] で決まります。
+
+使う関数の型には、返す型の前に [code: <GolemSetting>] と書きます。
+
+例：図を指す言葉を、組み方向に合わせます。
+横組みの本では「下の図」と組みます。
+縦組みの本では「左の図」と組みます。
+
+```emet
+import golem_host
+
+@inline("next-figure")
+pub nextFigure :: <GolemSetting> Inlines
+nextFigure = case setting::writingMode () of {
+  Horizontal -> inline::text "下の図"
+  Vertical -> inline::text "左の図"
+}
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.next-figure]を見てください。
+```
+
+関係する項目：
+
+- [ref-title type-setting-writing-mode]
+- [ref-title function-setting-vertical-numbers]
+
+@label function-setting-vertical-numbers
+## [code: setting::verticalNumbers] 縦組みの数の書き方
+
+型：[code: [= fn.setting_verticalNumbers]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: ()] | いつも同じものを書きます |
+
+縦組みで数をどう組むかの設定を返します。
+値は、[code: style.toml] の [code: \[numbers\]] にある [code: vertical] で決まります。
+横組みの本でも、同じ値を返します。
+
+使う関数の型には、返す型の前に [code: <GolemSetting>] と書きます。
+
+例：漢数字の本だけ、「二十」と組みます。
+ほかの本では「20」と組みます。
+
+```emet
+import golem_host
+
+pub twenty :: <GolemSetting> Inlines
+twenty = case setting::verticalNumbers () of {
+  SettingKanji -> inline::text "二十"
+  _ -> inline::text "20"
+}
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.twenty]
+```
+
+関係する項目：
+
+- [ref-title type-setting-vertical-numbers]
+- [ref-title inline-number-text]
+
+@label type-setting-writing-mode
+## [code: WritingMode] 組み方向の値
+
+型：[code: [= fn.setting_WritingMode]]
+
+| 値 | 意味 |
+|---|---|
+| [code: Horizontal] | 横組みです。何も設定していないときの値です |
+| [code: Vertical] | 縦組みです |
+
+[code: setting::writingMode] が返す値です。
+
+例は、「[ref-title function-setting-writing-mode]」にあります。
+
+関係する項目：
+
+- [ref-title function-setting-writing-mode]
+
+@label type-setting-vertical-numbers
+## [code: VerticalNumbers] 数の書き方の値
+
+型：[code: [= fn.setting_VerticalNumbers]]
+
+| 値 | [code: vertical] に書いた値 |
+|---|---|
+| [code: SettingKanji] | [code: "kanji"]。何も設定していないときの値です |
+| [code: SettingKanjiDigits] | [code: "kanji-digits"] |
+| [code: SettingTcy] | [code: "tcy"] |
+| [code: SettingAuto] | [code: "auto"] |
+| [code: SettingAutoDigits] | [code: "auto-digits"] |
+
+[code: setting::verticalNumbers] が返す値です。
+
+例は、「[ref-title function-setting-vertical-numbers]」にあります。
+
+関係する項目：
+
+- [ref-title function-setting-vertical-numbers]

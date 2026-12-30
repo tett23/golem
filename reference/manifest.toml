@@ -172,6 +172,30 @@ file = "plugins/bar-chart.gm"
 [[chapters]]
 file = "plugins/dollar-math.gm"
 
+[[chapters]]
+file = "functions/start.gm"
+
+[[chapters]]
+file = "functions/inline.gm"
+
+[[chapters]]
+file = "functions/block.gm"
+
+[[chapters]]
+file = "functions/types.gm"
+
+[[chapters]]
+file = "functions/layout.gm"
+
+[[chapters]]
+file = "functions/pdf.gm"
+
+[[chapters]]
+file = "functions/file.gm"
+
+[[chapters]]
+file = "functions/setting.gm"
+
 [metadata]
 id = "urn:uuid:394d0b18-1a28-4963-b83e-0d09197ba7ab"
 title = "Golem リファレンス"

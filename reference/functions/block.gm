@@ -1,0 +1,584 @@
+@import generated/functions.gm * as fn
+
+@label module-block
+# 段落や表を作る関数（block）
+
+段落、箇条書き、表など、行を改めて置くものを作る関数を集めたモジュールです。
+関数が返す [code: Blocks] を組み立てるときに使います。
+
+関数は、名前の前に [code: block::] を付けて呼びます。
+取り込みの行は要りません。
+
+関数のファイルの作り方と、原稿からの呼び方は、「[ref-title functions-start]」に書いています。
+例の設定は、[code: \[\[filters\]\]] で始まるものを [code: manifest.toml] に、ほかを [code: style.toml] に書きます。
+
+二つ以上をつなぐときは、[code: ++] を使います。
+段落の中の文章は、「[ref-title module-inline]」の関数で作ります。
+
+@label function-block-paragraph
+## [code: block::paragraph] 段落
+
+型：[code: [= fn.block_paragraph]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文章の一部 | 段落の文章です |
+
+本文と同じ体裁の段落を、一つ作ります。
+
+例：本体の後に、決まった文の段落を足します。
+
+```emet
+pub quoted :: String -> Blocks -> Blocks
+quoted title body = body ++ block::paragraph (inline::text ("（『" ++ title ++ "』から）"))
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.quoted 草枕
+:::
+智に働けば角が立つ。
+:::
+```
+
+関係する項目：
+
+- [ref-title function-block-styled]
+- [ref-title function-inline-text]
+
+@label function-block-styled
+## [code: block::styled] 段落スタイルの段落
+
+型：[code: [= fn.block_styled]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: (:lead)] のような段落スタイルの名前 | 使う段落スタイルです |
+| 二つめ | 文章の一部 | 段落の文章です |
+
+段落スタイルを当てた段落を、一つ作ります。
+スタイルは、[code: style.toml] の [code: \[paragraph-styles\]] に自分で書きます。
+無い名前を書くと、エラーになります。
+
+例：日付を、行の終わりにそろえた段落にします。
+
+```emet
+pub dated :: String -> Blocks
+dated day = block::styled (:date) (inline::text day)
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.dated 十二月三十日
+```
+
+```toml
+[paragraph-styles.date]
+align = "right"
+```
+
+関係する項目：
+
+- [ref-title block-style]
+- [ref-title function-block-paragraph]
+- [ref-title function-inline-style]
+
+@label function-block-separator
+## [code: block::separator] 区切り
+
+型：[code: [= fn.block_separator]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: (:star)] のような区切りの名前 | 置く区切りです |
+
+場面の変わり目などに、名前を付けた区切りを置きます。
+見た目は、[code: style.toml] の [code: \[separators\]] で決めます。
+
+例：本体の後に、星の印を置きます。
+
+```emet
+pub scene :: Blocks -> Blocks
+scene body = body ++ block::separator (:star)
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.scene
+:::
+その夜は、眠れなかった。
+:::
+
+翌朝、駅へ向かった。
+```
+
+```toml
+[separators.star]
+kind = "text"
+text = "＊"
+```
+
+関係する項目：
+
+- [ref-title block-separator]
+
+@label function-block-bullets
+## [code: block::bullets] 箇条書き
+
+型：[code: [= fn.block_bullets]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: Blocks] の並び | 項目です |
+
+番号の無い箇条書きを作ります。
+並びの一つが、一つの項目になります。
+
+例：引数を一つずつ、項目にします。
+
+```emet
+@block
+@varargs
+pub todo :: List String -> Blocks
+todo names = block::bullets (List.map item names)
+
+item :: String -> Blocks
+item name = block::paragraph (inline::text name)
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.todo 初校 再校 索引
+```
+
+関係する項目：
+
+- [ref-title function-block-numbered]
+- [ref-title functions-arguments]
+
+@label function-block-numbered
+## [code: block::numbered] 番号付きの箇条書き
+
+型：[code: [= fn.block_numbered]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: Blocks] の並び | 項目です |
+
+1 から番号の付いた箇条書きを作ります。
+並びの一つが、一つの項目になります。
+
+ほかの番号から始めるときは、[code: OrderedList] を使います。
+
+例：引数を、手順として並べます。
+
+```emet
+@block
+@varargs
+pub steps :: List String -> Blocks
+steps names = block::numbered (List.map item names)
+
+item :: String -> Blocks
+item name = block::paragraph (inline::text name)
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.steps 火を止める ふたをする 十分待つ
+```
+
+関係する項目：
+
+- [ref-title function-block-bullets]
+- [ref-title type-types-list-item]
+
+@label function-block-table
+## [code: block::table] 表
+
+型：[code: [= fn.block_table]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文章の一部の並び | 見出しの行の欄です |
+| 二つめ | 欄の並びの並び | 本体の行です |
+
+見出しの行と本体の行から、表を作ります。
+列のそろえ方、幅、キャプションは付きません。
+それらを決めるときは、[code: Table] を使います。
+
+どの行も、見出しの行と同じ数の欄にします。
+
+例：判型の表を作ります。
+
+```emet
+@block
+pub sizes :: Blocks
+sizes = block::table (row ["判型", "幅"]) [row ["A6", "105mm"], row ["B6", "128mm"]]
+
+row :: List String -> List Inlines
+row cells = List.map inline::text cells
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.sizes
+```
+
+ファイルから表を作る例は、「[ref-title function-file-read]」にあります。
+
+関係する項目：
+
+- [ref-title block-table]
+- [ref-title type-types-table]
+- [ref-title function-file-read]
+
+@label function-block-definitions
+## [code: block::definitions] 語と説明
+
+型：[code: [= fn.block_definitions]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: (語, 説明)] の組の並び | 語と、その説明です |
+
+語と説明を、順に並べます。
+原稿の [code: =] で始まる行と同じものを作ります。
+
+例：二つの語を説明します。
+
+```emet
+@block
+pub words :: Blocks
+words = block::definitions [
+  (inline::text "束", block::paragraph (inline::text "本の厚みです。")),
+  (inline::text "ノンブル", block::paragraph (inline::text "ページの番号です。"))]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.words
+```
+
+関係する項目：
+
+- [ref-title function-block-group]
+- [ref-title type-types-def-group]
+
+@label function-block-group
+## [code: block::group] 語と説明の一組
+
+型：[code: [= fn.block_group]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: (語, 説明)] の組 | 語と、その説明です |
+
+語と説明の組を、[code: DefList] に並べる形にします。
+[code: block::definitions] は、組ごとにこの関数を使います。
+一つの説明に語が二つあるものと一緒に並べるときに使います。
+
+例：語が一つの組と、二つの組を並べます。
+
+```emet
+@block
+pub words :: Blocks
+words = [DefList [
+  block::group (inline::text "束", said "本の厚みです。"),
+  DefGroup [inline::text "柱", inline::text "はしら"] [said "余白に置く、章などの題です。"]]]
+
+said :: String -> Blocks
+said s = block::paragraph (inline::text s)
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.words
+```
+
+関係する項目：
+
+- [ref-title function-block-definitions]
+- [ref-title type-types-def-group]
+
+@label function-block-walk-blocks
+## [code: block::walkBlocks] 文章の文字を書き換える
+
+型：[code: [= fn.block_walkBlocks]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 書き換える関数 | 文字を一まとまりずつ受け取ります |
+| 二つめ | [code: Blocks] | 書き換える本文です |
+
+本文の中の文字を順に探し、一まとまりずつ、渡した関数で書き換えます。
+渡す関数は、文字そのものと、その文字列を受け取ります。
+書き換えるときは [code: Just] の後に新しい文章を、変えないときは [code: Nothing] を返します。
+
+探すのは、次の所だけです。
+
+- 段落、見出し、箇条書き、語と説明、引用、フレームの文章。
+- その文章の中の、文字スタイル、色、圏点、リンク、[code: \[lang\]] の中。
+
+ほかの所は探さず、組んだときに知らせません。
+たとえば、表、コード、注、ルビ、文章の中の [code: \[code\]]、定理の段落は探しません。
+[code: @style lead indent=0] のように、スタイルの名前のほかに引数を書いた段落も探しません。
+
+書き換えた段落や見出しからは、ラベルが消えます。
+そのラベルを [code: \[ref-title\]] などで指していると、エラーになります。
+フィルタの関数では、次のようにブロックを一つずつ渡し、[code: block::inherit] で元のラベルを引き継ぎます。
+箇条書きやフレームの中のブロックのラベルは、この書き方でも消えます。
+
+例：「紙」を「用紙」に替え、見出しのラベルを残します。
+
+```emet
+@filter
+pub paper :: Blocks -> Blocks
+paper blocks = List.map keep blocks
+
+keep :: Block -> Block
+keep b = case block::walkBlocks rename [b] of {
+  [new] -> block::inherit b new
+  _ -> b
+}
+
+rename :: Inline -> String -> Maybe Inlines
+rename t s = String.contains "紙" s ? Just [inline::inherit t (Text (String.replace "紙" "用紙" s))] : Nothing
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "paper"
+files = ["chapters/01.gm"]
+```
+
+```golem
+@label paper
+# 紙の選び方
+
+「[ref-title paper]」の章を読みます。
+```
+
+例：本体の「★」を、色の付いた「★」に替えます。
+
+```emet
+pub stars :: Blocks -> Blocks
+stars body = block::walkBlocks star body
+
+star :: Inline -> String -> Maybe Inlines
+star _ s = String.contains "★" s ? Just (paint (String.split "★" s)) : Nothing
+
+paint :: List String -> Inlines
+paint [] = []
+paint [last] = inline::text last
+paint (first : rest) = inline::text first ++ inline::color (:ai) (inline::text "★") ++ paint rest
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.stars
+:::
+味は★★、景色は★★★。
+:::
+```
+
+```toml
+[color.swatches]
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+関係する項目：
+
+- [ref-title functions-filter]
+- [ref-title function-inline-inherit]
+
+@label function-block-span-of
+## [code: block::spanOf] ブロックの場所
+
+型：[code: [= fn.block_spanOf]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 受け取ったブロック | 場所を調べるブロックです |
+
+ブロックが原稿のどこにあるかを返します。
+[code: inline::call] などに渡すと、エラーがその場所に出ます。
+
+今の Golem には、次のときに違う場所を返す不具合があります。
+
+- 段落と見出しのほかのブロックを渡したとき。箇条書きや表などです。
+- 同じ文章の段落か見出しが、原稿に二つ以上あるとき。初めの一つの場所を返します。
+
+例：段落の初めに、命令で作った「2026」を足します。
+
+```emet
+import golem_host
+
+@filter
+pub yearly :: Blocks -> <GolemCommand> Blocks
+yearly blocks = List.map addYear blocks
+
+addYear :: Block -> <GolemCommand> Block
+addYear b = case b of {
+  Paragraph style xs -> block::inherit b (Paragraph style (inline::call (block::spanOf b) "number-text" [Word "2026"] ++ xs))
+  _ -> b
+}
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "yearly"
+files = ["chapters/01.gm"]
+```
+
+```golem
+年の記録。
+```
+
+関係する項目：
+
+- [ref-title function-inline-span-of]
+- [ref-title function-inline-call]
+
+@label function-block-at
+## [code: block::at] ブロックに場所を付ける
+
+型：[code: [= fn.block_at]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: block::spanOf] で得た原稿の場所 | 付ける場所です |
+| 二つめ | ブロックを一つ | 場所を付けるブロックです |
+
+作ったブロックに、原稿の場所を付けるための関数です。
+
+今の Golem には、渡した場所を使わず、ブロックをそのまま返す不具合があります。
+受け取ったブロックの場所を引き継ぐときは、フィルタの関数で [code: block::inherit] を使います。
+
+例：段落を作り直し、元の段落の場所を付けます。
+今は、付けないときと同じになります。
+
+```emet
+pub leads :: Blocks -> Blocks
+leads body = List.map lead body
+
+lead :: Block -> Block
+lead b = case b of {
+  Paragraph _ xs -> block::at (block::spanOf b) (Paragraph (Just (:lead)) xs)
+  _ -> b
+}
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.leads
+:::
+この章では、紙の選び方を説明します。
+:::
+```
+
+```toml
+[paragraph-styles.lead]
+indent = "2zw"
+```
+
+関係する項目：
+
+- [ref-title function-block-inherit]
+- [ref-title function-inline-at]
+
+@label function-block-inherit
+## [code: block::inherit] 元のラベルを受け継ぐ
+
+型：[code: [= fn.block_inherit]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | フィルタが受け取ったブロック | 元のブロックです |
+| 二つめ | ブロックを一つ | 替わりに置くブロックです |
+
+受け取ったブロックを作り直すときに、元のラベル、言語、場所などを、新しいブロックに引き継ぎます。
+引き継がないと、ラベルが消え、[code: \[ref-title\]] などがエラーになります。
+二つは、[code: Heading] どうしのように、同じ種類にします。
+
+今の Golem には、次の不具合があります。
+
+- 二つの種類が違っても知らせず、ラベルを新しいブロックに付けます。見出しのラベルが段落に移ると、[code: \[ref-title\]] がエラーになります。
+- フィルタのほかの関数で使うと、エラーになります。
+
+例：見出しの初めに「§」を足し、ラベルを残します。
+
+```emet
+@filter
+pub sections :: Blocks -> Blocks
+sections blocks = List.map mark blocks
+
+mark :: Block -> Block
+mark b = case b of {
+  Heading level attrs xs -> block::inherit b (Heading level attrs (inline::text "§" ++ xs))
+  _ -> b
+}
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "sections"
+files = ["chapters/01.gm"]
+```
+
+```golem
+@label paper
+# 紙
+
+「[ref-title paper]」の章を読みます。
+```
+
+関係する項目：
+
+- [ref-title function-inline-inherit]
+- [ref-title functions-filter]
+
+@label function-block-keep
+## [code: block::keep] 一つめを残す
+
+型：[code: [= fn.block_keep]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: Blocks] | 返すブロックです |
+| 二つめ | [code: Blocks] | 使わないブロックです |
+
+一つめをそのまま返し、二つめを使いません。
+自分で書く関数では、ふつうは要りません。
+
+例：本体だけを組みます。
+
+```emet
+pub only :: Blocks -> Blocks
+only body = block::keep body (block::paragraph (inline::text "出ません。"))
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.only
+:::
+本体です。
+:::
+```
+
+関係する項目：
+
+- [ref-title function-block-walk-blocks]
