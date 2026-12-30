@@ -419,7 +419,7 @@ callRef env expected le qualified ref name args kws = case ref of
     Nothing -> do
       traverse_ (evaluate env Nothing) (args <> keywordValues kws)
       case Map.lookup name (fnOthers fns) of
-        Just why -> err "G02100" le (qualified <> " は pub fn ではないので、式からは呼べません（" <> why <> "）")
+        Just why -> err "G02100" le (qualified <> " は式から呼べません（" <> why <> "）。式から呼べるのは、@inline などの注釈を付けず、文字列や数などの値を返す公開の関数です")
         Nothing -> err "G02002" le ("未定義の関数 " <> qualified <> " です")
   where
     -- without keyword arguments, the first error of the values, as before root ADR 0613

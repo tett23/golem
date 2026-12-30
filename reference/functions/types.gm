@@ -23,8 +23,9 @@
 たとえば [code: data ListItem = ListItem (Maybe Nat) (List Block)] は、[code: ListItem] の後に、番号とブロックの並びを渡すという意味です。
 番号を決めないときは [code: ListItem Nothing 中身]、3 にするときは [code: ListItem (Just 3) 中身] と書きます。
 
-[code: { }] の中に欄の名前が並ぶ型も、名前を書かずに、値だけを順に並べて作ります。
-今の Golem には、このモジュールの型を、欄の名前を書いて作れない不具合があります。
+[code: { }] の中に欄の名前が並ぶ型は、値だけを順に並べても、欄の名前を書いても作れます。
+[code: TheoremHead { name = "定理", number = Nothing, qed = False }] のように名前を書くときは、すべての欄を書きます。
+型の行にある [code: pub] は書きません。
 
 値の中身を取り出すときは、作るときと同じ形を、関数の引数か [code: case] に書きます。
 使わない欄は [code: _] にします。
@@ -839,7 +840,7 @@ smile = [Unit Nothing UnitIdeograph UnitSideways (Just "笑顔") "(^_^)"]
 | [code: ChannelOutput] | [code: Channel] | 目次などの一覧です |
 | [code: TocBlock] | 載せる見出しの段の数、ブロック | 手で組んだ目次です。ブロックは PDF だけに組みます |
 
-残りの [code: BlockInherit] は、[code: block::inherit] が中で使う値です。
+残りの [code: BlockAt] と [code: BlockInherit] は、[code: block::at] と [code: block::inherit] が中で使う値です。
 自分では書きません。
 
 スタイル、フレーム、マスターページなどの名前が無いと、エラーになります。

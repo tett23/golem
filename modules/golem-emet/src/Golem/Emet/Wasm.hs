@@ -44,6 +44,7 @@ import Golem.Emet.Embed
     loadEntry,
     resolveExportKind,
   )
+import Golem.Syntax (Diagnostic (diagMessage))
 
 golemAbiVersion :: Int32
 golemAbiVersion = 9
@@ -68,6 +69,7 @@ compileEmetToWasm entryPath closureSources = do
       EmbedCallFailed _ ds -> ds
       EmbedUnconvertibleData tName _ -> [EmbedDiagnostic "G03403" "Error" ("unsupported data type: " <> tName) (T.pack entryPath) 1 1]
       EmbedDecodeFailed msg -> [EmbedDiagnostic "G03403" "Error" msg (T.pack entryPath) 1 1]
+      EmbedRefused d -> [EmbedDiagnostic "G03403" "Error" (diagMessage d) (T.pack entryPath) 1 1]
 
     compileLoaded :: EmbedEntry -> IO (Either [EmbedDiagnostic] (Text, ByteString))
     compileLoaded entry = case validateSingleInlineExport (entryExports entry) of

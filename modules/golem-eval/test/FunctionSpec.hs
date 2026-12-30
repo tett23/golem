@@ -285,7 +285,7 @@ tests =
       testCase "a function that is no pub fn in an expression is G02100, which tells why (root ADR 0547)" $ do
         let (ds, _) = evalSource functionCtx (withImport "[= book.helper(1)]\n")
         map diagCodeText ds @?= ["G02100"]
-        assertBool "says pub fn" (any (Data.Text.isInfixOf "pub fn" . diagMessage) ds),
+        map diagMessage ds @?= ["book.helper は式から呼べません（pub だけの関数です）。式から呼べるのは、@inline などの注釈を付けず、文字列や数などの値を返す公開の関数です"],
       testCase "root ADR 0693 I1, I2: pass inline prose and a block body separately" $ do
         let src1 = "@book.stage-direction: ああ[strong: する]こうする\n"
             r1 = evalResult functionCtx (withImport src1)

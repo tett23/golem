@@ -14281,6 +14281,7 @@ file = ["data/words.tsv", "data/terms.tsv"]
 - ないファイルは G03102、ルートの外のパスは G03003、大文字と小文字だけが違うパスは G03004、UTF-8 でないファイルは E05103、64 MiB を超えるファイルは E05105 とする。G03102、G03003、G03004 は、`file` の配列のその要素の始まりに出す（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 - LSP は `file` のファイルを `@table` の表のファイルと同じ仕組みで監視し、変われば評価し直す。
 - golem-driver は、`.gm` の `@import` と `[[filters]]` と `[[book-filters]]` から `import` でたどれるすべての `.emet` のシグネチャの `file` の要求を `[functions.requires]` と突き合わせ、ないものを E05104 とする。メッセージには `manifest.toml` に足す行を書く。
+- 関数が引数の値や `++` で組み立てたパスは、シグネチャの検査では分からない。評価の途中で `[functions.requires]` にないパスを読もうとしたときも E05104 とし、評価を止める。位置は `.gm` の呼び出しである（[docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md)）。
 
 #### 本の設定を読む要求 `setting`
 
@@ -14451,7 +14452,8 @@ tags sep words = Inline.text (String.join sep words)
 - 戻り値は表の逆向きに `.gm` の値に写す。写せない戻り値は E06101 である。
 - 型引数は呼び出しの実引数と、呼び出しの結果に求められる型から決める。型を確定できないときは G02121 とする。 [root ADR 0583](adr/0583-type-closed-choices-and-style-symbols.md)
 - 式の型の推論（評価の前の解析）は、`pub fn` の戻り値の型を使う。
-- `pub fn` でない関数の名前を式文脈に書けば G02100 とし、メッセージにその関数の種類を書く。
+- 式から呼べない関数の名前を式文脈に書けば G02100 とし、メッセージにその関数の種類と、式から呼べる関数の書き方を書く。
+- 式から呼べるのは、`@inline`、`@block`、`@filter`、`@book` の注釈を付けず、`Inlines` と `Blocks` のほかの型の値を返す `pub` の関数である。
 - 関数は S0 でだけ呼ぶので、`doc` を参照する引数は遅延させず、`doc` の未定義の名前空間（G02002）とする。
 
 #### 意味論 IR のデータ型
