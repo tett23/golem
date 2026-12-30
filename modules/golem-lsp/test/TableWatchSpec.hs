@@ -200,6 +200,7 @@ tableWatchTests =
 {- | A block command that reads the writing mode (root ADR 0614): in
 vertical writing a paragraph of a style no style.toml defines (G02047).
 -}
+
 -- | A function of a paragraph of the style that functions/style.emet names.
 importingEmet :: BS.ByteString
 importingEmet =
