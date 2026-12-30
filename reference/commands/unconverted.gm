@@ -11,14 +11,40 @@
 
 書き方：[code: [= sig.inline_unconverted]]
 
-[code: text] は元の原稿の一部で、[code: source] は元のファイルでの位置です。
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: text] | 文字列 | 省けません | 元の原稿の一部です |
+| [code: source=] | [code: main.tex:12:4] のような、ファイルの名前と行と桁 | 札とメッセージに位置が出ません | 元のファイルでの位置です |
+
 Golem の書き方に直すか、内容が要らなければ消します。
 書きかけの出力では、印の位置に「未変換：」で始まる黒い札が入ります。
+
+例：取り込みが、[code: \\term] という命令を変換できずに残しました。
+
+```golem
+これは[unconverted "\\term{ml}" source="main.tex:12:4"]の論文です。
+```
+
+関係する項目：
+
+- [ref-title block-unconverted]
 
 @label block-unconverted
 ## [code: @unconverted] ブロックの印
 
 書き方：[code: [= sig.block_unconverted]]
 
+| 引数 | 値 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: source=] | [code: main.tex:20:1] のような、ファイルの名前と行と桁 | 札とメッセージに位置が出ません | 元のファイルでの位置です |
+
 すぐ次のコードブロックが、元の原稿の一部です。
 直すときは、コードブロックごと書き換えます。
+
+例：取り込みが、[code: algorithm] という環境を変換できずに残しました。
+
+@listing examples/unconverted.gm lang=golem
+
+関係する項目：
+
+- [ref-title inline-unconverted]
