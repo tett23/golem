@@ -1778,7 +1778,7 @@ completions ws path off = case sourceOf ws path of
         -- @style names a style of the kind of its next block (root ADR 0542).
         remainingLines = T.lines (T.drop 1 (T.dropWhile (/= '\n') (T.drop (T.length before) (srcText src))))
         firstWord = listToMaybe . T.words
-        targetLines = dropWhile (\line -> firstWord line `elem` map Just ["@style", "@caption", "@column-widths", "@label", "@number", "@nonumber", "@notoc", "@toc-title", "@math"]) remainingLines
+        targetLines = dropWhile (\line -> firstWord line `elem` map Just ["@style", "@caption", "@column-widths", "@label", "@number", "@nonumber", "@notoc", "@toc-title", "@math", "@unconverted"]) remainingLines
         nextLine = maybe "" T.stripStart (listToMaybe targetLines)
         pathNext = firstWord nextLine == Just "@path"
         tableNext = "|" `T.isPrefixOf` nextLine || (firstWord nextLine == Just "@table" && builtinHere BlockSpace "table")
