@@ -13,6 +13,7 @@ module Golem.Pdf.Number
     showRationalDigits,
     hex4,
     decimal10,
+    writeFixed4,
   )
 where
 
@@ -57,6 +58,10 @@ showRational4Builder r
       LT -> q0
       GT -> q0 + 1
       EQ -> if even q0 then q0 else q0 + 1
+
+-- | An amount in units of the fourth decimal.
+writeFixed4 :: Int -> B.Builder
+writeFixed4 = writeFixed4Int64 . fromIntegral
 
 writeFixed4Int64 :: Int64 -> B.Builder
 writeFixed4Int64 x

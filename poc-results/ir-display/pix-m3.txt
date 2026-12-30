@@ -1,0 +1,7 @@
+pages with a difference 0 of 565
+manual-off.pdf shem Ginstr=30.74 cpu=6.18 pages=576
+manual-tj.pdf shem Ginstr=28.50 cpu=5.19 pages=576
+pages 576 different 0 (first -), samples different 0, of 1: 0 2: 0 3-4: 0 over 4: 0, max 0
+manual-off.pdf shem Ginstr=30.74 cpu=6.18 pages=576
+manual-state.pdf shem Ginstr=29.58 cpu=4.60 pages=576
+pages 576 different 0 (first -), samples different 0, of 1: 0 2: 0 3-4: 0 over 4: 0, max 0

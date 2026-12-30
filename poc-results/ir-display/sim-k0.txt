@@ -1,0 +1,15 @@
+k0-3-0.pdf content 3970349 -> 827177 pdf 3295575 -> 3011704 joined without number 53985 with number 4337 show operators 6128 BT 6108
+k0-3-0.pdf shem Ginstr=4.76 cpu=0.67 pages=126
+pages 126 different 106 (first page-0001.ppm), samples different 2202, of 1: 2178 2: 15 3-4: 3 over 4: 6, max 6
+k0-1-0.pdf content 3970349 -> 816399 pdf 3295575 -> 3007216 joined without number 54579 with number 3743 show operators 6128 BT 6108
+k0-1-0.pdf shem Ginstr=4.75 cpu=0.64 pages=126
+pages 126 different 125 (first page-0001.ppm), samples different 226170, of 1: 223527 2: 1170 3-4: 798 over 4: 675, max 11
+k0-5-0.pdf content 3970349 -> 833695 pdf 3295575 -> 3013179 joined without number 53985 with number 4337 show operators 6128 BT 6108
+k0-5-0.pdf shem Ginstr=4.75 cpu=0.72 pages=126
+pages 126 different 3 (first page-0025.ppm), samples different 12, of 1: 12 2: 0 3-4: 0 over 4: 0, max 1
+k0-8-0.pdf content 3970349 -> 842961 pdf 3295575 -> 3015597 joined without number 53985 with number 4337 show operators 6128 BT 6108
+k0-8-0.pdf shem Ginstr=4.79 cpu=0.84 pages=126
+pages 126 different 4 (first page-0025.ppm), samples different 12, of 1: 12 2: 0 3-4: 0 over 4: 0, max 1
+k0-3-1000.pdf content 3970349 -> 824057 pdf 3295575 -> 3010299 joined without number 54444 with number 3878 show operators 6128 BT 6108
+k0-3-1000.pdf shem Ginstr=4.77 cpu=1.06 pages=126
+pages 126 different 116 (first page-0001.ppm), samples different 6765, of 1: 6675 2: 54 3-4: 18 over 4: 18, max 7

@@ -52,6 +52,8 @@ import Golem.Typeset.GlyphUse
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextForCluster)
 import Golem.Unicode.CharClass (CharClass (..), charClass)
 import Golem.Unicode.Grapheme (isTieBar)
+import System.Environment (lookupEnv)
+import System.IO.Unsafe (unsafePerformIO)
 
 data PlainGlyph = PlainGlyph
   { -- | the number of the font reference
@@ -280,7 +282,7 @@ placesOf sp text = case spanOrigins sp of
 plainLine :: [PlainBox] -> PlainLine
 plainLine boxes =
   PlainLine
-    { pnBuf = P.glyphBuf (T.concat (map pgText glyphs)) (concatMap boxRuns boxes),
+    { pnBuf = P.glyphBuf (T.concat (map pgText glyphs)) (if wholeRuns then lineRuns [(pbSize b, g) | b <- boxes, g <- pbGlyphs b] else concatMap boxRuns boxes),
       pnLow = U.fromListN n (map pgLow glyphs),
       pnLength = U.fromListN n (map pgLength glyphs),
       pnPlaces = sourceTable (concatMap pbPlaces boxes),
@@ -292,12 +294,23 @@ plainLine boxes =
     infos _ [] = []
     infos !from (b : rest) = let !next = from + length (pbGlyphs b); !info = pbInfo b in (info, next) : infos next rest
     boxRuns b = runsBy (pbSize b) (pbGlyphs b)
+    -- a run goes on over the boxes of one font, size and scale
+    lineRuns = \case
+      [] -> []
+      (size, g) : rest ->
+        let (same, rest') = span (\(s, x) -> s == size && pgFont x == pgFont g && pgScale x == pgScale g) rest
+         in P.BufRun (pgFont g) size (pgScale g) (bufGlyph g : map (bufGlyph . snd) same) : lineRuns rest'
     runsBy size = \case
       [] -> []
       g : rest ->
         let (same, rest') = span (\x -> pgFont x == pgFont g && pgScale x == pgScale g) rest
          in P.BufRun (pgFont g) size (pgScale g) (map bufGlyph (g : same)) : runsBy size rest'
     bufGlyph g = P.BufGlyph (pgGid g) (pgCode g) (pgX g) (pgY g) (fromIntegral (TU.lengthWord8 (pgText g))) (partNumber (pgPart g))
+
+-- | GOLEM_IR_RUNS: the runs of a line go over its boxes (trial 3).
+wholeRuns :: Bool
+wholeRuns = unsafePerformIO (maybe False (const True) <$> lookupEnv "GOLEM_IR_RUNS")
+{-# NOINLINE wholeRuns #-}
 
 sourceTable :: [Place] -> SourceTable
 sourceTable places =
