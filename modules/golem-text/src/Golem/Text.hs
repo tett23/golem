@@ -300,10 +300,10 @@ inline c = \case
   InlineUnit _ _ t -> t
   Number _ n st -> renderNumber (cVariant c) (cNumberDefault c) n st
   Ref _ RefPage l -> case Map.lookup l (bookLabels (cBook c)) of
-    -- a note has no title: its number, as [ref-number] gives it (root ADR 0422)
-    Just t@LabelTarget {ltNote = Just _} -> inlines c (maybe [] pure (ltNumber t))
-    Just t -> "「" <> inlines c (ltTitle t) <> "」"
-    Nothing -> ""
+    -- a title or a number, as the assembly tells it; nothing for a block with neither and no heading before it (root ADR 0858)
+    Just LabelTarget {ltPage = Just (PageByTitle title)} -> "「" <> inlines c title <> "」"
+    Just LabelTarget {ltPage = Just (PageByNumber n)} -> inlines c [n]
+    _ -> ""
   Ref {} -> ""
   Deferred {} -> ""
   Note _ n _ _ -> (if cVariant c == Vertical then "※" else "*") <> T.pack (show n)

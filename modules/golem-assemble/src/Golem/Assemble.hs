@@ -14,6 +14,7 @@ module Golem.Assemble
     SeparatorStroke (..),
     HeadingInfo (..),
     LabelTarget (..),
+    PageReference (..),
     NoteChannelKind (..),
     NoteTarget (..),
     NoteCitationContext (..),
@@ -57,7 +58,6 @@ import Control.Applicative ((<|>))
 import Control.DeepSeq (NFData)
 import Control.Monad (forM_, guard, unless, void, when, zipWithM)
 import Control.Monad.State.Strict
-import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.Function (on)
 import Data.Functor.Const (Const (..))
@@ -80,6 +80,7 @@ import Golem.Doc.Drawing (ResolvedDrawing)
 import Golem.Doc.IR
 import Golem.Doc.Made (Placed (..), traversePlaced, withoutPlaces)
 import Golem.Doc.Paragraph (theoremGroups, withoutInnerTheorems)
+import Golem.Doc.Plain (anchoredInline, drawsNothing)
 import Golem.Doc.Validate (inlineSpan)
 import Golem.Numerals.Format (Unwritable (..), formatNumber, formatRefNumber, formatTagNumber, formatUsesChapter)
 import Golem.Numerals.Number (renderIRNumber)
@@ -156,8 +157,18 @@ data LabelTarget = LabelTarget
     ltAnchor :: !Text,
     ltFile :: !FileId,
     -- | the channel and the number in the book of a note the label is on (root ADR 0422); Nothing for a block
-    ltNote :: !(Maybe NoteTarget)
+    ltNote :: !(Maybe NoteTarget),
+    -- | what [ref-page] writes for the target in an output without pages (root ADR 0858); Nothing when there is nothing to write
+    ltPage :: !(Maybe PageReference)
   }
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
+{- | What [ref-page] writes in an output without pages (root ADR 0858): the
+title of the target or of the last heading before it that has one, or the
+number of the target.
+-}
+data PageReference = PageByTitle ![Inline] | PageByNumber !Inline
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
 
@@ -313,6 +324,8 @@ data Book = Book
     bookCiteMarks :: !(Map (FileId, SrcSpan) (Maybe ListAt, Int)),
     bookLabels :: !(Map Text LabelTarget),
     bookReferenced :: !(Set Text),
+    -- | the [ref-page] that write nothing in an output without pages, in the order they are resolved, with their labels (root ADR 0858)
+    bookUnnamedPages :: ![(SrcSpan, Text)],
     {- | the chapter of the manifest of each document, in the order of
     'bookDocs' (golem-driver ADR 0018, 0026); a document past its end is a
     chapter of its own
@@ -644,9 +657,13 @@ numberDocs cfg anchors docs = execState (mapM_ doc docs) (NumSt (replicate headi
             unwritable = [unwritableNumber "G04012" ("[headings." <> T.pack (show l) <> "]") fmt sp u | Just (Left u) <- [numWritten]]
             chapter = if l == 1 then head' <$> nums else nsChapter st
             figureReset = if l == 1 then 0 else nsFigure st
-            -- the title of the copies, without the anchors of lists (docs/adr/0145)
+            -- the title of the copies, without the anchors of lists and the notes (docs/adr/0145, root ADR 0857)
             -- the language of the heading wraps the whole title of the copies (docs/adr ADR 0187)
-            info = HeadingInfo l nums numText (inLang sp lang (withoutAnchors (fromMaybe is (haTocTitle a)))) (Map.findWithDefault "" sp anchors) fid
+            written = fromMaybe is (haTocTitle a)
+            title = case titleCopy written of
+              [] | not (null written) -> []
+              copy -> inLang sp lang copy
+            info = HeadingInfo l nums numText title (Map.findWithDefault "" sp anchors) fid
             -- G04007: @number equal to the number it would get without it (golem-syntax ADR 0002)
             -- inside a @nonumber scope, a heading without @number gets no number, so @number is not redundant (root ADR 0648)
             redundant = [redundantNumber cfg sp n | not (haNoNumber a), isNothing scope, Just n <- [toInteger <$> haNumber a], n == cs !! (l - 1) + 1]
@@ -762,7 +779,7 @@ assemble cfg evalDeferred docs0 =
       (labels, labelDiags) = collectLabels cfg ns (renumberNotes cfg docs)
       chapterCount = toInteger (length [() | HeadingInfo {hiLevel = 1, hiNumbers = Just _} <- Map.elems (nsHeadings ns)])
       dv = DocValues chapterCount
-      (docs', (refd, resolveDiags)) = runState (mapM (resolveDoc labels dv evalDeferred) docs) (Set.empty, [])
+      (docs', (refd, unnamed, resolveDiags)) = runState (mapM (resolveDoc labels dv evalDeferred) docs) (Set.empty, [], [])
       docsFinal = applyTheoremsAndMath cfg theoremWritten mathWritten (renumberNotes cfg docs')
       tocs = [(d, sp) | Document _ bs <- docs, Block sp _ _ (ChannelOutput (TocOutput d)) <- allBlocks bs]
       tocDiags = case tocs of
@@ -805,6 +822,7 @@ assemble cfg evalDeferred docs0 =
             bookCiteMarks = citeMarks,
             bookLabels = labels,
             bookReferenced = refd,
+            bookUnnamedPages = unnamed,
             bookChapterOf = acChapterOf cfg,
             bookChannels = channelLists (acChannels cfg) docs',
             bookChannelDecls = acChannels cfg,
@@ -815,8 +833,43 @@ assemble cfg evalDeferred docs0 =
             bookDrawings = Map.empty,
             bookLinePictures = Map.empty
           },
-        sortDiagnostics (nsDiags ns <> figureErrors <> unwritableErrors <> labelDiags <> resolveDiags <> tocDiags <> listNumberNotices cfg docs <> trailingBreaks docs <> blankDiags <> indexDiags)
+        sortDiagnostics (nsDiags ns <> figureErrors <> unwritableErrors <> labelDiags <> resolveDiags <> tocDiags <> listNumberNotices cfg docs <> trailingBreaks docs <> blankDiags <> indexDiags <> shortTitleNotes docs)
       )
+
+{- | G04107 (root ADR 0857): each note of a short title (@toc-title), at the
+note, those in the body of a note too. No output has them, for the copies
+of the title drop the notes.
+-}
+shortTitleNotes :: [Document] -> [Diagnostic]
+shortTitleNotes docs =
+  [ diagnostic "G04107" Warning sp "短い題（@toc-title）に書いた注は、どの出力にも出ません"
+  | Document _ bs <- docs,
+    Block _ _ _ (Heading _ attrs _) <- allBlocks bs,
+    Just title <- [haTocTitle attrs],
+    sp <- noteSpans title
+  ]
+  where
+    noteSpans is =
+      concat
+        [ case note of
+            Note sp _ _ body -> sp : inBody body
+            Sidenote sp _ _ body -> sp : inBody body
+            Endnote sp _ _ body -> sp : inBody body
+            _ -> []
+        | (_, note) <- noteInlines Nothing is
+        ]
+    inBody = concatMap noteSpans . noteParagraphs
+
+{- | A title as the table of contents and the references copy it (root ADR
+0857): without the notes and the anchors of lists ('withoutAnchors'), and
+no title when nothing but spaces is left of one that had any.
+-}
+titleCopy :: [Inline] -> [Inline]
+titleCopy is
+  | any anchoredInline is && drawsNothing copy = []
+  | otherwise = copy
+  where
+    copy = withoutAnchors is
 
 {- | G04012, G04013 and G04014 (docs/adr/0213): the first slot of the
 number format of a block, from the left, whose notation cannot write its
@@ -993,18 +1046,26 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
     -- the label of each block, then those of the notes in it, in the order of the book (root ADR 0422)
     targets =
       [ t
-      | Document fid bs <- docs,
-        whole@(Block sp l _ body) <- allBlocks bs,
+      | (fid, whole@(Block sp l _ body), before) <- placed,
+        let target = labelTarget before,
         t <-
-          [(name, LabelTarget sp num title name fid Nothing) | let (num, title) = describe sp body, Just name <- [l]]
+          [(name, target sp num title name fid Nothing) | let (num, title) = describe sp body, Just name <- [l]]
             <> concat
               [ -- the label of a formula in a paragraph has no number and no title, as that of a formula of its own (root ADR 0783)
-              [(name, LabelTarget dsp Nothing [] name fid Nothing) | Just name <- [lbl]]
-                <> [(name, LabelTarget (mathRowSpan r) (mathRowRef r) [] name fid Nothing) | r <- mathBlockRows m, Just name <- [mathRowLabel r]]
+              [(name, target dsp Nothing [] name fid Nothing) | Just name <- [lbl]]
+                <> [(name, target (mathRowSpan r) (mathRowRef r) [] name fid Nothing) | r <- mathBlockRows m, Just name <- [mathRowLabel r]]
               | (dsp, lbl, m) <- displayedFormulas whole
               ]
-            <> [(name, LabelTarget nsp (Just (Number nsp (fromIntegral n) Nothing)) [] name fid (Just (NoteTarget ch n))) | (nsp, ch, n, name) <- mapMaybe noteLabel [note | (_, note) <- noteInlines Nothing (bodyInlineRoots body)]]
+            <> [(name, target nsp (Just (Number nsp (fromIntegral n) Nothing)) [] name fid (Just (NoteTarget ch n))) | (nsp, ch, n, name) <- mapMaybe noteLabel [note | (_, note) <- noteInlines Nothing (bodyInlineRoots body)]]
       ]
+    -- each block with the title of the last heading before it that has one, in the order of the book (root ADR 0858)
+    placed = snd (mapAccumL place [] [(fid, b) | Document fid bs <- docs, b <- allBlocks bs])
+    place before (fid, b) = (if isHeading b && not (drawsNothing title) then title else before, (fid, b, before))
+      where
+        (_, title) = describe (blockSpan b) (blockBody b)
+    isHeading b = case blockBody b of
+      Heading {} -> True
+      _ -> False
     mathRowRef r = case mathRowTag r of
       Just t | not ("\x1d" `T.isPrefixOf` t) -> Just (Text (mathRowSpan r) t)
       _
@@ -1027,18 +1088,18 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
         Just HeadingInfo {hiNumbers = Just [n], hiTitle = t} -> (Just (Number sp (fromInteger n) Nothing), t)
         Just HeadingInfo {hiNumbers = Just nums, hiTitle = t} -> (Just (Text sp (T.intercalate "." (map (T.pack . show) nums))), t)
         Just h -> (Nothing, hiTitle h)
-        Nothing -> (Nothing, withoutAnchors is)
+        Nothing -> (Nothing, titleCopy is)
       FigureBlock f -> case Map.lookup sp (nsFigures ns) of
         Just chn -> (refText sp (acFigureFormat cfg) chn, [Text sp (figAlt f)])
         Nothing -> (Nothing, [Text sp (figAlt f)])
       -- the number and the caption of a code block (golem-driver ADR 0023)
       CodeBlock c -> case Map.lookup sp (nsListings ns) of
-        Just chn -> (refText sp (acListingFormat cfg) chn, withoutAnchors (fromMaybe [] (codeCaption c)))
-        Nothing -> (Nothing, withoutAnchors (fromMaybe [] (codeCaption c)))
+        Just chn -> (refText sp (acListingFormat cfg) chn, titleCopy (fromMaybe [] (codeCaption c)))
+        Nothing -> (Nothing, titleCopy (fromMaybe [] (codeCaption c)))
       -- the number and the caption of a table (docs/adr/0262)
       TableBlock t -> case Map.lookup sp (nsTables ns) of
-        Just chn -> (refText sp (acTableFormat cfg) chn, withoutAnchors (fromMaybe [] (tableCaption t)))
-        Nothing -> (Nothing, withoutAnchors (fromMaybe [] (tableCaption t)))
+        Just chn -> (refText sp (acTableFormat cfg) chn, titleCopy (fromMaybe [] (tableCaption t)))
+        Nothing -> (Nothing, titleCopy (fromMaybe [] (tableCaption t)))
       -- a paragraph that goes on with a theorem has neither (root ADR 0783)
       TheoremBlock _ hd _
         | Just title <- thTitle hd ->
@@ -1058,7 +1119,25 @@ collectLabels cfg ns docs = foldl add (Map.empty, []) targets
         )
       Nothing -> (Map.insert l t m, ds)
 
-type R = State (Set Text, [Diagnostic])
+{- | The target of a label, with what [ref-page] writes for it in an output
+without pages (root ADR 0858): its title, its number, or the title given
+of the last heading before it.
+-}
+labelTarget :: [Inline] -> SrcSpan -> Maybe Inline -> [Inline] -> Text -> FileId -> Maybe NoteTarget -> LabelTarget
+labelTarget before sp num title anchor fid note = LabelTarget sp num title anchor fid note page
+  where
+    page
+      | not (drawsNothing title) = Just (PageByTitle title)
+      | Just n <- num = Just (PageByNumber n)
+      | not (drawsNothing before) = Just (PageByTitle before)
+      | otherwise = Nothing
+
+-- | The labels referred to, the [ref-page] that write nothing without pages, and the diagnostics.
+type R = State (Set Text, [(SrcSpan, Text)], [Diagnostic])
+
+-- | A diagnostic of the resolution, after those before it.
+complain :: Diagnostic -> R ()
+complain d = modify' (\(refd, unnamed, ds) -> (refd, unnamed, ds <> [d]))
 
 resolveDoc :: Map Text LabelTarget -> DocValues -> (DocValues -> SrcSpan -> DeferredExpr -> Either Diagnostic Text) -> Document -> R Document
 resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk bs
@@ -1084,6 +1163,7 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Ref sp kind target | kind == RefNumber || kind == RefTitle -> do
         refs <- inl (Ref sp kind target)
         pure [Resolved pos k name (concatMap baseOnly xs) | Resolved pos k name xs <- refs]
+      Ref sp RefPage target -> [Ref sp RefPage target] <$ forM_ (Map.lookup target labels) (pageNamed sp target)
       Kenten sp style xs -> pure . Kenten sp style <$> baseList xs
       Color sp color xs -> pure . Color sp color <$> baseList xs
       CharStyle sp style xs -> pure . CharStyle sp style <$> baseList xs
@@ -1111,31 +1191,28 @@ resolveDoc labels dv evalDeferred (Document fid bs) = Document fid <$> mapM blk 
       Distribute sp w xs -> [Distribute sp w (concatMap baseOnly xs)]
       Boxed sp w xs -> [Boxed sp w (concatMap baseOnly xs)]
       other -> maybe [] pure (noRuby other)
+    -- a [ref-page] whose target has nothing to write without pages (root ADR 0858)
+    pageNamed :: SrcSpan -> Text -> LabelTarget -> R ()
+    pageNamed sp l t = when (isNothing (ltPage t)) (modify' (\(refd, unnamed, ds) -> (refd, unnamed <> [(sp, l)], ds)))
     inl :: Inline -> R [Inline]
     inl = \case
       Ref sp k l -> do
-        modify' (first (Set.insert l))
+        modify' (\(refd, unnamed, ds) -> (Set.insert l refd, unnamed, ds))
         case (Map.lookup l labels, k) of
-          (Nothing, _) -> do
-            modify' (\(s, ds) -> (s, ds <> [diagnostic "G04003" Error sp ("存在しないラベルへの参照です: " <> l)]))
-            pure []
+          (Nothing, _) -> [] <$ complain (diagnostic "G04003" Error sp ("存在しないラベルへの参照です: " <> l))
           -- the text of the number or the title, in the reference it resolves (docs/adr/0215)
           (Just t, RefNumber) -> case ltNumber t of
             Just n -> pure [Resolved sp RefNumber l [relocate sp n]]
-            Nothing -> do
-              modify' (\(s, ds) -> (s, ds <> [diagnostic "G04005" Error sp ("番号を持たない要素への参照です: " <> l)]))
-              pure []
+            Nothing -> [] <$ complain (diagnostic "G04005" Error sp ("番号を持たない要素への参照です: " <> l))
           (Just t, RefTitle) -> case ltTitle t of
-            [] -> do
-              modify' (\(s, ds) -> (s, ds <> [diagnostic "G04006" Error sp ("題を持たない要素への参照です: " <> l)]))
-              pure []
+            [] -> [] <$ complain (diagnostic "G04006" Error sp ("題を持たない要素への参照です: " <> l))
             title -> pure [Resolved sp RefTitle l (map (relocate sp) title)]
-          (Just _, RefPage) -> pure [Ref sp k l]
+          (Just t, RefPage) -> [Ref sp k l] <$ pageNamed sp l t
       Ruby sp unit a -> do
         resolved <- baseList (raBase a)
         pure [Ruby sp unit a {raBase = resolved}]
       Deferred sp e -> case evalDeferred dv sp e of
-        Left d -> modify' (\(s, ds) -> (s, ds <> [d])) >> pure []
+        Left d -> [] <$ complain d
         Right t -> pure [Text sp t]
       Kenten sp s xs -> pure . Kenten sp s <$> inls xs
       Color sp c xs -> pure . Color sp c <$> inls xs

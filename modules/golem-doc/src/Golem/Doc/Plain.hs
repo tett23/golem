@@ -7,9 +7,12 @@ module Golem.Doc.Plain
     placedInline,
     deferredInline,
     unlikeText,
+    anchoredInline,
+    drawsNothing,
   )
 where
 
+import Data.Char (isSpace)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Doc.IR
@@ -91,6 +94,52 @@ unlikeText = holds $ \case
   HideInline {} -> True
   Fill {} -> True
   _ -> False
+
+{- | Whether an inline is, or holds at any depth, one that a copy of a title
+drops (root ADR 0857, 'withoutAnchors'): a note, an index mark or a channel
+item.
+-}
+anchoredInline :: InlineF r -> Bool
+anchoredInline = holds $ \case
+  Note {} -> True
+  Sidenote {} -> True
+  Endnote {} -> True
+  IndexMark {} -> True
+  ChannelItem {} -> True
+  Resolved _ _ _ xs -> any anchoredInline xs
+  _ -> False
+
+{- | Whether inlines draw no character, formula nor picture (root ADR 0857):
+nothing, spaces, or elements around nothing else.
+-}
+drawsNothing :: [InlineF r] -> Bool
+drawsNothing = not . any draws
+  where
+    draws :: InlineF s -> Bool
+    draws = holds $ \case
+      Text _ t -> inked t
+      QuoteMark _ _ t -> inked t
+      Tcy _ (TcyLiteral t) -> inked t
+      Tcy _ (TcyNumber _) -> True
+      Warichu _ t -> inked t
+      Upright _ t -> inked t
+      InlineUnit _ _ t -> inked t
+      Resolved _ _ _ xs -> any draws xs
+      VariationGlyph {} -> True
+      DirectCid {} -> True
+      Number {} -> True
+      Ref {} -> True
+      Deferred {} -> True
+      Cite {} -> True
+      Note {} -> True
+      Sidenote {} -> True
+      Endnote {} -> True
+      MathInline {} -> True
+      DisplayMath {} -> True
+      TikzInline {} -> True
+      HideInline {} -> True
+      _ -> False
+    inked = T.any (not . isSpace)
 
 -- | Whether an inline or one at any depth in its text is one asked for.
 holds :: (forall s. InlineF s -> Bool) -> InlineF r -> Bool

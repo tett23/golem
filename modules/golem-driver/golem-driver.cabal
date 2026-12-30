@@ -294,6 +294,7 @@ test-suite golem-driver-page-test
     PageLabelsSpec
     PageMapSpec
     PageNoteNumbersSpec
+    PageReferenceTitlesSpec
     PageStartsSpec
     ParagraphPitchSpec
     ParagraphRuleSpec
@@ -312,6 +313,7 @@ test-suite golem-driver-page-test
     SoftHyphenSpec
     StylesSpec
     TitleFormatSpec
+    TitleNotesSpec
     Support
     VerseLineNumbersSpec
 

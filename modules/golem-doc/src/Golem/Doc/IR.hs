@@ -1265,16 +1265,20 @@ noteBody sp is = [Block sp Nothing Nothing (Paragraph Nothing is)]
 
 {- | A title as it is copied elsewhere in the book (the table of contents,
 [ref-title]): without the inlines that tell a list where the text is,
-index marks and channel items, at any depth (docs/adr/0145). A mark
-stands only where it was written, so a list never points at a copy. The
-notes are left as they are. A link gives its text without the link
-(docs/adr ADR 0182), so that a copy that becomes a link holds no link.
-A language span stays, with the rule inside it (docs/adr ADR 0187).
+index marks and channel items, and without the notes, at any depth
+(docs/adr/0145, root ADR 0857). A mark stands only where it was written,
+so a list never points at a copy, and a note is written once. A link gives
+its text without the link (docs/adr ADR 0182), so that a copy that becomes
+a link holds no link. A language span stays, with the rule inside it
+(docs/adr ADR 0187).
 -}
 withoutAnchors :: [InlineF r] -> [InlineF r]
 withoutAnchors = concatMap $ \case
   IndexMark {} -> []
   ChannelItem {} -> []
+  Note {} -> []
+  Sidenote {} -> []
+  Endnote {} -> []
   Ruby sp r a -> [Ruby sp r a {raBase = withoutAnchors (raBase a)}]
   Kenten sp s xs -> [Kenten sp s (withoutAnchors xs)]
   Color sp c xs -> [Color sp c (withoutAnchors xs)]
@@ -1283,6 +1287,8 @@ withoutAnchors = concatMap $ \case
   FontAxes sp name axes xs -> [FontAxes sp name axes (withoutAnchors xs)]
   FontFallback sp roles xs -> [FontFallback sp roles (withoutAnchors xs)]
   Outlined sp xs -> [Outlined sp (withoutAnchors xs)]
+  Distribute sp w xs -> [Distribute sp w (withoutAnchors xs)]
+  Boxed sp b xs -> [Boxed sp b (withoutAnchors xs)]
   Link _ _ xs -> withoutAnchors xs
   Lang sp l xs -> [Lang sp l (withoutAnchors xs)]
   -- a resolved reference stays a reference, as a language span (docs/adr/0215)

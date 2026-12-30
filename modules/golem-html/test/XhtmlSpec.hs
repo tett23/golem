@@ -11,7 +11,7 @@ import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Golem.Assemble (AssembleConfig (..), Book (..), HeadingInfo (..), IndexGroup (..), IndexLocator (..), IndexSection (..), IndexTerm (..), LabelTarget (..), NoteChannelKind (..), NoteCitationContext (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble, tellApart)
+import Golem.Assemble (AssembleConfig (..), Book (..), HeadingInfo (..), IndexGroup (..), IndexLocator (..), IndexSection (..), IndexTerm (..), LabelTarget (..), NoteChannelKind (..), NoteCitationContext (..), PageReference (..), SeparatorAppearance (..), SeparatorStroke (..), TocEntry (..), assemble, tellApart)
 import Golem.Bibliography (EntryPart (..))
 import Golem.Doc.Citation (CitePiece (..))
 import Golem.Doc.FigureWidth (FigureWidth (..))
@@ -132,6 +132,7 @@ bookOf bs =
       bookCiteMarks = Map.empty,
       bookLabels = Map.empty,
       bookReferenced = Set.empty,
+      bookUnnamedPages = [],
       bookChapterOf = [],
       bookChannels = [],
       bookChannelDecls = Map.empty,
@@ -934,7 +935,18 @@ tests =
             testCase "the table of contents has the mark of a heading and not the body" $ do
               let title = [txt "題", side 1 1 "補足。"]
                   html = bodyA cfg0 ((bookOf [Block (at 0) Nothing Nothing (ChannelOutput (TocOutput 1)), Block (at 9) Nothing Nothing (Heading 1 noHeadingAttrs title)]) {bookToc = [TocEntry 1 Nothing title "h" fidA (at 9)]})
-              (T.count (mark "1") html, T.count "補足。" html) @?= (2, 1)
+              (T.count (mark "1") html, T.count "補足。" html) @?= (2, 1),
+            testCase "root ADR 0857 I1, I2: a book with copies of a title with notes has each mark and each body once" $
+              let title = [txt "題", side 2 0 "傍注の本文。", Note (at 3) 0 Nothing (noteBody (at 3) [txt "脚注の本文。"]), Endnote (at 4) 0 Nothing (noteBody (at 4) [txt "後注の本文。"])]
+                  book =
+                    assembled
+                      [ [ Block (at 0) Nothing Nothing (ChannelOutput (TocOutput 1)),
+                          Block (at 1) (Just "h") Nothing (Heading 1 noHeadingAttrs title),
+                          para 5 [Ref (at 5) RefTitle "h", Ref (at 6) RefTitle "h", Ref (at 7) RefPage "h"]
+                        ]
+                      ]
+                  html = bodyA cfg0 book
+               in [T.count t html | t <- ["傍注の本文。", "脚注の本文。", "後注の本文。", "class=\"sidenote-ref\"", "class=\"noteref\"", "class=\"endnoteref\"", "題</a>"]] @?= [1, 1, 1, 1, 1, 1, 4]
           ],
     testCase "sidenotes are smaller than the text when no size is given (golem-driver ADR 0011)" $
       cssLines ".sidenote" cfg0 @?= [".sidenote { font-size: 0.85em; }"],
@@ -1103,13 +1115,32 @@ tests =
     testGroup
       "cross references"
       [ testCase "a page reference in the same file links to the anchor with the title of the target" $
-          let book = (bookOf [para 0 [Ref (at 1) RefPage "intro", txt "を見よ。"]]) {bookLabels = Map.fromList [("intro", LabelTarget (at 9) Nothing [txt "はじめに"] "intro" fidA Nothing)]}
+          let book = (bookOf [para 0 [Ref (at 1) RefPage "intro", txt "を見よ。"]]) {bookLabels = Map.fromList [("intro", LabelTarget (at 9) Nothing [txt "はじめに"] "intro" fidA Nothing (Just (PageByTitle [txt "はじめに"])))]}
            in bodyA cfg0 book @?= "<p><a href=\"#intro\">はじめに</a>を見よ。</p>\n",
+        testCase "root ADR 0858 I1, I2, I3: a page reference writes the title of its target, its number or the title before it" $ do
+          -- what the reference points at, and what is written: a title, a number or nothing
+          let cases =
+                [ ("a heading", [[heading 1 "x" noHeadingAttrs [txt "題"]]], Just (True, "題")),
+                  ("a heading with a short title", [[heading 1 "x" noHeadingAttrs {haTocTitle = Just [txt "短い題"]} [txt "長い題"]]], Just (True, "短い題")),
+                  ("a heading without a title", [[heading 1 "x" noHeadingAttrs []]], Just (False, "1")),
+                  ("a numbered formula", [[Block (at 1) Nothing Nothing (MathBlock (MathBlockBody "x" "equation" [MathRow (at 2) "x" [MathAtom "x"] True (Just "A") (Just "x")]))]], Just (False, "A")),
+                  ("a paragraph after a heading", [[heading 1 "h" noHeadingAttrs [txt "節"], target]], Just (True, "節")),
+                  ("a paragraph after a heading without a title", [[heading 1 "h" noHeadingAttrs [txt "節"], heading 3 "g" noHeadingAttrs [], target]], Just (True, "節")),
+                  ("a paragraph after a heading of the file before", [[heading 1 "h" noHeadingAttrs [txt "前の章"]], [target]], Just (True, "前の章")),
+                  ("a paragraph of a book without a heading", [[target]], Nothing)
+                ]
+              target = Block (at 20) (Just "x") Nothing (Paragraph Nothing [txt "段落"])
+              heading n name attrs = Block (at n) (Just name) Nothing . Heading 1 attrs
+          forM_ cases $ \(name, files, expected) -> do
+            let html = bodyA cfg0 (assembled ((para 30 [txt "前", Ref (at 31) RefPage "x", txt "後"] : concat (take 1 files)) : drop 1 files))
+                href = if length files > 1 then "b.xhtml#x" else "#x"
+                link t = "<a href=\"" <> href <> "\">" <> t <> "</a>"
+            assertEqual name ("<p>前" <> maybe "" (link . snd) expected <> "後</p>") (T.takeWhile (/= '\n') html),
         testCase "a page reference to another file links to its page" $
           let book =
                 (bookOf [para 0 [Ref (at 1) RefPage "second"]])
                   { bookDocs = [Document fidA [para 0 [Ref (at 1) RefPage "second"]], Document fidB []],
-                    bookLabels = Map.fromList [("second", LabelTarget (mkSpan fidB 0 1) Nothing [txt "次の章"] "second" fidB Nothing)]
+                    bookLabels = Map.fromList [("second", LabelTarget (mkSpan fidB 0 1) Nothing [txt "次の章"] "second" fidB Nothing (Just (PageByTitle [txt "次の章"])))]
                   }
            in bodyA cfg0 book @?= "<p><a href=\"b.xhtml#second\">次の章</a></p>\n",
         -- docs/adr/0267
@@ -1119,17 +1150,17 @@ tests =
                   { bookDocs = [Document fidA [para 0 [Resolved (at 1) RefNumber "intro" [txt "1"], txt "と", Resolved (at 2) RefTitle "second" [txt "次の章"]]], Document fidB []],
                     bookLabels =
                       Map.fromList
-                        [ ("intro", LabelTarget (at 9) Nothing [txt "はじめに"] "intro" fidA Nothing),
-                          ("second", LabelTarget (mkSpan fidB 0 1) Nothing [txt "次の章"] "second" fidB Nothing)
+                        [ ("intro", LabelTarget (at 9) Nothing [txt "はじめに"] "intro" fidA Nothing (Just (PageByTitle [txt "はじめに"]))),
+                          ("second", LabelTarget (mkSpan fidB 0 1) Nothing [txt "次の章"] "second" fidB Nothing (Just (PageByTitle [txt "次の章"])))
                         ]
                   }
            in bodyA cfg0 book @?= "<p><a href=\"#intro\">1</a>と<a href=\"b.xhtml#second\">次の章</a></p>\n",
         testCase "I11 a resolved reference copied into the table of contents is its text alone" $
           let entry = TocEntry 1 (Just "第一章") [txt "見出し", Resolved (at 3) RefNumber "intro" [txt "2"]] "intro" fidA (at 9)
-              book = (bookOf [Block (at 0) Nothing Nothing (ChannelOutput (TocOutput 2))]) {bookToc = [entry], bookLabels = Map.fromList [("intro", LabelTarget (at 9) Nothing [txt "見出し"] "intro" fidA Nothing)]}
+              book = (bookOf [Block (at 0) Nothing Nothing (ChannelOutput (TocOutput 2))]) {bookToc = [entry], bookLabels = Map.fromList [("intro", LabelTarget (at 9) Nothing [txt "見出し"] "intro" fidA Nothing (Just (PageByTitle [txt "見出し"])))]}
            in bodyA cfg0 book @?= "<nav epub:type=\"toc\" class=\"toc\">\n<ol>\n<li class=\"toc-1\"><a href=\"#intro\">第一章\x3000見出し2</a></li>\n</ol>\n</nav>\n",
         testCase "I11 a resolved reference inside another is the text of the outer link" $
-          let book = (bookOf [para 0 [Resolved (at 1) RefTitle "intro" [txt "題", Resolved (at 2) RefNumber "other" [txt "3"]]]]) {bookLabels = Map.fromList [("intro", LabelTarget (at 9) Nothing [txt "題"] "intro" fidA Nothing), ("other", LabelTarget (at 8) Nothing [txt "他"] "other" fidA Nothing)]}
+          let book = (bookOf [para 0 [Resolved (at 1) RefTitle "intro" [txt "題", Resolved (at 2) RefNumber "other" [txt "3"]]]]) {bookLabels = Map.fromList [("intro", LabelTarget (at 9) Nothing [txt "題"] "intro" fidA Nothing (Just (PageByTitle [txt "題"]))), ("other", LabelTarget (at 8) Nothing [txt "他"] "other" fidA Nothing (Just (PageByTitle [txt "他"])))]}
            in bodyA cfg0 book @?= "<p><a href=\"#intro\">題3</a></p>\n",
         testCase "I11 a resolved reference whose label the book does not have is its text" $
           bodyA cfg0 (bookOf [para 0 [Resolved (at 1) RefNumber "missing" [txt "1"]]]) @?= "<p>1</p>\n"

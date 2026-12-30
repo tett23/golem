@@ -500,7 +500,7 @@ sourceTests =
             other -> assertFailure (show other)
           inContents l2 @?= Just ("1　" <> T.replicate 14 "題" <> "1")
         other -> assertFailure (show other),
-    testCase "I4 a note in a heading: no annotation of its mark in the entry of the table of contents, nor in a [ref-title]" $ do
+    testCase "I4 a note in a heading: its mark is in no entry of the table of contents, nor in a [ref-title] (root ADR 0857)" $ do
       -- a heading cannot hold a cross-reference (G02014): the note is the source inside an entry
       let src = "@toc\n\n@label h\n# 題[note: 注。]\n本文[ref-title h]。\n"
       pdf <- pdfOf horizontalStyle src []
@@ -509,9 +509,9 @@ sourceTests =
       case [i | i <- is, maybe False ("1　題" `T.isPrefixOf`) (inContents i)] of
         [e] -> near (widthOf e) 120
         other -> assertFailure (show other)
-      -- the [ref-title]: one annotation over the title it copies and the mark in it
+      -- the [ref-title]: one annotation over the title it copies, without the mark (root ADR 0857)
       case [i | i <- is, inContents i == Just "題"] of
-        [r] -> near (widthOf r) 15
+        [r] -> near (widthOf r) 10
         other -> assertFailure (show other)
       -- I4: no two annotations of a page meet inside
       [(a, b) | (k, a) <- zip [0 :: Int ..] is, b <- drop (k + 1) is, inOn a == inOn b, overlaps (inRect a) (inRect b)] @?= [],

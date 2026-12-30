@@ -14,10 +14,12 @@ import Golem.TestSupport.PackageDirectory (enterPackageDirectory)
 import IndexMarkupSpec qualified
 import IndexSpec qualified
 import ListMarkersSpec qualified
+import PageReferencesSpec qualified
 import SamePlaceSpec qualified
 import TableNumberSpec qualified
 import Test.Tasty
+import TitleCopiesSpec qualified
 import WriterNotesSpec qualified
 
 main :: IO ()
-main = enterPackageDirectory >> defaultMain (testGroup "golem-assemble" [WriterNotesSpec.tests, BibliographyCitationsSpec.tests, BibliographyNotesSpec.tests, BibliographyNoteContextSpec.tests, BibliographyNoteTableSpec.tests, Bibliography0475Spec.tests, Bibliography0487Spec.tests, BibliographyRangesSpec.tests, BibliographySortSpec.tests, BibliographyStyleSpec.tests, AssembleSpec.tests, IndexMarkupSpec.tests, IndexSpec.tests, ListMarkersSpec.tests, SamePlaceSpec.tests, TableNumberSpec.tests])
+main = enterPackageDirectory >> defaultMain (testGroup "golem-assemble" [WriterNotesSpec.tests, TitleCopiesSpec.tests, BibliographyCitationsSpec.tests, BibliographyNotesSpec.tests, BibliographyNoteContextSpec.tests, BibliographyNoteTableSpec.tests, Bibliography0475Spec.tests, Bibliography0487Spec.tests, BibliographyRangesSpec.tests, BibliographySortSpec.tests, BibliographyStyleSpec.tests, AssembleSpec.tests, IndexMarkupSpec.tests, IndexSpec.tests, ListMarkersSpec.tests, PageReferencesSpec.tests, SamePlaceSpec.tests, TableNumberSpec.tests])
