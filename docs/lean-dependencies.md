@@ -2,7 +2,7 @@
 
 この文書は、四つの範囲の Lean の公理、定理、定義と依存関係をまとめる。
 
-- 原稿変換の範囲は、`experiments/manuscript-conversion-proof/Conversion.lean` の名前付き定理 9 個とその前提である（[root ADR 0679](adr/0679-verify-manuscript-conversion.md)）。調べたのは、コミット `42dd4f5dd` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-18 である。
+- 原稿変換の範囲は、`experiments/manuscript-conversion-proof/Conversion.lean` の名前付き定理 12 個とその前提である（[root ADR 0679](adr/0679-verify-manuscript-conversion.md)、[root ADR 0834](adr/0834-stop-builds-that-keep-unconverted-imports.md)）。調べたのは、コミット `3c31ef311` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-30 である。
 - 行分割の範囲は、`experiments/line-breaking-proof/` の `LineBreakingModel`、`LineBreakingFacts` と `LineBreaking` の三つのモジュールである（[root ADR 0670](adr/0670-staged-line-breaking-proofs.md) の第二段）。調べたのは、コミット `a7cd5ed38` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-15 である。
 - パーサーとフォーマッターの往復証明の第 1 マイルストーンの範囲は、`experiments/parser-fmt-proof/grammar/FullRoundTrip.lean` の名前付き定理 7 個である（[root ADR 0351](adr/0351-prove-parser-formatter-round-trips.md) および [root ADR 0354](adr/0354-remove-leading-boms-from-table-files.md)）。調べたのは、コミット `90c4c2ad4` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-19 である。
 - ページ分割の橋渡しの範囲は、`experiments/pagination-proof/` の `CaptionBreakBridge`、`AlloyManuscriptBridge`、`CausalWrapBridge` と `SeparatorFreeHold` の四つのモジュール（定理 28 個）である（[root ADR 0352](adr/0352-prove-pagination-in-lean.md) 第 1 マイルストーン）。調べたのは、コミット `5c232be82` にこの文書と同じプルリクエストの変更を加えた作業ツリーである。更新日は 2026-12-20 である。
@@ -49,7 +49,7 @@ flowchart TB
 ## Conversion
 
 目的は [root ADR 0679](adr/0679-verify-manuscript-conversion.md) の変換で、入力の読み飛ばし、二重消費、未対応記法の改変を防ぐ条件を示すことである。
-名前空間は `ManuscriptConversion` で、定理は 9 個、結論は 3 個と補題は 6 個である。
+名前空間は `ManuscriptConversion` で、定理は 12 個、結論は 3 個と補題は 9 個である。
 結論と補題はすべて証明を書き、`sorry` は残らない。
 
 ### 定義
@@ -58,7 +58,10 @@ flowchart TB
 入力の残りと消費した原文は `next` が同じバイト列から切り出す。
 `scan` の残り回数は入力バイト数から始まり、有効な一歩で一つ減る。
 `Trace` は最後まで読み切った証拠で、`Consumes` が各遷移の条件、`Refines` が成功した解析と遷移列の対応を表す。
-`emit` は未知の部分とプリアンブルを原文で出し、対応部分を `Encoder` に渡す。
+`emit` は未知の部分とプリアンブルを、原文を値に持つ未変換の印（`mark`）で出し、対応部分を `Encoder` に渡す（[root ADR 0834](adr/0834-stop-builds-that-keep-unconverted-imports.md)）。
+`lf` は改行を LF にそろえ、`escape` は印の文字列リテラルの逆斜線を足し、`unescape` と `readMark` は印の値を読み戻す。
+モデルの印は文の中の印から `source` を省いた形である。
+コードブロックに原文を置くブロックの印は、モデルに含めず、golem-markdown のテストで読み戻す。
 
 ```lean
 import Lean
@@ -86,10 +89,52 @@ abbrev Encoder := Dialect → Piece → Bytes
 def sourceOf (ps : List Piece) : Bytes :=
   ps.bind Piece.source
 
+-- The newlines as LF: CRLF (13 10) and a lone CR (13).
+def lf : Bytes → Bytes
+  | [] => []
+  | b :: r =>
+    if b = 13 then
+      match r with
+      | [] => [10]
+      | c :: r' => if c = 10 then 10 :: lf r' else 10 :: lf (c :: r')
+    else b :: lf r
+
+-- The bytes a string literal writes after a backslash: \ " ] | and LF.
+def special (b : UInt8) : Bool :=
+  b == 92 || b == 34 || b == 93 || b == 124 || b == 10
+
+def escape : Bytes → Bytes
+  | [] => []
+  | b :: r => if special b then 92 :: b :: escape r else b :: escape r
+
+-- The bytes of a literal up to its closing quote, and what follows it; the
+-- flag says whether a backslash is before the first byte.
+def unescape : Bool → Bytes → Option (Bytes × Bytes)
+  | _, [] => none
+  | true, b :: r => (unescape false r).map fun v => (b :: v.1, v.2)
+  | false, b :: r =>
+    if b = 34 then some ([], r)
+    else if b = 92 then unescape true r
+    else (unescape false r).map fun v => (b :: v.1, v.2)
+
+-- [unconverted "
+def markOpen : Bytes := "[unconverted \"".toUTF8.data.toList
+
+-- ]
+def markClose : Bytes := [93]
+
+-- What is not converted is a mark that has its source as a value (root ADR 0834).
+def mark (source : Bytes) : Bytes :=
+  markOpen ++ (escape (lf source) ++ 34 :: markClose)
+
+-- The value of the mark at the start of the bytes, and what follows its literal.
+def readMark (s : Bytes) : Option (Bytes × Bytes) :=
+  unescape false (s.drop markOpen.length)
+
 def emit (encode : Encoder) (d : Dialect) (p : Piece) : Bytes :=
   match p.kind with
-  | .raw => p.source
-  | .preamble => p.source
+  | .raw => mark p.source
+  | .preamble => mark p.source
   | _ => encode d p
 
 def output (encode : Encoder) (d : Dialect) (ps : List Piece) : Bytes :=
@@ -144,20 +189,23 @@ end ManuscriptConversion
 
 | 定理 | 命題 | なぜ必要か | 行 |
 | --- | --- | --- | --- |
-| preambleOnlyInLatex | 消費条件を満たす完走列に preamble があれば方言は latex である | プリアンブルという分類を LaTeX に限る | 78 |
-| conversionContract | 消費と対応の仮定の下で、未変換部分を含む成功列は入力を復元し、個数は入力長以下で、その部分を前後の変換の間にそのまま出す | 未変換部分の出力位置と内容を保証する | 103 |
-| sourcePreserved | 任意の認識器と方言で、具体的な走査の原文を連結すると入力に等しい | 成功を仮定せず具体的な走査の欠落を排除する | 216 |
+| preambleOnlyInLatex | 消費条件を満たす完走列に preamble があれば方言は latex である | プリアンブルという分類を LaTeX に限る | 120 |
+| conversionContract | 消費と対応の仮定の下で、未変換部分を含む成功列は入力を復元し、個数は入力長以下で、その部分を前後の変換の間に印として一度出し、印の値を読み戻すと改行をそろえた原文に等しい | 未変換部分の出力位置と内容を保証する | 172 |
+| sourcePreserved | 任意の認識器と方言で、具体的な走査の原文を連結すると入力に等しい | 成功を仮定せず具体的な走査の欠落を排除する | 287 |
 
 #### 補題
 
 | 補題 | 命題 | 使われる先 | 行 |
 | --- | --- | --- | --- |
-| progress | 消費条件から残りの長さが厳密に減る | partition、scanTrace | 53 |
-| partition | 完走列の原文は入力を復元し、要素数は入力長以下である | conversionContract、sourcePreserved | 63 |
-| rawAtOffset | 未変換の記法とプリアンブルのバイト列は前半の出力の直後と後半の出力の直前にある | conversionContract | 89 |
-| nextConsumes | 空でない入力に対する具体的な一歩は消費条件を満たす | scanTrace、sourcePreserved | 144 |
-| scanTrace | 入力長以上の残り回数があれば走査は完走する | parseRefines | 184 |
-| parseRefines | 具体的な解析の成功結果には完走列がある | sourcePreserved | 209 |
+| progress | 消費条件から残りの長さが厳密に減る | partition、scanTrace | 95 |
+| partition | 完走列の原文は入力を復元し、要素数は入力長以下である | conversionContract、sourcePreserved | 105 |
+| escapeReadsBack | 逆斜線を足した値と閉じる引用符を読むと、値と残りに戻る | markReadsBack | 131 |
+| dropPrefix | 前の列の長さだけ落とすと後の列が残る | markReadsBack | 144 |
+| markReadsBack | 印の値を読み戻すと、改行を LF にそろえた原文に等しい | conversionContract | 149 |
+| rawAtOffset | 未変換の記法とプリアンブルの印は前半の出力の直後と後半の出力の直前にある | conversionContract | 158 |
+| nextConsumes | 空でない入力に対する具体的な一歩は消費条件を満たす | scanTrace、sourcePreserved | 215 |
+| scanTrace | 入力長以上の残り回数があれば走査は完走する | parseRefines | 255 |
+| parseRefines | 具体的な解析の成功結果には完走列がある | sourcePreserved | 280 |
 
 #### 定理の図
 
@@ -169,6 +217,9 @@ flowchart TB
   progress["progress"]
   partition["partition"]
   preambleOnlyInLatex["preambleOnlyInLatex"]
+  escapeReadsBack["escapeReadsBack"]
+  dropPrefix["dropPrefix"]
+  markReadsBack["markReadsBack"]
   rawAtOffset["rawAtOffset"]
   conversionContract["conversionContract"]
   nextConsumes["nextConsumes"]
@@ -184,6 +235,9 @@ flowchart TB
   partition --> sourcePreserved
   partition --> conversionContract
   rawAtOffset --> conversionContract
+  escapeReadsBack --> markReadsBack
+  dropPrefix --> markReadsBack
+  markReadsBack --> conversionContract
 ```
 
 ## LineBreakingModel
