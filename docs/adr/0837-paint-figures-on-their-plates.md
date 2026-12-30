@@ -1,6 +1,6 @@
 # ADR 0837: 図の中のスウォッチを版のまま塗る
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
