@@ -2,6 +2,7 @@
 module Golem.Typeset.Draw
   ( renderPdfOutputsWithDiagnostics,
     PreparedPdf (..),
+    SourceMapUse (..),
     preparePdfOutputsTimed,
     preparePdfOutputsWithSourceMapTimed,
     PdfFontUse (..),
@@ -97,6 +98,7 @@ import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole 
 import Golem.Syntax
 import Golem.Syntax.Span (verbatimOrigins)
 import Golem.Tikz.IR (TikzFigure)
+import Golem.Typeset.BookPages (BookPages, bookPages, shownPages)
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks, headingBoxAcross)
 import Golem.Typeset.ColourGlyph (ColourDrawing (..), ColourIssue (..), ColourKind (..), Placement (..), drawColourGlyph, subpaths)
 import Golem.Typeset.Counts (drawCounts, serializeCounts)
@@ -183,7 +185,9 @@ data PreparedPdf = PreparedPdf
   { pdfBytes :: ByteString,
     writePdfToFile :: FilePath -> IO (),
     -- | what making 'pdfBytes' goes through, only for the detailed timings: it writes the PDF once more in memory (root ADR 0831)
-    pdfCounts :: [IrCount]
+    pdfCounts :: [IrCount],
+    -- | the pages of what is in the book, of a PDF prepared for a source map (root ADR 0830)
+    pdfBookPages :: !(Maybe BookPages)
   }
 
 {- | Prepare the PDFs without serializing them before the caller has checked
@@ -191,10 +195,17 @@ the diagnostics, with the fonts that each PDF embeds (root ADR 0591). The
 errors of @forced@ are passed as warnings with the notices (root ADR 0798).
 -}
 preparePdfOutputsTimed :: Set.Set ForceCode -> Maybe TimingsObserver -> Maybe PdfComposition -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
-preparePdfOutputsTimed = preparePdfOutputsWithSourceMapTimed False
+preparePdfOutputsTimed = preparePdfOutputsWithSourceMapTimed NoSourceMap
+
+{- | Whether a source map is made of the print PDF, and whether the glyph
+records of a page are released once it is drawn. A book with concealed
+source keeps them (root ADR 0823).
+-}
+data SourceMapUse = NoSourceMap | SourceMapKeeping | SourceMapReleasing
+  deriving stock (Eq, Show)
 
 -- | Prepare the PDFs whose print output will include a source map (root ADR 0823).
-preparePdfOutputsWithSourceMapTimed :: Bool -> Set.Set ForceCode -> Maybe TimingsObserver -> Maybe PdfComposition -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
+preparePdfOutputsWithSourceMapTimed :: SourceMapUse -> Set.Set ForceCode -> Maybe TimingsObserver -> Maybe PdfComposition -> Bool -> Maybe (Maybe PdfUaPart) -> (PdfVersion, PdfVersion) -> [Diagnostic] -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
 preparePdfOutputsWithSourceMapTimed sourceMap forced obs shared printed screen (printVersion, screenVersion) = renderPdfOutputsTimed obs shared (PdfOutputs printed screen printVersion screenVersion Nothing forced sourceMap)
 
 -- | Write the selected PDFs with the resolved print and screen versions, in that order.
@@ -211,7 +222,7 @@ the line numbers and the redlines of the overlay drawn over its pages.
 
 -- | 'prepareGalleyPdfWithCache' prepares a galley PDF with an optional chapter-level cache directory and reports its embedded fonts (root ADR 0662, root ADR 0591).
 prepareGalleyPdfWithCache :: Maybe FilePath -> GalleyOverlay -> Text -> FontProvider -> PdfInput -> IO (Either [Diagnostic] ((PreparedPdf, [Diagnostic], V.View, [Maybe (FileId, Int)], Maybe PreparedPdf), [PdfFontUse]))
-prepareGalleyPdfWithCache cacheDir overlay = renderPdfOutputsTimedCached cacheDir Nothing Nothing (PdfOutputs True Nothing Pdf16 Pdf17 (Just overlay) Set.empty False) []
+prepareGalleyPdfWithCache cacheDir overlay = renderPdfOutputsTimedCached cacheDir Nothing Nothing (PdfOutputs True Nothing Pdf16 Pdf17 (Just overlay) Set.empty NoSourceMap) []
 
 -- | A composition shared by outputs whose layout inputs, including marks, agree.
 data PdfComposition = PdfComposition
@@ -257,7 +268,7 @@ memoPdfActionWith action = do
 that for print, that for the screen with its PDF/UA, their versions, the
 overlay of the galley and the errors passed (root ADR 0798).
 -}
-data PdfOutputs = PdfOutputs !Bool !(Maybe (Maybe PdfUaPart)) !PdfVersion !PdfVersion !(Maybe GalleyOverlay) !(Set.Set ForceCode) !Bool
+data PdfOutputs = PdfOutputs !Bool !(Maybe (Maybe PdfUaPart)) !PdfVersion !PdfVersion !(Maybe GalleyOverlay) !(Set.Set ForceCode) !SourceMapUse
 
 {- | G07144 of a book (root ADR 0466) for golem check: its fonts loaded and
 its paragraphs composed, without the pages; nothing when the geometry or
@@ -402,7 +413,7 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
                           screenFigures <- maybe (pure Map.empty) (const (loadScreenFigures inp)) screen
                           let primaryTargets = [TTargetPdf | printed] <> [TTargetPdfScreen | not printed && isJust screen]
                           primaryView <- drawView obs primaryTargets layout (writeDocumentViewWith sourceMap galley printed version printVersion (PrintPdf halftones) inp geom fonts layout intent)
-                          screenView <- sequenceA [drawView obs [TTargetPdfScreen] layout (writeDocumentView False False version screenVersion (ScreenPdf ua screenFigures) inp geom fonts layout Nothing) | Just ua <- [screen]]
+                          screenView <- sequenceA [drawView obs [TTargetPdfScreen] layout (writeDocumentView NoSourceMap False version screenVersion (ScreenPdf ua screenFigures) inp geom fonts layout Nothing) | Just ua <- [screen]]
                           let (used, roles, printStops, overfull, missingFeatures, colourImages, finish, firstUses, _) = primaryView
                               (stops, passed) = force (nub ((if printed then printStops else []) <> concat [st | (_, _, st, _, _, _, _, _, _) <- screenView]))
                           {- G07104 stops the PDF/A-2a before its fonts are embedded (docs/adr ADR 0183);
@@ -419,7 +430,7 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
                                 screenFonts <- if u == used then pure embedded else observeSpan obs PhasePdfEmbed [TTargetPdfScreen] (embedWith u)
                                 pure (screenFonts, rs, ci, f)
                               -- G08134: a width or a vertical metric of the PDF/X-4 that is not a terminating decimal (golem-pdf ADR 0019)
-                              let inexact = if printed && isJust intent then inexactMetrics fonts firstUses (Map.mapMaybe (either (const Nothing) (Just . fst)) embedded) else []
+                              let inexact = if printed && isJust intent && isNothing (piScope inp) then inexactMetrics fonts firstUses (Map.mapMaybe (either (const Nothing) (Just . fst)) embedded) else []
                               -- a face used horizontally and vertically is reported once
                               case force (nub (concat (lefts (concatMap Map.elems (embedded : [ef | (ef, _, _, _) <- screenEmbedded]))) <> inexact)) of
                                 ([], passedMetrics) -> do
@@ -481,10 +492,10 @@ requests by the composition inputs (including whether there are crop marks).
 The fonts of each PDF come with it (root ADR 0775).
 -}
 renderNamedPdfOutputs :: Maybe TimingsObserver -> PdfComposition -> Text -> PdfInput -> [(ResolvedPdfOutput, PdfInput)] -> IO [Either [Diagnostic] ((ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)]), [PdfFontUse])]
-renderNamedPdfOutputs = renderNamedPdfOutputsWithSourceMap False
+renderNamedPdfOutputs = renderNamedPdfOutputsWithSourceMap NoSourceMap
 
 -- | Prepare the named PDFs, publishing source maps for print variants when requested (root ADR 0823).
-renderNamedPdfOutputsWithSourceMap :: Bool -> Maybe TimingsObserver -> PdfComposition -> Text -> PdfInput -> [(ResolvedPdfOutput, PdfInput)] -> IO [Either [Diagnostic] ((ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)]), [PdfFontUse])]
+renderNamedPdfOutputsWithSourceMap :: SourceMapUse -> Maybe TimingsObserver -> PdfComposition -> Text -> PdfInput -> [(ResolvedPdfOutput, PdfInput)] -> IO [Either [Diagnostic] ((ByteString, [Diagnostic], V.View, [Maybe (FileId, Int)]), [PdfFontUse])]
 renderNamedPdfOutputsWithSourceMap sourceMap obs composition version input = traverse render
   where
     inp = codeInput input
@@ -606,6 +617,8 @@ notation, and a range of the prefix alone for each page of another notation.
 -}
 pdfPageLabels :: PdfInput -> PdfLayout -> [P.PageLabelRange]
 pdfPageLabels inp layout
+  -- the pages of a sheet drawn alone need not follow each other (root ADR 0830)
+  | isJust (piScope inp) = [P.PageLabelRange i st prefix number | (i, l) <- zip [0 ..] (mapMaybe (`Map.lookup` labels) (shownPages inp layout)), let (st, prefix, number) = maybe (Nothing, pageLabelText l, 1) (,"",plNumber l) (styleOf l)]
   | and [isNothing (plNotation l) && plNumber l == toInteger p | (p, l) <- Map.toList labels] = []
   | otherwise = go Nothing (Map.elems labels)
   where
@@ -1073,11 +1086,11 @@ embedded in IO between the two halves (docs/adr ADR 0034): the glyphs
 used in each font and their text, then the PDF and its view from the
 embedded fonts.
 -}
-writeDocumentView :: Bool -> Bool -> Text -> PdfVersion -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> DrawnView
+writeDocumentView :: SourceMapUse -> Bool -> Text -> PdfVersion -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> DrawnView
 writeDocumentView sourceMap = writeDocumentViewWith sourceMap Nothing
 
 -- | 'writeDocumentView' with what the galley draws over the pages (root ADR 0662).
-writeDocumentViewWith :: Bool -> Maybe GalleyOverlay -> Bool -> Text -> PdfVersion -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> DrawnView
+writeDocumentViewWith :: SourceMapUse -> Maybe GalleyOverlay -> Bool -> Text -> PdfVersion -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> DrawnView
 writeDocumentViewWith sourceMap galley printed version outputVersion variant inp0 geom fonts layout0 intent =
   let -- the PDF for the screen has no crop marks and its figures are those of 'loadScreenFigures' (root ADR 0431, root ADR 0445)
       (inp, layout, screen) = case variant of
@@ -1130,7 +1143,14 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       beforeHide = zipWith3 (drawPage env clip) (pagesOf (plPages layout)) (pageMasterNames inp geom layout) (pageBodyFrames inp layout)
       (hideErrors, concealed, affectedLeaves) = case concealPages (pw, ph) resourceIdentity hideSites beforeHide of
         Left d -> ([d], [], Set.empty)
-        Right (pages, leaves) -> ([], pages, leaves)
+        Right (pages, leaves) -> ([], ofShown pages, leaves)
+      -- of a sheet laid out alone, only the pages with something of it are drawn (root ADR 0830)
+      alone = isJust (piScope inp)
+      shownNumbers = if alone then shownPages inp layout else [1 ..]
+      ofShown :: [a] -> [a]
+      ofShown xs
+        | alone = let shown = Set.fromList shownNumbers in [x | (p : _, x) <- zip (pagesOf (plPages layout)) xs, Set.member (poNumber p) shown]
+        | otherwise = xs
       {- the colour glyphs of emoji flattened onto their grounds, and the
       glyphs whose ground is not one colour, by page (root ADR 0644) -}
       (flattened, groundIssues)
@@ -1139,7 +1159,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       -- the line numbers and the redlines of the galley over the pages (root ADR 0662)
       (drawnRaw, galleyStops) = maybe (flattened, []) (galleyPages env flattened) galley
       -- The print source map consumes these runs anyway (root ADR 0823).
-      compactGlyphs = sourceMap && printed && not screen && null hideSites && not flatten && isNothing galley
+      compactGlyphs = sourceMap == SourceMapReleasing && printed && not screen && null hideSites && not flatten && isNothing galley
       pageProducts = P.parPages (zipWith summarize [1 ..] drawnRaw)
       drawn = if compactGlyphs then map fst pageProducts else drawnRaw
       manuscripts = Map.keysSet (projectSources (piProject inp))
@@ -1239,8 +1259,8 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       plates = [P.SpotInk name (plateCmyk plate) | (name, plate) <- Map.toAscList (stPlates style)]
       plateDeclaration = [P.Artifact P.Layout [P.DeclaredPlates plates] | not screen, not (null plates)]
       pdfPages =
-        [ P.framePageWith (piMarks inp) bleed (pw, ph) (stPage style >>= foldShape . foldMarksOf) (pageFoldsOf i) (pdContent pd <> [decl | i == (1 :: Int), decl <- plateDeclaration]) [P.LinkAnnotation r action aid (aid >>= (`Map.lookup` linkContents)) | (t, lf, _, r) <- pdLinks pd, let aid = lf >>= leafOf >>= (`Map.lookup` linkOfLeaf), maybe True safeAnnotation aid, Just action <- [actionOf t]]
-        | (i, pd) <- zip [1 ..] drawn
+        [ P.framePageWith (piMarks inp) bleed (pw, ph) (stPage style >>= foldShape . foldMarksOf) (pageFoldsOf n) (pdContent pd <> [decl | i == (1 :: Int), decl <- plateDeclaration]) [P.LinkAnnotation r action aid (aid >>= (`Map.lookup` linkContents)) | (t, lf, _, r) <- pdLinks pd, let aid = lf >>= leafOf >>= (`Map.lookup` linkOfLeaf), maybe True safeAnnotation aid, Just action <- [actionOf t]]
+        | (i, n, pd) <- zip3 [1 ..] shownNumbers drawn
         ]
       -- the folds of a page by its place in the PDF (root ADR 0797)
       pageFoldsOf n = maybe (P.Folds [] []) (`foldsOf` n) (stPage style)
@@ -1264,7 +1284,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
       safeAnnotation aid = Set.notMember aid affectedAnnotations
       linkContents = Map.filterWithKey (\aid _ -> safeAnnotation aid) originalLinkContents
       structure
-        | null hideSites = originalStructure
+        | null hideSites && not alone = originalStructure
         | otherwise = concealStructure survivingLeaves survivingAnnots originalStructure
       survivingLeaves = Set.fromList [leaf | page <- drawn, leaf <- P.contentLeaves (pdContent page)]
       survivingAnnots = Set.fromList [aid | page <- pdfPages, ann <- P.pageAnnots page, Just aid <- [P.annotLink ann]]
@@ -1286,7 +1306,8 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
         [concealmentError sp "黒塗りの対象の見出しから派生した柱、目次、相互参照の内容を確定できません" | not (Set.null touchedHeadings), derivedTitles, (sp, _) <- take 1 hideSites]
       outline = P.outlineFromLevels [(teLevel e, outlineTitle inp e, d) | e <- tocEntries, Just d <- [Map.lookup (DestHeading (teSpan e)) dests]]
       -- G07120: the sources of links and the entries whose destinations are not drawn (docs/adr/0267)
-      destErrors = linkDestinationErrors [(t, sp) | pd <- drawn, (t, _, sp, _) <- pdLinks pd] tocEntries dests
+      -- of a sheet laid out alone, the links to the rest of the book are left out (root ADR 0830)
+      destErrors = if alone then [] else linkDestinationErrors [(t, sp) | pd <- drawn, (t, _, sp, _) <- pdLinks pd] tocEntries dests
       {- the BBox of the Figure of each figure where it is first drawn, in the
       space of its page, and its placement (docs/adr ADR 0183) -}
       origin = P.frameOrigin (piMarks inp) bleed (pw, ph)
@@ -1361,10 +1382,11 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
               ["target pdf-screen" | screen]
                 <> ["target pdf" | not screen && outputVersion == Pdf20]
                 <> ["pdf-version 2.0" | outputVersion == Pdf20]
+            knownPages = if sourceMap == NoSourceMap then Nothing else Just (bookPages inp layout)
             output = case outputVersion of
               Pdf20 -> preparedPdf (P.writePdfWithVersion P.Pdf20 (pdfXPeople md) imageDigests doc) (P.writePdfFileWithVersion P.Pdf20 (pdfXPeople md) imageDigests doc)
               _ -> preparedPdf (P.writePdfWithImageDigests imageDigests doc) (P.writePdfFileWithImageDigests imageDigests doc)
-            preparedPdf bytes toFile = PreparedPdf bytes toFile (serializeCounts (map P.pageContent pdfPages) (P.operatorCount objects))
+            preparedPdf bytes toFile = PreparedPdf bytes toFile (serializeCounts (map P.pageContent pdfPages) (P.operatorCount objects)) knownPages
             -- the view of golem preflight (golem-cli ADR 0006)
             layoutMode = pgLayout geom
             -- the colours of the labels of a drawing (root ADR 0808)
@@ -1458,7 +1480,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
               ]
             frames =
               [ V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsOfPage n ps)) (map (\r -> r {V.srRect = moved (V.srRect r)}) pageRuns) (framedFolds n)
-              | (n, pg, ps, pageRuns) <- zip4 [1 ..] pdfPages (pagesOf (plPages layout)) runs
+              | (n, pg, ps, pageRuns) <- zip4 shownNumbers pdfPages (ofShown (pagesOf (plPages layout))) runs
               ]
                 -- the pages of redlines of the galley: the columns of the geometry, with no run of the body (root ADR 0662)
                 <> [V.PageFrame (P.pageMediaBox pg) (P.pageTrimBox pg) (pgVertical geom) (map moved (columnsFor geom n)) [] (framedFolds n) | (n, pg) <- drop (if compactGlyphs then length drawn else length flattened) (zip [1 ..] pdfPages)]
@@ -1476,6 +1498,7 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
         | compactGlyphs = concat [gpSwatches products | (_, products) <- pageProducts]
         | otherwise = [c | pd <- drawnRaw, u <- pdUses pd, Just c <- [guColor u]]
       privateUse
+        | alone = []
         | compactGlyphs = privateUseDiagnostics (concat [gpPrivate products | (_, products) <- pageProducts])
         | otherwise = case P.pxPdfA =<< intent of
             Just _ -> privateUseErrors [(guText u, guSpan u) | pd <- drawn, u <- pdUses pd]

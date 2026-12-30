@@ -82,7 +82,7 @@ laid marks manifest style sources = withProject manifest style sources $ \tmp ->
   Right e -> case (evBook e, pageGeometry (FileId 0) (isJust marks) (evStyle e)) of
     _ | errs@(_ : _) <- filter isError (evDiagnostics e) -> assertFailure (show errs)
     (Just book, Right geom) -> do
-      let inp = PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] Map.empty marks (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e)
+      let inp = PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] Map.empty marks (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) (fst (runningVars e)) (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e) Nothing
       layoutPdf inp geom fakeFonts >>= either (assertFailure . show) (pure . (inp,geom,))
     (_, Left ds) -> assertFailure (show ds)
     (Nothing, _) -> assertFailure "no book"

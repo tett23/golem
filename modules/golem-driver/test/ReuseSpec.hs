@@ -27,6 +27,7 @@ import Golem.Project.Files (diskFiles)
 import Golem.Syntax
 import Golem.Typeset (PdfInput (..), PdfLayout (..), SetLine (..), fixpointWith, layoutPdf)
 import Golem.Typeset.Flow.Build (layoutPdfCached)
+import Golem.Typeset.Flow.Types (emptyAssumed)
 import Support
 import System.IO.Temp (withSystemTempDirectory)
 import System.IO.Unsafe (unsafePerformIO)
@@ -44,7 +45,7 @@ withInput style source files k = withSystemTempDirectory "golem-reuse" $ \tmp ->
       _ | errs@(_ : _) <- filter isError (evDiagnostics e) -> assertFailure (show errs)
       Just book -> do
         let (vars, _) = runningVars e
-        k (PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] Map.empty Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) vars (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e))
+        k (PdfInput (diskFiles tmp) (evProject e) (evStyle e) book False [] Map.empty Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) vars (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e) Nothing)
       Nothing -> assertFailure "no book"
 
 {- | The fake fonts counting the texts they measure and shape, by text:
@@ -168,6 +169,6 @@ reuseTests =
             modifyIORef' calls (+ 1)
             n <- readIORef calls
             pure (Right (n, pagesWith (if odd n then [["a"], []] else [[], ["a"]])))
-      _ <- fixpointWith Map.empty (const (mkSpan (FileId 0) 0 0)) (const "") (\_ _ -> Map.empty) (\_ _ -> Map.empty) flipping
+      _ <- fixpointWith emptyAssumed (const id) Map.empty (const (mkSpan (FileId 0) 0 0)) (const "") (\_ _ -> Map.empty) (\_ _ -> Map.empty) flipping
       readIORef seen >>= (@?= [Nothing, Just 1, Just 2, Just 3, Just 4]) . reverse
   ]

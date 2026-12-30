@@ -283,8 +283,8 @@ layoutMapTests =
           assertEqual withoutErr ExitSuccess withoutCode
           withMap <- pdfDirectory (tmp </> "with/build/pdf")
           withoutMap <- pdfDirectory (tmp </> "without/build/pdf")
-          map fst withMap @?= sort (map fst withoutMap <> ["layout-map.json"])
-          filter ((/= "layout-map.json") . fst) withMap @?= withoutMap,
+          map fst withMap @?= sort (map fst withoutMap <> ["layout-map.json", "page-values.json"])
+          filter ((`notElem` ["layout-map.json", "page-values.json"]) . fst) withMap @?= withoutMap,
       testCase "root_adr0773_i5_rejected_plan_leaves_no_map: a rejected plan and a reply for another plan leave no map in the staging directory" $
         forM_ [Reject, OtherPlan] $ \reply ->
           withProject "horizontal" 1 $ \root -> withSystemTempDirectory "golem-layout-map-stage" $ \tmp -> do

@@ -17,6 +17,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Lsp.Features (Encoding (..), semanticTokens)
+import Golem.Lsp.FileMove (MoveVersion (..))
 import Golem.Lsp.Server (rewriteInitializeResponse, runGolemLspWithHandles)
 import Golem.Parser (MathDelimiter (..), ParserOptions (..), noDelimiters)
 import Golem.TestSupport.Gen (genText)
@@ -57,7 +58,7 @@ session :: FilePath -> LT.Session a -> IO a
 session dir s = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig LT.fullLatestClientCaps dir s
   hClose clientOut
   pure r
@@ -340,7 +341,7 @@ semanticTokensTests =
         let resp = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-16\",\"semanticTokensProvider\":{\"full\":{\"delta\":false}}}}}"
             expected = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-8\",\"experimental\":{\"golem\":{\"planFileMove\":1,\"planMovedReferences\":1,\"multiRoot\":1}},\"semanticTokensProvider\":{\"full\":{\"delta\":false}}}}}"
             decode = J.decode :: BL.ByteString -> Maybe J.Value
-        (decode =<< rewriteInitializeResponse (M.IdInt 1) Utf8 resp) @?= decode expected,
+        (decode =<< rewriteInitializeResponse MoveV1 False (M.IdInt 1) Utf8 resp) @?= decode expected,
       testCase "the server advertises full semantic tokens with a legend, without range or delta" $ withFixture $ \dir -> do
         caps <- session dir $ do
           M.TResponseMessage _ _ r <- LT.initializeResponse

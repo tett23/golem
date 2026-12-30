@@ -9695,6 +9695,36 @@ golem-driver は、テキストの字を、その範囲の原稿のバイト列�
 
 同じ入力を別のディレクトリや別の並列度で組んでも、`layout-map.json` のバイト列は同じである。
 
+### 全体のページ番号の記録
+
+`--source-map` を付けた印刷用の PDF のビルドは、`layout-map.json` と同じフォルダに `page-values.json` も書く（[root ADR 0830](adr/0830-build-only-the-open-sheet-in-the-language-server.md)）。
+この記録は、シートだけを組む `golem/sheetPdf`（「[シートの PDF](#シートの-pdf)」の節）が、ほかのシートのページ番号とシートの始まりの位置を知るために読む。
+PDF と `layout-map.json` のバイト列は、この記録を書いても変わらない。
+名前付きの PDF 出力とゲラでは書かない。
+
+ファイルは UTF-8 の JSON で、次のキーを持つ。
+
+| キー | 値 |
+| --- | --- |
+| `version` | 形の版。`1` |
+| `inputs` | 入力の名前と、その中身の SHA-256 の組。入力の範囲と名前は `layout-map.json` と同じである。`typesetter:golem` の値だけは、ハッシュではなく Golem の版の文字列とする |
+| `labels` | 原稿のラベルと、そのラベルのあるページの組 |
+| `marks` | 柱と索引の印と、その印のあるページの組。印の名前は `<パス>#<始まり>-<終わり>` で、同じ範囲の二つめからは `-<順番>` を続ける |
+| `headings` | 見出しの配列。`sheet` は原稿のパス、`index` はその原稿の中の 0 からの順番、`page` は見出しのあるページ |
+| `sheets` | シートの配列。`path` は原稿のパス、`first` は最初のページ、`startsPage` は改ページによってページの先頭から始まるか（前のシートがページをちょうど埋めただけのときは `false`）、`pages` はページ数 |
+
+ページは、次のキーを持つオブジェクトである。
+
+| キー | 値 |
+| --- | --- |
+| `physical` | 1 から数えた、本の中のページの順番 |
+| `shown` | 紙面に出る形のページ番号 |
+| `number` | ページラベルの番号 |
+| `notation` | 番号の表記。セクションが表記を決めていないときは書かない |
+| `sectionFirst` | そのページのセクションの、最初のページの `physical` |
+
+`number`、`notation`、`sectionFirst` は、シートの二ページめからの番号を続けて数えるために使う。
+
 ### ビルドの計測
 
 `golem build` に `--timings FILE` を付けると、ビルドの各処理の経過時間と取得できた GHC RTS の GC 統計を、プロジェクト外の新規 JSON ファイルに書く（[root ADR 0683](adr/0683-build-profiler.md)）。
@@ -12258,14 +12288,15 @@ LSP は次の機能を持つ。
 - 見出しによる文書のアウトラインと、`.emet` の宣言のアウトライン（[docs/adr/0170](adr/0170-emet-editor-support.md)）
 - semantic tokens による `.gm` と `.emet` の色付け（[golem-lsp ADR 0006](golem-lsp/adr/0006-semantic-tokens-highlighting.md)、[docs/adr/0170](adr/0170-emet-editor-support.md)）
 - `.emet` の型のインレイヒント（`textDocument/inlayHint`、[root ADR 0753](adr/0753-relay-emet-inlay-hints-in-lsp.md)）。`.gm`、`style.toml`、`manifest.toml`、および未登録の URI には空配列を返す。
+- 開いているシートだけの PDF（`golem/sheetPdf`、「[シートの PDF](#シートの-pdf)」の節、[root ADR 0830](adr/0830-build-only-the-open-sheet-in-the-language-server.md)）
 
-組版結果のプレビューは LSP の範囲外とする。
+本の全体の組版と、組版結果を画面に出すことは LSP の範囲外とする。
 
 diagnostics は、重大度ごとに LSP の重大度に写す。
 notice は `Information` として載せ、`silence-notices` に並べたコードの notice は公開しない（[golem-syntax ADR 0002](golem-syntax/adr/0002-notice-severity.md)）。
 info は `Hint` として載せ、`silence-info` に並べたコードの info は公開しない。
 LSP には `--verbose` に当たる設定がないので、ほかの info はつねに公開する。
-今の LSP は組版をしないので、G07047 などのレイアウトの info は載らない（[docs/adr/0104](adr/0104-info-severity.md)）。
+diagnostics のための評価では組版をしないので、G07047 などのレイアウトの info は載らない（[docs/adr/0104](adr/0104-info-severity.md)）。
 
 ### プロジェクトとワークスペースフォルダー
 
@@ -12544,6 +12575,69 @@ LSP は、`@table` が参照する表のファイルの変更を受けても評�
 
 動的な登録を申し出ないクライアントでは監視せず、原稿を編集したときに評価し直す。
 図版と `@listing` のファイルは監視しない。
+
+### シートの PDF
+
+`golem/sheetPdf` は、開いているシート（`manifest.toml` の `chapters` に書いた一つの原稿）だけの PDF と、その `layout-map.json` を書く要求である（[root ADR 0830](adr/0830-build-only-the-open-sheet-in-the-language-server.md)）。
+`initialize` の応答は、`capabilities.experimental.golem.sheetPdf` に契約の版 `1` を返す。
+この PDF は画面で見るためのもので、入稿のための検査をしない。
+
+引数は次のとおりである。
+
+| キー | 値 |
+| --- | --- |
+| `textDocument.uri` | 組むシートの URI |
+| `outputDir` | PDF と対応表を書くフォルダの絶対パス |
+| `pageValues` | 本の全体を組んだときの `page-values.json` のパス。省ける |
+| `approvedFonts` | 使用の許可を得たフォントの配列。各要素は `sha256` と `face` を持つ |
+
+言語サーバーは、待たせている編集を先に評価し、保存していない本文を含む今の評価の結果から、指定されたシートだけを割り付けて描く。
+番号、目次の題、参照の文字、参考文献、索引の語には、いつも今の値を使う。
+ほかのシートのページ番号には、`pageValues` の値を使う。
+値がないページ番号は `?` と書く。
+
+シートが改ページなしに前のシートから続くときは、改ページで始まる前のシートまでさかのぼって一緒に割り付ける。
+後ろのシートも、次に改ページで始まるシートの手前まで一緒に割り付ける。
+改ページの位置は、改ページで閉じるまでの範囲をまとめて選ぶからである（「改ページ」の節、[root ADR 0655](adr/0655-choose-page-breaks-by-dynamic-programming.md)）。
+一緒に割り付けるのは、`pageValues` でのページ数の合計が 30 以下のときだけである。
+30 を超えるときは、そのシートだけをページの先頭から組む。
+PDF には、指定されたシートの中身があるページだけを出す。
+行き先が PDF の外にあるリンクとしおりは、診断を出さずに省く。
+
+組めたときの応答は、次のキーを持つ。
+
+| キー | 値 |
+| --- | --- |
+| `kind` | `built` |
+| `pdf` | `outputDir` の `sheet.pdf` のパス |
+| `layoutMap` | `outputDir` の `layout-map.json` のパス |
+| `firstPage` | PDF の最初のページの `physical` と `shown` |
+| `pageNumbers` | `current`、`provisional`、`none` のどれか |
+| `position` | `current` か `provisional` |
+
+`pageNumbers` は、`pageValues` の `inputs` が、保存していない本文を含む今の入力とすべて一致するとき `current` とする。
+一つでも違えば `provisional`、`pageValues` を渡さないか読めないときは `none` とする。
+`position` は、シートの始まりの位置を `pageValues` から決めたとき `current` とする。
+`pageValues` がないとき、`pageValues` にそのシートがないとき、合計が 30 ページを超えてそのシートだけで組んだときは `provisional` とする。
+両方が `current` のとき、各ページの描画は、目次を除いて、本の全体の同じページと同じである。
+
+埋め込むフォントが一つでも `approvedFonts` にないときは、何も書かず、`kind` が `font-approval` の応答を返す。
+その `fonts` は、足りないフォントを `font-plan.json` の `fonts` と同じ形で並べる（[root ADR 0591](adr/0591-build-with-externally-approved-font-inputs.md)）。
+
+書けない要求には、次のエラーを返し、`outputDir` のファイルを変えない。
+
+| 場合 | エラー |
+| --- | --- |
+| 引数の形が違う、`outputDir` が絶対パスでない | `InvalidParams` |
+| URI がどのプロジェクトにも属さない | `InvalidRequest` |
+| 本のどこかにエラーがある、シートが `chapters` にない、ファイルを書けない | `RequestFailed`。`data` にメッセージの配列を持つ |
+| 同じプロジェクトに次の `golem/sheetPdf` が来た、`$/cancelRequest` で取り消された | `RequestCancelled` |
+
+一つのプロジェクトで走るシートの組版は、多くて一つである。
+次の要求が来ると、前の組版を止め、その終わりを待ってから次を始める。
+組版は別のスレッドで走るので、そのあいだも補完と diagnostics は待たずに返る。
+言語サーバーは、`outputDir` の外にファイルを書かない。
+PDF と対応表は一時フォルダに書き終えてから置き換え、途中で失敗すれば前の二つに戻す。
 
 ### ルビの入力
 
@@ -17835,6 +17929,10 @@ RIP 入力は、`samples/` の下で `plates.json` と `job.json` を持つデ�
 同じジョブは、書き出せた PDF の控えも、同じ `golem` と Shem で確かめる（[root ADR 0800](adr/0800-keep-the-last-good-pdfs-outside-build.md)）。
 `scripts/samples/kept-pdf.sh` は、特色のある一ページの本を dev で組み、原稿に誤りを入れて prod で組んで、`build/pdf` が無くなり、画面に出た控えの PDF が dev で組んだものと等しいことを確かめる。
 次に、その控えの PDF と `plates.json` で `shem rip` が通ることを確かめる。
+
+`scripts/samples/sheet-pdf.sh` は、本を `golem build --source-map` で組み、`golem lsp` の `golem/sheetPdf` でシートごとの PDF を作って、`shem render` で描いた各ページが本の全体の同じページと画素まで等しいかを確かめる（[root ADR 0830](adr/0830-build-only-the-open-sheet-in-the-language-server.md)）。
+`--measure N` を付けると、一文を変えては一つのシートを組ませることを N 回繰り返し、要求から応答までの秒数と中央値を書く。
+時間がかかるので CI では動かさない。
 
 三つの RIP 入力（`samples/surface-study/body-rip/surface-rip.pdf`、`samples/surface-study/cover-rip/surface-cover-rip.pdf`、`samples/monet-catalog/rip/finish-proof/proof.pdf`）は、元の PDF の後ろに、PDF/X-4 の識別を足す増分更新を書き足したものである。
 更新は、XMP のメタデータのストリーム、元の Catalog に `/Metadata` を足した Catalog、XMP と同じ値を持つ文書情報、相互参照表、`/Prev` と `/ID` を持つトレーラーであり、元の PDF は更新した PDF の先頭にそのまま残る。

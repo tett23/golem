@@ -25,6 +25,7 @@ import Golem.Eval.File.Context (builtinInlineCommands)
 import Golem.Evaluate (Evaluated (..), evaluateProject)
 import Golem.Evaluate.Explain (codeDescriptionUrl)
 import Golem.Lsp.Features
+import Golem.Lsp.FileMove (MoveVersion (..))
 import Golem.Lsp.Server (lspSeverity, rewriteInitializeResponse, runGolemLspWithHandles, toDiagnostic)
 import Golem.Lsp.Workspace
 import Golem.Parser (parseAst)
@@ -51,6 +52,7 @@ import PositionEnumSpec (positionEnumTests)
 import PublishSpec (publishTests)
 import SemanticTokensSpec (semanticTokensTests)
 import SetRenameSpec (setRenameTests)
+import SheetPdfSpec (sheetPdfTests)
 import StaleS1Spec (staleS1Tests)
 import StandaloneEmetSpec (standaloneEmetTests)
 import Support (codesOf, renameAt)
@@ -849,10 +851,10 @@ tests =
         let resp = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-16\",\"hoverProvider\":true},\"serverInfo\":{\"name\":\"x\"}}}"
             expected = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"positionEncoding\":\"utf-8\",\"experimental\":{\"golem\":{\"planFileMove\":1,\"planMovedReferences\":1,\"multiRoot\":1}},\"hoverProvider\":true},\"serverInfo\":{\"name\":\"x\"}}}"
             decode = J.decode :: BL.ByteString -> Maybe J.Value
-        (decode =<< rewriteInitializeResponse (M.IdInt 1) Utf8 resp) @?= decode expected
-        rewriteInitializeResponse (M.IdInt 2) Utf8 resp @?= Nothing
-        rewriteInitializeResponse (M.IdInt 1) Utf8 "{\"jsonrpc\":\"2.0\",\"method\":\"window/logMessage\",\"params\":{\"type\":3,\"message\":\"m\"}}" @?= Nothing
-        rewriteInitializeResponse (M.IdInt 1) Utf8 "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32600,\"message\":\"m\"}}" @?= Nothing,
+        (decode =<< rewriteInitializeResponse MoveV1 False (M.IdInt 1) Utf8 resp) @?= decode expected
+        rewriteInitializeResponse MoveV1 False (M.IdInt 2) Utf8 resp @?= Nothing
+        rewriteInitializeResponse MoveV1 False (M.IdInt 1) Utf8 "{\"jsonrpc\":\"2.0\",\"method\":\"window/logMessage\",\"params\":{\"type\":3,\"message\":\"m\"}}" @?= Nothing
+        rewriteInitializeResponse MoveV1 False (M.IdInt 1) Utf8 "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32600,\"message\":\"m\"}}" @?= Nothing,
       withResource (session utf16Session) (const (pure ())) $ \s16 ->
         withResource (session utf8Session) (const (pure ())) $ \s8 ->
           testGroup
@@ -883,6 +885,7 @@ tests =
       setRenameTests,
       aliasLspTests,
       tableWatchTests,
+      sheetPdfTests,
       staleS1Tests,
       standaloneEmetTests,
       publishTests,
@@ -928,7 +931,7 @@ session spec = do
   aSource <- TE.decodeUtf8 <$> BS.readFile (root </> "a.gm")
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig (withEncodings (ssEncodings spec) LT.fullLatestClientCaps) absRoot $ do
     initResp <- LT.initializeResponse
     doc <- LT.openDoc "a.gm" "golem"

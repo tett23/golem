@@ -161,6 +161,29 @@ tableWatchTests =
             vertical <- waitDiagnostics dir "a.gm" (elem "G02047")
             pure (horizontal, vertical)
           (horizontal, vertical) @?= ([], ["G02047"]),
+      -- docs/adr/0162
+      testCase "the .emet that the project reads are watched, also those that a .emet imports, and a change of one that is not open evaluates again" $
+        withProject [("a.gm", "@import functions/mark.emet * as m\n\n@m.mark\n"), ("functions/mark.emet", importingEmet), ("functions/style.emet", unknownStyle)] $ \dir -> do
+          ws <- openWorkspace dir
+          codesOf ws "a.gm" @?= ["G02047"]
+          let emets = ["functions/mark.emet", "functions/style.emet"]
+          filter (`Set.member` tablesToWatch ws) emets @?= emets
+          (regs, cleared, broken, fixed) <- lspSession True dir $ do
+            _ <- waitDiagnostics dir "a.gm" (elem "G02047")
+            regs <- watched
+            let change file bytes = do
+                  liftIO (BS.writeFile (dir </> file) bytes)
+                  LT.sendNotification M.SMethod_WorkspaceDidChangeWatchedFiles (L.DidChangeWatchedFilesParams [L.FileEvent (L.filePathToUri (dir </> file)) L.FileChangeType_Changed])
+            change "functions/style.emet" plainStyle
+            cleared <- waitDiagnostics dir "a.gm" null
+            -- one that does not check is still watched
+            change "functions/mark.emet" "pub mark :: \n"
+            broken <- waitDiagnostics dir "functions/mark.emet" (not . null)
+            change "functions/mark.emet" importingEmet
+            fixed <- waitDiagnostics dir "functions/mark.emet" null
+            pure (regs, cleared, broken, fixed)
+          filter (`elem` regs) emets @?= emets
+          (cleared, null broken, fixed) @?= ([], False, []),
       testCase "a client without dynamic registration is not asked to watch" $ withTableProject $ \dir -> do
         regs <- lspSession False dir $ do
           _ <- waitDiagnostics dir "data/x.tsv" (not . null)
@@ -177,6 +200,26 @@ tableWatchTests =
 {- | A block command that reads the writing mode (root ADR 0614): in
 vertical writing a paragraph of a style no style.toml defines (G02047).
 -}
+
+-- | A function of a paragraph of the style that functions/style.emet names.
+importingEmet :: BS.ByteString
+importingEmet =
+  TE.encodeUtf8 $
+    T.unlines
+      [ "import golem_host",
+        "import \"./style.emet\"",
+        "@block",
+        "pub mark :: Blocks",
+        "mark = shown"
+      ]
+
+unknownStyle, plainStyle :: BS.ByteString
+unknownStyle = shownAs "block::styled :nonexistent (inline::text \"v\")"
+plainStyle = shownAs "block::paragraph (inline::text \"h\")"
+
+shownAs :: Text -> BS.ByteString
+shownAs body = TE.encodeUtf8 (T.unlines ["import golem_host", "pub shown :: Blocks", "shown = " <> body])
+
 settingEmet :: BS.ByteString
 settingEmet =
   TE.encodeUtf8 $
@@ -203,7 +246,7 @@ lspSession :: Bool -> FilePath -> LT.Session a -> IO a
 lspSession dynamic dir s = do
   (serverIn, clientOut) <- createPipe
   (clientIn, serverOut) <- createPipe
-  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) serverIn serverOut)))
+  void (forkIO (void (runGolemLspWithHandles (const (pure Nothing)) Nothing serverIn serverOut)))
   let caps = if dynamic then LT.fullLatestClientCaps else noWatching LT.fullLatestClientCaps
   r <- LT.runSessionWithHandles clientOut clientIn LT.defaultConfig {LT.ignoreRegistrationRequests = False} caps dir s
   hClose clientOut

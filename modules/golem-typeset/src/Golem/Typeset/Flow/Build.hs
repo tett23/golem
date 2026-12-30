@@ -6,12 +6,12 @@ module Golem.Typeset.Flow.Build
     Settled (..),
     settlePages,
     numberPages,
-    emptyAssumed,
     fixpointWith,
     flowEnv,
     flowUnits,
     fitCharacterWarnings,
     buildFlowCached,
+    paraStartAndKeep,
   )
 where
 
@@ -82,6 +82,7 @@ import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inli
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
 import Golem.Typeset.Pages (sourceAt)
 import Golem.Typeset.RuleShape (pdfSwatch)
+import Golem.Typeset.SheetScope (SheetScope (..))
 import Golem.Typeset.TextArt (textArtBook, textArtSource)
 import Golem.Typeset.Tikz (isTikzSource, tikzBook)
 import Golem.Typeset.Timings (StageRunner (..), TimingsPhase (..), stagesFor)
@@ -195,12 +196,14 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
                     Right _ -> if null errors then Right (built, pages) else Left (errors <> bCaptionWarnings built)
       labels = labelSpans (piBook inp)
       labelSpan l = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) l labels
-  result <- fixpointWith (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+  result <- fixpointWith (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
   pure $ case result of
     Left ds -> Left ds
     -- the ranges of the index on the settled pages stop the PDF (docs/adr/0265)
     Right (built, pages)
-      | ds@(_ : _) <- indexRangeDiagnostics (piBook inp) (`Map.lookup` markPages (bookSections inp) pages) -> Left (sortDiagnostics ds <> bCaptionWarnings built)
+      | isNothing (piScope inp),
+        ds@(_ : _) <- indexRangeDiagnostics (piBook inp) (`Map.lookup` markPages (bookSections inp) pages) ->
+          Left (sortDiagnostics ds <> bCaptionWarnings built)
     Right (built, pages) -> Right (Settled inp geom built {bFrameImages = Map.mapWithKey (\(source, _) c -> (c, naturalSize (Map.lookup source resolutions) c)) figures, bFigureDigests = digests, bTikz = tikzMap} pages)
 
 {- | The second stage of 'layoutPdf', on the settled pages: the notes
@@ -222,7 +225,11 @@ numberPagesWith printed (Settled inp geom built0 pages) =
       placed = [(poNumber p, placePageSidenotes geom (maybe False ((== AlignFree) . gridAlignment) (stPage (piStyle inp) >>= pageGrid)) metricsOf (bLines built) (bTableCaptions built) (bCodes built) p) | p <- pages]
       -- the pages of the table of contents, once, on the settled pages (golem-driver ADR 0009)
       hPages = headingPages (bHeadingSpans built) pages
-      pageLbls = pageLabels (bookSections inp) pages
+      pageLbls = Map.map (pageInBook inp pages) (pageLabels (bookSections inp) pages)
+      -- a heading of a sheet that is not laid out is on its page of the whole book (root ADR 0830)
+      headingPage hs = case Map.lookup hs hPages of
+        Just n -> Just (Map.findWithDefault (plainLabel (fromInteger n)) (fromInteger n) pageLbls)
+        Nothing -> Map.findWithDefault unknownPage hs . scHeadings <$> piScope inp
       unitsAt = Map.fromList (bUnits built)
       -- the leader and the page number are at the heading of the entry (golem-cli ADR 0008)
       atHeading hs tp = tp {tpLeader = withBoxSource (SourceGrid, hs) (tpLeader tp), tpNumber = withBoxSource (SourceGrid, hs) (tpNumber tp)}
@@ -231,8 +238,7 @@ numberPagesWith printed (Settled inp geom built0 pages) =
         [ (lid, ui, atHeading hs (tocPage (entryGeometry (pgFontSize geom) (bFlowEnv built) (piStyle inp) u) e (pageNumberLine (unitEnv (bFlowEnv built) u) l)))
         | (lid, (hs, e, ui)) <- Map.toList (bTocLines built),
           Just u <- [Map.lookup ui unitsAt],
-          Just n <- [Map.lookup hs hPages],
-          let l = Map.findWithDefault (plainLabel (fromInteger n)) (fromInteger n) pageLbls
+          Just l <- [headingPage hs]
         ]
       tocPages = Map.fromList [(lid, tp) | (lid, _, tp) <- tocEntries]
       -- the page number of each entry as set, for the text of its link (docs/adr/0267)
@@ -576,9 +582,12 @@ ruledNotices flow infos pages =
     Just info <- [Map.lookup (frId f) infos]
   ]
 
--- | No assumed page numbers: the first round of the page references, and a text without them.
-emptyAssumed :: Assumed
-emptyAssumed = Assumed Map.empty Map.empty Map.empty Map.empty
+{- | What is assumed before the first round: nothing, or for a sheet laid
+out alone (root ADR 0830) the pages that the last layout of the whole book
+gave, a page without one not known.
+-}
+assumedBefore :: PdfInput -> Assumed
+assumedBefore inp = maybe emptyAssumed (\scope -> Assumed (scLabels scope) (scMarks scope) Map.empty Map.empty unknownPage) (piScope inp)
 
 {- | S2: lays out with assumed page numbers until the pages of the labels
 and index marks settle. A round that fails stops it with its errors;
@@ -587,10 +596,12 @@ first of them (golem-driver ADR 0016): the block of a label (@labelSpan@)
 or an index mark. With the master pages of the pages laid out (root ADR
 0456): the pagination of a round places the blocks that cannot be
 shortened off the frames of wrap around of the master pages the round
-before ended with, and the rounds go on until they settle too.
+before ended with, and the rounds go on until they settle too. The labels
+and marks of @before@ that are on no page laid out keep their pages, and
+@inBook@ gives the pages laid out their places in the book (root ADR 0830).
 -}
-fixpointWith :: Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointWith sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing emptyAssumed
+fixpointWith :: Assumed -> ([PageOutAt position] -> PageLabel -> PageLabel) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
+fixpointWith before inBook sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing before
   where
     -- each round is given the value of the round just before it, and of no other (docs/adr ADR 0251)
     go i prev assumed = do
@@ -599,7 +610,8 @@ fixpointWith sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: In
         Left ds -> pure (Left ds)
         Right (built, pages) ->
           -- the labels of the pages: a first page of a section that moves moves them too (docs/adr/0260)
-          let actual = Assumed (labelPages sections pages) (markPages sections pages) (cutsOf built pages) (mastersOf built pages)
+          let actual = Assumed (settled asLabels (labelPages sections pages)) (settled asMarks (markPages sections pages)) (cutsOf built pages) (mastersOf built pages) (asUnplaced before)
+              settled field placed = Map.union (Map.map (inBook pages) placed) (field before)
            in if actual == assumed
                 then pure (Right (built, pages))
                 else
@@ -1218,10 +1230,12 @@ flowUnits fe = ([(i, (withFit (withBox (withReserve (withDrop (withListIndent u)
     geom = feGeom fe
     style = piStyle inp
     -- a mark without an assumed page yet stands at page 1 in the first round
-    markPage sp = Map.lookup sp (asMarks (feAssumed fe)) <|> (if Map.null (asMarks (feAssumed fe)) then Just (plainLabel 1) else Nothing)
+    markPage sp = Map.lookup sp (asMarks (feAssumed fe)) <|> (if Map.null (asMarks (feAssumed fe)) || isJust (piScope inp) then Just (asUnplaced (feAssumed fe)) else Nothing)
     -- the lines of the master frames, when a page of the book may have one (root ADR 0530)
     masterLines = if usesMasterFrames inp then Just (\fid selected -> masterFrameLines inp geom (bodyFrameOf inp (fid, selected))) else Nothing
-    rawUnits = unitsOf (bookLanguage inp) (piBook inp) geom (indexColumnSetAny style geom) (docStyle inp) markPage (piBibliography inp) (Map.map secStart (bookSections inp)) masterLines
+    rawUnits = unitsOf (bookLanguage inp) (piBook inp) geom (indexColumnSetAny style geom) (docStyle inp) markPage (piBibliography inp) (Map.union firstInScope (Map.map secStart (bookSections inp))) masterLines
+    -- a sheet laid out alone opens on a page of the side it has in the book, whatever its number (root ADR 0830)
+    firstInScope = Map.fromList [(i, Just (toInteger (plIndex (scFirstPage scope)))) | Just scope <- [piScope inp], Just (i, _) <- [Set.minView (scDocuments scope)]]
     widths = listWidths (unitEnv fe) (pgFontSize geom) (lsGap (stLists style)) rawUnits
     withListIndent u
       | null (uLists u) = u
@@ -1688,7 +1702,7 @@ numberOther fe cu nb (i, u)
       UCode {} -> maybe nb (\cb -> numberCode (pgLinePitch (feGeom fe)) u cb nb) (Map.lookup i (cuCodeBlocks cu))
       UBreak k -> nb {nuFlow = nuFlow nb <> [FBreak k]}
       -- Facing pages align start parity; single pages start normally (root ADR 0400).
-      USection k start -> nb {nuFlow = nuFlow nb <> [FSection (OfSection k) (if pgLayout (feGeom fe) == SinglePage then BreakPage else maybe BreakPage (\s -> if odd s then BreakRecto else BreakVerso) start)]}
+      USection k start -> nb {nuFlow = nuFlow nb <> [FSection (OfSection k) (if pgLayout (feGeom fe) == SinglePage && (piScope (feInput fe) >>= Set.lookupMin . scDocuments) /= Just k then BreakPage else maybe BreakPage (\s -> if odd s then BreakRecto else BreakVerso) start)]}
       UPageControl c ->
         let control = case c of
               NoBreak -> [FNoBreak (uSpan u)]

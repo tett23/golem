@@ -31,8 +31,7 @@ import Golem.Project.Style.Checks (parseStyle)
 import Golem.Syntax (FileId (..), mkSpan, spanStart)
 import Golem.TestSupport.Enum (Violation (..))
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaping (..), normalTexts, shapingForFonts)
-import Golem.Typeset.Flow.Build (emptyAssumed)
-import Golem.Typeset.Flow.Types (composeEnv, paraLook)
+import Golem.Typeset.Flow.Types (composeEnv, emptyAssumed, paraLook)
 import Golem.Typeset.FontProvider (golemFontProvider)
 import Test.Tasty
 import Test.Tasty.HUnit

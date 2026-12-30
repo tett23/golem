@@ -53,8 +53,10 @@ library
                     Golem.Driver.KeptPdf
                     Golem.Driver.LayoutMap
                     Golem.Driver.PageMap
+                    Golem.Driver.PageValues
                     Golem.Driver.Publication
                     Golem.Driver.RegexMatches
+                    Golem.Driver.SheetPdf
                     Golem.Driver.Svg
                     Golem.Driver.Version
                     Golem.Driver.Version.Embedded
@@ -76,6 +78,7 @@ library
     , golem-evaluate
     , golem-font
     , golem-html
+    , golem-layout
     , golem-length
     , golem-markdown
     , golem-numerals
