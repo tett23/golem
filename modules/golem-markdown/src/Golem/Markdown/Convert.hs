@@ -38,7 +38,7 @@ import Data.Functor.Identity (runIdentity)
 import Data.List (nub, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, mapMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -1108,7 +1108,8 @@ tabularColumns spec = (aligns, ["縦罫 `" <> shown <> "`" | ruled] <> ["列の�
         | c == 'c' -> column AlignCenter rest
         | c == 'r' -> column AlignRight rest
         | c == '|' -> let (as, _, ws, os) = go rest in (as, True, ws, os)
-        | c == '*', Just (n, afterN) <- group rest, Just (inner, after) <- group afterN, Just k <- count n -> go (T.replicate k inner <> after)
+        -- repetitions in one another would grow without end
+        | c == '*', Just (n, afterN) <- group rest, Just (inner, after) <- group afterN, Just k <- count n, k * T.length inner <= 1000 -> go (T.replicate k inner <> after)
         | c `elem` ("pmbXwW" :: String) ->
             let (args, after) = groups rest
                 (as, r, ws, os) = go after
