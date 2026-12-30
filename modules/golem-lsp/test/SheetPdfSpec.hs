@@ -72,15 +72,18 @@ sheetPdfTests =
           rs <- Map.fromList <$> replicateM 4 answered
           liftIO (rs @?= Map.fromList ((final, Right "b") : [(lid, Left (L.InL L.LSPErrorCodes_RequestCancelled)) | lid <- [first, second, third]]))
         snd <$> readIORef running >>= (@?= 1),
-      testCase "root ADR 0830: a client can cancel the request" $ inFixture $ \dir -> do
+      testCase "root ADR 0830: a client can cancel the request, and the job ends" $ inFixture $ \dir -> do
         started <- newEmptyMVar
         never <- newEmptyMVar
-        session dir (Just (\_ -> putMVar started () >> takeMVar never)) $ do
+        ended <- newEmptyMVar
+        session dir (Just (\_ -> (putMVar started () >> takeMVar never) `finally` putMVar ended ())) $ do
           lid <- sheet dir "b.gm"
           liftIO (takeMVar started)
           LT.sendNotification M.SMethod_CancelRequest (L.CancelParams (case lid of M.IdInt n -> L.InL n; M.IdString s -> L.InR s))
           r <- answerTo lid
-          liftIO (r @?= Left (L.InL L.LSPErrorCodes_RequestCancelled)),
+          liftIO (r @?= Left (L.InL L.LSPErrorCodes_RequestCancelled))
+          -- while the server still runs
+          liftIO (takeMVar ended),
       testCase "root ADR 0830: the changes of the editor still waiting are evaluated first and handed over" $ inFixture $ \dir -> do
         let typesetter ask = pure (Right (J.toJSON (Map.lookup "b.gm" (saTexts ask), saSheet ask, saPageValues ask, saApprovedFonts ask)))
         session dir (Just typesetter) $ do
