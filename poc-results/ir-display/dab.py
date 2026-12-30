@@ -22,4 +22,10 @@ for i in range(int(rounds)):
         pdf=glob.glob(cwd+'/build/pdf/*.pdf')[0];pb=open(pdf,'rb').read();m=open(cwd+'/build/pdf/layout-map.json','rb').read().replace(H(pb).encode(),b'PDF');pg=open(cwd+'/build/pdf/pages.json','rb').read()
         shutil.copy(pdf,D+f'out/{n}-{l}.pdf')
         row=[l,n,f"instr={g(r'(\d+)  instructions')/1e9:.1f}",f"alloc={g(r'([\d,]+) bytes allocated')/1e9:.3f}",f"copied={g(r'([\d,]+) bytes copied')/1e9:.2f}",f"mut={g(r'MUT +time +([\d.]+)s')}",f"gc={g(r'GC +time +([\d.]+)s')}",f"rss={g(r'(\d+)  maximum')/1e6:.0f}",f"load={os.getloadavg()[0]:.0f}",'pdf='+H(pb)[:10],'map='+H(m)[:10],'pages='+H(pg)[:10],f'pdfbytes={len(pb)}']
+        a={}
+        def walk(x):
+            a[x['phase']]=a.get(x['phase'],0)+x['cpuNs']/1e9
+            for c in x.get('children',[]): walk(c)
+        walk(__import__('json').load(open(tm))['root'])
+        row+=[f"{k}={a.get('pdf.'+k,0):.2f}" for k in ('layout','draw','serialize','sourceMap')]+[f"build={a['build']:.2f}"]
         open(D+'dab.tsv','a').write('\t'.join(row)+'\n');print(*row,flush=True)

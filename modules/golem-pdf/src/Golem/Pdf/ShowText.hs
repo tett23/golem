@@ -106,9 +106,9 @@ showGlyphs (Precision decimals slack) (Advances missing table) flow size codeAt 
         (along, across) = place next
         distance = along - along0
         wanted = distance * 100000000000
-        number = nearest (width - nearest1 (wanted - at) size4)
-    nearest1 a b = (2 * a + b) `div` (2 * b)
-    nearest v = step * nearest1 v step
+        -- rounded once, to the last decimal written
+        number = step * nearest (width * size4 - (wanted - at)) (size4 * step)
+    nearest a b = (2 * a + b) `div` (2 * b)
     decimal v
       | v < 0 = "-" <> decimal (negate v)
       | otherwise =

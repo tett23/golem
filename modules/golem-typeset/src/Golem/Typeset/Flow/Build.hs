@@ -51,6 +51,7 @@ import Golem.Layout.FreeGeometry (boxExtras, faceOffset, intersects, rowExtent)
 import Golem.Layout.Japanese
 import Golem.Layout.KnuthPlass hiding (Sp)
 import Golem.Layout.Look hiding (Kerning (..))
+import Debug.Trace (traceShow)
 import Golem.Layout.PageLabel
 import Golem.Layout.Paginate
 import Golem.Layout.Paginate.Cache (paginatePhysicalOptCached)
@@ -2878,12 +2879,23 @@ refers to a label that moved, and the marks that moved change no unit.
 settledUnits :: PdfInput -> PageGeometry -> LoadedFonts -> Built -> Assumed -> Assumed -> Bool
 settledUnits inp geom fonts built assumed actual =
   skipRounds
+    && traced
     && asCuts actual == asCuts assumed
     && asMasters actual == asMasters assumed
     && all (\l -> Map.lookup l (asLabels actual) == Map.lookup l (asLabels assumed)) (concatMap (unitPageRefs . snd) units)
-    && (asMarks actual == asMarks assumed || fst (flowUnits (flowEnv inp geom fonts actual)) == units)
+    && (asMarks actual == asMarks assumed || again == units)
   where
     units = bUnits built
+    again = fst (flowUnits (flowEnv inp geom fonts actual))
+    changed = [k | ((k, u), (_, u')) <- zip units again, u /= u']
+    -- GOLEM_IR_ROUNDS_TRACE: what keeps the rounds going
+    traced
+      | tracedRounds = traceShow ("round" :: String, ("cuts" :: String, asCuts actual == asCuts assumed), ("masters" :: String, asMasters actual == asMasters assumed), ("labels" :: String, [l | l <- concatMap (unitPageRefs . snd) units, Map.lookup l (asLabels actual) /= Map.lookup l (asLabels assumed)]), ("marks" :: String, length [() | (m, p) <- Map.toList (asMarks actual), Map.lookup m (asMarks assumed) /= Just p]), ("units" :: String, length units, length again, length changed, take 40 changed)) True
+      | otherwise = True
+
+tracedRounds :: Bool
+tracedRounds = unsafePerformIO (isJust <$> lookupEnv "GOLEM_IR_ROUNDS_TRACE")
+{-# NOINLINE tracedRounds #-}
 
 skipRounds :: Bool
 skipRounds = unsafePerformIO (isJust <$> lookupEnv "GOLEM_IR_ROUNDS")

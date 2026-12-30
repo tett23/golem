@@ -800,17 +800,23 @@ marksKeepingState advancesOf fontNames imageNames forms shadingNames carrier = l
 joinColours :: [Mark] -> [Mark]
 joinColours = \case
   Saved (SetColor a : xs) : Saved (SetColor b : ys) : rest
-    | a == b, not (any setsState xs) -> joinColours (Saved (SetColor a : xs <> ys) : rest)
+    | a == b, all leavesNoState xs -> joinColours (Saved (SetColor a : xs <> ys) : rest)
   m : rest -> m : joinColours rest
   [] -> []
   where
-    setsState = \case
-      SetColor _ -> True
-      SetRgbColor {} -> True
-      SetOpacity _ -> True
-      ConcealableGlyphs _ _ ms -> any setsState ms
-      ColourGlyphBox _ _ ms -> any setsState ms
-      ActualText _ ms -> any setsState ms
+    -- a stroke leaves its width, ends and dashes, so it keeps its own q and Q
+    leavesNoState = \case
+      GlyphSlice {} -> True
+      GlyphRun {} -> True
+      ScaledGlyphRun {} -> True
+      RotatedGlyphRun {} -> True
+      Rule _ -> True
+      Disc {} -> True
+      Saved _ -> True
+      Clipped _ _ -> True
+      Translated {} -> True
+      Turned {} -> True
+      ActualText _ ms -> all leavesNoState ms
       _ -> False
 
 -- | The colour that nothing after it strokes with sets the fill alone.
