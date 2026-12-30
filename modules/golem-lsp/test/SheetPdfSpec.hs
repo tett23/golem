@@ -11,7 +11,7 @@ module SheetPdfSpec (sheetPdfTests) where
 import Control.Concurrent (forkIO, threadDelay)
 import Control.Concurrent.MVar
 import Control.Exception (finally)
-import Control.Monad (void)
+import Control.Monad (replicateM, void)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson ((.=))
 import Data.Aeson qualified as J
@@ -51,8 +51,8 @@ sheetPdfTests =
           ds <- LT.waitForDiagnostics
           liftIO (assertBool "diagnostics of the edit" (not (null ds)))
           liftIO (putMVar release ())
-          r <- LT.responseForId method lid
-          liftIO (result r @?= Right "done"),
+          r <- answerTo lid
+          liftIO (r @?= Right "done"),
       testCase "root ADR 0830 I4: the sheet before is stopped and has ended when the next one starts, however many are asked for" $ inFixture $ \dir -> do
         running <- newIORef (0 :: Int, 0 :: Int)
         entered <- newEmptyMVar
@@ -68,10 +68,9 @@ sheetPdfTests =
           second <- sheet dir "a.gm"
           third <- sheet dir "a.gm"
           final <- sheet dir "b.gm"
-          rs <- mapM (LT.responseForId method) [first, second, third]
-          liftIO (map result rs @?= replicate 3 (Left (L.InL L.LSPErrorCodes_RequestCancelled)))
-          r <- LT.responseForId method final
-          liftIO (result r @?= Right "b")
+          -- the order of the answers is that of the ends of the jobs
+          rs <- Map.fromList <$> replicateM 4 answered
+          liftIO (rs @?= Map.fromList ((final, Right "b") : [(lid, Left (L.InL L.LSPErrorCodes_RequestCancelled)) | lid <- [first, second, third]]))
         snd <$> readIORef running >>= (@?= 1),
       testCase "root ADR 0830: a client can cancel the request" $ inFixture $ \dir -> do
         started <- newEmptyMVar
@@ -80,32 +79,48 @@ sheetPdfTests =
           lid <- sheet dir "b.gm"
           liftIO (takeMVar started)
           LT.sendNotification M.SMethod_CancelRequest (L.CancelParams (case lid of M.IdInt n -> L.InL n; M.IdString s -> L.InR s))
-          r <- LT.responseForId method lid
-          liftIO (result r @?= Left (L.InL L.LSPErrorCodes_RequestCancelled)),
+          r <- answerTo lid
+          liftIO (r @?= Left (L.InL L.LSPErrorCodes_RequestCancelled)),
       testCase "root ADR 0830: the changes of the editor still waiting are evaluated first and handed over" $ inFixture $ \dir -> do
         let typesetter ask = pure (Right (J.toJSON (Map.lookup "b.gm" (saTexts ask), saSheet ask, saPageValues ask, saApprovedFonts ask)))
         session dir (Just typesetter) $ do
           doc <- LT.openDoc "b.gm" "golem"
           LT.changeDoc doc [L.TextDocumentContentChangeEvent (L.InR (L.TextDocumentContentChangeWholeDocument "変えた本文\n"))]
-          r <- sheet dir "b.gm" >>= LT.responseForId method
-          liftIO (result r @?= Right (J.toJSON (Just ("変えた本文\n" :: Text), "b.gm" :: Text, Nothing :: Maybe Text, [("00" :: Text, 0 :: Int)]))),
+          r <- sheet dir "b.gm" >>= answerTo
+          liftIO (r @?= Right (J.toJSON (Just ("変えた本文\n" :: Text), "b.gm" :: Text, Nothing :: Maybe Text, [("00" :: Text, 0 :: Int)]))),
       testCase "root ADR 0830: a server without the function, and a folder that is not absolute, are refused" $ inFixture $ \dir -> do
         session dir Nothing $ do
-          r <- sheet dir "b.gm" >>= LT.responseForId method
-          liftIO (result r @?= Left (L.InR L.ErrorCodes_MethodNotFound))
+          r <- sheet dir "b.gm" >>= answerTo
+          liftIO (r @?= Left (L.InR L.ErrorCodes_MethodNotFound))
         session dir (Just (\_ -> pure (Right "done"))) $ do
-          r <- LT.request method (J.object ["textDocument" .= J.object ["uri" .= L.filePathToUri (dir </> "b.gm")], "outputDir" .= ("out" :: Text), "approvedFonts" .= ([] :: [J.Value])])
-          liftIO (result r @?= Left (L.InR L.ErrorCodes_InvalidParams))
+          lid <- LT.sendRequest method (J.object ["textDocument" .= J.object ["uri" .= L.filePathToUri (dir </> "b.gm")], "outputDir" .= ("out" :: Text), "approvedFonts" .= ([] :: [J.Value])])
+          r <- answerTo lid
+          liftIO (r @?= Left (L.InR L.ErrorCodes_InvalidParams))
     ]
+
+type Answer = Either (L.LSPErrorCodes L.|? L.ErrorCodes) J.Value
+
+type SheetId = M.LspId (M.Method_CustomMethod "golem/sheetPdf" :: M.Method M.ClientToServer M.Request)
+
+-- | The next answer to a request for a sheet, past whatever else the server sends.
+answered :: LT.Session (SheetId, Answer)
+answered = LT.satisfyMaybe (Just . answer) >>= maybe answered pure
   where
-    result (M.TResponseMessage _ _ r) = case r of
-      Right v -> Right v
-      Left (M.TResponseError code _ _) -> Left code
+    answer :: M.FromServerMessage -> Maybe (SheetId, Answer)
+    answer = \case
+      M.FromServerRsp (M.SMethod_CustomMethod _) (M.TResponseMessage _ (Just (M.IdInt n)) r) -> Just (M.IdInt n, codeOf r)
+      M.FromServerRsp (M.SMethod_CustomMethod _) (M.TResponseMessage _ (Just (M.IdString n)) r) -> Just (M.IdString n, codeOf r)
+      _ -> Nothing
+    codeOf :: Either (M.TResponseError m) J.Value -> Answer
+    codeOf = either (\(M.TResponseError code _ _) -> Left code) Right
+
+answerTo :: SheetId -> LT.Session Answer
+answerTo lid = answered >>= \(other, r) -> if other == lid then pure r else answerTo lid
 
 method :: M.SMethod (M.Method_CustomMethod "golem/sheetPdf" :: M.Method M.ClientToServer M.Request)
 method = M.SMethod_CustomMethod (Proxy @"golem/sheetPdf")
 
-sheet :: FilePath -> FilePath -> LT.Session (M.LspId (M.Method_CustomMethod "golem/sheetPdf" :: M.Method M.ClientToServer M.Request))
+sheet :: FilePath -> FilePath -> LT.Session SheetId
 sheet dir path =
   LT.sendRequest method $
     J.object

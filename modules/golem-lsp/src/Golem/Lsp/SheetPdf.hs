@@ -16,7 +16,7 @@ where
 
 import Control.Concurrent (ThreadId, forkIOWithUnmask, killThread)
 import Control.Concurrent.MVar
-import Control.Exception (SomeException, finally, try, uninterruptibleMask_)
+import Control.Exception (SomeException, finally, mask_, try, uninterruptibleMask_)
 import Control.Monad (forM_, void, when)
 import Data.Aeson ((.:), (.:?))
 import Data.Aeson qualified as J
@@ -77,8 +77,9 @@ stopped and has ended, so that two never run at once. The second function is
 given how the job ended, also when it was stopped.
 -}
 replaceJob :: Jobs k -> k -> IO a -> (Either SomeException a -> IO ()) -> IO ()
-replaceJob (Jobs current) key job ended = modifyMVar_ current $ \previous -> do
+replaceJob (Jobs current) key job ended = modifyMVar_ current $ \previous -> mask_ $ do
   done <- newEmptyMVar
+  -- masked from its start: one stopped before its job began is answered too
   thread <- forkIOWithUnmask $ \unmask ->
     ( do
         -- not to be interrupted, or a job stopped here would let the next one start before this one's predecessor has ended
