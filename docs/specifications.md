@@ -3470,7 +3470,15 @@ HTML、EPUB、プレーンテキストは段組みを出力せず、`@columns` �
 明示したトラッキングとアキ、注の呼出印を前の字に付ける規則は保つ。
 HTML と EPUB は中身を根拠に空白や余白を加えず、既存の `letter-spacing` を保つ。
 
-横組みの PDF では、文字列の `TcyLiteral` は既存の一字分の箱、`TcyNumber` は通常の数値の文字列として出す。
+横組みの行では、縦中横の箱を作らない。
+`TcyLiteral` の文字列は、コマンドの無い同じ文字列として本文に組む（[root ADR 0859](adr/0859-set-tcy-as-plain-text-in-horizontal-writing.md)）。
+前後の文字列と見た目が同じなら、境をまたいで一続きの文字列としてシェイピングし、行分割、空き、禁則、欧文の分綴も続いた文字列で決める。
+`1[tcy: 2]月` は `12月` と同じに組む。
+`TcyNumber` は、通常の数値の文字列として組む。
+組み方向は行ごとに決まり、縦組みの本の中の横組みのフレームでは普通の本文に、横組みの本の中の縦組みのフレームでは一字分の箱に組む。
+正規表現スタイルの照合、`initial-style` の一字の数え方、ドロップキャップの可否では、横組みでも `[tcy: ...]` を一字の要素として扱う。
+横組みの本の HTML と EPUB は、縦中横に `tcy` クラスの `span` を書かず、中の文字列を前後の本文に続けて書く。
+
 テキストは文字列の原綴りと、数値に対する既存の整数の漢数字の規則を保つ。
 
 `number-text` は自然数、整数、有理数を受け付け、縦中横を明示しない `Number` は正確な有理数と任意の表記を持つ（[root ADR 0478](adr/0478-accept-rational-values-in-number-text.md)）。
@@ -4271,7 +4279,7 @@ PDF では、四つのキーを次のように扱う。
 - 和文のペアカーニングは、同じ見た目の和文の一字どうしで、どちらも約物（始め括弧類、終わり括弧類、句点類、読点類、中点類）でも分離禁止文字（`—`、`―`、`…`、`‥`、`〳`、`〴`、`〵`）でもない組にかける（[golem-driver ADR 0020](golem-driver/adr/0020-glyph-positioning-and-dash-kerning.md)、`―` は [golem-layout ADR 0016](golem-layout/adr/0016-ellipsis-before-full-stop.md)）。約物と分離禁止文字の前後の空きは JLReq の規則で決めるためである。二倍ダッシュ（`——`）や三点リーダーの並びの間も詰めない。欧文の語の中の `—` は語の全体でシェイピングするので、この規則の外にある。行末に来た字では、次の字とのカーニングを数えない。
 - ペアの一方が別の見た目（別の文字スタイルなど）のときは、カーニングしない。
 - 縦組みの段落の和文は、縦書きの方向でシェイピングして送りを測るので、`vpal` と `vkrn` が送りに入る。縦組みの中で回転して組む欧文は、横書きの方向で測る。
-- トラッキングは、和文の一字、欧文の語の各文字（Unicode のスカラー値の数）、語間の空白に足す。二倍ダッシュの箱には、箱の後ろに一度だけ足す（[docs/adr/0172](adr/0172-continuous-double-dashes.md)）。ルビと縦中横は、それぞれを外から見て一つの箱として、箱の後ろに一度だけ足す（[ADR 0370](adr/0370-tracking-inline-boxes.md)）。ふつうの字も一つの箱として数えるので、ルビや縦中横の箱とその前後のふつうの字のあいだにも、一度だけ足す（[ADR 0414](adr/0414-record-what-the-implementations-of-adr-0370-and-0395-decided.md)）。トラッキングをかけた行の中で、ルビや縦中横の前後だけ字間が詰まらないようにするためである。トラッキングの値が異なるルビと縦中横の箱が隣り合うときは、先の箱の値を足す。外側のトラッキングは、親文字の間、読みの間、縦中横の中の字の間には足さない。箱の中の字の間には、外側のトラッキングとは別の値を足す（[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。親文字の間には `[composition.ruby]` の `base-tracking` を、読みの間には `reading-style` の文字スタイルの `tracking`（書かなければ 0）を、縦中横の中の字の間には `[composition.tate-chu-yoko]` の `tracking` を足す。どれも隣り合う二字のあいだに足し、箱の中の最後の字の後ろには足さない。行末に来た箱の後ろにも足さない。注の印には、印の文字スタイルのトラッキングを、印の最後の字の後を除いて足す（[ADR 0177](adr/0177-note-mark-style-and-numerals.md)）。行の最後の文字の後ろの空きは、行分割の幅にも描画にも入れない。版面の端をそろえることを優先するためである。
+- トラッキングは、和文の一字、欧文の語の各文字（Unicode のスカラー値の数）、語間の空白に足す。二倍ダッシュの箱には、箱の後ろに一度だけ足す（[docs/adr/0172](adr/0172-continuous-double-dashes.md)）。ルビと縦中横は、それぞれを外から見て一つの箱として、箱の後ろに一度だけ足す（[ADR 0370](adr/0370-tracking-inline-boxes.md)）。ふつうの字も一つの箱として数えるので、ルビや縦中横の箱とその前後のふつうの字のあいだにも、一度だけ足す（[ADR 0414](adr/0414-record-what-the-implementations-of-adr-0370-and-0395-decided.md)）。トラッキングをかけた行の中で、ルビや縦中横の前後だけ字間が詰まらないようにするためである。トラッキングの値が異なるルビと縦中横の箱が隣り合うときは、先の箱の値を足す。外側のトラッキングは、親文字の間、読みの間、縦中横の中の字の間には足さない。箱の中の字の間には、外側のトラッキングとは別の値を足す（[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。親文字の間には `[composition.ruby]` の `base-tracking` を、読みの間には `reading-style` の文字スタイルの `tracking`（書かなければ 0）を、縦中横の中の字の間には `[composition.tate-chu-yoko]` の `tracking` を足す。どれも隣り合う二字のあいだに足し、箱の中の最後の字の後ろには足さない。行末に来た箱の後ろにも足さない。横組みの行の `[tcy]` は箱ではなく普通の本文なので、外側のトラッキングを本文の字と同じく一字ごとに足し、`[composition.tate-chu-yoko]` の `tracking` は足さない（[root ADR 0859](adr/0859-set-tcy-as-plain-text-in-horizontal-writing.md)）。注の印には、印の文字スタイルのトラッキングを、印の最後の字の後を除いて足す（[ADR 0177](adr/0177-note-mark-style-and-numerals.md)）。行の最後の文字の後ろの空きは、行分割の幅にも描画にも入れない。版面の端をそろえることを優先するためである。
 - 既定では、プロポーショナルメトリクスを JLReq の規則で前後の空きを決める約物（始め括弧類、終わり括弧類、句点類、読点類、中点類）には適用しない（[docs/adr/0053](adr/0053-no-palt-on-jlreq-punctuation.md)）。これらの約物の幅は全角を前提に空きを決めるためである。中点類には `・` のほかに `：` と `；` が入る。区切り約物（`？`、`！`）、ハイフン類、分離禁止文字、長音記号は除かない。フォントの役割の `punctuation-proportional` で、約物への適用を許せる（「フォント」の節の「役割と OpenType の機能」）。
 - ベースラインシフトは、行分割にも行送りにも影響しない。縦組みで回転して組む欧文も、行の方向に直交する向き（右）にずらす。ルビと圏点は、親文字と同じ量だけずらす。
 - 描画では、sofel が返す配置のずらし（GPOS の `XPlacement` と `YPlacement`）だけグリフを動かす（[golem-driver ADR 0020](golem-driver/adr/0020-glyph-positioning-and-dash-kerning.md)）。`palt` と `vpal` で縮めた箱の中で、字は正しい側に寄る。縦書きの方向のシェイピングでは、シェイピングでずらしから引く縦組みの原点を足し戻す。伸縮した行の欧文では、x のずらしにも水平比率をかける。ずらしは送りを変えないので、行分割と改ページは変わらない。
@@ -4293,7 +4301,7 @@ HTML と EPUB の組み方は、CSS で書けないところで PDF と違う。
 - CSS の `font-feature-settings` は字の種類で当て分けられないので、HTML と EPUB では `palt` と `vpal` が約物にも当たる（[docs/adr/0053](adr/0053-no-palt-on-jlreq-punctuation.md)）。
 - CSS では、和文と欧文で別のカーニングを指定できない。`japanese-equal-width` は、欧文のカーニングを保つことを優先して `font-kerning: normal` とし、和文のカーニングは閲覧環境の既定に任せる。
 - `letter-spacing` は行の最後の文字の後ろにも空きを足すが、PDF との差として受け入れる。
-- ルビの読みと縦中横は、外側の `letter-spacing` を受け継がない（[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。本のどこかのスタイルが 0 でない `tracking` を書くとき、`rt` に `letter-spacing: 0` を書く。`span.tcy` には、`[composition.tate-chu-yoko]` の `tracking` が 0 でないとき、または本のどこかのスタイルが 0 でない `tracking` を書くときに、その値を `letter-spacing` に書く。読みの字間は、`reading-style` の文字スタイルの `tracking` を `ruby > rt` の規則に書いて決める。`base-tracking` が 0 でないときは、セグメントごとの親文字を `span.ruby-base` に包み、その `letter-spacing` に書く。
+- ルビの読みと縦中横は、外側の `letter-spacing` を受け継がない（[root ADR 0507](adr/0507-tracking-inside-tate-chu-yoko-and-ruby.md)）。本のどこかのスタイルが 0 でない `tracking` を書くとき、`rt` に `letter-spacing: 0` を書く。`span.tcy` には、`[composition.tate-chu-yoko]` の `tracking` が 0 でないとき、または本のどこかのスタイルが 0 でない `tracking` を書くときに、その値を `letter-spacing` に書く。横組みの本は `span.tcy` を書かないので、`[tcy]` の文字列には本文の `letter-spacing` が当たる（[root ADR 0859](adr/0859-set-tcy-as-plain-text-in-horizontal-writing.md)）。読みの字間は、`reading-style` の文字スタイルの `tracking` を `ruby > rt` の規則に書いて決める。`base-tracking` が 0 でないときは、セグメントごとの親文字を `span.ruby-base` に包み、その `letter-spacing` に書く。
 - モノルビの `ruby` の要素はセグメントごとに分かれるので、セグメントをまたぐ親文字の字間は CSS で作れない。この差は PDF との差として受け入れる。
 - `base-tracking` が 0 のときは親文字を `span` に包まないので、親文字の字の間には外側の `letter-spacing` が入る。この差も PDF との差として受け入れる。
 
@@ -6784,7 +6792,8 @@ PDF の縦中横は、箱の文字列を横組みでシェイピングし、横�
 空きは、隣り合う二つの書記素のまとまりのあいだに足し、最後のまとまりの後ろには足さない。
 `[tcy]` で書いた縦中横、数の縦中横、注の印の縦中横のすべてに当て、`[upright]` には当てない。
 空きを足した送りの和を `W` として上の縮めの規則に当てるので、箱の幅は一字のまま変わらない。
-HTML と EPUB の縦中横は、CSS の `text-orientation` の既定の `mixed` に任せる。
+横組みの行では箱を作らず、`[tcy]` の文字列を、縮めずに普通の本文として組む（[root ADR 0859](adr/0859-set-tcy-as-plain-text-in-horizontal-writing.md)）。
+縦組みの本の HTML と EPUB の縦中横は、CSS の `text-orientation` の既定の `mixed` に任せる。
 
 `[upright: ABC]` は、縦組みの欧文を一つの書記素ごとに独立した文字枠へ入れ、回転せずに置く（[root ADR 0380](adr/0380-extended-japanese-composition.md)）。
 字形を縮めずに枠の中央に置き、横組みでは普通の本文として組む。
@@ -15142,7 +15151,7 @@ HTML、EPUB、プレーンテキストのみを出力する場合はこれらの
 ディスプレイ数式の行は、`MathInline` の原文の欄にスロット番号（`"\0m\0"` と 10 進の番号）だけを置き、その `MathBox` を行のユニットの `uMathBoxes` に持つ。
 行の中の TikZ の図も一つの `MathBox`（`MathBoxPicture`）であり、図のキー、幅、高さ、深さを持つ（[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)）。
 図のキーは中身と引数の文字列から作り、原稿での順番を使わない。
-行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V5` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)、[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)、[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)）。
+行分割のキャッシュは、形式の名前を `GOLEM_GALLEY_FLOW_V7` とし、キーに `uMathBoxes` を含める（[root ADR 0761](adr/0761-eliminate-mathexpr-read-show-roundtrip.md)、[root ADR 0786](adr/0786-place-tikz-pictures-in-lines.md)、[root ADR 0810](adr/0810-tell-nodes-at-the-same-place-apart.md)、[root ADR 0859](adr/0859-set-tcy-as-plain-text-in-horizontal-writing.md)）。
 
 各出力での数式の書き方は次のとおりである（[root ADR 0643](adr/0643-math-in-pdf-html-epub-and-text-outputs.md)）。
 PDF と pdf-screen では、インライン数式とディスプレイ数式の行ごとに構造要素 `Formula` を置き、構造要素と字形の `ActualText` に `golem-math` の `mathExprToTex` が作る展開後の TeX 文字列を入れ、数式番号は `Formula` の外の文字として書き、しおりには `$` を除いた書き手の原文を入れる。

@@ -1804,6 +1804,12 @@ PDF のトラッキングは箱の外側に一度だけ適用し、HTML と EPUB
 数を縦中横にする場合は、`[number-text ...]` の `style=tcy` を使う。
 本の既定（`style.toml` の `[numbers]` の `vertical`）が `tcy` か `auto` なら、`style` を省いた `[number-text 10]` も縦中横になる。
 
+横書きの行では、`[tcy: ...]` の文字列を、コマンドの無い同じ文字列と同じに組む（[root ADR 0859](adr/0859-set-tcy-as-plain-text-in-horizontal-writing.md)）。
+一字分に縮めず、`1[tcy: 2]月` は `12月` と同じに組む。
+横書きの本の HTML と EPUB も、中の文字列を本文としてそのまま書く。
+組み方向は行ごとに決まり、縦書きの本の中の横組みのフレームでは普通の本文に、横書きの本の中の縦組みのフレームでは縦中横に組む。
+正規表現スタイルの照合、`initial-style`、ドロップキャップでは、横書きでも一字の要素として扱う。
+
 ### 割注と正立欧文
 
 `[warichu: 注記]` は、小さい字の 2 行に分ける割注である（[root ADR 0380](adr/0380-extended-japanese-composition.md)）。

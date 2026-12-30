@@ -124,7 +124,7 @@ ABI のバージョンは、リリース済みかどうかを調べて root ADR 
 本の設定から縦中横に決まる数も、同じ箱へ解決する。
 CBOR のインラインのタグ 8 は、中身を文字列なら [code: \[0, tstr\]]、数値なら [code: \[1, rational\]] にする。
 旧文字列ペイロードと、タグ 9 の表記 2 は拒否する。
-横組みでは文字列の既存の箱と数値の通常の表示を保つため、数値を意味論 IR の段階で文字列へ潰さない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0479-treat-tate-chu-yoko-as-a-japanese-character.md]（root ADR 0479「縦中横の外側を和文一字として扱い、縦中横の IR を共通にする」）]
+横組みでは文字列も数値も通常の本文に組むが、数値を意味論 IR の段階で文字列へ潰さない。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0479-treat-tate-chu-yoko-as-a-japanese-character.md]（root ADR 0479「縦中横の外側を和文一字として扱い、縦中横の IR を共通にする」）]
 
 数式と定理の段落は、プラグイン ABI に型付きの節点として載る。
 インライン数式は [code: inline-no-ruby] のタグ 37（[code: MathInline]）、ディスプレイ数式は [code: block-body] のタグ 37（[code: MathBlock]）、定理の段落は [code: block-body] のタグ 38（[code: TheoremBlock]）で表す。
