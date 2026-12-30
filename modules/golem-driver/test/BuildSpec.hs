@@ -12,7 +12,7 @@ import Data.IORef (newIORef, readIORef)
 import Data.List (isPrefixOf, isSuffixOf, sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust, listToMaybe)
+import Data.Maybe (isJust, isNothing, listToMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
@@ -453,6 +453,24 @@ styleFileTests =
       withStyleProject pinStyle [("fonts/pin.otf", "abc"), ("fonts/LICENSE", "license")] $ \tmp -> do
         r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
         filter (\d -> isError d && diagCode d /= DiagnosticCode "G08003") (brDiagnostics r) @?= [],
+    testCase "root_adr0718_i3_pdf: a pinned font of other bytes stops the PDF with one G08021, and the pinned bytes do not" $ do
+      font <- BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
+      let pinned digest = horizontalStyle <> "\n[fonts.body]\nja = \"fonts/pin.otf\"\nja-sha256 = \"" <> digest <> "\"\n"
+          right = pinned "cd978d919f1c6015f2b61530ece710215762bc39ba54e0b977005582c9b86a1d"
+          wrong = pinned (BS.replicate 64 48)
+          files = [("fonts/pin.otf", font)]
+      (errs, pdf) <- buildMini fakeProvider False right "text\n" files
+      errs @?= []
+      assertBool "the PDF of the pinned bytes" (isJust pdf)
+      (wrongErrs, wrongPdf) <- buildMini fakeProvider False wrong "text\n" files
+      wrongErrs @?= [DiagnosticCode "G08021"]
+      assertBool "no PDF of other bytes" (isNothing wrongPdf)
+      -- the PDF for the screen and the check report it too, once
+      forM_ [(Just [TargetPdfScreen], False), (Just [TargetPdf, TargetPdfScreen], False), (Just [TargetPdf], True)] $ \(targets, checkOnly) ->
+        withStyleProject wrong files $ \tmp -> do
+          r <- build (defaultOptions tmp) {optTargets = targets, optCheckOnly = checkOnly, optFonts = fakeProvider}
+          assertEqual (show targets) 1 (length [d | d <- brDiagnostics r, isError d, diagCode d == DiagnosticCode "G08021"])
+          assertEqual (show targets) [] (filter (".pdf" `isSuffixOf`) (brWritten r)),
     testCase "root_adr0718_i4_strings: every fact on G03010 and G08002 is a string" $ do
       let style =
             horizontalStyle

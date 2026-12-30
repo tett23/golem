@@ -1084,7 +1084,7 @@ buildCoreIn approval inMemory opts0 = do
                 book <- maybe [] pure (evBook e),
                 (sp, _) <- pageHides book
               ]
-            ds = files <> [d | isPdfTarget t, d <- fontDiags] <> hideErrors
+            ds = files <> [d | isPdfTarget t, d <- fontDiags <> hashDiags] <> hideErrors
         pure (t, map (adjustForProfile (optProfile opts)) ds)
       let fileDiags = nub (forcedUnchecked <> outputFailures <> map snd versionConflicts <> concatMap snd perTarget)
           checkHide = optCheckOnly opts && pdfAny && maybe False (not . null . pageHides) (evBook e)
