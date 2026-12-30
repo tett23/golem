@@ -90,6 +90,8 @@ module Golem.Doc.IR
     defaultRubyOptions,
     NumberStyle (..),
     TcyContent (..),
+    TcyPart (..),
+    plainTcy,
     VerticalNumbers (..),
     verticalStyleOf,
     verticalNumbersNamed,
@@ -951,6 +953,52 @@ rubyRuns adjacent inlineOf = go
         && unmarked (raOptions a) == unmarked (raOptions b)
         && isJust (raOtherReading a) == isJust (raOtherReading b)
     unmarked o = o {roReadingKenten = [], roOtherKenten = []}
+
+{- | Inlines with each literal tate-chu-yoko as a text, as horizontal text
+sets it (root ADR 0859): it is one text with the literal tate-chu-yoko and
+the texts right next to it, so that its boundaries do not show. With each
+inline, the texts and tate-chu-yoko it is made of, none for an inline that
+is as it was. Nothing without a literal tate-chu-yoko.
+-}
+plainTcy :: [InlineF r] -> Maybe [(InlineF r, [TcyPart])]
+plainTcy xs
+  | any literal xs = Just (go xs)
+  | otherwise = Nothing
+  where
+    literal = \case
+      Tcy _ (TcyLiteral _) -> True
+      _ -> False
+    go = \case
+      Text sp t : rest@(y : _) | literal y -> joined (TcyPart False sp t) rest
+      Tcy sp (TcyLiteral t) : rest -> joined (TcyPart True sp t) rest
+      x : rest -> (x, []) : go rest
+      [] -> []
+    joined part rest =
+      let (more, after) = extend part rest
+       in (textOf part more, part : more) : go after
+    -- a text goes on with a tate-chu-yoko only
+    extend part = \case
+      Tcy sp (TcyLiteral t) : rest -> next (TcyPart True sp t) rest
+      Text sp t : rest | tpTcy part -> next (TcyPart False sp t) rest
+      rest -> ([], rest)
+    next part rest = let (more, after) = extend part rest in (part : more, after)
+    textOf part more =
+      let parts = part : more
+          sp = foldl' around (tpSpan part) (map tpSpan more)
+       in Text (joinOrigins [(tpSpan p, tpText p) | p <- parts] sp) (T.concat (map tpText parts))
+    -- the range of two spans; the first when they are of two files
+    around a b
+      | spanFile a == spanFile b = mkSpan (spanFile a) (min (spanStart a) (spanStart b)) (max (spanEnd a) (spanEnd b))
+      | otherwise = a
+
+-- | A part of a text of 'plainTcy': a text, or a literal tate-chu-yoko.
+data TcyPart = TcyPart
+  { -- | whether it is a tate-chu-yoko
+    tpTcy :: !Bool,
+    tpSpan :: !SrcSpan,
+    tpText :: !Text
+  }
+  deriving stock (Eq, Show)
 
 -- | The shared tate-chu-yoko payload, retaining literal spelling or an exact value.
 data TcyContent = TcyLiteral !Text | TcyNumber !Rational

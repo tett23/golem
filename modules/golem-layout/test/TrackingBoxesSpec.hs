@@ -72,7 +72,8 @@ tests =
     tcy = Tcy sp (TcyLiteral "12")
     ruby = Ruby sp () (RubyAnnotation [Text sp "漢"] "かん" Nothing defaultRubyOptions)
     groupRuby = Ruby sp () (RubyAnnotation [Text sp "漢字"] "かんじ" Nothing defaultRubyOptions)
-    env t = (defaultComposeEnv 1000) {ceLook = (plainLook "body" 1000) {lkTracking = t}}
+    -- vertical: in horizontal text a literal tate-chu-yoko is no box (root ADR 0859)
+    env t = (defaultComposeEnv 1000) {ceVertical = True, ceLook = (plainLook "body" 1000) {lkTracking = t}}
     items t xs = fst (composeInlines (env t) xs)
     width es =
       sum [w | Box w _ <- es] + case reverse [c | Box _ c <- es] of

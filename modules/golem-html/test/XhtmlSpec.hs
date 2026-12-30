@@ -164,6 +164,40 @@ bodyOf page =
 bodyA :: HtmlConfig -> Book -> Text
 bodyA cfg book = maybe "" bodyOf (lookup "a.xhtml" (sitePages (renderXhtml cfg ft book)))
 
+-- | The body of a horizontal book with a literal tate-chu-yoko is that of the text without the command (root ADR 0859).
+plainTcyTests :: [TestTree]
+plainTcyTests =
+  [ testCase "root ADR 0859 I4: the rows of the table: 1, 12 with 月, !?, ABCDEFGH and an empty text" $
+      forM_ [("あ", "1", "い"), ("1", "2", "月"), ("か", "!?", "と"), ("あ", "ABCDEFGH", "い"), ("あ", "", "い")] $ \(before, t, next) -> do
+        let body = "<p>" <> before <> t <> next <> "</p>\n"
+        bodyA cfg0 (bookOf [para 0 [txt before, tcy t, txt next]]) @?= body
+        bodyA cfg0 (bookOf [para 0 [txt (before <> t <> next)]]) @?= body,
+    testCase "root ADR 0859 I4: the same where the text is cut into spans, inside every inline around it" $
+      forM_ [cfg0, cfg0 {hcCharacterAdvance = Just "75%"}] $ \cfg ->
+        forM_ arounds $ \around ->
+          forM_ ["", "2", "漢", "\x3099", "ab"] $ \t ->
+            bodyA cfg (bookOf [para 0 (around [txt "1か", tcy t, txt "月x"])]) @?= bodyA cfg (bookOf [para 0 (around [txt ("1か" <> t <> "月x")])]),
+    testCase "root ADR 0859 I4: neighbouring tate-chu-yoko are one text" $
+      bodyA cfg0 {hcCharacterAdvance = Just "75%"} (bookOf [para 0 [tcy "1", tcy "2", txt "月"]]) @?= bodyA cfg0 {hcCharacterAdvance = Just "75%"} (bookOf [para 0 [txt "12月"]]),
+    testCase "root ADR 0859 I4: a page break in the texts and at the tate-chu-yoko stays at its place" $ do
+      let page n = "<span epub:type=\"pagebreak\" role=\"doc-pagebreak\" id=\"p" <> n <> "\" aria-label=\"" <> n <> "\"></span>"
+          breaks = Map.fromList [(at 1, [(1, "p1", "1")]), (at 2, [(0, "p2", "2")]), (at 3, [(1, "p3", "3")])]
+          site = renderXhtmlWithPageBreaks cfg0 ft (bookOf [para 0 [Text (at 1) "あい", Tcy (at 2) (TcyLiteral "12"), Text (at 3) "月日"]]) breaks
+      fmap bodyOf (lookup "a.xhtml" (sitePages site)) @?= Just ("<p>あ" <> page "1" <> "い" <> page "2" <> "12月" <> page "3" <> "日</p>\n"),
+    testCase "root ADR 0859 I3: a vertical book keeps the span" $
+      bodyA cfg0 {hcVertical = True} (bookOf [para 0 [txt "1", tcy "2", txt "月"]]) @?= "<p>1<span class=\"tcy\">2</span>月</p>\n"
+  ]
+  where
+    tcy = Tcy (at 0) . TcyLiteral
+    arounds =
+      [ id,
+        \xs -> [Kenten (at 1) Nothing xs],
+        \xs -> [CharStyle (at 1) "strong" xs],
+        \xs -> [Link (at 1) "https://example.com/" xs],
+        -- kenten over a ruby is written for each inline
+        \xs -> [Kenten (at 1) Nothing (xs <> [ruby 1 "漢" "かん"])]
+      ]
+
 -- | The lines of the style sheet that start with a prefix.
 cssLines :: Text -> HtmlConfig -> [Text]
 cssLines prefix cfg = filter (T.isPrefixOf prefix) (T.lines (siteCss (renderXhtml cfg ft (bookOf []))))
@@ -970,8 +1004,9 @@ tests =
       ],
     testCase "kenten is a span with the class of its shape" $
       bodyA cfg0 (bookOf [para 0 [Kenten (at 1) (Just "dot") [txt "傍点"]]]) @?= "<p><span class=\"kenten kenten-dot\">傍点</span></p>\n",
-    testCase "tate-chu-yoko is a span of class tcy" $
-      bodyA cfg0 (bookOf [para 0 [Tcy (at 1) (TcyLiteral "12")]]) @?= "<p><span class=\"tcy\">12</span></p>\n",
+    testGroup "root ADR 0859: a literal tate-chu-yoko of a horizontal book is its text" plainTcyTests,
+    testCase "tate-chu-yoko is a span of class tcy in a vertical book" $
+      bodyA cfg0 {hcVertical = True} (bookOf [para 0 [Tcy (at 1) (TcyLiteral "12")]]) @?= "<p><span class=\"tcy\">12</span></p>\n",
     testCase "a number is kanji in a vertical book" $
       bodyA cfg0 {hcVertical = True} (bookOf [para 0 [Number (at 1) 12 Nothing]]) @?= "<p>十二</p>\n",
     testCase "a number is arabic in a horizontal book" $

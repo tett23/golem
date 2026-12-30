@@ -491,6 +491,23 @@ citationEnvironments env xs = case ceCitePiecesAt env of
   Nothing -> map (env,) xs
   Just _ -> [(env {ceCiteOrdinal = ceCiteOrdinal env + offset}, value) | (offset, value) <- citationOffsets xs]
 
+{- | Siblings as they are set, and each with its environment: in horizontal
+text a literal tate-chu-yoko is one text with what is next to it (root ADR
+0859), each character of it where its own inline is in the source.
+-}
+setSiblings :: ComposeEnv -> [Inline] -> ([(ComposeEnv, Inline)], [Inline])
+setSiblings env xs = case if ceVertical env then Nothing else plainTcy xs of
+  Nothing -> (citationEnvironments env xs, xs)
+  Just plain ->
+    let ys = map fst plain
+     in ([(if null parts then here else here {ceSourceAt = \_ _ -> sourceIn parts}, y) | ((here, y), (_, parts)) <- zip (citationEnvironments env ys) plain], ys)
+  where
+    -- the place of a character by the part it is in; that of a tate-chu-yoko is its start
+    sourceIn parts =
+      let starts = scanl (+) 0 (map (T.length . tpText) parts)
+          places = IntMap.fromList [(start, if tpTcy p then const (spanStart (tpSpan p)) else ceSourceAt env (tpSpan p) (tpText p)) | (start, p) <- zip starts parts]
+       in \i -> maybe (-1) (\(start, at') -> at' (i - start)) (IntMap.lookupLE i places)
+
 citationLookup :: ComposeEnv -> SrcSpan -> [CiteItem ()] -> Maybe [CitePiece]
 citationLookup env sp items =
   (ceCitePiecesAt env >>= (\lookupAt -> lookupAt (ceCiteOrdinal env) sp items)) <|> ceCitePieces env sp items
@@ -510,7 +527,7 @@ citePieceEnvs :: ComposeEnv -> SrcSpan -> [CitePiece] -> [(ComposeEnv, CitePiece
 citePieceEnvs env sp pieces = [(env {ceTextEdges = e}, piece) | (e, piece) <- zip (textEdges env [Text sp (citationText [piece]) | piece <- pieces]) pieces]
 
 piecesAll :: ComposeEnv -> [Inline] -> [(Sourced, Piece)]
-piecesAll env xs = concatMap one (rubyRuns (ceRubyAdjacent env) snd (citationEnvironments env xs))
+piecesAll env xs = concatMap one (rubyRuns (ceRubyAdjacent env) snd (fst (setSiblings env xs)))
   where
     one = \case
       Left (here, inl) -> piecesOf here inl
@@ -889,8 +906,9 @@ structured env inls =
            in (NodeElem RoleLabel (maybe inner (\t -> [NodeLink t labelled inner]) link) : after : ns2, joinShys (joinOutlineWords (ps1 <> ps2)))
 
 walkAll :: ComposeEnv -> LeafState -> [Inline] -> (LeafState, [InlineNode], [(Int, Sourced, Piece)])
-walkAll env st0 xs = foldl' step (st0, [], []) (rubyRuns (ceRubyAdjacent env) (snd . fst) (zip (citationEnvironments env xs) (textEdges env xs)))
+walkAll env st0 written = foldl' step (st0, [], []) (rubyRuns (ceRubyAdjacent env) (snd . fst) (zip siblings (textEdges env xs)))
   where
+    (siblings, xs) = setSiblings env written
     step (st, ns, ps) item =
       let (st', ns', ps') = case item of
             Left ((here, inl), e) -> walk here {ceTextEdges = e} st [] inl
@@ -973,9 +991,11 @@ edgeOf fromEnd env inl = case inl of
     restyled = env {ceLook = ceRestyle env lk inl}
     ordered :: [a] -> [a]
     ordered = if fromEnd then reverse else id
-    inner e ys = case ceCitePiecesAt e of
-      Nothing -> listToMaybe (mapMaybe (edgeOf fromEnd e) (ordered ys))
-      Just _ -> listToMaybe (mapMaybe (uncurry (edgeOf fromEnd)) (ordered (citationEnvironments e ys)))
+    inner e written =
+      let (siblings, ys) = setSiblings e written
+       in case ceCitePiecesAt e of
+            Nothing -> listToMaybe (mapMaybe (edgeOf fromEnd e) (ordered ys))
+            Just _ -> listToMaybe (mapMaybe (uncurry (edgeOf fromEnd)) (ordered siblings))
     -- the nearest character of a text that is not of both scripts outside a span, past soft hyphens
     textEdge t =
       let bases = [T.head u | u <- clusters (T.filter (/= softHyphen) t)]
@@ -2000,9 +2020,10 @@ boxedPieces env sp b xs =
     universeOf = concatMap (\case CharStyle _ _ ys -> universeOf ys; Boxed _ _ ys -> universeOf ys; y -> [y])
 
 tcyPieces :: ComposeEnv -> TcyContent -> [Piece]
-tcyPieces env content = case content of
-  TcyNumber _ | not (ceVertical env) -> textPiecesFor env look value
-  _ -> [PBox look value KindTcy (lkSize look)]
+tcyPieces env content
+  | ceVertical env = [PBox look value KindTcy (lkSize look)]
+  -- a number; a literal is a text before (root ADR 0859)
+  | otherwise = textPiecesFor env look value
   where
     look = ceLook env
     value = tcyText content

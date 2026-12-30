@@ -199,7 +199,7 @@ Markdown を書いたことがあれば、ブロックの書き方はほぼ同�
 数の [code: \[number-text 1 style=NumberStyle.TateChuYoko\]] も同じ扱いです。
 自分で指定した字間や [code: \[aki ...\]] の空きは残ります。
 [code: \[upright: ABC\]] は、欧文を一字ずつ回転せずに並べます。
-横組みでは普通の本文と同じです。
+どちらも、横組みでは普通の本文と同じです。
 
 縦中横の中の字の間は、[code: style.toml] の [code: \[composition.tate-chu-yoko\]] の [code: tracking] で空けたり詰めたりできます。
 値は、縦中横の字の大きさの 1/1000 を単位とする -1000 から 10000 までの整数で、既定は 0 です。

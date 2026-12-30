@@ -18,7 +18,9 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.IO qualified as TIO
-import Golem.Layout.KnuthPlass (Line (..))
+import Golem.Layout.Japanese (BoxKind (..), boxKind)
+import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Line (..))
+import Golem.Layout.Look (Look (..))
 import Golem.Layout.Paginate (PageOutAt (..), Slotted (..))
 import Golem.LayoutSpec (Rect (..))
 import Golem.Length (Sp (..))
@@ -251,6 +253,12 @@ frameWritingModeTests =
         sameAsBody inHorizontal "tate" True 20 tateParagraph,
       testCase "root ADR 0490 I4: a horizontal frame in a vertical book breaks and draws its paragraph as the body of a horizontal book" $
         sameAsBody inVertical "yoko" False 18 yokoParagraph,
+      testCase "root ADR 0859 I1, I3: [tcy: 12] is a box of one em in the vertical frame of a horizontal book, and plain text in the horizontal frame of a vertical book" $
+        forM_ [(inHorizontal, "tate", [("12", True)]), (inVertical, "yoko", [])] $ \(input, name, expected) ->
+          withInput input $ \dir -> do
+            frame <- layoutOfDir dir >>= frameNamed name
+            [(bcText c, w == lkSize (bcLook c)) | (_, sl) <- pfrLines frame, Box w c <- lineItems (slLine sl), boxKind c == KindTcy] @?= expected
+            assertBool "the frame has the 12" (T.isInfixOf "12" (T.concat (frameLineTexts frame))),
       testCase "root ADR 0490 I5: the body of a horizontal book does not depend on the writing mode of its frame of wrap = \"around\"" $
         aroundUnchanged inHorizontal "vertical" "horizontal",
       testCase "root ADR 0490 I5: the body of a vertical book does not depend on the writing mode of its frame of wrap = \"around\"" $
