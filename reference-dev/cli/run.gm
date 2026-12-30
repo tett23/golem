@@ -1,0 +1,146 @@
+@import common/values.gm * as values
+
+@label cli-run
+# コマンドの共通の決まり
+
+確かめた Golem のバージョン：[= values.golem_version]
+
+どのサブコマンドにも当てはまる、終了コード、出力先、設定をまとめます。
+
+[code: golem build] のように、本を扱うコマンドは、[code: manifest.toml] のあるフォルダで動かします。
+
+@label cli-exit-code
+## 終了コード
+
+| コード | 意味 |
+|---|---|
+| 0 | 終わりました。警告や notice があっても 0 です |
+| 1 | エラーがあったか、処理に失敗しました |
+| 2 | コマンドの書き方が正しくありません |
+
+次のコマンドは、エラーでなくても 1 を返します。
+
+- [code: golem fmt --check] は、直すところのあるファイルがあるとき。
+- [code: golem migrate --check] は、書き換えるところのあるファイルがあるとき。
+
+例：エラーのある本では、続きを動かしません。
+
+```sh
+golem check && golem build --target pdf
+```
+
+関係する項目：
+
+- [ref-title cli-diagnostics]
+- [ref-title cli-check]
+
+@label cli-diagnostics
+## エラーと警告の形
+
+エラーと警告は、標準エラー出力に出ます。
+[code: golem stats] の結果のように、頼んだものは標準出力に出ます。
+
+人が読む形は、次のとおりです。
+
+```text
+chapters/01.gm:5:3: error[G04003]: 存在しないラベルへの参照です: nosuch
+  | 本文[ref-title nosuch]。
+```
+
+[code: --format json] を付けると、一つの JSON の配列になります。
+何も無いときは、空の配列 [code: \[\]] です。
+
+```json
+[{"code":"G04003","severity":"error","span":{"file":"chapters/01.gm","start":33,"end":51,"line":5,"column":3},"message":"存在しないラベルへの参照です: nosuch","related":[],"fixes":[]}]
+```
+
+| キー | 中身 |
+|---|---|
+| [code: code] | コードです。プラグインのものは [code: lookup/no-key]、Emet のものは [code: emet/E02101] の形です |
+| [code: severity] | [code: error]、[code: warning]、[code: notice]、[code: info] のどれかです |
+| [code: span] | 場所です。[code: start] と [code: end] は、ファイルの先頭からのバイト数です。[code: line] と [code: column] は 1 から数えます |
+| [code: message] | 説明の文です |
+| [code: related] | 関係する場所の配列です |
+| [code: fixes] | 直し方の候補の配列です |
+| [code: facts] | 測った値などです。無いこともあります |
+
+文は、バージョンが変わると直されることがあります。
+プログラムでは、[code: message] ではなく [code: code] を見ます。
+
+コードの意味は、[code: golem explain G04003] で読めます。
+
+関係する項目：
+
+- [ref-title cli-explain]
+- [ref-title cli-exit-code]
+
+@label cli-profile
+## [code: --profile] 下書きと本番
+
+| 値 | 使うとき |
+|---|---|
+| [code: dev] | 書いている途中です。省いたときの値です |
+| [code: prod] | 印刷所や読者に渡すものを作ります |
+
+[code: prod] では、一部の警告がエラーになります。
+たとえば、[code: golem lint] は、どこからも参照していないラベルを、[code: dev] では警告、[code: prod] ではエラーにします。
+
+同じ原稿でも、[code: dev] と [code: prod] の PDF はバイト単位では一致しません。
+
+例：本番の設定で検査します。
+
+```sh
+golem lint --profile prod
+```
+
+関係する項目：
+
+- [ref-title cli-build]
+- [ref-title cli-lint]
+
+@label cli-common-options
+## 多くのコマンドにあるオプション
+
+| オプション | はたらき |
+|---|---|
+| [code: --profile dev\|prod] | 下書きか本番かを選びます |
+| [code: --marks japanese\|western\|none] | PDF に付けるトンボです。省くと付けません |
+| [code: --format human\|json] | エラーと警告の形です。省くと [code: human] です |
+| [code: --no-notices] | notice を出しません |
+| [code: -v]、[code: --verbose] | 細かい情報も出します |
+| [code: -h]、[code: --help] | 使い方を出します |
+
+使えるコマンドは、それぞれの項目に書いてあります。
+
+例：notice を出さずに検査します。
+
+```sh
+golem check --no-notices
+```
+
+関係する項目：
+
+- [ref-title cli-help]
+
+@label cli-environment
+## 環境変数
+
+| 名前 | はたらき |
+|---|---|
+| [code: GHCRTS] | [code: -N2] のように書くと、同時に使う CPU の数を決めます |
+| [code: SSL_CERT_FILE] | HTTPS の証明書のファイルです。OS の証明書が無い環境で使います |
+| [code: XDG_CACHE_HOME] | プラグインを置くキャッシュの場所です。省くと [code: ~/.cache] です |
+| [code: GOLEM_DEBUG_PLUGIN_FUEL] | プラグインの実行の量を出します |
+
+[code: golem build] の出力は、環境変数、時刻、言語の設定で変わりません。
+
+例：CPU を二つだけ使って組みます。
+
+```sh
+GHCRTS=-N2 golem build --target pdf
+```
+
+関係する項目：
+
+- [ref-title golem-plugin-limits]
+- [ref-title cli-plugin-fetch]

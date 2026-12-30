@@ -1,0 +1,219 @@
+@import common/values.gm * as values
+
+@label aleph-plugin-items
+# Aleph の画面に項目を足す
+
+確かめた Aleph のバージョン：[= values.aleph_version]
+
+[code: registerContribution] で、画面の四つの場所に項目を足せます。
+
+書き方：[code: aleph.registerContribution(項目, 関数)]
+
+| 引数 | 型 | はたらき |
+|---|---|---|
+| [code: 項目] | オブジェクト | 足すものです。関数は入れられません |
+| [code: 関数] | [code: (event) => void] | 項目が使われたときに動きます。省けます |
+
+項目は、どの場所でも、次の欄を持ちます。
+
+| 欄 | 型 | はたらき |
+|---|---|---|
+| [code: kind] | 文字列 | 場所です。[code: "status"]、[code: "panel"]、[code: "context-menu"]、[code: "file-tree"] のどれかです |
+| [code: id] | 文字列 | プラグインの中で一つだけの名前です |
+| [code: label] | 文字列 | 項目の見出しです。出る場所は、下に書きます |
+| [code: permissions] | 文字列の配列 | 使う権限です。要らないときは空の配列にします |
+
+[code: label] は、場所によって出かたが違います。
+
+- [code: "status"] では、ポインタを重ねたときに出ます。
+- [code: "panel"] と [code: "context-menu"] では、「見出し（プラグインの名前）」の形で出ます。プラグインの名前は、ファイルの名前から [code: .js] を除いたものです。
+- [code: "file-tree"] では、ファイルの行の右に出ます。
+
+同じ [code: id] でもう一度呼ぶと、項目を取り替えます。
+[code: activate] が終わった後に呼んでもかまいません。
+[code: kind] は変えられません。
+
+@label aleph-plugin-item-status
+## [code: "status"] ステータスバーの項目
+
+| 欄 | 型 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: text] | 文字列 | 省けません | 出す文字です。空にすると出ません |
+| [code: button] | 真偽値 | [code: false] | 押せるようにします |
+
+| イベント | 起こるとき |
+|---|---|
+| [code: { type: "press" }] | 項目を押したとき |
+| [code: { type: "current", current }] | 別のシートを表示したときと、本文が変わったとき。[code: sheet.read] が要ります |
+
+例：保存した回数を出し、押すと 0 に戻します。
+
+```js
+const item = (text) => ({
+  kind: "status", id: "saved", label: "保存の回数",
+  permissions: [], text, button: true,
+});
+
+export const activate = (aleph) => {
+  let saved = 0;
+  const show = () => aleph.registerContribution(item(`保存 ${saved} 回`), (event) => {
+    if (event.type !== "press") return;
+    saved = 0;
+    show();
+  });
+  show();
+  aleph.onSave(() => {
+    saved += 1;
+    show();
+  });
+};
+```
+
+関係する項目：
+
+- [ref-title aleph-plugin-register-status]
+- [ref-title aleph-plugin-on-save]
+
+@label aleph-plugin-item-panel
+## [code: "panel"] 下部パネル
+
+下部パネルに、タブを一つ足します。
+中身は、プラグインが HTML の要素を作って描きます。
+足す欄はありません。
+
+画像は出せません。
+[code: <style>] の要素と、HTML に書いた [code: style] 属性も使えません。
+色や大きさは、[code: element.style.color = "red"] のように、JavaScript で要素に付けます。
+
+| イベント | 起こるとき |
+|---|---|
+| [code: { type: "open", port }] | タブを開いたとき |
+| [code: { type: "close" }] | タブを閉じたとき |
+| [code: { type: "current", current }] | タブを開いたときと、開いているあいだに、別のシートを表示したときと、本文が変わったとき。[code: sheet.read] が要ります |
+
+パネルは、[code: activate] とは別の画面で動きます。
+同じファイルがもう一度読まれ、エクスポートした [code: panel] が呼ばれます。
+変数は、二つの画面で別々です。
+やりとりには、[code: port]（[code: MessagePort]）を使います。
+
+[code: panel] は、次のものを一つのオブジェクトで受け取ります。
+
+| 欄 | 中身 |
+|---|---|
+| [code: id] | 項目の [code: id] です |
+| [code: root] | 中身を足す要素です |
+| [code: port] | [code: activate] の側に通じる [code: MessagePort] です |
+
+タブを閉じると、パネルの画面は捨てられます。
+次に開くと、新しく作られます。
+
+例：表示中のシートの見出しを並べます。
+
+```js
+export const activate = (aleph) => {
+  let panel = null;
+  let text = "";
+  const send = () => panel?.postMessage(text);
+  aleph.registerContribution(
+    { kind: "panel", id: "memo", label: "見出しの一覧", permissions: ["sheet.read"] },
+    (event) => {
+      if (event.type === "open") { panel = event.port; send(); }
+      if (event.type === "close") panel = null;
+      if (event.type === "current") {
+        const lines = event.current?.text.split("\n") ?? [];
+        text = lines.filter((line) => /^#+ /.test(line)).join("\n");
+        send();
+      }
+    },
+  );
+};
+
+export const panel = ({ root, port }) => {
+  const list = document.createElement("pre");
+  root.append(list);
+  port.onmessage = (event) => { list.textContent = event.data; };
+};
+```
+
+関係する項目：
+
+- [ref-title aleph-plugin-current]
+- [ref-title aleph-plugin-permissions]
+
+@label aleph-plugin-item-context-menu
+## [code: "context-menu"] 右クリックのメニュー
+
+| 欄 | 型 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: places] | 文字列の配列 | 省けません | 出す場所です。[code: "tree"]（ファイルツリー）、[code: "editor"]（エディタ）、[code: "tabs"]（タブ）から選びます |
+| [code: extensions] | 文字列の配列 | 省けません | 対象の拡張子です。[code: ".csv"] のように書きます |
+
+| イベント | 起こるとき |
+|---|---|
+| [code: { type: "menu", target }] | 項目を選んだとき |
+
+[code: target] の中身は、[code: permissions] で決まります。
+
+| 権限 | [code: target] |
+|---|---|
+| [code: sheet.read] | [code: path] を持ちます |
+| [code: file.open-external] | [code: reference] を持ちます |
+| どちらも無い | [code: null] です |
+
+例：表のファイルを別のアプリで開き、ファイルツリーにも出します。
+
+```js
+export const activate = (aleph) => {
+  aleph.registerContribution(
+    {
+      kind: "context-menu", id: "open", label: "外のアプリで開く",
+      permissions: ["file.open-external"],
+      places: ["tree"], extensions: [".csv", ".tsv"],
+    },
+    (event) => {
+      if (event.type === "menu" && event.target) aleph.openExternal(event.target.reference);
+    },
+  );
+  aleph.registerContribution({
+    kind: "file-tree", id: "tables", label: "表",
+    permissions: [], extensions: [".csv", ".tsv"],
+  });
+};
+```
+
+関係する項目：
+
+- [ref-title aleph-plugin-open-external]
+- [ref-title aleph-plugin-item-file-tree]
+
+@label aleph-plugin-item-file-tree
+## [code: "file-tree"] ファイルツリーに出すファイル
+
+| 欄 | 型 | 省いたとき | はたらき |
+|---|---|---|---|
+| [code: extensions] | 文字列の配列 | 省けません | ツリーに出す拡張子です |
+
+ふだんは出ない拡張子のファイルを、ファイルツリーに出します。
+行の右に、[code: label] が出ます。
+イベントは届きません。
+
+拡張子は、[code: .] の後に、英数字、[code: -]、[code: _] で書きます。
+大文字と小文字は区別しません。
+
+Aleph が開けない形式のファイルは、押しても開きません。
+開くには、[ref-title aleph-plugin-item-context-menu] を足します。
+
+例：[code: .csv] のファイルを出します。
+
+```js
+export const activate = (aleph) => {
+  aleph.registerContribution({
+    kind: "file-tree", id: "tables", label: "表",
+    permissions: [], extensions: [".csv"],
+  });
+};
+```
+
+関係する項目：
+
+- [ref-title aleph-plugin-item-context-menu]

@@ -1,0 +1,108 @@
+@label cli-checks
+# 本を検査する
+
+ファイルを書かずに、本の誤りを探すコマンドです。
+
+| コマンド | 調べること |
+|---|---|
+| [code: golem check] | 原稿の誤りと、設定の不足 |
+| [code: golem lint] | 組めるが、直したほうがよいところ |
+| [code: golem preflight] | PDF を印刷所に渡せるか |
+
+@label cli-check
+## [code: golem check] 原稿と設定を調べる
+
+書き方：
+
+```sh
+golem check [--profile dev|prod] [--marks japanese|western|none] [--no-notices] [-v|--verbose] [--format human|json]
+```
+
+オプションは、[ref-title cli-common-options] と同じです。
+
+[code: golem build] と同じように原稿を読みますが、[code: build/] に何も書きません。
+
+印刷用の PDF、HTML、EPUB、テキストのすべての設定を調べます。
+HTML だけを作る本でも、PDF の設定が足りないとエラーになります。
+
+紙面は組みません。
+フォントに無い字のように、組んで初めてわかる誤りは、[code: golem build] で出ます。
+
+例：
+
+```sh
+golem check --format json
+```
+
+関係する項目：
+
+- [ref-title cli-diagnostics]
+- [ref-title cli-build]
+
+@label cli-lint
+## [code: golem lint] 直したほうがよいところを探す
+
+書き方：
+
+```sh
+golem lint [--profile dev|prod] [--no-notices] [-v|--verbose] [--format human|json]
+```
+
+オプションは、[ref-title cli-common-options] と同じです。
+
+どこからも参照していないラベルや、使っていない変数などを探します。
+組むときのエラーも出ます。
+
+[code: --profile prod] では、参照していないラベルがエラーになります。
+
+例：
+
+```sh
+golem lint --profile prod
+```
+
+```text
+chapters/01.gm:3:1: error[G05004]: 参照されていないラベルです: x
+```
+
+関係する項目：
+
+- [ref-title cli-profile]
+
+@label cli-preflight
+## [code: golem preflight] 入稿の前に調べる
+
+書き方：
+
+```sh
+golem preflight [--rules FILE] [--target pdf:<名前>] [--marks japanese|western|none] [--format human|json] [--publication FILE] [--force-print CODE]
+```
+
+| オプション | 省いたとき | はたらき |
+|---|---|---|
+| [code: --rules] | [code: preflight.toml] | 検査の設定のファイルです |
+| [code: --target] | 印刷用の PDF | [code: manifest.toml] で名前を付けた PDF を調べます |
+| [code: --marks] | [code: none] | PDF に付けるトンボです |
+| [code: --format] | [code: human] | エラーと警告の形です |
+| [code: --publication] | 使いません | 出版プロファイルのファイルです。[code: --rules] とは一緒に使えません |
+| [code: --force-print] | 通しません | [code: golem build] の [code: --force-print] と同じです |
+
+[code: golem build --profile prod] と同じ PDF を組み、画像の解像度、色、塗り足しなどを調べます。
+PDF は書きません。
+
+最後の行に、件数と、調べた PDF のハッシュが出ます。
+[code: --format json] では、この行は出ません。
+
+印刷の規格に合うことを保証する検査ではありません。
+印刷所の求める検査も受けます。
+
+例：
+
+```sh
+golem preflight --marks japanese
+```
+
+関係する項目：
+
+- [ref-title cli-ci-compare]
+- [ref-title cli-build-force-print]

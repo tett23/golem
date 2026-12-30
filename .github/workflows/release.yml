@@ -532,6 +532,16 @@ jobs:
               --transform "s,^html,$name-$TAG-html," -C "$dir/build" -cf - html |
               gzip -n > "dist/$name-$TAG-html.tar.gz"
           done
+      # the references, HTML only, built with the same golem (root ADR 0832)
+      - name: The HTML of the references
+        run: |
+          GOLEM="$RUNNER_TEMP/golem-$TAG-x86_64-linux/golem" sh scripts/reference/build.sh reference reference-dev
+          for pair in reference:golem-reference reference-dev:golem-reference-dev; do
+            dir=${pair%%:*} name=${pair#*:}
+            tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+              --transform "s,^html,$name-$TAG-html," -C "$dir/build" -cf - html |
+              gzip -n > "dist/$name-$TAG-html.tar.gz"
+          done
       # the sample plugins, as committed: the plugins job of ci.yml checked
       # that they are what their sources build (docs/adr/0106); an archive of
       # their license documents: licenses/plugins/, which the same job checked,
@@ -549,6 +559,7 @@ jobs:
           cat golem-*.tar.gz.sha256 > SHA256SUMS
           sha256sum "golem-manual-$TAG.pdf" "golem-manual-$TAG-html.tar.gz" \
             "golem-dev-manual-$TAG.pdf" "golem-dev-manual-$TAG-html.tar.gz" >> SHA256SUMS
+          sha256sum "golem-reference-$TAG-html.tar.gz" "golem-reference-dev-$TAG-html.tar.gz" >> SHA256SUMS
           sha256sum *.wasm >> SHA256SUMS
           sha256sum "golem-plugins-licenses-$TAG.tar.gz" >> SHA256SUMS
           sha256sum "golem-samples-$TAG.zip" >> SHA256SUMS
@@ -571,7 +582,8 @@ jobs:
           set -- --draft --verify-tag --title "$TAG" --notes-file notes.md
           if [ "$PRERELEASE" = true ]; then set -- "$@" --prerelease; fi
           # dist/golem-*.tar.gz has the archive of golem.wasm, the HTML of the two
-          # manuals and the license documents of the plugins too
+          # manuals and of the two references, and the license documents of the
+          # plugins too
           gh release create "$TAG" "$@" dist/golem-*.tar.gz dist/golem-manual-*.pdf dist/golem-dev-manual-*.pdf dist/*.wasm dist/golem-samples-*.zip dist/SHA256SUMS dist/gmp-*.tar.xz
       # the attestations of the step of attest-build-provenance, for the
       # archives of dist/; the SHA256SUMS of the draft release shows that

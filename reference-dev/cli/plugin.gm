@@ -1,0 +1,89 @@
+@label cli-plugin
+# プラグインを用意する
+
+URL で宣言したプラグインを取るコマンドと、Emet の関数からプラグインを作るコマンドです。
+
+[code: path] で宣言したプラグインには、[code: golem plugin lock] も [code: golem plugin fetch] も要りません。
+
+@label cli-plugin-lock
+## [code: golem plugin lock] プラグインを固定する
+
+書き方：[code: golem plugin lock]
+
+[code: manifest.toml] に [code: url] で書いたプラグインを取り、ハッシュを [code: plugins.lock] に書きます。
+プラグインを足したときと、URL を変えたときに動かします。
+
+[code: plugins.lock] は、手で直しません。
+原稿と一緒にコミットします。
+
+例：[code: lookup] を足した後の [code: plugins.lock] です。
+
+```toml
+[plugins.lookup]
+url = "https://github.com/tett23/golem/releases/download/v0.1.0-rc4/lookup.wasm"
+sha256 = "e720b1953bb9e033cd6c693027764170dda1b15f51d825b3c00efe6a4ed1ef70"
+```
+
+関係する項目：
+
+- [ref-title golem-plugin-declare]
+- [ref-title cli-plugin-fetch]
+
+@label cli-plugin-fetch
+## [code: golem plugin fetch] 固定したプラグインを取る
+
+書き方：[code: golem plugin fetch]
+
+[code: plugins.lock] のとおりにプラグインを取り、ハッシュを確かめて、キャッシュに置きます。
+ほかの人の本を手元に写したときや、CI で使います。
+
+キャッシュの場所は、[code: ~/.cache/golem/plugins/] です。
+[code: XDG_CACHE_HOME] を決めていれば、その下になります。
+
+[code: golem build] は、ネットワークに触れません。
+キャッシュに無いプラグインがあると、[code: G06003] のエラーになります。
+
+例：
+
+```sh
+golem plugin fetch
+golem build
+```
+
+関係する項目：
+
+- [ref-title cli-plugin-lock]
+- [ref-title cli-ci-github]
+
+@label cli-emet-compile
+## [code: golem emet compile] Emet の関数をプラグインにする
+
+書き方：[code: golem emet compile FILE --output FILE.wasm]
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: FILE] | 省けません | 行の中の命令を一つだけ公開した [code: .emet] のファイルです |
+| [code: --output] | 省けません | 書くファイルです |
+
+できたファイルは、ほかのプラグインと同じように [code: manifest.toml] で宣言します。
+
+引数の数や種類が合わない呼び出しは、[code: G06009] のエラーになります。
+理由の文は出ません。
+
+例：名前を渡すと挨拶を出す命令です。
+
+```emet
+pub greet :: String -> Inlines
+greet name = inline::text (name ++ "さん、こんにちは")
+```
+
+```sh
+golem emet compile greet.emet --output greet.wasm
+```
+
+原稿では、[code: \[greet 山田\]] と書きます。
+
+関係する項目：
+
+- [ref-title golem-plugin-declare]
+- [ref-title cli-repl]

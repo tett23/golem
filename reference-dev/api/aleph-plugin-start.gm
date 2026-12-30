@@ -1,0 +1,91 @@
+@import common/values.gm * as values
+
+@label aleph-plugin-start
+# Aleph のプラグインを作る
+
+確かめた Aleph のバージョン：[= values.aleph_version]
+
+Aleph のプラグインは、一つの JavaScript のファイル（[code: .js]）です。
+Aleph の画面に、字数の表示、メニューの項目、下部パネルを足せます。
+原稿の組み方は変えられません。
+それには [ref-title golem-plugin-start] を読みます。
+
+Aleph のプラグインは実験的な機能です。
+将来のリリースで廃止されることがあります。
+
+@notoc
+## 用意するもの
+
+- Mac の Aleph
+- JavaScript を書くためのテキストエディタ
+
+ビルドの道具は要りません。
+
+@notoc
+## 手順
+
++ [code: count.js] という名前で、下の例を保存します。
++ Aleph の設定を開き、「実験的な機能」の「Aleph プラグイン」を選びます。
++ 「追加…」を押し、保存したファイルを選びます。
++ 一覧に [code: count.js] が出て、有効になっていることを確かめます。
++ シートを開きます。
+
+例：表示中のシートの字数を、ステータスバーに出します。
+
+```js
+const count = (current) =>
+  current ? [...current.text.replace(/\s/g, "")].length : 0;
+
+export const activate = (aleph) => {
+  aleph.registerStatus((current) => (current ? `${count(current)} 字` : ""));
+  aleph.registerCommand("字数を知らせる", (current) => {
+    aleph.toast(current ? `${count(current)} 字です` : "シートを開いてください");
+  });
+  aleph.onSave((current) => {
+    if (count(current) > 20000) aleph.toast("二万字を超えました");
+  });
+};
+```
+
+ファイルは ES モジュールで、[code: activate] を必ずエクスポートします。
+
+@notoc
+## 結果
+
+シートの情報を渡す前に、許可を求めるダイアログが出ます。
+許可すると、ステータスバーに「1200 字」のように出ます。
+
+許可は、シートごとに一度ずつ求められ、Aleph を終えるまで続きます。
+プラグインのファイルを直して読みなおすと、もう一度求められます。
+
+「許可しない」を選ぶと、Aleph を終えるまで、そのシートの情報は渡りません。
+選びなおすには、設定の「Aleph プラグイン」で、そのシートの「取り消す」を押します。
+
+@notoc
+## 直したとき
+
+「追加…」で入れたファイルは、Aleph の設定フォルダの [code: plugins] に写ります。
+「フォルダを開く」を押すと、Finder で開きます。
+
+このフォルダのファイルを直したら、「読みなおす」を押します。
+元のファイルを直したときは、「追加…」でもう一度入れます。
+
+ファイルの名前は、[code: .js] で終わり、[code: .] で始まらないものにします。
+プラグインは、ファイルの名前の順に読みます。
+
+@notoc
+## うまくいかないとき
+
+= 「activate を書き出していません」と出る
+  [code: export const activate = …] か [code: export function activate …] を書きます。
+= 「起動後はコマンドを登録できません」と出る
+  登録は、[code: activate] が終わるまでに済ませます。
+= 起動が終わらない
+  [code: activate] は、10 秒のうちに終わるようにします。
+= [code: fetch] や [code: import] が失敗する
+  プラグインは、ネットワークとほかのファイルに触れません。必要なものは一つのファイルに書きます。
+
+関係する項目：
+
+- [ref-title aleph-plugin-api]
+- [ref-title aleph-plugin-items]

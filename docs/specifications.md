@@ -17811,6 +17811,7 @@ golem-driver の `Golem.Driver.Version` が、コンパイルの時点にこれ�
 - ビルドの来歴の証明
 - リンクした GMP のソースのアーカイブ
 - 二つのマニュアルの PDF と HTML（「[マニュアル](#マニュアル)」の節）
+- 二つのリファレンスの HTML（「[リファレンス](#リファレンス)」の節）
 - 見本のプラグインの `<名前>.wasm` と、そのライセンスの文書のアーカイブ `golem-plugins-licenses-<タグ>.tar.gz`（「見本のプラグイン」の節）
 - 見本の本の PDF と README をまとめた `golem-samples-<タグ>.zip`（「[見本の本の zip](#見本の本の-zip)」の節）
 
@@ -18279,12 +18280,21 @@ HTML の tar は `build/html` をそのまま固めたものである。
 
 ## リファレンス
 
-`reference/` は、Aleph で本を作る人が、一つの項目を引いて読むための文書である（[root ADR 0832](adr/0832-write-the-online-reference-in-gm.md)）。
-二つのマニュアルと同じく、Golem のプロジェクトとして `.gm` で書く。
+リファレンスは、一つの項目を引いて読むための文書である（[root ADR 0832](adr/0832-write-the-online-reference-in-gm.md)）。
+読み手ごとに、二つある。
+
+- `reference/`：Aleph で本を作る人が読む。
+- `reference-dev/`：プラグインを書く人と、コマンドラインや CI で `golem` を動かす人が読む。
+
+二つのマニュアルと同じく、どちらも Golem のプロジェクトとして `.gm` で書く。
 マニュアルと違い、出力は HTML だけである。
 マニュアルとの分担は、[マニュアルの方針](manual-policy.md) に書く。
 
-今は、Aleph の使いかた、組みこみ命令（「組み込みのコマンド」と同じもの）、付属のプラグイン（`extensions/` の直下の `.wasm` と `.emet`）、Emet の関数（Golem が `.emet` のファイルに渡すモジュールの公開の宣言）の項目がある。
+`reference/` には、Aleph の使いかた、組みこみ命令（「組み込みのコマンド」と同じもの）、付属のプラグイン（`extensions/` の直下の `.wasm` と `.emet`）、Emet の関数（Golem が `.emet` のファイルに渡すモジュールの公開の宣言）の項目がある。
+`reference-dev/` の `api/` には、Golem のプラグインの ABI、Rust の SDK、Aleph のプラグインの API の項目がある。
+`cli/` には、コマンドの引数、終了コード、CI での動かし方、配布物の取得の項目がある。
+`reference-dev/` は生成ファイルを持たず、すべて手で書く。
+公開前の `golem validate pdf-x4` は載せない。
 
 命令とプラグインの項目は、見出し、書き方、引数の表、説明、例、関係する項目からなる。
 名前や値の引数が無い命令には、引数の表を書かない。
@@ -18368,7 +18378,6 @@ golem-driver のテスト `ReferenceTablesSpec` が、実装から作った内�
 ### リファレンスの組み方と検査
 
 `scripts/reference/build.sh [reference|reference-dev]...`（省くと両方）は、プロジェクトごとに次の順に動く。
-`reference-dev/` はまだ無いので、今は `build.sh reference` と呼ぶ。
 
 1. マニフェストに `silence-notices` が無いことと、`LICENSE` があることを確かめる。
 2. `generated/` のすべてのファイルを、マニフェストの章のどれかが `@import` で取り込んでいることを確かめる。
@@ -18385,14 +18394,20 @@ golem-driver のテスト `ReferenceTablesSpec` が、実装から作った内�
 
 `scripts/reference/test.sh` は、`build.sh` のテストである。
 `GOLEM` に実行ファイルを渡すと、本物の Golem での検査と、組んだ `reference/` の HTML の検査もする。
-HTML の検査は、本文に、`golem` のサブコマンドの呼び出しと、`--` で始まるオプションが無いことを確かめる。
-利用者は Aleph を通して操作するので、コマンドラインを見せないためである。
+HTML の検査は、`reference/` の本文に、`golem` のサブコマンドの呼び出しと、`--` で始まるオプションが無いことを確かめる。
+`reference/` の読み手は Aleph を通して操作するので、コマンドラインを見せないためである。
+`reference-dev/` はコマンドラインを説明するので、この検査の対象にしない。
 
-CI は、x86-64 のランナーで二つのマニュアルを組んだ後に、`build.sh reference` と、`GOLEM` を渡した `test.sh` を動かし、組んだ HTML を成果物 `reference` として上げる。
+CI は、x86-64 のランナーで二つのマニュアルを組んだ後に、`build.sh reference reference-dev` と、`GOLEM` を渡した `test.sh` を動かす。
+組んだ二つの HTML は、一つの成果物 `reference` として上げる。
 リファレンスの出力は、決定性の検査の対象にしない。
 
-`reference/` の下で Git が管理するファイルと、そこから組んだ HTML は、CC0 1.0 で公開する。
-条文は `reference/LICENSE` に置く。
+リリースのワークフローは、二つのマニュアルを組んだ配布物の `golem` で、二つのリファレンスを組む。
+組んだ `golem-reference-<タグ>-html.tar.gz` と `golem-reference-dev-<タグ>-html.tar.gz` を、リリースのアセットと `SHA256SUMS` に加える。
+HTML の tar は、マニュアルと同じく `build/html` をそのまま固めたもので、`LICENSE` を含む。
+
+`reference/` と `reference-dev/` の下で Git が管理するファイルと、そこから組んだ HTML は、CC0 1.0 で公開する。
+条文は、それぞれのプロジェクトの `LICENSE` に置く。
 
 ## 開発順序
 

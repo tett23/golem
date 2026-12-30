@@ -1,0 +1,39 @@
+@label cli-new
+# [code: golem new] 本を作る
+
+書き方：
+
+```sh
+golem new DIR [--language ja|en] [--no-fonts] [--screen]
+```
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: DIR] | 省けません | 作るフォルダです |
+| [code: --language] | [code: ja] | 本の言語です。[code: ja] か [code: en] を書きます |
+| [code: --no-fonts] | フォントを取ります | フォントを取らずに作ります |
+| [code: --screen] | 印刷する本 | 画面で読む本の設定で作ります |
+
+[code: manifest.toml]、[code: style.toml]、最初の原稿 [code: chapters/01.gm]、[code: .gitignore] を作ります。
+印刷する本では、入稿の検査の設定 [code: preflight.toml] と、色の設定のファイルも作ります。
+
+フォントは、ネットワークから取って [code: fonts/] に置きます。
+[code: --no-fonts] で作ったときは、置くファイルの URL が表示されます。
+フォントを置くまで、PDF は組めません。
+
+同じ名前のファイルがすでにあると、何も書かずにエラーになります。
+[code: .gitignore] だけは、すでにあってもかまいません。
+そのときは書きなおさず、[code: build/] を書き足すように notice が出ます。
+
+例：本を作り、組みます。
+
+```sh
+golem new my-book
+cd my-book
+golem build
+```
+
+関係する項目：
+
+- [ref-title cli-build]
+- [ref-title cli-ci-files]

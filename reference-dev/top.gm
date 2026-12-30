@@ -1,0 +1,188 @@
+@import common/values.gm * as values
+
+@label dev-top
+# したいことから引く
+
+Golem と Aleph につなぐプログラムを書く人のための、API とコマンドのリファレンスです。
+本を書くための命令と Aleph の使いかたは、別の文書「Golem リファレンス」にあります。
+
+名前がわかっているときは、目次か、ブラウザのページ内検索で探せます。
+コマンドの書き方に出てくる記号は、[ref-title dev-reading] で説明します。
+
+## このリファレンスのバージョン
+
+確かめたバージョンは、次のとおりです。
+
+- Golem：[= values.golem_version]
+- Aleph：[= values.aleph_version]
+
+このリファレンスは、リリースごとに、そのリリースの [code: golem] で組んで添えます。
+使う [code: golem] と同じリリースのものを読みます。
+
+今の内容は、v0.1.0-rc4 の次のリリースからのものです。
+v0.1.0-rc4 の [code: golem] には、ここに書いたコマンドの多くがありません。
+Aleph のプラグインの API 2 は、v1.0.0-rc7 の次のリリースから使えます。
+
+## Golem のプラグインを作る
+
+本で使える命令とフィルタを足します。
+
+- [ref-title golem-plugin-start]
+- [ref-title golem-plugin-manifest]
+- [ref-title golem-plugin-declare]
+- [ref-title golem-plugin-filters]
+- [ref-title golem-plugin-sdk]
+- [ref-title golem-plugin-sdk-export]
+- [ref-title golem-plugin-sdk-command]
+- [ref-title golem-plugin-sdk-block]
+- [ref-title golem-plugin-sdk-filter]
+- [ref-title golem-plugin-sdk-check-data]
+- [ref-title golem-plugin-sdk-response]
+- [ref-title golem-plugin-abi]
+- [ref-title golem-plugin-exports]
+- [ref-title golem-plugin-describe]
+- [ref-title golem-plugin-request]
+- [ref-title golem-plugin-response]
+- [ref-title golem-plugin-check-data]
+- [ref-title golem-plugin-limits]
+
+## Aleph のプラグインを作る
+
+Aleph の画面に、表示、メニュー、パネルを足します。
+
+- [ref-title aleph-plugin-start]
+- [ref-title aleph-plugin-api]
+- [ref-title aleph-plugin-current]
+- [ref-title aleph-plugin-register-command]
+- [ref-title aleph-plugin-register-status]
+- [ref-title aleph-plugin-on-save]
+- [ref-title aleph-plugin-toast]
+- [ref-title aleph-plugin-open-external]
+- [ref-title aleph-plugin-permissions]
+- [ref-title aleph-plugin-items]
+- [ref-title aleph-plugin-item-status]
+- [ref-title aleph-plugin-item-panel]
+- [ref-title aleph-plugin-item-context-menu]
+- [ref-title aleph-plugin-item-file-tree]
+
+## golem を手に入れて CI で使う
+
+- [ref-title cli-get]
+- [ref-title cli-get-image]
+- [ref-title cli-ci]
+- [ref-title cli-ci-github]
+- [ref-title cli-ci-files]
+- [ref-title cli-ci-compare]
+- [ref-title cli-ci-json]
+- [ref-title cli-run]
+- [ref-title cli-exit-code]
+- [ref-title cli-diagnostics]
+- [ref-title cli-profile]
+- [ref-title cli-common-options]
+- [ref-title cli-environment]
+
+## 本を作り、組む
+
+- [ref-title cli-new]
+- [ref-title cli-build]
+- [ref-title cli-build-target]
+- [ref-title cli-build-force-print]
+- [ref-title cli-build-kept]
+- [ref-title cli-build-publication]
+- [ref-title cli-build-galley]
+- [ref-title cli-build-source-map]
+- [ref-title cli-build-timings]
+- [ref-title cli-build-fonts]
+- [ref-title cli-build-snapshot]
+
+## 本を検査し、原稿を整える
+
+- [ref-title cli-checks]
+- [ref-title cli-check]
+- [ref-title cli-lint]
+- [ref-title cli-preflight]
+- [ref-title cli-format]
+- [ref-title cli-fmt]
+- [ref-title cli-migrate]
+
+## プラグインを取る、作る
+
+- [ref-title cli-plugin]
+- [ref-title cli-plugin-lock]
+- [ref-title cli-plugin-fetch]
+- [ref-title cli-emet-compile]
+
+## ほかの形式から取り込む
+
+- [ref-title cli-import]
+- [ref-title cli-import-markdown]
+- [ref-title cli-import-aozora]
+- [ref-title cli-import-latex]
+- [ref-title cli-import-tikz]
+- [ref-title cli-import-bibtex]
+
+## 表紙、PDF、図、字数を扱う
+
+- [ref-title cli-pdf]
+- [ref-title cli-cover]
+- [ref-title cli-pdf-replace]
+- [ref-title cli-svg]
+- [ref-title cli-stats]
+
+## 調べる、試す
+
+- [ref-title cli-inspecting]
+- [ref-title cli-help]
+- [ref-title cli-explain]
+- [ref-title cli-inspect]
+- [ref-title cli-repl]
+
+## エディタやアプリとつなぐ
+
+- [ref-title cli-editor]
+- [ref-title cli-lsp]
+- [ref-title cli-kinsoku]
+- [ref-title cli-specimen]
+- [ref-title cli-aleph-regex-matches]
+- [ref-title cli-aleph-anchor]
+
+## 道具のバージョンを固定する
+
+- [ref-title cli-suite-lock]
+- [ref-title cli-suite-lock-format]
+- [ref-title cli-suite-lock-tree-hash]
+- [ref-title cli-suite-lock-finalize]
+- [ref-title cli-suite-lock-verify]
+
+@label dev-reading
+## 書き方の見かた
+
+コマンドの書き方は、次の記号で書きます。
+
+| 記号 | 意味 |
+|---|---|
+| [code: \[ \]] | 省けます |
+| [code: \|] | どれか一つを書きます |
+| [code: DIR]、[code: FILE] などの大文字 | 自分の値に置き換えます |
+
+[code: -o]、[code: --output] のように並べたものは、どちらを書いても同じです。
+
+このリファレンスでは、次の言葉を使います。
+
+= プラグイン
+  Golem か Aleph に機能を足すファイルです。Golem のものは [code: .wasm]、Aleph のものは [code: .js] です。二つは別のもので、入れ替えては使えません。
+= ABI
+  Golem と、コンパイルしたプラグインとのあいだの、関数とデータの約束です。
+= Emet
+  本の中で使う関数を書くための、小さなプログラミング言語です。[code: .emet] のファイルに書きます。
+= SDK
+  プラグインを書くためのライブラリです。
+= diagnostic
+  Golem が報告する、エラー、警告、notice、info をまとめた呼び名です。
+= フィルタ
+  一つの原稿の文書を受け取り、書き換えて返す処理です。
+= ターゲット
+  [code: golem build] が作るものの種類です。
+
+このリファレンスの文と例は、CC0 1.0 で配ります。
+自由に写して使えます。

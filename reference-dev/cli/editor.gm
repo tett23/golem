@@ -1,0 +1,144 @@
+@label cli-editor
+# エディタとつなぐ
+
+エディタや、[code: golem] を動かすアプリのためのコマンドです。
+
+@label cli-lsp
+## [code: golem lsp] 言語サーバー
+
+書き方：[code: golem lsp]
+
+LSP のサーバーを、標準入出力で動かします。
+原稿のエラー、補完、定義への移動などを、エディタに渡します。
+引数はありません。
+
+エディタの設定には、コマンドを [code: golem]、引数を [code: lsp] と書きます。
+対象は、[code: .gm] のファイルです。
+
+関係する項目：
+
+- [ref-title cli-build-snapshot]
+
+@label cli-kinsoku
+## [code: golem kinsoku] 禁則の設定を読む
+
+書き方：[code: golem kinsoku \[PATH\] \[--schema 1\|2\] \[--snapshot-stdin\]]
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: PATH] | 今のフォルダ | ここから親へたどって、本を探します |
+| [code: --schema] | [code: 1] | 出す JSON のバージョンです。[code: 2] では、段落のスタイルごとの設定も出ます |
+| [code: --snapshot-stdin] | 保存したファイルを読みます | 標準入力の中身を代わりに使います。バージョン 2 だけで使えます |
+
+例：
+
+```sh
+golem kinsoku
+```
+
+```json
+{"schema":1,"project":"/home/me/my-book","composition":{"kinsoku":"strict","hangingPunctuation":false}}
+```
+
+関係する項目：
+
+- [ref-title cli-build-snapshot]
+
+@label cli-specimen
+## [code: golem specimen] フォントの見本を組む
+
+書き方：[code: golem specimen \[--capabilities\]]
+
+フォントの見本を組むためのコマンドです。
+アプリが、中だけで使います。
+
+[code: --capabilities] を付けると、この環境で使えるかどうかと、やりとりのバージョンを出します。
+
+例：
+
+```sh
+golem specimen --capabilities
+```
+
+```json
+{"available":true,"version":1}
+```
+
+関係する項目：
+
+- [ref-title cli-aleph-regex-matches]
+
+@label cli-aleph-regex-matches
+## [code: golem aleph regex-matches] 正規表現スタイルの当たるところ
+
+書き方：[code: golem aleph regex-matches \[PROJECT\] \[--snapshot-stdin\]]
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: PROJECT] | 今のフォルダ | 本のフォルダです |
+| [code: --snapshot-stdin] | 保存したファイルを読みます | 標準入力の中身を代わりに使います |
+
+正規表現で当てるスタイルが、原稿のどこに当たるかを、一行の JSON で出します。
+
+例：
+
+```sh
+golem aleph regex-matches
+```
+
+関係する項目：
+
+- [ref-title cli-build-snapshot]
+
+@label cli-aleph-anchor
+## [code: golem aleph anchor] 原稿の場所を覚える
+
+書き方：
+
+```sh
+golem aleph anchor encode --start BYTES --end BYTES [FILE]
+golem aleph anchor resolve --path JSON [FILE]
+```
+
+| 引数 | 省いたとき | はたらき |
+|---|---|---|
+| [code: --start]、[code: --end] | 省けません | 範囲です。先頭からのバイト数で書きます |
+| [code: --path] | 省けません | [code: encode] が出した [code: path] です |
+| [code: FILE] | 標準入力 | 原稿です |
+
+[code: encode] は、原稿の範囲を、段落などの木の中の場所に変えます。
+出力の [code: path] が段落などの場所で、[code: start] と [code: end] は、その段落などの先頭からのバイト数です。
+
+[code: resolve] は、[code: path] の段落などの全体が、今の原稿のどこにあるかを出します。
+もとの範囲は、[code: resolve] の [code: start] に、[code: encode] の [code: start] と [code: end] をそれぞれ足すと求まります。
+見つからないときは、[code: {"found":false}] を出します。
+
+例：次の原稿の「文」の場所を覚えます。
+
+```golem
+# 題
+
+本文。
+```
+
+```sh
+golem aleph anchor encode --start 10 --end 13 chapters/01.gm
+```
+
+```json
+{"sha256":"66013358a477da1bc92018f7a06063042d8fe166988432547397c972f1f73d15","path":[{"kind":"NParagraph","index":0}],"start":3,"end":6,"start_pos":{"line":2,"utf16_col":1},"end_pos":{"line":2,"utf16_col":2}}
+```
+
+例：原稿を直した後に、段落の今の場所を調べます。
+
+```sh
+golem aleph anchor resolve --path '[{"kind":"NParagraph","index":0}]' chapters/01.gm
+```
+
+```json
+{"found":true,"start":7,"end":17,"start_pos":{"line":2,"utf16_col":0},"end_pos":{"line":3,"utf16_col":0}}
+```
+
+関係する項目：
+
+- [ref-title cli-aleph-regex-matches]

@@ -1,0 +1,141 @@
+@label golem-plugin-start
+# Golem のプラグインを作る
+
+Golem のプラグインは、一つの WebAssembly のファイル（[code: .wasm]）です。
+原稿の命令を足したり、組む前の文書を書き換えたりできます。
+このページでは、Rust でプラグインを一つ作り、本で使います。
+
+命令を足すだけなら、本の中に Emet の関数を書くほうが手軽です。
+Rust のライブラリを使う、大きな計算をする、一つのファイルで人に配る、というときにプラグインを作ります。
+
+@notoc
+## 用意するもの
+
+- [code: golem] のコマンド。[ref-title cli-get] で入れます。
+- Rust 1.99.1 と、ターゲット [code: wasm32-unknown-unknown]。
+- 試すための本。[code: golem new] で作れます。
+
+ターゲットは、次のコマンドで足します。
+
+```sh
+rustup target add wasm32-unknown-unknown
+```
+
+@notoc
+## 手順
+
++ ライブラリのクレートを作り、[code: Cargo.toml] を次のようにします。
++ [code: src/lib.rs] を書きます。
++ [code: cargo build --release --target wasm32-unknown-unknown] でビルドします。
++ できた [code: target/wasm32-unknown-unknown/release/price.wasm] を、本の [code: plugins/] に写します。
++ 本の [code: manifest.toml] でプラグインを宣言します。
++ 原稿で命令を使い、[code: golem build] を動かします。
+
+SDK は crates.io にありません。
+Golem のリポジトリを、使う [code: golem] と同じバージョンのタグで取り、そのパスを書きます。
+v0.1.0-rc4 の次のリリースからは、[code: extensions/golem-plugin-sdk] にあります。
+
+```toml
+[package]
+name = "price"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+golem-plugin-sdk = { path = "../golem/extensions/golem-plugin-sdk" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true
+```
+
+例：税抜きの値段から、税込みの値段を足して出す命令 [code: price] です。
+
+```rust
+use golem_plugin_sdk::ir::{Inline, Span};
+use golem_plugin_sdk::{Arg, ArgValue, Description, Diagnostic, Request, Response, Severity, export_plugin};
+
+fn describe() -> Description {
+    Description {
+        commands: vec!["price".into()],
+        ..Description::default()
+    }
+}
+
+fn invoke(request: Request) -> Response {
+    let Request::Command(command) = request else {
+        unreachable!("宣言していない種類の要求は来ません");
+    };
+    match command.args.as_slice() {
+        [Arg::Positional(ArgValue::Int(yen))] => {
+            let text = format!("{}円（税込{}円）", yen, yen * 110 / 100);
+            Response::inlines(vec![text_at(command.span, text)])
+        }
+        _ => Response::inlines(vec![]).with(Diagnostic {
+            code: "bad-args".into(),
+            severity: Severity::Error,
+            span: command.span,
+            message: "price には税抜きの値段を整数で一つ書きます".into(),
+        }),
+    }
+}
+
+fn text_at(span: Span, text: String) -> Inline {
+    Inline::Text { span, text, origins: None }
+}
+
+export_plugin!(describe, invoke);
+```
+
+[code: manifest.toml] には、次のように書き足します。
+
+```toml
+[plugins.price]
+path = "plugins/price.wasm"
+```
+
+原稿には、次のように書きます。
+
+```golem
+定価は[price 1200]です。
+```
+
+@notoc
+## 結果
+
+「定価は1200円（税込1320円）です。」と組まれます。
+
+整数でないものを渡すと、プラグインが返したエラーが、原稿の場所といっしょに出ます。
+
+```text
+chapters/01.gm:3:4: error[price/bad-args]: price には税抜きの値段を整数で一つ書きます
+```
+
+@notoc
+## うまくいかないとき
+
+= [code: G06005] が出る
+  プラグインを読み込めません。
+  ABI のバージョンが違うときも、このコードです。使う [code: golem] と同じバージョンの SDK でビルドしなおします。
+= [code: G06007] が出る
+  命令の名前が、組みこみの命令と同じです。
+  別の名前にするか、[ref-title golem-plugin-manifest] の [code: overrides] に書きます。
+= [code: G06009] が出る
+  プラグインの実行が止まったか、返したデータの形が正しくありません。
+  メッセージに理由が出ます。
+= [code: G06104] が出る
+  [code: path] に書いた場所に、ファイルがありません。
+
+コードの説明は、[code: golem explain G06009] のようにして読めます。
+
+関係する項目：
+
+- [ref-title golem-plugin-sdk]
+- [ref-title golem-plugin-abi]
+- [ref-title golem-plugin-manifest]
+- [ref-title dev-top]

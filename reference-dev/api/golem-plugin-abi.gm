@@ -1,0 +1,275 @@
+@label golem-plugin-abi
+# プラグインの ABI
+
+Golem とプラグインの約束です。
+SDK を使わずにプラグインを書くときや、ほかの言語の SDK を作るときに読みます。
+今の ABI のバージョンは 9 です。
+
+やりとりするデータは CBOR（RFC 8949）です。
+形は CDDL（RFC 8610）で書かれていて、次のファイルが正です。
+
+- [link "https://github.com/tett23/golem/blob/main/modules/golem-doc/schema/golem-doc.cddl": modules/golem-doc/schema/golem-doc.cddl]
+
+使う [code: golem] と同じバージョンのタグのファイルを読みます。
+ABI は、リリースのあいだで変わることがあります。
+
+@label golem-plugin-exports
+## エクスポートする関数
+
+プラグインは、次のものをエクスポートします。
+
+| 名前 | 型 | はたらき |
+|---|---|---|
+| [code: memory] | メモリ | データの受け渡しに使うメモリです |
+| [code: golem_abi_version] | [code: () -> i32] | ABI のバージョンを返します。今は 9 です |
+| [code: golem_describe] | [code: () -> i64] | 持っている命令とフィルタを返します |
+| [code: golem_alloc] | [code: (i32) -> i32] | 渡した長さの場所を用意し、その位置を返します |
+| [code: golem_invoke] | [code: (i32, i32) -> i64] | 要求の位置と長さを受け取り、応答を返します |
+| [code: golem_check_data] | [code: (i32, i32) -> i64] | 渡されたファイルの中身を調べます。無くてもかまいません |
+
+[code: i64] の戻り値は、上位 32 ビットが位置、下位 32 ビットが長さです。
+そこに置いた CBOR を Golem が読みます。
+
+Golem は、呼び出しのたびに新しいインスタンスを作ります。
+前の呼び出しで書いたメモリは残りません。
+確保した場所を解放する関数は呼ばれないので、要りません。
+
+例：文書を変えずに返すフィルタ [code: same] を、WebAssembly のテキスト形式で書きます。
+
+```wat
+(module
+  (memory (export "memory") 2)
+  (global $heap (mut i32) (i32.const 1024))
+  ;; golem_describe の CBOR: {"filters": ["same"]}
+  (data (i32.const 16) "\a1\67filters\81\64same")
+  (func (export "golem_abi_version") (result i32) (i32.const 9))
+  (func (export "golem_alloc") (param $n i32) (result i32)
+    (local $p i32) (local $short i32)
+    (local.set $p (global.get $heap))
+    (global.set $heap (i32.add (local.get $p) (local.get $n)))
+    ;; 足りないページ（64 KiB）の数だけ、メモリを増やす
+    (local.set $short
+      (i32.sub
+        (i32.shr_u (i32.add (global.get $heap) (i32.const 65535))
+          (i32.const 16))
+        (memory.size)))
+    (if (i32.gt_s (local.get $short) (i32.const 0))
+      (then
+        (if (i32.eq (memory.grow (local.get $short)) (i32.const -1))
+          (then (unreachable)))))
+    (local.get $p))
+  (func (export "golem_describe") (result i64)
+    (i64.or (i64.shl (i64.const 16) (i64.const 32)) (i64.const 15)))
+  (func (export "golem_invoke") (param $ptr i32) (param $len i32)
+    (result i64)
+    (local $out i32) (local $doc i32)
+    ;; 要求は [1, 名前, 文書, 文脈, データ]
+    ;; 名前は 24 バイト未満、文脈とデータは空（0x80）とする
+    ;; 応答の [文書, []] を、要求のあった場所に組み立てる
+    ;; $out は、文書の一つ前のバイトの位置
+    (local.set $out
+      (i32.add (i32.add (local.get $ptr) (i32.const 2))
+        (i32.and
+          (i32.load8_u (i32.add (local.get $ptr) (i32.const 2)))
+          (i32.const 31))))
+    (local.set $doc
+      (i32.sub
+        (i32.sub (i32.add (local.get $ptr) (local.get $len))
+          (local.get $out))
+        (i32.const 3)))
+    ;; 文書の前に「二つの要素の配列」の 0x82 を書く
+    ;; 文書の後ろの文脈の 0x80 は、空の diagnostic の配列になる
+    (i32.store8 (local.get $out) (i32.const 0x82))
+    (i64.or (i64.shl (i64.extend_i32_u (local.get $out)) (i64.const 32))
+      (i64.extend_i32_u (i32.add (local.get $doc) (i32.const 2))))))
+```
+
+[code: wat2wasm same.wat -o same.wasm] で [code: .wasm] にします。
+この例は、データも文脈も受け取らないので、要求の終わりの二つの空の配列は、1 バイトずつです。
+
+長い原稿の要求は、数メガバイトになることがあります。
+[code: golem_alloc] では、足りない分のメモリを [code: memory.grow] で増やします。
+
+関係する項目：
+
+- [ref-title golem-plugin-describe]
+- [ref-title golem-plugin-request]
+- [ref-title golem-plugin-limits]
+
+@label golem-plugin-describe
+## [code: golem_describe] の応答
+
+プラグインが持つものを、欄の名前から配列へのマップで返します。
+使わない欄は書かなくてかまいません。
+知らない欄や、二度書いた欄があると、[code: G06005] のエラーになります。
+[code: context] に知らない名前を書くと、[code: G06105] のエラーになります。
+
+| 欄 | 要素 | 中身 |
+|---|---|---|
+| [code: commands] | 文字列 | 行の中の命令の名前です。[code: \[名前\]] で呼びます |
+| [code: blocks] | 文字列 | 行の先頭の命令の名前です。[code: @名前] で呼びます |
+| [code: filters] | 文字列 | フィルタの名前です |
+| [code: data] | 文字列 | 受け取るファイルの名前です。[code: "*"] だけを書くと、どの名前も受け取ります |
+| [code: context] | 文字列 | 受け取る本の設定です。[code: "writing-mode"] と [code: "vertical-numbers"] があります |
+| [code: channels] | [code: \[名前, 順, 位置の有無\]] | 用語集や人名索引のような、本じゅうの項目を集めた一覧です。順は、0 が文書に出てきた順、1 が読みの順です |
+| [code: math-delimiters] | 文字列 | 足す数式の区切りです。[code: "$"] と [code: "$$"] だけを書けます |
+
+例：命令を一つ持つ応答の中身です。
+
+```text
+{"commands": ["price"]}
+```
+
+関係する項目：
+
+- [ref-title golem-plugin-request]
+- [ref-title golem-plugin-declare]
+
+@label golem-plugin-request
+## [code: golem_invoke] の要求
+
+要求は、先頭の数で種類がわかる配列です。
+
+| 種類 | 形 |
+|---|---|
+| 行の中の命令 | [code: \[0, 名前, 引数, 本文, 位置, 文脈, データ\]] |
+| フィルタ | [code: \[1, 名前, 文書, 文脈, データ\]] |
+| 行の先頭の命令 | [code: \[2, 名前, 引数, 本体, 位置, 文脈, データ\]] |
+
+それぞれの中身は、次のとおりです。
+
+| 欄 | 形 | 説明 |
+|---|---|---|
+| 引数 | [code: \[0, 値\]] か [code: \[1, 名前, 値\]] の配列 | 名前の無い引数と、[code: 名前=値] の引数です |
+| 本文 | 行の中の要素の配列の配列 | [code: :] の後に書いた文章です。命令を読んだ後の形で渡ります |
+| 本体 | ブロックの配列 | 字下げして書いた文章です。命令を読んだ後の形で渡ります |
+| 位置 | [code: \[ファイル, 始まり, 終わり\]] | 命令を書いた場所です。単位はバイトです |
+| 文書 | [code: \[9, ファイル, ブロックの配列\]] | 一つの原稿の全体です。先頭の 9 は ABI のバージョンです |
+| 文脈 | [code: \[名前, 値\]] の配列 | [code: context] に書いた設定だけが入ります |
+| データ | [code: \[名前, バイト列\]] の配列 | [code: manifest.toml] の [code: data] のファイルの中身です。名前の順に並びます |
+
+引数の値は、次のどれかです。
+
+- 64 ビットの整数
+- 分数（タグ 30）。小数はこの形で渡ります
+- 文字列
+- 真偽値
+- null
+- 範囲。[code: {"first": 1, "last": 3}] の形で、両端を含みます
+- 値の配列
+
+文脈の値は、次のとおりです。
+
+| 名前 | 値 |
+|---|---|
+| [code: writing-mode] | [code: horizontal]、[code: vertical] |
+| [code: vertical-numbers] | [code: kanji]、[code: kanji-digits]、[code: tcy]、[code: auto]、[code: auto-digits] |
+
+関係する項目：
+
+- [ref-title golem-plugin-response]
+- [ref-title golem-plugin-describe]
+
+@label golem-plugin-response
+## [code: golem_invoke] の応答
+
+応答は [code: \[出力, diagnostic の配列\]] です。
+出力の形は、要求の種類で決まります。
+
+| 要求 | 出力 |
+|---|---|
+| 行の中の命令 | 行の中の要素の配列 |
+| フィルタ | 文書 |
+| 行の先頭の命令 | [code: \[ブロックの配列, 画像の配列\]] |
+
+画像は [code: \[名前, 形式, バイト列\]] です。
+形式は [code: "svg"]、[code: "png"]、[code: "jpeg"] のどれかです。
+図版の画像の場所に [code: plugin:名前] と書くと、その画像を指します。
+画像は、一つの応答で合わせて 64 MiB までです。
+どの図版からも使わない画像を返すと、エラーになります。
+
+diagnostic は [code: \[コード, 重さ, 位置, 文\]] です。
+コードは、英字の小文字で始め、英字の小文字、数字、[code: -] で書きます。
+重さは、0 がエラー、1 が警告です。
+Golem は、コードの前に [code: manifest.toml] の名前を付けて、[code: price/bad-args] のように出します。
+
+出力と diagnostic の位置には、要求にあった位置だけを使えます。
+命令では、命令を書いた場所と、本文や本体の中にあった位置です。
+フィルタでは、文書の中にあった位置と、原稿の先頭（[code: \[ファイル, 0, 0\]]）です。
+
+行の先頭の命令からは、見出し、目次などの一覧、改ページ、行アキを返せません。
+ブロックにラベルを付けることもできません。
+図版は、ブロックの配列の一番外側にだけ置けます。
+箇条書きや引用の中には置けません。
+
+関係する項目：
+
+- [ref-title golem-plugin-request]
+- [ref-title golem-plugin-check-data]
+
+@label golem-plugin-check-data
+## [code: golem_check_data] の要求と応答
+
+[code: manifest.toml] の [code: data] で渡したファイルを、読んだときに一度だけ調べます。
+この関数が無いプラグインでは、調べません。
+
+要求は [code: \[データ\]] です。
+データの形は、[ref-title golem-plugin-request] と同じです。
+
+応答は、[code: \[コード, 重さ, 名前, 行, 文\]] の配列です。
+誤りが無ければ、空の配列を返します。
+
+| 欄 | 値 |
+|---|---|
+| 名前 | 誤りのあるデータの名前です。どのデータの誤りでもないときは null にします |
+| 行 | 1 から数えた行です。ファイル全体の誤りは null にします。名前が null のときは、行も null にします |
+
+diagnostic は、データのファイルの行を指して出ます。
+
+```text
+data/codes.txt:2:1: warning[more/empty-line]: 空の行があります
+```
+
+関係する項目：
+
+- [ref-title golem-plugin-sdk-check-data]
+- [ref-title golem-plugin-exports]
+
+@label golem-plugin-limits
+## プラグインの制限
+
+プラグインは、外の世界に触れません。
+ファイル、ネットワーク、時計、乱数は使えません。
+必要なファイルは、[code: data] で受け取ります。
+
+| もの | 決まり |
+|---|---|
+| import | 一つも使えません。WASI も使えません |
+| スレッド | 使えません |
+| メモリ | 一つのインスタンスで 256 MiB まで |
+| 実行の量 | 一回の呼び出しで WebAssembly の命令 10 億個ぶんまで。フィルタは、文書の CBOR の 1 バイトごとに 1 万を足します |
+| データ | 一つのプラグインで合わせて 64 MiB まで |
+
+上限を超えると、[code: G06009] か [code: G06103] のエラーになります。
+
+使った実行の量は、環境変数 [code: GOLEM_DEBUG_PLUGIN_FUEL] に値を入れて動かすと、呼び出しごとに標準エラー出力に出ます。
+
+```sh
+GOLEM_DEBUG_PLUGIN_FUEL=1 golem check
+```
+
+```text
+golem-debug-fuel: mode=2 request=22 fuel=1000000000 used=32883 status=0
+```
+
+| 欄 | 中身 |
+|---|---|
+| [code: mode] | 呼んだ関数です。0 は [code: golem_abi_version]、1 は [code: golem_describe]、2 は [code: golem_invoke]、3 は [code: golem_check_data] です |
+| [code: request] | 要求のバイト数です |
+| [code: fuel] | 実行の量の上限です |
+| [code: used] | 使った実行の量です |
+| [code: status] | 結果です。0 は成功、2 は上限を超えたこと、ほかの数は別の失敗を表します |
+
+関係する項目：
+
+- [ref-title golem-plugin-exports]

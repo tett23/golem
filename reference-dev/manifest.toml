@@ -1,0 +1,82 @@
+# プログラムを書く人のためのリファレンス（docs/adr/0832-write-the-online-reference-in-gm.md）。
+# 順に読む本ではなく、一つの項目を引いて読む文書である。
+
+[[chapters]]
+file = "top.gm"
+
+[[chapters]]
+file = "api/golem-plugin-start.gm"
+
+[[chapters]]
+file = "api/golem-plugin-manifest.gm"
+
+[[chapters]]
+file = "api/golem-plugin-sdk.gm"
+
+[[chapters]]
+file = "api/golem-plugin-abi.gm"
+
+[[chapters]]
+file = "api/aleph-plugin-start.gm"
+
+[[chapters]]
+file = "api/aleph-plugin-api.gm"
+
+[[chapters]]
+file = "api/aleph-plugin-items.gm"
+
+[[chapters]]
+file = "cli/get.gm"
+
+[[chapters]]
+file = "cli/ci.gm"
+
+[[chapters]]
+file = "cli/run.gm"
+
+[[chapters]]
+file = "cli/new.gm"
+
+[[chapters]]
+file = "cli/build.gm"
+
+[[chapters]]
+file = "cli/check.gm"
+
+[[chapters]]
+file = "cli/format.gm"
+
+[[chapters]]
+file = "cli/plugin.gm"
+
+[[chapters]]
+file = "cli/import.gm"
+
+[[chapters]]
+file = "cli/pdf.gm"
+
+[[chapters]]
+file = "cli/inspect.gm"
+
+[[chapters]]
+file = "cli/editor.gm"
+
+[[chapters]]
+file = "cli/suite-lock.gm"
+
+[metadata]
+id = "urn:uuid:0fefeffa-3e23-40b0-8d45-3655c08ff547"
+title = "Golem 開発者リファレンス"
+title-reading = "ゴーレムかいはつしゃりふぁれんす"
+language = "ja"
+date = 2026-12-31
+publisher = "Golem プロジェクト"
+
+[[metadata.creators]]
+name = "Golem プロジェクト"
+role = "author"
+
+[targets.html]
+
+[source]
+paragraph-separator = "blank-line"

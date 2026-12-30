@@ -53,10 +53,11 @@ files = ["chapters/01.gm", "chapters/02.gm"]
 - [code: overrides] は、プラグインが組み込みのコマンドを上書きするときに、そのコマンドの名前を並べる。宣言のない上書きはエラーになる。プラグインを足しただけで既存の原稿の意味が黙って変わるのを防ぐためである。
 - [code: \[\[filters\]\]] は、どのファイルにどのフィルタを適用するかを宣言する。複数のフィルタは宣言の順に適用する。
 
-上書きできるのは、表示だけに関わるインラインのコマンドである。
-[code: strong]、[code: bold]、[code: italic]、[code: code]、[code: ruby]、[code: kenten]、[code: color]、[code: style]、[code: tcy]、[code: number-text] の十を上書きできる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0031-adr-code-mismatches.md]（docs/adr の ADR 0031「ADR とコードの四つの食い違いを、どちらに合わせるか」）]
-ブロックコマンドと、文書構造、参照、注、チャネル（原稿のファイルをまたいで値を受け渡す仕組み。第[ref-number ir]章の「[ref-title channels]」の節）に関わるコマンド（[code: ref-number]、[code: ref-title]、[code: ref-page]、[code: note]、[code: sidenote]、[code: endnote]、[code: index]、[code: cite]）と、[code: aki] は上書きできない。
-これらは S1 の集約が前提にする情報を作るので、プラグインが置き換えると、番号やチャネルの不変条件を処理系が保証できなくなる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/golem-eval/adr/0002-file-evaluation.md]（golem-eval ADR 0002「ファイル内評価（S0）」）]
+組み込みのコマンドは、次に挙げるもののほかは、どれも上書きできる。
+行の中で使うインラインのコマンドは [code: overrides] に、[code: @] で始まるブロックコマンドは [code: block-overrides] に、名前を並べる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md]（root ADR 0453「組み込みのコマンドを、名前を並べた取り込みとプラグインで上書きできるようにする」）]
+上書きできないブロックコマンドは、[code: import]、[code: set]、[code: channel]、[code: manifest]、[code: style-def]、[code: hyphenation-exceptions]、[code: frame]、[code: hide]、[code: math] と、[code: label] や [code: caption] のような、次のブロックに付ける属性である。
+上書きできないインラインのコマンドは、[code: hide] と [code: math] である。
+取り込みや変数、属性は、評価がほかのすべてのコマンドを読む前提になる。[note: [style :url: https://github.com/tett23/golem/blob/main/docs/adr/0742-define-non-overridable-primitive-commands.md]（root ADR 0742「上書きできない基礎的な命令の用語と基準を定め、root ADR 0471 の二区分を再定義する」）]
 
 コマンドの名前は、上書きを宣言したプラグインのコマンド、組み込みのコマンド、プラグインのコマンドの順に探す。[index reading="overrides": overrides]
 二つのプラグインが同じ名前のコマンドを提供すると、プロジェクトの読み込みの時点でエラーになる。
