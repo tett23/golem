@@ -18,8 +18,9 @@ module Golem.Markdown.LaTeX.Expand
     readManuscript,
     manuscriptFiles,
     Theorem (..),
+    TheoremNumbers (..),
     manuscriptTheorems,
-    theoremNotice,
+    theoremDeclarations,
 
     -- * Expanding
     Place,
@@ -115,9 +116,20 @@ data Found = Found
     foundInStyle :: !Bool
   }
 
--- | A declaration of @\\newtheorem@: its environment, its source, and where it stands.
+-- | How @\\newtheorem@ numbers an environment: not at all, or with a counter of its own or another's (root ADR 0855).
+data TheoremNumbers
+  = Unnumbered
+  | -- | in all of the manuscript, or in each of what the counter counts
+    OwnNumbers !(Maybe Text)
+  | -- | the counter of an environment, or another one
+    NumbersOf !Text
+  deriving stock (Eq, Show)
+
+-- | A declaration of @\\newtheorem@: its environment, the word of its head, its numbers, its source on one line, and where it stands.
 data Theorem = Theorem
   { theoremName :: !Text,
+    theoremWord :: !Text,
+    theoremNumbers :: !TheoremNumbers,
     theoremSource :: !Text,
     theoremAt :: !Place,
     theoremEnd :: !Int,
@@ -142,13 +154,19 @@ data Manuscript = Manuscript
 manuscriptFiles :: Manuscript -> [(Text, ByteString)]
 manuscriptFiles m = [(fileName f, fileBytes f) | f <- IntMap.elems (msFiles m)]
 
--- | The environments that @\\newtheorem@ declares, by their names.
+-- | The environments that @\\newtheorem@ declares, by their names: the first declaration of each.
 manuscriptTheorems :: Manuscript -> Map Text Theorem
-manuscriptTheorems m = Map.fromListWith (\_ old -> old) [(theoremName t, t) | t <- reverse (msTheorems m), not (theoremName t `Set.member` mappedEnvironments)]
+manuscriptTheorems m = Map.fromListWith (\_ old -> old) [(theoremName t, t) | t <- theoremDeclarations m, not (T.null (theoremName t) || theoremName t `Set.member` mappedEnvironments)]
 
--- | The styles to add for a theorem.
-theoremNotice :: Theorem -> Remark
-theoremNotice t = Remark "G10107" (fst (theoremAt t)) (snd (theoremAt t), theoremEnd t) ("定理の環境 `" <> theoremName t <> "` を段落スタイルにします。style.toml に、段落スタイル `" <> theoremName t <> "` と `[theorems." <> theoremName t <> "]` を足してください（宣言: " <> oneLine (theoremSource t) <> "）")
+-- | The declarations of @\\newtheorem@ in their order, a file that is read twice having them once.
+theoremDeclarations :: Manuscript -> [Theorem]
+theoremDeclarations m = go Set.empty (reverse (msTheorems m))
+  where
+    go seen = \case
+      t : rest
+        | theoremAt t `Set.member` seen -> go seen rest
+        | otherwise -> t : go (Set.insert (theoremAt t) seen) rest
+      [] -> []
 
 type Reader m = FilePath -> m LatexFile
 
@@ -223,8 +241,8 @@ collect env file text = do
           | opensCondition word = go at (Open groups (conditions + 1) environments) unread rest
           | word == "fi" = go at (Open groups (max 0 (conditions - 1)) environments) unread rest
           | word == "newtheorem",
-            Just (name, end) <- readTheorem rest = do
-              unless local . modify' $ \m -> m {msTheorems = Theorem name (textUpTo t end) (file, offset t) (offset end) (collectInStyle env) : msTheorems m}
+            Just (name, shown, numbers, end) <- readTheorem rest = do
+              unless local . modify' $ \m -> m {msTheorems = Theorem name shown numbers (oneLine (textUpTo t end)) (file, offset t) (offset end) (collectInStyle env) : msTheorems m}
               same end
           | Just ending <- lookup word loaders,
             Just (options, names, end) <- readLoader rest = do
@@ -375,14 +393,18 @@ readLoader t = do
   let (date, end) = fromMaybe ("", after) (readOptional after)
   pure (T.intercalate ", " (filter (not . T.null) [options, date]), filter (not . T.null) (map T.strip (T.splitOn "," names)), end)
 
--- | The name of the environment that @\\newtheorem@ declares, and what follows the declaration.
-readTheorem :: Text -> Maybe (Text, Text)
+-- | The name of the environment that @\\newtheorem@ declares, the word of its head and its numbers, and what follows the declaration.
+readTheorem :: Text -> Maybe (Text, Text, TheoremNumbers, Text)
 readTheorem t = do
-  (name, rest) <- readGroup (skipArgumentSpace (fromMaybe t (T.stripPrefix "*" t)))
-  (_, after) <- readGroup (skipArgumentSpace (withoutOptional rest))
-  pure (T.strip name, withoutOptional after)
+  (name, rest) <- readGroup (skipArgumentSpace (fromMaybe t unnumbered))
+  let (shared, afterShared) = optional rest
+  (shown, after) <- readGroup (skipArgumentSpace afterShared)
+  let (within, end) = optional after
+      numbers = if isJust unnumbered then Unnumbered else maybe (OwnNumbers within) NumbersOf shared
+  pure (T.strip name, shown, numbers, end)
   where
-    withoutOptional s = maybe s snd (readOptional (skipArgumentSpace s))
+    unnumbered = T.stripPrefix "*" t
+    optional s = maybe (Nothing, s) (\(value, rest) -> (Just (T.strip value), rest)) (readOptional (skipArgumentSpace s))
 
 -- | What follows the end of an environment that is no TeX; nothing when it does not end.
 afterVerbatim :: Text -> Text -> Text
@@ -562,14 +584,14 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
         kept = reverse (eKept s)
 
     known = meanings manuscript
-    defined = Set.fromList (map nameOf (msFound manuscript))
+    defined = Set.fromList (map nameOf (msFound manuscript)) <> Set.mapMonotonic (True,) (Map.keysSet (manuscriptTheorems manuscript))
     macros = Map.mapMaybeWithKey insertable known
     insertable name = \case
       Insert _ -> Just Nothing
       Refuse why | name `Set.notMember` beyond -> Just (Just why)
       _ -> Nothing
     beyond = Set.fromList [nameOf f | f <- msFound manuscript, isJust (defProblem (foundDefinition f))]
-    theorems = Map.fromList [(theoremAt t, t) | t <- msTheorems manuscript]
+    theorems = Set.fromList (map theoremAt (msTheorems manuscript))
 
     -- the definitions that are taken out of the text: those that a call can use, and those of the names that the table writes
     taken = Set.fromList [foundAt f | f <- msFound manuscript, usable f]
@@ -635,9 +657,8 @@ expandManuscript reader manuscript refused = fmap finished <$> runExceptT (execS
       | word == "makeatletter" = takenOut rest ReadAsDefinition >>= walk ctx True
       | word == "makeatother" = takenOut rest ReadAsDefinition >>= walk ctx False
       | word == "newtheorem",
-        Just theorem <- (`Map.lookup` theorems) =<< here,
-        Just (_, end) <- readTheorem rest = do
-          say (theoremNotice theorem)
+        maybe False (`Set.member` theorems) here,
+        Just (_, _, _, end) <- readTheorem rest =
           consume end ReadAsDefinition
       | isJust (lookup word loaders), Just (_, _, end) <- readLoader rest = consume end ReadAsDefinition
       | word `elem` ["title", "author", "date"], Just (values, end) <- readGroups 1 rest = value values end

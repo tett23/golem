@@ -8,6 +8,7 @@ marked with why.
 module Golem.Markdown.LaTeX.Arrange
   ( arrange,
     blankNode,
+    displayedSource,
     texNodeSpan,
     texSubnodes,
     placedLabels,
@@ -41,9 +42,10 @@ is the text of a range, the second the environments that @\\newtheorem@
 declares.
 -}
 arrange :: (Span -> Text) -> Set Text -> [TexNode] -> [TexNode]
-arrange textOf theorems = nodes
+arrange textOf theorems = nodes False
   where
-    nodes = withLabels . map node
+    -- whether the nodes are in a list or a note, where a theorem has no head (root ADR 0855)
+    nodes inside = withLabels . map (node inside)
 
     -- a label after a heading names it
     withLabels = \case
@@ -52,17 +54,17 @@ arrange textOf theorems = nodes
       n : rest -> n : withLabels rest
       [] -> []
 
-    node = \case
-      TexSection sp level star label content -> let (inner, others) = takeLabel content in TexSection sp level star (label <|> inner) (nodes others)
-      TexEmph sp xs -> TexEmph sp (nodes xs)
-      TexStrong sp xs -> TexStrong sp (nodes xs)
-      TexFootnote sp xs -> TexFootnote sp (nodes xs)
-      TexHref sp url xs -> TexHref sp url (nodes xs)
-      TexItemize sp before items -> TexItemize sp before [TexItem (nodes xs) | TexItem xs <- items]
-      TexEnumerate sp before items -> TexEnumerate sp before [TexItem (nodes xs) | TexItem xs <- items]
-      TexDescription sp items -> TexDescription sp [TexDescItem (nodes <$> l) (nodes xs) | TexDescItem l xs <- items]
-      TexTabular sp pos spec parts -> TexTabular sp pos spec [case part of TexCellNode n -> TexCellNode (node n); _ -> part | part <- parts]
-      TexCaption sp xs -> TexCaption sp (nodes xs)
+    node inside = \case
+      TexSection sp level star label content -> let (inner, others) = takeLabel content in TexSection sp level star (label <|> inner) (nodes inside others)
+      TexEmph sp xs -> TexEmph sp (nodes inside xs)
+      TexStrong sp xs -> TexStrong sp (nodes inside xs)
+      TexFootnote sp xs -> TexFootnote sp (nodes True xs)
+      TexHref sp url xs -> TexHref sp url (nodes inside xs)
+      TexItemize sp before items -> TexItemize sp before [TexItem (nodes True xs) | TexItem xs <- items]
+      TexEnumerate sp before items -> TexEnumerate sp before [TexItem (nodes True xs) | TexItem xs <- items]
+      TexDescription sp items -> TexDescription sp [TexDescItem (nodes True <$> l) (nodes True xs) | TexDescItem l xs <- items]
+      TexTabular sp pos spec parts -> TexTabular sp pos spec [case part of TexCellNode n -> TexCellNode (node inside n); _ -> part | part <- parts]
+      TexCaption sp xs -> TexCaption sp (nodes inside xs)
       TexDisplayMath sp env _ body -> displayed sp env body
       TexInlineMath sp body
         | T.all isSpace written -> TexRaw sp "式が空です"
@@ -73,18 +75,47 @@ arrange textOf theorems = nodes
       TexCite sp keys | any T.null (citeKeys keys) -> TexRaw sp "文献のキーとして読めません"
       TexRuby sp base reading
         | not (all plain base) || T.any (`elem` ("\\{}$" :: String)) reading || T.null (T.strip reading) || all blankNode base -> TexRaw sp "親文字と読みの、文字だけのルビではありません"
-      TexEnvironment sp name option inner -> environment sp name option inner
+      TexEnvironment sp name option inner -> environment inside sp name option inner
       n -> n
 
-    environment sp name option inner
-      | name `elem` ["figure", "table"] = either (TexRaw sp) (if name == "figure" then TexFigure sp else TexTable sp) (float name option (map node inner))
-      | name `elem` ["center", "flushright"], isNothing option = TexAligned sp name (nodes inner)
+    environment inside sp name option inner
+      | name `elem` ["figure", "table"] = either (TexRaw sp) (if name == "figure" then TexFigure sp else TexTable sp) (float name option (map (node inside) inner))
+      | name `elem` ["center", "flushright"], isNothing option = TexAligned sp name (nodes inside inner)
       | name `Set.member` theorems =
           if
-            | not (styleName name) -> TexRaw sp "名前を段落スタイルの名前にできません"
             | Just _ <- option -> TexRaw sp "題のある定理の写し方が決まっていません"
-            | otherwise -> let (label, others) = takeLabel inner in TexTheorem sp name label (nodes others)
+            | inside -> TexRaw sp "リストと注の中の定理には、頭書きが付きません"
+            | startsParagraph content -> TexTheorem sp name label content
+            | otherwise -> TexRaw sp "段落か数式で始まらない定理の写し方が決まっていません"
       | otherwise = TexRaw sp "対応していません"
+      where
+        (label, others) = takeLabel inner
+        content = nodes inside others
+
+    -- the head of a theorem is part of its first paragraph, or of the formula there (root ADR 0855)
+    startsParagraph xs = case dropWhile writesNothing xs of
+      [] -> False
+      n : _ -> case n of
+        TexRaw sp _ -> not (displayedSource (textOf sp))
+        TexText {} -> True
+        TexEmph {} -> True
+        TexStrong {} -> True
+        TexFootnote {} -> True
+        TexLabel {} -> True
+        TexRef {} -> True
+        TexHref {} -> True
+        TexUrl {} -> True
+        TexInlineMath {} -> True
+        TexDisplayMath {} -> True
+        TexCite {} -> True
+        TexRuby {} -> True
+        TexVerb {} -> True
+        _ -> False
+    writesNothing = \case
+      TexDropped {} -> True
+      TexLineBreak _ -> True
+      TexVerb _ body -> T.null body
+      n -> blankNode n
 
     float name placement inEnvironment
       | [content] <- contents, null others, length captions <= 1, length labels <= 1, all oneLined captions = Right (TexFloat placement dropped content (listToMaybe captions) (listToMaybe labels))
@@ -118,6 +149,10 @@ arrange textOf theorems = nodes
     plain = \case
       TexText _ _ -> True
       _ -> False
+
+-- | Whether a source is an environment or a displayed formula, which is no part of a line of text.
+displayedSource :: Text -> Bool
+displayedSource t = any (`T.isPrefixOf` t) ["\\begin{", "$$", "\\["]
 
 -- | A node that says nothing: a comment, a blank line, or spaces.
 blankNode :: TexNode -> Bool
@@ -233,10 +268,6 @@ renameLabels name formula = edited formula [(from, to, "\\label{" <> name label 
 -- | The keys of a citation.
 citeKeys :: Text -> [Text]
 citeKeys = map T.strip . T.splitOn ","
-
--- | Whether Golem can name a paragraph style so.
-styleName :: Text -> Bool
-styleName t = maybe False (isAsciiLower . fst) (T.uncons t) && T.all (\c -> isAsciiLower c || isDigit c || c == '-') t
 
 -- | The labels that have something to name, each with where it is, in order.
 placedLabels :: [TexNode] -> [(Text, Span)]

@@ -20,6 +20,7 @@ module Golem.Markdown.Convert
     largestFile,
     LatexImport (..),
     Treatment (..),
+    LatexTheorem (..),
     importLatex,
     conversionSummary,
     writeGm,
@@ -47,16 +48,18 @@ import Data.Text.Encoding qualified as TE
 import Golem.Doc.Unconverted (unconvertedCommands, unconvertedName)
 import Golem.Markdown.Generated qualified as MdGen
 import Golem.Markdown.Import (convertBlocksOf, convertMarkdown, convertParts, startEscape)
-import Golem.Markdown.LaTeX.Arrange (arrange, blankNode, labelNames, placedLabels, renameLabels, texNodeSpan, texSubnodes)
+import Golem.Markdown.LaTeX.Arrange (arrange, blankNode, displayedSource, labelNames, placedLabels, renameLabels, texNodeSpan, texSubnodes)
 import Golem.Markdown.LaTeX.Expand
 import Golem.Markdown.LaTeX.Generated qualified as TexGen
 import Golem.Markdown.LaTeX.Syntax
+import Golem.Markdown.LaTeX.Theorem (LatexTheorem (..), declarationRemarks, latexTheorems, theoremStyleNames)
 import Golem.Markdown.Math (ProsePart (..), mathCommand, proseWithMath)
 import Golem.Markdown.Parse (footnoteLabels, parseMarkdown, parseMarkdownLines)
 import Golem.Markdown.Syntax (MdSegment (..))
 import Golem.Markdown.TikZ.Generated qualified as TikzGen
 import Golem.Markdown.TikZ.Syntax (TikzItem (..))
 import Golem.Markdown.Tree (Alignment (..), Block, BlockOf (..), Inline (..), ItemOf (..), ListKind (..))
+import Golem.Project.Style.Types (builtinParaStyles)
 import Golem.Syntax.Diagnostic (Diagnostic, Severity (..), diagnostic)
 import Golem.Syntax.Position (LineCol (..), LineIndex, mkLineIndex, offsetToLineCol)
 import Golem.Syntax.Span (FileId (..), mkSpan)
@@ -194,15 +197,17 @@ fileBeside :: FileId -> Int -> FileId
 fileBeside (FileId n) file = FileId (n + file)
 
 {- | An import of LaTeX: the source, unless an error stops it, the warnings,
-the diagnostics, the files that were read, the input first, and what became
-of each byte of the input (root ADR 0835).
+the diagnostics, the files that were read, the input first, what became of
+each byte of the input (root ADR 0835), and the environments that
+@\\newtheorem@ declares, in order (root ADR 0855).
 -}
 data LatexImport = LatexImport
   { liSource :: !(Maybe ByteString),
     liWarnings :: ![ConversionWarning],
     liDiagnostics :: ![Diagnostic],
     liFiles :: ![(Text, ByteString)],
-    liTreatments :: [(ByteSpan, Treatment)]
+    liTreatments :: [(ByteSpan, Treatment)],
+    liTheorems :: ![LatexTheorem]
   }
 
 {- | Convert LaTeX with the files beside it, which the reader gives for a path
@@ -219,7 +224,7 @@ importLatex reader figureAlts name fid bytes
       Left _ -> pure (failed [(name, bytes)] (notUtf8 0 bytes))
       Right text -> readManuscript reader name bytes text >>= either (pure . stopped) (attempt (0 :: Int) Map.empty)
   where
-    failed files d = LatexImport Nothing [] [d] files []
+    failed files d = LatexImport Nothing [] [d] files [] []
 
     stopped (manuscript, stop) =
       let files = manuscriptFiles manuscript
@@ -249,13 +254,20 @@ importLatex reader figureAlts name fid bytes
           (out, ws) = writeGm sources "tex" (lcUnwritten conversion) (lcBlocks conversion)
           inMark at = any (\(ByteSpan from to, _) -> from <= at && at < to) marks
           unused = concat [if all inMark (useCalls u) then [useNotice u] else [n | all inMark (useDefaults u), Just n <- [useDefaultNotice u]] | u <- exDefinitions expansion]
-          styles = [theoremNotice t | t <- Map.elems (manuscriptTheorems (exManuscript expansion)), theoremInStyle t, theoremName t `Set.member` lcTheorems conversion]
+          declarations = theoremDeclarations (exManuscript expansion)
+          styles = declarationRemarks (theoremStyles expansion) (lcTheorems conversion) declarations
           -- what stands in a mark is in its source
           said = [ConversionWarning (remarkCode n) (remarkFile n) (uncurry ByteSpan (remarkRange n)) (ByteSpan 0 0) (remarkText n) Nothing | n <- exNotices expansion <> unused <> styles <> lcNotices conversion, not (any (within n) markOrigins)]
           within n (Origin file (from, to)) = remarkFile n == file && from <= fst (remarkRange n) && snd (remarkRange n) <= to && not (isOutside (Origin file (from, to)))
           isOutside origin = Just origin == (outsideOrigin <$> exOutside expansion)
           warnings = said <> ws
-       in LatexImport (Just out) warnings (map (warningToDiagnostic fid) warnings) (manuscriptFiles (exManuscript expansion)) (treatments expansion conversion)
+       in LatexImport (Just out) warnings (map (warningToDiagnostic fid) warnings) (manuscriptFiles (exManuscript expansion)) (treatments expansion conversion) (latexTheorems (theoremStyles expansion) (lcChapters conversion) (lcTheorems conversion) declarations)
+
+-- | The paragraph styles of the environments that the manuscript declares (root ADR 0855).
+theoremStyles :: Expansion -> Map Text Text
+theoremStyles expansion = theoremStyleNames (Map.keysSet builtinParaStyles) [name | name <- map theoremName (theoremDeclarations manuscript), name `Map.member` manuscriptTheorems manuscript]
+  where
+    manuscript = exManuscript expansion
 
 spanPair :: ByteSpan -> (Int, Int)
 spanPair (ByteSpan from to) = (from, to)
@@ -453,6 +465,8 @@ writeGm sources rawLanguage unwritten blocks =
               emitBlock indent blk {irValue = value}
             IRStyled style inner -> do
               emitText (pad <> "@style " <> style <> "\n")
+              -- a formula alone takes no paragraph style, and one that goes on from a space does (root ADR 0855)
+              when (any (formula . irValue) (take 1 inner)) (emitText (pad <> "  \\ \n"))
               emitInner (indent + 1) inner
             IRCode mLang mCap body -> do
               case mCap of
@@ -670,7 +684,10 @@ data LatexConversion = LatexConversion
     -- | the ranges of the marks in the text, and why
     lcMarks :: ![(ByteSpan, Text)],
     lcNotices :: ![Remark],
+    -- | the environments of @\\newtheorem@ that the text has, in marks too
     lcTheorems :: !(Set Text),
+    -- | the counter of the headings of the first level
+    lcChapters :: !Text,
     -- | the ranges of the text, in order, and what became of each but for the marks
     lcRead :: ![(ByteSpan, Treatment)]
   }
@@ -717,6 +734,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
             lcMarks = [(sp, why) | Just sp <- [whole]],
             lcNotices = [],
             lcTheorems = Set.empty,
+            lcChapters = "section",
             lcRead = [(ByteSpan 0 (BS.length bytes), CommentOrBlank)]
           }
   Right doc ->
@@ -726,7 +744,8 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
             lcUnwritten = teUnwritten st,
             lcMarks = reverse (teMarks st),
             lcNotices = renamed doc <> reverse (teNotices st),
-            lcTheorems = Set.fromList [name | TexTheorem _ name _ _ <- everyNode doc],
+            lcTheorems = Set.fromList [name | Just name <- map begun (concatMap texSubnodes (parsedNodes doc)), name `Map.member` manuscriptTheorems (exManuscript expansion)],
+            lcChapters = if hasChapters doc then "chapter" else "section",
             lcRead = readRanges doc
           }
   where
@@ -735,6 +754,12 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
     sources = expansionSources expansion
     rawAt = sourceText sources
     textAt sp = TE.decodeUtf8Lenient (sliceBytes sp bytes)
+
+    -- the environment of a node; one in a line of text is not read, and its source starts with it
+    begun = \case
+      TexEnvironment _ name _ _ -> Just name
+      TexRaw sp _ -> T.takeWhile (/= '}') <$> T.stripPrefix "\\begin{" (textAt (toByteSpan sp))
+      _ -> Nothing
 
     -- a range without the blanks at its ends; nothing for blanks alone
     trimmed (ByteSpan from to)
@@ -756,6 +781,11 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
     arranged = arrange (textAt . toByteSpan) (Map.keysSet (manuscriptTheorems (exManuscript expansion))) . parsedNodes
 
     everyNode = concatMap texSubnodes . arranged
+
+    -- the first level is that of the chapters where there are any
+    hasChapters doc = or [level == 0 | TexSection _ level _ _ _ <- everyNode doc]
+
+    styles = theoremStyles expansion
 
     -- the ranges of the nodes as the grammar read them, and what is between them
     readRanges doc = go 0 [(toByteSpan (texNodeSpan n), treatment n) | n <- parsedNodes doc]
@@ -810,8 +840,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
         labelName l = word (Map.findWithDefault l l names)
         labelLine = maybe [] (\l -> ["@label " <> labelName l])
 
-        -- the first level is that of the chapters where there are any
-        firstLevel = if or [level == 0 | TexSection _ level _ _ _ <- everyNode doc] then 1 else 0
+        firstLevel = if hasChapters doc then 1 else 0
 
         nextAlt :: State TexEnv (Text, Bool)
         nextAlt = do
@@ -916,8 +945,14 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
                   _ -> rawBlock sp "対応していません"
                 block acc ns sp (attributed (labelLine (floatLabel f) <> ["@caption " <> c | Just c <- [caption], not (T.null c)]) value)
               TexTheorem sp name label content | place /= InNote -> do
+                before <- get
                 inner <- texNodesToBlocks InItem content
-                block acc ns sp (attributed (labelLine label) (IRStyled name inner))
+                case inner of
+                  -- the head is before the first paragraph alone, and the others are paragraphs of the text (root ADR 0855)
+                  first : others | takesHead (irValue first) -> do
+                    rest <- go [] ns
+                    flushPara acc (IRBlock (toByteSpan sp) (attributed (labelLine label) (IRStyled (Map.findWithDefault name name styles) [first])) : others <> rest)
+                  _ -> put before >> rawBlock sp "段落か数式で始まらない定理の写し方が決まっていません" >>= block acc ns sp
               TexAligned sp name content | place /= InNote -> do
                 inner <- texNodesToBlocks InItem content
                 if all (\b -> case irValue b of IRParagraph _ -> True; _ -> False) inner
@@ -948,7 +983,7 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
                 rest <- go [] ns
                 flushPara acc (maybe id (:) blk rest)
               TexRaw sp why
-                | place /= InNote, displayed (rawAt (toByteSpan sp)) -> block acc ns sp =<< rawBlock sp why
+                | place /= InNote, displayedSource (rawAt (toByteSpan sp)) -> block acc ns sp =<< rawBlock sp why
               _ -> go (n : acc) ns
 
             itemPlace = if place == InNote then InNote else InItem
@@ -963,8 +998,9 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
               rest <- go [] ns
               flushPara acc (IRBlock (toByteSpan sp) value : rest)
 
-            -- an environment and a displayed formula are no part of a line of text
-            displayed t = any (`T.isPrefixOf` t) ["\\begin{", "$$", "\\["]
+            takesHead = \case
+              IRParagraph _ -> True
+              value -> formula value
 
             flushPara [] rest = pure rest
             flushPara acc rest
@@ -1098,6 +1134,13 @@ parseLatexBlocks figureAlts expansion = case TexGen.parse input of
             (alt, warnMissing) <- nextAlt
             pure (Just (IRBlock (toByteSpan sp) (IRFigure (FigureTikz Nothing alt raw warnMissing))))
           TikzRaw sp reason -> Just . IRBlock (toByteSpan sp) <$> rawBlock sp reason
+
+-- | Whether a block is a displayed formula, its label before it or not.
+formula :: IRBlockValue -> Bool
+formula = \case
+  IRMath _ -> True
+  IRAttributed _ value -> formula value
+  _ -> False
 
 -- | An argument that is a word only when it starts with a letter: a number is no name.
 word :: Text -> Text
