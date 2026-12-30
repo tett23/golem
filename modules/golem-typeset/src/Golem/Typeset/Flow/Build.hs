@@ -77,7 +77,7 @@ import Golem.Typeset.Flow.Notes
 import Golem.Typeset.Flow.Types
 import Golem.Typeset.Flow.Units
 import Golem.Typeset.Fonts
-import Golem.Typeset.GalleyCompact (loadChapterFlowCompact, saveChapterFlowCompact)
+import Golem.Typeset.GalleyCompact (loadAssumed, loadChapterFlowCompact, saveAssumed, saveChapterFlowCompact)
 import Golem.Typeset.GalleyCache (ChapterFlowCache (..), chapterFlowKey, loadGalleyPaginateCache, loadGalleyPhysicalCache, saveGalleyPaginateCache, saveGalleyPhysicalCache)
 import Golem.Typeset.Math (decodeMathSlot, displayMathBox, inlineMathBoxOf, inlineMathPieces, mathFontOf, mathMetricsEm, mathSlotKey, mathTableDiagnostics, numberMathBox, phantomMathBox)
 import Golem.Typeset.Overhang (lineOverhang, reachesBackground)
@@ -202,7 +202,10 @@ layoutFigures stages cacheDir inp geom fonts resolutions digests tikzMap figures
       labelSpan l = Map.findWithDefault (mkSpan (piStyleFile inp) 0 0) l labels
       -- what is set after the rounds, the text of the frames too, reads the pages laid out (root ADR 0867 I2)
       settled built assumed actual = if settledUnits inp geom fonts built assumed actual then Just built {bFlowEnv = flowEnv inp geom fonts actual} else Nothing
-  result <- fixpointWith settled (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
+      -- a sheet laid out alone starts from the pages of its book, and carries nothing (root ADR 0830)
+      carried = if isNothing (piScope inp) then pocFlowDir else Nothing
+  start <- maybe (pure (assumedBefore inp)) loadAssumed carried
+  result <- fixpointFrom start (forM_ carried . flip saveAssumed) settled (assumedBefore inp) (pageInBook inp) (bookSections inp) labelSpan (\sp -> Map.findWithDefault "" sp terms) (\built pages -> fst (aroundCuts inp geom built pages)) (assumedMasters inp geom) round'
   pure $ case result of
     Left ds -> Left ds
     -- the ranges of the index on the settled pages stop the PDF (docs/adr/0265)
@@ -610,7 +613,14 @@ pages assumed and the pages laid out, gives the value to end with: the next
 round would change no unit (root ADR 0867).
 -}
 fixpointWith :: (b -> Assumed -> Assumed -> Maybe b) -> Assumed -> ([PageOutAt position] -> PageLabel -> PageLabel) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
-fixpointWith settledWith before inBook sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing before
+fixpointWith settledWith before = fixpointFrom before (const (pure ())) settledWith before
+
+{- | PoC: 'fixpointWith' from the pages that a build before ended with; the
+pages settled are handed over. The labels on no page laid out keep the pages
+of @before@ alone, not those of @start@.
+-}
+fixpointFrom :: Assumed -> (Assumed -> IO ()) -> (b -> Assumed -> Assumed -> Maybe b) -> Assumed -> ([PageOutAt position] -> PageLabel -> PageLabel) -> Map Int Section -> (Text -> SrcSpan) -> (SrcSpan -> Text) -> (b -> [PageOutAt position] -> Map Int (Map Int (Sp, Sp))) -> (b -> [PageOutAt position] -> Map Int (Maybe Text)) -> (Maybe b -> Assumed -> IO (Either [Diagnostic] (b, [PageOutAt position]))) -> IO (Either [Diagnostic] (b, [PageOutAt position]))
+fixpointFrom start keep settledWith before inBook sections labelSpan termOf cutsOf mastersOf layoutWith = go (1 :: Int) Nothing start
   where
     -- each round is given the value of the round just before it, and of no other (docs/adr ADR 0251)
     go i prev assumed = do
@@ -622,7 +632,7 @@ fixpointWith settledWith before inBook sections labelSpan termOf cutsOf mastersO
           let actual = Assumed (settled asLabels (labelPages sections pages)) (settled asMarks (markPages sections pages)) (cutsOf built pages) (mastersOf built pages) (asUnplaced before)
               settled field placed = Map.union (Map.map (inBook pages) placed) (field before)
            in case if actual == assumed then Just built else settledWith built assumed actual of
-                Just final -> pure (Right (final, pages))
+                Just final -> Right (final, pages) <$ keep actual
                 Nothing
                   | i >= maxIterations -> pure (Left [if null (moved actual asLabels) && null (moved actual asMarks) then cutsNotSettled else notSettled (moved actual asLabels) (moved actual asMarks)])
                   | otherwise -> go (i + 1) (Just built) actual
