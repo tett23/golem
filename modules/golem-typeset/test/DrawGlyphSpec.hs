@@ -37,7 +37,6 @@ mkUse ref glyph txt part atSpan =
       guGlyphPart = V.PartBase,
       guSpan = atSpan,
       guAt = atSpan,
-      guLeaf = Nothing,
       guLook = plainLook "body" (Sp 100),
       guBox = Rect 0 0 0 0,
       guOrigins = Nothing,

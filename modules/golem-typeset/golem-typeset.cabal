@@ -45,10 +45,12 @@ library
                     Golem.Typeset.ForcePrint
                     Golem.Typeset.Fonts
                     Golem.Typeset.GlyphRuns
+                    Golem.Typeset.GlyphUse
                     Golem.Typeset.Label
                     Golem.Typeset.Math
                     Golem.Typeset.Memo
                     Golem.Typeset.Overhang
+                    Golem.Typeset.PageSummary
                     Golem.Typeset.PdfColor
                     Golem.Typeset.PdfDct
                     Golem.Typeset.Positioned
