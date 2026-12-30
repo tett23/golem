@@ -284,14 +284,20 @@ golem import markdown --dialect gfm author/01-cache.md --output out.gm
 golem import markdown --dialect zenn author/01-cache.md --output out.gm
 ```
 
-PDF、検査と取り込みには、`256b29947` のビルドが間に合わず、試作のブランチのビルド（`bcf481003`）を使った。
-`git diff` で比べると、製品のコードの違いは、シート単位の PDF の試作、`golem new` の雛形とページ番号の値にある。
-Markdown の取り込み、原稿の構文、ゲラ、赤字とプリフライトのコードに違いは無い。
+取り込み、検査、PDF、ゲラとプリフライトは、`256b29947` のビルドで確かめた。
+画像の PDF と、Aleph の画面が受け取った取り込みの結果は、試作のブランチのビルド（`bcf481003`）で作った。
+二つのビルドの取り込みの結果は、どちらの方言でもバイト単位で同じだった。
 
 3 方向のマージは、著者の最初の Markdown の取り込み結果を基準とし、`git merge-file 編集後.gm 最初の取り込み.gm 直した取り込み.gm` で試した。
 
 Git の衝突は、同じ段落を二つのクローンで直し、片方で `git pull --no-rebase` を行って作った。
 衝突の形式は Git の既定の `merge` である。
+
+## 調査の後に決めたこと
+
+- B2 は [golem PR 1911](https://github.com/tett23/golem/pull/1911) で、B4 は [aleph PR 626](https://github.com/tett23/aleph/pull/626) で直す。
+- B3 は、golem と aleph の新しい ADR を一つずつ採択し、それに従って直す。Rust の処理を動かす試験も、その実装で行う。
+- B1 は、著者が取り込みの後も Markdown を使いつづける前提で直す。直しかたは、新しい ADR で決める。
 
 ## 参考にした決定
 
