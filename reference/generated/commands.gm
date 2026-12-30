@@ -40,6 +40,7 @@
 @set inline_hide = "[hide width=: 本文]"
 @set inline_dakuten = "[dakuten: 本文]"
 @set inline_math = "[math: 本文]"
+@set inline_unconverted = "[unconverted text source=]"
 @set block_toc = "@toc depth="
 @set block_index = "@index"
 @set block_bibliography = "@bibliography"
@@ -77,3 +78,4 @@
 @set block_frame = "@frame name content?（本体）"
 @set block_hide = "@hide page= x= y= width= height=（本体）"
 @set block_math = "@math"
+@set block_unconverted = "@unconverted source="

@@ -254,6 +254,11 @@ Aleph の使いかた、組みこみ命令、付属のプラグインを、し�
 - [ref-title inline-hide]
 - [ref-title block-hide]
 
+## 取り込んだ原稿を直す
+
+- [ref-title inline-unconverted]
+- [ref-title block-unconverted]
+
 ## 値やほかのファイルを使い回す
 
 - [ref-title block-set]
