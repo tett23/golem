@@ -1,0 +1,27 @@
+bytes 25114581 ops 1955267
+Tm	418263	21.4%
+Tj	418263	21.4%
+BT	303531	15.5%
+Tf	303531	15.5%
+ET	303531	15.5%
+BDC	43085	2.2%
+EMC	43085	2.2%
+q	21188	1.1%
+Q	21188	1.1%
+k	21184	1.1%
+K	21184	1.1%
+f	13215	0.7%
+re	11050	0.6%
+c	8719	0.4%
+m	2165	0.1%
+h	2077	0.1%
+cm	4	0.0%
+Do	4	0.0%
+  glyph joins previous (same y)	369216
+  Tf same as state	273583
+  ET BT adjacent	268418
+  glyph first of its run	49027
+  fill set	21184
+  stroke set	21184
+  fill same as last set	6578
+  glyph same font other line	20

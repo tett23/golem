@@ -1,0 +1,22 @@
+bytes 98007748 runs 418263 bytes/run 234.32086510162267 pages 576
+runs with sources end.line==start.line 418258
+same as previous page 417698 99.9%
+same as previous column 417129 99.7%
+same as previous lineId 399749 95.6%
+same as previous role 413574 98.9%
+same as previous file 384045 91.8%
+same as previous line 374959 89.6%
+sources=1 386492 92.4%
+bytes>0 386492 92.4%
+role body 383098 91.6%
+adjacent source 340685 81.5%
+adjacent source + same band 340685 81.5%
+.. + touching rects 274854 65.7%
+sources=0 31771 7.6%
+both without source 29229 7.0%
+role generated 24878 5.9%
+.. + within 2sp 10730 2.6%
+role copy 10212 2.4%
+role ruby 75 0.0%
+identical source as previous 42 0.0%
+{"column": 1, "id": 1000, "lineId": 37, "page": 2, "rect": [12386531, 22060351, 12694447, 22664108], "role": "body", "sources": [{"end": {"byte": 4163, "column": 13, "line": 51}, "file": "preface.gm", "start": {"byte": 4162, "column": 12, "line": 51}}]}

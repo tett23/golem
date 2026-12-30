@@ -1,0 +1,163 @@
+book [('MathAtom', 16686), ('FileId', 9768), ('SrcSpan', 9758), ('MathOp', 8894), ('Text', 4729), ('Nothing', 3870), ('MathInline', 3394), ('MathSeq', 2388), ('Just', 1755), ('Block', 930), ('MathScript', 877), ('False', 466), ('Paragraph', 457), ('StyleRef', 305), ('TheoremBlock', 273), ('TheoremHead', 273), ('RefNumber', 257), ('Resolved', 257), ('TheoremTitle', 237), ('True', 234), ('MathRow', 181), ('CharStyle', 180), ('MathBlockBody', 117), ('ListItem', 114), ('Heading', 78), ('HeadingAttrs', 78), ('MathBlock', 70), ('AlignCenter', 51), ('DisplayMath', 47), ('Number', 40), ('Figure', 20), ('FigureBlock', 20), ('FigureFile', 20), ('FigurePlacement', 20), ('Table', 15), ('TableBlock', 15), ('AlignLeft', 13), ('MathMatrix', 11), ('Document', 10), ('BulletList', 9), ('OrderedList', 8)]
+round.grid intervals	10	10
+round.grid interval flows	1332	1332
+round.grid flows	1323	1323
+round units	1330	1330
+round unit inlines (top)	8945	8945
+round units with ref-page	0	0
+round ref-page inlines	0	0
+round labels referenced	0	0
+round composed units	1013	1013
+round composed tables	15	15
+round composed code blocks	0	0
+round composed lines	2107	2107
+round cItems	103424	103424
+round cItems Box	50993	50993
+round cItems Glue	45987	45987
+round cItems Penalty	6444	6444
+round cItems Glue zero	24	24
+round SetLine	2262	2262
+round SetLine table	606	606
+round SetLine note lines	0	0
+round line items	101304	101304
+round line items Box	50993	50993
+round line items Glue	44894	44894
+round line items Penalty	5417	5417
+round table line items	3480	3480
+round box chars	52026	52026
+round FlowAt	1345	1345
+round LineBox	2320	2320
+round PageOut	112	112
+round pages	112	112
+round slots	2324	2324
+round labels	292	292
+round marks	0	0
+round.unitkinds UFigure	20	20
+round.unitkinds UHeading	78	78
+round.unitkinds UPara	935	935
+round.unitkinds UTable	15	15
+round.unitkinds other	282	282
+round.made UFigure source	20	20
+round.made UHeading source	78	78
+round.made UPara source	935	935
+round.made UTable source	15	15
+round.made marker	114	114
+round.made other source	282	282
+round.flow FFigure	20	20
+round.flow FHeading	68	68
+round.flow FKeepNext	64	64
+round.flow FParagraph	902	902
+round.flow FRuled	10	10
+round.flow FSpace	233	233
+round.flow FStanza	33	33
+round.flow FTable	15	15
+round.flow False	1028	1028
+round.flow FileId	64	64
+round.flow Just	10	10
+round.flow Keep	935	935
+round.flow LineBox	2300	2300
+round.flow Nothing	20	20
+round.flow RuleGrid	10	10
+round.flow RuleSide	10	10
+round.flow RuledHeading	10	10
+round.flow SrcSpan	64	64
+round.flow True	20	20
+round.slots SFigure	20	20
+round.slots SHeading	78	78
+round.slots SLine	2226	2226
+round.next changed labels	292	0
+round.next changed labels referenced	0	0
+round.next changed marks	0	0
+round.next cuts	0	0
+round.next next units count	1330	1330
+round.next next widths equal	1	1
+round.next next units differ	0	0
+round.next next units with changed ref	0	0
+round.next next first differing unit	-1	-1
+round.next next first changed ref unit	-1	-1
+round.grid whole reused	-	1
+round.grid key equal	-	1
+round.grid prefix intervals reused	-	10
+round.grid prefix flows reused	-	1332
+round.grid intervals equal at place	-	10
+round.grid flows before first change	-	1323
+round.vsprev reusable (same count and widths)	-	1
+round.vsprev units not refersToPage and equal	-	1330
+round.vsprev text units recomposed	-	0
+round.vsprev tables recomposed	-	0
+round.vsprev recomposed with equal lines	-	0
+round.vsprev recomposed with equal line count	-	0
+round.vsprev composed lines recomposed	-	0
+round.vsprev pages	-	112
+round.vsprev pages with other structure	-	0
+round.vsprev pages with other lines	-	0
+round.vsprev first page with other lines	-	0
+round.vsprev PageOut equal	-	112
+round.vsprev flow equal	-	1345
+pages 112
+  pdUses 64851
+  pdLines uses 64516
+  gpRuns 64516
+  gpViews 64516
+  content FontRef 63660
+  content GlyphRun 62394
+  same span as previous 55894
+  same font size colour look leaf as previous 54952
+  origin|本文の行|PartBase|source 41846
+  origin|本文の行|PartBase|none other 17484
+  glyphs distinct by font 16479
+  content LeafId 9248
+  content Tagged 9248
+  content Rect 3827
+  content OutlineHorizontal 3734
+  content PdfKitFormula 3715
+  pdLines 3034
+  content False 1472
+  content RunStyle 1266
+  content StyledGlyphRun 1266
+  origin|本文の行|PartBase|none digit 1037
+  origin|表の行|PartBase|source 969
+  origin|表の行|PartBase|none other 773
+  origin|フレームの行|PartBase|none other 729
+  origin|見出しの行|PartBase|source 492
+  content Saved 420
+  content SetColor 420
+  content Swatch 420
+  content CurveTo 417
+  origin|キャプションの行|PartBase|source 342
+  content SubPath 342
+  pdFigureUses 335
+  figure origin|none other 335
+  origin|フレームの行|PartBase|none digit 310
+  content ActualText 294
+  content LineTo 266
+  content Path 239
+  content Artifact 152
+  origin|見出しの行|PartBase|none other 148
+  content True 136
+  content LineStroke 134
+  content Stroke 134
+  content StrokedPath 134
+  origin|見出しの行|PartBase|none digit 133
+  content Pagination 127
+  origin|キャプションの行|PartBase|none other 125
+  content ButtCap 108
+  content MiterJoin 108
+  content FilledPath 99
+  content NonZero 99
+  content Rule 93
+  rules 67
+  origin|キャプションの行|PartBase|none digit 58
+  origin|本文の行|PartBase|none hyphen 41
+  origin|キャプションの行|PartBase|none hyphen 29
+  content RoundCap 26
+  content RoundJoin 26
+  content Layout 25
+  images 20
+  content MoveBy 19
+  content Moved 19
+  content PdfKitCarrier 19
+  content SetOpacity 18
+  content ClippedPath 6
+  gpViews glyph 0 0
+  backgrounds 0

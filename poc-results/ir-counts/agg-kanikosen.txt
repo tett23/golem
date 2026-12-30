@@ -1,0 +1,85 @@
+book [('Nothing', 5046), ('FileId', 4749), ('SrcSpan', 4748), ('Text', 2875), ('Block', 864), ('Paragraph', 852), ('Ruby', 814), ('RubyAnnotation', 814), ('RubyBefore', 814), ('RubyOptions', 814), ('RubyOverhangBoth', 814), ('Just', 192), ('Kenten', 192), ('False', 12), ('Heading', 12), ('HeadingAttrs', 12), ('True', 12), ('Tcy', 3), ('TcyLiteral', 3), ('Document', 1)]
+round.grid intervals	1
+round.grid interval flows	864
+round.grid flows	864
+round units	864
+round unit inlines (top)	2878
+round units with ref-page	0
+round ref-page inlines	0
+round labels referenced	0
+round composed units	864
+round composed tables	0
+round composed code blocks	0
+round composed lines	1908
+round cItems	115535
+round cItems Box	61215
+round cItems Glue	50486
+round cItems Penalty	3834
+round cItems Glue zero	0
+round SetLine	1908
+round SetLine table	0
+round SetLine note lines	0
+round line items	113627
+round line items Box	61215
+round line items Glue	49473
+round line items Penalty	2939
+round table line items	0
+round box chars	64982
+round FlowAt	864
+round LineBox	1908
+round PageOut	126
+round pages	126
+round slots	1908
+round labels	0
+round marks	0
+round.unitkinds UHeading	12
+round.unitkinds UPara	852
+round.made UHeading source	12
+round.made UPara source	852
+round.flow FHeading	12
+round.flow FParagraph	852
+round.flow False	864
+round.flow Keep	852
+round.flow LineBox	1908
+round.slots SHeading	12
+round.slots SLine	1896
+round.next changed labels	0
+round.next changed labels referenced	0
+round.next changed marks	0
+round.next cuts	0
+round.next next units count	864
+round.next next widths equal	1
+round.next next units differ	0
+round.next next units with changed ref	0
+round.next next first differing unit	-1
+round.next next first changed ref unit	-1
+pages 126
+  pdUses 65086
+  pdLines uses 65086
+  gpViews 65086
+  gpRuns 65083
+  content FontRef 64558
+  content GlyphRun 64184
+  origin|本文の行|PartBase|source 61992
+  same span as previous 61450
+  same font size colour look leaf as previous 59434
+  glyphs distinct by font 21253
+  content LeafId 4952
+  content Tagged 4952
+  origin|本文の行|PartRuby|unknown 2158
+  pdLines 2034
+  content Artifact 774
+  origin|本文の行|PartKenten|source 648
+  content Layout 648
+  content TransformedGlyphRun 311
+  origin|ノンブル|PartBase|none digit 270
+  content Pagination 126
+  content RotatedGlyphRun 60
+  origin|見出しの行|PartBase|source 18
+  content Saved 3
+  content ScaledGlyphRun 3
+  pdFigureUses 0
+  gpViews glyph 0 0
+  images 0
+  rules 0
+  backgrounds 0

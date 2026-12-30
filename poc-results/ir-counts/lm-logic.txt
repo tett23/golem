@@ -1,0 +1,20 @@
+bytes 12751180 runs 64516 bytes/run 197.64368528737057 pages 112
+runs with sources end.line==start.line 64516
+same as previous page 64409 99.8%
+same as previous column 64302 99.7%
+same as previous lineId 55653 86.3%
+same as previous role 56835 88.1%
+same as previous file 39810 61.7%
+same as previous line 39583 61.4%
+sources=1 43649 67.7%
+bytes>0 43649 67.7%
+role body 43628 67.6%
+adjacent source 38215 59.2%
+adjacent source + same band 38215 59.2%
+.. + touching rects 34820 54.0%
+sources=0 20867 32.3%
+role generated 20842 32.3%
+both without source 16971 26.3%
+role copy 46 0.1%
+.. + within 2sp 20 0.0%
+{"column": 1, "id": 1000, "lineId": 34, "page": 3, "rect": [12088491, 23336492, 12711083, 23959084], "role": "body", "sources": [{"end": {"byte": 330, "column": 112, "line": 5}, "file": "01-propositional.gm", "start": {"byte": 327, "column": 111, "line": 5}}]}

@@ -1,0 +1,184 @@
+book [('FileId', 39589), ('SrcSpan', 39565), ('Text', 23097), ('Nothing', 15415), ('CharStyle', 10274), ('Block', 3743), ('Just', 3357), ('False', 3136), ('Paragraph', 2754), ('CodeLine', 1716), ('DefGroup', 784), ('ListItem', 523), ('Resolved', 448), ('Heading', 385), ('HeadingAttrs', 385), ('Code', 348), ('CodeBlock', 348), ('RefTitle', 302), ('True', 288), ('IndexEntry', 240), ('IndexMark', 240), ('IndexPoint', 240), ('AlignLeft', 226), ('Ref', 191), ('RefPage', 191), ('RefNumber', 146), ('Number', 140), ('Table', 109), ('TableBlock', 109), ('BulletList', 104), ('Note', 73), ('AlignDefault', 38), ('DefList', 30), ('Cite', 27), ('CiteItem', 27), ('Document', 24), ('Ruby', 24), ('RubyAnnotation', 24), ('RubyBefore', 24), ('RubyOptions', 24), ('RubyOverhangBoth', 24), ('Link', 10), ('StyleRef', 7), ('Figure', 4), ('FigureBlock', 4)]
+round.grid intervals	28	28	28
+round.grid interval flows	4188	4188	4188
+round.grid flows	4164	4164	4164
+round units	4844	4844	4844
+round unit inlines (top)	20545	20685	20685
+round units with ref-page	165	165	165
+round ref-page inlines	191	191	191
+round labels referenced	79	79	79
+round composed units	4357	4357	4357
+round composed tables	109	109	109
+round composed code blocks	348	348	348
+round composed lines	11667	11679	11679
+round cItems	500491	500701	500701
+round cItems Box	260721	260861	260861
+round cItems Glue	214084	214154	214154
+round cItems Penalty	25686	25686	25686
+round cItems Glue zero	7	7	7
+round SetLine	15339	15352	15352
+round SetLine table	3097	3098	3098
+round SetLine note lines	151	151	151
+round line items	499000	499198	499198
+round line items Box	270505	270645	270645
+round line items Glue	207184	207242	207242
+round line items Penalty	21311	21311	21311
+round table line items	47266	47265	47265
+round box chars	361711	362541	362541
+round FlowAt	4950	4950	4950
+round LineBox	15343	15356	15356
+round PageOut	581	581	581
+round pages	576	576	576
+round slots	14052	14066	14066
+round labels	102	102	102
+round marks	241	241	241
+round.unitkinds UCode	348	348	348
+round.unitkinds UFigure	4	4	4
+round.unitkinds UHeading	385	385	385
+round.unitkinds UPara	2703	2703	2703
+round.unitkinds UTable	109	109	109
+round.unitkinds UTocEntry	299	299	299
+round.unitkinds other	996	996	996
+round.made UCode source	348	348	348
+round.made UFigure source	4	4	4
+round.made UHeading source	385	385	385
+round.made UPara made	26	26	26
+round.made UPara source	2677	2677	2677
+round.made UTable source	109	109	109
+round.made UTocEntry made	299	299	299
+round.made marker	523	523	523
+round.made other made	205	205	205
+round.made other source	791	791	791
+round.flow BreakPage	2	2	2
+round.flow BreakRecto	1	1	1
+round.flow CodeGeometry	348	348	348
+round.flow ColumnSet	1	1	1
+round.flow FBreak	1	1	1
+round.flow FCode	348	348	348
+round.flow FDefTerm	784	784	784
+round.flow FFigure	1	1	1
+round.flow FHeading	385	385	385
+round.flow FKeepNext	10	10	10
+round.flow FParagraph	3182	3182	3182
+round.flow FRestoreColumns	1	1	1
+round.flow FSection	2	2	2
+round.flow FSpace	122	122	122
+round.flow FStanza	1	1	1
+round.flow FSwitchColumns	1	1	1
+round.flow FTable	109	109	109
+round.flow FWrapped	3	3	3
+round.flow False	4347	4347	4347
+round.flow FileId	324	324	324
+round.flow Keep	3531	3531	3531
+round.flow LineBox	15339	15352	15352
+round.flow NoteBody	73	73	73
+round.flow NoteId	73	73	73
+round.flow OfSection	2	2	2
+round.flow SrcSpan	324	324	324
+round.flow True	26	26	26
+round.slots SCode	377	378	378
+round.slots SFigure	1	1	1
+round.slots SHeading	385	385	385
+round.slots SLine	13286	13299	13299
+round.slots SWrapped	3	3	3
+round.next changed labels	102	0	0
+round.next changed labels referenced	79	0	0
+round.next changed marks	241	13	0
+round.next cuts	0	0	0
+round.next next units count	4844	4844	4844
+round.next next widths equal	1	1	1
+round.next next units differ	170	13	0
+round.next next units with changed ref	165	0	0
+round.next next first differing unit	4629	4631	-1
+round.next next first changed ref unit	8	-1	-1
+round.grid whole reused	-	0	1
+round.grid key equal	-	1	1
+round.grid prefix intervals reused	-	5	28
+round.grid prefix flows reused	-	596	4188
+round.grid intervals equal at place	-	5	28
+round.grid flows before first change	-	806	4164
+round.vsprev reusable (same count and widths)	-	1	1
+round.vsprev units not refersToPage and equal	-	4509	4666
+round.vsprev text units recomposed	-	330	173
+round.vsprev tables recomposed	-	5	5
+round.vsprev recomposed with equal lines	-	0	160
+round.vsprev recomposed with equal line count	-	318	173
+round.vsprev composed lines recomposed	-	1005	848
+round.vsprev pages	-	576	576
+round.vsprev pages with other structure	-	33	0
+round.vsprev pages with other lines	-	127	3
+round.vsprev first page with other lines	-	2	571
+round.vsprev PageOut equal	-	88	581
+round.vsprev flow equal	-	931	4950
+pages 576
+  pdUses 418263
+  pdLines uses 418263
+  gpRuns 418263
+  gpViews 418263
+  same span as previous 392177
+  same font size colour look leaf as previous 376205
+  origin|本文の行|PartBase|source 315152
+  content FontRef 303531
+  content GlyphRun 303531
+  glyphs distinct by font 111987
+  origin|表の行|PartBase|source 36327
+  content LeafId 33811
+  content Tagged 33811
+  origin|コードの行|PartBase|source 22405
+  content Saved 21184
+  content SetColor 21184
+  content Swatch 21184
+  pdLines 19940
+  content Rect 11054
+  content Rule 11050
+  backgrounds 10522
+  content Artifact 9274
+  content Layout 8595
+  content CurveTo 8367
+  origin|コードの行|PartBase|none other 6968
+  origin|本文の行|PartBase|none other 6462
+  origin|目次の行|PartBase|none other 5686
+  origin|脚注の行|PartBase|source 5538
+  origin|フレームの行|PartBase|none other 5364
+  origin|見出しの行|PartBase|source 3821
+  origin|目次の行|PartBase|source 3013
+  content FilledPath 2077
+  content NonZero 2077
+  content Path 2077
+  content SubPath 2077
+  content True 2077
+  origin|本文の行|PartBase|none digit 1753
+  origin|フレームの行|PartBase|none digit 1515
+  origin|目次の行|PartBase|none digit 1203
+  origin|コードの行|PartBase|none digit 799
+  content Pagination 679
+  origin|見出しの行|PartBase|none digit 580
+  rules 531
+  origin|見出しの行|PartBase|none other 504
+  origin|表の行|PartBase|none other 360
+  origin|コードの行|PartBase|none hyphen 184
+  origin|表の行|PartBase|none digit 155
+  origin|キャプションの行|PartBase|source 139
+  content Disc 88
+  origin|脚注の行|PartBase|none other 86
+  origin|脚注の行|PartBase|none digit 79
+  origin|本文の行|PartRuby|unknown 57
+  origin|本文の行|PartBase|none hyphen 44
+  origin|傍注の行|PartBase|source 14
+  origin|キャプションの行|PartBase|none other 12
+  origin|キャプションの行|PartBase|none digit 10
+  origin|本文の行|PartBase|unknown 7
+  origin|目次の行|PartRuby|unknown 6
+  origin|本文の行|PartKenten|source 6
+  origin|見出しの行|PartRuby|unknown 6
+  origin|キャプションの行|PartBase|none hyphen 5
+  images 4
+  content Image 3
+  content ImageRef 3
+  origin|傍注の行|PartBase|none digit 1
+  origin|表の行|PartBase|none hyphen 1
+  origin|表の行|PartBase|unknown 1
+  content Form 1
+  content FormRef 1
+  pdFigureUses 0
+  gpViews glyph 0 0

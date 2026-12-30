@@ -1,0 +1,21 @@
+bytes 15156213 runs 65083 bytes/run 232.8751440468325 pages 126
+runs with sources end.line==start.line 65083
+same as previous page 64957 99.8%
+same as previous column 64831 99.6%
+same as previous lineId 60150 92.4%
+same as previous role 61908 95.1%
+same as previous file 64687 99.4%
+same as previous line 63915 98.2%
+sources=1 64813 99.6%
+bytes>0 64813 99.6%
+role body 62007 95.3%
+adjacent source 57678 88.6%
+adjacent source + same band 57612 88.5%
+.. + touching rects 51060 78.5%
+.. + within 2sp 3135 4.8%
+role ruby 2806 4.3%
+identical source as previous 1344 2.1%
+role generated 270 0.4%
+sources=0 270 0.4%
+both without source 144 0.2%
+{"column": 1, "id": 1000, "lineId": 29, "page": 3, "rect": [18995120, 14194088, 19598877, 14797845], "role": "body", "sources": [{"end": {"byte": 3255, "column": 40, "line": 14}, "file": "kanikosen.gm", "start": {"byte": 3252, "column": 39, "line": 14}}]}
