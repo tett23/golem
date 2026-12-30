@@ -1,6 +1,6 @@
 # ADR 0857: 目次と `[ref-title]` に写す題から、注の印を除く
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 
