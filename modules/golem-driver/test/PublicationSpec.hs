@@ -231,5 +231,5 @@ pagesOf tmp files =
   evaluateProjectWith files Map.empty Dev tmp >>= \case
     Left f -> assertFailure (show (pfDiagnostics f))
     Right e -> case (evBook e, filter isError (evDiagnostics e)) of
-      (Just book, []) -> layoutPages fakeProvider (PdfInput files (evProject e) (evStyle e) book False [] Map.empty Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) Map.empty (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e)) >>= either (assertFailure . show) pure
+      (Just book, []) -> layoutPages fakeProvider (PdfInput files (evProject e) (evStyle e) book False [] Map.empty Nothing (localStylesOf e) (chapterMasters (evProject e)) (evStyleFile e) Map.empty (projectVarTexts (manifestVars (projectManifest (evProject e)))) (evStyleText e) (manuscriptPaths e) Nothing) >>= either (assertFailure . show) pure
       (_, ds) -> assertFailure (show ds)

@@ -23,7 +23,7 @@ import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Temp (withSystemTempDirectory)
 import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
-import Test.Tasty
+import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit
 
 editionsTests :: TestTree
@@ -210,7 +210,7 @@ noticeTests =
           forM_ ds $ \d -> do
             (dSeverity d, dFile d) @?= ("notice", "editions/bunko-manifest.toml")
             forM_ sheets $ \s ->
-              assertEqual (T.unpack (dMessage d)) ((s `elem` root) /= (s `elem` edition)) (T.pack s `T.isInfixOf` dMessage d)
+              assertEqual (T.unpack (dMessage d)) ((T.pack s `elem` root) /= (T.pack s `elem` edition)) (T.pack s `T.isInfixOf` dMessage d)
             let both = [filter (`elem` edition) root, filter (`elem` root) edition]
             assertEqual "the order" (length (filter (== head' both) both) /= 2) ("順" `T.isInfixOf` dMessage d),
       testCase "one notice for a shared sheet with an adjustment, at the first; none for the sheets of the edition alone" $ inBook $ \dir -> do
