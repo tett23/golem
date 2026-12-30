@@ -1,0 +1,405 @@
+@label functions-start
+# 自分で関数を書く
+
+本の中で何度も使う計算や書き方を、関数として一か所に書き、原稿から名前で呼びます。
+税込みの価格、決まった形の段落、箇条書きの組み立てなどに使えます。
+
+関数は、Emet という言語で、名前の終わりが [code: .emet] のファイルに書きます。
+Emet の書き方は、Golem の新しい版で変わることがあります。
+
+@notoc
+## 手順
+
+関数のファイルを作ります。
+
++ 本の中の原稿を一つ開き、サイドバーの上の「新しいシート」を押します。
++ 名前を [code: functions/my.emet] にして、「OK」を押します。
++ 初めから入っている [code: #] の行を消し、下の内容を書きます。
++ [code: ⌘S] を押して保存します。
+
+```emet
+pub yen :: Nat -> Inlines
+yen n = inline::text (String.fromNat n ++ "円")
+```
+
+原稿から呼びます。
+
++ 原稿の初めに、[code: @import] の行と空行を書きます。
++ 関数を使う所に、[code: \[my.yen 1800\]] のように書きます。
++ [code: ⌘S] を押して保存します。
+
+```golem
+@import functions/my.emet * as my
+
+この本は[my.yen 1800]です。
+```
+
+@notoc
+## 結果
+
+「この本は1800円です。」と組みます。
+
+[code: my] は、[code: as] の後に書いた名前です。
+関数を使う原稿ごとに、[code: @import] の行を書きます。
+[code: @import] のほかの書き方は、「[ref-title block-import]」に書いています。
+
+@label functions-kinds
+## 関数の種類と呼び方
+
+原稿からの呼び方は、関数が返す値の型で決まります。
+
+| 返す型 | 原稿での書き方 | 使う所 |
+|---|---|---|
+| [code: String]、[code: Nat]、[code: Int]、[code: Rat] | [code: \[= my.名前(引数)\]] | 文章の中 |
+| [code: Inlines] | [code: \[my.名前 引数: 本文\]] | 文章の中 |
+| [code: Blocks] | [code: @my.名前 引数] | 行の初め |
+| [code: Drawing]、[code: Program] | [code: @my.名前 引数] | 行の初め |
+
+型の読み方は、「[ref-title function-types]」に書いています。
+
+返す型が [code: Drawing] か [code: Program] の関数には、前の行に [code: @block] と書きます。
+図を作る関数の書き方は、「[ref-title module-layout]」にあります。
+
+初めに [code: pub] と書いた関数だけを、原稿から呼べます。
+[code: pub] の無い関数は、同じファイルの中だけで使えます。
+
+例：文字列を返す関数を、式の中から呼びます。
+「山田さん、こんにちは」と組みます。
+
+```emet
+pub greet :: String -> String
+greet name = name ++ "さん、こんにちは"
+```
+
+```golem
+@import functions/my.emet * as my
+
+[= my.greet("山田")]
+```
+
+### 関数の名前
+
+命令の名前には、英字の小文字、数字、[code: -] だけを使えます。
+初めの字は、英字の小文字にします。
+[code: Inlines] や [code: Blocks] を返す関数の名前に大文字か [code: _] があるときは、前の行に [code: @inline("名前")] か [code: @block("名前")] と書いて、原稿で使う名前を決めます。
+
+[code: \[= …\]] の中から呼ぶ関数は、大文字や [code: _] のある名前のまま呼べます。
+
+例：[code: \[my.tax-included 1000\]] で、「1100円」と組みます。
+
+```emet
+@inline("tax-included")
+pub taxIncluded :: Nat -> Inlines
+taxIncluded n = inline::text (String.fromNat (div (n * 110) 100) ++ "円")
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.tax-included 1000]
+```
+
+@label functions-arguments
+## 引数の受け取り方
+
+原稿に書いた値は、次の型の引数で受け取ります。
+
+| 原稿に書くもの | 受け取る型 |
+|---|---|
+| [code: 1800] のような数 | [code: Nat]、[code: Int]、[code: Rat] |
+| [code: 青葉書房] や [code: "青葉 書房"] のような文字列 | [code: String] |
+| [code: true] か [code: false] | [code: Bool] |
+| [code: \[1, 2, 3\]] のような配列（[code: \[= …\]] の中） | [code: List Nat] など |
+| [code: :] の後の本文 | 最後の [code: Inlines] |
+| 命令の次の行からの本体 | 最後の [code: Blocks] |
+
+数と型が合わないと、エラーになります。
+ただし、本体を受け取る関数に本体を書かなくても、エラーになりません。
+
+### 省ける引数
+
+前の行に [code: @defaults(名前 = 値)] と書くと、引数を [code: 名前=値] の形で渡せて、省けるようになります。
+[code: @defaults] に並べた名前は、[code: Inlines] と [code: Blocks] を除いた引数の、終わりのほうから当たります。
+関数の中では、真偽の値を [code: True] と [code: False] と、大文字で始めて書きます。
+
+例：「1800円（税込）」、「1800円」と組みます。
+
+```emet
+@inline
+@defaults(tax = True)
+pub price :: Nat -> Bool -> Inlines
+price n tax = inline::text (String.fromNat n ++ (tax ? "円（税込）" : "円"))
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.price 1800]、[my.price 1800 tax=false]
+```
+
+### いくつでも書ける引数
+
+前の行に [code: @varargs] と書くと、残りの引数をまとめて [code: List] で受け取ります。
+
+例：引数を一つずつ、箇条書きの項目にします。
+
+```emet
+@block
+@varargs
+pub todo :: List String -> Blocks
+todo names = block::bullets (List.map item names)
+
+item :: String -> Blocks
+item name = block::paragraph (inline::text name)
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.todo 初校 再校 索引
+```
+
+### 本文と本体
+
+例：命令と同じ行の [code: :] の後を題に、次の行からを本体にします。
+
+```emet
+pub memo :: Inlines -> Blocks -> Blocks
+memo title body = block::paragraph (inline::kenten title) ++ body
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.memo: 持ち物
+:::
+筆記用具と水筒を持っていきます。
+
+雨の日は、かさも要ります。
+:::
+```
+
+### 渡せない値
+
+今の Golem には、次の値を原稿から渡せない不具合があります。
+
+- [code: \[my.名前 :lead\]] や [code: @my.名前 :lead] のように、[code: :] を付けた名前。[code: \[= …\]] の中なら渡せます。[code: @defaults] で名前を付けた引数には、[code: 名前=:lead] の形でも渡せます。
+- 自分で [code: data] を使って決めた型の値。
+
+スタイルや色の名前は、[code: String] で受け取って [code: Symbol.fromString] で替えます。
+
+例：文字を、引数に書いた名前の色で組みます。
+
+```emet
+pub paint :: String -> Inlines -> Inlines
+paint name xs = inline::color (Symbol.fromString name) xs
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.paint ai: 青い字]
+```
+
+色は、[code: style.toml] に書きます。
+
+```toml
+[color.swatches]
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+@label functions-language
+## 関数の中の書き方
+
+関数は、型の行と、[code: =] のある行からなります。
+[code: =] の左に関数の名前と引数の名前を、右に返す値を書きます。
+
+| 書き方 | 意味 |
+|---|---|
+| [code: 関数 引数 引数] | 関数を呼びます。引数は空白で区切ります |
+| [code: 関数 (計算)] | 計算した値を渡します。[code: ( )] で囲みます |
+| [code: "文字列"] | 文字列です |
+| [code: \[1, 2, 3\]] | 並び（[code: List]）です |
+| [code: a ++ b] | 文字列や並びをつなぎます |
+| [code: a + b]、[code: a - b]、[code: a * b] | 計算します。引き算の答えは [code: Int] になります |
+| [code: div a b]、[code: a % b] | 整数の割り算の答えと余りです |
+| [code: a == b]、[code: a /= b]、[code: a < b] | 等しいか、等しくないか、小さいかを調べます |
+| [code: a && b]、[code: a \|\| b] | 両方が成り立つか、どちらかが成り立つかです |
+| [code: 条件 ? 値 : 値] | 条件が成り立てば前の値、成り立たなければ後の値です |
+| [code: (:lead)]、[code: (:"本文の強調")] | スタイルや色の名前です |
+| [code: --] | 行の終わりまでが、覚え書きになります |
+
+値の形で場合を分けるときは、[code: case] を使います。
+どの形にも当たるように、すべての場合を書きます。
+
+例：数の字の文字列を渡すと頁数を、ほかの文字列を渡すと「未定」を組みます。
+「128頁、未定」と組みます。
+
+```emet
+pub pages :: String -> Inlines
+pages s = case String.toNat s of {
+  Just n -> inline::text (String.fromNat n ++ "頁")
+  Nothing -> inline::text "未定"
+}
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.pages "128"]、[my.pages 相談中]
+```
+
+文字列と並びを扱うときは、次の関数をよく使います。
+
+| 関数 | 返す値 |
+|---|---|
+| [code: String.fromNat 数]、[code: String.fromInt 数]、[code: String.fromRat 数] | 数を文字にした文字列 |
+| [code: String.toNat 文字列] | 数の字だけなら [code: Just 数]、ほかは [code: Nothing] |
+| [code: String.length 文字列] | 字の数（[code: Int]） |
+| [code: String.join 区切り 並び] | 区切りを挟んでつないだ文字列 |
+| [code: String.split 区切り 文字列] | 区切りで分けた並び |
+| [code: String.lines 文字列] | 行ごとに分けた並び |
+| [code: String.replace 前 後 文字列] | [code: 前] を [code: 後] に置き換えた文字列 |
+| [code: String.contains 語 文字列] | 語を含むか（[code: Bool]） |
+| [code: List.map 関数 並び] | 一つずつ関数に渡した結果の並び |
+| [code: List.select 関数 並び] | 関数が [code: True] を返したものだけの並び |
+| [code: List.length 並び] | 並びの数（[code: Int]） |
+| [code: List.reverse 並び] | 逆の順の並び |
+
+### Golem の関数を使う
+
+[code: inline::text] のように、名前に [code: ::] のある関数は、Golem が用意しています。
+多くの関数は、何も書き足さずに使えます。
+
+次のどれかを型に持つ関数を書くときは、ファイルの初めに [code: import golem_host] と書きます。
+書かないと、エラーになります。
+どれも要らないファイルに書くと、使っていないという警告が出ることがあります。
+
+| 型に書くもの | 使うとき |
+|---|---|
+| [code: <GolemFile>] | ファイルを読みます（[ref-title module-file]） |
+| [code: <GolemSetting>] | 本の設定を読みます（[ref-title module-setting]） |
+| [code: <GolemInline>]、[code: <GolemCommand>] | 警告を出すか、命令を呼びます（[ref-title module-inline]） |
+
+返す型の前に、[code: Nat -> <GolemSetting> Inlines] のように書きます。
+その関数を呼ぶ関数の型にも、同じものを書きます。
+
+### ほかのファイルの関数を使う
+
+ファイルの初めに [code: import "./名前.emet"] と書くと、そのファイルの [code: pub] の関数を使えます。
+場所は、書いているファイルから見て書きます。
+
+例：付属の [code: numbers.emet] の関数で、数に [code: ,] を入れます。
+「12,800円」と組みます。
+[code: numbers.emet] は、[code: my.emet] と同じ [code: functions] に置きます。
+
+```emet
+import "./numbers.emet"
+
+@inline("yen-with-commas")
+pub yenWithCommas :: Nat -> Inlines
+yenWithCommas n = inline::text (commas n ++ "円")
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.yen-with-commas 12800]
+```
+
+@label functions-filter
+## 原稿の全体を書き換える関数
+
+原稿の全体を受け取って書き換える関数は、フィルタとして使います。
+型は [code: Blocks -> Blocks] にし、前の行に [code: @filter] と書きます。
+
+フィルタは、原稿に [code: @import] を書かずに使います。
+[code: manifest.toml] に、関数のファイル、関数の名前、書き換える原稿を並べます。
+
+例：文章の中の「Golem」を、すべて太字にします。
+[code: keep] は、段落や見出しに付けたラベルを残すための関数です。
+そのまま写して使えます。
+
+```emet
+@filter
+pub strengthen :: Blocks -> Blocks
+strengthen blocks = List.map keep blocks
+
+keep :: Block -> Block
+keep b = case block::walkBlocks replaceName [b] of {
+  [new] -> block::inherit b new
+  _ -> b
+}
+
+replaceName :: Inline -> String -> Maybe Inlines
+replaceName _ s = String.contains "Golem" s ? Just (joined (String.split "Golem" s)) : Nothing
+
+joined :: List String -> Inlines
+joined [] = []
+joined [last] = inline::text last
+joined (first : rest) = inline::text first ++ inline::style (:strong) (inline::text "Golem") ++ joined rest
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "strengthen"
+files = ["chapters/01.gm"]
+```
+
+```golem
+この本は Golem で組みました。
+```
+
+すべての章を一度に受け取るときは、[code: @filter] の代わりに [code: @book] と書き、型を [code: List Blocks -> List Blocks] にします。
+[code: manifest.toml] には、[code: files] を除いた同じ行を、[code: \[\[book-filters\]\]] に書きます。
+受け取った数と同じ数の章を返します。
+[code: @book] の関数では、[code: inline::call] を使えません。
+
+@label functions-errors
+## エラーが出たとき
+
+関数のファイルに誤りがあると、「.emet の誤りのため、この名前を呼べません」というエラーが、関数を呼んだ所に出ます。
+もう一つ、名前が [code: functions/my.emet] で始まるエラーが出るので、そちらを先に直します。
+
+今の Golem には、関数のファイルのエラーの場所が、誤りのある行ではなく、ファイルの初めの行になることのある不具合があります。
+エラーの文に出ている名前や型を手がかりに、直す所を探します。
+
+関数のファイルのエラーは、多くが英語です。
+
+= [code: type mismatch: expected `Nat`, found `Int`]
+  型が違います。
+  [code: expected] の後の型の所に、[code: found] の後の型の値があります。
+  引き算の答えは [code: Int] なので、[code: String.fromInt] で文字列にします。
+= [code: operator `++` requires matching `String` or `List` operands]
+  [code: ++] の両側の型が違います。
+  数は [code: String.fromNat] で文字列にしてから、つなぎます。
+= [code: unbound identifier]
+  その名前の関数や値がありません。
+  つづりを確かめます。
+= [code: non-exhaustive `case` expression: missing pattern `False`]
+  場合分けに、当てはまる形の無い値があります。
+  [code: missing pattern] の後に出ている形を書き足します。
+= [code: disallowed reserved keyword]
+  [code: if] など、使えない語を書いています。
+  [code: 条件 ? 値 : 値] か [code: case] で書きます。
+= [code: unexpected trailing tokens on declaration line]
+  行の途中に、読めない書き方があります。
+  等しくないことを [code: !=] と書いたときにも出ます。
+  [code: /=] と書きます。
+= 名前空間 my にないインラインのコマンドです
+  その名前の命令がありません。
+  [code: pub] があるか、名前に大文字が無いか、[code: Inlines] を返しているかを確かめます。
+= 関数の出力が意味論 IR の規則に反しています
+  関数が、そこには置けないものを返しました。
+  続きの文に理由が出ます。
+  たとえば、[code: @my.名前] で呼ぶ関数は、見出しや改ページを作れません。
+  「[ref-title type-types-block]」に、作れるものを書いています。
+
+関係する項目：
+
+- [ref-title block-import]
+- [ref-title function-types]
+- [ref-title module-inline]
+- [ref-title module-block]
+- [ref-title usage-problems]

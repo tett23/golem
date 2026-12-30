@@ -1,0 +1,642 @@
+@import generated/functions.gm * as fn
+
+@label module-pdf
+# 描く命令を並べて図を作る関数（pdf）
+
+PDF の描く命令を一つずつ並べて、図を作るモジュールです。
+「[ref-title module-layout]」の関数ではできない、点線、線の端の形、切り抜きを使えます。
+ふつうの図は、[code: layout] のほうが短く書けます。
+
+関数は、名前の前に [code: pdf::] を付けて呼びます。
+取り込みの行は要りません。
+
+関数のファイルの作り方と、原稿からの呼び方は、「[ref-title functions-start]」に書いています。
+例の設定は、[code: style.toml] に書きます。
+
+@label pdf-start
+## 命令の並べ方
+
+図を返す関数は、返す型を [code: Program] にし、前の行に [code: @block] と書きます。
+[code: @block] が無いと、エラーになります。
+
+位置と長さは、[code: layout] と同じく、ポイント（pt）の数で書きます。
+図の左上が [code: 0 0] で、右と下に行くほど数が増えます。
+
+命令は、並べた順に働きます。
+色や線の太さを決めてから、形を作り、終わりに線を引くか塗ります。
+
+形は、[code: pdf::moveTo] か [code: pdf::rect] から始めます。
+形を作り始めてから、線を引くか、塗るか、切り抜くまでの間は、色や線の太さを変えられません。
+変えると、エラーになります。
+線も塗りもせずに形を終えるときは、[code: EndPath] と書きます。
+
+何も決めないときの、色と線は次のとおりです。
+
+| 決めるもの | 決めないとき |
+|---|---|
+| 塗る色と、線の色 | 黒です |
+| 線の太さ | 1（1pt）です |
+| 線の端の形と、角の形 | どちらも 0 です |
+| とがりの限り | 10 です |
+| 点線 | 続いた線です |
+
+塗る命令を作る関数は無いので、[code: PdfFill] と直に書きます。
+
+例：点線の枠を描きます。
+
+```emet
+@block
+pub frame :: Program
+frame = pdf::program 100 50 "点線の枠" [
+  pdf::strokeColor "ink", pdf::lineWidth 1, pdf::dash [4, 2] 0,
+  pdf::rect 1 1 98 48, pdf::stroke]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.frame
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+```
+
+図の置き方、キャプションの付け方、HTML と EPUB でエラーになることは、[code: layout] の図と同じです。
+
+関係する項目：
+
+- [ref-title layout-start]
+- [ref-title type-pdf-operator]
+- [ref-title functions-start]
+
+@label function-pdf-program
+## [code: pdf::program] 図を作る
+
+型：[code: [= fn.pdf_program]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 0 より大きい数 | 図の幅です |
+| 二つめ | 0 より大きい数 | 図の高さです |
+| 三つめ | 文字列 | 図の代わりに読み上げる説明です |
+| 四つめ | [code: Operator] の並び | 描く命令です |
+
+命令を並べて、一つの図にします。
+
+例：藍色の四角を描きます。
+
+```emet
+@block
+pub square :: Program
+square = pdf::program 60 40 "藍色の四角" [pdf::fillColor "ai", pdf::rect 0 0 60 40, PdfFill]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.square
+```
+
+```toml
+[color.swatches]
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+関係する項目：
+
+- [ref-title pdf-start]
+- [ref-title type-pdf-program]
+
+@label function-pdf-move-to
+## [code: pdf::moveTo] 描き始める点
+
+型：[code: [= fn.pdf_moveTo]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 数 | 横の位置です |
+| 二つめ | 数 | 縦の位置です |
+
+線を引かずに、描き始める点へ移ります。
+
+例は、「[ref-title function-pdf-line-to]」にあります。
+
+関係する項目：
+
+- [ref-title function-pdf-line-to]
+- [ref-title function-pdf-rect]
+
+@label function-pdf-line-to
+## [code: pdf::lineTo] 直線
+
+型：[code: [= fn.pdf_lineTo]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 数 | 横の位置です |
+| 二つめ | 数 | 縦の位置です |
+
+今の点から、書いた点まで、直線の形を作ります。
+[code: pdf::stroke] を続けて書くまで、線は見えません。
+
+例：折れ線を引きます。
+
+```emet
+@block
+pub zigzag :: Program
+zigzag = pdf::program 80 30 "折れ線" [
+  pdf::strokeColor "ink", pdf::lineWidth 1,
+  pdf::moveTo 2 28, pdf::lineTo 28 2, pdf::lineTo 52 28, pdf::lineTo 78 2, pdf::stroke]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.zigzag
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+```
+
+関係する項目：
+
+- [ref-title function-pdf-move-to]
+- [ref-title function-pdf-stroke]
+
+@label function-pdf-rect
+## [code: pdf::rect] 四角
+
+型：[code: [= fn.pdf_rect]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 数 | 左上の角の、横の位置です |
+| 二つめ | 数 | 左上の角の、縦の位置です |
+| 三つめ | 数 | 幅です |
+| 四つめ | 数 | 高さです |
+
+四角の形を作ります。
+続けて [code: pdf::stroke] か [code: PdfFill] を書くと、見えるようになります。
+
+例は、「[ref-title function-pdf-program]」にあります。
+
+関係する項目：
+
+- [ref-title function-pdf-stroke]
+- [ref-title function-pdf-clip]
+
+@label function-pdf-stroke
+## [code: pdf::stroke] 線を引く
+
+型：[code: [= fn.pdf_stroke]]
+
+引数はありません。
+
+ここまでに作った形に沿って、線を引きます。
+色、太さ、点線は、形を作る前に決めます。
+
+例は、「[ref-title function-pdf-line-to]」にあります。
+
+関係する項目：
+
+- [ref-title function-pdf-stroke-color]
+- [ref-title function-pdf-line-width]
+- [ref-title type-pdf-operator]
+
+@label function-pdf-fill-color
+## [code: pdf::fillColor] 塗る色
+
+型：[code: [= fn.pdf_fillColor]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | スウォッチの名前の文字列 | 塗る色です |
+
+この後の塗りの色を決めます。
+名前は、[code: layout] と違い、[code: "ai"] のような文字列で書きます。
+無い名前を書くと、エラーになります。
+
+例：二つの色で、旗を塗り分けます。
+
+```emet
+@block
+pub flag :: Program
+flag = pdf::program 60 40 "上が藍色、下が墨の旗" [
+  pdf::fillColor "ai", pdf::rect 0 0 60 20, PdfFill,
+  pdf::fillColor "ink", pdf::rect 0 20 60 20, PdfFill]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.flag
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+関係する項目：
+
+- [ref-title function-pdf-stroke-color]
+- [ref-title function-pdf-shading]
+
+@label function-pdf-stroke-color
+## [code: pdf::strokeColor] 線の色
+
+型：[code: [= fn.pdf_strokeColor]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | スウォッチの名前の文字列 | 線の色です |
+
+この後の線の色を決めます。
+名前は、[code: "ink"] のような文字列で書きます。
+無い名前を書くと、エラーになります。
+
+例は、「[ref-title function-pdf-line-to]」にあります。
+
+関係する項目：
+
+- [ref-title function-pdf-fill-color]
+- [ref-title function-pdf-stroke]
+
+@label function-pdf-line-width
+## [code: pdf::lineWidth] 線の太さ
+
+型：[code: [= fn.pdf_lineWidth]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 0 以上の数 | 線の太さです |
+
+この後の線の太さを決めます。
+負の数を書くと、エラーになります。
+
+例は、「[ref-title function-pdf-line-cap]」にあります。
+
+関係する項目：
+
+- [ref-title function-pdf-line-cap]
+- [ref-title function-pdf-dash]
+
+@label function-pdf-line-cap
+## [code: pdf::lineCap] 線の端の形
+
+型：[code: [= fn.pdf_lineCap]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 0、1、2 のどれか | 端の形です |
+
+この後の線の、端の形を決めます。
+
+| 数 | 端の形 |
+|---|---|
+| 0 | 端の点で切ります |
+| 1 | 丸くします |
+| 2 | 四角のまま、線の太さの半分だけ伸ばします |
+
+ほかの数を書くと、エラーになります。
+
+例：三つの端の形を、上から順に並べます。
+
+```emet
+@block
+pub caps :: Program
+caps = pdf::program 80 50 "三つの端の形" ([pdf::strokeColor "ink", pdf::lineWidth 8] ++ line 0 8 ++ line 1 25 ++ line 2 42)
+
+line :: Int -> Rat -> List Operator
+line shape y = [pdf::lineCap shape, pdf::moveTo 10 y, pdf::lineTo 70 y, pdf::stroke]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.caps
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+```
+
+関係する項目：
+
+- [ref-title function-pdf-line-join]
+- [ref-title function-pdf-line-width]
+
+@label function-pdf-line-join
+## [code: pdf::lineJoin] 線の角の形
+
+型：[code: [= fn.pdf_lineJoin]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 0、1、2 のどれか | 角の形です |
+
+この後の線が曲がる所の、角の形を決めます。
+
+| 数 | 角の形 |
+|---|---|
+| 0 | とがらせます |
+| 1 | 丸くします |
+| 2 | 斜めに切ります |
+
+ほかの数を書くと、エラーになります。
+
+例：三つの角の形を、左から順に並べます。
+
+```emet
+@block
+pub joins :: Program
+joins = pdf::program 130 40 "三つの角の形" ([pdf::strokeColor "ink", pdf::lineWidth 8] ++ corner 0 5 ++ corner 1 50 ++ corner 2 95)
+
+corner :: Int -> Rat -> List Operator
+corner shape x = [
+  pdf::lineJoin shape,
+  pdf::moveTo x 35, pdf::lineTo (x + 15) 10, pdf::lineTo (x + 30) 35, pdf::stroke]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.joins
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+```
+
+関係する項目：
+
+- [ref-title function-pdf-miter-limit]
+- [ref-title function-pdf-line-cap]
+
+@label function-pdf-miter-limit
+## [code: pdf::miterLimit] とがりの限り
+
+型：[code: [= fn.pdf_miterLimit]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 1 以上の数 | とがりの長さの限りです。線の太さの何倍かで書きます |
+
+とがった角が、どこまで伸びてよいかを決めます。
+限りを超える鋭い角は、斜めに切ります。
+1 より小さい数を書くと、エラーになります。
+
+例：同じ角を、とがらせたものと、切ったもので並べます。
+
+```emet
+@block
+pub miters :: Program
+miters = pdf::program 80 50 "とがった角と、切った角" ([pdf::strokeColor "ink", pdf::lineWidth 6] ++ spike 10 5 ++ spike 1 50)
+
+spike :: Rat -> Rat -> List Operator
+spike limit x = [
+  pdf::miterLimit limit,
+  pdf::moveTo x 48, pdf::lineTo (x + 10) 18, pdf::lineTo (x + 20) 48, pdf::stroke]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.miters
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+```
+
+関係する項目：
+
+- [ref-title function-pdf-line-join]
+
+@label function-pdf-dash
+## [code: pdf::dash] 点線
+
+型：[code: [= fn.pdf_dash]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 数の並び | 線の長さと、空きの長さを、交互に並べます |
+| 二つめ | 数 | 並びのどこから始めるかの長さです |
+
+この後の線を、点線にします。
+続いた線に戻すときは、[code: pdf::dash \[\] 0] と書きます。
+
+負の長さがあるか、長さがすべて 0 だと、エラーになります。
+
+例：上から順に、破線、丸い点線、続いた線を引きます。
+
+```emet
+@block
+pub dashes :: Program
+dashes = pdf::program 100 30 "破線、丸い点線、続いた線" [
+  pdf::strokeColor "ink", pdf::lineWidth 2,
+  pdf::dash [6, 3] 0, pdf::moveTo 2 4, pdf::lineTo 98 4, pdf::stroke,
+  pdf::lineCap 1, pdf::dash [0, 5] 0, pdf::moveTo 2 15, pdf::lineTo 98 15, pdf::stroke,
+  pdf::dash [] 0, pdf::moveTo 2 26, pdf::lineTo 98 26, pdf::stroke]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.dashes
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+```
+
+関係する項目：
+
+- [ref-title function-pdf-line-width]
+- [ref-title function-pdf-line-cap]
+
+@label function-pdf-shading
+## [code: pdf::shading] グラデーション
+
+型：[code: [= fn.pdf_shading]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | グラデーションの名前の文字列 | 塗るグラデーションです |
+
+グラデーションで、図の全体を塗ります。
+塗る所を限るときは、前に [code: pdf::clip] で切り抜きます。
+無い名前を書くと、エラーになります。
+
+例は、「[ref-title function-pdf-clip]」にあります。
+
+関係する項目：
+
+- [ref-title function-pdf-clip]
+- [ref-title function-layout-gradient-fill]
+
+@label function-pdf-clip
+## [code: pdf::clip] 切り抜き
+
+型：[code: [= fn.pdf_clip]]
+
+引数はありません。
+
+ここまでに作った形の中だけに、この後のものを描くようにします。
+形そのものは描きません。
+
+切り抜きをやめるには、前に [code: pdf::saveState] を、後に [code: pdf::restoreState] を書きます。
+
+例：三角に切り抜いて、グラデーションで塗ります。
+
+```emet
+@block
+pub roof :: Program
+roof = pdf::program 113 50 "藍色から墨へ変わる三角" [
+  pdf::saveState,
+  pdf::moveTo 56 0, pdf::lineTo 113 40, pdf::lineTo 0 40, pdf::clip, pdf::shading "dusk",
+  pdf::restoreState,
+  pdf::strokeColor "ink", pdf::moveTo 0 48, pdf::lineTo 113 48, pdf::stroke]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.roof
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+ai = { cmyk = [90, 60, 0, 20] }
+
+[gradients.dusk]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["40mm", "0mm"]
+stops = [{ at = 0, color = "ai" }, { at = 1, color = "ink" }]
+```
+
+関係する項目：
+
+- [ref-title function-pdf-save-state]
+- [ref-title function-pdf-shading]
+
+@label function-pdf-save-state
+## [code: pdf::saveState] 今の決まりを覚える
+
+型：[code: [= fn.pdf_saveState]]
+
+引数はありません。
+
+今の色、線の太さ、点線、切り抜きを覚えます。
+後で [code: pdf::restoreState] を書くと、覚えたところへ戻ります。
+二つの数がそろわないと、エラーになります。
+
+例は、「[ref-title function-pdf-clip]」にあります。
+
+関係する項目：
+
+- [ref-title function-pdf-restore-state]
+- [ref-title function-pdf-clip]
+
+@label function-pdf-restore-state
+## [code: pdf::restoreState] 覚えた決まりに戻す
+
+型：[code: [= fn.pdf_restoreState]]
+
+引数はありません。
+
+最後の [code: pdf::saveState] で覚えた、色、線の太さ、点線、切り抜きに戻します。
+
+例は、「[ref-title function-pdf-clip]」にあります。
+
+関係する項目：
+
+- [ref-title function-pdf-save-state]
+
+@label type-pdf-program
+## [code: Program] 図の型
+
+型：[code: [= fn.pdf_Program]]
+
+命令で描く一つの図です。
+順に、幅、高さ、説明、命令の並びを持ちます。
+[code: pdf::program] で作ります。
+
+例は、「[ref-title function-pdf-program]」にあります。
+
+関係する項目：
+
+- [ref-title function-pdf-program]
+
+@label type-pdf-operator
+## [code: Operator] 描く命令
+
+型：[code: [= fn.pdf_Operator]]
+
+形を作る命令です。
+
+| 値 | はたらき | 作る関数 |
+|---|---|---|
+| [code: PdfMoveTo] | 描き始める点へ移ります | [code: pdf::moveTo] |
+| [code: PdfLineTo] | 直線です | [code: pdf::lineTo] |
+| [code: PdfCurveTo] | 曲線です。六つの数は [code: layout::curveTo] と同じです | ありません |
+| [code: PdfClosePath] | 描き始めた点までつなぎ、形を閉じます | ありません |
+| [code: Rect] | 四角です | [code: pdf::rect] |
+
+形を描くか、終える命令です。
+名前に [code: EvenOdd] のあるものは、形が重なった所を、一つおきに塗らずに残します。
+
+| 値 | はたらき | 作る関数 |
+|---|---|---|
+| [code: PdfStroke] | 線を引きます | [code: pdf::stroke] |
+| [code: PdfFill]、[code: FillEvenOdd] | 塗ります | ありません |
+| [code: FillStroke]、[code: FillStrokeEvenOdd] | 塗って、線も引きます | ありません |
+| [code: Clip]、[code: ClipEvenOdd] | 切り抜きます | [code: Clip] だけ [code: pdf::clip] |
+| [code: EndPath] | 何も描かずに形を終えます | ありません |
+
+色、線、位置を決める命令です。
+
+| 値 | はたらき | 作る関数 |
+|---|---|---|
+| [code: FillColor]、[code: StrokeColor] | 塗る色と、線の色です | [code: pdf::fillColor]、[code: pdf::strokeColor] |
+| [code: FillColorSpace]、[code: StrokeColorSpace] | 色の表し方です。ふつうは要りません | ありません |
+| [code: Shading] | グラデーションで塗ります | [code: pdf::shading] |
+| [code: LineWidth]、[code: LineCap]、[code: LineJoin]、[code: MiterLimit]、[code: Dash] | 線の見た目です | 名前の初めを小文字にした関数 |
+| [code: SaveState]、[code: RestoreState] | 決まりを覚え、戻します | [code: pdf::saveState]、[code: pdf::restoreState] |
+| [code: ConcatMatrix] | この後の位置を動かします。六つの数は、[code: layout] の [code: Matrix] と同じです。面積が 0 になる数は、エラーになります | ありません |
+
+例：四角の中を、四角く抜いて塗ります。
+
+```emet
+@block
+pub window :: Program
+window = pdf::program 60 60 "真ん中の抜けた四角" [
+  pdf::fillColor "ai", pdf::rect 0 0 60 60, pdf::rect 15 15 30 30, FillEvenOdd]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.window
+```
+
+```toml
+[color.swatches]
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+関係する項目：
+
+- [ref-title pdf-start]
+- [ref-title type-layout-transform]

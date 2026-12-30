@@ -1,0 +1,704 @@
+@import generated/functions.gm * as fn
+
+@label module-inline
+# 文章の一部を作る関数（inline）
+
+文字、ルビ、圏点、注など、文章の中に置くものを作る関数を集めたモジュールです。
+関数が返す [code: Inlines] を組み立てるときに使います。
+
+関数は、名前の前に [code: inline::] を付けて呼びます。
+取り込みの行は要りません。
+ただし、型に [code: <GolemInline>] か [code: <GolemCommand>] のある関数を使うファイルには、初めに [code: import golem_host] と書きます。
+
+関数のファイルの作り方と、原稿からの呼び方は、「[ref-title functions-start]」に書いています。
+例の設定は、[code: \[\[filters\]\]] で始まるものを [code: manifest.toml] に、ほかを [code: style.toml] に書きます。
+
+型の [code: List Inline] は、[code: Inlines] と同じものです。
+二つ以上をつなぐときは、[code: ++] を使います。
+
+@label function-inline-text
+## [code: inline::text] 文字
+
+型：[code: [= fn.inline_text]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文字列 | 組む文字です |
+
+文字列を、文章の一部にします。
+計算した結果を原稿に出すときに、いちばんよく使います。
+
+[code: \[] や [code: *] などの記号も、命令として読まず、そのままの字で組みます。
+
+例：「1800円」と組みます。
+
+```emet
+pub yen :: Nat -> Inlines
+yen n = inline::text (String.fromNat n ++ "円")
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.yen 1800]
+```
+
+関係する項目：
+
+- [ref-title function-inline-plain]
+- [ref-title function-block-paragraph]
+- [ref-title function-types]
+
+@label function-inline-ruby
+## [code: inline::ruby] ルビ
+
+型：[code: [= fn.inline_ruby]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文字列 | 読みです |
+| 二つめ | 文章の一部 | 読みを振る文字です |
+
+文字に読みを振ります。
+[code: \[ruby\]] と同じ順に、読みを先に書きます。
+
+読みを振る文字の中に、別のルビは置けません。
+置くと、エラーになります。
+反対の側にも読みを付けるときは、[code: Ruby] を使います。
+
+例：引用した文章に、「ママ」と振ります。
+
+```emet
+pub mama :: Inlines -> Inlines
+mama xs = inline::ruby "ママ" xs
+```
+
+```golem
+@import functions/my.emet * as my
+
+彼は、そう[my.mama: 云う]。
+```
+
+関係する項目：
+
+- [ref-title inline-ruby]
+- [ref-title type-types-ruby-annotation]
+
+@label function-inline-style
+## [code: inline::style] 文字スタイル
+
+型：[code: [= fn.inline_style]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: (:term)] のような文字スタイルの名前 | 使う文字スタイルです |
+| 二つめ | 文章の一部 | スタイルを付ける文章です |
+
+文章に、文字スタイルを付けます。
+[code: (:strong)] と書くと、[code: \[strong\]] と同じになります。
+
+ほかの名前のスタイルは、[code: style.toml] の [code: \[character-styles\]] に自分で書きます。
+無い名前を書くと、エラーになります。
+
+例：「重要」を太字にして、本文の前に置きます。
+
+```emet
+pub important :: Inlines -> Inlines
+important xs = inline::style (:strong) (inline::text "重要") ++ inline::text "　" ++ xs
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.important: 火を使う前に、窓を開けます。]
+```
+
+関係する項目：
+
+- [ref-title inline-style]
+- [ref-title function-inline-color]
+- [ref-title function-block-styled]
+
+@label function-inline-color
+## [code: inline::color] 色
+
+型：[code: [= fn.inline_color]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: (:ai)] のようなスウォッチの名前 | 使う色です |
+| 二つめ | 文章の一部 | 色を付ける文章です |
+
+文章に色を付けます。
+スウォッチは、[code: style.toml] の [code: \[color.swatches\]] に書いた色の名前です。
+無い名前を書くと、エラーになります。
+
+例：文章を、藍色で組みます。
+
+```emet
+pub blue :: Inlines -> Inlines
+blue xs = inline::color (:ai) xs
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.blue: 川の名前]を青で示します。
+```
+
+```toml
+[color.swatches]
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+関係する項目：
+
+- [ref-title inline-color]
+- [ref-title function-inline-style]
+
+@label function-inline-kenten
+## [code: inline::kenten] 圏点
+
+型：[code: [= fn.inline_kenten]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文章の一部 | 圏点を付ける文章です |
+
+文章に、本の設定の形の圏点を付けます。
+形を選ぶときは、[code: Kenten] を使います。
+
+例：かぎ括弧の中に、圏点の付いた語を置きます。
+
+```emet
+pub keyword :: Inlines -> Inlines
+keyword xs = inline::text "「" ++ inline::kenten xs ++ inline::text "」"
+```
+
+```golem
+@import functions/my.emet * as my
+
+これを[my.keyword: 潮目]と呼びます。
+```
+
+関係する項目：
+
+- [ref-title inline-kenten]
+- [ref-title type-types-kenten-shape]
+
+@label function-inline-tcy
+## [code: inline::tcy] 縦中横
+
+型：[code: [= fn.inline_tcy]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文字列 | 横に並べて組む文字です |
+
+縦組みの中で、短い文字列を横に並べて、一字分の幅に組みます。
+横組みでは、ふつうの文字と同じに見えます。
+
+数を縦中横にするときは、[code: Tcy (TcyNumber n)] と書きます。
+
+例：終わりに「!?」を付けます。
+
+```emet
+pub really :: Inlines -> Inlines
+really xs = xs ++ inline::tcy "!?"
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.really: 本当か]
+```
+
+関係する項目：
+
+- [ref-title inline-tcy]
+- [ref-title type-types-tcy-content]
+
+@label function-inline-note
+## [code: inline::note] 注
+
+型：[code: [= fn.inline_note]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文章の一部 | 注の文章です |
+
+その位置に注の番号を置き、注の文章を脚注にします。
+段落が二つ以上ある注は、[code: Note] で作ります。
+本の終わりに集める注は、[code: Endnote] で作ります。
+
+例：語に、決まった形の注を付けます。
+注は「『草枕』から。」になります。
+
+```emet
+pub from :: String -> Inlines -> Inlines
+from title xs = xs ++ inline::note (inline::text ("『" ++ title ++ "』から。"))
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.from 草枕: 智に働けば角が立つ。]
+```
+
+関係する項目：
+
+- [ref-title inline-note]
+- [ref-title type-types-inline]
+
+@label function-inline-plain
+## [code: inline::plain] 文字を取り出す
+
+型：[code: [= fn.inline_plain]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文章の一部 | 文字を取り出す文章です |
+
+文章から、飾りを除いた文字列を取り出します。
+字の数を数えるときや、文字で場合を分けるときに使います。
+
+取り出すものは、次のとおりです。
+
+- 文字スタイル、色、圏点、リンク、[code: \[lang\]]、袋文字、割り付け、フォントの機能などの、中の文字。
+- ルビを振った文字。読みは取り出しません。
+- 縦中横、割注、立てた欧文、数、引用符、一まとまりの文字。
+- 異体字の、元の字と異体字セレクタ。CID で選んだ字形の、代わりの文字。
+- 数式の、原稿に書いた文字列。文章の中の図の、説明。
+
+注、索引、参照、文献の引用、一覧に集める項目、空き、改行、黒塗り、校正の覚え書きは、何も取り出しません。
+そのことは、組んだときに知らせません。
+
+例：本文の字の数を、括弧で添えます。
+「やまなし（4字）」と組みます。
+
+```emet
+pub counted :: Inlines -> Inlines
+counted xs = xs ++ inline::text ("（" ++ String.fromInt (String.length (inline::plain xs)) ++ "字）")
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.counted: やま[strong: なし]]
+```
+
+関係する項目：
+
+- [ref-title function-inline-text]
+- [ref-title functions-language]
+
+@label function-inline-call
+## [code: inline::call] 命令を呼ぶ
+
+型：[code: [= fn.inline_call]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: inline::spanOf] で得た原稿の場所 | エラーを出す場所です |
+| 二つめ | 命令の名前の文字列 | 呼ぶ命令です |
+| 三つめ | [code: Word] と [code: Keyword] の並び | 命令に渡す引数です |
+
+原稿に [code: \[名前 引数\]] と書いたのと同じように、命令を呼びます。
+[code: @filter] の関数の中だけで使えます。
+[code: @book] の関数や、原稿から呼ぶ関数で使うと、エラーになります。
+
+渡せるのは、語の引数だけです。
+本文を渡すことはできません。
+[code: \[note\]] のように、注を作る命令は呼べません。
+呼ぶと、エラーになります。
+使う関数の型には、返す型の前に [code: <GolemCommand>] と書きます。
+
+例：文章の「二〇二六」を、[code: \[number-text\]] に替えます。
+
+```emet
+import golem_host
+
+@filter
+pub years :: Blocks -> <GolemCommand> Blocks
+years blocks = List.map keep blocks
+
+keep :: Block -> <GolemCommand> Block
+keep b = case block::walkBlocks year [b] of {
+  [new] -> block::inherit b new
+  _ -> b
+}
+
+year :: Inline -> String -> <GolemCommand> (Maybe Inlines)
+year t s = case s == "二〇二六" of {
+  True -> Just (inline::call (inline::spanOf t 0 4) "number-text" [Word "2026", Keyword "style" "kanji-digits"])
+  False -> Nothing
+}
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "years"
+files = ["chapters/01.gm"]
+```
+
+```golem
+二〇二六
+```
+
+関係する項目：
+
+- [ref-title functions-filter]
+- [ref-title type-types-arg]
+- [ref-title function-inline-span-of]
+
+@label function-inline-span-of
+## [code: inline::spanOf] 文字の場所
+
+型：[code: [= fn.inline_spanOf]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | フィルタが受け取った文字 | 場所を調べる文字です |
+| 二つめ | 0 から数えた数 | 範囲の初めの字です |
+| 三つめ | 0 から数えた数 | 範囲の終わりの、次の字です |
+
+受け取った文字の一部が、原稿のどこに書いてあるかを返します。
+フィルタの関数で、エラーや警告を正しい場所に出すために使います。
+返した値は、[code: inline::call]、[code: inline::at]、名前が [code: At] で終わる関数などに渡します。
+範囲が字の数を超えると、エラーになります。
+
+今の Golem には、同じ文字列が原稿に二つ以上あると、どれを渡しても、初めの一つの場所を返す不具合があります。
+警告が、違う行に出ることがあります。
+
+例：決まった字を探し、その字の所に警告を出します。
+警告は「表に無い絵文字の短縮名です: :cat:」です。
+
+```emet
+@filter
+pub checkCat :: Blocks -> Blocks
+checkCat blocks = List.map keep blocks
+
+keep :: Block -> Block
+keep b = case block::walkBlocks cat [b] of {
+  [new] -> block::inherit b new
+  _ -> b
+}
+
+cat :: Inline -> String -> Maybe Inlines
+cat t s = String.startsWith ":cat:" s ? Just (inline::unknownEmojiShortcodeAt (inline::spanOf t 0 5) s) : Nothing
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "checkCat"
+files = ["chapters/01.gm"]
+```
+
+```golem
+:cat:
+```
+
+関係する項目：
+
+- [ref-title function-inline-at]
+- [ref-title function-block-span-of]
+- [ref-title type-types-inline-span]
+
+@label function-inline-at
+## [code: inline::at] 場所を付ける
+
+型：[code: [= fn.inline_at]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: inline::spanOf] で得た原稿の場所 | 付ける場所です |
+| 二つめ | 文章の一部を一つ | 場所を付けるものです |
+
+フィルタの関数が作ったものに、原稿の場所を付けます。
+後でそのものにエラーが出ると、付けた場所に出ます。
+組んだ結果は変わりません。
+
+今の Golem には、フィルタのほかの関数で使うとエラーになる不具合があります。
+
+例：「（株）」を「株式会社」に替え、元の場所を付けます。
+
+```emet
+@filter
+pub company :: Blocks -> Blocks
+company blocks = List.map keep blocks
+
+keep :: Block -> Block
+keep b = case block::walkBlocks full [b] of {
+  [new] -> block::inherit b new
+  _ -> b
+}
+
+full :: Inline -> String -> Maybe Inlines
+full t s = String.contains "（株）" s ? Just [inline::at (inline::spanOf t 0 (String.length s)) (Text (String.replace "（株）" "株式会社" s))] : Nothing
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "company"
+files = ["chapters/01.gm"]
+```
+
+```golem
+（株）青葉書房
+```
+
+関係する項目：
+
+- [ref-title function-inline-span-of]
+- [ref-title function-inline-inherit]
+- [ref-title functions-filter]
+
+@label function-inline-inherit
+## [code: inline::inherit] 元の場所を受け継ぐ
+
+型：[code: [= fn.inline_inherit]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | フィルタが受け取ったもの | 元のものです |
+| 二つめ | 文章の一部を一つ | 替わりに置くものです |
+
+受け取ったものを作り直すときに、元の場所や注の番号などを、新しいものに引き継ぎます。
+二つは、[code: Text] どうし、[code: Note] どうしのように、同じ種類にします。
+
+今の Golem には、次の不具合があります。
+
+- 二つの種類が違っても、知らせずに新しいものを組みます。
+- フィルタのほかの関数で使うと、エラーになります。
+
+例：文章の「、」を「，」に替えます。
+[code: keep] は、段落や見出しのラベルを残すための関数です。
+
+```emet
+@filter
+pub comma :: Blocks -> Blocks
+comma blocks = List.map keep blocks
+
+keep :: Block -> Block
+keep b = case block::walkBlocks replaceComma [b] of {
+  [new] -> block::inherit b new
+  _ -> b
+}
+
+replaceComma :: Inline -> String -> Maybe Inlines
+replaceComma t s = Just [inline::inherit t (Text (String.replace "、" "，" s))]
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "comma"
+files = ["chapters/01.gm"]
+```
+
+```golem
+春、夏、秋、冬。
+```
+
+関係する項目：
+
+- [ref-title function-inline-at]
+- [ref-title function-block-inherit]
+- [ref-title functions-filter]
+
+@label function-inline-unknown-emoji-shortcode
+## [code: inline::unknownEmojiShortcode] 絵文字の名前の警告
+
+型：[code: [= fn.inline_unknownEmojiShortcode]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文字列 | そのまま組む文字です |
+
+文字列をそのまま組み、「表に無い絵文字の短縮名です」という警告を出します。
+警告の文は変えられません。
+付属のプラグイン [code: emoji.emet] のための関数です。
+
+使う関数の型には、返す型の前に [code: <GolemInline>] と書きます。
+
+例：「:sun:」と組み、警告を出します。
+
+```emet
+import golem_host
+
+pub emoji :: String -> <GolemInline> Inlines
+emoji name = case name of {
+  "cat" -> inline::text "猫"
+  _ -> inline::unknownEmojiShortcode (":" ++ name ++ ":")
+}
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.emoji sun]
+```
+
+関係する項目：
+
+- [ref-title function-inline-unknown-emoji-shortcode-at]
+- [ref-title plugin-emoji]
+
+@label function-inline-unknown-emoji-shortcode-at
+## [code: inline::unknownEmojiShortcodeAt] 場所を選ぶ絵文字の名前の警告
+
+型：[code: [= fn.inline_unknownEmojiShortcodeAt]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: inline::spanOf] で得た原稿の場所 | 警告を出す場所です |
+| 二つめ | 文字列 | そのまま組む文字です |
+
+[code: inline::unknownEmojiShortcode] と同じ警告を、渡した場所に出します。
+フィルタの関数で使います。
+付属のプラグイン [code: emoji-sugar.emet] のための関数です。
+
+例は、「[ref-title function-inline-span-of]」にあります。
+
+関係する項目：
+
+- [ref-title function-inline-unknown-emoji-shortcode]
+- [ref-title plugin-emoji-sugar]
+
+@label function-inline-malformed-number-sugar
+## [code: inline::malformedNumberSugar] 数の書き方の警告
+
+型：[code: [= fn.inline_malformedNumberSugar]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: inline::spanOf] で得た原稿の場所 | 警告を出す場所です |
+| 二つめ | 文字列 | そのまま組む文字です |
+
+文字列をそのまま組み、「数の糖衣構文の形が合いません」という警告を、渡した場所に出します。
+警告の文は変えられません。
+フィルタの関数で使います。
+付属のプラグイン [code: number-sugar.emet] のための関数です。
+
+例：「##」で始まる文章に、警告を出します。
+
+```emet
+@filter
+pub checkNumber :: Blocks -> Blocks
+checkNumber blocks = List.map keep blocks
+
+keep :: Block -> Block
+keep b = case block::walkBlocks sharp [b] of {
+  [new] -> block::inherit b new
+  _ -> b
+}
+
+sharp :: Inline -> String -> Maybe Inlines
+sharp t s = String.startsWith "##" s ? Just (inline::malformedNumberSugar (inline::spanOf t 0 2) s) : Nothing
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "checkNumber"
+files = ["chapters/01.gm"]
+```
+
+```golem
+\##12
+```
+
+関係する項目：
+
+- [ref-title function-inline-span-of]
+- [ref-title plugin-number-sugar]
+
+@label function-inline-malformed-ruby-sugar
+## [code: inline::malformedRubySugar] ルビの書き方の警告
+
+型：[code: [= fn.inline_malformedRubySugar]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: inline::spanOf] で得た原稿の場所 | 警告を出す場所です |
+| 二つめ | 文字列 | そのまま組む文字です |
+
+文字列をそのまま組み、「ルビの糖衣構文に親文字か読みがありません」という警告を、渡した場所に出します。
+警告の文は変えられません。
+フィルタの関数で使います。
+付属のプラグイン [code: ruby-sugar.emet] のための関数です。
+
+例：「《》」で始まる文章に、警告を出します。
+
+```emet
+@filter
+pub checkRuby :: Blocks -> Blocks
+checkRuby blocks = List.map keep blocks
+
+keep :: Block -> Block
+keep b = case block::walkBlocks empty [b] of {
+  [new] -> block::inherit b new
+  _ -> b
+}
+
+empty :: Inline -> String -> Maybe Inlines
+empty t s = String.startsWith "《》" s ? Just (inline::malformedRubySugar (inline::spanOf t 0 2) s) : Nothing
+```
+
+```toml
+[[filters]]
+function = "functions/my.emet"
+filter = "checkRuby"
+files = ["chapters/01.gm"]
+```
+
+```golem
+《》潮騒
+```
+
+関係する項目：
+
+- [ref-title function-inline-span-of]
+- [ref-title plugin-ruby-sugar]
+
+@label function-inline-unknown-kunoji-argument
+## [code: inline::unknownKunojiArgument] くの字点の引数のエラー
+
+型：[code: [= fn.inline_unknownKunojiArgument]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 文字列 | エラーの文に出す引数です |
+
+「kunoji の引数が不正です」というエラーを出し、何も組みません。
+エラーの文は変えられません。
+付属のプラグイン [code: kunoji.emet] のための関数です。
+
+使う関数の型には、返す型の前に [code: <GolemInline>] と書きます。
+
+例：[code: voiced] のほかの引数を、エラーにします。
+下の原稿は、エラーになります。
+
+```emet
+import golem_host
+
+pub repeat :: String -> <GolemInline> Inlines
+repeat s = case s of {
+  "voiced" -> inline::text "〴"
+  _ -> inline::unknownKunojiArgument s
+}
+```
+
+```golem
+@import functions/my.emet * as my
+
+[my.repeat nigori]
+```
+
+関係する項目：
+
+- [ref-title plugin-kunoji]
+- [ref-title functions-errors]

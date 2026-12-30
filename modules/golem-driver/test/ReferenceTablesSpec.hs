@@ -13,31 +13,34 @@ commands.gm has the form of every built-in command, by its
 'CommandSignature'. plugins.gm has the names that the plugins of extensions/
 provide, by their descriptions, and the public declarations of its .emet
 files, but those of extensions/recipes/, which are examples to copy and
-change.
+change. functions.gm has the public declarations of the modules that Golem
+gives to the .emet files of a book.
 -}
 module ReferenceTablesSpec (referenceTablesTests) where
 
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.List (sort)
+import Data.Map.Strict qualified as Map
 import Data.Maybe (mapMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Golem.Emet.Embed
+import Golem.Emet.Embed.Prelude (golemPreludeFiles)
 import Golem.Eval.Builtin
+import System.FilePath (dropExtension, takeFileName)
 import Test.Tasty
 import Test.Tasty.Golden (goldenVsStringDiff)
 import Test.Tasty.HUnit
 #ifdef GOLEM_PLUGINS
 import Data.ByteString qualified as BS
-import Data.Map.Strict qualified as Map
 import Golem.Doc.IR (ChannelDecl (..))
-import Golem.Emet.Embed
 import Golem.Parser.Options (mathDelimiterText)
 import Golem.Plugin
 import System.Directory (listDirectory)
-import System.FilePath (dropExtension, takeExtension, (</>))
+import System.FilePath (takeExtension, (</>))
 #endif
 
 -- | A variable of a generated file: its name and its value.
@@ -85,6 +88,7 @@ referenceTablesTests =
                 without i = T.unlines (take i ls <> drop (i + 1) ls)
             filter ((== commandsFile) . without) [0 .. length ls - 1] @?= []
         ],
+      withResource readFunctions (const (pure ())) (testGroup "functions.gm" . functionTests),
       withResource readPlugins (const (pure ())) (testGroup "plugins.gm" . pluginTests)
     ]
 
@@ -152,6 +156,93 @@ isVariableName name = case T.uncons name of
   where
     start c = isAsciiLower c || isAsciiUpper c || c == '_'
 
+-- | The tests of functions.gm.
+functionTests :: IO [Variable] -> [TestTree]
+functionTests functions =
+  [ testCase "root ADR 0832 I2, I3: the variable names of the functions are distinct and valid" $ do
+      names <- map fst <$> functions
+      Set.size (Set.fromList names) @?= length names
+      filter (not . isVariableName) names @?= [],
+    testCase "root ADR 0832 I4: every public declaration of the modules has one variable" $ do
+      names <- map fst <$> functions
+      sort names
+        @?= sort
+          [ prefix file <> name
+          | (file, source) <- preludeModules,
+            line <- T.lines source,
+            Just declaration <- [T.stripPrefix "pub " line],
+            let name = case T.words declaration of
+                  keyword : n : _ | keyword `elem` ["data", "type"] -> n
+                  n : _ -> n
+                  [] -> ""
+          ]
+      -- the modules that a file imports as golem::<module>
+      Set.fromList (map (T.takeWhile (/= '_')) names)
+        @?= Set.fromList ["types", "inline", "block", "layout", "pdf", "file", "setting"],
+    testCase "root ADR 0832 I4: the declarations of the modules are those of their sources" $ do
+      variables <- functions
+      let is name value = lookup name variables @?= Just value
+      -- the boundary input of the ADR: a declaration of several lines
+      fmap (T.isPrefixOf "data Inline = Text String | Ruby RubyAnnotation | Kenten ") (lookup "types_Inline" variables) @?= Just True
+      "types_Inlines" `is` "type Inlines = List Inline"
+      "block_styled" `is` "styled :: Symbol -> Inlines -> Blocks"
+      -- the parentheses of an argument that is a function
+      "block_walkBlocks" `is` "walkBlocks :: forall e. (Inline -> String -> <| e> (Maybe Inlines)) -> Blocks -> <| e> Blocks"
+      -- names that differ in the case of a letter
+      "layout_stroke" `is` "stroke :: Symbol -> Rat -> Stroke"
+      "layout_Stroke" `is` "data Stroke = Stroke Symbol Rat",
+    testCase "root ADR 0832 I4: a declaration of several lines is one line, and what is not public has no variable" $ do
+      let source =
+            T.unlines
+              [ "-- a comment",
+                "pub data Shape =",
+                "  Dot",
+                "  | Line Nat",
+                "",
+                "pub size ::",
+                "  Shape ->",
+                "  Nat",
+                "size Dot = 0",
+                "size (Line n) = n",
+                "",
+                "hidden :: Nat",
+                "hidden = 1"
+              ]
+      variables <- emetVariables "two-shapes.emet" source
+      variables @?= [("two_shapes_Shape", "data Shape = Dot | Line Nat"), ("two_shapes_size", "size :: Shape -> Nat")],
+    goldenVsStringDiff
+      "root ADR 0832 I4: functions.gm matches the modules"
+      (\ref new -> ["diff", "-u", ref, new])
+      (generated <> "functions.gm")
+      (BL.fromStrict . TE.encodeUtf8 . variablesFile "Golem.Emet.Embed.Prelude" <$> functions)
+  ]
+
+-- | The public declarations of the modules of Golem, in the order of the modules.
+readFunctions :: IO [Variable]
+readFunctions = concat <$> traverse (uncurry emetVariables) preludeModules
+
+-- | The modules that Golem gives to an .emet file, by the names of their files.
+preludeModules :: [(FilePath, Text)]
+preludeModules = [(takeFileName (T.unpack path), source) | (path, source) <- Map.toAscList golemPreludeFiles, ".emet" `T.isSuffixOf` path, not (T.null source)]
+
+{- | The public declarations of an .emet file: the declarations that the
+language server lists, as the file writes them. A declaration goes on over
+the lines that start with a space.
+-}
+emetVariables :: FilePath -> Text -> IO [Variable]
+emetVariables file source =
+  ideDocumentSymbols (Map.singleton file source) file
+    >>= either (assertFailure . ((file <> ": ") <>) . show) (pure . mapMaybe variable)
+  where
+    variable symbol = (prefix file <> variablePart (eidsName symbol),) <$> declaration (eipLine (eirStart (eidsSelectionRange symbol)))
+    declaration line = case drop line (T.lines source) of
+      first : rest -> T.unwords . T.words . T.unlines . (: takeWhile (" " `T.isPrefixOf`) rest) <$> T.stripPrefix "pub " first
+      [] -> Nothing
+
+-- | The start of the variables of a file: its name without the extension.
+prefix :: FilePath -> Text
+prefix file = variablePart (T.pack (dropExtension file)) <> "_"
+
 -- | The tests of plugins.gm, none in a build that has no plugins.
 pluginTests :: IO [Variable] -> [TestTree]
 #ifdef GOLEM_PLUGINS
@@ -174,25 +265,6 @@ pluginTests plugins =
       "glossary_data_terms" `is` "terms"
       "dates_warekiString" `is` "warekiString :: (Nat -> String) -> Nat -> Nat -> Nat -> String"
       "dates_Era" `is` "data Era = Era String Nat Nat Nat",
-    testCase "root ADR 0832 I4: a declaration of several lines is one line, and what is not public has no variable" $ do
-      let source =
-            T.unlines
-              [ "-- a comment",
-                "pub data Shape =",
-                "  Dot",
-                "  | Line Nat",
-                "",
-                "pub size ::",
-                "  Shape ->",
-                "  Nat",
-                "size Dot = 0",
-                "size (Line n) = n",
-                "",
-                "hidden :: Nat",
-                "hidden = 1"
-              ]
-      variables <- emetVariables "two-shapes.emet" source
-      variables @?= [("two_shapes_Shape", "data Shape = Dot | Line Nat"), ("two_shapes_size", "size :: Shape -> Nat")],
     goldenVsStringDiff
       "root ADR 0832 I4: plugins.gm matches the plugins"
       (\ref new -> ["diff", "-u", ref, new])
@@ -235,24 +307,6 @@ wasmVariables file wasm = loadPlugin wasm >>= either (assertFailure . ((file <> 
           [(prefix file <> "math", T.unwords (map mathDelimiterText delimiters)) | let delimiters = pluginMathDelimiters plugin, not (null delimiters)]
         ]
     named kind ns = [(prefix file <> kind <> "_" <> (if n == "*" then "any" else variablePart n), n) | n <- ns]
-
-{- | The public declarations of an .emet file: the declarations that the
-language server lists, as the file writes them. A declaration goes on over
-the lines that start with a space.
--}
-emetVariables :: FilePath -> Text -> IO [Variable]
-emetVariables file source =
-  ideDocumentSymbols (Map.singleton file source) file
-    >>= either (assertFailure . ((file <> ": ") <>) . show) (pure . mapMaybe variable)
-  where
-    variable symbol = (prefix file <> variablePart (eidsName symbol),) <$> declaration (eipLine (eirStart (eidsSelectionRange symbol)))
-    declaration line = case drop line (T.lines source) of
-      first : rest -> T.unwords . T.words . T.unlines . (: takeWhile (" " `T.isPrefixOf`) rest) <$> T.stripPrefix "pub " first
-      [] -> Nothing
-
--- | The start of the variables of a file: its name without the extension.
-prefix :: FilePath -> Text
-prefix file = variablePart (T.pack (dropExtension file)) <> "_"
 #else
 readPlugins = pure []
 #endif

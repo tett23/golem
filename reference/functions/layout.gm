@@ -1,0 +1,740 @@
+@import generated/functions.gm * as fn
+
+@label module-layout
+# 図を描く関数（layout）
+
+線、塗り、字を組み合わせて、図を描くモジュールです。
+数から長さを決めるグラフや、同じ形をくり返す図に使えます。
+
+関数は、名前の前に [code: layout::] を付けて呼びます。
+取り込みの行は要りません。
+
+関数のファイルの作り方と、原稿からの呼び方は、「[ref-title functions-start]」に書いています。
+例の設定は、[code: style.toml] に書きます。
+
+@label layout-start
+## 図の作り方と置き方
+
+図を返す関数は、返す型を [code: Drawing] にし、前の行に [code: @block] と書きます。
+[code: @block] が無いと、エラーになります。
+
+位置と長さは、ポイント（pt）の数で書きます。
+1mm は、およそ 2.835 です。
+図の左上が [code: 0 0] で、右と下に行くほど数が増えます。
+
+色とグラデーションは、[code: style.toml] に書いた名前で指します。
+無い名前を書くと、エラーになります。
+
+例：四角を描いて、塗ります。
+
+```emet
+@block
+pub square :: Drawing
+square = layout::drawing 60 40 "藍色の四角" [
+  layout::path (Just (layout::solidFill (:ai))) Nothing [
+    layout::moveTo 0 0, layout::lineTo 60 0, layout::lineTo 60 40, layout::lineTo 0 40, layout::closePath]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.square
+```
+
+```toml
+[color.swatches]
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+[code: @my.square] だけを書くと、決めた大きさで、行の初めにそろえて置きます。
+段より広い図は、段の幅まで縮めます。
+
+キャプションと番号を付けるときは、[code: @figure] の本体に書きます。
+[code: @figure] に入れた図は、段の幅まで広げます。
+幅を決めるときは、[code: width=] を書きます。
+
+例：上の図を、幅 30mm にして、キャプションを付けます。
+
+```golem
+@import functions/my.emet * as my
+
+# 表紙の色
+
+@figure width=30mm
+:::
+@my.square
+
+表紙に使う藍色です。
+:::
+```
+
+図は、PDF に出ます。
+HTML か EPUB にすると、エラーになります。
+
+関係する項目：
+
+- [ref-title block-figure]
+- [ref-title module-pdf]
+- [ref-title functions-start]
+
+@label function-layout-drawing
+## [code: layout::drawing] 図を作る
+
+型：[code: [= fn.layout_drawing]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 0 より大きい数 | 図の幅です |
+| 二つめ | 0 より大きい数 | 図の高さです |
+| 三つめ | 文字列 | 図の代わりに読み上げる説明です |
+| 四つめ | [code: DrawingItem] の並び | 描くものです |
+
+描くものを並べて、一つの図にします。
+並びの後ろのものほど、上に重なります。
+
+幅か高さが 0 以下だと、エラーになります。
+図の外に出た線や塗りは、知らせずにそのまま描きます。
+説明が空でも、知らせません。
+
+例：数の並びから、横の棒グラフを描きます。
+
+```emet
+@block
+pub bars :: Drawing
+bars = layout::drawing 100 40 "三月は 80、四月は 100" [bar 0 80, bar 22 100]
+
+bar :: Rat -> Rat -> DrawingItem
+bar y w = layout::path (Just (layout::solidFill (:ai))) Nothing [
+  layout::moveTo 0 y, layout::lineTo w y, layout::lineTo w (y + 16), layout::lineTo 0 (y + 16), layout::closePath]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.bars
+```
+
+```toml
+[color.swatches]
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+関係する項目：
+
+- [ref-title function-layout-path]
+- [ref-title type-layout-drawing]
+
+@label function-layout-path
+## [code: layout::path] 線と塗り
+
+型：[code: [= fn.layout_path]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: Just] の後に塗り、または [code: Nothing] | 中を塗る色です |
+| 二つめ | [code: Just] の後に線、または [code: Nothing] | 縁の線です |
+| 三つめ | [code: Segment] の並び | 形です |
+
+形を一つ描きます。
+塗らないときや、線を引かないときは、[code: Nothing] と書きます。
+両方を [code: Nothing] にすると、エラーになります。
+
+形は、[code: layout::moveTo] から始めます。
+ほかのものから始めると、エラーになります。
+
+例：藍色で塗り、墨の線で囲んだ三角を描きます。
+
+```emet
+@block
+pub triangle :: Drawing
+triangle = layout::drawing 60 50 "三角" [
+  layout::path (Just (layout::solidFill (:ai))) (Just (layout::stroke (:ink) 1)) [
+    layout::moveTo 30 2, layout::lineTo 58 48, layout::lineTo 2 48, layout::closePath]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.triangle
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+関係する項目：
+
+- [ref-title function-layout-solid-fill]
+- [ref-title function-layout-stroke]
+- [ref-title function-layout-move-to]
+
+@label function-layout-solid-fill
+## [code: layout::solidFill] 一色の塗り
+
+型：[code: [= fn.layout_solidFill]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: (:ai)] のようなスウォッチの名前 | 塗る色です |
+
+[code: layout::path] の一つめに渡す、一色の塗りを作ります。
+
+例は、「[ref-title function-layout-path]」にあります。
+
+関係する項目：
+
+- [ref-title function-layout-gradient-fill]
+- [ref-title function-layout-path]
+
+@label function-layout-gradient-fill
+## [code: layout::gradientFill] グラデーションの塗り
+
+型：[code: [= fn.layout_gradientFill]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: (:dusk)] のようなグラデーションの名前 | 塗るグラデーションです |
+
+[code: layout::path] の一つめに渡す、グラデーションの塗りを作ります。
+グラデーションは、[code: style.toml] の [code: \[gradients.名前\]] か、原稿の [code: @style-def] で決めます。
+グラデーションの位置は、図の左上から測ります。
+
+例：横に長い帯を、藍色から墨へ変わる色で塗ります。
+
+```emet
+@block
+pub band :: Drawing
+band = layout::drawing 113 12 "藍色から墨へ変わる帯" [
+  layout::path (Just (layout::gradientFill (:dusk))) Nothing [
+    layout::moveTo 0 0, layout::lineTo 113 0, layout::lineTo 113 12, layout::lineTo 0 12, layout::closePath]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.band
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+ai = { cmyk = [90, 60, 0, 20] }
+
+[gradients.dusk]
+kind = "linear"
+from = ["0mm", "0mm"]
+to = ["40mm", "0mm"]
+stops = [{ at = 0, color = "ai" }, { at = 1, color = "ink" }]
+```
+
+関係する項目：
+
+- [ref-title function-layout-solid-fill]
+- [ref-title block-style-def]
+
+@label function-layout-stroke
+## [code: layout::stroke] 線
+
+型：[code: [= fn.layout_stroke]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: (:ink)] のようなスウォッチの名前 | 線の色です |
+| 二つめ | 0 より大きい数 | 線の太さです |
+
+[code: layout::path] の二つめに渡す線を作ります。
+点線や、丸い線の端を使うときは、「[ref-title module-pdf]」の関数で描きます。
+
+例：太さの違う線を、二本引きます。
+
+```emet
+@block
+pub rules :: Drawing
+rules = layout::drawing 100 10 "太い線と細い線" [rule 2 1, rule 7 0.3]
+
+rule :: Rat -> Rat -> DrawingItem
+rule y width = layout::path Nothing (Just (layout::stroke (:ink) width)) [layout::moveTo 0 y, layout::lineTo 100 y]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.rules
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+```
+
+関係する項目：
+
+- [ref-title function-layout-path]
+- [ref-title function-pdf-dash]
+
+@label function-layout-move-to
+## [code: layout::moveTo] 描き始める点
+
+型：[code: [= fn.layout_moveTo]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 数 | 横の位置です |
+| 二つめ | 数 | 縦の位置です |
+
+線を引かずに、描き始める点へ移ります。
+一つの形の途中に書くと、離れた線を続けて描けます。
+
+例：離れた二本の線を、一つの形で描きます。
+
+```emet
+@block
+pub equals :: Drawing
+equals = layout::drawing 30 14 "等号" [
+  layout::path Nothing (Just (layout::stroke (:ink) 1)) [
+    layout::moveTo 0 3, layout::lineTo 30 3, layout::moveTo 0 11, layout::lineTo 30 11]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.equals
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+```
+
+関係する項目：
+
+- [ref-title function-layout-line-to]
+- [ref-title function-layout-path]
+
+@label function-layout-line-to
+## [code: layout::lineTo] 直線
+
+型：[code: [= fn.layout_lineTo]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 数 | 横の位置です |
+| 二つめ | 数 | 縦の位置です |
+
+今の点から、書いた点まで、直線を引きます。
+
+例は、「[ref-title function-layout-move-to]」にあります。
+
+関係する項目：
+
+- [ref-title function-layout-curve-to]
+- [ref-title function-layout-close-path]
+
+@label function-layout-curve-to
+## [code: layout::curveTo] 曲線
+
+型：[code: [= fn.layout_curveTo]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめと二つめ | 数 | 曲がり方を決める、一つめの点です |
+| 三つめと四つめ | 数 | 曲がり方を決める、二つめの点です |
+| 五つめと六つめ | 数 | 曲線の終わりの点です |
+
+今の点から終わりの点まで、曲線を引きます。
+曲線は、一つめの点の向きに出て、二つめの点の側から終わりの点に入ります。
+
+例：四つの曲線で、円を描きます。
+[code: 0.5523] は、曲線を円に近づけるための数です。
+
+```emet
+@block
+pub disc :: Drawing
+disc = layout::drawing 50 50 "藍色の円" [layout::path (Just (layout::solidFill (:ai))) Nothing (circle 25 25 24)]
+
+circle :: Rat -> Rat -> Rat -> List Segment
+circle x y r = [
+  layout::moveTo (x + r) y,
+  layout::curveTo (x + r) (y + 0.5523 * r) (x + 0.5523 * r) (y + r) x (y + r),
+  layout::curveTo (x - 0.5523 * r) (y + r) (x - r) (y + 0.5523 * r) (x - r) y,
+  layout::curveTo (x - r) (y - 0.5523 * r) (x - 0.5523 * r) (y - r) x (y - r),
+  layout::curveTo (x + 0.5523 * r) (y - r) (x + r) (y - 0.5523 * r) (x + r) y,
+  layout::closePath]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.disc
+```
+
+```toml
+[color.swatches]
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+関係する項目：
+
+- [ref-title function-layout-line-to]
+- [ref-title function-layout-close-path]
+
+@label function-layout-close-path
+## [code: layout::closePath] 形を閉じる
+
+型：[code: [= fn.layout_closePath]]
+
+引数はありません。
+
+描き始めた点まで直線を引いて、形を閉じます。
+角の線がきれいにつながります。
+
+例は、「[ref-title function-layout-path]」にあります。
+
+関係する項目：
+
+- [ref-title function-layout-move-to]
+- [ref-title type-layout-segment]
+
+@label function-layout-group
+## [code: layout::group] まとめて動かす
+
+型：[code: [= fn.layout_group]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | [code: Transform] | 動かし方です |
+| 二つめ | [code: DrawingItem] の並び | 動かすものです |
+
+いくつかのものを、まとめて回したり、ずらしたりします。
+[code: layout::group] の中に、別の [code: layout::group] も置けます。
+
+例：同じ四角を、右へずらして三つ並べます。
+
+```emet
+@block
+pub squares :: Drawing
+squares = layout::drawing 70 20 "三つの四角" [square 0, square 25, square 50]
+
+square :: Rat -> DrawingItem
+square x = layout::group (Translate x 0) [
+  layout::path (Just (layout::solidFill (:ai))) Nothing [
+    layout::moveTo 0 0, layout::lineTo 20 0, layout::lineTo 20 20, layout::lineTo 0 20, layout::closePath]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.squares
+```
+
+```toml
+[color.swatches]
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+関係する項目：
+
+- [ref-title function-layout-rotate]
+- [ref-title type-layout-transform]
+
+@label function-layout-rotate
+## [code: layout::rotate] 回す
+
+型：[code: [= fn.layout_rotate]]
+
+| 引数 | 値 | はたらき |
+|---|---|---|
+| 一つめ | 数 | 回す角度です。時計回りの度の数です |
+| 二つめ | 数 | 回す中心の、横の位置です |
+| 三つめ | 数 | 回す中心の、縦の位置です |
+
+[code: layout::group] の一つめに渡す、回す動かし方を作ります。
+
+例：正方形を 45 度回して、ひし形にします。
+
+```emet
+@block
+pub diamond :: Drawing
+diamond = layout::drawing 40 40 "ひし形" [
+  layout::group (layout::rotate 45 20 20) [
+    layout::path (Just (layout::solidFill (:ai))) Nothing [
+      layout::moveTo 8 8, layout::lineTo 32 8, layout::lineTo 32 32, layout::lineTo 8 32, layout::closePath]]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.diamond
+```
+
+```toml
+[color.swatches]
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+関係する項目：
+
+- [ref-title function-layout-group]
+- [ref-title type-layout-transform]
+
+@label type-layout-drawing
+## [code: Drawing] 図の型
+
+型：[code: [= fn.layout_Drawing]]
+
+一つの図です。
+順に、幅、高さ、説明、描くものを持ちます。
+[code: layout::drawing] で作ります。
+
+例は、「[ref-title function-layout-drawing]」にあります。
+
+関係する項目：
+
+- [ref-title function-layout-drawing]
+- [ref-title layout-start]
+
+@label type-layout-drawing-item
+## [code: DrawingItem] 描くものの型
+
+型：[code: [= fn.layout_DrawingItem]]
+
+| 値 | 描くもの |
+|---|---|
+| [code: Path] | 線と塗りです。[code: layout::path] で作ります |
+| [code: Group] | まとめて動かすものです。[code: layout::group] で作ります |
+| [code: Label] | 字です。作る関数は無いので、[code: Label] と直に書きます |
+
+[code: Label] には、字の体裁、横の位置、縦の位置、置く字を、順に渡します。
+縦の位置は、欧文の字の下の線に合わせます。
+字は、縦組みの本でも横に組みます。
+図の外に字が出ると、警告が出ます。
+
+例：棒の右に、数を置きます。
+
+```emet
+@block
+pub labelled :: Drawing
+labelled = layout::drawing 110 16 "三月は 80" [
+  layout::path (Just (layout::solidFill (:ai))) Nothing [
+    layout::moveTo 0 0, layout::lineTo 80 0, layout::lineTo 80 16, layout::lineTo 0 16, layout::closePath],
+  Label (LabelStyle Nothing 9 (:ink) AnchorStart) 85 11 [LabelText "80"]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.labelled
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+関係する項目：
+
+- [ref-title type-layout-label-style]
+- [ref-title type-layout-label-part]
+- [ref-title function-layout-path]
+
+@label type-layout-label-style
+## [code: LabelStyle] 図の字の体裁
+
+型：[code: [= fn.layout_LabelStyle]]
+
+| 欄 | 値 | はたらき |
+|---|---|---|
+| [code: font] | [code: Just (:code)] のようなフォントの役割、または [code: Nothing] | 使うフォントです。[code: Nothing] は本文のフォントです |
+| [code: size] | 数 | 字の大きさです。単位はポイントです |
+| [code: fill] | [code: (:ink)] のようなスウォッチの名前 | 字の色です |
+| [code: anchor] | [code: LabelAnchor] | 書いた位置に、字のどこを合わせるかです |
+
+[code: Label] に渡す、字の体裁です。
+欄の名前を書いても、値だけを順に並べても作れます。
+
+例：欄の名前を書いて、体裁を決めます。
+
+```emet
+@block
+pub title :: Drawing
+title = layout::drawing 100 16 "潮見表" [
+  Label (LabelStyle { font = Nothing, size = 10, fill = (:ink), anchor = AnchorStart }) 0 12 [LabelText "潮見表"]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.title
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+```
+
+関係する項目：
+
+- [ref-title type-layout-label-anchor]
+- [ref-title type-layout-drawing-item]
+
+@label type-layout-label-anchor
+## [code: LabelAnchor] 図の字のそろえ方
+
+型：[code: [= fn.layout_LabelAnchor]]
+
+| 値 | 書いた位置に合わせる所 |
+|---|---|
+| [code: AnchorStart] | 字の左の端 |
+| [code: AnchorMiddle] | 字の中央 |
+| [code: AnchorEnd] | 字の右の端 |
+
+[code: LabelStyle] の [code: anchor] に書きます。
+
+例：図の横の中央に、字を置きます。
+
+```emet
+@block
+pub centered :: Drawing
+centered = layout::drawing 100 16 "中央" [
+  Label (LabelStyle Nothing 10 (:ink) AnchorMiddle) 50 12 [LabelText "中央"]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.centered
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+```
+
+関係する項目：
+
+- [ref-title type-layout-label-style]
+
+@label type-layout-label-part
+## [code: LabelPart] 図に置く字
+
+型：[code: [= fn.layout_LabelPart]]
+
+| 値 | 置くもの |
+|---|---|
+| [code: LabelText] | 字です |
+| [code: LabelMath] | 数式です。[code: \[math\]] の中と同じ書き方をします |
+
+[code: Label] に渡す並びの、一つずつです。
+並びの順に、左から続けて置きます。
+[code: LabelMath] を使うときは、[code: style.toml] の [code: \[fonts.math\]] に数式のフォントが要ります。
+
+例：字の後に、数式を続けます。
+
+```emet
+@block
+pub formula :: Drawing
+formula = layout::drawing 100 16 "面積は x の二乗" [
+  Label (LabelStyle Nothing 10 (:ink) AnchorStart) 0 12 [LabelText "面積 ", LabelMath "x^2"]]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.formula
+```
+
+```toml
+[color.swatches]
+ink = { cmyk = [0, 0, 0, 100] }
+```
+
+関係する項目：
+
+- [ref-title type-layout-drawing-item]
+- [ref-title inline-math]
+
+@label type-layout-stroke
+## [code: Stroke] 線の型
+
+型：[code: [= fn.layout_Stroke]]
+
+線の色と太さの組です。
+[code: layout::stroke] で作ります。
+
+例は、「[ref-title function-layout-stroke]」にあります。
+
+関係する項目：
+
+- [ref-title function-layout-stroke]
+
+@label type-layout-segment
+## [code: Segment] 形の要素
+
+型：[code: [= fn.layout_Segment]]
+
+| 値 | はたらき | 作る関数 |
+|---|---|---|
+| [code: MoveTo] | 描き始める点へ移ります | [code: layout::moveTo] |
+| [code: LineTo] | 直線を引きます | [code: layout::lineTo] |
+| [code: CurveTo] | 曲線を引きます | [code: layout::curveTo] |
+| [code: ClosePath] | 形を閉じます | [code: layout::closePath] |
+
+[code: layout::path] の三つめに、並べて渡します。
+
+例は、「[ref-title function-layout-path]」にあります。
+
+関係する項目：
+
+- [ref-title function-layout-move-to]
+- [ref-title function-layout-line-to]
+- [ref-title function-layout-curve-to]
+- [ref-title function-layout-close-path]
+
+@label type-layout-transform
+## [code: Transform] 動かし方
+
+型：[code: [= fn.layout_Transform]]
+
+| 値 | はたらき |
+|---|---|
+| [code: Rotate] | 回します。[code: layout::rotate] で作ります |
+| [code: Translate] | 右へずらす長さと、下へずらす長さです |
+| [code: Matrix] | 六つの数で、伸び縮みなどを決めます |
+
+[code: layout::group] の一つめに渡します。
+[code: Matrix] の六つを順に a、b、c、d、e、f とすると、横の位置は [code: a*x + c*y + e] に、縦の位置は [code: b*x + d*y + f] になります。
+大きさだけを変えるときは、[code: Matrix 倍率 0 0 倍率 0 0] と書きます。
+[code: Matrix 1 0 0 0 0 0] のように、形がつぶれて面積が 0 になる数（[code: a*d] と [code: b*c] が等しい数）は、エラーになります。
+
+例：四角を、半分の大きさでも描きます。
+
+```emet
+@block
+pub halves :: Drawing
+halves = layout::drawing 70 40 "大きい四角と、半分の四角" [
+  square,
+  layout::group (Matrix 0.5 0 0 0.5 45 0) [square]]
+
+square :: DrawingItem
+square = layout::path (Just (layout::solidFill (:ai))) Nothing [
+  layout::moveTo 0 0, layout::lineTo 40 0, layout::lineTo 40 40, layout::lineTo 0 40, layout::closePath]
+```
+
+```golem
+@import functions/my.emet * as my
+
+@my.halves
+```
+
+```toml
+[color.swatches]
+ai = { cmyk = [90, 60, 0, 20] }
+```
+
+関係する項目：
+
+- [ref-title function-layout-group]
+- [ref-title function-layout-rotate]

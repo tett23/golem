@@ -1,11 +1,12 @@
 @label top
 # 目的から引く
 
-Aleph の使いかた、組みこみ命令、付属のプラグインを、したいことから探すための一覧です。
-命令の名前がわかっているときは、目次か、ブラウザのページ内検索で探せます。
+Aleph の使いかた、組みこみ命令、付属のプラグイン、関数を書くときに使うものを、したいことから探すための一覧です。
+命令や関数の名前がわかっているときは、目次か、ブラウザのページ内検索で探せます。
 
 組みこみ命令は、どの本でもそのまま使えます。
 付属のプラグインは、ファイルを本に入れてから使います。
+どちらにも無いことは、自分で関数を書いてできることがあります。
 
 ## Aleph でする作業から引く
 
@@ -92,11 +93,15 @@ Aleph の使いかた、組みこみ命令、付属のプラグインを、し�
 = Emet の関数
   [code: .emet] のファイルに書く小さなプログラムです。
   [code: @import] で原稿に取り込んで使います。
+  書き方は、「[ref-title functions-start]」にあります。
+= モジュール
+  Golem が用意している関数と型を、種類ごとに集めたものです。
+  [code: inline::text] の [code: inline] が、モジュールの名前です。
 
 @label function-types
 ## 関数の型の見かた
 
-付属のプラグインのうち、[code: .emet] のファイルに書いてあるものには、「型」の行があります。
+付属のプラグインのうち [code: .emet] のファイルに書いてあるものと、関数を書くときに使うものには、「型」の行があります。
 型は、関数に渡す値と、返る値の種類を示します。
 [code: ::] の前が名前、最後の [code: ->] の後が返る値、あいだが渡す値です。
 
@@ -106,20 +111,27 @@ Aleph の使いかた、組みこみ命令、付属のプラグインを、し�
 | 型 | 意味 |
 |---|---|
 | [code: Nat] | 0 以上の整数 |
+| [code: Int] | 負の数も含む整数 |
 | [code: Rat] | [code: 0.5] のような小数も含む数 |
-| [code: Bool] | [code: true] か [code: false] |
+| [code: Bool] | 原稿では [code: true] か [code: false]、関数の中では [code: True] か [code: False] |
 | [code: String] | [code: "青葉書房"] のような文字列 |
+| [code: Symbol] | [code: (:lead)] のような、スタイルや色の名前 |
 | [code: Inlines] | 文章の一部 |
 | [code: Blocks] | 段落、表、図版などのブロック |
 | [code: List 型] | その型の値を、いくつでも並べたもの |
 | [code: Maybe 型] | その型の値か、「無い」ことを表す [code: Nothing] |
 | [code: (型, 型)] | 二つ以上の値の組 |
 | [code: (型 -> 型)] | 関数 |
+| [code: Unit] | 渡すものが無いことを示す [code: ()]。文章の一部を作る [code: Unit] とは別のもの |
 
 [code: <GolemInline>] のように [code: <] と [code: >] で囲んだ語は、関数が値を返すほかに、警告を出したり本の設定を読んだりすることを示します。
-使うときは、気にしなくてかまいません。
+原稿から使うときは、気にしなくてかまいません。
+関数を書くときの使い方は、「[ref-title functions-language]」にあります。
+[code: forall e.] で始まる型の [code: <\| e>] は、渡す関数の型に [code: <GolemCommand>] などの語があってもよいことを示します。
+その語は、返る値の型にも付きます。
 
 [code: data] で始まるものは、新しい値の形を決めています。
+読み方は、「[ref-title types-start]」にあります。
 
 ## 文章の一部を目立たせる
 
@@ -353,3 +365,172 @@ Aleph の使いかた、組みこみ命令、付属のプラグインを、し�
 ## プラグインで数式を書く
 
 - [ref-title plugin-math-dollar-math]
+
+## 自分で関数を書き始める
+
+初めて関数を書くときは、一つめから順に読みます。
+
+- [ref-title functions-start]
+- [ref-title functions-kinds]
+- [ref-title functions-arguments]
+- [ref-title functions-language]
+- [ref-title functions-filter]
+- [ref-title functions-errors]
+
+Golem が用意している関数と型の、種類ごとのページです。
+
+- [ref-title module-inline]
+- [ref-title module-block]
+- [ref-title module-types]
+- [ref-title module-layout]
+- [ref-title module-pdf]
+- [ref-title module-file]
+- [ref-title module-setting]
+
+## 関数で文字と飾りを組む
+
+- [ref-title function-inline-text]
+- [ref-title function-inline-style]
+- [ref-title function-inline-color]
+- [ref-title function-inline-kenten]
+- [ref-title type-types-kenten-shape]
+- [ref-title function-inline-ruby]
+- [ref-title type-types-ruby-annotation]
+- [ref-title function-inline-tcy]
+- [ref-title type-types-tcy-content]
+- [ref-title type-types-number-style]
+- [ref-title type-types-aki-amount]
+- [ref-title type-types-quote-side]
+- [ref-title type-types-unit-class]
+- [ref-title type-types-unit-vertical]
+- [ref-title type-types-font-axis]
+- [ref-title type-types-font-fallback-role]
+- [ref-title type-types-inline]
+- [ref-title type-types-inlines]
+
+## 関数で注、参照、引用、索引を作る
+
+- [ref-title function-inline-note]
+- [ref-title type-types-ref-kind]
+- [ref-title type-types-cite-item]
+- [ref-title type-types-locator]
+- [ref-title type-types-locator-value]
+- [ref-title type-types-index-kind]
+- [ref-title type-types-see-kind]
+
+## 関数で段落と箇条書きを作る
+
+- [ref-title function-block-paragraph]
+- [ref-title function-block-styled]
+- [ref-title type-types-style-key]
+- [ref-title type-types-style-value]
+- [ref-title function-block-bullets]
+- [ref-title function-block-numbered]
+- [ref-title type-types-list-item]
+- [ref-title function-block-definitions]
+- [ref-title function-block-group]
+- [ref-title type-types-def-group]
+- [ref-title function-block-separator]
+- [ref-title function-block-keep]
+- [ref-title type-types-block]
+- [ref-title type-types-blocks]
+
+## 関数で表、コード、図版、数式を作る
+
+- [ref-title function-block-table]
+- [ref-title type-types-table]
+- [ref-title type-types-alignment]
+- [ref-title type-types-column-width]
+- [ref-title type-types-code]
+- [ref-title type-types-code-line]
+- [ref-title type-types-diff-mark]
+- [ref-title type-types-figure]
+- [ref-title type-types-figure-source]
+- [ref-title type-types-wrap]
+- [ref-title type-types-math-expr]
+- [ref-title type-types-math-row]
+- [ref-title type-types-theorem-head]
+
+## 関数で図を描く
+
+- [ref-title layout-start]
+- [ref-title function-layout-drawing]
+- [ref-title function-layout-path]
+- [ref-title function-layout-solid-fill]
+- [ref-title function-layout-gradient-fill]
+- [ref-title function-layout-stroke]
+- [ref-title function-layout-move-to]
+- [ref-title function-layout-line-to]
+- [ref-title function-layout-curve-to]
+- [ref-title function-layout-close-path]
+- [ref-title function-layout-group]
+- [ref-title function-layout-rotate]
+- [ref-title type-layout-drawing]
+- [ref-title type-layout-drawing-item]
+- [ref-title type-layout-label-style]
+- [ref-title type-layout-label-anchor]
+- [ref-title type-layout-label-part]
+- [ref-title type-layout-stroke]
+- [ref-title type-layout-segment]
+- [ref-title type-layout-transform]
+- [ref-title type-types-fill]
+- [ref-title type-types-path-ref]
+
+## 関数で点線や切り抜きのある図を描く
+
+- [ref-title pdf-start]
+- [ref-title function-pdf-program]
+- [ref-title function-pdf-move-to]
+- [ref-title function-pdf-line-to]
+- [ref-title function-pdf-rect]
+- [ref-title function-pdf-stroke]
+- [ref-title function-pdf-fill-color]
+- [ref-title function-pdf-stroke-color]
+- [ref-title function-pdf-line-width]
+- [ref-title function-pdf-line-cap]
+- [ref-title function-pdf-line-join]
+- [ref-title function-pdf-miter-limit]
+- [ref-title function-pdf-dash]
+- [ref-title function-pdf-shading]
+- [ref-title function-pdf-clip]
+- [ref-title function-pdf-save-state]
+- [ref-title function-pdf-restore-state]
+- [ref-title type-pdf-program]
+- [ref-title type-pdf-operator]
+
+## 関数で原稿の全体を書き換える
+
+- [ref-title function-block-walk-blocks]
+- [ref-title function-inline-plain]
+- [ref-title function-inline-call]
+- [ref-title type-types-arg]
+- [ref-title function-inline-inherit]
+- [ref-title function-block-inherit]
+- [ref-title function-inline-at]
+- [ref-title function-block-at]
+- [ref-title function-inline-span-of]
+- [ref-title function-block-span-of]
+- [ref-title type-types-inline-span]
+- [ref-title type-types-heading-attrs]
+- [ref-title type-types-break-kind]
+- [ref-title type-types-page-control]
+- [ref-title type-types-channel]
+- [ref-title type-types-deferred]
+- [ref-title type-types-located-text]
+- [ref-title type-types-span]
+
+## 関数でファイルと本の設定を読む
+
+- [ref-title function-file-read]
+- [ref-title function-setting-writing-mode]
+- [ref-title type-setting-writing-mode]
+- [ref-title function-setting-vertical-numbers]
+- [ref-title type-setting-vertical-numbers]
+
+## 付属のプラグインと同じ警告やエラーを出す
+
+- [ref-title function-inline-unknown-emoji-shortcode]
+- [ref-title function-inline-unknown-emoji-shortcode-at]
+- [ref-title function-inline-malformed-number-sugar]
+- [ref-title function-inline-malformed-ruby-sugar]
+- [ref-title function-inline-unknown-kunoji-argument]
