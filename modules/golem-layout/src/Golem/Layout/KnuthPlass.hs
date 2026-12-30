@@ -44,6 +44,7 @@ module Golem.Layout.KnuthPlass
     glueRatio,
     glueAmounts,
     reachedLimit,
+    irTrial,
   )
 where
 
@@ -52,14 +53,56 @@ import Data.IntMap.Strict qualified as IntMap
 import Data.List (mapAccumL, maximumBy, sortOn)
 import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Ord (Down (..), comparing)
-import Data.Ratio ((%))
+import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Vector qualified as V
 import Data.Vector.Unboxed qualified as VU
 import GHC.Generics (Generic)
 import Golem.Doc.IR (MathExpr)
-import Golem.Layout.Look (BoxSource, Look)
+import Golem.Layout.Look (BoxSource, Look (..))
 import Golem.Length (Sp (..))
+import System.Environment (lookupEnv)
+import System.IO (hPutStrLn, stderr)
+import System.IO.Unsafe (unsafePerformIO)
+
+{- | Whether a trial of the item IR is on (PoC, 2026-12-30): its number is in
+GOLEM_POC_IR, a comma-separated list. One binary measures each alone.
+-}
+irTrial :: Int -> Bool
+irTrial n = show n `elem` trials
+
+trials :: [String]
+trials = unsafePerformIO (maybe [] (words . map (\c -> if c == ',' then ' ' else c)) <$> lookupEnv "GOLEM_POC_IR")
+{-# NOINLINE trials #-}
+
+counting :: Bool
+counting = irTrial 0
+{-# NOINLINE counting #-}
+
+-- | One letter for each item, for the counts of the runs and the neighbours.
+itemLetter :: Item -> Char
+itemLetter = \case
+  Box _ c
+    | T.null (bcText c) -> 'M'
+    | lkCode (bcLook c) -> 'C'
+    | bcExpandable c -> 'E'
+    | T.compareLength (bcText c) 1 == EQ -> 'J'
+    | otherwise -> 'B'
+  Glue w y z _ _
+    | w == 0 && y == 0 && z == 0 -> '0'
+    | y >= filStretch -> 'f'
+    | w == 0 -> 's'
+    | y == 0 && z == 0 -> 'k'
+    | otherwise -> 'g'
+  Penalty w p h
+    | p >= infPenalty -> 'I'
+    | p <= negate infPenalty -> 'F'
+    | isPatternHyphen h -> 'h'
+    | h == ExplicitHyphen -> 'x'
+    | w /= 0 -> 'w'
+    | p == 0 -> 'z'
+    | otherwise -> 'p'
 
 {- | What a box shows. Golem's composition fills these in; the algorithm
 only reads the microtypography fields.
@@ -539,7 +582,294 @@ itemsAfterBreak items i = dropWhile (not . startsLine) (drop (i + 1) items)
 (from 0), so lines can differ in length (L*(i), ADR 0001 and 0004).
 -}
 breakParagraph :: Params -> (Int -> Sp) -> [Item] -> Breaks
-breakParagraph ps lineWidth items =
+breakParagraph ps lineWidth items
+  | counting = unsafePerformIO (r <$ hPutStrLn stderr ("IRCOUNT " <> show (brPass r) <> " " <> show (length (brLines r)) <> " " <> map itemLetter items))
+  | otherwise = r
+  where
+    r
+      | trial5, Just sums <- itemSums ps items = breakWith sums ps lineWidth items
+      | otherwise = breakParagraph' ps lineWidth items
+
+trial5 :: Bool
+trial5 = irTrial 5
+{-# NOINLINE trial5 #-}
+
+{- | The sums of the width, the stretch, the shrink and the width of the
+expandable boxes before each item, unboxed; Nothing where a length is 2^40
+or more, or the widths and shrinks add up to 2^47 or the stretches to 2^58,
+beyond which the arithmetic of a line could leave an Int. A stretch
+without bound is 2^50 ('filStretch').
+-}
+itemSums :: Params -> [Item] -> Maybe (VU.Vector (Int, Int, Int, Int))
+itemSums ps items = if ok then Just sums else Nothing
+  where
+    ok =
+      all bounded items
+        && small (pEmergencyStretch ps)
+        && pEndStretch ps <= filStretch
+        && maybe True ((<= 10000) . uncurry reachedLimit) (pExpansion ps)
+        && within (2 ^ (47 :: Int)) (\(w, _, z, _) -> abs w + abs z)
+        && within (2 ^ (58 :: Int)) (\(_, y, _, _) -> abs y)
+    within :: Int -> ((Int, Int, Int, Int) -> Int) -> Bool
+    within limit f = VU.foldl' (\acc x -> min limit (acc + f x)) 0 sizes < limit
+    sizes = VU.fromList (map sizeOf items)
+    sums = VU.scanl' (\(a, b, c, d) (w, y, z, e) -> (a + w, b + y, c + z, d + e)) (0, 0, 0, 0) sizes
+    bounded = \case
+      Box w c -> small w && small (bcEdgeStart c) && small (bcEdgeEnd c) && small (bcProtrudeStart c) && small (bcProtrudeEnd c)
+      Glue w y z _ _ -> small w && y <= filStretch && y >= negate filStretch && small z
+      Penalty w _ _ -> small w
+    small (Sp x) = x < 2 ^ (40 :: Int) && x > negate (2 ^ (40 :: Int))
+    sizeOf = \case
+      Box w c -> let v = int w in (v, 0, 0, if bcExpandable c then v else 0)
+      Glue w y z _ _ -> (int w, int y, int z, 0)
+      Penalty {} -> (0, 0, 0, 0)
+
+int :: Sp -> Int
+int (Sp x) = fromInteger x
+
+-- | 'badness' in Int: the products stay below 2^45 and 2^31 (golem-layout ADR 0008).
+badnessInt :: Int -> Int -> Int
+badnessInt t s
+  | t == 0 = 0
+  | s <= 0 = 10000
+  | otherwise =
+      let r
+            | t <= 7230584 = (t * 297) `quot` s
+            | s >= 1663497 = t `quot` (s `quot` 297)
+            | otherwise = t
+       in if r > 1290 then 10000 else (r * r * r + 0x20000) `quot` 0x40000
+
+{- | A break of 'breakWith', with what every line from it takes from it: the
+start of the line, its length, the sums before it (the width with the
+protrusion and the edge of its first box), and that box.
+-}
+data From = From
+  { fPos :: !Int,
+    fLine :: !Int,
+    fFit :: !Fitness,
+    fFlagged :: !Bool,
+    fDem :: !Integer,
+    fPrev :: !(Maybe From),
+    fStart :: !Int,
+    -- | lazy: no line may follow the break
+    fTarget :: Int,
+    fW :: !Int,
+    fY :: !Int,
+    fZ :: !Int,
+    fE :: !Int,
+    -- | the first box at or after the start, and what it takes off the width when the line holds it
+    fFirst :: !Int,
+    fHead :: !Int
+  }
+
+-- | A candidate break of 'breakWith', with what every line to it takes from it.
+data To = To
+  { oPos :: !Int,
+    oW :: !Int,
+    oY :: !Int,
+    oZ :: !Int,
+    oE :: !Int,
+    oPenW :: !Int,
+    oPen :: !Int,
+    oForced :: !Bool,
+    oFlagged :: !Bool,
+    -- | the last box before it, and what it (or no box) takes off the width
+    oLast :: !Int,
+    oTail :: !Int,
+    oNoTail :: !Int
+  }
+
+{- | 'breakParagraph' in Int, the sums and the boxes at the ends of the lines
+taken once for a break: what a line from a break to a candidate needs is
+in the two of them.
+-}
+breakWith :: VU.Vector (Int, Int, Int, Int) -> Params -> (Int -> Sp) -> [Item] -> Breaks
+breakWith sums ps lineWidth items =
+  case [r | pass <- [1 | pPretolerance ps >= 0] <> [2, 3, 4], Just r <- [attempt pass]] of
+    r : _ -> r
+    [] -> error "breakParagraph: the overfull pass always succeeds"
+  where
+    attempt :: Int -> Maybe Breaks
+    attempt pass =
+      let tol = case pass of
+            1 -> pPretolerance ps
+            -- the last pass takes any line of finite badness ('breakParagraph')
+            4 -> infBad - 1
+            _ -> pTolerance ps
+          emergency = if pass >= 3 then int (pEmergencyStretch ps) else 0
+       in if pass == 3 && pEmergencyStretch ps <= 0
+            then Nothing
+            else fmap (\r -> r {brPass = pass}) (run tol (emergency + int (pEndStretch ps)) (if pass /= 1 then allCandidates else plainCandidates) (pass == 4))
+    arr = V.fromList items
+    n = V.length arr
+    at i = arr `V.unsafeIndex` i
+    isBoxAt i = case at i of
+      Box {} -> True
+      _ -> False
+    isBreak i = case at i of
+      Penalty _ p _ -> p < infPenalty
+      Glue {itemKind = FillGlue} -> False
+      Glue {} -> i > 0 && isBoxAt (i - 1)
+      Box {} -> False
+    ixs = VU.enumFromN 0 n
+    firstBoxAt = VU.scanr' (\i next -> if isBoxAt i then i else next) n ixs
+    startsAt = VU.scanr' (\i next -> if startsLine (at i) then i else next) n ixs
+    lastBoxBefore = VU.scanl' (\prev i -> if isBoxAt i then i else prev) (-1) ixs
+    after i
+      | i < 0 = 0
+      | otherwise = startsAt `VU.unsafeIndex` (i + 1)
+    allCandidates = map toOf (filter isBreak [0 .. n - 1])
+    plainCandidates = filter (not . isPattern . oPos) allCandidates
+    isPattern i = case at i of
+      Penalty _ _ (PatternHyphen _) -> True
+      _ -> False
+    from pos line fit flagged dem prev =
+      let s = after pos
+          (w, y, z, e) = sums `VU.unsafeIndex` s
+          firstIx = firstBoxAt `VU.unsafeIndex` s
+          headOf = if firstIx < n then case at firstIx of Box _ c -> (if pProtrusion ps then int (bcProtrudeStart c) else 0) - int (bcEdgeStart c); _ -> 0 else 0
+       in From pos line fit flagged dem prev s (int (lineWidth line)) w y z e firstIx headOf
+    toOf b =
+      let (w, y, z, e) = sums `VU.unsafeIndex` b
+          (penW, pen, forced, flagged, hyphen) = case at b of
+            Penalty pw p f ->
+              ( int pw,
+                p,
+                p <= negate infPenalty,
+                itemFlagged (at b),
+                case f of
+                  PatternHyphen q -> Just q
+                  SoftHyphen q -> Just q
+                  _ -> Nothing
+              )
+            _ -> (0, 0, False, False, Nothing)
+          lastIx = lastBoxBefore `VU.unsafeIndex` b
+          noTail = if pProtrusion ps then maybe 0 int hyphen else 0
+          tailOf = case if lastIx >= 0 then Just (at lastIx) else Nothing of
+            Just (Box _ c) -> (if pProtrusion ps then int (fromMaybe (bcProtrudeEnd c) hyphen) else 0) - int (bcEdgeEnd c)
+            _ -> noTail
+       in To b w y z e penW pen forced flagged lastIx tailOf noTail
+    -- the limit the steps reach (golem-layout ADR 0029)
+    reached = maybe 0 (uncurry reachedLimit) (pExpansion ps)
+    run tol extra candidates allowOverfull =
+      let start = from (-1) 0 2 False 0 Nothing
+          step actives !b =
+            let visit !survivors !newNodes = \case
+                  [] -> foldl' (flip (:)) (IntMap.elems newNodes) survivors
+                  a : rest ->
+                    evaluate tol extra a b $ \fit d feasible _ alive ->
+                      let survivors' = if alive && not (oForced b) then a : survivors else survivors
+                          at4 = (fLine a + 1) * 4 + fit
+                          dem = fDem a + d
+                          newNodes'
+                            | feasible = case IntMap.lookup at4 newNodes of
+                                Just old | dem > fDem old -> newNodes
+                                _ -> IntMap.insert at4 (from (oPos b) (fLine a + 1) fit (oFlagged b) dem (Just a)) newNodes
+                            | otherwise = newNodes
+                       in visit survivors' newNodes' rest
+             in visit [] IntMap.empty actives
+          go actives = \case
+            [] -> actives
+            b : rest -> case step actives b of
+              []
+                | allowOverfull -> case pushOut actives b of
+                    Just node -> go [node] [c | c <- candidates, oPos c > fPos node]
+                    Nothing -> go (overfullRescue actives b) rest
+              next -> go next rest
+          pushOut actives b =
+            let options =
+                  [ (Down (oPos p), fDem a + d, Down (fPos a), from (oPos p) (fLine a + 1) fit (oFlagged p) (fDem a + d) (Just a))
+                  | a <- actives,
+                    (p, fit, d) <- take 1 [(p, fit, d) | p <- reverse (takeWhile ((< oPos b) . oPos) candidates), oPos p > fStart a, Just (fit, d) <- [evaluate tol extra a p (\fit d _ fits _ -> if fits then Just (fit, d) else Nothing)]]
+                  ]
+             in case sortOn (\(k1, k2, k3, _) -> (k1, k2, k3)) options of
+                  (_, _, _, node) : _ -> Just node
+                  [] -> Nothing
+          overfullRescue actives b =
+            case sortOn (\a -> oW b - fW a - fTarget a) actives of
+              (a : _) -> [from (oPos b) (fLine a + 1) 3 (oFlagged b) (fDem a + overfullDemerits) (Just a)]
+              [] -> []
+          finalActives = go [start] candidates
+          ends = [a | a <- finalActives, fPos a == n - 1]
+          key a = case walk a of
+            x : rest -> (Down (fFit x), [(fPos y, fFit y) | y <- rest])
+            [] -> (Down 0, [])
+       in case ends of
+            [] -> Nothing
+            _ ->
+              let least = minimum (map fDem ends)
+               in Just (assemble (maximumBy (comparing key) [a | a <- ends, fDem a == least]))
+    evaluate :: Int -> Int -> From -> To -> (Fitness -> Integer -> Bool -> Bool -> Bool -> r) -> r
+    {-# INLINE evaluate #-}
+    evaluate tol extra a b k =
+      let natural = oW b - fW a + oPenW b - (if fFirst a < oPos b then fHead a else 0) - (if oLast b >= fStart a then oTail b else oNoTail b)
+          ex = (oE b - fE a) * reached `div` 1000
+          stretch = oY b - fY a + extra + ex
+          glueShrink = oZ b - fZ a
+          shrink = glueShrink + ex
+          shortfall = fTarget a - natural
+          !overfull = negate shortfall > shrink && shortfall < 0
+          !bad
+            | shortfall > 0 = badnessInt shortfall stretch
+            | shortfall == 0 = 0
+            | overfull = 10000
+            | pPullInFirst ps && negate shortfall <= glueShrink = 0
+            | otherwise = badnessInt (negate shortfall) shrink
+          !fit = fitnessOf (shortfall < 0) bad
+          d =
+            lineDemerits ps bad (oPen b)
+              + (if fFlagged a && oFlagged b then toInteger (pDoubleHyphenDemerits ps) else 0)
+              + (if abs (fit - fFit a) > 1 then toInteger (pAdjDemerits ps) else 0)
+          !alive = negate (shortfall + oPenW b) <= shrink
+          !feasible = not overfull && bad <= tol
+          !fits = not overfull
+       in k fit d feasible fits alive
+    walk nd = case fPrev nd of
+      Nothing -> []
+      Just p -> nd : walk p
+    assemble best =
+      let chain = reverse (walk best)
+          positions = map fPos chain
+       in Breaks [mkLine a (toOf (fPos b)) | (a, b) <- zip (maybe [] (const (origin best : init chain)) (fPrev best)) chain] positions (fDem best) 0
+    origin nd = maybe nd origin (fPrev nd)
+    mkLine a b =
+      let s = fStart a
+          its = slice s
+          slice j
+            | j >= oPos b = [x | x@(Penalty w _ _) <- [at (oPos b)], w > 0]
+            | otherwise = at j : slice (j + 1)
+          held = fFirst a < oPos b
+          tailHeld = oLast b >= s
+          content j = case at j of
+            Box _ c -> Just c
+            _ -> Nothing
+          firstBox = if held then content (fFirst a) else Nothing
+          lastBox = if tailHeld then content (oLast b) else Nothing
+          protS = if pProtrusion ps then maybe 0 bcProtrudeStart firstBox else 0
+          edgeS = maybe 0 bcEdgeStart firstBox
+          edgeE = maybe 0 bcEdgeEnd lastBox
+          taken = if tailHeld then oTail b else oNoTail b
+          protE = Sp (toInteger taken) + edgeE
+          sp = Sp . toInteger
+          natural = sp (oW b - fW a + oPenW b) - protS - protE + edgeS + edgeE
+          target = lineWidth (fLine a)
+          e = oE b - fE a
+          ex = sp (e * reached `div` 1000)
+          stretch = sp (oY b - fY a) + ex
+          shrink = sp (oZ b - fZ a) + ex
+          shortfall = target - natural
+          ratio
+            | shortfall > 0 && stretch > 0 = unSp shortfall % unSp stretch
+            | shortfall < 0 && shrink > 0 = max (-1) (unSp shortfall % unSp shrink)
+            | otherwise = 0
+          overflow = max 0 (natural - shrink - target)
+          expansion = case pExpansion ps of
+            Just (limit, stp) | e > 0 -> expansionStep limit stp ratio
+            _ -> 0
+       in Line its ratio target expansion (protS, protE) overflow (edgeS, edgeE) (pStretchLimit ps) (pAdjustOrder ps)
+
+breakParagraph' :: Params -> (Int -> Sp) -> [Item] -> Breaks
+breakParagraph' ps lineWidth items =
   case firstJust [attempt pass | pass <- passes] of
     Just r -> r
     Nothing -> error "breakParagraph: the overfull pass always succeeds"
@@ -805,7 +1135,78 @@ glue by its amount ('glueAmounts'). Offsets are rounded once from exact
 rationals, so rounding never accumulates along the line.
 -}
 placeLine :: Line -> [(Item, Sp)]
-placeLine l =
+placeLine l
+  | trial6, Just placed <- placeUniform l = placed
+  | otherwise = placeLine' l
+
+trial6 :: Bool
+trial6 = irTrial 6
+{-# NOINLINE trial6 #-}
+
+{- | 'placeLine' of a line whose glue takes up one ratio: one pass for the
+sums, and one that adds the offsets over one denominator, which the ratio
+and the expansion give. Nothing for a line with a [fill] or an order of
+adjustment that has something to adjust.
+-}
+placeUniform :: Line -> Maybe [(Item, Sp)]
+placeUniform l
+  | fills || staged = Nothing
+  | otherwise = Just (go (unSp (edgeS - protS) * den) its)
+  where
+    its = lineItems l
+    (protS, protE) = lineProtrusion l
+    (edgeS, edgeE) = lineEdge l
+    x = toInteger (lineExpansion l)
+    Totals natural0 ys zs expandable = foldl' total (Totals 0 0 0 0) its
+    total (Totals w y z e) = \case
+      Box w' c -> Totals (w + w') y z (if bcExpandable c then e + w' else e)
+      Glue w' y' z' _ _ -> Totals (w + w') (y + y') (z + z') e
+      Penalty {} -> Totals w y z e
+    -- a penalty's width (a hyphen) counts only where the line breaks
+    endWidth = case its of
+      [] -> 0
+      _ -> case last its of
+        Penalty w _ _ -> w
+        _ -> 0
+    -- what the glue takes up, in thousandths of sp
+    rest = unSp (lineTarget l - natural0 - endWidth + protS + protE - edgeS - edgeE) * 1000 - unSp expandable * x
+    fills = any isFillGlue its
+    staged = case lineAdjustOrder l of
+      AdjustStaged {} -> rest /= 0
+      AdjustUniform -> False
+    ratio
+      | rest > 0 && ys > 0 = maybe id min (lineStretchLimit l) (rest % (1000 * unSp ys))
+      | rest < 0 && zs > 0 = max (-1) (rest % (1000 * unSp zs))
+      | otherwise = 0
+    (p, q) = (numerator ratio, denominator ratio)
+    (den, unit)
+      | x == 0 = (q, 1)
+      | otherwise = (1000 * q, 1000)
+    p' = p * unit
+    expanded = (1000 + x) * q
+    go !_ [] = []
+    go !n (it : more) = (it, Sp (roundHalfEven n den)) : go n' more
+      where
+        n' = case it of
+          Box (Sp w) c
+            | x /= 0 && bcExpandable c -> n + w * expanded
+            | otherwise -> n + w * den
+          Glue (Sp w) (Sp y) (Sp z) _ _ -> n + w * den + (if ratio >= 0 then y else z) * p'
+          Penalty {} -> n
+
+-- | A quotient rounded once, half to even; the divisor is positive.
+roundHalfEven :: Integer -> Integer -> Integer
+roundHalfEven n d
+  | d == 1 = n
+  | otherwise =
+      let (q, m) = n `divMod` d
+       in case compare (2 * m) d of
+            LT -> q
+            GT -> q + 1
+            EQ -> if even q then q else q + 1
+
+placeLine' :: Line -> [(Item, Sp)]
+placeLine' l =
   let its = lineItems l
       (protS, _) = lineProtrusion l
       (edgeS, _) = lineEdge l

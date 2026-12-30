@@ -53,6 +53,7 @@ module Golem.Typeset.Fonts
     withFeatures,
     punctuationPre,
     shapingOf,
+    advancesOf,
     shapingForFonts,
     unicodeFontMatcher,
     normalTexts,
@@ -85,6 +86,7 @@ import Data.Ratio ((%))
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Vector qualified as V
 import Data.Text.Encoding qualified as TE
 import Golem.Assemble
 import Golem.Bibliography (EntryPart (..))
@@ -1061,13 +1063,38 @@ lookFeatures lk = normalTexts (lkFeatures lk <> map snd (lkInlineFeatures lk))
 
 -- | 'shapingOf' with whether a role lets palt and vpal on JLReq's punctuation (docs/adr ADR 0378).
 shapingWith :: (Text -> Bool) -> (Text -> [Text]) -> Bool -> Look -> Char -> Shaping
-shapingWith allowed roleFeatures vertical lk c
+shapingWith allowed roleFeatures vertical lk c =
+  let cls = lookClass lk c
+   in shapingBy allowed roleFeatures vertical lk (latinIn lk c) (isLatinClass cls || (inLatinSpan lk && isDualCharacter c)) (punctSpace cls /= (0, 0))
+
+-- | Whether the characters of both scripts are Latin in a look: in a Latin span (docs/adr ADR 0187), and in a Latin word outside a span (root ADR 0628).
+inLatinSpan :: Look -> Bool
+inLatinSpan lk = maybe False (not . spanIsJapanese) (lkLang lk) || lkLatinWord lk
+
+{- | The advances of the characters of a look. What the shaping takes from a
+character is three answers (whether it is set in the Latin face, whether it
+is a Latin character, whether it is spaced punctuation), so a look has at
+most eight shapings, each made when it first comes up.
+-}
+advancesOf :: LoadedFonts -> Bool -> Look -> Char -> Rational
+advancesOf fonts vertical = \lk ->
+  let bit b n = if b then n else 0 :: Int
+      byAnswers = V.fromList [lfAdvance fonts (shapingBy (lfPunctuationProportional fonts) (lfRoleFeatures fonts) vertical lk latin latinCharacter spaced) | latin <- [False, True], latinCharacter <- [False, True], spaced <- [False, True]]
+      latinSpan = inLatinSpan lk
+   in \c ->
+        let cls = lookClass lk c
+            west = isLatinClass cls
+            dual = (latinSpan || lkLatinWord lk) && isDualCharacter c
+            i = bit (west || (lkLatinWord lk && dual)) 4 + bit (west || (latinSpan && dual)) 2 + bit (punctSpace cls /= (0, 0)) 1
+         in (byAnswers `V.unsafeIndex` i) c
+
+shapingBy :: (Text -> Bool) -> (Text -> [Text]) -> Bool -> Look -> Bool -> Bool -> Bool -> Shaping
+shapingBy allowed roleFeatures vertical lk latinHere latinCharacter spaced
   | Just (CidRequest _ (_, role) _) <- lkInlineGlyph lk = scoped (effectiveRole role latinCharacter) vertical [] latinSpan
-  | latinIn lk c = scoped latinFace False (normalTexts (lookFeatures lk <> script <> ["-kern" | lkKerning lk == L.KernNone])) latinSpan
+  | latinHere = scoped latinFace False (normalTexts (lookFeatures lk <> script <> ["-kern" | lkKerning lk == L.KernNone])) latinSpan
   | otherwise = scoped jaFace vertical (normalTexts (lookFeatures lk <> script <> extra <> narrowed <> widened)) latinSpan
   where
     effectiveRole role side = fromMaybe role (lkEmbeddingScope lk >>= Map.lookup (role, side))
-    latinCharacter = isLatinClass (lookClass lk c) || (latinSpan && isDualCharacter c)
     jaFace = effectiveRole (lkFace lk) latinCharacter
     latinFace = effectiveRole (lkLatinFace lk) True
     scoped role dir features dual
@@ -1091,8 +1118,7 @@ shapingWith allowed roleFeatures vertical lk c
       | spaced && lkFullWidthPunctuation lk && not (permitted && (on directionTag || lkProportional lk)) && not (any ((`elem` ["fwid", "hwid", "pwid", "twid", "qwid"]) . fst) written) = ["fwid"]
       | otherwise = []
     -- the characters of both scripts in a Latin span are Latin (docs/adr ADR 0187), and in a Latin word outside a span (root ADR 0628)
-    latinSpan = maybe False (not . spanIsJapanese) (lkLang lk) || lkLatinWord lk
-    spaced = punctSpace (lookClass lk c) /= (0, 0)
+    latinSpan = inLatinSpan lk
     directionTag = if vertical then "vpal" else "palt"
     permitted = allowed jaFace && lkKerning lk /= L.KernJapaneseEqualWidth
     proportional

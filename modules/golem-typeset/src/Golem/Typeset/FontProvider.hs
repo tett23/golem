@@ -40,6 +40,7 @@ import Golem.Font.CidKeyed (CidKeyedError (..), cidKeyedCff, seacComponents)
 import Golem.Font.Vertical (verticalOrigins)
 import Golem.Html (HtmlAxisResolver, HtmlGlyphRequest (..), HtmlGlyphResolver, htmlFontFamily)
 import Golem.Layout.Japanese (CharClass (..), charClass, isExtending, isVariationSelector)
+import Golem.Layout.KnuthPlass (irTrial)
 import Golem.Layout.Look (AxisSetting (..), InlineGlyph (..))
 import Golem.Layout.NestedKagi (shortKagiCid)
 import Golem.Layout.Orientation (turnsInVertical)
@@ -53,7 +54,7 @@ import Golem.Syntax
 import Golem.Typeset (FontProvider (..), LoadedFonts (..), Shaped (..), Shaping (..), bodyFontDiagnostics, bodyRole, normalTexts, usedRoles)
 import Golem.Typeset.ColourGlyph (colourDrawable)
 import Golem.Typeset.Fonts (ColourFace (..), InlineFontCheck, bookFontControls)
-import Golem.Typeset.Memo (fromShapingTextKey, memoWith, shapingTextKey)
+import Golem.Typeset.Memo (fromShapingTextKey, memoCharacters, memoWith, shapingTextKey)
 import Golem.Typeset.TextLayer (ClusterPart (..), actualTextOf, toUnicodeOf)
 import Golem.Unicode.CharClass (ipaWords, isDualCharacter, isLatinClass)
 import Golem.Unicode.FontMatch (UnicodeFontMatch, isEmojiCluster, matchesUnicodeFont)
@@ -423,7 +424,9 @@ provide fid colouredFaces body roles ruleFaces variants =
     {- advances are asked for again and again while composing; they are
     remembered in a lazy trie, without state (docs/adr ADR 0034) -}
     advanceOf = memoWith key unkey (\(s, t) -> sum (map shAdvance (shapeText s t)))
-    advance s c = case s of
+    advanceIn = memoCharacters (Map.keys roles) (\(s, t) -> sum (map shAdvance (shapeText s t)))
+    advance = if irTrial 3 then (\s -> case s of Shaping {} -> advanceIn s; ScopedShaping {} -> advanceApart s) else advanceApart
+    advanceApart s c = case s of
       Shaping {} -> advanceOf (s, T.singleton c)
       ScopedShaping {} -> sum (map shAdvance (shapeText s (T.singleton c)))
     pairKern = memoWith key unkey (\(s, t) -> sum (map shAdvance (shapeText s t)) - sum [advance s c | c <- T.unpack t])
