@@ -4,13 +4,14 @@ commands.
 -}
 module HostValuesSpec (hostValuesTests) where
 
+import Data.Int (Int64)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Emet.Gm
-import Golem.Emet.Host (Handlers, SourceProblem (..), fileHandlers, noHandlers)
+import Golem.Emet.Host (Handlers, Req (..), SourceProblem (..), fileHandlers, noHandlers)
 import Golem.Eval.Functions hiding (ArgList)
 import Golem.Eval.Value (Value (..))
 import Golem.Syntax
@@ -35,6 +36,41 @@ hostValuesTests =
                 diagSpan d @?= here
                 assertBool "it names the file" ("data/b.txt" `T.isInfixOf` diagMessage d)
               Right v -> assertFailure ("a text for a file that is not there: " <> show v)
+        ],
+      testGroup
+        "the files that a .emet reads, found in its source (docs/adr/0161)"
+        [ testCase "docs/adr/0161: a path in a comment or in a text is not read, and one after spaces or in parentheses is" $ do
+            let src =
+                  T.unlines
+                    [ "import golem_host",
+                      "-- file::read \"comment.txt\"",
+                      "pub f :: Nat -> <GolemFile> String",
+                      "f _ = \"file::read \\\"text.txt\\\"\" ++ file::read  \"spaces.txt\" ++ file::read (\"parens.txt\") ++ file::read (\"half\" ++ \".txt\") ++ (file::read \"plain.txt\")"
+                    ]
+            prog <- program src
+            [(p, range sp) | (ReqFile p, sp) <- embedProgramRequirements prog]
+              @?= [(p, rangeOf ("\"" <> p <> "\"") src) | p <- ["spaces.txt", "parens.txt", "plain.txt"]],
+          testCase "docs/adr/0161: E05108 is for a function that reads no file, not for one that makes the path" $ do
+            let infos body = map diagCode . fst <$> load (T.unlines ["import golem_host", "pub f :: String -> <GolemFile> String", "f s = " <> body])
+            made <- infos "file::read (\"data/\" ++ s)"
+            made @?= []
+            unused <- infos "s"
+            unused @?= [DiagnosticCode "E05108"]
+        ],
+      testGroup
+        "the names given to .gm (docs/adr/0162)"
+        [ testCase "docs/adr/0162, root ADR 0610 I13: two functions of a kind with one name are E06106 at the later function" $ do
+            let src = T.unlines ["@inline(\"dup\")", "pub one :: Nat -> Inlines", "one _ = []", "@inline(\"dup\")", "pub two :: Nat -> Inlines", "two _ = []"]
+            (ds, _) <- load src
+            [(diagCode d, range (diagSpan d), diagMessage d) | d <- ds] @?= [(DiagnosticCode "E06106", rangeOf "two" src, "同じ名前のインラインのコマンドを二度出しています: dup")],
+          testCase "docs/adr/0162, root ADR 0610 I13: one name of two kinds is no error" $ do
+            (ds, _) <-
+              load $
+                T.unlines
+                  ( ["@inline(\"dup\")", "pub a :: Nat -> Inlines", "a _ = []", "@block(\"dup\")", "pub b :: Nat -> Blocks", "b _ = []"]
+                      <> ["@filter(\"dup\")", "pub c :: Blocks -> Blocks", "c bs = bs", "@book(\"dup\")", "pub d :: List Blocks -> List Blocks", "d bs = bs"]
+                  )
+            ds @?= []
         ],
       testCase "an argument that calls the same file is evaluated before the call, and does not wait for it" $ do
         prog <- program (T.unlines ["import golem_host", "pub twice :: String -> String", "twice s = s ++ s"])
@@ -122,6 +158,33 @@ hostValuesTests =
               Nothing -> assertFailure "no inline command"
         ],
       testGroup
+        "the limits and the places of what stops a filter"
+        [ testCase "root ADR 0608: the steps of the commands are added to those of the filter, and stop it with E04100 at the filter" $ do
+            (bs, _) <- filtered (costly 60000000) callEach [paragraph 10 "同じ"]
+            length bs @?= 1
+            ds <- stopped (costly 60000000) callEach [paragraph 10 "同じ", paragraph 30 "同じ"]
+            [(diagCode d, spanStart (diagSpan d), map snd (diagRelated d)) | d <- ds] @?= [(DiagnosticCode "E04100", fst (rangeOf "pub f" callEach), ["呼び出しの元"])],
+          testCase "root ADR 0609 I19: G02355 has the text of the source in its related place" $ do
+            ds <- stopped noCommands (T.replace "x 0 2" "x 0 9" warnTexts) [paragraph 10 "同じ"]
+            [(diagCode d, map (range . fst) (diagRelated d)) | d <- ds] @?= [(DiagnosticCode "G02355", [(10, 16)])],
+          testCase "the diagnostics given before a call stops are reported with the one that stops it" $ do
+            prog <-
+              program $
+                T.unlines
+                  [ "import golem_host",
+                    "pub f :: Nat -> <GolemInline> Inlines",
+                    "f n = case inline::unknownEmojiShortcode \"絵\" of { [Text s] -> [Text (s ++ spin n)]; _ -> [] }",
+                    "spin :: Nat -> String",
+                    "spin n = spin (n + 1)"
+                  ]
+            case Map.lookup "f" (fnInline (namespace noHandlers prog)) of
+              Just f -> do
+                let (out, found, _) = runInlineWithBudget (Just 10000) f [VNat 1] [] here
+                either (map diagCode) (const []) out @?= [DiagnosticCode "E04100"]
+                map diagCode found @?= [DiagnosticCode "G02348"]
+              Nothing -> assertFailure "no inline command"
+        ],
+      testGroup
         "the records of golem::types"
         [ testCase "a record is made and taken apart by the names of its fields" $ do
             let table = Block (at 10 40) Nothing Nothing (TableBlock (Table [AlignLeft] [] Nothing False Nothing [[Text (at 12 15) "頭"]] [[[Text (at 20 23) "一"]]] Nothing True))
@@ -189,13 +252,19 @@ expression hs prog name = Map.findWithDefault (error "no function") name (fnExpr
 
 -- | What the filter f gives for the blocks of the source.
 filtered :: CommandHandler -> Text -> [Block] -> IO ([Block], [Diagnostic])
-filtered commands src bs = do
+filtered commands src bs =
+  runFilter commands src bs >>= either (\ds -> assertFailure (show [(diagCode d, diagMessage d) | d <- ds])) pure
+
+-- | The errors of the filter f, which it stops with.
+stopped :: CommandHandler -> Text -> [Block] -> IO [Diagnostic]
+stopped commands src bs = runFilter commands src bs >>= either pure (\_ -> assertFailure "the filter is not stopped")
+
+runFilter :: CommandHandler -> Text -> [Block] -> IO (Either [Diagnostic] ([Block], [Diagnostic]))
+runFilter commands src bs = do
   prog <- program src
   case embedFilterOf noHandlers prog "f.emet" "f" of
     Nothing -> assertFailure "no filter"
-    Just run -> case run Nothing 1000 commands (Document sourceFile bs) of
-      Left ds -> assertFailure (show [(diagCode d, diagMessage d) | d <- ds])
-      Right (doc, ds, _) -> pure (docBlocks doc, ds)
+    Just run -> pure ((\(doc, ds, _) -> (docBlocks doc, ds)) <$> run Nothing 1000 commands (Document sourceFile bs))
 
 -- | A filter whose function @swap@ gives the blocks.
 blockFilter :: [Text] -> Text
@@ -229,10 +298,17 @@ noCommands = commandHandler (const [])
 echoPlace :: CommandHandler
 echoPlace = commandHandler (\sp -> [Text sp (T.pack (show (spanStart sp)))])
 
+-- | A command without a text that takes so many steps.
+costly :: Int64 -> CommandHandler
+costly = commandHandlerOf (const [])
+
 commandHandler :: (SrcSpan -> [Inline]) -> CommandHandler
-commandHandler out = handler
+commandHandler out = commandHandlerOf out 1
+
+commandHandlerOf :: (SrcSpan -> [Inline]) -> Int64 -> CommandHandler
+commandHandlerOf out steps = handler
   where
-    handler = CommandHandler mempty mempty mempty (\_ sp _ _ -> CommandCall (out sp) [] 1 handler)
+    handler = CommandHandler mempty mempty mempty (\_ sp _ _ -> CommandCall (out sp) [] steps handler)
 
 paragraph :: Int -> Text -> Block
 paragraph start t = Block sp Nothing Nothing (Paragraph Nothing [Text sp t])

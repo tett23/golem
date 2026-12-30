@@ -27,11 +27,12 @@ import Control.Monad.State.Strict (State, evalState, get, modify', put, runState
 import Data.Bifunctor (first, second)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.Char (isAlphaNum, isSpace)
 import Data.Either (partitionEithers)
 import Data.Functor.Const (Const (..))
-import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef)
+import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Int (Int64)
-import Data.List (find)
+import Data.List (find, sortOn)
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -458,11 +459,9 @@ loadEmbedProgram source roots = do
   fileIdx <- readIORef fileIdxRef
   cache <- readIORef cacheRef
   let reqs =
-        [ req
-        | (_, Just (fid, _, txt)) <- Map.toList cache,
-          req <- scanSourceRequirements fid txt
-        ]
-      hasFileReq = any (\(r, _) -> case r of ReqFile _ -> True; _ -> False) reqs
+        [(req, sp) | (Just req, sp) <- calls]
+      calls = concat [scanSourceCalls fid txt | (_, Just (fid, _, txt)) <- Map.toList cache]
+      hasFileReq = any (\(r, _) -> case r of Just (ReqSetting _) -> False; _ -> True) calls
       unusedFileInfos =
         [ diagnostic "E05108" Info sp "シグネチャの GolemFile 要求を本体で使っていません"
         | not hasFileReq,
@@ -486,7 +485,23 @@ loadEmbedProgram source roots = do
               sp = mkSpan fid start (start + T.length effect)
         ]
       effect = "GolemCommand"
-  ds <- (<> commandDiags <> unusedFileInfos) <$> diags
+      -- the later functions of a kind with the name of another (docs/adr/0162, root ADR 0610)
+      nameDiags =
+        [ diagnostic "E06106" Error sp ("同じ名前の" <> kindNoun (reKind r) <> "を二度出しています: " <> rePublicName r)
+        | (root, _, resolvedList, _) <- entriesAndExports,
+          let declared = sortOn (Embed.exDeclarationLine . reExport) resolvedList,
+          (i, r) <- zip [0 ..] declared,
+          any (\o -> reKind o == reKind r && rePublicName o == rePublicName r) (take i declared),
+          Just (fid, li) <- [Map.lookup root fileIdx],
+          let off = emetOffset li (declarationLine li (reExport r)) 5
+              sp = mkSpan fid off (off + BS.length (TE.encodeUtf8 (reSourceName r)))
+        ]
+      kindNoun = \case
+        ExportInline -> "インラインのコマンド"
+        ExportBlock -> "ブロックコマンド"
+        ExportFilter -> "フィルタ"
+        ExportBook -> "本のフィルタ"
+  ds <- (<> nameDiags <> commandDiags <> unusedFileInfos) <$> diags
   let entryMap = Map.fromList [(r, e) | (r, e, _, _) <- entriesAndExports]
       exportMap = Map.fromList [(r, xs) | (r, _, xs, _) <- entriesAndExports]
       exprMap = Map.fromList [(r, exs) | (r, _, _, exs) <- entriesAndExports]
@@ -503,37 +518,61 @@ extractImportPaths = mapMaybe parseLine . T.lines
             then Just (T.takeWhile (/= '"') (T.drop 8 trimmed))
             else Nothing
 
-scanSourceRequirements :: FileId -> Text -> [(Req, SrcSpan)]
-scanSourceRequirements fid txt =
-  scanFileCalls "file::read \"" 0 txt
-    <> scanFileCalls "File.read \"" 0 txt
-    <> scanSettingCalls "setting::" 0 txt
-    <> scanSettingCalls "Setting." 0 txt
+-- | What a call in the source of a .emet asks for: a file or a setting; Nothing for a file whose path is no text of the source.
+type SourceCall = (Maybe Req, SrcSpan)
+
+{- | The calls of @file::read@ and of the settings in the source of a .emet,
+outside its comments and its texts. A path is the text that is the whole
+argument, in parentheses or not.
+-}
+scanSourceCalls :: FileId -> Text -> [SourceCall]
+scanSourceCalls fid = go 0
   where
-    scanFileCalls prefix offset remTxt = case T.breakOn prefix remTxt of
-      (_, after) | T.null after -> []
-      (before, after) ->
-        let prefixLen = T.length prefix
-            prefixBytes = BS.length (TE.encodeUtf8 before) + BS.length (TE.encodeUtf8 prefix)
-            path = T.takeWhile (/= '"') (T.drop prefixLen after)
-            pathBytes = BS.length (TE.encodeUtf8 path)
-            start = offset + prefixBytes
-            sp = mkSpan fid (max 0 (start - 1)) (start + pathBytes + 1)
-         in (ReqFile path, sp) : scanFileCalls prefix (start + pathBytes) (T.drop (prefixLen + T.length path) after)
-    scanSettingCalls prefix offset remTxt = case T.breakOn prefix remTxt of
-      (_, after) | T.null after -> []
-      (before, after) ->
-        let prefixLen = T.length prefix
-            prefixBytes = BS.length (TE.encodeUtf8 prefix)
-            start = offset + BS.length (TE.encodeUtf8 before)
-            rest = T.drop prefixLen after
-            settingName
-              | "writingMode" `T.isPrefixOf` rest = Just "writing-mode"
-              | "verticalNumbers" `T.isPrefixOf` rest = Just "vertical-numbers"
-              | otherwise = Nothing
-            sp = mkSpan fid start (start + prefixBytes)
-            nextOffset = start + prefixBytes
-         in [(ReqSetting n, sp) | Just n <- [settingName]] <> scanSettingCalls prefix nextOffset rest
+    go at txt = case T.uncons txt of
+      Nothing -> []
+      Just (c, rest)
+        | "--" `T.isPrefixOf` txt -> skip (T.takeWhile (/= '\n') txt)
+        | c == '"' -> skip (literal txt)
+        | c == '\'', Just taken <- character rest -> skip (T.cons c taken)
+        | isNameChar c ->
+            let name = T.takeWhile (\x -> isNameChar x || x == ':' || x == '.') txt
+             in called at name (T.drop (T.length name) txt) <> skip name
+        | otherwise -> skip (T.singleton c)
+      where
+        skip taken = go (at + bytes taken) (T.drop (T.length taken) txt)
+    called at name after = case name of
+      _ | name `elem` ["file::read", "File.read"] -> [readOf (at + bytes name) after]
+      "setting::writingMode" -> [setting "writing-mode"]
+      "Setting.writingMode" -> [setting "writing-mode"]
+      "setting::verticalNumbers" -> [setting "vertical-numbers"]
+      "Setting.verticalNumbers" -> [setting "vertical-numbers"]
+      _ -> []
+      where
+        setting n = (Just (ReqSetting n), mkSpan fid at (at + bytes name))
+    readOf from after =
+      let before = T.takeWhile (\c -> isSpace c || c == '(') after
+          parens = T.length (T.filter (== '(') before)
+          text = literal (T.drop (T.length before) after)
+          start = from + bytes before
+          closing = T.filter (not . isSpace) (T.takeWhile (\c -> isSpace c || c == ')') (T.drop (T.length before + T.length text) after))
+       in if T.length text >= 2 && T.length closing >= parens
+            then (Just (ReqFile (T.dropEnd 1 (T.drop 1 text))), mkSpan fid start (start + bytes text))
+            else (Nothing, mkSpan fid from from)
+    bytes = BS.length . TE.encodeUtf8
+    isNameChar c = isAlphaNum c || c == '_' || c == '\''
+    -- the text from its quotation mark to the other; empty where there is none
+    literal t = case T.uncons t of
+      Just ('"', rest) -> T.take (1 + textLength rest) t
+      _ -> ""
+    textLength t = case T.uncons t of
+      Nothing -> 0
+      Just ('"', _) -> 1
+      Just ('\\', rest) -> 1 + min 1 (T.length rest) + textLength (T.drop 1 rest)
+      Just (_, rest) -> 1 + textLength rest
+    character t = case T.uncons t of
+      Just ('\\', rest) -> Just (T.take (2 + T.length (T.takeWhile (/= '\'') (T.drop 1 rest)) + 1) t)
+      Just (_, rest) | "'" `T.isPrefixOf` rest -> Just (T.take 2 t)
+      _ -> Nothing
 
 embedDiagToGolem :: Map FilePath (FileId, LineIndex) -> FilePath -> EmbedDiagnostic -> Diagnostic
 embedDiagToGolem fileIdx fallbackPath ed =
@@ -567,10 +606,14 @@ embedDeclSpan prog path rex fallback =
   case Map.lookup path (epFileIds prog) of
     Nothing -> fallback
     Just (fid, li) ->
-      let from = max 1 (Embed.exDeclarationLine (reExport rex))
-          line = fromMaybe from (find (T.isPrefixOf "pub " . lineText li . subtract 1) [from .. lineCount li])
-          off = emetOffset li line 1
+      let off = emetOffset li (declarationLine li (reExport rex)) 1
        in mkSpan fid off off
+
+-- | The line of the signature of a function, below its annotations.
+declarationLine :: LineIndex -> Embed.EmbedExport -> Int
+declarationLine li ex = fromMaybe from (find (T.isPrefixOf "pub " . lineText li . subtract 1) [from .. lineCount li])
+  where
+    from = max 1 (Embed.exDeclarationLine ex)
 
 embedMapCallError :: EmbedProgram -> FilePath -> ResolvedExport -> Int64 -> SrcSpan -> EmbedError -> [Diagnostic]
 embedMapCallError prog path rex limit caller = \case
@@ -806,10 +849,10 @@ embedInlineFunction hs prog path entry rex =
       let limit = fromMaybe stepLimit mLimit
           (args, carried) = runEnc (embedArguments rex vals (map encodeInlinesValue slots))
           cfg = EmbedCallConfig hs {handleCaller = Just sp} (Just limit) (Just limit) Nothing
-      res <- Embed.callEntryRawWithWarnings entry cfg (reSourceName rex) args
+      (res, warnings) <- Embed.callEntryCollecting entry cfg (reSourceName rex) args
       pure $ case res of
-        Left err -> (Left (embedMapCallError prog path rex limit sp err), [], 0)
-        Right (val, spent, warnings) ->
+        Left err -> (Left (embedMapCallError prog path rex limit sp err), warnings, 0)
+        Right (val, spent) ->
           let (val', hostErrs, hostWarns) = resolveHostValues sp Map.empty carried val
               decoded = case val' of
                 ValInlines out -> Right out
@@ -860,10 +903,10 @@ embedBlockFunction hs prog path entry rex
       let limit = fromMaybe stepLimit mLimit
           (args, carried) = runEnc (embedArguments rex vals (slotsFor mProse body))
           cfg = EmbedCallConfig hs {handleCaller = Just sp} (Just limit) (Just limit) Nothing
-      res <- Embed.callEntryRawWithWarnings entry cfg (reSourceName rex) args
+      (res, warnings) <- Embed.callEntryCollecting entry cfg (reSourceName rex) args
       pure $ case res of
-        Left err -> (Left (embedMapCallError prog path rex limit sp err), [], 0)
-        Right (val, spent, warnings) ->
+        Left err -> (Left (embedMapCallError prog path rex limit sp err), warnings, 0)
+        Right (val, spent) ->
           let (val', hostErrs, hostWarns) = resolveHostValues sp Map.empty carried val
               decoded = case val' of
                 ValBlocks out -> Right out
@@ -888,10 +931,10 @@ embedSeparatorFunction hs prog site path rex =
       Nothing -> Left [embedInvalid sp path rex "モジュールが見つかりません"]
       Just entry -> unsafePerformIO $ do
         let cfg = EmbedCallConfig hs {handleCaller = Just site} (Just stepLimit) (Just stepLimit) Nothing
-        res <- Embed.callEntryRawWithWarnings entry cfg (reSourceName rex) []
+        (res, warnings) <- Embed.callEntryCollecting entry cfg (reSourceName rex) []
         pure $ case res of
-          Left err -> Left (embedMapCallError prog path rex stepLimit site err)
-          Right (val, _, _) ->
+          Left err -> Left (warnings <> embedMapCallError prog path rex stepLimit site err)
+          Right (val, _) ->
             let (val', hostErrs, _) = resolveHostValues sp Map.empty emptyCarried val
                 decoded = case val' of
                   ValBlocks out -> Right out
@@ -951,6 +994,7 @@ embedFilterOf hs prog path name = do
         decl = embedDeclSpan prog path rex caller
         limit = filterFuel bytes
         (arg, carried0) = runEnc (encodeBlocksValue (docBlocks doc))
+    commandSteps <- newIORef 0
     stateRef <- newIORef (commands0, carried0, 1 :: Integer, Map.empty :: Map.Map Integer [EmbedValue])
     let runCommandCall place payload = case decodeCallPayload payload of
           Nothing -> pure (Right (0, []))
@@ -959,20 +1003,25 @@ embedFilterOf hs prog path name = do
             case resolveHostSpan caller callMap c place of
               Left d -> pure (Left d)
               Right given -> do
-                let CommandCall out ds _ h' = chCall h limit (fromMaybe caller given) cmdName cargs
+                before <- readIORef commandSteps
+                let CommandCall out ds steps h' = chCall h (limit - before) (fromMaybe caller given) cmdName cargs
                     (r, c') = runEncWith c (encodeInlines out)
                     vals = case resultToEmbedValue r of
                       ValList vs -> vs
                       other -> [other]
                 atomicModifyIORef' stateRef (const ((h', c', nextId + 1, Map.insert nextId vals callMap), ()))
-                pure (Right (nextId, ds))
+                writeIORef commandSteps (before + steps)
+                pure (if before + steps > limit then Left overSteps else Right (nextId, ds))
+        overSteps = (diagnostic "E04100" Error decl ("関数の評価の手数が上限（" <> T.pack (show limit) <> " 手）を超えました: " <> reSourceName rex)) {diagRelated = [(caller, "呼び出しの元")]}
         hs' = hs {handleCaller = Just caller, handleCommand = Just runCommandCall}
         cfg = EmbedCallConfig hs' (Just limit) (Just limit) Nothing
-    res <- Embed.callEntryRawWithWarnings entry cfg (reSourceName rex) [Embed.ArgValue arg]
+    (res, warnings) <- Embed.callEntryCollecting entry cfg (reSourceName rex) [Embed.ArgValue arg]
     (commands', carried1, _, callMap) <- readIORef stateRef
+    byCommands <- readIORef commandSteps
     pure $ case res of
-      Left err -> Left (embedMapCallError prog path rex limit caller err)
-      Right (val, _, warnings) ->
+      Left err -> Left (warnings <> embedMapCallError prog path rex limit caller err)
+      Right (_, spent) | spent + byCommands > limit -> Left (warnings <> [overSteps])
+      Right (val, _) ->
         let (val', hostErrs, hostWarns) = resolveHostValues decl callMap carried1 val
          in if not (null hostErrs)
               then Left hostErrs
@@ -1042,10 +1091,10 @@ embedBookFilterOf hs prog path name = do
                         <> [(bsp, "同じ番号のパスが二つあります: " <> count n) | (i, (bsp, n)) <- zip [0 :: Int ..] numbers, n `elem` map snd (take i numbers)] of
                         [] -> Right (doc', hostWarns)
                         errs -> Left [embedInvalid at path rex why | (at, why) <- errs]
-    res <- Embed.callEntryRawWithWarnings entry cfg (reSourceName rex) [Embed.ArgValue (ValList args)]
+    (res, warnings) <- Embed.callEntryCollecting entry cfg (reSourceName rex) [Embed.ArgValue (ValList args)]
     pure $ case res of
-      Left err -> Left (embedMapCallError prog path rex limit caller err)
-      Right (ValList xs, _, warnings)
+      Left err -> Left (warnings <> embedMapCallError prog path rex limit caller err)
+      Right (ValList xs, _)
         | length xs /= length docs -> Left [miscounted (length xs)]
         | otherwise -> case partitionEithers (zipWith element docs xs) of
             ([], made) -> Right (map fst made, warnings <> concatMap snd made)
@@ -1176,7 +1225,7 @@ hostPlace fallback calls carried = \case
       [ValCon "Text" fields@(ValString t : _)]
         | i < 0 || i > j || j > toInteger (T.length t) -> do
             let d = diagnostic "G02355" Error fallback ("Inline.spanOf の範囲が地の文の外です: " <> T.pack (show i) <> " から " <> T.pack (show j) <> "（地の文の長さ " <> T.pack (show (T.length t)) <> "）")
-            modify' (first (d :))
+            modify' (first (d {diagRelated = [(plainSpan sp, "地の文") | Just sp <- [sourceOf carried fields]]} :))
             pure Nothing
         | otherwise -> pure (sourceOf carried fields >>= \sp -> originSpan sp t (fromInteger i) (fromInteger j))
       [ValCon _ fields] -> pure (sourceOf carried fields)

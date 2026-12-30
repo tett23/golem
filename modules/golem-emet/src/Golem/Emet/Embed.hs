@@ -58,6 +58,7 @@ module Golem.Emet.Embed
     callEntryWithConfig,
     callEntryWithWarnings,
     callEntryRawWithWarnings,
+    callEntryCollecting,
     callEntryNamed,
     callEntryNamedWithConfig,
     compileEntry,
@@ -839,8 +840,17 @@ callEntryRawWithWarnings :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] 
 callEntryRawWithWarnings = callEntryWithWarningsUsing (decodeEmbedValueWith False)
 
 callEntryWithWarningsUsing :: (Term -> Either EmbedError EmbedValue) -> EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64, [Diagnostic]))
+callEntryWithWarningsUsing decoder entry cfg fnName args = do
+  (res, warnings) <- callEntryCollectingUsing decoder entry cfg fnName args
+  pure ((\(v, steps) -> (v, steps, warnings)) <$> res)
+
+-- | Like 'callEntryRawWithWarnings', with the diagnostics of the call also when it stops with an error.
+callEntryCollecting :: EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64), [Diagnostic])
+callEntryCollecting = callEntryCollectingUsing (decodeEmbedValueWith False)
+
+callEntryCollectingUsing :: (Term -> Either EmbedError EmbedValue) -> EmbedEntry -> EmbedCallConfig -> Text -> [EmbedArg] -> IO (Either EmbedError (EmbedValue, Int64), [Diagnostic])
 -- the request is made whole before the lock is taken: an argument that is not evaluated yet may call this entry
-callEntryWithWarningsUsing decoder entry cfg fnName args = withCborBytes reqTerm $ \ptr len -> withMVar (eeLock entry) $ \_ -> do
+callEntryCollectingUsing decoder entry cfg fnName args = withCborBytes reqTerm $ \ptr len -> withMVar (eeLock entry) $ \_ -> do
   writeIORef (eeHandlers entry) (eccHandlers cfg)
   writeIORef (eeWarnings entry) []
   writeIORef (eeRefused entry) Nothing
@@ -848,7 +858,7 @@ callEntryWithWarningsUsing decoder entry cfg fnName args = withCborBytes reqTerm
   warnings <- reverse <$> readIORef (eeWarnings entry)
   refused <- readIORef (eeRefused entry)
   _ <- readIORef (eeClosed entry)
-  case decodeTermFromBytes respBytes of
+  fmap (,warnings) $ case decodeTermFromBytes respBytes of
     _ | rc /= 0, Just d <- refused -> pure (Left (EmbedRefused d))
     Left err -> pure (Left (EmbedDecodeFailed err))
     Right term ->
@@ -863,7 +873,7 @@ callEntryWithWarningsUsing decoder entry cfg fnName args = withCborBytes reqTerm
             let steps = maybe 0 fromIntegral (lookupField "stats" term >>= lookupInt "steps")
              in pure $ case decoder valTerm of
                   Left err -> Left err
-                  Right v -> Right (v, steps, warnings)
+                  Right v -> Right (v, steps)
   where
     configFields =
       [(TString "step_limit", TInteger (toInteger s)) | Just s <- [eccStepLimit cfg]]
@@ -1322,7 +1332,7 @@ dataObjToEmbedData obj =
       ctor = fromMaybe "" (lookupString "ctor" obj)
       modName = lookupString "module" obj
       isAllowedModule =
-        modName `elem` [Just "golem::types", Just "golem::layout", Just "golem::pdf"]
+        modName `elem` [Just "golem::types", Just "golem::layout", Just "golem::pdf", Just "golem::setting"]
           || ctor `elem` ["Nothing", "Just"]
       carried = case lookupField "field_names" obj of
         Just (TList [TString name, TString i]) | name == carriedName, Just n <- readMaybe (T.unpack i) -> [ValCon "$in" [ValInt n]]

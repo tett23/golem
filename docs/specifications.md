@@ -1096,8 +1096,18 @@ golem-emet は関数を書く言語 Emet（`.emet`）の読み込み、型の検
 型の違い（`Nat` と `Int`、`IndexMark` の引数など）は直さず、次の `golem build` が Emet の誤りとして示す。
 旧 `Golem.Emet` のコードのうち、言語の検査が出していたもの（`E01105`、`E02103` など）は、Haskell の実装の撤去とともに廃止し、番号を再利用しない（[root ADR 0734](adr/0734-remove-legacy-haskell-emet-interpreter.md)）。
 言語の検査の誤りは、`tett23/emet` の `emet/E0xxxx` で出す。
-Golem の側が出すコードは、今も使う。
-`[functions.requires]` に無いファイルの `E05104` と、組み込みの命令をその段階で処理できない `E05109` がそれで、境界のコード `G03003`、`G03401`〜`G03403`、`E06133`、`E06134` も同じである。
+旧コードの対応は次のとおりである（[root ADR 0731](adr/0731-migrate-emet-files-and-deprecate-legacy-diagnostics.md)）。
+
+| 旧コード | 今の扱い |
+| --- | --- |
+| `E01105` | 廃止した。構文の誤りは `emet/E01009` などになる |
+| `E02103` | 廃止した。`emet/E02103` は、番号が同じだけの別のコードである |
+| `E05104`、`E05109` | 今も使う。`[functions.requires]` に無いファイルと、その段階で処理できない要求は、Golem のハンドラだけが見つけるからである |
+| `E06130`〜`E06132` | 廃止した |
+| `E06133`、`E06134`、`G03003` | Golem の境界のコードとして今も使う |
+
+root [ADR 0731](adr/0731-migrate-emet-files-and-deprecate-legacy-diagnostics.md) は `E05104` と `E05109` も送出を止めるコードに挙げたが、代わりの `emet/` のコードは無く、二つは廃止していない。
+Golem の側が出すほかのコード（`E05103`、`E05105`、`E05108`、`E05110`、`E06101`、`E06104`、`E06106`、`E06120`、`G03401`〜`G03403` など）も、今も使う。
 コードごとの状態は [docs/diagnostics/](diagnostics/diagnostics.md) に書く。
 さらに、`extensions/recipes.toml` と `extensions/recipes/` にある実用レシピの目録を `Golem.Emet.Recipes` で読み込み、ID の重複、依存の循環、領域外のパス、SHA-256 の不一致を検査した上で重複なく複製する（[root ADR 0669](adr/0669-emet-recipes.md)）。
 golem-emet は golem-doc にも依存し、意味論 IR を `.emet` のデータ型に写す（[ADR 0162](adr/0162-calling-emet-functions-from-gm.md)）。
@@ -1824,7 +1834,7 @@ silence-info = ["G07047"]
 
 マニフェストの `[functions.requires]` の表は、`.emet` の関数に許す要求を並べる（[docs/adr/0161](adr/0161-emet-requirements-and-driver-handlers.md)、「関数の要求」の節）。
 キーは要求の種類で、今の種類は関数が読むファイルの `file`（プロジェクトのルートからの相対パスの配列）だけである。
-要求 `command` と `setting` は、ここに書かずに使える（「関数の要求」の節）。
+エフェクト `GolemCommand` と `GolemSetting` は、ここに書かずに使える（「関数の要求」の節）。
 ほかのキーは G03101、`[functions]` の未知のキーは G03136、配列でない値は G03137 とする。
 
 ### プロジェクト全体の変数
@@ -1879,7 +1889,7 @@ TOML の型は、式の値に次のように写す。
 
 名前空間つきの取り込み（`@import パス * as 名前空間`）で取り込んだ定義は、`as` で付けた名前空間を通してのみ参照できる（例：`[= values.price]`）。
 名前を並べた取り込み（`@import パス { 名前, 名前, … }`）は、並べた名前を名前空間なしで参照できるようにする（例：`[= total(xs)]`、`[tax-included 1000]`、`@word-table`）。
-並べる名前は `.gm` から使うときの名前で、`.emet` からは `pub inline` と `pub block` のコマンドの名前（文字列で名前を書いたものはその名前）と `pub fn` の関数の名前を、変数のファイルからは `@set` の変数の名前を並べる。
+並べる名前は `.gm` から使うときの名前で、`.emet` からはインラインのコマンドとブロックコマンドの名前（注釈に文字列で名前を書いたものはその名前）と式の関数の名前を、変数のファイルからは `@set` の変数の名前を並べる。
 一つの名前が二つ以上の種類で公開されていれば、その名前を並べると、公開されたすべての種類を取り込む。
 並べた名前は、`@import` を書いたファイルの中で、`@import` の行より後で見える。
 同じファイルで、同じパスを二つの形の両方で取り込んでよい。
@@ -1931,7 +1941,7 @@ TOML の型は、式の値に次のように写す。
 
 一つの項目の検査は、別名の G02275、元の名前の G02276、別名の G02278、重なりの順に調べ、当たった検査の後の検査はしない。
 G02276 は元の名前の位置で、ほかの diagnostic は別名の位置で報告する。
-予約語を別名だけで調べるので、取り込む先が予約語の名前（`pub fn meta` など）を公開していても、予約語でない別名を付ければ取り込める。
+予約語を別名だけで調べるので、取り込む先が予約語の名前（式の関数 `meta` など）を公開していても、予約語でない別名を付ければ取り込める。
 取り込む先を読み込めないとき（読み込めなかった `.emet` と、プロジェクトの外のファイルの評価（後に述べる）での変数のファイル）は、使う場所が分からないので、G02278 を調べない。
 組み込みのコマンドの名前で決まる前処理と短縮記法（後に述べる）は、別名で決まる。
 そのため、`{ my-code as code }` の `[code …]` は前処理を受け、`{ code as c }` の `[c …]` は受けない。
@@ -1969,7 +1979,7 @@ G02272 は、重なる名前を並べたどちらの `@import` にも出し、G0
 その名前の呼び出しは、`@import` を書いたファイルの中で、`@import` の行より後で、組み込みのコマンドの代わりに取り込んだ関数を呼ぶ。
 `@import` の行より前の呼び出しと、ほかのファイルの呼び出しは、組み込みのコマンドを呼ぶ。
 上書きできないインラインのコマンドは `hide` と `math` だけであり、G02270 は、この二つと、ブロックの上書きできない名前だけで出る（[root ADR 0784](adr/0784-write-math-with-explicit-commands.md)）。
-たとえば、`pub inline "index"` と `pub block "index"` の両方を公開する `.emet` から `{ index }` を並べると、`[index …]` と `@index` のどちらも取り込んだ関数を呼ぶ。
+たとえば、`@inline("index")` の関数と `@block("index")` の関数の両方を公開する `.emet` から `{ index }` を並べると、`[index …]` と `@index` のどちらも取り込んだ関数を呼ぶ。
 `{ frame }` を並べると、G02270 が一つ出て、`@frame` は組み込みのままである。
 
 上書きしたファイルでは、上書きした名前の組み込みのコマンドを使えない（[root ADR 0471](adr/0471-override-built-in-commands-except-mechanisms-and-frames.md)）。
@@ -2102,13 +2112,13 @@ Golem は、交差した描画項目を出力する前に除き、その上に�
 
 | 種類 | コマンド |
 | --- | --- |
-| 本体を受け取るコマンド | `.emet` の `pub block` のうち最後の引数が `Blocks` のもの（名前空間つきの呼び出し、名前を並べて取り込んだ呼び出し、[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md) の上書きを含む）、プラグインのブロックコマンド（`block-overrides` の上書きを含む）、組み込みの `@note`、`@endnote`、`@frame`、`@style`、`@lang`、内容の変数を宣言する `@set 名前` |
+| 本体を受け取るコマンド | `.emet` のブロックコマンドのうち最後の引数が `Blocks` のもの（名前空間つきの呼び出し、名前を並べて取り込んだ呼び出し、[root ADR 0453](adr/0453-override-built-in-commands-by-listed-imports-and-plugins.md) の上書きを含む）、プラグインのブロックコマンド（`block-overrides` の上書きを含む）、組み込みの `@note`、`@endnote`、`@frame`、`@style`、`@lang`、内容の変数を宣言する `@set 名前` |
 | 明示した本体だけを受け取るコマンド | 組み込みの `@figure`。既存のキャプション本体は字下げか `:::` で渡し、暗黙の直後の段落は受け取らない。組み込みの `@toc`。手で組んだ目次の本体を、同じ書き方で渡す（[root ADR 0850](adr/0850-check-and-tag-hand-set-tables-of-contents.md)） |
 | 属性 | `@label`、`@number`、`@nonumber`、`@notoc`、`@toc-title`、`@caption`、`@column-widths`、`@math` |
-| 出すだけのコマンド | 本体を受け取らず、属性でもないコマンド（式の変数を宣言する `@set 名前 = 式`、`@import`、`@index`、`@bibliography`、`@channel`、`@printings`、`@table`、`@listing`、最後の引数が `Blocks` でない `pub block` など） |
+| 出すだけのコマンド | 本体を受け取らず、属性でもないコマンド（式の変数を宣言する `@set 名前 = 式`、`@import`、`@index`、`@bibliography`、`@channel`、`@printings`、`@table`、`@listing`、最後の引数が `Blocks` でない `.emet` のブロックコマンドなど） |
 | 解いた先が分からない名前 | 呼べない名前として取り込んだ名前（読み込めない `.emet` から並べた名前、G02272 の名前）、読み込めない `.emet` の名前空間つきの名前 |
 
-`.emet` の `pub block` が `Inlines` を取るときは、コマンド名と引数の後ろに `:` と空白を書き、行末までを一つの散文スロットとして渡せる（[root ADR 0693](adr/0693-accept-inline-prose-in-emet-block-commands.md)）。
+`.emet` のブロックコマンドが `Inlines` を取るときは、コマンド名と引数の後ろに `:` と空白を書き、行末までを一つの散文スロットとして渡せる（[root ADR 0693](adr/0693-accept-inline-prose-in-emet-block-commands.md)）。
 `Inlines -> Blocks -> Blocks` のコマンドでは、同じ行の散文と次の行の本体を別々の引数として渡す。
 宣言と散文スロットの数が合わなければ G02122 とし、出力を作らない。
 
@@ -2764,7 +2774,7 @@ PDF では章題とページ番号の一覧、EPUB では必須のナビゲー�
 S0 と S1 のあいだには、階層ではない本のフィルタの段がある。
 
 - **S0 ファイル内評価**：変数、import した定義、見出しの文字列。そのファイルと import 先だけで決まる。
-- （段）**本のフィルタ**：S0 の結果のすべての章を受け取り、書き換える Emet の関数（`pub book`）。S0 の値だけから決まり、S1 と S2 の値を読まない（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)）。
+- （段）**本のフィルタ**：S0 の結果のすべての章を受け取り、書き換える Emet の関数（`@book`）。S0 の値だけから決まり、S1 と S2 の値を読まない（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)）。
 - **S1 文書構造**：目次、章番号、ラベルから引く章題と番号。全ファイルの S0 の結果（本のフィルタがあれば、その出力）から決まる。
 - **S2 レイアウト後**：ページ番号（DeferredRef）。レイアウトの結果から決まる。
 
@@ -6801,7 +6811,7 @@ RGB に保存した白黒図版の明示的な置換も、元の見た目に近�
 `role = "height"` には正の整数の `maxUm` を書き、濃度を 0 µm から指定した最大高さまでの比例値として扱う。
 
 スウォッチの `plates` は、宣言した版名をキーとして 0 から 65535 の整数で濃度を指定する。
-特色と加工版の色材は、文字、罫線、背景、パスの線と、[Emet の図版](#emet-が返すレイアウト-ir-の図版)（`Layout.Drawing` と `Pdf.Program`）の塗りと線に使える。 [root ADR 0792](adr/0792-paint-emet-drawings-on-their-plates.md)
+特色と加工版の色材は、文字、罫線、背景、パスの線と、[Emet の図版](#emet-が返すレイアウト-ir-の図版)（`Drawing` と `Program`）の塗りと線に使える。 [root ADR 0792](adr/0792-paint-emet-drawings-on-their-plates.md)
 [パスのグラデーション塗り](#パスのグラデーション塗り) と Emet の図版のグラデーションも、停止点のスウォッチの版で描く。 [root ADR 0793](adr/0793-shade-gradients-on-their-plates.md)
 図版の単色化では、スウォッチの代替色を使う。
 一つの版は `Separation`、複数の版は版名の UTF-8 のバイト順で並べた `DeviceN` で書く。
@@ -6811,8 +6821,8 @@ RGB に保存した白黒図版の明示的な置換も、元の見た目に近�
 
 Emet の図版では、塗りは塗りのスウォッチの `overprint-fill` に、線は線のスウォッチの `overprint-stroke` に従う。
 `cmyk` のスウォッチのオーバープリントは、`overprint-mode` にも従う。
-`Pdf.Program` の `FillColorSpace` と `StrokeColorSpace` で色空間だけを変えた後の色は、オーバープリントしない。
-`Pdf.Program` の `FillStroke` と `FillStrokeEvenOdd` で、塗りと線の `cmyk` のスウォッチがどちらもオーバープリントし、`overprint-mode` が違うときは、同じパスを塗り、線の順に二度描く。
+`Program` の `FillColorSpace` と `StrokeColorSpace` で色空間だけを変えた後の色は、オーバープリントしない。
+`Program` の `FillStroke` と `FillStrokeEvenOdd` で、塗りと線の `cmyk` のスウォッチがどちらもオーバープリントし、`overprint-mode` が違うときは、同じパスを塗り、線の順に二度描く。
 
 グラデーションの色空間は、停止点のスウォッチから次のとおり決める。
 
@@ -12605,7 +12615,7 @@ H が `n` を別名を付けて並べたとき（`{ price as cost }`）は、F �
 LSP は、ファイルとフォルダの改名前にクライアントが送る `workspace/willRenameFiles` に応じ、参照を指す値だけの編集を操作前の URI に対する `WorkspaceEdit.documentChanges` で返す（[docs/adr/0338](adr/0338-update-references-on-file-and-folder-renames.md)）。
 編集がなければ `null` を返し、LSP はディスクを変更しない。
 原稿の import、画像、表、コードのファイル引数、Emet のファイル引数、manifest の章とファイル欄、書体のパスを対象にする。
-`.emet` の `import Golem.Inline` はファイルを指さないので、書き換えない（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
+`.emet` の `import golem_host` はファイルを指さないので、書き換えない（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。
 Aleph が初期化時に指定した場合だけ、`plot.csv` の `file` 列とワークスペースの Markdown シートの Wiki リンクも対象にする。
 クライアントから `workspace/didRenameFiles` が届いた後は、旧パスの索引を捨ててプロジェクトを読み直す。
 
@@ -14185,8 +14195,10 @@ EOF では、完成した最終行を、末尾の LF の有無によらず一度
 
 REPL では、取り込みの行なしで `inline::text` や `Inlines` を書ける。
 
-式の評価では、ファイルと本の設定を読めない。
+式の評価では、ファイルを読めない。
 たとえば `file::read "secret.txt"` は `emet/E04001` となり、ファイルを開かない。
+本の設定は、起動したディレクトリによらず組み込みの既定になる（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。
+`setting::writingMode ()` は `Horizontal`、`setting::verticalNumbers ()` は `SettingKanji` である。
 手数の上限は評価器の `stepLimit`（1 億手）、末尾でない呼び出しの深さの上限は `depthLimit`（1 万）で、超えるとそれぞれ E04100 と E04101 になる。
 文字コードと BOM は Emet のファイルと同じ規則で読み、不正な UTF-8 は G01001 とする。
 非対話の標準入力では、行区切りが `\r\n` のときに限り `\n` の直前の `\r` を 1 バイトだけ除去する（[root ADR 0755](adr/0755-emet-repl-crlf-handling.md)）。
@@ -14231,22 +14243,24 @@ lookupReading :: String -> <GolemFile> List String
 lookupReading w = List.select (String.startsWith w) (String.lines (file::read "data/words.tsv"))
 ```
 
-利用者の `.emet` が書けるエフェクトは、次の四つである。
+利用者の `.emet` で使い道のあるエフェクトは、次の四つである。
 
 | エフェクト | 要る関数 | 使えるところ |
 | --- | --- | --- |
 | `GolemFile` | `file::read` | どの関数でも |
 | `GolemSetting` | `setting::writingMode`、`setting::verticalNumbers`（「[本の設定を読む要求 `setting`](#本の設定を読む要求-setting)」） | どの関数でも |
 | `GolemCommand` | `inline::call`（「[フィルタからのコマンドの呼び出し `inline::call`](#フィルタからのコマンドの呼び出し-inlinecall)」） | ファイルのフィルタ |
-| `GolemInline` | `inline::unknownEmojiShortcode`、`inline::unknownKunojiArgument` | どの関数でも |
+| `GolemInline` | `inline::unknownEmojiShortcode`、`inline::unknownKunojiArgument` | どの関数でも。ただし、式の関数、区切りの関数、図を返す関数では、正常に終わった呼び出しの diagnostic を出さない |
 
 要求の書き方と検査の規則は次のとおりである。
 
 - 二つ以上のエフェクトは、`<GolemFile, GolemSetting>` のように `,` で区切る。列の最後に `|e` を書くと開いた列になる。
 - 本体が使うエフェクトは、シグネチャの列に含まれなければならない。足りなければ `emet/E04001` とする。その関数を呼ぶ関数のシグネチャにも、同じエフェクトを書く。
 - `file::read :: String -> <GolemFile> String` は、`[functions.requires]` に並べたファイルの中身を返す。パスはプロジェクトのルートからの相対パスで、`[functions.requires]` のパスと、正規化して比べる。
-- `file::read` の引数は、文字列のリテラルでなくてもよい。リテラルで書いたパスは評価の前に調べ、`[functions.requires]` に無ければ E05104 とする。リテラルでない引数のパスは、評価の前には調べない。
-- シグネチャに `GolemFile` を書いた公開の関数があり、読み込んだ `.emet` のどこにもリテラルのパスの `file::read` が無ければ、E05108（情報）を関数の宣言に出す。
+- `file::read` の引数は、文字列のリテラルでなくてもよい。引数の全体が文字列のリテラルなら（括弧で囲んでもよい）、評価の前に調べ、`[functions.requires]` に無ければ E05104 をそのパスに出す。コメントと文字列の中の `file::read` は調べない。
+- リテラルでない引数のパスは、評価のときに調べる。`[functions.requires]` に無ければ、E05104 を `.gm` の呼び出しに出し、評価を止める。
+- シグネチャに `GolemFile` を書いた公開の関数があり、読み込んだ `.emet` のどこにも `file::read` の呼び出しが無ければ、E05108（情報）を関数の宣言に出す。
+- `@inline`、`@block`、`@book` の関数のシグネチャに `GolemCommand` を書けば、E05110 をそのエフェクトに出す。
 - ハンドラは Golem だけが持ち、利用者は書けない。
 
 Golem は同梱する Emet の命令に、呼び出す段階に応じた型付きエフェクトを渡す（[root ADR 0570](adr/0570-use-typed-driver-effects-for-emet-commands.md)）。
@@ -14356,13 +14370,15 @@ LSP は、読み込んだ `.emet` のどれかが `setting` の関数を呼ん�
 
 | 注釈 | 注釈の無いときの戻り値の型 | 種類 | `.gm` からの使い方 |
 | --- | --- | --- | --- |
-| `@inline` | `Inlines` | インラインのコマンド | `[book.tax-included 1000]` |
-| `@block` | `Blocks` | ブロックコマンド | `@book.word-table data/words.tsv` |
+| `@inline` | `Inlines`、`Inline` | インラインのコマンド | `[book.tax-included 1000]` |
+| `@block` | `Blocks`、`Block` | ブロックコマンド | `@book.word-table data/words.tsv` |
 | `@filter` | — | フィルタ | `manifest.toml` の `[[filters]]` |
 | `@book` | — | 本のフィルタ | `manifest.toml` の `[[book-filters]]`（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)） |
 | — | ほかの型 | 式の関数 | 式文脈の `[= book.total(prices)]` |
 
 一つの関数に種類の注釈を二つ書けば、G03401 とする。
+コマンドの関数は `Inlines` か `Blocks` の一覧を返す。
+単独の `Inline` か `Block` を返す関数もコマンドになるが、呼べば E06104 とする。
 図を返すブロックコマンド（戻り値が `Drawing` か `Program`）には、`@block` を書く。
 書かなければ、式の関数になる。
 どの種類の関数も、ほかの `.emet` からは普通の関数として呼べる。
@@ -14391,6 +14407,7 @@ pub price :: Nat -> Inlines
 - 注釈の引数が空でない文字列一つでなければ、G03401 とする。
 - `.gm` のコマンドの名前は、英小文字で始まり、英小文字、数字、`-` だけからなる。この規則に合わない名前は、宣言の誤りにはならないが、`.gm` から呼べない。
 - 式の関数は、関数の名前をそのまま使う。
+- 一つの `.emet` の中で、同じ種類の二つの関数が同じ名前を出せば、後の関数の名前に E06106 を出す（[docs/adr/0162](adr/0162-calling-emet-functions-from-gm.md)）。インラインのコマンド、ブロックコマンド、フィルタ、本のフィルタは別の名前の空間を持つので、種類が違えば同じ名前でもよい。
 
 #### 引数の写し方
 
@@ -14416,7 +14433,7 @@ pub price :: Nat -> Inlines
 連想配列、範囲、`nil` は渡せない。
 シグネチャと呼び出しの誤りは次のとおりで、どの誤りでも関数を呼ばない。
 
-- 関数の型、`Maybe a`、`Char`、組の引数は、`.gm` から渡せない。宣言は誤りにならず、値を渡した呼び出しを G02121 とする。
+- 関数の型、`Maybe a`、`Char`、組の引数は、`.gm` から渡せない。宣言は誤りにならない。文字列のほかの値を渡せば G02121 とする。文字列は型の検査を通り、関数がその値を使ったときに `emet/E02101` か `emet/E04105` などの実行の誤りになることがある。
 - 最後の引数が `Blocks` のブロックコマンドは、本体を受け取る（「続けて書いたブロックコマンドと本体」の節）。そうでないブロックコマンドに字下げした本体を書けば G02123 とする。
 - 位置引数の数がシグネチャと合わなければ G02120、可変長引数を持つ関数で位置引数が可変長引数の前の数より少なければ G02120 とする。
   原稿からのコマンド呼び出しで必須の位置引数が足りないときは、呼び出しの末尾に、不足した引数ごとの G02120 を宣言順に出す。
@@ -14436,6 +14453,7 @@ price n tax unit = inline::text (String.fromNat n ++ unit ++ (tax ? "（税込�
 - 型の上では名前のない引数と同じ一つの矢印であり、等式では位置で受け取る。名前と既定の値は `.gm` から呼ぶときにだけ使う。
 - `-` を含む名前は、文字列で書く。式の関数のキーワード引数は、式の中に `名前=式` と書くので、`-` を含まない名前にする。
 - 既定の値は、リテラルに限る。`1 + 2` のような式は、構文の誤り（`emet/E01009`）である。
+- 既定の値の型は、引数の型と突き合わせない。合わない値は、関数がその値を使ったときに `emet/E02101` などになる。
 - `.gm` で省いたキーワード引数は既定の値を受け取る。シグネチャにないキーワード引数は G02119、同じキーワード引数を二度書けば G02077 とする。
 - `.emet` の中から呼ぶときは、キーワード引数も位置で渡す（`price 1000 True "円"`）。
 
@@ -14522,15 +14540,15 @@ IR のうち、データ型の欄に出さないものと、関数が返した�
 
 ##### 位置の値 `InlineSpan`
 
-型 `InlineSpan` は、原稿の範囲か、範囲を持たない空の Span のどちらかである（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
+型 `InlineSpan` は、原稿の範囲か、範囲の無いことを表す空の範囲のどちらかである（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 値は、次の関数で作る。
 
-- `inline::spanOf :: Inline -> Int -> Int -> InlineSpan`：`inline::spanOf t s e` は、地の文 `t` の `s` 文字めから `e` 文字めの手前までの文字が写る範囲の、最小の始まりから最大の終わりまでを返す。`s` と `e` が等しいときは長さ 0 の範囲を返し、その場所は、`s` が文字列の長さより小さいときは `s` 文字めが写る範囲の始まり、`s` が文字列の長さと等しく 0 より大きいときは最後の文字が写る範囲の終わり、文字列が空のときは `t` の原稿の位置の始まりである。`t` が地の文でないときは `t` の原稿の位置を返す。`t` が原稿の位置を持たないとき（借りた位置だけを持つときを含む）は空の Span を返す。
-- `inline::spanOf` の `s` が `e` より大きいか、`e` が文字列の長さを超えるときは、G02355（エラー）とし、評価を止める。G02355 の主の位置は `spanOf` を呼んだ式の `.emet` の範囲で、`t` が原稿の位置を持つときは、それを副の位置に一つ持つ。
-- `block::spanOf :: Block -> InlineSpan`：ブロックの原稿の位置を返す。持たないときは空の Span を返す。
+- `inline::spanOf :: Inline -> Int -> Int -> InlineSpan`：`inline::spanOf t s e` は、地の文 `t` の `s` 文字めから `e` 文字めの手前までの文字が写る範囲の、最小の始まりから最大の終わりまでを返す。`s` と `e` が等しいときは長さ 0 の範囲を返し、その場所は、`s` が文字列の長さより小さいときは `s` 文字めが写る範囲の始まり、`s` が文字列の長さと等しく 0 より大きいときは最後の文字が写る範囲の終わり、文字列が空のときは `t` の原稿の位置の始まりである。`t` が地の文でないときは `t` の原稿の位置を返す。`t` が原稿の位置を持たないとき（借りた位置だけを持つときを含む）は空の範囲を返す。
+- `inline::spanOf` の `s` が `e` より大きいか、`e` が文字列の長さを超えるときは、G02355（エラー）とする。誤りは、返した値の中でその範囲を使うときに見つかり、使わなければ出ない。G02355 の主の位置は、フィルタでは `@filter` か `@book` の関数の宣言、コマンドでは原稿の呼び出しである。`t` が原稿の位置を持つときは、それを副の位置に一つ持つ。
+- `block::spanOf :: Block -> InlineSpan`：ブロックの原稿の位置を返す。持たないときは空の範囲を返す。
 
 `inline::at :: InlineSpan -> Inline -> Inline` と `block::at :: InlineSpan -> Block -> Block` は、ノードの原稿の位置を与えた範囲にして返す。
-空の Span を与えたときは、ノードをそのまま返す。
+空の範囲を与えたときは、ノードをそのまま返す。
 地の文に `at` を当てたときは、出どころの表を、文字列の全体を与えた範囲に写す一つのノードの区間に替える。
 `at` で付けた範囲は、原稿の位置として扱う。
 `at` を何度か当てたときは、最後に当てた範囲を使う。
@@ -14554,7 +14572,7 @@ Emet の評価器は、コンストラクタを当てて作った `Inline` と `
 1 と 2 のノードについて出る diagnostic は、副の位置に構成の位置を「フィルタがこのノードを作った」という説明とともに一つ持つ。
 
 フィルタを続けて当てるときは、前のフィルタの出力を読み戻した文書を次のフィルタに渡す。
-借りた位置を持つノードは、次のフィルタには原稿の位置を持たないノードとして渡り、`inline::spanOf` と `block::spanOf` は空の Span を返す。
+借りた位置を持つノードは、次のフィルタには原稿の位置を持たないノードとして渡り、`inline::spanOf` と `block::spanOf` は空の範囲を返す。
 次のフィルタがそのノードを作り直さずに返したときは構成の位置を保ち、読み戻すときに 1 から 3 の規則をもう一度当てる。
 作り直したときは、構成の位置は次のフィルタのものになる。
 次のフィルタがプラグインのときは、ホストは借りた位置を持つノードを、ファイルの先頭の範囲で渡す。
@@ -14588,14 +14606,17 @@ HTML と EPUB で、ラベルのない見出しの `id` は `h-<ファイル>-<�
 
 ##### フィルタからのコマンドの呼び出し `inline::call`
 
-`inline::call :: InlineSpan -> String -> List Arg -> <GolemCommand> List Inline` は、フィルタを当てているファイルの評価の文脈で、インラインのコマンドをその場で呼び、結果のインラインの一覧を返す（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
+`inline::call :: InlineSpan -> String -> List Arg -> <GolemCommand> List Inline` は、フィルタを当てているファイルの評価の文脈で、インラインのコマンドを呼ぶ（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
 `Arg` は、語の位置引数 `Word String` と、語のキーワード引数 `Keyword String String` の二つのコンストラクタを持つ。
 語は、`.gm` の原稿の引数の語と同じく読む。
 名前解決は原稿の中の呼び出しと同じで、`@import` の関数とプラグインによる上書きも当たる。
-結果は意味論 IR のインラインなので、フィルタは結果を調べられる。
+コマンドは `inline::call` を評価したときに呼び、その結果は、フィルタの出力を読み戻すときに、出力に置いた値と入れ替える。
+フィルタが受け取るのは結果の代わりの値で、結果の中身は調べられない。
+たとえば、`inline::plain` に渡せば空の文字列になる。
+出力に置かなかった呼び出しも評価し、その diagnostic を出す。
 
-`inline::call` はエフェクト `GolemCommand` を持ち、コマンドはファイルのフィルタの出力を読み戻すときに呼ぶ。
-コマンド、式の関数、本のフィルタから `inline::call` を呼んで返した値は、インラインではないので E06104 とする。
+`inline::call` はエフェクト `GolemCommand` を持ち、ファイルのフィルタを当てるときにだけ使える。
+`@inline`、`@block`、`@book` の関数のシグネチャにこのエフェクトを書けば E05110、種類の注釈の無い関数がフィルタの外で `inline::call` を呼べば E05109 とする。
 
 `inline::call sp name args` の評価は、次のとおりである。
 
@@ -14603,16 +14624,16 @@ HTML と EPUB で、ラベルのない見出しの `id` は `h-<ファイル>-<�
 - 見出しの外の呼び出しとして、フィルタの前に確定した評価の状態から評価する。同じフィルタの前の呼び出しが足した名前の使用の記録は、加えた状態から始める。
 - 呼び出しの後の状態のうち、名前の使用の記録（`stRefs`、`stNsRefs`、`stListedRefs`）の変化は残す。使われていない取り込みの検査（G05003）は、フィルタの後の使用の記録で行うので、`inline::call` で上書きの関数を使った取り込みは使われたと数える。
 - 呼び出しが足した diagnostic は、呼び出しの diagnostic として、フィルタの diagnostic の並びに呼んだ順に入る。原稿の中の呼び出しなら呼び出しの範囲に出る diagnostic は `sp` に出す。呼ばれた Emet の関数の実行時の誤りのように `.emet` の位置に出る diagnostic は、主の位置をそのままにし、副の位置に `sp` を「Inline.call の呼び出し」という説明とともに一つ足す。
-- `sp` が空の Span のときは、`sp` の代わりに `inline::call` を呼んだ式の `.emet` の範囲を使う。
-- 手数の欄は呼び出しのあいだだけのもので、呼んだ関数が Emet の関数のときの手数はフィルタの手数に足し、フィルタの上限で止める。
+- `sp` が空の範囲のときは、`sp` の代わりに `[[filters]]` の項目の `filter` の値の位置を使う。
+- 手数の欄は呼び出しのあいだだけのもので、呼んだ関数が Emet の関数のときの手数はフィルタの手数に足し、合わせてフィルタの上限を超えれば E04100 とする。一つの呼び出しの上限は、フィルタの上限から、それまでの呼び出しの手数を引いた残りである。
 - 呼び出しがほかの状態の欄（注の番号と本体、注の参照、図版の画像、図形の表など）を変えたとき、または結果が注を含むときは、変化とその呼び出しの diagnostic を捨て、G02354（エラー）を `sp` に一つ出し、空の一覧を返す。これらの欄は、フィルタの前に確定したものとして後の段が読む。
 
 `inline::call` を使うフィルタは、wasm のプラグインとしてはそのまま配れない。
 
 ##### Emet の実行の誤りの位置
 
-手数の上限（E04100）、末尾でない呼び出しの深さの上限（E04101）、`where` の束縛の循環（E04102）は、主の位置を、上限を超えたとき（E04102 では循環を見つけたとき）のスタックで位置を持つ最も内側の段の式の `.emet` の範囲にする（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
-位置を持つ段が無いときは、実行中の関数の宣言の `.emet` の範囲にする。
+手数の上限（E04100）、末尾でない呼び出しの深さの上限（E04101）、`where` の束縛の循環（E04102）は、主の位置を、`.gm` かフィルタの項目が呼んだ関数の宣言の `.emet` の範囲にする。
+[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md) は、止まったときの最も内側の式の範囲を求めるが、`tett23/emet` はこの三つの誤りの位置を返さない。
 副の位置には、呼び出しの元を「呼び出しの元」という説明とともに一つ置く。
 呼び出しの元は、原稿の中の呼び出しではその呼び出しの位置、フィルタではそのフィルタを並べた `[[filters]]` の項目の `filter` の値の位置である。
 式の関数の戻り値を `.gm` の値に写せないときの E06101 は、呼び出しの位置に出し、関数の宣言の `.emet` の範囲を副の位置に一つ持つ。
@@ -14637,7 +14658,7 @@ files = ["chapters/01.gm", "chapters/02.gm"]
 - 手数の上限は `1 億 + 10000 × フィルタを当てる .gm のバイト数` である。
 - 返した文書は `Golem.Doc.Validate` で検査し、違反は E06104 とする。E06104 は誤りのノードごとに一つ、そのノードの位置（「フィルタが作ったノードの位置」の規則で決めた位置）に出す（[root ADR 0609](adr/0609-report-filter-emet-and-manifest-diagnostics-at-their-source.md)）。
 - フィルタを当てた後の名前の検査（G02017、G02018、G02021、G02039）は、名前を使ったノードごとに一つの diagnostic を、そのノードの位置に出す。段落スタイルと表のスタイルの検査（G02047、G02288、G02318）は、ブロックの範囲に出す。
-- フィルタの関数が警告を出す組み込み（`inline::unknownEmojiShortcodeAt` の G02348、`inline::malformedNumberSugar` の G02350、`inline::malformedRubySugar` の G02351）を呼んだときは、その警告を、渡された範囲に出す。空の Span のときは、組み込みを呼んだ式の `.emet` の範囲に出す（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)、[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
+- フィルタの関数が警告を出す組み込み（`inline::unknownEmojiShortcodeAt` の G02348、`inline::malformedNumberSugar` の G02350、`inline::malformedRubySugar` の G02351）を呼んだときは、その警告を、渡された範囲に出す。空の範囲のときは、フィルタの関数の宣言に出す（[root ADR 0603](adr/0603-move-sugar-syntax-into-emet-filters.md)、[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
 
 #### 本のフィルタ
 
@@ -14705,11 +14726,11 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 
 - diagnostics：読み込み、型の検査、宣言の誤り（E06100 から E06111）、lint（E07100 から E07102）を `.emet` の位置に出す。
 - 補完：`.emet` の中では、次の名前を出す。
-  - その位置で見える名前。パターンの変数と `where` の束縛、最上位の宣言、`import` した `.emet` の公開された名前、言語の核のモジュールの名前がこれにあたる。そのファイルが取り込んだ Golem のライブラリのモジュールの名前と、シグネチャの中ではその別名、組み込みの型とコンストラクタも含む。
+  - その位置で見える名前。パターンの変数と `where` の束縛、最上位の宣言、`import` した `.emet` の公開された名前、言語の核のモジュールの名前がこれにあたる。Golem のライブラリのモジュールの名前、組み込みの型とコンストラクタも含む。
   - 組み込みのモジュールの名前と `.` の後ろでは、そのモジュールの名前。
   - 要求の列の中では、要求の種類。
 
-  Golem のライブラリのモジュールの名前と `.` の後ろ（`Inline.`）は、そのファイルが取り込んでいるときだけ出す。`import Golem.` の後ろでは、Golem のライブラリのモジュールの名前（`Inline`、`Block`、`Layout`、`Pdf`、`File`、`Setting`）を出す（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。要求の列の中で出す種類は `file`、`command`、`setting` である（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。`.gm` では、`@import` した名前空間と `.` の後ろで、命令文脈のインラインのコマンド（`[book.`）、行頭のブロックコマンド（`@book.`）、式文脈の `pub fn`（`[= book.`）を出す。コマンドの引数の値と、式文脈の `pub fn` のキーワード引数の値の頭では、その引数が求める公開のデータ型の構成子だけを出す（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
+  Golem のライブラリのモジュールの名前と `::` の後ろ（`inline::`）では、そのモジュールの関数を出す（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)）。要求の列の中で `Golem` まで書けば、`GolemFile`、`GolemCommand`、`GolemSetting` などのエフェクトの名前を出す（[root ADR 0614](adr/0614-add-the-setting-requirement-and-keep-variables-out-of-emet.md)）。`.gm` では、`@import` した名前空間と `.` の後ろで、命令文脈のインラインのコマンド（`[book.`）、行頭のブロックコマンド（`@book.`）、式の関数（`[= book.`）を出す。コマンドの引数の値と、式の関数のキーワード引数の値の頭では、その引数が求める公開のデータ型の構成子だけを出す（[root ADR 0613](adr/0613-keyword-arguments-in-expression-calls.md)）。
 - 宣言への移動：`.gm` のコマンドと式の関数の名前から `.emet` の宣言へ、`.emet` の中の名前から同じ `.emet` か `import` した `.emet` の宣言へ移る。
 - 参照の検索：`.emet` の関数の名前から、それを呼ぶ `.gm` の箇所を一覧にする。
 - ホバー：`.gm` の関数の名前の上では、要求を含むシグネチャを、`.emet` の中の関数の名前の上ではその型を表示する。`.emet` の局所の名前（等式と `case` の選択肢のパターンの変数、`where` の束縛）の上では、束縛の位置でも出現の位置でも、その名前の型を表示する（[docs/adr/0170](adr/0170-emet-editor-support.md)）。
@@ -14726,23 +14747,23 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 | `.emet` の要素 | 型 |
 | --- | --- |
 | コメント | `comment` |
-| 予約語（`pub`、`inline`、`block`、`filter`、`book`、`fn`、`data`、`type`、`import`、`where`、`case`、`of`、`otherwise`） | `keyword` |
-| シグネチャと等式の先頭の関数の名前、`where` の束縛の名前 | `function`（修飾子 `declaration`） |
+| 予約語（`pub`、`data`、`type`、`import`、`where`、`case`、`of` など） | `keyword` |
+| シグネチャと等式の先頭の関数の名前、引数を取る `where` の束縛の名前 | `function` |
 | 関数の適用の先頭の名前（`f x` の `f`、`List.map xs` の `map`） | `function` |
-| ほかの小文字の名前（`case` の選択肢のパターンの変数、レコードの欄の名前を含む） | `variable` |
+| ほかの小文字の名前（`case` の選択肢のパターンの変数を含む） | `variable` |
+| レコードの欄の名前（`data` の宣言の中） | `property` |
 | 等式の引数のパターンの変数、キーワード引数の名前 | `parameter` |
-| 型の名前（シグネチャ、`data`、`type` の中の大文字の名前） | `type`（宣言する名前は修飾子 `declaration`） |
+| 型の名前（シグネチャ、`data`、`type` の中の大文字の名前） | `type` |
 | 型の変数、要求の変数 | `typeParameter` |
-| コンストラクタ（式とパターンの中の大文字の名前） | `enumMember`（`data` で宣言する名前は修飾子 `declaration`） |
-| 名前の前の組み込みのモジュールの名前と `.`（`List.`、`Inline.`）、`import Golem.Inline` のモジュールの名前（[root ADR 0616](adr/0616-import-the-golem-library-of-emet-explicitly.md)） | `namespace` |
-| 文字列、文字（`import` のパス、`pub inline` などの文字列の名前、要求のパスを含む） | `string` |
+| コンストラクタ（式とパターンの中の大文字の名前） | `enumMember` |
+| 名前の前の組み込みのモジュールの名前と `.`（`List.`、`inline::`）、`import golem_host` のモジュールの名前 | `namespace` |
+| 文字列、文字（`import` のパス、注釈の文字列の名前を含む） | `string` |
 | 数 | `number` |
 | 演算子、`=`、`->`、`::`、ガードと `data` の `\|`、三項演算子の `?` と `:` | `operator` |
-| 要求の列の `<`、`>`、`\|` と種類の `file` | `macro` |
+| 要求の列のエフェクトの名前（`GolemFile` など）、注釈の名前（`inline`、`defaults` など） | `macro` |
 
 括弧、角括弧、波括弧、カンマ、パターンの `_` には、トークンを作らない。
 構文の誤りのあるファイルでは、誤りの前の部分のトークンだけを返す。
-誤りの前の部分の決め方は、golem-emet の仕様書に書く。
 
 アウトラインは、エディタの今の内容から、次の表の記号の木として作る。
 
@@ -14751,10 +14772,10 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 | 関数（シグネチャと等式） | `Function` | `where` の束縛（引数を取るか、シグネチャが矢印の型なら `Function`、ほかは `Variable`） |
 | データ型 | `Enum`（コンストラクタが二つ以上）、`Struct`（コンストラクタが一つ） | コンストラクタ（`EnumMember`）。レコードのコンストラクタは、その欄（`Field`）を子に持つ |
 | 型の別名 | `TypeParameter` | なし |
-| `import` | `Module`（名前はパスか、`import Golem.Inline` のモジュールの名前） | なし |
+| `import` | `Module`（名前はパスか、`import golem_host` のモジュールの名前） | なし |
 
 記号の詳細（`detail`）は、シグネチャの型の文字列とする。
-`pub` の後ろに種類の語がある関数は、その前に種類の語と文字列の名前を付ける（`pub inline "tax-included" :: Nat -> Inlines`、`pub fn :: List Nat -> Nat`）。
+種類の注釈は、詳細に付けない。
 型の別名とレコードの欄の詳細は、その型の文字列である。
 関数の範囲は、シグネチャから最後の等式と `where` の終わりまでで、選択の範囲は名前である。
 構文の誤りのあるファイルでは、誤りの前の部分の宣言を返す。
@@ -14764,10 +14785,10 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 最上位の名前（関数、データ型、コンストラクタ、型の別名）は、宣言したファイルと、`pub` ならそれを `import` するほかの `.emet` で書き換える。
 
 `.gm` と `manifest.toml` を書き換えるかは、関数の種類と文字列の名前で決まる。
-`pub fn` の関数の名前は、それを `@import` する `.gm` の式文脈の呼び出し（`[= book.total(xs)]` の `total`）も書き換える。
-`pub inline`、`pub block`、`pub filter` は、文字列の名前を書いていれば `.gm` を書き換えない。
+式の関数の名前は、それを `@import` する `.gm` の式文脈の呼び出し（`[= book.total(xs)]` の `total`）も書き換える。
+`@inline`、`@block`、`@filter` の関数は、注釈に文字列の名前を書いていれば `.gm` を書き換えない。
 文字列の名前を省いていれば、関数の名前が `.gm` のコマンドの名前なので、`.gm` の呼び出し（`[book.name ...]`、`@book.name`）と、`manifest.toml` の `[[filters]]` の `filter` も書き換える。
-`pub book` は、文字列の名前を省いていれば、`[[book-filters]]` の `filter` を書き換える。
+`@book` の関数は、文字列の名前を省いていれば、`[[book-filters]]` の `filter` を書き換える。
 `.gm` を書き換えるときは、`@import` の名前の並びと、名前を並べて取り込んだ名前の名前空間なしの呼び出し（`[name ...]`、`@name`、`[= total(xs)]`）も書き換える（[docs/adr/0451](adr/0451-import-listed-names-without-a-namespace.md)）。
 別名を付けた項目（`{ total as sum }`）は、名前の並びの元の名前だけを書き換え、別名と別名での呼び出しは書き換えない（[root ADR 0458](adr/0458-rename-listed-imports-with-as.md)）。
 `manifest.toml` は、エディタが開いていればその内容を、開いていなければディスクの内容を書き換える。
@@ -14779,7 +14800,7 @@ LSP は、プロジェクトの使う `.emet` を `@table` の表のファイル
 - 組み込みのモジュールの名前（`List.map` など）、組み込みの型、組み込みのコンストラクタ、組み込みの関数を変えようとした。
 - 新しい名前が `.emet` の識別子の規則（関数と局所の名前は小文字か `_` で始まる名前、型とコンストラクタは大文字で始まる名前）に合わないか、予約語である。
 - 新しい名前が、同じ有効範囲の名前と重なる（E02104、E02108 の規則）。宣言したファイルと `import` するファイルの同じ種類の名前、取り込んだ名前、組み込みの関数 `div`、組み込みの型とコンストラクタとモジュールの名前、同じパターンや同じ `where` の名前、パターンの変数と `where` の束縛のあいだが重なりである。出現の一つが、新しい名前の局所の名前に隠されるときと、局所の名前の有効範囲にある別の名前の出現が、新しい名前の局所の名前に捕まるときも、重なりとする。
-- 文字列の名前を省いた `pub inline`、`pub block`、`pub filter` で、新しい名前が `.gm` のコマンドの名前の規則（英小文字で始まり、英小文字、数字、`-` だけ）に合わないか、同じ種類のほかの関数の `.gm` の名前と重なる（E06100、E06106）。`pub fn` の名前もほかの `pub fn` の名前と重なれば誤りとする。
+- 文字列の名前を省いたコマンドとフィルタで、新しい名前が `.gm` のコマンドの名前の規則（英小文字で始まり、英小文字、数字、`-` だけ）に合わないか、同じ種類のほかの関数の `.gm` の名前と重なる（E06100、E06106）。式の関数の名前もほかの式の関数の名前と重なれば誤りとする。
 - 書き換えるファイルに構文の誤りがある。
 
 出現は、エディタの今の内容を構文解析して引く。
@@ -14936,7 +14957,7 @@ gemoji のライセンス文は `extensions/gemoji-LICENSE` に置く。
 本体の文法に無い記法（数の糖衣構文など）は、利用者がフィルタで足す。
 利用者は、使うファイルをプロジェクトの `functions/` に写し、`manifest.toml` の `[[filters]]` に `function` と `filter` を書く。
 `ruby-sugar.emet` と `emoji-sugar.emet` は、上の関数と同じく、ファイルの読み込みとドライバの作用を使わない。
-`number-sugar.emet` は、`Inline.call` で `number-text` を呼ぶので、要求 `command` を持つ（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
+`number-sugar.emet` は、`inline::call` で `number-text` を呼ぶので、エフェクト `GolemCommand` を持つ（[root ADR 0608](adr/0608-fix-the-sample-sugar-filters-to-match-0603.md)）。
 
 | ファイル | フィルタ | 書き換え | 書き換えずに残すものと警告 |
 | --- | --- | --- | --- |
@@ -15042,7 +15063,7 @@ ABI のバージョンと、ABI を変えるときの規則は、下の「シリ
 出力にラベルへの参照（DeferredRef）を含めることはできるが、その値は読めない。
 この制約により、プラグインが評価の階層に循環を作ることはない。
 フィルタも同じ理由で、自分のソースファイルしか見られない。
-Emet の本のフィルタ（`pub book`）は本の全体を見られるが、S0 の後、S1 の前に動くので、S1 と S2 の値を読めない（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)）。
+Emet の本のフィルタ（`@book`）は本の全体を見られるが、S0 の後、S1 の前に動くので、S1 と S2 の値を読めない（[root ADR 0610](adr/0610-emet-book-filters-over-the-whole-document.md)）。
 S1 は本のフィルタの出力から決まり、本のフィルタは S1 の値を読まないので、循環は生じない。
 
 また、プラグインが受け渡すのは評価済みの断片であり、出力には評価前の式（`[= ...]`）を含められない。
@@ -15890,7 +15911,7 @@ HTML と EPUB は、画像を `images/golem-plugin/<SHA-256>.<拡張子>` に書
 
 ### Emet が返すレイアウト IR の図版
 
-`pub block` の返り値を `Layout.Drawing` にすると、図版の幅、高さ、代替テキストと描画項目を Emet で組み立てて原稿に置ける。 [root ADR 0579](adr/0579-draw-emet-gradient-paths-from-ir.md)
+ブロックコマンドの戻り値を `Drawing` にすると、図版の幅、高さ、代替テキストと描画項目を Emet で組み立てて原稿に置ける。 [root ADR 0579](adr/0579-draw-emet-gradient-paths-from-ir.md)
 寸法はポイントで表す。
 パスとグループの座標は図版の左上から右と下を正とする。
 
@@ -15902,7 +15923,7 @@ HTML と EPUB は、画像を `images/golem-plugin/<SHA-256>.<拡張子>` に書
 `Layout.Rotate` の角度は時計回りを正とする度数で指定する。
 パスのグラデーションは呼び出し元の原稿の定義を先に引き、次に `style.toml` の定義を引く。
 
-`@figure` の位置引数を省き、本体の先頭で Emet の公開ブロックコマンドを呼ぶと、一つの `Layout.Drawing` を図版本体として置く。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
+`@figure` の位置引数を省き、本体の先頭で Emet の公開ブロックコマンドを呼ぶと、一つの `Drawing` を図版本体として置く。 [root ADR 0586](adr/0586-place-emet-drawings-and-export-figure-svgs.md)
 残りの段落はキャプションになり、外側の `@figure` に図番号と相互参照が付く。
 図の寸法と描画項目は Emet の返り値、PDF の配置幅は `@figure` の `width` の指定で決める。
 本体が空か先頭で一つの図を得られない場合は、`@figure` または本体の先頭に G02032 を出す。
@@ -15915,12 +15936,12 @@ PDF と `pdf-screen` は図版をベクターのまま描く。
 HTML と EPUB へ組むと、図版を出力できないことを呼び出し位置の G08118 で報告する。
 不正な寸法や描画項目は E06104 とする。
 
-`pub block` の返り値を `Pdf.Program` にすると、型付きの PDF 描画命令列（パス構築 `PdfMoveTo`/`PdfLineTo`/`PdfCurveTo`/`PdfClosePath`/`Rect`、描画 `PdfStroke`/`PdfFill`/`FillEvenOdd`/`FillStroke`/`FillStrokeEvenOdd`/`EndPath`、クリップ `Clip`/`ClipEvenOdd`、状態 `SaveState`/`RestoreState`/`ConcatMatrix`、線属性 `LineWidth`/`LineCap`/`LineJoin`/`MiterLimit`/`Dash`、色 `FillColorSpace`/`FillColor`/`StrokeColorSpace`/`StrokeColor`、シェーディング `Shading`）を返して原稿に置ける（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
+ブロックコマンドの戻り値を `Program` にすると、型付きの PDF 描画命令列（パス構築 `PdfMoveTo`/`PdfLineTo`/`PdfCurveTo`/`PdfClosePath`/`Rect`、描画 `PdfStroke`/`PdfFill`/`FillEvenOdd`/`FillStroke`/`FillStrokeEvenOdd`/`EndPath`、クリップ `Clip`/`ClipEvenOdd`、状態 `SaveState`/`RestoreState`/`ConcatMatrix`、線属性 `LineWidth`/`LineCap`/`LineJoin`/`MiterLimit`/`Dash`、色 `FillColorSpace`/`FillColor`/`StrokeColorSpace`/`StrokeColor`、シェーディング `Shading`）を返して原稿に置ける（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
 `Clip` と `ClipEvenOdd` はそれぞれ `W n` と `W* n` として書き出す。
 色とグラデーションはスウォッチ名とグラデーション名で参照し、呼び出し元のスタイルと `style.toml` から解決する。
 空の命令列は何も描かず、不正な寸法、不整合な状態やパス、逆行列を持たない行列、パスの途中のほかの命令、未知のスウォッチやグラデーションは呼び出し位置の E06104 とする（[root ADR 0813](adr/0813-check-matrices-dashes-and-path-order-in-pdf-programs.md)）。
 負の破線の位相は、0 以上の位相に直して書く（[Emet が返す PDF の描画命令](#emet-が返す-pdf-の描画命令)）。
-組版と出力の扱い（PDF と `pdf-screen` でのベクター出力、テキストの代替テキスト、HTML と EPUB での G08118）は `Layout.Drawing` と同じである。
+組版と出力の扱い（PDF と `pdf-screen` でのベクター出力、テキストの代替テキスト、HTML と EPUB での G08118）は `Drawing` と同じである。
 
 意味論 IR のパスでは、`Block.PathPainted` にパスデータ、単位、横の基準、任意の線のスタイル、`Block.GradientFill` を渡せる。
 `@path` と同じ規則で検査し、未知のグラデーションや開いた部分パスは呼び出し位置の G02326 とする。
@@ -15987,8 +16008,8 @@ G08159 は、変換を掛けたラベルの範囲が図版の矩形の外に出�
 
 ### Emet が返す PDF の描画命令
 
-`pub block` の返り値を `Pdf.Program` にすると、PDF の描画命令を型付きの値として Emet で並べ、図版として原稿に置ける。 [root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)
-`Pdf.Program` は、図版の幅、高さ、代替テキスト、命令の列を持つ。
+ブロックコマンドの戻り値を `Program` にすると、PDF の描画命令を型付きの値として Emet で並べ、図版として原稿に置ける。 [root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)
+`Program` は、図版の幅、高さ、代替テキスト、命令の列を持つ。
 型と命令は `golem::pdf` のモジュールにあり、`import golem_host` か `import golem::pdf::*` と書いたファイルと、`golem::` の import を書かないファイルから修飾なしで使える。
 `Pdf` で始まる六つの命令の名前は、行の余白を埋める `Fill` と、レイアウト IR の図版の `Stroke`、`MoveTo`、`LineTo`、`CurveTo`、`ClosePath` と区別するためのものである（[root ADR 0803](adr/0803-give-pdf-operators-distinct-names.md)）。
 寸法はポイントで表し、座標は図版の左上から右と下を正とする。
@@ -16059,7 +16080,7 @@ G08159 は、変換を掛けたラベルの範囲が図版の矩形の外に出�
 - 呼び出し位置から見えないスウォッチかグラデーションの名前。
 
 図版の配置、改ページ、構造タグ、`@figure` の本体での配置、テキスト出力、HTML と EPUB の G08118 は、レイアウト IR の図版と同じである。
-`golem svg` は、`Pdf.Program` の図版を SVG に書き出さず、G08122 とする。
+`golem svg` は、`Program` の図版を SVG に書き出さず、G08122 とする。
 
 ### Emet のブロックコマンドが返す SVG の図版
 
@@ -16750,8 +16771,8 @@ warning[G08157]: 今回の PDF は書き出せませんでした。前に書き�
 キャンバスの左上を原点とし、原稿に出てくる順にパスと図版を描く。
 塗りも線スタイルも指定していないパスは、幅 1 pt の黒い線で描く。
 本文の組版を必要とするブロックはエラーになる。
-`.emet` を渡すときは `--entry` に、引数なしで `Layout.Drawing` を返す公開ブロック関数の名前を書く。
-`Pdf.Program` を返す関数は G08122 とする（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
+`.emet` を渡すときは `--entry` に、引数なしで `Drawing` を返す公開ブロック関数の名前を書く。
+`Program` を返す関数は G08122 とする（[root ADR 0580](adr/0580-return-typed-pdf-drawing-operators-from-emet.md)）。
 `.gm` か `.emet` を一つ渡すときはフォントを読まないので、[ラベル](#図版のラベル) を持つ図版も G08122 とする（[root ADR 0808](adr/0808-place-labels-in-emet-drawings.md)）。
 キャンバスには図版の寸法を使う。
 
@@ -17690,7 +17711,7 @@ PDF に置けない図版は、プリフライトの検査では扱わない。
 そのため、`image-unplaceable` の検査（G09005）は廃止し、`preflight.toml` に書くと知らないキー（G09103）になる（[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[Golem ADR 0321](adr/0321-preflight-rule-error-causes.md)）。
 
 図版の検査は、ページの図版の一覧に対して行う。
-一覧には、PNG と JPEG のほか、PDF と SVG の図版と、[Emet の図版](#emet-が返すレイアウト-ir-の図版)（`Layout.Drawing` と `Pdf.Program`）も載る。
+一覧には、PNG と JPEG のほか、PDF と SVG の図版と、[Emet の図版](#emet-が返すレイアウト-ir-の図版)（`Drawing` と `Program`）も載る。
 図版の形式ごとの扱いは、次の表のとおりである（[golem-pdf ADR 0008](golem-pdf/adr/0008-pdf-figures.md)、[golem-pdf ADR 0009](golem-pdf/adr/0009-svg-figures.md)、[root ADR 0794](adr/0794-check-the-inks-and-lines-of-golem-drawn-figures.md)）。
 
 | 検査 | PDF の図版 | SVG の図版 | Emet の図版 |
@@ -17716,7 +17737,7 @@ Emet の図版の G09008 の色空間は、次のとおり決める。
 | `cmyk` のスウォッチ | `cmyk`（墨だけのスウォッチも同じ） |
 | `plates` のスウォッチ | 数えない（特色と加工版は G09020 が受け持つ） |
 | `FillColorSpace` か `StrokeColorSpace` で色空間だけを指定した色 | `DeviceGray` は `gray`、`DeviceCMYK` は `cmyk`、`DeviceRGB` と `GolemSRGB` は `rgb` |
-| 色も色空間も指定しない `Pdf.Program` の描画 | `rgb` |
+| 色も色空間も指定しない `Program` の描画 | `rgb` |
 
 G09015 は、図版の塗りと線と、グラデーションのすべての停止点のスウォッチを、文字や背景のスウォッチと同じく C、M、Y、K の和で調べる。
 `plates` のスウォッチでは、代替色の和を調べる。
