@@ -54,7 +54,7 @@ svgColorTests =
         let figure = P.RasterFigure (P.ImageData 1 1 8 P.CsRgb Nothing "RGB" False False Nothing)
         recolorFigure (0, 100, 100, 0) figure @?= figure,
       testCase "root ADR 0386 I1: imported PDF page is unchanged" $ do
-        let figure = P.VectorFigure (P.ImportedPage "hash" 1 (0, 0, 10, 10) 0 (10, 10) (O.ODict []) Nothing "content" [] [] 0)
+        let figure = P.VectorFigure (P.ImportedPage "hash" 1 (0, 0, 10, 10) 0 (10, 10) (O.ODict []) Nothing "content" [] [] 0 Nothing)
         recolorFigure (0, 100, 100, 0) figure @?= figure,
       testCase "root ADR 0386 I1: multiple SVG colours are unchanged" $ do
         let figure = P.SvgFigure (drawing [black, (255, 0, 0)])

@@ -82,6 +82,7 @@ module Golem.Driver
     module Golem.Typeset.Timings,
     retryDelays,
     renameDirectoryWithRetry,
+    publishPlateSet,
   )
 where
 
@@ -164,7 +165,7 @@ import Golem.Preflight (MissingGlyph (..), characterText, check, checkBleed, mis
 import Golem.Preflight.FontTables (fontTables)
 import Golem.Preflight.PageRuns (runCount)
 import Golem.Preflight.Redlines (Entry (..), Finding (..), OpenTicket (..), changedDuring, findings, openTickets, redlineDiagnostics, redlinesDir, ticketTargets)
-import Golem.Preflight.Rules (Level (LevelOff), Rules (..), parseRules, printRules)
+import Golem.Preflight.Rules (Level (LevelOff), Rules (..), finishingRoles, parseRules, printRules)
 import Golem.Preflight.View (FontView (..), PageFrame (..), View (..), unpaintedPlates)
 import Golem.Project
 import Golem.Project.Feature (Feature (ftTag, ftValue))
@@ -198,7 +199,7 @@ import Golem.Typeset.Tikz (tikzWebBook)
 import Golem.Typeset.Timings
 import Numeric (showHex)
 import System.Directory (canonicalizePath, createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, doesPathExist, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, renameDirectory)
-import System.FilePath (addTrailingPathSeparator, isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
+import System.FilePath (addTrailingPathSeparator, dropExtension, isRelative, makeRelative, splitDirectories, takeDirectory, takeExtension, takeFileName, (</>))
 import System.FilePath qualified as FilePath
 import System.FilePath.Windows qualified as Windows
 import System.IO.Error (isAlreadyInUseError, isPermissionError)
@@ -2588,6 +2589,9 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
       versions = (if printed then pdfVersionFor declared False else Pdf16, if screen then pdfVersionFor declared True else Pdf17)
       declarationErrors = [d | printed, d <- evPdfaIntentDiagnostics e]
       keepPrevious = hasPdfConcealment project book
+      -- the plates of finishing are written apart, when there is one (root ADR 0840)
+      separate = tgPdfFinishing declared /= FinishingInPdf && not (null (finishingPlatesOf style))
+      sourceRuns = sum . map (runCount . pfRuns) . vwFrames
       obs = optTimings opts
       -- with the stages measured, a PDF is made whole in memory before it is written (root ADR 0801)
       serialize pdfTargets prepared = when (measuresStages obs) (observeStage obs PhasePdfSerialize pdfTargets (pdfCounts prepared) (void (Exception.evaluate (pdfBytes prepared))))
@@ -2617,34 +2621,51 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
             Left refused -> pure ([], notices <> fontNotice <> glyphs <> refused, Nothing)
             Right () -> do
               printedFiles <-
-                if printed
-                  then observeSpan (optTimings opts) PhasePdfWrite [TTargetPdf] $ do
-                    cleanDir dir
-                    createDirectoryIfMissing True dir
-                    -- where each page starts in the source, next to the PDF (docs/adr ADR 0195)
-                    let sourceStarts = if keepPrevious then map (const Nothing) starts else starts
-                    writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) sourceStarts)
-                    -- the source map of the same layout, before the PDF (root ADR 0663)
-                    let bytes = pdfBytes output
-                        runs = sum (map (runCount . pfRuns) (vwFrames view))
-                        mapStage = if optSourceMap opts then observeStage obs PhasePdfSourceMap [TTargetPdf] [IrCount "sourceRun" runs runs 0] else id
+                if printed && separate
+                  then observeSpan (optTimings opts) PhasePdfWrite [TTargetPdf] $ publishPlateSet dir $ do
                     serialize [TTargetPdf] output
-                    sourceMap <- mapStage $ do
-                      made <- sourceMapArtifact opts e bytes view (pdfBookPages output)
-                      forM_ made $ \(file, json) -> BS.writeFile (dir </> file) json
-                      pure made
-                    -- what --force-print passed, before the PDF too, so that no PDF is without it (root ADR 0798)
-                    let forced = not (Set.null (optForcePrint opts))
-                        recordOut = dir </> "forced-print.json"
-                    when forced $
-                      BL.writeFile recordOut (forcedRecord (diagnosticSources (diagFid == evStyleFile e) e) (optForcePrint opts) bytes (filter isForced notices))
-                    if null plates
-                      then writePrepared output out
-                      else do
-                        BL.writeFile platesOut (printPlatesJson bytes plates)
-                        BS.writeFile out bytes
-                    pure ([out, pagesOut] <> [platesOut | not (null plates)] <> [dir </> file | (file, _) <- sourceMap] <> [recordOut | forced])
-                  else pure []
+                    let bytes = pdfBytes output
+                        apart = fromRight [] (pdfPlates output)
+                        plateFiles = [(plate, plateFileName name plate, ppBytes plate) | plate <- apart]
+                        left = [plate | plate <- plates, plateName plate `notElem` map snd (finishingPlatesOf style)]
+                        sourceStarts = if keepPrevious then map (const Nothing) starts else starts
+                        json = [("plates.json", BL.toStrict (printPlatesJson bytes left)) | not (null left)] <> [("finishing-plates.json", BL.toStrict (finishingPlatesJson bytes plates plateFiles))]
+                    sourceMap <- if optSourceMap opts then observeStage obs PhasePdfSourceMap [TTargetPdf] [IrCount "sourceRun" (sourceRuns view) (sourceRuns view) 0] (sourceMapArtifact opts e bytes view (pdfBookPages output)) else pure []
+                    pure $
+                      [(name, bytes), ("pages.json", TE.encodeUtf8 (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) sourceStarts))]
+                        <> [(file, plate) | (_, file, plate) <- plateFiles]
+                        <> json
+                        <> sourceMap
+                        <> [("forced-print.json", BL.toStrict (forcedRecord (diagnosticSources (diagFid == evStyleFile e) e) (optForcePrint opts) bytes (filter isForced notices))) | not (Set.null (optForcePrint opts))]
+                  else
+                    if printed
+                      then observeSpan (optTimings opts) PhasePdfWrite [TTargetPdf] $ do
+                        cleanDir dir
+                        createDirectoryIfMissing True dir
+                        -- where each page starts in the source, next to the PDF (docs/adr ADR 0195)
+                        let sourceStarts = if keepPrevious then map (const Nothing) starts else starts
+                        writeUtf8File pagesOut (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) sourceStarts)
+                        -- the source map of the same layout, before the PDF (root ADR 0663)
+                        let bytes = pdfBytes output
+                            runs = sourceRuns view
+                            mapStage = if optSourceMap opts then observeStage obs PhasePdfSourceMap [TTargetPdf] [IrCount "sourceRun" runs runs 0] else id
+                        serialize [TTargetPdf] output
+                        sourceMap <- mapStage $ do
+                          made <- sourceMapArtifact opts e bytes view (pdfBookPages output)
+                          forM_ made $ \(file, json) -> BS.writeFile (dir </> file) json
+                          pure made
+                        -- what --force-print passed, before the PDF too, so that no PDF is without it (root ADR 0798)
+                        let forced = not (Set.null (optForcePrint opts))
+                            recordOut = dir </> "forced-print.json"
+                        when forced $
+                          BL.writeFile recordOut (forcedRecord (diagnosticSources (diagFid == evStyleFile e) e) (optForcePrint opts) bytes (filter isForced notices))
+                        if null plates
+                          then writePrepared output out
+                          else do
+                            BL.writeFile platesOut (printPlatesJson bytes plates)
+                            BS.writeFile out bytes
+                        pure ([out, pagesOut] <> [platesOut | not (null plates)] <> [dir </> file | (file, _) <- sourceMap] <> [recordOut | forced])
+                      else pure []
               -- the PDF for the screen alone, without pages.json (root ADR 0431)
               screenFiles <- case screenOutput of
                 Just prepared | screen -> observeSpan (optTimings opts) PhasePdfWrite [TTargetPdfScreen] $ do
@@ -2826,6 +2847,32 @@ printPlatesJson pdf plates =
             <> "maxUm" Aeson..= maxHeight
         )
 
+-- | The name of the PDF of a plate of finishing next to the PDF for print, @novel.01-foil.pdf@ (root ADR 0840).
+plateFileName :: FilePath -> PlatePdf -> FilePath
+plateFileName pdf plate = dropExtension pdf <> "." <> printf "%02d" (ppNumber plate) <> "-" <> T.unpack (ppRole plate) <> ".pdf"
+
+{- | finishing-plates.json (root ADR 0840): every plate of finishing in the
+order of plates.json, with the file of its PDF and the pages of the PDF for
+print that the pages of the file are of; without a file when no page paints
+it. The material is null until plates have one (root ADR 0839).
+-}
+finishingPlatesJson :: BS.ByteString -> [PrintPlate] -> [(PlatePdf, FilePath, BS.ByteString)] -> BL.ByteString
+finishingPlatesJson pdf plates files =
+  Json.encodingToLazyByteString . Json.pairs $
+    "version" Aeson..= (1 :: Int)
+      <> "printPdfSha256" Aeson..= pdfDigestHex pdf
+      <> Json.pair "plates" (Json.list plateEntry [plate | plate <- plates, plateRole plate `elem` finishingRoles])
+  where
+    plateEntry plate =
+      let written = listToMaybe [(file, bytes, ppPages apart) | (apart, file, bytes) <- files, ppName apart == plateName plate]
+       in Json.pairs $
+            "name" Aeson..= plateName plate
+              <> "role" Aeson..= plateRole plate
+              <> "material" Aeson..= (Nothing :: Maybe Text)
+              <> "file" Aeson..= ((\(file, _, _) -> file) <$> written)
+              <> "sha256" Aeson..= ((\(_, bytes, _) -> pdfDigestHex bytes) <$> written)
+              <> "pages" Aeson..= maybe [] (\(_, _, pages) -> pages) written
+
 -- | The SHA-256 of a PDF in lower-case hexadecimal.
 pdfDigestHex :: BS.ByteString -> Text
 pdfDigestHex = TE.decodeUtf8 . BL.toStrict . B.toLazyByteString . B.byteStringHex . P.sha256
@@ -2894,7 +2941,7 @@ prepareNamedPdfs composition inMemory opts e fid book bib group@((_, firstSettin
     manifest = projectManifest project
     declared = manifestTargets manifest
     withSettings (name, setting) =
-      let targets = declared {tgPdfA = resolvedPdfA setting, tgPdfUa = resolvedPdfUa setting}
+      let targets = declared {tgPdfA = resolvedPdfA setting, tgPdfUa = resolvedPdfUa setting, tgPdfFinishing = FinishingInPdf}
           namedProject = project {projectManifest = manifest {manifestTargets = targets}}
           effectiveStyle = style {stIntent = resolvedPdfIntent setting}
           identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))
@@ -3003,6 +3050,25 @@ publishPdfDirectory dir artifacts = do
       exists <- doesDirectoryExist dir
       when exists (renameDirectoryWithRetry delays dir backup)
       renameDirectory staging dir `onException` when exists (renameDirectoryWithRetry delays backup dir)
+    pure [dir </> name | (name, _) <- artifacts]
+
+{- | Put a PDF for print, the PDFs of its plates and their records in a
+folder as one set (root ADR 0840). The set of the previous build goes
+first, whole, and the new one comes whole from a folder next to it: when
+making or writing a file fails, the folder has neither.
+-}
+publishPlateSet :: FilePath -> IO [(FilePath, BS.ByteString)] -> IO [FilePath]
+publishPlateSet dir making = do
+  let parent = takeDirectory dir
+  createDirectoryIfMissing True parent
+  withTempDirectory parent ".golem-pdf-" $ \temp -> do
+    exists <- doesDirectoryExist dir
+    when exists (renameDirectoryWithRetry platformRetryDelays dir (temp </> "old"))
+    artifacts <- making
+    let staging = temp </> "new"
+    createDirectoryIfMissing False staging
+    forM_ artifacts $ \(name, bytes) -> BS.writeFile (staging </> name) bytes
+    renameDirectoryWithRetry platformRetryDelays staging dir
     pure [dir </> name | (name, _) <- artifacts]
 
 -- | Read the generated file's catalog, output intent and XMP stream.

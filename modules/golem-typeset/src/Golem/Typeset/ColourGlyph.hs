@@ -491,10 +491,7 @@ opaqueStops env stops = do
         | otherwise -> Nothing
 
 foregroundRgb :: Maybe P.Swatch -> (Int, Int, Int)
-foregroundRgb = \case
-  Just (P.Swatch c m y k) -> P.cmykToRgb (c, m, y, k)
-  Just (P.PrintSwatch alternate _ _) -> P.cmykToRgb alternate
-  Nothing -> (0, 0, 0)
+foregroundRgb = maybe (0, 0, 0) (P.cmykToRgb . P.alternateSwatch)
 
 -- | Segments in em to subpaths of the page, quadratic curves raised to cubic ones.
 subpaths :: ((Rational, Rational) -> G.Point) -> [OutlineSegment] -> [G.SubPath]

@@ -78,6 +78,7 @@ import Golem.Pdf.Number (showRationalDigits)
 import Golem.Pdf.Object
 import Golem.Pdf.Sha256 (sha256)
 import Golem.Pdf.Srgb (srgbProfile)
+import Golem.Pdf.Swatch (Swatch)
 import Golem.Syntax.Text (tshow)
 import Text.Printf (printf)
 
@@ -128,7 +129,9 @@ data ImportedPage = ImportedPage
     ipObjects :: ![(ObjNum, ObjOf ObjNum)],
     ipColors :: ![ColorUse],
     -- | Bytes already decoded by this import, carried into optional recoloring (root ADR 0403).
-    ipDecodedBytes :: !Int
+    ipDecodedBytes :: !Int,
+    -- | of a page put on the plates of a swatch, the page before it and the swatch, to put it on fewer of them (root ADR 0840)
+    ipBeforePlates :: !(Maybe (ImportedPage, Swatch))
   }
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
@@ -1542,7 +1545,8 @@ importM use n bytes = do
         ipContent = pageBytes,
         ipObjects = map object objs <> [(innerKey k, innerForm body) | (k, body) <- inner] <> [(0, profile) | withProfile],
         ipColors = nub (pageUses <> concat [u | (_, _, u) <- Map.elems rewritten] <> uses),
-        ipDecodedBytes = 0
+        ipDecodedBytes = 0,
+        ipBeforePlates = Nothing
       }
   where
     rgb = deviceRgbOf use

@@ -92,7 +92,9 @@ replaceCommand o
         then refuse [(path, "G08153", "すでにあるので書きません: " <> T.pack path) | path <- taken]
         else do
           (missing, files) <- partitionEithers <$> mapM readInput (nubOrd ([roBase o] <> map paFile (roPages o) <> maybe [] pure (roPlates o)))
-          if not (null missing) then refuse missing else replaceWith (Map.fromList files Map.!)
+          parted <- filterM (uncurry isParted) [f | f@(path, _) <- files, path `elem` (roBase o : map paFile (roPages o))]
+          let problems = missing <> [(path, "G08164", "加工版を分けて書いた PDF は、ページを差し替えると加工版の PDF と合わなくなります: " <> T.pack path) | (path, _) <- parted]
+          if not (null problems) then refuse problems else replaceWith (Map.fromList files Map.!)
   where
     pages = sortOn paPage (roPages o)
     repeated = [a | (a, b) <- zip (map paPage pages) (drop 1 (map paPage pages)), a == b]
@@ -122,6 +124,14 @@ replaceCommand o
               if roJson o then BS.putStr json else TIO.putStr (reportText report)
               hFlush stdout
               pure ExitSuccess
+
+-- | Whether a PDF is the one for print that the finishing-plates.json next to it is of (root ADR 0840).
+isParted :: FilePath -> ByteString -> IO Bool
+isParted path pdf = do
+  record <- try @IOException (BS.readFile (takeDirectory path </> "finishing-plates.json"))
+  pure $ case record of
+    Right json | Just entries <- J.decodeStrict json -> Map.lookup ("printPdfSha256" :: Text) entries == Just (J.String (hexSha pdf))
+    _ -> False
 
 -- | A file named on the command line, or the diagnostic when it cannot be read.
 readInput :: FilePath -> IO (Either (FilePath, Text, Text) (FilePath, ByteString))

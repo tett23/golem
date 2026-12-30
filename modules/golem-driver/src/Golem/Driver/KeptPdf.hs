@@ -37,7 +37,7 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAscii, isDigit)
 import Data.List (isPrefixOf, sort, sortOn)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (catMaybes, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isNothing, listToMaybe, mapMaybe)
 import Data.Ord (Down (..))
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -272,8 +272,14 @@ listKept dir = do
   fmap catMaybes . forM [(k, name) | name <- names, Just k <- [parseKeptFolderName name]] $ \(k, name) -> do
     real <- (&&) <$> doesDirectoryExist (dir </> name) <*> (not <$> isLink (dir </> name))
     files <- if real then sort <$> listDirectory (dir </> name) else pure []
-    pdfs <- filterM (\file -> doesFileExist (dir </> name </> file)) [file | file <- files, takeExtension file == ".pdf"]
-    pure ((k,) <$> listToMaybe pdfs)
+    pdfs <- filterM (\file -> doesFileExist (dir </> name </> file)) files
+    pure ((k,) <$> bookPdfOf pdfs)
+
+{- | The PDF of the book among the files of a build: the one of the shortest
+name, as those of its plates of finishing add to it (root ADR 0840).
+-}
+bookPdfOf :: [FilePath] -> Maybe FilePath
+bookPdfOf files = listToMaybe (sortOn length [file | file <- files, takeExtension file == ".pdf"])
 
 -- | A PDF to keep, with the files next to it.
 data KeptSource = KeptSource
@@ -334,9 +340,7 @@ keepPdf root source =
     temporary = ".new-"
     ignore = root </> keptRoot </> ".gitignore"
     record files =
-      let (name, bytes) = case [f | f@(n, _) <- files, takeExtension n == ".pdf"] of
-            f : _ -> f
-            [] -> ("", "")
+      let (name, bytes) = fromMaybe ("", "") (bookPdfOf (map fst files) >>= \n -> (n,) <$> lookup n files)
        in KeptRecord
             { krTarget = ksTarget source,
               krProfile = profile,

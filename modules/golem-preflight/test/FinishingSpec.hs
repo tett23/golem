@@ -43,7 +43,7 @@ rect x y w h = region [filled NonZero [[(a, b), (c, b), (c, d), (a, d)]]]
 
 -- | A paint of colorants with their amounts, overprinting and opaque; nothing for a process colour.
 area :: Maybe [(Text, Int)] -> Region -> PaintArea
-area colorants = PaintArea 1 (map fst <$> colorants) (maybe [] (\cs -> [c | (c, t) <- cs, t /= 0]) colorants) True False
+area colorants = PaintArea 1 (map fst <$> colorants) (maybe [] (\cs -> [c | (c, t) <- cs, t /= 0]) colorants) (maybe [] (\cs -> [c | (c, t) <- cs, t `notElem` [0, 65535]]) colorants) False True False
 
 foil :: Region -> PaintArea
 foil = area (Just [("P foil", 1)])
@@ -69,7 +69,28 @@ tests :: TestTree
 tests =
   testGroup
     "the plates of finishing (root ADR 0838)"
-    [ testCase "root ADR 0838 I1: alternates of finishing plates are not ink" $ do
+    [ testCase "root ADR 0840 I3, I6: what keeps a plate from a PDF of its own" $ do
+        let here = rect 0 0 10 10
+            solid = area (Just [("P foil", 65535)]) here
+            faults solidOnly areas = [diagMessage d | d <- splitFaults solidOnly (painting areas), diagCode d == DiagnosticCode "G08163", diagSeverity d == Error]
+            found solidOnly areas = [word | word <- ["抜く", "透明", "上に印刷", "ほかの色材", "濃度が 0", "高さの版"], any (word `T.isInfixOf`) (faults solidOnly areas)]
+        found True [area (Just [("P spot", 1)]) here, solid, area (Just [("P foil", 0)]) here] @?= []
+        found True [solid {parOverprint = False}] @?= ["抜く"]
+        found True [(area (Just [("P foil", 0)]) here) {parOverprint = False}] @?= ["抜く"]
+        -- the other colorants of the paint knock out as much without the plate
+        found True [(area (Just [("P foil", 0), ("P spot", 65535)]) here) {parOverprint = False}] @?= []
+        found True [solid {parTransparent = True}] @?= ["透明"]
+        found True [solid, area Nothing here] @?= ["上に印刷"]
+        found True [solid, area Nothing (rect 20 0 10 10)] @?= []
+        found True [area (Just [("P foil", 65534)]) here] @?= ["濃度が 0"]
+        found False [area (Just [("P foil", 65534)]) here] @?= []
+        found True [area (Just [("P foil", 65535), ("P spot", 7)]) here] @?= []
+        found False [(area (Just [("P foil", 65535), ("P spot", 7)]) here) {parSampled = True}] @?= ["ほかの色材"]
+        found False [(area (Just [("P foil", 65535), ("P emboss", 0)]) here) {parSampled = True}] @?= ["ほかの色材"]
+        found False [solid {parSampled = True}] @?= []
+        found True [area (Just [("P height", 65535)]) here] @?= ["高さの版"]
+        length (faults True [solid {parPage = page, parOverprint = False} | page <- [1, 2, 2]]) @?= 1,
+      testCase "root ADR 0838 I1: alternates of finishing plates are not ink" $ do
         let seen alternate role amounts =
               let name = "P " <> role
                   glyph = GlyphView "字" "f" 1 (Sp 1000) (Just ("箔", alternate)) (SourceParagraphStyle "本文") PartBase (mkSpan (FileId 0) 1 2) (mkSpan (FileId 0) 1 2)

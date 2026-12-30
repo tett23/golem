@@ -32,6 +32,7 @@ library
                     Golem.Pdf.Sha1
                     Golem.Pdf.Sha256
                     Golem.Pdf.Srgb
+                    Golem.Pdf.Split
                     Golem.Pdf.Structure
                     Golem.Pdf.Swatch
                     Golem.Pdf.Writer
@@ -81,6 +82,7 @@ test-suite golem-pdf-test
                     ImageSpec
                     ImportSpec
                     PaintAreaSpec
+                    SplitSpec
                     PaintSpec
                     RegistrationReader
                     ReplaceSpec

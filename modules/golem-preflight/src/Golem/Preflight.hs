@@ -15,6 +15,7 @@ module Golem.Preflight
     OverfullLine (..),
     overfullLine,
     pagesPhrase,
+    splitFaults,
   )
 where
 
@@ -23,7 +24,7 @@ import Data.ByteString (ByteString)
 import Data.Char (isControl, isMark)
 import Data.List (minimumBy, nub, nubBy, sortOn, tails)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Ord (comparing)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -731,22 +732,51 @@ finishingPlates r v
   | otherwise =
       report "G09118" "加工版が下の印刷を抜きます" "スウォッチの overprint-fill と overprint-stroke を true にします" (painted' (not . parOverprint))
         <> report "G09119" "加工版を透明に塗っています" "不透明度を 1 に、描画モードを Normal にし、soft mask を外します" (painted' parTransparent)
-        <> report "G09120" "加工版の上に印刷内容を描いています" "加工版を、重なる印刷内容の後に描きます" covered
+        <> report "G09120" "加工版の上に印刷内容を描いています" "加工版を、重なる印刷内容の後に描きます" (coveredFinishing v)
   where
     areas = finishingAreas v
     painted' wrong = [(plate, parPage a) | (a, plates) <- areas, not (null plates), wrong a, plate <- plates]
-    covered =
-      [ (plate, page)
-      | (page, onPage) <- byPage,
-        (plate, _) <- paintedFinishing v,
-        or [overlap (parRegion a) (parRegion b) | (a, plates) : later <- tails onPage, plate `elem` plates, (b, _) <- later, isPrint v b]
-      ]
-    byPage = Map.toAscList (Map.fromListWith (flip (<>)) [(parPage a, [area]) | area@(a, _) <- areas])
     report code what remedy found =
       concat
         [ at (ruFinishingPlates r) code (vwStyleSpan v) (what <> ": " <> plate <> "（" <> pagesPhrase ps <> "）。" <> remedy) [("colorant", FactText plate), pagesFact ps]
         | (plate, ps, _) <- sortOn (\(plate, _, _) -> plate) (groups [(plate, page, ()) | (plate, page) <- found])
         ]
+
+{- | Why the plates of finishing cannot each have a PDF of its own (root ADR
+0840), whatever preflight.toml says of them: G08163, one per plate and
+kind, with their pages. What a plate would lose or hide is what G09118 to
+G09120 find, and here at a tint of 0 too, which takes away what is under it;
+the Bool is whether a tint is only of none or all of a plate.
+-}
+splitFaults :: Bool -> View -> [Diagnostic]
+splitFaults solid v =
+  report "下の印刷を抜く塗りがあります" "スウォッチの overprint-fill と overprint-stroke を true にします" (touching (not . parOverprint) knocking)
+    <> report "透明な塗りがあります" "不透明度を 1 に、描画モードを Normal にし、soft mask を外します" (touching parTransparent finishingOf)
+    <> report "加工版の上に印刷内容を描いています" "加工版を、重なる印刷内容の後に描きます" (coveredFinishing v)
+    <> report "ほかの色材と一つのシェーディングか画像に入っています" "加工版のシェーディングと画像を、ほかの色材と別に描きます" (touching (\a -> parSampled a && maybe False ((> 1) . length) (parColorants a)) finishingOf)
+    <> report "濃度が 0 でも 65535 でもない塗りがあります" "濃度を 65535 にするか、[targets.pdf] に finishing-plate-tints = \"any\" と書きます" (if solid then touching (const True) (filter isFinishing . parPartial) else [])
+    <> report "高さの版は、墨の濃度では高さを伝えられません" "finishing-plates を \"in-pdf\" にするか、height の版を塗りません" [found | found@(plate, _) <- touching (const True) parInked, finishingRole v plate == Just "height"]
+  where
+    isFinishing = isJust . finishingRole v
+    finishingOf = filter isFinishing . fromMaybe [] . parColorants
+    -- a paint of another colorant too knocks out as much without the plate
+    knocking a = [plate | plate <- finishingOf a, plate `elem` parInked a || all isFinishing (fromMaybe [] (parColorants a))]
+    touching wrong plates = [(plate, parPage a) | a <- vwPaintAreas v, wrong a, plate <- plates a]
+    report what remedy found =
+      [ (diagnostic "G08163" Error (vwStyleSpan v) ("加工版を別の PDF に分けられません: " <> plate <> "（" <> pagesPhrase ps <> "）。" <> what <> "。" <> remedy)) {diagFacts = [("colorant", FactText plate), pagesFact ps]}
+      | (plate, ps, _) <- sortOn (\(plate, _, _) -> plate) (groups [(plate, page, ()) | (plate, page) <- found])
+      ]
+
+-- | The plates of finishing with print over them later on the page, with the page.
+coveredFinishing :: View -> [(Text, Int)]
+coveredFinishing v =
+  [ (plate, page)
+  | (page, onPage) <- byPage,
+    (plate, _) <- paintedFinishing v,
+    or [overlap (parRegion a) (parRegion b) | (a, plates) : later <- tails onPage, plate `elem` plates, (b, _) <- later, isPrint v b]
+  ]
+  where
+    byPage = Map.toAscList (Map.fromListWith (flip (<>)) [(parPage a, [area]) | area@(a, _) <- finishingAreas v])
 
 {- | G09121: a line of a plate of finishing thinner than the min-line of its
 role, or a paint of it nearer than its clearances to an edge of the

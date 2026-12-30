@@ -2,6 +2,8 @@
 module Golem.Typeset.Draw
   ( renderPdfOutputsWithDiagnostics,
     PreparedPdf (..),
+    PlatePdf (..),
+    finishingPlatesOf,
     SourceMapUse (..),
     preparePdfOutputsTimed,
     preparePdfOutputsWithSourceMapTimed,
@@ -40,7 +42,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Char (isSpace)
 import Data.Containers.ListUtils (nubOrd, nubOrdOn)
-import Data.Either (lefts)
+import Data.Either (fromLeft, lefts)
 import Data.Foldable (toList)
 import Data.IntSet qualified as IntSet
 import Data.List (groupBy, mapAccumL, nub, nubBy, partition, sortOn, zip4)
@@ -82,8 +84,10 @@ import Golem.Math.Layout qualified as ML
 import Golem.Numerals.Format (Unwritable (..))
 import Golem.Numerals.Notation (notationName, writeNumber)
 import Golem.Pdf qualified as P
-import Golem.Preflight (OverfullLine (..), overfullLine, printImageNotice)
+import Golem.Pdf.Split (Repaint (..), onePlate, withoutPlates)
+import Golem.Preflight (OverfullLine (..), overfullLine, printImageNotice, splitFaults)
 import Golem.Preflight.PageRuns (PageRuns, moveRuns, packRuns)
+import Golem.Preflight.Rules (finishingRoles)
 import Golem.Preflight.View qualified as V
 import Golem.Project
 import Golem.Project.Feature
@@ -96,6 +100,7 @@ import Golem.Project.Style.Resolve (TableRules (..), charSizeSource)
 import Golem.Project.Style.Types (CharStyleDef (..), Composition (..), FontRole (..), FrameDef (frYBaseline), FrameXFrom (..), GradientDef, Grid (..), GridAlignment (..), HiddenFolio (..), LineStyleDef (..), MasterDef (..), Page (..), ParaStyleDef (..), PathDef (..), PrintPaint (..), PrintPlate (..), RuleSpec (..), RuleStyle (..), Style (..), Swatch (..), dimToSp, foldMarksOf, gradientStops)
 import Golem.Syntax
 import Golem.Syntax.Span (verbatimOrigins)
+import Golem.Syntax.Text (tshow)
 import Golem.Tikz.IR (TikzFigure)
 import Golem.Typeset.BookPages (BookPages, bookPages, shownPages)
 import Golem.Typeset.Box (BoxPaint (..), boxAreaAt, boxMarks, headingBoxAcross)
@@ -121,6 +126,7 @@ import Golem.Typeset.Label (Placed (..))
 import Golem.Typeset.Math (inlineMathBoxOf, mathBoxSourceText, mathFontOf)
 import Golem.Typeset.Overhang (kentenAcross, kentenOverhang, rubyAcross, rubyOverhang)
 import Golem.Typeset.PageSummary
+import Golem.Typeset.PdfColor (repaintPlates)
 import Golem.Typeset.PlainRun (DrawnUse (..), PlainBox, PlainLine (..), glyphUses, phoneticCharacter, plainBox, plainReplacements, plainRows)
 import Golem.Typeset.Positioned qualified as Positioned
 import Golem.Typeset.RuleShape (BandSide (..), ShapeDrawn (..), bandShape, pathFillMarks, pdfSwatch, ruleMarks, ruleShape, ruleShapes, ruleThinnest, shapeMarks)
@@ -189,7 +195,18 @@ data PreparedPdf = PreparedPdf
     -- | what making 'pdfBytes' goes through, only for the detailed timings: it writes the PDF once more in memory (root ADR 0831)
     pdfCounts :: [IrCount],
     -- | the pages of what is in the book, of a PDF prepared for a source map (root ADR 0830)
-    pdfBookPages :: !(Maybe BookPages)
+    pdfBookPages :: !(Maybe BookPages),
+    -- | the PDFs of the plates of finishing written apart from the PDF for print, or why they cannot be (root ADR 0840)
+    pdfPlates :: Either [Diagnostic] [PlatePdf]
+  }
+
+-- | The PDF of one plate of finishing, and the pages of the PDF for print that its pages are of (root ADR 0840).
+data PlatePdf = PlatePdf
+  { ppNumber :: !Int,
+    ppName :: !Text,
+    ppRole :: !Text,
+    ppPages :: ![Int],
+    ppBytes :: ByteString
   }
 
 {- | Prepare the PDFs without serializing them before the caller has checked
@@ -444,7 +461,7 @@ renderPdfOutputsTimedCached cacheDir obs shared (PdfOutputs printed screen print
                                   -- G07101: dashes without ink (docs/adr ADR 0172)
                                   -- G07105: the lines past their measure, from the lines drawn, not from the view (docs/adr ADR 0210)
                                   -- G07109: the sections with no page (docs/adr/0260); G08103: the features the fonts do not have (docs/adr/0268)
-                                  pure (Right ((output, passed <> passedMetrics <> plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices <> inlineChecks layout, view, pageStarts layout, screenOutput), uses))
+                                  pure (Right ((output, fromLeft [] (pdfPlates output) <> passed <> passedMetrics <> plNotices layout <> sectionNotices inp layout <> runningHeadNotices inp geom fonts layout <> dashInkNotices (pgVertical geom) fonts layout <> punctuationInkNotices (pgVertical geom) fonts layout <> overfullWarnings overfull <> missingFeatures <> moireNotices <> inlineChecks layout, view, pageStarts layout, screenOutput), uses))
                                 (ds, passedMetrics) -> pure (Left (ds <> passed <> passedMetrics))
   where
     inp = codeInput inp0
@@ -1011,6 +1028,32 @@ embedded fonts.
 writeDocumentView :: SourceMapUse -> Bool -> Text -> PdfVersion -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> DrawnView
 writeDocumentView sourceMap = writeDocumentViewWith sourceMap Nothing
 
+-- | The plates of finishing of a style with their numbers, from 1 in the order declared (root ADR 0840).
+finishingPlatesOf :: Style -> [(Int, Text)]
+finishingPlatesOf style = zip [1 ..] [name | name <- stPlateOrder style, Just plate <- [Map.lookup name (stPlates style)], plateRole plate `elem` finishingRoles]
+
+{- | The document without its plates of finishing, and the document of each
+one a page paints, with those pages; or why it cannot be parted (root ADR
+0840).
+-}
+splitDocument :: SrcSpan -> [Diagnostic] -> [P.PaintArea] -> [(Int, Text)] -> P.Document -> Either [Diagnostic] (P.Document, [(Int, Text, [Int], P.Document)])
+splitDocument at faults areas finishing doc
+  | not (null faults) = Left faults
+  | otherwise = first unsplit $ do
+      left <- withoutPlates (Repaint repaintPlates) (Set.fromList (map snd finishing)) doc
+      parts <-
+        sequence
+          [ (number,name,pages,) . apart number <$> onePlate (Repaint repaintPlates) name pages doc
+          | (number, name) <- finishing,
+            let pages = Set.toAscList (Set.fromList [P.parPage a | a <- areas, name `elem` P.parInked a]),
+            not (null pages)
+          ]
+      pure (left, parts)
+  where
+    unsplit why = [diagnostic "G08163" Error at ("加工版を別の PDF に分けられません: " <> why)]
+    -- another file of the same book
+    apart number part = part {P.docInstanceId = P.instanceId [P.docInstanceId doc, TE.encodeUtf8 ("finishing plate " <> tshow number)]}
+
 -- | 'writeDocumentView' with what the galley draws over the pages (root ADR 0662).
 writeDocumentViewWith :: SourceMapUse -> Maybe GalleyOverlay -> Bool -> Text -> PdfVersion -> PdfVariant -> PdfInput -> PageGeometry -> LoadedFonts -> PdfLayout -> Maybe P.PdfX -> DrawnView
 writeDocumentViewWith sourceMap galley printed version outputVersion variant inp0 geom fonts layout0 intent =
@@ -1307,10 +1350,31 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                 <> ["target pdf" | not screen && outputVersion == Pdf20]
                 <> ["pdf-version 2.0" | outputVersion == Pdf20]
             knownPages = if sourceMap == NoSourceMap then Nothing else Just (bookPages inp layout)
+            -- the plates of finishing that have a PDF of their own, numbered as declared; the sheet of a preview and the galley keep them (root ADR 0840)
+            finishingTints = case tgPdfFinishing (manifestTargets (projectManifest (piProject inp))) of
+              FinishingSeparate tints | printed, not screen, isNothing galley, isNothing (piScope inp) -> Just tints
+              _ -> Nothing
+            plateDocs = case (finishingTints, finishingPlatesOf style) of
+              (Just tints, finishing@(_ : _)) -> Just (splitDocument styleSpan (splitFaults (tints == TintsSolid) view) (V.vwPaintAreas view) finishing doc)
+              _ -> Nothing
+            printDoc = case plateDocs of
+              Just (Right (left, _)) -> left
+              _ -> doc
+            plateParts = case plateDocs of
+              Just (Right (_, parts)) -> parts
+              _ -> []
+            pdfBytesOf = case outputVersion of
+              Pdf20 -> P.writePdfWithVersion P.Pdf20 (pdfXPeople md) imageDigests
+              _ -> P.writePdfWithImageDigests imageDigests
             output = case outputVersion of
-              Pdf20 -> preparedPdf (P.writePdfWithVersion P.Pdf20 (pdfXPeople md) imageDigests doc) (P.writePdfFileWithVersion P.Pdf20 (pdfXPeople md) imageDigests doc)
-              _ -> preparedPdf (P.writePdfWithImageDigests imageDigests doc) (P.writePdfFileWithImageDigests imageDigests doc)
-            preparedPdf bytes toFile = PreparedPdf bytes toFile (serializeCounts (map P.pageContent pdfPages) (P.operatorCount objects)) knownPages
+              Pdf20 -> preparedPdf (pdfBytesOf printDoc) (P.writePdfFileWithVersion P.Pdf20 (pdfXPeople md) imageDigests printDoc)
+              _ -> preparedPdf (pdfBytesOf printDoc) (P.writePdfFileWithImageDigests imageDigests printDoc)
+            preparedPdf bytes toFile =
+              PreparedPdf bytes toFile (serializeCounts (map P.pageContent (P.docPages printDoc)) (P.operatorCount writtenObjects)) knownPages $
+                (\(_, parts) -> [PlatePdf order name (maybe "" plateRole (Map.lookup name (stPlates style))) pages (pdfBytesOf part) | (order, name, pages, part) <- parts]) <$> fromMaybe (Right (doc, [])) plateDocs
+            -- the objects of the PDFs written: that for print, and the plates with the pages they are of
+            writtenObjects = if isNothing plateDocs then objects else P.documentObjects printDoc
+            plateObjects = [(pages, P.documentObjects part) | (_, _, pages, part) <- plateParts]
             -- the view of golem preflight (golem-cli ADR 0006)
             layoutMode = pgLayout geom
             -- the colours of the labels of a drawing (root ADR 0808)
@@ -1360,14 +1424,15 @@ writeDocumentViewWith sourceMap galley printed version outputVersion variant inp
                   V.vwFigureSwatches = Map.fromList (mapMaybe swatchOfName figureSwatches),
                   V.vwBleed = bleed,
                   V.vwIntentProfile = P.pxProfile <$> intent,
-                  V.vwX4 = P.verify objects,
-                  V.vwPdf = pdfBytes output,
+                  V.vwX4 = nub (concatMap P.verify (writtenObjects : map snd plateObjects)),
+                  -- the fonts are checked with every glyph the pages have, on whatever PDF it is
+                  V.vwPdf = if isNothing plateDocs then pdfBytes output else pdfBytesOf doc,
                   V.vwStyleSpan = styleSpan,
                   V.vwManifestSpan = mkSpan (projectManifestFile (piProject inp)) 0 0,
                   -- lazy fields: golem build does not read the content streams (docs/adr ADR 0232)
-                  V.vwPaints = P.paintsOf objects,
+                  V.vwPaints = P.paintsOf writtenObjects <> [p {P.paPage = page} | (pages, plate) <- plateObjects, p <- P.paintsOf plate, page <- take 1 (drop (P.paPage p - 1) pages)],
                   V.vwUnembeddedFonts = P.unembeddedFonts objects,
-                  V.vwSpotColorants = P.spotColorants objects,
+                  V.vwSpotColorants = P.spotColorants writtenObjects,
                   -- the images of the pages that are not figures: the colour emoji drawn as images (root ADR 0644)
                   V.vwPageImages = [i | i <- P.pageImagesOf objects, P.pimName i `notElem` figureImageNames],
                   V.vwTransparencies = P.transparenciesOf objects,

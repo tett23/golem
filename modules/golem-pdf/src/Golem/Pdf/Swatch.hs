@@ -7,6 +7,7 @@ module Golem.Pdf.Swatch
     SpotInk (..),
     Overprint (..),
     alternateSwatch,
+    processRatios,
     swatchInks,
     swatchOverprint,
     swatchColor,
@@ -30,6 +31,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import GHC.Generics (Generic)
+import Golem.Color qualified as Color
 import Golem.Pdf.Number (showRationalDigits)
 import Golem.Pdf.Sha256 (sha256)
 import Golem.Syntax.Text (tshow)
@@ -39,6 +41,10 @@ import Text.Printf (printf)
 data Swatch
   = Swatch !Int !Int !Int !Int
   | PrintSwatch !(Int, Int, Int, Int) ![(SpotInk, Int)] !Overprint
+  | {- | the black of DeviceCMYK alone at a 16-bit tint: what a plate of
+    finishing is painted with in the PDF of its own (root ADR 0840)
+    -}
+    BlackTint !Int
   deriving stock (Eq, Show, Generic)
   deriving anyclass (NFData)
 
@@ -54,18 +60,25 @@ data Overprint = Overprint !Bool !Bool !Int
 alternateSwatch :: Swatch -> (Int, Int, Int, Int)
 alternateSwatch (Swatch c m y k) = (c, m, y, k)
 alternateSwatch (PrintSwatch cmyk _ _) = cmyk
+alternateSwatch (BlackTint t) = (0, 0, 0, round (toInteger t * 100 % 65535))
+
+-- | The process colour of a swatch without plates, each component from 0 to 1.
+processRatios :: Swatch -> [Rational]
+processRatios = \case
+  BlackTint t -> [0, 0, 0, toInteger t % 65535]
+  sw -> let (c, m, y, k) = alternateSwatch sw in map Color.percentRatio [c, m, y, k]
 
 -- | The plates of a swatch with their tints; none for a process colour.
 swatchInks :: Swatch -> [(SpotInk, Int)]
 swatchInks = \case
-  Swatch {} -> []
   PrintSwatch _ inks _ -> inks
+  _ -> []
 
 -- | The graphics state a swatch paints with.
 swatchOverprint :: Swatch -> Overprint
 swatchOverprint = \case
-  Swatch {} -> knockout
   PrintSwatch _ _ overprint -> overprint
+  _ -> knockout
 
 {- | What makes two swatches the same colour (root ADR 0794): the process
 colour and the plates it is on, whatever the overprint. A plate at 0 is as

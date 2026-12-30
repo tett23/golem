@@ -416,7 +416,7 @@ pdfColorTests =
       other -> assertFailure (show other) >> pure p
 
 page :: ByteString -> P.ImportedPage
-page content = P.ImportedPage "source" 1 (0, 0, 30, 10) 0 (30, 10) (P.ODict []) Nothing content [] [P.UseGray] 0
+page content = P.ImportedPage "source" 1 (0, 0, 30, 10) 0 (30, 10) (P.ODict []) Nothing content [] [P.UseGray] 0 Nothing
 
 formPage :: ByteString -> ByteString -> P.ImportedPage
 formPage form content =

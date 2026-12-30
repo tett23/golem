@@ -552,7 +552,19 @@ pdfScreenTableTests =
         fmap (tgPdfColorGlyphs . manifestTargets) (pdf "color-glyphs = \"keep\"\n") @?= Right ColorGlyphsKeep
         fmap (tgPdfColorGlyphs . manifestTargets) (pdf "color-glyphs = \"flatten\"\n") @?= Right ColorGlyphsFlatten
         codes (pdf "color-glyphs = \"cmyk\"\n") @?= ["G03137"]
-        manifestChoiceValues ["targets", "pdf", "color-glyphs"] False @?= ["keep", "flatten"]
+        manifestChoiceValues ["targets", "pdf", "color-glyphs"] False @?= ["keep", "flatten"],
+      testCase "root ADR 0840 I1: finishing-plates is in-pdf when not written, and finishing-plate-tints is only for separate" $ do
+        let pdf extra = parseManifest (FileId 0) (T.replace "[targets.html]" ("[targets.pdf]\n" <> extra) (manifest ["\"a.gm\""]))
+            finishing = fmap (tgPdfFinishing . manifestTargets) . pdf
+        finishing "" @?= Right FinishingInPdf
+        finishing "finishing-plates = \"in-pdf\"\n" @?= Right FinishingInPdf
+        finishing "finishing-plates = \"separate\"\n" @?= Right (FinishingSeparate TintsSolid)
+        finishing "finishing-plates = \"separate\"\nfinishing-plate-tints = \"solid\"\n" @?= Right (FinishingSeparate TintsSolid)
+        finishing "finishing-plate-tints = \"any\"\nfinishing-plates = \"separate\"\n" @?= Right (FinishingSeparate TintsAny)
+        map (codes . pdf) ["finishing-plate-tints = \"any\"\n", "finishing-plates = \"in-pdf\"\nfinishing-plate-tints = \"solid\"\n"] @?= [["G03344"], ["G03344"]]
+        map (codes . pdf) ["finishing-plates = \"layers\"\n", "finishing-plates = true\n", "finishing-plates = \"separate\"\nfinishing-plate-tints = \"half\"\n"] @?= replicate 3 ["G03137"]
+        manifestChoiceValues ["targets", "pdf", "finishing-plates"] False @?= ["in-pdf", "separate"]
+        manifestChoiceValues ["targets", "pdf", "finishing-plate-tints"] False @?= ["solid", "any"]
     ]
   where
     alone extra = parseManifest (FileId 0) (T.replace "[targets.html]" ("[targets.pdf-screen]\n" <> extra) (manifest ["\"a.gm\""]))

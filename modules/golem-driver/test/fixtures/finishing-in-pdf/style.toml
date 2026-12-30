@@ -1,0 +1,55 @@
+[page]
+size = "A5"
+binding = "left"
+writing-mode = "horizontal"
+bleed = "3mm"
+
+[page.grid]
+font-size = "10pt"
+characters = 30
+lines = 30
+line-pitch = "15pt"
+position = { top = "18mm", gutter = "20mm" }
+
+[fonts.body]
+latin = "fonts/latin.otf"
+ja = "fonts/ja.otf"
+
+[[plate]]
+name = "P foil"
+role = "foil"
+cmyk = [0, 20000, 65535, 0]
+
+[[plate]]
+name = "Gold 二"
+role = "varnish"
+cmyk = [0, 0, 0, 10000]
+
+[[plate]]
+name = "Leaf"
+role = "spot"
+cmyk = [39321, 0, 58982, 0]
+
+[color.swatches.foil]
+plates = { "P foil" = 65535 }
+overprint-fill = true
+overprint-stroke = true
+
+[color.swatches.mix]
+plates = { "Gold 二" = 30000, Leaf = 65535 }
+overprint-fill = true
+overprint-stroke = true
+
+[color.swatches.leaf]
+plates = { Leaf = 32768 }
+
+[color.swatches.navy]
+cmyk = [100, 80, 0, 20]
+
+[line-styles.edge]
+weight = "1mm"
+color = "foil"
+
+[line-styles.rule]
+weight = "0.3mm"
+color = "leaf"

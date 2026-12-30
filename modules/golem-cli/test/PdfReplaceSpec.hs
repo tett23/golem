@@ -41,6 +41,24 @@ pdfReplaceTests =
               "  shem separate --dpi 600 out.pdf plates-check"
             ]
             (\line -> assertBool (line <> "\n" <> out) (line `isInfixOf` out)),
+      testCase "root ADR 0840 I8: replace refuses a split PDF" $ do
+        let record digest = BC.pack ("{\"version\":1,\"printPdfSha256\":\"" <> digest <> "\",\"plates\":[]}")
+            files = [("base/book.pdf", pdf 2 "base"), ("fix/fix.pdf", pdf 1 "fixed")]
+            run extra expected = withSystemTempDirectory "golem-replace" $ \dir -> do
+              mapM_ (createDirectory . (dir </>)) ["base", "fix"]
+              forM_ (files <> extra) $ \(name, bytes) -> BS.writeFile (dir </> name) bytes
+              (code, _, err) <- replace dir ["base/book.pdf", "--page", "2=fix/fix.pdf", "--output", "out.pdf"]
+              case expected of
+                Nothing -> (code, err) @?= (ExitSuccess, "")
+                Just path -> do
+                  code @?= ExitFailure 1
+                  assertBool err ("G08164" `isInfixOf` err && path `isInfixOf` err)
+                  listDirectory dir >>= (@?= ["base", "fix"]) . sort
+        run [] Nothing
+        run [("base/finishing-plates.json", record (hex (pdf 1 "fixed"))), ("fix/finishing-plates.json", record (hex (pdf 2 "base")))] Nothing
+        run [("base/finishing-plates.json", "{")] Nothing
+        run [("base/finishing-plates.json", record (hex (pdf 2 "base")))] (Just "base/book.pdf")
+        run [("fix/finishing-plates.json", record (hex (pdf 1 "fixed")))] (Just "fix/fix.pdf"),
       testCase "root ADR 0799: --format json writes the report that is beside the PDF" $
         inDirectory [("book.pdf", pdf 2 "base"), ("fix.pdf", pdf 2 "fixed")] $ \dir -> do
           (code, _, err) <- replace dir ["book.pdf", "--page", "2=fix.pdf:2", "--output", "out.pdf", "--format", "json"]

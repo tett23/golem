@@ -111,7 +111,7 @@ vector :: [ColorUse] -> ImageView
 vector cs = ImageView rect (VectorFigure page) srcSpan "images/figure.pdf" False rect []
   where
     rect = Rect (mm 20) (mm 20) (inch 4) (inch 3)
-    page = ImportedPage "file" 1 (0, 0, 288, 216) 0 (288, 216) (ODict []) Nothing "" [] cs 0
+    page = ImportedPage "file" 1 (0, 0, 288, 216) 0 (288, 216) (ODict []) Nothing "" [] cs 0 Nothing
 
 -- | An image of w × h pixels placed at w' × h' inches well inside the page.
 placedAt :: ColorSpace -> Int -> Int -> Rational -> Rational -> ImageView

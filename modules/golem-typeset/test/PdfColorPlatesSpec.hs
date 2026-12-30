@@ -11,7 +11,7 @@ import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Golem.Doc.Drawing (PrintInks (..))
 import Golem.Pdf qualified as P
-import Golem.Typeset.PdfColor (PlatedPage (..), plateImportedPage)
+import Golem.Typeset.PdfColor (PlatedPage (..), plateImportedPage, repaintPlates)
 import Test.Tasty
 import Test.Tasty.HUnit
 
@@ -32,6 +32,17 @@ pdfColorPlatesTests =
       let spaces = [names | (_, P.OArr (P.OName "DeviceN" : P.OArr names : _)) <- P.ipObjects p]
       spaces @?= [[P.OName "Gold", P.OName "Silver"]]
       P.ipColors p @?= [],
+    testCase "root ADR 0840 I2, I6: the black of a plate has its tints, knocks out whatever the figure sets, and takes shadings and images" $ do
+      let black resources objects content = either (assertFailure . T.unpack) pure (repaintPlates (P.BlackTint 32768) (page content resources objects))
+      p <- black [("ExtGState", P.ODict [("S", P.ODict [("OP", P.OBool True)])])] [] "/S gs 0 g 0 0 1 1 re f 1 g 0 0 1 1 re f"
+      let ends = [last (BS.split 32 l) | l <- BS.split 10 (P.ipContent p), not (BS.null l)]
+      filter (`elem` ["k", "K", "scn", "SCN", "gs"]) ends @?= ["gs", "k", "K", "gs", "gs", "k", "k"]
+      [l | l <- BS.split 10 (P.ipContent p), " k" `BS.isSuffixOf` l] @?= ["0 0 0 0.50000763 k", "0 0 0 0.50000763 k", "0 0 0 0 k"]
+      [lookup "OP" fields | (key, P.ODict fields) <- P.ipObjects p, key < 0, isJust (lookup "OPM" fields)] @?= [Just (P.OBool False)]
+      shaded <- black [("Shading", P.ODict [("Sh", P.ORef 9)])] [(9, axial [0] [1])] "/Sh sh"
+      [space | (key, P.ODict fields) <- P.ipObjects shaded, key < 0, Just _ <- [lookup "Coords" fields], Just space <- [lookup "ColorSpace" fields]] @?= [P.OName "DeviceCMYK"]
+      placed <- black [("XObject", P.ODict [("Im", P.ORef 1)])] [(1, P.OStream (imageFields 2 1) (BS.pack [0, 255]))] "/Im Do"
+      [(lookup "ColorSpace" fields, bytes) | (key, P.OStream fields bytes) <- P.ipObjects placed, key < 0] @?= [(Just (P.OName "DeviceCMYK"), BS.pack [0, 0, 0, 128, 0, 0, 0, 0])],
     testCase "root ADR 0837 I1: a tone is the swatch at black and none at white, in proportion between" $
       forM_ [("0", "1"), ("0.25", "0.75"), ("1", "0")] $ \(level, amount) -> do
         p <- plated gold (page (level <> " g 0 0 1 1 re f") [] [])
@@ -90,7 +101,7 @@ described = \case
   Right (OnPlates p) -> show p
 
 page :: ByteString -> [(T.Text, P.ObjOf P.ObjNum)] -> [(P.ObjNum, P.ObjOf P.ObjNum)] -> P.ImportedPage
-page content resources objects = P.ImportedPage "source" 1 (0, 0, 30, 10) 0 (30, 10) (P.ODict resources) Nothing content objects [P.UseGray] 0
+page content resources objects = P.ImportedPage "source" 1 (0, 0, 30, 10) 0 (30, 10) (P.ODict resources) Nothing content objects [P.UseGray] 0 Nothing
 
 axial :: [Integer] -> [Integer] -> P.ObjOf P.ObjNum
 axial c0 c1 = P.ODict [("ShadingType", P.OInt 2), ("ColorSpace", P.OName "DeviceGray"), ("Coords", P.OArr (map P.OInt [0, 0, 1, 0])), ("Function", P.ODict [("FunctionType", P.OInt 2), ("Domain", P.OArr (map P.OInt [0, 1])), ("C0", P.OArr (map P.OInt c0)), ("C1", P.OArr (map P.OInt c1)), ("N", P.OInt 1)])]

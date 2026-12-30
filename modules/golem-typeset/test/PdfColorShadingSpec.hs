@@ -214,7 +214,7 @@ converted p = case recolor p of
   other -> assertFailure (show other) >> pure p
 
 page :: ByteString -> P.ImportedPage
-page content = P.ImportedPage "source" 1 (0, 0, 30, 10) 0 (30, 10) (P.ODict []) Nothing content [] [P.UseGray] 0
+page content = P.ImportedPage "source" 1 (0, 0, 30, 10) 0 (30, 10) (P.ODict []) Nothing content [] [P.UseGray] 0 Nothing
 
 -- | A page painting the shading named Sh (object 9) with further objects.
 shaded :: ByteString -> [(T.Text, P.ObjOf P.ObjNum)] -> [(P.ObjNum, P.ObjOf P.ObjNum)] -> P.ImportedPage

@@ -261,6 +261,11 @@ data Mark
     writes a Separation; Golem.Pdf does not export it.
     -}
     RegistrationRules ![Rect]
+  | {- | rectangles filled in the current colour, their edges rounded as
+    those of 'RegistrationRules': the crop marks of the PDF of one plate
+    (root ADR 0840)
+    -}
+    EdgeRules ![Rect]
   | {- | a page of a PDF figure, its crop box fitted to the rectangle
     without keeping its proportions (ADR 0008)
     -}
@@ -319,6 +324,7 @@ instance NFData Mark where
     ClippedPath path marks -> forcePath path `seq` rnf marks
     Translated x y marks -> rnf (x, y, marks)
     RegistrationRules rects -> foldr seq () rects
+    EdgeRules rects -> foldr seq () rects
     Form ref rect -> rect `seq` rnf ref
     ActualText text marks -> rnf (text, marks)
     ConcealableGlyphs rect glyphs marks -> maybe () (`seq` ()) rect `seq` rnf (glyphs, marks)
@@ -765,6 +771,9 @@ markWithCarrier digits fontNames imageNames forms shadingNames carrier = mark
       SetColor (Swatch c m y k) ->
         let vs = mconcat [ratio (Color.percentRatio v) <> sp | v <- [c, m, y, k]]
          in vs <> "k " <> vs <> "K" <> nl
+      SetColor (BlackTint t) ->
+        let vs = "0 0 0 " <> B.byteString (TE.encodeUtf8 (componentRatio t)) <> sp
+         in vs <> "k " <> vs <> "K" <> nl
       SetColor (PrintSwatch (c, m, y, k) inks overprint) ->
         let graphics = "/" <> B.byteString (TE.encodeUtf8 (overprintName overprint)) <> " gs" <> nl
             cs = "/" <> B.byteString (TE.encodeUtf8 (spotSpaceName (map fst inks)))
@@ -822,6 +831,7 @@ markWithCarrier digits fontNames imageNames forms shadingNames carrier = mark
       Turned TurnedLeft (Rect x y w _) ms -> "q 0 1 -1 0 " <> num (x + w) <> sp <> num y <> " cm" <> nl <> mconcat (map mark (outlineSpans ms)) <> "Q" <> nl
       -- each edge rounded once, its width the difference of the rounded edges (ADR 0007)
       RegistrationRules rs -> "q" <> nl <> "/Reg cs 1 scn" <> nl <> mconcat (map edgeRule rs) <> "Q" <> nl
+      EdgeRules rs -> mconcat (map edgeRule rs)
       Form f (Rect x y w h) ->
         let (n, sx, sy, tx, ty) = case Map.lookup f forms of
               Just (n', (fw, fh)) -> (n', factor fw w, factor fh h, exactPosition x, exactPosition y)
@@ -1876,7 +1886,8 @@ plateResources base (PlateUses declared named overprints shaded) = (singleSpaces
     separations = filter (not . isProcessInk) (Set.toAscList (Set.fromList (declared <> concat spaces)))
     combinations = Set.toAscList (Set.fromList [inks | inks@(_ : _ : _) <- spaces])
     references = Map.fromList (zip separations [base ..])
-    singleSpaces = [([ink], ORef ref) | (ink, ref) <- Map.toAscList references]
+    -- a process colorant left alone of a DeviceN whose plates are written apart is a Separation (root ADR 0840)
+    singleSpaces = [([ink], ORef ref) | (ink, ref) <- Map.toAscList references] <> [([ink], separationSpace ink) | [ink] <- Set.toAscList (Set.fromList spaces), isProcessInk ink]
     multiSpaces = [(inks, deviceN inks ref) | (inks, ref) <- zip combinations [base + length separations ..]]
     deviceN inks ref = deviceNSpace (ORef . (references Map.!)) (ORef ref) inks
 

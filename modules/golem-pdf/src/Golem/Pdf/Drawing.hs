@@ -231,7 +231,7 @@ drawingPlates = foldMap item . drItems
       DrawProcessGradient geometry colors _ -> gradientPlates (Gradient geometry colors)
       _ -> mempty
     swatch sw@(PrintSwatch _ _ overprint) = PlateUses [] (spaces sw) [overprint] []
-    swatch Swatch {} = mempty
+    swatch _ = mempty
     op = \case
       PdfFillProcessColor sw -> PlateUses [] (spaces sw) [] []
       PdfStrokeProcessColor sw -> PlateUses [] (spaces sw) [] []
@@ -339,16 +339,18 @@ drawingContentWithPrecision digits straightCurves drawing@(Drawing (_, h) items 
     spot inks = name (spotSpaceName (map fst inks))
     -- fill, or stroke, in a swatch: its colour operators inside a path of an Emet drawing
     fillWith sw = case swatchInks sw of
-      [] -> process (alternateSwatch sw) <> "k" <> nl
+      [] -> process sw <> "k" <> nl
       inks -> spot inks <> " cs " <> tints inks <> "scn" <> nl
     strokeWith sw = case swatchInks sw of
-      [] -> process (alternateSwatch sw) <> "K "
+      [] -> process sw <> "K "
       inks -> spot inks <> " CS " <> tints inks <> "SCN "
     overprints (Overprint stroke fill _) = stroke || fill
     state = \case
       PrintSwatch _ _ overprint -> name (overprintName overprint) <> " gs" <> nl
-      Swatch {} -> mempty
-    process (c, m, y, k) = mconcat [fixed (Color.percentRatio value) <> sp | value <- [c, m, y, k]]
+      _ -> mempty
+    process sw = case sw of
+      BlackTint t -> "0 0 0 " <> B.byteString (TE.encodeUtf8 (componentRatio t)) <> sp
+      _ -> mconcat [fixed value <> sp | value <- processRatios sw]
     rgb c = let (r, g, b) = Color.rgb8Components c in component digits r <> sp <> component digits g <> sp <> component digits b
     item = \case
       DrawGroup m clip inner ->
@@ -430,12 +432,12 @@ drawingContentWithPrecision digits straightCurves drawing@(Drawing (_, h) items 
         "[" <> mconcat (zipWith (\i d -> (if i == (0 :: Int) then mempty else sp) <> fixed d) [0 ..] ds) <> "] " <> fixed off <> " d" <> nl
       PdfFillColorSpace cs -> "/" <> B.byteString (TE.encodeUtf8 cs) <> " cs" <> nl
       PdfFillProcessColor sw -> case swatchInks sw of
-        [] -> "/DeviceCMYK cs " <> process (alternateSwatch sw) <> "sc" <> nl
+        [] -> "/DeviceCMYK cs " <> process sw <> "sc" <> nl
         _ -> fillWith sw
       PdfFillRgbColor c -> "/GolemSRGB cs " <> rgb c <> " sc" <> nl
       PdfStrokeColorSpace cs -> "/" <> B.byteString (TE.encodeUtf8 cs) <> " CS" <> nl
       PdfStrokeProcessColor sw -> case swatchInks sw of
-        [] -> "/DeviceCMYK CS " <> process (alternateSwatch sw) <> "SC" <> nl
+        [] -> "/DeviceCMYK CS " <> process sw <> "SC" <> nl
         inks -> spot inks <> " CS " <> tints inks <> "SCN" <> nl
       PdfStrokeRgbColor c -> "/GolemSRGB CS " <> rgb c <> " SC" <> nl
       PdfProcessShading geometry colors ->

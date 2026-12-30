@@ -1050,12 +1050,12 @@ loadFigures printed inp = do
                 analysis <- safeAnalyzeRaster wanted image
                 pure $ case (analysis, wanted) of
                   (Left why, _) -> Left (ColorConversion why)
-                  (Right result, Process _) -> Right (kept (P.RasterFigure (fromMaybe image (raImage result))))
                   (Right RasterAnalysis {raImage = Nothing}, Plates _) -> Right (P.RasterFigure image, True)
                   -- an image without a transparent pixel needs no soft mask, which plates cannot have (root ADR 0837)
                   (Right RasterAnalysis {raImage = Just plated}, Plates inks)
                     | seeThrough image -> Left (Unplated (plateNames inks) "画素の不透明度")
                     | otherwise -> Right (kept (P.RasterFigure plated {P.imgAlpha = Nothing}))
+                  (Right result, _) -> Right (kept (P.RasterFigure (fromMaybe image (raImage result))))
 
     plateNames inks = [name | (name, _, _) <- D.piPlates inks]
 
@@ -1070,7 +1070,6 @@ loadFigures printed inp = do
       _ -> False
 
     recolorPdf original page = case tint of
-      Nothing -> pure (Right (kept original))
       Just (Process swatch) -> fmap (kept . maybe original P.VectorFigure) <$> recolorPageIn swatch page
       Just (Plates inks) -> do
         changed <- guardColorConversion (\case PlatesUnused -> (); PlatesUnfit why -> T.length why `seq` (); OnPlates plated -> forceImportedPage plated) (plateImportedPage inks page)
@@ -1078,7 +1077,12 @@ loadFigures printed inp = do
           Left why -> Left (ColorConversion why)
           Right PlatesUnused -> Right (original, True)
           Right (PlatesUnfit why) -> Left (Unplated (plateNames inks) why)
-          Right (OnPlates plated) -> Right (kept (P.VectorFigure plated))
+          Right (OnPlates plated) -> Right (kept (P.VectorFigure plated {P.ipBeforePlates = Just (page, inksSwatch inks)}))
+      _ -> pure (Right (kept original))
+
+-- | The plates of a figure as a swatch; a colour space of plates is all it names.
+inksSwatch :: D.PrintInks -> P.Swatch
+inksSwatch (D.PrintInks plates stroke fill mode) = P.PrintSwatch (0, 0, 0, 0) [(P.SpotInk name alternate, amount) | (name, alternate, amount) <- plates] (P.Overprint stroke fill mode)
 
 -- | A page in the process colour of a swatch; nothing when its colours do not change.
 recolorPageIn :: Cmyk -> P.ImportedPage -> IO (Either Unplaced (Maybe P.ImportedPage))

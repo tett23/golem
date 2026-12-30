@@ -48,9 +48,10 @@ type Cmyk = (Int, Int, Int, Int)
 
 {- | What a single-colour figure is painted with (root ADR 0837): the process
 colour of the swatch, or the plates of a swatch of plates in the PDF for
-print, in the order of their names.
+print, in the order of their names. One of the plates painted in a PDF of its
+own is an amount, up to 65535, of the black of DeviceCMYK (root ADR 0840).
 -}
-data FigureTint = Process !Cmyk | Plates !D.PrintInks
+data FigureTint = Process !Cmyk | Plates !D.PrintInks | PlateBlack !Int
   deriving stock (Eq, Show)
 
 {- | The inks of a tone from 0, black, to 1, white, each from 0 to 1: the
@@ -59,12 +60,16 @@ swatch at black and none at white, in proportion between them.
 tintInks :: FigureTint -> Rational -> [Rational]
 tintInks tint brightness = case tint of
   Process swatch -> let (c, m, y, k) = Color.tintPercent swatch brightness in [c, m, y, k]
-  Plates inks -> [fromIntegral amount / 65535 * (1 - brightness) | (_, _, amount) <- D.piPlates inks]
+  Plates inks -> [plate amount | (_, _, amount) <- D.piPlates inks]
+  PlateBlack amount -> [0, 0, 0, plate amount]
+  where
+    plate amount = fromIntegral amount / 65535 * (1 - brightness)
 
 -- | The colour space of an image in a tint.
 tintColor :: FigureTint -> P.ColorSpace
 tintColor = \case
   Process _ -> P.CsCmyk
+  PlateBlack _ -> P.CsCmyk
   Plates inks -> P.CsInks (tintSpots inks) (P.Overprint (D.piOverprintStroke inks) (D.piOverprintFill inks) (D.piOverprintMode inks))
 
 tintSpots :: D.PrintInks -> [P.SpotInk]

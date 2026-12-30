@@ -83,6 +83,6 @@ wrapMarkSwatch = \case
     let half = (`div` 2)
         (c, m, y, k) = P.alternateSwatch swatch
      in case swatch of
-          P.Swatch {} -> P.Swatch (half c) (half m) (half y) (half k)
           P.PrintSwatch _ inks state -> P.PrintSwatch (half c, half m, half y, half k) [(ink, half tint) | (ink, tint) <- inks] state
+          _ -> P.Swatch (half c) (half m) (half y) (half k)
   Nothing -> P.Swatch 0 0 0 50

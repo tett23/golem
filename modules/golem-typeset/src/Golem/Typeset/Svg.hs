@@ -159,6 +159,7 @@ drawingImportedPage drawing =
         [(0, O.OStream [("N", O.OInt 3)] P.srgbProfile)]
         [P.UseIcc 3 P.srgbProfile]
         0
+        Nothing
 
 -- | Grayscale has priority over a single chromatic colour (root ADR 0403).
 recolorFigure :: Cmyk -> P.FigureContent -> P.FigureContent

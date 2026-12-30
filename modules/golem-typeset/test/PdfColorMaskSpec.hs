@@ -160,7 +160,7 @@ rejected p = case recolor p of
   other -> assertFailure ("expected G08113, got " <> show other)
 
 page :: P.ImportedPage
-page = P.ImportedPage "source" 1 (0, 0, 30, 10) 0 (30, 10) (P.ODict [("XObject", P.ODict [("Im", P.ORef 1)])]) Nothing "/Im Do" [] [P.UseGray] 0
+page = P.ImportedPage "source" 1 (0, 0, 30, 10) 0 (30, 10) (P.ODict [("XObject", P.ODict [("Im", P.ORef 1)])]) Nothing "/Im Do" [] [P.UseGray] 0 Nothing
 
 imageFields :: T.Text -> Integer -> Integer -> [(T.Text, P.ObjOf P.ObjNum)]
 imageFields space w h = [("Type", P.OName "XObject"), ("Subtype", P.OName "Image"), ("Width", P.OInt w), ("Height", P.OInt h), ("BitsPerComponent", P.OInt 8), ("ColorSpace", P.OName space)]

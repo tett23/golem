@@ -24,6 +24,8 @@ module Golem.Project.Manifest
     PdfAPart (..),
     PdfUaPart (..),
     ColorGlyphs (..),
+    FinishingOutput (..),
+    PlateTints (..),
     PdfVersionSetting (..),
     PdfVersion (..),
     pdfVersionFor,
@@ -73,7 +75,7 @@ module Golem.Project.Manifest
 where
 
 import Control.DeepSeq (NFData)
-import Control.Monad (join, unless, zipWithM_)
+import Control.Monad (join, unless, when, zipWithM_)
 import Data.ByteString qualified as BS
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Int (Int32)
@@ -319,6 +321,8 @@ data Targets = Targets
     tgPdfUa :: !(Maybe PdfUaPart),
     -- | [targets.pdf] color-glyphs: how the PDF for print draws the colour glyphs of emoji (root ADR 0644)
     tgPdfColorGlyphs :: !ColorGlyphs,
+    -- | [targets.pdf] finishing-plates and finishing-plate-tints: where the PDF for print has its plates of finishing (root ADR 0840)
+    tgPdfFinishing :: !FinishingOutput,
     {- | [targets.pdf-screen]: the PDF for the screen is configured, with the
     PDF/UA it declares (root ADR 0431); it is built only when chosen
     -} tgPdfScreen :: !(Maybe (Maybe PdfUaPart)),
@@ -344,6 +348,24 @@ data ColorGlyphs = ColorGlyphsKeep | ColorGlyphsFlatten
 -- | The values of color-glyphs in [targets.pdf] (root ADR 0644).
 colorGlyphsValues :: [(Text, ColorGlyphs)]
 colorGlyphsValues = [("keep", ColorGlyphsKeep), ("flatten", ColorGlyphsFlatten)]
+
+-- | The plates of finishing in the PDF for print, or each in a PDF of its own (root ADR 0840).
+data FinishingOutput = FinishingInPdf | FinishingSeparate !PlateTints
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
+-- | The tints a plate of finishing with a PDF of its own may have: none and all of it, or any.
+data PlateTints = TintsSolid | TintsAny
+  deriving stock (Eq, Show, Generic)
+  deriving anyclass (NFData)
+
+-- | The values of finishing-plates in [targets.pdf], the default first (root ADR 0840).
+finishingPlatesValues :: [(Text, PlateTints -> FinishingOutput)]
+finishingPlatesValues = [("in-pdf", const FinishingInPdf), ("separate", FinishingSeparate)]
+
+-- | The values of finishing-plate-tints in [targets.pdf], the default first (root ADR 0840).
+plateTintsValues :: [(Text, PlateTints)]
+plateTintsValues = [("solid", TintsSolid), ("any", TintsAny)]
 
 {- | How HTML and EPUB give the fonts of the roles (docs/adr/0423): only
 the generic family of each place, without the font files (the default),
@@ -869,7 +891,7 @@ manifestCode = \case
   _ -> "G03001"
 
 defaultTargets :: Targets
-defaultTargets = Targets Nothing Nothing True [] False Nothing Nothing ColorGlyphsKeep Nothing Default Default Nothing WebFontsGeneric WebFontsGeneric
+defaultTargets = Targets Nothing Nothing True [] False Nothing Nothing ColorGlyphsKeep FinishingInPdf Nothing Default Default Nothing WebFontsGeneric WebFontsGeneric
 
 instance FromValue Metadata where
   fromValue = parseTableFromValue $ do
@@ -992,6 +1014,7 @@ instance FromValue Targets where
           tgPdfA = pdf >>= ptPdfA,
           tgPdfUa = pdf >>= ptPdfUa,
           tgPdfColorGlyphs = maybe ColorGlyphsKeep ptColorGlyphs pdf,
+          tgPdfFinishing = maybe FinishingInPdf ptFinishing pdf,
           tgPdfScreen = fmap screenPdfUa screen,
           tgPdfVersion = maybe Default ptVersion pdf,
           tgPdfScreenVersion = maybe Default screenVersion screen,
@@ -1001,13 +1024,15 @@ instance FromValue Targets where
         }
 
 {- | [targets.pdf]: the ISBN, the PDF/A and PDF/UA it declares (docs/adr ADR
-0183), and how it draws the colour glyphs of emoji (root ADR 0644).
+0183), how it draws the colour glyphs of emoji (root ADR 0644), and where
+its plates of finishing are (root ADR 0840).
 -}
 data PdfTable = PdfTable
   { ptIsbn :: Maybe Text,
     ptPdfA :: Maybe PdfAPart,
     ptPdfUa :: Maybe PdfUaPart,
     ptColorGlyphs :: ColorGlyphs,
+    ptFinishing :: FinishingOutput,
     ptVersion :: PdfVersionSetting
   }
 
@@ -1034,6 +1059,8 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
   (["targets", "pdf", "pdfa"], False) -> map fst pdfAValues
   (["targets", "pdf", "pdfua"], False) -> map fst pdfUaValues
   (["targets", "pdf", "color-glyphs"], False) -> map fst colorGlyphsValues
+  (["targets", "pdf", "finishing-plates"], False) -> map fst finishingPlatesValues
+  (["targets", "pdf", "finishing-plate-tints"], False) -> map fst plateTintsValues
   (["targets", "pdf-screen", "pdfua"], False) -> map fst pdfUaValues
   (pathKeys, False) | pdfVersionKey pathKeys -> map fst pdfVersionValues
   (["targets", target, "fonts"], False) | target `elem` ["html", "epub"] -> map fst webFontsValues
@@ -1051,7 +1078,7 @@ manifestChoiceValues path arrayElement = case (path, arrayElement) of
     separators = map fst paragraphSeparators
 
 instance FromValue PdfTable where
-  fromValue = parseTableFromValue (PdfTable <$> optKey "isbn" <*> optKeyOf "pdfa" pdfa <*> optKeyOf "pdfua" pdfUaValue <*> (fromMaybe ColorGlyphsKeep <$> optKeyOf "color-glyphs" colorGlyphs) <*> pdfVersionSetting)
+  fromValue = parseTableFromValue (PdfTable <$> optKey "isbn" <*> optKeyOf "pdfa" pdfa <*> optKeyOf "pdfua" pdfUaValue <*> (fromMaybe ColorGlyphsKeep <$> optKeyOf "color-glyphs" colorGlyphs) <*> finishing <*> pdfVersionSetting)
     where
       pdfa = \case
         Text' _ v | Just part <- lookup v pdfAValues -> pure part
@@ -1061,6 +1088,18 @@ instance FromValue PdfTable where
       colorGlyphs = \case
         Text' _ v | Just c <- lookup v colorGlyphsValues -> pure c
         Text' l v -> failAtCode l "G03137" (T.unpack ("color-glyphs に書けるのは \"keep\" か \"flatten\" です: " <> v))
+        v -> typeError "string" v
+      -- the tints are of the plates written apart: with the plates in the PDF they are G03344 (root ADR 0840)
+      finishing = do
+        output <- fromMaybe (const FinishingInPdf) <$> optKeyOf "finishing-plates" (choice "finishing-plates" "\"in-pdf\" か \"separate\"" finishingPlatesValues)
+        tints <- optKeyOf "finishing-plate-tints" $ \v -> do
+          tints <- choice "finishing-plate-tints" "\"solid\" か \"any\"" plateTintsValues v
+          when (output tints == FinishingInPdf) (failAtCode (valueAnn v) "G03344" "finishing-plate-tints は、finishing-plates が \"separate\" のときだけ書けます")
+          pure tints
+        pure (output (fromMaybe TintsSolid tints))
+      choice key known values = \case
+        Text' _ v | Just c <- lookup v values -> pure c
+        Text' l v -> failAtCode l "G03137" (T.unpack (key <> " に書けるのは " <> known <> " です: " <> v))
         v -> typeError "string" v
 
 {- | [targets.pdf-screen] has its own PDF/UA and version (root ADRs 0431,
