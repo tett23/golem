@@ -183,7 +183,7 @@ mknthesis には見本の原稿がないので、数えた雛形は 13 件であ
 環境は、`itemize` が 6 件、`figure` が 6 件、`tabular` が 5 件、`enumerate`、`table`、`equation` が 4 件ずつの雛形で使われていた。
 一つの雛形だけに現れる命令は 180 個ある。
 
-7 件以上の雛形が使う 12 個の命令のうち、今の取り込みの[文法](../../modules/golem-markdown/grammar/LaTeX.hpeg)が読むのは `\section`、`\subsection`、`\label`、`\item`、`\ref` の 5 個である。
+7 件以上の雛形が使う 12 個の命令のうち、今の取り込みの [文法](../../modules/golem-markdown/grammar/LaTeX.hpeg) が読むのは `\section`、`\subsection`、`\label`、`\item`、`\ref` の 5 個である。
 `\chapter`、`\cite`、`\caption`、`\maketitle`、`\tableofcontents`、`\bibliography`、`\bibliographystyle` と、`figure` と `table` の環境は変換しない。
 `\label` の名前も問題になる。
 数式の中を含めて数え直すと、見本の原稿の 69 個のファイルに 120 個のラベルがあり、うち 103 個は、Golem がラベルの名前に許す英小文字、数字、`-`、`_` のほかの文字を含んでいた。
