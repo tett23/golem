@@ -8,6 +8,7 @@ import Control.Monad (void)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
+import Data.Either (isLeft)
 import Data.List (isInfixOf, sort, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (catMaybes, fromMaybe, isJust)
@@ -289,6 +290,11 @@ tests =
               ("UserUnit", boxes <> " /UserUnit 2", ["MediaBox", "BleedBox", "TrimBox", "UserUnit"])
             ]
         ],
+      testCase "root ADR 0847 I5: the trimmed size of a page is that shown, with Rotate and UserUnit" $ do
+        let sizes page = pageTrimSizes (written (fixOf (withBoxes page)))
+        map sizes [boxes, boxes <> " /Rotate 180", boxes <> " /Rotate 90", boxes <> " /Rotate -90", boxes <> " /UserUnit 2", "/MediaBox [0 0 200 300]", "/MediaBox [0 0 200 300] /CropBox [5 5 195 295]"]
+          @?= map (Right . pure) [(160, 260), (160, 260), (260, 160), (260, 160), (320, 520), (200, 300), (190, 290)]
+        assertBool "not a PDF" (isLeft (pageTrimSizes "not a PDF")),
       testCase "root ADR 0799 I2: pages of the same UserUnit are taken" $ do
         let base = written (onLeaf 1 (withBoxes (boxes <> " /UserUnit 2")) (book 2))
         r <- done (replaceOne base 1 (written (fixOf (withBoxes (boxes <> " /UserUnit 2.0")))))

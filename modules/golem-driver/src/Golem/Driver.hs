@@ -90,7 +90,7 @@ import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, SomeException, mask_, onException, try)
 import Control.Exception qualified as Exception
-import Control.Monad (forM, forM_, guard, join, mfilter, unless, void, when, (<=<))
+import Control.Monad (forM, forM_, guard, join, mfilter, unless, void, when, zipWithM, (<=<))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Encoding qualified as Json
 import Data.Bifunctor (first)
@@ -154,6 +154,7 @@ import Golem.Evaluate.Stages (EvaluateStage (..), StageObserver (..))
 import Golem.Html
 import Golem.Length (Sp (..))
 import Golem.Length qualified as GL
+import Golem.Length.Decimal (showRationalDigits)
 import Golem.Markdown (MarkdownConfig (..), renderMarkdown)
 import Golem.Numerals.Format (MarkFormat (..))
 import Golem.Numerals.ListMarkers (defaultNumberFormat)
@@ -164,6 +165,7 @@ import Golem.Parser.Read (ReadFailure (..), readInfo, readTomlFile)
 import Golem.Pdf qualified as P
 import Golem.Pdf.Object (ObjOf (..))
 import Golem.Pdf.Rect (Rect (..))
+import Golem.Pdf.Replace (pageTrimSizes)
 import Golem.Preflight (MissingGlyph (..), characterText, check, checkBleed, missingGlyphs, missingInPictures, pageChecks)
 import Golem.Preflight.FontTables (fontTables)
 import Golem.Preflight.PageRuns (runCount)
@@ -176,7 +178,7 @@ import Golem.Project.Files (Files (..), diskFiles, memoryFiles)
 import Golem.Project.Galley (bundledGalleyText, galleyArea, resolveGalley, withoutGalley)
 import Golem.Project.Manifest qualified as PM
 import Golem.Project.Paths (PathError (..), normalizeRelative, pathErrorMessage)
-import Golem.Project.Production (Binding (..), instructionsJson, instructionsOf, instructionsText)
+import Golem.Project.Production (Binding (..), BoundInsert (..), Insert (..), InsertPosition (..), Production (..), boundOrder, instructionsJson, instructionsOf, instructionsText)
 import Golem.Project.Publication (EditionName)
 import Golem.Project.Style.Checks (parseStyle, styleSpanAt, styleWithoutPlateOrder)
 import Golem.Project.Style.Fonts (FontFile (..), FontPin (..), fontFiles, fontFilesWithLicenses, fontHashDiagnostics, fontLicenseKeyDiagnostics, fontPinFacts, loadStyle, roleFontPins)
@@ -2705,6 +2707,9 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
   -- G08008: code in the body role without [fonts.code] (golem-driver ADR 0017)
   -- G07045: kenten the PDF does not draw, with ruby (golem-driver ADR 0019)
   let fontNotice = codeFontNotice diagFid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)
+  (insertFaults, sheets) <- case r of
+    Right ((_, _, view, _, _), _) | printed -> readInserts opts e name view
+    _ -> pure ([], [])
   case r of
     Left ds -> do
       -- with a figure colour, a figure Golem cannot read stops the PDF as a failed conversion did
@@ -2714,12 +2719,12 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
       pure ([], ds <> fontNotice, Nothing)
     Right ((output, notices, view, starts, screenOutput), fonts)
       -- golem preflight keeps the PDF in memory (golem-cli ADR 0006)
-      | inMemory -> pure ([], notices <> fontNotice <> glyphs, Just (pdfBytes output, view, Nothing))
+      | inMemory -> pure ([], notices <> fontNotice <> glyphs <> insertFaults, Just (pdfBytes output, view, Nothing))
       -- G08100, G08103, G07127 and G07128 are errors in prod and stop the PDF; the PDF of an earlier build goes too (docs/adr 0081, docs/adr/0268, docs/adr/0389)
       -- G07128 is reported by buildCore, and only stops the PDF here
-      | hasErrors (map (adjustForProfile (optProfile opts)) (glyphs <> notices <> pdfSidenoteIndents opts e diagFid)) -> do
+      | hasErrors (map (adjustForProfile (optProfile opts)) (glyphs <> notices <> insertFaults <> pdfSidenoteIndents opts e diagFid)) -> do
           when (isNothing approve && not keepPrevious) (mapM_ cleanDir dirs)
-          pure ([], notices <> fontNotice <> glyphs, Nothing)
+          pure ([], notices <> fontNotice <> glyphs <> insertFaults, Nothing)
       | otherwise -> do
           confirmed <- maybe (pure (Right ())) (\confirm -> confirm fonts) approve
           case confirmed of
@@ -2740,7 +2745,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                       [(name, bytes), ("pages.json", TE.encodeUtf8 (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) sourceStarts))]
                         <> [(file, plate) | (_, file, plate) <- plateFiles]
                         <> json
-                        <> productionFiles e name bytes view
+                        <> productionFiles e sheets name bytes view
                         <> sourceMap
                         <> [("forced-print.json", BL.toStrict (forcedRecord (diagnosticSources (diagFid == evStyleFile e) e) (optForcePrint opts) bytes (filter isForced notices))) | not (Set.null (optForcePrint opts))]
                   else
@@ -2765,7 +2770,7 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
                             recordOut = dir </> "forced-print.json"
                         when forced $
                           BL.writeFile recordOut (forcedRecord (diagnosticSources (diagFid == evStyleFile e) e) (optForcePrint opts) bytes (filter isForced notices))
-                        let instructions = productionFiles e name bytes view
+                        let instructions = productionFiles e sheets name bytes view
                         forM_ instructions $ \(file, content) -> BS.writeFile (dir </> file) content
                         unless (null plates) (BL.writeFile platesOut (printPlatesJson bytes plates))
                         -- the bytes made for a file next to the PDF are written as they are: writePrepared would make the PDF again (root ADR 0881)
@@ -2790,16 +2795,63 @@ writePdfTarget root approve shared inMemory printed screen opts e diagFid book b
         x4 = printed && isJust (stIntent (evStyle e))
         glyphs = [(diagnostic "G08100" (if x4 then Error else Warning) (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
 
-{- | production.json and production.txt of a PDF for print, by its name and
-its bytes, of a book with [production] (root ADR 0842).
+-- | An insert as it is bound, with the name and the bytes of the PDF printed on it.
+type Sheet = (Insert, Maybe (FilePath, BS.ByteString))
+
+{- | The inserts of [production] in the order they are bound, with their
+PDFs, and what stops the PDF of the book by its name: G08165 for a place
+after the last page, G08166 for a PDF that cannot be read and G08167 for
+one that does not fit its sheets (root ADR 0847).
 -}
-productionFiles :: Evaluated -> FilePath -> BS.ByteString -> View -> [(FilePath, BS.ByteString)]
-productionFiles e name bytes view =
+readInserts :: BuildOptions -> Evaluated -> FilePath -> View -> IO ([Diagnostic], [Sheet])
+readInserts opts e book view = first concat . unzip <$> mapM sheet (boundOrder (maybe [] prodInserts (manifestProduction (projectManifest project))))
+  where
+    project = evProject e
+    pageCount = length (vwPages view)
+    sheet (index, insert, name) = do
+      let fault key code = diagnostic code Error (PM.manifestValueAt (projectManifestFile project) (projectManifestText project) (map PM.ValueKey ["production", "inserts"] <> (PM.ValueIndex index : map PM.ValueKey key)))
+          late =
+            [ fault ["position", "after-page"] "G08165" ("after-page = " <> T.show n <> " の後ろに、本文のページがありません（全 " <> T.show pageCount <> " ページ）。本文の後に入れるなら position = \"back\" と書きます")
+            | AfterPage n <- [insPosition insert],
+              n >= pageCount
+            ]
+          artwork = fault ["artwork"]
+      case (,) <$> insArtwork insert <*> name of
+        Nothing -> pure (late, (insert, Nothing))
+        Just (path, copy) -> do
+          bytes <- try (readOutputAsset (optFiles opts) path) :: IO (Either IOException BS.ByteString)
+          let wrong = case bytes of
+                _ | copy == book -> [artwork "G08166" ("別紙の PDF の写しと本の PDF が、同じ名前になります: " <> T.pack copy)]
+                Left _ -> [artwork "G08166" ("別紙の PDF を読めません: " <> T.pack path)]
+                Right pdf -> either (\why -> [artwork "G08166" ("別紙の PDF を読めません: " <> T.pack path <> "（" <> why <> "）")]) (map (artwork "G08167") . unfit insert) (pageTrimSizes pdf)
+          pure (late <> wrong, (insert, (copy,) <$> either (const Nothing) Just bytes))
+    -- a side of each leaf is a page, of the size of the book to 0.01 mm
+    unfit insert sizes =
+      [ "別紙の PDF は " <> T.show (length sizes) <> " ページです。leaves = " <> T.show (insLeaves insert) <> " の表と裏に刷る " <> T.show (2 * toInteger (insLeaves insert)) <> " ページにします"
+      | toInteger (length sizes) /= 2 * toInteger (insLeaves insert)
+      ]
+        <> take
+          1
+          [ "別紙の PDF の " <> T.show n <> " ページめの仕上がりは " <> size (toMm w) (toMm h) <> " で、本文の " <> size width height <> " と違います"
+          | Rect _ _ trimW trimH : _ <- [map pfTrimBox (vwFrames view)],
+            let (width, height) = (GL.fromSp GL.Mm trimW, GL.fromSp GL.Mm trimH),
+            (n, (w, h)) <- zip [1 :: Int ..] sizes,
+            abs (toMm w - width) > 1 / 100 || abs (toMm h - height) > 1 / 100
+          ]
+    toMm pt = pt * 254 / 720
+    size w h = "幅 " <> showRationalDigits 3 w <> " mm、高さ " <> showRationalDigits 3 h <> " mm"
+
+{- | production.json and production.txt of a PDF for print, by its name and
+its bytes, of a book with [production] (root ADR 0842), and the PDFs of
+its inserts (root ADR 0847).
+-}
+productionFiles :: Evaluated -> [Sheet] -> FilePath -> BS.ByteString -> View -> [(FilePath, BS.ByteString)]
+productionFiles e sheets name bytes view =
   [ file
   | Just production <- [manifestProduction (projectManifest (evProject e))],
     Rect x y w h : _ <- [map pfTrimBox (vwFrames view)],
-    let made = instructionsOf production side (T.pack name) (pdfDigestHex bytes) (toInteger (length (vwPages view))) (x, y, x + w, y + h),
-    file <- [("production.json", BL.toStrict (instructionsJson made)), ("production.txt", TE.encodeUtf8 (instructionsText made))]
+    let made = instructionsOf production [BoundInsert insert (bimap T.pack pdfDigestHex <$> printed) | (insert, printed) <- sheets] side (T.pack name) (pdfDigestHex bytes) (toInteger (length (vwPages view))) (x, y, x + w, y + h),
+    file <- [("production.json", BL.toStrict (instructionsJson made)), ("production.txt", TE.encodeUtf8 (instructionsText made))] <> mapMaybe snd sheets
   ]
   where
     side =
@@ -3038,7 +3090,10 @@ data PreparedNamedPdf = PreparedNamedPdf
     -- | G07128 of its layout, which stops the PDF where it is an error
     npSidenotes :: ![Diagnostic],
     -- | G07173 of its folds (root ADR 0797) and G08162 of its plates (root ADR 0837), reported when it is written
-    npFoldWarnings :: [Diagnostic]
+    npFoldWarnings :: [Diagnostic],
+    -- | what is wrong with the inserts of [production], which stops the PDF (root ADR 0847)
+    npInsertFaults :: [Diagnostic],
+    npSheets :: [Sheet]
   }
 
 -- | Write the named PDFs, a group of the same crop marks at a time.
@@ -3056,7 +3111,7 @@ namedPdfGroups opts requests
 prepareNamedPdfs :: (CropMarks -> PdfComposition) -> Bool -> BuildOptions -> Evaluated -> FileId -> Book -> Map Text [EntryPart Inline] -> [(PdfOutputName, ResolvedPdfOutput)] -> IO [PreparedNamedPdf]
 prepareNamedPdfs _ _ _ _ _ _ _ [] = pure []
 prepareNamedPdfs composition inMemory opts e fid book bib group@((_, firstSetting) : _) =
-  zipWith prepared group <$> renderGroup (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
+  zipWithM prepared group =<< renderGroup (optTimings opts) (composition (optMarks groupOpts)) golemVersion input (map withSettings group)
   where
     renderGroup
       | not inMemory && optSourceMap opts && not (hasPdfConcealment project book) = renderNamedPdfOutputsWithSourceMap SourceMapReleasing
@@ -3073,14 +3128,17 @@ prepareNamedPdfs composition inMemory opts e fid book bib group@((_, firstSettin
           effectiveStyle = style {stIntent = resolvedPdfIntent setting}
           identity = TE.encodeUtf8 ("named-pdf " <> pdfOutputNameText name <> " " <> T.pack (show setting))
        in (setting, input {piProject = namedProject, piStyle = effectiveStyle, piInputs = piInputs input <> [identity]})
-    prepared (name, setting) output =
-      PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)) (pdfSidenoteIndents groupOpts e fid) [d | Right ((_, _, view, _), _) <- [output], d <- foldWarnings groupOpts e fid view <> (if resolvedPdfBase setting == PdfBasePrint then plateWarnings fid view else [])]
+    prepared (name, setting) output = do
+      (faults, sheets) <- case output of
+        Right ((_, _, view, _), _) | resolvedPdfBase setting == PdfBasePrint -> readInserts opts e (pdfFileName (mdId (manifestMetadata manifest))) view
+        _ -> pure ([], [])
+      pure $ PreparedNamedPdf name setting groupOpts e output (codeFontNotice fid style (withFrameMarkup book) <> kentenRubyNotices (withFrameMarkup book)) (pdfSidenoteIndents groupOpts e fid) [d | Right ((_, _, view, _), _) <- [output], d <- foldWarnings groupOpts e fid view <> (if resolvedPdfBase setting == PdfBasePrint then plateWarnings fid view else [])] faults sheets
 
 -- | What the making of a named PDF reports: the errors that stopped it, or its notices and the characters without a glyph.
 namedPdfReports :: PreparedNamedPdf -> [Diagnostic]
 namedPdfReports p = case npOutput p of
   Left ds -> ds
-  Right ((_, notices, view, _), _) -> notices <> [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view]
+  Right ((_, notices, view, _), _) -> notices <> [(diagnostic "G08100" Warning (mgSpan m) (mgMessage m)) {diagFacts = mgFacts m} | m <- missingGlyphs view] <> npInsertFaults p
 
 -- | 'namedPdfReports' with what else stops the PDF where it is an error in the profile.
 namedPdfFindings :: PreparedNamedPdf -> [Diagnostic]
@@ -3115,7 +3173,7 @@ publishNamedPdf root inMemory p = fmap (namedPdfResult p) $ case npOutput p of
               [ ("pages.json", TE.encodeUtf8 (pagesJson (Map.map (\sf -> (sfPath sf, sfText sf)) (projectSources project)) starts))
               | resolvedPdfBase setting == PdfBasePrint
               ]
-                <> concat [productionFiles e filename bytes view | resolvedPdfBase setting == PdfBasePrint]
+                <> concat [productionFiles e (npSheets p) filename bytes view | resolvedPdfBase setting == PdfBasePrint]
         sourceMap <- if resolvedPdfBase setting == PdfBasePrint then sourceMapArtifact opts e bytes view Nothing else pure []
         outcome <- try (publishPdfDirectory dir ((filename, bytes) : pages <> sourceMap)) :: IO (Either IOException [FilePath])
         pure $ case outcome of

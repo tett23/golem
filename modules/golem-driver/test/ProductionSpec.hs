@@ -1,7 +1,22 @@
 {- | The production instructions next to the PDF for print (root ADR 0842), as a
 build writes them. What golem cover takes from them is tested in golem-cli.
 -}
-module ProductionSpec (productionTests) where
+module ProductionSpec
+  ( productionTests,
+
+    -- * For the tests of what else the instructions have
+    Written (..),
+    b6Style,
+    fieldsOf,
+    fileOf,
+    hex,
+    make,
+    makeWith,
+    manifestWith,
+    pages,
+    pdfOf,
+  )
+where
 
 import Control.Monad (forM_)
 import Data.Aeson (Value (..), eitherDecodeStrict')
@@ -50,8 +65,12 @@ data Written = Written {mFiles :: Map.Map FilePath BS.ByteString, mErrors :: [T.
 
 -- | The files under build/ of a project.
 make :: (BuildOptions -> BuildOptions) -> BS.ByteString -> BS.ByteString -> T.Text -> IO Written
-make options manifest style source = withSystemTempDirectory "golem-production" $ \tmp -> do
-  writeProject tmp manifest style source []
+make = makeWith []
+
+-- | The files under build/ of a project with files besides its chapter.
+makeWith :: [(FilePath, BS.ByteString)] -> (BuildOptions -> BuildOptions) -> BS.ByteString -> BS.ByteString -> T.Text -> IO Written
+makeWith more options manifest style source = withSystemTempDirectory "golem-production" $ \tmp -> do
+  writeProject tmp manifest style source more
   r <- build (options (defaultOptions tmp) {optTargets = Just [TargetPdf], optFonts = fakeProvider})
   there <- doesDirectoryExist (tmp </> "build")
   files <- if there then buildFiles (tmp </> "build") else pure Map.empty

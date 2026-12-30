@@ -197,7 +197,49 @@ coverTests =
         refused "file" right (swap "\"production.json\"" "\"../production.json\"" cover) keep
         refused "mode" right (swap "\"mode\": \"production\"" "\"mode\": \"automatic\"" cover) keep
         refused "bodyPages" right (swap "\"file\"" "\"bodyPages\": 97, \"file\"" cover) keep,
-      testCase "root ADR 0842 A2: a book made again with two pages more has a spine thicker by a leaf" $
+      testCase "root ADR 0847 I2: the spine has the sheets of production.json, and sheets not of its table are refused" $ do
+        let sheet =
+              [ ("kind", String "title"),
+                ("position", String "after-page"),
+                ("afterPage", Number 16),
+                ("leaves", Number 1),
+                ("paper", bodyPaper),
+                ("color", Null),
+                ("pdf", String "insert-1.pdf"),
+                ("pdfSha256", String (hexOf "sheet"))
+              ]
+            flyleaf = change [("kind", String "flyleaf"), ("position", String "front"), ("afterPage", Null), ("color", String "黒"), ("pdf", Null), ("pdfSha256", Null)]
+            change = foldr (uncurry KeyMap.insert) (KeyMap.fromList sheet)
+            order sheets = instructions [("inserts", toJSON (map Object sheets)), ("blockThicknessMm", Number 5.1)]
+        withOrder (order [flyleaf, change []]) (produced "cover" "left" "" []) $ \root run -> do
+          run >>= (@?= (ExitSuccess, ""))
+          fields <- objectOf =<< BS.readFile (root </> "out/finishing.json")
+          case KeyMap.lookup "spine" fields of
+            Just (Object spine) -> KeyMap.lookup "widthMm" spine @?= Just (Number 5.1)
+            other -> assertFailure (show other)
+        forM_
+          ( [KeyMap.delete key (change []) | (key, _) <- sheet]
+              <> map
+                change
+                [ [("kind", String "bookmark")],
+                  [("position", String "middle")],
+                  [("afterPage", Null)],
+                  [("position", String "front")],
+                  [("leaves", Number 0)],
+                  [("paper", Null)],
+                  [("color", String "")],
+                  [("pdf", String "../insert-1.pdf")],
+                  [("pdfSha256", Null)],
+                  [("pdfSha256", String "00")],
+                  [("added", Null)]
+                ]
+          )
+          $ \wrong -> withOrder (order [wrong]) (produced "cover" "left" "" []) $ \root run -> do
+            (code, err) <- run
+            assertEqual (show wrong) (ExitFailure 1) code
+            assertBool err ("inserts" `isInfixOf` err)
+            doesDirectoryExist (root </> "out") >>= (@?= False),
+      testCase "root ADR 0842 A2, root ADR 0847 A3: a book made again with two pages more, or with flyleaves, has a spine thicker by them" $
         withSystemTempDirectory "golem-cover-book" $ \root -> do
           latin <- BS.readFile "../golem-font/test/fonts/SourceSansPro-Regular.otf"
           ja <- BS.readFile "../golem-font/test/fonts/SourceHanSans-Regular_subset.otf"
@@ -221,7 +263,10 @@ coverTests =
                 case KeyMap.lookup "spine" fields of
                   Just (Object spine) -> pure (KeyMap.lookup "widthMm" spine)
                   other -> assertFailure (show other)
-          mapM spineOf [(160, "first"), (162, "second")] >>= (@?= [Just (Number 8.3), Just (Number 8.4)]),
+          mapM spineOf [(160, "first"), (162, "second")] >>= (@?= [Just (Number 8.3), Just (Number 8.4)])
+          -- root ADR 0847 A3: two flyleaves widen the spine by their thickness
+          appendFile (root </> "manifest.toml") (concat ["\n[[production.inserts]]\nkind = \"flyleaf\"\nposition = \"" <> place <> "\"\npaper = { name = \"iro\", grammage-gsm = 80, thickness-mm = 0.15 }\n" | place <- ["front", "back"]])
+          spineOf (160, "third") >>= (@?= Just (Number 8.6)),
       needsTool "qpdf" (findExecutable "qpdf") $ \locateQpdf ->
         testCase "root ADR 0697 A2: qpdf --check and --json verify cover PDF boxes" $
           withSystemTempDirectory "golem-cover-qpdf-test" $ \root -> do
