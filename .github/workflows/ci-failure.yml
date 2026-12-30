@@ -17,6 +17,7 @@ on:
       - Browser
       - Debug RTS nightly
       - Enum
+      - LaTeX fuzz nightly
       - Models nightly
       - Models
       - Pagination proof
