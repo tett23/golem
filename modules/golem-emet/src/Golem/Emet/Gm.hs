@@ -24,6 +24,7 @@ where
 import Codec.CBOR.Term (Term (..))
 import Control.Applicative ((<|>))
 import Control.Monad.State.Strict (State, evalState, get, modify', put, runState)
+import Data.Bifunctor (first, second)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Either (partitionEithers)
@@ -477,8 +478,8 @@ loadEmbedProgram source roots = do
         [ diagnostic "E05110" Error sp ("要求 command は @filter の関数と種類の注釈の無い関数にだけ書けます: @" <> kind <> " " <> Embed.exName ex)
         | (root, _, resolvedList, _) <- entriesAndExports,
           ex <- map reExport resolvedList,
-          kind : _ <- [[eaName a | a <- Embed.exAnnotations ex, eaName a `elem` ["inline", "block", "book"]]],
           effect `T.isInfixOf` Embed.exSignature ex,
+          kind : _ <- [[eaName a | a <- Embed.exAnnotations ex, eaName a `elem` ["inline", "block", "book"]]],
           Just (Just (fid, li, txt)) <- [Map.lookup root cache],
           let off = emetOffset li (Embed.exDeclarationLine ex) 1
               start = off + BS.length (fst (BS.breakSubstring (TE.encodeUtf8 effect) (BS.drop off (TE.encodeUtf8 txt))))
@@ -1139,7 +1140,7 @@ hostNodes fallback calls carried = nodes
         pure [ValCon c (inner <> carries)]
       other -> pure [other]
     placeOf = hostPlace fallback calls carried
-    report d = modify' (\(errs, found) -> (errs, d : found))
+    report d = modify' (second (d :))
     at place x = do
       sp <- placeOf place
       map (putAt sp) <$> nodes x
@@ -1174,7 +1175,7 @@ hostPlace fallback calls carried = \case
       [ValCon "Text" fields@(ValString t : _)]
         | i < 0 || i > j || j > toInteger (T.length t) -> do
             let d = diagnostic "G02355" Error fallback ("Inline.spanOf の範囲が地の文の外です: " <> T.pack (show i) <> " から " <> T.pack (show j) <> "（地の文の長さ " <> T.pack (show (T.length t)) <> "）")
-            modify' (\(errs, found) -> (d : errs, found))
+            modify' (first (d :))
             pure Nothing
         | otherwise -> pure (sourceOf carried fields >>= \sp -> originSpan sp t (fromInteger i) (fromInteger j))
       [ValCon _ fields] -> pure (sourceOf carried fields)
