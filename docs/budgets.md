@@ -39,6 +39,16 @@
 キャッシュの合計とプルリクエストの CI の時間の計測のコマンドは、手元では GitHub の API を `gh` で読む。
 `.github/workflows/budget.yml` の計測のジョブはトークンを持たないので、前のジョブが API の応答や集計結果をファイルに書き、計測のコマンドは環境変数 `GOLEM_CACHE_USAGE`、`GOLEM_CI_JOBS_DIR`、`GOLEM_CI_SKIPS_FILE`、および `GOLEM_LONG_PARAGRAPH_FILE` の指すファイルから読む（[root ADR 0706](adr/0706-report-scheduled-ci-failures-and-budgets-in-issues.md)、[root ADR 0735](adr/0735-budget-zero-test-skips.md)、[root ADR 0766](adr/0766-budget-long-paragraph-typesetting-time.md)）。
 
+## 手元のマシンで測る予算
+
+次の予算は、空いた M1 Max の壁時計で決めたので、CI では確かめない。
+シートの組版か言語サーバーを速さに関わる形で変えたときに、手元で測る。
+計測のコマンドは、最後の行に `median` と中央値の秒を出す。
+
+| 名前 | 上限 | 計測のコマンド | ADR | 最後の計測 |
+| --- | --- | --- | --- | --- |
+| シートだけの組版の時間 | 30 ページまでのシートで一文を直した後の `golem/sheetPdf` が、5 回の中央値で 2.5 秒 | `sh scripts/samples/sheet-pdf.sh --measure 5 <本のフォルダ> <シート>` | [root ADR 0830](adr/0830-build-only-the-open-sheet-in-the-language-server.md) A2、A3 | [2026-12-31](benchmarks/2026-12-31-sheet-pdf-time.md)：0.75 秒から 1.16 秒 |
+
 ## テストと CI の中で強制する上限
 
 次の上限は、テストや CI のスクリプトが、超えたときに止めるか落とすことで強制する。
