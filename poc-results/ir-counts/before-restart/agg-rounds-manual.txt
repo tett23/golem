@@ -1,0 +1,116 @@
+          1268727808  maximum resident set size
+                   0  average shared memory size
+  
+book [('FileId', 39591), ('SrcSpan', 39567), ('Text', 23098), ('Nothing', 15418), ('CharStyle', 10274), ('Block', 3744), ('Just', 3357), ('False', 3136), ('Paragraph', 2755), ('CodeLine', 1716), ('DefGroup', 784), ('ListItem', 523), ('Resolved', 448), ('Heading', 385), ('HeadingAttrs', 385), ('Code', 348), ('CodeBlock', 348), ('RefTitle', 302), ('True', 288), ('IndexEntry', 240), ('IndexMark', 240), ('IndexPoint', 240), ('AlignLeft', 226), ('Ref', 191), ('RefPage', 191), ('RefNumber', 146), ('Number', 140), ('Table', 109), ('TableBlock', 109), ('BulletList', 104), ('Note', 73), ('AlignDefault', 38), ('DefList', 30), ('Cite', 27), ('CiteItem', 27), ('Document', 24), ('Ruby', 24), ('RubyAnnotation', 24), ('RubyBefore', 24), ('RubyOptions', 24), ('RubyOverhangBoth', 24), ('Link', 10), ('StyleRef', 7), ('Figure', 4), ('FigureBlock', 4)]
+round.grid intervals	28	28	28
+round.grid interval flows	4189	4189	4189
+round.grid flows	4165	4165	4165
+round units	4845	4845	4845
+round unit inlines (top)	20546	20686	20686
+round units with ref-page	165	165	165
+round ref-page inlines	191	191	191
+round labels referenced	79	79	79
+round composed units	4358	4358	4358
+round composed tables	109	109	109
+round composed code blocks	348	348	348
+round composed lines	11667	11679	11679
+round cItems	500477	500687	500687
+round cItems Box	260712	260852	260852
+round cItems Glue	214077	214147	214147
+round cItems Penalty	25688	25688	25688
+round cItems Glue zero	7	7	7
+round SetLine	15339	15352	15352
+round SetLine table	3097	3098	3098
+round SetLine note lines	151	151	151
+round line items	498986	499184	499184
+round line items Box	270496	270636	270636
+round line items Glue	207178	207236	207236
+round line items Penalty	21312	21312	21312
+round table line items	47266	47265	47265
+round box chars	361671	362501	362501
+round FlowAt	4951	4951	4951
+round LineBox	15343	15356	15356
+round PageOut	581	581	581
+round pages	576	576	576
+round slots	14052	14066	14066
+round labels	102	102	102
+round marks	241	241	241
+round.unitkinds UCode	348	348	348
+round.unitkinds UFigure	4	4	4
+round.unitkinds UHeading	385	385	385
+round.unitkinds UPara	2704	2704	2704
+round.unitkinds UTable	109	109	109
+round.unitkinds UTocEntry	299	299	299
+round.unitkinds other	996	996	996
+round.flow BreakPage	2	2	2
+round.flow BreakRecto	1	1	1
+round.flow CodeGeometry	348	348	348
+round.flow ColumnSet	1	1	1
+round.flow FBreak	1	1	1
+round.flow FCode	348	348	348
+round.flow FDefTerm	784	784	784
+round.flow FFigure	1	1	1
+round.flow FHeading	385	385	385
+round.flow FKeepNext	10	10	10
+round.flow FParagraph	3183	3183	3183
+round.flow FRestoreColumns	1	1	1
+round.flow FSection	2	2	2
+round.flow FSpace	122	122	122
+round.flow FStanza	1	1	1
+round.flow FSwitchColumns	1	1	1
+round.flow FTable	109	109	109
+round.flow FWrapped	3	3	3
+round.flow False	4348	4348	4348
+round.flow FileId	324	324	324
+round.flow Keep	3532	3532	3532
+round.flow LineBox	15339	15352	15352
+round.flow NoteBody	73	73	73
+round.flow NoteId	73	73	73
+round.flow OfSection	2	2	2
+round.flow SrcSpan	324	324	324
+round.flow True	26	26	26
+round.slots SCode	377	378	378
+round.slots SFigure	1	1	1
+round.slots SHeading	385	385	385
+round.slots SLine	13286	13299	13299
+round.slots SWrapped	3	3	3
+round.next changed labels	102	0	0
+round.next changed labels referenced	79	0	0
+round.next changed marks	241	13	0
+round.next cuts	0	0	0
+round.next next units count	4845	4845	4845
+round.next next widths equal	1	1	1
+round.next next units differ	170	13	0
+round.next next units with changed ref	165	0	0
+round.next next first differing unit	4630	4632	-1
+round.next next first changed ref unit	8	-1	-1
+round.grid whole reused	-	0	1
+round.grid key equal	-	1	1
+round.grid prefix intervals reused	-	5	28
+round.grid prefix flows reused	-	596	4189
+round.grid intervals equal at place	-	5	28
+round.grid flows before first change	-	806	4165
+round.vsprev reusable (same count and widths)	-	1	1
+round.vsprev units not refersToPage and equal	-	4510	4667
+round.vsprev text units recomposed	-	330	173
+round.vsprev tables recomposed	-	5	5
+round.vsprev recomposed with equal lines	-	0	160
+round.vsprev recomposed with equal line count	-	318	173
+round.vsprev composed lines recomposed	-	1005	848
+round.vsprev pages	-	576	576
+round.vsprev pages with other structure	-	33	0
+round.vsprev pages with other lines	-	128	3
+round.vsprev first page with other lines	-	2	571
+round.vsprev PageOut equal	-	88	581
+round.vsprev flow equal	-	931	4951
+pages 11
+  pdUses 0
+  pdLines 0
+  pdLines uses 0
+  pdFigureUses 0
+  gpRuns 0
+  gpViews 0
+  gpViews glyph 0 0
+  glyphs distinct by font 0
+  same font size colour look leaf as previous 0
+  same span as previous 0

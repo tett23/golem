@@ -1,0 +1,11 @@
+assumed	instr=238.0	alloc=44.59	copied=9.15	mut=35.891	gc=12.532	rss=3626	load=192	pdf=3052fa10c08e	map=a54048d9e181	pdfbytes=8938553
+off	instr=272.8	alloc=52.43	copied=11.27	mut=30.113	gc=12.046	rss=3413	load=193	pdf=3052fa10c08e	map=a54048d9e181	pdfbytes=8938553
+off	instr=274.0	alloc=52.43	copied=11.32	mut=31.628	gc=13.215	rss=3425	load=180	pdf=3052fa10c08e	map=a54048d9e181	pdfbytes=8938553
+p3all	instr=225.7	alloc=42.12	copied=8.89	mut=28.199	gc=11.977	rss=3337	load=186	pdf=9b87f01ad762	map=1dd50c2b0a34	pdfbytes=6801909
+p3merge	instr=257.7	alloc=48.64	copied=9.92	mut=37.386	gc=15.648	rss=3462	load=186	pdf=8fc616448314	map=ea0fcec7be13	pdfbytes=8779402
+p3noviews	instr=254.1	alloc=49.36	copied=9.30	mut=34.641	gc=13.110	rss=3292	load=195	pdf=3052fa10c08e	map=a54048d9e181	pdfbytes=8938553
+p3off	instr=255.7	alloc=49.42	copied=9.85	mut=25.778	gc=10.527	rss=3548	load=183	pdf=3052fa10c08e	map=a54048d9e181	pdfbytes=8938553
+p3tj	instr=248.2	alloc=47.95	copied=9.65	mut=27.679	gc=11.491	rss=3481	load=185	pdf=9b87f01ad762	map=1dd50c2b0a34	pdfbytes=6801909
+seq	instr=255.2	alloc=49.42	copied=9.77	mut=34.755	gc=12.938	rss=3505	load=197	pdf=3052fa10c08e	map=a54048d9e181	pdfbytes=8938553
+seq	instr=257.7	alloc=49.42	copied=9.97	mut=29.717	gc=11.728	rss=3439	load=182	pdf=3052fa10c08e	map=a54048d9e181	pdfbytes=8938553
+13:43  1 user, load averages: 180.65 187.79 201.41

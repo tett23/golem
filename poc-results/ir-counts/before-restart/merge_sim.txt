@@ -1,0 +1,16 @@
+== manual
+now 25112796 / 3929659
+joined BT 20020944 (-20.3%) / 3751936 (-4.5%)
+TJ 8512066 (-66.1%) / 1723758 (-56.1%)
+TJ operators 49046, glyphs joined 369177
+== samples/kanikosen
+now 3967126 / 530441
+joined BT 2804320 (-29.3%) / 497622 (-6.2%)
+TJ 827359 (-79.1%) / 216108 (-59.3%)
+TJ operators 6074, glyphs joined 58267
+== samples/math/logic
+now 4699326 / 674282
+joined BT 3872290 (-17.6%) / 656239 (-2.7%)
+TJ 2266174 (-51.8%) / 408499 (-39.4%)
+TJ operators 18607, glyphs joined 50001
+[ 9 of 10] Compiling Golem.Doc.Url    ( src/Golem/Doc/Url.hs, /private/tmp/claude-clones/g

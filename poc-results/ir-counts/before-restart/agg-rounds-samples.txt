@@ -1,0 +1,167 @@
+== kanikosen
+round.grid intervals	1
+round.grid interval flows	865
+round.grid flows	865
+round units	865
+round unit inlines (top)	2879
+round units with ref-page	0
+round ref-page inlines	0
+round labels referenced	0
+round composed units	865
+round composed tables	0
+round composed code blocks	0
+round composed lines	1909
+round cItems	115550
+round cItems Box	61222
+round cItems Glue	50492
+round cItems Penalty	3836
+round cItems Glue zero	0
+round SetLine	1909
+round SetLine table	0
+round SetLine note lines	0
+round line items	113641
+round line items Box	61222
+round line items Glue	49479
+round line items Penalty	2940
+round table line items	0
+round box chars	64989
+round FlowAt	865
+round LineBox	1909
+round PageOut	126
+round pages	126
+round slots	1909
+round labels	0
+round marks	0
+round.unitkinds UHeading	12
+round.unitkinds UPara	853
+round.flow FHeading	12
+round.flow FParagraph	853
+round.flow Keep	853
+round.flow LineBox	1909
+round.slots SHeading	12
+round.slots SLine	1897
+round.next changed labels	0
+round.next changed labels referenced	0
+round.next changed marks	0
+round.next cuts	0
+round.next next units count	865
+round.next next widths equal	1
+round.next next units differ	0
+round.next next units with changed ref	0
+round.next next first differing unit	-1
+round.next next first changed ref unit	-1
+pages 0
+== logic
+round.grid intervals	10	10
+round.grid interval flows	1333	1333
+round.grid flows	1324	1324
+round units	1331	1331
+round unit inlines (top)	8946	8946
+round units with ref-page	0	0
+round ref-page inlines	0	0
+round labels referenced	0	0
+round composed units	1014	1014
+round composed tables	15	15
+round composed code blocks	0	0
+round composed lines	2108	2108
+round cItems	103439	103439
+round cItems Box	51000	51000
+round cItems Glue	45993	45993
+round cItems Penalty	6446	6446
+round cItems Glue zero	24	24
+round SetLine	2263	2263
+round SetLine table	606	606
+round SetLine note lines	0	0
+round line items	101318	101318
+round line items Box	51000	51000
+round line items Glue	44900	44900
+round line items Penalty	5418	5418
+round table line items	3480	3480
+round box chars	52033	52033
+round FlowAt	1346	1346
+round LineBox	2321	2321
+round PageOut	114	114
+round pages	114	114
+round slots	2323	2323
+round labels	292	292
+round marks	0	0
+round.unitkinds UFigure	20	20
+round.unitkinds UHeading	78	78
+round.unitkinds UPara	936	936
+round.unitkinds UTable	15	15
+round.unitkinds other	282	282
+round.flow FFigure	20	20
+round.flow FHeading	68	68
+round.flow FKeepNext	64	64
+round.flow FParagraph	903	903
+round.flow FRuled	10	10
+round.flow FSpace	233	233
+round.flow FStanza	33	33
+round.flow FTable	15	15
+round.flow Just	10	10
+round.flow Keep	936	936
+round.flow LineBox	2301	2301
+round.flow Nothing	20	20
+round.flow RuleGrid	10	10
+round.flow RuleSide	10	10
+round.flow RuledHeading	10	10
+round.slots SFigure	20	20
+round.slots SHeading	78	78
+round.slots SLine	2225	2225
+round.next changed labels	292	0
+round.next changed labels referenced	0	0
+round.next changed marks	0	0
+round.next cuts	0	0
+round.next next units count	1331	1331
+round.next next widths equal	1	1
+round.next next units differ	0	0
+round.next next units with changed ref	0	0
+round.next next first differing unit	-1	-1
+round.next next first changed ref unit	-1	-1
+round.grid whole reused	-	1
+round.grid key equal	-	1
+round.grid prefix intervals reused	-	10
+round.grid prefix flows reused	-	1333
+round.grid intervals equal at place	-	10
+round.grid flows before first change	-	1324
+round.vsprev reusable (same count and widths)	-	1
+round.vsprev units not refersToPage and equal	-	1331
+round.vsprev text units recomposed	-	0
+round.vsprev tables recomposed	-	0
+round.vsprev recomposed with equal lines	-	0
+round.vsprev recomposed with equal line count	-	0
+round.vsprev composed lines recomposed	-	0
+round.vsprev pages	-	114
+round.vsprev pages with other structure	-	0
+round.vsprev pages with other lines	-	0
+round.vsprev first page with other lines	-	0
+round.vsprev PageOut equal	-	114
+round.vsprev flow equal	-	1346
+pages 4
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1379:mathLayoutDiagnostics :: FlowEnv -> [(Int, Unit)] -> [Diagnostic]
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs:1380:mathLayoutDiagnostics fe = concatMap perUnit
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1381-  where
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1382-    pitch = pgLinePitch (feGeom fe)
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1383-    perUnit (i, u) = formulas (i, u) <> concatMap (wide (feMeasure (forUnit fe u)) (lkSize (uLook u))) (uInlines u)
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1384-    wide :: Sp -> Sp -> Inline -> [Diagnostic]
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1385-    wide measure size = \case
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1386-      TikzInline sp _ body opts
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1387-        | (w, _, _) <- linePictureSize (piBook (feInput fe)) (pictureKey body opts),
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1388-          L.zwToSp size w > measure ->
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1389-            [diagnostic "G08802" Warning sp "図が版面の幅または段落の行幅を超えています"]
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1390-      Kenten _ _ xs -> inside xs
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1391-      Color _ _ xs -> inside xs
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1392-      CharStyle _ _ xs -> inside xs
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1393-      OpenTypeFeatures _ _ _ xs -> inside xs
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1394-      FontAxes _ _ _ xs -> inside xs
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1395-      FontFallback _ _ xs -> inside xs
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1396-      Outlined _ xs -> inside xs
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1397-      Link _ _ xs -> inside xs
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1398-      Lang _ _ xs -> inside xs
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1399-      Resolved _ _ _ xs -> inside xs
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1400-      Distribute _ _ xs -> inside xs
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1401-      Boxed _ _ xs -> inside xs
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1402-      _ -> []
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1403-      where
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1404-        inside = concatMap (wide measure size)
+modules/golem-typeset/src/Golem/Typeset/Flow/Build.hs-1405-    formulas (_, u) = case mathFontOf (feFonts fe) (lkFace (uLook u)) of

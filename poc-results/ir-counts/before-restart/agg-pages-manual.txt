@@ -1,0 +1,86 @@
+seqcounts-on/manual	0	cpu=56.79	real=129.15	Ginstr=281.5	RSS=4493	load=235
+seqcounts-on/kanikosen	0	cpu=7.23	real=13.58	Ginstr=38.3	RSS=1293	load=231
+seqcounts-on/logic	0	cpu=9.86	real=26.14	Ginstr=45.1	RSS=1232	load=230
+[26 of 46] Compiling Golem.Typeset.Flow.Types ( src/Golem/Typeset/Flow/Types.hs, /private/tmp/claude-clones/golem-ir-cou
+round.made UCode source	348	348	348
+round.made UFigure source	4	4	4
+round.made UHeading source	385	385	385
+round.made UPara made	26	26	26
+round.made UPara source	2678	2678	2678
+round.made UTable source	109	109	109
+round.made UTocEntry made	299	299	299
+round.made marker	523	523	523
+round.made other made	205	205	205
+round.made other source	791	791	791
+pages 576
+  pdUses 418223
+  pdLines uses 418223
+  gpRuns 418223
+  gpViews 418223
+  same span as previous 392137
+  same font size colour look leaf as previous 376165
+  origin|本文の行|PartBase|source 315159
+  content FontRef 303522
+  content GlyphRun 303522
+  glyphs distinct by font 111965
+  origin|表の行|PartBase|source 36327
+  content LeafId 33810
+  content Tagged 33810
+  origin|コードの行|PartBase|source 22405
+  content Saved 21184
+  content SetColor 21184
+  content Swatch 21184
+  pdLines 19940
+  content Rect 11054
+  content Rule 11050
+  backgrounds 10522
+  content Artifact 9274
+  content Layout 8595
+  content CurveTo 8367
+  origin|コードの行|PartBase|none other 6968
+  origin|本文の行|PartBase|none other 6435
+  origin|目次の行|PartBase|none other 5686
+  origin|脚注の行|PartBase|source 5538
+  origin|フレームの行|PartBase|none other 5364
+  origin|見出しの行|PartBase|source 3821
+  origin|目次の行|PartBase|source 3013
+  content FilledPath 2077
+  content NonZero 2077
+  content Path 2077
+  content SubPath 2077
+  content True 2077
+  origin|本文の行|PartBase|none digit 1733
+  origin|フレームの行|PartBase|none digit 1515
+  origin|目次の行|PartBase|none digit 1203
+  origin|コードの行|PartBase|none digit 799
+  content Pagination 679
+  origin|見出しの行|PartBase|none digit 580
+  rules 531
+  origin|見出しの行|PartBase|none other 504
+  origin|表の行|PartBase|none other 360
+  origin|コードの行|PartBase|none hyphen 184
+  origin|表の行|PartBase|none digit 155
+  origin|キャプションの行|PartBase|source 139
+  content Disc 88
+  origin|脚注の行|PartBase|none other 86
+  origin|脚注の行|PartBase|none digit 79
+  origin|本文の行|PartRuby|unknown 57
+  origin|本文の行|PartBase|none hyphen 44
+  origin|傍注の行|PartBase|source 14
+  origin|キャプションの行|PartBase|none other 12
+  origin|キャプションの行|PartBase|none digit 10
+  origin|本文の行|PartBase|unknown 7
+  origin|目次の行|PartRuby|unknown 6
+  origin|見出しの行|PartRuby|unknown 6
+  origin|本文の行|PartKenten|source 6
+  origin|キャプションの行|PartBase|none hyphen 5
+  images 4
+  content Image 3
+  content ImageRef 3
+  origin|傍注の行|PartBase|none digit 1
+  origin|表の行|PartBase|none hyphen 1
+  origin|表の行|PartBase|unknown 1
+  content Form 1
+  content FormRef 1
+  pdFigureUses 0
+  gpViews glyph 0 0

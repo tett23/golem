@@ -1,0 +1,72 @@
+(eval):1: operation not permitted: tools/gen.py
+python3: can't open file '/private/tmp/claude-clones/ps-logs/ir-counts/tools/gen.py': [Errno 2] No such file or directory
+round.made UFigure source	20	20
+round.made UHeading source	78	78
+round.made UPara source	936	936
+round.made UTable source	15	15
+round.made marker	114	114
+round.made other source	282	282
+pages 114
+  pdUses 64878
+  pdLines uses 64543
+  gpRuns 64543
+  gpViews 64543
+  content FontRef 63123
+  content GlyphRun 61857
+  same span as previous 55932
+  same font size colour look leaf as previous 54976
+  origin|本文の行|PartBase|source 41853
+  origin|本文の行|PartBase|none other 17484
+  glyphs distinct by font 16683
+  content LeafId 9249
+  content Tagged 9249
+  content Rect 3817
+  content OutlineHorizontal 3730
+  content PdfKitFormula 3711
+  pdLines 3129
+  content False 1472
+  content RunStyle 1266
+  content StyledGlyphRun 1266
+  origin|本文の行|PartBase|none digit 1037
+  origin|表の行|PartBase|source 954
+  origin|表の行|PartBase|none other 769
+  origin|柱|PartBase|none other 756
+  origin|見出しの行|PartBase|source 492
+  content Saved 420
+  content SetColor 420
+  content Swatch 420
+  content CurveTo 417
+  origin|キャプションの行|PartBase|source 342
+  content SubPath 342
+  pdFigureUses 335
+  figure origin|none other 335
+round.made UHeading source	12
+round.made UPara source	853
+pages 126
+  pdUses 65093
+  pdLines uses 65093
+  gpViews 65093
+  gpRuns 65090
+  content FontRef 64565
+  content GlyphRun 64191
+  origin|本文の行|PartBase|source 61999
+  same span as previous 61456
+  same font size colour look leaf as previous 59440
+  glyphs distinct by font 21256
+  content LeafId 4953
+  content Tagged 4953
+  origin|本文の行|PartRuby|unknown 2158
+  pdLines 2035
+  content Artifact 774
+  origin|本文の行|PartKenten|source 648
+  content Layout 648
+  content TransformedGlyphRun 311
+  origin|ノンブル|PartBase|none digit 270
+  content Pagination 126
+  content RotatedGlyphRun 60
+  origin|見出しの行|PartBase|source 18
+  content Saved 3
+  content ScaledGlyphRun 3
+  pdFigureUses 0
+  gpViews glyph 0 0
+  images 0

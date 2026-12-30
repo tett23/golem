@@ -1,0 +1,3 @@
+['manual', 'build', 'pdf', 'layout-map.json'] 418223 {'whole line without source, column none': 6879, 'at line start': 3317, 'at line end': 661, 'inside line': 2749, 'whole line without source, column body': 18118}
+['samples', 'kanikosen', 'build', 'pdf', 'layout-map.json'] 65090 {'whole line without source, column none': 270}
+['samples', 'math', 'logic', 'build', 'pdf', 'layout-map.json'] 64543 {'whole line without source, column body': 17616, 'at line start': 1307, 'at line end': 172, 'inside line': 729, 'whole line without source, column none': 1078}

@@ -1,0 +1,111 @@
+total 208960
+drwxr-xr-x@ 5 tett23  wheel       160 12月 29 12:27 .
+drwxr-xr-x@ 3 tett23  wheel        96 12月 29 12:26 ..
+-rw-r--r--@ 1 tett23  wheel  98003526 12月 29 12:27 layout-map.json
+-rw-r--r--@ 1 tett23  wheel     38995 12月 29 12:26 pages.json
+-rw-r--r--@ 1 tett23  wheel   8938553 12月 29 12:27 urn-uuid-6f1d2c4e-8a3b-4f5e-9c7d-2b1a0e9f8d63.pdf
+layout-map.json
+pages.json
+urn-uuid-2b9e4f10-6c3d-4a7e-8f21-9d5c0b7e3a02.pdf
+20base/kanikosen	0	cpu=5.67	real=25.71	Ginstr=37.0	RSS=1293	load=251
+bytes 3967126 ops 335350
+Tm	65093	19.4%
+Tj	65093	19.4%
+BT	64565	19.3%
+Tf	64565	19.3%
+ET	64565	19.3%
+BDC	5727	1.7%
+EMC	5727	1.7%
+q	6	0.0%
+Q	6	0.0%
+Tz	3	0.0%
+  Tf same as state	60647
+  ET BT adjacent	58833
+  glyph joins previous (same x)	58460
+  glyph first of its run	6423
+  glyph joins previous (same y)	190
+  glyph same font other line	20
+bytes 15149771 runs 65090 bytes/run 232.75112920571516 pages 126
+runs with sources end.line==start.line 65090
+same as previous page 64964 99.8%
+same as previous column 64838 99.6%
+same as previous lineId 60156 92.4%
+same as previous role 61915 95.1%
+same as previous file 64694 99.4%
+same as previous line 63921 98.2%
+sources=1 64820 99.6%
+bytes>0 64820 99.6%
+role body 62014 95.3%
+adjacent source 57684 88.6%
+adjacent source + same band 57618 88.5%
+.. + touching rects 51066 78.5%
+.. + within 2sp 3135 4.8%
+role ruby 2806 4.3%
+identical source as previous 1344 2.1%
+role generated 270 0.4%
+sources=0 270 0.4%
+both without source 144 0.2%
+{"column": 1, "id": 1000, "lineId": 29, "page": 3, "rect": [18437806, 13636774, 19041563, 14240531], "role": "body", "sources": [{"end": {"byte": 3255, "column": 40, "line": 14}, "file": "kanikosen.gm", "start": {"byte": 3252, "column": 39, "line": 14}}]}
+layout-map.json
+pages.json
+urn-uuid-04700000-0000-4000-8000-0000000000b1.pdf
+20base/logic	0	cpu=7.29	real=31.42	Ginstr=45.1	RSS=1352	load=244
+bytes 4699326 ops 395797
+Tm	68608	17.3%
+Tj	68608	17.3%
+BT	66853	16.9%
+Tf	66853	16.9%
+ET	66853	16.9%
+BDC	13520	3.4%
+EMC	13520	3.4%
+q	9171	2.3%
+Q	9171	2.3%
+Tr	4996	1.3%
+Tz	3730	0.9%
+w	1400	0.4%
+k	420	0.1%
+K	420	0.1%
+c	417	0.1%
+m	342	0.1%
+l	266	0.1%
+f	186	0.0%
+h	136	0.0%
+S	134	0.0%
+re	87	0.0%
+J	26	0.0%
+j	26	0.0%
+cm	19	0.0%
+gs	18	0.0%
+W	6	0.0%
+n	6	0.0%
+d	5	0.0%
+  Tf same as state	53432
+  ET BT adjacent	50375
+  glyph joins previous (same y)	49998
+  glyph first of its run	18335
+  fill set	420
+  stroke set	420
+  fill same as last set	323
+  glyph same font other line	264
+  stroke set used	134
+  glyph joins previous (same x)	11
+bytes 12752483 runs 64543 bytes/run 197.58119393272702 pages 114
+runs with sources end.line==start.line 64543
+same as previous page 64433 99.8%
+same as previous column 64323 99.7%
+same as previous lineId 55690 86.3%
+same as previous role 56885 88.1%
+same as previous file 39813 61.7%
+same as previous line 39583 61.3%
+sources=1 43641 67.6%
+bytes>0 43641 67.6%
+role body 43635 67.6%
+adjacent source 38209 59.2%
+adjacent source + same band 38209 59.2%
+.. + touching rects 34814 53.9%
+sources=0 20902 32.4%
+role generated 20881 32.4%
+both without source 17009 26.4%
+role copy 27 0.0%
+.. + within 2sp 20 0.0%
+{"column": 1, "id": 1000, "lineId": 34, "page": 3, "rect": [11531177, 22779178, 12153769, 23401770], "role": "body", "sources": [{"end": {"byte": 330, "column": 112, "line": 5}, "file": "01-propositional.gm", "start": {"byte": 327, "column": 111, "line": 5}}]}
