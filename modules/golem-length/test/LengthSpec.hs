@@ -102,7 +102,14 @@ tests =
             -- rounding each step separately would give a different value
             unSp (zwToSp 688128 (333 % 1000)) /= round (fromIntegral (round (333 / 1000 * 10.5 * 100 :: Double) :: Integer) / 100 * 65536 :: Double) @?= True,
           testCase "half of 1sp rounds to the even 0" $ zwToSp 1 (1 % 2) @?= 0,
-          testCase "half of 3sp rounds to the even 2" $ zwToSp 3 (1 % 2) @?= 2
+          testCase "half of 3sp rounds to the even 2" $ zwToSp 3 (1 % 2) @?= 2,
+          testCase "half of -3sp rounds to the even -2" $ zwToSp (-3) (1 % 2) @?= -2,
+          testProperty "every amount is the product rounded once, half to even" $
+            property $ do
+              size <- forAll (Gen.integral (Range.linearFrom 0 (-10000000) 10000000))
+              n <- forAll (Gen.integral (Range.linearFrom 0 (-5000) 5000))
+              d <- forAll (Gen.element [1, 2, 3, 4, 7, 250, 500, 1000, 1024])
+              zwToSp (Sp size) (n % d) === Sp (round ((n % d) * fromInteger size :: Rational))
         ],
       testGroup
         "mmText"

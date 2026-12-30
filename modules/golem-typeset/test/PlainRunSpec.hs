@@ -6,7 +6,6 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
-import Golem.Length (Sp (..), zwToSp)
 import Golem.Syntax (FileId (..), SrcSpan (..), mkSpan)
 import Golem.Syntax.Span (Segment (..), SegmentKind (..), SourceNode (..), tracedCharacters, verbatimOrigins, withOrigins)
 import Golem.Typeset.PlainRun
@@ -60,13 +59,7 @@ plainRunTests =
         property $ do
           (sp, t) <- forAll genBox
           let cut = withOrigins [Segment OneToOneSegment (T.length t + 1) sp] sp
-          placesOf cut t === Nothing,
-      testProperty "an amount in em is rounded as zwToSp rounds it" $
-        property $ do
-          size <- forAll (Gen.integral (Range.linearFrom 0 (-10000000) 10000000))
-          em <- forAll (Gen.realFrac_ (Range.linearFrac (-3) 3) :: Gen Rational)
-          half <- forAll (Gen.element [em, 1 / 2, 3 / 2, -1 / 2])
-          Sp (emSp size half) === zwToSp (Sp size) half
+          placesOf cut t === Nothing
     ]
   where
     -- a span without a table whose range is not the text is of characters the source does not have
