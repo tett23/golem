@@ -286,11 +286,11 @@ golem-driver embeds the document through this generated module ([docs/adr/0203](
 If you forget to regenerate it, the tests of golem-driver and the `build` job of CI fail.
 
 When you change the hyphenation patterns (`.pat.txt` and `.hyp.txt` in `modules/golem-layout/data/hyphenation/`), also run `sh scripts/gen-embedded.sh` in the same change and commit the regenerated `modules/golem-layout/src/Golem/Layout/Hyphenation/<Language>/Embedded.hs` ([root ADR 0779](./docs/adr/0779-embed-hyphenation-patterns-without-template-haskell.md)).
+If you forget, the tests of golem-layout and the `build` job of CI fail.
 
 When you change the ICC profile of the template of `golem new` (`modules/golem-driver/data/icc/`), also change the SHA-256 in the comment of `modules/golem-driver/cbits/japan_color_2011_coated.c`.
 Otherwise cabal does not compile the C source again, and the old profile stays in the executable.
 When you change its license document, run `sh scripts/gen-embedded.sh` and commit the regenerated `modules/golem-driver/src-plugins/Golem/Driver/New/Embedded.hs` ([root ADR 0829](./docs/adr/0829-give-print-projects-an-output-intent.md)).
-If you forget, the tests of golem-layout and the `build` job of CI fail.
 
 There are two manuals, the user manual `manual/` and the developer manual `manual-dev/`; both are written as Golem projects and typeset with Golem ([docs/adr/0024](./docs/adr/0024-manual-audiences-and-policy.md)).
 Their readers, style, depth of explanation, grounds and footnotes, structure and code display follow the policy [docs/manual-policy.md](./docs/manual-policy.md).
