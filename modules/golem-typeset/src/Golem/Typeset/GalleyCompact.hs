@@ -23,7 +23,8 @@ import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Golem.Layout.KnuthPlass (BoxContent (..), Item (..), Leaf (..), Line (..))
 import Golem.Layout.Look (Look)
-import Golem.Layout.Paginate.Cache (getList, getNoteId, getPair, getSrcSpan, putList, putNoteId, putPair, putSrcSpan)
+import Golem.Layout.Paginate.Cache (getNoteId, getSrcSpan, putNoteId, putSrcSpan)
+import Golem.Layout.Table (SetCell (..), SetTable (..))
 import Golem.Length (Sp (..))
 import Golem.Project.Style.Resolve (SizeSource)
 import Golem.Syntax (FileId (..), SrcSpan (..))
@@ -152,6 +153,24 @@ composed' c = do
   sides <- mapM (\(i, s, ps) -> (\bs -> int i <> old (putSrcSpan s) <> nat (length ps) <> mconcat bs) <$> mapM (\(PartLine r x l) -> (\(_, b) -> int r <> sp x <> b) <$> line' none 0 l) ps) (cSidenotes c)
   pure (nat n <> foldMap B.byteString own <> body <> nat (length notes) <> mconcat notes <> nat (length sides) <> mconcat sides <> old (putComposedRest c))
 
+table' :: TableResult -> State W B.Builder
+table' = \case
+  Left r -> pure (nat 0 <> old (putTableRefusal r))
+  Right (SetTable ws w hdr rows hl rls sps, extras) -> do
+    h <- cells hdr
+    rs <- mapM cells rows
+    es <- list (list (list extra)) extras
+    pure (nat 1 <> h <> nat (length rs) <> mconcat rs <> es <> old (putSetTable (SetTable ws w [] [] hl rls sps)))
+  where
+    none = smallArrayFromListN 0 []
+    list :: (a -> State W B.Builder) -> [a] -> State W B.Builder
+    list f xs = (\bs -> nat (length xs) <> mconcat bs) <$> mapM f xs
+    cells = list (\(SetCell off ls sh) -> (\b -> sp off <> b <> nat (length sh) <> foldMap sp sh) <$> lines' none ls)
+    extra (ns, sns, mks) = do
+      a <- list (\(i, ls) -> (old (putNoteId i) <>) <$> lines' none ls) ns
+      b <- list (\(x, ps) -> (old (putSrcSpan x) <>) <$> list (\(PartLine r x' l) -> (\(_, q) -> int r <> sp x' <> q) <$> line' none 0 l) ps) sns
+      pure (a <> b <> nat (length mks) <> foldMap (old . putSrcSpan) mks)
+
 saveChapterFlowCompact :: FilePath -> ByteString -> ChapterFlowCache -> IO ()
 saveChapterFlowCompact cacheDir key (ChapterFlowCache s b t) = do
   let dir = cacheDir </> "flow"
@@ -159,7 +178,8 @@ saveChapterFlowCompact cacheDir key (ChapterFlowCache s b t) = do
       act = do
         xs <- mapM (\(i, c) -> (nat i <>) <$> composed' c) s
         ys <- mapM (\(i, (c, k)) -> (\x -> nat i <> x <> int k) <$> composed' c) b
-        pure (nat (length xs) <> mconcat xs <> nat (length ys) <> mconcat ys <> old (putList (putPair putInt putTableResult) t))
+        zs <- mapM (\(i, r) -> (nat i <>) <$> table' r) t
+        pure (nat (length xs) <> mconcat xs <> nat (length ys) <> mconcat ys <> nat (length zs) <> mconcat zs)
       (body, w) = runState act (W emptyTable emptyTable emptyTable emptyTable emptyTable)
       table (Table n m) = nat n <> foldMap raw (Map.elems (Map.fromList [(i, k) | (k, i) <- Map.toList m]))
   _ <- try @IOException $ do
@@ -289,6 +309,25 @@ rComposed t = do
   rest <- rOld getComposedRest
   pure (rest body notes sides [indexSmallArray own i | i <- [0 .. sizeofSmallArray own - 1]])
 
+rTable :: T -> R TableResult
+rTable t =
+  rNat >>= \case
+    0 -> Left <$> rOld getTableRefusal
+    _ -> do
+      h <- cells
+      rs <- rMany cells
+      es <- rMany (rMany (rMany extra))
+      rest <- rOld getSetTable
+      pure (Right (rest {stHeader = h, stRows = rs}, es))
+  where
+    none = smallArrayFromListN 0 []
+    cells = rMany (SetCell <$> rSp <*> rLines t none <*> rMany rSp)
+    extra =
+      (,,)
+        <$> rMany ((,) <$> rOld getNoteId <*> rLines t none)
+        <*> rMany ((,) <$> rOld getSrcSpan <*> rMany (PartLine <$> rInt <*> rSp <*> (snd <$> rLine t none 0)))
+        <*> rMany (rOld getSrcSpan)
+
 loadChapterFlowCompact :: FilePath -> ByteString -> IO (Maybe ChapterFlowCache)
 loadChapterFlowCompact cacheDir key = do
   res <- try @IOException (BS.readFile (cacheDir </> "flow" </> (hexKey key <> ".compact")))
@@ -306,5 +345,5 @@ loadChapterFlowCompact cacheDir key = do
       let t = T looks sizes sites texts small
       s <- rMany ((,) <$> rNat <*> rComposed t)
       bs <- rMany ((\i c k -> (i, (c, k))) <$> rNat <*> rComposed t <*> rInt)
-      tables <- rOld (getList (getPair getInt getTableResult))
+      tables <- rMany ((,) <$> rNat <*> rTable t)
       pure (ChapterFlowCache s bs tables)
