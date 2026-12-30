@@ -1,0 +1,164 @@
+# 目的から引く
+
+組みこみ命令を、したいことから探すための一覧です。
+命令の名前がわかっているときは、目次か、ブラウザのページ内検索で探せます。
+
+## 書き方の見かた
+
+命令には、角括弧で囲んで文章の中に書くものと、行の初めに [code: @] で書くものがあります。
+各項目の「書き方」は、次の決まりで書いています。
+
+= [code: 名前]
+  その位置に、値を一つ書きます。
+= [code: 名前?]
+  省ける値です。
+= [code: 名前…]
+  値を、空白で区切っていくつでも並べられます。
+= [code: 名前=]
+  名前を付けて渡す値です。
+  [code: =] のすぐ後に値を書きます。
+= [code: : 本文]
+  命令をかける文章です。
+  [code: 本文?] なら省けます。
+  [code: 本文 \| …] なら、[code: \|] で区切っていくつでも並べられます。
+= [code: （本体）]
+  命令の次の行から書くブロックです。
+  半角の空白二つで字下げすると、いくつものブロックを本体にできます。
+
+## 文章の一部を目立たせる
+
+- [ref-title inline-strong]
+- [ref-title inline-bold]
+- [ref-title inline-italic]
+- [ref-title inline-kenten]
+- [ref-title inline-color]
+- [ref-title inline-code]
+- [ref-title inline-style]
+- [ref-title inline-outline]
+
+## 読みや注を添える
+
+- [ref-title inline-ruby]
+- [ref-title inline-warichu]
+- [ref-title inline-note]
+- [ref-title block-note]
+- [ref-title inline-endnote]
+- [ref-title block-endnote]
+- [ref-title inline-sidenote]
+
+## 縦組みで数字や欧文を組む
+
+- [ref-title inline-tcy]
+- [ref-title inline-upright]
+- [ref-title inline-number-text]
+
+## 字形とフォントを選ぶ
+
+- [ref-title inline-dakuten]
+- [ref-title inline-ivs]
+- [ref-title inline-cid]
+- [ref-title inline-ot-features]
+- [ref-title inline-font-axes]
+- [ref-title inline-font-fallback]
+
+## 字の間と行の分け方を整える
+
+- [ref-title inline-aki]
+- [ref-title inline-kern]
+- [ref-title inline-fill]
+- [ref-title inline-distribute]
+- [ref-title inline-shy]
+- [ref-title block-hyphenation-exceptions]
+
+## 見出しと目次を整える
+
+- [ref-title block-number]
+- [ref-title block-nonumber]
+- [ref-title block-notoc]
+- [ref-title block-toc-title]
+- [ref-title block-toc]
+
+## 段落やファイルの体裁を変える
+
+- [ref-title block-style]
+- [ref-title block-style-def]
+- [ref-title block-manifest]
+
+## 図版とコードを置く
+
+- [ref-title block-figure]
+- [ref-title block-listing]
+- [ref-title block-caption]
+
+## 表を作る
+
+- [ref-title block-table]
+- [ref-title block-column-widths]
+- [ref-title inline-br]
+- [ref-title inline-join-left]
+- [ref-title inline-join-up]
+
+## 数式を書く
+
+- [ref-title inline-math]
+- [ref-title block-math]
+
+## 本の中やウェブの箇所を指す
+
+- [ref-title block-label]
+- [ref-title inline-ref-number]
+- [ref-title inline-ref-title]
+- [ref-title inline-ref-page]
+- [ref-title inline-link]
+
+## 文献を引用する
+
+- [ref-title inline-cite]
+- [ref-title inline-cites]
+- [ref-title block-bibliography]
+
+## 索引を作る
+
+- [ref-title inline-index]
+- [ref-title block-index]
+
+## 発行の履歴やプラグインの一覧を載せる
+
+- [ref-title block-printings]
+- [ref-title block-channel]
+
+## 外国語と引用符を書く
+
+- [ref-title inline-lang]
+- [ref-title block-lang]
+- [ref-title inline-q]
+
+## ページと段を改める
+
+- [ref-title block-page-break]
+- [ref-title block-column-break]
+- [ref-title block-no-page-break]
+- [ref-title block-need-lines]
+- [ref-title block-page-lines]
+
+## 場面の間を空ける
+
+- [ref-title block-blank-line]
+- [ref-title block-separator]
+
+## ページの形を変える
+
+- [ref-title block-columns]
+- [ref-title block-master]
+- [ref-title block-frame]
+- [ref-title block-path]
+
+## 内容を隠す
+
+- [ref-title inline-hide]
+- [ref-title block-hide]
+
+## 値やほかのファイルを使い回す
+
+- [ref-title block-set]
+- [ref-title block-import]

@@ -1,0 +1,65 @@
+@import generated/commands.gm * as sig
+
+# 文字の強調とスタイル
+
+文章の一部の見た目を変える命令です。
+
+@label inline-strong
+## [code: \[strong\]] 強調
+
+書き方：[code: [= sig.inline_strong]]
+
+意味の上で強調する語に付けます。
+太字にするか斜体にするかは、[code: style.toml] の文字スタイル [code: strong] で決まります。
+
+@label inline-bold
+## [code: \[bold\]] 太字
+
+書き方：[code: [= sig.inline_bold]]
+
+語を太字にします。
+
+@label inline-italic
+## [code: \[italic\]] 斜体
+
+書き方：[code: [= sig.inline_italic]]
+
+語を斜体にします。
+
+@label inline-kenten
+## [code: \[kenten\]] 圏点
+
+書き方：[code: [= sig.inline_kenten]]
+
+語の一字ずつに圏点を打ちます。
+句読点、括弧、空白には打ちません。
+
+@label inline-color
+## [code: \[color\]] 文字の色
+
+書き方：[code: [= sig.inline_color]]
+
+語に色を付けます。
+色は、[code: style.toml] で名前を付けたスウォッチから選びます。
+
+@label inline-code
+## [code: \[code\]] 文章の中のコード
+
+書き方：[code: [= sig.inline_code]]
+
+ファイル名やプログラムの断片を、コード用の文字スタイルで組みます。
+
+@label inline-style
+## [code: \[style\]] 文字スタイル
+
+書き方：[code: [= sig.inline_style]]
+
+[code: style.toml] の [code: \[character-styles\]] で定義した文字スタイルを、語に付けます。
+
+@label inline-outline
+## [code: \[outline\]] 文字のアウトライン化
+
+書き方：[code: [= sig.inline_outline]]
+
+PDF で、文字を輪郭の図形として描きます。
+アウトライン化した文字も、PDF の中で検索したりコピーしたりできます。

@@ -1,0 +1,21 @@
+@import generated/commands.gm * as sig
+
+# 数式
+
+数式と TikZ の図を書く命令です。
+
+@label inline-math
+## [code: \[math\]] 行の中の数式
+
+書き方：[code: [= sig.inline_math]]
+
+文章の途中に数式を置きます。
+式は、本文の位置に TeX の記法で書きます。
+
+@label block-math
+## [code: @math] 独立した行の数式
+
+書き方：[code: [= sig.block_math]]
+
+次の行から始まるコードブロックの中身を、独立した行の数式として組みます。
+コードブロックの言語が [code: tikz] なら、図版として組みます。

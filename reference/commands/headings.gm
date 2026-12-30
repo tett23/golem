@@ -1,0 +1,56 @@
+@import generated/commands.gm * as sig
+
+# 見出しと一覧
+
+見出しの番号と目次、本の情報から作る一覧のための命令です。
+
+@label block-number
+## [code: @number] 番号の指定
+
+書き方：[code: [= sig.block_number]]
+
+直後の見出しの番号を、指定した数にします。
+番号付きのリストの最初の項目の前に書くと、リストをその数から始めます。
+
+@label block-nonumber
+## [code: @nonumber] 番号を振らない
+
+書き方：[code: [= sig.block_nonumber]]
+
+直後の見出し、図版、キャプションのあるコードブロックか表に、番号を振りません。
+
+@label block-notoc
+## [code: @notoc] 目次に載せない
+
+書き方：[code: [= sig.block_notoc]]
+
+直後の見出しを、目次に載せません。
+
+@label block-toc-title
+## [code: @toc-title] 目次の題
+
+書き方：[code: [= sig.block_toc_title]]
+
+目次と柱に使う短い題を、直後の見出しに付けます。
+
+@label block-toc
+## [code: @toc] 目次
+
+書き方：[code: [= sig.block_toc]]
+
+その位置に目次を組みます。
+[code: depth] で、何階層めの見出しまで載せるかを決めます。
+
+@label block-printings
+## [code: @printings] 発行の履歴
+
+書き方：[code: [= sig.block_printings]]
+
+[code: manifest.toml] に書いた発行の日付と版と刷を、一項目を一段落にして並べます。
+
+@label block-channel
+## [code: @channel] プラグインの一覧
+
+書き方：[code: [= sig.block_channel]]
+
+用語集のように、プラグインが集めた項目の一覧を、その位置に組みます。

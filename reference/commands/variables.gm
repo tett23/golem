@@ -1,0 +1,21 @@
+@import generated/commands.gm * as sig
+
+# 変数と取り込み
+
+値に名前を付け、ほかのファイルの変数や関数を使うための命令です。
+
+@label block-set
+## [code: @set] 変数の定義
+
+書き方：[code: [= sig.block_set]]
+
+値に名前を付けます。
+[code: @set 名前] だけを書いて本体を続けると、段落か図版を、フレームに入れる内容として宣言します。
+
+@label block-import
+## [code: @import] ほかのファイルの取り込み
+
+書き方：[code: [= sig.block_import]]
+
+ほかの原稿の変数か、[code: .emet] のファイルの関数を取り込みます。
+[code: @import パス { 名前, 名前 }] と書くと、並べた名前だけを取り込み、名前空間を付けずに使えます。

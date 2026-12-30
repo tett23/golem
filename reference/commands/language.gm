@@ -1,0 +1,27 @@
+@import generated/commands.gm * as sig
+
+# 言語と引用符
+
+文章の言語を示す命令と、言語に合う引用符を付ける命令です。
+
+@label inline-lang
+## [code: \[lang\]] 語句の言語
+
+書き方：[code: [= sig.inline_lang]]
+
+語句の言語を、[code: en] のような言語のタグで示します。
+
+@label block-lang
+## [code: @lang] ブロックの言語
+
+書き方：[code: [= sig.block_lang]]
+
+本体のすべてのブロックの言語を、言語のタグで示します。
+
+@label inline-q
+## [code: \[q\]] 引用符
+
+書き方：[code: [= sig.inline_q]]
+
+語句を引用符で囲みます。
+引用符は、その位置の言語と入れ子の深さに合わせて選ばれます。

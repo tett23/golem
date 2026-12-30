@@ -1,0 +1,29 @@
+@import generated/commands.gm * as sig
+
+# 段落スタイルとファイルの設定
+
+段落の見た目と、一つのファイルだけに当てる設定を決める命令です。
+
+@label block-style
+## [code: @style] 段落スタイル
+
+書き方：[code: [= sig.block_style]]
+
+本体の段落に段落スタイルを付けます。
+本体が表一つなら表のスタイルを、[ref-title block-path]なら線のスタイルを付けます。
+
+@label block-style-def
+## [code: @style-def] スタイルの定義
+
+書き方：[code: [= sig.block_style_def]]
+
+そのファイルの中だけで使うスタイルを定義します。
+ファイルの初めに書きます。
+
+@label block-manifest
+## [code: @manifest] ファイルの設定
+
+書き方：[code: [= sig.block_manifest]]
+
+[code: manifest.toml] の [code: \[source\]] の設定を、そのファイルの中だけで上書きします。
+ファイルの初めに書きます。
