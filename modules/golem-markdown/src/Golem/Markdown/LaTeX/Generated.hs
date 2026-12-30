@@ -9,7 +9,7 @@ import qualified Prelude as PegPrelude
 import qualified Peg.Runtime.Internal as PegRt
 import Prelude
 
-{-# LINE 7 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 8 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
 import qualified Data.Text as T
 import qualified Peg.Runtime
 import Golem.Doc.Unconverted (commandChar)
@@ -19,7 +19,7 @@ import Golem.Markdown.TikZ.Syntax (TikzItem (..))
 
 -- | Parse the whole input with the rule @Document@.
 parse :: PegRt.Text -> PegPrelude.Either PegRt.ParseError (
-{-# LINE 14 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 15 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}TexDocument
 {-# LINE 25 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
@@ -31,64 +31,64 @@ peg'config = PegRt.defaultConfig
 
 data Peg'Store peg's = Peg'Store
   { peg'memo'Document :: PegRt.Table peg's (
-{-# LINE 14 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 15 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}TexDocument
 {-# LINE 37 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'BeforeDocSpan :: PegRt.Table peg's (
-{-# LINE 24 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 25 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-}Peg.Runtime.Span
 {-# LINE 42 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'BeforeDocSpan'1 :: PegRt.RepTable peg's
   , peg'memo'DocBody :: PegRt.Table peg's (
-{-# LINE 27 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 28 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 12 #-}[TexNode]
 {-# LINE 48 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'DocBody'1 :: PegRt.RepTable peg's
   , peg'memo'DocBodyNode :: PegRt.Table peg's (
-{-# LINE 30 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 31 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 16 #-}TexNode
 {-# LINE 54 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'AfterDoc :: PegRt.Table peg's (
-{-# LINE 33 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 34 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}(Maybe Peg.Runtime.Span)
 {-# LINE 59 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'AfterDoc'1 :: PegRt.RepTable peg's
   , peg'rep'AfterDoc'2 :: PegRt.RepTable peg's
   , peg'memo'RestSpan :: PegRt.Table peg's (
-{-# LINE 38 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 39 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}Peg.Runtime.Span
 {-# LINE 66 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'RestSpan'1 :: PegRt.RepTable peg's
   , peg'memo'BodyNodes :: PegRt.Table peg's (
-{-# LINE 41 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 42 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}[TexNode]
 {-# LINE 72 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'BodyNodes'1 :: PegRt.RepTable peg's
   , peg'memo'BodyNode :: PegRt.Table peg's (
-{-# LINE 44 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 45 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}TexNode
 {-# LINE 78 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'UnreadableChar :: PegRt.Table peg's (
-{-# LINE 59 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 61 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}TexNode
 {-# LINE 83 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'Comment :: PegRt.Table peg's (
-{-# LINE 62 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 64 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 12 #-}TexNode
 {-# LINE 88 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'Comment'1 :: PegRt.RepTable peg's
   , peg'memo'BlankLine :: PegRt.Table peg's (
-{-# LINE 65 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 67 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}TexNode
 {-# LINE 94 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
@@ -96,34 +96,34 @@ data Peg'Store peg's = Peg'Store
   , peg'rep'BlankLine'2 :: PegRt.RepTable peg's
   , peg'rep'BlankLine'3 :: PegRt.RepTable peg's
   , peg'memo'SectionCmd :: PegRt.Table peg's (
-{-# LINE 68 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 70 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}TexNode
 {-# LINE 102 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'BraceNodes :: PegRt.Table peg's (
-{-# LINE 73 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 76 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}[TexNode]
 {-# LINE 107 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'BraceNodes'1 :: PegRt.RepTable peg's
   , peg'memo'BraceNode :: PegRt.Table peg's (
-{-# LINE 76 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 79 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}TexNode
 {-# LINE 113 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'InlineNode :: PegRt.Table peg's (
-{-# LINE 79 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 82 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}TexNode
 {-# LINE 118 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'BraceGroupRaw :: PegRt.Table peg's (
-{-# LINE 89 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 92 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-}TexNode
 {-# LINE 123 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'BraceGroupRaw'1 :: PegRt.RepTable peg's
   , peg'memo'MathBlock :: PegRt.Table peg's (
-{-# LINE 92 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 95 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}TexNode
 {-# LINE 129 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
@@ -131,252 +131,291 @@ data Peg'Store peg's = Peg'Store
   , peg'rep'MathBlock'2 :: PegRt.RepTable peg's
   , peg'rep'MathBlock'3 :: PegRt.RepTable peg's
   , peg'memo'MathEnvName :: PegRt.Table peg's (
-{-# LINE 102 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 105 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 16 #-}T.Text
 {-# LINE 137 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'MathDollarBody :: PegRt.Table peg's (
-{-# LINE 105 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 108 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}()
 {-# LINE 142 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'MathDollarBody'1 :: PegRt.RepTable peg's
   , peg'memo'MathBracketBody :: PegRt.Table peg's (
-{-# LINE 108 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 111 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 20 #-}()
 {-# LINE 148 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'MathBracketBody'1 :: PegRt.RepTable peg's
   , peg'memo'InlineMath :: PegRt.Table peg's (
-{-# LINE 111 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 114 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}TexNode
 {-# LINE 154 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'InlineMath'1 :: PegRt.RepTable peg's
   , peg'rep'InlineMath'2 :: PegRt.RepTable peg's
   , peg'memo'SingleDollarBody :: PegRt.Table peg's (
-{-# LINE 117 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 120 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-}()
 {-# LINE 161 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'SingleDollarBody'1 :: PegRt.RepTable peg's
   , peg'memo'ParenMathBody :: PegRt.Table peg's (
-{-# LINE 120 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 123 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-}()
 {-# LINE 167 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'ParenMathBody'1 :: PegRt.RepTable peg's
   , peg'memo'TikzEnv :: PegRt.Table peg's (
-{-# LINE 123 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 126 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 12 #-}TexNode
 {-# LINE 173 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
-  , peg'memo'SupportedEnv :: PegRt.Table peg's (
-{-# LINE 131 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 17 #-}TexNode
+  , peg'memo'OtherEnv :: PegRt.Table peg's (
+{-# LINE 136 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 13 #-}TexNode
 {-# LINE 178 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
-  , peg'memo'ItemizeEnv :: PegRt.Table peg's (
-{-# LINE 134 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 15 #-}TexNode
+  , peg'memo'EnvNodes :: PegRt.Table peg's (
+{-# LINE 140 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 13 #-}[TexNode]
 {-# LINE 183 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
-  , peg'memo'EnumerateEnv :: PegRt.Table peg's (
-{-# LINE 137 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+  , peg'rep'EnvNodes'1 :: PegRt.RepTable peg's
+  , peg'memo'EnvNode :: PegRt.Table peg's (
+{-# LINE 143 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 12 #-}TexNode
+{-# LINE 189 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+  , peg'memo'SupportedEnv :: PegRt.Table peg's (
+{-# LINE 146 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}TexNode
-{-# LINE 188 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 194 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+  , peg'memo'ItemizeEnv :: PegRt.Table peg's (
+{-# LINE 149 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 15 #-}TexNode
+{-# LINE 199 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+  , peg'memo'EnumerateEnv :: PegRt.Table peg's (
+{-# LINE 152 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 17 #-}TexNode
+{-# LINE 204 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'ListItemList :: PegRt.ArgTable peg's (
-{-# LINE 140 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 155 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-}T.Text
-{-# LINE 193 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 209 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) (
-{-# LINE 140 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 155 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 32 #-}[TexItem]
-{-# LINE 197 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 213 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'ListItemList'1 :: PegRt.RepArgTable peg's (
-{-# LINE 140 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 155 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-}T.Text
-{-# LINE 202 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 218 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'ListItem :: PegRt.ArgTable peg's (
-{-# LINE 144 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 159 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}T.Text
-{-# LINE 207 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 223 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) (
-{-# LINE 144 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 159 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 28 #-}TexItem
-{-# LINE 211 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 227 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'ListItem'1 :: PegRt.RepArgTable peg's (
-{-# LINE 144 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 159 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}T.Text
-{-# LINE 216 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 232 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
+  , peg'rep'ListItem'2 :: PegRt.RepArgTable peg's (
+{-# LINE 159 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 17 #-}T.Text
+{-# LINE 237 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+  , peg'memo'ItemOption :: PegRt.Table peg's (
+{-# LINE 163 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 15 #-}TexNode
+{-# LINE 242 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+  , peg'rep'ItemOption'1 :: PegRt.RepTable peg's
   , peg'memo'ItemCmd :: PegRt.Table peg's (
-{-# LINE 147 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 166 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 221 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 248 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'ListItemBody :: PegRt.ArgTable peg's (
-{-# LINE 150 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 169 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-}T.Text
-{-# LINE 226 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 253 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) (
-{-# LINE 150 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 169 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 32 #-}[TexNode]
-{-# LINE 230 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 257 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'ListItemBody'1 :: PegRt.RepArgTable peg's (
-{-# LINE 150 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 169 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-}T.Text
-{-# LINE 235 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 262 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'ListItemBodyNode :: PegRt.ArgTable peg's (
-{-# LINE 153 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 172 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 25 #-}T.Text
-{-# LINE 240 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 267 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) (
-{-# LINE 153 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 172 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 36 #-}TexNode
-{-# LINE 244 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 271 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'ListItemLeading :: PegRt.Table peg's (
-{-# LINE 156 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 175 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 249 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 276 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'ListItemLeading'1 :: PegRt.RepTable peg's
   , peg'rep'ListItemLeading'2 :: PegRt.RepTable peg's
   , peg'rep'ListItemLeading'3 :: PegRt.RepTable peg's
   , peg'memo'DescriptionEnv :: PegRt.Table peg's (
-{-# LINE 159 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 178 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}TexNode
-{-# LINE 257 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 284 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'DescriptionEnv'1 :: PegRt.RepTable peg's
   , peg'memo'DescItem :: PegRt.ArgTable peg's (
-{-# LINE 163 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 182 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}T.Text
-{-# LINE 263 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 290 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) (
-{-# LINE 163 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 182 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 28 #-}TexDescItem
-{-# LINE 267 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 294 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'DescItem'1 :: PegRt.RepArgTable peg's (
-{-# LINE 163 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 182 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}T.Text
-{-# LINE 272 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 299 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'DescLabel :: PegRt.Table peg's (
-{-# LINE 166 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 185 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}[TexNode]
-{-# LINE 277 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 304 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'DescLabel'1 :: PegRt.RepTable peg's
   , peg'memo'BracketNodes :: PegRt.Table peg's (
-{-# LINE 169 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 188 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}[TexNode]
-{-# LINE 283 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 310 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'BracketNodes'1 :: PegRt.RepTable peg's
   , peg'memo'BracketNode :: PegRt.Table peg's (
-{-# LINE 172 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 191 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 16 #-}TexNode
-{-# LINE 289 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 316 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'BracketInlineNode :: PegRt.Table peg's (
-{-# LINE 175 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 194 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 22 #-}TexNode
-{-# LINE 294 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 321 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'BracketPlainText :: PegRt.Table peg's (
-{-# LINE 184 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 203 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-}TexNode
-{-# LINE 299 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 326 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'BracketPlainText'1 :: PegRt.RepTable peg's
   , peg'memo'BracketPlainChar :: PegRt.Table peg's (
-{-# LINE 187 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 206 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-}()
-{-# LINE 305 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 332 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'VerbatimEnv :: PegRt.Table peg's (
-{-# LINE 190 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 209 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 16 #-}TexNode
-{-# LINE 310 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 337 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'VerbatimBody :: PegRt.Table peg's (
-{-# LINE 194 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 213 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 315 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 342 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'VerbatimBody'1 :: PegRt.RepTable peg's
   , peg'memo'TabularEnv :: PegRt.Table peg's (
-{-# LINE 197 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 216 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}TexNode
-{-# LINE 321 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 348 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'TabularEnv'1 :: PegRt.RepTable peg's
   , peg'rep'TabularEnv'2 :: PegRt.RepTable peg's
   , peg'rep'TabularEnv'3 :: PegRt.RepTable peg's
   , peg'memo'TabularPart :: PegRt.Table peg's (
-{-# LINE 201 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 220 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 16 #-}TexCellPart
-{-# LINE 329 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 356 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'TabularPartOf :: PegRt.Table peg's (
-{-# LINE 204 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 223 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-}TexCellPart
-{-# LINE 334 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 361 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'CellNode :: PegRt.Table peg's (
-{-# LINE 210 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 229 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}TexNode
-{-# LINE 339 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 366 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'CellPlainText :: PegRt.Table peg's (
-{-# LINE 220 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 239 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-}TexNode
-{-# LINE 344 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 371 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'CellPlainText'1 :: PegRt.RepTable peg's
   , peg'memo'UnsupportedEnv :: PegRt.Table peg's (
-{-# LINE 223 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 242 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}TexNode
-{-# LINE 350 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 377 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'UnsupportedEnv'1 :: PegRt.RepTable peg's
   , peg'memo'ClosedEnvRaw :: PegRt.Table peg's (
-{-# LINE 227 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 246 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}TexNode
-{-# LINE 356 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 383 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'SupportedInlineCmd :: PegRt.Table peg's (
-{-# LINE 230 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 249 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 23 #-}TexNode
-{-# LINE 361 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 388 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'SupportedInlineCmd'1 :: PegRt.RepTable peg's
   , peg'rep'SupportedInlineCmd'2 :: PegRt.RepTable peg's
   , peg'rep'SupportedInlineCmd'3 :: PegRt.RepTable peg's
   , peg'rep'SupportedInlineCmd'4 :: PegRt.RepTable peg's
   , peg'rep'SupportedInlineCmd'5 :: PegRt.RepTable peg's
+  , peg'rep'SupportedInlineCmd'6 :: PegRt.RepTable peg's
+  , peg'rep'SupportedInlineCmd'7 :: PegRt.RepTable peg's
+  , peg'rep'SupportedInlineCmd'8 :: PegRt.RepTable peg's
+  , peg'rep'SupportedInlineCmd'9 :: PegRt.RepTable peg's
+  , peg'rep'SupportedInlineCmd'10 :: PegRt.RepTable peg's
+  , peg'rep'SupportedInlineCmd'11 :: PegRt.RepTable peg's
+  , peg'rep'SupportedInlineCmd'12 :: PegRt.RepTable peg's
+  , peg'memo'DroppedCmd :: PegRt.Table peg's (
+{-# LINE 278 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 15 #-}()
+{-# LINE 405 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
   , peg'memo'UnsupportedCmd :: PegRt.Table peg's (
-{-# LINE 248 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 282 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}TexNode
-{-# LINE 371 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 410 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'UnsupportedCmd'1 :: PegRt.RepTable peg's
   , peg'rep'UnsupportedCmd'2 :: PegRt.RepTable peg's
   , peg'rep'UnsupportedCmd'3 :: PegRt.RepTable peg's
   , peg'rep'UnsupportedCmd'4 :: PegRt.RepTable peg's
   , peg'memo'UnsupportedCmdText :: PegRt.Table peg's (
-{-# LINE 255 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 289 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 23 #-}()
-{-# LINE 380 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 419 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'UnsupportedCmdText'1 :: PegRt.RepTable peg's
   , peg'rep'UnsupportedCmdText'2 :: PegRt.RepTable peg's
@@ -384,149 +423,150 @@ data Peg'Store peg's = Peg'Store
   , peg'rep'UnsupportedCmdText'4 :: PegRt.RepTable peg's
   , peg'rep'UnsupportedCmdText'5 :: PegRt.RepTable peg's
   , peg'rep'UnsupportedCmdText'6 :: PegRt.RepTable peg's
+  , peg'rep'UnsupportedCmdText'7 :: PegRt.RepTable peg's
   , peg'memo'VerbBody :: PegRt.ArgTable peg's (
-{-# LINE 262 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 297 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 23 #-}T.Text
-{-# LINE 391 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 431 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) (
-{-# LINE 262 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 297 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 34 #-}()
-{-# LINE 395 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 435 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'VerbBody'1 :: PegRt.RepArgTable peg's (
-{-# LINE 262 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 297 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 23 #-}T.Text
-{-# LINE 400 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 440 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'VerbEnd :: PegRt.ArgTable peg's (
-{-# LINE 265 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 300 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 22 #-}T.Text
-{-# LINE 405 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 445 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) (
-{-# LINE 265 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 300 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 33 #-}()
-{-# LINE 409 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 449 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'NameChar :: PegRt.Table peg's (
-{-# LINE 269 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 304 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 414 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 454 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'EnvName :: PegRt.Table peg's (
-{-# LINE 272 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 307 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 12 #-}T.Text
-{-# LINE 419 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 459 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'EnvName'1 :: PegRt.RepTable peg's
   , peg'memo'OptArg :: PegRt.Table peg's (
-{-# LINE 275 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 310 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 11 #-}T.Text
-{-# LINE 425 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 465 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'OptArg'1 :: PegRt.RepTable peg's
   , peg'rep'OptArg'2 :: PegRt.RepTable peg's
   , peg'memo'OptArgUnit :: PegRt.Table peg's (
-{-# LINE 278 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 313 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 432 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 472 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'OptArgUnit'1 :: PegRt.RepTable peg's
   , peg'memo'OptInner :: PegRt.Table peg's (
-{-# LINE 281 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 316 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 438 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 478 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'BraceArgUnit :: PegRt.Table peg's (
-{-# LINE 284 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 319 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 443 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 483 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'BraceArgUnit'1 :: PegRt.RepTable peg's
   , peg'memo'BraceInner :: PegRt.Table peg's (
-{-# LINE 287 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 322 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 449 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 489 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'EnvBody :: PegRt.ArgTable peg's (
-{-# LINE 290 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 325 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}T.Text
-{-# LINE 454 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 494 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) (
-{-# LINE 290 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 325 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 30 #-}()
-{-# LINE 458 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 498 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'EnvBody'1 :: PegRt.RepArgTable peg's (
-{-# LINE 290 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 325 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}T.Text
-{-# LINE 463 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 503 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'EnvEnd :: PegRt.ArgTable peg's (
-{-# LINE 293 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 328 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-}T.Text
-{-# LINE 468 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 508 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) (
-{-# LINE 293 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 328 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 29 #-}()
-{-# LINE 472 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 512 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'EnvPiece :: PegRt.Table peg's (
-{-# LINE 296 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 331 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 477 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 517 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'ClosedEnv :: PegRt.Table peg's (
-{-# LINE 303 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 338 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 482 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 522 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'PlainText :: PegRt.Table peg's (
-{-# LINE 306 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 341 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}TexNode
-{-# LINE 487 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 527 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'PlainText'1 :: PegRt.RepTable peg's
   , peg'memo'PlainChar :: PegRt.Table peg's (
-{-# LINE 309 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 344 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 493 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 533 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'InlinePlainText :: PegRt.Table peg's (
-{-# LINE 312 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 347 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 20 #-}TexNode
-{-# LINE 498 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 538 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'rep'InlinePlainText'1 :: PegRt.RepTable peg's
   , peg'memo'InlinePlainChar :: PegRt.Table peg's (
-{-# LINE 315 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 350 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 504 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 544 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'HSpace :: PegRt.Table peg's (
-{-# LINE 318 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 353 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 509 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 549 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'LineEnd :: PegRt.Table peg's (
-{-# LINE 321 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 356 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 514 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 554 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   , peg'memo'LineEndOrEof :: PegRt.Table peg's (
-{-# LINE 324 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 359 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 519 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 559 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
   }
 
 peg'newStore :: PegRt.ST peg's (Peg'Store peg's)
 peg'newStore =
-  Peg'Store PegPrelude.<$> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable
+  Peg'Store PegPrelude.<$> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newRepArgTable PegPrelude.<*> PegRt.newArgTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newRepTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable PegPrelude.<*> PegRt.newTable
 
 peg'rule'Document :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 14 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 15 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}TexDocument
-{-# LINE 530 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 570 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'Document =
   PegRt.memo peg'memo'Document "Document"
@@ -538,13 +578,13 @@ peg'rule'Document =
           ; post <- peg'rule'AfterDoc
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 16 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 17 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-} let preSpan = if Peg.Runtime.posOffset (Peg.Runtime.spanStart pre) == Peg.Runtime.posOffset (Peg.Runtime.spanEnd pre)
                               then Nothing
                               else Just pre
               in TexWithDocument preSpan body post
             
-{-# LINE 548 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 588 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -552,17 +592,17 @@ peg'rule'Document =
           ; PegRt.notP (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 22 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 23 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-} TexBodyOnly nodes 
-{-# LINE 558 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 598 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'BeforeDocSpan :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 24 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 25 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-}Peg.Runtime.Span
-{-# LINE 566 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 606 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BeforeDocSpan =
   PegRt.memo peg'memo'BeforeDocSpan "BeforeDocSpan"
@@ -574,17 +614,17 @@ peg'rule'BeforeDocSpan =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 25 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 26 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 45 #-} _span 
-{-# LINE 580 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 620 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'DocBody :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 27 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 28 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 12 #-}[TexNode]
-{-# LINE 588 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 628 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'DocBody =
   PegRt.memo peg'memo'DocBody "DocBody"
@@ -595,9 +635,9 @@ peg'rule'DocBody =
       ])
 
 peg'rule'DocBodyNode :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 30 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 31 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 16 #-}TexNode
-{-# LINE 601 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 641 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'DocBodyNode =
   PegRt.memo peg'memo'DocBodyNode "DocBodyNode"
@@ -607,17 +647,17 @@ peg'rule'DocBodyNode =
           ; n <- peg'rule'BodyNode
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 31 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 32 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 47 #-} n 
-{-# LINE 613 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 653 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'AfterDoc :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 33 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 34 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}(Maybe Peg.Runtime.Span)
-{-# LINE 621 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 661 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'AfterDoc =
   PegRt.memo peg'memo'AfterDoc "AfterDoc"
@@ -629,9 +669,9 @@ peg'rule'AfterDoc =
           ; PegRt.notP (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 34 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 35 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 60 #-} Just rest 
-{-# LINE 635 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 675 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -640,26 +680,26 @@ peg'rule'AfterDoc =
           ; PegRt.notP (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 35 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 36 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 46 #-} Nothing 
-{-# LINE 646 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 686 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.notP (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 36 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 37 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-} Nothing 
-{-# LINE 655 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 695 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'RestSpan :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 38 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 39 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}Peg.Runtime.Span
-{-# LINE 663 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 703 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'RestSpan =
   PegRt.memo peg'memo'RestSpan "RestSpan"
@@ -668,17 +708,17 @@ peg'rule'RestSpan =
           ; PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'RestSpan'1) "RestSpan*1" (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 39 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 40 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-} _span 
-{-# LINE 674 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 714 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'BodyNodes :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 41 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 42 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}[TexNode]
-{-# LINE 682 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 722 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BodyNodes =
   PegRt.memo peg'memo'BodyNodes "BodyNodes"
@@ -689,9 +729,9 @@ peg'rule'BodyNodes =
       ])
 
 peg'rule'BodyNode :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 44 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 45 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}TexNode
-{-# LINE 695 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 735 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BodyNode =
   PegRt.memo peg'memo'BodyNode "BodyNode"
@@ -717,30 +757,33 @@ peg'rule'BodyNode =
       , do { peg'v6 <- peg'rule'SupportedEnv
           ; PegPrelude.pure peg'v6
           }
-      , do { peg'v7 <- peg'rule'UnsupportedEnv
+      , do { peg'v7 <- peg'rule'OtherEnv
           ; PegPrelude.pure peg'v7
           }
-      , do { peg'v8 <- peg'rule'SupportedInlineCmd
+      , do { peg'v8 <- peg'rule'UnsupportedEnv
           ; PegPrelude.pure peg'v8
           }
-      , do { peg'v9 <- peg'rule'UnsupportedCmd
+      , do { peg'v9 <- peg'rule'SupportedInlineCmd
           ; PegPrelude.pure peg'v9
           }
-      , do { peg'v10 <- peg'rule'BraceGroupRaw
+      , do { peg'v10 <- peg'rule'UnsupportedCmd
           ; PegPrelude.pure peg'v10
           }
-      , do { peg'v11 <- peg'rule'PlainText
+      , do { peg'v11 <- peg'rule'BraceGroupRaw
           ; PegPrelude.pure peg'v11
           }
-      , do { peg'v12 <- peg'rule'UnreadableChar
+      , do { peg'v12 <- peg'rule'PlainText
           ; PegPrelude.pure peg'v12
+          }
+      , do { peg'v13 <- peg'rule'UnreadableChar
+          ; PegPrelude.pure peg'v13
           }
       ])
 
 peg'rule'UnreadableChar :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 59 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 61 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}TexNode
-{-# LINE 744 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 787 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'UnreadableChar =
   PegRt.memo peg'memo'UnreadableChar "UnreadableChar"
@@ -749,17 +792,17 @@ peg'rule'UnreadableChar =
           ; PegRt.anyChar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 60 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 62 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 22 #-} TexRaw _span "読めない字です" 
-{-# LINE 755 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 798 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'Comment :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 62 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 64 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 12 #-}TexNode
-{-# LINE 763 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 806 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'Comment =
   PegRt.memo peg'memo'Comment "Comment"
@@ -779,17 +822,17 @@ peg'rule'Comment =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 63 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 65 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 53 #-} TexComment _span 
-{-# LINE 785 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 828 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'BlankLine :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 65 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 67 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}TexNode
-{-# LINE 793 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 836 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BlankLine =
   PegRt.memo peg'memo'BlankLine "BlankLine"
@@ -811,22 +854,37 @@ peg'rule'BlankLine =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 66 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 68 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 68 #-} TexParagraphBreak _span 
-{-# LINE 817 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 860 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'SectionCmd :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 68 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 70 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}TexNode
-{-# LINE 825 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 868 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'SectionCmd =
   PegRt.memo peg'memo'SectionCmd "SectionCmd"
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "\\chapter" "\"\\\\chapter\""
+          ; star <- PegRt.capture (PegRt.choice [do { PegRt.skipOptional (PegRt.lit "*" "\"*\"")
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "{" "\"{\""
+          ; content <- peg'rule'BraceNodes
+          ; PegRt.lit "}" "\"}\""
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 71 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 68 #-} TexSection _span 0 (not (T.null star)) Nothing content 
+{-# LINE 885 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\\section" "\"\\\\section\""
           ; star <- PegRt.capture (PegRt.choice [do { PegRt.skipOptional (PegRt.lit "*" "\"*\"")
           ; PegPrelude.pure ()
@@ -836,9 +894,9 @@ peg'rule'SectionCmd =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 69 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 68 #-} TexSection _span 1 (not (T.null star)) content 
-{-# LINE 842 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 72 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 68 #-} TexSection _span 1 (not (T.null star)) Nothing content 
+{-# LINE 900 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -851,9 +909,9 @@ peg'rule'SectionCmd =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 70 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 71 #-} TexSection _span 2 (not (T.null star)) content 
-{-# LINE 857 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 73 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 71 #-} TexSection _span 2 (not (T.null star)) Nothing content 
+{-# LINE 915 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -866,17 +924,17 @@ peg'rule'SectionCmd =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 71 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 74 #-} TexSection _span 3 (not (T.null star)) content 
-{-# LINE 872 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 74 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 74 #-} TexSection _span 3 (not (T.null star)) Nothing content 
+{-# LINE 930 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'BraceNodes :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 73 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 76 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}[TexNode]
-{-# LINE 880 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 938 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BraceNodes =
   PegRt.memo peg'memo'BraceNodes "BraceNodes"
@@ -887,9 +945,9 @@ peg'rule'BraceNodes =
       ])
 
 peg'rule'BraceNode :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 76 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 79 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}TexNode
-{-# LINE 893 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 951 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BraceNode =
   PegRt.memo peg'memo'BraceNode "BraceNode"
@@ -899,17 +957,17 @@ peg'rule'BraceNode =
           ; n <- peg'rule'InlineNode
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 77 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 80 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 33 #-} n 
-{-# LINE 905 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 963 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'InlineNode :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 79 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 82 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}TexNode
-{-# LINE 913 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 971 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'InlineNode =
   PegRt.memo peg'memo'InlineNode "InlineNode"
@@ -941,9 +999,9 @@ peg'rule'InlineNode =
       ])
 
 peg'rule'BraceGroupRaw :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 89 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 92 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-}TexNode
-{-# LINE 947 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1005 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BraceGroupRaw =
   PegRt.memo peg'memo'BraceGroupRaw "BraceGroupRaw"
@@ -954,17 +1012,17 @@ peg'rule'BraceGroupRaw =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 90 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 93 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 39 #-} TexRaw _span "対応していません" 
-{-# LINE 960 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1018 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'MathBlock :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 92 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 95 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}TexNode
-{-# LINE 968 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1026 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'MathBlock =
   PegRt.memo peg'memo'MathBlock "MathBlock"
@@ -977,9 +1035,9 @@ peg'rule'MathBlock =
           ; PegRt.lit "$$" "\"$$\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 93 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 48 #-} TexDisplayMath _span "equation" body 
-{-# LINE 983 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 96 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 48 #-} TexDisplayMath _span "" Nothing body 
+{-# LINE 1041 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -987,9 +1045,9 @@ peg'rule'MathBlock =
           ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'MathBlock'1) "MathBlock*1" (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 94 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 97 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 23 #-} TexRaw _span "閉じていません" 
-{-# LINE 993 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1051 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -1000,9 +1058,9 @@ peg'rule'MathBlock =
           ; PegRt.lit "\\]" "\"\\\\]\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 95 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 51 #-} TexDisplayMath _span "equation" body 
-{-# LINE 1006 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 98 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 51 #-} TexDisplayMath _span "" Nothing body 
+{-# LINE 1064 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -1010,9 +1068,9 @@ peg'rule'MathBlock =
           ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'MathBlock'2) "MathBlock*2" (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 96 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 99 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 24 #-} TexRaw _span "閉じていません" 
-{-# LINE 1016 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1074 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -1020,25 +1078,25 @@ peg'rule'MathBlock =
           ; env <- peg'rule'MathEnvName
           ; PegRt.lit "}" "\"}\""
           ; body <- PegRt.capture (PegRt.choice [do { _ <- PegRt.withCol (\_col -> peg'rule'EnvBody (
-{-# LINE 97 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 100 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 60 #-}env
-{-# LINE 1026 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1084 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; PegPrelude.pure ()
           }])
           ; PegRt.lit "\\end{" "\"\\\\end{\""
           ; env2 <- peg'rule'MathEnvName
           ; PegRt.predicate (\_col -> 
-{-# LINE 97 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 100 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 94 #-} env == env2 
-{-# LINE 1035 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1093 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 98 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 15 #-} TexDisplayMath _span env body 
-{-# LINE 1042 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 101 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 15 #-} TexDisplayMath _span env Nothing body 
+{-# LINE 1100 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -1048,17 +1106,17 @@ peg'rule'MathBlock =
           ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'MathBlock'3) "MathBlock*3" (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 100 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 103 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-} TexRaw _span "閉じていません" 
-{-# LINE 1054 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1112 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'MathEnvName :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 102 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 105 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 16 #-}T.Text
-{-# LINE 1062 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1120 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'MathEnvName =
   PegRt.memo peg'memo'MathEnvName "MathEnvName"
@@ -1085,9 +1143,9 @@ peg'rule'MathEnvName =
       ])
 
 peg'rule'MathDollarBody :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 105 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 108 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}()
-{-# LINE 1091 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1149 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'MathDollarBody =
   PegRt.memo peg'memo'MathDollarBody "MathDollarBody"
@@ -1104,17 +1162,17 @@ peg'rule'MathDollarBody =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 106 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 109 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 42 #-} () 
-{-# LINE 1110 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1168 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'MathBracketBody :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 108 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 111 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 1118 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1176 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'MathBracketBody =
   PegRt.memo peg'memo'MathBracketBody "MathBracketBody"
@@ -1131,17 +1189,17 @@ peg'rule'MathBracketBody =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 109 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 112 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 44 #-} () 
-{-# LINE 1137 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1195 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'InlineMath :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 111 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 114 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}TexNode
-{-# LINE 1145 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1203 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'InlineMath =
   PegRt.memo peg'memo'InlineMath "InlineMath"
@@ -1154,9 +1212,9 @@ peg'rule'InlineMath =
           ; PegRt.lit "$" "\"$\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 112 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 115 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 49 #-} TexInlineMath _span body 
-{-# LINE 1160 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1218 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -1164,9 +1222,9 @@ peg'rule'InlineMath =
           ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'InlineMath'1) "InlineMath*1" (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 113 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 116 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 23 #-} TexRaw _span "閉じていません" 
-{-# LINE 1170 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1228 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -1177,9 +1235,9 @@ peg'rule'InlineMath =
           ; PegRt.lit "\\)" "\"\\\\)\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 114 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 117 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 50 #-} TexInlineMath _span body 
-{-# LINE 1183 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1241 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -1187,17 +1245,17 @@ peg'rule'InlineMath =
           ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'InlineMath'2) "InlineMath*2" (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 115 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 118 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 25 #-} TexRaw _span "閉じていません" 
-{-# LINE 1193 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1251 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'SingleDollarBody :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 117 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 120 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-}()
-{-# LINE 1201 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1259 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'SingleDollarBody =
   PegRt.memo peg'memo'SingleDollarBody "SingleDollarBody"
@@ -1216,17 +1274,17 @@ peg'rule'SingleDollarBody =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 118 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 121 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 63 #-} () 
-{-# LINE 1222 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1280 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'ParenMathBody :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 120 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 123 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-}()
-{-# LINE 1230 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1288 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'ParenMathBody =
   PegRt.memo peg'memo'ParenMathBody "ParenMathBody"
@@ -1243,17 +1301,17 @@ peg'rule'ParenMathBody =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 121 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 124 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 42 #-} () 
-{-# LINE 1249 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1307 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'TikzEnv :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 123 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 126 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 12 #-}TexNode
-{-# LINE 1257 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1315 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'TikzEnv =
   PegRt.memo peg'memo'TikzEnv "TikzEnv"
@@ -1262,62 +1320,126 @@ peg'rule'TikzEnv =
           ; PegRt.lit "\\begin{tikzpicture}" "\"\\\\begin{tikzpicture}\""
           ; opts <- PegRt.optional (peg'rule'OptArg)
           ; body <- PegRt.capture (PegRt.choice [do { _ <- PegRt.withCol (\_col -> peg'rule'EnvBody (
-{-# LINE 124 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 127 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 63 #-}"tikzpicture"
-{-# LINE 1268 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1326 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; PegPrelude.pure ()
           }])
           ; PegRt.lit "\\end{tikzpicture}" "\"\\\\end{tikzpicture}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 125 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 128 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-} TexTikz _span (TikzPicture _span opts body) 
-{-# LINE 1277 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1335 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; raw <- PegRt.capture (PegRt.choice [do { PegRt.lit "\\begin{tikzcd}" "\"\\\\begin{tikzcd}\""
           ; _ <- PegRt.skipOptional (peg'rule'OptArg)
           ; _ <- PegRt.withCol (\_col -> peg'rule'EnvBody (
-{-# LINE 126 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 129 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 52 #-}"tikzcd"
-{-# LINE 1286 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1344 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; PegRt.lit "\\end{tikzcd}" "\"\\\\end{tikzcd}\""
           ; PegPrelude.pure ()
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 127 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 130 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-} TexTikz _span (TikzCd _span raw) 
-{-# LINE 1295 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1353 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; raw <- PegRt.capture (PegRt.choice [do { PegRt.lit "\\begin{axis}" "\"\\\\begin{axis}\""
           ; _ <- PegRt.skipOptional (peg'rule'OptArg)
           ; _ <- PegRt.withCol (\_col -> peg'rule'EnvBody (
-{-# LINE 128 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 131 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 50 #-}"axis"
-{-# LINE 1304 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1362 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; PegRt.lit "\\end{axis}" "\"\\\\end{axis}\""
           ; PegPrelude.pure ()
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 129 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 132 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-} TexTikz _span (TikzAxis _span raw) 
-{-# LINE 1313 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1371 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'OtherEnv :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 136 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 13 #-}TexNode
+{-# LINE 1379 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+peg'rule'OtherEnv =
+  PegRt.memo peg'memo'OtherEnv "OtherEnv"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "\\begin{" "\"\\\\begin{\""
+          ; name <- peg'rule'EnvName
+          ; PegRt.lit "}" "\"}\""
+          ; opt <- PegRt.optional (peg'rule'OptArg)
+          ; nodes <- peg'rule'EnvNodes
+          ; PegRt.lit "\\end{" "\"\\\\end{\""
+          ; name2 <- peg'rule'EnvName
+          ; PegRt.predicate (\_col -> 
+{-# LINE 137 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 93 #-} name == name2 
+{-# LINE 1395 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          ; PegRt.lit "}" "\"}\""
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 138 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 14 #-} TexEnvironment _span name opt nodes 
+{-# LINE 1402 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'EnvNodes :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 140 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 13 #-}[TexNode]
+{-# LINE 1410 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+peg'rule'EnvNodes =
+  PegRt.memo peg'memo'EnvNodes "EnvNodes"
+    (PegRt.choice
+      [ do { peg'v0 <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'EnvNodes'1) "EnvNodes*1" (peg'rule'EnvNode)
+          ; PegPrelude.pure peg'v0
+          }
+      ])
+
+peg'rule'EnvNode :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 143 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 12 #-}TexNode
+{-# LINE 1423 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+peg'rule'EnvNode =
+  PegRt.memo peg'memo'EnvNode "EnvNode"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.notP (PegRt.lit "\\end{" "\"\\\\end{\"")
+          ; n <- peg'rule'BodyNode
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 144 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 34 #-} n 
+{-# LINE 1435 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'SupportedEnv :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 131 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 146 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}TexNode
-{-# LINE 1321 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1443 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'SupportedEnv =
   PegRt.memo peg'memo'SupportedEnv "SupportedEnv"
@@ -1340,9 +1462,9 @@ peg'rule'SupportedEnv =
       ])
 
 peg'rule'ItemizeEnv :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 134 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 149 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}TexNode
-{-# LINE 1346 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1468 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'ItemizeEnv =
   PegRt.memo peg'memo'ItemizeEnv "ItemizeEnv"
@@ -1350,24 +1472,24 @@ peg'rule'ItemizeEnv =
       [ do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\\begin{itemize}" "\"\\\\begin{itemize}\""
           ; items <- PegRt.withCol (\_col -> peg'rule'ListItemList (
-{-# LINE 135 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 150 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 53 #-}"itemize"
-{-# LINE 1356 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1478 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; PegRt.lit "\\end{itemize}" "\"\\\\end{itemize}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 135 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 150 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 82 #-} TexItemize _span items 
-{-# LINE 1363 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1485 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'EnumerateEnv :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 137 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 152 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}TexNode
-{-# LINE 1371 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1493 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'EnumerateEnv =
   PegRt.memo peg'memo'EnumerateEnv "EnumerateEnv"
@@ -1375,28 +1497,28 @@ peg'rule'EnumerateEnv =
       [ do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\\begin{enumerate}" "\"\\\\begin{enumerate}\""
           ; items <- PegRt.withCol (\_col -> peg'rule'ListItemList (
-{-# LINE 138 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 153 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 57 #-}"enumerate"
-{-# LINE 1381 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1503 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; PegRt.lit "\\end{enumerate}" "\"\\\\end{enumerate}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 138 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 153 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 90 #-} TexEnumerate _span items 
-{-# LINE 1388 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1510 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'ListItemList :: (
-{-# LINE 140 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 155 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-}T.Text
-{-# LINE 1396 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1518 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 140 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 155 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 32 #-}[TexItem]
-{-# LINE 1400 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1522 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'ListItemList env =
   let peg'key = env in
@@ -1405,53 +1527,89 @@ peg'rule'ListItemList env =
       [ do { peg'start <- PegRt.getOffset
           ; _ <- peg'rule'ListItemLeading
           ; items <- PegRt.manyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'ListItemList'1) "ListItemList*1" (PegRt.withCol (\_col -> peg'rule'ListItem (
-{-# LINE 141 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 156 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 48 #-}env
-{-# LINE 1411 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1533 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 141 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 156 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 55 #-} items 
-{-# LINE 1417 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1539 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'ListItem :: (
-{-# LINE 144 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 159 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}T.Text
-{-# LINE 1425 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1547 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 144 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 159 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 28 #-}TexItem
-{-# LINE 1429 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1551 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'ListItem env =
   let peg'key = env in
   PegRt.memoArg peg'memo'ListItem "ListItem" env
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
-          ; _ <- peg'rule'ItemCmd
+          ; lbl <- peg'rule'ItemOption
           ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'ListItem'1) "ListItem*1" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r'), ('\n', '\n')] "[ \\t\\r\\n]")
           ; nodes <- PegRt.withCol (\_col -> peg'rule'ListItemBody (
-{-# LINE 145 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 51 #-}env
-{-# LINE 1441 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 160 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 58 #-}env
+{-# LINE 1563 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 145 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 160 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 64 #-} TexItem (lbl : nodes) 
+{-# LINE 1569 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; _ <- peg'rule'ItemCmd
+          ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'ListItem'2) "ListItem*2" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r'), ('\n', '\n')] "[ \\t\\r\\n]")
+          ; nodes <- PegRt.withCol (\_col -> peg'rule'ListItemBody (
+{-# LINE 161 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 51 #-}env
+{-# LINE 1578 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    ))
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 161 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 57 #-} TexItem nodes 
-{-# LINE 1447 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1584 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'ItemOption :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 163 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 15 #-}TexNode
+{-# LINE 1592 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+peg'rule'ItemOption =
+  PegRt.memo peg'memo'ItemOption "ItemOption"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; _ <- peg'rule'ItemCmd
+          ; _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'ItemOption'1) "ItemOption*1" (peg'rule'HSpace)
+          ; _ <- peg'rule'OptArgUnit
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 164 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 43 #-} TexRaw _span "省ける引数の写し方が決まっていません" 
+{-# LINE 1605 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'ItemCmd :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 147 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 166 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 1455 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1613 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'ItemCmd =
   PegRt.memo peg'memo'ItemCmd "ItemCmd"
@@ -1461,43 +1619,43 @@ peg'rule'ItemCmd =
           ; PegRt.notP (PegRt.cls [('a', 'z'), ('A', 'Z')] "[a-zA-Z]")
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 148 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 167 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 32 #-} () 
-{-# LINE 1467 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1625 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'ListItemBody :: (
-{-# LINE 150 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 169 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-}T.Text
-{-# LINE 1475 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1633 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 150 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 169 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 32 #-}[TexNode]
-{-# LINE 1479 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1637 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'ListItemBody env =
   let peg'key = env in
   PegRt.memoArg peg'memo'ListItemBody "ListItemBody" env
     (PegRt.choice
       [ do { peg'v0 <- PegRt.manyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'ListItemBody'1) "ListItemBody*1" (PegRt.withCol (\_col -> peg'rule'ListItemBodyNode (
-{-# LINE 151 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 170 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 34 #-}env
-{-# LINE 1488 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1646 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )))
           ; PegPrelude.pure peg'v0
           }
       ])
 
 peg'rule'ListItemBodyNode :: (
-{-# LINE 153 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 172 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 25 #-}T.Text
-{-# LINE 1497 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1655 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 153 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 172 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 36 #-}TexNode
-{-# LINE 1501 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1659 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'ListItemBodyNode env =
   PegRt.memoArg peg'memo'ListItemBodyNode "ListItemBodyNode" env
@@ -1505,26 +1663,26 @@ peg'rule'ListItemBodyNode env =
       [ do { peg'start <- PegRt.getOffset
           ; PegRt.notP (peg'rule'ItemCmd)
           ; PegRt.notP (PegRt.choice [do { _ <- PegRt.withCol (\_col -> peg'rule'EnvEnd (
-{-# LINE 154 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 173 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 39 #-}env
-{-# LINE 1511 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1669 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; PegPrelude.pure ()
           }])
           ; n <- peg'rule'BodyNode
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 154 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 173 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 57 #-} n 
-{-# LINE 1520 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1678 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'ListItemLeading :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 156 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 175 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 1528 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1686 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'ListItemLeading =
   PegRt.memo peg'memo'ListItemLeading "ListItemLeading"
@@ -1548,17 +1706,17 @@ peg'rule'ListItemLeading =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 157 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 176 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 90 #-} () 
-{-# LINE 1554 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1712 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'DescriptionEnv :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 159 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 178 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}TexNode
-{-# LINE 1562 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1720 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'DescriptionEnv =
   PegRt.memo peg'memo'DescriptionEnv "DescriptionEnv"
@@ -1567,28 +1725,28 @@ peg'rule'DescriptionEnv =
           ; PegRt.lit "\\begin{description}" "\"\\\\begin{description}\""
           ; _ <- peg'rule'ListItemLeading
           ; items <- PegRt.manyMemo (PegRt.repSlot PegPrelude.. peg'rep'DescriptionEnv'1) "DescriptionEnv*1" (PegRt.withCol (\_col -> peg'rule'DescItem (
-{-# LINE 160 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 179 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 73 #-}"description"
-{-# LINE 1573 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1731 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )))
           ; PegRt.lit "\\end{description}" "\"\\\\end{description}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 161 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 180 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 20 #-} TexDescription _span items 
-{-# LINE 1580 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1738 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'DescItem :: (
-{-# LINE 163 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 182 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}T.Text
-{-# LINE 1588 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1746 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 163 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 182 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 28 #-}TexDescItem
-{-# LINE 1592 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1750 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'DescItem env =
   let peg'key = env in
@@ -1599,23 +1757,23 @@ peg'rule'DescItem env =
           ; lbl <- PegRt.optional (peg'rule'DescLabel)
           ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'DescItem'1) "DescItem*1" (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r'), ('\n', '\n')] "[ \\t\\r\\n]")
           ; nodes <- PegRt.withCol (\_col -> peg'rule'ListItemBody (
-{-# LINE 164 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 183 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 66 #-}env
-{-# LINE 1605 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1763 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 164 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 183 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 72 #-} TexDescItem lbl nodes 
-{-# LINE 1611 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1769 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'DescLabel :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 166 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 185 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}[TexNode]
-{-# LINE 1619 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1777 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'DescLabel =
   PegRt.memo peg'memo'DescLabel "DescLabel"
@@ -1627,17 +1785,17 @@ peg'rule'DescLabel =
           ; PegRt.lit "]" "\"]\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 167 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 186 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 50 #-} nodes 
-{-# LINE 1633 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1791 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'BracketNodes :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 169 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 188 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}[TexNode]
-{-# LINE 1641 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1799 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BracketNodes =
   PegRt.memo peg'memo'BracketNodes "BracketNodes"
@@ -1648,9 +1806,9 @@ peg'rule'BracketNodes =
       ])
 
 peg'rule'BracketNode :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 172 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 191 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 16 #-}TexNode
-{-# LINE 1654 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1812 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BracketNode =
   PegRt.memo peg'memo'BracketNode "BracketNode"
@@ -1660,17 +1818,17 @@ peg'rule'BracketNode =
           ; n <- peg'rule'BracketInlineNode
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 173 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 192 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 42 #-} n 
-{-# LINE 1666 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1824 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'BracketInlineNode :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 175 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 194 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 22 #-}TexNode
-{-# LINE 1674 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1832 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BracketInlineNode =
   PegRt.memo peg'memo'BracketInlineNode "BracketInlineNode"
@@ -1699,9 +1857,9 @@ peg'rule'BracketInlineNode =
       ])
 
 peg'rule'BracketPlainText :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 184 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 203 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-}TexNode
-{-# LINE 1705 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1863 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BracketPlainText =
   PegRt.memo peg'memo'BracketPlainText "BracketPlainText"
@@ -1712,17 +1870,17 @@ peg'rule'BracketPlainText =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 185 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 204 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 45 #-} TexText _span t 
-{-# LINE 1718 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1876 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'BracketPlainChar :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 187 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 206 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-}()
-{-# LINE 1726 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1884 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BracketPlainChar =
   PegRt.memo peg'memo'BracketPlainChar "BracketPlainChar"
@@ -1737,17 +1895,17 @@ peg'rule'BracketPlainChar =
           ; PegRt.anyChar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 188 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 207 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 59 #-} () 
-{-# LINE 1743 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1901 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'VerbatimEnv :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 190 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 209 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 16 #-}TexNode
-{-# LINE 1751 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1909 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'VerbatimEnv =
   PegRt.memo peg'memo'VerbatimEnv "VerbatimEnv"
@@ -1761,17 +1919,17 @@ peg'rule'VerbatimEnv =
           ; PegRt.lit "\\end{verbatim}" "\"\\\\end{verbatim}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 192 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 211 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-} TexVerbatim _span body 
-{-# LINE 1767 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1925 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'VerbatimBody :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 194 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 213 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 1775 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1933 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'VerbatimBody =
   PegRt.memo peg'memo'VerbatimBody "VerbatimBody"
@@ -1783,17 +1941,17 @@ peg'rule'VerbatimBody =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 195 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 214 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 42 #-} () 
-{-# LINE 1789 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1947 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'TabularEnv :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 197 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 216 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}TexNode
-{-# LINE 1797 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1955 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'TabularEnv =
   PegRt.memo peg'memo'TabularEnv "TabularEnv"
@@ -1811,17 +1969,17 @@ peg'rule'TabularEnv =
           ; PegRt.lit "\\end{tabular}" "\"\\\\end{tabular}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 199 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 218 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 16 #-} TexTabular _span pos spec parts 
-{-# LINE 1817 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1975 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'TabularPart :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 201 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 220 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 16 #-}TexCellPart
-{-# LINE 1825 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1983 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'TabularPart =
   PegRt.memo peg'memo'TabularPart "TabularPart"
@@ -1831,17 +1989,17 @@ peg'rule'TabularPart =
           ; part <- peg'rule'TabularPartOf
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 202 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 221 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 54 #-} part 
-{-# LINE 1837 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 1995 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'TabularPartOf :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 204 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 223 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-}TexCellPart
-{-# LINE 1845 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2003 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'TabularPartOf =
   PegRt.memo peg'memo'TabularPartOf "TabularPartOf"
@@ -1850,9 +2008,9 @@ peg'rule'TabularPartOf =
           ; PegRt.lit "&" "\"&\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 205 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 224 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 23 #-} TexCellEnd 
-{-# LINE 1856 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2014 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -1863,13 +2021,13 @@ peg'rule'TabularPartOf =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 206 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 225 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 46 #-} TexRowEnd gap 
-{-# LINE 1869 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2027 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
-          ; PegRt.choice [do { PegRt.lit "\\toprule" "\"\\\\toprule\""
+          ; rule <- PegRt.capture (PegRt.choice [do { PegRt.lit "\\toprule" "\"\\\\toprule\""
           ; PegPrelude.pure ()
           }, do { PegRt.lit "\\midrule" "\"\\\\midrule\""
           ; PegPrelude.pure ()
@@ -1877,30 +2035,30 @@ peg'rule'TabularPartOf =
           ; PegPrelude.pure ()
           }, do { PegRt.lit "\\hline" "\"\\\\hline\""
           ; PegPrelude.pure ()
-          }]
+          }])
           ; PegRt.notP (peg'rule'NameChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 207 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 86 #-} TexRowRule 
-{-# LINE 1887 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 226 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 92 #-} TexRowRule rule 
+{-# LINE 2045 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; n <- peg'rule'CellNode
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 208 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 227 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 30 #-} TexCellNode n 
-{-# LINE 1896 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2054 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'CellNode :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 210 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 229 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}TexNode
-{-# LINE 1904 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2062 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'CellNode =
   PegRt.memo peg'memo'CellNode "CellNode"
@@ -1932,9 +2090,9 @@ peg'rule'CellNode =
       ])
 
 peg'rule'CellPlainText :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 220 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 239 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-}TexNode
-{-# LINE 1938 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2096 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'CellPlainText =
   PegRt.memo peg'memo'CellPlainText "CellPlainText"
@@ -1948,17 +2106,17 @@ peg'rule'CellPlainText =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 221 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 240 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 48 #-} TexText _span t 
-{-# LINE 1954 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2112 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'UnsupportedEnv :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 223 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 242 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}TexNode
-{-# LINE 1962 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2120 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'UnsupportedEnv =
   PegRt.memo peg'memo'UnsupportedEnv "UnsupportedEnv"
@@ -1973,17 +2131,17 @@ peg'rule'UnsupportedEnv =
           ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'UnsupportedEnv'1) "UnsupportedEnv*1" (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 225 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 244 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 46 #-} TexRaw _span "閉じていません" 
-{-# LINE 1979 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2137 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'ClosedEnvRaw :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 227 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 246 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}TexNode
-{-# LINE 1987 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2145 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'ClosedEnvRaw =
   PegRt.memo peg'memo'ClosedEnvRaw "ClosedEnvRaw"
@@ -1992,17 +2150,17 @@ peg'rule'ClosedEnvRaw =
           ; _ <- peg'rule'ClosedEnv
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 228 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 247 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 28 #-} TexRaw _span "対応していません" 
-{-# LINE 1998 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2156 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'SupportedInlineCmd :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 230 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 249 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 23 #-}TexNode
-{-# LINE 2006 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2164 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'SupportedInlineCmd =
   PegRt.memo peg'memo'SupportedInlineCmd "SupportedInlineCmd"
@@ -2013,9 +2171,9 @@ peg'rule'SupportedInlineCmd =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 231 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 250 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 57 #-} TexEmph _span content 
-{-# LINE 2019 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2177 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2024,9 +2182,9 @@ peg'rule'SupportedInlineCmd =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 232 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 251 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 59 #-} TexEmph _span content 
-{-# LINE 2030 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2188 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2035,9 +2193,9 @@ peg'rule'SupportedInlineCmd =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 233 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 252 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 59 #-} TexStrong _span content 
-{-# LINE 2041 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2199 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2046,9 +2204,9 @@ peg'rule'SupportedInlineCmd =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 234 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 253 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 61 #-} TexFootnote _span content 
-{-# LINE 2052 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2210 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2059,9 +2217,9 @@ peg'rule'SupportedInlineCmd =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 235 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 254 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 58 #-} TexLabel _span lbl 
-{-# LINE 2065 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2223 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2072,9 +2230,9 @@ peg'rule'SupportedInlineCmd =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 236 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 255 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 56 #-} TexRef _span lbl 
-{-# LINE 2078 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2236 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2087,9 +2245,9 @@ peg'rule'SupportedInlineCmd =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 237 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 256 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 85 #-} TexIncludeGraphics _span opts path 
-{-# LINE 2093 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2251 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2102,9 +2260,9 @@ peg'rule'SupportedInlineCmd =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 238 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 257 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 78 #-} TexHref _span url text 
-{-# LINE 2108 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2266 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2115,80 +2273,264 @@ peg'rule'SupportedInlineCmd =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 239 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 258 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 56 #-} TexUrl _span url 
-{-# LINE 2121 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2279 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "\\caption{" "\"\\\\caption{\""
+          ; content <- peg'rule'BraceNodes
+          ; PegRt.lit "}" "\"}\""
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 259 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 60 #-} TexCaption _span content 
+{-# LINE 2290 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "\\cite{" "\"\\\\cite{\""
+          ; keys <- PegRt.capture (PegRt.choice [do { _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'SupportedInlineCmd'6) "SupportedInlineCmd*6" (peg'rule'BraceInner)
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "}" "\"}\""
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 260 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 58 #-} TexCite _span keys 
+{-# LINE 2303 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "\\ruby{" "\"\\\\ruby{\""
+          ; base <- peg'rule'BraceNodes
+          ; PegRt.lit "}" "\"}\""
+          ; _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'SupportedInlineCmd'7) "SupportedInlineCmd*7" (peg'rule'HSpace)
+          ; PegRt.lit "{" "\"{\""
+          ; reading <- PegRt.capture (PegRt.choice [do { _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'SupportedInlineCmd'8) "SupportedInlineCmd*8" (peg'rule'BraceInner)
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "}" "\"}\""
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 261 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 93 #-} TexRuby _span base reading 
+{-# LINE 2320 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "\\verb" "\"\\\\verb\""
+          ; PegRt.notP (peg'rule'NameChar)
+          ; PegRt.notP (PegRt.lit "*" "\"*\"")
+          ; PegRt.notP (PegRt.cls [(' ', ' '), ('\t', '\t'), ('\r', '\r'), ('\n', '\n')] "[ \\t\\r\\n]")
+          ; d <- PegRt.capture (PegRt.choice [do { PegRt.anyChar
+          ; PegPrelude.pure ()
+          }])
+          ; body <- PegRt.capture (PegRt.choice [do { _ <- PegRt.withCol (\_col -> peg'rule'VerbBody (
+{-# LINE 262 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 81 #-}d
+{-# LINE 2334 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    ))
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.anyChar
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 262 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 88 #-} TexVerb _span body 
+{-# LINE 2343 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "\\LaTeX" "\"\\\\LaTeX\""
+          ; PegRt.notP (peg'rule'NameChar)
+          ; PegRt.choice [do { PegRt.lit "{}" "\"{}\""
+          ; PegPrelude.pure ()
+          }, do { _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'SupportedInlineCmd'9) "SupportedInlineCmd*9" (peg'rule'HSpace)
+          ; PegPrelude.pure ()
+          }]
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 263 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 61 #-} TexText _span "LaTeX" 
+{-# LINE 2358 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.choice [do { PegRt.lit "\\newpage" "\"\\\\newpage\""
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "\\clearpage" "\"\\\\clearpage\""
+          ; PegPrelude.pure ()
+          }]
+          ; PegRt.notP (peg'rule'NameChar)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 264 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 64 #-} TexPageBreak _span 
+{-# LINE 2372 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "\\tableofcontents" "\"\\\\tableofcontents\""
+          ; PegRt.notP (peg'rule'NameChar)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 265 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 54 #-} TexContents _span 
+{-# LINE 2382 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "\\bibliography{" "\"\\\\bibliography{\""
+          ; files <- PegRt.capture (PegRt.choice [do { _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'SupportedInlineCmd'10) "SupportedInlineCmd*10" (peg'rule'BraceInner)
+          ; PegPrelude.pure ()
+          }])
+          ; PegRt.lit "}" "\"}\""
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 266 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 67 #-} TexBibliography _span files 
+{-# LINE 2395 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; cmd <- PegRt.capture (PegRt.choice [do { _ <- peg'rule'DroppedCmd
+          ; PegPrelude.pure ()
+          }])
+          ; _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'SupportedInlineCmd'11) "SupportedInlineCmd*11" (peg'rule'HSpace)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 267 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 50 #-} TexDropped _span cmd 
+{-# LINE 2407 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "\\\\" "\"\\\\\\\\\""
+          ; PegRt.notP (PegRt.lit "*" "\"*\"")
+          ; PegRt.notP (PegRt.choice [do { _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'SupportedInlineCmd'12) "SupportedInlineCmd*12" (peg'rule'HSpace)
+          ; PegRt.lit "[" "\"[\""
+          ; PegPrelude.pure ()
+          }])
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 268 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 51 #-} TexLineBreak _span 
+{-# LINE 2421 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\\$" "\"\\\\$\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 240 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 269 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 30 #-} TexText _span "$" 
-{-# LINE 2130 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2430 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\\%" "\"\\\\%\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 241 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 270 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 30 #-} TexText _span "%" 
-{-# LINE 2139 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2439 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\\&" "\"\\\\&\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 242 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 271 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 30 #-} TexText _span "&" 
-{-# LINE 2148 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2448 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\\#" "\"\\\\#\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 243 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 272 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 30 #-} TexText _span "#" 
-{-# LINE 2157 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2457 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\\_" "\"\\\\_\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 244 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 273 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 30 #-} TexText _span "_" 
-{-# LINE 2166 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2466 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\\{" "\"\\\\{\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 245 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 274 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 30 #-} TexText _span "{" 
-{-# LINE 2175 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2475 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\\}" "\"\\\\}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 246 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 275 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 30 #-} TexText _span "}" 
-{-# LINE 2184 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2484 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      ])
+
+peg'rule'DroppedCmd :: PegRt.P (Peg'Store peg's) peg's (
+{-# LINE 278 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 15 #-}()
+{-# LINE 2492 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+peg'rule'DroppedCmd =
+  PegRt.memo peg'memo'DroppedCmd "DroppedCmd"
+    (PegRt.choice
+      [ do { peg'start <- PegRt.getOffset
+          ; PegRt.choice [do { PegRt.lit "\\centering" "\"\\\\centering\""
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "\\noindent" "\"\\\\noindent\""
+          ; PegPrelude.pure ()
+          }]
+          ; PegRt.notP (peg'rule'NameChar)
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 279 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 57 #-} () 
+{-# LINE 2508 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.choice [do { PegRt.lit "\\bibliographystyle" "\"\\\\bibliographystyle\""
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "\\pagestyle" "\"\\\\pagestyle\""
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "\\thispagestyle" "\"\\\\thispagestyle\""
+          ; PegPrelude.pure ()
+          }, do { PegRt.lit "\\pagenumbering" "\"\\\\pagenumbering\""
+          ; PegPrelude.pure ()
+          }]
+          ; _ <- peg'rule'BraceArgUnit
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 280 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 109 #-} () 
+{-# LINE 2526 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'UnsupportedCmd :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 248 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 282 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}TexNode
-{-# LINE 2192 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2534 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'UnsupportedCmd =
   PegRt.memo peg'memo'UnsupportedCmd "UnsupportedCmd"
@@ -2197,9 +2539,9 @@ peg'rule'UnsupportedCmd =
           ; _ <- peg'rule'UnsupportedCmdText
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 249 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 283 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 39 #-} TexRaw _span "対応していません" 
-{-# LINE 2203 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2545 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2211,9 +2553,9 @@ peg'rule'UnsupportedCmd =
           ; PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'UnsupportedCmd'3) "UnsupportedCmd*3" (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 250 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 284 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 55 #-} TexRaw _span "引数が閉じていません" 
-{-# LINE 2217 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2559 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2226,17 +2568,17 @@ peg'rule'UnsupportedCmd =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 251 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 285 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 46 #-} TexRaw _span "対応していません" 
-{-# LINE 2232 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2574 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'UnsupportedCmdText :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 255 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 289 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 23 #-}()
-{-# LINE 2240 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2582 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'UnsupportedCmdText =
   PegRt.memo peg'memo'UnsupportedCmdText "UnsupportedCmdText"
@@ -2250,16 +2592,16 @@ peg'rule'UnsupportedCmdText =
           ; PegPrelude.pure ()
           }])
           ; _ <- PegRt.withCol (\_col -> peg'rule'VerbBody (
-{-# LINE 256 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 290 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 74 #-}d
-{-# LINE 2256 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2598 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; PegRt.anyChar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 256 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 290 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 80 #-} () 
-{-# LINE 2263 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2605 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2282,9 +2624,9 @@ peg'rule'UnsupportedCmdText =
           ; _ <- peg'rule'BraceArgUnit
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 257 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 291 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 108 #-} () 
-{-# LINE 2288 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2630 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2301,9 +2643,9 @@ peg'rule'UnsupportedCmdText =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 258 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 292 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 83 #-} () 
-{-# LINE 2307 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2649 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2316,32 +2658,42 @@ peg'rule'UnsupportedCmdText =
           }]
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 259 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 293 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 65 #-} () 
-{-# LINE 2322 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2664 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\\\\" "\"\\\\\\\\\""
           ; PegRt.skipOptional (PegRt.lit "*" "\"*\"")
+          ; _ <- PegRt.skipManyMemo (PegRt.repSlot PegPrelude.. peg'rep'UnsupportedCmdText'7) "UnsupportedCmdText*7" (peg'rule'HSpace)
           ; _ <- peg'rule'OptArgUnit
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 260 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
- {-# COLUMN 47 #-} () 
-{-# LINE 2333 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 294 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 55 #-} () 
+{-# LINE 2676 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+    )
+          }
+      , do { peg'start <- PegRt.getOffset
+          ; PegRt.lit "\\\\*" "\"\\\\\\\\*\""
+          ; _span <- PegRt.spanFrom peg'start
+          ; PegPrelude.pure (
+{-# LINE 295 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+ {-# COLUMN 32 #-} () 
+{-# LINE 2685 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'VerbBody :: (
-{-# LINE 262 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 297 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 23 #-}T.Text
-{-# LINE 2341 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2693 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 262 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 297 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 34 #-}()
-{-# LINE 2345 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2697 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'VerbBody delimiter =
   let peg'key = delimiter in
@@ -2349,9 +2701,9 @@ peg'rule'VerbBody delimiter =
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
           ; PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'VerbBody'1) "VerbBody*1" (PegRt.choice [do { PegRt.notP (PegRt.choice [do { _ <- PegRt.withCol (\_col -> peg'rule'VerbEnd (
-{-# LINE 263 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 298 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 24 #-}delimiter
-{-# LINE 2355 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2707 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; PegPrelude.pure ()
           }])
@@ -2360,29 +2712,29 @@ peg'rule'VerbBody delimiter =
           ; PegPrelude.pure ()
           }])
           ; PegRt.andP (PegRt.choice [do { _ <- PegRt.withCol (\_col -> peg'rule'VerbEnd (
-{-# LINE 263 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 298 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 58 #-}delimiter
-{-# LINE 2366 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2718 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; PegPrelude.pure ()
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 263 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 298 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 71 #-} () 
-{-# LINE 2374 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2726 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'VerbEnd :: (
-{-# LINE 265 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 300 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 22 #-}T.Text
-{-# LINE 2382 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2734 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 265 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 300 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 33 #-}()
-{-# LINE 2386 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2738 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'VerbEnd delimiter =
   PegRt.memoArg peg'memo'VerbEnd "VerbEnd" delimiter
@@ -2392,23 +2744,23 @@ peg'rule'VerbEnd delimiter =
           ; PegPrelude.pure ()
           }])
           ; PegRt.predicate (\_col -> 
-{-# LINE 266 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 301 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-} c == delimiter 
-{-# LINE 2398 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2750 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 266 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 301 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 40 #-} () 
-{-# LINE 2404 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2756 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'NameChar :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 269 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 304 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 2412 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2764 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'NameChar =
   PegRt.memo peg'memo'NameChar "NameChar"
@@ -2418,23 +2770,23 @@ peg'rule'NameChar =
           ; PegPrelude.pure ()
           }])
           ; PegRt.predicate (\_col -> 
-{-# LINE 270 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 305 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 22 #-} T.all commandChar c 
-{-# LINE 2424 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2776 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 270 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 305 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 46 #-} () 
-{-# LINE 2430 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2782 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'EnvName :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 272 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 307 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 12 #-}T.Text
-{-# LINE 2438 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2790 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'EnvName =
   PegRt.memo peg'memo'EnvName "EnvName"
@@ -2450,9 +2802,9 @@ peg'rule'EnvName =
       ])
 
 peg'rule'OptArg :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 275 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 310 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 11 #-}T.Text
-{-# LINE 2456 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2808 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'OptArg =
   PegRt.memo peg'memo'OptArg "OptArg"
@@ -2466,17 +2818,17 @@ peg'rule'OptArg =
           ; PegRt.lit "]" "\"]\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 276 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 311 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 47 #-} inner 
-{-# LINE 2472 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2824 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'OptArgUnit :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 278 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 313 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 2480 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2832 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'OptArgUnit =
   PegRt.memo peg'memo'OptArgUnit "OptArgUnit"
@@ -2487,17 +2839,17 @@ peg'rule'OptArgUnit =
           ; PegRt.lit "]" "\"]\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 279 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 314 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 34 #-} () 
-{-# LINE 2493 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2845 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'OptInner :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 281 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 316 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 2501 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2853 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'OptInner =
   PegRt.memo peg'memo'OptInner "OptInner"
@@ -2510,9 +2862,9 @@ peg'rule'OptInner =
           ; PegRt.anyChar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 282 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 317 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 36 #-} () 
-{-# LINE 2516 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2868 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2520,17 +2872,17 @@ peg'rule'OptInner =
           ; PegRt.anyChar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 282 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 317 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 55 #-} () 
-{-# LINE 2526 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2878 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'BraceArgUnit :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 284 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 319 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 2534 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2886 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BraceArgUnit =
   PegRt.memo peg'memo'BraceArgUnit "BraceArgUnit"
@@ -2541,17 +2893,17 @@ peg'rule'BraceArgUnit =
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 285 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 320 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 38 #-} () 
-{-# LINE 2547 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2899 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'BraceInner :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 287 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 322 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 15 #-}()
-{-# LINE 2555 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2907 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'BraceInner =
   PegRt.memo peg'memo'BraceInner "BraceInner"
@@ -2564,9 +2916,9 @@ peg'rule'BraceInner =
           ; PegRt.anyChar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 288 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 323 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 38 #-} () 
-{-# LINE 2570 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2922 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
@@ -2574,21 +2926,21 @@ peg'rule'BraceInner =
           ; PegRt.anyChar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 288 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 323 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 55 #-} () 
-{-# LINE 2580 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2932 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'EnvBody :: (
-{-# LINE 290 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 325 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 19 #-}T.Text
-{-# LINE 2588 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2940 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 290 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 325 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 30 #-}()
-{-# LINE 2592 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2944 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'EnvBody target =
   let peg'key = target in
@@ -2596,9 +2948,9 @@ peg'rule'EnvBody target =
     (PegRt.choice
       [ do { peg'start <- PegRt.getOffset
           ; _ <- PegRt.skipManyMemo (PegRt.repArgSlot peg'key PegPrelude.. peg'rep'EnvBody'1) "EnvBody*1" (PegRt.choice [do { PegRt.notP (PegRt.choice [do { _ <- PegRt.withCol (\_col -> peg'rule'EnvEnd (
-{-# LINE 291 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 326 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 22 #-}target
-{-# LINE 2602 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2954 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; PegPrelude.pure ()
           }])
@@ -2607,21 +2959,21 @@ peg'rule'EnvBody target =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 291 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 326 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 43 #-} () 
-{-# LINE 2613 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2965 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'EnvEnd :: (
-{-# LINE 293 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 328 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-}T.Text
-{-# LINE 2621 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2973 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ) -> PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 293 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 328 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 29 #-}()
-{-# LINE 2625 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2977 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'EnvEnd target =
   PegRt.memoArg peg'memo'EnvEnd "EnvEnd" target
@@ -2631,23 +2983,23 @@ peg'rule'EnvEnd target =
           ; name <- peg'rule'EnvName
           ; PegRt.lit "}" "\"}\""
           ; PegRt.predicate (\_col -> 
-{-# LINE 294 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 329 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 39 #-} name == target 
-{-# LINE 2637 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2989 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 294 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 329 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 58 #-} () 
-{-# LINE 2643 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 2995 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'EnvPiece :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 296 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 331 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 13 #-}()
-{-# LINE 2651 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3003 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'EnvPiece =
   PegRt.memo peg'memo'EnvPiece "EnvPiece"
@@ -2660,26 +3012,26 @@ peg'rule'EnvPiece =
           ; PegRt.anyChar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 298 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 333 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 21 #-} () 
-{-# LINE 2666 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3018 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.anyChar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 299 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 334 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 16 #-} () 
-{-# LINE 2675 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3027 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'ClosedEnv :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 303 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 338 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 2683 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3035 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'ClosedEnv =
   PegRt.memo peg'memo'ClosedEnv "ClosedEnv"
@@ -2689,31 +3041,31 @@ peg'rule'ClosedEnv =
           ; name <- peg'rule'EnvName
           ; PegRt.lit "}" "\"}\""
           ; _ <- PegRt.withCol (\_col -> peg'rule'EnvBody (
-{-# LINE 304 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 339 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 50 #-}name
-{-# LINE 2695 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3047 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     ))
           ; PegRt.lit "\\end{" "\"\\\\end{\""
           ; name2 <- peg'rule'EnvName
           ; PegRt.predicate (\_col -> 
-{-# LINE 304 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 339 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 81 #-} name == name2 
-{-# LINE 2702 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3054 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           ; PegRt.lit "}" "\"}\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 304 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 339 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 103 #-} () 
-{-# LINE 2709 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3061 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'PlainText :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 306 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 341 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}TexNode
-{-# LINE 2717 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3069 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'PlainText =
   PegRt.memo peg'memo'PlainText "PlainText"
@@ -2724,17 +3076,17 @@ peg'rule'PlainText =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 307 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 342 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 31 #-} TexText _span t 
-{-# LINE 2730 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3082 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'PlainChar :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 309 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 344 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 14 #-}()
-{-# LINE 2738 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3090 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'PlainChar =
   PegRt.memo peg'memo'PlainChar "PlainChar"
@@ -2749,17 +3101,17 @@ peg'rule'PlainChar =
           ; PegRt.anyChar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 310 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 345 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 58 #-} () 
-{-# LINE 2755 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3107 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'InlinePlainText :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 312 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 347 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 20 #-}TexNode
-{-# LINE 2763 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3115 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'InlinePlainText =
   PegRt.memo peg'memo'InlinePlainText "InlinePlainText"
@@ -2770,17 +3122,17 @@ peg'rule'InlinePlainText =
           }])
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 313 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 348 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 43 #-} TexText _span t 
-{-# LINE 2776 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3128 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'InlinePlainChar :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 315 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 350 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 20 #-}()
-{-# LINE 2784 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3136 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'InlinePlainChar =
   PegRt.memo peg'memo'InlinePlainChar "InlinePlainChar"
@@ -2794,17 +3146,17 @@ peg'rule'InlinePlainChar =
           ; PegRt.anyChar
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 316 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 351 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 53 #-} () 
-{-# LINE 2800 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3152 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'HSpace :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 318 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 353 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 11 #-}()
-{-# LINE 2808 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3160 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'HSpace =
   PegRt.memo peg'memo'HSpace "HSpace"
@@ -2813,17 +3165,17 @@ peg'rule'HSpace =
           ; PegRt.cls [(' ', ' '), ('\t', '\t')] "[ \\t]"
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 319 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 354 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 18 #-} () 
-{-# LINE 2819 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3171 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'LineEnd :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 321 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 356 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 12 #-}()
-{-# LINE 2827 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3179 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'LineEnd =
   PegRt.memo peg'memo'LineEnd "LineEnd"
@@ -2832,26 +3184,26 @@ peg'rule'LineEnd =
           ; PegRt.lit "\r\n" "\"\\r\\n\""
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 322 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 357 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 20 #-} () 
-{-# LINE 2838 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3190 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.cls [('\r', '\r'), ('\n', '\n')] "[\\r\\n]"
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 322 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 357 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 36 #-} () 
-{-# LINE 2847 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3199 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
 
 peg'rule'LineEndOrEof :: PegRt.P (Peg'Store peg's) peg's (
-{-# LINE 324 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 359 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 17 #-}()
-{-# LINE 2855 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3207 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
 peg'rule'LineEndOrEof =
   PegRt.memo peg'memo'LineEndOrEof "LineEndOrEof"
@@ -2863,9 +3215,9 @@ peg'rule'LineEndOrEof =
           ; PegRt.notP (PegRt.anyChar)
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
-{-# LINE 325 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
+{-# LINE 360 "modules/golem-markdown/grammar/LaTeX.hpeg" #-}
  {-# COLUMN 31 #-} () 
-{-# LINE 2869 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
+{-# LINE 3221 "modules/golem-markdown/src/Golem/Markdown/LaTeX/Generated.hs" #-}
     )
           }
       ])
