@@ -1,6 +1,6 @@
 # ADR 0834: 取り込みで変換できなかった箇所を印にして、残っている原稿を prod で組まない
 
-Status: proposed
+Status: accepted-pending
 
 ## 文脈
 

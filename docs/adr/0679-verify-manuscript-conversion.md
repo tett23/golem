@@ -1,6 +1,6 @@
 # ADR 0679: Markdown と TeX の変換で原文の分割と未対応記法の保存を Lean で検証する
 
-Status: accepted
+Status: superseded [{"part":"不変条件 I2","by":["docs/adr/0834-stop-builds-that-keep-unconverted-imports.md"]}]
 
 ## 文脈
 
