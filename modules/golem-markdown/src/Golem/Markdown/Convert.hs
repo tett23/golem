@@ -737,17 +737,21 @@ parseLatexBlocks figureAlts bytes input = case TexGen.parse input of
 -- | A node and the nodes in it.
 texSubnodes :: TexNode -> [TexNode]
 texSubnodes n =
-  n : concatMap texSubnodes (case n of
-    TexSection _ _ _ xs -> xs
-    TexEmph _ xs -> xs
-    TexStrong _ xs -> xs
-    TexFootnote _ xs -> xs
-    TexHref _ _ xs -> xs
-    TexItemize _ items -> concat [xs | TexItem xs <- items]
-    TexEnumerate _ items -> concat [xs | TexItem xs <- items]
-    TexDescription _ items -> concat [fromMaybe [] l <> xs | TexDescItem l xs <- items]
-    TexTabular _ _ _ parts -> [x | TexCellNode x <- parts]
-    _ -> [])
+  n
+    : concatMap
+      texSubnodes
+      ( case n of
+          TexSection _ _ _ xs -> xs
+          TexEmph _ xs -> xs
+          TexStrong _ xs -> xs
+          TexFootnote _ xs -> xs
+          TexHref _ _ xs -> xs
+          TexItemize _ items -> concat [xs | TexItem xs <- items]
+          TexEnumerate _ items -> concat [xs | TexItem xs <- items]
+          TexDescription _ items -> concat [fromMaybe [] l <> xs | TexDescItem l xs <- items]
+          TexTabular _ _ _ parts -> [x | TexCellNode x <- parts]
+          _ -> []
+      )
 
 -- | The text without the spaces at its ends; a CR is part of a reference to an 'Unwritten'.
 stripText :: Text -> Text
