@@ -1,3 +1,6 @@
+{-# LANGUAGE PatternSynonyms #-}
+{-# LANGUAGE ViewPatterns #-}
+
 {- | Lengths: the type of sp, the conversions of the units and the text
 of a length (docs/adr ADR 0103, ADR 0114). The ratios of the units are
 written in this module only: 1pt = 65536sp, 1in = 72pt = 25.4mm,
@@ -8,7 +11,7 @@ even. A length is shown in mm to two decimals in diagnostics, and in pt
 and em to at most four decimals in the output; both round half to even.
 -}
 module Golem.Length
-  ( Sp (..),
+  ( Sp (Sp, unSp),
     Unit (..),
     toSp,
     zwToSp,
@@ -23,14 +26,30 @@ module Golem.Length
 where
 
 import Control.DeepSeq (NFData)
+import Data.Int (Int64)
 import Data.Ratio (denominator, numerator, (%))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Golem.Length.Decimal (showRationalDigits)
 
 -- | Scaled points: 1pt = 65536sp. A newtype, so as not to be taken for another integer.
-newtype Sp = Sp {unSp :: Integer}
+newtype Sp = SpInt Int64
   deriving newtype (Eq, Ord, Show, Num, NFData)
+
+{- | A length by its number of sp. It is kept in 64 bits, which hold 3 * 10^13
+pt: 'filStretch' (2^50 sp) 8191 times over. A record of lengths holds the
+numbers themselves, not pointers to them.
+-}
+pattern Sp :: Integer -> Sp
+pattern Sp {unSp} <- (integerOf -> unSp)
+  where
+    Sp n = SpInt (fromInteger n)
+
+{-# COMPLETE Sp #-}
+
+{-# INLINE integerOf #-}
+integerOf :: Sp -> Integer
+integerOf (SpInt n) = toInteger n
 
 -- | The units of absolute lengths a writer may write.
 data Unit = Pt | Mm | In | Q | H
@@ -53,15 +72,16 @@ toSp u r = Sp (round (r * spPer u))
 zwToSp :: Sp -> Rational -> Sp
 zwToSp (Sp size) r
   | d == 1 = Sp n
-  | otherwise = Sp $ case compare (2 * m) d of
-      LT -> q
-      GT -> q + 1
-      EQ -> if even q then q else q + 1
+  | otherwise =
+      -- the product is not reduced: only its quotient is needed
+      let (q, m) = n `divMod` d
+       in Sp $ case compare (2 * m) d of
+            LT -> q
+            GT -> q + 1
+            EQ -> if even q then q else q + 1
   where
-    -- in integers: the product as a rational would be reduced for each glyph
     d = denominator r
     n = numerator r * size
-    (q, m) = n `divMod` d
 
 -- | Sp as the exact rational of a unit, unrounded.
 fromSp :: Unit -> Sp -> Rational
