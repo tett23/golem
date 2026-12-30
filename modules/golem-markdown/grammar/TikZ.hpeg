@@ -23,31 +23,31 @@ TikzPictureEnv :: TikzItem
 TikzPictureEnv <- "\\begin{tikzpicture}" opts:OptArg? body:$(EnvBody("tikzpicture")) "\\end{tikzpicture}"
                   { TikzPicture _span opts body }
                 / "\\begin{tikzpicture}" .*
-                  { TikzRaw _span "tikzpicture 環境が閉じていません" }
+                  { TikzRaw _span "閉じていません" }
 
 TikzCdEnv :: TikzItem
 TikzCdEnv <- raw:$("\\begin{tikzcd}" OptArg? EnvBody("tikzcd") "\\end{tikzcd}")
              { TikzCd _span raw }
            / "\\begin{tikzcd}" .*
-             { TikzRaw _span "tikzcd 環境が閉じていません" }
+             { TikzRaw _span "閉じていません" }
 
 TikzAxisEnv :: TikzItem
 TikzAxisEnv <- raw:$("\\begin{axis}" OptArg? EnvBody("axis") "\\end{axis}")
                { TikzAxis _span raw }
              / "\\begin{axis}" .*
-               { TikzRaw _span "axis 環境が閉じていません" }
+               { TikzRaw _span "閉じていません" }
 
 UnknownEnv :: TikzItem
 UnknownEnv <- "\\begin{" name:$([a-zA-Z*]+) "}" EnvBody(name) "\\end{" name2:$([a-zA-Z*]+) &{ name == name2 } "}"
-              { TikzRaw _span ("未対応の環境 " <> name <> " を原文のまま残しました") }
-            / "\\begin{" name:$([a-zA-Z*]+) "}" .*
-              { TikzRaw _span ("環境 " <> name <> " が閉じていません") }
+              { TikzRaw _span "対応していません" }
+            / "\\begin{" $([a-zA-Z*]+) "}" .*
+              { TikzRaw _span "閉じていません" }
 
 UnknownCommand :: TikzItem
 UnknownCommand <- "\\" [a-zA-Z]+ CmdArgs
-                  { TikzRaw _span "未対応の命令を原文のまま残しました" }
+                  { TikzRaw _span "対応していません" }
                 / "\\" ![a-zA-Z] .
-                  { TikzRaw _span "未対応の命令を原文のまま残しました" }
+                  { TikzRaw _span "対応していません" }
 
 CmdArgs :: ()
 CmdArgs <- (HSpace* (OptArgUnit / BraceArgUnit))* { () }
@@ -80,7 +80,7 @@ EnvPiece <- "\\begin{" name:$([a-zA-Z*]+) "}" EnvBody(name) "\\end{" name2:$([a-
 
 RawChunk :: TikzItem
 RawChunk <- (!SpaceOrComment !("\\begin{") !"\\" .)+
-            { TikzRaw _span "未対応の TikZ 記述を原文のまま残しました" }
+            { TikzRaw _span "TikZ の図の外の記述です" }
 
 SpaceOrComment :: ()
 SpaceOrComment <- ([ \t\r\n]+ / "%" (![\r\n] .)* ("\r\n" / [\r\n] / !.))+ { () }

@@ -27,7 +27,7 @@ mathCommand tex = "[math: " <> T.strip (readable (oneLine tex)) <> guardSpace <>
 
 -- | The TeX on one line, without its comments.
 oneLine :: Text -> Text
-oneLine = go . T.replace "\r\n" "\n"
+oneLine = go . T.replace "\r" "\n" . T.replace "\r\n" "\n"
   where
     go t = case T.break (`elem` ("\\%\n" :: String)) t of
       (before, rest) -> case T.uncons rest of

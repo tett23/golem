@@ -256,7 +256,7 @@ peg'rule'TikzPictureEnv =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 26 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
- {-# COLUMN 20 #-} TikzRaw _span "tikzpicture 環境が閉じていません" 
+ {-# COLUMN 20 #-} TikzRaw _span "閉じていません" 
 {-# LINE 261 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
@@ -294,7 +294,7 @@ peg'rule'TikzCdEnv =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 32 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
- {-# COLUMN 15 #-} TikzRaw _span "tikzcd 環境が閉じていません" 
+ {-# COLUMN 15 #-} TikzRaw _span "閉じていません" 
 {-# LINE 299 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
@@ -332,7 +332,7 @@ peg'rule'TikzAxisEnv =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 38 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
- {-# COLUMN 17 #-} TikzRaw _span "axis 環境が閉じていません" 
+ {-# COLUMN 17 #-} TikzRaw _span "閉じていません" 
 {-# LINE 337 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
@@ -370,13 +370,13 @@ peg'rule'UnknownEnv =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 42 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
- {-# COLUMN 16 #-} TikzRaw _span ("未対応の環境 " <> name <> " を原文のまま残しました") 
+ {-# COLUMN 16 #-} TikzRaw _span "対応していません" 
 {-# LINE 375 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
       , do { peg'start <- PegRt.getOffset
           ; PegRt.lit "\\begin{" "\"\\\\begin{\""
-          ; name <- PegRt.capture (PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'UnknownEnv'3) "UnknownEnv*3" (PegRt.cls [('a', 'z'), ('A', 'Z'), ('*', '*')] "[a-zA-Z*]")
+          ; _ <- PegRt.capture (PegRt.choice [do { PegRt.skipMany1Memo (PegRt.repSlot PegPrelude.. peg'rep'UnknownEnv'3) "UnknownEnv*3" (PegRt.cls [('a', 'z'), ('A', 'Z'), ('*', '*')] "[a-zA-Z*]")
           ; PegPrelude.pure ()
           }])
           ; PegRt.lit "}" "\"}\""
@@ -384,7 +384,7 @@ peg'rule'UnknownEnv =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 44 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
- {-# COLUMN 16 #-} TikzRaw _span ("環境 " <> name <> " が閉じていません") 
+ {-# COLUMN 16 #-} TikzRaw _span "閉じていません" 
 {-# LINE 389 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
@@ -405,7 +405,7 @@ peg'rule'UnknownCommand =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 48 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
- {-# COLUMN 20 #-} TikzRaw _span "未対応の命令を原文のまま残しました" 
+ {-# COLUMN 20 #-} TikzRaw _span "対応していません" 
 {-# LINE 410 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
@@ -416,7 +416,7 @@ peg'rule'UnknownCommand =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 50 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
- {-# COLUMN 20 #-} TikzRaw _span "未対応の命令を原文のまま残しました" 
+ {-# COLUMN 20 #-} TikzRaw _span "対応していません" 
 {-# LINE 421 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }
@@ -723,7 +723,7 @@ peg'rule'RawChunk =
           ; _span <- PegRt.spanFrom peg'start
           ; PegPrelude.pure (
 {-# LINE 83 "modules/golem-markdown/grammar/TikZ.hpeg" #-}
- {-# COLUMN 14 #-} TikzRaw _span "未対応の TikZ 記述を原文のまま残しました" 
+ {-# COLUMN 14 #-} TikzRaw _span "TikZ の図の外の記述です" 
 {-# LINE 728 "modules/golem-markdown/src/Golem/Markdown/TikZ/Generated.hs" #-}
     )
           }

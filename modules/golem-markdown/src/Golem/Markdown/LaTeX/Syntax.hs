@@ -4,6 +4,7 @@ module Golem.Markdown.LaTeX.Syntax
     TexNode (..),
     TexItem (..),
     TexDescItem (..),
+    TexCellPart (..),
   )
 where
 
@@ -19,7 +20,8 @@ data TexDocument
 
 -- | A node in the body of a LaTeX document.
 data TexNode
-  = TexSection !Span !Int ![TexNode]
+  = -- | its level, and whether it has a star
+    TexSection !Span !Int !Bool ![TexNode]
   | TexParagraphBreak !Span
   | TexText !Span !Text
   | TexEmph !Span ![TexNode]
@@ -27,7 +29,8 @@ data TexNode
   | TexFootnote !Span ![TexNode]
   | TexLabel !Span !Text
   | TexRef !Span !Text
-  | TexIncludeGraphics !Span !Text
+  | -- | its options, and its path
+    TexIncludeGraphics !Span !(Maybe Text) !Text
   | TexHref !Span !Text ![TexNode]
   | TexUrl !Span !Text
   | TexInlineMath !Span !Text
@@ -36,9 +39,11 @@ data TexNode
   | TexEnumerate !Span ![TexItem]
   | TexDescription !Span ![TexDescItem]
   | TexVerbatim !Span !Text
-  | TexTabular !Span !Text !Text
+  | -- | its position, its columns, and its cells
+    TexTabular !Span !(Maybe Text) !Text ![TexCellPart]
   | TexTikz !Span !TikzItem
-  | TexRaw !Span !Text
+  | -- | what is not converted, and why (root ADR 0834)
+    TexRaw !Span !Text
   | TexComment !Span
   deriving stock (Eq, Show)
 
@@ -48,4 +53,13 @@ newtype TexItem = TexItem [TexNode]
 
 -- | An item inside @description@.
 data TexDescItem = TexDescItem !(Maybe [TexNode]) ![TexNode]
+  deriving stock (Eq, Show)
+
+-- | A part of the body of @tabular@.
+data TexCellPart
+  = TexCellNode !TexNode
+  | TexCellEnd
+  | -- | the end of a row, with the space written after it
+    TexRowEnd !Text
+  | TexRowRule
   deriving stock (Eq, Show)
