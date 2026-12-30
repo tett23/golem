@@ -12580,7 +12580,7 @@ LSP は、`@table` が参照する表のファイルの変更を受けても評�
 
 `golem/sheetPdf` は、開いているシート（`manifest.toml` の `chapters` に書いた一つの原稿）だけの PDF と、その `layout-map.json` を書く要求である（[root ADR 0830](adr/0830-build-only-the-open-sheet-in-the-language-server.md)）。
 `initialize` の応答は、`capabilities.experimental.golem.sheetPdf` に契約の版 `1` を返す。
-この PDF は画面で見るためのもので、入稿のための検査を行わない。
+この PDF は画面で見るためのもので、入稿のための検査をしない。
 
 引数は次のとおりである。
 
