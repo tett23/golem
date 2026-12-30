@@ -72,6 +72,7 @@ cfg0 =
       hcFigureCaptionPosition = FigCaptionBelow,
       hcFigureCaptionAlign = Just FigCaptionStart,
       hcFigureCaptionGap = WidthLength 0,
+      hcFigureAlign = FigCaptionStart,
       hcFigureNumberStyle = Nothing,
       hcFigureTitleStyle = Nothing,
       hcIndexSectionHeadings = True,
@@ -1034,6 +1035,23 @@ tests =
           -- a figure of extent or spread is one image, its caption below for [figures] side
           out cfg0 {hcFigureCaptionPosition = FigCaptionSide} noPlacement {fpExtent = Just ExtentBleed} @?= out cfg0 noPlacement
           out cfg0 {hcFigureCaptionPosition = FigCaptionSide} noPlacement {fpSpread = True} @?= out cfg0 noPlacement,
+        testCase "root ADR 0641: align in figure, [figures] align for a figure that does not write it" $ do
+          let out cfg wrap pl = bodyA cfg (bookOf [Block (at 0) Nothing Nothing (FigureBlock (Figure (FigureFile "images/a.png") Nothing "代替" wrap Nothing [para 3 [txt "キャプション"]] Nothing False True Nothing pl))])
+              figure decl caption = "<figure style=\"" <> decl <> "\">\n<img src=\"images/a.png\" alt=\"代替\"/>\n<figcaption style=\"" <> caption <> "\"><span class=\"para\">キャプション</span></figcaption>\n</figure>\n"
+              centred = cfg0 {hcFigureAlign = FigCaptionCenter}
+              beside = noPlacement {fpCaptionPosition = Just FigCaptionSide}
+          -- the caption at the start does not take the alignment of the image
+          out centred Nothing noPlacement @?= figure "text-align:center" "text-align: start"
+          out centred {hcFigureCaptionAlign = Nothing} Nothing noPlacement @?= figure "text-align:center" "text-align: center"
+          out cfg0 {hcFigureAlign = FigCaptionEnd} Nothing noPlacement @?= figure "text-align:end" "text-align: start"
+          -- the argument before [figures]
+          out centred Nothing noPlacement {fpAlign = Just FigCaptionStart} @?= out cfg0 Nothing noPlacement
+          out centred Nothing noPlacement {fpAlign = Just FigCaptionEnd} @?= figure "text-align:end" "text-align: start"
+          out cfg0 Nothing noPlacement {fpAlign = Just FigCaptionCenter} @?= out centred Nothing noPlacement
+          -- not for a figure with its caption beside the image, nor for a wrapped one
+          out centred Nothing beside @?= out cfg0 Nothing beside
+          out centred (Just WrapStart) noPlacement @?= out cfg0 (Just WrapStart) noPlacement
+          out cfg0 (Just WrapStart) noPlacement {fpAlign = Just FigCaptionEnd} @?= out cfg0 (Just WrapStart) noPlacement,
         testCase "root ADR 0509: number-style on span.number, title-style on a span of the title" $ do
           let fig = Figure (FigureFile "images/a.png") Nothing "代替" Nothing Nothing [para 3 [txt "キャプション"]] Nothing False False Nothing noPlacement
               book = (bookOf [Block (at 0) Nothing Nothing (FigureBlock fig)]) {bookFigures = Map.fromList [(at 0, "図1-1")]}

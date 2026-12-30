@@ -7841,8 +7841,9 @@ HTML と EPUB は、次のように書く。
 
 - `above` の図版は、`<figcaption>` を `<img>` の前に置く。`side` の図版は、`<figure>` に `style="display: flex"` を書き、画像とキャプションを行の方向に並べる。
 - `caption-align` の `center` と `end` は、`<figcaption>` の `text-align` に書く。`caption-align` を書かない図版も、`below` と `above` では `text-align: center` を書き、`side` では何も書かない。
+- `align` の `center` と `end` は、`<figure>` の `text-align` に書く。`@figure` の引数が無ければ `[figures]` の値を使い、`side` の図版と `wrap` を指定した図版には PDF と同じく当てない（[root ADR 0641](adr/0641-theorems-and-number-formats.md)）。このとき `caption-align` が `start` なら、`<figcaption>` に `text-align: start` を書き、画像の揃えを引き継がせない。
 - `caption-gap` は、`<figcaption>` の画像の側の余白に書く。`below` は `margin-block-start`、`above` は `margin-block-end`、`side` は `margin-inline-start` である。長さは、`width` と同じく `pt` か `em` にする。
-- `start` の揃えと 0 の空きは、何も書かない。
+- `align` が `start` の図版では、`start` の揃えと 0 の空きは何も書かない。
 
 ### 図番号と題の文字スタイル
 

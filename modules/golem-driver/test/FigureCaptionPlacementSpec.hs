@@ -43,7 +43,11 @@ placedCaption figures args caption = do
 
 -- | The start tag of the figcaption of the figure in HTML, with its [figures] and its arguments.
 figcaptionTag :: T.Text -> T.Text -> IO T.Text
-figcaptionTag figures args = withSystemTempDirectory "golem-0645" $ \tmp -> do
+figcaptionTag = htmlTag "<figcaption"
+
+-- | The start tag that begins with the text, in the HTML of the figure with its [figures] and its arguments.
+htmlTag :: T.Text -> T.Text -> T.Text -> IO T.Text
+htmlTag begin figures args = withSystemTempDirectory "golem-0645" $ \tmp -> do
   img <- tinyImage
   BS.writeFile (tmp </> "manifest.toml") (miniManifest <> "[targets.html]\n")
   BS.writeFile (tmp </> "style.toml") (replaceIn "[figures]" ("[figures]\n" <> figures) horizontal24)
@@ -52,7 +56,7 @@ figcaptionTag figures args = withSystemTempDirectory "golem-0645" $ \tmp -> do
   r <- build (defaultOptions tmp) {optTargets = Just [TargetHtml]}
   assertEqual "no errors" [] (map diagCode (filter isError (brDiagnostics r)))
   page <- TIO.readFile (tmp </> "build/html/a.html")
-  pure (T.takeWhile (/= '>') (snd (T.breakOn "<figcaption" page)) <> ">")
+  pure (T.takeWhile (/= '>') (snd (T.breakOn begin page)) <> ">")
 
 {- | The lines of a caption as text, without the places in the source,
 which differ with the arguments written.
@@ -98,6 +102,11 @@ defaultAlignTests =
       dflt <- placed "caption-position = \"side\"\n" " width=8zw"
       start <- placed "caption-position = \"side\"\n" " width=8zw caption-align=start"
       (pfCaptionAt dflt, noSpans (pfCaption dflt)) @?= (FigCaptionSide, noSpans (pfCaption start)),
+    testCase "root ADR 0641: [figures] align is on the figure in HTML, the argument before it" $ do
+      htmlTag "<figure" "align = \"center\"\n" "" >>= (@?= "<figure style=\"text-align:center\">")
+      htmlTag "<figure" "align = \"end\"\n" "" >>= (@?= "<figure style=\"text-align:end\">")
+      htmlTag "<figure" "align = \"center\"\n" " align=start" >>= (@?= "<figure>")
+      htmlTag "<figure" "" "" >>= (@?= "<figure>"),
     testCase "root ADR 0645 I1: HTML writes text-align: center on the figcaption of a figure without caption-align" $ do
       figcaptionTag "" "" >>= (@?= "<figcaption style=\"text-align: center\">")
       figcaptionTag "" " caption-position=above" >>= (@?= "<figcaption style=\"text-align: center\">"),
