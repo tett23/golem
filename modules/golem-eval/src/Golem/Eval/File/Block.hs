@@ -285,7 +285,7 @@ reconcileStatic static run = sourceOnly <> matched <> unvisited
     keep seen (d : ds)
       | Set.member (key d) sourceOnlyKeys || Set.member (key d) seen = keep seen ds
       | otherwise =
-          let seen' = if diagCode d == DiagnosticCode "G02047" && Map.member (key d) byKey then Set.insert (key d) seen else seen
+          let seen' = if diagCode d `elem` [DiagnosticCode "G02047", DiagnosticCode "G02827"] && Map.member (key d) byKey then Set.insert (key d) seen else seen
            in matchingSource d : keep seen' ds
     -- These codes share a site for the argument shape and the invalid
     -- value. Keep the written value when both stages found that code.
@@ -323,7 +323,7 @@ staticChecksOf ctx file one =
     staticCtx = ctx {ctxImports = UnresolvedImports, ctxMeta = Map.empty, ctxVars = Map.empty, ctxBuiltinImport = Nothing}
     headerSettings = Set.fromList (map A.locSpan (fst (fileHeader (A.fileBlocks file))))
     structuralCodes =
-      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G02346", "G02347", "G02357", "G02820", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079", "G02103", "G02104", "G02116", "G02160", "G02161", "G02162", "G02165", "G02171", "G02174", "G02176", "G02177", "G02178", "G02183"]
+      ["G02023", "G02049", "G02275", "G02091", "G02086", "G02105", "G02106", "G02113", "G02251", "G02005", "G02017", "G02025", "G02058", "G02070", "G02092", "G02099", "G02156", "G02124", "G02125", "G02126", "G02127", "G02148", "G02289", "G02298", "G02299", "G02019", "G02027", "G03289", "G04105", "G02018", "G02039", "G02063", "G02009", "G02022", "G02282", "G02038", "G02096", "G02097", "G02119", "G02120", "G02121", "G02122", "G02123", "G02131", "G02152", "G02301", "G02339", "G02342", "G02343", "G02346", "G02347", "G02357", "G02820", "G03008", "G02032", "G02034", "G02036", "G02130", "G02158", "G02318", "G02250", "G02252", "G02253", "G02255", "G02028", "G02029", "G02030", "G02031", "G02073", "G02074", "G02075", "G02087", "G02133", "G02285", "G02286", "G02047", "G02076", "G02098", "G02090", "G02026", "G02142", "G02144", "G02060", "G02055", "G02132", "G02080", "G02084", "G02135", "G02064", "G02079", "G02103", "G02104", "G02116", "G02160", "G02161", "G02162", "G02165", "G02171", "G02174", "G02176", "G02177", "G02178", "G02183", "G02827", "G02828"]
     visitBlock top held node@(A.Located sp b) = case b of
       A.Paragraph inlines -> visitInlines False inlines
       A.Heading _ inlines -> visitInlines True inlines
@@ -340,6 +340,12 @@ staticChecksOf ctx file one =
         bodyHeld <- foldM (visitCommand top target) held (zip commands (drop 1 (tails commands)))
         checkAttachedLang commands target
         checkFencedBody sp commands target
+        -- a mark on a fence is one, however often its paragraph is evaluated (root ADR 0834)
+        forM_ target $ \case
+          A.Located _ (A.CodeBlock _ _ ls) ->
+            forM_ [(csp, args) | A.Located csp (A.BlockCommand (A.Located _ "unconverted") args _ _) <- commands] $ \(csp, args) ->
+              report (either id (uncurry (unconvertedDiagnostic csp)) (unconvertedArguments csp (unconvertedFence csp args ls)))
+          _ -> pure ()
         mapM_ (visitBlock top bodyHeld) target
       A.Fenced _ body -> mapM_ (visitBlock False held) body
       A.Quoted body -> mapM_ (visitBlock False held) body
@@ -786,6 +792,12 @@ mathFence ctx sp lang args0 ls = case A.locValue <$> lang of
     environment t = case T.stripPrefix "\\begin{" (T.stripStart t) of
       Just rest -> T.takeWhile (/= '}') rest
       Nothing -> ""
+
+{- | The arguments of the mark of a fence after @unconverted (root ADR 0834):
+the lines of the fence as the text, before the arguments of the command.
+-}
+unconvertedFence :: SrcSpan -> [A.Located A.Argument] -> [A.Located Text] -> [A.Located A.Argument]
+unconvertedFence sp args ls = A.Located sp (A.Positional (A.StringLit (T.intercalate "\n" (map A.locValue ls)))) : args
 
 -- | Both forms of @set share the same file scope and definition checks.
 defineVariable :: EvalContext -> SrcSpan -> A.Located A.Name -> M (Maybe Value) -> M [Block]
@@ -1461,6 +1473,12 @@ commandRow ctx passed sp cmds0 target = do
                     _ -> pure ()
                   r <- mathFence ctx tsp lang args ls
                   ([],) <$> attach ctx (map snd (filter (not . isMath) attrs)) r
+            -- the fence is the source of the mark, which is a paragraph of the tag (root ADR 0834)
+            Just (A.Located _ (A.CodeBlock _ _ ls))
+              | null rest,
+                (_, A.Located csp (A.BlockCommand _ args _ _)) : _ <- filter (isNamed "unconverted") attrs -> do
+                  r <- evalWith ctx passed (A.Located sp (A.Paragraph [A.Located csp (A.Command (A.Located csp "unconverted") (unconvertedFence csp args ls) [])]))
+                  ([],) <$> attach ctx (map snd (filter (not . isNamed "unconverted") attrs)) r
             _ -> attributes attrs rest
         ((TakesBody, c) : rest) -> ([],) <$> applyBody True c (inner rest)
         ((ExplicitBody, c) : rest)
@@ -1492,11 +1510,13 @@ commandRow ctx passed sp cmds0 target = do
         when (null r && null pre && isNothing target && Unresolved `notElem` map fst rest) $
           err "G02010" sp "属性の後にブロックがありません"
         (pre,) <$> attach ctx (map snd attrs) r
-      isMath = \case
-        (_, A.Located _ (A.BlockCommand (A.Located _ "math") _ _ _)) -> True
+      isMath = isNamed "math"
+      isNamed name = \case
+        (_, A.Located _ (A.BlockCommand (A.Located _ n) _ _ _)) -> n == name
         _ -> False
-      -- @math goes to the fence over the @style and the @lang after it, as the other attributes do
-      mathLast xs = case (target, break isMath xs) of
+      readsFence x = isMath x || isNamed "unconverted" x
+      -- @math, as @unconverted, goes to the fence over the @style and the @lang after it, as the other attributes do
+      mathLast xs = case (target, break readsFence xs) of
         (Just (A.Located _ A.CodeBlock {}), (before, math : after)) | all wrapper after -> before <> after <> [math]
         _ -> xs
       wrapper (k, c) = k == Attribute || isStyleCommand' c || isLangCommand' c

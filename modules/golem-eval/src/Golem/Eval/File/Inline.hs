@@ -42,6 +42,8 @@ module Golem.Eval.File.Inline
     plainArgValue,
     choiceArgument,
     writtenChoice,
+    unconvertedArguments,
+    unconvertedDiagnostic,
     evalAnalysed,
     evalAnalysedAll,
     NaturalError (..),
@@ -76,6 +78,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Golem.Doc.IR
 import Golem.Doc.Plain (deferredInline, inlineTextWith, placedInline)
+import Golem.Doc.Unconverted (unconvertedInline, unconvertedMessage)
 import Golem.Doc.Url (UrlProblem (..), checkUrl, linkElements, urlProblemMessage)
 import Golem.Doc.Validate (langTagMessage)
 import Golem.Eval.Analysis (analyse)
@@ -825,6 +828,8 @@ staticInlineValueDiagnostics ctx sp command args slots
         | command == BCid, Just font <- keywordAt "font" args, A.locValue font == value -> Right (Just (FontControlText name))
         | otherwise -> Left (fontControlDiagnostic (A.locSpan v) "この引数には Symbol を渡せません")
       _ -> Right (FontControlText <$> nameArg value)
+staticInlineValueDiagnostics _ sp BUnconverted args _ =
+  pure [either id (uncurry (unconvertedDiagnostic sp)) (unconvertedArguments sp args)]
 staticInlineValueDiagnostics _ sp BDakuten _ slots@[_] =
   pure [dakutenDiagnostic sp | isNothing (dakutenText slots)]
 staticInlineValueDiagnostics ctx sp command args slots =
@@ -1054,6 +1059,12 @@ builtinWith ctx inHeading sp b args slots = do
     BJoinLeft -> cellCommand (JoinLeft sp) "G02184" "[join-left] は表のセルにただ一つの中身として書きます"
     BJoinUp -> cellCommand (JoinUp sp) "G02184" "[join-up] は表のセルにただ一つの中身として書きます"
     BDistribute -> distribute ctx inHeading sp args slots
+    -- a tag in place of what an import could not convert (root ADR 0834)
+    BUnconverted -> case unconvertedArguments sp args of
+      Left d -> report d >> pure []
+      Right (raw, source) -> do
+        report (unconvertedDiagnostic sp raw source)
+        pure [unconvertedInline sp raw source]
     -- builtinSlotDiagnostic is never empty for it
     BMath -> oneSlot (const (pure []))
     BHide
@@ -1196,6 +1207,31 @@ builtinInlineKeywordSignature = \case
   BDistribute -> Nothing -- G02302
   BMath -> Nothing -- G02038
   b -> Just (inlineSignature b)
+
+{- | The source of a mark and where it was, from the arguments of
+@[unconverted "source" source="where"]@ (root ADR 0834). A keyword other
+than source is left to the check of the keywords.
+-}
+unconvertedArguments :: SrcSpan -> [A.Located A.Argument] -> Either Diagnostic (Text, Maybe Text)
+unconvertedArguments sp args = case [v | A.Located _ (A.Positional v) <- args] of
+  [v]
+    | null (spreadsOf args),
+      Just raw <- nameArg v,
+      not (T.null raw),
+      Right source <- unconvertedSource args ->
+        Right (raw, source)
+  _ -> Left (diagnostic "G02828" Error sp "unconverted には、原文の文字列を一つと、必要に応じて source の文字列を書きます")
+
+-- | The source= of a mark, a text written in the source; Nothing without one.
+unconvertedSource :: [A.Located A.Argument] -> Either () (Maybe Text)
+unconvertedSource args = maybe (Right Nothing) (maybe (Left ()) (Right . Just) . nameArg . A.locValue) (keywordAt "source" args)
+
+{- | A mark that is left in the manuscript (root ADR 0834): a warning in
+dev, an error in prod and with --force-print.
+-}
+unconvertedDiagnostic :: SrcSpan -> Text -> Maybe Text -> Diagnostic
+unconvertedDiagnostic sp raw source =
+  (diagnostic "G02827" Warning sp (unconvertedMessage raw source)) {diagFacts = [("unconverted", FactBool True)]}
 
 -- The argument position expects a Kenten value. A quoted spelling is
 -- always a legacy name, even when it contains the built-in namespace.
